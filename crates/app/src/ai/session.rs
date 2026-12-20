@@ -612,6 +612,8 @@ pub struct Core {
     /// Realism findings the model had before this request's first draft step; the critic does not
     /// hand them back as tasks.
     pub critic_before: Option<critic_hook::Seen>,
+    /// What the last review of this turn found: the same set again is no progress.
+    pub critic_last: Option<critic_hook::Seen>,
     /// The last whole-model critique by the change head it was taken at.
     pub critic_seen: Option<(u64, critic_hook::Seen)>,
     /// The write, check, fix loop of family drafts; fresh at every request.
@@ -1892,6 +1894,7 @@ impl Core {
         self.critic_cycles = 0;
         self.critic_left = 0;
         self.critic_before = None;
+        self.critic_last = None;
         self.fam_repair.reset_all();
         self.measured.clear();
         self.reads = Default::default();
@@ -2477,6 +2480,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         critic_cycles: 0,
         critic_left: 0,
         critic_before: None,
+        critic_last: None,
         critic_seen: None,
         fam_repair: Default::default(),
         fam_from_agent: false,
