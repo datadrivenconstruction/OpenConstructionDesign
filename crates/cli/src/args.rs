@@ -48,6 +48,8 @@ pub enum Cmd {
     #[cfg(feature = "ai")]
     Tool(crate::tool::ToolArgs),
     #[cfg(feature = "ai")]
+    Serve(crate::serve::ServeArgs),
+    #[cfg(feature = "ai")]
     AiPhoto(crate::ai_photo::Args),
 }
 
@@ -83,6 +85,13 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
         Some("ai") => {
             let (a, json, quiet) = crate::ai::parse(&argv[1..])?;
             return Ok(Parsed { cmd: Cmd::Ai(a), json, quiet });
+        }
+        #[cfg(feature = "ai")]
+        Some("tool") if argv.get(1).is_some_and(|w| w == "serve") => {
+            if asks_help {
+                return Ok(Parsed { cmd: Cmd::Usage(crate::serve::USAGE.into()), json: false, quiet: false });
+            }
+            return Ok(Parsed { cmd: Cmd::Serve(crate::serve::parse(&argv[2..])?), json: true, quiet: true });
         }
         #[cfg(feature = "ai")]
         Some("tool") if argv[1..].iter().any(|w| w == "--help" || w == "-h") => {

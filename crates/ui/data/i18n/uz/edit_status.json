@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Uzunlik emas: {text}",
  "edit_status.seed.level": "1-qavat",
  "edit_status.seed.wt_masonry": "G'isht 200",
- "edit_status.ed.opening_placed": "Teshik #{id} joylashtirildi",
+ "edit_status.ed.opening_placed": "{what} #{id}: joylashtirildi",
  "edit_status.ed.opening_not_placed": "Teshik joylashtirilmadi: {e}",
  "edit_status.ed.no_opening": "Bunday teshik yo'q",
  "edit_status.ed.no_host": "Teshikning devori yo'q",

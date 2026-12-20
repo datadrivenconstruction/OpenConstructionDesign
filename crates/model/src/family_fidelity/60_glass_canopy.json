@@ -1,0 +1,215 @@
+{
+ "request": "Cantilevered glass entrance canopy on a wall (wall face y = 0): a 1200 x 100 x 10 mm stainless steel wall plate (x centred, z 2400 to 2500, y 0 to 10), a 12 mm laminated glass pane 1200 wide projecting 1500 mm from the wall (y 10 to 1500, z 2440 to 2452). Two 16 mm stainless tension rods, one each side 100 mm in from the pane edges, run from round wall lugs (60 mm diameter, 10 mm thick, centred at z = 2900) down to round clamp discs of 50 mm diameter and 10 mm thickness on the glass 100 mm from its front edge. Projection is the parameter; 1800 mm as a second type.",
+ "expect": {
+  "size": [
+   1200,
+   1500,
+   530
+  ],
+  "parts": {
+   "plate": {
+    "count": 1,
+    "each": [
+     1200,
+     10,
+     100
+    ],
+    "material": "steel"
+   },
+   "glass": {
+    "count": 1,
+    "each": [
+     1200,
+     1490,
+     12
+    ],
+    "material": "glass"
+   },
+   "rod": {
+    "count": 2,
+    "material": "steel"
+   },
+   "lug": {
+    "count": 2,
+    "each": [
+     60,
+     10,
+     60
+    ]
+   },
+   "clamp": {
+    "count": 2,
+    "each": [
+     50,
+     50,
+     10
+    ]
+   }
+  },
+  "touch": [
+   [
+    "glass",
+    "plate"
+   ],
+   [
+    "rod",
+    "lug"
+   ],
+   [
+    "rod",
+    "clamp"
+   ],
+   [
+    "clamp",
+    "glass"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Proj": 1800
+    },
+    "size": [
+     1200,
+     1800,
+     530
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Glass canopy",
+  "category": "generic",
+  "host": "wall",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Proj",
+    "type": "length",
+    "default": 1500,
+    "min": 800,
+    "max": 2500
+   },
+   {
+    "name": "W",
+    "type": "length",
+    "default": 1200
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Stainless steel"
+   },
+   {
+    "name": "Glass",
+    "type": "material",
+    "default": "Laminated glass"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Plate",
+    "extrude": {
+     "rect": [
+      "-W/2",
+      2400,
+      "W/2",
+      2500
+     ]
+    },
+    "z": [
+     0,
+     10
+    ],
+    "mat": "Steel",
+    "dir": "y"
+   },
+   {
+    "name": "Glass",
+    "extrude": {
+     "rect": [
+      "-W/2",
+      10,
+      "W/2",
+      "Proj"
+     ]
+    },
+    "z": [
+     2440,
+     2452
+    ],
+    "mat": "Glass"
+   },
+   {
+    "name": "Lug",
+    "extrude": {
+     "circle": [
+      "-W/2+100",
+      2900,
+      30
+     ]
+    },
+    "z": [
+     0,
+     10
+    ],
+    "mat": "Steel",
+    "dir": "y",
+    "pattern": "mirror(x, 0)"
+   },
+   {
+    "name": "Clamp",
+    "extrude": {
+     "circle": [
+      "-W/2+100",
+      "Proj-100",
+      25
+     ]
+    },
+    "z": [
+     2452,
+     2462
+    ],
+    "mat": "Steel",
+    "pattern": "mirror(x, 0)"
+   },
+   {
+    "name": "Rod",
+    "sweep": {
+     "circle": [
+      0,
+      0,
+      8
+     ]
+    },
+    "path": [
+     [
+      "-W/2+100",
+      10,
+      2900
+     ],
+     [
+      "-W/2+100",
+      "Proj-100",
+      2462
+     ]
+    ],
+    "mat": "Steel",
+    "pattern": "mirror(x, 0)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Proj"
+   ],
+   "rows": {
+    "1500": [
+     1500
+    ],
+    "1800": [
+     1800
+    ]
+   }
+  }
+ }
+}

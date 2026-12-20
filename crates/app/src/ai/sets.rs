@@ -56,6 +56,7 @@ pub fn table_of(cat: &str) -> &'static str {
         "level" => "level",
         "steel_conn" => "steel_conn",
         "solid" => "solid",
+        "freeform" => "freeform",
         "mass" => "mass",
         other => crate::elem::by_table(other).map_or("", |f| f.table),
     }

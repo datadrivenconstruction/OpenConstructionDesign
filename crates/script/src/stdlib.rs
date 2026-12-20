@@ -175,6 +175,7 @@ pub(crate) fn install(lua: &Lua) -> LResult<()> {
             Ok(FormV(Shape::Sweep { prof: prof.0, path, twist: 0.0, scale: 1.0 }))
         })?,
     )?;
+    f("revolve_axis", lua.create_function(revolve_axis)?)?;
     f("loft", lua.create_function(loft)?)?;
     f(
         "transform",
@@ -669,6 +670,27 @@ fn arc(f: &str, c: V3, r: f64, a0: f64, a1: f64) -> LResult<PathV> {
         bulges: vec![(sweep / 4.0).tan()],
         closed: false,
     })
+}
+
+/// Solid of revolution: profile points (r, z) with r ≥ 0 the distance from the axis and z the
+/// distance along it from `a` towards `b`, turned about the axis by `angle` (default a full turn).
+fn revolve_axis(_: &Lua, (prof, a, b, angle): (Prof, V3, V3, Option<MAng>)) -> LResult<FormV> {
+    check_extent("revolve_axis", a)?;
+    check_extent("revolve_axis", b)?;
+    let Some(z) = b.sub(a).unit() else {
+        return err("revolve_axis: axis points a and b are the same");
+    };
+    let angle = angle.map_or(2.0 * PI, |MAng(r)| r);
+    if !(angle.abs() > 1e-6 && angle.abs() <= 2.0 * PI + 1e-9) {
+        return err("revolve_axis: angle must be in (0, 360] degrees");
+    }
+    let e = crate::audit::extents(&prof.0);
+    if !matches!(prof.0, ddc_ops::Profile::Polygon { .. }) || e[0] < -1e-9 || e[1] <= 1e-9 {
+        return err("revolve_axis: profile must be a list of {r, z} points with r >= 0 and some r > 0");
+    }
+    let angle = if (angle.abs() - 2.0 * PI).abs() < 1e-9 { 2.0 * PI * angle.signum() } else { angle };
+    let x = crate::values::member_x(z);
+    Ok(FormV(Shape::Revolve { prof: prof.0, a, b, x, angle }))
 }
 
 fn loft(lua: &Lua, secs: Vec<Table>) -> LResult<FormV> {

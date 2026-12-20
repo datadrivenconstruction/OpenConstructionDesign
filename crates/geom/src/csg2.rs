@@ -254,6 +254,7 @@ impl Ctx {
                 tris.push(g);
                 face.push(m.face_of.get(i).copied().unwrap_or(0));
             }
+            heal_slivers(&mut tris, &mut face, start, &pos);
             if tris.len() == start || !closed(&tris[start..]) {
                 return Err(MeshBoolError::Open { which });
             }
@@ -709,6 +710,49 @@ impl Dsu {
         if a != b {
             self.0[a as usize] = b;
         }
+    }
+}
+
+/// Whether the corners of a triangle lie on one line (exactly).
+fn flat(p: V3, q: V3, r: V3) -> bool {
+    (0..3).all(|k| orient2(k, p, q, r) == 0)
+}
+
+/// Removes triangles of `tris[start..]` whose corners lie on one line (a sliver of a fan or a
+/// cap); its middle corner splits the triangle across its long edge, so the shell stays closed.
+/// A sliver without that neighbour stays and is reported as degenerate.
+fn heal_slivers(tris: &mut Vec<[u32; 3]>, face: &mut Vec<u32>, start: usize, pos: &[V3]) {
+    let mut budget = 4 * (tris.len() - start) + 16;
+    let mut i = start;
+    while i < tris.len() && budget > 0 {
+        let t = tris[i];
+        let [p, q, r] = t.map(|x| pos[x as usize]);
+        if !flat(p, q, r) {
+            i += 1;
+            continue;
+        }
+        budget -= 1;
+        // the corner between the other two: a -> b -> c with b on the edge c -> a
+        let d = |x: V3, y: V3| (x - y).len();
+        let k = (0..3).max_by(|&u, &v| {
+            let e = |j: usize| d(pos[t[(j + 2) % 3] as usize], pos[t[j] as usize]);
+            e(u).total_cmp(&e(v))
+        });
+        let Some(k) = k else { break };
+        // longest edge runs c -> a with a = t[k], c = t[k + 2]; b = t[k + 1]
+        let (a, b, c) = (t[k], t[(k + 1) % 3], t[(k + 2) % 3]);
+        let Some(n) = (start..tris.len()).find(|&j| j != i && (0..3).any(|m| tris[j][m] == a && tris[j][(m + 1) % 3] == c)) else {
+            i += 1;
+            continue;
+        };
+        let m = (0..3).find(|&m| tris[n][m] == a).unwrap_or(0);
+        let e = tris[n][(m + 2) % 3];
+        let f = face[n];
+        tris[n] = [a, b, e];
+        tris.push([b, c, e]);
+        face.push(f);
+        tris.swap_remove(i);
+        face.swap_remove(i);
     }
 }
 

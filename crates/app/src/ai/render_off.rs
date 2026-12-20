@@ -434,6 +434,32 @@ pub fn plan(src: &Editor, units: Units, req: &PlanReq) -> Result<PlanOut, String
     plan_on(&s.rs, &mut s.app, req.level, req.region, |_| req.scale)
 }
 
+/// The plan area drawn without an explicit region: the walls of the editor's current level (set
+/// it to `level` first), else the plan bounds of every element body on `level`, a metre of margin.
+pub fn plan_region(ed: &Editor, level: i64) -> Result<[f64; 4], String> {
+    let mut pts: Vec<_> = ed.walls.iter().flat_map(|w| [w.a, w.b]).collect();
+    if pts.is_empty() {
+        // no walls (a frame, a site): the plan bounds of every element body on the level
+        let sp = super::qspatial::space_of(ed)?;
+        for e in sp.els.iter().filter(|e| e.level == level) {
+            pts.push(ddc_geom::v2(e.lo[0], e.lo[1]));
+            pts.push(ddc_geom::v2(e.hi[0], e.hi[1]));
+        }
+    }
+    if pts.is_empty() {
+        return Err("nothing to draw on this level: no element has a body; pass an explicit region".into());
+    }
+    let f = |g: fn(f64, f64) -> f64, k: fn(&ddc_geom::V2) -> f64, init| {
+        pts.iter().map(k).fold(init, |a, b| g(a, b))
+    };
+    Ok([
+        f(f64::min, |p| p.x, f64::MAX) - 1.0,
+        f(f64::min, |p| p.y, f64::MAX) - 1.0,
+        f(f64::max, |p| p.x, f64::MIN) + 1.0,
+        f(f64::max, |p| p.y, f64::MIN) + 1.0,
+    ])
+}
+
 fn plan_on(
     rs: &RenderState,
     app: &mut EditorApp,
@@ -446,21 +472,7 @@ fn plan_on(
     let elev = level_elev(ed, level);
     let region = match region {
         Some(r) => r,
-        None => {
-            let pts: Vec<_> = ed.walls.iter().flat_map(|w| [w.a, w.b]).collect();
-            if pts.is_empty() {
-                return Err("nothing to draw on this level: no walls; pass an explicit region".into());
-            }
-            let f = |g: fn(f64, f64) -> f64, k: fn(&ddc_geom::V2) -> f64, init| {
-                pts.iter().map(k).fold(init, |a, b| g(a, b))
-            };
-            [
-                f(f64::min, |p| p.x, f64::MAX) - 1.0,
-                f(f64::min, |p| p.y, f64::MAX) - 1.0,
-                f(f64::max, |p| p.x, f64::MIN) + 1.0,
-                f(f64::max, |p| p.y, f64::MIN) + 1.0,
-            ]
-        }
+        None => plan_region(ed, level)?,
     };
     let size = rq::plan_size(region[2] - region[0], region[3] - region[1], scale_of(&region));
     let (cx, cy) = ((region[0] + region[2]) / 2.0, (region[1] + region[3]) / 2.0);
@@ -840,6 +852,22 @@ mod tests {
         }
         let bad = parse_3d(&json!({"target": {"refs": ["door:1"]}})).unwrap();
         assert!(view3d(&ed, Units::default(), &bad).err().expect("bad ref must fail").contains("door:1"));
+    }
+
+    // the window dropped to one sample (recovery rung, weak adapter) while the offscreen pass keeps 4
+    #[cfg(feature = "gui")]
+    #[test]
+    fn render_3d_with_a_single_sample_window_matches_the_offscreen_msaa_pass() {
+        if !have_gpu() {
+            return;
+        }
+        let was = crate::gfx::window_samples();
+        crate::gfx::set_window_samples(1);
+        let ed = scene();
+        let r = view3d(&ed, Units::default(), &parse_3d(&json!({"camera": {"preset": "iso"}, "max_px": 320})).unwrap());
+        crate::gfx::set_window_samples(was);
+        let r = r.expect("render_3d must not fail on a sample count mismatch");
+        assert!(r.out.image.bytes.starts_with(&[0x89, b'P', b'N', b'G']));
     }
 }
 

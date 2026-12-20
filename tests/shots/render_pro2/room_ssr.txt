@@ -1,0 +1,18 @@
+size 1366x900
+run help.sample
+quiet
+frames 8
+run view.3d
+frames 8
+tap 323,790
+frames 2
+run view.style_realistic
+run view.gfx_balanced
+cam 5.6,4.6,1.6 1,0.5,0.4
+sky noon
+render preset=final
+frames 60
+shot room-ssr-on.png
+render preset=final ssr=off
+frames 60
+shot room-ssr-off.png

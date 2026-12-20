@@ -489,6 +489,31 @@ fn blend_with_different_vertex_counts_keeps_corners() {
 }
 
 #[test]
+fn many_dense_circle_sections_loft() {
+    // 10 sections of 256-gons overflow 2 + 8·id tags; the loft must still be a closed solid
+    let ring = |r: f64| -> Vec<_> {
+        (0..256)
+            .map(|i| {
+                let a = TAU * i as f64 / 256.0;
+                v2(r * a.cos(), r * a.sin())
+            })
+            .collect()
+    };
+    let secs: Vec<_> = (0..10).map(|i| (ring(5.0 - 0.3 * i as f64), i as f64)).collect();
+    let b = blend(&secs).unwrap();
+    closed(&b);
+    let area = |r: f64| 128.0 * r * r * (TAU / 256.0).sin();
+    // frustum bands between polygon sections, exact for similar rings
+    let want: f64 = (0..9)
+        .map(|i| {
+            let (a0, a1) = (area(5.0 - 0.3 * i as f64), area(5.0 - 0.3 * (i + 1) as f64));
+            (a0 + a1 + (a0 * a1).sqrt()) / 3.0
+        })
+        .sum();
+    assert!((b.volume() - want).abs() < 1e-6 * want, "{} vs {want}", b.volume());
+}
+
+#[test]
 fn edge_ids_survive_vertex_insertion() {
     let sq = [v2(0., 0.), v2(2., 0.), v2(2., 2.), v2(0., 2.)];
     let a = extrude_ids(&sq, &[0, 1, 2, 3], 0.0, 1.0).unwrap();

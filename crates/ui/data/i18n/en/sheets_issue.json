@@ -126,5 +126,8 @@
  "sheets.std.iso.document_type": "Document type",
  "sheets.cloud.hint": "Revision cloud: click points around the change over a view, Enter places it, Esc cancels",
  "sheets.cloud.few": "A cloud needs 3 or more points",
- "sheets.cloud.no_view": "Start the cloud over a view placed on the sheet"
+ "sheets.cloud.no_view": "Start the cloud over a view placed on the sheet",
+ "sheets.redline.hint": "Markup: click points on the sheet, Enter or a double click places it, Esc cancels",
+ "sheets.redline.few": "This markup needs more points",
+ "sheets.redline.need_text": "Type the markup text in the issues window first"
 }

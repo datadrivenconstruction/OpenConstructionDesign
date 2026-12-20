@@ -1,0 +1,195 @@
+{
+ "request": "Steel Warren truss 6000 mm long (x, centred), 600 mm deep from z = 0, in the plane y = 0. Top and bottom chords are 100 x 100 x 5 mm square hollow sections over the full length; two end posts of the same section stand between them at the ends. Six 80 x 80 mm diagonals zig-zag between the chords, starting at the bottom chord 50 mm in from the left end, panel length (span - 100) / 6, alternately up and down, each running from chord face to chord face node. Span is the parameter; 7200 mm as a second type.",
+ "expect": {
+  "size": [
+   6000,
+   100,
+   600
+  ],
+  "parts": {
+   "chord": {
+    "count": 2,
+    "each": [
+     6000,
+     100,
+     100
+    ],
+    "material": "steel"
+   },
+   "post": {
+    "count": 2,
+    "each": [
+     100,
+     100,
+     400
+    ]
+   },
+   "diag": {
+    "count": 6,
+    "material": "steel"
+   }
+  },
+  "touch": [
+   [
+    "diag",
+    "chord"
+   ],
+   [
+    "post",
+    "chord"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Span": 7200
+    },
+    "size": [
+     7200,
+     100,
+     600
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Warren truss",
+  "category": "structural",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Span",
+    "type": "length",
+    "default": 6000,
+    "min": 3000,
+    "max": 12000
+   },
+   {
+    "name": "Depth",
+    "type": "length",
+    "default": 600
+   },
+   {
+    "name": "N",
+    "type": "int",
+    "default": 6,
+    "min": 2,
+    "max": 12
+   },
+   {
+    "name": "Pnl",
+    "type": "length",
+    "formula": "(Span - 100mm) / N"
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "S355 steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Chord",
+    "extrude": {
+     "frame": [
+      -50,
+      0,
+      50,
+      100,
+      5
+     ]
+    },
+    "z": [
+     "-Span/2",
+     "Span/2"
+    ],
+    "mat": "Steel",
+    "dir": "x",
+    "pattern": "array(2, 0mm, 0mm, Depth - 100mm)"
+   },
+   {
+    "name": "EndPost",
+    "extrude": {
+     "frame": [
+      -50,
+      100,
+      50,
+      "Depth-100",
+      5
+     ]
+    },
+    "z": [
+     "-Span/2",
+     "-Span/2+100"
+    ],
+    "mat": "Steel",
+    "dir": "x",
+    "pattern": "array(2, Span - 100mm, 0mm, 0mm)"
+   },
+   {
+    "name": "DiagUp",
+    "sweep": {
+     "rect": [
+      -40,
+      -40,
+      40,
+      40
+     ]
+    },
+    "path": [
+     [
+      "-Span/2+50",
+      0,
+      100
+     ],
+     [
+      "-Span/2+50+Pnl",
+      0,
+      "Depth-100"
+     ]
+    ],
+    "mat": "Steel",
+    "pattern": "array(N / 2, 2 * Pnl, 0mm, 0mm)"
+   },
+   {
+    "name": "DiagDown",
+    "sweep": {
+     "rect": [
+      -40,
+      -40,
+      40,
+      40
+     ]
+    },
+    "path": [
+     [
+      "-Span/2+50+Pnl",
+      0,
+      "Depth-100"
+     ],
+     [
+      "-Span/2+50+2*Pnl",
+      0,
+      100
+     ]
+    ],
+    "mat": "Steel",
+    "pattern": "array(N / 2, 2 * Pnl, 0mm, 0mm)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Span"
+   ],
+   "rows": {
+    "6000": [
+     6000
+    ],
+    "7200": [
+     7200
+    ]
+   }
+  }
+ }
+}

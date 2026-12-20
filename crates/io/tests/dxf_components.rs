@@ -247,8 +247,31 @@ fn a_host_thickness_part_is_as_long_as_its_wall_in_ifc_and_parquet() {
     assert_eq!(long.len(), 2);
     assert!((long[0] - 0.2).abs() < 1e-5 && (long[1] - 0.365).abs() < 1e-5, "parquet {long:?}");
 
-    // y extents of the sleeve bodies (120 mm wide in x): one body per wall thickness
+    // exact: one extrusion per wall, as deep as the wall is thick
     let ifc = ddc_io::ifc::export_ifc(&m).unwrap();
+    // the family bodies: items of the representation maps (walls and openings extrude too)
+    let line = |id: &str| ifc.lines().find(|l| l.starts_with(&format!("{id}="))).unwrap();
+    let items: Vec<&str> = ifc
+        .lines()
+        .filter(|l| l.contains("=IFCREPRESENTATIONMAP("))
+        .flat_map(|l| {
+            let rep = l.trim_end_matches(");").rsplit(',').next().unwrap();
+            let r = line(rep);
+            r[r.rfind('(').unwrap() + 1..].trim_end_matches([')', ';']).split(',').map(|i| line(i.trim())).collect::<Vec<_>>()
+        })
+        .collect();
+    let mut depth: Vec<f64> = items
+        .into_iter()
+        .filter(|l| l.contains("=IFCEXTRUDEDAREASOLID("))
+        .map(|l| l.trim_end_matches(");").rsplit(',').next().unwrap().replace(".E", "E").parse::<f64>().unwrap())
+        .collect();
+    depth.sort_by(f64::total_cmp);
+    assert_eq!(depth.len(), 2, "one extrusion per wall: {depth:?}");
+    assert!((depth[0] - 0.2).abs() < 1e-6 && (depth[1] - 0.365).abs() < 1e-6, "ifc {depth:?}");
+
+    // triangles (exact geometry off): y extents of the sleeve bodies (120 mm wide in x)
+    let opts = ddc_io::ifc::IfcOptions { tessellate: true, ..Default::default() };
+    let ifc = ddc_io::ifc::export_ifc_with(&m, &opts).unwrap().0;
     let mut ifc_long: Vec<f64> = ifc
         .lines()
         .filter_map(|l| l.split_once("IFCCARTESIANPOINTLIST3D(").map(|x| x.1))

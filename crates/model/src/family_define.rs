@@ -334,9 +334,61 @@ fn detail(v: Option<&J>, path: &str) -> Result<Vec<String>, Rejection> {
     Ok(out)
 }
 
+/// Keys a form reads; any other key would be dropped without a word.
+const FORM_KEYS: [&str; 29] = [
+    "name", "extrude", "revolve", "sweep", "blend", "loft", "z", "dir", "axis", "angle", "path", "at", "scale", "twist",
+    "upright", "void", "cuts", "inside", "mat", "material", "pattern", "detail", "views", "visible", "turn", "round",
+    "bend", "chamfer", "shell",
+];
+
+/// What a form key a program may guess is written as here.
+fn form_key_hint(k: &str) -> String {
+    let low = k.to_lowercase();
+    let hint = match low.as_str() {
+        "fillet" | "fillets" | "radius" | "edges" | "rounded" => "edges are rounded by \"round\": [r] (extrude, loft) or \"bend\": r (sweep path corners)",
+        "bevel" => "edges are cut by \"chamfer\": c (extrude)",
+        "hollow" | "thickness" | "wall" | "thick" => "a hollow body is \"shell\": [wall] or [wall, floor] (extrude, loft)",
+        "hole" | "holes" | "cut" | "subtract" => "a hole is its own form with \"void\": true and \"cuts\": [\"Part\"]",
+        "array" | "grid" | "polar" | "mirror" | "repeat" | "copies" | "count" | "along" | "each" | "move" => {
+            "copies are one line in \"pattern\": \"array(n, dx, dy, dz)\", \"grid(nx, ny, dx, dy)\", \"polar(n, cx, cy)\", \"mirror(x, 0)\""
+        }
+        "rotate" | "rotation" | "rot" => "a turn is \"turn\": [angle, c1, c2] or [angle, c1, c2, \"x\"]",
+        "helix" | "spiral" | "coil" | "rise" => "a helix is a sweep whose path holds {\"arc\": [angle, cx, cy, \"z\", rise]}",
+        "range" | "height" | "from" | "to" => "the extent along dir is \"z\": [from, to]",
+        "material_name" | "finish" => "a material is \"mat\": \"<material parameter>\" or \"material\": \"<name>\"",
+        _ => "",
+    };
+    let near = FORM_KEYS.iter().min_by_key(|w| strsim_lev(&low, w)).filter(|w| strsim_lev(&low, w) <= 2);
+    match (hint, near) {
+        ("", Some(w)) => format!("unknown key '{k}' in a form: did you mean '{w}'? Keys: {}", FORM_KEYS.join(", ")),
+        ("", None) => format!("unknown key '{k}' in a form; keys: {}", FORM_KEYS.join(", ")),
+        (h, _) => format!("unknown key '{k}' in a form: {h}"),
+    }
+}
+
+fn strsim_lev(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut prev = row[0];
+        row[0] = i + 1;
+        for j in 0..b.len() {
+            let cur = row[j + 1];
+            row[j + 1] = (prev + usize::from(ca != b[j])).min(row[j] + 1).min(cur + 1);
+            prev = cur;
+        }
+    }
+    row[b.len()]
+}
+
 fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
     let o = obj(v, path)?;
     let p = |k: &str| format!("{path}/{k}");
+    // notes a program leaves for itself are no geometry and pass
+    let note = |k: &str| k.starts_with('_') || matches!(k, "note" | "notes" | "comment" | "description" | "label");
+    if let Some(k) = o.keys().find(|k| !note(k) && !FORM_KEYS.contains(&k.as_str())) {
+        return Err(rej(&p(k), form_key_hint(k)));
+    }
     let z = || -> Result<(String, String), Rejection> {
         let [a, b] = exprs::<2>(o.get("z"), &p("z"))?;
         Ok((a, b))
@@ -959,6 +1011,21 @@ mod tests {
         // same name again is refused, not overwritten
         let r = m.define_family_json(TABLE).unwrap().unwrap_err();
         assert_eq!((r.code, r.path.as_str()), ("exists", "/name"));
+    }
+
+    #[test]
+    fn an_unknown_form_key_is_refused_with_what_to_write() {
+        let mut m = Model::open(":memory:").unwrap();
+        let with = |k: &str| TABLE.replace(r#""z": ["Height - 40mm", "Height"]}"#, &format!(r#""z": ["Height - 40mm", "Height"], "{k}": 5}}"#));
+        let r = m.define_family_json(&with("fillet")).unwrap().unwrap_err();
+        assert_eq!(r.path, "/forms/0/fillet");
+        assert!(r.msg.contains("\"round\""), "{}", r.msg);
+        let r = m.define_family_json(&with("chamfr")).unwrap().unwrap_err();
+        assert!(r.msg.contains("did you mean 'chamfer'"), "{}", r.msg);
+        let r = m.define_family_json(&with("array")).unwrap().unwrap_err();
+        assert!(r.msg.contains("pattern"), "{}", r.msg);
+        // a note is no geometry: it passes
+        assert!(m.define_family_json(&with("note").replace("\"note\": 5", "\"note\": \"top board\"")).unwrap().is_ok());
     }
 
     #[test]

@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Hindi haba: {text}",
  "edit_status.seed.level": "Antas 1",
  "edit_status.seed.wt_masonry": "Masonerya 200",
- "edit_status.ed.opening_placed": "Nailagay ang opening #{id}",
+ "edit_status.ed.opening_placed": "{what} #{id}: nailagay",
  "edit_status.ed.opening_not_placed": "Hindi nailagay ang opening: {e}",
  "edit_status.ed.no_opening": "Walang ganoong opening",
  "edit_status.ed.no_host": "Walang pader ang opening",

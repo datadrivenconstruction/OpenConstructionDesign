@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "Irrottaa laitteen tai reitin pään verkosta. Valitse liitin tai reitin pää.",
  "cmd.mep.browser": "Järjestelmäselain",
  "cmd.mep.browser.desc": "Näyttää järjestelmät, virtauksen ja koot reitteittäin, laitteet ja pelkät tarkistushavainnot.",
- "fe.cat.air_terminal": "Ilmanvaihtopäätteet",
- "fe.cat.electrical": "Sähkölaitteet",
  "tool.conduit": "Putki",
  "tool.terminal": "Ilmanvaihtopääte",
  "tool.fixture": "LVI-kaluste",

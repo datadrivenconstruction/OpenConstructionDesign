@@ -1,7 +1,7 @@
 {
  "schv.browser": "Extrase",
  "schv.new": "+ Extras nou",
- "schv.new_tip": "Salvează fila deschisă a tabelului ca extras al proiectului",
+ "schv.new_tip": "Alegeți o categorie: lista ei se deschide în tabel și rămâne în proiect",
  "schv.row_tip": "Clic pentru a deschide · trageți pe o planșă pentru a plasa",
  "schv.default": "Extras",
  "schv.gone": "Acest extras nu mai este în proiect",

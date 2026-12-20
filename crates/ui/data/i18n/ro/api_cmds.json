@@ -96,5 +96,6 @@
  "api.cmd.open_sample": "Deschide proiectul exemplu",
  "api.cmd.list_versions": "Listează versiunile păstrate ale proiectului",
  "api.cmd.compare_versions": "Compară două versiuni păstrate",
- "api.cmd.restore_version": "Cere restaurarea unei versiuni păstrate"
+ "api.cmd.restore_version": "Cere restaurarea unei versiuni păstrate",
+ "api.cmd.plan_rooms": "Planuri de etaj dintr-o listă de încăperi, cu cifrele lor"
 }
