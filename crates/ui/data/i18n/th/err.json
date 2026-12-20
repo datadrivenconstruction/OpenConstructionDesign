@@ -62,6 +62,7 @@
  "opt.mullion_d": "ความลึกแนวกรอบ",
  "browser.plan": "แผนผัง",
  "browser.open": "เปิด",
+ "browser.open_tip": "ดับเบิลคลิกเพื่อเปิด",
  "browser.flip": "กลับทิศทางมุมมอง",
  "browser.delete": "ลบ",
  "empty.families.title": "ยังไม่มีแฟมิลีที่ใช้งาน",

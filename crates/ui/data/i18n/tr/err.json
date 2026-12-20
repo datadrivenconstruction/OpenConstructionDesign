@@ -62,6 +62,7 @@
  "opt.mullion_d": "Dikme derinliği",
  "browser.plan": "Plan",
  "browser.open": "Aç",
+ "browser.open_tip": "Açmak için çift tıklayın",
  "browser.flip": "Görünüm yönünü çevir",
  "browser.delete": "Sil",
  "empty.families.title": "Henüz kullanılan aile yok",

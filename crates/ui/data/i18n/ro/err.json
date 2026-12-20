@@ -62,6 +62,7 @@
  "opt.mullion_d": "Adâncimea montantului",
  "browser.plan": "Plan",
  "browser.open": "Deschide",
+ "browser.open_tip": "Faceți dublu clic pentru a deschide",
  "browser.flip": "Inversează direcția vederii",
  "browser.delete": "Șterge",
  "empty.families.title": "Nicio familie în uz încă",
