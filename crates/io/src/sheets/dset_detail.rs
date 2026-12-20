@@ -975,7 +975,8 @@ fn level_box(p: &ViewPrim, scale: f64) -> Option<[f64; 4]> {
     let tri = th * 0.8;
     let e = format!("+{:.3}", elevation.abs());
     let w = super::text_w(&e, th).max(super::text_w(name, th));
-    let below = if name.is_empty() { 0.3 } else { th + 0.9 };
+    // without a name the mark sits on its line: a ground or slab top there is the level itself
+    let below = if name.is_empty() { -0.05 } else { th + 0.9 };
     Some([
         b.0 - tri * k,
         b.1 - below * k,
