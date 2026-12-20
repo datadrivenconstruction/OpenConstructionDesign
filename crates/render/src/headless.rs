@@ -2001,6 +2001,46 @@ mod tests {
         assert!(got.iter().all(|g| g.0), "edge broken (x, y, line, above, below):\n{list}");
     }
 
+    /// The edge of a column standing on a slab reaches the slab: its foot is as dark as its middle,
+    /// near and far (an edge meeting another element's face is not taken for one crossing it).
+    #[test]
+    fn a_column_edge_reaches_the_slab_it_stands_on() {
+        let s = Scene::new(vec![
+            block(1, [200, 200, 198], [0., 0., 0.], [6., 3., 0.5]),
+            block(2, [200, 200, 198], [2.8, 1.2, 0.5], [3.2, 1.6, 3.0]),
+        ]);
+        let size = (256_u32, 160_u32);
+        let mut got = vec![];
+        for distance in [8.0_f32, 30.0, 80.0] {
+            for yaw in [-1.1_f32, -1.9] {
+                let cam = eye_at(yaw, 0.35, distance);
+                let vp = cam.view_proj(size.0 as f32 / size.1 as f32);
+                let Ok(img) = render_rgba(&s, &cam, size, &Look::default()) else {
+                    return eprintln!("offscreen skipped: no adapter");
+                };
+                let sum = |x: usize, y: usize| px(&img, x, y).iter().map(|&v| i32::from(v)).sum::<i32>();
+                let at = |p: Vec3| {
+                    let c = vp * p.extend(1.0);
+                    (((c.x / c.w * 0.5 + 0.5) * size.0 as f32) as usize, ((0.5 - c.y / c.w * 0.5) * size.1 as f32) as usize)
+                };
+                // the column's front vertical edge (nearest the camera) and the darkest pixel across it
+                let front = (cam.eye() - Vec3::new(3.0, 1.4, 1.0)).truncate();
+                let (ex, ey) = (if front.x < 0.0 { 2.8 } else { 3.2 }, if front.y < 0.0 { 1.2 } else { 1.6 });
+                let dark = |z: f32| {
+                    let (x, y) = at(Vec3::new(ex, ey, z));
+                    (x.saturating_sub(1)..=x + 1).map(|x| sum(x, y)).min().unwrap()
+                };
+                let (foot, mid, face) = (dark(0.5), dark(1.75), {
+                    let (x, y) = at(Vec3::new(3.0, 1.4, 1.75) + Vec3::new(ex - 3.0, ey - 1.4, 0.0) * 0.5);
+                    sum(x, y)
+                });
+                got.push((foot <= mid + 60 && mid + 8 < face, format!("{distance} m, yaw {yaw}: foot {foot}, middle {mid}, face {face}")));
+            }
+        }
+        let list = got.iter().map(|g| g.1.as_str()).collect::<Vec<_>>().join("\n");
+        assert!(got.iter().all(|g| g.0), "column edge does not reach the slab:\n{list}");
+    }
+
     /// Presets light a wall facing the evening sun by the time of day: evening warmer than
     /// noon, overcast not warmer than noon.
     #[test]
