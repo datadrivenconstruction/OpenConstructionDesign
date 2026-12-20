@@ -7,8 +7,8 @@ use ddc_ai::catalog::{self, Access};
 use ddc_ai::toolset;
 use serde_json::json;
 
-const READS: [&str; 5] = ["list_rules", "get_rule", "explain", "conflicts", "compare_variants"];
-const WRITES: [&str; 4] = ["set_rule", "lock", "unlock", "regenerate"];
+const READS: [&str; 6] = ["list_rules", "get_rule", "explain", "conflicts", "compare_variants", "generate_variants"];
+const WRITES: [&str; 5] = ["set_rule", "lock", "unlock", "regenerate", "apply_variant"];
 /// What the whole group may cost a request.
 const MAX_TOKENS: u64 = 1500;
 
@@ -64,6 +64,9 @@ fn calls_are_checked_before_a_handler_runs() {
     ok("conflicts", json!({"changes": {"floors": 40}}));
     ok("compare_variants", json!({"n": 4, "seed": 7, "vary": ["grid.span"]}));
     ok("regenerate", json!({"variant": 2, "seed": 7}));
+    ok("generate_variants", json!({}));
+    ok("generate_variants", json!({"n": 3, "max_overlap": 80, "project": "P1"}));
+    ok("apply_variant", json!({"variant": 2, "n": 3, "max_overlap": 80}));
     bad("get_rule", json!({}));
     bad("set_rule", json!({}));
     bad("set_rule", json!({"rules": 3}));
@@ -73,4 +76,7 @@ fn calls_are_checked_before_a_handler_runs() {
     bad("compare_variants", json!({"n": ddc_ai::limits::VARIANTS.hi() + 1}));
     bad("compare_variants", json!({"vary": ["corridor.width"]}));
     bad("regenerate", json!({"geometry": [[0, 0]]}));
+    bad("generate_variants", json!({"max_overlap": 99}));
+    bad("generate_variants", json!({"n": 0}));
+    bad("apply_variant", json!({"n": 3}));
 }
