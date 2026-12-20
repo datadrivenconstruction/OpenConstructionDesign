@@ -13,6 +13,7 @@ use crate::dxf;
 use crate::pdf;
 
 mod anno;
+mod assembly;
 mod annot;
 mod arrange;
 mod declutter;
@@ -36,6 +37,8 @@ mod dwg_model;
 pub mod dset_fixture;
 #[doc(hidden)]
 pub mod dset_samples;
+#[cfg(test)]
+mod assembly_tests;
 #[cfg(test)]
 mod dset_docs_tests;
 #[cfg(test)]
@@ -78,6 +81,9 @@ pub use dset::{
 pub use dset_audit::{audit_set, audit_tables, AuditReport, Finding, FINDINGS};
 pub use dset_callout::Callout;
 pub use dset_blocks::{opening_types, OpeningType, BLOCKS as SET_BLOCKS, OPENING_TYPES, TOTAL as TOTAL_KEY};
+pub use assembly::{
+    assembly_key, family_keys, make_assembly_sheet, parse_assembly_key, plan_assembly, AssemblyOptions, AssemblyPlan, PARTS as ASSEMBLY_PARTS,
+};
 pub use dset_content::{member_types, Content, MemberType};
 pub use dset_country::North;
 pub use draw_std::{
