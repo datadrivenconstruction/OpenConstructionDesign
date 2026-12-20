@@ -862,6 +862,7 @@ pub fn run(
                 let r = crate::room_loads::run(&mut app.ed, None);
                 app.hvac_values.loads = Some((app.ed.revision, r));
                 app.hvac_values.open = true;
+                app.hvac_values.seek_loads = 12;
                 if s.arg.contains("checked") {
                     let h = app.ed.model.heating_result_hash().map_err(e)?.unwrap_or_default();
                     app.ed.model.review_mark(ddc_model::SCOPE_HEATING, "A. Engineer", "2026-12-20", &h).map_err(e)?;
