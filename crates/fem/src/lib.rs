@@ -26,6 +26,8 @@ mod element;
 pub mod skyline;
 mod solve;
 #[cfg(test)]
+mod modal_tests;
+#[cfg(test)]
 mod tests;
 
 pub use solve::{solve, CaseResult, Diagram, EnvelopeResult, Equilibrium, Solution, Summary};
