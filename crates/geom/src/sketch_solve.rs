@@ -577,6 +577,47 @@ pub fn solve(sk: &Sketch, opt: &Options) -> Report {
     }
 }
 
+/// Largest step of a drag, as a share of the sketch size: small enough that each solve starts
+/// next to the branch it left, so the sketch never jumps to another solution.
+const DRAG_STEP: f64 = 0.05;
+
+/// Drags point `p` to `to` along a straight line in small steps, each solve starting from the
+/// previous solution (continuation). Stops at the first step that does not converge and returns
+/// its report; the last converged state is what the caller should keep in that case.
+pub fn drag(sk: &Sketch, p: P, to: [f64; 2], opt: &Options) -> Report {
+    let mut cur = sk.clone();
+    let mut o = opt.clone();
+    if !o.pinned.contains(&p) {
+        o.pinned.push(p);
+    }
+    let from = match cur.pts.get(p) {
+        Some(f) => *f,
+        None => return solve(&cur, &o),
+    };
+    let (mut lo, mut hi) = ([f64::MAX; 2], [f64::MIN; 2]);
+    for q in cur.pts.iter().chain([&to]) {
+        for k in 0..2 {
+            lo[k] = lo[k].min(q[k]);
+            hi[k] = hi[k].max(q[k]);
+        }
+    }
+    let size = (hi[0] - lo[0]).hypot(hi[1] - lo[1]).max(1e-9);
+    let len = (to[0] - from[0]).hypot(to[1] - from[1]);
+    let n = if len.is_finite() { ((len / (DRAG_STEP * size)).ceil() as usize).clamp(1, 64) } else { 1 };
+    let mut last = None;
+    for i in 1..=n {
+        let t = i as f64 / n as f64;
+        cur.pts[p] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+        let r = solve(&cur, &o);
+        if !r.converged {
+            return r;
+        }
+        cur.pts = r.pts.clone();
+        last = Some(r);
+    }
+    last.unwrap_or_else(|| solve(&cur, &o))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -857,5 +898,32 @@ mod tests {
         let r = solve(&s, &Options::default());
         assert_eq!(r.verdict(), Verdict::Conflict, "{r:?}");
         assert_eq!(r.conflicting[0].0, 5);
+    }
+
+    #[test]
+    fn drag_follows_the_branch_it_started_on() {
+        // two unit links A-C-B; B swings a quarter turn about A, C must stay left of A->B
+        let mut s = Sketch::default();
+        let (a, b) = (s.point(0.0, 0.0), s.point(1.99, 0.0));
+        let c = s.point(0.995, (1.0f64 - 0.995 * 0.995).sqrt());
+        s.add(1, Geo::Fix(a, 0.0, 0.0));
+        s.add(2, Geo::Dist(a, c, 1.0));
+        s.add(3, Geo::Dist(b, c, 1.0));
+        let r = drag(&s, b, [0.0, 1.99], &Options::default());
+        assert!(r.converged, "{r:?}");
+        assert!(near(r.pts[b], [0.0, 1.99]), "{:?}", r.pts[b]);
+        let q = r.pts[c];
+        assert!(q[0] < -0.05 && (q[1] - 0.995).abs() < 1e-3, "jumped to the other branch: {q:?}");
+        assert!((q[0].hypot(q[1]) - 1.0).abs() < 1e-7);
+    }
+
+    #[test]
+    fn drag_respects_fix_and_zero_length() {
+        let mut s = rect(2.0, 1.0);
+        s.add(6, Geo::Dist(0, 1, 2.0));
+        let r = drag(&s, 0, [5.0, 5.0], &Options::default());
+        assert!(near(r.pts[0], [0.0, 0.0]), "Fix must win: {:?}", r.pts[0]);
+        let r0 = drag(&s, 2, s.pts[2], &Options::default());
+        assert!(r0.converged);
     }
 }
