@@ -3,7 +3,7 @@
 //! A sheet as a picture, for files that take no vector page: lines at their weight, even-odd
 //! fills and the letters of the PDF fonts in the order and shape the PDF writes them.
 
-use super::{embedded, glyph_or_alike, rtl, Item, PdfImage, Sheet, EMBEDDED_FONT};
+use super::{embedded, shape, Item, PdfImage, Sheet, EMBEDDED_FONT};
 
 /// Scan lines per pixel row; across, the coverage is exact.
 const SUB: usize = 4;
@@ -160,11 +160,14 @@ pub(crate) fn picture(sheet: &Sheet, px_per_mm: f64) -> PdfImage {
     let (w, h) = (side(sheet.width_mm), side(sheet.height_mm));
     let mut c = Canvas { w, h, k: px_per_mm, rgba: vec![255; w * h * 4], cover: vec![0.0; w] };
     let more = embedded::candidates();
-    let mut faces: Vec<ttf_parser::Face> = vec![];
+    let (mut faces, mut datas): (Vec<ttf_parser::Face>, Vec<&[u8]>) = (vec![], vec![]);
     let kana = |i: &Item| matches!(i, Item::Text { string, .. } if string.chars().any(embedded::is_kana));
     let order = embedded::visit_order(more.len(), sheet.items.iter().any(kana));
     for data in std::iter::once(EMBEDDED_FONT).chain(order.iter().map(|k| more[*k].as_ref())) {
-        faces.extend(ttf_parser::Face::parse(data, 0).ok());
+        if let Ok(f) = ttf_parser::Face::parse(data, 0) {
+            faces.push(f);
+            datas.push(data);
+        }
     }
     for it in &sheet.items {
         match it {
@@ -178,22 +181,23 @@ pub(crate) fn picture(sheet: &Sheet, px_per_mm: f64) -> PdfImage {
             Item::Text { pos, height_mm, rotation, string, rgb, .. } => {
                 let (sin, cos) = rotation.to_radians().sin_cos();
                 let mut along = 0.0;
-                for ch in rtl::visual(string).chars() {
-                    let of = |f: &ttf_parser::Face<'_>| glyph_or_alike(f, ch);
-                    let Some((face, id)) = faces.iter().find_map(|f| of(f).map(|g| (f, g))) else {
+                // shaped and in drawing order, as the PDF writer lays the same text out
+                for g in shape::layout(string, &datas) {
+                    let Some(face) = faces.get(g.font).filter(|_| g.gid != 0) else {
                         along += height_mm * 0.55;
                         continue;
                     };
+                    let id = ttf_parser::GlyphId(g.gid);
                     let k = height_mm / f64::from(face.units_per_em());
                     let mut o = Outline::default();
                     face.outline_glyph(id, &mut o);
                     let place = |p: &[f64; 2]| {
-                        let (x, y) = (along + p[0] * k, p[1] * k);
+                        let (x, y) = (along + g.dx * height_mm + p[0] * k, g.dy * height_mm + p[1] * k);
                         [pos[0] + x * cos - y * sin, pos[1] + x * sin + y * cos]
                     };
                     let rings: Vec<Vec<[f64; 2]>> = o.rings.iter().map(|r| r.iter().map(place).collect()).collect();
                     c.fill(&rings, *rgb, false);
-                    along += f64::from(face.glyph_hor_advance(id).unwrap_or(0)) * k;
+                    along += g.adv * height_mm;
                 }
             }
             Item::Image { .. } | Item::Picture { .. } => {}
