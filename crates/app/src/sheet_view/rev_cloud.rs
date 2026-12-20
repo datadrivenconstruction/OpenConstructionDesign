@@ -41,6 +41,8 @@ pub(super) fn to_view(
     let view = match def.view {
         ViewRef::Plan { level, .. } => AnnoView::Plan(level),
         ViewRef::View(id) => AnnoView::Section(id),
+        // a 3D view takes no annotations
+        ViewRef::View3d(_) => return None,
     };
     let ring = pts
         .iter()

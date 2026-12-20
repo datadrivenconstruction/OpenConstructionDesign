@@ -435,12 +435,13 @@ pub struct EditorApp {
 /// Install the 3D renderer into the egui-wgpu callback resources.
 #[cfg(feature = "gui")]
 pub fn install_renderer(rs: &RenderState, scene: &ddc_render::Scene) {
+    let samples = rs_samples(rs);
     let mut r = Renderer::new(
         &rs.device,
         Targets {
             color: rs.target_format,
             depth: Some(wgpu::TextureFormat::Depth32Float),
-            samples: crate::gfx::window_samples(),
+            samples,
         },
         scene,
     );
@@ -463,6 +464,17 @@ pub fn install_renderer(rs: &RenderState, scene: &ddc_render::Scene) {
     );
     r.set_adapter(&rs.adapter.get_info());
     rs.renderer.write().callback_resources.insert(r);
+}
+
+/// Sample count of the pass `rs` paints into: offscreen states always multisample, the window
+/// may have dropped to one (recovery, web) and the 3D pipelines must match the pass.
+#[cfg(feature = "gui")]
+pub fn rs_samples(rs: &RenderState) -> u32 {
+    if rs.renderer.read().callback_resources.get::<crate::shot::Offscreen>().is_some() {
+        crate::shot::SAMPLES
+    } else {
+        crate::gfx::window_samples()
+    }
 }
 
 #[cfg(not(feature = "gui"))]

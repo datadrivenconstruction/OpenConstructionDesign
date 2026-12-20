@@ -96,6 +96,7 @@ pub fn effective_crop(m: &Model, v: &ViewportDef) -> Result<Option<[f64; 4]>, Sh
     let key = match v.view {
         ViewRef::Plan { level, .. } => ddc_model::ViewKey::Plan(level),
         ViewRef::View(id) => ddc_model::ViewKey::Section(id),
+        ViewRef::View3d(_) => ddc_model::ViewKey::ThreeD,
     };
     let view = m.view_crop(key).map_err(me)?;
     Ok(match (v.crop, view) {
@@ -126,6 +127,7 @@ pub fn view_drawing(m: &Model, v: &ViewportDef) -> Result<PlanView, SheetError> 
         ViewRef::View(id) => m
             .draw_view_def(id, &m.grid_axes(None).map_err(me)?)
             .map_err(me),
+        ViewRef::View3d(id) => m.draw_view3d(id).map_err(me),
     }
 }
 
@@ -898,10 +900,10 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
     }
     let content = Content::of(&s);
     // the model is the same for every view of the sheet: counted once
-    let cuts = vps.iter().any(|(_, v)| matches!(v.view, ViewRef::View(_)));
+    let cuts = vps.iter().any(|(_, v)| matches!(v.view, ViewRef::View(_) | ViewRef::View3d(_)));
     let heavy = if cuts { m.view_overload().map_err(me)? } else { 0 };
     for (_, v) in &vps {
-        if heavy > 0 && matches!(v.view, ViewRef::View(_)) {
+        if heavy > 0 && matches!(v.view, ViewRef::View(_) | ViewRef::View3d(_)) {
             warnings.push(fill(ctx, "warn_heavy", &v.title, heavy));
         }
         let mut d = view_drawing(m, v)?;
@@ -909,7 +911,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         let rooms = content.as_ref().is_none_or(Content::shows_rooms);
         let typical = match v.view {
             ViewRef::Plan { level, .. } => typical_of(&s, level),
-            ViewRef::View(_) => None,
+            ViewRef::View(_) | ViewRef::View3d(_) => None,
         };
         let note = match typical.filter(|_| rooms) {
             Some(t) => match typical_room_numbers(m, v, &t, &levels, &mut d, ctx)? {
@@ -1019,7 +1021,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         if content.as_ref().is_none_or(|c| *c == Content::Floor) {
             let on = match v.view {
                 ViewRef::Plan { level, .. } => typical_of(&s, level).unwrap_or_else(|| vec![level]),
-                ViewRef::View(_) => vec![],
+                ViewRef::View(_) | ViewRef::View3d(_) => vec![],
             };
             super::dset_callout::draw(&mut dr, k, id, v, &on, &refs.callouts, rects[k]);
         }

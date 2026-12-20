@@ -853,6 +853,22 @@ mod tests {
         let bad = parse_3d(&json!({"target": {"refs": ["door:1"]}})).unwrap();
         assert!(view3d(&ed, Units::default(), &bad).err().expect("bad ref must fail").contains("door:1"));
     }
+
+    // the window dropped to one sample (recovery rung, weak adapter) while the offscreen pass keeps 4
+    #[cfg(feature = "gui")]
+    #[test]
+    fn render_3d_with_a_single_sample_window_matches_the_offscreen_msaa_pass() {
+        if !have_gpu() {
+            return;
+        }
+        let was = crate::gfx::window_samples();
+        crate::gfx::set_window_samples(1);
+        let ed = scene();
+        let r = view3d(&ed, Units::default(), &parse_3d(&json!({"camera": {"preset": "iso"}, "max_px": 320})).unwrap());
+        crate::gfx::set_window_samples(was);
+        let r = r.expect("render_3d must not fail on a sample count mismatch");
+        assert!(r.out.image.bytes.starts_with(&[0x89, b'P', b'N', b'G']));
+    }
 }
 
 #[cfg(test)]
