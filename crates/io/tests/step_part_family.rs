@@ -149,11 +149,30 @@ fn sphere_cone_and_torus_from_step_are_closed_and_hold_their_volume() {
         ("cylinder_mm.stp", Kind::Axial, PI * 100.0 * 20.0 * mm3),
     ];
     let sinc = |t: f64| if t > 0.0 { t.sin() / t } else { 1.0 };
+    // every sample is checked and every miss reported together
+    let mut misses: Vec<String> = vec![];
     for (file, kind, want) in cases {
-        let src = read_path(&dir.join(file), Axes { unit: 1.0, y_up: false }).unwrap();
-        assert!(src.warnings.is_empty(), "{file}: {:?}", src.warnings);
-        closed_two_faces_per_edge(&src, file);
-        no_close_vertex_pairs(&src, file);
+        let src = match read_path(&dir.join(file), Axes { unit: 1.0, y_up: false }) {
+            Ok(s) => s,
+            Err(e) => {
+                let why = ddc_io::compimport::step::read(&std::fs::read(dir.join(file)).unwrap())
+                    .map(|s| s.warnings)
+                    .unwrap_or_default();
+                misses.push(format!("{file}: {e}; reader notes {why:?}"));
+                continue;
+            }
+        };
+        if !src.warnings.is_empty() {
+            misses.push(format!("{file}: warnings {:?}", src.warnings));
+        }
+        let before = misses.len();
+        let r = std::panic::catch_unwind(|| {
+            closed_two_faces_per_edge(&src, file);
+            no_close_vertex_pairs(&src, file);
+        });
+        if let Err(e) = r {
+            misses.push(format!("{file}: {}", e.downcast_ref::<String>().cloned().unwrap_or_default()));
+        }
         let v: f64 = src
             .parts
             .iter()
@@ -163,6 +182,10 @@ fn sphere_cone_and_torus_from_step_are_closed_and_hold_their_volume() {
         let (du, dv) = max_steps(&src, kind);
         let low = want * sinc(du) * sinc(dv);
         let high = if matches!(kind, Kind::Torus) { want * (1.0 + (1.0 - sinc(du) * sinc(dv))) } else { want * (1.0 + 1e-9) };
-        assert!(v >= low * (1.0 - 1e-9) && v <= high, "{file}: {v} outside {low}..{high} (steps {du:.4} {dv:.4} rad)");
+        if !(v >= low * (1.0 - 1e-9) && v <= high) {
+            misses.push(format!("{file}: volume {v} outside {low}..{high} (steps {du:.4} {dv:.4} rad, true {want})"));
+        }
+        let _ = before;
     }
+    assert!(misses.is_empty(), "{}", misses.join("\n"));
 }
