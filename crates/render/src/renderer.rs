@@ -1061,7 +1061,9 @@ impl Renderer {
                 source: wgpu::ShaderSource::Wgsl(format!("{common}\n{body}").into()),
             })
         };
-        let shader = module("ddc-mesh", include_str!("mesh.wgsl"));
+        let sel = std::env::var("DDC_PROBE_SEL").unwrap_or_else(|_| "0".into());
+        let mesh_src = include_str!("mesh.wgsl").replace("PROBE_SEL: i32 = 0;", &format!("PROBE_SEL: i32 = {sel};"));
+        let shader = module("ddc-mesh", &mesh_src);
         let post = module("ddc-post", include_str!("post.wgsl"));
         let frag = wgpu::ShaderStages::FRAGMENT;
         let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
@@ -1970,7 +1972,7 @@ impl Renderer {
                 samples: fx.samples,
                 ao_div: fx.ao_alloc.divisor(),
                 ao_on: fx.ao_alloc != AoMode::Off,
-                filtered: fx.scale < 1.0,
+                filtered: false,
                 shadow_px: self.shadow_map.as_ref().map_or(1, |m| m.0),
                 hdr,
                 out: if hdr { full } else { (0, 0) },

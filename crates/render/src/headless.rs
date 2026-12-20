@@ -1865,6 +1865,55 @@ mod tests {
         OrbitCamera { target: Vec3::new(3.0, 0.15, 0.25), yaw, pitch, distance, scene_radius: 4.0, fov_y, ..Default::default() }
     }
 
+    #[test]
+    fn probe_bar_numbers() {
+        let (w, h, z1) = (0.4_f32, 0.5_f32, 0.0_f32);
+        let concrete = || block(1, [170, 170, 168], [0., 0., z1], [6., w, h]);
+        let slab = || block(2, [170, 170, 168], [0., w, h - 0.2], [6., 5., h]);
+        let mut with = vec![concrete(), slab()];
+        for (k, c) in [0.02_f32, 0.035, 0.05].into_iter().enumerate() {
+            let y = 0.08 * k as f32 + c;
+            with.push(block(10 + k as u32, [200, 30, 30], [c, y, h - c - 0.016], [6. - c, y + 0.016, h - c]));
+            with.push(block(20 + k as u32, [200, 30, 30], [c, c, 0.1 * k as f32 + c], [6. - c, c + 0.016, 0.1 * k as f32 + c + 0.016]));
+        }
+        for k in 0..24 {
+            let y = w + 0.1 + 0.18 * k as f32;
+            with.push(block(40 + k, [200, 30, 30], [0.03, y, h - 0.042], [5.97, y + 0.012, h - 0.03]));
+        }
+        use crate::graphics::{frame_fx, ladder, Budgets, Limits, Tier};
+        let scene = Scene::new(with);
+        let cam = eye_at(-1.2, 0.5, 400.0);
+        let mut vals: std::collections::BTreeMap<(usize, usize), Vec<u32>> = Default::default();
+        for sel in 0..96 {
+            std::env::set_var("DDC_PROBE_SEL", sel.to_string());
+            let Ok(mut v) = Views::new(&scene, 1, (192, 128)) else { return eprintln!("offscreen skipped") };
+            let budgets = Budgets::of(Tier::Speed, v.class);
+            v.fx = Some(frame_fx(crate::VisualStyle::ShadedEdges, &budgets, &ladder(&budgets)[0], &Limits::default(), false));
+            let img = v.frame(std::slice::from_ref(&cam)).remove(0);
+            for (i, p) in img.chunks(4).enumerate() {
+                if p[2] == 165 {
+                    vals.entry((i % 192, i / 192)).or_insert_with(|| vec![u32::MAX; 96])[sel] = u32::from(p[0]) << 8 | u32::from(p[1]);
+                }
+            }
+        }
+        std::env::remove_var("DDC_PROBE_SEL");
+        let names = ["elem", "wx", "wy", "wz", "z", "d", "px"];
+        let mut out = vec![];
+        for ((x, y), v) in &vals {
+            let f: Vec<String> = (0..48)
+                .map(|k| {
+                    let (a, b) = (v[2 * k], v[2 * k + 1]);
+                    if a == u32::MAX || b == u32::MAX { return "?".into(); }
+                    let x = f32::from_bits(a << 16 | b);
+                    let n = if k < 7 { names[k].to_string() } else if k < 52 { format!("n{}.{}", (k - 7) / 5, ["id", "dq", "front", "nz", "nx"][(k - 7) % 5]) } else { k.to_string() };
+                    format!("{n}={x:e}")
+                })
+                .collect();
+            out.push(format!("PX ({x},{y}) {}", f.join(" ")));
+        }
+        panic!("probe pixels {}:\n{}", out.len(), out.join("\n"));
+    }
+
     /// Bars with 20 to 50 mm of cover stay inside the concrete at every distance and angle: the
     /// picture is the same with and without them.
     #[test]

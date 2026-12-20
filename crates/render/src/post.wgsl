@@ -140,6 +140,7 @@ fn fs_resolve(i: FOut) -> @location(0) vec4<f32> {
 
 fn composite(i: FOut) -> vec4<f32> {
     let c0 = textureSampleLevel(frame_tex, frame_smp, i.uv, 0.0);
+    if (true) { return c0; }
     let ip = vec2<i32>(i.uv * u.view.xy);
     var c = c0;
     if (u.look.w > 0.5) { c = smooth_edges(c0, ip); }

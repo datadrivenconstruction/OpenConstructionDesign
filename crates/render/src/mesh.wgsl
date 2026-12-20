@@ -503,6 +503,8 @@ struct LineOut {
 // edge and its own faces differ by up to a pixel of slope: the pre-pass tells where the element
 // of the edge is seen, and there the edge comes before its faces. Where another element is seen,
 // the edge is hidden as soon as it lies behind it, whatever the slope and the distance.
+const PROBE_SEL: i32 = 0;
+var<private> PV: array<f32, 48>;
 fn line_depth(i: VOut, px: f32) -> f32 {
     let z = i.clip.z;
     let ip = vec2<i32>(i.clip.xy);
@@ -516,6 +518,14 @@ fn line_depth(i: VOut, px: f32) -> f32 {
         let sq = textureLoad(id_tex, q, 0);
         let e = sq.x;
         let dq = textureLoad(depth_tex, q, 0).x;
+        let po = bitcast<vec2<f32>>(sq.yz);
+        let pn = plane_normal(po);
+        let pw = bitcast<f32>(sq.w);
+        PV[7 + 5 * k] = select(f32(e), -1.0, e == GROUND_ID);
+        PV[8 + 5 * k] = dq;
+        PV[9 + 5 * k] = sign(dot(pn, u.eye.xyz) - pw) * (dot(pn, i.world) - pw);
+        PV[10 + 5 * k] = select(pn.z, 9.0, !(abs(po.x) <= 1.0));
+        PV[11 + 5 * k] = pn.x;
         if (e == i.elem) {
             lo = min(lo, dq);
             hi = max(hi, dq);
@@ -526,6 +536,8 @@ fn line_depth(i: VOut, px: f32) -> f32 {
     let at = clamp(ip, vec2<i32>(0), last);
     let d = textureLoad(depth_tex, at, 0).x;
     let id = textureLoad(id_tex, at, 0).x;
+    PV[0] = f32(i.elem); PV[1] = i.world.x; PV[2] = i.world.y; PV[3] = i.world.z;
+    PV[4] = z; PV[5] = d; PV[6] = px;
     if (hi > 0.0) {
         if (z >= d || z >= (2.0 * lo - hi) * 0.9999) { return min(max(z, hi) * 1.00001, 1.0); }
         // an edge on the far side of its own body: its faces hide it
@@ -543,6 +555,7 @@ fn line_depth(i: VOut, px: f32) -> f32 {
     }
     // the line is a pixel wide: one that ends under the outline of another element stays under it
     if (under && (hi <= 0.0 || id != GROUND_ID)) { return 0.0; }
+    PV[47] = 1.0;
     return min(z * 1.00001, 1.0);
 }
 
@@ -557,6 +570,13 @@ fn fs_line(i: VOut) -> LineOut {
     o.depth = line_depth(i, px);
     // the far end is also the cleared depth: a hidden line must not pass where nothing is drawn
     if (o.depth <= 0.0) { discard; }
+    if (PV[47] > 0.0 && i.elem >= 10u && i.elem < 100u) {
+        // one f32 per frame: half of its bits in r, g; b marks a probe pixel
+        let bits = bitcast<u32>(PV[PROBE_SEL / 2]);
+        let h = select(bits & 0xFFFFu, bits >> 16u, PROBE_SEL % 2 == 0);
+        let lin = vec3<f32>(f32(h >> 8u), f32(h & 255u), 165.0) / 255.0;
+        o.color = vec4<f32>(select(pow((lin + 0.055) / 1.055, vec3<f32>(2.4)), lin / 12.92, lin <= vec3<f32>(0.04045)), 1.0);
+    }
     return o;
 }
 
