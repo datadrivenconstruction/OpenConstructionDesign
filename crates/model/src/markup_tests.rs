@@ -29,8 +29,8 @@ fn a_cloud_is_half_circles_bulging_outward_on_every_edge() {
         assert_eq!(inside, 0, "no arc point falls inside the ring");
         let far = pts.iter().map(|p| (-p[0]).max(p[0] - 40.0).max(-p[1]).max(p[1] - 40.0)).fold(0.0, f64::max);
         assert!((far - 5.0).abs() < 1e-9, "arc radius is half the chord: {far}");
-        // every point of the first arc lies on its circle
-        let c = [5.0, 0.0];
+        // every point of the first arc lies on its circle, centred on the first chord
+        let c = [ring[0][0] + (ring[1][0] - ring[0][0]) / 8.0, ring[0][1] + (ring[1][1] - ring[0][1]) / 8.0];
         for p in &pts[..ARC_STEPS] {
             assert!(((p[0] - c[0]).hypot(p[1] - c[1]) - 5.0).abs() < 1e-9);
         }
