@@ -1,0 +1,10 @@
+# a family cut by the plan: every part filled and hatched by its own material, round parts as true arcs
+size 1200x900
+look-demo Floor Lamp fine
+key escape
+quiet
+run view.plan
+wait 2
+view 0,0,1800
+frames 20
+shot family_cut_plan.png

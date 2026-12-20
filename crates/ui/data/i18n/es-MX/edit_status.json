@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "No es una longitud: {text}",
  "edit_status.seed.level": "Nivel 1",
  "edit_status.seed.wt_masonry": "Mampostería 200",
- "edit_status.ed.opening_placed": "Hueco #{id} colocado",
+ "edit_status.ed.opening_placed": "{what} #{id}: se ha colocado",
  "edit_status.ed.opening_not_placed": "Hueco no colocado: {e}",
  "edit_status.ed.no_opening": "No existe ese hueco",
  "edit_status.ed.no_host": "El hueco no tiene muro",

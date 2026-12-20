@@ -1,7 +1,7 @@
 {
  "schv.browser": "Lister",
  "schv.new": "+ Ny liste",
- "schv.new_tip": "Lagre den åpne tabellfanen som liste i prosjektet",
+ "schv.new_tip": "Velg en kategori: listen åpnes i tabellen og blir i prosjektet",
  "schv.row_tip": "Klikk for å åpne · dra til et tegningsark for å plassere",
  "schv.default": "Liste",
  "schv.gone": "Listen finnes ikke lenger i prosjektet",

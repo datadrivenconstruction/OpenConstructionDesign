@@ -215,6 +215,8 @@ pub(super) struct Layout {
     title_lines: usize,
     header_h: f64,
     header: Vec<Vec<String>>,
+    /// Columns whose every filled body cell is a number: right-aligned, the rest left.
+    numeric: Vec<bool>,
     cells: Vec<Vec<Vec<String>>>,
 }
 
@@ -288,8 +290,15 @@ impl Layout {
             heights.push(block(h, pad, tallest(&row)));
             cells.push(row);
         }
+        let numeric = (0..t.header.len().max(t.rows.iter().map(Vec::len).max().unwrap_or(0)))
+            .map(|j| {
+                let filled: Vec<&String> = t.rows.iter().filter_map(|r| r.get(j)).filter(|c| !c.trim().is_empty()).collect();
+                !filled.is_empty() && filled.iter().all(|c| is_number(c))
+            })
+            .collect();
         Layout {
             w,
+            numeric,
             heights,
             clipped,
             h,
@@ -356,7 +365,9 @@ impl Layout {
             if let Some(lines) = cells.get(j) {
                 for (i, line) in lines.iter().enumerate() {
                     // a right-to-left line starts at the right edge of its cell
-                    let tx = if is_number(line) || crate::pdf::first_strong_is_rtl(line) {
+                    let right = self.numeric.get(j).copied().unwrap_or(false)
+                        || crate::pdf::first_strong_is_rtl(line);
+                    let tx = if right {
                         x + cw - pad - text_w(line, h)
                     } else {
                         x + pad
@@ -650,6 +661,31 @@ mod tests {
                 Mark::Fill { .. } => 0.0,
             })
             .fold(0.0, f64::max)
+    }
+
+    #[test]
+    fn a_column_aligns_by_one_rule_not_per_cell() {
+        let t = Table {
+            title: String::new(),
+            header: vec!["A".into(), "B".into()],
+            rows: vec![
+                vec!["1".into(), "12".into()],
+                vec!["100".into(), "word".into()],
+            ],
+            swatches: vec![],
+        };
+        let (marks, _) = drawn(&t, [30.0, 250.0], 0.0);
+        let at = |w: &str| -> (f64, f64) {
+            marks
+                .iter()
+                .find_map(|(_, m)| match m {
+                    Mark::Text { s, pos, h, .. } if s == w => Some((pos[0], pos[0] + text_w(s, *h))),
+                    _ => None,
+                })
+                .unwrap()
+        };
+        assert!((at("1").1 - at("100").1).abs() < 1e-9, "all-number column: right edges equal");
+        assert!((at("12").0 - at("word").0).abs() < 1e-9, "a lone number in a text column stays left");
     }
 
     #[test]

@@ -1,5 +1,15 @@
 # What's new
 
+## 2.0.8
+- Curved walls: Doors and windows in curved walls stand in their holes, and the opening volume is exactly the hole that is cut. Opening volumes of curved walls in saved projects can differ by up to about 5 %.
+- Families: What was built is measured and reported; lofts of different outlines and joined outlines close; parts can carry lettering. A family in a door or window is drawn alone in 3D, and families made only of bodies can be edited in place and exploded.
+- Large models: The first edit after opening a large file is complete at once, background builds need less memory, and the first plan shows before the index is built.
+- Realistic view: Finished reveals on curved walls, and wood grain the right way round.
+- Drawing import: Keeps more solids with their names, layers and colours, and its pictures. Reference drawings can be shown on sheets and in print, with one switch per drawing.
+- Drawing sets: What a view draws is bounded by its sheet, so a model kilometres wide no longer slows a set. Sheets take the paper their content needs. Refreshed drawing sets of existing projects can change.
+- Frame braces: Braces that pass a beam are split on it, each piece with its own gusset.
+- Browser editor: Unsaved work is kept in the browser and offered after a reload; chosen files are released after use.
+
 ## 2.0.7
 - Drawings: What stands behind a wall is hidden, plans show columns and roofs; in drawing sets every plan has a north arrow and tags and sizes keep clear of each other. Drawing sets of existing projects change when they are refreshed: compare them with the issued ones.
 - Drawing sets: Permit and construction sets by discipline, with details, build-ups, schedules and a check of the sheets against the model.

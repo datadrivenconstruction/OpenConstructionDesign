@@ -1,0 +1,213 @@
+{
+ "request": "Black steel garden lantern: a 200 x 200 x 20 mm base (centred, z 0 to 20) with 3 mm chamfered edges, four 15 x 15 mm corner posts up to 320 mm, four 4 mm glass panes 170 x 300 mm between the posts (one per side), a pyramid roof from 220 x 220 at z 320 to 20 x 20 at z 420, and a 30 mm ball finial on top.",
+ "expect": {
+  "size": [
+   220,
+   220,
+   450
+  ],
+  "parts": {
+   "base": {
+    "count": 1,
+    "each": [
+     200,
+     200,
+     20
+    ],
+    "material": "steel"
+   },
+   "post": {
+    "count": 4,
+    "each": [
+     15,
+     15,
+     300
+    ]
+   },
+   "glass": {
+    "count": 4,
+    "material": "glass"
+   },
+   "roof": {
+    "count": 1,
+    "each": [
+     220,
+     220,
+     100
+    ]
+   },
+   "finial": {
+    "count": 1,
+    "each": [
+     30,
+     30,
+     30
+    ]
+   }
+  },
+  "touch": [
+   [
+    "glass",
+    "post"
+   ],
+   [
+    "roof",
+    "post"
+   ],
+   [
+    "finial",
+    "roof"
+   ],
+   [
+    "post",
+    "base"
+   ]
+  ],
+  "drives": []
+ },
+ "family": {
+  "name": "Garden lantern",
+  "category": "lighting",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Black steel"
+   },
+   {
+    "name": "Glass",
+    "type": "material",
+    "default": "Clear glass"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Base",
+    "extrude": {
+     "rect": [
+      -100,
+      -100,
+      100,
+      100
+     ]
+    },
+    "z": [
+     0,
+     20
+    ],
+    "mat": "Steel",
+    "chamfer": 3
+   },
+   {
+    "name": "Post",
+    "extrude": {
+     "rect": [
+      -100,
+      -100,
+      -85,
+      -85
+     ]
+    },
+    "z": [
+     20,
+     320
+    ],
+    "mat": "Steel",
+    "pattern": "grid(2, 2, 185mm, 185mm)"
+   },
+   {
+    "name": "GlassFront",
+    "extrude": {
+     "rect": [
+      -85,
+      20,
+      85,
+      320
+     ]
+    },
+    "z": [
+     -97,
+     -93
+    ],
+    "mat": "Glass",
+    "dir": "y",
+    "pattern": "mirror(y, 0)"
+   },
+   {
+    "name": "GlassSide",
+    "extrude": {
+     "rect": [
+      -85,
+      20,
+      85,
+      320
+     ]
+    },
+    "z": [
+     -97,
+     -93
+    ],
+    "mat": "Glass",
+    "dir": "x",
+    "pattern": "mirror(x, 0)"
+   },
+   {
+    "name": "Roof",
+    "blend": [
+     {
+      "rect": [
+       -110,
+       -110,
+       110,
+       110
+      ]
+     },
+     {
+      "rect": [
+       -10,
+       -10,
+       10,
+       10
+      ]
+     }
+    ],
+    "z": [
+     320,
+     420
+    ],
+    "mat": "Steel"
+   },
+   {
+    "name": "Finial",
+    "revolve": {
+     "poly": [
+      [
+       0,
+       420
+      ],
+      {
+       "arc": [
+        "180deg",
+        0,
+        435
+       ]
+      }
+     ]
+    },
+    "mat": "Steel",
+    "axis": [
+     0,
+     0
+    ]
+   }
+  ],
+  "types": [
+   {
+    "name": "Standard",
+    "values": {}
+   }
+  ]
+ }
+}

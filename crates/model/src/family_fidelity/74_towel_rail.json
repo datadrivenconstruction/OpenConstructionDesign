@@ -1,0 +1,191 @@
+{
+ "request": "Chrome towel rail: two 25 mm posts 500 mm apart (axes at x = +-250, y = 0) from z = 0 to 800 with half-sphere caps on top, eight 20 mm bars between the posts every 90 mm from 100 mm height, and four 16 mm wall brackets from the posts to the wall at y = -60, at 150 and 650 mm height. Width (between post axes) is the parameter; 600 mm as a second type.",
+ "expect": {
+  "size": [
+   525,
+   72.5,
+   812.5
+  ],
+  "parts": {
+   "post": {
+    "count": 2,
+    "each": [
+     25,
+     25,
+     800
+    ],
+    "material": "chrome"
+   },
+   "bar": {
+    "count": 8,
+    "each": [
+     475,
+     20,
+     20
+    ]
+   },
+   "cap": {
+    "count": 2,
+    "each": [
+     25,
+     25,
+     12.5
+    ]
+   },
+   "bracket": {
+    "count": 4,
+    "each": [
+     16,
+     47.5,
+     16
+    ]
+   }
+  },
+  "touch": [
+   [
+    "bar",
+    "post"
+   ],
+   [
+    "cap",
+    "post"
+   ],
+   [
+    "bracket",
+    "post"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Width": 600
+    },
+    "size": [
+     625,
+     72.5,
+     812.5
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Towel rail",
+  "category": "plumbing",
+  "host": "wall",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Width",
+    "type": "length",
+    "default": 500,
+    "min": 300,
+    "max": 1000
+   },
+   {
+    "name": "Bars",
+    "type": "int",
+    "default": 8,
+    "min": 2,
+    "max": 12
+   },
+   {
+    "name": "Chrome",
+    "type": "material",
+    "default": "Chrome plated steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Post",
+    "extrude": {
+     "circle": [
+      "-Width/2",
+      0,
+      12.5
+     ]
+    },
+    "z": [
+     0,
+     800
+    ],
+    "mat": "Chrome",
+    "pattern": "mirror(x, 0)"
+   },
+   {
+    "name": "Cap",
+    "revolve": {
+     "poly": [
+      [
+       0,
+       800
+      ],
+      [
+       12.5,
+       800
+      ],
+      {
+       "arc": [
+        "90deg",
+        0,
+        800
+       ]
+      }
+     ]
+    },
+    "mat": "Chrome",
+    "axis": [
+     "-Width/2",
+     0
+    ],
+    "pattern": "mirror(x, 0)"
+   },
+   {
+    "name": "Bar",
+    "extrude": {
+     "circle": [
+      0,
+      100,
+      10
+     ]
+    },
+    "z": [
+     "-Width/2+12.5",
+     "Width/2-12.5"
+    ],
+    "mat": "Chrome",
+    "dir": "x",
+    "pattern": "array(Bars, 0mm, 0mm, 90mm)"
+   },
+   {
+    "name": "Bracket",
+    "extrude": {
+     "circle": [
+      "-Width/2",
+      150,
+      8
+     ]
+    },
+    "z": [
+     -60,
+     -12.5
+    ],
+    "mat": "Chrome",
+    "dir": "y",
+    "pattern": "array(2, 0mm, 0mm, 500mm) mirror(x, 0)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Width"
+   ],
+   "rows": {
+    "500": [
+     500
+    ],
+    "600": [
+     600
+    ]
+   }
+  }
+ }
+}

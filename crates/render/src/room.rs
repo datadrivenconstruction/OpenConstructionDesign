@@ -92,12 +92,66 @@ pub fn around(s: &Scene, all: &[Pane], eye: Vec3) -> Option<Room> {
     Some(Room { panes })
 }
 
+/// Seconds in which the eye covers about two thirds of the way to the light of a new place.
+const ADAPT: f32 = 0.25;
+/// Metres of one step that count as a cut to another view, not as a walk.
+const CUT: f32 = 4.0;
+
+/// An eye that adapts: a step through a door fades between daylight and room light.
+#[derive(Clone, Debug, Default)]
+pub struct Adapt {
+    eye: Option<Vec3>,
+    /// The room last seen, kept while its light fades.
+    room: Option<Room>,
+    inside: bool,
+    share: f32,
+}
+
+impl Adapt {
+    /// The eye the last answer belongs to.
+    pub fn eye(&self) -> Option<Vec3> {
+        self.eye
+    }
+
+    /// The eye stands at `eye`, in `room` or outdoors.
+    pub fn stand(&mut self, eye: Vec3, room: Option<Room>) {
+        let cut = self.eye.is_none_or(|e| e.distance(eye) > CUT);
+        self.eye = Some(eye);
+        self.inside = room.is_some();
+        if self.inside {
+            self.room = room;
+        }
+        if cut {
+            self.share = f32::from(u8::from(self.inside));
+        }
+    }
+
+    /// Moves on by `dt` seconds; true while the light still changes.
+    pub fn step(&mut self, dt: f32) -> bool {
+        let goal = f32::from(u8::from(self.inside));
+        self.share += (goal - self.share) * (1.0 - (-dt.max(0.0) / ADAPT).exp());
+        if (goal - self.share).abs() < 0.01 {
+            self.share = goal;
+        }
+        self.share != goal
+    }
+}
+
 impl FrameUniforms {
     /// Light of the room around the camera; `None` (outdoors) keeps the open sky.
-    pub fn with_room(mut self, r: Option<&Room>) -> Self {
+    pub fn with_room(self, r: Option<&Room>) -> Self {
+        self.with_room_share(r, 1.0)
+    }
+
+    /// Light of the place an adapting eye sees.
+    pub fn with_adapted(self, a: &Adapt) -> Self {
+        self.with_room_share(a.room.as_ref().filter(|_| a.share > 0.0), a.share)
+    }
+
+    fn with_room_share(mut self, r: Option<&Room>, share: f32) -> Self {
         self.room = [[0.0; 4]; ROWS];
         if let Some(r) = r {
-            self.room[0] = [r.panes.len() as f32, BOUNCE, GAIN, 1.0];
+            self.room[0] = [r.panes.len() as f32, BOUNCE, GAIN, share];
             for (k, p) in r.panes.iter().take(MAX_PANES).enumerate() {
                 self.room[1 + 2 * k] = p.centre.extend(p.area).into();
                 self.room[2 + 2 * k] = p.normal.extend(0.0).into();
@@ -108,7 +162,7 @@ impl FrameUniforms {
 
     /// Exposure factor of the place the camera stands in.
     pub(crate) fn room_gain(&self) -> f32 {
-        if self.room[0][3] > 0.5 { self.room[0][2] } else { 1.0 }
+        if self.room[0][3] > 0.0 { self.room[0][2].powf(self.room[0][3]) } else { 1.0 }
     }
 }
 
@@ -147,5 +201,40 @@ mod tests {
         assert_eq!(u.room_gain(), 1.0);
         assert!(u.with_room(Some(&r)).room_gain() > 1.5);
         assert_eq!(u.with_room(Some(&r)).with_room(None).room_gain(), 1.0);
+    }
+
+    #[test]
+    fn a_step_through_a_door_fades_the_light() {
+        let s = room_scene();
+        let (out, inn) = (Vec3::new(2.0, -0.5, 1.6), Vec3::new(2.0, 0.5, 1.6));
+        let room = around(&s, &panes(&s), inn);
+        assert!(room.is_some());
+        let u = FrameUniforms::new(&crate::camera::OrbitCamera::default(), 1.0, None);
+        let full = u.with_room(room.as_ref()).room_gain();
+        let mut a = Adapt::default();
+        a.stand(out, None);
+        assert!(!a.step(0.016), "the first place needs no fade");
+        // in and out again at 60 frames a second: no frame may jump
+        for (eye, r, goal) in [(inn, room.clone(), full), (out, None, 1.0)] {
+            let mut last = u.with_adapted(&a).room_gain();
+            a.stand(eye, r);
+            let mut frames = 0;
+            loop {
+                let on = a.step(1.0 / 60.0);
+                let g = u.with_adapted(&a).room_gain();
+                assert!((g / last).max(last / g) < 1.08, "{last} to {g}");
+                assert_eq!(g > last, goal > 1.5, "one way only: {last} to {g}");
+                last = g;
+                frames += 1;
+                if !on { break; }
+            }
+            assert!((30..120).contains(&frames), "{frames} frames");
+            assert!((last - goal).abs() < 1e-4, "{last} {goal}");
+        }
+        // another view is a cut
+        a.stand(Vec3::new(2.0, -60.0, 1.6), None);
+        a.stand(inn, room);
+        assert!(!a.step(0.0));
+        assert_eq!(u.with_adapted(&a).room_gain(), full);
     }
 }

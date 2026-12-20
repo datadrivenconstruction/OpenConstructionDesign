@@ -1,0 +1,195 @@
+{
+ "request": "Cast iron machine handwheel lying flat, axis along z at the origin: a round rim of 24 mm section on a 360 mm centre diameter (z -12 to 12), a 60 mm hub 40 mm long (z -20 to 20) with a 20 mm bore, five 12 x 12 mm spokes evenly round from the hub into the rim, and a 24 mm black phenolic grip standing on the rim at +x from z 12 to 90. The rim centre diameter is the parameter; 500 mm as a second type.",
+ "expect": {
+  "size": [
+   384,
+   384,
+   110
+  ],
+  "parts": {
+   "rim": {
+    "count": 1,
+    "each": [
+     384,
+     384,
+     24
+    ],
+    "material": "iron"
+   },
+   "hub": {
+    "count": 1,
+    "each": [
+     60,
+     60,
+     40
+    ],
+    "material": "iron"
+   },
+   "spoke": {
+    "count": 5,
+    "material": "iron"
+   },
+   "grip": {
+    "count": 1,
+    "each": [
+     24,
+     24,
+     78
+    ],
+    "material": "phenolic"
+   }
+  },
+  "touch": [
+   [
+    "spoke",
+    "hub"
+   ],
+   [
+    "spoke",
+    "rim"
+   ],
+   [
+    "grip",
+    "rim"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Dia": 500
+    },
+    "size": [
+     524,
+     524,
+     110
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Machine handwheel",
+  "category": "equipment",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Dia",
+    "type": "length",
+    "default": 360,
+    "min": 200,
+    "max": 800
+   },
+   {
+    "name": "Sec",
+    "type": "length",
+    "default": 24
+   },
+   {
+    "name": "Iron",
+    "type": "material",
+    "default": "Grey cast iron"
+   },
+   {
+    "name": "Grip",
+    "type": "material",
+    "default": "Black phenolic"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Rim",
+    "revolve": {
+     "circle": [
+      "Dia/2",
+      0,
+      "Sec/2"
+     ]
+    },
+    "mat": "Iron",
+    "axis": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "Hub",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      30
+     ]
+    },
+    "z": [
+     -20,
+     20
+    ],
+    "mat": "Iron"
+   },
+   {
+    "name": "Bore",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      10
+     ]
+    },
+    "z": [
+     -21,
+     21
+    ],
+    "void": true,
+    "cuts": [
+     "Hub"
+    ]
+   },
+   {
+    "name": "Spoke",
+    "extrude": {
+     "rect": [
+      -6,
+      -6,
+      6,
+      6
+     ]
+    },
+    "z": [
+     28,
+     "Dia/2-8"
+    ],
+    "mat": "Iron",
+    "dir": "x",
+    "pattern": "polar(5, 0mm, 0mm)"
+   },
+   {
+    "name": "Grip",
+    "extrude": {
+     "circle": [
+      "Dia/2",
+      0,
+      12
+     ]
+    },
+    "z": [
+     "Sec/2",
+     90
+    ],
+    "mat": "Grip"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Dia"
+   ],
+   "rows": {
+    "360": [
+     360
+    ],
+    "500": [
+     500
+    ]
+   }
+  }
+ }
+}

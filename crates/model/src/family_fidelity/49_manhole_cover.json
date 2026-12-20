@@ -1,0 +1,229 @@
+{
+ "request": "Ductile iron manhole cover and frame: square frame 850 x 850 x 100 mm centred at the origin from z = 0, with a 620 mm round opening; a seat ring (620 outside, 580 inside, 50 high) inside the opening from z = 0 carries a 600 mm round cover 50 mm thick from z 50 to 100. On the cover stand 20 round studs of 20 mm diameter and 6 mm height: 12 evenly on a 500 mm circle and 8 on a 300 mm circle. Two lifting slots 60 x 10 mm are cut through the cover at y = +200 and y = -200. Frame size is the parameter; 1000 mm as a second type.",
+ "expect": {
+  "size": [
+   850,
+   850,
+   106
+  ],
+  "parts": {
+   "frame": {
+    "count": 1,
+    "each": [
+     850,
+     850,
+     100
+    ],
+    "material": "iron"
+   },
+   "seat": {
+    "count": 1,
+    "each": [
+     620,
+     620,
+     50
+    ]
+   },
+   "cover": {
+    "count": 1,
+    "each": [
+     600,
+     600,
+     50
+    ],
+    "material": "iron"
+   },
+   "stud": {
+    "count": 20,
+    "each": [
+     20,
+     20,
+     6
+    ]
+   }
+  },
+  "touch": [
+   [
+    "cover",
+    "seat"
+   ],
+   [
+    "seat",
+    "frame"
+   ],
+   [
+    "stud",
+    "cover"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "FrameSize": 1000
+    },
+    "size": [
+     1000,
+     1000,
+     106
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Manhole cover",
+  "category": "generic",
+  "host": "floor",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "FrameSize",
+    "type": "length",
+    "default": 850,
+    "min": 700,
+    "max": 1200
+   },
+   {
+    "name": "CoverD",
+    "type": "length",
+    "default": 600
+   },
+   {
+    "name": "Iron",
+    "type": "material",
+    "default": "Ductile iron"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Frame",
+    "extrude": {
+     "rect": [
+      "-FrameSize/2",
+      "-FrameSize/2",
+      "FrameSize/2",
+      "FrameSize/2"
+     ]
+    },
+    "z": [
+     0,
+     100
+    ],
+    "mat": "Iron"
+   },
+   {
+    "name": "Opening",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      310
+     ]
+    },
+    "z": [
+     -1,
+     101
+    ],
+    "void": true,
+    "cuts": [
+     "Frame"
+    ]
+   },
+   {
+    "name": "Seat",
+    "extrude": {
+     "ring": [
+      0,
+      0,
+      310,
+      290
+     ]
+    },
+    "z": [
+     0,
+     50
+    ],
+    "mat": "Iron"
+   },
+   {
+    "name": "Cover",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      "CoverD/2"
+     ]
+    },
+    "z": [
+     50,
+     100
+    ],
+    "mat": "Iron"
+   },
+   {
+    "name": "Slot",
+    "extrude": {
+     "rect": [
+      -30,
+      195,
+      30,
+      205
+     ]
+    },
+    "z": [
+     49,
+     101
+    ],
+    "void": true,
+    "cuts": [
+     "Cover"
+    ],
+    "pattern": "mirror(y, 0)"
+   },
+   {
+    "name": "StudOuter",
+    "extrude": {
+     "circle": [
+      250,
+      0,
+      10
+     ]
+    },
+    "z": [
+     100,
+     106
+    ],
+    "mat": "Iron",
+    "pattern": "polar(12, 0mm, 0mm)"
+   },
+   {
+    "name": "StudInner",
+    "extrude": {
+     "circle": [
+      150,
+      0,
+      10
+     ]
+    },
+    "z": [
+     100,
+     106
+    ],
+    "mat": "Iron",
+    "pattern": "polar(8, 0mm, 0mm)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "FrameSize"
+   ],
+   "rows": {
+    "850": [
+     850
+    ],
+    "1000": [
+     1000
+    ]
+   }
+  }
+ }
+}

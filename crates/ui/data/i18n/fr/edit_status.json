@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Ce n'est pas une longueur : {text}",
  "edit_status.seed.level": "Niveau 1",
  "edit_status.seed.wt_masonry": "Maçonnerie 200",
- "edit_status.ed.opening_placed": "Ouverture #{id} placée",
+ "edit_status.ed.opening_placed": "{what} #{id}: pose effectuée",
  "edit_status.ed.opening_not_placed": "Ouverture non placée : {e}",
  "edit_status.ed.no_opening": "Ouverture inexistante",
  "edit_status.ed.no_host": "L'ouverture n'a pas de mur",
