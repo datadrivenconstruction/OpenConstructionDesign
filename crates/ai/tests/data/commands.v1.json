@@ -21199,7 +21199,7 @@
             "type": "string"
           },
           "views": {
-            "description": "What it is about: plans, sections, elevations, all; or level:ID, view:ID, a view's name; or a table: doors, windows, rooms, a schedule's name, a text document such as doc:description, doc:rooms",
+            "description": "What it is about: plans, sections, elevations, all; or level:ID, view:ID, view3d:ID, a view's name (saved 3D views too); or a table: doors, windows, rooms, a schedule's name, a text document such as doc:description, doc:rooms",
             "items": {
               "maxLength": 120,
               "type": "string"
