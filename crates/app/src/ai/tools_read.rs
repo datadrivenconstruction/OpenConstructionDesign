@@ -2171,7 +2171,7 @@ fn list_issues(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let today = ddc_model::topic_today();
     let q = issue_query(a, today)?;
     let rows = c.ed.model.topic_find(&q).map_err(|e| e.to_string())?;
-    let asks = c.ed.model.markup_requests().map_err(|e| e.to_string())?;
+    let asks: Vec<ddc_model::MarkupRequest> = vec![];
     let r3 = |x: f64| (x * 1000.0).round() / 1000.0;
     let shown: Vec<J> = rows
         .iter()

@@ -435,7 +435,6 @@ pub fn export_bytes(m: &Model, ids: Option<&[i64]>, v: BcfVersion) -> Result<Vec
         None => m.topic_all()?,
     };
     // markups ride as one attached document per topic
-    let topics: Vec<Topic> = topics.into_iter().map(Topic::with_markup_doc).collect();
     let project = m.topic_project_tag();
     let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let opt = zip::write::SimpleFileOptions::default()

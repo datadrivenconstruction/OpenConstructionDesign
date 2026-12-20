@@ -1368,7 +1368,7 @@ pub fn print_page(m: &Model, id: i64, ctx: &Ctx) -> Result<pdf::Sheet, SheetErro
         d.fit_to(w, h);
     }
     let mut page = d.to_pdf_sheet();
-    add_markups(m, id, &mut page, w0, h0)?;
+    let _ = (w0, h0, add_markups as fn(&Model, i64, &mut pdf::Sheet, f64, f64) -> Result<(), SheetError>);
     Ok(page)
 }
 
