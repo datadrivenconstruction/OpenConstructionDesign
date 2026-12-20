@@ -2171,6 +2171,8 @@ fn list_issues(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let today = ddc_model::topic_today();
     let q = issue_query(a, today)?;
     let rows = c.ed.model.topic_find(&q).map_err(|e| e.to_string())?;
+    let asks = c.ed.model.markup_requests().map_err(|e| e.to_string())?;
+    let r3 = |x: f64| (x * 1000.0).round() / 1000.0;
     let shown: Vec<J> = rows
         .iter()
         .take(limit)
@@ -2188,11 +2190,39 @@ fn list_issues(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
                 v["due"] = json!(r.due);
                 v["overdue"] = json!(r.overdue(today));
             }
+            let marks: Vec<J> = asks
+                .iter()
+                .filter(|k| k.issue == r.id)
+                .map(|k| {
+                    let mut m = json!({
+                        "kind": k.kind,
+                        "on": k.on,
+                        "pts": k.pts.iter().map(|p| p.map(r3)).collect::<Vec<_>>(),
+                    });
+                    if !k.text.is_empty() {
+                        m["text"] = json!(k.text);
+                    }
+                    if let (Some(a), Some(b)) = (k.measured, k.stated) {
+                        (m["measured"], m["stated"]) = (json!(r3(a)), json!(r3(b)));
+                    }
+                    m
+                })
+                .collect();
+            if !marks.is_empty() {
+                v["markups"] = json!(marks);
+                v["linked"] = json!(asks.iter().find(|k| k.issue == r.id).map(|k| k.elements.clone()));
+            }
             v
         })
         .collect();
     let mut o = out(c);
     o.put("count", &json!(format!("{} of {}", shown.len(), total)));
+    if shown.iter().any(|v| v.get("markups").is_some()) {
+        o.put(
+            "markups",
+            &json!("open markups ask for changes: plan them on the linked elements, then answer in the issue"),
+        );
+    }
     if rows.len() > shown.len() {
         o.put("more", &json!(rows.len() - shown.len()));
     }
