@@ -1268,15 +1268,7 @@ impl Edit3d {
                     (Some((gt, g)), h) if h.is_none_or(|h| gt < h.t) => Some(g),
                     _ => t,
                 };
-                // a body of another level is not editable here: the click makes its level active
-                // and selects the body once that level's scene is built
-                if t.is_none() && !mods.ctrl {
-                    if let Some(r) = ray.as_ref() {
-                        if let Some(p) = bodies.other_level_point(scene, r, &q) {
-                            self.go_level_of(ed, r, p);
-                        }
-                    }
-                }
+                self.other_level_click(ed, bodies, scene, ray.as_ref(), &q, t, mods.ctrl);
                 self.click_select(ed, t, mods.ctrl);
             }
             After::Box(r, crossing) => {
@@ -1318,6 +1310,7 @@ impl Edit3d {
                 } else {
                     hit.as_ref().map(|h| h.target)
                 };
+                self.other_level_click(ed, bodies, scene, ray.as_ref(), &q, t, mods.ctrl);
                 self.click_select(ed, t, mods.ctrl);
                 let picked = ed.selection.clone();
                 if let Some(m) = crate::interact::sessions::modify::tool_mut(ed).filter(|m| m.selecting) {
@@ -1716,6 +1709,29 @@ impl Edit3d {
             gen: self.gen,
             frames: 0,
         });
+    }
+
+    /// A click that hit nothing pickable but another level's body (the default Select tool and the
+    /// box tool alike): that level becomes active and the body is selected once its scene is built.
+    #[allow(clippy::too_many_arguments)]
+    fn other_level_click(
+        &mut self,
+        ed: &mut Editor,
+        bodies: &Bodies,
+        scene: &Scene,
+        ray: Option<&Ray>,
+        q: &pick::Query,
+        t: Option<Target>,
+        add: bool,
+    ) {
+        if t.is_some() || add {
+            return;
+        }
+        if let Some(r) = ray {
+            if let Some(p) = bodies.other_level_point(scene, r, q) {
+                self.go_level_of(ed, r, p);
+            }
+        }
     }
 
     /// The pending click of a level switch, once the new level's scene and bodies are built.
