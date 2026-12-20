@@ -1,0 +1,392 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Work status, dates and cost from the ERP, a part of the ERP page: colours by status or cost,
+//! 4D playback over the ERP dates, the card of the selected element and "Open in ERP". Read only
+//! after the person agreed to the ERP address; the values are shown, never edited here.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::Arc;
+
+use ddc_link::{ErpUrl, StatusBook};
+use ddc_ui::theme::{space, Role};
+use ddc_ui::widgets::{self, Button};
+use egui::Ui;
+
+use crate::ai::sets::Key;
+use crate::ai::view_state;
+use crate::ai::view_tools::{Legend, ViewCmd};
+use crate::erp_panel::page::say;
+use crate::erp_revisions::fetch;
+use crate::link::erp_status as es;
+use crate::shell::EditorApp;
+use crate::ui_kit as kit;
+
+const SWATCH: f32 = 10.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Mode {
+    #[default]
+    Off,
+    Status,
+    Cost,
+    Day,
+}
+
+const MODES: [(Mode, &str); 4] = [
+    (Mode::Off, "erp_status.mode.off"),
+    (Mode::Status, "erp_status.mode.status"),
+    (Mode::Cost, "erp_status.mode.cost"),
+    (Mode::Day, "erp_status.mode.day"),
+];
+
+struct Job {
+    model: u64,
+    rx: Receiver<Result<StatusBook, String>>,
+}
+
+#[derive(Default)]
+pub struct State {
+    model: u64,
+    path: Option<PathBuf>,
+    base: Option<String>,
+    project: Option<String>,
+    /// Keys of a test; the key store of the system when there is none.
+    pub(crate) keys: Option<Arc<dyn ddc_link::TokenStore>>,
+    job: Option<Job>,
+    failed: Option<String>,
+    pub(crate) book: Option<Arc<StatusBook>>,
+    pub(crate) mode: Mode,
+    /// Day of the 4D view, days since 1970-01-01.
+    pub(crate) day: i64,
+    mine: Option<Arc<Legend>>,
+    /// What the colours were made from: mode, day, book, model.
+    made: Option<(Mode, i64, usize, u64)>,
+}
+
+/// Days since 1970-01-01 of `YYYY-MM-DD`.
+pub fn day_of(s: &str) -> Option<i64> {
+    let mut it = s.get(..10)?.split('-');
+    let (y, m, d): (i64, i64, i64) = (it.next()?.parse().ok()?, it.next()?.parse().ok()?, it.next()?.parse().ok()?);
+    if !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+        return None;
+    }
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    Some(era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468)
+}
+
+/// `YYYY-MM-DD` of a day count.
+pub fn date_of(z: i64) -> String {
+    let z = z + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    format!("{:04}-{m:02}-{d:02}", yoe + era * 400 + i64::from(m <= 2))
+}
+
+/// Range of the 4D slider in days; `None` without dates.
+pub fn day_range(book: &StatusBook) -> Option<(i64, i64)> {
+    let (lo, hi) = book.date_range()?;
+    Some((day_of(&lo)?, day_of(&hi)?))
+}
+
+/// The legend of `mode` for the model, `None` when off or nothing is read.
+pub(crate) fn legend_for(a: &EditorApp, s: &State) -> Option<Legend> {
+    let book = s.book.as_deref()?;
+    let stored = a.ed.model.element_keys().unwrap_or_default();
+    let ids = |table: &str| -> Vec<i64> {
+        let Ok(mut st) = a.ed.model.sql().prepare(&format!("SELECT id FROM \"{table}\"")) else { return vec![] };
+        st.query_map([], |r| r.get::<_, i64>(0)).map(|rows| rows.filter_map(Result::ok).collect()).unwrap_or_default()
+    };
+    let model: HashMap<String, Key> = es::keys_by_element(&stored, &ids);
+    let c = &a.sh.cat;
+    Some(match s.mode {
+        Mode::Off => return None,
+        Mode::Status => es::status_legend(&model, book, &|w| c.t(es::status_key(w))),
+        Mode::Day => es::day_legend(&model, book, &date_of(s.day), &|b| c.t(es::state_key(b))),
+        Mode::Cost => {
+            let (cur, lang) = (book.currency.clone(), c.lang);
+            es::cost_legend(&model, book, &|x| format!("{} {cur}", crate::units::fmt_num_lang(x, 2, lang)).trim().to_string())
+        }
+    })
+}
+
+fn its_own(a: &EditorApp, path: &Path) -> bool {
+    use crate::link::erp;
+    let uid = erp::project_uid(a.ed.model.sql());
+    uid.is_some() && uid == path.parent().and_then(erp::work_uid)
+}
+
+fn watch_model(a: &mut EditorApp, s: &mut State) {
+    let model = a.ed.project_id();
+    let path = a.ed.project.path().map(Path::to_path_buf);
+    if model == s.model && path == s.path {
+        return;
+    }
+    let ours = path.as_deref().filter(|p| its_own(a, p));
+    let (base, project) = (ours.and_then(fetch::linked_base), ours.and_then(fetch::linked_project));
+    if s.mine.is_some() && view_state::active() {
+        view_state::apply(a, &ViewCmd::Reset);
+    }
+    // what was read belongs to the project of that address
+    *s = State { model, path, base, project, keys: s.keys.take(), ..State::default() };
+}
+
+fn poll(s: &mut State, ctx: &egui::Context) {
+    let Some(job) = &s.job else { return };
+    let got = match job.rx.try_recv() {
+        Ok(m) => m,
+        Err(TryRecvError::Empty) => {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+            return;
+        }
+        Err(TryRecvError::Disconnected) => Err(crate::jobs::internal_error()),
+    };
+    let ours = job.model == s.model;
+    s.job = None;
+    match got {
+        _ if !ours => {}
+        Ok(b) => {
+            let (lo, hi) = day_range(&b).unwrap_or((s.day, s.day));
+            s.day = s.day.clamp(lo, hi.max(lo));
+            s.book = Some(Arc::new(b));
+            s.failed = None;
+            s.made = None;
+        }
+        Err(e) => s.failed = Some(e),
+    }
+}
+
+/// Reset view or another colouring took ours away: the mode says so.
+fn follow_view(s: &mut State) {
+    let Some(mine) = &s.mine else { return };
+    if !view_state::legend().is_some_and(|l| Arc::ptr_eq(&l, mine)) {
+        s.mine = None;
+        s.mode = Mode::Off;
+        s.made = Some((Mode::Off, s.day, 0, s.model));
+    }
+}
+
+fn retint(a: &mut EditorApp, s: &mut State) {
+    let stamp = (s.mode, s.day, s.book.as_ref().map_or(0, |b| Arc::as_ptr(b) as usize), s.model);
+    if s.made == Some(stamp) {
+        return;
+    }
+    s.made = Some(stamp);
+    match legend_for(a, s) {
+        Some(lg) => {
+            let lg = Arc::new(lg);
+            view_state::apply(a, &ViewCmd::Color(lg.clone()));
+            s.mine = Some(lg);
+        }
+        None => {
+            if s.mine.take().is_some() && view_state::active() {
+                view_state::apply(a, &ViewCmd::Reset);
+            }
+        }
+    }
+}
+
+fn ask_erp(a: &mut EditorApp, s: &State) {
+    let Some(base) = s.base.clone().filter(|_| s.job.is_none()) else { return };
+    let (model, project, shown) = (s.model, s.project.clone(), base.clone());
+    let _ = crate::link::ask::before_connect(a, &shown, "erp_status.sure", move |a| {
+        let mut s = std::mem::take(&mut a.erp_progress);
+        if s.model == model && s.base.as_ref() == Some(&base) && s.project == project {
+            connect(a, &mut s, base);
+        }
+        a.erp_progress = s;
+    });
+}
+
+pub(crate) fn connect(a: &EditorApp, s: &mut State, base: String) {
+    if s.job.is_some() || !linked(a, s) {
+        return;
+    }
+    let Some(project) = s.project.clone() else { return };
+    let no_key = a.sh.cat.t("erp_revs.no_key");
+    let no_route = a.sh.cat.t("erp_status.no_route");
+    let keys = s.keys.clone().unwrap_or_else(|| Arc::new(ddc_link::OsKeyring));
+    let (tx, rx) = mpsc::channel();
+    let run = move || {
+        let got = (|| {
+            let url = ErpUrl::parse(&base).map_err(|e| e.to_string())?;
+            let l = ddc_link::resume(&url, &project, &*keys).map_err(|e| e.to_string())?.ok_or(no_key)?;
+            l.client.element_status(&project).map_err(|e| match e {
+                ddc_link::LinkError::NotFound(_) => no_route,
+                e => e.to_string(),
+            })
+        })();
+        let _ = tx.send(got);
+    };
+    s.failed = None;
+    match crate::jobs::spawn_guarded("erp-status", run, |_| ()) {
+        Ok(_) => s.job = Some(Job { model: s.model, rx }),
+        Err(e) => s.failed = Some(e.to_string()),
+    }
+}
+
+fn linked(a: &EditorApp, s: &State) -> bool {
+    a.prefs.erp_link && s.base.is_some() && s.project.is_some()
+}
+
+/// The ERP entry of the one selected element, with its key.
+pub(crate) fn picked<'a>(a: &EditorApp, s: &'a State) -> Option<(String, &'a ddc_link::ElementStatus)> {
+    let keys = crate::link::pick::keys_of_selection(&a.ed);
+    let [k] = keys.as_slice() else { return None };
+    s.book.as_deref()?.get(k).map(|e| (k.clone(), e))
+}
+
+fn note(ui: &mut Ui, a: &EditorApp, text: &str) {
+    let th = &a.sh.theme;
+    say(ui, th, Role::Body, text, Some(th.sem().text_secondary));
+}
+
+enum Act {
+    Ask,
+    Mode(Mode),
+    Day(i64),
+    Open(String),
+}
+
+fn section(ui: &mut Ui, a: &mut EditorApp) {
+    let mut s = std::mem::take(&mut a.erp_progress);
+    if linked(a, &s) {
+        let title = a.sh.cat.t("erp_status.title");
+        if kit::heading_keyed(ui, "erp.page.status", &title, None) {
+            let mut acts = vec![];
+            draw(ui, a, &s, &mut acts);
+            for act in acts {
+                match act {
+                    Act::Ask => ask_erp(a, &s),
+                    Act::Mode(m) => s.mode = m,
+                    Act::Day(d) => s.day = d,
+                    Act::Open(url) => ui.ctx().open_url(egui::OpenUrl::new_tab(url)),
+                }
+            }
+            retint(a, &mut s);
+        }
+    }
+    a.erp_progress = s;
+}
+
+fn draw(ui: &mut Ui, a: &EditorApp, s: &State, acts: &mut Vec<Act>) {
+    let (c, th) = (&a.sh.cat, &a.sh.theme);
+    let busy = s.job.is_some();
+    let r = ui.add_enabled_ui(!busy, |ui| Button::secondary(&c.t("erp_status.ask")).small().tooltip(&c.t("erp_status.ask_tip"), "").show(ui, th));
+    if busy {
+        r.inner.on_disabled_hover_text(c.t("erp_revs.busy"));
+        note(ui, a, &c.t("erp_revs.busy"));
+    } else if r.inner.clicked() {
+        acts.push(Act::Ask);
+    }
+    if let Some(e) = &s.failed {
+        say(ui, th, Role::Body, &c.tf("erp_status.failed", &[("e", e)]), Some(th.c("error")));
+    }
+    let Some(book) = s.book.as_deref() else {
+        note(ui, a, &c.t("erp_status.empty"));
+        return;
+    };
+    note(ui, a, &c.tf("erp_status.as_of", &[("t", &crate::erp_revisions::win::time_text(&book.as_of)), ("n", &book.by_key.len().to_string())]));
+    ui.add_space(space::SM);
+    let names: Vec<String> = MODES.iter().map(|m| c.t(m.1)).collect();
+    let items: Vec<&str> = names.iter().map(String::as_str).collect();
+    let mut sel = MODES.iter().position(|m| m.0 == s.mode).unwrap_or(0);
+    let w = ui.available_width();
+    let r = widgets::dropdown(ui, th, "ddc.erp_status.mode", &mut sel, &items, Some(w));
+    if r.changed() {
+        acts.push(Act::Mode(MODES[sel].0));
+    }
+    r.on_hover_text(c.t("erp_status.mode.tip"));
+    if s.mode == Mode::Day {
+        match day_range(book) {
+            Some((lo, hi)) if hi > lo => {
+                let mut d = s.day.clamp(lo, hi);
+                let sl = egui::Slider::new(&mut d, lo..=hi).show_value(false).step_by(1.0);
+                let r = ui.add_sized([ui.available_width(), ui.spacing().interact_size.y], sl);
+                if r.changed() {
+                    acts.push(Act::Day(d));
+                }
+                r.on_hover_text(c.t("erp_status.day.tip"));
+                note(ui, a, &date_of(d));
+            }
+            Some((lo, _)) => note(ui, a, &date_of(lo)),
+            None => note(ui, a, &c.t("erp_status.no_dates")),
+        }
+    }
+    if let Some(lg) = &s.mine {
+        for row in &lg.rows {
+            ui.horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(egui::Vec2::splat(SWATCH), egui::Sense::hover());
+                let [_, red, green, blue] = row.rgb.to_be_bytes();
+                let color = egui::Color32::from_rgb(red, green, blue); // design-lint: data
+                ui.painter().rect_filled(r, th.radius("sm"), color);
+                let text = if row.value.is_empty() { c.t("erp_status.unknown") } else { row.value.clone() };
+                say(ui, th, Role::Body, &format!("{text}  {}", row.keys.len()), None);
+            });
+        }
+    }
+    card(ui, a, s, acts);
+}
+
+fn card(ui: &mut Ui, a: &EditorApp, s: &State, acts: &mut Vec<Act>) {
+    let (c, th) = (&a.sh.cat, &a.sh.theme);
+    ui.add_space(space::SM);
+    let Some((key, e)) = picked(a, s) else {
+        note(ui, a, &c.t("erp_status.card.none"));
+        return;
+    };
+    let book = s.book.as_deref().map(|b| b.currency.as_str()).unwrap_or_default();
+    say(ui, th, Role::Body, &format!("{key}: {}", c.t(es::status_key(e.status))), None);
+    for (label, value) in es::card_lines(e, book) {
+        note(ui, a, &format!("{}: {value}", c.t(label)));
+    }
+    let url = s.base.as_deref().and_then(|b| e.open_url(b));
+    let r = ui.add_enabled_ui(url.is_some(), |ui| Button::secondary(&c.t("erp_status.open")).small().tooltip(&c.t("erp_status.open_tip"), "").show(ui, th));
+    match url {
+        Some(u) if r.inner.clicked() => acts.push(Act::Open(u)),
+        Some(_) => {}
+        None => {
+            r.inner.on_disabled_hover_text(c.t("erp_status.open_off"));
+        }
+    }
+}
+
+pub fn register(a: &mut EditorApp) {
+    crate::erp_panel::add_section(a, crate::erp_panel::Section { id: "erp_status", draw: section });
+}
+
+pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
+    let mut s = std::mem::take(&mut a.erp_progress);
+    watch_model(a, &mut s);
+    poll(&mut s, ctx);
+    follow_view(&mut s);
+    if s.made.is_none() && s.mode != Mode::Off {
+        retint(a, &mut s);
+    }
+    a.erp_progress = s;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn days_and_dates_round_trip() {
+        assert_eq!(day_of("1970-01-01"), Some(0));
+        for z in [-1, 0, 59, 18_000, 20_000, 2_000_000] {
+            assert_eq!(day_of(&date_of(z)), Some(z), "{z}");
+        }
+        assert_eq!(date_of(day_of("2028-02-29").unwrap()), "2028-02-29");
+        assert_eq!(day_of("2027-13-01"), None);
+        assert_eq!(day_of("bad"), None);
+    }
+}
