@@ -62,6 +62,7 @@
  "opt.mullion_d": "عمق العمود الفاصل",
  "browser.plan": "مسقط",
  "browser.open": "فتح",
+ "browser.open_tip": "انقر نقرا مزدوجا للفتح",
  "browser.flip": "عكس اتجاه العرض",
  "browser.delete": "حذف",
  "empty.families.title": "لا توجد عائلات قيد الاستخدام بعد",
