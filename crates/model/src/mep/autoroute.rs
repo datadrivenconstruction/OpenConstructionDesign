@@ -1456,7 +1456,14 @@ impl Model {
     pub fn mep_ways_out(&self, comps: &[i64]) -> Result<Vec<(i64, String, i64)>, Error> {
         let site = self.read_site()?;
         let others = RoutedIndex::new(site.others.clone());
-        let mut ports: Vec<&WorldPort> = site.ports.values().filter(|p| comps.contains(&p.comp)).collect();
+        // a connector a run is joined to has its way already
+        let joined: std::collections::HashSet<(i64, String)> =
+            self.mep_port_links(None)?.into_iter().map(|l| (l.comp, l.connector)).collect();
+        let mut ports: Vec<&WorldPort> = site
+            .ports
+            .values()
+            .filter(|p| comps.contains(&p.comp) && !joined.contains(&(p.comp, p.name.clone())))
+            .collect();
         ports.sort_by(|a, b| a.comp.cmp(&b.comp).then(a.name.cmp(&b.name)));
         let mut out = vec![];
         for p in ports {
@@ -1471,10 +1478,15 @@ impl Model {
             let tangent = (w.b - w.a).len() / 1.05;
             let layers: Vec<f64> = (-6..=8).map(|k| at.z + 0.4 * k as f64).collect();
             let bounds = (v2(at.x - AROUND, at.y - AROUND), v2(at.x + AROUND, at.y + AROUND));
-            let mut rules = Rules::new(w.clearance, tangent.max(0.1), layers, bounds);
+            // the router keeps its gap to everything around a run
+            let clearance = w.clearance + GAP;
+            let mut rules = Rules::new(clearance, tangent.max(0.1), layers, bounds);
             rules.tangent = tangent;
             let t = Terminal { at, dir: Some((w.b - w.a).normalized()) };
             let shut = route3d::ways_out(&ix, &rules, &[t], others.clone());
+            if std::env::var_os("DDC_LAYOUT_TRACE").is_some() {
+                eprintln!("MEP-WAYOUT comp:{}/{} at {at:.2?} way {:.2?} clearance {clearance:.3} {:.2?}", p.comp, p.name, w.b, shut.first());
+            }
             if let Some(s) = shut.first().filter(|s| !route3d::gets_out(s)) {
                 let by = s.by.iter().copied().find(|b| *b != 0).unwrap_or(0);
                 out.push((p.comp, p.name.clone(), by));
