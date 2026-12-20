@@ -39,7 +39,7 @@ pub use crate::takeoff::{
     LAYERS_FORMAT, LAYERS_PROP,
 };
 pub use measure::{measure_body, MeasureMap, Shell};
-pub use qto_class::{codes as class_codes, qto_by_class, QtoByClass, QtoLine, KINDS as QTO_KINDS};
+pub use qto_class::{codes as class_codes, qto_by_class, qto_json, QtoByClass, QtoLine, KINDS as QTO_KINDS};
 pub use rows::{
     collect, collect_with, glb_box, missing_reason, short_hash, slug, Collected, Geo, GeoMap, GEOMETRY_NONE, LAYER_WHY_PREFIX, QTY_REASON_PREFIX,
 };

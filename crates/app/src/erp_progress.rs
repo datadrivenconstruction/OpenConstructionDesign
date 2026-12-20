@@ -319,8 +319,16 @@ fn draw(ui: &mut Ui, a: &EditorApp, s: &State, acts: &mut Vec<Act>) {
         match day_range(book) {
             Some((lo, hi)) if hi > lo => {
                 let mut d = s.day.clamp(lo, hi);
-                let sl = egui::Slider::new(&mut d, lo..=hi).show_value(false).step_by(1.0);
-                let r = ui.add_sized([ui.available_width(), ui.spacing().interact_size.y], sl);
+                let sl = egui::Slider::new(&mut d, lo..=hi).show_value(false).step_by(1.0).trailing_fill(true);
+                // the default rail is the panel colour in the light theme: give it the control border
+                let r = ui
+                    .scope(|ui| {
+                        let v = ui.visuals_mut();
+                        v.widgets.inactive.bg_fill = th.sem().border_strong;
+                        v.selection.bg_fill = th.sem().accent;
+                        ui.add_sized([ui.available_width(), ui.spacing().interact_size.y], sl)
+                    })
+                    .inner;
                 if r.changed() {
                     acts.push(Act::Day(d));
                 }

@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openconstructiondesign.org/schemas/ddc-qto/1",
+  "title": "ddc-qto/1 - quantities by classification code of a revision, with the change to its parent",
+  "description": "File qto.json of a revision package (role qto). One line per classification system, code and quantity kind, from Classification.<system> of the element rows; elements without a code in a system form the line with an empty code. Every element counts once per system by its element key. Quantities are decimal strings. added/removed/changed name the element keys that entered, left or changed their quantity in the line (an element whose code changed leaves one line and enters another). The first revision has parent_revision_id null and before 0.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "revision_id",
+    "parent_revision_id",
+    "lines",
+    "duplicate_keys"
+  ],
+  "properties": {
+    "schema": {
+      "const": "ddc-qto/1"
+    },
+    "revision_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "parent_revision_id": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "duplicate_keys": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "system",
+          "code",
+          "kind",
+          "now",
+          "before",
+          "delta",
+          "elements",
+          "added",
+          "removed",
+          "changed"
+        ],
+        "properties": {
+          "system": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "kind": {
+            "enum": [
+              "area_m2",
+              "volume_m3",
+              "length_m",
+              "count",
+              "weight_kg"
+            ]
+          },
+          "now": {
+            "$ref": "#/$defs/decimal"
+          },
+          "before": {
+            "$ref": "#/$defs/decimal"
+          },
+          "delta": {
+            "$ref": "#/$defs/decimal"
+          },
+          "elements": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "added": {
+            "$ref": "#/$defs/keys"
+          },
+          "removed": {
+            "$ref": "#/$defs/keys"
+          },
+          "changed": {
+            "$ref": "#/$defs/keys"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "decimal": {
+      "type": "string",
+      "pattern": "^-?\\d{1,15}(\\.\\d{1,6})?$"
+    },
+    "keys": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    }
+  }
+}

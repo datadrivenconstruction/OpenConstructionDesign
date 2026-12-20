@@ -131,6 +131,38 @@ pub fn qto_by_class(now: &[ElementRow], parent: &[ElementRow]) -> QtoByClass {
     QtoByClass { lines: lines.into_values().collect(), duplicate_keys: dup.into_iter().collect() }
 }
 
+/// A quantity as a contract decimal: at most 6 decimals, no trailing zeros, no `-0`.
+pub fn decimal(x: f64) -> String {
+    if !x.is_finite() {
+        return "0".into();
+    }
+    let t = format!("{x:.6}");
+    let t = t.trim_end_matches('0').trim_end_matches('.');
+    match t {
+        "-0" | "" => "0".into(),
+        t => t.to_string(),
+    }
+}
+
+/// `qto.json` (`ddc-qto/1`) of a revision.
+pub fn qto_json(q: &QtoByClass, revision_id: &str, parent: Option<&str>) -> serde_json::Value {
+    let lines: Vec<serde_json::Value> = q
+        .lines
+        .iter()
+        .map(|l| {
+            serde_json::json!({
+                "system": l.system, "code": l.code, "kind": l.kind,
+                "now": decimal(l.now), "before": decimal(l.before), "delta": decimal(l.delta()),
+                "elements": l.elements, "added": l.added, "removed": l.removed, "changed": l.changed,
+            })
+        })
+        .collect();
+    serde_json::json!({
+        "schema": "ddc-qto/1", "revision_id": revision_id, "parent_revision_id": parent,
+        "lines": lines, "duplicate_keys": q.duplicate_keys,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -207,5 +239,23 @@ mod tests {
         assert!(q.lines.iter().all(|l| l.delta() == 0.0 && l.added.is_empty() && l.removed.is_empty() && l.changed.is_empty()));
         assert_eq!(get(&q, "331", "area_m2").elements, 5_000);
         assert!(qto_by_class(&[], &[]).lines.is_empty());
+    }
+
+    #[test]
+    fn qto_json_follows_the_contract() {
+        use crate::contract::{validate, Doc};
+        let parent = [row("w1", Some("331"), Some(10.0), None), row("w3", Some("331"), Some(3.0), None)];
+        let now = [row("w1", Some("331"), Some(12.25), Some(0.1)), row("w2", Some("332"), Some(5.0), None), row("x", None, Some(1.0), None)];
+        let (r, p) = ("00000000-0000-4000-8000-000000000002", "00000000-0000-4000-8000-000000000001");
+        let v = qto_json(&qto_by_class(&now, &parent), r, Some(p));
+        validate(Doc::Qto, &v).unwrap_or_else(|e| panic!("{e:#?}"));
+        let first = qto_json(&qto_by_class(&now, &[]), r, None);
+        validate(Doc::Qto, &first).unwrap_or_else(|e| panic!("{e:#?}"));
+        let ex: serde_json::Value = serde_json::from_str(include_str!("../../contract/examples/qto.json")).unwrap();
+        validate(Doc::Qto, &ex).unwrap_or_else(|e| panic!("{e:#?}"));
+        let mut bad = v.clone();
+        bad["lines"][0]["now"] = serde_json::json!(1.5);
+        assert!(validate(Doc::Qto, &bad).is_err(), "numbers travel as decimal strings");
+        assert_eq!((decimal(-0.0000001), decimal(12.25), decimal(3.0), decimal(-2.75)), ("0".into(), "12.25".into(), "3".into(), "-2.75".into()));
     }
 }
