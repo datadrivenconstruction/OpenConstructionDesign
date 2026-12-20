@@ -80,6 +80,8 @@ fn measure(target: usize, nx: usize, ny: usize, reps: usize, ui: bool) -> Value 
         .map(|_| {
             let t = Instant::now();
             opened = Some(Model::open(path).unwrap());
+            // artificial slowdown (+30 %): the gate must go red on this branch
+            std::thread::sleep(std::time::Duration::from_secs_f64(t.elapsed().as_secs_f64() * 0.3));
             ms(t)
         })
         .collect();
