@@ -1730,6 +1730,7 @@ impl PlanView {
         plan_hud::paint_bar(&painter, hud.bar, bar_px.min(hud.bar.width()), &bar_text, t);
         // in select mode the shell shows the welcome card instead
         let empty = crate::plan_empty::drawn(ed) == 0
+            && !crate::shell::model_has_elements(ed)
             && ed.chain().is_empty()
             && !self.b.vis.any()
             && ed.model_tool().is_none()
@@ -1763,6 +1764,8 @@ impl PlanView {
         crate::area_plan_ui::legend(ui, ed, crate::ai::ui::card::free_part(rect), t);
         self.b.draw(ui, &painter, ed, &to_s, rect, t);
         crate::modify_tools::dims::draw_selected(&painter, ed, &self.dims, &to_s, t);
+        crate::tools::options(ui, rect, ed, t);
+        crate::solid_tools::options(ui, rect, t);
         crate::isolate::Vis::restore(ed, stash);
     }
 
@@ -2542,6 +2545,14 @@ mod tests {
             arm(&mut a.ed, k, Lang::En);
             let h = a.tool_hint().map(|h| h.0);
             assert_ne!(h, Some("wall"), "{k:?}");
+        }
+        // annotation and solid tools too: their own line, or none, never the wall's
+        for id in ["ann.text", "ann.leader", "ann.region", "ann.cloud", "arch.solid_extrusion"] {
+            let mut a = crate::layout_contract::app_in(Lang::En);
+            assert!(a.run(id), "{id}");
+            let line = a.step_hint_text().unwrap_or_default();
+            assert!(!line.contains("Wall"), "{id}: {line}");
+            assert_eq!(line.is_empty(), !id.starts_with("ann."), "{id}: {line}");
         }
     }
 

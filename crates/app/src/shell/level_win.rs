@@ -19,8 +19,11 @@ pub struct LevelEdit {
     pub err: Option<String>,
 }
 
+#[derive(Debug)]
 pub enum LevelWarn {
     Far,
+    /// Another level stands at this height already.
+    Same(String),
     Past(String),
 }
 
@@ -88,10 +91,19 @@ pub fn elevation_bad(u: Units, ru: bool) -> String {
     crate::tr_lang(ru, "dlg.level.elevation_bad", &[("ex", ex.as_str())])
 }
 
-/// Non-blocking hint: very far elevation, or the level jumping over a neighbour.
+/// Elevations closer than this are one height.
+const SAME_M: f64 = 0.001;
+
+/// Non-blocking hint: very far elevation, another level at that height, or the level jumping
+/// over a neighbour.
 pub fn level_warning(levels: &[(i64, String, f64)], id: Option<i64>, z: f64) -> Option<LevelWarn> {
     if z.abs() > FAR_M {
         return Some(LevelWarn::Far);
+    }
+    // two levels at one height: one of them is usually a slip of the copied elevation
+    if let Some(l) = levels.iter().find(|l| Some(l.0) != id && (l.2 - z).abs() < SAME_M) {
+        let moved = levels.iter().find(|l| Some(l.0) == id).is_none_or(|o| (o.2 - z).abs() >= SAME_M);
+        return moved.then(|| LevelWarn::Same(l.1.clone()));
     }
     let old = levels.iter().find(|l| Some(l.0) == id)?.2;
     levels
@@ -107,6 +119,7 @@ pub fn warning_text(w: &LevelWarn, z: f64, u: Units, ru: bool) -> String {
             let v = units::display_length_lang(z, u, crate::units::lang_of(ru));
             crate::tr_lang(ru, "dlg.level.warn_high", &[("v", v.as_str())])
         }
+        LevelWarn::Same(n) => format!("{}: {n}", crate::tr_lang(ru, "tool.err.level_taken", &[])),
         LevelWarn::Past(n) => crate::tr_lang(ru, "dlg.level.warn_past", &[("name", n.as_str())]),
     }
 }
@@ -351,6 +364,13 @@ mod tests {
         // 3 m -> -1 m passes L1 at 0
         assert!(matches!(level_warning(&ls, Some(2), -1.0), Some(LevelWarn::Past(n)) if n == "L1"));
         assert!(level_warning(&ls, None, 5.0).is_none());
+        // a second level at the height of L1 is allowed, with a hint that names it
+        let w = level_warning(&ls, None, 0.0).unwrap();
+        assert!(matches!(&w, LevelWarn::Same(n) if n == "L1"), "{w:?}");
+        assert!(warning_text(&w, 0.0, Units::Metric, false).ends_with("elevation: L1"));
+        assert!(matches!(level_warning(&ls, Some(2), 0.0), Some(LevelWarn::Same(_))));
+        // the level's own height is no news
+        assert!(level_warning(&ls, Some(2), 3.0).is_none());
     }
 
     #[test]

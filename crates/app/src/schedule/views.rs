@@ -241,8 +241,34 @@ pub fn laid_table(ed: &Editor, def: &MultiDef, lang: Lang) -> ddc_io::sheets::Ta
 pub enum BrowserAct {
     Open(String),
     Delete(String),
-    New,
+    New(Cat),
 }
+
+/// The categories a new schedule can list, beside the pointer once `ask` is set; the one picked.
+fn new_menu(ui: &egui::Ui, th: &ddc_ui::Theme, ask: bool) -> Option<Cat> {
+    let id = egui::Id::new("schv.new.menu");
+    let mut pick = None;
+    egui::Popup::new(id, ui.ctx().clone(), egui::PopupAnchor::PointerFixed, ui.layer_id())
+        .kind(egui::PopupKind::Menu)
+        .open_memory(ask.then_some(egui::SetOpenCommand::Bool(true)))
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| {
+            ui.set_width(NEW_MENU_W);
+            egui::ScrollArea::vertical().max_height(NEW_MENU_H).show(ui, |ui| {
+                for c in Cat::ALL {
+                    let tone = ddc_ui::widgets::MenuTone::Normal;
+                    if ddc_ui::widgets::menu_item(ui, th, &c.title(), "", tone, true).clicked() {
+                        pick = Some(c);
+                        ui.close();
+                    }
+                }
+            });
+        });
+    pick
+}
+
+const NEW_MENU_W: f32 = 220.0;
+const NEW_MENU_H: f32 = 360.0;
 
 /// "Schedules" in the project browser: one row per view (click opens it, drag puts it on the
 /// open sheet), a context menu and the add row. Returns the rows found and the asked action.
@@ -275,9 +301,9 @@ pub fn browser(
     let add = crate::tr("schv.new", &[]);
     let add_tip = crate::tr("schv.new_tip", &[]);
     let sec = browser_sec::section(ui, th, "browser.schedule_views", &head, Some(shown.len()), Some(&add_tip));
-    let mut act = sec.add.then_some(BrowserAct::New);
+    let mut act = None;
     if !sec.open {
-        return (shown.len(), act);
+        return (shown.len(), new_menu(ui, th, sec.add).map(BrowserAct::New));
     }
     let tip = crate::tr("schv.row_tip", &[]);
     for d in &shown {
@@ -315,8 +341,9 @@ pub fn browser(
             }
         });
     }
-    if !searching && browser_sec::add_row(ui, th, &add, &add_tip) {
-        act = Some(BrowserAct::New);
+    let ask = !searching && browser_sec::add_row(ui, th, &add, &add_tip);
+    if let Some(c) = new_menu(ui, th, ask || sec.add) {
+        act = Some(BrowserAct::New(c));
     }
     (shown.len(), act)
 }

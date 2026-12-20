@@ -369,10 +369,31 @@ impl View {
                         _ => {}
                     }
                 }
+                self.level_note(ui, th);
             });
         });
         if rebuild {
             self.key = None;
+        }
+    }
+
+    /// Which level the rows come from, in the room the buttons leave: the name with its caption,
+    /// or the name alone.
+    fn level_note(&self, ui: &mut egui::Ui, th: &Theme) {
+        if self.level.is_empty() {
+            return;
+        }
+        let full = format!("{}: {}", crate::tr("xlsx_scope.base_level", &[]), self.level);
+        let (font, color) = (th.font(ddc_ui::theme::Role::Caption), th.c("text.secondary"));
+        ui.add_space(space::SM);
+        for text in [&full, &self.level] {
+            let g = widgets::text::elide(ui, text, font.clone(), color, f32::INFINITY);
+            if g.size().x <= ui.available_width() {
+                let (r, resp) = ui.allocate_exact_size(g.size(), egui::Sense::hover());
+                ui.painter().galley(r.min, g, color);
+                resp.on_hover_text(format!("{full}\n{}", crate::tr("mesh_tools.this_level", &[])));
+                return;
+            }
         }
     }
 

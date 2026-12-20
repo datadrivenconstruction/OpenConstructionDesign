@@ -1,7 +1,7 @@
 {
  "schv.browser": "Výkazy",
  "schv.new": "+ Nový výkaz",
- "schv.new_tip": "Uložit otevřenou kartu tabulky jako výkaz projektu",
+ "schv.new_tip": "Vyberte kategorii: její výkaz se otevře v tabulce a zůstane v projektu",
  "schv.row_tip": "Kliknutím otevřete · přetažením na výkres umístíte",
  "schv.default": "Výkaz",
  "schv.gone": "Tento výkaz už v projektu není",
