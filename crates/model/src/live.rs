@@ -196,11 +196,6 @@ impl Peer {
             }
         }
         self.log[i].undone = true;
-        for e in self.log[i + 1..].iter_mut() {
-            if let (LiveEdit::Env(env), false) = (&e.edit, e.undone) {
-                e.on = model.apply_envelope(env).is_ok();
-            }
-        }
         true
     }
 
