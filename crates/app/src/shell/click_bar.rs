@@ -512,18 +512,19 @@ impl EditorApp {
         let mut bar = std::mem::take(&mut self.chrome.rail.click);
         bar.refresh(&self.ed);
         let rtl = ddc_ui::i18n::rtl();
+        // a row wider than a narrow canvas wraps instead of sliding off its left edge
         let row = |rtl: bool| {
             if rtl {
-                egui::Layout::right_to_left(egui::Align::Center)
+                egui::Layout::right_to_left(egui::Align::Center).with_main_wrap(true)
             } else {
-                egui::Layout::left_to_right(egui::Align::Center)
+                egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(true)
             }
         };
         // each row gets its own height: a centred row given the free height drops to the middle of it
         let row_h = |ui: &egui::Ui| egui::vec2(ui.available_width(), k::BUTTON);
         ui.vertical(|ui| {
             ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
-                ui.set_height(k::BUTTON);
+                ui.set_min_height(k::BUTTON);
                 ui.spacing_mut().item_spacing.x = k::INSET;
                 ui.add_space(k::INSET);
                 self.click_kinds(ui, &bar);
