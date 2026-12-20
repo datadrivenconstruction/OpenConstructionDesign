@@ -51,9 +51,9 @@ fn tile_arithmetic_is_the_slippy_map_scheme() {
         assert!(near(l2, lon, 1e-9) && near(a2, lat, 1e-9));
     }
     assert_eq!(url_of(&OSM_TILES, 3, 4, 5), "https://tile.openstreetmap.org/3/4/5.png");
-    // 500 m around a place at zoom 16 (tiles of about 600 m) is one to four tiles
+    // a 1 km square at zoom 16 (tiles of about 410 m at this latitude) is 3 to 4 tiles each way
     let n = tiles_for(11.576, 48.137, 500.0, 16).len();
-    assert!((1..=4).contains(&n), "{n}");
+    assert!((9..=16).contains(&n), "{n}");
     assert!(tiles_for(11.576, 48.137, 500.0, 18).len() > n);
     // the zoom is the finest that stays within the budget
     let z = zoom_for(11.576, 48.137, 2000.0, 15, 16);
@@ -219,7 +219,7 @@ fn a_recorded_real_elevation_tile_decodes_to_the_ground_of_berlin() {
     let (lon, lat) = tile_lonlat(17609.5, 10741.5, 15);
     let (x, y) = tile_pos(lon, lat, 15);
     assert!((x - 17609.5).abs() < 1e-9 && (y - 10741.5).abs() < 1e-9);
-    assert!((lon - 13.4588).abs() < 0.001 && (lat - 52.5557).abs() < 0.001);
+    assert!((lon - 13.46375).abs() < 0.0005 && (lat - 52.55298).abs() < 0.0005, "{lon} {lat}");
     // served from a fake network through the same path as a live load
     let f = Fake { tile: bytes.to_vec(), answer: vec![], calls: AtomicUsize::new(0) };
     let (cancel, progress) = run_ok();
