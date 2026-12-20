@@ -287,27 +287,31 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut VersionsWin) -> Acts {
     }
     let restore_why = state_blocked(a).or_else(|| w.folder.clone());
     let weak = a.sh.theme.c("text.secondary");
+    // the button first, from the right: it keeps its whole text, the fields share what is left
     ui.horizontal(|ui| {
-        let field = (ui.available_width() * 0.3).max(120.0);
-        ui.add(
-            egui::TextEdit::singleline(&mut w.name)
-                .hint_text(c.t("versions.name_hint"))
-                .char_limit(versions::NAME_MAX)
-                .desired_width(field),
-        );
-        ui.add(
-            egui::TextEdit::singleline(&mut w.message)
-                .hint_text(c.t("versions.message_hint"))
-                .char_limit(versions::MESSAGE_MAX)
-                .desired_width(field * 1.5),
-        );
-        let why = restore_why
-            .clone()
-            .or_else(|| w.name.trim().is_empty().then(|| c.t("versions.why.no_name")));
-        let tip = c.t("versions.hint.keep_named");
-        if kit::primary_click_tip(ui, c.t("versions.keep_named"), why.as_deref(), &tip) {
-            acts.named = true;
-        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let why = restore_why
+                .clone()
+                .or_else(|| w.name.trim().is_empty().then(|| c.t("versions.why.no_name")));
+            let tip = c.t("versions.hint.keep_named");
+            if kit::primary_click_tip(ui, c.t("versions.keep_named"), why.as_deref(), &tip) {
+                acts.named = true;
+            }
+            let gap = ui.spacing().item_spacing.x;
+            let rest = (ui.available_width() - gap).max(160.0);
+            ui.add(
+                egui::TextEdit::singleline(&mut w.message)
+                    .hint_text(c.t("versions.message_hint"))
+                    .char_limit(versions::MESSAGE_MAX)
+                    .desired_width(rest * 0.6 - gap),
+            );
+            ui.add(
+                egui::TextEdit::singleline(&mut w.name)
+                    .hint_text(c.t("versions.name_hint"))
+                    .char_limit(versions::NAME_MAX)
+                    .desired_width(rest * 0.4 - gap),
+            );
+        });
     });
     egui::ScrollArea::vertical()
         .id_salt("ddc.versions.rows")
