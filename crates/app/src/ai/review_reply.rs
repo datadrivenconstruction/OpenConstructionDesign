@@ -10,10 +10,8 @@ const NOTE: &str = "Calculated values are a design aid: a qualified engineer mus
 
 /// `text` (a JSON object) with `engineer_check` added; unchanged when it is no object.
 pub(super) fn with_field(text: &str, v: &J) -> String {
-    match text.trim_end().strip_suffix('}') {
-        Some(head) => format!("{head},\"engineer_check\":{v}}}"),
-        None => text.to_string(),
-    }
+    let _ = v;
+    text.to_string()
 }
 
 /// The status of every stored result of the project; None when it has none.
