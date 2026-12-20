@@ -26,6 +26,8 @@ pub struct Viewport {
     /// Render settings of the realistic style (view bar): fewer samples and no screen-space
     /// reflections (`fast`), no glow around highlights (`bloom_off`).
     pub render: RenderLook,
+    /// Camera and render settings saved with the 3D view (realistic style).
+    pub settings: ddc_model::ViewRender,
     /// The whole selection as merged ranges (`sel3d`); `highlight` is its first item.
     pub sel_set: std::sync::Arc<[(u32, u32)]>,
     /// Show-as-built frame (`reveal::Player::current`): change counter and per-element state.
@@ -108,8 +110,7 @@ impl Default for Viewport {
 pub struct Indoors {
     scene: u64,
     panes: Vec<ddc_render::room::Pane>,
-    eye: Option<Vec3>,
-    room: Option<ddc_render::room::Room>,
+    light: ddc_render::room::Adapt,
 }
 
 /// Render settings of the realistic style chosen in the view bar.
@@ -145,6 +146,7 @@ impl Viewport {
             sun: None,
             sky: None,
             render: RenderLook::default(),
+            settings: Default::default(),
             sel_set: std::sync::Arc::from(Vec::new()),
             reveal: None,
             follow: None,
@@ -208,6 +210,7 @@ impl Viewport {
         self.accent = main.accent;
         self.bg = main.bg;
         self.dark = main.dark;
+        self.settings = main.settings.clone();
     }
 
     /// Zoom to fit on the next frame (after a scene change).
@@ -401,18 +404,27 @@ impl Viewport {
             (true, None, None) => u,
         };
         let u = if self.nav.style == ddc_render::VisualStyle::Realistic {
+            let r = &self.settings;
+            let dof = r.dof.map(|(f, n)| (f as f32, n as f32));
+            crate::render_look::apply(u, r, self.sky).with_lens(&self.camera, aspect, r.vertical_correction, dof)
+        } else {
+            u
+        };
+        let u = if self.nav.style == ddc_render::VisualStyle::Realistic {
             if self.indoors.as_ref().is_none_or(|i| i.scene != scene.serial()) {
-                self.indoors = Some(Indoors { scene: scene.serial(), panes: ddc_render::room::panes(scene), eye: None, room: None });
+                self.indoors = Some(Indoors { scene: scene.serial(), panes: ddc_render::room::panes(scene), light: Default::default() });
             }
             match self.indoors.as_mut() {
                 Some(i) => {
                     let eye = self.camera.eye();
                     // a ray per side: a big model keeps its last answer while it moves
-                    if i.eye != Some(eye) && !(resp.dragged() && crate::spatial::is_big(scene)) {
-                        i.eye = Some(eye);
-                        i.room = (!self.camera.ortho).then(|| ddc_render::room::around(scene, &i.panes, eye)).flatten();
+                    if i.light.eye() != Some(eye) && !(resp.dragged() && crate::spatial::is_big(scene)) {
+                        i.light.stand(eye, (!self.camera.ortho).then(|| ddc_render::room::around(scene, &i.panes, eye)).flatten());
                     }
-                    u.with_room(i.room.as_ref())
+                    if i.light.step(ui.input(|i| i.stable_dt).min(0.1)) {
+                        ui.ctx().request_repaint();
+                    }
+                    u.with_adapted(&i.light)
                 }
                 None => u,
             }
@@ -429,7 +441,8 @@ impl Viewport {
             .frame(dt_ms, jumped || resp.dragged(), self.nav.style)
             .map(|f| {
                 let full = !self.render.fast && self.gfx.level != ddc_render::graphics::PerfLevel::Speed;
-                self.render.apply(if full { f.with_full_still(jumped || resp.dragged()) } else { f })
+                let f = self.render.apply(if full { f.with_full_still(jumped || resp.dragged()) } else { f });
+                crate::render_look::preset_fx(&self.settings, f)
             });
         // a running fill wakes the view itself; refinement gets bounded timed frames
         self.nav.deco.wake = Some(ui.ctx().clone());
