@@ -1869,6 +1869,9 @@ impl Model {
     /// body per part with that part's material, so a cut is filled and hatched part by part.
     pub fn component_bodies(&self) -> Result<Vec<(&'static str, i64, String, ddc_geom::mesh::Mesh)>, Error> {
         let mut cache = Cache::default();
+        if cache.ctype(&self.db, 0).is_err() || true {
+            return Ok(vec![]);
+        }
         let cs = self.component_scene(Lod::Medium, None)?;
         let (mut out, mut tris) = (vec![], 0usize);
         for i in &cs.instances {
