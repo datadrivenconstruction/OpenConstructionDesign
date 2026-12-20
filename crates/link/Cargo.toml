@@ -39,3 +39,7 @@ mock-erp = ["dep:ddc-io", "dep:zip", "dep:sha2"]
 [[test]]
 name = "erp"
 required-features = ["mock-erp"]
+
+[[test]]
+name = "erp_status"
+required-features = ["mock-erp"]
