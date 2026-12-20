@@ -472,3 +472,44 @@ fn stack_derivatives_are_the_general_ones_to_the_bit() {
         }
     }
 }
+
+#[test]
+fn coarse_grid_reports_the_dense_deviation() {
+    // a fixed coarse grid on a doubly curved half tube: the report must cover the facet interior
+    let half = |r: f64, z: f64| Curve::arc(v3(0., 0., z), X, Y, r, 0.0, PI).unwrap();
+    let s = loft(&[half(1.0, 0.0), half(1.5, 1.0), half(0.8, 2.0)], 2).unwrap().surface;
+    let (u0, u1) = s.domain_u();
+    let (v0, v1) = s.domain_v();
+    let tol = TessTol::default();
+    let sm = tessellate_on_grid(&s, &[u0, 0.5 * (u0 + u1), u1], &[v0, v1], &tol);
+    let mut dense = 0.0f64;
+    for t in &sm.mesh.triangles {
+        let [a, b, c] = t.map(|i| i as usize);
+        for i in 0..=4 {
+            for j in 0..=4 - i {
+                let l = [i as f64 / 4.0, j as f64 / 4.0, (4 - i - j) as f64 / 4.0];
+                let u = l[0] * sm.uv[a][0] + l[1] * sm.uv[b][0] + l[2] * sm.uv[c][0];
+                let v = l[0] * sm.uv[a][1] + l[1] * sm.uv[b][1] + l[2] * sm.uv[c][1];
+                let lin = sm.mesh.positions[a] * l[0] + sm.mesh.positions[b] * l[1] + sm.mesh.positions[c] * l[2];
+                dense = dense.max(dist(s.point(u, v), lin));
+            }
+        }
+    }
+    assert!(!sm.converged);
+    assert!(sm.max_dev >= dense - 1e-12, "reported {} measured {dense}", sm.max_dev);
+}
+
+#[test]
+fn edge_audit_finds_cracks_and_welds() {
+    let circ = |r: f64, z: f64| Curve::circle(v3(0., 0., z), X, Y, r).unwrap();
+    let lf = loft(&[circ(1.0, 0.0), circ(1.5, 1.0), circ(1.0, 2.0)], 2).unwrap();
+    let sm = tessellate(&lf.surface, &TessTol::default());
+    let a = edge_audit(&sm.mesh);
+    assert_eq!((a.non_manifold, a.flipped), (0, 0));
+    assert_eq!(a.open, 2 * (sm.us.len() - 1));
+    let th = thicken(&lf.surface, 0.05, &TessTol::default()).unwrap();
+    assert_eq!(edge_audit(&th.mesh), EdgeAudit::default());
+    let mut bad = th.mesh.clone();
+    bad.triangles.pop();
+    assert_eq!(edge_audit(&bad).open, 3);
+}
