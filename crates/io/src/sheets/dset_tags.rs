@@ -451,6 +451,7 @@ mod tests {
             lines,
             walls,
             soft: vec![],
+            axes: vec![],
             bound: [-50.0, -50.0, 50.0, 50.0],
         }
     }
