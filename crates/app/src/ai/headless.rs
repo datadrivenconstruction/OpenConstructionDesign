@@ -582,7 +582,7 @@ fn tool_run(project: Option<&Path>, attach: &[std::path::PathBuf]) -> Result<(Ed
     let view = plain_view(&ed);
     match PureRun::open(cfg, &base, ed.model.change_head(), view) {
         Ok(mut run) => {
-            run.core_mut().attachments = files;
+            run.set_attachments(files);
             Ok((ed, run, base))
         }
         Err(e) => {
