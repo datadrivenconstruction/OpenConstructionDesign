@@ -3380,6 +3380,29 @@ mod tests {
     }
 
     #[test]
+    fn the_print_window_prints_open_markups_on_their_layer() {
+        use ddc_model::{Markup, MarkupKind, MarkupSpace, TopicEdit};
+        let ed = Editor::new_in_memory().unwrap();
+        let a = ed.model.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
+        let cloud = Markup::new(MarkupKind::Cloud, MarkupSpace::Sheet(a), vec![[20.0, 20.0, 0.0], [90.0, 60.0, 0.0]]);
+        let id = ed.model.markup_add("Check", "Ann", &[cloud], &[]).unwrap();
+        let dir = std::env::temp_dir().join(format!("ddc_marks_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let hex: String = io::MARKUP_LAYER.encode_utf16().map(|u| format!("{u:04X}")).collect();
+        let printed = |name: &str| {
+            let one = dir.join(name);
+            let mut p = Print::new(None);
+            p.separate = false;
+            print_to(&ed, true, &p, &[a], &one).unwrap();
+            String::from_utf8_lossy(&std::fs::read(&one).unwrap()).contains(&format!("<FEFF{hex}>"))
+        };
+        assert!(printed("open.pdf"), "an open markup prints on the markup layer");
+        ed.model.topic_edit(id, &TopicEdit { status: Some("resolved".into()), ..TopicEdit::default() }).unwrap();
+        assert!(!printed("resolved.pdf"), "a resolved markup does not print");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn printing_writes_pdf_per_sheet() {
         let mut ed = Editor::new_in_memory().unwrap();
         let lv = ed.model.add_level("L1", 0.0).unwrap();

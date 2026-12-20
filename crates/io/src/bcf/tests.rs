@@ -881,3 +881,35 @@ fn markups_travel_through_both_versions_and_come_back_as_shapes() {
         assert_eq!(b.topic_get(got.id).unwrap().markups, want.markups);
     }
 }
+
+#[test]
+fn a_file_without_our_markups_keeps_and_merges_the_stored_ones() {
+    use ddc_model::{Markup, MarkupKind, MarkupSpace};
+    let (a, _) = model(1);
+    let c = Markup::new(MarkupKind::Cloud, MarkupSpace::Sheet(3), vec![[0.0, 0.0, 0.0], [9.0, 9.0, 0.0]]);
+    let id = a.markup_add("Redline", "Ann", &[c], &[]).unwrap();
+    let mine = a.topic_get(id).unwrap();
+
+    // another tool writes the same topic back without the markup document
+    let (b, _) = model(1);
+    let mut plain = Topic::new("Redline");
+    plain.guid = mine.guid.clone();
+    plain.status = "in_progress".into();
+    b.topic_add(&plain).unwrap();
+    import_bytes(&a, &export_bytes(&b, None, BcfVersion::V30).unwrap()).unwrap();
+    let got = a.topic_get(id).unwrap();
+    assert_eq!(got.status, "in_progress", "the fields of the file are taken");
+    assert_eq!(got.markups, mine.markups, "the stored markups stay");
+
+    // a file with one more markup and an edited one: merged by guid
+    let mut edited = mine.markups[0].clone();
+    edited.text = "moved".into();
+    let arrow = Markup::new(MarkupKind::Arrow, MarkupSpace::Sheet(3), vec![[0.0, 0.0, 0.0], [5.0, 0.0, 0.0]]);
+    let other = b.topic_by_guid(&mine.guid).unwrap().unwrap();
+    b.markup_set(other, &[edited.clone(), arrow]).unwrap();
+    import_bytes(&a, &export_bytes(&b, None, BcfVersion::V21).unwrap()).unwrap();
+    let got = a.topic_get(id).unwrap().markups;
+    assert_eq!(got.len(), 2);
+    assert_eq!(got[0].text, "moved");
+    assert_eq!(got[1].kind, MarkupKind::Arrow);
+}

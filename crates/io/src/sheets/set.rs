@@ -1368,32 +1368,69 @@ pub fn print_page(m: &Model, id: i64, ctx: &Ctx) -> Result<pdf::Sheet, SheetErro
         d.fit_to(w, h);
     }
     let mut page = d.to_pdf_sheet();
-    add_markups(m, id, &mut page, w0, h0)?;
+    markup_overlay(m, id, (w0, h0), (page.width_mm, page.height_mm))?.add_to(&mut page);
     Ok(page)
 }
 
-/// Open markups of sheet `id` onto `page`; `w0`×`h0` is the sheet before fitting, so the
-/// shapes move and scale with the drawing.
-fn add_markups(m: &Model, id: i64, page: &mut pdf::Sheet, w0: f64, h0: f64) -> Result<(), SheetError> {
+/// Open markups of a sheet, ready for a page: drawn by a worker that has no model.
+#[derive(Clone, Debug, Default)]
+pub struct MarkupOverlay(Vec<pdf::Item>);
+
+impl MarkupOverlay {
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Puts the markups on their own layer of `page`.
+    pub fn add_to(&self, page: &mut pdf::Sheet) {
+        if self.0.is_empty() {
+            return;
+        }
+        let li = page.layers.len();
+        page.layers.push(pdf::SheetLayer { name: MARKUP_LAYER.into(), visible: true });
+        for it in &self.0 {
+            let mut it = it.clone();
+            match &mut it {
+                pdf::Item::Polyline { layer, .. }
+                | pdf::Item::Text { layer, .. }
+                | pdf::Item::Fill { layer, .. }
+                | pdf::Item::Image { layer, .. }
+                | pdf::Item::Picture { layer, .. } => *layer = li,
+            }
+            page.items.push(it);
+        }
+    }
+}
+
+/// Size of sheet `id` before any fitting, mm.
+pub fn sheet_size(m: &Model, id: i64) -> Result<(f64, f64), SheetError> {
+    let s = m.sheet(id).map_err(me)?;
+    super::paper_size(&s.paper, s.landscape)
+}
+
+/// Open markups of sheet `id` for a page of `page` mm; `sheet` is the sheet before fitting,
+/// so the shapes move and scale with the drawing.
+pub fn markup_overlay(m: &Model, id: i64, sheet: (f64, f64), page: (f64, f64)) -> Result<MarkupOverlay, SheetError> {
+    let (w0, h0) = sheet;
     let q = ddc_model::MarkupQuery { space: Some(ddc_model::MarkupSpace::Sheet(id)), ..Default::default() };
     let rows: Vec<_> = m
         .markup_find(&q)
-        .map_err(|e| SheetError(e.to_string()))?
+        .map_err(me)?
         .into_iter()
         .filter(|r| !matches!(r.status.as_str(), "resolved" | "closed"))
         .collect();
+    let mut items = vec![];
     if rows.is_empty() || w0 <= 0.0 || h0 <= 0.0 {
-        return Ok(());
+        return Ok(MarkupOverlay(items));
     }
-    let f = (page.width_mm / w0).min(page.height_mm / h0);
-    let (dx, dy) = ((page.width_mm - w0 * f) / 2.0, (page.height_mm - h0 * f) / 2.0);
+    let f = (page.0 / w0).min(page.1 / h0);
+    let (dx, dy) = ((page.0 - w0 * f) / 2.0, (page.1 - h0 * f) / 2.0);
     let tf = |p: [f64; 2]| [p[0] * f + dx, p[1] * f + dy];
-    let layer = page.layers.len();
-    page.layers.push(pdf::SheetLayer { name: MARKUP_LAYER.into(), visible: true });
+    let layer = 0;
     for r in &rows {
         let mk = &r.markup;
         for s in mk.strokes() {
-            page.items.push(pdf::Item::Polyline {
+            items.push(pdf::Item::Polyline {
                 pts: s.pts.iter().map(|p| tf(*p)).collect(),
                 closed: s.closed,
                 weight_mm: 0.35,
@@ -1421,7 +1458,7 @@ fn add_markups(m: &Model, id: i64, page: &mut pdf::Sheet, w0: f64, h0: f64) -> R
             ddc_model::MarkupKind::Arrow | ddc_model::MarkupKind::Cloud => (p(0), mk.size * 0.5),
             ddc_model::MarkupKind::Freehand => (p(mk.pts.len() - 1), mk.size * 0.5),
         };
-        page.items.push(pdf::Item::Text {
+        items.push(pdf::Item::Text {
             pos: tf(pos),
             height_mm: h * f,
             rotation: 0.0,
@@ -1430,7 +1467,7 @@ fn add_markups(m: &Model, id: i64, page: &mut pdf::Sheet, w0: f64, h0: f64) -> R
             layer,
         });
     }
-    Ok(())
+    Ok(MarkupOverlay(items))
 }
 
 /// Pages → PDF bytes.

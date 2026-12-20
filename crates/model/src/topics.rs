@@ -825,15 +825,25 @@ impl Model {
         })
     }
 
-    /// Import: an issue whose guid is already here is replaced field by field (comments are
+    /// Import: an issue whose guid is already here is replaced field by field (comments and markups are
     /// merged by guid), any other is added.
     /// A camera equal to the stored one keeps the stored orbit and aspect, which BCF does not
     /// carry, so exporting and importing again loses nothing.
     pub fn topic_import(&self, t: &Topic) -> Result<TopicImport, Error> {
         match self.topic_by_guid(&t.guid)? {
             Some(id) => {
-                let old = self.topic_get(id)?.viewpoint;
+                let stored = self.topic_get(id)?;
+                let old = stored.viewpoint;
                 let mut t = t.clone();
+                // markups are merged by guid: a file without our document keeps the stored ones
+                let mut marks = stored.markups;
+                for mk in std::mem::take(&mut t.markups) {
+                    match marks.iter_mut().find(|x| x.guid == mk.guid) {
+                        Some(x) => *x = mk,
+                        None => marks.push(mk),
+                    }
+                }
+                t.markups = marks;
                 if let (Some(v), Some(o)) = (t.viewpoint.as_mut(), old) {
                     if v.same_camera(&o, 1e-9) {
                         // the stored numbers, not the text round trip of them
