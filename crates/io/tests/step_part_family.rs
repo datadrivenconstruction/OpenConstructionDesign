@@ -14,7 +14,10 @@ fn step_parts_become_families_that_keep_volume_and_size() {
     for file in ["box_mm.stp", "cylinder_mm.stp"] {
         let p = dir.join(file);
         // analytic volume, m3: box from the file's corners, cylinder pi r^2 h (r 10 mm, h 20 mm)
-        let want = if file.starts_with("cyl") { std::f64::consts::PI * 0.01_f64.powi(2) * 0.02 } else { f64::NAN };
+        // the STEP reader splits a full circle into 48 chords (ifc/import/tess.rs arc_steps: pi/24 each),
+        // so the inscribed prism holds n/(2 pi) sin(2 pi/n) of the true cylinder
+        let n = 48.0_f64;
+        let want = std::f64::consts::PI * 0.01_f64.powi(2) * 0.02 * (n / std::f64::consts::TAU) * (std::f64::consts::TAU / n).sin();
         let exact = {
             let (doc, _) = ddc_io::step::read_exact(&std::fs::read(&p).unwrap()).unwrap();
             doc.parts.iter().map(|q| ddc_io::exact::volume(&q.body)).sum::<Option<f64>>()
@@ -28,8 +31,7 @@ fn step_parts_become_families_that_keep_volume_and_size() {
         let built = f.build(&r, Lod::Fine).unwrap();
         // tessellated curved faces lose a little volume; planar parts keep it exactly
         if file.starts_with("cyl") {
-            // the mesh is inscribed: never above the true volume, within the chord loss below it
-            assert!(built.volume <= want * (1.0 + 1e-9) && built.volume >= want * 0.98, "{file}: {} vs {want}", built.volume);
+            assert!((built.volume - want).abs() <= 1e-6 * want, "{file}: {} vs {want}", built.volume);
         } else {
             let want = exact.expect("a planar part has an exact volume");
             assert!((built.volume - want).abs() <= 1e-6 * want, "{file}: {} vs {want}", built.volume);
