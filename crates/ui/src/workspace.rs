@@ -338,7 +338,7 @@ impl Placement {
 }
 
 /// Pure layout: screen in points (already divided by UI scale) → panel rectangles.
-/// Degradation: <1600 narrow inspector/table, <compact_below browser rail,
+/// Degradation: <1600 narrow inspector/table, <browser_rail_below browser rail,
 /// <compact_below split → tabs, <icons_below icon-only ribbon.
 pub fn arrange(ws: &Workspace, screen: Rect, bp: &Breakpoints) -> Placement {
     let w = screen.width();
@@ -405,7 +405,7 @@ pub fn arrange(ws: &Workspace, screen: Rect, bp: &Breakpoints) -> Placement {
         if d.panel == PanelId::Inspector && w < NARROW_FROM {
             size = size.min(NARROW_INSPECTOR);
         }
-        if d.panel == PanelId::Browser && w < bp.compact_below {
+        if d.panel == PanelId::Browser && w < bp.browser_rail_below {
             rail = true;
         }
         if d.panel == PanelId::CommandSurface && ws.surface == Surface::Ribbon && out.ribbon_compact
@@ -722,7 +722,8 @@ mod tests {
                 .width(),
             320.0
         );
-        assert!(at("classic", 1400.0).collapsed.contains(&PanelId::Browser));
+        assert!(at("classic", 1279.0).collapsed.contains(&PanelId::Browser));
+        assert!(!at("classic", 1366.0).collapsed.contains(&PanelId::Browser), "a 1366 laptop keeps the whole tree");
         assert!(!at("classic", 1500.0).collapsed.contains(&PanelId::Browser));
         assert!(
             at("split", 1366.0).view_tabs && at("split", 1366.0).get(PanelId::ViewHost2).is_none()
