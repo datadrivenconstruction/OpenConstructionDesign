@@ -278,7 +278,7 @@ fn first_table(f: &mut Fx) -> Result<Got, String> {
 
 fn turn_to_face_an_element(f: &mut Fx) -> Result<(), String> {
     let t = first_table(f)?;
-    let r = ask(f, vec![items(json!([{"family": "Armchair", "at": [9.0, 6.8], "face": format!("comp:{}", t.id)}]))]);
+    let r = ask(f, vec![items(json!([{"family": "Armchair", "at": [11.0, 4.0], "face": format!("comp:{}", t.id)}]))]);
     check(!r[0].1, &r[0].0)?;
     let g = one(f, "Armchair")?;
     check(looks_at(&g, mid(&t)), format!("front {:?} looks at the table", front(g.rot)))

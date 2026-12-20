@@ -670,13 +670,20 @@ impl Clear {
 }
 
 /// A wall item over a door, or over a window when it stands at or above the sill: the opening.
-pub fn opening_hit(m: &Model, wall: i64, along: f64, w: f64, z: f64) -> Option<String> {
+/// The stretch of the wall axis a wall item covers: its plan box along the wall, turned with it.
+pub fn span(along: f64, rot: f64, ft: &Foot) -> (f64, f64) {
+    let c = rot.cos();
+    let (a, b) = (along + ft.lo.0 * c, along + ft.hi.0 * c);
+    (a.min(b), a.max(b))
+}
+
+pub fn opening_hit(m: &Model, wall: i64, (s0, s1): (f64, f64), z: f64) -> Option<String> {
     let Ok(mut st) = m.sql().prepare("SELECT id, along, width, sill, kind FROM opening WHERE wall=?1") else { return None };
     let Ok(rows) = st.query_map([wall], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?, r.get::<_, f64>(3)?, r.get::<_, String>(4)?))) else {
         return None;
     };
     let hit = rows.filter_map(Result::ok).find(|(_, a, wd, sill, kind)| {
-        let spans = along + w / 2.0 > a + TOUCH && along - w / 2.0 < a + wd - TOUCH;
+        let spans = s1 > a + TOUCH && s0 < a + wd - TOUCH;
         spans && (kind == "door" || z >= sill - 0.05)
     });
     hit.map(|(id, _, _, _, kind)| format!("the {kind} opening:{id} of wall:{wall}"))
@@ -734,7 +741,7 @@ impl WallSlot {
                     continue;
                 }
                 let (r, z0, z1) = self.body(t, off, rot, z, ft);
-                if self.hit(&r, z0, z1).is_none() && opening_hit(m, self.wall.id, t, ft.w(), z).is_none() {
+                if self.hit(&r, z0, z1).is_none() && opening_hit(m, self.wall.id, span(t, rot, ft), z).is_none() {
                     let (p, n) = (self.wall.at(t), self.wall.normal(t));
                     let o = off + off.signum() * 0.05;
                     return Some((r3(p.0 + n.0 * o), r3(p.1 + n.1 * o)));

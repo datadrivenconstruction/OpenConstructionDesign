@@ -431,7 +431,7 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         // a listed item keeps clear of walls, door swings, what stands there and the items before it
         if generated.is_none() && o["overlap"] != true {
             if let ddc_model::CompHost::Wall(wid) = place.host {
-                if let Some(what) = super::place_fit::opening_hit(&c.ed.model, wid, place.at.0, ft.w(), place.at.2) {
+                if let Some(what) = super::place_fit::opening_hit(&c.ed.model, wid, super::place_fit::span(place.at.0, place.rotation, &ft), place.at.2) {
                     return Err(CmdError::wire(ErrorCode::InvalidArgs, tag(format!("it would hang in {what}; move at along the wall, or set overlap true to keep it"))));
                 }
                 // two wall items clash where they share the face and the height
