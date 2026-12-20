@@ -9,7 +9,6 @@ use std::time::Duration;
 
 use ddc_model::live::{Relay, Role};
 use ddc_ops::{Actor, Cat, Envelope, Group, Len, NewEl, Op, Place, Ref, P3};
-use eframe::egui;
 
 use crate::editor::Editor;
 use crate::shell::EditorApp;
