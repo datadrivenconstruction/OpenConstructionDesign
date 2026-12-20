@@ -28,6 +28,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("power_devices", power_devices),
     ("panel_schedule", panel_schedule),
     ("mate_connectors", mate_connectors),
+    ("layout_services", super::services::layout_services),
 ];
 
 /// Fixtures given by points per item at most.
