@@ -75,7 +75,7 @@ pub struct IdsState {
     issues: Vec<i64>,
     pub edit: super::ids_edit::EditState,
     /// Pictures only: scroll the section into view on the next frame.
-    reveal: bool,
+    reveal: u8,
 }
 
 impl IdsState {
@@ -201,7 +201,9 @@ fn view(
     hot: &mut Option<Vec<ElKey>>,
 ) {
     kit::section_title(ui, th, &cat.t("ids.title"));
-    if std::mem::take(&mut st.reveal) {
+    // a few frames: the scroll area settles its size before an offset holds
+    if st.reveal > 0 {
+        st.reveal -= 1;
         ui.scroll_to_cursor(Some(egui::Align::TOP));
     }
     ui.horizontal(|ui| {
@@ -517,7 +519,7 @@ pub fn demo(app: &mut EditorApp, which: &str) -> Result<(), String> {
         s.source = None;
         ids::store(&app.ed.model, "house.ids", DEMO_IDS)?;
         s.check(&mut app.ed.model);
-        s.reveal = true;
+        s.reveal = 6;
         let Some(Ok(rep)) = &s.report else { return Err("the sample IDS did not check".to_string()) };
         let failing: Vec<usize> = rep.specs.iter().enumerate().filter(|(_, x)| !x.ok()).map(|(i, _)| i).collect();
         match which {
