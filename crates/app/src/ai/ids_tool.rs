@@ -53,6 +53,9 @@ fn spec_json(s: &SpecResult, limit: usize) -> J {
             })
         })
         .collect();
+    let bad: std::collections::HashSet<&ddc_model::ElKey> = s.fails.iter().map(|f| &f.key).collect();
+    let passing: Vec<String> =
+        s.applicable.iter().filter(|k| !bad.contains(k)).take(limit).map(|k| format!("{}:{}", k.0, k.1)).collect();
     let mut o = json!({
         "name": fmt::text(&s.name),
         "ok": s.ok(),
@@ -61,6 +64,7 @@ fn spec_json(s: &SpecResult, limit: usize) -> J {
         "applicable": s.applicable.len(),
         "passed": s.passed(),
         "failing": s.fails.len(),
+        "passing_elements": passing,
         "failures": fails,
     });
     if !s.instructions.is_empty() {

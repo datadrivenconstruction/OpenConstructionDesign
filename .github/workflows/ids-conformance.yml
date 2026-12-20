@@ -1,0 +1,61 @@
+name: ids-conformance
+run-name: ids-conformance ${{ inputs.branch }}
+# The official buildingSMART IDS test cases against crates/io/src/ids. The cases are fetched here
+# and used as they are: (c) buildingSMART International Ltd, CC BY-ND 4.0, so nothing of them is
+# stored in this repository or changed. The result is a pass-rate ledger (artifact `ids-ledger`)
+# and a summary; the test fails below crates/io/ids_conformance_floor.txt.
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: branch to check
+        required: true
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  cases:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ids-conformance
+          cache-on-failure: true
+      - uses: mozilla-actions/sccache-action@v0.0.9
+      - name: compile cache
+        run: |
+          echo "SCCACHE_GHA_ENABLED=true" >> "$GITHUB_ENV"
+          echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
+      - name: fetch the test cases
+        run: |
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/buildingSMART/IDS.git "$RUNNER_TEMP/ids-src"
+          git -C "$RUNNER_TEMP/ids-src" sparse-checkout set Documentation/ImplementersDocumentation/TestCases
+          echo "IDS_TESTCASES=$RUNNER_TEMP/ids-src/Documentation/ImplementersDocumentation/TestCases" >> "$GITHUB_ENV"
+          echo "IDS_LEDGER=$RUNNER_TEMP/ids-ledger.jsonl" >> "$GITHUB_ENV"
+          echo "cases source: buildingSMART/IDS $(git -C "$RUNNER_TEMP/ids-src" rev-parse --short HEAD), $(head -n 3 "$RUNNER_TEMP/ids-src/LICENSE" | tr '\n' ' ')" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: conformance
+        run: |
+          set -o pipefail
+          cargo test -q -p ddc-io --lib ids:: -- --nocapture 2>&1 | tee "$RUNNER_TEMP/ids-run.log" | grep -E "IDSCASES|^test |test result|error(\[|:)|panicked" | head -n 400
+      - name: summary
+        if: always()
+        run: |
+          grep -E "IDSCASES (theme|total)" "$RUNNER_TEMP/ids-run.log" | tee -a "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ids-ledger
+          path: |
+            ${{ runner.temp }}/ids-ledger.jsonl
+            ${{ runner.temp }}/ids-run.log

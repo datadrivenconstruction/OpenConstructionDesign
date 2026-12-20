@@ -178,7 +178,7 @@ pub fn register(app: &mut EditorApp) {
     });
 }
 
-fn mark_dirty() {
+pub(crate) fn mark_dirty() {
     ST.with(|s| s.borrow_mut().dirty = true);
 }
 

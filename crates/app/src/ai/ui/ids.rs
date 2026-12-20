@@ -7,10 +7,12 @@
 use super::kit::{self, space, Button, Tone};
 use super::requirements::{hot_row, wrapped};
 use super::{Action, Cx, PanelUi};
+use crate::ai::ids_out::{self, Fmt};
 use crate::shell::EditorApp;
 use ddc_io::ids::{self, Reason, Report, SpecResult};
 use ddc_model::{ElKey, Model};
 use ddc_ui::theme::Role;
+use ddc_ui::notify::Level;
 use ddc_ui::{Catalog, Theme};
 use egui::Ui;
 use std::path::Path;
@@ -22,6 +24,34 @@ const ELEMS_MAX: usize = ddc_ai::limits::IDS_FAILS_UI.us();
 pub enum Do {
     Load,
     Check,
+    /// Save the report as a file.
+    Export(Fmt),
+    /// One issue per failing specification.
+    Issues,
+    /// The issues of the last run as a BCF file.
+    SaveBcf,
+    /// Failing elements red and passing ones green in the views.
+    Colour,
+}
+
+/// Which specifications the list shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Filter {
+    #[default]
+    All,
+    Failing,
+    Passing,
+}
+
+/// Whether the list shows `s` under the filter and the name search.
+pub fn visible(s: &SpecResult, f: Filter, q: &str) -> bool {
+    let by_state = match f {
+        Filter::All => true,
+        Filter::Failing => !s.ok(),
+        Filter::Passing => s.ok(),
+    };
+    let q = q.trim();
+    by_state && (q.is_empty() || s.name.to_lowercase().contains(&q.to_lowercase()))
 }
 
 #[derive(Default)]
@@ -33,6 +63,10 @@ pub struct IdsState {
     report: Option<Result<Report, String>>,
     /// Specifications opened to their failing elements.
     open: Vec<usize>,
+    filter: Filter,
+    search: String,
+    /// Issues of the last "Issues from failures", for the BCF file.
+    issues: Vec<i64>,
 }
 
 impl IdsState {
@@ -45,6 +79,7 @@ impl IdsState {
     /// The project's IDS against the model, through the same check as `check_ids`.
     pub fn check(&mut self, m: &mut Model) {
         self.open.clear();
+        self.issues.clear();
         self.report = Some(match ids::stored(m) {
             Ok(Some((_, xml))) => ids::parse(&xml).and_then(|d| ids::check(m, &d)),
             Ok(None) => Err("no IDS".into()),
@@ -167,6 +202,7 @@ fn view(
             acts.push(Action::Ids(Do::Check));
         }
     });
+    tools(ui, st, (th, cat), acts);
     if let Some(e) = &st.refused {
         kit::error_note(ui, th, &cat.tf("ids.refused", &[("why", e)]));
     }
@@ -188,13 +224,79 @@ fn view(
                 ],
             );
             wrapped(ui, th, &total, Role::BodyStrong, "text.primary");
-            for (i, s) in rep.specs.iter().enumerate() {
+            filter_bar(ui, (&mut st.filter, &mut st.search), (th, cat));
+            let mut shown = 0;
+            for (i, s) in rep.specs.iter().enumerate().filter(|(_, s)| visible(s, st.filter, &st.search)) {
+                shown += 1;
                 spec_block(ui, (th, cat), i, s, &mut st.open, acts, hot);
                 ui.add_space(space::XS);
+            }
+            if shown == 0 {
+                kit::caption(ui, th, &cat.t("ids.no_match"));
             }
         }
     }
     kit::caption(ui, th, &cat.t("ids.basis"));
+}
+
+fn filter_bar(ui: &mut Ui, (filter, search): (&mut Filter, &mut String), (th, cat): (&Theme, &Catalog)) {
+    ui.horizontal(|ui| {
+        for (f, key, tip) in [
+            (Filter::All, "ids.filter_all", "ids.filter_all_tip"),
+            (Filter::Failing, "ids.filter_fail", "ids.filter_fail_tip"),
+            (Filter::Passing, "ids.filter_pass", "ids.filter_pass_tip"),
+        ] {
+            let label = cat.t(key);
+            let b = if *filter == f { Button::secondary(&label) } else { Button::quiet(&label) };
+            if b.small().tooltip(&cat.t(tip), "").show(ui, th).clicked() {
+                *filter = f;
+            }
+        }
+        ui.add(
+            egui::TextEdit::singleline(search)
+                .hint_text(cat.t("ids.search"))
+                .desired_width(160.0),
+        )
+        .on_hover_text(cat.t("ids.search_tip"));
+    });
+}
+
+/// Report, issues and colour buttons; each says on hover what it does, or why it is off.
+fn tools(ui: &mut Ui, st: &IdsState, (th, cat): (&Theme, &Catalog), acts: &mut Vec<Action>) {
+    let Some(Ok(rep)) = &st.report else { return };
+    let failing = rep.specs.iter().any(|s| !s.ok());
+    let none_key = if failing { "" } else { "ids.issues_off" };
+    ui.horizontal_wrapped(|ui| {
+        for (f, key) in [(Fmt::Html, "ids.export_html"), (Fmt::Xlsx, "ids.export_xlsx"), (Fmt::Pdf, "ids.export_pdf")] {
+            let (label, tip) = (cat.t(key), cat.t("ids.export_tip"));
+            if Button::secondary(&label).small().tooltip(&tip, "").show(ui, th).clicked() {
+                acts.push(Action::Ids(Do::Export(f)));
+            }
+        }
+        let tip = if failing { cat.t("ids.issues_tip") } else { cat.t(none_key) };
+        if Button::secondary(&cat.t("ids.issues"))
+            .small()
+            .enabled(failing)
+            .tooltip(&tip, "")
+            .show(ui, th)
+            .clicked()
+        {
+            acts.push(Action::Ids(Do::Issues));
+        }
+        let have = !st.issues.is_empty();
+        let tip = if have { cat.t("ids.bcf_tip") } else { cat.t("ids.bcf_off") };
+        if Button::secondary(&cat.t("ids.bcf")).small().enabled(have).tooltip(&tip, "").show(ui, th).clicked() {
+            acts.push(Action::Ids(Do::SaveBcf));
+        }
+        if Button::secondary(&cat.t("ids.colour"))
+            .small()
+            .tooltip(&cat.t("ids.colour_tip"), "")
+            .show(ui, th)
+            .clicked()
+        {
+            acts.push(Action::Ids(Do::Colour));
+        }
+    });
 }
 
 /// Reads the file at `path`, keeps it with the project and checks; a refusal stays on show.
@@ -220,6 +322,43 @@ pub fn load(st: &mut IdsState, m: &mut Model, path: &Path) {
     }
 }
 
+fn toast(app: &mut EditorApp, level: Level, text: String) {
+    app.sh.toasts.push(level, text, None);
+}
+
+/// The IDS file's name without its extension, for the names of files made from it.
+fn stem(source: &str) -> String {
+    let s = Path::new(source).file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    if s.is_empty() {
+        "ids".to_string()
+    } else {
+        s
+    }
+}
+
+fn export(app: &mut EditorApp, rep: &Report, source: &str, f: Fmt) {
+    let file = format!("{}.{}", stem(source), f.ext());
+    let Some(path) = crate::file_pick::Dlg::new()
+        .add_filter(f.ext().to_uppercase(), &[f.ext()])
+        .set_file_name(file)
+        .save_file()
+    else {
+        return;
+    };
+    let l = ids_out::labels(&app.sh.cat);
+    match ids_out::write_report(rep, source, f, &l, &path) {
+        Ok(()) => {
+            let name = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+            let text = app.sh.cat.tf("ids.exported", &[("name", &name)]);
+            toast(app, Level::Success, text);
+        }
+        Err(e) => {
+            let text = app.sh.cat.tf("ids.export_failed", &[("why", &e)]);
+            toast(app, Level::Warning, text);
+        }
+    }
+}
+
 pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
     let s = &mut st.checks.ids;
     match d {
@@ -230,6 +369,61 @@ pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
             load(s, &mut app.ed.model, &path);
         }
         Do::Check => s.check(&mut app.ed.model),
+        Do::Export(_) | Do::Issues | Do::SaveBcf | Do::Colour => {
+            let Some(Ok(rep)) = s.report.clone() else { return };
+            let source = s.source(&app.ed.model).unwrap_or_default();
+            match d {
+                Do::Export(f) => export(app, &rep, &source, f),
+                Do::Issues => {
+                    let l = ids_out::labels(&app.sh.cat);
+                    match ids_out::make_issues(&mut app.ed, &rep, &source, &l, &crate::issues_ui::author()) {
+                        Ok(made) => {
+                            crate::issues_ui::mark_dirty();
+                            let text = app.sh.cat.tf(
+                                "ids.issues_done",
+                                &[("new", &made.created.to_string()), ("old", &made.existing.to_string())],
+                            );
+                            s.issues = made.ids;
+                            toast(app, Level::Success, text);
+                        }
+                        Err(e) => {
+                            let text = app.sh.cat.tf("ids.issues_failed", &[("why", &e)]);
+                            toast(app, Level::Warning, text);
+                        }
+                    }
+                }
+                Do::SaveBcf => {
+                    let ids = s.issues.clone();
+                    let Some(path) = crate::file_pick::Dlg::new()
+                        .add_filter("BCF", &["bcf", "bcfzip"])
+                        .set_file_name(format!("{}.bcf", stem(&source)))
+                        .save_file()
+                    else {
+                        return;
+                    };
+                    match ids_out::write_bcf(&app.ed.model, &ids, &path) {
+                        Ok(_) => {
+                            let name = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+                            let text = app.sh.cat.tf("ids.exported", &[("name", &name)]);
+                            toast(app, Level::Success, text);
+                        }
+                        Err(e) => {
+                            let text = app.sh.cat.tf("ids.export_failed", &[("why", &e)]);
+                            toast(app, Level::Warning, text);
+                        }
+                    }
+                }
+                _ => match ids_out::colour_legend(&rep, &ids_out::labels(&app.sh.cat)) {
+                    Some(lg) => {
+                        crate::ai::view_state::apply(app, &crate::ai::view_tools::ViewCmd::Color(std::sync::Arc::new(lg)));
+                    }
+                    None => {
+                        let text = app.sh.cat.t("ids.colour_none");
+                        toast(app, Level::Info, text);
+                    }
+                },
+            }
+        }
     }
 }
 
