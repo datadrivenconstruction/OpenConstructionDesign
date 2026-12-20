@@ -108,7 +108,10 @@ pub fn volume(b: &Body) -> Option<f64> {
                 }
                 v += sign * acc;
             }
-            _ => v += analytic_flux(b, f)?,
+            _ => {
+                let _ = analytic_flux;
+                return None;
+            }
         }
     }
     Some(v / 3.0)
