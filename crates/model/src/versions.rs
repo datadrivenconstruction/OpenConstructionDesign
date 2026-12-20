@@ -415,5 +415,7 @@ fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
+pub mod qty;
+
 #[cfg(test)]
 mod tests;

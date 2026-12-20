@@ -1954,7 +1954,7 @@ fn measure_eval() -> Schema {
 }
 
 const LIST_VERSIONS_HELP: &str = "Versions of the project file that its saves kept (newest first): id, time, size in bytes and element counts by table. A save that changed nothing keeps none; older ones are thinned to one a day. When versions cannot be kept, cannot_keep says why.";
-const COMPARE_VERSIONS_HELP: &str = "Compare two kept versions, or one with the open model: changes from `from` to `to` (omit `to` for the open model), as counts by table and the changed elements with their changed fields. Reading only.";
+const COMPARE_VERSIONS_HELP: &str = "Compare two kept versions, or one with the open model: changes from `from` to `to` (omit `to` for the open model), as counts by table, the changed elements with their changed fields, and volume, area and cost changes by material. Reading only.";
 const RESTORE_VERSION_HELP: &str = "Ask the person to restore a kept version: the Version history window opens with the question. Nothing changes until they confirm; the current file is then kept as a version first, so restoring that one undoes it.";
 const SAVE_VERSION_HELP: &str = "Keep the saved project file as a named version (name, author, message) that thinning never drops; with `id`, rename that version instead; with `id` and `branch_to`, start a new project file from it (a relative .ddc name in the project folder, never overwritten). Unsaved edits are not in it: save first.";
 /// Version ids are the times they were kept, in ms since 1970.

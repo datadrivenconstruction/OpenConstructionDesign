@@ -521,6 +521,8 @@ struct Acts {
     retint: bool,
     /// Play the differences as a build-up in the 3D view.
     reveal: bool,
+    /// Save the comparison as a workbook.
+    report: bool,
 }
 
 /// A field as the change table shows it: a property by its name, a part group by its table.
@@ -666,6 +668,12 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, s: &mut Shown) -> Acts {
     ui.horizontal_wrapped(|ui| {
         ui.label(c.tf("diff.total", &[("n", &s.diff.total.to_string())]));
         acts.remark |= ui.checkbox(&mut s.all, c.t("diff.highlight_all")).changed();
+        let th = &a.sh.theme;
+        acts.report |= ddc_ui::widgets::Button::quiet(&c.t("diff.report"))
+            .small()
+            .show(ui, th)
+            .on_hover_text(c.t("diff.hint.report"))
+            .clicked();
         // two saved versions: the open model holds neither, so nothing is tinted in it
         if s.pair.is_some() {
             return;
@@ -739,6 +747,41 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, s: &mut Shown) -> Acts {
     acts
 }
 
+/// Quantity changes from the older side to the newer: the pair, or the chosen file against the
+/// open model. A revision package has no file to count: no quantities.
+fn report_qty(a: &EditorApp, s: &Shown, work: &Path) -> Vec<ddc_model::versions::qty::QtyDelta> {
+    use ddc_model::versions::qty;
+    let got = match &s.pair {
+        Some(older) => qty::compare_quantities(older, &s.source, work),
+        None if revision::is_revision(&s.source) => return vec![],
+        None => ddc_model::Model::open_snapshot(&s.source, &work.join("qty-older.ddc"))
+            .and_then(|older| qty::quantity_delta(&older, &a.ed.model)),
+    };
+    got.unwrap_or_default()
+}
+
+/// Asks for a file and writes the comparison report; `None` when the person cancelled.
+fn save_report(a: &EditorApp, s: &Shown) -> Result<Option<PathBuf>, String> {
+    let c = &a.sh.cat;
+    let Some(path) = crate::file_pick::Dlg::new()
+        .add_filter("XLSX", &["xlsx"])
+        .set_file_name(format!("{}.xlsx", c.t("diff.report_file")))
+        .save_file()
+    else {
+        return Ok(None);
+    };
+    let side = |p: &Path| ddc_model::versions::kept_at(p).map_or_else(|| file_label(p), super::versions_win::time_text);
+    let (from, to) = match &s.pair {
+        Some(older) => (side(older), side(&s.source)),
+        None => (side(&s.source), c.t("diff.report_model")),
+    };
+    let work = work_dir("report");
+    let q = report_qty(a, s, &work);
+    let _ = std::fs::remove_dir_all(&work);
+    super::diff_report::write_xlsx(&path, &from, &to, &s.diff, &q)?;
+    Ok(Some(path))
+}
+
 pub fn frame(w: &mut DiffWin, a: &mut EditorApp, ctx: &egui::Context) {
     if let Some(p) = w.pending.take() {
         begin(w, a, p);
@@ -788,6 +831,19 @@ pub fn frame(w: &mut DiffWin, a: &mut EditorApp, ctx: &egui::Context) {
         let mut remark = act.remark;
         if act.retint {
             retint(a, s);
+        }
+        if act.report {
+            match save_report(a, s) {
+                Ok(Some(p)) => {
+                    let msg = a.sh.cat.tf("diff.report_saved", &[("file", &file_label(&p))]);
+                    a.sh.toasts.push(Level::Success, msg, None);
+                }
+                Ok(None) => {}
+                Err(e) => {
+                    let msg = a.sh.cat.tf("diff.report_failed", &[("e", &e)]);
+                    a.sh.toasts.push(Level::Warning, msg, None);
+                }
+            }
         }
         if act.reveal && !crate::reveal::start_version(a, &s.diff) {
             a.sh.toasts.push(Level::Info, a.sh.cat.t("collab_diff.reveal.nothing"), None);

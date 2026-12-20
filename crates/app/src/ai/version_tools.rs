@@ -127,6 +127,11 @@ fn compare_versions(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Strin
         Some(t) => ddc_model::compare_versions(&t.path, &from.path, &work),
         None => ddc_model::prepare_compare(&from.path, &work).and_then(|copy| c.ed.model.compare_version(&copy)),
     };
+    let qty = match &to {
+        Some(t) => versions::qty::compare_quantities(&from.path, &t.path, &work.join("q")),
+        None => ddc_model::Model::open_snapshot(&from.path, &work.join("qty-older.ddc"))
+            .and_then(|older| versions::qty::quantity_delta(&older, &c.ed.model)),
+    };
     let _ = std::fs::remove_dir_all(&work);
     let d = got.map_err(|e| e.to_string())?;
     let (tables, elements) = diff_json(&d);
@@ -139,7 +144,30 @@ fn compare_versions(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Strin
     o.put("total", &json!(d.total));
     o.list("tables", &tables);
     o.list("elements", &elements);
+    match qty {
+        Ok(q) => o.list("quantities", &qty_json(&q)),
+        Err(e) => o.put_text("quantities", &format!("not read: {e}")),
+    }
     Ok(o.finish().into())
+}
+
+/// Quantity and cost changes by material, rounded for reading (m3, m2, money of the rates).
+pub fn qty_json(q: &[versions::qty::QtyDelta]) -> Vec<J> {
+    let r = |x: f64| (x * 1000.0).round() / 1000.0;
+    q.iter()
+        .map(|d| {
+            let mut j = json!({
+                "material": d.material,
+                "volume_m3": [r(d.volume[0]), r(d.volume[1])],
+                "area_m2": [r(d.area[0]), r(d.area[1])],
+            });
+            if let Some(c) = d.cost_change() {
+                j["cost"] = json!([r(d.cost[0].unwrap_or(0.0)), r(d.cost[1].unwrap_or(0.0))]);
+                j["cost_change"] = json!(r(c));
+            }
+            j
+        })
+        .collect()
 }
 
 fn restore_version(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {

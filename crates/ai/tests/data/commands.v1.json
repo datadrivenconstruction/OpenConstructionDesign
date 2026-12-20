@@ -3451,7 +3451,7 @@
           }
         ]
       },
-      "summary": "Compare two kept versions, or one with the open model: changes from `from` to `to` (omit `to` for the open model), as counts by table and the changed elements with their changed fields. Reading only.",
+      "summary": "Compare two kept versions, or one with the open model: changes from `from` to `to` (omit `to` for the open model), as counts by table, the changed elements with their changed fields, and volume, area and cost changes by material. Reading only.",
       "surface": "all",
       "text": "api.cmd.compare_versions",
       "version": 1

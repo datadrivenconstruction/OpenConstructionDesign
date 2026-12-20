@@ -70,5 +70,11 @@
  "links.changed": "The file has changed.",
  "links.changed_toast": "Linked file \"{name}\" has changed. Reload it in Links when ready.",
  "links.later": "Later",
- "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected.",
+ "diff.report": "Report XLSX…",
+ "diff.hint.report": "Save every changed field and the quantity and cost changes by material as a workbook",
+ "diff.report_file": "version comparison",
+ "diff.report_model": "the open model",
+ "diff.report_saved": "Comparison saved: {file}",
+ "diff.report_failed": "The comparison was not saved: {e}"
 }

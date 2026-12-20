@@ -70,5 +70,11 @@
  "links.changed": "ファイルが変更されました。",
  "links.changed_toast": "リンクされたファイル「{name}」が変更されました。準備ができたらリンクから再読み込みしてください。",
  "links.later": "後で",
- "merge.by_key": "共通の履歴がありません: 要素は GlobalId で対応付けられ、削除は検出されません。"
+ "merge.by_key": "共通の履歴がありません: 要素は GlobalId で対応付けられ、削除は検出されません。",
+ "diff.report": "レポート XLSX…",
+ "diff.hint.report": "変更されたすべての項目と材料別の数量・コストの変化をブックとして保存",
+ "diff.report_file": "バージョン比較",
+ "diff.report_model": "開いているモデル",
+ "diff.report_saved": "比較を保存しました: {file}",
+ "diff.report_failed": "比較を保存できませんでした: {e}"
 }
