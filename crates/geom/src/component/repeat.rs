@@ -7,6 +7,7 @@
 //! ```text
 //! extrude Tread rect(0, -0.1m, 0.8m, 0.1m) z(0, 40mm) each(i, N) turn(i * Step, 0, 0) move(0, 0, i * Rise)
 //! group Leaf parts(Panel, Glass, Handle) turn(Open, Xa, 0) mirror(x, 0)
+//! group Bracket parts(Plate, Rib, Bore) subtract     # one body: Plate and Rib less Bore
 //! ```
 
 use super::expr::{self, Expr, ANGLE, LENGTH, NUMBER};
@@ -56,7 +57,14 @@ pub struct Group {
     /// Bodies, nested parts, connectors, symbols and other groups.
     pub parts: Vec<String>,
     pub at: Repeat,
+    /// `union`, `subtract` (the first part less the others) or `intersect`: the parts become one
+    /// body of the group's name, exact on their meshes.
+    pub op: Option<crate::csg::BoolOp>,
 }
+
+/// Words that make a group one body.
+pub const OPS: [(&str, crate::csg::BoolOp); 3] =
+    [("union", crate::csg::BoolOp::Union), ("subtract", crate::csg::BoolOp::Subtract), ("intersect", crate::csg::BoolOp::Intersect)];
 
 fn zero(d: expr::Dim) -> Expr {
     Expr::Num(expr::q(0.0, d))
@@ -202,13 +210,19 @@ impl<'a> Chain<'a> {
 
 /// `group <name> parts(A, B, ...) <clauses>`.
 pub(super) fn group(rest: &str) -> Result<Group, String> {
-    let usage = "group <name> parts(A, B, ...) with any of turn, move, mirror, flip, array, grid, polar, each, when";
+    let usage = "group <name> parts(A, B, ...) with union, subtract or intersect and any of turn, move, mirror, flip, array, grid, polar, each, when";
     let it = super::items(rest)?;
     let Some((name, None)) = it.first().cloned() else { return Err(usage.into()) };
-    let (mut parts, mut at) = (vec![], Repeat::default());
+    let (mut parts, mut at, mut op) = (vec![], Repeat::default(), None);
     for (w, a) in &it[1..] {
         match (w.as_str(), a) {
             ("parts", Some(a)) => parts = split_top(a),
+            (w, None) if OPS.iter().any(|o| o.0 == w) => {
+                if op.is_some() {
+                    return Err(format!("group {name}: one of union, subtract or intersect"));
+                }
+                op = OPS.iter().find(|o| o.0 == w).map(|o| o.1);
+            }
             (w, Some(a)) if at.clause(w, a)? => {}
             (w, _) => return Err(format!("unexpected '{w}' ({usage})")),
         }
@@ -216,10 +230,13 @@ pub(super) fn group(rest: &str) -> Result<Group, String> {
     if parts.is_empty() || parts.iter().any(|p| p.is_empty()) {
         return Err(usage.into());
     }
-    if at.is_empty() {
+    if op.is_some() && parts.len() < 2 {
+        return Err(format!("group {name}: union, subtract and intersect join two or more bodies"));
+    }
+    if at.is_empty() && op.is_none() {
         return Err(format!("group {name} does nothing: {usage}"));
     }
-    Ok(Group { name, parts, at })
+    Ok(Group { name, parts, at, op })
 }
 
 /// The groups around the member `name`, the nearest first.

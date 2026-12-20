@@ -1,0 +1,9 @@
+family Ops Engraved Plate
+category generic
+host floor
+param No number type 12
+param Depth length type 3mm
+type "Std" No=12, Depth=3mm
+extrude Base rect(-200mm, -60mm, 200mm, 60mm) z(0, 12mm) mat("Brass")
+extrude Title letters("PLATE {No}", 0, 0, 50mm, 360mm) z(12mm - Depth, 13mm)
+group Plate parts(Base, Title) subtract
