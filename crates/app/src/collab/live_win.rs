@@ -13,7 +13,6 @@ use std::time::Duration;
 use web_time::Instant;
 
 use ddc_geom::v2;
-use eframe::egui;
 
 use super::live::{Live, Person};
 use crate::shell::EditorApp;
