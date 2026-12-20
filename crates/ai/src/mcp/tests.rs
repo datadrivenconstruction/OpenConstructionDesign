@@ -1021,3 +1021,52 @@ fn compact_list_finds_describes_and_runs_every_tool() {
     assert!(is_error, "use_tool never runs itself");
     assert_eq!(seen.load(Ordering::SeqCst), before + 1);
 }
+
+/// `?tools=core`: at most ten tools, a tenth of the full list's tokens or less; docs_lookup,
+/// find_tools by exact name and use_tool reach the guides and every other tool.
+#[test]
+fn core_profile_is_ten_tools_and_reaches_the_catalog() {
+    let (_h, mut c, seen) = start();
+    let size = |l: &J| l.to_string().len();
+    c.path = "/mcp?tools=core".to_string();
+    let l = c.request("tools/list", json!({})).unwrap().json();
+    let core = &l["result"]["tools"];
+    let names: Vec<&str> = core.as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+    assert!(names.len() <= 10, "{names:?}");
+    for n in tools::CORE {
+        assert!(names.contains(&n), "{n} missing: {names:?}");
+    }
+    for n in [tools::DOCS_LOOKUP, tools::FIND_TOOLS, tools::USE_TOOL] {
+        assert!(names.contains(&n), "{n} missing: {names:?}");
+    }
+    for t in core.as_array().unwrap() {
+        let d = t["description"].as_str().unwrap_or("");
+        assert!(d.len() >= 40 && t["inputSchema"]["type"] == "object", "{t}");
+    }
+    let (full, compact) = (size(tools::list_json()), size(tools::compact_list_json()));
+    assert!(size(core) * 10 <= full, "core {} bytes, compact {compact}, full {full}", size(core));
+    assert!(size(core) < compact, "core {} bytes, compact {compact}", size(core));
+
+    let (d, is_error) = c.tool(tools::DOCS_LOOKUP, json!({"query": "delete elements safely"}));
+    assert!(!is_error, "{d}");
+    let g = d["guides"].as_array().unwrap();
+    assert!(!g.is_empty() && g.len() <= 3, "{d}");
+    assert!(g.iter().all(|x| crate::skills::by_uri(x["uri"].as_str().unwrap()).is_some()), "{d}");
+    let (all, _) = c.tool(tools::DOCS_LOOKUP, json!({}));
+    assert_eq!(all["guides"].as_array().unwrap().len(), crate::skills::SKILLS.len());
+
+    let (f, is_error) = c.tool(tools::FIND_TOOLS, json!({"query": "create_elements"}));
+    assert!(!is_error, "{f}");
+    assert_eq!(Some(&f["tool"]), tools::list_json().as_array().unwrap().iter().find(|t| t["name"] == "create_elements"));
+
+    let before = seen.load(Ordering::SeqCst);
+    let (r, is_error) = c.tool(tools::USE_TOOL, json!({"name": "get_context", "arguments": {}}));
+    assert!(!is_error, "{r}");
+    assert_eq!(seen.load(Ordering::SeqCst), before + 1);
+    let (_, is_error) = c.tool(tools::USE_TOOL, json!({"name": tools::DOCS_LOOKUP}));
+    assert!(is_error, "use_tool runs only editor tools");
+
+    c.path = "/mcp?tools=compact".to_string();
+    let l = c.request("tools/list", json!({})).unwrap().json();
+    assert_eq!(&l["result"]["tools"], tools::compact_list_json(), "the compact list stays");
+}
