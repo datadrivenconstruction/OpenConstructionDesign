@@ -242,6 +242,12 @@
     "mat": "Pvc",
     "dir": "y"
    }
+  ],
+  "types": [
+   {
+    "name": "Standard",
+    "values": {}
+   }
   ]
  }
 }

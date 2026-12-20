@@ -141,6 +141,12 @@
      0
     ]
    }
+  ],
+  "types": [
+   {
+    "name": "Standard",
+    "values": {}
+   }
   ]
  }
 }

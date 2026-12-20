@@ -101,6 +101,12 @@
      8
     ]
    }
+  ],
+  "types": [
+   {
+    "name": "Standard",
+    "values": {}
+   }
   ]
  }
 }

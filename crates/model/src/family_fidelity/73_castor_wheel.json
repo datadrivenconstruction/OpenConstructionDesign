@@ -186,6 +186,12 @@
     ],
     "pattern": "grid(2, 2, 60mm, 60mm)"
    }
+  ],
+  "types": [
+   {
+    "name": "Standard",
+    "values": {}
+   }
   ]
  }
 }

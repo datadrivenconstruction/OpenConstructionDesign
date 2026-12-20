@@ -133,6 +133,12 @@
     ],
     "pattern": "array(3, 125mm, 0mm, 0mm)"
    }
+  ],
+  "types": [
+   {
+    "name": "Standard",
+    "values": {}
+   }
   ]
  }
 }

@@ -171,6 +171,12 @@
     ],
     "pattern": "polar(4, 0mm, 0mm)"
    }
+  ],
+  "types": [
+   {
+    "name": "Standard",
+    "values": {}
+   }
   ]
  }
 }

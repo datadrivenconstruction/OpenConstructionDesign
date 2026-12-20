@@ -178,6 +178,12 @@
     "dir": "y",
     "pattern": "array(3, 100mm, 0mm, 0mm) array(2, 0mm, 0mm, 100mm)"
    }
+  ],
+  "types": [
+   {
+    "name": "Standard",
+    "values": {}
+   }
   ]
  }
 }

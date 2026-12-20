@@ -106,6 +106,12 @@
     "mat": "Brass",
     "inside": "Knob"
    }
+  ],
+  "types": [
+   {
+    "name": "Standard",
+    "values": {}
+   }
   ]
  }
 }

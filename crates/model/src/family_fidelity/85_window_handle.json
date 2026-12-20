@@ -126,6 +126,12 @@
     "mat": "Alu",
     "bend": 12
    }
+  ],
+  "types": [
+   {
+    "name": "Standard",
+    "values": {}
+   }
   ]
  }
 }

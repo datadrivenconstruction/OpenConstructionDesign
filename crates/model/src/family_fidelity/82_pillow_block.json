@@ -163,6 +163,12 @@
     ],
     "mat": "Steel"
    }
+  ],
+  "types": [
+   {
+    "name": "Standard",
+    "values": {}
+   }
   ]
  }
 }

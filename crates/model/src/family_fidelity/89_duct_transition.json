@@ -106,6 +106,12 @@
     ],
     "mat": "Galv"
    }
+  ],
+  "types": [
+   {
+    "name": "Standard",
+    "values": {}
+   }
   ]
  }
 }

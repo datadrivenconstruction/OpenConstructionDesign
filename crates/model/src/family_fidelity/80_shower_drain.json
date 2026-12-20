@@ -146,6 +146,12 @@
     ],
     "mat": "Ss"
    }
+  ],
+  "types": [
+   {
+    "name": "Standard",
+    "values": {}
+   }
   ]
  }
 }

@@ -173,6 +173,12 @@
     "mat": "Trim",
     "dir": "y"
    }
+  ],
+  "types": [
+   {
+    "name": "Standard",
+    "values": {}
+   }
   ]
  }
 }

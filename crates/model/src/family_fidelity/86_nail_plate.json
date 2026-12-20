@@ -99,6 +99,12 @@
     ],
     "pattern": "grid(12, 8, 10mm, 10mm)"
    }
+  ],
+  "types": [
+   {
+    "name": "Standard",
+    "values": {}
+   }
   ]
  }
 }
