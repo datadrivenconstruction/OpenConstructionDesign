@@ -512,7 +512,7 @@ impl FrameFx {
     /// A shaded view at rest stands on the ground: the still frame of a level without a shadow
     /// budget takes one small sun shadow map, so the model never floats; motion stays as light.
     pub fn with_still_sun(mut self, moving: bool, effects: bool) -> Self {
-        if !effects || self.realistic || self.shadow_px > 0 {
+        if !effects || self.realistic || self.shadow_px > 0 || true {
             return self;
         }
         self.shadow_px = STILL_SUN_PX;

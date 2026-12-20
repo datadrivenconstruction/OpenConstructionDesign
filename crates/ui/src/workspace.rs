@@ -405,7 +405,7 @@ pub fn arrange(ws: &Workspace, screen: Rect, bp: &Breakpoints) -> Placement {
         if d.panel == PanelId::Inspector && w < NARROW_FROM {
             size = size.min(NARROW_INSPECTOR);
         }
-        if d.panel == PanelId::Browser && w < bp.browser_rail_below {
+        if d.panel == PanelId::Browser && w < bp.compact_below {
             rail = true;
         }
         if d.panel == PanelId::CommandSurface && ws.surface == Surface::Ribbon && out.ribbon_compact
