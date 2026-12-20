@@ -47,6 +47,8 @@ fn the_recorded_responses_score_as_expected() {
     let (tlog, t) = replay("truncated");
     let (rs, ts) = (r["summary"]["score_mean"].as_f64().unwrap_or(-1.0), t["summary"]["score_mean"].as_f64().unwrap_or(-1.0));
     let dump = root().join("bench/t2b/DUMP").exists();
+    let real = r["summary"]["ifc_validators"] == serde_json::json!(["ifcopenshell"]);
+    let edits = t["summary"]["by_group"]["edit"]["score_mean"].as_f64().unwrap_or(1.0);
     let good = rs >= 0.95 && ts <= 0.5 && ts >= 0.0 && real && edits <= 0.1;
     assert!(good && !dump, "reference {rs} truncated {ts} real validator {real} truncated edits {edits}\n{rlog}\n{tlog}\nRESULTS-JSON {r}\nRESULTS-JSON {t}");
 }
