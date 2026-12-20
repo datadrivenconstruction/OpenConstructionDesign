@@ -155,7 +155,7 @@ pub(super) fn draw_open(ed: &Editor, sheet: i64, to_s: &dyn Fn([f64; 2]) -> Pos2
 }
 
 /// Paints one markup; `px_per_mm` comes from the transform.
-fn paint(painter: &egui::Painter, to_s: &dyn Fn([f64; 2]) -> Pos2, m: &Markup, width: f32) {
+pub(crate) fn paint(painter: &egui::Painter, to_s: &dyn Fn([f64; 2]) -> Pos2, m: &Markup, width: f32) {
     let col = Color32::from_rgb(m.rgb[0], m.rgb[1], m.rgb[2]);
     let px = (to_s([m.size, 0.0]).x - to_s([0.0, 0.0]).x).abs().max(1.0);
     for s in m.strokes() {
@@ -207,6 +207,35 @@ pub(super) fn demo(ed: &mut Editor, ru: bool, sheet: i64, drawing: bool) -> Resu
         with(|s| s.redline = Some(Draft { kind: MarkupKind::Arrow, pts: vec![at(0.75, 0.55)], text: String::new(), issue: first }));
     }
     Ok(first)
+}
+
+/// Markups in the plan of the sheet's level and in the model around the drawn part, and an
+/// arrow half drawn in 3D: the pictures of the view tools.
+pub(super) fn demo_views(ed: &mut Editor, sheet: i64) -> Result<(), String> {
+    let vps = ed.model.viewports(sheet).map_err(|e| e.to_string())?;
+    let Some((_, def)) = vps.into_iter().find(|v| matches!(v.1.view, ViewRef::Plan { .. })) else {
+        return Ok(());
+    };
+    let ViewRef::Plan { level, .. } = def.view else { return Ok(()) };
+    let e = io::view_drawing(&ed.model, &def).map(|d| io::extent(&d)).map_err(|e| e.to_string())?;
+    let (w, h) = (e[2] - e[0], e[3] - e[1]);
+    let at = |fx: f64, fy: f64, z: f64| [e[0] + w * fx, e[1] + h * fy, z];
+    let plan = MarkupSpace::Plan(level);
+    let mut cloud = Markup::new(MarkupKind::Cloud, plan, vec![at(0.3, 0.3, 0.0), at(0.7, 0.7, 0.0)]);
+    cloud.size = (w.min(h) * 0.06).max(0.05);
+    let mut dim = Markup::new(MarkupKind::DimCheck, plan, vec![at(0.3, 0.2, 0.0), at(0.7, 0.2, 0.0)]);
+    dim.size = cloud.size;
+    let z = ed.model.level_list().map_err(|e| e.to_string())?.iter().find(|l| l.0 == level).map_or(0.0, |l| l.2) + 1.5;
+    let ring = Markup::new(MarkupKind::Cloud, MarkupSpace::Model, vec![at(0.2, 0.2, z), at(0.8, 0.2, z), at(0.8, 0.8, z), at(0.2, 0.8, z)]);
+    let author = crate::issues_ui::author();
+    let mut first = None;
+    for m in [cloud, dim, ring] {
+        let m = Markup { author: author.clone(), ..m }.checked().map_err(|e| e.to_string())?;
+        first = Some(crate::markup_tool::keep(ed, m, first)?);
+    }
+    crate::markup_tool::arm(ed, MarkupKind::Arrow, "", first);
+    crate::markup_tool::step(ed, MarkupSpace::Model, Some(at(0.5, 0.5, z + 1.0)), false);
+    Ok(())
 }
 
 #[cfg(test)]

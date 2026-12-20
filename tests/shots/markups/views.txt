@@ -1,0 +1,11 @@
+size 1366x900
+scale 1
+sheet-demo markups_views
+wait 2
+fit
+frames 8
+shot plan.png
+run view.3d
+wait 3
+frames 10
+shot model3d.png

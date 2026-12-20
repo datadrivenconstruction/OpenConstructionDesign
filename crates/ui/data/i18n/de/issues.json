@@ -85,7 +85,8 @@
  "issues.mark.kind.stamp": "Stempel",
  "issues.mark.text": "Markierungstext",
  "issues.mark.draw": "Diese Markierung auf dem offenen Blatt zeichnen; ist ein Problem gewählt, kommt sie dazu",
- "issues.mark.no_sheet": "Öffnen Sie ein Blatt, um darauf zu markieren",
  "issues.mark.need_text": "Geben Sie zuerst den Markierungstext ein",
- "issues.mark.count": "Markierungen ({n})"
+ "issues.mark.count": "Markierungen ({n})",
+ "issues.mark.draw_view": "Markierung zeichnen: Punkte im Grundriss, Schnitt, Zeichenansicht oder 3D klicken; ist ein Problem gewählt, kommt sie dazu",
+ "markup.view.hint": "Markierung: Punkte im Grundriss, Schnitt, in einer Zeichenansicht oder in 3D klicken; Enter oder Doppelklick setzt sie, Esc bricht ab"
 }

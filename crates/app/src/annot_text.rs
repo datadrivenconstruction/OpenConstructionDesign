@@ -1553,6 +1553,7 @@ pub fn draw(
     to_s: &dyn Fn(V2) -> Pos2,
     view: AnnoView,
 ) {
+    crate::markup_tool::view_frame(ui, painter, rect, ed, to_s, view);
     let its = items(ed, view);
     let ppm = f64::from((to_s(v2(1.0, 0.0)) - to_s(v2(0.0, 0.0))).length());
     let k = its.scale / 1000.0;

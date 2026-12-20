@@ -3070,6 +3070,10 @@ pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
     if what == "cloud" || what == "cloud_draw" {
         demo_cloud(&mut app.ed, a, what == "cloud_draw")?;
     }
+    if what == "markups_views" {
+        redline::demo_views(&mut app.ed, a)?;
+        with(|st| st.active = None);
+    }
     if matches!(what, "markups" | "markups_draw" | "markups_panel") {
         let ru = app.sh.cat.lang == Lang::Ru;
         let first = redline::demo(&mut app.ed, ru, a, what == "markups_draw")?;

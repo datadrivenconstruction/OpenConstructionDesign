@@ -85,7 +85,8 @@
  "issues.mark.kind.stamp": "スタンプ",
  "issues.mark.text": "マークアップの文字",
  "issues.mark.draw": "開いているシートにこのマークアップを描きます。課題を選んでいればその課題に追加されます",
- "issues.mark.no_sheet": "マークアップを描くにはシートを開いてください",
  "issues.mark.need_text": "先にマークアップの文字を入力してください",
- "issues.mark.count": "マークアップ（{n}）"
+ "issues.mark.count": "マークアップ（{n}）",
+ "issues.mark.draw_view": "マークアップを描く：平面図、断面図、製図ビュー、3D ビューで点をクリック。課題を選んでいればその課題に追加されます",
+ "markup.view.hint": "マークアップ：平面図、断面図、製図ビュー、3D で点をクリック。Enter またはダブルクリックで配置、Esc で取り消し"
 }

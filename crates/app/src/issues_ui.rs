@@ -855,12 +855,12 @@ fn draw_row(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &m
             .labelled_by(lr.id, &lw)
             .width(FILTER_W)
             .show(ui, th);
-        let why = if sheet { c.t("issues.mark.draw") } else { c.t("issues.mark.no_sheet") };
+        let why = if sheet { c.t("issues.mark.draw") } else { c.t("issues.mark.draw_view") };
         for k in MarkupKind::ALL {
             let label = c.t(&format!("issues.mark.kind.{}", k.word()));
             let needs = matches!(k, MarkupKind::Text | MarkupKind::Stamp) && st.mark_text.trim().is_empty();
-            let tip = if needs && sheet { c.t("issues.mark.need_text") } else { why.clone() };
-            if Button::secondary(&label).small().enabled(sheet && !needs).tooltip(&tip, "").show(ui, th).clicked() {
+            let tip = if needs { c.t("issues.mark.need_text") } else { why.clone() };
+            if Button::secondary(&label).small().enabled(!needs).tooltip(&tip, "").show(ui, th).clicked() {
                 acts.push(Act::Draw(k));
             }
         }
@@ -1180,8 +1180,9 @@ fn run(app: &mut EditorApp, st: &mut State, a: Act) {
         }
         Act::Draw(k) => {
             let ru = app.sh.cat.lang == ddc_ui::Lang::Ru;
-            if crate::sheet_view::redline::arm(&mut app.ed, ru, k, &st.mark_text, id) {
-                st.open = true;
+            // the open sheet takes it; otherwise the next view clicked (plan, section, drafting, 3D)
+            if !crate::sheet_view::redline::arm(&mut app.ed, ru, k, &st.mark_text, id) {
+                crate::markup_tool::arm(&mut app.ed, k, &st.mark_text, id);
             }
         }
         Act::SetView => {

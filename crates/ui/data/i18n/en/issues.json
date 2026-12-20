@@ -85,7 +85,8 @@
  "issues.mark.kind.stamp": "Stamp",
  "issues.mark.text": "Markup text",
  "issues.mark.draw": "Draw this markup on the open sheet; with an issue picked it joins that issue",
- "issues.mark.no_sheet": "Open a sheet to draw a markup on it",
  "issues.mark.need_text": "Type the markup text first",
- "issues.mark.count": "Markups ({n})"
+ "issues.mark.count": "Markups ({n})",
+ "issues.mark.draw_view": "Draw this markup: click points in a plan, a section, a drafting view or the 3D view; with an issue picked it joins that issue",
+ "markup.view.hint": "Markup: click points in a plan, a section, a drafting view or 3D; Enter or a double click places it, Esc cancels"
 }
