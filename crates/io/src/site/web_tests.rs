@@ -227,3 +227,55 @@ fn a_recorded_real_elevation_tile_decodes_to_the_ground_of_berlin() {
     let s = load_terrain(Net { fetch: &f, cache: None, offline: false }, at, 3_000, &Run { cancel: &cancel, progress: &progress }).unwrap();
     assert!(s.points.iter().all(|p| (43.0..61.0).contains(&p.2)));
 }
+
+#[test]
+fn map_colours_are_laid_on_the_ground_as_runs_of_one_colour() {
+    let at = Place { lon: 11.576, lat: 48.137, radius_m: 200.0 };
+    let plan = imagery_plan(at).unwrap();
+    assert!(plan.tiles.len() <= 16 && plan.url(0).starts_with("https://tile.openstreetmap.org/"));
+    // one colour everywhere: one rectangle per row of cells
+    let tile = png_rgb(200, 100, 50);
+    let (cancel, progress) = run_ok();
+    let run = Run { cancel: &cancel, progress: &progress };
+    let gj = build_drape(at, &plan, &mut |_| Ok(tile.clone()), &run).unwrap();
+    let p = super::parse_geojson(gj.as_bytes(), Some(Kind::Other), 3.0).unwrap();
+    assert_eq!(p.crs.as_deref(), Some("EPSG:32632"));
+    assert_eq!(p.items.len(), 48);
+    assert!(p.items.iter().all(|i| i.props.get("ddc_ground").map(String::as_str) == Some("d07030")));
+    // the cells lie inside the radius square around the place
+    let utm = super::crs::Crs::from_code("EPSG:32632").unwrap();
+    let (cx, cy) = utm.from_lonlat(11.576, 48.137).unwrap();
+    for q in p.items.iter().flat_map(|i| i.rings[0].iter()) {
+        assert!((q[0] - cx).abs() <= 200.0 + 1e-6 && (q[1] - cy).abs() <= 200.0 + 1e-6);
+    }
+    // and an area close to the disc: pi r^2 within the cell size
+    let area: f64 = p.items.iter().map(|i| i.footprint_area()).sum();
+    assert!((area - std::f64::consts::PI * 200.0 * 200.0).abs() < 0.08 * 125_664.0, "{area}");
+    // a failed tile and a stop are reported
+    assert_eq!(build_drape(at, &plan, &mut |_| Err("lost".into()), &run).unwrap_err(), "lost");
+    cancel.store(true, Ordering::SeqCst);
+    assert_eq!(build_drape(at, &plan, &mut |_| Ok(tile.clone()), &run).unwrap_err(), "cancelled");
+    assert!(imagery_plan(Place { radius_m: 9_000.0, ..at }).is_err());
+}
+
+#[test]
+fn pictures_of_any_colour_type_read_as_rgb() {
+    let mut out = vec![];
+    let mut e = png::Encoder::new(&mut out, 2, 1);
+    e.set_color(png::ColorType::Rgba);
+    e.set_depth(png::BitDepth::Eight);
+    let mut w = e.write_header().unwrap();
+    w.write_image_data(&[1, 2, 3, 255, 4, 5, 6, 0]).unwrap();
+    drop(w);
+    let img = decode_rgb(&out).unwrap();
+    assert_eq!((img.w, img.h, img.at(0, 0), img.at(1, 0)), (2, 1, [1, 2, 3], [4, 5, 6]));
+    let mut g = vec![];
+    let mut e = png::Encoder::new(&mut g, 1, 1);
+    e.set_color(png::ColorType::Grayscale);
+    e.set_depth(png::BitDepth::Eight);
+    let mut w = e.write_header().unwrap();
+    w.write_image_data(&[77]).unwrap();
+    drop(w);
+    assert_eq!(decode_rgb(&g).unwrap().at(0, 0), [77, 77, 77]);
+    assert!(decode_rgb(b"nope").is_err());
+}

@@ -11,6 +11,9 @@ use ddc_render::SceneMesh;
 use egui::{Pos2, Rect, Shape, Stroke};
 use std::sync::Arc;
 
+/// Height of the ground picture above the terrain, m.
+const GROUND_LIFT: f64 = 0.12;
+
 /// Grey of context bodies in 3D.
 const BODY_RGB: [u8; 3] = [0xb4, 0xb8, 0xbe];
 
@@ -21,7 +24,11 @@ pub struct Drawn {
     pub rings: Vec<Vec<[f64; 2]>>,
     /// Plan fill: the points of all rings and triangles over them.
     pts: Vec<[f64; 2]>,
+    /// Height of each point of `pts` (NaN stays 0).
+    zs: Vec<f64>,
     tris: Vec<[usize; 3]>,
+    /// Ground picture cell: its colour.
+    ground: Option<[u8; 3]>,
     lo: [f64; 2],
     hi: [f64; 2],
     body: Option<MeshData>,
@@ -55,7 +62,12 @@ fn drawn(it: &site::Item) -> Option<Drawn> {
         vec![]
     };
     let body = if it.closed && it.kind == Kind::Building { site::body(it) } else { None };
-    Some(Drawn { kind: it.kind, closed: it.closed, rings, pts, tris, lo, hi, body })
+    let zs = it.rings.iter().flatten().map(|p| if p[2].is_finite() { p[2] } else { 0.0 }).collect();
+    let ground = it.props.get("ddc_ground").and_then(|h| {
+        let v = u32::from_str_radix(h, 16).ok().filter(|_| h.len() == 6)?;
+        Some([(v >> 16) as u8, (v >> 8) as u8, v as u8])
+    });
+    Some(Drawn { kind: it.kind, closed: it.closed, rings, pts, zs, tris, ground, lo, hi, body })
 }
 
 /// Rebuilds the cache when the visible layers changed.
@@ -80,7 +92,16 @@ pub fn append_scene(ed: &mut Editor, out: &mut Vec<Arc<SceneMesh>>) {
     refresh(ed);
     let dz = ed.elevation;
     let (mut positions, mut triangles) = (vec![], vec![]);
+    // the ground picture: one mesh a colour, a hand above the ground so the terrain does not cover it
+    let mut ground: std::collections::BTreeMap<[u8; 3], (Vec<[f32; 3]>, Vec<[u32; 3]>)> = Default::default();
     for d in &ed.site.items {
+        if let Some(c) = d.ground {
+            let (pos, tri) = ground.entry(c).or_default();
+            let base = pos.len() as u32;
+            pos.extend(d.pts.iter().zip(&d.zs).map(|(p, z)| [p[0] as f32, p[1] as f32, (z - dz + GROUND_LIFT) as f32]));
+            tri.extend(d.tris.iter().map(|t| [t[0] as u32 + base, t[1] as u32 + base, t[2] as u32 + base]));
+            continue;
+        }
         let flat;
         let m = match &d.body {
             Some(m) => m,
@@ -100,6 +121,9 @@ pub fn append_scene(ed: &mut Editor, out: &mut Vec<Arc<SceneMesh>>) {
         let base = positions.len() as u32;
         positions.extend(m.p.iter().map(|p| [p[0] as f32, p[1] as f32, (p[2] - dz) as f32]));
         triangles.extend(m.t.iter().map(|t| [t[0] + base, t[1] + base, t[2] + base]));
+    }
+    for (c, (positions, triangles)) in ground {
+        out.push(Arc::new(SceneMesh { element: crate::scene_ids::SITE, tag: ddc_render::tag_rgb(c, false), positions, triangles }));
     }
     if triangles.is_empty() {
         return;
@@ -124,7 +148,7 @@ pub fn paint(p: &egui::Painter, rect: Rect, ed: &mut Editor, t: &Tokens, to_s: &
     for d in &ed.site.items {
         let (a, b) = (pos(&d.lo), pos(&d.hi));
         let bb = Rect::from_two_pos(a, b);
-        if !bb.expand(4.0).intersects(rect) {
+        if d.ground.is_some() || !bb.expand(4.0).intersects(rect) {
             continue;
         }
         if !d.tris.is_empty() {
@@ -165,7 +189,7 @@ pub fn nearest(ed: &mut Editor, x: f64, y: f64) -> Option<(String, Kind, f64, [f
     refresh(ed);
     let mut best: Option<(String, Kind, f64, [f64; 2])> = None;
     for l in &ed.site.layers {
-        for it in &l.items {
+        for it in l.items.iter().filter(|i| !i.props.contains_key("ddc_ground")) {
             if let Some((d, q)) = it.distance_xy(x, y) {
                 if best.as_ref().is_none_or(|b| d < b.2) {
                     let name = if it.name.is_empty() { it.id.clone() } else { it.name.clone() };

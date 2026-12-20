@@ -226,12 +226,14 @@ pub fn decode_terrarium(png: &[u8]) -> Result<Vec<f32>, String> {
 pub struct TerrainPlan {
     pub zoom: u32,
     pub tiles: Vec<(u32, u32)>,
+    /// URL template of the tile source.
+    pub template: &'static str,
 }
 
 impl TerrainPlan {
     pub fn url(&self, i: usize) -> String {
         let (x, y) = self.tiles[i];
-        url_of(&TERRARIUM, self.zoom, x, y)
+        self.template.replace("{z}", &self.zoom.to_string()).replace("{x}", &x.to_string()).replace("{y}", &y.to_string())
     }
 }
 
@@ -241,7 +243,7 @@ pub fn terrain_plan(at: Place) -> Result<TerrainPlan, String> {
         return Err("the radius needs 1 m to 20 km".into());
     }
     let zoom = zoom_for(lon, lat, radius_m, TERRARIUM.max_zoom, 16);
-    Ok(TerrainPlan { zoom, tiles: tiles_for(lon, lat, radius_m, zoom) })
+    Ok(TerrainPlan { zoom, tiles: tiles_for(lon, lat, radius_m, zoom), template: TERRARIUM.url })
 }
 
 /// Hex SHA-256 of a request key: the file name of the disk cache, the key of a browser cache.
@@ -295,6 +297,130 @@ pub fn build_terrain(
 pub fn load_terrain(net: Net, at: Place, max_points: usize, run: &Run) -> Result<TopoSource, String> {
     let plan = terrain_plan(at)?;
     build_terrain(at, max_points, &plan, &mut |i| fetch_cached(net, &plan.url(i), None), run)
+}
+
+/// The map tiles whose colours are laid on the ground: at most 16 of them.
+pub fn imagery_plan(at: Place) -> Result<TerrainPlan, String> {
+    let Place { lon, lat, radius_m } = at;
+    if !(radius_m > 0.0 && radius_m <= 5_000.0) {
+        return Err("the radius needs 1 m to 5 km".into());
+    }
+    let zoom = zoom_for(lon, lat, radius_m, OSM_TILES.max_zoom, 16);
+    Ok(TerrainPlan { zoom, tiles: tiles_for(lon, lat, radius_m, zoom), template: OSM_TILES.url })
+}
+
+/// A picture of 8-bit RGB.
+pub struct Rgb {
+    pub w: usize,
+    pub h: usize,
+    pub px: Vec<u8>,
+}
+
+impl Rgb {
+    pub fn at(&self, x: usize, y: usize) -> [u8; 3] {
+        let i = (y.min(self.h - 1) * self.w + x.min(self.w - 1)) * 3;
+        [self.px[i], self.px[i + 1], self.px[i + 2]]
+    }
+}
+
+/// A PNG of any colour type as RGB (palettes expanded, alpha dropped).
+pub fn decode_rgb(png: &[u8]) -> Result<Rgb, String> {
+    let mut dec = png::Decoder::new(std::io::Cursor::new(png));
+    dec.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut r = dec.read_info().map_err(|e| format!("map tile: {e}"))?;
+    let mut buf = vec![0; r.output_buffer_size()];
+    let info = r.next_frame(&mut buf).map_err(|e| format!("map tile: {e}"))?;
+    let (w, h) = (info.width as usize, info.height as usize);
+    let ch = match info.color_type {
+        png::ColorType::Rgb => 3,
+        png::ColorType::Rgba => 4,
+        png::ColorType::Grayscale => 1,
+        png::ColorType::GrayscaleAlpha => 2,
+        png::ColorType::Indexed => return Err("map tile: palette not expanded".into()),
+    };
+    if w == 0 || h == 0 || buf.len() < w * h * ch {
+        return Err("map tile: empty picture".into());
+    }
+    let mut px = Vec::with_capacity(w * h * 3);
+    for p in buf[..w * h * ch].chunks_exact(ch) {
+        match ch {
+            1 | 2 => px.extend([p[0]; 3]),
+            _ => px.extend(&p[..3]),
+        }
+    }
+    Ok(Rgb { w, h, px })
+}
+
+/// Cells per side of the ground picture.
+const DRAPE_CELLS: usize = 48;
+
+/// The ground picture around a place as GeoJSON in the UTM zone of the place: rectangles of one
+/// colour (runs of equal colour merged along x), the colour in `ddc_ground`. Colours are taken
+/// from the planned map tiles at the centre of each cell and reduced to 3 bits a channel.
+pub fn build_drape(at: Place, plan: &TerrainPlan, tile_bytes: &mut dyn FnMut(usize) -> Result<Vec<u8>, String>, run: &Run) -> Result<String, String> {
+    let Place { lon, lat, radius_m } = at;
+    let (code, _) = ddc_model::suggest_utm(lat, lon).ok_or("no UTM zone for this place")?;
+    let utm = super::crs::Crs::from_code(&code)?;
+    let (cx, cy) = utm.from_lonlat(lon, lat)?;
+    let total = plan.tiles.len();
+    let mut tiles: Vec<Option<Rgb>> = (0..total).map(|_| None).collect();
+    for (i, slot) in tiles.iter_mut().enumerate() {
+        cancelled(run)?;
+        (run.progress)(i, total, "map picture");
+        *slot = Some(decode_rgb(&tile_bytes(i)?)?);
+    }
+    (run.progress)(total, total, "map picture");
+    let side = 2.0 * radius_m;
+    let cell = side / DRAPE_CELLS as f64;
+    let color_at = |x: f64, y: f64| -> Option<[u8; 3]> {
+        let (plon, plat) = utm.to_lonlat(x, y).ok()?;
+        let (tx, ty) = tile_pos(plon, plat, plan.zoom);
+        let k = plan.tiles.iter().position(|t| t.0 == tx.floor() as u32 && t.1 == ty.floor() as u32)?;
+        let img = tiles[k].as_ref()?;
+        let c = img.at((tx.fract() * img.w as f64) as usize, (ty.fract() * img.h as f64) as usize);
+        Some(c.map(|v| (v >> 5) * 32 + 16))
+    };
+    let mut features = vec![];
+    for row in 0..DRAPE_CELLS {
+        let y0 = cy - radius_m + row as f64 * cell;
+        let mut run_start: Option<(usize, [u8; 3])> = None;
+        let mut flush = |from: usize, to: usize, c: [u8; 3]| {
+            let (x0, x1) = (cx - radius_m + from as f64 * cell, cx - radius_m + to as f64 * cell);
+            let hex = format!("{:02x}{:02x}{:02x}", c[0], c[1], c[2]);
+            features.push(serde_json::json!({
+                "type": "Feature",
+                "properties": {"ddc_ground": hex},
+                "geometry": {"type": "Polygon", "coordinates": [[[x0, y0], [x1, y0], [x1, y0 + cell], [x0, y0 + cell], [x0, y0]]]}
+            }));
+        };
+        for col in 0..DRAPE_CELLS {
+            let (mx, my) = (cx - radius_m + (col as f64 + 0.5) * cell, y0 + cell / 2.0);
+            let c = if (mx - cx).hypot(my - cy) <= radius_m { color_at(mx, my) } else { None };
+            match (run_start, c) {
+                (Some((_, a)), Some(b)) if a == b => {}
+                (Some((s, a)), next) => {
+                    flush(s, col, a);
+                    run_start = next.map(|b| (col, b));
+                }
+                (None, Some(b)) => run_start = Some((col, b)),
+                (None, None) => {}
+            }
+        }
+        if let Some((s, a)) = run_start {
+            flush(s, DRAPE_CELLS, a);
+        }
+    }
+    if features.is_empty() {
+        return Err("no map picture inside the radius".into());
+    }
+    let crs = json!({"type": "name", "properties": {"name": code}});
+    Ok(json!({"type": "FeatureCollection", "crs": crs, "features": features}).to_string())
+}
+
+/// [`imagery_plan`], the tiles through `net`, then [`build_drape`].
+pub fn load_drape(net: Net, at: Place, run: &Run) -> Result<String, String> {
+    let plan = imagery_plan(at)?;
+    build_drape(at, &plan, &mut |i| fetch_cached(net, &plan.url(i), None), run)
 }
 
 /// Text for a URL query or a form body: everything but letters, digits and `-_.~` as `%XX`.

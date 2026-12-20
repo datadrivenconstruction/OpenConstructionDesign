@@ -48,6 +48,8 @@ struct Loaded {
     label: String,
     terrain: Option<TopoSource>,
     geojson: Option<String>,
+    /// The ground picture (GeoJSON of coloured cells).
+    ground: Option<String>,
 }
 
 impl State {
@@ -292,7 +294,25 @@ async fn work_web(
     let q = web::overpass_query(lon, lat, radius.min(5_000.0));
     let answer = get(web::OVERPASS.url, Some(&q), offline).await?;
     let geojson = web::overpass_to_geojson(&answer)?;
-    Ok(Loaded { label, terrain: Some(terrain), geojson: Some(geojson) })
+    let near = Place { radius_m: radius.min(5_000.0), ..at };
+    let ground = match web::imagery_plan(near) {
+        Ok(p) => {
+            let mut imgs = vec![];
+            let mut ok = true;
+            for i in 0..p.tiles.len() {
+                match get(&p.url(i), None, offline).await {
+                    Ok(b) => imgs.push(b),
+                    Err(_) => {
+                        ok = false;
+                        break;
+                    }
+                }
+            }
+            if ok { web::build_drape(near, &p, &mut |i| Ok(imgs[i].clone()), &run).ok() } else { None }
+        }
+        Err(_) => None,
+    };
+    Ok(Loaded { label, terrain: Some(terrain), geojson: Some(geojson), ground })
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -323,8 +343,10 @@ fn work(
     let net = Net { fetch: &http, cache: Some(cache), offline };
     let at = Place { lon, lat, radius_m: radius };
     let terrain = web::load_terrain(net, at, 40_000, &run)?;
-    let geojson = web::features_geojson(net, Place { radius_m: radius.min(5_000.0), ..at }, &run)?;
-    Ok(Loaded { label, terrain: Some(terrain), geojson: Some(geojson) })
+    let near = Place { radius_m: radius.min(5_000.0), ..at };
+    let geojson = web::features_geojson(net, near, &run)?;
+    let ground = web::load_drape(net, near, &run).ok();
+    Ok(Loaded { label, terrain: Some(terrain), geojson: Some(geojson), ground })
 }
 
 /// Takes what the download reports; when it is done, writes terrain and features into the
@@ -352,6 +374,11 @@ pub fn poll(ed: &mut Editor) -> bool {
 fn apply(ed: &mut Editor, l: Loaded) -> String {
     if let Some(src) = l.terrain {
         crate::topo::import_source(ed, &format!("{} {}", crate::site_ctx::MAP_TERRAIN, l.label), src);
+    }
+    if let Some(gj) = l.ground {
+        let o = ddc_io::site::import::Options { kind: Some(ddc_io::site::Kind::Other), name: Some(format!("{} ground", l.label)), ..Default::default() };
+        let file = format!("{}-ground.geojson", crate::site_ctx::MAP_SOURCE);
+        let _ = crate::site_ctx::import_bytes(ed, gj.as_bytes(), &file, &o);
     }
     if let Some(gj) = l.geojson {
         let o = ddc_io::site::import::Options { default_height: Some(6.0), name: Some(l.label.clone()), ..Default::default() };
