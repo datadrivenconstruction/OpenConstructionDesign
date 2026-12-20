@@ -1156,7 +1156,11 @@ fn model_summary(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> 
             ]
         }),
     };
-    Ok(card::summary(&inp, max).into())
+    let mut done: Done = card::summary(&inp, max).into();
+    if let Some(v) = super::review_reply::stored(&c.ed.model) {
+        done.reply.text = super::review_reply::with_field(&done.reply.text, &v);
+    }
+    Ok(done)
 }
 
 #[derive(Default)]

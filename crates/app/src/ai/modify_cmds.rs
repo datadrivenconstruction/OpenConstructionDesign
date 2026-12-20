@@ -524,7 +524,9 @@ pub fn room_loads(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
             Some(ids)
         }
     };
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::RoomLoads { rooms }))
+    let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::RoomLoads { rooms }))?;
+    done.reply.text = super::review_reply::with_field(&done.reply.text, &super::review_reply::fresh());
+    Ok(done)
 }
 
 pub fn place_footings(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
