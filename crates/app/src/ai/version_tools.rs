@@ -145,8 +145,12 @@ fn compare_versions(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Strin
     o.list("tables", &tables);
     o.list("elements", &elements);
     match qty {
-        Ok(q) => o.list("quantities", &qty_json(&q)),
-        Err(e) => o.put_text("quantities", &format!("not read: {e}")),
+        Ok(q) => {
+            o.list("quantities", &qty_json(&q));
+        }
+        Err(e) => {
+            o.put_text("quantities", &format!("not read: {e}"));
+        }
     }
     Ok(o.finish().into())
 }
