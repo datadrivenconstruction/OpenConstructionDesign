@@ -1,0 +1,289 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use super::*;
+use ddc_model::{LayerSpec, MaterialSpec, OpeningSpec, ProjectInfo, RoomSpec, SlabSpec, WallSpec, ZoneSpec};
+
+fn mat(m: &mut Model, name: &str, k: f64) {
+    m.add_material(&MaterialSpec {
+        name: name.into(),
+        color: None,
+        hatch: "none".into(),
+        density: Some(1000.0),
+        conductivity: Some(k),
+        specific_heat: Some(1000.0),
+        note: String::new(),
+    })
+    .unwrap();
+}
+
+fn layer(material: &str, thickness: f64) -> LayerSpec {
+    LayerSpec { material: material.into(), thickness }
+}
+
+fn wall(level: i64, ty: i64, a: (f64, f64), b: (f64, f64)) -> WallSpec {
+    WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type: ty, offset0: None }
+}
+
+fn opening(m: &mut Model, w: i64, along: f64, width: f64, sill: f64, height: f64, kind: &str) {
+    m.add_opening(w, &OpeningSpec { along, width, sill, height, kind: kind.into() }).unwrap();
+}
+
+fn base(name: &str) -> Model {
+    let mut m = Model::open(":memory:").unwrap();
+    m.set_project_info(&ProjectInfo { name: name.into(), ..Default::default() }).unwrap();
+    mat(&mut m, "Wool", 0.04);
+    mat(&mut m, "Brick", 0.8);
+    mat(&mut m, "Board", 0.25);
+    mat(&mut m, "Concrete", 2.0);
+    m
+}
+
+/// Two storeys of two rooms (8 x 6 m outside, a partition at x = 4), a slab on every level and a
+/// third level that only carries the roof slab.
+fn house() -> Model {
+    let mut m = base("House");
+    let ext = m.add_wall_type("ext", &[layer("Wool", 0.1), layer("Brick", 0.2)]).unwrap();
+    let part = m.add_wall_type("part", &[layer("Board", 0.1)]).unwrap();
+    let slab = m.add_slab_type("slab", &[layer("Concrete", 0.2)]).unwrap();
+    let levels = [m.add_level("EG", 0.0).unwrap(), m.add_level("OG", 3.0).unwrap()];
+    let dach = m.add_level("Dach", 5.7).unwrap();
+    for (i, &lv) in levels.iter().enumerate() {
+        let ws = m
+            .add_walls(&[
+                wall(lv, ext, (0.0, 0.0), (8.0, 0.0)),
+                wall(lv, ext, (8.0, 0.0), (8.0, 6.0)),
+                wall(lv, ext, (8.0, 6.0), (0.0, 6.0)),
+                wall(lv, ext, (0.0, 6.0), (0.0, 0.0)),
+                wall(lv, part, (4.0, 0.0), (4.0, 6.0)),
+            ])
+            .unwrap();
+        opening(&mut m, ws[0], 1.0, 1.0, 0.9, 1.2, "window");
+        opening(&mut m, ws[0], 5.0, 1.0, 0.9, 1.2, "window");
+        opening(&mut m, ws[4], 1.0, 0.9, 0.0, 2.1, "door");
+        for (k, p) in [(2.0, 3.0), (6.0, 3.0)].into_iter().enumerate() {
+            m.add_room(&RoomSpec { level: lv, name: format!("Room {}", i * 2 + k + 1), number: format!("{}", i * 2 + k + 1), point: p, height: 2.7 })
+                .unwrap();
+        }
+        m.add_slab(&SlabSpec { level: lv, slab_type: slab, offset: 0.0, outer: vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)], holes: vec![] })
+            .unwrap();
+    }
+    m.add_slab(&SlabSpec { level: dach, slab_type: slab, offset: 0.0, outer: vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)], holes: vec![] })
+        .unwrap();
+    let rooms: Vec<i64> = {
+        let mut st = m.sql().prepare("SELECT id FROM room WHERE level=?1 ORDER BY id").unwrap();
+        st.query_map([levels[0]], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap()
+    };
+    m.add_zone(&ZoneSpec { name: "Wohnung".into(), rooms }).unwrap();
+    m
+}
+
+/// Three offices in a row on one level, a window in each south wall.
+fn office() -> Model {
+    let mut m = base("Office");
+    let ext = m.add_wall_type("ext", &[layer("Wool", 0.1), layer("Brick", 0.2)]).unwrap();
+    let part = m.add_wall_type("part", &[layer("Board", 0.1)]).unwrap();
+    let lv = m.add_level("L0", 0.0).unwrap();
+    let ws = m
+        .add_walls(&[
+            wall(lv, ext, (0.0, 0.0), (12.0, 0.0)),
+            wall(lv, ext, (12.0, 0.0), (12.0, 5.0)),
+            wall(lv, ext, (12.0, 5.0), (0.0, 5.0)),
+            wall(lv, ext, (0.0, 5.0), (0.0, 0.0)),
+            wall(lv, part, (4.0, 0.0), (4.0, 5.0)),
+            wall(lv, part, (8.0, 0.0), (8.0, 5.0)),
+        ])
+        .unwrap();
+    for x in [1.5, 5.5, 9.5] {
+        opening(&mut m, ws[0], x, 1.0, 0.9, 1.2, "window");
+    }
+    for (i, x) in [2.0, 6.0, 10.0].into_iter().enumerate() {
+        m.add_room(&RoomSpec { level: lv, name: format!("Office {}", i + 1), number: format!("B{}", i + 1), point: (x, 2.5), height: 2.8 })
+            .unwrap();
+    }
+    m
+}
+
+fn room_area(m: &Model) -> f64 {
+    m.sql().query_row("SELECT SUM(area) FROM room_qty", [], |r| r.get(0)).unwrap()
+}
+
+fn count(e: &EnergyModel, k: SurfKind) -> usize {
+    e.surfaces.iter().filter(|s| s.kind == k).count()
+}
+
+#[test]
+fn an_empty_project_says_what_is_missing() {
+    let m = Model::open(":memory:").unwrap();
+    let e = build(&m).unwrap_err();
+    assert!(e.contains("no room"), "{e}");
+}
+
+#[test]
+fn the_house_has_its_spaces_surfaces_and_areas() {
+    let m = house();
+    let e = build(&m).unwrap();
+    assert_eq!(e.spaces.len(), 4);
+    assert_eq!(e.zones.len(), 3, "the project zone and one for each of the two upper rooms");
+    assert!((e.spaces.iter().map(|s| s.area).sum::<f64>() - room_area(&m)).abs() < 1e-9);
+    // per level: three outside edges of each room and the partition once
+    assert_eq!(count(&e, SurfKind::ExteriorWall), 12);
+    assert_eq!(count(&e, SurfKind::InteriorWall), 2);
+    assert_eq!(count(&e, SurfKind::SlabOnGrade), 2);
+    assert_eq!(count(&e, SurfKind::InteriorFloor), 2, "the upper rooms stand on the lower ones");
+    assert_eq!(count(&e, SurfKind::Roof), 2);
+    assert_eq!(e.surfaces.len(), 20);
+    // 3.8 m x 2.7 m twice and 5.7 m x 2.7 m, for four rooms
+    let walls = 2.0 * 2.0 * (3.8 + 5.7 + 3.8) * 2.7;
+    assert!((e.area_of(SurfKind::ExteriorWall) - walls).abs() < 1e-6, "{}", e.area_of(SurfKind::ExteriorWall));
+    let ground = 2.0 * 3.8 * 5.7;
+    assert!((e.area_of(SurfKind::SlabOnGrade) - ground).abs() < 1e-6);
+    assert!((e.area_of(SurfKind::InteriorFloor) - ground).abs() < 1e-6);
+    assert!((e.area_of(SurfKind::Roof) - ground).abs() < 1e-6);
+    // every horizontal surface faces the way its type says
+    for s in &e.surfaces {
+        let want = if s.kind.is_floor() { 180.0 } else if matches!(s.kind, SurfKind::Roof | SurfKind::Ceiling) { 0.0 } else { 90.0 };
+        assert_eq!(s.tilt, want, "{}", s.source);
+        assert!(s.area > 0.0);
+    }
+    let sum = e.summary();
+    assert_eq!((sum.openings, sum.spaces), (6, 4));
+    assert!((sum.window_area - 4.0 * 1.2).abs() < 1e-9);
+}
+
+#[test]
+fn the_openings_sit_in_the_walls_they_belong_to() {
+    let e = build(&house()).unwrap();
+    for s in &e.surfaces {
+        for o in &s.openings {
+            // the window or door lies on the plane of its wall, inside its rectangle
+            assert_eq!(o.poly.len(), 4);
+            let (x0, y0) = (s.poly[1][0], s.poly[1][1]);
+            let (x1, y1) = (s.poly[2][0], s.poly[2][1]);
+            let (dx, dy) = (x1 - x0, y1 - y0);
+            let len = dx.hypot(dy);
+            for p in &o.poly {
+                let cross = ((p[0] - x0) * dy - (p[1] - y0) * dx).abs() / len;
+                assert!(cross < 1e-9, "{} is off its wall", o.source);
+                let along = ((p[0] - x0) * dx + (p[1] - y0) * dy) / len;
+                assert!(along > -1e-9 && along < len + 1e-9);
+                assert!(p[2] >= s.origin[2] - 1e-9 && p[2] <= s.origin[2] + s.height + 1e-9);
+            }
+            assert!(o.area <= s.area);
+        }
+    }
+    let doors: Vec<_> = e.surfaces.iter().flat_map(|s| s.openings.iter().map(move |o| (s, o))).filter(|(_, o)| o.kind == OpeningKind::Door).collect();
+    assert_eq!(doors.len(), 2);
+    assert!(doors.iter().all(|(s, _)| s.kind == SurfKind::InteriorWall), "the doors are in the partitions");
+}
+
+#[test]
+fn constructions_carry_the_layers_and_u_values_of_the_types() {
+    let e = build(&house()).unwrap();
+    // 0.13 + 0.04 + 0.1 / 0.04 + 0.2 / 0.8
+    for s in e.surfaces.iter().filter(|s| s.kind == SurfKind::ExteriorWall) {
+        let c = &e.constructions[s.construction];
+        assert_eq!(c.layers.len(), 2, "{}", c.name);
+        assert!((c.u.unwrap() - 1.0 / 2.92).abs() < 1e-9);
+        let (outer, inner) = (&e.materials[c.layers[0]], &e.materials[c.layers[1]]);
+        let mut ks = [outer.conductivity, inner.conductivity];
+        ks.sort_by(f64::total_cmp);
+        assert_eq!(ks, [0.04, 0.8]);
+    }
+    let part = e.surfaces.iter().find(|s| s.kind == SurfKind::InteriorWall).unwrap();
+    assert!((e.constructions[part.construction].u.unwrap() - 1.0 / (0.13 + 0.04 + 0.1 / 0.25)).abs() < 1e-9);
+    // floors heat down (0.17 + 0.04), the roof up (0.10 + 0.04); the roof is the slab of the third level
+    let floor = e.surfaces.iter().find(|s| s.kind == SurfKind::SlabOnGrade).unwrap();
+    assert!((e.constructions[floor.construction].u.unwrap() - 1.0 / (0.21 + 0.1)).abs() < 1e-9);
+    let roof = e.surfaces.iter().find(|s| s.kind == SurfKind::Roof).unwrap();
+    assert_eq!(roof.source.split(':').next(), Some("slab"));
+    assert!((e.constructions[roof.construction].u.unwrap() - 1.0 / (0.14 + 0.1)).abs() < 1e-9);
+    // the window and the door fall back on a design value and say so
+    assert!(e.warnings.iter().any(|w| w.contains("Default window")), "{:?}", e.warnings);
+}
+
+#[test]
+fn the_office_row_is_a_slab_roof_and_partitions() {
+    let m = office();
+    let e = build(&m).unwrap();
+    assert_eq!(e.spaces.len(), 3);
+    assert_eq!(count(&e, SurfKind::SlabOnGrade), 3);
+    assert_eq!(count(&e, SurfKind::Roof), 3);
+    assert_eq!(count(&e, SurfKind::InteriorWall), 2);
+    assert_eq!(count(&e, SurfKind::ExteriorWall), 8);
+    assert_eq!(e.surfaces.len(), 16);
+    assert!((e.area_of(SurfKind::SlabOnGrade) - room_area(&m)).abs() < 1e-9);
+    assert!((e.area_of(SurfKind::Roof) - room_area(&m)).abs() < 1e-9);
+    assert_eq!(e.summary().openings, 3);
+    // a roof with no slab behind it is the default roof
+    let roof = e.surfaces.iter().find(|s| s.kind == SurfKind::Roof).unwrap();
+    assert!(e.constructions[roof.construction].default);
+}
+
+#[test]
+fn gbxml_of_both_projects_is_consistent() {
+    for (m, surfaces, openings) in [(house(), 20, 6), (office(), 16, 3)] {
+        let (text, e) = export_gbxml(&m).unwrap();
+        let f = gbxml::check(&text).unwrap();
+        assert_eq!((f.surfaces, f.openings, f.spaces), (surfaces, openings, e.spaces.len()));
+        assert_eq!(f.constructions, e.constructions.len());
+        assert_eq!(f.materials, e.materials.len());
+        assert!((f.space_area - room_area(&m)).abs() < 1e-3, "{} {}", f.space_area, room_area(&m));
+        assert!(text.contains("version=\"7.03\""));
+    }
+}
+
+#[test]
+fn idf_of_both_projects_passes_the_schema_level_check() {
+    // interior surfaces and doors between spaces are written for both sides
+    for (m, surfaces, fens, zones, lists) in [(house(), 20 + 4, 6 + 2, 4, 1), (office(), 16 + 2, 3 + 0, 3, 0)] {
+        let (text, _) = export_idf(&m).unwrap();
+        let c = idf::check(&text).unwrap_or_else(|e| panic!("{e}\n{}", &text[..text.len().min(4000)]));
+        assert_eq!(c["BuildingSurface:Detailed"], surfaces);
+        assert_eq!(c["FenestrationSurface:Detailed"], fens);
+        assert_eq!(c["Zone"], zones);
+        assert_eq!(c.get("ZoneList").copied().unwrap_or(0), lists);
+        assert_eq!(c["Version"], 1);
+    }
+}
+
+#[test]
+fn the_checks_refuse_what_the_formats_refuse() {
+    let (idf_text, _) = export_idf(&office()).unwrap();
+    assert!(idf::check(&idf_text.replace("Outdoors", "Outside")).is_err(), "unknown boundary condition");
+    assert!(idf::check(&idf_text.replacen("BuildingSurface:Detailed", "BuildingSurface:Detaild", 1)).is_err(), "unknown class");
+    let first = idf_text.find("Zone,").unwrap();
+    let broken = format!("{}{}", &idf_text[..first], idf_text[first..].replacen("Office 1", "Nowhere", 1));
+    assert!(idf::check(&broken).is_err(), "a zone that does not exist");
+    let (g, _) = export_gbxml(&office()).unwrap();
+    assert!(gbxml::check(&g.replace("constructionIdRef=\"con1\"", "constructionIdRef=\"con999\"")).is_err());
+    assert!(gbxml::check(&g.replace("surfaceType=\"Roof\"", "surfaceType=\"Rooof\"")).is_err());
+    assert!(gbxml::check(&g.replace("version=\"7.03\"", "version=\"7.02\"")).is_err());
+}
+
+#[test]
+fn names_stay_unique_and_safe_in_both_formats() {
+    let mut m = base("A, B; <C> & D");
+    let ext = m.add_wall_type("ext", &[layer("Brick", 0.3)]).unwrap();
+    let lv = m.add_level("L0", 0.0).unwrap();
+    m.add_walls(&[
+        wall(lv, ext, (0.0, 0.0), (4.0, 0.0)),
+        wall(lv, ext, (4.0, 0.0), (4.0, 4.0)),
+        wall(lv, ext, (4.0, 4.0), (0.0, 4.0)),
+        wall(lv, ext, (0.0, 4.0), (0.0, 0.0)),
+    ])
+    .unwrap();
+    m.add_room(&RoomSpec { level: lv, name: "Küche, klein; \"A\"".into(), number: String::new(), point: (2.0, 2.0), height: 2.5 }).unwrap();
+    let (text, e) = export_idf(&m).unwrap();
+    assert!(idf::check(&text).is_ok(), "{:?}", idf::check(&text));
+    assert!(!e.spaces[0].name.contains([',', ';', '"']), "{}", e.spaces[0].name);
+    let (g, _) = export_gbxml(&m).unwrap();
+    assert!(gbxml::check(&g).is_ok());
+    assert!(g.contains("A, B; &lt;C&gt; &amp; D"), "the project name is escaped, not cut");
+}
+
+#[test]
+fn number_text_has_no_exponent_and_no_negative_zero() {
+    for (x, want) in [(0.0, "0"), (-0.0, "0"), (1.5, "1.5"), (1e-9, "0"), (-1e-9, "0"), (12345678.9, "12345678.9"), (2.0, "2"), (f64::NAN, "0")] {
+        assert_eq!(gbxml::num(x), want);
+    }
+}

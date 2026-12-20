@@ -13,6 +13,7 @@ pub mod dwg;
 pub mod dxf;
 pub mod contract;
 pub mod elements_parquet;
+pub mod energy;
 pub mod exact;
 pub mod fsutil;
 pub mod gltf;

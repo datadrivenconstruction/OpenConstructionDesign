@@ -120,6 +120,7 @@ pub mod gltf_export;
 pub mod mesh_io;
 pub mod doc_export;
 pub mod dwg_export;
+pub mod energy_export;
 pub mod grid_set;
 pub mod grid_set_ui;
 pub mod grips;

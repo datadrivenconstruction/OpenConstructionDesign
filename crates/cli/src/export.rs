@@ -32,6 +32,10 @@ pub enum Format {
     ThreeMf(Unit),
     /// COBie handover workbook (xlsx): Facility, Floor, Space, Type, Component, Contact.
     Cobie,
+    /// Analytical energy model as gbXML 7.03: spaces, surfaces, openings, constructions, zones.
+    Gbxml,
+    /// Analytical energy model as an EnergyPlus 24.2 input file (IDF).
+    Idf,
     /// Estimate workbook (xlsx): summary, quantities by material and storey, rows by layer.
     Estimate,
     /// One SVG per sheet: the first at the output path, the others beside it.
@@ -104,6 +108,8 @@ impl Format {
             "csv" => Ok(Self::Csv),
             "estimate" => Ok(Self::Estimate),
             "cobie" => Ok(Self::Cobie),
+            "gbxml" => Ok(Self::Gbxml),
+            "idf" | "energyplus" => Ok(Self::Idf),
             "svg" => Ok(Self::Svg),
             "pdf" => Ok(Self::Pdf),
             "dwg" => Ok(Self::Dwg),
@@ -111,7 +117,7 @@ impl Format {
             "journal" => Ok(Self::Journal),
             "journal-csv" => Ok(Self::JournalCsv),
             o => Err(format!(
-                "unknown export format '{o}': expected ifc, ifc2x3, ifc4, ifc4x3, xlsx, estimate, cobie, csv, stl, obj, step, step242, 3mf, svg, pdf, dwg, glb, journal, journal-csv or ddc:<release>{}",
+                "unknown export format '{o}': expected ifc, ifc2x3, ifc4, ifc4x3, xlsx, estimate, cobie, gbxml, idf, csv, stl, obj, step, step242, 3mf, svg, pdf, dwg, glb, journal, journal-csv or ddc:<release>{}",
                 if cfg!(feature = "dxf-export") { " or dxf" } else { "" }
             )),
         }
@@ -126,6 +132,8 @@ impl Format {
             Self::Csv => "csv",
             Self::Estimate => "estimate",
             Self::Cobie => "cobie",
+            Self::Gbxml => "gbxml",
+            Self::Idf => "idf",
             Self::Stl(_) => "stl",
             Self::Obj(_) => "obj",
             #[cfg(feature = "dxf-export")]
@@ -245,10 +253,18 @@ pub fn journal_csv(m: &Model) -> Result<String, String> {
 /// A workbook format refuses an output not named `.xlsx`: spreadsheet programs open a file by
 /// its extension, so `cobie.csv` holding a zip would not open.
 fn check_extension(fmt: Format, out: &Path) -> Result<(), String> {
+    let ext = out.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    let wanted: &[&str] = match fmt {
+        Format::Gbxml => &["gbxml", "xml"],
+        Format::Idf => &["idf"],
+        _ => &[],
+    };
+    if !wanted.is_empty() && !wanted.contains(&ext.as_str()) {
+        return Err(format!("{} writes a .{} file: name the output .{}", fmt.name(), wanted[0], wanted[0]));
+    }
     if !matches!(fmt, Format::Xlsx | Format::Cobie | Format::Estimate) {
         return Ok(());
     }
-    let ext = out.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
     if ext == "xlsx" {
         return Ok(());
     }
@@ -257,6 +273,13 @@ fn check_extension(fmt: Format, out: &Path) -> Result<(), String> {
         fmt.name(),
         if ext.is_empty() { "without an extension".to_string() } else { format!(".{ext}") }
     ))
+}
+
+/// Writes an energy export text to `tmp`; what the model left out or assumed comes back as warnings.
+fn energy_file(r: Result<(String, ddc_io::energy::EnergyModel), String>, tmp: &Path) -> Result<Vec<String>, String> {
+    let (text, e) = r?;
+    std::fs::write(tmp, text).map_err(|e| e.to_string())?;
+    Ok(e.warnings)
 }
 
 /// Writes `fmt` of `m` to `out`; returns export warnings.
@@ -300,6 +323,8 @@ pub fn write_from(
             Format::Estimate => ddc_io::takeoff::write_estimate_xlsx(m, &tmp)
                 .map(|e| e.note(&ddc_io::words::model_lang(m, "en")).into_iter().collect()),
             Format::Cobie => ddc_io::cobie::write_cobie_xlsx(m, &tmp).map(|_| vec![]),
+            Format::Gbxml => energy_file(ddc_io::energy::export_gbxml(m), &tmp),
+            Format::Idf => energy_file(ddc_io::energy::export_idf(m), &tmp),
             Format::Journal => std::fs::write(&tmp, journal_json(m)?)
                 .map(|_| vec![])
                 .map_err(|e| e.to_string()),
