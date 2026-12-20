@@ -500,6 +500,7 @@ struct LineOut {
 // edge and its own faces differ by up to a pixel of slope: the pre-pass tells where the element
 // of the edge is seen, and there the edge comes before its faces. Where another element is seen,
 // the edge is hidden as soon as it lies behind it, whatever the slope and the distance.
+var<private> PROBE: vec4<f32>;
 fn line_depth(i: VOut) -> f32 {
     let z = i.clip.z;
     let ip = vec2<i32>(i.clip.xy);
@@ -517,16 +518,20 @@ fn line_depth(i: VOut) -> f32 {
             lo = min(lo, dq);
             hi = max(hi, dq);
         } else if (e != GROUND_ID) {
+            PROBE.b = PROBE.b + 0.1;
             under = under || behind_plane(sq, i.world, tol);
         }
     }
     let at = clamp(ip, vec2<i32>(0), last);
     let d = textureLoad(depth_tex, at, 0).x;
     let id = textureLoad(id_tex, at, 0).x;
+    PROBE.g = select(0.0, 1.0, id == GROUND_ID);
+    PROBE.a = select(0.0, 1.0, under);
+    PROBE.r = 1.0;
     if (hi > 0.0) {
         if (z >= d || z >= (2.0 * lo - hi) * 0.9999) { return min(max(z, hi) * 1.00001, 1.0); }
         // an edge on the far side of its own body: its faces hide it
-        if (id == i.elem) { return z; }
+        if (id == i.elem) { PROBE.r = 0.75; return z; }
     }
     // An edge in the plane of the face seen here lies on that face: it shows. The test is in world
     // space, not depth: both sides are f32 world points and a plane from the same pixel, so the
@@ -536,10 +541,12 @@ fn line_depth(i: VOut) -> f32 {
     let o = bitcast<vec2<f32>>(seen.yz);
     let off = dot(plane_normal(o), i.world) - bitcast<f32>(seen.w);
     if (d > z && id != GROUND_ID && abs(o.x) <= 1.0 && abs(off) <= tol) {
+        PROBE.r = 0.5;
         return min(d * 1.00001, 1.0);
     }
     // the line is a pixel wide: one that ends under the outline of another element stays under it
     if (under && (hi <= 0.0 || id != GROUND_ID)) { return 0.0; }
+    PROBE.r = 0.25 + select(0.0, 0.125, under);
     return min(z * 1.00001, 1.0);
 }
 
@@ -548,6 +555,7 @@ fn fs_line(i: VOut) -> LineOut {
     var o: LineOut;
     o.color = shade(i);
     o.depth = line_depth(i);
+    if (PROBE.r > 0.0 && i.elem >= 10u && i.elem < 100u) { o.color = vec4<f32>(PROBE.r, PROBE.g, PROBE.b, 1.0); }
     // the far end is also the cleared depth: a hidden line must not pass where nothing is drawn
     if (o.depth <= 0.0) { discard; }
     return o;
