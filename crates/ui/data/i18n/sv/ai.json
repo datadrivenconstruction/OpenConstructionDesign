@@ -368,5 +368,6 @@
  "ai.simple.detect_tip": "Söker bara på den här datorn efter Ollama (port 11434) och LM Studio (port 1234). Inget skickas till internet.",
  "ai.simple.detecting": "Söker efter lokala servrar…",
  "ai.simple.local_none": "Ingen server hittades på port 11434 eller 1234. Starta Ollama eller LM Studio och sök igen.",
- "ai.simple.local_no_models": "{server} körs men har inga modeller än. Hämta en i {server} och sök sedan igen."
+ "ai.simple.local_no_models": "{server} körs men har inga modeller än. Hämta en i {server} och sök sedan igen.",
+ "ai.tool.plan_rooms": "Utarbetar planlösningar"
 }
