@@ -40,6 +40,8 @@ fn main() {
         #[cfg(feature = "ai")]
         Cmd::Tool(a) => ddc_cli::tool::run(&a, p.json, p.quiet),
         #[cfg(feature = "ai")]
+        Cmd::Serve(a) => ddc_cli::serve::run(&a, p.json, p.quiet),
+        #[cfg(feature = "ai")]
         Cmd::AiPhoto(a) => ddc_cli::ai_photo::run(&a, p.json, p.quiet),
         #[cfg(feature = "link")]
         Cmd::Gen(a) => ddc_cli::gen::run(&a, p.json, p.quiet),
