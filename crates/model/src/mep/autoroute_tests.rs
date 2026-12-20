@@ -3,10 +3,11 @@
 use std::f64::consts::PI;
 use std::time::Instant;
 
+use super::autoroute::within;
 use super::*;
 use crate::{CompSpec, LayerSpec, OpeningSpec, SlabSpec, WallSpec};
 
-fn layer(t: f64) -> Vec<LayerSpec> {
+pub(super) fn layer(t: f64) -> Vec<LayerSpec> {
     vec![LayerSpec {
         material: "Concrete".into(),
         thickness: t,
@@ -799,6 +800,45 @@ fn risers_of_three_storeys_without_slabs_are_one_network_in_any_order() {
     }
 }
 
+/// The riser of the lowest storey of a layout ends under its ceiling and crosses no level; the
+/// storeys above stand on it all the same, planned together or one after the other.
+#[test]
+fn the_storeys_of_a_layout_hang_on_one_riser() {
+    for together in [true, false] {
+        let (mut m, storeys) = bare_storeys();
+        let mut reqs = vec![];
+        for (i, (l, fx)) in storeys.iter().enumerate() {
+            let z = 3.0 * i as f64;
+            let mut r = NetReq::new("Cold water", SystemKind::ColdWater, *l, RouteFrom::Riser { x: 1.0, y: 1.0 });
+            r.to = ports_of(&m, fx, SystemKind::ColdWater);
+            r.part = Some(LayoutPart {
+                layer: z + 2.3,
+                ceiling: z + 2.8,
+                soffit: z + 2.8,
+                riser: (0.42, 0.07, 6),
+                lowest: i == 0,
+                ..LayoutPart::default()
+            });
+            reqs.push(r);
+        }
+        let groups: Vec<&[NetReq]> = if together { vec![&reqs[..]] } else { reqs.chunks(1).collect() };
+        for g in groups {
+            ddc_geom::layered::set_threads(1);
+            let alone = m.mep_plan_layout(g, &[]).unwrap().0;
+            ddc_geom::layered::set_threads(4);
+            let (build, parts) = m.mep_plan_layout(g, &[]).unwrap();
+            ddc_geom::layered::set_threads(0);
+            assert_eq!(alone, build, "one thread plans what four do");
+            for p in parts {
+                assert_eq!(p.unwrap().failed, vec![]);
+            }
+            m.mep_build(&build).unwrap();
+        }
+        let s = m.mep_systems().unwrap()[0].id;
+        assert_eq!(m.mep_network(Some(s)).unwrap().parts(), 1, "together {together}");
+    }
+}
+
 fn house(m: &mut Model, l: i64, walls: &[((f64, f64), (f64, f64))]) {
     let wall_type = m.add_wall_type("W200", &layer(0.2)).unwrap();
     for &(a, b) in walls {
@@ -929,4 +969,234 @@ fn pipes_to_radiators_placed_on_the_wall_axis_stay_in_the_house() {
         }
     }
     assert!(out.is_empty(), "{out:?}");
+}
+
+/// A storey with more circuits than one conduit takes: the trunk is a tray, the conduits leave
+/// it, and nothing is filled past the limit.
+#[test]
+fn many_circuits_run_in_a_tray_and_branch_off_in_conduits() {
+    let (mut m, l, panel, sockets) = office();
+    let mut devs: Vec<(i64, String)> = sockets.iter().map(|s| (*s, "Power".to_string())).collect();
+    for i in 0..10 {
+        for j in 0..5 {
+            let at = (1.0 + 2.0 * i as f64, 1.0 + 2.0 * j as f64, 2.6);
+            let id = place(&mut m, "Ceiling Panel Light", "600x1200", l, at, 0.0);
+            devs.push((id, "Power".to_string()));
+        }
+    }
+    let plan = m.mep_plan_power(panel, &devs, l, 0).unwrap();
+    assert!(plan.build.circuits.len() > 6, "{}", plan.build.circuits.len());
+    m.mep_build(&plan.build).unwrap();
+    let fill = m.mep_cable_fill().unwrap();
+    let of = |d: Domain| fill.iter().filter(|f| f.domain == d).count();
+    assert!(of(Domain::CableTray) > 0 && of(Domain::Conduit) > of(Domain::CableTray), "{fill:?}");
+    let worst = fill.iter().max_by(|a, b| a.fill.total_cmp(&b.fill)).unwrap();
+    assert!(worst.fill <= crate::mep::cable_fill_limit() + 1e-6, "{worst:?}");
+    assert!(m.mep_network(None).unwrap().open_ends.is_empty());
+}
+
+/// A pipe beside the slab's edge, at a corner and beside a hole cuts what slab there is.
+#[test]
+fn a_hole_at_the_edge_stays_inside_the_outline() {
+    let ring = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)].map(|p| v2(p.0, p.1));
+    let box_of = |x: f64, y: f64| (v2(x - 0.12, y - 0.12), v2(x + 0.12, y + 0.12));
+    let holes = [(v2(4.0, 4.0), v2(5.0, 5.0))];
+    for (x, y) in [(0.1, 4.0), (9.92, 7.93), (5.1, 4.5), (6.0, 2.0)] {
+        let (lo, hi) = box_of(x, y);
+        let (a, b) = within(&ring, &holes, v2(x, y), lo, hi).unwrap_or_else(|| panic!("no hole at {x}, {y}"));
+        // inside the outline or reaching its edge, never beyond
+        assert!(a.x >= 0.0 && a.y >= 0.0 && b.x <= 10.0 && b.y <= 8.0, "{a:?} {b:?}");
+        assert!(a.x < b.x && a.y < b.y, "{a:?} {b:?}");
+        // the run and its clearance are cut whole, beside an opening too
+        assert!(a.x <= lo.x.max(0.0) && a.y <= lo.y.max(0.0) && b.x >= hi.x.min(10.0) && b.y >= hi.y.min(8.0), "{a:?} {b:?}");
+    }
+    let (lo, hi) = box_of(-1.0, 4.0);
+    assert!(within(&ring, &holes, v2(-1.0, 4.0), lo, hi).is_none(), "no slab there");
+}
+
+/// An opening holds the run and its clearance whole, however near the slab's edge it lies.
+#[test]
+fn an_opening_is_never_smaller_than_the_run_and_its_clearance() {
+    let ring = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)].map(|p| v2(p.0, p.1));
+    for (x, y) in [(5.0, 4.0), (0.07, 4.0), (5.0, 7.97), (9.95, 0.04)] {
+        let (lo, hi) = (v2(x - 0.06, y - 0.06), v2(x + 0.06, y + 0.06));
+        let (a, b) = within(&ring, &[], v2(x, y), lo, hi).unwrap_or_else(|| panic!("no opening at {x}, {y}"));
+        let (lo, hi) = (v2(lo.x.max(0.0), lo.y.max(0.0)), v2(hi.x.min(10.0), hi.y.min(8.0)));
+        assert!(a.x <= lo.x && a.y <= lo.y && b.x >= hi.x && b.y >= hi.y, "{x}, {y}: {a:?} {b:?}");
+    }
+}
+
+/// A strip of slab narrower than 50 mm between an opening and the edge is cut away with it;
+/// a wider one stays.
+#[test]
+fn a_sliver_between_an_opening_and_the_edge_goes_with_the_opening() {
+    let ring = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)].map(|p| v2(p.0, p.1));
+    let (a, b) = within(&ring, &[], v2(5.0, 7.9), v2(4.94, 7.84), v2(5.06, 7.96)).unwrap();
+    assert_eq!((a, b), (v2(4.94, 7.84), v2(5.06, 8.0)), "40 mm strip goes");
+    let (a, b) = within(&ring, &[], v2(5.0, 7.87), v2(4.94, 7.81), v2(5.06, 7.93)).unwrap();
+    assert_eq!((a, b), (v2(4.94, 7.81), v2(5.06, 7.93)), "70 mm strip stays");
+}
+
+/// The rules of a cut beside openings: (a) inside one, no cut; (b) over its edge, the cut alone,
+/// the opening untouched; (c) a notch at the slab's edge only where no opening is met; (d) a
+/// sliver to an opening goes with the cut.
+#[test]
+fn a_cut_never_reshapes_an_opening_or_opens_it_to_the_edge() {
+    let ring = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)].map(|p| v2(p.0, p.1));
+    let shaft = [(v2(2.0, 0.03), v2(4.0, 2.0))];
+    let sq = |x: f64, y: f64| (v2(x - 0.06, y - 0.06), v2(x + 0.06, y + 0.06));
+    // (a)
+    let (lo, hi) = sq(3.0, 1.0);
+    assert_eq!(within(&ring, &shaft, v2(3.0, 1.0), lo, hi), None);
+    // (b)
+    let (lo, hi) = sq(4.0, 1.0);
+    assert_eq!(within(&ring, &shaft, v2(4.0, 1.0), lo, hi), Some((lo, hi)));
+    // (c): beside the slab's edge and far from openings, a notch; meeting the shaft, no notch
+    let (lo, hi) = sq(6.0, 0.05);
+    assert_eq!(within(&ring, &shaft, v2(6.0, 0.05), lo, hi), Some((v2(lo.x, 0.0), hi)));
+    let (lo, hi) = sq(4.03, 0.1);
+    let (a, _) = within(&ring, &shaft, v2(4.03, 0.1), lo, hi).unwrap();
+    assert!(a.y > 0.0, "{a:?}");
+    // (d)
+    let (lo, hi) = sq(4.1, 1.0);
+    let (a, b) = within(&ring, &shaft, v2(4.1, 1.0), lo, hi).unwrap();
+    assert_eq!((a, b), (v2(4.0, lo.y), hi), "the 40 mm sliver goes with the cut");
+}
+
+/// Beams right across a hall close its bays to each other: heads hung under the beams are fed
+/// from under them.
+#[test]
+fn heads_under_beams_are_fed_from_under_the_beams() {
+    use crate::{BeamJoin, BeamSpec, Just, MemberShape};
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let l2 = m.add_level("L2", 4.2).unwrap();
+    house(&mut m, l, &[
+        ((0.0, 0.0), (24.0, 0.0)), ((24.0, 0.0), (24.0, 8.0)),
+        ((24.0, 8.0), (0.0, 8.0)), ((0.0, 8.0), (0.0, 0.0)),
+    ]);
+    let t = m.add_member_type("RC 300x800", &MemberShape::Rect { b: 0.3, h: 0.8 }, "Concrete").unwrap();
+    for x in [6.0, 12.0, 18.0] {
+        m.add_beam(&BeamSpec {
+            top_level: None,
+            level: l,
+            member_type: t,
+            a: (x, -0.2, 3.6),
+            b: (x, 8.2, 3.6),
+            bulge: 0.0,
+            yjust: Just::Center,
+            zjust: Just::Center,
+            rotation: 0.0,
+            start_ext: 0.0,
+            end_ext: 0.0,
+            join_start: BeamJoin::Auto,
+            join_end: BeamJoin::Auto,
+        })
+        .unwrap();
+    }
+    let mut r = NetReq::new("Sprinkler", SystemKind::Sprinkler, l, RouteFrom::Riser { x: 1.0, y: 1.0 });
+    for x in [3.0, 9.0, 15.0, 21.0] {
+        let c = place(&mut m, "Sprinkler Head", "Pendent", l, (x, 4.0, 2.6), 0.0);
+        r.to.push((c, "Inlet".to_string()));
+    }
+    let p = m.mep_plan_net(&r).unwrap();
+    assert!(p.metrics.failed.is_empty(), "{:?}", p.metrics.failed);
+    assert_eq!(p.metrics.clashes, 0);
+    // a room is as low as its own beams; one along its wall does not count
+    let room = |x0: f64, x1: f64| vec![(x0, 0.1), (x1, 0.1), (x1, 7.9), (x0, 7.9)];
+    let low = m.mep_soffits(l, &[room(0.1, 5.9), room(5.0, 11.95)]).unwrap();
+    assert!((low[0] - m.mep_underside(l).unwrap()).abs() < 1e-9, "{low:?}");
+    assert!((low[1] - 3.2).abs() < 1e-6, "{low:?}");
+    // the same beams carry the floor above and hang over the hall
+    let [below, over] = m.mep_beams_at(l2).unwrap();
+    assert!(over.is_empty() && below.len() == 3, "{below:?} {over:?}");
+    assert!(below.iter().all(|b| (b.1 .0 - b.0 .0 - 0.3).abs() < 1e-6 && b.1 .1 - b.0 .1 > 8.0), "{below:?}");
+    assert_eq!(m.mep_beams_at(l).unwrap(), [vec![], below]);
+    // nothing is placed in a column
+    m.add_column(&crate::ColumnSpec {
+        level: l,
+        top_level: Some(l2),
+        member_type: t,
+        structural: true,
+        at: (3.0, 2.0),
+        base_offset: 0.0,
+        top_offset: 0.0,
+        rotation: 0.0,
+        top_at: None,
+    })
+    .unwrap();
+    let on = m.mep_columns_on(l).unwrap();
+    assert!(on.len() == 1 && on[0].0 .0 < 2.86 && on[0].1 .0 > 3.14, "{on:?}");
+    assert_eq!(m.mep_columns_on(l2).unwrap(), vec![]);
+}
+
+/// What the router keeps free is what the model builds: rectangular ducts lie flat on every level
+/// straight, and nothing of one system lies in another.
+#[test]
+fn what_is_built_takes_the_place_the_router_booked() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    m.add_level("L2", 3.8).unwrap();
+    house(&mut m, l, &[
+        ((0.0, 0.0), (24.0, 0.0)), ((24.0, 0.0), (24.0, 12.0)),
+        ((24.0, 12.0), (0.0, 12.0)), ((0.0, 12.0), (0.0, 0.0)),
+    ]);
+    let mut nets = vec![
+        (NetReq::new("Supply air", SystemKind::SupplyAir, l, RouteFrom::Riser { x: 1.0, y: 6.0 }), 3.2),
+        (NetReq::new("Extract air", SystemKind::ReturnAir, l, RouteFrom::Riser { x: 23.0, y: 6.0 }), 2.9),
+        (NetReq::new("Sprinkler", SystemKind::Sprinkler, l, RouteFrom::Riser { x: 1.0, y: 1.0 }), 3.4),
+    ];
+    for i in 0..5 {
+        for (n, y0) in [(0, 2.0), (1, 3.4), (2, 2.7)] {
+            for y in [y0, y0 + 6.0] {
+                let at = (3.0 + 4.0 * f64::from(i) + 0.7 * n as f64, y, 2.6);
+                let (family, ty, port) = match n {
+                    2 => ("Sprinkler Head", "Pendent", "Inlet"),
+                    _ => ("Supply Diffuser", "600x600", "Air"),
+                };
+                let c = place(&mut m, family, ty, l, at, 0.0);
+                if n < 2 {
+                    m.mep_set_port_flow(c, port, Some(700.0)).unwrap();
+                }
+                nets[n].0.to.push((c, port.to_string()));
+            }
+        }
+    }
+    let reqs: Vec<NetReq> = nets
+        .into_iter()
+        .map(|(mut r, layer)| {
+            r.rect = r.kind != SystemKind::Sprinkler;
+            let flow = if r.rect { 7000.0 } else { 0.0 };
+            r.part = Some(LayoutPart {
+                layer,
+                hops: vec![3.5, 3.2, 2.95],
+                ceiling: 3.8,
+                soffit: 3.8,
+                riser: (flow, 700.0, 10),
+                lowest: true,
+                ..LayoutPart::default()
+            });
+            r
+        })
+        .collect();
+    let (build, parts) = m.mep_plan_layout(&reqs, &[]).unwrap();
+    let parts: Vec<RouteMetrics> = parts.into_iter().map(|p| p.unwrap()).collect();
+    let lost: Vec<_> = parts.iter().flat_map(|p| p.why.iter().zip(&p.shut)).collect();
+    m.mep_build(&build).unwrap();
+    let mut seen = 0;
+    for (run, p, s) in m.mep_network(None).unwrap().pieces {
+        let ((w, h), (a, b)) = (s.shape.wh(), p.ends());
+        let ddc_geom::mep::Piece::Straight { frame, .. } = p else { continue };
+        if w > h + 1e-6 && (a.z - b.z).abs() < 1e-6 {
+            assert!(frame.side.z.abs() < 1e-6, "run {run} stands on its edge: {a:?} {b:?}");
+            seen += 1;
+        }
+    }
+    assert!(seen > 10, "{seen}");
+    let met = m.mep_crossings().unwrap();
+    assert!(met.is_empty(), "{:?}", met.iter().map(|h| (h.a.clone(), h.b.clone(), h.at())).collect::<Vec<_>>());
+    // ten grilles 0.7 m beside the other system's, under one slab: a few may find no straight length
+    // left for a tee. No end is ever lost for another reason
+    assert!(lost.iter().all(|l| *l.0 == ddc_geom::mep::route3d::Why::NoTee), "{lost:?}");
+    assert!(lost.len() <= 4, "{lost:?}");
 }

@@ -165,5 +165,8 @@
  "fam.type.genset": "Ηλεκτροπαραγωγό ζεύγος",
  "fam.type.string": "Σειρά",
  "fam.type.core": "πυρήνας",
- "fam.type.span": "άνοιγμα"
+ "fam.type.span": "άνοιγμα",
+ "fam.name.heat_generator": "Γεννήτρια θερμότητας",
+ "fam.name.cooling_cassette": "Κασέτα ψύξης",
+ "fam.name.water_entry": "Είσοδος νερού"
 }

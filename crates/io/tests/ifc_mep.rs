@@ -555,3 +555,32 @@ fn duplicate_point_in_a_run_exports_like_the_clean_run() {
     let clean = build(vec![(0.0, 0.0, 2.8), (4.0, 0.0, 2.8), (4.0, 3.0, 2.8)]);
     assert_eq!(count(&t, "IFCCABLECARRIERFITTING"), count(&clean, "IFCCABLECARRIERFITTING"));
 }
+
+/// A duct that rises and turns comes back from IFC with its turn and the same body; a file written
+/// before the turn was stored brings it back as it lay then.
+#[test]
+fn the_turn_of_a_duct_section_round_trips() {
+    for roll in [None, Some(0.0), Some(0.5)] {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let sa = m.add_mep_system("SA-1", SystemKind::SupplyAir).unwrap();
+        let rect = MepSection::new(MepDomain::Duct, MepShape::Rect { w: 0.6, h: 0.25 });
+        let mut s = RunSpec::new(sa, l, rect, vec![(0.0, 0.0, 0.0), (0.0, 0.0, 2.0), (4.0, 0.0, 2.0), (4.0, 4.0, 2.0)]);
+        s.roll = roll;
+        let id = m.add_mep_run(&s).unwrap();
+        let pieces = |m: &Model| m.mep_network(None).unwrap().pieces.into_iter().map(|p| p.1).collect::<Vec<_>>();
+        let t = export_ifc(&m).unwrap();
+        let mut back = Model::open(":memory:").unwrap();
+        import_ifc(&mut back, t.as_bytes()).unwrap();
+        assert_eq!(snapshot(&back), snapshot(&m));
+        assert_eq!(pieces(&back), pieces(&m));
+        // the same file without the property
+        let old: String = t.replace("'Roll'", "'Rolled'");
+        assert_ne!(old, t);
+        let mut back = Model::open(":memory:").unwrap();
+        import_ifc(&mut back, old.as_bytes()).unwrap();
+        s.roll = None;
+        m.mep_edit_run(id, &s).unwrap();
+        assert_eq!(pieces(&back), pieces(&m));
+    }
+}

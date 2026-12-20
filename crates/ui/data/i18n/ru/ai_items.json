@@ -12,6 +12,10 @@
  "ai.items.collapse": "Скрыть элементы",
  "ai.items.edit_family": "Изменить на месте",
  "ai.items.edit_family.tip": "Открыть семейство и изменить его до размещения; пункт выходит из применения",
+ "ai.items.layout_again": "Разложить заново",
+ "ai.items.layout_cut": "Концов, подключённых к части без источника: {ends}",
+ "ai.items.layout_left": "Осталось пересечений: {crossings}, не подключено концов: {ends}",
+ "ai.items.layout_site": "Подключения к наружным сетям: {n}",
  "ai.items.apply": {
   "one": "Применить # пункт",
   "few": "Применить # пункта",

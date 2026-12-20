@@ -165,5 +165,8 @@
  "fam.type.genset": "Генераторна установка",
  "fam.type.string": "Струна",
  "fam.type.core": "ядро",
- "fam.type.span": "проліт"
+ "fam.type.span": "проліт",
+ "fam.name.heat_generator": "Теплогенератор",
+ "fam.name.cooling_cassette": "Охолоджувальна касета",
+ "fam.name.water_entry": "Ввід води"
 }

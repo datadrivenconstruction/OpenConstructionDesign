@@ -165,5 +165,8 @@
  "fam.type.genset": "Máy phát điện",
  "fam.type.string": "Dây",
  "fam.type.core": "lõi",
- "fam.type.span": "nhịp"
+ "fam.type.span": "nhịp",
+ "fam.name.heat_generator": "Máy sinh nhiệt",
+ "fam.name.cooling_cassette": "Cassette làm lạnh",
+ "fam.name.water_entry": "Đầu vào nước"
 }

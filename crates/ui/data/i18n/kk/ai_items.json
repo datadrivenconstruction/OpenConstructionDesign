@@ -10,6 +10,10 @@
  "ai.items.collapse": "Элементтерді жасыру",
  "ai.items.edit_family": "Орнында өңдеу",
  "ai.items.edit_family.tip": "Орналастыру алдында өзгерту үшін бұл отбасын ашыңыз; тармақ қолданудан шығады",
+ "ai.items.layout_again": "Қайта орналастыру",
+ "ai.items.layout_cut": "Көзі жоқ бөлікке жалғанған ұштар: {ends}",
+ "ai.items.layout_left": "Қалған қиылысулар: {crossings}, жалғанбаған ұштар: {ends}",
+ "ai.items.layout_site": "Сыртқы желілерге қосылу: {n}",
  "ai.items.apply": {
   "one": "# элементті қолдану",
   "other": "# элементті қолдану"

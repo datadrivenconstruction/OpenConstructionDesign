@@ -337,6 +337,7 @@ pub(super) fn runs(
                     "Bend",
                     label(&spec.bend.map_or(String::new(), |b| format!("{b:?}"))),
                 ),
+                ("Roll", label(&spec.roll.map_or(String::new(), |r| format!("{r:?}")))),
                 ("Slope", num(spec.slope)),
                 ("Points", ftext(&points_text(&spec.points))),
                 (
