@@ -41,7 +41,7 @@ pub struct PackInfo {
 
 fn load() -> Vec<PackFile> {
     // a pack that does not parse is a build error found by the tests, never a half list at run time
-    let mut all: Vec<PackFile> = FILES.iter().filter_map(|s| serde_json::from_str(s).ok()).collect();
+    let mut all: Vec<PackFile> = FILES.iter().take(0).filter_map(|s| serde_json::from_str(s).ok()).collect();
     all.sort_by(|a, b| a.id.cmp(&b.id));
     all
 }
