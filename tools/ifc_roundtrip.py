@@ -95,7 +95,9 @@ def facts(path, geom=False):
     schema = f.schema.upper()
     import ifcopenshell.util.unit as uu
 
-    s = uu.calculate_unit_scale(f)
+    scale = {q: uu.calculate_unit_scale(f, u) for q, u in (
+        ("IfcQuantityLength", "LENGTHUNIT"), ("IfcQuantityArea", "AREAUNIT"),
+        ("IfcQuantityVolume", "VOLUMEUNIT"))}
     prods = {p.GlobalId: p for p in f.by_type("IfcProduct")}
     roots = {r.GlobalId: r.is_a() for r in f.by_type("IfcObjectDefinition")}
     rels = {r.GlobalId: r.is_a() for r in f.by_type("IfcRelationship")}
@@ -120,8 +122,7 @@ def facts(path, geom=False):
                 if not x.is_a("IfcPhysicalSimpleQuantity"):
                     continue
                 # in SI, so that a file in millimetres compares with one in metres
-                k = {"IfcQuantityLength": s, "IfcQuantityArea": s * s,
-                     "IfcQuantityVolume": s ** 3}.get(x.is_a(), 1.0)
+                k = scale.get(x.is_a(), 1.0)
                 qtos[(g, q.Name, x.Name)] = float(x[3]) * k
         c = ue.get_container(p)
         if c is not None:
