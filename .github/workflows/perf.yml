@@ -15,6 +15,9 @@ on:
       sizes:
         description: scale budget sizes, comma separated
         default: '100000,250000'
+      ab_ref:
+        description: branch measured alternately with this one on the same runner (its verdict decides; empty = ledger baseline)
+        default: ''
       set_baseline:
         description: scale budget run is recorded as the new baseline (main only)
         type: boolean
@@ -151,7 +154,7 @@ jobs:
           export PYTHONIOENCODING=utf-8
           flags=--render
           if [ "${{ inputs.set_baseline }}" = true ]; then flags="$flags --set-baseline"; fi
-          python tools/perf_budget.py $flags --sizes "${{ inputs.sizes || '100000,250000' }}" --dashboard perf_dashboard.html
+          python tools/perf_budget.py $flags --sizes "${{ inputs.sizes || '100000,250000' }}" ${{ inputs.ab_ref && format('--ab-ref {0}', inputs.ab_ref) || '' }} --dashboard perf_dashboard.html
       - name: ledger and dashboard
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

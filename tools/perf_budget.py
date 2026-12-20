@@ -152,11 +152,12 @@ def dashboard(ledger, verdicts):
     return "\n".join(out)
 
 
-def cargo_line(size, reps):
-    env = {**os.environ, "DDC_SCALE_N": str(size), "DDC_SCALE_REPS": str(reps)}
+def cargo_line(size, reps, cwd=ROOT):
+    env = {**os.environ, "DDC_SCALE_N": str(size), "DDC_SCALE_REPS": str(reps),
+           "CARGO_TARGET_DIR": os.path.join(ROOT, "target")}
     # stream the output: a slow phase must show in the job log, not only at the end
     p = subprocess.Popen(["cargo", "test", "--release", "--locked", "-p", "ddc-app", "--lib", "--", "--ignored",
-                          "--nocapture", "--exact", TEST], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          "--nocapture", "--exact", TEST], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          text=True, encoding="utf-8", errors="replace", env=env)
     out = []
     t0 = time.time()
@@ -221,13 +222,48 @@ def aggregate_render(got):
     return out
 
 
-def run_check(lines, ledger_path, set_baseline, dash):
+def best(lines):
+    """One line of the best value of every metric over `lines` (calibration neutral: paired runs)."""
+    flat = [flatten(x) for x in lines]
+    out = {"target": lines[0]["target"], "elements": lines[0]["elements"], "calib_secs": 1.0,
+           "os": lines[0].get("os"), "runs": len(lines)}
+    for k in {k for f in flat for k in f}:
+        v = [f[k] for f in flat if k in f]
+        out[k] = max(v) if not METRICS[k][1] else min(v)
+    if "peak_memory_mb" in out:
+        out["peak_memory_bytes"] = out.pop("peak_memory_mb") * 1048576
+    return out
+
+
+def ab_worktree(ref):
+    """The tree of `ref` next to this one, or None when it has no scale test (before this change lands)."""
+    d = os.path.join(os.path.dirname(ROOT), "ab_ref_tree")
+    subprocess.run(["git", "fetch", "-q", "--depth", "1", "origin", ref], cwd=ROOT, check=True)
+    subprocess.run(["git", "worktree", "add", "-q", "--detach", d, "FETCH_HEAD"], cwd=ROOT, check=True)
+    if not os.path.exists(os.path.join(d, "crates", "app", "src", "elem", "scale_budget.rs")):
+        return None
+    return d
+
+
+def run_ab(size, reps, ref_dir, rounds):
+    """Current tree and `ref_dir` measured alternately on this machine: the machine drops out."""
+    cur, ref = [], []
+    for _ in range(rounds):
+        cur.append(cargo_line(size, reps))
+        ref.append(cargo_line(size, reps, ref_dir))
+    for x in cur + ref:
+        x["target"] = size
+        x["os"] = platform.system()
+    return cur, ref
+
+
+def run_check(lines, ledger_path, set_baseline, dash, ab=None):
     ledger = read_ledger(ledger_path)
     verdicts, bad, text = {}, [], []
     new = []
     for line in lines:
         size = line["target"]
-        rows = judge(baseline_of(ledger, size, line.get("os")), line)
+        rows = (ab or {}).get(size) or judge(baseline_of(ledger, size, line.get("os")), line)
         verdicts[size] = rows
         text.append(table(size, rows))
         bad += [f"{size}: {r[0]} {r[3] * 100:+.0f}% (baseline {r[1]:.1f}, now {r[2]:.1f}, limit +{LIMIT * 100:.0f}%)"
@@ -259,19 +295,32 @@ def main(argv=None):
     ap.add_argument("--reps", type=int, default=3)
     ap.add_argument("--render", action="store_true")
     ap.add_argument("--set-baseline", action="store_true")
+    ap.add_argument("--ab-ref", help="git ref measured alternately with this tree in the same job; its verdict decides")
     ap.add_argument("--check", help="judge lines of this JSONL instead of running cargo")
     a = ap.parse_args(argv)
     if a.check:
         lines = [json.loads(x) for x in open(a.check, encoding="utf-8") if x.strip()]
     else:
-        lines = []
+        lines, ab = [], {}
+        ref_dir = ab_worktree(a.ab_ref) if a.ab_ref else None
+        if a.ab_ref and not ref_dir:
+            print(f"{a.ab_ref} has no scale test yet: the baseline of the ledger decides")
         for size in (int(x) for x in a.sizes.split(",")):
-            line = cargo_line(size, a.reps)
-            line["target"] = size
-            line["os"] = platform.system()
+            if ref_dir:
+                cur, ref = run_ab(size, a.reps, ref_dir, 2 if size <= 100000 else 1)
+                line = best(cur)
+                calib = cur[0].get("calib_secs")
+                ab[size] = judge(best(ref), line)
+                line["calib_secs"] = calib
+                line.update({k: v for k, v in cur[0].items() if k in ("build_ms", "file_mb", "ifc_mb", "version")})
+            else:
+                line = cargo_line(size, a.reps)
+                line["target"] = size
+                line["os"] = platform.system()
             if a.render:
                 line.update({k: v for k, v in (render_line(size) or {}).items() if v is not None})
             lines.append(line)
+        return run_check(lines, a.ledger, a.set_baseline, a.dashboard, ab)
     return run_check(lines, a.ledger, a.set_baseline, a.dashboard)
 
 
