@@ -11,6 +11,7 @@ use super::validate::{IssueLevel, PlanIssue};
 use ddc_ai::ImageData;
 use ddc_model::checks::{realism, CheckScope, Finding};
 use ddc_model::{Changes, ElKey};
+use super::sanity::SanityError;
 use ddc_ui::{Catalog, Lang};
 use std::sync::atomic::Ordering;
 
@@ -118,6 +119,8 @@ pub enum Verdict {
     Fix { cycle: u8, lines: Vec<String>, count: usize },
     /// The cap is spent and `count` findings remain.
     Spent { count: usize },
+    /// The last cycle changed none of the `count` findings: more cycles would not either.
+    Stalled { count: usize },
 }
 
 /// One English line per plan issue (validation or a rule), blockers first.
@@ -139,14 +142,31 @@ pub fn issue_lines(list: &[PlanIssue], cat: &Catalog) -> Vec<String> {
 
 /// Realism findings and plan checks judged together; `done` cycles already ran this turn.
 pub fn review(realism: &[Finding], checks: &[PlanIssue], done: u8, cap: u8, cat: &Catalog) -> Verdict {
-    let count = realism.len() + checks.len();
+    review_all(realism, checks, &[], false, done, cap, cat)
+}
+
+/// [`review`] with the sanity errors; `stalled` when the findings are those the last cycle had.
+pub fn review_all(
+    realism: &[Finding],
+    checks: &[PlanIssue],
+    sanity: &[SanityError],
+    stalled: bool,
+    done: u8,
+    cap: u8,
+    cat: &Catalog,
+) -> Verdict {
+    let count = realism.len() + checks.len() + sanity.len();
     if count == 0 {
         return Verdict::Clean;
     }
     if done >= cap {
         return Verdict::Spent { count };
     }
+    if stalled {
+        return Verdict::Stalled { count };
+    }
     let mut lines = issue_lines(checks, cat);
+    lines.extend(sanity.iter().map(SanityError::line));
     lines.extend(task_lines(realism, cat));
     lines.truncate(MAX_LISTED);
     if count > lines.len() {
@@ -160,6 +180,15 @@ pub type Seen = std::collections::HashSet<(&'static str, &'static str, Vec<ElKey
 
 fn seen_key(f: &Finding) -> (&'static str, &'static str, Vec<ElKey>) {
     (f.rule, f.msg_key, f.elements.clone())
+}
+
+fn sanity_key(e: &SanityError) -> (&'static str, &'static str, Vec<ElKey>) {
+    ("sanity", e.code, vec![e.el.clone()])
+}
+
+fn sanity_now(c: &mut Core) -> Vec<SanityError> {
+    let _s = ddc_model::perf::span("ai.critic.sanity");
+    super::sanity::check(&mut c.ed.model, true)
 }
 
 fn check_key(i: &PlanIssue) -> (&'static str, &'static str, Vec<ElKey>) {
@@ -198,6 +227,8 @@ pub fn remember_before(c: &mut Core) {
             c.critic_seen.as_ref().map(|x| x.1.clone()).unwrap_or_default()
         }
     };
+    let mut had = had;
+    had.extend(sanity_now(c).iter().map(sanity_key));
     c.critic_before = Some(had);
 }
 
@@ -238,9 +269,21 @@ pub fn critic_note(c: &mut Core) -> Option<String> {
     if let Some(had) = &c.critic_before {
         checks.retain(|i| !had.contains(&check_key(i)));
     }
+    let mut sanity = sanity_now(c);
+    if let Some(had) = &c.critic_before {
+        sanity.retain(|e| !had.contains(&sanity_key(e)));
+    }
+    let now: Seen = realism
+        .iter()
+        .map(seen_key)
+        .chain(checks.iter().map(check_key))
+        .chain(sanity.iter().map(sanity_key))
+        .collect();
+    let stalled = c.critic_cycles > 0 && c.critic_last.as_ref() == Some(&now);
+    c.critic_last = Some(now);
     let cat = Catalog::new(Lang::En);
     let cap = cap_by_spend(max_cycles(), c.critic_cycles, c.spent_share());
-    let v = review(&realism, &checks, c.critic_cycles, cap, &cat);
+    let v = review_all(&realism, &checks, &sanity, stalled, c.critic_cycles, cap, &cat);
     note(c, v, older, cap < max_cycles())
 }
 
@@ -276,6 +319,13 @@ fn note(c: &mut Core, v: Verdict, older: Option<String>, by_spend: bool) -> Opti
             c.critic_left = count;
             Some(format!(
                 "critic: {count} findings remain after {} refinement cycles (limit `critic_cycles`,                  adjustable in Settings > AI); stop correcting and tell the user what is left",
+                c.critic_cycles
+            ))
+        }
+        Verdict::Stalled { count } => {
+            c.critic_left = count;
+            Some(format!(
+                "critic: no progress, the same {count} findings as after cycle {}; stop correcting and tell the user what is left",
                 c.critic_cycles
             ))
         }
@@ -375,6 +425,39 @@ mod tests {
         c.critic_cycles = 0;
         c.critic_before = None;
         assert_eq!(critiques(&mut run, &solid(60.0)), 1);
+    }
+
+    #[test]
+    fn sanity_errors_go_back_coded_and_a_repeat_is_no_progress() {
+        let e = SanityError { code: "wall_overlap", el: ("wall".into(), 4), msg: "stands 2.000 m inside wall #3".into() };
+        match review_all(&[], &[], std::slice::from_ref(&e), false, 0, 3, &en()) {
+            Verdict::Fix { lines, count, cycle } => {
+                assert_eq!((count, cycle), (1, 1));
+                assert_eq!(lines, vec!["- [wall_overlap] wall#4: stands 2.000 m inside wall #3".to_string()]);
+            }
+            v => panic!("{v:?}"),
+        }
+        assert_eq!(review_all(&[], &[], std::slice::from_ref(&e), true, 1, 3, &en()), Verdict::Stalled { count: 1 });
+        assert_eq!(review_all(&[], &[], std::slice::from_ref(&e), true, 3, 3, &en()), Verdict::Spent { count: 1 }, "the cap wins");
+        assert_eq!(review_all(&[], &[], &[], true, 1, 3, &en()), Verdict::Clean);
+    }
+
+    /// The loop end to end on the scratch copy: the build step hears the coded error, the same
+    /// findings once more end the loop instead of spending the cycles.
+    #[test]
+    fn overlapping_walls_reach_the_model_and_an_unchanged_draft_stops_the_loop() {
+        use serde_json::json;
+        let fx = crate::geom_props::tests::fixture();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&fx.ed, "critic_sanity");
+        let args = json!({"title": "Walls", "cat": "wall", "items": [{"a": [100, 100], "b": [105, 100]}, {"a": [103, 100], "b": [108, 100]}]});
+        let o = run.call("create_elements", &args);
+        assert!(!o.is_error, "{}", o.text);
+        assert!(o.text.contains("[wall_overlap] wall#"), "{}", o.text);
+        assert!(o.text.contains("critic cycle 1/"), "{}", o.text);
+        let c = run.core_mut();
+        let again = critic_note(c).unwrap_or_default();
+        assert!(again.contains("no progress"), "{again}");
+        assert!(c.critic_left >= 1 && c.critic_cycles == 1, "{} {}", c.critic_left, c.critic_cycles);
     }
 
     #[test]
