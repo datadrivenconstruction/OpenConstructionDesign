@@ -92,3 +92,37 @@ fn the_levels_survive_a_save() {
     drop(m);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn plan_cuts_every_part_with_its_material() {
+    let fam = "family Post\ncategory generic\nhost none\n\
+extrude Shaft circle(0, 0, 50mm) z(0, 2m) mat(Steel)\n\
+extrude Plate rect(-200mm, -200mm, 200mm, 200mm) z(0, 20mm) mat(Concrete)\n\
+type \"A\"\n";
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 3.0).unwrap();
+    let f = m.load_family_def(fam, false).unwrap().family;
+    let t = m.comp_type_id(f, "A").unwrap().unwrap();
+    let mut s = CompSpec::at(level, t, 4.0, 2.0);
+    s.rotation = 0.7;
+    m.add_component(&s).unwrap();
+    let cuts: Vec<_> = m
+        .components_cut(level, Lod::Medium, 1.2)
+        .unwrap()
+        .into_iter()
+        .filter_map(|p| match p {
+            ddc_model::ViewPrim::SectionCut { table: "comp", material, rings, holes, .. } => Some((material, rings, holes)),
+            _ => None,
+        })
+        .collect();
+    // only the shaft reaches the cut plane; its outline is the true circle, not the inscribed polygon
+    assert_eq!(cuts.len(), 1, "{cuts:?}");
+    let (mat, ring, holes) = &cuts[0];
+    assert_eq!(mat, "Steel");
+    assert!(holes.is_empty());
+    let n = ring.len();
+    let area = (0..n).map(|i| ring[i].0 * ring[(i + 1) % n].1 - ring[(i + 1) % n].0 * ring[i].1).sum::<f64>().abs() / 2.0;
+    let want = std::f64::consts::PI * 0.05 * 0.05;
+    assert!((area - want).abs() / want < 0.005, "{area} vs {want}");
+    assert!(ring.iter().all(|p| ((p.0 - 4.0).hypot(p.1 - 2.0) - 0.05).abs() < 1e-6), "centred on the placement");
+}
