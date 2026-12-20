@@ -1,0 +1,9308 @@
+{
+ "schema": "t2b-cassette/1",
+ "suite": 1,
+ "model": "reference-script",
+ "kind": "authored",
+ "note": "Hand-authored tool-call scripts that follow each prompt exactly. Not model output: the ceiling the scorer can award.",
+ "responses": {
+  "B01": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a small cabin",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.0
+       }
+      ],
+      "rooms": [
+       {
+        "level": "Ground",
+        "name": "Room 1",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          5,
+          0
+         ],
+         [
+          5,
+          4
+         ],
+         [
+          0,
+          4
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       }
+      ],
+      "slabs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          5,
+          0
+         ],
+         [
+          5,
+          4
+         ],
+         [
+          0,
+          4
+         ]
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Roof",
+      "roofs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          5,
+          0
+         ],
+         [
+          5,
+          4
+         ],
+         [
+          0,
+          4
+         ]
+        ],
+        "kind": "gable",
+        "slope": 30,
+        "overhang": 0.4,
+        "offset": 3.0
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B02": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a two-room flat",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.0
+       }
+      ],
+      "rooms": [
+       {
+        "level": "Ground",
+        "name": "Room 1",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          4,
+          0
+         ],
+         [
+          4,
+          5
+         ],
+         [
+          0,
+          5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 2",
+        "use": "living",
+        "polygon": [
+         [
+          4,
+          0
+         ],
+         [
+          8,
+          0
+         ],
+         [
+          8,
+          5
+         ],
+         [
+          4,
+          5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       }
+      ],
+      "slabs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          8,
+          0
+         ],
+         [
+          8,
+          5
+         ],
+         [
+          0,
+          5
+         ]
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B03": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a three-room house",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.0
+       }
+      ],
+      "rooms": [
+       {
+        "level": "Ground",
+        "name": "Room 1",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          4,
+          0
+         ],
+         [
+          4,
+          4
+         ],
+         [
+          0,
+          4
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 2",
+        "use": "living",
+        "polygon": [
+         [
+          4,
+          0
+         ],
+         [
+          8,
+          0
+         ],
+         [
+          8,
+          4
+         ],
+         [
+          4,
+          4
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 3",
+        "use": "living",
+        "polygon": [
+         [
+          8,
+          0
+         ],
+         [
+          12,
+          0
+         ],
+         [
+          12,
+          4
+         ],
+         [
+          8,
+          4
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       }
+      ],
+      "slabs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          12,
+          0
+         ],
+         [
+          12,
+          4
+         ],
+         [
+          0,
+          4
+         ]
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Roof",
+      "roofs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          12,
+          0
+         ],
+         [
+          12,
+          4
+         ],
+         [
+          0,
+          4
+         ]
+        ],
+        "kind": "gable",
+        "slope": 30,
+        "overhang": 0.4,
+        "offset": 3.0
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B04": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a four-room bungalow",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.0
+       }
+      ],
+      "rooms": [
+       {
+        "level": "Ground",
+        "name": "Room 1",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0.0
+         ],
+         [
+          4,
+          0.0
+         ],
+         [
+          4,
+          3.5
+         ],
+         [
+          0,
+          3.5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 2",
+        "use": "living",
+        "polygon": [
+         [
+          4,
+          0.0
+         ],
+         [
+          8,
+          0.0
+         ],
+         [
+          8,
+          3.5
+         ],
+         [
+          4,
+          3.5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 3",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          3.5
+         ],
+         [
+          4,
+          3.5
+         ],
+         [
+          4,
+          7.0
+         ],
+         [
+          0,
+          7.0
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 4",
+        "use": "living",
+        "polygon": [
+         [
+          4,
+          3.5
+         ],
+         [
+          8,
+          3.5
+         ],
+         [
+          8,
+          7.0
+         ],
+         [
+          4,
+          7.0
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       }
+      ],
+      "slabs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          8,
+          0
+         ],
+         [
+          8,
+          7.0
+         ],
+         [
+          0,
+          7.0
+         ]
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Roof",
+      "roofs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          8,
+          0
+         ],
+         [
+          8,
+          7.0
+         ],
+         [
+          0,
+          7.0
+         ]
+        ],
+        "kind": "hip",
+        "slope": 30,
+        "overhang": 0.4,
+        "offset": 3.0
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B05": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a six-room house",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.0
+       }
+      ],
+      "rooms": [
+       {
+        "level": "Ground",
+        "name": "Room 1",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          4,
+          0
+         ],
+         [
+          4,
+          4
+         ],
+         [
+          0,
+          4
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 2",
+        "use": "living",
+        "polygon": [
+         [
+          4,
+          0
+         ],
+         [
+          8,
+          0
+         ],
+         [
+          8,
+          4
+         ],
+         [
+          4,
+          4
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 3",
+        "use": "living",
+        "polygon": [
+         [
+          8,
+          0
+         ],
+         [
+          12,
+          0
+         ],
+         [
+          12,
+          4
+         ],
+         [
+          8,
+          4
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 4",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          4
+         ],
+         [
+          4,
+          4
+         ],
+         [
+          4,
+          8
+         ],
+         [
+          0,
+          8
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 5",
+        "use": "living",
+        "polygon": [
+         [
+          4,
+          4
+         ],
+         [
+          8,
+          4
+         ],
+         [
+          8,
+          8
+         ],
+         [
+          4,
+          8
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 6",
+        "use": "living",
+        "polygon": [
+         [
+          8,
+          4
+         ],
+         [
+          12,
+          4
+         ],
+         [
+          12,
+          8
+         ],
+         [
+          8,
+          8
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       }
+      ],
+      "slabs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          12,
+          0
+         ],
+         [
+          12,
+          8
+         ],
+         [
+          0,
+          8
+         ]
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B06": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "an office floor",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.4
+       }
+      ],
+      "rooms": [
+       {
+        "level": "Ground",
+        "name": "Room 1",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          6,
+          0
+         ],
+         [
+          6,
+          5
+         ],
+         [
+          0,
+          5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 2",
+        "use": "living",
+        "polygon": [
+         [
+          6,
+          0
+         ],
+         [
+          12,
+          0
+         ],
+         [
+          12,
+          5
+         ],
+         [
+          6,
+          5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 3",
+        "use": "living",
+        "polygon": [
+         [
+          12,
+          0
+         ],
+         [
+          18,
+          0
+         ],
+         [
+          18,
+          5
+         ],
+         [
+          12,
+          5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 4",
+        "use": "living",
+        "polygon": [
+         [
+          18,
+          0
+         ],
+         [
+          24,
+          0
+         ],
+         [
+          24,
+          5
+         ],
+         [
+          18,
+          5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       }
+      ],
+      "slabs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          24,
+          0
+         ],
+         [
+          24,
+          5
+         ],
+         [
+          0,
+          5
+         ]
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B07": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a three-storey office block",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.5
+       },
+       {
+        "name": "Level 2",
+        "elevation": 3.5,
+        "height": 3.5
+       },
+       {
+        "name": "Level 3",
+        "elevation": 7.0,
+        "height": 3.5
+       }
+      ],
+      "rooms": [
+       {
+        "level": "Ground",
+        "name": "Room 1",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          6,
+          0
+         ],
+         [
+          6,
+          6
+         ],
+         [
+          0,
+          6
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 2",
+        "use": "living",
+        "polygon": [
+         [
+          6,
+          0
+         ],
+         [
+          12,
+          0
+         ],
+         [
+          12,
+          6
+         ],
+         [
+          6,
+          6
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 2",
+        "name": "Room 3",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          6,
+          0
+         ],
+         [
+          6,
+          6
+         ],
+         [
+          0,
+          6
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 2",
+        "name": "Room 4",
+        "use": "living",
+        "polygon": [
+         [
+          6,
+          0
+         ],
+         [
+          12,
+          0
+         ],
+         [
+          12,
+          6
+         ],
+         [
+          6,
+          6
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 3",
+        "name": "Room 5",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          6,
+          0
+         ],
+         [
+          6,
+          6
+         ],
+         [
+          0,
+          6
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 3",
+        "name": "Room 6",
+        "use": "living",
+        "polygon": [
+         [
+          6,
+          0
+         ],
+         [
+          12,
+          0
+         ],
+         [
+          12,
+          6
+         ],
+         [
+          6,
+          6
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       }
+      ],
+      "slabs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          12,
+          0
+         ],
+         [
+          12,
+          6
+         ],
+         [
+          0,
+          6
+         ]
+        ]
+       },
+       {
+        "level": "Level 2",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          12,
+          0
+         ],
+         [
+          12,
+          6
+         ],
+         [
+          0,
+          6
+         ]
+        ]
+       },
+       {
+        "level": "Level 3",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          12,
+          0
+         ],
+         [
+          12,
+          6
+         ],
+         [
+          0,
+          6
+         ]
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B08": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a two-storey family house",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 2.8
+       },
+       {
+        "name": "Level 2",
+        "elevation": 2.8,
+        "height": 2.8
+       }
+      ],
+      "rooms": [
+       {
+        "level": "Ground",
+        "name": "Room 1",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          5,
+          0
+         ],
+         [
+          5,
+          4
+         ],
+         [
+          0,
+          4
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 2",
+        "use": "living",
+        "polygon": [
+         [
+          5,
+          0
+         ],
+         [
+          10,
+          0
+         ],
+         [
+          10,
+          4
+         ],
+         [
+          5,
+          4
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 2",
+        "name": "Room 3",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          5,
+          0
+         ],
+         [
+          5,
+          4
+         ],
+         [
+          0,
+          4
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 2",
+        "name": "Room 4",
+        "use": "living",
+        "polygon": [
+         [
+          5,
+          0
+         ],
+         [
+          10,
+          0
+         ],
+         [
+          10,
+          4
+         ],
+         [
+          5,
+          4
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       }
+      ],
+      "slabs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          10,
+          0
+         ],
+         [
+          10,
+          4
+         ],
+         [
+          0,
+          4
+         ]
+        ]
+       },
+       {
+        "level": "Level 2",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          10,
+          0
+         ],
+         [
+          10,
+          4
+         ],
+         [
+          0,
+          4
+         ]
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Roof",
+      "roofs": [
+       {
+        "level": "Level 2",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          10,
+          0
+         ],
+         [
+          10,
+          4
+         ],
+         [
+          0,
+          4
+         ]
+        ],
+        "kind": "gable",
+        "slope": 30,
+        "overhang": 0.4,
+        "offset": 2.8
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B09": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a four-storey apartment building",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.0
+       },
+       {
+        "name": "Level 2",
+        "elevation": 3.0,
+        "height": 3.0
+       },
+       {
+        "name": "Level 3",
+        "elevation": 6.0,
+        "height": 3.0
+       },
+       {
+        "name": "Level 4",
+        "elevation": 9.0,
+        "height": 3.0
+       }
+      ],
+      "rooms": [
+       {
+        "level": "Ground",
+        "name": "Room 1",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          5,
+          0
+         ],
+         [
+          5,
+          6
+         ],
+         [
+          0,
+          6
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 2",
+        "use": "living",
+        "polygon": [
+         [
+          5,
+          0
+         ],
+         [
+          10,
+          0
+         ],
+         [
+          10,
+          6
+         ],
+         [
+          5,
+          6
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 3",
+        "use": "living",
+        "polygon": [
+         [
+          10,
+          0
+         ],
+         [
+          15,
+          0
+         ],
+         [
+          15,
+          6
+         ],
+         [
+          10,
+          6
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 2",
+        "name": "Room 4",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          5,
+          0
+         ],
+         [
+          5,
+          6
+         ],
+         [
+          0,
+          6
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 2",
+        "name": "Room 5",
+        "use": "living",
+        "polygon": [
+         [
+          5,
+          0
+         ],
+         [
+          10,
+          0
+         ],
+         [
+          10,
+          6
+         ],
+         [
+          5,
+          6
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 2",
+        "name": "Room 6",
+        "use": "living",
+        "polygon": [
+         [
+          10,
+          0
+         ],
+         [
+          15,
+          0
+         ],
+         [
+          15,
+          6
+         ],
+         [
+          10,
+          6
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 3",
+        "name": "Room 7",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          5,
+          0
+         ],
+         [
+          5,
+          6
+         ],
+         [
+          0,
+          6
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 3",
+        "name": "Room 8",
+        "use": "living",
+        "polygon": [
+         [
+          5,
+          0
+         ],
+         [
+          10,
+          0
+         ],
+         [
+          10,
+          6
+         ],
+         [
+          5,
+          6
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 3",
+        "name": "Room 9",
+        "use": "living",
+        "polygon": [
+         [
+          10,
+          0
+         ],
+         [
+          15,
+          0
+         ],
+         [
+          15,
+          6
+         ],
+         [
+          10,
+          6
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 4",
+        "name": "Room 10",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          5,
+          0
+         ],
+         [
+          5,
+          6
+         ],
+         [
+          0,
+          6
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 4",
+        "name": "Room 11",
+        "use": "living",
+        "polygon": [
+         [
+          5,
+          0
+         ],
+         [
+          10,
+          0
+         ],
+         [
+          10,
+          6
+         ],
+         [
+          5,
+          6
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 4",
+        "name": "Room 12",
+        "use": "living",
+        "polygon": [
+         [
+          10,
+          0
+         ],
+         [
+          15,
+          0
+         ],
+         [
+          15,
+          6
+         ],
+         [
+          10,
+          6
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       }
+      ],
+      "slabs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          15,
+          0
+         ],
+         [
+          15,
+          6
+         ],
+         [
+          0,
+          6
+         ]
+        ]
+       },
+       {
+        "level": "Level 2",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          15,
+          0
+         ],
+         [
+          15,
+          6
+         ],
+         [
+          0,
+          6
+         ]
+        ]
+       },
+       {
+        "level": "Level 3",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          15,
+          0
+         ],
+         [
+          15,
+          6
+         ],
+         [
+          0,
+          6
+         ]
+        ]
+       },
+       {
+        "level": "Level 4",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          15,
+          0
+         ],
+         [
+          15,
+          6
+         ],
+         [
+          0,
+          6
+         ]
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B10": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a five-storey residential block",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.0
+       },
+       {
+        "name": "Level 2",
+        "elevation": 3.0,
+        "height": 3.0
+       },
+       {
+        "name": "Level 3",
+        "elevation": 6.0,
+        "height": 3.0
+       },
+       {
+        "name": "Level 4",
+        "elevation": 9.0,
+        "height": 3.0
+       },
+       {
+        "name": "Level 5",
+        "elevation": 12.0,
+        "height": 3.0
+       }
+      ],
+      "rooms": [
+       {
+        "level": "Ground",
+        "name": "Room 1",
+        "use": "living",
+        "polygon": [
+         [
+          0.0,
+          0.0
+         ],
+         [
+          4.5,
+          0.0
+         ],
+         [
+          4.5,
+          4.5
+         ],
+         [
+          0.0,
+          4.5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 2",
+        "use": "living",
+        "polygon": [
+         [
+          4.5,
+          0.0
+         ],
+         [
+          9.0,
+          0.0
+         ],
+         [
+          9.0,
+          4.5
+         ],
+         [
+          4.5,
+          4.5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 3",
+        "use": "living",
+        "polygon": [
+         [
+          0.0,
+          4.5
+         ],
+         [
+          4.5,
+          4.5
+         ],
+         [
+          4.5,
+          9.0
+         ],
+         [
+          0.0,
+          9.0
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 4",
+        "use": "living",
+        "polygon": [
+         [
+          4.5,
+          4.5
+         ],
+         [
+          9.0,
+          4.5
+         ],
+         [
+          9.0,
+          9.0
+         ],
+         [
+          4.5,
+          9.0
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 2",
+        "name": "Room 5",
+        "use": "living",
+        "polygon": [
+         [
+          0.0,
+          0.0
+         ],
+         [
+          4.5,
+          0.0
+         ],
+         [
+          4.5,
+          4.5
+         ],
+         [
+          0.0,
+          4.5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 2",
+        "name": "Room 6",
+        "use": "living",
+        "polygon": [
+         [
+          4.5,
+          0.0
+         ],
+         [
+          9.0,
+          0.0
+         ],
+         [
+          9.0,
+          4.5
+         ],
+         [
+          4.5,
+          4.5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 2",
+        "name": "Room 7",
+        "use": "living",
+        "polygon": [
+         [
+          0.0,
+          4.5
+         ],
+         [
+          4.5,
+          4.5
+         ],
+         [
+          4.5,
+          9.0
+         ],
+         [
+          0.0,
+          9.0
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 2",
+        "name": "Room 8",
+        "use": "living",
+        "polygon": [
+         [
+          4.5,
+          4.5
+         ],
+         [
+          9.0,
+          4.5
+         ],
+         [
+          9.0,
+          9.0
+         ],
+         [
+          4.5,
+          9.0
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 3",
+        "name": "Room 9",
+        "use": "living",
+        "polygon": [
+         [
+          0.0,
+          0.0
+         ],
+         [
+          4.5,
+          0.0
+         ],
+         [
+          4.5,
+          4.5
+         ],
+         [
+          0.0,
+          4.5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 3",
+        "name": "Room 10",
+        "use": "living",
+        "polygon": [
+         [
+          4.5,
+          0.0
+         ],
+         [
+          9.0,
+          0.0
+         ],
+         [
+          9.0,
+          4.5
+         ],
+         [
+          4.5,
+          4.5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 3",
+        "name": "Room 11",
+        "use": "living",
+        "polygon": [
+         [
+          0.0,
+          4.5
+         ],
+         [
+          4.5,
+          4.5
+         ],
+         [
+          4.5,
+          9.0
+         ],
+         [
+          0.0,
+          9.0
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 3",
+        "name": "Room 12",
+        "use": "living",
+        "polygon": [
+         [
+          4.5,
+          4.5
+         ],
+         [
+          9.0,
+          4.5
+         ],
+         [
+          9.0,
+          9.0
+         ],
+         [
+          4.5,
+          9.0
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 4",
+        "name": "Room 13",
+        "use": "living",
+        "polygon": [
+         [
+          0.0,
+          0.0
+         ],
+         [
+          4.5,
+          0.0
+         ],
+         [
+          4.5,
+          4.5
+         ],
+         [
+          0.0,
+          4.5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 4",
+        "name": "Room 14",
+        "use": "living",
+        "polygon": [
+         [
+          4.5,
+          0.0
+         ],
+         [
+          9.0,
+          0.0
+         ],
+         [
+          9.0,
+          4.5
+         ],
+         [
+          4.5,
+          4.5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 4",
+        "name": "Room 15",
+        "use": "living",
+        "polygon": [
+         [
+          0.0,
+          4.5
+         ],
+         [
+          4.5,
+          4.5
+         ],
+         [
+          4.5,
+          9.0
+         ],
+         [
+          0.0,
+          9.0
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 4",
+        "name": "Room 16",
+        "use": "living",
+        "polygon": [
+         [
+          4.5,
+          4.5
+         ],
+         [
+          9.0,
+          4.5
+         ],
+         [
+          9.0,
+          9.0
+         ],
+         [
+          4.5,
+          9.0
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 5",
+        "name": "Room 17",
+        "use": "living",
+        "polygon": [
+         [
+          0.0,
+          0.0
+         ],
+         [
+          4.5,
+          0.0
+         ],
+         [
+          4.5,
+          4.5
+         ],
+         [
+          0.0,
+          4.5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 5",
+        "name": "Room 18",
+        "use": "living",
+        "polygon": [
+         [
+          4.5,
+          0.0
+         ],
+         [
+          9.0,
+          0.0
+         ],
+         [
+          9.0,
+          4.5
+         ],
+         [
+          4.5,
+          4.5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 5",
+        "name": "Room 19",
+        "use": "living",
+        "polygon": [
+         [
+          0.0,
+          4.5
+         ],
+         [
+          4.5,
+          4.5
+         ],
+         [
+          4.5,
+          9.0
+         ],
+         [
+          0.0,
+          9.0
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 5",
+        "name": "Room 20",
+        "use": "living",
+        "polygon": [
+         [
+          4.5,
+          4.5
+         ],
+         [
+          9.0,
+          4.5
+         ],
+         [
+          9.0,
+          9.0
+         ],
+         [
+          4.5,
+          9.0
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       }
+      ],
+      "slabs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          9.0,
+          0
+         ],
+         [
+          9.0,
+          9.0
+         ],
+         [
+          0,
+          9.0
+         ]
+        ]
+       },
+       {
+        "level": "Level 2",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          9.0,
+          0
+         ],
+         [
+          9.0,
+          9.0
+         ],
+         [
+          0,
+          9.0
+         ]
+        ]
+       },
+       {
+        "level": "Level 3",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          9.0,
+          0
+         ],
+         [
+          9.0,
+          9.0
+         ],
+         [
+          0,
+          9.0
+         ]
+        ]
+       },
+       {
+        "level": "Level 4",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          9.0,
+          0
+         ],
+         [
+          9.0,
+          9.0
+         ],
+         [
+          0,
+          9.0
+         ]
+        ]
+       },
+       {
+        "level": "Level 5",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          9.0,
+          0
+         ],
+         [
+          9.0,
+          9.0
+         ],
+         [
+          0,
+          9.0
+         ]
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Roof",
+      "roofs": [
+       {
+        "level": "Level 5",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          9.0,
+          0
+         ],
+         [
+          9.0,
+          9.0
+         ],
+         [
+          0,
+          9.0
+         ]
+        ],
+        "kind": "flat",
+        "slope": 2,
+        "overhang": 0.4,
+        "offset": 3.0
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B11": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a single-storey clinic",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.2
+       }
+      ],
+      "rooms": [
+       {
+        "level": "Ground",
+        "name": "Room 1",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          4,
+          0
+         ],
+         [
+          4,
+          4
+         ],
+         [
+          0,
+          4
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 2",
+        "use": "living",
+        "polygon": [
+         [
+          4,
+          0
+         ],
+         [
+          8,
+          0
+         ],
+         [
+          8,
+          4
+         ],
+         [
+          4,
+          4
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 3",
+        "use": "living",
+        "polygon": [
+         [
+          8,
+          0
+         ],
+         [
+          12,
+          0
+         ],
+         [
+          12,
+          4
+         ],
+         [
+          8,
+          4
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 4",
+        "use": "living",
+        "polygon": [
+         [
+          12,
+          0
+         ],
+         [
+          16,
+          0
+         ],
+         [
+          16,
+          4
+         ],
+         [
+          12,
+          4
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 5",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          4
+         ],
+         [
+          4,
+          4
+         ],
+         [
+          4,
+          8
+         ],
+         [
+          0,
+          8
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 6",
+        "use": "living",
+        "polygon": [
+         [
+          4,
+          4
+         ],
+         [
+          8,
+          4
+         ],
+         [
+          8,
+          8
+         ],
+         [
+          4,
+          8
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 7",
+        "use": "living",
+        "polygon": [
+         [
+          8,
+          4
+         ],
+         [
+          12,
+          4
+         ],
+         [
+          12,
+          8
+         ],
+         [
+          8,
+          8
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 8",
+        "use": "living",
+        "polygon": [
+         [
+          12,
+          4
+         ],
+         [
+          16,
+          4
+         ],
+         [
+          16,
+          8
+         ],
+         [
+          12,
+          8
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       }
+      ],
+      "slabs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          16,
+          0
+         ],
+         [
+          16,
+          8
+         ],
+         [
+          0,
+          8
+         ]
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B12": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a school wing",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.6
+       }
+      ],
+      "rooms": [
+       {
+        "level": "Ground",
+        "name": "Room 1",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          7,
+          0
+         ],
+         [
+          7,
+          8
+         ],
+         [
+          0,
+          8
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 2",
+        "use": "living",
+        "polygon": [
+         [
+          7,
+          0
+         ],
+         [
+          14,
+          0
+         ],
+         [
+          14,
+          8
+         ],
+         [
+          7,
+          8
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 3",
+        "use": "living",
+        "polygon": [
+         [
+          14,
+          0
+         ],
+         [
+          21,
+          0
+         ],
+         [
+          21,
+          8
+         ],
+         [
+          14,
+          8
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 4",
+        "use": "living",
+        "polygon": [
+         [
+          21,
+          0
+         ],
+         [
+          28,
+          0
+         ],
+         [
+          28,
+          8
+         ],
+         [
+          21,
+          8
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 5",
+        "use": "living",
+        "polygon": [
+         [
+          28,
+          0
+         ],
+         [
+          35,
+          0
+         ],
+         [
+          35,
+          8
+         ],
+         [
+          28,
+          8
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       }
+      ],
+      "slabs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          35,
+          0
+         ],
+         [
+          35,
+          8
+         ],
+         [
+          0,
+          8
+         ]
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B13": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a retail unit",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 4.0
+       }
+      ],
+      "rooms": [
+       {
+        "level": "Ground",
+        "name": "Room 1",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          12,
+          0
+         ],
+         [
+          12,
+          8
+         ],
+         [
+          0,
+          8
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       }
+      ],
+      "slabs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          12,
+          0
+         ],
+         [
+          12,
+          8
+         ],
+         [
+          0,
+          8
+         ]
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B14": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a storage hall",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 6.0
+       }
+      ],
+      "rooms": [
+       {
+        "level": "Ground",
+        "name": "Room 1",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          30,
+          0
+         ],
+         [
+          30,
+          20
+         ],
+         [
+          0,
+          20
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       }
+      ],
+      "slabs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          30,
+          0
+         ],
+         [
+          30,
+          20
+         ],
+         [
+          0,
+          20
+         ]
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Roof",
+      "roofs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          30,
+          0
+         ],
+         [
+          30,
+          20
+         ],
+         [
+          0,
+          20
+         ]
+        ],
+        "kind": "flat",
+        "slope": 2,
+        "overhang": 0.4,
+        "offset": 6.0
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B15": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a two-storey hotel wing",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.0
+       },
+       {
+        "name": "Level 2",
+        "elevation": 3.0,
+        "height": 3.0
+       }
+      ],
+      "rooms": [
+       {
+        "level": "Ground",
+        "name": "Room 1",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          4,
+          0
+         ],
+         [
+          4,
+          5
+         ],
+         [
+          0,
+          5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 2",
+        "use": "living",
+        "polygon": [
+         [
+          4,
+          0
+         ],
+         [
+          8,
+          0
+         ],
+         [
+          8,
+          5
+         ],
+         [
+          4,
+          5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 3",
+        "use": "living",
+        "polygon": [
+         [
+          8,
+          0
+         ],
+         [
+          12,
+          0
+         ],
+         [
+          12,
+          5
+         ],
+         [
+          8,
+          5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 4",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          5
+         ],
+         [
+          4,
+          5
+         ],
+         [
+          4,
+          10
+         ],
+         [
+          0,
+          10
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 5",
+        "use": "living",
+        "polygon": [
+         [
+          4,
+          5
+         ],
+         [
+          8,
+          5
+         ],
+         [
+          8,
+          10
+         ],
+         [
+          4,
+          10
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 6",
+        "use": "living",
+        "polygon": [
+         [
+          8,
+          5
+         ],
+         [
+          12,
+          5
+         ],
+         [
+          12,
+          10
+         ],
+         [
+          8,
+          10
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 2",
+        "name": "Room 7",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          4,
+          0
+         ],
+         [
+          4,
+          5
+         ],
+         [
+          0,
+          5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 2",
+        "name": "Room 8",
+        "use": "living",
+        "polygon": [
+         [
+          4,
+          0
+         ],
+         [
+          8,
+          0
+         ],
+         [
+          8,
+          5
+         ],
+         [
+          4,
+          5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 2",
+        "name": "Room 9",
+        "use": "living",
+        "polygon": [
+         [
+          8,
+          0
+         ],
+         [
+          12,
+          0
+         ],
+         [
+          12,
+          5
+         ],
+         [
+          8,
+          5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 2",
+        "name": "Room 10",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          5
+         ],
+         [
+          4,
+          5
+         ],
+         [
+          4,
+          10
+         ],
+         [
+          0,
+          10
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 2",
+        "name": "Room 11",
+        "use": "living",
+        "polygon": [
+         [
+          4,
+          5
+         ],
+         [
+          8,
+          5
+         ],
+         [
+          8,
+          10
+         ],
+         [
+          4,
+          10
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 2",
+        "name": "Room 12",
+        "use": "living",
+        "polygon": [
+         [
+          8,
+          5
+         ],
+         [
+          12,
+          5
+         ],
+         [
+          12,
+          10
+         ],
+         [
+          8,
+          10
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       }
+      ],
+      "slabs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          12,
+          0
+         ],
+         [
+          12,
+          10
+         ],
+         [
+          0,
+          10
+         ]
+        ]
+       },
+       {
+        "level": "Level 2",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          12,
+          0
+         ],
+         [
+          12,
+          10
+         ],
+         [
+          0,
+          10
+         ]
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B16": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a workshop",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 5.0
+       }
+      ],
+      "rooms": [
+       {
+        "level": "Ground",
+        "name": "Room 1",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          10,
+          0
+         ],
+         [
+          10,
+          8
+         ],
+         [
+          0,
+          8
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 2",
+        "use": "living",
+        "polygon": [
+         [
+          10,
+          0
+         ],
+         [
+          20,
+          0
+         ],
+         [
+          20,
+          8
+         ],
+         [
+          10,
+          8
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       }
+      ],
+      "slabs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          20,
+          0
+         ],
+         [
+          20,
+          8
+         ],
+         [
+          0,
+          8
+         ]
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Roof",
+      "roofs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          20,
+          0
+         ],
+         [
+          20,
+          8
+         ],
+         [
+          0,
+          8
+         ]
+        ],
+        "kind": "gable",
+        "slope": 30,
+        "overhang": 0.4,
+        "offset": 5.0
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B17": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a kindergarten",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.2
+       }
+      ],
+      "rooms": [
+       {
+        "level": "Ground",
+        "name": "Room 1",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          6,
+          0
+         ],
+         [
+          6,
+          5
+         ],
+         [
+          0,
+          5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 2",
+        "use": "living",
+        "polygon": [
+         [
+          6,
+          0
+         ],
+         [
+          12,
+          0
+         ],
+         [
+          12,
+          5
+         ],
+         [
+          6,
+          5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 3",
+        "use": "living",
+        "polygon": [
+         [
+          12,
+          0
+         ],
+         [
+          18,
+          0
+         ],
+         [
+          18,
+          5
+         ],
+         [
+          12,
+          5
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 4",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          5
+         ],
+         [
+          6,
+          5
+         ],
+         [
+          6,
+          10
+         ],
+         [
+          0,
+          10
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 5",
+        "use": "living",
+        "polygon": [
+         [
+          6,
+          5
+         ],
+         [
+          12,
+          5
+         ],
+         [
+          12,
+          10
+         ],
+         [
+          6,
+          10
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 6",
+        "use": "living",
+        "polygon": [
+         [
+          12,
+          5
+         ],
+         [
+          18,
+          5
+         ],
+         [
+          18,
+          10
+         ],
+         [
+          12,
+          10
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       }
+      ],
+      "slabs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          18,
+          0
+         ],
+         [
+          18,
+          10
+         ],
+         [
+          0,
+          10
+         ]
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Roof",
+      "roofs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          18,
+          0
+         ],
+         [
+          18,
+          10
+         ],
+         [
+          0,
+          10
+         ]
+        ],
+        "kind": "hip",
+        "slope": 30,
+        "overhang": 0.4,
+        "offset": 3.2
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B18": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a library",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 4.0
+       },
+       {
+        "name": "Level 2",
+        "elevation": 4.0,
+        "height": 4.0
+       }
+      ],
+      "rooms": [
+       {
+        "level": "Ground",
+        "name": "Room 1",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          15,
+          0
+         ],
+         [
+          15,
+          10
+         ],
+         [
+          0,
+          10
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 2",
+        "use": "living",
+        "polygon": [
+         [
+          15,
+          0
+         ],
+         [
+          30,
+          0
+         ],
+         [
+          30,
+          10
+         ],
+         [
+          15,
+          10
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 2",
+        "name": "Room 3",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          15,
+          0
+         ],
+         [
+          15,
+          10
+         ],
+         [
+          0,
+          10
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 2",
+        "name": "Room 4",
+        "use": "living",
+        "polygon": [
+         [
+          15,
+          0
+         ],
+         [
+          30,
+          0
+         ],
+         [
+          30,
+          10
+         ],
+         [
+          15,
+          10
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       }
+      ],
+      "slabs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          30,
+          0
+         ],
+         [
+          30,
+          10
+         ],
+         [
+          0,
+          10
+         ]
+        ]
+       },
+       {
+        "level": "Level 2",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          30,
+          0
+         ],
+         [
+          30,
+          10
+         ],
+         [
+          0,
+          10
+         ]
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B19": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a restaurant",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.6
+       }
+      ],
+      "rooms": [
+       {
+        "level": "Ground",
+        "name": "Room 1",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          9,
+          0
+         ],
+         [
+          9,
+          7
+         ],
+         [
+          0,
+          7
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Room 2",
+        "use": "living",
+        "polygon": [
+         [
+          9,
+          0
+         ],
+         [
+          18,
+          0
+         ],
+         [
+          18,
+          7
+         ],
+         [
+          9,
+          7
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       }
+      ],
+      "slabs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          18,
+          0
+         ],
+         [
+          18,
+          7
+         ],
+         [
+          0,
+          7
+         ]
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Roof",
+      "roofs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          18,
+          0
+         ],
+         [
+          18,
+          7
+         ],
+         [
+          0,
+          7
+         ]
+        ],
+        "kind": "flat",
+        "slope": 2,
+        "overhang": 0.4,
+        "offset": 3.6
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B20": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "L house",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0,
+        "height": 3.0
+       }
+      ],
+      "rooms": [
+       {
+        "level": "Ground",
+        "name": "Hall",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          10,
+          0
+         ],
+         [
+          10,
+          4
+         ],
+         [
+          0,
+          4
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Ground",
+        "name": "Wing",
+        "use": "bedroom",
+        "polygon": [
+         [
+          0,
+          4
+         ],
+         [
+          4,
+          4
+         ],
+         [
+          4,
+          10
+         ],
+         [
+          0,
+          10
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       }
+      ],
+      "slabs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          10,
+          0
+         ],
+         [
+          10,
+          4
+         ],
+         [
+          0,
+          4
+         ]
+        ]
+       },
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          4
+         ],
+         [
+          4,
+          4
+         ],
+         [
+          4,
+          10
+         ],
+         [
+          0,
+          10
+         ]
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "S01": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Frame",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.5
+       },
+       {
+        "name": "Level 2",
+        "elevation": 3.5,
+        "height": 3.5
+       }
+      ],
+      "grids": [
+       {
+        "name": "A",
+        "a": [
+         0,
+         -1
+        ],
+        "b": [
+         0,
+         13
+        ]
+       },
+       {
+        "name": "B",
+        "a": [
+         6,
+         -1
+        ],
+        "b": [
+         6,
+         13
+        ]
+       },
+       {
+        "name": "C",
+        "a": [
+         12,
+         -1
+        ],
+        "b": [
+         12,
+         13
+        ]
+       }
+      ],
+      "structure": {
+       "columns": [
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          6
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          12
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          6,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          6,
+          6
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          6,
+          12
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          12,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          12,
+          6
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          12,
+          12
+         ],
+         "top_level": "Level 2"
+        }
+       ],
+       "beams": [
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          0
+         ],
+         "b": [
+          6,
+          0
+         ],
+         "z": 3.5
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          6,
+          0
+         ],
+         "b": [
+          12,
+          0
+         ],
+         "z": 3.5
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          6
+         ],
+         "b": [
+          6,
+          6
+         ],
+         "z": 3.5
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          6,
+          6
+         ],
+         "b": [
+          12,
+          6
+         ],
+         "z": 3.5
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          12
+         ],
+         "b": [
+          6,
+          12
+         ],
+         "z": 3.5
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          6,
+          12
+         ],
+         "b": [
+          12,
+          12
+         ],
+         "z": 3.5
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "usage": null
+  },
+  "S02": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Frame",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0,
+        "height": 4
+       },
+       {
+        "name": "Level 2",
+        "elevation": 4,
+        "height": 4
+       }
+      ],
+      "grids": [
+       {
+        "name": "A",
+        "a": [
+         0,
+         -1
+        ],
+        "b": [
+         0,
+         13
+        ]
+       },
+       {
+        "name": "B",
+        "a": [
+         5,
+         -1
+        ],
+        "b": [
+         5,
+         13
+        ]
+       },
+       {
+        "name": "C",
+        "a": [
+         10,
+         -1
+        ],
+        "b": [
+         10,
+         13
+        ]
+       },
+       {
+        "name": "D",
+        "a": [
+         15,
+         -1
+        ],
+        "b": [
+         15,
+         13
+        ]
+       }
+      ],
+      "structure": {
+       "columns": [
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          6
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          12
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          5,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          5,
+          6
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          5,
+          12
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          10,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          10,
+          6
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          10,
+          12
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          15,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          15,
+          6
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          15,
+          12
+         ],
+         "top_level": "Level 2"
+        }
+       ],
+       "beams": [
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          0
+         ],
+         "b": [
+          5,
+          0
+         ],
+         "z": 4
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          5,
+          0
+         ],
+         "b": [
+          10,
+          0
+         ],
+         "z": 4
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          10,
+          0
+         ],
+         "b": [
+          15,
+          0
+         ],
+         "z": 4
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          6
+         ],
+         "b": [
+          5,
+          6
+         ],
+         "z": 4
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          5,
+          6
+         ],
+         "b": [
+          10,
+          6
+         ],
+         "z": 4
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          10,
+          6
+         ],
+         "b": [
+          15,
+          6
+         ],
+         "z": 4
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          12
+         ],
+         "b": [
+          5,
+          12
+         ],
+         "z": 4
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          5,
+          12
+         ],
+         "b": [
+          10,
+          12
+         ],
+         "z": 4
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          10,
+          12
+         ],
+         "b": [
+          15,
+          12
+         ],
+         "z": 4
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          0
+         ],
+         "b": [
+          0,
+          6
+         ],
+         "z": 4
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          6
+         ],
+         "b": [
+          0,
+          12
+         ],
+         "z": 4
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          5,
+          0
+         ],
+         "b": [
+          5,
+          6
+         ],
+         "z": 4
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          5,
+          6
+         ],
+         "b": [
+          5,
+          12
+         ],
+         "z": 4
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          10,
+          0
+         ],
+         "b": [
+          10,
+          6
+         ],
+         "z": 4
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          10,
+          6
+         ],
+         "b": [
+          10,
+          12
+         ],
+         "z": 4
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          15,
+          0
+         ],
+         "b": [
+          15,
+          6
+         ],
+         "z": 4
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          15,
+          6
+         ],
+         "b": [
+          15,
+          12
+         ],
+         "z": 4
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "usage": null
+  },
+  "S03": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Frame",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0,
+        "height": 3
+       },
+       {
+        "name": "Level 2",
+        "elevation": 3,
+        "height": 3
+       }
+      ],
+      "grids": [
+       {
+        "name": "A",
+        "a": [
+         0,
+         -1
+        ],
+        "b": [
+         0,
+         1
+        ]
+       },
+       {
+        "name": "B",
+        "a": [
+         7,
+         -1
+        ],
+        "b": [
+         7,
+         1
+        ]
+       },
+       {
+        "name": "C",
+        "a": [
+         14,
+         -1
+        ],
+        "b": [
+         14,
+         1
+        ]
+       },
+       {
+        "name": "D",
+        "a": [
+         21,
+         -1
+        ],
+        "b": [
+         21,
+         1
+        ]
+       },
+       {
+        "name": "E",
+        "a": [
+         28,
+         -1
+        ],
+        "b": [
+         28,
+         1
+        ]
+       }
+      ],
+      "structure": {
+       "columns": [
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          7,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          14,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          21,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          28,
+          0
+         ],
+         "top_level": "Level 2"
+        }
+       ],
+       "beams": [
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          0
+         ],
+         "b": [
+          7,
+          0
+         ],
+         "z": 3
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          7,
+          0
+         ],
+         "b": [
+          14,
+          0
+         ],
+         "z": 3
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          14,
+          0
+         ],
+         "b": [
+          21,
+          0
+         ],
+         "z": 3
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          21,
+          0
+         ],
+         "b": [
+          28,
+          0
+         ],
+         "z": 3
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "usage": null
+  },
+  "S04": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Frame",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0,
+        "height": 5
+       },
+       {
+        "name": "Level 2",
+        "elevation": 5,
+        "height": 5
+       }
+      ],
+      "grids": [
+       {
+        "name": "A",
+        "a": [
+         0,
+         -1
+        ],
+        "b": [
+         0,
+         13
+        ]
+       },
+       {
+        "name": "B",
+        "a": [
+         8,
+         -1
+        ],
+        "b": [
+         8,
+         13
+        ]
+       }
+      ],
+      "structure": {
+       "columns": [
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          6
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          12
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          8,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          8,
+          6
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          8,
+          12
+         ],
+         "top_level": "Level 2"
+        }
+       ],
+       "beams": [
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          0
+         ],
+         "b": [
+          8,
+          0
+         ],
+         "z": 5
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          6
+         ],
+         "b": [
+          8,
+          6
+         ],
+         "z": 5
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          12
+         ],
+         "b": [
+          8,
+          12
+         ],
+         "z": 5
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "usage": null
+  },
+  "S05": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Frame",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.2
+       },
+       {
+        "name": "Level 2",
+        "elevation": 3.2,
+        "height": 3.2
+       },
+       {
+        "name": "Level 3",
+        "elevation": 6.4,
+        "height": 3.2
+       }
+      ],
+      "grids": [
+       {
+        "name": "A",
+        "a": [
+         0,
+         -1
+        ],
+        "b": [
+         0,
+         7
+        ]
+       },
+       {
+        "name": "B",
+        "a": [
+         6,
+         -1
+        ],
+        "b": [
+         6,
+         7
+        ]
+       },
+       {
+        "name": "C",
+        "a": [
+         12,
+         -1
+        ],
+        "b": [
+         12,
+         7
+        ]
+       }
+      ],
+      "structure": {
+       "columns": [
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          6
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          6,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          6,
+          6
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          12,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          12,
+          6
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Level 2",
+         "at": [
+          0,
+          0
+         ],
+         "top_level": "Level 3"
+        },
+        {
+         "level": "Level 2",
+         "at": [
+          0,
+          6
+         ],
+         "top_level": "Level 3"
+        },
+        {
+         "level": "Level 2",
+         "at": [
+          6,
+          0
+         ],
+         "top_level": "Level 3"
+        },
+        {
+         "level": "Level 2",
+         "at": [
+          6,
+          6
+         ],
+         "top_level": "Level 3"
+        },
+        {
+         "level": "Level 2",
+         "at": [
+          12,
+          0
+         ],
+         "top_level": "Level 3"
+        },
+        {
+         "level": "Level 2",
+         "at": [
+          12,
+          6
+         ],
+         "top_level": "Level 3"
+        }
+       ],
+       "beams": [
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          0
+         ],
+         "b": [
+          6,
+          0
+         ],
+         "z": 3.2
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          6,
+          0
+         ],
+         "b": [
+          12,
+          0
+         ],
+         "z": 3.2
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          6
+         ],
+         "b": [
+          6,
+          6
+         ],
+         "z": 3.2
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          6,
+          6
+         ],
+         "b": [
+          12,
+          6
+         ],
+         "z": 3.2
+        },
+        {
+         "level": "Level 3",
+         "a": [
+          0,
+          0
+         ],
+         "b": [
+          6,
+          0
+         ],
+         "z": 6.4
+        },
+        {
+         "level": "Level 3",
+         "a": [
+          6,
+          0
+         ],
+         "b": [
+          12,
+          0
+         ],
+         "z": 6.4
+        },
+        {
+         "level": "Level 3",
+         "a": [
+          0,
+          6
+         ],
+         "b": [
+          6,
+          6
+         ],
+         "z": 6.4
+        },
+        {
+         "level": "Level 3",
+         "a": [
+          6,
+          6
+         ],
+         "b": [
+          12,
+          6
+         ],
+         "z": 6.4
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "usage": null
+  },
+  "S06": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Frame",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0,
+        "height": 4
+       },
+       {
+        "name": "Level 2",
+        "elevation": 4,
+        "height": 4
+       }
+      ],
+      "grids": [
+       {
+        "name": "A",
+        "a": [
+         0,
+         -1
+        ],
+        "b": [
+         0,
+         11
+        ]
+       },
+       {
+        "name": "B",
+        "a": [
+         8,
+         -1
+        ],
+        "b": [
+         8,
+         11
+        ]
+       },
+       {
+        "name": "C",
+        "a": [
+         16,
+         -1
+        ],
+        "b": [
+         16,
+         11
+        ]
+       }
+      ],
+      "structure": {
+       "columns": [
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          10
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          8,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          8,
+          10
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          16,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          16,
+          10
+         ],
+         "top_level": "Level 2"
+        }
+       ],
+       "beams": [
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          0
+         ],
+         "b": [
+          8,
+          0
+         ],
+         "z": 4
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          8,
+          0
+         ],
+         "b": [
+          16,
+          0
+         ],
+         "z": 4
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          10
+         ],
+         "b": [
+          8,
+          10
+         ],
+         "z": 4
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          8,
+          10
+         ],
+         "b": [
+          16,
+          10
+         ],
+         "z": 4
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          0
+         ],
+         "b": [
+          0,
+          10
+         ],
+         "z": 4
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          8,
+          0
+         ],
+         "b": [
+          8,
+          10
+         ],
+         "z": 4
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          16,
+          0
+         ],
+         "b": [
+          16,
+          10
+         ],
+         "z": 4
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "usage": null
+  },
+  "S07": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Frame",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0,
+        "height": 3
+       },
+       {
+        "name": "Level 2",
+        "elevation": 3,
+        "height": 3
+       }
+      ],
+      "grids": [
+       {
+        "name": "A",
+        "a": [
+         0,
+         -1
+        ],
+        "b": [
+         0,
+         17
+        ]
+       },
+       {
+        "name": "B",
+        "a": [
+         8,
+         -1
+        ],
+        "b": [
+         8,
+         17
+        ]
+       },
+       {
+        "name": "C",
+        "a": [
+         16,
+         -1
+        ],
+        "b": [
+         16,
+         17
+        ]
+       },
+       {
+        "name": "D",
+        "a": [
+         24,
+         -1
+        ],
+        "b": [
+         24,
+         17
+        ]
+       }
+      ],
+      "structure": {
+       "columns": [
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          8
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          16
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          8,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          8,
+          8
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          8,
+          16
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          16,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          16,
+          8
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          16,
+          16
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          24,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          24,
+          8
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          24,
+          16
+         ],
+         "top_level": "Level 2"
+        }
+       ],
+       "beams": [
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          0
+         ],
+         "b": [
+          8,
+          0
+         ],
+         "z": 3
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          8,
+          0
+         ],
+         "b": [
+          16,
+          0
+         ],
+         "z": 3
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          16,
+          0
+         ],
+         "b": [
+          24,
+          0
+         ],
+         "z": 3
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          8
+         ],
+         "b": [
+          8,
+          8
+         ],
+         "z": 3
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          8,
+          8
+         ],
+         "b": [
+          16,
+          8
+         ],
+         "z": 3
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          16,
+          8
+         ],
+         "b": [
+          24,
+          8
+         ],
+         "z": 3
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          16
+         ],
+         "b": [
+          8,
+          16
+         ],
+         "z": 3
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          8,
+          16
+         ],
+         "b": [
+          16,
+          16
+         ],
+         "z": 3
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          16,
+          16
+         ],
+         "b": [
+          24,
+          16
+         ],
+         "z": 3
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          0
+         ],
+         "b": [
+          0,
+          8
+         ],
+         "z": 3
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          8
+         ],
+         "b": [
+          0,
+          16
+         ],
+         "z": 3
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          8,
+          0
+         ],
+         "b": [
+          8,
+          8
+         ],
+         "z": 3
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          8,
+          8
+         ],
+         "b": [
+          8,
+          16
+         ],
+         "z": 3
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          16,
+          0
+         ],
+         "b": [
+          16,
+          8
+         ],
+         "z": 3
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          16,
+          8
+         ],
+         "b": [
+          16,
+          16
+         ],
+         "z": 3
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          24,
+          0
+         ],
+         "b": [
+          24,
+          8
+         ],
+         "z": 3
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          24,
+          8
+         ],
+         "b": [
+          24,
+          16
+         ],
+         "z": 3
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "usage": null
+  },
+  "S08": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Frame",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.6
+       },
+       {
+        "name": "Level 2",
+        "elevation": 3.6,
+        "height": 3.6
+       },
+       {
+        "name": "Level 3",
+        "elevation": 7.2,
+        "height": 3.6
+       },
+       {
+        "name": "Level 4",
+        "elevation": 10.8,
+        "height": 3.6
+       }
+      ],
+      "grids": [
+       {
+        "name": "A",
+        "a": [
+         0,
+         -1
+        ],
+        "b": [
+         0,
+         7
+        ]
+       },
+       {
+        "name": "B",
+        "a": [
+         6,
+         -1
+        ],
+        "b": [
+         6,
+         7
+        ]
+       }
+      ],
+      "structure": {
+       "columns": [
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          6
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          6,
+          0
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Ground",
+         "at": [
+          6,
+          6
+         ],
+         "top_level": "Level 2"
+        },
+        {
+         "level": "Level 2",
+         "at": [
+          0,
+          0
+         ],
+         "top_level": "Level 3"
+        },
+        {
+         "level": "Level 2",
+         "at": [
+          0,
+          6
+         ],
+         "top_level": "Level 3"
+        },
+        {
+         "level": "Level 2",
+         "at": [
+          6,
+          0
+         ],
+         "top_level": "Level 3"
+        },
+        {
+         "level": "Level 2",
+         "at": [
+          6,
+          6
+         ],
+         "top_level": "Level 3"
+        },
+        {
+         "level": "Level 3",
+         "at": [
+          0,
+          0
+         ],
+         "top_level": "Level 4"
+        },
+        {
+         "level": "Level 3",
+         "at": [
+          0,
+          6
+         ],
+         "top_level": "Level 4"
+        },
+        {
+         "level": "Level 3",
+         "at": [
+          6,
+          0
+         ],
+         "top_level": "Level 4"
+        },
+        {
+         "level": "Level 3",
+         "at": [
+          6,
+          6
+         ],
+         "top_level": "Level 4"
+        }
+       ],
+       "beams": [
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          0
+         ],
+         "b": [
+          6,
+          0
+         ],
+         "z": 3.6
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          6
+         ],
+         "b": [
+          6,
+          6
+         ],
+         "z": 3.6
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          0,
+          0
+         ],
+         "b": [
+          0,
+          6
+         ],
+         "z": 3.6
+        },
+        {
+         "level": "Level 2",
+         "a": [
+          6,
+          0
+         ],
+         "b": [
+          6,
+          6
+         ],
+         "z": 3.6
+        },
+        {
+         "level": "Level 3",
+         "a": [
+          0,
+          0
+         ],
+         "b": [
+          6,
+          0
+         ],
+         "z": 7.2
+        },
+        {
+         "level": "Level 3",
+         "a": [
+          0,
+          6
+         ],
+         "b": [
+          6,
+          6
+         ],
+         "z": 7.2
+        },
+        {
+         "level": "Level 3",
+         "a": [
+          0,
+          0
+         ],
+         "b": [
+          0,
+          6
+         ],
+         "z": 7.2
+        },
+        {
+         "level": "Level 3",
+         "a": [
+          6,
+          0
+         ],
+         "b": [
+          6,
+          6
+         ],
+         "z": 7.2
+        },
+        {
+         "level": "Level 4",
+         "a": [
+          0,
+          0
+         ],
+         "b": [
+          6,
+          0
+         ],
+         "z": 10.8
+        },
+        {
+         "level": "Level 4",
+         "a": [
+          0,
+          6
+         ],
+         "b": [
+          6,
+          6
+         ],
+         "z": 10.8
+        },
+        {
+         "level": "Level 4",
+         "a": [
+          0,
+          0
+         ],
+         "b": [
+          0,
+          6
+         ],
+         "z": 10.8
+        },
+        {
+         "level": "Level 4",
+         "a": [
+          6,
+          0
+         ],
+         "b": [
+          6,
+          6
+         ],
+         "z": 10.8
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "usage": null
+  },
+  "F01": {
+   "calls": [
+    {
+     "tool": "define_family",
+     "args": {
+      "title": "SimpleTable",
+      "family": {
+       "name": "SimpleTable",
+       "category": "generic",
+       "host": "none",
+       "params": [
+        {
+         "name": "L",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 1600,
+         "min": 800,
+         "max": 3000
+        },
+        {
+         "name": "D",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 800,
+         "min": 500,
+         "max": 1200
+        },
+        {
+         "name": "H",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 750,
+         "min": 600,
+         "max": 900
+        },
+        {
+         "name": "T",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 40,
+         "min": 20,
+         "max": 80
+        },
+        {
+         "name": "Leg",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 60,
+         "min": 40,
+         "max": 100
+        }
+       ],
+       "forms": [
+        {
+         "name": "Top",
+         "extrude": {
+          "rect": [
+           "0",
+           "0",
+           "L",
+           "D"
+          ]
+         },
+         "z": [
+          "H - T",
+          "H"
+         ]
+        },
+        {
+         "name": "Leg1",
+         "extrude": {
+          "rect": [
+           "0",
+           "0",
+           "Leg",
+           "Leg"
+          ]
+         },
+         "z": [
+          "0",
+          "H - T"
+         ]
+        },
+        {
+         "name": "Leg2",
+         "extrude": {
+          "rect": [
+           "L - Leg",
+           "0",
+           "L",
+           "Leg"
+          ]
+         },
+         "z": [
+          "0",
+          "H - T"
+         ]
+        },
+        {
+         "name": "Leg3",
+         "extrude": {
+          "rect": [
+           "0",
+           "D - Leg",
+           "Leg",
+           "D"
+          ]
+         },
+         "z": [
+          "0",
+          "H - T"
+         ]
+        },
+        {
+         "name": "Leg4",
+         "extrude": {
+          "rect": [
+           "L - Leg",
+           "D - Leg",
+           "L",
+           "D"
+          ]
+         },
+         "z": [
+          "0",
+          "H - T"
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "tool": "create_type",
+     "args": {
+      "title": "Type",
+      "cat": "comp",
+      "name": "Std",
+      "fields": {
+       "family": "SimpleTable"
+      }
+     }
+    },
+    {
+     "tool": "create_elements",
+     "args": {
+      "title": "Place",
+      "cat": "comp",
+      "items": [
+       {
+        "type": "comp_type:n1",
+        "at": [
+         0.0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "comp_type:n1",
+        "at": [
+         3.0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "comp_type:n1",
+        "at": [
+         6.0,
+         0,
+         0
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "F02": {
+   "calls": [
+    {
+     "tool": "define_family",
+     "args": {
+      "title": "ParkBench",
+      "family": {
+       "name": "ParkBench",
+       "category": "generic",
+       "host": "none",
+       "params": [
+        {
+         "name": "L",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 1800,
+         "min": 1000,
+         "max": 3000
+        },
+        {
+         "name": "D",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 450,
+         "min": 350,
+         "max": 600
+        },
+        {
+         "name": "SeatH",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 450,
+         "min": 400,
+         "max": 500
+        },
+        {
+         "name": "TopH",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 850,
+         "min": 700,
+         "max": 1000
+        }
+       ],
+       "forms": [
+        {
+         "name": "Seat",
+         "extrude": {
+          "rect": [
+           "0",
+           "0",
+           "L",
+           "D"
+          ]
+         },
+         "z": [
+          "SeatH - 40mm",
+          "SeatH"
+         ]
+        },
+        {
+         "name": "Back",
+         "extrude": {
+          "rect": [
+           "0",
+           "0",
+           "L",
+           "60mm"
+          ]
+         },
+         "z": [
+          "SeatH",
+          "TopH"
+         ]
+        },
+        {
+         "name": "SupA",
+         "extrude": {
+          "rect": [
+           "100mm",
+           "0",
+           "160mm",
+           "D"
+          ]
+         },
+         "z": [
+          "0",
+          "SeatH - 40mm"
+         ]
+        },
+        {
+         "name": "SupB",
+         "extrude": {
+          "rect": [
+           "L - 160mm",
+           "0",
+           "L - 100mm",
+           "D"
+          ]
+         },
+         "z": [
+          "0",
+          "SeatH - 40mm"
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "tool": "create_type",
+     "args": {
+      "title": "Type",
+      "cat": "comp",
+      "name": "Std",
+      "fields": {
+       "family": "ParkBench"
+      }
+     }
+    },
+    {
+     "tool": "create_elements",
+     "args": {
+      "title": "Place",
+      "cat": "comp",
+      "items": [
+       {
+        "type": "comp_type:n1",
+        "at": [
+         0.0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "comp_type:n1",
+        "at": [
+         3.0,
+         0,
+         0
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "F03": {
+   "calls": [
+    {
+     "tool": "define_family",
+     "args": {
+      "title": "Bollard",
+      "family": {
+       "name": "Bollard",
+       "category": "generic",
+       "host": "none",
+       "params": [
+        {
+         "name": "Dia",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 200,
+         "min": 100,
+         "max": 400
+        },
+        {
+         "name": "H",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 900,
+         "min": 600,
+         "max": 1200
+        },
+        {
+         "name": "Base",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 260,
+         "min": 200,
+         "max": 500
+        }
+       ],
+       "forms": [
+        {
+         "name": "Post",
+         "extrude": {
+          "circle": [
+           "0",
+           "0",
+           "Dia / 2"
+          ]
+         },
+         "z": [
+          "50mm",
+          "H"
+         ]
+        },
+        {
+         "name": "Plate",
+         "extrude": {
+          "circle": [
+           "0",
+           "0",
+           "Base / 2"
+          ]
+         },
+         "z": [
+          "0",
+          "50mm"
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "tool": "create_type",
+     "args": {
+      "title": "Type",
+      "cat": "comp",
+      "name": "Std",
+      "fields": {
+       "family": "Bollard"
+      }
+     }
+    },
+    {
+     "tool": "create_elements",
+     "args": {
+      "title": "Place",
+      "cat": "comp",
+      "items": [
+       {
+        "type": "comp_type:n1",
+        "at": [
+         0.0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "comp_type:n1",
+        "at": [
+         3.0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "comp_type:n1",
+        "at": [
+         6.0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "comp_type:n1",
+        "at": [
+         9.0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "comp_type:n1",
+        "at": [
+         12.0,
+         0,
+         0
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "F04": {
+   "calls": [
+    {
+     "tool": "define_family",
+     "args": {
+      "title": "Planter",
+      "family": {
+       "name": "Planter",
+       "category": "generic",
+       "host": "none",
+       "params": [
+        {
+         "name": "L",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 1200,
+         "min": 600,
+         "max": 3000
+        },
+        {
+         "name": "D",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 500,
+         "min": 300,
+         "max": 900
+        },
+        {
+         "name": "H",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 600,
+         "min": 300,
+         "max": 900
+        },
+        {
+         "name": "Wall",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 80,
+         "min": 40,
+         "max": 150
+        }
+       ],
+       "forms": [
+        {
+         "name": "Shell",
+         "extrude": {
+          "rect": [
+           "0",
+           "0",
+           "L",
+           "D"
+          ]
+         },
+         "z": [
+          "0",
+          "H"
+         ]
+        },
+        {
+         "name": "Cavity",
+         "extrude": {
+          "rect": [
+           "Wall",
+           "Wall",
+           "L - Wall",
+           "D - Wall"
+          ]
+         },
+         "z": [
+          "Wall",
+          "H"
+         ],
+         "void": true
+        }
+       ]
+      }
+     }
+    },
+    {
+     "tool": "create_type",
+     "args": {
+      "title": "Type",
+      "cat": "comp",
+      "name": "Std",
+      "fields": {
+       "family": "Planter"
+      }
+     }
+    },
+    {
+     "tool": "create_elements",
+     "args": {
+      "title": "Place",
+      "cat": "comp",
+      "items": [
+       {
+        "type": "comp_type:n1",
+        "at": [
+         0.0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "comp_type:n1",
+        "at": [
+         3.0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "comp_type:n1",
+        "at": [
+         6.0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "comp_type:n1",
+        "at": [
+         9.0,
+         0,
+         0
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "F05": {
+   "calls": [
+    {
+     "tool": "define_family",
+     "args": {
+      "title": "Shelf",
+      "family": {
+       "name": "Shelf",
+       "category": "generic",
+       "host": "none",
+       "params": [
+        {
+         "name": "W",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 900,
+         "min": 400,
+         "max": 1500
+        },
+        {
+         "name": "D",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 300,
+         "min": 200,
+         "max": 500
+        },
+        {
+         "name": "H",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 1800,
+         "min": 900,
+         "max": 2400
+        },
+        {
+         "name": "T",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 25,
+         "min": 15,
+         "max": 40
+        }
+       ],
+       "forms": [
+        {
+         "name": "SideL",
+         "extrude": {
+          "rect": [
+           "0",
+           "0",
+           "T",
+           "D"
+          ]
+         },
+         "z": [
+          "0",
+          "H"
+         ]
+        },
+        {
+         "name": "SideR",
+         "extrude": {
+          "rect": [
+           "W - T",
+           "0",
+           "W",
+           "D"
+          ]
+         },
+         "z": [
+          "0",
+          "H"
+         ]
+        },
+        {
+         "name": "S1",
+         "extrude": {
+          "rect": [
+           "T",
+           "0",
+           "W - T",
+           "D"
+          ]
+         },
+         "z": [
+          "0",
+          "T"
+         ]
+        },
+        {
+         "name": "S2",
+         "extrude": {
+          "rect": [
+           "T",
+           "0",
+           "W - T",
+           "D"
+          ]
+         },
+         "z": [
+          "H / 2",
+          "H / 2 + T"
+         ]
+        },
+        {
+         "name": "S3",
+         "extrude": {
+          "rect": [
+           "T",
+           "0",
+           "W - T",
+           "D"
+          ]
+         },
+         "z": [
+          "H - T",
+          "H"
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "tool": "create_type",
+     "args": {
+      "title": "Type",
+      "cat": "comp",
+      "name": "Std",
+      "fields": {
+       "family": "Shelf"
+      }
+     }
+    },
+    {
+     "tool": "create_elements",
+     "args": {
+      "title": "Place",
+      "cat": "comp",
+      "items": [
+       {
+        "type": "comp_type:n1",
+        "at": [
+         0.0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "comp_type:n1",
+        "at": [
+         3.0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "comp_type:n1",
+        "at": [
+         6.0,
+         0,
+         0
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "F06": {
+   "calls": [
+    {
+     "tool": "define_family",
+     "args": {
+      "title": "Pedestal",
+      "family": {
+       "name": "Pedestal",
+       "category": "generic",
+       "host": "none",
+       "params": [
+        {
+         "name": "Base",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 600,
+         "min": 400,
+         "max": 900
+        },
+        {
+         "name": "Shaft",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 400,
+         "min": 200,
+         "max": 700
+        },
+        {
+         "name": "H",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 1100,
+         "min": 800,
+         "max": 1500
+        }
+       ],
+       "forms": [
+        {
+         "name": "Base",
+         "extrude": {
+          "rect": [
+           "0",
+           "0",
+           "Base",
+           "Base"
+          ]
+         },
+         "z": [
+          "0",
+          "150mm"
+         ]
+        },
+        {
+         "name": "Shaft",
+         "extrude": {
+          "rect": [
+           "(Base - Shaft) / 2",
+           "(Base - Shaft) / 2",
+           "(Base + Shaft) / 2",
+           "(Base + Shaft) / 2"
+          ]
+         },
+         "z": [
+          "150mm",
+          "H - 100mm"
+         ]
+        },
+        {
+         "name": "Cap",
+         "extrude": {
+          "rect": [
+           "(Base - 500mm) / 2",
+           "(Base - 500mm) / 2",
+           "(Base + 500mm) / 2",
+           "(Base + 500mm) / 2"
+          ]
+         },
+         "z": [
+          "H - 100mm",
+          "H"
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "tool": "create_type",
+     "args": {
+      "title": "Type",
+      "cat": "comp",
+      "name": "Std",
+      "fields": {
+       "family": "Pedestal"
+      }
+     }
+    },
+    {
+     "tool": "create_elements",
+     "args": {
+      "title": "Place",
+      "cat": "comp",
+      "items": [
+       {
+        "type": "comp_type:n1",
+        "at": [
+         0.0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "comp_type:n1",
+        "at": [
+         3.0,
+         0,
+         0
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "F07": {
+   "calls": [
+    {
+     "tool": "define_family",
+     "args": {
+      "title": "Kiosk",
+      "family": {
+       "name": "Kiosk",
+       "category": "generic",
+       "host": "none",
+       "params": [
+        {
+         "name": "L",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 2400,
+         "min": 1500,
+         "max": 4000
+        },
+        {
+         "name": "D",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 2000,
+         "min": 1500,
+         "max": 3000
+        },
+        {
+         "name": "H",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 2500,
+         "min": 2200,
+         "max": 3000
+        },
+        {
+         "name": "Wall",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 100,
+         "min": 60,
+         "max": 200
+        },
+        {
+         "name": "Over",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 300,
+         "min": 0,
+         "max": 600
+        }
+       ],
+       "forms": [
+        {
+         "name": "Shell",
+         "extrude": {
+          "rect": [
+           "0",
+           "0",
+           "L",
+           "D"
+          ]
+         },
+         "z": [
+          "0",
+          "H"
+         ]
+        },
+        {
+         "name": "Cavity",
+         "extrude": {
+          "rect": [
+           "Wall",
+           "Wall",
+           "L - Wall",
+           "D - Wall"
+          ]
+         },
+         "z": [
+          "Wall",
+          "H"
+         ],
+         "void": true
+        },
+        {
+         "name": "Roof",
+         "extrude": {
+          "rect": [
+           "-Over",
+           "-Over",
+           "L + Over",
+           "D + Over"
+          ]
+         },
+         "z": [
+          "H",
+          "H + 100mm"
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "tool": "create_type",
+     "args": {
+      "title": "Type",
+      "cat": "comp",
+      "name": "Std",
+      "fields": {
+       "family": "Kiosk"
+      }
+     }
+    },
+    {
+     "tool": "create_elements",
+     "args": {
+      "title": "Place",
+      "cat": "comp",
+      "items": [
+       {
+        "type": "comp_type:n1",
+        "at": [
+         0.0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "comp_type:n1",
+        "at": [
+         3.0,
+         0,
+         0
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "F08": {
+   "calls": [
+    {
+     "tool": "define_family",
+     "args": {
+      "title": "WaterTank",
+      "family": {
+       "name": "WaterTank",
+       "category": "generic",
+       "host": "none",
+       "params": [
+        {
+         "name": "Dia",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 2000,
+         "min": 1000,
+         "max": 4000
+        },
+        {
+         "name": "H",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 1800,
+         "min": 1000,
+         "max": 3000
+        },
+        {
+         "name": "Plinth",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 2200,
+         "min": 1200,
+         "max": 4400
+        }
+       ],
+       "forms": [
+        {
+         "name": "Plinth",
+         "extrude": {
+          "circle": [
+           "0",
+           "0",
+           "Plinth / 2"
+          ]
+         },
+         "z": [
+          "0",
+          "100mm"
+         ]
+        },
+        {
+         "name": "Tank",
+         "extrude": {
+          "circle": [
+           "0",
+           "0",
+           "Dia / 2"
+          ]
+         },
+         "z": [
+          "100mm",
+          "H + 100mm"
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "tool": "create_type",
+     "args": {
+      "title": "Type",
+      "cat": "comp",
+      "name": "Std",
+      "fields": {
+       "family": "WaterTank"
+      }
+     }
+    },
+    {
+     "tool": "create_elements",
+     "args": {
+      "title": "Place",
+      "cat": "comp",
+      "items": [
+       {
+        "type": "comp_type:n1",
+        "at": [
+         0.0,
+         0,
+         0
+        ]
+       },
+       {
+        "type": "comp_type:n1",
+        "at": [
+         3.0,
+         0,
+         0
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "E01": {
+   "calls": [
+    {
+     "tool": "delete_elements",
+     "args": {
+      "title": "No windows",
+      "target": {
+       "filter": "category=window"
+      }
+     }
+    }
+   ],
+   "usage": null
+  },
+  "E02": {
+   "calls": [
+    {
+     "tool": "delete_elements",
+     "args": {
+      "title": "No doors",
+      "target": {
+       "filter": "category=door"
+      }
+     }
+    }
+   ],
+   "usage": null
+  },
+  "E03": {
+   "calls": [
+    {
+     "tool": "create_level",
+     "args": {
+      "title": "Level 2",
+      "name": "Level 2",
+      "elevation": 3.0
+     }
+    },
+    {
+     "tool": "copy_elements",
+     "args": {
+      "title": "Walls up",
+      "target": {
+       "filter": "category=wall"
+      },
+      "offsets": [
+       [
+        0,
+        0,
+        3.0
+       ]
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "E04": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Level 2",
+      "levels": [
+       {
+        "name": "Level 2",
+        "elevation": 3.0,
+        "height": 3.0
+       }
+      ],
+      "rooms": [
+       {
+        "level": "Level 2",
+        "name": "Room 4",
+        "use": "living",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          4,
+          0
+         ],
+         [
+          4,
+          4
+         ],
+         [
+          0,
+          4
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 2",
+        "name": "Room 5",
+        "use": "living",
+        "polygon": [
+         [
+          4,
+          0
+         ],
+         [
+          8,
+          0
+         ],
+         [
+          8,
+          4
+         ],
+         [
+          4,
+          4
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       },
+       {
+        "level": "Level 2",
+        "name": "Room 6",
+        "use": "living",
+        "polygon": [
+         [
+          8,
+          0
+         ],
+         [
+          12,
+          0
+         ],
+         [
+          12,
+          4
+         ],
+         [
+          8,
+          4
+         ]
+        ],
+        "doors": [
+         {
+          "edge": 0,
+          "width": 0.9,
+          "height": 2.1
+         }
+        ],
+        "windows": [
+         {
+          "edge": 2,
+          "offset": 0.8,
+          "width": 1.2,
+          "height": 1.2,
+          "sill": 0.9
+         }
+        ]
+       }
+      ],
+      "slabs": [
+       {
+        "level": "Level 2",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          12,
+          0
+         ],
+         [
+          12,
+          4
+         ],
+         [
+          0,
+          4
+         ]
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "E05": {
+   "calls": [
+    {
+     "tool": "move_elements",
+     "args": {
+      "title": "Shift walls",
+      "target": {
+       "filter": "category=wall"
+      },
+      "by": [
+       0.5,
+       0
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "E06": {
+   "calls": [
+    {
+     "tool": "update_elements",
+     "args": {
+      "title": "Slope 20",
+      "target": {
+       "filter": "category=roof"
+      },
+      "set": {
+       "slope": 20
+      }
+     }
+    }
+   ],
+   "usage": null
+  },
+  "E07": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Roof",
+      "roofs": [
+       {
+        "level": "Ground",
+        "polygon": [
+         [
+          0,
+          0
+         ],
+         [
+          12,
+          0
+         ],
+         [
+          12,
+          4
+         ],
+         [
+          0,
+          4
+         ]
+        ],
+        "kind": "gable",
+        "slope": 30,
+        "overhang": 0.4,
+        "offset": 3.0
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "E08": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Columns",
+      "structure": {
+       "columns": [
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          0
+         ]
+        },
+        {
+         "level": "Ground",
+         "at": [
+          12,
+          0
+         ]
+        },
+        {
+         "level": "Ground",
+         "at": [
+          12,
+          4
+         ]
+        },
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          4
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "usage": null
+  },
+  "E09": {
+   "calls": [
+    {
+     "tool": "create_level",
+     "args": {
+      "title": "Attic",
+      "name": "Attic",
+      "elevation": 3.0
+     }
+    },
+    {
+     "tool": "copy_elements",
+     "args": {
+      "title": "Attic walls",
+      "target": {
+       "filter": "category=wall"
+      },
+      "offsets": [
+       [
+        0,
+        0,
+        3.0
+       ]
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "E10": {
+   "calls": [
+    {
+     "tool": "delete_elements",
+     "args": {
+      "title": "No roof",
+      "target": {
+       "filter": "category=roof"
+      }
+     }
+    }
+   ],
+   "usage": null
+  },
+  "E11": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Columns",
+      "structure": {
+       "columns": [
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          0
+         ]
+        },
+        {
+         "level": "Ground",
+         "at": [
+          3,
+          0
+         ]
+        },
+        {
+         "level": "Ground",
+         "at": [
+          6,
+          0
+         ]
+        },
+        {
+         "level": "Ground",
+         "at": [
+          9,
+          0
+         ]
+        },
+        {
+         "level": "Ground",
+         "at": [
+          12,
+          0
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "tool": "delete_elements",
+     "args": {
+      "title": "Remove columns",
+      "target": {
+       "filter": "category=column"
+      }
+     }
+    }
+   ],
+   "usage": null
+  },
+  "E12": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Beams",
+      "structure": {
+       "beams": [
+        {
+         "level": "Ground",
+         "a": [
+          0,
+          0
+         ],
+         "b": [
+          12,
+          0
+         ],
+         "z": 3.0
+        },
+        {
+         "level": "Ground",
+         "a": [
+          0,
+          4
+         ],
+         "b": [
+          12,
+          4
+         ],
+         "z": 3.0
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "usage": null
+  },
+  "E13": {
+   "calls": [
+    {
+     "tool": "copy_elements",
+     "args": {
+      "title": "Second house",
+      "target": {
+       "all": true
+      },
+      "offsets": [
+       [
+        20,
+        0,
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "E14": {
+   "calls": [
+    {
+     "tool": "move_elements",
+     "args": {
+      "title": "Lift",
+      "target": {
+       "all": true
+      },
+      "by": [
+       0,
+       0,
+       0.5
+      ]
+     }
+    }
+   ],
+   "usage": null
+  }
+ }
+}
