@@ -222,8 +222,8 @@ fn in_room(
     const FORM: f64 = 12.0;
     const LINE: f64 = 3.0;
     const LINES_MOST: usize = 6;
-    /// An axis through the words costs more than a door swing under them.
-    const AXIS: f64 = 10.0;
+    /// An axis through the words costs more than all the stair and door lines under them.
+    const AXIS: f64 = 30.0;
     let mut bb = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
     for p in rings.iter().flatten() {
         bb = [bb[0].min(p[0]), bb[1].min(p[1]), bb[2].max(p[0]), bb[3].max(p[1])];
