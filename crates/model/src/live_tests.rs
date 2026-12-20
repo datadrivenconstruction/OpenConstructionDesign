@@ -64,6 +64,8 @@ fn random_concurrent_edits_converge_on_every_peer() {
         let mut peers: Vec<Peer> =
             (0..3).map(|i| Peer::connect(relay.addr, "ed", &format!("u{i}"), 0).unwrap()).collect();
         let mut sent = 0;
+        // refused seqs per peer over all pumps: a peer may meet a seq in any pump
+        let mut refusals = vec![Vec::new(); 3];
         for _round in 0..6 {
             // every peer edits before seeing the others' edits of this round
             for p in peers.iter_mut() {
@@ -73,11 +75,10 @@ fn random_concurrent_edits_converge_on_every_peer() {
                 }
             }
             let k = rng.next(3) as usize;
-            peers[k].pump(&mut models[k], 0, WAIT);
+            refusals[k].extend(peers[k].pump(&mut models[k], 0, WAIT));
         }
-        let mut refusals = Vec::new();
-        for (p, m) in peers.iter_mut().zip(models.iter_mut()) {
-            refusals.push(p.pump(m, sent, WAIT));
+        for ((p, m), r) in peers.iter_mut().zip(models.iter_mut()).zip(refusals.iter_mut()) {
+            r.extend(p.pump(m, sent, WAIT));
             assert_eq!(p.applied, sent, "seed {seed}");
         }
         assert!(sent > 10, "seed {seed}: {sent}");
