@@ -155,7 +155,7 @@ mod tests {
     use super::*;
 
     const FAM: &str = "family Crate\ncategory generic\nparam W length type 1000mm\nparam D length type 500mm\n\
-        type \"Big\" W=2000mm\n\
+        type \"Std\" W=1000mm\ntype \"Big\" W=2000mm\n\
         extrude Box rect(0, 0, W, D) z(0, 300mm)\n";
 
     fn signed_volume(m: &crate::meshx::Part) -> f64 {
