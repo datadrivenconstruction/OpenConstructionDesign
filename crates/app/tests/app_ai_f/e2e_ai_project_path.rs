@@ -240,6 +240,15 @@ fn done(ed: &Editor) -> Done {
     }
 }
 
+/// Where the plant stands: family and plan middle, for the row of a project.
+fn plant_at(m: &Model) -> Vec<(String, (f64, f64))> {
+    let q = "SELECT f.name, (q.x0+q.x1)/2, (q.y0+q.y1)/2 FROM comp c JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family \
+             JOIN comp_qty q ON q.comp=c.id WHERE f.name IN ('Heat Generator', 'Air Handling Unit', 'Distribution Board', 'Water Heater') ORDER BY c.id";
+    let mut st = m.sql().prepare(q).unwrap();
+    let rows = st.query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?)))).unwrap();
+    rows.map(Result::unwrap).collect()
+}
+
 /// Ids a services reply lists: "12", "149-153" (a range) or a list of them, counted.
 fn ids(v: &J) -> usize {
     match v {
@@ -302,6 +311,7 @@ fn report(name: &str) -> (Run, Done, usize, String) {
         }
     }
     say(format!("PROJECT {name} missed: {}", d.missed.join("; ")));
+    say(format!("PROJECT {name} plant: {:?}", plant_at(&r.ed.model)));
     say(format!("PROJECT {name} audit:\n{}", f.text()));
     for (i, (text, err)) in r.replies.iter().enumerate() {
         let most = match r.names.get(i).map(String::as_str) {

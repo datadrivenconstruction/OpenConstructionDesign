@@ -684,7 +684,12 @@ impl Run<'_, '_, '_> {
                 let mut on: Vec<usize> =
                     rooms.iter().copied().filter(|i| self.b.rooms[*i].level == li && !self.b.rooms[*i].wet()).collect();
                 on.sort_by_key(|i| plant_rank(&self.b.rooms[*i]));
-                let spot = on.iter().find_map(|i| self.b.along(*i, 1, 0.5, 0.9, true, &near).first().copied());
+                // its cables rise beside it: clear of a window where the room has the place
+                let clear = Fit { hosted: true, riser: Some(0.25 + WINDOW_PAD), ..Fit::default() };
+                let spot = on.iter().find_map(|i| {
+                    let s = self.b.spread(*i, 1, (0.5, 0.9), &clear, &near).first().copied();
+                    s.or_else(|| self.b.along(*i, 1, 0.5, 0.9, true, &near).first().copied())
+                });
                 match spot.and_then(|s| self.b.on_wall(li, "Distribution Board", "600x800", &s, 1.0)) {
                     Some(spec) => puts.push(Put { spec, room: None, role: "board" }),
                     None => self.rep.not_done.push(format!("power on {}: no wall for a board", self.b.levels[li].name)),
