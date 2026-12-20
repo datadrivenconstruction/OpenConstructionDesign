@@ -854,3 +854,30 @@ fn importing_a_file_is_one_undo_step() {
     b.undo().unwrap();
     assert_eq!(b.topic_count().unwrap(), 0);
 }
+
+#[test]
+fn markups_travel_through_both_versions_and_come_back_as_shapes() {
+    use ddc_model::{Markup, MarkupKind, MarkupSpace};
+    for v in [BcfVersion::V21, BcfVersion::V30] {
+        let (a, w) = model(1);
+        let mut d = Markup::new(MarkupKind::DimCheck, MarkupSpace::View(4), vec![[0.0, 0.0, 0.0], [2.5, 0.0, 0.0]]);
+        d.stated = Some(2.4);
+        let mut s = Markup::new(MarkupKind::Stamp, MarkupSpace::Sheet(9), vec![[10.0, 10.0, 0.0]]);
+        s.text = "approved".into();
+        let f = Markup::new(MarkupKind::Freehand, MarkupSpace::Model, vec![[0.1, 0.2, 0.3], [1.0, 2.0, 3.0], [4.0, 5.0, 6.5]]);
+        let id = a.markup_add("Redline", "Ann", &[d, s, f], &[TopicElem::local("wall", w[0])]).unwrap();
+        let want = a.topic_get(id).unwrap();
+        let bytes = export_bytes(&a, Some(&[id]), v).unwrap();
+
+        let (b, _) = model(1);
+        import_bytes(&b, &bytes).unwrap();
+        let got = b.topic_get(b.topic_by_guid(&want.guid).unwrap().unwrap()).unwrap();
+        assert_eq!(got.markups, want.markups, "{v:?}");
+        assert!(got.bcf.docs.is_empty(), "{v:?}: the markup document is not left as an attachment");
+        // a second export and import of the same file changes nothing
+        let again = export_bytes(&b, None, v).unwrap();
+        import_bytes(&b, &again).unwrap();
+        assert_eq!(b.topic_list(None).unwrap().len(), 1);
+        assert_eq!(b.topic_get(got.id).unwrap().markups, want.markups);
+    }
+}

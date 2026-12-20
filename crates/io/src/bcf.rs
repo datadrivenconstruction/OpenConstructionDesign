@@ -728,6 +728,7 @@ fn parse_topic(
     if seen > 1 {
         warn.push(format!("{}: only the first camera is kept", t.title));
     }
+    t.take_markup_doc();
     Ok(Some(t))
 }
 

@@ -1349,10 +1349,88 @@ pub fn export_sheets_pdf(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<Vec<u8>, S
             refs: Some(&refs),
             ..*ctx
         };
-        let page = print_sheet(m, *id, &c)?.to_pdf_sheet();
+        let page = print_page(m, *id, &c)?;
         book.add_page(&page).map_err(bad)?;
     }
     book.finish().map_err(bad)
+}
+
+/// Name of the PDF layer of open markups.
+pub const MARKUP_LAYER: &str = "Markups";
+
+/// Sheet `id` as a PDF page, fitted to the paper of `ctx`, with its open markups on their own
+/// layer (resolved and closed ones are left out).
+pub fn print_page(m: &Model, id: i64, ctx: &Ctx) -> Result<pdf::Sheet, SheetError> {
+    let mut d = compose_sheet(m, id, ctx)?.drawing;
+    let (w0, h0) = (d.width, d.height);
+    if let Some((p, landscape)) = ctx.paper {
+        let (w, h) = super::paper_size(p, landscape)?;
+        d.fit_to(w, h);
+    }
+    let mut page = d.to_pdf_sheet();
+    add_markups(m, id, &mut page, w0, h0)?;
+    Ok(page)
+}
+
+/// Open markups of sheet `id` onto `page`; `w0`×`h0` is the sheet before fitting, so the
+/// shapes move and scale with the drawing.
+fn add_markups(m: &Model, id: i64, page: &mut pdf::Sheet, w0: f64, h0: f64) -> Result<(), SheetError> {
+    let q = ddc_model::MarkupQuery { space: Some(ddc_model::MarkupSpace::Sheet(id)), ..Default::default() };
+    let rows: Vec<_> = m
+        .markup_find(&q)
+        .map_err(|e| SheetError(e.to_string()))?
+        .into_iter()
+        .filter(|r| !matches!(r.status.as_str(), "resolved" | "closed"))
+        .collect();
+    if rows.is_empty() || w0 <= 0.0 || h0 <= 0.0 {
+        return Ok(());
+    }
+    let f = (page.width_mm / w0).min(page.height_mm / h0);
+    let (dx, dy) = ((page.width_mm - w0 * f) / 2.0, (page.height_mm - h0 * f) / 2.0);
+    let tf = |p: [f64; 2]| [p[0] * f + dx, p[1] * f + dy];
+    let layer = page.layers.len();
+    page.layers.push(pdf::SheetLayer { name: MARKUP_LAYER.into(), visible: true });
+    for r in &rows {
+        let mk = &r.markup;
+        for s in mk.strokes() {
+            page.items.push(pdf::Item::Polyline {
+                pts: s.pts.iter().map(|p| tf(*p)).collect(),
+                closed: s.closed,
+                weight_mm: 0.35,
+                rgb: mk.rgb,
+                layer,
+            });
+        }
+        // a sheet measures paper millimetres
+        let label = mk.label(|v| format!("{v:.1}"));
+        if label.is_empty() {
+            continue;
+        }
+        let p = |i: usize| [mk.pts[i][0], mk.pts[i][1]];
+        let (pos, h) = match mk.kind {
+            ddc_model::MarkupKind::Text => (p(0), mk.size),
+            ddc_model::MarkupKind::Stamp => {
+                let (w, _) = ddc_model::markup::stamp_box(&label, mk.size);
+                ([p(0)[0] - w / 2.0 + mk.size / 2.0, p(0)[1] - mk.size * 0.35], mk.size)
+            }
+            ddc_model::MarkupKind::DimCheck => {
+                let (a, b) = (p(0), p(1));
+                ([(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0 + mk.size * 0.3], mk.size * 0.5)
+            }
+            // beside the tail of an arrow, the first point of a cloud, the end of a stroke
+            ddc_model::MarkupKind::Arrow | ddc_model::MarkupKind::Cloud => (p(0), mk.size * 0.5),
+            ddc_model::MarkupKind::Freehand => (p(mk.pts.len() - 1), mk.size * 0.5),
+        };
+        page.items.push(pdf::Item::Text {
+            pos: tf(pos),
+            height_mm: h * f,
+            rotation: 0.0,
+            string: label,
+            rgb: mk.rgb,
+            layer,
+        });
+    }
+    Ok(())
 }
 
 /// Pages → PDF bytes.
@@ -1656,6 +1734,55 @@ mod tests {
             assert!(inside(*p, [20.0, 20.0, 60.0, 60.0]), "{p:?}");
         }
         assert!(matches!(&d.marks[2], (None, Mark::Text { s, .. }) if s == "frame"));
+    }
+
+    #[test]
+    fn open_markups_print_on_their_own_layer_and_resolved_ones_do_not() {
+        use ddc_model::{Markup, MarkupKind, MarkupSpace, TopicEdit};
+        let (mut m, _lv, _sec) = house();
+        let a = m.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
+        let f = doors;
+        let hex: String = MARKUP_LAYER.encode_utf16().map(|u| format!("{u:04X}")).collect();
+        let layer = |m: &Model| {
+            let bytes = export_sheets_pdf(m, &[a], &ctx(&f)).unwrap();
+            String::from_utf8_lossy(&bytes).contains(&format!("<FEFF{hex}>"))
+        };
+        assert!(!layer(&m), "no markup, no layer");
+        let sp = MarkupSpace::Sheet(a);
+        let cloud = Markup::new(MarkupKind::Cloud, sp, vec![[20.0, 20.0, 0.0], [80.0, 60.0, 0.0]]);
+        let mut stamp = Markup::new(MarkupKind::Stamp, sp, vec![[100.0, 100.0, 0.0]]);
+        stamp.text = "revise".into();
+        let id = m.markup_add("Check", "Ann", &[cloud.clone(), stamp], &[]).unwrap();
+        assert!(layer(&m), "an open markup prints on the markup layer");
+
+        let page = print_page(&m, a, &ctx(&f)).unwrap();
+        let li = page.layers.iter().position(|l| l.name == MARKUP_LAYER).unwrap();
+        let red: Vec<_> = page
+            .items
+            .iter()
+            .filter(|i| matches!(i, pdf::Item::Polyline { layer, rgb, .. } if *layer == li && *rgb == cloud.rgb))
+            .collect();
+        assert_eq!(red.len(), 2, "cloud and stamp frame");
+        assert!(page
+            .items
+            .iter()
+            .any(|i| matches!(i, pdf::Item::Text { layer, string, .. } if *layer == li && string == "revise")));
+
+        // fitted to another paper, the cloud keeps its place on the drawing
+        let a4 = Ctx { paper: Some(("A4", true)), ..ctx(&f) };
+        let small = print_page(&m, a, &a4).unwrap();
+        let full = print_sheet(&m, a, &ctx(&f)).unwrap();
+        let k = (small.width_mm / full.width).min(small.height_mm / full.height);
+        let first = |p: &pdf::Sheet| match p.items.iter().find(|i| matches!(i, pdf::Item::Polyline { layer, .. } if *layer == p.layers.len() - 1)) {
+            Some(pdf::Item::Polyline { pts, .. }) => pts[0],
+            _ => panic!("no markup stroke"),
+        };
+        let (p0, p1) = (first(&page), first(&small));
+        let dx = (small.width_mm - full.width * k) / 2.0;
+        assert!((p1[0] - (p0[0] * k + dx)).abs() < 1e-9, "{p0:?} -> {p1:?}");
+
+        m.topic_edit(id, &TopicEdit { status: Some("resolved".into()), ..TopicEdit::default() }).unwrap();
+        assert!(!layer(&m), "a resolved markup is not printed");
     }
 
     #[test]

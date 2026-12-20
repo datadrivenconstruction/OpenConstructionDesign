@@ -45,6 +45,12 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
     if !has_bcf {
         db.execute_batch("ALTER TABLE issue ADD COLUMN bcf TEXT")?;
     }
+    let has_markup = db
+        .prepare("SELECT 1 FROM pragma_table_info('issue') WHERE name='markup'")?
+        .exists([])?;
+    if !has_markup {
+        db.execute_batch("ALTER TABLE issue ADD COLUMN markup TEXT")?;
+    }
     Ok(())
 }
 
@@ -326,6 +332,8 @@ pub struct Topic {
     pub elements: Vec<TopicElem>,
     pub comments: Vec<TopicComment>,
     pub bcf: TopicBcf,
+    /// Redline shapes (`markup`); empty for a plain issue.
+    pub markups: Vec<crate::markup::Markup>,
 }
 
 /// The exchange fields cleaned for storage: one-line words, no empty or repeated list items.
@@ -549,7 +557,7 @@ impl Drop for GroupGuard {
 }
 
 /// Saves the rows of remark `id` (and its elements, comments and documents) before they change.
-fn snap_issue(db: &Connection, id: i64) -> Result<(), Error> {
+pub(crate) fn snap_issue(db: &Connection, id: i64) -> Result<(), Error> {
     GROUP.with(|g| {
         let mut g = g.borrow_mut();
         let s = g.as_mut().ok_or_else(|| Error::Invalid("remark write outside a group".into()))?;
@@ -613,7 +621,7 @@ fn one_line(s: &str) -> String {
     clip(s).replace(['\n', '\t'], " ").trim().to_string()
 }
 
-fn fresh_guid(seed: &str) -> String {
+pub(crate) fn fresh_guid(seed: &str) -> String {
     use std::sync::atomic::{AtomicU64, Ordering};
     static N: AtomicU64 = AtomicU64::new(0);
     let n = N.fetch_add(1, Ordering::Relaxed);
@@ -748,6 +756,8 @@ impl Model {
         let modified = if t.modified > 0 { t.modified } else { now };
         let vp = t.viewpoint.as_ref().map(serde_json::to_string).transpose()?;
         let bcf = clean_bcf(&t.bcf)?;
+        let marks = crate::markup::clean(&t.markups)?;
+        let marks = (!marks.is_empty()).then(|| serde_json::to_string(&marks)).transpose()?;
         let kind = if replace.is_some() { "remark_import" } else { "remark_add" };
         self.topic_group(kind, &title, |m| {
             let db = m.sql();
@@ -757,7 +767,7 @@ impl Model {
                     db.execute(
                         "UPDATE issue SET title=?2, status=?3, priority=?4, assignee=?5, \
                          description=?6, author=?7, created=?8, modified=?9, viewpoint=?10, \
-                         snapshot=?11 WHERE id=?1",
+                         snapshot=?11, markup=?12 WHERE id=?1",
                         params![
                             id,
                             title,
@@ -769,7 +779,8 @@ impl Model {
                             created,
                             modified,
                             vp,
-                            t.snapshot
+                            t.snapshot,
+                            marks
                         ],
                     )?;
                     db.execute("DELETE FROM issue_elem WHERE issue=?1", [id])?;
@@ -778,8 +789,8 @@ impl Model {
                 None => {
                     db.execute(
                         "INSERT INTO issue(guid,title,status,priority,assignee,description,author,\
-                         created,modified,source,source_key,viewpoint,snapshot) \
-                         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
+                         created,modified,source,source_key,viewpoint,snapshot,markup) \
+                         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)",
                         params![
                             guid,
                             title,
@@ -793,7 +804,8 @@ impl Model {
                             one_line(&t.source),
                             one_line(&t.source_key),
                             vp,
-                            t.snapshot
+                            t.snapshot,
+                            marks
                         ],
                     )?;
                     (db.last_insert_rowid(), false)
@@ -874,14 +886,16 @@ impl Model {
     pub fn topic_get(&self, id: i64) -> Result<Topic, Error> {
         let db = self.sql();
         let mut bcf_json: Option<String> = None;
+        let mut mark_json: Option<String> = None;
         let mut t = db
             .query_row(
                 "SELECT id,guid,title,status,priority,assignee,description,author,created,\
-                 modified,source,source_key,viewpoint,snapshot,bcf FROM issue WHERE id=?1",
+                 modified,source,source_key,viewpoint,snapshot,bcf,markup FROM issue WHERE id=?1",
                 [id],
                 |r| {
                     let vp: Option<String> = r.get(12)?;
                     bcf_json = r.get(14)?;
+                    mark_json = r.get(15)?;
                     Ok(Topic {
                         id: r.get(0)?,
                         guid: r.get(1)?,
@@ -928,6 +942,7 @@ impl Model {
             })?
             .collect::<Result<_, _>>()?;
         t.bcf = get_bcf(db, id, bcf_json)?;
+        t.markups = mark_json.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
         Ok(t)
     }
 
