@@ -127,8 +127,9 @@ fn categories_formulas_groups_and_totals() {
     let laid = lay(&m, U);
     assert_eq!(laid.ord.len(), 6);
     let tot = totals(&m, &laid);
+    assert_eq!(tot[at(&m, "h")], None, "a sum of heights says nothing");
     assert!(
-        (tot[at(&m, "h")].unwrap() - all).abs() < 1e-9,
+        (tot[at(&m, "f:0")].unwrap() - 2.0 * all).abs() < 1e-9,
         "totals run over every category"
     );
     assert!(laid

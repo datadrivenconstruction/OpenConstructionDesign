@@ -163,3 +163,227 @@ fn end_plate_joint_with_patterns_matches_the_enumerated_one() {
         assert!(rep.ok, "{:?}", rep.findings);
     }
 }
+
+fn refused(text: &str) -> String {
+    match built(text) {
+        Ok(b) => panic!("built, volume {}", b.volume),
+        Err(e) => e.to_string(),
+    }
+}
+
+#[test]
+fn a_union_group_counts_the_overlap_once() {
+    // 2 m3 and 4 m3 sharing 1 m3
+    let b = built("family U
+extrude A rect(0, 0, 2m, 1m) z(0, 1m) mat(\"Steel\")
+extrude B rect(1m, 0, 3m, 1m) z(0, 2m)
+group Block parts(A, B) union
+")
+    .unwrap();
+    near(b.volume, 5.0);
+    let block: Vec<&Part> = b.parts.iter().filter(|p| !p.void).collect();
+    assert_eq!(block.len(), 1, "one body of the group's name");
+    assert_eq!((block[0].name.as_str(), block[0].material.as_str()), ("Block", "Steel"));
+    near(block[0].volume, 5.0);
+    assert!(b.mesh.face_of.iter().all(|&f| f == 0));
+    near(b.bbox[1].x, 3.0);
+    near(b.bbox[1].z, 2.0);
+}
+
+#[test]
+fn a_perforated_panel_is_a_plate_less_an_array_of_holes() {
+    // 15 square holes 20 x 20 mm through a 400 x 200 x 10 mm plate; the hole tool runs past both faces
+    let b = built("family Panel
+param Nx number type 5
+param Gap length type 60mm
+extrude Plate rect(-200mm, -100mm, 200mm, 100mm) z(0, 10mm) mat(\"Steel\")
+extrude Hole rect(-130mm, -60mm, -110mm, -40mm) z(-1mm, 11mm) grid(Nx, 3, Gap, 50mm)
+group Sheet parts(Plate, Hole) subtract
+")
+    .unwrap();
+    near(b.volume, 0.4 * 0.2 * 0.01 - 15.0 * 0.02 * 0.02 * 0.01);
+    assert_eq!(b.parts.len(), 1);
+    // the count is a parameter
+    let f = Family::parse("family Panel
+param Nx number type 5
+extrude Plate rect(-200mm, -100mm, 200mm, 100mm) z(0, 10mm)
+extrude Hole rect(-130mm, -60mm, -110mm, -40mm) z(-1mm, 11mm) grid(Nx, 3, 60mm, 50mm)
+group Sheet parts(Plate, Hole) subtract
+")
+    .unwrap();
+    let r = f.resolve(&[("Nx".into(), Value::Num(2.0))], &[]).unwrap();
+    near(f.build(&r, Lod::Fine).unwrap().volume, 0.4 * 0.2 * 0.01 - 6.0 * 0.02 * 0.02 * 0.01);
+}
+
+#[test]
+fn an_intersect_group_keeps_what_the_parts_share() {
+    let b = built("family I
+extrude A rect(0, 0, 2m, 2m) z(0, 2m)
+extrude B rect(1m, 1m, 3m, 3m) z(-1m, 1m)
+group Core parts(A, B) intersect
+")
+    .unwrap();
+    near(b.volume, 1.0);
+    // a 1 m square and itself turned 45 degrees share a regular octagon of 2 (sqrt 2 - 1) m2
+    let o = built("family O
+extrude A rect(-0.5m, -0.5m, 0.5m, 0.5m) z(0, 1m)
+extrude B rect(-0.5m, -0.5m, 0.5m, 0.5m) z(-0.1m, 1.1m) turn(45deg)
+group Oct parts(A, B) intersect
+")
+    .unwrap();
+    near(o.volume, 2.0 * (2f64.sqrt() - 1.0));
+}
+
+#[test]
+fn a_mirrored_bracket_joins_its_image() {
+    // an arm and its mirror image overlap 100 mm at the middle, a web stands across both
+    let b = built("family Bracket
+param T length type 10mm
+extrude Arm rect(-50mm, 0, 300mm, 80mm) z(0, T) mirror(x, 0)
+extrude Web rect(-100mm, 0, 100mm, T) z(0, 120mm)
+group Body parts(Arm, Web) union
+")
+    .unwrap();
+    let arms = 0.6 * 0.08 * 0.01;
+    let web = 0.2 * 0.01 * 0.12;
+    let shared = 0.2 * 0.01 * 0.01;
+    near(b.volume, arms + web - shared);
+    near(b.bbox[0].x, -0.3);
+    near(b.bbox[1].x, 0.3);
+}
+
+#[test]
+fn a_thread_is_a_helix_swept_round_a_core() {
+    // a 60 degree profile on a helix of 2 mm pitch, joined to its core: more than the core, less
+    // than core and thread counted apart
+    let t = "family Bolt
+param P length type 2mm
+param Turns number type 6
+extrude Core circle(0, 0, 4.4mm) z(0, 16mm) mat(\"Steel\")
+sweep Thread poly(0.2mm, -0.9mm, 0.2mm, 0.9mm, -0.9mm, 0) path(4.3mm, 0, 2mm, arc(Turns * 360deg, 0, 0, Turns * P))
+group Shank parts(Core, Thread) union
+";
+    let b = built(t).unwrap();
+    let core = PI * 0.0044f64.powi(2) * 0.016;
+    let apart = built(&t.replace("group Shank parts(Core, Thread) union\n", "")).unwrap().volume;
+    assert!(b.volume > core * 1.01 && b.volume < apart - 1e-9, "{} {core} {apart}", b.volume);
+    assert_eq!(b.parts.len(), 1);
+    // a cosmetic thread is a stand-in: drawn, never counted
+    let c = built(&t.replace("group Shank parts(Core, Thread) union\n", "").replace(") path(4.3mm", ") alt path(4.3mm")).unwrap();
+    assert!((c.volume / core - 1.0).abs() < 0.01, "{} {core}", c.volume);
+}
+
+#[test]
+fn a_boolean_group_says_what_is_wrong() {
+    let m = refused("family E
+extrude A rect(0, 0, 1m, 1m) z(0, 1m)
+extrude B rect(2m, 0, 3m, 1m) z(0, 1m)
+group G parts(A, B) intersect
+");
+    assert!(m.contains("intersect leaves nothing: the parts do not overlap"), "{m}");
+    let m = refused("family E
+extrude A rect(0, 0, 1m, 1m) z(0, 1m)
+extrude B rect(-1m, -1m, 2m, 2m) z(-1m, 2m)
+group G parts(A, B) subtract
+");
+    assert!(m.contains("subtract leaves nothing"), "{m}");
+    let m = refused("family E
+extrude A rect(0, 0, 1m, 1m) z(0, 1m)
+extrude B rect(0, 0, 1m, 1m) z(0, 1m) void
+group G parts(A, B) union
+");
+    assert!(m.contains("B is a void or a stand-in"), "{m}");
+    let m = refused("family E
+extrude A rect(0, 0, 1m, 1m) z(0, 1m)
+group G parts(A) union
+");
+    assert!(m.contains("two or more bodies"), "{m}");
+    let m = refused("family E
+extrude A rect(0, 0, 1m, 1m) z(0, 1m)
+extrude B rect(0, 0, 1m, 1m) z(1m, 2m)
+extrude H circle(0.5m, 0.5m, 0.1m) z(0, 2m) void cuts(A)
+group G parts(A, B) union
+");
+    assert!(m.contains("A is joined into G; name that group"), "{m}");
+    let m = refused("family E
+extrude A rect(0, 0, 1m, 1m) z(0, 1m)
+extrude B rect(0, 0, 1m, 1m) z(1m, 2m)
+group G parts(A, B) union intersect
+");
+    assert!(m.contains("one of union, subtract or intersect"), "{m}");
+}
+
+#[test]
+fn a_void_cuts_the_joined_body() {
+    let b = built("family V
+extrude A rect(0, 0, 1m, 1m) z(0, 1m)
+extrude B rect(0.5m, 0, 1.5m, 1m) z(0, 1m)
+extrude H rect(0.2m, 0.2m, 0.4m, 0.4m) z(0, 1m) void cuts(G)
+group G parts(A, B) union
+")
+    .unwrap();
+    near(b.volume, 1.5 - 0.04);
+}
+
+#[test]
+fn the_operation_pictures_build() {
+    let fam = |t: &str| built(t).unwrap_or_else(|e| panic!("{e}\n{t}"));
+    let panel = fam(include_str!("../../../../tests/shots/ops2/fam/panel.ddcf"));
+    // 14 x 9 round holes of 12 mm through a 600 x 400 x 3 mm sheet
+    let exact = 0.6 * 0.4 * 0.003 - 126.0 * PI * 0.012f64.powi(2) * 0.003;
+    assert!((panel.volume / exact - 1.0).abs() < 2e-3, "{} vs {exact}", panel.volume);
+    assert_eq!(panel.parts.len(), 1);
+    let bracket = fam(include_str!("../../../../tests/shots/ops2/fam/bracket.ddcf"));
+    near(bracket.bbox[0].x, -0.15);
+    near(bracket.bbox[1].x, 0.15);
+    let bolt = fam(include_str!("../../../../tests/shots/ops2/fam/bolt.ddcf"));
+    near(bolt.bbox[1].z, 0.05 + 0.6 * 0.016);
+    assert_eq!(bolt.parts.len(), 1);
+    let plate = fam(include_str!("../../../../tests/shots/ops2/fam/plate.ddcf"));
+    assert!(plate.volume < 0.4 * 0.12 * 0.012, "the title is engraved: {}", plate.volume);
+    let fan = fam(include_str!("../../../../tests/shots/ops2/fam/fan.ddcf"));
+    assert_eq!(fan.parts.iter().filter(|p| p.name == "Rotor").count(), 1);
+}
+
+fn shut(b: &Built) -> bool {
+    meshbody::MeshBody::new(b.mesh.positions.clone(), b.mesh.triangles.clone()).map(|m| m.welded().closed()).unwrap_or(false)
+}
+
+#[test]
+fn lettering_is_engraved_and_raised_by_boolean_groups() {
+    let base = 0.4 * 0.12 * 0.012;
+    // the letters alone, 3 mm and 2 mm deep: outline area times depth (letters of one contour
+    // each; where a font's contours overlap, the boolean takes their true union)
+    let deep = built("family L\nextrude T letters(\"HILT 1\", 0, 0, 50mm, 360mm) z(9mm, 12mm)").unwrap().volume;
+    let high = built("family L\nextrude T letters(\"HILT 1\", 0, 0, 50mm, 360mm) z(12mm, 14mm)").unwrap().volume;
+    let plate = "family P
+extrude Base rect(-200mm, -60mm, 200mm, 60mm) z(0, 12mm)
+extrude T letters(\"HILT 1\", 0, 0, 50mm, 360mm) z(9mm, 13mm)
+group Plate parts(Base, T) subtract
+";
+    let e = built(plate).unwrap();
+    assert!((e.volume - (base - deep)).abs() < 1e-12, "{} vs {}", e.volume, base - deep);
+    assert!(shut(&e));
+    let r = built(&plate.replace("z(9mm, 13mm)", "z(11mm, 14mm)").replace("subtract", "union")).unwrap();
+    assert!((r.volume - (base + high)).abs() < 1e-12, "{} vs {}", r.volume, base + high);
+    assert!(shut(&r));
+}
+
+#[test]
+fn a_joined_thread_is_closed_and_counts_its_overlap_once() {
+    let t = "family Bolt
+param P length type 2mm
+extrude Core circle(0, 0, 4.4mm) z(0, 16mm)
+sweep Thread poly(0.2mm, -0.9mm, 0.2mm, 0.9mm, -0.9mm, 0) path(4.3mm, 0, 2mm, arc(6 * 360deg, 0, 0, 6 * P))
+group Shank parts(Core, Thread) union
+";
+    let u = built(t).unwrap();
+    assert!(shut(&u));
+    // inclusion and exclusion on the same meshes: core + thread - (core and thread)
+    let mesh_of = |w: &str| built(&t.replace("group Shank parts(Core, Thread) union", w)).unwrap().volume;
+    let core = mesh_of("group S parts(Core, Thread) subtract") + mesh_of("group S parts(Core, Thread) intersect");
+    let thread = mesh_of("group S parts(Thread, Core) subtract") + mesh_of("group S parts(Thread, Core) intersect");
+    let both = mesh_of("group S parts(Core, Thread) intersect");
+    assert!((u.volume - (core + thread - both)).abs() < 1e-12, "{} vs {}", u.volume, core + thread - both);
+    assert!(both > 0.0 && u.volume > core);
+}

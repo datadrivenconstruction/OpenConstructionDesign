@@ -20,6 +20,7 @@ mod e2e_ai_layers;
 mod e2e_ai_res_family;
 mod e2e_ai_levels;
 mod e2e_ai_plan_read;
+mod e2e_ai_plan_rooms;
 mod e2e_ai_rejected;
 mod e2e_ai_review;
 mod e2e_ai_scene;

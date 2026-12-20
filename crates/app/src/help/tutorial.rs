@@ -294,8 +294,6 @@ pub struct Tour {
     loaded: bool,
     /// Just opened: the step is checked against the model that is open now.
     resumed: bool,
-    /// In the browser: steps that need the desktop program are passed over.
-    pub web: bool,
     /// Counters by model revision and level (not recomputed every frame).
     cache: Option<(u64, i64, [i64; FIELDS])>,
 }
@@ -347,10 +345,6 @@ impl Tour {
             }
         }
     }
-    /// The browser writes no PDF file, and the page around it saves the project.
-    fn off_here(&self, step: usize) -> bool {
-        self.web && self.lesson().steps.get(step).is_some_and(|s| matches!(s.cmd, Some("data.export_pdf" | "file.save")))
-    }
     pub fn go(&mut self, lesson: usize, step: usize) {
         self.lesson = lesson.min(COUNT - 1);
         self.step = step.min(self.lesson().steps.len());
@@ -381,7 +375,7 @@ impl Tour {
         self.advance();
     }
     pub fn back(&mut self) {
-        if let Some(s) = (0..self.step).rev().find(|s| !self.off_here(*s)) {
+        if let Some(s) = self.step.checked_sub(1) {
             self.go(self.lesson, s);
         }
     }
@@ -407,9 +401,6 @@ impl Tour {
     }
     /// Check the current step; true means it counted.
     pub fn tick(&mut self, now: &Snap) -> bool {
-        if self.off_here(self.step) {
-            self.advance();
-        }
         let Some(step) = self.current() else {
             return false;
         };

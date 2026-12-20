@@ -240,7 +240,7 @@ fn foliage(base0: vec3<f32>, n: vec3<f32>, v: vec3<f32>, l: vec3<f32>, world: ve
     // only a faint sky sheen at grazing angles (rough)
     let fres = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
     c = mix(c, mix(bounce, sky, 0.7) * ao, fres * 0.1 * 0.5);
-    return select(tone_neutral(c * u.tone.x), c * u.tone.x, hdr_out());
+    return select(tone_out(c * u.tone.x, px / u.view.xy), c * u.tone.x, hdr_out());
 }
 
 // The mean of the earlier samples of this still frame (accumulation path; a placeholder
@@ -381,8 +381,10 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     let selected = is_selected(i.elem);
     let hovered = is_hovered(i.elem);
     var n = normalize(i.nrm);
+    // a smooth face reads its interpolated normal; the flat one is its first corner's
+    if ((i.tag & 0xF0008000u) == 0x8000u) { n = normalize(i.snrm); }
     let to_eye = u.eye.xyz - i.world;
-    if (dot(n, to_eye) < 0.0) { n = -n; }
+    n = eye_side(n, dp_x, dp_y, to_eye);
     if ((i.tag & 0xF0000000u) == 0x10000000u) {
         let pc = vec3<f32>(f32((i.tag >> 16u) & 255u), f32((i.tag >> 8u) & 255u), f32(i.tag & 255u)) / 255.0;
         return vec4<f32>(mark(srgb_to_linear(pc), n, to_eye, selected, hovered, i.elem), 1.0);
@@ -496,13 +498,14 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     if (u.params.z < 0.5) { ao = mix(0.8, 1.0, smoothstep(0.0, 0.9, i.world.z - u.view.w)); }
     let aoc = ao_bounce(ao, clamp(base, vec3<f32>(0.0), vec3<f32>(1.0)));
     var hemi = cool_fill(sky_ambient(n));
-    if (u.room[0].w > 0.5) {
+    if (u.room[0].w > 0.0) {
         // indoors the sky comes through the panes; bounces give the rest, warmed by the finishes
         let open = mix(u.sky[1].xyz, u.sky[0].xyz, 0.6);
-        hemi = open * (vec3<f32>(1.0, 0.97, 0.92) * u.room[0].y + vec3<f32>(pane_light(i.world, n, i.clip.xy) * 1.6));
+        let inside = open * (vec3<f32>(1.0, 0.97, 0.92) * u.room[0].y + vec3<f32>(pane_light(i.world, n, i.clip.xy) * 1.6));
+        hemi = mix(hemi, inside, u.room[0].w);
     }
     // indoors the eye is adapted to the room: a patch of sun stays bright without burning out
-    let sun_c = u.sun.xyz * select(1.0 + 0.45 * low_sun(), 0.45, u.room[0].w > 0.5);
+    let sun_c = u.sun.xyz * mix(1.0 + 0.45 * low_sun(), 0.45, u.room[0].w);
     // a metal has little diffuse light; its highlight and reflection take its own colour
     var c = base * (hemi * 0.62 * aoc + sun_c * sun) * (1.0 - 0.6 * metal);
 
@@ -525,7 +528,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
         env = mix(env_at(i.world, rr), hit.rgb, hit.w);
     }
     // a room's surfaces mirror the room, not the sky behind its walls
-    if (u.room[0].w > 0.5) { env = env * 0.3; }
+    env = env * mix(1.0, 0.3, u.room[0].w);
     let refl = env * spec_c;
     let f0 = mix(0.04, 0.6, metal);
     c = mix(c, refl * ao, (f0 + (1.0 - f0) * fres) * (1.0 - rough) * 0.6);
@@ -536,7 +539,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     }
     // filmic curve keeps highlights from clipping, then distance haze; on the accumulation path
     // the curve comes after the samples are averaged and the bloom is added
-    c = haze(select(tone_neutral(c * u.tone.x), c * u.tone.x, hdr_out()), dist);
+    c = haze(select(tone_out(c * u.tone.x, i.clip.xy / u.view.xy), c * u.tone.x, hdr_out()), dist);
     return vec4<f32>(mark(c, n, to_eye, selected, hovered, i.elem), 1.0);
 }
 
@@ -565,7 +568,7 @@ fn fs_glass_real(i: VOut) -> @location(0) vec4<f32> {
     let l = normalize(-u.light_dir.xyz);
     // coated panes mirror a fifth of the day face-on and nearly all of it at flat angles; from a
     // room they read as clear
-    let face_on = select(0.20, 0.06, u.room[0].w > 0.5);
+    let face_on = mix(0.20, 0.06, u.room[0].w);
     let fres = face_on + (1.0 - face_on) * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 4.0);
     // the sun's glint keeps the true normal, so it stays one round spot
     let r = reflect(-v, normalize(n + tilt * 0.035));

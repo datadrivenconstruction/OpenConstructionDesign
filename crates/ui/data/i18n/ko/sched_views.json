@@ -1,7 +1,7 @@
 {
  "schv.browser": "일람표",
  "schv.new": "+ 새 일람표",
- "schv.new_tip": "열린 표 탭을 프로젝트 일람표로 저장",
+ "schv.new_tip": "범주를 고르면 해당 일람표가 표에서 열리고 프로젝트에 남습니다",
  "schv.row_tip": "클릭하여 열기 · 시트로 끌어 배치",
  "schv.default": "일람표",
  "schv.gone": "이 일람표는 더 이상 프로젝트에 없습니다",

@@ -1,0 +1,223 @@
+{
+ "request": "Hexagon bolt set standing along z at the origin: a 20 mm shank 80 mm long from z = 0, a hexagon head 13 mm high on top with its edges chamfered 1.5 mm, a 30 mm across-flats hexagon nut 16 mm high at z 4 to 20, and two flat washers 37 mm outside, 21 mm inside and 3 mm thick, one under the head and one on the nut. A thread of 2.5 mm pitch winds 16 turns round the shank from z = 2 (a 1.6 mm round ridge on the shank surface). Shank length is the parameter; 120 mm as a second type.",
+ "expect": {
+  "size": [
+   null,
+   null,
+   93
+  ],
+  "parts": {
+   "head": {
+    "count": 1,
+    "material": "steel"
+   },
+   "shank": {
+    "count": 1,
+    "each": [
+     20,
+     20,
+     80
+    ],
+    "material": "steel"
+   },
+   "washer": {
+    "count": 2,
+    "each": [
+     37,
+     37,
+     3
+    ]
+   },
+   "nut": {
+    "count": 1
+   },
+   "thread": {
+    "count": 1
+   }
+  },
+  "touch": [
+   [
+    "washer",
+    "head"
+   ],
+   [
+    "nut",
+    "shank"
+   ],
+   [
+    "head",
+    "shank"
+   ],
+   [
+    "thread",
+    "shank"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "L": 120
+    },
+    "size": [
+     null,
+     null,
+     133
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Bolt set",
+  "category": "generic",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "L",
+    "type": "length",
+    "default": 80,
+    "min": 40,
+    "max": 300
+   },
+   {
+    "name": "D",
+    "type": "length",
+    "default": 20
+   },
+   {
+    "name": "Pitch",
+    "type": "length",
+    "default": 2.5
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Zinc plated steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Shank",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      "D/2"
+     ]
+    },
+    "z": [
+     0,
+     "L"
+    ],
+    "mat": "Steel"
+   },
+   {
+    "name": "Head",
+    "extrude": {
+     "ngon": [
+      0,
+      0,
+      30,
+      6
+     ]
+    },
+    "z": [
+     "L",
+     "L+13"
+    ],
+    "mat": "Steel",
+    "chamfer": 1.5
+   },
+   {
+    "name": "Nut",
+    "extrude": {
+     "ngon": [
+      0,
+      0,
+      30,
+      6
+     ]
+    },
+    "z": [
+     4,
+     20
+    ],
+    "mat": "Steel",
+    "chamfer": 1.5
+   },
+   {
+    "name": "Washer",
+    "extrude": {
+     "ring": [
+      0,
+      0,
+      18.5,
+      10.5
+     ]
+    },
+    "z": [
+     20,
+     23
+    ],
+    "mat": "Steel"
+   },
+   {
+    "name": "WasherTop",
+    "extrude": {
+     "ring": [
+      0,
+      0,
+      18.5,
+      10.5
+     ]
+    },
+    "z": [
+     "L-3",
+     "L"
+    ],
+    "mat": "Steel"
+   },
+   {
+    "name": "Thread",
+    "sweep": {
+     "circle": [
+      0,
+      0,
+      0.8
+     ]
+    },
+    "path": [
+     [
+      "D/2",
+      0,
+      2
+     ],
+     {
+      "arc": [
+       "16*360deg",
+       0,
+       0,
+       "z",
+       "16*Pitch"
+      ]
+     }
+    ],
+    "mat": "Steel",
+    "inside": "Shank"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "L"
+   ],
+   "rows": {
+    "80": [
+     80
+    ],
+    "120": [
+     120
+    ]
+   }
+  }
+ }
+}

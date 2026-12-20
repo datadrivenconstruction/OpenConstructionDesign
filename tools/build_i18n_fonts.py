@@ -6,6 +6,7 @@
 Usage:  python tools/build_i18n_fonts.py fetch [SRC_DIR] [NAME..]   download the pinned sources (~40 MB)
         python tools/build_i18n_fonts.py build [SRC_DIR] [NAME..]   instantiate Regular (wght 400), subset, write TTFs
         python tools/build_i18n_fonts.py names                      the letters of the language names, from the built TTFs
+        python tools/build_i18n_fonts.py shaping [SRC_DIR]          the five script faces WITH layout tables, for the PDF writer
 Needs fonttools (MIT): pip install fonttools. SRC_DIR defaults to target/i18n_font_src (untracked).
 
 Each output holds only the code points of its script (no layout tables: egui does no GSUB/GPOS).
@@ -120,6 +121,41 @@ def build(src, only=()):
         print(f"{name}: {os.path.getsize(dst) / 1e6:.2f} MB, {kept} code points")
 
 
+SHAPING = ["NotoSansArabic", "NotoSansHebrew", "NotoSansDevanagari", "NotoSansBengali", "NotoSansThai"]
+SHAPING_OUT = os.path.join(ROOT, "crates", "io", "assets", "fonts", "shaping")
+
+
+def shaping(src, only=()):
+    """The script faces of the PDF writer: same code points, but GSUB/GPOS/GDEF stay so that rustybuzz can
+    join Arabic, form Devanagari and Bengali conjuncts, reorder vowel signs and place marks."""
+    from fontTools.ttLib import TTFont
+    from fontTools.varLib import instancer
+    from fontTools import subset
+
+    os.makedirs(SHAPING_OUT, exist_ok=True)
+    for name in SHAPING:
+        if only and name not in only:
+            continue
+        _, axes, cps = SPECS[name]
+        f = TTFont(os.path.join(src, name + ".ttf"))
+        if "fvar" in f:
+            instancer.instantiateVariableFont(f, axes, inplace=True)
+        opt = subset.Options()
+        opt.layout_features = ["*"]
+        opt.layout_closure = True
+        opt.hinting = False
+        opt.notdef_outline = True
+        opt.glyph_names = False
+        opt.name_IDs = [0, 1, 2, 3, 4, 5, 6, 13, 14]
+        opt.drop_tables += ["STAT", "MVAR", "HVAR", "avar", "fvar", "gvar", "DSIG", "kern"]
+        sub = subset.Subsetter(opt)
+        sub.populate(unicodes=sorted(set(cps) | {0x200C, 0x200D}))
+        sub.subset(f)
+        dst = os.path.join(SHAPING_OUT, name + ".ttf")
+        f.save(dst)
+        print(f"{name}: {os.path.getsize(dst) / 1e3:.0f} KB, {len(f.getBestCmap())} code points")
+
+
 # later faces only fill what the earlier ones lack
 NAME_FACES = ["LatinVi", "Arabic", "Hebrew", "Devanagari", "Bengali", "Thai", "SC", "JP", "KR"]
 
@@ -168,4 +204,4 @@ def names(src=None, only=()):
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "build"
     src = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "target", "i18n_font_src")
-    {"fetch": fetch, "build": build, "names": names}[cmd](src, tuple(sys.argv[3:]))
+    {"fetch": fetch, "build": build, "names": names, "shaping": shaping}[cmd](src, tuple(sys.argv[3:]))

@@ -636,8 +636,17 @@ impl EditorApp {
     }
 
     /// Screen box of the selection in the view it is drawn in: plan, or 3D when that is shown.
-    fn selection_screen(&self) -> Option<Rect> {
-        let b = crate::view_cmds::selection_box(self)?;
+    pub(crate) fn selection_screen(&self) -> Option<Rect> {
+        let Some(b) = crate::view_cmds::selection_box(self) else {
+            // the 3D scene is built only while a 3D view shows: in the plan a new door or wall
+            // is found by its own lines
+            if self.view3d {
+                return None;
+            }
+            let pts: Vec<egui::Pos2> =
+                self.plan_points_of_selection().into_iter().filter_map(|p| self.plan.screen_of(p)).collect();
+            return (!pts.is_empty()).then(|| Rect::from_points(&pts));
+        };
         let pts: Vec<egui::Pos2> = if self.view3d {
             (0..8usize)
                 .filter_map(|i| {
@@ -653,6 +662,41 @@ impl EditorApp {
                 .collect()
         };
         (!pts.is_empty()).then(|| Rect::from_points(&pts))
+    }
+}
+
+impl EditorApp {
+    /// Plan corners of the selected walls and openings, straight from the model's lines.
+    fn plan_points_of_selection(&self) -> Vec<ddc_geom::V2> {
+        let ed = &self.ed;
+        let band = |id: i64, from: f64, to: f64| -> Vec<ddc_geom::V2> {
+            let Some(w) = ed.walls.iter().find(|w| w.id == id) else { return vec![] };
+            let d = w.b - w.a;
+            let len = d.len();
+            if len <= 1e-9 {
+                return vec![w.a];
+            }
+            let (u, n) = (d * (1.0 / len), ddc_geom::v2(-d.y, d.x) * (1.0 / len));
+            let half = w.plan_area / len / 2.0;
+            let (p, q) = (w.a + u * from, w.a + u * to);
+            vec![p + n * half, p - n * half, q + n * half, q - n * half]
+        };
+        let mut pts = vec![];
+        for s in &ed.selection {
+            match *s {
+                crate::editor::Sel::Wall(id) => {
+                    let len = ed.walls.iter().find(|w| w.id == id).map_or(0.0, |w| (w.b - w.a).len());
+                    pts.extend(band(id, 0.0, len));
+                }
+                crate::editor::Sel::Opening(id) => {
+                    if let Some(o) = ed.openings.iter().find(|o| o.id == id) {
+                        pts.extend(band(o.wall, o.along, o.along + o.width));
+                    }
+                }
+                _ => {}
+            }
+        }
+        pts
     }
 }
 

@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "يفصل جهازًا أو طرف مسار عن الشبكة. اختر الموصل أو طرف المسار.",
  "cmd.mep.browser": "متصفح الأنظمة",
  "cmd.mep.browser.desc": "يعرض الأنظمة والتدفق والمقاسات لكل مسار، والأجهزة، ونتائج الفحص.",
- "fe.cat.air_terminal": "مخارج الهواء",
- "fe.cat.electrical": "الأجهزة الكهربائية",
  "tool.conduit": "قناة",
  "tool.terminal": "مخرج هواء",
  "tool.fixture": "تركيبة صحية",
