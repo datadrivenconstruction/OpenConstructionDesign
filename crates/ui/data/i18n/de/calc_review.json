@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Prüfung durch Fachplaner",
+ "calc.review.unchecked": "Noch nicht von einer qualifizierten Fachperson geprüft",
+ "calc.review.checked": "Geprüft von {by} am {date}",
+ "calc.review.changed": "Seit der Prüfung durch {by} am {date} geändert: erneut prüfen",
+ "calc.review.name": "Geprüft von (Name)",
+ "calc.review.mark": "Als geprüft markieren",
+ "calc.review.mark_tip": "Speichert diesen Namen und das heutige Datum für das aktuelle Ergebnis.",
+ "calc.review.mark_off": "Zuerst den Namen der Fachperson eingeben.",
+ "calc.review.reason": "Grund der Entfernung",
+ "calc.review.clear": "Prüfvermerk entfernen",
+ "calc.review.clear_tip": "Entfernt den Vermerk; Name, Datum und Grund bleiben im Protokoll.",
+ "calc.review.clear_off": "Zuerst Ihren Namen und einen Grund eingeben.",
+ "calc.review.note": "Berechnete Werte müssen vor der Verwendung von einer qualifizierten Fachperson geprüft werden.",
+ "calc.review.kind.structural": "Tragwerksberechnung",
+ "calc.review.kind.heating": "Heiz- und Kühllasten",
+ "calc.review.report.checked": "Geprüft von",
+ "calc.review.report.changed": "Seit der Prüfung geändert, geprüft von"
+}

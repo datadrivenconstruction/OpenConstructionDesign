@@ -1,0 +1,10 @@
+size 1366x1000
+scale 1
+doc-house
+frames 4
+room-loads run
+frames 12
+shot unchecked.png
+room-loads checked
+frames 12
+shot checked.png

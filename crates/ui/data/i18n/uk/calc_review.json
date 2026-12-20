@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Перевірка інженером",
+ "calc.review.unchecked": "Ще не перевірено кваліфікованим інженером",
+ "calc.review.checked": "Перевірив {by}, {date}",
+ "calc.review.changed": "Змінено після перевірки ({by}, {date}): перевірте знову",
+ "calc.review.name": "Перевірив (ім'я)",
+ "calc.review.mark": "Позначити як перевірене",
+ "calc.review.mark_tip": "Записує це ім'я та сьогоднішню дату для поточного результату.",
+ "calc.review.mark_off": "Спершу введіть ім'я інженера.",
+ "calc.review.reason": "Причина зняття",
+ "calc.review.clear": "Зняти позначку перевірки",
+ "calc.review.clear_tip": "Знімає позначку; ім'я, дата й причина залишаються в журналі.",
+ "calc.review.clear_off": "Спершу введіть своє ім'я та причину.",
+ "calc.review.note": "Розрахункові значення перед використанням має перевірити кваліфікований інженер.",
+ "calc.review.kind.structural": "Розрахунок конструкцій",
+ "calc.review.kind.heating": "Навантаження опалення та охолодження",
+ "calc.review.report.checked": "Перевірив",
+ "calc.review.report.changed": "Змінено після перевірки, перевірив"
+}

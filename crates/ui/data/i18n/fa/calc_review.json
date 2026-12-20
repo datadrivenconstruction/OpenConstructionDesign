@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "بررسی مهندس",
+ "calc.review.unchecked": "هنوز توسط مهندس واجد صلاحیت بررسی نشده است",
+ "calc.review.checked": "بررسی‌شده توسط {by} در {date}",
+ "calc.review.changed": "پس از بررسی {by} در {date} تغییر کرده است: دوباره بررسی کنید",
+ "calc.review.name": "بررسی‌کننده (نام)",
+ "calc.review.mark": "علامت‌گذاری به‌عنوان بررسی‌شده",
+ "calc.review.mark_tip": "این نام و تاریخ امروز را برای نتیجه فعلی ثبت می‌کند.",
+ "calc.review.mark_off": "ابتدا نام مهندس را وارد کنید.",
+ "calc.review.reason": "دلیل حذف",
+ "calc.review.clear": "حذف علامت بررسی",
+ "calc.review.clear_tip": "علامت را حذف می‌کند؛ نام، تاریخ و دلیل در گزارش می‌ماند.",
+ "calc.review.clear_off": "ابتدا نام خود و یک دلیل را وارد کنید.",
+ "calc.review.note": "مقادیر محاسبه‌شده پیش از استفاده باید توسط مهندس واجد صلاحیت بررسی شوند.",
+ "calc.review.kind.structural": "تحلیل سازه",
+ "calc.review.kind.heating": "بارهای گرمایش و سرمایش",
+ "calc.review.report.checked": "بررسی‌شده توسط",
+ "calc.review.report.changed": "پس از بررسی تغییر کرده، بررسی‌کننده"
+}

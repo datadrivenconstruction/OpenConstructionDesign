@@ -1103,6 +1103,14 @@ impl Model {
 
     /// Sets (`Some`) or clears (`None`) one setting; one undo step.
     pub fn set_calc_setting(&mut self, key: &str, value: Option<&J>) -> Result<(), Error> {
+        if crate::review::REVIEW_KEYS.iter().any(|p| key.starts_with(p)) {
+            return bad("key", "review marks are set only by review_mark and removed only by review_clear");
+        }
+        self.set_calc_setting_raw(key, value)
+    }
+
+    /// The setter without the guard of the review keys.
+    pub(crate) fn set_calc_setting_raw(&mut self, key: &str, value: Option<&J>) -> Result<(), Error> {
         let ok = !key.is_empty()
             && key.len() <= 64
             && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.');

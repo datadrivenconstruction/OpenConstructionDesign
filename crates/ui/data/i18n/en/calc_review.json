@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Engineer's check",
+ "calc.review.unchecked": "Not yet checked by a qualified engineer",
+ "calc.review.checked": "Checked by {by} on {date}",
+ "calc.review.changed": "Changed since the check by {by} on {date}: check again",
+ "calc.review.name": "Checked by (name)",
+ "calc.review.mark": "Mark as checked",
+ "calc.review.mark_tip": "Records this name and today's date for the current result.",
+ "calc.review.mark_off": "Enter the name of the engineer first.",
+ "calc.review.reason": "Reason for removal",
+ "calc.review.clear": "Remove check mark",
+ "calc.review.clear_tip": "Removes the mark; name, date and reason stay in the log.",
+ "calc.review.clear_off": "Enter your name and a reason first.",
+ "calc.review.note": "Calculated values must be checked by a qualified engineer before use.",
+ "calc.review.kind.structural": "Structural analysis",
+ "calc.review.kind.heating": "Heating and cooling loads",
+ "calc.review.report.checked": "Checked by",
+ "calc.review.report.changed": "Changed since the check by"
+}
