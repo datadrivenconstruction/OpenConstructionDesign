@@ -40,7 +40,7 @@ fn building() -> Vec<CaseIn> {
 fn every_package_parses_and_every_value_is_cited() {
     let ps = combos::packages();
     let ids: Vec<&str> = ps.iter().map(|p| p.id.as_str()).collect();
-    for id in ["en1990-eu", "en1990-uk", "en1990-fi", "en1990-no", "ntc2018-it", "asce7-16-lrfd", "asce7-16-asd"] {
+    for id in ["en1990-eu", "en1990-uk", "en1990-fi", "en1990-no", "ntc2018-it", "asce7-16-lrfd", "asce7-16-asd", "cte-es", "bsl-jp", "cirsoc301-ar", "nbc-ca"] {
         assert!(ids.contains(&id), "{id} missing in {ids:?}");
     }
     for p in &ps {
@@ -56,7 +56,7 @@ fn every_package_parses_and_every_value_is_cited() {
 
 /// EN 1990 eq. 6.10 / 6.10a / 6.10b with Table A1.1 and A1.2(B), recommended values:
 /// leading office load 1.35G + 1.5Q + 1.5*0.5 S + 1.5*0.6 W; 6.10a all accompanying
-/// 1.35G + 1.05Q + 0.75S + 0.9W; 6.10b 1.15G + 1.5Q + 0.75S + 0.9W.
+/// 1.35G + 1.05Q + 0.75S + 0.9W; 6.10b xi 1.35 G = 0.85 x 1.35 = 1.1475 G + 1.5Q + 0.75S + 0.9W.
 #[test]
 fn en1990_recommended_matches_the_equations() {
     let v = gen("en1990-eu", &building(), &[]);
@@ -64,7 +64,7 @@ fn en1990_recommended_matches_the_equations() {
     has(&v, "uls", "en1990-eu:6.10 ", &[(1, 1.35), (2, 1.05), (3, 1.5), (4, 0.9)]);
     has(&v, "uls", "en1990-eu:6.10 ", &[(1, 1.0), (2, 1.05), (3, 0.75), (4, 1.5)]);
     has(&v, "uls", "en1990-eu:6.10a", &[(1, 1.35), (2, 1.05), (3, 0.75), (4, 0.9)]);
-    has(&v, "uls", "en1990-eu:6.10b", &[(1, 1.15), (2, 1.5), (3, 0.75), (4, 0.9)]);
+    has(&v, "uls", "en1990-eu:6.10b", &[(1, 1.1475), (2, 1.5), (3, 0.75), (4, 0.9)]);
     has(&v, "uls", "en1990-eu:GEO-C", &[(1, 1.0), (2, 1.3), (3, 0.65), (4, 0.78)]);
     // SLS 6.14b / 6.15b / 6.16b
     has(&v, "sls_char", "", &[(1, 1.0), (2, 1.0), (3, 0.5), (4, 0.6)]);
@@ -120,16 +120,17 @@ fn cases_of_one_category_are_alternatives() {
 
 /// UK National Annex worked values (The Concrete Centre, "How to design concrete structures
 /// using Eurocode 2", ch. 1, combination table): 6.10 1.35Gk + 1.5Qk, 6.10a 1.35Gk + 1.5 psi0 Qk
-/// = 1.35Gk + 1.05Qk (office), 6.10b 1.25Gk + 1.5Qk; wind psi0 = 0.5 (Table NA.A1.1).
+/// = 1.35Gk + 1.05Qk (office), 6.10b 1.25Gk + 1.5Qk, which is xi 1.35 = 0.925 x 1.35 = 1.24875 rounded
+/// (NA.2.2.3.2 gives xi, so the exact product is kept); wind psi0 = 0.5 (Table NA.A1.1).
 #[test]
 fn uk_annex_worked_example() {
     let c = vec![case(1, "permanent"), case(2, "imposed_office")];
     let v = gen("en1990-uk", &c, &[]);
     has(&v, "uls", "en1990-uk:6.10 ", &[(1, 1.35), (2, 1.5)]);
     has(&v, "uls", "en1990-uk:6.10a", &[(1, 1.35), (2, 1.05)]);
-    has(&v, "uls", "en1990-uk:6.10b", &[(1, 1.25), (2, 1.5)]);
+    has(&v, "uls", "en1990-uk:6.10b", &[(1, 1.24875), (2, 1.5)]);
     let v = gen("en1990-uk", &building(), &[]);
-    has(&v, "uls", "en1990-uk:6.10b", &[(1, 1.25), (2, 1.5), (3, 0.75), (4, 0.75)]);
+    has(&v, "uls", "en1990-uk:6.10b", &[(1, 1.24875), (2, 1.5), (3, 0.75), (4, 0.75)]);
 }
 
 /// Finland: 6.10a permanent only 1.35 KFI G; 6.10b 1.15 KFI G + 1.5 KFI Q, G inf 0.9.
@@ -206,7 +207,7 @@ fn asce7_asd_set() {
 
 #[test]
 fn country_defaults_and_gaps() {
-    for (c, p) in [("uk", "en1990-uk"), ("fi", "en1990-fi"), ("no", "en1990-no"), ("it", "ntc2018-it"), ("us", "asce7-16-lrfd")] {
+    for (c, p) in [("uk", "en1990-uk"), ("fi", "en1990-fi"), ("no", "en1990-no"), ("it", "ntc2018-it"), ("us", "asce7-16-lrfd"), ("es", "cte-es"), ("jp", "bsl-jp"), ("ar", "cirsoc301-ar"), ("ca", "nbc-ca")] {
         let (pkg, iss) = combos::package_for_country(c);
         assert_eq!(pkg.map(|x| x.id), Some(p.to_string()));
         assert!(iss.is_empty());
@@ -214,7 +215,7 @@ fn country_defaults_and_gaps() {
     let (pkg, iss) = combos::package_for_country("nl");
     assert_eq!(pkg.map(|x| x.id).as_deref(), Some("en1990-eu"));
     assert_eq!(iss[0].code, "combo_na_missing");
-    let (pkg, iss) = combos::package_for_country("jp");
+    let (pkg, iss) = combos::package_for_country("au");
     assert!(pkg.is_none() && iss[0].code == "combo_no_package");
 }
 
@@ -312,5 +313,69 @@ fn apply_replaces_only_unlocked_generated_combos() {
     assert_eq!(all.iter().filter(|c| c.generated).count(), gc.len());
     assert!(all.iter().any(|c| !c.generated && c.name == "ULS 1"));
     assert!(all.iter().any(|c| c.name == "ULS 1 (gen)" && c.rule.as_deref().unwrap_or("").starts_with("en1990-uk:")));
-    assert!(all.iter().any(|c| c.terms == vec![(ids[0], 1.25), (ids[1], 1.5)]));
+    assert!(all.iter().any(|c| c.terms == vec![(ids[0], 1.24875), (ids[1], 1.5)]));
+}
+
+/// CTE DB SE 4.2.2 (4.3), Tabla 4.1 (1.35 / 0.80), Tabla 4.2 (wind psi1 0.5); storage has no
+/// row in Tabla 4.2 and is reported, not guessed.
+#[test]
+fn spain_cte() {
+    let mut c = building();
+    c.push(case(5, "accidental"));
+    c.push(case(8, "imposed_storage"));
+    let (v, iss) = combos::package("cte-es").unwrap().generate(&c, &BTreeMap::new());
+    has(&v, "uls", "cte-es:6.10 ", &[(1, 1.35), (2, 1.5), (3, 0.75), (4, 0.9)]);
+    has(&v, "uls", "cte-es:6.10 ", &[(1, 0.8), (4, 1.5)]);
+    has(&v, "accidental", "", &[(1, 1.0), (2, 0.3), (4, 0.5), (5, 1.0)]);
+    assert!(sets(&v, "sls_char", "").is_empty());
+    assert!(iss.iter().any(|i| i.code == "combo_category" && i.key == "lc:8"));
+}
+
+/// Enforcement Order Art. 82 item 2: G+P, G+P+S, G+P+W, G+P+K; heavy snow region adds 0.7S
+/// long-term and 0.35S with wind and earthquake.
+#[test]
+fn japan_art_82() {
+    let c = vec![case(1, "permanent"), case(2, "imposed_office"), case(3, "snow"), case(4, "wind"), case(7, "seismic")];
+    let v = gen("bsl-jp", &c, &[]);
+    has(&v, "uls", "bsl-jp:82-long", &[(1, 1.0), (2, 1.0)]);
+    has(&v, "uls", "bsl-jp:82-snow", &[(1, 1.0), (2, 1.0), (3, 1.0)]);
+    has(&v, "uls", "bsl-jp:82-wind", &[(1, 1.0), (2, 1.0), (4, 1.0)]);
+    has(&v, "seismic", "", &[(1, 1.0), (2, 1.0), (7, 1.0)]);
+    assert!(v.iter().all(|c| !c.terms.contains(&(3, 0.7)) && !c.terms.contains(&(3, 0.35))));
+    let v = gen("bsl-jp", &c, &[("HS", 1.0)]);
+    has(&v, "uls", "bsl-jp:82-long-snow", &[(1, 1.0), (2, 1.0), (3, 0.7)]);
+    has(&v, "uls", "bsl-jp:82-wind-snow", &[(1, 1.0), (2, 1.0), (3, 0.35), (4, 1.0)]);
+    has(&v, "seismic", "", &[(1, 1.0), (2, 1.0), (3, 0.35), (7, 1.0)]);
+}
+
+/// CIRSOC 301-2005 A.4.2 with f1 = 1.0, f2 = 0.7.
+#[test]
+fn argentina_cirsoc_301() {
+    let c = vec![case(1, "permanent"), case(2, "imposed_office"), case(3, "snow"), case(4, "wind"), case(7, "seismic")];
+    let v = gen("cirsoc301-ar", &c, &[]);
+    has(&v, "uls", "", &[(1, 1.4)]);
+    has(&v, "uls", "", &[(1, 1.2), (2, 1.6), (3, 0.5)]);
+    has(&v, "uls", "", &[(1, 1.2), (2, 1.0), (3, 1.6)]);
+    has(&v, "uls", "", &[(1, 1.2), (3, 1.6), (4, 0.8)]);
+    has(&v, "uls", "", &[(1, 1.2), (2, 1.0), (3, 0.5), (4, 1.6)]);
+    has(&v, "uls", "", &[(1, 0.9), (4, 1.6)]);
+    has(&v, "seismic", "", &[(1, 1.2), (2, 1.0), (3, 0.7), (7, 1.0)]);
+    has(&v, "seismic", "", &[(1, 0.9), (7, 1.0)]);
+    let v = gen("cirsoc301-ar", &c, &[("f1", 0.5), ("f2", 0.2)]);
+    has(&v, "seismic", "", &[(1, 1.2), (2, 0.5), (3, 0.2), (7, 1.0)]);
+}
+
+/// Table 4.1.3.2.-A cases 1-5.
+#[test]
+fn canada_table_4_1_3_2() {
+    let c = vec![case(1, "permanent"), case(2, "imposed_office"), case(3, "snow"), case(4, "wind"), case(7, "seismic")];
+    let v = gen("nbc-ca", &c, &[]);
+    has(&v, "uls", "", &[(1, 1.4)]);
+    has(&v, "uls", "", &[(1, 1.25), (2, 1.5), (3, 0.5)]);
+    has(&v, "uls", "", &[(1, 1.25), (2, 1.5), (4, 0.4)]);
+    has(&v, "uls", "", &[(1, 0.9), (3, 1.5), (4, 0.4)]);
+    has(&v, "uls", "", &[(1, 1.25), (2, 0.5), (4, 1.4)]);
+    has(&v, "uls", "", &[(1, 0.9), (4, 1.4)]);
+    has(&v, "seismic", "", &[(1, 1.0), (2, 0.5), (3, 0.25), (7, 1.0)]);
+    assert!(sets(&v, "uls", "").iter().all(|t| !(t.contains(&(2, 0.5)) && t.contains(&(3, 0.5)))));
 }

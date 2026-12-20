@@ -2,15 +2,36 @@
  "id": "en1990-uk",
  "base": "en1990-eu",
  "title": "EN 1990 with the UK National Annex",
- "countries": ["uk"],
- "status": "sourced, second source pending",
+ "countries": [
+  "uk"
+ ],
+ "status": "sourced, checked against the published NA text",
  "sources": {
-  "NA-UK": {"title": "NA to BS EN 1990:2002+A1:2005, UK National Annex for Eurocode - Basis of structural design", "url": "https://knowledge.bsigroup.com/products/uk-national-annex-for-eurocode-basis-of-structural-design"}
+  "NA-UK": {
+   "title": "NA to BS EN 1990:2002+A1:2005, UK National Annex for Eurocode - Basis of structural design",
+   "url": "https://knowledge.bsigroup.com/products/uk-national-annex-for-eurocode-basis-of-structural-design",
+   "copy": "https://archive.org/download/bs.na.en.1990.2005/bs.na.en.1990.2005.pdf"
+  }
  },
  "psi": {
-  "wind": {"v": [0.5, 0.2, 0.0], "source": "NA-UK", "clause": "Table NA.A1.1, wind"}
+  "wind": {
+   "v": [
+    0.5,
+    0.2,
+    0.0
+   ],
+   "source": "NA-UK",
+   "clause": "Table NA.A1.1, wind"
+  }
  },
  "rules_patch": {
-  "6.10b": {"g": ["1.25", "1.0"], "source": "NA-UK", "clause": "Table NA.A1.2(B): xi = 0.925, 0.925 x 1.35 = 1.25"}
+  "6.10b": {
+   "g": [
+    "0.925*1.35",
+    "1.0"
+   ],
+   "source": "NA-UK",
+   "clause": "NA.2.2.3.2, Table NA.A1.2(B): xi = 0.925"
+  }
  }
 }

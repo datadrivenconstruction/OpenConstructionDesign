@@ -22,7 +22,7 @@ pub const CHECK_NOTE: &str = "Check by a qualified engineer";
 /// Upper bound of generated combinations; beyond it the generator stops with an issue.
 pub const MAX_COMBOS: usize = 5000;
 
-const FILES: [(&str, &str); 7] = [
+const FILES: [(&str, &str); 11] = [
     ("en1990_eu", include_str!("../data/combos/en1990_eu.json")),
     ("en1990_uk", include_str!("../data/combos/en1990_uk.json")),
     ("en1990_fi", include_str!("../data/combos/en1990_fi.json")),
@@ -30,10 +30,15 @@ const FILES: [(&str, &str); 7] = [
     ("ntc2018_it", include_str!("../data/combos/ntc2018_it.json")),
     ("asce7_lrfd", include_str!("../data/combos/asce7_lrfd.json")),
     ("asce7_asd", include_str!("../data/combos/asce7_asd.json")),
+    ("cte_es", include_str!("../data/combos/cte_es.json")),
+    ("bsl_jp", include_str!("../data/combos/bsl_jp.json")),
+    ("cirsoc301_ar", include_str!("../data/combos/cirsoc301_ar.json")),
+    ("nbc_ca", include_str!("../data/combos/nbc_ca.json")),
 ];
 
-/// Countries whose code follows EN 1990 but whose national annex is not in the data yet.
-const EN_FALLBACK: [&str; 3] = ["at", "es", "nl"];
+/// Countries whose code follows EN 1990 but whose national annex has no free official text
+/// that could be checked yet (au and tw: no package at all for the same reason).
+const EN_FALLBACK: [&str; 2] = ["at", "nl"];
 
 /// A defined load case as the generator sees it.
 #[derive(Clone, Debug, PartialEq)]
