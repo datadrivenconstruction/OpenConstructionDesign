@@ -224,7 +224,7 @@ impl Analytic {
     }
 
     /// Pole on the face boundary at `p`: +1 at the top of the latitude range, -1 at the bottom.
-    fn pole_at(&self, p: V3) -> i32 {
+    fn pole_at(&self, p: V3) -> i64 {
         let l = self.ax.local(p);
         let h = l.x.hypot(l.y);
         match self.kind {
