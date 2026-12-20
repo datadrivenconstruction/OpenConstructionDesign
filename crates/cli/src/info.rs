@@ -76,6 +76,22 @@ fn extent(m: &Model) -> Value {
     }
 }
 
+/// Rooms without a closed boundary: the editor's and the assistant's `room_open` check. Such a
+/// room has no area or volume and exports as an empty IfcSpace, so `info` names it.
+fn open_rooms(m: &Model) -> Vec<i64> {
+    use ddc_model::checks::{run_all, CheckScope};
+    let Ok(found) = run_all(m, Some(&["room_open"]), &CheckScope::All, usize::MAX) else {
+        return vec![];
+    };
+    let mut ids: Vec<i64> = found
+        .iter()
+        .flat_map(|f| f.elements.iter().filter(|e| e.0 == "room").map(|e| e.1))
+        .collect();
+    ids.sort_unstable();
+    ids.dedup();
+    ids
+}
+
 pub fn document(file: &str, l: &Loaded) -> Value {
     let c = counts(&l.model);
     json!({
