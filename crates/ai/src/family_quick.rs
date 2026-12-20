@@ -98,10 +98,9 @@ Reply with the family text only: no explanation, no code fence. Sizes carry unit
 should vary and at least one type. Every visible body has mat(...) with a material from the list, spelled the \
 same. Bodies touch each other, nothing floats. Keep it short.\n\n";
 
-/// The reference without the parts about tools and recipes: a quick draft writes geometry only.
+/// The reference without the part about tools.
 fn reference() -> &'static str {
-    let from = DSL_REFERENCE.find("## Statements").map_or(DSL_REFERENCE, |i| &DSL_REFERENCE[i..]);
-    from.find("## Recipes").map_or(from, |i| from[..i].trim_end())
+    DSL_REFERENCE.find("## Statements").map_or(DSL_REFERENCE, |i| &DSL_REFERENCE[i..])
 }
 
 fn names(list: &[String]) -> String {

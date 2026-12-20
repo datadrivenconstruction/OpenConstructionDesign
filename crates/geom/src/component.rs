@@ -30,8 +30,7 @@
 //! mesh Body data(eJx...) scale(Width / 900mm, 1, 1) mat("Oak") # mesh
 //! feature Body data(eJx...)     # feature timeline
 //! plant Crown part(foliage) form(Form) height(H) crown(W) trunk(D) clear(C) leaf(1) seed(Seed) mat(Leaves)
-//!                               # tree: part(wood | foliage), form round oval conical columnar
-//!                               # weeping palm vase spreading
+//!                               # tree: part(wood | foliage), form round oval conical columnar weeping palm vase spreading
 //! ```
 //!
 //! `void` on a body subtracts its volume.
