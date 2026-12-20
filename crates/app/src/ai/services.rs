@@ -142,11 +142,9 @@ impl Report {
 
 struct Wall {
     id: i64,
-    /// The middle of its body, which stands `shift` to the left of the axis the model hosts on.
     a: P,
     b: P,
     half: f64,
-    shift: f64,
 }
 
 struct Level {
@@ -416,18 +414,10 @@ fn read(m: &Model) -> Result<Building, PlanError> {
         let walls = rows(
             m,
             "SELECT w.id, w.ax, w.ay, w.bx, w.by, \
-             COALESCE((SELECT SUM(thickness) FROM wall_type_layer WHERE wtype=w.wtype), 0.2), w.offset0 \
+             COALESCE((SELECT SUM(thickness) FROM wall_type_layer WHERE wtype=w.wtype), 0.2) \
              FROM wall w WHERE w.level=?1 AND COALESCE(w.bulge, 0)=0 ORDER BY w.id",
             id,
-            |r| {
-                let (a, b): (P, P) = ((r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?));
-                let t: f64 = r.get(5)?;
-                // a wall drawn on a face line stands beside its axis, as the router sees it
-                let shift = r.get::<_, Option<f64>>(6)?.map_or(0.0, |o| o - t / 2.0);
-                let l = dist(a, b).max(1e-9);
-                let n = (-(b.1 - a.1) / l * shift, (b.0 - a.0) / l * shift);
-                Ok(Wall { id: r.get(0)?, a: add(a, n, 1.0), b: add(b, n, 1.0), half: t / 2.0, shift })
-            },
+            |r| Ok(Wall { id: r.get(0)?, a: (r.get(1)?, r.get(2)?), b: (r.get(3)?, r.get(4)?), half: r.get::<_, f64>(5)? / 2.0 }),
         )?;
         let openings = |kind: &str| {
             let q = format!(
@@ -498,7 +488,7 @@ impl Building {
                         // the room is on the side its inward normal points to
                         let left = (w.b.0 - w.a.0) * n.1 - (w.b.1 - w.a.1) * n.0 > 0.0;
                         let (side, turn) = if left { (1.0, 0.0) } else { (-1.0, std::f64::consts::PI) };
-                        (w.id, along, w.shift + side * w.half, turn)
+                        (w.id, along, side * w.half, turn)
                     });
                 out.push(Spot { p, u, n, wall });
                 s += 0.2;
