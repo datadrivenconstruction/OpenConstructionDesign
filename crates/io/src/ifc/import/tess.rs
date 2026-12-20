@@ -2697,10 +2697,13 @@ impl Rd<'_> {
             }
             Some(_) => {
                 let sense = Self::at(&fe, 2).as_enum() != Some("F");
-                match self
-                    .surface(surf.unwrap_or(0))
-                    .and_then(|s| super::surf::surface_face(&s.fit(&rs), &rs, sense))
-                {
+                match self.surface(surf.unwrap_or(0)).and_then(|s| {
+                    let s = s.fit(&rs);
+                    match super::surf::cone_fan(&s, &rs, sense) {
+                        Some(m) => Ok(m),
+                        None => super::surf::surface_face(&s, &rs, sense),
+                    }
+                }) {
                     Ok(m) => out.append(&m),
                     Err(why) => {
                         approx.push("curved face flattened");

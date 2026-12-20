@@ -201,6 +201,33 @@ fn unit(f: &StepFile) -> f64 {
     1e-3
 }
 
+/// Radians per plane angle unit of the file (degrees or grads when it says so).
+fn angle_unit(f: &StepFile) -> f64 {
+    for (id, ty) in f.iter() {
+        if ty != "COMPLEX" {
+            continue;
+        }
+        let Some(e) = f.get(id) else { continue };
+        let a = e.args();
+        if !a.iter().any(|p| matches!(p, Value::Typed(t, _) if t == "PLANE_ANGLE_UNIT")) {
+            continue;
+        }
+        for p in a {
+            if let Value::Typed(t, x) = p {
+                if t == "CONVERSION_BASED_UNIT" {
+                    let n = x.first().and_then(|v| v.as_str()).unwrap_or("").to_ascii_uppercase();
+                    return match n.as_str() {
+                        "DEGREE" | "DEGREES" => std::f64::consts::PI / 180.0,
+                        "GRAD" | "GON" => std::f64::consts::PI / 200.0,
+                        _ => 1.0,
+                    };
+                }
+            }
+        }
+    }
+    1.0
+}
+
 /// Colour of a styled item: the first RGB under its styles.
 fn colours(f: &StepFile) -> HashMap<u32, String> {
     let mut out = HashMap::new();
@@ -242,6 +269,7 @@ pub fn read(bytes: &[u8]) -> Result<Source, String> {
     let mut unknown: HashMap<String, usize> = HashMap::new();
     let col = colours(&f);
     let alias = curve_aliases(&f);
+    let angle = angle_unit(&f);
     let mut name = String::new();
     for (id, ty) in f.iter() {
         let Some(e) = f.get(id) else { continue };
@@ -267,6 +295,11 @@ pub fn read(bytes: &[u8]) -> Result<Source, String> {
         };
         let mut rest = rest;
         rest.iter_mut().for_each(|v| through(v, &alias));
+        if ty == "CONICAL_SURFACE" {
+            if let Some(Value::Real(x)) = rest.get_mut(2) {
+                *x *= angle;
+            }
+        }
         let _ = write!(text, "#{id}={n}(");
         args(&rest, &mut text);
         text.push_str(");\n");

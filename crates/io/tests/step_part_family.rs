@@ -96,23 +96,60 @@ fn no_close_vertex_pairs(src: &ddc_io::compimport::Source, file: &str) {
     }
 }
 
-/// Sphere, cone frustum and torus (own samples, mm): closed mesh, volume within the chord tolerance
-/// of the formula. The reader keeps triangles under 15 degrees of arc in each parameter, so a mesh
-/// vertex set on the surface loses at most 1 - sin(x)/x with x = 15 degrees per direction.
+/// Largest angular step of any mesh edge round the axis and (sphere: latitude, torus: round the
+/// tube); edges that touch the axis have no angle round it and are left out.
+fn max_steps(src: &ddc_io::compimport::Source, kind: Kind) -> (f64, f64) {
+    use std::f64::consts::PI;
+    let wrap = |d: f64| (d - std::f64::consts::TAU * (d / std::f64::consts::TAU).round()).abs().min(PI);
+    let angles = |p: ddc_geom::math::V3| {
+        let h = p.x.hypot(p.y);
+        let u = p.y.atan2(p.x);
+        let v = match kind {
+            Kind::Sphere => p.z.atan2(h),
+            Kind::Torus => p.z.atan2(h - 0.015),
+            Kind::Axial => 0.0,
+        };
+        (h > 1e-9).then_some((u, v))
+    };
+    let (mut du, mut dv) = (0.0_f64, 0.0_f64);
+    for q in &src.parts {
+        for t in &q.body.tris {
+            for k in 0..3 {
+                let (Some(a), Some(b)) = (angles(q.body.pos[t[k] as usize]), angles(q.body.pos[t[(k + 1) % 3] as usize])) else { continue };
+                du = du.max(wrap(a.0 - b.0));
+                dv = dv.max(wrap(a.1 - b.1));
+            }
+        }
+    }
+    (du, dv)
+}
+
+#[derive(Clone, Copy)]
+enum Kind {
+    Axial,
+    Sphere,
+    Torus,
+}
+
+/// Sphere, cone frustum, cone with apex (also with the angle in degrees) and torus, own samples:
+/// closed mesh, no close vertex pairs, and a volume that follows from the largest angular step the
+/// mesh actually has: a polygon with steps `t` keeps sin(t)/t of its circle, once per direction.
 #[test]
 fn sphere_cone_and_torus_from_step_are_closed_and_hold_their_volume() {
     use std::f64::consts::PI;
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/step");
-    let x = PI / 12.0;
-    let per_direction = 1.0 - x.sin() / x;
     let mm3 = 1e-9;
+    let frustum = PI * 20.0 / 3.0 * (100.0 + 50.0 + 25.0) * mm3;
     let cases = [
-        ("sphere_mm.stp", 4.0 / 3.0 * PI * 1000.0 * mm3),
-        ("cone_mm.stp", PI * 20.0 / 3.0 * (100.0 + 50.0 + 25.0) * mm3),
-        ("torus_mm.stp", 2.0 * PI * PI * 15.0 * 25.0 * mm3),
-        ("cylinder_mm.stp", PI * 100.0 * 20.0 * mm3),
+        ("sphere_mm.stp", Kind::Sphere, 4.0 / 3.0 * PI * 1000.0 * mm3),
+        ("cone_mm.stp", Kind::Axial, frustum),
+        ("cone_deg_mm.stp", Kind::Axial, frustum),
+        ("cone_apex_mm.stp", Kind::Axial, PI * 100.0 * 30.0 / 3.0 * mm3),
+        ("torus_mm.stp", Kind::Torus, 2.0 * PI * PI * 15.0 * 25.0 * mm3),
+        ("cylinder_mm.stp", Kind::Axial, PI * 100.0 * 20.0 * mm3),
     ];
-    for (file, want) in cases {
+    let sinc = |t: f64| if t > 0.0 { t.sin() / t } else { 1.0 };
+    for (file, kind, want) in cases {
         let src = read_path(&dir.join(file), Axes { unit: 1.0, y_up: false }).unwrap();
         assert!(src.warnings.is_empty(), "{file}: {:?}", src.warnings);
         closed_two_faces_per_edge(&src, file);
@@ -123,6 +160,9 @@ fn sphere_cone_and_torus_from_step_are_closed_and_hold_their_volume() {
             .flat_map(|q| q.body.tris.iter().map(move |t| t.map(|i| q.body.pos[i as usize])))
             .map(|[a, b, c]| a.dot(b.cross(c)) / 6.0)
             .sum();
-        assert!((v - want).abs() <= 2.0 * per_direction * want, "{file}: {v} vs {want}");
+        let (du, dv) = max_steps(&src, kind);
+        let low = want * sinc(du) * sinc(dv);
+        let high = if matches!(kind, Kind::Torus) { want * (1.0 + (1.0 - sinc(du) * sinc(dv))) } else { want * (1.0 + 1e-9) };
+        assert!(v >= low * (1.0 - 1e-9) && v <= high, "{file}: {v} outside {low}..{high} (steps {du:.4} {dv:.4} rad)");
     }
 }

@@ -524,6 +524,50 @@ fn sphere_rings(fr: &Frame, r: f64, rings: &[Vec<V3>], sense: bool) -> Result<Ve
     Ok(out)
 }
 
+/// A face of a cone that reaches its apex, as a fan of triangles from the apex over its boundary
+/// (the apex has no angle, so the parameter domain cannot carry it). None for every other face.
+pub(super) fn cone_fan(s: &Surf, rings: &[Vec<V3>], sense: bool) -> Option<Tri> {
+    let Surf::Cone { fr, r0, tan, size } = s else { return None };
+    if rings.len() != 1 || tan.abs() < 1e-12 {
+        return None;
+    }
+    let apex = fr.apply([0.0, 0.0, -r0 / tan]);
+    let eps = 1e-7 * size.max(1e-9);
+    let on = |p: &V3| len(sub(*p, apex)) <= eps;
+    if !rings[0].iter().any(on) {
+        return None;
+    }
+    let mut pts: Vec<V3> = vec![];
+    for p in rings[0].iter().filter(|p| !on(p)) {
+        if pts.last().is_none_or(|l| len(sub(*l, *p)) > eps) {
+            pts.push(*p);
+        }
+    }
+    while pts.len() > 1 && len(sub(pts[0], pts[pts.len() - 1])) <= eps {
+        pts.pop();
+    }
+    if pts.len() < 3 {
+        return None;
+    }
+    // the fan winds like the boundary; flip it when that points against the face normal
+    let c = mul(add(add(apex, pts[0]), pts[1]), 1.0 / 3.0);
+    let q = local(fr, c);
+    let h = q[0].hypot(q[1]).max(1e-12);
+    let out = add(add(mul(fr.x, q[0] / h), mul(fr.y, q[1] / h)), mul(fr.z, -tan));
+    let n = cross(sub(pts[0], apex), sub(pts[1], apex));
+    let flip = (dot(n, out) < 0.0) == sense;
+    let mut t = Tri::default();
+    for i in 0..pts.len() {
+        let (a, b) = (pts[i], pts[(i + 1) % pts.len()]);
+        if flip {
+            t.tri(apex, b, a);
+        } else {
+            t.tri(apex, a, b);
+        }
+    }
+    Some(t)
+}
+
 /// Cone rings in (angle round the axis, height along it); the angle must not wind past a half
 /// turn net. A vertex on the apex has no angle: such a face is left to the caller to flatten.
 fn cone_rings(fr: &Frame, r0: f64, tan: f64, rings: &[Vec<V3>]) -> Result<Vec<UvRing>, Why> {
