@@ -15,7 +15,7 @@ use super::dset_blocks::{block, cells, opening_types, BUILDUPS, MEMBERS, NOTES, 
 use super::dset_check::check_set;
 use super::dset_samples::{sample_into, Sample};
 use super::dset_tests::{catalog, ctx_for, layer_texts, pfx};
-use super::set::{compose_sheet, Ctx};
+use super::set::{compose_sheet, export_sheets_pdf, Ctx};
 use super::table::Table;
 use super::{left_out, member_types, scope_of, Mark, TAGS};
 
@@ -69,6 +69,19 @@ fn sample(s: Sample, stage: Stage) -> (Model, Planned, Vec<i64>) {
 }
 
 /// Sheet keys without their numbers: `plan`, `structure`, `service:duct`...
+/// Every sample's construction set as `sample_<key>.pdf` in `DDC_DSET_OUT`, for pictures.
+#[test]
+fn every_sample_prints_its_construction_set() {
+    for s in Sample::ALL {
+        let (m, _, ids) = sample(s, Stage::Construction);
+        let pdf = with_ctx(&m, |ctx| export_sheets_pdf(&m, &ids, ctx)).unwrap();
+        assert!(pdf.starts_with(b"%PDF"), "{}", s.key());
+        if let Ok(dir) = std::env::var("DDC_DSET_OUT") {
+            std::fs::write(format!("{dir}/sample_{}.pdf", s.key()), &pdf).unwrap();
+        }
+    }
+}
+
 fn kinds(m: &Model) -> BTreeSet<String> {
     m.drawing_set_sheets()
         .unwrap()
