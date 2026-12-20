@@ -2857,32 +2857,61 @@ fn cylinder_face(fr: &Frame, r: f64, rings: &[Vec<V3>], out: &mut Tri) {
     flat.poly(&uv);
     // `poly` winds like the uv boundary and the uv→surface map keeps orientation, so the 3D
     // boundary winding survives as is
+    // an edge longer than `lim` (arc length) is halved in every triangle that has it, so the
+    // neighbours agree on the new vertex and the mesh stays closed
     let lim = r * PI / 12.0;
-    let mut stack: Vec<([V3; 3], usize)> = flat
+    let mut tris: Vec<[V3; 3]> = flat
         .t
         .iter()
-        .map(|t| {
-            (
-                [
-                    flat.p[t[0] as usize],
-                    flat.p[t[1] as usize],
-                    flat.p[t[2] as usize],
-                ],
-                0,
-            )
-        })
+        .map(|t| [flat.p[t[0] as usize], flat.p[t[1] as usize], flat.p[t[2] as usize]])
         .collect();
-    while let Some((t, d)) = stack.pop() {
-        let span = t.iter().map(|p| p[0]).fold(f64::MIN, f64::max)
-            - t.iter().map(|p| p[0]).fold(f64::MAX, f64::min);
-        if span > lim && d < 5 && out.t.len() < MAX_TRIS {
-            let m = |a: V3, b: V3| mul(add(a, b), 0.5);
-            let (ab, bc, ca) = (m(t[0], t[1]), m(t[1], t[2]), m(t[2], t[0]));
-            for s in [[t[0], ab, ca], [ab, t[1], bc], [ca, bc, t[2]], [ab, bc, ca]] {
-                stack.push((s, d + 1));
-            }
-            continue;
+    let long = |a: V3, b: V3| (a[0] - b[0]).abs() > lim;
+    let mid = |a: V3, b: V3| mul(add(a, b), 0.5);
+    for _ in 0..5 {
+        if out.t.len() + tris.len() >= MAX_TRIS {
+            break;
         }
+        let mut next = Vec::with_capacity(tris.len());
+        let mut split = false;
+        for t in tris {
+            let m = [long(t[0], t[1]), long(t[1], t[2]), long(t[2], t[0])];
+            // rotate so that the unmarked edge, if any, is the last one
+            let k = match m {
+                [false, false, false] => {
+                    next.push(t);
+                    continue;
+                }
+                [true, true, true] => 3,
+                [true, true, false] | [true, false, false] => 0,
+                [false, true, true] | [false, true, false] => 1,
+                [true, false, true] | [false, false, true] => 2,
+            };
+            split = true;
+            let n = m.iter().filter(|x| **x).count();
+            let [a, b, c] = if k == 3 { t } else { [t[k], t[(k + 1) % 3], t[(k + 2) % 3]] };
+            match n {
+                3 => {
+                    let (ab, bc, ca) = (mid(a, b), mid(b, c), mid(c, a));
+                    next.extend([[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]]);
+                }
+                // edges a-b and b-c marked, c-a not
+                2 => {
+                    let (ab, bc) = (mid(a, b), mid(b, c));
+                    next.extend([[ab, b, bc], [a, ab, bc], [a, bc, c]]);
+                }
+                // only a-b marked
+                _ => {
+                    let ab = mid(a, b);
+                    next.extend([[a, ab, c], [ab, b, c]]);
+                }
+            }
+        }
+        tris = next;
+        if !split {
+            break;
+        }
+    }
+    for t in tris {
         out.tri(map(t[0]), map(t[1]), map(t[2]));
     }
 }
