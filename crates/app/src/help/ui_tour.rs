@@ -98,9 +98,11 @@ pub fn is_open() -> bool {
     TOUR.with(|t| t.borrow().open)
 }
 
-/// Offered on its own once: after the setup, never finished or skipped before.
+/// Offered on its own once: after the setup, never finished or skipped before, and not to
+/// someone who has used the editor for a while (recent projects or files; a settings file of an
+/// older version already counts as done when it is read).
 pub fn wanted(p: &Prefs) -> bool {
-    p.onboarded && !p.ui_tour_done
+    p.onboarded && !p.ui_tour_done && p.recent_projects.is_empty() && p.recent.is_empty()
 }
 
 /// Where the card goes: beside the highlighted region on the side with more room, below a wide
@@ -283,6 +285,26 @@ mod tests {
         assert!(wanted(&p));
         p.ui_tour_done = true;
         assert!(!wanted(&p));
+    }
+
+    #[test]
+    fn long_time_users_do_not_get_it() {
+        let mut p = Prefs::default();
+        p.onboarded = true;
+        p.recent_projects = vec!["C:/a.ddc".into()];
+        assert!(!wanted(&p), "recent projects");
+        p.recent_projects.clear();
+        p.recent = vec!["C:/a.ifc".into()];
+        assert!(!wanted(&p), "recent files");
+        // a settings file written before the tour existed, already set up
+        assert!(Prefs::parse("onboarded=1\nlang=en\n").ui_tour_done);
+        assert!(!wanted(&Prefs::parse("onboarded=1\nlang=en\n")));
+        // one written by this version just after the setup is a new user
+        let mut fresh = Prefs::default();
+        fresh.onboarded = true;
+        let back = Prefs::parse(&fresh.text());
+        assert!(wanted(&back));
+        assert!(!Prefs::parse("lang=en\n").ui_tour_done, "setup not done yet");
     }
 
     #[test]

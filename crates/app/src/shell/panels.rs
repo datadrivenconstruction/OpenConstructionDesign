@@ -1218,6 +1218,7 @@ impl EditorApp {
             .frame(Self::bar(self.sh.theme.c("bg.panel"), 6))
             .exact_height(rh)
             .show(ctx, |ui| {
+                ddc_ui::help_ctx::tag(ui.ctx(), ui.max_rect(), "panel.ribbon");
                 if mode == fold::RibbonMode::Hidden {
                     if (rh - target).abs() <= 0.5 {
                         self.ribbon_handle(ui);
@@ -1300,6 +1301,7 @@ impl EditorApp {
             .show_separator_line(false)
             .exact_height(h)
             .show(ctx, |ui| {
+                ddc_ui::help_ctx::tag(ui.ctx(), ui.max_rect(), "panel.status");
                 let (body, end) = panel_fold::split_end(ui.max_rect());
                 ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| self.status_line(ui));
                 folded = ui
@@ -1435,6 +1437,7 @@ impl EditorApp {
                     .inner_margin(egui::Margin::symmetric(12, 6)),
             )
             .show(ctx, |ui| {
+                ddc_ui::help_ctx::tag(ui.ctx(), ui.max_rect(), "panel.table");
                 acts = self.table.show(ui, th, &self.ed.selection, u);
             });
         let held = ctx.input(|i| i.pointer.any_down());

@@ -286,6 +286,7 @@ impl Prefs {
     pub fn parse(s: &str) -> Self {
         let mut level_seen = false;
         let mut icons_seen = false;
+        let mut tour_seen = false;
         let mut p = Self::default();
         for (k, v) in s.lines().filter_map(|l| l.split_once('=')) {
             let v = v.trim();
@@ -368,7 +369,10 @@ impl Prefs {
                 }
                 "layout.first_run_done" => p.first_run_done = v == "1",
                 "first_card.done" => p.first_card_done = v == "1",
-                "ui_tour.done" => p.ui_tour_done = v == "1",
+                "ui_tour.done" => {
+                    tour_seen = true;
+                    p.ui_tour_done = v == "1"
+                }
                 "help.open" => p.help_open = v == "1",
                 "help.float" => p.help_float = v == "1",
                 "autosave" => p.autosave = v != "0",
@@ -415,6 +419,10 @@ impl Prefs {
         p.text_size = ok(p.text_size, d.text_size)
             .clamp(ddc_ui::looks::TEXT_MIN, ddc_ui::looks::TEXT_MAX);
         p.ai_panel_w = ok(p.ai_panel_w, d.ai_panel_w).clamp(280.0, 640.0);
+        // a file of an older version that already went through the setup: a long-time user
+        if p.onboarded && !tour_seen {
+            p.ui_tour_done = true;
+        }
         p.snap_px = crate::snap_refine::clamp_px(p.snap_px);
         p.area_decimals = p.area_decimals.min(6);
         p.volume_decimals = p.volume_decimals.min(6);

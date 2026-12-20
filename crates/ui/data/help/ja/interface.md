@@ -1,6 +1,6 @@
 # エディタのインターフェース
 @tags インターフェース, リボン, プロジェクトブラウザ, プロパティ, タブ, パネル, レイアウト, interface, ribbon, project browser, properties, tabs, panels, layout
-@context app.help panel.browser panel.properties view.tabs view.tile view.maximize view.close view.next view.goto view.sync_sel mgr.settings
+@context app.help panel.browser panel.properties view.tabs view.tile view.maximize view.close view.next view.goto view.sync_sel mgr.settings panel.ribbon panel.status field.property
 @commands app.help panel.browser panel.properties panel.issues view.goto view.next view.close view.tabs view.tile view.sync_sel view.section_here mgr.settings
 @see getting_started workspaces shortcuts command_palette
 

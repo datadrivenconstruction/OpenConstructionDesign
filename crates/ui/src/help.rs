@@ -625,7 +625,7 @@ mod tests {
         let mut missing = vec![];
         for l in Lang::ALL {
             let lib = Library::builtin(*l);
-            for k in ["panel.browser", "panel.properties", "ai.panel", "app.help"] {
+            for k in ["panel.browser", "panel.properties", "ai.panel", "app.help", "panel.ribbon", "panel.status", "panel.table", "field.property"] {
                 if lib.for_context(k).is_none() {
                     missing.push(format!("{l:?} {k}"));
                 }
