@@ -17,7 +17,7 @@
  "ui_tour.props.title": "Properties",
  "ui_tour.props.body": "Select an element to read and change its parameters. Type a value and press Enter.",
  "ui_tour.ai.title": "AI assistant",
- "ui_tour.ai.body": "Say in plain words what to build or change. The assistant uses the same tools as the ribbon and shows its changes before they are applied.",
+ "ui_tour.ai.body": "Say in plain words what to build or change. The AI assistant uses the same tools as the ribbon and shows its changes before they are applied.",
  "ui_tour.help.title": "Help is one key away",
  "ui_tour.help.body": "Hover or focus any tool, panel or field and press F1, or press the ? button in a panel header. Help works offline and its search finds every topic.",
  "ui_tour.density.title": "Make it fit you",
