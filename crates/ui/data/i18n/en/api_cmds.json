@@ -96,6 +96,7 @@
  "api.cmd.list_versions": "List kept versions of the project",
  "api.cmd.compare_versions": "Compare two kept versions",
  "api.cmd.restore_version": "Ask to restore a kept version",
+ "api.cmd.save_version": "Keep a named version",
  "api.cmd.list_groups": "List element groups with their instances and members",
  "api.cmd.list_boundary_links": "List outline edges and the walls they follow",
  "api.cmd.plan_rooms": "Floor plans from a list of rooms, with their numbers"

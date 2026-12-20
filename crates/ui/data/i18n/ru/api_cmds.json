@@ -78,6 +78,7 @@
  "api.cmd.list_versions": "Список сохранённых версий проекта",
  "api.cmd.compare_versions": "Сравнить две сохранённые версии",
  "api.cmd.restore_version": "Попросить восстановить версию",
+ "api.cmd.save_version": "Сохранить именованную версию",
  "api.cmd.get_reference": "Привязка, выбранная на экране",
  "api.cmd.define_family": "План: семейство из структурированного описания",
  "api.cmd.create_geometry": "План: тела и массы из геометрических операций",

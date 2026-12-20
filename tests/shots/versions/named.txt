@@ -1,0 +1,5 @@
+# Version history with a name typed for the next named version.
+size 1600x1000
+versions-demo named
+frames 40
+shot versions_named.png
