@@ -722,7 +722,7 @@ mod tests {
                 .width(),
             320.0
         );
-        assert!(at("classic", 1279.0).collapsed.contains(&PanelId::Browser));
+        assert!(at("classic", 1280.0).collapsed.contains(&PanelId::Browser));
         assert!(!at("classic", 1366.0).collapsed.contains(&PanelId::Browser), "a 1366 laptop keeps the whole tree");
         assert!(!at("classic", 1500.0).collapsed.contains(&PanelId::Browser));
         assert!(
