@@ -228,6 +228,8 @@ pub(super) fn all(
 ) -> Result<(), String> {
     let e = |e: ddc_model::Error| e.to_string();
     let sql = model.sql();
+    let mut kg_unit: Option<u32> = None;
+    let mut density: BTreeMap<String, Option<f64>> = BTreeMap::new();
     for (kind, id, lv, mesh) in &x.members {
         if *lv != level {
             continue;
@@ -344,7 +346,16 @@ pub(super) fn all(
                 ("GrossVolume", 2, vol),
                 ("NetVolume", 2, vol),
             ];
-            super::qto(c, g, &format!("{table}-qto"), *id, qname, ent, &q);
+            let rho = *density.entry(mat.clone()).or_insert_with(|| {
+                model.material(mat).ok().and_then(|m| m.spec.density).filter(|d| d.is_finite() && *d > 0.0)
+            });
+            let weight = rho.map(|d| {
+                let unit = *kg_unit.get_or_insert_with(|| {
+                    c.s.add("IFCSIUNIT", &[s("*"), s(".MASSUNIT."), s(".KILO."), s(".GRAM.")])
+                });
+                (unit, vol * d)
+            });
+            super::qto_kg(c, g, &format!("{table}-qto"), *id, qname, ent, &q, weight);
         }
         if !mat.is_empty() {
             let m = c.material(mat);
@@ -604,5 +615,41 @@ mod tests {
         // the element is kept, without a body
         assert_eq!(t.matches("=IFCROOF(").count(), 1);
         assert!(!t.contains("IFCPRODUCTDEFINITIONSHAPE"));
+    }
+
+    /// A steel beam and a concrete column carry NetWeight and GrossWeight (volume times density)
+    /// in their base quantity sets; a material without a density carries none.
+    #[test]
+    fn members_carry_their_weight_in_the_base_quantities() {
+        use ddc_model::{BeamJoin, BeamSpec, Just, MemberShape};
+        let mut m = Model::open(":memory:").unwrap();
+        let l0 = m.add_level("L0", 0.0).unwrap();
+        let steel = m.add_member_type("S", &MemberShape::Rect { b: 0.2, h: 0.3 }, "steel").unwrap();
+        let plain = m.add_member_type("P", &MemberShape::Rect { b: 0.2, h: 0.3 }, "zzqx unknown stuff").unwrap();
+        for (t, y) in [(steel, 0.0), (plain, 2.0)] {
+            m.add_beam(&BeamSpec {
+                top_level: None,
+                level: l0,
+                member_type: t,
+                a: (0.0, y, 3.0),
+                b: (5.0, y, 3.0),
+                bulge: 0.0,
+                yjust: Just::Center,
+                zjust: Just::Center,
+                rotation: 0.0,
+                start_ext: 0.0,
+                end_ext: 0.0,
+                join_start: BeamJoin::Auto,
+                join_end: BeamJoin::Auto,
+            })
+            .unwrap();
+        }
+        let rho = m.material("steel").unwrap().spec.density.expect("steel density");
+        let t = crate::ifc::export::export_ifc(&m).unwrap();
+        let w: Vec<&str> = t.lines().filter(|l| l.contains("IFCQUANTITYWEIGHT('NetWeight'")).collect();
+        assert_eq!(w.len(), 1, "{w:?}");
+        let kg: f64 = w[0].rsplit(',').nth(1).and_then(|v| v.parse().ok()).expect("a number");
+        assert!((kg - 0.2 * 0.3 * 5.0 * rho).abs() / kg < 0.01, "{kg} kg, density {rho}");
+        assert_eq!(t.matches("IFCQUANTITYWEIGHT('GrossWeight'").count(), 1);
     }
 }

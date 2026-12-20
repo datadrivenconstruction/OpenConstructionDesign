@@ -3010,7 +3010,7 @@
           }
         ]
       },
-      "summary": "Spatial query, one of near, inside, intersects, on_level, ray. Lengths in metres. Hits are refs sorted by distance then id, cut to limit (default 20); `more` counts the rest.",
+      "summary": "Spatial query, one of near, inside, intersects, on_level, ray. Lengths in metres. Hits are refs sorted by distance then id, cut to limit (default 20); `more` counts the rest; `set` holds every hit as a target {\"set\": id}.",
       "surface": "all",
       "text": "api.cmd.query_spatial",
       "version": 2
@@ -6923,7 +6923,7 @@
           }
         ]
       },
-      "summary": "Plan: build geometry with a deterministic script, for many parts (frames, domes, stairs, patterns). Syntax: `local x = 1`, `for i = 1, n do ... end`, `if a then ... end`, `function f(a) return a end`, tables {1, 2} and {k = v}, `--` comments, math.*. No files, network, clock or random. Units in the script are metres and radians; write lengths as len(\"1200 mm\") or mm(1200), angles as deg(30). Stdlib: param(name, default, {min, max}) (bounds of a value with a unit carry a unit too: min = \"2 m\") declares an input the person can change later (default \"12 m\" is a length); vec3(x, y, z) with + - * and :dot :cross :length :unit; translate(v), rot_x/rot_y/rot_z(a), rot(axis, a), m1 * m2, m * v, m * form; profile.rect(w, h), circle(r), ring(ro, ri), chs(d, t), rhs(w, h, t), shs(b, t), i, h, c, t, l(h, b, t), polygon({{x, y}, ...}), named(\"IPE 200\") from the catalog, list(); forms: extrude(prof, a, b) a member from point a to b, sweep(path, prof) with polyline({p, ...}, closed) or arc(centre, r, a0, a1) in plan, revolve(prof, centre, r, angle), loft({{profile = p, at = v}, ...}), transform(form, m); pattern(form, n, m), pattern_linear(form, n, step), pattern_radial(form, n, total_angle, centre) give lists of forms; part(name, form, material) and parts(name, forms, material) make elements; member{from = a, to = b, profile = \"HEA 200\", role = \"column\"} makes one straight member of any section (the role gives its IFC class: column, beam, brace, chord, diagonal...), slab{outline = {{0, 0}, {6, 0}, {6, 4}}, z = 3, thickness = \"200 mm\", holes = {...}} a flat slab with its top at z; group(name, function or list) and define_component(name, forms) + place(comp, at, rot, role) give parts stable keys group/name (a role such as \"blade\" or \"gondola\" also makes the placed group a component of that name, which counts and schedules read); boolean(cut|union|intersect, part, form) turns an extruded part without a material into a mass and adds the tool and the linked result as masses, a rerun cannot change such a part; constrain(coincident|distance|parallel|perpendicular, a, b, value) is checked at once to 1 mm; measure(a, b) or measure(x) reports a length; assert(cond, message). Blocks build whole structures from one options table with shared nodes: tower, space_frame, arch, vault, helix_stair, helix_ramp, fins, bridge, stadium_roof, surface_grid over surf.*, hypar_umbrella, membrane, perforated_panel; end with audit{strict = true} (missed nodes, clashes, floating parts); script_recipes lists their options and worked examples. A script longer than one reply allows (a call cut off as invalid JSON) goes in parts: run_script with more=true for each part but the last. Limits: 2 s CPU, 256 MB, 200000 steps and 20000 elements unless allow_many. Errors come back with line, column and a hint. Apply stores the script as a recipe; rerun_recipe changes its params later. Draft only: nothing reaches the model before Apply.",
+      "summary": "Plan: build geometry with a deterministic script, for many parts (frames, domes, stairs, patterns). Syntax: `local x = 1`, `for i = 1, n do ... end`, `if a then ... end`, `function f(a) return a end`, tables {1, 2} and {k = v}, `--` comments, math.*. No files, network, clock or random. Units in the script are metres and radians; write lengths as len(\"1200 mm\") or mm(1200), angles as deg(30). Stdlib: param(name, default, {min, max}) (bounds of a value with a unit carry a unit too: min = \"2 m\") declares an input the person can change later (default \"12 m\" is a length); vec3(x, y, z) with + - * and :dot :cross :length :unit; translate(v), rot_x/rot_y/rot_z(a), rot(axis, a), m1 * m2, m * v, m * form; profile.rect(w, h), circle(r), ring(ro, ri), chs(d, t), rhs(w, h, t), shs(b, t), i, h, c, t, l(h, b, t), polygon({{x, y}, ...}), named(\"IPE 200\") from the catalog, list(); forms: extrude(prof, a, b) a member from point a to b, sweep(path, prof) with polyline({p, ...}, closed) or arc(centre, r, a0, a1) in plan, revolve(prof, centre, r, angle) a ring sweep, revolve_axis({{r, z}, ...}, a, b, angle) a solid of revolution about the axis a-b (a dome, vase, bulb), loft({{profile = p, at = v}, ...}), transform(form, m); pattern(form, n, m), pattern_linear(form, n, step), pattern_radial(form, n, total_angle, centre) give lists of forms; part(name, form, material) and parts(name, forms, material) make elements; member{from = a, to = b, profile = \"HEA 200\", role = \"column\"} makes one straight member of any section (the role gives its IFC class: column, beam, brace, chord, diagonal...), slab{outline = {{0, 0}, {6, 0}, {6, 4}}, z = 3, thickness = \"200 mm\", holes = {...}} a flat slab with its top at z; group(name, function or list) and define_component(name, forms) + place(comp, at, rot, role) give parts stable keys group/name (a role such as \"blade\" or \"gondola\" also makes the placed group a component of that name, which counts and schedules read); boolean(cut|union|intersect, part, form) turns an extruded part without a material into a mass and adds the tool and the linked result as masses, a rerun cannot change such a part; constrain(coincident|distance|parallel|perpendicular, a, b, value) is checked at once to 1 mm; measure(a, b) or measure(x) reports a length; assert(cond, message). Blocks build whole structures from one options table with shared nodes: tower, space_frame, arch, vault, helix_stair, helix_ramp, fins, bridge, stadium_roof, surface_grid over surf.*, hypar_umbrella, membrane, perforated_panel; end with audit{strict = true} (missed nodes, clashes, floating parts); script_recipes lists their options and worked examples. A script longer than one reply allows (a call cut off as invalid JSON) goes in parts: run_script with more=true for each part but the last. Limits: 2 s CPU, 256 MB, 200000 steps and 20000 elements unless allow_many. Errors come back with line, column and a hint. Apply stores the script as a recipe; rerun_recipe changes its params later. Draft only: nothing reaches the model before Apply.",
       "surface": "all",
       "text": "api.cmd.run_script",
       "version": 2
@@ -20463,6 +20463,10 @@
             "description": "Refraction index 1 to 3, glass 1.5, water 1.33",
             "type": "number"
           },
+          "joint": {
+            "description": "Joint added to each side of unit_size, metres; default 0",
+            "type": "number"
+          },
           "look": {
             "description": "Library class from list_materials.library, e.g. steel, concrete, timber, glass, brick, render, grass",
             "maxLength": 40,
@@ -20480,6 +20484,21 @@
           "opacity": {
             "description": "1 opaque to 0 clear; default: opaque unless the class is glass",
             "type": "number"
+          },
+          "rate": {
+            "description": "Price of one rate_unit for the cost estimate (quantities group_by cost); needs rate_unit",
+            "type": "number"
+          },
+          "rate_unit": {
+            "description": "m2, m3, m, pcs or kg",
+            "enum": [
+              "m2",
+              "m3",
+              "m",
+              "pcs",
+              "kg"
+            ],
+            "type": "string"
           },
           "roughness": {
             "description": "Surface roughness 0 (mirror) to 1 (matt); default: the class value",
@@ -20516,6 +20535,14 @@
             "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
+          },
+          "unit_size": {
+            "description": "One piece (brick, block) [length, width, height] in metres: pcs = volume / piece with joint",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "type": "array"
           },
           "why": {
             "description": "One-sentence reason, for the history",
@@ -20628,7 +20655,7 @@
       "summary": "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it by name in layers, create_geometry parts and fields. Already so: no_effect.",
       "surface": "all",
       "text": "api.cmd.set_material",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
@@ -21199,7 +21226,7 @@
             "type": "string"
           },
           "views": {
-            "description": "What it is about: plans, sections, elevations, all; or level:ID, view:ID, a view's name; or a table: doors, windows, rooms, a schedule's name, a text document such as doc:description, doc:rooms",
+            "description": "What it is about: plans, sections, elevations, all; or level:ID, view:ID, view3d:ID, a view's name (saved 3D views too); or a table: doors, windows, rooms, a schedule's name, a text document such as doc:description, doc:rooms",
             "items": {
               "maxLength": 120,
               "type": "string"
@@ -31409,6 +31436,89 @@
       "summary": "Write the project as an IFC file into the project's exports folder (next to the saved project). Only a plain file name is accepted; the model does not change.",
       "surface": "agent",
       "text": "api.cmd.export_ifc",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "journal_read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "description": "Journal seq to read after; 0 or left out reads from the first entry",
+            "maximum": 1000000000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "limit": {
+            "description": "Most entries to answer, 1 to 200 (default 50)",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "The project's edit journal, oldest first after a seq: who made each edit, when, its title and why, and its ops envelope when it has one. Replay an entry by passing its envelope to ops_propose.",
+      "surface": "agent",
+      "text": "api.cmd.journal_read",
       "version": 1
     }
   ],

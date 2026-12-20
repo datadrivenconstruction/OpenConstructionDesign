@@ -729,6 +729,7 @@ impl Model {
         }
         let annots = self.dims(spec.level)?;
         let implicit = bbox[0].is_finite() && annots.is_empty();
+        let no_annots = annots.is_empty();
         if !bbox[0].is_finite() {
             bbox = [0.0; 4];
         } else if implicit {
@@ -794,6 +795,19 @@ impl Model {
         }
         if implicit {
             crate::views_axes::grid_chains(&mut prims, bbox);
+        } else if no_annots && !prims.iter().any(|p| matches!(p, ViewPrim::Cut { .. })) {
+            // a frame-only level (no walls cut): the axis chains span the grid itself
+            let mut gbb = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+            for p in &prims {
+                if let ViewPrim::Grid { a, b, .. } = p {
+                    for q in [a, b] {
+                        gbb = [gbb[0].min(q.0), gbb[1].min(q.1), gbb[2].max(q.0), gbb[3].max(q.1)];
+                    }
+                }
+            }
+            if gbb[0].is_finite() {
+                crate::views_axes::grid_chains(&mut prims, gbb);
+            }
         }
         self.hide_in_drawing(crate::phases::ViewKey::Plan(spec.level), &mut prims)?;
         Ok(PlanView { prims, bbox })

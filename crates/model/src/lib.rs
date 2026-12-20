@@ -184,6 +184,8 @@ mod geo_convert;
 mod groups;
 mod history;
 mod journal;
+mod clock;
+mod replay;
 mod imported;
 mod keys;
 mod host_voids;
@@ -407,6 +409,7 @@ mod qa_source_tests;
 mod qa_misc_tests;
 mod topic_clip;
 mod topics;
+pub mod markup;
 pub mod wall_types;
 pub mod wtime;
 pub mod versions;
@@ -415,6 +418,7 @@ pub use wall_types::{
     TypePack, TypeUse,
 };
 
+pub use markup::{Markup, MarkupKind, MarkupQuery, MarkupRequest, MarkupRow, MarkupSpace};
 pub use topic_clip::{clip_box, ClipBox, ClipPlane};
 pub use topics::{
     due_day as topic_due_day, normalize_due as topic_normalize_due, now_secs, today_day as topic_today,
@@ -552,6 +556,8 @@ pub use solid_member::{extrusion_axis, MemberAxis, MemberKind, SolidMember};
 pub use groups::{GroupInfo, InstInfo};
 pub use history::JournalEntry;
 pub use journal::Provenance;
+pub use clock::{Clock, FIXED_EPOCH_MS};
+pub use replay::{JournalReplay, ReplayStop};
 pub use ddc_ops;
 pub use imported::{
     mesh_area_volume, mesh_blobs, put_beam, put_ceiling, put_column, put_roof, ImportedMesh, PropWrite,
@@ -977,6 +983,7 @@ impl Model {
                 | rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC,
             |ctx| Ok(ctx.get::<Option<f64>>(0)?.filter(|x| *x >= 0.0).map(f64::sqrt)),
         )?;
+        clock::install(&db, clock::Clock::default_for(path))?;
         #[cfg(feature = "test-hooks")]
         db.trace_v2(rusqlite::trace::TraceEventCodes::SQLITE_TRACE_STMT, Some(query_count::on_trace))?;
         materials::COPY_OPEN.with(|c| c.set(!check));

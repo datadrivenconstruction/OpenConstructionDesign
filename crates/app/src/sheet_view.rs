@@ -43,6 +43,7 @@ mod print_job;
 pub(crate) use print_job::write_or_beside;
 mod print_view;
 mod props;
+pub mod redline;
 pub mod rev_cloud;
 mod stamp_tpl;
 #[cfg(test)]
@@ -136,6 +137,8 @@ pub struct Sheets {
     del_ask: Option<DelAsk>,
     /// A revision cloud being drawn: its points on the sheet, mm.
     cloud: Option<Vec<[f64; 2]>>,
+    /// A markup being drawn on the sheet.
+    redline: Option<redline::Draft>,
 }
 
 /// Confirmation card of a sheet delete: what goes away with the sheet.
@@ -735,6 +738,11 @@ pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
         let label = crate::editor::sec::display_name(spec);
         out.push((Payload::View(v, label.clone()), label, on(v)));
     }
+    for (id, spec) in ed.model.view3ds().unwrap_or_default() {
+        let v = ViewRef::View3d(id);
+        let label = format!("{} · {}", tr(ru, "v3d.views"), spec.name);
+        out.push((Payload::View(v, label.clone()), label, on(v)));
+    }
     // the project's schedule views first: they are what a sheet usually carries
     for d in schedule::views::list(ed) {
         let key = schedule::views::key(&d);
@@ -1084,6 +1092,12 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         ]
     };
 
+    redline::draw_open(ed, id, &to_s, &painter);
+    // a markup being drawn owns the clicks and keys
+    if st.redline.is_some() {
+        redline::canvas(ui, ed, st, id, &resp, &to_m, &to_s, &painter, ru);
+        return;
+    }
     // a revision cloud being drawn owns the clicks and keys
     if st.cloud.is_some() {
         rev_cloud::canvas(ui, ed, st, &resp, &c.placed, &vps, &to_m, &to_s, &painter, t.accent, ru);
@@ -2976,6 +2990,12 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
             deactivate();
             app.open_view(id);
         }
+        Some(ViewRef::View3d(id)) => {
+            deactivate();
+            app.view3d = true;
+            app.section = None;
+            crate::view3d::saved::apply(app, crate::view3d::Action::Restore(id));
+        }
         None => {}
     }
     if let Some(mut p) = with(|s| s.props.take()) {
@@ -3063,6 +3083,15 @@ pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
     });
     if what == "cloud" || what == "cloud_draw" {
         demo_cloud(&mut app.ed, a, what == "cloud_draw")?;
+    }
+    if what == "markups_views" {
+        redline::demo_views(&mut app.ed, a)?;
+        with(|st| st.active = None);
+    }
+    if matches!(what, "markups" | "markups_draw" | "markups_panel") {
+        let ru = app.sh.cat.lang == Lang::Ru;
+        let first = redline::demo(&mut app.ed, ru, a, what == "markups_draw")?;
+        crate::issues_ui::show_markups(first, what == "markups_panel");
     }
     match what {
         "props" => {
@@ -3380,6 +3409,29 @@ mod tests {
         let mut p = Print::new(None);
         p.pdf = false;
         assert!(print_to(&ed, true, &p, &[a], &dir).is_err());
+    }
+
+    #[test]
+    fn the_print_window_prints_open_markups_on_their_layer() {
+        use ddc_model::{Markup, MarkupKind, MarkupSpace, TopicEdit};
+        let mut ed = Editor::new_in_memory().unwrap();
+        let a = ed.model.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
+        let cloud = Markup::new(MarkupKind::Cloud, MarkupSpace::Sheet(a), vec![[20.0, 20.0, 0.0], [90.0, 60.0, 0.0]]);
+        let id = ed.model.markup_add("Check", "Ann", &[cloud], &[]).unwrap();
+        let dir = std::env::temp_dir().join(format!("ddc_marks_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let hex: String = io::MARKUP_LAYER.encode_utf16().map(|u| format!("{u:04X}")).collect();
+        let printed = |name: &str| {
+            let one = dir.join(name);
+            let mut p = Print::new(None);
+            p.separate = false;
+            print_to(&ed, true, &p, &[a], &one).unwrap();
+            String::from_utf8_lossy(&std::fs::read(&one).unwrap()).contains(&format!("<FEFF{hex}>"))
+        };
+        assert!(printed("open.pdf"), "an open markup prints on the markup layer");
+        ed.model.topic_edit(id, &TopicEdit { status: Some("resolved".into()), ..TopicEdit::default() }).unwrap();
+        assert!(!printed("resolved.pdf"), "a resolved markup does not print");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

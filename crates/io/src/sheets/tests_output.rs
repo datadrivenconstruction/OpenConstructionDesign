@@ -717,3 +717,23 @@ fn revision_cloud_prints_and_joins_the_revision_table() {
     let page: Vec<String> = pdf.page(0).unwrap().texts.iter().map(|t| t.string.clone()).collect();
     assert!(page.iter().any(|t| t == "Stair moved"), "{page:?}");
 }
+
+/// A saved 3D view placed on a sheet draws as lines in its viewport and reaches the PDF.
+#[test]
+fn a_3d_view_on_a_sheet_draws_its_lines_and_exports() {
+    let (mut m, _, _) = house();
+    let spec = ddc_model::View3dSpec { name: "Axon NE".into(), style: "hidden_line".into(), ..Default::default() };
+    let v = m.add_view3d(&spec).unwrap();
+    let s = m.add_sheet(&SheetDef::new("A-7", "Axon")).unwrap();
+    let def = ViewportDef { sheet: s, view: ViewRef::View3d(v), scale: 50.0, center: (150.0, 170.0), crop: None, title: "Axon NE".into() };
+    m.add_viewport(&def).unwrap();
+    let f = long(0);
+    let c = ctx(&f);
+    let d = compose_sheet(&m, s, &c).unwrap().drawing;
+    let lines = d.marks.iter().filter(|(k, mk)| *k == Some(0) && matches!(mk, Mark::Line { .. })).count();
+    assert!(lines >= 8, "{lines} lines in the 3D viewport");
+    let pdf = PdfFile::parse(&export_sheets_pdf(&m, &[s], &c).unwrap()).unwrap();
+    let empty = m.add_sheet(&SheetDef::new("A-8", "Empty")).unwrap();
+    let plain = PdfFile::parse(&export_sheets_pdf(&m, &[empty], &c).unwrap()).unwrap();
+    assert!(pdf.page(0).unwrap().shapes.len() >= plain.page(0).unwrap().shapes.len() + 8, "the axonometric reaches the page");
+}

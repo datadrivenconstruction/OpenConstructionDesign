@@ -343,3 +343,17 @@ fn the_assistant_makes_a_document_of_a_kind_nobody_foresaw() {
     edit(&mut ed, json!({"views": ["doc:permit"], "sheet": "A-002", "name": "Permit"}));
     assert!(tables(&ed).iter().any(|t| t.1.starts_with("doc:permit")), "{:?}", tables(&ed));
 }
+
+#[test]
+fn a_saved_3d_view_is_placed_on_a_sheet_by_its_name() {
+    let mut ed = with_set();
+    done(&mut ed, "save_view3d", json!({"title": "Save the axonometric", "name": "Axon NE", "target": [5.0, 5.0, 3.0], "yaw": 45.0, "pitch": 30.0, "distance": 40.0, "style": "hidden_line"}));
+    let id = ed.model.view3ds().unwrap().into_iter().find(|v| v.1.name == "Axon NE").unwrap().0;
+    edit(&mut ed, json!({"views": ["Axon NE"], "sheet": "A-7", "name": "Axonometric", "paper": "fit"}));
+    let on = ed.model.placements(ViewRef::View3d(id)).unwrap();
+    assert_eq!(on.len(), 1, "{on:?}");
+    assert_eq!(ed.model.sheet(on[0].1).unwrap().number, "A-7");
+    // an unknown name lists the saved 3D views by key
+    let r = refused(&mut ed, "edit_sheets", json!({"title": "x", "views": ["Axon SW"]}));
+    assert!(r.to_string().contains("view3d:"), "{r}");
+}

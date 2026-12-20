@@ -11,10 +11,11 @@ use crate::LayerSpec;
 /// Default gap between columns of a split schedule, mm.
 pub const DEFAULT_COLUMN_GAP: f64 = 4.0;
 
-const COLUMNS: [(&str, &str, &str); 3] = [
+const COLUMNS: [(&str, &str, &str); 4] = [
     ("sheet_schedule", "max_h", "REAL"),
     ("sheet_schedule", "col_gap", "REAL"),
     ("viewport", "detail", "TEXT"),
+    ("viewport", "view3d", "INTEGER"),
 ];
 
 /// Additive, by presence: columns are added to a new file too, migration order does not matter.
