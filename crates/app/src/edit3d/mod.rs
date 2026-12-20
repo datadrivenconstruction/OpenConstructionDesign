@@ -1308,6 +1308,13 @@ impl Edit3d {
         let click = clicked.is_some() && !over_handle;
         let pt = self.snap.map(|s| s.p);
         measure_saved::draw3d(&painter, &cam, ed, fg, bg, ov.warning);
+        // an armed markup takes the click: the surface under the pointer, else the level plane
+        let level_pt = ray.as_ref().and_then(|r| ray_plane(r, Vec3::new(0.0, 0.0, z0 as f32), Vec3::Z)).map(|x| x.1);
+        let mk_p = hit.as_ref().map(|h| h.point).or(level_pt).map(|v| [f64::from(v.x), f64::from(v.y), f64::from(v.z)]);
+        let to3 = |p: [f64; 3]| cam.to_screen(Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32));
+        if crate::markup_tool::frame3d(ui, &painter, ed, click, mk_p, &to3) {
+            return;
+        }
         // an armed plan tool takes the pointer, not the pick
         // (tool-first picking stays the 3D pick: the level plane cannot reach other levels)
         let routed = plan_route::takes_pointer(ed);
