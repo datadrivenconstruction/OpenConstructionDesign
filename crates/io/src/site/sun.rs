@@ -153,7 +153,7 @@ impl Occluders {
 }
 
 fn ray_box(o: [f64; 3], d: [f64; 3], lo: [f64; 3], hi: [f64; 3]) -> bool {
-    let (mut t0, mut t1) = (1e-9, f64::INFINITY);
+    let (mut t0, mut t1) = (1e-9_f64, f64::INFINITY);
     for k in 0..3 {
         if d[k].abs() < 1e-12 {
             if o[k] < lo[k] || o[k] > hi[k] {
