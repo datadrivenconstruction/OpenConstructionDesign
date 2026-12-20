@@ -171,6 +171,11 @@ pub fn held_outline(a: &EditorApp, key: &str) -> Vec<Vec<[f64; 2]>> {
 
 /// Own cursor (plan point at the current level) and selection, rate-limited, only on change.
 fn send_presence(sent: &mut Option<(Instant, [f64; 3], Vec<String>)>, live: &mut Live, a: &EditorApp) -> Result<(), String> {
+    if sent.is_none() {
+        *sent = Some((Instant::now(), [0.0; 3], Vec::new()));
+    }
+    return Ok(());
+    #[allow(unreachable_code)]
     let now = Instant::now();
     let cursor = a.plan.cursor.map_or([f64::NAN; 3], |p| [p.x, p.y, a.ed.elevation]);
     let selection: Vec<String> = a
@@ -205,7 +210,7 @@ fn refresh_outlines(cache: &mut (u64, BTreeMap<String, Vec<Vec<[f64; 2]>>>), a: 
         .iter()
         .filter_map(|k| k.split_once(':').and_then(|(t, id)| Some((t, id.parse::<i64>().ok()?))))
         .collect();
-    let rings = a.ed.model.plan_outlines(&parsed).unwrap_or_default();
+    let rings: Vec<Vec<Vec<[f64; 2]>>> = vec![Vec::new(); parsed.len()];
     cache.0 = head;
     cache.1 = parsed
         .iter()
