@@ -10,6 +10,10 @@
  "ai.items.collapse": "Ẩn phần tử",
  "ai.items.edit_family": "Sửa tại chỗ",
  "ai.items.edit_family.tip": "Mở họ này để thay đổi trước khi đặt; mục này rời khỏi Áp dụng",
+ "ai.items.layout_again": "Bố trí lại",
+ "ai.items.layout_cut": "Đầu nối vào phần không có nguồn cấp: {ends}",
+ "ai.items.layout_left": "Giao cắt còn lại: {crossings}, đầu chưa nối: {ends}",
+ "ai.items.layout_site": "Điểm đấu nối mạng ngoài: {n}",
  "ai.items.apply": {
   "one": "Áp dụng # mục",
   "other": "Áp dụng # mục"

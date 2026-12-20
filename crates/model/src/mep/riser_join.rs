@@ -21,15 +21,40 @@ pub(super) struct Stack {
 /// The riser `a..b` as a stack when it is vertical and crosses one of the level elevations
 /// (drops to fixtures stay inside a storey and are no risers).
 pub(super) fn stack_of(system: &str, a: V3, b: V3, levels: &[f64]) -> Option<Stack> {
-    let vertical = v2(a.x - b.x, a.y - b.y).len() < EPS;
+    upright(system, a, b).filter(|s| crosses(s, levels))
+}
+
+fn crosses(s: &Stack, levels: &[f64]) -> bool {
+    levels.iter().any(|&z| s.z0 < z - EPS && s.z1 > z + EPS)
+}
+
+/// A vertical piece inside one storey: a drop to a fixture, or the foot of a layout's riser.
+pub(super) fn foot_of(system: &str, a: V3, b: V3, levels: &[f64]) -> Option<Stack> {
+    upright(system, a, b).filter(|s| !crosses(s, levels))
+}
+
+fn upright(system: &str, a: V3, b: V3) -> Option<Stack> {
     let (z0, z1) = (a.z.min(b.z), a.z.max(b.z));
-    let crosses = levels.iter().any(|&z| z0 < z - EPS && z1 > z + EPS);
-    (vertical && crosses).then(|| Stack {
+    (v2(a.x - b.x, a.y - b.y).len() < EPS && z1 - z0 > EPS).then(|| Stack {
         system: system.to_string(),
         at: v2(a.x, a.y),
         z0,
         z1,
     })
+}
+
+/// The stacks with the foot the riser of a layout asked at `at` stands on: the riser of the
+/// lowest storey served crosses no level. Only where no stack of the system is there yet, and
+/// only the piece nearest to the point and under `layer`: the others are drops.
+pub(super) fn with_foot(stacks: &[Stack], feet: &[Stack], system: &str, at: V2, reach: f64, layer: f64) -> Vec<Stack> {
+    let near = |s: &&Stack| s.system == system && (s.at - at).len() <= reach + EPS;
+    let mut out = stacks.to_vec();
+    if !stacks.iter().any(|s| near(&s)) {
+        let d = |s: &Stack| (s.at - at).len();
+        let under = feet.iter().filter(near).filter(|s| s.z1 < layer - EPS);
+        out.extend(under.min_by(|a, b| d(a).total_cmp(&d(b)).then(b.z1.total_cmp(&a.z1))).cloned());
+    }
+    out
 }
 
 /// How the riser asked at a plan point meets the stacks of its system.
@@ -121,6 +146,20 @@ mod tests {
             z0,
             z1,
         }
+    }
+
+    #[test]
+    fn a_layouts_riser_stands_on_the_foot_below_and_not_on_a_drop() {
+        let (foot, drop) = (st(1.0, 1.9, 2.5), st(1.3, 0.6, 2.5));
+        let all = with_foot(&[], &[drop.clone(), foot.clone()], "Cold", v2(1.0, 0.0), 0.5, 6.0);
+        assert_eq!(all, vec![foot.clone()]);
+        let j = join_riser(&all, "Cold", v2(1.0, 0.0), 0.5, (2.2, 6.0), 6.0);
+        let Join::New { a, below, .. } = j else { panic!("{j:?}") };
+        assert!((a.z - 2.5).abs() < 1e-9 && below.is_some());
+        // a stack already there is the one to join; another system's foot never is
+        let up = st(1.0, 2.5, 6.0);
+        assert_eq!(with_foot(&[up.clone()], &[foot.clone()], "Cold", v2(1.0, 0.0), 0.5, 9.0), vec![up]);
+        assert_eq!(with_foot(&[], &[foot], "Hot", v2(1.0, 0.0), 0.5, 6.0), vec![]);
     }
 
     #[test]

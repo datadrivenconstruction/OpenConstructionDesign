@@ -156,6 +156,8 @@
  "fam.type.bed": "Łóżko",
  "fam.type.pendent": "Zwisający",
  "fam.type.booster": "Zestaw podwyższania ciśnienia",
+ "fam.type.unit": "Urządzenie",
+ "fam.type.metered": "Z licznikiem",
  "fam.type.stair_fan": "Wentylator klatki schodowej",
  "fam.type.slow": "wolny",
  "fam.type.medium": "średni",
@@ -165,5 +167,8 @@
  "fam.type.genset": "Agregat prądotwórczy",
  "fam.type.string": "Cięciwa",
  "fam.type.core": "rdzeń",
- "fam.type.span": "przęsło"
+ "fam.type.span": "przęsło",
+ "fam.name.heat_generator": "Źródło ciepła",
+ "fam.name.cooling_cassette": "Kaseta chłodząca",
+ "fam.name.water_entry": "Przyłącze wody"
 }

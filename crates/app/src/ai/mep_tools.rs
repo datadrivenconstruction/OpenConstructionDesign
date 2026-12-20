@@ -28,6 +28,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("power_devices", power_devices),
     ("panel_schedule", panel_schedule),
     ("mate_connectors", mate_connectors),
+    ("layout_services", super::services::layout_services),
 ];
 
 /// Fixtures placed per item at most.
@@ -228,6 +229,7 @@ fn metrics_json(p: &MepPlanned) -> J {
         "z_max": fmt::num(m.z_max),
         "min_slope_pct": m.min_slope.map(fmt::num),
         "failed": m.failed.iter().map(|f| format!("comp:{}/{}", f.0, f.1)).collect::<Vec<_>>(),
+        "bad_cuts": &m.bad_cuts,
         "circuits": p.build.circuits.len(),
         "critical_pa": m.critical_pa.map(fmt::num),
         "critical_to": m.critical_to.as_ref().map(|f| format!("comp:{}/{}", f.0, f.1)),
@@ -517,7 +519,7 @@ fn level_has(m: &Model, table: &str, level: i64) -> bool {
 }
 
 /// The first slab or ceiling of the level whose outline holds the point.
-fn host_under(m: &Model, table: &str, level: i64, at: (f64, f64)) -> Option<i64> {
+pub(super) fn host_under(m: &Model, table: &str, level: i64, at: (f64, f64)) -> Option<i64> {
     let p = ddc_geom::v2(at.0, at.1);
     let ids: Vec<i64> = {
         let mut st = m.sql().prepare(&format!("SELECT id FROM {table} WHERE level=?1 ORDER BY id")).ok()?;
