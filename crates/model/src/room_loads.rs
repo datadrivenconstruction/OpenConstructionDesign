@@ -433,6 +433,25 @@ impl Model {
         Ok(LoadsWritten { basis, rooms, locked })
     }
 
+    /// Hash of the stored heating results, the one the review status of the heating loads is
+    /// given for; None while no load has been calculated.
+    pub fn heating_result_hash(&self) -> Result<Option<String>, Error> {
+        let guid = new_guid(GUIDS[0]);
+        let Some(d) = load_defs(&self.db)?.into_iter().find(|d| d.spec.guid.as_deref() == Some(guid.as_str())) else {
+            return Ok(None);
+        };
+        let mut rows: Vec<String> = self
+            .param_values(d.id)?
+            .into_iter()
+            .map(|((k, id), v)| format!("{k}:{id}={}", v.as_f64().map_or(String::new(), |x| format!("{x:.1}"))))
+            .collect();
+        if rows.is_empty() {
+            return Ok(None);
+        }
+        rows.sort();
+        Ok(Some(crate::review::result_hash(&rows)))
+    }
+
     fn load_rooms(&self) -> Result<Vec<Room>, Error> {
         let mut st = self.db.prepare(
             "SELECT r.id, r.level, r.name, r.number, r.height, q.area, q.volume, q.rings, \
