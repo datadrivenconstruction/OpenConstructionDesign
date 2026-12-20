@@ -367,8 +367,9 @@ fn a_room_with_a_hole_has_a_floor_and_a_ceiling_with_the_hole_taken_out() {
         assert!((s.area - net).abs() < 1e-6 * net, "{kind:?}: {} of {net}", s.area);
         assert!(s.poly.len() > 8, "outline and hole in one polygon");
     }
-    // the walls of the hole face the room: 4 around the outside, 4 around the shaft
-    assert_eq!(e.surfaces.iter().filter(|s| s.kind.is_wall()).count(), 8);
+    // the walls run round the outline and round the hole: 4 x 7.7 m and 4 x 2.3 m of wall faces
+    let run: f64 = e.surfaces.iter().filter(|s| s.kind.is_wall()).map(|s| s.width).sum();
+    assert!((run - (4.0 * 7.7 + 4.0 * 2.3)).abs() < 0.05, "{run}");
     both_formats_pass(&e);
 }
 

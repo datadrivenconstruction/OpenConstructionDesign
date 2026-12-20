@@ -1,7 +1,7 @@
 {
  "cmd.data.export_gbxml": "Экспорт gbXML…",
  "cmd.data.export_gbxml.desc": "Сохраняет энергетическую модель как файл gbXML 7.03: пространства из помещений, поверхности с их соседями, окна и двери, конструкции со слоями и значениями U.",
- "cmd.data.export_idf": "Экспорт EnergyPlus IDF…",
+ "cmd.data.export_idf": "Экспорт IDF…",
  "cmd.data.export_idf.desc": "Сохраняет энергетическую модель как входной файл EnergyPlus 24.2 (IDF): зоны из помещений, поверхности с их соседями, окна и двери, конструкции со слоями.",
  "fmenu.export.gbxml": "Энергетическая модель gbXML (.gbxml)",
  "fmenu.export.idf": "Энергетическая модель EnergyPlus (.idf)",
