@@ -548,8 +548,11 @@ fn line_depth(i: VOut, px: f32) -> f32 {
     // face is extrapolated onto it by up to a pixel, while its first end stays under the cover
     let tol0 = 1e-4 + 1e-6 * max(max(abs(i.start.x), abs(i.start.y)), abs(i.start.z));
     let off0 = dot(m, i.start) - bitcast<f32>(seen.w);
-    if (d > z && id != GROUND_ID && abs(o.x) <= 1.0 && abs(off) <= tol && abs(off0) <= tol0) {
-        return min(d * 1.00001, 1.0);
+    if (d > z && id != GROUND_ID && abs(o.x) <= 1.0 && abs(off) <= tol) {
+        if (abs(off0) <= tol0) { return min(d * 1.00001, 1.0); }
+        // the point is on the face but the edge is not: an end extrapolated onto it from under
+        // the cover. Its depth equals the face's, so the plain depth return below would pass it
+        if (hi <= 0.0) { return 0.0; }
     }
     // the line is a pixel wide: one that ends under the outline of another element stays under it
     if (under && (hi <= 0.0 || id != GROUND_ID)) { return 0.0; }
