@@ -131,3 +131,21 @@ fn ifc_export_profile() {
     }
     eprintln!("IFC-PROFILE export of {n}: {secs:.2} s");
 }
+
+/// Every wall that bounds a room is related to it, as the model's own boundaries say.
+#[test]
+fn the_space_boundaries_are_the_models_room_boundaries() {
+    let mut m = Model::open(":memory:").unwrap();
+    let ty = types(&mut m);
+    let lv = m.add_level("L0", 0.0).unwrap();
+    storey(&mut m, lv, ty, 6, 5);
+    let rooms: Vec<i64> = {
+        let mut st = m.sql().prepare("SELECT id FROM room ORDER BY id").unwrap();
+        st.query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect()
+    };
+    assert_eq!(rooms.len(), 30);
+    let expected: usize = rooms.iter().map(|r| m.room_boundaries(*r).unwrap().len()).sum();
+    assert_eq!(expected, 30 * 4, "every room of the grid has four walls");
+    let text = crate::ifc::export_ifc(&m).unwrap();
+    assert_eq!(text.matches("=IFCRELSPACEBOUNDARY(").count(), expected);
+}
