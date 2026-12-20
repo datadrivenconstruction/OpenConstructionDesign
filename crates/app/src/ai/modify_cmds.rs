@@ -740,10 +740,36 @@ pub fn set_material(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
         ior: opt("ior", "1 to 3")?,
     };
     surface.check().map_err(|e| bad("surface", &e.to_string()))?;
-    if look.is_none() && color.is_none() && texture.is_none() && surface.is_default() && ddc_model::material_look::look_of(&name).is_none() {
-        return Err(bad("look", "give look, color, texture or a surface value (or a name that names a library look)"));
+    let rate = match (&a["rate"], a["rate_unit"].as_str()) {
+        (J::Null, None) => None,
+        (J::Null, Some(_)) => return Err(bad("rate", "rate_unit needs a rate")),
+        (_, None) => return Err(bad("rate_unit", &format!("needs one of {}", ddc_model::RATE_UNITS.join(", ")))),
+        (_, Some(u)) => {
+            let r = ddc_model::MaterialRate { value: number(a, "rate", "a price per rate_unit")?, unit: u.trim().to_ascii_lowercase() };
+            r.check().map_err(|e| bad("rate", &e.to_string()))?;
+            Some(r)
+        }
+    };
+    let piece_m3 = match &a["unit_size"] {
+        J::Null => None,
+        v => {
+            let d = numbers(v).filter(|d| d.len() == 3 && d.iter().all(|x| x.is_finite() && *x > 0.0));
+            let d = d.ok_or_else(|| bad("unit_size", "needs [length, width, height] in metres, each above 0"))?;
+            let joint = match &a["joint"] {
+                J::Null => 0.0,
+                _ => number(a, "joint", "metres")?,
+            };
+            if !(joint.is_finite() && (0.0..=1.0).contains(&joint)) {
+                return Err(bad("joint", "needs 0 to 1 metre"));
+            }
+            Some((d[0] + joint) * (d[1] + joint) * (d[2] + joint))
+        }
+    };
+    let priced = rate.is_some() || piece_m3.is_some();
+    if !priced && look.is_none() && color.is_none() && texture.is_none() && surface.is_default() && ddc_model::material_look::look_of(&name).is_none() {
+        return Err(bad("look", "give look, color, texture, a surface value, rate with rate_unit or unit_size (or a name that names a library look)"));
     }
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::SetMaterial { name, look, color, texture, surface }))
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::SetMaterial { name, look, color, texture, surface, rate, piece_m3 }))
 }
 
 /// A shift beyond the unit limit, or not a finite number, is refused.

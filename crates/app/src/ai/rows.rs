@@ -251,16 +251,23 @@ fn nums(pairs: [(&'static str, Option<f64>); 2]) -> Vec<(&'static str, f64)> {
         .collect()
 }
 
+/// Mass in kg of a member (volume times the density of its material); none without a density.
+fn weight(kg: Option<f64>) -> Option<(&'static str, f64)> {
+    kg.filter(|k| k.is_finite() && *k > 0.0).map(|k| ("weight", k))
+}
+
 fn extend(m: &Model, out: &mut Vec<Row>) {
     let member = |table: &str, kind: &str| {
         format!(
-            "SELECT e.id, e.level, t.name, q.volume, q.surface FROM {table} e
+            "SELECT e.id, e.level, t.name, q.volume, q.surface, q.volume*mt.density FROM {table} e
              JOIN member_type t ON t.id=e.mtype
+             LEFT JOIN material mt ON mt.name=t.material
              LEFT JOIN member_qty q ON q.kind='{kind}' AND q.ref=e.id ORDER BY e.id"
         )
     };
     out.extend(sql_rows(m, &member("col", "column"), |r| {
-        let n = nums([("volume", r.get(3)?), ("area", r.get(4)?)]);
+        let mut n = nums([("volume", r.get(3)?), ("area", r.get(4)?)]);
+        n.extend(weight(r.get(5)?));
         Ok(row(
             Sel::Body(BodyKind::Column, r.get(0)?),
             "column",
@@ -273,8 +280,10 @@ fn extend(m: &Model, out: &mut Vec<Row>) {
     out.extend(sql_rows(
         m,
         "SELECT e.id, e.level, t.name, q.volume, q.surface,
-            e.ax, e.ay, e.az, e.bx, e.by, e.bz, e.bulge, e.start_ext, e.end_ext
+            e.ax, e.ay, e.az, e.bx, e.by, e.bz, e.bulge, e.start_ext, e.end_ext,
+            q.volume*mt.density
          FROM beam e JOIN member_type t ON t.id=e.mtype
+         LEFT JOIN material mt ON mt.name=t.material
          LEFT JOIN member_qty q ON q.kind='beam' AND q.ref=e.id ORDER BY e.id",
         |r| {
             let mut n = nums([("volume", r.get(3)?), ("area", r.get(4)?)]);
@@ -286,6 +295,7 @@ fn extend(m: &Model, out: &mut Vec<Row>) {
                 query::axis_len(a, b, 0.0) + g(12)? + g(13)?
             };
             n.push(("length", plan.hypot(g(10)? - g(7)?)));
+            n.extend(weight(r.get(14)?));
             Ok(row(
                 Sel::Body(BodyKind::Beam, r.get(0)?),
                 "beam",

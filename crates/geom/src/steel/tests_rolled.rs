@@ -156,6 +156,18 @@ fn every_row_is_consistent() {
 }
 
 #[test]
+fn heavy_us_wide_flange_rows_are_in_the_catalogue() {
+    for n in ["W14x132", "W14x426", "W14x730", "W33x141", "W33x387", "W36x160", "W36x652"] {
+        let r = rolled::find(n).unwrap_or_else(|| panic!("{n} missing"));
+        assert_eq!(r.standard, "ASTM A6");
+        assert!(sections::find(n).is_some(), "{n} not a section");
+    }
+    // W14x426: d 18.7 in, bf 16.7 in, A 125 in2
+    let p = rolled::find("W14x426").unwrap().props;
+    assert!(rel(p.area, 125.0 * 0.0254f64.powi(2)) < 0.02, "A {}", p.area);
+}
+
+#[test]
 fn rolled_sections_reach_the_catalogues() {
     assert!(matches!(sections::find("HEM 300"), Some(Shape::I { .. })));
     assert!(matches!(sections::find("UB 305x165x40"), Some(Shape::I { .. })));

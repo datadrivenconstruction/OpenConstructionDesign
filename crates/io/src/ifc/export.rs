@@ -2022,8 +2022,15 @@ fn shaped_holes(model: &Model, wall: i64) -> Result<BTreeMap<i64, (ddc_geom::mes
 type Q<'a> = (&'a str, usize, f64);
 
 fn qto(c: &mut Ctx, g: &Geo, kind: &str, id: i64, name: &str, el: u32, q: &[Q]) {
+    qto_kg(c, g, kind, id, name, el, q, None);
+}
+
+/// `qto` with the weight in kg as `GrossWeight` and `NetWeight` (the mass unit entity, the
+/// value), for an element whose material has a density.
+#[allow(clippy::too_many_arguments)]
+fn qto_kg(c: &mut Ctx, g: &Geo, kind: &str, id: i64, name: &str, el: u32, q: &[Q], kg: Option<(u32, f64)>) {
     let ents = ["IFCQUANTITYLENGTH", "IFCQUANTITYAREA", "IFCQUANTITYVOLUME"];
-    let ql: Vec<u32> = q
+    let mut ql: Vec<u32> = q
         .iter()
         .map(|(n, k, v)| {
             c.s.add(
@@ -2032,6 +2039,11 @@ fn qto(c: &mut Ctx, g: &Geo, kind: &str, id: i64, name: &str, el: u32, q: &[Q]) 
             )
         })
         .collect();
+    if let Some((unit, w)) = kg.filter(|k| k.1.is_finite() && k.1 > 0.0) {
+        for n in ["GrossWeight", "NetWeight"] {
+            ql.push(c.s.add("IFCQUANTITYWEIGHT", &[text(n), s(NONE), r(unit), real(w), s(NONE)]));
+        }
+    }
     let eq = c.rooted("IFCELEMENTQUANTITY", kind, id, name, &[s(NONE), list(&ql)]);
     c.rel(
         "IFCRELDEFINESBYPROPERTIES",

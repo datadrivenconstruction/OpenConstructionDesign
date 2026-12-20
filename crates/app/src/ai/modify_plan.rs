@@ -212,6 +212,9 @@ pub enum ToolAct {
         color: Option<u32>,
         texture: Option<(String, Option<f64>)>,
         surface: ddc_model::MaterialSurface,
+        /// Price of one unit of the material, and the volume of one piece with its joint (m3).
+        rate: Option<ddc_model::MaterialRate>,
+        piece_m3: Option<f64>,
     },
     /// Elements of a kind without a plan item of its own (`elem_create`).
     ElemCreate { table: &'static str, items: Vec<serde_json::Map<String, serde_json::Value>> },
@@ -326,7 +329,11 @@ pub enum ToolStep {
         spec: ddc_model::MaterialSpec,
         texture: Option<ddc_model::MaterialTexture>,
         surface: ddc_model::MaterialSurface,
+        rate: Option<ddc_model::MaterialRate>,
+        piece_m3: Option<f64>,
     },
+    /// The price and the piece volume of a material, its look untouched.
+    SetRate { name: String, rate: Option<ddc_model::MaterialRate>, piece_m3: Option<f64> },
     ElemCreate { table: &'static str, items: Vec<serde_json::Map<String, serde_json::Value>> },
     ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
     ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
@@ -1024,7 +1031,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         ToolStep::TimelineFamily { mass, name } => {
             Ok(vec![("comp_family", crate::elem::history::to_family(m, *mass, name)?.0)])
         }
-        ToolStep::SetMaterial { spec, texture, surface } => {
+        ToolStep::SetMaterial { spec, texture, surface, rate, piece_m3 } => {
             m.set_material(&spec.name, spec)?;
             if !surface.is_default() {
                 m.set_material_surface(&spec.name, surface)?;
@@ -1032,6 +1039,11 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             if let Some(t) = texture {
                 m.set_material_texture(&spec.name, Some((t.clone(), None)))?;
             }
+            write_price(m, &spec.name, rate.as_ref(), *piece_m3)?;
+            Ok(vec![])
+        }
+        ToolStep::SetRate { name, rate, piece_m3 } => {
+            write_price(m, name, rate.as_ref(), *piece_m3)?;
             Ok(vec![])
         }
         ToolStep::ElemCreate { table, items } => super::elem_create::run(m, *table, items),
@@ -1167,6 +1179,37 @@ fn lock_step(m: &Model, table: &str, id: i64, name: &str, on: bool) -> Result<To
     Ok(ToolStep::ParamLock { table: table.to_string(), id, name: name.to_string(), on })
 }
 
+fn write_price(
+    m: &mut ddc_model::Model,
+    name: &str,
+    rate: Option<&ddc_model::MaterialRate>,
+    piece_m3: Option<f64>,
+) -> Result<(), Error> {
+    if rate.is_some() {
+        m.set_material_rate(name, rate)?;
+    }
+    if piece_m3.is_some() {
+        m.set_material_piece(name, piece_m3)?;
+    }
+    Ok(())
+}
+
+/// The price of a material given without a look: refused as no effect when the row has it so.
+fn price_step(
+    m: &ddc_model::Model,
+    name: &str,
+    rate: Option<&ddc_model::MaterialRate>,
+    piece_m3: Option<f64>,
+) -> Result<ToolStep, PlanError> {
+    let same_rate = rate.is_none_or(|r| m.material_rate(name).ok().flatten().as_ref() == Some(r));
+    let same_piece = piece_m3.is_none_or(|p| m.material_piece(name).ok().flatten() == Some(p));
+    if same_rate && same_piece {
+        let why = format!("nothing to change: material {name} already has this price");
+        return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
+    }
+    Ok(ToolStep::SetRate { name: name.to_string(), rate: rate.cloned(), piece_m3 })
+}
+
 /// The material row a `SetMaterial` act writes: the current row (or a new one with class
 /// values) with the look's colour, then the given colour.
 fn material_step(
@@ -1176,6 +1219,8 @@ fn material_step(
     color: Option<u32>,
     texture: Option<&(String, Option<f64>)>,
     surface: &ddc_model::MaterialSurface,
+    rate: Option<&ddc_model::MaterialRate>,
+    piece_m3: Option<f64>,
 ) -> Result<ToolStep, PlanError> {
     use ddc_model::material_look::{look_by_key, look_of, LOOKS};
     let cur = m.material(name)?;
@@ -1225,7 +1270,9 @@ fn material_step(
         ior: surface.ior.or(held.ior),
     };
     merged.check().map_err(|e| PlanError(e.to_string()))?;
-    let unchanged = cur.id != 0 && spec == cur.spec && texture.is_none() && merged == held;
+    let priced = rate.is_some_and(|r| m.material_rate(name).ok().flatten().as_ref() != Some(r))
+        || piece_m3.is_some_and(|p| m.material_piece(name).ok().flatten() != Some(p));
+    let unchanged = cur.id != 0 && spec == cur.spec && texture.is_none() && merged == held && !priced;
     if unchanged {
         let why = format!("nothing to change: material {name} already looks so");
         return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
@@ -1234,7 +1281,7 @@ fn material_step(
         let why = format!("material {name} names no library look: give look, color or texture");
         return Err(PlanError(why));
     }
-    Ok(ToolStep::SetMaterial { spec, texture, surface: merged })
+    Ok(ToolStep::SetMaterial { spec, texture, surface: merged, rate: rate.cloned(), piece_m3 })
 }
 
 fn step(cx: &mut CompileCx<'_>, s: ToolStep, out: &mut Vec<ModelStep>) -> Result<(), PlanError> {
@@ -1699,8 +1746,13 @@ pub fn compile_tool(
             }
             ToolStep::Stamp(e.clone())
         }
-        ToolAct::SetMaterial { name, look, color, texture, surface } => {
-            material_step(&cx.ed.model, name, look.as_deref(), *color, texture.as_ref(), surface)?
+        ToolAct::SetMaterial { name, look, color, texture, surface, rate, piece_m3 } => {
+            let price_only = look.is_none() && color.is_none() && texture.is_none() && surface.is_default();
+            if price_only && (rate.is_some() || piece_m3.is_some()) {
+                price_step(&cx.ed.model, name, rate.as_ref(), *piece_m3)?
+            } else {
+                material_step(&cx.ed.model, name, look.as_deref(), *color, texture.as_ref(), surface, rate.as_ref(), *piece_m3)?
+            }
         }
         ToolAct::ElemCreate { table, items } => {
             ToolStep::ElemCreate { table: *table, items: super::elem_create::resolved(cx, items)? }

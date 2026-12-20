@@ -440,3 +440,59 @@ fn a_slab_schedule_says_it_covers_the_current_level_only() {
     assert!(v["scope"]["note"].as_str().unwrap().contains("current level only"), "{v}");
     near(&total(&v, "area")["total"], 76.0, "current level area");
 }
+
+/// Runs one write tool as the chat makes it and applies it to `ed`.
+fn write(ed: &mut Editor, tag: &str, name: &str, args: J) {
+    let mut r = PureRun::of_editor(ed, tag);
+    let o = r.call(name, &args);
+    assert!(!o.is_error, "{}", o.text);
+    r.apply(ed, &ddc_model::ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000)).unwrap();
+}
+
+#[test]
+fn a_member_schedule_has_a_weight_column_in_kg() {
+    let ed = steel();
+    let (v, _) = call(&ed, "qto_w_sched", "schedule", json!({"cat": "beam", "columns": ["type", "length", "weight"]}));
+    let col = v["cols"].as_array().unwrap().iter().position(|c| c == "weight").unwrap_or_else(|| panic!("{v}"));
+    let kg: Vec<f64> = v["rows"].as_array().unwrap().iter().map(|r| r[col].as_f64().unwrap_or_else(|| panic!("null weight: {v}"))).collect();
+    let total: f64 = kg.iter().sum();
+    assert!((total - 9812.5).abs() < 1.0, "{kg:?}");
+}
+
+#[test]
+fn steel_members_are_priced_once_the_material_has_a_rate() {
+    let mut ed = steel();
+    let (v, _) = call(&ed, "qto_cost0", "quantities", json!({"target": "beam", "group_by": "cost"}));
+    assert_eq!(v["status"], "no_rates", "{v}");
+    assert_eq!(v["layers"], 3, "the three beams are rows of the estimate: {v}");
+    write(&mut ed, "qto_cost_set", "set_material", json!({"title": "Steel price", "name": "Steel", "rate": 1.2, "rate_unit": "kg"}));
+    let (v, _) = call(&ed, "qto_cost1", "quantities", json!({"target": "beam", "group_by": "cost"}));
+    assert_eq!(v["status"], "priced", "{v}");
+    near(&v["total"], 9812.5 * 1.2, "cost");
+    let m = &v["by_material"][0];
+    assert_eq!(m["unit"], "kg", "{v}");
+    near(&m["qty"], 9812.5, "priced kg");
+}
+
+#[test]
+fn a_piece_size_gives_a_brick_count_and_bad_prices_are_refused() {
+    let mut ed = slabs();
+    write(
+        &mut ed,
+        "qto_piece",
+        "set_material",
+        json!({"title": "Brick", "name": "brick", "unit_size": [0.25, 0.12, 0.065], "joint": 0.01, "rate": 0.4, "rate_unit": "pcs"}),
+    );
+    let piece = ed.model.material_piece("brick").unwrap().expect("piece volume");
+    assert!((piece - 0.26 * 0.13 * 0.075).abs() < 1e-12, "{piece}");
+    assert_eq!(ed.model.material_rate("brick").unwrap().unwrap().unit, "pcs");
+    let mut r = PureRun::of_editor(&ed, "qto_bad_rate");
+    for bad in [
+        json!({"title": "t", "name": "brick", "rate": 1.0}),
+        json!({"title": "t", "name": "brick", "rate": -1.0, "rate_unit": "kg"}),
+        json!({"title": "t", "name": "brick", "rate": 1.0, "rate_unit": "ft"}),
+        json!({"title": "t", "name": "brick", "unit_size": [0.25, 0.0, 0.065]}),
+    ] {
+        assert!(r.call("set_material", &bad).is_error, "{bad}");
+    }
+}
