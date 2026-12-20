@@ -55,6 +55,10 @@ fn air_unit(q: f64) -> (&'static str, f64, f64, f64) {
 
 /// A unit of the plant: family and type, its plan size and height, the flow of its connectors
 /// and the height it hangs at when it goes on a wall.
+/// From a window's side to the axis of a run rising beside it: what the router keeps clear of
+/// an opening and the run's own half, m.
+const WINDOW_PAD: f64 = 0.45;
+
 struct Unit<'a> {
     family: &'a str,
     ty: &'a str,
@@ -244,12 +248,24 @@ impl Run<'_, '_, '_> {
         if u.outer {
             tries.insert(0, (true, ground));
         }
+        // what leaves a floor unit rises beside it: never through the padding of a window, where
+        // the room has the place
+        let sides = match u.wall {
+            Some(_) => vec![Some(0.3)],
+            None => vec![Some(w / 2.0 + WINDOW_PAD), None],
+        };
+        let mut each: Vec<(bool, Option<f64>, usize)> = vec![];
+        for (outer, list) in &tries {
+            for i in list {
+                each.extend(sides.iter().map(|side| (*outer, *side, *i)));
+            }
+        }
         let mut hit = None;
-        for (outer, i) in tries.into_iter().flat_map(|(o, l)| l.into_iter().map(move |i| (o, i))) {
+        for (outer, riser, i) in each {
             if self.b.rooms[i].drop.unwrap_or(0.0).max(2.4) < h + 0.2 {
                 continue;
             }
-            let fit = Fit { hosted: u.wall.is_some(), outer, riser: u.wall.map(|_| 0.3), ..Fit::default() };
+            let fit = Fit { hosted: u.wall.is_some(), outer, riser, ..Fit::default() };
             if let Some(s) = self.b.spread(i, 1, (w, d), &fit, &[]).first() {
                 hit = Some((i, *s));
                 break;

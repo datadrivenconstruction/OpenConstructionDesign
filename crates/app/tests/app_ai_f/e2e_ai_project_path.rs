@@ -372,41 +372,47 @@ fn project_path_mixed() {
 
 #[test]
 fn project_path_clinic() {
-    whole("project_clinic");
+    let d = whole("project_clinic");
+    // one storey: its heating main starts at the plant's own connection
+    for (_, on, all) in d.joined.iter().filter(|j| j.0 == "heating") {
+        assert!(on * 10 >= all * 9, "clinic: heating reaches {on} of {all} radiators: {:?}", d.missed);
+    }
 }
 
-/// A single storey heated from a plant in one of its rooms: the main starts at the plant's own
-/// connection, not at a riser, and still reaches the radiators on the outer walls.
+/// A single storey heated from a plant in its store: the main starts at the plant's own connection,
+/// not at a riser. The plant stands clear of the store's window, whose padding would close in the
+/// way up from its connections, and the radiators are reached.
 #[test]
 fn project_path_one_storey_heating_from_its_plant() {
     one_storey(Some(&["heating"]));
 }
 
-/// The same with every system the building needs: the plant room is shared with air handling.
+/// The same with every system the building needs: the store is shared with air handling.
 #[test]
 fn project_path_one_storey_all_services() {
     one_storey(None);
 }
 
 fn one_storey(systems: Option<&[&str]>) {
-    std::env::set_var("DDC_LAYOUT_TRACE", "1");
     let scene = serde_json::json!({
         "title": "One storey", "levels": [{"name": "Ground floor", "elevation": 0, "height": 3.5}],
         "rooms": [
-            {"level": "Ground floor", "name": "Office", "use": "office", "polygon": [[0, 0], [9, 0], [9, 7], [0, 7]],
-             "doors": [{"edge": 1, "offset": 3.5}], "windows": [{"edge": 0, "offset": 4.5, "width": 1.6}]},
-            {"level": "Ground floor", "name": "Store", "use": "storage", "polygon": [[9, 0], [14, 0], [14, 7], [9, 7]],
-             "windows": [{"edge": 0, "offset": 2.5, "width": 1.6}]}
+            {"level": "Ground floor", "name": "Laboratory", "use": "lab", "polygon": [[26, 10], [31, 10], [31, 17], [26, 17]],
+             "doors": [{"edge": 0, "offset": 2.5}], "windows": [{"edge": 2, "offset": 2.5, "width": 1.6}]},
+            {"level": "Ground floor", "name": "Store", "use": "storage", "polygon": [[31, 10], [36, 10], [36, 17], [31, 17]],
+             "doors": [{"edge": 0, "offset": 2.5}], "windows": [{"edge": 2, "offset": 2.5, "width": 1.6}]},
+            {"level": "Ground floor", "name": "Corridor", "use": "corridor", "polygon": [[26, 7], [36, 7], [36, 10], [26, 10]],
+             "doors": [{"edge": 1, "offset": 1.5, "width": 1.2}], "windows": [{"edge": 3, "offset": 1.5}]}
         ],
-        "slabs": [{"level": "Ground floor", "polygon": [[0, 0], [14, 0], [14, 7], [0, 7]]}],
-        "roofs": [{"level": "Ground floor", "kind": "flat", "polygon": [[0, 0], [14, 0], [14, 7], [0, 7]]}]
+        "slabs": [{"level": "Ground floor", "polygon": [[26, 7], [36, 7], [36, 17], [26, 17]]}],
+        "roofs": [{"level": "Ground floor", "kind": "flat", "polygon": [[26, 7], [36, 7], [36, 17], [26, 17]]}]
     });
     let mut lay = serde_json::json!({"title": "Building services"});
     if let Some(s) = systems {
         lay["systems"] = serde_json::json!(s);
     }
     let p = serde_json::json!({
-        "prompt": "A one-storey office with a store, heated",
+        "prompt": "A one-storey laboratory with a store, heated",
         "steps": [[["load_tools", {"groups": ["scene", "mep"]}], ["author_scene", scene]], [["layout_services", lay]]]
     });
     let r = build_of("one_storey", &p);
@@ -415,6 +421,31 @@ fn one_storey(systems: Option<&[&str]>) {
         say(format!("PROJECT one_storey services: {}", r.replies[i].0.chars().take(3000).collect::<String>()));
     }
     say(format!("PROJECT one_storey joined {:?} missed {:?}", d.joined, d.missed));
+    let m = &r.ed.model;
+    let plant: Vec<(f64, f64)> = {
+        let q = "SELECT (q.x0+q.x1)/2, (q.y0+q.y1)/2 FROM comp c JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family \
+                 JOIN comp_qty q ON q.comp=c.id WHERE f.name='Heat Generator'";
+        let mut st = m.sql().prepare(q).unwrap();
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        rows.map(Result::unwrap).collect()
+    };
+    let windows: Vec<((f64, f64), f64)> = {
+        let q = "SELECT w.ax, w.ay, w.bx, w.by, o.along + o.width / 2, o.width / 2 FROM opening o JOIN wall w ON w.id=o.wall WHERE o.kind='window'";
+        let mut st = m.sql().prepare(q).unwrap();
+        let rows = st
+            .query_map([], |r| {
+                let (a, b): ((f64, f64), (f64, f64)) = ((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?));
+                let t = r.get::<_, f64>(4)? / (b.0 - a.0).hypot(b.1 - a.1);
+                Ok(((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t), r.get::<_, f64>(5)?))
+            })
+            .unwrap();
+        rows.map(Result::unwrap).collect()
+    };
+    assert_eq!(plant.len(), 1, "one heat generator");
+    for (c, half) in &windows {
+        let far = (plant[0].0 - c.0).hypot(plant[0].1 - c.1);
+        assert!(far > half + 0.4 + 0.3, "the heat generator at {:?} stands in front of the window at {c:?} ({far:.2} m)", plant[0]);
+    }
     let (_, on, all) = *d.joined.iter().find(|j| j.0 == "heating").expect("radiators placed");
     assert!(all > 0 && on * 10 >= all * 9, "heating reaches {on} of {all} radiators: {:?}", d.missed);
 }

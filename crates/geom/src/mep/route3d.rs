@@ -1420,13 +1420,6 @@ impl Grow<'_> {
                 None
             }
         };
-        if std::env::var_os("DDC_LAYOUT_TRACE").is_some() && (self.s.lat.node(e).is_none() || goal.is_some()) {
-            let (l, near) = (&self.s.lat, |v: &[f64], x: f64| v.iter().copied().min_by(|a, b| (a - x).abs().total_cmp(&(b - x).abs())));
-            eprintln!(
-                "MEP-JOIN t{ti} at {:.3?} dir {:.2?} escape {e:.3?} node {:?} goal {goal:?} drop {} segs {} near x {:.3?} y {:.3?} z {:.3?} zs {:.2?} bounds {:.2?}",
-                t.at, t.dir, l.node(e), drop.is_some(), self.segs.len(), near(&l.xs, e.x), near(&l.ys, e.y), near(&l.zs, e.z), l.zs, rules.bounds
-            );
-        }
         let mut way = self.s.path(e, edir, eacc, goal, end);
         if way.is_none() && !far.is_empty() && !self.s.sealed {
             // what has room for a tee is out of reach: perhaps not what gets some now
