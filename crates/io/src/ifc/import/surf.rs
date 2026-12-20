@@ -452,44 +452,45 @@ fn local(fr: &Frame, p: V3) -> V3 {
     [dot(q, fr.x), dot(q, fr.y), dot(q, fr.z)]
 }
 
-/// A ring that runs up one meridian from pole to pole and back down it bounds the whole sphere:
-/// the face is the rectangle of all longitudes and latitudes, the pole edges having no length.
-fn whole_sphere(fr: &Frame, r: f64, ring: &[V3], sense: bool) -> Option<UvRing> {
-    let loc: Vec<(f64, f64)> = ring
-        .iter()
-        .map(|p| {
-            let q = local(fr, *p);
-            let h = q[0].hypot(q[1]);
-            (if h > 1e-7 * r { q[1].atan2(q[0]) } else { f64::NAN }, q[2].atan2(h))
-        })
-        .collect();
-    let lons: Vec<f64> = loc.iter().map(|q| q.0).filter(|l| l.is_finite()).collect();
-    let lon0 = *lons.first()?;
-    if lons.iter().any(|l| wrap(l - lon0).abs() > 1e-6) {
+/// A ring whose points all lie on one line of constant first parameter (a seam walked out and
+/// back, with or without a pole at its ends) bounds a whole period of that parameter: the face is
+/// the rectangle of one period times the seam's range, and the seam is both its sides. `loc` holds
+/// (first parameter or NaN at a point with none, second parameter) per ring point. Any surface
+/// periodic in its first parameter can use this.
+fn degenerate_domain(loc: &[(f64, f64)], ring: &[V3], period: f64, sense: bool) -> Option<UvRing> {
+    let u0 = loc.iter().map(|q| q.0).find(|u| u.is_finite())?;
+    if loc.iter().filter(|q| q.0.is_finite()).any(|q| wrap_to(q.0 - u0, period).abs() > 1e-6) {
         return None;
     }
-    let pole = |q: &(f64, f64)| !q.0.is_finite();
-    let south = loc.iter().position(|q| pole(q) && q.1 < 0.0)?;
-    let north = loc.iter().position(|q| pole(q) && q.1 > 0.0)?;
-    let n = ring.len();
+    let n = loc.len();
+    let low = (0..n).min_by(|&a, &b| loc[a].1.total_cmp(&loc[b].1))?;
+    let high = (0..n).max_by(|&a, &b| loc[a].1.total_cmp(&loc[b].1))?;
+    if loc[high].1 - loc[low].1 < 1e-9 {
+        return None;
+    }
+    // ring indices from `from` to `to`, ends included when they are real points
     let walk = |from: usize, to: usize| -> Vec<usize> {
         let mut v = vec![];
-        let mut i = (from + 1) % n;
-        while i != to && v.len() < n {
-            if !pole(&loc[i]) {
+        let mut i = from;
+        for _ in 0..=n {
+            if loc[i].0.is_finite() {
                 v.push(i);
+            }
+            if i == to {
+                break;
             }
             i = (i + 1) % n;
         }
         v
     };
-    let (up, down) = (walk(south, north), walk(north, south));
-    let east = lon0 + TAU;
-    let mut pts: Vec<([f64; 2], Option<V3>, bool)> = vec![([lon0, -FRAC_PI_2], None, false), ([east, -FRAC_PI_2], None, false)];
+    let (up, down) = (walk(low, high), walk(high, low));
+    let east = u0 + period;
+    let (vlo, vhi) = (loc[low].1, loc[high].1);
+    let mut pts: Vec<([f64; 2], Option<V3>, bool)> = vec![([u0, vlo], None, false), ([east, vlo], None, false)];
     pts.extend(up.iter().map(|&i| ([east, loc[i].1], Some(ring[i]), true)));
-    pts.push(([east, FRAC_PI_2], None, false));
-    pts.push(([lon0, FRAC_PI_2], None, false));
-    pts.extend(down.iter().map(|&i| ([lon0, loc[i].1], Some(ring[i]), true)));
+    pts.push(([east, vhi], None, false));
+    pts.push(([u0, vhi], None, false));
+    pts.extend(down.iter().map(|&i| ([u0, loc[i].1], Some(ring[i]), true)));
     if !sense {
         pts.reverse();
     }
@@ -506,7 +507,15 @@ fn sphere_rings(fr: &Frame, r: f64, rings: &[Vec<V3>], sense: bool) -> Result<Ve
     let mut out = vec![];
     let mut wound = 0;
     for ring in rings {
-        if let Some(full) = whole_sphere(fr, r, ring, sense) {
+        let at: Vec<(f64, f64)> = ring
+            .iter()
+            .map(|p| {
+                let q = local(fr, *p);
+                let h = q[0].hypot(q[1]);
+                (if h > 1e-7 * r { q[1].atan2(q[0]) } else { f64::NAN }, q[2].atan2(h))
+            })
+            .collect();
+        if let Some(full) = degenerate_domain(&at, ring, TAU, sense) {
             out.push(full);
             continue;
         }
@@ -760,9 +769,139 @@ fn mid(a: V3, b: V3) -> V3 {
     mul(add(a, b), 0.5)
 }
 
+/// Parameter values shared by two opposite sides of a rectangle: the longer list when the other
+/// one holds only its corners, `Some(None)` when neither has more than the corners (the values
+/// are then chosen by chord tolerance), `None` when both have inner points that do not agree.
+fn shared_values(a: &[f64], b: &[f64], eps: f64) -> Option<Option<Vec<f64>>> {
+    let (x, y) = if a.len() >= b.len() { (a, b) } else { (b, a) };
+    if x.len() <= 2 {
+        return Some(None);
+    }
+    if y.len() > 2 && (y.len() != x.len() || y.iter().zip(x).any(|(p, q)| (p - q).abs() > eps)) {
+        return None;
+    }
+    Some(Some(x.to_vec()))
+}
+
+/// A face whose parameter region is the whole rectangle of its two parameters (a full period
+/// of a periodic surface, or a seam-bounded strip) is meshed as a grid: the boundary samples
+/// give the grid lines where they exist and chord tolerance gives the rest, so the mesh is
+/// conforming with its neighbours (boundary points are the edge samples) and closed by
+/// construction, with no ear clipping across collinear boundary points. None for other faces.
+fn rect_grid(s: &Surf, uv: &[UvRing]) -> Option<Result<Tri, Why>> {
+    if !matches!(s, Surf::Sphere { .. } | Surf::Torus { .. } | Surf::Cone { .. }) || uv.len() != 1 {
+        return None;
+    }
+    let r = &uv[0];
+    if r.pts.len() < 4 || r.pts.iter().any(|p| !(p[0].is_finite() && p[1].is_finite())) {
+        return None;
+    }
+    let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+    for p in &r.pts {
+        for k in 0..2 {
+            lo[k] = lo[k].min(p[k]);
+            hi[k] = hi[k].max(p[k]);
+        }
+    }
+    let (du, dv) = (hi[0] - lo[0], hi[1] - lo[1]);
+    if !(du > 1e-9 && dv > 1e-9) {
+        return None;
+    }
+    let (eu, ev) = (du * 1e-7, dv * 1e-7);
+    let (mut bottom, mut top, mut left, mut right) = (vec![], vec![], vec![], vec![]);
+    for p in &r.pts {
+        let sides = [(p[0] - lo[0]).abs() <= eu, (hi[0] - p[0]).abs() <= eu, (p[1] - lo[1]).abs() <= ev, (hi[1] - p[1]).abs() <= ev];
+        if !sides.iter().any(|x| *x) {
+            return None;
+        }
+        if sides[0] {
+            left.push(p[1]);
+        }
+        if sides[1] {
+            right.push(p[1]);
+        }
+        if sides[2] {
+            bottom.push(p[0]);
+        }
+        if sides[3] {
+            top.push(p[0]);
+        }
+    }
+    let tidy = |v: &mut Vec<f64>, eps: f64| {
+        v.sort_by(f64::total_cmp);
+        v.dedup_by(|a, b| (*a - *b).abs() <= eps);
+    };
+    tidy(&mut bottom, eu);
+    tidy(&mut top, eu);
+    tidy(&mut left, ev);
+    tidy(&mut right, ev);
+    let cols = shared_values(&bottom, &top, eu)?;
+    let rows = shared_values(&left, &right, ev)?;
+    let tol = chord_tol(s.size());
+    let spread = |a: f64, b: f64| (0..5).map(|k| a + (b - a) * k as f64 / 4.0).collect::<Vec<f64>>();
+    // chord tolerance picks the count of equal steps along one parameter
+    let generate = |a: f64, b: f64, dev: &dyn Fn(f64, f64) -> f64| -> Vec<f64> {
+        let mut n = 1usize;
+        while n < 256 {
+            let ok = (0..n).all(|k| dev(a + (b - a) * k as f64 / n as f64, a + (b - a) * (k + 1) as f64 / n as f64) <= tol);
+            if ok {
+                break;
+            }
+            n *= 2;
+        }
+        (0..=n).map(|k| a + (b - a) * k as f64 / n as f64).collect()
+    };
+    let bend = |p: V3, q: V3, m: V3| len(sub(m, mid(p, q)));
+    let row_samples = rows.clone().unwrap_or_else(|| spread(lo[1], hi[1]));
+    let cols = cols.unwrap_or_else(|| {
+        generate(lo[0], hi[0], &|a, b| {
+            row_samples.iter().map(|&v| bend(s.eval(a, v), s.eval(b, v), s.eval((a + b) / 2.0, v))).fold(0.0, f64::max)
+        })
+    });
+    let rows = rows.unwrap_or_else(|| {
+        generate(lo[1], hi[1], &|a, b| {
+            cols.iter().step_by((cols.len() / 8).max(1)).map(|&u| bend(s.eval(u, a), s.eval(u, b), s.eval(u, (a + b) / 2.0))).fold(0.0, f64::max)
+        })
+    });
+    let nearest = |v: &[f64], x: f64, eps: f64| v.iter().position(|y| (y - x).abs() <= 10.0 * eps);
+    let mut given: HashMap<(usize, usize), V3> = HashMap::new();
+    for (k, p) in r.pts.iter().enumerate() {
+        if let (Some(o), Some(i), Some(j)) = (r.orig[k], nearest(&cols, p[0], eu), nearest(&rows, p[1], ev)) {
+            given.entry((i, j)).or_insert(o);
+        }
+    }
+    let at = |i: usize, j: usize| given.get(&(i, j)).copied().unwrap_or_else(|| s.eval(cols[i], rows[j]));
+    let area: f64 = (0..r.pts.len())
+        .map(|k| {
+            let (a, b) = (r.pts[k], r.pts[(k + 1) % r.pts.len()]);
+            a[0] * b[1] - b[0] * a[1]
+        })
+        .sum();
+    let mut t = Tri::default();
+    for i in 0..cols.len() - 1 {
+        for j in 0..rows.len() - 1 {
+            let (a, b, c, d) = (at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1));
+            if !(finite(a) && finite(b) && finite(c) && finite(d)) {
+                return Some(Err("surface does not evaluate"));
+            }
+            if area >= 0.0 {
+                t.tri(a, b, c);
+                t.tri(a, c, d);
+            } else {
+                t.tri(a, c, b);
+                t.tri(a, d, c);
+            }
+        }
+    }
+    Some(Ok(t))
+}
+
 /// Mesh of a face on `s` bounded by `rings` (outer first). Errors leave flattening to the caller.
 pub(super) fn surface_face(s: &Surf, rings: &[Vec<V3>], sense: bool) -> Result<Tri, Why> {
     let (uv, su, sv) = s.rings_uv(rings, sense)?;
+    if let Some(grid) = rect_grid(s, &uv) {
+        return grid;
+    }
     let size = s.size();
     if !(size > 0.0 && size.is_finite()) {
         return Err(BAD);
