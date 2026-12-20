@@ -80,8 +80,21 @@ fn closed_two_faces_per_edge(src: &ddc_io::compimport::Source, file: &str) {
             if a < b { c.0 += 1 } else { c.1 += 1 }
         }
     }
-    let bad = e.values().filter(|c| **c != (1, 1)).count();
-    assert!(bad == 0 && w.closed(), "{file}: {bad} of {} edges are not shared by two opposite faces", e.len());
+    let mut bad: Vec<_> = e.iter().filter(|(_, c)| **c != (1, 1)).collect();
+    bad.sort();
+    let at = |i: u32| {
+        let p = w.pos[i as usize];
+        format!("({:.3},{:.3},{:.3})", p.x * 1e3, p.y * 1e3, p.z * 1e3)
+    };
+    let shown: Vec<String> = bad.iter().take(6).map(|((a, b), c)| format!("{c:?} {} {}", at(*a), at(*b))).collect();
+    assert!(
+        bad.is_empty() && w.closed(),
+        "{file}: {} of {} edges are not shared by two opposite faces ({} vertices, {} triangles), e.g. {shown:?}",
+        bad.len(),
+        e.len(),
+        w.pos.len(),
+        w.tris.len()
+    );
 }
 
 /// After the weld no two vertices of a part are within the weld tolerance of its size.

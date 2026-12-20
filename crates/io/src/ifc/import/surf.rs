@@ -452,12 +452,64 @@ fn local(fr: &Frame, p: V3) -> V3 {
     [dot(q, fr.x), dot(q, fr.y), dot(q, fr.z)]
 }
 
+/// A ring that runs up one meridian from pole to pole and back down it bounds the whole sphere:
+/// the face is the rectangle of all longitudes and latitudes, the pole edges having no length.
+fn whole_sphere(fr: &Frame, r: f64, ring: &[V3], sense: bool) -> Option<UvRing> {
+    let loc: Vec<(f64, f64)> = ring
+        .iter()
+        .map(|p| {
+            let q = local(fr, *p);
+            let h = q[0].hypot(q[1]);
+            (if h > 1e-7 * r { q[1].atan2(q[0]) } else { f64::NAN }, q[2].atan2(h))
+        })
+        .collect();
+    let lons: Vec<f64> = loc.iter().map(|q| q.0).filter(|l| l.is_finite()).collect();
+    let lon0 = *lons.first()?;
+    if lons.iter().any(|l| wrap(l - lon0).abs() > 1e-6) {
+        return None;
+    }
+    let pole = |q: &(f64, f64)| !q.0.is_finite();
+    let south = loc.iter().position(|q| pole(q) && q.1 < 0.0)?;
+    let north = loc.iter().position(|q| pole(q) && q.1 > 0.0)?;
+    let n = ring.len();
+    let walk = |from: usize, to: usize| -> Vec<usize> {
+        let mut v = vec![];
+        let mut i = (from + 1) % n;
+        while i != to && v.len() < n {
+            if !pole(&loc[i]) {
+                v.push(i);
+            }
+            i = (i + 1) % n;
+        }
+        v
+    };
+    let (up, down) = (walk(south, north), walk(north, south));
+    let east = lon0 + TAU;
+    let mut pts: Vec<([f64; 2], Option<V3>, bool)> = vec![([lon0, -FRAC_PI_2], None, false), ([east, -FRAC_PI_2], None, false)];
+    pts.extend(up.iter().map(|&i| ([east, loc[i].1], Some(ring[i]), true)));
+    pts.push(([east, FRAC_PI_2], None, false));
+    pts.push(([lon0, FRAC_PI_2], None, false));
+    pts.extend(down.iter().map(|&i| ([lon0, loc[i].1], Some(ring[i]), true)));
+    if !sense {
+        pts.reverse();
+    }
+    let mut uv = UvRing::default();
+    for (q, o, f) in pts {
+        uv.push(q, o, f);
+    }
+    Some(uv)
+}
+
 /// Sphere rings in (longitude, latitude). A vertex on a pole becomes a pole edge running the
 /// way the region lies; a ring wound once round the axis is closed over the pole on its side.
 fn sphere_rings(fr: &Frame, r: f64, rings: &[Vec<V3>], sense: bool) -> Result<Vec<UvRing>, Why> {
     let mut out = vec![];
     let mut wound = 0;
     for ring in rings {
+        if let Some(full) = whole_sphere(fr, r, ring, sense) {
+            out.push(full);
+            continue;
+        }
         let n = ring.len();
         let mut loc = Vec::with_capacity(n);
         for p in ring {
