@@ -155,6 +155,21 @@ fn every_row_is_consistent() {
     }
 }
 
+/// The mass the dimensions give is the designation's lb/ft within 1 % for every W row. W6x9 is
+/// the one row where the AISC database's own area (2.68 in2) is 1.35 % above its designation.
+#[test]
+fn every_us_w_row_weighs_what_its_designation_says_within_one_percent() {
+    let mut off = vec![];
+    for r in rolled::table().iter().filter(|r| r.standard == "ASTM A6" && r.name != "W6x9") {
+        let lb_ft: f64 = r.name.rsplit('x').next().unwrap().parse().unwrap();
+        let dev = r.props.mass / (lb_ft * 1.488_164) - 1.0;
+        if dev.abs() > 0.01 {
+            off.push(format!("{} {:+.2} %", r.name, dev * 100.0));
+        }
+    }
+    assert!(off.is_empty(), "{off:?}");
+}
+
 #[test]
 fn heavy_us_wide_flange_rows_are_in_the_catalogue() {
     for n in ["W14x132", "W14x426", "W14x730", "W33x141", "W33x387", "W36x160", "W36x652"] {

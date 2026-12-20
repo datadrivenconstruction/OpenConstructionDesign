@@ -496,3 +496,31 @@ fn a_piece_size_gives_a_brick_count_and_bad_prices_are_refused() {
         assert!(r.call("set_material", &bad).is_error, "{bad}");
     }
 }
+
+#[test]
+fn columns_are_priced_per_metre_by_their_axis_length() {
+    let mut ed = steel();
+    let lv = ed.level;
+    let tc = ed.model.add_member_type("COL-S", &MemberShape::Rect { b: 0.3, h: 0.3 }, "Steel").unwrap();
+    for x in [0.0, 5.0] {
+        ed.model
+            .add_columns(&[ddc_model::ColumnSpec {
+                level: lv,
+                top_level: None,
+                member_type: tc,
+                structural: true,
+                at: (x, 10.0),
+                base_offset: 0.0,
+                top_offset: 3.5,
+                rotation: 0.0,
+                top_at: None,
+            }])
+            .unwrap();
+    }
+    ed.reload().unwrap();
+    write(&mut ed, "qto_col_rate", "set_material", json!({"title": "Steel per m", "name": "Steel", "rate": 2.0, "rate_unit": "m"}));
+    let (v, _) = call(&ed, "qto_col_cost", "quantities", json!({"target": "column", "group_by": "cost"}));
+    assert_eq!(v["status"], "priced", "{v}");
+    near(&v["total"], 2.0 * 3.5 * 2.0, "cost of two 3.5 m columns");
+    near(&v["by_material"][0]["qty"], 7.0, "metres");
+}

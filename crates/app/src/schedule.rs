@@ -1468,6 +1468,42 @@ mod tests {
     }
 
     #[test]
+    fn a_raft_schedule_has_a_weight_column_from_its_parts() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let l = e.model.add_level("L0", 0.0).unwrap();
+        let raft = e
+            .model
+            .add_raft(&ddc_model::RaftSpec {
+                level: l,
+                ring: vec![(0.0, 0.0), (6.0, 0.0), (6.0, 5.0), (0.0, 5.0)],
+                thickness: 0.4,
+                edge_width: 0.0,
+                edge_depth: 0.0,
+                top_offset: 0.0,
+                material: "Concrete".into(),
+            })
+            .unwrap();
+        let mut s = e.model.material("Concrete").unwrap().spec;
+        s.density = Some(2400.0);
+        e.model.set_material("Concrete", &s).unwrap();
+        e.reload().unwrap();
+        let tb = build_in(&e, Cat::Rafts, Lang::En);
+        let kg = tb.cols.iter().position(|c| c.key == "kg").expect("weight column");
+        let vol = tb.cols.iter().position(|c| c.key == "vol").unwrap();
+        let r = tb.rows.iter().find(|r| r.id == raft).expect("the raft row");
+        let (Val::N(m), Val::N(v)) = (&r.vals[kg], &r.vals[vol]) else { panic!("{:?}", r.vals) };
+        assert!(*v > 11.0 && (m - v * 2400.0).abs() < 1e-6, "{m} kg for {v} m3");
+        // a material without a density leaves the cell blank, not zero
+        let mut s = e.model.material("Concrete").unwrap().spec;
+        s.density = None;
+        e.model.set_material("Concrete", &s).unwrap();
+        e.reload().unwrap();
+        let tb = build_in(&e, Cat::Rafts, Lang::En);
+        let r = tb.rows.iter().find(|r| r.id == raft).unwrap();
+        assert!(matches!(&r.vals[kg], Val::T(t) if t.is_empty()), "{:?}", r.vals);
+    }
+
+    #[test]
     fn walls_table_edit_sort_filter_totals_undo() {
         crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut e = Editor::new_in_memory().unwrap();

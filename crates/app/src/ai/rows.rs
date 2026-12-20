@@ -257,26 +257,36 @@ fn weight(kg: Option<f64>) -> Option<(&'static str, f64)> {
 }
 
 fn extend(m: &Model, out: &mut Vec<Row>) {
-    let member = |table: &str, kind: &str| {
-        format!(
-            "SELECT e.id, e.level, t.name, q.volume, q.surface, q.volume*mt.density FROM {table} e
-             JOIN member_type t ON t.id=e.mtype
-             LEFT JOIN material mt ON mt.name=t.material
-             LEFT JOIN member_qty q ON q.kind='{kind}' AND q.ref=e.id ORDER BY e.id"
-        )
-    };
-    out.extend(sql_rows(m, &member("col", "column"), |r| {
-        let mut n = nums([("volume", r.get(3)?), ("area", r.get(4)?)]);
-        n.extend(weight(r.get(5)?));
-        Ok(row(
-            Sel::Body(BodyKind::Column, r.get(0)?),
-            "column",
-            r.get(1)?,
-            r.get(2)?,
-            String::new(),
-            n,
-        ))
-    }));
+    // the column's axis runs from its base on its level to its top on the top level (or its
+    // level), over to the top point when it leans: its length is that segment
+    out.extend(sql_rows(
+        m,
+        "SELECT e.id, e.level, t.name, q.volume, q.surface, q.volume*mt.density,
+            e.x, e.y, l.elevation + e.base_offset,
+            COALESCE(e.tx, e.x), COALESCE(e.ty, e.y), COALESCE(tl.elevation, l.elevation) + e.top_offset
+         FROM col e JOIN member_type t ON t.id=e.mtype
+         JOIN level l ON l.id=e.level
+         LEFT JOIN level tl ON tl.id=e.top_level
+         LEFT JOIN material mt ON mt.name=t.material
+         LEFT JOIN member_qty q ON q.kind='column' AND q.ref=e.id ORDER BY e.id",
+        |r| {
+            let mut n = nums([("volume", r.get(3)?), ("area", r.get(4)?)]);
+            let g = |i| r.get::<_, f64>(i);
+            let len = (g(9)? - g(6)?).hypot(g(10)? - g(7)?).hypot(g(11)? - g(8)?);
+            if len.is_finite() {
+                n.push(("length", len));
+            }
+            n.extend(weight(r.get(5)?));
+            Ok(row(
+                Sel::Body(BodyKind::Column, r.get(0)?),
+                "column",
+                r.get(1)?,
+                r.get(2)?,
+                String::new(),
+                n,
+            ))
+        },
+    ));
     out.extend(sql_rows(
         m,
         "SELECT e.id, e.level, t.name, q.volume, q.surface,
