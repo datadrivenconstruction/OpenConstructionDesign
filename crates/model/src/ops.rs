@@ -348,7 +348,7 @@ pub(crate) fn log(
     inv: &Inv,
 ) -> Result<(), Error> {
     db.execute(
-        "INSERT INTO op(element, kind, name, old, new, inv, actor) VALUES (?1,?2,?3,?4,?5,?6,?7)",
+        "INSERT INTO op(element, kind, name, old, new, inv, actor, ts) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
         rusqlite::params![
             element,
             kind,
@@ -356,7 +356,8 @@ pub(crate) fn log(
             meta.old,
             meta.new,
             inv.encode(),
-            crate::journal::USER
+            crate::journal::USER,
+            crate::journal::now_ms()
         ],
     )?;
     Ok(())
@@ -964,8 +965,8 @@ pub(crate) fn merge_ops(db: &mut Connection, kind: &str, before: i64) -> Result<
     let actor = actor.unwrap_or_else(|| crate::journal::USER.to_owned());
     tx.execute("DELETE FROM op WHERE seq>?1", [before])?;
     tx.execute(
-        "INSERT INTO op(element, kind, inv, actor, title, why, src) VALUES (?1,?2,?3,?4,?5,?6,?7)",
-        rusqlite::params![element, kind, J::Array(all).to_string(), actor, title, why, src],
+        "INSERT INTO op(element, kind, inv, actor, title, why, src, ts) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
+        rusqlite::params![element, kind, J::Array(all).to_string(), actor, title, why, src, crate::journal::now_ms()],
     )?;
     if sealed {
         crate::regen::reseal(&tx)?;
