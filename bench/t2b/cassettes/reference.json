@@ -9508,6 +9508,37 @@
        "filter": "category=column"
       }
      }
+    },
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Three columns",
+      "structure": {
+       "columns": [
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          0
+         ]
+        },
+        {
+         "level": "Ground",
+         "at": [
+          6,
+          0
+         ]
+        },
+        {
+         "level": "Ground",
+         "at": [
+          12,
+          0
+         ]
+        }
+       ]
+      }
+     }
     }
    ],
    "usage": null

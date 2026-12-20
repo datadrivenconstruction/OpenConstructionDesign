@@ -69,10 +69,10 @@ def eq(cat, v):
     return cnt(cat, v, v)
 
 
-def prompt(pid, group, text, calls, counts, geometry=None, clash=None, ids=None, setup=None, rel=None, ifc_min=None):
+def prompt(pid, group, text, calls, counts, geometry=None, clash=None, ids=None, setup=None, rel=None, ifc_min=None, change=None):
     return {"id": pid, "group": group, "prompt": text, "setup": setup or [], "calls": calls,
             "spec": {"counts": counts, "geometry": geometry or {}, "clash": clash, "ids": ids,
-                     "rel": rel or [], "ifc_storeys_min": ifc_min}}
+                     "rel": rel or [], "change": change or [], "ifc_storeys_min": ifc_min}}
 
 
 # ---------------------------------------------------------------- buildings (20)
@@ -208,7 +208,9 @@ def family(pid, name, text, params, forms, total_h_mm, k, vol):
              call("create_type", title="Type", cat="comp", name="Std", fields={"family": name}),
              call("create_elements", title="Place", cat="comp",
                   items=[{"type": "comp_type:n1", "at": [i * 3.0, 0, 0]} for i in range(k)])]
-    return prompt(pid, "family", text, calls, [eq("comp", k)], {}, None, None)
+    geo = {"volume": [{"cat": "comp", "expect": round(vol * k, 4), "lo": 0.95, "hi": 1.05}],
+           "top_z": {"min": round(total_h_mm / 1000 - 0.05, 3), "max": round(total_h_mm / 1000 + 0.05, 3)}}
+    return prompt(pid, "family", text, calls, [eq("comp", k)], geo, None, None)
 
 
 def p(name, default, lo=None, hi=None):
@@ -287,62 +289,71 @@ def base_house(cols=3, roof=None, storeys=1, windows=1):
     return b["calls"], b["spec"]
 
 
-def edit(pid, text, extra_calls, counts, rel=None, cols=3, roof=None, storeys=1, windows=1, geometry=None, setup_n=None):
+def edit(pid, text, extra_calls, counts, change, rel=None, cols=3, roof=None, storeys=1, windows=1, geometry=None):
+    """`change` is what the prompt asks for, in numbers; an edit that misses it scores 0."""
     setup, spec = base_house(cols, roof, storeys, windows)
-    return prompt(pid, "edit", text, extra_calls, counts, geometry, None, None, setup=setup, rel=rel)
+    return prompt(pid, "edit", text, extra_calls, counts, geometry, None, None, setup=setup, rel=rel, change=change)
 
 
 def edits():
     pre = "Given a single-storey house of 3 rooms in a row (4 by 4 m each, 3 m storey height, one door and one window per room): "
     pre_r = "Given a single-storey house of 3 rooms in a row (4 by 4 m each, 3 m storey height, with a gable roof of 30 degrees): "
+    cn = lambda cat, lo, hi=None: {"kind": "count", "cat": cat, "min": lo, "max": lo if hi is None else hi}
+    at = lambda cat, pts: {"kind": "positions", "cat": cat, "xy": pts}
+    rooms3 = [[2, 2], [6, 2], [10, 2]]
+    corners = [[0, 0], [12, 0], [12, 4], [0, 4]]
     o = []
     o.append(edit("E01", pre + "remove all windows.", [call("delete_elements", title="No windows", target={"filter": "category=window"})],
-                  [eq("window", 0), eq("door", 3), eq("room", 3)], [{"cat": "wall", "mult": 1}]))
+                  [eq("door", 3), eq("room", 3)], [cn("window", 0)], [{"cat": "wall", "mult": 1}]))
     o.append(edit("E02", pre + "remove all doors.", [call("delete_elements", title="No doors", target={"filter": "category=door"})],
-                  [eq("door", 0), eq("window", 3), eq("room", 3)], [{"cat": "wall", "mult": 1}]))
+                  [eq("window", 3), eq("room", 3)], [cn("door", 0)], [{"cat": "wall", "mult": 1}]))
     o.append(edit("E03", pre + "add a second storey by creating a level at 3 m and copying every wall up to it.",
                   [call("create_level", title="Level 2", name="Level 2", elevation=3.0),
                    call("copy_elements", title="Walls up", target={"filter": "category=wall"}, offsets=[[0, 0, 3.0]])],
-                  [], [{"cat": "wall", "mult": 2}], geometry={"top_z": {"min": 5.9, "max": 6.6}, "levels_min": 2}))
-    o.append(edit("E04", pre + "add a second storey with three more rooms of the same size above, 3 m higher, and a slab over it.",
+                  [], [{"kind": "copies", "cat": "wall", "by": [0, 0, 3.0]}], [{"cat": "wall", "mult": 2}],
+                  geometry={"top_z": {"min": 5.9, "max": 6.6}, "levels_min": 2}))
+    o.append(edit("E04", pre + "add a second storey with three more rooms of the same size directly above the first three, 3 m higher, and a slab over it.",
                   [scene(title="Level 2", levels=[{"name": "Level 2", "elevation": 3.0, "height": 3.0}],
                          rooms=[room("Level 2", f"Room {i + 4}", "living", rect(i * 4, 0, 4, 4)) for i in range(3)],
                          slabs=[{"level": "Level 2", "polygon": rect(0, 0, 12, 4)}])],
-                  [eq("room", 6), eq("door", 6), eq("window", 6)], geometry={"top_z": {"min": 5.9, "max": 6.6}, "levels_min": 2}))
+                  [eq("door", 6), eq("window", 6)], [cn("room", 6), at("room", rooms3 + rooms3)],
+                  geometry={"top_z": {"min": 5.9, "max": 6.6}, "levels_min": 2}))
     o.append(edit("E05", pre + "shift every wall 0.5 m east. Nothing may be added or lost.",
                   [call("move_elements", title="Shift walls", target={"filter": "category=wall"}, by=[0.5, 0])],
-                  [eq("room", 3), eq("door", 3), eq("window", 3)], [{"cat": "wall", "mult": 1}]))
+                  [eq("room", 3), eq("door", 3), eq("window", 3)], [{"kind": "shifted", "cat": "wall", "by": [0.5, 0, 0]}], [{"cat": "wall", "mult": 1}]))
     o.append(edit("E06", pre_r + "make the roof flatter: slope 20 degrees instead of 30.",
                   [call("update_elements", title="Slope 20", target={"filter": "category=roof"}, set={"slope": 20})],
-                  [eq("roof", 1)], [{"cat": "roof", "mult": 1}], roof="gable",
-                  geometry={}, ))
-    o[-1]["spec"]["rel"].append({"cat": "roof", "area_ratio": round(math.cos(math.radians(30)) / math.cos(math.radians(20)), 4), "tol": 0.08, "metric": "area"})
+                  [eq("roof", 1)], [{"kind": "area_ratio", "cat": "roof", "ratio": round(math.cos(math.radians(30)) / math.cos(math.radians(20)), 4), "tol": 0.08}],
+                  roof="gable"))
     o.append(edit("E07", pre + "add a gable roof of 30 degrees with 0.4 m overhang over the whole footprint.",
                   [scene(title="Roof", roofs=[{"level": G, "polygon": rect(0, 0, 12, 4), "kind": "gable", "slope": 30, "overhang": 0.4, "offset": 3.0}])],
-                  [eq("roof", 1), eq("room", 3)]))
+                  [eq("room", 3)], [cn("roof", 1), at("roof", [[6, 2]])]))
     o.append(edit("E08", pre + "add four columns, one at each outer corner of the house, 3 m high.",
-                  [scene(title="Columns", structure={"columns": [{"level": G, "at": [x, y]} for x, y in [(0, 0), (12, 0), (12, 4), (0, 4)]]})],
-                  [eq("column", 4), eq("room", 3)]))
+                  [scene(title="Columns", structure={"columns": [{"level": G, "at": p} for p in corners]})],
+                  [eq("room", 3)], [cn("column", 4), at("column", corners)]))
     o.append(edit("E09", pre + "add an attic level at 3 m and copy every wall up onto it.",
                   [call("create_level", title="Attic", name="Attic", elevation=3.0),
                    call("copy_elements", title="Attic walls", target={"filter": "category=wall"}, offsets=[[0, 0, 3.0]])],
-                  [eq("room", 3)], [{"cat": "wall", "mult": 2}], geometry={"levels_min": 2}))
+                  [eq("room", 3)], [{"kind": "copies", "cat": "wall", "by": [0, 0, 3.0]}], [{"cat": "wall", "mult": 2}], geometry={"levels_min": 2}))
     o.append(edit("E10", pre_r + "remove the roof.", [call("delete_elements", title="No roof", target={"filter": "category=roof"})],
-                  [eq("roof", 0), eq("room", 3), eq("door", 3)], [{"cat": "wall", "mult": 1}], roof="gable"))
-    o.append(edit("E11", pre + "add five columns on a line along the south side, then delete them again.",
+                  [eq("room", 3), eq("door", 3)], [cn("roof", 0)], [{"cat": "wall", "mult": 1}], roof="gable"))
+    o.append(edit("E11", pre + "place columns along the south wall at x = 0, 3, 6, 9 and 12 m, delete them all again, then place three columns at x = 0, 6 and 12 m on the same line.",
                   [scene(title="Columns", structure={"columns": [{"level": G, "at": [i * 3, 0]} for i in range(5)]}),
-                   call("delete_elements", title="Remove columns", target={"filter": "category=column"})],
-                  [eq("column", 0), eq("room", 3)], [{"cat": "wall", "mult": 1}]))
-    o.append(edit("E12", pre + "add two beams, one along each long side, at 3 m height.",
+                   call("delete_elements", title="Remove columns", target={"filter": "category=column"}),
+                   scene(title="Three columns", structure={"columns": [{"level": G, "at": [i * 6, 0]} for i in range(3)]})],
+                  [eq("room", 3)], [cn("column", 3), at("column", [[0, 0], [6, 0], [12, 0]])], [{"cat": "wall", "mult": 1}]))
+    o.append(edit("E12", pre + "add two beams at 3 m height, one along each long side, from the first to the last corner.",
                   [scene(title="Beams", structure={"beams": [{"level": G, "a": [0, 0], "b": [12, 0], "z": 3.0},
                                                              {"level": G, "a": [0, 4], "b": [12, 4], "z": 3.0}]})],
-                  [eq("beam", 2), eq("room", 3)]))
+                  [eq("room", 3)], [cn("beam", 2), at("beam", [[6, 0], [6, 4]])]))
     o.append(edit("E13", pre + "copy the whole house 20 m to the east to make a second identical house.",
                   [call("copy_elements", title="Second house", target={"all": True}, offsets=[[20, 0, 0]])],
-                  [eq("room", 6), eq("door", 6), eq("window", 6)], [{"cat": "wall", "mult": 2}]))
-    o.append(edit("E14", pre + "shift the whole house 2 m north. Counts and areas must not change.",
+                  [eq("door", 6), eq("window", 6)], [cn("room", 6), {"kind": "copies", "cat": "wall", "by": [20, 0, 0]}], [{"cat": "wall", "mult": 2}]))
+    o.append(edit("E14", pre + "shift the whole house 2 m north. Counts must not change.",
                   [call("move_elements", title="Shift", target={"all": True}, by=[0, 2.0, 0])],
-                  [eq("room", 3), eq("door", 3), eq("window", 3)], [{"cat": "wall", "mult": 1}, {"cat": "floor", "mult": 1}]))
+                  [eq("room", 3), eq("door", 3), eq("window", 3)],
+                  [{"kind": "shifted", "cat": "wall", "by": [0, 2.0, 0]}, {"kind": "shifted", "cat": "floor", "by": [0, 2.0, 0]}],
+                  [{"cat": "wall", "mult": 1}, {"cat": "floor", "mult": 1}]))
     return o
 
 

@@ -184,6 +184,7 @@
     ],
     "ids": "elements_named.ids",
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 1
    }
   },
@@ -371,6 +372,7 @@
     ],
     "ids": "elements_named.ids",
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 1
    }
   },
@@ -634,6 +636,7 @@
     ],
     "ids": "elements_named.ids",
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 1
    }
   },
@@ -936,6 +939,7 @@
     ],
     "ids": "elements_named.ids",
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 1
    }
   },
@@ -1279,6 +1283,7 @@
     ],
     "ids": "elements_named.ids",
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 1
    }
   },
@@ -1544,6 +1549,7 @@
     ],
     "ids": "elements_named.ids",
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 1
    }
   },
@@ -1929,6 +1935,7 @@
     "clash": null,
     "ids": "elements_named.ids",
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 3
    }
   },
@@ -2247,6 +2254,7 @@
     "clash": null,
     "ids": "elements_named.ids",
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 2
    }
   },
@@ -2976,6 +2984,7 @@
     "clash": null,
     "ids": "elements_named.ids",
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 4
    }
   },
@@ -3996,6 +4005,7 @@
     "clash": null,
     "ids": "elements_named.ids",
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 5
    }
   },
@@ -4417,6 +4427,7 @@
     ],
     "ids": "elements_named.ids",
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 1
    }
   },
@@ -4756,6 +4767,7 @@
     ],
     "ids": "elements_named.ids",
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 1
    }
   },
@@ -4918,6 +4930,7 @@
     ],
     "ids": "elements_named.ids",
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 1
    }
   },
@@ -5110,6 +5123,7 @@
     ],
     "ids": "elements_named.ids",
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 1
    }
   },
@@ -5703,6 +5717,7 @@
     "clash": null,
     "ids": "elements_named.ids",
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 2
    }
   },
@@ -5941,6 +5956,7 @@
     ],
     "ids": "elements_named.ids",
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 1
    }
   },
@@ -6363,6 +6379,7 @@
     ],
     "ids": "elements_named.ids",
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 1
    }
   },
@@ -6700,6 +6717,7 @@
     "clash": null,
     "ids": "elements_named.ids",
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 2
    }
   },
@@ -6952,6 +6970,7 @@
     ],
     "ids": "elements_named.ids",
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 1
    }
   },
@@ -7161,6 +7180,7 @@
     ],
     "ids": "elements_named.ids",
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 1
    }
   },
@@ -7407,6 +7427,7 @@
     ],
     "ids": null,
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 2
    }
   },
@@ -7820,6 +7841,7 @@
     ],
     "ids": null,
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 2
    }
   },
@@ -8032,6 +8054,7 @@
     ],
     "ids": null,
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 2
    }
   },
@@ -8207,6 +8230,7 @@
     ],
     "ids": null,
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 2
    }
   },
@@ -8506,6 +8530,7 @@
     ],
     "ids": null,
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 3
    }
   },
@@ -8740,6 +8765,7 @@
     ],
     "ids": null,
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 2
    }
   },
@@ -9153,6 +9179,7 @@
     ],
     "ids": null,
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 2
    }
   },
@@ -9494,6 +9521,7 @@
     ],
     "ids": null,
     "rel": [],
+    "change": [],
     "ifc_storeys_min": 4
    }
   },
@@ -9691,10 +9719,24 @@
       "max": 3
      }
     ],
-    "geometry": {},
+    "geometry": {
+     "volume": [
+      {
+       "cat": "comp",
+       "expect": 0.1843,
+       "lo": 0.95,
+       "hi": 1.05
+      }
+     ],
+     "top_z": {
+      "min": 0.7,
+      "max": 0.8
+     }
+    },
     "clash": null,
     "ids": null,
     "rel": [],
+    "change": [],
     "ifc_storeys_min": null
    }
   },
@@ -9860,10 +9902,24 @@
       "max": 2
      }
     ],
-    "geometry": {},
+    "geometry": {
+     "volume": [
+      {
+       "cat": "comp",
+       "expect": 0.1955,
+       "lo": 0.95,
+       "hi": 1.05
+      }
+     ],
+     "top_z": {
+      "min": 0.8,
+      "max": 0.9
+     }
+    },
     "clash": null,
     "ids": null,
     "rel": [],
+    "change": [],
     "ifc_storeys_min": null
    }
   },
@@ -10012,10 +10068,24 @@
       "max": 5
      }
     ],
-    "geometry": {},
+    "geometry": {
+     "volume": [
+      {
+       "cat": "comp",
+       "expect": 0.1468,
+       "lo": 0.95,
+       "hi": 1.05
+      }
+     ],
+     "top_z": {
+      "min": 0.85,
+      "max": 0.95
+     }
+    },
     "clash": null,
     "ids": null,
     "rel": [],
+    "change": [],
     "ifc_storeys_min": null
    }
   },
@@ -10168,10 +10238,24 @@
       "max": 4
      }
     ],
-    "geometry": {},
+    "geometry": {
+     "volume": [
+      {
+       "cat": "comp",
+       "expect": 0.7045,
+       "lo": 0.95,
+       "hi": 1.05
+      }
+     ],
+     "top_z": {
+      "min": 0.55,
+      "max": 0.65
+     }
+    },
     "clash": null,
     "ids": null,
     "rel": [],
+    "change": [],
     "ifc_storeys_min": null
    }
   },
@@ -10360,10 +10444,24 @@
       "max": 3
      }
     ],
-    "geometry": {},
+    "geometry": {
+     "volume": [
+      {
+       "cat": "comp",
+       "expect": 0.1384,
+       "lo": 0.95,
+       "hi": 1.05
+      }
+     ],
+     "top_z": {
+      "min": 1.75,
+      "max": 1.85
+     }
+    },
     "clash": null,
     "ids": null,
     "rel": [],
+    "change": [],
     "ifc_storeys_min": null
    }
   },
@@ -10505,10 +10603,24 @@
       "max": 2
      }
     ],
-    "geometry": {},
+    "geometry": {
+     "volume": [
+      {
+       "cat": "comp",
+       "expect": 0.43,
+       "lo": 0.95,
+       "hi": 1.05
+      }
+     ],
+     "top_z": {
+      "min": 1.05,
+      "max": 1.15
+     }
+    },
     "clash": null,
     "ids": null,
     "rel": [],
+    "change": [],
     "ifc_storeys_min": null
    }
   },
@@ -10669,10 +10781,24 @@
       "max": 2
      }
     ],
-    "geometry": {},
+    "geometry": {
+     "volume": [
+      {
+       "cat": "comp",
+       "expect": 6.552,
+       "lo": 0.95,
+       "hi": 1.05
+      }
+     ],
+     "top_z": {
+      "min": 2.55,
+      "max": 2.65
+     }
+    },
     "clash": null,
     "ids": null,
     "rel": [],
+    "change": [],
     "ifc_storeys_min": null
    }
   },
@@ -10797,10 +10923,24 @@
       "max": 2
      }
     ],
-    "geometry": {},
+    "geometry": {
+     "volume": [
+      {
+       "cat": "comp",
+       "expect": 12.07,
+       "lo": 0.95,
+       "hi": 1.05
+      }
+     ],
+     "top_z": {
+      "min": 1.85,
+      "max": 1.95
+     }
+    },
     "clash": null,
     "ids": null,
     "rel": [],
+    "change": [],
     "ifc_storeys_min": null
    }
   },
@@ -10979,11 +11119,6 @@
    "spec": {
     "counts": [
      {
-      "cat": "window",
-      "min": 0,
-      "max": 0
-     },
-     {
       "cat": "door",
       "min": 3,
       "max": 3
@@ -11001,6 +11136,14 @@
      {
       "cat": "wall",
       "mult": 1
+     }
+    ],
+    "change": [
+     {
+      "kind": "count",
+      "cat": "window",
+      "min": 0,
+      "max": 0
      }
     ],
     "ifc_storeys_min": null
@@ -11181,11 +11324,6 @@
    "spec": {
     "counts": [
      {
-      "cat": "door",
-      "min": 0,
-      "max": 0
-     },
-     {
       "cat": "window",
       "min": 3,
       "max": 3
@@ -11203,6 +11341,14 @@
      {
       "cat": "wall",
       "mult": 1
+     }
+    ],
+    "change": [
+     {
+      "kind": "count",
+      "cat": "door",
+      "min": 0,
+      "max": 0
      }
     ],
     "ifc_storeys_min": null
@@ -11412,13 +11558,24 @@
       "mult": 2
      }
     ],
+    "change": [
+     {
+      "kind": "copies",
+      "cat": "wall",
+      "by": [
+       0,
+       0,
+       3.0
+      ]
+     }
+    ],
     "ifc_storeys_min": null
    }
   },
   {
    "id": "E04",
    "group": "edit",
-   "prompt": "Given a single-storey house of 3 rooms in a row (4 by 4 m each, 3 m storey height, one door and one window per room): add a second storey with three more rooms of the same size above, 3 m higher, and a slab over it.",
+   "prompt": "Given a single-storey house of 3 rooms in a row (4 by 4 m each, 3 m storey height, one door and one window per room): add a second storey with three more rooms of the same size directly above the first three, 3 m higher, and a slab over it.",
    "setup": [
     {
      "tool": "author_scene",
@@ -11736,11 +11893,6 @@
    "spec": {
     "counts": [
      {
-      "cat": "room",
-      "min": 6,
-      "max": 6
-     },
-     {
       "cat": "door",
       "min": 6,
       "max": 6
@@ -11761,6 +11913,44 @@
     "clash": null,
     "ids": null,
     "rel": [],
+    "change": [
+     {
+      "kind": "count",
+      "cat": "room",
+      "min": 6,
+      "max": 6
+     },
+     {
+      "kind": "positions",
+      "cat": "room",
+      "xy": [
+       [
+        2,
+        2
+       ],
+       [
+        6,
+        2
+       ],
+       [
+        10,
+        2
+       ],
+       [
+        2,
+        2
+       ],
+       [
+        6,
+        2
+       ],
+       [
+        10,
+        2
+       ]
+      ]
+     }
+    ],
     "ifc_storeys_min": null
    }
   },
@@ -11965,6 +12155,17 @@
      {
       "cat": "wall",
       "mult": 1
+     }
+    ],
+    "change": [
+     {
+      "kind": "shifted",
+      "cat": "wall",
+      "by": [
+       0.5,
+       0,
+       0
+      ]
      }
     ],
     "ifc_storeys_min": null
@@ -12189,16 +12390,13 @@
     "geometry": {},
     "clash": null,
     "ids": null,
-    "rel": [
+    "rel": [],
+    "change": [
      {
+      "kind": "area_ratio",
       "cat": "roof",
-      "mult": 1
-     },
-     {
-      "cat": "roof",
-      "area_ratio": 0.9216,
-      "tol": 0.08,
-      "metric": "area"
+      "ratio": 0.9216,
+      "tol": 0.08
      }
     ],
     "ifc_storeys_min": null
@@ -12403,11 +12601,6 @@
    "spec": {
     "counts": [
      {
-      "cat": "roof",
-      "min": 1,
-      "max": 1
-     },
-     {
       "cat": "room",
       "min": 3,
       "max": 3
@@ -12417,6 +12610,24 @@
     "clash": null,
     "ids": null,
     "rel": [],
+    "change": [
+     {
+      "kind": "count",
+      "cat": "roof",
+      "min": 1,
+      "max": 1
+     },
+     {
+      "kind": "positions",
+      "cat": "roof",
+      "xy": [
+       [
+        6,
+        2
+       ]
+      ]
+     }
+    ],
     "ifc_storeys_min": null
    }
   },
@@ -12624,11 +12835,6 @@
    "spec": {
     "counts": [
      {
-      "cat": "column",
-      "min": 4,
-      "max": 4
-     },
-     {
       "cat": "room",
       "min": 3,
       "max": 3
@@ -12638,6 +12844,36 @@
     "clash": null,
     "ids": null,
     "rel": [],
+    "change": [
+     {
+      "kind": "count",
+      "cat": "column",
+      "min": 4,
+      "max": 4
+     },
+     {
+      "kind": "positions",
+      "cat": "column",
+      "xy": [
+       [
+        0,
+        0
+       ],
+       [
+        12,
+        0
+       ],
+       [
+        12,
+        4
+       ],
+       [
+        0,
+        4
+       ]
+      ]
+     }
+    ],
     "ifc_storeys_min": null
    }
   },
@@ -12845,6 +13081,17 @@
      {
       "cat": "wall",
       "mult": 2
+     }
+    ],
+    "change": [
+     {
+      "kind": "copies",
+      "cat": "wall",
+      "by": [
+       0,
+       0,
+       3.0
+      ]
      }
     ],
     "ifc_storeys_min": null
@@ -13058,11 +13305,6 @@
    "spec": {
     "counts": [
      {
-      "cat": "roof",
-      "min": 0,
-      "max": 0
-     },
-     {
       "cat": "room",
       "min": 3,
       "max": 3
@@ -13082,13 +13324,21 @@
       "mult": 1
      }
     ],
+    "change": [
+     {
+      "kind": "count",
+      "cat": "roof",
+      "min": 0,
+      "max": 0
+     }
+    ],
     "ifc_storeys_min": null
    }
   },
   {
    "id": "E11",
    "group": "edit",
-   "prompt": "Given a single-storey house of 3 rooms in a row (4 by 4 m each, 3 m storey height, one door and one window per room): add five columns on a line along the south side, then delete them again.",
+   "prompt": "Given a single-storey house of 3 rooms in a row (4 by 4 m each, 3 m storey height, one door and one window per room): place columns along the south wall at x = 0, 3, 6, 9 and 12 m, delete them all again, then place three columns at x = 0, 6 and 12 m on the same line.",
    "setup": [
     {
      "tool": "author_scene",
@@ -13300,15 +13550,41 @@
        "filter": "category=column"
       }
      }
+    },
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Three columns",
+      "structure": {
+       "columns": [
+        {
+         "level": "Ground",
+         "at": [
+          0,
+          0
+         ]
+        },
+        {
+         "level": "Ground",
+         "at": [
+          6,
+          0
+         ]
+        },
+        {
+         "level": "Ground",
+         "at": [
+          12,
+          0
+         ]
+        }
+       ]
+      }
+     }
     }
    ],
    "spec": {
     "counts": [
-     {
-      "cat": "column",
-      "min": 0,
-      "max": 0
-     },
      {
       "cat": "room",
       "min": 3,
@@ -13324,13 +13600,39 @@
       "mult": 1
      }
     ],
+    "change": [
+     {
+      "kind": "count",
+      "cat": "column",
+      "min": 3,
+      "max": 3
+     },
+     {
+      "kind": "positions",
+      "cat": "column",
+      "xy": [
+       [
+        0,
+        0
+       ],
+       [
+        6,
+        0
+       ],
+       [
+        12,
+        0
+       ]
+      ]
+     }
+    ],
     "ifc_storeys_min": null
    }
   },
   {
    "id": "E12",
    "group": "edit",
-   "prompt": "Given a single-storey house of 3 rooms in a row (4 by 4 m each, 3 m storey height, one door and one window per room): add two beams, one along each long side, at 3 m height.",
+   "prompt": "Given a single-storey house of 3 rooms in a row (4 by 4 m each, 3 m storey height, one door and one window per room): add two beams at 3 m height, one along each long side, from the first to the last corner.",
    "setup": [
     {
      "tool": "author_scene",
@@ -13527,11 +13829,6 @@
    "spec": {
     "counts": [
      {
-      "cat": "beam",
-      "min": 2,
-      "max": 2
-     },
-     {
       "cat": "room",
       "min": 3,
       "max": 3
@@ -13541,6 +13838,28 @@
     "clash": null,
     "ids": null,
     "rel": [],
+    "change": [
+     {
+      "kind": "count",
+      "cat": "beam",
+      "min": 2,
+      "max": 2
+     },
+     {
+      "kind": "positions",
+      "cat": "beam",
+      "xy": [
+       [
+        6,
+        0
+       ],
+       [
+        6,
+        4
+       ]
+      ]
+     }
+    ],
     "ifc_storeys_min": null
    }
   },
@@ -13726,11 +14045,6 @@
    "spec": {
     "counts": [
      {
-      "cat": "room",
-      "min": 6,
-      "max": 6
-     },
-     {
       "cat": "door",
       "min": 6,
       "max": 6
@@ -13750,13 +14064,30 @@
       "mult": 2
      }
     ],
+    "change": [
+     {
+      "kind": "count",
+      "cat": "room",
+      "min": 6,
+      "max": 6
+     },
+     {
+      "kind": "copies",
+      "cat": "wall",
+      "by": [
+       20,
+       0,
+       0
+      ]
+     }
+    ],
     "ifc_storeys_min": null
    }
   },
   {
    "id": "E14",
    "group": "edit",
-   "prompt": "Given a single-storey house of 3 rooms in a row (4 by 4 m each, 3 m storey height, one door and one window per room): shift the whole house 2 m north. Counts and areas must not change.",
+   "prompt": "Given a single-storey house of 3 rooms in a row (4 by 4 m each, 3 m storey height, one door and one window per room): shift the whole house 2 m north. Counts must not change.",
    "setup": [
     {
      "tool": "author_scene",
@@ -13959,6 +14290,26 @@
      {
       "cat": "floor",
       "mult": 1
+     }
+    ],
+    "change": [
+     {
+      "kind": "shifted",
+      "cat": "wall",
+      "by": [
+       0,
+       2.0,
+       0
+      ]
+     },
+     {
+      "kind": "shifted",
+      "cat": "floor",
+      "by": [
+       0,
+       2.0,
+       0
+      ]
      }
     ],
     "ifc_storeys_min": null

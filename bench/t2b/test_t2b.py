@@ -98,6 +98,51 @@ class Scoring(unittest.TestCase):
         self.assertEqual(len(rb.score_measures(spec, ok, None, 1.0, None)[1]), 2, "no baseline: cannot pass")
 
 
+class Edits(unittest.TestCase):
+    def bx(self, *pts):
+        return [((x, y, z), (x + 1, y + 1, z + 3)) for x, y, z in pts]
+
+    def fails(self, change, got, was, **kw):
+        m = {"cats": kw.get("cats", {}), "area": {}, "boxes": {"wall": got}}
+        return rb.change_fails({"change": change}, m, {"cats": {}, "area": {}, "boxes": {"wall": was}})
+
+    def test_shift_needs_every_element_moved(self):
+        was = self.bx((0, 0, 0), (4, 0, 0))
+        ch = [{"kind": "shifted", "cat": "wall", "by": [0.5, 0, 0]}]
+        self.assertEqual(self.fails(ch, self.bx((0.5, 0, 0), (4.5, 0, 0)), was), [])
+        self.assertTrue(self.fails(ch, was, was), "doing nothing must fail")
+        self.assertTrue(self.fails(ch, self.bx((0.5, 0, 0), (4, 0, 0)), was), "half moved must fail")
+
+    def test_copies_need_a_copy_of_each(self):
+        was = self.bx((0, 0, 0), (4, 0, 0))
+        ch = [{"kind": "copies", "cat": "wall", "by": [0, 0, 3]}]
+        self.assertEqual(self.fails(ch, was + self.bx((0, 0, 3), (4, 0, 3)), was), [])
+        self.assertTrue(self.fails(ch, was, was))
+        self.assertTrue(self.fails(ch, was + self.bx((0, 0, 3)), was))
+
+    def test_positions_name_the_final_composition(self):
+        ch = [{"kind": "positions", "cat": "wall", "xy": [[0.5, 0.5], [6.5, 0.5]]}]
+        self.assertEqual(self.fails(ch, self.bx((0, 0, 0), (6, 0, 0)), []), [])
+        self.assertTrue(self.fails(ch, self.bx((0, 0, 0), (3, 0, 0)), []))
+        self.assertTrue(self.fails(ch, self.bx((0, 0, 0)), []))
+        self.assertTrue(self.fails(ch, [], []))
+
+    def test_unreadable_positions_fail(self):
+        self.assertTrue(rb.change_fails({"change": [{"kind": "shifted", "cat": "wall", "by": [1, 0, 0]}]}, {"cats": {}, "area": {}, "boxes": {"wall": None}}, None))
+
+    def test_a_missed_change_scores_zero_in_the_total(self):
+        spec = {"counts": [], "geometry": {}, "rel": [], "change": [{"kind": "count", "cat": "window", "min": 0, "max": 0}]}
+        m = {"cats": {"window": 3}, "area": {}, "volume": {}, "levels": 1, "top_z": 1, "errors": 0, "clash": [], "boxes": {}}
+        comp, fails = rb.score_measures(spec, m, None, 1.0, None)
+        self.assertEqual(comp["change"], 0.0)
+        self.assertTrue(fails)
+
+    def test_every_edit_in_the_suite_names_a_change(self):
+        for p in SUITE:
+            if p["group"] == "edit":
+                self.assertTrue(p["spec"]["change"], p["id"])
+
+
 class EndToEnd(unittest.TestCase):
     def run_stub(self, cfg, ids):
         with tempfile.TemporaryDirectory() as d:

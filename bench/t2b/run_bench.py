@@ -21,7 +21,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 RESULTS_SCHEMA = "t2b-results/1"
-WEIGHTS = {"valid": 0.20, "counts": 0.25, "geometry": 0.20, "clash": 0.10, "ifc": 0.15, "ids": 0.10}
+WEIGHTS = {"change": 0.0, "valid": 0.20, "counts": 0.25, "geometry": 0.20, "clash": 0.10, "ifc": 0.15, "ids": 0.10}
 ALIASES = {"floor": ["floor", "slab"]}
 
 
@@ -87,6 +87,10 @@ def measure(exe, proj, spec, work):
     c = (j or {}).get("counts")
     m["errors"] = c.get("error") if isinstance(c, dict) else None
     m["raw"]["check"] = json.dumps(j)[:300]
+    m["boxes"] = {}
+    for cat in sorted({c["cat"] for c in spec.get("change", []) if c["kind"] in ("shifted", "copies", "positions")}):
+        m["boxes"][cat] = boxes_of(exe, proj, cat)
+    m["raw"]["boxes"] = json.dumps({k: (v or [])[:2] for k, v in m["boxes"].items()})[:400]
     m["clash"] = []
     for cl in spec.get("clash") or []:
         j, _, _, _ = ddc(exe, "tool", "clash", json.dumps({"a": {"cats": cl["a"]}, "b": {"cats": cl["b"]}, "tolerance": 0}), "--project", proj)
@@ -94,6 +98,25 @@ def measure(exe, proj, spec, work):
         m["clash"].append(t if isinstance(t, int) else None)
         m["raw"]["clash" + "+".join(cl["a"] + cl["b"])] = json.dumps(j)[:300]
     return m
+
+
+def boxes_of(exe, proj, cat):
+    """[(min, max)] of every element of a category, from query_elements; None when unreadable."""
+    out, off = [], 0
+    while True:
+        j, _, _, _ = ddc(exe, "tool", "query_elements", json.dumps({"filter": f"category={cat}", "fields": ["bbox"], "limit": 50, "offset": off}), "--project", proj)
+        r = result_of(j)
+        cols, rows = r.get("cols"), r.get("rows")
+        if not isinstance(cols, list) or not isinstance(rows, list) or "bbox" not in cols:
+            return None if off == 0 and not rows and r.get("total") != 0 else out
+        k = cols.index("bbox")
+        for row in rows:
+            b = row[k] if isinstance(row, list) and len(row) > k else None
+            if isinstance(b, dict) and b.get("min") and b.get("max"):
+                out.append((tuple(b["min"]), tuple(b["max"])))
+        off += len(rows)
+        if not rows or off >= int(r.get("total") or 0):
+            return out
 
 
 def ifc_check(exe, proj, work, storeys_min):
@@ -187,6 +210,10 @@ def score_measures(spec, m, base=None, ifc=None, ids=None):
     else:
         got = m["clash"] or [None] * len(cl)
         comp["clash"] = frac([chk(t is not None and t <= c["max"], f"clash {'+'.join(c['a'] + c['b'])}: {t}") for c, t in zip(cl, got)])
+    cf = change_fails(spec, m, base) if spec.get("change") else None
+    if cf is not None:
+        fails += cf
+        comp["change"] = 0.0 if cf else 1.0
     comp["ifc"] = ifc
     if ifc is not None and ifc < 1:
         fails.append("IFC export invalid")
@@ -199,6 +226,49 @@ def score_measures(spec, m, base=None, ifc=None, ids=None):
             if comp[k]:
                 comp[k] = 0.0
     return comp, fails
+
+
+def _sorted(bs):
+    return sorted(bs, key=lambda b: (round(b[0][0], 2), round(b[0][1], 2), round(b[0][2], 2), round(b[1][0], 2), round(b[1][1], 2)))
+
+
+def _near(a, b, tol):
+    return all(abs(x - y) <= tol for x, y in zip(a, b))
+
+
+def change_fails(spec, m, base):
+    """The checks an edit must pass: what the prompt asked to change, in the numbers. [] = done."""
+    fails = []
+    for c in spec.get("change", []):
+        k, cat = c["kind"], c["cat"]
+        v = cat_value(m["cats"], cat)
+        got = (m.get("boxes") or {}).get(cat)
+        was = ((base or {}).get("boxes") or {}).get(cat)
+        if k == "count":
+            if not c.get("min", 0) <= v <= c.get("max", 10 ** 9):
+                fails.append(f"{cat} count {v} not in [{c.get('min', 0)}, {c.get('max', 'inf')}]")
+        elif k == "area_ratio":
+            b = cat_value((base or {}).get("area", {}), cat)
+            a = cat_value(m["area"], cat)
+            if not (b > 0 and abs(a / b - c["ratio"]) <= c["tol"] * c["ratio"]):
+                fails.append(f"{cat} area ratio {a / b if b else 0:.3f} vs {c['ratio']}")
+        elif got is None or (k != "positions" and was is None):
+            fails.append(f"{cat} positions unreadable")
+        elif k == "shifted":
+            want = _sorted([(tuple(x + d for x, d in zip(lo, c["by"])), tuple(x + d for x, d in zip(hi, c["by"]))) for lo, hi in was])
+            have = _sorted(got)
+            if len(have) != len(want) or not all(_near(a[0], b[0], 0.03) and _near(a[1], b[1], 0.03) for a, b in zip(have, want)):
+                fails.append(f"{cat} not all moved by {c['by']}")
+        elif k == "copies":
+            miss = [lo for lo, hi in was if not any(_near(g[0], tuple(x + d for x, d in zip(lo, c["by"])), 0.03) for g in got)]
+            if miss or not was:
+                fails.append(f"{cat}: {len(miss)} of {len(was)} have no copy at {c['by']}")
+        elif k == "positions":
+            ctr = sorted((round((lo[0] + hi[0]) / 2, 1), round((lo[1] + hi[1]) / 2, 1)) for lo, hi in got)
+            want = sorted((round(x, 1), round(y, 1)) for x, y in c["xy"])
+            if len(ctr) != len(want) or not all(_near(a, b, c.get("tol", 0.25)) for a, b in zip(ctr, want)):
+                fails.append(f"{cat} at {ctr[:6]} not {want[:6]}")
+    return fails
 
 
 def total(comp):
@@ -247,20 +317,23 @@ def run_prompt(exe, p, resp, work, live=None):
     if not ok:
         return failed_row(p, f"model not built: {err}", time.perf_counter() - t0)
     base = None
-    if spec.get("rel"):
+    if spec.get("rel") or spec.get("change"):
         base_proj = work / "base.ddc"
         if not base_proj.is_file():
             batch(exe, p["setup"], base_proj, work, "setup")
-        base = measure(exe, base_proj, {}, work) if base_proj.is_file() else None
+        base = measure(exe, base_proj, spec, work) if base_proj.is_file() else None
     m = measure(exe, out, spec, work)
-    ifc = ifc_check(exe, out, work, spec.get("ifc_storeys_min") or 0)[0]
+    ifc, ifc_how = ifc_check(exe, out, work, spec.get("ifc_storeys_min") or 0)
     ids, ids_raw = ids_check(exe, out, spec["ids"]) if spec.get("ids") else (None, None)
     if ids_raw is not None:
         m["raw"]["ids"] = ids_raw
     comp, fails = score_measures(spec, m, base, ifc, ids)
     s = total(comp)
+    if comp.get("change") == 0.0:
+        s = 0.0  # an edit that did not make the asked change is no partial success
     return {"id": p["id"], "group": p["group"], "score": round(s, 4), "passed": not fails, "components": comp,
             "failures": fails, "error": None, "time_s": round(secs, 2), "tokens_in": tok_in, "tokens_out": tok_out,
+            "ifc_validator": ifc_how,
             **({"raw": m["raw"]} if os.environ.get("T2B_RAW") else {})}
 
 
@@ -293,6 +366,7 @@ def summarize(rows):
             "pass_rate": mean([1.0 if r["passed"] else 0.0 for r in rows]),
             "by_group": {g: {"score_mean": mean([r["score"] for r in v]), "pass_rate": mean([1.0 if r["passed"] else 0.0 for r in v]), "n": len(v)} for g, v in sorted(groups.items())},
             "time_total_s": round(sum(r["time_s"] for r in rows), 2),
+            "ifc_validators": sorted({r.get("ifc_validator") or "none" for r in rows}),
             "tokens_in": sum(ti) if ti else None, "tokens_out": sum(to) if to else None}
 
 

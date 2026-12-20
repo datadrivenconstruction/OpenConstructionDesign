@@ -11,6 +11,16 @@ fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+/// The real IFC validator: the replay must not fall back to the structural check.
+fn install_validator() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let ok = |a: &[&str]| Command::new("python3").args(a).output().is_ok_and(|o| o.status.success());
+        let _ = ok(&["-m", "pip", "install", "--quiet", "--user", "ifcopenshell"])
+            || ok(&["-m", "pip", "install", "--quiet", "--user", "--break-system-packages", "ifcopenshell"]);
+    });
+}
+
 fn replay(model: &str) -> (String, serde_json::Value) {
     let out = std::env::temp_dir().join(format!("t2b-{}-{model}", std::process::id()));
     let o = Command::new("python3")
@@ -32,10 +42,11 @@ fn replay(model: &str) -> (String, serde_json::Value) {
 
 #[test]
 fn the_recorded_responses_score_as_expected() {
+    install_validator();
     let (rlog, r) = replay("reference");
     let (tlog, t) = replay("truncated");
     let (rs, ts) = (r["summary"]["score_mean"].as_f64().unwrap_or(-1.0), t["summary"]["score_mean"].as_f64().unwrap_or(-1.0));
     let dump = root().join("bench/t2b/DUMP").exists();
-    let good = rs >= 0.95 && ts <= 0.5 && ts >= 0.0;
-    assert!(good && !dump, "reference {rs} truncated {ts}\n{rlog}\n{tlog}\nRESULTS-JSON {r}\nRESULTS-JSON {t}");
+    let good = rs >= 0.95 && ts <= 0.5 && ts >= 0.0 && real && edits <= 0.1;
+    assert!(good && !dump, "reference {rs} truncated {ts} real validator {real} truncated edits {edits}\n{rlog}\n{tlog}\nRESULTS-JSON {r}\nRESULTS-JSON {t}");
 }
