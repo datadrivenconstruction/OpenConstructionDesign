@@ -56,7 +56,7 @@ impl Live {
 
     /// Own edit: in the model and on screen now, ordered by the relay later.
     pub fn edit(&mut self, ed: &mut Editor, env: &Envelope, claims: &[&str]) -> Result<u64, String> {
-        let local = self.peer.edit(&mut ed.model, env, claims)?;
+        let local = self.peer.submit(env, claims)?;
         ed.reload().map_err(|e| e.to_string())?;
         Ok(local)
     }
