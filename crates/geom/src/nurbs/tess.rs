@@ -7,7 +7,8 @@
 //! share its vertices (no T-junctions), seams of closed surfaces and poles are welded by
 //! index, so the mesh is crack-free by construction. The same input always yields the
 //! same mesh. Refinement aims at `SAFETY * chord` so that points between the checked
-//! samples stay within `chord`.
+//! samples stay within `chord`; the final grid is then audited densely inside every facet and
+//! `max_dev`/`converged` report that audit, not the refinement samples.
 
 use super::{Curve, NurbsError, Surface};
 use crate::csg::{Body, BoolOp};
@@ -273,6 +274,60 @@ fn cell_err(s: &Surface, g: &Grid, us: &[f64], vs: &[f64], i: usize, j: usize) -
     e
 }
 
+/// Barycentric samples per facet edge in the final audit.
+const AUDIT: usize = 4;
+
+/// Largest distance between the surface and the cell's facets at a dense barycentric lattice.
+fn cell_audit(s: &Surface, g: &Grid, us: &[f64], vs: &[f64], i: usize, j: usize) -> f64 {
+    let mut d = 0.0f64;
+    let k = AUDIT as f64;
+    for tri in cell_tris(g, i, j) {
+        for a in 0..=AUDIT {
+            for b in 0..=AUDIT - a {
+                let l = [a as f64 / k, b as f64 / k, (AUDIT - a - b) as f64 / k];
+                let u = l[0] * us[tri[0].0] + l[1] * us[tri[1].0] + l[2] * us[tri[2].0];
+                let v = l[0] * vs[tri[0].1] + l[1] * vs[tri[1].1] + l[2] * vs[tri[2].1];
+                let lin = g.at(tri[0]) * l[0] + g.at(tri[1]) * l[1] + g.at(tri[2]) * l[2];
+                d = d.max((s.point(u, v) - lin).len());
+            }
+        }
+    }
+    d
+}
+
+/// Edge use counts of a triangle mesh: crack and weld check for one or several welded patches.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct EdgeAudit {
+    /// Edges used by one triangle (open boundary or crack).
+    pub open: usize,
+    /// Edges used by more than two triangles.
+    pub non_manifold: usize,
+    /// Edges used twice in the same direction (inconsistent orientation).
+    pub flipped: usize,
+}
+
+pub fn edge_audit(m: &Mesh) -> EdgeAudit {
+    let mut uses: BTreeMap<(u32, u32), (usize, i64)> = BTreeMap::new();
+    for t in &m.triangles {
+        for k in 0..3 {
+            let (a, b) = (t[k], t[(k + 1) % 3]);
+            let e = uses.entry((a.min(b), a.max(b))).or_insert((0, 0));
+            e.0 += 1;
+            e.1 += if a < b { 1 } else { -1 };
+        }
+    }
+    let mut r = EdgeAudit::default();
+    for (n, bal) in uses.values() {
+        match n {
+            1 => r.open += 1,
+            2 if *bal != 0 => r.flipped += 1,
+            2 => {}
+            _ => r.non_manifold += 1,
+        }
+    }
+    r
+}
+
 /// Adaptive tessellation of a surface within `tol`.
 pub fn tessellate(s: &Surface, tol: &TessTol) -> SurfaceMesh {
     let mut us = initial_breaks(s.knots_u(), s.deg_u());
@@ -342,7 +397,9 @@ pub fn tessellate_on_grid(s: &Surface, us: &[f64], vs: &[f64], tol: &TessTol) ->
         for j in 0..nv - 1 {
             let e = cell_err(s, &g, &us, &vs, i, j);
             max_dev = max_dev.max(e.dev());
-            converged &= e.dev() <= tol.chord && e.ang_u <= tol.angle && e.ang_v <= tol.angle;
+            let dense = cell_audit(s, &g, &us, &vs, i, j).max(e.dev());
+            max_dev = max_dev.max(dense);
+            converged &= dense <= tol.chord && e.ang_u <= tol.angle && e.ang_v <= tol.angle;
         }
     }
     let (cu, cv) = (s.closed_u(), s.closed_v());
