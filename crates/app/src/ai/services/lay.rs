@@ -1146,7 +1146,7 @@ impl Run<'_, '_, '_> {
                     Ok(p) => {
                         let m = p.metrics;
                         if tracing() {
-                            lost("Power", *level, &m);
+                            lost(&self.cx.ed.model, "Power", *level, &m);
                             eprintln!("  Power level {level} try 0 of {} ends: runs, missed {:?}, places and searches given up {:?}", d.len(), (m.runs, m.failed.len()), m.tried);
                         }
                         let r = push(self.cx, self.out, step(p.build));
@@ -1203,7 +1203,7 @@ impl Run<'_, '_, '_> {
         for ((_, d, level, _), m) in storeys.iter().zip(notes) {
             let Ok(m) = m else { continue };
             if tracing() {
-                lost("Power", *level, &m);
+                lost(&self.cx.ed.model, "Power", *level, &m);
                 eprintln!("  Power level {level} try 0 of {} ends: runs, missed {:?}, places and searches given up {:?}", d.len(), (m.runs, m.failed.len()), m.tried);
             }
             metrics(sum, &m);

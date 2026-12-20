@@ -790,11 +790,20 @@ fn trace(what: &str, since: web_time::Instant) {
 }
 
 /// The ends a search left open and why, on stderr.
-fn lost(system: &str, level: i64, m: &RouteMetrics) {
+fn lost(model: &Model, system: &str, level: i64, m: &RouteMetrics) {
     for (((comp, port), why), s) in m.failed.iter().zip(&m.why).zip(&m.shut) {
         let by = format!("places {} structure {} others {} tree {} kept {}", s.places, s.structure, s.others, s.tree, s.kept);
-        eprintln!("MEP-LOST {system} level {level} {why:?} comp:{comp}/{port} {by} at {:.2?} by {:?} next {:.2?}", s.at, s.by, s.run);
+        let near = s.run.and_then(|(a, b, _)| run_at(model, a, b));
+        eprintln!("MEP-LOST {system} level {level} {why:?} comp:{comp}/{port} {by} at {:.2?} by {:?} next {:.2?} run {near:?}", s.at, s.by, s.run);
     }
+}
+
+/// The run of the model, and its system, that has the segment a..b: what closed an end in.
+fn run_at(model: &Model, a: ddc_geom::V3, b: ddc_geom::V3) -> Option<(i64, String)> {
+    let q = "SELECT r.id, COALESCE(s.name, '') FROM mep_run r LEFT JOIN mep_system s ON s.id=r.system";
+    let all: Vec<(i64, String)> = model.sql().prepare(q).ok()?.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).ok()?.filter_map(Result::ok).collect();
+    let on = |p: &(f64, f64, f64), v: ddc_geom::V3| (p.0 - v.x).abs() + (p.1 - v.y).abs() + (p.2 - v.z).abs() < 0.02;
+    all.into_iter().find(|(id, _)| model.mep_run(*id).is_ok_and(|r| r.points.iter().any(|p| on(p, a)) && r.points.iter().any(|p| on(p, b))))
 }
 
 /// What the phases since the last call took: seconds and calls; a phase holds those inside it.
@@ -936,7 +945,7 @@ impl Run<'_, '_, '_> {
                         let how = n.as_ref().map(|m| (m.runs, m.failed.len())).map_err(|e| e.to_string());
                         let cost = n.as_ref().map_or((0, 0), |m| m.tried);
                         if let Ok(m) = &n {
-                            lost(r.name.as_str(), r.level, m);
+                            lost(&self.cx.ed.model, r.name.as_str(), r.level, m);
                         }
                         eprintln!("  {} level {} try {} of {} ends, layer and ceiling {at:.2?}: runs, missed {how:?}, places and searches given up {cost:?}", r.name, r.level, r.variant, r.to.len());
                     }
