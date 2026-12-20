@@ -277,17 +277,14 @@ mod tests {
     }
 
     #[test]
-    fn an_opening_above_its_wall_and_a_level_twice_are_named() {
+    fn a_level_twice_is_named_and_the_model_keeps_openings_inside_their_wall() {
         let (mut m, lv, wt) = model();
         let w = wall(&mut m, lv, wt, (0.0, 0.0), (5.0, 0.0));
-        let o = m.add_opening(w, &OpeningSpec { along: 1.0, width: 1.0, sill: 1.5, height: 1.2, kind: "window".into() }).unwrap();
-        // the editor refuses such an opening; a wall lowered later leaves it above the top
-        m.sql().execute("UPDATE wall SET height=2.0 WHERE id=?1", [w]).unwrap();
+        m.add_opening(w, &OpeningSpec { along: 1.0, width: 1.0, sill: 1.5, height: 1.2, kind: "window".into() }).unwrap();
+        // the model refuses to lower the wall under the opening, so no such row reaches the check
+        assert!(m.sql().execute("UPDATE wall SET height=2.0 WHERE id=?1", [w]).is_err());
         let dup = m.add_level("L1 copy", 0.0).unwrap();
-        let got = codes(&mut m);
-        assert!(got.contains(&("opening_host", o)), "{got:?}");
-        assert!(got.contains(&("level_dup", dup)), "{got:?}");
-        assert_eq!(got.len(), 2, "{got:?}");
+        assert_eq!(codes(&mut m), vec![("level_dup", dup)]);
     }
 
     #[test]
