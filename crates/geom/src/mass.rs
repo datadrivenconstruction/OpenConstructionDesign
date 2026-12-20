@@ -989,7 +989,7 @@ pub fn fillet(b: &Body, e: &Edge, r: f64, seg: usize, op: u32, tol: Tol) -> R<Bo
 pub fn fillet_variable(b: &Body, e: &Edge, r0: f64, r1: f64, seg: usize, op: u32, tol: Tol) -> R<Body> {
     let r0 = pos(r0, "fillet radius")?;
     let r1 = pos(r1, "fillet radius")?;
-    if r0 == r1 {
+    if r0 == r1 || r1 > 0.0 {
         return fillet(b, e, r0, seg, op, tol);
     }
     let seg = seg.clamp(1, MAX_SEG);
