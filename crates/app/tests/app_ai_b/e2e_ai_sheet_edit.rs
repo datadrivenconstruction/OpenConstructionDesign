@@ -347,7 +347,7 @@ fn the_assistant_makes_a_document_of_a_kind_nobody_foresaw() {
 #[test]
 fn a_saved_3d_view_is_placed_on_a_sheet_by_its_name() {
     let mut ed = with_set();
-    done(&mut ed, "save_view3d", json!({"name": "Axon NE"}));
+    done(&mut ed, "save_view3d", json!({"title": "Save the axonometric", "name": "Axon NE"}));
     let id = ed.model.view3ds().unwrap().into_iter().find(|v| v.1.name == "Axon NE").unwrap().0;
     edit(&mut ed, json!({"views": ["Axon NE"], "sheet": "A-7", "name": "Axonometric", "paper": "fit"}));
     let on = ed.model.placements(ViewRef::View3d(id)).unwrap();
