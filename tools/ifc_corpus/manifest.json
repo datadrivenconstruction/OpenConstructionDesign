@@ -27,6 +27,11 @@
     {"id": "bsi43-structural", "src": "bsi-samples", "path": "IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Building-Structural.ifc", "blob": "362372ffaf13", "size": 185139},
     {"id": "bsi43-road", "src": "bsi-samples", "path": "IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Infra-Road.ifc", "blob": "7625d7a0aa6e", "size": 263708},
     {"id": "bsi43-plumbing", "src": "bsi-samples", "path": "IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Infra-Plumbing.ifc", "blob": "ec04d90dc9ab", "size": 350835},
-    {"id": "bsi43-landscaping", "src": "bsi-samples", "path": "IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Building-Landscaping.ifc", "blob": "f7e0ad9b2781", "size": 1073991}
+    {"id": "bsi43-landscaping", "src": "bsi-samples", "path": "IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Building-Landscaping.ifc", "blob": "f7e0ad9b2781", "size": 1073991},
+    {"id": "bsi2x3-bridge", "src": "bsi-samples", "path": "IFC 2.3.0.1 (IFC 2x3 TC1)/Simple-Scene/Infra-Bridge.ifc", "blob": "feeb27a96a89", "size": 807671},
+    {"id": "bsi2x3-infra-landscaping", "src": "bsi-samples", "path": "IFC 2.3.0.1 (IFC 2x3 TC1)/Simple-Scene/Infra-Landscaping.ifc", "blob": "2044ff419816", "size": 1180719},
+    {"id": "bsi4-bridge", "src": "bsi-samples", "path": "IFC 4.0.2.1 (IFC 4 ADD2 TC1)/Simple-Scene/Infra-Bridge.ifc", "blob": "a64269292450", "size": 1742591},
+    {"id": "bsi43-bridge", "src": "bsi-samples", "path": "IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Infra-Bridge.ifc", "blob": "6faf5659b753", "size": 1739554},
+    {"id": "bsi43-infra-landscaping", "src": "bsi-samples", "path": "IFC 4.3.2.0 (IFC 4.3 ADD2)/Simple-Scene/Infra-Landscaping.ifc", "blob": "0b46a01d4fa6", "size": 2348837}
   ]
 }
