@@ -50,9 +50,6 @@ pub fn person_color(slot: usize) -> egui::Color32 {
 
 pub fn frame(st: &mut LiveState, a: &mut EditorApp, ctx: &egui::Context) {
     let Some(live) = st.live.as_mut() else { return };
-    if let Err(e) = live.tick(&mut a.ed, 0, Duration::ZERO) {
-        st.error = Some(e);
-    }
     ctx.request_repaint_after(Duration::from_millis(100));
     let people = live.people(SLOTS);
     badges(a, ctx, &people);
