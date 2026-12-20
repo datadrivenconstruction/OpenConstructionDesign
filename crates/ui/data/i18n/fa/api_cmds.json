@@ -96,5 +96,7 @@
  "api.cmd.open_sample": "باز کردن پروژه‌ی نمونه",
  "api.cmd.list_versions": "فهرست نسخه‌های نگه‌داشته‌شده‌ی پروژه",
  "api.cmd.compare_versions": "مقایسه‌ی دو نسخه‌ی نگه‌داشته‌شده",
- "api.cmd.restore_version": "درخواست بازیابی یک نسخه‌ی نگه‌داشته‌شده"
+ "api.cmd.restore_version": "درخواست بازیابی یک نسخه‌ی نگه‌داشته‌شده",
+ "api.cmd.plan_rooms": "پلان طبقات از فهرست فضاها، همراه با ارقام",
+ "api.cmd.layout_services": "طراحی تأسیسات کل ساختمان"
 }

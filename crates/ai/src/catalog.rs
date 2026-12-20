@@ -3047,6 +3047,22 @@ fn supply_fixtures() -> Schema {
     ])
 }
 
+fn layout_services() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        (
+            "systems",
+            opt(desc(
+                "Default: what the building needs (sprinklers only in large or tall ones)",
+                arr(enum_(&["drainage", "ventilation", "sprinklers", "heating", "cooling", "water", "power"])),
+            )),
+        ),
+        ("plant_room", opt(desc("Room of the plant, number or name; default a technical or store room", str_()))),
+        ("shaft", opt(desc("shaft:4 for the risers; default a place free on every storey", str_()))),
+    ])
+}
+
 fn mate_end() -> Schema {
     obj(vec![
         ("elem", desc("Placed component, comp:12", str_max(80))),
@@ -3407,6 +3423,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("place_fixtures", "Plan: place library families with their connectors: fixtures, devices, furniture (WC, Washbasin, Sink, Cooker, Refrigerator, Desk, Chair, Table, Bed, Sofa, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Sprinkler Head, Socket Outlet, Distribution Board; family_find has more). By points (items), as a grid in rooms (fill) or by room use (furnish). Replies with the new comp refs and what each room got.", place_fixtures).at_version(3),
     propose("route_mep", "Plan: route a whole network from a source to target connectors. The router keeps clear of structure and other runs, cuts sleeves and slab holes, gives drains their fall, sizes every piece by flow and adds the fittings. Replies with metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction and the metrics carry the critical path loss.", route_mep).at_version(4),
     propose("supply_fixtures", "Plan: cold water, hot water and waste from a riser group to every plumbing fixture of a level or room, as one item.", supply_fixtures).at_version(2),
+    propose("layout_services", "Plan: services of the whole building in one call: terminals by room use and load, plant, risers through all storeys, every system routed and sized from its plant. Use it first when asked for services, ventilation, heating, cooling, plumbing, electrics or sprinklers of a building. Replies per system what is connected, assumptions and what is left; pass on that sizing is preliminary.", layout_services),
     propose("power_devices", "Plan: feed devices (sockets, lights, switches) from a panel: conduits routed, devices grouped into circuits within the breaker, voltage drop checked. Replies with the circuits.", power_devices).at_version(2),
     read("suggest_connections", "Typed connections for members (any material: steel, timber, concrete, mixed), the selection or a level: topology (base, embedded, bearing, end_to_face, hanger, end_to_end, crossing, bracing), the family and params connect_members takes, and the reason. Monolithic concrete nodes come with type null and say why.", suggest_connections),
     read("check_connections", "Rule findings of placed connections (ids, a level or all) or of one proposed connection (type, members, params): fastener spacing, end and edge distances (EN 1993-1-8, EN 1995-1-1, concrete minimums), plate thickness against fastener size, and clashes, each with rule, severity, part and a fix hint. Geometry only, no force check.", check_connections),
@@ -4182,6 +4199,7 @@ mod tests {
         "route_mep",
         "supply_fixtures",
         "power_devices",
+        "layout_services",
         "mate_connectors",
         "add_revision_cloud",
         "place_viewport",

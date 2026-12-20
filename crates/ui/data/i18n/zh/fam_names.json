@@ -165,5 +165,8 @@
  "fam.type.genset": "发电机组",
  "fam.type.string": "串联",
  "fam.type.core": "核心",
- "fam.type.span": "跨"
+ "fam.type.span": "跨",
+ "fam.name.heat_generator": "热源机组",
+ "fam.name.cooling_cassette": "制冷嵌入机",
+ "fam.name.water_entry": "进水口"
 }

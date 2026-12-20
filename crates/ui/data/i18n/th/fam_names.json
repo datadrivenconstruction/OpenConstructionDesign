@@ -165,5 +165,8 @@
  "fam.type.genset": "เครื่องกำเนิดไฟฟ้า",
  "fam.type.string": "สาย",
  "fam.type.core": "แกนกลาง",
- "fam.type.span": "ช่วง"
+ "fam.type.span": "ช่วง",
+ "fam.name.heat_generator": "เครื่องกำเนิดความร้อน",
+ "fam.name.cooling_cassette": "คาสเซ็ตทำความเย็น",
+ "fam.name.water_entry": "จุดรับน้ำเข้า"
 }

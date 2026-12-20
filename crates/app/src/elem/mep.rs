@@ -124,6 +124,17 @@ fn set_length(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
     m.mep_set_length(id, 1, v).map_err(says)
 }
 
+/// The turn of the section about the axis, from lying flat.
+fn run_roll(m: &Model, id: i64) -> Result<f64, Error> {
+    Ok(m.mep_run(id)?.roll.unwrap_or(0.0))
+}
+
+fn set_roll(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
+    let mut s = m.mep_run(id)?;
+    s.roll = Some(v);
+    m.mep_edit_run(id, &s).map_err(says)
+}
+
 /// Direction of the last leg in plan; a vertical leg has none.
 fn run_heading(m: &Model, id: i64) -> Result<f64, Error> {
     match ddc_model::end_heading(&m.mep_run(id)?, false) {
@@ -271,6 +282,16 @@ pub fn rows() -> Vec<Row> {
             &["points"],
             run_heading,
             set_heading,
+        ),
+        row(
+            "mep_run",
+            "geom.rotation",
+            Unit::Deg,
+            DEG,
+            0.25,
+            &["roll"],
+            run_roll,
+            set_roll,
         ),
         row(
             "mep_run",

@@ -165,5 +165,8 @@
  "fam.type.genset": "Áramfejlesztő",
  "fam.type.string": "Húr",
  "fam.type.core": "mag",
- "fam.type.span": "fesztáv"
+ "fam.type.span": "fesztáv",
+ "fam.name.heat_generator": "Hőtermelő",
+ "fam.name.cooling_cassette": "Hűtőkazetta",
+ "fam.name.water_entry": "Vízbekötés"
 }

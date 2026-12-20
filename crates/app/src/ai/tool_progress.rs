@@ -194,27 +194,31 @@ pub fn current(slot: &Slot) -> Option<Arc<Progress>> {
 /// The running call of `slot` as the task card shows it, the tool named in the interface language.
 pub fn view_of(slot: &Slot) -> Option<JobView> {
     let mut v = slot.lock().ok()?.as_ref().map(|w| w.view(STAGES, None))?;
-    let key = super::ui::logic::tool_key(&v.detail);
+    // `tool|phase`: the phase is a catalog key of its own
+    let (tool, phase) = match v.detail.split_once('|') {
+        Some((t, p)) => (t.to_string(), Some(p.to_string())),
+        None => (v.detail.clone(), None),
+    };
+    let key = super::ui::logic::tool_key(&tool);
     let name = crate::tr(&key, &[]);
-    if name != key {
-        v.detail = name;
-    }
+    let name = if name != key { name } else { tool };
+    v.detail = match phase {
+        Some(p) => format!("{name}: {}", crate::tr(&p, &[])),
+        None => name,
+    };
     Some(v)
 }
 
 /// The call of the open session, for the status bar and the task card.
 pub fn view(_a: &EditorApp) -> Option<JobView> {
-    super::session::with_session(|s| s.as_ref().and_then(|u| view_of(&u.tools_now)))
+    super::session::with_session(|s| s.as_ref().and_then(|u| u.tool_now()))
 }
 
 /// Cancel on the card: the call stops at its next check and the turn ends with it.
 pub fn cancel(_a: &mut EditorApp) {
     super::session::with_session(|s| {
         if let Some(u) = s.as_ref() {
-            if let Some(p) = current(&u.tools_now) {
-                p.cancel();
-            }
-            u.cancel();
+            u.cancel_tool();
         }
     });
 }
@@ -235,6 +239,9 @@ mod tests {
         assert_eq!(v.counts, (3, 12));
         assert!(v.cancellable && !v.detail.is_empty());
         assert!(current(&slot).is_some_and(|c| Arc::ptr_eq(&c, &p)));
+        p.set_detail("layout_services|mep.kind.supply_air");
+        let d = view_of(&slot).expect("still shows").detail;
+        assert!(d.contains(": ") && !d.contains('|') && !d.contains("mep.kind"), "{d}");
         end(&slot);
         assert!(view_of(&slot).is_none() && current(&slot).is_none());
         begin(&slot, "create_drawing_set");
