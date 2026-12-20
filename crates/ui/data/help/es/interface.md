@@ -1,6 +1,6 @@
 # La interfaz del editor
 @tags interfaz, cinta, navegador de proyecto, propiedades, pestañas, paneles, disposición, interface, ribbon, project browser, properties, tabs, panels, layout
-@context app.help panel.browser panel.properties view.tabs view.tile view.maximize view.close view.next view.goto view.sync_sel mgr.settings
+@context app.help panel.browser panel.properties view.tabs view.tile view.maximize view.close view.next view.goto view.sync_sel mgr.settings panel.ribbon panel.status field.property
 @commands app.help panel.browser panel.properties panel.issues view.goto view.next view.close view.tabs view.tile view.sync_sel view.section_here mgr.settings
 @see getting_started workspaces shortcuts command_palette
 
@@ -27,3 +27,4 @@ Las vistas se abren en pestañas sobre el lienzo. [[cmd:view.goto]] lista todas 
 ## tips
 - ¿No recuerdas dónde está un comando? Pulsa `Ctrl+K` y escribe cualquier palabra de su nombre.
 - Los ajustes de idioma, tema y densidad están en [[cmd:mgr.settings]] (`Ctrl+,`).
+- Pasa el cursor o da el foco a una herramienta, panel o campo y pulsa `F1` para abrir su ayuda; el botón `?` del encabezado de un panel hace lo mismo. La densidad de la interfaz (compacta, normal, cómoda, táctil) se elige en los ajustes y el recorrido por la interfaz se inicia desde la ventana de ayuda.

@@ -1,6 +1,6 @@
 # 集計表とテーブル
 @tags 集計表, テーブル, 数量, 拾い出し, 明細, schedule, table, quantities, takeoff, bill
-@context view.schedule data.table
+@context view.schedule data.table panel.table
 @commands view.schedule data.table data.export_xlsx data.query
 @see xlsx_sync query_bulk sheets
 
