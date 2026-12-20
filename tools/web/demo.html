@@ -38,6 +38,7 @@
   button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; }
   button:hover, button:focus-visible { border-color: var(--acc); }
   #err { color: #c4372c; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   @keyframes spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
   @media (max-width: 700px) { #note { display: none; } }
@@ -50,7 +51,8 @@
   <a id="get" href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest" target="_blank" rel="noopener"></a>
   <a id="back" href="../"></a>
 </div>
-<canvas id="ddc" tabindex="0"></canvas>
+<canvas id="ddc" tabindex="0" role="application" aria-roledescription="BIM editor" aria-describedby="live"></canvas>
+<div id="live" class="sr" aria-live="polite" aria-atomic="true"></div>
 <div id="load" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
   <div class="card">
     <h1 id="ttl"></h1>
@@ -200,6 +202,19 @@
     const touch = navigator.maxTouchPoints > 0 && !matchMedia("(pointer: fine)").matches;
     ed.set_view_only(touch || innerWidth < 900);
     rev0 = ed.revision();
+    // the canvas has no text for screen readers: the page reads the project, the level and the selection aloud
+    const live = $("live");
+    const say = (json) => {
+      try {
+        const lv = JSON.parse(ed.levels()), cur = lv.levels.find((l) => l[0] === lv.current);
+        const by = {};
+        for (const e of JSON.parse(json || "[]")) by[e.ifc_class || "?"] = (by[e.ifc_class || "?"] || 0) + 1;
+        const sel = Object.entries(by).map(([k, n]) => `${n} ${k.replace(/^Ifc/, "")}`).join(", ");
+        live.textContent = [t.name, cur?.[1], sel].filter(Boolean).join(" · ");
+      } catch { /* the editor stopped */ }
+    };
+    ed.on_select((json) => setTimeout(() => say(json), 0));
+    say();
     enter(4);
     // the canvas shows once the model's first picture is drawn: no empty editor, no jump
     for (let i = 0; i < 300 && ed.first_frame_ms() < 0; i++) await paint();

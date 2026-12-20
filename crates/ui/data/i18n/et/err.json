@@ -62,6 +62,7 @@
  "opt.mullion_d": "Vaheposti sügavus",
  "browser.plan": "Plaan",
  "browser.open": "Ava",
+ "browser.open_tip": "Avamiseks topeltklõpsake",
  "browser.flip": "Pööra vaatesuunda",
  "browser.delete": "Kustuta",
  "empty.families.title": "Kasutuses pole veel ühtegi perekonda",

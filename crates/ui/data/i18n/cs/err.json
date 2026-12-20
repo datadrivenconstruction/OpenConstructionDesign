@@ -62,6 +62,7 @@
  "opt.mullion_d": "Hloubka sloupku",
  "browser.plan": "Půdorys",
  "browser.open": "Otevřít",
+ "browser.open_tip": "Otevřete dvojitým kliknutím",
  "browser.flip": "Otočit směr pohledu",
  "browser.delete": "Smazat",
  "empty.families.title": "Zatím nejsou používány žádné rodiny",
