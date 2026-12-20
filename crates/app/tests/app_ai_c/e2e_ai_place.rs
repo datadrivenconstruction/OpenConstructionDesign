@@ -103,6 +103,20 @@ fn looks_at(g: &Got, t: (f64, f64)) -> bool {
     l > 1e-6 && (u.0 * f.0 + u.1 * f.1) / l > 3f64.to_radians().cos()
 }
 
+fn mid(g: &Got) -> (f64, f64) {
+    ((g.lo.0 + g.hi.0) / 2.0, (g.lo.1 + g.hi.1) / 2.0)
+}
+
+/// The front of `a` looks straight at the box of `t`: a ray along it runs into the box.
+fn faces_box(a: &Got, t: &Got) -> bool {
+    let f = front(a.rot);
+    let straight = f.0.abs() < 0.02 || f.1.abs() < 0.02;
+    straight && (1..=40).any(|k| {
+        let p = (a.c.0 + f.0 * 0.05 * k as f64, a.c.1 + f.1 * 0.05 * k as f64);
+        p.0 > t.lo.0 && p.0 < t.hi.0 && p.1 > t.lo.1 && p.1 < t.hi.1
+    })
+}
+
 fn boxes_clash(a: &Got, b: &Got) -> bool {
     a.lo.0 + TOL < b.hi.0 && b.lo.0 + TOL < a.hi.0 && a.lo.1 + TOL < b.hi.1 && b.lo.1 + TOL < a.hi.1
 }
@@ -118,7 +132,30 @@ fn ask(f: &mut Fx, calls: Vec<J>) -> Vec<(String, bool)> {
     r
 }
 
-fn items(v: J) -> J {
+/// The type a person picks for each family of the bench (several families have several).
+const TYPES: &[(&str, &str)] = &[
+    ("Armchair", "750x800"),
+    ("Bed", "Double 1600x2000"),
+    ("Ceiling Light", "Round 600"),
+    ("Chair", "450x500"),
+    ("Desk", "1400x700"),
+    ("Kitchen Base Cabinet", "500"),
+    ("Planter", "H0"),
+    ("Radiator", "1000x500"),
+    ("Socket Outlet", "Single"),
+    ("Table", "1600x800"),
+    ("Wardrobe", "1000x600x2100"),
+    ("Washbasin", "600"),
+    ("Whiteboard", "1800x1200"),
+];
+
+fn items(mut v: J) -> J {
+    for o in v.as_array_mut().into_iter().flatten() {
+        let fam = o["family"].as_str().unwrap_or_default().to_string();
+        if let Some((_, ty)) = TYPES.iter().find(|x| x.0 == fam) {
+            o["type"] = json!(ty);
+        }
+    }
     json!({"title": "Place", "level": "Level 1", "items": v})
 }
 
@@ -245,7 +282,7 @@ fn turn_to_face_an_element(f: &mut Fx) -> Result<(), String> {
     let r = ask(f, vec![items(json!([{"family": "Armchair", "at": [9.0, 6.8], "face": format!("comp:{}", t.id)}]))]);
     check(!r[0].1, &r[0].0)?;
     let g = one(f, "Armchair")?;
-    check(looks_at(&g, (9.0, 4.0)), format!("front {:?} looks at the table", front(g.rot)))
+    check(looks_at(&g, mid(&t)), format!("front {:?} looks at the table", front(g.rot)))
 }
 
 fn six_seats_around_a_table(f: &mut Fx) -> Result<(), String> {
@@ -255,7 +292,7 @@ fn six_seats_around_a_table(f: &mut Fx) -> Result<(), String> {
     let v: Vec<Got> = placed(&f.ed.model).into_iter().filter(|g| g.fam == "Chair").collect();
     check(v.len() == 6, format!("{} chairs", v.len()))?;
     for (i, a) in v.iter().enumerate() {
-        check(looks_at(a, (t.c.0, t.c.1)), format!("chair {i} looks at the table: {:?} from {:?}", front(a.rot), a.c))?;
+        check(faces_box(a, &t), format!("chair {i} looks at the table: {:?} from {:?}", front(a.rot), a.c))?;
         check(!boxes_clash(a, &t), format!("chair {i} {:?}..{:?} overlaps the table", a.lo, a.hi))?;
         check(v[i + 1..].iter().all(|b| !boxes_clash(a, b)), format!("chair {i} overlaps another"))?;
         check(a.lo.0 > 6.0 && a.hi.0 < 12.0 && a.lo.1 > 0.0 && a.hi.1 < 8.0, "inside 1.02")?;
@@ -303,6 +340,13 @@ fn a_desk_in_a_wall_is_refused_with_a_free_spot_that_works(f: &mut Fx) -> Result
     let r = ask(f, vec![items(json!([{"family": "Desk", "at": [p.0, p.1]}]))]);
     check(!r[0].1, format!("the free spot is taken: {}", r[0].0))?;
     one(f, "Desk").map(|_| ())
+}
+
+fn a_body_reaching_into_a_wall_is_placed_with_a_warning_and_a_free_spot(f: &mut Fx) -> Result<(), String> {
+    let r = ask(f, vec![items(json!([{"family": "Wardrobe", "at": [3.0, 7.75 - f.th / 2.0]}]))]);
+    check(!r[0].1, format!("placed as the hand tool would: {}", r[0].0))?;
+    check(r[0].0.contains(&format!("reaches into wall:{}", f.n)) && spot_in(&r[0].0).is_some(), format!("named with a free spot: {}", r[0].0))?;
+    one(f, "Wardrobe").map(|_| ())
 }
 
 fn a_bed_on_a_table_is_refused(f: &mut Fx) -> Result<(), String> {
@@ -366,6 +410,7 @@ fn placement_bench() {
         ("sockets_along_a_wall_clear_of_its_doors", sockets_along_a_wall_clear_of_its_doors),
         ("cabinets_in_a_row_against_a_wall", cabinets_in_a_row_against_a_wall),
         ("a_desk_in_a_wall_is_refused_with_a_free_spot_that_works", a_desk_in_a_wall_is_refused_with_a_free_spot_that_works),
+        ("a_body_reaching_into_a_wall_is_placed_with_a_warning_and_a_free_spot", a_body_reaching_into_a_wall_is_placed_with_a_warning_and_a_free_spot),
         ("a_bed_on_a_table_is_refused", a_bed_on_a_table_is_refused),
         ("two_desks_on_one_spot_in_one_call_are_refused", two_desks_on_one_spot_in_one_call_are_refused),
         ("a_door_swing_stays_free", a_door_swing_stays_free),
