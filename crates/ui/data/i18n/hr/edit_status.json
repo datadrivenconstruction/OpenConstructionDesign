@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Nije duljina: {text}",
  "edit_status.seed.level": "Razina 1",
  "edit_status.seed.wt_masonry": "Zidani zid 200",
- "edit_status.ed.opening_placed": "Otvor #{id} postavljen",
+ "edit_status.ed.opening_placed": "{what} #{id}: postavljeno",
  "edit_status.ed.opening_not_placed": "Otvor nije postavljen: {e}",
  "edit_status.ed.no_opening": "Nema takvog otvora",
  "edit_status.ed.no_host": "Otvor nema zida",

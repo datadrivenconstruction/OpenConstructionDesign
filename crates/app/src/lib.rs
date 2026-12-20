@@ -18,6 +18,8 @@ pub enum RenderState {}
 
 pub mod ai;
 pub mod ai_photo;
+pub mod render_look;
+pub mod render_panel;
 mod all_langs;
 pub mod link;
 #[cfg(test)]

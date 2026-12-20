@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "Leválaszt egy eszközt vagy egy vezetékvéget a hálózatról. Válassza ki a csatlakozót vagy a vezetékvéget.",
  "cmd.mep.browser": "Rendszerböngésző",
  "cmd.mep.browser.desc": "Rendszereket, áramlást és méreteket mutat vezetékenként, valamint eszközöket és egyszerű ellenőrzési megállapításokat.",
- "fe.cat.air_terminal": "Légterminálok",
- "fe.cat.electrical": "Elektromos eszközök",
  "tool.conduit": "Védőcső",
  "tool.terminal": "Légterminál",
  "tool.fixture": "Vízvezeték-berendezés",

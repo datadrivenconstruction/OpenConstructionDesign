@@ -124,6 +124,19 @@ impl Pen {
         while l.len() > 1 && (l[0] - l[l.len() - 1]).len() <= 1e-9 {
             l.pop();
         }
+        // a point on the straight line through its neighbours makes sliver triangles in the caps
+        let mut k = 0;
+        while l.len() >= 3 && k < l.len() {
+            let n = l.len();
+            let (a, b, c) = (l[(k + n - 1) % n], l[k], l[(k + 1) % n]);
+            let (u, w) = (b - a, c - b);
+            if (u.x * w.y - u.y * w.x).abs() <= 1e-9 * u.len() * w.len() && u.x * w.x + u.y * w.y > 0.0 {
+                l.remove(k);
+                k = k.saturating_sub(1);
+            } else {
+                k += 1;
+            }
+        }
         if l.len() >= 3 {
             self.loops.push(l);
         }

@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Ei pituus: {text}",
  "edit_status.seed.level": "Taso 1",
  "edit_status.seed.wt_masonry": "Muuraus 200",
- "edit_status.ed.opening_placed": "Aukko #{id} sijoitettu",
+ "edit_status.ed.opening_placed": "{what} #{id}: sijoitettu",
  "edit_status.ed.opening_not_placed": "Aukkoa ei sijoitettu: {e}",
  "edit_status.ed.no_opening": "Tuntematon aukko",
  "edit_status.ed.no_host": "Aukolla ei ole seinää",

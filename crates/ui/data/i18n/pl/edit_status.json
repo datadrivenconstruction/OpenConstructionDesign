@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "To nie długość: {text}",
  "edit_status.seed.level": "Poziom 1",
  "edit_status.seed.wt_masonry": "Murowana 200",
- "edit_status.ed.opening_placed": "Otwór nr {id} umieszczony",
+ "edit_status.ed.opening_placed": "{what} #{id}: umieszczono",
  "edit_status.ed.opening_not_placed": "Nie umieszczono otworu: {e}",
  "edit_status.ed.no_opening": "Nie ma takiego otworu",
  "edit_status.ed.no_host": "Otwór nie ma ściany",

@@ -4124,6 +4124,121 @@
     },
     {
       "destructive": false,
+      "id": "plan_rooms",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "description": "Plan id to correct",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "options": {
+            "description": "{storey_height 3, corridor m, tolerance 0.1, grid m, columns, stairs 0..2, lift, front: entrance edge, blind: [{edge, storeys}] no windows, roof: flat|gable|hip, variants 3}",
+            "type": "object"
+          },
+          "outline": {
+            "description": "Corners [x, y] or [x, y, bend] (how far the edge to the next bulges). None: a bar",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "type": "array"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "remove": {
+            "description": "With base: rooms to drop",
+            "items": {
+              "maxLength": 60,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "rooms": {
+            "description": "{name, use, area m2, count, storey: 0 | [1,2] | each, near:[names], link:[names] (a door), in: name (entered from it), daylight, wet, min_side, rooms:[..] of a flat}. No corridors, stairs or lifts. With base: only new or changed ones",
+            "items": {
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "storeys": {
+            "description": "Rooms without a storey are spread",
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Floor plans from a list of rooms on any outline, each measured: areas, corridor share, daylight, wet stacks, doors. Replies 1 to 3 plans with ids, or what does not fit in m2. Writes nothing: author_scene program {layout: id} builds one. base + changed rooms corrects a plan, the rest stays.",
+      "surface": "all",
+      "text": "api.cmd.plan_rooms",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "get_plan",
       "input": {
         "additionalProperties": false,
@@ -18148,7 +18263,7 @@
             "type": "array"
           },
           "program": {
-            "description": "Rooms {level,rooms:[{name,area}],adjacent:[[a,b]],entry,width,depth}|{storeys:[those+use],roof,variant(s)}",
+            "description": "{layout}|{level,rooms:[{name,area}],adjacent:[[a,b]],entry,width,depth}|{storeys:[..+use],roof,variant(s)}",
             "type": "object"
           },
           "roofs": {
@@ -27447,7 +27562,7 @@
             "type": "object"
           },
           "items": {
-            "description": "Library family and type, at [x, y] or [x, y, z] in metres (z above the level, default 0), rotation_deg, optional system ref mep_system:3 to connect to, optional flow",
+            "description": "Library family and type, at [x, y] or [x, y, z] in metres (z above the level, default 0), rotation_deg, optional system ref mep_system:3 to connect to, optional flow. Host and side are picked (host wall|wall:ID|floor|ceiling forces a face family). snap grid|wall|room_center; face wall|door|center|comp:ID|[x, y]; around comp:ID + count seats it; along wall:ID + count or spacing_m. An element in the way or a point in a wall is refused, a door swing or wall reached into is warned, each with a free spot; overlap true skips it",
             "items": {
               "type": "object"
             },

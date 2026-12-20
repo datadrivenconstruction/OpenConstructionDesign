@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "Melepas perangkat atau ujung jalur dari jaringan. Pilih konektor atau ujung jalur.",
  "cmd.mep.browser": "Browser sistem",
  "cmd.mep.browser.desc": "Menampilkan sistem, aliran, dan ukuran per jalur, perangkat, serta temuan pemeriksaan.",
- "fe.cat.air_terminal": "Terminal udara",
- "fe.cat.electrical": "Perangkat listrik",
  "tool.conduit": "Saluran",
  "tool.terminal": "Terminal udara",
  "tool.fixture": "Perlengkapan sanitasi",

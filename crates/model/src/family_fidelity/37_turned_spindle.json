@@ -1,0 +1,159 @@
+{
+ "request": "Turned oak stair spindle 900 mm high on z = 0, axis at the origin. Square blocks of 100 x 100 mm and 60 mm height at the foot and the head, their end edges chamfered 5 mm. Between them the turned part (780 mm) is round: 90 mm diameter for 60 mm next to each block, tapering to a 50 mm neck 140 mm from each block, swelling to a 110 mm bulb exactly at mid height. Height is the parameter; 1000 mm as a second type.",
+ "expect": {
+  "size": [
+   110,
+   110,
+   900
+  ],
+  "parts": {
+   "block": {
+    "count": 2,
+    "each": [
+     100,
+     100,
+     60
+    ],
+    "material": "oak"
+   },
+   "spindle": {
+    "count": 1,
+    "each": [
+     110,
+     110,
+     780
+    ],
+    "material": "oak"
+   }
+  },
+  "touch": [
+   [
+    "spindle",
+    "block"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Height": 1000
+    },
+    "size": [
+     110,
+     110,
+     1000
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Turned spindle",
+  "category": "generic",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 900,
+    "min": 600,
+    "max": 1400
+   },
+   {
+    "name": "Block",
+    "type": "length",
+    "default": 100
+   },
+   {
+    "name": "BlockH",
+    "type": "length",
+    "default": 60
+   },
+   {
+    "name": "Oak",
+    "type": "material",
+    "default": "Oak"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Block",
+    "extrude": {
+     "rect": [
+      -50,
+      -50,
+      50,
+      50
+     ]
+    },
+    "z": [
+     0,
+     "BlockH"
+    ],
+    "mat": "Oak",
+    "chamfer": 5,
+    "pattern": "array(2, 0mm, 0mm, Height - BlockH)"
+   },
+   {
+    "name": "Spindle",
+    "revolve": {
+     "poly": [
+      [
+       0,
+       "BlockH"
+      ],
+      [
+       45,
+       "BlockH"
+      ],
+      [
+       45,
+       "BlockH+60"
+      ],
+      [
+       25,
+       "BlockH+140"
+      ],
+      [
+       55,
+       "Height/2"
+      ],
+      [
+       25,
+       "Height-BlockH-140"
+      ],
+      [
+       45,
+       "Height-BlockH-60"
+      ],
+      [
+       45,
+       "Height-BlockH"
+      ],
+      [
+       0,
+       "Height-BlockH"
+      ]
+     ]
+    },
+    "mat": "Oak",
+    "axis": [
+     0,
+     0
+    ]
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Height"
+   ],
+   "rows": {
+    "900": [
+     900
+    ],
+    "1000": [
+     1000
+    ]
+   }
+  }
+ }
+}

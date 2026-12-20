@@ -1,0 +1,153 @@
+{
+ "request": "Spiral staircase around a 200 mm steel column of full storey height 3000 mm at the origin. 14 oak treads, each a 30 degree sector of a 1000 mm radius circle measured from the column axis, 40 mm thick; the first tread top is one rise above the floor, each next one turns 30 degrees and climbs one rise, rise = storey height / 15. Height is the parameter, 3300 as a second type.",
+ "expect": {
+  "size": [
+   2000,
+   2000,
+   3000
+  ],
+  "parts": {
+   "tread": {
+    "count": 14,
+    "material": "oak"
+   },
+   "column": {
+    "count": 1,
+    "each": [
+     200,
+     200,
+     3000
+    ],
+    "material": "steel"
+   }
+  },
+  "touch": [
+   [
+    "tread",
+    "column"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Height": 3300
+    },
+    "size": [
+     2000,
+     2000,
+     3300
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Spiral stair",
+  "category": "generic",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Height",
+    "type": "length",
+    "default": 3000,
+    "min": 2400,
+    "max": 4200
+   },
+   {
+    "name": "Radius",
+    "type": "length",
+    "default": 1000
+   },
+   {
+    "name": "ColD",
+    "type": "length",
+    "default": 200
+   },
+   {
+    "name": "TreadT",
+    "type": "length",
+    "default": 40
+   },
+   {
+    "name": "N",
+    "type": "int",
+    "default": 14,
+    "min": 8,
+    "max": 20
+   },
+   {
+    "name": "Rise",
+    "type": "length",
+    "formula": "Height / (N + 1)"
+   },
+   {
+    "name": "Oak",
+    "type": "material",
+    "default": "Oak"
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Painted steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Column",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      "ColD/2"
+     ]
+    },
+    "z": [
+     0,
+     "Height"
+    ],
+    "mat": "Steel"
+   },
+   {
+    "name": "Tread",
+    "extrude": {
+     "poly": [
+      [
+       0,
+       0
+      ],
+      [
+       "Radius",
+       0
+      ],
+      {
+       "arc": [
+        "30deg",
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    "z": [
+     "Rise-TreadT",
+     "Rise"
+    ],
+    "mat": "Oak",
+    "pattern": "each(i, N) turn(i * 30deg, 0, 0) move(0, 0, i * Rise)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Height"
+   ],
+   "rows": {
+    "3000": [
+     3000
+    ],
+    "3300": [
+     3300
+    ]
+   }
+  }
+ }
+}

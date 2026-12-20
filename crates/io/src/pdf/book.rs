@@ -14,7 +14,7 @@ use super::writer::{
     begin, content, end, font_objects, num, sheet_images, type0_body,
     used_chars, validate, write_image, write_stream, write_utf16_hex, Fonts, EMBEDDED_FONT, PT_PER_MM,
 };
-use super::{PdfError, PdfImage, Sheet};
+use super::{Item, PdfError, PdfImage, Sheet};
 use std::sync::Arc;
 
 /// The program named in the document information of every PDF it writes.
@@ -199,6 +199,42 @@ impl<W: Write> PdfBook<W> {
         }
     }
 
+    /// The font files in the order of the fonts: the primary, then the fallbacks.
+    fn sources(&self) -> Vec<&[u8]> {
+        let mut v: Vec<&[u8]> = vec![EMBEDDED_FONT];
+        if let Some(c) = &self.candidates {
+            v.extend(self.fallbacks.iter().map(|f| &*c[f.source]));
+        }
+        v
+    }
+
+    /// The shaped glyphs of the page: joined forms, ligatures and conjuncts have no character of their own.
+    fn add_glyphs(&mut self, sh: &Sheet) {
+        let Some(f) = &mut self.fonts else {
+            return;
+        };
+        let mut srcs: Vec<&[u8]> = vec![EMBEDDED_FONT];
+        if let Some(c) = &self.candidates {
+            srcs.extend(self.fallbacks.iter().map(|fb| &*c[fb.source]));
+        }
+        let mut per: Vec<std::collections::BTreeMap<u16, String>> = vec![Default::default(); srcs.len()];
+        for it in &sh.items {
+            if let Item::Text { string, .. } = it {
+                for g in super::shape::layout(string, &srcs).into_iter().filter(|g| g.shaped) {
+                    let t = per[g.font].entry(g.gid).or_default();
+                    if t.is_empty() {
+                        *t = g.text;
+                    }
+                }
+            }
+        }
+        let mut per = per.into_iter();
+        let _ = f.primary.grow_glyphs(EMBEDDED_FONT, &mut self.remap, per.next().unwrap_or_default());
+        for (k, g) in per.enumerate() {
+            let _ = f.fallbacks[k].grow_glyphs(srcs[k + 1], &mut self.fallbacks[k].remap, g);
+        }
+    }
+
     /// Buffer with objects from index `first`: offsets in it become file offsets.
     fn flush(&mut self, buf: &[u8], first: usize) -> Result<(), PdfError> {
         let pos = self.pos;
@@ -231,6 +267,7 @@ impl<W: Write> PdfBook<W> {
     pub fn add_page(&mut self, sh: &Sheet) -> Result<(), PdfError> {
         validate(std::slice::from_ref(sh))?;
         self.add_chars(sh);
+        self.add_glyphs(sh);
         let mut layer_ids = Vec::with_capacity(sh.layers.len());
         for l in &sh.layers {
             let id = match self.ocgs.iter().find(|o| o.0 == l.name) {
@@ -244,7 +281,7 @@ impl<W: Write> PdfBook<W> {
             };
             layer_ids.push(id);
         }
-        let c = content(sh, self.fonts.as_ref());
+        let c = content(sh, self.fonts.as_ref(), &self.sources());
         let first = self.offs.len();
         let mut buf = Vec::with_capacity(c.len() / 2 + 512);
         let mut xobj = String::new();

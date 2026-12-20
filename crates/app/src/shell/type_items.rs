@@ -53,6 +53,11 @@ pub(crate) fn texts(ru: bool) -> PickTexts {
     }
 }
 
+/// Texts of a tool's type picker: without a type nothing is mixed, none is chosen yet.
+pub(crate) fn texts_tool(ru: bool) -> PickTexts {
+    PickTexts { mixed: crate::tr_lang(ru, "params_list.not_set", &[]), ..texts(ru) }
+}
+
 /// Texts of the Properties type picker: no "Edit type" row, the button beside it opens the type.
 pub(crate) fn texts_props(ru: bool) -> PickTexts {
     PickTexts { edit: String::new(), ..texts(ru) }
@@ -255,6 +260,7 @@ mod tests {
     #[test]
     fn mixed_label_in_both_languages() {
         assert_eq!(texts(false).mixed, "Mixed");
+        assert_eq!(texts_tool(false).mixed, "Not set");
         assert_eq!(texts(true).mixed, "\u{420}\u{430}\u{437}\u{43d}\u{44b}\u{435}");
         assert_eq!(texts(false).edit, "Edit type\u{2026}");
         assert!(!texts(true).empty.is_empty() && !texts(true).search.is_empty());

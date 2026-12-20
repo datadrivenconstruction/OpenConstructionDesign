@@ -251,6 +251,7 @@ mod roof_edge;
 mod roof_xf;
 mod roofs;
 mod rooms;
+pub mod floor_plan;
 pub mod house_program;
 pub mod room_program;
 pub mod room_loads;
@@ -305,6 +306,7 @@ mod types;
 pub mod elem_api;
 mod underlay_store;
 mod view_gfx;
+mod view_render;
 mod views;
 mod views_axes;
 mod views_inner;
@@ -704,6 +706,7 @@ pub use view_gfx::{
     GfxOverride, RangeIssue, RuleOp, TemplateField, ViewFilter, ViewFilterSpec, ViewGfx,
     ViewGfxState, ViewPaint, ViewRange, ViewTemplate, GFX_CATEGORIES,
 };
+pub use view_render::{RenderPreset, SunSetting, ViewRender};
 pub use views::{GridAxis, LineClass, PlanView, PlanViewSpec, Side, ViewPrim};
 pub use views_inner::{INNER_CHAIN, RADIUS_CHAIN};
 pub use area_std::{AreaMethod, AreaReport, RoomArea, StoreyArea, UseArea};

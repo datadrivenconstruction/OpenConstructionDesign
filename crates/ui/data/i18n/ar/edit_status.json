@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "ليس طولًا: {text}",
  "edit_status.seed.level": "الطابق 1",
  "edit_status.seed.wt_masonry": "بناء 200",
- "edit_status.ed.opening_placed": "تم وضع الفتحة #{id}",
+ "edit_status.ed.opening_placed": "{what} #{id}: تم الوضع",
  "edit_status.ed.opening_not_placed": "لم تُوضع الفتحة: {e}",
  "edit_status.ed.no_opening": "لا توجد فتحة كهذه",
  "edit_status.ed.no_host": "الفتحة ليس لها جدار",

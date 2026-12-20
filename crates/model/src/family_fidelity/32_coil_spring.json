@@ -1,0 +1,146 @@
+{
+ "request": "Helical compression spring standing on z = 0, axis along z at the origin: 6 mm spring steel wire wound on a 40 mm mean coil diameter, 8 active turns at 12 mm pitch, the wire centre starting 3 mm above the lower seat. Two flat round steel seat discs of 52 mm diameter and 4 mm thickness close it: the lower one under the coil (z -4 to 0) and the upper one resting on the last turn. Turns are the parameter; 10 turns as a second type.",
+ "expect": {
+  "size": [
+   52,
+   52,
+   110
+  ],
+  "parts": {
+   "spring": {
+    "count": 1,
+    "material": "steel"
+   },
+   "seat": {
+    "count": 2,
+    "each": [
+     52,
+     52,
+     4
+    ],
+    "material": "steel"
+   }
+  },
+  "touch": [
+   [
+    "spring",
+    "seat"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Turns": 10
+    },
+    "size": [
+     52,
+     52,
+     134
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Coil spring",
+  "category": "generic",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Turns",
+    "type": "int",
+    "default": 8,
+    "min": 2,
+    "max": 30
+   },
+   {
+    "name": "Pitch",
+    "type": "length",
+    "default": 12
+   },
+   {
+    "name": "Dm",
+    "type": "length",
+    "default": 40
+   },
+   {
+    "name": "Wire",
+    "type": "length",
+    "default": 6
+   },
+   {
+    "name": "SeatD",
+    "type": "length",
+    "default": 52
+   },
+   {
+    "name": "SeatT",
+    "type": "length",
+    "default": 4
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Spring steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Spring",
+    "sweep": {
+     "circle": [
+      0,
+      0,
+      "Wire/2"
+     ]
+    },
+    "path": [
+     [
+      "Dm/2",
+      0,
+      "Wire/2"
+     ],
+     {
+      "arc": [
+       "Turns*360deg",
+       0,
+       0,
+       "z",
+       "Turns*Pitch"
+      ]
+     }
+    ],
+    "mat": "Steel"
+   },
+   {
+    "name": "Seat",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      "SeatD/2"
+     ]
+    },
+    "z": [
+     "-SeatT",
+     0
+    ],
+    "mat": "Steel",
+    "pattern": "array(2, 0mm, 0mm, Turns*Pitch + Wire + SeatT)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Turns"
+   ],
+   "rows": {
+    "8 turns": [
+     8
+    ],
+    "10 turns": [
+     10
+    ]
+   }
+  }
+ }
+}

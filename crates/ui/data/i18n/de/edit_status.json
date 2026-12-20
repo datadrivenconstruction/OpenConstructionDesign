@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Keine Länge: {text}",
  "edit_status.seed.level": "Ebene 1",
  "edit_status.seed.wt_masonry": "Mauerwerk 200",
- "edit_status.ed.opening_placed": "Öffnung #{id} platziert",
+ "edit_status.ed.opening_placed": "{what} #{id}: platziert",
  "edit_status.ed.opening_not_placed": "Öffnung nicht platziert: {e}",
  "edit_status.ed.no_opening": "Keine solche Öffnung",
  "edit_status.ed.no_host": "Die Öffnung hat keine Wand",
