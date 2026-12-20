@@ -1001,6 +1001,10 @@ pub fn run(
             // background jobs (comparisons, ghosts) run in real time, not in passes
             "sleep" => {
                 let ms: u64 = s.arg.parse().map_err(|_| err("sleep MS"))?;
+                if cfg!(target_arch = "wasm32") {
+                    return Err(err(&format!("sleep {ms}: the browser build cannot block")));
+                }
+                #[cfg(not(target_arch = "wasm32"))]
                 std::thread::sleep(std::time::Duration::from_millis(ms.min(60_000)));
                 r.pass(&mut app, vec![], 2);
             }

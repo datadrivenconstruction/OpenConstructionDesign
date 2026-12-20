@@ -504,7 +504,15 @@ pub(super) fn frame(w: &mut VersionsWin, diff: &mut diff_view::DiffWin, a: &mut 
 }
 
 /// Picture scripts (`versions-demo list|named|compare|ghosts`): a saved project with a removed,
-/// an added and a moved wall since its named version, opened in the editor.
+/// an added and a moved wall since its named version, opened in the editor. Desktop only: the
+/// browser build has no project folder to keep versions in.
+#[cfg(target_arch = "wasm32")]
+pub fn demo(_a: &mut EditorApp, _what: &str) -> Result<(), String> {
+    Err("versions-demo needs a project folder: desktop only".into())
+}
+
+/// As above, on the desktop.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn demo(a: &mut EditorApp, what: &str) -> Result<(), String> {
     use ddc_model::{LayerSpec, Model, WallSpec};
     if !matches!(what, "list" | "named" | "compare" | "ghosts") {
