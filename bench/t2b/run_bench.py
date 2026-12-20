@@ -69,12 +69,14 @@ def batch(exe, calls, out, work, name):
 # ------------------------------------------------------------------ measuring
 def measure(exe, proj, spec, work):
     """Everything the scorer needs from one saved project."""
-    m = {"cats": {}, "area": {}, "levels": None, "top_z": None, "errors": None, "clash": None, "ids": None}
+    m = {"cats": {}, "area": {}, "volume": {}, "raw": {}, "levels": None, "top_z": None, "errors": None, "clash": None, "ids": None}
     j, _, _, _ = ddc(exe, "tool", "quantities", json.dumps({"group_by": "category"}), "--project", proj)
     for g in result_of(j).get("groups", []) or []:
         k = str(g.get("key"))
         m["cats"][k] = m["cats"].get(k, 0) + int(g.get("count") or 0)
         m["area"][k] = m["area"].get(k, 0.0) + float(g.get("area") or 0.0)
+        m["volume"][k] = m["volume"].get(k, 0.0) + float(g.get("volume") or 0.0)
+    m["raw"]["quantities"] = json.dumps(j)[:700]
     j, _, _, _ = ddc(exe, "tool", "list_levels", "{}", "--project", proj)
     lv = result_of(j).get("levels")
     m["levels"] = len(lv) if isinstance(lv, list) else None
@@ -84,12 +86,14 @@ def measure(exe, proj, spec, work):
     j, _, _, _ = ddc(exe, "check", proj, "--fail-on", "never")
     c = (j or {}).get("counts")
     m["errors"] = c.get("error") if isinstance(c, dict) else None
+    m["raw"]["check"] = json.dumps(j)[:300]
     cl = spec.get("clash")
     if cl:
         a = {"cats": cl["a"]}
         b = {"cats": cl["b"]}
         j, _, _, _ = ddc(exe, "tool", "clash", json.dumps({"a": a, "b": b, "tolerance": 0}), "--project", proj)
         t = result_of(j).get("total")
+        m["raw"]["clash"] = json.dumps(j)[:500]
         m["clash"] = t if isinstance(t, int) else None
     return m
 
@@ -121,10 +125,11 @@ def importable(mod):
 
 
 def ids_check(exe, proj, name):
+    """(share of passing specifications or None, raw answer)."""
     f = (HERE / "ids" / name).resolve()
-    j, _, _, _ = ddc(exe, "tool", "check_ids", json.dumps({"path": str(f)}), "--project", proj)
+    j, _, _, raw = ddc(exe, "tool", "check_ids", json.dumps({"path": str(f)}), "--project", proj)
     mm = re.match(r"(\d+) of (\d+)", str(result_of(j).get("specs_passed", "")))
-    return (int(mm.group(1)) / int(mm.group(2)) if mm and int(mm.group(2)) else None)
+    return (int(mm.group(1)) / int(mm.group(2)) if mm and int(mm.group(2)) else None), raw[-600:]
 
 
 # ------------------------------------------------------------------ scoring (pure)
@@ -162,6 +167,9 @@ def score_measures(spec, m, base=None, ifc=None, ids=None):
     for a in g.get("area", []):
         v = cat_value(m["area"], a["cat"])
         gs.append(chk(a["expect"] * a["lo"] <= v <= a["expect"] * a["hi"], f"{a['cat']} area {v:.2f} vs expected {a['expect']}"))
+    for a in g.get("volume", []):
+        v = cat_value(m["volume"], a["cat"])
+        gs.append(chk(a["expect"] * a["lo"] <= v <= a["expect"] * a["hi"], f"{a['cat']} volume {v:.3f} vs expected {a['expect']}"))
     t = g.get("top_z")
     if t:
         z = m["top_z"]
@@ -185,6 +193,11 @@ def score_measures(spec, m, base=None, ifc=None, ids=None):
     comp["ids"] = None if not spec.get("ids") else (ids if ids is not None else 0.0)
     if spec.get("ids") and (ids or 0) < 1:
         fails.append("IDS not satisfied")
+    if not comp["counts"]:
+        # an empty or wrong model gets no credit for being vacuously valid, clash-free or exportable
+        for k in ("valid", "clash", "ifc", "ids"):
+            if comp[k]:
+                comp[k] = 0.0
     return comp, fails
 
 
@@ -241,11 +254,14 @@ def run_prompt(exe, p, resp, work, live=None):
         base = measure(exe, base_proj, {}, work) if base_proj.is_file() else None
     m = measure(exe, out, spec, work)
     ifc = ifc_check(exe, out, work, spec.get("ifc_storeys_min") or 0)[0]
-    ids = ids_check(exe, out, spec["ids"]) if spec.get("ids") else None
+    ids, ids_raw = ids_check(exe, out, spec["ids"]) if spec.get("ids") else (None, None)
+    if ids_raw is not None:
+        m["raw"]["ids"] = ids_raw
     comp, fails = score_measures(spec, m, base, ifc, ids)
     s = total(comp)
     return {"id": p["id"], "group": p["group"], "score": round(s, 4), "passed": not fails, "components": comp,
-            "failures": fails, "error": None, "time_s": round(secs, 2), "tokens_in": tok_in, "tokens_out": tok_out}
+            "failures": fails, "error": None, "time_s": round(secs, 2), "tokens_in": tok_in, "tokens_out": tok_out,
+            **({"raw": m["raw"]} if os.environ.get("T2B_RAW") else {})}
 
 
 def find_key(o, key):

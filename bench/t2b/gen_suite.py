@@ -44,7 +44,7 @@ def scene(**a):
 def room(level, name, use, poly, doors=1, windows=1, height=None):
     r = {"level": level, "name": name, "use": use, "polygon": poly,
          "doors": [{"edge": 0, "width": 0.9, "height": 2.1}][:doors],
-         "windows": [{"edge": 2, "offset": 0.8, "width": 1.2, "height": 1.2, "sill": 0.9}][:windows]}
+         "windows": [{"edge": 2, "offset": 0.8 + 1.5 * k, "width": 1.2, "height": 1.2, "sill": 0.9} for k in range(windows)]}
     if height:
         r["height"] = height
     return r
@@ -161,7 +161,7 @@ def frame(pid, text, nx, ny, bx, by, storeys=1, h=3.5, beams="x", ids=None):
         for i in range(nx):
             for j in range(ny):
                 cols.append({"level": lv, "at": [i * bx, j * by], "top_level": top})
-        z = round((s + 1) * h, 3)
+        z = 0.0  # relative to the level the beam sits on
         if beams in ("x", "xy"):
             for j in range(ny):
                 for i in range(nx - 1):
@@ -192,13 +192,13 @@ def structures():
 
 
 # ---------------------------------------------------------------- families (8)
-def family(pid, name, text, params, forms, total_h_mm, k):
+def family(pid, name, text, params, forms, total_h_mm, k, vol):
     d = {"name": name, "category": "generic", "host": "none", "params": params, "forms": forms}
     calls = [call("define_family", title=name, family=d),
              call("create_type", title="Type", cat="comp", name="Std", fields={"family": name}),
              call("create_elements", title="Place", cat="comp",
                   items=[{"type": "comp_type:n1", "at": [i * 3.0, 0, 0]} for i in range(k)])]
-    geo = {"top_z": {"min": round(total_h_mm / 1000 - 0.05, 3), "max": round(total_h_mm / 1000 + 0.05, 3)}}
+    geo = {"volume": [{"cat": "comp", "expect": round(vol * k, 4), "lo": 0.95, "hi": 1.05}]}
     return prompt(pid, "family", text, calls, [eq("comp", k)], geo, None, None)
 
 
@@ -221,7 +221,7 @@ def families():
                       [box("Top", "0", "0", "L", "D", "H - T", "H"),
                        box("Leg1", "0", "0", "Leg", "Leg", "0", "H - T"), box("Leg2", "L - Leg", "0", "L", "Leg", "0", "H - T"),
                        box("Leg3", "0", "D - Leg", "Leg", "D", "0", "H - T"), box("Leg4", "L - Leg", "D - Leg", "L", "D", "0", "H - T")],
-                      750, 3))
+                      750, 3, 0.061424))
     out.append(family("F02", "ParkBench",
                       "Define a parametric bench family 1800 mm long, 450 mm deep, seat height 450 mm and a backrest rising to 850 mm, on two slab supports. Place 2 benches.",
                       [p("L", 1800, 1000, 3000), p("D", 450, 350, 600), p("SeatH", 450, 400, 500), p("TopH", 850, 700, 1000)],
@@ -229,46 +229,46 @@ def families():
                        box("Back", "0", "0", "L", "60mm", "SeatH", "TopH"),
                        box("SupA", "100mm", "0", "160mm", "D", "0", "SeatH - 40mm"),
                        box("SupB", "L - 160mm", "0", "L - 100mm", "D", "0", "SeatH - 40mm")],
-                      850, 2))
+                      850, 2, 0.09774))
     out.append(family("F03", "Bollard",
                       "Define a round bollard family: diameter 200 mm, height 900 mm, with a 260 mm wide, 50 mm tall base plate. Place 5 bollards.",
                       [p("Dia", 200, 100, 400), p("H", 900, 600, 1200), p("Base", 260, 200, 500)],
                       [{"name": "Post", "extrude": {"circle": ["0", "0", "Dia / 2"]}, "z": ["50mm", "H"]},
                        {"name": "Plate", "extrude": {"circle": ["0", "0", "Base / 2"]}, "z": ["0", "50mm"]}],
-                      900, 5))
+                      900, 5, 0.029359))
     out.append(family("F04", "Planter",
                       "Define a planter box family 1200 mm by 500 mm, 600 mm tall with 80 mm walls and an open top (hollow inside, closed bottom). Place 4 planters.",
                       [p("L", 1200, 600, 3000), p("D", 500, 300, 900), p("H", 600, 300, 900), p("Wall", 80, 40, 150)],
                       [box("Shell", "0", "0", "L", "D", "0", "H"),
                        {**box("Cavity", "Wall", "Wall", "L - Wall", "D - Wall", "Wall", "H"), "void": True}],
-                      600, 4))
+                      600, 4, 0.176128))
     out.append(family("F05", "Shelf",
                       "Define a freestanding shelf unit family 900 mm wide, 300 mm deep, 1800 mm tall, made of two side panels and three 25 mm shelves. Place 3 units.",
                       [p("W", 900, 400, 1500), p("D", 300, 200, 500), p("H", 1800, 900, 2400), p("T", 25, 15, 40)],
                       [box("SideL", "0", "0", "T", "D", "0", "H"), box("SideR", "W - T", "0", "W", "D", "0", "H"),
                        box("S1", "T", "0", "W - T", "D", "0", "T"), box("S2", "T", "0", "W - T", "D", "H / 2", "H / 2 + T"),
                        box("S3", "T", "0", "W - T", "D", "H - T", "H")],
-                      1800, 3))
+                      1800, 3, 0.046125))
     out.append(family("F06", "Pedestal",
                       "Define a stepped pedestal family: a 600 mm square base 150 mm tall, a 400 mm square shaft up to 1000 mm and a 500 mm square cap 100 mm thick on top (total height 1100 mm). Place 2 pedestals.",
                       [p("Base", 600, 400, 900), p("Shaft", 400, 200, 700), p("H", 1100, 800, 1500)],
                       [box("Base", "0", "0", "Base", "Base", "0", "150mm"),
                        box("Shaft", "(Base - Shaft) / 2", "(Base - Shaft) / 2", "(Base + Shaft) / 2", "(Base + Shaft) / 2", "150mm", "H - 100mm"),
                        box("Cap", "(Base - 500mm) / 2", "(Base - 500mm) / 2", "(Base + 500mm) / 2", "(Base + 500mm) / 2", "H - 100mm", "H")],
-                      1100, 2))
+                      1100, 2, 0.215))
     out.append(family("F07", "Kiosk",
                       "Define a small kiosk family 2400 mm by 2000 mm, 2500 mm tall, as a hollow box with 100 mm walls and a 300 mm roof overhang slab 100 mm thick on top (total height 2600 mm). Place 2 kiosks.",
                       [p("L", 2400, 1500, 4000), p("D", 2000, 1500, 3000), p("H", 2500, 2200, 3000), p("Wall", 100, 60, 200), p("Over", 300, 0, 600)],
                       [box("Shell", "0", "0", "L", "D", "0", "H"),
                        {**box("Cavity", "Wall", "Wall", "L - Wall", "D - Wall", "Wall", "H"), "void": True},
                        box("Roof", "-Over", "-Over", "L + Over", "D + Over", "H", "H + 100mm")],
-                      2600, 2))
+                      2600, 2, 3.276))
     out.append(family("F08", "WaterTank",
                       "Define a cylindrical water tank family: diameter 2000 mm, wall height 1800 mm on a 100 mm round plinth slightly wider (2200 mm). Total height 1900 mm. Place 2 tanks.",
                       [p("Dia", 2000, 1000, 4000), p("H", 1800, 1000, 3000), p("Plinth", 2200, 1200, 4400)],
                       [{"name": "Plinth", "extrude": {"circle": ["0", "0", "Plinth / 2"]}, "z": ["0", "100mm"]},
                        {"name": "Tank", "extrude": {"circle": ["0", "0", "Dia / 2"]}, "z": ["100mm", "H + 100mm"]}],
-                      1900, 2))
+                      1900, 2, 6.035))
     return out
 
 
@@ -331,19 +331,26 @@ def edits():
     o.append(edit("E13", pre + "copy the whole house 20 m to the east to make a second identical house.",
                   [call("copy_elements", title="Second house", target={"all": True}, offsets=[[20, 0, 0]])],
                   [eq("room", 6), eq("door", 6), eq("window", 6)], [{"cat": "wall", "mult": 2}]))
-    o.append(edit("E14", pre + "lift the whole house 0.5 m. Counts and areas must not change.",
-                  [call("move_elements", title="Lift", target={"all": True}, by=[0, 0, 0.5])],
+    o.append(edit("E14", pre + "shift the whole house 2 m north. Counts and areas must not change.",
+                  [call("move_elements", title="Shift", target={"all": True}, by=[0, 2.0, 0])],
                   [eq("room", 3), eq("door", 3), eq("window", 3)], [{"cat": "wall", "mult": 1}, {"cat": "floor", "mult": 1}]))
     return o
 
 
 # ---------------------------------------------------------------- cassettes
+def shell(c):
+    """A scene call keeps its levels and grids only; any other call stays whole."""
+    if c["tool"] != "author_scene":
+        return c
+    return {"tool": c["tool"], "args": {k: v for k, v in c["args"].items() if k in ("title", "levels", "grids")}}
+
+
 def cassette(model, kind, note, items, degrade=False):
     resp = {}
     for it in items:
         calls = it["calls"]
         if degrade:
-            calls = calls[:1] if it["group"] != "edit" else []
+            calls = [shell(c) for c in calls[:1]] if it["group"] != "edit" else []
         resp[it["id"]] = {"calls": calls, "usage": None}
     return {"schema": "t2b-cassette/1", "suite": SUITE, "model": model, "kind": kind, "note": note, "responses": resp}
 
@@ -359,7 +366,7 @@ def main():
     for fn, c in (("reference", cassette("reference-script", "authored",
                                          "Hand-authored tool-call scripts that follow each prompt exactly. Not model output: the ceiling the scorer can award.", items)),
                   ("truncated", cassette("truncated-script", "synthetic",
-                                         "The reference script cut after its first call (none for edits): a model that stops early.", items, True))):
+                                         "The reference script cut after its first call, a scene reduced to its levels and grids (nothing for edits): a model that stops early.", items, True))):
         (HERE / "cassettes" / f"{fn}.json").write_text(json.dumps(c, indent=1) + "\n", encoding="utf-8")
     by = {}
     for i in items:

@@ -14,6 +14,7 @@ fn root() -> PathBuf {
 fn replay(model: &str) -> (String, serde_json::Value) {
     let out = std::env::temp_dir().join(format!("t2b-{}-{model}", std::process::id()));
     let o = Command::new("python3")
+        .env("T2B_RAW", "1")
         .current_dir(root())
         .args(["bench/t2b/run_bench.py", "--ddc", env!("CARGO_BIN_EXE_ddc"), "--model", model, "--results"])
         .arg(&out)
