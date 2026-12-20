@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Це не довжина: {text}",
  "edit_status.seed.level": "Рівень 1",
  "edit_status.seed.wt_masonry": "Мурована 200",
- "edit_status.ed.opening_placed": "Отвір #{id} розміщено",
+ "edit_status.ed.opening_placed": "{what} #{id}: розміщено",
  "edit_status.ed.opening_not_placed": "Отвір не розміщено: {e}",
  "edit_status.ed.no_opening": "Такого отвору немає",
  "edit_status.ed.no_host": "Отвір не має стіни",

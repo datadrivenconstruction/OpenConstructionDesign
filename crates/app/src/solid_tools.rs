@@ -1610,7 +1610,7 @@ pub fn paint(
     if let Some(s) = drag {
         preview_spec(p, &s, Stroke::new(1.5, t.ov().preview), to_s);
     }
-    let Some(mut d) = with(|s| s.draft.take()) else {
+    let Some(d) = with(|s| s.draft.take()) else {
         return;
     };
     let st = Stroke::new(1.5, t.ov().preview);
@@ -1638,7 +1638,6 @@ pub fn paint(
     for q in &d.pts {
         p.circle_filled(to_s(*q), 3.0, t.ov().preview);
     }
-    options_bar(ui, rect, &mut d, t);
     with(|s| {
         if s.draft.is_none() {
             s.draft = Some(d);
@@ -1707,6 +1706,17 @@ fn num(ui: &mut egui::Ui, label: &str, v: &mut f64, unit: &str, lo: f64) {
             .range(lo..=1.0e4)
             .suffix(format!(" {unit}")),
     );
+}
+
+/// The option bar of the solid being drawn, drawn last in a plan as `tools::options` is.
+pub fn options(ui: &mut egui::Ui, rect: Rect, t: &Tokens) {
+    let Some(mut d) = with(|s| s.draft.take()) else { return };
+    options_bar(ui, rect, &mut d, t);
+    with(|s| {
+        if s.draft.is_none() {
+            s.draft = Some(d);
+        }
+    });
 }
 
 fn options_bar(ui: &mut egui::Ui, rect: Rect, d: &mut Draft, t: &Tokens) {

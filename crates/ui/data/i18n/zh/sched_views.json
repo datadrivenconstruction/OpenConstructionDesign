@@ -1,7 +1,7 @@
 {
  "schv.browser": "明细表",
  "schv.new": "+ 新建明细表",
- "schv.new_tip": "将打开的表格标签保存为项目明细表",
+ "schv.new_tip": "选择类别：其明细表在表格中打开并保存在项目中",
  "schv.row_tip": "单击打开 · 拖到图纸上放置",
  "schv.default": "明细表",
  "schv.gone": "此明细表已不在项目中",

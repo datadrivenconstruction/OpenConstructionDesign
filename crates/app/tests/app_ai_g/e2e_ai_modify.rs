@@ -660,3 +660,19 @@ fn grp_match_only_a_group_definition_hides_its_model_name() {
         assert_ne!(masked(t, c, def), masked(t, c, other), "{t}.{c}");
     }
 }
+
+/// The reply counts what repeat_storey made as created: the copies and the new levels, nothing
+/// as changed.
+#[test]
+fn repeat_storey_reports_its_copies_as_created() {
+    let (mut ed, _) = fixture();
+    let (_s, provider) = run(&mut ed, vec![tool("repeat_storey", repeat_args(5))]);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    let r = parsed(&results[0].0);
+    let created = r["changes"]["created"].as_u64().unwrap_or_else(|| panic!("{r}"));
+    assert!(created >= 15, "5 storeys of 3 walls: {r}");
+    assert_eq!(r["changes"]["changed"], json!(0), "{r}");
+    let refs = r["created"].as_array().map_or(0, Vec::len);
+    assert!(refs > 0, "the reply names what was made: {r}");
+}

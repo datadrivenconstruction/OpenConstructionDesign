@@ -854,3 +854,141 @@ fn importing_a_file_is_one_undo_step() {
     b.undo().unwrap();
     assert_eq!(b.topic_count().unwrap(), 0);
 }
+
+#[test]
+fn markups_travel_through_both_versions_and_come_back_as_shapes() {
+    use ddc_model::{Markup, MarkupKind, MarkupSpace};
+    for v in [BcfVersion::V21, BcfVersion::V30] {
+        let (a, w) = model(1);
+        let mut d = Markup::new(MarkupKind::DimCheck, MarkupSpace::View(4), vec![[0.0, 0.0, 0.0], [2.5, 0.0, 0.0]]);
+        d.stated = Some(2.4);
+        let mut s = Markup::new(MarkupKind::Stamp, MarkupSpace::Sheet(9), vec![[10.0, 10.0, 0.0]]);
+        s.text = "approved".into();
+        let f = Markup::new(MarkupKind::Freehand, MarkupSpace::Model, vec![[0.1, 0.2, 0.3], [1.0, 2.0, 3.0], [4.0, 5.0, 6.5]]);
+        let id = a.markup_add("Redline", "Ann", &[d, s, f], &[TopicElem::local("wall", w[0])]).unwrap();
+        let want = a.topic_get(id).unwrap();
+        let bytes = export_bytes(&a, Some(&[id]), v).unwrap();
+
+        let (b, _) = model(1);
+        import_bytes(&b, &bytes).unwrap();
+        let got = b.topic_get(b.topic_by_guid(&want.guid).unwrap().unwrap()).unwrap();
+        assert_eq!(got.markups, want.markups, "{v:?}");
+        assert!(got.bcf.docs.is_empty(), "{v:?}: the markup document is not left as an attachment");
+        // a second export and import of the same file changes nothing
+        let again = export_bytes(&b, None, v).unwrap();
+        import_bytes(&b, &again).unwrap();
+        assert_eq!(b.topic_list(None).unwrap().len(), 1);
+        assert_eq!(b.topic_get(got.id).unwrap().markups, want.markups);
+    }
+}
+
+#[test]
+fn a_file_without_our_markups_keeps_and_merges_the_stored_ones() {
+    use ddc_model::{Markup, MarkupKind, MarkupSpace};
+    let (a, _) = model(1);
+    let c = Markup::new(MarkupKind::Cloud, MarkupSpace::Sheet(3), vec![[0.0, 0.0, 0.0], [9.0, 9.0, 0.0]]);
+    let id = a.markup_add("Redline", "Ann", &[c], &[]).unwrap();
+    let mine = a.topic_get(id).unwrap();
+
+    // another tool writes the same topic back without the markup document
+    let (b, _) = model(1);
+    let mut plain = Topic::new("Redline");
+    plain.guid = mine.guid.clone();
+    plain.status = "in_progress".into();
+    b.topic_add(&plain).unwrap();
+    import_bytes(&a, &export_bytes(&b, None, BcfVersion::V30).unwrap()).unwrap();
+    let got = a.topic_get(id).unwrap();
+    assert_eq!(got.status, "in_progress", "the fields of the file are taken");
+    assert_eq!(got.markups, mine.markups, "the stored markups stay");
+
+    // a file with one more markup and an edited one: merged by guid
+    let mut edited = mine.markups[0].clone();
+    edited.text = "moved".into();
+    let arrow = Markup::new(MarkupKind::Arrow, MarkupSpace::Sheet(3), vec![[0.0, 0.0, 0.0], [5.0, 0.0, 0.0]]);
+    let other = b.topic_by_guid(&mine.guid).unwrap().unwrap();
+    b.markup_set(other, &[edited.clone(), arrow]).unwrap();
+    import_bytes(&a, &export_bytes(&b, None, BcfVersion::V21).unwrap()).unwrap();
+    let got = a.topic_get(id).unwrap().markups;
+    assert_eq!(got.len(), 2);
+    assert_eq!(got[0].text, "moved");
+    assert_eq!(got[1].kind, MarkupKind::Arrow);
+}
+
+#[test]
+fn model_markups_are_viewpoint_lines_another_tool_can_read() {
+    use ddc_model::{Markup, MarkupKind, MarkupSpace};
+    for v in [BcfVersion::V21, BcfVersion::V30] {
+        let (a, _) = model(1);
+        let cloud = Markup::new(MarkupKind::Cloud, MarkupSpace::Model, vec![[0.0, 0.0, 1.0], [4.0, 0.0, 1.0], [4.0, 3.0, 1.0]]);
+        let stroke = Markup::new(MarkupKind::Freehand, MarkupSpace::Model, vec![[1.0, 1.0, 0.0], [2.0, 2.0, 2.5]]);
+        let sheet = Markup::new(MarkupKind::Arrow, MarkupSpace::Sheet(1), vec![[0.0, 0.0, 0.0], [9.0, 0.0, 0.0]]);
+        let segs = cloud.lines3d().len() + stroke.lines3d().len();
+        assert!(cloud.lines3d().len() > 3, "a level cloud has its arcs");
+        let id = a.markup_add("3D", "Ann", &[cloud, stroke, sheet], &[]).unwrap();
+        let bytes = export_bytes(&a, Some(&[id]), v).unwrap();
+        // another tool keeps the viewpoint and drops our document
+        let (foreign, lines) = strip_markup_doc(&bytes, None);
+        assert_eq!(lines, segs, "{v:?}: the cloud arcs and one stroke; the sheet arrow is not 3D");
+        let (b, _) = model(1);
+        import_bytes(&b, &foreign).unwrap();
+        let got = b.topic_get(b.topic_list(None).unwrap()[0].id).unwrap().markups;
+        assert_eq!(got.len(), segs, "{v:?}");
+        assert!(got.iter().all(|k| k.kind == MarkupKind::Freehand && k.space == MarkupSpace::Model));
+        assert!(got.iter().any(|k| k.pts == vec![[1.0, 1.0, 0.0], [2.0, 2.0, 2.5]]));
+        // the same file again: the same markups, not twice
+        import_bytes(&b, &foreign).unwrap();
+        assert_eq!(b.topic_get(b.topic_list(None).unwrap()[0].id).unwrap().markups.len(), segs);
+    }
+}
+
+/// The archive as a tool that keeps viewpoints but drops our markup document writes it back;
+/// `vp`: that tool also gives the viewpoint a new guid. Also counts the viewpoint lines.
+fn strip_markup_doc(bytes: &[u8], vp: Option<&str>) -> (Vec<u8>, usize) {
+    let mut z = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+    let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let mut lines = 0;
+    for i in 0..z.len() {
+        let mut f = z.by_index(i).unwrap();
+        let name = f.name().unwrap().to_string();
+        let mut data = vec![];
+        std::io::Read::read_to_end(&mut f, &mut data).unwrap();
+        // our markup document, wherever the version files it
+        if data.starts_with(b"[{\"guid\"") {
+            continue;
+        }
+        if name.ends_with(".bcfv") {
+            let mut x = String::from_utf8_lossy(&data).into_owned();
+            lines += x.matches("<Line>").count();
+            if let Some(g) = vp {
+                let at = x.find("Guid=\"").unwrap() + 6;
+                let end = at + x[at..].find('"').unwrap();
+                x.replace_range(at..end, g);
+            }
+            data = x.into_bytes();
+        }
+        w.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+        w.write_all(&data).unwrap();
+    }
+    (w.finish().unwrap().into_inner(), lines)
+}
+
+#[test]
+fn our_own_lines_read_back_do_not_double_the_shapes() {
+    use ddc_model::{Markup, MarkupKind, MarkupSpace};
+    for v in [BcfVersion::V21, BcfVersion::V30] {
+        let (a, _) = model(1);
+        let cloud = Markup::new(MarkupKind::Cloud, MarkupSpace::Model, vec![[0.0, 0.0, 1.0], [4.0, 0.0, 1.0], [4.0, 3.0, 1.0]]);
+        let stroke = Markup::new(MarkupKind::Arrow, MarkupSpace::Model, vec![[1.0, 1.0, 0.0], [2.0, 2.0, 2.5]]);
+        let segs = cloud.lines3d().len() + stroke.lines3d().len();
+        let id = a.markup_add("3D", "Ann", &[cloud, stroke], &[]).unwrap();
+        let want = a.topic_get(id).unwrap().markups;
+        let bytes = export_bytes(&a, Some(&[id]), v).unwrap();
+        // known by our viewpoint guid, then by geometry alone under a viewpoint guid of another tool
+        for vp in [None, Some("6f1c2a3b-0000-4000-8000-123456789abc")] {
+            let (foreign, n) = strip_markup_doc(&bytes, vp);
+            assert_eq!(n, segs, "{v:?}");
+            import_bytes(&a, &foreign).unwrap();
+            assert_eq!(a.topic_get(id).unwrap().markups, want, "{v:?} {vp:?}: no shape is doubled");
+        }
+    }
+}

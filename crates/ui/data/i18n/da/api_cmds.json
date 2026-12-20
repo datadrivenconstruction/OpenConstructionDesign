@@ -96,5 +96,6 @@
  "api.cmd.open_sample": "Åbn eksempelprojektet",
  "api.cmd.list_versions": "Vis gemte versioner af projektet",
  "api.cmd.compare_versions": "Sammenlign to gemte versioner",
- "api.cmd.restore_version": "Anmod om at gendanne en gemt version"
+ "api.cmd.restore_version": "Anmod om at gendanne en gemt version",
+ "api.cmd.plan_rooms": "Plantegninger ud fra en rumliste, med nøgletal"
 }

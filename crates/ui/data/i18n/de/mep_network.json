@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "Trennt ein Gerät oder ein Leitungsende vom Netz. Anschluss oder Leitungsende wählen.",
  "cmd.mep.browser": "Systembrowser",
  "cmd.mep.browser.desc": "Zeigt Systeme, Durchfluss und Maße je Leitung, Geräte und einfache Prüfbefunde.",
- "fe.cat.air_terminal": "Luftauslässe",
- "fe.cat.electrical": "Elektrogeräte",
  "tool.conduit": "Leerrohr",
  "tool.terminal": "Luftauslass",
  "tool.fixture": "Sanitärausstattung",

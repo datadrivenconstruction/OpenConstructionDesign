@@ -299,6 +299,8 @@ pub struct ViewGfx {
     pub filters: Vec<FilterUse>,
     /// Plan view range; stored only when it differs from the default.
     pub range: ViewRange,
+    /// Camera and render settings of the realistic style; stored only when not the default.
+    pub render: crate::view_render::ViewRender,
 }
 
 impl ViewGfx {
@@ -333,6 +335,9 @@ impl ViewGfx {
         });
         if self.range != ViewRange::default() {
             j["range"] = self.range.to_json();
+        }
+        if self.render != crate::view_render::ViewRender::default() {
+            j["render"] = self.render.to_json();
         }
         j.to_string()
     }
@@ -382,6 +387,7 @@ impl ViewGfx {
             categories,
             filters,
             range: ViewRange::from_json(&j["range"]),
+            render: crate::view_render::ViewRender::from_json(&j["render"]),
         }
     }
 
@@ -926,6 +932,11 @@ impl Model {
             let inv = write_view(db, v, st.template, &own)?;
             Ok(((), v.parts().1, inv))
         })
+    }
+
+    /// New camera and render settings of a view, in one undoable step.
+    pub fn set_view_render(&mut self, v: ViewKey, r: crate::view_render::ViewRender) -> Result<(), Error> {
+        self.edit_view_gfx(v, |g| g.render = r.clamped())
     }
 
     /// Edit the effective view settings in one operation.
@@ -1779,6 +1790,18 @@ mod tests {
             depth,
             top: None,
         }
+    }
+
+    #[test]
+    fn render_settings_of_a_view_are_saved_and_undone() {
+        let (mut m, _) = room_6x4(&[("Brick", 0.2)]);
+        let j: J = serde_json::from_str(&ViewGfx::default().to_json()).unwrap();
+        assert!(j.get("render").is_none(), "the default writes nothing");
+        let r = crate::view_render::ViewRender { ev: 1.0, vignette: 0.4, ..Default::default() };
+        m.set_view_render(ViewKey::ThreeD, r.clone()).unwrap();
+        assert_eq!(m.view_gfx(ViewKey::ThreeD).unwrap().effective.render, r);
+        m.undo().unwrap();
+        assert_eq!(m.view_gfx(ViewKey::ThreeD).unwrap().effective.render, Default::default());
     }
 
     #[test]

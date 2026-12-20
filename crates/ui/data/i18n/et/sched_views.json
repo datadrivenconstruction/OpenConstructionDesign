@@ -1,7 +1,7 @@
 {
  "schv.browser": "Loendid",
  "schv.new": "+ Uus loend",
- "schv.new_tip": "Salvesta avatud tabelisakk projekti loendiks",
+ "schv.new_tip": "Valige kategooria: selle loend avaneb tabelis ja jääb projekti",
  "schv.row_tip": "Klõpsa avamiseks · lohista lehele paigutamiseks",
  "schv.default": "Loend",
  "schv.gone": "Seda loendit pole enam projektis",

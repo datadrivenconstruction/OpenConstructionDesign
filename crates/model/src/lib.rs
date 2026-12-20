@@ -254,6 +254,7 @@ mod roof_edge;
 mod roof_xf;
 mod roofs;
 mod rooms;
+pub mod floor_plan;
 pub mod house_program;
 pub mod room_program;
 pub mod room_loads;
@@ -308,6 +309,7 @@ mod types;
 pub mod elem_api;
 mod underlay_store;
 mod view_gfx;
+mod view_render;
 mod views;
 mod views_axes;
 mod views_inner;
@@ -408,6 +410,7 @@ mod qa_source_tests;
 mod qa_misc_tests;
 mod topic_clip;
 mod topics;
+pub mod markup;
 pub mod wall_types;
 pub mod wtime;
 pub mod versions;
@@ -416,6 +419,7 @@ pub use wall_types::{
     TypePack, TypeUse,
 };
 
+pub use markup::{Markup, MarkupKind, MarkupQuery, MarkupRequest, MarkupRow, MarkupSpace};
 pub use topic_clip::{clip_box, ClipBox, ClipPlane};
 pub use topics::{
     due_day as topic_due_day, normalize_due as topic_normalize_due, now_secs, today_day as topic_today,
@@ -709,6 +713,7 @@ pub use view_gfx::{
     GfxOverride, RangeIssue, RuleOp, TemplateField, ViewFilter, ViewFilterSpec, ViewGfx,
     ViewGfxState, ViewPaint, ViewRange, ViewTemplate, GFX_CATEGORIES,
 };
+pub use view_render::{RenderPreset, SunSetting, ViewRender};
 pub use views::{GridAxis, LineClass, PlanView, PlanViewSpec, Side, ViewPrim};
 pub use views_inner::{INNER_CHAIN, RADIUS_CHAIN};
 pub use area_std::{AreaMethod, AreaReport, RoomArea, StoreyArea, UseArea};

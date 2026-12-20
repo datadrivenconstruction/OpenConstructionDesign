@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "長さではありません: {text}",
  "edit_status.seed.level": "レベル 1",
  "edit_status.seed.wt_masonry": "組積造 200",
- "edit_status.ed.opening_placed": "開口部 #{id} を配置しました",
+ "edit_status.ed.opening_placed": "{what} #{id}: 配置しました",
  "edit_status.ed.opening_not_placed": "開口部を配置できませんでした: {e}",
  "edit_status.ed.no_opening": "そのような開口部はありません",
  "edit_status.ed.no_host": "開口部に壁がありません",

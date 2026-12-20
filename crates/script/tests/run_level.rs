@@ -8,10 +8,11 @@ use ddc_ops::{Cat, Ref};
 use ddc_script::{GeoScript, RunOpts, Sandbox, ScriptRun};
 use serde_json::json;
 
-const FORMS: [(&str, &str); 3] = [
+const FORMS: [(&str, &str); 4] = [
     ("extrude", "extrude(profile.rect(0.3, 0.3), vec3(0, 0, 0), vec3(0, 0, 2))"),
     ("sweep", "sweep({vec3(0, 0, 0), vec3(0, 0, 2)}, profile.circle(0.1))"),
     ("loft", "loft({{profile.rect(1, 1), vec3(0, 0, 0)}, {profile.rect(0.5, 0.5), vec3(0, 0, 2)}})"),
+    ("revolve_axis", "revolve_axis({{0, 0}, {1, 0}, {1, 2}, {0, 2}}, vec3(0, 0, 0), vec3(0, 0, 2))"),
 ];
 
 fn project() -> (Model, [i64; 3]) {
@@ -68,4 +69,34 @@ fn a_recipe_run_above_the_ground_reruns_from_its_own_rows() {
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A solid of revolution about any axis keeps its material and the exact volume of the turned profile.
+#[test]
+fn revolve_axis_builds_a_solid_with_its_volume() {
+    // cone r 1, h 2 (volume 2π/3) about vertical, tilted and reversed-turn axes
+    let cases = [
+        ("vec3(5, 5, 1)", "vec3(5, 5, 4)", "nil", 1.0),
+        ("vec3(0, 0, 3)", "vec3(1, 1, 4)", "nil", 1.0),
+        ("vec3(0, 0, 0)", "vec3(0, 0, 1)", "-deg(90)", 0.25),
+    ];
+    for (a, b, ang, part) in cases {
+        let (mut m, l) = project();
+        let src = format!(
+            "part('dome', revolve_axis({{{{0, 0}}, {{1, 0}}, {{0, 2}}}}, {a}, {b}, {ang}), 'Marble')"
+        );
+        let r = run(&src, l[0]);
+        m.apply_envelope(&r.env).unwrap_or_else(|e| panic!("{src}: {e:?}"));
+        let id: i64 = m.sql().query_row("SELECT id FROM solid", [], |r| r.get(0)).unwrap();
+        let v = m.solid_mesh(id).unwrap().volume().abs();
+        let want = part * 2.0 * std::f64::consts::PI / 3.0;
+        assert!((v - want).abs() < 0.01 * want, "{src}: volume {v}, want {want}");
+    }
+    let Err(e) = Sandbox.run(
+        "part('x', revolve_axis({{0, 0}, {1, 0}, {0, 1}}, vec3(0, 0, 0), vec3(0, 0, 0)))",
+        &RunOpts::new(Ref::id(Cat::Level, 1), json!({})),
+    ) else {
+        panic!("a zero axis must be refused");
+    };
+    assert!(e.to_string().contains("revolve_axis"), "{e}");
 }

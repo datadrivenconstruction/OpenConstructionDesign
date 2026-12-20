@@ -804,7 +804,10 @@ impl Model {
     /// Auto-dimensions a level: replaces earlier auto dimensions (one undoable operation).
     /// Returns the ids of the new dimensions.
     pub fn auto_dimension(&mut self, level: i64) -> Result<Vec<i64>, Error> {
-        let specs = auto_specs(&self.db, level)?;
+        let mut specs = auto_specs(&self.db, level)?;
+        if specs.is_empty() {
+            specs = grid_specs(level, &self.plan_grid_axes(level)?.into_iter().map(|g| g.0).collect::<Vec<_>>());
+        }
         self.op("dim_auto", |db| {
             let old: Vec<i64> = {
                 let mut st =
@@ -828,6 +831,57 @@ impl Model {
             Ok((ids, level, inv))
         })
     }
+}
+
+/// A level without walls (a frame): bay-to-bay chains between the straight grid axes below the
+/// south ends and left of the west ends, the first-to-last size one tier out with 3+ axes.
+fn grid_specs(level: i64, axes: &[crate::GridAxis]) -> Vec<DimSpec> {
+    let mut out = vec![];
+    for vertical in [true, false] {
+        // (position across, low end along) of each axis square to this side
+        let mut at: Vec<(f64, f64)> = axes
+            .iter()
+            .filter_map(|g| {
+                let (dx, dy) = (g.b.0 - g.a.0, g.b.1 - g.a.1);
+                let l = dx.hypot(dy);
+                if l < 1e-9 {
+                    None
+                } else if vertical && (dx / l).abs() < 1e-6 {
+                    Some((g.a.0, g.a.1.min(g.b.1)))
+                } else if !vertical && (dy / l).abs() < 1e-6 {
+                    Some((g.a.1, g.a.0.min(g.b.0)))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        at.sort_by(|p, q| p.0.total_cmp(&q.0));
+        at.dedup_by(|p, q| (p.0 - q.0).abs() < 1e-6);
+        if at.len() < 2 {
+            continue;
+        }
+        let base = at.iter().map(|p| p.1).fold(f64::INFINITY, f64::min);
+        let pt = |t: f64| DimRef::Point(if vertical { (t, base) } else { (base, t) });
+        // the line on the outer side: below a south chain, left of a west chain
+        let (dir, side) = if vertical { ((1.0, 0.0), -1.0) } else { ((0.0, 1.0), 1.0) };
+        let lin = |a: f64, b: f64, tier: i32| DimSpec {
+            level,
+            kind: DimKind::Linear,
+            refs: vec![pt(a), pt(b)],
+            dir,
+            side,
+            offset: 0.0,
+            tier,
+            auto: true,
+        };
+        for w in at.windows(2) {
+            out.push(lin(w[0].0, w[1].0, 1));
+        }
+        if at.len() >= 3 {
+            out.push(lin(at[0].0, at[at.len() - 1].0, 2));
+        }
+    }
+    out
 }
 
 /// Facade candidate: a straight wall face with outward normal `n`.

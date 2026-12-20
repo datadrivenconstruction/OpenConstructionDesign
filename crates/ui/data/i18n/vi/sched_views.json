@@ -1,7 +1,7 @@
 {
  "schv.browser": "Bảng thống kê",
  "schv.new": "+ Bảng thống kê mới",
- "schv.new_tip": "Lưu thẻ bảng đang mở thành bảng thống kê của dự án",
+ "schv.new_tip": "Chọn một hạng mục: bảng thống kê của nó mở ra và được giữ trong dự án",
  "schv.row_tip": "Nhấp để mở · kéo vào bản vẽ để đặt",
  "schv.default": "Bảng thống kê",
  "schv.gone": "Bảng thống kê này không còn trong dự án",

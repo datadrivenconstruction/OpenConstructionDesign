@@ -26,6 +26,9 @@ use std::rc::Rc;
 
 #[path = "skin.rs"]
 mod skin;
+#[path = "exact.rs"]
+mod exact;
+pub use exact::{Exact, Frame, Outline};
 
 /// Level of detail.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -1494,17 +1497,7 @@ fn subtract(body: &Mb, hits: &[(usize, &Mb)], cuts: &[(Mb, Option<Mb>, [V3; 2], 
     if hits.is_empty() {
         return None;
     }
-    let closed = |ms: &[&Mb]| {
-        let mut out = Mesh::default();
-        for m in ms {
-            let w = super::meshbody::MeshBody { pos: m.pos.clone(), tris: m.tris.clone() }.welded();
-            let base = out.positions.len() as u32;
-            out.positions.extend(w.pos);
-            out.triangles.extend(w.tris.iter().map(|t| t.map(|i| i + base)));
-        }
-        out.face_of = vec![0; out.triangles.len()];
-        out
-    };
+    let closed = welded;
     let vol = |m: &Mesh| Mb { pos: m.positions.clone(), tris: m.triangles.clone() }.volume().abs();
     // batches of voids whose boxes are apart: one boolean each
     let mut batches: Vec<Vec<usize>> = vec![];
@@ -1527,6 +1520,70 @@ fn subtract(body: &Mb, hits: &[(usize, &Mb)], cuts: &[(Mb, Option<Mb>, [V3; 2], 
     }
     let after = vol(&cur);
     Some((cur, before - after))
+}
+
+/// Closed bodies as one mesh, each welded so the mesh booleans see them closed.
+fn welded(ms: &[&Mb]) -> Mesh {
+    let mut out = Mesh::default();
+    for m in ms {
+        let w = super::meshbody::MeshBody { pos: m.pos.clone(), tris: m.tris.clone() }.welded();
+        let base = out.positions.len() as u32;
+        out.positions.extend(w.pos);
+        out.triangles.extend(w.tris.iter().map(|t| t.map(|i| i + base)));
+    }
+    out.face_of = vec![0; out.triangles.len()];
+    out
+}
+
+/// The one body of a `union`, `subtract` or `intersect` group from the placed copies of each of
+/// its parts, in the order of `parts(...)`; None when a part it needs has no copy (hidden).
+fn joined(op: crate::csg::BoolOp, each: &[Vec<Mb>], name: &str) -> Result<Option<Mb>, FamilyError> {
+    use crate::csg::BoolOp;
+    let word = super::repeat::OPS.iter().find(|o| o.1 == op).map_or("", |o| o.0);
+    let fail = |e: crate::csg2::MeshBoolError| gerr(name, format!("{word} of its parts fails: {e}"));
+    // `acc op` every body of `ms`; bodies whose boxes are apart go in one boolean. `after`: `acc`
+    // is already the result of a boolean of checked bodies
+    let fold = |acc: Mesh, ms: &[&Mb], op: BoolOp, mut after: bool| -> Result<Mesh, FamilyError> {
+        let mut batches: Vec<Vec<(&Mb, [V3; 2])>> = vec![];
+        for &m in ms {
+            let b = bounds(m);
+            match batches.iter_mut().find(|bt| bt.iter().all(|o| apart(&o.1, &b))) {
+                Some(bt) => bt.push((m, b)),
+                None => batches.push(vec![(m, b)]),
+            }
+        }
+        let mut cur = acc;
+        for bt in batches {
+            let tool = welded(&bt.iter().map(|x| x.0).collect::<Vec<_>>());
+            cur = crate::csg2::mesh_boolean_after(&cur, &tool, op, crate::Tol::default(), after).map_err(&fail)?.mesh;
+            after = true;
+        }
+        Ok(cur)
+    };
+    // all copies of one part as one body
+    let whole = |ms: &[Mb]| -> Result<Option<Mesh>, FamilyError> {
+        let Some((first, rest)) = ms.split_first() else { return Ok(None) };
+        fold(welded(&[first]), &rest.iter().collect::<Vec<_>>(), BoolOp::Union, false).map(Some)
+    };
+    let Some(mut acc) = whole(&each[0])? else { return Ok(None) };
+    for ms in &each[1..] {
+        acc = match op {
+            BoolOp::Intersect => {
+                let Some(b) = whole(ms)? else { return Ok(None) };
+                let b = Mb { pos: b.positions, tris: b.triangles };
+                fold(acc, &[&b], op, false)?
+            }
+            _ => fold(acc, &ms.iter().collect::<Vec<_>>(), op, false)?,
+        };
+    }
+    if acc.triangles.is_empty() {
+        let why = match op {
+            BoolOp::Intersect => "the parts do not overlap",
+            _ => "the first part is taken away whole",
+        };
+        return Err(gerr(name, format!("{word} leaves nothing: {why}")));
+    }
+    Ok(Some(Mb { pos: acc.positions, tris: acc.triangles }))
 }
 
 fn apart(a: &[V3; 2], b: &[V3; 2]) -> bool {
@@ -1720,6 +1777,9 @@ impl Family {
         let (mut parts, mut plan) = (vec![], vec![]);
         // open mesh pieces: (index in `parts`, positions, triangles)
         let mut open: Vec<(usize, Vec<V3>, Vec<[u32; 3]>)> = vec![];
+        // groups that join their parts into one body, and the placed copies of each part
+        let combos: Vec<&super::repeat::Group> = self.ext.groups.iter().filter(|g| g.op.is_some()).collect();
+        let mut joins: Vec<Vec<Vec<Mb>>> = combos.iter().map(|g| g.parts.iter().map(|_| vec![]).collect()).collect();
         for s in &self.solids {
             if r.hidden.contains(&s.name) {
                 continue;
@@ -1776,6 +1836,10 @@ impl Family {
                 }
                 break 'copies;
             }
+            if let Some((gi, pi)) = combos.iter().enumerate().find_map(|(gi, g)| g.parts.iter().position(|p| *p == s.name).map(|pi| (gi, pi))) {
+                joins[gi][pi].push(m);
+                continue;
+            }
             let visible = !s.void && s.vis & MODEL != 0 && s.vis & lod.bit() != 0;
             let b = bounds(&m);
             if s.void {
@@ -1826,6 +1890,47 @@ impl Family {
             });
             }
             }
+        }
+        for (g, each) in combos.iter().zip(&joins) {
+            let one = match (g.op.map(|op| joined(op, each, &g.name)), faults.as_mut()) {
+                (Some(Ok(Some(m))), _) => m,
+                (Some(Err(e)), Some(f)) => {
+                    f.push(Fault::of(&g.name, e));
+                    continue;
+                }
+                (Some(Err(e)), None) => return Err(e),
+                _ => continue,
+            };
+            let of = |p: &String| self.solids.iter().find(|s| &s.name == p);
+            let at = |bit: Vis| g.parts.iter().filter_map(of).any(|s| s.vis & bit != 0 && s.vis & lod.bit() != 0);
+            let (visible, drawn) = (at(MODEL), at(PLAN));
+            let v = one.volume().abs();
+            let b = bounds(&one);
+            volume += v;
+            surface += one.area();
+            bbox = Some(match bbox {
+                None => b,
+                Some(o) => [
+                    v3(o[0].x.min(b[0].x), o[0].y.min(b[0].y), o[0].z.min(b[0].z)),
+                    v3(o[1].x.max(b[1].x), o[1].y.max(b[1].y), o[1].z.max(b[1].z)),
+                ],
+            });
+            if drawn {
+                let around = hull(&one.pos.iter().map(|p| v2(p.x, p.y)).collect::<Vec<_>>());
+                if around.len() >= 3 {
+                    ring_edges(&around, &mut plan);
+                }
+            }
+            let material = g.parts.first().and_then(of).and_then(|s| s.material.as_ref()).map(|m| r.material_name(m)).unwrap_or_default();
+            pieces.push((parts.len() as u32, one, None, b, visible, true));
+            parts.push(Part {
+                name: g.name.clone(),
+                material,
+                volume: v,
+                void: false,
+                visible,
+                size: (b[1].x - b[0].x).max(b[1].y - b[0].y).max(b[1].z - b[0].z),
+            });
         }
         // a void that names its bodies: copies that meet none of them take nothing, and one
         // of them has to meet one

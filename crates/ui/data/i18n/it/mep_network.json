@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "Scollega un dispositivo o un'estremità di tratta dalla rete. Seleziona il connettore o l'estremità della tratta.",
  "cmd.mep.browser": "Browser dei sistemi",
  "cmd.mep.browser.desc": "Mostra sistemi, portata e dimensioni per tratta, dispositivi e risultati dei controlli.",
- "fe.cat.air_terminal": "Terminali d'aria",
- "fe.cat.electrical": "Dispositivi elettrici",
  "tool.conduit": "Tubo guaina",
  "tool.terminal": "Terminale d'aria",
  "tool.fixture": "Apparecchio idraulico",

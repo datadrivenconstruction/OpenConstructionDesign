@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Není délka: {text}",
  "edit_status.seed.level": "Podlaží 1",
  "edit_status.seed.wt_masonry": "Zdivo 200",
- "edit_status.ed.opening_placed": "Otvor #{id} umístěn",
+ "edit_status.ed.opening_placed": "{what} #{id}: umístěno",
  "edit_status.ed.opening_not_placed": "Otvor neumístěn: {e}",
  "edit_status.ed.no_opening": "Takový otvor neexistuje",
  "edit_status.ed.no_host": "Otvor nemá stěnu",

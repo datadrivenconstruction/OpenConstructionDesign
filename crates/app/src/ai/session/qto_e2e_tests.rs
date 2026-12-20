@@ -223,9 +223,11 @@ fn door_schedule_with_sizes_and_fire_rating_from_properties() {
     };
     assert_eq!((rows_of("EI30"), rows_of("EI60")), (Some(2), Some(1)), "{v}");
     assert_eq!(heads.len(), 3, "the door without a rating is a group of its own: {v}");
-    // widths 900 + 1000 + 1200 + 800 mm; heights 4 x 2100; areas 1.89 + 2.1 + 2.52 + 1.68
-    near(&total(&v, "w")["total"], 3900.0, "width total");
-    near(&total(&v, "h")["total"], 8400.0, "height total");
+    // a schedule totals counts, areas and volumes, never door widths or heights
+    for col in ["w", "h"] {
+        assert!(total(&v, col).get("total").is_none(), "no total of {col}: {v}");
+    }
+    // areas 1.89 + 2.1 + 2.52 + 1.68
     near(&total(&v, "area")["total"], 8.19, "area total");
 }
 
@@ -439,4 +441,88 @@ fn a_slab_schedule_says_it_covers_the_current_level_only() {
     assert_eq!(v["scope"]["by_level"]["L1"], 1, "{v}");
     assert!(v["scope"]["note"].as_str().unwrap().contains("current level only"), "{v}");
     near(&total(&v, "area")["total"], 76.0, "current level area");
+}
+
+/// Runs one write tool as the chat makes it and applies it to `ed`.
+fn write(ed: &mut Editor, tag: &str, name: &str, args: J) {
+    let mut r = PureRun::of_editor(ed, tag);
+    let o = r.call(name, &args);
+    assert!(!o.is_error, "{}", o.text);
+    r.apply(ed, &ddc_model::ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000)).unwrap();
+}
+
+#[test]
+fn a_member_schedule_has_a_weight_column_in_kg() {
+    let ed = steel();
+    let (v, _) = call(&ed, "qto_w_sched", "schedule", json!({"cat": "beam", "columns": ["type", "length", "weight"]}));
+    let col = v["cols"].as_array().unwrap().iter().position(|c| c == "weight").unwrap_or_else(|| panic!("{v}"));
+    let kg: Vec<f64> = v["rows"].as_array().unwrap().iter().map(|r| r[col].as_f64().unwrap_or_else(|| panic!("null weight: {v}"))).collect();
+    let total: f64 = kg.iter().sum();
+    assert!((total - 9812.5).abs() < 1.0, "{kg:?}");
+}
+
+#[test]
+fn steel_members_are_priced_once_the_material_has_a_rate() {
+    let mut ed = steel();
+    let (v, _) = call(&ed, "qto_cost0", "quantities", json!({"target": "beam", "group_by": "cost"}));
+    assert_eq!(v["status"], "no_rates", "{v}");
+    assert_eq!(v["layers"], 3, "the three beams are rows of the estimate: {v}");
+    write(&mut ed, "qto_cost_set", "set_material", json!({"title": "Steel price", "name": "Steel", "rate": 1.2, "rate_unit": "kg"}));
+    let (v, _) = call(&ed, "qto_cost1", "quantities", json!({"target": "beam", "group_by": "cost"}));
+    assert_eq!(v["status"], "priced", "{v}");
+    near(&v["total"], 9812.5 * 1.2, "cost");
+    let m = &v["by_material"][0];
+    assert_eq!(m["unit"], "kg", "{v}");
+    near(&m["qty"], 9812.5, "priced kg");
+}
+
+#[test]
+fn a_piece_size_gives_a_brick_count_and_bad_prices_are_refused() {
+    let mut ed = slabs();
+    write(
+        &mut ed,
+        "qto_piece",
+        "set_material",
+        json!({"title": "Brick", "name": "brick", "unit_size": [0.25, 0.12, 0.065], "joint": 0.01, "rate": 0.4, "rate_unit": "pcs"}),
+    );
+    let piece = ed.model.material_piece("brick").unwrap().expect("piece volume");
+    assert!((piece - 0.26 * 0.13 * 0.075).abs() < 1e-12, "{piece}");
+    assert_eq!(ed.model.material_rate("brick").unwrap().unwrap().unit, "pcs");
+    let mut r = PureRun::of_editor(&ed, "qto_bad_rate");
+    for bad in [
+        json!({"title": "t", "name": "brick", "rate": 1.0}),
+        json!({"title": "t", "name": "brick", "rate": -1.0, "rate_unit": "kg"}),
+        json!({"title": "t", "name": "brick", "rate": 1.0, "rate_unit": "ft"}),
+        json!({"title": "t", "name": "brick", "unit_size": [0.25, 0.0, 0.065]}),
+    ] {
+        assert!(r.call("set_material", &bad).is_error, "{bad}");
+    }
+}
+
+#[test]
+fn columns_are_priced_per_metre_by_their_axis_length() {
+    let mut ed = steel();
+    let lv = ed.level;
+    let tc = ed.model.add_member_type("COL-S", &MemberShape::Rect { b: 0.3, h: 0.3 }, "Steel").unwrap();
+    for x in [0.0, 5.0] {
+        ed.model
+            .add_columns(&[ddc_model::ColumnSpec {
+                level: lv,
+                top_level: None,
+                member_type: tc,
+                structural: true,
+                at: (x, 10.0),
+                base_offset: 0.0,
+                top_offset: 3.5,
+                rotation: 0.0,
+                top_at: None,
+            }])
+            .unwrap();
+    }
+    ed.reload().unwrap();
+    write(&mut ed, "qto_col_rate", "set_material", json!({"title": "Steel per m", "name": "Steel", "rate": 2.0, "rate_unit": "m"}));
+    let (v, _) = call(&ed, "qto_col_cost", "quantities", json!({"target": "column", "group_by": "cost"}));
+    assert_eq!(v["status"], "priced", "{v}");
+    near(&v["total"], 2.0 * 3.5 * 2.0, "cost of two 3.5 m columns");
+    near(&v["by_material"][0]["qty"], 7.0, "metres");
 }

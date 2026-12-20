@@ -1,0 +1,181 @@
+{
+ "request": "PVC electrical box 100 x 100 x 40 mm (centred, z 0 to 40), 1.5 mm walls and floor, open at the top, plan corners on 3 mm. A 20 mm knockout in the middle of each of the four sides, 20 mm high. Two mounting ears 12 x 20 x 1.5 mm flush with the rim on the +x and -x sides, each with a 6 x 10 mm round-ended slot. Size is the parameter (square); 120 mm as a second type.",
+ "expect": {
+  "size": [
+   124,
+   100,
+   40
+  ],
+  "parts": {
+   "box": {
+    "count": 1,
+    "each": [
+     100,
+     100,
+     40
+    ],
+    "material": "pvc"
+   },
+   "ear": {
+    "count": 2,
+    "each": [
+     12,
+     20,
+     1.5
+    ],
+    "material": "pvc"
+   }
+  },
+  "touch": [
+   [
+    "ear",
+    "box"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Size": 120
+    },
+    "size": [
+     144,
+     120,
+     40
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Electrical box",
+  "category": "electrical",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Size",
+    "type": "length",
+    "default": 100,
+    "min": 60,
+    "max": 200
+   },
+   {
+    "name": "Pvc",
+    "type": "material",
+    "default": "Grey PVC"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Box",
+    "extrude": {
+     "rrect": [
+      "-Size/2",
+      "-Size/2",
+      "Size/2",
+      "Size/2",
+      3
+     ]
+    },
+    "z": [
+     0,
+     40
+    ],
+    "mat": "Pvc",
+    "shell": [
+     1.5
+    ]
+   },
+   {
+    "name": "KnockX",
+    "extrude": {
+     "circle": [
+      0,
+      20,
+      10
+     ]
+    },
+    "z": [
+     "-Size/2-1",
+     "-Size/2+2"
+    ],
+    "void": true,
+    "cuts": [
+     "Box"
+    ],
+    "dir": "x",
+    "pattern": "mirror(x, 0)"
+   },
+   {
+    "name": "KnockY",
+    "extrude": {
+     "circle": [
+      0,
+      20,
+      10
+     ]
+    },
+    "z": [
+     "-Size/2-1",
+     "-Size/2+2"
+    ],
+    "void": true,
+    "cuts": [
+     "Box"
+    ],
+    "dir": "y",
+    "pattern": "mirror(y, 0)"
+   },
+   {
+    "name": "Ear",
+    "extrude": {
+     "rect": [
+      "Size/2",
+      -10,
+      "Size/2+12",
+      10
+     ]
+    },
+    "z": [
+     38.5,
+     40
+    ],
+    "mat": "Pvc",
+    "pattern": "mirror(x, 0)"
+   },
+   {
+    "name": "EarSlot",
+    "extrude": {
+     "rrect": [
+      "Size/2+3",
+      -5,
+      "Size/2+9",
+      5,
+      3
+     ]
+    },
+    "z": [
+     38,
+     41
+    ],
+    "void": true,
+    "cuts": [
+     "Ear"
+    ],
+    "pattern": "mirror(x, 0)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Size"
+   ],
+   "rows": {
+    "100": [
+     100
+    ],
+    "120": [
+     120
+    ]
+   }
+  }
+ }
+}

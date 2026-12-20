@@ -643,7 +643,7 @@ impl EditorApp {
             match sched_act {
                 Some(BrowserAct::Open(k)) => self.open_schedule_view(&k),
                 Some(BrowserAct::Delete(k)) => self.delete_schedule_view(&k),
-                Some(BrowserAct::New) => self.save_table_view(),
+                Some(BrowserAct::New(c)) => self.new_schedule(c),
                 None => {}
             }
         }
@@ -830,7 +830,13 @@ impl EditorApp {
         }
         // nothing selected: the active view's own properties come first
         if ed.selection.is_empty() {
-            view_act = crate::view_props::panel(ui, ed, view_key, &shown);
+            match crate::sheet_view::active().and_then(|id| ed.model.sheet(id).ok()) {
+                Some(s) => crate::sheet_view::panel(ui, &s, c.lang == Lang::Ru),
+                None => {
+                    view_act = crate::view_props::panel(ui, ed, view_key, &shown);
+                    crate::render_panel::panel(ui, ed, view_key);
+                }
+            }
         }
         // typed without Enter: gone with the selection, or it would look saved on return
         let edited = self.chrome.room_edit.as_ref().map(|b| b.0);
@@ -2015,18 +2021,14 @@ impl EditorApp {
         }
         if ws.surface == Surface::Radial {
             let th = &self.sh.theme;
-            egui::Area::new(PanelId::Radial.egui_id().into())
-                .order(egui::Order::Middle)
-                .pivot(egui::Align2::CENTER_TOP)
-                .fixed_pos(area.center_top() + egui::vec2(0.0, 12.0))
-                .interactable(false)
-                .show(ctx, |ui| {
-                    ui.label(
-                        RichText::new(crate::tr("type_dialog.panels.radial_hint", &[]))
-                            .font(th.font(Role::Caption))
-                            .color(th.c("text.secondary")),
-                    );
-                });
+            let top = area.center_top() + egui::vec2(0.0, 12.0);
+            ddc_ui::z::on_view(ctx, PanelId::Radial.egui_id().into(), egui::Align2::CENTER_TOP, top, area, |ui| {
+                ui.label(
+                    RichText::new(crate::tr("type_dialog.panels.radial_hint", &[]))
+                        .font(th.font(Role::Caption))
+                        .color(th.c("text.secondary")),
+                );
+            });
         }
     }
 

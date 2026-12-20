@@ -11,7 +11,7 @@
 use ddc_geom::csg::BoolOp;
 use ddc_geom::gsolid::{self, Frame as GFrame, Section as GSection};
 use ddc_geom::profile_cat::{self, PointList, ProfileSpec, Quantity};
-use ddc_geom::v3;
+use ddc_geom::{v2, v3};
 use ddc_ops::{
     BoolKind, Cat, ConvertTo as OpConvertTo, Form, Frame, GeoOp, Len, Path, Profile, Ref, Tool, P2,
 };
@@ -207,9 +207,39 @@ fn build(m: &mut Model, run: &Run, meta: &GeoMeta, form: &Form, mass: bool) -> R
             let req = GeoReq::Loft(LoftReq { meta: meta.clone(), sections: secs, path });
             Ok(m.apply_geo(&req)?)
         }
-        Form::Revolve { .. } => Err(unsupported(
-            "revolve about a 3D axis is not lowered yet; use extrude, sweep or loft",
-        )),
+        Form::Revolve { profile, frame, axis_a, axis_b, angle } => {
+            let level = need_level(meta.level, "a revolve")?;
+            let elev = elevation(m, level)?;
+            let f = frame_of(frame, elev)?;
+            let (a, b) = (axis_a.to_m(), axis_b.to_m());
+            let (a, b) = (v3(a[0], a[1], a[2] - elev), v3(b[0], b[1], b[2] - elev));
+            // a negative turn is a positive turn about the reversed axis
+            let (ra, d) = (a - f.o, if angle.to_rad() < 0.0 { a - b } else { b - a });
+            if d.len() <= EPS {
+                return Err(bad_value("revolve: axis points are the same"));
+            }
+            if ra.dot(f.z).abs() > 1e-6 || d.dot(f.z).abs() > 1e-6 * d.len() {
+                return Err(bad_value("revolve: the axis must lie in the profile plane"));
+            }
+            let (axis_o, axis_d) = (v2(ra.dot(f.x), ra.dot(f.y)), v2(d.dot(f.x), d.dot(f.y)));
+            let spec = SolidSpec {
+                level,
+                name: meta.name.clone(),
+                void: meta.void,
+                material: meta.material.clone(),
+                frame: f,
+                form: gsolid::Form::Revolve {
+                    profile: section(profile)?,
+                    axis_o,
+                    axis_d,
+                    start: 0.0,
+                    end: angle.to_rad().abs(),
+                },
+                ifc: meta.ifc.clone(),
+            };
+            gsolid::validate(&spec.form).map_err(|e| bad_value(format!("revolve: {e}")))?;
+            Ok(GeoBuilt::Solid(m.add_solid(&spec)?))
+        }
     }
 }
 
