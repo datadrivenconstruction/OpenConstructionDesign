@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Pemeriksaan insinyur",
+ "calc.review.unchecked": "Belum diperiksa oleh insinyur yang berkualifikasi",
+ "calc.review.checked": "Diperiksa oleh {by} pada {date}",
+ "calc.review.changed": "Berubah sejak pemeriksaan oleh {by} pada {date}: periksa lagi",
+ "calc.review.name": "Diperiksa oleh (nama)",
+ "calc.review.mark": "Tandai sudah diperiksa",
+ "calc.review.mark_tip": "Mencatat nama ini dan tanggal hari ini untuk hasil saat ini.",
+ "calc.review.mark_off": "Masukkan nama insinyur terlebih dahulu.",
+ "calc.review.reason": "Alasan penghapusan",
+ "calc.review.clear": "Hapus tanda pemeriksaan",
+ "calc.review.clear_tip": "Menghapus tanda; nama, tanggal, dan alasan tetap ada di log.",
+ "calc.review.clear_off": "Masukkan nama Anda dan alasan terlebih dahulu.",
+ "calc.review.note": "Nilai hasil perhitungan harus diperiksa oleh insinyur yang berkualifikasi sebelum digunakan.",
+ "calc.review.kind.structural": "Analisis struktur",
+ "calc.review.kind.heating": "Beban pemanasan dan pendinginan",
+ "calc.review.report.checked": "Diperiksa oleh",
+ "calc.review.report.changed": "Berubah sejak pemeriksaan oleh"
+}

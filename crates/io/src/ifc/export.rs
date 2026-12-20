@@ -486,6 +486,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         &[obj_type, long_name, phase, list(&[ctx]), r(units)],
     );
     projinfo::pset(&mut c, project, &info);
+    projinfo::review_pset(&mut c, project, model);
     let addr = projinfo::address(&mut c, &info);
 
     // --- site, building

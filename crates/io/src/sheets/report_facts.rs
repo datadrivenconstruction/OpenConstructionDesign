@@ -124,6 +124,30 @@ impl<'a> Facts<'a> {
         Row { id, label, fact, cells: vec![] }
     }
 
+    /// One row for each calculated result of `kind` with its engineer's check status. A result
+    /// nobody has checked says so in the report: it never reads as a verified number.
+    fn review_rows(&self, kind: &str, section: &str) -> Result<Vec<Row>, SheetError> {
+        let items = self.m.review_items().map_err(me)?;
+        Ok(items
+            .iter()
+            .filter(|i| i.kind == kind)
+            .map(|i| {
+                let value = match i.state.by_date() {
+                    None => self.t("calc.review.unchecked"),
+                    Some((by, date)) => {
+                        let head = match i.state.is_checked() {
+                            true => self.t("calc.review.report.checked"),
+                            false => self.t("calc.review.report.changed"),
+                        };
+                        format!("{head}: {by}, {date}")
+                    }
+                };
+                let label = format!("{}: {}", self.t("calc.review.label"), self.t(&format!("calc.review.kind.{kind}")));
+                Row { id: format!("{section}.review.{}", i.scope), label, fact: Fact::Known(value), cells: vec![] }
+            })
+            .collect())
+    }
+
     /// The building is modelled at all: only then does a missing kind of element say something.
     fn built(&self) -> bool {
         let any = "SELECT EXISTS(SELECT 1 FROM wall) OR EXISTS(SELECT 1 FROM slab) OR EXISTS(SELECT 1 FROM room) \
@@ -497,12 +521,14 @@ pub(super) fn description(f: &Facts) -> Result<Sections, SheetError> {
         }
     }
 
+    serv.extend(f.review_rows("heating", "services")?);
     let mut stru = structure(f, "structure")?;
     if stru.is_empty() {
         stru.push(f.asked("structure.system", f.t("doctext.bearing")));
     }
     stru.push(f.prop("structure.strength", "doctext.strength", "'col','beam','member_type','wall_type'", STRENGTH)?);
     stru.push(f.asked("structure.loads", f.t("doctext.loads")));
+    stru.extend(f.review_rows("structural", "structure")?);
 
     let assumptions = vec![
         f.known("assumptions.source", f.t("doctext.source"), f.t("doctext.source_text")),

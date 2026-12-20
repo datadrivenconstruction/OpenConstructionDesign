@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "엔지니어 검토",
+ "calc.review.unchecked": "자격을 갖춘 엔지니어의 검토가 아직 없습니다",
+ "calc.review.checked": "{by}님이 {date}에 검토함",
+ "calc.review.changed": "{by}님의 {date} 검토 이후 변경됨: 다시 검토하세요",
+ "calc.review.name": "검토자(이름)",
+ "calc.review.mark": "검토 완료로 표시",
+ "calc.review.mark_tip": "현재 결과에 이 이름과 오늘 날짜를 기록합니다.",
+ "calc.review.mark_off": "먼저 엔지니어 이름을 입력하세요.",
+ "calc.review.reason": "제거 사유",
+ "calc.review.clear": "검토 표시 제거",
+ "calc.review.clear_tip": "표시를 제거합니다. 이름, 날짜, 사유는 기록에 남습니다.",
+ "calc.review.clear_off": "먼저 이름과 사유를 입력하세요.",
+ "calc.review.note": "계산된 값은 사용 전에 자격을 갖춘 엔지니어가 검토해야 합니다.",
+ "calc.review.kind.structural": "구조 해석",
+ "calc.review.kind.heating": "난방 및 냉방 부하",
+ "calc.review.report.checked": "검토자",
+ "calc.review.report.changed": "검토 이후 변경됨, 검토자"
+}

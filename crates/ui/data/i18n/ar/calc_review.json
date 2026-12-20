@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "مراجعة المهندس",
+ "calc.review.unchecked": "لم يراجعه مهندس مؤهل بعد",
+ "calc.review.checked": "راجعه {by} بتاريخ {date}",
+ "calc.review.changed": "تغيّر منذ مراجعة {by} بتاريخ {date}: يلزم مراجعته من جديد",
+ "calc.review.name": "راجعه (الاسم)",
+ "calc.review.mark": "وضع علامة «تمت المراجعة»",
+ "calc.review.mark_tip": "يسجّل هذا الاسم وتاريخ اليوم للنتيجة الحالية.",
+ "calc.review.mark_off": "أدخل اسم المهندس أولاً.",
+ "calc.review.reason": "سبب الإزالة",
+ "calc.review.clear": "إزالة علامة المراجعة",
+ "calc.review.clear_tip": "تُزال العلامة ويبقى الاسم والتاريخ والسبب في السجل.",
+ "calc.review.clear_off": "أدخل اسمك وسبباً أولاً.",
+ "calc.review.note": "يجب أن يراجع مهندس مؤهل القيم المحسوبة قبل استخدامها.",
+ "calc.review.kind.structural": "التحليل الإنشائي",
+ "calc.review.kind.heating": "أحمال التدفئة والتبريد",
+ "calc.review.report.checked": "راجعه",
+ "calc.review.report.changed": "تغيّر منذ مراجعة"
+}

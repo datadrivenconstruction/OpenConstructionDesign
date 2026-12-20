@@ -103,6 +103,8 @@ pub(crate) fn section(
     revision: u64,
     run_it: &mut bool,
     seek: &mut u8,
+    rv: &mut ReviewUi,
+    acts: &mut Vec<crate::hvac_values::Act>,
 ) {
     let (cat, th) = (cx.cat, cx.th);
     let s = th.sem();
@@ -118,6 +120,9 @@ pub(crate) fn section(
         let now = egui::style::ScrollAnimation::none();
         ui.scroll_to_rect_animation(button.response.rect, Some(egui::Align::TOP), now);
         ui.ctx().request_repaint();
+    }
+    if let Some(state) = &rv.state {
+        review_block(ui, cx, state, rv, acts);
     }
     let Some((at, r)) = last else {
         cx.text(ui, &cat.t("room_loads.intro"), s.text_secondary);
@@ -136,6 +141,80 @@ pub(crate) fn section(
     }
     basis_lines(ui, cx, w);
     table(ui, cx, w);
+}
+
+/// What the Design values window keeps for the engineer's check of the heating loads.
+#[derive(Default)]
+pub(crate) struct ReviewUi {
+    /// Status of the stored results; None while nothing is calculated.
+    pub(crate) state: Option<ddc_model::ReviewState>,
+    pub(crate) by: String,
+    pub(crate) reason: String,
+}
+
+/// Today as `YYYY-MM-DD` (UTC).
+pub(crate) fn today() -> String {
+    let secs = web_time::SystemTime::now()
+        .duration_since(web_time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    let (y, m, d, _, _) = crate::ai::ui::logic::civil_utc(secs);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+/// The status line of a result for people: unchecked, checked by and when, or changed since.
+pub(crate) fn review_text(cat: &ddc_ui::i18n::Catalog, state: &ddc_model::ReviewState) -> String {
+    match state.by_date() {
+        None => cat.t("calc.review.unchecked"),
+        Some((by, date)) => {
+            let key = if state.is_checked() { "calc.review.checked" } else { "calc.review.changed" };
+            cat.tf(key, &[("by", by), ("date", date)])
+        }
+    }
+}
+
+/// Status, the name field and the two buttons; removing the mark needs a reason.
+fn review_block(
+    ui: &mut egui::Ui,
+    cx: &crate::hvac_values::Cx,
+    state: &ddc_model::ReviewState,
+    rv: &mut ReviewUi,
+    acts: &mut Vec<crate::hvac_values::Act>,
+) {
+    let (cat, th) = (cx.cat, cx.th);
+    let sem = th.sem();
+    let color = if state.is_checked() { sem.text_primary } else { sem.text_secondary };
+    cx.text(ui, &format!("{}: {}", cat.t("calc.review.label"), review_text(cat, state)), color);
+    ui.horizontal_wrapped(|ui| {
+        ui.label(cat.t("calc.review.name"));
+        ui.add(egui::TextEdit::singleline(&mut rv.by).char_limit(80).desired_width(160.0));
+        let ok = !rv.by.trim().is_empty();
+        let tip = if ok { cat.t("calc.review.mark_tip") } else { cat.t("calc.review.mark_off") };
+        let label = cat.t("calc.review.mark");
+        let hit = ui.add_enabled_ui(ok, |ui| ddc_ui::widgets::Button::primary(&label).tooltip(&tip, "").show(ui, th));
+        if hit.inner.clicked() {
+            let (by, date) = (rv.by.trim().to_string(), today());
+            acts.push(crate::hvac_values::op(move |m| {
+                let h = m.heating_result_hash()?.unwrap_or_default();
+                m.review_mark(ddc_model::SCOPE_HEATING, &by, &date, &h)
+            }));
+        }
+    });
+    if state.by_date().is_some() {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(cat.t("calc.review.reason"));
+            ui.add(egui::TextEdit::singleline(&mut rv.reason).char_limit(400).desired_width(200.0));
+            let ok = !rv.by.trim().is_empty() && !rv.reason.trim().is_empty();
+            let tip = if ok { cat.t("calc.review.clear_tip") } else { cat.t("calc.review.clear_off") };
+            let label = cat.t("calc.review.clear");
+            let hit = ui.add_enabled_ui(ok, |ui| ddc_ui::widgets::Button::secondary(&label).tooltip(&tip, "").show(ui, th));
+            if hit.inner.clicked() {
+                let (by, why, date) = (rv.by.trim().to_string(), rv.reason.trim().to_string(), today());
+                rv.reason.clear();
+                acts.push(crate::hvac_values::op(move |m| m.review_clear(ddc_model::SCOPE_HEATING, &by, &date, &why)));
+            }
+        });
+    }
+    cx.text(ui, &cat.t("calc.review.note"), sem.text_secondary);
 }
 
 /// Where the numbers came from: temperatures and each U-value's rule.

@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Pagsusuri ng inhinyero",
+ "calc.review.unchecked": "Hindi pa nasusuri ng kwalipikadong inhinyero",
+ "calc.review.checked": "Sinuri ni {by} noong {date}",
+ "calc.review.changed": "Nagbago mula sa pagsusuri ni {by} noong {date}: suriing muli",
+ "calc.review.name": "Sinuri ni (pangalan)",
+ "calc.review.mark": "Markahang nasuri",
+ "calc.review.mark_tip": "Itinatala ang pangalang ito at ang petsa ngayon para sa kasalukuyang resulta.",
+ "calc.review.mark_off": "Ilagay muna ang pangalan ng inhinyero.",
+ "calc.review.reason": "Dahilan ng pag-alis",
+ "calc.review.clear": "Alisin ang marka ng pagsusuri",
+ "calc.review.clear_tip": "Inaalis ang marka; mananatili sa log ang pangalan, petsa at dahilan.",
+ "calc.review.clear_off": "Ilagay muna ang iyong pangalan at dahilan.",
+ "calc.review.note": "Ang mga kinalkulang halaga ay dapat suriin ng kwalipikadong inhinyero bago gamitin.",
+ "calc.review.kind.structural": "Pagsusuri ng istruktura",
+ "calc.review.kind.heating": "Mga karga ng pagpainit at pagpapalamig",
+ "calc.review.report.checked": "Sinuri ni",
+ "calc.review.report.changed": "Nagbago mula sa pagsusuri ni"
+}
