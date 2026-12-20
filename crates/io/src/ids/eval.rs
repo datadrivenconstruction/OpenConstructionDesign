@@ -303,7 +303,11 @@ impl Facet {
                 let type_ok = |p: &facts::Prop| {
                     data_type.as_ref().is_none_or(|t| p.dtype.is_empty() || p.dtype.eq_ignore_ascii_case(t))
                 };
+                // every set the name matches must hold such a property
+                let sets: Vec<&str> = e.sets.iter().map(String::as_str).chain(e.props.iter().map(|p| p.set.as_str())).collect();
+                let sets_ok = sets.iter().filter(|s| set.holds_word(s)).all(|s| got.iter().any(|p| p.set == *s));
                 let ok = !got.is_empty()
+                    && sets_ok
                     && got.iter().all(|p| type_ok(p) && p.vals.iter().any(|v| v.is_set() && val_holds(value, v, l)));
                 (!got.is_empty(), ok, got.iter().flat_map(|p| p.vals.iter().map(|v| v.text.clone())).collect())
             }

@@ -84,6 +84,8 @@ pub struct Elem {
     pub predefined_raw: Option<String>,
     pub attrs: Vec<Attr>,
     pub props: Vec<Prop>,
+    /// Names of the property and quantity sets the element has, also those without a value.
+    pub sets: Vec<String>,
     /// (system, code).
     pub classes: Vec<(String, String)>,
     pub materials: Vec<String>,

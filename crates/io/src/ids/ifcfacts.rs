@@ -365,6 +365,17 @@ impl<'a> Rd<'a> {
         }
     }
 
+    fn set_names(&self, owner: u32, out: &mut Vec<String>) {
+        let own = self.psets.get(&owner).cloned().unwrap_or_default();
+        for d in self.refs(owner, "HasPropertySets").into_iter().chain(own) {
+            if let Some(n) = self.text_arg(d, "Name") {
+                if !out.contains(&n) {
+                    out.push(n);
+                }
+            }
+        }
+    }
+
     fn type_psets(&self, ty: u32, out: &mut Vec<Prop>) {
         for d in self.refs(ty, "HasPropertySets") {
             for p in self.set_props(d) {
@@ -583,8 +594,11 @@ impl<'a> Rd<'a> {
         };
         if let Some(t) = self.type_of.get(&id) {
             self.type_psets(*t, &mut e.props);
+            self.set_names(*t, &mut e.sets);
         }
-        self.merge_props(id, &mut e.props);
+        // a type object holds its own sets in HasPropertySets
+        self.type_psets(id, &mut e.props);
+        self.set_names(id, &mut e.sets);
         for (set, props) in self.mat_psets.get(&id).into_iter().flatten() {
             for p in props {
                 if let Some(p) = self.prop(set, *p) {
