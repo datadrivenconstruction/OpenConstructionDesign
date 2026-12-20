@@ -23,6 +23,8 @@ pub struct RunOptions<'a> {
     /// Store the run in `calc_run` (and move older unpinned runs to the archive).
     pub store: bool,
     pub fem: Options,
+    /// Modal and response-spectrum analysis with the static run (None: static only).
+    pub modal: Option<crate::seismic::ModalSpec>,
 }
 
 impl Default for RunOptions<'_> {
@@ -33,6 +35,7 @@ impl Default for RunOptions<'_> {
             resolver: None,
             store: true,
             fem: Options::default(),
+            modal: None,
         }
     }
 }
@@ -60,6 +63,7 @@ pub struct RunOutcome {
     pub status: &'static str,
     pub run_id: Option<i64>,
     pub issues: Vec<Issue>,
+    pub modal: Option<crate::seismic::ModalOutcome>,
 }
 
 const DOF: [&str; 6] = ["ux", "uy", "uz", "rx", "ry", "rz"];
@@ -273,12 +277,30 @@ fn rel(res: &[f64; 6], fscale: f64, mscale: f64) -> f64 {
     (fr / fscale).max(mr / mscale)
 }
 
+/// Input JSON with the modal settings: the hash changes when they do.
+pub fn hashed_json(inp: &CalcInput, opt: &Options, modal: Option<&crate::seismic::ModalSpec>) -> J {
+    let mut j = input_json(inp, opt);
+    if let (Some(m), Some(o)) = (modal, j.as_object_mut()) {
+        o.insert("modal".into(), m.json());
+    }
+    j
+}
+
 /// Solves a built input without storing it.
 pub fn solve_input(inp: CalcInput, opt: &Options) -> Result<RunOutcome, CalcError> {
+    solve_input_modal(inp, opt, None)
+}
+
+/// [`solve_input`] plus modal and response-spectrum analysis; a modal failure is a warning.
+pub fn solve_input_modal(
+    inp: CalcInput,
+    opt: &Options,
+    modal: Option<&crate::seismic::ModalSpec>,
+) -> Result<RunOutcome, CalcError> {
     if inp.blocking() {
         return Err(CalcError::Blocked(inp.issues.clone()));
     }
-    let bytes = input_json(&inp, opt).to_string().into_bytes();
+    let bytes = hashed_json(&inp, opt, modal).to_string().into_bytes();
     let hash = input_hash(&bytes);
     let sol = match ddc_fem::solve(&inp.frame, opt) {
         Ok(s) => s,
@@ -328,7 +350,15 @@ pub fn solve_input(inp: CalcInput, opt: &Options) -> Result<RunOutcome, CalcErro
         .map(|c| c.fem_relative.max(c.applied_relative).max(c.conservation))
         .fold(0.0, f64::max);
     let status = if worst <= EQ_TOL { "ok" } else { "suspect" };
-    let issues = inp.issues.clone();
+    let mut issues = inp.issues.clone();
+    let modal = match modal.map(|m| crate::seismic::solve_modal(&inp, opt, m)) {
+        Some(Ok(o)) => Some(o),
+        Some(Err(e)) => {
+            issues.push(Issue::warn("modal_failed", "modal", e));
+            None
+        }
+        None => None,
+    };
     Ok(RunOutcome {
         input: inp,
         input_hash: hash,
@@ -337,6 +367,7 @@ pub fn solve_input(inp: CalcInput, opt: &Options) -> Result<RunOutcome, CalcErro
         status,
         run_id: None,
         issues,
+        modal,
     })
 }
 
@@ -375,18 +406,22 @@ pub fn result_blobs(o: &RunOutcome) -> Vec<(&'static str, Vec<u8>)> {
         json!({ "v": 1, "part": part, "layout": "set,row,col", "sets": sets(inp),
             "rows": rows, "cols": cols, "units": "SI" })
     };
-    vec![
+    let mut out = vec![
         ("nodes", write_blob(&h("nodes", json!(inp.node_keys), json!(cols_n)), &nodes)),
         ("reactions", write_blob(&h("reactions", json!(sup_keys), json!(cols_r)), &reac)),
         ("members", write_blob(&h("members", json!(inp.seg_keys), json!(cols_m)), &memb)),
-    ]
+    ];
+    if let Some(m) = &o.modal {
+        out.push(("modes", crate::seismic::modes_blob(inp, m)));
+    }
+    out
 }
 
 /// Builds, solves, checks and (by default) stores a run of the current model.
 pub fn run(model: &Model, o: &RunOptions) -> Result<RunOutcome, CalcError> {
     let inp = build_input(model, o.resolver)?;
-    let bytes = input_json(&inp, &o.fem).to_string().into_bytes();
-    let mut out = solve_input(inp, &o.fem)?;
+    let bytes = hashed_json(&inp, &o.fem, o.modal.as_ref()).to_string().into_bytes();
+    let mut out = solve_input_modal(inp, &o.fem, o.modal.as_ref())?;
     if !o.store {
         return Ok(out);
     }
@@ -402,6 +437,7 @@ pub fn run(model: &Model, o: &RunOptions) -> Result<RunOutcome, CalcError> {
             .map(|(n, _)| out.input.node_keys[*n].clone()).collect::<Vec<_>>(),
         "warnings": out.issues.iter().map(|i| json!({ "code": i.code, "key": i.key,
             "note": i.note })).collect::<Vec<_>>(),
+        "modal": out.modal.as_ref().map(crate::seismic::modal_stats),
     });
     let blobs = result_blobs(&out);
     let mut parts: Vec<(&str, &[u8])> = vec![("input", &bytes)];

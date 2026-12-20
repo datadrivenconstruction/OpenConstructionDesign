@@ -20,6 +20,15 @@
    "attribution": "Source: eCFR, US federal law, public domain",
    "read_on": "2026-12-03",
    "may_ship": "yes"
+  },
+  "ASCE7": {
+   "title": "ASCE/SEI 7-22, minimum design loads, chapter 11 seismic design criteria",
+   "edition": "2022",
+   "url": "https://www.asce.org/publications-and-news/asce-7",
+   "licence": "Not cleared: needs the lawyer",
+   "attribution": "",
+   "read_on": "2026-12-20",
+   "may_ship": "lawyer_check"
   }
  },
  "values": [
@@ -181,6 +190,15 @@
     "value": 6,
     "unit": "in"
    }
+  },
+  {
+   "key": "seismic.spectrum",
+   "applies": "",
+   "word": "asce7",
+   "unit": "",
+   "source": "ASCE7",
+   "clause": "11.4.6",
+   "note": "Two-period design spectrum from SDS, SD1 and TL of the site. Second source: ICC Building Safety Journal on the two-period spectrum in ASCE 7-22"
   }
  ],
  "ask": [],
