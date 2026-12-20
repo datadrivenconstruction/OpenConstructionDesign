@@ -619,22 +619,22 @@ fn dset_fields() -> Vec<(&'static str, Schema)> {
         (
             "scale",
             opt(desc(
-                "N of 1:N; default the finest that fits",
-                enum_(&["50", "100", "200", "250", "400", "500"]),
+                "N of 1:N, any denominator; default the finest that fits. In feet-inches projects 96 reads 1/8\" = 1'-0\", 48 reads 1/4\", 192 reads 1/16\", 240 reads 1\" = 20'",
+                one_of(vec![int_range(1, 1000), str_max(8)]),
             )),
         ),
         (
             "paper",
             opt(desc(
-                "Default the smallest that fits",
-                enum_(&["A3", "A2", "A1", "A0"]),
+                "Default the smallest that fits (A3 to A0); ANSI and ARCH sheets are named",
+                enum_(&["A3", "A2", "A1", "A0", "ANSI A", "ANSI B", "ANSI C", "ANSI D", "ANSI E", "ARCH A", "ARCH B", "ARCH C", "ARCH D", "ARCH E"]),
             )),
         ),
         (
             "standard",
             opt(desc(
-                "Title block; default the project's",
-                enum_(&["gost", "iso"]),
+                "Title block; default the project's. us: US National CAD Standard, NCS sheet numbers and a vertical title strip",
+                enum_(&["gost", "iso", "us"]),
             )),
         ),
         (
@@ -691,7 +691,7 @@ fn pen_set_schema() -> Schema {
     ]);
     obj(vec![
         ("name", desc("Name of the set, not iso or gost", str_max(64))),
-        ("base", desc("Built-in profile the set starts from", enum_(&["gost", "iso"]))),
+        ("base", desc("Built-in profile the set starts from", enum_(&["gost", "iso", "us"]))),
         ("rows", desc("Scale rows from fine to coarse, max ascending; lines 0.05..5 and text heights 1..20 in paper mm", arr_max(row, 12))),
     ])
 }
@@ -1559,7 +1559,7 @@ fn edit_sheets() -> Schema {
         ("show", opt(desc("Categories to show again", names(20)))),
         ("arrange", opt(desc("Pack the sheets again; what does not fit goes on to new sheets", bool_()))),
         ("paper", opt(desc("Paper such as A1, or fit: the smallest that holds the views. Like standard, fields and arrange: for sheet, else the views' sheets, else every sheet", str_max(12)))),
-        ("standard", opt(desc("Frame and title block", enum_(&["iso", "gost"])))),
+        ("standard", opt(desc("Frame and title block", enum_(&["iso", "gost", "us"])))),
         ("fields", opt(desc("Title block texts; empty clears", arr_max(obj(vec![("name", str_max(40)), ("value", str_max(200))]), 30)))),
         ("renumber_from", opt(desc("Number the sheets in order from this number, such as A-101; with sheet: from that sheet on", str_max(20)))),
     ])
@@ -1611,6 +1611,14 @@ fn set_project_units() -> Schema {
         ("title", title()),
         ("why", why()),
         ("length_unit", desc("Length unit of the project's IFC files; m is the default", enum_(&ddc_model::LENGTH_UNITS))),
+    ])
+}
+
+fn set_display_units() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("units", desc("Units the project is shown, dimensioned and printed in: metric (mm, m) or imperial (feet-inches, 1/8 in). Stored in the project, so sheets, exports and the command line follow it", enum_(&["metric", "imperial"]))),
     ])
 }
 
@@ -3356,10 +3364,11 @@ static CATALOG: &[ToolSpec] = &[
     propose("add_revision_cloud", "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list. It prints on every sheet showing the view, and that sheet's revision table lists it. An unknown revision is refused, naming the known ones.", add_revision_cloud).plan_item().at_version(2),
     propose("place_viewport", "Plan: move, rescale or centre one view on a drawing sheet. A place where the view, its title or its marks would leave the frame or cover the title block is refused with the centres it may take. One undo step.", place_viewport).plan_item().with_effect(Effect::Overwrites),
     propose("dimension_view", "Plan: height and width dimension chains on a section or elevation: every level with the drawing's bottom and top, the grids, then the overall height and width. They print on every sheet showing the view; a crop that would cut them grows. A rerun replaces the chains of that direction.", dimension_view).plan_item().with_effect(Effect::Overwrites),
-    propose("edit_sheets", "Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture.", edit_sheets).plan_item().with_effect(Effect::Overwrites),
+    propose("edit_sheets", "Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture.", edit_sheets).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("write_documents", "Plan: the project's text documents written from the model: design description, specification, room book (doc:rooms), technical report, short summary for the client, or one of your own for any other purpose. Without texts it lists documents, sections, fields with present values and gaps; then give prose by section naming values as {field}. They follow the model after every change. Place them with edit_sheets.", write_documents).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
     propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in). Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
+    propose("set_display_units", "Plan: set the display units of the project, metric or imperial (feet-inches). The editor, the drawing sheets, PDF/DWG/SVG prints and schedules follow it; the model stays in metres. Not the IFC unit: that is set_project_units. Already so: no_effect.", set_display_units).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_visibility", "Plan: show or hide a category in one view; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
     read("list_groups", "Element groups: id, name, and each instance with its level, centre and members (group_inst:ID, wall:5).", list_groups),
     read("list_boundary_links", "Edges of the outline sketch of a floor, roof, ceiling or shaft: index, ends, and for an edge that follows a wall its wall, offset and state (linked, source_lost, cannot_follow).", list_boundary_links),
@@ -3391,7 +3400,7 @@ static CATALOG: &[ToolSpec] = &[
         "Plan: the drawing set of the whole model on numbered sheets: plans with axes, dimensions and tags, sections, elevations, schedules with totals, title blocks, sheet list; stage and disciplines add more. Running it again updates the same sheets and answers what the model has nothing for. After Apply fix what check_drawings finds, then look at each sheet with render_sheet.",
         create_drawing_set,
     )
-    .at_version(6),
+    .at_version(7),
     propose(
         "stamp_template",
         "Plan: an own title block (stamp template): save it with cells of fields, fixed text, the logo or revision rows; delete it; select it on all sheets, the drawing set or a sheet set.",
@@ -3403,7 +3412,7 @@ static CATALOG: &[ToolSpec] = &[
         "Plan: a building from a brief through to files in one call: the project as generate_project and its drawings as create_drawing_set, two items on one card; after the person's Apply the outputs (PDF, IFC) are written to the project's folder. For drawings or files of a new building.",
         deliver_project,
     )
-    .at_version(9),
+    .at_version(10),
     propose("place_fixtures", "Plan: place library families with their connectors: fixtures, devices, furniture (WC, Washbasin, Sink, Cooker, Refrigerator, Desk, Chair, Table, Bed, Sofa, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Sprinkler Head, Socket Outlet, Distribution Board; family_find has more). By points (items), as a grid in rooms (fill) or by room use (furnish). Replies with the new comp refs and what each room got.", place_fixtures).at_version(3),
     propose("route_mep", "Plan: route a whole network from a source to target connectors. The router keeps clear of structure and other runs, cuts sleeves and slab holes, gives drains their fall, sizes every piece by flow and adds the fittings. Replies with metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction and the metrics carry the critical path loss.", route_mep).at_version(4),
     propose("supply_fixtures", "Plan: cold water, hot water and waste from a riser group to every plumbing fixture of a level or room, as one item.", supply_fixtures).at_version(2),
@@ -3914,6 +3923,7 @@ mod tests {
             "write_documents",
             "set_georef",
             "set_project_units",
+            "set_display_units",
             "set_view_visibility",
             "edit_boundary_links",
             "tag_elements",
@@ -4152,6 +4162,7 @@ mod tests {
         "set_value_source",
         "set_georef",
         "set_project_units",
+        "set_display_units",
         "insert_mep_fitting",
         "edit_circuit",
         "place_rooms",
@@ -4365,6 +4376,8 @@ mod tests {
         bad("set_georef", json!({ "title": "Site", "eastings": "east" }));
         ok("set_project_units", json!({ "title": "Millimetres", "length_unit": "mm" }));
         bad("set_project_units", json!({ "title": "Yards", "length_unit": "yd" }));
+        ok("set_display_units", json!({ "title": "Feet and inches", "units": "imperial" }));
+        bad("set_display_units", json!({ "title": "Cubits", "units": "cubit" }));
         ok("insert_mep_fitting", json!({ "title": "Reducer", "run": "mep:4", "kind": "transition", "at": 2.5, "width": 0.25 }));
         ok("insert_mep_fitting", json!({ "title": "Cap", "run": "mep:4", "kind": "cap", "end": "start" }));
         bad("insert_mep_fitting", json!({ "title": "Cap", "run": "mep:4", "kind": "plug" }));

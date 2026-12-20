@@ -17,6 +17,8 @@ const MAX_LEN: usize = 500;
 const DOC_LANG: &str = "doc_lang";
 /// Property of the project length unit, one of [`LENGTH_UNITS`].
 const LENGTH_UNIT: &str = "length_unit";
+/// Property of the display units, `metric` or `imperial`; none: the person's own choice.
+pub const DISPLAY_UNITS: &str = "display_units";
 /// Length units a project can be kept in: the unit of its exchange files (IFC).
 pub const LENGTH_UNITS: [&str; 5] = ["m", "mm", "cm", "ft", "in"];
 
@@ -213,6 +215,33 @@ impl Model {
         }))
     }
 
+    /// Units the project is shown and printed in: `metric` or `imperial`; None: not chosen.
+    pub fn display_units(&self) -> Result<Option<String>, Error> {
+        Ok(self.props(KIND, 0)?.into_iter().find(|p| p.0 == DISPLAY_UNITS).and_then(|p| match p.1 {
+            Value::Text(t) if t == "metric" || t == "imperial" => Some(t),
+            _ => None,
+        }))
+    }
+
+    /// Sets the display units in one undo step; `false`: unchanged.
+    pub fn set_display_units(&mut self, units: &str) -> Result<bool, Error> {
+        if units != "metric" && units != "imperial" {
+            return Err(Error::Invalid(format!("display units '{units}': expected metric or imperial")));
+        }
+        if self.display_units()?.as_deref() == Some(units) {
+            return Ok(false);
+        }
+        self.op("project_info", |db| {
+            let inv = crate::imported::prop_restore(db, KIND, 0, DISPLAY_UNITS)?;
+            db.execute("DELETE FROM prop WHERE kind=?1 AND ref=0 AND key=?2", rusqlite::params![KIND, DISPLAY_UNITS])?;
+            db.execute(
+                "INSERT INTO prop(kind,ref,key,value,unit) VALUES (?1,0,?2,?3,'')",
+                rusqlite::params![KIND, DISPLAY_UNITS, units],
+            )?;
+            Ok((true, 0, inv))
+        })
+    }
+
     /// Sets the project length unit in one undo step (None clears it to the metre); the one
     /// function the project window and the assistant both call. `false`: unchanged.
     pub fn set_project_length_unit(&mut self, unit: Option<&str>) -> Result<bool, Error> {
@@ -268,6 +297,17 @@ impl Model {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn display_units_are_stored_once() {
+        let mut m = crate::Model::open(":memory:").unwrap();
+        assert_eq!(m.display_units().unwrap(), None);
+        assert!(m.set_display_units("imperial").unwrap());
+        assert!(!m.set_display_units("imperial").unwrap());
+        assert_eq!(m.display_units().unwrap().as_deref(), Some("imperial"));
+        assert!(m.set_display_units("cubit").is_err());
+        assert_eq!(m.project_fields().unwrap().get("display_units").map(String::as_str), Some("imperial"));
+    }
 
     fn info() -> ProjectInfo {
         ProjectInfo {

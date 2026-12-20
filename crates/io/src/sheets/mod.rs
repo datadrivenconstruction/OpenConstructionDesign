@@ -85,7 +85,7 @@ pub use draw_std::{
     STD_PREFIX,
 };
 pub use dset_area::{din277 as din277_table, AREA_PLAN};
-pub use dwg_model::{drawings_left_out, model_to_dwg, DwgBuild, DwgFile, NO_SHEET};
+pub use dwg_model::{drawings_left_out, model_to_dwg, model_to_dwg_in, DwgBuild, DwgFile, NO_SHEET};
 pub use dset_check::{check_set, DsetReport};
 pub use output::{
     hatch_rule, project_cells, stamp_cells, stamp_from_project, today_local, view_reference, StampCell, LEGENDS,
@@ -275,6 +275,42 @@ pub fn pen_weights(pens: Option<&PenSet>, standard: &str, denom: f64) -> Result<
         return err("no scale row");
     };
     Ok(Weights::of_row(r))
+}
+
+/// Project field (`project_info` prop) holding the display units: `metric` or `imperial`.
+pub const DISPLAY_UNITS_FIELD: &str = "display_units";
+
+/// Architectural scales as inch per foot: (denominator, caption).
+const ARCH_SCALES: [(f64, &str); 12] = [
+    (4.0, "3\" = 1'-0\""),
+    (8.0, "1 1/2\" = 1'-0\""),
+    (12.0, "1\" = 1'-0\""),
+    (16.0, "3/4\" = 1'-0\""),
+    (24.0, "1/2\" = 1'-0\""),
+    (32.0, "3/8\" = 1'-0\""),
+    (48.0, "1/4\" = 1'-0\""),
+    (64.0, "3/16\" = 1'-0\""),
+    (96.0, "1/8\" = 1'-0\""),
+    (128.0, "3/32\" = 1'-0\""),
+    (192.0, "1/16\" = 1'-0\""),
+    (384.0, "1/32\" = 1'-0\""),
+];
+
+/// A drawing scale as the sheet prints it: `1:100`; in feet and inches the architect's
+/// `1/8" = 1'-0"` for the standard scales and the engineer's `1" = 20'` for a whole number of
+/// feet to the inch (240 is 1" = 20'); any other denominator stays `1:N`.
+pub fn scale_text(scale: f64, units: LengthUnits) -> String {
+    if units == LengthUnits::Imperial && scale > 0.0 {
+        let near = |a: f64, b: f64| (a - b).abs() <= b * 0.005;
+        if let Some((_, t)) = ARCH_SCALES.iter().find(|(n, _)| near(scale, *n)) {
+            return (*t).to_string();
+        }
+        let feet = scale / 12.0;
+        if feet >= 10.0 && (feet - feet.round()).abs() < 1e-6 {
+            return format!("1\" = {}'", feet.round() as i64);
+        }
+    }
+    format!("1:{scale}")
 }
 
 /// Project dimension caption units: metric — mm, imperial — feet-inches (1/8").
@@ -852,7 +888,7 @@ pub fn compose_stamped(
     if let Some(v) = spec.viewports.first() {
         fields
             .entry("scale".into())
-            .or_insert_with(|| format!("1:{}", v.scale));
+            .or_insert_with(|| scale_text(v.scale, spec.units));
     }
     let cells = match own {
         Some(o) => o.template.draw_cells(spec.words),
@@ -1341,7 +1377,7 @@ pub fn compose_stamped(
         actx.flush_inner(&mut pen, annot::said_once(inner), &walls, &blocks);
         declutter::break_lines(pen.out, k, first);
         if !vp.title.is_empty() {
-            let s = format!("{}  1:{}", vp.title, vp.scale);
+            let s = format!("{}  {}", vp.title, scale_text(vp.scale, spec.units));
             let th = wt.tag + 1.5;
             pen.text(
                 [sheet_c[0] - text_w(&s, th) / 2.0, rect[1] + 2.0],

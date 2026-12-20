@@ -101,6 +101,8 @@ pub enum ViewCmd {
     OpenSample,
     /// Opens Version history with the question to restore this kept version.
     AskRestore(std::path::PathBuf),
+    /// File > Save of the open project, run by the UI thread.
+    SaveProject,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
