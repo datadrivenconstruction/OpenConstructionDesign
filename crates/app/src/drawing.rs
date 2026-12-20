@@ -749,12 +749,12 @@ pub fn read_underlay_with(
             Err(e) => {
                 // a page that is only a scan has no lines to read
                 let mut u = Underlay::default();
-                add_scan(&mut u, scan(), "PDF").ok_or_else(|| e.to_string())?;
+                add_scan(&mut u, scan(), "PDF", pdf_ratio).ok_or_else(|| e.to_string())?;
                 return Ok((u, 0.001 * pdf_ratio));
             }
         };
         if u.lines.is_empty() && u.arcs.is_empty() && u.fills.is_empty() && u.texts.is_empty() {
-            add_scan(&mut u, scan(), "PDF");
+            add_scan(&mut u, scan(), "PDF", pdf_ratio);
         }
         return Ok((u, 0.001 * pdf_ratio));
     }
@@ -771,8 +771,10 @@ pub fn read_underlay_with(
 }
 
 /// A scan (picture bytes and its place on the sheet in mm) added to `u` as its one picture.
-fn add_scan(u: &mut Underlay, scan: Option<(Vec<u8>, [f64; 4])>, name: &str) -> Option<()> {
+fn add_scan(u: &mut Underlay, scan: Option<(Vec<u8>, [f64; 4])>, name: &str, ratio: f64) -> Option<()> {
     let (pic, r) = scan?;
+    // the underlay of a sheet is in metres at its scale, as the lines of a PDF page are
+    let r = r.map(|v| v * ratio / 1000.0);
     u.images.push(dm::UImage {
         layer: "0".into(),
         corners: [(r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])],
@@ -808,12 +810,12 @@ pub fn picture_dpi(b: &[u8]) -> f64 {
 }
 
 /// A png or jpg as an underlay: a sheet of its pixel size at its dots per inch (96 when it
-/// states none), in paper millimetres, read at the sheet scale 1:`ratio` like a PDF page.
+/// states none), read at the sheet scale 1:`ratio` like a PDF page.
 fn picture_underlay(bytes: &[u8], name: &str, ratio: f64) -> Result<(Underlay, f64), String> {
     let (w, h, _) = crate::mat_tex::decode_image(bytes).ok_or_else(|| crate::tr("dlg.dw.st.unknown_format", &[("ext", "png/jpg")]))?;
     let mm = 25.4 / picture_dpi(bytes);
     let mut u = Underlay::default();
-    add_scan(&mut u, Some((bytes.to_vec(), [0.0, 0.0, f64::from(w) * mm, f64::from(h) * mm])), name);
+    add_scan(&mut u, Some((bytes.to_vec(), [0.0, 0.0, f64::from(w) * mm, f64::from(h) * mm])), name, ratio);
     Ok((u, 0.001 * ratio))
 }
 

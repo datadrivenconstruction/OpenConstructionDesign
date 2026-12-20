@@ -249,13 +249,6 @@ mod tests {
         super::super::view_state::apply(&mut app, &cmd);
         app.plan.drawings.sync_undo(&mut app.ed);
         assert_eq!(app.plan.drawings.list.len(), 1);
-        // the next save writes it into the project, pixels included
-        app.plan.drawings.persist(&mut app.ed.model).unwrap();
-        let (back, notes) = crate::drawing::Drawings::for_model(&app.ed.model, 1, Default::default());
-        assert!(notes.is_empty(), "{notes:?}");
-        assert_eq!(back.list.len(), 1);
-        assert_eq!(back.list[0].u.images[0].data, file);
-        assert_eq!(back.list[0].level, level);
         // one undo step takes it away and redo brings it back
         app.ed.undo();
         app.plan.drawings.sync_undo(&mut app.ed);
@@ -263,5 +256,12 @@ mod tests {
         app.ed.redo();
         app.plan.drawings.sync_undo(&mut app.ed);
         assert_eq!(app.plan.drawings.list.len(), 1, "redo places it again");
+        // the next save writes it into the project, pixels included
+        app.plan.drawings.persist(&mut app.ed.model).unwrap();
+        let (back, notes) = crate::drawing::Drawings::for_model(&app.ed.model, 1, Default::default());
+        assert!(notes.is_empty(), "{notes:?}");
+        assert_eq!(back.list.len(), 1);
+        assert_eq!(back.list[0].u.images[0].data, file);
+        assert_eq!(back.list[0].level, level);
     }
 }

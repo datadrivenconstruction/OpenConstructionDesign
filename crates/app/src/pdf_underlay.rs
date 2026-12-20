@@ -164,7 +164,7 @@ mod tests {
         let q = png_file(&dir, 960, 480, None);
         let (u, _) = crate::drawing::read_underlay_with(&q, None, 100.0, 0, &Default::default()).unwrap();
         let c = u.images[0].corners;
-        assert!((c[1].0 - 254.0).abs() < 1e-6, "{c:?}");
+        assert!((c[1].0 - 25.4).abs() < 1e-6, "{c:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
