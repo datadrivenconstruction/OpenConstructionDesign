@@ -425,6 +425,8 @@ impl Lap {
 
 fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     let mut lap = Lap(None);
+    lap.to("ifc.checks");
+    let open_rooms = open_rooms(model);
     lap.to("ifc.head");
     let sql = model.sql();
     let tol = Tol::default();
@@ -1364,6 +1366,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             &wall_ext,
             &seps,
             &mut room_spaces,
+            &open_rooms,
         )?;
         lap.to("ifc.c.components");
         components(
@@ -2733,6 +2736,17 @@ fn curtain_walls(
     Ok(())
 }
 
+/// The editor's `room_open` and `room_unplaced` checks: such a room has no body and no area.
+/// Read once per export; the checks look at the whole model.
+fn open_rooms(model: &Model) -> std::collections::BTreeSet<i64> {
+    use ddc_model::checks::{run_all, CheckScope};
+    run_all(model, Some(&["room_open", "room_unplaced"]), &CheckScope::All, usize::MAX)
+        .unwrap_or_default()
+        .iter()
+        .flat_map(|f| f.elements.iter().filter(|e| e.0 == "room").map(|e| e.1))
+        .collect()
+}
+
 /// Rooms of a level as IfcSpace placed at the room point; enclosed rooms get a body.
 fn spaces(
     c: &mut Ctx,
@@ -2743,6 +2757,7 @@ fn spaces(
     wall_ext: &BTreeMap<i64, bool>,
     seps: &BTreeMap<i64, u32>,
     room_spaces: &mut BTreeMap<i64, u32>,
+    open: &std::collections::BTreeSet<i64>,
 ) -> Result<Vec<u32>, String> {
     type Row = (i64, String, String, f64, f64, f64);
     let rows: Vec<Row> = {
@@ -2765,14 +2780,10 @@ fn spaces(
         rows.collect::<Result<_, _>>().or_else(db)?
     };
     // the editor's `room_open` and `room_unplaced` checks: such a room has no body and no area
-    let open: std::collections::BTreeSet<i64> = {
-        use ddc_model::checks::{run_all, CheckScope};
-        run_all(model, Some(&["room_open", "room_unplaced"]), &CheckScope::All, usize::MAX)
-            .unwrap_or_default()
-            .iter()
-            .flat_map(|f| f.elements.iter().filter(|e| e.0 == "room").map(|e| e.1))
-            .collect()
-    };
+    // the walls and separators of the level are read once for all its rooms
+    let sp_bounds = ddc_model::perf::span("ifc.sp.bounds");
+    let bounds = model.room_boundaries_on_level(level).map_err(|e| e.to_string())?;
+    drop(sp_bounds);
     let mut out = vec![];
     for (id, name, number, px, py, h) in rows {
         let q = model.room_quantities(id).map_err(|e| e.to_string())?;
@@ -2819,12 +2830,7 @@ fn spaces(
         }
         qto(c, g, "space-qto", id, "Qto_SpaceBaseQuantities", sp, &ql);
         // second-level boundaries: bounding walls (physical) and separators (virtual)
-        for (k, b) in model
-            .room_boundaries(id)
-            .map_err(|e| e.to_string())?
-            .into_iter()
-            .enumerate()
-        {
+        for (k, b) in bounds.get(&id).into_iter().flatten().copied().enumerate() {
             let (el, kind, ext) = match b {
                 Boundary::Wall(w) => (
                     wall_ent.get(&w),
