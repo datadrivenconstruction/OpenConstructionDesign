@@ -344,3 +344,45 @@ fn the_operation_pictures_build() {
     let fan = fam(include_str!("../../../../tests/shots/ops2/fam/fan.ddcf"));
     assert_eq!(fan.parts.iter().filter(|p| p.name == "Rotor").count(), 1);
 }
+
+fn shut(b: &Built) -> bool {
+    meshbody::MeshBody::new(b.mesh.positions.clone(), b.mesh.triangles.clone()).map(|m| m.welded().closed()).unwrap_or(false)
+}
+
+#[test]
+fn lettering_is_engraved_and_raised_by_boolean_groups() {
+    let base = 0.4 * 0.12 * 0.012;
+    // the letters alone, 3 mm and 2 mm deep: exact outline area times depth
+    let deep = built("family L\nextrude T letters(\"No 8 ABQ\", 0, 0, 50mm, 360mm) z(9mm, 12mm)").unwrap().volume;
+    let high = built("family L\nextrude T letters(\"No 8 ABQ\", 0, 0, 50mm, 360mm) z(12mm, 14mm)").unwrap().volume;
+    let plate = "family P
+extrude Base rect(-200mm, -60mm, 200mm, 60mm) z(0, 12mm)
+extrude T letters(\"No 8 ABQ\", 0, 0, 50mm, 360mm) z(9mm, 13mm)
+group Plate parts(Base, T) subtract
+";
+    let e = built(plate).unwrap();
+    assert!((e.volume - (base - deep)).abs() < 1e-12, "{} vs {}", e.volume, base - deep);
+    assert!(shut(&e));
+    let r = built(&plate.replace("z(9mm, 13mm)", "z(11mm, 14mm)").replace("subtract", "union")).unwrap();
+    assert!((r.volume - (base + high)).abs() < 1e-12, "{} vs {}", r.volume, base + high);
+    assert!(shut(&r));
+}
+
+#[test]
+fn a_joined_thread_is_closed_and_counts_its_overlap_once() {
+    let t = "family Bolt
+param P length type 2mm
+extrude Core circle(0, 0, 4.4mm) z(0, 16mm)
+sweep Thread poly(0.2mm, -0.9mm, 0.2mm, 0.9mm, -0.9mm, 0) path(4.3mm, 0, 2mm, arc(6 * 360deg, 0, 0, 6 * P))
+group Shank parts(Core, Thread) union
+";
+    let u = built(t).unwrap();
+    assert!(shut(&u));
+    // inclusion and exclusion on the same meshes: core + thread - (core and thread)
+    let mesh_of = |w: &str| built(&t.replace("group Shank parts(Core, Thread) union", w)).unwrap().volume;
+    let core = mesh_of("group S parts(Core, Thread) subtract") + mesh_of("group S parts(Core, Thread) intersect");
+    let thread = mesh_of("group S parts(Thread, Core) subtract") + mesh_of("group S parts(Thread, Core) intersect");
+    let both = mesh_of("group S parts(Core, Thread) intersect");
+    assert!((u.volume - (core + thread - both)).abs() < 1e-12, "{} vs {}", u.volume, core + thread - both);
+    assert!(both > 0.0 && u.volume > core);
+}
