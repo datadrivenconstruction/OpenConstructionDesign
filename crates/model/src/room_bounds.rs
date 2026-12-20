@@ -67,23 +67,8 @@ impl BoundaryIndex {
     }
 
     /// Candidate objects for a box, ascending and once each.
-    fn near(&self, b: [f64; 4]) -> Vec<u32> {
-        let mut out = self.always.clone();
-        match cells(&b, self.cell) {
-            Some(((cx0, cy0), (cx1, cy1))) if (cx1 - cx0 + 1) * (cy1 - cy0 + 1) <= MAX_CELLS => {
-                for cx in cx0..=cx1 {
-                    for cy in cy0..=cy1 {
-                        if let Some(v) = self.grid.get(&(cx, cy)) {
-                            out.extend_from_slice(v);
-                        }
-                    }
-                }
-            }
-            _ => out.extend(0..(self.walls.len() + self.seps.len()) as u32),
-        }
-        out.sort_unstable();
-        out.dedup();
-        out
+    fn near(&self, _b: [f64; 4]) -> Vec<u32> {
+        (0..(self.walls.len() + self.seps.len()) as u32).collect()
     }
 
     /// Boundaries of a room with these rings, ascending.
