@@ -126,3 +126,23 @@ fn a_batch_file_is_a_list_of_named_calls_with_object_args() {
         assert!(batch_calls(bad).is_err(), "{bad}");
     }
 }
+
+#[test]
+fn attach_files_are_collected_in_order_and_reach_the_tool() {
+    let dir = std::env::temp_dir().join(format!("ddc_tool_attach_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let f = dir.join("brief.csv");
+    std::fs::write(&f, "a,b\n1,2\n").unwrap();
+    let f = f.to_string_lossy().into_owned();
+    let (a, json_out, _, _) = parse(&args(&["attachments_list", "--attach", &f, "--attach", &f, "--json"])).unwrap();
+    assert_eq!(a.attach.len(), 2);
+    assert!(parse(&args(&["attachments_list", "--attach"])).is_err());
+    let (a, _, _, _) = parse(&args(&["attachments_list", "--attach", &f])).unwrap();
+    let (text, code) = run(&a, json_out, false);
+    assert_eq!(code, EXIT_OK, "{text}");
+    assert!(text.contains("brief.csv") && text.contains("\"count\":1"), "{text}");
+    let (a, _, _, _) = parse(&args(&["attachments_list"])).unwrap();
+    let (text, _) = run(&a, false, false);
+    assert!(text.contains("\"count\":0"), "{text}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

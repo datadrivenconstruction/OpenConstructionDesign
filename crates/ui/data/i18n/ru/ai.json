@@ -371,5 +371,6 @@
  "ai.simple.local_none": "На портах 11434 и 1234 сервер не найден. Запустите Ollama или LM Studio и повторите поиск.",
  "ai.simple.local_no_models": "{server} запущен, но моделей в нём пока нет. Скачайте модель в {server} и повторите поиск.",
  "ai.tool.underlay_on_sheets": "Подложки на листах",
- "ai.tool.plan_rooms": "Компоновка планов этажей"
+ "ai.tool.plan_rooms": "Компоновка планов этажей",
+ "ai.tool.place_underlay": "Скан под планом"
 }

@@ -369,5 +369,6 @@
  "ai.simple.detecting": "Helyi szerverek keresése…",
  "ai.simple.local_none": "Nem található szerver a 11434-es vagy 1234-es porton. Indítsa el az Ollamát vagy az LM Studiót, majd keressen újra.",
  "ai.simple.local_no_models": "A(z) {server} fut, de még nincs modellje. Töltsön le egyet a(z) {server} alkalmazásban, majd keressen újra.",
- "ai.tool.plan_rooms": "Alaprajzok készítése"
+ "ai.tool.plan_rooms": "Alaprajzok készítése",
+ "ai.tool.place_underlay": "Szkennelés az alaprajz alatt"
 }

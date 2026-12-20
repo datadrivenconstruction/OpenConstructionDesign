@@ -98,5 +98,6 @@
  "api.cmd.compare_versions": "Két megőrzött verzió összehasonlítása",
  "api.cmd.restore_version": "Megőrzött verzió visszaállításának kérése",
  "api.cmd.plan_rooms": "Alaprajzok helyiséglistából, mutatókkal",
- "api.cmd.layout_services": "Az egész épület gépészetének tervezése"
+ "api.cmd.layout_services": "Az egész épület gépészetének tervezése",
+ "api.cmd.place_underlay": "Csatolt kép vagy szkennelt PDF-oldal elhelyezése az alaprajz alá ismert léptékben"
 }

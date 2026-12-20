@@ -98,5 +98,6 @@
  "api.cmd.compare_versions": "Comparer deux versions conservées",
  "api.cmd.restore_version": "Demander la restauration d'une version conservée",
  "api.cmd.plan_rooms": "Plans d'étage à partir d'une liste de pièces, avec leurs chiffres",
- "api.cmd.layout_services": "Planifier les réseaux de tout le bâtiment"
+ "api.cmd.layout_services": "Planifier les réseaux de tout le bâtiment",
+ "api.cmd.place_underlay": "Placer une image jointe ou une page PDF numérisée sous le plan à une échelle connue"
 }

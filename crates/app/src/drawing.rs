@@ -742,8 +742,25 @@ pub fn read_underlay_with(
             scale: Scale::Ratio(pdf_ratio.max(1e-6)),
             ..Default::default()
         };
-        let u = Underlay::from_pdf(&pg, &opt).map_err(|e| e.to_string())?;
+        let page = page.min(f.page_count().saturating_sub(1));
+        let scan = || crate::ai::plan_read::scan_picture_rect(&bytes, page);
+        let mut u = match Underlay::from_pdf(&pg, &opt) {
+            Ok(u) => u,
+            Err(e) => {
+                // a page that is only a scan has no lines to read
+                let mut u = Underlay::default();
+                add_scan(&mut u, scan(), "PDF", pdf_ratio).ok_or_else(|| e.to_string())?;
+                return Ok((u, 0.001 * pdf_ratio));
+            }
+        };
+        if u.lines.is_empty() && u.arcs.is_empty() && u.fills.is_empty() && u.texts.is_empty() {
+            add_scan(&mut u, scan(), "PDF", pdf_ratio);
+        }
         return Ok((u, 0.001 * pdf_ratio));
+    }
+    if matches!(ext_of(path).as_str(), "png" | "jpg" | "jpeg") {
+        let bytes = ddc_model::fs::read(path).map_err(|e| e.to_string())?;
+        return picture_underlay(&bytes, &path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned()), pdf_ratio);
     }
     let doc = read_drawing_with(path, &|| c.is_cancelled())?;
     let _solids = ddc_io::dxf::read_solids(&doc, c).map_err(|e| e.to_string())?;
@@ -751,6 +768,55 @@ pub fn read_underlay_with(
     let mut u = Underlay::from_dxf(&doc, unit);
     u.load_images(path.parent(), &|b| crate::mat_tex::decode_image(b).is_some());
     Ok((u, unit))
+}
+
+/// A scan (picture bytes and its place on the sheet in mm) added to `u` as its one picture.
+fn add_scan(u: &mut Underlay, scan: Option<(Vec<u8>, [f64; 4])>, name: &str, ratio: f64) -> Option<()> {
+    let (pic, r) = scan?;
+    // the underlay of a sheet is in metres at its scale, as the lines of a PDF page are
+    let r = r.map(|v| v * ratio / 1000.0);
+    u.images.push(dm::UImage {
+        layer: "0".into(),
+        corners: [(r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])],
+        uv: [(0.0, 0.0), (1.0, 1.0)],
+        path: name.to_string(),
+        data: std::sync::Arc::new(pic),
+    });
+    Some(())
+}
+
+/// Dots per inch a picture file states (PNG pHYs, JPEG JFIF); 96 when it states none.
+pub fn picture_dpi(b: &[u8]) -> f64 {
+    let dpi = if b.starts_with(&[0x89, b'P', b'N', b'G']) {
+        b.windows(4).take(200).position(|w| w == b"pHYs").and_then(|i| {
+            let d = b.get(i + 4..i + 13)?;
+            let ppu = f64::from(u32::from_be_bytes([d[0], d[1], d[2], d[3]]));
+            (d[8] == 1).then_some(ppu * 0.0254)
+        })
+    } else if b.starts_with(&[0xFF, 0xD8, 0xFF, 0xE0]) && b.get(6..11) == Some(b"JFIF\0") {
+        let d = b.get(11..18);
+        d.and_then(|d| {
+            let x = f64::from(u16::from_be_bytes([d[3], d[4]]));
+            match d[2] {
+                1 => Some(x),
+                2 => Some(x * 2.54),
+                _ => None,
+            }
+        })
+    } else {
+        None
+    };
+    dpi.filter(|d| d.is_finite() && *d >= 10.0 && *d <= 5000.0).unwrap_or(96.0)
+}
+
+/// A png or jpg as an underlay: a sheet of its pixel size at its dots per inch (96 when it
+/// states none), read at the sheet scale 1:`ratio` like a PDF page.
+fn picture_underlay(bytes: &[u8], name: &str, ratio: f64) -> Result<(Underlay, f64), String> {
+    let (w, h, _) = crate::mat_tex::decode_image(bytes).ok_or_else(|| crate::tr("dlg.dw.st.unknown_format", &[("ext", "png/jpg")]))?;
+    let mm = 25.4 / picture_dpi(bytes);
+    let mut u = Underlay::default();
+    add_scan(&mut u, Some((bytes.to_vec(), [0.0, 0.0, f64::from(w) * mm, f64::from(h) * mm])), name, ratio);
+    Ok((u, 0.001 * ratio))
 }
 
 impl Drawings {

@@ -98,5 +98,6 @@
  "api.cmd.compare_versions": "Porównaj dwie zachowane wersje",
  "api.cmd.restore_version": "Poproś o przywrócenie zachowanej wersji",
  "api.cmd.plan_rooms": "Rzuty kondygnacji z listy pomieszczeń, ze wskaźnikami",
- "api.cmd.layout_services": "Zaplanuj instalacje całego budynku"
+ "api.cmd.layout_services": "Zaplanuj instalacje całego budynku",
+ "api.cmd.place_underlay": "Umieść załączony obraz lub zeskanowaną stronę PDF pod rzutem w znanej skali"
 }

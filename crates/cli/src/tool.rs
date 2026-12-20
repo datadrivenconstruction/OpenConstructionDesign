@@ -11,13 +11,13 @@ use std::path::PathBuf;
 
 use ddc_ai::catalog::{self, Access, ToolSpec};
 use ddc_ai::convo::Mode;
-use ddc_app::ai::headless::call_tool;
-use ddc_app::ai::headless::run_calls;
+use ddc_app::ai::headless::tool_attached;
+use ddc_app::ai::headless::calls_attached;
 use serde_json::{json, Value};
 
 use crate::{EXIT_FAILED, EXIT_OK, LOG_SCHEMA};
 
-pub const USAGE: &str = "ddc tool <name> [<json>|@file.json] [--project <in.ddc>] [--out <out.ddc>] [--force] [--json]
+pub const USAGE: &str = "ddc tool <name> [<json>|@file.json] [--project <in.ddc>] [--out <out.ddc>] [--attach <file>]... [--force] [--json]
 ddc tool list [--json]
 ddc tool show <name> [--json]
 ddc tool help [<topic>] [--json]
@@ -26,6 +26,7 @@ ddc tool --batch <calls.json> [--project <in.ddc>] [--out <out.ddc>] [--force] [
 Runs one tool of the assistant's catalog (the ones an MCP agent sees) on a copy of the project:
 no window, no model, no key. A read prints its answer. A write is queued; with --out it is
 applied as one undo step and saved to --out (never over --project).
+--attach <file> (repeatable) attaches a drawing or picture as the chat does: ids 1, 2, ... in order.
 
   list         every tool: name, read or write, one-line description
   show <name>  the description and the argument schema of one tool
@@ -73,12 +74,15 @@ pub struct ToolArgs {
     pub args: Value,
     pub project: Option<PathBuf>,
     pub out: Option<PathBuf>,
+    /// Files attached as the chat would: ids 1..n in order, all shared.
+    pub attach: Vec<PathBuf>,
 }
 
 /// `rest` is what follows `tool`; gives the arguments, `--json` and `--quiet`.
 pub fn parse(rest: &[OsString]) -> Result<(ToolArgs, bool, bool, bool), String> {
     let (mut json, mut quiet, mut force) = (false, false, false);
     let (mut project, mut out) = (None, None);
+    let mut attach: Vec<PathBuf> = vec![];
     let mut pos: Vec<String> = vec![];
     let mut batch: Option<String> = None;
     let mut it = rest.iter();
@@ -91,6 +95,7 @@ pub fn parse(rest: &[OsString]) -> Result<(ToolArgs, bool, bool, bool), String> 
             "--project" => {
                 project = Some(PathBuf::from(it.next().ok_or("--project needs a file")?))
             }
+            "--attach" => attach.push(PathBuf::from(it.next().ok_or("--attach needs a file")?)),
             "--out" | "-o" => out = Some(PathBuf::from(it.next().ok_or("--out needs a file")?)),
             "--batch" => batch = Some(it.next().ok_or("--batch needs a file")?.to_string_lossy().into_owned()),
             s if s.starts_with("--") => return Err(format!("tool: unknown option {s}")),
@@ -110,7 +115,7 @@ pub fn parse(rest: &[OsString]) -> Result<(ToolArgs, bool, bool, bool), String> 
             }
             crate::export::check_new(o, &[], force)?;
         }
-        let args = ToolArgs { action: Action::Batch, name: String::new(), args: Value::Array(calls), project, out };
+        let args = ToolArgs { action: Action::Batch, name: String::new(), args: Value::Array(calls), project, out, attach };
         return Ok((args, json, quiet, force));
     }
     let name = pos.first().cloned().ok_or("tool: missing the tool name (try ddc tool list)")?;
@@ -119,7 +124,7 @@ pub fn parse(rest: &[OsString]) -> Result<(ToolArgs, bool, bool, bool), String> 
             return Err("tool help: takes one topic (try ddc tool help)".into());
         }
         let topic = pos.get(1).cloned().unwrap_or_else(|| "topics".into());
-        let args = ToolArgs { action: Action::Help, name, args: json!({"topic": topic}), project: None, out: None };
+        let args = ToolArgs { action: Action::Help, name, args: json!({"topic": topic}), project: None, out: None, attach: vec![] };
         return Ok((args, json, quiet, force));
     }
     if name == "list" || name == "show" {
@@ -131,7 +136,7 @@ pub fn parse(rest: &[OsString]) -> Result<(ToolArgs, bool, bool, bool), String> 
             });
         }
         let name = pos.get(1).cloned().unwrap_or_default();
-        let args = ToolArgs { action, name, args: json!({}), project: None, out: None };
+        let args = ToolArgs { action, name, args: json!({}), project: None, out: None, attach: vec![] };
         return Ok((args, json, quiet, force));
     }
     if pos.len() > 2 {
@@ -164,6 +169,7 @@ pub fn parse(rest: &[OsString]) -> Result<(ToolArgs, bool, bool, bool), String> 
             args,
             project,
             out,
+            attach,
         },
         json,
         quiet,
@@ -452,7 +458,7 @@ fn batch(a: &ToolArgs, json_out: bool) -> (String, i32) {
         };
         return (t, EXIT_FAILED);
     }
-    let r = run_calls(a.project.as_deref(), a.out.as_deref(), &calls);
+    let r = calls_attached(a.project.as_deref(), a.out.as_deref(), &a.attach, &calls);
     let failed = r.error.is_some() || r.calls.iter().any(|c| c.is_error);
     let code = if failed { EXIT_FAILED } else { EXIT_OK };
     if json_out {
@@ -504,7 +510,7 @@ pub fn run(a: &ToolArgs, json_out: bool, _quiet: bool) -> (String, i32) {
         };
         return (t, EXIT_FAILED);
     }
-    let r = call_tool(a.project.as_deref(), a.out.as_deref(), &a.name, &a.args);
+    let r = tool_attached(a.project.as_deref(), a.out.as_deref(), &a.attach, &a.name, &a.args);
     let code = if r.is_error { EXIT_FAILED } else { EXIT_OK };
     if json_out {
         let result =

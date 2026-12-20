@@ -98,5 +98,6 @@
  "api.cmd.compare_versions": "Sammenlign to lagrede versjoner",
  "api.cmd.restore_version": "Be om å gjenopprette en lagret versjon",
  "api.cmd.plan_rooms": "Planløsninger fra en romliste, med nøkkeltall",
- "api.cmd.layout_services": "Planlegg installasjonene i hele bygget"
+ "api.cmd.layout_services": "Planlegg installasjonene i hele bygget",
+ "api.cmd.place_underlay": "Plasser et vedlagt bilde eller en skannet PDF-side under planen i kjent målestokk"
 }

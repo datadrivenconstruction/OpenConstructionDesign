@@ -695,6 +695,8 @@ pub struct PanelUi {
     pub deliver_seen: Option<crate::deliver::Outputs>,
     /// Files attached to the chat and the requirements card.
     pub attach: attach_ui::AttachState,
+    /// Session id and attachment signature last pushed to the session.
+    att_pushed: (String, String),
     /// The file the next submitted turn reads as a plan, then the one of the pending turn.
     plan_next: Option<u32>,
     plan_file: Option<u32>,
@@ -1742,6 +1744,23 @@ impl PanelUi {
         }
     }
 
+    /// The chat's files reach whatever session holds the slot (the bridge's inert one too) when
+    /// they change, not only on send: an agent over MCP or `ddc` reads what the person attached.
+    fn push_attachments(&mut self) {
+        let sig = (with_session(|s| s.as_ref().map(|u| u.session_id().to_string())).unwrap_or_default(), self.attach.signature());
+        if sig.0.is_empty() || sig == self.att_pushed {
+            return;
+        }
+        let files = self.attach.files.clone();
+        let facts = self.attach.req.confirmed_facts();
+        with_session(|s| {
+            if let Some(u) = s.as_mut() {
+                u.set_attachments(files, facts);
+            }
+        });
+        self.att_pushed = sig;
+    }
+
     /// Files are read here, on this machine; nothing leaves before a turn and a tool ask for it.
     fn attach_paths(&mut self, app: &mut EditorApp, paths: Vec<std::path::PathBuf>) {
         for p in paths {
@@ -2681,6 +2700,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     if st.again && !with_session(|s| s.as_ref().is_some_and(|u| u.is_busy())) {
         st.dispatch(app);
     }
+    st.push_attachments();
     let facts = Facts::read();
     let cur = st.active().map_or_else(|| connect::DEFAULT_CURRENCY.to_string(), |p| connect::currency_for(&connect::currencies(), &p.id));
     cost_view::set_currency(&cur);

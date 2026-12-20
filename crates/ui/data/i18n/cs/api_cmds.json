@@ -98,5 +98,6 @@
  "api.cmd.compare_versions": "Porovnat dvě uložené verze",
  "api.cmd.restore_version": "Požádat o obnovení uložené verze",
  "api.cmd.plan_rooms": "Půdorysy ze seznamu místností s jejich ukazateli",
- "api.cmd.layout_services": "Navrhnout rozvody celé budovy"
+ "api.cmd.layout_services": "Navrhnout rozvody celé budovy",
+ "api.cmd.place_underlay": "Umístit přiložený obrázek nebo naskenovanou stránku PDF pod půdorys ve známém měřítku"
 }

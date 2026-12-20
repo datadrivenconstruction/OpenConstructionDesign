@@ -98,5 +98,6 @@
  "api.cmd.compare_versions": "Comparar duas versões guardadas",
  "api.cmd.restore_version": "Pedir para restaurar uma versão guardada",
  "api.cmd.plan_rooms": "Plantas a partir de uma lista de compartimentos, com os seus números",
- "api.cmd.layout_services": "Planear as instalações de todo o edifício"
+ "api.cmd.layout_services": "Planear as instalações de todo o edifício",
+ "api.cmd.place_underlay": "Colocar uma imagem anexada ou uma página PDF digitalizada sob a planta numa escala conhecida"
 }

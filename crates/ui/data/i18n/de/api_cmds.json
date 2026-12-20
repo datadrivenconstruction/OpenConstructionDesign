@@ -94,6 +94,7 @@
  "api.cmd.source_reimport": "Eine Quelle aus ihrer Datei neu importieren",
  "api.cmd.set_3d_view": "3D-Ansicht einpassen oder ihre Schnittbox ein- oder ausschalten",
  "api.cmd.underlay_on_sheets": "Platzierte Unterlagen auflisten und auf Plänen und im Druck ein- oder ausschalten",
+ "api.cmd.place_underlay": "Ein angehängtes Bild oder eine gescannte PDF-Seite maßstäblich unter den Plan legen",
  "api.cmd.open_sample": "Beispielprojekt öffnen",
  "api.cmd.list_groups": "Elementgruppen mit Instanzen und Mitgliedern auflisten",
  "api.cmd.list_boundary_links": "Umrisskanten und die Wände, denen sie folgen, auflisten",
