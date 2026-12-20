@@ -80,7 +80,7 @@ pub fn write(e: &EnergyModel) -> String {
         "<gbXML xmlns=\"{NAMESPACE}\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" \
          xsi:schemaLocation=\"{NAMESPACE} http://gbxml.org/schema/7-03/GreenBuildingXML_Ver7.03.xsd\" \
          version=\"{VERSION}\" temperatureUnit=\"C\" lengthUnit=\"Meters\" areaUnit=\"SquareMeters\" \
-         volumeUnit=\"CubicMeters\" useSIUnitsForResults=\"true\" engine=\"OpenConstructionDesign\">"
+         volumeUnit=\"CubicMeters\" useSIUnitsForResults=\"true\">"
     );
     let name = if e.name.trim().is_empty() { "Project" } else { e.name.trim() };
     let _ = writeln!(o, "  <Campus id=\"cmp1\">");
