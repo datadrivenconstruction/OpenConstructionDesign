@@ -110,6 +110,17 @@ impl Default for Metrics {
     }
 }
 
+impl Metrics {
+    /// The tokens with the band and rows of the theme's density.
+    pub fn for_theme(th: &crate::Theme) -> Self {
+        let extra = super::ribbon::band_extra(th);
+        let mut m = Self::default();
+        m.band_h += extra;
+        m.row_h += extra / m.rows as f32;
+        m
+    }
+}
+
 /// A label set in at most two lines: words `[..split]` on line 1, the rest on line 2.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Wrap {

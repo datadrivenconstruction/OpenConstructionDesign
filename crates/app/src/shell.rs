@@ -1212,6 +1212,7 @@ impl EditorApp {
             },
         };
         self.sh.theme.radius_scale = ws.tokens.radius_scale;
+        self.sh.ribbon.band_extra = ddc_ui::widgets::ribbon::band_extra(&self.sh.theme);
         self.apply_look();
         if !self.sh.theme.apply(ctx) {
             return;

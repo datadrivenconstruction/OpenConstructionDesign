@@ -1,6 +1,6 @@
 # Listen und Tabellen
 @tags Liste, Tabelle, Mengen, Mengenermittlung, Aufstellung
-@context view.schedule data.table
+@context view.schedule data.table panel.table
 @commands view.schedule data.table data.export_xlsx data.query
 @see xlsx_sync query_bulk sheets
 

@@ -1,6 +1,6 @@
 # Tablas de planificación
 @tags tabla de planificación, tabla, mediciones, cuantificación, presupuesto, schedule, table, quantities, takeoff, bill
-@context view.schedule data.table
+@context view.schedule data.table panel.table
 @commands view.schedule data.table data.export_xlsx data.query
 @see xlsx_sync query_bulk sheets
 

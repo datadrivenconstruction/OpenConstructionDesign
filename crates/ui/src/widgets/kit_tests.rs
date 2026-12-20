@@ -1308,3 +1308,22 @@ fn icon_buttons_are_named_buttons() {
         assert_eq!(n.is_disabled(), name == "Split", "{name}");
     }
 }
+
+#[test]
+fn the_ribbon_band_grows_from_the_touch_density_only() {
+    use crate::theme::ribbon as k;
+    for density in [Density::Dense, Density::Compact, Density::Comfortable] {
+        let th = Theme::new(Mode::Light, density);
+        assert_eq!(ribbon::band_extra(&th), 0.0, "{density:?}");
+        assert_eq!(ribbon_layout::Metrics::for_theme(&th), ribbon_layout::Metrics::default());
+    }
+    let th = Theme::new(Mode::Light, Density::Touch);
+    let m = ribbon_layout::Metrics::for_theme(&th);
+    assert_eq!(m.row_h, th.d().control_sm, "rows are the small control height of the density");
+    assert_eq!(m.band_h, m.row_h * k::ROWS as f32);
+    assert_eq!(ribbon::band_extra(&th), m.band_h - k::BAND_H);
+    let mut r = ribbon::Ribbon::default();
+    let flat = r.body_height(crate::theme::Width::Full);
+    r.band_extra = ribbon::band_extra(&th);
+    assert_eq!(r.body_height(crate::theme::Width::Full), flat + m.band_h - k::BAND_H);
+}

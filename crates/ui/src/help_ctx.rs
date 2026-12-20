@@ -91,6 +91,14 @@ pub fn field_keys(ctx: &Context) -> Vec<String> {
                 out.push(t.key.clone());
             }
         }
+        // a focused widget inside a tagged row (a value field of a property row)
+        if let Some(r) = ctx.read_response(f) {
+            for t in tags.iter().filter(|t| t.id.is_some() && t.rect.contains(r.rect.center())) {
+                if !out.contains(&t.key) {
+                    out.push(t.key.clone());
+                }
+            }
+        }
     }
     out
 }
