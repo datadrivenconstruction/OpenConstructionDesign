@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Map loading with a fake network: tiles, elevation, cache, cancel, Overpass features.
+
+use super::web::*;
+use super::Kind;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+fn png_rgb(r: u8, g: u8, b: u8) -> Vec<u8> {
+    let mut out = vec![];
+    let mut e = png::Encoder::new(&mut out, 256, 256);
+    e.set_color(png::ColorType::Rgb);
+    e.set_depth(png::BitDepth::Eight);
+    let mut w = e.write_header().unwrap();
+    w.write_image_data(&[[r, g, b]; 256 * 256].concat()).unwrap();
+    drop(w);
+    out
+}
+
+struct Fake {
+    tile: Vec<u8>,
+    answer: Vec<u8>,
+    calls: AtomicUsize,
+}
+
+impl Fetch for Fake {
+    fn get(&self, url: &str) -> Result<Vec<u8>, String> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        if url.contains("/terrarium/") { Ok(self.tile.clone()) } else { Err(format!("no {url}")) }
+    }
+    fn post(&self, _: &str, body: &str) -> Result<Vec<u8>, String> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        assert!(body.contains("around:"));
+        Ok(self.answer.clone())
+    }
+}
+
+fn near(a: f64, b: f64, t: f64) -> bool {
+    (a - b).abs() <= t
+}
+
+#[test]
+fn tile_arithmetic_is_the_slippy_map_scheme() {
+    let (x, y) = tile_pos(0.0, 0.0, 1);
+    assert!(near(x, 1.0, 1e-12) && near(y, 1.0, 1e-12));
+    let (x, y) = tile_pos(-180.0, 85.0511, 3);
+    assert!(near(x, 0.0, 1e-9) && near(y, 0.0, 1e-3));
+    for (lon, lat, z) in [(11.576, 48.137, 15), (-74.0, 40.7, 12), (151.2, -33.9, 17)] {
+        let (x, y) = tile_pos(lon, lat, z);
+        let (l2, a2) = tile_lonlat(x, y, z);
+        assert!(near(l2, lon, 1e-9) && near(a2, lat, 1e-9));
+    }
+    assert_eq!(url_of(&OSM_TILES, 3, 4, 5), "https://tile.openstreetmap.org/3/4/5.png");
+    // 500 m around a place at zoom 16 (tiles of about 600 m) is one to four tiles
+    let n = tiles_for(11.576, 48.137, 500.0, 16).len();
+    assert!((1..=4).contains(&n), "{n}");
+    assert!(tiles_for(11.576, 48.137, 500.0, 18).len() > n);
+    // the zoom is the finest that stays within the budget
+    let z = zoom_for(11.576, 48.137, 2000.0, 15, 16);
+    assert!(tiles_for(11.576, 48.137, 2000.0, z).len() <= 16 && (z == 15 || tiles_for(11.576, 48.137, 2000.0, z + 1).len() > 16));
+    // the date line and the poles do not run out of the grid
+    assert!(tiles_for(179.999, 0.0, 5000.0, 10).iter().all(|t| t.0 < 1024));
+    assert!(!tiles_for(0.0, 85.0, 5000.0, 4).is_empty());
+}
+
+#[test]
+fn attribution_is_named_once() {
+    assert_eq!(attribution(&[&OSM_TILES, &OVERPASS]), "\u{a9} OpenStreetMap contributors");
+    assert!(attribution(&[&OSM_TILES, &TERRARIUM]).contains(" | "));
+}
+
+#[test]
+fn terrarium_pixels_decode_to_metres() {
+    // 128 * 256 + 123 + 128 / 256 - 32768 = 123.5
+    let h = decode_terrarium(&png_rgb(128, 123, 128)).unwrap();
+    assert_eq!(h.len(), 65_536);
+    assert!(h.iter().all(|v| (*v - 123.5).abs() < 1e-4));
+    let below = decode_terrarium(&png_rgb(127, 255, 0)).unwrap();
+    assert!((below[0] + 1.0).abs() < 1e-4, "{}", below[0]);
+    assert!(decode_terrarium(b"not a png").is_err());
+}
+
+fn run_ok() -> (AtomicBool, impl Fn(usize, usize, &str)) {
+    (AtomicBool::new(false), |_, _, _| {})
+}
+
+#[test]
+fn elevation_comes_from_tiles_once_and_then_from_the_cache() {
+    let dir = std::env::temp_dir().join(format!("ddc-web-cache-{}", std::process::id()));
+    let cache = Cache { dir };
+    let f = Fake { tile: png_rgb(128, 100, 0), answer: vec![], calls: AtomicUsize::new(0) };
+    let at = Place { lon: 11.576, lat: 48.137, radius_m: 300.0 };
+    let (cancel, progress) = run_ok();
+    let run = Run { cancel: &cancel, progress: &progress };
+    let net = Net { fetch: &f, cache: Some(&cache), offline: false };
+    let s = load_terrain(net, at, 5_000, &run).unwrap();
+    assert!(s.points.len() >= 3 && s.points.len() <= 5_000 * 4, "{}", s.points.len());
+    assert!(s.points.iter().all(|p| near(p.2, 100.0, 1e-4)));
+    // in the UTM zone of the place, within the radius of its centre
+    let utm = super::crs::Crs::from_code("EPSG:32632").unwrap();
+    let (cx, cy) = utm.from_lonlat(11.576, 48.137).unwrap();
+    assert!(s.points.iter().all(|p| (p.0 - cx).hypot(p.1 - cy) <= 300.0 + 1e-6));
+    let first = f.calls.load(Ordering::SeqCst);
+    assert!(first >= 1);
+    // again with the network off: the cache serves it
+    let off = Net { fetch: &f, cache: Some(&cache), offline: true };
+    let s2 = load_terrain(off, at, 5_000, &run).unwrap();
+    assert_eq!(s2.points.len(), s.points.len());
+    assert_eq!(f.calls.load(Ordering::SeqCst), first);
+    // without a cache and offline there is nothing to show
+    let none = Net { fetch: &f, cache: None, offline: true };
+    assert!(load_terrain(none, at, 5_000, &run).unwrap_err().contains("network is off"));
+}
+
+#[test]
+fn a_load_can_be_cancelled_and_reports_progress() {
+    let f = Fake { tile: png_rgb(128, 0, 0), answer: vec![], calls: AtomicUsize::new(0) };
+    let at = Place { lon: 11.576, lat: 48.137, radius_m: 3000.0 };
+    let net = Net { fetch: &f, cache: None, offline: false };
+    let seen = AtomicUsize::new(0);
+    let cancel = AtomicBool::new(false);
+    let progress = |d: usize, t: usize, _: &str| {
+        assert!(d <= t);
+        seen.fetch_add(1, Ordering::SeqCst);
+    };
+    load_terrain(net, at, 2_000, &Run { cancel: &cancel, progress: &progress }).unwrap();
+    assert!(seen.load(Ordering::SeqCst) >= 2);
+    let calls = f.calls.load(Ordering::SeqCst);
+    cancel.store(true, Ordering::SeqCst);
+    assert_eq!(load_terrain(net, at, 2_000, &Run { cancel: &cancel, progress: &progress }).unwrap_err(), "cancelled");
+    assert_eq!(f.calls.load(Ordering::SeqCst), calls, "nothing is fetched after the stop");
+    for bad in [0.0, -5.0, 50_000.0, f64::NAN] {
+        let a = Place { radius_m: bad, ..at };
+        assert!(load_terrain(net, a, 100, &Run { cancel: &cancel, progress: &progress }).is_err());
+    }
+}
+
+const OVERPASS_ANSWER: &str = r#"{"version":0.6,"elements":[
+ {"type":"way","id":1,"tags":{"building":"yes","height":"12","name":"A"},"geometry":[
+   {"lat":48.1370,"lon":11.5760},{"lat":48.1370,"lon":11.5762},{"lat":48.1371,"lon":11.5762},{"lat":48.1371,"lon":11.5760},{"lat":48.1370,"lon":11.5760}]},
+ {"type":"way","id":2,"tags":{"highway":"residential","name":"Road"},"geometry":[{"lat":48.1368,"lon":11.5758},{"lat":48.1368,"lon":11.5770}]},
+ {"type":"way","id":3,"tags":{"natural":"water"},"geometry":[
+   {"lat":48.1375,"lon":11.5760},{"lat":48.1375,"lon":11.5764},{"lat":48.1377,"lon":11.5764},{"lat":48.1375,"lon":11.5760}]},
+ {"type":"relation","id":4,"tags":{"type":"multipolygon","building":"yes","building:levels":"3"},"members":[
+   {"type":"way","ref":10,"role":"outer","geometry":[{"lat":48.1380,"lon":11.5760},{"lat":48.1380,"lon":11.5770},{"lat":48.1385,"lon":11.5770}]},
+   {"type":"way","ref":11,"role":"outer","geometry":[{"lat":48.1380,"lon":11.5760},{"lat":48.1385,"lon":11.5760},{"lat":48.1385,"lon":11.5770}]},
+   {"type":"way","ref":12,"role":"inner","geometry":[{"lat":48.1382,"lon":11.5763},{"lat":48.1382,"lon":11.5765},{"lat":48.1383,"lon":11.5765},{"lat":48.1382,"lon":11.5763}]}]},
+ {"type":"node","id":9,"lat":48.1,"lon":11.5}
+]}"#;
+
+#[test]
+fn overpass_answer_becomes_buildings_roads_and_water() {
+    let gj = overpass_to_geojson(OVERPASS_ANSWER.as_bytes()).unwrap();
+    let p = super::parse_geojson(gj.as_bytes(), None, 3.0).unwrap();
+    assert_eq!(p.items.len(), 4, "the bare node is left out");
+    let by = |id: &str| p.items.iter().find(|i| i.id == id).unwrap();
+    assert_eq!((by("way/1").kind, by("way/1").height), (Kind::Building, 12.0));
+    assert_eq!(by("way/2").kind, Kind::Road);
+    assert_eq!(by("way/3").kind, Kind::Water);
+    // two outer pieces join into one ring; the inner ring is a hole; 3 levels of 3 m
+    let r = p.items.iter().find(|i| i.id.starts_with("relation/4")).unwrap();
+    assert_eq!((r.kind, r.height, r.rings.len()), (Kind::Building, 9.0, 2));
+    assert!(r.rings[0].len() >= 4);
+    assert!(overpass_to_geojson(b"{").is_err() && overpass_to_geojson(b"{}").is_err());
+}
+
+#[test]
+fn features_load_through_the_cache_and_into_the_project_frame() {
+    let f = Fake { tile: vec![], answer: OVERPASS_ANSWER.as_bytes().to_vec(), calls: AtomicUsize::new(0) };
+    let dir = std::env::temp_dir().join(format!("ddc-web-feat-{}", std::process::id()));
+    let cache = Cache { dir };
+    let at = Place { lon: 11.576, lat: 48.137, radius_m: 400.0 };
+    let (cancel, progress) = run_ok();
+    let run = Run { cancel: &cancel, progress: &progress };
+    let p = load_features(Net { fetch: &f, cache: Some(&cache), offline: false }, at, &run).unwrap();
+    assert_eq!(p.items.len(), 4);
+    let q = load_features(Net { fetch: &f, cache: Some(&cache), offline: true }, at, &run).unwrap();
+    assert_eq!(q.items.len(), 4);
+    assert_eq!(f.calls.load(Ordering::SeqCst), 1);
+    assert!(overpass_query(11.576, 48.137, 400.0).contains("around:400,48.137000,11.576000"));
+    assert!(load_features(Net { fetch: &f, cache: None, offline: false }, Place { radius_m: 9_000.0, ..at }, &run).is_err());
+}

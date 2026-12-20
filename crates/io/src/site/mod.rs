@@ -16,8 +16,11 @@ pub mod import;
 mod mesh;
 mod metrics;
 pub mod sun;
+pub mod web;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod web_tests;
 
 pub use cityjson::parse_cityjson;
 pub use geojson::parse_geojson;

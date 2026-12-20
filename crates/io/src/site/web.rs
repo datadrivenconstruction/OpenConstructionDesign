@@ -1,0 +1,364 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Open map data around a place: tile arithmetic, a disk cache that serves repeats offline,
+//! elevation from Terrarium PNG tiles and buildings, roads, water and green from an Overpass
+//! answer. Nothing here opens a connection: the caller gives a [`Fetch`], so the same code runs
+//! on the desktop, in the browser and against fixtures in tests.
+
+use super::{parse_geojson, Parsed};
+use crate::topo::TopoSource;
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// One open data source and what it asks of whoever shows its data.
+pub struct Source {
+    pub id: &'static str,
+    pub url: &'static str,
+    /// Text shown in the corner of the view and on sheets.
+    pub attribution: &'static str,
+    pub license: &'static str,
+    pub max_zoom: u32,
+}
+
+pub const OSM_TILES: Source = Source {
+    id: "osm_tiles",
+    url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    attribution: "\u{a9} OpenStreetMap contributors",
+    license: "ODbL 1.0",
+    max_zoom: 19,
+};
+/// Elevation as RGB tiles: metres = R * 256 + G + B / 256 - 32768.
+pub const TERRARIUM: Source = Source {
+    id: "terrarium",
+    url: "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",
+    attribution: "Elevation: Terrain Tiles (Copernicus, SRTM and national open data)",
+    license: "per dataset, open",
+    max_zoom: 15,
+};
+pub const OVERPASS: Source = Source {
+    id: "overpass",
+    url: "https://overpass-api.de/api/interpreter",
+    attribution: "\u{a9} OpenStreetMap contributors",
+    license: "ODbL 1.0",
+    max_zoom: 0,
+};
+
+/// The attributions of the sources used, each once, in order.
+pub fn attribution(used: &[&Source]) -> String {
+    let mut parts: Vec<&str> = vec![];
+    for s in used {
+        if !parts.contains(&s.attribution) {
+            parts.push(s.attribution);
+        }
+    }
+    parts.join(" | ")
+}
+
+/// Client name for the services: no person, no machine.
+pub const USER_AGENT: &str = "OpenConstructionDesign-site-context";
+
+pub fn url_of(s: &Source, z: u32, x: u32, y: u32) -> String {
+    s.url.replace("{z}", &z.to_string()).replace("{x}", &x.to_string()).replace("{y}", &y.to_string())
+}
+
+/// Fractional tile position of a place at zoom `z`.
+pub fn tile_pos(lon: f64, lat: f64, z: u32) -> (f64, f64) {
+    let n = f64::from(1u32 << z);
+    let lat = lat.clamp(-85.0511, 85.0511).to_radians();
+    ((lon + 180.0) / 360.0 * n, (1.0 - (lat.tan() + 1.0 / lat.cos()).ln() / std::f64::consts::PI) / 2.0 * n)
+}
+
+/// Longitude and latitude of a fractional tile position.
+pub fn tile_lonlat(x: f64, y: f64, z: u32) -> (f64, f64) {
+    let n = f64::from(1u32 << z);
+    let lat = (std::f64::consts::PI * (1.0 - 2.0 * y / n)).sinh().atan().to_degrees();
+    (x / n * 360.0 - 180.0, lat)
+}
+
+const M_PER_DEG: f64 = 111_320.0;
+
+/// Tiles that cover the square of half side `radius_m` around a place.
+pub fn tiles_for(lon: f64, lat: f64, radius_m: f64, z: u32) -> Vec<(u32, u32)> {
+    let dlat = radius_m / M_PER_DEG;
+    let dlon = radius_m / (M_PER_DEG * lat.to_radians().cos().max(0.01));
+    let (x0, y1) = tile_pos(lon - dlon, lat - dlat, z);
+    let (x1, y0) = tile_pos(lon + dlon, lat + dlat, z);
+    let max = (1u32 << z) - 1;
+    let lo = |v: f64| (v.floor().max(0.0) as u32).min(max);
+    let mut out = vec![];
+    for y in lo(y0)..=lo(y1) {
+        for x in lo(x0)..=lo(x1) {
+            out.push((x, y));
+        }
+    }
+    out
+}
+
+/// The finest zoom up to the source's own that needs at most `max_tiles` tiles.
+pub fn zoom_for(lon: f64, lat: f64, radius_m: f64, max_zoom: u32, max_tiles: usize) -> u32 {
+    (0..=max_zoom.min(24)).rev().find(|z| tiles_for(lon, lat, radius_m, *z).len() <= max_tiles.max(1)).unwrap_or(0)
+}
+
+/// Where the bytes come from: the network, or a fixture.
+pub trait Fetch {
+    fn get(&self, url: &str) -> Result<Vec<u8>, String>;
+    fn post(&self, url: &str, body: &str) -> Result<Vec<u8>, String>;
+}
+
+/// Answers kept on disk by the hash of the request; a repeat is served without the network.
+pub struct Cache {
+    pub dir: PathBuf,
+}
+
+impl Cache {
+    fn path(&self, key: &str) -> PathBuf {
+        let h = Sha256::digest(key.as_bytes());
+        let hex: String = h.iter().map(|b| format!("{b:02x}")).collect();
+        self.dir.join(format!("{hex}.bin"))
+    }
+
+    pub fn read(&self, key: &str) -> Option<Vec<u8>> {
+        std::fs::read(self.path(key)).ok().filter(|b| !b.is_empty())
+    }
+
+    pub fn write(&self, key: &str, data: &[u8]) -> Result<(), String> {
+        std::fs::create_dir_all(&self.dir).map_err(|e| e.to_string())?;
+        let p = self.path(key);
+        let tmp = p.with_extension("part");
+        std::fs::write(&tmp, data).map_err(|e| e.to_string())?;
+        std::fs::rename(&tmp, &p).map_err(|e| e.to_string())
+    }
+}
+
+/// What a load reports while it runs and how it is stopped.
+pub struct Run<'a> {
+    pub cancel: &'a AtomicBool,
+    /// (done, total, what)
+    pub progress: &'a dyn Fn(usize, usize, &str),
+}
+
+fn cancelled(r: &Run) -> Result<(), String> {
+    if r.cancel.load(Ordering::Relaxed) {
+        Err("cancelled".into())
+    } else {
+        Ok(())
+    }
+}
+
+/// Where requests go: the network (or a fixture), the cache, and whether the network is off.
+#[derive(Clone, Copy)]
+pub struct Net<'a> {
+    pub fetch: &'a dyn Fetch,
+    pub cache: Option<&'a Cache>,
+    pub offline: bool,
+}
+
+/// A place and how far around it to look.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Place {
+    pub lon: f64,
+    pub lat: f64,
+    pub radius_m: f64,
+}
+
+/// Bytes of a request: the cache first, else the network (then cached). With `offline` the
+/// network is not used.
+pub fn fetch_cached(net: Net, key: &str, body: Option<&str>) -> Result<Vec<u8>, String> {
+    let (f, c, offline) = (net.fetch, net.cache, net.offline);
+    let k = match body {
+        Some(b) => format!("{key}\n{b}"),
+        None => key.to_string(),
+    };
+    if let Some(d) = c.and_then(|c| c.read(&k)) {
+        return Ok(d);
+    }
+    if offline {
+        return Err(format!("{key}: not in the cache and the network is off"));
+    }
+    let d = match body {
+        Some(b) => f.post(key, b)?,
+        None => f.get(key)?,
+    };
+    if let Some(c) = c {
+        c.write(&k, &d)?;
+    }
+    Ok(d)
+}
+
+/// Elevation in metres of every pixel of a Terrarium tile (256 x 256 by rows).
+pub fn decode_terrarium(png: &[u8]) -> Result<Vec<f32>, String> {
+    let dec = png::Decoder::new(std::io::Cursor::new(png));
+    let mut r = dec.read_info().map_err(|e| format!("elevation tile: {e}"))?;
+    let mut buf = vec![0; r.output_buffer_size()];
+    let info = r.next_frame(&mut buf).map_err(|e| format!("elevation tile: {e}"))?;
+    let ch = match (info.color_type, info.bit_depth) {
+        (png::ColorType::Rgb, png::BitDepth::Eight) => 3,
+        (png::ColorType::Rgba, png::BitDepth::Eight) => 4,
+        _ => return Err("elevation tile: 8-bit RGB expected".into()),
+    };
+    if info.width != 256 || info.height != 256 {
+        return Err(format!("elevation tile: {}x{}, 256x256 expected", info.width, info.height));
+    }
+    Ok(buf.chunks_exact(ch).map(|p| f32::from(p[0]) * 256.0 + f32::from(p[1]) + f32::from(p[2]) / 256.0 - 32768.0).collect())
+}
+
+/// Ground points within `radius_m` of a place, in the UTM zone of the place, from Terrarium
+/// tiles. At most about `max_points` points; the lowest zoom that gives the radius at least one
+/// pixel per `max_points` is used.
+pub fn load_terrain(net: Net, at: Place, max_points: usize, run: &Run) -> Result<TopoSource, String> {
+    let Place { lon, lat, radius_m } = at;
+    if !(radius_m > 0.0 && radius_m <= 20_000.0) {
+        return Err("the radius needs 1 m to 20 km".into());
+    }
+    let (code, _) = ddc_model::suggest_utm(lat, lon).ok_or("no UTM zone for this place")?;
+    let utm = super::crs::Crs::from_code(&code)?;
+    let (cx, cy) = utm.from_lonlat(lon, lat)?;
+    let z = zoom_for(lon, lat, radius_m, TERRARIUM.max_zoom, 16);
+    let tiles = tiles_for(lon, lat, radius_m, z);
+    let total = tiles.len();
+    // pixel pitch at this zoom, m; thin so that the count stays within the limit
+    let pitch = 40_075_016.7 * lat.to_radians().cos() / (256.0 * f64::from(1u32 << z));
+    let wanted = (std::f64::consts::PI * radius_m * radius_m / (pitch * pitch)).max(1.0);
+    let stride = (wanted / max_points.max(1) as f64).sqrt().ceil().max(1.0) as usize;
+    let mut src = TopoSource::default();
+    for (i, (tx, ty)) in tiles.iter().enumerate() {
+        cancelled(run)?;
+        (run.progress)(i, total, "elevation");
+        let bytes = fetch_cached(net, &url_of(&TERRARIUM, z, *tx, *ty), None)?;
+        let h = decode_terrarium(&bytes)?;
+        for py in (0..256).step_by(stride) {
+            for px in (0..256).step_by(stride) {
+                let (plon, plat) = tile_lonlat(f64::from(*tx) + (px as f64 + 0.5) / 256.0, f64::from(*ty) + (py as f64 + 0.5) / 256.0, z);
+                let (x, y) = utm.from_lonlat(plon, plat)?;
+                if (x - cx).hypot(y - cy) <= radius_m {
+                    src.points.push((x, y, f64::from(h[py * 256 + px])));
+                } else {
+                    src.filtered += 1;
+                }
+            }
+        }
+    }
+    (run.progress)(total, total, "elevation");
+    if src.points.len() < 3 {
+        return Err("the radius holds fewer than 3 elevation points".into());
+    }
+    Ok(src)
+}
+
+/// The Overpass question for buildings, roads, water and green around a place.
+pub fn overpass_query(lon: f64, lat: f64, radius_m: f64) -> String {
+    let a = format!("(around:{},{:.6},{:.6})", radius_m.round() as i64, lat, lon);
+    format!(
+        "[out:json][timeout:25];(way[\"building\"]{a};relation[\"building\"]{a};way[\"highway\"]{a};way[\"waterway\"]{a};\
+         way[\"natural\"~\"^(water|wood|scrub|grassland)$\"]{a};relation[\"natural\"=\"water\"]{a};\
+         way[\"landuse\"~\"^(grass|forest|meadow|recreation_ground)$\"]{a};way[\"leisure\"~\"^(park|garden|pitch)$\"]{a};);out geom;"
+    )
+}
+
+type Pt = [f64; 2];
+
+fn geom_of(v: &Value) -> Vec<Pt> {
+    v["geometry"].as_array().map_or_else(Vec::new, |g| g.iter().filter_map(|p| Some([p["lon"].as_f64()?, p["lat"].as_f64()?])).collect())
+}
+
+fn closed(r: &[Pt]) -> bool {
+    r.len() >= 4 && r.first() == r.last()
+}
+
+/// Joins open ways end to end into closed rings (multipolygon members).
+fn join(mut ways: Vec<Vec<Pt>>) -> Vec<Vec<Pt>> {
+    let mut rings = vec![];
+    while let Some(mut cur) = ways.pop() {
+        while !closed(&cur) {
+            let end = *cur.last().unwrap_or(&[0.0, 0.0]);
+            let Some(k) = ways.iter().position(|w| w.first() == Some(&end) || w.last() == Some(&end)) else { break };
+            let mut w = ways.swap_remove(k);
+            if w.first() != Some(&end) {
+                w.reverse();
+            }
+            cur.extend(w.into_iter().skip(1));
+        }
+        if closed(&cur) {
+            rings.push(cur);
+        }
+    }
+    rings
+}
+
+/// Features of an Overpass `out geom` answer as GeoJSON text (properties are the OSM tags).
+pub fn overpass_to_geojson(answer: &[u8]) -> Result<String, String> {
+    let v: Value = serde_json::from_slice(answer).map_err(|e| format!("map answer: {e}"))?;
+    let els = v["elements"].as_array().ok_or("map answer: no elements")?;
+    let mut feats = vec![];
+    for e in els {
+        let id = format!("{}/{}", e["type"].as_str().unwrap_or("x"), e["id"].as_i64().unwrap_or(0));
+        let props = if e["tags"].is_object() { e["tags"].clone() } else { json!({}) };
+        let area = props.get("building").is_some()
+            || props.get("landuse").is_some()
+            || props.get("leisure").is_some()
+            || props.get("natural").is_some_and(|n| n != "tree");
+        let geometry = match e["type"].as_str() {
+            Some("way") => {
+                let g = geom_of(e);
+                if g.len() < 2 {
+                    continue;
+                }
+                if area && closed(&g) {
+                    json!({"type":"Polygon","coordinates":[g]})
+                } else {
+                    json!({"type":"LineString","coordinates":g})
+                }
+            }
+            Some("relation") => {
+                let (mut outer, mut inner) = (vec![], vec![]);
+                for m in e["members"].as_array().into_iter().flatten() {
+                    let g = geom_of(m);
+                    if g.len() < 2 {
+                        continue;
+                    }
+                    if m["role"] == "inner" {
+                        inner.push(g)
+                    } else {
+                        outer.push(g)
+                    }
+                }
+                let (outer, inner) = (join(outer), join(inner));
+                if outer.is_empty() {
+                    continue;
+                }
+                // each outer ring takes the inner rings whose first point lies in it
+                let polys: Vec<Value> = outer
+                    .iter()
+                    .map(|o| {
+                        let o3: Vec<[f64; 3]> = o.iter().map(|p| [p[0], p[1], 0.0]).collect();
+                        let mut rings = vec![o.clone()];
+                        rings.extend(inner.iter().filter(|i| super::point_in_ring(i[0][0], i[0][1], &o3)).cloned());
+                        json!(rings)
+                    })
+                    .collect();
+                json!({"type":"MultiPolygon","coordinates":polys})
+            }
+            _ => continue,
+        };
+        feats.push(json!({"type":"Feature","id":id,"properties":props,"geometry":geometry}));
+    }
+    Ok(json!({"type":"FeatureCollection","features":feats}).to_string())
+}
+
+/// Buildings, roads, water and green around a place, in longitude and latitude.
+pub fn load_features(net: Net, at: Place, run: &Run) -> Result<Parsed, String> {
+    let Place { lon, lat, radius_m } = at;
+    if !(radius_m > 0.0 && radius_m <= 5_000.0) {
+        return Err("the radius needs 1 m to 5 km".into());
+    }
+    cancelled(run)?;
+    (run.progress)(0, 1, "map features");
+    let q = overpass_query(lon, lat, radius_m);
+    let bytes = fetch_cached(net, OVERPASS.url, Some(&q))?;
+    cancelled(run)?;
+    let gj = overpass_to_geojson(&bytes)?;
+    (run.progress)(1, 1, "map features");
+    parse_geojson(gj.as_bytes(), None, 3.0)
+}
