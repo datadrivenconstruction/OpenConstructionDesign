@@ -371,3 +371,14 @@ fn project_path_mixed() {
 fn project_path_clinic() {
     whole("project_clinic");
 }
+
+#[test]
+fn project_path_office_profile() {
+    std::env::set_var("DDC_LAYOUT_TRACE", "1");
+    let mut times = vec![];
+    for _ in 0..3 {
+        let r = build("project_office");
+        times.push(r.steps_ms.iter().find(|s| s.0 == "layout_services").map(|s| s.1));
+    }
+    panic!("probe: office layout_services ms of three builds {times:?}");
+}
