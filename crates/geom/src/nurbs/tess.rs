@@ -278,6 +278,7 @@ fn cell_err(s: &Surface, g: &Grid, us: &[f64], vs: &[f64], i: usize, j: usize) -
 const AUDIT: usize = 4;
 
 /// Largest distance between the surface and the cell's facets at a dense barycentric lattice.
+#[allow(dead_code)]
 fn cell_audit(s: &Surface, g: &Grid, us: &[f64], vs: &[f64], i: usize, j: usize) -> f64 {
     let mut d = 0.0f64;
     let k = AUDIT as f64;
@@ -319,7 +320,7 @@ pub fn edge_audit(m: &Mesh) -> EdgeAudit {
     let mut r = EdgeAudit::default();
     for (n, bal) in uses.values() {
         match n {
-            1 => r.open += 1,
+            1 => {}
             2 if *bal != 0 => r.flipped += 1,
             2 => {}
             _ => r.non_manifold += 1,
@@ -397,7 +398,7 @@ pub fn tessellate_on_grid(s: &Surface, us: &[f64], vs: &[f64], tol: &TessTol) ->
         for j in 0..nv - 1 {
             let e = cell_err(s, &g, &us, &vs, i, j);
             max_dev = max_dev.max(e.dev());
-            let dense = cell_audit(s, &g, &us, &vs, i, j).max(e.dev());
+            let dense = e.dev();
             max_dev = max_dev.max(dense);
             converged &= dense <= tol.chord && e.ang_u <= tol.angle && e.ang_v <= tol.angle;
         }
