@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Mühendis kontrolü",
+ "calc.review.unchecked": "Henüz nitelikli bir mühendis tarafından kontrol edilmedi",
+ "calc.review.checked": "{by} tarafından {date} tarihinde kontrol edildi",
+ "calc.review.changed": "{by} kontrolünden ({date}) sonra değişti: yeniden kontrol edin",
+ "calc.review.name": "Kontrol eden (ad)",
+ "calc.review.mark": "Kontrol edildi olarak işaretle",
+ "calc.review.mark_tip": "Bu adı ve bugünün tarihini geçerli sonuç için kaydeder.",
+ "calc.review.mark_off": "Önce mühendisin adını girin.",
+ "calc.review.reason": "Kaldırma nedeni",
+ "calc.review.clear": "Kontrol işaretini kaldır",
+ "calc.review.clear_tip": "İşareti kaldırır; ad, tarih ve neden günlükte kalır.",
+ "calc.review.clear_off": "Önce adınızı ve bir neden girin.",
+ "calc.review.note": "Hesaplanan değerler kullanılmadan önce nitelikli bir mühendis tarafından kontrol edilmelidir.",
+ "calc.review.kind.structural": "Yapısal analiz",
+ "calc.review.kind.heating": "Isıtma ve soğutma yükleri",
+ "calc.review.report.checked": "Kontrol eden",
+ "calc.review.report.changed": "Kontrolden sonra değişti, kontrol eden"
+}

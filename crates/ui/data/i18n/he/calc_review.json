@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "בדיקת מהנדס",
+ "calc.review.unchecked": "טרם נבדק על ידי מהנדס מוסמך",
+ "calc.review.checked": "נבדק על ידי {by} ב-{date}",
+ "calc.review.changed": "השתנה מאז הבדיקה של {by} ב-{date}: יש לבדוק שוב",
+ "calc.review.name": "נבדק על ידי (שם)",
+ "calc.review.mark": "סימון כנבדק",
+ "calc.review.mark_tip": "שומר את השם הזה ואת התאריך של היום עבור התוצאה הנוכחית.",
+ "calc.review.mark_off": "יש להזין קודם את שם המהנדס.",
+ "calc.review.reason": "סיבת ההסרה",
+ "calc.review.clear": "הסרת סימן הבדיקה",
+ "calc.review.clear_tip": "מסיר את הסימן; השם, התאריך והסיבה נשארים ביומן.",
+ "calc.review.clear_off": "יש להזין קודם את שמך וסיבה.",
+ "calc.review.note": "ערכים מחושבים חייבים להיבדק על ידי מהנדס מוסמך לפני השימוש.",
+ "calc.review.kind.structural": "ניתוח מבני",
+ "calc.review.kind.heating": "עומסי חימום וקירור",
+ "calc.review.report.checked": "נבדק על ידי",
+ "calc.review.report.changed": "השתנה מאז הבדיקה של"
+}

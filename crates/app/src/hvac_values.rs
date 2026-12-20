@@ -38,6 +38,8 @@ pub struct HvacValues {
     pub(crate) loads: Option<(u64, Result<Arc<ddc_model::room_loads::LoadsWritten>, String>)>,
     /// Frames left in which the list scrolls to the room loads button.
     pub(crate) seek_loads: u8,
+    /// The engineer's check of the stored heating loads and its fields.
+    pub(crate) review: crate::room_loads::ReviewUi,
 }
 
 #[derive(Default)]
@@ -46,6 +48,8 @@ struct Data {
     choice: String,
     country: String,
     fields: Vec<HvacField>,
+    /// Engineer's check of the stored heating loads.
+    review: Option<ddc_model::ReviewState>,
 }
 
 pub(crate) enum Act {
@@ -76,6 +80,7 @@ fn load(m: &Model) -> Result<Data, ddc_model::Error> {
         choice: m.hvac_country_choice()?,
         country: m.hvac_country()?,
         fields: vec![],
+        review: m.review_items()?.into_iter().find(|i| i.scope == ddc_model::SCOPE_HEATING).map(|i| i.state),
     };
     for f in hvac::FIELDS.iter() {
         d.fields.push(m.hvac_field(f.key)?);
@@ -180,7 +185,8 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut HvacValues, acts: &mut Vec<Act>) {
             ui.separator();
         }
         let mut run_it = false;
-        crate::room_loads::section(ui, cx, &w.loads, revision, &mut run_it, &mut w.seek_loads);
+        w.review.state = data.review.clone();
+        crate::room_loads::section(ui, cx, &w.loads, revision, &mut run_it, &mut w.seek_loads, &mut w.review, acts);
         if run_it {
             acts.push(Act::RoomLoads);
         }

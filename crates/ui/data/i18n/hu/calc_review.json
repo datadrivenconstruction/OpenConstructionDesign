@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Mérnöki ellenőrzés",
+ "calc.review.unchecked": "Képzett mérnök még nem ellenőrizte",
+ "calc.review.checked": "Ellenőrizte: {by}, {date}",
+ "calc.review.changed": "Az ellenőrzés ({by}, {date}) óta módosult: ellenőrizze újra",
+ "calc.review.name": "Ellenőrizte (név)",
+ "calc.review.mark": "Megjelölés ellenőrzöttként",
+ "calc.review.mark_tip": "Elmenti ezt a nevet és a mai dátumot az aktuális eredményhez.",
+ "calc.review.mark_off": "Először adja meg a mérnök nevét.",
+ "calc.review.reason": "Az eltávolítás oka",
+ "calc.review.clear": "Ellenőrzési jelölés eltávolítása",
+ "calc.review.clear_tip": "Eltávolítja a jelölést; a név, a dátum és az ok a naplóban marad.",
+ "calc.review.clear_off": "Először adja meg a nevét és egy okot.",
+ "calc.review.note": "A számított értékeket használat előtt képzett mérnöknek kell ellenőriznie.",
+ "calc.review.kind.structural": "Statikai számítás",
+ "calc.review.kind.heating": "Fűtési és hűtési terhelések",
+ "calc.review.report.checked": "Ellenőrizte",
+ "calc.review.report.changed": "Az ellenőrzés óta módosult, ellenőrizte"
+}

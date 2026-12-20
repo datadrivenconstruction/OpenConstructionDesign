@@ -693,4 +693,26 @@ fn load_combinations_are_listed_with_rule_and_never_as_checked() {
     let row = d.sections.iter().flat_map(|s| &s.rows).find(|r| r.id == format!("structure.combo.{id}")).unwrap();
     assert_eq!(row.label, "combo.report.label ULS 1 (combo.state.uls)");
     assert_eq!(value(&d, "structure.system"), Fact::Gap);
+
+fn a_calculation_result_in_the_report_carries_its_engineer_check_status() {
+    let (mut m, _) = building(1).unwrap();
+    assert!(description(&m).sections.iter().all(|s| s.rows.iter().all(|r| !r.id.contains(".review."))), "no result, no row");
+    let run = ddc_model::CalcRun {
+        id: 0,
+        created: 0,
+        input_hash: "h1".into(),
+        fem_version: "fem".into(),
+        status: "ok".into(),
+        stats: serde_json::json!({}),
+        pinned: false,
+        src: "manual".into(),
+        note: String::new(),
+    };
+    let id = m.add_calc_run(&run, &[]).unwrap();
+    let row = format!("structure.review.calc.{id}");
+    assert_eq!(known(&description(&m), &row), "calc.review.unchecked");
+    m.review_mark(&ddc_model::scope_run(id), "A. Engineer", "2026-12-20", "h1").unwrap();
+    assert_eq!(known(&description(&m), &row), "calc.review.report.checked: A. Engineer, 2026-12-20");
+    m.review_clear(&ddc_model::scope_run(id), "B", "2026-12-21", "wrong input").unwrap();
+    assert_eq!(known(&description(&m), &row), "calc.review.unchecked");
 }

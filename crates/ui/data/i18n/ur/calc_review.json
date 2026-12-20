@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "انجینئر کی جانچ",
+ "calc.review.unchecked": "ابھی کسی مستند انجینئر نے جانچ نہیں کی",
+ "calc.review.checked": "{by} نے {date} کو جانچا",
+ "calc.review.changed": "{by} کی {date} کی جانچ کے بعد تبدیل ہوا: دوبارہ جانچیں",
+ "calc.review.name": "جانچنے والا (نام)",
+ "calc.review.mark": "جانچا ہوا نشان زد کریں",
+ "calc.review.mark_tip": "موجودہ نتیجے کے لیے یہ نام اور آج کی تاریخ درج کرتا ہے۔",
+ "calc.review.mark_off": "پہلے انجینئر کا نام درج کریں۔",
+ "calc.review.reason": "ہٹانے کی وجہ",
+ "calc.review.clear": "جانچ کا نشان ہٹائیں",
+ "calc.review.clear_tip": "نشان ہٹاتا ہے؛ نام، تاریخ اور وجہ لاگ میں رہتے ہیں۔",
+ "calc.review.clear_off": "پہلے اپنا نام اور وجہ درج کریں۔",
+ "calc.review.note": "حساب شدہ اقدار کو استعمال سے پہلے مستند انجینئر سے جانچنا ضروری ہے۔",
+ "calc.review.kind.structural": "ساختی تجزیہ",
+ "calc.review.kind.heating": "حرارت اور ٹھنڈک کے بوجھ",
+ "calc.review.report.checked": "جانچنے والا",
+ "calc.review.report.changed": "جانچ کے بعد تبدیل، جانچنے والا"
+}

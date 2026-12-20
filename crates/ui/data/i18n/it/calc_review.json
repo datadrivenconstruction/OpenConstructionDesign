@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Verifica dell'ingegnere",
+ "calc.review.unchecked": "Non ancora verificato da un ingegnere qualificato",
+ "calc.review.checked": "Verificato da {by} il {date}",
+ "calc.review.changed": "Modificato dopo la verifica di {by} del {date}: da verificare di nuovo",
+ "calc.review.name": "Verificato da (nome)",
+ "calc.review.mark": "Segna come verificato",
+ "calc.review.mark_tip": "Registra questo nome e la data di oggi per il risultato attuale.",
+ "calc.review.mark_off": "Inserisci prima il nome dell'ingegnere.",
+ "calc.review.reason": "Motivo della rimozione",
+ "calc.review.clear": "Rimuovi il segno di verifica",
+ "calc.review.clear_tip": "Rimuove il segno; nome, data e motivo restano nel registro.",
+ "calc.review.clear_off": "Inserisci prima il tuo nome e un motivo.",
+ "calc.review.note": "I valori calcolati devono essere verificati da un ingegnere qualificato prima dell'uso.",
+ "calc.review.kind.structural": "Analisi strutturale",
+ "calc.review.kind.heating": "Carichi di riscaldamento e raffrescamento",
+ "calc.review.report.checked": "Verificato da",
+ "calc.review.report.changed": "Modificato dopo la verifica di"
+}

@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Проверка инженером",
+ "calc.review.unchecked": "Ещё не проверено квалифицированным инженером",
+ "calc.review.checked": "Проверил {by}, {date}",
+ "calc.review.changed": "Изменено после проверки ({by}, {date}): проверьте снова",
+ "calc.review.name": "Проверил (имя)",
+ "calc.review.mark": "Отметить как проверенное",
+ "calc.review.mark_tip": "Записывает это имя и сегодняшнюю дату для текущего результата.",
+ "calc.review.mark_off": "Сначала введите имя инженера.",
+ "calc.review.reason": "Причина снятия",
+ "calc.review.clear": "Снять отметку проверки",
+ "calc.review.clear_tip": "Снимает отметку; имя, дата и причина остаются в журнале.",
+ "calc.review.clear_off": "Сначала введите своё имя и причину.",
+ "calc.review.note": "Расчётные значения перед использованием должен проверить квалифицированный инженер.",
+ "calc.review.kind.structural": "Расчёт конструкций",
+ "calc.review.kind.heating": "Нагрузки отопления и охлаждения",
+ "calc.review.report.checked": "Проверил",
+ "calc.review.report.changed": "Изменено после проверки, проверил"
+}

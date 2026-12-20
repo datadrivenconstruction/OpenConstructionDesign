@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Muhandis tekshiruvi",
+ "calc.review.unchecked": "Malakali muhandis hali tekshirmagan",
+ "calc.review.checked": "{by} tekshirdi, {date}",
+ "calc.review.changed": "{by} tekshiruvidan ({date}) keyin o'zgargan: qayta tekshiring",
+ "calc.review.name": "Tekshirgan (ism)",
+ "calc.review.mark": "Tekshirilgan deb belgilash",
+ "calc.review.mark_tip": "Joriy natija uchun shu ism va bugungi sanani yozadi.",
+ "calc.review.mark_off": "Avval muhandis ismini kiriting.",
+ "calc.review.reason": "Olib tashlash sababi",
+ "calc.review.clear": "Tekshiruv belgisini olib tashlash",
+ "calc.review.clear_tip": "Belgini olib tashlaydi; ism, sana va sabab jurnalda qoladi.",
+ "calc.review.clear_off": "Avval ismingizni va sababni kiriting.",
+ "calc.review.note": "Hisoblangan qiymatlar ishlatishdan oldin malakali muhandis tomonidan tekshirilishi kerak.",
+ "calc.review.kind.structural": "Konstruksiya tahlili",
+ "calc.review.kind.heating": "Isitish va sovutish yuklamalari",
+ "calc.review.report.checked": "Tekshirgan",
+ "calc.review.report.changed": "Tekshiruvdan keyin o'zgargan, tekshirgan"
+}

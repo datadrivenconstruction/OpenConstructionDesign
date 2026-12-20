@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "প্রকৌশলীর যাচাই",
+ "calc.review.unchecked": "যোগ্য প্রকৌশলী এখনও যাচাই করেননি",
+ "calc.review.checked": "{by} {date} তারিখে যাচাই করেছেন",
+ "calc.review.changed": "{by}-এর {date} তারিখের যাচাইয়ের পর পরিবর্তিত: আবার যাচাই করুন",
+ "calc.review.name": "যাচাইকারী (নাম)",
+ "calc.review.mark": "যাচাইকৃত হিসেবে চিহ্নিত করুন",
+ "calc.review.mark_tip": "বর্তমান ফলাফলের জন্য এই নাম ও আজকের তারিখ রেকর্ড করে।",
+ "calc.review.mark_off": "আগে প্রকৌশলীর নাম লিখুন।",
+ "calc.review.reason": "অপসারণের কারণ",
+ "calc.review.clear": "যাচাইয়ের চিহ্ন সরান",
+ "calc.review.clear_tip": "চিহ্ন সরায়; নাম, তারিখ ও কারণ লগে থাকে।",
+ "calc.review.clear_off": "আগে আপনার নাম ও একটি কারণ লিখুন।",
+ "calc.review.note": "গণনা করা মান ব্যবহারের আগে যোগ্য প্রকৌশলীকে যাচাই করতে হবে।",
+ "calc.review.kind.structural": "কাঠামোগত বিশ্লেষণ",
+ "calc.review.kind.heating": "গরম ও ঠান্ডা করার লোড",
+ "calc.review.report.checked": "যাচাইকারী",
+ "calc.review.report.changed": "যাচাইয়ের পর পরিবর্তিত, যাচাইকারী"
+}
