@@ -158,7 +158,10 @@ const MESH_CLASSES: [&str; 16] = [
 /// of the writer gives a class a target schema lacks its nearest stand-in.
 fn body_only_class(class: &str) -> bool {
     use crate::ifc::schema_graph::{attr_index, entity, is_a};
-    entity(class).is_some_and(|e| {
+    use crate::ifc::schema_spec::{attrs, IfcSchema};
+    // only classes of the attribute table: the guard can fit those to every schema
+    let fitted = matches!(attrs(class, IfcSchema::Ifc4x3.column()), Some(Some(_)));
+    fitted && entity(class).is_some_and(|e| {
         !e.r#abstract
             && is_a(class, "IfcElement")
             && !is_a(class, "IfcFeatureElement")
