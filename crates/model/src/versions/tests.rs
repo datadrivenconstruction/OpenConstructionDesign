@@ -63,7 +63,7 @@ fn wall(m: &mut Model, y: f64, level: i64, t: i64) -> i64 {
 }
 
 fn v(name: &str, at_ms: i64, bytes: u64) -> Version {
-    Version { path: PathBuf::from(name), at_ms, hash: None, bytes }
+    Version { path: PathBuf::from(name), at_ms, hash: None, bytes, note: None }
 }
 
 #[test]
@@ -214,4 +214,69 @@ fn a_read_only_folder_gives_a_reason_and_keeps_nothing() {
     let e = rec.unwrap_err().to_string();
     assert!(e.contains("is read-only"), "{e}");
     assert!(blocked(&p).is_none(), "writable again");
+}
+
+fn note(name: &str) -> Note {
+    Note { name: name.into(), author: "  A. Author ".into(), message: "issued for tender".into() }
+}
+
+#[test]
+fn a_named_snapshot_keeps_its_note_and_survives_thinning() {
+    let d = Dir::new();
+    let (mut m, p, level, t) = project(&d);
+    let named = snapshot(&p, NOW - 40 * 24 * H, &note(" Tender set "), &Keep::default()).unwrap();
+    let n = named.note.clone().unwrap();
+    assert_eq!((n.name.as_str(), n.author.as_str()), ("Tender set", "A. Author"), "trimmed");
+    // the same content again: the newest is already named, so a second copy is kept
+    let again = snapshot(&p, NOW - 40 * 24 * H + 1, &note("Again"), &Keep::default()).unwrap();
+    assert_ne!(again.path, named.path);
+    wall(&mut m, 1.0, level, t);
+    save(&m, &p);
+    let keep = Keep { max_count: 1, max_bytes: 1, ..Keep::default() };
+    record(&p, NOW, &keep).unwrap();
+    let all = list(&p).unwrap();
+    assert_eq!(all.len(), 3, "named snapshots outlive age, count and size caps: {all:?}");
+    let listed = all.iter().find(|v| v.path == named.path).unwrap();
+    assert_eq!(listed.note.as_ref().unwrap().message, "issued for tender");
+    // an automatic version of unchanged content is named instead of copied
+    let newest = all[0].clone();
+    assert!(newest.note.is_none());
+    let same = snapshot(&p, NOW + 1, &note("Wall added"), &keep).unwrap();
+    assert_eq!(same.path, newest.path);
+    assert_eq!(list(&p).unwrap().len(), 3);
+}
+
+#[test]
+fn a_note_needs_a_name_and_fits_the_caps() {
+    let d = Dir::new();
+    let (_m, p, _, _) = project(&d);
+    let e = snapshot(&p, NOW, &note("   "), &Keep::default()).unwrap_err().to_string();
+    assert!(e.contains("needs a name"), "{e}");
+    let long = note(&"x".repeat(NAME_MAX + 1));
+    assert!(snapshot(&p, NOW, &long, &Keep::default()).is_err());
+    assert!(list(&p).unwrap().is_empty(), "a refused snapshot keeps nothing");
+    let v = record(&p, NOW, &Keep::default()).unwrap().added.unwrap();
+    let r = set_note(&p, &v.path, &note("Renamed")).unwrap();
+    assert_eq!(r.note.unwrap().name, "Renamed");
+    assert_eq!(list(&p).unwrap()[0].note.as_ref().unwrap().name, "Renamed");
+    let stray = d.0.join("stray.ddc");
+    fs::copy(&p, &stray).unwrap();
+    assert!(set_note(&p, &stray, &note("x")).is_err(), "only kept versions take a note");
+}
+
+#[test]
+fn a_branch_starts_a_new_project_from_a_version() {
+    let d = Dir::new();
+    let (mut m, p, level, t) = project(&d);
+    let empty = snapshot(&p, NOW, &note("Empty"), &Keep::default()).unwrap();
+    wall(&mut m, 0.0, level, t);
+    save(&m, &p);
+    let now = file_hash(&p).unwrap();
+    let target = d.0.join("option-b.ddc");
+    branch(&p, &empty.path, &target).unwrap();
+    assert_eq!(file_hash(&target).unwrap(), empty.hash.unwrap(), "the branch holds the version");
+    assert_eq!(file_hash(&p).unwrap(), now, "the project is untouched");
+    let e = branch(&p, &empty.path, &target).unwrap_err().to_string();
+    assert!(e.contains("exists already"), "never overwritten: {e}");
+    assert!(branch(&p, &p, &d.0.join("x.ddc")).is_err(), "only kept versions branch");
 }

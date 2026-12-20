@@ -4,7 +4,8 @@
 //! `_ddc_backup/<name>.versions/<ms>-<content hash>.ddc`, beside the `.prev` of the save
 //! pipeline. A save whose content did not change keeps none. Copies are thinned: all of the last
 //! day, the newest of each day for 30 days, never more than a count and a size cap. Restore keeps
-//! the current file as a version first, so restoring that one undoes it.
+//! the current file as a version first, so restoring that one undoes it. A named snapshot
+//! carries a note (name, author, message) in a `.json` beside its copy; thinning never drops it.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -26,6 +27,54 @@ pub struct Version {
     /// Content hash (`Model::content_hash`), when it could be read.
     pub hash: Option<u64>,
     pub bytes: u64,
+    /// Name, author and message of a named snapshot; `None` for an automatic one.
+    pub note: Option<Note>,
+}
+
+/// What a named snapshot says about itself.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Note {
+    pub name: String,
+    #[serde(default)]
+    pub author: String,
+    #[serde(default)]
+    pub message: String,
+}
+
+/// Longest snapshot name, in characters.
+pub const NAME_MAX: usize = 120;
+/// Longest snapshot message, in characters.
+pub const MESSAGE_MAX: usize = 4000;
+
+impl Note {
+    /// Trimmed copy; refused when the name is empty or a field is too long.
+    pub fn checked(&self) -> Result<Note, Error> {
+        let n = Note {
+            name: self.name.trim().to_string(),
+            author: self.author.trim().to_string(),
+            message: self.message.trim().to_string(),
+        };
+        if n.name.is_empty() {
+            return Err(Error::Invalid("a snapshot needs a name".into()));
+        }
+        if n.name.chars().count() > NAME_MAX || n.author.chars().count() > NAME_MAX {
+            return Err(Error::Invalid(format!("name and author take at most {NAME_MAX} characters")));
+        }
+        if n.message.chars().count() > MESSAGE_MAX {
+            return Err(Error::Invalid(format!("the message takes at most {MESSAGE_MAX} characters")));
+        }
+        Ok(n)
+    }
+}
+
+/// The `.json` beside a kept copy that holds its note.
+pub fn note_path(version: &Path) -> PathBuf {
+    version.with_extension("json")
+}
+
+fn read_note(version: &Path) -> Option<Note> {
+    let text = fs::read_to_string(note_path(version)).ok()?;
+    serde_json::from_str::<Note>(&text).ok().filter(|n| !n.name.trim().is_empty())
 }
 
 /// What thinning keeps.
@@ -122,7 +171,8 @@ pub fn list(project: &Path) -> Result<Vec<Version>, Error> {
         };
         let Ok(m) = e.metadata() else { continue };
         if m.is_file() {
-            out.push(Version { path: e.path(), at_ms, hash, bytes: m.len() });
+            let note = read_note(&e.path());
+            out.push(Version { path: e.path(), at_ms, hash, bytes: m.len(), note });
         }
     }
     out.sort_by(|a, b| b.at_ms.cmp(&a.at_ms).then_with(|| b.path.cmp(&a.path)));
@@ -194,7 +244,7 @@ fn keep_copy(src: &Path, project: &Path, at_ms: i64, hash: Option<u64>) -> Resul
     crate::project::safe_write(&db, &path, &mut |_, _| Ok(())).map_err(|e| io_words(&dir, e))?;
     drop(db);
     let bytes = fs::metadata(&path)?.len();
-    Ok(Version { path, at_ms: at, hash, bytes })
+    Ok(Version { path, at_ms: at, hash, bytes, note: None })
 }
 
 /// A version kept at exactly `at` already (with any hash).
@@ -229,14 +279,16 @@ pub fn prune(project: &Path, now_ms: i64, keep: &Keep) -> Result<Vec<PathBuf>, E
     let gone = thin(&all, now_ms, keep);
     for p in &gone {
         let _ = fs::remove_file(p);
+        let _ = fs::remove_file(note_path(p));
     }
     Ok(gone)
 }
 
 /// The versions `keep` drops (pure): all younger than `all_ms`, then the newest per day for
-/// `daily` days; past `max_count` and `max_bytes` the oldest go. The newest always stays.
+/// `daily` days; past `max_count` and `max_bytes` the oldest go. The newest always stays, and so
+/// does every named snapshot (it counts toward neither cap).
 pub fn thin(list: &[Version], now_ms: i64, keep: &Keep) -> Vec<PathBuf> {
-    let mut v: Vec<&Version> = list.iter().collect();
+    let mut v: Vec<&Version> = list.iter().filter(|x| x.note.is_none()).collect();
     v.sort_by(|a, b| b.at_ms.cmp(&a.at_ms));
     let mut kept: Vec<&Version> = vec![];
     let mut days = std::collections::HashSet::new();
@@ -269,7 +321,7 @@ pub fn thin(list: &[Version], now_ms: i64, keep: &Keep) -> Vec<PathBuf> {
 /// content equals a kept one, so the step back is always the newest); returns that version.
 pub fn restore(project: &Path, version: &Path, now_ms: i64, keep: &Keep) -> Result<Version, Error> {
     let dir = versions_dir(project);
-    let inside = version.parent().is_some_and(|p| same_dir(p, &dir));
+    let inside = version.parent().is_some_and(|p| same_file(p, &dir));
     if !inside || !version.is_file() {
         return Err(Error::Invalid(format!(
             "{} is not a kept version of {}",
@@ -291,7 +343,72 @@ pub fn restore(project: &Path, version: &Path, now_ms: i64, keep: &Keep) -> Resu
     Ok(kept)
 }
 
-fn same_dir(a: &Path, b: &Path) -> bool {
+/// Keeps the saved `project` as a named snapshot. When the newest version holds the same content
+/// and has no name yet, it gets the note instead of a second copy.
+pub fn snapshot(project: &Path, now_ms: i64, note: &Note, keep: &Keep) -> Result<Version, Error> {
+    let note = note.checked()?;
+    if !project.is_file() {
+        return Err(Error::Invalid(format!("{} is not a saved file", project.display())));
+    }
+    file_name(project)?;
+    let hash = file_hash(project).ok();
+    let had = list(project)?;
+    let mut v = match had.into_iter().next() {
+        Some(v) if hash.is_some() && v.hash == hash && v.note.is_none() => v,
+        _ => keep_copy(project, project, now_ms, hash)?,
+    };
+    write_note(&v.path, &note)?;
+    v.note = Some(note);
+    let _ = prune(project, now_ms, keep);
+    Ok(v)
+}
+
+/// Names, renames or re-describes a kept version of `project`.
+pub fn set_note(project: &Path, version: &Path, note: &Note) -> Result<Version, Error> {
+    let note = note.checked()?;
+    let mut v = list(project)?
+        .into_iter()
+        .find(|v| same_file(&v.path, version))
+        .ok_or_else(|| not_kept(project, version))?;
+    write_note(&v.path, &note)?;
+    v.note = Some(note);
+    Ok(v)
+}
+
+fn write_note(version: &Path, note: &Note) -> Result<(), Error> {
+    let text = serde_json::to_string_pretty(note).map_err(|e| Error::Invalid(e.to_string()))?;
+    let at = note_path(version);
+    fs::write(&at, text).map_err(|e| Error::Invalid(refusal(folder(&at), &e)))
+}
+
+fn not_kept(project: &Path, version: &Path) -> Error {
+    Error::Invalid(format!(
+        "{} is not a kept version of {}",
+        version.display(),
+        project.display()
+    ))
+}
+
+/// Starts a new project at `target` from a kept version of `project`; the project and the
+/// version stay as they are. An existing `target` is refused, never overwritten.
+pub fn branch(project: &Path, version: &Path, target: &Path) -> Result<PathBuf, Error> {
+    if !list(project)?.iter().any(|v| same_file(&v.path, version)) {
+        return Err(not_kept(project, version));
+    }
+    if target.exists() {
+        return Err(Error::Invalid(format!("{} exists already; pick a new name", target.display())));
+    }
+    if same_file(target, project) {
+        return Err(Error::Invalid("a branch needs a new file name".into()));
+    }
+    let src = Connection::open_with_flags(version, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    crate::file::quick(&src).map_err(|e| Error::Invalid(format!("the version is damaged: {e}")))?;
+    crate::project::safe_write(&src, target, &mut |_, _| Ok(()))
+        .map_err(|e| io_words(folder(target), e))?;
+    Ok(target.to_path_buf())
+}
+
+fn same_file(a: &Path, b: &Path) -> bool {
     match (fs::canonicalize(a), fs::canonicalize(b)) {
         (Ok(x), Ok(y)) => x == y,
         _ => a == b,

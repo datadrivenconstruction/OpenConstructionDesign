@@ -33,12 +33,18 @@ fn project(c: &Core) -> Result<PathBuf, String> {
 
 pub fn row_json(r: &Listed) -> J {
     let tables: serde_json::Map<String, J> = r.tables.iter().map(|(t, n)| (t.clone(), json!(n))).collect();
-    json!({
+    let mut j = json!({
         "id": r.id(),
         "time": time_text(r.id()),
         "bytes": r.version.bytes,
         "tables": tables,
-    })
+    });
+    if let Some(n) = &r.version.note {
+        j["name"] = json!(n.name);
+        j["author"] = json!(n.author);
+        j["message"] = json!(n.message);
+    }
+    j
 }
 
 /// What `list_versions` lists: the rows of the Version history window, newest first.
@@ -190,6 +196,13 @@ mod tests {
         }
         assert_eq!(ai[0]["tables"]["level"].as_u64(), Some(2), "{ai:?}");
         assert_eq!(ai[1]["tables"]["level"].as_u64(), Some(1));
+        assert!(ai[0].get("name").is_none(), "an automatic version has no name");
+        let note = versions::Note { name: "Issued".into(), author: "QA".into(), message: "m".into() };
+        versions::snapshot(&p, 1_800_000_120_000, &note, &Keep::default()).unwrap();
+        let named = list_json(&p).unwrap();
+        assert_eq!(named.len(), 2, "unchanged content is named, not copied");
+        let first = (named[0]["name"].as_str(), named[0]["author"].as_str());
+        assert_eq!(first, (Some("Issued"), Some("QA")));
         // a wrong id is named with the ids there are
         let all = versions::list(&p).unwrap();
         let e = version_arg(&all, &json!({"from": 7}), "from").unwrap_err();
