@@ -165,5 +165,8 @@
  "fam.type.genset": "גנרטור",
  "fam.type.string": "מיתר",
  "fam.type.core": "ליבה",
- "fam.type.span": "מפתח"
+ "fam.type.span": "מפתח",
+ "fam.name.heat_generator": "מחולל חום",
+ "fam.name.cooling_cassette": "קסטת קירור",
+ "fam.name.water_entry": "כניסת מים"
 }

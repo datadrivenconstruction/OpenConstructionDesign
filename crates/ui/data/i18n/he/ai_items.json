@@ -11,6 +11,10 @@
  "ai.items.collapse": "הסתר אלמנטים",
  "ai.items.edit_family": "עריכה במקום",
  "ai.items.edit_family.tip": "פתח את המשפחה כדי לשנות אותה לפני ההצבה; הפריט יוצא מהחלה",
+ "ai.items.layout_again": "פריסה מחדש",
+ "ai.items.layout_cut": "קצוות המחוברים לחלק ללא מקור הזנה: {ends}",
+ "ai.items.layout_left": "התנגשויות שנותרו: {crossings}, קצוות לא מחוברים: {ends}",
+ "ai.items.layout_site": "חיבורים לרשתות החוץ: {n}",
  "ai.items.apply": {
   "one": "החל # פריט",
   "two": "החל # פריטים",

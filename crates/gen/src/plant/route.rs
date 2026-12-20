@@ -342,7 +342,7 @@ fn route_all(t: &Topo, lay: &Lay, tiers: &[f64]) -> Raw {
             for e in ol.all_ends() {
                 let (a, d) = face(&t.eqs, e);
                 // a port keeps its straight and a leg beyond it to turn in
-                others.push(Routed { a, b: a + d * (geos[oj].reach() + geos[oj].min_leg), clearance: geos[oj].clear });
+                others.push(Routed::new(a, a + d * (geos[oj].reach() + geos[oj].min_leg), geos[oj].clear));
             }
         }
         let drain = l.svc == Svc::Dr;
@@ -427,7 +427,7 @@ fn route_all(t: &Topo, lay: &Lay, tiers: &[f64]) -> Raw {
         let mut branches = vec![];
         for b in &tree.branches {
             for w in b.points.windows(2) {
-                done.push(Routed { a: w[0], b: w[1], clearance: g.clear });
+                done.push(Routed::new(w[0], w[1], g.clear));
             }
             branches.push(RBranch { end: l.ends[b.target], points: b.points.clone(), parent: b.parent, join: b.join });
         }

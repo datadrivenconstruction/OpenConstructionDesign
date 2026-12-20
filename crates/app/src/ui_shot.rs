@@ -22,7 +22,7 @@
 //!   click-demo roof|walls|mixed|wall|stair  a small house, that selected  focus NAME  the bar's value field
 //!   ui-mode ribbon|rail|minimal  the interface mode (not saved)
 //!   icon-style lines|solid|classic       the icon style of the toolbar (not saved)
-//!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty|restored|cost-warn|cost-stop|stopped|scene:NAME  a scripted conversation in the AI panel (no network; NAME from ai/ui/demo_buildings.json)
+//!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty|restored|cost-warn|cost-stop|stopped|scene:NAME  a scripted conversation in the AI panel (no network; NAME from ai/ui/demo_buildings.json or demo_frames.json, NAME+services with its building services)
 //!   ai-state after-clean|after-error|after-remarks|meter|details|cost-settings|cost-edit|settings-simple|settings-local|settings-advanced  a state of the finished demo turn (after `ai-apply` for after-*)
 //!   task-demo open|export  a long task in progress: the loading window of an IFC open, or the export card
 //!   ai-ask just_do|balanced|ask_more[:pin]  the AI ask level (`:pin` keeps it for the project)
@@ -66,6 +66,7 @@
 //!   box X1,Y1 X2,Y2   drag a selection box on the plan, model metres
 //!   `shift+`, `ctrl+`, `alt+` before the first argument of at, tap, drag, box, scroll hold the key
 //!   key delete        any egui key name in any case: delete, F5, arrowleft, a
+//!   hide-cats A B    these categories hidden in 3D (window door other ...); none: all shown
 //!   sky PRESET|off    daylight of the realistic 3D style: morning, noon, evening, overcast
 //!   scene NAME        an acceptance scene (`shot_scenes`: tower, complib, all3d...) built in the editor
 //!   seq DIR           numbered frames f00000.png... go to DIR (ai-wait, shots, drag ... 1)
@@ -91,6 +92,7 @@ const ACTIONS: &[&str] = &[
     "cam",
     "sky",
     "render",
+    "hide-cats",
     "error",
     "scroll",
     "drag",
@@ -652,6 +654,10 @@ pub fn run(
                 let at = |a: &str| point3(&Step { arg: a.trim().to_string(), ..s.clone() }, app.ed.elevation);
                 let (eye, tgt) = (at(e)?, at(t)?);
                 look(&mut app.view.camera, eye, tgt);
+            }
+            "hide-cats" => {
+                let cats: std::collections::BTreeSet<String> = s.arg.split_whitespace().map(String::from).collect();
+                app.view.nav.temp = (!cats.is_empty()).then_some(crate::view3d::TempCats::Hide(cats));
             }
             "sky" => {
                 app.view.sky = match s.arg.as_str() {

@@ -197,22 +197,26 @@ impl Convex {
 /// Obstacle or network run body: signed convex pieces.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Body {
-    pub pieces: Vec<(Convex, f64)>,
+    pieces: Vec<(Convex, f64)>,
+    /// The box of each piece.
+    boxes: Vec<Aabb>,
     pub aabb: Aabb,
 }
 
 impl Body {
     pub fn new(pieces: Vec<(Convex, f64)>) -> Body {
+        let boxes: Vec<Aabb> = pieces.iter().map(|p| p.0.aabb()).collect();
         let aabb = pieces
             .iter()
-            .filter(|p| p.1 > 0.0)
-            .map(|p| p.0.aabb())
+            .zip(&boxes)
+            .filter(|(p, _)| p.1 > 0.0)
+            .map(|(_, b)| *b)
             .reduce(|a, b| a.union(&b))
             .unwrap_or(Aabb {
                 min: v3(0.0, 0.0, 0.0),
                 max: v3(0.0, 0.0, 0.0),
             });
-        Body { pieces, aabb }
+        Body { pieces, boxes, aabb }
     }
     pub fn solid(c: Convex) -> Body {
         Body::new(vec![(c, 1.0)])
@@ -229,43 +233,31 @@ impl Body {
         }
         Body::new(pieces)
     }
+    /// Pairs of pieces whose boxes meet, in order.
+    fn near<'a>(&'a self, o: &'a Body) -> impl Iterator<Item = (&'a (Convex, f64), &'a (Convex, f64))> {
+        self.pieces.iter().zip(&self.boxes).flat_map(move |(a, ba)| {
+            o.pieces.iter().zip(&o.boxes).filter(move |(_, bb)| ba.overlaps(bb)).map(move |(b, _)| (a, b))
+        })
+    }
     pub fn intersection_volume(&self, o: &Body) -> f64 {
         if !self.aabb.overlaps(&o.aabb) {
             return 0.0;
         }
-        let mut v = 0.0;
-        for (a, sa) in &self.pieces {
-            let ba = a.aabb();
-            for (b, sb) in &o.pieces {
-                if ba.overlaps(&b.aabb()) {
-                    v += sa * sb * a.intersection_volume(b);
-                }
-            }
-        }
-        v.max(0.0)
+        self.near(o).map(|((a, sa), (b, sb))| sa * sb * a.intersection_volume(b)).sum::<f64>().max(0.0)
     }
-}
-
-impl Body {
     /// Intersection volume and bounding box (over + bodies); the box is `None` if there is no volume.
     pub fn intersection_bounds(&self, o: &Body) -> (f64, Option<Aabb>) {
         if !self.aabb.overlaps(&o.aabb) {
             return (0.0, None);
         }
         let (mut v, mut bounds): (f64, Option<Aabb>) = (0.0, None);
-        for (a, sa) in &self.pieces {
-            let ba = a.aabb();
-            for (b, sb) in &o.pieces {
-                if !ba.overlaps(&b.aabb()) {
-                    continue;
-                }
-                if let Some(c) = a.intersection(b) {
-                    let cv = c.volume();
-                    v += sa * sb * cv;
-                    if *sa > 0.0 && *sb > 0.0 && cv > 1e-12 {
-                        let cb = c.aabb();
-                        bounds = Some(bounds.map_or(cb, |x| x.union(&cb)));
-                    }
+        for ((a, sa), (b, sb)) in self.near(o) {
+            if let Some(c) = a.intersection(b) {
+                let cv = c.volume();
+                v += sa * sb * cv;
+                if *sa > 0.0 && *sb > 0.0 && cv > 1e-12 {
+                    let cb = c.aabb();
+                    bounds = Some(bounds.map_or(cb, |x| x.union(&cb)));
                 }
             }
         }

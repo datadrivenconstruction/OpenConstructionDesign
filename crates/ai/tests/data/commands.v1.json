@@ -27959,6 +27959,113 @@
     },
     {
       "destructive": false,
+      "id": "layout_services",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "plant_room": {
+            "description": "Room of the plant, number or name; default a technical or store room",
+            "type": "string"
+          },
+          "shaft": {
+            "description": "shaft:4 for the risers; default a place free on every storey",
+            "type": "string"
+          },
+          "systems": {
+            "description": "Default: what the building needs (sprinklers only in large or tall ones)",
+            "items": {
+              "enum": [
+                "drainage",
+                "ventilation",
+                "sprinklers",
+                "heating",
+                "cooling",
+                "water",
+                "power"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: services of the whole building in one call: terminals by room use and load, plant, risers through all storeys, every system routed and sized from its plant. Use it first when asked for services, ventilation, heating, cooling, plumbing, electrics or sprinklers of a building. Replies per system what is connected, assumptions and what is left; pass on that sizing is preliminary.",
+      "surface": "all",
+      "text": "api.cmd.layout_services",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "power_devices",
       "input": {
         "additionalProperties": false,

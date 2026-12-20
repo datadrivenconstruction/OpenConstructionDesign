@@ -347,6 +347,8 @@ pub enum Action {
         field: crate::ai::value_edit::Field,
         value: crate::ai::value_edit::Value,
     },
+    /// Compute an out-of-date building services layout of the draft again.
+    LayAgain(u32),
     Zoom(Vec<ElKey>),
     /// The selection chip was clicked: bring the selected elements into view.
     FrameSelection,
@@ -2003,6 +2005,11 @@ impl PanelUi {
             Action::SetValue { item, field, value } => with_session(|s| {
                 if let Some(u) = s.as_mut() {
                     u.set_value(item, field, value);
+                }
+            }),
+            Action::LayAgain(id) => with_session(|s| {
+                if let Some(u) = s.as_mut() {
+                    u.lay_again(id);
                 }
             }),
             Action::Zoom(keys) => {

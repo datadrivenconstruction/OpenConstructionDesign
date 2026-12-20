@@ -10,6 +10,10 @@
  "ai.items.collapse": "ซ่อนองค์ประกอบ",
  "ai.items.edit_family": "แก้ไขในที่",
  "ai.items.edit_family.tip": "เปิดแฟมิลีนี้เพื่อแก้ไขก่อนวาง รายการจะออกจากการนำไปใช้",
+ "ai.items.layout_again": "วางผังใหม่",
+ "ai.items.layout_cut": "ปลายที่ต่อกับส่วนที่ไม่มีแหล่งจ่าย: {ends}",
+ "ai.items.layout_left": "จุดชนที่เหลือ: {crossings}, ปลายที่ยังไม่ได้ต่อ: {ends}",
+ "ai.items.layout_site": "จุดเชื่อมต่อกับเครือข่ายภายนอก: {n}",
  "ai.items.apply": {
   "one": "นำ # รายการไปใช้",
   "other": "นำ # รายการไปใช้"

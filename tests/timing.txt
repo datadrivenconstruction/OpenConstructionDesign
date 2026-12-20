@@ -12,3 +12,7 @@ ddc-render headless::tests::frame_with_timeline_costs_at_most_a_tenth_more
 # ddc open --export stl of 1000 tool-made walls (process start and load included).
 ddc-io a_thousand_walls_export_as_mesh_in_linear_time
 ddc-cli a_thousand_tool_made_walls_export_to_stl_within_the_budget
+
+# 2026-12-19: wall clock of the building services layout (3, 12, 20 s); runner speed varies up to
+# 1.8 times with unchanged code, and the correctness of each layout is asserted by its own test.
+ddc-app e2e_ai_services::layouts_of_a_house_a_school_and_an_office_keep_their_time

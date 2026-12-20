@@ -97,5 +97,6 @@
  "api.cmd.list_boundary_links": "عرض حواف الحدود والجدران التي تتبعها",
  "api.cmd.render_sheet": "صورة خارج الشاشة لورقة رسم",
  "api.cmd.check_layout": "فراغ الأبواب وإمكانية الوصول وعرض الغرف",
- "api.cmd.plan_rooms": "مخططات طوابق من قائمة غرف مع أرقامها"
+ "api.cmd.plan_rooms": "مخططات طوابق من قائمة غرف مع أرقامها",
+ "api.cmd.layout_services": "تخطيط خدمات المبنى بالكامل"
 }

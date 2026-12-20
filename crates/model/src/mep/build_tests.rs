@@ -187,6 +187,25 @@ fn appended_builds_keep_their_standing_runs() {
 }
 
 /// The write of an importer itself is not refused: whether the place stays is for its merge.
+/// Storeys of one new system planned together are written at once.
+#[test]
+fn appended_builds_share_a_system_they_both_make() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let part = |name: &str, y: f64| MepBuild {
+        systems: vec![(name.into(), SystemKind::SupplyAir)],
+        runs: vec![(SysRef::New(0), round(l, 0.2, &[(0.0, y, 2.5), (5.0, y, 2.5)]))],
+        ..MepBuild::default()
+    };
+    let mut b = part("Supply", 0.0);
+    b.append(part("Kitchen", 2.0));
+    b.append(part("Supply", 4.0));
+    let built = m.mep_build(&b).unwrap();
+    assert_eq!((built.systems.len(), built.runs.len()), (2, 3));
+    let of = |i: usize| m.mep_run(built.runs[i]).unwrap().system;
+    assert_eq!((of(0), of(1)), (of(2), built.systems[1]));
+}
+
 #[test]
 fn an_import_rewrites_a_pinned_run() {
     let (mut m, _, ids) = two_ducts();
@@ -194,4 +213,94 @@ fn an_import_rewrites_a_pinned_run() {
     let mut s = m.mep_run(ids[0]).unwrap();
     s.points = vec![(0.0, 1.0, 2.5), (5.0, 1.0, 2.5)];
     super::replace_mep_run(&m.db, ids[0], &s).unwrap();
+}
+
+/// A rectangular duct that rises and turns lies flat in plan and in section; turned by a right
+/// angle it stands on its edge.
+#[test]
+fn a_duct_that_rises_and_turns_lies_flat_in_plan_and_section() {
+    for (roll, wide, high) in [(0.0, 0.6, 0.25), (std::f64::consts::FRAC_PI_2, 0.25, 0.6)] {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let sys = m.add_mep_system("Supply", SystemKind::SupplyAir).unwrap();
+        let rect = Section::new(Domain::Duct, Shape::Rect { w: 0.6, h: 0.25 });
+        let mut s = RunSpec::new(sys, l, rect, vec![(0.0, 0.0, 0.0), (0.0, 0.0, 2.0), (4.0, 0.0, 2.0), (4.0, 4.0, 2.0)]);
+        assert_eq!(s.roll, Some(0.0), "a new run lies flat");
+        s.roll = Some(roll);
+        m.add_mep_run(&s).unwrap();
+        let span = |v: &[f64]| v.iter().copied().fold(f64::MIN, f64::max) - v.iter().copied().fold(f64::MAX, f64::min);
+        for (n, c) in [((1.0, 0.0, 0.0), 2.0), ((0.0, 1.0, 0.0), 2.0)] {
+            let cut = m.mep_section(n, c).unwrap();
+            let of = |f: &dyn Fn(&P3) -> f64| span(&cut[0].1.iter().map(f).collect::<Vec<_>>());
+            assert!((of(&|q| q.2) - high).abs() < 1e-9, "{n:?}: {cut:?}");
+            assert!((of(&|q| if n.0 > 0.0 { q.1 } else { q.0 }) - wide).abs() < 1e-9, "{n:?}: {cut:?}");
+        }
+        // the two sides of the leg along x, as the plan draws them
+        let sides: Vec<f64> = m
+            .mep_plan_lines(l)
+            .unwrap()
+            .iter()
+            .filter_map(|p| match p {
+                crate::views::ViewPrim::Edge { class: crate::views::LineClass::Projection, a, b, .. }
+                    if (a.1 - b.1).abs() < 1e-9 && (a.0 - b.0).abs() > 1.0 => Some(a.1),
+                _ => None,
+            })
+            .collect();
+        assert!((span(&sides) - wide).abs() < 1e-9, "{sides:?}");
+    }
+}
+
+/// Size of the cut at height `z`, (along x, along y), of every duct it meets.
+fn cut_at(m: &Model, z: f64) -> Vec<(f64, f64)> {
+    let span = |v: Vec<f64>| v.iter().copied().fold(f64::MIN, f64::max) - v.iter().copied().fold(f64::MAX, f64::min);
+    let cut = m.mep_section((0.0, 0.0, 1.0), z).unwrap();
+    cut.iter().map(|c| (span(c.1.iter().map(|q| q.0).collect()), span(c.1.iter().map(|q| q.1).collect()))).collect()
+}
+
+/// A 600x250 duct that rises and leaves along x keeps its section up the whole riser: below a
+/// tee, below a cut and after a turn or a mirror in plan.
+#[test]
+fn a_riser_keeps_its_section_through_a_tee_a_cut_and_a_move() {
+    let near = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01;
+    let rect = Section::new(Domain::Duct, Shape::Rect { w: 0.6, h: 0.25 });
+    let build = |roll: f64| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let sys = m.add_mep_system("Supply", SystemKind::SupplyAir).unwrap();
+        let mut s = RunSpec::new(sys, l, rect, vec![(0.0, 0.0, 0.0), (0.0, 0.0, 6.0), (5.0, 0.0, 6.0)]);
+        s.roll = Some(roll);
+        let id = m.add_mep_run(&s).unwrap();
+        (m, l, sys, id)
+    };
+    let (mut m, l, sys, _) = build(0.0);
+    m.add_mep_run(&RunSpec::new(sys, l, rect, vec![(0.0, 0.0, 2.5), (0.0, 4.0, 2.5)])).unwrap();
+    for z in [0.5, 4.5] {
+        let c = cut_at(&m, z);
+        assert!(c.len() == 1 && near(c[0], (0.25, 0.6)), "tee, z {z}: {c:?}");
+    }
+    let (mut m, _, _, id) = build(0.0);
+    let up = m.mep_insert_transition(id, 2.5, NewSize::Shape(Shape::Rect { w: 0.5, h: 0.25 })).unwrap();
+    assert!(m.mep_run(id).unwrap().roll != Some(0.0) && m.mep_run(up).unwrap().roll == Some(0.0));
+    let c = (cut_at(&m, 0.5), cut_at(&m, 4.5));
+    assert!(near(c.0[0], (0.25, 0.6)) && near(c.1[0], (0.25, 0.5)), "cut: {c:?}");
+
+    let (mut m, _, _, id) = build(0.5);
+    let was = cut_at(&m, 0.5)[0];
+    let t = [crate::Target::MepRun(id)];
+    m.mirror_elements(&t, (10.0, 0.0), (10.0, 1.0), false).unwrap();
+    assert_eq!(m.mep_run(id).unwrap().roll, Some(-0.5), "a mirror turns the other way");
+    assert!(near(cut_at(&m, 0.5)[0], was));
+    m.rotate_elements(&t, (0.0, 0.0), std::f64::consts::FRAC_PI_2, false).unwrap();
+    assert_eq!(m.mep_run(id).unwrap().roll, Some(-0.5), "a turn in plan takes the section along");
+    assert!(near(cut_at(&m, 0.5)[0], (was.1, was.0)));
+    m.undo().unwrap();
+    m.undo().unwrap();
+    assert_eq!(m.mep_run(id).unwrap().roll, Some(0.5));
+
+    // a riser alone has no level leg to lie flat by: its own roll follows the turn
+    let (mut m, l, sys, _) = build(0.0);
+    let alone = m.add_mep_run(&RunSpec::new(sys, l, rect, vec![(20.0, 0.0, 0.0), (20.0, 0.0, 3.0)])).unwrap();
+    m.rotate_elements(&[crate::Target::MepRun(alone)], (20.0, 0.0), std::f64::consts::FRAC_PI_2, false).unwrap();
+    let c = cut_at(&m, 1.0);
+    assert!(c.len() == 2 && c.iter().all(|c| near(*c, (0.25, 0.6))), "{c:?}");
 }
