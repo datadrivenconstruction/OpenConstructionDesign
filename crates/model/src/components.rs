@@ -2099,8 +2099,8 @@ fn part_cuts(b: &Built, p: &Placement, z: f64, id: i64) -> Vec<ViewPrim> {
         let w = p.apply((l.x, l.y, l.z));
         (w.0, w.1)
     };
-    // chord error of the drawn outline: well under a pen width at 1:1
-    const CHORD: f64 = 2e-4;
+    // chord error of the drawn outline (0.02 mm): a 50 mm bore loses under 0.1 % of its area
+    const CHORD: f64 = 2e-5;
     let mut out = vec![];
     for (i, part) in b.parts.iter().enumerate() {
         if part.void || !part.visible {
