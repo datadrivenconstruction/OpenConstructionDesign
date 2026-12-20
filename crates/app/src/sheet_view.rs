@@ -3070,6 +3070,11 @@ pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
     if what == "cloud" || what == "cloud_draw" {
         demo_cloud(&mut app.ed, a, what == "cloud_draw")?;
     }
+    if what == "markups" || what == "markups_draw" {
+        let ru = app.sh.cat.lang == Lang::Ru;
+        let first = redline::demo(&mut app.ed, ru, a, what == "markups_draw")?;
+        crate::issues_ui::show_markups(first);
+    }
     match what {
         "props" => {
             let d = app.ed.model.sheet(a).map_err(|e| e.to_string())?;

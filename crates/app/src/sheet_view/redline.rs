@@ -181,6 +181,34 @@ fn paint(painter: &egui::Painter, to_s: &dyn Fn([f64; 2]) -> Pos2, m: &Markup, w
     painter.text(to_s([anchor[0], anchor[1]]), align, label, egui::FontId::proportional(h.clamp(6.0, 96.0)), col);
 }
 
+/// One markup of every kind spread over the sheet, as a user draws them; with `drawing` an
+/// arrow is left half drawn. Gives the issue of the first.
+pub(super) fn demo(ed: &mut Editor, ru: bool, sheet: i64, drawing: bool) -> Result<Option<i64>, String> {
+    let (w, h) = ddc_io::sheets::sheet_size(&ed.model, sheet).map_err(|e| e.0)?;
+    let at = |fx: f64, fy: f64| [w * fx, h * fy];
+    let word = |k: MarkupKind| msg(ru, &format!("issues.mark.kind.{}", k.word()), &[]);
+    let drafts = [
+        (MarkupKind::Cloud, vec![at(0.30, 0.35), at(0.55, 0.65)], String::new()),
+        (MarkupKind::Arrow, vec![at(0.62, 0.80), at(0.52, 0.62)], word(MarkupKind::Arrow)),
+        (MarkupKind::Text, vec![at(0.66, 0.82)], word(MarkupKind::Text)),
+        (MarkupKind::Freehand, vec![at(0.12, 0.20), at(0.16, 0.26), at(0.22, 0.22), at(0.27, 0.28)], String::new()),
+        (MarkupKind::DimCheck, vec![at(0.30, 0.25), at(0.55, 0.25)], String::new()),
+        (MarkupKind::Stamp, vec![at(0.80, 0.18)], word(MarkupKind::Stamp)),
+    ];
+    let mut first = None;
+    for (kind, pts, text) in drafts {
+        let d = Draft { kind, pts, text, issue: first };
+        finish(ed, ru, sheet, &d)?;
+        if first.is_none() {
+            first = ed.model.markup_find(&MarkupQuery::default()).map_err(|e| e.to_string())?.first().map(|r| r.issue);
+        }
+    }
+    if drawing {
+        with(|s| s.redline = Some(Draft { kind: MarkupKind::Arrow, pts: vec![at(0.75, 0.55)], text: String::new(), issue: first }));
+    }
+    Ok(first)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

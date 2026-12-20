@@ -1,0 +1,12 @@
+size 1366x900
+scale 1
+sheet-demo markups
+wait 2
+frames 8
+shot sheet.png
+reset
+sheet-demo markups_draw
+wait 2
+point 900 420
+frames 8
+shot draw.png
