@@ -53,6 +53,7 @@ pub mod station_tool;
 pub mod tool_progress;
 pub mod critic_hook;
 pub mod design_check;
+pub mod sanity;
 pub mod house_check;
 mod geo_args;
 pub mod geo_shape;
