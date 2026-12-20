@@ -151,5 +151,5 @@
  "ai.tool.edit_phases": "Editing phases",
  "ai.tool.self_check": "Checking pictures of the result",
  "ai.tool.generate_variants": "Building layout variants",
- "ai.tool.apply_variant": "Drafting a layout variant"
+ "ai.tool.use_variant": "Drafting a layout variant"
 }

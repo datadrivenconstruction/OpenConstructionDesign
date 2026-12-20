@@ -151,5 +151,5 @@
  "ai.tool.edit_phases": "フェーズを編集中",
  "ai.tool.self_check": "結果の画像を確認中",
  "ai.tool.generate_variants": "レイアウト案を作成中",
- "ai.tool.apply_variant": "レイアウト案を下書き中"
+ "ai.tool.use_variant": "レイアウト案を下書き中"
 }

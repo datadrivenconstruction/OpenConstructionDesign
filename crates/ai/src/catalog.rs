@@ -2634,7 +2634,7 @@ fn generate_variants() -> Schema {
     obj(vec![layout_n(), layout_overlap(), gen_project()])
 }
 
-fn apply_variant() -> Schema {
+fn use_variant() -> Schema {
     obj(vec![
         ("title", opt(title())),
         ("why", why()),
@@ -3310,7 +3310,7 @@ static CATALOG: &[ToolSpec] = &[
     read("conflicts", "Why a project or a change cannot build: the smallest conflicting set of rules, rows and locks, and in-range relaxations as set_rule patches.", conflicts),
     read("compare_variants", "Up to four deliberately different variants: rules, penalty per tier, differences from the best and why each ranks lower. Changes nothing.", compare_variants).at_version(2),
     read("generate_variants", "Distinct gated building layouts by strategy with comparable metrics, the best per metric and swappable storeys. Changes nothing.", generate_variants),
-    propose("apply_variant", "Plan: rebuild the project as one generate_variants layout.", apply_variant).with_effect(Effect::Overwrites),
+    propose("use_variant", "Plan: rebuild the project as one generate_variants layout.", use_variant).with_effect(Effect::Overwrites),
     propose("regenerate", "Plan: rebuild a project around its locks from a spec patch or a compare_variants variant; lists what a lock refused.", regenerate).with_effect(Effect::Overwrites).at_version(2),
     propose("generate_options", "Draft up to eight design options of one generator, varying parameters by grid, Latin hypercube or random sampling. Each option is stored as a draft recipe on its own copy; nothing reaches the model until the person applies one. Refused with the reason when free disk or memory is low.", generate_options),
     propose("discard_option", "Drop a draft design option: its recipe stays marked rejected and its copy is moved to an archive folder, never deleted. Refused for an option the person already accepted.", discard_option).with_effect(Effect::Overwrites),
@@ -3917,8 +3917,8 @@ mod tests {
             "set_rule",
             "lock",
             "unlock",
+            "use_variant",
             "regenerate",
-            "apply_variant",
             "discard_option",
             "apply_fix",
             "define_rule",
@@ -4163,7 +4163,7 @@ mod tests {
         "lock",
         "unlock",
         "regenerate",
-        "apply_variant",
+        "use_variant",
         "generate_options",
         "discard_option",
         "apply_fix",

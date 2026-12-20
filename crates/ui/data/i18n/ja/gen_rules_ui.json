@@ -1,5 +1,4 @@
 {
- "api.cmd.apply_variant": "生成したレイアウトの一つでプロジェクトを下書きする",
  "api.cmd.compare_variants": "プロジェクトの異なる案を作成して比較",
  "api.cmd.conflicts": "ブリーフの矛盾と、それを解決する規則の修正を見つける",
  "api.cmd.explain": "要素または評価の根拠となる規則を説明",
@@ -11,6 +10,7 @@
  "api.cmd.regenerate": "固定を考慮してプロジェクトを再生成",
  "api.cmd.set_rule": "規則の値、重み、レベルをその範囲内で設定",
  "api.cmd.unlock": "生成されたプロジェクトの固定を解除",
+ "api.cmd.use_variant": "生成したレイアウトの一つでプロジェクトを下書きする",
  "cmd.gen.rules": "生成規則",
  "cmd.gen.rules.desc": "生成されたプロジェクトの規則: 値、重み、固定、矛盾、案。変更はまずプレビューされ、その後一度に適用されます。",
  "cmd.gen.rules.short": "規則",

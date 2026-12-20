@@ -26,7 +26,7 @@ fn a_layout_variant_is_compared_and_applied_as_one_draft() {
     let calls: Vec<Script> = vec![
         tool("generate_project", json!({"spec": {"typology": "office", "floors": 2}})),
         tool("generate_variants", json!({"n": 3, "max_overlap": 80})),
-        tool("apply_variant", json!({"variant": 2, "n": 3, "max_overlap": 80})),
+        tool("use_variant", json!({"variant": 2, "n": 3, "max_overlap": 80})),
     ];
     let (mut s, provider) = run(&mut ed, calls);
     let r = tool_results(&provider);

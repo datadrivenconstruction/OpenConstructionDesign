@@ -1,5 +1,4 @@
 {
- "api.cmd.apply_variant": "Preparar el proyecto como una de las distribuciones generadas",
  "api.cmd.compare_variants": "Crear y comparar variantes distintas de un proyecto",
  "api.cmd.conflicts": "Encontrar el conflicto del encargo y las correcciones de reglas que lo resuelven",
  "api.cmd.explain": "Explicar un elemento o la puntuación según las reglas que hay detrás",
@@ -11,6 +10,7 @@
  "api.cmd.regenerate": "Regenerar un proyecto respetando sus fijaciones",
  "api.cmd.set_rule": "Establecer valores, pesos o niveles de reglas dentro de sus rangos",
  "api.cmd.unlock": "Liberar las fijaciones de un proyecto generado",
+ "api.cmd.use_variant": "Preparar el proyecto como una de las distribuciones generadas",
  "cmd.gen.rules": "Reglas de generación",
  "cmd.gen.rules.desc": "Reglas del proyecto generado: valores, pesos, fijaciones, conflictos y variantes. Los cambios se muestran primero y luego se aplican en un solo paso.",
  "cmd.gen.rules.short": "Reglas",

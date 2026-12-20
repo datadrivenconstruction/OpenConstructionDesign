@@ -151,5 +151,5 @@
  "ai.tool.edit_phases": "Bearbeite Phasen",
  "ai.tool.self_check": "Prüfe Bilder des Ergebnisses",
  "ai.tool.generate_variants": "Erzeuge Grundrissvarianten",
- "ai.tool.apply_variant": "Entwerfe eine Grundrissvariante"
+ "ai.tool.use_variant": "Entwerfe eine Grundrissvariante"
 }

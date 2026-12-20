@@ -27,7 +27,7 @@ pub const HANDLERS: [(&str, Handler); 12] = [
     ("compare_variants", compare_variants),
     ("regenerate", regenerate),
     ("generate_variants", generate_variants),
-    ("apply_variant", apply_variant),
+    ("use_variant", use_variant),
     ("plan_semantics", super::gen_import::plan_semantics),
 ];
 
@@ -338,7 +338,7 @@ fn generate_variants(c: &mut Core, a: &J, _: &CallCx<'_>) -> Result<Done, String
     let mut cmp = lv::compare(&v);
     cmp["swappable"] = J::Array(swappable(&v));
     let why = "layouts by strategy, each passing the gates, no two plans overlapping past max_overlap; best \
-               names the variant with the best value per metric; nothing changed: apply_variant with the same \
+               names the variant with the best value per metric; nothing changed: use_variant with the same \
                n and max_overlap drafts one";
     reply(c, why, |o| {
         o.put("project", &json!(cur.pid));
@@ -346,7 +346,7 @@ fn generate_variants(c: &mut Core, a: &J, _: &CallCx<'_>) -> Result<Done, String
     })
 }
 
-fn apply_variant(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+fn use_variant(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let cur = of(c, a)?;
     let k = a["variant"].as_u64().ok_or("give variant (from generate_variants)")? as usize;
     let v = layouts(a, &cur)?;

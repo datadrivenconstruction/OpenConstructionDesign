@@ -101,7 +101,7 @@ pub struct Layouts {
     pub swaps: Vec<J>,
 }
 
-/// Variants the layouts tab builds; `apply_variant` gets the same count.
+/// Variants the layouts tab builds; `use_variant` gets the same count.
 pub const LAYOUT_N: usize = 3;
 
 /// Metric rows of the layout table, in order.
@@ -701,13 +701,20 @@ fn layouts_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
         Some(Ok(v)) => v.clone(),
     };
     let floors = lays.cards.iter().map(|c| c.storeys.len()).max().unwrap_or(1);
-    ui.horizontal(|ui| {
-        ui.label(cat.t("gen.layouts.storey"));
-        let mut k = w.lay_storey.min(floors - 1) as u32;
-        ui.add(egui::DragValue::new(&mut k).range(0..=(floors - 1) as u32));
-        w.lay_storey = k as usize;
-    });
     let nf = NumberFormat::for_lang(cat.lang);
+    let th = ddc_ui::theme::of(ui.ctx());
+    ui.horizontal(|ui| {
+        let label = cat.t("gen.layouts.storey");
+        let lid = ui.label(label.as_str()).id;
+        let mut k = w.lay_storey.min(floors - 1) as f64;
+        widgets::NumberField::new("gen_rules.lay_storey", &mut k, nf)
+            .labelled_by(lid, &label)
+            .decimals(0)
+            .step(1.0)
+            .range(0.0, (floors - 1) as f64)
+            .show(ui, &th);
+        w.lay_storey = k.round().clamp(0.0, (floors - 1) as f64) as usize;
+    });
     let mut pick = None;
     ui.columns(lays.cards.len(), |cols| {
         for (i, (ui, v)) in cols.iter_mut().zip(&lays.cards).enumerate() {
@@ -724,7 +731,6 @@ fn layouts_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
         }
     });
     ui.add_space(space::SM);
-    let th = ddc_ui::theme::of(ui.ctx());
     egui::Grid::new("gen_rules.lay_table").striped(true).show(ui, |ui| {
         ui.label("");
         for i in 0..lays.cards.len() {
@@ -763,7 +769,7 @@ fn layouts_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
         }
     }
     if let Some(i) = pick {
-        w.queue.push(("apply_variant".into(), json!({"variant": i + 1, "n": LAYOUT_N, "project": cur.pid, "why": "Rules window"})));
+        w.queue.push(("use_variant".into(), json!({"variant": i + 1, "n": LAYOUT_N, "project": cur.pid, "why": "Rules window"})));
     }
 }
 
@@ -1057,7 +1063,7 @@ mod tests {
             }
         }
         assert_ne!(format!("{:?}", l.cards[0].storeys[0].rooms), format!("{:?}", l.cards[1].storeys[0].rooms));
-        let spec = ddc_ai::catalog::find("apply_variant").unwrap();
+        let spec = ddc_ai::catalog::find("use_variant").unwrap();
         let args = json!({"variant": 2, "n": LAYOUT_N, "project": "P1", "why": "Rules window"});
         assert_eq!(ddc_ai::catalog::validate(spec, &args), Ok(()));
     }

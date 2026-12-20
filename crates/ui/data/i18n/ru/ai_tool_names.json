@@ -151,5 +151,5 @@
  "ai.tool.edit_phases": "Правлю стадии",
  "ai.tool.self_check": "Проверяю изображения результата",
  "ai.tool.generate_variants": "Строю варианты планировки",
- "ai.tool.apply_variant": "Готовлю вариант планировки"
+ "ai.tool.use_variant": "Готовлю вариант планировки"
 }

@@ -1,5 +1,4 @@
 {
- "api.cmd.apply_variant": "Das Projekt als einen der erzeugten Grundrisse entwerfen",
  "api.cmd.compare_variants": "Verschiedene Varianten eines Projekts erstellen und vergleichen",
  "api.cmd.conflicts": "Konflikt zwischen Vorgabe und den Regelkorrekturen finden, die ihn lösen",
  "api.cmd.explain": "Ein Element oder die Bewertung anhand der dahinterstehenden Regeln erklären",
@@ -11,6 +10,7 @@
  "api.cmd.regenerate": "Projekt unter Berücksichtigung der Sperren neu erzeugen",
  "api.cmd.set_rule": "Werte, Gewichte oder Stufen der Regeln innerhalb ihrer Bereiche setzen",
  "api.cmd.unlock": "Sperren eines erzeugten Projekts aufheben",
+ "api.cmd.use_variant": "Das Projekt als einen der erzeugten Grundrisse entwerfen",
  "cmd.gen.rules": "Erzeugungsregeln",
  "cmd.gen.rules.desc": "Regeln des erzeugten Projekts: Werte, Gewichte, Sperren, Konflikte und Varianten. Änderungen werden zuerst angezeigt und dann in einem Schritt übernommen.",
  "cmd.gen.rules.short": "Regeln",

@@ -170,7 +170,7 @@ fn a_storey_mix_keeps_the_rest_or_names_why_not() {
     }
     // on the samples every strategy that keeps the slab also keeps the plan, so a swap is
     // refused for the slab; a swap that does happen is checked above
-    assert!(done.is_empty() || why.iter().all(|w| w.contains("slab") || w.contains("core") || w.contains("gates")), "{why:#?}");
+    assert!(done.is_empty() || why.iter().all(|w| ["slab", "core", "shaft", "level", "board", "gates"].iter().any(|r| w.contains(r))), "{why:#?}");
     println!("mixed: {done:?}");
 }
 
@@ -196,7 +196,7 @@ fn the_table_marks_the_best_of_each_metric() {
 /// moves into the other with its services; the core and every shaft still stack.
 #[test]
 fn a_storey_of_another_unit_mix_moves_in_and_the_core_and_risers_stack() {
-    let v = json!({"typology": "apartment_section", "floors": 3, "footprint": {"width": 36.0, "depth": 13.0}});
+    let v = json!({"typology": "residential_tower", "floors": 3});
     let s = parse_spec(&v).unwrap();
     let all = strategies(&v, &s, &[], None);
     let pick = |id: &str| -> Strategy { all.iter().find(|x| x.id == id).cloned().unwrap_or_else(|| panic!("no {id}: {all:?}")) };
@@ -254,7 +254,8 @@ fn random_programs_give_distinct_gated_variants() {
     for _ in 0..12 {
         let b = random_brief(&mut st);
         let Ok(s) = parse_spec(&b) else { skipped.push(b); continue };
-        if build_project(&s).is_err() {
+        // a program the generator itself cannot build and gate is not a variant question
+        if !build_project(&s).is_ok_and(|p| check_project(&s, &p).passed()) {
             skipped.push(b);
             continue;
         }

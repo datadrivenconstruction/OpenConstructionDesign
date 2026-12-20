@@ -151,5 +151,5 @@
  "ai.tool.edit_phases": "تعديل المراحل",
  "ai.tool.self_check": "فحص صور النتيجة",
  "ai.tool.generate_variants": "إنشاء بدائل المخطط",
- "ai.tool.apply_variant": "إعداد بديل مخطط"
+ "ai.tool.use_variant": "إعداد بديل مخطط"
 }
