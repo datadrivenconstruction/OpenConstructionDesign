@@ -1289,6 +1289,7 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
             ));
         }
     }
+    notes.extend(clear_columns(m, &mut items));
     notes.extend(lacks(m, &all, &new_levels, &rooms, &doors, &floored, &replaced, &joined));
     let mut replace: Vec<i64> = replaced.into_iter().collect();
     replace.sort_unstable();
@@ -1793,6 +1794,71 @@ pub fn with_levels(items: &[NewElem], ids: &[i64]) -> Vec<NewElem> {
     out
 }
 
+/// Columns of the scene that would stand in one of its walls move off it, into the building,
+/// until their section clears the wall's thickness: a column in a wall is a clash in the model.
+/// One note per moved column.
+fn clear_columns(m: &Model, items: &mut [NewElem]) -> Vec<String> {
+    let q = |sql: &str| m.sql().query_row(sql, [], |r| r.get::<_, Option<f64>>(0)).ok().flatten();
+    let half_wall = q("SELECT sum(thickness) FROM wall_type_layer WHERE wtype=(SELECT min(id) FROM wall_type)").unwrap_or(0.25) / 2.0;
+    let shape: Option<String> = m.sql().query_row("SELECT shape FROM member_type ORDER BY id LIMIT 1", [], |r| r.get(0)).ok();
+    let (cw, ch) = shape.and_then(|s| ddc_geom::member::Shape::parse(&s)).map_or_else(|| ddc_model::standard_member_type().1.size(), |s| s.size());
+    let half_col = cw.max(ch) / 2.0;
+    let walls: Vec<(i64, P2, P2)> = items
+        .iter()
+        .filter_map(|e| match e {
+            NewElem::Wall { level, a, b, bulge, wtype: None, .. } if bulge.abs() < 1e-9 && dist(*a, *b) > 1e-6 => Some((*level, *a, *b)),
+            _ => None,
+        })
+        .collect();
+    let mut notes = vec![];
+    for e in items.iter_mut() {
+        let NewElem::Column { level, at, .. } = e else { continue };
+        let mine: Vec<&(i64, P2, P2)> = walls.iter().filter(|w| w.0 == *level).collect();
+        if mine.is_empty() {
+            continue;
+        }
+        // the inside of the storey: where the middle of its walls is
+        let n = mine.len() as f64;
+        let mid = (mine.iter().map(|w| w.1 .0 + w.2 .0).sum::<f64>() / (2.0 * n), mine.iter().map(|w| w.1 .1 + w.2 .1).sum::<f64>() / (2.0 * n));
+        let need = half_wall + half_col + 0.01;
+        let was = *at;
+        // a corner column clears two walls: a few passes settle it
+        for _ in 0..3 {
+            let mut moved = false;
+            for (_, a, b) in &mine {
+                let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+                let len = (dx * dx + dy * dy).sqrt();
+                let (ux, uy) = (dx / len, dy / len);
+                let t = (at.0 - a.0) * ux + (at.1 - a.1) * uy;
+                // past the wall's end by more than the section: free of it
+                if t < -half_col || t > len + half_col {
+                    continue;
+                }
+                let mut nrm = (-uy, ux);
+                if (mid.0 - a.0) * nrm.0 + (mid.1 - a.1) * nrm.1 < 0.0 {
+                    nrm = (uy, -ux);
+                }
+                let side = (at.0 - a.0) * nrm.0 + (at.1 - a.1) * nrm.1;
+                if side.abs() < need - 1e-6 {
+                    let by = need - side;
+                    *at = (at.0 + nrm.0 * by, at.1 + nrm.1 * by);
+                    moved = true;
+                }
+            }
+            if !moved {
+                break;
+            }
+        }
+        if dist(was, *at) > 1e-6 {
+            notes.push(format!(
+                "column at ({:.2}, {:.2}) stood in a wall: moved {:.2} m into the building to ({:.2}, {:.2}), clear of the wall",
+                was.0, was.1, dist(was, *at), at.0, at.1
+            ));
+        }
+    }
+    notes
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1850,5 +1916,35 @@ mod tests {
         // a converted member can arrive with no top level and no height
         m.sql().execute("UPDATE col SET top_offset=0 WHERE id=?1", [id]).unwrap();
         assert_eq!(supports_top(&m, l0), None);
+    }
+
+    /// A grid column on an outer wall and one at its corner move inside, clear of the walls by
+    /// half the wall and half the column; a column in the open stays where it was put.
+    #[test]
+    fn columns_on_walls_move_clear_of_them_into_the_building() {
+        let mut m = Model::open(":memory:").unwrap();
+        m.add_member_type("C", &MemberShape::Rect { b: 0.4, h: 0.4 }, "Concrete").unwrap();
+        let wall = |a, b| NewElem::Wall { level: 1, a, b, bulge: 0.0, base_offset: 0.0, height: 3.0, wtype: None };
+        let col = |at| NewElem::Column { level: 1, top_level: None, mtype: None, at, base_offset: 0.0, top_offset: 3.0, rotation: 0.0, structural: true, top_at: None };
+        let mut items = vec![
+            wall((0.0, 0.0), (10.0, 0.0)),
+            wall((10.0, 0.0), (10.0, 8.0)),
+            wall((10.0, 8.0), (0.0, 8.0)),
+            wall((0.0, 8.0), (0.0, 0.0)),
+            col((5.0, 0.0)),
+            col((0.0, 0.0)),
+            col((5.0, 4.0)),
+        ];
+        let notes = clear_columns(&m, &mut items);
+        assert_eq!(notes.len(), 2, "{notes:?}");
+        let at = |i: usize| match &items[i] {
+            NewElem::Column { at, .. } => *at,
+            _ => unreachable!(),
+        };
+        // half the column and at least a thin wall's half
+        let need = 0.2 + 0.05;
+        assert!((at(4).0 - 5.0).abs() < 1e-9 && at(4).1 >= need, "{:?}", at(4));
+        assert!(at(5).0 >= need && at(5).1 >= need, "{:?}", at(5));
+        assert_eq!(at(6), (5.0, 4.0));
     }
 }
