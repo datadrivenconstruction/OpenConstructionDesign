@@ -39,6 +39,10 @@ Asks a real model through `ddc ai` with your own connection profile (`ddc ai-pro
 The budget is per prompt (50 prompts). Tokens come from the run report. Live rows go into `results/` beside the offline
 ones. A live run is scored directly and is not replayable; to add a model to the offline set, write its tool calls as a cassette.
 
+## Real-editor numbers
+
+`crates/cli/tests/t2b_bench.rs` replays both cassettes on the built `ddc` (reference must reach 95%, truncated stay at or under 50%). Last measured (ddc 2.0.8, CI): reference 100% (50 of 50 pass), truncated 22.7%. `sample/` holds those results and the page.
+
 ## Adding prompts
 
 Add a builder in `gen_suite.py`: prompt text and spec are computed from the same numbers. Categories in a spec use the

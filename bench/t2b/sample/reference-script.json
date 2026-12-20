@@ -1,0 +1,991 @@
+{
+ "ddc": "ddc 2.0.8",
+ "kind": "authored",
+ "mode": "offline",
+ "model": "reference-script",
+ "note": "Hand-authored tool-call scripts that follow each prompt exactly. Not model output: the ceiling the scorer can award.",
+ "prompts": [
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B01",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.5,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B02",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.5,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B03",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.53,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B04",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.54,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B05",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.53,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B06",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.5,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B07",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.48,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B08",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.52,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B09",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.5,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B10",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.6,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B11",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.55,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B12",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.5,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B13",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.54,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B14",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.61,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B15",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.5,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B16",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.52,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B17",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.53,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B18",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.46,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B19",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.53,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B20",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.52,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "structure",
+   "id": "S01",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.58,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "structure",
+   "id": "S02",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.48,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "structure",
+   "id": "S03",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.48,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "structure",
+   "id": "S04",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.54,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "structure",
+   "id": "S05",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.49,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "structure",
+   "id": "S06",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.49,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "structure",
+   "id": "S07",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.49,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "structure",
+   "id": "S08",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.49,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "family",
+   "id": "F01",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 1.46,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "family",
+   "id": "F02",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 1.68,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "family",
+   "id": "F03",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 1.4,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "family",
+   "id": "F04",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 1.72,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "family",
+   "id": "F05",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 1.38,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "family",
+   "id": "F06",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 1.37,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "family",
+   "id": "F07",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 4.59,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "family",
+   "id": "F08",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 1.38,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E01",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.51,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E02",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.52,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E03",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.51,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E04",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.53,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E05",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.5,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E06",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.56,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E07",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.5,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E08",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.56,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E09",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.51,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E10",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.57,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E11",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.55,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E12",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.52,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E13",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.5,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E14",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.52,
+   "tokens_in": null,
+   "tokens_out": null
+  }
+ ],
+ "schema": "t2b-results/1",
+ "suite": 1,
+ "summary": {
+  "by_group": {
+   "building": {
+    "n": 20,
+    "pass_rate": 1.0,
+    "score_mean": 1.0
+   },
+   "edit": {
+    "n": 14,
+    "pass_rate": 1.0,
+    "score_mean": 1.0
+   },
+   "family": {
+    "n": 8,
+    "pass_rate": 1.0,
+    "score_mean": 1.0
+   },
+   "structure": {
+    "n": 8,
+    "pass_rate": 1.0,
+    "score_mean": 1.0
+   }
+  },
+  "pass_rate": 1.0,
+  "prompts": 50,
+  "score_mean": 1.0,
+  "time_total_s": 36.84,
+  "tokens_in": null,
+  "tokens_out": null
+ }
+}

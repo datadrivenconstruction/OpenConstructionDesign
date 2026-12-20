@@ -1,0 +1,78 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>
+<title>Text-to-BIM benchmark</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#1b1f24;--mut:#5b6570;--line:#d5dae0;--bar:#2563a8;--ok:#1a7f4b;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#14171b;--fg:#e6e9ec;--mut:#9aa4af;--line:#2d333a;--bar:#6ea8e6;--ok:#4cc38a;--bad:#f2807a}}
+body{margin:0 auto;max-width:72rem;padding:1.5rem 1rem 3rem;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+h1{font-size:1.6rem;margin:0 0 .25rem}h2{font-size:1.2rem;margin:2rem 0 .5rem}p,li{max-width:62rem}.mut{color:var(--mut)}
+table{border-collapse:collapse;width:100%}th,td{padding:.4rem .6rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-weight:600;white-space:nowrap}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.bar{display:inline-block;height:.7rem;background:var(--bar);border-radius:2px;vertical-align:middle;min-width:1px}
+.wrap{overflow-x:auto}.ok{color:var(--ok)}.bad{color:var(--bad)}code{font-size:.9em}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<body><main>
+<h1>Text-to-BIM benchmark</h1>
+<p class=mut>50 generic prompts (buildings, structures, parametric families, edits). Each response is built into a model and scored on model checks, element counts, areas and heights, clashes, IFC export validity and IDS. Time and tokens are reported, not scored.</p>
+<h2>Leaderboard</h2><div class=wrap><table><thead><tr><th>#<th>Model<th>Kind<th class=n>Score<th><span class=mut>bar</span><th class=n>Fully passed<th class=n>Time, s<th class=n>Tokens in<th class=n>Tokens out</tr></thead><tbody>
+<tr><td>1<td>reference-script<td>authored script, not a model<td class=n>100%<td><span class=bar style='width:10.0rem' role=img aria-label='100%'></span><td class=n>100%<td class=n>36.84<td class=n>–<td class=n>–</tr>
+<tr><td>2<td>truncated-script<td>synthetic degradation<td class=n>23%<td><span class=bar style='width:2.3rem' role=img aria-label='23%'></span><td class=n>6%<td class=n>28.76<td class=n>–<td class=n>–</tr>
+</tbody></table></div>
+<h2>Score by prompt group</h2><div class=wrap><table><thead><tr><th>Model<th class=n>building<th class=n>structure<th class=n>family<th class=n>edit</tr></thead><tbody>
+<tr><td>reference-script<td class=n>100%<td class=n>100%<td class=n>100%<td class=n>100%</tr>
+<tr><td>truncated-script<td class=n>5%<td class=n>11%<td class=n>0%<td class=n>67%</tr>
+</tbody></table></div>
+<h2>Prompts: reference-script</h2><div class=wrap><table><thead><tr><th>Id<th>Group<th class=n>Score<th>Result<th>What failed</tr></thead><tbody>
+<tr><td>B01<td>building<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>B02<td>building<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>B03<td>building<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>B04<td>building<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>B05<td>building<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>B06<td>building<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>B07<td>building<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>B08<td>building<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>B09<td>building<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>B10<td>building<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>B11<td>building<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>B12<td>building<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>B13<td>building<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>B14<td>building<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>B15<td>building<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>B16<td>building<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>B17<td>building<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>B18<td>building<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>B19<td>building<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>B20<td>building<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>S01<td>structure<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>S02<td>structure<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>S03<td>structure<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>S04<td>structure<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>S05<td>structure<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>S06<td>structure<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>S07<td>structure<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>S08<td>structure<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>F01<td>family<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>F02<td>family<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>F03<td>family<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>F04<td>family<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>F05<td>family<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>F06<td>family<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>F07<td>family<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>F08<td>family<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>E01<td>edit<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>E02<td>edit<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>E03<td>edit<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>E04<td>edit<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>E05<td>edit<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>E06<td>edit<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>E07<td>edit<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>E08<td>edit<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>E09<td>edit<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>E10<td>edit<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>E11<td>edit<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>E12<td>edit<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>E13<td>edit<td class=n>100%<td class=ok>passed<td></tr>
+<tr><td>E14<td>edit<td class=n>100%<td class=ok>passed<td></tr>
+</tbody></table></div>
+<h2>How it is scored</h2><ul><li>Model validity 20%: the editor's model checks report no errors.</li><li>Element counts 25%: per-category counts match the prompt.</li><li>Areas and heights 20%: floor and room areas, top height, level count within stated tolerance.</li><li>Clashes 10%: no clashing pairs where the prompt rules them out.</li><li>IFC 15%: the IFC4 export is valid and carries the storeys.</li><li>IDS 10%: the model satisfies a buildingSMART IDS file, where the prompt has one.</li></ul><p class=mut>Rows marked as authored scripts show what the scorer can award and are not model output. A pass means every applicable check passed. Passing is not proof of code compliance.</p>
+</main></body></html>
