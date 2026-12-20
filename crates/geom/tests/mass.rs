@@ -214,7 +214,9 @@ fn variable_fillet_fills_a_concave_edge() {
     closed(&f);
     let want = v0 + k * len * (0.01 + 0.025 + 0.0625) / 3.0;
     assert!((f.volume() - want).abs() < 1e-9, "{} vs {want}", f.volume());
+}
 
+#[test]
 fn through_hole_takes_the_closed_form_path() {
     use std::time::Instant;
     // tilted block with a 256-gon bore along its height
