@@ -199,16 +199,16 @@ fn variable_fillet_removes_the_prismatoid_amount() {
 
 #[test]
 fn variable_fillet_fills_a_concave_edge() {
-    // L-shape: the inner edge is concave, the fillet adds material
-    let l = cuboid(v3(0., 0., 0.), v3(2., 1., 1.)).union(&cuboid(v3(0., 0., 1.), v3(1., 1., 2.)), T);
+    // L profile in xz extruded along y: the inner edge between sides 4 and 5 is concave
+    let ring = [(0., 0.), (2., 0.), (2., 1.), (1., 1.), (1., 2.), (0., 2.)].map(|(x, z)| v3(x, 0., z));
+    let l = prism_tagged(&ring, v3(0., 1., 0.), &[2, 3, 4, 5, 6, 7], 0, 1);
     closed(&l);
     let v0 = l.volume();
+    assert!((v0 - 3.0).abs() < 1e-12);
     let seg = 16;
     let k = 1.0 - seg as f64 * 0.5 * (PI / 2.0 / seg as f64).sin();
-    let e = (0..64u32)
-        .flat_map(|a| (0..64u32).map(move |b| (a, b)))
-        .find_map(|(a, b)| edge_between(&l, a, b, 1e-9).ok().filter(|e| e.concave()))
-        .expect("concave edge");
+    let e = edge_between(&l, 4, 5, 1e-9).expect("inner edge");
+    assert!(e.concave());
     let len = (e.b - e.a).len();
     let f = fillet_variable(&l, &e, 0.1, 0.25, seg, 9, T).unwrap();
     closed(&f);

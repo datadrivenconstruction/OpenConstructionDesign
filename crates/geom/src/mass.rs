@@ -1018,23 +1018,36 @@ pub fn fillet_variable(b: &Body, e: &Edge, r0: f64, r1: f64, seg: usize, op: u32
     let probe = bis * (r0.min(r1) * tan1 * 0.25);
     let ext = |at: V3, dir: V3| if b.contains(at + dir * (m * 0.5) + probe) == add { m } else { 0.0 };
     let (s0, s1) = (-ext(e.a, t * -1.0), len + ext(e.b, t));
-    let rad = |s: f64| (r0 + (r1 - r0) * s / len).max(1e-3 * r0.min(r1));
-    let sec = |s: f64| -> Vec<V3> { unit.iter().map(|w| e.a + t * s + *w * rad(s)).collect() };
-    let (a, z) = (sec(s0), sec(s1));
+    // constant radius on the extensions, linear between the faces: every strip stays planar
+    let rad = |s: f64| r0 + (r1 - r0) * s.clamp(0.0, len) / len;
+    // side tags per section edge: extra->p1, the arc, p2->extra
+    let n = unit.len();
+    let mut tags: Vec<u32> = (0..n).map(|i| if i == 0 { ftag(op, 3) } else if i == n - 1 { ftag(op, 4) } else { ftag(op, 2) }).collect();
+    let mut ring = unit;
+    if ring_normal(&ring).dot(t) < 0.0 {
+        // reversed ring: edge i runs between the old points n-1-i and n-2-i, old edge n-2-i
+        ring.reverse();
+        tags = (0..n).map(|i| tags[(2 * n - 2 - i) % n]).collect();
+    }
+    let mut cuts: Vec<f64> = vec![];
+    for x in [s0, 0.0, len, s1] {
+        if cuts.last().is_none_or(|l| x - *l > 1e-12 * len.max(1e-300)) {
+            cuts.push(x);
+        }
+    }
+    let sec = |s: f64| -> Vec<V3> { ring.iter().map(|w| e.a + t * s + *w * rad(s)).collect() };
+    let secs: Vec<Vec<V3>> = cuts.iter().map(|x| sec(*x)).collect();
     let mut polys = vec![];
-    let back: Vec<V3> = a.iter().rev().copied().collect();
+    let back: Vec<V3> = secs[0].iter().rev().copied().collect();
     face(&back, t * -1.0, ftag(op, 0), &mut polys);
-    face(&z, t, ftag(op, 1), &mut polys);
-    let n = a.len();
-    for i in 0..n {
-        let j = (i + 1) % n;
-        let tag = match i {
-            0 => ftag(op, 3),
-            _ if i == n - 1 => ftag(op, 4),
-            _ => ftag(op, 2),
-        };
-        if let Some(p) = Poly::new(vec![a[i], a[j], z[j], z[i]], tag) {
-            polys.push(p);
+    face(&secs[secs.len() - 1], t, ftag(op, 1), &mut polys);
+    for w in secs.windows(2) {
+        let (a, z) = (&w[0], &w[1]);
+        for i in 0..n {
+            let j = (i + 1) % n;
+            if let Some(p) = Poly::new(vec![a[i], a[j], z[j], z[i]], tags[i]) {
+                polys.push(p);
+            }
         }
     }
     let tool = orient_outward(Body { polys });
