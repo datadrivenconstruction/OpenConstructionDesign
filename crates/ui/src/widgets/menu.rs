@@ -142,10 +142,11 @@ pub fn menu_section(ui: &mut Ui, th: &Theme, title: &str) {
     );
 }
 
-/// Height of a menu row: 28 (comfortable), 24 in the compact and dense densities.
+/// Height of a menu row: 28 (comfortable), the row token in touch (40), 24 in the compact and dense densities.
 pub fn row_h(th: &Theme) -> f32 {
     match th.density {
         crate::theme::Density::Comfortable => control::MENU_ROW_H,
+        crate::theme::Density::Touch => th.d().row,
         _ => ROW_COMPACT_H,
     }
 }

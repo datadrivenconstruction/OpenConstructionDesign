@@ -27,3 +27,4 @@ Views open in tabs over the canvas. [[cmd:view.goto]] lists every view of the pr
 ## tips
 - Cannot remember where a command lives? Press `Ctrl+K` and type any word of its name.
 - Language, theme and density settings are in [[cmd:mgr.settings]] (`Ctrl+,`).
+- Hover or focus a tool, panel or field and press `F1` to open its help; the `?` button in a panel header does the same. The interface density (compact, normal, comfortable, touch) is chosen in the settings, and the interface tour starts from the help window.

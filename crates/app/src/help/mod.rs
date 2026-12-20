@@ -11,6 +11,7 @@ pub mod panel;
 pub mod refdock;
 pub mod sample;
 pub mod tutorial;
+pub mod ui_tour;
 
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
@@ -142,9 +143,24 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
             lib.topics.push(t);
         }
     }
+    // a `?` button asked for the topic of its panel or field
+    if let (Some(k), Some(lib)) = (ddc_ui::help_ctx::take_request(ctx), &st.lib) {
+        if let Some(id) = lib.for_keys([k.as_str(), "app.help"]).map(|t| t.id.clone()) {
+            st.panel.show_topic(&id);
+        }
+        st.panel.query.clear();
+    }
     if let Some(lib) = &st.lib {
         if std::mem::take(&mut st.panel.want_context) {
-            let keys = context_keys(app, hovered_command(app, ctx));
+            let hovered = hovered_command(app, ctx);
+            let at = usize::from(hovered.is_some());
+            let mut keys = context_keys(app, hovered);
+            // a field under the pointer or with the keyboard focus beats the tool; the panel
+            // under the pointer comes after the tool and the selection (their topics are closer),
+            // before the view and the general topic that end the list
+            let end = keys.len().saturating_sub(2);
+            drop(keys.splice(end..end, ddc_ui::help_ctx::region_keys(ctx)));
+            drop(keys.splice(at..at, ddc_ui::help_ctx::field_keys(ctx)));
             let id = tool_topic
                 .or_else(|| lib.for_keys(keys.iter().map(String::as_str)).map(|t| t.id.clone()));
             if let Some(id) = id {
@@ -197,7 +213,9 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     if st.news {
         news(ctx, &mut st.news, lang, app, &mut acts);
     }
+    let busy = st.tour.open || st.first.open || st.panel.open || st.news;
     ST.with(|s| *s.borrow_mut() = st);
+    ui_tour::frame(app, ctx, busy);
     for a in acts {
         match a {
             panel::Act::Run(id) => {

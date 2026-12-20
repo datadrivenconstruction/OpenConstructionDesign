@@ -1368,6 +1368,7 @@ impl EditorApp {
         }
         let area = self.panel_views(ctx, rs, &ws, &pl, &t, &mut fire);
         self.chrome.tasks.canvas = Some(area);
+        ddc_ui::help_ctx::tag(ctx, area, "tour.canvas");
         crate::rebar_ui::note_view_area(ctx, area);
         self.chrome.fold.canvas = Some(area);
         crate::ai::ui::overlay(self, ctx, area);

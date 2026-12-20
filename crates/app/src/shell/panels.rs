@@ -289,6 +289,7 @@ impl EditorApp {
             )
             .show(ctx, |ui| {
                 super::pane_focus::anchor(ui, super::pane_focus::Pane::Browser);
+                ddc_ui::help_ctx::tag(ui.ctx(), ui.max_rect(), "panel.browser");
                 let hit = super::panel_fold::head_hit(ui, "browser", super::dock_ui::PANEL_HEAD_H);
                 super::dock_ui::head(ui, |ui| {
                     ui.add_space(4.0);
@@ -297,6 +298,7 @@ impl EditorApp {
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         fold = super::panel_fold::chevron(ui, th, &s.cat, &fold_keys, "browser", None);
+                        ddc_ui::widgets::help_button(ui, "panel.browser", &format!("{}  ·  F1", s.cat.t("help.panel_btn")));
                     });
                 });
                 fold |= hit.double_clicked();
@@ -808,6 +810,7 @@ impl EditorApp {
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 fold = super::panel_fold::chevron(ui, th, c, &fold_keys, "props", None);
+                ddc_ui::widgets::help_button(ui, "panel.properties", &format!("{}  ·  F1", c.t("help.panel_btn")));
                 let (label, tip) = (c.t("erp_panel.tab"), c.t("erp_panel.tab_tip"));
                 let b = ddc_ui::widgets::Button::quiet(&label).small().tooltip(&tip, &erp_keys);
                 erp = b.show(ui, th).clicked();

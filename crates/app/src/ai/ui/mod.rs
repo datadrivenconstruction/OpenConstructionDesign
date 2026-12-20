@@ -2745,6 +2745,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
                 .frame(frame)
                 .show(ctx, |ui| {
                     crate::shell::pane_focus::anchor(ui, crate::shell::pane_focus::Pane::Chat);
+                    ddc_ui::help_ctx::tag(ui.ctx(), ui.max_rect(), "ai.panel");
                     chat::panel(ui, &mut st, &cx, icons, &facts, &mut acts, &mut hot)
                 });
             let w = r.response.rect.width();
