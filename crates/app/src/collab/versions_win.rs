@@ -532,8 +532,9 @@ pub fn demo(a: &mut EditorApp, what: &str) -> Result<(), String> {
     let t0 = now_ms() - 3 * 3_600_000;
     let note = versions::Note { name: "Issued for tender".into(), author: "A. Author".into(), message: "Ground floor walls".into() };
     let tender = versions::snapshot(&p, t0, &note, &Keep::default()).map_err(e)?;
-    m.delete_wall(inner).map_err(e)?;
+    // added before the removal, so the new wall does not take the removed one's id
     wall(&mut m, (0.0, 4.0), (12.0, 4.0)).map_err(e)?;
+    m.delete_wall(inner).map_err(e)?;
     m.set_wall_bulge(ids[0], 0.15).map_err(e)?;
     save(&m)?;
     versions::record(&p, t0 + 3_600_000, &Keep::default()).map_err(e)?;
