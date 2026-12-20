@@ -543,6 +543,15 @@ pub fn call_tool(project: Option<&Path>, out: Option<&Path>, name: &str, args: &
                 r.is_error = true;
             }
         }
+    } else if let (Some(out), false, false) = (out, r.is_error, run.placed().is_empty()) {
+        // a placed picture is stored in the project like any placed drawing
+        match store_placed(&mut ed, &run.placed()).and_then(|()| ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))) {
+            Ok(()) => r.saved = true,
+            Err(e) => {
+                r.text = e;
+                r.is_error = true;
+            }
+        }
     }
     drop(run);
     let _ = std::fs::remove_file(&base);
@@ -579,12 +588,28 @@ fn tool_run(project: Option<&Path>) -> Result<(Editor, crate::ai::session::pure_
     }
 }
 
+/// The pictures `place_underlay` put under the plan, stored in the project beside the drawings it holds.
+fn store_placed(ed: &mut Editor, placed: &[Arc<crate::ai::place_underlay::Placed>]) -> Result<(), String> {
+    if placed.is_empty() {
+        return Ok(());
+    }
+    let (mut ds, _) = crate::drawing::Drawings::for_model(&ed.model, 1, Default::default());
+    for p in placed {
+        if let Some(k) = ds.list.iter().position(|d| d.name == p.name && d.level == p.level) {
+            ds.remove(k);
+        }
+        ds.add_underlay(p.underlay.clone(), 1.0, &p.name, None, p.level, crate::drawing::Origin::AsIs, ddc_geom::v2(0.0, 0.0));
+    }
+    ds.persist(&mut ed.model).map(|_| ())
+}
+
 /// The queued items of `run` applied to `ed` as one undo step, recorded as the tool's apply, and
 /// the project saved to `out`.
 fn apply_and_save(ed: &mut Editor, run: &crate::ai::session::pure_exec::PureRun, out: &Path) -> Result<(), String> {
     let compiled = run.compiled();
     let titles = run.titles().join("; ");
     crate::ai::exec::apply(ed, &compiled).map_err(|e| format!("apply: {e:?}"))?;
+    store_placed(ed, &run.placed())?;
     // the step is recorded as an assistant's apply, so a later undo_step knows it
     let e = ddc_model::AuditEntry {
         session: format!("tool-{}", ddc_model::process_id()),
@@ -647,6 +672,12 @@ pub fn run_calls(project: Option<&Path>, out: Option<&Path>, calls: &[(String, s
             Ok(()) => rep.saved = true,
             Err(e) => rep.error = Some(e),
         },
+        (Some(out), None) if !run.placed().is_empty() => {
+            match store_placed(&mut ed, &run.placed()).and_then(|()| ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))) {
+                Ok(()) => rep.saved = true,
+                Err(e) => rep.error = Some(e),
+            }
+        }
         _ => {}
     }
     drop(run);

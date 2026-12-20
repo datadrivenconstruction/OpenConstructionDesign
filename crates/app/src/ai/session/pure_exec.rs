@@ -78,6 +78,11 @@ impl PureRun {
         exec::apply_merge_verified_src(ed, &self.compiled(), None, Some(src), &mut |_, _| Ok(())).map(|_| ())
     }
 
+    /// The pictures the calls placed under the plan.
+    pub fn placed(&self) -> Vec<Arc<crate::ai::place_underlay::Placed>> {
+        self.core.placed.clone()
+    }
+
     pub fn items(&self) -> usize {
         self.core.plan.items.len()
     }
