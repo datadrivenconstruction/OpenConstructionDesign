@@ -70,6 +70,7 @@ fn two_editors_converge_on_random_concurrent_edits() {
         assert_eq!(levels(&s[0].0.model), levels(&s[1].0.model), "same start");
         let mut rng = Rng(seed);
         let mut sent = 0;
+        let mut refused = vec![Vec::new(); 2];
         for _round in 0..10 {
             for (ed, live) in s.iter_mut() {
                 for _ in 0..rng.next(3) {
@@ -82,12 +83,11 @@ fn two_editors_converge_on_random_concurrent_edits() {
             }
             let k = rng.next(2) as usize;
             let (ed, live) = &mut s[k];
-            live.tick(ed, 0, WAIT).unwrap();
+            refused[k].extend(live.tick(ed, 0, WAIT).unwrap());
         }
         assert!(sent > 5, "seed {seed}: {sent}");
-        let mut refused = Vec::new();
-        for (ed, live) in s.iter_mut() {
-            refused.push(live.tick(ed, sent, WAIT).unwrap());
+        for ((ed, live), r) in s.iter_mut().zip(refused.iter_mut()) {
+            r.extend(live.tick(ed, sent, WAIT).unwrap());
             assert_eq!((live.applied(), live.pending()), (sent, 0), "seed {seed}");
         }
         assert_eq!(refused[0], refused[1], "seed {seed}");
