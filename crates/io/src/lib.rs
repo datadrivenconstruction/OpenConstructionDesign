@@ -5,6 +5,7 @@
 mod acis;
 pub mod attach;
 pub mod bcf;
+pub mod build4d;
 pub mod bridge;
 pub mod cobie;
 pub mod compimport;
