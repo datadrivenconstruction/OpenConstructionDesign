@@ -25537,6 +25537,11 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "ifc": {
+            "description": "An .ifc file instead of the model",
+            "maxLength": 1000,
+            "type": "string"
+          },
           "limit": {
             "description": "Failing elements listed per specification",
             "maximum": 200,
@@ -25613,7 +25618,7 @@
           }
         ]
       },
-      "summary": "Check the model against a buildingSMART IDS 1.0 file (all facets and restrictions): per specification how many applicable elements pass, and per failing element which requirement is missing, wrong or prohibited. Elements are seen as the IFC export names them. Passing is not proof of code compliance.",
+      "summary": "Check the model, or an .ifc file, against a buildingSMART IDS 1.0 file: per specification how many elements pass, and per failing element which requirement is missing, wrong or prohibited.",
       "surface": "all",
       "text": "api.cmd.check_ids",
       "version": 1

@@ -12,6 +12,9 @@ use serde_json::{json, Value as J};
 /// Failing elements listed per specification unless the call asks otherwise.
 const LIMIT: usize = ddc_ai::limits::IDS_FAILS.us();
 
+/// An IFC file larger than this is refused.
+const IFC_MAX: u64 = 400 << 20;
+
 pub const BASIS: &str = "IDS checks only that the listed information is present and well-formed \
 on the elements as the IFC export names them. Passing is not proof of code compliance.";
 
@@ -93,9 +96,27 @@ fn reply(c: &Core, rep: &Report, source: &str, only: Option<&str>, limit: usize)
     Ok(o.finish().into())
 }
 
+/// An IFC file read from disk, entities as IDS names them (no model is opened).
+fn check_file(c: &Core, ifc: &str, d: &Ids) -> Result<Report, String> {
+    if !ifc.to_ascii_lowercase().ends_with(".ifc") {
+        return Err("ifc must name an .ifc file".into());
+    }
+    let file = super::tools_write::local_file_arg(ifc, c.project_file().as_deref())?;
+    let size = ddc_model::fs::metadata(&file).map_err(|e| e.to_string())?.len();
+    if size > IFC_MAX {
+        return Err(format!("the IFC file is larger than {} MB", IFC_MAX >> 20));
+    }
+    let bytes = ddc_model::fs::read(&file).map_err(|e| e.to_string())?;
+    let facts = ids::ifcfacts::read(&bytes, ids::ifcfacts::Scope::Rooted)?;
+    Ok(ids::check_facts(d, &facts.elems))
+}
+
 pub(super) fn check_ids(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let (d, name) = source(c, a["path"].as_str())?;
     let limit = a["limit"].as_u64().map_or(LIMIT, |n| n.min(200) as usize);
-    let rep = ids::check(&mut c.ed.model, &d)?;
+    let rep = match a["ifc"].as_str() {
+        Some(p) => check_file(c, p, &d)?,
+        None => ids::check(&mut c.ed.model, &d)?,
+    };
     reply(c, &rep, &name, a["spec"].as_str(), limit)
 }
