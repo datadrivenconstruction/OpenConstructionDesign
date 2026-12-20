@@ -297,7 +297,7 @@ fn status_mark(s: Option<&Status>) -> (&'static str, String) {
 
 const KNOWN_ARGS: &[&str] = &[
     "offset", "cx", "cy", "w", "h", "r", "dist", "start", "angle", "dx", "dy", "dz", "turn", "d",
-    "t", "seg", "through", "round",
+    "t", "seg", "through", "round", "r0", "r1",
 ];
 
 fn arg_label(key: &str) -> String {
@@ -310,7 +310,7 @@ fn arg_label(key: &str) -> String {
 
 const KINDS: &[&str] = &[
     "sketch", "extrude", "revolve", "sweep", "loft", "boolean", "move", "chamfer", "fillet",
-    "shell", "offset", "push_pull", "push_region", "blend", "draft",
+    "shell", "offset", "push_pull", "push_region", "blend", "draft", "fillet_var",
 ];
 
 fn kind_label(kind: &str) -> String {

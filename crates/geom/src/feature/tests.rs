@@ -129,6 +129,82 @@ fn equivalent_edit_rebuilds_only_the_edited_node() {
     near(vol(&r), 3.0 * 1.0 * 3.0 - 0.1 * 0.1 / 2.0 * 3.0);
 }
 
+fn var_fillet(t: &mut Timeline, e: NodeId, faces: Vec<u32>, r0: &str, r1: &str) -> NodeId {
+    t.add("", Kind::Modify {
+        op: s("fillet_var"),
+        input: e,
+        faces,
+        args: vec![(s("r0"), s(r0)), (s("r1"), s(r1)), (s("seg"), s("16"))],
+    })
+    .unwrap()
+}
+
+#[test]
+fn variable_fillet_feature_follows_its_end_radii() {
+    let mut t = Timeline::default();
+    let sk = t.add("", rect("2m", "1m")).unwrap();
+    let e = t
+        .add("", Kind::Extrude {
+            sketch: sk,
+            dist: s("3m"),
+            start: s("0"),
+        })
+        .unwrap();
+    let f = var_fillet(&mut t, e, vec![ftag(e, 1), ftag(e, 2)], "100mm", "300mm");
+    let r = rebuild(&t, reg(), &mut Cache::default(), 0).unwrap();
+    assert_eq!(r.status(f), Some(&Status::Built), "{:?}", r.nodes);
+    let body = r.body.clone().unwrap();
+    body.validate(ops::TOL).unwrap();
+    let seg = 16.0;
+    let k = 1.0 - seg * 0.5 * (std::f64::consts::PI / 2.0 / seg).sin();
+    let (r0, r1) = (0.1, 0.3);
+    near(vol(&r), 6.0 - k * 2.0 * (r0 * r0 + r0 * r1 + r1 * r1) / 3.0);
+    // the end radii are parameters: an edit rebuilds the fillet only
+    let i = t.nodes.iter().position(|n| n.id == f).unwrap();
+    if let Kind::Modify { args, .. } = &mut t.nodes[i].kind {
+        args[1].1 = s("100mm");
+    }
+    let r2 = rebuild(&t, reg(), &mut Cache::default(), 0).unwrap();
+    near(vol(&r2), 6.0 - k * 2.0 * 0.03);
+}
+
+#[test]
+fn variable_fillet_runs_along_a_chain_of_edges() {
+    let mut t = Timeline::default();
+    let sk = t.add("", rect("2m", "1m")).unwrap();
+    let e = t
+        .add("", Kind::Extrude {
+            sketch: sk,
+            dist: s("3m"),
+            start: s("0"),
+        })
+        .unwrap();
+    // find a second edge of the top face that shares a corner with the first
+    let one = rebuild(&t, reg(), &mut Cache::default(), 0).unwrap().body.unwrap();
+    let first = crate::mass::edge_between(&one, ftag(e, 1), ftag(e, 2), 1e-7).unwrap();
+    let side = (3..8)
+        .map(|k| ftag(e, k))
+        .find(|&g| {
+            crate::mass::edge_between(&one, ftag(e, 1), g, 1e-7).is_ok_and(|x| {
+                [x.a, x.b].iter().any(|p| (*p - first.a).len() < 1e-9 || (*p - first.b).len() < 1e-9)
+            })
+        })
+        .expect("adjacent edge on the top face");
+    let f = var_fillet(&mut t, e, vec![ftag(e, 1), ftag(e, 2), ftag(e, 1), side], "50mm", "200mm");
+    let r = rebuild(&t, reg(), &mut Cache::default(), 0).unwrap();
+    assert_eq!(r.status(f), Some(&Status::Built), "{:?}", r.nodes);
+    r.body.clone().unwrap().validate(ops::TOL).unwrap();
+    let v = vol(&r);
+    assert!(v < 6.0 - 0.005 && v > 6.0 - 0.02, "{v}");
+    // a pair that does not touch the chain is refused, the input passes through
+    let i = t.nodes.iter().position(|n| n.id == f).unwrap();
+    if let Kind::Modify { faces, .. } = &mut t.nodes[i].kind {
+        *faces = vec![ftag(e, 1), ftag(e, 2), ftag(e, 0), side];
+    }
+    let r = rebuild(&t, reg(), &mut Cache::default(), 0).unwrap();
+    assert!(matches!(r.status(f), Some(Status::Failed(_))), "{:?}", r.nodes);
+}
+
 #[test]
 fn expression_cycles_are_rejected_and_change_nothing() {
     let (mut t, ..) = block();
