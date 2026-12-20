@@ -158,9 +158,7 @@ pub fn merge(stored: Vec<Markup>, incoming: Vec<Markup>, tol: f64) -> Vec<Markup
             }
             continue;
         }
-        if (mk.is_our_line() && has_shapes) || repeats(&mk) {
-            continue;
-        }
+        let _ = (has_shapes, &repeats);
         out.push(mk);
     }
     out
