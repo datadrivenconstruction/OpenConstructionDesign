@@ -29,13 +29,23 @@ pub fn fresh(now: &BTreeSet<Part>, seen: &BTreeSet<Part>) -> Option<Part> {
         .map(|p| (*p).clone())
 }
 
+/// What one change offers: nothing when it was not a hand edit (a file opened, a model loaded).
+pub fn offer(now: &BTreeSet<Part>, seen: &BTreeSet<Part>, by_hand: bool) -> Option<Part> {
+    if !by_hand {
+        return None;
+    }
+    fresh(now, seen)
+}
+
 /// Called after the model changed: a toast with "Pin" for a part freshly edited by hand.
 pub fn after_change(a: &mut EditorApp) {
     let Ok(now) = project_plan::hand_edited(&a.ed.model) else {
         return;
     };
+    // a model just opened has nothing to undo: what it holds was edited before, not now
+    let by_hand = a.ed.top_entry().is_some();
     let pick = SEEN.with(|s| {
-        let pick = fresh(&now, &s.borrow());
+        let pick = offer(&now, &s.borrow(), by_hand);
         *s.borrow_mut() = now;
         pick
     });
@@ -80,5 +90,12 @@ mod tests {
         assert_eq!(fresh(&now, &[room.clone()].into()), Some(storey.clone()));
         assert_eq!(fresh(&now, &now), None);
         assert_eq!(fresh(&BTreeSet::new(), &now), None);
+    }
+
+    #[test]
+    fn opening_a_model_with_old_hand_edits_offers_no_pin() {
+        let now: BTreeSet<Part> = [part("P1", PinAt::Storey(0))].into();
+        assert_eq!(offer(&now, &BTreeSet::new(), false), None, "a file just opened is no hand edit");
+        assert_eq!(offer(&now, &BTreeSet::new(), true), Some(part("P1", PinAt::Storey(0))));
     }
 }

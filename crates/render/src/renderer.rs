@@ -2013,10 +2013,9 @@ impl Renderer {
                 }
             }
         }
-        // the painted open ground lies at the site level; a section box or an eye below it keeps
-        // the plane under the whole model
-        let painted = key.hdr && u.post[0] as u32 & POST_SKY != 0;
-        let site = painted && u.clip_min[3] < 0.5 && u.eye[2] > self.grade;
+        // the open ground lies at the site level in every style, so a building stands on its shadow;
+        // a section box or an eye below it keeps the plane under the whole model
+        let site = u.clip_min[3] < 0.5 && u.eye[2] > self.grade;
         let ground = if site { self.grade } else { self.bounds.map_or(0.0, |b| b.min.z.min(0.0)) } - 0.012;
         let sel_new = self.sel.sync(device, queue);
         let anim_new = self.anim.sync(device, queue);
@@ -2182,6 +2181,18 @@ impl Renderer {
         self.last_cam = Some((Mat4::from_cols_array_2d(&u.view_proj), eye));
         self.redraws += 1;
         self.shadow_draws += u64::from(shadow_due && self.shadow_map.is_some());
+        crate::perf::publish_shadow(crate::perf::ShadowProbe {
+            effects: u.params[1] > 0.5,
+            fx_px: fx.shadow_px,
+            fx_shadows: fx.shadows,
+            max_px: self.limits.max_shadow,
+            map_px: self.shadow_map.as_ref().map_or(0, |m| m.0),
+            on: self.shadow,
+            tris: self.chunks.total_triangles(),
+            drawn: self.shadow_draws,
+            light: [u.light_dir[0], u.light_dir[1], u.light_dir[2]],
+            ground: u.view[3],
+        });
         let Some(f) = self.frame.as_ref() else {
             return;
         };
