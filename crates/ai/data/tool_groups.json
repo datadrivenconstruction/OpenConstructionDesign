@@ -60,6 +60,8 @@
      "tools": ["apply_fix", "create_issue", "list_issues", "mark_checkpoint"]},
     {"name": "measures", "on_demand": true, "about": "measurements saved in a view",
      "tools": ["measure_list", "measure_eval", "measure_save"]},
+    {"name": "site_context", "on_demand": true, "about": "neighbours and map data of the site: distance to them, sun and shadow hours",
+     "tools": ["site_context"]},
     {"name": "sheet_marks", "on_demand": true, "about": "title block template, revision clouds, keynotes",
      "tools": ["stamp_template", "add_revision_cloud", "edit_keynotes"]},
     {"name": "library", "on_demand": true, "about": "a family file loaded from the library",
