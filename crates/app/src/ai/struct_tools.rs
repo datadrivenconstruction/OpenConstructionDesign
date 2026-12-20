@@ -1092,6 +1092,7 @@ fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String
         put("steel", json!(per));
     }
     put("assumptions", json!(rep.assumed));
+    put("engineer_check", super::review_reply::fresh());
     if !rep.notes.is_empty() {
         put("notes", json!(cut(rep.notes, 8)));
     }

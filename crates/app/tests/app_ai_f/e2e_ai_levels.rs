@@ -501,3 +501,40 @@ fn view_tools_refuse_what_the_panel_refuses_and_leave_the_model() {
     let (_s, provider) = run(&mut fx.ed, vec![tool("create_section", zero)]);
     assert!(tool_results(&provider).iter().any(|r| r.1), "a line with no length is refused");
 }
+
+/// Tools that answer with calculation or load results say that a qualified engineer has to check
+/// them, and read tools show the mark of a stored result.
+#[test]
+fn calculation_replies_carry_the_engineer_check_status() {
+    let mut fx = fixture();
+    climate_room(&mut fx.ed, fx.ground);
+    let (_s, provider) = run(&mut fx.ed, vec![tool("room_loads", json!({"title": "Loads"}))]);
+    let r = tool_results(&provider);
+    assert!(!r[0].1, "{}", r[0].0);
+    let j: J = serde_json::from_str(&r[0].0).unwrap();
+    assert_eq!(j["engineer_check"]["status"], "unchecked", "{}", r[0].0);
+
+    let summary = |ed: &mut Editor| {
+        let (_s, p) = run(ed, vec![tool("model_summary", json!({}))]);
+        let r = tool_results(&p);
+        serde_json::from_str::<J>(&r[0].0).unwrap()
+    };
+    assert!(summary(&mut fx.ed).get("engineer_check").is_none(), "no stored result, no field");
+    let row = ddc_model::CalcRun {
+        id: 0,
+        created: 0,
+        input_hash: "h1".into(),
+        fem_version: "fem".into(),
+        status: "ok".into(),
+        stats: json!({}),
+        pinned: false,
+        src: "manual".into(),
+        note: String::new(),
+    };
+    let id = fx.ed.model.add_calc_run(&row, &[]).unwrap();
+    assert_eq!(summary(&mut fx.ed)["engineer_check"]["results"][0]["status"], "unchecked");
+    fx.ed.model.review_mark(&ddc_model::scope_run(id), "A. Engineer", "2026-12-20", "h1").unwrap();
+    let s = summary(&mut fx.ed);
+    assert_eq!(s["engineer_check"]["results"][0]["status"], "checked");
+    assert_eq!(s["engineer_check"]["results"][0]["by"], "A. Engineer");
+}
