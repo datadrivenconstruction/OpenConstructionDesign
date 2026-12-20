@@ -406,7 +406,7 @@ def energy_page(g):
 def idf_page(g):
     """Page with a small house and a heat wave: the EnergyPlus input."""
     return doc(g) + [("D", g.poly([(7.75, 13.25), (11.75, 9.25), (15.75, 13.25)])),
-                     ("D", g.poly([(9.0, 13.25), (9.0, 17.25), (14.5, 17.25), (14.5, 13.25)])),
+                     ("D", g.rect(9.25, 13.25, 14.25, 17.25)),
                      ("D", g.p(("M", 7.75, 19.25), ("Q", 9.75, 17.75, 11.75, 19.25), ("T", 15.75, 19.25)))]
 
 

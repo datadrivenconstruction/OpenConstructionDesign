@@ -388,8 +388,14 @@ fn a_room_with_a_hole_has_a_floor_and_a_ceiling_with_the_hole_taken_out() {
     let n = keys.len();
     keys.dedup();
     assert_eq!(keys.len(), n, "duplicate polygons: {list:?}");
-    let edges = e.spaces[0].outline.len() + e.spaces[0].holes.iter().map(|h| h.len()).sum::<usize>();
-    assert_eq!(walls.len(), edges, "one wall surface for each ring edge (the butt-jointed corners of the shaft are 0.15 m gaps), no opening or neighbour cuts it: {list:?}");
+    // every stretch is explained: one surface for each of the 8 walls, and the two 0.15 m
+    // corner notches at each end of a shaft edge, where the butt-jointed walls leave the ring
+    // edge uncovered
+    let of_wall = walls.iter().filter(|s| s.source.starts_with("wall:")).count();
+    let notches: Vec<&&Surface> = walls.iter().filter(|s| s.source.starts_with("room:")).collect();
+    assert_eq!(of_wall, 8, "{list:?}");
+    assert_eq!(notches.len(), 8, "{list:?}");
+    assert!(notches.iter().all(|s| (s.width - 0.15).abs() < 1e-9), "{list:?}");
     both_formats_pass(&e);
 }
 
