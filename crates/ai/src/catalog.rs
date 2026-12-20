@@ -1587,7 +1587,8 @@ fn write_documents() -> Schema {
         ("texts", opt(desc("Prose by section; none given: the answer lists sections, fields and gaps", arr_max(text(), 30)))),
         ("stated", opt(desc("Facts the person gave that the model does not hold", arr_max(stated(), 40)))),
         ("documents", opt(desc("Documents meant, by key; title and chapters make a new one or change one, both empty remove it", arr_max(document(), 10)))),
-        ("pdf", opt(desc("Also offer the documents as PDF or Word", bool_()))),
+        ("pack", opt(desc("Country template pack for titles and chapter prose: de, en, ru; your own texts stay", str_max(20)))),
+        ("pdf", opt(desc("Also offer the documents as PDF, Word or ODT", bool_()))),
     ])
 }
 

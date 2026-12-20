@@ -31,6 +31,7 @@ mod dset_draft;
 mod dset_country_tests;
 mod dset_rooms;
 mod dset_tags;
+mod doc_packs;
 mod dwg_model;
 #[doc(hidden)]
 pub mod dset_fixture;
@@ -48,10 +49,15 @@ mod pens;
 mod place;
 mod report;
 mod report_docx;
+mod report_odt;
 mod report_facts;
 mod report_pics;
 #[cfg(test)]
 mod report_tests;
+#[cfg(test)]
+mod report_odt_tests;
+#[cfg(test)]
+mod doc_packs_tests;
 #[cfg(test)]
 mod pens_tests;
 mod set;
@@ -110,10 +116,12 @@ pub use stamp_tpl::{
     SHEET_FIELDS, STAMP_TEMPLATE_FIELD,
 };
 pub use report_docx::{documents_docx, documents_docx_ctl};
+pub use doc_packs::{apply_doc_pack, doc_pack_texts, doc_packs, PackInfo};
+pub use report_odt::{documents_odt, documents_odt_ctl};
 pub use report_pics::pictures_drawn_here;
 pub use report::{
     all_sections, check_texts, document, document_pages, document_plan, document_title, documents, documents_pdf, documents_pdf_ctl,
-    note_seen, Document, Fact, BRIEF, DESCRIPTION, DOCUMENTS, DOC_PREFIX, KINDS, ROOM_BOOK, SPECIFICATION, TECHNICAL,
+    note_seen, Document, Fact, BRIEF, DESCRIPTION, DOCUMENTS, DOC_PREFIX, KINDS, REGISTER, ROOM_BOOK, SPECIFICATION, TECHNICAL,
 };
 pub use place::{viewport_reach, CentreRange, Reach, SheetArea};
 pub use table::{plan_columns, split_rows, Plan, Room, Swatch, Table};

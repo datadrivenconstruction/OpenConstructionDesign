@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The text documents of the project as one PDF, in its document language, or as a Word file when
-//! the name ends in .docx. The command `data.export_documents` asks which ones; the assistant's
+//! the name ends in .docx, or an OpenDocument file when it ends in .odt. The command `data.export_documents` asks which ones; the assistant's
 //! card has them chosen.
 
 use std::path::PathBuf;
@@ -139,7 +139,7 @@ fn title(ed: &crate::editor::Editor, key: &str) -> String {
 
 /// "Save (PDF, Word)" in the language of the interface.
 pub fn save_label(c: &ddc_ui::Catalog) -> String {
-    format!("{} (PDF, Word)", c.t("dlg.save"))
+    format!("{} (PDF, Word, ODT)", c.t("dlg.save"))
 }
 
 pub fn register(a: &mut EditorApp) {
@@ -148,19 +148,46 @@ pub fn register(a: &mut EditorApp) {
 
 /// The PDF of the documents `keys`. Draws their pictures: on a worker for the window.
 pub fn pdf(ed: &Editor, keys: &[&str]) -> Result<Vec<u8>, String> {
-    made(ed, keys, false, None)
+    made(ed, keys, Format::Pdf, None)
 }
 
 /// The documents `keys` as one Word file. Draws their pictures: on a worker for the window.
 pub fn docx(ed: &Editor, keys: &[&str]) -> Result<Vec<u8>, String> {
-    made(ed, keys, true, None)
+    made(ed, keys, Format::Word, None)
 }
 
-fn made(ed: &Editor, keys: &[&str], word: bool, ctl: Option<&Progress>) -> Result<Vec<u8>, String> {
+/// The documents `keys` as one OpenDocument text file. Draws their pictures: on a worker for the window.
+pub fn odt(ed: &Editor, keys: &[&str]) -> Result<Vec<u8>, String> {
+    made(ed, keys, Format::Odt, None)
+}
+
+/// The file kinds a save can make; the ending of the name tells which.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Format {
+    Pdf,
+    Word,
+    Odt,
+}
+
+impl Format {
+    fn of(path: &std::path::Path) -> Format {
+        let ends = |e: &str| path.extension().is_some_and(|x| x.eq_ignore_ascii_case(e));
+        if ends("docx") {
+            Format::Word
+        } else if ends("odt") {
+            Format::Odt
+        } else {
+            Format::Pdf
+        }
+    }
+}
+
+fn made(ed: &Editor, keys: &[&str], format: Format, ctl: Option<&Progress>) -> Result<Vec<u8>, String> {
     let lang = crate::doc_lang::doc_lang(&ed.model).code();
-    crate::sheet_view::with_doc_ctx(ed, |x| match word {
-        true => io::documents_docx_ctl(&ed.model, keys, x.units, x.text, lang, ctl),
-        false => io::documents_pdf_ctl(&ed.model, keys, x.units, x.text, ctl),
+    crate::sheet_view::with_doc_ctx(ed, |x| match format {
+        Format::Word => io::documents_docx_ctl(&ed.model, keys, x.units, x.text, lang, ctl),
+        Format::Odt => io::documents_odt_ctl(&ed.model, keys, x.units, x.text, lang, ctl),
+        Format::Pdf => io::documents_pdf_ctl(&ed.model, keys, x.units, x.text, ctl),
     })
     .map_err(|e| e.0)
 }
@@ -210,6 +237,8 @@ pub struct Choice {
 /// The documents to save.
 pub struct Dlg {
     pub list: Vec<Choice>,
+    /// Id of the template pack picked to apply; empty: none.
+    pub pack: String,
 }
 
 /// What changed in a document after its texts were written, in the language of the interface.
@@ -229,22 +258,37 @@ fn notes(a: &EditorApp, key: &str) -> Vec<String> {
     d.outdated().into_iter().map(line).collect()
 }
 
-fn command(a: &mut EditorApp) {
+/// The documents of the project as choices; those in `on` (or the usual pair) are chosen.
+fn choices(a: &EditorApp, on: Option<&[String]>) -> Vec<Choice> {
     let keys = io::documents(&a.ed.model).unwrap_or_default();
     let one = |key: String| Choice {
         title: title(&a.ed, &key),
-        on: io::DOCUMENTS.contains(&key.as_str()),
+        on: on.map_or_else(|| io::DOCUMENTS.contains(&key.as_str()), |on| on.contains(&key)),
         notes: notes(a, &key),
         key,
     };
-    let list = keys.into_iter().map(one).collect();
-    a.data.docs = Some(Dlg { list });
+    keys.into_iter().map(one).collect()
+}
+
+fn command(a: &mut EditorApp) {
+    a.data.docs = Some(Dlg { list: choices(a, None), pack: String::new() });
+}
+
+/// Applies the template pack `id` to the project's documents in one undo step, keeping what a
+/// person wrote. The message for the status line.
+fn apply_pack(a: &mut EditorApp, id: &str) -> Result<String, String> {
+    let new = crate::sheet_view::with_doc_ctx(&a.ed, |x| io::doc_pack_texts(&a.ed.model, id, true, x.units, x.text))
+        .map_err(|e| e.0)?;
+    crate::ai::doc_tool::DocStep { add: new }.run(&mut a.ed.model).map_err(|e| e.to_string())?;
+    let name = io::doc_packs().into_iter().find(|p| p.id == id).map_or_else(|| id.to_string(), |p| p.name);
+    Ok(name)
 }
 
 /// Which documents go into the file; a save that does not start leaves the window up.
 pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
     let Some(mut dlg) = a.data.docs.take() else { return };
-    let (mut open, mut go, mut cancel) = (true, false, false);
+    let (mut open, mut go, mut cancel, mut pack) = (true, false, false, false);
+    let packs = io::doc_packs();
     {
         let (c, th) = (&a.sh.cat, &a.sh.theme);
         kit::Dialog::new("docs", c.t("cmd.data.export_documents"), kit::DialogSize::Form)
@@ -257,12 +301,37 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
                         ui.add(egui::Label::new(n.color(th.sem().text_secondary)).wrap());
                     }
                 }
+                ui.separator();
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(c.t("doctext.pack"));
+                    let shown = packs.iter().find(|p| p.id == dlg.pack).map_or(c.t("doctext.pack.none").to_string(), |p| p.name.clone());
+                    egui::ComboBox::from_id_salt("doc_pack").selected_text(shown).show_ui(ui, |ui| {
+                        for p in &packs {
+                            ui.selectable_value(&mut dlg.pack, p.id.clone(), &p.name);
+                        }
+                    });
+                    ui.add_enabled_ui(!dlg.pack.is_empty(), |ui| {
+                        let r = kit::secondary_button(ui, c.t("doctext.pack.apply"));
+                        pack = r.clone().on_hover_text(c.t("doctext.pack.hint")).clicked();
+                        r.on_disabled_hover_text(c.t("doctext.pack.none"));
+                    });
+                });
                 let any = dlg.list.iter().any(|d| d.on);
                 kit::dialog_footer(ui, |ui| {
                     ui.add_enabled_ui(any, |ui| go = kit::primary_click(ui, save_label(c), None));
                     cancel = kit::secondary_button(ui, c.t("dlg.cancel")).clicked();
                 });
             });
+    }
+    if pack {
+        let id = dlg.pack.clone();
+        let (level, text) = match apply_pack(a, &id) {
+            Ok(name) => (Level::Success, a.sh.cat.tf("doctext.pack.done", &[("name", &name)])),
+            Err(e) => (Level::Error, a.sh.cat.tf("doctext.pack.failed", &[("error", &e)])),
+        };
+        a.sh.toasts.push(level, text, None);
+        let on: Vec<String> = dlg.list.iter().filter(|d| d.on).map(|d| d.key.clone()).collect();
+        dlg.list = choices(a, Some(&on));
     }
     if go {
         let keys = dlg.list.iter().filter(|d| d.on).map(|d| d.key.clone()).collect();
@@ -295,6 +364,7 @@ fn save(a: &mut EditorApp, keys: Vec<String>, path: Option<PathBuf>, ending: End
                 .set_title(a.sh.cat.t("cmd.data.export_documents"))
                 .add_filter("PDF", &["pdf"])
                 .add_filter("Word", &["docx"])
+                .add_filter("OpenDocument", &["odt"])
                 .set_file_name(format!("{}.pdf", crate::data_ui::safe_stem(&name)))
                 .save_file();
             let Some(p) = picked else {
@@ -304,13 +374,13 @@ fn save(a: &mut EditorApp, keys: Vec<String>, path: Option<PathBuf>, ending: End
             p
         }
     };
-    let word = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("docx"));
+    let format = Format::of(&path);
     let file = path.file_name().map(|n| n.to_string_lossy().into_owned());
     let state = ending.0.clone();
     let to = path.clone();
     let work = move |ed: &mut Editor, c: &Arc<Progress>| -> Result<Out, String> {
         let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
-        let bytes = made(ed, &keys, word, Some(c))?;
+        let bytes = made(ed, &keys, format, Some(c))?;
         if c.is_cancelled() {
             return Err(crate::jobs::CANCELLED.to_string());
         }

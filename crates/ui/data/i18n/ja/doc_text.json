@@ -57,5 +57,14 @@
  "api.cmd.edit_sheets": "図面シートの編集",
  "api.cmd.write_documents": "プロジェクト文書の本文",
  "ai.tool.edit_sheets": "図面シートの編集",
- "ai.tool.write_documents": "プロジェクト文書の本文"
+ "ai.tool.write_documents": "プロジェクト文書の本文",
+ "doctext.register": "図面リスト",
+ "doctext.sec.register": "図面",
+ "doctext.col.paper": "用紙",
+ "doctext.pack": "テンプレートパック",
+ "doctext.pack.none": "テンプレートパックを選択",
+ "doctext.pack.apply": "適用",
+ "doctext.pack.hint": "国ごとの文書タイトルと章の文を設定します。入力済みの文は残ります",
+ "doctext.pack.done": "テンプレートパックを適用しました: {name}",
+ "doctext.pack.failed": "テンプレートパックを適用できませんでした: {error}"
 }

@@ -462,6 +462,27 @@ pub(super) fn rooms(f: &Facts) -> Result<Sections, SheetError> {
     Ok(if out.is_empty() { vec![] } else { vec![("rooms", out)] })
 }
 
+/// The drawing register: every sheet of the project in list order with its format and its latest
+/// revision. Empty with no sheets, so a register of nothing prints no chapter.
+pub(super) fn register(f: &Facts) -> Result<Sections, SheetError> {
+    let mut out: Vec<Row> = vec![];
+    for (id, d) in f.m.sheets().map_err(me)? {
+        let revs = f.m.sheet_revision_rows(id).map_err(me)?;
+        let last = revs.last();
+        let paper = d.paper.clone();
+        let (mark, date) = last.map_or_else(Default::default, |r| (r.mark.clone(), r.date.clone()));
+        let value = [d.number.clone(), d.name.clone(), paper.clone(), mark.clone(), date.clone()]
+            .into_iter()
+            .filter(|s| !s.trim().is_empty())
+            .collect::<Vec<_>>()
+            .join("; ");
+        let cells = vec![d.number.clone(), d.name.clone(), paper, mark, date];
+        let label = format!("{} {}", d.number, d.name).trim().to_string();
+        out.push(Row { cells, ..f.known(format!("register.{id}"), label, value) });
+    }
+    Ok(if out.is_empty() { vec![] } else { vec![("register", out)] })
+}
+
 pub(super) fn description(f: &Facts) -> Result<Sections, SheetError> {
     let (areas, rule) = areas(f)?;
     let mut buildups = type_rows(f, "buildups.wall", WALL_TYPES, WALL_LAYERS, false)?;
