@@ -22,6 +22,8 @@ pub struct JournalEntry {
     pub why: Option<String>,
     /// The forward envelope is stored (`Model::journal_src`).
     pub has_src: bool,
+    /// Unix milliseconds; `None` for entries written without a provenance.
+    pub ts: Option<i64>,
     /// Newest live `ai_audit` row for this entry: an undone entry whose number was reused
     /// by a later edit links none.
     pub audit: Option<i64>,
@@ -31,7 +33,7 @@ impl Model {
     /// The latest `limit` entries, newest first.
     pub fn journal(&self, limit: usize) -> Result<Vec<JournalEntry>, Error> {
         let mut st = self.db.prepare(
-            "SELECT seq, kind, element, name, actor, title, why, src IS NOT NULL,              (SELECT max(a.seq) FROM ai_audit a WHERE a.op_seq=op.seq AND a.op_undone=0)              FROM op ORDER BY seq DESC LIMIT ?1",
+            "SELECT seq, kind, element, name, actor, title, why, src IS NOT NULL, ts,              (SELECT max(a.seq) FROM ai_audit a WHERE a.op_seq=op.seq AND a.op_undone=0)              FROM op ORDER BY seq DESC LIMIT ?1",
         )?;
         let rows = st.query_map([limit as i64], |r| {
             Ok(JournalEntry {
@@ -43,7 +45,8 @@ impl Model {
                 title: r.get(5)?,
                 why: r.get(6)?,
                 has_src: r.get(7)?,
-                audit: r.get(8)?,
+                ts: r.get(8)?,
+                audit: r.get(9)?,
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)

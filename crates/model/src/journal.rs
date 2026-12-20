@@ -6,6 +6,7 @@
 //! - `actor`: `ddc_ops::Actor` as JSON; NULL = written before step 40 (unknown).
 //! - `title`, `why`: shown in the history without opening `src`.
 //! - `src`: envelope JSON as TEXT up to `SRC_INLINE` bytes, a raw deflate BLOB above it.
+//! - `ts`: unix milliseconds of the entry; NULL for entries written without a provenance.
 
 use ddc_ops::{Actor, Envelope};
 use rusqlite::{params, types::Value, Connection};
@@ -19,11 +20,12 @@ const SRC_MAX: usize = 64 << 20;
 /// Actor of every row the model writes without a provenance (UI edits).
 pub(crate) const USER: &str = r#"{"kind":"user"}"#;
 
-const COLS: [(&str, &str); 4] = [
+const COLS: [(&str, &str); 5] = [
     ("actor", "TEXT"),
     ("title", "TEXT"),
     ("why", "TEXT"),
     ("src", "BLOB"),
+    ("ts", "INTEGER"),
 ];
 
 /// Who made one journal entry and why; `envelope` is the forward edit when there is one.
@@ -118,10 +120,17 @@ pub(crate) fn stamp_top(db: &Connection, p: &Provenance) -> Result<i64, Error> {
         None => Value::Null,
     };
     db.execute(
-        "UPDATE op SET actor=?1, title=?2, why=?3, src=?4 WHERE seq=?5",
-        params![actor_json(&p.actor)?, p.title, p.why, src, seq],
+        "UPDATE op SET actor=?1, title=?2, why=?3, src=?4, ts=?5 WHERE seq=?6",
+        params![actor_json(&p.actor)?, p.title, p.why, src, now_ms(), seq],
     )?;
     Ok(seq)
+}
+
+pub(crate) fn now_ms() -> i64 {
+    use web_time::{SystemTime, UNIX_EPOCH};
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64)
 }
 
 impl Model {
