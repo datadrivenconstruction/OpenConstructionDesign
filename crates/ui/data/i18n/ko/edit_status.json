@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "길이가 아님: {text}",
  "edit_status.seed.level": "레벨 1",
  "edit_status.seed.wt_masonry": "조적 200",
- "edit_status.ed.opening_placed": "개구부 #{id} 배치됨",
+ "edit_status.ed.opening_placed": "{what} #{id}: 배치됨",
  "edit_status.ed.opening_not_placed": "개구부 배치되지 않음: {e}",
  "edit_status.ed.no_opening": "해당 개구부가 없습니다",
  "edit_status.ed.no_host": "개구부에 벽이 없습니다",

@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "उपकरण या रन के सिरे को नेटवर्क से अलग करता है। कनेक्टर या रन का सिरा चुनें।",
  "cmd.mep.browser": "सिस्टम ब्राउज़र",
  "cmd.mep.browser.desc": "हर रन के लिए सिस्टम, प्रवाह और आकार, उपकरण और सरल जाँच परिणाम दिखाता है।",
- "fe.cat.air_terminal": "एयर टर्मिनल",
- "fe.cat.electrical": "विद्युत उपकरण",
  "tool.conduit": "कंड्यूट",
  "tool.terminal": "एयर टर्मिनल",
  "tool.fixture": "प्लंबिंग फ़िक्सचर",

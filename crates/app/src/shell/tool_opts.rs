@@ -523,7 +523,7 @@ fn opening_type(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor) {
         ui.spacing_mut().item_spacing.x = space::XS;
         caption(ui, th, &tr(ru, "fam_type.pick"));
         pick = TypePick::new(("fam_type.ribbon", kind.model_name()), &items, ed.otool.ty.like)
-            .texts(super::type_items::texts(ru))
+            .texts(super::type_items::texts_tool(ru))
             .hover(tr(ru, "fam_type.pick_tip"))
             .show(ui, th);
     });

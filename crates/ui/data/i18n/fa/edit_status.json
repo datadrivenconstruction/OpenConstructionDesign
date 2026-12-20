@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "طول نیست: {text}",
  "edit_status.seed.level": "تراز 1",
  "edit_status.seed.wt_masonry": "بنایی 200",
- "edit_status.ed.opening_placed": "بازشو #{id} قرار گرفت",
+ "edit_status.ed.opening_placed": "{what} #{id}: قرار گرفت",
  "edit_status.ed.opening_not_placed": "بازشو قرار داده نشد: {e}",
  "edit_status.ed.no_opening": "چنین بازشویی وجود ندارد",
  "edit_status.ed.no_host": "بازشو دیوار میزبان ندارد",

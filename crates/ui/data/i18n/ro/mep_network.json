@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "Deconectează un aparat sau un capăt de traseu de la rețea. Alegeți conectorul sau capătul de traseu.",
  "cmd.mep.browser": "Navigator de sisteme",
  "cmd.mep.browser.desc": "Arată sistemele, debitul și dimensiunile pe fiecare traseu, aparatele și constatările simple de verificare.",
- "fe.cat.air_terminal": "Terminale de aer",
- "fe.cat.electrical": "Aparate electrice",
  "tool.conduit": "Tub",
  "tool.terminal": "Terminal de aer",
  "tool.fixture": "Obiect sanitar",

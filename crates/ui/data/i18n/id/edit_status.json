@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Bukan panjang: {text}",
  "edit_status.seed.level": "Tingkat 1",
  "edit_status.seed.wt_masonry": "Pasangan bata 200",
- "edit_status.ed.opening_placed": "Bukaan #{id} ditempatkan",
+ "edit_status.ed.opening_placed": "{what} #{id}: ditempatkan",
  "edit_status.ed.opening_not_placed": "Bukaan tidak ditempatkan: {e}",
  "edit_status.ed.no_opening": "Bukaan tidak ada",
  "edit_status.ed.no_host": "Bukaan tidak memiliki dinding",

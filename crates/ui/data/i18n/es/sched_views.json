@@ -1,7 +1,7 @@
 {
  "schv.browser": "Tablas de planificación",
  "schv.new": "+ Nueva tabla",
- "schv.new_tip": "Guardar la pestaña abierta como tabla del proyecto",
+ "schv.new_tip": "Elija una categoría: su tabla de planificación se abre y queda en el proyecto",
  "schv.row_tip": "Clic para abrir · arrastre a un plano para colocarla",
  "schv.default": "Tabla",
  "schv.gone": "Esta tabla ya no está en el proyecto",
