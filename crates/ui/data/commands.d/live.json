@@ -2,7 +2,7 @@
  {
   "id": "data.live_join",
   "dialog": true,
-  "icon": "link-add",
+  "icon": "connect",
   "mnemonic": null,
   "shortcuts": [],
   "tab": "data",

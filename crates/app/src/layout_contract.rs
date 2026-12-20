@@ -8566,10 +8566,9 @@ fn live_presence_goes_out_and_held_walls_are_outlined() {
     ben.pump(&mut scratch, 1, std::time::Duration::from_secs(20));
     app.ed.selection = vec![crate::editor::Sel::Wall(wall)];
     app.plan.cursor = Some(ddc_geom::v2(2.0, 1.0));
-    let ctx = egui::Context::default();
     let mut ok = (false, false);
     for _ in 0..400 {
-        let _ = ctx.run(egui::RawInput::default(), |ctx| crate::collab::frame(&mut app, ctx));
+        let _ = probe_id(egui::Id::new("ddc_live"), |ctx| crate::collab::frame(&mut app, ctx));
         ben.pump(&mut scratch, 0, std::time::Duration::ZERO);
         let seen = ben.presence.get("ana").is_some_and(|(c, s)| c[0] == 2.0 && c[1] == 1.0 && s == &vec![key.clone()]);
         let ring = crate::collab::live_win::held_outline(&app, &key);
