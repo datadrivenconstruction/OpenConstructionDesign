@@ -5,7 +5,7 @@
 //! the time of every export phase (`IFC-PROFILE`), run in release by the perf job.
 
 use ddc_model::{ColumnSpec, LayerSpec, Model, OpeningSpec, RoomSpec, SlabSpec, Swing, WallSpec};
-use std::time::Instant;
+use web_time::Instant;
 
 /// Room cells of a storey along x and y, and the cell size, m.
 const CX: f64 = 6.0;

@@ -320,7 +320,7 @@ mod tests {
             let (m, lv, ids) = grid(n, n);
             (0..3)
                 .map(|_| {
-                    let t = std::time::Instant::now();
+                    let t = web_time::Instant::now();
                     let all = m.room_boundaries_on_level(lv).unwrap();
                     assert_eq!(all.len(), ids.len());
                     t.elapsed().as_secs_f64()
