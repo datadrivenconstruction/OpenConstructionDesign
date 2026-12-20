@@ -7,3 +7,11 @@ frames 8
 room-loads run modes
 frames 12
 shot modes.png
+frames 30
+shot modes_moving.png
+country us
+country-values
+frames 8
+scroll 683,600 0,-1400
+frames 6
+shot seismic_fields.png

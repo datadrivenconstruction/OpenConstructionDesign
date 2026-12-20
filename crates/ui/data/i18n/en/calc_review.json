@@ -40,5 +40,6 @@
  "calc.modal.amp": "Amplitude",
  "calc.modal.amp_tip": "Largest drawn displacement in metres; only the picture is scaled, not the result.",
  "calc.modal.amp_off": "Turn on Show in 3D first.",
- "calc.modal.motion_static": "Reduced motion is on: the extreme shape is shown still."
+ "calc.modal.motion_static": "Reduced motion is on: the extreme shape is shown still.",
+ "calc.modal.speed_tip": "Shown at {n} of the real speed: one swing on screen is one real period"
 }

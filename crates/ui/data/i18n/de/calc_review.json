@@ -40,5 +40,6 @@
  "calc.modal.amp": "Amplitude",
  "calc.modal.amp_tip": "Größte gezeichnete Verschiebung in Metern; nur das Bild wird skaliert, nicht das Ergebnis.",
  "calc.modal.amp_off": "Zuerst In 3D zeigen einschalten.",
- "calc.modal.motion_static": "Reduzierte Bewegung ist an: die Extremform wird ruhend gezeigt."
+ "calc.modal.motion_static": "Reduzierte Bewegung ist an: die Extremform wird ruhend gezeigt.",
+ "calc.modal.speed_tip": "Gezeigt mit {n} der echten Geschwindigkeit: eine Schwingung am Bildschirm ist eine echte Periode"
 }

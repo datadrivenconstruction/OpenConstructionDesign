@@ -40,5 +40,6 @@
  "calc.modal.amp": "Amplitud",
  "calc.modal.amp_tip": "Mayor desplazamiento dibujado en metros; solo se escala el dibujo, no el resultado.",
  "calc.modal.amp_off": "Active primero Mostrar en 3D.",
- "calc.modal.motion_static": "Movimiento reducido activado: la forma extrema se muestra quieta."
+ "calc.modal.motion_static": "Movimiento reducido activado: la forma extrema se muestra quieta.",
+ "calc.modal.speed_tip": "Mostrado a {n} de la velocidad real: una oscilación en pantalla es un periodo real"
 }

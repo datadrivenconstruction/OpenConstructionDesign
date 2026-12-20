@@ -909,11 +909,14 @@ fn spectrum_comes_from_the_profile_with_project_values_first() {
     m.set_country_value("seismic.spectrum", Some(Val::Word("ec8_type1".into()))).unwrap();
     m.set_country_value("seismic.soil", Some(Val::Word("ground_b".into()))).unwrap();
     m.set_country_value("seismic.pga", Some(Val::Num(0.2))).unwrap();
+    // No recommended values behind the project's back: S, TB, TC, TD must be stated.
+    let err = ddc_calc::spectrum_from_profile(&m, 1.0, 0.05).unwrap_err();
+    assert!(err.contains("seismic.s "), "{err}");
+    for (k, v) in [("seismic.s", 1.2), ("seismic.tb", 0.15), ("seismic.tc", 0.6), ("seismic.td", 2.0)] {
+        m.set_country_value(k, Some(Val::Num(v))).unwrap();
+    }
     let sp = ddc_calc::spectrum_from_profile(&m, 1.0, 0.05).unwrap();
-    // EN 1998-1 Table 3.2, ground B: S 1.2, plateau 2.5 ag S.
     close("EC8 plateau", sp.sa(0.3), 2.5 * 1.2 * 0.2 * ddc_calc::G, 1e-12);
-    m.set_country_value("seismic.tc", Some(Val::Num(0.6))).unwrap();
-    let sp = ddc_calc::spectrum_from_profile(&m, 1.0, 0.05).unwrap();
     close("EC8 national TC", sp.sa(1.2), 2.5 * 1.2 * 0.2 * ddc_calc::G * 0.6 / 1.2, 1e-12);
     m.set_country_value("seismic.spectrum", Some(Val::Word("asce7".into()))).unwrap();
     let err = ddc_calc::spectrum_from_profile(&m, 1.0, 0.05).unwrap_err();

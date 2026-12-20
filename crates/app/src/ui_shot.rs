@@ -105,6 +105,7 @@ const ACTIONS: &[&str] = &[
     "target",
     "open-sheet",
     "country",
+    "country-values",
     "room-loads",
     "drawing-set",
     "set-pdf",
@@ -814,6 +815,10 @@ pub fn run(
             // the project's country, as the project settings choose it: norms and drawing standard
             "country" => {
                 app.ed.model.set_project_country(s.arg.trim()).map_err(|e| err(&e.to_string()))?;
+            }
+            // the country values window on the structures topic (the seismic fields and their hints)
+            "country-values" => {
+                crate::country_values::open_for_layout(&mut app, "", 0);
             }
             // room loads of the rooms drawn, the Design values window open on them; words: `checked`
             // marks them checked, `run` adds a structural run row, `modes` one with mode shapes

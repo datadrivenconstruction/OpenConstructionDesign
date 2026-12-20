@@ -40,5 +40,6 @@
  "calc.modal.amp": "振幅",
  "calc.modal.amp_tip": "描画する最大変位（m）。図だけを拡大し、結果は変えません。",
  "calc.modal.amp_off": "先に「3Dで表示」をオンにしてください。",
- "calc.modal.motion_static": "動きを減らす設定がオン: 最大変形の形を静止表示します。"
+ "calc.modal.motion_static": "動きを減らす設定がオン: 最大変形の形を静止表示します。",
+ "calc.modal.speed_tip": "実際の速さの {n} で表示：画面上の1回の揺れが実際の1周期です"
 }

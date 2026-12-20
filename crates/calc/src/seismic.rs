@@ -91,15 +91,12 @@ pub fn spectrum_from_profile(m: &Model, q: f64, damping: f64) -> Result<Spectrum
     match kind.as_str() {
         "ec8_type1" | "ec8_type2" => {
             let ag = need("seismic.pga")? * G;
-            let t = if kind == "ec8_type1" { 1 } else { 2 };
+            // The ground type picks the row of the national table the values come from.
             let sc = word(m, "seismic.soil")?.ok_or("seismic.soil is not set")?;
-            let sc = soil(&sc).ok_or(format!("seismic.soil {sc} is no EN 1998-1 ground type"))?;
-            let [s0, tb0, tc0, td0] = Spectrum::ec8_params(t, sc);
-            // National annex values replace the recommended ones where the profile has them.
-            let s = num(m, "seismic.s")?.unwrap_or(s0);
-            let tb = num(m, "seismic.tb")?.unwrap_or(tb0);
-            let tc = num(m, "seismic.tc")?.unwrap_or(tc0);
-            let td = num(m, "seismic.td")?.unwrap_or(td0);
+            soil(&sc).ok_or(format!("seismic.soil {sc} is no EN 1998-1 ground type"))?;
+            // No fallback to the recommended values: a wrong factor is worse than an empty
+            // field, so the project states the national annex values.
+            let (s, tb, tc, td) = (need("seismic.s")?, need("seismic.tb")?, need("seismic.tc")?, need("seismic.td")?);
             Ok(Spectrum::Ec8 { s, tb, tc, td, ag, q, damping, beta: 0.2 })
         }
         "asce7" => Ok(Spectrum::Asce7 {

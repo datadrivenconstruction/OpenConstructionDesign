@@ -72,11 +72,28 @@ impl Shapes {
     }
 }
 
-/// The swing factor at time `t`: sine of one swing per [`SWING_S`]; with reduced motion, or when
+/// The real period scaled by a power of ten so one swing lasts 1 to 10 s on screen:
+/// (shown period, speed against reality). A period that is not positive swings in [`SWING_S`].
+pub fn playback(period: f64) -> (f64, f64) {
+    if !(period > 0.0 && period.is_finite()) {
+        return (SWING_S, 1.0);
+    }
+    let k = (1.0 / period).log10().ceil() as i32;
+    let rate = 10f64.powi(-k);
+    (period / rate, rate)
+}
+
+/// "x0.1": the speed of the animation against the real motion.
+pub fn rate_text(rate: f64) -> String {
+    let n = if rate >= 1.0 { format!("{rate:.0}") } else { format!("{rate}") };
+    format!("\u{00d7}{n}")
+}
+
+/// The swing factor at time `t` for a shown period `shown`; with reduced motion, or when
 /// paused, the still extreme (1).
-pub fn phase(t: f64, playing: bool, reduced: bool) -> f64 {
-    match playing && !reduced {
-        true => (std::f64::consts::TAU * t / SWING_S).sin(),
+pub fn phase(t: f64, shown: f64, playing: bool, reduced: bool) -> f64 {
+    match playing && !reduced && shown > 0.0 {
+        true => (std::f64::consts::TAU * t / shown).sin(),
         false => 1.0,
     }
 }
@@ -188,6 +205,8 @@ pub(crate) fn block(ui: &mut egui::Ui, cx: &crate::hvac_values::Cx, shapes: &Opt
             if hit.inner.clicked() {
                 v.playing = !v.playing;
             }
+            let (_, rate) = playback(s.periods.get(v.mode).copied().unwrap_or(0.0));
+            let _ = ui.label(rate_text(rate)).on_hover_text(cat.t("calc.modal.speed_tip").replace("{n}", &rate_text(rate)));
             ui.label(cat.t("calc.modal.amp"));
             let _ = ui
                 .add_enabled(v.on, egui::Slider::new(&mut v.amp, AMP_RANGE).logarithmic(true).suffix(" m").max_decimals(2))
@@ -284,7 +303,8 @@ pub fn overlay3d(ed: &crate::editor::Editor, ui: &mut egui::Ui, rect: Rect, proj
     let Ok(a) = ed.model.analytical() else {
         return;
     };
-    let ph = phase(ui.input(|i| i.time), playing, reduced);
+    let (shown, _) = playback(s.periods.get(mode).copied().unwrap_or(0.0));
+    let ph = phase(ui.input(|i| i.time), shown, playing, reduced);
     let painter = ui.painter_at(rect);
     let color = crate::overlay::pal(ui.visuals().dark_mode).selection;
     for [p, q] in segments(&a, &s, mode, amp, ph, ed.elevation, project) {
@@ -293,75 +313,5 @@ pub fn overlay3d(ed: &crate::editor::Editor, ui: &mut egui::Ui, rect: Rect, proj
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn blob(keys: &[&str], periods: &[f64], data: &[f64]) -> Vec<u8> {
-        let h = serde_json::json!({ "v": 1, "part": "modes", "rows": keys, "periods": periods,
-            "cols": ["ux", "uy", "uz", "rx", "ry", "rz"] })
-        .to_string();
-        let mut b = b"DDCB".to_vec();
-        b.extend_from_slice(&1u32.to_le_bytes());
-        b.extend_from_slice(&(h.len() as u32).to_le_bytes());
-        b.extend_from_slice(h.as_bytes());
-        for v in data {
-            b.extend_from_slice(&v.to_le_bytes());
-        }
-        b
-    }
-
-    fn two_modes() -> Shapes {
-        // mode 1: node b sways 2 in X; mode 2: node b moves 1 in Y and 1 in Z
-        let d = [0., 0., 0., 0., 0., 0., 2., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 1., 1., 0., 0., 0.];
-        let stats = serde_json::json!({ "modal": { "modes": [ { "ratio": [0.8, 0.0, 0.0] } ] } });
-        Shapes::parse(7, &blob(&["a", "b"], &[0.5, 0.25], &d), &stats).unwrap()
-    }
-
-    #[test]
-    fn a_modes_blob_is_read_with_periods_and_mass_ratios() {
-        let s = two_modes();
-        assert_eq!((s.run, s.count(), s.keys.clone()), (7, 2, vec!["a".to_string(), "b".into()]));
-        assert_eq!(s.ratios, vec![[0.8, 0.0, 0.0], [0.0; 3]]);
-        assert_eq!(s.peak(0), 2.0);
-        assert!((s.peak(1) - 2f64.sqrt()).abs() < 1e-12);
-        let good = blob(&["a"], &[1.0], &[0.0; 6]);
-        assert!(Shapes::parse(1, &good[..good.len() - 8], &serde_json::Value::Null).is_none(), "short data");
-        assert!(Shapes::parse(1, b"XXXX", &serde_json::Value::Null).is_none());
-    }
-
-    #[test]
-    fn displaced_nodes_follow_the_shape_scaled_to_the_amplitude_and_phase() {
-        let s = two_modes();
-        let nodes = [[0.0, 0.0, 0.0], [0.0, 0.0, 3.0], [9.0, 9.0, 9.0]];
-        let keys: Vec<String> = ["a", "b", "new"].iter().map(|k| k.to_string()).collect();
-        let at = displaced(&nodes, &keys, &s, 0, 0.5, 1.0);
-        assert_eq!(at, vec![[0.0, 0.0, 0.0], [0.5, 0.0, 3.0], [9.0, 9.0, 9.0]], "peak is the amplitude; unknown node stays");
-        assert_eq!(displaced(&nodes, &keys, &s, 0, 0.5, -1.0)[1], [-0.5, 0.0, 3.0]);
-        let y = displaced(&nodes, &keys, &s, 1, 2f64.sqrt(), 1.0)[1];
-        assert!((y[1] - 1.0).abs() < 1e-12 && (y[2] - 4.0).abs() < 1e-12);
-        assert_eq!(displaced(&nodes, &keys, &s, 5, 1.0, 1.0), nodes.to_vec(), "no such mode: still");
-    }
-
-    #[test]
-    fn the_screenshot_run_reads_back_and_sways_the_top_most() {
-        let a = ddc_model::Analytical {
-            nodes: vec![ddc_geom::v3(0.0, 0.0, 0.0), ddc_geom::v3(0.0, 0.0, 6.0)],
-            node_keys: vec!["n0".into(), "n1".into()],
-            ..Default::default()
-        };
-        let (b, stats) = shot_run(&a);
-        let s = Shapes::parse(3, &b, &stats).unwrap();
-        assert_eq!((s.count(), s.ratios[1]), (3, [0.0, 0.74, 0.0]));
-        let nodes = [[0.0, 0.0, 0.0], [0.0, 0.0, 6.0]];
-        assert_eq!(displaced(&nodes, &a.node_keys, &s, 0, 0.3, 1.0), vec![[0.0, 0.0, 0.0], [0.3, 0.0, 6.0]]);
-    }
-
-    #[test]
-    fn reduced_motion_and_pause_show_the_still_extreme() {
-        assert_eq!(phase(0.3, true, true), 1.0);
-        assert_eq!(phase(0.3, false, false), 1.0);
-        assert!(phase(0.0, true, false).abs() < 1e-12);
-        assert!((phase(SWING_S / 4.0, true, false) - 1.0).abs() < 1e-12);
-        assert!((phase(SWING_S * 0.75, true, false) + 1.0).abs() < 1e-12);
-    }
-}
+#[path = "mode_shapes_tests.rs"]
+mod tests;
