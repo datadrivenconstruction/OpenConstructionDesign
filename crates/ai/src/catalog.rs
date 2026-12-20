@@ -4402,6 +4402,7 @@ mod tests {
         ok("page", json!({ "set": "s3", "cursor": "s3@50" }));
         ok("view_snapshot", json!({ "max_px": 1280 }));
         ok("export_dwg", json!({}));
+        ok("save_version", json!({ "name": "Issued", "author": "A", "message": "m" }));
         ok("export_dwg", json!({ "sheets": ["A-101", "A-102"], "path": "out/plans.dwg" }));
         bad("export_dwg", json!({ "sheets": "A-101" }));
         bad("export_dwg", json!({ "path": 5 }));

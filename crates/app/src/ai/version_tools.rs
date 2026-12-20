@@ -223,4 +223,14 @@ mod tests {
         assert_eq!(t[0]["added"], json!(2));
         assert_eq!(t[0]["removed"], json!(1));
     }
+
+    #[test]
+    fn a_branch_goes_to_a_plain_ddc_name_beside_the_project() {
+        let p = Path::new("/w/house.ddc");
+        assert_eq!(branch_target(p, " option-b.ddc ").unwrap(), Path::new("/w/option-b.ddc"));
+        for bad in ["../x.ddc", "sub/x.ddc", "/abs.ddc", "x.txt", "", "."] {
+            let e = branch_target(p, bad).unwrap_err();
+            assert!(e.starts_with("branch_to: got"), "{bad}: {e}");
+        }
+    }
 }
