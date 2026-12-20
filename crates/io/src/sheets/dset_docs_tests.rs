@@ -148,9 +148,9 @@ fn room_tags_of_every_sample_stand_off_the_axes_and_section_lines() {
             }
         }
     }
-    // the office stair is narrower between its frame and its axis than its tag: one line of
-    // it stays on a line there; the samples had 30 and more such lines before
-    assert!(bad.len() <= 1, "{}", bad.join("\n"));
+    // a tag keeps its full form before it leaves a line: the narrow office stair and one school
+    // room keep a line under one of their words; the samples had eight before
+    assert!(bad.len() <= 2, "{}", bad.join("\n"));
 }
 
 fn kinds(m: &Model) -> BTreeSet<String> {
