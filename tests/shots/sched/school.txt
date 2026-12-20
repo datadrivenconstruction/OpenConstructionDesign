@@ -1,0 +1,13 @@
+size 1366x1000
+scale 1
+sample-demo school
+frames 4
+drawing-set construction
+wait 3
+sched-dump school
+set-pdf school.pdf
+frames 4
+open-sheet 1
+wait 2
+frames 6
+shot school_cover.png
