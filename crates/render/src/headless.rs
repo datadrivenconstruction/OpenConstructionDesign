@@ -1884,7 +1884,7 @@ mod tests {
         let scene = Scene::new(with);
         let cam = eye_at(-1.2, 0.5, 400.0);
         let mut vals: std::collections::BTreeMap<(usize, usize), Vec<u32>> = Default::default();
-        for sel in 0..96 {
+        for sel in 0..128 {
             std::env::set_var("DDC_PROBE_SEL", sel.to_string());
             let Ok(mut v) = Views::new(&scene, 1, (192, 128)) else { return eprintln!("offscreen skipped") };
             let budgets = Budgets::of(Tier::Speed, v.class);
@@ -1892,7 +1892,7 @@ mod tests {
             let img = v.frame(std::slice::from_ref(&cam)).remove(0);
             for (i, p) in img.chunks(4).enumerate() {
                 if p[2] == 165 {
-                    vals.entry((i % 192, i / 192)).or_insert_with(|| vec![u32::MAX; 96])[sel] = u32::from(p[0]) << 8 | u32::from(p[1]);
+                    vals.entry((i % 192, i / 192)).or_insert_with(|| vec![u32::MAX; 128])[sel] = u32::from(p[0]) << 8 | u32::from(p[1]);
                 }
             }
         }
@@ -1900,12 +1900,13 @@ mod tests {
         let names = ["elem", "wx", "wy", "wz", "z", "d", "px"];
         let mut out = vec![];
         for ((x, y), v) in &vals {
-            let f: Vec<String> = (0..48)
+            if !(56..=61).contains(x) || !(40..=45).contains(y) { continue; }
+            let f: Vec<String> = (0..64)
                 .map(|k| {
                     let (a, b) = (v[2 * k], v[2 * k + 1]);
                     if a == u32::MAX || b == u32::MAX { return "?".into(); }
                     let x = f32::from_bits(a << 16 | b);
-                    let n = if k < 7 { names[k].to_string() } else if k < 52 { format!("n{}.{}", (k - 7) / 5, ["id", "dq", "front", "nz", "nx"][(k - 7) % 5]) } else { k.to_string() };
+                    let n = if k < 7 { names[k].to_string() } else if k < 52 && k >= 7 { format!("n{}.{}", (k - 7) / 5, ["id", "dq", "front", "nz", "nx"][(k - 7) % 5]) } else { k.to_string() };
                     format!("{n}={x:e}")
                 })
                 .collect();

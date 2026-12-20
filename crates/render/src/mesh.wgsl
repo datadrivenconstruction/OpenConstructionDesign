@@ -504,7 +504,7 @@ struct LineOut {
 // of the edge is seen, and there the edge comes before its faces. Where another element is seen,
 // the edge is hidden as soon as it lies behind it, whatever the slope and the distance.
 const PROBE_SEL: i32 = 0;
-var<private> PV: array<f32, 48>;
+var<private> PV: array<f32, 64>;
 fn line_depth(i: VOut, px: f32) -> f32 {
     let z = i.clip.z;
     let ip = vec2<i32>(i.clip.xy);
@@ -539,9 +539,10 @@ fn line_depth(i: VOut, px: f32) -> f32 {
     PV[0] = f32(i.elem); PV[1] = i.world.x; PV[2] = i.world.y; PV[3] = i.world.z;
     PV[4] = z; PV[5] = d; PV[6] = px;
     if (hi > 0.0) {
-        if (z >= d || z >= (2.0 * lo - hi) * 0.9999) { return min(max(z, hi) * 1.00001, 1.0); }
+        PV[54] = lo; PV[55] = hi;
+        if (z >= d || z >= (2.0 * lo - hi) * 0.9999) { PV[63] = 1.0; return min(max(z, hi) * 1.00001, 1.0); }
         // an edge on the far side of its own body: its faces hide it
-        if (id == i.elem) { return z; }
+        if (id == i.elem) { PV[63] = 2.0; return z; }
     }
     // An edge in the plane of the face seen here lies on that face: it shows. The test is in world
     // space, not depth: both sides are f32 world points and a plane from the same pixel, so the
@@ -550,12 +551,14 @@ fn line_depth(i: VOut, px: f32) -> f32 {
     let seen = textureLoad(id_tex, at, 0);
     let o = bitcast<vec2<f32>>(seen.yz);
     let off = dot(plane_normal(o), i.world) - bitcast<f32>(seen.w);
+    PV[52] = off; PV[53] = tol; PV[56] = f32(id); PV[57] = o.x; PV[58] = o.y;
     if (d > z && id != GROUND_ID && abs(o.x) <= 1.0 && abs(off) <= tol) {
+        PV[63] = 3.0;
         return min(d * 1.00001, 1.0);
     }
     // the line is a pixel wide: one that ends under the outline of another element stays under it
     if (under && (hi <= 0.0 || id != GROUND_ID)) { return 0.0; }
-    PV[47] = 1.0;
+    PV[63] = 4.0;
     return min(z * 1.00001, 1.0);
 }
 
@@ -570,7 +573,7 @@ fn fs_line(i: VOut) -> LineOut {
     o.depth = line_depth(i, px);
     // the far end is also the cleared depth: a hidden line must not pass where nothing is drawn
     if (o.depth <= 0.0) { discard; }
-    if (PV[47] > 0.0 && i.elem >= 10u && i.elem < 100u) {
+    if (PV[63] > 0.0 && i.elem >= 10u && i.elem < 100u) {
         // one f32 per frame: half of its bits in r, g; b marks a probe pixel
         let bits = bitcast<u32>(PV[PROBE_SEL / 2]);
         let h = select(bits & 0xFFFFu, bits >> 16u, PROBE_SEL % 2 == 0);
