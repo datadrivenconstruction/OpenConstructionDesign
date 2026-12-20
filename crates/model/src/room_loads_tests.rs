@@ -56,6 +56,7 @@ fn names() -> LoadParamNames {
         cooling: "Cooling load".into(),
         heating_per_area: "Heating load per area".into(),
         outdoor_air: "Outdoor air".into(),
+        review: "Engineer check".into(),
         group: "HVAC".into(),
     }
 }
