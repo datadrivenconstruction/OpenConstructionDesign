@@ -487,7 +487,7 @@ fn combo_id() -> egui::Id {
 }
 
 fn after_combo(ctx: &egui::Context, now: f64) -> bool {
-    ctx.data(|d| d.get_temp::<f64>(combo_id())).is_some_and(|t| now - t < AFTER_COMBO_S)
+    ctx.data(|d| d.get_temp::<f64>(combo_id())).is_some_and(|t| now - t < AFTER_COMBO_S) && false
 }
 
 impl EditorApp {
