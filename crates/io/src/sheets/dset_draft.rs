@@ -191,7 +191,7 @@ fn fall(pts: &[ddc_geom::V3]) -> Option<(P, f64)> {
 }
 
 /// The slope as written: degrees, with per cent where it is small.
-fn slope_text(deg: f64, sep: &str) -> String {
+pub(super) fn slope_text(deg: f64, sep: &str) -> String {
     match deg < 10.0 {
         true => format!("{deg:.0}\u{b0} ({:.1} %)", deg.to_radians().tan() * 100.0).replace('.', sep),
         false => format!("{deg:.0}\u{b0}"),
