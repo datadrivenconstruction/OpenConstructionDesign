@@ -43,6 +43,18 @@ class Judge(unittest.TestCase):
         self.assertEqual(status(b.judge(base, line(orbit_fps=26.0)))["orbit_fps"], "worse")
         self.assertEqual(status(b.judge(base, line(orbit_fps=45.0)))["orbit_fps"], "ok")
 
+    def test_orbit_noise_widens_the_limit(self):
+        base = line(orbit_fps=30.0)
+        self.assertEqual(status(b.judge(base, line(orbit_fps=24.0)))["orbit_fps"], "worse")
+        self.assertEqual(status(b.judge(base, line(orbit_fps=24.0, orbit_noise=0.2)))["orbit_fps"], "ok")
+        self.assertEqual(status(b.judge(base, line(orbit_fps=15.0, orbit_noise=0.2)))["orbit_fps"], "worse")
+
+    def test_render_runs_are_reduced_to_the_median_with_their_spread(self):
+        got = [{"orbit_fps": f, "gpu_first_frame_ms": 100.0 + f, "render_adapter": "x"} for f in (10.0, 12.0, 11.0, 30.0, 9.0)]
+        out = b.aggregate_render(got)
+        self.assertEqual((out["orbit_fps"], out["render_runs"], out["gpu_first_frame_ms"]), (11.0, 5, 111.0))
+        self.assertAlmostEqual(out["orbit_noise"], (30.0 - 9.0) / 11.0, places=2)
+
     def test_a_metric_without_baseline_passes_and_is_named(self):
         rows = b.judge(None, line())
         self.assertEqual(set(status(rows).values()), {"none"})

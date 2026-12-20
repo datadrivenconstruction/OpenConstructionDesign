@@ -77,7 +77,10 @@ def judge(base, cur):
         b, c = scaled(name, bm[name], bc), scaled(name, cm[name], cc)
         lower = METRICS[name][1]
         change = (c / b - 1) if b else 0.0
-        worse = change > LIMIT if lower else change < -LIMIT
+        limit = LIMIT
+        if name == "orbit_fps":  # a software-rendered orbit is noisy: twice the spread of either run
+            limit = max(LIMIT, 2 * (cur.get("orbit_noise") or 0), 2 * ((base or {}).get("orbit_noise") or 0))
+        worse = change > limit if lower else change < -limit
         if worse and METRICS[name][0] == "ms":  # a few ms on a fast metric is noise
             worse = abs(cm[name] - bm[name] * (cc / bc if bc and cc else 1.0)) > FLOOR_MS
         rows.append((name, bm[name], cm[name], change, "worse" if worse else "ok"))
@@ -165,8 +168,8 @@ def cargo_line(size, reps):
     return json.loads(m[-1])
 
 
-def render_line(size, frames=20):
-    """`ddc-app --bench synthetic:N` of the release build; None where no adapter is available."""
+def render_once(size, frames):
+    """One `ddc-app --bench synthetic:N` of the release build; None where no adapter is available."""
     out = os.path.join(ROOT, "target", f"render_bench_{size}.jsonl")
     if os.path.exists(out):
         os.remove(out)
@@ -182,8 +185,36 @@ def render_line(size, frames=20):
         return None
     r = json.loads(open(out, encoding="utf-8").read().splitlines()[-1])
     p50 = (r.get("moving") or {}).get("p50_ms") or 0
-    return {"gpu_first_frame_ms": r.get("cold_first_frame_ms"), "orbit_fps": round(1000 / p50, 2) if p50 else None,
+    return {"gpu_first_frame_ms": r.get("cold_first_frame_ms"), "orbit_fps": 1000 / p50 if p50 else None,
             "render_adapter": r.get("adapter")}
+
+
+def render_line(size, frames=20, runs=5, budget_s=900):
+    """Median of up to `runs` render benches (stops when `budget_s` is used up); `orbit_noise` is the
+    spread of the orbit rate relative to its median, which widens the limit for that metric."""
+    t0, got = time.time(), []
+    while len(got) < runs and (not got or time.time() - t0 < budget_s):
+        r = render_once(size, frames)
+        if not r:
+            break
+        got.append(r)
+    if not got:
+        return None
+    return aggregate_render(got)
+
+
+def aggregate_render(got):
+    import statistics
+    fps = [g["orbit_fps"] for g in got if g.get("orbit_fps")]
+    first = [g["gpu_first_frame_ms"] for g in got if g.get("gpu_first_frame_ms")]
+    out = {"render_adapter": got[0].get("render_adapter"), "render_runs": len(got)}
+    if fps:
+        med = statistics.median(fps)
+        out["orbit_fps"] = round(med, 2)
+        out["orbit_noise"] = round((max(fps) - min(fps)) / med, 3) if len(fps) > 1 and med else 0.0
+    if first:
+        out["gpu_first_frame_ms"] = round(statistics.median(first), 1)
+    return out
 
 
 def run_check(lines, ledger_path, set_baseline, dash):
