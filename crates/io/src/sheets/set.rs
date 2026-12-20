@@ -1400,6 +1400,7 @@ impl MarkupOverlay {
             let mut it = it.clone();
             match &mut it {
                 pdf::Item::Polyline { layer, .. }
+                | pdf::Item::Arc { layer, .. }
                 | pdf::Item::Text { layer, .. }
                 | pdf::Item::Fill { layer, .. }
                 | pdf::Item::Image { layer, .. }
