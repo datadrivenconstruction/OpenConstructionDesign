@@ -208,7 +208,7 @@ fn apply(m: &mut Model, p: &DsetPlan) -> Result<DsetApplied, Error> {
         None => m.add_sheet_set(&p.set_name, &out.sheets)?,
     };
     for (sh, &id) in p.sheets.iter().zip(&out.sheets) {
-        place_views(m, id, sh, &out.views)?;
+        place_views(m, id, sh, &out.views, None)?;
         let key_of = |s: &DsetSchedule| s.key.replace(DSET_SET, &out.set.to_string());
         let mut have = vec![];
         for (sid, p) in m.schedule_places(id)? {

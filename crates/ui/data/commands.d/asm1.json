@@ -1,7 +1,7 @@
 [
  {
   "id": "view.assembly_sheet",
-  "icon": "detail-comp",
+  "icon": "ortho",
   "mnemonic": null,
   "shortcuts": [],
   "tab": "view",
