@@ -166,17 +166,14 @@ pub(crate) fn block(ui: &mut egui::Ui, cx: &crate::hvac_values::Cx, shapes: &Opt
         v.reduced = th.reduced_motion;
         v.seen = pass;
         cx.text(ui, &cat.t("calc.modal.shapes"), sem.text_primary);
-        let _ = ui.checkbox(&mut v.on, cat.t("calc.modal.show")).on_hover_text(cat.t("calc.modal.show_tip"));
+        let show = cat.t("calc.modal.show");
+        let _ = ddc_ui::widgets::checkbox(ui, th, &mut v.on, &show).on_hover_text(cat.t("calc.modal.show_tip"));
         let hidden = cat.t("calc.modal.play_off_hidden");
         ui.horizontal_wrapped(|ui| {
-            let r = egui::ComboBox::from_id_salt("modal_mode")
-                .selected_text(mode_text(cat, &s, v.mode))
-                .show_ui(ui, |ui| {
-                    for i in 0..s.count() {
-                        ui.selectable_value(&mut v.mode, i, mode_text(cat, &s, i));
-                    }
-                });
-            let _ = r.response.on_hover_text(cat.t("calc.modal.mode_tip"));
+            let names: Vec<String> = (0..s.count()).map(|i| mode_text(cat, &s, i)).collect();
+            let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+            let r = ddc_ui::widgets::dropdown(ui, th, "modal_mode", &mut v.mode, &refs, None);
+            let _ = r.on_hover_text(cat.t("calc.modal.mode_tip"));
         });
         ui.horizontal_wrapped(|ui| {
             let motion = cat.t("calc.modal.play_off_motion");
