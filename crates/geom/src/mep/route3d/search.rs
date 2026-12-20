@@ -64,6 +64,10 @@ impl Lattice {
         let [i, j, k] = self.ijk[n as usize];
         v3(self.xs[i as usize], self.ys[j as usize], self.zs[k as usize])
     }
+    /// The directions free to leave a node by, a bit each.
+    pub fn open(&self, n: u32) -> u32 {
+        u32::from(self.dirs[n as usize])
+    }
     #[inline]
     pub fn step(&self, n: u32, d: u8) -> Option<u32> {
         ((self.dirs[n as usize] >> d) & 1 == 1).then(|| (n as i64 + self.delta[d as usize]) as u32)
