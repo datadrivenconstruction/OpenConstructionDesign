@@ -1,9 +1,10 @@
-# A frame-only structure: its drawing set plans show the grid axis chains.
+# A frame-only structure (grid, columns, beams, floors; no walls): its plans show the grid axis chains.
 size 1366x1000
 scale 1
-ai-demo scene:concrete
+ai-demo file:tests/shots/frame-dims/frame_scene.json
 ai-apply
 quiet
+run ai.panel
 frames 4
 drawing-set construction
 wait 3
@@ -19,11 +20,3 @@ open-sheet 4
 wait 2
 frames 6
 shot frame_sheet_4.png
-open-sheet 5
-wait 2
-frames 6
-shot frame_sheet_5.png
-open-sheet 6
-wait 2
-frames 6
-shot frame_sheet_6.png
