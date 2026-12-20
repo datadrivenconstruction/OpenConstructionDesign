@@ -192,7 +192,7 @@ fn write_spec(db: &Connection, id: i64, s: &View3dSpec) -> Result<(), Error> {
     Ok(())
 }
 
-fn read_spec(db: &Connection, id: i64) -> Result<Option<View3dSpec>, Error> {
+pub(crate) fn read_spec(db: &Connection, id: i64) -> Result<Option<View3dSpec>, Error> {
     let name: Option<String> = db
         .query_row(
             "SELECT name FROM view_def WHERE id=?1 AND kind=?2",
@@ -278,9 +278,11 @@ impl Model {
             if read_spec(db, id)?.is_none() {
                 return Err(Error::Invalid(format!("no such 3D view {id}")));
             }
+            // its viewports go with the view; undo brings them back after it
             let inv = Inv::default()
                 .restore(db, "view_def", "id", id)?
-                .then(spec_inv(db, id)?);
+                .then(spec_inv(db, id)?)
+                .then(crate::sheets::drop_viewports(db, "view3d", id)?);
             db.execute("DELETE FROM view_def WHERE id=?1", [id])?;
             db.execute(
                 "DELETE FROM prop WHERE kind=?1 AND ref=?2",

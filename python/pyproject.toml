@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "openconstructiondesign"
+version = "0.1.0"
+description = "Python client for OpenConstructionDesign: every editor command as a typed method, sync and async"
+readme = "README.md"
+license = "AGPL-3.0-only"
+requires-python = ">=3.10"
+authors = [{ name = "DataDrivenConstruction" }]
+keywords = ["bim", "cad", "construction", "mcp", "jupyter"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering",
+  "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+pandas = ["pandas>=1.5"]
+test = ["pytest>=7"]
+
+[project.urls]
+Homepage = "https://github.com/datadrivenconstruction/OpenConstructionDesign"
+Documentation = "https://github.com/datadrivenconstruction/OpenConstructionDesign/blob/main/docs/python-api.md"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ocd"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

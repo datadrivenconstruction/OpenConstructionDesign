@@ -477,26 +477,69 @@ fn rebar(ed: &Editor, lang: Lang) -> (Vec<Col>, Vec<Row>) {
     (cols, rows)
 }
 
-/// Weight of bars: volume times the density of the type's material; blank where the material
-/// has none, so a total never passes a partial sum off as the whole.
+/// Weight of members: volume times the density of the material (a column's or beam's type, or
+/// each part of the other structural kinds); blank where a material has none, so a total never
+/// passes a partial sum off as the whole.
 fn weight(ed: &Editor, cat: Cat, lang: Lang, cols: &mut Vec<Col>, rows: &mut [Row]) {
     let Some(vi) = cols.iter().position(|c| c.key == "vol") else { return };
-    let table = if cat == Cat::Columns { "col" } else { "beam" };
-    let mats: std::collections::HashMap<i64, String> = ed
-        .model
-        .sql()
-        .prepare(&format!("SELECT e.id, t.material FROM {table} e JOIN member_type t ON t.id=e.mtype"))
-        .and_then(|mut st| st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?.collect())
-        .unwrap_or_default();
-    let mut rho: std::collections::HashMap<&str, Option<f64>> = std::collections::HashMap::new();
+    let mut rho: std::collections::HashMap<String, Option<f64>> = std::collections::HashMap::new();
+    let mut density = |m: &str| -> Option<f64> {
+        *rho.entry(m.to_string()).or_insert_with(|| {
+            ed.model.material(m).ok().and_then(|x| x.spec.density).filter(|d| d.is_finite() && *d > 0.0)
+        })
+    };
+    let table = match cat {
+        Cat::Columns => Some("col"),
+        Cat::Beams => Some("beam"),
+        _ => None,
+    };
+    // element id -> kg, or None when one of its materials has no density
+    let mut kgs: std::collections::HashMap<i64, Option<f64>> = std::collections::HashMap::new();
+    match table {
+        Some(table) => {
+            let mats: Vec<(i64, String)> = ed
+                .model
+                .sql()
+                .prepare(&format!("SELECT e.id, t.material FROM {table} e JOIN member_type t ON t.id=e.mtype"))
+                .and_then(|mut st| st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?.collect())
+                .unwrap_or_default();
+            for r in rows.iter() {
+                if let (Some(m), Val::N(v)) = (mats.iter().find(|x| x.0 == r.id), &r.vals[vi]) {
+                    kgs.insert(r.id, density(&m.1).map(|d| v * d));
+                }
+            }
+        }
+        None => {
+            let kind = match cat {
+                Cat::Footings => "footing",
+                Cat::StripFootings => "strip_footing",
+                Cat::Rafts => "raft",
+                Cat::Braces => "brace",
+                Cat::Trusses => "truss",
+                _ => "beam_system",
+            };
+            let parts: Vec<(i64, Option<String>, Option<f64>)> = ed
+                .model
+                .sql()
+                .prepare("SELECT ref, material, volume FROM struct_qty WHERE kind=?1")
+                .and_then(|mut st| {
+                    st.query_map([kind], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, Option<f64>>(2)?)))?.collect()
+                })
+                .unwrap_or_default();
+            for (id, m, v) in parts {
+                let v = v.unwrap_or(0.0);
+                let part = m.as_deref().and_then(&mut density).map(|d| v * d);
+                let e = kgs.entry(id).or_insert(Some(0.0));
+                *e = match (*e, part) {
+                    (Some(a), Some(b)) if v.is_finite() => Some(a + b),
+                    _ => None,
+                };
+            }
+        }
+    }
     for r in rows.iter_mut() {
-        let d = mats.get(&r.id).and_then(|m| {
-            *rho.entry(m.as_str()).or_insert_with(|| {
-                ed.model.material(m).ok().and_then(|x| x.spec.density).filter(|d| d.is_finite() && *d > 0.0)
-            })
-        });
-        let kg = match (&r.vals[vi], d) {
-            (Val::N(v), Some(d)) if v.is_finite() => Val::N(v * d),
+        let kg = match kgs.get(&r.id) {
+            Some(Some(k)) => Val::N(*k),
             _ => Val::T(String::new()),
         };
         r.vals.push(kg);
@@ -551,7 +594,10 @@ pub fn build(ed: &Editor, cat: Cat, lang: Lang) -> (Vec<Col>, Vec<Row>) {
         .collect::<Vec<Row>>();
     let mut rows = rows;
     let mut cols = cols;
-    if matches!(cat, Cat::Columns | Cat::Beams) {
+    if matches!(
+        cat,
+        Cat::Columns | Cat::Beams | Cat::Footings | Cat::StripFootings | Cat::Rafts | Cat::Braces | Cat::Trusses | Cat::BeamSystems
+    ) {
         weight(ed, cat, lang, &mut cols, &mut rows);
     }
     if cat == Cat::Components {

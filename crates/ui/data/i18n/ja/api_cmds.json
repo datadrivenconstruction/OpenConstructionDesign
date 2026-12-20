@@ -64,6 +64,7 @@
  "api.cmd.draft_status": "エージェントのドラフトの状態",
  "api.cmd.discard_draft": "エージェントのドラフトを破棄",
  "api.cmd.plan_status": "適用を待つバッチの状態",
+ "api.cmd.journal_read": "編集履歴：誰が、いつ、何を",
  "api.cmd.plan_station": "ルールに基づいて地下鉄駅を計画",
  "api.cmd.ops_dry_run": "操作エンベロープをドライラン",
  "api.cmd.ops_propose": "適用のための操作エンベロープを提案",

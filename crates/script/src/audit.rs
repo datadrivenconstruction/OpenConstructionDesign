@@ -119,6 +119,7 @@ pub(crate) fn label(f: &FormV) -> String {
         }
         Shape::Extrude { prof, .. } | Shape::Sweep { prof, .. } => section_label(prof),
         Shape::Loft { .. } => "loft".into(),
+        Shape::Revolve { .. } => "revolve".into(),
     }
 }
 
@@ -200,6 +201,17 @@ pub(crate) fn geo_of(f: &FormV) -> Geo {
                 grow(&mut b, at.add(V3::new(e[0], e[2], 0.0)), 0.0);
                 grow(&mut b, at.add(V3::new(e[1], e[3], 0.0)), 0.0);
             }
+            Geo { bbox: b, axis: None }
+        }
+        Shape::Revolve { prof, a, b: tip, .. } => {
+            let e = extents(prof);
+            let Some(d) = tip.sub(*a).unit() else {
+                return Geo { bbox: b, axis: None };
+            };
+            // a sphere of radius max r around each end of the profile's axis span bounds the solid
+            let r = e[1].abs().max(e[0].abs());
+            grow(&mut b, a.add(d.scale(e[2])), r);
+            grow(&mut b, a.add(d.scale(e[3])), r);
             Geo { bbox: b, axis: None }
         }
     }

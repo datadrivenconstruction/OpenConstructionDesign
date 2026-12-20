@@ -375,6 +375,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     // derivatives first, in uniform control flow; sampling below uses explicit gradients
     let dp_x = dpdx(i.world);
     let dp_y = dpdy(i.world);
+    set_facet(i, dp_x, dp_y);
     let duv_x = dpdx(i.uv);
     let duv_y = dpdy(i.uv);
     if (i.tag >= 0x80000000u || clipped(i.world) || face_dropped(i.tag, i.clip.xy, i.elem)) { discard; }
@@ -551,6 +552,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
 // Premultiplied by the pane's coverage, then divided by it: blending scales it back.
 @fragment
 fn fs_glass_real(i: VOut) -> @location(0) vec4<f32> {
+    set_facet(i, dpdx(i.world), dpdy(i.world));
     if ((i.tag & 0xE0000000u) == 0x60000000u) {
         // network shell (insulation): the shared pane
         return glass_pane(i, true);

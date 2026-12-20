@@ -569,6 +569,32 @@ fn family_twins(all: &[Row], hits: &[&Row], by_cat: &HashMap<String, usize>) -> 
     (!out.is_empty()).then_some(J::Object(out))
 }
 
+/// Columns and beams of the target as quantities for the estimate: volume and surface from the
+/// member tables, the length of a beam, the storey and the type name of its row.
+fn member_qtys(c: &Core, want: &std::collections::HashSet<(String, i64)>) -> Vec<ddc_io::takeoff::MemberQty> {
+    let all = rows::listed(&c.ed);
+    let levels = level_lookup(c);
+    let row: HashMap<(&'static str, i64), &Row> =
+        all.iter().filter(|r| r.cat == "column" || r.cat == "beam").map(|r| ((rows::key_of(r).table(), r.id()), r)).collect();
+    rows::element_materials(&c.ed.model)
+        .into_iter()
+        .filter(|q| (q.table == "col" || q.table == "beam") && want.contains(&(q.table.to_string(), q.id)))
+        .map(|q| {
+            let r = row.get(&(q.table, q.id));
+            ddc_io::takeoff::MemberQty {
+                element_key: format!("{}:{}", q.table, q.id),
+                element_type: if q.table == "col" { "Column" } else { "Beam" }.into(),
+                storey: r.and_then(|r| levels.get(&r.level).cloned()),
+                type_name: r.map(|r| r.ty.clone()).unwrap_or_default(),
+                material: q.material,
+                length_m: r.and_then(|r| r.nums.iter().find(|n| n.0 == "length").map(|n| n.1)),
+                surface_m2: q.area,
+                volume_m3: q.volume,
+            }
+        })
+        .collect()
+}
+
 /// Materials named in a cost reply; the rest are counted.
 const COST_MATERIALS: usize = 30;
 
@@ -582,26 +608,26 @@ fn cost_estimate(c: &mut Core, wanted: &std::collections::HashSet<(&'static str,
         .filter(|(k, _)| want.contains(k))
         .map(|x| x.1)
         .collect();
-    let est = ddc_io::takeoff::estimate(&c.ed.model, &layers)?;
-    let mut unpriced: BTreeMap<&str, (f64, f64, usize)> = BTreeMap::new();
-    for l in layers.iter().filter(|l| est.unpriced.contains(&l.material)) {
-        let u = unpriced.entry(l.material.as_str()).or_default();
-        u.0 += l.area_net_m2;
-        u.1 += l.volume_m3;
-        u.2 += 1;
-    }
-    let missing: Vec<J> = unpriced
+    let members = member_qtys(c, &want);
+    let est = ddc_io::takeoff::estimate_with(&c.ed.model, &layers, &members)?;
+    let missing: Vec<J> = est
+        .gaps
         .iter()
-        .map(|(m, q)| json!({"material": fmt::text(m), "layers": q.2, "area_m2": fmt::num(q.0), "volume_m3": fmt::num(q.1)}))
+        .map(|g| json!({"material": fmt::text(&g.material), "layers": g.layers, "area_m2": fmt::num(g.area_m2), "volume_m3": fmt::num(g.volume_m3)}))
         .collect();
-    let mut by: BTreeMap<String, f64> = BTreeMap::new();
+    let mut by: BTreeMap<String, (f64, f64, String)> = BTreeMap::new();
     for l in &est.lines {
-        *by.entry(l.layer.material.clone()).or_default() += l.cost;
+        let e = by.entry(l.layer.material.clone()).or_insert((0.0, 0.0, l.unit.clone()));
+        e.0 += l.cost;
+        e.1 += l.qty;
     }
-    let priced: Vec<J> = by.iter().map(|(m, x)| json!({"material": fmt::text(m), "cost": fmt::num(*x)})).collect();
+    let priced: Vec<J> = by
+        .iter()
+        .map(|(m, x)| json!({"material": fmt::text(m), "cost": fmt::num(x.0), "qty": fmt::num(x.1), "unit": x.2}))
+        .collect();
     let mut o = Out::new(c.max_chars);
     let status = match (est.lines.is_empty(), est.unpriced.is_empty()) {
-        (_, _) if layers.is_empty() => "nothing_to_price",
+        (_, _) if layers.is_empty() && members.is_empty() => "nothing_to_price",
         (true, _) => "no_rates",
         (false, false) => "partial",
         (false, true) => "priced",
@@ -610,9 +636,9 @@ fn cost_estimate(c: &mut Core, wanted: &std::collections::HashSet<(&'static str,
     o.put("total", &if est.lines.is_empty() { J::Null } else { json!(fmt::num(est.total)) });
     if status != "priced" {
         let why = match status {
-            "nothing_to_price" => "no element of the target has material layers (walls, floors, roofs, ceilings): there is nothing to price".to_string(),
+            "nothing_to_price" => "no element of the target has material layers (walls, floors, roofs, ceilings) or is a column or beam: there is nothing to price".to_string(),
             "no_rates" => format!(
-                "no material of the target has a rate, so there is no cost to give: the total is unknown, not 0. {} material(s) need a rate (a price per m2, m3, m, pcs or kg), set in the material's properties or by a linked ERP",
+                "no material of the target has a rate, so there is no cost to give: the total is unknown, not 0. {} material(s) need a rate (a price per m2, m3, m, pcs or kg), set with set_material (rate, rate_unit) or by a linked ERP",
                 est.unpriced.len()
             ),
             _ => format!(
@@ -622,7 +648,7 @@ fn cost_estimate(c: &mut Core, wanted: &std::collections::HashSet<(&'static str,
         };
         o.put("why", &json!(why));
     }
-    o.put("layers", &json!(layers.len()));
+    o.put("layers", &json!(layers.len() + members.len()));
     o.put("priced_layers", &json!(est.lines.len()));
     let room = o.left() / 3;
     let (shown, rest) = missing.split_at(missing.len().min(COST_MATERIALS));
@@ -2012,7 +2038,13 @@ fn check_layout(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
 
 fn query_spatial(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let space = super::qspatial::space_of(&c.ed)?;
-    Ok(super::qspatial::answer(&space, a, c.max_chars)?.into())
+    let (_, hits) = super::qspatial::all_hits(&space, a)?;
+    let keys: Vec<Key> = hits.iter().map(|h| Key { cat: h.cat, id: h.id }).collect();
+    let set = (!keys.is_empty()).then(|| {
+        let marks = c.marks_of(&keys);
+        c.sets.add_marked(keys, vec![], marks)
+    });
+    Ok(super::qspatial::answer(&space, a, c.max_chars, set)?.into())
 }
 
 fn query_relations(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
@@ -2172,6 +2204,8 @@ fn list_issues(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let today = ddc_model::topic_today();
     let q = issue_query(a, today)?;
     let rows = c.ed.model.topic_find(&q).map_err(|e| e.to_string())?;
+    let asks = c.ed.model.markup_requests().map_err(|e| e.to_string())?;
+    let r3 = |x: f64| (x * 1000.0).round() / 1000.0;
     let shown: Vec<J> = rows
         .iter()
         .take(limit)
@@ -2189,11 +2223,39 @@ fn list_issues(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
                 v["due"] = json!(r.due);
                 v["overdue"] = json!(r.overdue(today));
             }
+            let marks: Vec<J> = asks
+                .iter()
+                .filter(|k| k.issue == r.id)
+                .map(|k| {
+                    let mut m = json!({
+                        "kind": k.kind,
+                        "on": k.on,
+                        "pts": k.pts.iter().map(|p| p.map(r3)).collect::<Vec<_>>(),
+                    });
+                    if !k.text.is_empty() {
+                        m["text"] = json!(k.text);
+                    }
+                    if let (Some(a), Some(b)) = (k.measured, k.stated) {
+                        (m["measured"], m["stated"]) = (json!(r3(a)), json!(r3(b)));
+                    }
+                    m
+                })
+                .collect();
+            if !marks.is_empty() {
+                v["markups"] = json!(marks);
+                v["linked"] = json!(asks.iter().find(|k| k.issue == r.id).map(|k| k.elements.clone()));
+            }
             v
         })
         .collect();
     let mut o = out(c);
     o.put("count", &json!(format!("{} of {}", shown.len(), total)));
+    if shown.iter().any(|v| v.get("markups").is_some()) {
+        o.put(
+            "markups",
+            &json!("open markups ask for changes: plan them on the linked elements, then answer in the issue"),
+        );
+    }
     if rows.len() > shown.len() {
         o.put("more", &json!(rows.len() - shown.len()));
     }

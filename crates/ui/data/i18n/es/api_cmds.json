@@ -64,6 +64,7 @@
  "api.cmd.draft_status": "Estado del borrador del agente",
  "api.cmd.discard_draft": "Descartar el borrador del agente",
  "api.cmd.plan_status": "Estado de los lotes pendientes de Aplicar",
+ "api.cmd.journal_read": "Diario de cambios: quién, cuándo, qué",
  "api.cmd.plan_station": "Planificar una estación de metro a partir de sus reglas",
  "api.cmd.ops_dry_run": "Simular un paquete de operaciones",
  "api.cmd.ops_propose": "Proponer un paquete de operaciones para Aplicar",

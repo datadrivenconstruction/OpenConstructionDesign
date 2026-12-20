@@ -442,6 +442,8 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/tools_read.rs::REQ_LIMIT"];
     MCP_OPS = "mcp_ops", 5000, Count, G, "agent operations kept per session",
         tools: [], doc: "", src: ["app/src/ai/session/mcp_ops.rs::MAX_OPS"];
+    JOURNAL_ENVELOPE_BYTES = "journal_envelope_bytes", 64 * 1024, Bytes, G, "an ops envelope rides in one journal_read answer",
+        tools: [], doc: "", src: ["app/src/ai/session/mcp_info.rs::JOURNAL_ENVELOPE_MAX"];
     RULE_FINDINGS = "rule_findings", 200, Count, G, "rule findings listed per check",
         tools: [], doc: "", src: ["app/src/ai/validate.rs::MAX_RULE_FINDINGS"];
     LEGEND_ROWS = "legend_rows", 24, Count, G, "a color legend stays readable; rarer values fold into one row",
