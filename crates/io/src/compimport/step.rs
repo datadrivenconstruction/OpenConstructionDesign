@@ -108,6 +108,45 @@ fn args(a: &[Value], o: &mut String) {
     }
 }
 
+/// Curves that only wrap another one (the 3D curve of a surface curve, a seam, an intersection):
+/// id → the wrapped curve, followed to the end.
+fn curve_aliases(f: &StepFile) -> HashMap<u32, u32> {
+    let mut m = HashMap::new();
+    for (id, ty) in f.iter() {
+        if !matches!(ty, "SURFACE_CURVE" | "SEAM_CURVE" | "INTERSECTION_CURVE") {
+            continue;
+        }
+        if let Some(Value::Ref(r)) = f.get(id).and_then(|e| e.args().get(1).cloned()) {
+            m.insert(id, r);
+        }
+    }
+    let first = m.clone();
+    for v in m.values_mut() {
+        let mut hops = 0;
+        while let Some(&n) = first.get(&*v) {
+            *v = n;
+            hops += 1;
+            if hops > 8 {
+                break;
+            }
+        }
+    }
+    m
+}
+
+/// References to a wrapping curve replaced by the wrapped one.
+fn through(v: &mut Value, alias: &HashMap<u32, u32>) {
+    match v {
+        Value::Ref(r) => {
+            if let Some(&t) = alias.get(r) {
+                *r = t;
+            }
+        }
+        Value::List(l) | Value::Typed(_, l) => l.iter_mut().for_each(|x| through(x, alias)),
+        _ => {}
+    }
+}
+
 /// Rational B-spline curve written as a complex instance → the IFC rational curve.
 fn rational_curve(parts: &[Value]) -> Option<Vec<Value>> {
     let part = |n: &str| {
@@ -199,6 +238,7 @@ pub fn read(bytes: &[u8]) -> Result<Source, String> {
     let mut items = vec![];
     let mut unknown: HashMap<String, usize> = HashMap::new();
     let col = colours(&f);
+    let alias = curve_aliases(&f);
     let mut name = String::new();
     for (id, ty) in f.iter() {
         let Some(e) = f.get(id) else { continue };
@@ -215,13 +255,15 @@ pub fn read(bytes: &[u8]) -> Result<Source, String> {
             match ifc_name(ty) {
                 Some(n) => (n, a.get(1..).unwrap_or(&[]).to_vec()),
                 None => {
-                    if ty.ends_with("_SURFACE") || ty.ends_with("_CURVE") {
+                    if (ty.ends_with("_SURFACE") || ty.ends_with("_CURVE")) && !alias.contains_key(&id) {
                         *unknown.entry(ty.to_string()).or_default() += 1;
                     }
                     continue;
                 }
             }
         };
+        let mut rest = rest;
+        rest.iter_mut().for_each(|v| through(v, &alias));
         let _ = write!(text, "#{id}={n}(");
         args(&rest, &mut text);
         text.push_str(");\n");

@@ -23,6 +23,8 @@ fn step_parts_become_families_that_keep_volume_and_size() {
             doc.parts.iter().map(|q| ddc_io::exact::volume(&q.body)).sum::<Option<f64>>()
         };
         let src = read_path(&p, Axes { unit: 1.0, y_up: false }).unwrap();
+        assert!(src.warnings.is_empty(), "{file}: {:?}", src.warnings);
+        closed_two_faces_per_edge(&src, file);
         let mut spec = ImportSpec::new("Part", Category::Generic);
         spec.props.push(("Licence".into(), "AGPL-3.0-only (project test sample)".into()));
         let text = family_text(&src.parts, &spec).unwrap();
@@ -30,21 +32,8 @@ fn step_parts_become_families_that_keep_volume_and_size() {
         let r = f.resolve(&f.types[0].values, &[]).unwrap();
         let built = f.build(&r, Lod::Fine).unwrap();
         // tessellated curved faces lose a little volume; planar parts keep it exactly
-        if file.starts_with("cyl") {
-            // the tessellated source itself: signed volume of the reader's mesh
-            let mesh: f64 = src
-                .parts
-                .iter()
-                .flat_map(|q| q.body.tris.iter().map(move |t| t.map(|i| q.body.pos[i as usize])))
-                .map(|[a, b, c]| a.dot(b.cross(c)) / 6.0)
-                .sum();
-            assert!((mesh - want).abs() <= 1e-6 * want, "{file}: mesh {mesh} vs {want}");
-            // GAP (see RESUME-TASK): the family built from it is not closed, so its volume is 0
-            continue;
-        } else {
-            let want = exact.expect("a planar part has an exact volume");
-            assert!((built.volume - want).abs() <= 1e-6 * want, "{file}: {} vs {want}", built.volume);
-        }
+        let want = if file.starts_with("cyl") { want } else { exact.expect("a planar part has an exact volume") };
+        assert!((built.volume - want).abs() <= 1e-6 * want, "{file}: {} vs {want}", built.volume);
         let glb = ddc_io::family_export::glb(&f, None).unwrap();
         assert_eq!(&glb[..4], b"glTF");
         let step = ddc_io::family_export::step(&f, None, ddc_io::step::write::Schema::Ap214, ddc_io::meshx::Units::Millimetre).unwrap();
@@ -52,4 +41,25 @@ fn step_parts_become_families_that_keep_volume_and_size() {
         let back: f64 = doc.parts.iter().map(|q| ddc_io::exact::volume(&q.body).unwrap()).sum();
         assert!((back - built.volume).abs() <= 1e-6 * built.volume, "{file}: {back} vs {}", built.volume);
     }
+}
+
+/// Every edge of the welded mesh belongs to exactly two triangles, running in opposite directions.
+fn closed_two_faces_per_edge(src: &ddc_io::compimport::Source, file: &str) {
+    let (mut pos, mut tris) = (vec![], vec![]);
+    for q in &src.parts {
+        let base = pos.len() as u32;
+        pos.extend_from_slice(&q.body.pos);
+        tris.extend(q.body.tris.iter().map(|t| t.map(|i| i + base)));
+    }
+    let w = ddc_geom::component::meshbody::MeshBody::new(pos, tris).unwrap().welded();
+    let mut e: std::collections::HashMap<(u32, u32), (u32, u32)> = Default::default();
+    for t in &w.tris {
+        for k in 0..3 {
+            let (a, b) = (t[k], t[(k + 1) % 3]);
+            let c = e.entry((a.min(b), a.max(b))).or_default();
+            if a < b { c.0 += 1 } else { c.1 += 1 }
+        }
+    }
+    let bad = e.values().filter(|c| **c != (1, 1)).count();
+    assert!(bad == 0 && w.closed(), "{file}: {bad} of {} edges are not shared by two opposite faces", e.len());
 }
