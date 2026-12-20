@@ -263,6 +263,36 @@ fn an_agent_write_waits_in_its_draft_until_one_apply() {
     assert!(!r.ed.can_undo());
 }
 
+/// The agent reads the edit journal: who and when per entry, paged oldest first.
+#[test]
+fn an_agent_reads_the_journal_with_actor_and_time() {
+    let mut r = Rig::new();
+    let (reply, _) = r.call("create_elements", new_wall(9.0));
+    assert_eq!(reply["status"], "pending_user", "{reply}");
+    r.apply(ACTOR).unwrap();
+    let top = r.ed.model.op_top().unwrap();
+    let (all, is_error) = r.call("journal_read", json!({}));
+    assert!(!is_error, "{all}");
+    assert_eq!(all["untrusted"], "data");
+    let entries = all["entries"].as_array().unwrap();
+    let last = entries.last().unwrap();
+    assert_eq!(last["seq"], json!(top), "{all}");
+    assert!(last["ts"].is_i64(), "every entry has a time: {last}");
+    assert!(!last["actor"].is_null(), "{last}");
+    assert!(all["next_after"].is_null(), "{all}");
+    // paging: one entry at a time, oldest first
+    let (page, _) = r.call("journal_read", json!({"after": 0, "limit": 1}));
+    let first = &page["entries"].as_array().unwrap()[0];
+    assert_eq!(first["seq"], entries[0]["seq"], "{page}");
+    if entries.len() > 1 {
+        assert_eq!(page["next_after"], first["seq"], "{page}");
+    }
+    let (past, _) = r.call("journal_read", json!({"after": top}));
+    assert_eq!(past["entries"], json!([]), "{past}");
+    let (bad, is_error) = r.call("journal_read", json!({"limit": 0}));
+    assert!(is_error, "{bad}");
+}
+
 /// A draft that grew after the person looked needs a new look; the Apply names the proposer.
 #[test]
 fn a_draft_that_grew_after_the_look_needs_a_new_look() {

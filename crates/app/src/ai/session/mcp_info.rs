@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! `project_info` and `export_ifc` for MCP clients. The export writes a new file into one folder
+//! `project_info`, `journal_read` and `export_ifc` for MCP clients. The export writes a new file into one folder
 //! next to the saved project and nothing else: a client never names a path.
 
 use super::mcp_core::reply;
@@ -9,6 +9,11 @@ use ddc_ai::mcp::tools as mcp_tools;
 use std::sync::Mutex;
 
 static PROJECT: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+/// Entries of one `journal_read` answer when the agent names no limit.
+const JOURNAL_PAGE: usize = 50;
+/// Envelope JSON longer than this is flagged instead of sent, to keep one answer small.
+const JOURNAL_ENVELOPE_MAX: usize = 64 * 1024;
 
 /// The saved project file the live editor works on (None: not saved yet). Called every frame,
 /// so it writes only when the path moved (Save As, New, Open).
@@ -89,6 +94,40 @@ impl Core {
             ("levels", J::from(levels)),
             ("counts", counts),
         ]))
+    }
+
+    /// The edit journal after a seq, oldest first: who, when, title, why and the forward envelope.
+    #[allow(dead_code)]
+    pub(super) fn journal_read(&mut self, args: &J) -> ToolOutcome {
+        let after = args["after"].as_i64().unwrap_or(0).max(0);
+        let limit = args["limit"].as_u64().unwrap_or(JOURNAL_PAGE as u64).clamp(1, 200) as usize;
+        let m = &self.ed.model;
+        // one more than asked tells whether a next page exists
+        let mut rows = match m.journal_page(after, limit + 1) {
+            Ok(r) => r,
+            Err(e) => return ToolOutcome::error(e.to_string()),
+        };
+        let more = rows.len() > limit;
+        rows.truncate(limit);
+        let mut out = Vec::with_capacity(rows.len());
+        for e in &rows {
+            let mut j = json!({
+                "seq": e.seq, "kind": e.kind, "title": e.title, "why": e.why, "ts": e.ts,
+                "actor": e.actor.as_ref().and_then(|a| serde_json::to_value(a).ok()),
+            });
+            if e.has_src {
+                match m.journal_src(e.seq).ok().flatten().and_then(|env| env.to_json().ok()) {
+                    Some(t) if t.len() <= JOURNAL_ENVELOPE_MAX => {
+                        j["envelope"] = serde_json::from_str(&t).unwrap_or(J::Null);
+                    }
+                    Some(_) => j["envelope_too_large"] = json!(true),
+                    None => {}
+                }
+            }
+            out.push(j);
+        }
+        let next = if more { rows.last().map_or(J::Null, |e| json!(e.seq)) } else { J::Null };
+        ToolOutcome::ok(reply(&[("entries", J::from(out)), ("next_after", next)]))
     }
 
     pub(super) fn export_ifc_tool(&mut self, args: &J) -> ToolOutcome {
