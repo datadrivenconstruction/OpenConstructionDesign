@@ -130,6 +130,7 @@ pub(crate) fn section(
         cx.text(ui, &cat.t("calc.review.kind.structural"), s.text_primary);
         review_block(ui, cx, &state, rv, acts, &scope, Some(hash));
     }
+    crate::mode_shapes::block(ui, cx, &rv.modes);
     let Some((at, r)) = last else {
         cx.text(ui, &cat.t("room_loads.intro"), s.text_secondary);
         return;
@@ -159,6 +160,8 @@ pub(crate) struct ReviewUi {
     pub(crate) reason: String,
     /// The newest structural run: its scope, status and result hash.
     pub(crate) structural: Option<(String, ddc_model::ReviewState, String)>,
+    /// Mode shapes of the newest structural run.
+    pub(crate) modes: Option<std::sync::Arc<crate::mode_shapes::Shapes>>,
 }
 
 /// Today as `YYYY-MM-DD` (UTC).

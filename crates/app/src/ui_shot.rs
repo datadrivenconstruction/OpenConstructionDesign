@@ -816,7 +816,7 @@ pub fn run(
                 app.ed.model.set_project_country(s.arg.trim()).map_err(|e| err(&e.to_string()))?;
             }
             // room loads of the rooms drawn, the Design values window open on them; words: `checked`
-            // marks them checked, `run` adds a structural run row
+            // marks them checked, `run` adds a structural run row, `modes` one with mode shapes
             "room-loads" => {
                 let e = |x: ddc_model::Error| err(&x.to_string());
                 for (k, v) in [
@@ -849,6 +849,28 @@ pub fn run(
                         note: String::new(),
                     };
                     app.ed.model.add_calc_run(&run, &[]).map_err(e)?;
+                }
+                // `modes`: a stand-in modal run on the analytical model, its shape drawn still in 3D
+                if s.arg.contains("modes") {
+                    let a = app.ed.model.analytical().map_err(e)?;
+                    let (blob, stats) = crate::mode_shapes::shot_run(&a);
+                    let run = ddc_model::CalcRun {
+                        id: 0,
+                        created: 0,
+                        input_hash: "shot-modes".into(),
+                        fem_version: "shot".into(),
+                        status: "ok".into(),
+                        stats,
+                        pinned: false,
+                        src: "manual".into(),
+                        note: String::new(),
+                    };
+                    app.ed.model.add_calc_run(&run, &[("modes", &blob)]).map_err(e)?;
+                    crate::mode_shapes::with(|v| {
+                        v.on = true;
+                        v.playing = false;
+                        v.amp = 1.0;
+                    });
                 }
             }
             "drawing-set" => {
