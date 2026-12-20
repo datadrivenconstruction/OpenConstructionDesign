@@ -1193,7 +1193,7 @@ pub(crate) mod tests {
     use super::*;
     use egui::pos2;
 
-    fn cube(t: Target, o: Vec3, s: f32) -> Body {
+    pub(crate) fn cube(t: Target, o: Vec3, s: f32) -> Body {
         let (pos, tris) = bar(o, o + Vec3::Z * s, s, s, Vec3::X);
         Body::own(t, pos, tris, u8::from(t.cat == Cat::Room))
     }
