@@ -1242,9 +1242,8 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     };
     let mut tables = scope.tables(m, ctx, schedule_tables(opt, m, ctx)?)?;
     if opt.stage != Stage::Basic && opt.schedules {
-        let at = tables.iter().take_while(|t| [super::dset_blocks::NOTES, super::dset_blocks::BUILDING].contains(&t.0.as_str())).count();
-        let legends = legend_tables(m, &def(String::new(), String::new(), ""), ctx)?;
-        tables.splice(at..at, legends);
+        // after the schedules: the tables before keep main's flow, so a schedule that grows wraps beside its neighbour
+        tables.extend(legend_tables(m, &def(String::new(), String::new(), ""), ctx)?);
     }
     let series = numbering(m, opt)? == NCS;
     let mut sheets = number_sheets(view_sheets, &tables, &papers, revisions.last(), series, text, &def);
