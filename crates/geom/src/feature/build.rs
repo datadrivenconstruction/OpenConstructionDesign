@@ -12,7 +12,7 @@ use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{Hash, Hasher};
 
-use super::ops::TOL;
+use super::ops::{self, TOL};
 use super::{fit, FeatureError, Kind, Node, NodeId, PlaneKind, Registry, Shape, Timeline};
 use crate::component::expr::{self, Q};
 use crate::csg::{ftag, tag_op, Body, BoolOp, Poly, LOCAL_BITS};
@@ -407,7 +407,10 @@ fn eval(
             gm::blend(&sec).map_err(|e| e.to_string())?
         }
         Kind::Boolean { op: bop, .. } => {
-            let out = solid(ins[0])?.boolean(solid(ins[1])?, *bop, TOL);
+            let (a, b) = (solid(ins[0])?, solid(ins[1])?);
+            // the larger operand sets the scale: a tiny tool in a big body keeps the big tolerance
+            let t = if ops::tol(a).length >= ops::tol(b).length { ops::tol(a) } else { ops::tol(b) };
+            let out = a.boolean(b, *bop, t);
             if out.is_empty() {
                 return Err("boolean result is empty".into());
             }
