@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use rusqlite::types::Value;
 
 use super::*;
-use crate::{GridSpec, SectionSpec, TagCat, TagSpec};
+use crate::{AnnoShape, AnnoView, GridSpec, SectionSpec, TagCat, TagSpec};
 
 /// Sheet field holding the stable key of a generated sheet.
 pub const DSET_FIELD: &str = "dset";
@@ -590,4 +590,100 @@ fn place_views(m: &mut Model, id: i64, sh: &DsetSheet, views: &[i64]) -> Result<
         m.delete_viewport(*vid)?;
     }
     Ok(())
+}
+
+/// Sheet field holding the key of the elements an assembly sheet was made for.
+pub const ASSEMBLY_FIELD: &str = "assembly";
+
+impl Model {
+    /// The assembly sheet of the elements named by `key`, as one undo step: `views` are ensured
+    /// (matched by kind and name), `dims` are the dimensions of each of those views (replacing
+    /// the ones an earlier run made; their text is sized for 1:`scale`), the sheet is the one that carries `key` in its field
+    /// [`ASSEMBLY_FIELD`], updated in place, or a new one numbered next. The sheets of a
+    /// drawing set are left alone. Returns the sheet.
+    pub fn apply_assembly_sheet(
+        &mut self,
+        key: &str,
+        scale: f64,
+        views: &[SectionSpec],
+        dims: &[(usize, AnnoShape)],
+        sh: &DsetSheet,
+    ) -> Result<i64, Error> {
+        if key.trim().is_empty() {
+            return Err(Error::Invalid("assembly sheet: no elements".into()));
+        }
+        self.step(|m| apply_assembly(m, key, scale, views, dims, sh)).map(|(v, _)| v)
+    }
+}
+
+fn apply_assembly(
+    m: &mut Model,
+    key: &str,
+    scale: f64,
+    views: &[SectionSpec],
+    dims: &[(usize, AnnoShape)],
+    sh: &DsetSheet,
+) -> Result<i64, Error> {
+    let have = m.view_defs()?;
+    let mut ids = vec![];
+    for spec in views {
+        let found = have.iter().find(|(_, s)| s.kind == spec.kind && s.name == spec.name);
+        let id = match found {
+            Some((id, s)) => {
+                if s != spec {
+                    m.update_view_def(*id, spec)?;
+                }
+                *id
+            }
+            None => m.add_view_def(spec)?,
+        };
+        ids.push(id);
+    }
+    for (k, &id) in ids.iter().enumerate() {
+        let view = AnnoView::Section(id);
+        m.set_anno_scale(view, scale)?;
+        let old: Vec<i64> = m.annos(view)?.into_iter().map(|a| a.id).collect();
+        if !old.is_empty() {
+            m.delete_annos(&old)?;
+        }
+        for (_, shape) in dims.iter().filter(|d| d.0 == k) {
+            m.add_anno(view, shape, None, None)?;
+        }
+    }
+    let mut def = sh.def.clone();
+    def.fields.insert(ASSEMBLY_FIELD.into(), key.to_string());
+    let prev = m
+        .sheets()?
+        .into_iter()
+        .find(|(_, s)| s.fields.get(ASSEMBLY_FIELD).map(String::as_str) == Some(key));
+    let id = match prev {
+        Some((id, s)) => {
+            def.number = s.number.clone();
+            for (k, v) in s.fields.iter().filter(|(k, _)| k.as_str() != ASSEMBLY_FIELD) {
+                let e = def.fields.entry(k.clone()).or_default();
+                if e.is_empty() {
+                    e.clone_from(v);
+                }
+            }
+            m.update_sheet(id, &def)?;
+            id
+        }
+        None => {
+            if def.number.trim().is_empty() {
+                def.number = m.next_sheet_number()?;
+            }
+            m.add_sheet(&def)?
+        }
+    };
+    place_views(m, id, sh, &ids)?;
+    for (sid, _) in m.schedule_places(id)? {
+        m.delete_schedule_place(sid)?;
+    }
+    for s in &sh.schedules {
+        let pid = m.add_schedule_place(&SchedulePlace { sheet: id, schedule: s.key.clone(), pos: s.pos })?;
+        if s.max_h > 0.0 {
+            m.set_schedule_split(pid, ScheduleSplit { max_h: s.max_h, gap: DEFAULT_COLUMN_GAP })?;
+        }
+    }
+    Ok(id)
 }

@@ -1,0 +1,6 @@
+{
+  "asm.sheet": "組立図: {what}",
+  "asm.parts": "部品表",
+  "asm.col.part": "部品",
+  "asm.mixed": "{n} 個の要素"
+}
