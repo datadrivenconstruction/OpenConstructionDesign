@@ -590,6 +590,27 @@ fn plans_stand_in_the_room_book_with_scale_and_sheet() {
 }
 
 #[test]
+fn outer_dimension_chains_keep_a_report_plan_at_a_readable_scale() {
+    use super::report_pics::pictures;
+    let (m, _) = building(1).unwrap();
+    let level = m.level_list().unwrap()[0].0;
+    let view = ddc_model::ViewRef::Plan { level, cut: ddc_model::DEFAULT_CUT };
+    let v = ddc_model::ViewportDef { sheet: 0, view, scale: 100.0, center: (0.0, 0.0), crop: None, title: String::new() };
+    let d = super::set::view_drawing(&m, &v).unwrap();
+    let outer = d.prims.iter().any(|p| matches!(p, ddc_model::ViewPrim::Dim { chain, .. } if *chain < ddc_model::INNER_CHAIN));
+    assert!(outer, "the plan carries outer dimension chains");
+    let (full, bare) = (super::set::extent_with_pens(&d, 100.0, "iso", None), super::set::extent_with_labels(&d, 100.0, "iso"));
+    assert!(full[2] - full[0] > bare[2] - bare[0], "a sheet frame reaches past its chains: {full:?} vs {bare:?}");
+    let w = words("en");
+    let doc = document(&m, ROOM_BOOK, Metric, &w).unwrap();
+    let pics = pictures(&m, &doc, Metric, &w, None).unwrap();
+    assert!(!pics.is_empty());
+    for p in &pics {
+        assert!(p.caption.contains("1:100") || p.caption.contains("1:200"), "chains must not push the plan to a small scale: {}", p.caption);
+    }
+}
+
+#[test]
 fn a_change_of_the_model_marks_the_texts_written_before_it() {
     let (mut m, _) = building(2).unwrap();
     let mut t = texts(&[("openings", "Large windows all round."), ("site", "On a slope, {building.storeys} storeys.")], &[]);

@@ -198,12 +198,13 @@ pub fn extent(d: &PlanView) -> [f64; 4] {
 
 /// [`extent`] with the level marks' labels: a level line ends in a tick and its labels stand to the
 /// right of the end, so the viewport at `scale` must reach past the line by the widest label.
+/// Outer dimension chains are left out: a picture that clips what it draws past the figures
+/// (the room book) must not shrink its scale for them.
 pub fn extent_with_labels(d: &PlanView, scale: f64, standard: &str) -> [f64; 4] {
-    extent_with_pens(d, scale, standard, None)
+    figures_and_labels(d, scale, standard, None)
 }
 
-/// [`extent_with_labels`] with the label height of the sheet's own pen set.
-pub(super) fn extent_with_pens(d: &PlanView, scale: f64, standard: &str, pens: Option<&super::PenSet>) -> [f64; 4] {
+fn figures_and_labels(d: &PlanView, scale: f64, standard: &str, pens: Option<&super::PenSet>) -> [f64; 4] {
     let mut bb = extent(d);
     let Ok(wt) = super::pen_weights(pens, standard, scale) else {
         return bb;
@@ -226,7 +227,16 @@ pub(super) fn extent_with_pens(d: &PlanView, scale: f64, standard: &str, pens: O
             bb[2] = bb[2].max(b.0 + reach_mm * scale / 1000.0);
         }
     }
+    bb
+}
+
+/// [`extent_with_labels`] with the sheet's own pen set, reaching past the outer dimension chains.
+pub(super) fn extent_with_pens(d: &PlanView, scale: f64, standard: &str, pens: Option<&super::PenSet>) -> [f64; 4] {
+    let mut bb = figures_and_labels(d, scale, standard, pens);
     // an outer dimension chain stands off its side on paper: the view reaches past its figures
+    let Ok(wt) = super::pen_weights(pens, standard, scale) else {
+        return bb;
+    };
     let dim = &data()["standards"][standard]["dim"];
     let mm = scale / 1000.0;
     for p in &d.prims {
