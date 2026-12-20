@@ -407,6 +407,7 @@ mod qa_source_tests;
 mod qa_misc_tests;
 mod topic_clip;
 mod topics;
+pub mod markup;
 pub mod wall_types;
 pub mod wtime;
 pub mod versions;
@@ -415,6 +416,7 @@ pub use wall_types::{
     TypePack, TypeUse,
 };
 
+pub use markup::{Markup, MarkupKind, MarkupQuery, MarkupRequest, MarkupRow, MarkupSpace};
 pub use topic_clip::{clip_box, ClipBox, ClipPlane};
 pub use topics::{
     due_day as topic_due_day, normalize_due as topic_normalize_due, now_secs, today_day as topic_today,
