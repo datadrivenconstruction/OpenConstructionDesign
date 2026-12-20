@@ -452,7 +452,8 @@ fn zip_package(entries: &[(String, &[u8], bool)]) -> Vec<u8> {
             v.extend(0u16.to_le_bytes());
             v.extend(method.to_le_bytes());
             v.extend(0u16.to_le_bytes());
-            v.extend(0x21u16.to_le_bytes());
+            // 2000-01-01 00:00: a reader takes the DOS date 1980-01-01 for no date and adds an extra field of its own
+            v.extend(0x2821u16.to_le_bytes());
             v.extend(crc.to_le_bytes());
             v.extend((packed.len() as u32).to_le_bytes());
             v.extend((data.len() as u32).to_le_bytes());
