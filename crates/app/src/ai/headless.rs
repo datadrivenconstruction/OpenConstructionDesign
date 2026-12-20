@@ -551,8 +551,14 @@ pub fn call_tool(project: Option<&Path>, out: Option<&Path>, name: &str, args: &
 
 /// The project copy and the session a tool call runs in; the file `base` is the session's copy.
 fn tool_run(project: Option<&Path>) -> Result<(Editor, crate::ai::session::pure_exec::PureRun, std::path::PathBuf), String> {
-    use crate::ai::session::pure_exec::PureRun;
     let ed = open(project)?;
+    let (run, base) = session_on(&ed)?;
+    Ok((ed, run, base))
+}
+
+/// A tool session on a snapshot of `ed`; the file is the session's copy, removed by the caller.
+fn session_on(ed: &Editor) -> Result<(crate::ai::session::pure_exec::PureRun, std::path::PathBuf), String> {
+    use crate::ai::session::pure_exec::PureRun;
     let base = ddc_model::temp_dir().join(format!("ddc_tool_{}.ddc", ddc_model::process_id()));
     let _ = std::fs::remove_file(&base);
     ed.model.snapshot_to(&base).map_err(|e| format!("snapshot: {e}"))?;
@@ -569,9 +575,9 @@ fn tool_run(project: Option<&Path>) -> Result<(Editor, crate::ai::session::pure_
         target: ddc_ai::catalog::Target::Main,
         auto_replan: false,
     };
-    let view = plain_view(&ed);
+    let view = plain_view(ed);
     match PureRun::open(cfg, &base, ed.model.change_head(), view) {
-        Ok(run) => Ok((ed, run, base)),
+        Ok(run) => Ok((run, base)),
         Err(e) => {
             let _ = std::fs::remove_file(&base);
             Err(format!("session: {e}"))
@@ -598,6 +604,79 @@ fn apply_and_save(ed: &mut Editor, run: &crate::ai::session::pure_exec::PureRun,
     };
     crate::ai::session::audit_write(&ed.model, &e);
     ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))
+}
+
+/// A project kept open between tool calls: what `ddc tool serve` answers MCP clients from.
+/// Without `out` writes stay queued in the session (later reads see them); with `out` every
+/// write is applied as its own undo step, saved there, and the session restarts on the result.
+pub struct LiveProject {
+    ed: Editor,
+    run: Option<crate::ai::session::pure_exec::PureRun>,
+    base: std::path::PathBuf,
+    out: Option<std::path::PathBuf>,
+}
+
+impl LiveProject {
+    pub fn open(project: Option<&Path>, out: Option<&Path>) -> Result<LiveProject, String> {
+        let (ed, run, base) = tool_run(project)?;
+        Ok(LiveProject { ed, run: Some(run), base, out: out.map(Path::to_path_buf) })
+    }
+
+    /// Items queued and not yet applied.
+    pub fn queued(&self) -> usize {
+        self.run.as_ref().map_or(0, |r| r.items())
+    }
+
+    pub fn invoke(&mut self, name: &str, args: &serde_json::Value) -> ddc_ai::ToolOutcome {
+        let Some(run) = self.run.as_mut() else {
+            return ddc_ai::ToolOutcome::error("the project session is closed: restart ddc tool serve");
+        };
+        let before = run.items();
+        let mut o = run.call(name, args);
+        if o.is_error {
+            return o;
+        }
+        let ask = run.take_history_ask();
+        let Some(out) = self.out.clone() else {
+            if ask.is_some() {
+                o = ddc_ai::ToolOutcome::error("history tools need --out: the step is taken back on the saved file");
+            }
+            return o;
+        };
+        let done = if let Some(ask) = ask {
+            crate::ai::history::undo_on_model(&mut self.ed, &ask)
+                .and_then(|_| self.ed.save_project_as(&out).map_err(|e| format!("{}: {e:?}", out.display())))
+                .map(|_| true)
+        } else if run.items() > before {
+            apply_and_save(&mut self.ed, run, &out).map(|_| true)
+        } else {
+            Ok(false)
+        };
+        match done {
+            Ok(false) => o,
+            Ok(true) => match self.restart() {
+                Ok(()) => o,
+                Err(e) => ddc_ai::ToolOutcome::error(format!("saved {}, but the session did not restart: {e}", out.display())),
+            },
+            Err(e) => ddc_ai::ToolOutcome::error(e),
+        }
+    }
+
+    fn restart(&mut self) -> Result<(), String> {
+        self.run = None;
+        let _ = std::fs::remove_file(&self.base);
+        let (run, base) = session_on(&self.ed)?;
+        self.run = Some(run);
+        self.base = base;
+        Ok(())
+    }
+}
+
+impl Drop for LiveProject {
+    fn drop(&mut self) {
+        self.run = None;
+        let _ = std::fs::remove_file(&self.base);
+    }
 }
 
 /// What a list of tool calls did in one session on one project.

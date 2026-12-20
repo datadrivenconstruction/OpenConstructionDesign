@@ -1,0 +1,75 @@
+name: python-api
+# The Python package `ocd`: offline tests on the oldest and newest Python, then the same client
+# against a headless `ddc tool serve` built from this commit.
+on:
+  push:
+    branches: [main, "fix/python-api-*"]
+    paths: ["python/**", "crates/cli/**", "crates/ai/src/mcp/**", "crates/ai/tests/data/commands.v1.json", "crates/app/src/ai/headless.rs", ".github/workflows/python-api.yml"]
+  pull_request:
+    paths: ["python/**", "crates/cli/**", "crates/ai/src/mcp/**", "crates/ai/tests/data/commands.v1.json", "crates/app/src/ai/headless.rs", ".github/workflows/python-api.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: python-api-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+
+jobs:
+  offline:
+    name: offline (Python ${{ matrix.py }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        py: ["3.9", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.py }}
+      - name: install the package as a user would
+        run: python -m pip install "./python[pandas,test]"
+      - name: generated methods match the registry
+        run: python python/tools/gen_api.py --check
+      - name: offline tests
+        working-directory: python
+        run: python -m pytest -q tests/test_offline.py
+
+  headless:
+    name: against a headless ddc
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ifc-validate
+          cache-on-failure: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: build ddc
+        run: cargo build -p ddc-cli --locked
+      - name: package
+        run: |
+          python -m pip install build "./python[pandas,test]"
+          python -m build python --outdir dist
+          ls -l dist
+      - name: headless tests
+        working-directory: python
+        env:
+          DDC_BIN: ${{ github.workspace }}/target/debug/ddc
+          OCD_REQUIRE_DDC: "1"
+        run: python -m pytest -q tests
+      - name: examples run end to end
+        env:
+          DDC_BIN: ${{ github.workspace }}/target/debug/ddc
+        run: python python/examples/quickstart.py
