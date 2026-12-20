@@ -96,6 +96,7 @@ impl ViewStyle {
         let key = match *v {
             ViewRef::Plan { level, .. } => ViewKey::Plan(level),
             ViewRef::View(id) => ViewKey::Section(id),
+            ViewRef::View3d(_) => ViewKey::ThreeD,
         };
         let hatches = m
             .material_rows()?

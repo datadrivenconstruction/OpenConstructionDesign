@@ -734,6 +734,11 @@ pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
         let label = crate::editor::sec::display_name(spec);
         out.push((Payload::View(v, label.clone()), label, on(v)));
     }
+    for (id, spec) in ed.model.view3ds().unwrap_or_default() {
+        let v = ViewRef::View3d(id);
+        let label = format!("{} · {}", tr(ru, "v3d.views"), spec.name);
+        out.push((Payload::View(v, label.clone()), label, on(v)));
+    }
     // the project's schedule views first: they are what a sheet usually carries
     for d in schedule::views::list(ed) {
         let key = schedule::views::key(&d);
@@ -2972,6 +2977,12 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
         Some(ViewRef::View(id)) => {
             deactivate();
             app.open_view(id);
+        }
+        Some(ViewRef::View3d(id)) => {
+            deactivate();
+            app.view3d = true;
+            app.section = None;
+            crate::view3d::saved::apply(app, crate::view3d::Action::Restore(id));
         }
         None => {}
     }
