@@ -1,7 +1,10 @@
 # Ghosts of the comparison in 3D: the added wall tinted, the removed one dashed, the curved one changed.
+# The window is folded (its ^ button) so the model is seen.
 size 1920x1200
 versions-demo ghosts
 run view.3d
 cam 22,-14,14 6,4,1
 frames 90
+tap 1142,403
+frames 30
 shot versions_ghosts.png
