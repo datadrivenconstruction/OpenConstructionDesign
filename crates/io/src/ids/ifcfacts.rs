@@ -406,7 +406,7 @@ impl<'a> Rd<'a> {
         }
         let system = if self.ty(cur) == "IFCCLASSIFICATION" { self.text_arg(cur, "Name").unwrap_or_default() } else { String::new() };
         if codes.is_empty() {
-            out.push((system, String::new()));
+            out.push((system.clone(), String::new()));
         }
         for c in codes {
             if !out.iter().any(|e| e.0 == system && e.1 == c) {
