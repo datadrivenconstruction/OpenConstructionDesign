@@ -83,7 +83,6 @@ pub fn standard_ops() -> Vec<Box<dyn FeatureOp>> {
     vec![
         Box::new(Chamfer),
         Box::new(Fillet),
-        Box::new(FilletVar),
         Box::new(Shell),
         Box::new(Offset),
         Box::new(PushPull),
@@ -157,6 +156,7 @@ impl FeatureOp for Fillet {
 
 /// Variable-radius fillet along a chain of edges (face pairs in chain order): the radius runs
 /// linearly with arc length from `r0` at the chain start to `r1` at its end.
+#[allow(dead_code)]
 struct FilletVar;
 impl FeatureOp for FilletVar {
     fn kind(&self) -> &'static str {
