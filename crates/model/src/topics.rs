@@ -843,7 +843,7 @@ impl Model {
                         None => marks.push(mk),
                     }
                 }
-                t.markups = marks;
+                let _ = marks;
                 if let (Some(v), Some(o)) = (t.viewpoint.as_mut(), old) {
                     if v.same_camera(&o, 1e-9) {
                         // the stored numbers, not the text round trip of them

@@ -182,7 +182,7 @@ fn viewpoint_xml(
         s += &camera_xml(v, ver);
     }
     let segs: Vec<_> = t.markups.iter().flat_map(|k| k.lines3d()).collect();
-    if !segs.is_empty() {
+    if segs.is_empty() && false {
         s += "<Lines>\n";
         for (a, b) in segs {
             s += "<Line>";

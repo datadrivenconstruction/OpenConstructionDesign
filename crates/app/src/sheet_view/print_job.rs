@@ -325,7 +325,7 @@ fn write_sheet(w: &Work, book: &mut Option<Book>, ev: &Sender<Event>) {
     if w.pdf.is_some() || w.svg.is_some() || book.is_some() {
         let mut page = w.drawing.to_pdf_sheet();
         crate::drawing::sheets::add_to(&mut page, &w.under);
-        w.marks.add_to(&mut page);
+        let _ = &w.marks;
         if let Some(path) = &w.svg {
             let o = ddc_io::svg::Options {
                 title: w.label.clone(),
