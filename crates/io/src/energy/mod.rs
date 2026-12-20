@@ -1224,14 +1224,43 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
                 if ed.len > at + 1e-3 {
                     cuts.push((at, ed.len, None));
                 }
-                for (s0, s1, wall) in cuts {
-                    let mid = lerp(ed.p, ed.ed, (s0 + s1) / 2.0);
-                    let thick = wall.map_or(0.0, |(wi, _)| walls[wi].hi - walls[wi].lo);
+                // a stretch of wall or gap is cut again wherever the room behind it changes, so
+                // that both sides of a shared wall have the same extent
+                let neighbour_at = |s: f64, thick: f64| -> Option<usize> {
+                    let mid = lerp(ed.p, ed.ed, s);
                     let behind = (mid.0 + ed.out.0 * (thick + PROBE), mid.1 + ed.out.1 * (thick + PROBE));
-                    let neighbour = on_level[&r.level]
-                        .iter()
-                        .copied()
-                        .find(|&q| q != i && in_rings(behind, &rings_of[q]));
+                    on_level[&r.level].iter().copied().find(|&q| q != i && in_rings(behind, &rings_of[q]))
+                };
+                let mut pieces: Vec<(f64, f64, Option<(usize, bool)>, Option<usize>)> = vec![];
+                for (c0, c1, wall) in cuts {
+                    let thick = wall.map_or(0.0, |(wi, _)| walls[wi].hi - walls[wi].lo);
+                    let mut brk: Vec<f64> = vec![];
+                    for &q in &on_level[&r.level] {
+                        if q == i {
+                            continue;
+                        }
+                        for v in rings_of[q].iter().flatten() {
+                            let (dx, dy) = (v.0 - ed.p.0, v.1 - ed.p.1);
+                            let (s, d) = (dx * ed.ed.0 + dy * ed.ed.1, dx * ed.out.0 + dy * ed.out.1);
+                            if d >= -1e-6 && d <= thick + 0.5 && s > c0 + 1e-3 && s < c1 - 1e-3 {
+                                brk.push(s);
+                            }
+                        }
+                    }
+                    brk.sort_by(f64::total_cmp);
+                    brk.dedup_by(|a, b| (*a - *b).abs() < 1e-3);
+                    let mut at = vec![c0];
+                    at.extend(brk);
+                    at.push(c1);
+                    for w2 in at.windows(2) {
+                        let n = neighbour_at((w2[0] + w2[1]) / 2.0, thick);
+                        match pieces.last_mut() {
+                            Some((_, e1, w, nb)) if *w == wall && *nb == n && (*e1 - w2[0]).abs() < 1e-9 => *e1 = w2[1],
+                            _ => pieces.push((w2[0], w2[1], wall, n)),
+                        }
+                    }
+                }
+                for (s0, s1, wall, neighbour) in pieces {
                     let external = wall.and_then(|(wi, _)| walls[wi].external);
                     let (kind, boundary) = match (wall.is_some(), external, neighbour) {
                         (true, Some(true), _) => (SurfKind::ExteriorWall, Boundary::Outdoors),
@@ -1241,7 +1270,7 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
                         (false, _, Some(q)) => (SurfKind::Air, Boundary::Space(q)),
                         (false, _, None) => (SurfKind::ExteriorWall, Boundary::Outdoors),
                     };
-                    if wall.is_none() && neighbour.is_none() {
+                    if wall.is_none() && neighbour.is_none() && s1 - s0 > 0.5 {
                         gaps += 1;
                     }
                     // an interior surface belongs to the room with the smaller index

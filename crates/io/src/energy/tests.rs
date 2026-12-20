@@ -375,11 +375,11 @@ fn a_room_with_a_hole_has_a_floor_and_a_ceiling_with_the_hole_taken_out() {
     let list: Vec<String> = walls.iter().map(|s| format!("{} {:.3} {:?}", s.source, s.width, s.poly[0])).collect();
     assert!((run - perimeter).abs() < 1e-6, "{run} of {perimeter}: {list:?}");
     // no two surfaces have the same polygon, and every wall is one stretch of one ring edge
-    let mut keys: Vec<Vec<i64>> = e
+    let mut keys: Vec<Vec<[i64; 3]>> = e
         .surfaces
         .iter()
         .map(|s| {
-            let mut k: Vec<i64> = s.poly.iter().flat_map(|p| p.iter().map(|c| (c * 1e4).round() as i64)).collect();
+            let mut k: Vec<[i64; 3]> = s.poly.iter().map(|p| [(p[0] * 1e4).round() as i64, (p[1] * 1e4).round() as i64, (p[2] * 1e4).round() as i64]).collect();
             k.sort();
             k
         })
@@ -389,7 +389,7 @@ fn a_room_with_a_hole_has_a_floor_and_a_ceiling_with_the_hole_taken_out() {
     keys.dedup();
     assert_eq!(keys.len(), n, "duplicate polygons: {list:?}");
     let edges = e.spaces[0].outline.len() + e.spaces[0].holes.iter().map(|h| h.len()).sum::<usize>();
-    assert_eq!(walls.len(), edges, "one wall surface for each ring edge, no opening or neighbour cuts it: {list:?}");
+    assert_eq!(walls.len(), edges, "one wall surface for each ring edge (the butt-jointed corners of the shaft are 0.15 m gaps), no opening or neighbour cuts it: {list:?}");
     both_formats_pass(&e);
 }
 

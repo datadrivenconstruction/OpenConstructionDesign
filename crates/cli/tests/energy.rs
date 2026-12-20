@@ -96,10 +96,10 @@ fn check_project(name: &str, brief: &Value) {
     let written: f64 = e
         .surfaces
         .iter()
-        .filter(|s| s.kind.is_wall())
+        .filter(|s| s.kind.is_wall() || s.kind == SurfKind::Air)
         .map(|s| s.width * if matches!(s.boundary, energy::Boundary::Space(_)) { 2.0 } else { 1.0 })
         .sum();
-    assert!(written <= perimeter + 1e-6 && written >= 0.97 * perimeter, "{name}: wall length {written} of {perimeter}");
+    assert!((written - perimeter).abs() < 1e-6 * perimeter.max(1.0), "{name}: wall length {written} of {perimeter}");
     assert!(e.area_of(SurfKind::ExteriorWall) > 0.0 && e.area_of(SurfKind::Roof) > 0.0);
     // openings: at most the model's windows and doors, and the sample has some
     let in_model: i64 = m.sql().query_row("SELECT COUNT(*) FROM opening WHERE kind IN ('window','door')", [], |r| r.get(0)).unwrap();
