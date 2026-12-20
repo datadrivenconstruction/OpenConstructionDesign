@@ -198,3 +198,18 @@ fn a_category_schedule_on_a_sheet_has_one_row_per_element() {
     let mm: u64 = t.rows.iter().map(|r| r[len].replace(|c: char| !c.is_ascii_digit(), "").parse::<u64>().unwrap()).sum();
     assert_eq!(mm, 20000, "{:?}", t.rows);
 }
+
+#[test]
+fn a_category_schedule_printed_on_a_sheet_has_a_footer_with_its_sums() {
+    let e = room();
+    let key = sheet_view::schedule_key(Cat::Walls);
+    let rows = sheet_view::schedule_table(&e, &key).unwrap().rows;
+    let t = sheet_view::printed_table(&e, &key).expect("walls are a sheet table");
+    assert_eq!(&t.rows[..4], &rows[..], "the elements, then the footer");
+    assert_eq!(t.rows.len(), 5, "{:?}", t.rows);
+    let tb = crate::schedule::build_building_in(&e, Cat::Walls, Lang::En);
+    let len = tb.cols.iter().position(|c| c.key == "len").unwrap();
+    let last = t.rows.last().unwrap();
+    assert!(last[0].contains('4'), "the label counts the rows: {last:?}");
+    assert_eq!(last[len].replace(|c: char| !c.is_ascii_digit(), ""), "20000", "{last:?}");
+}

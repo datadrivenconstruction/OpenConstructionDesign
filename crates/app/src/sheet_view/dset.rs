@@ -203,7 +203,7 @@ fn set_tables(ed: &Editor) -> Vec<SetTable> {
         let (table, from) = super::schedule_rows(ed, k)?;
         let col = from.cols.iter().position(|c| c.key == if *k == "rooms" { "number" } else { "mark" });
         let ids = from.rows.iter().map(|r| r.id).collect();
-        let finish = super::finish_of(&from);
+        let finish = super::finish_of(&from, ed.tool.units, crate::doc_lang::doc_lang(&ed.model));
         Some(SetTable { key: k.to_string(), table, named: col.map(|c| (c, ids)), finish })
     };
     io::SCHEDULES.iter().filter_map(of).collect()
@@ -235,7 +235,7 @@ fn named_tables(m: &ddc_model::Model, tables: &[SetTable]) -> Result<Vec<(String
                 }
             }
         }
-        out.push((t.key.clone(), t.finish.apply(table)));
+        out.push((t.key.clone(), t.finish.printed(table)));
     }
     Ok(out)
 }

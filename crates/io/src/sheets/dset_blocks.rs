@@ -384,12 +384,26 @@ fn materials(m: &Model, ctx: &Ctx) -> Result<Table, SheetError> {
     })
 }
 
+/// Whether the last row of `t` is the total line its maker printed under the rows.
+fn has_own_total(t: &Table, ctx: &Ctx) -> bool {
+    let label = format!("{}: ", (ctx.text)("dset.total"));
+    t.rows.len() > 1 && t.rows.last().and_then(|r| r.first()).is_some_and(|c| c.starts_with(&label))
+}
+
+/// `t` where the sheet prints no total: without the total line its maker put under the rows.
+pub(super) fn without_total(mut t: Table, ctx: &Ctx) -> Table {
+    if has_own_total(&t, ctx) {
+        t.rows.pop();
+        t.swatches.truncate(t.rows.len());
+    }
+    t
+}
+
 /// `t` with a total row: how many rows, and the sums of the model, not of the rounded cells.
 /// Columns no row fills in are left out.
 pub(super) fn with_total(m: &Model, key: &str, mut t: Table, ctx: &Ctx) -> Result<Table, SheetError> {
     // a table that comes with its own total line (the schedule of the app) keeps it
-    let label = format!("{}: ", (ctx.text)("dset.total"));
-    let own = t.rows.len() > 1 && t.rows.last().and_then(|r| r.first()).is_some_and(|c| c.starts_with(&label));
+    let own = has_own_total(&t, ctx);
     let n = t.rows.len() - usize::from(own);
     let wide = t.header.len().max(t.rows.first().map_or(0, Vec::len));
     if n == 0 || wide == 0 {

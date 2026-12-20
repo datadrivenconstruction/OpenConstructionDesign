@@ -778,7 +778,7 @@ fn build_request(ed: &Editor, key: &PreviewKey) -> BuildReq {
         .map(std::path::PathBuf::from);
     let mut schedules = std::collections::HashMap::new();
     for (_, place) in ed.model.schedule_places(key.sheet).unwrap_or_default() {
-        if let Some(t) = schedule_table(ed, &place.schedule) {
+        if let Some(t) = super::printed_table(ed, &place.schedule) {
             schedules.insert(place.schedule, t);
         }
     }
