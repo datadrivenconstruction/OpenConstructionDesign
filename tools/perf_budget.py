@@ -11,7 +11,7 @@ frame of the window, plan regeneration, selection latency, memory, save, IFC exp
 --render, `ddc-app --bench synthetic:N` (GPU or software first frame, orbit frames). Every run appends
 one line per size to the ledger (JSONL, one record per run, never rewritten). The verdict compares
 each metric with the newest `"baseline": true` record of the same size; more than 10 % worse fails
-(exit 1). Times are divided by the machine-speed calibration of the same run (`calib_secs`), so a
+(exit 1; the limit widens by half the machine-speed difference of the two runs). Times are divided by the machine-speed calibration of the same run (`calib_secs`), so a
 slower runner does not fail; memory and sizes are compared as they are. A metric without a baseline
 is reported and passes. A baseline is made by `--set-baseline` on a main run, committed with the ledger.
 """
@@ -28,6 +28,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCHEMA = "ddc-perf-ledger/1"
 LIMIT = 0.10  # 10 % worse than the baseline fails
+MISMATCH_CAP = 0.6  # the limit grows by half of the machine-speed difference, at most 30 points
 FLOOR_MS = 2.0  # a time metric under this many ms (normalised back) is noise, never a failure
 TEST = "elem::scale_budget::scale_budget_line"
 LINE = re.compile(r"^SCALE-LINE (\{.*\})$", re.M)
@@ -68,6 +69,9 @@ def judge(base, cur):
     rows = []
     bc, cc = base.get("calib_secs") if base else None, cur.get("calib_secs")
     bm, cm = (flatten(base) if base else {}), flatten(cur)
+    # the calibration workload does not slow down like the real ones (measured: 33 % faster runner,
+    # open 31 %, plan regeneration 20 % faster): the less alike the machines, the wider the limit
+    mismatch = min(abs(cc / bc - 1), MISMATCH_CAP) if bc and cc else 0.0
     for name in METRICS:
         if name not in cm:
             continue
@@ -77,7 +81,7 @@ def judge(base, cur):
         b, c = scaled(name, bm[name], bc), scaled(name, cm[name], cc)
         lower = METRICS[name][1]
         change = (c / b - 1) if b else 0.0
-        limit = LIMIT
+        limit = LIMIT + 0.5 * mismatch
         if name == "orbit_fps":  # a software-rendered orbit is noisy: twice the spread of either run
             limit = max(LIMIT, 2 * (cur.get("orbit_noise") or 0), 2 * ((base or {}).get("orbit_noise") or 0))
         worse = change > limit if lower else change < -limit

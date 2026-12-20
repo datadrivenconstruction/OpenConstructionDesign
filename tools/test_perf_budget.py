@@ -33,10 +33,17 @@ class Judge(unittest.TestCase):
         self.assertEqual(status(b.judge(line(), line(peak_memory_bytes=1000 * 1048576)))["peak_memory_mb"], "ok")
 
     def test_slower_machine_is_not_a_regression_but_slower_code_is(self):
-        slow = line(calib=0.06, open_ms=2000.0, plan_regen_ms=400.0, select_click_ms=20.0, ifc_export_ms=10000.0)
+        slow = line(calib=0.036, open_ms=1200.0, plan_regen_ms=240.0, select_click_ms=12.0, ifc_export_ms=6000.0)
         self.assertEqual(set(status(b.judge(line(), slow)).values()), {"ok"})
-        slower = line(calib=0.06, open_ms=2400.0)
-        self.assertEqual(status(b.judge(line(), slower))["open_ms"], "worse")
+        self.assertEqual(status(b.judge(line(), line(calib=0.036, open_ms=1500.0)))["open_ms"], "worse")
+
+    def test_the_limit_widens_with_the_machine_difference_and_stays_capped(self):
+        # a runner 33 % faster whose times fell only 25 %: normalised +12 %, inside 10 % + 16 points
+        self.assertEqual(status(b.judge(line(), line(calib=0.02, open_ms=750.0)))["open_ms"], "ok")
+        # the same machines with the code 40 % slower: red
+        self.assertEqual(status(b.judge(line(), line(calib=0.02, open_ms=1050.0)))["open_ms"], "worse")
+        # twice as slow a machine does not excuse more than 40 % in all
+        self.assertEqual(status(b.judge(line(), line(calib=0.06, open_ms=3000.0)))["open_ms"], "worse")
 
     def test_orbit_fps_is_better_when_higher(self):
         base = line(orbit_fps=30.0)
