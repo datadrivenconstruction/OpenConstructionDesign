@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Volume of a closed body from its faces (divergence theorem): planar faces through their
-//! boundary, B-spline faces over their whole parameter domain. Other surface kinds are left to
-//! `recognize`, which maps them back to our forms.
+//! boundary, B-spline faces over their whole parameter domain, cylinders, cones, spheres and
+//! tori over their trimmed domain. For an analytic face the flux of `p` is the parameter-domain
+//! integral of `p . (S_u x S_v)`; Green's theorem turns it into loop integrals of its closed-form
+//! antiderivative `G` in the angle `u`, plus the seam: a loop that winds `w` times about the axis
+//! adds `-w` times the full-turn integral from a reference latitude (a pole inside the face, if
+//! any) to the loop's start.
 
 use ddc_geom::math::V3;
 use ddc_geom::nurbs;
 
-use super::{Body, Curve, Surface};
+use super::{Ax3, Body, Curve, Face, Surface};
 
 /// Gauss-Legendre nodes and weights on [-1, 1].
 const GL: [(f64, f64); 6] = [
@@ -104,8 +108,212 @@ pub fn volume(b: &Body) -> Option<f64> {
                 }
                 v += sign * acc;
             }
-            _ => return None,
+            _ => v += analytic_flux(b, f)?,
         }
     }
     Some(v / 3.0)
+}
+
+/// Pieces per edge and per seam interval: Gauss-Legendre on each keeps the error far below 1e-9
+/// for the smooth integrands here.
+const PIECES: usize = 32;
+
+/// Antiderivative in `u` (from 0) of `p . (S_u x S_v)` and the inverse map for one analytic face.
+struct Analytic {
+    ax: Ax3,
+    kind: Kind,
+}
+
+#[derive(Clone, Copy)]
+enum Kind {
+    Cylinder(f64),
+    Cone(f64, f64),
+    Sphere(f64),
+    Torus(f64, f64),
+}
+
+impl Analytic {
+    fn of(s: &Surface) -> Option<Analytic> {
+        let (ax, kind) = match *s {
+            Surface::Cylinder { ax, r } => (ax, Kind::Cylinder(r)),
+            Surface::Cone { ax, r, semi } => (ax, Kind::Cone(r, semi.tan())),
+            Surface::Sphere { ax, r } => (ax, Kind::Sphere(r)),
+            Surface::Torus { ax, major, minor } => (ax, Kind::Torus(major, minor)),
+            _ => return None,
+        };
+        Some(Analytic { ax, kind })
+    }
+
+    /// G(u, v) = integral over [0, u] of p . (S_u x S_v) du.
+    fn g(&self, u: f64, v: f64) -> f64 {
+        let (ox, oy, oz) = (self.ax.o.dot(self.ax.x), self.ax.o.dot(self.ax.y()), self.ax.o.dot(self.ax.z));
+        // integral over [0, u] of o.e(t) dt, e(t) = cos t x + sin t y
+        let oe = ox * u.sin() - oy * (u.cos() - 1.0);
+        match self.kind {
+            Kind::Cylinder(r) => r * (oe + u * r),
+            Kind::Cone(r, t) => {
+                let rho = r + v * t;
+                rho * (oe + u * (rho - t * v - t * oz))
+            }
+            Kind::Sphere(r) => {
+                let (s, c) = v.sin_cos();
+                r * r * c * (c * oe + u * (s * oz + r))
+            }
+            Kind::Torus(big, rho) => {
+                let (s, c) = v.sin_cos();
+                (big + rho * c) * rho * (c * oe + u * (s * oz + big * c + rho))
+            }
+        }
+    }
+
+    /// Full-turn integral G(2 pi, v).
+    fn full(&self, v: f64) -> f64 {
+        self.g(std::f64::consts::TAU, v)
+    }
+
+    /// (u in (-pi, pi], v, dv/dt) of a point with derivative.
+    fn uv(&self, p: V3, d: V3) -> (f64, f64, f64) {
+        let (l, dl) = (self.ax.local(p), self.ax.local(d + self.ax.o));
+        let u = l.y.atan2(l.x);
+        let h = l.x.hypot(l.y);
+        let dh = if h > 0.0 { (l.x * dl.x + l.y * dl.y) / h } else { 0.0 };
+        let (v, dv) = match self.kind {
+            Kind::Cylinder(_) | Kind::Cone(..) => (l.z, dl.z),
+            Kind::Sphere(_) => {
+                let q = h * h + l.z * l.z;
+                (l.z.atan2(h), if q > 0.0 { (h * dl.z - l.z * dh) / q } else { 0.0 })
+            }
+            Kind::Torus(big, _) => {
+                let a = h - big;
+                let q = a * a + l.z * l.z;
+                (l.z.atan2(a), if q > 0.0 { (a * dl.z - l.z * dh) / q } else { 0.0 })
+            }
+        };
+        (u, v, dv)
+    }
+
+    /// Latitude of the pole a face with net winding `w` (counted along its normal) contains.
+    fn pole(&self, w: i64) -> Option<f64> {
+        match (self.kind, w) {
+            (_, 0) => Some(0.0),
+            (Kind::Sphere(_), 1) => Some(std::f64::consts::FRAC_PI_2),
+            (Kind::Sphere(_), -1) => Some(-std::f64::consts::FRAC_PI_2),
+            (Kind::Cone(r, t), 1 | -1) if t != 0.0 => Some(-r / t),
+            _ => None,
+        }
+    }
+
+    /// Integral of `full` over [a, b].
+    fn full_between(&self, a: f64, b: f64) -> f64 {
+        let h = (b - a) / PIECES as f64;
+        let mut s = 0.0;
+        for k in 0..PIECES {
+            let (x0, hh) = (a + h * k as f64, h / 2.0);
+            for &(x, w) in &GL {
+                s += self.full(x0 + hh * (x + 1.0)) * w * hh;
+            }
+        }
+        s
+    }
+}
+
+/// Point and derivative of an edge used in direction `fwd`, at `s` in [0, 1].
+fn edge_at(b: &Body, e: usize, fwd: bool, s: f64) -> Option<(V3, V3)> {
+    let ed = &b.edges[e];
+    let (p0, p1) = (b.verts[ed.v[0] as usize], b.verts[ed.v[1] as usize]);
+    let (t, k) = if fwd { (s, 1.0) } else { (1.0 - s, -1.0) };
+    let tau = std::f64::consts::TAU;
+    let conic = |ax: &Ax3, a: f64, bb: f64| -> (V3, V3) {
+        let ang = |p: V3| {
+            let d = p - ax.o;
+            (d.dot(ax.y()) / bb).atan2(d.dot(ax.x) / a)
+        };
+        let (a0, a1) = (ang(p0), ang(p1));
+        let ccw = (a1 - a0).rem_euclid(tau);
+        let sweep = if ed.v[0] == ed.v[1] {
+            if ed.sense { tau } else { -tau }
+        } else if ed.sense {
+            ccw
+        } else {
+            ccw - tau
+        };
+        let th = a0 + sweep * t;
+        let (sn, cs) = th.sin_cos();
+        (
+            ax.o + ax.x * (a * cs) + ax.y() * (bb * sn),
+            (ax.x * (-a * sn) + ax.y() * (bb * cs)) * (sweep * k),
+        )
+    };
+    Some(match &ed.curve {
+        Curve::Line => (p0 + (p1 - p0) * t, (p1 - p0) * k),
+        Curve::Circle { ax, r } => conic(ax, *r, *r),
+        Curve::Ellipse { ax, a, b: bb } => conic(ax, *a, *bb),
+        Curve::Nurbs(c) => {
+            let (d0, d1) = c.domain();
+            let (q, dq) = if ed.sense { (d0 + (d1 - d0) * t, d1 - d0) } else { (d1 - (d1 - d0) * t, d0 - d1) };
+            let d = c.derivs(q, 1);
+            (d[0], d[1] * (dq * k))
+        }
+    })
+}
+
+/// Outward flux of `p` through an analytic face (three times its volume share).
+fn analytic_flux(b: &Body, f: &Face) -> Option<f64> {
+    let a = Analytic::of(&f.surface)?;
+    let tau = std::f64::consts::TAU;
+    let sign = if f.sense { 1 } else { -1 };
+    if f.loops.is_empty() {
+        // whole closed surface (sphere, torus): the full turn over the whole latitude range
+        let (lo, hi) = match a.kind {
+            Kind::Sphere(_) => (-std::f64::consts::FRAC_PI_2, std::f64::consts::FRAC_PI_2),
+            Kind::Torus(..) => (0.0, tau),
+            _ => return None,
+        };
+        return Some(sign as f64 * a.full_between(lo, hi));
+    }
+    let mut total = 0.0;
+    let mut starts: Vec<(i64, f64)> = vec![];
+    for l in &f.loops {
+        let (mut sum, mut prev, mut start, mut turn) = (0.0, None::<f64>, None::<(f64, f64)>, 0.0);
+        let wrap = |x: f64| (x + std::f64::consts::PI).rem_euclid(tau) - std::f64::consts::PI;
+        for &(e, fwd) in l {
+            if b.edges[e as usize].degenerate() {
+                continue;
+            }
+            for k in 0..PIECES {
+                let hh = 0.5 / PIECES as f64;
+                let s0 = k as f64 / PIECES as f64;
+                for &(x, w) in &GL {
+                    let s = s0 + hh * (x + 1.0);
+                    let (p, d) = edge_at(b, e as usize, fwd, s)?;
+                    let (u, v, dv) = a.uv(p, d);
+                    let uu = match prev {
+                        None => {
+                            start = Some((u, v));
+                            u
+                        }
+                        Some(q) => {
+                            let step = wrap(u - q);
+                            turn += step;
+                            q + step
+                        }
+                    };
+                    prev = Some(uu);
+                    sum += a.g(uu, v) * dv * w * hh;
+                }
+            }
+        }
+        total += sum;
+        if let (Some((u0, v0)), Some(q)) = (start, prev) {
+            // the step from the last sample back to the first closes the loop
+            let w = ((turn + wrap(u0 - q)) / tau).round() as i64;
+            starts.push((w, v0));
+        }
+    }
+    let net: i64 = starts.iter().map(|s| s.0).sum::<i64>() * sign;
+    let vr = a.pole(net)?;
+    for (w, v0) in starts {
+        total -= w as f64 * a.full_between(vr, v0);
+    }
+    Some(total)
 }
