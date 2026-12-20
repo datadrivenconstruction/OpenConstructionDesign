@@ -28,6 +28,8 @@
 //!   ai-ask just_do|balanced|ask_more[:pin]  the AI ask level (`:pin` keeps it for the project)
 //!   frames N          passes before each shot     shot out.png    write the frame
 //!   onboard STEP      the first-start wizard on that step (0-based)
+//!   density compact|normal|comfortable|touch  the interface density (not saved)
+//!   ui-tour STEP      the interface tour on that step (1-8)
 //!   sheet-demo canvas|active|print|props|sets     demo sheets with a title block
 //!   library-demo simple|advanced|all|type2|turn  the library window with a family picked, words joined by +
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
@@ -116,6 +118,8 @@ const ACTIONS: &[&str] = &[
     "office-demo",
     "import",
     "onboard",
+    "density",
+    "ui-tour",
     "sheet-demo",
     "issues-demo",
     "versions-demo",
@@ -771,6 +775,16 @@ pub fn run(
                 r.mods.set(m);
                 r.pass(&mut app, vec![key(k, m)], 2);
                 r.mods.set(egui::Modifiers::NONE);
+            }
+            "density" => {
+                if !ddc_ui::looks::DENSITIES.contains(&s.arg.as_str()) {
+                    return Err(err("density compact|normal|comfortable|touch"));
+                }
+                app.prefs.density = s.arg.clone();
+            }
+            "ui-tour" => {
+                let n: usize = s.arg.parse().map_err(|_| err("ui-tour STEP (1-8)"))?;
+                crate::help::ui_tour::open_at(n.max(1) - 1);
             }
             "onboard" => {
                 let n = s.arg.parse().map_err(|_| err("onboard STEP"))?;
