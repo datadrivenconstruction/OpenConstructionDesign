@@ -1044,7 +1044,7 @@ fn self_cuts_back(zones: &[Zone], ring: usize, cur: f64, stop: f64) -> Vec<f64> 
 
 /// Loop start of a ring: the first full-depth cut on its longest edge.
 fn loop_start(lp: &Lp) -> Option<f64> {
-    let (i, _) = lp.rb.edges.iter().enumerate().max_by(|a, b| a.1.len.near_cmp(&b.1.len))?;
+    let i = longest(lp.rb.edges.iter().map(|e| e.len))?;
     lp.next_span(Strip::Full, lp.rb.start[i])
 }
 
@@ -1906,6 +1906,37 @@ fn storey(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &mut u
 
 thread_local! {
     static TURNS: Cell<bool> = const { Cell::new(false) };
+    /// Which of equal candidates `longest` takes, and the most equal ones it met.
+    static TIES: Cell<(usize, usize)> = const { Cell::new((0, 1)) };
+}
+
+/// Plans drawn at most from equal candidates; more of them (a circle) are taken evenly spaced.
+pub(super) const TIE_PLANS: usize = 4;
+
+/// Runs `f` with the `k`-th of every set of equal candidates; also gives how many plans
+/// (`TIE_PLANS` at most) the equal candidates allow.
+pub(super) fn from_tie<T>(k: usize, f: impl FnOnce() -> T) -> (T, usize) {
+    struct Reset((usize, usize));
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            TIES.with(|t| t.set(self.0));
+        }
+    }
+    let _reset = Reset(TIES.with(|t| t.replace((k, 1))));
+    let out = f();
+    (out, TIES.with(Cell::get).1.min(TIE_PLANS))
+}
+
+/// Index of the longest candidate; of equal ones, in their order round the plan, the one
+/// `from_tie` asks for.
+fn longest(lens: impl Iterator<Item = f64>) -> Option<usize> {
+    let lens: Vec<f64> = lens.collect();
+    let top = lens.iter().copied().max_by(f64::near_cmp)?;
+    let same: Vec<usize> = (0..lens.len()).filter(|&i| lens[i].near_cmp(&top).is_eq()).collect();
+    let (k, most) = TIES.with(Cell::get);
+    TIES.with(|t| t.set((k, most.max(same.len()))));
+    let plans = same.len().min(TIE_PLANS);
+    Some(same[(k % plans) * same.len() / plans])
 }
 
 /// Runs `f` with storeys that may start their programme at any of its rooms when the given order fails.
@@ -2482,15 +2513,14 @@ pub(super) fn build(spec: &ProjectSpec) -> Result<GProject, GenError> {
     // directions of the long facades, for the core and for corridor splits
     let base = &plate.base;
     let nb = base.outer.len();
-    let mut ed: Vec<(f64, P)> = (0..nb)
+    let ed: Vec<(f64, P)> = (0..nb)
         .map(|i| {
             let e = sub(base.outer[(i + 1) % nb], base.outer[i]);
             let l = e.0.hypot_p(e.1);
             (l, (e.0 / l, e.1 / l))
         })
         .collect();
-    ed.sort_by(|a, b| b.0.near_cmp(&a.0));
-    let u0 = ed.first().map_or((1.0, 0.0), |e| e.1);
+    let u0 = longest(ed.iter().map(|e| e.0)).map_or((1.0, 0.0), |i| ed[i].1);
     let dirs = vec![u0, (-u0.1, u0.0)];
     let core = if spec.has_stair() {
         let pair = core_pair(spec, area(&base.outer));
@@ -2504,7 +2534,8 @@ pub(super) fn build(spec: &ProjectSpec) -> Result<GProject, GenError> {
             let rbs = offset::bands(base, d).map_err(infeasible)?;
             let lp = Lp::new(&rbs[0], d, df);
             let sw0 = end_stair(spec, f0, d)?.0;
-            if let Some(span) = lp.spans[0].iter().copied().filter(|(a, b)| b - a >= sw0).max_by(|x, y| (x.1 - x.0).near_cmp(&(y.1 - y.0))) {
+            let wide: Vec<(f64, f64)> = lp.spans[0].iter().copied().filter(|(a, b)| b - a >= sw0).collect();
+            if let Some(span) = longest(wide.iter().map(|s| s.1 - s.0)).map(|i| wide[i]) {
                 let (e, s) = rbs[0].locate(span.0);
                 let eb = &rbs[0].edges[e];
                 let f = Frame { o: eb.at(s, 0.0), u: eb.u };

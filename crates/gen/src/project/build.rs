@@ -1573,7 +1573,8 @@ fn shared_parts(spec: &ProjectSpec, f: &Frame, fit: Option<&StairFit>, ds: Mm, p
 /// A core plan first; a given width too narrow for it takes the narrow plan, whose stair
 /// lies in the middle strip, before the brief is refused with the core plan's reason.
 pub fn build_project(spec: &ProjectSpec) -> Result<GProject, GenError> {
-    let run = |s: &ProjectSpec| super::assembly::with_structure(s.design.structure, super::assembly::project_rating(s), || super::rules::scoped(&s.rules, || build_ruled(s)));
+    let once = |s: &ProjectSpec| super::assembly::with_structure(s.design.structure, super::assembly::project_rating(s), || super::rules::scoped(&s.rules, || build_ruled(s)));
+    let run = |s: &ProjectSpec| best_of_ties(s, &once);
     let mut r = run(spec);
     // a plate too small for the whole bank round its core takes one car fewer at a time
     let mut cars = if spec.plate.is_some() && r.is_err() { super::rules::scoped(&spec.rules, || lift_plan(spec).cars) } else { 0 };
@@ -1616,6 +1617,37 @@ pub fn build_project(spec: &ProjectSpec) -> Result<GProject, GenError> {
     }
     names::default_rooms(&mut p, spec.lang);
     Ok(p)
+}
+
+/// The project of a plate drawn from each of its equal longest edges (`plate::TIE_PLANS` at
+/// most): the one with the fewest failures, then findings, then the shortest way out, then the
+/// least corridor. Equal plans keep the order of the edges, so the choice never hangs on rounding.
+fn best_of_ties(spec: &ProjectSpec, once: &dyn Fn(&ProjectSpec) -> Result<GProject, GenError>) -> Result<GProject, GenError> {
+    use crate::math::Near;
+    if spec.plate.is_none() {
+        return once(spec);
+    }
+    let (first, plans) = super::plate::from_tie(0, || once(spec));
+    if plans < 2 || first.is_err() {
+        return first;
+    }
+    let cost = |p: &GProject| {
+        let g = super::check_project(spec, p);
+        let way = p.storeys.iter().enumerate().flat_map(|(k, st)| super::nav::exit_distances(st, k)).flatten().fold(0.0, f64::max);
+        let halls = p.storeys.iter().flat_map(|st| st.layout.rooms.iter().zip(&st.rooms));
+        let hall: f64 = halls.filter(|(_, m)| m.kind == RoomKind::Corridor).map(|(r, _)| super::nav::area(&r.polygon)).sum();
+        (g.failures.len(), g.warnings.len(), way, hall)
+    };
+    let mut best = first?;
+    let mut least = cost(&best);
+    for k in 1..plans {
+        let (Ok(p), _) = super::plate::from_tie(k, || once(spec)) else { continue };
+        let c = cost(&p);
+        if (c.0, c.1).cmp(&(least.0, least.1)).then(c.2.near_cmp(&least.2)).then(c.3.near_cmp(&least.3)).is_lt() {
+            (best, least) = (p, c);
+        }
+    }
+    Ok(best)
 }
 
 /// One flat fewer of the largest type of a mix (by asked area).
