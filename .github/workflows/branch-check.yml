@@ -378,6 +378,10 @@ jobs:
           tail -n 40 gltf_check.log
           cat gltf_check.log >> check.log; echo "[gltf validator] exit $rc" >> check.log
           [ "$rc" = 0 ] || echo "glTF validator: exit $rc, see check.log" >> build_errors.txt
+      - name: commands that hung
+        if: always()
+        shell: bash
+        run: cat "$RUNNER_TEMP/hung_commands.txt" 2>/dev/null || echo none
       - name: failures
         if: always()
         shell: bash

@@ -520,15 +520,16 @@ mod tests {
     fn a_command_the_page_cannot_run_is_off() {
         let mut dead = vec![];
         let (now, seen) = std::sync::mpsc::channel::<String>();
-        // names a command that hangs; past the capture of the test runner, which a hang never prints
+        // names a command that hangs in a file the CI job prints at its end: a line on stderr would
+        // tear the result lines of the tests, and the captured output of a hang is never shown
+        let file = std::env::var_os("RUNNER_TEMP").map_or_else(std::env::temp_dir, Into::into).join("hung_commands.txt");
         std::thread::spawn(move || {
-            use std::io::Write;
             let mut last = String::new();
             loop {
                 match seen.recv_timeout(std::time::Duration::from_secs(60)) {
                     Ok(id) => last = id,
                     Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                        let _ = std::io::stderr().write_all(format!("\ncommand {last} runs for over 60 seconds\n").as_bytes());
+                        let _ = std::fs::write(&file, format!("command {last} runs for over 60 seconds\n"));
                     }
                     Err(_) => return,
                 }
