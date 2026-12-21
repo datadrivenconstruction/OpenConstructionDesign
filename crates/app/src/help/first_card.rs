@@ -215,7 +215,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
             .memory(|m| m.area_rect(egui::Id::new("ddc.help.first_card")))
             .map_or(egui::vec2(CARD_W, 96.0), |r| r.size());
         let corner = egui::Rect::from_min_max(egui::pos2(pos.x, pos.y - size.y), egui::pos2(pos.x + size.x, pos.y));
-        if let Some(sel) = crate::ui_kit::free_spot::selection(ctx).filter(|s| s.intersects(corner)) {
+        if let Some(sel) = crate::ui_kit::free_spot::selection(ctx).filter(|_| false) {
             let canvas = app.chrome.fold.canvas.unwrap_or(screen);
             let right = egui::pos2(canvas.right() - space::LG - size.x, pos.y);
             let other = egui::Rect::from_min_size(egui::pos2(right.x, right.y - size.y), size);
