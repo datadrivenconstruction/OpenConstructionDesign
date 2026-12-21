@@ -108,7 +108,7 @@ impl Where {
         let spot = parts.next().and_then(Spot::parse).unwrap_or(default);
         let height = parts
             .filter_map(|p| p.trim().strip_prefix("h="))
-            .find_map(|v| v.parse::<f32>().ok())
+            .find_map(|v| ddc_model::parse_invariant(v).map(|x| x as f32))
             .filter(|h| h.is_finite())
             .map_or(0.0, |h| h.clamp(BOTTOM_MIN_H, 2000.0));
         Where { spot, height }

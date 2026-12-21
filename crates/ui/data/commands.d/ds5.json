@@ -30,7 +30,7 @@
  {
   "id": "ui.panel.props_show",
   "once": true,
-  "icon": "properties",
+  "icon": "",
   "mnemonic": null,
   "shortcuts": [],
   "tab": null,

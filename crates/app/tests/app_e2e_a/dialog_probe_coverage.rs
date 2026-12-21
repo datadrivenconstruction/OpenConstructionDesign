@@ -36,7 +36,6 @@ const EXEMPT: &[(&str, &str)] = &[
     ("mep.browser", "needs a selected element or tool state"),
     ("mep.delete", "needs a selected element or tool state"),
     ("mesh_tools", "needs a selected element or tool state"),
-    ("type_dialog.panels.properties", "shell dialog, not yet probed headless"),
     ("rebar.analytical", "needs a selected element or tool state"),
     ("rebar.schedule", "needs a selected element or tool state"),
     ("ri12.update", "shell dialog, not yet probed headless"),
