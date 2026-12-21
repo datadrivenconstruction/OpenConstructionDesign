@@ -645,6 +645,7 @@ impl Editor {
             shape: None,
             big: Default::default(),
             topo: Default::default(),
+            crs: Default::default(),
             site: Default::default(),
             map: Default::default(),
             struct_fp: Default::default(),
