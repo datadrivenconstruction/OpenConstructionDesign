@@ -607,18 +607,18 @@ impl Building {
             pts = fit::grid(&r.area, step, clear);
         }
         let l = &mut self.levels[r.level];
-        // a point with no free place near it is left out, never stacked on what is there
-        pts.iter()
-            .filter_map(|p| {
-                let q = fit::clear_of(&r.area, &l.ceiling, *p, half, step.max(2.0), clear);
-                let q = beside_beams(&r.area, l, q, half, clear);
-                if !fit::is_free(&l.ceiling, q, half) {
-                    return None;
-                }
-                l.ceiling.push(((q.0 - half, q.1 - half), (q.0 + half, q.1 + half)));
-                Some(q)
-            })
-            .collect()
+        // a room keeps its first point even with no free place near it: it must have one
+        let mut kept = Vec::new();
+        for p in &pts {
+            let q = fit::clear_of(&r.area, &l.ceiling, *p, half, step.max(2.0), clear);
+            let q = beside_beams(&r.area, l, q, half, clear);
+            if !kept.is_empty() && !fit::is_free(&l.ceiling, q, half) {
+                continue;
+            }
+            l.ceiling.push(((q.0 - half, q.1 - half), (q.0 + half, q.1 + half)));
+            kept.push(q);
+        }
+        kept
     }
 
     fn device(&self, level: usize, family: &str, ty: &str, at: P, z: f64) -> DeviceSpec {
