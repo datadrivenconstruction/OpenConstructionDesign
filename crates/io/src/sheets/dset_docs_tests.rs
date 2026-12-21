@@ -1387,6 +1387,41 @@ fn a_narrow_layer_has_its_figure_beside_it() {
     }
 }
 
+/// The size of a whole wall is read beside the lines of its layers, not on them, and a level is
+/// named only where nothing is drawn under the name.
+#[test]
+fn figures_of_a_detail_stand_off_the_cut_lines() {
+    let mut whole = 0;
+    for s in [Sample::House, Sample::Office] {
+        let (m, _, _) = sample(s, Stage::Construction);
+        let d = drawn(&m, sheet_of(&m, "details"));
+        let cuts: Vec<Box4> = d
+            .marks
+            .iter()
+            .filter_map(|(_, x)| match x {
+                Mark::Line { layer, pts, closed, .. } if *layer == super::CUT => {
+                    let n = pts.len();
+                    Some((0..if *closed { n } else { n - 1 }).map(|i| [pts[i], pts[(i + 1) % n]]).collect::<Vec<_>>())
+                }
+                _ => None,
+            })
+            .flatten()
+            .filter(|l| (l[0][0] - l[1][0]).abs() < 1e-6)
+            .map(|l| [l[0][0], l[0][1].min(l[1][1]), l[0][0], l[0][1].max(l[1][1])])
+            .collect();
+        assert!(cuts.len() >= 6, "{}", cuts.len());
+        for t in upright_texts(&d) {
+            let figure = t.1 == super::DIMS && t.0 == "365";
+            if figure || t.1 == super::LEVELS {
+                let on = cuts.iter().any(|e| e[0] > t.2[0] && e[0] < t.2[2] && e[1] < t.2[3] && e[3] > t.2[1]);
+                assert!(!on, "{} stands on a cut line, {}", t.0, s.key());
+                whole += figure as usize;
+            }
+        }
+    }
+    assert!(whole >= 4, "{whole}");
+}
+
 /// The sizes of the footings stand clear of each other and of the pads.
 #[test]
 fn footing_sizes_stand_clear_of_the_pads() {
@@ -1433,9 +1468,12 @@ fn ceiling_labels_stay_in_their_rooms() {
         let d = shown(&m, level, &super::Content::Ceiling);
         for p in &d.prims {
             let ViewPrim::RoomTag { room, pos, name, number, .. } = p else { continue };
-            let w = [name, number].map(|s| super::text_width(s, 2.5)).into_iter().fold(0.0, f64::max) * 0.1 / 2.0;
+            // as tall as the sheet sets it at 1:100
+            let th = super::weights("iso", 100.0).unwrap().tag;
+            let w = [name, number].map(|s| super::text_width(s, th)).into_iter().fold(0.0, f64::max) * 0.1 / 2.0;
             let rings = m.room_quantities(*room).unwrap().unwrap().rings;
-            for c in [(-w, -0.6), (w, -0.6), (w, 0.35), (-w, 0.35)] {
+            let (low, high) = (-2.4 * th * 0.1, 1.5 * th * 0.1);
+            for c in [(-w, low), (w, low), (w, high), (-w, high)] {
                 let q = (pos.0 + c.0, pos.1 + c.1);
                 assert!(super::dset_content::in_ring(q, &rings[0]), "{name}, {number} leaves its room");
             }
@@ -1536,7 +1574,12 @@ fn room_names_stand_off_the_runs_of_a_service() {
     for p in &d.prims {
         let ViewPrim::Tag { tag } = p else { continue };
         let words = super::tag_lines(tag, "m\u{b2}", ".", true);
-        let (w, h) = super::tag_half(TagCat::Room, &words, 2.5);
+        let (w, h) = super::tag_half(TagCat::Room, &words, super::weights("iso", 100.0).unwrap().tag);
+        let ddc_model::TagHost::Room(room) = tag.spec.host else { panic!("{words:?}") };
+        let rings = m.room_quantities(room).unwrap().unwrap().rings;
+        for c in [(-w, -h), (w, -h), (w, h), (-w, h)] {
+            assert!(super::dset_content::in_ring((tag.head.0 + c.0 * 0.1, tag.head.1 + c.1 * 0.1), &rings[0]), "{words:?} leaves its room");
+        }
         let b = [tag.head.0 - w * 0.1, tag.head.1 - h * 0.1, tag.head.0 + w * 0.1, tag.head.1 + h * 0.1];
         assert!(!runs.iter().any(|r| super::dset_notes::hits(*r, b)), "{words:?} lies on a duct");
         seen += 1;

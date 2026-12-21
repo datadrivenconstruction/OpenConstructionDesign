@@ -108,6 +108,11 @@ impl Room {
         r
     }
 
+    /// A line of the drawing runs through `b`.
+    pub fn on_line(&self, b: Box4) -> bool {
+        self.lines.iter().any(|l| hits(*l, b))
+    }
+
     /// Keeps `b` free of names.
     pub fn take(&mut self, b: Box4) {
         self.taken.push(b);
