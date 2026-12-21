@@ -130,3 +130,20 @@ fn edit_boundary_is_offered_for_each_outline_element() {
         );
     }
 }
+
+/// A wall is picked by a click and its profile opens by a double click.
+#[test]
+fn a_double_click_on_a_wall_opens_its_profile() {
+    let mut r = Rig::new();
+    let wall = r.ids["wall"];
+    r.a.plan.center = v2(6.0, 0.0);
+    for _ in 0..3 {
+        r.frame(vec![]);
+    }
+    let p = r.at(6.0, 0.0);
+    r.clicks(p, 1);
+    assert_eq!(r.a.ed.selection, vec![Sel::Wall(wall)], "one click selects the wall");
+    assert_eq!(crate::wall_profile_ui::open_on(), None, "one click edits nothing");
+    r.clicks(p, 2);
+    assert_eq!(crate::wall_profile_ui::open_on(), Some(wall));
+}
