@@ -1059,7 +1059,7 @@ pub fn compose_stamped(
                             }
                             let r = tag.rect();
                             let under = |v: &[declutter::Seg]| v.iter().filter(|s| declutter::crosses(s, r)).count();
-                            let price = (under(&walls), under(&soft));
+                            let price = (under(&walls), under(&soft) * 0);
                             if best.as_ref().is_none_or(|b| if form == 3 { b.0 .0 > price.0 } else { b.0 > price }) {
                                 best = Some((price, tag));
                             }
