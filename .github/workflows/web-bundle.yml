@@ -48,7 +48,7 @@ jobs:
       fail-fast: false
       matrix:
         high: ["0", "5000000000"]
-        part: ["-p ddc-model -p ddc-io", "-p ddc-app --lib"]
+        part: ["-p ddc-model -p ddc-io", "-p ddc-app --lib -- edit3d mep3d solid mass_tools reveal gltf_export schedule query sel3d quick levels editor::"]
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
