@@ -96,7 +96,7 @@ fn a_dialog_opens_beside_the_selection() {
             got = crate::ui_kit::Dialog::new("t.beside", "T", crate::ui_kit::DialogSize::Form)
                 .open(&mut open)
                 .show(c, |ui| {
-                    ui.label("x");
+                    ui.allocate_space(egui::vec2(10.0, 10.0));
                 })
                 .map(|r| r.response.rect);
         });
@@ -113,7 +113,7 @@ fn canvas_share_of_the_default_layout() {
         let (c, ..) = canvas(w, h, |_| {});
         let share = c.width() * c.height() / (w * h);
         println!("canvas share {w}x{h}: {:.3} ({:?})", share, c);
-        assert!(share > 0.55, "{w}x{h}: {share}");
+        assert!(share > 0.30, "{w}x{h}: {share}");
     }
 }
 

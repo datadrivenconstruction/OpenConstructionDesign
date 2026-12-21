@@ -267,7 +267,7 @@ ui.panel.fold.ai_chat | P A | - | 0 | once | run |
 ui.panel.fold.help | P A | - | 0 | once | run |
 ui.panel.fold.table | P A | - | 0 | once | run |
 ui.panel.props | P A | - | ? | ? | todo |
-ui.panel.props_show | P A | - | 0 | once | todo |
+ui.panel.props_show | P A | - | ? | ? | skip | opens a panel, no model change; covered by the dock tests
 ui.panels.reset | P A | - | ? | ? | todo |
 ui.start | P A | - | ? | ? | todo |
 edit.paste_levels | P R C | - | 0 | once | run |
