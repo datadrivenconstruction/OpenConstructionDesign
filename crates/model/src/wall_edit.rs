@@ -153,6 +153,28 @@ pub(crate) fn join_prefs(db: &Connection, ids: &[i64]) -> Result<Vec<JoinPrefs>,
     Ok(out)
 }
 
+/// [`join_prefs`] of all walls of a level (`ids`, ascending) in one query.
+pub(crate) fn level_join_prefs(db: &Connection, level: i64, ids: &[i64]) -> Result<Vec<JoinPrefs>, Error> {
+    let mut out = vec![[None, None]; ids.len()];
+    if !has_table(db, "wall_join")? {
+        return Ok(out);
+    }
+    let mut st = db.prepare_cached(
+        "SELECT j.wall, j.end_, j.kind, j.allowed FROM wall_join j JOIN wall w ON w.id=j.wall WHERE w.level=?1",
+    )?;
+    let mut rows = st.query([level])?;
+    while let Some(r) = rows.next()? {
+        let (wall, end, kind, allowed): (i64, i64, String, bool) = (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?);
+        let Ok(k) = ids.binary_search(&wall) else {
+            continue;
+        };
+        if let (Some(slot), Some(kind)) = (out[k].get_mut(end as usize), JoinKind::parse(&kind)) {
+            *slot = Some(EndPrefs { kind, allowed });
+        }
+    }
+    Ok(out)
+}
+
 /// Type layers: (rowid, core, priority). Without the columns the core is unset and priority is the default.
 /// A kept structure guess (`function_guess`) counts as core: the effective role, not only a chosen one.
 pub(crate) fn layer_meta(db: &Connection, wtype: i64) -> Result<Vec<(i64, bool, u8)>, Error> {

@@ -141,7 +141,8 @@ fn storey(r: &mut Rng, nx: usize, ny: usize, keep: usize) -> Plan {
 
 /// Turns, moves far from the origin, repeats rings and mixes the order.
 fn disturb(r: &mut Rng, (mut walls, mut lines): Plan) -> Plan {
-    let (c, s) = r.pick(&[(1.0, 0.0), (1.0, 0.0), (0.6, 0.8), (0.28, 0.96), (0.0, -1.0)]);
+    let any = r.span(0.0, std::f64::consts::TAU).sin_cos();
+    let (c, s) = r.pick(&[(1.0, 0.0), (1.0, 0.0), (0.6, 0.8), (0.0, -1.0), (any.1, any.0), (any.1, any.0)]);
     let o = r.pick(&[v2(0.0, 0.0), v2(0.0, 0.0), v2(-7.3, 11.1), v2(4.5e5, 5.4e6)]);
     let f = |p: V2| v2(p.x * c - p.y * s + o.x, p.x * s + p.y * c + o.y);
     walls.iter_mut().flatten().for_each(|p| *p = f(*p));
@@ -211,8 +212,11 @@ fn few_edge_pairs_of_a_storey_reach_the_exact_predicates() {
 #[ignore = "heavy, release: perf job"]
 fn arrangement_time() {
     let r = &mut Rng(1);
-    for (nx, ny, rounds) in [(1, 1, 2_000), (3, 2, 500), (8, 6, 60), (50, 45, 5)] {
-        let (walls, lines) = storey(r, nx, ny, 100);
+    let plans = [(1, 1, 2_000), (3, 2, 500), (8, 6, 60), (50, 45, 5)];
+    for (turn, (nx, ny, rounds)) in [0.0f64, 27.3].into_iter().flat_map(|t| plans.map(|p| (t, p))) {
+        let (mut walls, lines) = storey(r, nx, ny, 100);
+        let (s, c) = turn.to_radians().sin_cos();
+        walls.iter_mut().flatten().for_each(|p| *p = v2(p.x * c - p.y * s, p.x * s + p.y * c));
         let (mut old, mut new) = (f64::INFINITY, f64::INFINITY);
         for _ in 0..rounds {
             let t = web_time::Instant::now();
@@ -224,7 +228,7 @@ fn arrangement_time() {
             assert_eq!(bits(&a), bits(&b));
         }
         eprintln!(
-            "ARRANGE-TIME {nx}x{ny} rooms, {} rings: plain {:.3} ms, now {:.3} ms, x{:.2}",
+            "ARRANGE-TIME {nx}x{ny} rooms turned {turn}, {} rings: plain {:.3} ms, now {:.3} ms, x{:.2}",
             walls.len(),
             old * 1e3,
             new * 1e3,

@@ -12,11 +12,13 @@ const CX: f64 = 6.0;
 const CY: f64 = 5.0;
 const STOREY: f64 = 3.5;
 
-/// Adds one storey; returns its walls.
-fn storey(m: &mut Model, level: i64, types: (i64, i64, i64), nx: usize, ny: usize) -> Vec<i64> {
+/// Adds one storey, turned by `turn` degrees about the origin; returns its walls.
+fn storey(m: &mut Model, level: i64, types: (i64, i64, i64), nx: usize, ny: usize, turn: f64) -> Vec<i64> {
     let (wt, st, mt) = types;
     let wall = |a, b| WallSpec { a, b, level, base_offset: 0.0, height: 3.2, wall_type: wt, offset0: None };
-    let at = |i: usize, j: usize| (i as f64 * CX, j as f64 * CY);
+    let (s, c) = turn.to_radians().sin_cos();
+    let turned = |x: f64, y: f64| (x * c - y * s, x * s + y * c);
+    let at = |i: usize, j: usize| turned(i as f64 * CX, j as f64 * CY);
     let (mut walls, mut inner) = (vec![], vec![]);
     for j in 0..=ny {
         for i in 0..nx {
@@ -50,16 +52,15 @@ fn storey(m: &mut Model, level: i64, types: (i64, i64, i64), nx: usize, ny: usiz
             top_level: None,
             member_type: mt,
             structural: true,
-            at: (i as f64 * CX + 0.8, j as f64 * CY + 0.8),
+            at: turned(i as f64 * CX + 0.8, j as f64 * CY + 0.8),
             base_offset: 0.0,
             top_offset: 3.2,
-            rotation: 0.0,
+            rotation: turn.to_radians(),
             top_at: None,
         })
         .collect();
     m.add_columns(&cols).unwrap();
-    let (w, h) = at(nx, ny);
-    m.add_slab(&SlabSpec { level, slab_type: st, offset: 0.0, outer: vec![(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)], holes: vec![] })
+    m.add_slab(&SlabSpec { level, slab_type: st, offset: 0.0, outer: vec![at(0, 0), at(nx, 0), at(nx, ny), at(0, ny)], holes: vec![] })
         .unwrap();
     let rooms: Vec<_> = (0..nx)
         .flat_map(|i| (0..ny).map(move |j| (i, j)))
@@ -67,7 +68,7 @@ fn storey(m: &mut Model, level: i64, types: (i64, i64, i64), nx: usize, ny: usiz
             level,
             name: "Office".into(),
             number: format!("{level}.{}", i * ny + j + 1),
-            point: ((i as f64 + 0.5) * CX, (j as f64 + 0.5) * CY),
+            point: turned((i as f64 + 0.5) * CX, (j as f64 + 0.5) * CY),
             height: 3.0,
         })
         .collect();
@@ -94,12 +95,16 @@ fn count(m: &Model) -> i64 {
 
 /// A model of at least `target` elements, storeys of `nx` x `ny` rooms.
 pub(super) fn office(target: i64, nx: usize, ny: usize) -> Model {
+    office_turned(target, nx, ny, 0.0)
+}
+
+fn office_turned(target: i64, nx: usize, ny: usize, turn: f64) -> Model {
     let mut m = Model::open(":memory:").unwrap();
     let ty = types(&mut m);
     let mut k = 0;
     while count(&m) < target {
         let lv = m.add_level(&format!("L{k}"), k as f64 * STOREY).unwrap();
-        storey(&mut m, lv, ty, nx, ny);
+        storey(&mut m, lv, ty, nx, ny, turn);
         k += 1;
     }
     m
@@ -118,9 +123,15 @@ fn export_secs(m: &Model) -> f64 {
 #[ignore = "heavy, release: perf job"]
 fn ifc_export_profile() {
     let n: i64 = std::env::var("DDC_IFC_N").ok().and_then(|v| v.parse().ok()).unwrap_or(100_000);
+    for turn in [0.0, 27.3] {
+        profile_of(n, turn);
+    }
+}
+
+fn profile_of(n: i64, turn: f64) {
     let t = Instant::now();
-    let m = office(n, 50, 45);
-    eprintln!("IFC-PROFILE built {} elements in {:.1} s", count(&m), t.elapsed().as_secs_f64());
+    let m = office_turned(n, 50, 45, turn);
+    eprintln!("IFC-PROFILE turned {turn}: built {} elements in {:.1} s", count(&m), t.elapsed().as_secs_f64());
     ddc_model::perf::enable(true);
     let _ = ddc_model::perf::take();
     let secs = export_secs(&m);
@@ -132,13 +143,32 @@ fn ifc_export_profile() {
     eprintln!("IFC-PROFILE export of {n}: {secs:.2} s");
 }
 
+/// The regions of a level take the same few queries on a small storey and on a big one.
+#[test]
+fn the_wall_regions_of_a_level_take_a_fixed_number_of_queries() {
+    use ddc_model::sql_count;
+    let count = |nx, ny| {
+        let mut m = office(1, nx, ny);
+        let walls: i64 = m.sql().query_row("SELECT COUNT(*) FROM wall", [], |r| r.get(0)).unwrap();
+        let level: i64 = m.sql().query_row("SELECT id FROM level WHERE name='L0'", [], |r| r.get(0)).unwrap();
+        m.count_sql().unwrap();
+        sql_count::take();
+        assert_eq!(m.wall_regions(level).unwrap().len(), nx * ny);
+        let n = sql_count::take().statements;
+        eprintln!("WALL-REGIONS {walls} walls: {n} statements");
+        n
+    };
+    let (small, big) = (count(3, 2), count(12, 10));
+    assert!(small > 0 && small == big, "{small} statements on a small storey, {big} on a big one");
+}
+
 /// Every wall that bounds a room is related to it, as the model's own boundaries say.
 #[test]
 fn the_space_boundaries_are_the_models_room_boundaries() {
     let mut m = Model::open(":memory:").unwrap();
     let ty = types(&mut m);
     let lv = m.add_level("L0", 0.0).unwrap();
-    storey(&mut m, lv, ty, 6, 5);
+    storey(&mut m, lv, ty, 6, 5, 0.0);
     let rooms: Vec<i64> = {
         let mut st = m.sql().prepare("SELECT id FROM room ORDER BY id").unwrap();
         st.query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect()
@@ -219,9 +249,9 @@ fn the_sample_export_is_the_one_the_exporter_wrote_before_the_speed_fixes() {
 #[ignore = "heavy, release: perf job"]
 fn ifc_export_digest() {
     let big: i64 = std::env::var("DDC_IFC_N").ok().and_then(|v| v.parse().ok()).unwrap_or(100_000);
-    for (n, nx, ny) in [(1_500, 8, 6), (big, 50, 45)] {
-        let m = office(n, nx, ny);
+    for (n, nx, ny, turn) in [(1_500, 8, 6, 0.0), (1_500, 8, 6, 27.3), (big, 50, 45, 0.0), (big, 50, 45, 27.3)] {
+        let m = office_turned(n, nx, ny, turn);
         let (lines, bytes, ordered, multiset) = digest(&m, n);
-        eprintln!("IFC-DIGEST n={n} lines={lines} bytes={bytes} ordered={ordered} multiset={multiset:016x}");
+        eprintln!("IFC-DIGEST n={n} turned={turn} lines={lines} bytes={bytes} ordered={ordered} multiset={multiset:016x}");
     }
 }
