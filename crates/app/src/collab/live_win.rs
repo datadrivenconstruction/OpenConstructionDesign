@@ -119,12 +119,6 @@ pub fn frame(st: &mut LiveState, a: &mut EditorApp, ctx: &egui::Context) {
     let Some(live) = st.live.as_mut() else { return };
     if let Err(e) = live.tick(&mut a.ed, 0, Duration::ZERO) {
         // a refused token ends the session: back to the join form with the reason
-        if live.denied() {
-            st.live = None;
-            st.join.open = true;
-            st.join.error = Some(e);
-            return;
-        }
         st.error = Some(e);
     }
     if let Err(e) = send_presence(&mut st.sent, live, a) {
