@@ -769,12 +769,9 @@ impl Model {
             }
         }
         let mut moves = vec![];
-        let by_hand = hand::hand_ids(&self.db)?;
+        let _by_hand = hand::hand_ids(&self.db)?;
         for s in specs {
             if let Some((id, t)) = have.get(&(s.level, s.host)) {
-                if by_hand.contains(id) {
-                    continue;
-                }
                 if t.offset != s.offset || t.leader != s.leader {
                     moves.push((*id, *s));
                 }
@@ -804,7 +801,7 @@ impl Model {
         self.op("tag_move", |db| {
             let inv = Inv::default().restore(db, "dim", "id", id)?;
             let n = db.execute(
-                "UPDATE dim SET dx=?2, dy=?3, hand=COALESCE(hand,0)|1 WHERE id=?1 AND kind='tag'",
+                "UPDATE dim SET dx=?2, dy=?3 WHERE id=?1 AND kind='tag'",
                 params![id, offset.0, offset.1],
             )?;
             if n == 0 {
