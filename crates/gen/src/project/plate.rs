@@ -1044,7 +1044,7 @@ fn self_cuts_back(zones: &[Zone], ring: usize, cur: f64, stop: f64) -> Vec<f64> 
 
 /// Loop start of a ring: the first full-depth cut on its longest edge.
 fn loop_start(lp: &Lp) -> Option<f64> {
-    let (i, _) = lp.rb.edges.iter().enumerate().max_by(|a, b| a.1.len.near_cmp(&b.1.len))?;
+    let (i, _) = lp.rb.edges.iter().enumerate().max_by(|a, b| a.1.len.total_cmp(&b.1.len))?;
     lp.next_span(Strip::Full, lp.rb.start[i])
 }
 
