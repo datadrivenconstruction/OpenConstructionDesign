@@ -22,9 +22,9 @@ const SHOWN: f64 = 0.6;
 const SHARE: f64 = 0.35;
 /// Lightness of a thin layer in a detail.
 const FILM_GRAY: u8 = 205;
-/// Lightness of a cut part that carries, where its hatch is too small to tell it from what is seen.
-const CORE_GRAY: u8 = 190;
-/// The smallest scale at which the hatch alone tells it.
+/// Step of the close hatch of a cut part that carries, paper mm, where the hatch of its material
+/// is too wide to tell it from what is seen, and the smallest scale at which that one does.
+const CORE_STEP: f64 = 0.7;
 const HATCH_SHOWN: f64 = 50.0;
 /// Marks of the ground: their step along its face and their length, paper mm.
 const EARTH_STEP: f64 = 9.0;
@@ -72,16 +72,16 @@ pub(super) fn film_gray(rings: &[Vec<Pt>], scale: f64) -> Option<u8> {
     (scale <= DETAIL_MAX && t <= paper_mm(FILM, scale) + 1e-6 && su[1] - su[0] > 2.0 * t).then_some(FILM_GRAY)
 }
 
-/// The tone of a carrying part at 1:`scale`: between the larger scales, that show its material,
+/// The step of the close hatch of a carrying part at 1:`scale`: between the larger scales, that show its material,
 /// and the small ones, that fill every cut solid.
-pub(super) fn core_gray(scale: f64) -> Option<u8> {
-    (scale > HATCH_SHOWN && scale < set::POCHE_FROM).then_some(CORE_GRAY)
+pub(super) fn core_step(scale: f64) -> Option<f64> {
+    (scale > HATCH_SHOWN && scale < set::POCHE_FROM).then_some(CORE_STEP)
 }
 
 /// Puts the tones of cut parts before the lines of `marks` from `first` on, so the tone of one
 /// part never covers half the line it shares with the next.
 pub(super) fn tones_first(marks: &mut [(Option<usize>, Mark)], first: usize) {
-    let tone = |m: &Mark| matches!(m, Mark::Fill { gray: FILM_GRAY | CORE_GRAY, rgb: None, layer, .. } if *layer == super::CUT);
+    let tone = |m: &Mark| matches!(m, Mark::Fill { gray: FILM_GRAY, rgb: None, layer, .. } if *layer == super::CUT);
     marks[first..].sort_by_key(|m| !tone(&m.1));
 }
 
