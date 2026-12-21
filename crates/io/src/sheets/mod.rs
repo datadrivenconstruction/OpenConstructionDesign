@@ -286,6 +286,11 @@ pub fn pen_weights(pens: Option<&PenSet>, standard: &str, denom: f64) -> Result<
     Ok(Weights::of_row(r))
 }
 
+/// The tallest text any standard sets in a tag at 1:`denom`: room kept for it does for them all.
+fn tag_h(denom: f64) -> f64 {
+    standards().iter().filter_map(|s| weights(s, denom).ok()).map(|w| w.tag).fold(0.0, f64::max)
+}
+
 /// Project dimension caption units: metric — mm, imperial — feet-inches (1/8").
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum LengthUnits {
@@ -1236,7 +1241,9 @@ pub fn compose_stamped(
                     );
                     let e = height_text(*elevation, &sep);
                     pen.text([pb[0] + k + 1.0, pb[1] + k + 0.5], th, 0.0, &e, LEVELS);
-                    pen.text([pb[0] + k + 1.0, pb[1] - th - 0.5], th, 0.0, name, LEVELS);
+                    if !name.is_empty() {
+                        pen.text([pb[0] + k + 1.0, pb[1] - th - 0.5], th, 0.0, name, LEVELS);
+                    }
                 }
                 ViewPrim::Dim {
                     side,
@@ -1336,7 +1343,19 @@ pub fn compose_stamped(
                         let out = if from < 0.0 { -by } else { by };
                         moves = [out, -out].map(|f| [d[0] * f, d[1] * f]).into_iter().chain(moves).collect();
                     }
-                    chain_texts.push(annot::Pending { lines: vec![(at, s)], h: th, rot, layer: DIMS, moves });
+                    let mut figure = annot::Pending { lines: vec![(at, s)], h: th, rot, layer: DIMS, moves };
+                    if tw < ul {
+                        // off the outline of a cut piece it would stand on, within its size
+                        let r = figure.rect();
+                        let on = |f: f64| walls.iter().any(|s| declutter::crosses(s, [r[0] + d[0] * f, r[1] + d[1] * f, r[2] + d[0] * f, r[3] + d[1] * f]));
+                        let most = ((ul - tw) / 2.0 - 1.0).max(0.0) as usize;
+                        if on(0.0) {
+                            if let Some(f) = (1..=most).flat_map(|k| [k as f64, -(k as f64)]).find(|f| !on(*f)) {
+                                figure.moves.insert(0, [d[0] * f, d[1] * f]);
+                            }
+                        }
+                    }
+                    chain_texts.push(figure);
                 }
             }
             if let Some(s) = style {

@@ -205,7 +205,7 @@ fn member_labels(m: &Model, level: i64, prims: &[ViewPrim], scale: f64) -> Resul
     let mm = scale / 1000.0;
     let mut room = Room::of_plan(prims, scale);
     let half = |s: &String| -> P {
-        let (w, h) = super::tag_half(TagCat::Comp, std::slice::from_ref(s), NOTE_H);
+        let (w, h) = super::tag_half(TagCat::Comp, std::slice::from_ref(s), super::tag_h(scale));
         ((w + 0.5) * mm, (h + 0.5) * mm)
     };
     let mark = |beam: bool, t: i64| types.iter().find(|x| x.beam == beam && x.id == t).map(|x| x.mark.clone());
@@ -281,8 +281,6 @@ fn mid_at(ring: &[P], x: f64) -> Option<f64> {
     ys.chunks_exact(2).max_by(|a, b| (a[1] - a[0]).total_cmp(&(b[1] - b[0]))).map(|c| (c[0] + c[1]) / 2.0)
 }
 
-/// Height of the letters of a mark or a room label, mm.
-const NOTE_H: f64 = 2.5;
 /// Size of a note on paper: a character and the frame around the text, mm.
 const NOTE_CHAR: f64 = 2.5;
 const NOTE_STEP: f64 = 8.5;
@@ -366,7 +364,12 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
             if above && *z > c[1] + 0.15 && *z < c[3] - DIM_ROOM {
                 let a = (face - 0.02, *z);
                 room.take([a.0 - 0.18, z - 0.045, a.0, z + 0.05]);
-                out.push(ViewPrim::Level { name: name.clone(), elevation: *z, a, b: (a.0 - 0.18, *z) });
+                // the name goes where a footing or a line runs under it: the height is enough
+                let th = super::tag_h(DETAIL_SCALE);
+                let from = a.0 - 0.18 + (th * 0.8 + 1.0) * k;
+                let under = [from, z - (th + 1.0) * k, from + super::text_w(name, th) * k, z - 0.3 * k];
+                let name = if room.on_line(under) { String::new() } else { name.clone() };
+                out.push(ViewPrim::Level { name, elevation: *z, a, b: (a.0 - 0.18, *z) });
             }
         }
     }
@@ -655,7 +658,7 @@ fn clear_rooms(m: &Model, scale: f64, d: &mut PlanView) -> Result<(), SheetError
         tag.text.finish = None;
         let Some(q) = m.room_quantities(room).map_err(me)? else { continue };
         let words = super::tag_lines(tag, "m\u{b2}", ".", false);
-        let (w, h) = super::tag_half(TagCat::Room, &words, NOTE_H);
+        let (w, h) = super::tag_half(TagCat::Room, &words, super::tag_h(scale));
         let half = ((w + 0.5) * mm, (h + 0.5) * mm);
         if let Some((at, _)) = free.one(half, Room::inside(&q.rings, half, tag.head, 2.0 * mm)) {
             tag.head = at;
@@ -722,14 +725,16 @@ fn ceiling_plan(m: &Model, level: i64, scale: f64, d: &mut PlanView, text: &dyn 
     }
     // the finish makes a label wider than on the floor plan: it finds its own place in the room
     let mut free = Room::of_plan(&d.prims, scale);
-    let mm = scale / 1000.0;
+    let (mm, th) = (scale / 1000.0, super::tag_h(scale));
     for p in &mut d.prims {
         let ViewPrim::RoomTag { room, pos, name, number, .. } = p else { continue };
-        let w = [name.as_str(), number.as_str()].map(|s| super::text_w(s, NOTE_H)).into_iter().fold(0.0, f64::max);
-        let half = ((w / 2.0 + 0.8) * mm, (NOTE_H * 2.4 + 0.5) * mm);
+        let w = [name.as_str(), number.as_str()].map(|s| super::text_w(s, th)).into_iter().fold(0.0, f64::max);
+        // its three lines reach further under the tag's point than over it
+        let half = ((w / 2.0 + 0.8) * mm, (th * 2.1 + 0.3) * mm);
+        let up = th * 0.5 * mm;
         let Some(q) = m.room_quantities(*room).map_err(me)? else { continue };
-        if let Some((at, _)) = free.one(half, Room::inside(&q.rings, half, *pos, 2.0 * mm)) {
-            *pos = at;
+        if let Some((at, _)) = free.one(half, Room::inside(&q.rings, half, (pos.0, pos.1 - up), 2.0 * mm)) {
+            *pos = (at.0, at.1 + up);
         }
     }
     Ok(())

@@ -668,6 +668,8 @@ fn flow_under(tables: &[(String, Table)], reg: &Region, head: f64, text: &dyn Fn
         }
     };
     let mut out = vec![];
+    // what is left at the foot of the closed columns: page, left edge, top, width
+    let mut feet: Vec<(usize, f64, f64, f64)> = vec![];
     let (mut page, mut x, mut y, mut col_w) = (0usize, reg.left(), top_of(0), 0.0f64);
     for (key, t) in tables {
         let full = Layout::new(t, &t.title, TEXT_H, max_w, 1e6);
@@ -703,8 +705,17 @@ fn flow_under(tables: &[(String, Table)], reg: &Region, head: f64, text: &dyn Fn
             let alone = end < n && n - start > 1 && (end - start < KEEP || n - end < KEEP);
             let cut = end < n && start == 0 && n <= WHOLE && !fresh_col && full.head_h() + full.heights.iter().sum::<f64>() <= reg.top() - reg.stamp[1] - TABLE_GAP;
             let fits = fit.0 <= avail + 1e-9 && (end > start || n == 0) && !alone && !cut;
+            if !fits && start == 0 {
+                let whole = part_h(t, 0..n, max_w, text);
+                if let Some(f) = feet.iter_mut().find(|f| whole.1 <= f.3 + 1e-9 && whole.0 <= f.2 - bottom_at(f.1 + whole.1) + 1e-9) {
+                    out.push(Part { page: f.0, key: key.clone(), pos: (f.1, f.2), h: whole.0 });
+                    f.2 -= whole.0 + TABLE_GAP;
+                    break;
+                }
+            }
             if !fits && guard < 4 * (n + 4) {
                 if !fresh_col {
+                    feet.push((page, x, y, col_w));
                     x += col_w + TABLE_GAP;
                     (y, col_w) = (top_of(page), 0.0);
                 } else {
@@ -736,6 +747,7 @@ fn flow_under(tables: &[(String, Table)], reg: &Region, head: f64, text: &dyn Fn
             }
         }
     }
+    out.sort_by_key(|p| p.page);
     out
 }
 
