@@ -8,5 +8,19 @@
  "mcp.check.tip": "Connects to this server the way an AI client does and says what is wrong and what to do next.",
  "mcp.check.result": "Result",
  "mcp.check.ok": "Connected",
- "mcp.check.bad": "Not connected"
+ "mcp.check.bad": "Not connected",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "FAILED",
+ "mcp.check.step.listening": "port",
+ "mcp.check.step.server": "server",
+ "mcp.check.step.handshake": "handshake",
+ "mcp.check.step.tools": "tool list",
+ "mcp.check.step.editor": "editor window",
+ "mcp.check.next.ready": "Add the server to your AI client: copy the client configuration here, or give the client the command ddc mcp stdio.",
+ "mcp.check.next.not_running": "Nothing answers on port {port}. Turn on MCP server here; if it is on, the error above says why it could not start (for example a port another program holds: choose another port).",
+ "mcp.check.next.not_ours": "Another program answers on port {port}, not the editor. Choose another port here, or close that program.",
+ "mcp.check.next.no_token": "No access token is stored yet. Turn MCP server on here, which creates it, then copy the client configuration.",
+ "mcp.check.next.token_rejected": "The stored token is not the one the running editor uses (renewed, another editor, or an older version). Copy the client configuration again; the command ddc mcp stdio reads the current token itself.",
+ "mcp.check.next.editor_not_taking_calls": "The server is up, but the editor window does not take calls now: bring it to the front, close dialogs, wait for a running operation, then check again.",
+ "mcp.check.next.broken": "The server answers, but not as expected: read the lines above, update the editor and try again."
 }

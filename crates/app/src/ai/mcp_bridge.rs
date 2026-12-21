@@ -1164,10 +1164,18 @@ impl BridgeUi {
             ddc_ui::widgets::badge(ui, th, &text, tone);
         });
         for s in &r.steps {
-            let mark = if s.ok { "OK" } else { "FAILED" };
-            row_hint(ui, th, &format!("{mark}: {}: {} ({} ms)", s.name, s.detail, s.ms));
+            let mark = t(if s.ok { "mcp.check.mark.ok" } else { "mcp.check.mark.failed" });
+            let name = t(&format!("mcp.check.step.{}", s.name));
+            // what a failed step reports is the system's own wording; the numbers of a good one stay
+            let line = if s.ok && s.name != "tools" {
+                format!("{mark}: {name} ({} ms)", s.ms)
+            } else {
+                format!("{mark}: {name}: {} ({} ms)", s.detail, s.ms)
+            };
+            row_hint(ui, th, &line);
         }
-        row_hint(ui, th, &r.next);
+        let port = r.port.to_string();
+        row_hint(ui, th, &crate::tr_in(lang, &format!("mcp.check.next.{}", r.verdict.word()), &[("port", port.as_str())]));
     }
 
     fn settings_window(&mut self, app: &mut EditorApp, ctx: &egui::Context) {
