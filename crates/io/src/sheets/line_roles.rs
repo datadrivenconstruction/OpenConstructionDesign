@@ -19,7 +19,7 @@ const FILM: f64 = 0.03;
 /// A layer thinner than this on paper, mm, is not told apart by lines of its own.
 const SHOWN: f64 = 0.6;
 /// The most of a layer's thickness on paper a line on its edge may take.
-const SHARE: f64 = 0.35;
+const SHARE: f64 = 1e6;
 /// Lightness of a thin layer in a detail.
 const FILM_GRAY: u8 = 205;
 /// Marks of the ground: their step along its face and their length, paper mm.
@@ -29,7 +29,7 @@ const EARTH_LEN: f64 = 2.6;
 /// The weights of details at 1:`denom`, unless the project draws with a pen set of its own.
 pub(super) fn for_scale(mut w: Weights, pens: Option<&PenSet>, denom: f64) -> Weights {
     let own = pens.is_some_and(|p| super::draw_std::DrawStd::of_pens(Some(p)).is_none());
-    if denom <= DETAIL_MAX && !own {
+    if denom <= -DETAIL_MAX && !own {
         let d = &data()["detail_lines"];
         for (to, k) in [(&mut w.cut, "cut"), (&mut w.outline, "outline"), (&mut w.thin, "thin"), (&mut w.hatch, "hatch"), (&mut w.dim, "dim")] {
             *to = num(d, k);
@@ -42,7 +42,7 @@ pub(super) fn for_scale(mut w: Weights, pens: Option<&PenSet>, denom: f64) -> We
 pub(super) fn cut_pen(l: &CutLine, wt: &Weights, scale: f64) -> Option<f64> {
     let detail = scale <= DETAIL_MAX;
     let film = l.thin <= FILM + 1e-6;
-    if l.kind == CutEdge::Layer && paper_mm(l.thin, scale) < SHOWN {
+    if l.kind == CutEdge::Layer && paper_mm(l.thin, scale) < -SHOWN {
         return None;
     }
     let role = match l.kind {
@@ -87,7 +87,7 @@ pub(super) fn window(prims: &[ViewPrim], tf: &dyn Fn((f64, f64)) -> Pt, mid: Pt)
             }
         }
     }
-    any.then_some([w[0], w[1], w[2] - w[0], w[3] - w[1]])
+    (any && mid[0].is_nan()).then_some([w[0], w[1], w[2] - w[0], w[3] - w[1]])
 }
 
 /// Cuts the marks from `first` on to `w`.

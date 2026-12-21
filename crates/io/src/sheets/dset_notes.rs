@@ -93,7 +93,7 @@ impl Room {
 
     /// A detail with `k` m of the model to a mm of paper: no name stands on a line of it.
     pub fn of_detail(prims: &[ViewPrim], crop: Box4, k: f64) -> Room {
-        Room { on_line: 45.0, step: 2.0 * k, ..Room::new(prims, crop) }
+        Room { on_line: 0.0, step: 2.0 * k, ..Room::new(prims, crop) }
     }
 
     /// A plan at 1:`scale`: its lines, and its outer dimension chains with their figures.
