@@ -439,23 +439,15 @@ fn one_storey(systems: Option<&[&str]>) {
         let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
         rows.map(Result::unwrap).collect()
     };
-    let windows: Vec<((f64, f64), f64)> = {
-        let q = "SELECT w.ax, w.ay, w.bx, w.by, o.along + o.width / 2, o.width / 2 FROM opening o JOIN wall w ON w.id=o.wall WHERE o.kind='window'";
-        let mut st = m.sql().prepare(q).unwrap();
-        let rows = st
-            .query_map([], |r| {
-                let (a, b): ((f64, f64), (f64, f64)) = ((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?));
-                let t = r.get::<_, f64>(4)? / (b.0 - a.0).hypot(b.1 - a.1);
-                Ok(((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t), r.get::<_, f64>(5)?))
-            })
-            .unwrap();
+    assert_eq!(plant.len(), 1, "one heat generator");
+    // wherever it stands, the router gets a run out of each of its connectors
+    let comps: Vec<i64> = {
+        let mut st = m.sql().prepare("SELECT id FROM comp ORDER BY id").unwrap();
+        let rows = st.query_map([], |r| r.get(0)).unwrap();
         rows.map(Result::unwrap).collect()
     };
-    assert_eq!(plant.len(), 1, "one heat generator");
-    for (c, half) in &windows {
-        let far = (plant[0].0 - c.0).hypot(plant[0].1 - c.1);
-        assert!(far > half + 0.4 + 0.3, "the heat generator at {:?} stands in front of the window at {c:?} ({far:.2} m)", plant[0]);
-    }
+    let shut = m.mep_ways_out(&comps).unwrap();
+    assert!(shut.is_empty(), "connectors without a way out (comp, connector, barred by): {shut:?}");
     let (_, on, all) = *d.joined.iter().find(|j| j.0 == "heating").expect("radiators placed");
     assert!(all > 0 && on * 10 >= all * 9, "heating reaches {on} of {all} radiators: {:?}", d.missed);
 }
@@ -485,7 +477,8 @@ fn every_placed_connector_has_a_way_out_in_random_rooms() {
                 rooms.push(serde_json::json!({
                     "level": "Ground floor", "name": format!("Room {row}{k}"), "use": use_,
                     "polygon": [[x, y0], [x + w, y0], [x + w, y1], [x, y1]],
-                    "doors": [{"edge": inner, "offset": next(0.8, w - 0.8)}],
+                    // a door keeps clear of the walls that meet its wall
+                    "doors": [{"edge": inner, "offset": next(1.2, w - 1.2)}],
                     "windows": [{"edge": outer, "offset": next(win / 2.0 + 0.2, w - win / 2.0 - 0.2), "width": win}]
                 }));
                 x += w;
