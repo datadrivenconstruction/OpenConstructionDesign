@@ -28,7 +28,7 @@
  "erp_status.in_progress": "Виконується",
  "erp_status.done": "Завершено",
  "erp_status.on_hold": "Призупинено",
- "erp_status.built": "Збудовано",
+ "erp_status.built": "Завершено",
  "erp_status.under_construction": "Будується",
  "erp_status.future": "Ще не розпочато",
  "erp.err.queued": "Немає з'єднання з ERP. Ревізія збережена і піде першою при наступному надсиланні.",
