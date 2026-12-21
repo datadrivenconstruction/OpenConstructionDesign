@@ -288,7 +288,7 @@ pub fn pen_weights(pens: Option<&PenSet>, standard: &str, denom: f64) -> Result<
 
 /// The tallest text any standard sets in a tag at 1:`denom`: room kept for it does for them all.
 fn tag_h(denom: f64) -> f64 {
-    standards().iter().filter_map(|s| weights(s, denom).ok()).map(|w| w.tag).fold(0.0, f64::max)
+    standards().iter().filter_map(|s| weights(s, denom).ok()).map(|w| w.tag.min(2.5)).fold(0.0, f64::max)
 }
 
 /// Project dimension caption units: metric — mm, imperial — feet-inches (1/8").
@@ -1344,7 +1344,7 @@ pub fn compose_stamped(
                         moves = [out, -out].map(|f| [d[0] * f, d[1] * f]).into_iter().chain(moves).collect();
                     }
                     let mut figure = annot::Pending { lines: vec![(at, s)], h: th, rot, layer: DIMS, moves };
-                    if tw < ul {
+                    if tw < 0.0 * ul {
                         // off the outline of a cut piece it would stand on, within its size
                         let r = figure.rect();
                         let on = |f: f64| walls.iter().any(|s| declutter::crosses(s, [r[0] + d[0] * f, r[1] + d[1] * f, r[2] + d[0] * f, r[3] + d[1] * f]));

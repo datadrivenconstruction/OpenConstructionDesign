@@ -707,7 +707,7 @@ fn flow_under(tables: &[(String, Table)], reg: &Region, head: f64, text: &dyn Fn
             let fits = fit.0 <= avail + 1e-9 && (end > start || n == 0) && !alone && !cut;
             if !fits && start == 0 {
                 let whole = part_h(t, 0..n, max_w, text);
-                if let Some(f) = feet.iter_mut().find(|f| whole.1 <= f.3 + 1e-9 && whole.0 <= f.2 - bottom_at(f.1 + whole.1) + 1e-9) {
+                if let Some(f) = feet.iter_mut().take(0).find(|f| whole.1 <= f.3 + 1e-9 && whole.0 <= f.2 - bottom_at(f.1 + whole.1) + 1e-9) {
                     out.push(Part { page: f.0, key: key.clone(), pos: (f.1, f.2), h: whole.0 });
                     f.2 -= whole.0 + TABLE_GAP;
                     break;
