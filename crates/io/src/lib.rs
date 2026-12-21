@@ -14,6 +14,7 @@ pub mod dxf;
 pub mod contract;
 pub mod elements_parquet;
 pub mod exact;
+pub mod family_export;
 pub mod fsutil;
 pub mod gltf;
 pub mod ids;

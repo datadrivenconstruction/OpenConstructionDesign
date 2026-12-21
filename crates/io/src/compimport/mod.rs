@@ -72,7 +72,11 @@ impl Collect {
         self.mats
             .into_iter()
             .filter_map(|(material, p, t)| {
-                MeshBody::new(p, t).ok().map(|body| MeshPart { material, body })
+                // readers emit corners per face: coinciding ones are merged by the size of the body
+                MeshBody::new(p, t)
+                    .ok()
+                    .map(|b| b.welded_within(b.weld_tolerance()))
+                    .map(|body| MeshPart { material, body })
             })
             .collect()
     }

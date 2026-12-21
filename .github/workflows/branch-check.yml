@@ -244,6 +244,8 @@ jobs:
           DDC_DWG_SAMPLES: ${{ runner.temp }}/dwg
           # the ddc-io document tests leave their .odt files here for the ODF validator below
           DDC_ODT_OUT: ${{ runner.temp }}/odt
+          # the family and model glb tests leave their files here for the Khronos validator below
+          DDC_GLB_OUT: ${{ runner.temp }}/glb
         run: |
           app_built=
           # set only when asked: the tests re-pin when the variable exists, whatever its value
@@ -353,6 +355,29 @@ jobs:
           tail -n 40 odf_check.log
           cat odf_check.log >> check.log; echo "[independent odf validator] exit $rc" >> check.log
           [ "$rc" = 0 ] || echo "independent ODF validator: exit $rc, see check.log" >> build_errors.txt
+      # the .glb files of our exporter checked by the Khronos glTF-Validator (Apache-2.0, npm), a test tool only
+      - name: glTF validator
+        if: matrix.side == 'with' && runner.os == 'Linux' && contains(format(' {0} ', matrix.pkgs), ' ddc-io ')
+        shell: bash
+        run: |
+          rc=0
+          {
+            echo "== glTF-Validator"
+            d="$RUNNER_TEMP/glb"; n=$(ls "$d"/*.glb 2>/dev/null | wc -l); echo "files: $n"; [ "$n" -gt 0 ] &&
+            (cd "$RUNNER_TEMP" && npm install --no-save --silent gltf-validator@2.0.0-dev.3.10) &&
+            DIR="$d" NODE_PATH="$RUNNER_TEMP/node_modules" node -e '
+              const v=require("gltf-validator"),fs=require("fs"),d=process.env.DIR;
+              (async()=>{let bad=0;
+              for(const f of fs.readdirSync(d).filter(f=>f.endsWith(".glb"))){
+                const r=await v.validateBytes(new Uint8Array(fs.readFileSync(d+"/"+f)));const i=r.issues;
+                console.log(f,"errors",i.numErrors,"warnings",i.numWarnings);
+                for(const m of i.messages)if(m.severity<2)console.log(" ",m.severity,m.code,m.pointer,m.message);
+                if(i.numErrors||i.numWarnings)bad=1}
+              process.exit(bad)})()'
+          } > gltf_check.log 2>&1 || rc=$?
+          tail -n 40 gltf_check.log
+          cat gltf_check.log >> check.log; echo "[gltf validator] exit $rc" >> check.log
+          [ "$rc" = 0 ] || echo "glTF validator: exit $rc, see check.log" >> build_errors.txt
       - name: failures
         if: always()
         shell: bash
