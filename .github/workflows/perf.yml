@@ -28,8 +28,10 @@ jobs:
       - name: build and profile
         run: |
           export RUSTFLAGS="-C force-frame-pointers=yes" CARGO_PROFILE_RELEASE_LTO=off
-          cargo test --release -p ddc-app --lib --no-run 2>&1 | grep -E "^error|warning: unused|Executable" -A8 | head -60
-          bin=$(ls -t target/release/deps/ddc_app-* | grep -v '\.d$' | head -1)
+          cargo test --release -p ddc-app --lib --no-run > /tmp/b.log 2>&1 || true
+          grep -E "^error" -A9 /tmp/b.log > /tmp/e.log || true
+          tail -n 60 /tmp/e.log
+          bin=$(grep -oE "target/release/deps/ddc_app-[0-9a-f]+" /tmp/b.log | tail -1)
           cd crates/app
           timeout 1500 "../../$bin" fam_limits_probe --nocapture --test-threads 1 2>&1 | tail -40
           timeout 1500 perf record -q -e cpu-clock -F 199 --call-graph fp -o /tmp/p.data "../../$bin" fam_limits_probe --test-threads 1 > /dev/null 2>&1 || true
