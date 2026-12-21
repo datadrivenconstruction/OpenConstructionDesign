@@ -26,6 +26,9 @@ use super::riser_join::{foot_of, join_riser, reach_span, stack_of, with_foot, Jo
 use super::{arc_len, arc_points, invalid, read_run, RunSpec, WorldPort};
 use crate::{Error, Model, OpeningSpec};
 
+mod exits;
+pub use exits::{Blocks, Exit, Stand};
+
 /// Number of route variants: shortest, fewest fittings, along the grid axes.
 pub const VARIANTS: usize = 3;
 /// Gap kept to structure and other runs, m.

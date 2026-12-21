@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Whether the runs of a piece find their way up from a place before it stands there: its own
+//! connectors, the size and the gap its runs will have, and what the planner never crosses.
+
+use super::*;
+use ddc_geom::component::{Family, Port};
+
+/// The run that leaves one connector of a family type, in the coordinates of the family.
+#[derive(Clone, Debug)]
+pub struct Exit {
+    pub system: SystemKind,
+    pub at: V3,
+    /// Unit vector out of the connector.
+    pub dir: V3,
+    /// Half the run with its insulation, and the gap kept to everything, m.
+    pub clearance: f64,
+    /// Straight at the connector before the run turns, m.
+    pub straight: f64,
+    /// Shortest straight between two turns, m.
+    pub leg: f64,
+}
+
+/// Where a piece would stand: its origin and its own x and y directions in plan.
+#[derive(Clone, Copy, Debug)]
+pub struct Stand {
+    pub at: (f64, f64, f64),
+    pub x: (f64, f64),
+    pub y: (f64, f64),
+}
+
+impl Stand {
+    fn world(&self, p: V3) -> V3 {
+        v3(self.at.0, self.at.1, self.at.2) + self.turned(p)
+    }
+    fn turned(&self, p: V3) -> V3 {
+        v3(p.x * self.x.0 + p.y * self.y.0, p.x * self.x.1 + p.y * self.y.1, p.z)
+    }
+}
+
+/// What no run passes: doors, windows, columns, beams.
+#[derive(Clone, Debug, Default)]
+pub struct Blocks(Vec<Obstacle>);
+
+impl Blocks {
+    /// The run gets from its connector up to `top`: straight up, or first aside along the wall
+    /// where it is high enough over `floor` to lie level. `inside`: a plan point is still in the
+    /// room.
+    pub fn way_up(&self, e: &Exit, s: &Stand, (floor, top): (f64, f64), inside: &dyn Fn((f64, f64)) -> bool) -> bool {
+        const STEP: f64 = 0.1;
+        let c = e.clearance;
+        let clear = |a: V3, b: V3| !self.0.iter().any(|o| o.hit(a, b, c));
+        let at = s.world(e.at);
+        let turn = at + s.turned(e.dir) * e.straight;
+        let up = |p: V3| clear(p, v3(p.x, p.y, top.max(p.z)));
+        if !clear(at, turn) {
+            return false;
+        }
+        if up(turn) {
+            return true;
+        }
+        if turn.z - c < floor - 1e-6 {
+            return false;
+        }
+        [1.0, -1.0].into_iter().any(|side| {
+            let aside = v3(s.x.0 * side, s.x.1 * side, 0.0);
+            let mut k = e.leg.max(STEP);
+            loop {
+                let p = turn + aside * k;
+                // the piece itself stands in the room, its run may lie in the wall beside it
+                let foot = (s.at.0 + aside.x * k + s.y.0 * 0.1, s.at.1 + aside.y * k + s.y.1 * 0.1);
+                let foot_back = (foot.0 - s.y.0 * 0.2, foot.1 - s.y.1 * 0.2);
+                if !(inside(foot) || inside(foot_back)) || !clear(turn, p) {
+                    return false;
+                }
+                if up(p) {
+                    return true;
+                }
+                k += STEP;
+            }
+        })
+    }
+}
+
+impl Model {
+    /// The doors, windows, columns and beams of the building as the planner keeps clear of them.
+    pub fn mep_blocks(&self) -> Result<Blocks, Error> {
+        let mut all = self.read_site()?.obstacles;
+        all.retain(|o| o.pass == Pass::Block);
+        Ok(Blocks(all))
+    }
+
+    /// The runs that leave the connectors of a family type: the model's own family of that name,
+    /// else the library's. Drains are left out: they go down.
+    pub fn mep_exits(&self, family: &str, ty: &str) -> Result<Vec<Exit>, Error> {
+        let (fam, vals) = match self.family_id(family)? {
+            Some(id) => {
+                let t = self.comp_type_id(id, ty)?;
+                let t = t.ok_or_else(|| Error::Invalid(format!("no type {ty} of {family}")))?;
+                (self.family(id)?, self.comp_type_values(t)?)
+            }
+            None => {
+                let head = format!("family {family}");
+                let src = crate::components::library_sources()
+                    .into_iter()
+                    .find(|s| s.lines().any(|l| l.trim() == head))
+                    .ok_or_else(|| Error::Invalid(format!("no library family {family}")))?;
+                let f = Family::parse(src).map_err(|e| Error::Invalid(format!("{family}: {e}")))?;
+                let t = f.types.iter().find(|t| t.name == ty).map(|t| t.values.clone());
+                let t = t.ok_or_else(|| Error::Invalid(format!("no type {ty} of {family}")))?;
+                (f, t)
+            }
+        };
+        let bad = |e: ddc_geom::component::FamilyError| Error::Invalid(format!("{family}: {e}"));
+        let ports = fam.ports(&fam.resolve(&vals, &[]).map_err(bad)?).map_err(bad)?;
+        let profile = self.mep_profile()?;
+        let exit = |p: &Port| -> Option<Result<Exit, Error>> {
+            let system = p.system.filter(|k| *k != SystemKind::Sanitary)?;
+            let mut req = NetReq::new("", system, 0, RouteFrom::Riser { x: 0.0, y: 0.0 });
+            req.pipe_ins = profile.insulation(system);
+            let sec = match size_for(&req, Load { port: p.size, count: 1, ..Load::default() }) {
+                Ok(s) => s,
+                Err(e) => return Some(Err(e)),
+            };
+            let run = spec_of(0, sec, &[]);
+            let bend = run.radius(false).max(run.radius(true));
+            Some(Ok(Exit {
+                system,
+                at: p.at,
+                dir: p.dir.normalized(),
+                clearance: half(&sec.0) + GAP,
+                // as the planner's own escape from a connector
+                straight: bend * 1.05,
+                leg: run.min_leg().max(0.2).max(2.0 * bend),
+            }))
+        };
+        ports.iter().filter_map(exit).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const WALL_Y: f64 = 0.1;
+
+    /// A wall along x with one opening from 4 to 6 m, `sill` over the floor and 1.5 m high.
+    fn blocks(sill: f64) -> Blocks {
+        let ring = clash::wall_footprint(v2(4.0, 0.0), v2(6.0, 0.0), 0.6, 0.0);
+        Blocks(vec![Obstacle { ring, z0: sill, z1: sill + 1.5, pass: Pass::Block, tag: 1 }])
+    }
+    fn at(x: f64, z: f64) -> Stand {
+        Stand { at: (x, WALL_Y, z), x: (1.0, 0.0), y: (0.0, 1.0) }
+    }
+    fn room(p: (f64, f64)) -> bool {
+        (0.0..10.0).contains(&p.0) && (0.1..5.0).contains(&p.1)
+    }
+    fn ways(b: &Blocks, e: &[Exit], s: Stand) -> Vec<bool> {
+        e.iter().map(|e| b.way_up(e, &s, (0.0, 2.6), &room)).collect()
+    }
+
+    /// The exits of a type stand where the connectors of a placed piece do, on either side of a
+    /// wall drawn in either direction.
+    #[test]
+    fn exits_are_the_connectors_of_the_placed_piece() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let before = m.mep_exits("Radiator", "1000x500").unwrap();
+        let f = m.load_library_family("Radiator").unwrap();
+        let ctype = m.comp_type_id(f, "1000x500").unwrap().unwrap();
+        let mut s = crate::CompSpec::at(l, ctype, 3.0, 2.0);
+        s.rotation = std::f64::consts::FRAC_PI_2;
+        let id = m.add_component(&s).unwrap();
+        let ports = m.component_ports(Some(id)).unwrap();
+        let stand = Stand { at: (3.0, 2.0, 0.0), x: (0.0, 1.0), y: (-1.0, 0.0) };
+        let exits = m.mep_exits("Radiator", "1000x500").unwrap();
+        assert_eq!((exits.len(), before.len()), (ports.len(), ports.len()));
+        for ((e, b), p) in exits.iter().zip(&before).zip(&ports) {
+            let (w, d) = (stand.world(e.at), stand.turned(e.dir));
+            assert!((w - v3(p.at.0, p.at.1, p.at.2)).len() < 1e-6, "{w:?} {p:?}");
+            assert!((d - v3(p.dir.0, p.dir.1, p.dir.2)).len() < 1e-6, "{d:?} {p:?}");
+            assert!((e.at - b.at).len() < 1e-9, "from the library as from the model");
+            assert!(e.clearance > p.size / 2.0 + GAP - 1e-9 && e.clearance < p.size + 2.0 * GAP);
+        }
+    }
+
+    /// Each connector asks for itself: the pipe nearer to the window is shut first, by exactly
+    /// its own clearance.
+    #[test]
+    fn a_low_pipe_rises_only_past_the_edge_of_an_opening() {
+        let m = Model::open(":memory:").unwrap();
+        let e = m.mep_exits("Radiator", "1000x500").unwrap();
+        let b = blocks(0.9);
+        let right = e.iter().map(|e| e.at.x).fold(f64::MIN, f64::max);
+        let edge = 4.0 - right - e[0].clearance;
+        assert_eq!(ways(&b, &e, at(edge - 0.01, 0.0)), [true, true]);
+        assert_eq!(ways(&b, &e, at(edge + 0.01, 0.0)).iter().filter(|w| **w).count(), 1);
+        assert_eq!(ways(&b, &e, at(5.0, 0.0)), [false, false], "under it, too low to go aside");
+        assert_eq!(ways(&Blocks::default(), &e, at(5.0, 0.0)), [true, true], "no opening, no rule");
+    }
+
+    /// Under a sill a run high enough over the floor goes aside in the wall; behind glass from
+    /// the floor up it cannot, and not past the end of the room either.
+    #[test]
+    fn a_run_goes_aside_under_a_sill() {
+        let m = Model::open(":memory:").unwrap();
+        let e = m.mep_exits("Socket Outlet", "Double").unwrap();
+        assert_eq!(ways(&blocks(0.9), &e, at(5.0, 0.3)), [true]);
+        assert_eq!(ways(&blocks(0.0), &e, at(5.0, 0.3)), [false]);
+        let short = |p: (f64, f64)| (4.2..5.8).contains(&p.0);
+        assert!(!blocks(0.9).way_up(&e[0], &at(5.0, 0.3), (0.0, 2.6), &short));
+    }
+
+    /// A connector that looks up asks the same question, of any system.
+    #[test]
+    fn a_connector_that_looks_up_needs_the_place_over_it() {
+        let m = Model::open(":memory:").unwrap();
+        for (f, t) in [("Water Entry", "Metered"), ("Distribution Board", "600x800")] {
+            let e = m.mep_exits(f, t).unwrap();
+            assert!(!e.is_empty() && e.iter().all(|e| e.dir.z > 0.9), "{f} {e:?}");
+            let b = blocks(0.9);
+            assert!(ways(&b, &e, at(5.0, 0.9)).iter().all(|w| !w), "{f} before the window");
+            assert!(ways(&b, &e, at(2.0, 0.9)).iter().all(|w| *w), "{f} beside it");
+            assert!(ways(&b, &e, at(5.0, 2.5)).iter().all(|w| *w), "{f} over it");
+        }
+    }
+}

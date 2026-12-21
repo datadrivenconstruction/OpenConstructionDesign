@@ -55,9 +55,9 @@ fn air_unit(q: f64) -> (&'static str, f64, f64, f64) {
 
 /// A unit of the plant: family and type, its plan size and height, the flow of its connectors
 /// and the height it hangs at when it goes on a wall.
-struct Unit<'a> {
-    family: &'a str,
-    ty: &'a str,
+struct Unit {
+    family: &'static str,
+    ty: &'static str,
     size: (f64, f64, f64),
     flow: f64,
     what: String,
@@ -235,9 +235,24 @@ impl Run<'_, '_, '_> {
         Ok(Some((zones[k].0, pts)))
     }
 
+    /// Reads the runs that leave a piece, once per type. A type the model lacks is told when the
+    /// piece is placed.
+    fn know(&mut self, p: &Piece) {
+        let key = (p.family, p.ty);
+        if self.b.ways.exits.contains_key(&key) {
+            return;
+        }
+        if let Ok(e) = self.cx.ed.model.mep_exits(p.family, p.ty) {
+            self.b.ways.exits.insert(key, e);
+        }
+    }
+
     /// Stands a unit in the first of `rooms` with the place for it; its index in `puts`.
-    fn unit(&mut self, rooms: &[usize], puts: &mut Vec<Put>, u: Unit<'_>) -> Option<usize> {
+    fn unit(&mut self, rooms: &[usize], puts: &mut Vec<Put>, u: Unit) -> Option<usize> {
         let (w, d, h) = u.size;
+        let stand = u.wall.map_or(Stand::Floor(d), Stand::Hung);
+        let piece = Piece { family: u.family, ty: u.ty, stand };
+        self.know(&piece);
         // where the site comes in: the outer walls of the lowest storey, else any wall
         let ground: Vec<usize> = rooms.iter().copied().filter(|i| self.b.rooms[*i].level == 0).collect();
         let mut tries = vec![(false, rooms.to_vec())];
@@ -249,7 +264,7 @@ impl Run<'_, '_, '_> {
             if self.b.rooms[i].drop.unwrap_or(0.0).max(2.4) < h + 0.2 {
                 continue;
             }
-            let fit = Fit { hosted: u.wall.is_some(), outer, riser: u.wall.map(|_| 0.3), ..Fit::default() };
+            let fit = Fit { hosted: u.wall.is_some(), outer, piece: Some(piece), piped: u.wall.is_some(), ..Fit::default() };
             if let Some(s) = self.b.spread(i, 1, (w, d), &fit, &[]).first() {
                 hit = Some((i, *s));
                 break;
@@ -448,6 +463,10 @@ impl Run<'_, '_, '_> {
     }
 
     pub(super) fn lay(&mut self) -> Result<(), PlanError> {
+        self.b.ways.blocks = self.cx.ed.model.mep_blocks()?;
+        for f in [&WC, &BASIN, &RADIATOR, &SOCKET, &BOARD] {
+            f.piece.iter().for_each(|p| self.know(p));
+        }
         if self.wants("water") || self.wants("drainage") {
             self.fixtures()?;
         }
@@ -523,6 +542,13 @@ impl Run<'_, '_, '_> {
         }
         if power {
             nets.push(Net::new("power", "Power", SystemKind::Power, 0.07, 0.06));
+        }
+        for n in &nets {
+            let mains = &mut self.b.ways.mains;
+            match mains.iter_mut().find(|m| m.0 == n.kind) {
+                Some(m) => m.1 = m.1.max(n.depth),
+                None => mains.push((n.kind, n.depth)),
+            }
         }
         // a unit on its own storey needs no riser
         let own = if parts.iter().all(|p| p.level.is_none()) { 0 } else { nets.iter().filter(|n| n.group == "ventilation").count() };
@@ -668,13 +694,14 @@ impl Run<'_, '_, '_> {
                 let mut on: Vec<usize> =
                     rooms.iter().copied().filter(|i| self.b.rooms[*i].level == li && !self.b.rooms[*i].wet()).collect();
                 on.sort_by_key(|i| plant_rank(&self.b.rooms[*i]));
-                let spot = on.iter().find_map(|i| self.b.along(*i, 1, 0.5, 0.9, true, &near).first().copied());
+                let spot = on.iter().find_map(|i| self.b.spread(*i, 1, (0.5, 0.9), &BOARD, &near).first().copied());
                 match spot.and_then(|s| self.b.on_wall(li, "Distribution Board", "600x800", &s, 1.0)) {
                     Some(spec) => puts.push(Put { spec, room: None, role: "board" }),
                     None => self.rep.not_done.push(format!("power on {}: no wall for a board", self.b.levels[li].name)),
                 }
             }
         }
+        let mut cold_rooms: Vec<String> = vec![];
         // terminals, the wide ceiling ones first
         for (i, n) in needs.iter().enumerate() {
             let li = self.b.rooms[i].level;
@@ -702,6 +729,9 @@ impl Run<'_, '_, '_> {
                 let under: Vec<P> =
                     self.b.levels[li].windows.iter().map(|w| w.0).filter(|w| r.area.clearance(*w) < 0.5).collect();
                 let spots = self.b.spread(i, n.radiators, (1.0, 0.2), &RADIATOR, &under);
+                if spots.len() < n.radiators {
+                    cold_rooms.push(format!("{} ({} of {})", self.b.rooms[i].area.label, spots.len(), n.radiators));
+                }
                 let q = heat / (4186.0 * assume::HEAT_DT) / spots.len().max(1) as f64;
                 for s in &spots {
                     if let Some(mut spec) = self.b.on_wall(li, "Radiator", "1000x500", s, 0.0) {
@@ -716,6 +746,15 @@ impl Run<'_, '_, '_> {
                     puts.extend(spec.map(|spec| Put { spec, room: Some(i), role: "socket" }));
                 }
             }
+        }
+        if !cold_rooms.is_empty() {
+            let more = cold_rooms.len().saturating_sub(LOW_NAMED);
+            cold_rooms.truncate(LOW_NAMED);
+            let more = if more > 0 { format!(" and {more} more") } else { String::new() };
+            self.rep.not_done.push(format!(
+                "radiators of {}{more}: no more free wall where their pipes can go up clear of doors, windows and columns",
+                cold_rooms.join(", ")
+            ));
         }
         let ids = self.place(&puts)?;
         for (i, name, port) in sources {
