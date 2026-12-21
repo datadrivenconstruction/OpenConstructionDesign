@@ -39,7 +39,7 @@ fn ids_given_out_at_the_same_time_do_not_meet_and_both_models_end_equal() {
         for i in 0..3 {
             let w = m.add_wall(&wall(lv, ty, y + f64::from(i) * 5.0)).unwrap();
             let o = m.add_opening(w, &door()).unwrap();
-            assert_eq!((w % STRIDE, o % STRIDE), (slot, slot), "wall {w}, opening {o}");
+            assert_eq!((participant_of(w), participant_of(o)), (slot, slot), "wall {w}, opening {o}");
             assert!(ids.insert(("wall", w)) && ids.insert(("opening", o)));
         }
         // the first row of a table that was empty at both
@@ -107,7 +107,9 @@ fn outside_a_session_numbers_go_up_by_one_and_nothing_is_noted() {
     assert_eq!(count(&m, on), 0);
     next(&mut m, 100.0);
     m.live_watch(Some(9)).unwrap();
-    assert_eq!(m.add_wall(&wall(lv, ty, 110.0)).unwrap() % STRIDE, 9);
+    let first = m.add_wall(&wall(lv, ty, 110.0)).unwrap();
+    assert_eq!(participant_of(first), 9);
+    assert_eq!(m.add_wall(&wall(lv, ty, 115.0)).unwrap(), first + 1, "in the own block numbers go up by one too");
     m.live_take().unwrap();
     m.live_unwatch().unwrap();
     assert_eq!(count(&m, on), 0, "no trigger and no table is left");
@@ -122,7 +124,7 @@ fn the_number_of_a_deleted_row_is_not_given_again() {
     b.live_put(&a.live_take().unwrap()).unwrap();
     a.delete_wall(one).unwrap();
     let two = a.add_wall(&wall(lv, ty, 60.0)).unwrap();
-    assert!(two > one, "{two} after {one}");
+    assert_eq!(two, one + 1);
     a.undo().unwrap();
     let three = a.add_wall(&wall(lv, ty, 65.0)).unwrap();
     assert!(three > two, "{three} after {two}");
@@ -134,7 +136,7 @@ fn the_number_of_a_deleted_row_is_not_given_again() {
         let mut m = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
         m.live_watch(Some(4)).unwrap();
         let four = m.add_wall(&wall(lv, ty, 70.0)).unwrap();
-        assert!(four > one && four % STRIDE == 4, "{four}");
+        assert!(four > one && participant_of(four) == 4, "{four}");
     }
     let mut a = Model::from_bytes(&a.to_bytes().unwrap()).unwrap();
     a.live_watch(Some(4)).unwrap();
@@ -152,7 +154,7 @@ fn rows_without_an_id_and_with_keys_of_several_columns_keep_apart() {
             m.db.execute(put, [format!("k{slot}-{i}")]).unwrap();
         }
         for t in ["wall_type_layer", "prop"] {
-            let n = format!("SELECT count(*) FROM {t} WHERE rowid>{STRIDE} AND rowid%{STRIDE}={slot}");
+            let n = format!("SELECT count(*) FROM {t} WHERE rowid/{BLOCK}%{BLOCK}={slot}");
             assert_eq!(count(m, &n), if t == "prop" { 3 } else { 6 }, "{t}");
         }
     }
@@ -179,7 +181,7 @@ fn numbers_above_32_bits_work_in_the_model() {
     m.live_watch(Some(1023)).unwrap();
     let w = m.add_wall(&wall(lv, ty, 50.0)).unwrap();
     let o = m.add_opening(w, &door()).unwrap();
-    assert!(w > i64::from(u32::MAX) && o > i64::from(u32::MAX) && w % STRIDE == 1023, "{w} {o}");
+    assert!(w > i64::from(u32::MAX) && o > i64::from(u32::MAX) && participant_of(w) == 1023, "{w} {o}");
     let area: f64 = m.db.query_row("SELECT sum(volume) FROM wall_qty WHERE wall=?1", [w], |r| r.get(0)).unwrap();
     assert!((area - 0.3 * (12.0 - 0.9 * 2.1)).abs() < 1e-6, "{area}");
     assert!(m.check_integrity().unwrap().is_empty());
@@ -214,6 +216,23 @@ fn an_index_prepared_in_portions_is_the_index_of_the_whole() {
     let full = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
     crate::regen::full(&full.db).unwrap();
     assert_eq!(crate::regen::derived_diff(&full.db, &m.db).unwrap(), None);
+}
+
+/// A participant that fills its block goes on in its next one; the other is not in the way.
+#[test]
+fn a_full_block_goes_on_in_the_next_one() {
+    let (mut a, mut b, _, _) = pair(1);
+    let put = "INSERT INTO prop(kind,ref,key,value,unit) VALUES('wall',1,?1,'v','')";
+    for i in 0..1500 {
+        a.db.execute(put, [format!("a{i}")]).unwrap();
+        b.db.execute(put, [format!("b{i}")]).unwrap();
+    }
+    for (m, slot) in [(&a, 4), (&b, 6)] {
+        assert_eq!(count(m, &format!("SELECT count(*) FROM prop WHERE rowid/{BLOCK}%{BLOCK}={slot}")), 1500);
+    }
+    let (da, db) = (a.live_take().unwrap(), b.live_take().unwrap());
+    assert_eq!(da.rows.len(), 1500);
+    assert_eq!(a.live_meet(&da, &db).unwrap(), vec![]);
 }
 
 #[test]
@@ -312,6 +331,15 @@ fn live_rows_cost() {
             b.live_put(&d).unwrap();
             put.push(ms(t));
             b.live_take().unwrap();
+        }
+        for (what, m) in [("session", &mut m), ("plain", &mut cold)] {
+            if what == "plain" {
+                m.live_unwatch().unwrap();
+            }
+            let more: Vec<WallSpec> = (0..1000).map(|i| wall(lv, ty, (n + 1000 + i) as f64 * 5.0)).collect();
+            let t = web_time::Instant::now();
+            m.add_walls(&more).unwrap();
+            println!("LIVE {n} walls: 1000 more in one step, {what}: {:.0} ms", ms(t));
         }
         m.update_level(lv, "Ground floor", 0.0).unwrap();
         let d = m.live_take().unwrap();

@@ -4,13 +4,15 @@
 //! touches, whatever wrote it (tool, command, assistant, undo, redo), with the row as it was; a
 //! rollback takes the notes back too. Derived tables do not travel: the receiver recomputes them.
 //!
-//! New elements get numbers no other participant gives out: participant `slot` numbers a new row
-//! with the next value whose remainder by [`STRIDE`] is `slot`. A contiguous range per participant
-//! cannot work: SQLite gives a new row `max(rowid)+1`, and the highest row may be someone else's.
+//! New elements get numbers no other participant gives out. Numbers go in blocks of [`BLOCK`]; the
+//! blocks whose place modulo [`BLOCK`] is `slot` belong to participant `slot`. Inside its block a
+//! participant counts up by one, as SQLite does; when the highest row is someone else's it goes on
+//! in its next free block. One range per participant cannot work: SQLite gives a new row
+//! `max(rowid)+1`, and the highest row may be someone else's.
 //! A number is not given twice, even after its row was deleted: another participant may still
-//! refer to it. In a table with `id INTEGER PRIMARY KEY` a placeholder row one below that number is put before
-//! the insert and removed after it, so `last_insert_rowid` is right; in the others nothing refers
-//! to the row number and the new row is renumbered.
+//! refer to it. To enter a block in a table with `id INTEGER PRIMARY KEY` a placeholder row one
+//! below it is put before the insert and removed after it, so `last_insert_rowid` is right; in the
+//! others nothing refers to the row number and the new row is renumbered.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -18,12 +20,17 @@ use rusqlite::{params_from_iter, types::Value, Connection, OptionalExtension};
 
 use crate::{Error, Model};
 
-/// Participants of one session, and the step between the numbers one of them gives out.
-pub const STRIDE: i64 = 1024;
+/// Numbers in a block, and participant numbers in use at one time.
+pub const BLOCK: i64 = 1024;
+
+/// The participant whose block `id` is in; 0: given out outside a session.
+pub fn participant_of(id: i64) -> i64 {
+    id / BLOCK % BLOCK
+}
 
 /// Caches, and records of this copy of the file and its user: never sent and never missed.
 const OWN: &[&str] = &[
-    "op", "mesh_proto", "mesh_geo", "comp_thumb", "gid_gen", "merge_peer", "merge_map", "ai_chat", "ai_audit",
+    "op", "mesh_proto", "mesh_geo", "comp_thumb", "gid_gen", "ai_chat", "ai_audit",
     "ai_policy",
 ];
 
@@ -186,13 +193,30 @@ fn note_sql(t: &Table) -> String {
     s
 }
 
-/// The next number of `slot` in a table: above every row there is and every number seen before.
-fn next_sql(tq: &str, tl: &str, slot: i64) -> String {
+/// The highest number ever seen in a table.
+fn seen_sql(tq: &str, tl: &str) -> String {
     format!(
-        "(SELECT max(coalesce((SELECT max(rowid) FROM {tq}),0),\
+        "max(coalesce((SELECT max(rowid) FROM {tq}),0),\
          coalesce((SELECT max(r) FROM live_touched WHERE t={tl}),0),\
-         coalesce((SELECT r FROM live_high WHERE t={tl}),0))/{STRIDE}*{STRIDE}+{STRIDE}+{slot})"
+         coalesce((SELECT r FROM live_high WHERE t={tl}),0))"
     )
+}
+
+/// The number after the highest one seen, or the start of the next free block of `slot`.
+fn next_sql(tq: &str, tl: &str, slot: i64) -> String {
+    let (all, own) = (BLOCK * BLOCK, slot * BLOCK);
+    format!(
+        "(SELECT CASE WHEN (m+1)/{BLOCK}%{BLOCK}={slot} THEN m+1 \
+         WHEN m/{all}*{all}+{own}>m THEN m/{all}*{all}+{own} ELSE m/{all}*{all}+{own}+{all} END \
+         FROM (SELECT {} AS m))",
+        seen_sql(tq, tl)
+    )
+}
+
+/// Whether the number SQLite gives by itself is new and the participant's own.
+fn plain_sql(tq: &str, tl: &str, slot: i64) -> String {
+    let top = format!("coalesce((SELECT max(rowid) FROM {tq}),0)");
+    format!("(({top}+1)/{BLOCK}%{BLOCK}={slot} AND {top}>={})", seen_sql(tq, tl))
 }
 
 /// The number for a row that an operation numbers itself: `plain`, or in a session the next one
@@ -203,7 +227,13 @@ pub(crate) fn next_number(db: &Connection, t: &str, plain: i64) -> Result<i64, E
         false => None,
     };
     let Some(slot) = slot else { return Ok(plain) };
-    Ok(db.query_row(&format!("SELECT {}", next_sql(&q(t), &lit(t), slot)), [], |r| r.get(0))?)
+    let (tq, tl) = (q(t), lit(t));
+    let sql = format!(
+        "SELECT CASE WHEN {} THEN (SELECT max(rowid) FROM {tq})+1 ELSE {} END",
+        plain_sql(&tq, &tl, slot),
+        next_sql(&tq, &tl, slot)
+    );
+    Ok(db.query_row(&sql, [], |r| r.get(0))?)
 }
 
 fn watching(db: &Connection) -> Result<bool, Error> {
@@ -217,16 +247,17 @@ fn prepare(db: &Connection) -> Result<(), Error> {
     crate::wall_types::ensure_archive(db)
 }
 
-/// Triggers giving new rows of `t` numbers of `slot`. `new.rowid` is -1 before an insert that
+/// Triggers taking new rows of `t` into a block of `slot`. `new.rowid` is -1 before an insert that
 /// leaves the number to SQLite.
 fn number_sql(t: &Table, slot: i64) -> String {
     let (tq, tl) = (q(&t.name), lit(&t.name));
     let next = next_sql(&tq, &tl, slot);
+    let when = format!("new.rowid=-1 AND NOT {}", plain_sql(&tq, &tl, slot));
     let (b, a) = (q(&format!("live_nb_{}", t.name)), q(&format!("live_na_{}", t.name)));
     let Some(id) = &t.id else {
         return format!(
-            "CREATE TEMP TRIGGER IF NOT EXISTS {b} BEFORE INSERT ON main.{tq} BEGIN \
-             DELETE FROM live_seed WHERE t={tl}; INSERT INTO live_seed(t,r) SELECT {tl},{next} WHERE new.rowid=-1; END;\n\
+            "CREATE TEMP TRIGGER IF NOT EXISTS {b} BEFORE INSERT ON main.{tq} WHEN {when} BEGIN \
+             DELETE FROM live_seed WHERE t={tl}; INSERT INTO live_seed(t,r) SELECT {tl},{next}; END;\n\
              CREATE TEMP TRIGGER IF NOT EXISTS {a} AFTER INSERT ON main.{tq} \
              WHEN EXISTS(SELECT 1 FROM live_seed WHERE t={tl}) BEGIN \
              INSERT INTO live_touched(t,r,old) SELECT {tl},new.rowid,NULL WHERE \
@@ -267,7 +298,7 @@ fn number_sql(t: &Table, slot: i64) -> String {
         })
         .collect();
     format!(
-        "CREATE TEMP TRIGGER IF NOT EXISTS {b} BEFORE INSERT ON main.{tq} WHEN new.rowid=-1{taken} BEGIN \
+        "CREATE TEMP TRIGGER IF NOT EXISTS {b} BEFORE INSERT ON main.{tq} WHEN {when}{taken} BEGIN \
          DELETE FROM live_seed WHERE t={tl}; INSERT INTO live_seed(t,r) SELECT {tl},{next}-1; \
          INSERT INTO {tq}({idq}{list}) SELECT s.r{vals} FROM live_seed s WHERE s.t={tl}; END;\n\
          CREATE TEMP TRIGGER IF NOT EXISTS {a} AFTER INSERT ON main.{tq} \
@@ -310,9 +341,9 @@ fn meta_shared(cols: &[String], row: &Option<Vec<Value>>) -> bool {
 }
 
 impl Model {
-    /// Starts noting changed rows; with `slot` (1..[`STRIDE`]) new rows get that participant's numbers.
+    /// Starts noting changed rows; with `slot` (1..[`BLOCK`]) new rows get that participant's numbers.
     pub fn live_watch(&mut self, slot: Option<u16>) -> Result<(), Error> {
-        if slot.is_some_and(|s| s == 0 || i64::from(s) >= STRIDE) {
+        if slot.is_some_and(|s| s == 0 || i64::from(s) >= BLOCK) {
             return Err(Error::Invalid("live session: bad participant number".into()));
         }
         self.live_unwatch()?;
@@ -683,7 +714,7 @@ pub mod probe {
                     return Ok(Some(format!("refused: {:?}", d.refused)));
                 }
                 if let (Some(s), true) = (slot(), self.kind != "undo") {
-                    let own = |r: &&super::RowEdit| r.table != "meta" && r.old.is_none() && r.rowid % super::STRIDE != i64::from(s);
+                    let own = |r: &&super::RowEdit| r.table != "meta" && r.old.is_none() && super::participant_of(r.rowid) != i64::from(s);
                     if let Some(r) = d.rows.iter().find(own) {
                         return Ok(Some(format!("number: {} {}", r.table, r.rowid)));
                     }

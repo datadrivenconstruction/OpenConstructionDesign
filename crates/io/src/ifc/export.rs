@@ -2026,6 +2026,15 @@ fn ring_area(r: &[(f64, f64)]) -> f64 {
         / 2.0
 }
 
+/// One number for a pair of walls and the ends that meet. Pairs whose ids do not fit side by side
+/// get a hash, negative so that it never meets a packed pair.
+fn join_key(wa: i64, wb: i64, ends: i64) -> i64 {
+    if (0..1 << 32).contains(&wa) && (0..1 << 29).contains(&wb) {
+        return wa * (1 << 31) + wb * 4 + ends;
+    }
+    super::step::hash128(&format!("{wa}:{wb}:{ends}")) as i64 | i64::MIN
+}
+
 /// IfcRelConnectsPathElements where the axes of two straight walls meet end to end (to 1 mm).
 fn wall_joins(c: &mut Ctx, walls: &[WallRow], wall_ent: &BTreeMap<i64, u32>) {
     let key = |p: V2| ((p.x * 1000.0).round() as i64, (p.y * 1000.0).round() as i64);
@@ -2044,7 +2053,7 @@ fn wall_joins(c: &mut Ctx, walls: &[WallRow], wall_ent: &BTreeMap<i64, u32>) {
                 if wa == wb {
                     continue;
                 }
-                let id = wa * (1 << 31) + wb * 4 + i64::from(ea) * 2 + i64::from(eb);
+                let id = join_key(wa, wb, i64::from(ea) * 2 + i64::from(eb));
                 c.rel(
                     "IFCRELCONNECTSPATHELEMENTS",
                     "wall-join",
