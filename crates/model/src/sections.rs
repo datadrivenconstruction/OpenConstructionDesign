@@ -885,23 +885,20 @@ impl Model {
     }
 }
 
-/// Where axis `ga`-`gb` stands in the view along `u` from `a`: where it meets the view plane, or,
-/// square to the view and wholly behind the plane, where it is seen. None for an axis that ends
-/// short of the plane by more than `ext`, or runs nearly along it.
+/// Where axis `ga`-`gb` stands in the view along `u` from `a`. None for an axis that ends short
+/// of the view plane by more than `ext`, and for one askew to the view: it has no one place there.
 fn axis_in_view(a: V2, u: V2, ga: V2, gb: V2, ext: f64) -> Option<f64> {
     let gd = gb - ga;
     let gd = gd * (1.0 / gd.len());
     let cr = u.cross(gd);
-    // nearly parallel to the view line (< ~6 degrees)
-    if cr.abs() < 0.1 {
+    // within 3 degrees of square
+    if cr.abs() < 0.9986 {
         return None;
     }
     let n = v2(-u.y, u.x);
-    let (d0, d1) = ((ga - a).dot(n), (gb - a).dot(n));
-    let meets = d0.min(d1) <= ext && d0.max(d1) >= -ext;
-    let behind = d0.min(d1) > 0.0 && cr.abs() > 0.999;
+    let reaches = (ga - a).dot(n).max((gb - a).dot(n)) >= -ext;
     // a + u*s = ga + gd*t  =>  s = (ga - a) x gd / (u x gd)
-    (meets || behind).then(|| (ga - a).cross(gd) / cr)
+    reaches.then(|| (ga - a).cross(gd) / cr)
 }
 
 /// The upright panes of glass an elevation sees in full, as rectangles in the view.
