@@ -68,7 +68,7 @@ pub fn decode_json_text(b: &[u8]) -> std::io::Result<String> {
 const HELP_HEAD: &str = "\
 ddc <command> [options]     batch work on model files, no window, no GPU
 
-  ddc open <file> --export <ifc|xlsx|estimate|cobie|csv|stl|obj|step|3mf|svg|pdf|dwg> <out> [--export <fmt> <out> ...]
+  ddc open <file> --export <ifc|xlsx|estimate|cobie|gbxml|idf|csv|stl|obj|step|3mf|svg|pdf|dwg> <out> [--export <fmt> <out> ...]
       Open a file and write the exports. The input file is never overwritten, and an existing
       output is kept unless --force (alias --overwrite).
       ifc keeps the schema of an IFC input (IFC4X3_ADD2 otherwise); ifc2x3, ifc4 and ifc4x3
@@ -85,6 +85,10 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       --auto-sheets: a model without sheets gets one plan sheet per level (A3, 1:100) in the
       private copy first, so svg, pdf and dwg work on any project. --view plan:<level> writes only
       one plan sheet of that level. glb holds the bodies the model itself builds (like stl).
+      gbxml (7.03, .gbxml or .xml) and idf (EnergyPlus 24.2) write the analytical energy model:
+      spaces from the rooms, zones, surfaces with their neighbours, windows and doors, and
+      constructions with layers and U-values from the wall, slab and roof types; what had to be
+      assumed is printed as a warning.
       journal and journal-csv write the operation journal, oldest first (seq, kind, element,
       name, actor, title, why). --crs EPSG:<code> sets the coordinate system of the private copy
       first, so ifc carries IfcProjectedCRS and IfcMapConversion.

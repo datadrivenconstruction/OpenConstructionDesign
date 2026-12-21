@@ -407,6 +407,30 @@ def dxf_out(g):
     return badged(cad_page, "out")(g)
 
 
+def energy_page(g):
+    """Page with a thermometer: the gbXML energy model."""
+    return doc(g) + [("D", g.rect(10.25, 6.75, 13.25, 14.25, 1.5)),
+                     ("D", g.circ(8.75, 13.25, 14.75, 19.25)),
+                     ("D", g.p(("M", 11.75, 9.25), ("V", 15.25)))]
+
+
+def idf_page(g):
+    """Page with a small house and a heat wave: the EnergyPlus input."""
+    return doc(g) + [("D", g.poly([(7.75, 13.25), (11.75, 9.25), (15.75, 13.25)])),
+                     ("D", g.rect(9.25, 13.25, 14.25, 17.25)),
+                     ("D", g.p(("M", 7.75, 19.25), ("Q", 9.75, 17.75, 11.75, 19.25), ("T", 15.75, 19.25)))]
+
+
+@icon("gbxml-out", "Gbxml out")
+def gbxml_out(g):
+    return badged(energy_page, "out")(g)
+
+
+@icon("idf-out", "Idf out")
+def idf_out(g):
+    return badged(idf_page, "out")(g)
+
+
 @icon("import-cad", "Import cad")
 def import_cad(g):
     return badged(cad_page, "in")(g)

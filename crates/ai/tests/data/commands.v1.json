@@ -32103,6 +32103,84 @@
     },
     {
       "destructive": false,
+      "id": "export_energy",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "description": "Plain file name ending in .gbxml or .xml (gbXML 7.03) or .idf (EnergyPlus 24.2), no folders. It is written into the project's exports folder",
+            "maxLength": 120,
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "type": "object"
+      },
+      "kind": "export",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Write the analytical energy model of the project into the project's exports folder: gbXML 7.03 (.gbxml, .xml) or an EnergyPlus 24.2 input file (.idf). Spaces come from the rooms, surfaces from walls, slabs and roofs with their neighbours, windows and doors, constructions with layers and U-values from the types. Answers the counts and what had to be assumed. Only a plain file name is accepted; the model does not change.",
+      "surface": "agent",
+      "text": "api.cmd.export_energy",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "journal_read",
       "input": {
         "additionalProperties": false,

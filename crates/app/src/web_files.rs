@@ -26,7 +26,7 @@ pub fn ai_links(ui: &mut egui::Ui, cat: &ddc_ui::Catalog) {
 }
 
 /// Commands that write or read a file by its path and have no in-memory form.
-const OFF: [&str; 2] = ["data.sync_xlsx", "data.merge_file"];
+const OFF: [&str; 4] = ["data.sync_xlsx", "data.merge_file", "data.export_gbxml", "data.export_idf"];
 
 #[cfg(test)]
 thread_local! {
