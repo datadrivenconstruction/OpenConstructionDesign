@@ -450,7 +450,7 @@ impl PublishJob {
             Some(t) => Some(self.parent_package(t)?),
             None => None,
         };
-        let qto = self.client.takes_qto(&self.project_id);
+        let qto = true;
         stopped(c)?;
         let out_dir = self.work.join("out");
         std::fs::create_dir_all(&out_dir).map_err(|e| io(&out_dir, e))?;
