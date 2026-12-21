@@ -132,6 +132,11 @@ pub fn set_zone(ctx: &Context, canvas: Option<Rect>, selection: Option<Rect>) {
     ctx.data_mut(|d| d.insert_temp(zone_id(), (canvas, selection)));
 }
 
+/// What is selected on the canvas, in screen points, as the shell told it last frame.
+pub fn selection(ctx: &Context) -> Option<Rect> {
+    ctx.data(|d| d.get_temp::<(Option<Rect>, Option<Rect>)>(zone_id())).and_then(|z| z.1)
+}
+
 /// A dialog's first spot, when the middle of the window would cover the selection.
 pub fn first_pos(ctx: &Context, size: Vec2) -> Option<Pos2> {
     let (canvas, sel) = ctx.data(|d| d.get_temp::<(Option<Rect>, Option<Rect>)>(zone_id()))?;

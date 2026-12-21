@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Save the cost estimate of every layer, with quantities by storey, as an XLSX workbook",
  "first_card.card.estimate_file": "Estimate",
  "first_card.card.saved": "Saved {file}",
- "first_card.card.failed": "Could not save: {e}"
+ "first_card.card.failed": "Could not save: {e}",
+ "first_card.card.more": "Steps",
+ "first_card.card.less": "Fewer"
 }

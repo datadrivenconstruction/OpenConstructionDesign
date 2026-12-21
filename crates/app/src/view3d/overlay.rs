@@ -278,10 +278,19 @@ pub fn show(
             let base = hint_bottom(rect.bottom() - crate::ai::ui::card::bar_lift(rect), ddc_ui::theme::of(&ctx).d().control);
             let size = ddc_ui::z::on_view_rect(&ctx, hint_id).map(|r| r.size());
             let at = egui::pos2(rect.center().x, hint_clear(base, rect.center().x, size, box_rect));
-            let r = ddc_ui::z::on_view(&ctx, hint_id, egui::Align2::CENTER_BOTTOM, at, rect, |ui| {
-                frame(v.dark).show(ui, |ui| ui.label(text));
-            });
-            ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r)));
+            // the strip never lies on the selected element: it waits until the model is clear of it
+            let plate = size.map(|s| egui::Rect::from_min_max(egui::pos2(at.x - s.x / 2.0, at.y - s.y), at));
+            let covered = plate
+                .zip(crate::ui_kit::free_spot::selection(&ctx))
+                .is_some_and(|(p, s)| p.intersects(s));
+            if covered {
+                ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), None::<egui::Rect>));
+            } else {
+                let r = ddc_ui::z::on_view(&ctx, hint_id, egui::Align2::CENTER_BOTTOM, at, rect, |ui| {
+                    frame(v.dark).show(ui, |ui| ui.label(text));
+                });
+                ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r)));
+            }
         }
     }
 
