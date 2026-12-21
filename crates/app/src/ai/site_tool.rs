@@ -61,6 +61,8 @@ fn facts(ed: &mut crate::editor::Editor, a: &J) -> Result<Facts, String> {
             return Err("the project has no latitude and longitude: set them in the Site window".into());
         }
         let at = p.unwrap_or([0.0; 3]);
+        // the third number is the height above the ground (1.5 m when left out)
+        let at = [at[0], at[1], crate::site_ctx::ground_z(ed, at[0], at[1]) + if p.is_some_and(|p| p[2] != 0.0) { at[2] } else { 1.5 }];
         let occ = crate::site_ctx::occluders(ed);
         let free = ddc_io::site::sun::Occluders::default().sunlit_hours(at, s.latitude, doy, s.north_deg, 5.0);
         let lit = occ.sunlit_hours(at, s.latitude, doy, s.north_deg, 5.0);

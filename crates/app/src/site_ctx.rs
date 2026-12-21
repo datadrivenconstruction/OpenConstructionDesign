@@ -183,6 +183,21 @@ pub fn paint(p: &egui::Painter, rect: Rect, ed: &mut Editor, t: &Tokens, to_s: &
     }
 }
 
+/// Height of the ground at a plan point: the terrain surface, outside it the closest vertex of
+/// the surface; 0 without a terrain.
+pub fn ground_z(ed: &Editor, x: f64, y: f64) -> f64 {
+    let built: Vec<_> = ed.model.toposolids().unwrap_or_default().into_iter().filter_map(|(id, _)| ed.model.topo_built_shared(id).ok()).collect();
+    let on = built.iter().find_map(|t| t.tin.z_at(ddc_geom::v2(x, y)));
+    on.or_else(|| {
+        built
+            .iter()
+            .flat_map(|t| t.tin.pts.iter())
+            .min_by(|a, b| ((a.x - x).powi(2) + (a.y - y).powi(2)).total_cmp(&((b.x - x).powi(2) + (b.y - y).powi(2))))
+            .map(|p| p.z)
+    })
+    .unwrap_or(0.0)
+}
+
 /// The middle of the buildings of the context, in project metres.
 pub fn middle(ed: &mut Editor) -> Option<[f64; 2]> {
     refresh(ed);

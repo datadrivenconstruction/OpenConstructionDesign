@@ -1863,7 +1863,7 @@ pub const GET_REFERENCE: &str = "get_reference";
 pub const MEASURE_LIST: &str = "measure_list";
 pub const MEASURE_EVAL: &str = "measure_eval";
 pub const SITE_CONTEXT: &str = "site_context";
-const SITE_CONTEXT_HELP: &str = "Site context imported or loaded from the map: layers (name, source, items), the distance in metres from `point` [x, y] to the closest neighbour, parcel, road or other item, and with `month` and `day` the hours of direct sun at `point` [x, y, z] that day with the shadows of the neighbouring buildings (needs the project latitude and longitude). Also the attribution that sheets print.";
+const SITE_CONTEXT_HELP: &str = "Site context imported or loaded from the map: layers (name, source, items), the distance in metres from `point` [x, y] to the closest neighbour, parcel, road or other item, and with `month` and `day` the hours of direct sun at `point` [x, y, height above the ground, 1.5 m when left out] that day with the shadows of the neighbouring buildings (needs the project latitude and longitude). Also the attribution that sheets print.";
 fn site_context() -> Schema {
     obj(vec![
         ("point", opt(desc("Position in project metres, [x, y] or [x, y, z]", arr_max(num(), 3)))),

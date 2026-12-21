@@ -41,7 +41,9 @@ pub struct Answer {
 /// Measures from the point to the closest neighbour and counts the sun of the day there.
 pub fn probe(ed: &mut Editor) {
     let p = &ed.map.probe;
-    let (x, y, z, m, d) = (p.at[0], p.at[1], p.height, p.month.round().max(1.0) as u32, p.day.round().max(1.0) as u32);
+    let (x, y, h, m, d) = (p.at[0], p.at[1], p.height, p.month.round().max(1.0) as u32, p.day.round().max(1.0) as u32);
+    // the height is above the ground, the neighbours stand on the ground at its true height
+    let z = crate::site_ctx::ground_z(ed, x, y) + h;
     let nearest = crate::site_ctx::nearest(ed, x, y).map(|(n, _, dist, _)| (n, dist));
     let s = ed.model.site().ok();
     let (sun, problem) = match (s, ddc_io::site::sun::day_of_year(2026, m, d)) {

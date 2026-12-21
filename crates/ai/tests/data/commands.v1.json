@@ -3285,7 +3285,7 @@
           }
         ]
       },
-      "summary": "Site context imported or loaded from the map: layers (name, source, items), the distance in metres from `point` [x, y] to the closest neighbour, parcel, road or other item, and with `month` and `day` the hours of direct sun at `point` [x, y, z] that day with the shadows of the neighbouring buildings (needs the project latitude and longitude). Also the attribution that sheets print.",
+      "summary": "Site context imported or loaded from the map: layers (name, source, items), the distance in metres from `point` [x, y] to the closest neighbour, parcel, road or other item, and with `month` and `day` the hours of direct sun at `point` [x, y, height above the ground, 1.5 m when left out] that day with the shadows of the neighbouring buildings (needs the project latitude and longitude). Also the attribution that sheets print.",
       "surface": "all",
       "text": "api.cmd.site_context",
       "version": 1
