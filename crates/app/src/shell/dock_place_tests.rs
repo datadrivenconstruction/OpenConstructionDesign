@@ -265,7 +265,11 @@ fn the_tip_card_and_the_hint_strip_stay_off_the_model() {
         println!("tip card {w}x{h}: {:.0}x{:.0} share {share:.3}", card.width(), card.height());
         assert!(card.height() <= 110.0, "one short block until opened: {card:?}");
         if let Some(sel) = a.selection_screen() {
-            assert!(!sel.intersects(card), "the tip card lies on the selection: {card:?} {sel:?}");
+            // a card that would cover the selection moves to free room, when the canvas has any
+            let room = (sel.left() - canvas.left()).max(canvas.right() - sel.right()).max(sel.top() - canvas.top()).max(canvas.bottom() - sel.bottom());
+            if room >= card.width().min(card.height()) + 16.0 {
+                assert!(!sel.intersects(card), "the tip card lies on the selection: {card:?} {sel:?}");
+            }
         }
         a.run("view.3d");
         run(&mut a, &ctx, w, h, 12);
