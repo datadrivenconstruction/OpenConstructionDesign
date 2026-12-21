@@ -758,6 +758,13 @@ pub struct ElemMaterial {
     pub area: f64,
 }
 
+impl ElemMaterial {
+    /// The material, or the table for an element with none (an unpainted mass): a group key.
+    pub fn label(&self) -> String {
+        if self.material.trim().is_empty() { self.table.to_string() } else { self.material.clone() }
+    }
+}
+
 /// Material quantities per element, from the same derived tables as `Model::material_totals`,
 /// so a grouped answer adds up to the project total. Wall areas are face areas.
 pub fn element_materials(m: &Model) -> Vec<ElemMaterial> {
@@ -824,6 +831,10 @@ pub fn element_materials(m: &Model) -> Vec<ElemMaterial> {
     // elements table; the layer footprint stays in `wall_qty`
     for q in out.iter_mut().filter(|q| q.table == "wall") {
         q.area = faces.get(&q.id).map_or(0.0, |f| f.net);
+    }
+    // a solid form is measured from its body; its material is its painted one, none otherwise
+    for q in m.mass_measures().unwrap_or_default() {
+        out.push(ElemMaterial { table: "mass", id: q.mass, material: q.material.unwrap_or_default(), volume: q.volume, area: q.surface });
     }
     out
 }
