@@ -36,6 +36,22 @@ impl Part {
         self.faces(p) && (0..2).all(|x| q[x] >= c[x] - E && q[x] <= c[x + 2] + E)
     }
 
+    /// Point `p` of this part moved off its match lines, so a room name about it stands clear: by
+    /// the overlap in height, by half as much again in width.
+    fn off_lines(&self, p: P) -> P {
+        let mut q = [p.0, p.1];
+        for (x, k) in [(0, 1.5), (1, 1.0)] {
+            let lap = |i: usize| if self.next[i].is_some() { (self.own[i] - self.crop[i]).abs() * k } else { 0.0 };
+            let (lo, hi) = (self.own[x] + lap(x), self.own[x + 2] - lap(x + 2));
+            if lo < hi {
+                // a side without a neighbour asks nothing
+                q[x] = if self.next[x].is_some() { q[x].max(lo) } else { q[x] };
+                q[x] = if self.next[x + 2].is_some() { q[x].min(hi) } else { q[x] };
+            }
+        }
+        (q[0], q[1])
+    }
+
     /// Point `p`, which may stand outside the view, is on this part's side of its match lines.
     pub fn faces(&self, p: P) -> bool {
         let q = [p.0, p.1];
@@ -120,7 +136,13 @@ pub fn show(d: &PlanView, p: &Part) -> PlanView {
     let mut prims = Vec::with_capacity(d.prims.len());
     for q in &d.prims {
         let q = match q {
-            ViewPrim::RoomTag { pos, .. } => p.holds(*pos).then(|| q.clone()),
+            ViewPrim::RoomTag { pos, .. } => p.holds(*pos).then(|| {
+                let mut q = q.clone();
+                if let ViewPrim::RoomTag { pos, .. } = &mut q {
+                    *pos = p.off_lines(*pos);
+                }
+                q
+            }),
             ViewPrim::Tag { tag } => p.holds(tag.head).then(|| q.clone()),
             ViewPrim::Measure { a, b, .. } => p.holds(at(*a, *b, 0.5)).then(|| q.clone()),
             ViewPrim::Grid { label, a, b, bubbles } => axis(*a, *b, *bubbles, p).map(|(a, b, bubbles)| ViewPrim::Grid { label: label.clone(), a, b, bubbles }),
@@ -268,6 +290,8 @@ const STAIR: f64 = 1.5;
 /// Where the chains of a side stand off the points they measure, mm: the first and each next one.
 const CHAIN_FIRST: f64 = 10.0;
 const CHAIN_STEP: f64 = 8.0;
+/// How far inside the measured points a cut would still part the chain from its building, mm.
+const CHAIN_NEAR: f64 = 30.0;
 /// Room of an axis bubble past the end of its axis or past the last chain, mm.
 const BUBBLE: f64 = 16.0;
 
@@ -292,7 +316,8 @@ impl Seams {
                     for (on, end, other) in [(bubbles.0, a, b), (bubbles.1, b, a)] {
                         if on && (end[x] - other[x]).abs() > (end[y] - other[y]).abs() {
                             let far = end[x] + BUBBLE * mm * (end[x] - other[x]).signum();
-                            chains.push((end[x].min(far), end[x].max(far)));
+                            let near = end[x] - 3.0 * mm * (end[x] - other[x]).signum();
+                            chains.push((near.min(far), near.max(far)));
                         }
                     }
                     if (a[x] - b[x]).abs() < 0.01 {
@@ -307,7 +332,9 @@ impl Seams {
                         _ => continue,
                     };
                     let (from, far) = ([a.0, a.1][x], (CHAIN_FIRST + f64::from(*chain) * CHAIN_STEP + BUBBLE) * mm * out);
-                    chains.push((from.min(from + far), from.max(from + far)));
+                    // what the chain measures stays on its side of the line
+                    let near = from - CHAIN_NEAR * mm * out;
+                    chains.push((near.min(from + far), near.max(from + far)));
                 }
                 ViewPrim::Level { a, .. } if x == 1 => s.good.push((a.1, 0.0)),
                 ViewPrim::Cut { ring, .. } => s.wall(ring, x, y),

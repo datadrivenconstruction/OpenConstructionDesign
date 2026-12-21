@@ -192,5 +192,21 @@ fn a_match_line_between_two_buildings_keeps_off_the_chains() {
     // chains stand 10, 18 and 26 mm below the building behind, the bubbles past them: to 4.2 m
     let p = split(&d, [-2.0, 4.0, 12.0, 32.0], 1, 2, (30.0, 18.0), 1.0, 0.1).unwrap();
     let y = p[0].own[1];
-    assert!(y <= 15.8 + 1e-6 || y >= 20.0 - 1e-6, "the match line at {y} runs through the chains");
+    assert!(y <= 15.8 + 1e-6, "the match line at {y} runs through the chains or parts them from the building");
+}
+
+/// A room whose middle lies by the match line is named on its own side, clear of the line.
+#[test]
+fn a_room_name_stands_clear_of_the_match_line() {
+    let d = PlanView { prims: vec![room(1, (10.3, 4.0)), room(2, (5.0, 4.0))], bbox: [0.0, 0.0, 20.0, 8.0] };
+    let parts = of_crops(&[[0.0, 0.0, 11.0, 8.0], [9.0, 0.0, 20.0, 8.0]]).unwrap();
+    let at = |k: usize| -> Vec<(i64, P)> {
+        let named = show(&d, &parts[k]).prims.into_iter().filter_map(|q| match q {
+            ViewPrim::RoomTag { room, pos, .. } => Some((room, pos)),
+            _ => None,
+        });
+        named.collect()
+    };
+    assert_eq!(at(0), [(2, (5.0, 4.0))]);
+    assert_eq!(at(1), [(1, (11.5, 4.0))]);
 }
