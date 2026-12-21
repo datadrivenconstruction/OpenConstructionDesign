@@ -60,12 +60,6 @@ def serve(routes):
     return srv, f"http://127.0.0.1:{srv.server_port}"
 
 
-def key_pages():
-    """The pages the AI settings send a person to for a key, from the source that lists them."""
-    src = (ROOT / "crates/app/src/ai/ui/simple.rs").read_text(encoding="utf-8")
-    return re.findall(r'key_page: "(https://[^"]+)"', src)
-
-
 class Page:
     """One tab with its console, its failed requests and every request that left the machine."""
 
@@ -102,8 +96,19 @@ class Page:
             self.g.wait_for_timeout(120)
         raise AssertionError(f"the editor kept painting for {limit}s\n{self.dump(self.screen())}")
 
+    def act(self, do, quiet=0.8, limit=40):
+        """Does one input, waits for a frame painted after it, then for the picture to settle."""
+        f0 = self.screen()["frame"]
+        do()
+        end = time.time() + limit
+        while self.screen()["frame"] <= f0:
+            if time.time() > end:
+                raise AssertionError(f"no frame was painted after the input\n{self.dump(self.screen())}")
+            self.g.wait_for_timeout(100)
+        return self.settle(quiet)
+
     @staticmethod
-    def dump(s, n=120):
+    def dump(s, n=400):
         rows = [f"    ({t['x']:.0f},{t['y']:.0f}) {t['t'][:70]!r}" for t in s["texts"][:n]]
         return f"  painted {len(s['texts'])} texts, view3d={s.get('view3d')}, selected={s.get('selected')}, walls={len(s['walls'])}\n" + "\n".join(rows)
 
@@ -187,7 +192,7 @@ class T:
         return len(colours), top
 
     # ---- the checks
-    def web_01_demo_project_loads_with_progress_to_the_end(self):
+    def web_1a_demo_project_loads_with_progress_to_the_end(self):
         path, want = self.sample()
         ctx = self.context()
         site = self.tmp / "site"
@@ -227,7 +232,7 @@ class T:
         srv.shutdown()
         ctx.close()
 
-    def web_02_demo_model_is_drawn_without_console_errors(self):
+    def web_1b_demo_model_is_drawn_without_console_errors(self):
         p = self.demo()
         s = p.screen()
         counts = p.counts()
@@ -241,7 +246,7 @@ class T:
         p.settle()
         assert not p.errors, p.errors
 
-    def web_03_click_on_an_element_opens_its_properties(self):
+    def web_2_click_on_an_element_opens_its_properties(self):
         p = self.demo()
         s = p.screen()
         assert s["selected"] == 0 and json.loads(p.ev("window.ddc.ed.selection_keys()")) == []
@@ -251,81 +256,71 @@ class T:
             a = json.loads(p.ev("id => window.ddc.ed.wall_line(id)", w["id"]))
             return ((a[2] - a[0]) ** 2 + (a[3] - a[1]) ** 2) ** 0.5
         wall = max(s["walls"], key=length)
-        p.click_at(wall["x"], wall["y"])
-        s2 = p.settle()
+        s2 = p.act(lambda: p.click_at(wall["x"], wall["y"]))
         picked = json.loads(p.ev("window.ddc.ed.selection_keys()"))
         assert s2["selected"] >= 1 and picked, f"the click selected nothing\n{p.dump(s2)}"
         new = [t for t in s2["texts"] if t["t"] not in before]
         assert new, f"no panel text appeared for {picked}\n{p.dump(s2)}"
         self.shot(p, "click_properties")
-        print("    new texts after the click:", " | ".join(t["t"] for t in new)[:600])
+        # one wall: its number and its length as the panel writes them (millimetres, thousands grouped)
         ids = json.loads(p.ev("window.ddc.ed.selection()"))
-        if ids:
-            ln = length({"id": ids[0]})
-            nums = {float(x) for t in new for x in re.findall(r"\d+(?:[.,]\d+)?", t["t"].replace(",", ".")) }
-            ok = any(abs(n - ln) < 0.006 or abs(n - ln * 1000) < 1.0 for n in nums)
-            assert ok, f"the properties do not show the wall length {ln:.3f}: {sorted(nums)}\n{p.dump(s2)}"
+        assert len(ids) == 1, f"the click should pick one wall, got {ids}\n{p.dump(s2)}"
+        mm = round(length({"id": ids[0]}) * 1000)
+        shown = {t["t"] for t in new}
+        for want in (f"#{ids[0]}", f"{mm:,}", "Walls: 1"):
+            assert want in shown, f"the properties lack {want!r}: {sorted(shown)}"
 
-    def web_04_plan_3d_switch_and_the_project_tree(self):
+    def web_3_plan_3d_switch_and_the_project_tree(self):
         p = self.demo()
         s = p.screen()
         assert s["view3d"] is False, "the demo does not start in the plan"
-        p.key("Control+3")
-        s3 = p.settle()
+        levels = {n: i for i, n, _ in json.loads(p.ev("window.ddc.ed.levels()"))["levels"]}
+        assert len(levels) >= 3, levels
+        tree = lambda sc: {t["t"] for t in sc["texts"] if t["x"] < 360}
+        want = {"Project browser", "LEVELS", "VIEWS", *levels}
+        assert want <= tree(s), f"the project tree lacks {sorted(want - tree(s))}\n{p.dump(s)}"
+        # 3D by the keyboard, then back to the plan by the button
+        s3 = p.act(lambda: p.key("Control+3"))
         assert s3["view3d"] is True, f"Ctrl+3 did not open 3D\n{p.dump(s3)}"
         assert s3["scene_meshes"] > 0, "3D is open but no mesh was built"
         assert not s3["walls"], "plan walls are still reported in 3D"
         colours, top = self.png_is_drawn(p)
         assert colours >= 12 and top < 0.97, f"the 3D canvas looks flat: {colours} colours, {top:.2f}"
         self.shot(p, "view_3d")
-        p.click_text("Plan")
-        s2 = p.settle()
+        s2 = p.act(lambda: p.click_text("Plan"))
         assert s2["view3d"] is False and s2["walls"], f"the Plan button did not bring the plan back\n{p.dump(s2)}"
-        levels = [x[1] for x in json.loads(p.ev("window.ddc.ed.levels()"))["levels"]]
-        assert levels, "the demo has no level"
-        left = lambda sc: {t["t"] for t in sc["texts"] if t["x"] < 360}
-        shown = left(s2)
-        p.key("Control+b")
-        s4 = p.settle()
-        toggled = left(s4)
-        assert toggled != shown, f"Ctrl+B changed nothing on the left\n{p.dump(s4)}"
-        opened, closed = (shown, toggled) if len(shown) > len(toggled) else (toggled, shown)
-        tree = opened - closed
-        assert any(n in tree for n in levels), f"the tree does not list a level {levels}: {sorted(tree)[:40]}"
-        self.shot(p, "project_tree_toggled")
-        p.key("Control+b")
-        s5 = p.settle()
-        assert left(s5) == shown, "the second Ctrl+B did not bring the panel back"
+        # the tree folds and opens with Ctrl+B
+        s4 = p.act(lambda: p.key("Control+b"))
+        assert not (set(levels) & tree(s4)) and "Project browser" not in tree(s4), f"Ctrl+B left the tree\n{p.dump(s4)}"
+        self.shot(p, "project_tree_folded")
+        s5 = p.act(lambda: p.key("Control+b"))
+        assert want <= tree(s5), f"the second Ctrl+B did not bring the tree back\n{p.dump(s5)}"
+        # a level row of the tree shows that level
+        s6 = p.act(lambda: p.click_text("Level 3"))
+        cur = json.loads(p.ev("window.ddc.ed.levels()"))["current"]
+        assert cur == levels["Level 3"], f"level {cur} is shown, wanted {levels['Level 3']}\n{p.dump(s6)}"
+        assert any(t["t"] == "Plan: Level 3" for t in s6["texts"]), p.dump(s6)
+        self.shot(p, "project_tree_level3")
 
-    def web_05_ai_panel_without_a_key_says_where_to_get_one(self):
-        ctx = self.context()
-        p = self.demo(ctx)
-        asked = len(self.ext)
-        p.key("Control+j")
-        s = p.settle()
+    def web_4_ai_panel_without_a_key_says_what_it_needs(self):
+        p = self.demo()
+        asked, reqs = len(self.ext), []
+        p.g.on("request", lambda r: reqs.append(r.url))
+        s = p.act(lambda: p.click_text("Ask AI"))
         texts = [t["t"] for t in s["texts"]]
-        assert "AI assistant not connected" in texts, f"Ctrl+J did not open the AI panel\n{p.dump(s)}"
-        assert "Connect the AI assistant" in texts, p.dump(s)
-        self.shot(p, "ai_panel_no_key")
-        p.click_text("Connect the AI assistant")
-        s2 = p.settle()
-        assert p.find(s2, "Get a key"), f"no 'Get a key' link in the connection settings\n{p.dump(s2)}"
-        self.shot(p, "ai_settings_get_key")
-        assert len(self.ext) == asked, f"the editor reached out before the person asked: {self.ext[asked:]}"
-        assert p.ev("window.ddc.ed.ai_open()") == 0
-        p.click_text("Get a key")
-        end = time.time() + 20
-        while time.time() < end and len(self.ext) == asked:
-            p.g.wait_for_timeout(200)
-        pages = key_pages()
-        assert pages, "no key page found in crates/app/src/ai/ui/simple.rs"
-        went = self.ext[asked:]
-        assert went and all(any(u.startswith(k.rstrip("/")) for k in pages) for u in went), f"link went to {went}, not one of {pages}"
-        assert len(went) == 1, went
-        assert p.ev("window.ddc.ed.ai_open()") == 0
-        ctx.close()
+        for want in ("AI assistant", "AI assistant not connected", "AI needs the desktop program or a connected host. Open your project there to use it."):
+            assert want in texts, f"the AI panel lacks {want!r}\n{p.dump(s)}"
+        self.shot(p, "ai_panel_not_connected")
+        # a ready question must not go anywhere
+        s2 = p.act(lambda: p.click_text("How many doors are on each level?"))
+        assert "AI assistant not connected" in [t["t"] for t in s2["texts"]]
+        assert p.ev("window.ddc.ed.ai_open()") == 0, "an AI request is waiting for a host"
+        assert reqs == [] and self.ext[asked:] == [], f"the page made requests: {reqs} {self.ext[asked:]}"
+        # Ctrl+J closes the panel again
+        s3 = p.act(lambda: p.key("Control+j"))
+        assert "AI assistant not connected" not in [t["t"] for t in s3["texts"]], p.dump(s3)
 
-    def web_06_big_file_asks_about_memory_before_it_reads(self):
+    def web_5_big_file_asks_about_memory_before_it_reads(self):
         p = self.demo()
         before = p.counts()
         big = self.tmp / "big.ifc"
@@ -342,7 +337,7 @@ class T:
 
     # ---- run
     def run(self):
-        names = sorted(n for n in dir(self) if n.startswith("web_0"))
+        names = sorted(n for n in dir(self) if re.match(r"web_\d", n))
         print("==== tests of ddc-web-editor ====", flush=True)
         for n in names:
             if self.only and n not in self.only:
