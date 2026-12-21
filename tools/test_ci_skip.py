@@ -165,7 +165,10 @@ class Green(unittest.TestCase):
         with open(ci_skip.os.path.join(ci_skip.os.path.dirname(ci_skip.os.path.dirname(ci_skip.os.path.abspath(ci_skip.__file__))),
                                        ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
             n = ci_skip.units(f.read())
-        self.assertTrue(n["test"] > 10 and n["generator"] > 3 and n["heavy"] > 3, n)
+        self.assertTrue(n["test"] > 10 and n["heavy"] > 3, n)
+        # ddc-gen runs in the gate; the generator job keeps the feature-gated ddc-app and ddc-model tests
+        self.assertEqual(n["generator"], 2, n)
+        self.assertEqual(n["test_by"]["gate"]["ubuntu-latest"], 2 + 7, n)
 
 
 if __name__ == "__main__":

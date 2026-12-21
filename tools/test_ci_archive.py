@@ -204,7 +204,8 @@ class Timing(unittest.TestCase):
 
 class Matrix(unittest.TestCase):
     OLD = {"ddc-bridge-proto", "ddc-model", "ddc-geom", "ddc-solver", "ddc-io", "ddc-render", "ddc-ui", "ddc-ai",
-           "ddc-ops", "ddc-fem", "ddc-calc", "ddc-cli", "ddc-script", "ddc-link", "bigfile-bench", "ddc-app"}
+           "ddc-ops", "ddc-fem", "ddc-calc", "ddc-cli", "ddc-script", "ddc-link", "bigfile-bench", "ddc-app",
+           "ddc-gen"}
 
     def crates(self, builds, os_):
         return {c.rstrip("!").partition("+")[0] for b in builds if b["os"] == os_ for c in b["crates"].split()}
@@ -214,7 +215,7 @@ class Matrix(unittest.TestCase):
         win, linux = self.crates(gate, a.WIN), self.crates(gate, a.LINUX)
         self.assertEqual(win | linux, self.OLD)
         self.assertFalse(win & linux)
-        self.assertEqual(linux, {c.partition("+")[0] for c in a.GROUPS["libs-any"][1].split()})
+        self.assertEqual(linux, {c.partition("+")[0] for g in a.ANY_OS for c in a.GROUPS[g][1].split()})
         full, tests = a.matrix(True)
         self.assertEqual((self.crates(full, a.WIN), self.crates(full, a.LINUX)), (self.OLD, self.OLD))
         for b in full:

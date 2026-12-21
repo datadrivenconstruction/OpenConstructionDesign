@@ -51,7 +51,11 @@ GROUPS = {
     # pure logic: the gate runs them on ubuntu only, the full tier on every OS
     # mock-erp runs the link client against the in-process ERP
     "libs-any": ("build os-agnostic libs", "ddc-bridge-proto ddc-model ddc-geom ddc-solver ddc-ops ddc-fem ddc-calc ddc-link+mock-erp", 2),
+    # the offline generator, pure logic as libs-any; sharded by ci_shard.WEIGHTS
+    "gen": ("build ddc-gen", "ddc-gen", 7),
 }
+# groups the gate runs on ubuntu only
+ANY_OS = {"libs-any", "gen"}
 WIN, LINUX = "windows-latest", "ubuntu-latest"
 LIB_KINDS = {"lib", "rlib", "cdylib", "staticlib", "dylib", "proc-macro"}
 
@@ -457,7 +461,7 @@ def matrix(full):
     builds, tests = [], []
     for os_ in (WIN, LINUX):
         for g, (title, crates, n) in GROUPS.items():
-            if not full and (os_ == LINUX) != (g == "libs-any"):
+            if not full and (os_ == LINUX) != (g in ANY_OS):
                 continue
             builds.append({"os": os_, "name": g, "title": title, "crates": crates})
             label = "ddc-app" if g == "app" else g

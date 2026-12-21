@@ -1,6 +1,6 @@
 name: ci
 on:
-  # Pull requests and manual runs get the required gate: Windows only, no generator, no heavy or
+  # Pull requests and manual runs get the required gate: Windows only, no feature-gated generator tests, no heavy or
   # timing tests. The full suite (every test, Windows and Linux, macOS) runs every 3 hours; the
   # generator and the heavy tests also report there without blocking anything. Pushes to main run
   # the same gate. After a green scheduled run on main a preview tag and release are made, only
@@ -105,7 +105,7 @@ jobs:
       - run: python tools/test_set_version.py
       - run: python tools/test_release_notes.py
 
-  # The required tests: everything except ddc-gen, the generator tests of tests/generator.txt and
+  # The required tests: everything (ddc-gen included) except the generator tests of tests/generator.txt and
   # the heavy and timing tests of tests/heavy.txt. Each OS compiles the test binaries once per group,
   # every crate with its own features as before (tools/ci_archive.py matrix); the test jobs download
   # them and only run tests. tools/ci_shard.py cuts ddc-app; ddc-cli runs in its own build job.
@@ -205,7 +205,7 @@ jobs:
           path: target/test-images
           if-no-files-found: ignore
 
-  # The generator is frozen: its tests run whole and unchanged, and report without blocking.
+  # The feature-gated generator tests of tests/generator.txt report without blocking; ddc-gen is in the gate.
   generator:
     name: generator ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (non-blocking)
     needs: plan
@@ -218,13 +218,6 @@ jobs:
       fail-fast: false
       matrix:
         unit:
-          - {crate: ddc-gen, shard: 1/7}
-          - {crate: ddc-gen, shard: 2/7}
-          - {crate: ddc-gen, shard: 3/7}
-          - {crate: ddc-gen, shard: 4/7}
-          - {crate: ddc-gen, shard: 5/7}
-          - {crate: ddc-gen, shard: 6/7}
-          - {crate: ddc-gen, shard: 7/7}
           - {crate: ddc-app, shard: 1/1}
           - {crate: ddc-model}
     steps:
