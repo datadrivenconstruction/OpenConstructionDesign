@@ -54,13 +54,12 @@ fn tie_sites() {
         .into_iter()
         .filter(|b| b.spec["footprint"].is_object() && b.name != "x")
         .collect();
-    let v = 1u64 << 33 | 1 << 37 | 1 << 36;
+    let v = 1u64 << 33 | 1 << 37 | 1 << 36 | 1 << 40 | 1 << 41;
     let runs = [
-        ("w 1 plan", v, 1),
-        ("w 2 plans", v, 2),
-        ("w 4 plans", v, 4),
-        ("w 4 plans no merge", v | 1 << 39, 4),
-        ("w 4 plans no passage", v | 1 << 38, 4),
+        ("x", v, 1),
+        ("x held off", v | 1 << 42, 1),
+        ("x c first", v & !(1 << 36), 1),
+        ("raw held off", (1u64 << 33) - 1 | 1 << 42, 1),
     ];
     for (name, mask, plans) in runs {
         tie_probe(mask, plans);
@@ -130,9 +129,9 @@ fn rooms(b: &suite::Brief, d: f64) -> Vec<(usize, String, f64)> {
 #[test]
 fn tie_rooms() {
     let briefs = suite::load_briefs();
-    let v = 1u64 << 33 | 1 << 37 | 1 << 36;
+    let v = 1u64 << 33 | 1 << 37 | 1 << 36 | 1 << 40 | 1 << 41;
     let ell = briefs.iter().find(|b| b.name == "form_ellipse_twist").unwrap();
-    for (name, mask) in [("passage", v), ("no merge", v | 1 << 39), ("no passage", v | 1 << 38)] {
+    for (name, mask) in [("held", v), ("held off", v | 1 << 42)] {
         tie_probe(mask, 1);
         for k in 0..3 {
             let mut by = std::collections::BTreeMap::<String, (usize, f64)>::new();

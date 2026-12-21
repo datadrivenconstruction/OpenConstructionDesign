@@ -586,7 +586,7 @@ impl<'a> Lp<'a> {
             let len = |p: Option<&(f64, f64)>| p.map_or(0.0, |x| x.1 - x.0);
             // a room wrapping a corner keeps a run of wall past it for its door or window: on
             // the longer of the two sides, so a short side keeps a cut of its own
-            let run_after = |at: usize| len(all[at].first()) >= len(all[(at + n - 1) % n].last());
+            let run_after = |at: usize| len(all[at].first()) >= len(all[(at + n - 1) % n].last()) - if crate::math::raw(41) { 1e-6 } else { 0.0 };
             for (i, st) in rb.start.iter().enumerate() {
                 let pieces = &all[i];
                 let last = pieces.len().saturating_sub(1);
@@ -1048,7 +1048,14 @@ fn self_cuts_back(zones: &[Zone], ring: usize, cur: f64, stop: f64) -> Vec<f64> 
 
 /// Loop start of a ring: the first full-depth cut on its longest edge.
 fn loop_start(lp: &Lp) -> Option<f64> {
-    let i = if crate::math::raw(37) {
+    let i = if crate::math::raw(40) {
+        let top = lp.rb.edges.iter().map(|e| e.len).max_by(f64::near_cmp)?;
+        let same: Vec<usize> = (0..lp.rb.edges.len()).rev().filter(|&i| lp.rb.edges[i].len.near_cmp(&top).is_eq()).collect();
+        let (k, most) = START.with(Cell::get);
+        START.with(|s| s.set((k, most.max(same.len()))));
+        let starts = same.len().min(STARTS);
+        same[(k % starts) * same.len() / starts]
+    } else if crate::math::raw(37) {
         let n = lp.rb.edges.len();
         n - 1 - longest(lp.rb.edges.iter().rev().map(|e| e.len))?
     } else if crate::math::raw(34) {
@@ -1089,6 +1096,51 @@ fn corner_fill(lp: &Lp, queue: &mut std::collections::VecDeque<Item>, cur: f64, 
             queue.push_front(it);
         }
     }
+}
+
+/// Starts tried at most on a loop with equal longest edges.
+const STARTS: usize = 4;
+/// Mean area error another start must save to replace the last of the equal edges.
+const START_GAIN: f64 = 0.01;
+
+thread_local! {
+    static START: Cell<(usize, usize)> = const { Cell::new((0, 1)) };
+}
+
+/// The floor packed from each of the equal longest edges: the last of them, unless another one
+/// brings the rooms clearly nearer to their asked areas.
+#[allow(clippy::too_many_arguments)]
+fn plan_floor(spec: &ProjectSpec, k: usize, rbs: &[RingBand], d: f64, df: f64, core: Option<&Core>, next_apt: &mut u32, tight: u8, turn: usize) -> Result<FloorPlan, GenError> {
+    let first = *next_apt;
+    START.with(|s| s.set((0, 1)));
+    let mut best = plan_floor_with(spec, k, rbs, d, df, core, next_apt, tight, turn);
+    let starts = START.with(Cell::get).1.min(STARTS);
+    if starts < 2 || !crate::math::raw(40) {
+        return best;
+    }
+    let lps: Vec<Lp> = rbs.iter().map(|rb| Lp::with_runs(rb, d, df, tight)).collect();
+    let miss = |p: &FloorPlan| {
+        let mut got = vec![0.0; p.units.len()];
+        for z in &p.zones {
+            got[z.room] += lps[z.ring].area(z.strip, z.t0, z.t1);
+        }
+        let off: Vec<f64> = p.units.iter().zip(got).filter_map(|(u, g)| u.asked.map(|a| ((g - a).abs() / a.max(1e-9)).min(1.0))).collect();
+        off.iter().sum::<f64>() / off.len().max(1) as f64
+    };
+    let mut least = best.as_ref().map_or(f64::INFINITY, |p| miss(p) - START_GAIN);
+    for i in 1..starts {
+        let mut apt = first;
+        START.with(|s| s.set((i, 1)));
+        let r = plan_floor_with(spec, k, rbs, d, df, core, &mut apt, tight, turn);
+        if let Ok(p) = r {
+            let m = miss(&p);
+            if m < least - 1e-6 {
+                (best, least, *next_apt) = (Ok(p), m, apt);
+            }
+        }
+    }
+    START.with(|s| s.set((0, 1)));
+    best
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1979,7 +2031,7 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
     }
     let rbs = offset::bands(region, d).map_err(|e| infeasible(format!("floor {fl}: {e}")))?;
     let core = sh.core.filter(|_| spec.has_stair());
-    let mut plan = plan_floor_with(spec, k, &rbs, d, df, core, next_apt, tight, turn)?;
+    let mut plan = plan_floor(spec, k, &rbs, d, df, core, next_apt, tight, turn)?;
     // the central core's cells
     let central = core.filter(|c| c.band.is_none());
     let core_first = plan.units.len();
@@ -2011,7 +2063,7 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
             // stay corridor instead of making walls a few centimetres long
             for r in opened(&Region { outer, holes: vec![] }, STORE_W / 2.0) {
                 // a piece another store already holds would come out empty
-                if footprint::region_area(&r) < STORE_AREA || held(&r.outer, &stores) {
+                if footprint::region_area(&r) < STORE_AREA || (!crate::math::raw(42) && held(&r.outer, &stores)) {
                     continue;
                 }
                 let u = plan.add(public(RoomKind::Storage, names::kind_name(RoomKind::Storage, spec.lang).to_string(), None));
