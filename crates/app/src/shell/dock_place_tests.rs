@@ -245,3 +245,34 @@ fn the_chat_can_be_set_to_a_side_or_closed_without_a_restart() {
     a.set_chat_dock(ChatDock::Closed);
     assert!(!a.prefs.ai_panel_open);
 }
+
+/// The guided-tip card is one line at the edge until opened, and neither it nor the 3D mouse
+/// hint strip lies on the selected element.
+#[test]
+fn the_tip_card_and_the_hint_strip_stay_off_the_model() {
+    for (w, h) in [(960.0, 600.0), (1366.0, 768.0), (1920.0, 1080.0)] {
+        let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+        a.chrome.start.open = false;
+        crate::click_edit::demo(&mut a.ed, "wall").unwrap();
+        a.plan.fit(&a.ed);
+        crate::help::first_card::offer(&a);
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        run(&mut a, &ctx, w, h, 12);
+        let canvas = a.chrome.fold.canvas.expect("canvas");
+        let card = ctx.memory(|m| m.area_rect(egui::Id::new("ddc.help.first_card"))).expect("the tip card is offered");
+        let share = card.width() * card.height() / (canvas.width() * canvas.height());
+        println!("tip card {w}x{h}: {:.0}x{:.0} share {share:.3}", card.width(), card.height());
+        assert!(card.height() <= 110.0, "one short block until opened: {card:?}");
+        if let Some(sel) = a.selection_screen() {
+            assert!(!sel.intersects(card), "the tip card lies on the selection: {card:?} {sel:?}");
+        }
+        a.run("view.3d");
+        run(&mut a, &ctx, w, h, 12);
+        let hint: Option<Option<Rect>> = ctx.data(|d| d.get_temp(egui::Id::new("layout.v3d_hint")));
+        if let (Some(Some(hint)), Some(sel)) = (hint, a.selection_screen()) {
+            println!("hint strip {w}x{h}: {:.0}x{:.0}", hint.width(), hint.height());
+            assert!(!sel.intersects(hint), "the hint strip lies on the selection: {hint:?} {sel:?}");
+        }
+    }
+}

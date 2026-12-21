@@ -201,6 +201,11 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
         (c.t("first_card.card.estimate"), c.t("first_card.card.estimate_hint")),
     ];
     let (mut skipped, mut xlsx, mut out) = (false, false, None);
+    // one line at the edge until the person opens the steps; the choice is kept for this run
+    let open_id = egui::Id::new("ddc.help.first_card.open");
+    let open = ctx.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false);
+    let mut toggled = false;
+    let more = c.t(if open { "first_card.card.less" } else { "first_card.card.more" });
     if card.active {
         let th = ddc_ui::theme::of(ctx);
         let pos = anchor(ctx.screen_rect(), crate::shell::status_bar::BAR_H);
@@ -220,22 +225,30 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                         ui.set_width(CARD_W - 2.0 * space::MD);
                         ui.label(th.rich(Role::BodyStrong, &title).color(s.text_primary));
                         ui.add_space(space::SM);
-                        for (i, text) in rows.iter().enumerate() {
-                            step_row(ui, &th, mark_of(i, cur), text);
-                            ui.add_space(space::XS);
-                        }
-                        ui.add_space(space::SM);
-                        // wraps instead of cutting a long translation
-                        ui.horizontal_wrapped(|ui| {
-                            for (i, (label, hint)) in outs.iter().enumerate() {
-                                let b = Button::secondary(label).small().tooltip(hint, "");
-                                if b.show(ui, &th).clicked() {
-                                    out = Some(i);
-                                }
+                        if open {
+                            for (i, text) in rows.iter().enumerate() {
+                                step_row(ui, &th, mark_of(i, cur), text);
+                                ui.add_space(space::XS);
                             }
-                        });
-                        ui.add_space(space::SM);
+                            ui.add_space(space::SM);
+                            // wraps instead of cutting a long translation
+                            ui.horizontal_wrapped(|ui| {
+                                for (i, (label, hint)) in outs.iter().enumerate() {
+                                    let b = Button::secondary(label).small().tooltip(hint, "");
+                                    if b.show(ui, &th).clicked() {
+                                        out = Some(i);
+                                    }
+                                }
+                            });
+                            ui.add_space(space::SM);
+                        } else if let Some(now) = rows.get(cur) {
+                            step_row(ui, &th, mark_of(cur, cur), now);
+                            ui.add_space(space::SM);
+                        }
                         ui.horizontal(|ui| {
+                            if Button::quiet(&more).small().show(ui, &th).clicked() {
+                                toggled = true;
+                            }
                             if cur == 2 && Button::primary(&xlsx_btn).small().show(ui, &th).clicked() {
                                 xlsx = true;
                             }
@@ -250,6 +263,9 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                         });
                     });
             });
+    }
+    if toggled {
+        ctx.data_mut(|d| d.insert_temp(open_id, !open));
     }
     if finished {
         app.sh

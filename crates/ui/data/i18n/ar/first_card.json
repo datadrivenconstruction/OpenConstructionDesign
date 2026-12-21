@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "احفظ تقدير تكلفة كل طبقة مع الكميات لكل طابق كمصنف XLSX",
  "first_card.card.estimate_file": "التقدير",
  "first_card.card.saved": "تم حفظ {file}",
- "first_card.card.failed": "تعذّر الحفظ: {e}"
+ "first_card.card.failed": "تعذّر الحفظ: {e}",
+ "first_card.card.more": "الخطوات",
+ "first_card.card.less": "أقل"
 }
