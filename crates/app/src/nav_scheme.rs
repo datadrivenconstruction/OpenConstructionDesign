@@ -72,6 +72,13 @@ mod store {
     static SEEN: AtomicBool = AtomicBool::new(true);
     static EXISTING: AtomicBool = AtomicBool::new(false);
     static DIRTY: AtomicBool = AtomicBool::new(false);
+    static CARD_OFF: AtomicBool = AtomicBool::new(false);
+    pub fn card_off() -> bool {
+        CARD_OFF.load(Relaxed)
+    }
+    pub fn set_card_off(v: bool) {
+        CARD_OFF.store(v, Relaxed)
+    }
     pub fn scheme() -> u8 {
         SCHEME.load(Relaxed)
     }
@@ -101,6 +108,15 @@ mod store {
 #[cfg(test)]
 mod store {
     use std::cell::Cell;
+    thread_local! {
+        static OFF: Cell<bool> = const { Cell::new(false) };
+    }
+    pub fn card_off() -> bool {
+        OFF.with(|c| c.get())
+    }
+    pub fn set_card_off(v: bool) {
+        OFF.with(|c| c.set(v))
+    }
     thread_local! {
         static STATE: Cell<(u8, bool, bool, bool)> = const { Cell::new((0, true, false, false)) };
     }
@@ -165,6 +181,17 @@ pub fn existing_user() -> bool {
 pub fn set_notice(seen: bool, existing: bool) {
     store::set_seen(seen);
     store::set_existing(existing);
+}
+
+/// The first-start screen of the way of working sets the scheme itself: with this on, the
+/// first-start card of the mouse is not drawn. The note for people who used the program
+/// before stays either way.
+pub fn set_first_card_off(off: bool) {
+    store::set_card_off(off);
+}
+
+pub fn first_card_off() -> bool {
+    store::card_off()
 }
 
 /// The card changed a value that the preferences must keep.
@@ -297,6 +324,20 @@ pub fn pans_2d(resp: &egui::Response, ui: &egui::Ui, old_left: bool) -> bool {
 
 pub fn pans_2d_of(s: Scheme, middle: bool, primary: bool, space: bool, old_left: bool) -> bool {
     middle || (primary && space) || (s == Scheme::Classic && old_left)
+}
+
+/// Space pressed and let go with no mouse button down in between: a tap (the palette), not the
+/// key of a pan drag. Call once per frame.
+pub fn space_taps(ctx: &egui::Context) -> bool {
+    let id = egui::Id::new("nav.space_used");
+    ctx.input(|i| {
+        let used = ctx.data(|d| d.get_temp::<bool>(id)).unwrap_or(false) || i.pointer.any_down();
+        let held = i.key_down(egui::Key::Space);
+        let tap = i.key_released(egui::Key::Space) && !used && i.modifiers.is_none();
+        let next = held && used;
+        ctx.data_mut(|d| d.insert_temp(id, next));
+        tap
+    })
 }
 
 /// A press that starts a pan or orbit by key must not also start a frame or a drag.

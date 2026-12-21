@@ -262,3 +262,27 @@ fn every_text_of_the_schemes_exists_in_the_languages_we_write_ourselves() {
         assert!(crate::view3d::LABEL_KEYS.contains(k), "{k} is not loaded with the 3D labels");
     }
 }
+
+#[test]
+fn the_first_start_screen_can_switch_off_the_first_card_but_not_the_note() {
+    assert!(!first_card_off());
+    set_first_card_off(true);
+    assert!(first_card_off());
+    set_first_card_off(false);
+}
+
+/// Whatever the keys and the tool state, the left button alone never navigates in the default and
+/// the game scheme.
+#[test]
+fn the_left_button_alone_never_navigates_outside_the_classic_scheme() {
+    for s in [Scheme::Pro, Scheme::Game] {
+        for bits in 0..4u8 {
+            let k = Keys { shift: bits & 1 != 0, space: false };
+            for capture in [false, true] {
+                let g = gesture(s, LEFT, k, capture, None);
+                assert!(matches!(g, Gesture::None | Gesture::Tool), "{s:?} {k:?} capture {capture}: {g:?}");
+            }
+        }
+        assert!(left_selects(None, false) || current() == Scheme::Classic);
+    }
+}

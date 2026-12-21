@@ -64,6 +64,9 @@ pub(super) fn card(ctx: &egui::Context, id: egui::Id, v: &mut Viewport, rect: Re
         return None;
     }
     let changed = nav_scheme::existing_user();
+    if !changed && nav_scheme::first_card_off() {
+        return None;
+    }
     let card_id = id.with("v3d_nav_card");
     let over = ddc_ui::z::on_view_rect(ctx, card_id)
         .is_some_and(|r| ctx.pointer_hover_pos().is_some_and(|p| r.contains(p)));
