@@ -158,3 +158,28 @@ type \"A\"\n";
     mats.sort();
     assert_eq!(mats, ["Concrete", "Steel"]);
 }
+
+#[test]
+fn a_plan_cut_leaves_the_voids_open() {
+    // a flange plate: a bore and four bolt holes through 2 m, cut at 1.2 m
+    let fam = "family Flange\ncategory generic\nhost none\n\
+extrude Plate circle(0, 0, 150mm) z(0, 2m)\n\
+extrude Bore circle(0, 0, 60mm) z(-1mm, 2001mm) void cuts(Plate)\n\
+extrude Bolt circle(-80mm, -80mm, 9mm) z(-1mm, 2001mm) void cuts(Plate) array(2, 160mm, 0, 0) array(2, 0, 160mm, 0)\n\
+type \"A\"\n";
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let f = m.load_family_def(fam, false).unwrap().family;
+    let t = m.comp_type_id(f, "A").unwrap().unwrap();
+    m.add_component(&CompSpec::at(level, t, 0.0, 0.0)).unwrap();
+    let cuts = m.components_cut(level, Lod::Medium, 1.2).unwrap();
+    let [ddc_model::ViewPrim::SectionCut { rings, holes, .. }] = &cuts[..] else { panic!("{cuts:?}") };
+    assert_eq!(holes.len(), 5);
+    let area = |r: &[(f64, f64)]| {
+        let n = r.len();
+        (0..n).map(|i| r[i].0 * r[(i + 1) % n].1 - r[(i + 1) % n].0 * r[i].1).sum::<f64>().abs() / 2.0
+    };
+    let got = area(rings) - holes.iter().map(|h| area(h)).sum::<f64>();
+    let want = std::f64::consts::PI * (0.15 * 0.15 - 0.06 * 0.06 - 4.0 * 0.009 * 0.009);
+    assert!((got - want).abs() / want < 0.005, "{got} vs {want}");
+}
