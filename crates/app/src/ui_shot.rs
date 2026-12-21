@@ -832,6 +832,7 @@ pub fn run(
                 app.plan.fit(&app.ed);
             }
             "turn" => {
+                // num-lint: script value, never typed into the UI
                 let deg: f64 = s.arg.trim().parse().map_err(|_| err("turn DEG"))?;
                 ddc_io::sheets::dset_samples::turn(&mut app.ed.model, deg).map_err(|e| err(&e.to_string()))?;
                 app.ed.reload().map_err(|e| err(&e.to_string()))?;

@@ -356,7 +356,7 @@ pub(super) fn lone_view(
         out: &mut dr.marks,
         vp: Some(0),
     };
-    view_title(&mut pen, below, "00", title, scale);
+    view_title(&mut pen, below, "00", None, title, scale);
     plan_annotations(&mut pen, below, standard, title, marks);
     Ok((dr, rect))
 }
@@ -813,7 +813,7 @@ pub fn add_default_views(m: &mut Model) -> Result<usize, SheetError> {
     };
     let grids = m.grid_axes(None).map_err(me)?;
     let mut specs = sections(m, bb, &grids)?;
-    specs.extend(ddc_model::compass_elevations_around(body, ELEVATION_OFF));
+    specs.extend(Stand::of(m, body)?.elevations());
     m.atomic("default_views", |m| {
         for s in &specs {
             m.add_view_def(s)?;
@@ -898,36 +898,111 @@ fn off_walls(at: (f64, f64), d: (f64, f64), reach: f64, bands: &[(f64, f64, f64)
     (at.0 + n.0 * best.1, at.1 + n.1 * best.1)
 }
 
+/// How the building stands: its angle to the sheet, radians within an eighth of a turn, and its
+/// box in its own directions. An upright building has angle zero and the box it is given.
+struct Stand {
+    turn: f64,
+    own: [f64; 4],
+}
+
+impl Stand {
+    /// By the direction most of the wall length runs in; walls that stand upright win over a
+    /// wing not clearly longer than they are.
+    fn of(m: &Model, bb: [f64; 4]) -> Result<Stand, SheetError> {
+        let e = |e: rusqlite::Error| SheetError(e.to_string());
+        let mut st = m.sql().prepare("SELECT ax, ay, bx, by FROM wall WHERE bulge IS NULL OR bulge = 0 ORDER BY id").map_err(e)?;
+        let walls: Vec<[f64; 4]> =
+            st.query_map([], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?])).map_err(e)?.collect::<Result<_, _>>().map_err(e)?;
+        /// Walls this far apart in direction still run together, radians.
+        const NEAR: f64 = 0.0175;
+        const QUARTER: f64 = std::f64::consts::FRAC_PI_2;
+        // the angle to the nearest sheet direction, within an eighth of a turn, and the length
+        let runs: Vec<(f64, f64)> = walls
+            .iter()
+            .map(|w| {
+                let a = (w[3] - w[1]).atan2(w[2] - w[0]);
+                (a - (a / QUARTER).round() * QUARTER, (w[2] - w[0]).hypot(w[3] - w[1]))
+            })
+            .collect();
+        let apart = |a: f64, b: f64| {
+            let d = a - b;
+            d - (d / QUARTER).round() * QUARTER
+        };
+        let share = |a: f64| -> f64 { runs.iter().filter(|r| apart(r.0, a).abs() < NEAR).map(|r| r.1).sum() };
+        let upright = Stand { turn: 0.0, own: bb };
+        // equal shares: the first wall drawn
+        let Some(best) = runs.iter().rev().max_by(|a, b| share(a.0).total_cmp(&share(b.0))).map(|r| r.0) else {
+            return Ok(upright);
+        };
+        if best.abs() < NEAR || share(best) <= 1.5 * share(0.0) {
+            return Ok(upright);
+        }
+        let s = Stand { turn: best, own: bb };
+        let box_of = |p: &dyn Fn((f64, f64)) -> (f64, f64)| {
+            walls.iter().flat_map(|w| [(w[0], w[1]), (w[2], w[3])]).map(p).fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, p| {
+                [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]
+            })
+        };
+        // what stands out past the wall lines: half the walls, eaves, balconies
+        let ends = box_of(&|p| p);
+        let over = [ends[0] - bb[0], ends[1] - bb[1], bb[2] - ends[2], bb[3] - ends[3]].into_iter().fold(0.0, f64::max);
+        let b = box_of(&|p| s.inward(p));
+        Ok(Stand { own: [b[0] - over, b[1] - over, b[2] + over, b[3] + over], ..s })
+    }
+
+    fn outward(&self, p: (f64, f64)) -> (f64, f64) {
+        let (s, c) = self.turn.sin_cos();
+        (p.0 * c - p.1 * s, p.0 * s + p.1 * c)
+    }
+
+    fn inward(&self, p: (f64, f64)) -> (f64, f64) {
+        Stand { turn: -self.turn, own: self.own }.outward(p)
+    }
+
+    fn placed(&self, mut s: SectionSpec) -> SectionSpec {
+        (s.a, s.b) = (self.outward(s.a), self.outward(s.b));
+        s
+    }
+
+    /// The four elevations, square to the sides of the building.
+    fn elevations(&self) -> Vec<SectionSpec> {
+        ddc_model::compass_elevations_around(self.own, ELEVATION_OFF).into_iter().map(|s| self.placed(s)).collect()
+    }
+}
+
 /// Section 1-1 along the first flight of the lowest stair, 2-2 across it through the middle of
-/// the widest bay; with no stair, 1-1 across the short side and 2-2 along the long one.
+/// the widest bay; with no stair, 1-1 across the short side and 2-2 along the long one. The
+/// lines run along the sides of the building, whichever way it stands.
 fn sections(m: &Model, bb: [f64; 4], grids: &[GridAxis]) -> Result<Vec<SectionSpec>, SheetError> {
+    let st = Stand::of(m, bb)?;
+    let bb = st.own;
+    let own: Vec<GridAxis> = grids.iter().map(|g| GridAxis { a: st.inward(g.a), b: st.inward(g.b), ..g.clone() }).collect();
     let mut stair = None;
     for (lv, ..) in m.level_list().map_err(me)? {
         if let Some(id) = m.stairs(lv).map_err(me)?.first() {
             let s = m.stair(*id).map_err(me)?;
-            stair = Some((s.origin, snap((s.angle.cos(), s.angle.sin())), s.width));
+            stair = Some((s.origin, snap(st.inward((s.angle.cos(), s.angle.sin()))), s.width));
             break;
         }
     }
-    let mid_x = bay_middle(grids, true, bb[0], bb[2]);
-    let mid_y = bay_middle(grids, false, bb[1], bb[3]);
-    let (ways_y, ways_x) = (wall_bands(m, (0.0, 1.0))?, wall_bands(m, (1.0, 0.0))?);
-    let along_y = |name: &str| section_through(name, off_walls((mid_x, mid_y), (0.0, 1.0), BAY_REACH, &ways_y), (0.0, 1.0), bb);
-    let along_x = |name: &str| section_through(name, off_walls((mid_x, mid_y), (1.0, 0.0), BAY_REACH, &ways_x), (1.0, 0.0), bb);
+    let mid = (bay_middle(&own, true, bb[0], bb[2]), bay_middle(&own, false, bb[1], bb[3]));
+    // `at` in the model, `d` along the building
+    let line = |name: &str, at: (f64, f64), d: (f64, f64), reach: f64| -> Result<SectionSpec, SheetError> {
+        let out = st.outward(d);
+        let at = off_walls(at, out, reach, &wall_bands(m, out)?);
+        Ok(st.placed(section_through(name, st.inward(at), d, bb)))
+    };
+    let along_y = |name: &str| line(name, st.outward(mid), (0.0, 1.0), BAY_REACH);
+    let along_x = |name: &str| line(name, st.outward(mid), (1.0, 0.0), BAY_REACH);
     Ok(match stair {
         Some((at, d, width)) => {
             // within the flight, so the section still cuts its steps
-            let at = off_walls(at, d, (width / 2.0 - 0.15).max(0.0), &wall_bands(m, d)?);
-            let first = section_through("1-1", at, d, bb);
-            let second = if d.0.abs() >= d.1.abs() {
-                along_y("2-2")
-            } else {
-                along_x("2-2")
-            };
+            let first = line("1-1", at, d, (width / 2.0 - 0.15).max(0.0))?;
+            let second = if d.0.abs() >= d.1.abs() { along_y("2-2")? } else { along_x("2-2")? };
             vec![first, second]
         }
-        None if bb[2] - bb[0] >= bb[3] - bb[1] => vec![along_y("1-1"), along_x("2-2")],
-        None => vec![along_x("1-1"), along_y("2-2")],
+        None if bb[2] - bb[0] >= bb[3] - bb[1] => vec![along_y("1-1")?, along_x("2-2")?],
+        None => vec![along_x("1-1")?, along_y("2-2")?],
     })
 }
 
@@ -1164,7 +1239,7 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         vec![]
     };
     let elevs = if opt.elevations && scope.architecture() {
-        ddc_model::compass_elevations_around(body, ELEVATION_OFF)
+        Stand::of(m, body)?.elevations()
     } else {
         vec![]
     };
@@ -1443,6 +1518,8 @@ fn plan_items(
     for group in typical_floors(plans, &rooms) {
         let (lv, name, _, d) = &plans[group[0]];
         let mut draw = d.clone();
+        // as the sheet will show it, so the paper is not chosen for chains it leaves out
+        super::dset_draft::one_side(&mut draw, None);
         let mut note = None;
         let title = match group[..] {
             [_] => text("dset.title.plan").replace("{level}", name),

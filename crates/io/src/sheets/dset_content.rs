@@ -524,6 +524,31 @@ fn terrain(m: &Model, level: i64, sep: &str) -> Result<Vec<ViewPrim>, SheetError
     Ok(out)
 }
 
+/// The parts of a segment outside every ring.
+fn outside(a: P, b: P, rings: &[Vec<P>]) -> Vec<(P, P)> {
+    let d = (b.0 - a.0, b.1 - a.1);
+    let at = |t: f64| (a.0 + d.0 * t, a.1 + d.1 * t);
+    let mut cuts = vec![0.0, 1.0];
+    for r in rings {
+        for i in 0..r.len() {
+            let (p, q) = (r[i], r[(i + 1) % r.len()]);
+            let e = (q.0 - p.0, q.1 - p.1);
+            let den = d.0 * e.1 - d.1 * e.0;
+            if den.abs() < 1e-12 {
+                continue;
+            }
+            let w = (p.0 - a.0, p.1 - a.1);
+            let (t, s) = ((w.0 * e.1 - w.1 * e.0) / den, (w.0 * d.1 - w.1 * d.0) / den);
+            if t > 0.0 && t < 1.0 && (0.0..=1.0).contains(&s) {
+                cuts.push(t);
+            }
+        }
+    }
+    cuts.sort_by(f64::total_cmp);
+    let open = |w: &&[f64]| w[1] - w[0] > 1e-9 && !rings.iter().any(|r| in_ring(at((w[0] + w[1]) / 2.0), r));
+    cuts.windows(2).filter(open).map(|w| (at(w[0]), at(w[1]))).collect()
+}
+
 /// The point `s` metres along a line.
 fn along(pts: &[P], mut s: f64) -> P {
     for w in pts.windows(2) {
@@ -653,7 +678,10 @@ pub(super) fn show(
     let mut dr = Draft::new(level, scale);
     match content {
         Content::Detail => {}
-        Content::Floor => d.prims.retain(|p| !matches!(p, ViewPrim::Edge { table: "mep_run", .. })),
+        Content::Floor => {
+            d.prims.retain(|p| !matches!(p, ViewPrim::Edge { table: "mep_run", .. }));
+            dset_draft::one_side(d, None);
+        }
         Content::Enlarged => {
             d.prims.retain(|p| {
                 !matches!(p, ViewPrim::Dim { chain, .. } if *chain < INNER_CHAIN)
@@ -684,8 +712,29 @@ pub(super) fn show(
                 let ring = m.topo_built_shared(id).ok().and_then(|b| b.tin.outer_ring());
                 plot.extend(ring.map(|r| r.iter().map(|p| (p.x, p.y)).collect::<Vec<P>>()));
             }
-            d.prims.extend(terrain(m, level, &text("dset.area.decimal"))?);
-            dset_draft::building(m, level, &rings, &plot, &mut dr, text)?;
+            // the ground goes under the building: its lines stop at the walls
+            for p in terrain(m, level, &text("dset.area.decimal"))? {
+                match p {
+                    ViewPrim::Edge { table, element, class, a, b } => {
+                        for (a, b) in outside(a, b, &rings) {
+                            d.prims.push(ViewPrim::Edge { table, element, class, a, b });
+                        }
+                    }
+                    p => d.prims.push(p),
+                }
+            }
+            let door = dset_draft::building(m, level, &rings, &plot, &mut dr, text)?;
+            // the word at the entrance has its side of the building to itself
+            let busy = door.map(|n| match (n.0.abs() > n.1.abs(), n.0 > 0.0, n.1 > 0.0) {
+                (true, true, _) => Side::East,
+                (true, false, _) => Side::West,
+                (false, _, true) => Side::North,
+                (false, _, false) => Side::South,
+            });
+            dset_draft::one_side(d, busy);
+            if let [ring] = &rings[..] {
+                dset_draft::turned_size(d, ring, &mut dr);
+            }
         }
         Content::Roof => {
             let mut all = vec![];
@@ -701,6 +750,7 @@ pub(super) fn show(
                 })
                 .collect();
             d.prims.retain(|p| matches!(p, ViewPrim::Grid { .. }) || outer(p));
+            dset_draft::one_side(d, None);
             dset_draft::roofs(m, level, &shown, &mut dr, text)?;
         }
         Content::Ceiling => {
@@ -710,6 +760,7 @@ pub(super) fn show(
                     || outer(p)
             });
             dset_draft::axes_only(d);
+            dset_draft::one_side(d, None);
             ceiling_plan(m, level, d, text)?;
         }
         Content::Structure => {
@@ -719,11 +770,13 @@ pub(super) fn show(
                     || matches!(p, ViewPrim::Edge { table: "stair", .. })
                     || (matches!(p, ViewPrim::SectionCut { .. }) && !is_body(p))
             });
+            dset_draft::one_side(d, None);
             d.prims.extend(bodies(m, level, cut, &is_frame)?);
             d.prims.extend(member_labels(m, level)?);
         }
         Content::Foundation => {
             d.prims.retain(|p| outer(p) || matches!(p, ViewPrim::Grid { .. }));
+            dset_draft::one_side(d, None);
             for r in m.wall_shapes(level).map_err(me)? {
                 for i in 0..r.len() {
                     let (a, b) = (r[i], r[(i + 1) % r.len()]);

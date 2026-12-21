@@ -13,7 +13,7 @@ use ddc_model::{
 
 use super::dset_blocks::{OPENING_TYPES, TOTAL};
 use super::dset_content::Content;
-use super::output::{builtin_table, section_marks, stamp_from_project};
+use super::output::{builtin_table, listed_sheets, section_marks, stamp_from_project};
 use super::stamp_tpl::{is_profile, sheet_template, CellSource, OwnStamp, StampTemplate, STAMP_TEMPLATE_FIELD};
 use super::table::{draw_split, Layout, Room, Table};
 use super::{
@@ -50,6 +50,8 @@ pub struct SheetRefs {
     pub placements: Vec<ViewPlacement>,
     /// Parts of plans and sections drawn larger on another sheet of the set.
     pub callouts: Vec<super::Callout>,
+    /// The sheet a view placed on a set comes from, by viewport.
+    pub origins: BTreeMap<i64, (i64, String)>,
 }
 
 impl SheetRefs {
@@ -58,6 +60,7 @@ impl SheetRefs {
             defs: m.view_defs().map_err(me)?,
             placements: m.view_placements().map_err(me)?,
             callouts: super::dset_callout::callouts(m)?,
+            origins: super::links::origins(m)?,
         })
     }
 }
@@ -351,6 +354,11 @@ fn auto_fields(
     } else {
         put("sheet", format!("{pos}/{total}"));
         put("identification", s.number.clone());
+        put("format", s.paper.clone());
+        if s.fields.contains_key(ddc_model::DSET_FIELD) {
+            const DRAWING: &str = "names.title.document_type";
+            put("document_type", Some((ctx.text)(DRAWING)).filter(|t| t != DRAWING).unwrap_or_default());
+        }
         put(
             "issue_date",
             last.map(|r| r.date.clone()).unwrap_or_default(),
@@ -542,6 +550,7 @@ const TITLE_H: f64 = 3.5;
 const SCALE_H: f64 = 2.5;
 const BUBBLE_R: f64 = 4.0;
 const TITLE_DROP: f64 = 3.0;
+const SHEET_REF_H: f64 = 1.8;
 const TITLE_LIFT: f64 = 1.2;
 
 /// Title line of a view under `rect`: where the title text starts, and the line's height.
@@ -550,7 +559,7 @@ fn title_line(rect: [f64; 4]) -> (f64, f64) {
 }
 
 /// View caption under the viewport: number in a circle, name on a shelf line, scale under the shelf.
-pub(super) fn view_title(pen: &mut Pen, rect: [f64; 4], detail: &str, title: &str, scale: f64) {
+pub(super) fn view_title(pen: &mut Pen, rect: [f64; 4], detail: &str, from: Option<&str>, title: &str, scale: f64) {
     if title.is_empty() {
         return;
     }
@@ -558,18 +567,21 @@ pub(super) fn view_title(pen: &mut Pen, rect: [f64; 4], detail: &str, title: &st
     let (x, cy) = title_line(rect);
     let c = [rect[0] + r, cy];
     pen.line(arc_pts(c, r, 0.0, 360.0), true, 0.35, TITLES);
-    let dh = if text_w(detail, 3.0) > 1.6 * r {
-        3.0 * 1.6 * r / text_w(detail, 3.0)
-    } else {
-        3.0
+    // with the sheet the view comes from: its number above a line, that sheet below it, as in
+    // the mark on that sheet
+    let from = from.filter(|f| !f.trim().is_empty());
+    let mut put = |t: &str, h: f64, w: f64, y: f64| {
+        let h = if text_w(t, h) > w { h * w / text_w(t, h) } else { h };
+        pen.text([c[0] - text_w(t, h) / 2.0, y - h / 2.0], h, 0.0, t, TITLES);
     };
-    pen.text(
-        [c[0] - text_w(detail, dh) / 2.0, c[1] - dh / 2.0],
-        dh,
-        0.0,
-        detail,
-        TITLES,
-    );
+    match from {
+        Some(f) => {
+            put(detail, 2.5, 1.6 * r, cy + r * 0.45);
+            put(f, SHEET_REF_H, 1.7 * r, cy - r * 0.42);
+            pen.line(vec![[c[0] - r, cy], [c[0] + r, cy]], false, 0.25, TITLES);
+        }
+        None => put(detail, 3.0, 1.6 * r, cy),
+    }
     let sc = format!("1:{scale}");
     let len = text_w(title, th).max(text_w(&sc, sh)) + 4.0;
     pen.text([x, cy + TITLE_LIFT], th, 0.0, title, TITLES);
@@ -681,7 +693,7 @@ fn plan_marks(s: &SheetDef, level: i64, levels: &[(i64, String, f64)]) -> Vec<f6
 }
 
 /// The levels of the typical floor sheet `s` when its plan of `level` is one of them.
-fn typical_of(s: &SheetDef, level: i64) -> Option<Vec<i64>> {
+pub(super) fn typical_of(s: &SheetDef, level: i64) -> Option<Vec<i64>> {
     let t: Vec<i64> = s
         .fields
         .get(ddc_model::DSET_LEVELS)
@@ -874,6 +886,10 @@ pub(super) fn move_viewport(dr: &mut SheetDrawing, k: usize, d: [f64; 2]) {
     if let Some(t) = dr.transforms.get_mut(k) {
         mv(&mut t.0);
     }
+    for l in dr.links.iter_mut().filter(|l| l.view == Some(k)) {
+        l.rect[0] += d[0];
+        l.rect[1] += d[1];
+    }
 }
 
 /// The whole model sheet `id`: viewports, captions, revisions, schedules, title-block auto fields.
@@ -926,6 +942,8 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         super::dset_area::localize_finish(&mut d, ctx.text);
         if let Some(c) = &content {
             super::dset_content::show(m, c, &v.view, v.crop, v.scale, &mut d, ctx.text)?;
+        } else if s.fields.get(ddc_model::DSET_FIELD).is_some_and(|k| k.starts_with("plan:")) {
+            super::dset_draft::one_side(&mut d, None);
         }
         d.bbox = v.crop.unwrap_or_else(|| extent_with_pens(&d, v.scale, &s.standard, pens.as_ref()));
         views.push(d);
@@ -1037,7 +1055,22 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             .iter()
             .find(|x| x.0 == *vid)
             .map_or("", |x| x.1.as_str());
-        view_title(&mut pen, below, detail, &v.title, v.scale);
+        let origin = refs.origins.get(vid);
+        view_title(&mut pen, below, detail, origin.map(|o| o.1.as_str()), &v.title, v.scale);
+        if let Some((sheet, _)) = origin.filter(|_| !v.title.is_empty()) {
+            let (x, cy) = title_line(below);
+            let r = BUBBLE_R;
+            dr.links.push(super::SheetLink {
+                view: Some(k),
+                rect: [x - 2.0 - 2.0 * r, cy - r, 2.0 * r, 2.0 * r],
+                sheet: *sheet,
+                viewport: None,
+            });
+        }
+        let mut pen = Pen {
+            out: &mut dr.marks,
+            vp: Some(k),
+        };
         if let ViewRef::Plan { level, .. } = v.view {
             let pm = PlanMarks {
                 levels: plan_marks(&s, level, &levels),
@@ -1182,6 +1215,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             false => None,
         };
         let (room, max_h) = own.unwrap_or((room, sp.max_h));
+        let from = dr.marks.len();
         let mut pen = Pen {
             out: &mut dr.marks,
             vp: None,
@@ -1197,6 +1231,10 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             &room,
             ctx.text,
         );
+        if let Some(list) = listed_sheets(m, key)? {
+            let list: Vec<(i64, String)> = list.into_iter().map(|s| (s.0, s.1.number)).collect();
+            super::links::list_rows(&mut dr, from, &list);
+        }
         if drawn.hidden > 0 {
             warnings.push(fill(ctx, "warn_hidden", &t.title, drawn.hidden));
         }
@@ -1307,6 +1345,9 @@ impl SheetDrawing {
             tf(&mut t.0);
             t.2 /= f;
         }
+        for l in &mut self.links {
+            l.rect = [l.rect[0] * f + dx, l.rect[1] * f + dy, l.rect[2] * f, l.rect[3] * f];
+        }
         if let Some(lg) = &mut self.logo {
             let mut o = [lg.rect[0], lg.rect[1]];
             tf(&mut o);
@@ -1345,15 +1386,17 @@ pub fn export_sheets_pdf(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<Vec<u8>, S
     let title = pi.name.clone();
     book.set_info(if title.trim().is_empty() { "Sheets" } else { title.trim() }, pdf::PRODUCER);
     book.set_credit(&pi.author, &pi.issue_date);
+    let mut index = super::SetIndex::of(m, ids)?;
     for (k, id) in ids.iter().enumerate() {
         let c = Ctx {
             index: Some((k + 1, ids.len())),
             refs: Some(&refs),
             ..*ctx
         };
-        let page = print_page(m, *id, &c)?;
-        book.add_page(&page).map_err(bad)?;
+        let (page, links) = printed(m, *id, &c)?;
+        index.add_page(&mut book, *id, &page, &links).map_err(bad)?;
     }
+    index.finish(&mut book);
     book.finish().map_err(bad)
 }
 
@@ -1363,6 +1406,11 @@ pub const MARKUP_LAYER: &str = "Markups";
 /// Sheet `id` as a PDF page, fitted to the paper of `ctx`, with its open markups on their own
 /// layer (resolved and closed ones are left out).
 pub fn print_page(m: &Model, id: i64, ctx: &Ctx) -> Result<pdf::Sheet, SheetError> {
+    Ok(printed(m, id, ctx)?.0)
+}
+
+/// [`print_page`] and the references of the sheet.
+fn printed(m: &Model, id: i64, ctx: &Ctx) -> Result<(pdf::Sheet, Vec<super::SheetLink>), SheetError> {
     let mut d = compose_sheet(m, id, ctx)?.drawing;
     let (w0, h0) = (d.width, d.height);
     if let Some((p, landscape)) = ctx.paper {
@@ -1371,7 +1419,7 @@ pub fn print_page(m: &Model, id: i64, ctx: &Ctx) -> Result<pdf::Sheet, SheetErro
     }
     let mut page = d.to_pdf_sheet();
     markup_overlay(m, id, (w0, h0), (page.width_mm, page.height_mm))?.add_to(&mut page);
-    Ok(page)
+    Ok((page, d.links))
 }
 
 /// Open markups of a sheet, ready for a page: drawn by a worker that has no model.
@@ -1755,6 +1803,7 @@ mod tests {
             ],
             transforms: vec![([50.0, 50.0], [0.0, 0.0], 0.1)],
             logo: None,
+            links: vec![],
         };
         d.clip(0, [20.0, 20.0, 60.0, 60.0]);
         assert_eq!(d.marks.len(), 3);

@@ -379,8 +379,14 @@ pub fn write_from(
             Format::Svg => svg_sheets(m, out, &tmp, force),
             Format::Pdf => {
                 let (sheets, warns) = compose_sheets(m)?;
-                let pages: Vec<_> = sheets.iter().map(|(_, s)| s.to_pdf_sheet()).collect();
-                let bytes = ddc_io::pdf::export_pdf(&pages).map_err(|e| e.to_string())?;
+                let ids: Vec<i64> = sheets.iter().map(|s| s.0).collect();
+                let mut index = ddc_io::sheets::SetIndex::of(m, &ids).map_err(|e| e.to_string())?;
+                let mut book = ddc_io::pdf::PdfBook::new(vec![]).map_err(|e| e.to_string())?;
+                for (id, _, s) in &sheets {
+                    index.add_page(&mut book, *id, &s.to_pdf_sheet(), &s.links).map_err(|e| e.to_string())?;
+                }
+                index.finish(&mut book);
+                let bytes = book.finish().map_err(|e| e.to_string())?;
                 std::fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
                 Ok(warns)
             }
@@ -544,7 +550,7 @@ fn export_sheet_list(m: &Model) -> Result<Vec<(i64, ddc_model::SheetDef)>, Strin
 
 const NO_SHEET: &str = "the model has no sheet to write: svg, pdf and dwg export sheets, not views. Pass --auto-sheets (one plan per level) or --view plan:<level>, or add a sheet in the editor, save, and run again";
 
-type Composed = (Vec<(ddc_model::SheetDef, ddc_io::sheets::SheetDrawing)>, Vec<String>);
+type Composed = (Vec<(i64, ddc_model::SheetDef, ddc_io::sheets::SheetDrawing)>, Vec<String>);
 
 /// Every sheet composed to a print sheet, with the compose warnings.
 fn compose_sheets(m: &Model) -> Result<Composed, String> {
@@ -559,6 +565,7 @@ fn compose_sheets(m: &Model) -> Result<Composed, String> {
     let catalog: Vec<serde_json::Value> = [
         include_str!("../../ui/data/i18n/en/sheets_issue.json"),
         include_str!("../../ui/data/i18n/en/dset.json"),
+        include_str!("../../ui/data/i18n/en/names.json"),
     ]
     .iter()
     .filter_map(|t| serde_json::from_str(t).ok())
@@ -583,7 +590,7 @@ fn compose_sheets(m: &Model) -> Result<Composed, String> {
         };
         let c = ddc_io::sheets::print_composed(m, *id, &ctx).map_err(|e| format!("{}: {e}", def.number))?;
         warns.extend(c.warnings.iter().map(|w| format!("{}: {w}", def.number)));
-        out.push((def.clone(), c.drawing));
+        out.push((*id, def.clone(), c.drawing));
     }
     Ok((out, warns))
 }
@@ -597,10 +604,10 @@ fn svg_sheets(m: &Model, out: &Path, first: &Path, force: bool) -> Result<Vec<St
     let beside = |number: &str, name: &str| {
         out.with_file_name(file_name("{stem}-{number}", number, name, "svg").replace("{stem}", &stem))
     };
-    let others: Vec<PathBuf> = sheets.iter().skip(1).map(|(d, _)| beside(&d.number, &d.name)).collect();
+    let others: Vec<PathBuf> = sheets.iter().skip(1).map(|(_, d, _)| beside(&d.number, &d.name)).collect();
     let others: Vec<&Path> = others.iter().map(|p| p.as_path()).collect();
     check_new(out, &others, force)?;
-    for (i, (def, sheet)) in sheets.iter().enumerate() {
+    for (i, (_, def, sheet)) in sheets.iter().enumerate() {
         let o = ddc_io::svg::Options {
             title: format!("{} {}", def.number, def.name).trim().to_string(),
             ..Default::default()

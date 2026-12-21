@@ -6,16 +6,16 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ddc_model::{AnnoShape, LayerSpec, Model, PlanView, RegionFill, Revision, SheetDef, TagCat, ViewPrim, ViewRef, ViewportDef, DSET_CONTENT, DSET_FIELD, DSET_SCOPE};
+use ddc_model::{AnnoShape, LayerSpec, Model, PlanView, RegionFill, Revision, SheetDef, Side, ViewKind, TagCat, ViewPrim, ViewRef, ViewportDef, DSET_CONTENT, DSET_FIELD, DSET_SCOPE};
 
 use super::arrange::{area_of, arrange, fits, table_on, table_size, view_foot};
 use super::dset::{pack_views, plan_drawing_set, DsetOptions, Foot, Planned, Region, Stage};
 use super::dset_audit::{audit_set, AuditReport, FINDINGS};
 use super::dset_blocks::{block, cells, opening_types, BUILDUPS, MEMBERS, NOTES, OPENING_TYPES, QUANTITIES};
 use super::dset_check::check_set;
-use super::dset_samples::{sample_into, Sample};
+use super::dset_samples::{sample_into, turn, Sample};
 use super::dset_tests::{catalog, ctx_for, layer_texts, pfx};
-use super::set::{compose_sheet, Ctx};
+use super::set::{compose_sheet, export_sheets_pdf, Ctx};
 use super::table::Table;
 use super::{left_out, member_types, scope_of, Mark, TAGS};
 
@@ -990,4 +990,206 @@ fn wet_rooms_past_the_limit_are_named() {
     // the storeys of a typical floor are all in it
     let (m, _, _) = sample(Sample::Block, Stage::Construction);
     assert_eq!(super::set_levels(&m).unwrap(), super::dset::tag_levels(&m).unwrap());
+}
+
+/// The office turned by `deg`, with its construction set.
+fn turned(deg: f64) -> (Model, Vec<i64>) {
+    let mut m = Model::open(":memory:").unwrap();
+    sample_into(&mut m, Sample::Office).unwrap();
+    turn(&mut m, deg).unwrap();
+    let ids = make(&mut m, &opt(Stage::Construction)).1;
+    (m, ids)
+}
+
+/// Whatever names another sheet leads to it, and every sheet is reached from the sheet list.
+#[test]
+fn every_reference_of_a_set_leads_to_a_sheet_of_it() {
+    for s in Sample::ALL {
+        let (m, _, ids) = sample(s, Stage::Construction);
+        let index = super::SetIndex::of(&m, &ids).unwrap();
+        let mut reached = BTreeSet::new();
+        for id in &ids {
+            let d = with_ctx(&m, |ctx| compose_sheet(&m, *id, ctx)).unwrap().drawing;
+            for l in &d.links {
+                assert!(ids.contains(&l.sheet) && index.target(l).is_some(), "{s:?}: {l:?}");
+                let [x, y, w, h] = l.rect;
+                assert!(x >= 0.0 && y >= 0.0 && x + w <= d.width && y + h <= d.height, "{s:?}: {l:?} leaves the sheet");
+                if *id == ids[0] {
+                    reached.insert(l.sheet);
+                }
+            }
+        }
+        assert_eq!(reached.len(), ids.len(), "{s:?}: the list leads to every sheet");
+    }
+}
+
+/// A view says which sheet it is taken from: the number in its title is that of a sheet which
+/// has the mark leading back to it.
+#[test]
+fn a_view_and_its_mark_name_each_other() {
+    let (m, _, ids) = sample(Sample::Office, Stage::Construction);
+    let links: BTreeMap<i64, Vec<super::SheetLink>> =
+        ids.iter().map(|id| (*id, with_ctx(&m, |ctx| compose_sheet(&m, *id, ctx)).unwrap().drawing.links)).collect();
+    for key in ["sections", "elevations", "enlarged", "details"] {
+        let on = sheet_of(&m, key);
+        let back: Vec<i64> = links[&on].iter().filter(|l| l.viewport.is_none()).map(|l| l.sheet).collect();
+        assert_eq!(back.len(), m.viewports(on).unwrap().len(), "{key}: one way back per view");
+        for b in back {
+            assert!(links[&b].iter().any(|l| l.sheet == on && l.viewport.is_some()), "{key}: no mark on sheet {b}");
+            assert!(all_texts(&m, on).contains(&m.sheet(b).unwrap().number), "{key}: the sheet is named");
+        }
+    }
+}
+
+#[test]
+fn the_pdf_of_a_set_has_bookmarks_links_and_page_names() {
+    let (m, _, ids) = sample(Sample::House, Stage::Construction);
+    let bytes = with_ctx(&m, |ctx| export_sheets_pdf(&m, &ids, ctx)).unwrap();
+    let t = String::from_utf8_lossy(&bytes);
+    let dests: Vec<&str> = t.split("/Dests << ").nth(1).expect("places").split(" >>").next().unwrap().split("] ").collect();
+    assert!(dests.len() >= ids.len());
+    let links: Vec<&str> = t.split("/Subtype /Link").skip(1).map(|l| l.split("/Dest /").nth(1).unwrap().split_whitespace().next().unwrap()).collect();
+    assert!(links.len() > ids.len(), "{} links", links.len());
+    for l in links {
+        assert!(dests.iter().any(|d| d.starts_with(&format!("/{l} ["))), "{l} leads nowhere");
+    }
+    let number: String = m.sheet(ids[1]).unwrap().number.encode_utf16().map(|u| format!("{u:04X}")).collect();
+    let names = t.split("/PageLabels").nth(1).expect("page names");
+    assert!(names.contains(&format!("1 << /P <FEFF{number}>")), "the second page is called by its sheet number");
+}
+
+/// A size stands once: no chain is repeated on the opposite side, the pieces of a chain add up to
+/// its overall size, and the overall size is still there for both directions.
+#[test]
+fn a_plan_gives_every_chain_once_and_its_pieces_add_up() {
+    for s in Sample::ALL {
+        let (m, _, _) = sample(s, Stage::Construction);
+        for (id, key) in m.drawing_set_sheets().unwrap() {
+            let def = m.sheet(id).unwrap();
+            let content = super::Content::of(&def);
+            if !(key.starts_with("plan:") || matches!(content, Some(super::Content::Roof | super::Content::Structure | super::Content::Foundation))) {
+                continue;
+            }
+            let (_, v) = m.viewports(id).unwrap().remove(0);
+            let mut d = super::set::view_drawing(&m, &v).unwrap();
+            let text = |k: &str| k.to_string();
+            match &content {
+                Some(c) => super::dset_content::show(&m, c, &v.view, None, v.scale, &mut d, &text).unwrap(),
+                None => super::dset_draft::one_side(&mut d, None),
+            }
+            let mut chains: BTreeMap<(Side, u8), Vec<(i64, i64)>> = BTreeMap::new();
+            for p in &d.prims {
+                if let ViewPrim::Dim { side, chain, a, b, value } = p {
+                    if *chain < ddc_model::INNER_CHAIN {
+                        let (s, t) = if matches!(side, Side::South | Side::North) { (a.0, b.0) } else { (a.1, b.1) };
+                        assert!(((s - t).abs() - value).abs() < 1e-6, "{key}: the figure is the length");
+                        let mm = |v: f64| (v * 1000.0).round() as i64;
+                        chains.entry((*side, *chain)).or_default().push((mm(s.min(t)), mm(s.max(t))));
+                    }
+                }
+            }
+            for (a, b) in [(Side::South, Side::North), (Side::West, Side::East)] {
+                let of = |s: Side| chains.iter().filter(move |c| c.0 .0 == s);
+                for (_, x) in of(a) {
+                    assert!(!of(b).any(|(_, y)| x == y), "{s:?} {key}: {x:?} on both sides");
+                }
+                let whole = of(a).flat_map(|c| c.1).map(|c| c.1 - c.0).max().unwrap_or(0);
+                assert!(whole > 0, "{s:?} {key}: no overall size on {a:?}");
+                for (at, c) in of(a).chain(of(b)) {
+                    let mut c = c.clone();
+                    c.sort_unstable();
+                    assert!(c.windows(2).all(|w| w[0].1 == w[1].0), "{s:?} {key} {at:?}: {c:?} has a gap");
+                    let sum: i64 = c.iter().map(|c| c.1 - c.0).sum();
+                    assert_eq!(sum, c[c.len() - 1].1 - c[0].0, "{s:?} {key} {at:?}");
+                    assert!(sum <= whole, "{s:?} {key} {at:?}: longer than the building");
+                }
+            }
+        }
+    }
+}
+
+/// Elevations and sections of a building that stands askew run along its own walls.
+#[test]
+fn a_turned_building_is_looked_at_square() {
+    for deg in [30.0, -20.0, 75.0] {
+        let (m, ids) = turned(deg);
+        let upright = sample(Sample::Office, Stage::Construction).0;
+        let size = |m: &Model, k: ViewKind| -> Vec<f64> {
+            let mut v: Vec<f64> = m.view_defs().unwrap().iter().filter(|d| d.1.kind == k).map(|d| (d.1.b.0 - d.1.a.0).hypot(d.1.b.1 - d.1.a.1)).collect();
+            v.sort_by(f64::total_cmp);
+            v
+        };
+        for (_, d) in m.view_defs().unwrap() {
+            let a = (d.b.1 - d.a.1).atan2(d.b.0 - d.a.0).to_degrees() - deg;
+            assert!((a / 90.0 - (a / 90.0).round()).abs() < 1e-6, "{deg}: {} is off by {a}", d.name);
+        }
+        for k in [ViewKind::Elevation, ViewKind::Section] {
+            let (a, b) = (size(&m, k), size(&upright, k));
+            assert_eq!(a.len(), b.len());
+            assert!(a.iter().zip(&b).all(|(a, b)| (a - b).abs() < 1.0), "{deg} {k:?}: {a:?} against {b:?}");
+        }
+        assert!(!ids.is_empty());
+    }
+}
+
+/// Printed text is never smaller than the smallest height the drawing standard allows.
+#[test]
+fn no_text_of_a_set_is_too_small_to_read_on_paper() {
+    for s in Sample::ALL {
+        let (m, _, ids) = sample(s, Stage::Construction);
+        for id in ids {
+            for (_, x) in with_ctx(&m, |ctx| compose_sheet(&m, id, ctx)).unwrap().drawing.marks {
+                if let Mark::Text { h, s: t, .. } = x {
+                    assert!(h >= 1.8 - 1e-6, "{s:?} sheet {id}: \"{t}\" is {h} mm high");
+                }
+            }
+        }
+    }
+}
+
+/// The project has its own cell with the address, the kind of the document stays in its cell, and
+/// only the outline of the title block is as heavy as the frame.
+#[test]
+fn the_title_block_names_the_project_and_is_ruled_lightly() {
+    let mut m = sample(Sample::Office, Stage::Construction).0;
+    let mut i = m.project_info().unwrap();
+    (i.name, i.address, i.checker) = ("North office".into(), "2 Harbour Road".into(), "C. Reed".into());
+    m.set_project_info(&i).unwrap();
+    let id = sheet_of(&m, "plan:");
+    let def = m.sheet(id).unwrap();
+    let cell = |k: &str| super::stamp_cells("iso", &def.paper, true).unwrap().into_iter().find(|c| c.key == k).unwrap().rect;
+    let d = with_ctx(&m, |ctx| compose_sheet(&m, id, ctx)).unwrap().drawing;
+    let inside = |r: [f64; 4], want: &str| {
+        d.marks.iter().any(|(_, x)| matches!(x, Mark::Text { pos, s, .. } if s == want
+            && pos[0] > r[0] && pos[0] < r[0] + r[2] && pos[1] > r[1] && pos[1] < r[1] + r[3]))
+    };
+    assert!(inside(cell("project"), "North office, 2 Harbour Road"));
+    assert!(inside(cell("checker"), "C. Reed"));
+    assert!(inside(cell("format"), &def.paper));
+    assert!(!inside(cell("document_type"), "North office"));
+    let heavy = d.marks.iter().filter(|(_, x)| matches!(x, Mark::Line { layer, weight, .. } if *layer == super::STAMP && *weight > 0.5)).count();
+    assert_eq!(heavy, 1, "the outline alone");
+}
+
+/// Terrain lines stop at the building, and the entrance has no dimension on its side.
+#[test]
+fn the_ground_does_not_run_through_the_building() {
+    let (m, _, _) = sample(Sample::Office, Stage::Construction);
+    let (_, v) = m.viewports(sheet_of(&m, "site")).unwrap().remove(0);
+    let ViewRef::Plan { level, .. } = v.view else { panic!("a plan") };
+    let mut d = super::set::view_drawing(&m, &v).unwrap();
+    super::dset_content::show(&m, &super::Content::Site, &v.view, None, v.scale, &mut d, &|k: &str| k.to_string()).unwrap();
+    let rings = m.storey_outlines(level).unwrap();
+    let mut lines = 0;
+    for p in &d.prims {
+        if let ViewPrim::Edge { table: "toposolid", a, b, .. } = p {
+            lines += 1;
+            let mid = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+            assert!(!rings.iter().any(|r| super::dset_content::in_ring(mid, r)), "{a:?} {b:?}");
+        }
+    }
+    assert!(lines > 4, "the plot and a contour are drawn");
+    let sides: Vec<Side> = d.prims.iter().filter_map(|p| if let ViewPrim::Dim { side, .. } = p { Some(*side) } else { None }).collect();
+    assert_eq!(sides.len(), 2, "each overall size once: {sides:?}");
+    assert!(!sides.contains(&Side::West), "the entrance is on the west: {sides:?}");
 }

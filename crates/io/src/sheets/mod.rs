@@ -61,6 +61,7 @@ mod doc_packs_tests;
 #[cfg(test)]
 mod pens_tests;
 mod set;
+mod links;
 mod stamp_tpl;
 #[cfg(test)]
 mod stamp_tpl_tests;
@@ -83,6 +84,7 @@ pub use dset::{
 };
 pub use dset_audit::{audit_set, audit_tables, AuditReport, Finding, FINDINGS};
 pub use dset_callout::Callout;
+pub use links::{SetIndex, SheetLink};
 pub use dset_blocks::{opening_types, OpeningType, BLOCKS as SET_BLOCKS, OPENING_TYPES, TOTAL as TOTAL_KEY};
 pub use dset_content::{member_types, Content, MemberType};
 pub use dset_country::North;
@@ -478,6 +480,8 @@ pub struct SheetDrawing {
     pub transforms: Vec<([f64; 2], [f64; 2], f64)>,
     /// Logo in the title block, if the sheet has one.
     pub logo: Option<SheetLogo>,
+    /// References to other sheets, for the links of a PDF.
+    pub links: Vec<SheetLink>,
 }
 
 /// Rounds sheet coordinates to 1e-6 mm: output does not depend on noise in the last bits.
@@ -1367,6 +1371,7 @@ pub fn compose_stamped(
         marks,
         transforms,
         logo: logo_place,
+        links: vec![],
     })
 }
 

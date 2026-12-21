@@ -15,6 +15,7 @@ pub struct Callout {
     pub crop: [f64; 4],
     pub detail: String,
     pub sheet: i64,
+    pub viewport: i64,
     pub sheet_number: String,
 }
 
@@ -44,6 +45,7 @@ pub(super) fn callouts(m: &Model) -> Result<Vec<Callout>, SheetError> {
                     crop,
                     detail,
                     sheet: id,
+                    viewport: vid,
                     sheet_number: s.number.clone(),
                 });
             }
@@ -121,6 +123,12 @@ pub(super) fn draw(
             let h = if w > R * 1.6 { h * R * 1.6 / w } else { h };
             pen.text([o[0] - text_w(t, h) / 2.0, o[1] + dy - h / 2.0], h, 0.0, t, TAGS);
         }
+        dr.links.push(super::SheetLink {
+            view: Some(k),
+            rect: [o[0] - R, o[1] - R, 2.0 * R, 2.0 * R],
+            sheet: c.sheet,
+            viewport: Some(c.viewport),
+        });
         taken.push([o[0] - R, o[1] - R, o[0] + R, o[1] + R]);
     }
 }

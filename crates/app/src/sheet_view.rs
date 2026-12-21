@@ -350,7 +350,8 @@ pub fn schedule_table(ed: &Editor, key: &str) -> Option<io::Table> {
 fn schedule_rows(ed: &Editor, key: &str) -> Option<(io::Table, schedule::Table)> {
     let c = Cat::ALL.into_iter().find(|c| schedule_key(*c) == key)?;
     let (u, lang) = (ed.tool.units, doc_lang(&ed.model));
-    let tb = schedule::build_building_in(ed, c, lang);
+    let mut tb = schedule::build_building_in(ed, c, lang);
+    on_paper(&mut tb);
     let t = io::Table {
         title: c.title_in(lang),
         header: tb.cols.iter().map(|k| schedule::header_in(k, u, lang)).collect(),
@@ -368,6 +369,35 @@ fn schedule_rows(ed: &Editor, key: &str) -> Option<(io::Table, schedule::Table)>
         swatches: vec![],
     };
     Some((t, tb))
+}
+
+/// A schedule as it is read on paper: rows numbered from one instead of by the ids the model
+/// keeps, no references that only name such an id, no phase column that says the same on every row.
+fn on_paper(tb: &mut schedule::Table) {
+    for (k, r) in tb.rows.iter_mut().enumerate() {
+        for (v, c) in r.vals.iter_mut().zip(&tb.cols) {
+            if c.key == "id" {
+                *v = schedule::Val::N((k + 1) as f64);
+            }
+        }
+    }
+    let openings = matches!(tb.cat, Cat::Doors | Cat::Windows);
+    let same = |j: usize| tb.rows.windows(2).all(|w| w[0].vals.get(j) == w[1].vals.get(j));
+    let keep: Vec<bool> = tb
+        .cols
+        .iter()
+        .enumerate()
+        .map(|(j, c)| {
+            let phase = c.key == schedule::extra::PH_CREATED || c.key == schedule::extra::PH_DEMOLISHED;
+            !(openings && (c.key == "wall" || c.key == "along") || phase && same(j))
+        })
+        .collect();
+    let mut on = keep.iter();
+    tb.cols.retain(|_| on.next().copied().unwrap_or(true));
+    for r in &mut tb.rows {
+        let mut on = keep.iter();
+        r.vals.retain(|_| on.next().copied().unwrap_or(true));
+    }
 }
 
 /// A cell as a printed schedule shows it: metric lengths to the whole millimetre, as walls and
