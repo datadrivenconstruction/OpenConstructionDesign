@@ -134,7 +134,7 @@ fn sub(s: &Seg, f0: f64, f1: f64) -> Seg {
     let b = if f1 >= 1.0 { s.b } else { seg_at(s, f1) };
     let bulge = match s.arc() {
         None => 0.0,
-        Some((_, _, sw)) => (sw * (f1 - f0) / 4.0).tan_p(),
+        Some((_, _, sw)) => (sw * (f1 - f0) / 4.0).tan(),
     };
     Seg { a, b, bulge }
 }
@@ -296,7 +296,7 @@ fn rmf(p: &Piece, u: V3, s0: f64, s1: f64, steps: usize) -> V3 {
     for k in 0..steps {
         let a = s0 + (s1 - s0) * k as f64 / steps as f64;
         let b = s0 + (s1 - s0) * (k + 1) as f64 / steps as f64;
-        let (x0, x1, t0, t1) = (p.at(a), p.at(b), p.tan_p(a), p.tan_p(b));
+        let (x0, x1, t0, t1) = (p.at(a), p.at(b), p.tan(a), p.tan(b));
         let v1 = x1 - x0;
         let c1 = v1.dot(v1);
         if c1 < 1e-300 {
@@ -308,7 +308,7 @@ fn rmf(p: &Piece, u: V3, s0: f64, s1: f64, steps: usize) -> V3 {
         let c2 = v2_.dot(v2_);
         u = if c2 < 1e-300 { rl } else { rl - v2_ * (2.0 / c2 * v2_.dot(rl)) };
     }
-    let t = p.tan_p(s1);
+    let t = p.tan(s1);
     (u - t * u.dot(t)).normalized()
 }
 
@@ -385,7 +385,7 @@ fn run(path: &Path3) -> Result<Run, String> {
     }
     let np = pieces.len();
     let corner = |a: V3, b: V3| a.cross(b).len() > 1e-6 || a.dot(b) < 0.0;
-    let t_first = pieces[0].tan_p(0.0);
+    let t_first = pieces[0].tan(0.0);
     let mut u = v3(0.0, 0.0, 1.0).cross(t_first);
     if u.len() < 1e-9 {
         u = v3(1.0, 0.0, 0.0);
@@ -395,7 +395,7 @@ fn run(path: &Path3) -> Result<Run, String> {
     let mut u1 = Vec::with_capacity(np);
     for i in 0..np {
         if i > 0 {
-            let (tin, tout) = (pieces[i - 1].tan_p(1.0), pieces[i].tan_p(0.0));
+            let (tin, tout) = (pieces[i - 1].tan(1.0), pieces[i].tan(0.0));
             if corner(tin, tout) && (pieces[i - 1].curved() || pieces[i].curved()) {
                 return Err(format!("path vertex {i}: a corner next to an arc"));
             }
@@ -416,7 +416,7 @@ fn run(path: &Path3) -> Result<Run, String> {
     }
     let joint = |i: usize, k: usize, l: f64| {
         // vertex between piece i (incoming) and piece k (outgoing)
-        let (tin, tout) = (pieces[i].tan_p(1.0), pieces[k].tan_p(0.0));
+        let (tin, tout) = (pieces[i].tan(1.0), pieces[k].tan(0.0));
         Station {
             p: pts[k],
             t: tin,
@@ -427,7 +427,7 @@ fn run(path: &Path3) -> Result<Run, String> {
     };
     let mut st = vec![];
     if closed {
-        let (tin, tout) = (pieces[np - 1].tan_p(1.0), t_first);
+        let (tin, tout) = (pieces[np - 1].tan(1.0), t_first);
         if corner(tin, tout) && (pieces[np - 1].curved() || pieces[0].curved()) {
             return Err("path start: a corner next to an arc".into());
         }
@@ -449,7 +449,7 @@ fn run(path: &Path3) -> Result<Run, String> {
         st.push(joint(i - 1, i, lam[i].0));
     }
     if !closed {
-        let t = pieces[np - 1].tan_p(1.0);
+        let t = pieces[np - 1].tan(1.0);
         st.push(Station {
             p: pts[np - 1 + 1],
             t,
@@ -615,7 +615,7 @@ fn fit(piece: &Piece, u_start: V3, lam: (f64, f64), profs: &[Prof], tol: f64) ->
             us.push(rmf(piece, prev, (k - 1) as f64 / n as f64, k as f64 / n as f64, RMF_STEPS));
         }
         let place = |tau: f64, u: V3, q: V3| {
-            let t = piece.tan_p(tau);
+            let t = piece.tan(tau);
             piece.at(tau) + u * q.x + t.cross(u) * q.y
         };
         let lam_at = |tau: f64| lam.0 + lam.1 * tau;
@@ -669,7 +669,7 @@ fn fit(piece: &Piece, u_start: V3, lam: (f64, f64), profs: &[Prof], tol: f64) ->
                     for s in 0..=4 {
                         let u = d0 + (d1 - d0) * s as f64 / 4.0;
                         let x = srf.point(u, v);
-                        let g = |tau: f64| (x - piece.at(tau)).dot(piece.tan_p(tau));
+                        let g = |tau: f64| (x - piece.at(tau)).dot(piece.tan(tau));
                         let mut tau = v;
                         for _ in 0..8 {
                             let h = 1e-6;
@@ -682,7 +682,7 @@ fn fit(piece: &Piece, u_start: V3, lam: (f64, f64), profs: &[Prof], tol: f64) ->
                         let k0 = ((tau * n as f64).floor() as usize).min(n - 1);
                         let uu = rmf(piece, us[k0], k0 as f64 / n as f64, tau, 16);
                         let rel = x - piece.at(tau);
-                        let t = piece.tan_p(tau);
+                        let t = piece.tan(tau);
                         let q = v3(rel.dot(uu), rel.dot(t.cross(uu)), 0.0);
                         let off = rel.dot(t).abs();
                         let exact = pr.section(j, lam_at(tau))?;
