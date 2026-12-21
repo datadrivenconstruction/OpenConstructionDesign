@@ -138,7 +138,7 @@ jobs:
             done; done
             for s in $sides; do
               grep -aE "^PROJECT .* (missed|clash kinds|reply [0-9]+ layout_services)" "$RUNNER_TEMP/$s.log" | sed "s/^/$s: /"
-              DDC_LAYOUT_TRACE=1 "$RUNNER_TEMP/$s" "project_path_$p" --nocapture --test-threads 1 2>&1 | grep -aE "^layout |^MEP-(SPLIT|AGAIN)|^  .* level [0-9]+ try" | sed "s/^/$s trace: /" || true
+              DDC_LAYOUT_TRACE=1 "$RUNNER_TEMP/$s" "project_path_$p" --nocapture --test-threads 1 2>&1 | grep -aE "^layout |^MEP-SPLIT|^  .* level [0-9]+ try" | sed "s/^/$s trace: /" || true
               perf record -q -e cpu-clock -F 499 -o "$RUNNER_TEMP/p.data" "$RUNNER_TEMP/$s" "project_path_$p" --test-threads 1 > /dev/null 2>&1 || true
               perf report -i "$RUNNER_TEMP/p.data" --stdio --no-children --sort symbol --percent-limit 0.8 2>/dev/null | grep -E "^ +[0-9]" | cut -c1-140 | sed "s/^/PROF $s $p /"
             done
