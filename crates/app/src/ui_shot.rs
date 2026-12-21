@@ -30,6 +30,7 @@
 //!   frames N          passes before each shot     shot out.png    write the frame
 //!   onboard STEP      the first-start wizard on that step (0-based)
 //!   density compact|normal|comfortable|touch  the interface density (not saved)
+//!   dock browser|props left|right|bottom|float  where that panel stands (not saved)
 //!   ui-tour STEP      the interface tour on that step (1-8)
 //!   sheet-demo canvas|active|print|props|sets     demo sheets with a title block
 //!   library-demo simple|advanced|all|type2|turn  the library window with a family picked, words joined by +
@@ -125,6 +126,7 @@ const ACTIONS: &[&str] = &[
     "import",
     "onboard",
     "density",
+    "dock",
     "ui-tour",
     "sheet-demo",
     "issues-demo",
@@ -786,6 +788,16 @@ pub fn run(
                 r.mods.set(m);
                 r.pass(&mut app, vec![key(k, m)], 2);
                 r.mods.set(egui::Modifiers::NONE);
+            }
+            "dock" => {
+                let bad = || err("dock browser|props left|right|bottom|float");
+                let (who, at) = s.arg.split_once(' ').ok_or_else(bad)?;
+                let spot = crate::shell::dock_place::Spot::parse(at).ok_or_else(bad)?;
+                match who {
+                    "browser" => app.prefs.browser_place = spot.key().into(),
+                    "props" => app.prefs.props_place = spot.key().into(),
+                    _ => return Err(bad()),
+                }
             }
             "density" => {
                 if !ddc_ui::looks::DENSITIES.contains(&s.arg.as_str()) {
