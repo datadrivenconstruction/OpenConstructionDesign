@@ -18,7 +18,6 @@ use ddc_geom::mep::duct_sizing::{
 };
 use std::f64::consts::PI;
 
-mod bays;
 mod flat;
 
 /// The design numbers the layout reads on its hot paths, read once per design from the rules.
@@ -700,13 +699,11 @@ struct Pass {
     plant_ix: usize,
     /// Stretch of the corridor this zone takes: rooms by their centre, taps and shaft inside.
     win: Option<(f64, f64)>,
-    /// The shaft its risers stand in; none: the scan finds a place.
-    bay: Option<Rect>,
 }
 
 impl Pass {
     fn all() -> Pass {
-        Pass { tags: super::RoomTags::default(), dedicated: false, drop: 0.0, net: 0, plant_ix: 0, win: None, bay: None }
+        Pass { tags: super::RoomTags::default(), dedicated: false, drop: 0.0, net: 0, plant_ix: 0, win: None }
     }
 
     fn skips(&self, tags: super::RoomTags) -> bool {
@@ -743,8 +740,6 @@ struct Ctx<'a> {
     /// No room of the zone hosts the shaft: it may stand in a niche off the corridor, cut
     /// into whatever rooms lie behind the corridor wall.
     niche: bool,
-    /// The shaft is one of the plan, held by the pass.
-    kept: bool,
 }
 
 /// Reasons a shaft position is refused, as the metrics name them.
@@ -904,7 +899,6 @@ impl Ctx<'_> {
         best
     }
 
-    /// Steps deepen the shaft; in a kept one they move the risers away from the corridor.
     fn deepen(&self, side: f64, x: f64, anchor: f64, fixed: Option<Rect>) -> Result<(f64, Shaft), usize> {
         const MAIN: usize = 3;
         // the riser tee across to the main first; turned along the shaft only where no depth fits it
@@ -974,14 +968,7 @@ impl Ctx<'_> {
             ring = r;
         }
         let (y0, y1) = (ring.1, ring.3);
-        let mut yr = (y0 + y1) / 2.0;
-        if self.kept {
-            let spare = (y1 - y0) / 2.0 - dn.shaft_clear - dmax / 2.0;
-            if extra > spare + 1e-9 {
-                return Err(2);
-            }
-            yr += side * extra;
-        }
+        let yr = (y0 + y1) / 2.0;
         let mut pref = 0usize;
         let mut straddles = 0usize;
         let mut niches = 0usize;
@@ -1756,20 +1743,12 @@ pub(crate) fn ventilate(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenE
     }
     let tags = dedicated_tags();
     let mut why = vec![];
-    // round a fixed core the plan's own duct shafts take the risers; the base laid the
-    // dedicated system last, so the last shaft is that system's
-    let kept = if spec.held.is_some() { core_bays(p, crate::ShaftKind::Duct) } else { vec![] };
-    let (own_bay, general) = match kept.split_last() {
-        Some((r, rest)) => (Some(*r), rest),
-        None => (None, &[][..]),
-    };
-    if !tags.is_empty() && has_tagged(spec, p, tags) && (kept.is_empty() || !general.is_empty()) {
+    if !tags.is_empty() && has_tagged(spec, p, tags) {
         // the general zones without the tagged rooms, then their own system under them; when
         // the second one has no room, the zones serve all, as without the rule
-        let first = if kept.is_empty() { zoned(spec, p, tags, &mut Vec::new())? } else { bays::zoned_in(spec, p, tags, general)? };
-        if let Some((mut q, span)) = first {
+        if let Some((mut q, span)) = zoned(spec, p, tags, &mut Vec::new())? {
             // no balance check: isolation rooms keep exhaust over supply on purpose
-            let own = Pass { tags, dedicated: true, drop: span, net: q.hvac.nets.len() as u8 + 1, plant_ix: q.hvac.plant.len(), win: None, bay: own_bay };
+            let own = Pass { tags, dedicated: true, drop: span, net: q.hvac.nets.len() as u8 + 1, plant_ix: q.hvac.plant.len(), win: None };
             if let Some(dd) = best_design(spec, &q, &own, &mut Vec::new())?.filter(|dd| unserved(dd) == 0.0 && dd.fast == 0) {
                 place_design(&mut q, dd)?;
                 finish(&mut q)?;
@@ -1778,12 +1757,7 @@ pub(crate) fn ventilate(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenE
             }
         }
     }
-    let all = super::RoomTags::default();
-    let built = if kept.is_empty() { zoned(spec, p, all, &mut why)? } else { bays::zoned_in(spec, p, all, &kept)? };
-    let Some((mut q, _)) = built else {
-        if !kept.is_empty() {
-            return Err(bays::too_small(spec, p, &kept));
-        }
+    let Some((mut q, _)) = zoned(spec, p, super::RoomTags::default(), &mut why)? else {
         p.metrics.push(("hvac_unserved", 1.0));
         p.metrics.extend(why);
         return Ok(());
@@ -2264,7 +2238,6 @@ fn design_prep<'a>(
         win: pass.win.map(|w| (w.0 + rule("services.hvac.zone_gap"), w.1 - rule("services.hvac.zone_gap"))),
         zone: pass.win,
         niche: false,
-        kept: pass.bay.is_some(),
     };
     let tap_extra = rule("services.hvac.tap_extra");
     let h_max = cx.h_max();
@@ -2413,7 +2386,7 @@ fn design_prep<'a>(
     if let Some(c) = cx.corridor() {
         // the building's own duct bays, on every storey alike, take the risers first
         let (wl, wh) = cx.zone.unwrap_or((f64::MIN, f64::MAX));
-        let mut bays = pass.bay.map_or_else(|| core_bays(p, crate::ShaftKind::Duct), |r| vec![r]);
+        let mut bays = core_bays(p, crate::ShaftKind::Duct);
         bays.retain(|r| r.0 >= wl && r.2 <= wh);
         for r in &bays {
             let side = if (r.1 + r.3) / 2.0 > (c.1 + c.3) / 2.0 { 1.0 } else { -1.0 };
@@ -2424,7 +2397,7 @@ fn design_prep<'a>(
         }
         // the service rooms first; a niche off the corridor only for a zone none of them hosts
         for niche in [false, true] {
-            if !found.is_empty() || cx.kept {
+            if !found.is_empty() {
                 break;
             }
             cx.niche = niche;
