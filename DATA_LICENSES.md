@@ -277,6 +277,30 @@ project's `docs/attribution.md` (github.com/tilezen/joerd).
 | UK Environment Agency (LIDAR composite DTM) | Open Government Licence v3 | United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved |
 | USGS 3DEP, GMTED2010, SRTM | public domain | United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey |
 
+## National grid and height models (downloaded on request)
+
+The national coordinate systems in `crates/io/src/site/national.rs` use the models of the national
+survey offices. The models are not shipped: each is downloaded once from the publisher when the
+user asks for it, checked against the SHA-256 written in the code and kept in the local cache. The
+numbers in the code (ellipsoids, projection constants, datum shifts) come from the publications
+linked next to them.
+
+| Model | Publisher, source | Licence | Required text |
+|---|---|---|---|
+| OSTN15 / OSGM15 (Great Britain) | Ordnance Survey, ordnancesurvey.co.uk/documents/resources/OSTN15-OSGM15-DevelopersPack.zip | Open Source Initiative BSD licence (opensource.org/licenses/bsd-license.php), as stated in the "Transformations and OSGM15 user guide" | © Copyright and database rights Ordnance Survey Limited 2016, © Crown copyright and database rights Land & Property Services 2016 and/or © Ordnance Survey Ireland, 2016. All rights reserved. |
+| CHGeo2004 (Switzerland) | swisstopo, cms.geo.admin.ch/ogd/geodesy/Geoid_OGD.zip (swisstopo.admin.ch/en/geoid-en) | CC0 1.0; swisstopo terms of use for free geodata ask for the source | © swisstopo |
+
+The OSTN15/OSGM15 models are provided "as is" by their publishers, without any warranty.
+
+Included in the repository: `crates/io/src/site/samples/geodesy/chgeo2004_etrs_excerpt.agr`, five
+4 x 4 node excerpts of the CHGeo2004 grid (CC0 1.0, © swisstopo) for the tests. The Ordnance Survey
+test files are not copied: the test downloads the developers pack and reads them from it. The
+Swiss reference points are those of the worked example in swisstopo, "Formulas and constants for the
+calculation of the Swiss conformal cylindrical projection", section 7.1. The terms of the publication
+do not say whether its numbers may be copied, so they are not in the repository: a test downloads it
+(swisstopo.admin.ch/dam/en/sd-web/c46Fz-MHIc3u/refsys-EN.pdf), checks its SHA-256 and reads the
+points from it. The other check positions were chosen and computed for this repository with PROJ.
+
 ## Not included
 
 Real project models and drawings used for testing are not part of this repository. Tests that need

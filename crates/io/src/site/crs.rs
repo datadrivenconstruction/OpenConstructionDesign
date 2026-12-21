@@ -1,38 +1,44 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Coordinate systems without a projection library: geographic longitude/latitude, Web Mercator,
-//! Transverse Mercator (UTM zones, national grids on one zone) and Lambert conformal conic.
+//! Transverse Mercator (UTM zones, national grids on one zone), Lambert conformal conic, and the
+//! national grids of [`super::national`] with their official datum and height models.
 //! Transverse Mercator uses the Krueger series to the fourth order of the third flattening
 //! (error below a micrometre inside a zone). Datums that differ from WGS 84 by more than a few
-//! metres (they need a grid or a seven-parameter shift) are not offered: such a code is
-//! refused with that reason, and the user gives a code of the same datum as the project.
+//! metres are offered only through [`super::national`]; a national grid whose positions need a
+//! downloaded model is refused until it is given (`Crs::with_grids`), other such codes are
+//! refused with the reason.
 //! Geographic positions are (longitude, latitude) in degrees, as GeoJSON has them. Heights
 //! pass unchanged.
 
+use super::national::{self, Grids, National};
 use std::f64::consts::PI;
+use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Ellipsoid {
-    a: f64,
-    f: f64,
+pub struct Ellipsoid {
+    pub a: f64,
+    pub f: f64,
 }
 
-const WGS84: Ellipsoid = Ellipsoid { a: 6_378_137.0, f: 1.0 / 298.257_223_563 };
-const GRS80: Ellipsoid = Ellipsoid { a: 6_378_137.0, f: 1.0 / 298.257_222_101 };
+pub const WGS84: Ellipsoid = Ellipsoid { a: 6_378_137.0, f: 1.0 / 298.257_223_563 };
+pub const GRS80: Ellipsoid = Ellipsoid { a: 6_378_137.0, f: 1.0 / 298.257_222_101 };
 
 impl Ellipsoid {
-    fn e(self) -> f64 {
+    pub fn e(self) -> f64 {
         (self.f * (2.0 - self.f)).sqrt()
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Tm {
-    ell: Ellipsoid,
-    lon0: f64,
-    k0: f64,
-    fe: f64,
-    fnn: f64,
+pub struct Tm {
+    pub ell: Ellipsoid,
+    /// Latitude of the natural origin (northing `fnn` there).
+    pub lat0: f64,
+    pub lon0: f64,
+    pub k0: f64,
+    pub fe: f64,
+    pub fnn: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -52,19 +58,27 @@ enum Kind {
     WebMercator,
     Tm(Tm),
     Lcc(Lcc),
+    National(&'static National),
 }
 
 /// A supported coordinate system.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct Crs {
     /// `EPSG:<code>`.
     pub code: String,
     pub name: String,
     kind: Kind,
+    grids: Option<Arc<Grids>>,
+}
+
+impl PartialEq for Crs {
+    fn eq(&self, o: &Crs) -> bool {
+        self.code == o.code && self.name == o.name && self.kind == o.kind
+    }
 }
 
 fn tm(ell: Ellipsoid, lon0: f64, k0: f64, fe: f64, fnn: f64) -> Kind {
-    Kind::Tm(Tm { ell, lon0, k0, fe, fnn })
+    Kind::Tm(Tm { ell, lat0: 0.0, lon0, k0, fe, fnn })
 }
 
 fn utm(ell: Ellipsoid, zone: i64, south: bool) -> Kind {
@@ -133,9 +147,8 @@ fn by_epsg(code: i64) -> Option<(String, Kind)> {
 fn refused(code: i64) -> Option<&'static str> {
     match code {
         28_992 | 7_415 => Some("Amersfoort / RD New needs a datum grid; give ETRS89 (EPSG:25831) for the project"),
-        27_700 => Some("British National Grid needs the OSTN15 grid; give ETRS89 (EPSG:25830) for the project"),
         31_466..=31_469 | 4647 | 5650 => Some("Gauss-Krueger on DHDN needs a datum shift; give ETRS89 UTM (EPSG:25832 or 25833) for the project"),
-        2056 | 21_781 => Some("Swiss CH1903 needs a datum grid; give ETRS89 UTM (EPSG:25832) for the project"),
+        21_781 => Some("Swiss CH1903 / LV03 needs a datum grid; give CH1903+ / LV95 (EPSG:2056) for the project"),
         _ => None,
     }
 }
@@ -176,11 +189,52 @@ impl Crs {
         if let Some(why) = refused(n) {
             return Err(format!("EPSG:{n}: {why}"));
         }
+        if let Some(sys) = national::by_code(text) {
+            if sys.needs_grid_for_positions() {
+                let names: Vec<&str> = sys.sources().iter().map(|s| s.name).collect();
+                return Err(format!(
+                    "{}: {} needs the {} grid; download it once (Site, coordinate system) or give ETRS89 for the project",
+                    sys.code,
+                    sys.name,
+                    names.join(", ")
+                ));
+            }
+            return Ok(Crs { code: sys.code.into(), name: sys.name.into(), kind: Kind::National(sys), grids: None });
+        }
         match by_epsg(n) {
-            Some((name, kind)) => Ok(Crs { code: format!("EPSG:{n}"), name, kind }),
+            Some((name, kind)) => Ok(Crs { code: format!("EPSG:{n}"), name, kind, grids: None }),
             None => Err(format!(
                 "EPSG:{n} is not available without a projection library; use a UTM zone of the site (suggested from the position), or give the project the same system"
             )),
+        }
+    }
+
+    /// As [`Crs::from_code`], with the grids already read in this run of the program.
+    pub fn resolve(text: &str) -> Result<Crs, String> {
+        match national::by_code(text).and_then(national::installed) {
+            Some(g) => Crs::with_grids(text, g),
+            None => Crs::from_code(text),
+        }
+    }
+
+    /// Whether the system is tied to ETRS89, which the national models start from. The others
+    /// (WGS 84, NAD83, GDA, NZGD) are taken as equal to it, which holds to metres only.
+    pub fn is_etrs89(&self) -> bool {
+        let n = epsg_number(&self.code).unwrap_or(0);
+        self.national().is_some() || matches!(n, 4258 | 25_828..=25_838 | 3067 | 3006 | 2180 | 3346 | 3059 | 3794 | 2154)
+    }
+
+    /// A national system with its read grids (see [`national::load`]).
+    pub fn with_grids(text: &str, grids: Arc<Grids>) -> Result<Crs, String> {
+        let sys = national::by_code(text).ok_or_else(|| format!("`{}` is not a national grid with a model", text.trim()))?;
+        Ok(Crs { code: sys.code.into(), name: sys.name.into(), kind: Kind::National(sys), grids: Some(grids) })
+    }
+
+    /// The national system behind this one, if any.
+    pub fn national(&self) -> Option<&'static National> {
+        match self.kind {
+            Kind::National(s) => Some(s),
+            _ => None,
         }
     }
 
@@ -198,6 +252,7 @@ impl Crs {
             }
             Kind::Tm(p) => tm_inverse(&p, x, y),
             Kind::Lcc(p) => lcc_inverse(&p, x, y),
+            Kind::National(s) => national::inverse(s, self.grids.as_deref(), x, y, None).map(|(lo, la, _)| (lo, la)),
         }
     }
 
@@ -217,6 +272,7 @@ impl Crs {
             }
             Kind::Tm(p) => tm_forward(&p, lon, lat),
             Kind::Lcc(p) => Ok(lcc_forward(&p, lon, lat)),
+            Kind::National(s) => national::forward(s, self.grids.as_deref(), lon, lat, None).map(|(x, y, _)| (x, y)),
         }
     }
 }
@@ -228,6 +284,22 @@ pub fn convert(from: &Crs, to: &Crs, x: f64, y: f64) -> Result<(f64, f64), Strin
     }
     let (lon, lat) = from.to_lonlat(x, y)?;
     to.from_lonlat(lon, lat)
+}
+
+/// As [`convert`] with a height: the national height for a national system, the ellipsoidal
+/// height for every other one.
+pub fn convert3(from: &Crs, to: &Crs, x: f64, y: f64, h: Option<f64>) -> Result<(f64, f64, Option<f64>), String> {
+    if from.code == to.code {
+        return Ok((x, y, h));
+    }
+    let (lon, lat, h) = match from.kind {
+        Kind::National(s) => national::inverse(s, from.grids.as_deref(), x, y, h)?,
+        _ => from.to_lonlat(x, y).map(|(lo, la)| (lo, la, h))?,
+    };
+    match to.kind {
+        Kind::National(s) => national::forward(s, to.grids.as_deref(), lon, lat, h),
+        _ => to.from_lonlat(lon, lat).map(|(x, y)| (x, y, h)),
+    }
 }
 
 /// Every code this build can convert, with its name: the coded list of zones is summarised.
@@ -245,6 +317,8 @@ pub fn supported() -> Vec<(String, String)> {
             out.push((format!("EPSG:{c}"), n));
         }
     }
+    // national grids whose positions need a downloaded model are listed by `national::SYSTEMS`
+    out.extend(national::SYSTEMS.iter().filter(|s| !s.needs_grid_for_positions()).map(|s| (s.code.to_string(), s.name.to_string())));
     out
 }
 
@@ -272,7 +346,22 @@ fn tm_series(n: f64) -> ([f64; 4], [f64; 4], [f64; 4], f64) {
     (alpha, beta, delta, a)
 }
 
-fn tm_forward(p: &Tm, lon: f64, lat: f64) -> Result<(f64, f64), String> {
+/// The series value of the origin latitude on the central meridian (0 at the equator).
+fn xi_origin(p: &Tm, alpha: &[f64; 4]) -> f64 {
+    if p.lat0 == 0.0 {
+        return 0.0;
+    }
+    let s = p.lat0.to_radians().sin();
+    let e = p.ell.e();
+    let xi0 = (s.atanh() - e * (e * s).atanh()).sinh().atan();
+    let mut xi = xi0;
+    for (j, a) in alpha.iter().enumerate() {
+        xi += a * (2.0 * (j as f64 + 1.0) * xi0).sin();
+    }
+    xi
+}
+
+pub fn tm_forward(p: &Tm, lon: f64, lat: f64) -> Result<(f64, f64), String> {
     let n = p.ell.f / (2.0 - p.ell.f);
     let (alpha, _, _, a_coef) = tm_series(n);
     let big_a = p.ell.a * a_coef;
@@ -299,14 +388,15 @@ fn tm_forward(p: &Tm, lon: f64, lat: f64) -> Result<(f64, f64), String> {
         xi += a * (k * xi0).sin() * (k * eta0).cosh();
         eta += a * (k * xi0).cos() * (k * eta0).sinh();
     }
-    Ok((p.fe + p.k0 * big_a * eta, p.fnn + p.k0 * big_a * xi))
+    Ok((p.fe + p.k0 * big_a * eta, p.fnn + p.k0 * big_a * (xi - xi_origin(p, &alpha))))
 }
 
-fn tm_inverse(p: &Tm, x: f64, y: f64) -> Result<(f64, f64), String> {
+pub fn tm_inverse(p: &Tm, x: f64, y: f64) -> Result<(f64, f64), String> {
     let n = p.ell.f / (2.0 - p.ell.f);
     let (_, beta, delta, a_coef) = tm_series(n);
     let big_a = p.ell.a * a_coef;
-    let xi = (y - p.fnn) / (p.k0 * big_a);
+    let (alpha, _, _, _) = tm_series(n);
+    let xi = (y - p.fnn) / (p.k0 * big_a) + xi_origin(p, &alpha);
     let eta = (x - p.fe) / (p.k0 * big_a);
     let mut xi1 = xi;
     let mut eta1 = eta;

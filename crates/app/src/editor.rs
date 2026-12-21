@@ -430,6 +430,8 @@ pub struct Editor {
     pub site: crate::site_ctx::State,
     /// "Show on map": address, radius and the running download.
     pub map: crate::site_map::State,
+    /// Coordinate system search and grid download of the Site window.
+    pub crs: crate::crs_ui::State,
     /// Structural outlines of the level (schema 26) for picking in plan.
     pub struct_fp: structx::StructFp,
     /// Rebar and analytical layers shown in this editor's views.

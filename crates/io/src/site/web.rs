@@ -207,6 +207,10 @@ pub fn zoom_for(lon: f64, lat: f64, radius_m: f64, max_zoom: u32, max_tiles: usi
 pub trait Fetch {
     fn get(&self, url: &str) -> Result<Vec<u8>, String>;
     fn post(&self, url: &str, body: &str) -> Result<Vec<u8>, String>;
+    /// As `get` for a large file: reports the kilobytes received and stops when cancelled.
+    fn get_large(&self, url: &str, _expected: u64, _run: &Run) -> Result<Vec<u8>, String> {
+        self.get(url)
+    }
 }
 
 /// Answers kept on disk by the hash of the request; a repeat is served without the network.

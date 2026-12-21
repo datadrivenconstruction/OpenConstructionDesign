@@ -1,0 +1,313 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! The coordinate system of the project in the Site window: search by name, code or country,
+//! accuracy as the publisher states it, and the download of a national grid with progress and a
+//! stop button. The download starts only on a press; a file already kept on disk is read
+//! without the network.
+
+#![cfg_attr(target_arch = "wasm32", allow(unused, dead_code))]
+
+use crate::topo::window::SiteBuf;
+use crate::ui_kit as kit;
+use ddc_io::site::crs::{self, Crs};
+use ddc_io::site::national::{self, National};
+use ddc_io::site::web::{Cache, Net, Run};
+use ddc_ui::i18n::Catalog;
+use ddc_ui::theme::Theme;
+use ddc_ui::widgets::{Button, TextField};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Receiver;
+use std::sync::Arc;
+
+/// Rows of the result list.
+const SHOWN: usize = 8;
+
+/// The search field and the running download.
+#[derive(Default)]
+pub struct State {
+    pub query: String,
+    pub message: String,
+    job: Option<Job>,
+    /// System already looked up in the cache in this session.
+    looked: Option<&'static str>,
+    /// A system to put into the form on the next frame (screenshots).
+    pick: Option<&'static National>,
+}
+
+struct Job {
+    rx: Receiver<Msg>,
+    cancel: Arc<AtomicBool>,
+    code: &'static str,
+    offline: bool,
+    /// Kilobytes received and expected.
+    done: usize,
+    total: usize,
+}
+
+enum Msg {
+    Progress(usize, usize),
+    Done(Result<(), String>),
+}
+
+/// (code, name, country) of every system on offer, national ones first.
+pub fn catalog() -> Vec<(String, String, &'static str)> {
+    let mut v: Vec<(String, String, &'static str)> =
+        national::SYSTEMS.iter().map(|s| (s.code.to_string(), s.name.to_string(), s.country)).collect();
+    v.extend(crs::supported().into_iter().filter(|(c, _)| national::by_code(c).is_none()).map(|(c, n)| (c, n, "")));
+    v
+}
+
+/// The systems whose code, name or country holds every word of the search; a code typed in full
+/// comes before names that only contain it.
+pub fn search(q: &str) -> Vec<(String, String)> {
+    let words: Vec<String> = q.split_whitespace().map(str::to_lowercase).collect();
+    if words.is_empty() {
+        return vec![];
+    }
+    let mut hits: Vec<(bool, String, String)> = catalog()
+        .into_iter()
+        .filter(|(c, n, k)| {
+            let t = format!("{c} {n} {k}").to_lowercase();
+            words.iter().all(|w| t.contains(w.as_str()))
+        })
+        .map(|(c, n, _)| {
+            let exact = words.iter().any(|w| c.to_lowercase() == *w || c.rsplit(':').next() == Some(w.as_str()));
+            (!exact, c, n)
+        })
+        .collect();
+    hits.sort_by_key(|h| h.0);
+    hits.into_iter().map(|(_, c, n)| (c, n)).collect()
+}
+
+fn cache() -> Option<Cache> {
+    crate::gfx::data_dir().map(|d| Cache { dir: d.join("geo_grids") })
+}
+
+/// Reads the grids of `code` from the disk when they were downloaded before; no network. The
+/// caller then resolves the system, which names a grid that is still missing.
+pub fn ensure(code: &str) {
+    let Some(s) = national::by_code(code).filter(|s| national::installed(s).is_none()) else { return };
+    let Some(c) = cache().filter(|c| national::is_cached(c, s)) else { return };
+    let stop = AtomicBool::new(false);
+    let run = Run { cancel: &stop, progress: &|_, _, _| {} };
+    if let Ok(g) = national::load(Net { fetch: &crate::site_map::NoNet, cache: Some(&c), offline: true }, s, &run) {
+        national::install(s, Arc::new(g));
+    }
+}
+
+impl State {
+    pub fn stop(&mut self) {
+        if let Some(j) = &self.job {
+            j.cancel.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// Reads (`offline`) or downloads the grids of a system in a thread.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn start(&mut self, s: &'static National, offline: bool) {
+        if self.job.is_some() {
+            return;
+        }
+        self.message.clear();
+        let Some(cache) = cache() else {
+            self.message = crate::tr("site_crs.no_folder", &[]);
+            return;
+        };
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (tx2, cancel) = (tx.clone(), Arc::new(AtomicBool::new(false)));
+        let flag = cancel.clone();
+        let spawned = crate::jobs::spawn_guarded(
+            "geo-grid",
+            move || {
+                let progress = |d: usize, t: usize, _: &str| {
+                    let _ = tx.send(Msg::Progress(d, t));
+                };
+                let run = Run { cancel: &flag, progress: &progress };
+                let r = if offline && !national::is_cached(&cache, s) {
+                    Ok(())
+                } else {
+                    crate::site_map::http()
+                        .and_then(|h| national::load(Net { fetch: &h, cache: Some(&cache), offline }, s, &run))
+                        .map(|g| national::install(s, Arc::new(g)))
+                };
+                let _ = tx.send(Msg::Done(r));
+            },
+            move |m| {
+                let _ = tx2.send(Msg::Done(Err(m)));
+            },
+        );
+        match spawned {
+            Ok(_) => self.job = Some(Job { rx, cancel, code: s.code, offline, done: 0, total: 0 }),
+            Err(e) => self.message = e.to_string(),
+        }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn start(&mut self, _: &'static National, _: bool) {}
+
+    /// The states of the section for the screenshots, no network: `<code>` chosen, `loading
+    /// <code>` half way through its download, any other text typed into the search.
+    pub fn demo(&mut self, arg: &str) {
+        let (loading, text) = arg.strip_prefix("loading ").map_or((false, arg), |t| (true, t));
+        *self = State::default();
+        let Some(s) = national::by_code(text) else {
+            self.query = text.to_string();
+            return;
+        };
+        (self.pick, self.looked) = (Some(s), Some(s.code));
+        if loading {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let total = (s.sources().iter().map(|x| x.bytes).sum::<u64>() / 1000) as usize;
+            let _ = tx.send(Msg::Progress(total / 2, total));
+            self.job = Some(Job { rx, cancel: Arc::default(), code: s.code, offline: false, done: 0, total });
+        }
+    }
+
+    /// Takes what the thread reports; true while it runs.
+    pub fn poll(&mut self) -> bool {
+        let Some(j) = &mut self.job else { return false };
+        let mut end = None;
+        while let Ok(m) = j.rx.try_recv() {
+            match m {
+                Msg::Progress(d, t) => (j.done, j.total) = (d, t),
+                Msg::Done(r) => end = Some(r),
+            }
+        }
+        let Some(r) = end else { return true };
+        self.job = None;
+        self.message = match r {
+            Ok(()) => String::new(),
+            Err(e) if e == "cancelled" => crate::tr("site_crs.stopped", &[]),
+            Err(e) => e,
+        };
+        false
+    }
+}
+
+/// Metres as the person reads them: millimetres below a centimetre, else centimetres.
+fn acc(v: f64) -> String {
+    if v < 0.01 {
+        format!("{:.0} mm", v * 1000.0)
+    } else {
+        format!("{:.0} cm", v * 100.0)
+    }
+}
+
+/// Puts a system into the form. A height system of another country does not stay behind.
+fn choose(b: &mut SiteBuf, code: &str, name: &str) {
+    b.crs_code = code.to_string();
+    b.crs_name = name.to_string();
+    b.crs_vertical = national::by_code(code).map_or_else(String::new, |s| s.vertical.to_string());
+}
+
+/// Search field, result rows, and for a national system its accuracy and grid.
+pub fn section(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, st: &mut State, b: &mut SiteBuf) {
+    if let Some(s) = st.pick.take() {
+        choose(b, s.code, s.name);
+    }
+    let label = cat.t("site_crs.search");
+    kit::labeled_row_id(ui, &label, |ui, lid| {
+        TextField::new(&mut st.query).labelled_by(lid, &label).id_salt("site_crs.search").show(ui, th);
+    });
+    let weak = kit::weak(ui);
+    let note = |ui: &mut egui::Ui, t: String| {
+        ui.add(egui::Label::new(egui::RichText::new(t).color(weak)).wrap());
+    };
+    if !st.query.trim().is_empty() {
+        let hits = search(&st.query);
+        if hits.is_empty() {
+            note(ui, cat.t("site_crs.none"));
+        }
+        for (code, name) in hits.iter().take(SHOWN) {
+            if Button::secondary(&format!("{code}  {name}")).show(ui, th).clicked() {
+                choose(b, code, name);
+                st.query.clear();
+            }
+        }
+        if hits.len() > SHOWN {
+            note(ui, cat.t("site_crs.more").replace("{n}", &(hits.len() - SHOWN).to_string()));
+        }
+    }
+    let Some(s) = national::by_code(b.crs_code.trim()) else { return };
+    let mut t = cat.t("site_crs.fit").replace("{h}", &acc(s.fit_m.0)).replace("{v}", &acc(s.fit_m.1));
+    for (key, v) in [("site_crs.model_h", s.model_m.0), ("site_crs.model_v", s.model_m.1)] {
+        if let Some(v) = v {
+            t = format!("{t} {}", cat.t(key).replace("{a}", &acc(v)));
+        }
+    }
+    note(ui, t);
+    note(ui, cat.t("site_crs.heights").replace("{name}", s.heights));
+    for src in s.sources() {
+        note(ui, format!("{}: {}", src.name, src.attribution));
+    }
+    if national::installed(s).is_some() {
+        note(ui, cat.t("site_crs.ready"));
+        return;
+    }
+    if cfg!(target_arch = "wasm32") {
+        note(ui, cat.t("site_crs.desktop"));
+        return;
+    }
+    // a grid downloaded earlier is read from the disk without a press
+    if st.looked != Some(s.code) && st.job.is_none() {
+        st.looked = Some(s.code);
+        st.start(s, true);
+    }
+    match &st.job {
+        Some(j) if j.code == s.code && !j.offline => {
+            let mb = |k: usize| format!("{:.1}", k as f64 / 1000.0);
+            note(ui, cat.t("site_crs.loading").replace("{done}", &mb(j.done)).replace("{total}", &mb(j.total)));
+            if Button::secondary(&cat.t("site_map.cancel")).show(ui, th).clicked() {
+                st.stop();
+            }
+        }
+        Some(_) => note(ui, cat.t("site_crs.reading")),
+        None => {
+            note(ui, cat.t(if s.needs_grid_for_positions() { "site_crs.need" } else { "site_crs.need_h" }));
+            let mb: u64 = s.sources().iter().map(|x| x.bytes).sum();
+            let who = s.sources().iter().map(|x| x.publisher).collect::<Vec<_>>().join(", ");
+            let text = cat.t("site_crs.get").replace("{mb}", &format!("{:.1}", mb as f64 / 1e6)).replace("{who}", &who);
+            if Button::primary(&text).show(ui, th).clicked() {
+                st.start(s, false);
+            }
+        }
+    }
+    if !st.message.is_empty() {
+        note(ui, st.message.clone());
+    }
+}
+
+/// A position from one system to another, with the two systems it went between.
+pub fn convert(from: &str, to: &str, x: f64, y: f64, h: Option<f64>) -> Result<(f64, f64, Option<f64>, Crs, Crs), String> {
+    ensure(from);
+    ensure(to);
+    let (a, b) = (Crs::resolve(from)?, Crs::resolve(to)?);
+    let (px, py, ph) = crs::convert3(&a, &b, x, y, h)?;
+    Ok((px, py, ph, a, b))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_system_is_found_by_code_name_and_country() {
+        assert_eq!(search("27700")[0].0, "EPSG:27700");
+        assert_eq!(search("british grid")[0].0, "EPSG:27700");
+        assert_eq!(search("lv95")[0].0, "EPSG:2056");
+        assert_eq!(search("epsg:25832")[0].0, "EPSG:25832");
+        assert!(search("utm 33n").len() >= 2 && search("utm 33n").iter().all(|(_, n)| n.contains("33N")));
+        assert!(search("  ").is_empty() && search("no such system").is_empty());
+        // every system on offer appears once
+        let mut codes: Vec<String> = catalog().into_iter().map(|c| c.0).collect();
+        let n = codes.len();
+        codes.sort();
+        codes.dedup();
+        assert_eq!(codes.len(), n);
+    }
+
+    #[test]
+    fn accuracy_reads_in_millimetres_or_centimetres() {
+        assert_eq!([acc(0.001), acc(0.002), acc(0.01), acc(0.1)], ["1 mm", "2 mm", "1 cm", "10 cm"]);
+    }
+}

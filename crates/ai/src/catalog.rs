@@ -1871,6 +1871,15 @@ fn site_context() -> Schema {
         ("day", opt(desc("Day of the month, with `month`", int_range(1, 31)))),
     ])
 }
+pub const CONVERT_COORDINATES: &str = "convert_coordinates";
+const CONVERT_COORDINATES_HELP: &str = "Convert a position between coordinate systems (EPSG codes), national grids with their official datum and height models included. Reply: point, height systems, accuracy, attribution. A grid that is not downloaded is named: the person downloads it in the Site window.";
+fn convert_coordinates() -> Schema {
+    obj(vec![
+        ("from", desc("Code of the given position, e.g. EPSG:4258", str_max(64))),
+        ("to", desc("Code to convert to, e.g. EPSG:27700", str_max(64))),
+        ("point", desc("[x, y] or [x, y, height]; degrees as [longitude, latitude], else metres", arr_max(num(), 3))),
+    ])
+}
 const MEASURE_LIST_HELP: &str = "Saved measurements of the project (made in plan, section and 3D views): id, view, kind, value with unit, state (live, orphan, unavailable) and the reason when there is no number. Never a zero for a missing number. Lengths in metres, areas in m2, volumes in m3, angles in degrees, slope in percent.";
 const MEASURE_EVAL_HELP: &str = "Evaluate a measurement as the model does, the number the person sees in 3D. Give `measure_id` of a saved one, or `kind` with `anchors` ([x, y, z] in metres, two for distance, clear, perimeter edges; three for angle; three or more for area, perimeter, slope). The reply has value, unit, state and reason; a measurement without a number says why. Reading only: nothing is saved and nothing is driven.";
 pub const MEASURE_KINDS: [&str; 5] = ["distance", "clearance", "height", "length", "volume"];
@@ -3277,6 +3286,7 @@ static CATALOG: &[ToolSpec] = &[
     read(MEASURE, MEASURE_HELP, measure),
     read(MEASURE_LIST, MEASURE_LIST_HELP, no_args),
     read(SITE_CONTEXT, SITE_CONTEXT_HELP, site_context),
+    read(CONVERT_COORDINATES, CONVERT_COORDINATES_HELP, convert_coordinates),
     read(MEASURE_EVAL, MEASURE_EVAL_HELP, measure_eval),
     read("list_versions", LIST_VERSIONS_HELP, no_args),
     read("compare_versions", COMPARE_VERSIONS_HELP, compare_versions),
@@ -4106,6 +4116,7 @@ mod tests {
         "measure",
         "measure_list",
         "site_context",
+        "convert_coordinates",
         "build_state",
         "measure_eval",
         "list_versions",
