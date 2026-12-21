@@ -7,6 +7,7 @@
 //! `prop(kind 'opening', key 'mark')`, a room number is `room.number`.
 //! This file also holds "tag all" (non-overlapping layout) and dimensions for selected walls.
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeMap, BTreeSet};
 
 use ddc_geom::dim;
@@ -415,7 +416,7 @@ fn far_ring(info: &HostInfo, w: f64, h: f64) -> Vec<V2> {
         let r = step * (1.0 + 0.5 * k as f64);
         for j in 0..12 {
             let a = std::f64::consts::PI * j as f64 / 6.0;
-            out.push(n * (r * a.cos()) + d * (r * a.sin()));
+            out.push(n * (r * a.cos_p()) + d * (r * a.sin_p()));
         }
     }
     out

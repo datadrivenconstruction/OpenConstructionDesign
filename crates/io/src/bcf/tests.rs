@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use std::io::{Cursor, Write};
 
 use ddc_model::{
@@ -754,8 +755,8 @@ fn a_wide_lens_keeps_the_frame_at_the_pivot_in_21() {
         v.eye[2] + v.dir[2] * o.distance,
     ];
     let d2 = (0..3).map(|i| (pivot[i] - f.eye[i]).powi(2)).sum::<f64>().sqrt();
-    let h1 = o.distance * (80f64.to_radians() / 2.0).tan();
-    let h2 = d2 * (60f64.to_radians() / 2.0).tan();
+    let h1 = o.distance * (80f64.to_radians() / 2.0).tan_p();
+    let h2 = d2 * (60f64.to_radians() / 2.0).tan_p();
     assert!((h1 - h2).abs() < 1e-9, "{h1} {h2}");
     v.fov = 50.0;
     assert_eq!(write::fit_fov_21(&v), v, "inside the range nothing moves");

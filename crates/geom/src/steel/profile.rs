@@ -4,6 +4,7 @@
 //! `w(z) = a + b·exp(-z/k)` or a user spline through `(z, w)` points (monotone cubic, so the
 //! leg never bulges between the points the user gave).
 
+use crate::pm::Pm;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Profile {
     Exp { a: f64, b: f64, k: f64 },
@@ -37,7 +38,7 @@ impl Profile {
     /// Half-width at height z.
     pub fn w(&self, z: f64) -> f64 {
         match self {
-            Profile::Exp { a, b, k } => a + b * (-z / k).exp(),
+            Profile::Exp { a, b, k } => a + b * (-z / k).exp_p(),
             Profile::Spline(p) => hermite(p, z),
         }
     }

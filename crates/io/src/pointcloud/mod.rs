@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Point clouds: readers (XYZ/PTS/CSV, PLY, LAS, LAZ, E57), a referenced layer and an LOD octree.
 //! The cloud is never embedded in the project: the project keeps a `PointCloudRef` to the file.
+use ddc_geom::pm::Pm;
 use std::path::Path;
 
 pub mod analysis;
@@ -311,7 +312,7 @@ impl PointCloudRef {
     }
     /// Project position of a file point.
     pub fn place(&self, p: [f64; 3]) -> [f64; 3] {
-        let (s, c) = self.rotation_deg.to_radians().sin_cos();
+        let (s, c) = self.rotation_deg.to_radians().sin_cos_p();
         let (x, y) = (p[0] - self.pivot[0], p[1] - self.pivot[1]);
         [
             x * c - y * s + self.pivot[0] + self.offset[0],

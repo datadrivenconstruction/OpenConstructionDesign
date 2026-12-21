@@ -4,6 +4,7 @@
 //! new `RunSpec` for `update_mep_run`. Stored points already carry the slope, so every result has
 //! `slope = 0`: otherwise the write would apply the slope a second time.
 
+use ddc_geom::pm::Pm;
 use super::*;
 
 /// Duct section shape as shown in the properties panel.
@@ -36,7 +37,7 @@ impl DuctShape {
 /// joint does not count).
 pub fn run_slope_pct(s: &RunSpec) -> f64 {
     for w in s.points.windows(2) {
-        let run = (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1);
+        let run = (w[1].0 - w[0].0).hypot_p(w[1].1 - w[0].1);
         let dz = w[1].2 - w[0].2;
         if run > 1e-9 && dz.abs() <= run {
             return (-dz / run * 100.0).max(0.0);
@@ -160,7 +161,7 @@ pub fn with_duct_shape(s: &RunSpec, to: DuctShape) -> Result<RunSpec, Error> {
     let shape = match (to, s.section.shape) {
         (DuctShape::Round, Shape::Round { d }) => Shape::Round { d },
         (DuctShape::Round, _) => Shape::Round {
-            d: 1.3 * (w * h).powf(0.625) / (w + h).powf(0.25),
+            d: 1.3 * (w * h).powf_p(0.625) / (w + h).powf_p(0.25),
         },
         (DuctShape::Rect, _) => Shape::Rect { w, h },
         (DuctShape::Oval, _) => Shape::Oval { w, h },

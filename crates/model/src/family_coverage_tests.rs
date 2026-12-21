@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use super::*;
 use crate::Model;
 use ddc_geom::component::{Built, Family, Lod, Resolved, Value};
@@ -125,9 +126,9 @@ fn flange_bolt_circle_turns_about_the_pipe_axis() {
     let mut angles = vec![];
     for s in &studs {
         let c = centre(s);
-        assert!(near(c[1].hypot(c[2]), 0.09, 1e-3), "{s:?}");
+        assert!(near(c[1].hypot_p(c[2]), 0.09, 1e-3), "{s:?}");
         assert!(s[0][0] < -0.002 && s[1][0] > 0.02, "a stud runs along the pipe axis: {s:?}");
-        angles.push(c[2].atan2(c[1]).to_degrees().round() as i64);
+        angles.push(c[2].atan2_p(c[1]).to_degrees().round() as i64);
     }
     angles.sort();
     angles.dedup();
@@ -146,7 +147,7 @@ fn pump_fins_turn_about_the_shaft() {
     assert_eq!(fins.len(), 24);
     for f in &fins {
         let c = centre(f);
-        assert!(near(c[0].hypot(c[2] - 0.28), 0.124, 2e-3), "{f:?}");
+        assert!(near(c[0].hypot_p(c[2] - 0.28), 0.124, 2e-3), "{f:?}");
     }
     let (_, _, b) = built("centrifugal_pump", "65-50-160 7.5kW", &[], Lod::Medium);
     assert!(boxes(&b, "Fins").is_empty(), "fins are fine detail");
@@ -270,7 +271,7 @@ fn voids_show_in_the_display_mesh() {
     for lod in [Lod::Medium, Lod::Fine] {
         let (_, _, b) = built("weld_neck_flange", "DN100 PN16", &[], lod);
         assert!(!inside_shown(&b, "Body", [0.01, 0.09, 0.0]), "{lod:?}: a bolt hole is open");
-        assert!(inside_shown(&b, "Body", [0.01, 0.09 * a.cos(), 0.09 * a.sin()]), "{lod:?}: flange between holes");
+        assert!(inside_shown(&b, "Body", [0.01, 0.09 * a.cos_p(), 0.09 * a.sin_p()]), "{lod:?}: flange between holes");
         let (_, _, b) = built("hollow_core_slab", "HC200", &[], lod);
         assert!(!inside_shown(&b, "Slab", [3.0, 0.1, 0.1]), "{lod:?}: a core is hollow");
         assert!(inside_shown(&b, "Slab", [3.0, 0.2, 0.1]), "{lod:?}: the web between two cores");

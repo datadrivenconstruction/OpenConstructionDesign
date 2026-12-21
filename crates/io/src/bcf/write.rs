@@ -4,6 +4,7 @@
 //! every file in the tests): component ids as child elements, the 3.0 aspect ratio and the
 //! camera every 3.0 viewpoint needs, lower-case 3.0 guids, the 2.1 field-of-view range.
 
+use ddc_geom::pm::Pm;
 use std::collections::BTreeSet;
 use std::io::{Cursor, Write};
 
@@ -125,7 +126,7 @@ pub(super) fn fit_fov_21(v: &Viewpoint) -> Viewpoint {
         return Viewpoint { fov: f, ..v.clone() };
     }
     let d = v.orbit.map_or(PIVOT_GUESS, |o| o.distance);
-    let d2 = d * (v.fov.to_radians() * 0.5).tan() / (f.to_radians() * 0.5).tan();
+    let d2 = d * (v.fov.to_radians() * 0.5).tan_p() / (f.to_radians() * 0.5).tan_p();
     let n = v.dir.iter().map(|x| x * x).sum::<f64>().sqrt();
     let mut out = v.clone();
     for i in 0..3 {

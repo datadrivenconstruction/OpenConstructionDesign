@@ -6,6 +6,7 @@
 //! segment, corner mullions, tilt (wall inclined from vertical) and an arc axis.
 //! Areas are exact: cell = chord x height between mullion axes, tilt divides by cos.
 
+use crate::pm::Pm;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::curtain::{layout_grid, Axis, Grid, Layout, Section};
@@ -512,7 +513,7 @@ impl CurtainEdit {
     /// Panels with area (between mullion axes) on axis `axis`; tilt increases the height by 1/cos.
     pub fn panels(&self, axis: &Axis) -> Vec<Panel> {
         let l = self.layout(axis, 0.0);
-        let k = 1.0 / self.tilt.cos();
+        let k = 1.0 / self.tilt.cos_p();
         let nv = self.rows();
         self.panels_raw()
             .into_iter()
@@ -548,7 +549,7 @@ impl CurtainEdit {
 
     /// Total mullion length along axes (verticals account for tilt).
     pub fn mullion_length(&self, axis: &Axis) -> f64 {
-        let k = 1.0 / self.tilt.cos();
+        let k = 1.0 / self.tilt.cos_p();
         let mut sum = 0.0;
         for vert in [true, false] {
             for line in 0..self.lines(vert).len() {
@@ -660,7 +661,7 @@ mod tests {
         let (axis, mut e) = wall();
         e.tilt = 30f64.to_radians();
         let a: f64 = e.panels(&axis).iter().map(|p| p.area).sum();
-        assert!((a - 18.0 / 30f64.to_radians().cos()).abs() < E);
+        assert!((a - 18.0 / 30f64.to_radians().cos_p()).abs() < E);
         // arc: panels are chords; total area = sum of chords x height
         let arc = Axis::new(v2(0.0, 0.0), v2(6.0, 0.0), 0.3).unwrap();
         let mut c = CurtainEdit::new(

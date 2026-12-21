@@ -4,6 +4,7 @@
 //! viewport puts the model on the paper, and the items of a picture. Files are decoded only when
 //! a page is written.
 
+use ddc_geom::pm::Pm;
 use std::sync::Arc;
 
 use ddc_model::{Model, ViewRef};
@@ -83,7 +84,7 @@ impl SheetPicture {
     pub fn side(&self) -> usize {
         let len = |a: usize, b: usize| {
             let (p, q) = (self.corners[a], self.corners[b]);
-            (p[0] - q[0]).hypot(p[1] - q[1])
+            (p[0] - q[0]).hypot_p(p[1] - q[1])
         };
         let [lo, hi] = self.uv;
         let mm = (len(0, 1) / (hi.0 - lo.0).max(1e-3)).max(len(0, 3) / (hi.1 - lo.1).max(1e-3));
@@ -160,7 +161,7 @@ mod tests {
             };
             assert!(pic(0.0).seen() && !pic(9.0).seen() && !pic(f64::NAN).seen());
             let list = [pic(0.0)];
-            let size = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
+            let size = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot_p(a[1] - b[1]);
             let q = list[0].corners;
             assert!((size(q[0], q[1]) - 20.0 * f).abs() < 1e-3, "{q:?}");
             assert!((list[0].clip[2] - 80.0 * f).abs() < 1e-3, "{:?}", list[0].clip);

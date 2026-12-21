@@ -6,6 +6,7 @@
 //! IfcStructuralAnalysisModel grouping point connections (nodes, supports as boundary
 //! conditions), curve members (one per node-to-node segment) and shell surface members.
 
+use ddc_geom::pm::Pm;
 use ddc_geom::rebar::Prim2;
 use ddc_geom::{v2, v3, V3};
 use ddc_model::{AnRelease, Model};
@@ -66,7 +67,7 @@ pub(super) fn bars(
                         continue;
                     }
                     let m = a0 + sweep / 2.0;
-                    let k = push(at(cc + v2(m.cos(), m.sin()) * rr), &mut pts);
+                    let k = push(at(cc + v2(m.cos_p(), m.sin_p()) * rr), &mut pts);
                     let j = push(at(prim.end()), &mut pts);
                     segs.push(format!("IFCARCINDEX(({i},{k},{j}))"));
                 }

@@ -4,6 +4,7 @@
 //! `max_run`, intermediate landings between them, and a corner landing at every axis bend.
 //! The rise is always reached: the last segment is extended and any excess axis length is dropped.
 
+use crate::pm::Pm;
 use crate::brep::Solid;
 use crate::math::{v2, v3, Tol, V2};
 use crate::mesh::Mesh;
@@ -665,7 +666,7 @@ mod tests {
     #[test]
     fn sharp_turn_overlapping_in_plan_is_rejected() {
         let turn = |deg: f64| {
-            let (s, c) = deg.to_radians().sin_cos();
+            let (s, c) = deg.to_radians().sin_cos_p();
             vec![v2(0.0, 0.0), v2(5.0, 0.0), v2(5.0 + 5.0 * c, 5.0 * s)]
         };
         assert!(def(turn(90.0), 0.75).layout().is_ok());

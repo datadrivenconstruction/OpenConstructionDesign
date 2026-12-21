@@ -11,6 +11,7 @@
 //! faces ([`outer_dims`]: axial segment + d/2 at each bend or hook, stirrup +d), as is usual
 //! in standard bending schedules.
 
+use crate::pm::Pm;
 use std::f64::consts::PI;
 
 use crate::math::{v2, v3, V2, V3};
@@ -168,7 +169,7 @@ pub enum Prim2 {
 }
 
 fn rot(p: V2, a: f64) -> V2 {
-    let (s, c) = a.sin_cos();
+    let (s, c) = a.sin_cos_p();
     v2(p.x * c - p.y * s, p.x * s + p.y * c)
 }
 
@@ -192,14 +193,14 @@ impl Prim2 {
     pub fn start(&self) -> V2 {
         match *self {
             Prim2::Line(a, _) => a,
-            Prim2::Arc { c, r, a0, .. } => c + v2(a0.cos(), a0.sin()) * r,
+            Prim2::Arc { c, r, a0, .. } => c + v2(a0.cos_p(), a0.sin_p()) * r,
         }
     }
 
     pub fn end(&self) -> V2 {
         match *self {
             Prim2::Line(_, b) => b,
-            Prim2::Arc { c, r, a0, sweep } => c + v2((a0 + sweep).cos(), (a0 + sweep).sin()) * r,
+            Prim2::Arc { c, r, a0, sweep } => c + v2((a0 + sweep).cos_p(), (a0 + sweep).sin_p()) * r,
         }
     }
 
@@ -221,14 +222,14 @@ impl Prim2 {
             Prim2::Line(_, b) => out.push(b),
             Prim2::Arc { c, r, a0, sweep } => {
                 let step = if sag > 0.0 && sag < r {
-                    2.0 * (1.0 - sag / r).acos()
+                    2.0 * (1.0 - sag / r).acos_p()
                 } else {
                     PI / 4.0
                 };
                 let n = ((sweep.abs() / step.max(1e-3)).ceil() as usize).clamp(1, 64);
                 for k in 1..=n {
                     let a = a0 + sweep * k as f64 / n as f64;
-                    out.push(c + v2(a.cos(), a.sin()) * r);
+                    out.push(c + v2(a.cos_p(), a.sin_p()) * r);
                 }
             }
         }
@@ -242,7 +243,7 @@ fn hook_prims(v: V2, d: V2, side: V2, hook: Hook, rc: f64, dia: f64) -> [Prim2; 
     let theta = hook.angle() * sign;
     let p = v - d * rc;
     let c = p + left(d) * (sign * rc);
-    let a0 = (p.y - c.y).atan2(p.x - c.x);
+    let a0 = (p.y - c.y).atan2_p(p.x - c.x);
     let e = c + rot(p - c, theta);
     let d2 = rot(d, theta);
     [
@@ -282,12 +283,12 @@ pub fn centerline(
     let mut turn = vec![0.0; n];
     for k in 1..n - 1 {
         let (a, b) = (dirs[k - 1], dirs[k]);
-        let psi = a.cross(b).atan2(a.dot(b));
+        let psi = a.cross(b).atan2_p(a.dot(b));
         if psi.abs() > 179.0f64.to_radians() {
             return Err(RebarError::BadShape);
         }
         turn[k] = psi;
-        tang[k] = rc * (psi.abs() / 2.0).tan();
+        tang[k] = rc * (psi.abs() / 2.0).tan_p();
     }
     if hooks.0 != Hook::None {
         tang[0] = rc;
@@ -319,7 +320,7 @@ pub fn centerline(
             out.push(Prim2::Arc {
                 c,
                 r: rc,
-                a0: (p.y - c.y).atan2(p.x - c.x),
+                a0: (p.y - c.y).atan2_p(p.x - c.x),
                 sweep: turn[k],
             });
         }
@@ -477,7 +478,7 @@ pub fn tube(pts: &[V3], r: f64, sides: usize) -> Mesh {
         };
         for j in 0..k {
             let a = 2.0 * PI * j as f64 / k as f64;
-            let off = nrm * (a.cos() * r) + b * (a.sin() * r);
+            let off = nrm * (a.cos_p() * r) + b * (a.sin_p() * r);
             // stretch only along the kink direction (component in the plane of the turn)
             let along = if stretch > 1.0 {
                 let bend = seg[i] - seg[i - 1];
@@ -670,7 +671,7 @@ pub fn area_lines(
     if !rings.iter().any(|r| r.len() >= 3) {
         return vec![];
     }
-    let t = v2(angle.cos(), angle.sin());
+    let t = v2(angle.cos_p(), angle.sin_p());
     let nrm = left(t);
     let (m0, m1) = rings
         .iter()
@@ -1042,7 +1043,7 @@ mod tests {
         let pts = [v3(0.0, 0.0, 0.0), v3(2.0, 0.0, 0.0)];
         let m = tube(&pts, 0.01, 16);
         assert!(m.is_watertight());
-        let poly = 16.0 / 2.0 * 0.01f64.powi(2) * (2.0 * PI / 16.0).sin();
+        let poly = 16.0 / 2.0 * 0.01f64.powi(2) * (2.0 * PI / 16.0).sin_p();
         assert!((m.volume() - poly * 2.0).abs() < 1e-12, "{}", m.volume());
         // a bent bar stays closed and outward
         let d = 0.012;
@@ -1066,7 +1067,7 @@ mod tests {
         let m = bar.mesh(8);
         assert!(m.is_watertight());
         assert!(m.volume() > 0.0);
-        let want = 4.0 * (PI / 4.0).sin() * (d / 2.0).powi(2) * bar.length();
+        let want = 4.0 * (PI / 4.0).sin_p() * (d / 2.0).powi(2) * bar.length();
         assert!(
             (m.volume() - want).abs() / want < 0.06,
             "{} vs {want}",

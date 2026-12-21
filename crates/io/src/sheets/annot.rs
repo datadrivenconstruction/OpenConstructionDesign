@@ -3,6 +3,7 @@
 //! Text width from the built-in PDF font metrics, rendering of model dimension objects
 //! and label layout (room tags, dimension texts) without overlaps.
 
+use ddc_geom::pm::Pm;
 use std::sync::OnceLock;
 
 use ddc_geom::label::{self, Label, Rect};
@@ -66,7 +67,7 @@ pub(super) struct Pending {
 
 /// Line extents: from the descender (−0.25 h) to the cap height (0.8 h), with rotation.
 pub(super) fn text_rect(p: [f64; 2], h: f64, rot: f64, t: &str) -> Rect {
-    let (s, c) = rot.to_radians().sin_cos();
+    let (s, c) = rot.to_radians().sin_cos_p();
     let w = text_width(t, h);
     let mut r = [
         f64::INFINITY,
@@ -144,7 +145,7 @@ fn norm(v: [f64; 2]) -> Option<[f64; 2]> {
 
 /// Text rotation along `u`, readable from the bottom/right: (−90°, 90°].
 fn readable(u: [f64; 2]) -> f64 {
-    let a = u[1].atan2(u[0]).to_degrees();
+    let a = u[1].atan2_p(u[0]).to_degrees();
     let a = if a > 90.0 + 1e-9 {
         a - 180.0
     } else if a <= -90.0 + 1e-9 {
@@ -158,7 +159,7 @@ fn readable(u: [f64; 2]) -> f64 {
 /// Text centred on segment `mid` along `u`, offset by `n·gap`; candidates: along the line and on the other side.
 fn along(s: String, mid: [f64; 2], u: [f64; 2], n: [f64; 2], h: f64, gap: f64) -> Pending {
     let rot = readable(u);
-    let (sn, cs) = rot.to_radians().sin_cos();
+    let (sn, cs) = rot.to_radians().sin_cos_p();
     let (d, up) = ([cs, sn], [-sn, cs]);
     let w = text_width(&s, h);
     // the baseline is above the dimension line by gap on the n side
@@ -217,9 +218,9 @@ const ON_WALL: f64 = 0.35;
 /// Whether two lines run along each other closer than `APART`, so that they read as one.
 fn beside(a: &super::declutter::Seg, b: &super::declutter::Seg) -> bool {
     let d = [a.1[0] - a.0[0], a.1[1] - a.0[1]];
-    let l = d[0].hypot(d[1]);
+    let l = d[0].hypot_p(d[1]);
     let e = [b.1[0] - b.0[0], b.1[1] - b.0[1]];
-    let m = e[0].hypot(e[1]);
+    let m = e[0].hypot_p(e[1]);
     if l < 1e-9 || m < 1e-9 || (d[0] * e[1] - d[1] * e[0]).abs() > 0.02 * l * m {
         return false;
     }
@@ -234,7 +235,7 @@ fn near_seg(p: [f64; 2], s: &super::declutter::Seg) -> bool {
     let d = [s.1[0] - s.0[0], s.1[1] - s.0[1]];
     let l = d[0] * d[0] + d[1] * d[1];
     let t = if l < 1e-12 { 0.0 } else { (((p[0] - s.0[0]) * d[0] + (p[1] - s.0[1]) * d[1]) / l).clamp(0.0, 1.0) };
-    (p[0] - s.0[0] - t * d[0]).hypot(p[1] - s.0[1] - t * d[1]) <= ON_WALL
+    (p[0] - s.0[0] - t * d[0]).hypot_p(p[1] - s.0[1] - t * d[1]) <= ON_WALL
 }
 
 impl Ctx<'_> {
@@ -248,7 +249,7 @@ impl Ctx<'_> {
             Side::East => [1.0, 0.0],
         };
         let u = norm([pb[0] - pa[0], pb[1] - pa[1]])?;
-        let len = (pb[0] - pa[0]).hypot(pb[1] - pa[1]);
+        let len = (pb[0] - pa[0]).hypot_p(pb[1] - pa[1]);
         if len < num(self.dim, "inner_min") {
             return None;
         }
@@ -258,7 +259,7 @@ impl Ctx<'_> {
             pb,
             u,
             n,
-            up: [-rot.sin(), rot.cos()],
+            up: [-rot.sin_p(), rot.cos_p()],
             s: format!("{}{}", if radius { "R" } else { "" }, format_length(value, self.units)),
             value,
             fixed: radius,
@@ -275,7 +276,7 @@ impl Ctx<'_> {
         let at = |p: [f64; 2], o: f64| [p[0] + it.n[0] * o, p[1] + it.n[1] * o];
         let on = |p: [f64; 2]| walls.iter().any(|s| near_seg(p, s));
         let ends = (on(at(it.pa, first)), on(at(it.pb, first)));
-        let len = (it.pb[0] - it.pa[0]).hypot(it.pb[1] - it.pa[1]);
+        let len = (it.pb[0] - it.pa[0]).hypot_p(it.pb[1] - it.pa[1]);
         let w = text_width(&it.s, th);
         let k = w + 1.0;
         let slides = if len > 2.0 * k {
@@ -378,7 +379,7 @@ pub(super) fn said_once(items: Vec<InnerDim>) -> Vec<InnerDim> {
                 && (o.u[0] * it.u[1] - o.u[1] * it.u[0]).abs() < 1e-6
                 && (p.0 - q.0).abs() < SAME
                 && (p.1 - q.1).abs() < SAME
-                && (m[0] - n[0]).hypot(m[1] - n[1]) <= REACH
+                && (m[0] - n[0]).hypot_p(m[1] - n[1]) <= REACH
         };
         if it.fixed || !out.iter().any(says) {
             out.push(it);
@@ -537,7 +538,7 @@ impl Ctx<'_> {
                 pen.line(arc_pts(c, rp, *a0, *a1), false, wd, DIMS);
                 let dir = |a: f64| {
                     let t = a.to_radians();
-                    [t.cos(), t.sin()]
+                    [t.cos_p(), t.sin_p()]
                 };
                 for (a, s) in [(*a0, 1.0), (*a1, -1.0)] {
                     let e = dir(a);
@@ -575,7 +576,7 @@ impl Ctx<'_> {
                 let c = tf(*center);
                 let rp = paper_mm(*radius, self.scale);
                 let t = angle.to_radians();
-                let e = [t.cos(), t.sin()];
+                let e = [t.cos_p(), t.sin_p()];
                 let tip = [c[0] + e[0] * rp, c[1] + e[1] * rp];
                 pen.line(vec![c, tip], false, wd, DIMS);
                 self.tick(pen, tip, [-e[0], -e[1]], [-e[1], e[0]]);
@@ -595,7 +596,7 @@ impl Ctx<'_> {
                 pen.line(arc_pts(c, rp, *a0, *a1), false, wd, DIMS);
                 let dir = |a: f64| {
                     let t = a.to_radians();
-                    [t.cos(), t.sin()]
+                    [t.cos_p(), t.sin_p()]
                 };
                 for (a, s) in [(*a0, 1.0), (*a1, -1.0)] {
                     let e = dir(a);

@@ -10,6 +10,7 @@
 //! are "on the plane"). The result is welded: nearby vertices merge, T-junctions are inserted into
 //! neighbouring edges. Validation: every edge is used exactly twice in opposite directions, coordinates are finite.
 
+use crate::pm::Pm;
 use std::collections::{BTreeMap, HashMap};
 
 use crate::math::{v3, Tol, V3};
@@ -275,7 +276,7 @@ impl Body {
                 let (la, lb, lc) = (a.len(), b.len(), c.len());
                 let num = a.dot(b.cross(c));
                 let den = la * lb * lc + a.dot(b) * lc + a.dot(c) * lb + b.dot(c) * la;
-                w += 2.0 * num.atan2(den);
+                w += 2.0 * num.atan2_p(den);
             }
         }
         w / (4.0 * std::f64::consts::PI)
@@ -767,7 +768,7 @@ impl EdgeGrid {
         } else {
             (hi - lo).len().max(1e-9)
         };
-        let cell = diag / (pts.len() as f64).cbrt().max(1.0);
+        let cell = diag / (pts.len() as f64).cbrt_p().max(1.0);
         let mut g = EdgeGrid {
             lo,
             cell,

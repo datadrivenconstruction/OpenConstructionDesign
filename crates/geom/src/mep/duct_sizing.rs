@@ -4,6 +4,7 @@
 //! Friction: Darcy-Weisbach, friction factor by the Altshul formula (steel duct, k = 0.15 mm).
 
 /// Air density, kg/m3.
+use crate::pm::Pm;
 pub const RHO: f64 = 1.2;
 /// Kinematic viscosity of air, m2/s.
 pub const NU: f64 = 1.5e-5;
@@ -37,7 +38,7 @@ pub fn friction(q: f64, dh: f64, area: f64) -> f64 {
     }
     let v = velocity(q, area);
     let re = v * dh / NU;
-    let lambda = 0.11 * (ROUGH / dh + 68.0 / re).powf(0.25);
+    let lambda = 0.11 * (ROUGH / dh + 68.0 / re).powf_p(0.25);
     lambda / dh * dynamic(v)
 }
 

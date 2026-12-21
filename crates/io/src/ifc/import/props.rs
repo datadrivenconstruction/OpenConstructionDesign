@@ -3,6 +3,7 @@
 //! Element data → `prop` rows: attributes, type, property sets (type then instance),
 //! quantities, materials, classification; project georeferencing. Keys are "Set.Name".
 
+use ddc_geom::pm::Pm;
 use std::collections::HashMap;
 
 use super::{ImportError, PProp, PVal, Rd};
@@ -628,7 +629,7 @@ pub fn site_crs(f: &StepFile, u: &Units) -> Option<ddc_model::SiteProps> {
     let at = |i: usize| Rd::arg(m, i).as_f64().filter(|v| v.is_finite());
     let (e, n, h) = (at(2)?, at(3)?, at(4).unwrap_or(0.0));
     let north = match (at(5), at(6)) {
-        (Some(a), Some(b)) => -b.atan2(a).to_degrees(),
+        (Some(a), Some(b)) => -b.atan2_p(a).to_degrees(),
         _ => 0.0,
     };
     let vertical = text(3).filter(|v| ddc_model::crs_code_valid(v)).unwrap_or_default();
@@ -682,7 +683,7 @@ pub fn georef(f: &StepFile, u: &Units) -> Vec<PProp> {
             real(
                 &mut o,
                 "Georef.XAxisRotation",
-                Some(b.atan2(a).to_degrees()),
+                Some(b.atan2_p(a).to_degrees()),
                 "deg",
             );
         }
@@ -709,7 +710,7 @@ pub fn georef(f: &StepFile, u: &Units) -> Vec<PProp> {
             real(
                 &mut o,
                 "Georef.TrueNorth",
-                Some((-x).atan2(*y).to_degrees()),
+                Some((-x).atan2_p(*y).to_degrees()),
                 "deg",
             );
             break;

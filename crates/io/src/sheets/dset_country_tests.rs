@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The drawing set follows the country of the project, and nothing changes without one.
 
+use ddc_geom::pm::Pm;
 use ddc_model::{Model, WallSpec};
 
 use super::dset_fixture::building;
@@ -157,7 +158,7 @@ fn every_plan_shows_true_north() {
         for f in found {
             // from the middle of the circle to the tip: counter-clockwise from the top
             let (dx, dy) = (f[0][0] - f[2][0], f[0][1] - f[2][1]);
-            let (s, c) = f64::to_radians(deg).sin_cos();
+            let (s, c) = f64::to_radians(deg).sin_cos_p();
             assert!((dx + 5.0 * s).abs() < 1e-3 && (dy - 5.0 * c).abs() < 1e-3, "{country} {deg}");
         }
         let ids: Vec<i64> = drawn.iter().map(|x| x.0).collect();

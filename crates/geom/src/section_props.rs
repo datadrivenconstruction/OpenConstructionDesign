@@ -25,6 +25,7 @@
 //!   within 1 % when all edges are parallel to y or z, within 2 % for compact shapes with
 //!   curved or sloped edges, up to 5 % for thin walls sloped to the axes (staircase boundary).
 
+use crate::pm::Pm;
 use std::f64::consts::PI;
 
 use crate::math::{v2, V2};
@@ -133,7 +134,7 @@ fn round(d: f64, di: f64) -> SectionProps {
             (0..n)
                 .map(|k| {
                     let a = 2.0 * PI * k as f64 / n as f64;
-                    v2(r * a.cos(), r * a.sin())
+                    v2(r * a.cos_p(), r * a.sin_p())
                 })
                 .collect()
         };
@@ -177,7 +178,7 @@ pub fn rect_torsion(b: f64, h: f64) -> f64 {
     let s: f64 = (0..20)
         .map(|k| {
             let n = (2 * k + 1) as f64;
-            (n * PI * a / (2.0 * c)).tanh() / n.powi(5)
+            (n * PI * a / (2.0 * c)).tanh_p() / n.powi(5)
         })
         .sum();
     a * c.powi(3) / 3.0 * (1.0 - 192.0 / PI.powi(5) * c / a * s)
@@ -383,11 +384,11 @@ fn exact_part(rings: &[Ring]) -> SectionProps {
     let iz = m[4] - a * cy * cy;
     let iyz = m[5] - a * cy * cz;
     let mean = (iy + iz) / 2.0;
-    let rad = ((iy - iz) / 2.0).hypot(iyz);
+    let rad = ((iy - iz) / 2.0).hypot_p(iyz);
     let alpha = if rad <= 1e-12 * mean.abs() {
         0.0
     } else {
-        0.5 * (-2.0 * iyz).atan2(iy - iz)
+        0.5 * (-2.0 * iyz).atan2_p(iy - iz)
     };
     let (dy, dz) = rings[0].iter().fold((0.0f64, 0.0f64), |(y, z), p| {
         (y.max((p.x - cy).abs()), z.max((p.y - cz).abs()))

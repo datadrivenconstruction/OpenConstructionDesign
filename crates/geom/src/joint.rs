@@ -11,6 +11,7 @@
 //! Drive: damped Gauss-Newton with a minimum-norm step (the rest of the assembly moves as
 //! little as possible), the driven coordinate clamped to its limits.
 
+use crate::pm::Pm;
 use ddc_solver::{gauss, RowSpace};
 
 pub type Vec3 = [f64; 3];
@@ -73,7 +74,7 @@ pub fn exp(w: Vec3) -> Mat3 {
         return I3;
     }
     let k = scale(w, 1.0 / th);
-    let (s, c) = th.sin_cos();
+    let (s, c) = th.sin_cos_p();
     let mut r = [[0.0; 3]; 3];
     for (i, row) in r.iter_mut().enumerate() {
         for (j, v) in row.iter_mut().enumerate() {
@@ -116,7 +117,7 @@ impl Pose {
     }
     /// The turn about the vertical, if the pose has no tilt.
     pub fn yaw(&self, tol: f64) -> Option<f64> {
-        (self.r[2][2] > 1.0 - tol).then(|| self.r[1][0].atan2(self.r[0][0]))
+        (self.r[2][2] > 1.0 - tol).then(|| self.r[1][0].atan2_p(self.r[0][0]))
     }
 }
 
@@ -383,7 +384,7 @@ impl Assembly {
         let (a, b) = self.sides(j);
         match c {
             Coord::Angle if j.kind.turns() => {
-                Some(dot(cross(b.x, a.x), b.z).atan2(dot(b.x, a.x)))
+                Some(dot(cross(b.x, a.x), b.z).atan2_p(dot(b.x, a.x)))
             }
             Coord::Slide if j.kind.slides() => Some(dot(sub(a.p, b.p), b.z)),
             _ => None,

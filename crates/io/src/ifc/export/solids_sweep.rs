@@ -9,6 +9,7 @@
 //! radius; IFC4 has no helix curve). Kinks, varying twist or scale on a non-circular profile,
 //! mirrored planes and IFC2X3 output -> None: the caller tessellates.
 
+use ddc_geom::pm::Pm;
 use std::cell::Cell;
 use std::f64::consts::{PI, TAU};
 
@@ -55,10 +56,10 @@ fn circle_r(ring: &BulgeRing) -> Option<f64> {
         if bu.abs() < 1e-12 || (a.len() - r0).abs() > 1e-9 * r0.max(1.0) {
             return None;
         }
-        let th = 4.0 * bu.atan();
+        let th = 4.0 * bu.atan_p();
         let ch = (b - a).len();
-        let rr = ch / (2.0 * (th / 2.0).sin().abs());
-        let h = rr * (th / 2.0).cos();
+        let rr = ch / (2.0 * (th / 2.0).sin_p().abs());
+        let h = rr * (th / 2.0).cos_p();
         let d = (b - a) * (1.0 / ch);
         let c = (a + b) * 0.5 + v2(-d.y, d.x) * (h * th.signum());
         if c.len() > 1e-9 * r0.max(1.0) || (rr - r0).abs() > 1e-9 * r0.max(1.0) {

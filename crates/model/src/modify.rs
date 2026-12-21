@@ -5,6 +5,7 @@
 //! panels follow their host via `along`/indices, dimensions that reference elements stay
 //! associative, and joints and rooms are recomputed by `regenerate`.
 
+use ddc_geom::pm::Pm;
 use ddc_geom::arc::ArcAxis;
 use ddc_geom::{v2, Tol};
 use rusqlite::{params, types::Value, Connection, OptionalExtension};
@@ -170,7 +171,7 @@ impl Xf {
     /// Frame of a turned group instance: flip across the vertical axis through `c` when
     /// `mirror`, then rotate by `ang` about `c`.
     pub(crate) fn about(c: P, ang: f64, mirror: bool) -> Self {
-        let (s, co) = ang.sin_cos();
+        let (s, co) = ang.sin_cos_p();
         let f = if mirror { -1.0 } else { 1.0 };
         let m = [[co * f, -s], [s * f, co]];
         let r = mul(m, c);
@@ -191,7 +192,7 @@ impl Xf {
         }
     }
     fn rotate(c: P, ang: f64) -> Self {
-        let (s, co) = ang.sin_cos();
+        let (s, co) = ang.sin_cos_p();
         let m = [[co, -s], [s, co]];
         let r = mul(m, c);
         Xf {
@@ -210,7 +211,7 @@ impl Xf {
     }
     fn mirror(a: P, b: P) -> Option<Self> {
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-        let l = dx.hypot(dy);
+        let l = dx.hypot_p(dy);
         if l < EPS {
             return None;
         }
@@ -270,7 +271,7 @@ fn cross(a: P, b: P) -> f64 {
     a.0 * b.1 - a.1 * b.0
 }
 fn len(a: P) -> f64 {
-    a.0.hypot(a.1)
+    a.0.hypot_p(a.1)
 }
 fn unit(a: P) -> P {
     scale(a, 1.0 / len(a))
@@ -1268,10 +1269,10 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
             let p = xf.p((x, y));
             // L = M·R(rot)·Sᵐ; new reflection m' = m ⊕ det<0, R(rot') = L·Sᵐ'
             let k = if m != 0 { -1.0 } else { 1.0 };
-            let col0 = xf.v((k * rot.cos(), k * rot.sin()));
+            let col0 = xf.v((k * rot.cos_p(), k * rot.sin_p()));
             let nm = (m != 0) != mir;
             let k2 = if nm { -1.0 } else { 1.0 };
-            let nr = (k2 * col0.1).atan2(k2 * col0.0);
+            let nr = (k2 * col0.1).atan2_p(k2 * col0.0);
             // a plan reflection S passes through the plan turn as S·T·S on the tilt
             let tilt: Option<String> = db.query_row("SELECT tilt FROM comp WHERE id=?1", [id], |r| r.get(0))?;
             let tilt = crate::components::tilt_parse(tilt).map(|q| match mir {
@@ -1295,14 +1296,14 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
             )?;
             let p = xf.p((x, y));
             let top = tx.zip(ty).map(|t| xf.p(t));
-            let d = xf.v((rot.cos(), rot.sin()));
+            let d = xf.v((rot.cos_p(), rot.sin_p()));
             db.execute(
                 "UPDATE col SET x=?2,y=?3,rotation=?4,tx=?5,ty=?6 WHERE id=?1",
                 params![
                     id,
                     p.0,
                     p.1,
-                    d.1.atan2(d.0),
+                    d.1.atan2_p(d.0),
                     top.map(|t| t.0),
                     top.map(|t| t.1)
                 ],

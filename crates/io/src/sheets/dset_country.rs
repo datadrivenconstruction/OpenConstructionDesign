@@ -3,6 +3,7 @@
 //! What the country of the project asks of a drawing set: the coarsest scale of its views (no
 //! country, nothing asked); and the north arrow, which stands on every plan of a set.
 
+use ddc_geom::pm::Pm;
 use ddc_model::country_profile::Val;
 use ddc_model::Model;
 
@@ -102,7 +103,7 @@ pub(super) fn draw_north(pen: &mut Pen, right: f64, top: f64, n: &North) {
     let letter_w = text_w(&n.letter, LETTER);
     let side = reach.max(R + 1.0 + letter_w);
     let c = [right + SPACE + side, top - reach - 1.0];
-    let (s, k) = n.deg.to_radians().sin_cos();
+    let (s, k) = n.deg.to_radians().sin_cos_p();
     // along the arrow, and to its right
     let at = |u: f64, v: f64| [c[0] - s * u + k * v, c[1] + k * u + s * v];
     pen.line(arc_pts(c, R, 0.0, 360.0), true, 0.25, TITLES);

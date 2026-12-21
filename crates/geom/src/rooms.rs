@@ -6,6 +6,7 @@
 //! at nodes and intersection points, and faces are traced along half-edges. A bounded face whose
 //! interior point lies in no footprint (exact `point_in_ring`) is a room.
 
+use crate::pm::Pm;
 use std::cmp::Ordering;
 use std::collections::{BTreeSet, HashMap};
 
@@ -172,7 +173,7 @@ fn clearance(p: V2, rings: &[&[V2]]) -> f64 {
             } else {
                 0.0
             };
-            best = best.min((p.x - a.x - u * dx).hypot(p.y - a.y - u * dy));
+            best = best.min((p.x - a.x - u * dx).hypot_p(p.y - a.y - u * dy));
         }
     }
     best

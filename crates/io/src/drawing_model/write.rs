@@ -5,6 +5,7 @@
 //! fills (HATCH) keep their layer and pen. Block INSERTs whose primitives are untouched are
 //! written as INSERTs of their definitions (see `blocks`); edited ones as their primitives.
 
+use ddc_geom::pm::Pm;
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::TAU;
 
@@ -47,7 +48,7 @@ impl Placement {
     /// Model point (m) -> file point (drawing units).
     pub(super) fn pt(&self, q: P) -> [f64; 3] {
         let (x, y) = (q.0 - self.offset.0, q.1 - self.offset.1);
-        let (s, c) = self.rot.sin_cos();
+        let (s, c) = self.rot.sin_cos_p();
         let k = self.k();
         [(c * x + s * y) / k, (-s * x + c * y) / k, 0.0]
     }
@@ -245,8 +246,8 @@ impl Ends {
 
 fn arc_ends(c: P, r: f64, a0: f64, a1: f64) -> (P, P) {
     (
-        (c.0 + r * a0.cos(), c.1 + r * a0.sin()),
-        (c.0 + r * a1.cos(), c.1 + r * a1.sin()),
+        (c.0 + r * a0.cos_p(), c.1 + r * a0.sin_p()),
+        (c.0 + r * a1.cos_p(), c.1 + r * a1.sin_p()),
     )
 }
 
@@ -701,7 +702,7 @@ fn match_ring(
                 continue;
             };
             let tol = TOL.max(a.r * 1e-9);
-            let on = |x: P| ((x.0 - a.c.0).hypot(x.1 - a.c.1) - a.r).abs() <= tol;
+            let on = |x: P| ((x.0 - a.c.0).hypot_p(x.1 - a.c.1) - a.r).abs() <= tol;
             let mut j = i + 1;
             let mut ok = false;
             while j <= n {
@@ -716,7 +717,7 @@ fn match_ring(
                 j += 1;
             }
             if ok {
-                let b = ((a.a1 - a.a0) / 4.0).tan();
+                let b = ((a.a1 - a.a0) / 4.0).tan_p();
                 found = Some((k, j, if fwd { b } else { -b }));
                 break;
             }

@@ -10,6 +10,7 @@
 //! Quantities are exact: face area from the polygon, volume under the roof Σ plan·z(centre),
 //! layer volume = true area × thickness (a sheet, with vertical ends).
 
+use crate::pm::Pm;
 use std::collections::HashMap;
 
 use crate::math::{v2, v3, V2, V3};
@@ -617,7 +618,7 @@ impl Footprint {
         }
         let (ring, slopes, eaves) = normalize(&self.ring, &self.slopes, eaves)?;
         let n = ring.len();
-        let speed = |deg: Option<f64>| deg.map_or(0.0, |d| 1.0 / d.to_radians().tan());
+        let speed = |deg: Option<f64>| deg.map_or(0.0, |d| 1.0 / d.to_radians().tan_p());
         let s0: Vec<f64> = slopes.iter().map(|s| speed(*s)).collect();
         let smax = s0.iter().cloned().fold(0.0, f64::max);
         if smax <= 0.0 {
@@ -1342,10 +1343,10 @@ mod tests {
         .build()
         .unwrap();
         let q = r.quantities();
-        let t30 = 30f64.to_radians().tan();
+        let t30 = 30f64.to_radians().tan_p();
         assert_eq!(r.faces.len(), 4);
         near(q.plan_area, 60.0, "plan");
-        near(q.area, 60.0 / 30f64.to_radians().cos(), "area");
+        near(q.area, 60.0 / 30f64.to_radians().cos_p(), "area");
         near(q.ridge, 4.0, "ridge");
         near(q.hip, 4.0 * (18.0 + 9.0 * t30 * t30).sqrt(), "hip");
         near(q.eave, 32.0, "eave");
@@ -1369,13 +1370,13 @@ mod tests {
         .build()
         .unwrap();
         let q = r.quantities();
-        let t30 = 30f64.to_radians().tan();
+        let t30 = 30f64.to_radians().tan_p();
         near(q.ridge, 10.0, "ridge");
-        near(q.area, 60.0 / 30f64.to_radians().cos(), "area");
+        near(q.area, 60.0 / 30f64.to_radians().cos_p(), "area");
         near(q.gable_area, 6.0 * 3.0 * t30, "gables");
         near(q.volume_under, 0.5 * 6.0 * 3.0 * t30 * 10.0, "volume");
         near(q.hip, 0.0, "hip");
-        near(q.rake, 4.0 * 3.0 / 30f64.to_radians().cos(), "rake");
+        near(q.rake, 4.0 * 3.0 / 30f64.to_radians().cos_p(), "rake");
     }
 
     #[test]
@@ -1429,7 +1430,7 @@ mod tests {
         .build()
         .unwrap();
         let q = r.quantities();
-        let (t30, c30) = (30f64.to_radians().tan(), 30f64.to_radians().cos());
+        let (t30, c30) = (30f64.to_radians().tan_p(), 30f64.to_radians().cos_p());
         assert_eq!(r.faces.len(), 6);
         near(q.plan_area, 96.0, "plan");
         near(q.area, 96.0 / c30, "area");
@@ -1451,12 +1452,12 @@ mod tests {
         .build()
         .unwrap();
         let q = r.quantities();
-        let s = 1.0 / 60f64.to_radians().tan();
+        let s = 1.0 / 60f64.to_radians().tan_p();
         // lower band: outline 10×6 → (10−2s)×(6−2s) at height 1
         let (l1, w1) = (10.0 - 2.0 * s, 6.0 - 2.0 * s);
         near(q.ridge, l1 - w1, "upper ridge");
         let lower_plan = 60.0 - l1 * w1;
-        let c = |d: f64| d.to_radians().cos();
+        let c = |d: f64| d.to_radians().cos_p();
         near(q.area, lower_plan / c(60.0) + l1 * w1 / c(20.0), "area");
         let deck = Footprint {
             mansard: Some((1.0, None)),
@@ -1499,7 +1500,7 @@ mod tests {
             for (edge, deg) in [(0usize, 30.0f64), (1, 45.0)] {
                 let f = r.faces.iter().find(|f| f.edge == edge && f.sloped).unwrap();
                 let nn = newell(&f.pts);
-                let tilt = (nn.x * nn.x + nn.y * nn.y).sqrt().atan2(nn.z).to_degrees();
+                let tilt = (nn.x * nn.x + nn.y * nn.y).sqrt().atan2_p(nn.z).to_degrees();
                 near(tilt, deg, "slope");
                 let n = nn * (1.0 / nn.len());
                 for p in &f.pts {
@@ -1675,7 +1676,7 @@ mod eave_tests {
         let f = house(vec![Some(30.0); 4]);
         let r = f.build_eaves(&[Some(1.2), None, None, None]).unwrap();
         assert!(near(extent(&r), [-0.5, -1.2, 10.5, 6.5]), "{:?}", extent(&r));
-        let tan = 30f64.to_radians().tan();
+        let tan = 30f64.to_radians().tan_p();
         let eave = |y: f64| {
             r.lines
                 .iter()

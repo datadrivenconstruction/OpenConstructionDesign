@@ -6,6 +6,7 @@
 //! too coarse for them, and the schedule takes sizes from the catalogue, not from volumes.
 //! Material text carries tags the realism checks read: `S355;plate`, `8.8;bolt=M20;hole=22`.
 
+use crate::pm::Pm;
 use std::f64::consts::PI;
 
 use super::catalog::{catalog, fmt_mm, BoltSize};
@@ -178,7 +179,7 @@ pub fn ngon(c: V2, r: f64, n: usize, phase: f64) -> Vec<V2> {
     (0..n)
         .map(|i| {
             let a = phase + 2.0 * PI * i as f64 / n as f64;
-            c + v2(r * a.cos(), r * a.sin())
+            c + v2(r * a.cos_p(), r * a.sin_p())
         })
         .collect()
 }

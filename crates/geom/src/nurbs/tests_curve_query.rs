@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use std::f64::consts::PI;
 
 use super::super::Curve;
@@ -53,7 +54,7 @@ fn arc_length_and_fractions() {
     // a third of the circle by arc length is 120 degrees from the start
     let q = c.point(c.at_fraction(1.0 / 3.0));
     let a = 2.0 * PI / 3.0;
-    assert!((q - v3(2.0 * a.cos(), 2.0 * a.sin(), 2.0)).len() < 1e-9, "{q:?}");
+    assert!((q - v3(2.0 * a.cos_p(), 2.0 * a.sin_p(), 2.0)).len() < 1e-9, "{q:?}");
     let arc = Curve::arc(v3(0.0, 0.0, 0.0), v3(1.0, 0.0, 0.0), v3(0.0, 1.0, 0.0), 1.0, 0.0, PI / 2.0).unwrap();
     let m = arc.point(arc.at_fraction(0.5));
     let h = 0.5f64.sqrt();

@@ -7,6 +7,7 @@
 //! `Varying` keeps the bottom flat, V = A·t + Σ area·mean dz; `Constant` makes the bottom follow the top, V = A·t.
 //! Also here: a flat roof from a slope arrow and a dormer cut-out in the roof.
 
+use crate::pm::Pm;
 use crate::math::{v2, v3, V2, V3};
 use crate::mesh::Mesh;
 use crate::predicates::point_in_ring;
@@ -570,7 +571,7 @@ pub fn cut_roof(roof: &Roof, hole: &[V2], inclined_only: bool) -> Roof {
     let mut faces = vec![];
     for f in &roof.faces {
         let nrm = newell(&f.pts);
-        let flat = nrm.x.hypot(nrm.y) <= 1e-9 * nrm.len();
+        let flat = nrm.x.hypot_p(nrm.y) <= 1e-9 * nrm.len();
         let (flo, fhi) = bb(&mut f.pts.iter().map(|p| v2(p.x, p.y)));
         let apart = fhi.x <= hlo.x || flo.x >= hhi.x || fhi.y <= hlo.y || flo.y >= hhi.y;
         if !f.sloped || nrm.z.abs() < 1e-12 || (inclined_only && flat) || apart {
@@ -676,7 +677,7 @@ mod tests {
         let ring: Vec<V2> = (0..96)
             .map(|k| {
                 let a = k as f64 * std::f64::consts::TAU / 96.0;
-                v2(4.0 + 2.213 * a.cos(), 3.0 + 2.213 * a.sin())
+                v2(4.0 + 2.213 * a.cos_p(), 3.0 + 2.213 * a.sin_p())
             })
             .collect();
         let shape = SlabShape {
@@ -814,11 +815,11 @@ mod tests {
             &[v2(5.0, 1.0), v2(7.0, 1.0), v2(7.0, 3.0), v2(5.0, 3.0)],
         );
         let q1 = cut.quantities();
-        let k = 1.0 / 30f64.to_radians().cos();
+        let k = 1.0 / 30f64.to_radians().cos_p();
         assert!((q0.plan_area - q1.plan_area - 4.0).abs() < 1e-9);
         assert!((q0.area - q1.area - 4.0 * k).abs() < 1e-9);
         // hip top height at points: z = 3 + tan30·distance to the nearest eave
-        let t = 30f64.to_radians().tan();
+        let t = 30f64.to_radians().tan_p();
         for (p, d) in [
             (v2(6.0, 2.0), 2.0),
             (v2(1.0, 4.0), 1.0),

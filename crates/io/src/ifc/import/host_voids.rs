@@ -4,6 +4,7 @@
 //! becomes a plan hole of its host (slab profile hole, roof host opening). Anything else leaves
 //! the host whole and is reported; nothing is dropped silently.
 
+use ddc_geom::pm::Pm;
 use ddc_geom::{poly, v2, V2};
 use ddc_model::{Error, RoofKind, Snapshots};
 use rusqlite::{params, Connection};
@@ -92,7 +93,7 @@ impl Rd<'_> {
             }
             _ => return Err("unsupported opening body"),
         };
-        let near = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1) <= 1e-6;
+        let near = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot_p(a.1 - b.1) <= 1e-6;
         let mut ring: Vec<(f64, f64)> = vec![];
         for p in pts {
             let q = (snap(p[0]), snap(p[1]));

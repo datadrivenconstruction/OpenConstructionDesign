@@ -5,6 +5,7 @@
 //! wall/room edit in the same transaction (like `wall_qty`), with no "stale" flag; no `room_qty`
 //! row means the room is not enclosed.
 
+use ddc_geom::pm::Pm;
 use ddc_geom::rooms::{arrange_with_lines, Arrangement, Region};
 use ddc_geom::{v2, Tol, V2};
 use rusqlite::{params, Connection};
@@ -251,7 +252,7 @@ fn outline_qty(db: &Connection, id: i64, h: f64) -> Result<(), Error> {
     for i in 0..n {
         let (p, q) = (ring[i], ring[(i + 1) % n]);
         a2 += p.0 * q.1 - q.0 * p.1;
-        per += (q.0 - p.0).hypot(q.1 - p.1);
+        per += (q.0 - p.0).hypot_p(q.1 - p.1);
     }
     let area = 0.5 * a2.abs();
     if area <= Tol::default().length.powi(2) {
@@ -377,7 +378,7 @@ fn check_sep(db: &Connection, s: &SepSpec) -> Result<(), Error> {
         x.get(0)
     })?;
     let fin = [s.a.0, s.a.1, s.b.0, s.b.1].iter().all(|v| v.is_finite());
-    if lv == 0 || !fin || (s.a.0 - s.b.0).hypot(s.a.1 - s.b.1) <= Tol::default().length {
+    if lv == 0 || !fin || (s.a.0 - s.b.0).hypot_p(s.a.1 - s.b.1) <= Tol::default().length {
         return invalid(format!(
             "room separator: bad level {} or degenerate/non-finite segment",
             s.level

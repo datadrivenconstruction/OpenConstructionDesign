@@ -5,6 +5,7 @@
 //! Adding, placement/visibility changes and removal are journal operations (undo); the load
 //! stamp is cache state, not an edit, so it is not journaled. Link geometry lives in `geo`.
 
+use ddc_geom::pm::Pm;
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::ops::Inv;
@@ -55,13 +56,13 @@ impl Transform {
     }
 
     pub fn apply2(&self, x: f64, y: f64) -> (f64, f64) {
-        let (s, c) = self.rot.sin_cos();
+        let (s, c) = self.rot.sin_cos_p();
         (c * x - s * y + self.dx, s * x + c * y + self.dy)
     }
 
     /// Host point -> link point.
     pub fn inverse(&self, q: [f64; 3]) -> [f64; 3] {
-        let (s, c) = self.rot.sin_cos();
+        let (s, c) = self.rot.sin_cos_p();
         let (x, y) = (q[0] - self.dx, q[1] - self.dy);
         [c * x + s * y, -s * x + c * y, q[2] - self.dz]
     }

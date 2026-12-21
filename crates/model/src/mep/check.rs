@@ -6,6 +6,7 @@
 //! is ignored, so exceeding one is a remark, not an error. Verified numbers of the project
 //! country are cited (`std_rules`).
 
+use ddc_geom::pm::Pm;
 use std::collections::HashMap;
 
 use ddc_geom::cancel;
@@ -456,7 +457,7 @@ fn suggest(s: &RunSpec, area: f64) -> String {
 fn min_slope(pts: &[(f64, f64, f64)]) -> Option<f64> {
     let mut out: Option<f64> = None;
     for w in pts.windows(2) {
-        let run = (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1);
+        let run = (w[1].0 - w[0].0).hypot_p(w[1].1 - w[0].1);
         let dz = (w[1].2 - w[0].2).abs();
         if run >= SLOPE_MIN_LEG && dz < run {
             let pct = dz / run * 100.0;
@@ -468,11 +469,11 @@ fn min_slope(pts: &[(f64, f64, f64)]) -> Option<f64> {
 
 /// A level leg of `a` runs along a level leg of `b`, right under it.
 fn lies_below(a: &[V3], b: &[V3]) -> bool {
-    let level = |w: &[V3]| (w[1].x - w[0].x).hypot(w[1].y - w[0].y) > 10.0 * (w[1].z - w[0].z).abs();
+    let level = |w: &[V3]| (w[1].x - w[0].x).hypot_p(w[1].y - w[0].y) > 10.0 * (w[1].z - w[0].z).abs();
     a.windows(2).filter(|w| level(w)).any(|p| {
         b.windows(2).filter(|w| level(w)).any(|q| {
             let (dx, dy) = (p[1].x - p[0].x, p[1].y - p[0].y);
-            let len = dx.hypot(dy);
+            let len = dx.hypot_p(dy);
             let local = |t: V3| {
                 let (x, y) = (t.x - p[0].x, t.y - p[0].y);
                 ((x * dx + y * dy) / len, (x * dy - y * dx) / len)
@@ -510,7 +511,7 @@ pub(super) fn min_fall(kind: SystemKind, s: &RunSpec) -> f64 {
 /// Capacity of a half-full pipe (Manning), l/s.
 fn half_full_capacity(d: f64, slope_pct: f64) -> f64 {
     let a = std::f64::consts::PI * d * d / 8.0;
-    a * (d / 4.0).powf(2.0 / 3.0) * (slope_pct / 100.0).sqrt() / MANNING_N * 1000.0
+    a * (d / 4.0).powf_p(2.0 / 3.0) * (slope_pct / 100.0).sqrt() / MANNING_N * 1000.0
 }
 
 /// Part of a run's axis between two of its points, going from `a` to `b`.
@@ -536,7 +537,7 @@ fn skewed(pts: &[V3], tag: u8, dir: V3) -> bool {
     };
     leg.normalized().dot(dir.normalized()) < APPROACH_MIN_COS
         || pts.windows(2).any(|w| {
-            let plan = (w[1].x - w[0].x).hypot(w[1].y - w[0].y);
+            let plan = (w[1].x - w[0].x).hypot_p(w[1].y - w[0].y);
             let dz = (w[1].z - w[0].z).abs();
             dz > plan * MAX_TILT && dz * MAX_TILT < plan
         })
@@ -700,7 +701,7 @@ impl Model {
         let node_at = |n: &MepNetwork, at: (f64, f64, f64)| {
             n.nodes
                 .iter()
-                .position(|x| (x.at.0 - at.0).hypot(x.at.1 - at.1).hypot(x.at.2 - at.2) < PORT_TOL)
+                .position(|x| (x.at.0 - at.0).hypot_p(x.at.1 - at.1).hypot_p(x.at.2 - at.2) < PORT_TOL)
         };
         let n_nodes = net.as_ref().map_or(0, |n| n.nodes.len());
         let mut load = vec![0.0; n_nodes];
@@ -800,8 +801,8 @@ impl Model {
                     .windows(2)
                     .map(|w| {
                         (w[1].0 - w[0].0)
-                            .hypot(w[1].1 - w[0].1)
-                            .hypot(w[1].2 - w[0].2)
+                            .hypot_p(w[1].1 - w[0].1)
+                            .hypot_p(w[1].2 - w[0].2)
                     })
                     .sum();
                 MepRunFlow {
@@ -831,8 +832,8 @@ impl Model {
                 let s = &specs[run];
                 let pts = s.pts();
                 let d0 = (pts[0].x - at.0)
-                    .hypot(pts[0].y - at.1)
-                    .hypot(pts[0].z - at.2);
+                    .hypot_p(pts[0].y - at.1)
+                    .hypot_p(pts[0].z - at.2);
                 issues.push(MepIssue::OpenEnd {
                     run: *run,
                     end: u8::from(d0 > PORT_TOL),

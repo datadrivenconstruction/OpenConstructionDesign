@@ -5,6 +5,7 @@
 //! solids and quantities come from `ddc_geom::stair`. A railing follows a stair edge, an edge of
 //! another host (`edge_host`) or a sketch; `stair_qty`/`railing_qty` are derived.
 
+use ddc_geom::pm::Pm;
 use ddc_geom::section::{Prism, Zfn};
 use ddc_geom::stair::{
     Railing, RailingLayout, RailingQty, Shape, Stair, StairDef, StairPlan, StairQty,
@@ -946,7 +947,7 @@ mod tests {
             let p = m.railing_geom(id).unwrap().path;
             assert!(p.len() > 10, "railing {id}: {} points", p.len());
             for q in &p {
-                assert!(((q.x - 2.0).hypot(q.y - 1.0) - rad).abs() < 1e-6, "railing {id} leaves radius {rad}: {q:?}");
+                assert!(((q.x - 2.0).hypot_p(q.y - 1.0) - rad).abs() < 1e-6, "railing {id} leaves radius {rad}: {q:?}");
             }
             assert!(p.windows(2).all(|w| w[1].z >= w[0].z - 1e-9), "railing {id} does not climb: {p:?}");
             assert!((p.last().unwrap().z - top).abs() < 1e-6, "railing {id} stops at {:?}, top {top}", p.last());

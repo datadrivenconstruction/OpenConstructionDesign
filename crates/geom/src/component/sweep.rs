@@ -10,6 +10,7 @@
 //! sweep String rect(...) path(...) upright                               # stays plumb on a slope
 //! ```
 
+use crate::pm::Pm;
 use super::smooth::through;
 use super::{Expr, Profile};
 use crate::math::{v2, v3, V2, V3};
@@ -51,7 +52,7 @@ fn bearings(p: &[V2]) -> Option<Vec<(f64, V2)>> {
     let mut a: Vec<(f64, V2)> = p
         .iter()
         .map(|q| {
-            let t = (q.y - c.y).atan2(q.x - c.x).rem_euclid(TAU);
+            let t = (q.y - c.y).atan2_p(q.x - c.x).rem_euclid(TAU);
             (if t > TAU - 1e-6 { t - TAU } else { t }, *q)
         })
         .collect();
@@ -64,7 +65,7 @@ fn bearings(p: &[V2]) -> Option<Vec<(f64, V2)>> {
 /// Distances along the outline as parts of a turn, from the point nearest the +x side.
 fn lengths(p: &[V2]) -> Vec<(f64, V2)> {
     let (c, n) = (centre(p), p.len());
-    let off = |q: V2| (q.y - c.y).atan2(q.x - c.x).abs();
+    let off = |q: V2| (q.y - c.y).atan2_p(q.x - c.x).abs();
     let first = (0..n).min_by(|i, j| off(p[*i]).total_cmp(&off(p[*j]))).unwrap_or(0);
     let total: f64 = (0..n).map(|k| (p[(k + 1) % n] - p[k]).len()).sum();
     let mut at = 0.0;
@@ -110,7 +111,7 @@ pub(super) fn matched(outlines: &[Vec<V2>]) -> Vec<Vec<V2>> {
                         let (b, a) = (m[j], m[(j + m.len() - 1) % m.len()]);
                         let e = b.1 - a.1;
                         if star {
-                            let d = v2(t.cos(), t.sin());
+                            let d = v2(t.cos_p(), t.sin_p());
                             let x = d.cross(e);
                             if x.abs() > 1e-12 {
                                 return c + d * ((a.1 - c).cross(e) / x);
@@ -190,7 +191,7 @@ impl Run<'_> {
         let mut out = vec![];
         for (t, joint) in stops {
             let size = if self.scale.len() > 1 { through(&evenly_at, |j| self.scale[j], t) } else { 1.0 };
-            let (sn, cs) = (self.twist * t).sin_cos();
+            let (sn, cs) = (self.twist * t).sin_cos_p();
             let outline: Vec<V2> = (0..self.sections[0].len())
                 .map(|i| {
                     let q = match self.sections {

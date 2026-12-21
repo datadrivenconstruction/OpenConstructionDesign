@@ -4,6 +4,7 @@
 //! individual rivets are compact instances (20 bytes) of a few prototype meshes per size and
 //! level of detail, so a tower with millions of rivets stays in tens of megabytes.
 
+use crate::pm::Pm;
 use crate::math::{v3, V3};
 use crate::mesh::Mesh;
 use std::f64::consts::PI;
@@ -307,7 +308,7 @@ pub fn proto_mesh(s: &RivetSize, lod: u8) -> Mesh {
     for &(r, z) in &prof {
         for i in 0..n {
             let a = 2.0 * PI * i as f64 / n as f64;
-            pos.push(v3(r * a.cos(), r * a.sin(), z));
+            pos.push(v3(r * a.cos_p(), r * a.sin_p(), z));
         }
     }
     for j in 0..prof.len() - 1 {

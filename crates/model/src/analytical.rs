@@ -7,6 +7,7 @@
 //! Adjustments (`analytical_adj`): end offsets and releases. Export is plain JSON.
 //! The assembly is cached until the next file change ([`Model::analytical`]).
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
@@ -645,7 +646,7 @@ fn section_axes(u: V3, rotation: f64) -> (V3, V3) {
         h.normalized()
     };
     let ez = u.cross(ey);
-    let (c, s) = (rotation.cos(), rotation.sin());
+    let (c, s) = (rotation.cos_p(), rotation.sin_p());
     (ey * c + ez * s, ez * c - ey * s)
 }
 

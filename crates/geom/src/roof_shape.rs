@@ -6,6 +6,7 @@
 //! cut-out in a slope; edges of adjacent faces are welded, so no T-junctions and the roof body is closed),
 //! eave soffit (between the roof's outer loop and the support line).
 
+use crate::pm::Pm;
 use crate::arc::{axis_length, BulgeRing};
 use crate::math::{v2, v3, Tol, V2, V3};
 use crate::mesh::Mesh;
@@ -118,7 +119,7 @@ pub fn preset(
     let along = |r: usize| {
         let e = rv(r);
         let l = e.len() * ax.len();
-        l > 0.0 && (e.cross(ax) / l).abs() < 10f64.to_radians().sin()
+        l > 0.0 && (e.cross(ax) / l).abs() < 10f64.to_radians().sin_p()
     };
     // convex corner at the end of run r (between r and r+1)
     let convex_at = |r: usize| {
@@ -224,11 +225,11 @@ impl ArcExtrusion {
             len += axis_length(v2(p.0, p.1), v2(q.0, q.1), b);
             under += (q.0 - p.0) * (p.1 + q.1) / 2.0;
             if b.abs() > 1e-12 {
-                let c = (q.0 - p.0).hypot(q.1 - p.1);
+                let c = (q.0 - p.0).hypot_p(q.1 - p.1);
                 let r = c * (1.0 + b * b) / (4.0 * b.abs());
-                let th = 4.0 * b.abs().atan();
+                let th = 4.0 * b.abs().atan_p();
                 // bulge > 0: the arc lies to the right of p→q (lower as u grows)
-                under -= b.signum() * r * r / 2.0 * (th - th.sin());
+                under -= b.signum() * r * r / 2.0 * (th - th.sin_p());
             }
         }
         (len, under)
@@ -653,22 +654,22 @@ mod tests {
         assert_eq!(m, None);
         let q = build(&r, Preset::Gable, 30.0, 0.0).quantities();
         near(q.plan_area, l * w, 1e-9);
-        near(q.area, l * w / th.cos(), 1e-9);
-        let h = w / 2.0 * th.tan();
+        near(q.area, l * w / th.cos_p(), 1e-9);
+        let h = w / 2.0 * th.tan_p();
         near(q.volume_under, l * w * h / 2.0, 1e-9);
         near(q.gable_area, w * h, 1e-9);
         near(q.ridge, l, 1e-9);
         // hip: V = h·W·(L − W/3)/2
         let q = build(&r, Preset::Hip, 30.0, 0.0).quantities();
-        near(q.area, l * w / th.cos(), 1e-9);
+        near(q.area, l * w / th.cos_p(), 1e-9);
         near(q.volume_under, h * w * (l - w / 3.0) / 2.0, 1e-9);
         near(q.ridge, l - w, 1e-9);
         // shed: the slope is on the longest edge, rising across the full width
         let (s, _) = preset(&r, Preset::Shed, 30.0, None, 0.0);
         assert_eq!(s.iter().filter(|x| x.is_some()).count(), 1);
         let q = build(&r, Preset::Shed, 30.0, 0.0).quantities();
-        near(q.area, l * w / th.cos(), 1e-9);
-        near(q.volume_under, l * w * w * th.tan() / 2.0, 1e-9);
+        near(q.area, l * w / th.cos_p(), 1e-9);
+        near(q.volume_under, l * w * w * th.tan_p() / 2.0, 1e-9);
     }
 
     #[test]
@@ -687,8 +688,8 @@ mod tests {
         assert!(q.gable_area > 0.0);
         assert!(g.lines.iter().any(|l| l.kind == LineKind::Break));
         // broken: lower slope 1.5/tan60 in plan on each side, top at 25°
-        let run_lo = 1.5 / 60f64.to_radians().tan();
-        let rise_hi = (4.0 - run_lo) * 25f64.to_radians().tan();
+        let run_lo = 1.5 / 60f64.to_radians().tan_p();
+        let rise_hi = (4.0 - run_lo) * 25f64.to_radians().tan_p();
         let top = g.top_at(v2(5.0, 4.0)).unwrap();
         near(top, 3.0 + 1.5 + rise_hi, 1e-9);
     }
@@ -807,7 +808,7 @@ mod tests {
         let t = 0.25;
         let after = c.roof.quantities();
         near(after.area, before.area - 1.2, 1e-9);
-        let cos = 30f64.to_radians().cos();
+        let cos = 30f64.to_radians().cos_p();
         near(after.plan_area, before.plan_area - 1.2 * cos, 1e-9);
         // corners lie on the slope plane; the cut-out length is along the slope
         near(
@@ -960,7 +961,7 @@ mod tests {
         };
         let c = cut_opening(&r, &o).unwrap();
         let q = c.roof.quantities();
-        let ra = 0.6 * 0.6 * 30f64.to_radians().cos();
+        let ra = 0.6 * 0.6 * 30f64.to_radians().cos_p();
         near(before.plan_area - q.plan_area, ra, 1e-9);
         near(c.roof.mesh(0.2).volume(), q.area * 0.2, 1e-9);
     }

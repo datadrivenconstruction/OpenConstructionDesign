@@ -3,6 +3,7 @@
 //! Views: a level plan at a cut height. The result is primitives in model coordinates (m),
 //! with no paper quantities: line weights, text heights and dimension offsets are set by the sheet (ddc-io).
 
+use ddc_geom::pm::Pm;
 use ddc_geom::arc::{ArcAxis, CHORD_SAG};
 use ddc_geom::layered::{Layer, Strip};
 use ddc_geom::{v2, Tol};
@@ -187,7 +188,7 @@ impl WallRow {
             Some(ax) => {
                 let a = ax.angle_at(t);
                 let r = ax.radius_at(o);
-                (ax.center.x + r * a.cos(), ax.center.y + r * a.sin())
+                (ax.center.x + r * a.cos_p(), ax.center.y + r * a.sin_p())
             }
             None => {
                 let (d, n) = self.frame();
@@ -316,7 +317,7 @@ fn area(r: &[P]) -> f64 {
 }
 
 fn ang(v: P) -> f64 {
-    let a = v.1.atan2(v.0).to_degrees();
+    let a = v.1.atan2_p(v.0).to_degrees();
     let a = if a < 0.0 { a + 360.0 } else { a };
     // Removes -0/360 and rounding noise so the output is byte-for-byte stable.
     (a * 1e9).round() / 1e9 % 360.0
@@ -819,7 +820,7 @@ fn corners(r: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
     let bend = |k: usize| {
         let (a, b, c) = (r[(k + n - 1) % n], r[k], r[(k + 1) % n]);
         let (u, v) = ((b.0 - a.0, b.1 - a.1), (c.0 - b.0, c.1 - b.1));
-        (u.0 * v.1 - u.1 * v.0).abs() > 1e-9 * u.0.hypot(u.1).max(v.0.hypot(v.1)) || u.0 * v.0 + u.1 * v.1 < 0.0
+        (u.0 * v.1 - u.1 * v.0).abs() > 1e-9 * u.0.hypot_p(u.1).max(v.0.hypot_p(v.1)) || u.0 * v.0 + u.1 * v.1 < 0.0
     };
     let keep: Vec<(f64, f64)> = (0..n).filter(|&k| bend(k)).map(|k| r[k]).collect();
     if keep.len() < 3 { r } else { keep }
@@ -1330,7 +1331,7 @@ pub(crate) mod tests {
         let full = std::f64::consts::PI / 2.0 * (25.0 - 4.8 * 4.8);
         // The gap has parallel sides 0.9 apart: between circles of 5 and 4.8 m it is the difference
         // of two half bands, half * sqrt(r^2 - half^2) + r^2 asin(half / r).
-        let band = |r: f64| 0.45 * (r * r - 0.45 * 0.45).sqrt() + r * r * (0.45 / r).asin();
+        let band = |r: f64| 0.45 * (r * r - 0.45 * 0.45).sqrt() + r * r * (0.45 / r).asin_p();
         let gap = band(5.0) - band(4.8);
         assert!(
             (area - (full - gap)).abs() < 2e-3,
@@ -1344,7 +1345,7 @@ pub(crate) mod tests {
             _ => None,
         });
         let h = leaf.unwrap();
-        let (sn, cs) = (12.45f64 / 5.0).sin_cos();
+        let (sn, cs) = (12.45f64 / 5.0).sin_cos_p();
         let (out, along) = (h.0 * cs + h.1 * sn, h.1 * cs - h.0 * sn);
         let chord = (25.0f64 - 0.45 * 0.45).sqrt();
         assert!(

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use super::*;
 use crate::SolidSpec;
 use ddc_geom::gsolid::Frame;
@@ -16,7 +17,7 @@ fn ngon(n: usize, r: f64) -> Vec<V2> {
     (0..n)
         .map(|i| {
             let a = TAU * i as f64 / n as f64 + PI / n as f64;
-            v2(r * a.cos(), r * a.sin())
+            v2(r * a.cos_p(), r * a.sin_p())
         })
         .collect()
 }

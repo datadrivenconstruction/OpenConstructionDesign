@@ -4,6 +4,7 @@
 //! parameterisation of ISO 10303-42 so that `Su x Sv` is the surface normal; projection of
 //! points to parameters, periods and degenerate (pole) sides.
 
+use ddc_geom::pm::Pm;
 use std::f64::consts::{FRAC_PI_2, TAU};
 
 use super::curve::{placement, point, weights, Basis, MAXD};
@@ -100,7 +101,7 @@ impl Surf {
             "CYLINDRICAL_SURFACE" => Kind::Cyl(rad(2)?),
             "CONICAL_SURFACE" => {
                 let r = num(2).filter(|r| *r >= 0.0).ok_or_else(|| format!("#{id}: bad radius"))?;
-                let t = (num(3).ok_or_else(|| format!("#{id}: bad semi-angle"))? * ang).tan();
+                let t = (num(3).ok_or_else(|| format!("#{id}: bad semi-angle"))? * ang).tan_p();
                 if !t.is_finite() || (r == 0.0 && t == 0.0) {
                     return Err(format!("#{id}: degenerate cone"));
                 }
@@ -148,15 +149,15 @@ impl Surf {
         let ax = &self.ax;
         match &self.kind {
             Kind::Plane => ax.at(u, v, 0.0),
-            Kind::Cyl(r) => ax.at(r * u.cos(), r * u.sin(), v),
+            Kind::Cyl(r) => ax.at(r * u.cos_p(), r * u.sin_p(), v),
             Kind::Cone(r, t) => {
                 let rho = r + v * t;
-                ax.at(rho * u.cos(), rho * u.sin(), v)
+                ax.at(rho * u.cos_p(), rho * u.sin_p(), v)
             }
-            Kind::Sphere(r) => ax.at(r * v.cos() * u.cos(), r * v.cos() * u.sin(), r * v.sin()),
+            Kind::Sphere(r) => ax.at(r * v.cos_p() * u.cos_p(), r * v.cos_p() * u.sin_p(), r * v.sin_p()),
             Kind::Torus(big, r) => {
-                let rho = big + r * v.cos();
-                ax.at(rho * u.cos(), rho * u.sin(), r * v.sin())
+                let rho = big + r * v.cos_p();
+                ax.at(rho * u.cos_p(), rho * u.sin_p(), r * v.sin_p())
             }
             Kind::Spline(n) => n.at(self.wrap(0, u), self.wrap(1, v)),
         }
@@ -186,16 +187,16 @@ impl Surf {
         let ax = &self.ax;
         match &self.kind {
             Kind::Plane => Some(ax.z),
-            Kind::Cyl(_) => Some(ax.dir(u.cos(), u.sin(), 0.0)),
+            Kind::Cyl(_) => Some(ax.dir(u.cos_p(), u.sin_p(), 0.0)),
             Kind::Cone(r, t) => {
                 let rho = r + v * t;
                 if rho.abs() <= self.tol * 1e-3 {
                     return None;
                 }
-                unit(mul(ax.dir(u.cos(), u.sin(), -t), rho.signum()))
+                unit(mul(ax.dir(u.cos_p(), u.sin_p(), -t), rho.signum()))
             }
             Kind::Sphere(_) | Kind::Torus(..) => {
-                Some(ax.dir(v.cos() * u.cos(), v.cos() * u.sin(), v.sin()))
+                Some(ax.dir(v.cos_p() * u.cos_p(), v.cos_p() * u.sin_p(), v.sin_p()))
             }
             Kind::Spline(_) => {
                 let (su, sv) = self.derivs(q);
@@ -207,14 +208,14 @@ impl Surf {
     /// Parameters of `p` and, per direction, whether that parameter is undefined there (pole).
     pub fn project(&self, p: V, hint: Option<[f64; 2]>) -> ([f64; 2], [bool; 2]) {
         let l = self.ax.local(p);
-        let rho = l[0].hypot(l[1]);
+        let rho = l[0].hypot_p(l[1]);
         let sing = rho <= self.tol * 1e-3;
-        let u = l[1].atan2(l[0]);
+        let u = l[1].atan2_p(l[0]);
         match &self.kind {
             Kind::Plane => ([l[0], l[1]], [false; 2]),
             Kind::Cyl(_) | Kind::Cone(..) => ([u, l[2]], [sing, false]),
-            Kind::Sphere(_) => ([u, l[2].atan2(rho)], [sing, false]),
-            Kind::Torus(big, _) => ([u, l[2].atan2(rho - big)], [sing, false]),
+            Kind::Sphere(_) => ([u, l[2].atan2_p(rho)], [sing, false]),
+            Kind::Torus(big, _) => ([u, l[2].atan2_p(rho - big)], [sing, false]),
             Kind::Spline(_) => self.invert(p, hint),
         }
     }

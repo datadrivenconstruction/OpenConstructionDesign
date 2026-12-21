@@ -4,6 +4,7 @@
 //! SOLID/TRACE, DIMENSION, LEADER) turned into drawable entities: polylines, fills and inserts of
 //! the anonymous dimension blocks. Curves are evaluated on the true curve within a chord tolerance.
 
+use ddc_geom::pm::Pm;
 use std::f64::consts::TAU;
 
 use super::entities::*;
@@ -279,13 +280,13 @@ pub(crate) fn ray(rec: &[Pair]) -> Option<Ray> {
         dir: (getf(rec, 11, 0.0), getf(rec, 21, 0.0)),
         half,
     };
-    (r.dir.0.hypot(r.dir.1) > 1e-12).then_some(r)
+    (r.dir.0.hypot_p(r.dir.1) > 1e-12).then_some(r)
 }
 
 impl Ray {
     /// The part inside the box as a line.
     pub fn clip(&self, b: Box2) -> Option<Entity> {
-        let n = self.dir.0.hypot(self.dir.1);
+        let n = self.dir.0.hypot_p(self.dir.1);
         let d = (self.dir.0 / n, self.dir.1 / n);
         let (mut t0, mut t1) = (if self.half { 0.0 } else { f64::MIN }, f64::MAX);
         for (o, d, lo, hi) in [(self.at.0, d.0, b.0 .0, b.1 .0), (self.at.1, d.1, b.0 .1, b.1 .1)] {
@@ -492,7 +493,7 @@ fn polyline(rec: &[Pair], verts: &[&[Pair]], out: &mut Vec<Lowered>) {
 /// `sag` (drawing units) caps the absolute sag; infinity leaves only the relative bound.
 fn steps(span: f64, r: f64, sag: f64) -> usize {
     let rel = (sag / r.max(1e-300)).clamp(1e-6, 1e-3);
-    let dt = 2.0 * (1.0f64 - rel).acos();
+    let dt = 2.0 * (1.0f64 - rel).acos_p();
     ((span.abs() / dt).ceil() as usize).clamp(4, 4096)
 }
 
@@ -527,8 +528,8 @@ fn ellipse(rec: &[Pair], sag: f64) -> Option<Entity> {
         .map(|j| {
             let t = t0 + (t1 - t0) * j as f64 / k as f64;
             (
-                c.0 + m[0] * t.cos() + minor.0 * t.sin(),
-                c.1 + m[1] * t.cos() + minor.1 * t.sin(),
+                c.0 + m[0] * t.cos_p() + minor.0 * t.sin_p(),
+                c.1 + m[1] * t.cos_p() + minor.1 * t.sin_p(),
             )
         })
         .collect();
@@ -651,7 +652,7 @@ impl Nurbs {
         budget: &mut usize,
     ) {
         let (pa, pb, pm) = (self.at(a), self.at(b), self.at((a + b) / 2.0));
-        let chord = ((pa.0 + pb.0) / 2.0 - pm.0).hypot((pa.1 + pb.1) / 2.0 - pm.1);
+        let chord = ((pa.0 + pb.0) / 2.0 - pm.0).hypot_p((pa.1 + pb.1) / 2.0 - pm.1);
         if depth < 10 && chord > tol && *budget > 0 {
             *budget -= 1;
             self.refine(a, (a + b) / 2.0, tol, depth + 1, out, budget);
@@ -668,7 +669,7 @@ fn bbox_diag(pts: &[(f64, f64)]) -> f64 {
         lo = (lo.0.min(p.0), lo.1.min(p.1));
         hi = (hi.0.max(p.0), hi.1.max(p.1));
     }
-    (hi.0 - lo.0).hypot(hi.1 - lo.1)
+    (hi.0 - lo.0).hypot_p(hi.1 - lo.1)
 }
 
 /// Uniform Catmull-Rom through fit points (8 pieces per span).
@@ -724,7 +725,7 @@ fn spline(rec: &[Pair], sag: f64) -> Option<Entity> {
     // closed curve: the last point repeats the first
     if closed && pts.len() > 2 {
         let (a, b) = (pts[0], pts[pts.len() - 1]);
-        if (a.0 - b.0).hypot(a.1 - b.1) <= 1e-9 * bbox_diag(&pts).max(1.0) {
+        if (a.0 - b.0).hypot_p(a.1 - b.1) <= 1e-9 * bbox_diag(&pts).max(1.0) {
             pts.pop();
         }
     }
@@ -763,27 +764,27 @@ fn arc_pts(c: (f64, f64), r: f64, s: f64, e: f64, ccw: bool) -> Vec<(f64, f64)> 
     (0..=k)
         .map(|j| {
             let t = sign * (s + (e - s) * j as f64 / k as f64);
-            (c.0 + r * t.cos(), c.1 + r * t.sin())
+            (c.0 + r * t.cos_p(), c.1 + r * t.sin_p())
         })
         .collect()
 }
 
 fn bulge_pts(a: (f64, f64), b: (f64, f64), bulge: f64) -> Vec<(f64, f64)> {
-    let th = 4.0 * bulge.atan();
-    let ch = (b.0 - a.0).hypot(b.1 - a.1);
+    let th = 4.0 * bulge.atan_p();
+    let ch = (b.0 - a.0).hypot_p(b.1 - a.1);
     if ch <= 0.0 || th.abs() < 1e-12 {
         return vec![];
     }
-    let r = ch / (2.0 * (th / 2.0).sin().abs());
-    let h = r * (th / 2.0).cos() * th.signum();
+    let r = ch / (2.0 * (th / 2.0).sin_p().abs());
+    let h = r * (th / 2.0).cos_p() * th.signum();
     let (nx, ny) = (-(b.1 - a.1) / ch, (b.0 - a.0) / ch);
     let c = ((a.0 + b.0) / 2.0 + nx * h, (a.1 + b.1) / 2.0 + ny * h);
-    let a0 = (a.1 - c.1).atan2(a.0 - c.0);
+    let a0 = (a.1 - c.1).atan2_p(a.0 - c.0);
     let k = steps(th, r, f64::INFINITY);
     (1..k)
         .map(|j| {
             let t = a0 + th * j as f64 / k as f64;
-            (c.0 + r * t.cos(), c.1 + r * t.sin())
+            (c.0 + r * t.cos_p(), c.1 + r * t.sin_p())
         })
         .collect()
 }
@@ -836,7 +837,7 @@ fn hatch_loop(cur: &mut Cur) -> Option<Vec<(f64, f64)>> {
                     let ratio = cur.f(40)?;
                     let (s, e) = (cur.f(50)?, cur.f(51)?);
                     let ccw = cur.f(73).unwrap_or(1.0) != 0.0;
-                    let r = m.0.hypot(m.1);
+                    let r = m.0.hypot_p(m.1);
                     let minor = (-m.1 * ratio, m.0 * ratio);
                     arc_pts((0.0, 0.0), 1.0, s, e, ccw)
                         .into_iter()
@@ -885,7 +886,7 @@ fn hatch_loop(cur: &mut Cur) -> Option<Vec<(f64, f64)>> {
             // edges chain end to start: drop a repeated joint
             let mut it = seg.into_iter();
             if let (Some(first), Some(&last)) = (it.next(), pts.last()) {
-                if (first.0 - last.0).hypot(first.1 - last.1) > 1e-9 {
+                if (first.0 - last.0).hypot_p(first.1 - last.1) > 1e-9 {
                     pts.push(first);
                 }
             } else if let Some(first) = pts.is_empty().then_some(()).and(None::<(f64, f64)>) {
@@ -895,7 +896,7 @@ fn hatch_loop(cur: &mut Cur) -> Option<Vec<(f64, f64)>> {
         }
         // first point of the very first edge was skipped by the chaining above when `pts` was empty
         if let (Some(&a), Some(&b)) = (pts.first(), pts.last()) {
-            if pts.len() > 2 && (a.0 - b.0).hypot(a.1 - b.1) <= 1e-9 {
+            if pts.len() > 2 && (a.0 - b.0).hypot_p(a.1 - b.1) <= 1e-9 {
                 pts.pop();
             }
         }
@@ -985,7 +986,7 @@ fn solid(rec: &[Pair]) -> Option<Fill> {
     for q in pts {
         if ring
             .last()
-            .is_none_or(|l: &(f64, f64)| (l.0 - q.0).hypot(l.1 - q.1) > 1e-12)
+            .is_none_or(|l: &(f64, f64)| (l.0 - q.0).hypot_p(l.1 - q.1) > 1e-12)
         {
             ring.push(q);
         }
@@ -1090,7 +1091,7 @@ pub fn pattern_segments(
         return Some(out);
     }
     for pl in lines {
-        let (s, c) = pl.angle.to_radians().sin_cos();
+        let (s, c) = pl.angle.to_radians().sin_cos_p();
         let d = (c, s);
         let nrm = (-s, c);
         // spacing between parallel lines and the shift along them per line
@@ -1184,7 +1185,7 @@ pub fn circle_ring(c: (f64, f64), r: f64) -> Vec<(f64, f64)> {
     (0..k)
         .map(|j| {
             let t = TAU * j as f64 / k as f64;
-            (c.0 + r * t.cos(), c.1 + r * t.sin())
+            (c.0 + r * t.cos_p(), c.1 + r * t.sin_p())
         })
         .collect()
 }
@@ -1313,7 +1314,7 @@ mod tests {
         )
         .unwrap();
         for q in s.points(1e-6) {
-            assert!((q.0.hypot(q.1) - 1.0).abs() < 1e-12);
+            assert!((q.0.hypot_p(q.1) - 1.0).abs() < 1e-12);
         }
     }
 
@@ -1387,7 +1388,7 @@ mod tests {
         assert_eq!(h.lines.len(), 1);
         // horizontal lines y=1..3 cross the hole: two pieces each; y=0 and 4 lie on the edge
         let segs = pattern_segments(&h.loops, &h.lines, 10_000).unwrap();
-        let total: f64 = segs.iter().map(|(a, b)| (b.0 - a.0).hypot(b.1 - a.1)).sum();
+        let total: f64 = segs.iter().map(|(a, b)| (b.0 - a.0).hypot_p(b.1 - a.1)).sum();
         // y=1 and y=3 run along hole edges (ambiguous), y=2 gives 1+1
         assert!(segs
             .iter()

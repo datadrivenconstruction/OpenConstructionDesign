@@ -6,6 +6,7 @@
 //! Regions are rings filled by the even-odd rule, so holes work. A work budget stops dense
 //! patterns before they hang the drawing.
 
+use ddc_geom::pm::Pm;
 use serde_json::{json, Value as J};
 
 type P = (f64, f64);
@@ -129,7 +130,7 @@ fn family_strokes(
     let (sp, shift) = (f.spacing * k, f.shift * k);
     let dashes: Vec<f64> = f.dashes.iter().map(|d| d * k).collect();
     let period: f64 = dashes.iter().sum();
-    let (s, c) = f.angle.to_radians().sin_cos();
+    let (s, c) = f.angle.to_radians().sin_cos_p();
     let (d, n) = ((c, s), (-s, c));
     let o = (f.origin.0, f.origin.1);
     let proj = |p: P| -> (f64, f64) {
@@ -320,7 +321,7 @@ mod tests {
     }
 
     fn total_len(v: &[(P, P)]) -> f64 {
-        v.iter().map(|s| (s.1 .0 - s.0 .0).hypot(s.1 .1 - s.0 .1)).sum()
+        v.iter().map(|s| (s.1 .0 - s.0 .0).hypot_p(s.1 .1 - s.0 .1)).sum()
     }
 
     #[test]

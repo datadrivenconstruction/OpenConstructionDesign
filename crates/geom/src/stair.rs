@@ -6,6 +6,7 @@
 //! A flight is a profile in the (u along the flight, z) plane with a sawtooth of steps on top and an inclined slab
 //! below (thickness along the normal), extruded by the width to the right of the direction. Volume = area × width.
 
+use crate::pm::Pm;
 use crate::brep::Solid;
 use crate::math::{v2, v3, Tol, V2, V3};
 use crate::mesh::Mesh;
@@ -220,7 +221,7 @@ impl StairDef {
                 value: c,
             });
         }
-        let d = v2(self.angle.cos(), self.angle.sin());
+        let d = v2(self.angle.cos_p(), self.angle.sin_p());
         let rt = right(d);
         let w = self.width;
         let p0 = self.origin - rt * (w / 2.0);
@@ -259,7 +260,7 @@ impl StairDef {
                     (0..=4)
                         .map(|j| {
                             let x = a + (b - a) * j as f64 / 4.0;
-                            c + v2(x.cos(), x.sin()) * rad
+                            c + v2(x.cos_p(), x.sin_p()) * rad
                         })
                         .collect()
                 };
@@ -542,7 +543,7 @@ impl Stair {
         let ring = (0..16)
             .map(|k| {
                 let a = std::f64::consts::TAU * k as f64 / 16.0;
-                c + v2(a.cos(), a.sin()) * core
+                c + v2(a.cos_p(), a.sin_p()) * core
             })
             .collect();
         Some((ring, self.z.0, self.z.1))

@@ -3,6 +3,7 @@
 //! Content stream interpreter: graphics state, paths, text, XObject forms,
 //! marked OCG content. Output coordinates are sheet mm (base matrix in `Gs::ctm`).
 
+use ddc_geom::pm::Pm;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -33,7 +34,7 @@ pub fn apply(m: &M, x: f64, y: f64) -> P {
     [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]
 }
 fn vec_len(m: &M, x: f64, y: f64) -> f64 {
-    (m[0] * x + m[2] * y).hypot(m[1] * x + m[3] * y)
+    (m[0] * x + m[2] * y).hypot_p(m[1] * x + m[3] * y)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -919,7 +920,7 @@ impl<'d> Interp<'d> {
         let trm = mul(&r.tm, &gs.ctm);
         let pos = apply(&trm, 0.0, gs.rise);
         let height = vec_len(&trm, 0.0, gs.fs);
-        let rotation = (trm[1]).atan2(trm[0]).to_degrees();
+        let rotation = (trm[1]).atan2_p(trm[0]).to_degrees();
         let mut s = String::new();
         for it in items {
             match it {

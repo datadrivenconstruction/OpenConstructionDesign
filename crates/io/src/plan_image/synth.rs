@@ -5,6 +5,7 @@
 //! axis), as a picture or as a vector sheet, and the score of a read against the truth:
 //! length-weighted overlap of wall axes and the share of openings found.
 
+use ddc_geom::pm::Pm;
 use crate::drawing_model::{OpeningCand, WallCand};
 use crate::pdf::{Item, Sheet, SheetLayer};
 
@@ -47,7 +48,7 @@ fn sub(a: P, b: P) -> P {
     (a.0 - b.0, a.1 - b.1)
 }
 fn len(v: P) -> f64 {
-    v.0.hypot(v.1)
+    v.0.hypot_p(v.1)
 }
 fn unit(v: P) -> P {
     let l = len(v);
@@ -159,7 +160,7 @@ impl SynthPlan {
                 let swing: Vec<P> = (0..=24)
                     .map(|k| {
                         let a = std::f64::consts::FRAC_PI_2 * k as f64 / 24.0;
-                        (h.0 + o.width * (n.0 * a.cos() + d.0 * a.sin()), h.1 + o.width * (n.1 * a.cos() + d.1 * a.sin()))
+                        (h.0 + o.width * (n.0 * a.cos_p() + d.0 * a.sin_p()), h.1 + o.width * (n.1 * a.cos_p() + d.1 * a.sin_p()))
                     })
                     .collect();
                 out.push(swing);
@@ -326,7 +327,7 @@ impl Axis {
     }
     /// The point lies on this axis within `tol` and the thicknesses agree within `tol_t`.
     fn covers(&self, p: P, d: P, t: f64, tol: f64, tol_t: f64) -> bool {
-        if (self.d.0 * d.1 - self.d.1 * d.0).abs() > 1f64.to_radians().sin() || (self.t - t).abs() > tol_t {
+        if (self.d.0 * d.1 - self.d.1 * d.0).abs() > 1f64.to_radians().sin_p() || (self.t - t).abs() > tol_t {
             return false;
         }
         let r = sub(p, self.a);

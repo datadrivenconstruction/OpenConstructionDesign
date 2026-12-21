@@ -3,6 +3,7 @@
 //! Placement rules: an element off the storey of its level, a shaft that cuts nothing, a stair
 //! that runs out of the shaft it stands in.
 
+use ddc_geom::pm::Pm;
 use ddc_geom::predicates::point_in_ring;
 use ddc_geom::{v2, V2};
 
@@ -183,7 +184,7 @@ fn outside_by(p: V2, ring: &[V2]) -> f64 {
             let (dx, dy) = (b.x - a.x, b.y - a.y);
             let len2 = dx * dx + dy * dy;
             let t = if len2 > 0.0 { (((p.x - a.x) * dx + (p.y - a.y) * dy) / len2).clamp(0.0, 1.0) } else { 0.0 };
-            (p.x - a.x - t * dx).hypot(p.y - a.y - t * dy)
+            (p.x - a.x - t * dx).hypot_p(p.y - a.y - t * dy)
         })
         .fold(f64::INFINITY, f64::min)
 }

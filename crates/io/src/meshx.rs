@@ -4,6 +4,7 @@
 //! takes a [`MeshSet`], every mesh reader (glTF, STEP, STL, OBJ) returns one, and
 //! [`import_into`] is the only way such a set enters the model.
 
+use ddc_geom::pm::Pm;
 use std::collections::{HashMap, HashSet};
 
 use ddc_model::Model;
@@ -64,7 +65,7 @@ pub fn linear_to_srgb8(c: f32) -> u8 {
     let s = if c <= 0.003_130_8 {
         c * 12.92
     } else {
-        1.055 * c.powf(1.0 / 2.4) - 0.055
+        1.055 * c.powf_p(1.0 / 2.4) - 0.055
     };
     (s * 255.0).round() as u8
 }
@@ -75,7 +76,7 @@ pub fn srgb8_to_linear(c: u8) -> f32 {
     if c <= 0.04045 {
         c / 12.92
     } else {
-        ((c + 0.055) / 1.055).powf(2.4)
+        ((c + 0.055) / 1.055).powf_p(2.4)
     }
 }
 

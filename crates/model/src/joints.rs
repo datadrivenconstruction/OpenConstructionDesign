@@ -8,6 +8,7 @@
 //! deficit of the joint equations (`ddc_geom::joint`). An instance's orientation is its plan
 //! turn times its tilt (`comp.tilt`), so hinges about any axis drive.
 
+use ddc_geom::pm::Pm;
 use std::collections::BTreeSet;
 
 use ddc_geom::joint::{Assembly, JFrame, Joint, JointError, Pose};
@@ -179,15 +180,15 @@ fn pose(db: &Connection, comp: i64) -> Result<(Pose, f64), Error> {
 /// Plan turn and tilt of a rotation: world = Rz(turn) * tilt; the turn keeps the local x
 /// axis's plan direction (local y's when x stands vertical), no tilt when upright.
 fn split_rotation(r: &[[f64; 3]; 3]) -> (f64, Option<[f64; 4]>) {
-    let yaw = if r[0][0].hypot(r[1][0]) > 1e-6 {
-        r[1][0].atan2(r[0][0])
+    let yaw = if r[0][0].hypot_p(r[1][0]) > 1e-6 {
+        r[1][0].atan2_p(r[0][0])
     } else {
-        (-r[0][1]).atan2(r[1][1])
+        (-r[0][1]).atan2_p(r[1][1])
     };
     if r[2][2] > 1.0 - TILT {
         return (yaw, None);
     }
-    let (s, c) = yaw.sin_cos();
+    let (s, c) = yaw.sin_cos_p();
     let rz_t = [[c, s, 0.0], [-s, c, 0.0], [0.0, 0.0, 1.0]];
     let mut t = [[0.0; 3]; 3];
     for i in 0..3 {
@@ -537,9 +538,9 @@ fn turn_onto(u: [f64; 3], v: [f64; 3]) -> ([[f64; 3]; 3], f64) {
         angle = std::f64::consts::PI;
     } else {
         k = [k[0] / sin, k[1] / sin, k[2] / sin];
-        angle = sin.atan2(c);
+        angle = sin.atan2_p(c);
     }
-    let (s, c) = angle.sin_cos();
+    let (s, c) = angle.sin_cos_p();
     let t = 1.0 - c;
     let r = [
         [c + k[0] * k[0] * t, k[0] * k[1] * t - k[2] * s, k[0] * k[2] * t + k[1] * s],

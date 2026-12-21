@@ -3,6 +3,7 @@
 //! Underlay: lines, arcs, texts, fills and block inserts in metres with a layer name and pen
 //! (colour, weight, dashes), from a DXF or a PDF page.
 
+use ddc_geom::pm::Pm;
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::{PI, TAU};
 
@@ -494,7 +495,7 @@ fn axis_span(pts: &[P]) -> f64 {
 /// For each of the longest segments: the distance to the nearest parallel overlapping one
 /// and the overlap length (drawing units).
 fn wall_gaps(segs: &mut Vec<(P, P)>) -> Vec<(f64, f64)> {
-    let len = |s: &(P, P)| (s.1 .0 - s.0 .0).hypot(s.1 .1 - s.0 .1);
+    let len = |s: &(P, P)| (s.1 .0 - s.0 .0).hypot_p(s.1 .1 - s.0 .1);
     segs.retain(|s| {
         [s.0 .0, s.0 .1, s.1 .0, s.1 .1]
             .iter()
@@ -717,8 +718,8 @@ impl Affine2 {
 
     /// Angle of the image of the direction at angle `a`.
     pub fn ang(&self, a: f64) -> f64 {
-        let (s, c) = a.sin_cos();
-        (self.m[2] * c + self.m[3] * s).atan2(self.m[0] * c + self.m[1] * s)
+        let (s, c) = a.sin_cos_p();
+        (self.m[2] * c + self.m[3] * s).atan2_p(self.m[0] * c + self.m[1] * s)
     }
 }
 
@@ -1140,7 +1141,7 @@ impl Underlay {
             fills: (0..self.fills.len()).collect(),
         };
         self.transform_pick(&all, pivot, rot, d, false);
-        let (s, c) = rot.sin_cos();
+        let (s, c) = rot.sin_cos_p();
         let m = |q: &mut P| {
             let (x, y) = (q.0 - pivot.0, q.1 - pivot.1);
             *q = (pivot.0 + c * x - s * y + d.0, pivot.1 + s * x + c * y + d.1);
@@ -1161,7 +1162,7 @@ impl Underlay {
     /// Rotate and shift the selected primitives; `copy` — add transformed copies.
     /// Returns a selection pointing at the result (the copies or the primitives themselves).
     pub fn transform_pick(&mut self, pick: &Pick, pivot: P, rot: f64, d: P, copy: bool) -> Pick {
-        let (s, c) = rot.sin_cos();
+        let (s, c) = rot.sin_cos_p();
         let m = |q: &mut P| {
             let (x, y) = (q.0 - pivot.0, q.1 - pivot.1);
             *q = (pivot.0 + c * x - s * y + d.0, pivot.1 + s * x + c * y + d.1);
@@ -1221,10 +1222,10 @@ impl Underlay {
                 t.height *= k;
                 t.fmt.linear(xf.m, k);
                 let mut r = xf.ang(t.rotation);
-                if mir && r.cos() < -1e-9 {
+                if mir && r.cos_p() < -1e-9 {
                     r += PI;
                 }
-                t.rotation = r.sin().atan2(r.cos());
+                t.rotation = r.sin_p().atan2_p(r.cos_p());
             }),
             closed: apply(&mut self.closed, &pick.closed, copy, &mut |p| {
                 p.pts.iter_mut().for_each(m);
@@ -1334,7 +1335,7 @@ impl Underlay {
                 let n = ((sweep.abs() / (PI / 16.0)).ceil() as usize).clamp(2, 256);
                 for j in 1..n {
                     let t = a0 + sweep * j as f64 / n as f64;
-                    ring.push((c.0 + r * t.cos(), c.1 + r * t.sin()));
+                    ring.push((c.0 + r * t.cos_p(), c.1 + r * t.sin_p()));
                 }
             }
             if ring.iter().all(|p| p.0.is_finite() && p.1.is_finite()) {
@@ -1407,16 +1408,16 @@ impl Underlay {
 /// Arc of a segment with bulge: centre, radius, start angle, signed sweep (rad);
 /// `None` for a degenerate chord or non-finite values.
 fn bulge_arc(a: P, b: P, bulge: f64) -> Option<(P, f64, f64, f64)> {
-    let th = 4.0 * bulge.atan();
-    let ch = (b.0 - a.0).hypot(b.1 - a.1);
+    let th = 4.0 * bulge.atan_p();
+    let ch = (b.0 - a.0).hypot_p(b.1 - a.1);
     if !(ch > 1e-12 && th.abs() > 1e-12 && ch.is_finite() && th.is_finite()) {
         return None;
     }
-    let r = ch / (2.0 * (th / 2.0).sin().abs());
-    let h = r * (th / 2.0).cos() * th.signum();
+    let r = ch / (2.0 * (th / 2.0).sin_p().abs());
+    let h = r * (th / 2.0).cos_p() * th.signum();
     let (nx, ny) = (-(b.1 - a.1) / ch, (b.0 - a.0) / ch);
     let c = ((a.0 + b.0) / 2.0 + nx * h, (a.1 + b.1) / 2.0 + ny * h);
-    let a0 = (a.1 - c.1).atan2(a.0 - c.0);
+    let a0 = (a.1 - c.1).atan2_p(a.0 - c.0);
     [c.0, c.1, r, a0]
         .iter()
         .all(|v| v.is_finite())
@@ -1468,21 +1469,21 @@ fn arc_from_polyline(pts: &[P]) -> Option<(P, f64, f64, f64)> {
     let sq = |p: P| p.0 * p.0 + p.1 * p.1;
     let ux = (sq(a) * (b.1 - c.1) + sq(b) * (c.1 - a.1) + sq(c) * (a.1 - b.1)) / d;
     let uy = (sq(a) * (c.0 - b.0) + sq(b) * (a.0 - c.0) + sq(c) * (b.0 - a.0)) / d;
-    let r = (a.0 - ux).hypot(a.1 - uy);
+    let r = (a.0 - ux).hypot_p(a.1 - uy);
     if !(r.is_finite() && r > 1e-6) {
         return None;
     }
     let mut total = 0.0;
-    let first = (a.1 - uy).atan2(a.0 - ux);
+    let first = (a.1 - uy).atan2_p(a.0 - ux);
     let mut prev = first;
     let mut sign = 0.0;
     for w in pts.windows(2) {
         let (p, q) = (w[0], w[1]);
-        let rq = (q.0 - ux).hypot(q.1 - uy);
-        if (rq - r).abs() > 0.01 * r + 1e-4 || (q.0 - p.0).hypot(q.1 - p.1) > 0.7 * r {
+        let rq = (q.0 - ux).hypot_p(q.1 - uy);
+        if (rq - r).abs() > 0.01 * r + 1e-4 || (q.0 - p.0).hypot_p(q.1 - p.1) > 0.7 * r {
             return None;
         }
-        let ang = (q.1 - uy).atan2(q.0 - ux);
+        let ang = (q.1 - uy).atan2_p(q.0 - ux);
         let mut dlt = ang - prev;
         while dlt > PI {
             dlt -= TAU;

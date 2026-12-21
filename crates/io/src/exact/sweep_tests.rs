@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use std::collections::BTreeMap;
 use std::f64::consts::FRAC_PI_8;
 
@@ -42,7 +43,7 @@ pub(crate) fn bend() -> Form {
         },
         path: Path3 {
             pts: vec![v3(0.0, 0.0, 0.0), v3(2.0, 0.0, 0.0), v3(3.0, 1.0, 0.0), v3(3.0, 3.0, 0.0)],
-            bulges: vec![0.0, FRAC_PI_8.tan(), 0.0],
+            bulges: vec![0.0, FRAC_PI_8.tan_p(), 0.0],
             smooth: None,
         },
     }
@@ -57,7 +58,7 @@ pub(crate) fn helix() -> Form {
         },
         path: Path3 {
             pts: vec![v3(1.0, 0.0, 0.0), v3(0.0, 1.0, 0.5)],
-            bulges: vec![FRAC_PI_8.tan()],
+            bulges: vec![FRAC_PI_8.tan_p()],
             smooth: None,
         },
     }
@@ -149,7 +150,7 @@ fn corner_next_to_an_arc_falls_back_with_a_reason() {
         },
         path: Path3 {
             pts: vec![v3(0.0, 0.0, 0.0), v3(2.0, 0.0, 0.0), v3(3.0, 1.0, 0.0)],
-            bulges: vec![0.0, -FRAC_PI_8.tan()],
+            bulges: vec![0.0, -FRAC_PI_8.tan_p()],
             smooth: None,
         },
     };
@@ -200,7 +201,7 @@ fn swept_blend_straight_and_curved() {
         top: rect(0.2, 0.2),
         path: Path3 {
             pts: vec![v3(0.0, 0.0, 0.0), v3(2.0, 2.0, 0.0)],
-            bulges: vec![FRAC_PI_8.tan()],
+            bulges: vec![FRAC_PI_8.tan_p()],
             smooth: None,
         },
     };

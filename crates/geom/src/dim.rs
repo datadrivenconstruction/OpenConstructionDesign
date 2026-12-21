@@ -3,6 +3,7 @@
 //! Plan dimensions: linear (aligned/directional), chain, angular, arc length, radius.
 //! Geometry in model coordinates only; paper offsets and arrowheads are set by the sheet.
 
+use crate::pm::Pm;
 use crate::math::{v2, V2};
 
 /// Linear dimension: projections of `a`, `b` onto direction `dir`; the dimension line passes through `base`
@@ -70,7 +71,7 @@ pub fn chain(pts: &[V2], dir: V2, tol: f64) -> Vec<(usize, usize)> {
 
 /// Angle in degrees [0, 360) with last-bit noise suppressed.
 pub fn deg(v: V2) -> f64 {
-    let a = v.y.atan2(v.x).to_degrees();
+    let a = v.y.atan2_p(v.x).to_degrees();
     let a = if a < 0.0 { a + 360.0 } else { a };
     (a * 1e9).round() / 1e9 % 360.0
 }

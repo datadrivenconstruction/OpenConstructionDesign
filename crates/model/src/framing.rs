@@ -5,6 +5,7 @@
 //! layout rules). Ends: a brace ends at the column face it leaves through, or at the bottom/top
 //! of the host beam; a system beam ends at the side face of a beam in its own height band + gap.
 
+use ddc_geom::pm::Pm;
 use std::collections::HashMap;
 
 use ddc_geom::framing::{beam_lines_in, Truss};
@@ -641,7 +642,7 @@ fn joists(s: &BeamSystemSpec, sh: &Shape, elev: f64, beams: &[&Built]) -> Vec<Me
     let z = elev + s.z;
     let ring = pts(&s.ring);
     let holes: Vec<Vec<V2>> = s.holes.iter().map(|h| pts(h)).collect();
-    let d = v2(s.angle.cos(), s.angle.sin());
+    let d = v2(s.angle.cos_p(), s.angle.sin_p());
     let band = {
         let probe = line_member(sh, v3(0.0, 0.0, z), v3(1.0, 0.0, z), 0.0, s.zjust);
         let (lo, hi) = probe.extents();
@@ -1298,8 +1299,8 @@ mod tests {
             .2;
         let lo = mesh.positions.iter().map(|p| p.x).fold(f64::MAX, f64::min);
         // face with a normal at 30 deg: the end is skewed, not perpendicular to the axis at the exit point
-        let face = 0.2 / a30.cos();
-        near(lo, face - 0.05 * a30.tan(), "oblique end along the face");
+        let face = 0.2 / a30.cos_p();
+        near(lo, face - 0.05 * a30.tan_p(), "oblique end along the face");
     }
 
     #[test]

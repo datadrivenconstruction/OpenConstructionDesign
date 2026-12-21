@@ -3,6 +3,7 @@
 //! New heights of a drain and of the drains that join it: from the outlet upward, plan and outlet
 //! untouched. Upright legs take up the height, so the upper end stays where it is when they can.
 
+use ddc_geom::pm::Pm;
 use std::collections::{HashMap, HashSet};
 
 use ddc_geom::math::V3;
@@ -54,7 +55,7 @@ fn resloped(p: &[V3], z0: f64, pct: f64, elbow: f64, way: Way) -> Result<Vec<V3>
     let mut st = vec![Stretch { low: p[0].z, top: p[0].z, rise: 0.0, points: 1 }];
     let mut at = vec![(0usize, 0.0)];
     for w in p.windows(2) {
-        let (plan, dz) = ((w[1].x - w[0].x).hypot(w[1].y - w[0].y), w[1].z - w[0].z);
+        let (plan, dz) = ((w[1].x - w[0].x).hypot_p(w[1].y - w[0].y), w[1].z - w[0].z);
         if plan < TOL {
             if dz < 0.0 {
                 return Err(CLIMBS);
@@ -237,7 +238,7 @@ impl Drains<'_> {
                     continue;
                 }
                 let (a, b) = (old[k], old[k + 1]);
-                let up = if (b.x - a.x).hypot(b.y - a.y) < TOL && q.z > a.z + TOL && q.z < b.z - TOL {
+                let up = if (b.x - a.x).hypot_p(b.y - a.y) < TOL && q.z > a.z + TOL && q.z < b.z - TOL {
                     // on an upright: it stays while the upright still passes it
                     if q.z < new[k].z || q.z > new[k + 1].z {
                         return Err(UNSAFE);

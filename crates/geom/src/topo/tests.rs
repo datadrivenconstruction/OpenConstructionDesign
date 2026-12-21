@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use super::*;
 use crate::math::{v2, v3};
 
@@ -167,7 +168,7 @@ fn crossing_breaklines_get_steiner_point() {
             .filter(|&&e| on(&t, e, p, q))
             .map(|e| {
                 let (a, b) = (t.pts[e[0] as usize], t.pts[e[1] as usize]);
-                (a.x - b.x).hypot(a.y - b.y)
+                (a.x - b.x).hypot_p(a.y - b.y)
             })
             .sum();
         assert!((len - (q - p).len()).abs() < 1e-6, "{len}");
@@ -224,7 +225,7 @@ fn boundary_off_grid_is_draped() {
 
 #[test]
 fn regions_follow_outline() {
-    let pts = grid(21, 0.5, |x, y| (x * 0.3).sin() + y * 0.05);
+    let pts = grid(21, 0.5, |x, y| (x * 0.3).sin_p() + y * 0.05);
     let r = vec![v2(2.2, 2.1), v2(6.3, 2.4), v2(5.9, 7.7), v2(2.6, 6.1)];
     let t = Tin::build(&TinInput {
         points: &pts,
@@ -296,7 +297,7 @@ fn contours_on_cone_are_closed_rings() {
     for r in 1..=6 {
         for k in 0..48 {
             let a = k as f64 * std::f64::consts::TAU / 48.0;
-            pts.push(v3(r as f64 * a.cos(), r as f64 * a.sin(), r as f64));
+            pts.push(v3(r as f64 * a.cos_p(), r as f64 * a.sin_p(), r as f64));
         }
     }
     let t = build(&pts);
@@ -308,7 +309,7 @@ fn contours_on_cone_are_closed_rings() {
     assert!(c.closed);
     assert!(c.pts.len() >= 48);
     for p in &c.pts {
-        let r = p.x.hypot(p.y);
+        let r = p.x.hypot_p(p.y);
         assert!(r <= 2.5 + 1e-9 && r >= 2.4, "{r}");
     }
     assert!(!label_spots(c, 5.0).is_empty());
@@ -381,7 +382,7 @@ fn pad_cut_matches_analytic_frustum() {
         let dx = (p.x - 30.0).abs() - 5.0;
         let dy = (p.y - 30.0).abs() - 5.0;
         let d = if dx > 0.0 && dy > 0.0 {
-            dx.hypot(dy)
+            dx.hypot_p(dy)
         } else {
             dx.max(dy)
         };

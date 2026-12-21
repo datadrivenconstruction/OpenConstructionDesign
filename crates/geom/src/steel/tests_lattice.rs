@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use super::lattice::{self, Frame, JointKind, MemRole, Pattern, Secs};
 use super::rivet::{self, RivetGroup, RivetRule};
 use super::sections;
@@ -84,7 +85,7 @@ fn truss_patterns_are_connected_and_counted() {
     for (pat, members) in [(Pattern::Warren, 2 * 6 + 1 + 6 + 6), (Pattern::Pratt, 12 + 1 + 6 + 6), (Pattern::X, 12 + 1 + 6 + 24), (Pattern::K, 12 + 6 + 1 + 6 + 12)] {
         let mut f = Frame::new();
         // Curved top chord, straight bottom chord.
-        let top: Vec<_> = (0..=6).map(|i| v3(i as f64 * 3.0, 0.0, 3.0 + (i as f64 * 0.5).sin())).collect();
+        let top: Vec<_> = (0..=6).map(|i| v3(i as f64 * 3.0, 0.0, 3.0 + (i as f64 * 0.5).sin_p())).collect();
         let bot: Vec<_> = (0..=6).map(|i| v3(i as f64 * 3.0, 0.0, 0.0)).collect();
         f.truss(&top, &bot, pat, S, MemRole::Chord);
         assert!(f.validate().is_empty(), "{pat:?}: {:?}", f.validate());

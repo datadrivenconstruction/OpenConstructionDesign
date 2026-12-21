@@ -6,6 +6,7 @@
 //! layer wrapping at openings and end faces), rectangular openings on a wall facade.
 //! All quantities are exact: areas use the polygon area formula, volumes are area × length.
 
+use crate::pm::Pm;
 use crate::math::{v2, V2};
 use crate::profile::signed_area;
 
@@ -897,7 +898,7 @@ mod tests {
         let t = 0.2;
         let p = Band::centered(v2(4.0, 0.0), v2(0.0, 0.0), t);
         let c = 60f64.to_radians();
-        let s = Band::centered(v2(0.0, 0.0), v2(3.0 * c.cos(), 3.0 * c.sin()), t);
+        let s = Band::centered(v2(0.0, 0.0), v2(3.0 * c.cos_p(), 3.0 * c.sin_p()), t);
         let [a, b] = corner(&p, &s, JoinKind::Miter, true);
         assert!((area(&a) - 4.0 * t).abs() < E, "{}", area(&a));
         assert!((area(&b) - 3.0 * t).abs() < E);

@@ -4,6 +4,7 @@
 //! numbers for editing), break lines, boundary, subregions, pads; the surface is built on read
 //! (`topo_built`). Elevations are absolute, m. Each edit is one journal operation.
 
+use ddc_geom::pm::Pm;
 use ddc_geom::mesh::Mesh;
 use ddc_geom::predicates::point_in_ring;
 use ddc_geom::topo::{grade, smooth, Pad, Tin, TinInput};
@@ -150,7 +151,7 @@ impl SiteProps {
     /// IfcMapConversion XAxisAbscissa and XAxisOrdinate: the project x axis in map coordinates.
     pub fn x_axis(&self) -> (f64, f64) {
         let a = self.north_deg.to_radians();
-        (a.cos(), -a.sin())
+        (a.cos_p(), -a.sin_p())
     }
 }
 

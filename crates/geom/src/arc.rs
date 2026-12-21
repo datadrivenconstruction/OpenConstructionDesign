@@ -7,6 +7,7 @@
 //! arc edges (`BulgeRing`), areas and volumes are computed analytically; chords are only for
 //! display and for the room solver (with a segment correction).
 
+use crate::pm::Pm;
 use crate::cut::{cut_prism, CutBody, CutError, Cutter};
 use crate::grid::{bbox_of, Bbox, BoxGrid};
 use crate::layered::{layer_footprints, Cap, JoinError, LayerQty, Opening, Strip};
@@ -75,7 +76,7 @@ fn unit(v: V2) -> V2 {
 }
 
 fn dir_at(a: f64) -> V2 {
-    v2(a.cos(), a.sin())
+    v2(a.cos_p(), a.sin_p())
 }
 
 /// Angle `x` normalized to (ref − π, ref + π].
@@ -105,7 +106,7 @@ impl ArcAxis {
         if bulge.abs() > MAX_BULGE {
             return Err(ArcError::TooLarge);
         }
-        let sweep = 4.0 * bulge.atan();
+        let sweep = 4.0 * bulge.atan_p();
         let radius = c * (1.0 + bulge * bulge) / (4.0 * bulge.abs());
         let d = c * (1.0 - bulge * bulge) / (4.0 * bulge);
         let center = (a + b) * 0.5 + perp(ch * (1.0 / c)) * d;
@@ -116,7 +117,7 @@ impl ArcAxis {
             bulge,
             center,
             radius,
-            start: r.y.atan2(r.x),
+            start: r.y.atan2_p(r.x),
             sweep,
         })
     }
@@ -129,13 +130,13 @@ impl ArcAxis {
             return Err(ArcError::ZeroChord);
         }
         let cr = (b - a).cross(m - a);
-        let ang = (u.dot(w) / (lu * lw)).clamp(-1.0, 1.0).acos();
+        let ang = (u.dot(w) / (lu * lw)).clamp(-1.0, 1.0).acos_p();
         if cr.abs() <= tol.length * (b - a).len() || !ang.is_finite() {
             return Err(ArcError::NoCircle);
         }
         // m to the right of chord a→b: the arc is counterclockwise.
         let sign = if cr < 0.0 { 1.0 } else { -1.0 };
-        Self::new(a, b, sign * ((PI - ang) / 2.0).tan(), tol)
+        Self::new(a, b, sign * ((PI - ang) / 2.0).tan_p(), tol)
     }
 
     /// Minor arc of the given radius; `ccw` is the direction from `a` to `b`.
@@ -147,8 +148,8 @@ impl ArcAxis {
         if radius < h || h <= tol.length {
             return Err(ArcError::NoCircle);
         }
-        let half = (h / radius).asin();
-        let b4 = (half / 2.0).tan();
+        let half = (h / radius).asin_p();
+        let b4 = (half / 2.0).tan_p();
         Self::new(a, b, if ccw { b4 } else { -b4 }, tol)
     }
 
@@ -176,7 +177,7 @@ impl ArcAxis {
     /// Axis length from `a` to the projection of `p` onto the circle (angle taken near the arc midpoint).
     pub fn param_of(&self, p: V2) -> f64 {
         let r = p - self.center;
-        let ang = near_angle(r.y.atan2(r.x), self.start + self.sweep / 2.0);
+        let ang = near_angle(r.y.atan2_p(r.x), self.start + self.sweep / 2.0);
         (ang - self.start) * self.sigma() * self.radius
     }
     /// Point `p` strictly inside the arc (not at the endpoints) within `tol.length`.
@@ -185,7 +186,7 @@ impl ArcAxis {
         if (r.len() - self.radius).abs() > tol.length {
             return None;
         }
-        let ang = near_angle(r.y.atan2(r.x), self.start + self.sweep / 2.0);
+        let ang = near_angle(r.y.atan2_p(r.x), self.start + self.sweep / 2.0);
         let s = (ang - self.start) * self.sigma() * self.radius;
         (s > tol.length && s < self.length() - tol.length).then_some(s)
     }
@@ -240,7 +241,7 @@ impl ArcAxis {
     /// Axis position where the side of an opening (`end`: the one nearer `b`) crosses the face
     /// at offset `o`: the sides are parallel, so toward the centre they lie further along.
     pub fn opening_side(&self, along: f64, width: f64, end: bool, o: f64) -> f64 {
-        let half = (width / 2.0 / self.radius_at(o).max(1e-300)).clamp(-1.0, 1.0).asin() * self.radius;
+        let half = (width / 2.0 / self.radius_at(o).max(1e-300)).clamp(-1.0, 1.0).asin_p() * self.radius;
         along + width / 2.0 + if end { half } else { -half }
     }
     /// Volume the hole takes out of the wall between faces at offsets `o0` and `o1`. `under(s0, s1)`
@@ -266,7 +267,7 @@ impl ArcAxis {
     /// The widest opening whose hole stays within such a wall.
     pub fn widest_opening(&self, o0: f64, o1: f64) -> f64 {
         let r = self.radius_at(o0).min(self.radius_at(o1)).max(0.0);
-        2.0 * r * (self.sweep.abs() / 2.0).min(PI / 2.0).sin()
+        2.0 * r * (self.sweep.abs() / 2.0).min(PI / 2.0).sin_p()
     }
 }
 
@@ -307,7 +308,7 @@ fn chord_arc(p: V2, q: V2, b: f64) -> (V2, f64, f64, f64) {
     let d = c * (1.0 - b * b) / (4.0 * b);
     let center = (p + q) * 0.5 + perp(ch * (1.0 / c)) * d;
     let v = p - center;
-    (center, r, v.y.atan2(v.x), 4.0 * b.atan())
+    (center, r, v.y.atan2_p(v.x), 4.0 * b.atan_p())
 }
 
 /// Midpoint of arc edge p→q (for bulge = 0, the segment midpoint).
@@ -324,7 +325,7 @@ fn max_step(r: f64, sag: f64) -> f64 {
     if r <= sag {
         return PI / 8.0;
     }
-    (2.0 * (1.0 - sag / r).acos()).min(PI / 8.0)
+    (2.0 * (1.0 - sag / r).acos_p()).min(PI / 8.0)
 }
 
 fn edge_ok(p: V2, q: V2, b: f64) -> bool {
@@ -349,7 +350,7 @@ impl BulgeRing {
             s += p.cross(q) / 2.0;
             if edge_ok(p, q, b) {
                 let (_, r, _, th) = chord_arc(p, q, b);
-                s += b.signum() * r * r / 2.0 * (th.abs() - th.abs().sin());
+                s += b.signum() * r * r / 2.0 * (th.abs() - th.abs().sin_p());
             }
         }
         s
@@ -873,8 +874,8 @@ fn cap_bulge(cap: EndCap, p: V2, q: V2) -> f64 {
     match cap {
         EndCap::Cut(Curve::Circle { c, .. }) => {
             let (u, w) = (p - c, q - c);
-            let d = near_angle(w.y.atan2(w.x), u.y.atan2(u.x)) - u.y.atan2(u.x);
-            (d / 4.0).tan()
+            let d = near_angle(w.y.atan2_p(w.x), u.y.atan2_p(u.x)) - u.y.atan2_p(u.x);
+            (d / 4.0).tan_p()
         }
         _ => 0.0,
     }
@@ -897,11 +898,11 @@ fn arc_rings(
     };
     let arc_b = |p: V2, q: V2| -> Option<f64> {
         let (u, w) = (p - ax.center, q - ax.center);
-        let (ap, aq) = (u.y.atan2(u.x), w.y.atan2(w.x));
+        let (ap, aq) = (u.y.atan2_p(u.x), w.y.atan2_p(w.x));
         let ap = near_angle(ap, ax.start);
         let aq = near_angle(aq, ap + ax.sweep);
         let d = aq - ap;
-        (d * ax.sweep > 0.0 && d.abs() < 2.0 * PI).then(|| (d / 4.0).tan())
+        (d * ax.sweep > 0.0 && d.abs() < 2.0 * PI).then(|| (d / 4.0).tan_p())
     };
     let mut out = Vec::with_capacity(s.layers.len());
     for (layer, w) in bounds.windows(2).enumerate() {
@@ -1148,12 +1149,12 @@ pub fn arc_correction(region: &Region, faces: &[ArcFace]) -> (f64, f64) {
                 let f = faces[k];
                 let eps = 1e-6 * f.radius.max(1.0);
                 let on = |x: V2| ((x - f.center).len() - f.radius).abs() <= eps;
-                let step = 2.0 * f.radius * (max_step(f.radius, CHORD_SAG) / 2.0).sin();
+                let step = 2.0 * f.radius * (max_step(f.radius, CHORD_SAG) / 2.0).sin_p();
                 if !(on(p) && on(q) && c <= step * (1.0 + 1e-6) + eps) {
                     continue;
                 }
-                let th = 2.0 * (c / (2.0 * f.radius)).min(1.0).asin();
-                let seg = f.radius * f.radius / 2.0 * (th - th.sin());
+                let th = 2.0 * (c / (2.0 * f.radius)).min(1.0).asin_p();
+                let seg = f.radius * f.radius / 2.0 * (th - th.sin_p());
                 let left = (q - p).cross(f.center - p) > 0.0;
                 da += if left { seg } else { -seg };
                 dp += f.radius * th - c;
@@ -1172,7 +1173,7 @@ pub fn tangent_points(c: V2, r: f64, p: V2) -> Option<[V2; 2]> {
     if r <= 0.0 || l <= r * (1.0 + 1e-12) {
         return None;
     }
-    let (base, off) = (d.y.atan2(d.x), (r / l).acos());
+    let (base, off) = (d.y.atan2_p(d.x), (r / l).acos_p());
     Some([c + dir_at(base + off) * r, c + dir_at(base - off) * r])
 }
 
@@ -1246,7 +1247,7 @@ mod tests {
     /// between parallel lines is the two triangles and the two sectors at its ends.
     fn disc_band(r: f64, w: f64) -> f64 {
         let h = w / 2.0;
-        h * (r * r - h * h).sqrt() + r * r * (h / r).asin()
+        h * (r * r - h * h).sqrt() + r * r * (h / r).asin_p()
     }
 
     /// The quantity loses what the solid loses, layer by layer; the solid is drawn with chords
@@ -1313,7 +1314,7 @@ mod tests {
 
     /// Arc wall about the origin: from angle 0 through `sweep` (negative runs clockwise).
     fn round(r: f64, sweep: f64, t: f64) -> (Strip, f64) {
-        (strip(v2(r, 0.0), v2(sweep.cos(), sweep.sin()) * r, t), (sweep / 4.0).tan())
+        (strip(v2(r, 0.0), v2(sweep.cos_p(), sweep.sin_p()) * r, t), (sweep / 4.0).tan_p())
     }
 
     /// (radius, sweep, along, width): tight and wide, both directions, near an end, nearly closed.
@@ -1388,7 +1389,7 @@ mod tests {
         let (s, bulge) = round(1.2, 2.5, 0.2);
         let ax = ArcAxis::new(s.a, s.b, bulge, Tol::default()).unwrap();
         let m = ax.opening_margin(1.0, -0.1, 0.1);
-        near(m, 1.2 * (0.5f64 / 1.1).asin() - 0.5, 1e-12);
+        near(m, 1.2 * (0.5f64 / 1.1).asin_p() - 0.5, 1e-12);
         // the side meets the inner face where the box says
         let x = ax.opening_side(1.0, 1.0, true, 0.1);
         let p = v2(0.0, 0.0) + (ax.point_at(x) * (1.1 / 1.2));
@@ -1406,7 +1407,7 @@ mod tests {
 
     #[test]
     fn tangent_line_continuation() {
-        let b = (PI / 8.0).tan();
+        let b = (PI / 8.0).tan_p();
         let arc = strip(v2(3.0, 0.0), v2(0.0, 3.0), 0.2);
         let line = strip(v2(0.0, 3.0), v2(-2.0, 3.0), 0.2);
         let w = arc_walls(&[arc, line], &[b, 0.0], Tol::default()).unwrap();
@@ -1438,12 +1439,12 @@ mod tests {
         let g = a.rooms.iter().find(|g| g.contains(v2(0.0, 1.0))).unwrap();
         let (da, dp) = arc_correction(g, &arc_faces(&arc, 1.0));
         let r: f64 = 2.9;
-        let exact = r * r * (0.1 / r).acos() - 0.1 * (r * r - 0.01).sqrt();
+        let exact = r * r * (0.1 / r).acos_p() - 0.1 * (r * r - 0.01).sqrt();
         near(g.area + da, exact, 1e-9);
         let x = (r * r - 0.01).sqrt();
         near(
             g.perimeter + dp,
-            r * (PI - 2.0 * (0.1 / r).asin()) + 2.0 * x,
+            r * (PI - 2.0 * (0.1 / r).asin_p()) + 2.0 * x,
             1e-9,
         );
         // union of walls = half-strip ring + chord rectangle with no overlap
@@ -1464,7 +1465,7 @@ mod tests {
     #[test]
     fn corner_arc_line_matches_fine_polygon() {
         // arc (3,0)→(0,3) and a straight wall (0,3)→(0,6) at an angle: join with no gap or overlap
-        let b = (PI / 8.0).tan();
+        let b = (PI / 8.0).tan_p();
         let arc = strip(v2(3.0, 0.0), v2(0.0, 3.0), 0.2);
         let line = strip(v2(0.0, 3.0), v2(0.0, 6.0), 0.2);
         let w = arc_walls(&[arc, line], &[b, 0.0], Tol::default()).unwrap();
@@ -1484,7 +1485,7 @@ mod tests {
     #[test]
     fn arc_arc_corner_and_tee() {
         let tol = Tol::default();
-        let b = (PI / 8.0).tan();
+        let b = (PI / 8.0).tan_p();
         // two quarter arcs meeting at an angle
         let a1 = strip(v2(3.0, 0.0), v2(0.0, 3.0), 0.2);
         let a2 = strip(v2(0.0, 3.0), v2(3.0, 6.0), 0.2);
@@ -1501,7 +1502,7 @@ mod tests {
             near(p.len(), 3.1, 1e-12);
         }
         let (x, r_out) = (0.1f64, 3.1f64);
-        let under = x * (r_out * r_out - x * x).sqrt() + r_out * r_out * (x / r_out).asin();
+        let under = x * (r_out * r_out - x * x).sqrt() + r_out * r_out * (x / r_out).asin_p();
         near(r.area().abs(), 0.2 * 6.0 - under, 1e-9);
     }
 
@@ -1559,7 +1560,7 @@ mod tests {
         let ax = ArcAxis::through(v2(-3.0, 0.0), v2(0.0, 3.0), v2(3.0, 0.0), tol).unwrap();
         near(ax.bulge, -1.0, 1e-12);
         let ax = ArcAxis::with_radius(v2(3.0, 0.0), v2(0.0, 3.0), 3.0, true, tol).unwrap();
-        near(ax.bulge, (PI / 8.0).tan(), 1e-12);
+        near(ax.bulge, (PI / 8.0).tan_p(), 1e-12);
         near(ax.center.len(), 0.0, 1e-12);
         assert!(ArcAxis::with_radius(v2(0.0, 0.0), v2(4.0, 0.0), 1.0, true, tol).is_err());
     }

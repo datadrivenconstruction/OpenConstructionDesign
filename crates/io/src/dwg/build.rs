@@ -3,6 +3,7 @@
 //! Turns decoded records into the DXF document structure: tables, blocks, entities and the
 //! header variables the drawing pipeline reads.
 
+use ddc_geom::pm::Pm;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 
@@ -612,7 +613,7 @@ impl Ctx<'_> {
                     height: *height,
                     width: *width,
                     text: text.clone(),
-                    rotation: xdir[1].atan2(xdir[0]).to_degrees(),
+                    rotation: xdir[1].atan2_p(xdir[0]).to_degrees(),
                     style: self.style(*style),
                     attach: Some(*attach as i32),
                 }));
@@ -658,7 +659,7 @@ impl Ctx<'_> {
                     .collect();
                 let (cols, rows, dc, dr) = grid.unwrap_or((1, 1, 0.0, 0.0));
                 let (cols, rows) = (cols.max(1) as usize, rows.max(1) as usize);
-                let (s, co) = rot.sin_cos();
+                let (s, co) = rot.sin_cos_p();
                 let mut first = true;
                 'grid: for j in 0..rows {
                     for i in 0..cols {

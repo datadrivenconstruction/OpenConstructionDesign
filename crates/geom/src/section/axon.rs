@@ -6,6 +6,7 @@
 //!
 //! Drawing coordinates (s, t): s along `ViewDir::right`, t along `ViewDir::up`, metres.
 
+use crate::pm::Pm;
 use std::collections::{BTreeMap, HashSet};
 
 use super::{collinear_merge, cutouts, section_occ, ArcVoid, Frame, Line2, Prism, Zfn};
@@ -30,8 +31,8 @@ impl ViewDir {
         if !(yaw.is_finite() && pitch.is_finite()) {
             return None;
         }
-        let (sp, cp) = pitch.sin_cos();
-        let (sy, cy) = yaw.sin_cos();
+        let (sp, cp) = pitch.sin_cos_p();
+        let (sy, cy) = yaw.sin_cos_p();
         let dir = v3(-cp * cy, -cp * sy, -sp);
         let right = v3(-sy, cy, 0.0);
         Some(ViewDir { right, up: right.cross(dir), dir })

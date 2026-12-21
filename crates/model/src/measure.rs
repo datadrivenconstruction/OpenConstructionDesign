@@ -11,6 +11,7 @@
 //! keeps its last value; the element coming back (undo) makes it live again.
 //! The stored `measure.state` is `live`; `driving` is reserved for the driving dimension.
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeMap, BTreeSet};
 
 use rusqlite::{params, Connection, OptionalExtension};
@@ -736,7 +737,7 @@ fn compute(kind: MeasureKind, rs: &[&R]) -> Value {
                 (a, b)
             };
             match (unit(u), unit(v)) {
-                (Some(u), Some(v)) => Value::Ok(dot(u, v).clamp(-1.0, 1.0).acos().to_degrees()),
+                (Some(u), Some(v)) => Value::Ok(dot(u, v).clamp(-1.0, 1.0).acos_p().to_degrees()),
                 _ => fail(Reason::Unsupported("points_degenerate")),
             }
         }

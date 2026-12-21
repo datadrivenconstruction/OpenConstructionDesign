@@ -12,6 +12,7 @@
 //! `op` and tag new faces `ftag(op, k)`, where `k` comes from the [`FaceKeys`] keys (source face,
 //! neighbouring face) rather than from the edge position in the outline; a moved face keeps its tag.
 
+use crate::pm::Pm;
 use crate::csg::{drop_collinear, ftag, Body, BodyError, Plane, Poly, LOCAL_BITS};
 use crate::math::{v2, v3, Tol, V2, V3};
 use crate::poly;
@@ -286,7 +287,7 @@ pub fn cylinder(c: V2, r: f64, z0: f64, h: f64, n: usize) -> Body {
     let ring: Vec<V2> = (0..n.clamp(3, MAX_SEG))
         .map(|i| {
             let a = std::f64::consts::TAU * i as f64 / n as f64;
-            v2(c.x + r * a.cos(), c.y + r * a.sin())
+            v2(c.x + r * a.cos_p(), c.y + r * a.sin_p())
         })
         .collect();
     extrude(&ring, z0, h)
@@ -373,7 +374,7 @@ fn revolve_with(
     let rings: Vec<Vec<V3>> = (0..count)
         .map(|i| {
             let a = angle * i as f64 / steps as f64;
-            let (s, c) = a.sin_cos();
+            let (s, c) = a.sin_cos_p();
             profile.iter().map(|p| v3(p.x * c, p.x * s, p.y)).collect()
         })
         .collect();
@@ -1023,13 +1024,13 @@ pub fn fillet(b: &Body, e: &Edge, r: f64, seg: usize, op: u32, tol: Tol) -> R<Bo
     let r = pos(r, "fillet radius")?;
     let seg = seg.clamp(1, MAX_SEG);
     let (_, u1, u2) = e.frame();
-    let phi = u1.dot(u2).clamp(-1.0, 1.0).acos(); // wedge angle at the edge
+    let phi = u1.dot(u2).clamp(-1.0, 1.0).acos_p(); // wedge angle at the edge
     if !(phi > 1e-6 && phi < std::f64::consts::PI - 1e-6) {
         return Err(MassError::Coplanar);
     }
-    let tan_d = r / (phi / 2.0).tan();
+    let tan_d = r / (phi / 2.0).tan_p();
     let bis = (u1 + u2).normalized();
-    let c = e.a + bis * (r / (phi / 2.0).sin());
+    let c = e.a + bis * (r / (phi / 2.0).sin_p());
     let (p1, p2) = (e.a + u1 * tan_d, e.a + u2 * tan_d);
     let sweep = std::f64::consts::PI - phi;
     let (v1, v2) = (p1 - c, p2 - c);
@@ -1037,7 +1038,7 @@ pub fn fillet(b: &Body, e: &Edge, r: f64, seg: usize, op: u32, tol: Tol) -> R<Bo
     let mut sec = vec![e.a - bis * r, p1];
     for k in 1..seg {
         let a = sweep * k as f64 / seg as f64;
-        let (s, co) = a.sin_cos();
+        let (s, co) = a.sin_cos_p();
         let v = v1 * co + ax.cross(v1) * s + ax * (ax.dot(v1) * (1.0 - co));
         sec.push(c + v);
     }
@@ -1063,21 +1064,21 @@ pub fn fillet_variable(b: &Body, e: &Edge, r0: f64, r1: f64, seg: usize, op: u32
     }
     let seg = seg.clamp(1, MAX_SEG);
     let (t, u1, u2) = e.frame();
-    let phi = u1.dot(u2).clamp(-1.0, 1.0).acos();
+    let phi = u1.dot(u2).clamp(-1.0, 1.0).acos_p();
     if !(phi > 1e-6 && phi < std::f64::consts::PI - 1e-6) {
         return Err(MassError::Coplanar);
     }
     let len = (e.b - e.a).len();
     let bis = (u1 + u2).normalized();
-    let tan1 = 1.0 / (phi / 2.0).tan();
+    let tan1 = 1.0 / (phi / 2.0).tan_p();
     // section at unit radius, relative to the edge point: [-bis, p1, arc.., p2]
-    let c = bis * (1.0 / (phi / 2.0).sin());
+    let c = bis * (1.0 / (phi / 2.0).sin_p());
     let (v1, v2) = (u1 * tan1 - c, u2 * tan1 - c);
     let ax = v1.cross(v2).normalized();
     let sweep = std::f64::consts::PI - phi;
     let mut unit = vec![bis * -1.0, u1 * tan1];
     for k in 1..seg {
-        let (sn, co) = (sweep * k as f64 / seg as f64).sin_cos();
+        let (sn, co) = (sweep * k as f64 / seg as f64).sin_cos_p();
         unit.push(c + v1 * co + ax.cross(v1) * sn + ax * (ax.dot(v1) * (1.0 - co)));
     }
     unit.push(u2 * tan1);
@@ -1203,7 +1204,7 @@ fn clip_half(b: &Body, n: V3, w: f64, tag: u32, tol: f64) -> Body {
         let c = cut.iter().fold(v3(0., 0., 0.), |s, q| s + *q) * (1.0 / cut.len() as f64);
         let mut ang: Vec<(f64, V3)> = cut
             .iter()
-            .map(|q| ((*q - c).dot(v).atan2((*q - c).dot(u)), *q))
+            .map(|q| ((*q - c).dot(v).atan2_p((*q - c).dot(u)), *q))
             .collect();
         ang.sort_by(|a, b| a.0.total_cmp(&b.0));
         let ring = drop_dups(ang.into_iter().map(|a| a.1).collect());

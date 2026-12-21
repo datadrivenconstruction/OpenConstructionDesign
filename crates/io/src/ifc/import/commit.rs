@@ -4,6 +4,7 @@
 //! GlobalId); a re-import of the same project updates linked rows in place (undoable through
 //! snapshots) instead of adding duplicates.
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use ddc_model::source::{Merge, Policy};
@@ -1558,7 +1559,7 @@ fn put_strip(
     id: Option<i64>,
 ) -> Result<i64, Error> {
     let v = [s.a.0, s.a.1, s.b.0, s.b.1, s.width, s.depth, s.top_offset];
-    let len = (s.b.0 - s.a.0).hypot(s.b.1 - s.a.1);
+    let len = (s.b.0 - s.a.0).hypot_p(s.b.1 - s.a.1);
     if !v.iter().all(|x| x.is_finite()) || s.width <= 0.0 || s.depth <= 0.0 || len < 1e-6 {
         return Err(Error::Invalid(
             "strip footing: width, depth and length must be positive".into(),

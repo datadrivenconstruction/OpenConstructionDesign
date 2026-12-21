@@ -37,6 +37,7 @@ pub mod label;
 pub mod layered;
 pub mod mass;
 pub mod math;
+pub mod pm;
 pub mod member;
 pub mod mep;
 pub mod mesh;

@@ -5,6 +5,7 @@
 //! away and added, chosen by the sheet field [`ddc_model::DSET_CONTENT`] each time the sheet is
 //! drawn, so every one of them follows the model.
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use ddc_model::{
@@ -513,7 +514,7 @@ fn terrain(m: &Model, level: i64, sep: &str) -> Result<Vec<ViewPrim>, SheetError
         for c in &lines {
             let pts: Vec<P> = c.pts.iter().map(|p| (p.x, p.y)).collect();
             line(LineClass::Beyond, &pts, c.closed);
-            let long: f64 = pts.windows(2).map(|w| (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1)).sum();
+            let long: f64 = pts.windows(2).map(|w| (w[1].0 - w[0].0).hypot_p(w[1].1 - w[0].1)).sum();
             if long >= CONTOUR_LABEL {
                 // near the start: the middle of a contour is often under the building
                 labels.push(label(level, along(&pts, (long * 0.1).max(1.0)), (0.0, 0.0), format!("{:.2}", c.z).replace('.', sep)));
@@ -527,7 +528,7 @@ fn terrain(m: &Model, level: i64, sep: &str) -> Result<Vec<ViewPrim>, SheetError
 /// The point `s` metres along a line.
 fn along(pts: &[P], mut s: f64) -> P {
     for w in pts.windows(2) {
-        let l = (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1);
+        let l = (w[1].0 - w[0].0).hypot_p(w[1].1 - w[0].1);
         if l >= s && l > 0.0 {
             return (w[0].0 + (w[1].0 - w[0].0) * s / l, w[0].1 + (w[1].1 - w[0].1) * s / l);
         }

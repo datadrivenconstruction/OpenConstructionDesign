@@ -3,6 +3,7 @@
 //! Checked booleans for typed requests: both operands must be closed solids, and an empty or
 //! non-manifold result is refused with a reason instead of being returned as a silent mesh.
 
+use crate::pm::Pm;
 use crate::csg::{Body, BodyError, BoolOp};
 use crate::math::Tol;
 use crate::nurbs::Loss;
@@ -225,9 +226,9 @@ mod tests {
             for i in 0..nu {
                 let ph = std::f64::consts::TAU * i as f64 / nu as f64;
                 s.positions.push(v3(
-                    50. + th.cos() * ph.cos(),
-                    th.cos() * ph.sin(),
-                    th.sin(),
+                    50. + th.cos_p() * ph.cos_p(),
+                    th.cos_p() * ph.sin_p(),
+                    th.sin_p(),
                 ));
             }
         }

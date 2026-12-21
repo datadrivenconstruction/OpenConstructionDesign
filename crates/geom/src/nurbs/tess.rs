@@ -10,6 +10,7 @@
 //! samples stay within `chord`; the final grid is then audited densely inside every facet and
 //! `max_dev`/`converged` report that audit, not the refinement samples.
 
+use crate::pm::Pm;
 use super::{Curve, NurbsError, Surface};
 use crate::csg::{Body, BoolOp};
 use crate::math::{Tol, V3};
@@ -106,7 +107,7 @@ fn angle(a: V3, b: V3) -> f64 {
     if c == 0.0 && d == 0.0 {
         0.0
     } else {
-        c.atan2(d)
+        c.atan2_p(d)
     }
 }
 

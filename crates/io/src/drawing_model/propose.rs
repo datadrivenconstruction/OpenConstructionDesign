@@ -3,6 +3,7 @@
 //! Underlay proposals: walls (ddc-geom recognition + noise filters), openings (wall gaps),
 //! rooms (labels inside closed regions). Everything is deterministic, with no writes to the model.
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeMap, HashMap};
 use std::f64::consts::PI;
 
@@ -145,7 +146,7 @@ fn hatch_mask(lines: &[(V2, V2)], opt: &ProposeOptions) -> Vec<bool> {
         if v.len() < 1e-9 {
             continue;
         }
-        let mut th = v.y.atan2(v.x);
+        let mut th = v.y.atan2_p(v.x);
         if th < 0.0 {
             th += PI;
         }
@@ -343,8 +344,8 @@ fn is_dimension_pair(s: &Strip, lines: &[(V2, V2)], texts: &[UText]) -> bool {
 
 fn arc_ends(a: &UArc) -> (V2, V2) {
     (
-        v2(a.c.0 + a.r * a.a0.cos(), a.c.1 + a.r * a.a0.sin()),
-        v2(a.c.0 + a.r * a.a1.cos(), a.c.1 + a.r * a.a1.sin()),
+        v2(a.c.0 + a.r * a.a0.cos_p(), a.c.1 + a.r * a.a0.sin_p()),
+        v2(a.c.0 + a.r * a.a1.cos_p(), a.c.1 + a.r * a.a1.sin_p()),
     )
 }
 
@@ -663,7 +664,7 @@ fn openings_impl(
             used[k] = true;
             let a = &wp.door_arcs[k];
             let m = (a.a0 + a.a1) / 2.0;
-            let mid = v2(a.c.0 + a.r * m.cos(), a.c.1 + a.r * m.sin());
+            let mid = v2(a.c.0 + a.r * m.cos_p(), a.c.1 + a.r * m.sin_p());
             let side = (mid - s.a).dot(n) < 0.0;
             let ok = width >= opt.door_width.0 && width <= opt.door_width.1;
             ("door", if ok { 0.95 } else { 0.75 }, (side, hinge))
@@ -835,7 +836,7 @@ fn rooms_impl(
         };
         // Line midpoint: glyph width is about 0.6 of the height.
         let w = 0.6 * t.height * t.text.trim().chars().count() as f64;
-        let (c, s) = (t.rotation.cos(), t.rotation.sin());
+        let (c, s) = (t.rotation.cos_p(), t.rotation.sin_p());
         let (dx, dy) = (w / 2.0, t.height / 2.0);
         let p = v2(t.pos.0 + dx * c - dy * s, t.pos.1 + dx * s + dy * c);
         let hit = arr.rooms.iter().enumerate().position(|(i, r)| {

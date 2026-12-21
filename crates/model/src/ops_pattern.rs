@@ -3,6 +3,7 @@
 //! Lowering of `Op::Pattern` and `Op::Family` onto the
 //! model's array and family calls. Child of `ops_apply`, so it shares `Run`, `Fail` and refs.
 
+use ddc_geom::pm::Pm;
 use ddc_geom::component::define::{
     ConsDef, FamilyDef, FormDef, FormShape, Lit, ParamDef, ProfileDef, RefAt, RefDef,
 };
@@ -68,7 +69,7 @@ pub(super) fn pattern(
             if dir.z.abs() > EPS {
                 return Err(unsupported("a linear pattern out of plan is not lowered yet"));
             }
-            let l = dir.x.hypot(dir.y);
+            let l = dir.x.hypot_p(dir.y);
             if l <= EPS {
                 return Err(bad_value("linear pattern direction is zero"));
             }
@@ -598,7 +599,7 @@ mod tests {
         for c in &r.copied {
             let Ref::Id { cat: Cat::Wall, id } = c else { panic!("{c:?}") };
             let a = wall_a(&m, *id);
-            assert!(((a.0 - 5.0).hypot(a.1) - 5.0).abs() < 1e-6, "{a:?}");
+            assert!(((a.0 - 5.0).hypot_p(a.1) - 5.0).abs() < 1e-6, "{a:?}");
             last = a;
         }
         assert!((last.0 - 10.0).abs() < 1e-6 && last.1.abs() < 1e-6, "{last:?}");

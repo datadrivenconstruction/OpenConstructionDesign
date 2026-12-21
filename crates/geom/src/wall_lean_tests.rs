@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use super::*;
 use crate::csg::Body;
 use crate::layered::{join_with, layer_footprints, Layer};
@@ -39,7 +40,7 @@ fn lean_10_deg_volume_is_plan_area_times_height() {
     assert!(m.is_watertight());
     assert!(close(m.volume(), want, 1e-12));
     // the top face moved by h * tan(10 deg) toward the left normal
-    let sh = 3.0 * 10f64.to_radians().tan();
+    let sh = 3.0 * 10f64.to_radians().tan_p();
     assert!((top[0].y - (base[0].y + sh)).abs() < 1e-12);
 }
 
@@ -86,7 +87,7 @@ fn inward_tower_corners_are_closed() {
             assert!(loft(&b.outer, &paired, 0.0, h).is_watertight());
         }
     }
-    let tn = th.tan();
+    let tn = th.tan_p();
     let want = 2.0 * t * h * (2.0 * lw - 2.0 * tn * h);
     assert!(close(vol, want, 1e-9), "{vol} vs {want}");
 }
@@ -110,7 +111,7 @@ fn section_of_leaning_walls_at_a_cut_height() {
             .map(|f| poly::area(&f.outer).abs())
             .sum()
     };
-    let sh = z * th.tan();
+    let sh = z * th.tan_p();
     let all = area(&[Lean::new(th, 1.0); 4]);
     assert!(close(all, 4.0 * t * (lw - 2.0 * sh), 1e-9), "{all}");
     // only the first wall leans: its section moves in by sh, the two side walls shorten by sh
@@ -154,7 +155,7 @@ fn door_in_leaning_wall_is_cut_normal_and_volume_matches() {
     // an inner window of a lean-only wall: its size along the surface times the thickness
     // normal to the surface
     let win = cut_area(&l, 3.0, -0.15, 0.15, 0.9, 1.2);
-    assert!(close(win, 1.2 * 0.3 * l.angle.cos(), 1e-12));
+    assert!(close(win, 1.2 * 0.3 * l.angle.cos_p(), 1e-12));
     // the fill turned about the sill line lands on the cutter's edges
     let w = Opening {
         along: 1.0,
@@ -279,9 +280,9 @@ fn door_in_leaning_arc_wall_matches_the_cut() {
 fn a_hole_in_a_leaning_arc_wall_takes_its_quantity_from_every_layer() {
     let (h, tol) = (3.0, Tol::default());
     for (r, sweep, width, lean) in [(1.8, 2.0f64, 1.0, 6f64), (1.8, -2.0, 1.0, 6.0), (6.0, 1.0, 1.4, -8.0)] {
-        let mut st = strip(v2(r, 0.0), v2(sweep.cos(), sweep.sin()) * r, 0.3, h);
+        let mut st = strip(v2(r, 0.0), v2(sweep.cos_p(), sweep.sin_p()) * r, 0.3, h);
         st.layers = vec![Layer::new(0.1), Layer::new(0.2)];
-        let bulge = (sweep / 4.0).tan();
+        let bulge = (sweep / 4.0).tan_p();
         let l = Lean::new(lean.to_radians(), 1.0);
         let o = Opening { along: r * sweep.abs() / 2.0 - width / 2.0, width, sill: 0.9, height: 1.2 };
         let joined = crate::arc::arc_walls(&[st.clone()], &[bulge], tol).unwrap();
@@ -309,7 +310,7 @@ fn arc_and_straight_wall_meet_at_the_top() {
     let bulges = [QUARTER, 0.0];
     let leans = [Lean::new(th, 1.0); 2];
     let (tops, tb) = top_strips(&strips, &bulges, &leans);
-    let sh = h * th.tan();
+    let sh = h * th.tan_p();
     // the node: on the arc's concentric circle and on the straight wall's shifted line
     let q = tops[0].b;
     assert!((q.len() - (5.0 - sh)).abs() < 1e-9 && (q.x + sh).abs() < 1e-9, "{q:?}");

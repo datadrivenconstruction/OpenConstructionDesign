@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use super::*;
 
 use ddc_ops::{Actor, End, Group, Len, Side, P2, P3};
@@ -684,7 +685,7 @@ fn envelope_inward_sloped_tower_volume_is_analytic() {
         assert!((m.wall_lean(*id).unwrap().angle - deg.to_radians()).abs() < 1e-12);
     }
     let vol = |m: &Model| -> f64 { m.material_volumes().unwrap().iter().map(|v| v.1).sum() };
-    let tn = deg.to_radians().tan();
+    let tn = deg.to_radians().tan_p();
     let want = 2.0 * t * h * (2.0 * lw - 2.0 * tn * h);
     assert!((vol(&m) - want).abs() < 1e-6, "{} vs {want}", vol(&m));
     assert!(m.wall_warnings().unwrap().iter().all(|w| !w.message.contains("lean")));

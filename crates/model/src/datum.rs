@@ -4,6 +4,7 @@
 //! level range; reference planes. Snapping: grid intersections, points on grids and planes.
 //! If the model has grids, sections and plans show them instead of the supplied ones (auto-grids from walls).
 
+use ddc_geom::pm::Pm;
 use ddc_geom::datum::{intersections, next_name, Curve};
 use ddc_geom::{v2, V2};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -80,7 +81,7 @@ fn invalid<T>(m: String) -> Result<T, Error> {
 
 fn check(db: &Connection, s: &GridSpec) -> Result<(), Error> {
     let v = [s.a.0, s.a.1, s.b.0, s.b.1, s.bulge];
-    if v.iter().any(|x| !x.is_finite()) || (s.b.0 - s.a.0).hypot(s.b.1 - s.a.1) < 1e-6 {
+    if v.iter().any(|x| !x.is_finite()) || (s.b.0 - s.a.0).hypot_p(s.b.1 - s.a.1) < 1e-6 {
         return invalid("grid: degenerate or non-finite line".into());
     }
     if s.bulge.abs() > 1e3 {
@@ -409,7 +410,7 @@ impl Model {
         b: (f64, f64),
     ) -> Result<i64, Error> {
         if ![a.0, a.1, b.0, b.1].iter().all(|v| v.is_finite())
-            || (b.0 - a.0).hypot(b.1 - a.1) < 1e-6
+            || (b.0 - a.0).hypot_p(b.1 - a.1) < 1e-6
         {
             return invalid("ref plane: degenerate line".into());
         }
@@ -426,7 +427,7 @@ impl Model {
     /// Moves the ends of a reference plane (a grip drag): one undo step.
     pub fn set_ref_plane(&mut self, id: i64, a: (f64, f64), b: (f64, f64)) -> Result<(), Error> {
         if ![a.0, a.1, b.0, b.1].iter().all(|v| v.is_finite())
-            || (b.0 - a.0).hypot(b.1 - a.1) < 1e-6
+            || (b.0 - a.0).hypot_p(b.1 - a.1) < 1e-6
         {
             return invalid("ref plane: degenerate line".into());
         }
@@ -468,7 +469,7 @@ impl Model {
         b: (f64, f64),
     ) -> Result<(), Error> {
         if ![a.0, a.1, b.0, b.1].iter().all(|v| v.is_finite())
-            || (b.0 - a.0).hypot(b.1 - a.1) < 1e-6
+            || (b.0 - a.0).hypot_p(b.1 - a.1) < 1e-6
         {
             return invalid("ref plane: degenerate line".into());
         }

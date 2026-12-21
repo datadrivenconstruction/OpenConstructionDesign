@@ -9,6 +9,7 @@
 //! Face tags are `ftag(history operation, face)`: an element binding stores the tag and the kind
 //! of the operation that created it, so a vanished face is never replaced by another one.
 
+use ddc_geom::pm::Pm;
 use ddc_geom::csg::{ftag, tag_op, Body, BoolOp, LOCAL_BITS};
 use ddc_geom::poly;
 use ddc_geom::{mass as gm, v2, v3, Tol, V2, V3};
@@ -1753,7 +1754,7 @@ fn roof_slopes(f: &MassFace, ring: &[(f64, f64)], flat_deg: f64) -> Vec<Option<f
         return vec![Some(flat_deg); ring.len()];
     }
     let n = f.normal;
-    let deg = n.2.clamp(-1.0, 1.0).acos().to_degrees();
+    let deg = n.2.clamp(-1.0, 1.0).acos_p().to_degrees();
     let p0 = f.outline[0][0];
     let z = |p: (f64, f64)| p0.2 - (n.0 * (p.0 - p0.0) + n.1 * (p.1 - p0.1)) / n.2;
     let zmin = face_zmin(f);
@@ -4035,7 +4036,7 @@ fn arc_trim(body: &Body, ax: &ddc_geom::arc::ArcAxis, t: &[(f64, f64)], z0: f64,
         let (sa, sb) = (if k == 0 { s0 - 1.0 } else { s0 }, if k == last { s1 + 1.0 } else { s1 });
         let d = |s: f64| {
             let q = ax.angle_at(s);
-            v2(q.cos(), q.sin())
+            v2(q.cos_p(), q.sin_p())
         };
         let mut tri = vec![ax.center, ax.center + d(sa) * big, ax.center + d(sb) * big];
         if poly::area(&tri) < 0.0 {

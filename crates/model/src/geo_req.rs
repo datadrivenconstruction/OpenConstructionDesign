@@ -14,6 +14,7 @@
 //! A path taken from a wall axis or a slab edge is stored as `path_ref` in `solid.def` and
 //! re-resolved on every read, so the solid follows later edits of that element.
 
+use ddc_geom::pm::Pm;
 use std::f64::consts::PI;
 
 use ddc_geom::arc::BulgeRing;
@@ -167,7 +168,7 @@ fn section_of(p: &ProfileReq) -> Result<Section, Error> {
 
 /// Ring scaled by `k`, turned by `ang` about the profile origin, then shifted by (dx, dy).
 fn xform_ring(r: &BulgeRing, k: f64, ang: f64, dx: f64, dy: f64) -> BulgeRing {
-    let (c, s) = (ang.cos(), ang.sin());
+    let (c, s) = (ang.cos_p(), ang.sin_p());
     BulgeRing {
         pts: r
             .pts
@@ -496,7 +497,7 @@ fn vertical(path: &Path3) -> bool {
     let pts = &path.pts;
     pts.len() == 2
         && path.bulges.iter().all(|b| *b == 0.0)
-        && (pts[1].x - pts[0].x).hypot(pts[1].y - pts[0].y) < 1e-9
+        && (pts[1].x - pts[0].x).hypot_p(pts[1].y - pts[0].y) < 1e-9
         && (pts[1].z - pts[0].z).abs() > 1e-6
 }
 

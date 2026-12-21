@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use super::*;
 use crate::arc::BulgeRing;
 use crate::csg::Body;
@@ -107,7 +108,7 @@ fn rmf_closes_on_a_planar_circle_without_drift() {
     let n = v3(0.0, -0.6, 0.8);
     let x = v3(1.0, 0.0, 0.0);
     let y = n.cross(x);
-    let p = |a: f64| x * (2.0 * a.cos()) + y * (2.0 * a.sin());
+    let p = |a: f64| x * (2.0 * a.cos_p()) + y * (2.0 * a.sin_p());
     let sm = Smooth::new(
         p(0.0),
         vec![
@@ -245,7 +246,7 @@ fn scale_law_volume_is_exact() {
 #[test]
 fn offset_profile_on_an_arc_follows_pappus() {
     // horizontal quarter arc R = 3, square 0.2 offset 0.5 towards the centre: centroid R' = 2.5
-    let sm = Smooth::from_polyline(&[v3(3.0, 0.0, 0.0), v3(0.0, 3.0, 0.0)], &[(PI / 8.0).tan()]);
+    let sm = Smooth::from_polyline(&[v3(3.0, 0.0, 0.0), v3(0.0, 3.0, 0.0)], &[(PI / 8.0).tan_p()]);
     let prof = Section::polygon(vec![
         v2(0.4, -0.1),
         v2(0.6, -0.1),
@@ -282,7 +283,7 @@ fn kinks_are_mitred_and_curves_are_not() {
 
 #[test]
 fn closed_loop_refuses_twist() {
-    let p = |a: f64| v3(2.0 * a.cos(), 2.0 * a.sin(), 0.0);
+    let p = |a: f64| v3(2.0 * a.cos_p(), 2.0 * a.sin_p(), 0.0);
     let mut sm = Smooth::new(
         p(0.0),
         vec![
@@ -304,11 +305,11 @@ fn closed_loop_refuses_twist() {
 
 #[test]
 fn polyline_bulges_become_exact_arcs() {
-    let b = (PI / 8.0).tan();
+    let b = (PI / 8.0).tan_p();
     let sm = Smooth::from_polyline(&[v3(3.0, 0.0, 1.0), v3(0.0, 3.0, 2.0)], &[b]);
     let v = sm.vertices();
     assert!((v[1] - v3(0.0, 3.0, 2.0)).len() < 1e-12);
-    let l = (3.0 * PI / 2.0).hypot(1.0);
+    let l = (3.0 * PI / 2.0).hypot_p(1.0);
     assert!(rel(sm.length().unwrap(), l) < 1e-14);
 }
 

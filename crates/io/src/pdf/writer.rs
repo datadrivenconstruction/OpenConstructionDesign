@@ -7,6 +7,7 @@
 //! (`export_pdf_with_font(.., None)`) falls back to Helvetica/WinAnsi, which replaces other
 //! characters with "?". Streams are FlateDecode-compressed.
 
+use ddc_geom::pm::Pm;
 use super::font::FontSubset;
 use super::{Item, PdfImage, Sheet};
 use std::sync::Arc;
@@ -321,7 +322,7 @@ fn emit_text(o: &mut Vec<u8>, it: &Item, font: Option<&Fonts>, srcs: &[&[u8]]) {
     else {
         return;
     };
-    let (s, c) = rotation.to_radians().sin_cos();
+    let (s, c) = rotation.to_radians().sin_cos_p();
     let glyphs = font.map(|_| super::shape::layout(string, srcs)).unwrap_or_default();
     // shaped text is drawn in visual order with joined forms: copy and search get the letters
     let reshaped = glyphs.iter().any(|g| g.shaped);

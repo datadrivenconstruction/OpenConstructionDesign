@@ -7,6 +7,7 @@
 //! deleting an element deletes its pairs (triggers), so a reissued id does not inherit another
 //! element's status, and undoing the deletion restores them (`clash_gone`).
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use ddc_geom::math::{v2, v3};
@@ -175,7 +176,7 @@ fn wall_cross(a: ([f64; 4], f64), b: ([f64; 4], f64), lo: [f64; 3], hi: [f64; 3]
     const EPS: f64 = 1e-6;
     let (p, r) = ((a.0[0], a.0[1]), (a.0[2] - a.0[0], a.0[3] - a.0[1]));
     let (q, s) = ((b.0[0], b.0[1]), (b.0[2] - b.0[0], b.0[3] - b.0[1]));
-    let (lr, ls) = (r.0.hypot(r.1), s.0.hypot(s.1));
+    let (lr, ls) = (r.0.hypot_p(r.1), s.0.hypot_p(s.1));
     if lr < EPS || ls < EPS {
         return false;
     }
@@ -193,7 +194,7 @@ fn wall_cross(a: ([f64; 4], f64), b: ([f64; 4], f64), lo: [f64; 3], hi: [f64; 3]
     let x = (p.0 + t * r.0, p.1 + t * r.1);
     let reach = (a.1 + b.1) / sin + EPS;
     let c = ((lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0);
-    hi[0] - lo[0] <= reach && hi[1] - lo[1] <= reach && (c.0 - x.0).hypot(c.1 - x.1) <= reach / 2.0
+    hi[0] - lo[0] <= reach && hi[1] - lo[1] <= reach && (c.0 - x.0).hypot_p(c.1 - x.1) <= reach / 2.0
 }
 
 /// Straight walls with an end inside another wall of the same level (a grid of 4 m cells keeps

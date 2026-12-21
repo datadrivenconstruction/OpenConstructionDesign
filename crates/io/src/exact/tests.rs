@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use std::collections::BTreeMap;
 use std::f64::consts::{FRAC_PI_2, TAU};
 
@@ -60,7 +61,7 @@ pub(crate) fn spindle() -> Form {
 pub(crate) fn dome() -> Form {
     Form::Revolve {
         profile: Section {
-            outer: ring(&[(0.0, 0.0, 0.0), (2.0, 0.0, (TAU / 16.0).tan()), (1.0, 1.0, 0.0), (0.0, 1.0, 0.0)]),
+            outer: ring(&[(0.0, 0.0, 0.0), (2.0, 0.0, (TAU / 16.0).tan_p()), (1.0, 1.0, 0.0), (0.0, 1.0, 0.0)]),
             holes: vec![],
         },
         axis_o: v2(0.0, 0.0),

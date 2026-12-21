@@ -6,6 +6,7 @@
 //! ones (including edge ones) are segments between the faces of the verticals (butt joint). Lengths and
 //! volumes do not double-count intersections; mullion bodies do not overlap.
 
+use crate::pm::Pm;
 use crate::arc::ArcAxis;
 use crate::math::{v2, v3, Tol, V2, V3};
 use crate::mesh::Mesh;
@@ -575,7 +576,7 @@ fn section_pts(s: Section) -> Option<Vec<(f64, f64)>> {
             (0..16)
                 .map(|i| {
                     let t = i as f64 * std::f64::consts::TAU / 16.0;
-                    (d / 2.0 * t.cos(), d / 2.0 * t.sin())
+                    (d / 2.0 * t.cos_p(), d / 2.0 * t.sin_p())
                 })
                 .collect(),
         ),
@@ -699,7 +700,7 @@ mod tests {
         let u = spacing_lines(len, len / 4.0 + 1e-12);
         let l = layout(&ax, 1.0, &u, &[0.0, 3.0], Section::None, Section::None);
         assert_eq!(l.cells.len(), 4);
-        let chord = 2.0 * 2.0 * (std::f64::consts::PI / 8.0).sin();
+        let chord = 2.0 * 2.0 * (std::f64::consts::PI / 8.0).sin_p();
         for c in &l.cells {
             assert!((c.width - chord).abs() < 1e-9 && (c.area - 3.0 * chord).abs() < 1e-9);
             assert!((c.corners[0].z - 1.0).abs() < 1e-12);

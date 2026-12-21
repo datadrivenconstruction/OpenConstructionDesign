@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use super::clash::{clashes, Body, Convex};
 use super::*;
 
@@ -121,7 +122,7 @@ fn transition_round_is_frustum() {
     let a = Section::new(Domain::Duct, Shape::Round { d: 0.4 });
     let b = Section::new(Domain::Duct, Shape::Round { d: 0.2 });
     let l = transition_length(&a, &b);
-    assert!(close(l, 0.1 / (15f64).to_radians().tan(), 1e-12));
+    assert!(close(l, 0.1 / (15f64).to_radians().tan_p(), 1e-12));
     let q = transition_qty(&a, &b, l);
     let exact = PI * l / 12.0 * (0.16 + 0.08 + 0.04);
     assert!(close(q.volume, exact, 1e-12));
@@ -334,7 +335,7 @@ fn a_cut_and_a_move_in_plan_keep_the_section() {
                 let (t, l) = end_frames(&tail, Some(part_roll(w, roll, &tail)));
                 assert!(same(h, f[k]) && same(t, f[k]) && same(l, f[f.len() - 1]), "{w:?} {roll} {k}");
             }
-            let (s, c) = 0.7f64.sin_cos();
+            let (s, c) = 0.7f64.sin_cos_p();
             for m in [[[c, -s], [s, c]], [[0.0, -1.0], [1.0, 0.0]], [[-1.0, 0.0], [0.0, 1.0]], [[c, s], [s, -c]]] {
                 let to = |p: V3| v3(m[0][0] * p.x + m[0][1] * p.y, m[1][0] * p.x + m[1][1] * p.y, p.z);
                 let n: Vec<V3> = w.iter().map(|p| to(*p)).collect();

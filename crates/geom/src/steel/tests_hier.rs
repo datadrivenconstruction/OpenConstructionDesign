@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use super::hier::{self, HierRules};
 use super::hier_check::{self, CheckRules};
 use super::hier_render;
@@ -166,8 +167,8 @@ fn small_truss_matches_hand_calculation() {
     use fem::Restraint::{Fixed, Free};
     let sup = [fem::Support::new(il as usize, [Fixed, Fixed, Fixed, Fixed, Free, Free]), fem::Support::new(ir as usize, [Free, Fixed, Fixed, Fixed, Free, Free])];
     let ax = hier_check::axial(&f, &[(it, [0.0, 0.0, -p])], &sup).unwrap();
-    let th = (h / a).atan();
-    let (raf, tie) = (-p / (2.0 * th.sin()), p / (2.0 * th.tan()));
+    let th = (h / a).atan_p();
+    let (raf, tie) = (-p / (2.0 * th.sin_p()), p / (2.0 * th.tan_p()));
     for (m, want) in [(m0, raf), (m1, raf), (m2, tie)] {
         let got = ax[m as usize];
         assert!((got - want).abs() < 0.01 * want.abs(), "member {m}: {got} vs hand {want}");
@@ -284,7 +285,7 @@ fn nearly_collinear_two_line_groups_keep_the_pitch() {
     // ten fasteners each in two lines: the later group's off-axis rivets lean toward the first
     let a = 8.4e-4f64;
     let end = |u| plate::End { u, start: 0.68, n: 10, t_ply: 0.01, grip: 0.02 };
-    let ends = [end(v3(1.0, 0.0, 0.0)), end(v3(a.cos(), -a.sin(), 0.0))];
+    let ends = [end(v3(1.0, 0.0, 0.0)), end(v3(a.cos_p(), -a.sin_p(), 0.0))];
     let (p, _) = plate::build(PlateKind::Gusset, v3(0.0, 0.0, 0.0), v3(1.0, 0.0, 0.0), v3(0.0, 1.0, 0.0), 0.01, &ends);
     assert!(plate::check(&p).is_empty(), "{:?}", plate::check(&p));
 }

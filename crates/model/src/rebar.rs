@@ -15,6 +15,7 @@
 //! by reinforcement operations; editing the host gives a new mark only to bars that changed, other
 //! numbers do not shift; an automatic number never coincides with a user's own mark.
 
+use ddc_geom::pm::Pm;
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::f64::consts::PI;
@@ -818,7 +819,7 @@ fn member_frame(u: V3, rotation: f64) -> (V3, V3) {
         h.normalized()
     };
     let ez = u.cross(ey);
-    let (c, s) = (rotation.cos(), rotation.sin());
+    let (c, s) = (rotation.cos_p(), rotation.sin_p());
     (ey * c + ez * s, ez * c - ey * s)
 }
 
@@ -1080,7 +1081,7 @@ fn footing_host(
     };
     let depth: f64 = steps.iter().map(|s| s.h).sum();
     let s0 = &steps[0];
-    let (c, s) = (rot.cos(), rot.sin());
+    let (c, s) = (rot.cos_p(), rot.sin_p());
     let f = Frame {
         o: v3(x, y, elev + top - depth),
         ex: v3(c, s, 0.0),
@@ -1092,7 +1093,7 @@ fn footing_host(
         (0..32)
             .map(|k| {
                 let a = 2.0 * PI * k as f64 / 32.0;
-                v2(r * a.cos(), r * a.sin())
+                v2(r * a.cos_p(), r * a.sin_p())
             })
             .collect()
     } else {
@@ -1204,10 +1205,10 @@ fn long_bars(
             for j in 0..k {
                 let a = 2.0 * PI * j as f64 / k as f64;
                 at.push((
-                    cy + rr * a.cos(),
-                    cz + rr * a.sin(),
-                    -a.cos(),
-                    -a.sin(),
+                    cy + rr * a.cos_p(),
+                    cz + rr * a.sin_p(),
+                    -a.cos_p(),
+                    -a.sin_p(),
                     2.0 * rr,
                 ));
             }

@@ -3,6 +3,7 @@
 //! An imported body as our own solid types where it maps: a prism -> extrusion, a coaxial body
 //! of revolution -> revolve, a planar polyhedron -> mesh, NURBS sheets -> NURBS surfaces.
 
+use ddc_geom::pm::Pm;
 use std::f64::consts::TAU;
 
 use ddc_geom::arc::BulgeRing;
@@ -112,13 +113,13 @@ fn pieces(b: &Body, e: u32, fwd: bool, o: V3, ex: V3, ey: V3, tol: f64) -> Optio
             }
             let ang = |p: V3| {
                 let d = p - ax.o;
-                d.dot(ax.y()).atan2(d.dot(ax.x))
+                d.dot(ax.y()).atan2_p(d.dot(ax.x))
             };
             // travel along the curve direction from the start to the end vertex
             let (from, to) = if ed.sense == fwd { (ang(pa), ang(pb)) } else { (ang(pb), ang(pa)) };
             let sweep = (to - from).rem_euclid(TAU);
             let sweep = if sweep <= 1e-12 { TAU } else { sweep };
-            Some(vec![(to2(pa), sign * (sweep / 4.0).tan())])
+            Some(vec![(to2(pa), sign * (sweep / 4.0).tan_p())])
         }
         _ => None,
     }
@@ -285,7 +286,7 @@ fn part_turn(b: &Body, o: V3, ad: V3, mer: &[(usize, V3)], tol: f64) -> Option<M
                 continue;
             }
             let y0 = ad.cross(x0);
-            let da = (-ne.dot(x0)).atan2(ne.dot(y0)).rem_euclid(TAU);
+            let da = (-ne.dot(x0)).atan2_p(ne.dot(y0)).rem_euclid(TAU);
             let da = if da <= 1e-12 { TAU } else { da };
             let rings = b.faces[fs]
                 .loops
@@ -368,7 +369,7 @@ fn full_turn(b: &Body, o: V3, ad: V3, x_hint: V3, tol: f64) -> Option<Mapped> {
                         // points along the travel; (h, rho) is isometric in the seam's half-plane
                         let ang = |p: V3| {
                             let d = p - ax.o;
-                            d.dot(ax.y()).atan2(d.dot(ax.x))
+                            d.dot(ax.y()).atan2_p(d.dot(ax.x))
                         };
                         let a0 = ang(pa);
                         let sweep = (ang(pb) - a0).rem_euclid(TAU);
@@ -377,7 +378,7 @@ fn full_turn(b: &Body, o: V3, ad: V3, x_hint: V3, tol: f64) -> Option<Mapped> {
                         let sweep = if ed.sense { sweep } else { TAU - sweep % TAU };
                         let at = |f: f64| {
                             let t = a0 + sgn * sweep * f;
-                            hr(ax.o + (ax.x * t.cos() + ax.y() * t.sin()) * *r)
+                            hr(ax.o + (ax.x * t.cos_p() + ax.y() * t.sin_p()) * *r)
                         };
                         if ed.v[0] == ed.v[1] {
                             let (p0, p1, p2, p3) = (at(0.0), at(0.25), at(0.5), at(0.75));

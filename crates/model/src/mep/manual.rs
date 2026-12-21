@@ -5,6 +5,7 @@
 //! (`mep_group`) plus a check of the system's network: an action that breaks the graph (no room
 //! for a fitting) is rolled back entirely. User messages are `mep.err.*` keys; the view supplies the text.
 
+use ddc_geom::pm::Pm;
 use std::collections::HashMap;
 
 use ddc_geom::math::{v3, V3};
@@ -188,7 +189,7 @@ fn clean(pts: &[V3]) -> Vec<V3> {
 }
 
 fn plan_len(a: V3, b: V3) -> f64 {
-    (a.x - b.x).hypot(a.y - b.y)
+    (a.x - b.x).hypot_p(a.y - b.y)
 }
 
 pub(super) fn same_net(a: Domain, b: Domain) -> bool {
@@ -231,7 +232,7 @@ pub fn routed_points(
     }
     out.push((x0, y0, zc));
     for w in plan.windows(2) {
-        zc -= slope / 100.0 * (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1);
+        zc -= slope / 100.0 * (w[1].0 - w[0].0).hypot_p(w[1].1 - w[0].1);
         out.push((w[1].0, w[1].1, zc));
     }
     if let (Some(e), Some(&(xn, yn))) = (end, plan.last()) {
@@ -305,7 +306,7 @@ impl MepSnapSet {
         zs: (f64, f64),
         keep: &dyn Fn(Domain, Option<i64>) -> bool,
     ) -> Option<MepHit> {
-        let dist = |p: V3| (p.x - q.0).hypot(p.y - q.1);
+        let dist = |p: V3| (p.x - q.0).hypot_p(p.y - q.1);
         let in_z = |z: f64| z >= zs.0 - 1e-6 && z <= zs.1 + 1e-6;
         let port = self
             .ports

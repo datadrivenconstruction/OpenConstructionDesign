@@ -8,6 +8,7 @@
 //! edits are kept, non-conflicting source changes applied, conflicts listed. Arc walls become
 //! native arc walls (bulge); grids, columns, beams and MEP runs become native rows too.
 
+use ddc_geom::pm::Pm;
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -883,7 +884,7 @@ impl<'a> Mapper<'a> {
             Frame::SlabSlopes(v) => {
                 for t in v {
                     let g = t.gradient;
-                    if !(g.0.hypot(g.1) <= 10.0) {
+                    if !(g.0.hypot_p(g.1) <= 10.0) {
                         self.warn(format!("slab '{}': slope too steep, flat top kept", t.slab));
                         continue;
                     }
@@ -2199,7 +2200,7 @@ fn spec_dim(spec: &str) -> u8 {
 }
 
 fn dist(a: P2, b: P2) -> f64 {
-    (a.0 - b.0).hypot(a.1 - b.1)
+    (a.0 - b.0).hypot_p(a.1 - b.1)
 }
 
 fn area(r: &[P2]) -> f64 {

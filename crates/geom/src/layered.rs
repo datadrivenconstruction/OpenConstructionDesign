@@ -11,6 +11,7 @@
 //! important one; at a corner node the join path follows the face lattice: equal layers
 //! meet in a miter, the less important one butts against the other.
 
+use crate::pm::Pm;
 use std::cmp::Ordering;
 
 use crate::brep::Solid;
@@ -565,7 +566,7 @@ fn solve_node(
         .map(|&(i, at_b)| end_frame(strips, i, at_b))
         .collect();
     node_ends.sort_by(|x, y| {
-        let (ax, ay) = (x.t.y.atan2(x.t.x), y.t.y.atan2(y.t.x));
+        let (ax, ay) = (x.t.y.atan2_p(x.t.x), y.t.y.atan2_p(y.t.x));
         ax.partial_cmp(&ay).unwrap_or(Ordering::Equal)
     });
     let n = node_ends.len();
@@ -1661,7 +1662,7 @@ mod tests {
                     let node = v2(len1, 0.);
                     let s = [
                         wall(v2(0., 0.), node, la),
-                        wall(node, node + v2(th.cos(), th.sin()) * len2, lb),
+                        wall(node, node + v2(th.cos_p(), th.sin_p()) * len2, lb),
                     ];
                     let j = match join(&s, tol) {
                         Ok(j) => j,
@@ -1670,8 +1671,8 @@ mod tests {
                             let phi = PI - deg.to_radians();
                             let (ha, hb) =
                                 (la.iter().sum::<f64>() / 2.0, lb.iter().sum::<f64>() / 2.0);
-                            let sa = (hb + ha * phi.cos()) / phi.sin();
-                            let sb = (ha + hb * phi.cos()) / phi.sin();
+                            let sa = (hb + ha * phi.cos_p()) / phi.sin_p();
+                            let sb = (ha + hb * phi.cos_p()) / phi.sin_p();
                             assert!(
                                 sa >= len1 - 1e-6 || sb >= len2 - 1e-6,
                                 "{la:?} {lb:?} {deg}"
@@ -1755,7 +1756,7 @@ mod tests {
         let o = crate::math::v2(0.0, 0.0);
         vec![
             mk(crate::math::v2(5.0, 0.0), o),
-            mk(o, crate::math::v2(5.0 * a.cos(), 5.0 * a.sin())),
+            mk(o, crate::math::v2(5.0 * a.cos_p(), 5.0 * a.sin_p())),
         ]
     }
 

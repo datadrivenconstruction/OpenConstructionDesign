@@ -3,6 +3,7 @@
 //! Bodies from our solid types: extrusion and revolution of bulge profiles with exact faces,
 //! any triangle mesh as a planar polyhedron (forms without an exact mapping).
 
+use ddc_geom::pm::Pm;
 use std::collections::HashMap;
 use std::f64::consts::TAU;
 
@@ -36,15 +37,15 @@ impl Seg {
         let d = c * (1.0 - bg * bg) / (4.0 * bg);
         let u = ch * (1.0 / c);
         let centre = (self.a + self.b) * 0.5 + v2(-u.y, u.x) * d;
-        Some((centre, r, 4.0 * bg.atan()))
+        Some((centre, r, 4.0 * bg.atan_p()))
     }
     pub fn mid(&self) -> V2 {
         match self.arc() {
             None => (self.a + self.b) * 0.5,
             Some((c, r, sw)) => {
                 let d = self.a - c;
-                let a0 = d.y.atan2(d.x) + sw / 2.0;
-                c + v2(a0.cos(), a0.sin()) * r
+                let a0 = d.y.atan2_p(d.x) + sw / 2.0;
+                c + v2(a0.cos_p(), a0.sin_p()) * r
             }
         }
     }
@@ -52,13 +53,13 @@ impl Seg {
     pub fn bulge_through(a: V2, m: V2, b: V2) -> f64 {
         // inscribed angle g at m: the arc through m sweeps 2 (pi - g), so the bulge is tan((pi - g) / 2)
         let (u, w) = (a - m, b - m);
-        let g = u.cross(w).abs().atan2(u.dot(w));
+        let g = u.cross(w).abs().atan2_p(u.dot(w));
         let s = (b - a).cross(m - a);
         if s == 0.0 {
             return 0.0;
         }
         // counter-clockwise a -> b when m lies to the right of the chord
-        -s.signum() * ((std::f64::consts::PI - g) / 2.0).tan()
+        -s.signum() * ((std::f64::consts::PI - g) / 2.0).tan_p()
     }
 }
 
@@ -284,11 +285,11 @@ pub fn revolve(profile: &Section, axis_o: V2, axis_d: V2, start: f64, end: f64, 
     let ao = v3(axis_o.x, axis_o.y, 0.0);
     let ad = v3(d.x, d.y, 0.0);
     let n0 = v3(-d.y, d.x, 0.0) * side;
-    let er = |phi: f64| n0 * phi.cos() + ad.cross(n0) * phi.sin();
+    let er = |phi: f64| n0 * phi.cos_p() + ad.cross(n0) * phi.sin_p();
     let x0 = er(start.min(end));
     let y0 = ad.cross(x0);
-    let e_r = |t: f64| x0 * t.cos() + y0 * t.sin();
-    let e_phi = |t: f64| -x0 * t.sin() + y0 * t.cos();
+    let e_r = |t: f64| x0 * t.cos_p() + y0 * t.sin_p();
+    let e_phi = |t: f64| -x0 * t.sin_p() + y0 * t.cos_p();
     let at = |q: Hr, t: f64| ao + ad * q.h + e_r(t) * q.r;
     let axis_at = |h: f64| Ax3 {
         o: ao + ad * h,
@@ -333,7 +334,7 @@ pub fn revolve(profile: &Section, axis_o: V2, axis_d: V2, start: f64, end: f64, 
                 continue;
             }
             let (dh, dr) = (s.b.x - s.a.x, s.b.y - s.a.y);
-            let len = dh.hypot(dr);
+            let len = dh.hypot_p(dr);
             let (surface, sense) = match s.arc() {
                 None if dr.abs() <= 1e-12 * len => (Surface::Cylinder { ax: axis_at(0.0), r: pts[i].r }, dh < 0.0),
                 None if dh.abs() <= 1e-12 * len => {
@@ -354,7 +355,7 @@ pub fn revolve(profile: &Section, axis_o: V2, axis_d: V2, start: f64, end: f64, 
                         Surface::Cone {
                             ax: Ax3::new(a.o, z, x0),
                             r: big.y.max(0.0),
-                            semi: (dr.abs() / dh.abs()).atan(),
+                            semi: (dr.abs() / dh.abs()).atan_p(),
                         },
                         dh < 0.0,
                     )

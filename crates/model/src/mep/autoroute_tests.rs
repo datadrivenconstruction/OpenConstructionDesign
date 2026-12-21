@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use std::f64::consts::PI;
 use std::time::Instant;
 
@@ -38,10 +39,10 @@ pub(super) fn place(m: &mut Model, family: &str, ty: &str, l: i64, at: (f64, f64
     };
     let along = |w: &(i64, f64, f64, f64, f64)| {
         let (dx, dy) = (w.3 - w.1, w.4 - w.2);
-        let len = dx.hypot(dy);
+        let len = dx.hypot_p(dy);
         let t = (((at.0 - w.1) * dx + (at.1 - w.2) * dy) / len).clamp(0.0, len);
         let (px, py) = (w.1 + dx / len * t, w.2 + dy / len * t);
-        (t, (at.0 - px).hypot(at.1 - py))
+        (t, (at.0 - px).hypot_p(at.1 - py))
     };
     let w = walls
         .iter()
@@ -49,7 +50,7 @@ pub(super) fn place(m: &mut Model, family: &str, ty: &str, l: i64, at: (f64, f64
         .expect("a wall to host on");
     s.host = crate::CompHost::Wall(w.0);
     let (dx, dy) = (w.3 - w.1, w.4 - w.2);
-    let left = (dx * (at.1 - w.2) - dy * (at.0 - w.1)) / dx.hypot(dy);
+    let left = (dx * (at.1 - w.2) - dy * (at.0 - w.1)) / dx.hypot_p(dy);
     s.at = (along(w).0, left, at.2);
     s.rotation = 0.0;
     m.add_component(&s).unwrap()
@@ -590,7 +591,7 @@ fn a_german_drain_turns_level_corners_in_two_steps_and_the_base_does_not() {
         for (_, r) in &w.build.runs {
             for p in r.pts().windows(3) {
                 let (a, b) = (p[1] - p[0], p[2] - p[1]);
-                let flat = |d: V3| d.z.abs() < 0.2 * d.x.hypot(d.y);
+                let flat = |d: V3| d.z.abs() < 0.2 * d.x.hypot_p(d.y);
                 if flat(a) && flat(b) && a.normalized().dot(b.normalized()).abs() < 0.1 {
                     n += 1;
                 }
@@ -614,7 +615,7 @@ fn a_german_drain_turns_level_corners_in_two_steps_and_the_base_does_not() {
         for (_, r) in &w.build.runs {
             for p in r.pts().windows(3) {
                 let (a, b) = (p[1] - p[0], p[2] - p[1]);
-                let flat = |d: V3| d.z.abs() < 0.2 * d.x.hypot(d.y);
+                let flat = |d: V3| d.z.abs() < 0.2 * d.x.hypot_p(d.y);
                 let cos = a.normalized().dot(b.normalized());
                 if flat(a) && flat(b) && cos < 0.1 {
                     sharp += 1;

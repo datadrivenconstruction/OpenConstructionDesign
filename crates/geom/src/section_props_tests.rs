@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use super::*;
 
 fn close(a: f64, b: f64, rel: f64) -> bool {
@@ -49,13 +50,13 @@ fn ngon(r: f64, n: usize) -> Vec<V2> {
     (0..n)
         .map(|k| {
             let a = 2.0 * PI * k as f64 / n as f64;
-            v2(r * a.cos(), r * a.sin())
+            v2(r * a.cos_p(), r * a.sin_p())
         })
         .collect()
 }
 
 fn rot(r: &[V2], a: f64) -> Vec<V2> {
-    let (c, s) = (a.cos(), a.sin());
+    let (c, s) = (a.cos_p(), a.sin_p());
     r.iter().map(|p| v2(c * p.x - s * p.y, s * p.x + c * p.y)).collect()
 }
 

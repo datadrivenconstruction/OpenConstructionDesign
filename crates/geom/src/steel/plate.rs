@@ -4,6 +4,7 @@
 //! outline as the convex hull of every rivet's edge-distance disc, and an independent check that
 //! each rivet sits inside its plate with the edge distance and clear of every other rivet.
 
+use crate::pm::Pm;
 use super::rivet::{self, RivetGroup};
 use crate::math::V3;
 
@@ -105,10 +106,10 @@ pub fn margin(outline: &[(f64, f64)], p: (f64, f64)) -> f64 {
 
 /// Octagon around a disc of radius `r` (the disc lies inside it).
 fn disc(c: (f64, f64), r: f64, out: &mut Vec<(f64, f64)>) {
-    let rr = r / (std::f64::consts::PI / 8.0).cos();
+    let rr = r / (std::f64::consts::PI / 8.0).cos_p();
     for k in 0..8 {
         let a = std::f64::consts::PI / 8.0 + k as f64 * std::f64::consts::FRAC_PI_4;
-        out.push((c.0 + rr * a.cos(), c.1 + rr * a.sin()));
+        out.push((c.0 + rr * a.cos_p(), c.1 + rr * a.sin_p()));
     }
 }
 

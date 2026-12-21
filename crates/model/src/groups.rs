@@ -6,6 +6,7 @@
 //! attached to an instance survive. Pinning uses temporary triggers: they catch every edit path
 //! (grips, 3D, tools) and never end up in the model file.
 
+use ddc_geom::pm::Pm;
 use std::collections::{HashMap, HashSet};
 
 use rusqlite::{params, types::Value, Connection};
@@ -534,9 +535,9 @@ pub(crate) fn note_turn(
         ];
         let mirror = m[0][0] * m[1][1] - m[0][1] * m[1][0] < 0.0;
         let rot = if mirror {
-            (-m[1][0]).atan2(-m[0][0])
+            (-m[1][0]).atan2_p(-m[0][0])
         } else {
-            m[1][0].atan2(m[0][0])
+            m[1][0].atan2_p(m[0][0])
         };
         let c = xf.p(t.anchor);
         s.save(db, "group_inst", "id", *i)?;

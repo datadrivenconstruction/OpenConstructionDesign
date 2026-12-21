@@ -5,6 +5,7 @@
 //! the opening, its frame, swing and sizes come from the opening; its body, type, property sets
 //! and name from the component.
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeMap, HashMap};
 
 use ddc_model::Model;
@@ -83,11 +84,11 @@ impl Fill {
     /// `z` turned by `turn` (mirrored across x first), into the frame of this element.
     pub fn operator(&self, c: &mut Ctx, [x, y, z, turn]: [f64; 4], mirror: bool) -> u32 {
         let (dx, dy) = (x - self.at[0], y - self.at[1]);
-        let (sn, cs) = self.at[3].sin_cos();
+        let (sn, cs) = self.at[3].sin_cos_p();
         // noise of the inverse turn would differ between an export and a re-export
         let clean = |v: f64| (v * 1e9).round() / 1e9 + 0.0;
         let o = c.point3(clean(dx * cs + dy * sn), clean(dy * cs - dx * sn), clean(z - self.at[2]));
-        let (ts, tc) = (turn - self.at[3]).sin_cos();
+        let (ts, tc) = (turn - self.at[3]).sin_cos_p();
         let (ts, tc) = (clean(ts), clean(tc));
         let ax = c.s.add("IFCDIRECTION", &[reals(&[tc, ts, 0.0])]);
         let ay = c.s.add("IFCDIRECTION", &[reals(&[clean(-ts), tc, 0.0])]);

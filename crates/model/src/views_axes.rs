@@ -4,6 +4,7 @@
 //! between the opening chain and the overall size, which moves out one tier. With three or more
 //! axes the first-to-last axis size stands outside the bays, the overall size outside that.
 
+use ddc_geom::pm::Pm;
 use crate::views::{Side, ViewPrim};
 
 /// Positions of the axes square to one side, inside the extent `[lo, hi]`, sorted, once each.
@@ -13,7 +14,7 @@ fn axes(prims: &[ViewPrim], vertical: bool, lo: f64, hi: f64) -> Vec<f64> {
         .filter_map(|p| match p {
             ViewPrim::Grid { a, b, .. } => {
                 let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-                let l = dx.hypot(dy);
+                let l = dx.hypot_p(dy);
                 if l < 1e-9 {
                     None
                 } else if vertical && (dx / l).abs() < 1e-6 {

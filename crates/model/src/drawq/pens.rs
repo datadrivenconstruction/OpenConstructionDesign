@@ -4,6 +4,7 @@
 //! screen and the sheet output, so what is seen is what is printed. Cut and projection lines have
 //! separate styles; halftone lightens a line towards the background.
 
+use ddc_geom::pm::Pm;
 use std::collections::BTreeMap;
 
 use serde_json::{json, Value as J};
@@ -38,12 +39,12 @@ pub struct Pen {
 impl Pen {
     /// Weight at `denom`: the column nearest on a log scale.
     pub fn at(&self, denom: u32) -> f32 {
-        let d = f64::from(denom.max(1)).ln();
+        let d = f64::from(denom.max(1)).ln_p();
         self.columns
             .iter()
             .min_by(|a, b| {
-                let da = (f64::from(a.0.max(1)).ln() - d).abs();
-                let db = (f64::from(b.0.max(1)).ln() - d).abs();
+                let da = (f64::from(a.0.max(1)).ln_p() - d).abs();
+                let db = (f64::from(b.0.max(1)).ln_p() - d).abs();
                 da.total_cmp(&db)
             })
             .map_or(MIN_MM, |c| c.1)

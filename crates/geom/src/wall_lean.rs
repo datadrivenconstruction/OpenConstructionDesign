@@ -18,6 +18,7 @@
 //! quadratic in `z` (Simpson exact). Openings are cut in the radial planes, normal to the cone;
 //! their removed volume is the section's moment about the centre times the opening's angle.
 
+use crate::pm::Pm;
 use crate::arc::{edge_parts, edge_point, meet, sagitta, ArcAxis, BulgeRing, Curve as Cut, CHORD_SAG};
 use crate::layered::{Opening, Strip};
 use crate::math::{v2, v3, Tol, V2, V3};
@@ -74,7 +75,7 @@ impl Lean {
 
     /// Horizontal shift of the axis surface at height `z`.
     pub fn shift(&self, z: f64) -> f64 {
-        z * self.angle.tan()
+        z * self.angle.tan_p()
     }
 
     /// Offset at height `z` of the face that has offset `s` at the base.
@@ -148,11 +149,11 @@ fn tangent_at(st: &Strip, bd: Option<Bend>, p: V2) -> V2 {
 /// Bulge of the arc about `bd.c` from `a` to `b` turning the way `bd.sg` says.
 fn bulge_about(bd: Bend, a: V2, b: V2) -> f64 {
     let (u, w) = (a - bd.c, b - bd.c);
-    let mut th = u.cross(w).atan2(u.dot(w)) * bd.sg;
+    let mut th = u.cross(w).atan2_p(u.dot(w)) * bd.sg;
     if th <= 0.0 {
         th += std::f64::consts::TAU;
     }
-    (th / 4.0).tan() * bd.sg
+    (th / 4.0).tan_p() * bd.sg
 }
 
 /// The wall cut at height `z` above its base: axis shifted (an arc axis to the concentric arc),
@@ -193,7 +194,7 @@ fn on_axis(p: V2, s: &Strip, bd: Option<Bend>) -> bool {
             }
             let (u, w, q) = (s.a - b.c, s.b - b.c, p - b.c);
             let ang = |x: V2| {
-                let t = u.cross(x).atan2(u.dot(x)) * b.sg;
+                let t = u.cross(x).atan2_p(u.dot(x)) * b.sg;
                 if t < 0.0 {
                     t + std::f64::consts::TAU
                 } else {
@@ -390,7 +391,7 @@ pub fn ring_volume(base: &BulgeRing, top: &BulgeRing, h: f64) -> f64 {
             .bulges
             .iter()
             .zip(&top.bulges)
-            .map(|(a, b)| ((a.atan() + b.atan()) / 2.0).tan())
+            .map(|(a, b)| ((a.atan_p() + b.atan_p()) / 2.0).tan_p())
             .collect(),
     };
     h / 6.0 * (base.area() + 4.0 * mid.area() + top.area()).abs()
@@ -435,7 +436,7 @@ pub fn loft(base: &[V2], top: &[V2], zb: f64, zt: f64) -> Mesh {
 /// Unit vectors of the axis surface in 3D where its plan normal is `n`: up the surface and its
 /// normal (toward +n at z = 0).
 fn surface_frame(n: V2, l: &Lean) -> (V3, V3) {
-    let (sn, cs) = l.angle.sin_cos();
+    let (sn, cs) = l.angle.sin_cos_p();
     (v3(n.x * sn, n.y * sn, cs), v3(n.x * cs, n.y * cs, -sn))
 }
 
@@ -449,7 +450,7 @@ fn reach(st: &Strip, l: &Lean) -> f64 {
 /// Height above the base of the head line of an opening at the axis surface: `sill` is the
 /// height of its sill line there, `height` its size along the leaning surface.
 pub fn head_z(l: &Lean, sill: f64, height: f64) -> f64 {
-    sill + height * l.angle.cos()
+    sill + height * l.angle.cos_p()
 }
 
 /// Opening `o` as a closed box normal to the axis surface, through the whole wall (`o.sill`
@@ -462,10 +463,10 @@ pub fn opening_cutter(st: &Strip, bulge: f64, l: &Lean, o: &Opening) -> Mesh {
         return box_cutter(st, l, o, -r, r);
     };
     // deeper by the rise of the wall's tightest circle over the hole, but not past the centre
-    let tight = ax.radius - r - st.height * l.angle.tan().abs();
+    let tight = ax.radius - r - st.height * l.angle.tan_p().abs();
     let wide = r + sagitta(tight.max(o.width / 2.0), o.width);
     let chord = ax.radius - sagitta(ax.radius, o.width);
-    let deep = wide.min(chord / l.angle.cos());
+    let deep = wide.min(chord / l.angle.cos_p());
     let st = flat_strip(st, bulge, o.along, o.width);
     let (w0, w1) = if ax.sigma() > 0.0 { (-wide, deep) } else { (-deep, wide) };
     box_cutter(&st, l, o, w0, w1)
@@ -480,9 +481,9 @@ pub fn flat_strip(st: &Strip, bulge: f64, along: f64, width: f64) -> Strip {
 
 /// Box of `o` on the straight axis of `st`, from `w0` to `w1` across it.
 fn box_cutter(st: &Strip, l: &Lean, o: &Opening, w0: f64, w1: f64) -> Mesh {
-    let cs = l.angle.cos();
+    let cs = l.angle.cos_p();
     let r = w0.abs().max(w1.abs());
-    let ext = (r * l.angle.tan().abs() + 0.05) / cs;
+    let ext = (r * l.angle.tan_p().abs() + 0.05) / cs;
     let mut v0 = o.sill / cs;
     let mut v1 = v0 + o.height;
     if o.sill <= 1e-9 {
@@ -557,7 +558,7 @@ pub fn cut_area(l: &Lean, h: f64, s0: f64, s1: f64, sill: f64, oh: f64) -> f64 {
 /// sill and the head.
 fn cut_section(l: &Lean, h: f64, sec: Vec<V2>, sill: f64, oh: f64) -> f64 {
     let (z0, z1) = (sill, head_z(l, sill, oh));
-    let (sn, cs) = l.angle.sin_cos();
+    let (sn, cs) = l.angle.sin_cos_p();
     let up = v2(sn, cs);
     let mut p = sec;
     if z0 > 1e-9 {
@@ -647,7 +648,7 @@ pub fn tilt(st: &Strip, bulge: f64, l: &Lean, p: V3, zc: f64) -> V3 {
     let xy = v2(p.x, p.y);
     let (s, n) = frame_at(st, bend(st, bulge), xy);
     let z = p.z - st.base - zc;
-    let (sn, cs) = l.angle.sin_cos();
+    let (sn, cs) = l.angle.sin_cos_p();
     let s2 = s * cs + z * sn + l.shift(zc);
     let z2 = zc - s * sn + z * cs;
     let q = xy + n * (s2 - s);

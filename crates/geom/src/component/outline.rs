@@ -12,6 +12,7 @@
 //! each(i, N, ...)             the items repeated with i = 0 .. N - 1
 //! ```
 
+use crate::pm::Pm;
 use super::build::{gerr, num, Tf};
 use super::expr::{self, Expr, ANGLE, LENGTH, NUMBER};
 use super::{axis, ex, look, split_top, Axis, FamilyError, Resolved};
@@ -165,10 +166,10 @@ impl Track {
     /// Area between an arc of `n` chords and the chords, signed with the turn.
     fn bulge(&mut self, c: V3, a: V3, b: V3) {
         let (u, v) = (v2(a.x - c.x, a.y - c.y), v2(b.x - c.x, b.y - c.y));
-        let (r, d) = (u.len(), u.cross(v).atan2(u.dot(v)));
-        let e = r * r / 2.0 * (d - d.sin());
+        let (r, d) = (u.len(), u.cross(v).atan2_p(u.dot(v)));
+        let e = r * r / 2.0 * (d - d.sin_p());
         let t = d.abs();
-        let far = if t < 1e-2 { r } else { 4.0 * r * (t / 2.0).sin().powi(3) / (3.0 * (t - t.sin())) };
+        let far = if t < 1e-2 { r } else { 4.0 * r * (t / 2.0).sin_p().powi(3) / (3.0 * (t - t.sin_p())) };
         let w = u + v;
         let mid = w * (1.0 / w.len().max(1e-12));
         self.beyond += e;
@@ -273,13 +274,13 @@ impl Walk<'_> {
                     let k = w.normalized();
                     let (x, rad) = ((p - c).normalized(), (p - c).len());
                     let y = k.cross(x);
-                    let at = |q: V3| (q - c).dot(y).atan2((q - c).dot(x)).rem_euclid(TAU);
+                    let at = |q: V3| (q - c).dot(y).atan2_p((q - c).dot(x)).rem_euclid(TAU);
                     let a = at(e);
                     let n = self.steps(rad, a);
                     let mut from = p;
                     for j in 1..=n {
                         let t = a * j as f64 / n as f64;
-                        let q = if j == n { e } else { c + x * (rad * t.cos()) + y * (rad * t.sin()) };
+                        let q = if j == n { e } else { c + x * (rad * t.cos_p()) + y * (rad * t.sin_p()) };
                         self.track.bulge(c, from, q);
                         self.put(q, 0.0, false)?;
                         from = q;
@@ -342,9 +343,9 @@ impl Walk<'_> {
             }
             let (a, b) = (line[(k + m - 1) % m].0, line[(k + 1) % m].0);
             let (u, v) = ((a - p).normalized(), (b - p).normalized());
-            let half = u.dot(v).clamp(-1.0, 1.0).acos() / 2.0;
+            let half = u.dot(v).clamp(-1.0, 1.0).acos_p() / 2.0;
             if half < PI / 2.0 - 1e-6 {
-                takes[k] = rad / half.tan().max(1e-9);
+                takes[k] = rad / half.tan_p().max(1e-9);
             }
         }
         for k in 0..m {
@@ -367,8 +368,8 @@ impl Walk<'_> {
             }
             let (u, v) = ((line[(k + m - 1) % m].0 - p).normalized(), (line[(k + 1) % m].0 - p).normalized());
             let (a, b) = (p + u * takes[k], p + v * takes[k]);
-            let half = u.dot(v).clamp(-1.0, 1.0).acos() / 2.0;
-            let c = p + (u + v).normalized() * (rad / half.sin());
+            let half = u.dot(v).clamp(-1.0, 1.0).acos_p() / 2.0;
+            let c = p + (u + v).normalized() * (rad / half.sin_p());
             let (x, sweep) = ((a - c).normalized(), PI - 2.0 * half);
             let y = (b - c - x * (b - c).dot(x)).normalized();
             let n = self.steps(rad, sweep);
@@ -376,7 +377,7 @@ impl Walk<'_> {
             self.track.pts.push(a);
             for j in 1..=n {
                 let t = sweep * j as f64 / n as f64;
-                let q = if j == n { b } else { c + x * (rad * t.cos()) + y * (rad * t.sin()) };
+                let q = if j == n { b } else { c + x * (rad * t.cos_p()) + y * (rad * t.sin_p()) };
                 self.track.bulge(c, from, q);
                 self.track.pts.push(q);
                 from = q;

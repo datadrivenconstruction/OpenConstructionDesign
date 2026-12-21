@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Coincident elements: identical geometry on one level, overlapping walls.
 
+use ddc_geom::pm::Pm;
 use std::collections::BTreeMap;
 
 use super::util::{key, Sink, Within};
@@ -75,7 +76,7 @@ fn collinear_walls(m: &Model, w: &Within, s: &mut Sink<'_>) -> Result<(), Error>
         } else {
             (dx / len, dy / len)
         };
-        let angle = (uy.atan2(ux) * 1000.0).round() as i64;
+        let angle = (uy.atan2_p(ux) * 1000.0).round() as i64;
         let offset = ((a.1 * ux - a.0 * uy) * 1000.0).round() as i64;
         let (p, q) = (a.0 * ux + a.1 * uy, b.0 * ux + b.1 * uy);
         lines.entry((level, angle, offset)).or_default().push(Span {

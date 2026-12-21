@@ -18,6 +18,7 @@
 //! Cells hold numbers in the unit of their column. Rows keep their order; a sorted index answers
 //! a lookup in `O(log n)`. Formulas are bound to their table when the family is parsed.
 
+use crate::pm::Pm;
 use std::sync::{Arc, Mutex};
 
 use super::catalog::{self, CatalogError, NumRead, Sheet};
@@ -210,7 +211,7 @@ fn canon(v: f64) -> f64 {
     if v.abs() < 1e-12 {
         return 0.0;
     }
-    let e = 11 - v.abs().log10().floor() as i32;
+    let e = 11 - v.abs().log10_p().floor() as i32;
     if e.abs() > 300 {
         return v;
     }

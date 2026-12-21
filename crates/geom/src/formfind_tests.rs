@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use std::f64::consts::PI;
 
 use super::*;
@@ -51,7 +52,7 @@ fn square_net_matches_the_analytical_solution_for_uniform_q() {
     let r = force_density(&pos, &e, &vec![q; e.len()], &fixed, &load).unwrap();
     // discrete sine series: q lambda_kl c_kl = b_kl, lambda = 4 - 2 cos(k pi/n) - 2 cos(l pi/n)
     let nf = n as f64;
-    let s = |k: usize, i: usize| (PI * (k * i) as f64 / nf).sin();
+    let s = |k: usize, i: usize| (PI * (k * i) as f64 / nf).sin_p();
     let mut c = vec![vec![0.0; n]; n];
     for k in 1..n {
         for l in 1..n {
@@ -62,7 +63,7 @@ fn square_net_matches_the_analytical_solution_for_uniform_q() {
                 }
             }
             b *= 4.0 / (nf * nf);
-            let lam = 4.0 - 2.0 * (PI * k as f64 / nf).cos() - 2.0 * (PI * l as f64 / nf).cos();
+            let lam = 4.0 - 2.0 * (PI * k as f64 / nf).cos_p() - 2.0 * (PI * l as f64 / nf).cos_p();
             c[k][l] = b / (q * lam);
         }
     }
@@ -172,7 +173,7 @@ fn bending_active_lath_buckles_into_the_elastica() {
     let pos: Vec<V3> = (0..=n)
         .map(|i| {
             let t = i as f64 / n as f64;
-            v3(span * t, 0.0, 0.05 * (PI * t).sin())
+            v3(span * t, 0.0, 0.05 * (PI * t).sin_p())
         })
         .collect();
     let e: Vec<(u32, u32)> = (0..n as u32).map(|i| (i, i + 1)).collect();

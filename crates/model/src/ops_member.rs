@@ -6,6 +6,7 @@
 //! void opening row per opening when upright. Walls are centred on the outline, slabs hang
 //! from it (top on the outline).
 
+use ddc_geom::pm::Pm;
 use ddc_geom::v3;
 use ddc_ops::{plate_kind, Cat, ConvertTo, GeoOp, MemberRole, PlateKind, Ref, P3};
 use rusqlite::OptionalExtension;
@@ -239,7 +240,7 @@ fn wall(
         .iter()
         .map(|p| p.to_m())
         .map(|q| (q[0] - p0[0], q[1] - p0[1]))
-        .map(|(dx, dy)| (dx, dy, dx.hypot(dy)))
+        .map(|(dx, dy)| (dx, dy, dx.hypot_p(dy)))
         .find(|d| d.2 > 1e-6)
         .map(|(dx, dy, l)| (dx / l, dy / l))
         .ok_or_else(|| bad_value("upright plate has no width").at("/outline"))?;

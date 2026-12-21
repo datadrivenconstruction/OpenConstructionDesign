@@ -2,6 +2,7 @@
 //! Each returns family text (see the module header of `component`); sizes are parameters, the
 //! counts (panes, risers, bend segments) are fixed when the family is generated.
 
+use crate::pm::Pm;
 use std::fmt::Write;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -367,7 +368,7 @@ fn bend_path(segs: u32) -> String {
     (0..=segs)
         .map(|k| {
             let t = std::f64::consts::FRAC_PI_2 * k as f64 / segs as f64;
-            format!("R * {:.6}, R * {:.6}, 0", t.sin(), 1.0 - t.cos())
+            format!("R * {:.6}, R * {:.6}, 0", t.sin_p(), 1.0 - t.cos_p())
         })
         .collect::<Vec<_>>()
         .join(", ")

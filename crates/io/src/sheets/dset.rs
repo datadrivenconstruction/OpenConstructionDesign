@@ -6,6 +6,7 @@
 //! parts are packed on sheets without overlaps and clear of the title block. Same model and
 //! options, same plan; the stable sheet keys let a second run update the same sheets.
 
+use ddc_geom::pm::Pm;
 #[path = "dset_stage.rs"]
 mod stage;
 pub(super) use stage::raw_plan;
@@ -297,7 +298,7 @@ pub fn mark_box(m: &Mark) -> [f64; 4] {
 /// Corners of a text box: baseline start `pos`, height `h`, turned `rot` degrees.
 pub fn text_corners(pos: [f64; 2], h: f64, rot: f64, s: &str) -> [[f64; 2]; 4] {
     let w = super::text_w(s, h);
-    let (sn, cs) = rot.to_radians().sin_cos();
+    let (sn, cs) = rot.to_radians().sin_cos_p();
     let at = |x: f64, y: f64| [pos[0] + x * cs - y * sn, pos[1] + x * sn + y * cs];
     [at(0.0, -0.2 * h), at(w, -0.2 * h), at(w, h), at(0.0, h)]
 }
@@ -505,7 +506,7 @@ fn centre_near(p: &Boxes, reg: &Region) -> (f64, f64) {
             tries.push((full.0.min(reg.stamp[0] - gap - b[2]), full.1));
         }
     }
-    let far = |d: &(f64, f64)| (d.0 - full.0).hypot(d.1 - full.1);
+    let far = |d: &(f64, f64)| (d.0 - full.0).hypot_p(d.1 - full.1);
     tries.into_iter().filter(ok).min_by(|a, b| far(a).total_cmp(&far(b))).unwrap_or_else(|| centre(p, reg))
 }
 
@@ -714,7 +715,7 @@ fn sheet_list(rows: &[(String, String)], issued: Option<&Revision>, text: &dyn F
 }
 
 fn unit(p: (f64, f64)) -> (f64, f64) {
-    let l = p.0.hypot(p.1).max(1e-12);
+    let l = p.0.hypot_p(p.1).max(1e-12);
     (p.0 / l, p.1 / l)
 }
 
@@ -791,7 +792,7 @@ fn bay_middle(grids: &[GridAxis], vertical: bool, lo: f64, hi: f64) -> f64 {
 /// Snaps a direction within 2 degrees of an axis onto it.
 fn snap(d: (f64, f64)) -> (f64, f64) {
     let d = unit(d);
-    let lim = 2f64.to_radians().sin();
+    let lim = 2f64.to_radians().sin_p();
     if d.1.abs() < lim {
         (d.0.signum(), 0.0)
     } else if d.0.abs() < lim {
@@ -860,7 +861,7 @@ fn wall_bands(m: &Model, d: (f64, f64)) -> Result<Vec<(f64, f64, f64)>, SheetErr
     let mut out = vec![];
     for r in rows {
         let ([ax, ay, bx, by], off, t) = r.map_err(e)?;
-        let len = (bx - ax).hypot(by - ay);
+        let len = (bx - ax).hypot_p(by - ay);
         let u = unit((bx - ax, by - ay));
         if len < 1e-6 || dot(u, n).abs() > 0.02 {
             continue;
@@ -905,7 +906,7 @@ fn sections(m: &Model, bb: [f64; 4], grids: &[GridAxis]) -> Result<Vec<SectionSp
     for (lv, ..) in m.level_list().map_err(me)? {
         if let Some(id) = m.stairs(lv).map_err(me)?.first() {
             let s = m.stair(*id).map_err(me)?;
-            stair = Some((s.origin, snap((s.angle.cos(), s.angle.sin())), s.width));
+            stair = Some((s.origin, snap((s.angle.cos_p(), s.angle.sin_p())), s.width));
             break;
         }
     }

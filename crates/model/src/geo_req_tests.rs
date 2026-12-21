@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use super::*;
 use crate::{LayerSpec, SlabSpec, WallSpec};
 use ddc_geom::profile_cat::Quantity;
@@ -378,7 +379,7 @@ fn curved_beam_on_an_arc_and_a_spline() {
     let sm = smooth_of(&m, id);
     assert_eq!(sm.role, Role::Beam);
     assert!(matches!(sm.segs[0], Seg::Arc { .. }));
-    let len = 2.0 * 13.0 * (5.0f64 / 13.0).asin();
+    let len = 2.0 * 13.0 * (5.0f64 / 13.0).asin_p();
     let q = m.solid_quantities(id).unwrap().unwrap();
     assert!(close(q.volume, a * len, 1e-9 * a * len), "{} vs {}", q.volume, a * len);
     let mv = m.solid_mesh(id).unwrap().volume();
@@ -446,7 +447,7 @@ fn spiral_handrail_stays_upright() {
     // the mesh sweeps the faceted ring: each circle is two half arcs cut at the view sag
     let facets = |r: f64| {
         let n = 2.0 * (PI / ddc_geom::gsolid::step_for(r, ddc_geom::gsolid::VIEW_SAG)).ceil();
-        n / 2.0 * r * r * (2.0 * PI / n).sin()
+        n / 2.0 * r * r * (2.0 * PI / n).sin_p()
     };
     let af = facets(o / 2.0) - facets(o / 2.0 - t);
     let mesh = m.solid_mesh(id).unwrap();

@@ -12,6 +12,7 @@
 //! category (doors, furniture, panels, equipment...) restricts the native kinds: furniture, doors,
 //! panels and glazing never become a wall or column.
 
+use crate::pm::Pm;
 use std::f64::consts::PI;
 
 use crate::math::{v2, v3, V2, V3};
@@ -370,7 +371,7 @@ impl Fit {
                 slope_deg,
                 thickness,
                 ..
-            } => signed_area(ring).abs() / slope_deg.to_radians().cos() * thickness,
+            } => signed_area(ring).abs() / slope_deg.to_radians().cos_p() * thickness,
             Fit::Column { z0, z1, shape, .. } => shape.area() * (z1 - z0),
             Fit::Beam { a, b, shape, .. } => shape.area() * (*b - *a).len(),
             Fit::Extrusion(e) => {
@@ -404,7 +405,7 @@ impl Fit {
                 rotation,
                 ..
             } => {
-                let (c, s) = (rotation.cos(), rotation.sin());
+                let (c, s) = (rotation.cos_p(), rotation.sin_p());
                 vec![shape
                     .rings()
                     .0
@@ -597,8 +598,8 @@ fn axes(b: &Body, cos_tol: f64) -> Vec<V3> {
 
 fn prism(b: &Body, axis: V3, o: &Options) -> Option<Prism> {
     let (cos_t, sin_t) = (
-        o.angle_tol.to_radians().cos(),
-        o.angle_tol.to_radians().sin(),
+        o.angle_tol.to_radians().cos_p(),
+        o.angle_tol.to_radians().sin_p(),
     );
     let ts: Vec<f64> = b.w.positions.iter().map(|p| p.dot(axis)).collect();
     let (t0, t1) = ts
@@ -689,8 +690,8 @@ fn obb(r: &[V2]) -> (f64, f64, f64, f64, f64) {
         if d.len() < 1e-12 {
             continue;
         }
-        let th = d.y.atan2(d.x);
-        let (c, s) = (th.cos(), th.sin());
+        let th = d.y.atan2_p(d.x);
+        let (c, s) = (th.cos_p(), th.sin_p());
         let (mut x0, mut x1, mut y0, mut y1) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
         for p in r {
             let (x, y) = (p.x * c + p.y * s, -p.x * s + p.y * c);
@@ -709,7 +710,7 @@ fn obb(r: &[V2]) -> (f64, f64, f64, f64, f64) {
 }
 
 fn rot(p: V2, th: f64) -> V2 {
-    let (c, s) = (th.cos(), th.sin());
+    let (c, s) = (th.cos_p(), th.sin_p());
     v2(p.x * c - p.y * s, p.x * s + p.y * c)
 }
 
@@ -1125,7 +1126,7 @@ fn plate(p: &Prism, o: &Options) -> Vec<(Fit, f64, Vec<&'static str>)> {
     let a = p.axis;
     let t = p.depth();
     let (_, x0, x1, y0, y1) = obb(&p.region.outer);
-    let tilt = a.z.clamp(-1.0, 1.0).acos();
+    let tilt = a.z.clamp(-1.0, 1.0).acos_p();
     if t > 0.6
         || (x1 - x0).min(y1 - y0) < 3.0 * t
         || !(3f64.to_radians()..=75f64.to_radians()).contains(&tilt)
@@ -1166,7 +1167,7 @@ fn plate(p: &Prism, o: &Options) -> Vec<(Fit, f64, Vec<&'static str>)> {
     }
     let g = g * (1.0 / gl);
     let n = plan.len();
-    let sin_t = o.angle_tol.to_radians().sin();
+    let sin_t = o.angle_tol.to_radians().sin_p();
     let far = plan.iter().map(|q| q.dot(g)).fold(f64::MIN, f64::max);
     let lt = ((x1 - x0).max(y1 - y0) * 1e-4).max(o.tol * 10.0);
     let eave = (0..n).find(|&i| {
@@ -1209,7 +1210,7 @@ pub fn with_arcs(ring: &[V2], tol: f64) -> Vec<(V2, f64)> {
                 ring[(i + 1) % n] - ring[i],
                 ring[(i + 2) % n] - ring[(i + 1) % n],
             );
-            a.cross(b).atan2(a.dot(b))
+            a.cross(b).atan2_p(a.dot(b))
         })
         .collect();
     // at most 22.5° per edge (16 or more sides): an octagon stays a polygon
@@ -1223,8 +1224,8 @@ pub fn with_arcs(ring: &[V2], tol: f64) -> Vec<(V2, f64)> {
     let Some(s0) = (0..n).find(|&i| !cont((i + n - 1) % n, i)) else {
         // full circle: two semicircles
         let h = n / 2;
-        let b = (turn[0] * h as f64 / 4.0).tan();
-        let b2 = (turn[0] * (n - h) as f64 / 4.0).tan();
+        let b = (turn[0] * h as f64 / 4.0).tan_p();
+        let b2 = (turn[0] * (n - h) as f64 / 4.0).tan_p();
         return vec![(ring[0], b), (ring[h], b2)];
     };
     let mut out = vec![];
@@ -1237,7 +1238,7 @@ pub fn with_arcs(ring: &[V2], tol: f64) -> Vec<(V2, f64)> {
         }
         if k >= 3 {
             // the central angle of an inscribed-polygon edge equals the turn
-            out.push((ring[e], (turn[e] * k as f64 / 4.0).tan()));
+            out.push((ring[e], (turn[e] * k as f64 / 4.0).tan_p()));
         } else {
             for j in 0..k {
                 out.push((ring[(e + j) % n], 0.0));
@@ -1284,7 +1285,7 @@ pub fn recognize_gated(m: &Mesh, hint: Option<Kind>, gate: Gate, o: &Options) ->
     if b.w.triangles.len() < 4 {
         return vec![];
     }
-    let cos_t = o.angle_tol.to_radians().cos();
+    let cos_t = o.angle_tol.to_radians().cos_p();
     let mut raw: Vec<(Fit, f64, Vec<&'static str>)> = vec![];
     for axis in axes(&b, cos_t) {
         let Some(p) = prism(&b, axis, o) else {
@@ -1300,7 +1301,7 @@ pub fn recognize_gated(m: &Mesh, hint: Option<Kind>, gate: Gate, o: &Options) ->
             }
         };
         let vertical = axis.z.abs() >= cos_t;
-        let horizontal = axis.z.abs() <= o.angle_tol.to_radians().sin();
+        let horizontal = axis.z.abs() <= o.angle_tol.to_radians().sin_p();
         if vertical {
             push(slab(&p));
             push(column(&p, o));

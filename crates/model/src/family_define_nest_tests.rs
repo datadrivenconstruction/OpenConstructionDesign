@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use super::*;
 use ddc_geom::component::Lod;
 use serde_json::json;
@@ -131,7 +132,7 @@ fn groups_and_copy_numbers_come_through_the_definition() {
     let b = f.build(&f.resolve(&[], &[]).unwrap(), ddc_geom::component::Lod::Medium).unwrap();
     assert_eq!(b.parts.iter().filter(|p| p.name == "Bar").count(), 6);
     // the bar corner (800, -20) turned by 30deg, its image across x = -900
-    let corner = 0.8 * 30f64.to_radians().cos() + 0.02 * 30f64.to_radians().sin();
+    let corner = 0.8 * 30f64.to_radians().cos_p() + 0.02 * 30f64.to_radians().sin_p();
     assert!((b.bbox[0].x + 1.8 + corner).abs() < 1e-6, "{:?}", b.bbox);
 }
 

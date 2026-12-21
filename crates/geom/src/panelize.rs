@@ -11,6 +11,7 @@
 //! surface by `stick` (boundary nodes stay on their boundary). Arc lengths are sampled
 //! ([`ARC_SAMPLES`] chords per iso-curve).
 
+use crate::pm::Pm;
 use std::fmt;
 
 use crate::math::V3;
@@ -29,7 +30,7 @@ pub const MAX_DIV: usize = 500;
 /// that larger value keeps w below the optimum, so it stays stable (6 panels: 1.87).
 fn relax(cols: usize, rows: usize) -> f64 {
     let n = cols.max(rows).max(1) as f64;
-    let l_min = (std::f64::consts::PI / (2.0 * n)).sin().powi(2);
+    let l_min = (std::f64::consts::PI / (2.0 * n)).sin_p().powi(2);
     2.0 / (1.0 + l_min)
 }
 
@@ -360,7 +361,7 @@ impl Panels {
             let n1 = (q[1] - q[0]).cross(q[2] - q[0]);
             let n2 = (q[2] - q[0]).cross(q[3] - q[0]);
             p.area = (n1.len() + n2.len()) / 2.0;
-            p.warp = n1.cross(n2).len().atan2(n1.dot(n2));
+            p.warp = n1.cross(n2).len().atan2_p(n1.dot(n2));
             let (d1, d2) = (q[2] - q[0], q[3] - q[1]);
             let c = d1.cross(d2);
             p.planarity = if c.len() > 1e-12 {

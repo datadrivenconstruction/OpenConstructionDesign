@@ -5,6 +5,7 @@
 //! swing. A straight segment from the centre to an arc end is its leaf and is snapped onto it,
 //! so the wall finder drops it exactly as it does for a vector drawing.
 
+use ddc_geom::pm::Pm;
 use super::lines::{PxSeg, P};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -48,7 +49,7 @@ fn circle(pts: &[P]) -> Option<(P, f64, f64)> {
     if !r.is_finite() {
         return None;
     }
-    let rms = (pts.iter().map(|p| ((p.0 - c.0).hypot(p.1 - c.1) - r).powi(2)).sum::<f64>() / n).sqrt();
+    let rms = (pts.iter().map(|p| ((p.0 - c.0).hypot_p(p.1 - c.1) - r).powi(2)).sum::<f64>() / n).sqrt();
     Some((c, r, rms))
 }
 
@@ -92,7 +93,7 @@ pub(crate) fn arcs(w: usize, h: usize, skel: &[bool], r_px: (f64, f64)) -> Vec<P
         // stubs of other strokes touching the swing (a jamb, a leaf end): trim and fit again
         for keep in [2.0, 1.2, 1.0] {
             let (c, r, _) = fit;
-            pts.retain(|p| ((p.0 - c.0).hypot(p.1 - c.1) - r).abs() <= keep);
+            pts.retain(|p| ((p.0 - c.0).hypot_p(p.1 - c.1) - r).abs() <= keep);
             match circle(&pts) {
                 Some(f) => fit = f,
                 None => break,
@@ -103,10 +104,10 @@ pub(crate) fn arcs(w: usize, h: usize, skel: &[bool], r_px: (f64, f64)) -> Vec<P
             continue;
         }
         let mid = pts.iter().fold((0.0, 0.0), |a, p| (a.0 + p.0 - c.0, a.1 + p.1 - c.1));
-        let am = mid.1.atan2(mid.0);
+        let am = mid.1.atan2_p(mid.0);
         let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
         for p in &pts {
-            let a = (p.1 - c.1).atan2(p.0 - c.0) - am;
+            let a = (p.1 - c.1).atan2_p(p.0 - c.0) - am;
             let a = (a + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI;
             lo = lo.min(a);
             hi = hi.max(a);
@@ -129,7 +130,7 @@ pub(crate) fn snap_leaves(arcs: &mut [PxArc], segs: &mut Vec<PxSeg>) {
         let mut best: Option<(f64, usize, P, bool, P)> = None;
         for (k, s) in segs.iter().enumerate() {
             for (p, q) in [(s.a, s.b), (s.b, s.a)] {
-                let sl = (q.0 - p.0).hypot(q.1 - p.1);
+                let sl = (q.0 - p.0).hypot_p(q.1 - p.1);
                 if sl < 1e-9 {
                     continue;
                 }
@@ -141,11 +142,11 @@ pub(crate) fn snap_leaves(arcs: &mut [PxArc], segs: &mut Vec<PxSeg>) {
                     continue;
                 }
                 let dc = if along < 0.0 { -along } else { 0.0 } + off;
-                let len = (q.0 - a.c.0).hypot(q.1 - a.c.1);
+                let len = (q.0 - a.c.0).hypot_p(q.1 - a.c.1);
                 if (len - a.r).abs() > (0.1 * a.r).max(4.0) {
                     continue;
                 }
-                let ang = (q.1 - a.c.1).atan2(q.0 - a.c.0);
+                let ang = (q.1 - a.c.1).atan2_p(q.0 - a.c.0);
                 let diff = |e: f64| {
                     let d = (ang - e).rem_euclid(std::f64::consts::TAU);
                     d.min(std::f64::consts::TAU - d)
@@ -156,7 +157,7 @@ pub(crate) fn snap_leaves(arcs: &mut [PxArc], segs: &mut Vec<PxSeg>) {
                     continue;
                 }
                 if best.is_none_or(|b| d + dc / a.r < b.0) {
-                    best = Some((d + dc / a.r, k, (ang.cos(), ang.sin()), end1, p));
+                    best = Some((d + dc / a.r, k, (ang.cos_p(), ang.sin_p()), end1, p));
                 }
             }
         }
@@ -169,7 +170,7 @@ pub(crate) fn snap_leaves(arcs: &mut [PxArc], segs: &mut Vec<PxSeg>) {
         if back < -1.0 {
             segs.push(PxSeg { a: far, b: a.c });
         }
-        let ang = dir.1.atan2(dir.0);
+        let ang = dir.1.atan2_p(dir.0);
         // keep a0 < a1 with the same sweep side
         if end1 {
             let mut e = ang;

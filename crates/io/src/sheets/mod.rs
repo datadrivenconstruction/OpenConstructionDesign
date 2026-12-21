@@ -4,6 +4,7 @@
 //! at scale. Line weights, text heights and sizes come from `data/drawing_standards.json`
 //! by profile (iso, gost) and view scale. Output is vector PDF (our own writer) and DXF.
 
+use ddc_geom::pm::Pm;
 use std::collections::BTreeMap;
 
 use ddc_model::{LineClass, PlanView, Side, TagCat, ViewPrim};
@@ -438,7 +439,7 @@ fn outer_chains(prims: &[ViewPrim], tf: &impl Fn((f64, f64)) -> [f64; 2], first:
 /// chains of the side it points to; a slanting axis, or a side without chains, keeps its end.
 fn past_chains(p: [f64; 2], q: [f64; 2], chains: &[Option<f64>; 4], gap: f64) -> [f64; 2] {
     let d = [p[0] - q[0], p[1] - q[1]];
-    let l = d[0].hypot(d[1]);
+    let l = d[0].hypot_p(d[1]);
     if l < 1e-9 {
         return p;
     }
@@ -653,7 +654,7 @@ fn fmt_num(v: f64, decimals: usize, sep: &str) -> String {
 /// inside by the even-odd rule of edge crossings.
 /// Hatching of a region with several contours (even-odd: holes are not hatched).
 fn hatch_rings(rings: &[Vec<[f64; 2]>], deg: f64, step: f64) -> Vec<[[f64; 2]; 2]> {
-    let (s, c) = deg.to_radians().sin_cos();
+    let (s, c) = deg.to_radians().sin_cos_p();
     // u — along the hatch line, v — across it.
     let uv = |p: [f64; 2]| (p[0] * c + p[1] * s, -p[0] * s + p[1] * c);
     let back = |u: f64, v: f64| [u * c - v * s, u * s + v * c];
@@ -734,7 +735,7 @@ fn arc_pts(c: [f64; 2], r: f64, a0: f64, a1: f64) -> Vec<[f64; 2]> {
     (0..=n)
         .map(|i| {
             let t = (a0 + sweep * i as f64 / n as f64).to_radians();
-            [c[0] + r * t.cos(), c[1] + r * t.sin()]
+            [c[0] + r * t.cos_p(), c[1] + r * t.sin_p()]
         })
         .collect()
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use super::*;
 use crate::curtain::{CurtainSpec, GridLines};
 use crate::{
@@ -847,7 +848,7 @@ fn a_garden_tree_never_covers_the_facade() {
     let t = m.comp_type_id(f, "Oak A Autumn").unwrap().unwrap();
     m.add_components(&[crate::CompSpec::at(l, t, 3.0, -8.0), crate::CompSpec::at(l, t, 18.0, -8.0)]).unwrap();
     let v = m.section_view(&elevation_south(), &[]).unwrap();
-    let wall = |v: &PlanView| table_edges(v, "wall").iter().map(|(a, b)| (a.0 - b.0).hypot(a.1 - b.1)).sum::<f64>();
+    let wall = |v: &PlanView| table_edges(v, "wall").iter().map(|(a, b)| (a.0 - b.0).hypot_p(a.1 - b.1)).sum::<f64>();
     assert!((wall(&v) - wall(&bare)).abs() < 1e-6, "facade {} of {}", wall(&v), wall(&bare));
     let tree = table_edges(&v, "comp");
     assert!((8..=120).contains(&tree.len()), "{} outline lines", tree.len());
@@ -868,7 +869,7 @@ fn a_solid_too_heavy_for_a_view_is_drawn_and_counted() {
         m.add_solid(&crate::SolidSpec { level: l, name: "s".into(), void: false, material: "concrete".into(), frame: Frame::default(), form, ifc: None }).unwrap()
     };
     let rect = |x0: f64, y0: f64, x1: f64, y1: f64| vec![v2(x0, y0), v2(x1, y0), v2(x1, y1), v2(x0, y1)];
-    let round: Vec<V2> = (0..600).map(|k| f64::from(k) * std::f64::consts::TAU / 600.0).map(|a| v2(10.0 * a.cos(), a.sin())).collect();
+    let round: Vec<V2> = (0..600).map(|k| f64::from(k) * std::f64::consts::TAU / 600.0).map(|a| v2(10.0 * a.cos_p(), a.sin_p())).collect();
     let heavy = put(round, 3.0);
     let behind = put(rect(-2.0, 5.0, 2.0, 6.0), 2.0);
     let light = put(rect(20.0, 0.0, 24.0, 1.0), 3.0);

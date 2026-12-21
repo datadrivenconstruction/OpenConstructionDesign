@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use super::*;
 use crate::views::tests::room_6x4;
 use crate::{LayerSpec, SectionSpec, SiteProps, SlabSpec, ViewKind, WallSpec};
@@ -457,7 +458,7 @@ fn spot_coordinates_invert_the_site_shift() {
     set_north(&mut m, north);
     // survey point to project: project = R(north)·(survey − base), as when anchoring terrain
     let (x, y) = (130.0 - 100.0, 250.0 - 200.0);
-    let (s, c) = north.to_radians().sin_cos();
+    let (s, c) = north.to_radians().sin_cos_p();
     let at = (x * c - y * s, x * s + y * c);
     assert_eq!(coord(&mut m, lv, at), ["N 250.000", "E 130.000"]);
 }

@@ -6,6 +6,7 @@
 //! north arrow of the plan, the compass of the cube, IfcTrueNorth and the sun loads all read it
 //! so. "Survey" axes are x east, y true north; plan axes are the drawing's x, y.
 
+use ddc_geom::pm::Pm;
 use crate::Model;
 
 type V = (f64, f64);
@@ -16,13 +17,13 @@ fn angle(north_deg: f64) -> f64 {
 
 /// A plan direction in survey axes (true north is +y there).
 pub fn survey_dir(north_deg: f64, plan: V) -> V {
-    let (s, c) = angle(north_deg).sin_cos();
+    let (s, c) = angle(north_deg).sin_cos_p();
     (c * plan.0 + s * plan.1, -s * plan.0 + c * plan.1)
 }
 
 /// A survey direction in plan axes: the inverse of [`survey_dir`].
 pub fn plan_dir(north_deg: f64, survey: V) -> V {
-    let (s, c) = angle(north_deg).sin_cos();
+    let (s, c) = angle(north_deg).sin_cos_p();
     (c * survey.0 - s * survey.1, s * survey.0 + c * survey.1)
 }
 
@@ -68,7 +69,7 @@ mod tests {
     #[test]
     fn plan_direction_of_true_north_is_the_arrows() {
         for a in [0.0f64, 37.0, 90.0, 180.0, -20.0] {
-            let arrow = (-a.to_radians().sin(), a.to_radians().cos());
+            let arrow = (-a.to_radians().sin_p(), a.to_radians().cos_p());
             assert!(near(survey_dir(a, arrow), (0.0, 1.0)), "{a}");
             assert!(near(plan_dir(a, (0.0, 1.0)), arrow), "{a}");
             assert!(near(plan_dir(a, survey_dir(a, (0.3, -0.7))), (0.3, -0.7)), "{a}");

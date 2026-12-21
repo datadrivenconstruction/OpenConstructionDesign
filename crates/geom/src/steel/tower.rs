@@ -4,6 +4,7 @@
 //! one shaft, three platforms, base arches), a guyed triangular mast, a portal frame shed and a
 //! multi-storey braced frame.
 
+use crate::pm::Pm;
 use super::lattice::{Deck, Flight, Frame, Guard, LiftRun, MemRole, Pattern, Secs};
 use super::tower_size::{size_at, Loads};
 use super::profile::Profile;
@@ -82,7 +83,7 @@ impl TowerParams {
     pub fn w(&self, z: f64) -> f64 {
         match &self.profile {
             Some(p) => super::profile::hermite(p, z),
-            None => self.w_a + self.w_b * (-z / self.w_k).exp(),
+            None => self.w_a + self.w_b * (-z / self.w_k).exp_p(),
         }
     }
     /// What a tower of legs and a shaft alone needs: no platforms, arches or lifts.
@@ -129,7 +130,7 @@ impl TowerParams {
             return Err("arches must stay under the first platform truss and have 4+ panels".into());
         }
         let (bw, bd) = self.lift_box;
-        if self.lifts > 2 || (self.lifts > 0 && (bw <= 0.0 || bd <= 0.0 || self.lift_offset < bw.hypot(bd) / 2.0)) {
+        if self.lifts > 2 || (self.lifts > 0 && (bw <= 0.0 || bd <= 0.0 || self.lift_offset < bw.hypot_p(bd) / 2.0)) {
             return Err("lifts: at most two, clear of the plan brace".into());
         }
         self.loads.ok_or("the tower needs the loads of its sizing rule")?.check()?;
@@ -228,7 +229,7 @@ pub fn lattice_tower_300(p: &TowerParams) -> Result<Frame, String> {
     let (bw, bd) = p.lift_box;
     let r = p.lift_offset / std::f64::consts::SQRT_2;
     // a run whose box does not fit inside the shaft at its top is left out (a slim outline)
-    let reach = p.lift_offset * std::f64::consts::SQRT_2 / 2.0 + bw.hypot(bd) / 2.0;
+    let reach = p.lift_offset * std::f64::consts::SQRT_2 / 2.0 + bw.hypot_p(bd) / 2.0;
     for (i, (at, z0, z1)) in [((r, -r), 0.0, p2), ((-r, r), p2, p3)].into_iter().take(p.lifts).enumerate() {
         if reach >= p.w(z1) - 0.3 {
             continue;
@@ -376,12 +377,12 @@ fn arch(f: &mut Frame, p: &TowerParams, face: usize) {
         let mut extr = vec![];
         for i in 0..=n {
             let th = std::f64::consts::PI * (1.0 - i as f64 / n as f64);
-            let (x, z) = (half * th.cos(), p.arch_rise * th.sin());
+            let (x, z) = (half * th.cos_p(), p.arch_rise * th.sin_p());
             // depth along the outward normal: a vertical offset is parallel to the springing,
             // and the end strut must be long enough to take a gusset at each end
-            let dz = 1.2 + (p.arch_depth - 1.2) * th.sin();
-            let (nx, nz) = (p.arch_rise * th.cos(), half * th.sin());
-            let nl = nx.hypot(nz);
+            let dz = 1.2 + (p.arch_depth - 1.2) * th.sin_p();
+            let (nx, nz) = (p.arch_rise * th.cos_p(), half * th.sin_p());
+            let nl = nx.hypot_p(nz);
             intr.push(at(x, z, inset));
             extr.push(at(x + nx / nl * dz, z + nz / nl * dz, inset));
         }
@@ -416,7 +417,7 @@ pub fn portal_frame(span: f64, height: f64, pitch_deg: f64, bays: usize, spacing
         return Err("portal_frame: span, height, spacing > 1 m, pitch 0..60°, bays >= 1, purlin > 0.3 m".into());
     }
     let mut f = Frame::new();
-    let ridge = height + span / 2.0 * pitch_deg.to_radians().tan();
+    let ridge = height + span / 2.0 * pitch_deg.to_radians().tan_p();
     let np = ((span / 2.0) / purlin).ceil().max(1.0) as usize;
     let roof: Vec<(f64, f64)> = (0..=2 * np)
         .map(|i| {
@@ -498,7 +499,7 @@ pub fn guyed_mast(height: f64, side: f64, panel: f64, guys: usize, anchor: f64, 
     let r = side / 3f64.sqrt();
     let dir = |i: usize| {
         let a = std::f64::consts::FRAC_PI_2 + 2.0 * std::f64::consts::PI / 3.0 * i as f64;
-        (a.cos(), a.sin())
+        (a.cos_p(), a.sin_p())
     };
     let leg = |i: usize, k: usize| {
         let (c, s) = dir(i);

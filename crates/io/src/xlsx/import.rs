@@ -3,6 +3,7 @@
 //! Import of an edited workbook: parse → validate all cells → one model operation.
 //! Any rejection = nothing applied; the report lists all rejections at once.
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
@@ -2962,7 +2963,7 @@ pub fn import_xlsx_keyed(
                 format!("height must be > 0, got {height}"),
             );
             let len = axis_length(a, b, bulge);
-            if (b.0 - a.0).hypot(b.1 - a.1) <= EPS {
+            if (b.0 - a.0).hypot_p(b.1 - a.1) <= EPS {
                 row.reject(rep, "bx", "wall has zero length");
             } else if let Err(e) = ddc_model::check_bulge(a, b, bulge) {
                 row.reject(rep, "bulge", e.to_string());
@@ -3465,7 +3466,7 @@ pub fn import_xlsx_keyed(
                 // a copied room turned new at its room's point (no closed region there) is the
                 // same room twice
                 let who = ddc_model::region_holder(regions, &pts, spec.point).or_else(|| {
-                    let at = |q: &(f64, f64)| (q.0 - spec.point.0).hypot(q.1 - spec.point.1) < 1e-6;
+                    let at = |q: &(f64, f64)| (q.0 - spec.point.0).hypot_p(q.1 - spec.point.1) < 1e-6;
                     dups.is_new(r).then(|| pts.iter().find(|(q, _)| at(q)).map(|(_, w)| w.clone())).flatten()
                 });
                 if let Some(who) = who {
@@ -3788,7 +3789,7 @@ pub fn import_xlsx_keyed(
                     if row.ok && height <= 0.0 {
                         row.reject(rep, "height", format!("height must be > 0, got {height}"));
                     }
-                    if row.ok && (b.0 - a.0).hypot(b.1 - a.1) <= EPS {
+                    if row.ok && (b.0 - a.0).hypot_p(b.1 - a.1) <= EPS {
                         row.reject(rep, "bx", "curtain wall has zero length");
                     }
                     if row.ok && bulge.abs() > 1.0 + 1e-12 {

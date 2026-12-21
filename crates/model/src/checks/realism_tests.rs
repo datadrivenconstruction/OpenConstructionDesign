@@ -3,6 +3,7 @@
 //! Pass and fail fixtures for every rule of the realism critic, then the same rules over a
 //! model with real solids.
 
+use ddc_geom::pm::Pm;
 use super::realism::*;
 use super::{CheckScope, Severity};
 use crate::solids::SolidSpec;
@@ -542,7 +543,7 @@ fn a_sphere_of_revolution_is_not_a_bent_profile() {
     let pts = (0..=n)
         .map(|i| {
             let a = std::f64::consts::PI * i as f64 / n as f64 - std::f64::consts::FRAC_PI_2;
-            v2(r * a.cos(), r * a.sin())
+            v2(r * a.cos_p(), r * a.sin_p())
         })
         .collect();
     m.add_solid(&solid(

@@ -8,6 +8,7 @@
 //! Limitations: containment is tested at the vertex centroid (approximate for concave solids);
 //! intersections of coplanar triangles are ignored.
 
+use ddc_geom::pm::Pm;
 type P3 = [f64; 3];
 
 /// Solid: vertices (m) and triangles.
@@ -281,7 +282,7 @@ pub fn section(pos: &[P3], tri: &[[u32; 3]], z: f64) -> Vec<[[f64; 2]; 2]> {
             }
         }
         if let [u, v] = pts[..] {
-            if (u[0] - v[0]).hypot(u[1] - v[1]) > 1e-9 {
+            if (u[0] - v[0]).hypot_p(u[1] - v[1]) > 1e-9 {
                 out.push([u, v]);
             }
         }

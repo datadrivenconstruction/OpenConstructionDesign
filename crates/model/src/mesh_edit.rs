@@ -7,6 +7,7 @@
 //! stores the BLOB). A converted element is tagged with the `ddc.converted_from` property:
 //! re-importing the BIM data updates it instead of inserting the mesh again.
 
+use ddc_geom::pm::Pm;
 use ddc_geom::member::{Just, Shape};
 use ddc_geom::mesh::Mesh;
 use ddc_geom::mesh_fit::{self, Candidate, Fit, Kind, Options};
@@ -999,7 +1000,7 @@ impl Model {
         }
         let (d, cos) = (
             dir * (1.0 / l),
-            max_angle_deg.clamp(0.0, 180.0).to_radians().cos(),
+            max_angle_deg.clamp(0.0, 180.0).to_radians().cos_p(),
         );
         let removed = std::cell::Cell::new(0usize);
         self.edit_meshes("mesh_faces_delete", ids, |m| {

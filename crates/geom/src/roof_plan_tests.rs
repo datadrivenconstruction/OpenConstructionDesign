@@ -3,6 +3,7 @@
 //! Multi-wing plans (L, U, T, corner notch), hip and gable, with and without overhang:
 //! closed body, full cover of the offset outline, joined lines, true slopes.
 
+use crate::pm::Pm;
 use super::*;
 
 fn pts(p: &[(f64, f64)]) -> Vec<V2> {
@@ -106,7 +107,7 @@ fn check_s(name: &str, ring: Vec<V2>, slopes: Vec<Option<f64>>, o: f64, uniform:
     );
     // slopes and planarity
     for f in &r.faces {
-        let c = slopes[f.edge.min(n - 1)].unwrap_or(deg).to_radians().cos();
+        let c = slopes[f.edge.min(n - 1)].unwrap_or(deg).to_radians().cos_p();
         let nn = newell(&f.pts);
         let k = nn.z.abs() / nn.len();
         if f.sloped {

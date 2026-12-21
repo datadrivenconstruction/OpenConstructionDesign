@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use std::f64::consts::PI;
 
 use super::*;
@@ -88,14 +89,14 @@ fn folding_offset_and_bad_axes_are_refused() {
 }
 
 fn rot(v: V2, a: f64) -> V2 {
-    let (s, c) = a.sin_cos();
+    let (s, c) = a.sin_cos_p();
     v2(v.x * c - v.y * s, v.x * s + v.y * c)
 }
 
 #[test]
 fn a_gentle_axis_through_many_points_keeps_pieces_longer_than_its_point_spacing() {
     // 25 points 0.5 m apart: a fit cut at the knots could not exceed about 0.28 m a piece
-    let p: Vec<V2> = (0..=24).map(|i| v2(i as f64 * 0.5, (i as f64 * 0.25).sin())).collect();
+    let p: Vec<V2> = (0..=24).map(|i| v2(i as f64 * 0.5, (i as f64 * 0.25).sin_p())).collect();
     let s = SplineAxis::through(&p).unwrap();
     let tol = 2e-3;
     let ps = s.biarcs(tol).unwrap();
@@ -122,8 +123,8 @@ fn biarcs_follow_the_axis_tangent_continuously() {
         // end tangent of one piece equals the start tangent of the next
         let c0 = w[0].1 - w[0].0;
         let c1 = w[1].1 - w[1].0;
-        let e = rot(c0 * (1.0 / c0.len()), 2.0 * w[0].2.atan());
-        let st = rot(c1 * (1.0 / c1.len()), -2.0 * w[1].2.atan());
+        let e = rot(c0 * (1.0 / c0.len()), 2.0 * w[0].2.atan_p());
+        let st = rot(c1 * (1.0 / c1.len()), -2.0 * w[1].2.atan_p());
         assert!((e - st).len() < 1e-9, "{e:?} {st:?}");
     }
     // every axis point lies within the tolerance of the chain

@@ -5,6 +5,7 @@
 //! of a family made from that map: mesh bodies per style, the type's property sets as text
 //! parameters, category and IFC class from the classes. Anything else stays a plain mesh.
 
+use ddc_geom::pm::Pm;
 use std::collections::HashMap;
 
 use ddc_geom::component::from_mesh::{family_text, ImportSpec, Insertion, MeshPart};
@@ -273,7 +274,7 @@ impl Types {
         Some(Ok(Placed {
             fam,
             at: place.o,
-            rotation: place.x[1].atan2(place.x[0]),
+            rotation: place.x[1].atan2_p(place.x[0]),
         }))
     }
 

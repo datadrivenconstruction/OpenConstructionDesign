@@ -5,6 +5,7 @@
 //! Copies of one type placed by translation and rotation about Z get the same local shape
 //! and the same hash; a hash match is always confirmed by comparing the shapes.
 
+use crate::pm::Pm;
 use crate::math::{v3, V3};
 
 /// Grid of the hashed local coordinates, m (a hash miss only costs a duplicate prototype).
@@ -90,13 +91,13 @@ pub fn canonical(pos: &[V3], tris: &[[u32; 3]]) -> Option<Canon> {
     }
     c = c * (1.0 / n);
     let rel: Vec<V3> = pos.iter().map(|p| *p - c).collect();
-    let rmax = rel.iter().map(|p| p.x.hypot(p.y)).fold(0.0, f64::max);
+    let rmax = rel.iter().map(|p| p.x.hypot_p(p.y)).fold(0.0, f64::max);
     // first vertex clearly off the Z axis fixes the turn; vertex order is part of the shape
     let (cos, sin) = rel
         .iter()
-        .find(|p| p.x.hypot(p.y) > 0.1 * rmax && rmax > 1e-9)
+        .find(|p| p.x.hypot_p(p.y) > 0.1 * rmax && rmax > 1e-9)
         .map(|p| {
-            let r = p.x.hypot(p.y);
+            let r = p.x.hypot_p(p.y);
             (p.x / r, p.y / r)
         })
         .unwrap_or((1.0, 0.0));
@@ -171,7 +172,7 @@ mod tests {
     }
 
     fn placed(p: &[V3], th: f64, t: V3) -> Vec<V3> {
-        let (c, s) = (th.cos(), th.sin());
+        let (c, s) = (th.cos_p(), th.sin_p());
         p.iter()
             .map(|q| v3(c * q.x - s * q.y + t.x, s * q.x + c * q.y + t.y, q.z + t.z))
             .collect()

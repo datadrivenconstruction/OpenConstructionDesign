@@ -6,6 +6,7 @@
 //! metres; text heights, arrows, hatch spacing and dash patterns are in sheet mm and are multiplied by the
 //! view scale ([`layout`]). Every action is one journal operation.
 
+use ddc_geom::pm::Pm;
 use std::collections::BTreeMap;
 
 use ddc_geom::slope::Plane;
@@ -312,7 +313,7 @@ impl AnnoXf {
         match self {
             AnnoXf::Move(d) => (p.0 + d.0, p.1 + d.1),
             AnnoXf::Rotate { o, a } => {
-                let (s, c) = a.sin_cos();
+                let (s, c) = a.sin_cos_p();
                 let (x, y) = (p.0 - o.0, p.1 - o.1);
                 (o.0 + x * c - y * s, o.1 + x * s + y * c)
             }
@@ -336,7 +337,7 @@ impl AnnoXf {
         let d = match self {
             AnnoXf::Move(_) | AnnoXf::Scale { .. } => deg,
             AnnoXf::Rotate { a, .. } => deg + a.to_degrees(),
-            AnnoXf::Mirror { a, b } => 2.0 * (b.1 - a.1).atan2(b.0 - a.0).to_degrees() - deg,
+            AnnoXf::Mirror { a, b } => 2.0 * (b.1 - a.1).atan2_p(b.0 - a.0).to_degrees() - deg,
         };
         norm_deg(d)
     }
@@ -627,7 +628,7 @@ impl AnnoShape {
             }
             AnnoShape::Cloud { ring, .. } if ring.len() < 3 => bad("cloud needs a closed contour"),
             AnnoShape::Dims { pts, .. } => match (pts.first(), pts.last()) {
-                (Some(a), Some(b)) if pts.len() >= 2 && (b.0 - a.0).hypot(b.1 - a.1) >= 1e-6 => Ok(()),
+                (Some(a), Some(b)) if pts.len() >= 2 && (b.0 - a.0).hypot_p(b.1 - a.1) >= 1e-6 => Ok(()),
                 _ => bad("a dimension chain needs two points apart"),
             },
             _ => Ok(()),
@@ -763,7 +764,7 @@ fn builtin_details() -> Vec<DetailDef> {
     let dot: Vec<P> = (0..12)
         .map(|i| {
             let a = i as f64 * std::f64::consts::TAU / 12.0;
-            (0.01 * a.cos(), 0.01 * a.sin())
+            (0.01 * a.cos_p(), 0.01 * a.sin_p())
         })
         .collect();
     vec![
@@ -1146,7 +1147,7 @@ fn spot_value(m: &Model, view: AnnoView, at: P) -> Result<SpotValue, Error> {
         .optional()?;
     let (north, bx, by) = site.unwrap_or((0.0, 0.0, 0.0));
     // project = R(north)·(survey − base); here the inverse: survey = base + R(−north)·project
-    let (s, c) = north.to_radians().sin_cos();
+    let (s, c) = north.to_radians().sin_cos_p();
     Ok(SpotValue {
         z: surface.unwrap_or(fallback),
         east: bx + plan.0 * c + plan.1 * s,
@@ -1343,12 +1344,12 @@ pub(crate) fn transform_row(
 ) -> Result<(), Error> {
     let shape = read_shape(db, id)?;
     let det = m[0][0] * m[1][1] - m[0][1] * m[1][0];
-    let ang = m[1][0].atan2(m[0][0]);
+    let ang = m[1][0].atan2_p(m[0][0]);
     let turned = if det < 0.0 {
         let h = ang / 2.0;
         shape.transformed(AnnoXf::Mirror {
             a: (0.0, 0.0),
-            b: (h.cos(), h.sin()),
+            b: (h.cos_p(), h.sin_p()),
         })
     } else if ang.abs() > 1e-12 {
         shape.transformed(AnnoXf::Rotate { o: (0.0, 0.0), a: ang })

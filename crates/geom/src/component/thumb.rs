@@ -3,6 +3,7 @@
 //! Family thumbnail: software rasterization of a mesh (front-right-top isometric view,
 //! z-buffer, flat shading), RGBA with a transparent background. No GPU, so it works in the model and in tests.
 
+use crate::pm::Pm;
 use super::{Family, FamilyError, Lod, Value};
 use crate::math::{v3, V3};
 use crate::mesh::Mesh;
@@ -22,7 +23,7 @@ pub fn render(mesh: &Mesh, size: u32, rgb: [u8; 3]) -> Vec<u8> {
 /// `render` with the model turned `yaw_deg` degrees about the vertical axis (the camera and
 /// light stay put); 0 is the default view.
 pub fn render_view(mesh: &Mesh, size: u32, rgb: [u8; 3], yaw_deg: f64) -> Vec<u8> {
-    let (sy, cy) = yaw_deg.to_radians().sin_cos();
+    let (sy, cy) = yaw_deg.to_radians().sin_cos_p();
     let rot = |p: V3| v3(p.x * cy - p.y * sy, p.x * sy + p.y * cy, p.z);
     draw(mesh, size, v3(-1.0, 1.0, -0.8), &rot, &|_| (rgb, false))
 }

@@ -3,6 +3,7 @@
 //! Pictures of the text documents, drawn from the model when a document is written: an elevation
 //! and the floor plans, each with its name, scale and the sheet that shows it in full.
 
+use ddc_geom::pm::Pm;
 use std::cell::Cell;
 use std::collections::BTreeMap;
 
@@ -134,7 +135,7 @@ pub(super) fn bounds(s: &pdf::Sheet) -> Option<[f64; 4]> {
             }
             Item::Fill { rings, .. } => rings.iter().flatten().for_each(|p| put(*p)),
             Item::Text { pos, height_mm: h, rotation, string, .. } => {
-                let (w, (sin, cos)) = (super::text_w(string, *h), rotation.to_radians().sin_cos());
+                let (w, (sin, cos)) = (super::text_w(string, *h), rotation.to_radians().sin_cos_p());
                 for (x, y) in [(0.0, -0.3 * h), (w, -0.3 * h), (0.0, *h), (w, *h)] {
                     put([pos[0] + x * cos - y * sin, pos[1] + x * sin + y * cos]);
                 }

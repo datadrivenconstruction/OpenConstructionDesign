@@ -5,6 +5,7 @@
 //! patch and paraboloid of revolution with exact derivatives. A freeform surface element hosts a grid by implementing
 //! [`HostSurface`]; the generators only call the trait.
 
+use crate::pm::Pm;
 use std::f64::consts::{FRAC_PI_2, TAU};
 
 use crate::math::{v3, V3};
@@ -406,8 +407,8 @@ impl Host {
             r: big,
             lon0: 0.0,
             lon1: TAU,
-            lat0: ((big - rise) / big).clamp(-1.0, 1.0).asin(),
-            lat1: (top / big).clamp(-1.0, 1.0).acos(),
+            lat0: ((big - rise) / big).clamp(-1.0, 1.0).asin_p(),
+            lat1: (top / big).clamp(-1.0, 1.0).acos_p(),
         };
         h.check()?;
         Ok(h)
@@ -427,7 +428,7 @@ impl Host {
         }
         let up = v3(0.0, 0.0, 1.0);
         let big = (half * half + rise * rise) / (2.0 * rise);
-        let th = (half / big).clamp(-1.0, 1.0).asin();
+        let th = (half / big).clamp(-1.0, 1.0).asin_p();
         let ax = Axes::new(a + up * (rise - big), d, up.cross(d))
             .ok_or("vault: the axis must be level and of non-zero length")?;
         let h = Host::Cylinder { ax, r: big, a0: FRAC_PI_2 - th, a1: FRAC_PI_2 + th, len };
@@ -438,7 +439,7 @@ impl Host {
     /// Saddle over an `lx` x `ly` rectangle centred on `center`, turned by `angle` (rad) about
     /// the vertical, corners at +-`rise`.
     pub fn hypar_at(center: V3, lx: f64, ly: f64, rise: f64, angle: f64) -> Result<Host, String> {
-        let ax = Axes::new(center, v3(0.0, 0.0, 1.0), v3(angle.cos(), angle.sin(), 0.0))
+        let ax = Axes::new(center, v3(0.0, 0.0, 1.0), v3(angle.cos_p(), angle.sin_p(), 0.0))
             .ok_or("hypar: the angle must be finite")?;
         let h = Host::Hypar { ax, lx, ly, rise };
         h.check()?;
@@ -447,7 +448,7 @@ impl Host {
 
     /// Flat grid over a `w` x `h` rectangle from `corner`, turned by `angle` (rad).
     pub fn plane_at(corner: V3, w: f64, h: f64, angle: f64) -> Result<Host, String> {
-        let ax = Axes::new(corner, v3(0.0, 0.0, 1.0), v3(angle.cos(), angle.sin(), 0.0))
+        let ax = Axes::new(corner, v3(0.0, 0.0, 1.0), v3(angle.cos_p(), angle.sin_p(), 0.0))
             .ok_or("plane: the angle must be finite")?;
         let p = Host::Plane { ax, w, h };
         p.check()?;
@@ -476,8 +477,8 @@ impl Host {
         if !(tilt.abs() < FRAC_PI_2) {
             return Err("paraboloid: the axis tilt must be less than a right angle".into());
         }
-        let (st, ct) = tilt.sin_cos();
-        let (sa, ca) = azimuth.sin_cos();
+        let (st, ct) = tilt.sin_cos_p();
+        let (sa, ca) = azimuth.sin_cos_p();
         let ax = Axes::new(vertex, v3(st * ca, st * sa, ct), v3(ct * ca, ct * sa, -st))
             .ok_or("paraboloid: the tilt and azimuth must be finite")?;
         let h = Host::Paraboloid { ax, f: radius * radius / (4.0 * depth), r0, r1: radius };
@@ -522,44 +523,44 @@ impl HostSurface for Host {
     fn point(&self, u: f64, v: f64) -> V3 {
         match *self {
             Host::Plane { ax, .. } => ax.at(u, v, 0.0),
-            Host::Cylinder { ax, r, .. } => ax.at(r * u.cos(), r * u.sin(), v),
+            Host::Cylinder { ax, r, .. } => ax.at(r * u.cos_p(), r * u.sin_p(), v),
             Host::Sphere { ax, r, .. } => {
-                ax.at(r * v.cos() * u.cos(), r * v.cos() * u.sin(), r * v.sin())
+                ax.at(r * v.cos_p() * u.cos_p(), r * v.cos_p() * u.sin_p(), r * v.sin_p())
             }
             Host::Hypar { ax, lx, ly, rise } => {
                 let c = 4.0 * rise / (lx * ly);
                 ax.at(u, v, c * u * v)
             }
             Host::Torus { ax, big, r, .. } => {
-                let w = big + r * v.cos();
-                ax.at(w * u.cos(), w * u.sin(), r * v.sin())
+                let w = big + r * v.cos_p();
+                ax.at(w * u.cos_p(), w * u.sin_p(), r * v.sin_p())
             }
-            Host::Paraboloid { ax, f, .. } => ax.at(v * u.cos(), v * u.sin(), v * v / (4.0 * f)),
+            Host::Paraboloid { ax, f, .. } => ax.at(v * u.cos_p(), v * u.sin_p(), v * v / (4.0 * f)),
         }
     }
 
     fn derivs(&self, u: f64, v: f64) -> (V3, V3) {
         match *self {
             Host::Plane { ax, .. } => (ax.x, ax.y),
-            Host::Cylinder { ax, r, .. } => (ax.dir(-r * u.sin(), r * u.cos(), 0.0), ax.z),
+            Host::Cylinder { ax, r, .. } => (ax.dir(-r * u.sin_p(), r * u.cos_p(), 0.0), ax.z),
             Host::Sphere { ax, r, .. } => (
-                ax.dir(-r * v.cos() * u.sin(), r * v.cos() * u.cos(), 0.0),
-                ax.dir(-r * v.sin() * u.cos(), -r * v.sin() * u.sin(), r * v.cos()),
+                ax.dir(-r * v.cos_p() * u.sin_p(), r * v.cos_p() * u.cos_p(), 0.0),
+                ax.dir(-r * v.sin_p() * u.cos_p(), -r * v.sin_p() * u.sin_p(), r * v.cos_p()),
             ),
             Host::Hypar { ax, lx, ly, rise } => {
                 let c = 4.0 * rise / (lx * ly);
                 (ax.dir(1.0, 0.0, c * v), ax.dir(0.0, 1.0, c * u))
             }
             Host::Torus { ax, big, r, .. } => {
-                let w = big + r * v.cos();
+                let w = big + r * v.cos_p();
                 (
-                    ax.dir(-w * u.sin(), w * u.cos(), 0.0),
-                    ax.dir(-r * v.sin() * u.cos(), -r * v.sin() * u.sin(), r * v.cos()),
+                    ax.dir(-w * u.sin_p(), w * u.cos_p(), 0.0),
+                    ax.dir(-r * v.sin_p() * u.cos_p(), -r * v.sin_p() * u.sin_p(), r * v.cos_p()),
                 )
             }
             Host::Paraboloid { ax, f, .. } => (
-                ax.dir(-v * u.sin(), v * u.cos(), 0.0),
-                ax.dir(u.cos(), u.sin(), v / (2.0 * f)),
+                ax.dir(-v * u.sin_p(), v * u.cos_p(), 0.0),
+                ax.dir(u.cos_p(), u.sin_p(), v / (2.0 * f)),
             ),
         }
     }
@@ -611,16 +612,16 @@ impl HostSurface for Host {
         };
         match *self {
             Host::Plane { .. } => (lx.clamp(u0, u1), ly.clamp(v0, v1)),
-            Host::Cylinder { .. } => (wrap(ly.atan2(lx)), lz.clamp(v0, v1)),
+            Host::Cylinder { .. } => (wrap(ly.atan2_p(lx)), lz.clamp(v0, v1)),
             Host::Sphere { .. } => {
-                let u = wrap(ly.atan2(lx));
-                let v = lz.atan2(lx.hypot(ly)).clamp(v0, v1);
+                let u = wrap(ly.atan2_p(lx));
+                let v = lz.atan2_p(lx.hypot_p(ly)).clamp(v0, v1);
                 (u, v)
             }
             Host::Torus { big, .. } => {
-                let u = wrap(ly.atan2(lx));
-                let rho = lx.hypot(ly) - big;
-                let mut v = lz.atan2(rho);
+                let u = wrap(ly.atan2_p(lx));
+                let rho = lx.hypot_p(ly) - big;
+                let mut v = lz.atan2_p(rho);
                 if v < v0 {
                     v += TAU;
                 }
@@ -628,7 +629,7 @@ impl HostSurface for Host {
             }
             Host::Paraboloid { f, .. } => {
                 // the foot lies in the meridian plane of p: nearest point of the parabola there
-                let (rho, a) = (lx.hypot(ly), 1.0 / (4.0 * f));
+                let (rho, a) = (lx.hypot_p(ly), 1.0 / (4.0 * f));
                 let gap = |v: f64| (v - rho).powi(2) + (a * v * v - lz).powi(2);
                 let n = 64;
                 let mut v = (0..=n)
@@ -648,7 +649,7 @@ impl HostSurface for Host {
                         break;
                     }
                 }
-                (wrap(ly.atan2(lx)), v)
+                (wrap(ly.atan2_p(lx)), v)
             }
             Host::Hypar { .. } => {
                 // generic Gauss-Newton from the trait (no closed form)

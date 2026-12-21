@@ -6,6 +6,7 @@
 //! ramp or railing without our data, and a stair that does not fit, stay editable meshes with the
 //! reason in the report. Nothing is dropped without an entry.
 
+use ddc_geom::pm::Pm;
 use std::collections::{HashMap, HashSet};
 
 use ddc_geom::ramp::RampDef;
@@ -150,7 +151,7 @@ pub(super) struct Fit {
 
 /// Extents along the axis `a` (s) and the perpendicular on its right (t): s0, s1, t0, t1.
 fn extents(pts: &[V3], a: f64) -> (f64, f64, f64, f64) {
-    let (c, s) = (a.cos(), a.sin());
+    let (c, s) = (a.cos_p(), a.sin_p());
     let mut e = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
     for p in pts {
         let u = p[0] * c + p[1] * s;
@@ -193,7 +194,7 @@ pub(super) fn fit_straight(pts: &[V3]) -> Option<Fit> {
     };
     // the upper end of the flight is the end where the body is higher
     let e = extents(pts, angle);
-    let (c, s) = (angle.cos(), angle.sin());
+    let (c, s) = (angle.cos_p(), angle.sin_p());
     let mid = (e.0 + e.1) / 2.0;
     let (mut lo, mut hi) = ((0.0, 0usize), (0.0, 0usize));
     for p in pts {
@@ -212,7 +213,7 @@ pub(super) fn fit_straight(pts: &[V3]) -> Option<Fit> {
         angle += std::f64::consts::PI;
     }
     let e = extents(pts, angle);
-    let (c, s) = (angle.cos(), angle.sin());
+    let (c, s) = (angle.cos_p(), angle.sin_p());
     let tm = (e.2 + e.3) / 2.0;
     let (z0, z1) = pts.iter().fold((f64::MAX, f64::MIN), |z, p| {
         (z.0.min(p[2]), z.1.max(p[2]))
@@ -282,7 +283,7 @@ fn seg_dist(p: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
     } else {
         (((p.0 - a.0) * d.0 + (p.1 - a.1) * d.1) / l2).clamp(0.0, 1.0)
     };
-    (a.0 + d.0 * t - p.0).hypot(a.1 + d.1 * t - p.1)
+    (a.0 + d.0 * t - p.0).hypot_p(a.1 + d.1 * t - p.1)
 }
 
 /// Railing on the edge of fitted stair `ix` nearer to its body; height = top of the body above
@@ -638,7 +639,7 @@ mod tests {
 
     /// Points of a straight flight: `n` risers of 0.17 m, tread 0.28 m, width 1.2 m, at `a`.
     fn flight(n: usize, a: f64) -> Vec<V3> {
-        let (c, s) = (a.cos(), a.sin());
+        let (c, s) = (a.cos_p(), a.sin_p());
         let mut v = vec![];
         for k in 0..n {
             for (u, z) in [(0.28 * k as f64, 0.17 * (k + 1) as f64), (0.28 * k as f64, 0.0)] {

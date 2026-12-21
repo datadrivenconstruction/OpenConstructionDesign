@@ -11,6 +11,7 @@
 //! A row is written only if its mesh still holds the blobs it was computed from (checked in
 //! the write transaction), so an edit between read and write cannot leave a stale row. The cache is not in the op journal, like the other derived tables.
 
+use ddc_geom::pm::Pm;
 use std::collections::HashMap;
 
 use ddc_geom::instance::{canonical, same_shape, shape_tol, Place};
@@ -595,7 +596,7 @@ mod tests {
             [0.5, 0.4, 0.45],
             [0.0, 0.4, 0.9],
         ];
-        let (c, s) = (th.cos(), th.sin());
+        let (c, s) = (th.cos_p(), th.sin_p());
         let p: Vec<[f64; 3]> = base
             .iter()
             .map(|q| {
@@ -798,7 +799,7 @@ mod tests {
             for i in 0..nu {
                 let a = std::f64::consts::TAU * i as f64 / nu as f64;
                 let z = j as f64 / nv as f64;
-                p.push([a.cos(), a.sin(), z]);
+                p.push([a.cos_p(), a.sin_p(), z]);
             }
         }
         let mut t = vec![];

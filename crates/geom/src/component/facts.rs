@@ -6,6 +6,7 @@
 //! cause. Pure and bounded by counts, not by a clock; under a token (`crate::cancel`) that stops
 //! it, what was measured by then stays and the rest is named. The cheap and telling comes first.
 
+use crate::pm::Pm;
 use super::{Category, Family, Hosting, Kind, Lod, Resolved, Value};
 use super::build::Built;
 use crate::cancel;
@@ -178,7 +179,7 @@ fn in_solid(p: V3, m: &Mesh) -> bool {
         let [a, b, c] = t.map(|i| m.positions[i as usize] - p);
         let (la, lb, lc) = (a.len(), b.len(), c.len());
         let d = la * lb * lc + a.dot(b) * lc + b.dot(c) * la + c.dot(a) * lb;
-        w += 2.0 * a.dot(b.cross(c)).atan2(d);
+        w += 2.0 * a.dot(b.cross(c)).atan2_p(d);
     }
     (w / (4.0 * std::f64::consts::PI)).abs() > 0.5
 }

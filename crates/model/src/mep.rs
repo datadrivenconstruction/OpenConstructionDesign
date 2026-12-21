@@ -6,6 +6,7 @@
 //! ends, a run end at the middle of another (tee), and component connections; fittings follow
 //! from the branch count and sections: elbow, tee, cross, transition, cap.
 
+use ddc_geom::pm::Pm;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -1187,7 +1188,7 @@ impl Model {
                         depart(&edges[a[1].0], a[1].1),
                     );
                     let (s0, s1) = (sec(0), sec(1));
-                    let turn = PI_M - d0.dot(d1).clamp(-1.0, 1.0).acos();
+                    let turn = PI_M - d0.dot(d1).clamp(-1.0, 1.0).acos_p();
                     if s0 != s1 && turn > CORNER_MIN_TURN && turn < PI_M - CORNER_MIN_TURN {
                         // elbow of the smaller section at the corner, transition on the larger branch: there is
                         // usually room, and the transition rings are perpendicular to its axis
@@ -1202,7 +1203,7 @@ impl Model {
                         let axis = inc.cross(db).normalized();
                         let fr = lies(&edges[a[ks].0], a[ks].1, inc);
                         let r = specs[edges[a[ks].0].spec].radius(axis.cross(fr.up).len() < 1e-6);
-                        let t = r * (turn / 2.0).tan();
+                        let t = r * (turn / 2.0).tan_p();
                         let l = mep::transition_length(&ss, &sb);
                         edges[a[ks].0].trim[a[ks].1] += t;
                         edges[a[kb].0].trim[a[kb].1] += t + l;
@@ -1269,7 +1270,7 @@ impl Model {
                         let axis = inc.cross(d1).normalized();
                         let fr = lies(&edges[a[0].0], a[0].1, inc);
                         let r = s.radius(axis.cross(fr.up).len() < 1e-6);
-                        let t = r * (turn / 2.0).tan();
+                        let t = r * (turn / 2.0).tan_p();
                         edges[a[0].0].trim[a[0].1] += t;
                         edges[a[1].0].trim[a[1].1] += t;
                         let start = at + d0 * t;
@@ -1785,8 +1786,8 @@ fn arc_len(a: V2, b: V2, bulge: f64) -> f64 {
     if bulge.abs() < 1e-12 || c < 1e-12 {
         return c;
     }
-    let th = 4.0 * bulge.atan();
-    (c / (2.0 * (th / 2.0).sin()) * th).abs()
+    let th = 4.0 * bulge.atan_p();
+    (c / (2.0 * (th / 2.0).sin_p()) * th).abs()
 }
 
 /// Wall axis points: straight is its ends; an arc (bulge = tan(θ/4)) is 8 chords.
@@ -1794,19 +1795,19 @@ fn arc_points(a: V2, b: V2, bulge: f64) -> Vec<V2> {
     if bulge.abs() < 1e-12 {
         return vec![a, b];
     }
-    let th = 4.0 * bulge.atan();
+    let th = 4.0 * bulge.atan_p();
     let c = b - a;
     let l = c.len();
-    let r = l / (2.0 * (th / 2.0).sin());
+    let r = l / (2.0 * (th / 2.0).sin_p());
     let mid = (a + b) * 0.5;
     let n = v2(-c.y / l, c.x / l);
-    let h = r * (th / 2.0).cos();
+    let h = r * (th / 2.0).cos_p();
     let center = mid + n * h;
-    let a0 = (a.y - center.y).atan2(a.x - center.x);
+    let a0 = (a.y - center.y).atan2_p(a.x - center.x);
     (0..=8)
         .map(|k| {
             let t = a0 + th * k as f64 / 8.0;
-            center + v2(r.abs() * t.cos(), r.abs() * t.sin())
+            center + v2(r.abs() * t.cos_p(), r.abs() * t.sin_p())
         })
         .collect()
 }

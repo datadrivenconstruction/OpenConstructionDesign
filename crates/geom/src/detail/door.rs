@@ -4,6 +4,7 @@
 //! panelled with recessed fields, or glazed with beads), hinges and handles. Built for a swing
 //! to +y with hinges at x = 0, then mirrored for the placement.
 
+use crate::pm::Pm;
 use super::opening::{DoorOp, DoorType, Handle, LeafStyle, Placement};
 use super::prim::{block, chamfered, elev_sweep, rod, rounded, tube, X, Y, Z};
 use super::{round_sides, Detail, Lod, Mat};
@@ -128,7 +129,7 @@ fn casings(d: &mut Detail, w: f64, h: f64, half: f64, f: f64, cw: f64, ct: f64, 
                 let mut p = vec![v2(x0, 0.0), v2(x0 + cw, 0.0)];
                 for i in 0..=3 {
                     let a = std::f64::consts::FRAC_PI_2 * i as f64 / 3.0;
-                    p.push(v2(x0 + cw - r + r * a.cos(), ct - r + r * a.sin()));
+                    p.push(v2(x0 + cw - r + r * a.cos_p(), ct - r + r * a.sin_p()));
                 }
                 p.push(v2(x0 + 0.004, ct));
                 p.push(v2(x0, ct - 0.004));

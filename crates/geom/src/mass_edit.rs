@@ -4,6 +4,7 @@
 //! of a region drawn on a face (the face is split), fillets and chamfers on edge sets with
 //! vertex blends at three-edge corners, draft of faces about a neutral plane.
 
+use crate::pm::Pm;
 use super::*;
 use crate::csg::{drop_collinear, ftag, Body, Plane, Poly};
 use crate::math::{v2, v3, Tol, V2, V3};
@@ -367,7 +368,7 @@ fn resolve(b: &Body, edges: &[(u32, u32)], tol: f64) -> R<Vec<Sel>> {
         }
         let e = edge_between(b, f1, f2, tol)?;
         let (t, u1, u2) = e.frame();
-        let phi = u1.dot(u2).clamp(-1.0, 1.0).acos();
+        let phi = u1.dot(u2).clamp(-1.0, 1.0).acos_p();
         if !(phi > 1e-6 && phi < std::f64::consts::PI - 1e-6) {
             return Err(MassError::Coplanar);
         }
@@ -402,7 +403,7 @@ fn plan(b: &Body, base: &[Sel], kind: BlendKind, tol: f64) -> Result<Plan, PlanE
     let mut sel = base.to_vec();
     for s in &mut sel {
         s.set = match kind {
-            BlendKind::Fillet { r, .. } => r / (s.phi / 2.0).tan(),
+            BlendKind::Fillet { r, .. } => r / (s.phi / 2.0).tan_p(),
             BlendKind::Chamfer { d } => d,
         };
         s.lo = 0.0;
@@ -768,14 +769,14 @@ fn setback_patch(
 /// Points of the arc around `c` from `p` to `q` (`n` steps, ends exact).
 fn arc(c: V3, p: V3, q: V3, n: usize) -> Vec<V3> {
     let (v1, v2) = (p - c, q - c);
-    let ang = (v1.dot(v2) / (v1.len() * v2.len())).clamp(-1.0, 1.0).acos();
+    let ang = (v1.dot(v2) / (v1.len() * v2.len())).clamp(-1.0, 1.0).acos_p();
     let ax = v1.cross(v2);
     let mut out = vec![p];
     if ax.len() > 1e-15 && n > 1 {
         let ax = ax.normalized();
         for k in 1..n {
             let a = ang * k as f64 / n as f64;
-            let (s, co) = a.sin_cos();
+            let (s, co) = a.sin_cos_p();
             out.push(c + v1 * co + ax.cross(v1) * s + ax * (ax.dot(v1) * (1.0 - co)));
         }
     } else {
@@ -798,7 +799,7 @@ fn section(s: &Sel, at: f64, kind: BlendKind) -> Vec<V3> {
     let x = o - s.bis * kind.size();
     match kind {
         BlendKind::Fillet { r, seg } => {
-            let c = o + s.bis * (r / (s.phi / 2.0).sin());
+            let c = o + s.bis * (r / (s.phi / 2.0).sin_p());
             let mut v = vec![x];
             v.extend(arc(c, p1, p2, seg));
             v
@@ -1141,7 +1142,7 @@ fn draft_planes(
             return Err(MassError::BadParam("face is normal to the pull direction"));
         }
         let pp = pp.normalized();
-        let (s, c) = angle.sin_cos();
+        let (s, c) = angle.sin_cos_p();
         let n2 = (pl.n * c + pp * s).normalized();
         let h = pl.n.cross(pp).normalized();
         let pts: Vec<V3> = b

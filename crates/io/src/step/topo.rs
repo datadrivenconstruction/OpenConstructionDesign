@@ -4,6 +4,7 @@
 //! loops are mapped to surface parameters (periodic unwrapping, seams, poles), triangulated
 //! with `triangulate_region` and, on curved surfaces, refined until chord and normal steps hold.
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
@@ -529,7 +530,7 @@ impl<'a> Tess<'a> {
 fn collinear(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> bool {
     let u = [b[0] - a[0], b[1] - a[1]];
     let w = [c[0] - b[0], c[1] - b[1]];
-    let (lu, lw) = (u[0].hypot(u[1]), w[0].hypot(w[1]));
+    let (lu, lw) = (u[0].hypot_p(u[1]), w[0].hypot_p(w[1]));
     let cr = u[0] * w[1] - u[1] * w[0];
     lu > 0.0 && lw > 0.0 && cr.abs() <= 1e-9 * lu * lw && u[0] * w[0] + u[1] * w[1] > 0.0
 }
@@ -556,7 +557,7 @@ fn relax(s: &Surf, q: &[[f64; 2]], lo: [f64; 2], span: [f64; 2], tri: &mut [[usi
     let corner = |o: usize, a: usize, b: usize| {
         let (o, a, b) = (at(o), at(a), at(b));
         let (u, w) = ([a[0] - o[0], a[1] - o[1]], [b[0] - o[0], b[1] - o[1]]);
-        let l = (u[0].hypot(u[1]) * w[0].hypot(w[1])).max(1e-300);
+        let l = (u[0].hypot_p(u[1]) * w[0].hypot_p(w[1])).max(1e-300);
         ((u[0] * w[1] - u[1] * w[0]) / l, (u[0] * w[0] + u[1] * w[1]) / l)
     };
     let key = |a: usize, b: usize| if a < b { (a, b) } else { (b, a) };
@@ -605,7 +606,7 @@ fn off(s: &Surf, q: [f64; 2], x: V) -> f64 {
     let d = sub(s.eval(q), x);
     let Some(n) = s.normal(q) else { return len(d) };
     let k = dot(d, n);
-    k.hypot((dot(d, d) - k * k).max(0.0).sqrt() / 4.0)
+    k.hypot_p((dot(d, d) - k * k).max(0.0).sqrt() / 4.0)
 }
 
 /// Puts a grid of points inside a round face, as wide as its curvature allows. Splitting alone
@@ -624,7 +625,7 @@ fn seed(s: &Surf, q: &mut Vec<[f64; 2]>, p: &mut Vec<V>, lo: [f64; 2], span: [f6
             b[d] += h;
             let dev = off(s, m, lerp(s.eval(a), s.eval(b), 0.5));
             let turn = match (s.normal(a), s.normal(b)) {
-                (Some(x), Some(y)) => dot(x, y).clamp(-1.0, 1.0).acos(),
+                (Some(x), Some(y)) => dot(x, y).clamp(-1.0, 1.0).acos_p(),
                 _ => 0.0,
             };
             let parts = (dev / (0.45 * tol)).sqrt().max(turn / MAX_STEP);
@@ -698,7 +699,7 @@ fn refine(s: &Surf, q: &mut Vec<[f64; 2]>, p: &mut Vec<V>, tri: &mut Vec<[usize;
     let key = |a: usize, b: usize| if a < b { (a, b) } else { (b, a) };
     let mut nrm: Vec<Option<V>> = q.iter().map(|&x| s.normal(x)).collect();
     // the diagonals of a relaxed grid turn by both of its steps
-    let cos_step = if round.is_some() { (1.5 * MAX_STEP).cos() } else { MAX_STEP.cos() };
+    let cos_step = if round.is_some() { (1.5 * MAX_STEP).cos_p() } else { MAX_STEP.cos_p() };
     for _ in 0..12 {
         if tri.len() > MAX_TRI {
             break;
@@ -1146,7 +1147,7 @@ fn cut_rec(s: &Surf, a: [f64; 2], pa: V, b: [f64; 2], pb: V, tol: f64, depth: u3
         .map(|&t| dist(s.eval(lq(t)), lerp(pa, pb, t)))
         .fold(0.0, f64::max);
     let turn = match (s.normal(a), s.normal(b)) {
-        (Some(x), Some(y)) => dot(x, y) < MAX_STEP.cos() && dist(pa, pb) > tol,
+        (Some(x), Some(y)) => dot(x, y) < MAX_STEP.cos_p() && dist(pa, pb) > tol,
         _ => false,
     };
     if dev > tol || turn {

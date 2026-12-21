@@ -3,6 +3,7 @@
 //! The ten connections on fixture members: each builds, meshes, keeps the catalogue rules and
 //! has no clashing bolts; skewed members and a changed section give an adapted detail.
 
+use crate::pm::Pm;
 use super::catalog::catalog;
 use super::check::{check, errors};
 use super::forces::{verdict, Verdict};
@@ -80,7 +81,7 @@ fn column_beam(angle_deg: f64, beam: Shape) -> Vec<Member> {
     // beam from 4 m away, square or skewed in plan, onto the column flange (world y faces)
     let a = angle_deg.to_radians();
     let end = v3(0.0, 0.0, 3.0);
-    let far = v3(4.0 * a.sin(), 4.0 * a.cos(), 3.0);
+    let far = v3(4.0 * a.sin_p(), 4.0 * a.cos_p(), 3.0);
     vec![
         col(0.0, 0.0, 0.0, 4.0, heb200()),
         bar(far, end, beam, false),
@@ -159,7 +160,7 @@ fn foot_plate_turns_with_a_rotated_column() {
     m.rotation = 30f64.to_radians();
     let c = sound(ConnKind::FootPlate, &[m], &Params::default());
     let plate = c.parts.iter().find(|p| p.role == Role::Plate).unwrap();
-    let a = plate.frame.x.y.atan2(plate.frame.x.x).to_degrees();
+    let a = plate.frame.x.y.atan2_p(plate.frame.x.x).to_degrees();
     assert!((a.abs() - 30.0).abs() < 1e-6, "plate turned {a}");
 }
 
@@ -216,7 +217,7 @@ fn rigid_end_plate_with_stiffeners_and_on_a_sloping_rafter() {
     // rafter rising at 10 degrees
     let col_m = col(0.0, 0.0, 0.0, 4.0, heb200());
     let raf = bar(
-        v3(0.0, 5.0, 3.0 + 5.0 * 10f64.to_radians().tan()),
+        v3(0.0, 5.0, 3.0 + 5.0 * 10f64.to_radians().tan_p()),
         v3(0.0, 0.0, 3.0),
         ipe300(),
         false,
@@ -232,7 +233,7 @@ fn rigid_end_plate_with_stiffeners_and_on_a_sloping_rafter() {
 #[test]
 fn a_ridge_of_two_rafters_is_spliced_by_end_plates() {
     // UQ steel_portal_hall: 7 degree rafters meeting at the ridge were refused as not in line
-    let rise = 12.0 * 7f64.to_radians().tan();
+    let rise = 12.0 * 7f64.to_radians().tan_p();
     let a = bar(v3(0.0, 0.0, 6.0), v3(0.0, 12.0, 6.0 + rise), ipe300(), false);
     let b = bar(v3(0.0, 12.0, 6.0 + rise), v3(0.0, 24.0, 6.0), ipe300(), false);
     let c = sound(ConnKind::BeamSplice, &[a.clone(), b.clone()], &Params::default());
@@ -253,7 +254,7 @@ fn an_eave_end_plate_on_a_deep_column_grips_only_its_flange() {
     let hea360 = ipe(0.35, 0.3, 0.01, 0.0175);
     let ipe450 = ipe(0.45, 0.19, 0.0094, 0.0146);
     let col_m = col(0.0, 0.0, 0.0, 6.5, hea360);
-    let raf = bar(v3(0.0, 12.0, 6.0 + 12.0 * 7f64.to_radians().tan()), v3(0.0, 0.0, 6.0), ipe450, false);
+    let raf = bar(v3(0.0, 12.0, 6.0 + 12.0 * 7f64.to_radians().tan_p()), v3(0.0, 0.0, 6.0), ipe450, false);
     let c = sound(ConnKind::RigidEndPlate, &[col_m, raf], &Params::default());
     assert!(!c.bolts.is_empty());
     for (_, b) in &c.bolts {
@@ -463,7 +464,7 @@ fn sphere_node_of_a_dome() {
     for i in 0..6 {
         let a = std::f64::consts::TAU * i as f64 / 6.0;
         ms.push(bar(
-            v3(4.0 * a.cos(), 4.0 * a.sin(), 4.5),
+            v3(4.0 * a.cos_p(), 4.0 * a.sin_p(), 4.5),
             apex,
             pipe(0.0761, 0.004),
             false,

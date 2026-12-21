@@ -3,6 +3,7 @@
 //! Curtain systems on freeform hosts: storage, quantities of a cylinder facade, following a
 //! host edit, deletion with the host and undo, trims, refusals, ops lowering.
 
+use ddc_geom::pm::Pm;
 use super::*;
 use crate::{FreeformSpec, ShellSide};
 use ddc_geom::nurbs::{self, Curve, Surface, Trim};
@@ -75,7 +76,7 @@ fn cylinder_facade_quantities_and_round_trip() {
     assert_eq!(m.panel_systems_on(h).unwrap(), vec![id]);
 
     let q = m.panel_system_quantities(id).unwrap();
-    let chord = 2.0 * 2.0 * (PI / 12.0).sin();
+    let chord = 2.0 * 2.0 * (PI / 12.0).sin_p();
     assert_eq!((q.panels, q.flat, q.cold_bent, q.hot_bent, q.types), (36, 36, 0, 0, 1));
     // equal arcs come from a sampled length table: 1e-4 relative is the stated accuracy
     let rel = |a: f64, b: f64| (a / b - 1.0).abs();

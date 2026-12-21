@@ -3,6 +3,7 @@
 //! Rules of `material_look`: every library class is reachable from its own name, every name
 //! scripts and generators write finds its class, colours and services, and the gap check.
 
+use ddc_geom::pm::Pm;
 use ddc_geom::mep::SystemKind;
 use ddc_ops::{Actor, Cat, Dir3, Envelope, Form, Frame, GeoOp, Group, Len, Op, Profile, Ref, P3};
 
@@ -315,7 +316,7 @@ fn a_new_solid_gets_its_material_row_and_undo_removes_it() {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L1", 0.0).unwrap();
     let ring = |r: f64| BulgeRing {
-        pts: (0..8).map(|i| (std::f64::consts::TAU * i as f64 / 8.0, r)).map(|(a, r)| v2(r * a.cos(), r * a.sin())).collect(),
+        pts: (0..8).map(|i| (std::f64::consts::TAU * i as f64 / 8.0, r)).map(|(a, r)| v2(r * a.cos_p(), r * a.sin_p())).collect(),
         bulges: vec![0.0; 8],
     };
     let spec = SolidSpec {

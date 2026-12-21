@@ -9,6 +9,8 @@ rust-version.workspace = true
 description = "Geometry kernel of the DDC editor"
 
 [dependencies]
+# transcendental functions with the same bits on every OS (src/pm.rs)
+libm = "0.2.16"
 web-time.workspace = true
 ddc-solver = { path = "../solver" }
 # sparse SPD solve of force-density form finding

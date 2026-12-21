@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Six briefs, each planned here and with the rectangle programme, measured by the same ruler.
 
+use ddc_geom::pm::Pm;
 use std::io::Write;
 
 use serde_json::{json, Value as J};
@@ -422,7 +423,7 @@ fn outlines() -> Vec<(String, Vec<Vec<f64>>)> {
     ];
     for (name, ring) in plain {
         for deg in [0.0f64, 17.0, 45.0] {
-            let (s, c) = deg.to_radians().sin_cos();
+            let (s, c) = deg.to_radians().sin_cos_p();
             let ring = ring.iter().map(|p| vec![r2(p.0 * c - p.1 * s), r2(p.0 * s + p.1 * c)]).collect();
             out.push((format!("{name} turned by {deg}"), ring));
         }
@@ -430,7 +431,7 @@ fn outlines() -> Vec<(String, Vec<Vec<f64>>)> {
     for deg in [-60.0f64, -52.0, -45.0, -37.0, -30.0, -24.0, -20.0, -15.0, -11.0, -7.0, -4.0, 3.0, 5.0, 9.0, 13.0, 18.0, 22.0, 27.0, 33.0, 41.0, 48.0, 60.0] {
         for (d1, d2) in [(13.0, 13.0), (12.6, 14.1), (14.3, 12.0)] {
             for (l, m) in [(24.3, 21.7), (17.2, 33.0)] {
-                let u = (deg.to_radians().cos(), deg.to_radians().sin());
+                let u = (deg.to_radians().cos_p(), deg.to_radians().sin_p());
                 let n = (-u.1, u.0);
                 // the inner lines of both wings meet here
                 let x = l + (d1 - d2 * n.1) / u.1 * u.0 + d2 * n.0;
@@ -457,8 +458,8 @@ fn outlines() -> Vec<(String, Vec<Vec<f64>>)> {
     for r in [14.0f64, 24.0, 38.0] {
         for span in [45.0f64, 80.0, 120.0, 160.0] {
             let (r0, r1, a) = (r, r + 13.2, span.to_radians());
-            let p = |r: f64, a: f64| (r * a.cos(), r * a.sin());
-            let h = |r: f64| r * (1.0 - (a / 2.0).cos());
+            let p = |r: f64, a: f64| (r * a.cos_p(), r * a.sin_p());
+            let h = |r: f64| r * (1.0 - (a / 2.0).cos_p());
             let (q0, q1, q2, q3) = (p(r1, 0.2), p(r1, 0.2 + a), p(r0, 0.2 + a), p(r0, 0.2));
             let ring = vec![vec![q0.0, q0.1, h(r1)], vec![q1.0, q1.1], vec![q2.0, q2.1, -h(r0)], vec![q3.0, q3.1]];
             if a * r > 14.0 {
@@ -520,7 +521,7 @@ fn walls_and_openings_are_clean_on_every_outline() {
 /// The same outline in other places: turned, far from the origin, mirrored, begun at another corner.
 /// `round`: coordinates given to the millimetre.
 fn moved(ring: &[[f64; 3]], deg: f64, away: P, mirror: bool, start: usize, round: bool) -> Vec<Vec<f64>> {
-    let (s, c) = deg.to_radians().sin_cos();
+    let (s, c) = deg.to_radians().sin_cos_p();
     let r3 = |v: f64| if round { (v * 1000.0).round() / 1000.0 } else { v };
     let n = ring.len();
     // a mirrored outline runs the other way round, its edges keep their bend
@@ -578,7 +579,7 @@ fn an_outline_has_one_normal_form() {
 fn outlines_are_joined_by_their_corners_at_any_place() {
     for k in 0..400 {
         let a = f64::from(k) * 0.9f64.to_radians();
-        let at = |x: f64, y: f64, e: f64| (x * a.cos() - y * a.sin() + 0.000_05 + e, x * a.sin() + y * a.cos() + 0.000_05 - e);
+        let at = |x: f64, y: f64, e: f64| (x * a.cos_p() - y * a.sin_p() + 0.000_05 + e, x * a.sin_p() + y * a.cos_p() + 0.000_05 - e);
         let one = vec![at(0.0, 0.0, 0.0), at(9.0, 0.0, 0.0), at(9.0, 5.0, 0.0), at(0.0, 5.0, 0.0)];
         let two = vec![at(0.0, 5.0, 1e-12), at(4.0, 5.0, 1e-12), at(4.0, 11.0, 0.0), at(0.0, 11.0, 0.0)];
         let three = vec![at(4.0, 5.0, -1e-12), at(9.0, 5.0, 1e-12), at(9.0, 11.0, 0.0), at(4.0, 11.0, -1e-12)];

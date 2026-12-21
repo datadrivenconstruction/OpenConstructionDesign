@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
 use super::*;
@@ -89,7 +90,7 @@ fn quadric_normals_point_outward() {
     let t = &hs[4];
     for (u, v) in samples(t) {
         let p = t.point(u, v);
-        let c = v3(20.0 * u.cos(), 20.0 * u.sin(), 0.0);
+        let c = v3(20.0 * u.cos_p(), 20.0 * u.sin_p(), 0.0);
         assert!(((p - c).len() - 6.0).abs() < 1e-9);
         assert!((t.normal(u, v) - (p - c) * (1.0 / 6.0)).len() < 1e-12);
     }
@@ -117,14 +118,14 @@ fn areas_match_closed_forms() {
     assert!(close(hs[0].area(), 96.0));
     assert!(close(hs[1].area(), 6.0 * PI * 20.0));
     // spherical zone: 2 pi r^2 (sin lat1 - sin lat0)
-    assert!(close(hs[2].area(), TAU * 225.0 * (1.2f64.sin() - 0.1f64.sin())));
+    assert!(close(hs[2].area(), TAU * 225.0 * (1.2f64.sin_p() - 0.1f64.sin_p())));
     // torus patch: r du (R dv + r (sin v1 - sin v0))
     assert!(close(hs[4].area(), 6.0 * FRAC_PI_2 * (20.0 * PI)));
     // hypar: larger than its plan, by the slope
     assert!(hs[3].area() > 16.0 * 12.0);
     // paraboloid zone z = a rho^2: pi / (6 a^2) [(1 + 4 a^2 rho^2)^1.5] between the rings
     let a: f64 = 1.0 / 18.0;
-    let ring = |r: f64| (1.0 + 4.0 * a * a * r * r).powf(1.5);
+    let ring = |r: f64| (1.0 + 4.0 * a * a * r * r).powf_p(1.5);
     assert!(close(hs[5].area(), PI / (6.0 * a * a) * (ring(9.0) - ring(0.9))));
 }
 
@@ -149,7 +150,7 @@ fn a_dish_paraboloid_has_its_rim_focus_and_tilt() {
     let tilt = 0.6;
     let up = Host::paraboloid(v3(0.0, 0.0, 0.0), 9.0, 4.5, 1.2, tilt, FRAC_PI_2).unwrap();
     let z = up.axes().z;
-    assert!((z - v3(0.0, tilt.sin(), tilt.cos())).len() < 1e-12);
+    assert!((z - v3(0.0, tilt.sin_p(), tilt.cos_p())).len() < 1e-12);
     // the rim centre sits on the tilted axis, one depth from the vertex
     let rim: V3 = (0..8).map(|k| up.point(k as f64 * TAU / 8.0, 9.0)).fold(v3(0.0, 0.0, 0.0), |s, p| s + p);
     assert!((rim * (1.0 / 8.0) - z * 4.5).len() < 1e-9);

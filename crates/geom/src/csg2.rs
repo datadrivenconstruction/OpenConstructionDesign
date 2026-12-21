@@ -18,6 +18,7 @@
 //! Loss: none beyond the operands' own facets; `face_of` of every output triangle is the
 //! `face_of` of the input triangle it came from, so exact source surfaces stay addressable.
 
+use crate::pm::Pm;
 mod bvh;
 mod num;
 #[cfg(test)]
@@ -607,7 +608,7 @@ fn inside(ctx: &Ctx, bvh: &Bvh, base: usize, o: V3) -> bool {
         let (la, lb, lc) = (a.len(), b.len(), c.len());
         let num = a.dot(b.cross(c));
         let den = la * lb * lc + a.dot(b) * lc + a.dot(c) * lb + b.dot(c) * la;
-        w += 2.0 * num.atan2(den);
+        w += 2.0 * num.atan2_p(den);
     }
     w / (4.0 * std::f64::consts::PI) > 0.5
 }

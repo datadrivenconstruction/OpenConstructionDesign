@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use super::analysis::*;
 
 fn near(a: f64, b: f64, tol: f64) -> bool {
@@ -124,7 +125,7 @@ fn slice_snaps_to_a_wall_face_then_to_a_point() {
     }
     // at a corner the points do not lie on one line: the nearest point
     match s.snap([0.01, 0.01], 0.15, 0.01) {
-        Some(SliceSnap::Point(p)) => assert!(p[0].hypot(p[1]) < 0.06, "{p:?}"),
+        Some(SliceSnap::Point(p)) => assert!(p[0].hypot_p(p[1]) < 0.06, "{p:?}"),
         o => panic!("{o:?}"),
     }
     // far from any wall: nothing

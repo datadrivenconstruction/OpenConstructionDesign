@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use super::*;
 use crate::checks::NormLocale;
 
@@ -228,7 +229,7 @@ fn a_station_fills_both_outdoor_temperatures_with_its_attribution() {
 #[test]
 fn duct_sizes_are_the_rounded_r10_numbers() {
     for (k, mm) in ROUND_DUCTS_MM.iter().enumerate() {
-        let exact = 63.0957 * 10f64.powf(k as f64 / 10.0);
+        let exact = 63.0957 * 10f64.powf_p(k as f64 / 10.0);
         assert!((f64::from(*mm) / exact - 1.0).abs() < 0.02, "{mm} {exact}");
     }
 }

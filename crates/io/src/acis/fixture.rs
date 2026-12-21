@@ -3,6 +3,7 @@
 //! Modeler data built from scratch for the tests: shapes with known volumes, written in both
 //! storage forms.
 
+use ddc_geom::pm::Pm;
 use std::f64::consts::FRAC_1_SQRT_2;
 
 use super::token::Tok::{self, Close, Flag, Int, Num, Open, Ptr, Word};
@@ -122,7 +123,7 @@ pub(crate) fn cylinder(r: f64, ratio: f64, h: f64, hole: f64) -> Shape {
 pub(crate) fn tip(r: f64, h: f64) -> Shape {
     let up = [0.0, 0.0, 1.0];
     let x = [r, 0.0, 0.0];
-    let side = r.hypot(h);
+    let side = r.hypot_p(h);
     Shape {
         verts: vec![x, [0.0, 0.0, h]],
         edges: vec![(0, 0, Some(ellipse([0.0; 3], up, x, 1.0))), (1, 1, None)],

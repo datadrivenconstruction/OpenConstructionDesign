@@ -4,6 +4,7 @@
 //! (extrusion A·h, revolve via Pappus's theorem, transition via the prismatoid formula, sweep via the mesh
 //! corrected by the exact profile area), bounding box, plan lines.
 
+use crate::pm::Pm;
 use super::expr::{Dim, ANGLE, LENGTH, NUMBER};
 use super::letters;
 use super::look;
@@ -163,7 +164,7 @@ fn prof(p: &Profile, r: &Resolved, n: usize, what: &str) -> Result<Prof, FamilyE
             let pts = (0..n)
                 .map(|k| {
                     let t = TAU * k as f64 / n as f64;
-                    v2(c.x + rad * t.cos(), c.y + rad * t.sin())
+                    v2(c.x + rad * t.cos_p(), c.y + rad * t.sin_p())
                 })
                 .collect();
             Ok(Prof {
@@ -247,7 +248,7 @@ fn prof(p: &Profile, r: &Resolved, n: usize, what: &str) -> Result<Prof, FamilyE
                 (0..n)
                     .map(|k| {
                         let t = TAU * k as f64 / n as f64;
-                        v2(c.x + rad * t.cos(), c.y + rad * t.sin())
+                        v2(c.x + rad * t.cos_p(), c.y + rad * t.sin_p())
                     })
                     .collect()
             };
@@ -295,7 +296,7 @@ impl Tf {
     /// Counter-clockwise turn by `th` about the axis `ax` through `c`: for x the turn is in the
     /// (y, z) plane, for y in the (x, z) plane, as the profile of an extrusion along that axis.
     pub(super) fn turned(ax: Axis, th: f64, c: V3) -> Tf {
-        let (s, k) = th.sin_cos();
+        let (s, k) = th.sin_cos_p();
         let m = match ax {
             Axis::Z => [[k, -s, 0.0], [s, k, 0.0], [0.0, 0.0, 1.0]],
             Axis::X => [[1.0, 0.0, 0.0], [0.0, k, -s], [0.0, s, k]],
@@ -331,7 +332,7 @@ impl Tf {
     pub(super) fn in_plan(&self) -> Option<([f64; 3], f64)> {
         let m = &self.m;
         let flat = [m[2][0], m[2][1], m[0][2], m[1][2], m[2][2] - 1.0].iter().all(|x| x.abs() < 1e-9);
-        (flat && !self.mirrored()).then(|| ([self.t.x, self.t.y, self.t.z], m[1][0].atan2(m[0][0])))
+        (flat && !self.mirrored()).then(|| ([self.t.x, self.t.y, self.t.z], m[1][0].atan2_p(m[0][0])))
     }
     /// The copy stays upright (or exactly upside down): plan outlines can be turned with it.
     fn upright(&self) -> bool {
@@ -451,8 +452,8 @@ fn spread(n: usize, pts: &[V3], name: &str) -> Result<Vec<Tf>, FamilyError> {
                 _ => dir(k),
             };
             // straight up the copy keeps the way it faced
-            if d.x.hypot(d.y) > 1e-6 {
-                yaw = d.y.atan2(d.x);
+            if d.x.hypot_p(d.y) > 1e-6 {
+                yaw = d.y.atan2_p(d.x);
             }
             let p = pts[k] + (pts[k + 1] - pts[k]) * t;
             Tf::stood([p.x, p.y, p.z], yaw)
@@ -511,12 +512,12 @@ fn bent(pts: &[V3], rad: f64, segs: usize) -> Vec<V3> {
             continue;
         }
         let (din, dout) = ((v - a) * (1.0 / la), (b - v) * (1.0 / lb));
-        let phi = din.dot(dout).clamp(-1.0, 1.0).acos();
+        let phi = din.dot(dout).clamp(-1.0, 1.0).acos_p();
         if phi < 1e-6 || phi > std::f64::consts::PI - 1e-6 {
             out.push(v);
             continue;
         }
-        let half = (phi / 2.0).tan();
+        let half = (phi / 2.0).tan_p();
         let tl = (rad * half).min(la / 2.0).min(lb / 2.0);
         let rr = tl / half;
         let n = (dout - din * din.dot(dout)).normalized();
@@ -525,7 +526,7 @@ fn bent(pts: &[V3], rad: f64, segs: usize) -> Vec<V3> {
         let k = ((segs as f64 * phi / TAU).ceil() as usize).max(2);
         for j in 0..=k {
             let t = phi * j as f64 / k as f64;
-            out.push(c - n * (rr * t.cos()) + din * (rr * t.sin()));
+            out.push(c - n * (rr * t.cos_p()) + din * (rr * t.sin_p()));
         }
     }
     out.push(pts[pts.len() - 1]);
@@ -880,7 +881,7 @@ fn shape(
             // and is a reflection, flipped below
             let at = |q: V2, k: usize| {
                 let f = th * k as f64 / n as f64;
-                let (c, s) = (ax + q.x * f.cos(), ay + q.x * f.sin());
+                let (c, s) = (ax + q.x * f.cos_p(), ay + q.x * f.sin_p());
                 match dir {
                     Axis::Z => v3(c, s, q.y),
                     Axis::X => v3(q.y, c, s),
@@ -943,7 +944,7 @@ fn shape(
                 let c: Vec<V2> = (0..n)
                     .map(|k| {
                         let t = TAU * k as f64 / n as f64;
-                        v2(ax + rmax * t.cos(), ay + rmax * t.sin())
+                        v2(ax + rmax * t.cos_p(), ay + rmax * t.sin_p())
                     })
                     .collect();
                 ring_edges(&c, &mut plan);
@@ -1411,7 +1412,7 @@ fn symbol_lines(
         let n = ((lod.segments() as f64 * (a1 - a0).abs() / TAU).ceil() as usize).max(2);
         let at = |k: usize| {
             let t = a0 + (a1 - a0) * k as f64 / n as f64;
-            v2(c.x + rad * t.cos(), c.y + rad * t.sin())
+            v2(c.x + rad * t.cos_p(), c.y + rad * t.sin_p())
         };
         for k in 0..n {
             out.push((at(k), at(k + 1)));

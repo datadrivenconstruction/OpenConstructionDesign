@@ -8,6 +8,7 @@
 //! welding splits T-junctions, and remaining gaps are stitched by distance. An edge lying in the
 //! plane belongs to the triangle above it (half-open rule: a solid resting on the plane is cut at its bottom).
 
+use crate::pm::Pm;
 use std::collections::HashMap;
 
 use crate::math::{v2, v3, V2, V3};
@@ -107,7 +108,7 @@ impl Affine {
 
     /// Rotation about the vertical through `c` by `angle` rad (counter-clockwise in plan).
     pub fn rotate_z(c: V3, angle: f64) -> Affine {
-        let (s, k) = angle.sin_cos();
+        let (s, k) = angle.sin_cos_p();
         let m = [[k, -s, 0.0], [s, k, 0.0], [0.0, 0.0, 1.0]];
         Affine::about(c, m)
     }
