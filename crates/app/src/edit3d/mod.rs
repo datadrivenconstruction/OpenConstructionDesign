@@ -26,6 +26,9 @@ pub mod paint;
 pub mod pick;
 pub mod plane;
 pub mod plan_route;
+#[cfg(test)]
+#[path = "nav_scheme_tests.rs"]
+mod nav_scheme_tests;
 pub mod ramp3d;
 mod room3d;
 pub mod scene3d;
@@ -1241,6 +1244,9 @@ impl Edit3d {
                     if ui.input(|i| i.pointer.primary_released()) {
                         after = if (p - from).length() > 4.0 {
                             After::Box(Rect::from_two_pos(from, p), p.x < from.x)
+                        } else if self.tool == Tool::Select {
+                            // a click: the Select tool's own click picks it
+                            After::Drop
                         } else {
                             After::Click
                         };
@@ -1288,7 +1294,12 @@ impl Edit3d {
 
         // selection box: a press on empty space in the view
         // except a press on the view cube or the section-box grips
-        if self.tool == Tool::Box && self.drag.is_none() && !over_handle && !view.overlay_hover {
+        // the plain left drag on empty space frames a selection (the schemes but the classic one)
+        let frames = self.tool == Tool::Box
+            || (self.tool == Tool::Select
+                && crate::nav_scheme::left_selects(view.nav.hand, crate::nav_scheme::key_nav(ui))
+                && !plan_route::takes_pointer(ed));
+        if frames && self.drag.is_none() && !over_handle && !view.overlay_hover {
             if let Some(p) = pointer {
                 if ui.input(|i| i.pointer.primary_pressed()) {
                     self.drag = Some(Drag3::Box { from: p });

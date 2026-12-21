@@ -122,6 +122,11 @@ pub struct Prefs {
     pub start_units: String,
     /// Snap capture radius, screen pixels.
     pub snap_px: f32,
+    /// Mouse scheme of the model views (`nav_scheme`), the card about it was seen, and the file
+    /// was written by a version without schemes (the card then says what changed).
+    pub nav_scheme: crate::nav_scheme::Scheme,
+    pub nav_seen: bool,
+    pub nav_existing: bool,
     /// Thin-lines display toggle; applies to views without their own session choice.
     pub thin_lines: bool,
     /// Plan axes drawn as full lines; F9 shows them while held either way.
@@ -213,6 +218,9 @@ impl Default for Prefs {
             quick_pins: Vec::new(),
             layout: "classic".into(),
             first_run_done: false,
+            nav_scheme: Default::default(),
+            nav_seen: true,
+            nav_existing: false,
             first_card_done: false,
             ui_tour_done: false,
             help_open: false,
@@ -296,6 +304,7 @@ impl Prefs {
         let mut level_seen = false;
         let mut icons_seen = false;
         let mut tour_seen = false;
+        let mut nav_seen_key = false;
         let mut p = Self::default();
         for (k, v) in s.lines().filter_map(|l| l.split_once('=')) {
             let v = v.trim();
@@ -374,6 +383,16 @@ impl Prefs {
                 "start_screen" => p.start_screen = v != "0",
                 "start.units" if ["metric", "imperial"].contains(&v) => p.start_units = v.into(),
                 "snap.px" => p.snap_px = v.parse().unwrap_or(p.snap_px),
+                "nav.scheme" => {
+                    if let Some(k) = crate::nav_scheme::Scheme::parse(v) {
+                        p.nav_scheme = k;
+                    }
+                }
+                "nav.existing" => p.nav_existing = v == "1",
+                "nav.seen" => {
+                    nav_seen_key = true;
+                    p.nav_seen = v == "1";
+                }
                 "layout" => {
                     if let Some(l) = ddc_ui::workspace::parse_layout_value(v) {
                         p.layout = l;
@@ -436,6 +455,11 @@ impl Prefs {
             p.ui_tour_done = true;
         }
         p.snap_px = crate::snap_refine::clamp_px(p.snap_px);
+        // a file from before the schemes that went through the first run: its owner is told once
+        p.nav_existing |= !nav_seen_key && (p.first_run_done || p.onboarded);
+        if p.nav_existing && !nav_seen_key {
+            p.nav_seen = false;
+        }
         p.area_decimals = p.area_decimals.min(6);
         p.volume_decimals = p.volume_decimals.min(6);
         p.frac_denominator = units::clamp_frac(p.frac_denominator);
@@ -523,6 +547,8 @@ impl Prefs {
         ) + &format!("snap.px={}\nthin_lines={}\n", self.snap_px, u8::from(self.thin_lines))
           + &format!("full_axes={}\n", u8::from(self.full_axes))
           + &format!("rooms_3d={}\n", u8::from(self.rooms_3d))
+          + &format!("nav.scheme={}\nnav.seen={}\n", self.nav_scheme.key(), u8::from(self.nav_seen))
+          + &(if self.nav_existing { "nav.existing=1\n" } else { "" })
           + &format!("erp_link={}\n", u8::from(self.erp_link))
           + &format!("erp_hello_closed={}\n", u8::from(self.erp_hello_closed))
           + &(if self.ai_reach.is_empty() { String::new() } else { format!("ai.reach={}
@@ -582,11 +608,17 @@ look.icons={}
                 crate::safe_file::load_text(p, &|t| t.ends_with('\n') && t.contains('='))
             })
             .unwrap_or_default();
-        let p = Self {
+        // a real file that does not exist yet: the first start, the card says how to move
+        let first_start = path.is_some() && s.is_empty();
+        let mut p = Self {
             path,
             ..Self::parse(&s)
         };
+        if first_start {
+            p.nav_seen = false;
+        }
         p.apply();
+        crate::nav_scheme::set_notice(p.nav_seen, p.nav_existing);
         p
     }
 
@@ -595,6 +627,7 @@ look.icons={}
         units::set_frac_denominator(self.frac_denominator);
         units::set_small_area_in2(self.small_area_in2);
         crate::snap_refine::set_snap_px(self.snap_px);
+        crate::nav_scheme::set(self.nav_scheme);
         ddc_ai::toolset::set_generator_tools(self.ai_generator_tools);
         ddc_ai::limits::set_default_reach(ddc_ai::limits::Reach::parse(&self.ai_reach).unwrap_or_default());
         ddc_ai::limits::set_overrides(self.ai_limits.iter().map(|(k, v)| (k.as_str(), *v)));
