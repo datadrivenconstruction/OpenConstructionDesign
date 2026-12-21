@@ -212,7 +212,7 @@ fn a_storey_of_another_unit_mix_is_refused_when_its_core_moves() {
 #[test]
 fn a_storey_of_another_program_moves_in_and_the_core_and_risers_stack() {
     // a fixed plate: the program of one storey must not change the slab
-    let base = json!({"typology": "office", "floors": 3, "footprint": {"width": 36.0, "depth": 15.0}});
+    let base = json!({"typology": "office", "floors": 3, "footprint": {"width": 60.0, "depth": 15.0}});
     let mut other = base.clone();
     other["storey_rooms"] = json!({"1": [{"kind": "meeting", "area": 40, "count": 3}, {"kind": "office", "area": 16, "count": 6}]});
     let plain = Strategy { id: "as_briefed".into(), rules: vec![] };
