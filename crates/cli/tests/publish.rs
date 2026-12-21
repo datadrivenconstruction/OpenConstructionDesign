@@ -508,3 +508,57 @@ fn values_the_assistant_filled_unverified_stop_the_publish_until_accepted() {
     assert_eq!(code, 0, "{log}");
     assert!(log.to_string().contains("ai_unverified"), "accepted values go out as a note: {log}");
 }
+
+/// Probe: two packages as an ERP of 21.0.0 gets them, printed past the capture as base64.
+#[test]
+fn dump_packages_for_the_released_intake() {
+    use std::io::Write;
+    let d = dir("dump");
+    let (m, brief) = model(&d, "m", |_| {});
+    let one = d.join("one.ddcrev");
+    let mut a = args(&m, &one);
+    a.qto = false;
+    a.in_place = true;
+    a.sheets = true;
+    a.ifc = true;
+    a.project_id = Some("00000000-0000-4000-8000-0000000000aa".into());
+    a.name = Some("Project".into());
+    a.message = Some("first".into());
+    a.brief = Some(brief);
+    let (log, code) = go(&a);
+    assert_eq!(code, 0, "{log}");
+    let mut ed = ddc_app::editor::Editor::new_in_memory().unwrap();
+    ed.open_project(&m).unwrap();
+    let wall = ed.walls[0].id;
+    ed.model.delete_wall(wall).unwrap();
+    let m2 = d.join("m2.ddc");
+    ed.save_project_as(&m2).unwrap();
+    drop(ed);
+    let two = d.join("two.ddcrev");
+    let mut b = a.clone();
+    b.file = m2;
+    b.out = two.clone();
+    b.parent = Some(one.clone());
+    b.brief = None;
+    b.sheets = false;
+    b.ifc = false;
+    b.revision_id = Some("95bb145e-f295-43dd-a059-d27876741296".into());
+    let (log, code) = go(&b);
+    assert_eq!(code, 0, "{log}");
+    const T: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut err = std::io::stderr();
+    for (n, p) in [("one", one), ("two", two)] {
+        let raw = std::fs::read(p).unwrap();
+        for chunk in raw.chunks(3000) {
+            let mut s = format!("PKG {n} ").into_bytes();
+            for c in chunk.chunks(3) {
+                let v = (u32::from(c[0]) << 16) | (u32::from(*c.get(1).unwrap_or(&0)) << 8) | u32::from(*c.get(2).unwrap_or(&0));
+                for i in 0..4 {
+                    s.push(if i <= c.len() { T[(v >> (18 - 6 * i)) as usize & 63] } else { b'=' });
+                }
+            }
+            s.push(b'\n');
+            err.write_all(&s).unwrap();
+        }
+    }
+}
