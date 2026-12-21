@@ -333,7 +333,7 @@ fn same_result(cached: &Data, v: &V, k: f64) -> Option<String> {
                 _ => return None,
             };
             let (a, b) = (c * k, *x);
-            ((a - b).abs() <= 1e-9 * (1.0 + a.abs().max(b.abs()))).then(|| (*x / k).to_string())
+            ((a - b).abs() <= (1e-9 * (1.0 + a.abs().max(b.abs()))).min(0.5)).then(|| (*x / k).to_string())
         }
         V::S(s) => {
             let t = match cached {

@@ -857,7 +857,7 @@ pub fn matches(v: &Val, k: Kind, f: &str, u: Units) -> bool {
             ("<=", |a, b| a <= b + 1e-9),
             (">", |a, b| a > b),
             ("<", |a, b| a < b),
-            ("=", |a, b| (a - b).abs() < 1e-6 * b.abs().max(1.0)),
+            ("=", |a, b| (a - b).abs() < (1e-6 * b.abs().max(1.0)).min(0.5)),
         ];
         for (op, cmp) in ops {
             if let Some(rest) = f.strip_prefix(op) {

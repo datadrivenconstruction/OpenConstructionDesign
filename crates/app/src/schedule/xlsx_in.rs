@@ -211,7 +211,7 @@ fn bool_text(b: bool, c: &Col) -> String {
 }
 
 fn close(a: f64, b: f64) -> bool {
-    (a - b).abs() <= 1e-9 * a.abs().max(b.abs()).max(1.0)
+    (a - b).abs() <= (1e-9 * a.abs().max(b.abs()).max(1.0)).min(0.5)
 }
 
 /// The book cell already shows the table value (numbers in header units, as exported).

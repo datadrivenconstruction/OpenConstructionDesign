@@ -24,7 +24,8 @@ use super::*;
 const EPS: f64 = 1e-9;
 
 fn same(a: f64, b: f64) -> bool {
-    (a - b).abs() <= EPS * (1.0 + a.abs().max(b.abs()))
+    // two large ids one apart are not the same
+    (a - b).abs() <= (EPS * (1.0 + a.abs().max(b.abs()))).min(0.5)
 }
 
 fn bool_text(b: bool) -> &'static str {

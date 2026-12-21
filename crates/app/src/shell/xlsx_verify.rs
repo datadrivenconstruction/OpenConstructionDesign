@@ -117,7 +117,7 @@ fn read(m: &Model, p: &Probe) -> Result<Option<Value>, String> {
 }
 
 fn num_eq(a: f64, b: f64) -> bool {
-    (a - b).abs() <= 1e-9 * a.abs().max(b.abs()).max(1.0)
+    (a - b).abs() <= (1e-9 * a.abs().max(b.abs()).max(1.0)).min(0.5)
 }
 
 fn holds(want: &Want, got: &Value) -> bool {
