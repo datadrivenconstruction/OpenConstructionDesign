@@ -15,7 +15,9 @@ fn num(v: &Value) -> Option<f64> {
     let x = match v {
         Value::Number(n) => n.as_f64()?,
         Value::String(s) => {
+            // num-lint: numbers in text attributes of a data file, both decimal marks
             let t = s.trim().trim_end_matches(['m', 'M']).trim().replace(',', ".");
+            // num-lint: as above
             t.parse::<f64>().ok()?
         }
         _ => return None,

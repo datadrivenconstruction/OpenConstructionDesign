@@ -65,6 +65,7 @@ pub fn parse(argv: &[std::ffi::OsString]) -> Result<(SiteArgs, bool, bool), Stri
 }
 
 fn num(s: &str, k: &str) -> Result<f64, String> {
+    // num-lint: a command-line argument, never typed into the UI
     s.trim().parse::<f64>().ok().filter(|v| v.is_finite()).ok_or(format!("site: {k} needs a number"))
 }
 

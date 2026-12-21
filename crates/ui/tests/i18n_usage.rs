@@ -96,7 +96,6 @@ const UNUSED_OK: &[(&str, &str)] = &[
     ("status.on", OPEN),
     ("host_shape.issue", OPEN),
     ("topo.info", OPEN),
-    ("topo.unit", OPEN),
     ("edit_panels.imp", OPEN),
     ("edit_panels.we", OPEN),
     ("unit_fmt.q", OPEN),

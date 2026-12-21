@@ -120,6 +120,7 @@
  "ai.tool.help": "ヘルプを確認中",
  "ai.tool.undo_last": "直前の変更を元に戻し中",
  "ai.tool.elem_describe": "要素を説明中",
+ "ai.tool.site_context": "敷地周辺を確認しています",
  "ai.tool.measure_list": "計測を確認中",
  "ai.tool.measure_eval": "計測を評価中",
  "ai.tool.scope_get": "プロジェクト範囲を確認中",

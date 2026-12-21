@@ -128,6 +128,7 @@ pub fn parse_coordinates(q: &str) -> Option<(f64, f64)> {
         .or_else(|| t.split_once(", "))
         .or_else(|| if t.matches(',').count() == 1 { t.split_once(',') } else { None })
         .or_else(|| t.split_once(char::is_whitespace))?;
+    // num-lint: a typed place is read here with both decimal marks and refused when it is no coordinate
     let num = |s: &str| s.trim().replace(',', ".").parse::<f64>().ok().filter(|v| v.is_finite());
     let (lat, lon) = (num(a)?, num(b)?);
     ((-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon)).then_some((lat, lon))
@@ -226,6 +227,7 @@ fn geocode(h: &dyn Fn(&str) -> Result<Vec<u8>, String>, cache: &Cache, q: &str, 
 fn parse_geocode(bytes: &[u8], q: &str) -> Result<(f64, f64, String), String> {
     let v: serde_json::Value = serde_json::from_slice(bytes).map_err(|e| format!("address search: {e}"))?;
     let hit = v.get(0).ok_or("no place found for this address")?;
+    // num-lint: numbers of the search service's JSON answer, not typed text
     let num = |k: &str| hit[k].as_str().and_then(|s| s.parse::<f64>().ok()).ok_or("address search: no position");
     Ok((num("lat")?, num("lon")?, hit["display_name"].as_str().unwrap_or(q).to_string()))
 }

@@ -136,6 +136,7 @@ pub fn host_of(url: &str) -> &str {
 
 /// Seconds of a `Retry-After` header: a number of seconds, or a date (then `fallback`).
 pub fn retry_after_secs(header: Option<&str>, fallback: f64) -> f64 {
+    // num-lint: a Retry-After header of a service
     header.and_then(|h| h.trim().parse::<f64>().ok()).filter(|s| s.is_finite() && *s >= 0.0).unwrap_or(fallback)
 }
 

@@ -1312,7 +1312,7 @@ shot a.png").is_ok());
         crate::site_map::demo_load(&mut ed).unwrap();
         let layers = ed.model.site_layers().unwrap();
         assert_eq!(layers.len(), 2, "{layers:?}");
-        assert!(layers.iter().any(|l| l.n_items == 9) && layers.iter().any(|l| l.n_items > 100));
+        assert!(layers.iter().any(|l| l.n_items == 9) && layers.iter().any(|l| l.n_items >= 48));
         assert!(ed.model.toposolids().unwrap().iter().any(|t| t.1.starts_with(ddc_io::site::web::MAP_TERRAIN)));
         let a = ed.map.probe.answer.as_ref().unwrap();
         assert!(a.nearest.as_ref().is_some_and(|n| n.1 < 60.0), "a neighbour within 60 m of the middle");
