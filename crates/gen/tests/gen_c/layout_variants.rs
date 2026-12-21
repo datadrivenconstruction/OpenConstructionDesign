@@ -269,6 +269,40 @@ fn a_storey_of_another_program_moves_in_and_the_core_and_risers_stack() {
     assert!(plan_iou(&x.project, &a.project) < 1.0 && plan_iou(&x.project, &b.project) < 1.0);
 }
 
+/// Another program round a fixed core gets its air through the vent shafts that stand: no storey
+/// has one more, and every riser of the new layout runs inside one of them.
+#[test]
+fn another_program_is_ventilated_through_the_kept_vent_shafts() {
+    let base = json!({"typology": "office", "floors": 3, "footprint": {"width": 60.0, "depth": 15.0}});
+    let mut other = base.clone();
+    other["storey_rooms"] = json!({"1": [{"kind": "meeting", "area": 40, "count": 3}, {"kind": "office", "area": 16, "count": 6}]});
+    let plain = Strategy { id: "as_briefed".into(), rules: vec![] };
+    let a = build_strategy(&base, &plain).unwrap();
+    let b = build_on_core(&other, &plain, &a).unwrap();
+    let boxes = |p: &GProject, k: usize| -> Vec<[f64; 4]> {
+        let of = |r: &Vec<(f64, f64)>| r.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, q| [b[0].min(q.0), b[1].min(q.1), b[2].max(q.0), b[3].max(q.1)]);
+        p.storeys[k].layout.shafts.iter().filter(|s| s.kind == ddc_gen::ShaftKind::Duct).map(|s| of(&s.ring)).collect()
+    };
+    let kept = boxes(&a.project, 0);
+    assert!(!kept.is_empty(), "the base is ventilated");
+    for k in 0..3 {
+        assert_eq!(boxes(&b.project, k), kept, "floor {k}");
+    }
+    let risers: Vec<_> = b
+        .project
+        .hvac
+        .ducts
+        .iter()
+        .filter(|d| d.storey < 3)
+        .flat_map(|d| d.points.windows(2).map(|w| (w[0], w[1])))
+        .filter(|(p, q)| (p.0 - q.0).hypot(p.1 - q.1) < 1e-6 && (p.2 - q.2).abs() > 1.0)
+        .collect();
+    assert!(!risers.is_empty(), "the new layout is ventilated");
+    for (p, _) in &risers {
+        assert!(kept.iter().any(|r| p.0 > r[0] && p.0 < r[2] && p.1 > r[1] && p.1 < r[3]), "a riser at {p:?} stands outside {kept:?}");
+    }
+}
+
 fn rnd(st: &mut u64) -> u64 {
     *st = st.wrapping_add(0x9E37_79B9_7F4A_7C15);
     let mut z = *st;

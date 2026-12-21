@@ -202,6 +202,46 @@ fn pack(sides: &[Vec<Unit>; 2], free: &[Free], wet: Option<(Mm, bool)>) -> Optio
     Some(out)
 }
 
+/// The least length from `h.w` on that holds the program of every storey, the plate growing at
+/// its far end; `None` when the brief gives the length or a fixed room closes the corridor there.
+fn longer(spec: &ProjectSpec, h: &Held, progs: &[Program], d: Mm) -> Option<Mm> {
+    let (ds, dn) = (h.y0, h.d - h.y1);
+    if spec.width.is_some() || h.storeys.iter().flat_map(|s| &s.rooms).any(|r| r.at.x1 == h.w && r.at.y0 < h.y1 && r.at.y1 > ds) {
+        return None;
+    }
+    let sides = if dn > 0 { 2 } else { 1 };
+    let mut w = h.w;
+    for (k, held) in h.storeys.iter().enumerate() {
+        let units = &progs.get(k).unwrap_or(&progs[0]).units;
+        let packs = |w: Mm| {
+            let fit = |to: Mm| units.iter().map(|u| fit_side(u, d, to.max(d))).collect::<Vec<Unit>>();
+            pack(&[fit(ds), fit(dn)], &free_of(h, held, w), h.wet).is_some()
+        };
+        let need: Mm = units.iter().map(|u| u.len).sum();
+        let most = w + need;
+        while !packs(w) {
+            if w > most {
+                return None;
+            }
+            let left: Mm = free_of(h, held, w).iter().map(|f| f.x1 - f.x0).sum();
+            w += ((need - left) / sides).max(min_unit());
+        }
+    }
+    Some(w)
+}
+
+/// The stretches of both bands of a plate `w` long that the fixed rooms of a storey leave.
+fn free_of(h: &Held, held: &HeldStorey, w: Mm) -> Vec<Free> {
+    let mut out = vec![];
+    for (lo, hi, north) in [(0, h.y0, false), (h.y1, h.d, true)] {
+        if hi > lo {
+            let taken = held.rooms.iter().map(|r| r.at).filter(|b| b.y0 < hi && b.y1 > lo).map(|b| (b.x0, b.x1)).collect();
+            out.extend(gaps(w, taken).into_iter().map(|(x0, x1)| Free { x0, x1, north }));
+        }
+    }
+    out
+}
+
 /// The project of `spec` with the vertical elements `h`.
 pub(super) fn plan(spec: &ProjectSpec, h: &Held) -> Result<GProject, GenError> {
     let n = spec.floors as usize;
@@ -219,9 +259,11 @@ pub(super) fn plan(spec: &ProjectSpec, h: &Held) -> Result<GProject, GenError> {
     let (ds, dn) = (h.y0, h.d - h.y1);
     let d = if dn > 0 { ds.min(dn) } else { ds };
     let progs = programs(spec, d, PlanKind::Core, 0, Mm::MAX)?;
+    // a plate whose length the brief leaves open follows the program, as without a fixed core
+    let w = longer(spec, h, &progs, d).unwrap_or(h.w);
     let core = h.storeys[0].rooms.iter().find(|r| r.kind == RoomKind::Stair && r.at.x0 > 0 && r.at.x1 < h.w);
     let (k0, k1) = core.map_or((0, 0), |r| (r.at.x0, r.at.x1));
-    let f = Frame { w: h.w, d: h.d, ds, c: h.y1 - ds, k0, k1, left: k0, right: h.w - k1, lift_w: 0, strip: None, bay: None, ew: 0, ee: 0 };
+    let f = Frame { w, d: h.d, ds, c: h.y1 - ds, k0, k1, left: k0, right: w - k1, lift_w: 0, strip: None, bay: None, ew: 0, ee: 0 };
     let mut next_apt = 0;
     let mut cuts = vec![];
     let mut floors = vec![];
@@ -234,11 +276,11 @@ pub(super) fn plan(spec: &ProjectSpec, h: &Held) -> Result<GProject, GenError> {
             .collect();
         let within = |lo: Mm, hi: Mm| held.rooms.iter().map(|r| r.at).filter(move |b| b.y0 < hi && b.y1 > lo);
         let kind = RoomKind::Corridor;
-        for (a, b) in gaps(h.w, within(ds, h.y1).map(|b| (b.x0, b.x1)).collect()) {
+        for (a, b) in gaps(w, within(ds, h.y1).map(|b| (b.x0, b.x1)).collect()) {
             cells.push(cell(a, ds, b, h.y1, kind, names::kind_name(kind, spec.lang), PRole::Public));
         }
-        let mut free = vec![];
-        for (lo, hi, north) in [(0, ds, false), (h.y1, h.d, true)] {
+        let free = free_of(h, held, w);
+        for (lo, hi) in [(0, ds), (h.y1, h.d)] {
             if hi <= lo {
                 continue;
             }
@@ -250,7 +292,6 @@ pub(super) fn plan(spec: &ProjectSpec, h: &Held) -> Result<GProject, GenError> {
                     }
                 }
             }
-            free.extend(gaps(h.w, within(lo, hi).map(|b| (b.x0, b.x1)).collect()).into_iter().map(|(x0, x1)| Free { x0, x1, north }));
         }
         let side = |to: Mm| units.iter().map(|u| fit_side(u, d, to.max(d))).collect::<Vec<Unit>>();
         let sides = [side(ds), side(dn)];

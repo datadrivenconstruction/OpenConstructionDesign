@@ -2189,6 +2189,19 @@ fn storey(
     }
     let well = sh.stairs.first().map(|s| &s.1).or_else(|| sh.held.last().and_then(|v| v.holes.first()));
     l.columns = storey_columns(f, spec, &l, well.map(Vec::as_slice));
+    // furniture keeps off the vent shafts that stand already
+    let pad = rule("services.hvac.fixture_keep");
+    let kept: Vec<super::fit_rules::R> = sh
+        .held
+        .get(k)
+        .into_iter()
+        .flat_map(|v| v.shafts.iter().filter(|s| s.kind == crate::ShaftKind::Duct))
+        .map(|s| {
+            s.ring.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, q| {
+                [b[0].min(q.0 - pad), b[1].min(q.1 - pad), b[2].max(q.0 + pad), b[3].max(q.1 + pad)]
+            })
+        })
+        .collect();
     let rooms: Vec<super::furnish::RoomIn<'_>> = cells
         .iter()
         .map(|c| super::furnish::RoomIn {
@@ -2197,7 +2210,7 @@ fn storey(
             owner: c.owner,
             name: &c.name,
             tags: spec.room_tags.of(c.kind, &c.name),
-            keep: vec![],
+            keep: kept.iter().filter(|r| r[0] < m(c.x1) && r[2] > m(c.x0) && r[1] < m(c.y1) && r[3] > m(c.y0)).copied().collect(),
         })
         .collect();
     let (fixtures, fit) = super::furnish::furnish(&l, &rooms, h, (spec.typology, spec.traits.one_household), rules, dwell);
