@@ -449,21 +449,6 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
         var su = surface_uv(pw, nw);
         var sx = surface_uv(qx, nw);
         var sy = surface_uv(qy, nw);
-        var ax_u = surface_axis(nw, 0u);
-        var ax_v = surface_axis(nw, 1u);
-        // a pitched face (roof, ramp) is projected along its slope: courses run level, down the
-        // fall line, and keep their size however steep the face is
-        let az = abs(nw.z);
-        if (!fr.on && !part && az > 0.15 && az < 0.985) {
-            let nn = nw * select(-1.0, 1.0, nw.z > 0.0);
-            let fall = normalize(vec3<f32>(nn.x * nn.z, nn.y * nn.z, -(1.0 - nn.z * nn.z)));
-            let level = normalize(vec3<f32>(-fall.y, fall.x, 0.0));
-            ax_u = level;
-            ax_v = fall;
-            su = vec2<f32>(dot(pw, level), dot(pw, fall));
-            sx = vec2<f32>(dot(qx, level), dot(qx, fall));
-            sy = vec2<f32>(dot(qy, level), dot(qy, fall));
-        }
         if (LOOK_GRAIN && part && !cross_face) {
             let gr = grain_of(face, layer);
             if (gr > 0u) {
@@ -485,29 +470,26 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
         let uv = rot * su * par.x;
         let gx = rot * sx * par.x;
         let gy = rot * sy * par.x;
-        let t0 = textureSampleGrad(tex_arr, tex_smp, uv, k, gx, gy);
-        base = t0.rgb;
+        base = textureSampleGrad(tex_arr, tex_smp, uv, k, gx, gy).rgb;
         if (part) { base = mix(plain, base, 0.4); }
         // drifts of tone over metres: a wide face does not show its tile repeating
         let wp = surface_uv(pw, nw);
-        base = base * mix(1.0, 0.88 + 0.13 * vnoise2(wp * 0.9) + 0.10 * vnoise2(wp * 0.23 + vec2<f32>(4.1, 9.7)) + 0.06 * vnoise2(wp * 0.07 + vec2<f32>(1.3, 5.9)), u.fx.w);
-        // the alpha of a layer is its height: recesses (joints, laps) sit darker and rougher
-        base = base * mix(1.0, mix(0.72, 1.06, smoothstep(0.0, 0.7, t0.a)), u.fx.w * (1.0 - (select(0.0, 0.6, part))));
+        base = base * mix(1.0, 0.93 + 0.08 * vnoise2(wp * 0.9) + 0.06 * vnoise2(wp * 0.23 + vec2<f32>(4.1, 9.7)), u.fx.w);
         let sf = tex_surface(par.w);
-        rough = clamp(sf.x + 0.3 * (0.5 - t0.a) * u.fx.w, 0.0, 1.0);
+        rough = sf.x;
         metal = sf.y;
         // relief from the image: brightness slope one texel across, as a normal tilt along
         // the projection axes; fades with distance like the other detail
         // wind.z > 0.5 (the lite level): one sample per pixel, no relief
         if (u.wind.z < 0.5) {
-            let e = 1.0 / f32(textureDimensions(tex_arr).x);
-            let h0 = t0.a;
-            let hu = textureSampleGrad(tex_arr, tex_smp, uv + vec2<f32>(e, 0.0), k, gx, gy).a;
-            let hv = textureSampleGrad(tex_arr, tex_smp, uv + vec2<f32>(0.0, e), k, gx, gy).a;
+            let e = 1.0 / 256.0;
+            let h0 = luma(textureSampleGrad(tex_arr, tex_smp, uv, k, gx, gy).rgb);
+            let hu = luma(textureSampleGrad(tex_arr, tex_smp, uv + vec2<f32>(e, 0.0), k, gx, gy).rgb);
+            let hv = luma(textureSampleGrad(tex_arr, tex_smp, uv + vec2<f32>(0.0, e), k, gx, gy).rgb);
             let g = transpose(rot) * vec2<f32>(hu - h0, hv - h0);
-            var tilt = g.x * ax_u + g.y * ax_v;
+            var tilt = g.x * surface_axis(nw, 0u) + g.y * surface_axis(nw, 1u);
             if (fr.on) { tilt = from_frame(tilt, fr); }
-            n = normalize(n - tilt * 5.0 * detail);
+            n = normalize(n - tilt * 3.0 * detail);
         }
     }
 

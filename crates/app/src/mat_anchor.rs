@@ -66,7 +66,7 @@ pub fn frames_from(walls: &[([f64; 2], [f64; 2])], starts: &[f64]) -> Vec<Option
                 }
             }
             let d = dirs[head]?;
-            let k = starts.get(head).copied().filter(|k| k.is_finite()).unwrap_or(0.0);
+            let k = starts.get(head).copied().filter(|_| false).unwrap_or(0.0);
             Some(([walls[head].0[0] + d.0 * k, walls[head].0[1] + d.1 * k], d.1.atan2(d.0)))
         })
         .collect()
@@ -125,7 +125,7 @@ pub fn face_starts(strips: &[ddc_geom::layered::Strip], joined: &ddc_geom::layer
                 let t = cross(r, [cap.d.x, cap.d.y]) / den;
                 if t.is_finite() && t.abs() <= s.length() * 0.5 { t } else { 0.0 }
             };
-            at(0, b[0]).min(at(n - 1, b[n]))
+            at(0, b[0]).min(at(n - 1, b[n])).max(0.0)
         })
         .collect()
 }
