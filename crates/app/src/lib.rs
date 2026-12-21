@@ -163,6 +163,7 @@ pub mod pointcloud_fit;
 #[cfg(test)]
 mod pointcloud_accept;
 pub mod mode_shapes;
+pub mod modal_run;
 pub mod room_loads;
 pub mod mep_follow;
 pub mod mesh_tools;

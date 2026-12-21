@@ -92,8 +92,8 @@
      "tools": ["edit_circuit", "panel_schedule", "insert_mep_fitting", "mate_connectors"]},
     {"name": "parts", "on_demand": true, "about": "railings, ramps, room separators, strip footings, rafts",
      "tools": ["add_railing", "add_ramp", "add_room_separator", "place_foundation"]},
-    {"name": "structure", "on_demand": true, "about": "size, brace, found, join, reinforce a frame",
-     "tools": ["size_members", "brace_frame", "size_foundations", "connect_frame", "reinforce_members"]}
+    {"name": "structure", "on_demand": true, "about": "size, brace, found, join, reinforce a frame; its modal analysis",
+     "tools": ["size_members", "brace_frame", "size_foundations", "connect_frame", "reinforce_members", "run_modal_analysis"]}
   ],
   "intents": [
     {"tools": ["write_documents"], "labels": ["country.word.specification", "doctext.rooms", "doctext.technical"]},

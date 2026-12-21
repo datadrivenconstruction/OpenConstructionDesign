@@ -528,6 +528,7 @@ fn handler(name: &str) -> Option<Handler> {
         .chain(super::plant_tools::HANDLERS.iter())
         .chain(super::station_tool::HANDLERS.iter())
         .chain(super::version_tools::HANDLERS.iter())
+        .chain(super::modal_tool::HANDLERS.iter())
         .find(|h| h.0 == name)
         .map(|h| h.1)
 }
@@ -4490,6 +4491,8 @@ mod opening_type_name_tests;
 
 #[cfg(test)]
 mod qto_e2e_tests;
+#[cfg(test)]
+mod modal_tool_tests;
 
 #[cfg(test)]
 mod tool_error_tests {

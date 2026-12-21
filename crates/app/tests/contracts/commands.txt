@@ -423,6 +423,7 @@ str.rebar_delete | P R | - | ? | ? | todo |
 str.rebar_toggle | P R | - | ? | ? | todo |
 str.rebar_host | P | - | 0 | once | run |
 str.analytical_export | P R | - | ? | ? | todo |
+str.modal_run | P | - | 0 | once | run |
 view.range | P R | - | ? | ? | todo |
 view.sheet_set | P R D | - | ? | ? | todo |
 view.sheets_for_levels | P R D | - | ? | ? | todo |
