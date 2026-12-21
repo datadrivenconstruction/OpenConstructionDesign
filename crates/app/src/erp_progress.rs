@@ -326,7 +326,9 @@ fn draw(ui: &mut Ui, a: &EditorApp, s: &State, acts: &mut Vec<Act>) {
                         let v = ui.visuals_mut();
                         v.widgets.inactive.bg_fill = th.sem().border_strong;
                         v.selection.bg_fill = th.sem().accent;
-                        ui.add_sized([ui.available_width(), ui.spacing().interact_size.y], sl)
+                        // a slider draws its rail at `slider_width`, not at the size it is given
+                        ui.spacing_mut().slider_width = (ui.available_width() - ui.spacing().interact_size.y).max(40.0);
+                        ui.add(sl)
                     })
                     .inner;
                 if r.changed() {
