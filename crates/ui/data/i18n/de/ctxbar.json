@@ -5,5 +5,6 @@
  "ctxbar.pin_bottom": "Am unteren Rand festsetzen",
  "ctxbar.slim": "Nur Aktionen",
  "ctxbar.full": "Mit Werten, Kanten und Anschlüssen",
- "ctxbar.hide": "Ausblenden, nur den Griff behalten"
+ "ctxbar.hide": "Ausblenden, nur den Griff behalten",
+ "ctxbar.show_props": "Eigenschaften"
 }

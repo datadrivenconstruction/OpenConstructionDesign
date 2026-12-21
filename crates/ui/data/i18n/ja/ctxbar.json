@@ -5,5 +5,6 @@
  "ctxbar.pin_bottom": "下端に固定",
  "ctxbar.slim": "操作のみ",
  "ctxbar.full": "値・辺・接合を含める",
- "ctxbar.hide": "隠してハンドルのみ残す"
+ "ctxbar.hide": "隠してハンドルのみ残す",
+ "ctxbar.show_props": "プロパティ"
 }

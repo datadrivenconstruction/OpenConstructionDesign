@@ -137,7 +137,7 @@ fn measure_bar(mode: &str, demo: &str, w: f32, h: f32, scale: f32) -> (Rect, Rec
 
 #[test]
 fn the_slim_bar_is_one_small_strip() {
-    for demo in ["wall", "roof", "walls", "mixed", "stair"] {
+    for demo in ["wall", "roof", "walls", "mixed", "stair", "door", "solid"] {
         for (w, h) in [(1366.0, 768.0), (1920.0, 1080.0)] {
             for scale in [1.0, 1.25] {
                 for mode in ["full", "slim"] {
@@ -178,7 +178,7 @@ fn a_pinned_bar_stands_at_its_edge_and_the_choice_is_kept() {
 #[test]
 fn what_opens_by_itself_over_the_canvas() {
     for (w, h) in [(1366.0, 768.0), (1920.0, 1080.0)] {
-        for demo in ["", "wall", "roof", "stair"] {
+        for demo in ["", "wall", "roof", "stair", "door", "solid"] {
             let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
             a.chrome.start.open = false;
             if !demo.is_empty() {

@@ -5,5 +5,6 @@
  "ctxbar.pin_bottom": "Fijar en el borde inferior",
  "ctxbar.slim": "Solo acciones",
  "ctxbar.full": "Con valores, bordes y encuentros",
- "ctxbar.hide": "Ocultar y dejar solo el asa"
+ "ctxbar.hide": "Ocultar y dejar solo el asa",
+ "ctxbar.show_props": "Propiedades"
 }
