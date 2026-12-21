@@ -27,7 +27,7 @@ const PAPERS: [&str; 4] = ["A3", "A2", "A1", "A0"];
 /// A scale finer than this is readable; a coarser one goes on a larger paper while one is left.
 const READABLE: f64 = 100.0;
 /// Room a dimension line needs between the element and the edge of its view, mm of paper.
-const DIM_MM: f64 = 14.0;
+const DIM_MM: f64 = 18.0;
 /// Distance of a dimension line from the element, mm of paper.
 const DIM_AT_MM: f64 = 8.0;
 /// Paper kept free beside a view and above it, and below it for its title, mm.
@@ -136,8 +136,8 @@ pub(super) fn overall_dims(bb: [f64; 4]) -> Vec<ViewPrim> {
         return vec![];
     }
     vec![
-        ViewPrim::Dim { side: Side::South, chain: 1, a: (x0, y0), b: (x1, y0), value: x1 - x0 },
-        ViewPrim::Dim { side: Side::West, chain: 1, a: (x0, y0), b: (x0, y1), value: y1 - y0 },
+        ViewPrim::Dim { side: Side::South, chain: 0, a: (x0, y0), b: (x1, y0), value: x1 - x0 },
+        ViewPrim::Dim { side: Side::West, chain: 0, a: (x0, y0), b: (x0, y1), value: y1 - y0 },
     ]
 }
 

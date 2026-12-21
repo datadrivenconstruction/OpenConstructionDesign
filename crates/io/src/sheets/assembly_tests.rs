@@ -195,7 +195,7 @@ fn every_view_shows_only_the_chosen_elements_and_the_plan_is_dimensioned() {
                 .prims
                 .iter()
                 .filter_map(|p| match p {
-                    ddc_model::ViewPrim::Dim { chain: 1, value, .. } => Some(*value),
+                    ddc_model::ViewPrim::Dim { chain: 0, value, .. } => Some(*value),
                     _ => None,
                 })
                 .collect();
@@ -242,6 +242,32 @@ fn the_plan_of_an_isolated_wall_draws_its_openings() {
         .collect();
     for o in &hosted {
         assert!(drawn.contains(o), "{o:?} of {wall:?} is not drawn: {drawn:?}");
+    }
+}
+
+#[test]
+fn the_overall_dimensions_of_the_plan_are_drawn_on_the_sheet_with_their_figures() {
+    let (mut m, _) = building(1).unwrap();
+    let t = words();
+    let ctx = ctx_for(&t, &none);
+    let wall = ids(&m, "wall")[0].clone();
+    let [x0, y0, _, x1, y1, _] = m.assembly_box(&[wall.clone()]).unwrap().unwrap();
+    let (id, _) = make_assembly_sheet(&mut m, &[wall], &AssemblyOptions::default(), &ctx).unwrap();
+    let c = compose_sheet(&m, id, &ctx).unwrap();
+    let plan = m.viewports(id).unwrap().iter().position(|v| matches!(v.1.view, ddc_model::ViewRef::Plan { .. })).unwrap();
+    let texts: Vec<&str> = c
+        .drawing
+        .marks
+        .iter()
+        .filter(|(vp, _)| *vp == Some(plan))
+        .filter_map(|(_, mk)| match mk {
+            super::Mark::Text { s, .. } => Some(s.as_str()),
+            _ => None,
+        })
+        .collect();
+    for len in [x1 - x0, y1 - y0] {
+        let fig = super::format_length(len, super::LengthUnits::Metric);
+        assert!(texts.contains(&fig.as_str()), "the figure {fig} of the plan is not drawn: {texts:?}");
     }
 }
 

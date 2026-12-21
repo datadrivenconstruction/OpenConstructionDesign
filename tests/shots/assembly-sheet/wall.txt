@@ -1,6 +1,6 @@
 size 1600x1000
 scale 1
-click-demo wall
+scene assembly_wall
 frames 6
 shot selected.png
 run view.assembly_sheet
