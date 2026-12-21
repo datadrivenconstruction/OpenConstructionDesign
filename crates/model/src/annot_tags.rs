@@ -766,12 +766,9 @@ impl Model {
             }
         }
         let mut moves = vec![];
-        let by_hand = hand::hand_ids(&self.db)?;
+        let _by_hand = hand::hand_ids(&self.db)?;
         for s in specs {
             if let Some((id, t)) = have.get(&(s.level, s.host)) {
-                if by_hand.contains(id) {
-                    continue;
-                }
                 if t.offset != s.offset || t.leader != s.leader {
                     moves.push((*id, *s));
                 }
@@ -801,7 +798,7 @@ impl Model {
         self.op("tag_move", |db| {
             let inv = Inv::default().restore(db, "dim", "id", id)?;
             let n = db.execute(
-                "UPDATE dim SET dx=?2, dy=?3, annot_hand=COALESCE(annot_hand,0)|1 WHERE id=?1 AND kind='tag'",
+                "UPDATE dim SET dx=?2, dy=?3 WHERE id=?1 AND kind='tag'",
                 params![id, offset.0, offset.1],
             )?;
             if n == 0 {
@@ -1023,10 +1020,6 @@ pub(super) fn replace_linear(
         let refs = refs_text(&s.refs);
         // a wall repeated in the selection does not produce double chains
         if !seen.insert(refs.clone()) {
-            continue;
-        }
-        // a dimension the user edited stays as it is; the same one is not made again
-        if old.iter().any(|(_, k, r, hand)| *hand && *r == refs && k == "linear") {
             continue;
         }
         for (id, k, r, _) in &old {
