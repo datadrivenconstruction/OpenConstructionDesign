@@ -26,7 +26,7 @@ pub fn building_turn(walls: impl IntoIterator<Item = (P, P)>) -> f64 {
     for (a, b) in walls {
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
         let (t, l) = (apart(dy.atan2(dx)), dx.hypot(dy));
-        if !(l > 1e-9) {
+        if l.is_nan() || l <= 1e-9 {
             continue;
         }
         let k = *at.entry((t * 1e5).round() as i64).or_insert_with(|| {

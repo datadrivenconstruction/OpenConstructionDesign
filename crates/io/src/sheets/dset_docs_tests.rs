@@ -68,7 +68,6 @@ fn sample(s: Sample, stage: Stage) -> (Model, Planned, Vec<i64>) {
     (m, p, ids)
 }
 
-/// Sheet keys without their numbers: `plan`, `structure`, `service:duct`...
 /// Plans of every sample: no tag, dimension figure, room word or axis label on another text of
 /// its view, and no text in an axis bubble.
 #[test]
@@ -153,6 +152,7 @@ fn room_tags_of_every_sample_stand_off_the_axes_and_section_lines() {
     assert!(bad.len() <= 2, "{}", bad.join("\n"));
 }
 
+/// Sheet keys without their numbers: `plan`, `structure`, `service:duct`...
 fn kinds(m: &Model) -> BTreeSet<String> {
     m.drawing_set_sheets()
         .unwrap()

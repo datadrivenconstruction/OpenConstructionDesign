@@ -468,9 +468,9 @@ fn pack_by(feet: &[Foot], reg: &Region, centre: &dyn Fn(&Boxes, &Region) -> (f64
 fn evened(p: Vec<(usize, [f64; 4])>, feet: &[Foot], reg: &Region) -> Vec<(usize, [f64; 4])> {
     let mut rows: Vec<usize> = vec![];
     for (k, (_, b)) in p.iter().enumerate() {
-        match k > 0 && b[3] >= p[k - 1].1[3] - 1e-9 {
-            true => *rows.last_mut().expect("a row is open") += 1,
-            false => rows.push(1),
+        match rows.last_mut().filter(|_| k > 0 && b[3] >= p[k - 1].1[3] - 1e-9) {
+            Some(n) => *n += 1,
+            None => rows.push(1),
         }
     }
     let per = p.len().div_ceil(rows.len().max(1));

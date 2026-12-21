@@ -515,7 +515,7 @@ pub(super) fn footing_sizes(m: &Model, level: i64, prims: &[ViewPrim], dr: &mut 
         if (mid.0 - a.0) * n.0 + (mid.1 - a.1) * n.1 < 0.0 {
             n = (-n.0, -n.1);
         }
-        let (along, high) = half(dr, &s);
+        let (along, high) = half(&*dr, &s);
         let own = (along * u.0.abs() + high * u.1.abs(), along * u.1.abs() + high * u.0.abs());
         let by = w / 2.0 + dr.mm(H * 2.5 / 2.0 + 1.5);
         let ways: Vec<(P, P)> = [by, -by]
@@ -551,7 +551,7 @@ pub(super) fn footing_sizes(m: &Model, level: i64, prims: &[ViewPrim], dr: &mut 
         });
         let r = first.l.min(first.w) / 2.0;
         let pad = ring.flatten().fold([at.0 - r, at.1 - r, at.0 + r, at.1 + r], |m, q| [m[0].min(q.0), m[1].min(q.1), m[2].max(q.0), m[3].max(q.1)]);
-        let own = half(dr, &s);
+        let own = half(&*dr, &s);
         let ways = super::dset_notes::Room::about(pad, own, [1.0, 4.0, 9.0, 15.0].map(|g| dr.mm(g)));
         if let Some((to, end)) = room.one(own, ways) {
             dr.text(to, 0.0, &s);
