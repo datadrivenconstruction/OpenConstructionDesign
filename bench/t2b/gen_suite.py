@@ -180,7 +180,10 @@ def frame(pid, text, nx, ny, bx, by, storeys=1, h=3.5, beams="x", ids=None):
             for i in range(nx):
                 for j in range(ny - 1):
                     bms.append({"level": top, "a": [i * bx, j * by], "b": [i * bx, (j + 1) * by], "z": z})
-    calls = [scene(title="Frame", levels=levels, structure={"columns": cols, "beams": bms})]
+    # axes in both directions: the IFC validator wants a grid with U and V axes
+    grids = [{"name": chr(65 + i), "a": [i * bx, -1], "b": [i * bx, (ny - 1) * by + 1]} for i in range(nx)]
+    grids += [{"name": str(j + 1), "a": [-1, j * by], "b": [(nx - 1) * bx + 1, j * by]} for j in range(ny)]
+    calls = [scene(title="Frame", levels=levels, grids=grids, structure={"columns": cols, "beams": bms})]
     counts = [eq("column", len(cols)), eq("beam", len(bms))]
     geo = {"top_z": {"min": round(storeys * h - 0.1, 2), "max": round(storeys * h + 0.8, 2)}, "levels_min": storeys + 1}
     return prompt(pid, "structure", text, calls, counts, geo, [{"a": ["column"], "b": ["beam"], "max": 0}], ids,
