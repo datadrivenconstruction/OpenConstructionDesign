@@ -9,6 +9,7 @@
 //! Profile as JSON: `{"closed": true, "pts": [[x, y, bulge], …], "holes": [[[x, y, bulge], …]]}`
 //! (bulge = tan(arc angle / 4) for the segment from a point to the next one).
 
+use crate::pm::Pm;
 use super::{expr, Family, Lod};
 use crate::arc::BulgeRing;
 use crate::gsolid::{self, Form, Frame, Path3, Section};
@@ -353,7 +354,7 @@ impl Own {
                     .filter(|h| h.len() > 1e-12)
                     .ok_or("revolve: profile lies on the axis")?;
                 let u = far * (1.0 / far.len());
-                let phi0 = u.y.atan2(u.x);
+                let phi0 = u.y.atan2_p(u.x);
                 // right-handed rotation about the local axis; reversed for a mirrored plane
                 let ccw_world = sa * fr.det().signum() > 0.0;
                 let from = if ccw_world { phi0 + start } else { phi0 - end };

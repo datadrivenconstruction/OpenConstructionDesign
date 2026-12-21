@@ -7,6 +7,7 @@
 //! cannot be placed clear of other text. A skew wall is measured along its lower face (openings
 //! included); an arc wall by its arc length at the outer face and its radius.
 
+use ddc_geom::pm::Pm;
 use crate::views::{Side, ViewPrim, WallRow};
 use crate::{Error, Model};
 
@@ -37,7 +38,7 @@ pub(crate) fn opening_chains(
             continue;
         }
         let (dx, dy) = (w.b.0 - w.a.0, w.b.1 - w.a.1);
-        let len = dx.hypot(dy);
+        let len = dx.hypot_p(dy);
         if len < 1e-9 {
             continue;
         }
@@ -121,7 +122,7 @@ pub(crate) fn oblique_chains(walls: &[WallRow], ops: &[(usize, f64, f64)]) -> Ve
             let (p0, p1, pm) = (w.at(0.0, outer), w.at(len, outer), w.at(len / 2.0, outer));
             let r = ax.radius_at(outer);
             let dir = (pm.0 - ax.center.x, pm.1 - ax.center.y);
-            let dl = dir.0.hypot(dir.1).max(1e-12);
+            let dl = dir.0.hypot_p(dir.1).max(1e-12);
             let n = (dir.0 / dl, dir.1 / dl);
             out.push(ViewPrim::Dim {
                 side: side_of(n),
@@ -140,7 +141,7 @@ pub(crate) fn oblique_chains(walls: &[WallRow], ops: &[(usize, f64, f64)]) -> Ve
             continue;
         }
         let (dx, dy) = (w.b.0 - w.a.0, w.b.1 - w.a.1);
-        let len = dx.hypot(dy);
+        let len = dx.hypot_p(dy);
         if len < 1e-9 || dx.abs() < 1e-9 * len || dy.abs() < 1e-9 * len {
             continue; // axis-aligned: `opening_chains` and the overall chains
         }
@@ -315,7 +316,7 @@ mod tests {
     fn arc_wall_gives_arc_length_and_radius() {
         use ddc_geom::{arc::ArcAxis, v2, Tol};
         // quarter circle of radius 2 about the origin
-        let ax = ArcAxis::new(v2(2.0, 0.0), v2(0.0, 2.0), (std::f64::consts::PI / 8.0).tan(), Tol::default()).unwrap();
+        let ax = ArcAxis::new(v2(2.0, 0.0), v2(0.0, 2.0), (std::f64::consts::PI / 8.0).tan_p(), Tol::default()).unwrap();
         let d = oblique_chains(&[row((2.0, 0.0), (0.0, 2.0), Some(ax))], &[]);
         assert_eq!(d.len(), 2);
         let vals = values(&d);

@@ -1,3 +1,4 @@
+use crate::pm::Pm;
 use super::from_mesh::{family_text, ImportSpec, Insertion, MeshPart};
 use super::gen::*;
 use super::meshbody::MeshBody;
@@ -232,7 +233,7 @@ fn large_mesh_gets_a_simplified_medium_level() {
                 std::f64::consts::TAU * i as f64 / nu as f64,
                 std::f64::consts::PI * j as f64 / nv as f64,
             );
-            pos.push(v3(v.sin() * u.cos(), v.sin() * u.sin(), -v.cos()));
+            pos.push(v3(v.sin_p() * u.cos_p(), v.sin_p() * u.sin_p(), -v.cos_p()));
         }
     }
     let mut tris = vec![];

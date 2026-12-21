@@ -8,6 +8,7 @@
 //! Elements are kept as (table, id) plus the external guid when the model has one (`ext_ref`);
 //! a guid that matched no element stays as a row with an empty table, so a re-export loses nothing.
 
+use ddc_geom::pm::Pm;
 use web_time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::{params, Connection, OptionalExtension};
@@ -171,8 +172,8 @@ fn unit(a: [f64; 3]) -> Option<[f64; 3]> {
 
 impl Viewpoint {
     pub fn from_orbit(o: &Orbit) -> Viewpoint {
-        let (sp, cp) = o.pitch.sin_cos();
-        let (sy, cy) = o.yaw.sin_cos();
+        let (sp, cp) = o.pitch.sin_cos_p();
+        let (sy, cy) = o.yaw.sin_cos_p();
         let back = [cp * cy, cp * sy, sp];
         let dir = [-back[0], -back[1], -back[2]];
         let right = [-sy, cy, 0.0];
@@ -184,7 +185,7 @@ impl Viewpoint {
             up: cross(right, dir),
             ortho: o.ortho,
             fov: o.fov_y.to_degrees(),
-            scale: if o.ortho { 2.0 * d * (o.fov_y * 0.5).tan() } else { 0.0 },
+            scale: if o.ortho { 2.0 * d * (o.fov_y * 0.5).tan_p() } else { 0.0 },
             clip: vec![],
             aspect: 0.0,
             orbit: Some(*o),
@@ -244,17 +245,17 @@ impl Viewpoint {
         let dir = unit(self.dir)?;
         let up = unit(self.up)?;
         let back = [-dir[0], -dir[1], -dir[2]];
-        let pitch = back[2].clamp(-1.0, 1.0).asin();
-        let yaw = if pitch.cos().abs() > 1e-6 {
-            back[1].atan2(back[0])
+        let pitch = back[2].clamp(-1.0, 1.0).asin_p();
+        let yaw = if pitch.cos_p().abs() > 1e-6 {
+            back[1].atan2_p(back[0])
         } else if back[2] > 0.0 {
-            (-up[1]).atan2(-up[0])
+            (-up[1]).atan2_p(-up[0])
         } else {
-            up[1].atan2(up[0])
+            up[1].atan2_p(up[0])
         };
         let fov_y = self.fov.to_radians();
         let distance = if self.ortho && self.scale > 0.0 {
-            self.scale * 0.5 / (fov_y * 0.5).tan()
+            self.scale * 0.5 / (fov_y * 0.5).tan_p()
         } else {
             hint.max(0.1)
         };
@@ -1094,7 +1095,7 @@ impl Model {
             target: [(lo[0] + hi[0]) * 0.5, (lo[1] + hi[1]) * 0.5, (lo[2] + hi[2]) * 0.5],
             yaw: -0.75 * std::f64::consts::PI,
             pitch: 0.6,
-            distance: half / (fov_y * 0.5).sin(),
+            distance: half / (fov_y * 0.5).sin_p(),
             fov_y,
             ortho: false,
         };

@@ -7,6 +7,7 @@
 //! planar cuts), lateral surface = Σ|edge|·length at the edge midpoint (exact for
 //! polygons; circle/pipe is P·Lc, exact by symmetry), arcs use Pappus' theorem.
 
+use crate::pm::Pm;
 use std::f64::consts::PI;
 
 use crate::math::{v2, v3, V2, V3};
@@ -73,7 +74,7 @@ fn circle(r: f64, n: usize) -> Vec<V2> {
     (0..n)
         .map(|i| {
             let a = 2.0 * PI * i as f64 / n as f64;
-            v2(r * a.cos(), r * a.sin())
+            v2(r * a.cos_p(), r * a.sin_p())
         })
         .collect()
 }
@@ -556,7 +557,7 @@ fn frame(u: V3, rotation: f64) -> (V3, V3) {
         h.normalized()
     };
     let ez = u.cross(ey);
-    let (c, s) = (rotation.cos(), rotation.sin());
+    let (c, s) = (rotation.cos_p(), rotation.sin_p());
     (ey * c + ez * s, ez * c - ey * s)
 }
 
@@ -602,15 +603,15 @@ impl Member {
             return None;
         };
         let (pa, pb) = (v2(a.x, a.y), v2(b.x, b.y));
-        let theta = 4.0 * bulge.atan();
+        let theta = 4.0 * bulge.atan_p();
         let c = (pb - pa).len();
-        let r = c / (2.0 * (theta / 2.0).sin()).abs();
+        let r = c / (2.0 * (theta / 2.0).sin_p()).abs();
         let mid = (pa + pb) * 0.5;
         let d = (pb - pa) * (1.0 / c);
         let nrm = v2(-d.y, d.x);
-        let h = r * (theta / 2.0).cos().abs() * if theta.abs() > PI { -1.0 } else { 1.0 };
+        let h = r * (theta / 2.0).cos_p().abs() * if theta.abs() > PI { -1.0 } else { 1.0 };
         let center = mid + nrm * (h * theta.signum());
-        let a0 = (pa.y - center.y).atan2(pa.x - center.x);
+        let a0 = (pa.y - center.y).atan2_p(pa.x - center.x);
         Some((center, r, a0, theta, a.z))
     }
 
@@ -685,7 +686,7 @@ impl Member {
             return (0..=n)
                 .map(|k| {
                     let ang = a0 + theta * k as f64 / n as f64;
-                    let rad = v2(ang.cos(), ang.sin());
+                    let rad = v2(ang.cos_p(), ang.sin_p());
                     let o3 = v3(center.x + r * rad.x, center.y + r * rad.y, z);
                     let tangent = v3(-rad.y, rad.x, 0.0) * theta.signum();
                     let (ey, ez) = frame(tangent, self.rotation);

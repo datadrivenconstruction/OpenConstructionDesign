@@ -4,6 +4,7 @@
 //! stiffeners at the beam flanges), and splices of beams or columns, by cover plates (I
 //! sections) or by a pair of bolted end plates (any section).
 
+use crate::pm::Pm;
 use super::bar::{across, hit_plane, meet, Bar, Kind};
 use super::catalog::{fmt_mm, BoltSize};
 use super::kit::{centred, footprint, holes_at, rect2, Kit};
@@ -535,7 +536,7 @@ fn end_plates(k: &mut Kit, a: &Bar, b: &Bar, n: V3) -> Result<(), ConnError> {
         let c = v2((x0 + x1) / 2.0, (y0 + y1) / 2.0);
         let r = pts.iter().map(|q| (*q - c).len()).fold(0.0, f64::max);
         // circumscribed 24-gon so the edge distance holds on the flats too
-        let r = k.cat.size_up(r + e) / (std::f64::consts::PI / 24.0).cos();
+        let r = k.cat.size_up(r + e) / (std::f64::consts::PI / 24.0).cos_p();
         super::part::ngon(c, r, 24, 0.0)
     } else {
         rect2(px0, py0, px1, py1)

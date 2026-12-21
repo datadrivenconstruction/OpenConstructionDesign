@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use super::*;
 use crate::pdf::{export_pdf, Item, Sheet, SheetLayer};
 use std::f64::consts::PI;
@@ -181,7 +182,7 @@ fn roundtrip_own_export() {
     near(a.1[0], 30.0 * WRITER_K, tol);
     near(a.1[1], 60.0 * WRITER_K, tol);
     // Export writes cos/sin with 3 decimals: the height carries a factor |(0.866, 0.5)|.
-    near(a.2, 3.5 * WRITER_K * 0.866f64.hypot(0.5), tol);
+    near(a.2, 3.5 * WRITER_K * 0.866f64.hypot_p(0.5), tol);
     // Export writes cos/sin with 3 decimals.
     near(a.3, 30f64.to_radians(), 1e-3);
     let plan_text = format!("A-101 ({})", crate::ru_fixtures::ru("plan_word"));

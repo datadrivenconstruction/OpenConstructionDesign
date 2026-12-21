@@ -4,6 +4,7 @@
 //! it is commented out; the rest of the family still builds. Every change is a [`Note`] with the
 //! line, the reason and the fix. Nothing is applied here: the caller offers the new text.
 
+use crate::pm::Pm;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
@@ -645,7 +646,7 @@ fn untangled(p: &[V2]) -> Option<Vec<V2>> {
     if p.len() == 4 {
         let m = v2(p.iter().map(|q| q.x).sum::<f64>() / 4.0, p.iter().map(|q| q.y).sum::<f64>() / 4.0);
         let mut o = p.to_vec();
-        o.sort_by(|a, b| (a.y - m.y).atan2(a.x - m.x).total_cmp(&(b.y - m.y).atan2(b.x - m.x)));
+        o.sort_by(|a, b| (a.y - m.y).atan2_p(a.x - m.x).total_cmp(&(b.y - m.y).atan2_p(b.x - m.x)));
         return Some(o);
     }
     (0..p.len().min(200))

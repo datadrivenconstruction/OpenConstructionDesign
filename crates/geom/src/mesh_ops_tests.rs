@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use super::*;
 use crate::math::{v2, v3, Tol, V2};
 use crate::mesh::Mesh;
@@ -353,7 +354,7 @@ fn triangulate_region_large_ring() {
         .map(|i| {
             let a = std::f64::consts::TAU * i as f64 / n as f64;
             let r = if i % 2 == 0 { 10.0 } else { 9.5 };
-            v2(r * a.cos(), r * a.sin())
+            v2(r * a.cos_p(), r * a.sin_p())
         })
         .collect();
     let t = triangulate_region(&ring, &[]).expect("triangulated");

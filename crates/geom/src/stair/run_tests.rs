@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use super::*;
 
 fn def(pts: Vec<V2>, bulges: Vec<f64>) -> RunDef {
@@ -20,7 +21,7 @@ fn def(pts: Vec<V2>, bulges: Vec<f64>) -> RunDef {
 /// Circle of radius `r` about the origin from angle 0 to `th` in `k` equal arcs.
 fn circle(r: f64, th: f64, k: usize) -> (Vec<V2>, Vec<f64>) {
     let pts = (0..=k).map(|i| dir(th * i as f64 / k as f64) * r).collect();
-    (pts, vec![(th / k as f64 / 4.0).tan(); k])
+    (pts, vec![(th / k as f64 / 4.0).tan_p(); k])
 }
 
 fn check_bodies(s: &RunStair, q: &RunQty, rel: f64) {

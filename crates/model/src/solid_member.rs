@@ -5,6 +5,7 @@
 //! member type (one undo), and moving the ends of any member to given points, such as the work
 //! points of a truss. Points are world coordinates in metres (z includes the level elevation).
 
+use ddc_geom::pm::Pm;
 use std::f64::consts::FRAC_PI_2;
 
 use ddc_geom::gsolid::{Form, Frame, Section};
@@ -364,7 +365,7 @@ fn fit(
     let hole_p = profile.holes.first().map(|h| h.tessellate(SAG));
     let centre = bbox_centre(&outer_p);
     let local = |pts: &[V2], k: usize| -> Vec<V2> {
-        let (c, s) = ((k as f64 * FRAC_PI_2).cos(), (k as f64 * FRAC_PI_2).sin());
+        let (c, s) = ((k as f64 * FRAC_PI_2).cos_p(), (k as f64 * FRAC_PI_2).sin_p());
         pts.iter()
             .map(|p| {
                 let (y, z) = (p.x - centre.x, mirror * (p.y - centre.y));
@@ -546,7 +547,7 @@ impl Model {
         let types = self.member_types()?;
         let fit = fit(profile, mirror, &types, &material).map_err(bad)?;
         let (ey0, ez0) = basis(u);
-        let rotation = f.x.dot(ez0).atan2(f.x.dot(ey0)) + fit.turn;
+        let rotation = f.x.dot(ez0).atan2_p(f.x.dot(ey0)) + fit.turn;
         let (mut a, mut b) = (at(f, 0.0, fit.centre, t0), at(f, 0.0, fit.centre, t1));
         if down {
             std::mem::swap(&mut a, &mut b);
@@ -609,7 +610,7 @@ impl Model {
                         base_offset: a.z,
                         top_offset: b.z,
                         rotation,
-                        top_at: ((b.x - a.x).hypot(b.y - a.y) > 1e-9).then_some((b.x, b.y)),
+                        top_at: ((b.x - a.x).hypot_p(b.y - a.y) > 1e-9).then_some((b.x, b.y)),
                     })?,
                 };
                 let t = kind.table();
@@ -723,7 +724,7 @@ impl Model {
                 s.at = (a.x, a.y);
                 s.base_offset = a.z - e0;
                 s.top_offset = b.z - e1;
-                s.top_at = ((b.x - a.x).hypot(b.y - a.y) > 1e-9).then_some((b.x, b.y));
+                s.top_at = ((b.x - a.x).hypot_p(b.y - a.y) > 1e-9).then_some((b.x, b.y));
                 self.update_column(id, &s)?;
             }
             _ => unreachable!("member_axis refuses other tables"),

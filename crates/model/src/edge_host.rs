@@ -11,6 +11,7 @@
 //! path was derived, to find the same edge in a redrawn outline. A railing on a stair keeps its
 //! older columns `railing.stair/side`, which need no derived path.
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use ddc_geom::{v2, v3, V3};
@@ -91,7 +92,7 @@ fn plan(pts: &[V3]) -> Vec<P2> {
 }
 
 fn dist(a: P2, b: P2) -> f64 {
-    (a.0 - b.0).hypot(a.1 - b.1)
+    (a.0 - b.0).hypot_p(a.1 - b.1)
 }
 
 thread_local! {
@@ -245,7 +246,7 @@ fn path(l: &Line, span: Option<[Anchor; 2]>) -> Option<Vec<V3>> {
         v.push(v[0]);
     }
     if span.is_some() {
-        v.dedup_by(|x, y| (x.x - y.x).hypot(x.y - y.y) < 1e-6);
+        v.dedup_by(|x, y| (x.x - y.x).hypot_p(x.y - y.y) < 1e-6);
     }
     let long = v.windows(2).any(|w| (w[1] - w[0]).len() > 1e-6);
     (v.len() >= 2 && long).then_some(v)

@@ -7,6 +7,7 @@
 //! are exact: closed forms for lines, arcs and helices, Gauss-Legendre on |C'(t)| for splines.
 //! Tight curvature and coils that touch each other are refused with the station named.
 
+use crate::pm::Pm;
 use std::f64::consts::{PI, TAU};
 
 use crate::math::{v3, V2, V3};
@@ -216,7 +217,7 @@ fn step_for(r: f64, sag: f64) -> f64 {
     if r <= sag {
         return PI / 8.0;
     }
-    (2.0 * (1.0 - sag / r).acos()).clamp(1e-5, PI / 8.0)
+    (2.0 * (1.0 - sag / r).acos_p()).clamp(1e-5, PI / 8.0)
 }
 
 fn seg_dist_pt(p: V3, a: V3, b: V3) -> f64 {
@@ -231,7 +232,7 @@ fn seg_dist_pt(p: V3, a: V3, b: V3) -> f64 {
 }
 
 fn angle_between(a: V3, b: V3) -> f64 {
-    a.cross(b).len().atan2(a.dot(b))
+    a.cross(b).len().atan2_p(a.dot(b))
 }
 
 impl Geo {
@@ -248,7 +249,7 @@ impl Geo {
                 theta,
                 rise,
             } => {
-                let (s, co) = (theta * t).sin_cos();
+                let (s, co) = (theta * t).sin_cos_p();
                 let radial = *x * co + *y * s;
                 let tang = *y * co - *x * s;
                 [
@@ -277,7 +278,7 @@ impl Geo {
     pub fn len_between(&self, t0: f64, t1: f64) -> f64 {
         match self {
             Geo::Line { d, .. } => d.len() * (t1 - t0),
-            Geo::Circ { r, theta, rise, .. } => (r * theta).hypot(*rise) * (t1 - t0),
+            Geo::Circ { r, theta, rise, .. } => (r * theta).hypot_p(*rise) * (t1 - t0),
             Geo::Nurbs { cu, u0, du } => {
                 // knot spans are smooth pieces: integrate each on its own
                 let mut cuts = vec![t0];
@@ -384,7 +385,7 @@ fn seg_geo(a: V3, s: &Seg) -> Result<Geo, String> {
             let ax = n * (1.0 / nl);
             let y = ax.cross(x);
             let e = *to - c;
-            let mut theta = e.dot(y).atan2(e.dot(x));
+            let mut theta = e.dot(y).atan2_p(e.dot(x));
             if theta <= 1e-12 {
                 theta += TAU;
             }
@@ -488,10 +489,10 @@ impl Smooth {
                 segs.push(Seg::Line { to: b });
                 continue;
             }
-            let th = 4.0 * bu.atan();
+            let th = 4.0 * bu.atan_p();
             // centre: on the chord bisector at distance h, to the left for a CCW arc
-            let r = ch / (2.0 * (th / 2.0).sin().abs());
-            let h = r * (th / 2.0).cos();
+            let r = ch / (2.0 * (th / 2.0).sin_p().abs());
+            let h = r * (th / 2.0).cos_p();
             let (dx, dy) = ((b.x - a.x) / ch, (b.y - a.y) / ch);
             let s = th.signum();
             let cx = (a.x + b.x) / 2.0 - dy * h * s;
@@ -728,7 +729,7 @@ fn is_kink(r: &Raw) -> bool {
 
 /// Signed angle from `a` to `b` about unit `t`.
 fn signed_angle(a: V3, b: V3, t: V3) -> f64 {
-    a.cross(b).dot(t).atan2(a.dot(b))
+    a.cross(b).dot(t).atan2_p(a.dot(b))
 }
 
 /// Section stations with frames, sampled within `chord` (m) and `angle` (rad).
@@ -848,7 +849,7 @@ pub fn stations(sm: &Smooth, chord: f64, angle: f64) -> Result<Stations, SweepEr
             let t = if i == 0 { r.tout } else { r.tin };
             let v = t.cross(u);
             let phi = sm.roll + sm.twist.at(tau) - drift * tau;
-            let (sn, cs) = phi.sin_cos();
+            let (sn, cs) = phi.sin_cos_p();
             let kink = is_kink(r);
             Station {
                 p: r.p,
@@ -1165,7 +1166,7 @@ pub fn grip_apply(sm: &Smooth, key: GripKey, to: V3) -> Option<Smooth> {
             if w.len() < 1e-9 {
                 return None;
             }
-            let mut phi = w.dot(*y).atan2(w.dot(*x));
+            let mut phi = w.dot(*y).atan2_p(w.dot(*x));
             if angle.is_sign_negative() {
                 phi = -phi;
             }

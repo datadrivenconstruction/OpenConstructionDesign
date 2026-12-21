@@ -10,6 +10,7 @@
 //! mirrored and tilted instances, voids and masses that host elements are refused with the reason:
 //! a nest has a position and a plan rotation only, and a body in a family cuts and hosts nothing.
 
+use ddc_geom::pm::Pm;
 use std::collections::BTreeMap;
 
 use ddc_geom::component::meshbody::MeshBody;
@@ -245,7 +246,7 @@ impl Model {
             ));
         }
         let base = elevation(self, frame.level)? + frame.at.2;
-        let (s, c) = (-frame.rotation).sin_cos();
+        let (s, c) = (-frame.rotation).sin_cos_p();
         let to_frame = |p: V3| {
             let (dx, dy) = (p.x - frame.at.0, p.y - frame.at.1);
             v3(dx * c - dy * s, dx * s + dy * c, p.z - base)

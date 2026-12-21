@@ -5,6 +5,7 @@
 //! `S355;bent=cold`, `S355;ecc`, `S355;plate`, `S355;bolt=M20;hole=22` (mm). Tags after the
 //! first `;` never change the material.
 
+use ddc_geom::pm::Pm;
 use ddc_geom::arc::BulgeRing;
 use ddc_geom::gsolid::{Form, Frame, Path3, Section};
 use ddc_geom::{v3, V2, V3};
@@ -125,23 +126,23 @@ fn seg_points(p: V3, q: V3, b: f64) -> (Vec<V3>, Option<f64>) {
         return (vec![p, q], None);
     }
     let r = c * (1.0 + b * b) / (4.0 * b.abs());
-    let theta = 4.0 * b.atan();
-    let step = 2.0 * (1.0 - (SAG / r).min(0.5)).acos();
+    let theta = 4.0 * b.atan_p();
+    let step = 2.0 * (1.0 - (SAG / r).min(0.5)).acos_p();
     let n = ((theta.abs() / step).ceil() as usize).clamp(2, MAX_ARC_PTS);
-    let phi = (q.y - p.y).atan2(q.x - p.x);
+    let phi = (q.y - p.y).atan2_p(q.x - p.x);
     let a0 = phi - theta / 2.0;
     // the centre lies left of the travel for a counter-clockwise arc, right for a clockwise one
     let side = if b > 0.0 { 1.0 } else { -1.0 };
     let centre = V2 {
-        x: p.x + side * r * (-(a0.sin())),
-        y: p.y + side * r * a0.cos(),
+        x: p.x + side * r * (-(a0.sin_p())),
+        y: p.y + side * r * a0.cos_p(),
     };
-    let start = (p.y - centre.y).atan2(p.x - centre.x);
+    let start = (p.y - centre.y).atan2_p(p.x - centre.x);
     let pts = (0..=n)
         .map(|i| {
             let t = i as f64 / n as f64;
             let a = start + theta * t;
-            v3(centre.x + r * a.cos(), centre.y + r * a.sin(), p.z + (q.z - p.z) * t)
+            v3(centre.x + r * a.cos_p(), centre.y + r * a.sin_p(), p.z + (q.z - p.z) * t)
         })
         .collect();
     (pts, Some(r))
@@ -156,12 +157,12 @@ fn seg_tangents(p: V3, q: V3, b: f64) -> (V3, V3) {
         let u = d * (1.0 / d.len().max(1e-300));
         return (u, u);
     }
-    let theta = 4.0 * b.atan();
+    let theta = 4.0 * b.atan_p();
     let r = c * (1.0 + b * b) / (4.0 * b.abs());
-    let phi = (q.y - p.y).atan2(q.x - p.x);
+    let phi = (q.y - p.y).atan2_p(q.x - p.x);
     let slope = dz / (r * theta.abs());
     let at = |a: f64| {
-        let u = v3(a.cos(), a.sin(), slope);
+        let u = v3(a.cos_p(), a.sin_p(), slope);
         u * (1.0 / u.len())
     };
     (at(phi - theta / 2.0), at(phi + theta / 2.0))
@@ -181,7 +182,7 @@ fn path_axis(path: &Path3) -> (Vec<V3>, Option<f64>) {
         }
         let (t0, t1) = seg_tangents(w[0], w[1], b);
         if let Some(e) = prev_end {
-            if e.dot(t0).clamp(-1.0, 1.0).acos() > KINK {
+            if e.dot(t0).clamp(-1.0, 1.0).acos_p() > KINK {
                 take(0.0);
             }
         }
@@ -197,7 +198,7 @@ fn path_axis(path: &Path3) -> (Vec<V3>, Option<f64>) {
 
 fn rodrigues(p: V3, o: V3, k: V3, a: f64) -> V3 {
     let v = p - o;
-    o + v * a.cos() + k.cross(v) * a.sin() + k * (k.dot(v) * (1.0 - a.cos()))
+    o + v * a.cos_p() + k.cross(v) * a.sin_p() + k * (k.dot(v) * (1.0 - a.cos_p()))
 }
 
 /// Axis of a revolved section: the centroid turned about the revolve axis.
@@ -215,7 +216,7 @@ fn revolve_axis(si: &SectionInfo, o: V2, d: V2, a0: f64, a1: f64) -> Option<(Vec
     }
     let sweep = a1 - a0;
     let closed = sweep >= 2.0 * std::f64::consts::PI - 1e-6;
-    let step = 2.0 * (1.0 - (SAG / r).min(0.5)).acos();
+    let step = 2.0 * (1.0 - (SAG / r).min(0.5)).acos_p();
     let n = ((sweep.abs() / step).ceil() as usize).clamp(8, MAX_ARC_PTS);
     let pts = (0..=n).map(|i| rodrigues(c, o3, k, a0 + sweep * i as f64 / n as f64)).collect();
     Some((pts, r, closed))

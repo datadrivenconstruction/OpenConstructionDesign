@@ -4,6 +4,7 @@
 //! paths, each with its outline and placement, so an exporter can write swept solids instead of
 //! triangles. Anything else (cuts, lofts, rounded or shelled bodies, meshes) has no exact form.
 
+use crate::pm::Pm;
 use super::{num, prof, Lod, Tf};
 use super::super::{Axis, Family, Profile, Resolved, Shape, MODEL};
 use crate::math::{v3, V2, V3};
@@ -82,7 +83,7 @@ fn smooth_path(path: &[super::outline::Item<3>], bend: Option<&super::Expr>, r: 
         return None;
     }
     let dirs: Vec<V3> = pts.windows(2).map(|w| (w[1] - w[0]).normalized()).collect();
-    let smooth = dirs.windows(2).all(|d| d[0].dot(d[1]).clamp(-1.0, 1.0).acos() <= MAX_JOINT);
+    let smooth = dirs.windows(2).all(|d| d[0].dot(d[1]).clamp(-1.0, 1.0).acos_p() <= MAX_JOINT);
     smooth.then_some(pts)
 }
 

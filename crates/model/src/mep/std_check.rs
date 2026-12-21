@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Findings between runs of different systems, and between a run and a wall.
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use ddc_geom::cancel;
@@ -28,7 +29,7 @@ struct Wall {
 }
 
 fn level(a: V3, b: V3) -> bool {
-    (b.x - a.x).hypot(b.y - a.y) > 10.0 * (b.z - a.z).abs()
+    (b.x - a.x).hypot_p(b.y - a.y) > 10.0 * (b.z - a.z).abs()
 }
 
 /// Distance of the axes of two parallel legs that run side by side.
@@ -111,7 +112,7 @@ fn reach(a: V3, b: V3, half: f64) -> f64 {
     let d = b - a;
     let mut c = [d.x.abs(), d.y.abs(), d.z.abs()];
     c.sort_by(f64::total_cmp);
-    half + SIDE_GAP + c[0].hypot(c[1]).min(0.1 * d.len())
+    half + SIDE_GAP + c[0].hypot_p(c[1]).min(0.1 * d.len())
 }
 
 fn run_cells(s: &RunSpec) -> Option<Cells> {

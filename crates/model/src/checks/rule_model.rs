@@ -3,6 +3,7 @@
 //! Rules built on existing model checks: integrity, wall warnings, clashes,
 //! element levels.
 
+use ddc_geom::pm::Pm;
 use super::util::{key, measured, Sink, Within};
 use super::{CheckRule, CheckScope, Finding, Fix, Measure, Severity};
 use crate::{ClashItem, ClashParams, ClashSide, ClashStatus, ElKey, Error, Model};
@@ -200,7 +201,7 @@ fn stair_hits(m: &Model, w: &Within) -> Result<Vec<(i64, i64, [f64; 3], f64)>, E
                     return None;
                 }
                 let d = mid - v2(p.x, p.y);
-                let len = d.x.hypot(d.y);
+                let len = d.x.hypot_p(d.y);
                 let q = if len > STAIR_INSET { v2(p.x, p.y) + d * (STAIR_INSET / len) } else { mid };
                 let cut = cuts.iter().any(|c| point_in_ring(q, c) >= 0);
                 (poly::contains(rings, q) && !rings.iter().skip(1).any(|h| point_in_ring(q, h) >= 0) && !cut)

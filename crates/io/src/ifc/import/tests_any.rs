@@ -3,6 +3,7 @@
 //! Hand-written fixtures: every product with geometry imports (natively or as a mesh), its
 //! data lands in `prop`, re-import updates by GlobalId.
 
+use ddc_geom::pm::Pm;
 use super::*;
 use std::fmt::Write as _;
 
@@ -917,7 +918,7 @@ fn clipped_wall() -> B {
     let pr = b.rect([2.5, 0.0], 5.0, 0.2);
     let pos = b.axis3([0.0; 3], None, None);
     let x = b.extrude(pr, pos, 4.0);
-    let n = 1.0f64.hypot(0.2);
+    let n = 1.0f64.hypot_p(0.2);
     let pa = b.axis3([0.0, 0.0, 3.0], Some([-0.2 / n, 0.0, 1.0 / n]), None);
     let plane = b.add(&format!("IFCPLANE(#{pa})"));
     let hs = b.add(&format!("IFCHALFSPACESOLID(#{plane},.F.)"));
@@ -1940,7 +1941,7 @@ fn circular_slab_opening_becomes_polygonal_hole() {
     assert!(h.len() >= 8, "{h:?}");
     assert!(
         h.iter()
-            .all(|q| ((q.0 - 5.0).hypot(q.1 - 3.0) - 0.5).abs() < 1e-3),
+            .all(|q| ((q.0 - 5.0).hypot_p(q.1 - 3.0) - 0.5).abs() < 1e-3),
         "{h:?}"
     );
     let mut m = Model::open(":memory:").unwrap();
@@ -2927,7 +2928,7 @@ fn tessellated_wall_slab_and_roof_import_as_native_elements() {
     let s = tri_box(&mut b, up(rect(0.0, 0.0, 6.0, 4.0), &|_| -0.2, 0.2));
     b.body("IFCSLAB", "floor", [0.0; 3], &[s], ",$,.FLOOR.");
     // a roof slab rising 30 degrees towards x = 6
-    let k = 30f64.to_radians().tan();
+    let k = 30f64.to_radians().tan_p();
     let rf = tri_box(&mut b, up(rect(0.0, 0.0, 6.0, 4.0), &|x| 2.8 + k * x, 0.2));
     b.body("IFCSLAB", "roof left", [0.0; 3], &[rf], ",$,.ROOF.");
     let src = b.finish("IFC4");
@@ -2935,10 +2936,10 @@ fn tessellated_wall_slab_and_roof_import_as_native_elements() {
     assert!(p.meshes.is_empty(), "{:?}", p.report.as_mesh);
     assert_eq!((p.walls.len(), p.slabs.len(), p.roofs.len()), (2, 1, 1), "{:?}", p.report);
     let gw = &p.walls[1];
-    assert!(close(gw.height, 4.8) && close((gw.b.0 - gw.a.0).hypot(gw.b.1 - gw.a.1), 4.0), "{gw:?}");
+    assert!(close(gw.height, 4.8) && close((gw.b.0 - gw.a.0).hypot_p(gw.b.1 - gw.a.1), 4.0), "{gw:?}");
     let wl = &p.walls[0];
     assert!(close(wl.height, 2.8), "{wl:?}");
-    assert!(close((wl.b.0 - wl.a.0).hypot(wl.b.1 - wl.a.1), 6.0), "{wl:?}");
+    assert!(close((wl.b.0 - wl.a.0).hypot_p(wl.b.1 - wl.a.1), 6.0), "{wl:?}");
     assert!(close(p.types[wl.wall_type].layers.iter().map(|l| l.1).sum::<f64>(), 0.25));
     let ddc_model::RoofKind::Footprint { slopes, .. } = &p.roofs[0].kind else {
         panic!("{:?}", p.roofs[0].kind)

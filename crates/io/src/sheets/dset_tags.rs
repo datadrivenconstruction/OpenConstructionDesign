@@ -6,6 +6,7 @@
 //! plan is drawn at its sheet scale without tags, and a tag on something moves to the
 //! nearest free place about its host, with a leader when its head leaves the host.
 
+use ddc_geom::pm::Pm;
 use ddc_model::{PlanView, SectionSpec, TagCat, TagHost, TagSpec, ViewPrim, INNER_CHAIN};
 
 use std::collections::HashMap;
@@ -97,7 +98,7 @@ impl Seek {
                 };
                 let a = self.from.unwrap_or(0.0) + std::f64::consts::TAU * k / n as f64;
                 let d = r as f64 * self.step / fine as f64;
-                let c = [self.at[0] + d * a.cos(), self.at[1] + d * a.sin()];
+                let c = [self.at[0] + d * a.cos_p(), self.at[1] + d * a.sin_p()];
                 if ok(c) && !(inside && sh.walls.iter().any(|w| seg_cross(*w, (self.at, c)))) {
                     return Some(c);
                 }
@@ -238,7 +239,7 @@ fn in_room(
     for i in span(bb[0], bb[2], at[0]) {
         for j in span(bb[1], bb[3], at[1]) {
             let (dx, dy) = (i as f64 * step, j as f64 * step);
-            tries.push((dx.hypot(dy), [at[0] + dx, at[1] + dy]));
+            tries.push((dx.hypot_p(dy), [at[0] + dx, at[1] + dy]));
         }
     }
     tries.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -273,7 +274,7 @@ fn beside(sh: &Sheet, placed: &[Box4], at: [f64; 2], from: f64, (step, near): (f
             let k = ((j + 1) / 2) as f64 * if j % 2 == 1 { 1.0 } else { -1.0 };
             let a = from + std::f64::consts::TAU * k / PER_RING as f64;
             let d = r as f64 * step / 2.0;
-            let c = [at[0] + d * a.cos(), at[1] + d * a.sin()];
+            let c = [at[0] + d * a.cos_p(), at[1] + d * a.sin_p()];
             let b = at_c(c);
             (sh.free(b, placed) && !sh.soft.iter().any(|s| crosses(s, b))).then_some(c)
         })
@@ -346,7 +347,7 @@ pub(super) fn settle_tags(
             if let Some((c, b)) = in_room(&sh, &placed, &rs, at, th, &words) {
                 placed.push(b);
                 let head = tf(t.head);
-                if (head[0] - c[0]).hypot(head[1] - c[1]) > 1e-6 || t.spec.leader {
+                if (head[0] - c[0]).hypot_p(head[1] - c[1]) > 1e-6 || t.spec.leader {
                     out.push(TagSpec { offset: ((c[0] - at[0]) * s, (c[1] - at[1]) * s), leader: false, ..t.spec });
                 }
                 continue;
@@ -375,10 +376,10 @@ pub(super) fn settle_tags(
         // a door or window tag keeps the side its head was given (the outside of the wall):
         // the ring is walked from that direction outwards to both sides
         let hosted = matches!(t.cat, TagCat::Door | TagCat::Window);
-        let away = (head[0] - at[0]).hypot(head[1] - at[1]) > 1e-9;
+        let away = (head[0] - at[0]).hypot_p(head[1] - at[1]) > 1e-9;
         let from = hosted.then(|| {
             if away {
-                (head[1] - at[1]).atan2(head[0] - at[0])
+                (head[1] - at[1]).atan2_p(head[0] - at[0])
             } else {
                 0.0
             }

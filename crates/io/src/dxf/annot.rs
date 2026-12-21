@@ -5,6 +5,7 @@
 //! body seen from above). Used by INSERT expansion and the drawing import, so DXF and DWG
 //! sources draw the same; the verbatim record itself is kept unchanged.
 
+use ddc_geom::pm::Pm;
 use std::collections::HashMap;
 
 use super::entities::*;
@@ -100,7 +101,7 @@ fn poly(c: &Common, pts: &[V2], closed: bool) -> Entity {
 /// Closed arrowhead with its tip at `tip`, pointing away from `from`; length `size`.
 fn arrow(c: &Common, tip: V2, from: V2, size: f64) -> Option<Entity> {
     let (dx, dy) = (from[0] - tip[0], from[1] - tip[1]);
-    let len = dx.hypot(dy);
+    let len = dx.hypot_p(dy);
     if len <= 1e-12 || size <= 1e-12 {
         return None;
     }
@@ -164,7 +165,7 @@ fn leader(pairs: &[Pair], c: &Common) -> Vec<Entity> {
     }
     let mut out = vec![poly(c, &v, false)];
     if on {
-        let seg = (v[1][0] - v[0][0]).hypot(v[1][1] - v[0][1]);
+        let seg = (v[1][0] - v[0][0]).hypot_p(v[1][1] - v[0][1]);
         let size = if h > 0.0 { h } else { seg * 0.2 };
         out.extend(arrow(c, v[0], v[1], size.min(seg * 0.5)));
     }
@@ -257,7 +258,7 @@ fn mleader(pairs: &[Pair], c: &Common) -> Vec<Entity> {
             }
         }
         if let Some(q) = r.conn {
-            let n = r.dir[0].hypot(r.dir[1]);
+            let n = r.dir[0].hypot_p(r.dir[1]);
             if r.landing > 0.0 && n > 1e-12 && !r.lines.is_empty() {
                 let k = r.landing / n;
                 let e = [q[0] + r.dir[0] * k, q[1] + r.dir[1] * k];
@@ -325,7 +326,7 @@ pub(crate) fn image_ref(pairs: &[Pair], paths: &HashMap<String, String>) -> Opti
         }
     }
     let (o, u, v) = (o.v.first()?, u.v.first()?, v.v.first()?);
-    if u[0].hypot(u[1]) * sx.abs() <= 1e-12 || v[0].hypot(v[1]) * sy.abs() <= 1e-12 {
+    if u[0].hypot_p(u[1]) * sx.abs() <= 1e-12 || v[0].hypot_p(v[1]) * sy.abs() <= 1e-12 {
         return None;
     }
     // clip points count pixels from the centre of the upper left one, downwards
@@ -368,9 +369,9 @@ fn image(pairs: &[Pair], paths: &HashMap<String, String>) -> Vec<Entity> {
         out.push(Entity::Text(Text {
             common: r.common.clone(),
             pos: [q[0][0], q[0][1], r.z],
-            height: a[0].hypot(a[1]).min(b[0].hypot(b[1])) * 0.04,
+            height: a[0].hypot_p(a[1]).min(b[0].hypot_p(b[1])) * 0.04,
             text: name.to_string(),
-            rotation: a[1].atan2(a[0]).to_degrees(),
+            rotation: a[1].atan2_p(a[0]).to_degrees(),
             style: None,
         }));
     }
@@ -508,8 +509,8 @@ fn table_ref(pairs: &[Pair], mut c: Common) -> Vec<Entity> {
     if i.block.is_empty() {
         return vec![];
     }
-    if dir[0].hypot(dir[1]) > 1e-9 {
-        i.rotation = dir[1].atan2(dir[0]).to_degrees();
+    if dir[0].hypot_p(dir[1]) > 1e-9 {
+        i.rotation = dir[1].atan2_p(dir[0]).to_degrees();
     }
     i.common = c;
     vec![Entity::Insert(i)]

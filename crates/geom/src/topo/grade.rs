@@ -10,6 +10,7 @@
 //! (reflex corner, narrow bay), the ray stops on the medial axis and that point becomes a
 //! slope vertex. This keeps rays from crossing and the zero-work line simple.
 
+use crate::pm::Pm;
 use super::{pos_neg, Tin, TinError};
 use crate::math::{v2, v3, V2, V3};
 use crate::predicates::{orient2d, point_in_ring, segments_meet};
@@ -125,8 +126,8 @@ fn rays(ring: &[V2], spacing: f64) -> Vec<Ray> {
         let (n0, n1) = (unit(v2(e0.y, -e0.x)), unit(v2(e1.y, -e1.x)));
         if e0.cross(e1) > 0.0 {
             // convex corner: fan from the incoming edge normal to the outgoing edge normal
-            let a0 = n0.y.atan2(n0.x);
-            let mut a1 = n1.y.atan2(n1.x);
+            let a0 = n0.y.atan2_p(n0.x);
+            let mut a1 = n1.y.atan2_p(n1.x);
             while a1 < a0 {
                 a1 += std::f64::consts::TAU;
             }
@@ -135,7 +136,7 @@ fn rays(ring: &[V2], spacing: f64) -> Vec<Ray> {
                 let a = a0 + (a1 - a0) * k as f64 / steps as f64;
                 out.push(Ray {
                     o: p,
-                    d: v2(a.cos(), a.sin()),
+                    d: v2(a.cos_p(), a.sin_p()),
                     k: 1.0,
                 });
             }
@@ -335,7 +336,7 @@ fn integrate(ex: &Tin, tris: &[[V3; 3]], h: f64) -> (f64, f64) {
         }
         let lmax = [(b - a), (c - b), (a - c)]
             .iter()
-            .map(|e| e.x.hypot(e.y))
+            .map(|e| e.x.hypot_p(e.y))
             .fold(0.0, f64::max);
         let n = ((lmax / h).ceil() as usize).clamp(1, 64);
         let nf = n as f64;

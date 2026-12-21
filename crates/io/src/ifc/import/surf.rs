@@ -6,6 +6,7 @@
 //! within the curve tolerance (7.5 degree steps). Boundary edges are kept as read so faces stay
 //! watertight with their neighbours; any failure leaves the caller to flatten the face.
 
+use ddc_geom::pm::Pm;
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
@@ -30,7 +31,7 @@ fn wrap(d: f64) -> f64 {
 }
 /// Chord tolerance of a surface of characteristic size `size`, as for 7.5 degree arc steps.
 fn chord_tol(size: f64) -> f64 {
-    size * (1.0 - (PI / 48.0).cos())
+    size * (1.0 - (PI / 48.0).cos_p())
 }
 
 pub(super) struct Spline {
@@ -99,7 +100,7 @@ impl Sweep {
         match &self.mode {
             Mode::Rev { o, k, .. } => {
                 let q = sub(p, *o);
-                let (c, sn) = (u.cos(), u.sin());
+                let (c, sn) = (u.cos_p(), u.sin_p());
                 let r = add(mul(q, c), mul(cross(*k, q), sn));
                 add(*o, add(r, mul(*k, dot(*k, q) * (1.0 - c))))
             }
@@ -123,7 +124,7 @@ impl Sweep {
         };
         let q = sub(p, *o);
         let r = sub(q, mul(*k, dot(*k, q)));
-        (len(r) > 1e-7 * self.size).then(|| dot(r, *y).atan2(dot(r, *x)))
+        (len(r) > 1e-7 * self.size).then(|| dot(r, *y).atan2_p(dot(r, *x)))
     }
     /// Profile arc length nearest to `p` in the projection.
     fn invert(&self, p: V3) -> f64 {
@@ -387,13 +388,13 @@ impl Surf {
     fn eval(&self, u: f64, v: f64) -> V3 {
         match self {
             Surf::Sphere { fr, r } => fr.apply([
-                r * v.cos() * u.cos(),
-                r * v.cos() * u.sin(),
-                r * v.sin(),
+                r * v.cos_p() * u.cos_p(),
+                r * v.cos_p() * u.sin_p(),
+                r * v.sin_p(),
             ]),
             Surf::Torus { fr, big, r } => {
-                let k = big + r * v.cos();
-                fr.apply([k * u.cos(), k * u.sin(), r * v.sin()])
+                let k = big + r * v.cos_p();
+                fr.apply([k * u.cos_p(), k * u.sin_p(), r * v.sin_p()])
             }
             Surf::Spline(s) => s.eval(u, v),
             Surf::Sweep(s) => s.eval(u, v),
@@ -437,13 +438,13 @@ fn sphere_rings(fr: &Frame, r: f64, rings: &[Vec<V3>], sense: bool) -> Result<Ve
             if !finite(q) || (len(q) - r).abs() > 0.02 * r + 1e-9 {
                 return Err(OFF);
             }
-            let h = q[0].hypot(q[1]);
+            let h = q[0].hypot_p(q[1]);
             let lon = if h > 1e-7 * r {
-                q[1].atan2(q[0])
+                q[1].atan2_p(q[0])
             } else {
                 f64::NAN
             };
-            loc.push((lon, q[2].atan2(h)));
+            loc.push((lon, q[2].atan2_p(h)));
         }
         let Some(start) = loc.iter().position(|q| q.0.is_finite()) else {
             return Err(OFF);
@@ -504,12 +505,12 @@ fn torus_rings(fr: &Frame, big: f64, r: f64, rings: &[Vec<V3>]) -> Result<Vec<Uv
         let mut prev: Option<(f64, f64, f64, f64)> = None;
         for p in ring {
             let q = local(fr, *p);
-            let h = q[0].hypot(q[1]);
+            let h = q[0].hypot_p(q[1]);
             let rho = h - big;
-            if !finite(q) || h < 1e-9 * big || (rho.hypot(q[2]) - r).abs() > 0.02 * r + 1e-9 {
+            if !finite(q) || h < 1e-9 * big || (rho.hypot_p(q[2]) - r).abs() > 0.02 * r + 1e-9 {
                 return Err(OFF);
             }
-            let (a, b) = (q[1].atan2(q[0]), q[2].atan2(rho));
+            let (a, b) = (q[1].atan2_p(q[0]), q[2].atan2_p(rho));
             let (u, v) = match prev {
                 Some((pu, pv, pa, pb)) => (pu + wrap(a - pa), pv + wrap(b - pb)),
                 None => (a, b),
@@ -908,6 +909,7 @@ impl Rd<'_> {
 
 #[cfg(test)]
 mod tests {
+    use ddc_geom::pm::Pm;
     use std::fmt::Write as _;
 
     const HEAD: &str = "#1=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);
@@ -1124,19 +1126,19 @@ mod tests {
         let mut ring = vec![];
         for i in 0..n {
             let u = h * f(i);
-            ring.push([1.25 * u.cos(), 1.25 * u.sin(), 0.0]);
+            ring.push([1.25 * u.cos_p(), 1.25 * u.sin_p(), 0.0]);
         }
         for i in 0..n {
             let a = pi * f(i);
-            ring.push([0.0, 1.0 + 0.25 * a.cos(), 0.25 * a.sin()]);
+            ring.push([0.0, 1.0 + 0.25 * a.cos_p(), 0.25 * a.sin_p()]);
         }
         for i in 0..n {
             let u = h - h * f(i);
-            ring.push([0.75 * u.cos(), 0.75 * u.sin(), 0.0]);
+            ring.push([0.75 * u.cos_p(), 0.75 * u.sin_p(), 0.0]);
         }
         for i in 0..n {
             let a = pi - pi * f(i);
-            ring.push([1.0 + 0.25 * a.cos(), 0.0, 0.25 * a.sin()]);
+            ring.push([1.0 + 0.25 * a.cos_p(), 0.0, 0.25 * a.sin_p()]);
         }
         b.loop_face(&ring, s);
         let p = super::super::plan_bytes(b.finish().as_bytes()).unwrap();
@@ -1146,7 +1148,7 @@ mod tests {
         let want = pi * pi / 8.0;
         assert!((area(m) / want - 1.0).abs() < 0.03, "area {} vs {want}", area(m));
         for q in &m.positions {
-            let d = ((q[0].hypot(q[1]) - 1.0).hypot(q[2]) - 0.25).abs();
+            let d = ((q[0].hypot_p(q[1]) - 1.0).hypot_p(q[2]) - 0.25).abs();
             assert!(d < 0.003 && q[2] > -1e-9, "{q:?}");
         }
     }
@@ -1173,7 +1175,7 @@ mod tests {
         let m = &p.meshes[0];
         assert!(m.positions.len() > ring.len(), "{}", m.positions.len());
         for q in &m.positions {
-            let r = q[0].hypot(q[1]);
+            let r = q[0].hypot_p(q[1]);
             assert!(r > 0.99 && r < 1.0 + 1e-9, "{q:?}");
             assert!(q[2] > -1e-9 && q[2] < 2.0 + 1e-9 && q[1] > -1e-9, "{q:?}");
         }

@@ -7,6 +7,7 @@
 //! then snap to the dominant direction and pixel -> metre by the given scale. The result is a
 //! proposal only; writing it is the caller's draft. `synth` renders test plans and scores reads.
 
+use ddc_geom::pm::Pm;
 mod arcs;
 mod lines;
 mod raster;
@@ -102,7 +103,7 @@ fn px_per_m(scale: &ImageScale, m: &raster::Masks, w: usize) -> Result<f64, Stri
     match *scale {
         ImageScale::PxPerM(k) => ok(k),
         ImageScale::Dpi { dpi, ratio } => ok(dpi / 25.4 * 1000.0 / ratio),
-        ImageScale::Calibrate { a, b, length } => ok((a.0 - b.0).hypot(a.1 - b.1) / length),
+        ImageScale::Calibrate { a, b, length } => ok((a.0 - b.0).hypot_p(a.1 - b.1) / length),
         ImageScale::Width(len) | ImageScale::Height(len) => {
             let walls = if m.thick.iter().any(|&v| v) { &m.thick } else { &m.ink };
             let (x0, y0, x1, y1) = raster::bbox(w, walls).ok_or("the image has no drawing")?;
@@ -214,10 +215,10 @@ fn clear_arc(a: &arcs::PxArc, skel: &mut [bool], w: usize, h: usize) {
     for y in y0..y1 {
         for x in x0..x1 {
             let (px, py) = (x as f64 + 0.5 - a.c.0, y as f64 + 0.5 - a.c.1);
-            if (px.hypot(py) - a.r).abs() > 1.5 {
+            if (px.hypot_p(py) - a.r).abs() > 1.5 {
                 continue;
             }
-            let t = py.atan2(px);
+            let t = py.atan2_p(px);
             let mid = (a.a0 + a.a1) / 2.0;
             let d = (t - mid + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI;
             if d.abs() <= (a.a1 - a.a0) / 2.0 + 0.05 {

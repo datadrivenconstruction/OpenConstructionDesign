@@ -5,6 +5,7 @@
 //! of the work plane [`Frame`]. Quantities use exact formulas (area and first moment of rings
 //! with arcs, Pappus-Guldinus, prismatoid); the mesh serves views, sections and host cuts.
 
+use crate::pm::Pm;
 use crate::arc::BulgeRing;
 use crate::frame3::{self, Smooth};
 use crate::math::{v2, v3, Tol, V2, V3};
@@ -242,18 +243,18 @@ fn arc_of(p: V2, q: V2, b: f64) -> (V2, f64, f64, f64) {
     let ch = q - p;
     let c = ch.len();
     let r = c * (1.0 + b * b) / (4.0 * b.abs());
-    let th = 4.0 * b.atan();
+    let th = 4.0 * b.atan_p();
     let m = crate::arc::edge_mid(p, q, b);
     let h = (p + q) * 0.5;
     let w = m - h;
     let wl = w.len();
     let center = if wl > 0.0 { m - w * (r / wl) } else { h };
     let v = p - center;
-    (center, r, v.y.atan2(v.x), th)
+    (center, r, v.y.atan2_p(v.x), th)
 }
 
 fn polar(c: V2, r: f64, a: f64) -> V2 {
-    c + v2(a.cos(), a.sin()) * r
+    c + v2(a.cos_p(), a.sin_p()) * r
 }
 
 /// Angle step of the facets of an arc of radius `r` at chord sag `sag` (at most pi/8).
@@ -261,7 +262,7 @@ pub fn step_for(r: f64, sag: f64) -> f64 {
     if r <= sag {
         return PI / 8.0;
     }
-    (2.0 * (1.0 - sag / r).acos()).clamp(1e-4, PI / 8.0)
+    (2.0 * (1.0 - sag / r).acos_p()).clamp(1e-4, PI / 8.0)
 }
 
 /// Interior points of arc p→q (endpoints excluded).
@@ -289,11 +290,11 @@ pub fn ring_moments(r: &BulgeRing) -> (f64, V2) {
         if edge_ok(p, q, b) {
             let (center, rad, _, th) = arc_of(p, q, b);
             let t = th.abs();
-            let seg = rad * rad / 2.0 * (t - t.sin());
+            let seg = rad * rad / 2.0 * (t - t.sin_p());
             let m = crate::arc::edge_mid(p, q, b);
             let w = m - center;
             let wl = w.len().max(1e-300);
-            let d = 4.0 * rad * (t / 2.0).sin().powi(3) / (3.0 * (t - t.sin()).max(1e-300));
+            let d = 4.0 * rad * (t / 2.0).sin_p().powi(3) / (3.0 * (t - t.sin_p()).max(1e-300));
             let g = center + w * (d / wl);
             let sg = b.signum() * seg;
             a += sg;
@@ -316,7 +317,7 @@ fn edges_of(r: &BulgeRing) -> Vec<(f64, V2)> {
                 let m = crate::arc::edge_mid(p, q, b);
                 let w = m - c;
                 let wl = w.len().max(1e-300);
-                let d = rad * (t / 2.0).sin() / (t / 2.0);
+                let d = rad * (t / 2.0).sin_p() / (t / 2.0);
                 (rad * t, c + w * (d / wl))
             } else {
                 ((q - p).len(), (p + q) * 0.5)
@@ -1063,7 +1064,7 @@ pub fn mesh(f: &Form, fr: &Frame, sag: f64) -> Result<Mesh, FormError> {
             let ad = v3(d.x, d.y, 0.0);
             let rot = |q: V2, phi: f64| {
                 let p = v3(q.x, q.y, 0.0) - ao;
-                let (c, s) = (phi.cos(), phi.sin());
+                let (c, s) = (phi.cos_p(), phi.sin_p());
                 let r = p * c + ad.cross(p) * s + ad * (ad.dot(p) * (1.0 - c));
                 w(ao + r)
             };

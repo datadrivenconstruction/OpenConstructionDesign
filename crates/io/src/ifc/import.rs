@@ -5,6 +5,7 @@
 //! other product with geometry → an editable mesh. Element data → `prop`, GlobalId → `ext_ref`.
 //! Imported objects become native (ADR 0008).
 
+use ddc_geom::pm::Pm;
 mod circuits;
 mod commit;
 mod fit;
@@ -1005,7 +1006,7 @@ impl<'a> Rd<'a> {
                 .unwrap_or(Err("unsupported trim"))
         };
         let (a, b) = (trim(1)?, trim(2)?);
-        let ang = |p: V3| (p[1] - cf.o[1]).atan2(p[0] - cf.o[0]);
+        let ang = |p: V3| (p[1] - cf.o[1]).atan2_p(p[0] - cf.o[0]);
         let tau = 2.0 * std::f64::consts::PI;
         let ccw = (ang(b) - ang(a)).rem_euclid(tau);
         if !(ccw > 0.0 && ccw < tau) {
@@ -1015,7 +1016,7 @@ impl<'a> Rd<'a> {
         // a circle placed upside down runs clockwise in plan
         let ccw_dir = sense == (cf.z[2] >= 0.0);
         let sweep = if ccw_dir { ccw } else { ccw - tau };
-        Ok(Some((a, b, (sweep / 4.0).tan())))
+        Ok(Some((a, b, (sweep / 4.0).tan_p())))
     }
     /// Rings of a profile in its own 2D frame (closing point dropped).
     fn profile_rings(&self, prof: u32) -> Result<Vec<Vec<V3>>, Why> {
@@ -2681,7 +2682,7 @@ fn grid(
             ord: pl.grids.len() + k,
         };
         if pts.len() == 3 {
-            let (m, c) = (pts[1], ((b[0] - a[0]).hypot(b[1] - a[1])));
+            let (m, c) = (pts[1], ((b[0] - a[0]).hypot_p(b[1] - a[1])));
             // midpoint sagitta to the right of the chord a→b: bulge = 2·s / chord
             let s = ((m[0] - a[0]) * (b[1] - a[1]) - (m[1] - a[1]) * (b[0] - a[0])) / c;
             g.bulge = 2.0 * s / c;
@@ -2991,7 +2992,7 @@ fn elevation_top(
     height: f64,
     elevations: &[(Vec<V3>, V3)],
 ) -> Option<Vec<(f64, f64)>> {
-    let l = (b.0 - a.0).hypot(b.1 - a.1);
+    let l = (b.0 - a.0).hypot_p(b.1 - a.1);
     let d = ((b.0 - a.0) / l, (b.1 - a.1) / l);
     let rings: Vec<Vec<(f64, f64)>> = elevations
         .iter()
@@ -3069,7 +3070,7 @@ fn top_profile(
     height: f64,
     planes: &[(V3, V3)],
 ) -> Result<Option<Vec<(f64, f64)>>, Why> {
-    let l = (b.0 - a.0).hypot(b.1 - a.1);
+    let l = (b.0 - a.0).hypot_p(b.1 - a.1);
     let d = ((b.0 - a.0) / l, (b.1 - a.1) / l);
     let mut lines = vec![(height, 0.0)];
     for (o, n) in planes {
@@ -3123,7 +3124,7 @@ fn offsets(segs: &[((f64, f64), (f64, f64), f64)], pts: &[V3]) -> (f64, f64) {
     for p in pts {
         let mut best = (f64::INFINITY, 0.0);
         for &(a, b, bulge) in segs {
-            let l = (b.0 - a.0).hypot(b.1 - a.1);
+            let l = (b.0 - a.0).hypot_p(b.1 - a.1);
             if !(l > 0.0) {
                 continue;
             }
@@ -3132,11 +3133,11 @@ fn offsets(segs: &[((f64, f64), (f64, f64), f64)], pts: &[V3]) -> (f64, f64) {
             let (along, s) = if bulge == 0.0 {
                 (rx * dx + ry * dy, -rx * dy + ry * dx)
             } else {
-                let th = 4.0 * bulge.atan();
-                let rs = l / (2.0 * (th / 2.0).sin());
-                let hgt = rs * (th / 2.0).cos();
+                let th = 4.0 * bulge.atan_p();
+                let rs = l / (2.0 * (th / 2.0).sin_p());
+                let hgt = rs * (th / 2.0).cos_p();
                 let c = ((a.0 + b.0) / 2.0 - dy * hgt, (a.1 + b.1) / 2.0 + dx * hgt);
-                let dist = (p[0] - c.0).hypot(p[1] - c.1);
+                let dist = (p[0] - c.0).hypot_p(p[1] - c.1);
                 let s = if bulge > 0.0 {
                     rs.abs() - dist
                 } else {
@@ -3176,7 +3177,7 @@ fn wall(
     let mut push = |p0: V3, p1: V3, bulge: f64| {
         let (a, b) = (fr.apply(p0), fr.apply(p1));
         let (a, b) = ((snap(a[0]), snap(a[1])), (snap(b[0]), snap(b[1])));
-        let len = (b.0 - a.0).hypot(b.1 - a.1);
+        let len = (b.0 - a.0).hypot_p(b.1 - a.1);
         if len.is_finite() && len > 1e-6 {
             segs.push((a, b, if mirror { -bulge } else { bulge }));
         }
@@ -3206,7 +3207,7 @@ fn wall(
                                 {
                                     return Err("unsupported axis arc");
                                 }
-                                push(a, b, (sweep * n[2].signum() / 4.0).tan());
+                                push(a, b, (sweep * n[2].signum() / 4.0).tan_p());
                             }
                         }
                     }
@@ -3503,7 +3504,7 @@ fn footing(
         } else {
             (l, w, fit.rotation + std::f64::consts::FRAC_PI_2)
         };
-        let d = (a.cos() * len / 2.0, a.sin() * len / 2.0);
+        let d = (a.cos_p() * len / 2.0, a.sin_p() * len / 2.0);
         let c = fit.center;
         pl.strip_footings.push(PStrip {
             level,
@@ -3551,7 +3552,7 @@ fn footing(
 /// Axis length of a planned wall (arc length for an arc).
 fn axis_len(w: &PWall) -> f64 {
     if w.bulge == 0.0 {
-        return (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1);
+        return (w.b.0 - w.a.0).hypot_p(w.b.1 - w.a.1);
     }
     ddc_geom::arc::ArcAxis::new(
         ddc_geom::v2(w.a.0, w.a.1),
@@ -3809,14 +3810,14 @@ fn roof_part(
     if a2 < 0.0 {
         ring.reverse();
     }
-    let gl = g.0.hypot(g.1);
+    let gl = g.0.hypot_p(g.1);
     if !(gl > 1e-9 && gl.is_finite()) {
         return Err("flat roof part");
     }
     let n = ring.len();
     let eave = (0..n).find(|&i| {
         let (a, b) = (ring[i], ring[(i + 1) % n]);
-        let l = (b.0 - a.0).hypot(b.1 - a.1);
+        let l = (b.0 - a.0).hypot_p(b.1 - a.1);
         l > 1e-9 && (-(b.1 - a.1) / l * g.0 + (b.0 - a.0) / l * g.1) / gl > 1.0 - 1e-7
     });
     let Some(i) = eave else {
@@ -3831,7 +3832,7 @@ fn roof_part(
     let st = slab_type_of(rd, pl, type_ix, ctx, id, thick, "Roof");
     let level = level_for(pl, storey, z_eave);
     let mut slopes = vec![None; n];
-    slopes[i] = Some(gl.atan().to_degrees());
+    slopes[i] = Some(gl.atan_p().to_degrees());
     pl.roofs.push(PRoof {
         level,
         roof_type: st,
@@ -4084,8 +4085,8 @@ fn member(
     let h = cross([0.0, 0.0, 1.0], u);
     let ey0 = norm(h).unwrap_or([1.0, 0.0, 0.0]);
     let ez0 = cross(u, ey0);
-    let mut rot = dot(xw, ez0).atan2(dot(xw, ey0));
-    let ez = add(mul(ez0, rot.cos()), mul(ey0, -rot.sin()));
+    let mut rot = dot(xw, ez0).atan2_p(dot(xw, ey0));
+    let ez = add(mul(ez0, rot.cos_p()), mul(ey0, -rot.sin_p()));
     let mirrored = dot(ez, yw) < 0.0;
     let shape = match (mirrored, shape) {
         (false, s) => s,
@@ -4558,7 +4559,7 @@ fn door_swing(rd: &mut Rd, w: &PWall, door: u32) -> Option<(bool, bool)> {
         _ => return None,
     };
     let fr = rd.product_frame(e).ok()?;
-    let len = (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1);
+    let len = (w.b.0 - w.a.0).hypot_p(w.b.1 - w.a.1);
     if len.is_nan() || len <= 0.0 {
         return None;
     }
@@ -4593,7 +4594,7 @@ fn separator(rd: &mut Rd, pl: &mut Plan, storey: Option<usize>, e: &Entity) -> R
     };
     let (p, q) = (fr.apply(p), fr.apply(q));
     let (a, b) = ((snap(p[0]), snap(p[1])), (snap(q[0]), snap(q[1])));
-    if (a.0 - b.0).hypot(a.1 - b.1) <= 1e-9 {
+    if (a.0 - b.0).hypot_p(a.1 - b.1) <= 1e-9 {
         return Err("zero length");
     }
     let level = level_for(pl, storey, fr.o[2]);
@@ -4606,7 +4607,7 @@ fn opening(rd: &mut Rd, w: &PWall, base_z: f64, e: &Entity) -> Result<(f64, f64,
     if w.bulge != 0.0 {
         return arc_opening(w, base_z, &pts);
     }
-    let len = (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1);
+    let len = (w.b.0 - w.a.0).hypot_p(w.b.1 - w.a.1);
     let d = [(w.b.0 - w.a.0) / len, (w.b.1 - w.a.1) / len];
     let (mut lo, mut hi, mut zlo, mut zhi) = (
         f64::INFINITY,

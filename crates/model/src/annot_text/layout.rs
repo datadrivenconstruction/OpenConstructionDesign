@@ -4,6 +4,7 @@
 //! sheet mm. Screen and sheet (PDF, DXF) draw the same result, so label size on paper is the
 //! same at any view scale, while detail geometry stays in model dimensions.
 
+use ddc_geom::pm::Pm;
 use super::{Anno, AnnoShape, DetailFit, LeaderHead, RegionFill, SpotKind, TextAlign, TextNote};
 
 type P = (f64, f64);
@@ -106,7 +107,7 @@ fn wrap_lines(
 
 /// Ring points on the hatch grid: even and odd intersections give segments.
 fn hatch_segments(rings: &[Vec<P>], deg: f64, step: f64) -> Vec<(P, P)> {
-    let (s, c) = deg.to_radians().sin_cos();
+    let (s, c) = deg.to_radians().sin_cos_p();
     let rot = |p: P| (p.0 * c + p.1 * s, -p.0 * s + p.1 * c);
     let back = |p: P| (p.0 * c - p.1 * s, p.0 * s + p.1 * c);
     let local: Vec<Vec<P>> = rings
@@ -173,7 +174,7 @@ fn circle(c: P, r: f64) -> Vec<P> {
     (0..10)
         .map(|i| {
             let a = i as f64 * std::f64::consts::TAU / 10.0;
-            (c.0 + r * a.cos(), c.1 + r * a.sin())
+            (c.0 + r * a.cos_p(), c.1 + r * a.sin_p())
         })
         .collect()
 }
@@ -207,7 +208,7 @@ fn cloud_outline(ring: &[P], chord: f64) -> Vec<P> {
             let p0 = add(a, mul(u, c * k as f64));
             for j in 0..6 {
                 let t = j as f64 / 6.0;
-                let bump = (t * std::f64::consts::PI).sin() * c * 0.3;
+                let bump = (t * std::f64::consts::PI).sin_p() * c * 0.3;
                 pts.push(add(add(p0, mul(u, c * t)), mul(nrm, bump)));
             }
         }
@@ -258,7 +259,7 @@ impl Out<'_> {
         };
         put(pos);
         if bold {
-            let (sn, cs) = rot_deg.to_radians().sin_cos();
+            let (sn, cs) = rot_deg.to_radians().sin_cos_p();
             let d = 0.04 * h_mm * self.k;
             put(add(pos, (d * cs, d * sn)));
         }
@@ -306,7 +307,7 @@ fn text_note(o: &mut Out, a: &Anno, t: &TextNote) {
         TextAlign::Center => -w / 2.0,
         TextAlign::Right => -w,
     };
-    let (sn, cs) = t.rot_deg.to_radians().sin_cos();
+    let (sn, cs) = t.rot_deg.to_radians().sin_cos_p();
     let at = |x: f64, y: f64| add(t.pos, mul((x * cs - y * sn, x * sn + y * cs), k));
     for (i, (l, lw)) in lines.iter().zip(&widths).enumerate() {
         let lx = match t.align {
@@ -360,7 +361,7 @@ fn text_note(o: &mut Out, a: &Anno, t: &TextNote) {
 
 fn detail(o: &mut Out, a: &Anno, at: P, rot_deg: f64, length: Option<f64>, flip: bool) {
     let Some(def) = &a.detail else { return };
-    let (sn, cs) = rot_deg.to_radians().sin_cos();
+    let (sn, cs) = rot_deg.to_radians().sin_cos_p();
     let y = if flip { -1.0 } else { 1.0 };
     let place = |p: P, sx: f64, dx: f64| {
         let (x, py) = (p.0 * sx + dx, p.1 * y);
@@ -473,7 +474,7 @@ fn dims(o: &mut Out, a: &Anno, pts: &[P], at: P) {
     let (t0, t1) = (ts[0].0, ts[ts.len() - 1].0);
     o.line(vec![foot(t0 - DIM_RUN_MM * k), foot(t1 + DIM_RUN_MM * k)], false, wt, &[]);
     // the reading direction: left to right, or bottom to top
-    let mut deg = u.1.atan2(u.0).to_degrees();
+    let mut deg = u.1.atan2_p(u.0).to_degrees();
     let mut r = u;
     if deg > 90.0 + 1e-9 || deg <= -90.0 + 1e-9 {
         deg = norm(deg + 180.0);
@@ -523,7 +524,7 @@ pub fn strokes_bbox(strokes: &[AnnoStroke], c: &AnnoCtx) -> Option<[f64; 4]> {
                 s,
             } => {
                 let (w, h) = ((c.measure)(s, *h_mm) * k, h_mm * k);
-                let (sn, cs) = rot_deg.to_radians().sin_cos();
+                let (sn, cs) = rot_deg.to_radians().sin_cos_p();
                 for (x, y) in [(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)] {
                     add_pt((pos.0 + x * cs - y * sn, pos.1 + x * sn + y * cs));
                 }
@@ -635,7 +636,7 @@ pub fn stroke_hit(strokes: &[AnnoStroke], p: P, r: f64, c: &AnnoCtx) -> bool {
             rot_deg,
             s,
         } => {
-            let (sn, cs) = rot_deg.to_radians().sin_cos();
+            let (sn, cs) = rot_deg.to_radians().sin_cos_p();
             let d = sub(p, *pos);
             let (x, y) = (d.0 * cs + d.1 * sn, -d.0 * sn + d.1 * cs);
             let (w, h) = ((c.measure)(s, *h_mm) * k, h_mm * k);

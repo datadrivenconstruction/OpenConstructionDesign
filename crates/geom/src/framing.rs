@@ -6,6 +6,7 @@
 //! The web is not trimmed against verticals: at a node the diagonal and vertical solids overlap slightly
 //! (web volume is overstated by a fraction of a percent, a few percent for short panels).
 
+use crate::pm::Pm;
 use crate::math::{v2, v3, V2, V3};
 use crate::member::{miter, Cap, Just, Member, Path, Shape};
 use crate::poly;
@@ -252,7 +253,7 @@ impl Truss {
         let np = self.plane_normal();
         let hc = chord.size().1;
         // verticals: the frame of a vertical axis gives ey = +x, ez = +y; the rotation aligns ey with the normal
-        let vrot = np.y.atan2(np.x);
+        let vrot = np.y.atan2_p(np.x);
         let chord_of = |role: Role| -> Vec<(V3, V3)> {
             bars.iter()
                 .filter(|b| b.role == role)
@@ -445,7 +446,7 @@ pub fn beam_lines_in(
     if ring.len() < 3 || !angle.is_finite() || poly::area(ring).abs() < 1e-12 {
         return vec![];
     }
-    let d = v2(angle.cos(), angle.sin());
+    let d = v2(angle.cos_p(), angle.sin_p());
     let n = v2(-d.y, d.x);
     let (mut s0, mut s1, mut t0, mut t1) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
     for p in ring {

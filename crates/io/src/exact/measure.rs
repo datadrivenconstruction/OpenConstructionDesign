@@ -8,6 +8,7 @@
 //! adds `-w` times the full-turn integral from a reference latitude (a pole inside the face, if
 //! any) to the loop's start.
 
+use ddc_geom::pm::Pm;
 use ddc_geom::math::V3;
 use ddc_geom::nurbs;
 
@@ -49,7 +50,7 @@ fn edge_moment(b: &Body, e: usize) -> Option<V3> {
         Curve::Circle { ax, r } => {
             let ang = |p: V3| {
                 let d = p - ax.o;
-                d.dot(ax.y()).atan2(d.dot(ax.x))
+                d.dot(ax.y()).atan2_p(d.dot(ax.x))
             };
             let tau = std::f64::consts::TAU;
             let (a0, a1) = (ang(p0), ang(p1));
@@ -75,7 +76,7 @@ fn edge_moment(b: &Body, e: usize) -> Option<V3> {
             // in the parametric angle t: p x dp = o x dp + a b z dt
             let ang = |p: V3| {
                 let d = p - ax.o;
-                (d.dot(ax.y()) / bb).atan2(d.dot(ax.x) / a)
+                (d.dot(ax.y()) / bb).atan2_p(d.dot(ax.x) / a)
             };
             let tau = std::f64::consts::TAU;
             let ccw = (ang(p1) - ang(p0)).rem_euclid(tau);
@@ -156,7 +157,7 @@ impl Analytic {
     fn of(s: &Surface) -> Option<Analytic> {
         let (ax, kind) = match *s {
             Surface::Cylinder { ax, r } => (ax, Kind::Cylinder(r)),
-            Surface::Cone { ax, r, semi } => (ax, Kind::Cone(r, semi.tan())),
+            Surface::Cone { ax, r, semi } => (ax, Kind::Cone(r, semi.tan_p())),
             Surface::Sphere { ax, r } => (ax, Kind::Sphere(r)),
             Surface::Torus { ax, major, minor } => (ax, Kind::Torus(major, minor)),
             _ => return None,
@@ -168,7 +169,7 @@ impl Analytic {
     fn g(&self, u: f64, v: f64) -> f64 {
         let (ox, oy, oz) = (self.ax.o.dot(self.ax.x), self.ax.o.dot(self.ax.y()), self.ax.o.dot(self.ax.z));
         // integral over [0, u] of o.e(t) dt, e(t) = cos t x + sin t y
-        let oe = ox * u.sin() - oy * (u.cos() - 1.0);
+        let oe = ox * u.sin_p() - oy * (u.cos_p() - 1.0);
         match self.kind {
             Kind::Cylinder(r) => r * (oe + u * r),
             Kind::Cone(r, t) => {
@@ -176,11 +177,11 @@ impl Analytic {
                 rho * (oe + u * (rho - t * v - t * oz))
             }
             Kind::Sphere(r) => {
-                let (s, c) = v.sin_cos();
+                let (s, c) = v.sin_cos_p();
                 r * r * c * (c * oe + u * (s * oz + r))
             }
             Kind::Torus(big, rho) => {
-                let (s, c) = v.sin_cos();
+                let (s, c) = v.sin_cos_p();
                 (big + rho * c) * rho * (c * oe + u * (s * oz + big * c + rho))
             }
         }
@@ -194,19 +195,19 @@ impl Analytic {
     /// (u in (-pi, pi], v, dv/dt) of a point with derivative.
     fn uv(&self, p: V3, d: V3) -> (f64, f64, f64) {
         let (l, dl) = (self.ax.local(p), self.ax.local(d + self.ax.o));
-        let u = l.y.atan2(l.x);
-        let h = l.x.hypot(l.y);
+        let u = l.y.atan2_p(l.x);
+        let h = l.x.hypot_p(l.y);
         let dh = if h > 0.0 { (l.x * dl.x + l.y * dl.y) / h } else { 0.0 };
         let (v, dv) = match self.kind {
             Kind::Cylinder(_) | Kind::Cone(..) => (l.z, dl.z),
             Kind::Sphere(_) => {
                 let q = h * h + l.z * l.z;
-                (l.z.atan2(h), if q > 0.0 { (h * dl.z - l.z * dh) / q } else { 0.0 })
+                (l.z.atan2_p(h), if q > 0.0 { (h * dl.z - l.z * dh) / q } else { 0.0 })
             }
             Kind::Torus(big, _) => {
                 let a = h - big;
                 let q = a * a + l.z * l.z;
-                (l.z.atan2(a), if q > 0.0 { (a * dl.z - l.z * dh) / q } else { 0.0 })
+                (l.z.atan2_p(a), if q > 0.0 { (a * dl.z - l.z * dh) / q } else { 0.0 })
             }
         };
         (u, v, dv)
@@ -246,7 +247,7 @@ fn edge_at(b: &Body, e: usize, fwd: bool, s: f64) -> Option<(V3, V3)> {
     let conic = |ax: &Ax3, a: f64, bb: f64| -> (V3, V3) {
         let ang = |p: V3| {
             let d = p - ax.o;
-            (d.dot(ax.y()) / bb).atan2(d.dot(ax.x) / a)
+            (d.dot(ax.y()) / bb).atan2_p(d.dot(ax.x) / a)
         };
         let (a0, a1) = (ang(p0), ang(p1));
         let ccw = (a1 - a0).rem_euclid(tau);
@@ -258,7 +259,7 @@ fn edge_at(b: &Body, e: usize, fwd: bool, s: f64) -> Option<(V3, V3)> {
             ccw - tau
         };
         let th = a0 + sweep * t;
-        let (sn, cs) = th.sin_cos();
+        let (sn, cs) = th.sin_cos_p();
         (
             ax.o + ax.x * (a * cs) + ax.y() * (bb * sn),
             (ax.x * (-a * sn) + ax.y() * (bb * cs)) * (sweep * k),

@@ -6,6 +6,7 @@
 //! by a formula) and a unit segment at an angle. Dimensions, equalities and alignments are equations
 //! tagged with their index in `Ext::cons`; the report returns indices (no matching by text).
 
+use crate::pm::Pm;
 use super::expr::{self, ANGLE, LENGTH, Q};
 use super::ext::{AngleSrc, Cons};
 use super::{Axis, Family, FamilyError, Resolved};
@@ -125,12 +126,12 @@ pub fn build(
             AngleSrc::Free(g) => (*g, true),
         };
         let p = sk.point(x, y);
-        let q = sk.point(x + a0.cos(), y + a0.sin());
+        let q = sk.point(x + a0.cos_p(), y + a0.sin_p());
         sk.add(-2, Geo::Fix(p, x, y));
         if free {
             sk.add(-2, Geo::Dist(p, q, 1.0));
         } else {
-            sk.add(-2, Geo::Fix(q, x + a0.cos(), y + a0.sin()));
+            sk.add(-2, Geo::Fix(q, x + a0.cos_p(), y + a0.sin_p()));
         }
         ents.push(Entity {
             name: l.name.clone(),
@@ -201,7 +202,7 @@ pub fn solve_drag(
         let v = match e.axis {
             Some(Axis::X) => expr::q(p[0], LENGTH),
             Some(_) => expr::q(p[1], LENGTH),
-            None => expr::q((q[1] - p[1]).atan2(q[0] - p[0]), ANGLE),
+            None => expr::q((q[1] - p[1]).atan2_p(q[0] - p[0]), ANGLE),
         };
         if e.free || drag.is_some_and(|d| d.0 == e.name) {
             values.push((e.name.clone(), v));

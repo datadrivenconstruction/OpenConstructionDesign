@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use std::f64::consts::FRAC_PI_2;
 
 use super::*;
@@ -147,8 +148,8 @@ fn door_on_a_horizontal_hinge_tilts_and_undo_stands_it_up() {
     // the free edge swings about the hinge line; the hinge line stays put
     let (x, y, z) = world(&f.m, a, (0.5, 0.0, 0.0));
     near(x, 2.5);
-    near(y, 1.0 + 0.3f64.sin());
-    near(z, 4.0 - 0.3f64.cos());
+    near(y, 1.0 + 0.3f64.sin_p());
+    near(z, 4.0 - 0.3f64.cos_p());
     let h = world(&f.m, a, (0.7, 0.0, 1.0));
     near(h.0, 2.7);
     near(h.1, 1.0);
@@ -157,8 +158,8 @@ fn door_on_a_horizontal_hinge_tilts_and_undo_stands_it_up() {
     // a tilted instance reads back its full orientation: the next drive starts from it
     near(f.m.joint_drive(j, Coord::Angle, -0.5).unwrap(), -0.5);
     let (_, y, z) = world(&f.m, a, (0.0, 0.0, 0.0));
-    near(y, 1.0 - 0.5f64.sin());
-    near(z, 4.0 - 0.5f64.cos());
+    near(y, 1.0 - 0.5f64.sin_p());
+    near(z, 4.0 - 0.5f64.cos_p());
     // derived placement and bounds follow the tilt
     let q = f.m.component_quantities(a).unwrap();
     assert_eq!(q.placement.tilt, f.m.component(a).unwrap().tilt);
@@ -184,7 +185,7 @@ fn crank_slider_has_one_freedom_and_the_slider_follows_the_crank() {
     assert_eq!(d.dof, 1, "{d:?}");
     for th in [0.4, 1.2, 2.0] {
         near(f.m.joint_drive(j0, Coord::Angle, th).unwrap(), th);
-        let xs = th.cos() + (4.0 - th.sin().powi(2)).sqrt();
+        let xs = th.cos_p() + (4.0 - th.sin_p().powi(2)).sqrt();
         let (x, y, z, rot) = f.at(slider);
         near(x, xs);
         near(y, 0.0);

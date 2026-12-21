@@ -5,6 +5,7 @@
 //! equivalent cantilever.
 //! Preliminary: real sections by a rule of thumb, not a design.
 
+use crate::pm::Pm;
 use super::sections;
 use super::tower::TowerParams;
 use crate::math::V2;
@@ -222,7 +223,7 @@ pub fn size_at(p: &TowerParams, r: &Loads, z: f64) -> Sizing {
     // X: one diagonal over the face width, in tension; K: two to the strut middle, one pushed
     let x = matches!(p.pattern, super::lattice::Pattern::X);
     let span = if x { b } else { b / 2.0 };
-    let ld = span.hypot(panel);
+    let ld = span.hypot_p(panel);
     let diag_n = if x { face_v * ld / b } else { face_v / 2.0 * ld / span };
     let (chord, ok1) = pick(&lad.chord, chord_n, panel, true, r);
     let (diag, ok2) = pick(&lad.brace, diag_n, ld, !x, r);

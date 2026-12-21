@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Accepting proposals: walls, openings, rooms, axes and columns in one journal operation (one undo).
 
+use ddc_geom::pm::Pm;
 use std::collections::BTreeSet;
 
 use ddc_model::{Error, Model};
@@ -158,7 +159,7 @@ pub fn accept_proposals(
         .filter(|g| want.contains(&g.id))
         .filter(|g| {
             let ok =
-                fin(&[g.a.0, g.a.1, g.b.0, g.b.1]) && (g.b.0 - g.a.0).hypot(g.b.1 - g.a.1) > 1e-6;
+                fin(&[g.a.0, g.a.1, g.b.0, g.b.1]) && (g.b.0 - g.a.0).hypot_p(g.b.1 - g.a.1) > 1e-6;
             if !ok {
                 warnings.push(format!("grid {}: degenerate", g.id));
             }
@@ -428,14 +429,14 @@ fn room_seps(
     let mut count = 0;
     for k in 0..n {
         let (a, b) = (ring[k], ring[(k + 1) % n]);
-        let len = (b.0 - a.0).hypot(b.1 - a.1);
+        let len = (b.0 - a.0).hypot_p(b.1 - a.1);
         if !(len >= 0.05) {
             continue;
         }
         let m = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
         let along_wall = lines.iter().any(|&(wa, wb, hw)| {
             let d = (wb.0 - wa.0, wb.1 - wa.1);
-            let wl = d.0.hypot(d.1);
+            let wl = d.0.hypot_p(d.1);
             if !(wl >= 1e-9) {
                 return false;
             }

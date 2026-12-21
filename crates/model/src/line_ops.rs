@@ -4,6 +4,7 @@
 //! for all of them, and the parts of an element that follow a cut. Walls keep their own code and
 //! take part here as a boundary or as the other side of a corner.
 
+use ddc_geom::pm::Pm;
 use super::*;
 use crate::curtain::{CurtainSpec, GridLines, LineSections};
 use ddc_geom::{V2, V3};
@@ -219,7 +220,7 @@ impl Line {
     pub fn part(&self, s0: f64, s1: f64) -> Line {
         let l = self.plan_len();
         if let Some(a) = self.arc() {
-            let b = (a.sweep * (s1 - s0) / l / 4.0).tan();
+            let b = (a.sweep * (s1 - s0) / l / 4.0).tan_p();
             let bulge = if b.abs() < ddc_geom::arc::MIN_BULGE { 0.0 } else { b };
             return Line {
                 pts: vec![self.point(s0), self.point(s1)],

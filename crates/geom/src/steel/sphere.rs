@@ -4,6 +4,7 @@
 //! welded to the tube end and a bolt screwed into the ball. The ball is the smallest of the
 //! series on which the sleeves of the closest pair of members keep a free angle.
 
+use crate::pm::Pm;
 use super::bar::{meet, Bar};
 use super::catalog::fmt_mm;
 use super::kit::Kit;
@@ -37,7 +38,7 @@ pub(super) fn ball(k: &mut Kit, bars: &[Bar]) -> Result<(), ConnError> {
     let mut need = 0.0f64;
     for i in 0..bars.len() {
         for j in i + 1..bars.len() {
-            let th = dirs[i].dot(dirs[j]).clamp(-1.0, 1.0).acos();
+            let th = dirs[i].dot(dirs[j]).clamp(-1.0, 1.0).acos_p();
             if th < gap + 1e-3 {
                 return Err(ConnError(format!(
                     "members {} and {} meet at {:.1} deg: too close for a ball node",
@@ -48,7 +49,7 @@ pub(super) fn ball(k: &mut Kit, bars: &[Bar]) -> Result<(), ConnError> {
             }
             // smallest R with asin(ri/R) + asin(rj/R) + gap <= th, by bisection
             let fits = |r: f64| {
-                rs[i] < r && rs[j] < r && (rs[i] / r).asin() + (rs[j] / r).asin() + gap <= th
+                rs[i] < r && rs[j] < r && (rs[i] / r).asin_p() + (rs[j] / r).asin_p() + gap <= th
             };
             let (mut lo, mut hi) = (rs[i].max(rs[j]), 10.0);
             if !fits(hi) {
@@ -95,7 +96,7 @@ pub(super) fn ball(k: &mut Kit, bars: &[Bar]) -> Result<(), ConnError> {
     let mut prof: Vec<V2> = (0..=n)
         .map(|i| {
             let a = -FRAC_PI_2 + std::f64::consts::PI * i as f64 / n as f64;
-            v2((r * a.cos()).max(rho), r * a.sin())
+            v2((r * a.cos_p()).max(rho), r * a.sin_p())
         })
         .collect();
     prof[0] = v2(rho, -top);

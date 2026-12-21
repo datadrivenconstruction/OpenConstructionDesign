@@ -8,6 +8,7 @@
 //! dependents cached (early cutoff). Suppressed modifiers forward their first input;
 //! a failing modifier forwards its input and reports why.
 
+use crate::pm::Pm;
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{Hash, Hasher};
@@ -346,7 +347,7 @@ fn eval(
                     (0..k)
                         .map(|i| {
                             let a = std::f64::consts::TAU * i as f64 / k as f64;
-                            v2(cx + r * a.cos(), cy + r * a.sin())
+                            v2(cx + r * a.cos_p(), cy + r * a.sin_p())
                         })
                         .collect()
                 }
@@ -418,7 +419,7 @@ fn eval(
         }
         Kind::Move { .. } => {
             let (d, t) = (v3(v[0], v[1], v[2]), v[3]);
-            let (s, c) = t.sin_cos();
+            let (s, c) = t.sin_cos_p();
             let b = map_body(solid(ins[0])?, |q| v3(q.x * c - q.y * s, q.x * s + q.y * c, q.z) + d);
             return Ok(Out::Solid(b));
         }

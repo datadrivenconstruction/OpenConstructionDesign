@@ -5,6 +5,7 @@
 //! in the anchor gaps. The plate lies in the column's end plane, so an inclined or rotated
 //! column gets the same detail turned with it.
 
+use crate::pm::Pm;
 use super::bar::{Bar, End};
 use super::kit::{rect, Kit};
 use super::part::{frame_from, Role};
@@ -120,7 +121,7 @@ pub(super) fn foot_plate(k: &mut Kit, col: &Bar) -> Result<(), ConnError> {
     if col.u.dot(up) < 0.999 {
         k.note(format!(
             "inclined column: the foot plate follows the column end plane ({:.1} deg off vertical)",
-            col.u.dot(up).abs().min(1.0).acos().to_degrees()
+            col.u.dot(up).abs().min(1.0).acos_p().to_degrees()
         ));
     }
     Ok(())

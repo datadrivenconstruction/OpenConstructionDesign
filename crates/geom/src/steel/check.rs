@@ -4,6 +4,7 @@
 //! and end distances, pitches, plate thickness, and clashes of bolts with each other, with the
 //! joined members and with plates they do not pass through.
 
+use crate::pm::Pm;
 use super::bar::{seg_dist, Bar};
 use super::catalog::{catalog, fmt_mm};
 use super::part::{BoltInfo, PartQty, Role};
@@ -277,7 +278,7 @@ fn samples(b: &BoltInfo) -> Vec<V3> {
             out.push(b.o + z * s);
             for i in 0..8 {
                 let a = std::f64::consts::PI * i as f64 / 4.0;
-                out.push(b.o + z * s + (x * a.cos() + y * a.sin()) * (*r * 0.98));
+                out.push(b.o + z * s + (x * a.cos_p() + y * a.sin_p()) * (*r * 0.98));
             }
         }
     }

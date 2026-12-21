@@ -5,6 +5,7 @@
 //! takes each web member on a line of bolts along its axis. Members are set back from the
 //! node until they clear the host faces and each other; the setbacks come back as trims.
 
+use crate::pm::Pm;
 use super::bar::{across, meet, Bar};
 use super::catalog::{fmt_mm, BoltSize};
 use super::kit::{hull, Kit};
@@ -81,7 +82,7 @@ fn node(k: &mut Kit, hosts: &[&Bar], webs: &[&Bar], first: usize) -> Result<(), 
             return Err(ConnError(format!(
                 "member {} leaves the gusset plane by {:.1} deg",
                 first + i + 1,
-                away[i].dot(nrm).abs().asin().to_degrees()
+                away[i].dot(nrm).abs().asin_p().to_degrees()
             )));
         }
         if away[i].dot(y) < 0.05 {
@@ -152,7 +153,7 @@ fn node(k: &mut Kit, hosts: &[&Bar], webs: &[&Bar], first: usize) -> Result<(), 
             }
         })
         .collect();
-    ws.sort_by(|a, b| a.d.y.atan2(a.d.x).total_cmp(&b.d.y.atan2(b.d.x)));
+    ws.sort_by(|a, b| a.d.y.atan2_p(a.d.x).total_cmp(&b.d.y.atan2_p(b.d.x)));
     // bolts for each member on a line whose heads clear its section, then setbacks clear of
     // the faces, the heads and each other
     let mut sizes: Vec<BoltSize> = vec![];
@@ -179,11 +180,11 @@ fn node(k: &mut Kit, hosts: &[&Bar], webs: &[&Bar], first: usize) -> Result<(), 
             let ang =
                 w.d.dot(o.d)
                     .clamp(-1.0, 1.0)
-                    .acos()
+                    .acos_p()
                     .min(std::f64::consts::FRAC_PI_2);
             let ro = sizes[j].hex_r().max(sizes[j].w_od / 2.0) + lines[j].abs();
             let need = w.half.max(r) + o.half.max(ro) + gap;
-            s = s.max(need / ang.sin().max(1e-3));
+            s = s.max(need / ang.sin_p().max(1e-3));
         }
         sb[i] = k.cat.round_up(s);
         // members meeting at a slight angle push the gusset past the member itself
@@ -379,7 +380,7 @@ fn bolt_line(k: &Kit, w: &Web, nrm: V3, tg: f64) -> Result<(BoltSize, f64), Conn
             !heads.iter().any(|(z0, z1)| {
                 [*z0, (z0 + z1) / 2.0, *z1].iter().any(|z| {
                     (0..8).any(|i| {
-                        let a = 0.98 * r * (std::f64::consts::PI * i as f64 / 4.0).cos();
+                        let a = 0.98 * r * (std::f64::consts::PI * i as f64 / 4.0).cos_p();
                         let p = p0 + ls * (u + a) + nn * (z - off);
                         bar.holds(bar.at(tm, p.x, p.y), 2e-4)
                     })

@@ -4,6 +4,7 @@
 //! (face clipping), BVH over bounding boxes. An obstacle body is a set of signed convex
 //! pieces (+ body, - hole inside it); the intersection volume is their sum.
 
+use crate::pm::Pm;
 use crate::math::{v2, v3, V2, V3};
 
 /// Convex polyhedron: faces are polygons counter-clockwise when viewed from outside.
@@ -166,7 +167,7 @@ impl Convex {
                 .iter()
                 .map(|p| {
                     let d = *p - o;
-                    (d.dot(e2).atan2(d.dot(e1)), *p)
+                    (d.dot(e2).atan2_p(d.dot(e1)), *p)
                 })
                 .collect();
             pts.sort_by(|a, b| a.0.total_cmp(&b.0));

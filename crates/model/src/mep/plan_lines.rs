@@ -5,6 +5,7 @@
 //! component as a small circle. Runs draw as `mep_run`, connectors with their component, so a
 //! view hides them by category like any other element.
 
+use ddc_geom::pm::Pm;
 use ddc_geom::mep::{Detail, PlanPrim};
 use ddc_geom::V2;
 
@@ -21,7 +22,7 @@ fn polyline(out: &mut Vec<ViewPrim>, element: (&'static str, i64), class: LineCl
     let segs = if closed && n > 2 { n } else { n.saturating_sub(1) };
     for k in 0..segs {
         let (a, b) = (pts[k], pts[(k + 1) % n]);
-        if (a.0 - b.0).hypot(a.1 - b.1) > 1e-9 {
+        if (a.0 - b.0).hypot_p(a.1 - b.1) > 1e-9 {
             out.push(ViewPrim::Edge { table: element.0, element: element.1, class, a, b });
         }
     }
@@ -63,7 +64,7 @@ impl Model {
                 let ring: Vec<(f64, f64)> = (0..CIRCLE)
                     .map(|k| {
                         let t = std::f64::consts::TAU * k as f64 / CIRCLE as f64;
-                        (p.at.0 + PORT_R * t.cos(), p.at.1 + PORT_R * t.sin())
+                        (p.at.0 + PORT_R * t.cos_p(), p.at.1 + PORT_R * t.sin_p())
                     })
                     .collect();
                 polyline(&mut out, ("comp", c), LineClass::Projection, &ring, true);

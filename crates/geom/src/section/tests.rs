@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use super::*;
 use crate::math::v3;
 
@@ -250,7 +251,7 @@ fn arc_wall(r0: f64, r1: f64, a0: f64, a1: f64, step: f64) -> Prism {
     let n = ((a1 - a0) / step).round() as usize;
     let at = |r: f64, k: usize| {
         let a = (a0 + (a1 - a0) * k as f64 / n as f64).to_radians();
-        v2(r * a.cos(), r * a.sin())
+        v2(r * a.cos_p(), r * a.sin_p())
     };
     let mut ring: Vec<V2> = (0..=n).map(|k| at(r1, k)).collect();
     ring.extend((0..=n).rev().map(|k| at(r0, k)));
@@ -264,7 +265,7 @@ fn arc_wall(r0: f64, r1: f64, a0: f64, a1: f64, step: f64) -> Prism {
 
 fn ray(deg: f64) -> V2 {
     let a = deg.to_radians();
-    v2(a.cos(), a.sin())
+    v2(a.cos_p(), a.sin_p())
 }
 
 #[test]
@@ -273,7 +274,7 @@ fn arc_wall_opening_is_cut_in_section() {
     let door = vec![vec![ArcVoid {
         c: v2(0.0, 0.0),
         dir: ray(35.0),
-        width: 2.0 * 5.1 * 5f64.to_radians().sin(),
+        width: 2.0 * 5.1 * 5f64.to_radians().sin_p(),
         z0: 0.0,
         z1: 2.1,
     }]];

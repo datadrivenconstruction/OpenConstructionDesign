@@ -7,6 +7,7 @@
 // the write-back half lives only with the test-only DXF writer (`dxf-write`)
 #![cfg_attr(not(any(test, feature = "dxf-write")), allow(dead_code, unused_imports))]
 
+use ddc_geom::pm::Pm;
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::{PI, TAU};
 use std::sync::Arc;
@@ -60,7 +61,7 @@ impl UBlocks {
 
     /// Rotation by `rot` about `pivot`, then shift `d` (model m), as the whole underlay moves.
     pub(super) fn transform(&mut self, pivot: P, rot: f64, d: P) {
-        let (s, c) = rot.sin_cos();
+        let (s, c) = rot.sin_cos_p();
         for r in &mut self.refs {
             let (x, y) = (r.pos.0 - pivot.0, r.pos.1 - pivot.1);
             r.pos = (pivot.0 + c * x - s * y + d.0, pivot.1 + s * x + c * y + d.1);
@@ -225,7 +226,7 @@ fn placed(r: &URef, pl: &Placement) -> Option<Insert> {
         return None;
     }
     let sg = if plan_flip(&r.insert.common)? { -1.0 } else { 1.0 };
-    let (s, c) = d.sin_cos();
+    let (s, c) = d.sin_cos_p();
     let f = |q: P| {
         let (x, y) = (q.0 - r.base0.0, q.1 - r.base0.1);
         (now.0 + c * x - s * y, now.1 + s * x + c * y)

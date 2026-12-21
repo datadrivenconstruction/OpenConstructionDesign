@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use super::*;
 
 fn rules() -> Rules {
@@ -1000,14 +1001,14 @@ fn systems_of_a_storey_route_one_after_another() {
     ];
     // every riser keeps its place from the start
     let risers = systems.iter().map(|(_, one, more, _, main, x, to)| {
-        let c = one + more * (to.len() as f64).log2();
+        let c = one + more * (to.len() as f64).log2_p();
         Routed { a: v3(*x, 10.0, 0.0), b: v3(*x, 10.0, *main), clearance: c, lift: c }
     });
     let mut laid = RoutedIndex::new(risers.collect());
     let (mut all, mut loose, mut places) = (0.0, 0, 0);
     for (name, one, more, flat, main, x, to) in &systems {
         let lane = |of: &[usize]| {
-            let c = one + more * (of.len() as f64).log2();
+            let c = one + more * (of.len() as f64).log2_p();
             let r = if *flat < 1.0 { c } else { 1.5 * c };
             Lane { clearance: c, lift: c * flat, min_leg: (2.0 * r).max(0.2), tangent: r, tee_leg: c + r, main: c }
         };

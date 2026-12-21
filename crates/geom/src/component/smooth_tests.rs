@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use super::validate::{validate, Limits};
 use super::*;
 use std::f64::consts::PI;
@@ -105,7 +106,7 @@ fn a_shell_has_its_own_floor_or_none() {
     close(tube, 2.0 * (area(0.4, 0.3, 0.05) - area(0.38, 0.28, 0.04)), 1e-3);
     // a sleeve of changing section, open at both ends: nothing on its axis
     let b = built("loft A circle(0, 0, 100mm) circle(0, 0, 60mm) z(0, 300mm) shell(5mm, 0)", Lod::Fine);
-    assert!(b.mesh.positions.iter().all(|p| p.x.hypot(p.y) > 0.054));
+    assert!(b.mesh.positions.iter().all(|p| p.x.hypot_p(p.y) > 0.054));
     assert!(refused("extrude A rect(0, 0, 1m, 1m) z(0, 1m) shell(10mm, 1m)").contains("below the height"));
     assert!(refused("extrude A rect(0, 0, 1m, 1m) z(0, 1m) shell(10mm, 1mm, 1mm)").contains("floor 0 opens both ends"));
 }

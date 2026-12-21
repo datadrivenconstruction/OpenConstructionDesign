@@ -3,6 +3,7 @@
 //! Roof edge detail: copings on parapet tops, half-round eaves gutters, rain heads and
 //! downpipes with offsets, shoes and wall brackets; downpipes spaced by the drainage rule.
 
+use crate::pm::Pm;
 use super::prim::{chamfered, prism, rod, tube, Z};
 use super::{round_sides, Detail, Lod, Mat};
 use crate::math::{v2, v3, V2, V3};
@@ -82,7 +83,7 @@ pub fn gutter(d: &mut Detail, a: V3, b: V3, out: V2, lod: Lod) {
     let mut sec: Vec<V2> = vec![];
     for i in 0..=k {
         let t = std::f64::consts::PI * (1.0 + i as f64 / k as f64);
-        sec.push(v2(r0 + r0 * t.cos(), r0 * t.sin()));
+        sec.push(v2(r0 + r0 * t.cos_p(), r0 * t.sin_p()));
     }
     if lod == Lod::Fine {
         sec.push(v2(2.0 * r0 + 0.006, 0.0));
@@ -91,7 +92,7 @@ pub fn gutter(d: &mut Detail, a: V3, b: V3, out: V2, lod: Lod) {
     }
     for i in (0..=k).rev() {
         let t = std::f64::consts::PI * (1.0 + i as f64 / k as f64);
-        sec.push(v2(r0 + r1 * t.cos(), r1 * t.sin()));
+        sec.push(v2(r0 + r1 * t.cos_p(), r1 * t.sin_p()));
     }
     prism(d.part(Mat::Metal), &sec, a, n, Z, dir * l);
     if lod != Lod::Coarse {
@@ -100,7 +101,7 @@ pub fn gutter(d: &mut Detail, a: V3, b: V3, out: V2, lod: Lod) {
             let cap: Vec<V2> = (0..=k)
                 .map(|i| {
                     let t = std::f64::consts::PI * (1.0 + i as f64 / k as f64);
-                    v2(r0 + r0 * t.cos(), r0 * t.sin())
+                    v2(r0 + r0 * t.cos_p(), r0 * t.sin_p())
                 })
                 .collect();
             prism(d.part(Mat::Metal), &cap, p, n, Z, dir * (sgn * GUTTER_WALL));

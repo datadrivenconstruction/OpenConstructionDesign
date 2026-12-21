@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use super::*;
 
 fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<V2> {
@@ -200,7 +201,7 @@ fn sweep_straight_and_mitered_l_path() {
 #[test]
 fn sweep_along_arc_matches_pappus() {
     // quarter circle R = 3 in plan, round profile r = 0.2: V = A·R·θ
-    let b = (PI / 8.0).tan();
+    let b = (PI / 8.0).tan_p();
     let f = Form::Sweep {
         profile: Section {
             outer: circle(v2(0.0, 0.0), 0.2),

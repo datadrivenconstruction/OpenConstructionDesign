@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use super::*;
 use crate::views::tests::room_6x4;
 use crate::{LayerSpec, OpeningSpec, PlanViewSpec, ViewPrim, WallSpec};
@@ -345,7 +346,7 @@ fn auto_arc_wall_lengths_and_radius() {
         (0.0, 0.0, 5.0, 90.0)
     );
     // bulge change: radius follows (half-sweep 60°, chord 10 → R = 5/sin 60°)
-    m.set_wall_bulge(arc, (std::f64::consts::PI / 6.0).tan())
+    m.set_wall_bulge(arc, (std::f64::consts::PI / 6.0).tan_p())
         .unwrap();
     let rad = m
         .dims(lv)
@@ -353,7 +354,7 @@ fn auto_arc_wall_lengths_and_radius() {
         .into_iter()
         .find(|a| a.spec.kind == DimKind::Radial)
         .unwrap();
-    assert!((rad.geom.value() - 5.0 / (std::f64::consts::PI / 3.0).sin()).abs() < 1e-9);
+    assert!((rad.geom.value() - 5.0 / (std::f64::consts::PI / 3.0).sin_p()).abs() < 1e-9);
 }
 
 #[test]

@@ -4,6 +4,7 @@
 //! Quantities are exact: prism = area × height, circle = πd²/4·h; meshes are for display only
 //! (a circle becomes a 32-gon). A strip footing is a `layered::Strip` with wall joints (model).
 
+use crate::pm::Pm;
 use std::f64::consts::PI;
 
 use crate::math::{v2, v3, V2};
@@ -158,7 +159,7 @@ fn circle(c: V2, r: f64) -> Vec<V2> {
     (0..CIRCLE_SEGS)
         .map(|i| {
             let a = 2.0 * PI * i as f64 / CIRCLE_SEGS as f64;
-            c + v2(r * a.cos(), r * a.sin())
+            c + v2(r * a.cos_p(), r * a.sin_p())
         })
         .collect()
 }
@@ -217,7 +218,7 @@ impl Isolated {
         if self.round {
             return circle(self.center, s.w / 2.0);
         }
-        let (c, sn) = (self.rotation.cos(), self.rotation.sin());
+        let (c, sn) = (self.rotation.cos_p(), self.rotation.sin_p());
         let (hx, hy) = (s.w / 2.0, s.l / 2.0);
         [(-hx, -hy), (hx, -hy), (hx, hy), (-hx, hy)]
             .iter()

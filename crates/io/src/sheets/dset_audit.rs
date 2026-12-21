@@ -5,6 +5,7 @@
 //! and viewports, blank title block cells, levels on no sheet, and drawings that leave the frame
 //! or lie on each other. Every finding names its sheet and the command that fixes it.
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use ddc_model::{DimRef, Model, Side, TagCat, TagHost, ViewPrim, ViewRef, DSET_FIELD};
@@ -145,7 +146,7 @@ fn openings(m: &Model, level: i64) -> Result<Vec<Opening>, SheetError> {
     Ok(rows
         .into_iter()
         .map(|(id, kind, mark, [along, width, ax, ay, bx, by])| {
-            let l = (bx - ax).hypot(by - ay).max(1e-9);
+            let l = (bx - ax).hypot_p(by - ay).max(1e-9);
             let at = |t: f64| (ax + (bx - ax) / l * t, ay + (by - ay) / l * t);
             Opening { id, mark: mark.trim().to_string(), kind, ends: [at(along), at(along + width)] }
         })

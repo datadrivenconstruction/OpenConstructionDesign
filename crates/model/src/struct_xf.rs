@@ -4,6 +4,7 @@
 //! matching `Target`s. Elements that follow a host (column, wall, member) refuse to move alone:
 //! regeneration would put them back.
 
+use ddc_geom::pm::Pm;
 use crate::modify::{ModifyError, Target};
 use crate::Error;
 use rusqlite::{params, Connection, OptionalExtension};
@@ -17,8 +18,8 @@ fn refuse<T>(what: &'static str, t: Target) -> Result<T, Error> {
 
 /// Direction angle after the transform; a mirror reverses it so the layout side is mirrored too.
 fn turned(a: f64, v: &dyn Fn(P) -> P, mir: bool) -> f64 {
-    let d = v((a.cos(), a.sin()));
-    let r = d.1.atan2(d.0);
+    let d = v((a.cos_p(), a.sin_p()));
+    let r = d.1.atan2_p(d.0);
     if mir {
         r + std::f64::consts::PI
     } else {

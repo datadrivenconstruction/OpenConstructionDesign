@@ -7,6 +7,7 @@
 //! Section profiles are JSON `[[x, y, bulge], ...]`; a `sweep_profile` row with the same name
 //! overrides the built-in profile.
 
+use ddc_geom::pm::Pm;
 use ddc_geom::cut::Cutter;
 use ddc_geom::math::{Tol, V2, V3};
 use ddc_geom::mesh::Mesh;
@@ -715,8 +716,8 @@ fn corner(f0: &Face, f1: &Face, guess: V2) -> V2 {
 
 /// Bulge of a circle arc centred at `c` from p to q on the same side as `old`.
 fn rebulge(c: V2, p: V2, q: V2, old: f64) -> f64 {
-    let (ap, aq) = ((p - c).y.atan2((p - c).x), (q - c).y.atan2((q - c).x));
-    let want = 4.0 * old.atan();
+    let (ap, aq) = ((p - c).y.atan2_p((p - c).x), (q - c).y.atan2_p((q - c).x));
+    let want = 4.0 * old.atan_p();
     let (pi, tau) = (std::f64::consts::PI, 2.0 * std::f64::consts::PI);
     let mut d = aq - ap;
     while d - want > pi {
@@ -725,7 +726,7 @@ fn rebulge(c: V2, p: V2, q: V2, old: f64) -> f64 {
     while want - d > pi {
         d += tau;
     }
-    (d / 4.0).tan()
+    (d / 4.0).tan_p()
 }
 
 fn wall_faces(db: &Connection, walls: &[i64], side: i8) -> Result<(Vec<Face>, bool), Error> {
@@ -1228,7 +1229,7 @@ impl Model {
         rise: f64,
         depth: f64,
     ) -> Result<i64, Error> {
-        let span = (b.0 - a.0).hypot(b.1 - a.1);
+        let span = (b.0 - a.0).hypot_p(b.1 - a.1);
         // steeper than 0.4 of the span (|bulge| > 0.8) the springings are almost vertical: the body at t/cos θ goes downward
         if !(span > 1e-6 && rise > 0.0 && rise <= MAX_BULGE * span / 2.0 + 1e-12) {
             return invalid("barrel roof: rise must be in (0, 0.4·span]");
@@ -1659,7 +1660,7 @@ impl Model {
                 let (p, q) = (ring[i], ring[(i + 1) % n]);
                 (q.0 - p.0, q.1 - p.1)
             })
-            .max_by(|a, b| a.0.hypot(a.1).total_cmp(&b.0.hypot(b.1)))
+            .max_by(|a, b| a.0.hypot_p(a.1).total_cmp(&b.0.hypot_p(b.1)))
             .unwrap_or((1.0, 0.0));
         self.add_taper(&TaperSpec {
             level,
@@ -2137,7 +2138,7 @@ mod tests {
         m.apply_roof_preset(id, Preset::Shed, 20.0, None, 0.0)
             .unwrap();
         let q = m.roof_quantities(id).unwrap().geom;
-        near(q.area, 60.0 / 20f64.to_radians().cos(), 1e-9, "shed area");
+        near(q.area, 60.0 / 20f64.to_radians().cos_p(), 1e-9, "shed area");
         m.undo().unwrap();
         near(
             m.roof_quantities(id).unwrap().geom.ridge,
@@ -2164,12 +2165,12 @@ mod tests {
             .unwrap();
         let q = m.roof_quantities(id).unwrap();
         // shallow vault |bulge| = 0.8: arc R·θ, segment R²/2·(θ − sin θ)
-        let th = 4.0 * 0.8f64.atan();
-        let r = 3.0 / (th / 2.0).sin();
+        let th = 4.0 * 0.8f64.atan_p();
+        let r = 3.0 / (th / 2.0).sin_p();
         near(q.geom.area, r * th * 10.0, 1e-3, "vault area");
         near(
             q.geom.volume_under,
-            r * r / 2.0 * (th - th.sin()) * 10.0,
+            r * r / 2.0 * (th - th.sin_p()) * 10.0,
             2e-3,
             "vault volume",
         );
@@ -2193,7 +2194,7 @@ mod tests {
     fn join_extends_gable_to_main_roof_and_unjoin_restores() {
         let (mut m, l, st) = setup();
         // main: slopes z = 3 + 0.5·(distance from the eave), ridge along x at y = 5
-        let deg = 0.5f64.atan().to_degrees();
+        let deg = 0.5f64.atan_p().to_degrees();
         let main = m
             .add_roof(&footprint(
                 l,
@@ -2697,7 +2698,7 @@ mod tests {
     #[test]
     fn broken_join_target_degrades_instead_of_blocking_edits() {
         let (mut m, l, st) = setup();
-        let deg = 0.5f64.atan().to_degrees();
+        let deg = 0.5f64.atan_p().to_degrees();
         let main = m
             .add_roof(&footprint(
                 l,
@@ -2858,7 +2859,7 @@ mod tests {
             .map(|p| p.z)
             .fold(f64::MAX, f64::min);
         assert!(
-            zmin > 4.0 - 0.2 / (2.0 * 0.8f64.atan()).cos() - 1e-6,
+            zmin > 4.0 - 0.2 / (2.0 * 0.8f64.atan_p()).cos_p() - 1e-6,
             "zmin {zmin}"
         );
         let n0 = m.roof_edge_bodies(None).unwrap().len();

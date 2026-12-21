@@ -4,6 +4,7 @@
 //! Decoders return `Err` on any inconsistency; the caller
 //! counts the object as failed and continues.
 
+use ddc_geom::pm::Pm;
 use super::annot;
 use super::bits::{crc16, mc, ms, umc, Bits};
 use super::header::{split_strings, Tri};
@@ -1617,12 +1618,12 @@ pub(crate) fn entity(
                         t.m.p3()
                     })();
                     if let Ok(d) = dir {
-                        let len = d[0].hypot(d[1]);
+                        let len = d[0].hypot_p(d[1]);
                         if d.iter().all(|x| x.is_finite())
                             && d[2].abs() < 1e-6
                             && (len - 1.0).abs() < 1e-3
                         {
-                            rot = d[1].atan2(d[0]);
+                            rot = d[1].atan2_p(d[0]);
                         }
                     }
                     Kind::Table {

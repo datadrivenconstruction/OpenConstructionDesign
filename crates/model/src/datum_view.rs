@@ -7,6 +7,7 @@
 //! A grid's 2D row stores endpoints as parameters along the model line (ax, bx are metres from its
 //! start along the chord, ay = by = 0): moving or rotating the grid moves the view extents too.
 
+use ddc_geom::pm::Pm;
 use rusqlite::{params, Connection, OptionalExtension};
 
 use std::collections::HashMap;
@@ -58,7 +59,7 @@ fn grid_frame(db: &Connection, id: i64) -> Result<((f64, f64), (f64, f64), bool)
     let g = crate::datum::load_grid(db, id)?
         .ok_or_else(|| Error::Invalid(format!("no such grid {id}")))?;
     let (a, b) = (g.spec.a, g.spec.b);
-    let l = (b.0 - a.0).hypot(b.1 - a.1).max(1e-12);
+    let l = (b.0 - a.0).hypot_p(b.1 - a.1).max(1e-12);
     Ok((a, ((b.0 - a.0) / l, (b.1 - a.1) / l), g.spec.bulge != 0.0))
 }
 
@@ -251,7 +252,7 @@ impl Model {
                 let t = |p: (f64, f64)| (p.0 - a.0) * u.0 + (p.1 - a.1) * u.1;
                 let (t0, t1) = if arc {
                     let g = self.grid(id)?;
-                    (0.0, (g.spec.b.0 - a.0).hypot(g.spec.b.1 - a.1))
+                    (0.0, (g.spec.b.0 - a.0).hypot_p(g.spec.b.1 - a.1))
                 } else {
                     (t(e.a), t(e.b))
                 };

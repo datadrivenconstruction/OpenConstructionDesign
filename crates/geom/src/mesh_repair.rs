@@ -7,6 +7,7 @@
 //! small holes and returns a readable report. Everything is deterministic (ordered maps only),
 //! capped by iteration and triangle limits, and returns errors instead of panicking.
 
+use crate::pm::Pm;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
@@ -627,7 +628,7 @@ pub fn remesh(m: &Mesh, opts: &RemeshOpts) -> Result<(Mesh, RemeshReport), Repai
     let mut tris = src.triangles.clone();
     let mut fo = fo_of(&src);
     let (hi, lo) = (opts.target_edge * 4.0 / 3.0, opts.target_edge * 0.8);
-    let cos_tol = opts.feature_angle_deg.to_radians().cos();
+    let cos_tol = opts.feature_angle_deg.to_radians().cos_p();
     let mut rep = RemeshReport::default();
     for it in 0..opts.iterations.min(MAX_ITERATIONS) {
         let (s, capped) = split_pass(&mut pos, &mut tris, &mut fo, hi, opts.max_triangles);

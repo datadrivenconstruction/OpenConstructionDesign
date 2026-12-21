@@ -5,6 +5,7 @@
 //! and a cantilever roof ring (radial trusses on a front and a back column, the back-span
 //! holding the reach down). Every column top is a node of the members it carries.
 
+use crate::pm::Pm;
 use super::lattice::{Frame, MemRole, Pattern, Secs};
 use crate::math::{v3, V3};
 
@@ -164,8 +165,8 @@ pub fn cantilever_ring(r: &RingRoof, pat: Pattern) -> Result<Frame, String> {
     st.extend((1..=m2).map(|k| (reach + backspan * k as f64 / m2 as f64, d - 0.4 * d * k as f64 / m2 as f64)));
     let at = |i: usize, s: f64, dz: f64| {
         let th = std::f64::consts::TAU * (i % bays) as f64 / bays as f64;
-        let edge = v3(a * th.cos(), b * th.sin(), 0.0);
-        let nn = v3(th.cos() / a, th.sin() / b, 0.0);
+        let edge = v3(a * th.cos_p(), b * th.sin_p(), 0.0);
+        let nn = v3(th.cos_p() / a, th.sin_p() / b, 0.0);
         let nn = nn * (1.0 / nn.len());
         let p = edge + nn * s;
         v3(p.x, p.y, height - dz)
@@ -265,7 +266,7 @@ mod tests {
         let far = f
             .nodes
             .iter()
-            .map(|p| c.iter().map(|(lo, _)| (lo.x - p.x).hypot(lo.y - p.y)).fold(f64::MAX, f64::min))
+            .map(|p| c.iter().map(|(lo, _)| (lo.x - p.x).hypot_p(lo.y - p.y)).fold(f64::MAX, f64::min))
             .fold(0.0, f64::max);
         assert!((far - 25.0).abs() < 0.5, "{far}");
         let short = RingRoof { backspan: 5.0, ..r };

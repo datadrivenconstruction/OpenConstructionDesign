@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use super::*;
 use ddc_geom::arc::BulgeRing;
 use ddc_geom::mesh::Mesh;
@@ -13,7 +14,7 @@ fn near(a: V3, b: V3, tol: f64) -> bool {
 fn frame_along(o: V3, dir: V3, roll: f64) -> Frame {
     let z = dir.normalized();
     let (ey, ez) = basis(z);
-    let x = ey * roll.cos() + ez * roll.sin();
+    let x = ey * roll.cos_p() + ez * roll.sin_p();
     Frame {
         o,
         x,

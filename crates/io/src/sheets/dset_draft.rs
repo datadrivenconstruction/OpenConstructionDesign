@@ -4,6 +4,7 @@
 //! model's own view: hatched outlines, slope arrows, sizes beside lines, layer bands. All of it is
 //! read from the model when the sheet is drawn; sizes on paper follow the scale of the view.
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeMap, HashSet};
 
 use ddc_geom::poly;
@@ -80,7 +81,7 @@ impl Draft {
         // the note hangs from the top of its first line
         let up = self.mm(H * (1.0 + (lines - 1.0) * 1.5) / 2.0);
         let r = rot.to_radians();
-        let mut n = TextNote::new((at.0 - r.sin() * up, at.1 + r.cos() * up), s);
+        let mut n = TextNote::new((at.0 - r.sin_p() * up, at.1 + r.cos_p() * up), s);
         n.align = TextAlign::Center;
         n.rot_deg = rot;
         self.put(AnnoShape::Text(n), THIN);
@@ -106,7 +107,7 @@ impl Draft {
 }
 
 fn unit(d: P) -> Option<P> {
-    let l = d.0.hypot(d.1);
+    let l = d.0.hypot_p(d.1);
     (l > 1e-9).then(|| (d.0 / l, d.1 / l))
 }
 
@@ -116,7 +117,7 @@ fn lerp(a: P, b: P, t: f64) -> P {
 
 /// Rotation that keeps a text along `d` readable from below or from the right.
 fn upright(d: P) -> f64 {
-    let a = d.1.atan2(d.0).to_degrees();
+    let a = d.1.atan2_p(d.0).to_degrees();
     match a {
         a if a > 90.0 + 1e-6 => a - 180.0,
         a if a <= -90.0 + 1e-6 => a + 180.0,
@@ -185,15 +186,15 @@ fn fall(pts: &[ddc_geom::V3]) -> Option<(P, f64)> {
         z += (a.x - b.x) * (a.y + b.y);
     }
     let s = z.signum();
-    let flat = x.hypot(y);
-    let deg = flat.atan2(z.abs()).to_degrees();
+    let flat = x.hypot_p(y);
+    let deg = flat.atan2_p(z.abs()).to_degrees();
     unit((x * s, y * s)).filter(|_| (0.2..89.0).contains(&deg)).map(|d| (d, deg))
 }
 
 /// The slope as written: degrees, with per cent where it is small.
 fn slope_text(deg: f64, sep: &str) -> String {
     match deg < 10.0 {
-        true => format!("{deg:.0}\u{b0} ({:.1} %)", deg.to_radians().tan() * 100.0).replace('.', sep),
+        true => format!("{deg:.0}\u{b0} ({:.1} %)", deg.to_radians().tan_p() * 100.0).replace('.', sep),
         false => format!("{deg:.0}\u{b0}"),
     }
 }
@@ -271,7 +272,7 @@ fn roof(g: &Roof, id: i64, name: String, area: f64, dr: &mut Draft, text: Text, 
                 let rot = upright(d);
                 let r = rot.to_radians();
                 let up = dr.mm(H / 2.0 + 1.2);
-                dr.text((arrow_at.0 - r.sin() * up, arrow_at.1 + r.cos() * up), rot, &slope_text(deg, sep));
+                dr.text((arrow_at.0 - r.sin_p() * up, arrow_at.1 + r.cos_p() * up), rot, &slope_text(deg, sep));
             }
         }
         if !named {
@@ -289,7 +290,7 @@ fn roof_levels(g: &Roof, dr: &mut Draft, text: Text, sep: &str) {
         let mut by: BTreeMap<i64, (f64, P, P, f64)> = BTreeMap::new();
         for l in g.lines.iter().filter(|l| l.kind == kind && (l.a.z - l.b.z).abs() < 1e-3) {
             let (a, b) = ((l.a.x, l.a.y), (l.b.x, l.b.y));
-            let long = (b.0 - a.0).hypot(b.1 - a.1);
+            let long = (b.0 - a.0).hypot_p(b.1 - a.1);
             let e = by.entry((l.a.z * 1000.0).round() as i64).or_insert((long, a, b, l.a.z));
             if long > e.0 {
                 *e = (long, a, b, l.a.z);
@@ -302,7 +303,7 @@ fn roof_levels(g: &Roof, dr: &mut Draft, text: Text, sep: &str) {
             let rot = upright(u);
             let r = rot.to_radians();
             // on the roof's side of the eaves, above the ridge; near an end, clear of the middle
-            let mut n = (-r.sin(), r.cos());
+            let mut n = (-r.sin_p(), r.cos_p());
             let at = lerp(a, b, half / long);
             let by = dr.mm(H / 2.0 + 1.2);
             let on = |p: P| g.top_at(v2(p.0, p.1)).is_some();
@@ -373,7 +374,7 @@ fn area(r: &[P]) -> f64 {
 fn distances(main: &[P], plot: &[Vec<P>]) -> Vec<(P, P)> {
     let ccw = area(main) > 0.0;
     let edges: Vec<(P, P)> = (0..main.len()).map(|i| (main[i], main[(i + 1) % main.len()])).collect();
-    let long = |e: &(P, P)| (e.1 .0 - e.0 .0).hypot(e.1 .1 - e.0 .1);
+    let long = |e: &(P, P)| (e.1 .0 - e.0 .0).hypot_p(e.1 .1 - e.0 .1);
     let Some(u) = edges.iter().max_by(|a, b| long(a).total_cmp(&long(b))).and_then(|e| unit((e.1 .0 - e.0 .0, e.1 .1 - e.0 .1))) else {
         return vec![];
     };
@@ -421,7 +422,7 @@ fn entrances(m: &Model, level: i64, rings: &[Vec<P>], dr: &mut Draft, text: Text
             _ => continue,
         };
         let Some(face) = rings.iter().filter_map(|r| hit(c, n, r)).min_by(|p, q| {
-            (p.0 - c.0).hypot(p.1 - c.1).total_cmp(&(q.0 - c.0).hypot(q.1 - c.1))
+            (p.0 - c.0).hypot_p(p.1 - c.1).total_cmp(&(q.0 - c.0).hypot_p(q.1 - c.1))
         }) else {
             continue;
         };
@@ -522,7 +523,7 @@ pub(super) fn runs(m: &Model, level: i64, domain: &str, dr: &mut Draft, text: Te
         let Some(pts) = ddc_model::parse_points(&pts) else {
             continue;
         };
-        let len = |s: &[(f64, f64, f64)]| (s[1].0 - s[0].0).hypot(s[1].1 - s[0].1);
+        let len = |s: &[(f64, f64, f64)]| (s[1].0 - s[0].0).hypot_p(s[1].1 - s[0].1);
         let Some(s) = pts.windows(2).max_by(|a, b| len(a).total_cmp(&len(b))).filter(|s| len(s) >= LABEL_RUN) else {
             continue;
         };
@@ -536,7 +537,7 @@ pub(super) fn runs(m: &Model, level: i64, domain: &str, dr: &mut Draft, text: Te
         let half = dr.mm(text_w(&what, H) / 2.0);
         let at = lerp(a, b, (0.25f64).max((half / len(s)).min(0.5)));
         let by = w.max(h) / 2.0 + dr.mm(H / 2.0 + 1.0);
-        dr.text((at.0 - r.sin() * by, at.1 + r.cos() * by), rot, &what);
+        dr.text((at.0 - r.sin_p() * by, at.1 + r.cos_p() * by), rot, &what);
     }
     Ok(ids)
 }
@@ -682,7 +683,7 @@ fn top_face(ring: &[V2], frame: &[V2; 4]) -> Option<(V2, f64)> {
     let mut best: Option<(V2, f64)> = None;
     for i in 0..ring.len() {
         let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
-        let l = (b.x - a.x).hypot(b.y - a.y);
+        let l = (b.x - a.x).hypot_p(b.y - a.y);
         if l < 1e-3 || on_frame(a, b) {
             continue;
         }

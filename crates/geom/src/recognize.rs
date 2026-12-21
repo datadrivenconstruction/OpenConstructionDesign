@@ -7,6 +7,7 @@
 //! are extended to their neighbours so that `join` builds L/T/X; crossings are cut by `resolve_crossings`.
 //! Complexity is O(n log n) plus an offset window; the traversal order is fixed, so the result is deterministic.
 
+use crate::pm::Pm;
 use std::f64::consts::PI;
 
 use crate::grid::{bbox_of, BoxGrid};
@@ -112,7 +113,7 @@ pub fn recognize_walls(segs: &[Seg], opt: &Options) -> Recognized {
             short.push(i);
             continue;
         }
-        let mut th = v.y.atan2(v.x);
+        let mut th = v.y.atan2_p(v.x);
         if th < 0.0 {
             th += PI;
         }

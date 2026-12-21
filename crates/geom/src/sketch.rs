@@ -7,6 +7,7 @@
 //! ½∮(x dy − y dx) is a closed formula for arcs and ellipses, and Gauss quadrature per span for splines
 //! (the integrand is a degree-5 polynomial; 3 nodes are exact). Tessellation points lie on the curve.
 
+use crate::pm::Pm;
 use crate::math::{v2, V2};
 use std::f64::consts::PI;
 
@@ -45,7 +46,7 @@ const GL3: [(f64, f64); 3] = [
 ];
 
 fn rot(v: V2, a: f64) -> V2 {
-    let (s, c) = a.sin_cos();
+    let (s, c) = a.sin_cos_p();
     v2(v.x * c - v.y * s, v.x * s + v.y * c)
 }
 
@@ -61,7 +62,7 @@ impl SketchCurve {
             (sq(a) * (m.y - b.y) + sq(m) * (b.y - a.y) + sq(b) * (a.y - m.y)) / d,
             (sq(a) * (b.x - m.x) + sq(m) * (a.x - b.x) + sq(b) * (m.x - a.x)) / d,
         );
-        let ang = |p: V2| (p.y - c.y).atan2(p.x - c.x);
+        let ang = |p: V2| (p.y - c.y).atan2_p(p.x - c.x);
         let (a0, am, a1) = (ang(a), ang(m), ang(b));
         let ccw = |x: f64| (x - a0).rem_euclid(2.0 * PI);
         let sweep = if ccw(am) < ccw(a1) {
@@ -147,7 +148,7 @@ impl SketchCurve {
             SketchCurve::Line { a, b } => *a + (*b - *a) * t,
             SketchCurve::Arc { c, r, a0, sweep } => {
                 let a = a0 + sweep * t;
-                *c + v2(a.cos(), a.sin()) * *r
+                *c + v2(a.cos_p(), a.sin_p()) * *r
             }
             SketchCurve::Ellipse {
                 c,
@@ -158,7 +159,7 @@ impl SketchCurve {
                 sweep,
             } => {
                 let a = t0 + sweep * t;
-                *c + rot(v2(rx * a.cos(), ry * a.sin()), *ro)
+                *c + rot(v2(rx * a.cos_p(), ry * a.sin_p()), *ro)
             }
             SketchCurve::Spline { ctrl } => Self::spline_eval(ctrl, t * Self::spans(ctrl) as f64).0,
         }
@@ -235,7 +236,7 @@ impl SketchCurve {
             SketchCurve::Line { a, b } => a.cross(*b) / 2.0,
             SketchCurve::Arc { c, r, a0, sweep } => {
                 let a1 = a0 + sweep;
-                0.5 * (c.x * r * (a1.sin() - a0.sin()) - c.y * r * (a1.cos() - a0.cos())
+                0.5 * (c.x * r * (a1.sin_p() - a0.sin_p()) - c.y * r * (a1.cos_p() - a0.cos_p())
                     + r * r * sweep)
             }
             SketchCurve::Ellipse {
@@ -288,7 +289,7 @@ impl SketchCurve {
             SketchCurve::Line { a, b } => *b - *a,
             SketchCurve::Arc { r, a0, sweep, .. } => {
                 let a = a0 + sweep * t;
-                v2(-a.sin(), a.cos()) * (r * sweep)
+                v2(-a.sin_p(), a.cos_p()) * (r * sweep)
             }
             SketchCurve::Ellipse {
                 rx,
@@ -299,7 +300,7 @@ impl SketchCurve {
                 ..
             } => {
                 let a = t0 + sweep * t;
-                rot(v2(-rx * a.sin(), ry * a.cos()), *ro) * *sweep
+                rot(v2(-rx * a.sin_p(), ry * a.cos_p()), *ro) * *sweep
             }
             SketchCurve::Spline { ctrl } => {
                 let n = Self::spans(ctrl) as f64;
@@ -351,7 +352,7 @@ fn arc_steps(r: f64, sweep: f64, sag: f64) -> usize {
     let step = if r <= sag {
         PI / 8.0
     } else {
-        (2.0 * (1.0 - sag / r).acos()).min(PI / 8.0)
+        (2.0 * (1.0 - sag / r).acos_p()).min(PI / 8.0)
     };
     (sweep / step).ceil().max(1.0) as usize
 }
@@ -972,7 +973,7 @@ fn outer_cycle(
         .expect("edges exist");
     // clockwise angle from direction `r` to `d`, in (0, 2π]
     let cw = |r: V2, d: V2| {
-        let a = -r.cross(d).atan2(r.dot(d));
+        let a = -r.cross(d).atan2_p(r.dot(d));
         if a <= 1e-12 { a + std::f64::consts::TAU } else { a }
     };
     let next = |at: usize, r: V2, skip: Option<usize>| {

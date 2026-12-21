@@ -6,6 +6,7 @@
 //! override wins. A target that no longer exists is reported (`orphan_override`, or
 //! `locked_conflict` for a locked row) and the row is kept.
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeMap, HashMap};
 
 use ddc_geom::analytical::{Release, Tolerances};
@@ -234,7 +235,7 @@ fn mask_of(v: &J) -> Option<([bool; 6], bool)> {
 
 /// Rotates the section axes (y, z) about x by `rad`.
 fn roll(y: V3, z: V3, rad: f64) -> (V3, V3) {
-    let (c, s) = (rad.cos(), rad.sin());
+    let (c, s) = (rad.cos_p(), rad.sin_p());
     (y * c + z * s, z * c - y * s)
 }
 

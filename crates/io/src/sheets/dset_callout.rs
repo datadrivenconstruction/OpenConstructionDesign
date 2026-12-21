@@ -3,6 +3,7 @@
 //! Frames on plans and sections around the parts another sheet of the set draws larger, with the
 //! number of that view and of its sheet. Read from the placements, so they follow a renumbering.
 
+use ddc_geom::pm::Pm;
 use ddc_model::{Model, ViewRef, ViewportDef, DSET_FIELD};
 
 use super::dset::mark_box;
@@ -112,7 +113,7 @@ pub(super) fn draw(
             continue;
         };
         let to = [o[0] - corner[0], o[1] - corner[1]];
-        let l = to[0].hypot(to[1]);
+        let l = to[0].hypot_p(to[1]);
         pen.line(vec![corner, [o[0] - to[0] / l * R, o[1] - to[1] / l * R]], false, WEIGHT, TAGS);
         pen.line(arc_pts(o, R, 0.0, 360.0), true, WEIGHT, TAGS);
         pen.line(vec![[o[0] - R, o[1]], [o[0] + R, o[1]]], false, WEIGHT, TAGS);

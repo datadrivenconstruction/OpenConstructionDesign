@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use super::*;
 use crate::csg::BoolOp;
 use crate::math::{v3, Tol, V3};
@@ -88,8 +89,8 @@ fn circle_nurbs_exact_radius() {
     assert!(dist(circ.point(0.0), circ.point(1.0)) <= 1e-12);
     let (x, y) = frame(xa, ya).unwrap();
     let arc = Curve::arc(c, xa, ya, r, 0.3, 2.0).unwrap();
-    assert!(dist(arc.point(0.0), c + (x * 0.3f64.cos() + y * 0.3f64.sin()) * r) <= 1e-12);
-    assert!(dist(arc.point(1.0), c + (x * 2.0f64.cos() + y * 2.0f64.sin()) * r) <= 1e-12);
+    assert!(dist(arc.point(0.0), c + (x * 0.3f64.cos_p() + y * 0.3f64.sin_p()) * r) <= 1e-12);
+    assert!(dist(arc.point(1.0), c + (x * 2.0f64.cos_p() + y * 2.0f64.sin_p()) * r) <= 1e-12);
     for k in 0..=100 {
         assert!(((arc.point(k as f64 / 100.0) - c).len() - r).abs() <= 1e-12);
     }
@@ -456,7 +457,7 @@ fn stack_derivatives_are_the_general_ones_to_the_bit() {
         };
         let at = |i: usize, j: usize| (i as f64, j as f64);
         let grid: Vec<(f64, f64)> = (0..nu).flat_map(|i| (0..nv).map(move |j| at(i, j))).collect();
-        let ctrl = grid.iter().map(|&(x, y)| v3(2.3 * x + 0.1 * y, 1.7 * y, (0.9 * x).sin() * (1.1 * y).cos())).collect();
+        let ctrl = grid.iter().map(|&(x, y)| v3(2.3 * x + 0.1 * y, 1.7 * y, (0.9 * x).sin_p() * (1.1 * y).cos_p())).collect();
         let weights = grid.iter().map(|&(x, y)| 1.0 + 0.1 * ((x * 3.0 + y) % 4.0)).collect();
         let s = Surface::new(pu, pv, knots(pu, nu), knots(pv, nv), nu, nv, ctrl, weights).unwrap();
         for i in -1..=12 {

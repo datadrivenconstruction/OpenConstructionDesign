@@ -6,6 +6,7 @@
 //! Auto-dimensioning: exterior faces (a ray outward hits no other walls) get chains of
 //! openings, axes and overall size along a face of any orientation; arc walls get arc lengths and radius.
 
+use ddc_geom::pm::Pm;
 use std::collections::BTreeMap;
 
 use ddc_geom::arc::ArcAxis;
@@ -324,7 +325,7 @@ impl W {
             Some(ax) => {
                 let a = ax.angle_at(t);
                 let r = ax.radius_at(o);
-                v2(ax.center.x + r * a.cos(), ax.center.y + r * a.sin())
+                v2(ax.center.x + r * a.cos_p(), ax.center.y + r * a.sin_p())
             }
             None => {
                 let (dx, dy) = (self.b.0 - self.a.0, self.b.1 - self.a.1);
@@ -583,8 +584,8 @@ impl Ctx<'_> {
                 Some(DimGeom::Arc {
                     center: (ax.center.x, ax.center.y),
                     radius: r,
-                    a0: dim::deg(v2(a0.cos(), a0.sin())),
-                    a1: dim::deg(v2(a1.cos(), a1.sin())),
+                    a0: dim::deg(v2(a0.cos_p(), a0.sin_p())),
+                    a1: dim::deg(v2(a1.cos_p(), a1.sin_p())),
                     value: dim::arc_length(r, t0, t1),
                 })
             }
@@ -843,7 +844,7 @@ fn grid_specs(level: i64, axes: &[crate::GridAxis]) -> Vec<DimSpec> {
             .iter()
             .filter_map(|g| {
                 let (dx, dy) = (g.b.0 - g.a.0, g.b.1 - g.a.1);
-                let l = dx.hypot(dy);
+                let l = dx.hypot_p(dy);
                 if l < 1e-9 {
                     None
                 } else if vertical && (dx / l).abs() < 1e-6 {

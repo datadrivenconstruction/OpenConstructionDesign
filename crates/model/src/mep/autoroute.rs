@@ -7,6 +7,7 @@
 //! gravity drains their fall and yields a `MepBuild` with metrics. Nothing is written: the
 //! caller applies the build (one undo step) or shows the variants.
 
+use ddc_geom::pm::Pm;
 use std::collections::HashMap;
 
 use ddc_geom::math::{v2, v3, V2, V3};
@@ -225,7 +226,7 @@ fn free_riser_spot(at: V2, free: &dyn Fn(V2) -> bool) -> (V2, Option<(f64, f64)>
         let r = k as f64 * 0.1;
         for d in 0..8 {
             let a = d as f64 * std::f64::consts::FRAC_PI_4;
-            let (dx, dy) = (r * a.cos(), r * a.sin());
+            let (dx, dy) = (r * a.cos_p(), r * a.sin_p());
             let p = v2(at.x + dx, at.y + dy);
             if free(p) {
                 return (p, Some((dx, dy)));
@@ -461,7 +462,7 @@ fn duct_half(s: &Section) -> f64 {
 fn half(s: &Section) -> f64 {
     match s.envelope() {
         Shape::Round { d } => d / 2.0,
-        Shape::Rect { w, h } | Shape::Oval { w, h } => w.hypot(h) / 2.0,
+        Shape::Rect { w, h } | Shape::Oval { w, h } => w.hypot_p(h) / 2.0,
     }
 }
 
@@ -512,7 +513,7 @@ fn layer_drop(kind: SystemKind) -> f64 {
 /// Half-full capacity of a drain (Manning), l/s.
 fn drain_capacity(d: f64, pct: f64) -> f64 {
     let a = std::f64::consts::PI * d * d / 8.0;
-    a * (d / 4.0).powf(2.0 / 3.0) * (pct / 100.0).sqrt() / MANNING_N * 1000.0
+    a * (d / 4.0).powf_p(2.0 / 3.0) * (pct / 100.0).sqrt() / MANNING_N * 1000.0
 }
 
 /// The circuits of a planned power network, without the devices no route reached.
@@ -694,7 +695,7 @@ pub(super) fn ease_turns(
             continue;
         }
         let (u, w) = (pts[i - 1] - p, pts[i + 1] - p);
-        let level = |d: V3| d.z.abs() < 0.2 * d.x.hypot(d.y);
+        let level = |d: V3| d.z.abs() < 0.2 * d.x.hypot_p(d.y);
         let square = u.normalized().dot(w.normalized()).abs() < 0.1;
         let room = u.len().min(w.len()) > 2.0 * c + keep;
         let alone = joins.iter().all(|j| (*j - p).len() > c + keep);
@@ -853,8 +854,8 @@ fn elbow_chords(r: &RunSpec) -> Vec<(V3, V3)> {
     let (p, rad) = (r.pts(), r.radius(false).max(r.radius(true)));
     let turns = p.windows(3).filter_map(|w| {
         let (u, v) = (w[0] - w[1], w[2] - w[1]);
-        let half = u.normalized().dot(v.normalized()).clamp(-1.0, 1.0).acos() / 2.0;
-        let t = (rad / half.tan()).min(u.len()).min(v.len());
+        let half = u.normalized().dot(v.normalized()).clamp(-1.0, 1.0).acos_p() / 2.0;
+        let t = (rad / half.tan_p()).min(u.len()).min(v.len());
         (t > 1e-6).then(|| (w[1] + u.normalized() * t, w[1] + v.normalized() * t))
     });
     turns.collect()
@@ -2495,7 +2496,7 @@ impl Model {
         let o = pv(main.at);
         for (i, (c, n)) in devices.iter().enumerate() {
             let p = at(*c, n)?;
-            order.push(((p.y - o.y).atan2(p.x - o.x), i));
+            order.push(((p.y - o.y).atan2_p(p.x - o.x), i));
         }
         order.sort_by(|a, b| a.0.total_cmp(&b.0));
         let rules = super::CableRules::shared();

@@ -6,6 +6,7 @@
 //! Coordinates: a sheet in paper mm (origin bottom-left, Y up), a view in model metres of its
 //! plane (x, y), the model in world metres (x, y, z).
 
+use ddc_geom::pm::Pm;
 use serde::{Deserialize, Serialize};
 
 use crate::topics::{now_secs, Topic, TopicDoc, TopicDocFile, TopicElem};
@@ -353,7 +354,7 @@ pub fn stamp_box(text: &str, h: f64) -> (f64, f64) {
 
 fn tick(a: [f64; 2], b: [f64; 2], half: f64) -> [f64; 2] {
     let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-    let l = dx.hypot(dy).max(f64::MIN_POSITIVE);
+    let l = dx.hypot_p(dy).max(f64::MIN_POSITIVE);
     // 45° to the line, as a dimension tick
     let (ux, uy) = (dx / l, dy / l);
     let s = std::f64::consts::FRAC_1_SQRT_2 * half;
@@ -362,9 +363,9 @@ fn tick(a: [f64; 2], b: [f64; 2], half: f64) -> [f64; 2] {
 
 /// Open head of an arrow pointing at `b`: two sides of length `size` at ±25°.
 fn arrow_head(a: [f64; 2], b: [f64; 2], size: f64) -> Vec<[f64; 2]> {
-    let ang = (a[1] - b[1]).atan2(a[0] - b[0]);
+    let ang = (a[1] - b[1]).atan2_p(a[0] - b[0]);
     let w = 25f64.to_radians();
-    let side = |d: f64| [b[0] + size * (ang + d).cos(), b[1] + size * (ang + d).sin()];
+    let side = |d: f64| [b[0] + size * (ang + d).cos_p(), b[1] + size * (ang + d).sin_p()];
     vec![side(w), b, side(-w)]
 }
 
@@ -389,7 +390,7 @@ pub fn cloud(ring: &[[f64; 2]], arc: f64) -> Vec<[f64; 2]> {
     let mut pts = vec![];
     for i in 0..n {
         let (p, q) = (ring[i], ring[(i + 1) % n]);
-        let len = (q[0] - p[0]).hypot(q[1] - p[1]);
+        let len = (q[0] - p[0]).hypot_p(q[1] - p[1]);
         if len <= 0.0 {
             continue;
         }
@@ -398,10 +399,10 @@ pub fn cloud(ring: &[[f64; 2]], arc: f64) -> Vec<[f64; 2]> {
         let r = len / k as f64 / 2.0;
         for j in 0..k {
             let c = [p[0] + ux * r * (2 * j + 1) as f64, p[1] + uy * r * (2 * j + 1) as f64];
-            let a0 = (-uy).atan2(-ux);
+            let a0 = (-uy).atan2_p(-ux);
             for s in 0..ARC_STEPS {
                 let t = a0 + out * std::f64::consts::PI * s as f64 / ARC_STEPS as f64;
-                pts.push([c[0] + r * t.cos(), c[1] + r * t.sin()]);
+                pts.push([c[0] + r * t.cos_p(), c[1] + r * t.sin_p()]);
             }
         }
     }

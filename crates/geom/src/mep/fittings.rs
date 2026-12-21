@@ -5,6 +5,7 @@
 //! (Idelchik form), contractions and conical expansions. Pipes: Darcy-Weisbach with the
 //! Swamee-Jain friction factor, water properties by temperature.
 
+use crate::pm::Pm;
 use super::PipeSize;
 
 /// Specific heat of air, J/(kg K).
@@ -98,7 +99,7 @@ pub fn contraction_zeta(a1: f64, a2: f64, half_deg: f64) -> f64 {
     if a1 <= 0.0 || a2 >= a1 {
         return 0.0;
     }
-    let abrupt = 0.5 * (1.0 - a2 / a1).powf(0.75);
+    let abrupt = 0.5 * (1.0 - a2 / a1).powf_p(0.75);
     let f = interp(&[(30.0, 0.1), (90.0, 1.0)], half_deg);
     abrupt * f
 }
@@ -109,7 +110,7 @@ pub fn expansion_zeta(a1: f64, a2: f64, half_deg: f64) -> f64 {
     if a2 <= 0.0 || a1 >= a2 {
         return 0.0;
     }
-    let phi = (3.2 * half_deg.to_radians().tan().powf(1.25)).min(1.0);
+    let phi = (3.2 * half_deg.to_radians().tan_p().powf_p(1.25)).min(1.0);
     phi * (1.0 - a1 / a2).powi(2)
 }
 
@@ -151,7 +152,7 @@ pub fn pipe_friction(q: f64, id: f64, t: f64, rough: f64) -> (f64, f64) {
     let f = if re < 2300.0 {
         64.0 / re
     } else {
-        0.25 / ((rough / (3.7 * id) + 5.74 / re.powf(0.9)).log10()).powi(2)
+        0.25 / ((rough / (3.7 * id) + 5.74 / re.powf_p(0.9)).log10_p()).powi(2)
     };
     (v, f / id * water_rho(t) * v * v / 2.0)
 }
@@ -216,7 +217,7 @@ mod tests {
         assert!(close(s, 1.55 * 0.3 - 0.09, 1e-9));
         // 15 degree half-angle, area ratio 1/2: phi = 3.2 * tan(15)^1.25 = 0.6168, x 0.25
         assert!(close(expansion_zeta(0.5, 1.0, 15.0), 0.6168 * 0.25, 2e-3));
-        assert!(close(contraction_zeta(1.0, 0.5, 15.0), 0.1 * 0.5 * 0.5f64.powf(0.75), 1e-9));
+        assert!(close(contraction_zeta(1.0, 0.5, 15.0), 0.1 * 0.5 * 0.5f64.powf_p(0.75), 1e-9));
         assert_eq!(contraction_zeta(0.5, 1.0, 15.0), 0.0);
     }
 

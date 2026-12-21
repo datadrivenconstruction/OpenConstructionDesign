@@ -6,6 +6,7 @@
 //! bounding boxes; strip overlaps are subtracted; strips lying along each other raise a warning), and foundation slabs with
 //! a thickened edge. Quantities live in `struct_qty`.
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeMap, HashMap};
 
 use ddc_geom::arc::{arc_walls, axis_length, ArcAxis, BulgeRing, CHORD_SAG};
@@ -82,7 +83,7 @@ pub const CONCRETE: &str = "Concrete";
 
 /// Offset (ex, ey) in axes rotated by `a`.
 fn turn(v: (f64, f64), a: f64) -> V2 {
-    let (c, s) = (a.cos(), a.sin());
+    let (c, s) = (a.cos_p(), a.sin_p());
     v2(v.0 * c - v.1 * s, v.0 * s + v.1 * c)
 }
 
@@ -778,7 +779,7 @@ fn axis_points(a: V2, b: V2, bulge: f64) -> Vec<V2> {
 /// over a stretch longer than the wider strip, or over most of the shorter one. Strips meeting or
 /// crossing at an angle (L, T and X nodes) do not.
 fn lie_along(p: &[V2], wp: f64, q: &[V2], wq: f64) -> bool {
-    let sin_tol = 10f64.to_radians().sin();
+    let sin_tol = 10f64.to_radians().sin_p();
     let length = |v: &[V2]| v.windows(2).map(|s| (s[1] - s[0]).len()).sum::<f64>();
     let mut shared = 0.0;
     for s in p.windows(2) {
@@ -1884,14 +1885,14 @@ mod tests {
         let (mut m, l0, _) = setup();
         let (r, w, d) = (6.0, 1.0, 1.2);
         let q = std::f64::consts::FRAC_PI_2;
-        let at = |k: f64| (r * (k * q).cos(), r * (k * q).sin());
+        let at = |k: f64| (r * (k * q).cos_p(), r * (k * q).sin_p());
         let ring: Vec<StripFootingSpec> = (0..4)
             .map(|k| StripFootingSpec {
                 level: l0,
                 wall: None,
                 a: at(k as f64),
                 b: at(k as f64 + 1.0),
-                bulge: (std::f64::consts::PI / 8.0).tan(),
+                bulge: (std::f64::consts::PI / 8.0).tan_p(),
                 width: w,
                 depth: d,
                 ecc: 0.0,

@@ -5,6 +5,7 @@
 //! Entity numbers, owner history, relation GlobalIds and geometry details are not compared.
 //! Used by the round-trip tests and by `ddc ifc-diff`.
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
@@ -274,7 +275,7 @@ fn real(x: f64, digits: usize) -> String {
     if x.abs() < 1e-9 {
         return "0".into();
     }
-    let mag = x.abs().log10().floor() as i64;
+    let mag = x.abs().log10_p().floor() as i64;
     let dec = (digits as i64 - 1 - mag).clamp(0, 15) as usize;
     let s = format!("{x:.dec$}");
     let s = if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s };

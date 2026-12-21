@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Smooth shapes: formula outlines, lofts through several sections, rounded cap edges, thin shells.
 
+use crate::pm::Pm;
 use crate::math::{v2, V2};
 use crate::poly;
 use std::f64::consts::{FRAC_PI_2, TAU};
@@ -56,7 +57,7 @@ impl Curve {
         let snap = |x: f64| if x.abs() < 1e-12 { 0.0 } else { x };
         let turn = move |k: usize| {
             let t = TAU * k as f64 / n as f64;
-            (snap(t.cos()), snap(t.sin()))
+            (snap(t.cos_p()), snap(t.sin_p()))
         };
         if self == Curve::Rrect {
             let (x0, x1) = (v[0].min(v[2]), v[0].max(v[2]));
@@ -74,7 +75,7 @@ impl Curve {
             {
                 for k in 0..=m {
                     let t = FRAC_PI_2 * (q as f64 + k as f64 / m as f64);
-                    out.push(v2(cx + r * snap(t.cos()), cy + r * snap(t.sin())));
+                    out.push(v2(cx + r * snap(t.cos_p()), cy + r * snap(t.sin_p())));
                 }
             }
             return Ok(out);
@@ -87,11 +88,11 @@ impl Curve {
                 return Err(format!("a regular polygon has 3 to 200 sides, a whole number: {}", self.usage()));
             }
             let half = std::f64::consts::PI / v[3].round();
-            let r = v[2] / 2.0 / half.cos();
+            let r = v[2] / 2.0 / half.cos_p();
             return Ok((0..v[3].round() as usize)
                 .map(|k| {
                     let t = half * (2 * k + 1) as f64 - FRAC_PI_2;
-                    v2(v[0] + r * t.cos(), v[1] + r * t.sin())
+                    v2(v[0] + r * t.cos_p(), v[1] + r * t.sin_p())
                 })
                 .collect());
         }
@@ -100,7 +101,7 @@ impl Curve {
                 if !(1.2..=20.0).contains(&v[4]) {
                     return Err(bad());
                 }
-                let p = |x: f64| x.signum() * x.abs().powf(2.0 / v[4]);
+                let p = |x: f64| x.signum() * x.abs().powf_p(2.0 / v[4]);
                 Ok((0..n)
                     .map(|k| {
                         let (c, s) = turn(k);
@@ -271,7 +272,7 @@ impl Loft {
         // a bevel is one straight run: no rings between its ends
         let arc_rings = if self.chamfer { 1 } else { steps };
         for j in 1..arc_rings {
-            let s = (FRAC_PI_2 * j as f64 / steps as f64).sin();
+            let s = (FRAC_PI_2 * j as f64 / steps as f64).sin_p();
             zs.push(lo + r0 * (1.0 - s));
             zs.push(hi - r1 * (1.0 - s));
         }

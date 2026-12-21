@@ -4,6 +4,7 @@
 //! those sets that run through the view band are lines. Elevations show no rebar: it sits inside
 //! the concrete.
 
+use ddc_geom::pm::Pm;
 use std::collections::BTreeSet;
 
 use ddc_geom::{v2, V2};
@@ -37,7 +38,7 @@ fn circle(c: V2, r: f64) -> Vec<(f64, f64)> {
     (0..RING_SIDES)
         .map(|k| {
             let a = k as f64 * std::f64::consts::TAU / RING_SIDES as f64;
-            (c.x + r * a.cos(), c.y + r * a.sin())
+            (c.x + r * a.cos_p(), c.y + r * a.sin_p())
         })
         .collect()
 }

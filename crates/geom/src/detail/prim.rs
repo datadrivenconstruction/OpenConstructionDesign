@@ -4,6 +4,7 @@
 //! swept with mitred corners along a polyline in the opening plane, round bars and tubes along
 //! 3D polylines. Every shell is closed and turned outward by its own signed volume.
 
+use crate::pm::Pm;
 use crate::math::{v2, v3, V2, V3};
 use crate::mesh::Mesh;
 use crate::profile::signed_area;
@@ -125,7 +126,7 @@ pub fn ngon(r: f64, n: usize) -> Vec<V2> {
     (0..n)
         .map(|i| {
             let a = std::f64::consts::TAU * (i as f64 + 0.5) / n as f64;
-            v2(r * a.cos(), r * a.sin())
+            v2(r * a.cos_p(), r * a.sin_p())
         })
         .collect()
 }
@@ -294,7 +295,7 @@ pub fn rounded(x0: f64, y0: f64, x1: f64, y1: f64, r: f64, seg: usize) -> Vec<V2
     for (cx, cy, a0) in corners {
         for i in 0..=seg {
             let a = std::f64::consts::TAU * (a0 + 0.25 * i as f64 / seg as f64);
-            out.push(v2(cx + r * a.cos(), cy + r * a.sin()));
+            out.push(v2(cx + r * a.cos_p(), cy + r * a.sin_p()));
         }
     }
     // a radius of half a side makes neighbouring corners meet: one point there

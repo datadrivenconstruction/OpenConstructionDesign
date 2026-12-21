@@ -3,6 +3,7 @@
 //! Native forms recognised in a triangle mesh (world coordinates): a planar vertical prism
 //! (slab), the floor outline of a body (space), a stack of box or round steps (footing).
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use super::{cross, dot, snap, tess, Why, V3};
@@ -63,7 +64,7 @@ fn simplify(mut v: Ring) -> Ring {
         let n = v.len();
         let (a, b, c) = (v[(k + n - 1) % n], v[k], v[(k + 1) % n]);
         let ac = (c.0 - a.0, c.1 - a.1);
-        let l = ac.0.hypot(ac.1);
+        let l = ac.0.hypot_p(ac.1);
         let off = if l < EPS {
             0.0
         } else {
@@ -300,7 +301,7 @@ pub(super) fn sloped_prism(
     if !(z1 - z0 > EPS) || (volume(m) - v).abs() > 1e-4 * v + 1e-9 {
         return Err(NOT);
     }
-    let slope = (g.0.hypot(g.1) > 1e-9).then_some((p, g));
+    let slope = (g.0.hypot_p(g.1) > 1e-9).then_some((p, g));
     Ok((up, z0, z1, slope))
 }
 
@@ -316,7 +317,7 @@ pub(super) fn footprint(m: &tess::Tri) -> Result<(Vec<Ring>, f64, f64), Why> {
                 let (dx, dy) = (b.0 - a.0, b.1 - a.1);
                 let l2 = dx * dx + dy * dy;
                 let t = (((q.0 - a.0) * dx + (q.1 - a.1) * dy) / l2.max(1e-18)).clamp(0.0, 1.0);
-                (a.0 + t * dx - q.0).hypot(a.1 + t * dy - q.1) <= EPS
+                (a.0 + t * dx - q.0).hypot_p(a.1 + t * dy - q.1) <= EPS
             })
         })
     };
@@ -382,14 +383,14 @@ pub(super) fn steps(m: &tess::Tri) -> Result<Steps, Why> {
             pts.iter().map(|p| p.0).sum::<f64>() / n,
             pts.iter().map(|p| p.1).sum::<f64>() / n,
         );
-        let ang = |p: &(f64, f64)| (p.1 - c.1).atan2(p.0 - c.0);
+        let ang = |p: &(f64, f64)| (p.1 - c.1).atan2_p(p.0 - c.0);
         pts.sort_by(|a, b| ang(a).total_cmp(&ang(b)));
         bands.push((pts, c, w[1] - w[0]));
     }
     let c0 = bands[0].1;
     if bands
         .iter()
-        .any(|b| (b.1 .0 - c0.0).hypot(b.1 .1 - c0.1) > 1e-4)
+        .any(|b| (b.1 .0 - c0.0).hypot_p(b.1 .1 - c0.1) > 1e-4)
     {
         return Err(NOT);
     }
@@ -399,7 +400,7 @@ pub(super) fn steps(m: &tess::Tri) -> Result<Steps, Why> {
     let mut v = 0.0;
     if round {
         for (pts, c, h) in &bands {
-            let r: Vec<f64> = pts.iter().map(|p| (p.0 - c.0).hypot(p.1 - c.1)).collect();
+            let r: Vec<f64> = pts.iter().map(|p| (p.0 - c.0).hypot_p(p.1 - c.1)).collect();
             let r0 = r[0];
             if pts.len() < 12 || r.iter().any(|x| (x - r0).abs() > 1e-4 * r0.max(1.0)) {
                 return Err(NOT);
@@ -410,9 +411,9 @@ pub(super) fn steps(m: &tess::Tri) -> Result<Steps, Why> {
     } else {
         let p = &bands[0].0;
         rotation = (p[1].1 - p[0].1)
-            .atan2(p[1].0 - p[0].0)
+            .atan2_p(p[1].0 - p[0].0)
             .rem_euclid(std::f64::consts::FRAC_PI_2);
-        let (cs, sn) = (rotation.cos(), rotation.sin());
+        let (cs, sn) = (rotation.cos_p(), rotation.sin_p());
         for (pts, c, h) in &bands {
             if pts.len() != 4 {
                 return Err(NOT);
@@ -474,7 +475,7 @@ pub(super) fn band(m: &tess::Tri) -> Option<Band> {
     let mut best: Option<(f64, (f64, f64), (f64, f64))> = None;
     for a in &p {
         for b in &p {
-            let l = (b.0 - a.0).hypot(b.1 - a.1);
+            let l = (b.0 - a.0).hypot_p(b.1 - a.1);
             if l < 1e-3 || best.is_some_and(|x| l <= x.0) {
                 continue;
             }
@@ -568,7 +569,7 @@ mod tests {
         let mut m = tess::Tri::default();
         let turn = |r: Ring, a: f64| -> Ring {
             r.into_iter()
-                .map(|p| (p.0 * a.cos() - p.1 * a.sin() + 3.0, p.0 * a.sin() + p.1 * a.cos() + 1.0))
+                .map(|p| (p.0 * a.cos_p() - p.1 * a.sin_p() + 3.0, p.0 * a.sin_p() + p.1 * a.cos_p() + 1.0))
                 .collect()
         };
         prism_mesh(&mut m, &turn(rect(0.0, 0.0, 1.8, 1.2), 0.3), -1.0, -0.7);

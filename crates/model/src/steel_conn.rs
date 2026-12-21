@@ -6,6 +6,7 @@
 //! bolts and welds; the rewritten solids go back to the journal with the edit for undo.
 //! Only connections whose inputs changed are rebuilt (session cache `steel_conn_key`).
 
+use ddc_geom::pm::Pm;
 use std::cell::Cell;
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -757,7 +758,7 @@ fn candidates_report(
                 // a beam resting on the column top takes a seat kind only when one is asked for
                 // by name: the automatic pass leaves column tops to suggest_connections
                 if let Some(k) = kind.filter(|k| TOP_KINDS.contains(k)) {
-                    let on_top = (e.x - top.x).hypot(e.y - top.y) <= reach && e.z > top.z - 0.05 && e.z <= top.z + TOP_REACH;
+                    let on_top = (e.x - top.x).hypot_p(e.y - top.y) <= reach && e.z > top.z - 0.05 && e.z <= top.z + TOP_REACH;
                     if on_top && at_level(b.level) {
                         out.push(SteelConnSpec { level: b.level, kind: k, members: vec![reff(c), reff(b)], params: Params::default() });
                         continue;

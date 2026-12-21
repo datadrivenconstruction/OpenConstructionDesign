@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use super::*;
 use std::f64::consts::PI;
 
@@ -39,7 +40,7 @@ fn an_outline_tapers_along_any_path() {
     built("sweep A rect(-0.2m, -0.2m, 0.2m, 0.2m) rect(-0.1m, -0.1m, 0.1m, 0.1m) path(0, 0, 0, 0, 0, 3m)", 0.16 + 0.08 + 0.04, 1e-9);
     // three sections: widest where `at` puts the middle one
     let b = built("sweep A circle(0, 0, 10mm) circle(0, 0, 50mm) circle(0, 0, 10mm) at(0, 0.25, 1) path(0, 0, 0, 0, 0, 1m)", 0.004006, 0.02);
-    let wide = b.mesh.positions.iter().filter(|p| p.x.hypot(p.y) > 0.0499).map(|p| p.z).fold(0.0, f64::max);
+    let wide = b.mesh.positions.iter().filter(|p| p.x.hypot_p(p.y) > 0.0499).map(|p| p.z).fold(0.0, f64::max);
     assert!((wide - 0.25).abs() < 1e-6, "{wide}");
 }
 
@@ -66,7 +67,7 @@ fn different_outlines_join() {
     built("loft A poly(0, 0, 1m, 0, 1m, 0.1m, 0.1m, 0.1m, 0.1m, 1m, 0, 1m) rect(0, 0, 1m, 1m) z(0, 1m)", 0.55, 0.25);
     // square to round, open at both ends: 2 mm sheet
     let d = built("sweep A frame(-0.2m, -0.15m, 0.2m, 0.15m, 2mm) ring(0, 0, 0.125m, 0.123m) path(0, 0, 0, 0.3m, 0, 0)", 0.00065, 0.12);
-    assert!(d.mesh.positions.iter().all(|p| p.y.hypot(p.z) > 0.12), "the passage is free");
+    assert!(d.mesh.positions.iter().all(|p| p.y.hypot_p(p.z) > 0.12), "the passage is free");
     let m = at("sweep A rect(0, 0, 1m, 1m) ring(0, 0, 1m, 0.5m) path(0, 0, 0, 0, 0, 1m)", Lod::Fine).map(|b| b.volume).unwrap_err().to_string();
     assert!(m.contains("solid outlines or hollow ones"), "{m}");
 }
@@ -76,7 +77,7 @@ fn an_upright_outline_stays_plumb() {
     // a string of a winding stair: 50 x 300 mm standing on a helix
     let b = built("sweep S rect(-25mm, 0, 25mm, 0.3m) path(1m, 0, 0, arc(180deg, 0, 0, 1.5m)) upright", PI * 0.05 * 0.3, 2e-3);
     for p in &b.mesh.positions {
-        let r = p.x.hypot(p.y);
+        let r = p.x.hypot_p(p.y);
         // middle points of warped faces stand between the two sides
         assert!(r > 0.97 && r < 1.03, "{r}");
     }

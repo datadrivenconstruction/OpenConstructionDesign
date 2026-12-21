@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use super::*;
 use ddc_geom::csg::BoolOp;
 use ddc_geom::sketch_dims::ProfileSketch;
@@ -638,7 +639,7 @@ fn edge_blends_convert_and_follow_their_size() {
 
 #[test]
 fn draft_converts_and_follows_its_angle() {
-    let t = 2f64.to_radians().tan();
+    let t = 2f64.to_radians().tan_p();
     converts(
         |b| Form::Draft {
             base: b,

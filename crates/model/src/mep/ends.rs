@@ -4,6 +4,7 @@
 //! the connectors they start at. The length itself is `edit::with_length`. Model methods write
 //! through `mep_edit_run`, so connected runs follow and one edit is one undo step.
 
+use ddc_geom::pm::Pm;
 use super::*;
 
 fn refuse<T>(key: &str) -> Result<T, Error> {
@@ -28,7 +29,7 @@ pub fn end_heading(s: &RunSpec, at_start: bool) -> Option<f64> {
         return None;
     }
     let d = q[n - 1] - q[n - 2];
-    (d.x.hypot(d.y) > TOL).then(|| d.y.atan2(d.x))
+    (d.x.hypot_p(d.y) > TOL).then(|| d.y.atan2_p(d.x))
 }
 
 /// The run with its end leg turned in plan to heading `rad`; the leg keeps its plan length and
@@ -43,11 +44,11 @@ pub fn with_end_heading(s: &RunSpec, rad: f64, at_start: bool) -> Result<RunSpec
         return refuse("mep.err.angle_bad");
     }
     let d = q[n - 1] - q[n - 2];
-    let plan = d.x.hypot(d.y);
+    let plan = d.x.hypot_p(d.y);
     if plan <= TOL {
         return refuse("mep.err.angle_vertical");
     }
-    q[n - 1] = v3(q[n - 2].x + plan * rad.cos(), q[n - 2].y + plan * rad.sin(), q[n - 1].z);
+    q[n - 1] = v3(q[n - 2].x + plan * rad.cos_p(), q[n - 2].y + plan * rad.sin_p(), q[n - 1].z);
     if at_start {
         q.reverse();
     }

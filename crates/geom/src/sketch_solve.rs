@@ -9,6 +9,7 @@
 //! (`pinned`) are pinned after them, so `Fix` always wins over dragging.
 //! Geometry, dense Gaussian elimination, row basis and minimal-conflict search are shared with `ddc_solver`.
 
+use crate::pm::Pm;
 use ddc_solver::{dir, gauss, min_conflict_set, pt, sdist, unit, wrap_angle as wrap, RowSpace};
 pub use ddc_solver::{L, P};
 
@@ -158,7 +159,7 @@ fn residuals(g: &Geo, x: &[f64], out: &mut Vec<f64>) {
         Geo::Vertical(l) => out.push(dir(x, *l).0),
         Geo::Dist(a, b, d) => {
             let (p, q) = (pt(x, *a), pt(x, *b));
-            out.push((q.0 - p.0).hypot(q.1 - p.1) - d);
+            out.push((q.0 - p.0).hypot_p(q.1 - p.1) - d);
         }
         Geo::PointLine(p, l, d) => out.push(sdist(x, *l, *p) - d),
         Geo::LineDist(l1, l2, d) => {
@@ -175,12 +176,12 @@ fn residuals(g: &Geo, x: &[f64], out: &mut Vec<f64>) {
         }
         Geo::Angle(l1, l2, th) => {
             let (u, v) = (unit(x, *l1), unit(x, *l2));
-            let a = (u.0 * v.1 - u.1 * v.0).atan2(u.0 * v.0 + u.1 * v.1);
+            let a = (u.0 * v.1 - u.1 * v.0).atan2_p(u.0 * v.0 + u.1 * v.1);
             out.push(wrap(a - th));
         }
         Geo::EqualLen(l1, l2) => {
             let (a, b) = (dir(x, *l1), dir(x, *l2));
-            out.push(a.0.hypot(a.1) - b.0.hypot(b.1));
+            out.push(a.0.hypot_p(a.1) - b.0.hypot_p(b.1));
         }
         Geo::EqualGaps(ls) => {
             if ls.len() < 2 {
@@ -218,7 +219,7 @@ fn residuals(g: &Geo, x: &[f64], out: &mut Vec<f64>) {
 
 fn len(x: &[f64], a: P, b: P) -> f64 {
     let (p, q) = (pt(x, a), pt(x, b));
-    (q.0 - p.0).hypot(q.1 - p.1)
+    (q.0 - p.0).hypot_p(q.1 - p.1)
 }
 
 fn points_of(g: &Geo) -> Vec<P> {
@@ -601,8 +602,8 @@ pub fn drag(sk: &Sketch, p: P, to: [f64; 2], opt: &Options) -> Report {
             hi[k] = hi[k].max(q[k]);
         }
     }
-    let size = (hi[0] - lo[0]).hypot(hi[1] - lo[1]).max(1e-9);
-    let len = (to[0] - from[0]).hypot(to[1] - from[1]);
+    let size = (hi[0] - lo[0]).hypot_p(hi[1] - lo[1]).max(1e-9);
+    let len = (to[0] - from[0]).hypot_p(to[1] - from[1]);
     let n = if len.is_finite() { ((len / (DRAG_STEP * size)).ceil() as usize).clamp(1, 64) } else { 1 };
     let mut last = None;
     for i in 1..=n {
@@ -811,7 +812,7 @@ mod tests {
     }
 
     fn near(a: [f64; 2], b: [f64; 2]) -> bool {
-        (a[0] - b[0]).hypot(a[1] - b[1]) < 1e-7
+        (a[0] - b[0]).hypot_p(a[1] - b[1]) < 1e-7
     }
 
     #[test]
@@ -882,7 +883,7 @@ mod tests {
         assert!(r.converged, "{r:?}");
         assert!((r.pts[r2][1].abs() - 1.5).abs() < 1e-7, "{:?}", r.pts[r2]);
         let q = r.pts[p];
-        assert!((q[0].hypot(q[1]) - 1.5).abs() < 1e-7, "{q:?}");
+        assert!((q[0].hypot_p(q[1]) - 1.5).abs() < 1e-7, "{q:?}");
     }
 
     #[test]
@@ -914,7 +915,7 @@ mod tests {
         assert!(near(r.pts[b], [0.0, 1.99]), "{:?}", r.pts[b]);
         let q = r.pts[c];
         assert!(q[0] < -0.05 && (q[1] - 0.995).abs() < 1e-3, "jumped to the other branch: {q:?}");
-        assert!((q[0].hypot(q[1]) - 1.0).abs() < 1e-7);
+        assert!((q[0].hypot_p(q[1]) - 1.0).abs() < 1e-7);
     }
 
     #[test]

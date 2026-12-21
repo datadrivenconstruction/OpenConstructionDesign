@@ -11,6 +11,7 @@
 //! thickness` deep; the first stands on the floor. Spirals: headroom between treads one turn
 //! apart is measured from the plan overlap of the treads.
 
+use crate::pm::Pm;
 use std::f64::consts::PI;
 
 use super::COMFORT;
@@ -119,7 +120,7 @@ pub struct RunPlan {
 }
 
 fn dir(a: f64) -> V2 {
-    v2(a.cos(), a.sin())
+    v2(a.cos_p(), a.sin_p())
 }
 
 fn lft(v: V2) -> V2 {
@@ -168,8 +169,8 @@ impl Seg {
         Ok(Seg::Arc {
             c: cen,
             r,
-            a0: v.y.atan2(v.x),
-            sw: 4.0 * b.atan(),
+            a0: v.y.atan2_p(v.x),
+            sw: 4.0 * b.atan_p(),
         })
     }
 
@@ -220,7 +221,7 @@ impl Seg {
             Seg::Line { a, d, .. } => (p - a).dot(d),
             Seg::Arc { c, r, a0, sw } => {
                 let v = p - c;
-                let ang = near_angle(v.y.atan2(v.x), a0 + sw / 2.0);
+                let ang = near_angle(v.y.atan2_p(v.x), a0 + sw / 2.0);
                 (ang - a0) * sw.signum() * r
             }
         }
@@ -365,7 +366,7 @@ impl Chain {
             }
             let b = match *s {
                 Seg::Line { .. } => 0.0,
-                Seg::Arc { r, sw, .. } => (sw.signum() * (hi - lo) / r / 4.0).tan(),
+                Seg::Arc { r, sw, .. } => (sw.signum() * (hi - lo) / r / 4.0).tan_p(),
             };
             out.push((s.point(lo), b));
         }
@@ -384,7 +385,7 @@ impl Chain {
             let n = match *s {
                 Seg::Line { .. } => 1,
                 Seg::Arc { r, .. } => {
-                    let step = 2.0 * (1.0 - (sag / r).min(1.0)).acos();
+                    let step = 2.0 * (1.0 - (sag / r).min(1.0)).acos_p();
                     (((hi - lo) / r / step.max(1e-6)).ceil() as usize).max(1)
                 }
             };
@@ -446,7 +447,7 @@ impl RunDef {
         let mut corners = vec![];
         for j in 0..base.len() - 1 {
             let (t1, t2) = (base[j].tangent(base[j].len()), base[j + 1].tangent(0.0));
-            let turn = t1.cross(t2).atan2(t1.dot(t2));
+            let turn = t1.cross(t2).atan2_p(t1.dot(t2));
             if turn.abs() <= SMOOTH {
                 continue;
             }

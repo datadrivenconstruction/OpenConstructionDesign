@@ -3,6 +3,7 @@
 //! Grids and reference planes in plan: straight or arc (a, b, bulge = tan(angle/4)), intersections
 //! for snapping, automatic name numbering (1, 2, ... / A ... Z, AA ...).
 
+use crate::pm::Pm;
 use crate::math::{v2, V2};
 
 /// Grid line: a segment or a circular arc from `a` to `b`.
@@ -23,10 +24,10 @@ impl Curve {
         if self.bulge == 0.0 {
             return None;
         }
-        let sweep = 4.0 * self.bulge.atan();
+        let sweep = 4.0 * self.bulge.atan_p();
         let d = self.b - self.a;
         let c = d.len();
-        let r = c / (2.0 * (sweep / 2.0).sin()).abs();
+        let r = c / (2.0 * (sweep / 2.0).sin_p()).abs();
         let m = (self.a + self.b) * 0.5;
         let n = v2(-d.y, d.x) * (1.0 / c);
         // center is to the left of the chord when bulge > 0 and |angle| < π
@@ -37,7 +38,7 @@ impl Curve {
             -1.0
         };
         let ctr = m + n * (h * side);
-        let a0 = (self.a.y - ctr.y).atan2(self.a.x - ctr.x);
+        let a0 = (self.a.y - ctr.y).atan2_p(self.a.x - ctr.x);
         Some((ctr, r, a0, sweep))
     }
 
@@ -53,7 +54,7 @@ impl Curve {
         match self.arc() {
             Some((c, r, a0, s)) => {
                 let a = a0 + s * t;
-                c + v2(a.cos(), a.sin()) * r
+                c + v2(a.cos_p(), a.sin_p()) * r
             }
             None => self.a + (self.b - self.a) * t,
         }
@@ -68,7 +69,7 @@ impl Curve {
     fn param(&self, p: V2) -> f64 {
         match self.arc() {
             Some((c, _, a0, s)) => {
-                let a = (p.y - c.y).atan2(p.x - c.x);
+                let a = (p.y - c.y).atan2_p(p.x - c.x);
                 let tau = 2.0 * std::f64::consts::PI;
                 let da = if s > 0.0 {
                     (a - a0).rem_euclid(tau)

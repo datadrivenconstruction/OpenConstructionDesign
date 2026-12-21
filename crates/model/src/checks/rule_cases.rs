@@ -4,6 +4,7 @@
 //! other values of the element (`Cases`): the corridor width by the people it serves, a room
 //! height by the room's purpose. A missing input is a note, never a verdict.
 
+use ddc_geom::pm::Pm;
 use std::collections::BTreeMap;
 
 use super::rule_def::{
@@ -52,7 +53,7 @@ pub fn ring_min_width(ring: &[(f64, f64)]) -> Option<f64> {
     for i in 0..n {
         let (a, b) = (ring[i], ring[(i + 1) % n]);
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-        let len = dx.hypot(dy);
+        let len = dx.hypot_p(dy);
         if len < 0.2 {
             continue;
         }

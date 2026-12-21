@@ -3,6 +3,7 @@
 //! Direct modeling steps on masses: region push/pull to targets, edge-set
 //! blends, draft. Each step is one undo step and survives the JSON history.
 
+use ddc_geom::pm::Pm;
 use std::f64::consts::PI;
 
 use ddc_geom::csg::{ftag, BoolOp};
@@ -86,7 +87,7 @@ fn model3_steps_are_single_undo_steps() {
 
     // draft of the four sides about the ground plane
     let a = 3f64.to_radians();
-    let t = a.tan();
+    let t = a.tan_p();
     m.edit_mass_form(id, |b| Form::Draft {
         base: b,
         faces: (2..6).map(|k| ftag(1, k)).collect(),

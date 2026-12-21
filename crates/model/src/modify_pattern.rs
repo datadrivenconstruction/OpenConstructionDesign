@@ -4,6 +4,7 @@
 //! gaps between two reference walls. Placement data is computed by pure functions (the same
 //! data drives the preview and the edit), the edits run as one `modify` operation.
 
+use ddc_geom::pm::Pm;
 use super::*;
 
 const EDGE: f64 = 1e-9;
@@ -201,7 +202,7 @@ pub fn path_preview(
         let (p, t) = locate(&segs, s);
         placements.push(PatternPlacement {
             pos: [p.0, p.1, 0.0],
-            yaw: t.1.atan2(t.0),
+            yaw: t.1.atan2_p(t.0),
             normal: [0.0, 0.0, 1.0],
         });
     }
@@ -483,7 +484,7 @@ impl Model {
             validate(db, ts)?;
             let pv = surface_preview(face, nu, nv)?;
             let n = pv.placements[0].normal;
-            if orient == SurfaceUp::Normal && n[0].hypot(n[1]) > 1e-9 {
+            if orient == SurfaceUp::Normal && n[0].hypot_p(n[1]) > 1e-9 {
                 return invalid(
                     "normal alignment would tilt the elements; use upright orientation",
                 );

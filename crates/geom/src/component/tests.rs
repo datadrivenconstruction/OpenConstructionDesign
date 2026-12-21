@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use super::expr::{parse, q, LENGTH, NUMBER};
 use super::*;
 use std::f64::consts::PI;
@@ -195,7 +196,7 @@ fn washbasin_revolve_volume_is_exact() {
         assert!(b.mesh.volume() > 0.0);
         // inscribed polygon: the mesh is smaller by ~ (1 − sin(2π/n)/(2π/n))
         let n = lod.segments() as f64;
-        let k = (TAU_N(n)).sin() / TAU_N(n);
+        let k = (TAU_N(n)).sin_p() / TAU_N(n);
         near(b.mesh.volume(), exact * k, exact * 1e-9);
     }
     // half a turn gives half the volume, caps close it
@@ -632,7 +633,7 @@ fn hollow_outlines_horizontal_turns_bends_and_named_symbols() {
         at.push(c);
     }
     assert_eq!(at.len(), 4);
-    assert!(at.iter().all(|c| (c.0.hypot(c.1) - 0.08).abs() < 1e-3), "{at:?}");
+    assert!(at.iter().all(|c| (c.0.hypot_p(c.1) - 0.08).abs() < 1e-3), "{at:?}");
     assert!(at.iter().any(|c| c.1 > 0.07) && at.iter().any(|c| c.1 < -0.07), "{at:?}");
     // the flap turned a quarter about y now stands: x from -0.1 to 0, z from 0 to 0.2
     let (lo, hi) = b.mesh.triangles.iter().zip(&b.mesh.face_of).filter(|(_, k)| b.parts[**k as usize].name == "Flap").flat_map(|(t, _)| *t)

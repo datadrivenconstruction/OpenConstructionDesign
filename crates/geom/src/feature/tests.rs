@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use super::*;
 use crate::csg::ftag;
 use crate::sketch_solve::Geo;
@@ -180,7 +181,7 @@ fn variable_fillet_feature_follows_its_end_radii() {
     let body = r.body.clone().unwrap();
     body.validate(ops::TOL).unwrap();
     let seg = 16.0;
-    let k = 1.0 - seg * 0.5 * (std::f64::consts::PI / 2.0 / seg).sin();
+    let k = 1.0 - seg * 0.5 * (std::f64::consts::PI / 2.0 / seg).sin_p();
     let (r0, r1) = (0.1, 0.3);
     near(vol(&r), 6.0 - k * 2.0 * (r0 * r0 + r0 * r1 + r1 * r1) / 3.0);
     // the end radii are parameters: an edit rebuilds the fillet only
@@ -398,7 +399,7 @@ fn revolve_on_a_vertical_sketch() {
     .unwrap();
     let r = rebuild(&t, reg(), &mut Cache::default(), 0).unwrap();
     let n = 64.0;
-    let want = n / 2.0 * (std::f64::consts::TAU / n).sin() * (4.0 - 1.0) * 1.0;
+    let want = n / 2.0 * (std::f64::consts::TAU / n).sin_p() * (4.0 - 1.0) * 1.0;
     near(vol(&r), want);
     let (lo, hi) = r.body.unwrap().bbox().unwrap();
     near(lo.z, 0.0);

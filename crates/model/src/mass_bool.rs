@@ -8,6 +8,7 @@
 //!
 //! The link table is created by schema step 42 ([`migrate`], additive), on open of any older file.
 
+use ddc_geom::pm::Pm;
 use ddc_geom::csg::{Body, BoolOp};
 use ddc_geom::csg2::prefers_mesh;
 use ddc_geom::csg_check::{checked_boolean_noted, BoolReason};
@@ -691,7 +692,7 @@ mod tests {
         body.validate(TOL).unwrap();
         // MAX_SEG-gon areas; the bar removes two annulus strips |y| < 0.2, z in [0.2, 0.8]
         let n = ddc_geom::mass::MAX_SEG as f64;
-        let poly = |r: f64| 0.5 * n * r * r * (std::f64::consts::TAU / n).sin();
+        let poly = |r: f64| 0.5 * n * r * r * (std::f64::consts::TAU / n).sin_p();
         let k = 4000;
         let strip: f64 = (0..k)
             .map(|i| {

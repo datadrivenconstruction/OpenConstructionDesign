@@ -4,6 +4,7 @@
 //! stringer to its support, purlin cleat on a rafter. Plates follow the member frames, so a
 //! skewed or sloping member gets a plate cut to the support face, not a square one.
 
+use crate::pm::Pm;
 use super::bar::{across, hit_plane, meet, Bar, Dims, Face, Kind};
 use super::catalog::{fmt_mm, BoltSize};
 use super::kit::{centred, rect, rect2, Kit};
@@ -162,7 +163,7 @@ pub(super) fn pinned(k: &mut Kit, sup: &Bar, beam: &Bar) -> Result<(), ConnError
 
 /// Stair stringer on its support: a fin plate in the stringer web, cut to the support face.
 pub(super) fn stringer(k: &mut Kit, sup: &Bar, st: &Bar) -> Result<(), ConnError> {
-    if st.u.z.abs().min(1.0).asin() < 10f64.to_radians() {
+    if st.u.z.abs().min(1.0).asin_p() < 10f64.to_radians() {
         k.note("the stringer is nearly level; a pinned connection may suit better".to_string());
     }
     fin(k, sup, st)
@@ -180,7 +181,7 @@ pub(super) fn meet_face(k: &mut Kit, sup: &Bar, beam: &Bar) -> Result<(V3, WFace
     if into.dot(wf.n) < 0.995 {
         k.note(format!(
             "skewed {:.1} deg to the support face: the plate edge follows the face",
-            into.dot(wf.n).min(1.0).acos().to_degrees()
+            into.dot(wf.n).min(1.0).acos_p().to_degrees()
         ));
     }
     Ok((into, wf))

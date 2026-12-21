@@ -6,6 +6,7 @@
 //! a curved lath follows a C1 Hermite curve through its line of nodes. Includes the node clash
 //! check and the data the form finder needs (edges, supports, lath bends).
 
+use crate::pm::Pm;
 use std::collections::HashMap;
 
 use super::lattice::{Frame, MemRole};
@@ -355,7 +356,7 @@ fn unit_or(d: V3, alt: V3) -> V3 {
 
 /// Signed angle from `a` to `b` about unit `t`.
 fn signed(a: V3, b: V3, t: V3) -> f64 {
-    a.cross(b).dot(t).atan2(a.dot(b))
+    a.cross(b).dot(t).atan2_p(a.dot(b))
 }
 
 /// Neighbours of a node along one line: (node, line) -> nodes.
@@ -626,8 +627,8 @@ impl Grid {
                 for y in x + 1..dirs.len() {
                     let (ka, da) = dirs[x];
                     let (kb, db) = dirs[y];
-                    let th = da.cross(db).len().atan2(da.dot(db));
-                    let half = |k: u32| (bar_r.get(k as usize).copied().unwrap_or(0.0) / r).min(1.0).asin();
+                    let th = da.cross(db).len().atan2_p(da.dot(db));
+                    let half = |k: u32| (bar_r.get(k as usize).copied().unwrap_or(0.0) / r).min(1.0).asin_p();
                     let need = half(ka) + half(kb) + gap.max(0.0) / r;
                     if th + 1e-9 < need {
                         out.push(Clash {

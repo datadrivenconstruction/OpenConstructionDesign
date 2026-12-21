@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use super::*;
 use crate::math::v3;
 use proptest::prelude::*;
@@ -47,7 +48,7 @@ fn sphere(c: V3, r: f64, nu: usize, nv: usize) -> Mesh {
         for i in 0..nu {
             let ph = TAU * i as f64 / nu as f64;
             m.positions
-                .push(c + v3(th.cos() * ph.cos(), th.cos() * ph.sin(), th.sin()) * r);
+                .push(c + v3(th.cos_p() * ph.cos_p(), th.cos_p() * ph.sin_p(), th.sin_p()) * r);
         }
     }
     m.positions.push(c + v3(0., 0., r));
@@ -80,7 +81,7 @@ fn cyl(cx: f64, cy: f64, r: f64, z0: f64, z1: f64, n: usize) -> Mesh {
     for z in [z0, z1] {
         for i in 0..n {
             let a = TAU * i as f64 / n as f64;
-            m.positions.push(v3(cx + r * a.cos(), cy + r * a.sin(), z));
+            m.positions.push(v3(cx + r * a.cos_p(), cy + r * a.sin_p(), z));
         }
     }
     let (c0, c1) = (2 * n as u32, 2 * n as u32 + 1);
@@ -99,7 +100,7 @@ fn cyl(cx: f64, cy: f64, r: f64, z0: f64, z1: f64, n: usize) -> Mesh {
 }
 
 fn rotated(m: &Mesh, ax: f64, az: f64, d: V3) -> Mesh {
-    let (sx, cx, sz, cz) = (ax.sin(), ax.cos(), az.sin(), az.cos());
+    let (sx, cx, sz, cz) = (ax.sin_p(), ax.cos_p(), az.sin_p(), az.cos_p());
     let mut out = m.clone();
     for p in out.positions.iter_mut() {
         let q = v3(p.x, cx * p.y - sx * p.z, sx * p.y + cx * p.z);
@@ -200,7 +201,7 @@ fn near_tangent_contacts_stay_closed() {
     let inner = boxm(v3(-1., -1., -1.), v3(1., 1., 1.));
     let c = cyl(0., 0., 1.0, -2., 2., 64);
     let (_, i, s) = identities(&inner, &c, 1e-9);
-    let ring = 0.5 * 64.0 * (TAU / 64.0).sin();
+    let ring = 0.5 * 64.0 * (TAU / 64.0).sin_p();
     assert!((i - 2.0 * ring).abs() < 1e-9, "{i}");
     assert!((s - (8.0 - 2.0 * ring)).abs() < 1e-9, "{s}");
 }
@@ -208,7 +209,7 @@ fn near_tangent_contacts_stay_closed() {
 #[test]
 fn many_cuts_in_one_slab() {
     let n = 24;
-    let disc = 0.5 * n as f64 * 0.3f64.powi(2) * (TAU / n as f64).sin();
+    let disc = 0.5 * n as f64 * 0.3f64.powi(2) * (TAU / n as f64).sin_p();
     let mut m = boxm(v3(0., 0., 0.), v3(8., 8., 0.3));
     for i in 0..8 {
         for j in 0..8 {

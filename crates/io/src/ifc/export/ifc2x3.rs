@@ -6,6 +6,7 @@
 //! IFC2X3 attribute list cannot hold (the axis of a structural curve member) goes to a
 //! property set and is named in the notes returned with the file.
 
+use ddc_geom::pm::Pm;
 use std::collections::{HashMap, HashSet};
 
 use super::post::{add_pset, Emit, Put};
@@ -182,8 +183,8 @@ fn arc_points(a: (f64, f64), b: (f64, f64), c: (f64, f64)) -> Vec<(f64, f64)> {
     let sq = |p: (f64, f64)| p.0 * p.0 + p.1 * p.1;
     let ux = (sq(a) * (b.1 - c.1) + sq(b) * (c.1 - a.1) + sq(c) * (a.1 - b.1)) / d;
     let uy = (sq(a) * (c.0 - b.0) + sq(b) * (a.0 - c.0) + sq(c) * (b.0 - a.0)) / d;
-    let rad = (a.0 - ux).hypot(a.1 - uy);
-    let ang = |p: (f64, f64)| (p.1 - uy).atan2(p.0 - ux);
+    let rad = (a.0 - ux).hypot_p(a.1 - uy);
+    let ang = |p: (f64, f64)| (p.1 - uy).atan2_p(p.0 - ux);
     let (t0, tm, t1) = (ang(a), ang(b), ang(c));
     let tau = std::f64::consts::TAU;
     let ccw = (tm - t0).rem_euclid(tau) < (t1 - t0).rem_euclid(tau);
@@ -196,7 +197,7 @@ fn arc_points(a: (f64, f64), b: (f64, f64), c: (f64, f64)) -> Vec<(f64, f64)> {
     let mut out: Vec<(f64, f64)> = (1..=n)
         .map(|i| {
             let t = t0 + sweep * i as f64 / n as f64;
-            (ux + rad * t.cos(), uy + rad * t.sin())
+            (ux + rad * t.cos_p(), uy + rad * t.sin_p())
         })
         .collect();
     if let Some(l) = out.last_mut() {

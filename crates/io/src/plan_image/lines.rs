@@ -6,6 +6,7 @@
 //! merged. Pixel units throughout; a pixel's centre is (x + 0.5, y + 0.5). Deterministic: peaks
 //! are taken by votes, then angle, then offset.
 
+use ddc_geom::pm::Pm;
 pub(crate) type P = (f64, f64);
 
 /// Angle bins over a half turn.
@@ -35,7 +36,7 @@ pub(crate) struct PxSeg {
 
 impl PxSeg {
     pub fn len(&self) -> f64 {
-        (self.b.0 - self.a.0).hypot(self.b.1 - self.a.1)
+        (self.b.0 - self.a.0).hypot_p(self.b.1 - self.a.1)
     }
 }
 
@@ -84,8 +85,8 @@ fn fit(pts: &[P]) -> Option<(Line, f64)> {
     if sxx + syy < 1e-12 {
         return None;
     }
-    let ang = 0.5 * (2.0 * sxy).atan2(sxx - syy);
-    let l = Line { m, d: (ang.cos(), ang.sin()) };
+    let ang = 0.5 * (2.0 * sxy).atan2_p(sxx - syy);
+    let l = Line { m, d: (ang.cos_p(), ang.sin_p()) };
     let rms = (pts.iter().map(|&p| l.s(p).powi(2)).sum::<f64>() / n).sqrt();
     Some((l, rms))
 }
@@ -144,7 +145,7 @@ pub(crate) fn segments(w: usize, h: usize, skel: &mut [bool], min_len: f64, befo
     let (cs, sn): (Vec<f64>, Vec<f64>) = (0..NT)
         .map(|k| {
             let a = k as f64 * std::f64::consts::PI / NT as f64;
-            (a.cos(), a.sin())
+            (a.cos_p(), a.sin_p())
         })
         .unzip();
     let bin = |i: usize, k: usize| -> usize {
@@ -199,7 +200,7 @@ pub(crate) fn segments(w: usize, h: usize, skel: &mut [bool], min_len: f64, befo
             };
             // the fit of a whole peak may lean on stray pixels: keep it only near the peak angle
             let dot = fl.d.0 * line.d.0 + fl.d.1 * line.d.1;
-            if dot.abs() < (1.5f64).to_radians().cos() {
+            if dot.abs() < (1.5f64).to_radians().cos_p() {
                 fl = line;
             } else if dot < 0.0 {
                 fl.d = (-fl.d.0, -fl.d.1);
@@ -354,7 +355,7 @@ fn band(l: &Line, pts: &[P]) -> f64 {
 /// moved onto it. A run takes the pixels beside it, so where a door leaf runs on along a jamb,
 /// the jamb run takes the last pixels of the wall faces that meet it.
 pub(crate) fn close_corners(segs: &mut [PxSeg], gap: f64) {
-    let cos_max = 30f64.to_radians().cos();
+    let cos_max = 30f64.to_radians().cos_p();
     let n = segs.len();
     let mut moved: Vec<(usize, bool, P)> = vec![];
     for i in 0..n {
@@ -428,7 +429,7 @@ pub(crate) fn orthogonalize(segs: &mut Vec<PxSeg>, tol_deg: f64) -> f64 {
     // length-weighted histogram of the direction modulo a quarter turn, 0.25 degree bins
     let mut hist = [0.0f64; 360];
     let quarter = |s: &PxSeg| {
-        let a = (s.b.1 - s.a.1).atan2(s.b.0 - s.a.0).to_degrees();
+        let a = (s.b.1 - s.a.1).atan2_p(s.b.0 - s.a.0).to_degrees();
         a.rem_euclid(90.0)
     };
     for s in segs.iter() {
@@ -460,7 +461,7 @@ pub(crate) fn orthogonalize(segs: &mut Vec<PxSeg>, tol_deg: f64) -> f64 {
     let dom = if (dom - dom.round()).abs() < 0.05 { dom.round() } else { dom };
     let dom = dom.rem_euclid(90.0);
     for s in segs.iter_mut() {
-        let a = (s.b.1 - s.a.1).atan2(s.b.0 - s.a.0).to_degrees();
+        let a = (s.b.1 - s.a.1).atan2_p(s.b.0 - s.a.0).to_degrees();
         let d = (a - dom + 45.0).rem_euclid(90.0) - 45.0;
         if d.abs() > tol_deg {
             continue;
@@ -468,7 +469,7 @@ pub(crate) fn orthogonalize(segs: &mut Vec<PxSeg>, tol_deg: f64) -> f64 {
         let target = (a - d).to_radians();
         let (mx, my) = ((s.a.0 + s.b.0) / 2.0, (s.a.1 + s.b.1) / 2.0);
         let half = s.len() / 2.0;
-        let (c, sn) = (target.cos(), target.sin());
+        let (c, sn) = (target.cos_p(), target.sin_p());
         s.a = (mx - c * half, my - sn * half);
         s.b = (mx + c * half, my + sn * half);
     }
@@ -478,7 +479,7 @@ pub(crate) fn orthogonalize(segs: &mut Vec<PxSeg>, tol_deg: f64) -> f64 {
 
 /// Collinear pieces along the two snapped directions that overlap or nearly touch become one.
 fn merge(segs: &mut Vec<PxSeg>, dom: f64) {
-    let dirs = [(dom.cos(), dom.sin()), (-dom.sin(), dom.cos())];
+    let dirs = [(dom.cos_p(), dom.sin_p()), (-dom.sin_p(), dom.cos_p())];
     let mut keyed: Vec<(usize, f64, f64, f64)> = vec![];
     let mut rest = vec![];
     for s in segs.iter() {

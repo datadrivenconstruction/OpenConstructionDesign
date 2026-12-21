@@ -3,6 +3,7 @@
 //! Family editor tests: plane sketch, formulas and conditions, visibility, insertion point,
 //! nested parts, validation mode.
 
+use crate::pm::Pm;
 use super::flex::{self, Failure};
 use super::{Family, Lod, Value};
 use crate::sketch_solve::Verdict;
@@ -138,7 +139,7 @@ fn angular_parameter_drives_reference_line() {
     assert!((r.num("Slope").unwrap() - 30f64.to_radians()).abs() < 1e-8);
     let b = f.build(&r, Lod::Medium).unwrap();
     // triangle 1 × sin30 / 2 × 0.1
-    assert!((b.volume - 0.5 * 30f64.to_radians().sin() * 0.1).abs() < 1e-9);
+    assert!((b.volume - 0.5 * 30f64.to_radians().sin_p() * 0.1).abs() < 1e-9);
 }
 
 #[test]

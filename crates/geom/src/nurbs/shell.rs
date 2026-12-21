@@ -4,6 +4,7 @@
 //! a layer by the Steiner formula, plan projection of openings onto the surface, dome and
 //! vault presets (exact rational surfaces).
 
+use crate::pm::Pm;
 use std::f64::consts::{PI, TAU};
 
 use super::free::{breaks, GL};
@@ -135,7 +136,7 @@ pub fn dome(c: V3, r: f64, rise: f64) -> Result<Surface, NurbsError> {
     }
     let rho = (r * r + rise * rise) / (2.0 * rise);
     let centre = c + v3(0.0, 0.0, rise - rho);
-    let a0 = ((rho - rise) / rho).clamp(-1.0, 1.0).asin();
+    let a0 = ((rho - rise) / rho).clamp(-1.0, 1.0).asin_p();
     let prof = Curve::arc(centre, v3(1.0, 0.0, 0.0), v3(0.0, 0.0, 1.0), rho, a0, PI / 2.0)?;
     revolve(&prof, centre, v3(0.0, 0.0, 1.0), TAU)
 }
@@ -154,7 +155,7 @@ pub fn vault(a: V3, b: V3, span: f64, rise: f64) -> Result<Surface, NurbsError> 
     let up = v3(0.0, 0.0, 1.0);
     let side = up.cross(along);
     let rho = (half * half + rise * rise) / (2.0 * rise);
-    let a0 = ((rho - rise) / rho).clamp(-1.0, 1.0).asin();
+    let a0 = ((rho - rise) / rho).clamp(-1.0, 1.0).asin_p();
     let arc = Curve::arc(a + up * (rise - rho), side, up, rho, a0, PI - a0)?;
     let s = ruled(&arc, &arc.translated(ax))?;
     // the ruled patch runs u along the arc and v along the axis or the other way round:

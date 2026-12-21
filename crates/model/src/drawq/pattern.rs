@@ -4,6 +4,7 @@
 //! our own; users add patterns next to the built-in ones. A pattern whose period is too small to
 //! read on screen draws as a solid line instead of a grey smear.
 
+use ddc_geom::pm::Pm;
 use serde_json::{json, Value as J};
 
 type P = (f64, f64);
@@ -178,7 +179,7 @@ fn cumulative(line: &[P]) -> Vec<f64> {
     let mut s = 0.0;
     c.push(0.0);
     for w in line.windows(2) {
-        s += (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1);
+        s += (w[1].0 - w[0].0).hypot_p(w[1].1 - w[0].1);
         c.push(s);
     }
     c
@@ -217,7 +218,7 @@ fn shaped(line: &[P], cum: &[f64], s0: f64, s1: f64, period: f64, amp: f64, smoo
         let s = (s0 + k as f64 * step).min(s1);
         let ph = (s - s0) / period;
         let off = if smooth {
-            amp * (ph * std::f64::consts::TAU).sin()
+            amp * (ph * std::f64::consts::TAU).sin_p()
         } else {
             // triangle wave: 0, +amp, 0, -amp per period
             let f = ph.rem_euclid(1.0);
@@ -345,7 +346,7 @@ mod tests {
     fn len(piece: &[P]) -> f64 {
         piece
             .windows(2)
-            .map(|w| (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1))
+            .map(|w| (w[1].0 - w[0].0).hypot_p(w[1].1 - w[0].1))
             .sum()
     }
 

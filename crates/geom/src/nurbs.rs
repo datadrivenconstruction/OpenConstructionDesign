@@ -11,6 +11,7 @@
 //! degree); weights are finite and positive; every algorithm runs on homogeneous points so
 //! rational shapes stay exact.
 
+use crate::pm::Pm;
 use crate::math::{v3, V3};
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
@@ -515,15 +516,15 @@ fn unit_arc(sweep: f64) -> (Vec<f64>, Vec<[f64; 2]>, Vec<f64>) {
         4
     };
     let dth = sweep / narcs as f64;
-    let w1 = (dth * 0.5).cos();
+    let w1 = (dth * 0.5).cos_p();
     let mut pts = vec![[1.0, 0.0]];
     let mut ws = vec![1.0];
     for k in 1..=narcs {
         let mid = dth * (k as f64 - 0.5);
         let end = dth * k as f64;
-        pts.push([mid.cos() / w1, mid.sin() / w1]);
+        pts.push([mid.cos_p() / w1, mid.sin_p() / w1]);
         ws.push(w1);
-        pts.push([end.cos(), end.sin()]);
+        pts.push([end.cos_p(), end.sin_p()]);
         ws.push(1.0);
     }
     if (sweep - TAU).abs() < 1e-12 {
@@ -600,7 +601,7 @@ impl Curve {
             return Err(NurbsError::Degenerate);
         }
         let (x0, y0) = frame(xa, ya).ok_or(NurbsError::Degenerate)?;
-        let (cs, sn) = (a0.cos(), a0.sin());
+        let (cs, sn) = (a0.cos_p(), a0.sin_p());
         let x = x0 * cs + y0 * sn;
         let y = y0 * cs - x0 * sn;
         let (knots, pts, ws) = unit_arc(sweep.min(TAU));

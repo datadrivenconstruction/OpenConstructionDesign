@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The solids of a drawing placed in space: model space and every block insert, in metres.
 
+use ddc_geom::pm::Pm;
 use std::collections::HashMap;
 
 use super::{record, Body};
@@ -126,7 +127,7 @@ impl<'a> Walk<'a> {
         let frame = ocs([x(210, 0.0), x(220, 0.0), x(230, 1.0)]);
         let (cols, rows) = (x(70, 1.0).clamp(1.0, 1e6) as usize, x(71, 1.0).clamp(1.0, 1e6) as usize);
         let (dx, dy) = (x(44, 0.0), x(45, 0.0));
-        let (s, c) = i.rotation.to_radians().sin_cos();
+        let (s, c) = i.rotation.to_radians().sin_cos_p();
         let [sx, sy, sz] = i.scale;
         let common = merged(&i.common, from);
         stack.push(key);

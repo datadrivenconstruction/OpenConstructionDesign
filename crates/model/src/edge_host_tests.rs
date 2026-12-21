@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use super::*;
 use crate::{
     Edit, EdgeLink, LayerSpec, LinkFace, PasteOpts, PlaceLevel, RailingSpec, RampSpec, SketchHost, SlabSpec, StairShape,
@@ -394,12 +395,12 @@ fn the_side_of_a_spiral_stair_taken_unasked_is_the_outer_one() {
     let side = f.m.railing_side("stair", spiral).unwrap();
     let r = f.rail("stair", spiral, side, None);
     let p = f.m.railing_geom(r).unwrap().path;
-    assert!(p.iter().all(|q| ((q.x - 10.0).hypot(q.y) - 1.5).abs() < 1e-6), "{p:?}");
+    assert!(p.iter().all(|q| ((q.x - 10.0).hypot_p(q.y) - 1.5).abs() < 1e-6), "{p:?}");
     // the winding and the radius change under it
     s.shape = StairShape::Spiral { radius: 2.0, core: 0.1, turn: 0.7 * TAU };
     f.m.update_stair(spiral, &s).unwrap();
     let p = f.m.railing_geom(r).unwrap().path;
-    assert!(p.iter().all(|q| ((q.x - 10.0).hypot(q.y) - 2.0).abs() < 1e-6));
+    assert!(p.iter().all(|q| ((q.x - 10.0).hypot_p(q.y) - 2.0).abs() < 1e-6));
 }
 
 #[test]

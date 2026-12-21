@@ -7,6 +7,7 @@
 //! `MITER_LIMIT`·x is used, with an outer bevel for sharper angles; the inner side is compressed on tight arcs so that
 //! rings do not invert. Open ends get a perpendicular end face. Outward is to the right of the path.
 
+use crate::pm::Pm;
 use crate::arc::BulgeRing;
 use crate::cut::Cutter;
 use crate::math::{v2, v3, V2, V3};
@@ -169,7 +170,7 @@ impl SweepKind {
 /// Built-in profile library: (name, default kind, profile). A model's own profiles
 /// with the same name replace the built-in one.
 pub fn library() -> Vec<(&'static str, SweepKind, SectionProfile)> {
-    let q = (std::f64::consts::PI / 8.0).tan();
+    let q = (std::f64::consts::PI / 8.0).tan_p();
     vec![
         (
             "fascia_200",
@@ -343,7 +344,7 @@ impl Path {
             .map(|i| {
                 let (p, q) = (self.pts[i], self.pts[(i + 1) % n]);
                 let l = crate::arc::axis_length(p2(p), p2(q), self.bulge(i));
-                l.hypot(q.z - p.z)
+                l.hypot_p(q.z - p.z)
             })
             .sum()
     }
@@ -986,7 +987,7 @@ mod tests {
         Path::open(vec![
             v3(0.0, 0.0, 0.0),
             c,
-            v3(c.x + 5.0 * th.cos(), turn * 5.0 * th.sin(), 0.0),
+            v3(c.x + 5.0 * th.cos_p(), turn * 5.0 * th.sin_p(), 0.0),
         ])
     }
 
@@ -1062,7 +1063,7 @@ mod tests {
         let r = 0.5;
         let path = Path {
             pts: vec![v3(r, 0.0, 0.0), v3(0.0, r, 0.0)],
-            bulges: vec![(std::f64::consts::PI / 8.0).tan(), 0.0],
+            bulges: vec![(std::f64::consts::PI / 8.0).tan_p(), 0.0],
             closed: false,
         };
         // counter-clockwise traversal: the inner side (toward the centre) is x < 0
@@ -1075,11 +1076,11 @@ mod tests {
         let rows = m.positions.len() / k;
         let inner = ring.iter().position(|q| q.x < -0.79 && q.y < 0.1).unwrap();
         // inner points follow the path direction (the angle about the centre does not decrease)
-        let ang = |p: V3| p.y.atan2(p.x);
+        let ang = |p: V3| p.y.atan2_p(p.x);
         assert!(rows > 3);
         for w in 0..rows - 1 {
             let (a, b) = (m.positions[w * k + inner], m.positions[(w + 1) * k + inner]);
-            assert!(a.x.hypot(a.y) > 0.0 && a.x.hypot(a.y) <= r + 1e-9);
+            assert!(a.x.hypot_p(a.y) > 0.0 && a.x.hypot_p(a.y) <= r + 1e-9);
             assert!(ang(b) > ang(a) - 1e-9, "{a:?} -> {b:?}");
         }
     }
@@ -1102,10 +1103,10 @@ mod tests {
         let (r, th) = (5.0f64, 1.0f64);
         let arc = Path {
             pts: vec![
-                v3(r * th.cos(), -r * th.sin(), 0.0),
-                v3(r * th.cos(), r * th.sin(), 0.0),
+                v3(r * th.cos_p(), -r * th.sin_p(), 0.0),
+                v3(r * th.cos_p(), r * th.sin_p(), 0.0),
             ],
-            bulges: vec![(th / 2.0).tan(), 0.0],
+            bulges: vec![(th / 2.0).tan_p(), 0.0],
             closed: false,
         };
         let ca = reveal_cutters(&arc, &prof, 4, 0.05, 0.0).unwrap();

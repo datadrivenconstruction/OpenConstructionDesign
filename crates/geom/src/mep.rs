@@ -10,6 +10,7 @@
 //! trunking. The duct wall goes outward, the pipe wall inward; insulation is always outside,
 //! and the inner duct lining reduces the free cross-section.
 
+use crate::pm::Pm;
 pub mod clash;
 pub mod duct_sizing;
 pub mod fittings;
@@ -219,7 +220,7 @@ impl Shape {
             Shape::Round { d } => (0..n)
                 .map(|k| {
                     let a = TAU * k as f64 / n as f64;
-                    v2(d / 2.0 * a.cos(), d / 2.0 * a.sin())
+                    v2(d / 2.0 * a.cos_p(), d / 2.0 * a.sin_p())
                 })
                 .collect(),
             Shape::Oval { w, h } => {
@@ -235,7 +236,7 @@ impl Shape {
                 for (c, a) in [(c1, a0), (c2, a0 + PI)] {
                     for k in 0..=half {
                         let t = a + PI * k as f64 / half as f64;
-                        out.push(c + v2(r * t.cos(), r * t.sin()));
+                        out.push(c + v2(r * t.cos_p(), r * t.sin_p()));
                     }
                 }
                 out
@@ -500,7 +501,7 @@ pub fn start_frame(t: V3) -> Frame {
 }
 
 fn rotate(v: V3, axis: V3, a: f64) -> V3 {
-    let (s, c) = a.sin_cos();
+    let (s, c) = a.sin_cos_p();
     v * c + axis.cross(v) * s + axis * (axis.dot(v) * (1.0 - c))
 }
 
@@ -634,7 +635,7 @@ fn leg_frames(p: &[V3], roll: Option<f64>) -> Vec<Frame> {
             out.push(f);
             continue;
         }
-        let (axis, ang) = (axis.normalized(), a.dot(b).clamp(-1.0, 1.0).acos());
+        let (axis, ang) = (axis.normalized(), a.dot(b).clamp(-1.0, 1.0).acos_p());
         out.push(Frame { side: rotate(f.side, axis, ang), up: rotate(f.up, axis, ang) });
     }
     out
@@ -649,7 +650,7 @@ pub fn end_frames(pts: &[V3], roll: Option<f64>) -> (Frame, Frame) {
 /// The roll that gives the first leg of `p` the side `side`; `near` itself when it does.
 fn roll_to(p: &[V3], side: V3, near: f64) -> f64 {
     let f = first_frame(p, Some(0.0));
-    let a = side.dot(f.up).atan2(side.dot(f.side));
+    let a = side.dot(f.up).atan2_p(side.dot(f.side));
     let off = (a - near).rem_euclid(std::f64::consts::TAU);
     if off.min(std::f64::consts::TAU - off) < 1e-9 {
         near
@@ -756,7 +757,7 @@ pub fn route_rolled(
         if c < -1.0 + 1e-9 {
             return Err(RouteError::Reversal { at: i });
         }
-        let ang = c.acos();
+        let ang = c.acos_p();
         let axis = a.cross(b).normalized();
         bends.push((i, ang, axis));
     }
@@ -765,7 +766,7 @@ pub fn route_rolled(
     let mut frames = vec![frame];
     for &(i, ang, axis) in &bends {
         let r = radius(axis.cross(frame.up).len() < 1e-6);
-        let t = r * (ang / 2.0).tan();
+        let t = r * (ang / 2.0).tan_p();
         cut[i - 1].1 += t;
         cut[i].0 += t;
         elbows.push((i, ang, axis, r, t, frame));
@@ -952,7 +953,7 @@ pub fn transition_length(a: &Section, b: &Section) -> f64 {
     let (aw, ah) = a.outer().wh();
     let (bw, bh) = b.outer().wh();
     let d = (aw - bw).abs().max((ah - bh).abs());
-    (d / 2.0 / (15f64).to_radians().tan()).max(0.05)
+    (d / 2.0 / (15f64).to_radians().tan_p()).max(0.05)
 }
 
 /// Cap thickness equals the wall, at least 2 mm.
@@ -1139,7 +1140,7 @@ pub fn plan(s: Shape, piece: &Piece, detail: Detail, n: usize) -> Vec<PlanPrim> 
 
 /// Outline point on a ray from the center at angle `a` (for transitions between shapes).
 pub fn radial(s: Shape, a: f64) -> V2 {
-    let u = v2(a.cos(), a.sin());
+    let u = v2(a.cos_p(), a.sin_p());
     let t = match s {
         Shape::Round { d } => d / 2.0,
         Shape::Rect { w, h } => {

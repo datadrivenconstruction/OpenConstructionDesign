@@ -6,6 +6,7 @@
 //! A wall top is attached to the roof underside (`wall.top_roof`): the top profile is recomputed
 //! in the same operation as the roof edit or the attachment.
 
+use ddc_geom::pm::Pm;
 use ddc_geom::mesh::Mesh;
 use ddc_geom::roof::{Extrusion, Footprint, Roof, RoofQty};
 use ddc_geom::shape_edit::cut_roof;
@@ -807,7 +808,7 @@ mod tests {
         };
         let id = m.add_roof(&s).unwrap();
         let q = m.roof_quantities(id).unwrap();
-        let a = 60.0 / 30f64.to_radians().cos();
+        let a = 60.0 / 30f64.to_radians().cos_p();
         near(q.geom.area, a, "area");
         near(q.geom.ridge, 4.0, "ridge");
         near(q.layers[0].3, a * 0.05, "tiles");
@@ -884,7 +885,7 @@ mod tests {
         let id = m.add_roof(&spec).unwrap();
         let g = m.roof_geometry(id).unwrap();
         near(g.top_at(v2(5.0, 1e-9)).unwrap(), 6.5, "eave");
-        let top = 6.5 + 3.0 * 30f64.to_radians().tan();
+        let top = 6.5 + 3.0 * 30f64.to_radians().tan_p();
         near(g.top_at(v2(5.0, 3.0)).unwrap(), top, "ridge");
         let hi = m.roof_mesh(id).unwrap().positions.iter().map(|p| p.z).fold(f64::MIN, f64::max);
         assert!((hi - top).abs() < 1e-5, "the drawn body reaches {hi}, the ridge is at {top}");
@@ -947,11 +948,11 @@ mod tests {
             mansard: None,
         };
         m.update_roof(r, &s).unwrap();
-        let t30 = 30f64.to_radians().tan();
+        let t30 = 30f64.to_radians().tan_p();
         let top = m.wall_top_profile(w).unwrap().unwrap();
         near(
             top[1].1,
-            3.0 + 3.0 * t30 - 0.2 / 30f64.to_radians().cos(),
+            3.0 + 3.0 * t30 - 0.2 / 30f64.to_radians().cos_p(),
             "ridge 30",
         );
         m.undo().unwrap();

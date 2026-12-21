@@ -4,6 +4,7 @@
 //! a boundary and sub-regions; elevation at a point, contours, profile and filled section,
 //! cut/fill volumes, a solid of given thickness, building pads (`grade`), smoothing.
 
+use crate::pm::Pm;
 pub(crate) mod cdt;
 mod exact;
 mod grade;
@@ -883,7 +884,7 @@ pub fn label_spots(c: &Contour, spacing: f64) -> Vec<(V2, f64)> {
         let l = (b - a).len();
         while l > 0.0 && next <= run + l {
             let t = (next - run) / l;
-            let mut ang = (b.y - a.y).atan2(b.x - a.x);
+            let mut ang = (b.y - a.y).atan2_p(b.x - a.x);
             if ang > std::f64::consts::FRAC_PI_2 {
                 ang -= std::f64::consts::PI;
             } else if ang < -std::f64::consts::FRAC_PI_2 {

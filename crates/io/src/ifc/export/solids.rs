@@ -11,6 +11,7 @@
 //! A solid with a role (`solid_comp`, e.g. blade, gondola) carries it as its ObjectType and in
 //! `DDC_ComponentRole`; the role's component row is not exported on its own.
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeMap, HashSet};
 
 use ddc_geom::arc::BulgeRing;
@@ -96,7 +97,7 @@ fn body(
             let pa = f.o + f.x * axis_o.x + f.y * axis_o.y;
             let d = (f.x * axis_d.x + f.y * axis_d.y) * (1.0 / l);
             let d = d * (1.0 / d.len());
-            let (cs, sn) = (start.cos(), start.sin());
+            let (cs, sn) = (start.cos_p(), start.sin_p());
             let rot = |v: V3| v * cs + d.cross(v) * sn + d * (d.dot(v) * (1.0 - cs));
             let turned = SolidFrame {
                 o: pa + rot(f.o - pa),

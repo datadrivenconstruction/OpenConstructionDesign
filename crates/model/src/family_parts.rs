@@ -8,6 +8,7 @@
 //! Local frame of a part: `s` runs along `axis` (`x`, `y`, `z`, `-x`, `-y`, `-z`) from `at`;
 //! `u`, `v` span the cross-section: (x, y) for a z axis, (y, z) for x, (x, z) for y.
 
+use ddc_geom::pm::Pm;
 use serde_json::{json, Map, Value as J};
 
 /// How an argument is read: a bare number in a length takes the family unit, in an angle `deg`.
@@ -620,7 +621,7 @@ impl Ctx {
             .ok_or("on an x or y axis the count is a whole number from 1 to 48")?;
         for i in 0..k {
             let t = std::f64::consts::TAU * i as f64 / k as f64;
-            let (u, v) = (times(t.cos(), rad), times(t.sin(), rad));
+            let (u, v) = (times(t.cos_p(), rad), times(t.sin_p(), rad));
             self.cyl(&format!("{suffix}{}", i + 1), L::S, [&u, &v, s0], r, len, void);
         }
         Ok(())
@@ -840,7 +841,7 @@ fn box_part(c: &mut Ctx) -> Result<(), String> {
             for (cu, cv, a0) in corners {
                 for a in ARC {
                     let t = (a0 + a).to_radians();
-                    pts.push([add(&cu, &times(t.cos(), &r)), add(&cv, &times(t.sin(), &r))]);
+                    pts.push([add(&cu, &times(t.cos_p(), &r)), add(&cv, &times(t.sin_p(), &r))]);
                 }
             }
             c.prism("", (L::U, L::V), &pts, L::S, ("0", &h), false);

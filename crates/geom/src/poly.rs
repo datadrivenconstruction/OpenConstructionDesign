@@ -3,6 +3,7 @@
 //! Planar polygons and mesh sections: convex clipping, ear-clipping triangulation,
 //! segment intervals inside a contour, mesh-plane section, assembling segments into contours.
 
+use crate::pm::Pm;
 use crate::math::{v2, V2, V3};
 use crate::mesh::Mesh;
 use crate::predicates::{point_in_ring, segments_meet};
@@ -460,10 +461,10 @@ pub fn subtract(host: &[Vec<V2>], cuts: &[Vec<V2>]) -> Option<Vec<(Vec<V2>, Vec<
             ring.push(vs[v]);
             // first edge clockwise from the reverse direction belongs to the same face
             let back = vs[u] - vs[v];
-            let ab = back.y.atan2(back.x);
+            let ab = back.y.atan2_p(back.x);
             let cw = |k: usize| {
                 let d = vs[de[k].1] - vs[v];
-                let mut a = ab - d.y.atan2(d.x);
+                let mut a = ab - d.y.atan2_p(d.x);
                 while a <= 1e-12 {
                     a += std::f64::consts::TAU;
                 }

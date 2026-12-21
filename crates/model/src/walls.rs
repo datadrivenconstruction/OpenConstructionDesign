@@ -3,6 +3,7 @@
 //! Walls: types (layers = material + thickness), instances, quantities via ddc-geom.
 //! Quantities (`wall_qty`) are derived: recomputed in the same transaction as the edit.
 
+use ddc_geom::pm::Pm;
 use ddc_geom::arc::{
     arc_faces, arc_walls, wall_quantities, ArcAxis, ArcFace, CHORD_SAG, MIN_BULGE,
 };
@@ -866,7 +867,7 @@ pub(crate) fn split_in(db: &Connection, id: i64, t: f64) -> Result<(i64, Inv), E
                 let f = t / arc.length();
                 // A part of a short arc with |bulge| < MIN_BULGE is stored straight: ArcAxis would not accept it.
                 let part = |k: f64| {
-                    let b = (arc.sweep * k / 4.0).tan();
+                    let b = (arc.sweep * k / 4.0).tan_p();
                     if b.abs() < MIN_BULGE {
                         0.0
                     } else {
@@ -1025,7 +1026,7 @@ type WallRow = (i64, i64, [f64; 6], Option<f64>, f64, Option<String>);
 pub const MIN_LEN: f64 = 1e-3;
 
 pub(crate) fn check_len(what: &str, a: (f64, f64), b: (f64, f64)) -> Result<(), Error> {
-    if (b.0 - a.0).hypot(b.1 - a.1) < MIN_LEN {
+    if (b.0 - a.0).hypot_p(b.1 - a.1) < MIN_LEN {
         return Err(Error::Degenerate(format!("{what} length would be zero")));
     }
     Ok(())
@@ -2808,7 +2809,7 @@ mod tests {
         m.add_opening(w, &op_spec("door", 4.0, 1.0, 0.0, 2.0))
             .unwrap();
         // the door's parallel sides between the faces at 2.9 and 3.1 m, 2 m high
-        let band = |r: f64| 0.5 * (r * r - 0.25).sqrt() + r * r * (0.5 / r).asin();
+        let band = |r: f64| 0.5 * (r * r - 0.25).sqrt() + r * r * (0.5 / r).asin_p();
         let cut = 2.0 * (band(3.1) - band(2.9));
         assert!((vol(&m)[0].1 - (1.8 * PI - cut)).abs() < 1e-9);
         assert!(m
@@ -2875,7 +2876,7 @@ mod tests {
             .unwrap();
         let q = m.room_quantities(r).unwrap().unwrap();
         let rr: f64 = 2.9;
-        let exact = rr * rr * (0.1 / rr).acos() - 0.1 * (rr * rr - 0.01).sqrt();
+        let exact = rr * rr * (0.1 / rr).acos_p() - 0.1 * (rr * rr - 0.01).sqrt();
         assert!((q.area - exact).abs() < 1e-9, "{} vs {exact}", q.area);
         assert!((q.area - 12.630512071383572).abs() < 1e-9);
     }

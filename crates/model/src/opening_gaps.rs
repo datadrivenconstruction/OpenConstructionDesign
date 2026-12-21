@@ -5,6 +5,7 @@
 //! jamb of the next opening), and the edit that sets one of them by sliding the opening.
 //! The plan's temporary dimensions and any other caller read and write through these two.
 
+use ddc_geom::pm::Pm;
 use crate::{Error, Model, OpeningSpec};
 use rusqlite::params;
 
@@ -64,7 +65,7 @@ fn host(m: &Model, id: i64) -> Result<Option<Host>, Error> {
     )?;
     let bulge = m.wall_bulge(wall)?;
     let d = (b.0 - a.0, b.1 - a.1);
-    let len = d.0.hypot(d.1);
+    let len = d.0.hypot_p(d.1);
     if bulge.abs() > EPS || len < 1e-9 {
         return Ok(None);
     }

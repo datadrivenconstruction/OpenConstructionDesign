@@ -8,6 +8,7 @@
 //! unit or a missing row rejects the whole envelope with the field named. Type rows
 //! (`wtype:`, `stype:`, `mtype:`) are lowered in `ops_set_type.rs`.
 
+use ddc_geom::pm::Pm;
 use ddc_ops::{Cat, Dim, Field, Ref, Targets};
 use serde_json::Value as J;
 
@@ -554,7 +555,7 @@ fn wall_spec_edit(m: &Model, id: i64, own: &[&Field]) -> Result<Edit, Fail> {
             other => return Err(unsupported(format!("wall field `{other}` is not settable"))),
         }
     }
-    if (s.b.0 - s.a.0).hypot(s.b.1 - s.a.1) < 1e-6 {
+    if (s.b.0 - s.a.0).hypot_p(s.b.1 - s.a.1) < 1e-6 {
         return Err(bad_value("`ax`, `ay`, `bx`, `by`: wall ends coincide"));
     }
     Ok(Edit::Wall { id, spec: s, bulge })

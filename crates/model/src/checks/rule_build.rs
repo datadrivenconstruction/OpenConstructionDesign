@@ -4,6 +4,7 @@
 //! tab: wall ends joined to nothing, enclosed rooms without a door, wall-hosted components away
 //! from their wall, plan sheets without a dimension. All of them only report; a person decides.
 
+use ddc_geom::pm::Pm;
 use std::collections::HashMap;
 
 use super::norm_kinds::PlanFacts;
@@ -88,7 +89,7 @@ fn free_ends(segs: &[Seg]) -> Vec<(usize, Vec<usize>)> {
     }
     let mut out = vec![];
     for (i, s) in segs.iter().enumerate() {
-        if (s.b.0 - s.a.0).hypot(s.b.1 - s.a.1) < 1e-6 {
+        if (s.b.0 - s.a.0).hypot_p(s.b.1 - s.a.1) < 1e-6 {
             continue;
         }
         let mut free = vec![];

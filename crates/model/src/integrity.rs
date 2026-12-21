@@ -3,6 +3,7 @@
 //! Integrity: dangling-reference checks and deletion of reference rows with orphans forbidden.
 //! Child "parts" (`OWNED`) are deleted together with their owner; all other references block deletion.
 
+use ddc_geom::pm::Pm;
 use rusqlite::Connection;
 
 use crate::ops::Inv;
@@ -227,7 +228,7 @@ impl Model {
                 }
                 for pa in [[a[0], a[1]], [a[2], a[3]]] {
                     for pb in [[b[0], b[1]], [b[2], b[3]]] {
-                        let d = (pa[0] - pb[0]).hypot(pa[1] - pb[1]);
+                        let d = (pa[0] - pb[0]).hypot_p(pa[1] - pb[1]);
                         if d > 1e-6 && d <= CORNER_GAP {
                             out.push(Issue {
                                 table: "wall".into(),

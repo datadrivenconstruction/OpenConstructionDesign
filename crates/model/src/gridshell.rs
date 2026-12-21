@@ -10,6 +10,7 @@
 //! nodes. Cable net: straight cables between clamps. Form finding rewrites the node table in
 //! one operation (force density, or dynamic relaxation with lath bending).
 
+use ddc_geom::pm::Pm;
 use std::collections::HashMap;
 
 use ddc_geom::arc::BulgeRing;
@@ -560,11 +561,11 @@ fn roll_for(u: V3, w: V3) -> f64 {
         h.normalized()
     };
     let ez = u.cross(ey);
-    (-w.dot(ey)).atan2(w.dot(ez))
+    (-w.dot(ey)).atan2_p(w.dot(ez))
 }
 
 fn signed(a: V3, b: V3, t: V3) -> f64 {
-    a.cross(b).dot(t).atan2(a.dot(b))
+    a.cross(b).dot(t).atan2_p(a.dot(b))
 }
 
 fn square_to(n: V3, t: V3) -> Option<V3> {

@@ -3,6 +3,7 @@
 //! Sheet issue: built-in tables (sheet list, legends), project fields in the title block, title-block
 //! cells for editing on the canvas, section and elevation marks on plans with a "view/sheet" reference.
 
+use ddc_geom::pm::Pm;
 use std::collections::BTreeMap;
 
 use ddc_model::{Model, SectionSpec, SheetDef, ViewKind, ViewPlacement, ViewRef, ViewportDef};
@@ -550,12 +551,12 @@ fn draw_mark(
             let c = add(mid, look, -(HEAD_R + 1.5));
             // a solid pointer outside the circle, so the number in it reads whichever way it looks
             let tip = HEAD_R + 3.0;
-            let half = (HEAD_R / tip).acos();
-            let from = look[1].atan2(look[0]);
+            let half = (HEAD_R / tip).acos_p();
+            let from = look[1].atan2_p(look[0]);
             let mut ring = vec![add(c, look, tip)];
             ring.extend((0..=8).map(|k| {
                 let a = from + half * (1.0 - k as f64 / 4.0);
-                [c[0] + HEAD_R * a.cos(), c[1] + HEAD_R * a.sin()]
+                [c[0] + HEAD_R * a.cos_p(), c[1] + HEAD_R * a.sin_p()]
             }));
             pen.fill(vec![ring], 0, TAGS);
             head(pen, c, &spec.name, rf);

@@ -4,6 +4,7 @@
 //! loops, edges and curves. Every surface and curve is checked against the points it carries,
 //! so a field read wrongly refuses the body instead of bending it.
 
+use ddc_geom::pm::Pm;
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::FRAC_1_SQRT_2;
 
@@ -617,8 +618,8 @@ impl<'a> Conv<'a> {
                 let ax = Ax::new(o, Some(n), Some(x));
                 let on = |p: V| {
                     let l = ax.local(p);
-                    let t = (l[1] / (ra * k)).atan2(l[0] / ra);
-                    dist(p, ax.at(ra * t.cos(), ra * k * t.sin(), 0.0)) <= near
+                    let t = (l[1] / (ra * k)).atan2_p(l[0] / ra);
+                    dist(p, ax.at(ra * t.cos_p(), ra * k * t.sin_p(), 0.0)) <= near
                 };
                 if !(on(a) && on(b)) {
                     return Err(off());
@@ -773,7 +774,7 @@ impl<'a> Conv<'a> {
                 let id = if t.abs() < 1e-12 {
                     self.st.add(vec![("CYLINDRICAL_SURFACE", vec![no_name(), pl, P::Real(ra)])])
                 } else {
-                    let args = vec![no_name(), pl, P::Real(ra), P::Real(t.atan())];
+                    let args = vec![no_name(), pl, P::Real(ra), P::Real(t.atan_p())];
                     self.st.add(vec![("CONICAL_SURFACE", args)])
                 };
                 Ok((id, turned))

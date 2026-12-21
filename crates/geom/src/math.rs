@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Vectors and tolerances. The length unit is the metre.
 
+use crate::pm::Pm;
 use std::ops::{Add, Mul, Neg, Sub};
 
 /// Body tolerances: explicit, no global eps (KERNEL.md §2).
@@ -68,7 +69,7 @@ impl V2 {
         self.x * o.y - self.y * o.x
     }
     pub fn len(self) -> f64 {
-        self.x.hypot(self.y)
+        self.x.hypot_p(self.y)
     }
     pub fn dot(self, o: V2) -> f64 {
         self.x * o.x + self.y * o.y

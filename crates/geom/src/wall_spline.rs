@@ -9,6 +9,7 @@
 //! (b - a) L - (b^2 - a^2) / 2 * T, with L the axis length and T = integral of k ds the total
 //! turning. Both integrals are taken by 5-point Gauss-Legendre on every knot span.
 
+use crate::pm::Pm;
 use crate::math::{v2, v3, V2, V3};
 use crate::nurbs::Curve;
 
@@ -239,7 +240,7 @@ const MAX_BIARCS: usize = 4096;
 
 /// Signed angle from `u` to `v`.
 fn angle(u: V2, v: V2) -> f64 {
-    u.cross(v).atan2(u.dot(v))
+    u.cross(v).atan2_p(u.dot(v))
 }
 
 /// Biarc between `p0` (unit tangent `t0`) and `p1` (unit tangent `t1`) with equal tangent
@@ -265,8 +266,8 @@ fn biarc(p0: V2, t0: V2, p1: V2, t1: V2) -> Option<[ArcPiece; 2]> {
         return None;
     }
     let m = ((p0 + t0 * d) + (p1 - t1 * d)) * 0.5;
-    let b0 = (0.5 * angle(t0, m - p0)).tan();
-    let b1 = (0.5 * angle(p1 - m, t1)).tan();
+    let b0 = (0.5 * angle(t0, m - p0)).tan_p();
+    let b1 = (0.5 * angle(p1 - m, t1)).tan_p();
     // below the smallest arc bulge the piece is stored straight (sag under 1e-9 of its chord)
     let b = |x: f64| if x.abs() < crate::arc::MIN_BULGE { 0.0 } else { x };
     Some([(p0, m, b(b0)), (m, p1, b(b1))])
@@ -287,7 +288,7 @@ pub fn piece_dist(p: V2, (a, b, bulge): ArcPiece) -> f64 {
     }
     let q = p - ax.center;
     // angle of p from the start, measured along the sweep
-    let mut f = (q.y.atan2(q.x) - ax.start) * ax.sweep.signum();
+    let mut f = (q.y.atan2_p(q.x) - ax.start) * ax.sweep.signum();
     f = f.rem_euclid(2.0 * std::f64::consts::PI);
     if f <= ax.sweep.abs() {
         (q.len() - ax.radius).abs()

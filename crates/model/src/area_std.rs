@@ -11,6 +11,7 @@
 //! groups, less the footprints of the walls that stand on it for the internal one. A storey
 //! with no closed outline has neither, and its schedule falls back to the net area.
 
+use ddc_geom::pm::Pm;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -204,7 +205,7 @@ fn dist_to_ring(p: V2, ring: &[V2]) -> f64 {
         } else {
             0.0
         };
-        best = best.min((p.x - a.x - u * dx).hypot(p.y - a.y - u * dy));
+        best = best.min((p.x - a.x - u * dx).hypot_p(p.y - a.y - u * dy));
     }
     best
 }

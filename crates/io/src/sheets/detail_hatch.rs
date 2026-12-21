@@ -5,6 +5,7 @@
 //! layer thinner than a pen stroke (membrane, foil, sheet metal) is drawn solid and an air gap
 //! stays empty. Other materials keep their usual hatch. Rings are paper mm.
 
+use ddc_geom::pm::Pm;
 use super::{Pen, CUT, HATCH};
 
 /// The coarsest scale (1:n) drawn with detail symbols.
@@ -34,7 +35,7 @@ pub(super) fn band(ring: &[Pt]) -> Option<(Pt, Pt, [f64; 2], [f64; 2])> {
     let mut best = (0.0, [1.0, 0.0]);
     for i in 0..n {
         let (a, b) = (ring[i], ring[(i + 1) % n]);
-        let l = (b[0] - a[0]).hypot(b[1] - a[1]);
+        let l = (b[0] - a[0]).hypot_p(b[1] - a[1]);
         if l > best.0 {
             best = (l, [(b[0] - a[0]) / l, (b[1] - a[1]) / l]);
         }
@@ -162,7 +163,7 @@ pub(super) fn strokes(sym: Symbol, rings: &[Vec<Pt>]) -> Vec<[Pt; 2]> {
                 for i in 0..n {
                     let (a0, a1) = (su[0] + i as f64 * seg, su[0] + (i + 1) as f64 * seg);
                     let w = |a: f64| {
-                        b + step * 0.18 * ((a - su[0]) / (6.0 + k) * std::f64::consts::TAU).sin()
+                        b + step * 0.18 * ((a - su[0]) / (6.0 + k) * std::f64::consts::TAU).sin_p()
                     };
                     raw.push([pt(a0, w(a0)), pt(a1, w(a1))]);
                 }
@@ -256,7 +257,7 @@ mod tests {
     #[test]
     fn a_sloped_layer_is_zig_zagged_along_its_slope() {
         // a roof layer at 30 degrees, 20 mm thick on paper
-        let (c, s) = (30f64.to_radians().cos(), 30f64.to_radians().sin());
+        let (c, s) = (30f64.to_radians().cos_p(), 30f64.to_radians().sin_p());
         let r = vec![vec![
             [0.0, 0.0],
             [100.0 * c, 100.0 * s],

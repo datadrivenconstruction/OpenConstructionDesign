@@ -4,6 +4,7 @@
 //! separate shells (the view draws them semi-transparent); section/elevation primitives.
 //! The network is computed per system so the view rebuilds only the systems an edit touched.
 
+use ddc_geom::pm::Pm;
 use std::collections::HashMap;
 
 use ddc_geom::math::{v2, v3, V2, V3};
@@ -245,7 +246,7 @@ impl Model {
             let near = wd.max(ht) / 2.0;
             let deep = |p: (f64, f64)| {
                 let at = path.iter().map(|(q, _)| (sz(*q), d(*q)));
-                let by = |w: (f64, f64)| (w.0 - p.0).hypot(w.1 - p.1);
+                let by = |w: (f64, f64)| (w.0 - p.0).hypot_p(w.1 - p.1);
                 at.min_by(|x, y| by(x.0).total_cmp(&by(y.0))).map_or(0.0, |x| (x.1 - near).max(0.0))
             };
             for (p, q) in silhouette(s.envelope(), &path, ns, &sz) {

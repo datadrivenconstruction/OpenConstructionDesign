@@ -3,6 +3,7 @@
 //! A sheet as a picture, for files that take no vector page: lines at their weight, even-odd
 //! fills and the letters of the PDF fonts in the order and shape the PDF writes them.
 
+use ddc_geom::pm::Pm;
 use super::{embedded, shape, Item, PdfImage, Sheet, EMBEDDED_FONT};
 
 /// Scan lines per pixel row; across, the coverage is exact.
@@ -87,7 +88,7 @@ impl Canvas {
     fn line(&mut self, a: [f64; 2], b: [f64; 2], weight: f64, rgb: [u8; 3]) {
         let half = weight.max(1.0 / self.k) / 2.0;
         let d = [b[0] - a[0], b[1] - a[1]];
-        let len = d[0].hypot(d[1]);
+        let len = d[0].hypot_p(d[1]);
         if len <= 0.0 {
             return;
         }
@@ -179,7 +180,7 @@ pub(crate) fn picture(sheet: &Sheet, px_per_mm: f64) -> PdfImage {
             }
             Item::Fill { rings, rgb, .. } => c.fill(rings, *rgb, true),
             Item::Text { pos, height_mm, rotation, string, rgb, .. } => {
-                let (sin, cos) = rotation.to_radians().sin_cos();
+                let (sin, cos) = rotation.to_radians().sin_cos_p();
                 let mut along = 0.0;
                 // shaped and in drawing order, as the PDF writer lays the same text out
                 for g in shape::layout(string, &datas) {

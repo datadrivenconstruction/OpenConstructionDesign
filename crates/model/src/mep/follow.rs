@@ -5,6 +5,7 @@
 //! touched the old place move to the new one in the same journal record; an end that cannot
 //! follow refuses the whole edit with a reason (`mep.err.follow_*`), so nothing is left torn.
 
+use ddc_geom::pm::Pm;
 use std::cell::{Cell, RefCell};
 
 use ddc_geom::math::{v3, V3};
@@ -659,7 +660,7 @@ impl Model {
         }
         let o = self.component_quantities(id)?.placement.origin;
         let dr = new.rotation - old.rotation;
-        let (sn, cs) = dr.sin_cos();
+        let (sn, cs) = dr.sin_cos_p();
         let shift = v3(new.at.0 - old.at.0, new.at.1 - old.at.1, new.at.2 - old.at.2);
         let mut mv: Vec<Move> = vec![];
         for b in self.ports_before(&[id]) {

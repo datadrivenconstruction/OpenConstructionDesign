@@ -3,6 +3,7 @@
 //! Model walls -> IFC4X3_ADD2. Walls are placed in their own frame (origin = axis start,
 //! x along the axis, y to the left), so the layer-set usage direction is the local +Y.
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
@@ -1034,7 +1035,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                         );
                         // the sector's frame: x along its chord, in the wall frame
                         let e = p1 - p0;
-                        let theta = e.dot(n).atan2(e.dot(d));
+                        let theta = e.dot(n).atan2_p(e.dot(d));
                         let clip = elevation_solid(&mut c, &[(0.0, h0), (ch, h1)], &[], ch, half, loc(p0), theta);
                         let rise = w.height.max(h0).max(h1);
                         for layer in &joined.rings[i] {
@@ -1245,7 +1246,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 if kind == "door" || kind == "window" {
                     let door = kind == "door";
                     // on a leaning wall the fill turns about its sill line with the cut
-                    let (sn, cs) = lean.angle.sin_cos();
+                    let (sn, cs) = lean.angle.sin_cos_p();
                     let p = if leaning {
                         // the centre at offset `oo` turns about the sill line: across by
                         // oo (cos - 1) + shift, down by oo sin (radially on an arc wall)
@@ -1311,7 +1312,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                         swing: (side, hinge),
                         cut: open,
                         placement: fpl,
-                        at: [at.x, at.y, w.base_offset + sill, t.y.atan2(t.x)],
+                        at: [at.x, at.y, w.base_offset + sill, t.y.atan2_p(t.x)],
                         depth: total,
                     };
                     if let Some(f) = waiting.put(f) {
@@ -1705,7 +1706,7 @@ fn components(
             f.write(c, pds, g.units, Some(&look))
         } else {
             let p = c.point3(wx, wy, wz);
-            let xd = c.s.add("IFCDIRECTION", &[reals(&[wr.cos(), wr.sin(), 0.0])]);
+            let xd = c.s.add("IFCDIRECTION", &[reals(&[wr.cos_p(), wr.sin_p(), 0.0])]);
             let ax = c.axis3(p, Some(xd));
             let pl = c.placement(Some(g.storey_pl), ax);
             let class = class.to_ascii_uppercase();
@@ -2013,7 +2014,7 @@ fn ring_len(r: &[(f64, f64)]) -> f64 {
     (0..r.len())
         .map(|i| {
             let (a, b) = (r[i], r[(i + 1) % r.len()]);
-            (b.0 - a.0).hypot(b.1 - a.1)
+            (b.0 - a.0).hypot_p(b.1 - a.1)
         })
         .sum()
 }
@@ -2179,7 +2180,7 @@ fn elevation_solid(
     );
     // local z (extrusion) = -y of the wall frame, local x = x, so local y = up
     // (a frame turned by `theta` about its origin `at`, for a sector of an arc wall)
-    let (sn, cs) = theta.sin_cos();
+    let (sn, cs) = theta.sin_cos_p();
     let o = c.point3(at.0 - sn * half, at.1 + cs * half, 0.0);
     let zd = c.s.add("IFCDIRECTION", &[reals(&[sn, -cs, 0.0])]);
     let xd = c.s.add("IFCDIRECTION", &[reals(&[cs, sn, 0.0])]);
@@ -2424,7 +2425,7 @@ fn lean_body(
         && l.top_scale == 1.0
         && pieces.iter().all(|(b, t)| is_mapped(st, 0.0, l, b, t, 1e-9));
     if exact {
-        let (sn, cs) = l.angle.sin_cos();
+        let (sn, cs) = l.angle.sin_cos_p();
         let dir = c.s.add("IFCDIRECTION", &[reals(&[0.0, sn, cs])]);
         for (b, _) in &pieces {
             let mut pts: Vec<u32> = b
@@ -3097,7 +3098,7 @@ mod tests {
         for (m, exact) in [(one, true), (lean_model(1.0), false), (lean_model(0.6), false)] {
             let t = export_ifc(&m).unwrap();
             check_step(&t).unwrap();
-            let (sn, cs) = 7f64.to_radians().sin_cos();
+            let (sn, cs) = 7f64.to_radians().sin_cos_p();
             let oblique = format!("=IFCDIRECTION({})", reals(&[0.0, sn, cs]));
             assert!(t.contains(&oblique), "lean direction");
             let sets = count(&t, "IFCTRIANGULATEDFACESET");
@@ -3690,7 +3691,7 @@ mod tests {
         let t = export_ifc(&m).unwrap();
         let e = step_entities(&t);
         let num = |a: &str| a.trim().parse::<f64>().unwrap_or(f64::NAN);
-        let ridge = 3.0 + 3.0 * 30f64.to_radians().tan() - 0.2 / 30f64.to_radians().cos();
+        let ridge = 3.0 + 3.0 * 30f64.to_radians().tan_p() - 0.2 / 30f64.to_radians().cos_p();
         // points of an IFCPOLYLINE
         let poly_pts = |id: u32| -> Vec<(f64, f64)> {
             refs(&e[&id].1[0])

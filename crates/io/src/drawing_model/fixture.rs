@@ -5,6 +5,7 @@
 //! an area outline (legacy POLYLINE), MTEXT with codes, a dimension with an anonymous block, pattern
 //! hatching, an ellipse and a spline, a sheet with a caption. Units are mm (`$INSUNITS` = 4).
 
+use ddc_geom::pm::Pm;
 use crate::dxf::lower::hatch_record;
 use crate::ru_fixtures::ru;
 use crate::dxf::{
@@ -62,7 +63,7 @@ fn wall(
     ext: (f64, f64),
     gaps: &[(f64, f64)],
 ) {
-    let len = (b.0 - a.0).hypot(b.1 - a.1);
+    let len = (b.0 - a.0).hypot_p(b.1 - a.1);
     let d = ((b.0 - a.0) / len, (b.1 - a.1) / len);
     let n = (-d.1, d.0);
     let at = |s: f64, side: f64| (a.0 + d.0 * s + n.0 * side, a.1 + d.1 * s + n.1 * side);

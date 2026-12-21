@@ -4,6 +4,7 @@
 //! 2D entities in sheet mm → model at the chosen scale in one undoable operation.
 //! Order:`PdfFile::parse` → `page(i)` → `entities` → `import_page` / `propose_walls`.
 
+use ddc_geom::pm::Pm;
 mod clip;
 mod content;
 mod filters;
@@ -485,7 +486,7 @@ fn sub(a: P, b: P) -> P {
     [a[0] - b[0], a[1] - b[1]]
 }
 fn dist(a: P, b: P) -> f64 {
-    (a[0] - b[0]).hypot(a[1] - b[1])
+    (a[0] - b[0]).hypot_p(a[1] - b[1])
 }
 fn cubic(p0: P, p1: P, p2: P, p3: P, t: f64) -> P {
     let u = 1.0 - t;
@@ -497,7 +498,7 @@ fn cubic(p0: P, p1: P, p2: P, p3: P, t: f64) -> P {
 }
 fn signed_angle(c: P, a: P, b: P) -> f64 {
     let (u, v) = (sub(a, c), sub(b, c));
-    (u[0] * v[1] - u[1] * v[0]).atan2(u[0] * v[0] + u[1] * v[1])
+    (u[0] * v[1] - u[1] * v[0]).atan2_p(u[0] * v[0] + u[1] * v[1])
 }
 fn seg_dist(p: P, a: P, b: P) -> f64 {
     let ab = sub(b, a);
@@ -547,7 +548,7 @@ fn fit_arc(p0: P, p1: P, p2: P, p3: P, o: &CurveOptions) -> Option<Piece> {
 }
 
 fn flatten(p0: P, p1: P, p2: P, p3: P, o: &CurveOptions, out: &mut Vec<Piece>) {
-    let dd = |a: P, b: P, c: P| (a[0] - 2.0 * b[0] + c[0]).hypot(a[1] - 2.0 * b[1] + c[1]);
+    let dd = |a: P, b: P, c: P| (a[0] - 2.0 * b[0] + c[0]).hypot_p(a[1] - 2.0 * b[1] + c[1]);
     let d = dd(p0, p1, p2).max(dd(p1, p2, p3));
     let n = (0.75 * d / o.flatten_tol.max(1e-9)).sqrt().ceil();
     let n = if n.is_finite() {
@@ -570,7 +571,7 @@ fn norm_angle(a: f64) -> f64 {
 }
 
 fn arc_geom(c: P, r: f64, start: P, sweep: f64) -> Geom {
-    let a = (start[1] - c[1]).atan2(start[0] - c[0]);
+    let a = (start[1] - c[1]).atan2_p(start[0] - c[0]);
     let (a0, a1) = if sweep > 0.0 {
         (a, a + sweep)
     } else {
@@ -661,7 +662,7 @@ fn subpath_geom(sp: &SubPath, o: &CurveOptions) -> Option<Geom> {
                 pts.push(e);
             }
             Piece::Arc(_, _, s, e) => {
-                bulges.push((s / 4.0).tan());
+                bulges.push((s / 4.0).tan_p());
                 pts.push(e);
             }
         }

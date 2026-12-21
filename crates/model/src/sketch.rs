@@ -7,6 +7,7 @@
 //! attachment to a slab. Attachments store no derived heights: they are read from the host's
 //! current shape (and follow it).
 
+use ddc_geom::pm::Pm;
 use ddc_geom::math::{v2, V2};
 use ddc_geom::shape_edit::{ShapeLine, ShapeMesh, SlabShape, Thickness};
 use ddc_geom::sketch::{ElevationProfile, Sketch, SketchCurve};
@@ -933,7 +934,7 @@ mod tests {
             })
             .unwrap();
         m.attach_wall_top(w, r).unwrap();
-        let (tn, k) = (30f64.to_radians().tan(), 0.2 / 30f64.to_radians().cos());
+        let (tn, k) = (30f64.to_radians().tan_p(), 0.2 / 30f64.to_radians().cos_p());
         // u=0 -> x=0.5 (hip: distance to the eave 0.5); u=5.5 -> x=6 (ridge, 4 m)
         let ex = m.wall_extent_at(w, &[0.0, 1.5, 5.5]).unwrap();
         for (e, d) in ex.iter().zip([0.5, 2.0, 4.0]) {

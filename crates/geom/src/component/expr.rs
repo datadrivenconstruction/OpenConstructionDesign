@@ -7,6 +7,7 @@
 //! Two dialects of one evaluator: components (units on numbers, `==` `!=`) and schedules
 //! (`[Label]`, `;`, `=` `<>`, numbers without units that take the unit of their partner).
 
+use crate::pm::Pm;
 use std::fmt;
 
 use super::table::{self, Mode};
@@ -765,9 +766,9 @@ fn call(f: &str, args: &[Expr], cx: &Cx) -> Result<Q, Fail> {
                 return Err(Fail::new(Code::Trig(v.d), format!("{f}() of {}", v.d)));
             }
             let r = match f {
-                "sin" => v.v.sin(),
-                "cos" => v.v.cos(),
-                _ => v.v.tan(),
+                "sin" => v.v.sin_p(),
+                "cos" => v.v.cos_p(),
+                _ => v.v.tan_p(),
             };
             Ok(q(r, NUMBER))
         }
@@ -775,7 +776,7 @@ fn call(f: &str, args: &[Expr], cx: &Cx) -> Result<Q, Fail> {
             n(2)?;
             let (y, x) = (ev(0)?, ev(1)?);
             same(y, x, "atan2 arguments", lenient)?;
-            Ok(q(y.v.atan2(x.v), ANGLE))
+            Ok(q(y.v.atan2_p(x.v), ANGLE))
         }
         // remainder with the sign of the divisor: mod(i, 2) tells odd from even copies
         "mod" => {

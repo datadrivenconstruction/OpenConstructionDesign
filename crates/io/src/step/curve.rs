@@ -4,6 +4,7 @@
 //! the geometry readers they share with surfaces. Sampling keeps the chord within the
 //! tolerance and every step within [`MAX_STEP`].
 
+use ddc_geom::pm::Pm;
 use std::f64::consts::{PI, TAU};
 
 use super::math::*;
@@ -344,7 +345,7 @@ pub fn read(st: &Store, id: u64, depth: u32) -> Result<Curve, String> {
 }
 
 fn conic_steps(span: f64, r: f64, tol: f64) -> usize {
-    let chord = if tol < r { 2.0 * (1.0 - tol / r).acos() } else { PI };
+    let chord = if tol < r { 2.0 * (1.0 - tol / r).acos_p() } else { PI };
     let step = chord.min(MAX_STEP).max(1e-4);
     ((span / step).ceil() as usize).clamp(1, 20_000)
 }
@@ -370,7 +371,7 @@ pub fn sample(c: &Curve, a: V, b: V, sense: bool, tol: f64) -> Vec<V> {
 fn conic(ax: &Ax, ra: f64, rb: f64, a: V, b: V, sense: bool, tol: f64) -> Vec<V> {
     let ang = |p: V| {
         let l = ax.local(p);
-        (l[1] / rb).atan2(l[0] / ra)
+        (l[1] / rb).atan2_p(l[0] / ra)
     };
     let (s, e0) = if sense { (ang(a), ang(b)) } else { (ang(b), ang(a)) };
     let mut e = e0;
@@ -385,7 +386,7 @@ fn conic(ax: &Ax, ra: f64, rb: f64, a: V, b: V, sense: bool, tol: f64) -> Vec<V>
     let mut v: Vec<V> = (0..=n)
         .map(|i| {
             let t = s + (e - s) * i as f64 / n as f64;
-            ax.at(ra * t.cos(), rb * t.sin(), 0.0)
+            ax.at(ra * t.cos_p(), rb * t.sin_p(), 0.0)
         })
         .collect();
     if !sense {
@@ -469,7 +470,7 @@ fn split(n: &NCurve, a: f64, pa: V, b: f64, pb: V, tol: f64, depth: u32, out: &m
     let (u, w) = (sub(pm, pa), sub(pb, pm));
     let (lu, lw) = (len(u), len(w));
     let turn = if lu > tol * 1e-3 && lw > tol * 1e-3 {
-        (dot(u, w) / (lu * lw)).clamp(-1.0, 1.0).acos()
+        (dot(u, w) / (lu * lw)).clamp(-1.0, 1.0).acos_p()
     } else {
         0.0
     };

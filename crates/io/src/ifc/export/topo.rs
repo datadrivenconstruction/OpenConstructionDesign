@@ -4,6 +4,7 @@
 //! triangulated body per material piece, building pads as IfcSlab (.BASESLAB.), all contained
 //! in the site; true north on the model context, reference latitude/longitude/elevation on IfcSite.
 
+use ddc_geom::pm::Pm;
 use std::collections::BTreeMap;
 
 use ddc_geom::mesh::Mesh;
@@ -255,7 +256,7 @@ pub(super) fn true_north(c: &mut Ctx, model: &Model) -> String {
     if !a.is_finite() || sp.north_deg.rem_euclid(360.0) == 0.0 {
         return s(NONE);
     }
-    r(c.s.add("IFCDIRECTION", &[reals(&[-a.sin(), a.cos()])]))
+    r(c.s.add("IFCDIRECTION", &[reals(&[-a.sin_p(), a.cos_p()])]))
 }
 
 /// IfcCompoundPlaneAngleMeasure: degrees, minutes, seconds, millionths (all with one sign).

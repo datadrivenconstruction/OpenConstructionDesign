@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use super::*;
 use crate::{LayerSpec, OpeningSpec};
 
@@ -340,13 +341,13 @@ fn chords_become_one_spline_wall_with_their_openings_moved_by_curve_length() {
         .add_wall_type("c", &[LayerSpec { material: "concrete".into(), thickness: 0.3 }])
         .unwrap();
     // 24 chords of a gentle wave, a window on the 13th
-    let pts: Vec<(f64, f64)> = (0..=24).map(|i| (i as f64 * 0.5, (i as f64 * 0.25).sin())).collect();
+    let pts: Vec<(f64, f64)> = (0..=24).map(|i| (i as f64 * 0.5, (i as f64 * 0.25).sin_p())).collect();
     let specs: Vec<crate::WallSpec> = pts
         .windows(2)
         .map(|w| crate::WallSpec { a: w[0], b: w[1], level: lv, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None })
         .collect();
     let walls = m.add_walls(&specs).unwrap();
-    let chord = |k: usize| (pts[k + 1].0 - pts[k].0).hypot(pts[k + 1].1 - pts[k].1);
+    let chord = |k: usize| (pts[k + 1].0 - pts[k].0).hypot_p(pts[k + 1].1 - pts[k].1);
     let o = m
         .add_opening(walls[12], &OpeningSpec { along: 0.05, width: 0.4, sill: 0.9, height: 1.2, kind: "window".into() })
         .unwrap();

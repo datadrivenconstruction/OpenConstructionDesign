@@ -7,6 +7,7 @@
 //! editing a level elevation calls [`propagate_levels`]. If unsatisfiable (including a solution that collapses
 //! a wall), `Error::Conflict` lists the constraints and the whole transaction is rolled back.
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeMap, BTreeSet};
 
 use ddc_solver::{Constraint, Rule};
@@ -363,7 +364,7 @@ fn write_line(
             e => e,
         }),
         Ref::Grid(id) => {
-            if (b.0 - a.0).hypot(b.1 - a.1) <= 1e-6 {
+            if (b.0 - a.0).hypot_p(b.1 - a.1) <= 1e-6 {
                 return Err(collapse());
             }
             let inv = inv.restore(db, "grid", "id", id)?;
@@ -625,18 +626,18 @@ pub(crate) fn current_value(db: &Connection, s: &ConstraintSpec) -> Result<Optio
             let (p, _) = line(db, Ref::Grid(s.walls[1]))?
                 .ok_or_else(|| Error::Invalid(format!("no such grid {}", s.walls[1])))?;
             let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-            let l = dx.hypot(dy).max(1e-12);
+            let l = dx.hypot_p(dy).max(1e-12);
             Some((dx * (p.1 - a.1) - dy * (p.0 - a.0)) / l)
         }
         ConstraintKind::LevelGap => Some(el(s.walls[1])? - el(s.walls[0])?),
         ConstraintKind::LockLength => {
             let (a, b) = ax(s.walls[0])?;
-            Some((b.0 - a.0).hypot(b.1 - a.1))
+            Some((b.0 - a.0).hypot_p(b.1 - a.1))
         }
         ConstraintKind::LockDist => {
             let ((a, b), (p, _)) = (ax(s.walls[0])?, ax(s.walls[1])?);
             let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-            let l = dx.hypot(dy).max(1e-12);
+            let l = dx.hypot_p(dy).max(1e-12);
             Some((dx * (p.1 - a.1) - dy * (p.0 - a.0)) / l)
         }
         _ => None,

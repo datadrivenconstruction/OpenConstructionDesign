@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use super::*;
 use crate::{
     CurtainSpec, DimKind, DimSpec, LayerSpec, OpeningSpec, RoomSpec, SectionSpec, SlabSpec, Swing,
@@ -257,8 +258,8 @@ fn radial_array_eight() {
         let Target::Wall(id) = t else { panic!() };
         let ang = TAU / 8.0 * (k + 1) as f64;
         let (a, b) = f.axis(*id);
-        closep(a, (ang.cos(), ang.sin()));
-        closep(b, (3.0 * ang.cos(), 3.0 * ang.sin()));
+        closep(a, (ang.cos_p(), ang.sin_p()));
+        closep(b, (3.0 * ang.cos_p(), 3.0 * ang.sin_p()));
         close(f.plan_area(*id), f.plan_area(w));
     }
 }

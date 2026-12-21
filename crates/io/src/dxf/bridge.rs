@@ -6,6 +6,7 @@
 // the export half lives only with the test-only DXF writer (`dxf-write`)
 #![cfg_attr(not(any(test, feature = "dxf-write")), allow(dead_code, unused_imports))]
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use ddc_model::{Error, Model};
@@ -474,7 +475,7 @@ impl Ctx<'_> {
         }
         self.copies -= n;
         let (dx, dy) = (x(44, 0.0), x(45, 0.0));
-        let (s, c) = i.rotation.to_radians().sin_cos();
+        let (s, c) = i.rotation.to_radians().sin_cos_p();
         for k in 0..n {
             let (ox, oy) = ((k % cols) as f64 * dx, (k / cols) as f64 * dy);
             let mut one = i.clone();
@@ -1072,8 +1073,8 @@ fn image_record(text: &str, v: &[LwVertex], c: &Common, defs: &mut Vec<ImageDef>
     let ([sx, sy, u0, v0, u1, v1], path) = (n, it.next()?);
     let [bl, br, tr, tl] = v else { return None };
     let (a, b) = ([br.x - bl.x, br.y - bl.y], [tl.x - bl.x, tl.y - bl.y]);
-    let off = (bl.x + a[0] + b[0] - tr.x).hypot(bl.y + a[1] + b[1] - tr.y);
-    if sx <= 0.0 || sy <= 0.0 || u1 <= u0 || v1 <= v0 || off > 1e-6 * (a[0].hypot(a[1]) + b[0].hypot(b[1])) {
+    let off = (bl.x + a[0] + b[0] - tr.x).hypot_p(bl.y + a[1] + b[1] - tr.y);
+    if sx <= 0.0 || sy <= 0.0 || u1 <= u0 || v1 <= v0 || off > 1e-6 * (a[0].hypot_p(a[1]) + b[0].hypot_p(b[1])) {
         return None;
     }
     // one pixel along the picture and up it

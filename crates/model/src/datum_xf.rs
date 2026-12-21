@@ -5,6 +5,7 @@
 //! dimensions that reference it stay attached, and only columns placed on its intersections
 //! follow it.
 
+use ddc_geom::pm::Pm;
 use crate::modify::{ModifyError, Target};
 use crate::ops::Snapshots;
 use crate::Error;
@@ -119,7 +120,7 @@ pub(crate) fn followers(db: &Connection, ts: &[Target]) -> Result<Vec<Follower>,
         }
         if let Some(p) = pts
             .iter()
-            .find(|p| (p.2 .0 - x).hypot(p.2 .1 - y) < ON_POINT)
+            .find(|p| (p.2 .0 - x).hypot_p(p.2 .1 - y) < ON_POINT)
         {
             out.push(Follower {
                 col: c,
@@ -151,7 +152,7 @@ pub(crate) fn settle(
         crate::datum::pair_points(db)?
     };
     for f in fol {
-        let d = |p: &P| (p.0 - f.from.0).hypot(p.1 - f.from.1);
+        let d = |p: &P| (p.0 - f.from.0).hypot_p(p.1 - f.from.1);
         let to = now
             .iter()
             .filter(|p| p.0 == f.g && p.1 == f.h)
@@ -173,8 +174,8 @@ pub(crate) fn settle(
 }
 
 fn turned(a: f64, v: &dyn Fn(P) -> P) -> f64 {
-    let d = v((a.cos(), a.sin()));
-    d.1.atan2(d.0)
+    let d = v((a.cos_p(), a.sin_p()));
+    d.1.atan2_p(d.0)
 }
 
 pub(crate) fn transform(

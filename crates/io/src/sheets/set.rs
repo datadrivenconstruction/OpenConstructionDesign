@@ -4,6 +4,7 @@
 //! schedules, a revision table above the title block, title-block auto fields (name, number, sheet N of M);
 //! a sheet set → a multi-page vector PDF.
 
+use ddc_geom::pm::Pm;
 use std::collections::BTreeMap;
 
 use ddc_model::{
@@ -422,7 +423,7 @@ fn inside(p: [f64; 2], r: [f64; 4]) -> bool {
 
 /// Text stays only if its whole box (anchor, line width, height) is inside the crop.
 fn text_inside(pos: [f64; 2], h: f64, rot: f64, s: &str, r: [f64; 4]) -> bool {
-    let (c, sn) = (rot.to_radians().cos(), rot.to_radians().sin());
+    let (c, sn) = (rot.to_radians().cos_p(), rot.to_radians().sin_p());
     let w = text_w(s, h);
     [[0.0, 0.0], [w, 0.0], [0.0, h], [w, h]].iter().all(|q| {
         inside(

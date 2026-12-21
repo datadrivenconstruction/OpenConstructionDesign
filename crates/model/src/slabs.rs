@@ -6,6 +6,7 @@
 //! Slope (`slab.slope`): the top is a plane through a point at elevation offset; thickness is
 //! vertical, so the volume remains exactly area × thickness.
 
+use ddc_geom::pm::Pm;
 use ddc_geom::slope::Plane;
 use ddc_geom::{v2, Profile, Tol};
 use rusqlite::{params, Connection};
@@ -103,7 +104,7 @@ fn rigid_map(
 ) -> impl Fn(ddc_geom::V2) -> ddc_geom::V2 {
     let flip = move |p: ddc_geom::V2| if mirror { v2(p.x, -p.y) } else { p };
     let b = flip(base);
-    let (s, c) = (goal.y.atan2(goal.x) - b.y.atan2(b.x)).sin_cos();
+    let (s, c) = (goal.y.atan2_p(goal.x) - b.y.atan2_p(b.x)).sin_cos_p();
     move |p| {
         let d = flip(p - from);
         to + v2(c * d.x - s * d.y, s * d.x + c * d.y)
@@ -450,7 +451,7 @@ impl Model {
     pub fn set_slab_slope(&mut self, id: i64, slope: Option<Plane>) -> Result<(), Error> {
         let text = match slope.filter(|p| !p.is_flat()) {
             Some(p) if [p.p0.x, p.p0.y, p.gx, p.gy].iter().all(|v| v.is_finite()) => {
-                if p.gx.hypot(p.gy) > 10.0 {
+                if p.gx.hypot_p(p.gy) > 10.0 {
                     return invalid("slab slope steeper than 10:1".into());
                 }
                 Some(slope_text(&p))

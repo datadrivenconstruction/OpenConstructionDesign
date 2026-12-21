@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! LOD octree: each node keeps an even sample of its points and hands the rest to its children,
 //! so drawing the nodes nearest the root first gives a coarse but complete picture.
+use ddc_geom::pm::Pm;
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
@@ -275,7 +276,7 @@ impl Octree {
 
 /// Up to `cap` points of `idx` spread over a grid in `bx`; returns (kept, rest).
 fn grid_sample(pts: &[[f32; 3]], idx: &[u32], bx: &Aabb, cap: usize) -> (Vec<u32>, Vec<u32>) {
-    let g = ((cap as f32).cbrt().ceil() as usize).max(1);
+    let g = ((cap as f32).cbrt_p().ceil() as usize).max(1);
     let s = bx.size().max(1e-6);
     let mut seen = vec![false; g * g * g];
     let mut keep = Vec::with_capacity(cap);

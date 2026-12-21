@@ -4,6 +4,7 @@
 //! profile, revolutions, sweeps, faceted/advanced breps, face sets, surface models, mapped items,
 //! CSG primitives, half-space clipping. Curves keep arcs exact until sampled (7.5° steps).
 
+use ddc_geom::pm::Pm;
 use std::f64::consts::{PI, TAU};
 
 use super::{add, cross, dot, mul, norm, Frame, Rd, Why, V3};
@@ -35,7 +36,7 @@ pub(super) fn arc_steps(sweep: f64) -> usize {
 
 /// Rotates `v` about unit axis `k` by `t` (Rodrigues).
 fn rot(v: V3, k: V3, t: f64) -> V3 {
-    let (c, s) = (t.cos(), t.sin());
+    let (c, s) = (t.cos_p(), t.sin_p());
     add(
         add(mul(v, c), mul(cross(k, v), s)),
         mul(k, dot(k, v) * (1.0 - c)),
@@ -114,7 +115,7 @@ pub(super) fn arc3(a: V3, m: V3, b: V3) -> Option<Seg> {
     let n = norm(n)?;
     let ang = |p: V3| {
         let (r0, r1) = (sub(a, c), sub(p, c));
-        dot(cross(r0, r1), n).atan2(dot(r0, r1)).rem_euclid(TAU)
+        dot(cross(r0, r1), n).atan2_p(dot(r0, r1)).rem_euclid(TAU)
     };
     let sweep = ang(b);
     (sweep > 0.0 && ang(m) < sweep).then_some(Seg::Arc { a, b, c, n, sweep })
@@ -743,8 +744,8 @@ impl Rd<'_> {
             let mut pts = vec![];
             g.sample(&mut pts);
             let plan = match *g {
-                Seg::Line(a, b) => (b[0] - a[0]).hypot(b[1] - a[1]),
-                Seg::Arc { a, c, sweep, .. } => sweep.abs() * (a[0] - c[0]).hypot(a[1] - c[1]),
+                Seg::Line(a, b) => (b[0] - a[0]).hypot_p(b[1] - a[1]),
+                Seg::Arc { a, c, sweep, .. } => sweep.abs() * (a[0] - c[0]).hypot_p(a[1] - c[1]),
             };
             if st.is_empty() {
                 st.push((0.0, g.start()));
@@ -860,9 +861,9 @@ impl Rd<'_> {
                     return Ok(vec![]);
                 }
                 let (t0, t1) = (s0 / r, s1 / r);
-                let pt = |t: f64| fr.apply([r * t.cos(), r * t.sin(), 0.0]);
+                let pt = |t: f64| fr.apply([r * t.cos_p(), r * t.sin_p(), 0.0]);
                 let a = pt(t0);
-                let tan = fr.dir([-t0.sin(), t0.cos(), 0.0]);
+                let tan = fr.dir([-t0.sin_p(), t0.cos_p(), 0.0]);
                 let arc = Seg::Arc {
                     a,
                     b: pt(t1),
@@ -941,7 +942,7 @@ impl Rd<'_> {
                     spiral_curvature(ty, &terms, self.scale, (s1 - s0).abs()).ok_or("bad spiral")?;
                 let (pts, th0) = spiral_points(&*kappa, s0, s1);
                 let q: Vec<V3> = pts.iter().map(|p| fr.apply([p[0], p[1], 0.0])).collect();
-                let tan = fr.dir([th0.cos(), th0.sin(), 0.0]);
+                let tan = fr.dir([th0.cos_p(), th0.sin_p(), 0.0]);
                 let segs = q.windows(2).map(|w| Seg::Line(w[0], w[1])).collect();
                 (segs, q[0], mul(tan, (s1 - s0).signum()), fr.z)
             }
@@ -1087,7 +1088,7 @@ impl Rd<'_> {
                     TrimAt::Param(v) => v * self.angle,
                     TrimAt::Point(q) => {
                         let r = sub(q, fr.o);
-                        (dot(r, fr.y) / rb).atan2(dot(r, fr.x) / ra)
+                        (dot(r, fr.y) / rb).atan2_p(dot(r, fr.x) / ra)
                     }
                 };
                 let (a0, a1) = (ang(t1), ang(t2));
@@ -1100,7 +1101,7 @@ impl Rd<'_> {
                     sweep = if sense { TAU } else { -TAU };
                 }
                 if circle {
-                    let pt = |a: f64| fr.apply([ra * a.cos(), ra * a.sin(), 0.0]);
+                    let pt = |a: f64| fr.apply([ra * a.cos_p(), ra * a.sin_p(), 0.0]);
                     let (a, b) = match (t1, t2) {
                         (TrimAt::Point(p), TrimAt::Point(q)) => (p, q),
                         _ => (pt(a0), pt(a0 + sweep)),
@@ -1327,7 +1328,7 @@ fn spiral_curvature(
             let c0 = inv(t(if sine { 2 } else { 1 }), 0);
             let w = if sine { 2.0 } else { 1.0 } * std::f64::consts::PI / seg_len;
             Some(Box::new(move |s| {
-                let r = if sine { (w * s).sin() } else { (w * s).cos() };
+                let r = if sine { (w * s).sin_p() } else { (w * s).cos_p() };
                 c0 + lin * s + amp * r
             }))
         }
@@ -1356,8 +1357,8 @@ fn spiral_points(kappa: &dyn Fn(f64) -> f64, s0: f64, s1: f64) -> (Vec<V3>, f64)
             let (k0, km, k1) = (kappa(u), kappa(m), kappa(v));
             let thm = st.0 + h / 24.0 * (5.0 * k0 + 8.0 * km - k1);
             let thv = st.0 + h / 6.0 * (k0 + 4.0 * km + k1);
-            st.1 += h / 6.0 * (st.0.cos() + 4.0 * thm.cos() + thv.cos());
-            st.2 += h / 6.0 * (st.0.sin() + 4.0 * thm.sin() + thv.sin());
+            st.1 += h / 6.0 * (st.0.cos_p() + 4.0 * thm.cos_p() + thv.cos_p());
+            st.2 += h / 6.0 * (st.0.sin_p() + 4.0 * thm.sin_p() + thv.sin_p());
             st.0 = thv;
             if let Some(o) = out.as_mut() {
                 o.push([st.1, st.2, 0.0]);
@@ -1400,7 +1401,7 @@ enum TrimAt {
 
 fn ellipse(fr: &Frame, a: f64, b: f64, t0: f64, sweep: f64) -> Vec<Seg> {
     let k = arc_steps(sweep).max(8);
-    let pt = |t: f64| fr.apply([a * t.cos(), b * t.sin(), 0.0]);
+    let pt = |t: f64| fr.apply([a * t.cos_p(), b * t.sin_p(), 0.0]);
     (0..k)
         .map(|i| {
             Seg::Line(
@@ -1640,7 +1641,7 @@ impl Rd<'_> {
             (0..n)
                 .map(|i| {
                     let a = TAU * i as f64 / n as f64;
-                    [r * a.cos(), r * a.sin(), 0.0]
+                    [r * a.cos_p(), r * a.sin_p(), 0.0]
                 })
                 .collect()
         };
@@ -1720,7 +1721,7 @@ impl Rd<'_> {
                 vec![(0..48)
                     .map(|i| {
                         let t = TAU * i as f64 / 48.0;
-                        [a * t.cos(), b * t.sin(), 0.0]
+                        [a * t.cos_p(), b * t.sin_p(), 0.0]
                     })
                     .collect()]
             }
@@ -2309,7 +2310,7 @@ impl Rd<'_> {
                     let mut v: Vec<V3> = (0..n)
                         .map(|i| {
                             let a = TAU * i as f64 / n as f64;
-                            [r * a.cos(), r * a.sin(), 0.0]
+                            [r * a.cos_p(), r * a.sin_p(), 0.0]
                         })
                         .collect();
                     if rev {
@@ -2472,7 +2473,7 @@ impl Rd<'_> {
                 let c: Vec<V3> = (0..n)
                     .map(|i| {
                         let a = TAU * i as f64 / n as f64;
-                        [r * a.cos(), r * a.sin(), 0.0]
+                        [r * a.cos_p(), r * a.sin_p(), 0.0]
                     })
                     .collect();
                 if ty == "IFCRIGHTCIRCULARCYLINDER" {
@@ -2494,7 +2495,7 @@ impl Rd<'_> {
                         TAU * i as f64 / nu as f64,
                         PI * j as f64 / nv as f64 - PI / 2.0,
                     );
-                    [r * v.cos() * u.cos(), r * v.cos() * u.sin(), r * v.sin()]
+                    [r * v.cos_p() * u.cos_p(), r * v.cos_p() * u.sin_p(), r * v.sin_p()]
                 };
                 for j in 0..nv {
                     for i in 0..nu {
@@ -2795,7 +2796,7 @@ impl Rd<'_> {
                 };
                 let ang = |p: V3| {
                     let r = sub(p, fr.o);
-                    (dot(r, fr.y) / rb).atan2(dot(r, fr.x) / ra)
+                    (dot(r, fr.y) / rb).atan2_p(dot(r, fr.x) / ra)
                 };
                 let (a0, a1) = (ang(s), ang(t));
                 let mut sw = (a1 - a0).rem_euclid(TAU);
@@ -2806,7 +2807,7 @@ impl Rd<'_> {
                 let mut v = vec![s];
                 for i in 1..k {
                     let u = a0 + sw * i as f64 / k as f64;
-                    v.push(fr.apply([ra * u.cos(), rb * u.sin(), 0.0]));
+                    v.push(fr.apply([ra * u.cos_p(), rb * u.sin_p(), 0.0]));
                 }
                 v.push(t);
                 v
@@ -2851,7 +2852,7 @@ fn cylinder_face(fr: &Frame, r: f64, rings: &[Vec<V3>], out: &mut Tri) {
         let mut v = vec![];
         for p in ring {
             let q = sub(*p, fr.o);
-            let mut a = dot(q, fr.y).atan2(dot(q, fr.x));
+            let mut a = dot(q, fr.y).atan2_p(dot(q, fr.x));
             if let Some(pa) = prev {
                 while a - pa > PI {
                     a -= TAU;
@@ -2867,7 +2868,7 @@ fn cylinder_face(fr: &Frame, r: f64, rings: &[Vec<V3>], out: &mut Tri) {
     }
     let map = |q: V3| {
         let a = q[0] / r;
-        fr.apply([r * a.cos(), r * a.sin(), q[1]])
+        fr.apply([r * a.cos_p(), r * a.sin_p(), q[1]])
     };
     let mut flat = Tri::default();
     flat.poly(&uv);
@@ -3118,7 +3119,7 @@ mod tests {
         assert!(approx.is_empty(), "{approx:?}");
         assert!(open_area(&m) < 1e-6);
         // ridge at x = 5: 0.5 + 5·tan 30°; nothing of the 3.5 m box sticks out above the slopes
-        let t = 30f64.to_radians().tan();
+        let t = 30f64.to_radians().tan_p();
         for p in &m.p {
             let roof = 0.5 + p[0].min(10.0 - p[0]) * t;
             assert!(p[2] <= roof.min(3.5) + 1e-6, "{p:?} above the roof {roof}");
@@ -3190,8 +3191,8 @@ mod tests {
         let top: Vec<V3> = used().filter(|p| (p[2] - 5.0).abs() < 1e-12).collect();
         assert_eq!(bottom.len() + top.len(), m.t.len() * 3);
         assert!(bottom.iter().all(|p| (p[0].abs().max(p[1].abs()) - 1.0).abs() < 1e-9));
-        let rmin = (PI / 48.0).cos() - 1e-9;
-        assert!(top.iter().all(|p| (rmin..=1.0 + 1e-9).contains(&p[0].hypot(p[1]))));
+        let rmin = (PI / 48.0).cos_p() - 1e-9;
+        assert!(top.iter().all(|p| (rmin..=1.0 + 1e-9).contains(&p[0].hypot_p(p[1]))));
     }
 
     /// Composite of one IFC4X3 curve segment `#9` over parent `#8` (placement `#7`).
@@ -3299,7 +3300,7 @@ mod tests {
     fn spiral_clothoid_partial_chord() {
         // the chord between s = 40 and 130 does not depend on the placement frame
         let (a, b) = (mono_end(1.0 / 20000.0, 2, 130.0), mono_end(1.0 / 20000.0, 2, 40.0));
-        let chord = (a.0 - b.0).hypot(a.1 - b.1);
+        let chord = (a.0 - b.0).hypot_p(a.1 - b.1);
         let p = spiral_end("IFCCLOTHOID(#3,100.)", 40.0, 90.0);
         assert!((len(p) - chord).abs() < 1e-6, "{p:?} {chord}");
     }
@@ -3315,8 +3316,8 @@ mod tests {
             let m = (i as f64 + 0.5) * dh;
             for (t, w) in [(-g, 5.0 / 18.0), (0.0, 8.0 / 18.0), (g, 5.0 / 18.0)] {
                 let th = h(m + t * dh);
-                x += w * dh * th.cos();
-                y += w * dh * th.sin();
+                x += w * dh * th.cos_p();
+                y += w * dh * th.sin_p();
             }
         }
         (x, y)
@@ -3413,11 +3414,11 @@ mod tests {
             move |s: f64| {
                 a0.map_or(0.0, |a| s / a)
                     + a1.map_or(0.0, |a| a.signum() / 2.0 * (s / a).powi(2))
-                    - l / (2.0 * PI * a2) * ((2.0 * PI * s / l).cos() - 1.0)
+                    - l / (2.0 * PI * a2) * ((2.0 * PI * s / l).cos_p() - 1.0)
             }
         };
         let cosine = |a1: f64, a0: Option<f64>| {
-            move |s: f64| a0.map_or(0.0, |a| s / a) + l / (PI * a1) * (PI * s / l).sin()
+            move |s: f64| a0.map_or(0.0, |a| s / a) + l / (PI * a1) * (PI * s / l).sin_p()
         };
         near(
             spiral_end("IFCSINESPIRAL(#3,40.,$,$)", 0.0, l),
@@ -3436,7 +3437,7 @@ mod tests {
             heading_end(&cosine(-40.0, Some(150.0)), l),
         );
         // the period follows the segment length: half the length is not half the curve
-        let h = |s: f64| -50.0 / (2.0 * PI * 40.0) * ((2.0 * PI * s / 50.0).cos() - 1.0);
+        let h = |s: f64| -50.0 / (2.0 * PI * 40.0) * ((2.0 * PI * s / 50.0).cos_p() - 1.0);
         near(spiral_end("IFCSINESPIRAL(#3,40.,$,$)", 0.0, 50.0), heading_end(&h, 50.0));
     }
 
@@ -3542,8 +3543,8 @@ mod tests {
         assert!(p.len() > 8, "{}", p.len());
         for q in &p {
             // plan stays on the quarter arc about (0,10); z = 0.1 * distance along it
-            let r = (q[0].hypot(q[1] - 10.0) - 10.0).abs();
-            let s = 10.0 * (q[1] - 10.0).atan2(q[0]) + 10.0 * PI / 2.0;
+            let r = (q[0].hypot_p(q[1] - 10.0) - 10.0).abs();
+            let s = 10.0 * (q[1] - 10.0).atan2_p(q[0]) + 10.0 * PI / 2.0;
             assert!(r < 1e-9, "{q:?}");
             assert!((q[2] - 0.1 * s).abs() < 1e-9, "{q:?} {s}");
         }

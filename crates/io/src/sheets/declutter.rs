@@ -3,6 +3,7 @@
 //! What keeps a view readable on paper: room tags fitted to the walls about them, lines that stop
 //! at the texts standing on them, and the heavier contour of an elevation.
 
+use ddc_geom::pm::Pm;
 use std::collections::HashMap;
 
 use ddc_model::{LineClass, Tag, TagCat, ViewPrim};
@@ -116,7 +117,7 @@ fn shift_counted(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg
     let cost = |d: [f64; 2]| {
         let b = [r[0] + d[0] - 0.5, r[1] + d[1] - 0.5, r[2] + d[0] + 0.5, r[3] + d[1] + 0.5];
         let n = |v: &[Seg]| v.iter().filter(|s| crosses(s, b)).count() as f64;
-        d[0].hypot(d[1]) + CUT_LINE * n(&cut) + EDGE * n(&soft)
+        d[0].hypot_p(d[1]) + CUT_LINE * n(&cut) + EDGE * n(&soft)
     };
     // the place nearest to the middle sets the price: no place further away than that is better
     let home = [0i64.clamp(x.0, x.1), 0i64.clamp(y.0, y.1)];
@@ -131,7 +132,7 @@ fn shift_counted(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg
         for j in near(y, home[1]) {
             let d = [i as f64 * STEP, j as f64 * STEP];
             seen += 1;
-            let way = d[0].hypot(d[1]);
+            let way = d[0].hypot_p(d[1]);
             if way >= best.0 || way > most {
                 continue;
             }
@@ -365,7 +366,7 @@ pub(super) fn contours(segs: &[Seg]) -> Vec<Vec<[f64; 2]>> {
         }
         let mut ring = trace(segs, &top, x0, w, (i, j));
         ring.extend(trace(segs, &low, x0, w, (i, j)).into_iter().rev());
-        ring.dedup_by(|a, b| (a[0] - b[0]).hypot(a[1] - b[1]) < 1e-6);
+        ring.dedup_by(|a, b| (a[0] - b[0]).hypot_p(a[1] - b[1]) < 1e-6);
         if ring.len() >= 3 {
             out.push(ring);
         }

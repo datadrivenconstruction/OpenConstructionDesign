@@ -12,6 +12,7 @@
 //! resistances), else from the country's envelope rule, else the international default.
 //! Results are room parameters written in one undo step, so schedules list them.
 
+use ddc_geom::pm::Pm;
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::ops::Inv;
@@ -550,7 +551,7 @@ impl Model {
             for i in 0..ring.len() {
                 let (p, e) = (ring[i], ring[(i + 1) % ring.len()]);
                 let d = (e.0 - p.0, e.1 - p.1);
-                let dl = d.0.hypot(d.1);
+                let dl = d.0.hypot_p(d.1);
                 if dl <= EPS {
                     continue;
                 }
@@ -559,7 +560,7 @@ impl Model {
                 let out_n = (ed.1, -ed.0);
                 for w in walls {
                     let u = (w.b.0 - w.a.0, w.b.1 - w.a.1);
-                    let len = u.0.hypot(u.1);
+                    let len = u.0.hypot_p(u.1);
                     if len <= EPS || (d.0 * u.1 - d.1 * u.0).abs() / (dl * len) > 1e-9 {
                         continue;
                     }
@@ -594,7 +595,7 @@ impl Model {
                     let gross = (s1 - s0) * r.height;
                     let (mut glass, mut door) = (0.0, 0.0);
                     let az = if b == 1.0 {
-                        let plan = out_n.0.atan2(out_n.1).to_degrees();
+                        let plan = out_n.0.atan2_p(out_n.1).to_degrees();
                         (plan + basis.north_deg).rem_euclid(360.0)
                     } else {
                         f64::NAN
@@ -645,7 +646,7 @@ fn interior_point(outer: &[(f64, f64)], rings: &[Vec<(f64, f64)>]) -> (f64, f64)
     }
     let (a, b) = (outer[0], outer[1]);
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-    let l = dx.hypot(dy).max(1e-9);
+    let l = dx.hypot_p(dy).max(1e-9);
     ((a.0 + b.0) / 2.0 - dy / l * 0.05, (a.1 + b.1) / 2.0 + dx / l * 0.05)
 }
 

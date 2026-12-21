@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use super::*;
 use std::f64::consts::PI;
 
@@ -110,7 +111,7 @@ fn a_regular_polygon_by_its_flats() {
     let b = built("extrude Nut ngon(0, 0, 24mm, 6) z(0, 10mm)");
     near(b.volume, 3f64.sqrt() / 2.0 * 0.024 * 0.024 * 0.01);
     near(b.bbox[0].y, -0.012);
-    near(b.bbox[1].x, 0.012 / (PI / 6.0).cos());
+    near(b.bbox[1].x, 0.012 / (PI / 6.0).cos_p());
     let sq = built("extrude Post ngon(0, 0, 0.1m, 4) z(0, 1m) round(5mm)");
     near(sq.bbox[1].x, 0.05);
     near(sq.bbox[1].y, 0.05);
@@ -120,7 +121,7 @@ fn a_regular_polygon_by_its_flats() {
 #[test]
 fn symbols_draw_the_same_lines() {
     let b = built("extrude P rect(0, 0, 1m, 1m) z(0, 1m)\nsymbol loop(each(k, 16, smooth(0.4m * cos(k * 22.5deg), 0.2m * sin(k * 22.5deg))))");
-    let r: Vec<f64> = b.plan.iter().skip(4).map(|(a, _)| (a.x / 0.4).hypot(a.y / 0.2)).collect();
+    let r: Vec<f64> = b.plan.iter().skip(4).map(|(a, _)| (a.x / 0.4).hypot_p(a.y / 0.2)).collect();
     assert!(r.len() > 60 && r.iter().all(|r| (r - 1.0).abs() < 0.01), "{r:?}");
 }
 

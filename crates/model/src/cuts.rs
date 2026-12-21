@@ -7,6 +7,7 @@
 //! views, sections and IFC. The wall top from `wall_profile` / `wall_attach` (slab) /
 //! `wall_attach_level` is written to `wall.top_profile`; the bottom is `base_profile` (dz above the wall base).
 
+use ddc_geom::pm::Pm;
 use std::collections::HashMap;
 
 use ddc_geom::math::{v2, V2};
@@ -1213,7 +1214,7 @@ mod tests {
         m.add_host_opening(OpeningHost::Roof(r), &square_sketch(4.0, 0.5, 1.0), true)
             .unwrap();
         let a1 = m.roof_quantities(r).unwrap().layers[0].2;
-        let k = 1.0 / 30f64.to_radians().cos();
+        let k = 1.0 / 30f64.to_radians().cos_p();
         assert!((a0 - a1 - k).abs() < 1e-6, "{a0} {a1}");
         assert!(m.roof_mesh(r).unwrap().volume() > 0.0);
         m.undo().unwrap();

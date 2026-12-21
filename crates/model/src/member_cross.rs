@@ -5,6 +5,7 @@
 //! crossing; neither are the two bars of an X, which cross in the middle by design. Every other
 //! overlap is: a brace that runs through a purlin, a beam through a column.
 
+use ddc_geom::pm::Pm;
 use crate::links::{clash, Body};
 use crate::{Error, Model};
 use ddc_geom::mesh::Mesh;
@@ -88,7 +89,7 @@ impl Model {
             .into_iter()
             .map(|t| {
                 let (b, h) = t.2.size();
-                (t.0, b.hypot(h) / 2.0 + 0.03)
+                (t.0, b.hypot_p(h) / 2.0 + 0.03)
             })
             .collect();
         let z: HashMap<i64, f64> = self.level_list()?.into_iter().map(|l| (l.0, l.2)).collect();

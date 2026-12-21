@@ -4,6 +4,7 @@
 //! levels by elevation) and paste with renumbering into the same or another model as one journal entry.
 //! Columns come from the schema, so new columns are copied without changes to this file.
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -1772,7 +1773,7 @@ fn host_point(h: &ClipHost, along: f64) -> Option<(f64, f64)> {
         return Some((p.x, p.y));
     }
     let (ux, uy) = (h.3 - h.1, h.4 - h.2);
-    let len = ux.hypot(uy);
+    let len = ux.hypot_p(uy);
     (len > 1e-9).then(|| (h.1 + ux / len * along, h.2 + uy / len * along))
 }
 
@@ -2631,7 +2632,7 @@ impl<'a> Paster<'a> {
         let mut best: Option<(f64, i64, f64)> = None;
         for (id, ax, ay, bx, by) in walls {
             let (ux, uy) = (bx - ax, by - ay);
-            let len = ux.hypot(uy);
+            let len = ux.hypot_p(uy);
             if len < 1e-9 {
                 continue;
             }
@@ -3752,7 +3753,7 @@ fn match_fits(
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
             )?;
             let width = at("width").and_then(|i| num(&vals[i])).unwrap_or(0.0);
-            Ok(along + width <= (bx - ax).hypot(by - ay) + 1e-9)
+            Ok(along + width <= (bx - ax).hypot_p(by - ay) + 1e-9)
         }
         "comp" => {
             let Some(c) = at("ctype").and_then(|i| int(&vals[i])) else {

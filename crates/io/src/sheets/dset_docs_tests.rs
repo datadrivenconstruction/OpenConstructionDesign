@@ -4,6 +4,7 @@
 //! hall: which sheets they hold, references that lead to the right sheet, totals that match the
 //! model, sheets that follow the model, revisions, and the self-check on good and broken sets.
 
+use ddc_geom::pm::Pm;
 use std::collections::{BTreeMap, BTreeSet};
 
 use ddc_model::{AnnoShape, LayerSpec, Model, PlanView, RegionFill, Revision, SheetDef, TagCat, ViewPrim, ViewRef, ViewportDef, DSET_CONTENT, DSET_FIELD, DSET_SCOPE};
@@ -294,7 +295,7 @@ fn the_wall_ends_at_the_roof_of_the_detail() {
             let n = w.len() as f64;
             let c = (w.iter().map(|p| p.0).sum::<f64>() / n, w.iter().map(|p| p.1).sum::<f64>() / n);
             for p in w {
-                let l = (c.0 - p.0).hypot(c.1 - p.1).max(1e-9);
+                let l = (c.0 - p.0).hypot_p(c.1 - p.1).max(1e-9);
                 let q = (p.0 + (c.0 - p.0) / l * 0.002, p.1 + (c.1 - p.1) / l * 0.002);
                 assert!(!roof.iter().any(|r| super::dset_content::in_ring(q, &r.1)), "{}: {p:?} in the roof", s.key());
             }

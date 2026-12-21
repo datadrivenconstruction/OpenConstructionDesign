@@ -12,6 +12,7 @@
 //! (kind, width, height), one instance per opening, `opening` stores a reference to `comp`; IFC uses the same
 //! IfcDoor/IfcWindow with `DDC_Component`. Old files open unchanged until migrated.
 
+use ddc_geom::pm::Pm;
 use std::sync::atomic::Ordering;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -149,7 +150,7 @@ pub(crate) fn tilt_parse(s: Option<String>) -> Option<[f64; 4]> {
 impl Placement {
     /// 3×4 matrix, row-major: world = M·(x, y, z, 1).
     pub fn matrix(&self) -> [f64; 12] {
-        let (s, c) = self.rotation.sin_cos();
+        let (s, c) = self.rotation.sin_cos_p();
         let k = if self.mirror { -1.0 } else { 1.0 };
         let o = self.origin;
         let rz = [[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]];
@@ -701,7 +702,7 @@ fn placement(r: &Row) -> Option<Placement> {
         (CompHost::Wall(_), Some((a, b, bulge, zb))) => {
             let (o, t) = if bulge == 0.0 {
                 let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-                let l = dx.hypot(dy);
+                let l = dx.hypot_p(dy);
                 if l < 1e-12 {
                     return None;
                 }
@@ -717,7 +718,7 @@ fn placement(r: &Row) -> Option<Placement> {
             let n = (-t.1, t.0);
             Placement {
                 origin: (o.0 + n.0 * r.y, o.1 + n.1 * r.y, zb + r.z),
-                rotation: t.1.atan2(t.0) + r.rot,
+                rotation: t.1.atan2_p(t.0) + r.rot,
                 mirror: r.mirror,
                 tilt: r.tilt,
             }
@@ -766,7 +767,7 @@ pub(crate) fn host_voids(db: &Connection, id: i64) -> Result<crate::host_voids::
             _ => 0.0,
         };
         let off = off.unwrap_or(-t / 2.0) - r.y;
-        let (lo, hi) = if r.rot.cos() < 0.0 { (-off - t, -off) } else { (off, off + t) };
+        let (lo, hi) = if r.rot.cos_p() < 0.0 { (-off - t, -off) } else { (off, off + t) };
         ms.iter_mut().for_each(|m| crate::host_voids::through(m, lo - sag - 0.01, hi + sag + 0.01));
         area = Some(crate::host_voids::area_at(&ms, (lo + hi) / 2.0 + 1e-6)).filter(|x| *x > 1e-9);
     }

@@ -8,6 +8,7 @@
 //! species do not repeat. Wood and foliage are separate solids (separate materials); the foliage
 //! solid also carries the plan outline of the crown, the wood solid the trunk circle.
 
+use crate::pm::Pm;
 use super::Lod;
 use crate::math::{v2, v3, V2, V3};
 use std::collections::HashMap;
@@ -223,7 +224,7 @@ fn tube(m: &mut Soup, path: &[V3], rad: &[f64], sides: usize, close_base: bool) 
         let mut ring = Vec::with_capacity(sides);
         for j in 0..sides {
             let a = TAU * j as f64 / sides as f64;
-            ring.push(m.v(path[i] + (u * a.cos() + w * a.sin()) * rad[i].max(1e-4)));
+            ring.push(m.v(path[i] + (u * a.cos_p() + w * a.sin_p()) * rad[i].max(1e-4)));
         }
         rings.push(ring);
     }
@@ -272,7 +273,7 @@ fn leaf_patch(m: &mut Soup, c: V3, n: V3, sz: f64, roll: f64) {
     let refv = if n.z.abs() > 0.9 { v3(1.0, 0.0, 0.0) } else { v3(0.0, 0.0, 1.0) };
     let u0 = n.cross(refv).normalized();
     let w0 = n.cross(u0);
-    let u = u0 * roll.cos() + w0 * roll.sin();
+    let u = u0 * roll.cos_p() + w0 * roll.sin_p();
     let w = n.cross(u);
     let th = sz * 0.16;
     let ring = [m.v(c + u * sz), m.v(c - u * (sz * 0.5) + w * (sz * 0.65)), m.v(c - u * (sz * 0.5) - w * (sz * 0.65))];
@@ -304,7 +305,7 @@ fn exposure(lobes: &[Lobe], skip: usize, p: V3, n: V3) -> f64 {
     for k in 0..FAN {
         let a = TAU * k as f64 / FAN as f64;
         let tilt: f64 = if k % 2 == 0 { 0.5 } else { 0.9 };
-        let d = (n * tilt.cos() + (u * a.cos() + w * a.sin()) * tilt.sin()).normalized();
+        let d = (n * tilt.cos_p() + (u * a.cos_p() + w * a.sin_p()) * tilt.sin_p()).normalized();
         let o = p + n * 0.05;
         if !lobes.iter().enumerate().any(|(q, l)| q != skip && ray_hits(l, o, d)) {
             open += 1.0;
@@ -331,7 +332,7 @@ fn patches(s: &Spec, lod: Lod, lobes: &[Lobe]) -> [Soup; 3] {
             let zc = 1.0 - 2.0 * (i as f64 + 0.5) / tries as f64;
             let rho = (1.0 - zc * zc).sqrt();
             let a = off + i as f64 * 2.399_963;
-            let d = v3(rho * a.cos(), rho * a.sin(), zc);
+            let d = v3(rho * a.cos_p(), rho * a.sin_p(), zc);
             let k = r.r(0.97, 1.06);
             let roll = r.r(0.0, TAU);
             let sz = (l.rx * r.r(0.08, 0.13)).max(0.04);
@@ -413,7 +414,7 @@ fn tilt(r: &mut Rng, n: V3, k: f64) -> V3 {
     let u = n.cross(refv).normalized();
     let w = n.cross(u);
     let (a, t) = (r.r(0.0, TAU), k * r.f().sqrt());
-    (n * t.cos() + (u * a.cos() + w * a.sin()) * t.sin()).normalized()
+    (n * t.cos_p() + (u * a.cos_p() + w * a.sin_p()) * t.sin_p()).normalized()
 }
 
 /// How deep `p` is in the lobe: 0 at the centre, 1 on the surface.
@@ -440,7 +441,7 @@ fn leaf_cards(s: &Spec, lod: Lod, lobes: &[Lobe]) -> [Soup; 3] {
             let zc = 1.0 - 2.0 * (i as f64 + 0.5) / twigs as f64;
             let rho = (1.0 - zc * zc).sqrt();
             let a = off + i as f64 * 2.399_963;
-            let d = v3(rho * a.cos(), rho * a.sin(), zc);
+            let d = v3(rho * a.cos_p(), rho * a.sin_p(), zc);
             let k = r.r(0.86, 1.04);
             let tip = l.c + v3(d.x * l.rx * k, d.y * l.rx * k, d.z * l.rz * k);
             let (base_k, roll, hk) = (r.r(0.35, 0.55), r.r(-0.7, 0.7), r.r(0.8, 1.2));
@@ -451,7 +452,7 @@ fn leaf_cards(s: &Spec, lod: Lod, lobes: &[Lobe]) -> [Soup; 3] {
             }
             // the side of a lobe turned to the trunk is mostly bare, and every lobe has a gap
             // where the sky and the limbs show
-            if (d.dot(away) < -0.3 && i % 3 != 0) || (3.0 * a + gap_a).sin() * (2.5 * zc + gap_z).cos() > 0.55 {
+            if (d.dot(away) < -0.3 && i % 3 != 0) || (3.0 * a + gap_a).sin_p() * (2.5 * zc + gap_z).cos_p() > 0.55 {
                 continue;
             }
             let n = v3(d.x / l.rx, d.y / l.rx, d.z / l.rz).normalized();
@@ -468,7 +469,7 @@ fn leaf_cards(s: &Spec, lod: Lod, lobes: &[Lobe]) -> [Soup; 3] {
             // the picture grows out along the twig and up
             let up0 = (ax * 0.6 + v3(0.0, 0.0, 0.5)).normalized();
             let face = tilt(&mut r, (n + v3(0.0, 0.0, 0.35)).normalized(), 0.6);
-            let up = (up0 + face.cross(up0) * roll.tan()).normalized();
+            let up = (up0 + face.cross(up0) * roll.tan_p()).normalized();
             let mid = base + (tip - base) * 0.55;
             card(m, fit(s, mid, h), face, up, h * 0.85, h * 0.85, false);
             let end = fit(s, tip - ax * (h * 0.35), h);
@@ -577,7 +578,7 @@ fn limb(m: &mut Soup, joints: &mut Vec<V3>, tips: &mut Vec<V3>, r: &mut Rng, env
     let (mut path, mut rad) = (vec![], vec![]);
     for i in 0..=segs {
         let u = i as f64 / segs as f64;
-        let w = (PI * u).sin();
+        let w = (PI * u).sin_p();
         path.push(p0 + d * u + side * (bow * w) + v3(0.0, 0.0, lift * w - droop * len * u * u));
         rad.push(r0 * (1.0 - 0.75 * u));
     }
@@ -603,7 +604,7 @@ fn limb(m: &mut Soup, joints: &mut Vec<V3>, tips: &mut Vec<V3>, r: &mut Rng, env
         let b2 = t.cross(b1);
         let az = k as f64 * 2.399_963 + r.r(0.0, 1.5);
         let ang = r.r(0.75, 1.1);
-        let mut cd = t * ang.cos() + (b1 * az.cos() + b2 * az.sin()) * ang.sin();
+        let mut cd = t * ang.cos_p() + (b1 * az.cos_p() + b2 * az.sin_p()) * ang.sin_p();
         cd.z = cd.z * 0.7 + 0.2;
         let cd = cd.normalized();
         let mut cl = len * (0.62 - 0.3 * u) * r.r(0.75, 1.0);
@@ -650,8 +651,8 @@ fn bough_paths(s: &Spec, lk: &Look, lod: Lod) -> Vec<(f64, Vec<V3>, Vec<f64>)> {
             let (mut path, mut rd) = (vec![], vec![]);
             for k in 0..=segs {
                 let u = k as f64 / segs as f64;
-                path.push(v3(cx + len * u * a.cos(), cy + len * u * a.sin(), zb + len * (0.12 * u - sag * u * u)));
-                rd.push((w * (0.2 + 0.8 * (PI * u).sin())).max(0.02));
+                path.push(v3(cx + len * u * a.cos_p(), cy + len * u * a.sin_p(), zb + len * (0.12 * u - sag * u * u)));
+                rd.push((w * (0.2 + 0.8 * (PI * u).sin_p())).max(0.02));
             }
             out.push((t, path, rd));
         }
@@ -747,13 +748,13 @@ fn prof(form: Form, t: f64) -> f64 {
     let t = t.clamp(0.0, 1.0);
     let ell = |u: f64| (1.0 - (2.0 * u - 1.0).powi(2)).max(0.0).sqrt();
     match form {
-        Form::Round => ell(t.powf(0.85)),
+        Form::Round => ell(t.powf_p(0.85)),
         Form::Oval => ell(t),
-        Form::Conical => (1.0 - t).powf(0.9),
+        Form::Conical => (1.0 - t).powf_p(0.9),
         Form::Columnar => (1.0 - (2.0 * t - 1.0).abs().powi(3)).max(0.0).sqrt(),
-        Form::Weeping => (PI * t.powf(0.7)).sin().max(0.0).powf(0.7),
+        Form::Weeping => (PI * t.powf_p(0.7)).sin_p().max(0.0).powf_p(0.7),
         Form::Vase => (0.28 + 0.72 * t) * (1.0 - 0.7 * t.powi(8)),
-        Form::Spreading => ell(t.powf(1.1)),
+        Form::Spreading => ell(t.powf_p(1.1)),
         Form::Palm => 0.1,
     }
 }
@@ -773,7 +774,7 @@ impl Look {
         let lean_r = s.crown * 0.07 * r.f();
         let a = r.r(0.0, TAU);
         Look {
-            lean: v2(lean_r * a.cos(), lean_r * a.sin()),
+            lean: v2(lean_r * a.cos_p(), lean_r * a.sin_p()),
             amp: [r.r(0.06, 0.14), r.r(0.03, 0.08)],
             ph: [r.r(0.0, TAU), r.r(0.0, TAU)],
             bump: r.next(),
@@ -781,7 +782,7 @@ impl Look {
     }
     /// Uneven crown: radius factor around the tree.
     fn modul(&self, th: f64) -> f64 {
-        1.0 + self.amp[0] * (th + self.ph[0]).sin() + self.amp[1] * (2.0 * th + self.ph[1]).sin()
+        1.0 + self.amp[0] * (th + self.ph[0]).sin_p() + self.amp[1] * (2.0 * th + self.ph[1]).sin_p()
     }
 }
 
@@ -828,7 +829,7 @@ fn clusters(s: &Spec, lk: &Look) -> Vec<Cl> {
         let mut z = z0 + t * depth;
         // the bumps swell a cluster by up to a fifth: keep it inside the tree's height
         z = z.max(z0 + 0.3 * rz).max(0.2 + 1.3 * rz).min(z1 - 1.4 * rz);
-        out.push(Cl { c: v3(lk.lean.x + rho * th.cos(), lk.lean.y + rho * th.sin(), z), rx: cr, rz });
+        out.push(Cl { c: v3(lk.lean.x + rho * th.cos_p(), lk.lean.y + rho * th.sin_p(), z), rx: cr, rz });
     }
     if s.form == Form::Weeping {
         // curtains of hanging growth round the crown
@@ -839,7 +840,7 @@ fn clusters(s: &Spec, lk: &Look) -> Vec<Cl> {
             let rho = rr * 0.82 * lk.modul(th) * r.r(0.85, 1.0);
             let rz = len * r.r(0.45, 0.55);
             let z = (z0 + rz).max(z1 - depth * 0.45 - rz * 0.2);
-            out.push(Cl { c: v3(lk.lean.x + rho * th.cos(), lk.lean.y + rho * th.sin(), z.min(z1 - 1.4 * rz)), rx: rr * 0.2, rz });
+            out.push(Cl { c: v3(lk.lean.x + rho * th.cos_p(), lk.lean.y + rho * th.sin_p(), z.min(z1 - 1.4 * rz)), rx: rr * 0.2, rz });
         }
     }
     out
@@ -847,7 +848,7 @@ fn clusters(s: &Spec, lk: &Look) -> Vec<Cl> {
 
 /// Distance from the trunk to the far edge of the crown discs along the angle `th`.
 fn reach(discs: &[(f64, f64, f64)], floor: f64, th: f64) -> f64 {
-    let (u, q) = ((th.cos(), th.sin()), (-th.sin(), th.cos()));
+    let (u, q) = ((th.cos_p(), th.sin_p()), (-th.sin_p(), th.cos_p()));
     let mut best = floor;
     for &(cx, cy, r) in discs {
         let (s, p) = (cx * u.0 + cy * u.1, cx * q.0 + cy * q.1);
@@ -867,7 +868,7 @@ fn reach(discs: &[(f64, f64, f64)], floor: f64, th: f64) -> f64 {
 fn symbol(form: Form, discs: &[(f64, f64, f64)], floor: f64, crown_r: f64, seed: u64, lod: Lod) -> Vec<(V2, V2)> {
     let mut r = Rng::new(seed, 11);
     let off = r.r(0.0, TAU);
-    let at = |th: f64, len: f64| v2(th.cos() * len, th.sin() * len);
+    let at = |th: f64, len: f64| v2(th.cos_p() * len, th.sin_p() * len);
     let close = |pts: &[V2]| -> Vec<(V2, V2)> { (0..pts.len()).map(|k| (pts[k], pts[(k + 1) % pts.len()])).collect() };
     match form {
         Form::Conical | Form::Columnar => {
@@ -927,7 +928,7 @@ fn symbol(form: Form, discs: &[(f64, f64, f64)], floor: f64, crown_r: f64, seed:
                     let t = (j % seg) as f64 / seg as f64;
                     let (amp, dip) = lobe[j / seg];
                     // a lobe is a bump: full radius at its middle, pinched at the joints
-                    at(th, reach(discs, floor, th) * amp * (1.0 - dip + dip * (PI * (t + 0.5 / seg as f64)).sin()))
+                    at(th, reach(discs, floor, th) * amp * (1.0 - dip + dip * (PI * (t + 0.5 / seg as f64)).sin_p()))
                 })
                 .collect();
             let mut out = close(&pts);
@@ -959,18 +960,18 @@ fn spokes(discs: &[(f64, f64, f64)], floor: f64, seed: u64, lod: Lod) -> Vec<(V2
     for k in 0..n {
         let th = off + TAU * k as f64 / n as f64 + r.r(-0.3, 0.3);
         let len = (reach(discs, floor, th) * r.r(0.55, 0.85)).max(floor);
-        let dir = v2(th.cos(), th.sin());
+        let dir = v2(th.cos_p(), th.sin_p());
         out.push((dir * floor, dir * len));
         if forks {
             let at = dir * (len * 0.6);
             for side in [-1.0, 1.0] {
                 let a = th + side * r.r(0.4, 0.7);
-                let d = v2(a.cos(), a.sin());
+                let d = v2(a.cos_p(), a.sin_p());
                 let mut l = len * r.r(0.3, 0.45);
                 // a twig stays inside the crown outline along its whole length
                 let inside = |l: f64| [0.5, 1.0].iter().all(|t| {
                     let e = at + d * (l * t);
-                    e.len() <= 0.92 * reach(discs, floor, e.y.atan2(e.x))
+                    e.len() <= 0.92 * reach(discs, floor, e.y.atan2_p(e.x))
                 });
                 for _ in 0..6 {
                     if inside(l) {
@@ -998,14 +999,14 @@ const INNER_EDGE: f64 = 0.8;
 /// A dot inside the trunk circle: a small hexagon and its three diameters, drawn as lines.
 fn trunk_dot(floor: f64) -> Vec<(V2, V2)> {
     let d = 0.55 * floor;
-    let p = |k: usize| v2(d * (TAU * k as f64 / 6.0).cos(), d * (TAU * k as f64 / 6.0).sin());
+    let p = |k: usize| v2(d * (TAU * k as f64 / 6.0).cos_p(), d * (TAU * k as f64 / 6.0).sin_p());
     let mut out: Vec<(V2, V2)> = (0..6).map(|k| (p(k), p((k + 1) % 6))).collect();
     out.extend((0..3).map(|k| (p(k), p(k + 3))));
     out
 }
 
 fn circle_lines(r: f64, n: usize) -> Vec<(V2, V2)> {
-    let p = |k: usize| v2(r * (TAU * k as f64 / n as f64).cos(), r * (TAU * k as f64 / n as f64).sin());
+    let p = |k: usize| v2(r * (TAU * k as f64 / n as f64).cos_p(), r * (TAU * k as f64 / n as f64).sin_p());
     (0..n).map(|k| (p(k), p((k + 1) % n))).collect()
 }
 
@@ -1045,7 +1046,7 @@ fn conifer(s: &Spec, lk: &Look, lod: Lod) -> (Soup, Vec<(f64, f64, f64)>) {
             let a = off + TAU * j as f64 / sides as f64;
             let k = (0.82 + 0.28 * r.f()) * if j % 2 == 0 { 1.0 } else { 0.8 };
             let q = rad * k;
-            ring.push(m.v(v3(cx + q * a.cos(), cy + q * a.sin(), zb - 0.08 * q)));
+            ring.push(m.v(v3(cx + q * a.cos_p(), cy + q * a.sin_p(), zb - 0.08 * q)));
         }
         let apex = m.v(v3(cx, cy, zb + h));
         let centre = m.v(v3(cx, cy, zb + 0.1 * h));
@@ -1084,7 +1085,7 @@ fn fronds(s: &Spec, lk: &Look, lod: Lod, top: V3) -> (Soup, Vec<(f64, f64, f64)>
             let u = k as f64 / segs as f64;
             let rho = len * u;
             let z = rise * u * 1.5 - rise * 1.9 * u * u + len * 0.05;
-            path.push(top + v3(rho * a.cos(), rho * a.sin(), z));
+            path.push(top + v3(rho * a.cos_p(), rho * a.sin_p(), z));
             rad.push(w * (1.0 - 0.85 * u));
         }
         tube(&mut m, &path, &rad, 3, true);
@@ -1105,8 +1106,8 @@ struct Trunk {
 
 impl Trunk {
     fn at(&self, f: f64) -> V3 {
-        let w = (f * 5.0 + self.ph).sin() * self.wob * f.min(1.0);
-        let k = f.powf(1.7);
+        let w = (f * 5.0 + self.ph).sin_p() * self.wob * f.min(1.0);
+        let k = f.powf_p(1.7);
         v3(self.lean.x * k + w, self.lean.y * k - w * 0.6, f * self.height)
     }
     fn r(&self, f: f64) -> f64 {
@@ -1170,7 +1171,7 @@ fn streak(s: &Spec, lk: &Look, lod: Lod) -> Soup {
         for k in 0..4 {
             let f = up * k as f64 / 3.0;
             let rt = tr.r(f);
-            path.push(tr.at(f) + v3(az.cos() * rt * 0.97, az.sin() * rt * 0.97, 0.0));
+            path.push(tr.at(f) + v3(az.cos_p() * rt * 0.97, az.sin_p() * rt * 0.97, 0.0));
             rad.push((rt * 0.12).max(0.004));
         }
         tube(&mut m, &path, &rad, 4, true);
@@ -1191,7 +1192,7 @@ fn light(s: &Spec, lk: &Look, lod: Lod) -> Soup {
     let cl = clusters(s, lk);
     let (top, out) = (s.clear + LIT_TOP * (s.height - s.clear), LIT_OUT * s.crown / 2.0);
     for (k, c) in cl.iter().enumerate() {
-        if (k as f64) >= cl.len() as f64 * s.leaf.max(0.3) + 1.0 || (c.c.z < top && c.c.x.hypot(c.c.y) < out) {
+        if (k as f64) >= cl.len() as f64 * s.leaf.max(0.3) + 1.0 || (c.c.z < top && c.c.x.hypot_p(c.c.y) < out) {
             continue;
         }
         match lod {
@@ -1274,7 +1275,7 @@ fn wood_tips(s: &Spec, lk: &Look, lod: Lod) -> (Soup, Vec<V3>) {
         let mut joints: Vec<V3> = vec![];
         for &i in &mains {
             let c = lobes[i].c;
-            let dh = (c.x - tr.at(0.5).x).hypot(c.y - tr.at(0.5).y);
+            let dh = (c.x - tr.at(0.5).x).hypot_p(c.y - tr.at(0.5).y);
             let fb = ((c.z - 0.35 * dh) / top_z).clamp(fs, fe);
             let (p0, rb) = (tr.at(fb), tr.r(fb) * 0.6);
             limb(&mut m, &mut joints, &mut tips, &mut r, &env, lod, 0, p0, c, rb, 0.0);
@@ -1297,7 +1298,7 @@ fn wood_tips(s: &Spec, lk: &Look, lod: Lod) -> (Soup, Vec<V3>) {
         let mut joints: Vec<V3> = vec![];
         for &i in &mains {
             let c = lobes[i].c;
-            let dh = (c.x - tr.at(0.5).x).hypot(c.y - tr.at(0.5).y);
+            let dh = (c.x - tr.at(0.5).x).hypot_p(c.y - tr.at(0.5).y);
             let fb = ((c.z - 0.35 * dh) / top_z).clamp(fs, fe);
             let (p0, rb) = (tr.at(fb), tr.r(fb) * 0.6);
             let mid = p0 + (c - p0) * 0.5 + v3(0.0, 0.0, 0.1 * dh);
@@ -1321,8 +1322,8 @@ fn wood_tips(s: &Spec, lk: &Look, lod: Lod) -> (Soup, Vec<V3>) {
         let (p0, rb) = (tr.at(fb), tr.r(fb) * 0.6);
         let t = ((p0.z - s.clear) / depth).clamp(0.0, 1.0);
         let reach = (rr * prof(s.form, t).max(0.3) * lk.modul(az) * r.r(0.7, 0.95)).max(0.2);
-        let rise = (reach * rise_a.tan()).min((s.height - p0.z) * 0.9);
-        let d = (az.cos(), az.sin());
+        let rise = (reach * rise_a.tan_p()).min((s.height - p0.z) * 0.9);
+        let d = (az.cos_p(), az.sin_p());
         let droop = if s.form == Form::Weeping { rise * 1.6 } else { 0.0 };
         let pts = [
             p0,
@@ -1342,8 +1343,8 @@ fn wood_tips(s: &Spec, lk: &Look, lod: Lod) -> (Soup, Vec<V3>) {
                 let (q, l) = (pts[1], reach * 0.45);
                 let tw = [
                     q,
-                    q + v3(a2.cos() * l * 0.5, a2.sin() * l * 0.5, l * 0.25),
-                    q + v3(a2.cos() * l, a2.sin() * l, l * 0.3 - droop * 0.2),
+                    q + v3(a2.cos_p() * l * 0.5, a2.sin_p() * l * 0.5, l * 0.25),
+                    q + v3(a2.cos_p() * l, a2.sin_p() * l, l * 0.3 - droop * 0.2),
                 ];
                 branch(&mut m, &tw, &[rb * 0.4, rb * 0.25, rb * 0.1], 4);
             }
@@ -1562,7 +1563,7 @@ pub fn impostor(s: &Spec) -> (Grown, Grown) {
         let bands = 5;
         for card in 0..2 {
             let th = turn + card as f64 * PI / 2.0;
-            let (c, sn) = (th.cos(), th.sin());
+            let (c, sn) = (th.cos_p(), th.sin_p());
             let mut ring = vec![];
             for k in 0..=bands {
                 let t = k as f64 / bands as f64;
@@ -1587,7 +1588,7 @@ pub fn impostor(s: &Spec) -> (Grown, Grown) {
             .map(|k| {
                 let a = turn + TAU * k as f64 / n as f64;
                 let rho = w(0.5, a);
-                crown.v(v3(lk.lean.x + rho * a.cos(), lk.lean.y + rho * a.sin(), zm))
+                crown.v(v3(lk.lean.x + rho * a.cos_p(), lk.lean.y + rho * a.sin_p(), zm))
             })
             .collect();
         for k in 0..n {

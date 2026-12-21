@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use super::*;
 use crate::math::{v2, v3};
 use crate::member::Shape;
@@ -132,8 +133,8 @@ fn sloped_plate_becomes_roof() {
     let f = Affine {
         m: [
             [1.0, 0.0, 0.0],
-            [0.0, th.cos(), -th.sin()],
-            [0.0, th.sin(), th.cos()],
+            [0.0, th.cos_p(), -th.sin_p()],
+            [0.0, th.sin_p(), th.cos_p()],
         ],
         t: v3(0.0, 0.0, 3.0),
     };
@@ -161,7 +162,7 @@ fn sloped_plate_becomes_roof() {
         "eave is the low edge"
     );
     // top surface at the eave: z = 3 + 0.2·cos(th)
-    assert!(near(*base_z, 3.0 + 0.2 * th.cos(), 1e-9));
+    assert!(near(*base_z, 3.0 + 0.2 * th.cos_p(), 1e-9));
     assert!(c.confidence > 0.8, "{}", c.confidence);
     let all = recognize(&m, Some(Kind::Slab), &Options::default());
     assert_eq!(all[0].kind(), Kind::Slab, "hint picks the sloped slab");
@@ -409,7 +410,7 @@ fn ngon(n: usize, r: f64) -> Vec<V2> {
     (0..n)
         .map(|i| {
             let a = TAU * i as f64 / n as f64 + PI / n as f64;
-            v2(r * a.cos(), r * a.sin())
+            v2(r * a.cos_p(), r * a.sin_p())
         })
         .collect()
 }
@@ -451,7 +452,7 @@ fn filleted_i(h: f64, b: f64, tw: f64, tf: f64, r: f64, k: usize) -> Vec<V2> {
     let arc = |out: &mut Vec<V2>, c: V2, a0: f64, a1: f64| {
         for i in 0..=k {
             let a = (a0 + (a1 - a0) * i as f64 / k as f64).to_radians();
-            out.push(v2(c.x + r * a.cos(), c.y + r * a.sin()));
+            out.push(v2(c.x + r * a.cos_p(), c.y + r * a.sin_p()));
         }
     };
     let mut p = vec![v2(-hb, -hh), v2(hb, -hh), v2(hb, -hh + tf)];

@@ -4,6 +4,7 @@
 //! the axis, lies outside every closed wall region of its level. An explicit
 //! `Pset_WallCommon.IsExternal` property of the model wins over the computed value.
 
+use ddc_geom::pm::Pm;
 use std::collections::BTreeMap;
 
 use ddc_geom::arc::edge_mid;
@@ -101,7 +102,7 @@ pub(super) fn is_external(
     total: f64,
 ) -> bool {
     let (dx, dy) = (b.x - a.x, b.y - a.y);
-    let len = dx.hypot(dy);
+    let len = dx.hypot_p(dy);
     if len < 1e-9 {
         return false;
     }
@@ -273,7 +274,7 @@ pub fn wall_outward(model: &Model) -> Result<BTreeMap<i64, (f64, f64)>, String> 
         let ix = RegionIndex::new(&regions);
         for (id, a, b, bulge, o0, total) in geoms {
             let (dx, dy) = (b.x - a.x, b.y - a.y);
-            let len = dx.hypot(dy);
+            let len = dx.hypot_p(dy);
             if len < 1e-9 {
                 continue;
             }

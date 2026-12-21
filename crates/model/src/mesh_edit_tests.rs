@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use super::*;
 use ddc_geom::{Profile, Solid, Tol};
 
@@ -194,8 +195,8 @@ fn sloped_plate_to_roof() {
     let f = Affine {
         m: [
             [1.0, 0.0, 0.0],
-            [0.0, th.cos(), -th.sin()],
-            [0.0, th.sin(), th.cos()],
+            [0.0, th.cos_p(), -th.sin_p()],
+            [0.0, th.sin_p(), th.cos_p()],
         ],
         t: v3(0.0, 0.0, 3.0),
     };
@@ -669,9 +670,9 @@ fn sphere(c: V3, r: f64) -> Mesh {
         for j in 0..slices {
             let ph = 2.0 * PI * f64::from(j) / f64::from(slices);
             positions.push(v3(
-                c.x + r * th.sin() * ph.cos(),
-                c.y + r * th.sin() * ph.sin(),
-                c.z + r * th.cos(),
+                c.x + r * th.sin_p() * ph.cos_p(),
+                c.y + r * th.sin_p() * ph.sin_p(),
+                c.z + r * th.cos_p(),
             ));
         }
     }

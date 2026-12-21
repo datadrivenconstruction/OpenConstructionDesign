@@ -4,6 +4,7 @@
 //! closed rectangles and circles), rooms from closed outlines on area layers and
 //! openings from block inserts via "block → family" rules.
 
+use ddc_geom::pm::Pm;
 use std::f64::consts::PI;
 
 use super::source::{UPoly, Underlay};
@@ -258,7 +259,7 @@ const COLUMN_WORDS: [&str; 5] = ["colu", "\u{43a}\u{43e}\u{43b}\u{43e}\u{43d}", 
 const ROOM_WORDS: [&str; 7] = ["room", "area", "\u{43f}\u{43e}\u{43c}\u{435}\u{449}", "\u{43f}\u{43b}\u{43e}\u{449}\u{430}\u{434}", "\u{437}\u{43e}\u{43d}\u{430}", "space", "\u{44d}\u{43a}\u{441}\u{43f}\u{43b}"];
 
 fn dist(a: P, b: P) -> f64 {
-    (a.0 - b.0).hypot(a.1 - b.1)
+    (a.0 - b.0).hypot_p(a.1 - b.1)
 }
 
 /// Axes: long (≥ 3 m) lines on axis layers, collinear pieces merged; the name is the text in
@@ -407,7 +408,7 @@ fn as_rect(pts: &[P]) -> Option<(P, f64, f64, f64)> {
     for k in 0..4 {
         let (a, b, c) = (v[k], v[(k + 1) % 4], v[(k + 2) % 4]);
         let (e1, e2) = ((b.0 - a.0, b.1 - a.1), (c.0 - b.0, c.1 - b.1));
-        let (l1, l2) = (e1.0.hypot(e1.1), e2.0.hypot(e2.1));
+        let (l1, l2) = (e1.0.hypot_p(e1.1), e2.0.hypot_p(e2.1));
         if l1 < 1e-6 || l2 < 1e-6 || (e1.0 * e2.0 + e1.1 * e2.1).abs() > 0.02 * l1 * l2 {
             return None;
         }
@@ -417,7 +418,7 @@ fn as_rect(pts: &[P]) -> Option<(P, f64, f64, f64)> {
         v.iter().map(|p| p.1).sum::<f64>() / 4.0,
     );
     let e = (v[1].0 - v[0].0, v[1].1 - v[0].1);
-    let mut rot = e.1.atan2(e.0);
+    let mut rot = e.1.atan2_p(e.0);
     let (mut b, mut h) = (dist(v[0], v[1]), dist(v[1], v[2]));
     // normalise rotation to (-45°, 45°]
     while rot > PI / 4.0 + 1e-9 {
@@ -560,7 +561,7 @@ pub fn propose_columns(
 fn touches_wall(at: P, size: f64, walls: &[WallCand]) -> bool {
     walls.iter().any(|w| {
         let d = (w.b.0 - w.a.0, w.b.1 - w.a.1);
-        let len = d.0.hypot(d.1);
+        let len = d.0.hypot_p(d.1);
         if !(len > 1e-9) {
             return false;
         }
@@ -744,13 +745,13 @@ pub fn openings_from_blocks_checked(
         if !(width > 0.2 && width < 6.0) {
             continue;
         }
-        let dir = (ins.rotation.cos(), ins.rotation.sin());
+        let dir = (ins.rotation.cos_p(), ins.rotation.sin_p());
         // opening centre along the block axis: half a width from the insertion point
         let probe = ins.center;
         let mut best: Option<(f64, usize, f64)> = None;
         for (k, w) in walls.iter().enumerate() {
             let d = (w.b.0 - w.a.0, w.b.1 - w.a.1);
-            let len = d.0.hypot(d.1);
+            let len = d.0.hypot_p(d.1);
             if len < 1e-6 {
                 continue;
             }

@@ -10,6 +10,7 @@
 //! [`DwgWriteReport::unsupported`]; values R2000 cannot hold (true colours, text past the code
 //! page) in [`DwgWriteReport::approximated`].
 
+use ddc_geom::pm::Pm;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::f64::consts::FRAC_PI_2;
@@ -957,7 +958,7 @@ impl<'a> Writer<'a> {
                 let r = fin(x.rotation).to_radians();
                 p3(m, x.pos);
                 p3(m, [0.0, 0.0, 1.0]);
-                p3(m, [r.cos(), r.sin(), 0.0]);
+                p3(m, [r.cos_p(), r.sin_p(), 0.0]);
                 bd(m, x.width);
                 bd(m, x.height);
                 m.bs(x.attach.filter(|a| (1..=9).contains(a)).unwrap_or(1) as u16);

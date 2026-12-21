@@ -22,6 +22,7 @@
 //! Properties are computed once on first use and never stored: the tables stay plain
 //! dimensions, and a formula fix updates every row without regenerating data.
 
+use crate::pm::Pm;
 use std::f64::consts::PI;
 use std::sync::OnceLock;
 
@@ -260,7 +261,7 @@ fn round_corners(pts: &[V2], radii: &[f64], segs: usize) -> Vec<V2> {
     let n = pts.len();
     let unit = |a: V2, b: V2| {
         let (x, y) = (b.x - a.x, b.y - a.y);
-        let l = x.hypot(y);
+        let l = x.hypot_p(y);
         v2(x / l, y / l)
     };
     let mut out = Vec::with_capacity(n * (segs + 1));
@@ -272,13 +273,13 @@ fn round_corners(pts: &[V2], radii: &[f64], segs: usize) -> Vec<V2> {
         }
         let u = unit(p, pts[(i + n - 1) % n]);
         let w = unit(p, pts[(i + 1) % n]);
-        let th = (u.x * w.x + u.y * w.y).clamp(-1.0, 1.0).acos();
-        let t = r / (th / 2.0).tan();
+        let th = (u.x * w.x + u.y * w.y).clamp(-1.0, 1.0).acos_p();
+        let t = r / (th / 2.0).tan_p();
         let bis = unit(v2(0.0, 0.0), v2(u.x + w.x, u.y + w.y));
-        let k = r / (th / 2.0).sin();
+        let k = r / (th / 2.0).sin_p();
         let c = v2(p.x + bis.x * k, p.y + bis.y * k);
-        let a1 = (p.y + u.y * t - c.y).atan2(p.x + u.x * t - c.x);
-        let a2 = (p.y + w.y * t - c.y).atan2(p.x + w.x * t - c.x);
+        let a1 = (p.y + u.y * t - c.y).atan2_p(p.x + u.x * t - c.x);
+        let a2 = (p.y + w.y * t - c.y).atan2_p(p.x + w.x * t - c.x);
         let mut da = a2 - a1;
         while da > PI {
             da -= 2.0 * PI;
@@ -288,7 +289,7 @@ fn round_corners(pts: &[V2], radii: &[f64], segs: usize) -> Vec<V2> {
         }
         for s in 0..=segs {
             let a = a1 + da * s as f64 / segs as f64;
-            out.push(v2(c.x + r * a.cos(), c.y + r * a.sin()));
+            out.push(v2(c.x + r * a.cos_p(), c.y + r * a.sin_p()));
         }
     }
     out

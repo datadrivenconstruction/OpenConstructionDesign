@@ -3,6 +3,7 @@
 //! Math of the floor planner made of `+ - * / sqrt` only: the system `exp`, `hypot`, `sin`… differ in
 //! the last bit between platforms, and the annealing turns one bit into another plan.
 
+use ddc_geom::pm::Pm;
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, LN_2, PI};
 
 pub fn hypot(x: f64, y: f64) -> f64 {
@@ -159,15 +160,15 @@ mod tests {
         let mut worst = 0.0f64;
         for i in -2000..=2000 {
             let x = i as f64 * 0.0137;
-            worst = worst.max((exp(x / 4.0) - (x / 4.0).exp()).abs() / (x / 4.0).exp());
-            worst = worst.max((sin(x) - x.sin()).abs()).max((cos(x) - x.cos()).abs());
-            worst = worst.max((atan2(x, 1.7) - x.atan2(1.7)).abs()).max((atan2(-1.3, x) - (-1.3f64).atan2(x)).abs());
+            worst = worst.max((exp(x / 4.0) - (x / 4.0).exp_p()).abs() / (x / 4.0).exp_p());
+            worst = worst.max((sin(x) - x.sin_p()).abs()).max((cos(x) - x.cos_p()).abs());
+            worst = worst.max((atan2(x, 1.7) - x.atan2_p(1.7)).abs()).max((atan2(-1.3, x) - (-1.3f64).atan2_p(x)).abs());
             let p = x.abs() + 1e-3;
-            worst = worst.max((ln(p) - p.ln()).abs()).max((hypot(x, 2.5) - x.hypot(2.5)).abs() / x.hypot(2.5));
+            worst = worst.max((ln(p) - p.ln_p()).abs()).max((hypot(x, 2.5) - x.hypot_p(2.5)).abs() / x.hypot_p(2.5));
         }
         assert!(worst < 1e-13, "{worst}");
         assert_eq!((exp(0.0), ln(1.0), atan2(0.0, 1.0)), (1.0, 0.0, 0.0));
         assert!((atan2(0.0, -1.0) - PI).abs() < 1e-15 && (atan2(-1.0, 0.0) + FRAC_PI_2).abs() < 1e-15);
-        assert!(exp(-800.0) == 0.0 && exp(800.0).is_infinite() && (exp(-720.0) / (-720.0f64).exp() - 1.0).abs() < 1e-9);
+        assert!(exp(-800.0) == 0.0 && exp(800.0).is_infinite() && (exp(-720.0) / (-720.0f64).exp_p() - 1.0).abs() < 1e-9);
     }
 }

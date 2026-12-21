@@ -6,6 +6,7 @@
 //! come from axial force and bending shared over the chords, and the capacity is an allowable
 //! stress reduced for slenderness by the Rankine-Gordon form. It flags members to look at.
 
+use crate::pm::Pm;
 use super::hier::Hier;
 use super::lattice::{Frame, MemRole};
 use super::sections;
@@ -148,7 +149,7 @@ pub fn check(h: &Hier, c: &CheckRules) -> Result<CheckReport, String> {
     let mut fr = fem::Frame { nodes: f.nodes.iter().map(|p| [p.x, p.y, p.z]).collect(), ..Default::default() };
     fr.materials.push(fem::Material { e: E_MOD, g: G_MOD, density: DENSITY });
     let mut node_g = vec![[0.0f64; 3]; f.nodes.len()];
-    let dirs: Vec<(f64, f64)> = WIND_DEG.iter().map(|a| (a.to_radians().cos(), a.to_radians().sin())).collect();
+    let dirs: Vec<(f64, f64)> = WIND_DEG.iter().map(|a| (a.to_radians().cos_p(), a.to_radians().sin_p())).collect();
     let mut node_w = vec![vec![[0.0f64; 3]; f.nodes.len()]; dirs.len()];
     let mut live = vec![];
     let sec_props: Vec<Result<Props, String>> = f.sections.iter().map(|s| shape_props(s)).collect();
@@ -206,7 +207,7 @@ pub fn check(h: &Hier, c: &CheckRules) -> Result<CheckReport, String> {
         fr.combos.push(fem::Combo { name: format!("G+W{}", WIND_DEG[k]), factors: vec![(0, 1.0), (k + 1, 1.0)] });
     }
     let sol = fem::solve(&fr, &fem::Options { stations: 3, ..Default::default() }).map_err(|e| e.to_string())?;
-    let sway = sol.cases[1..].iter().flat_map(|cs| cs.disp.iter()).map(|d| d[0].hypot(d[1])).fold(0.0, f64::max);
+    let sway = sol.cases[1..].iter().flat_map(|cs| cs.disp.iter()).map(|d| d[0].hypot_p(d[1])).fold(0.0, f64::max);
     let mut uses: Vec<Use> = Vec::with_capacity(f.members.len());
     for res in &sol.combos {
     for (i, m) in f.members.iter().enumerate() {

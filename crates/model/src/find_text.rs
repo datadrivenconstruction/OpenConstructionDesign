@@ -5,6 +5,7 @@
 //! one `atomic` step (one undo). Pinned elements and locked parameter values
 //! ([`Model::split_locked`]) are never written: the report counts them instead.
 
+use ddc_geom::pm::Pm;
 use std::collections::HashSet;
 
 use rusqlite::{params, types::Value, Connection, OptionalExtension};
@@ -259,7 +260,7 @@ fn pos_of(db: &Connection, table: &str, id: i64) -> Result<Option<(f64, f64)>, E
                 )
                 .optional()?;
             return Ok(row.map(|(ax, ay, bx, by, at)| {
-                let len = (bx - ax).hypot(by - ay).max(1e-9);
+                let len = (bx - ax).hypot_p(by - ay).max(1e-9);
                 (ax + (bx - ax) * at / len, ay + (by - ay) * at / len)
             }));
         }

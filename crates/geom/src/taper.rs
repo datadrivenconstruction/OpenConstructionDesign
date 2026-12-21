@@ -8,6 +8,7 @@
 //! so the envelope is piecewise planar: the pieces are tapered slabs; the volume is exact (Σ area × t(centroid)).
 //! Without drains the thickness is a constant t_min. There is no insulation over openings (shafts, voids).
 
+use crate::pm::Pm;
 use std::collections::HashMap;
 use std::f64::consts::PI;
 
@@ -312,7 +313,7 @@ impl Domain {
         let scale = if loops[0].is_empty() {
             1.0
         } else {
-            (b[2] - b[0]).hypot(b[3] - b[1]).max(1e-9)
+            (b[2] - b[0]).hypot_p(b[3] - b[1]).max(1e-9)
         };
         Self {
             loops,
@@ -388,15 +389,15 @@ impl Domain {
             .iter()
             .flatten()
             .filter(|q| (**q - o).len() > tiny)
-            .map(|q| (q.y - o.y).atan2(q.x - o.x))
+            .map(|q| (q.y - o.y).atan2_p(q.x - o.x))
             .collect();
         for k in 0..4 {
             let d = w[k] + w[(k + 1) % 4];
-            ang.push(d.y.atan2(d.x));
+            ang.push(d.y.atan2_p(d.x));
         }
         ang.sort_by(f64::total_cmp);
         ang.dedup_by(|a, b| (*a - *b).abs() < 1e-12);
-        let dir = |a: f64| v2(a.cos(), a.sin());
+        let dir = |a: f64| v2(a.cos_p(), a.sin_p());
         let n = ang.len();
         let mut out: Vec<(usize, Vec<V2>)> = vec![];
         let mut cur: Option<(usize, Vec<V2>)> = None;

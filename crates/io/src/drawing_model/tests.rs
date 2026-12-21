@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use super::*;
 use crate::ru_fixtures::ru;
 use crate::dxf::{self, Arc as DArc, Common, DxfDocument, Entity, Layer, Line, Text};
@@ -144,7 +145,7 @@ fn to_pdf(prims: &[Prim], origin: [f64; 2]) -> Vec<u8> {
                 let pts = (0..=16)
                     .map(|i| {
                         let t = (a0 + (a1 - a0) * i as f64 / 16.0).to_radians();
-                        pt([c[0] + r * t.cos(), c[1] + r * t.sin()])
+                        pt([c[0] + r * t.cos_p(), c[1] + r * t.sin_p()])
                     })
                     .collect();
                 Item::Polyline {
@@ -737,7 +738,7 @@ fn underlay_expands_inserts_and_hints_doors() {
 }
 
 fn near(a: (f64, f64), b: (f64, f64), tol: f64) -> bool {
-    (a.0 - b.0).hypot(a.1 - b.1) <= tol
+    (a.0 - b.0).hypot_p(a.1 - b.1) <= tol
 }
 
 #[test]
@@ -829,7 +830,7 @@ fn fixture_recognition_is_exact() {
     }
     let center = |o: &OpeningCand| {
         let w = p.walls.iter().find(|w| w.id == o.wall).unwrap();
-        let len = (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1);
+        let len = (w.b.0 - w.a.0).hypot_p(w.b.1 - w.a.1);
         let t = o.along + o.width / 2.0;
         (
             w.a.0 + (w.b.0 - w.a.0) * t / len,

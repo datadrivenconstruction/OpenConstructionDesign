@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::pm::Pm;
 use super::synth::{score, SynthOpening, SynthPlan, SynthWall, WallStyle};
 use super::*;
 use crate::drawing_model::Underlay;
@@ -28,7 +29,7 @@ fn house() -> SynthPlan {
 }
 
 fn rotated(p: &SynthPlan, deg: f64) -> SynthPlan {
-    let (c, s) = (deg.to_radians().cos(), deg.to_radians().sin());
+    let (c, s) = (deg.to_radians().cos_p(), deg.to_radians().sin_p());
     let r = |q: (f64, f64)| (q.0 * c - q.1 * s, q.0 * s + q.1 * c);
     SynthPlan {
         walls: p.walls.iter().map(|w| SynthWall { a: r(w.a), b: r(w.b), thickness: w.thickness }).collect(),
@@ -73,7 +74,7 @@ fn straight_runs_are_found_with_their_ends_and_curves_are_left() {
     // a quarter circle of radius 45 px, clear of the line
     for k in 0..400 {
         let a = std::f64::consts::FRAC_PI_2 * k as f64 / 400.0;
-        let (x, y) = (100.0 + 45.0 * a.cos(), 110.0 - 45.0 * a.sin());
+        let (x, y) = (100.0 + 45.0 * a.cos_p(), 110.0 - 45.0 * a.sin_p());
         skel[y as usize * w + x as usize] = true;
     }
     let segs = lines::segments(w, h, &mut skel, 30.0, true);
@@ -96,7 +97,7 @@ fn a_short_chord_of_a_swing_is_not_a_straight_run() {
         let mut skel = vec![false; w * h];
         for k in 0..2000 {
             let a = std::f64::consts::FRAC_PI_2 * k as f64 / 2000.0;
-            let (x, y) = (10.0 + r * a.cos(), 110.0 - r * a.sin());
+            let (x, y) = (10.0 + r * a.cos_p(), 110.0 - r * a.sin_p());
             skel[y as usize * w + x as usize] = true;
         }
         let segs = lines::segments(w, h, &mut skel, 22.5, true);
@@ -159,7 +160,7 @@ fn raster_piers_allow_two_pixels() {
 fn faces_stopped_short_of_a_jamb_are_closed_onto_it() {
     let jamb = lines::PxSeg { a: (10.0, 50.0), b: (60.0, 50.0) };
     // 20 degrees off the jamb, its end 1 px below it
-    let (c, s) = (20f64.to_radians().cos(), 20f64.to_radians().sin());
+    let (c, s) = (20f64.to_radians().cos_p(), 20f64.to_radians().sin_p());
     let shallow = lines::PxSeg { a: (35.0 - 20.0 * c, 49.0 - 20.0 * s), b: (35.0, 49.0) };
     let mut segs = vec![
         lines::PxSeg { a: (55.0, 10.0), b: (55.0, 47.6) },

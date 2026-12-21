@@ -3,6 +3,7 @@
 //! How a built family looks: facets that follow the size of a round body, and a triangle budget
 //! per level of detail.
 
+use crate::pm::Pm;
 use super::{Category, Lod};
 
 /// Segments per turn for a round body of `radius` m, from the level's `base` count.
@@ -138,7 +139,7 @@ pub fn facet_angles(pos: &[crate::math::V3], tris: &[[u32; 3]]) -> (f64, f64) {
                 }
                 Some(&j) => {
                     let c = normal(t).dot(normal(&tris[j])).clamp(-1.0, 1.0);
-                    let deg = c.acos().to_degrees();
+                    let deg = c.acos_p().to_degrees();
                     if deg < 60.0 {
                         sum += deg;
                         worst = worst.max(deg);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::pm::Pm;
 use std::collections::HashSet;
 use std::f64::consts::{PI, TAU};
 
@@ -198,7 +199,7 @@ fn node_frames_and_member_roll() {
         let w = gh.bar_up(k);
         let ang = |n: V3| {
             let t = (n - e * n.dot(e)).normalized();
-            w.cross(t).dot(e).atan2(w.dot(t))
+            w.cross(t).dot(e).atan2_p(w.dot(t))
         };
         assert!((ang(na) + ang(nb)).abs() < 1e-9, "bar {k}");
         if gh.bar_twist(k) > 1e-3 {
@@ -249,7 +250,7 @@ fn lath_curves_follow_the_lines() {
     let v0 = g.lath_via(b0, &nb);
     let v1 = g.lath_via(b1, &nb);
     let pm = g.nodes[mid as usize].p;
-    let ang = |a: V3, b: V3| a.cross(b).len().atan2(a.dot(b));
+    let ang = |a: V3, b: V3| a.cross(b).len().atan2_p(a.dot(b));
     let lath = ang(pm - v0[2], v1[0] - pm);
     // the polyline kink at the node; a C1 curve turns about a quarter of it between the
     // quarter points on either side

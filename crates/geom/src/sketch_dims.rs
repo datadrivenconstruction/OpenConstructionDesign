@@ -7,6 +7,7 @@
 //! untouched until the user makes one dimension driven or deletes one member.
 //! Construction segments take constraints like any segment but never enter the profile loop.
 
+use crate::pm::Pm;
 use crate::component::expr::{self, Q, LENGTH};
 use crate::sketch_solve::{self as ss, Geo, Options, Verdict, P};
 
@@ -197,7 +198,7 @@ impl ProfileSketch {
             return f64::NAN;
         };
         match kind {
-            DimKind::Aligned => (q[0] - p[0]).hypot(q[1] - p[1]),
+            DimKind::Aligned => (q[0] - p[0]).hypot_p(q[1] - p[1]),
             DimKind::Horizontal => (q[0] - p[0]).abs(),
             DimKind::Vertical => (q[1] - p[1]).abs(),
         }

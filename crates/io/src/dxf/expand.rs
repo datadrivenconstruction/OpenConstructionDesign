@@ -3,6 +3,7 @@
 //! INSERT expansion: nested blocks, scale/rotation/mirror, MINSERT arrays, ATTRIB/ATTDEF text,
 //! extrusion (OCS) and BYBLOCK / layer 0 inheritance. The result is a flat list in world coordinates.
 
+use ddc_geom::pm::Pm;
 use std::collections::HashMap;
 use std::f64::consts::PI;
 
@@ -152,10 +153,10 @@ impl Aff {
         self.a * self.d - self.b * self.c
     }
     fn kx(&self) -> f64 {
-        self.a.hypot(self.b)
+        self.a.hypot_p(self.b)
     }
     fn ky(&self) -> f64 {
-        self.c.hypot(self.d)
+        self.c.hypot_p(self.d)
     }
     /// Similarity (equal axis scales, orthogonal axes): circles stay circles.
     fn uniform(&self) -> bool {
@@ -165,9 +166,9 @@ impl Aff {
     }
     /// Angle (degrees) of the image of a direction given in degrees.
     fn angle(&self, deg: f64) -> f64 {
-        let (s, c) = deg.to_radians().sin_cos();
+        let (s, c) = deg.to_radians().sin_cos_p();
         let (x, y) = (self.a * c + self.c * s, self.b * c + self.d * s);
-        y.atan2(x).to_degrees()
+        y.atan2_p(x).to_degrees()
     }
 }
 
@@ -236,7 +237,7 @@ pub(super) fn flip_of(c: &Common) -> Option<bool> {
     if len <= 1e-9 {
         return Some(false);
     }
-    if n[0].hypot(n[1]) / len > 1e-6 {
+    if n[0].hypot_p(n[1]) / len > 1e-6 {
         return None;
     }
     Some(n[2] < 0.0)
@@ -550,7 +551,7 @@ impl St<'_> {
                     let Some((clo, chi)) = self.extent(&ck, cb) else {
                         continue;
                     };
-                    let (sr, cr) = i.rotation.to_radians().sin_cos();
+                    let (sr, cr) = i.rotation.to_radians().sin_cos_p();
                     let mir = if flip { -1.0 } else { 1.0 };
                     for (dx, dy) in [
                         (clo.0, clo.1),
@@ -662,7 +663,7 @@ fn insert(st: &mut St, ins: &Insert, parent: &Aff, ctx: Option<&Ctx>) {
         extra_f(&ins.common.extra, 44, 0.0),
         extra_f(&ins.common.extra, 45, 0.0),
     );
-    let (sr, cr) = ins.rotation.to_radians().sin_cos();
+    let (sr, cr) = ins.rotation.to_radians().sin_cos_p();
     let inner = Ctx::of(&common);
     let flip_m = if flip == Some(true) {
         Aff::FLIP
@@ -932,24 +933,24 @@ fn arc_points(c: (f64, f64), r: f64, a0: f64, a1: f64) -> Vec<(f64, f64)> {
     (0..=n)
         .map(|i| {
             let t = a0 + (a1 - a0) * i as f64 / n as f64;
-            (c.0 + r * t.cos(), c.1 + r * t.sin())
+            (c.0 + r * t.cos_p(), c.1 + r * t.sin_p())
         })
         .collect()
 }
 
 /// Interior points of the arc between two bulged vertices (local coordinates).
 fn bulge_points(v: &LwVertex, w: &LwVertex) -> Vec<(f64, f64)> {
-    let th = 4.0 * v.bulge.atan();
+    let th = 4.0 * v.bulge.atan_p();
     let (dx, dy) = (w.x - v.x, w.y - v.y);
-    let ch = dx.hypot(dy);
+    let ch = dx.hypot_p(dy);
     if ch <= 0.0 || th.abs() < 1e-12 {
         return vec![];
     }
-    let r = ch / (2.0 * (th / 2.0).sin().abs());
-    let h = r * (th / 2.0).cos() * th.signum();
+    let r = ch / (2.0 * (th / 2.0).sin_p().abs());
+    let h = r * (th / 2.0).cos_p() * th.signum();
     let (nx, ny) = (-dy / ch, dx / ch);
     let c = ((v.x + w.x) / 2.0 + nx * h, (v.y + w.y) / 2.0 + ny * h);
-    let a0 = (v.y - c.1).atan2(v.x - c.0);
+    let a0 = (v.y - c.1).atan2_p(v.x - c.0);
     let pts = arc_points(c, r, a0, a0 + th);
     pts[1..pts.len() - 1].to_vec()
 }
@@ -1103,7 +1104,7 @@ fn xf_entity(st: &mut St, e: &Entity, m: &Aff, ctx: &Ctx) {
                     r.at = m.p(r.at.0, r.at.1);
                     r.dir = (tip.0 - r.at.0, tip.1 - r.at.1);
                     r.common = resolve(&r.common, ctx);
-                    if r.dir.0.hypot(r.dir.1) > 1e-12 {
+                    if r.dir.0.hypot_p(r.dir.1) > 1e-12 {
                         st.rays.push(r);
                     }
                 }

@@ -7,6 +7,7 @@
 //! [`relayout`] runs after every model edit (`ops::op`): if a wall is lengthened, the members
 //! are redistributed; a slot outside the wall or on a foreign opening yields `Error::Conflict` and the edit is rolled back.
 
+use ddc_geom::pm::Pm;
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::ops::Inv;
@@ -192,7 +193,7 @@ fn comp_width(db: &Connection, id: i64, wall: i64) -> Result<f64, Error> {
     Ok(match (bb, ax) {
         (Some((x0, y0, x1, y1)), Some((ax, ay, bx, by))) => {
             let (dx, dy) = (bx - ax, by - ay);
-            let l = dx.hypot(dy).max(1e-12);
+            let l = dx.hypot_p(dy).max(1e-12);
             ((x1 - x0) * dx / l).abs() + ((y1 - y0) * dy / l).abs()
         }
         _ => 0.0,

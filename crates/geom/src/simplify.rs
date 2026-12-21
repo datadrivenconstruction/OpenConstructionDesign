@@ -6,6 +6,7 @@
 //! open borders are kept by perpendicular border planes; a collapse is refused when it would
 //! make the surface non-manifold (link condition), pinch two borders or flip a face.
 
+use crate::pm::Pm;
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap};
 
@@ -531,7 +532,7 @@ mod tests {
             for i in 0..nu {
                 let ph = 2.0 * std::f64::consts::PI * i as f64 / nu as f64;
                 m.positions
-                    .push(v3(th.sin() * ph.cos(), th.sin() * ph.sin(), th.cos()));
+                    .push(v3(th.sin_p() * ph.cos_p(), th.sin_p() * ph.sin_p(), th.cos_p()));
             }
         }
         m.positions.push(v3(0.0, 0.0, -1.0));

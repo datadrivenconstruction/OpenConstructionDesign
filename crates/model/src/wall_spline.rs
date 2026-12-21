@@ -8,6 +8,7 @@
 //! the layers run on without a seam. Quantities of the whole wall are taken exactly from the
 //! spline (layer areas by Gauss), the chain's join and opening effects kept.
 
+use ddc_geom::pm::Pm;
 use ddc_geom::nurbs::Curve;
 use ddc_geom::wall_spline::{ArcPiece, SplineAxis, SplineError};
 use ddc_geom::{v2, v3, V2};
@@ -664,8 +665,8 @@ fn chain_layer_area(&(a, b, bulge): &ArcPiece, lo: f64, hi: f64) -> f64 {
     if bulge == 0.0 {
         return l * (hi - lo);
     }
-    let th = 4.0 * bulge.atan();
-    let r = l / (2.0 * (th / 2.0).sin().abs());
+    let th = 4.0 * bulge.atan_p();
+    let r = l / (2.0 * (th / 2.0).sin_p().abs());
     let sg = th.signum();
     0.5 * th.abs() * ((r - sg * lo).powi(2) - (r - sg * hi).powi(2)).abs()
 }

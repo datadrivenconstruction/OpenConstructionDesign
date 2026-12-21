@@ -3,6 +3,7 @@
 //! Markups: shapes are checked, kept on their issue, undone in one step, filtered, carried
 //! through the exchange document and read as change requests.
 
+use ddc_geom::pm::Pm;
 use super::*;
 use crate::{TopicEdit, TopicElem};
 
@@ -32,7 +33,7 @@ fn a_cloud_is_half_circles_bulging_outward_on_every_edge() {
         // every point of the first arc lies on its circle, centred on the first chord
         let c = [ring[0][0] + (ring[1][0] - ring[0][0]) / 8.0, ring[0][1] + (ring[1][1] - ring[0][1]) / 8.0];
         for p in &pts[..ARC_STEPS] {
-            assert!(((p[0] - c[0]).hypot(p[1] - c[1]) - 5.0).abs() < 1e-9);
+            assert!(((p[0] - c[0]).hypot_p(p[1] - c[1]) - 5.0).abs() < 1e-9);
         }
     }
 }
@@ -54,7 +55,7 @@ fn an_arrow_head_points_at_the_second_point() {
     assert_eq!(s[1].pts[1], [100.0, 0.0]);
     for p in [s[1].pts[0], s[1].pts[2]] {
         assert!(p[0] < 100.0, "sides go back along the shaft");
-        assert!(((p[0] - 100.0).hypot(p[1]) - m.size).abs() < 1e-9);
+        assert!(((p[0] - 100.0).hypot_p(p[1]) - m.size).abs() < 1e-9);
     }
     assert!((s[1].pts[0][1] + s[1].pts[2][1]).abs() < 1e-9, "symmetric about the shaft");
 }

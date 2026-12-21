@@ -3,6 +3,7 @@
 //! Cloud analysis in project coordinates (f64): plane and line fits, plan slices with snaps,
 //! floor heights, and distances from points to a model's triangles (deviation).
 
+use ddc_geom::pm::Pm;
 use std::collections::HashMap;
 
 /// A best-fit plane: unit normal `n` through the centroid `c`; `rms` is the mean square
@@ -29,11 +30,11 @@ impl Plane {
     }
     /// Normal within `deg` of vertical: a floor or a ceiling.
     pub fn is_horizontal(&self, deg: f64) -> bool {
-        self.n[2].abs() >= deg.to_radians().cos()
+        self.n[2].abs() >= deg.to_radians().cos_p()
     }
     /// Normal within `deg` of horizontal: a wall face.
     pub fn is_vertical(&self, deg: f64) -> bool {
-        self.n[2].abs() <= deg.to_radians().sin()
+        self.n[2].abs() <= deg.to_radians().sin_p()
     }
 }
 
@@ -170,10 +171,10 @@ pub fn fit_line(pts: &[[f64; 2]]) -> Option<Line2> {
     }
     let disc = (((sxx - syy) / 2.0).powi(2) + sxy * sxy).sqrt();
     let small = (tr / 2.0 - disc).max(0.0);
-    let ang = 0.5 * (2.0 * sxy).atan2(sxx - syy);
+    let ang = 0.5 * (2.0 * sxy).atan2_p(sxx - syy);
     Some(Line2 {
         p: [mx, my],
-        d: [ang.cos(), ang.sin()],
+        d: [ang.cos_p(), ang.sin_p()],
         rms: small.sqrt(),
     })
 }
@@ -255,7 +256,7 @@ impl Slice {
             for y in cy - n..=cy + n {
                 for &i in self.map.get(&(x, y)).into_iter().flatten() {
                     let p = self.pts[i as usize];
-                    if (p[0] - q[0]).hypot(p[1] - q[1]) <= r {
+                    if (p[0] - q[0]).hypot_p(p[1] - q[1]) <= r {
                         out.push(p);
                     }
                 }
@@ -270,14 +271,14 @@ impl Slice {
         let near = self.near(q, r);
         let best = near.iter().copied().min_by(|a, b| {
             (a[0] - q[0])
-                .hypot(a[1] - q[1])
-                .total_cmp(&(b[0] - q[0]).hypot(b[1] - q[1]))
+                .hypot_p(a[1] - q[1])
+                .total_cmp(&(b[0] - q[0]).hypot_p(b[1] - q[1]))
         })?;
         if near.len() >= 5 {
             if let Some(l) = fit_line(&near) {
                 if l.rms <= flat {
                     let at = l.foot(q);
-                    if (at[0] - q[0]).hypot(at[1] - q[1]) <= r {
+                    if (at[0] - q[0]).hypot_p(at[1] - q[1]) <= r {
                         return Some(SliceSnap::Face { at, dir: l.d });
                     }
                 }

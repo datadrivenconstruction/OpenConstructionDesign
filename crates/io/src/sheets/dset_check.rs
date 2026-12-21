@@ -5,6 +5,7 @@
 //! text on top of another tag or any other text of a view, and no two texts of one view on
 //! each other at all (dimension figures, axes, levels, room words, titles).
 
+use ddc_geom::pm::Pm;
 use ddc_model::Model;
 
 use super::dset::{mark_box, text_corners, Region};
@@ -60,7 +61,7 @@ fn quads_hit(a: &[[f64; 2]; 4], b: &[[f64; 2]; 4], eps: f64) -> bool {
         for i in 0..4 {
             let (p, r) = (q[i], q[(i + 1) % 4]);
             let n = [-(r[1] - p[1]), r[0] - p[0]];
-            let l = n[0].hypot(n[1]).max(1e-12);
+            let l = n[0].hypot_p(n[1]).max(1e-12);
             let pr = |s: &[[f64; 2]; 4]| {
                 s.iter()
                     .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| {

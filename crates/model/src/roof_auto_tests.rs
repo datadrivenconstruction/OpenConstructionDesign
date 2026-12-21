@@ -3,6 +3,7 @@
 //! Rule-based wall tops under any roof: touch the roof underside, do not pierce it, and follow
 //! roof edits and undo.
 
+use ddc_geom::pm::Pm;
 use ddc_geom::roof::Roof;
 use ddc_geom::v2;
 
@@ -231,7 +232,7 @@ fn barrel_arc_edit_retrims_and_undo_restores() {
 #[test]
 fn roof_join_retrims_the_wall_under_the_wing_and_undo_restores() {
     let mut f = fix();
-    let deg = 0.5f64.atan().to_degrees();
+    let deg = 0.5f64.atan_p().to_degrees();
     let main = f.roof(RoofKind::Footprint { ring: rect(20.0, 10.0), slopes: vec![Some(deg), None, Some(deg), None], mansard: None }, 0.0);
     let wing = f
         .m
@@ -470,7 +471,7 @@ fn wall_core_stops_at_the_roof_structure_and_the_finish_follows() {
     // finish touches the underside of the whole roof, the core the underside of the structure
     assert!((at(&finish, 5.0) - g.underside_at(p, 0.22).unwrap()).abs() < 0.03);
     assert!((at(&core, 5.0) - g.underside_at(p, 0.20).unwrap()).abs() < 0.03);
-    let lift = 0.02 / 30f64.to_radians().cos();
+    let lift = 0.02 / 30f64.to_radians().cos_p();
     assert!((at(&core, 5.0) - at(&finish, 5.0) - lift).abs() < 1e-6, "core sits {lift} above the finish");
     // quantities: each layer integrates its own top
     let avg = |pos: i64| -> f64 {
@@ -705,12 +706,12 @@ fn wall_over_the_void_of_an_l_shaped_roof_stays_flat_there() {
 #[test]
 fn wall_along_a_ridge_of_unequal_slopes_takes_the_lower_offset_plane() {
     let mut f = fix();
-    let (t0, t1) = (20f64.to_radians().tan(), 40f64.to_radians().tan());
+    let (t0, t1) = (20f64.to_radians().tan_p(), 40f64.to_radians().tan_p());
     let y = 6.0 * t1 / (t0 + t1);
     let w = f.wall((0.0, y), (10.0, y), 3.0);
     let r = f.roof(footprint(vec![Some(20.0), None, Some(40.0), None]), 0.0);
     let top = f.m.wall_top_profile(w).unwrap().expect("ridge wall is trimmed");
-    let want = 3.0 + y * t0 - T / 40f64.to_radians().cos();
+    let want = 3.0 + y * t0 - T / 40f64.to_radians().cos_p();
     assert!((at(&top, 5.0) - want).abs() < 0.02, "ridge underside {} vs {want}", at(&top, 5.0));
     let _ = r;
 }
@@ -909,11 +910,11 @@ mod outputs {
     }
 
     fn ridge() -> f64 {
-        3.0 + 3.0 * 30f64.to_radians().tan() - T / 30f64.to_radians().cos()
+        3.0 + 3.0 * 30f64.to_radians().tan_p() - T / 30f64.to_radians().cos_p()
     }
 
     fn eave() -> f64 {
-        3.0 - T / 30f64.to_radians().cos()
+        3.0 - T / 30f64.to_radians().cos_p()
     }
 
     #[test]
@@ -940,7 +941,7 @@ mod outputs {
         assert!(cut_y(walls[2]).is_none() && beyond(walls[2]), "north eave wall is beyond");
         // the gable end is cut only where it is higher than the plane
         let (lo, hi) = cut_y(walls[1]).expect("gable end is cut in the middle");
-        let y0 = (3.5 - eave()) / 30f64.to_radians().tan();
+        let y0 = (3.5 - eave()) / 30f64.to_radians().tan_p();
         assert!((lo - y0).abs() < 0.03, "cut starts near y={y0}, got {lo}");
         assert!((hi - (6.0 - y0)).abs() < 0.03, "cut ends near y={}, got {hi}", 6.0 - y0);
         assert!(beyond(walls[1]), "its low ends are beyond");
@@ -1120,7 +1121,7 @@ mod arcs {
     }
 
     fn eave() -> f64 {
-        3.0 - T / 30f64.to_radians().cos()
+        3.0 - T / 30f64.to_radians().cos_p()
     }
 
     #[test]
@@ -1133,7 +1134,7 @@ mod arcs {
         for k in 1..20 {
             let u = ax.length() * k as f64 / 20.0;
             let p = ax.point_at(u);
-            let want = eave() + p.y * 30f64.to_radians().tan();
+            let want = eave() + p.y * 30f64.to_radians().tan_p();
             assert!((at(&top, u) - want).abs() < 0.01, "u={u}: {} vs {want}", at(&top, u));
         }
         assert!(top.last().unwrap().0 > ax.length() - 1e-6, "profile spans the arc length, not the chord");
@@ -1150,7 +1151,7 @@ mod arcs {
         assert!(arc.last().unwrap().0 > 6.0 + 0.05, "the length is the arc's");
         let ax = axis();
         let u = ax.length() / 2.0;
-        assert!((at(&arc, u) - (eave() + ax.point_at(u).y * 30f64.to_radians().tan())).abs() < 0.01);
+        assert!((at(&arc, u) - (eave() + ax.point_at(u).y * 30f64.to_radians().tan_p())).abs() < 0.01);
         f.m.undo().unwrap();
         assert_eq!(f.m.wall_top_profile(w).unwrap().unwrap(), straight);
     }

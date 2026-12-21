@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! What a drawing holds must arrive, or be named in the report.
+use ddc_geom::pm::Pm;
 use super::*;
 use crate::drawing_model::Underlay;
 
@@ -126,7 +127,7 @@ fn mirrored_objects_land_where_they_are_drawn() {
     let (m, _) = import(&d);
     near(num(&m, "SELECT cx FROM d_arc"), -3.0);
     let a0 = num(&m, "SELECT a0 FROM d_arc");
-    near(a0.sin(), 1.0);
+    near(a0.sin_p(), 1.0);
     near(num(&m, "SELECT min(x) FROM d_vertex"), -8.0);
     near(num(&m, "SELECT bulge FROM d_vertex WHERE idx=0"), -0.5);
     near(num(&m, "SELECT x FROM d_insert"), -5.0);
