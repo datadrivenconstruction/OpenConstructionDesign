@@ -340,6 +340,11 @@ pub fn check(text: &str) -> Result<Found, String> {
                 if child(n, "Volume").and_then(|a| parse_invariant(&a)).is_none() {
                     return Err("a Space has no Volume".into());
                 }
+                if let Some(planar) = n.children().find(|c| c.is_element() && c.tag_name().name() == "PlanarGeometry") {
+                    if loop_of(planar)? < 3 {
+                        return Err("a Space has fewer than three points".into());
+                    }
+                }
                 f.space_area += area;
             }
             "Surface" => {
