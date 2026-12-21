@@ -2,12 +2,11 @@
 size 1500x950
 site-demo
 quiet
-key escape
 run view.3d
 wait 4
-site-cam far
+key f
 frames 25
 shot terrain_3d.png
-site-cam near
+zoom 2.5
 frames 25
 shot near_neighbours.png
