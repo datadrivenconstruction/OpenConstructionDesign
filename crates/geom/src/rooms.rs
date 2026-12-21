@@ -7,8 +7,7 @@
 //! interior point lies in no footprint (exact `point_in_ring`) is a room.
 
 use std::cmp::Ordering;
-use std::collections::HashMap;
-use std::hash::{BuildHasherDefault, Hasher};
+use std::collections::{BTreeSet, HashMap};
 
 use crate::grid::{bbox_of, BoxGrid};
 use crate::math::{v2, Tol, V2};
@@ -50,7 +49,6 @@ pub struct Arrangement {
 thread_local! {
     /// Nodes, edges, walls and faces looked at on this thread.
     static LOOKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    /// Edge pairs given to the exact predicates on this thread.
     static TESTED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
@@ -60,45 +58,13 @@ fn looked(_n: usize) {
     LOOKED.with(|c| c.set(c.get() + _n));
 }
 
-/// Hash of a cell key: two integers of our own making need no keyed hash.
-#[derive(Default)]
-struct CellHasher(u64);
-
-impl Hasher for CellHasher {
-    fn write(&mut self, bytes: &[u8]) {
-        for &b in bytes {
-            self.write_i64(i64::from(b));
-        }
-    }
-    fn write_i64(&mut self, v: i64) {
-        let h = (self.0 ^ v as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
-        self.0 = h ^ (h >> 32);
-    }
-    fn finish(&self) -> u64 {
-        self.0
-    }
-}
-
-/// End of a chain of nodes in one cell.
-const NONE: u32 = u32::MAX;
-
 struct Snap {
     pts: Vec<V2>,
-    /// The last node of every cell; `prev` leads to the others.
-    last: HashMap<(i64, i64), u32, BuildHasherDefault<CellHasher>>,
-    prev: Vec<u32>,
+    grid: HashMap<(i64, i64), Vec<u32>>,
     tol: f64,
 }
 
 impl Snap {
-    fn new(tol: f64) -> Self {
-        Snap { pts: vec![], last: HashMap::default(), prev: vec![], tol }
-    }
-    /// Nodes of a cell, the newest first.
-    fn cell(&self, key: (i64, i64)) -> impl Iterator<Item = u32> + '_ {
-        let some = |i: u32| (i != NONE).then_some(i);
-        std::iter::successors(self.last.get(&key).copied(), move |&i| some(self.prev[i as usize]))
-    }
     fn key(&self, p: V2) -> (i64, i64) {
         (
             (p.x / self.tol).floor() as i64,
@@ -107,17 +73,12 @@ impl Snap {
     }
     fn id(&mut self, p: V2) -> u32 {
         let (kx, ky) = self.key(p);
-        // nodes never coincide: one at the very point is the nearest
-        if let Some(i) = self.cell((kx, ky)).find(|&i| self.pts[i as usize] == p) {
-            looked(1);
-            return i;
-        }
         let mut best: Option<(f64, u32)> = None;
         for dx in -1..=1 {
             for dy in -1..=1 {
                 // a far-off point saturates its key at the i64 range
                 let cell = (kx.saturating_add(dx), ky.saturating_add(dy));
-                for i in self.cell(cell) {
+                for &i in self.grid.get(&cell).into_iter().flatten() {
                     looked(1);
                     let d = (self.pts[i as usize] - p).len();
                     if d <= self.tol && best.is_none_or(|b| (d, i) < b) {
@@ -131,7 +92,7 @@ impl Snap {
         }
         let i = self.pts.len() as u32;
         self.pts.push(p);
-        self.prev.push(self.last.insert((kx, ky), i).unwrap_or(NONE));
+        self.grid.entry((kx, ky)).or_default().push(i);
         i
     }
 }
@@ -223,14 +184,6 @@ fn clearance(p: V2, rings: &[&[V2]]) -> f64 {
     best
 }
 
-/// Can edges of these bounds cross at an inner point of both? Not when the bounds are apart, nor
-/// when both edges lie on one line parallel to an axis.
-fn may_cross(p: &[f64; 4], q: &[f64; 4]) -> bool {
-    let apart = |k: usize| p[k] > q[k + 2] || q[k] > p[k + 2];
-    let one_line = |k: usize| p[k] == p[k + 2] && q[k] == q[k + 2] && p[k] == q[k];
-    !(apart(0) || apart(1) || one_line(0) || one_line(1))
-}
-
 /// Plan subdivision by footprint contours (`walls` are rings of any orientation). Deterministic.
 pub fn arrange(walls: &[Vec<V2>], tol: Tol) -> Arrangement {
     arrange_with_lines(walls, &[], tol)
@@ -244,7 +197,11 @@ pub fn arrange_with_lines(walls: &[Vec<V2>], lines: &[(V2, V2)], tol: Tol) -> Ar
         .iter()
         .filter(|w| w.len() >= 3 && w.iter().all(|p| p.x.is_finite() && p.y.is_finite()))
         .collect();
-    let mut sn = Snap::new(t);
+    let mut sn = Snap {
+        pts: vec![],
+        grid: HashMap::new(),
+        tol: t,
+    };
     let mut raw: Vec<(u32, u32)> = vec![];
     for w in &walls {
         let ids: Vec<u32> = w.iter().map(|&p| sn.id(p)).collect();
@@ -269,13 +226,6 @@ pub fn arrange_with_lines(walls: &[Vec<V2>], lines: &[(V2, V2)], tol: Tol) -> Ar
         .map(|&(a, b)| bbox_of(&[sn.pts[a as usize], sn.pts[b as usize]], t))
         .collect();
     let grid = BoxGrid::new(&boxes);
-    let tight: Vec<_> = raw
-        .iter()
-        .map(|&(a, b)| {
-            let (p, q) = (sn.pts[a as usize], sn.pts[b as usize]);
-            [p.x.min(q.x), p.y.min(q.y), p.x.max(q.x), p.y.max(q.y)]
-        })
-        .collect();
     let mut cand = vec![];
     let mut cross_pts = vec![];
     for (i, &(a, b)) in raw.iter().enumerate() {
@@ -284,18 +234,10 @@ pub fn arrange_with_lines(walls: &[Vec<V2>], lines: &[(V2, V2)], tol: Tol) -> Ar
         looked(cand.len());
         for &j in cand.iter().filter(|&&j| j > i) {
             let (c, d) = raw[j];
-            // Neighbours, edges apart and edges on one axis-parallel line do not cross. Most pairs
-            // are such, and on a line the exact predicate takes its slow path.
-            if a == c || a == d || b == c || b == d || !may_cross(&tight[i], &tight[j]) {
-                continue;
-            }
             #[cfg(test)]
             TESTED.with(|n| n.set(n.get() + 1));
             let (pc, pd) = (sn.pts[c as usize], sn.pts[d as usize]);
             let (o1, o2) = (orient2d(pa, pb, pc), orient2d(pa, pb, pd));
-            if o1 * o2 >= 0.0 {
-                continue;
-            }
             let (o3, o4) = (orient2d(pc, pd, pa), orient2d(pc, pd, pb));
             if o1 * o2 < 0.0 && o3 * o4 < 0.0 {
                 let s = o3 / (o3 - o4);
@@ -307,8 +249,7 @@ pub fn arrange_with_lines(walls: &[Vec<V2>], lines: &[(V2, V2)], tol: Tol) -> Ar
         sn.id(p);
     }
     // Split edges at every node lying on them within tolerance.
-    let mut edges: Vec<(u32, u32)> = Vec::with_capacity(raw.len());
-    let mut on: Vec<(f64, u32)> = vec![];
+    let mut split: BTreeSet<(u32, u32)> = BTreeSet::new();
     let pt_box: Vec<_> = sn.pts.iter().map(|&p| bbox_of(&[p], t)).collect();
     let pgrid = BoxGrid::new(&pt_box);
     for (i, &(a, b)) in raw.iter().enumerate() {
@@ -316,8 +257,7 @@ pub fn arrange_with_lines(walls: &[Vec<V2>], lines: &[(V2, V2)], tol: Tol) -> Ar
         let (pa, pb) = (sn.pts[a as usize], sn.pts[b as usize]);
         let d = pb - pa;
         let l2 = d.dot(d);
-        on.clear();
-        on.extend([(0.0, a), (1.0, b)]);
+        let mut on: Vec<(f64, u32)> = vec![(0.0, a), (1.0, b)];
         looked(cand.len());
         for &k in &cand {
             let k = k as u32;
@@ -330,16 +270,15 @@ pub fn arrange_with_lines(walls: &[Vec<V2>], lines: &[(V2, V2)], tol: Tol) -> Ar
                 on.push((s, k));
             }
         }
-        on.sort_unstable_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
+        on.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
         for w in on.windows(2) {
             let (u, v) = (w[0].1, w[1].1);
             if u != v {
-                edges.push((u.min(v), u.max(v)));
+                split.insert((u.min(v), u.max(v)));
             }
         }
     }
-    edges.sort_unstable();
-    edges.dedup();
+    let mut edges: Vec<(u32, u32)> = split.into_iter().collect();
     if !lines.is_empty() {
         prune_spurs(&mut edges);
     }
@@ -497,7 +436,7 @@ mod tests {
 
     #[test]
     fn a_far_off_point_snaps_without_overflow() {
-        let mut s = Snap::new(0.001);
+        let mut s = Snap { pts: vec![], grid: HashMap::new(), tol: 0.001 };
         let far = v2(1e300, -1e300);
         assert_eq!(s.id(far), 0);
         assert_eq!(s.id(far), 0);
