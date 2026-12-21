@@ -373,3 +373,28 @@ fn random_programs_build_round_a_fixed_core_or_say_why() {
     assert_eq!(built + refused.len(), 20, "twenty programs drawn");
     assert!(built >= 10, "{built} built, refused: {refused:?}");
 }
+
+/// The mix's brief stays a brief: a later change of it (a higher floor) reaches
+/// the storey taken from the other layout too, and a storey named twice is refused.
+#[test]
+fn a_mixed_brief_can_still_be_edited() {
+    let base = json!({"typology": "office", "floors": 3, "footprint": {"width": 60.0, "depth": 15.0}});
+    let mut other = base.clone();
+    other["storey_rooms"] = json!({"1": [{"kind": "meeting", "area": 40, "count": 3}, {"kind": "office", "area": 16, "count": 6}]});
+    let plain = Strategy { id: "as_briefed".into(), rules: vec![] };
+    let a = build_strategy(&base, &plain).unwrap();
+    let b = build_on_core(&other, &plain, &a).unwrap();
+    let mut brief = mix_brief(&a, &b, 1).unwrap();
+    let mixed = build_project(&parse_spec(&brief).unwrap()).unwrap();
+    assert_eq!(mixed.storeys[1], b.project.storeys[1]);
+    brief["floor_height"] = json!(3.9);
+    let s = parse_spec(&brief).unwrap();
+    let p = build_project(&s).unwrap();
+    assert!(p.storeys.iter().all(|x| (x.height - 3.9).abs() < 1e-9), "every storey is higher");
+    let meeting = |p: &GProject, k: usize| p.storeys[k].rooms.iter().filter(|r| r.kind == RoomKind::Meeting && r.asked == Some(40.0)).count();
+    assert_eq!(meeting(&p, 1), 3, "the storey keeps its own program");
+    assert!(check_project(&s, &p).passed());
+    let twice = brief["storeys_from"][0].clone();
+    brief["storeys_from"].as_array_mut().unwrap().push(twice);
+    assert!(parse_spec(&brief).unwrap_err().to_string().contains("storeys_from[1]"));
+}
