@@ -52,6 +52,17 @@ fn looked(_n: usize) {
     LOOKED.with(|c| c.set(c.get() + _n));
 }
 
+struct Lapper(Box<dyn FnMut(&'static str)>);
+fn lapper(n: usize) -> Lapper {
+    let mut t = web_time::Instant::now();
+    Lapper(Box::new(move |l| {
+        if n > 1000 {
+            eprintln!("ARR {l:<14} {:>8.1} ms", t.elapsed().as_secs_f64() * 1e3);
+        }
+        t = web_time::Instant::now();
+    }))
+}
+
 struct Snap {
     pts: Vec<V2>,
     grid: HashMap<(i64, i64), Vec<u32>>,
@@ -187,6 +198,7 @@ pub fn arrange(walls: &[Vec<V2>], tol: Tol) -> Arrangement {
 /// wall. Separator ends that do not reach a boundary (dangling edges) are dropped.
 pub fn arrange_with_lines(walls: &[Vec<V2>], lines: &[(V2, V2)], tol: Tol) -> Arrangement {
     let t = tol.length;
+    let mut lap = lapper(walls.len());
     let walls: Vec<&Vec<V2>> = walls
         .iter()
         .filter(|w| w.len() >= 3 && w.iter().all(|p| p.x.is_finite() && p.y.is_finite()))
@@ -214,12 +226,14 @@ pub fn arrange_with_lines(walls: &[Vec<V2>], lines: &[(V2, V2)], tol: Tol) -> Ar
             }
         }
     }
+    (lap.0)("snap");
     // Edge self-intersections (footprints should not overlap, but input is sometimes imperfect).
     let boxes: Vec<_> = raw
         .iter()
         .map(|&(a, b)| bbox_of(&[sn.pts[a as usize], sn.pts[b as usize]], t))
         .collect();
     let grid = BoxGrid::new(&boxes);
+    (lap.0)("edge grid");
     let mut cand = vec![];
     let mut cross_pts = vec![];
     for (i, &(a, b)) in raw.iter().enumerate() {
@@ -237,9 +251,11 @@ pub fn arrange_with_lines(walls: &[Vec<V2>], lines: &[(V2, V2)], tol: Tol) -> Ar
             }
         }
     }
+    (lap.0)("crossings");
     for p in cross_pts {
         sn.id(p);
     }
+    (lap.0)("cross snap");
     // Split edges at every node lying on them within tolerance.
     let mut split: BTreeSet<(u32, u32)> = BTreeSet::new();
     let pt_box: Vec<_> = sn.pts.iter().map(|&p| bbox_of(&[p], t)).collect();
@@ -270,10 +286,13 @@ pub fn arrange_with_lines(walls: &[Vec<V2>], lines: &[(V2, V2)], tol: Tol) -> Ar
             }
         }
     }
+    (lap.0)("split");
     let mut edges: Vec<(u32, u32)> = split.into_iter().collect();
     if !lines.is_empty() {
         prune_spurs(&mut edges);
     }
+    (lap.0)("collect");
+    if walls.len() > 1000 { eprintln!("ARR rings {} raw {} pts {} edges {}", walls.len(), raw.len(), sn.pts.len(), edges.len()); }
     faces(&sn.pts, &edges, &walls, t)
 }
 
@@ -294,6 +313,7 @@ fn prune_spurs(edges: &mut Vec<(u32, u32)>) {
 }
 
 fn faces(pts: &[V2], edges: &[(u32, u32)], walls: &[&Vec<V2>], t: f64) -> Arrangement {
+    let mut lap = lapper(walls.len());
     // Half-edge 2k: a→b, 2k+1: b→a.
     let from = |h: usize| {
         if h % 2 == 0 {
@@ -336,6 +356,7 @@ fn faces(pts: &[V2], edges: &[(u32, u32)], walls: &[&Vec<V2>], t: f64) -> Arrang
         let hs = &out[to(h) as usize];
         hs[(pos[h ^ 1] + hs.len() - 1) % hs.len()]
     };
+    (lap.0)("angle sort");
     let mut uf: Vec<u32> = (0..pts.len() as u32).collect();
     for &(a, b) in edges {
         let (ra, rb) = (find(&mut uf, a), find(&mut uf, b));
@@ -362,6 +383,7 @@ fn faces(pts: &[V2], edges: &[(u32, u32)], walls: &[&Vec<V2>], t: f64) -> Arrang
             neg.push((ring, comp));
         }
     }
+    (lap.0)("trace");
     // A component's boundary is a hole of the smallest bounded face of another component surrounding it.
     let mut holes: Vec<Vec<usize>> = vec![vec![]; pos_faces.len()];
     let mut outlines = vec![];
@@ -383,6 +405,7 @@ fn faces(pts: &[V2], edges: &[(u32, u32)], walls: &[&Vec<V2>], t: f64) -> Arrang
             None => {}
         }
     }
+    (lap.0)("holes+outline");
     let wboxes: Vec<_> = walls.iter().map(|w| bbox_of(w, 0.0)).collect();
     let wgrid = BoxGrid::new(&wboxes);
     let mut cand = vec![];
@@ -416,6 +439,7 @@ fn faces(pts: &[V2], edges: &[(u32, u32)], walls: &[&Vec<V2>], t: f64) -> Arrang
             perimeter,
         });
     }
+    (lap.0)("rooms");
     rooms.sort_by(|a, b| lex(a.outer[0], b.outer[0]));
     outlines.sort_by(|a, b| lex(a[0], b[0]));
     Arrangement { rooms, outlines }

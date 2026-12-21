@@ -393,8 +393,11 @@ fn wall_arrangement(db: &Connection, level: i64) -> Result<Arrangement, Error> {
             r.get(0)
         })
         .map_err(|_| Error::Invalid(format!("no such level {level}")))?;
+    let t0 = web_time::Instant::now();
+    let polys = room_wall_polys(db, level, elev)?;
+    eprintln!("ARR polys {:.1} ms", t0.elapsed().as_secs_f64() * 1e3);
     Ok(arrange_with_lines(
-        &room_wall_polys(db, level, elev)?,
+        &polys,
         &curtain_lines(db, level)?,
         Tol::default(),
     ))

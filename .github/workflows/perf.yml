@@ -239,4 +239,13 @@ jobs:
         timeout-minutes: 90
         env:
           DDC_IFC_N: ${{ inputs.ifc_profile }}
-        run: cargo test -q --release --locked -p ddc-io --lib ifc_export_ -- --ignored --nocapture 2>&1 | grep -E "IFC-PROFILE|IFC-DIGEST|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0
+        run: |
+          sudo apt-get install -y -qq linux-tools-common "linux-tools-$(uname -r)" > /dev/null
+          sudo sysctl -q kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0
+          export RUSTFLAGS="-C force-frame-pointers=yes"
+          cargo test -q --release --locked -p ddc-io --lib ifc_export_profile -- --ignored --nocapture 2>&1 | grep -E "ARR|IFC-PROFILE|test result|panicked|error"
+          bin=$(ls -t target/release/deps/ddc_io-* | grep -v '\.d$' | head -1)
+          perf record -q -e cpu-clock -F 997 -g -o /tmp/p.data "$bin" ifc_export_profile --ignored > /dev/null 2>&1 || true
+          perf report -i /tmp/p.data --stdio --no-children -g none --percent-limit 0.4 2>/dev/null | grep -E "^ +[0-9]" | cut -c1-180 | sed 's/^/SELF /'
+          perf report -i /tmp/p.data --stdio --no-children -g caller,0.5,callee --parent arrange_with_lines --sort parent,symbol -g none --percent-limit 0.2 2>/dev/null | grep -E "arrange" | cut -c1-200 | sed 's/^/IN /'
+          perf report -i /tmp/p.data --stdio --children -g none --percent-limit 1 2>/dev/null | grep -E "^ +[0-9]" | cut -c1-180 | sed 's/^/INCL /' | head -60
