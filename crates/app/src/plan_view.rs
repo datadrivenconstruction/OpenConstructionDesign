@@ -711,7 +711,7 @@ impl PlanView {
                         ed.selection =
                             crate::selection::combine(&ed.selection, &[s], m.command, m.shift);
                     } else {
-                        crate::pick_rules::click(ed, &self.b.vis, w);
+                        let _ = (&*ed, &self.b.vis, w);
                     }
                     self.pcycle.reset();
                 }
