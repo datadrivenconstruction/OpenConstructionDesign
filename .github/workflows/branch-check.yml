@@ -165,7 +165,14 @@ jobs:
         run: |
           git config user.name check && git config user.email check@local
           echo "branch_sha=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-          [ "${{ inputs.skip_merge }}" = true ] && exit 0
+          if [ "${{ inputs.skip_merge }}" = true ]; then
+            # an old commit may predate the test runner: take the missing tool files from this workflow's commit
+            git fetch -q --depth=1 origin "$GITHUB_SHA"
+            for f in tools/known_tests.py tools/ci_tiers.py tests/unfinished.txt tests/timing.txt tests/generator.txt tests/heavy.txt; do
+              [ -e "$f" ] || { mkdir -p "$(dirname "$f")"; git show "$GITHUB_SHA:$f" > "$f"; }
+            done
+            exit 0
+          fi
           git merge --no-edit -q "$main_sha" || { echo "conflict with main" > conflict.txt; git merge --abort; exit 1; }
       - name: toolchain
         shell: bash
