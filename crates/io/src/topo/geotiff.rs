@@ -6,6 +6,7 @@
 //! (or a transformation matrix). Cells hold the elevation at their centre. A grid in
 //! longitude and latitude is moved to the UTM zone of its centre. The points are thinned to
 //! every k-th cell so that the surface stays workable; the cells left out are counted.
+#![allow(dead_code, unused_imports, unused_variables, unused_mut)]
 
 use super::TopoSource;
 
