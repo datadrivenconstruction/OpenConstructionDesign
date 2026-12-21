@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Alike bodies cut alike are cut once, and a change works out only what it touches.
 use super::*;
-use crate::cancel;
+use crate::{cancel, v2};
 
 fn made<R>(f: impl FnOnce() -> R) -> (R, u64) {
     let from = booleans_made();
