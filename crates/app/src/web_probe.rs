@@ -49,7 +49,7 @@ pub fn painted(ctx: &Context) -> Vec<Painted> {
 mod tests {
     use super::*;
 
-    /// A new window is laid out in a first pass and shown from the second: run until it settles.
+    /// A new area is laid out in a first pass and shown from the second: run until it settles.
     fn frame(mut add: impl FnMut(&Context) -> Vec<Painted>) -> Vec<Painted> {
         let ctx = Context::default();
         let raw = egui::RawInput {
@@ -64,12 +64,12 @@ mod tests {
     }
 
     #[test]
-    fn panel_window_and_hidden_texts_are_told_apart() {
+    fn panel_area_and_hidden_texts_are_told_apart() {
         let got = frame(|ctx| {
             egui::CentralPanel::default().show(ctx, |ui| {
                 ui.label("Plan label");
             });
-            egui::Window::new("Props").show(ctx, |ui| {
+            egui::Area::new(egui::Id::new("props")).fixed_pos(egui::pos2(300.0, 40.0)).show(ctx, |ui| {
                 ui.label("Wall length 4.20");
             });
             // a text whose whole box is outside its clip is not on the screen
@@ -82,10 +82,11 @@ mod tests {
         let has = |s: &str| got.iter().any(|p| p.text == s);
         assert!(has("Plan label"), "{got:?}");
         assert!(has("Wall length 4.20"), "{got:?}");
-        assert!(has("Props"), "{got:?}");
         assert!(!has("cut away"), "{got:?}");
-        let at = got.iter().find(|p| p.text == "Wall length 4.20").unwrap().rect;
+        let at = got.iter().find(|p| p.text == "Plan label").unwrap().rect;
         assert!(at.width() > 20.0 && at.height() > 5.0, "{at:?}");
+        let area = got.iter().find(|p| p.text == "Wall length 4.20").unwrap().rect;
+        assert!(area.min.x >= 300.0, "{area:?}");
     }
 
     #[test]
