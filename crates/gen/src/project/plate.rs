@@ -1048,7 +1048,10 @@ fn self_cuts_back(zones: &[Zone], ring: usize, cur: f64, stop: f64) -> Vec<f64> 
 
 /// Loop start of a ring: the first full-depth cut on its longest edge.
 fn loop_start(lp: &Lp) -> Option<f64> {
-    let i = if crate::math::raw(34) {
+    let i = if crate::math::raw(37) {
+        let n = lp.rb.edges.len();
+        n - 1 - longest(lp.rb.edges.iter().rev().map(|e| e.len))?
+    } else if crate::math::raw(34) {
         lp.rb.edges.iter().enumerate().max_by(|a, b| a.1.len.near_cmp(&b.1.len))?.0
     } else if crate::math::raw(32) {
         lp.rb.edges.iter().enumerate().max_by(|a, b| a.1.len.total_cmp(&b.1.len))?.0
@@ -2154,7 +2157,7 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
     }
     // on the ground floor each stair of a separated pair in a central core leaves the building
     // by a protected passage of its own to the facade, not through the corridor
-    if let Some(c) = central.filter(|c| k == 0 && (c.end.is_some() || c.stair2.is_some())) {
+    if let Some(c) = central.filter(|c| k == 0 && !crate::math::raw(38) && (c.end.is_some() || c.stair2.is_some())) {
         let cells: Vec<usize> = (0..c.cells.len()).filter(|&i| c.cells[i].2 == RoomKind::Stair).collect();
         let options = |i: usize| -> Vec<(Vec<P>, (P, P))> {
             let (x0, x1) = (c.cells[i].0, c.cells[i].1);
@@ -2200,6 +2203,9 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
             // a room the passage cuts in two becomes two rooms of its kind, or its cut-off
             // piece joins the passage
             for merge in [false, true] {
+                if merge && crate::math::raw(39) {
+                    continue;
+                }
                 let mut l2 = l0.clone();
                 let mut units = plan.units.clone();
                 for i in 0..plan.units.len() {
@@ -2545,7 +2551,7 @@ pub(super) fn build(spec: &ProjectSpec) -> Result<GProject, GenError> {
             let lp = Lp::new(&rbs[0], d, df);
             let sw0 = end_stair(spec, f0, d)?.0;
             let wide: Vec<(f64, f64)> = lp.spans[0].iter().copied().filter(|(a, b)| b - a >= sw0).collect();
-            if let Some(span) = (if crate::math::raw(34) { wide.iter().copied().max_by(|x, y| (x.1 - x.0).near_cmp(&(y.1 - y.0))) } else if crate::math::raw(32) { wide.iter().copied().max_by(|x, y| (x.1 - x.0).total_cmp(&(y.1 - y.0))) } else { longest(wide.iter().map(|s| s.1 - s.0)).map(|i| wide[i]) }) {
+            if let Some(span) = (if crate::math::raw(37) { longest(wide.iter().rev().map(|s| s.1 - s.0)).map(|i| wide[wide.len() - 1 - i]) } else if crate::math::raw(34) { wide.iter().copied().max_by(|x, y| (x.1 - x.0).near_cmp(&(y.1 - y.0))) } else if crate::math::raw(32) { wide.iter().copied().max_by(|x, y| (x.1 - x.0).total_cmp(&(y.1 - y.0))) } else { longest(wide.iter().map(|s| s.1 - s.0)).map(|i| wide[i]) }) {
                 let (e, s) = rbs[0].locate(span.0);
                 let eb = &rbs[0].edges[e];
                 let f = Frame { o: eb.at(s, 0.0), u: eb.u };

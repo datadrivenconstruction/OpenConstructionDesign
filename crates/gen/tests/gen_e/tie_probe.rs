@@ -54,21 +54,23 @@ fn tie_sites() {
         .into_iter()
         .filter(|b| b.spec["footprint"].is_object() && b.name != "x")
         .collect();
-    let v = 1u64 << 33 | 1 << 34;
+    let v = 1u64 << 33 | 1 << 37 | 1 << 36;
     let runs = [
-        ("v u first c first", v, 1),
-        ("v u last c first", v | 1 << 35, 1),
-        ("v u first c last", v | 1 << 36, 1),
-        ("v u last c last", v | 1 << 35 | 1 << 36, 1),
-        ("v u first c raw", v | 1 << 1, 1),
-        ("v close minus", 1 << 34, 1),
+        ("w 1 plan", v, 1),
+        ("w 2 plans", v, 2),
+        ("w 4 plans", v, 4),
+        ("w 4 plans no merge", v | 1 << 39, 4),
+        ("w 4 plans no passage", v | 1 << 38, 4),
     ];
     for (name, mask, plans) in runs {
         tie_probe(mask, plans);
+        let clock = std::time::Instant::now();
         let sq = json!({"typology": "office", "floors": 40, "lifts": 8, "features": ["curtain wall", "sprinklers"],
             "footprint": {"polygon": [[0, 0], [45, 0], [45, 45], [0, 45]]}});
         let s = parse_spec(&sq).unwrap();
-        match build_project(&s) {
+        let built = build_project(&s);
+        println!("TIME|{name}|square_45|{:.2} s", clock.elapsed().as_secs_f64());
+        match built {
             Ok(p) => {
                 let g = check_project(&s, &p);
                 let l = &p.storeys[0].layout;
@@ -79,7 +81,9 @@ fn tie_sites() {
             Err(e) => println!("TIE|{name}|square_45|refused {e}"),
         }
         for b in &briefs {
+            let clock = std::time::Instant::now();
             let r = suite::measure(b);
+            println!("TIME|{name}|{}|{:.2} s", b.name, clock.elapsed().as_secs_f64());
             let m: Vec<String> = suite::METRICS
                 .iter()
                 .filter(|m| m.id != suite::RUNTIME)
@@ -104,31 +108,46 @@ fn tie_sites() {
     }
 }
 
-/// Which call of the platform math gives the ellipse of main.
-#[test]
-fn tie_ellipse() {
-    use ddc_geom::pm::probe::{At, Std, SEEN, STD};
-    let b = suite::load_briefs().into_iter().find(|b| b.name == "form_ellipse_twist").unwrap();
-    let show = |name: &str, std: Std, w: f64| {
-        STD.with(|s| *s.borrow_mut() = std);
-        let mut c = b.clone();
-        c.spec["footprint"]["width"] = w.into();
-        let r = suite::measure(&c);
-        let m: Vec<String> = ["area_efficiency", "circulation_ratio", "egress_max", "norm_findings", "programme_error"]
-            .iter()
-            .map(|k| format!("{k}={}", r.get(k).unwrap_or(-1.0)))
-            .collect();
-        println!("ELL|{name}|{}", m.join(" "));
-    };
-    tie_probe((1u64 << 33) - 1, 1);
-    for w in [50.0, 50.0 + 1e-12, 50.0 - 1e-12, 50.0 + 1e-9, 50.0 - 1e-9, 50.0 + 1e-6, 50.0 - 1e-6, 50.0 + 1e-3, 50.0 - 1e-3] {
-        show(&format!("std all {w:?}"), Std::All, w);
-        show(&format!("portable {w:?}"), Std::None, w);
+fn rooms(b: &suite::Brief, d: f64) -> Vec<(usize, String, f64)> {
+    let mut v = b.spec.clone();
+    if d != 0.0 {
+        let w = v["footprint"]["width"].as_f64().unwrap();
+        v["footprint"]["width"] = (w + d).into();
     }
-    let seen: Vec<At> = SEEN.with(|s| s.borrow().iter().copied().collect());
-    println!("ELL|{} sites|", seen.len());
-    for at in seen {
-        show(&format!("std only {at:?}"), Std::Only(at), 50.0);
-        show(&format!("portable only {at:?}"), Std::AllBut(at), 50.0);
+    let p = build_project(&parse_spec(&v).unwrap()).unwrap();
+    let mut out = vec![];
+    for (k, st) in p.storeys.iter().enumerate() {
+        for (r, m) in st.layout.rooms.iter().zip(&st.rooms) {
+            let (q, n) = (&r.polygon, r.polygon.len());
+            let a: f64 = (0..n).map(|i| q[i].0 * q[(i + 1) % n].1 - q[(i + 1) % n].0 * q[i].1).sum();
+            out.push((k, format!("{} {:?}", m.number, m.kind), a.abs() / 2.0));
+        }
+    }
+    out
+}
+
+/// Where the ellipse loses its area, and what moves in the triangle.
+#[test]
+fn tie_rooms() {
+    let briefs = suite::load_briefs();
+    let v = 1u64 << 33 | 1 << 37 | 1 << 36;
+    let ell = briefs.iter().find(|b| b.name == "form_ellipse_twist").unwrap();
+    for (name, mask) in [("passage", v), ("no merge", v | 1 << 39), ("no passage", v | 1 << 38)] {
+        tie_probe(mask, 1);
+        for k in 0..3 {
+            let mut by = std::collections::BTreeMap::<String, (usize, f64)>::new();
+            for r in rooms(ell, 0.0).into_iter().filter(|r| r.0 == k) {
+                let e = by.entry(r.1.split(' ').last().unwrap().to_string()).or_default();
+                *e = (e.0 + 1, e.1 + r.2);
+            }
+            println!("ELL|{name}|storey {k} {by:.1?}");
+        }
+    }
+    tie_probe(v, 1);
+    let tri = briefs.iter().find(|b| b.name == "site_triangle_office").unwrap();
+    let (a, c) = (rooms(tri, 0.0), rooms(tri, 1e-12));
+    println!("ELL|triangle|{} {} rooms", a.len(), c.len());
+    for (x, y) in a.iter().zip(&c).filter(|(x, y)| x.1 != y.1 || (x.2 - y.2).abs() > 1e-6).take(12) {
+        println!("ELL|triangle|{x:?} {y:?}");
     }
 }

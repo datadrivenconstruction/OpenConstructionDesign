@@ -39,4 +39,4 @@ jobs:
       - name: measure
         timeout-minutes: 75
         run: |
-          cargo test --locked -p ddc-gen --features generator --test gen_e tie_ -- --nocapture 2>&1 | grep -E "^(TIE|ELL)|^error|^warning: unused|-->|test |panicked"
+          cargo test --locked -p ddc-gen --features generator --test gen_e tie_ -- --nocapture 2>&1 | grep -E "^(TIE|ELL|TIME)|^error|^warning: unused|-->|test |panicked"
