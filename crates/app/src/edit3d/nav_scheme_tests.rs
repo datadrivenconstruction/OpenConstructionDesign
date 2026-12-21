@@ -246,3 +246,60 @@ fn the_game_scheme_has_a_weak_perspective_and_gives_the_lens_back() {
     r.frame(vec![]);
     assert!((r.view.camera.fov_y - fov0).abs() < 1e-3 && (r.view.camera.distance - dist0).abs() < 0.05);
 }
+
+impl Rig {
+    fn screen(&self, x: f64, y: f64, z: f64) -> Pos2 {
+        let rect = self.view.e3.rect.expect("a frame was drawn");
+        let wp = super::plane::WorkPlane::level(self.ed.level, 0.0);
+        let ad = super::adapter(&self.view.camera, rect, self.ed.elevation, &wp);
+        let s = ad.project_at(ddc_geom::v3(x, y, z + self.ed.elevation)).expect("in front of the camera");
+        egui::pos2(s[0] as f32, s[1] as f32)
+    }
+
+    fn click_at(&mut self, at: Pos2) {
+        self.frame(vec![Event::PointerMoved(at)]);
+        self.frame(vec![Rig::btn(at, PointerButton::Primary, true, Modifiers::NONE)]);
+        self.frame(vec![Rig::btn(at, PointerButton::Primary, false, Modifiers::NONE)]);
+        self.frame(vec![]);
+    }
+
+    fn drag_between(&mut self, a: Pos2, b: Pos2) {
+        self.frame(vec![Event::PointerMoved(a)]);
+        self.frame(vec![Rig::btn(a, PointerButton::Primary, true, Modifiers::NONE)]);
+        for k in 1..=6 {
+            self.frame(vec![Event::PointerMoved(a + (b - a) * (k as f32 / 6.0))]);
+        }
+        self.frame(vec![Rig::btn(b, PointerButton::Primary, false, Modifiers::NONE)]);
+        self.frame(vec![]);
+    }
+}
+
+fn wall_a(r: &Rig, id: i64) -> (f64, f64) {
+    crate::edit3d::grips::wall_spec(&r.ed.model, id).unwrap().a
+}
+
+/// A left drag that starts on the selected wall moves it, in one undo step; the same drag on an
+/// unselected wall or on empty space draws a frame and moves nothing.
+#[test]
+fn the_left_drag_on_a_selected_element_moves_it_and_elsewhere_frames() {
+    let mut r = Rig::new(Scheme::Pro);
+    r.ed.set_mode(crate::wall_tool::Mode::Select);
+    r.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0))]);
+    r.frame(vec![]);
+    let id = r.ed.walls[0].id;
+    let before = wall_a(&r, id);
+    let (on_wall, off) = (r.screen(3.0, 0.0, 1.0), r.screen(3.0, 0.0, 1.0) + egui::vec2(90.0, 40.0));
+    // not selected yet: the drag frames
+    let pushes = r.ed.pushes;
+    r.drag_between(on_wall, off);
+    assert_eq!(wall_a(&r, id), before, "an unselected element was dragged");
+    assert_eq!(r.ed.pushes, pushes);
+    r.click_at(on_wall);
+    assert!(!r.ed.selection.is_empty(), "the click did not select the wall");
+    r.drag_between(on_wall, off);
+    let after = wall_a(&r, id);
+    assert!((after.0 - before.0).abs() + (after.1 - before.1).abs() > 0.05, "the selected wall did not move: {after:?}");
+    assert_eq!(r.ed.pushes - pushes, 1, "one drag, one undo step");
+    r.ed.undo();
+    assert_eq!(wall_a(&r, id), before);
+}
