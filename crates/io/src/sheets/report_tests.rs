@@ -693,7 +693,9 @@ fn load_combinations_are_listed_with_rule_and_never_as_checked() {
     let row = d.sections.iter().flat_map(|s| &s.rows).find(|r| r.id == format!("structure.combo.{id}")).unwrap();
     assert_eq!(row.label, "combo.report.label ULS 1 (combo.state.uls)");
     assert_eq!(value(&d, "structure.system"), Fact::Gap);
+}
 
+#[test]
 fn a_calculation_result_in_the_report_carries_its_engineer_check_status() {
     let (mut m, _) = building(1).unwrap();
     assert!(description(&m).sections.iter().all(|s| s.rows.iter().all(|r| !r.id.contains(".review."))), "no result, no row");

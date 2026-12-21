@@ -537,6 +537,7 @@ fn a_frame_only_level_is_annotated_and_framed() {
     let reg = ddc_app::ai::render_off::plan_region(&ed, level).unwrap();
     assert!(reg[0] < -0.2 && reg[1] < -0.2 && reg[2] > 18.2 && reg[3] > 6.2, "{reg:?}");
     assert!(reg[2] - reg[0] < 21.0 && reg[3] - reg[1] < 9.0, "{reg:?}");
+}
 
 /// Tools that answer with calculation or load results say that a qualified engineer has to check
 /// them, and read tools show the mark of a stored result.
