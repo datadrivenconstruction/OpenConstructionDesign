@@ -422,16 +422,13 @@ impl WallTool {
     }
 
     /// The axis the segment from the chain's last point is held on, for the cursor `p`.
-    fn aim_axis(&mut self, p: V2, walls: &[SnapWall]) {
+    fn aim_axis(&mut self, p: V2, frame: Option<(V2, Vec<f64>)>) {
         let held = self.ortho_axis.take();
-        let Some(f) = self
-            .last
-            .from_xy()
+        let Some((f, bases)) = frame
             .filter(|_| self.straight() && self.ortho_on() && !self.no_snap && !self.last.locked)
         else {
             return;
         };
-        let bases = crate::angle_aid::frames(f, &self.last.pts, walls);
         self.ortho_axis = crate::angle_aid::nearest_axis(p - f, &bases, None, held);
     }
 
@@ -457,7 +454,8 @@ impl WallTool {
             };
             self.snaps = candidates(&ctx, p);
             self.snap_idx = 0;
-            self.aim_axis(p, &[]);
+            let frame = self.last.from_xy().map(|f| (f, crate::angle_aid::frames(f, &self.last.pts, &[])));
+            self.aim_axis(p, frame);
             return;
         }
         let all: std::borrow::Cow<[SnapWall]> = if self.link_walls.is_empty() {
@@ -473,12 +471,13 @@ impl WallTool {
             radius: self.radius,
         };
         self.snaps = candidates(&ctx, p);
+        let frame = self.last.from_xy().map(|f| (f, crate::angle_aid::frames(f, &self.last.pts, &all)));
         // the fixed 45-degree answer gives way to the configured step, measured from the frames
         // of the chain and of the walls it belongs to (and to the orthogonal lock)
         if let (Some(f), true) = (self.last.from_xy(), self.straight()) {
             self.snaps.retain(|s| !matches!(s.kind, SnapKind::Angle(_)));
             if !self.ortho && !self.ortho_flip && !self.no_snap {
-                let bases = crate::angle_aid::frames(f, &self.last.pts, &all);
+                let bases = frame.as_ref().map_or_else(Vec::new, |(_, b)| b.clone());
                 let step = crate::angle_aid::effective_step();
                 let pulled = crate::angle_aid::step_candidate(
                     f,
@@ -568,7 +567,7 @@ impl WallTool {
             }
         }
         // on the held axis a nearest-on-line answer would be projected off its line: it stays out
-        self.aim_axis(p, &all);
+        self.aim_axis(p, frame);
         if self.ortho_axis.is_some() {
             self.snaps.retain(|s| !crate::angle_aid::on_line(s.kind));
         }
