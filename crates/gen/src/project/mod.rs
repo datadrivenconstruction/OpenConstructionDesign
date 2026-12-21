@@ -1449,3 +1449,8 @@ pub mod slots {
         }
     }
 }
+
+/// Probe, not for merge: tie sites left raw (bits of `mask`) and the most plans drawn from ties.
+pub fn tie_probe(mask: u64, plans: usize) {
+    crate::math::PROBE.with(|p| p.set((mask, plans)));
+}

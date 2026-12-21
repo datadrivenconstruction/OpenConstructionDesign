@@ -60,7 +60,7 @@ impl Form {
             }
             Form::Edge { run } => run
                 .windows(2)
-                .min_by(|a, b| seg_dist(p, a[0], a[1]).near_cmp(&seg_dist(p, b[0], b[1])))
+                .min_by(|a, b| seg_dist(p, a[0], a[1]).site_cmp(26, &seg_dist(p, b[0], b[1])))
                 .map_or((1.0, 0.0), |w| unit(sub(w[1], w[0]))),
         }
     }
@@ -89,7 +89,7 @@ fn dominant(ring: &[P]) -> (P, Option<P>) {
         }
         let a = e.1.atan2_p(e.0).to_degrees().rem_euclid(180.0);
         // a direction a rounding below 0 is 0, not 180: the frame must not turn round
-        let a = if a > 180.0 - 1e-9 { 0.0 } else { a };
+        let a = if a > 180.0 - crate::math::tol(27, 1e-9) { 0.0 } else { a };
         let near = |b: f64| {
             let d = (a - b).abs();
             d.min(180.0 - d) <= SAME_DIR_DEG
@@ -99,7 +99,7 @@ fn dominant(ring: &[P]) -> (P, Option<P>) {
             None => fams.push((a, l)),
         }
     }
-    fams.sort_by(|x, y| y.1.near_cmp(&x.1).then(x.0.near_cmp(&y.0)));
+    fams.sort_by(|x, y| y.1.site_cmp(28, &x.1).then(x.0.site_cmp(28, &y.0)));
     let Some(&(a0, _)) = fams.first() else { return ((1.0, 0.0), None) };
     let u = turned((1.0, 0.0), a0);
     let v = fams
@@ -144,7 +144,7 @@ fn perimeter(r: &[P]) -> f64 {
 /// The grid of a plate whose ground outline is `outline`, by `grid.form`.
 pub(crate) fn choose(outline: &[P]) -> Grid {
     let runs = smooth_runs(outline, true);
-    let longest: Option<&Run> = runs.iter().max_by(|a, b| a.len.near_cmp(&b.len));
+    let longest: Option<&Run> = runs.iter().max_by(|a, b| a.len.site_cmp(29, &b.len));
     let centroid = footprint::centroid(outline);
     let ((x0, y0), (x1, y1)) = footprint::bbox(outline);
     let size = (x1 - x0).hypot_p(y1 - y0);
@@ -349,7 +349,7 @@ fn columns(nodes: &[(P, f64)], p: &GProject) -> Vec<Vec<GColumn>> {
     }
     let by_place = |a: &(f64, P, f64), b: &(f64, P, f64)| a.1 .0.total_cmp(&b.1 .0).then(a.1 .1.total_cmp(&b.1 .1));
     if keep.len() > cap {
-        keep.sort_by(|a, b| b.0.near_cmp(&a.0).then(by_place(a, b)));
+        keep.sort_by(|a, b| b.0.site_cmp(30, &a.0).then(by_place(a, b)));
         keep.truncate(cap);
     }
     keep.sort_by(by_place);

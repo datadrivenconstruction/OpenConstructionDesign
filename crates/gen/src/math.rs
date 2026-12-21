@@ -14,9 +14,26 @@ const SAME: f64 = 1e-6;
 /// the candidates' own order decides. Values are put on a grid, which keeps the order transitive.
 pub(crate) trait Near {
     fn near_cmp(&self, o: &f64) -> std::cmp::Ordering;
+    /// `near_cmp`, or the plain order when the probe has site `k` raw.
+    fn site_cmp(&self, k: u32, o: &f64) -> std::cmp::Ordering;
+}
+
+thread_local! {
+    pub(crate) static PROBE: std::cell::Cell<(u64, usize)> = const { std::cell::Cell::new((0, 4)) };
+}
+
+pub(crate) fn raw(k: u32) -> bool {
+    PROBE.with(|p| p.get().0 >> k & 1 == 1)
+}
+
+pub(crate) fn tol(k: u32, t: f64) -> f64 {
+    if raw(k) { 0.0 } else { t }
 }
 
 impl Near for f64 {
+    fn site_cmp(&self, k: u32, o: &f64) -> std::cmp::Ordering {
+        if raw(k) { self.total_cmp(o) } else { self.near_cmp(o) }
+    }
     fn near_cmp(&self, o: &f64) -> std::cmp::Ordering {
         let grid = |x: f64| (x / SAME).round() + 0.0;
         grid(*self).total_cmp(&grid(*o))
