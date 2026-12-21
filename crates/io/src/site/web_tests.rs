@@ -296,7 +296,9 @@ fn map_colours_are_laid_on_the_ground_as_runs_of_one_colour() {
     let gj = build_drape(at, &plan, &mut |_| Ok(tile.clone()), &run).unwrap();
     let p = super::parse_geojson(gj.as_bytes(), Some(Kind::Other), 3.0).unwrap();
     assert_eq!(p.crs.as_deref(), Some("EPSG:32632"));
-    assert_eq!(p.items.len(), 48 * 24, "runs of two cells");
+    // the disc of cells (pi/4 of 48 x 48) in runs of two
+    assert!((850..=950).contains(&p.items.len()), "{}", p.items.len());
+    assert!(p.items.iter().all(|i| i.rings[0].iter().map(|q| q[0]).fold(f64::MIN, f64::max) - i.rings[0].iter().map(|q| q[0]).fold(f64::MAX, f64::min) < 2.0 * 400.0 / 48.0 + 1e-6));
     assert!(p.items.iter().all(|i| i.props.get("ddc_ground").map(String::as_str) == Some("d07030")));
     // the cells lie inside the radius square around the place
     let utm = super::crs::Crs::from_code("EPSG:32632").unwrap();
