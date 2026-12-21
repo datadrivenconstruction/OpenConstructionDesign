@@ -1239,6 +1239,7 @@ dependencies = [
  "subsetter",
  "ttf-parser",
  "unicode-bidi",
+ "ureq",
  "web-time",
  "windows-sys 0.59.0",
  "zip",
