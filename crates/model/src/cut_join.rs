@@ -65,6 +65,8 @@ pub struct Joined {
     pub prims: Vec<ViewPrim>,
     /// Lines of the cut `prims[i]`; empty for every other primitive.
     pub lines: Vec<Vec<CutLine>>,
+    /// Whether `prims[i]` is a cut part that carries its element.
+    pub core: Vec<bool>,
 }
 
 /// The building's own bodies: they give way to each other. Openings, services, reinforcement
@@ -323,7 +325,7 @@ fn tri(t: &[V2; 3]) -> f64 {
 pub fn join(prims: &[ViewPrim]) -> Joined {
     let whole = read(prims);
     if whole.is_empty() {
-        return Joined { prims: prims.to_vec(), lines: vec![vec![]; prims.len()] };
+        return Joined { prims: prims.to_vec(), lines: vec![vec![]; prims.len()], core: vec![false; prims.len()] };
     }
     let near = neighbours(&whole);
     // the element a carrying layer cuts right through ends there: a stub of it left inside the
@@ -380,6 +382,7 @@ pub fn join(prims: &[ViewPrim]) -> Joined {
                         holes: r.rings.1.iter().map(|h| pts(h)).collect(),
                     });
                     out.lines.push(lines);
+                    out.core.push(r.fabric && r.core && r.table != "toposolid");
                 }
             }
             // a break line is drawn over the cut it ends
@@ -387,11 +390,13 @@ pub fn join(prims: &[ViewPrim]) -> Joined {
                 for (a, b) in shades.leaves(v2(a.0, a.1), v2(b.0, b.1)) {
                     out.prims.push(ViewPrim::Edge { table, element: *element, class: *class, a: (a.x, a.y), b: (b.x, b.y) });
                     out.lines.push(vec![]);
+                    out.core.push(false);
                 }
             }
             _ => {
                 out.prims.push(p.clone());
                 out.lines.push(vec![]);
+                out.core.push(false);
             }
         }
     }
