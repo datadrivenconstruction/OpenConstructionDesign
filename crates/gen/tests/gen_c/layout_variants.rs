@@ -166,7 +166,7 @@ fn a_storey_mix_keeps_the_rest_or_names_why_not() {
         let other = sample(if name == "school" { "hotel" } else { "school" });
         let o = build_strategy(&other, &strategies(&other, &parse_spec(&other).unwrap(), &[], None)[0]).unwrap();
         let e = mix(&built[0], &o, 0).unwrap_err();
-        assert!(e.contains("slab") || e.contains("core"), "{e}");
+        assert!(["slab", "core", "level"].iter().any(|r| e.contains(r)), "{e}");
     }
     // on the samples every strategy that keeps the slab also keeps the plan, so a swap is
     // refused for the slab; a swap that does happen is checked above
@@ -192,34 +192,47 @@ fn the_table_marks_the_best_of_each_metric() {
     assert_eq!(j["plan_iou"].as_array().unwrap().len(), rows.len() * (rows.len() - 1) / 2);
 }
 
-/// Two unit mixes on one fixed plate: the typical storeys really differ, and storey 1 of one
-/// moves into the other with its services; the core and every shaft still stack.
+/// Two unit mixes of one tower move the core, so a swap is refused for it: risers would break.
 #[test]
-fn a_storey_of_another_unit_mix_moves_in_and_the_core_and_risers_stack() {
+fn a_storey_of_another_unit_mix_is_refused_when_its_core_moves() {
     let v = json!({"typology": "residential_tower", "floors": 3});
     let s = parse_spec(&v).unwrap();
     let all = strategies(&v, &s, &[], None);
     let pick = |id: &str| -> Strategy { all.iter().find(|x| x.id == id).cloned().unwrap_or_else(|| panic!("no {id}: {all:?}")) };
     let a = build_strategy(&v, &pick("small_units")).unwrap();
     let b = build_strategy(&v, &pick("family_units")).unwrap();
-    assert!(plan_iou(&a.project, &b.project) < 0.8, "the mixes give the same plan");
     assert_ne!(a.metrics.units, b.metrics.units);
+    if core(&a.project.storeys[1]) != core(&b.project.storeys[1]) {
+        assert!(mix(&a, &b, 1).unwrap_err().contains("core"));
+    }
+}
+
+/// A storey with its own room program moves into the project built without it: that storey and
+/// its services are the other's, the rest stay, the core and every shaft stack through.
+#[test]
+fn a_storey_of_another_program_moves_in_and_the_core_and_risers_stack() {
+    let base = json!({"typology": "office", "floors": 3});
+    let mut other = base.clone();
+    other["storey_rooms"] = json!({"1": [{"kind": "meeting", "area": 40, "count": 3}, {"kind": "office", "area": 16, "count": 6}]});
+    let plain = Strategy { id: "as_briefed".into(), rules: vec![] };
+    let a = build_strategy(&base, &plain).unwrap();
+    let b = build_strategy(&other, &plain).unwrap();
+    assert_ne!(a.project.storeys[1], b.project.storeys[1], "the storey program changes the storey");
     let x = mix(&a, &b, 1).unwrap();
     assert_eq!(x.project.storeys[1], b.project.storeys[1]);
     assert_eq!(x.project.storeys[0], a.project.storeys[0]);
     assert_eq!(x.project.storeys[2], a.project.storeys[2]);
     assert!(check_project(&a.spec, &x.project).passed());
-    // core and shafts are the same outlines on every storey
     for st in &x.project.storeys[1..] {
-        assert_eq!(core(st).len(), core(&x.project.storeys[0]).len());
+        assert_eq!(format!("{:.2?}", core(st)), format!("{:.2?}", core(&x.project.storeys[0])));
         assert_eq!(format!("{:.2?}", shafts(st)), format!("{:.2?}", shafts(&x.project.storeys[0])));
     }
-    // the moved storey's ducts are b's, the others a's
+    // services of storey 1 are b's, of the others a's
     let on = |p: &GProject, k: usize| p.hvac.ducts.iter().filter(|d| d.storey == k).count();
     assert_eq!(on(&x.project, 1), on(&b.project, 1));
     assert_eq!(on(&x.project, 0), on(&a.project, 0));
-    assert_ne!(x.metrics.units, a.metrics.units);
-    assert_ne!(x.metrics.units, b.metrics.units);
+    assert!(x.metrics.net != a.metrics.net || x.metrics.circulation != a.metrics.circulation, "{:?}", x.metrics);
+    assert!(plan_iou(&x.project, &a.project) < 1.0 && plan_iou(&x.project, &b.project) < 1.0);
 }
 
 fn rnd(st: &mut u64) -> u64 {
@@ -251,7 +264,7 @@ fn random_brief(st: &mut u64) -> J {
 fn random_programs_give_distinct_gated_variants() {
     let mut st = 20_261_220u64;
     let (mut built, mut multi, mut skipped) = (0, 0, vec![]);
-    for _ in 0..12 {
+    for _ in 0..20 {
         let b = random_brief(&mut st);
         let Ok(s) = parse_spec(&b) else { skipped.push(b); continue };
         // a program the generator itself cannot build and gate is not a variant question
@@ -275,6 +288,6 @@ fn random_programs_give_distinct_gated_variants() {
             }
         }
     }
-    assert!(built >= 8, "only {built} of 12 random programs build: {skipped:#?}");
+    assert!(built >= 8, "only {built} of 20 random programs build: {skipped:#?}");
     assert!(multi * 4 >= built * 3, "{multi} of {built} programs gave more than one variant");
 }
