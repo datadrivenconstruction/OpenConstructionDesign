@@ -25,6 +25,7 @@ use crate::RenderState;
 
 pub mod chrome;
 pub mod clash_win;
+pub mod bar_place;
 pub mod dock_place;
 pub mod dock_ui;
 pub mod fold;

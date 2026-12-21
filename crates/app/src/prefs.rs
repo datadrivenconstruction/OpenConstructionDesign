@@ -80,6 +80,8 @@ pub struct Prefs {
     /// the default side.
     pub browser_place: String,
     pub props_place: String,
+    /// The bar over a selection: `shell::bar_place::BarPrefs` text; empty is the default.
+    pub ctx_bar: String,
     pub props_open: bool,
     /// Properties are folded for the assistant, not by the person: never written, and `text`
     /// keeps them open in the file.
@@ -226,6 +228,7 @@ impl Default for Prefs {
             browser_folded: false,
             browser_place: String::new(),
             props_place: String::new(),
+            ctx_bar: String::new(),
             props_open: true,
             props_folded: false,
             table_height: 0.0,
@@ -332,6 +335,7 @@ impl Prefs {
                 "panel.props_open" => p.props_open = v != "0",
                 "panel.browser_place" => p.browser_place = v.trim().to_string(),
                 "panel.props_place" => p.props_place = v.trim().to_string(),
+                "ui.ctx_bar" => p.ctx_bar = v.trim().to_string(),
                 "panel.table_height" => p.table_height = v.parse().unwrap_or(p.table_height),
                 "ribbon_collapsed" => p.ribbon_collapsed = v == "1",
                 "panel.collapsed" => p.panels_collapsed = crate::shell::panel_fold::parse_list(v),
@@ -474,9 +478,10 @@ impl Prefs {
             self.remind_min
         );
         let shell = format!(
-            "panel.browser_place={}\npanel.props_place={}\n",
+            "panel.browser_place={}\npanel.props_place={}\nui.ctx_bar={}\n",
             self.browser_place.replace('\n', " "),
-            self.props_place.replace('\n', " ")
+            self.props_place.replace('\n', " "),
+            self.ctx_bar.replace('\n', " ")
         ) + &format!(
             "browser_width={:.0}\npanel.browser_open={}\npanel.props_open={}\npanel.table_height={:.0}\nribbon_collapsed={}\nlang={}\nui_scale={}\ndensity={}\nstart_screen={}\n",
             self.browser_width,
@@ -659,6 +664,9 @@ fn prefs_round_trip_and_clamp() {
         browser_width: 310.0,
         browser_open: false,
         browser_folded: false,
+        browser_place: "float".into(),
+        props_place: "bottom;h=300".into(),
+        ctx_bar: "slim;pin=top;dx=40".into(),
         props_open: false,
         props_folded: false,
         table_height: 240.0,

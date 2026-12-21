@@ -1,0 +1,9 @@
+{
+ "ctxbar.grip_tip": "Auswahlleiste: an den oberen oder unteren Rand ziehen, anklicken für mehr",
+ "ctxbar.follow": "Der Auswahl folgen",
+ "ctxbar.pin_top": "Am oberen Rand festsetzen",
+ "ctxbar.pin_bottom": "Am unteren Rand festsetzen",
+ "ctxbar.slim": "Nur Aktionen",
+ "ctxbar.full": "Mit Werten, Kanten und Anschlüssen",
+ "ctxbar.hide": "Ausblenden, nur den Griff behalten"
+}

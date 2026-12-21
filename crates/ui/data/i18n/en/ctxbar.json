@@ -1,0 +1,9 @@
+{
+ "ctxbar.grip_tip": "Selection bar: drag it to the top or bottom edge, click for more",
+ "ctxbar.follow": "Follow the selection",
+ "ctxbar.pin_top": "Pin to the top edge",
+ "ctxbar.pin_bottom": "Pin to the bottom edge",
+ "ctxbar.slim": "Actions only",
+ "ctxbar.full": "With values, edges and joins",
+ "ctxbar.hide": "Hide, keep this handle"
+}

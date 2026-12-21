@@ -1,0 +1,9 @@
+{
+ "ctxbar.grip_tip": "Barra de la selección: arrástrela al borde superior o inferior, clic para más",
+ "ctxbar.follow": "Seguir la selección",
+ "ctxbar.pin_top": "Fijar en el borde superior",
+ "ctxbar.pin_bottom": "Fijar en el borde inferior",
+ "ctxbar.slim": "Solo acciones",
+ "ctxbar.full": "Con valores, bordes y encuentros",
+ "ctxbar.hide": "Ocultar y dejar solo el asa"
+}

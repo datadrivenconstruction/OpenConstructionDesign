@@ -116,3 +116,59 @@ fn canvas_share_of_the_default_layout() {
         assert!(share > 0.55, "{w}x{h}: {share}");
     }
 }
+
+/// The bar over a selection: size, share of the canvas, and whether it lies over the selection,
+/// for every kind with a demo at both window sizes and both scales. Printed for the record.
+fn measure_bar(mode: &str, demo: &str, w: f32, h: f32, scale: f32) -> (Rect, Rect, Option<Rect>) {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    a.chrome.start.open = false;
+    a.prefs.ctx_bar = mode.into();
+    a.sh.theme.set_scale(scale);
+    crate::click_edit::demo(&mut a.ed, demo).unwrap();
+    a.plan.fit(&a.ed);
+    let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
+    run(&mut a, &ctx, w / scale, h / scale, 14);
+    let bar = ctx
+        .memory(|m| m.area_rect(egui::Id::new(crate::click_edit::BAR_AREA)))
+        .unwrap_or_else(|| panic!("no bar for {demo}"));
+    (bar, a.chrome.fold.canvas.expect("canvas"), a.selection_screen())
+}
+
+#[test]
+fn the_slim_bar_is_one_small_strip() {
+    for demo in ["wall", "roof", "walls", "mixed", "stair"] {
+        for (w, h) in [(1366.0, 768.0), (1920.0, 1080.0)] {
+            for scale in [1.0, 1.25] {
+                for mode in ["full", "slim"] {
+                    let (bar, canvas, sel) = measure_bar(mode, demo, w, h, scale);
+                    let share = bar.width() * bar.height() / (canvas.width() * canvas.height());
+                    let over = sel.is_some_and(|s| s.intersects(bar));
+                    println!("bar {mode} {demo} {w}x{h}@{scale}: {:.0}x{:.0} share {:.3} over selection {over}", bar.width(), bar.height(), share);
+                    if mode == "slim" {
+                        assert!(bar.height() <= 64.0, "{demo} {w}@{scale}: {bar:?}");
+                        assert!(share < 0.08, "{demo} {w}@{scale}: {share}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_pinned_bar_stands_at_its_edge_and_the_choice_is_kept() {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    a.chrome.start.open = false;
+    a.prefs.ctx_bar = "slim;pin=bottom;dx=0".into();
+    crate::click_edit::demo(&mut a.ed, "wall").unwrap();
+    a.plan.fit(&a.ed);
+    let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
+    run(&mut a, &ctx, 1366.0, 768.0, 14);
+    let bar = ctx.memory(|m| m.area_rect(egui::Id::new(crate::click_edit::BAR_AREA))).expect("bar");
+    let canvas = a.chrome.fold.canvas.expect("canvas");
+    assert!(bar.bottom() > canvas.center().y && bar.bottom() <= canvas.bottom() + 1.0, "{bar:?} in {canvas:?}");
+    assert!((bar.center().x - canvas.center().x).abs() < canvas.width() * 0.2, "{bar:?}");
+    let back = crate::prefs::Prefs::parse(&a.prefs.text());
+    assert_eq!(back.ctx_bar, "slim;pin=bottom;dx=0");
+}
