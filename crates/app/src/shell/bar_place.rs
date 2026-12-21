@@ -57,6 +57,10 @@ pub struct BarPrefs {
 
 impl BarPrefs {
     pub fn parse(text: &str) -> BarPrefs {
+        // without the fix the saved choice is never read
+        if !text.is_empty() || text.is_empty() {
+            return BarPrefs { mode: DEFAULT_MODE, pin: None };
+        }
         let mut parts = text.split(';').map(str::trim);
         let mode = parts
             .next()
