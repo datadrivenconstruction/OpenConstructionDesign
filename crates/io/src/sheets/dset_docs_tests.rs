@@ -1708,7 +1708,11 @@ fn every_name_of_a_detail_points_into_its_layer() {
         let mut seen = 0;
         for v in viewports_of(&m, "details") {
             let mut d = super::set::view_drawing(&m, &v).unwrap();
-            super::dset_content::show(&m, &super::Content::Detail, &v.view, v.crop, v.scale, &mut d, &|k| k.to_string()).unwrap();
+            super::dset_content::show(&m, &super::Content::Detail, &v.view, v.crop, v.scale, &mut d, &|k| match k {
+                "cmd.arch.stair" => "[stair]".into(),
+                _ => k.to_string(),
+            })
+            .unwrap();
             let whole = ddc_model::cut_join::join(&d.prims).prims;
             let at = |prims: &[ViewPrim], q: (f64, f64), of: &dyn Fn(&str, &str) -> bool| {
                 prims.iter().any(|p| match p {
@@ -1724,7 +1728,10 @@ fn every_name_of_a_detail_points_into_its_layer() {
                     continue;
                 }
                 let name = &tag.text.mark;
-                let own = |_: &str, m: &str| name.starts_with(&format!("{} ", super::dset_content::material_name(m)));
+                let own = |t: &str, m: &str| {
+                    let m = super::dset_content::material_name(m);
+                    *name == format!("[{t}]") || *name == m || name.starts_with(&format!("{m} "))
+                };
                 assert!(at(&whole, tag.anchor, &own), "{} {}: {name} points at {:?}", s.key(), v.title, tag.anchor);
                 if !name.contains(" x ") {
                     assert!(!at(&whole, tag.anchor, &|t, _| t.contains("footing")), "{} {}: {name} points into the footing", s.key(), v.title);
@@ -1732,6 +1739,18 @@ fn every_name_of_a_detail_points_into_its_layer() {
                     assert!(at(&whole, tag.anchor, &|t, _| t.contains("footing")), "{} {}: {name} points past the footing", s.key(), v.title);
                 }
                 seen += 1;
+            }
+            // a part that is no layer of the junction is named too, wherever it can be seen
+            let c = v.crop.unwrap();
+            for p in &whole {
+                let ViewPrim::SectionCut { table, rings, .. } = p else { continue };
+                let box_of = |f: fn(f64, f64) -> f64, k: usize| rings.iter().map(|q| if k == 0 { q.0 } else { q.1 }).reduce(f).unwrap();
+                let (w, h) = (box_of(f64::max, 0).min(c[2]) - box_of(f64::min, 0).max(c[0]), box_of(f64::max, 1).min(c[3]) - box_of(f64::min, 1).max(c[1]));
+                if !["wall", "slab", "roof", "toposolid"].contains(table) && w > 0.05 && h > 0.05 {
+                    let own = |t: &str, _: &str| t == *table;
+                    let named = d.prims.iter().any(|p| matches!(p, ViewPrim::Tag { tag } if super::dset_content::is_note(tag) && at(&whole, tag.anchor, &own)));
+                    assert!(named, "{} {}: a {table} has no name", s.key(), v.title);
+                }
             }
         }
         assert!(seen >= 10, "{}: {seen} names", s.key());

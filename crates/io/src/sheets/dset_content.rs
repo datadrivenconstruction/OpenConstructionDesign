@@ -307,11 +307,25 @@ pub(super) fn is_note(tag: &Tag) -> bool {
     tag.cat == TagCat::Comp && tag.spec.leader && tag.spec.host == TagHost::Comp(0)
 }
 
+/// What a cut part is called that is no layer of the junction: its kind, else its material.
+fn part_name(table: &str, material: &str, text: &dyn Fn(&str) -> String) -> String {
+    let key = match table {
+        "stair" => "cmd.arch.stair",
+        "ramp" => "cmd.arch.ramp",
+        "ceiling" => "cmd.arch.ceiling",
+        "col" | "column" => "cmd.arch.column",
+        "beam" => "cmd.str.beam",
+        "brace" => "cmd.str.brace",
+        _ => return material_name(material),
+    };
+    Some(text(key)).filter(|s| s != key).unwrap_or_else(|| material_name(material))
+}
+
 /// What the cut parts of a detail are: wall layers beside the wall, floor layers under the
 /// floor, the roof and the footing, each with its thickness, mm, where they cover the least, the
 /// names of walls and floors in one left-aligned column; a dimension chain over the wall layers, break lines where the cut runs
 /// out of the crop and the marks of the `levels` (name, elevation) it shows.
-fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String, f64)], c: [f64; 4], scale: f64) -> Vec<ViewPrim> {
+fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String, f64)], c: [f64; 4], scale: f64, text: &dyn Fn(&str) -> String) -> Vec<ViewPrim> {
     let k = scale / 1000.0;
     let mm = |v: f64| (v * 1000.0).round() as i64;
     let half = |s: &str| note_half(s) * k;
@@ -321,7 +335,9 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
     let mut floors: BTreeMap<i64, ([f64; 4], String)> = BTreeMap::new();
     let mut out = vec![];
     let mut footings = HashSet::new();
-    let mut pads: Vec<(String, [f64; 4])> = vec![];
+    // the footing, and what else the cut meets here: a stair, a column
+    let mut pads: Vec<(String, [f64; 4], &'static str)> = vec![];
+    let seen = |b: [f64; 4]| [b[0].max(c[0]), b[1].max(c[1]), b[2].min(c[2] - BREAK_IN * k), b[3].min(c[3])];
     for p in prims {
         let ViewPrim::SectionCut { table, element, material, rings, .. } = p else { continue };
         let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
@@ -342,11 +358,12 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
             "slab" => {
                 floors.entry(-mm(b[3])).or_insert_with(|| (b, material.clone()));
             }
-            t if t.contains("footing") && footings.insert(*element) => {
-                let text = format!("{} {} x {}", material_name(material), mm(b[2] - b[0]), mm(b[3] - b[1]));
-                let seen = [b[0].max(c[0]), b[1].max(c[1]), b[2].min(c[2]), b[3].min(c[3])];
-                pads.push((text, seen));
+            t if t.contains("footing") && footings.insert((*table, *element)) => {
+                let size = format!("{} {} x {}", material_name(material), mm(b[2] - b[0]), mm(b[3] - b[1]));
+                pads.push((size, seen(b), t));
             }
+            "roof" | "toposolid" => {}
+            t if footings.insert((t, *element)) => pads.push((part_name(t, material, text), seen(b), t)),
             _ => {}
         }
     }
@@ -392,7 +409,7 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
     if face.is_finite() {
         for (name, z) in levels {
             // a footing in the way moves the mark out beside it
-            let beside = pads.iter().filter(|(_, f)| f[1] < z + 5.0 * k && f[3] > z - 5.0 * k).map(|(_, f)| f[0]).fold(face, f64::min);
+            let beside = pads.iter().filter(|(_, f, t)| t.contains("footing") && f[1] < z + 5.0 * k && f[3] > z - 5.0 * k).map(|(_, f, _)| f[0]).fold(face, f64::min);
             if beside - (LEVEL_LINE + 2.5) * k < c[0] {
                 continue;
             }
@@ -490,22 +507,25 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
     for (s, (head, at)) in texts.into_iter().zip(set.unwrap_or_default()) {
         out.push(note(at, head, s));
     }
-    let in_footing = |p: P| {
-        whole.iter().any(|q| match q {
-            ViewPrim::SectionCut { table, rings, .. } => table.contains("footing") && in_ring(p, rings),
-            _ => false,
-        })
-    };
-    for (s, b) in pads {
+    for (s, b, part) in pads {
+        // where the part is seen, a little inside it
+        let on = |p: P| {
+            whole.iter().any(|q| match q {
+                ViewPrim::SectionCut { table, rings, holes, .. } => *table == part && in_ring(p, rings) && !holes.iter().any(|h| in_ring(p, h)),
+                _ => false,
+            })
+        };
+        let grid = |i: usize, lo: f64, hi: f64| lo + (hi - lo) * (i as f64 + 0.5) / 16.0;
+        let air = 1.5 * k;
+        let spots: Vec<P> = (0..256)
+            .map(|i| (grid(i % 16, b[0], b[2]), grid(i / 16, b[1], b[3])))
+            .filter(|p| [(-air, 0.0), (air, 0.0), (0.0, -air), (0.0, air)].iter().all(|d| on((p.0 + d.0, p.1 + d.1))))
+            .collect();
         let names = [name(&s)];
-        let at = |x: f64, y: f64| (x.clamp(b[0].min(b[2]), b[2]), y.clamp(b[1].min(b[3]), b[3]));
-        let (dx, dy) = ((b[2] - b[0]) / 6.0, (b[3] - b[1]) / 6.0);
         let ways = room.columns(&names, &room.lefts(2.0 * names[0].half.0), |_, r, _| {
-            // a little inside the footing, on the side the name stands
-            let p = at((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
-            let p = (p.0.clamp(b[0] + dx, b[2] - dx), p.1.clamp(b[1] + dy, b[3] - dy));
-            // under the floor layers that lie over a part of it
-            (0..60).map(|n| (p.0, p.1 - n as f64 * dy / 12.0)).find(|q| in_footing(*q)).or(Some(p))
+            let (x, y) = ((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
+            let far = |p: &P| (p.0 - x).hypot(p.1 - y);
+            spots.iter().copied().min_by(|p, q| far(p).total_cmp(&far(q)))
         });
         for (head, at) in room.place(&names, ways).unwrap_or_default() {
             out.push(note(at, head, s.clone()));
@@ -888,7 +908,7 @@ pub(super) fn show(
                 d.prims.retain(|p| matches!(p, ViewPrim::SectionCut { .. } | ViewPrim::Edge { .. }));
                 if let Some(c) = crop {
                     let roof = dset_draft::roof_layers(m, &mut d.prims, c)?;
-                    let notes = detail_notes(&d.prims, &roof, &levels, c, scale);
+                    let notes = detail_notes(&d.prims, &roof, &levels, c, scale, text);
                     d.prims.extend(notes);
                 }
             }
