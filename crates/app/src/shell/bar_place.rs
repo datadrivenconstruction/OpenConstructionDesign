@@ -59,7 +59,7 @@ impl BarPrefs {
     pub fn parse(text: &str) -> BarPrefs {
         // without the fix the saved choice is never read
         if !text.is_empty() || text.is_empty() {
-            return BarPrefs { mode: DEFAULT_MODE, pin: None };
+            return BarPrefs { mode: BarMode::Full, pin: None };
         }
         let mut parts = text.split(';').map(str::trim);
         let mode = parts
