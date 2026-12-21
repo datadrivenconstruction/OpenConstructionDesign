@@ -242,8 +242,72 @@ fn free_of(h: &Held, held: &HeldStorey, w: Mm) -> Vec<Free> {
     out
 }
 
-/// The project of `spec` with the vertical elements `h`.
+/// How the units of a stretch follow each other. The kept vent shafts cannot follow the rooms, so
+/// where they do not serve one order the next is tried.
+#[derive(Clone, Copy)]
+enum Order {
+    Packed,
+    /// The rooms with the most air per metre nearest to a vent shaft.
+    AirByShaft,
+    Mirrored,
+}
+
+/// The dry units of `list` in the order `o`, along the stretch from `x0` to `x1`.
+fn reorder(o: Order, list: &mut [usize], units: &[Unit], height: f64, (x0, x1): (Mm, Mm), vents: &[Mm]) {
+    let wets = list.iter().take_while(|&&i| units[i].wet).count();
+    let x0 = x0 + list[..wets].iter().map(|&i| units[i].len).sum::<Mm>();
+    let dry = &mut list[wets..];
+    match o {
+        Order::Packed => {}
+        Order::Mirrored => dry.reverse(),
+        Order::AirByShaft => {
+            let off = |v: Mm| (x0 - v).max(v - x1).max(0);
+            let Some(v) = vents.iter().copied().min_by_key(|&v| (off(v), v)) else { return };
+            let v = v.clamp(x0, x1.max(x0));
+            let air = |i: usize| {
+                let u = &units[i];
+                let q: f64 = u
+                    .pieces
+                    .iter()
+                    .map(|p| {
+                        let (s, e) = super::super::hvac::room_air(p.kind, m(p.u1 - p.u0) * m(p.v1 - p.v0), height, u.apartment);
+                        s.max(e)
+                    })
+                    .sum();
+                q / m(u.len.max(1))
+            };
+            let mut by: Vec<usize> = dry.to_vec();
+            by.sort_by(|&a, &b| air(b).total_cmp(&air(a)).then(a.cmp(&b)));
+            // both sides of the shaft fill evenly, the airy rooms first
+            let (mut west, mut east) = ((vec![], 0), (vec![], 0));
+            for i in by {
+                let len = units[i].len;
+                if (west.1 + len) * (x1 - v) <= (east.1 + len) * (v - x0) {
+                    west.0.push(i);
+                    west.1 += len;
+                } else {
+                    east.0.push(i);
+                    east.1 += len;
+                }
+            }
+            west.0.reverse();
+            west.0.extend(east.0);
+            dry.copy_from_slice(&west.0);
+        }
+    }
+}
+
+/// The project of `spec` with the vertical elements `h`: the first order of its rooms that the
+/// kept shafts serve, else the refusal of the packed one.
 pub(super) fn plan(spec: &ProjectSpec, h: &Held) -> Result<GProject, GenError> {
+    let first = ordered(spec, h, Order::Packed);
+    if !h.ventilated || first.is_ok() {
+        return first;
+    }
+    [Order::AirByShaft, Order::Mirrored].into_iter().find_map(|o| ordered(spec, h, o).ok()).map_or(first, Ok)
+}
+
+fn ordered(spec: &ProjectSpec, h: &Held, order: Order) -> Result<GProject, GenError> {
     let n = spec.floors as usize;
     if h.storeys.len() != n {
         return Err(infeasible(format!("the core is fixed on {} floors, the brief has {n}", h.storeys.len())));
@@ -264,6 +328,13 @@ pub(super) fn plan(spec: &ProjectSpec, h: &Held) -> Result<GProject, GenError> {
     let core = h.storeys[0].rooms.iter().find(|r| r.kind == RoomKind::Stair && r.at.x0 > 0 && r.at.x1 < h.w);
     let (k0, k1) = core.map_or((0, 0), |r| (r.at.x0, r.at.x1));
     let f = Frame { w, d: h.d, ds, c: h.y1 - ds, k0, k1, left: k0, right: w - k1, lift_w: 0, strip: None, bay: None, ew: 0, ee: 0 };
+    let vents: Vec<Mm> = h.storeys[0]
+        .shafts
+        .iter()
+        .filter(|s| s.kind == crate::ShaftKind::Duct)
+        .filter_map(|s| bounds(&s.ring))
+        .map(|b| (b.x0 + b.x1) / 2)
+        .collect();
     let mut next_apt = 0;
     let mut cuts = vec![];
     let mut floors = vec![];
@@ -295,7 +366,7 @@ pub(super) fn plan(spec: &ProjectSpec, h: &Held) -> Result<GProject, GenError> {
         }
         let side = |to: Mm| units.iter().map(|u| fit_side(u, d, to.max(d))).collect::<Vec<Unit>>();
         let sides = [side(ds), side(dn)];
-        let lists = pack(&sides, &free, h.wet).ok_or_else(|| {
+        let mut lists = pack(&sides, &free, h.wet).ok_or_else(|| {
             let sum: Mm = units.iter().map(|u| u.len).sum();
             infeasible(format!(
                 "floor {}: the program needs {:.2} m of band, its longest room or flat {:.2} m; the fixed stairs and lifts leave {}",
@@ -305,8 +376,9 @@ pub(super) fn plan(spec: &ProjectSpec, h: &Held) -> Result<GProject, GenError> {
                 free.iter().map(|x| format!("{:.2} m", m(x.x1 - x.x0))).collect::<Vec<_>>().join(" + ")
             ))
         })?;
-        for (s, list) in free.iter().zip(&lists) {
-            segment(spec, &f, &mut cells, (&sides[usize::from(s.north)], list), (s.x0, s.x1 - s.x0), (s.north, false), &mut next_apt);
+        for (s, list) in free.iter().zip(&mut lists) {
+            reorder(order, list, &sides[usize::from(s.north)], held.height, (s.x0, s.x1), &vents);
+            segment(spec, &f, &mut cells, (&sides[usize::from(s.north)], &list[..]), (s.x0, s.x1 - s.x0), (s.north, false), &mut next_apt);
         }
         cuts.push(super::super::fire::cut_cells(spec, &mut cells, f.d, f.ds, h.y1));
         floors.push(cells);

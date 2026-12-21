@@ -75,8 +75,10 @@ struct Plan {
     /// The shafts from west to east.
     bays: Vec<Rect>,
     flows: Vec<Vec<[f64; 2]>>,
-    /// Largest flow of one storey that two mains from a riser carry.
-    floor_most: f64,
+    /// Largest flow one corridor main carries.
+    main: f64,
+    /// Air of the rooms west of each shaft's middle, per storey.
+    aside: Vec<Vec<[f64; 2]>>,
     cuts: Vec<Cut>,
 }
 
@@ -96,15 +98,18 @@ impl Plan {
         xs.extend([f64::MIN, f64::MAX]);
         xs.sort_by(f64::total_cmp);
         xs.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+        let west = |x: f64| -> Vec<[f64; 2]> {
+            rooms
+                .iter()
+                .map(|f| f.iter().filter(|r| centre(&r.0) < x).fold([0.0; 2], |a, r| [a[0] + r.1[0], a[1] + r.1[1]]))
+                .collect()
+        };
         let cuts = xs
             .into_iter()
             .map(|x| Cut {
                 x,
                 split: rooms.iter().flatten().filter(|r| r.0 .0 < x - 1e-6 && r.0 .2 > x + 1e-6).map(|r| (x - r.0 .0).min(r.0 .2 - x)).sum(),
-                west: rooms
-                    .iter()
-                    .map(|f| f.iter().filter(|r| centre(&r.0) < x).fold([0.0; 2], |a, r| [a[0] + r.1[0], a[1] + r.1[1]]))
-                    .collect(),
+                west: west(x),
             })
             .collect();
         let h_max = floors_h_max(p);
@@ -113,19 +118,20 @@ impl Plan {
             let q = (lo + hi) / 2.0;
             if main_fits(&dn, q, h_max) { lo = q } else { hi = q }
         }
-        Plan { flows: bays.iter().map(|r| bay_flows(&dn, *r)).collect(), bays, floor_most: 2.0 * lo, cuts }
+        Plan { flows: bays.iter().map(|r| bay_flows(&dn, *r)).collect(), aside: bays.iter().map(|r| west(centre(r))).collect(), bays, main: lo, cuts }
     }
 
     /// Air between two cuts, and the share of shaft `i` and of its mains it takes.
     fn load(&self, i: usize, a: usize, b: usize) -> (f64, [f64; 2]) {
-        let (mut sum, mut floor) = ([0.0f64; 2], 0.0f64);
-        for (w, e) in self.cuts[a].west.iter().zip(&self.cuts[b].west) {
-            let q = [e[0] - w[0], e[1] - w[1]];
-            sum = [sum[0] + q[0], sum[1] + q[1]];
-            floor = floor.max(q[0]).max(q[1]);
+        let (mut sum, mut most) = ([0.0f64; 2], 0.0f64);
+        for ((w, e), mid) in self.cuts[a].west.iter().zip(&self.cuts[b].west).zip(&self.aside[i]) {
+            for s in 0..2 {
+                sum[s] += e[s] - w[s];
+                // a storey past one main takes two, one to each side of the riser
+                most = most.max((mid[s] - w[s]).max(e[s] - mid[s]));
+            }
         }
-        let mains = if self.floor_most > 0.0 { floor / self.floor_most } else { f64::INFINITY };
-        (taken_share(&self.flows[i], sum).max(if floor > 0.0 { mains } else { 0.0 }), sum)
+        (taken_share(&self.flows[i], sum).max(taken_share(&[[self.main; 2]], [most; 2])), sum)
     }
 
     /// The zones that use the most shafts, then split the fewest rooms, while each takes at most
@@ -227,10 +233,11 @@ pub(super) fn too_small(spec: &ProjectSpec, p: &GProject, bays: &[Rect]) -> GenE
     let most = plan.flows.iter().flat_map(|f| f.iter().map(|c| c[0].min(c[1])).reduce(f64::max)).sum::<f64>();
     GenError::Infeasible(format!(
         "the {} kept vent shafts do not serve the layout: it needs {:.0} m3/h of supply and {:.0} m3/h of extract, \
-         their risers carry about {most:.0} m3/h of each",
+         their risers carry about {most:.0} m3/h of each and a corridor main {:.0} m3/h to one side of a shaft",
         bays.len(),
         need[0],
-        need[1]
+        need[1],
+        plan.main
     ))
 }
 
@@ -259,7 +266,8 @@ mod tests {
         xs.dedup();
         let west = |x: f64| rooms.iter().filter(|r| (r.0 + r.1) / 2.0 < x).map(|r| r.2).sum::<f64>();
         let cuts = xs.into_iter().map(|x| Cut { x, split: 0.0, west: vec![[west(x); 2]] }).collect();
-        Plan { flows: bays.iter().map(|r| bay_flows(&dn(), *r)).collect(), bays, floor_most: f64::MAX, cuts }
+        let aside = bays.iter().map(|b| vec![[west((b.0 + b.2) / 2.0); 2]]).collect();
+        Plan { flows: bays.iter().map(|r| bay_flows(&dn(), *r)).collect(), bays, main: f64::MAX, aside, cuts }
     }
 
     /// A small shaft beside a large one: equal halves overload the small one, the cut moves until
