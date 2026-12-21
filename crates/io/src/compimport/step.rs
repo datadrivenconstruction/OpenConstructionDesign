@@ -30,9 +30,6 @@ fn ifc_name(t: &str) -> Option<&'static str> {
         "B_SPLINE_CURVE_WITH_KNOTS" => "IFCBSPLINECURVEWITHKNOTS",
         "PLANE" => "IFCPLANE",
         "CYLINDRICAL_SURFACE" => "IFCCYLINDRICALSURFACE",
-        "SPHERICAL_SURFACE" => "IFCSPHERICALSURFACE",
-        "TOROIDAL_SURFACE" => "IFCTOROIDALSURFACE",
-        "CONICAL_SURFACE" => "IFCCONICALSURFACE",
         "VERTEX_POINT" => "IFCVERTEXPOINT",
         "EDGE_CURVE" => "IFCEDGECURVE",
         "ORIENTED_EDGE" => "IFCORIENTEDEDGE",
@@ -111,45 +108,6 @@ fn args(a: &[Value], o: &mut String) {
     }
 }
 
-/// Curves that only wrap another one (the 3D curve of a surface curve, a seam, an intersection):
-/// id → the wrapped curve, followed to the end.
-fn curve_aliases(f: &StepFile) -> HashMap<u32, u32> {
-    let mut m = HashMap::new();
-    for (id, ty) in f.iter() {
-        if !matches!(ty, "SURFACE_CURVE" | "SEAM_CURVE" | "INTERSECTION_CURVE") {
-            continue;
-        }
-        if let Some(Value::Ref(r)) = f.get(id).and_then(|e| e.args().get(1).cloned()) {
-            m.insert(id, r);
-        }
-    }
-    let first = m.clone();
-    for v in m.values_mut() {
-        let mut hops = 0;
-        while let Some(&n) = first.get(&*v) {
-            *v = n;
-            hops += 1;
-            if hops > 8 {
-                break;
-            }
-        }
-    }
-    m
-}
-
-/// References to a wrapping curve replaced by the wrapped one.
-fn through(v: &mut Value, alias: &HashMap<u32, u32>) {
-    match v {
-        Value::Ref(r) => {
-            if let Some(&t) = alias.get(r) {
-                *r = t;
-            }
-        }
-        Value::List(l) | Value::Typed(_, l) => l.iter_mut().for_each(|x| through(x, alias)),
-        _ => {}
-    }
-}
-
 /// Rational B-spline curve written as a complex instance → the IFC rational curve.
 fn rational_curve(parts: &[Value]) -> Option<Vec<Value>> {
     let part = |n: &str| {
@@ -201,33 +159,6 @@ fn unit(f: &StepFile) -> f64 {
     1e-3
 }
 
-/// Radians per plane angle unit of the file (degrees or grads when it says so).
-fn angle_unit(f: &StepFile) -> f64 {
-    for (id, ty) in f.iter() {
-        if ty != "COMPLEX" {
-            continue;
-        }
-        let Some(e) = f.get(id) else { continue };
-        let a = e.args();
-        if !a.iter().any(|p| matches!(p, Value::Typed(t, _) if t == "PLANE_ANGLE_UNIT")) {
-            continue;
-        }
-        for p in a {
-            if let Value::Typed(t, x) = p {
-                if t == "CONVERSION_BASED_UNIT" {
-                    let n = x.first().and_then(|v| v.as_str()).unwrap_or("").to_ascii_uppercase();
-                    return match n.as_str() {
-                        "DEGREE" | "DEGREES" => std::f64::consts::PI / 180.0,
-                        "GRAD" | "GON" => std::f64::consts::PI / 200.0,
-                        _ => 1.0,
-                    };
-                }
-            }
-        }
-    }
-    1.0
-}
-
 /// Colour of a styled item: the first RGB under its styles.
 fn colours(f: &StepFile) -> HashMap<u32, String> {
     let mut out = HashMap::new();
@@ -268,8 +199,6 @@ pub fn read(bytes: &[u8]) -> Result<Source, String> {
     let mut items = vec![];
     let mut unknown: HashMap<String, usize> = HashMap::new();
     let col = colours(&f);
-    let alias = curve_aliases(&f);
-    let angle = angle_unit(&f);
     let mut name = String::new();
     for (id, ty) in f.iter() {
         let Some(e) = f.get(id) else { continue };
@@ -286,20 +215,13 @@ pub fn read(bytes: &[u8]) -> Result<Source, String> {
             match ifc_name(ty) {
                 Some(n) => (n, a.get(1..).unwrap_or(&[]).to_vec()),
                 None => {
-                    if (ty.ends_with("_SURFACE") || ty.ends_with("_CURVE")) && !alias.contains_key(&id) {
+                    if ty.ends_with("_SURFACE") || ty.ends_with("_CURVE") {
                         *unknown.entry(ty.to_string()).or_default() += 1;
                     }
                     continue;
                 }
             }
         };
-        let mut rest = rest;
-        rest.iter_mut().for_each(|v| through(v, &alias));
-        if ty == "CONICAL_SURFACE" {
-            if let Some(Value::Real(x)) = rest.get_mut(2) {
-                *x *= angle;
-            }
-        }
         let _ = write!(text, "#{id}={n}(");
         args(&rest, &mut text);
         text.push_str(");\n");

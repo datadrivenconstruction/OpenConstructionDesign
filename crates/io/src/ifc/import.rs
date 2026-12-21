@@ -733,8 +733,6 @@ struct Rd<'a> {
     frames: HashMap<u32, Frame>,
     /// Mapped representation meshes by map id (instanced items reuse them).
     maps: HashMap<u32, tess::Tri>,
-    /// Edge curves bounding a doubly curved face (sampled finer so cell centres stay in tolerance).
-    fine: std::cell::OnceCell<HashSet<u32>>,
 }
 
 impl<'a> Rd<'a> {
@@ -1450,7 +1448,6 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         angle: units.angle,
         frames: HashMap::new(),
         maps: HashMap::new(),
-        fine: Default::default(),
     };
 
     // relations
