@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Datum shift grids (NTv2) and their on-demand download: the grid is fetched once from the
+//! Datum shift grids (NTv2, or GeoTIFF with latitude and longitude offsets) and their on-demand download: the grid is fetched once from the
 //! publisher, its SHA-256 checked against the one written down here, and kept in the cache.
 //! Shifts are bilinear between the four nodes around a position, the finest sub-grid that holds
 //! it wins.
@@ -106,6 +106,63 @@ pub fn parse(bytes: &[u8]) -> Result<Ntv2, String> {
     Ok(Ntv2 { subs })
 }
 
+/// Arc-seconds in the unit a band names; arc-seconds when it names none.
+fn arc_seconds(unit: Option<&str>) -> Result<f64, String> {
+    match unit.unwrap_or("arc-second") {
+        "arc-second" => Ok(1.0),
+        "degree" => Ok(3600.0),
+        "radian" => Ok(1_f64.to_degrees() * 3600.0),
+        u => Err(format!("shifts in `{u}` are not supported")),
+    }
+}
+
+/// A GeoTIFF shift grid on longitude and latitude: the bands named `latitude_offset` and
+/// `longitude_offset` (else the first and the second), added to a position to get to the
+/// target datum. Longitude offsets count east unless the file says `west`.
+pub fn parse_geotiff(bytes: &[u8]) -> Result<Ntv2, String> {
+    let mut subs = vec![];
+    for r in crate::topo::geotiff::read_rasters(bytes)? {
+        if !r.geographic || r.dx <= 0.0 {
+            return Err("the shift grid is not laid out in longitude and latitude".into());
+        }
+        let band = |name: &str, other: usize| {
+            let named = r.items.iter().any(|i| i.0 == "DESCRIPTION");
+            let at = r.items.iter().find(|i| i.0 == "DESCRIPTION" && i.2 == name).and_then(|i| i.1);
+            at.or((!named).then_some(other)).filter(|b| *b < r.bands.len()).ok_or_else(|| format!("the grid has no {name}"))
+        };
+        let (la, lo) = (band("latitude_offset", 0)?, band("longitude_offset", 1)?);
+        let ka = arc_seconds(r.item("UNITTYPE", la))?;
+        // the nodes keep the NTv2 sense: longitude shifts positive to the west
+        let west = r.item("positive_value", lo) == Some("west");
+        let ko = arc_seconds(r.item("UNITTYPE", lo))? * if west { 1.0 } else { -1.0 };
+        if r.w < 2 || r.h < 2 {
+            return Err("a sub-grid has an empty extent".into());
+        }
+        let x0 = if r.x0 >= 180.0 { r.x0 - 360.0 } else { r.x0 };
+        let y1 = r.y0 + (r.h - 1) as f64 * r.dy;
+        let mut nodes = Vec::with_capacity(r.w * r.h);
+        for row in 0..r.h {
+            let y = if r.dy > 0.0 { row } else { r.h - 1 - row };
+            for x in (0..r.w).rev() {
+                let i = y * r.w + x;
+                nodes.push([(r.bands[la][i] * ka) as f32, (r.bands[lo][i] * ko) as f32]);
+            }
+        }
+        subs.push(Sub {
+            s_lat: r.y0.min(y1) * 3600.0,
+            n_lat: r.y0.max(y1) * 3600.0,
+            e_long: -(x0 + (r.w - 1) as f64 * r.dx) * 3600.0,
+            w_long: -x0 * 3600.0,
+            lat_inc: r.dy.abs() * 3600.0,
+            long_inc: r.dx * 3600.0,
+            rows: r.h,
+            cols: r.w,
+            nodes,
+        });
+    }
+    Ok(Ntv2 { subs })
+}
+
 impl Sub {
     fn holds(&self, lat: f64, lon_w: f64) -> bool {
         (self.s_lat..=self.n_lat).contains(&lat) && (self.e_long..=self.w_long).contains(&lon_w)
@@ -135,6 +192,8 @@ impl Ntv2 {
             .filter(|s| s.rows >= 2 && s.cols >= 2 && s.holds(lat, lon_w))
             .min_by(|a, b| a.lat_inc.total_cmp(&b.lat_inc))
             .map(|s| s.shift(lat, lon_w))
+            // next to a node without a value
+            .filter(|s| s.iter().all(|v| v.is_finite()))
     }
 
     /// Longitude and latitude (degrees) in the target datum of a position in the source datum;

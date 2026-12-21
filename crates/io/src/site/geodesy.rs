@@ -3,7 +3,8 @@
 //! Datum steps between ellipsoids: geocentric Cartesian coordinates, the seven-parameter
 //! similarity (Helmert) transformation in both rotation conventions with its exact inverse,
 //! the Swiss oblique cylindrical projection (rigorous formulas of the national survey), and
-//! Transverse Mercator by the truncated series that some surveys publish as the definition.
+//! Transverse Mercator by the truncated series that some surveys publish as the definition, and
+//! the oblique stereographic projection.
 //! Angles are degrees at the interface, radians inside; lengths metres.
 
 use super::crs::{Ellipsoid, Tm};
@@ -261,5 +262,105 @@ impl TmSeries {
             return Err("the position is outside this coordinate system".into());
         }
         Ok((self.0.lon0 + dlon.to_degrees(), lat.to_degrees()))
+    }
+}
+
+/// Oblique and equatorial stereographic projection through one conformal sphere at the origin:
+/// IOGP Publication 373-7-2 (Geomatics Guidance Note 7, part 2, September 2019), section
+/// 3.3.1.1, EPSG method 9809. The way back from the plane to the sphere is the inverse
+/// stereographic projection of the sphere, which has no special case in the south.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ObliqueStereo {
+    pub ell: Ellipsoid,
+    /// Natural origin, degrees; not a pole.
+    pub lat0: f64,
+    pub lon0: f64,
+    pub k0: f64,
+    pub fe: f64,
+    pub fnn: f64,
+}
+
+struct StereoK {
+    e: f64,
+    /// Radius of the conformal sphere, exponent and constant of the conformal latitude.
+    r: f64,
+    n: f64,
+    c: f64,
+    /// Conformal latitude of the origin.
+    chi0: f64,
+}
+
+/// `[S1 (S2)^e]^n` of a latitude (radians).
+fn stereo_w(phi: f64, e: f64, n: f64) -> f64 {
+    let s = phi.sin();
+    ((1.0 + s) / (1.0 - s) * ((1.0 - e * s) / (1.0 + e * s)).powf(e)).powf(n)
+}
+
+impl ObliqueStereo {
+    fn consts(&self) -> StereoK {
+        let e2 = self.ell.f * (2.0 - self.ell.f);
+        let (e, phi0) = (e2.sqrt(), self.lat0.to_radians());
+        let s = phi0.sin();
+        let q = 1.0 - e2 * s * s;
+        let r = self.ell.a * (1.0 - e2).sqrt() / q;
+        let n = (1.0 + e2 * phi0.cos().powi(4) / (1.0 - e2)).sqrt();
+        let w1 = stereo_w(phi0, e, n);
+        let x = (w1 - 1.0) / (w1 + 1.0);
+        let c = (n + s) * (1.0 - x) / ((n - s) * (1.0 + x));
+        let w2 = c * w1;
+        StereoK { e, r, n, c, chi0: ((w2 - 1.0) / (w2 + 1.0)).asin() }
+    }
+
+    pub fn forward(&self, lon: f64, lat: f64) -> Result<(f64, f64), String> {
+        if !(lon.is_finite() && lat.abs() < 90.0) {
+            return Err("the position is outside this coordinate system".into());
+        }
+        let k = self.consts();
+        let w = k.c * stereo_w(lat.to_radians(), k.e, k.n);
+        let chi = ((w - 1.0) / (w + 1.0)).asin();
+        let dlon = (lon - self.lon0 + 180.0).rem_euclid(360.0) - 180.0;
+        let d = k.n * dlon.to_radians();
+        let b = 1.0 + chi.sin() * k.chi0.sin() + chi.cos() * k.chi0.cos() * d.cos();
+        // the point opposite the origin has no image, its surroundings no useful one
+        if b < 1e-3 {
+            return Err("the position is too far from the origin of this system".into());
+        }
+        let m = 2.0 * k.r * self.k0 / b;
+        let north = chi.sin() * k.chi0.cos() - chi.cos() * k.chi0.sin() * d.cos();
+        Ok((self.fe + m * chi.cos() * d.sin(), self.fnn + m * north))
+    }
+
+    pub fn inverse(&self, e_: f64, n_: f64) -> Result<(f64, f64), String> {
+        let k = self.consts();
+        let (x, y) = (e_ - self.fe, n_ - self.fnn);
+        let rho = x.hypot(y);
+        if !rho.is_finite() {
+            return Err("the position is not a number".into());
+        }
+        if rho == 0.0 {
+            return Ok((self.lon0, self.lat0));
+        }
+        let c = 2.0 * (rho / (2.0 * k.r * self.k0)).atan();
+        let sin_chi = c.cos() * k.chi0.sin() + y / rho * c.sin() * k.chi0.cos();
+        let d = (x * c.sin()).atan2(rho * k.chi0.cos() * c.cos() - y * k.chi0.sin() * c.sin());
+        if sin_chi.abs() >= 1.0 {
+            return Err("the position is outside this coordinate system".into());
+        }
+        let e2 = k.e * k.e;
+        let psi = 0.5 * ((1.0 + sin_chi) / (k.c * (1.0 - sin_chi))).ln() / k.n;
+        let mut phi = 2.0 * psi.exp().atan() - std::f64::consts::FRAC_PI_2;
+        for _ in 0..30 {
+            let s = phi.sin();
+            let at = (phi / 2.0 + FRAC_PI_4).tan().ln() + k.e / 2.0 * ((1.0 - k.e * s) / (1.0 + k.e * s)).ln();
+            let step = (at - psi) * phi.cos() * (1.0 - e2 * s * s) / (1.0 - e2);
+            phi -= step;
+            if step.abs() < 1e-14 {
+                break;
+            }
+        }
+        if !phi.is_finite() || phi.abs() >= std::f64::consts::FRAC_PI_2 {
+            return Err("the position is outside this coordinate system".into());
+        }
+        Ok((self.lon0 + (d / k.n).to_degrees(), phi.to_degrees()))
     }
 }

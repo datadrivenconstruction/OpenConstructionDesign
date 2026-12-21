@@ -12,7 +12,7 @@
 //! (bilinear), whose model accuracy swisstopo states as 1-3 cm.
 
 use super::crs::{Crs, GRS80};
-use super::geodesy::{from_ecef, to_ecef, Helmert, SwissObl};
+use super::geodesy::{from_ecef, to_ecef, Helmert, ObliqueStereo, SwissObl};
 use super::national::*;
 use super::vgrid::*;
 use super::web::{Cache, Fetch, Net, Run};
@@ -95,8 +95,9 @@ fn uk_forward_errors(p: &OsPack) -> (usize, f64, f64) {
 fn great_britain_matches_the_ordnance_survey_test_points_to_a_millimetre() {
     let (n, en, hh) = uk_forward_errors(os_pack());
     assert_eq!(n, 40);
-    assert!(en <= 0.001, "easting/northing off by {en} m");
-    assert!(hh <= 0.001, "ODN height off by {hh} m");
+    // the published results are rounded to 1 mm, so half a millimetre is the rounding itself
+    assert!(en <= 0.0005, "easting/northing off by {en} m");
+    assert!(hh <= 0.0005 + 1e-9, "ODN height off by {hh} m");
 }
 
 #[test]
@@ -116,9 +117,10 @@ fn great_britain_back_to_etrs89_matches_the_ordnance_survey_test_points() {
         }
         n += 1;
     }
-    assert!(n >= 35, "only {n} points compared");
-    assert!(pos <= 0.001, "position off by {pos} m");
-    assert!(hh <= 0.001, "ellipsoidal height off by {hh} m");
+    assert_eq!(n, 40);
+    // the published way back is given to 1e-11 degrees and 0.1 mm
+    assert!(pos <= 0.0001, "position off by {pos} m");
+    assert!(hh <= 0.0001, "ellipsoidal height off by {hh} m");
 }
 
 #[test]
@@ -231,6 +233,38 @@ fn swiss_projection_reproduces_the_rigi_example_both_ways() {
     assert!((e - 2_679_520.05).abs() < 0.005 && (n - 1_212_273.44).abs() < 0.005, "{e} {n}");
     let (blon, blat) = p.inverse(2_679_520.05, 1_212_273.44);
     assert!((blat - lat).abs() * 3600.0 < 3e-4 && (blon - lon).abs() * 3600.0 < 3e-4, "{blon} {blat}");
+}
+
+/// IOGP Publication 373-7-2 (Geomatics Guidance Note 7, part 2, September 2019), section
+/// 3.3.1.1, page 72 (https://www.iogp.org/wp-content/uploads/2019/09/373-07-02.pdf): 53 N, 6 E
+/// on Bessel 1841 gives E 196105.283, N 557057.739.
+#[test]
+fn oblique_stereographic_reproduces_the_published_example_both_ways() {
+    let p = ObliqueStereo {
+        ell: super::crs::Ellipsoid { a: 6_377_397.155, f: 1.0 / 299.15281 },
+        lat0: dms([52.0, 9.0, 22.178]),
+        lon0: dms([5.0, 23.0, 15.500]),
+        k0: 0.999_907_9,
+        fe: 155_000.0,
+        fnn: 463_000.0,
+    };
+    let (e, n) = p.forward(6.0, 53.0).unwrap();
+    assert!((e - 196_105.283).abs() < 0.001 && (n - 557_057.739).abs() < 0.001, "{e} {n}");
+    assert!(metres(p.inverse(196_105.283, 557_057.739).unwrap(), (6.0, 53.0)) < 0.001);
+    assert_eq!(p.inverse(155_000.0, 463_000.0).unwrap(), (p.lon0, p.lat0));
+    // the same projection in the southern half is its mirror image, and both invert exactly
+    let s = ObliqueStereo { lat0: -p.lat0, ..p };
+    let equator = ObliqueStereo { lat0: 0.0, ..p };
+    for (dx, dy) in [(0.5, 0.8), (-2.0, 1.5), (3.0, -4.0), (0.0, 2.0)] {
+        let (a, b) = (p.forward(p.lon0 + dx, p.lat0 + dy).unwrap(), s.forward(p.lon0 + dx, -p.lat0 - dy).unwrap());
+        assert!((a.0 - b.0).abs() < 1e-6 && (a.1 - p.fnn + b.1 - p.fnn).abs() < 1e-6, "{a:?} {b:?}");
+        for q in [&p, &s, &equator] {
+            let (lon, lat) = (q.lon0 + dx, q.lat0 + dy);
+            let (x, y) = q.forward(lon, lat).unwrap();
+            assert!(metres(q.inverse(x, y).unwrap(), (lon, lat)) < 1e-6, "{lon} {lat}");
+        }
+    }
+    assert!(p.forward(p.lon0 + 180.0, -p.lat0).is_err() && p.forward(6.0, f64::NAN).is_err());
 }
 
 #[test]

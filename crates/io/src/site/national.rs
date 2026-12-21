@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! National grids with their official datum and height models, through one pipeline:
 //! ETRS89 longitude, latitude and ellipsoidal height -> optional datum step (Helmert between
-//! ellipsoids) -> projection (Transverse Mercator or Swiss oblique cylindrical) -> optional
+//! ellipsoids) -> projection (Transverse Mercator, Swiss oblique
+//! cylindrical or oblique stereographic) -> optional
 //! shift grid in the projected plane (easting, northing and height shifts) -> height from a
 //! geoid grid. The way back undoes the plane shift by iteration, then the projection by its own
 //! inverse, then the datum step by iteration. A system is a table entry: its numbers name the publication they come
@@ -10,8 +11,8 @@
 //! written here and kept in the cache.
 
 use super::crs::{tm_forward, tm_inverse, Ellipsoid, Tm, GRS80};
-use super::geodesy::{from_ecef, to_ecef, Helmert, SwissObl, TmSeries};
-use super::vgrid::{parse_agr, parse_gtx, parse_node_list, GridSet};
+use super::geodesy::{from_ecef, to_ecef, Helmert, ObliqueStereo, SwissObl, TmSeries};
+use super::vgrid::{parse_agr, parse_geotiff, parse_gtx, parse_node_list, GridSet};
 use super::web::{Cache, Net, Run};
 use sha2::{Digest, Sha256};
 use std::io::Read;
@@ -37,6 +38,7 @@ pub enum Plane {
     /// Transverse Mercator by the series the survey publishes as the definition.
     TmSeries(TmSeries),
     Swiss(SwissObl),
+    Stereo(ObliqueStereo),
 }
 
 impl Plane {
@@ -45,6 +47,7 @@ impl Plane {
             Plane::Tm(p) => tm_forward(p, lon, lat),
             Plane::TmSeries(p) => p.forward(lon, lat),
             Plane::Swiss(p) => Ok(p.forward(lon, lat)),
+            Plane::Stereo(p) => p.forward(lon, lat),
         }
     }
     fn unproject(&self, x: f64, y: f64) -> Result<(f64, f64), String> {
@@ -52,6 +55,7 @@ impl Plane {
             Plane::Tm(p) => tm_inverse(p, x, y),
             Plane::TmSeries(p) => p.inverse(x, y),
             Plane::Swiss(p) => Ok(p.inverse(x, y)),
+            Plane::Stereo(p) => p.inverse(x, y),
         }
     }
 }
@@ -74,6 +78,8 @@ pub enum GeoidFormat {
     Agr,
     /// Binary GTX in ETRS89 longitude and latitude.
     Gtx,
+    /// GeoTIFF in ETRS89 longitude and latitude, the first band.
+    GeoTiff,
 }
 
 /// Geoid heights above the ETRS89 ellipsoid: orthometric height = ellipsoidal height - value.
@@ -285,6 +291,7 @@ pub fn read_grids(sys: &National, member: &dyn Fn(&'static Source) -> Result<Vec
         g.geoid = Some(match q.format {
             GeoidFormat::Agr => parse_agr(&String::from_utf8_lossy(&b))?,
             GeoidFormat::Gtx => parse_gtx(&b)?,
+            GeoidFormat::GeoTiff => parse_geotiff(&b)?,
         });
     }
     Ok(g)

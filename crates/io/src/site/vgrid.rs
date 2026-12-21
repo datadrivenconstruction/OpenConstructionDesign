@@ -3,7 +3,7 @@
 //! Regular value grids for height models (geoid, quasi-geoid) and shift grids laid out in a
 //! projected plane: one or more values per node, bilinear between the four nodes around a
 //! position. Read from ESRI ASCII grids (one or more tiles one after the other), from binary
-//! GTX files and from the node-list text layout (`record, easting, northing, values...`).
+//! GTX files, from GeoTIFF grids (every band a value, one tile per image) and from the node-list text layout (`record, easting, northing, values...`).
 //! A node without a value (no-data) makes every position next to it unanswered.
 
 /// Values on a regular grid; node (0, 0) is the south-west one, rows run north.
@@ -164,6 +164,36 @@ pub fn parse_gtx(b: &[u8]) -> Result<GridSet, String> {
         }
     }
     Ok(GridSet { tiles: vec![g] })
+}
+
+/// A GeoTIFF grid model: every image is a tile, every band a value per node. Finer images are
+/// asked first, so a detail grid wins over the one around it. Longitudes from 180 up are moved
+/// to -180..180.
+pub fn parse_geotiff(b: &[u8]) -> Result<GridSet, String> {
+    let mut tiles = vec![];
+    for r in crate::topo::geotiff::read_rasters(b)? {
+        if r.items.iter().any(|i| i.0 == "constant_offset") {
+            return Err("a grid with a constant offset is not supported".into());
+        }
+        let (mut x0, y0) = (r.x0.min(r.x0 + (r.w - 1) as f64 * r.dx), r.y0.min(r.y0 + (r.h - 1) as f64 * r.dy));
+        if r.geographic && x0 >= 180.0 {
+            x0 -= 360.0;
+        }
+        let mut g = Grid2::new(x0, y0, r.dx.abs(), r.dy.abs(), r.w, r.h, r.bands.len())?;
+        let mut v = vec![0.0; r.bands.len()];
+        for row in 0..r.h {
+            for col in 0..r.w {
+                for (o, b) in v.iter_mut().zip(&r.bands) {
+                    *o = b[row * r.w + col];
+                }
+                let c = if r.dx > 0.0 { col } else { r.w - 1 - col };
+                g.set(c, if r.dy > 0.0 { row } else { r.h - 1 - row }, &v);
+            }
+        }
+        tiles.push(g);
+    }
+    tiles.sort_by(|a, b| a.dy.total_cmp(&b.dy));
+    Ok(GridSet { tiles })
 }
 
 /// A node-list text grid: a header line, then `record, x, y, value...` per node, where the

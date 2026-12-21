@@ -29,6 +29,8 @@ mod web_tests;
 mod grid_tests;
 #[cfg(test)]
 mod national_tests;
+#[cfg(test)]
+mod grid_tiff_tests;
 
 pub use cityjson::parse_cityjson;
 pub use geojson::parse_geojson;
