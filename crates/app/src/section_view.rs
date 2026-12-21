@@ -43,6 +43,10 @@ pub struct SectionView {
     edit: crate::section_edit::SectionEdit,
     /// The section's crop region: frame, drag and the clip of what is drawn.
     crop: crate::plan_crop::CropUi,
+    /// Tags and dimensions of a plan view, edited by hand.
+    ann: crate::modify_tools::ann_edit::AnnEdit,
+    /// Level marks, grid bubbles and room tags of a section or elevation, placed by hand.
+    marks: crate::modify_tools::ann_edit::MarkSel,
 }
 
 /// (level of a plan or none, view, editor revision).
@@ -501,6 +505,10 @@ impl SectionView {
         let key = plan_level.map_or(ddc_model::ViewKey::Section(id), ddc_model::ViewKey::Plan);
         let gfx = crate::view_gfx_ui::layer(ed, key);
         gfx.paint.retain_prims(&mut d.prims);
+        if plan_level.is_none() {
+            // the marks stand where the user put them (the sheet's copy gets the same shifts)
+            let _ = ed.model.place_view_hands(key, &mut d.prims);
+        }
         // selection: the section under the cursor, else the nearest edge (5 px)
         let pick = |p: Pos2| -> Option<(&'static str, i64)> {
             let w = to_w(p);
@@ -572,7 +580,21 @@ impl SectionView {
             && !level_tool
             && !measuring
             && self.crop.input(ui, &resp, ed, ddc_model::ViewKey::Section(id), &to_v, &to_w);
-        let editing = !crop_took && !level_tool && !hosted && !measuring && !crate::annot_text::dragging();
+        let free = !crop_took && !level_tool && !hosted && !measuring && !crate::annot_text::dragging();
+        let ann_took = free
+            && match plan_level {
+                Some(l) => {
+                    let (r, to_m) = (crate::overlay::GRIP_HIT_PX as f64 / s, |p: Pos2| to_w(p));
+                    self.ann.input(ui, &resp, ed, l, l, 0.0, &to_m, r)
+                }
+                None if spec.is_some() => {
+                    let handles = crate::modify_tools::ann_edit::mark_handles(&d.prims);
+                    let r = crate::overlay::GRIP_HIT_PX as f64 / s;
+                    self.marks.input(ui, &resp, ed, key, &handles, &|p| to_w(p), r)
+                }
+                None => false,
+            };
+        let editing = free && !ann_took;
         match &frame {
             Some(f) if editing => {
                 if resp.drag_started_by(egui::PointerButton::Primary) {
@@ -593,7 +615,7 @@ impl SectionView {
             }
             _ => self.edit.cancel(),
         }
-        if resp.clicked() && !crop_took && !level_tool && !anno_used && !hosted && !measuring {
+        if resp.clicked() && !crop_took && !level_tool && !anno_used && !hosted && !measuring && !ann_took {
             ed.selection = resp
                 .interact_pointer_pos()
                 .and_then(pick)
@@ -814,6 +836,10 @@ impl SectionView {
             crate::modify_tools::dims::draw_level(&painter, ed, l, &anno_to_s, t);
             let tags = self.plan_tags(ed, l);
             crate::modify_tools::tags::draw_tag_list(&painter, tags, &anno_to_s, t, None);
+            self.ann.draw(ed, &painter, &|q| to_s((q.x, q.y)), t);
+        } else if spec.is_some() {
+            let handles = crate::modify_tools::ann_edit::mark_handles(&d.prims);
+            self.marks.draw(&painter, &handles, &|q| to_s((q.x, q.y)), t);
         }
         crate::annot_text::draw(ui, &painter, rect, ed, t, &anno_to_s, anno_view);
         // tool preview (session, else the wall draft of the plan) as its cut by this view

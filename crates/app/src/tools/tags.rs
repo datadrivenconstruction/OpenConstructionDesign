@@ -325,14 +325,24 @@ pub fn draw_tag_list(
         let anchor = to_s(v2(tag.anchor.0, tag.anchor.1));
         if tag.spec.leader && !r.expand(2.0).contains(anchor) {
             // leader from the nearest frame point to the host, dot on the host
+            // a bent leader runs from the frame to its elbow, then to the host
+            let elbow = tag.elbow.map(|e| to_s(v2(e.0, e.1)));
+            let tip = elbow.unwrap_or(anchor);
             let from = egui::pos2(
-                anchor.x.clamp(r.left(), r.right()),
-                anchor.y.clamp(r.top(), r.bottom()),
+                tip.x.clamp(r.left(), r.right()),
+                tip.y.clamp(r.top(), r.bottom()),
             );
-            p.line_segment([from, anchor], Stroke::new(1.0, col));
+            let mut pts = vec![from];
+            pts.extend(elbow);
+            pts.push(anchor);
+            p.add(egui::Shape::line(pts, Stroke::new(1.0, col)));
             p.circle_filled(anchor, 2.2, col);
         }
         let st = Stroke::new(1.0, col);
+        if tag.angle.abs() > 1e-6 {
+            draw_turned(p, tag, r, px, &font, st, hot == Some(tag.id), t);
+            continue;
+        }
         match tag.cat {
             TagCat::Door => {
                 p.rect_filled(r, r.height() / 2.0, t.paper);
@@ -382,6 +392,44 @@ pub fn draw_tag_list(
             );
             p.galley(at, g, c);
         }
+    }
+}
+
+/// A tag whose text is turned (along its element or upright): frame and lines turn about the
+/// middle of the head; the frame is a plain polygon.
+#[allow(clippy::too_many_arguments)]
+fn draw_turned(p: &egui::Painter, tag: &Tag, r: egui::Rect, px: f32, font: &egui::FontId, st: Stroke, hot: bool, t: &Tokens) {
+    let c = r.center();
+    // model angles turn counter-clockwise, the screen's y points down
+    let rot = egui::emath::Rot2::from_angle(-(tag.angle as f32));
+    let at = |q: Pos2| c + rot * (q - c);
+    let (hw, hh) = (r.width() / 2.0, r.height() / 2.0);
+    let outline: Vec<Pos2> = match tag.cat {
+        TagCat::Window => {
+            let k = hh * 0.6;
+            vec![
+                egui::pos2(c.x - hw - k, c.y),
+                egui::pos2(c.x - hw, c.y - hh),
+                egui::pos2(c.x + hw, c.y - hh),
+                egui::pos2(c.x + hw + k, c.y),
+                egui::pos2(c.x + hw, c.y + hh),
+                egui::pos2(c.x - hw, c.y + hh),
+            ]
+        }
+        _ => vec![r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom()],
+    };
+    let fill = if tag.cat == TagCat::Room { t.paper.gamma_multiply(0.85) } else { t.paper };
+    let line = if tag.cat == TagCat::Room && !hot { Stroke::NONE } else { st };
+    p.add(egui::Shape::convex_polygon(outline.into_iter().map(at).collect(), fill, line));
+    let lines = tag_lines(tag);
+    let lh = px * 1.25;
+    let y0 = c.y - lh * lines.len() as f32 / 2.0;
+    for (i, s) in lines.iter().enumerate() {
+        let col = if i == 0 { t.text } else { t.text_dim };
+        let g = p.layout_no_wrap(s.clone(), font.clone(), col);
+        let mid = at(egui::pos2(c.x, y0 + lh * (i as f32 + 0.5)));
+        let shape = egui::epaint::TextShape::new(mid - g.size() / 2.0, g, col).with_angle_and_anchor(-(tag.angle as f32), egui::Align2::CENTER_CENTER);
+        p.add(shape);
     }
 }
 

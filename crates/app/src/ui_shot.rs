@@ -70,6 +70,7 @@
 //!   scroll X,Y DX,DY  mouse wheel at screen points (DY > 0 moves the content down)
 //!   drag X,Y DX,DY [STEPS [l|m|r [1]]]   press, move in STEPS, release (screen points, 1 = a frame per move)
 //!   box X1,Y1 X2,Y2   drag a selection box on the plan, model metres
+//!   drag-at X,Y X2,Y2 [STEPS]   press and drag between two plan points, model metres (a tag, a dimension)
 //!   `shift+`, `ctrl+`, `alt+` before the first argument of at, tap, drag, box, scroll hold the key
 //!   key delete        any egui key name in any case: delete, F5, arrowleft, a
 //!   hide-cats A B    these categories hidden in 3D (window door other ...); none: all shown
@@ -102,6 +103,7 @@ const ACTIONS: &[&str] = &[
     "error",
     "scroll",
     "drag",
+    "drag-at",
     "box",
     "seq",
     "shots",
@@ -628,17 +630,23 @@ pub fn run(
                 r.pass(&mut app, vec![vec![egui::Event::PointerMoved(p)], vec![wheel]], 2);
                 r.mods.set(egui::Modifiers::NONE);
             }
-            "drag" | "box" => {
+            "drag" | "box" | "drag-at" => {
                 let (m, a) = split_mods(&s.arg);
                 let w: Vec<&str> = a.split_whitespace().collect();
-                let usage = if s.verb == "box" { "box X1,Y1 X2,Y2" } else { "drag X,Y DX,DY [STEPS [l|m|r [1]]]" };
+                let usage = match s.verb.as_str() {
+                    "box" => "box X1,Y1 X2,Y2",
+                    "drag-at" => "drag-at X,Y X2,Y2 [STEPS]",
+                    _ => "drag X,Y DX,DY [STEPS [l|m|r [1]]]",
+                };
                 let (&p0, &p1) = (w.first().ok_or_else(|| err(usage))?, w.get(1).ok_or_else(|| err(usage))?);
                 let (a0, a1) = (pair_of(s, p0)?, pair_of(s, p1)?);
-                let (from, to, steps, button, shoot) = if s.verb == "box" {
+                let (from, to, steps, button, shoot) = if s.verb == "box" || s.verb == "drag-at" {
                     let on = |q: (f64, f64)| {
                         app.plan.screen_of(ddc_geom::v2(q.0, q.1)).ok_or_else(|| err("the plan is not on screen"))
                     };
-                    (on(a0)?, on(a1)?, 8, egui::PointerButton::Primary, false)
+                    // drag-at: both ends in model metres, as a person drags a tag or a dimension on the plan
+                    let steps = if s.verb == "box" { Ok(8) } else { w.get(2).map_or(Ok(20), |t| t.parse::<usize>()) };
+                    (on(a0)?, on(a1)?, steps.map_err(|_| err(usage))?, egui::PointerButton::Primary, false)
                 } else {
                     let from = egui::pos2(a0.0 as f32, a0.1 as f32);
                     let button = match w.get(3).copied().unwrap_or("l") {
