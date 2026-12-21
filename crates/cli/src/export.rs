@@ -447,6 +447,9 @@ pub fn apply_crs(m: &mut Model) -> Result<(), String> {
     m.edit_georef(&e).map(|_| ()).map_err(|e| e.to_string())
 }
 
+/// When set, the first sheet of an SVG export is written as a PNG this many pixels wide, with the
+/// text shaped as in the PDF (`ddc render --plan`).
+pub static PICTURE_WIDTH: std::sync::Mutex<Option<u32>> = std::sync::Mutex::new(None);
 pub static VIEW_LEVEL: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 /// Sheets made for `--view`: the only ones written.
@@ -600,11 +603,18 @@ fn svg_sheets(m: &Model, out: &Path, first: &Path, force: bool) -> Result<Vec<St
     let others: Vec<PathBuf> = sheets.iter().skip(1).map(|(d, _)| beside(&d.number, &d.name)).collect();
     let others: Vec<&Path> = others.iter().map(|p| p.as_path()).collect();
     check_new(out, &others, force)?;
+    let picture_px = *PICTURE_WIDTH.lock().map_err(|e| e.to_string())?;
     for (i, (def, sheet)) in sheets.iter().enumerate() {
         let o = ddc_io::svg::Options {
             title: format!("{} {}", def.number, def.name).trim().to_string(),
             ..Default::default()
         };
+        if let (0, Some(px)) = (i, picture_px) {
+            let page = sheet.to_pdf_sheet();
+            let img = ddc_io::pdf::picture(&page, f64::from(px) / page.width_mm.max(1.0));
+            std::fs::write(first, ddc_io::svg::png(&img)?).map_err(|e| e.to_string())?;
+            break;
+        }
         let svg = ddc_io::svg::write(&sheet.to_pdf_sheet(), &o)?;
         if i == 0 {
             std::fs::write(first, svg).map_err(|e| e.to_string())?;

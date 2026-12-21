@@ -358,12 +358,6 @@ pub fn picture(project: &Path, yaw: f32, pitch: f32, width: u32) -> Result<Pictu
     Ok(Picture { png: png_of(&shaded(&p), p.w, p.h, None)?, w: p.w, h: p.h, legend, covered })
 }
 
-/// PNG of an SVG page `width` pixels wide on white; text is not drawn (no fonts in the rasterizer).
-pub fn svg_png(svg: &str, width: u32) -> Result<(Vec<u8>, u32, u32), String> {
-    let (w, h, rgba) = ddc_ui::icons::rasterize_page(svg, width.clamp(256, MAX_SIDE)).map_err(|e| e.to_string())?;
-    Ok((png_of(&rgba, w, h, None)?, w, h))
-}
-
 /// The realistic frame for the same camera and size, as PNG. Needs a GPU: window builds only.
 #[cfg(feature = "gui")]
 pub fn beauty_png(scene: &Scene, cam: &OrbitCamera, size: (u32, u32)) -> Result<Vec<u8>, String> {

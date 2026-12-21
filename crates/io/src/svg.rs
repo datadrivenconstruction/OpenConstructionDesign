@@ -61,7 +61,7 @@ fn rgb(c: [u8; 3]) -> String {
     format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2])
 }
 
-pub(crate) fn png(img: &PdfImage) -> Result<Vec<u8>, String> {
+pub fn png(img: &PdfImage) -> Result<Vec<u8>, String> {
     let mut out = Vec::new();
     {
         let mut enc = png::Encoder::new(&mut out, img.width, img.height);

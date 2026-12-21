@@ -499,20 +499,6 @@ pub fn rasterize_svg(svg: &str, px: u32) -> Result<ColorImage, IconError> {
     render_svg(&svg, px)
 }
 
-/// A page of SVG on white, `width_px` wide and as tall as its shape asks: straight RGBA and its
-/// size. Text is not drawn (the rasterizer has no fonts), so labels are missing.
-pub fn rasterize_page(svg: &str, width_px: u32) -> Result<(u32, u32, Vec<u8>), IconError> {
-    let tree = usvg::Tree::from_str(svg, &usvg::Options::default())
-        .map_err(|e| IconError::Parse(String::new(), e.to_string()))?;
-    let s = width_px as f32 / tree.size().width().max(1.0);
-    let h = ((tree.size().height() * s).round() as u32).max(1);
-    let mut pm = tiny_skia::Pixmap::new(width_px, h).ok_or(IconError::Size(width_px))?;
-    pm.fill(tiny_skia::Color::WHITE);
-    resvg::render(&tree, tiny_skia::Transform::from_scale(s, s), &mut pm.as_mut());
-    // the page is opaque, so premultiplied and straight RGBA are the same bytes
-    Ok((width_px, h, pm.take()))
-}
-
 fn render_svg(svg: &str, px: u32) -> Result<ColorImage, IconError> {
     let tree = usvg::Tree::from_str(svg, &usvg::Options::default())
         .map_err(|e| IconError::Parse(String::new(), e.to_string()))?;

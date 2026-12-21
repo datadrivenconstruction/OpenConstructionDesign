@@ -160,7 +160,7 @@ const HELP_TAIL: &str = "\n  ddc tool <name> [<json>|@file.json] [--project <in.
   ddc render <project.ddc> [--plan <level>] [--yaw <deg>] [--pitch <deg>] [--size <px>] [--out <file.png>]
       (build with --features ai) A PNG of the project with no window and no GPU, to look at after
       every stage: 3D from a compass angle with a legend of the category colours, or one level's
-      plan (lines only, no text). The project is never changed.
+      plan on its sheet with the text shaped as in the PDF. The project is never changed.
   ddc mcp check [--port N] [--wait S] [--json]
       (build with --features ai) Checks the connection of an AI client to the running editor step
       by step (server on, the editor's own, token, handshake, tool list, a call through the
