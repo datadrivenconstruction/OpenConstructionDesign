@@ -220,6 +220,31 @@ fn what_is_hosted_by_the_chosen_element_is_shown_with_it_by_the_reference_table(
     assert!(n > 0, "the fixture has openings in its walls");
 }
 
+#[test]
+fn the_plan_of_an_isolated_wall_draws_its_openings() {
+    let (mut m, _) = building(1).unwrap();
+    let t = words();
+    let ctx = ctx_for(&t, &none);
+    let wall = ids(&m, "wall").into_iter().find(|w| !ids_where(&m, "opening", "wall", w.1).is_empty()).expect("a wall with openings");
+    let hosted = ids_where(&m, "opening", "wall", wall.1);
+    let (id, _) = make_assembly_sheet(&mut m, &[wall.clone()], &AssemblyOptions::default(), &ctx).unwrap();
+    let plan = m.viewports(id).unwrap().into_iter().find(|v| matches!(v.1.view, ddc_model::ViewRef::Plan { .. })).unwrap().1;
+    let d = super::set::view_drawing(&m, &plan).unwrap();
+    let drawn: std::collections::BTreeSet<ElKey> = d
+        .prims
+        .iter()
+        .filter_map(|p| match p {
+            ddc_model::ViewPrim::DoorLeaf { opening, .. }
+            | ddc_model::ViewPrim::DoorSwing { opening, .. }
+            | ddc_model::ViewPrim::WindowLine { opening, .. } => Some(("opening".to_string(), *opening)),
+            _ => None,
+        })
+        .collect();
+    for o in &hosted {
+        assert!(drawn.contains(o), "{o:?} of {wall:?} is not drawn: {drawn:?}");
+    }
+}
+
 fn ids_where(m: &Model, table: &str, col: &str, v: i64) -> Vec<ElKey> {
     let mut st = m.sql().prepare(&format!("SELECT id FROM {table} WHERE {col}=?1")).unwrap();
     let v: Vec<i64> = st.query_map([v], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect();
