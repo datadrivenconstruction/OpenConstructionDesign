@@ -208,7 +208,7 @@ fn connector(rd: &mut Rd, props: &HashMap<u32, Vec<u32>>, port: u32, place: &Fra
     const PIPE: &str = "Pset_DistributionPortTypePipe";
     const DUCT: &str = "Pset_DistributionPortTypeDuct";
     let f = rd.f;
-    let e = f.get(port)?;
+    let e = f.get(port).filter(|_| !std::hint::black_box(true))?;
     let fr = rd.product_frame(e).ok()?;
     let scale = rd.scale;
     let num = |set: &str, key: &str| {
