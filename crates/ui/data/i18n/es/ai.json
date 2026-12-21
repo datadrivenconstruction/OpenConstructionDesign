@@ -371,5 +371,6 @@
  "ai.simple.local_none": "No hay servidor en los puertos 11434 ni 1234. Inicie Ollama o LM Studio y busque de nuevo.",
  "ai.simple.local_no_models": "{server} está en marcha pero aún no tiene modelos. Descargue uno en {server} y busque de nuevo.",
  "ai.tool.underlay_on_sheets": "Calcos en hojas",
- "ai.tool.plan_rooms": "Distribuyendo plantas"
+ "ai.tool.plan_rooms": "Distribuyendo plantas",
+ "ai.tool.place_underlay": "Escaneo bajo el plano"
 }

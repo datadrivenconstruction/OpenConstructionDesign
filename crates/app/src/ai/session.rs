@@ -691,6 +691,8 @@ pub struct Core {
     pub(super) plan_spaces: bool,
     /// Files attached to the chat; tools read only the shared ones.
     pub attachments: Vec<Arc<super::attach::AttachData>>,
+    /// Pictures placed under the plan by `place_underlay`; `render_plan` can draw them.
+    pub placed: Vec<Arc<super::place_underlay::Placed>>,
     /// Requirements the person confirmed on the card.
     pub requirements: Vec<ddc_io::attach::facts::Fact>,
     /// Marks on the change journal and the findings that stood at each.
@@ -2560,6 +2562,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         plan_file: None,
         plan_spaces: false,
         attachments: Vec::new(),
+        placed: Vec::new(),
         requirements: Vec::new(),
         checkpoints: Default::default(),
         turn_wait: None,

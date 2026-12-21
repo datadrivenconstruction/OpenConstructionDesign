@@ -88,5 +88,6 @@
  "api.cmd.list_groups": "Listar grupos de elementos com suas instâncias e membros",
  "api.cmd.list_boundary_links": "Listar as arestas do contorno e as paredes que seguem",
  "api.cmd.plan_rooms": "Plantas a partir de uma lista de ambientes, com seus números",
- "api.cmd.layout_services": "Planejar as instalações de todo o edifício"
+ "api.cmd.layout_services": "Planejar as instalações de todo o edifício",
+ "api.cmd.place_underlay": "Colocar uma imagem anexada ou uma página PDF digitalizada sob a planta em uma escala conhecida"
 }

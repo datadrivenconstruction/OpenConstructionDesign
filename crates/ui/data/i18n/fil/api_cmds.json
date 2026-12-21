@@ -100,5 +100,6 @@
  "api.cmd.compare_versions": "Ikumpara ang dalawang naka-save na bersyon",
  "api.cmd.restore_version": "Humiling na ibalik ang isang naka-save na bersyon",
  "api.cmd.plan_rooms": "Mga plano ng palapag mula sa listahan ng silid, may mga sukat",
- "api.cmd.layout_services": "Iplano ang mga serbisyo ng buong gusali"
+ "api.cmd.layout_services": "Iplano ang mga serbisyo ng buong gusali",
+ "api.cmd.place_underlay": "Ilagay ang naka-attach na larawan o na-scan na pahina ng PDF sa ilalim ng plano sa kilalang scale"
 }

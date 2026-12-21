@@ -100,5 +100,6 @@
  "api.cmd.compare_versions": "השווה בין שתי גרסאות שמורות",
  "api.cmd.restore_version": "בקש לשחזר גרסה שמורה",
  "api.cmd.plan_rooms": "תוכניות קומה מרשימת חדרים, עם הנתונים שלהן",
- "api.cmd.layout_services": "תכנון המערכות של הבניין כולו"
+ "api.cmd.layout_services": "תכנון המערכות של הבניין כולו",
+ "api.cmd.place_underlay": "הצבת תמונה מצורפת או עמוד PDF סרוק מתחת לתוכנית בקנה מידה ידוע"
 }

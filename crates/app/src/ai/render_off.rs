@@ -214,7 +214,7 @@ impl Shots {
 
     /// The whole level with its longer side in `side` pixels.
     pub fn plan_fit(&mut self, level: i64, side: u32) -> Result<PlanOut, String> {
-        plan_on(&self.rs, &mut self.app, level, None, |r| {
+        plan_on(&self.rs, &mut self.app, level, None, &[], |r| {
             f64::from(side) / (r[2] - r[0]).max(r[3] - r[1]).max(0.01)
         })
     }
@@ -430,8 +430,13 @@ fn union(a: Aabb, b: Aabb) -> Aabb {
 }
 
 pub fn plan(src: &Editor, units: Units, req: &PlanReq) -> Result<PlanOut, String> {
+    plan_with(src, units, req, &[])
+}
+
+/// `plan` with the pictures `place_underlay` put under the plan; those of other levels are left out.
+pub fn plan_with(src: &Editor, units: Units, req: &PlanReq, placed: &[Arc<super::place_underlay::Placed>]) -> Result<PlanOut, String> {
     let mut s = Shots::open(src, units)?;
-    plan_on(&s.rs, &mut s.app, req.level, req.region, |_| req.scale)
+    plan_on(&s.rs, &mut s.app, req.level, req.region, placed, |_| req.scale)
 }
 
 /// The plan area drawn without an explicit region: the walls of the editor's current level (set
@@ -465,13 +470,26 @@ fn plan_on(
     app: &mut EditorApp,
     level: i64,
     region: Option<[f64; 4]>,
+    placed: &[Arc<super::place_underlay::Placed>],
     scale_of: impl Fn(&[f64; 4]) -> f64,
 ) -> Result<PlanOut, String> {
     app.ed.set_level(level);
+    let placed: Vec<_> = placed.iter().filter(|p| p.level == level).collect();
     let ed = &app.ed;
     let elev = level_elev(ed, level);
     let region = match region {
         Some(r) => r,
+        None if ed.walls.is_empty() && !placed.is_empty() => {
+            // no walls: the pictures placed under the plan frame the view, with any element bodies
+            let b = placed.iter().filter_map(|p| p.underlay.bbox()).reduce(|a, b| {
+                ((a.0 .0.min(b.0 .0), a.0 .1.min(b.0 .1)), (a.1 .0.max(b.1 .0), a.1 .1.max(b.1 .1)))
+            });
+            match (b, plan_region(ed, level)) {
+                (Some((lo, hi)), Ok(r)) => [r[0].min(lo.0 - 1.0), r[1].min(lo.1 - 1.0), r[2].max(hi.0 + 1.0), r[3].max(hi.1 + 1.0)],
+                (Some((lo, hi)), Err(_)) => [lo.0, lo.1, hi.0, hi.1],
+                (None, r) => r?,
+            }
+        }
         None => plan_region(ed, level)?,
     };
     let size = rq::plan_size(region[2] - region[0], region[3] - region[1], scale_of(&region));
@@ -496,7 +514,12 @@ fn plan_on(
     app.view3d = false;
     let scale = size.scale;
     let marks = legend.clone();
-    let (rgba, dim) = capture(rs, app, (size.w, size.h), |app, ctx, _, r| {
+    // the pictures are underlays of the offscreen app for this one capture
+    let kept = app.plan.drawings.list.len();
+    for p in &placed {
+        app.plan.drawings.add_underlay(p.underlay.clone(), 1.0, &p.name, None, level, crate::drawing::Origin::AsIs, v2(0.0, 0.0));
+    }
+    let shot = capture(rs, app, (size.w, size.h), |app, ctx, _, r| {
         app.plan.center = v2(cx, cy);
         app.plan.scale = scale;
         let c = r.center();
@@ -509,7 +532,12 @@ fn plan_on(
                 badge(ctx, at, &m.label);
             }
         }
-    })?;
+    });
+    while app.plan.drawings.list.len() > kept {
+        let k = app.plan.drawings.list.len() - 1;
+        app.plan.drawings.remove(k);
+    }
+    let (rgba, dim) = shot?;
     let shown = [
         cx - dim.0 as f64 / scale / 2.0,
         cy - dim.1 as f64 / scale / 2.0,
@@ -837,6 +865,53 @@ mod tests {
         assert!(!r.out.legend.is_empty());
         assert!(r.out.legend.iter().all(|l| l.reference.starts_with("wall:")));
         assert!(r.size.scale > 0.0);
+    }
+
+    /// Share of strongly red pixels of a PNG.
+    fn red_share(png: &[u8]) -> f64 {
+        let (w, h, px) = crate::mat_tex::decode_image(png).expect("the plan is a picture");
+        let red = px.chunks_exact(4).filter(|p| p[0] > 200 && p[1] < 60 && p[2] < 60).count();
+        red as f64 / f64::from(w * h)
+    }
+
+    /// A red scan 400 m wide under the plan: its pixels are in the image of its level only.
+    fn scan_under_the_plan(rs_ok: bool) {
+        use super::super::place_underlay::{corners, raster_underlay, Placed};
+        if !rs_ok {
+            return;
+        }
+        let ed = scene();
+        let levels = ed.levels();
+        let req = rq::parse_plan(&json!({"level": levels[0].0, "scale": 20}), &levels).unwrap();
+        let mut file = vec![];
+        let mut e = png::Encoder::new(&mut file, 8, 8);
+        e.set_color(png::ColorType::Rgba);
+        e.set_depth(png::BitDepth::Eight);
+        let mut to = e.write_header().unwrap();
+        let red: Vec<u8> = (0..64).flat_map(|_| [255, 0, 0, 255]).collect();
+        to.write_image_data(&red).unwrap();
+        to.finish().unwrap();
+        let u = raster_underlay("scan.png", Arc::new(file), corners((8, 8), 50.0, 0.0, (4.0, 4.0), (0.0, 0.0)));
+        let on = |level| vec![Arc::new(Placed { name: "scan.png".into(), level, underlay: u.clone() })];
+        let plain = plan(&ed, Units::default(), &req).unwrap().out.image.bytes;
+        let over = plan_with(&ed, Units::default(), &req, &on(levels[0].0)).unwrap().out.image.bytes;
+        let other = plan_with(&ed, Units::default(), &req, &on(levels[0].0 + 1000)).unwrap().out.image.bytes;
+        assert!(red_share(&plain) < 0.01, "no scan, no red: {}", red_share(&plain));
+        assert!(red_share(&over) > 0.5, "the scan fills the plan: {}", red_share(&over));
+        assert!(red_share(&other) < 0.01, "a scan of another level is not drawn: {}", red_share(&other));
+    }
+
+    #[test]
+    fn a_placed_scan_is_drawn_under_the_plan_of_its_level_only() {
+        scan_under_the_plan(have_gpu());
+    }
+
+    /// A Windows runner has a DirectX adapter (WARP at least): there the picture must be taken.
+    #[cfg(windows)]
+    #[test]
+    fn a_placed_scan_is_drawn_under_the_plan_on_a_real_adapter() {
+        gpu().expect("a Windows runner has an adapter");
+        scan_under_the_plan(true);
     }
 
     #[test]

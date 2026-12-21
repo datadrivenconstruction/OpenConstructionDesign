@@ -100,5 +100,6 @@
  "api.cmd.compare_versions": "Twee bewaarde versies vergelijken",
  "api.cmd.restore_version": "Vragen om een bewaarde versie te herstellen",
  "api.cmd.plan_rooms": "Plattegronden uit een ruimtelijst, met hun cijfers",
- "api.cmd.layout_services": "Installaties van het hele gebouw plannen"
+ "api.cmd.layout_services": "Installaties van het hele gebouw plannen",
+ "api.cmd.place_underlay": "Een bijgevoegde afbeelding of gescande PDF-pagina op bekende schaal onder de plattegrond leggen"
 }

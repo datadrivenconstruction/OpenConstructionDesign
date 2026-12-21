@@ -236,6 +236,18 @@ pub fn apply(app: &mut EditorApp, cmd: &ViewCmd) -> Vec<ElKey> {
             ds.touch();
             vec![]
         }
+        ViewCmd::PlaceUnderlay(p) => {
+            let (u, level) = (p.underlay.clone(), p.level);
+            let ds = &mut app.plan.drawings;
+            // the same name on the same level is the older placing of this picture
+            if let Some(k) = ds.list.iter().position(|d| d.name == p.name && d.level == level) {
+                ds.remove(k);
+            }
+            ds.add_underlay(u, 1.0, &p.name, None, level, crate::drawing::Origin::AsIs, ddc_geom::v2(0.0, 0.0));
+            // one undo step, as the import window's placing is
+            ds.record_import();
+            vec![]
+        }
         ViewCmd::OpenSample => {
             crate::help::open_sample(app);
             vec![]

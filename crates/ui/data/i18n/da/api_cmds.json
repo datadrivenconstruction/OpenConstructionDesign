@@ -100,5 +100,6 @@
  "api.cmd.compare_versions": "Sammenlign to gemte versioner",
  "api.cmd.restore_version": "Anmod om at gendanne en gemt version",
  "api.cmd.plan_rooms": "Plantegninger ud fra en rumliste, med nøgletal",
- "api.cmd.layout_services": "Planlæg installationerne i hele bygningen"
+ "api.cmd.layout_services": "Planlæg installationerne i hele bygningen",
+ "api.cmd.place_underlay": "Placer et vedhæftet billede eller en scannet PDF-side under planen i en kendt målestok"
 }

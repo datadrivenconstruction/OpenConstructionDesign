@@ -369,5 +369,6 @@
  "ai.simple.detecting": "مقامی سرور تلاش ہو رہے ہیں…",
  "ai.simple.local_none": "پورٹ 11434 یا 1234 پر کوئی سرور نہیں ملا۔ Ollama یا LM Studio شروع کریں، پھر دوبارہ تلاش کریں۔",
  "ai.simple.local_no_models": "{server} چل رہا ہے مگر اس میں ابھی کوئی ماڈل نہیں۔ {server} میں ایک ماڈل ڈاؤن لوڈ کریں، پھر دوبارہ تلاش کریں۔",
- "ai.tool.plan_rooms": "منزل کے نقشے ترتیب دیے جا رہے ہیں"
+ "ai.tool.plan_rooms": "منزل کے نقشے ترتیب دیے جا رہے ہیں",
+ "ai.tool.place_underlay": "نقشے کے نیچے اسکین"
 }

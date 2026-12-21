@@ -78,6 +78,11 @@ impl PureRun {
         exec::apply_merge_verified_src(ed, &self.compiled(), None, Some(src), &mut |_, _| Ok(())).map(|_| ())
     }
 
+    /// The pictures the calls placed under the plan.
+    pub fn placed(&self) -> Vec<Arc<crate::ai::place_underlay::Placed>> {
+        self.core.placed.clone()
+    }
+
     pub fn items(&self) -> usize {
         self.core.plan.items.len()
     }
@@ -90,6 +95,13 @@ impl PureRun {
     /// The undo the last call accepted, once.
     pub fn take_history_ask(&mut self) -> Option<crate::ai::history::Ask> {
         self.core.hist_ask.take()
+    }
+}
+
+impl PureRun {
+    /// The files the calls see, as the chat's attachments.
+    pub fn set_attachments(&mut self, files: Vec<Arc<crate::ai::attach::AttachData>>) {
+        self.core.attachments = files;
     }
 }
 

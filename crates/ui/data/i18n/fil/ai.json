@@ -369,5 +369,6 @@
  "ai.simple.detecting": "Naghahanap ng lokal na server…",
  "ai.simple.local_none": "Walang server na nakita sa port 11434 o 1234. Simulan ang Ollama o LM Studio, saka maghanap ulit.",
  "ai.simple.local_no_models": "Tumatakbo ang {server} pero wala pa itong model. Mag-download ng isa sa {server}, saka maghanap ulit.",
- "ai.tool.plan_rooms": "Inaayos ang mga plano ng palapag"
+ "ai.tool.plan_rooms": "Inaayos ang mga plano ng palapag",
+ "ai.tool.place_underlay": "Scan sa ilalim ng plano"
 }

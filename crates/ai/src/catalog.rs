@@ -192,6 +192,7 @@ fn render_plan() -> Schema {
         ("level", opt(desc("Level id or full level name; default the first level", one_of(vec![int(), str_()])))),
         ("region", opt(desc("[x0, y0, x1, y1] in metres; default the whole level", arr_max(num(), 4)))),
         ("scale", opt(desc("Pixels per metre, 0.5 to 2000; default 50; lowered under the pixel cap (the reply states it)", num()))),
+        ("underlay", opt(desc("Draw the pictures placed on this level by place_underlay under the plan; default false", bool_()))),
     ])
 }
 
@@ -1279,6 +1280,22 @@ fn underlay_on_sheets() -> Schema {
         ("name", opt(desc("Underlay by name; left out: every one", str_max(200)))),
         ("on", opt(desc("Show it on sheets and in print", bool_()))),
         ("look", opt(desc("grey: grey and thin, under the own drawing; drawn: its own colours and weights", enum_(&["grey", "drawn"])))),
+    ])
+}
+
+fn place_underlay() -> Schema {
+    obj(vec![
+        ("id", desc("Attachment id of the picture: a png or jpg, or a PDF whose page is a scan", int())),
+        ("page", opt(desc("PDF page, from 1; default 1", int_range(1, 10000)))),
+        ("level", opt(desc("Level id or full level name; default the first level", one_of(vec![int(), str_()])))),
+        ("width_m", opt(desc("Real width of the whole picture in metres; or give calibrate with length_m", num()))),
+        ("calibrate", opt(desc("[x1, y1, x2, y2] two picture pixels (from the upper left) a known distance apart; needs length_m", arr_max(num(), 4)))),
+        ("length_m", opt(desc("Real distance between the two calibrate pixels in metres", num()))),
+        ("anchor", opt(desc("Puts one picture pixel at a model point and turns the picture about it", obj(vec![
+            ("px", desc("A picture pixel [x, y] from the upper left", arr_max(num(), 2))),
+            ("at", desc("Where that pixel goes, [x, y] in metres; the picture turns about it", arr_max(num(), 2))),
+        ])))),
+        ("rotation", opt(desc("Degrees counterclockwise about the anchor; default 0", num()))),
     ])
 }
 
@@ -3288,7 +3305,7 @@ static CATALOG: &[ToolSpec] = &[
     read("query_elements", "Find elements: totals and facets, then rows and a frozen set id to target. Large model: find by place with query_spatial near or inside, not paging ids.", query_elements).at_version(2),
     read("page", "Next page of a frozen set.", page),
     read(VIEW_SNAPSHOT, "Image of the screen as shown, or of a named pose (level plan, section, compass side, isometric, room interior, exploded levels) taken offscreen, with its world-to-pixel matrix, optional highlighted elements and labelled pixel places.", view_snapshot).at_version(2),
-    read(RENDER_PLAN, "Offscreen image of one level's plan (not the screen), with a legend mapping numbered labels to element references and the scale in pixels per metre. Capped in pixels; the reply states the scale actually used.", render_plan),
+    read(RENDER_PLAN, "Offscreen image of one level's plan (not the screen), with a legend mapping numbered labels to element references and the scale in pixels per metre. Capped in pixels; the reply states the scale actually used.", render_plan).at_version(2),
     read(RENDER_3D, "Offscreen 3D image of a target or the whole model from a chosen camera (not the screen), with a legend mapping numbered labels to element references.", render_3d),
     read(RENDER_SHEET, "Offscreen image of one drawing sheet as it prints. Look at every sheet of a set and fix what is cut, overlapping, empty or unreadable.", render_sheet),
     read("check_drawings", "Check the drawing sheets against the model: rooms and openings without tags or dimensions, marks used twice, schedule rows the model does not have or that are missing, references to missing sheets, empty or overlapping views, empty title block fields. Each finding names the tool that fixes it. Not proof of code compliance.", check_drawings),
@@ -3381,6 +3398,7 @@ static CATALOG: &[ToolSpec] = &[
     read("reset_view", "Bring back the view as it was before the show, isolate and color tools changed it.", no_args).as_kind(Kind::View),
     read("set_3d_view", "Open the 3D view and zoom it to fit the model, or turn its section box on or off. The model is not changed.", set_3d_view).as_kind(Kind::View),
     read("underlay_on_sheets", "List the placed underlays (drawings under the plan) with their sheet switch, or switch them on sheets and in print, lines and pictures together. The model is not changed.", underlay_on_sheets).as_kind(Kind::View),
+    read("place_underlay", "Place an attached picture (png, jpg or a scanned PDF page) under the plan of a level at a known scale, to compare the model with a drawing. Give width_m, or calibrate with length_m; anchor puts one picture pixel at a model point. The model is not changed; render_plan with underlay true shows the plan over it.", place_underlay).as_kind(Kind::View),
     read("open_sample", "Open the built-in sample house as a new untitled project: two storeys, sheets with plans, elevations, a section and schedules, three issues, rated materials. Unsaved edits are asked about first; files on disk are not changed.", no_args).as_kind(Kind::View),
     // point clouds: references beside the model; the model is not changed
     read("pointcloud_list", "Point clouds (scans): index, file, points, visibility, placement with pivot, color; floor and ceiling heights found; plan slice state. RCP/RCS: export E57.", no_args).as_kind(Kind::View),
@@ -4099,6 +4117,7 @@ mod tests {
     const CONTRACT_READS: &[&str] = &[
         "set_3d_view",
         "underlay_on_sheets",
+        "place_underlay",
         "check_ids",
         "export_ids_report",
         "open_sample",
@@ -4916,6 +4935,11 @@ mod tests {
         ok("reset_view", json!({}));
         ok("open_sample", json!({}));
         ok("underlay_on_sheets", json!({}));
+        ok("place_underlay", json!({ "id": 1, "width_m": 129.0 }));
+        ok("place_underlay", json!({ "id": 1, "page": 4, "level": "Level 1", "calibrate": [10, 20, 610, 20], "length_m": 5.87, "anchor": { "px": [0, 0], "at": [0, 12] }, "rotation": 1.5 }));
+        bad("place_underlay", json!({ "width_m": 5 }));
+        bad("place_underlay", json!({ "id": 1, "anchor": { "px": [0, 0] } }));
+        ok("render_plan", json!({ "level": 1, "underlay": true }));
         ok("underlay_on_sheets", json!({ "name": "plan", "on": true, "look": "grey" }));
         bad("underlay_on_sheets", json!({ "look": "thin" }));
         bad("open_sample", json!({ "path": "x.ddc" }));

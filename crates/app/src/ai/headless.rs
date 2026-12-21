@@ -495,8 +495,13 @@ pub struct ToolReport {
 /// One catalog tool, no model and no window: a read answers, a write queues plan items. With
 /// `out` the items are applied to a copy of `project` as one undo step and saved there.
 pub fn call_tool(project: Option<&Path>, out: Option<&Path>, name: &str, args: &serde_json::Value) -> ToolReport {
+    tool_attached(project, out, &[], name, args)
+}
+
+/// A tool call with files attached as the chat would: ids 1..n in order, all shared.
+pub fn tool_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std::path::PathBuf], name: &str, args: &serde_json::Value) -> ToolReport {
     let fail = |e: String| ToolReport { text: e, is_error: true, ..ToolReport::default() };
-    let (mut ed, mut run, base) = match tool_run(project) {
+    let (mut ed, mut run, base) = match tool_run(project, attach) {
         Ok(t) => t,
         Err(e) => return fail(e),
     };
@@ -543,6 +548,15 @@ pub fn call_tool(project: Option<&Path>, out: Option<&Path>, name: &str, args: &
                 r.is_error = true;
             }
         }
+    } else if let (Some(out), false, false) = (out, r.is_error, run.placed().is_empty()) {
+        // a placed picture is stored in the project like any placed drawing
+        match store_placed(&mut ed, &run.placed()).and_then(|()| ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))) {
+            Ok(()) => r.saved = true,
+            Err(e) => {
+                r.text = e;
+                r.is_error = true;
+            }
+        }
     }
     drop(run);
     let _ = std::fs::remove_file(&base);
@@ -550,14 +564,19 @@ pub fn call_tool(project: Option<&Path>, out: Option<&Path>, name: &str, args: &
 }
 
 /// The project copy and the session a tool call runs in; the file `base` is the session's copy.
-fn tool_run(project: Option<&Path>) -> Result<(Editor, crate::ai::session::pure_exec::PureRun, std::path::PathBuf), String> {
+fn tool_run(project: Option<&Path>, attach: &[std::path::PathBuf]) -> Result<(Editor, crate::ai::session::pure_exec::PureRun, std::path::PathBuf), String> {
     let ed = open(project)?;
-    let (run, base) = session_on(&ed)?;
+    let mut files = vec![];
+    for (i, p) in attach.iter().enumerate() {
+        let d = crate::ai::attach::load(p, i as u32 + 1).map_err(|e| format!("{}: {e}", p.display()))?;
+        files.push(Arc::new(d));
+    }
+    let (run, base) = session_on(&ed, files)?;
     Ok((ed, run, base))
 }
 
-/// A tool session on a snapshot of `ed`; the file is the session's copy, removed by the caller.
-fn session_on(ed: &Editor) -> Result<(crate::ai::session::pure_exec::PureRun, std::path::PathBuf), String> {
+/// A tool session on a snapshot of `ed` with `files` attached; the file is the session's copy, removed by the caller.
+fn session_on(ed: &Editor, files: Vec<Arc<crate::ai::attach::AttachData>>) -> Result<(crate::ai::session::pure_exec::PureRun, std::path::PathBuf), String> {
     use crate::ai::session::pure_exec::PureRun;
     let base = ddc_model::temp_dir().join(format!("ddc_tool_{}.ddc", ddc_model::process_id()));
     let _ = std::fs::remove_file(&base);
@@ -577,12 +596,30 @@ fn session_on(ed: &Editor) -> Result<(crate::ai::session::pure_exec::PureRun, st
     };
     let view = plain_view(ed);
     match PureRun::open(cfg, &base, ed.model.change_head(), view) {
-        Ok(run) => Ok((run, base)),
+        Ok(mut run) => {
+            run.set_attachments(files);
+            Ok((run, base))
+        }
         Err(e) => {
             let _ = std::fs::remove_file(&base);
             Err(format!("session: {e}"))
         }
     }
+}
+
+/// The pictures `place_underlay` put under the plan, stored in the project beside the drawings it holds.
+fn store_placed(ed: &mut Editor, placed: &[Arc<crate::ai::place_underlay::Placed>]) -> Result<(), String> {
+    if placed.is_empty() {
+        return Ok(());
+    }
+    let (mut ds, _) = crate::drawing::Drawings::for_model(&ed.model, 1, Default::default());
+    for p in placed {
+        if let Some(k) = ds.list.iter().position(|d| d.name == p.name && d.level == p.level) {
+            ds.remove(k);
+        }
+        ds.add_underlay(p.underlay.clone(), 1.0, &p.name, None, p.level, crate::drawing::Origin::AsIs, ddc_geom::v2(0.0, 0.0));
+    }
+    ds.persist(&mut ed.model).map(|_| ())
 }
 
 /// The queued items of `run` applied to `ed` as one undo step, recorded as the tool's apply, and
@@ -591,6 +628,7 @@ fn apply_and_save(ed: &mut Editor, run: &crate::ai::session::pure_exec::PureRun,
     let compiled = run.compiled();
     let titles = run.titles().join("; ");
     crate::ai::exec::apply(ed, &compiled).map_err(|e| format!("apply: {e:?}"))?;
+    store_placed(ed, &run.placed())?;
     // the step is recorded as an assistant's apply, so a later undo_step knows it
     let e = ddc_model::AuditEntry {
         session: format!("tool-{}", ddc_model::process_id()),
@@ -617,7 +655,7 @@ pub struct LiveProject {
 
 impl LiveProject {
     pub fn open(project: Option<&Path>) -> Result<LiveProject, String> {
-        let (ed, run, base) = tool_run(project)?;
+        let (ed, run, base) = tool_run(project, &[])?;
         Ok(LiveProject { ed, run: Some(run), base })
     }
 
@@ -672,8 +710,13 @@ pub struct BatchReport {
 /// one queued. With `out` and no failed call the queue is applied as one undo step and saved
 /// there; a failed call leaves the project untouched.
 pub fn run_calls(project: Option<&Path>, out: Option<&Path>, calls: &[(String, serde_json::Value)]) -> BatchReport {
+    calls_attached(project, out, &[], calls)
+}
+
+/// A batch of calls with files attached as `tool_attached` does.
+pub fn calls_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std::path::PathBuf], calls: &[(String, serde_json::Value)]) -> BatchReport {
     let mut rep = BatchReport::default();
-    let (mut ed, mut run, base) = match tool_run(project) {
+    let (mut ed, mut run, base) = match tool_run(project, attach) {
         Ok(t) => t,
         Err(e) => {
             rep.error = Some(e);
@@ -702,6 +745,12 @@ pub fn run_calls(project: Option<&Path>, out: Option<&Path>, calls: &[(String, s
             Ok(()) => rep.saved = true,
             Err(e) => rep.error = Some(e),
         },
+        (Some(out), None) if !run.placed().is_empty() => {
+            match store_placed(&mut ed, &run.placed()).and_then(|()| ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))) {
+                Ok(()) => rep.saved = true,
+                Err(e) => rep.error = Some(e),
+            }
+        }
         _ => {}
     }
     drop(run);
@@ -974,5 +1023,32 @@ mod tests {
         let _ = std::fs::remove_file(&out);
         let r = call_tool(None, None, "no_such_tool", &json!({}));
         assert!(r.is_error && r.text.contains("unknown tool"), "{}", r.text);
+    }
+
+    #[test]
+    fn a_picture_placed_with_attach_is_stored_in_the_saved_project() {
+        let dir = std::env::temp_dir().join(format!("ddc-tool-pic-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let pic = dir.join("scan.png");
+        let mut file = vec![];
+        let mut e = png::Encoder::new(&mut file, 8, 4);
+        e.set_color(png::ColorType::Rgba);
+        e.set_depth(png::BitDepth::Eight);
+        let mut to = e.write_header().unwrap();
+        to.write_image_data(&[200; 8 * 4 * 4]).unwrap();
+        to.finish().unwrap();
+        std::fs::write(&pic, &file).unwrap();
+        let out = dir.join("out.ddc");
+        let r = tool_attached(None, Some(&out), &[pic.clone()], "place_underlay", &json!({"id": 1, "width_m": 16.0}));
+        assert!(!r.is_error && r.saved, "{}", r.text);
+        let ed = open(Some(&out)).unwrap();
+        let rows = ed.model.underlays().unwrap();
+        assert_eq!(rows.len(), 1, "the picture is a stored underlay");
+        assert_eq!(rows[0].name, "scan.png");
+        let (ds, notes) = crate::drawing::Drawings::for_model(&ed.model, 1, Default::default());
+        assert!(notes.is_empty(), "{notes:?}");
+        let (lo, hi) = ds.list[0].bbox().unwrap();
+        assert_eq!(((hi.x - lo.x).round(), (hi.y - lo.y).round()), (16.0, 8.0));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
