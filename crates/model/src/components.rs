@@ -1874,22 +1874,17 @@ impl Model {
         Ok(out)
     }
 
-    /// Free-standing components other than plants for sections and elevations. A door or a window
-    /// in a wall is drawn by the wall's opening.
-    pub(crate) fn comp_bodies(&self) -> Result<crate::comp_seen::CompBodies, Error> {
+    /// Components other than plants for sections and elevations at detail `lod`, the doors and
+    /// windows in walls with them.
+    pub(crate) fn comp_bodies(&self, lod: Lod) -> Result<crate::comp_seen::CompBodies, Error> {
         let mut out = crate::comp_seen::CompBodies::default();
-        let free: std::collections::HashSet<i64> = {
-            let mut st = self.db.prepare_cached("SELECT id FROM comp WHERE host_wall IS NULL")?;
-            let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
-            v
-        };
-        if free.is_empty() {
+        if self.comp_ctypes()?.is_empty() {
             return Ok(out);
         }
         let mut cache = Cache::default();
-        out.scene = self.component_scene(Lod::Medium, None)?;
+        out.scene = self.component_scene_plants(lod, Lod::Coarse, None)?;
         for (k, i) in out.scene.instances.iter().enumerate() {
-            if free.contains(&i.id) && cache.ctype(&self.db, i.ctype).is_ok_and(|(f, _)| !is_plant(&f)) {
+            if !out.scene.meshes[i.mesh].triangles.is_empty() && cache.ctype(&self.db, i.ctype).is_ok_and(|(f, _)| !is_plant(&f)) {
                 out.shown.push(k);
             }
         }

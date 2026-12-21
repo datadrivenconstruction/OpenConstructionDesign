@@ -998,6 +998,20 @@ fn sections(m: &Model, bb: [f64; 4], grids: &[GridAxis]) -> Result<Vec<SectionSp
     })
 }
 
+/// The sections of a set with the lines the model already has for them: a line drawn or moved by
+/// hand stays, with its depth and steps. One that no longer meets the plan is placed anew.
+fn own_lines(m: &Model, mut made: Vec<SectionSpec>, bb: [f64; 4]) -> Result<Vec<SectionSpec>, SheetError> {
+    let have = m.view_defs().map_err(me)?;
+    let r = [bb[0], bb[1], bb[2] - bb[0], bb[3] - bb[1]];
+    for s in &mut made {
+        let old = have.iter().find(|(_, d)| d.kind == s.kind && d.name == s.name);
+        if let Some((_, d)) = old.filter(|(_, d)| super::set::clip_seg([d.a.0, d.a.1], [d.b.0, d.b.1], r).is_some()) {
+            s.clone_from(d);
+        }
+    }
+    Ok(made)
+}
+
 /// Elevation title by its end axes («1-5») when grid axes cross it, else by compass side.
 fn elevation_title(s: &SectionSpec, grids: &[GridAxis], text: &dyn Fn(&str) -> String) -> String {
     let u = unit((s.b.0 - s.a.0, s.b.1 - s.a.1));
@@ -1246,7 +1260,7 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     }
     // a set without architecture has no sheet for a section or an elevation: it stores none
     let secs = if opt.sections && scope.architecture() {
-        sections(m, bb, &grids)?
+        own_lines(m, sections(m, bb, &grids)?, bb)?
     } else {
         vec![]
     };

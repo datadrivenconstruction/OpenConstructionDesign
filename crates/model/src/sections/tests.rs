@@ -880,7 +880,7 @@ fn a_solid_too_heavy_for_a_view_is_drawn_and_counted() {
     let light = put(rect(20.0, 0.0, 24.0, 1.0), 3.0);
     let shaded = put(rect(21.0, 5.0, 23.0, 6.0), 2.0);
     let seen = |cap: usize| {
-        let v = m.section_view_within(&elevation_south(), &[], cap).unwrap();
+        let v = m.section_view_within(&elevation_south(), &[], cap, crate::Lod::Medium).unwrap();
         [heavy, behind, light, shaded].map(|id| v.count(|p| matches!(p, ViewPrim::Edge { table: "solid", element, .. } if *element == id)) > 0)
     };
     assert_eq!(seen(crate::mesh_edit::VIEW_TRIS), [true, false, true, false]);

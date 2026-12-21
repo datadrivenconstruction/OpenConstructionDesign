@@ -377,3 +377,29 @@ fn the_key_names_sheets_and_no_sizes() {
         assert!(!small.iter().any(|s| s.len() > 3 && s.chars().all(|c| c.is_ascii_digit())), "a size in the key: {small:?}");
     }
 }
+
+/// A section line moved by hand stays where it was put when the set is made again; one left off
+/// the building is placed anew.
+#[test]
+fn a_section_moved_by_hand_keeps_its_line() {
+    let (mut m, _) = building(2).unwrap();
+    let opt = DsetOptions { standard: "iso".into(), schedules: false, elevations: false, ..Default::default() };
+    let first = plan_drawing_set(&m, &opt, &ctx()).unwrap().plan;
+    m.apply_drawing_set(&first).unwrap();
+    let (id, made) = m.view_defs().unwrap().into_iter().find(|v| v.1.name == "1-1").unwrap();
+    let to = |s: &SectionSpec, d: f64| {
+        let (u, l) = ((s.b.0 - s.a.0, s.b.1 - s.a.1), (s.b.0 - s.a.0).hypot(s.b.1 - s.a.1));
+        let off = (-u.1 / l * d, u.0 / l * d);
+        SectionSpec { a: (s.a.0 + off.0, s.a.1 + off.1), b: (s.b.0 + off.0, s.b.1 + off.1), ..s.clone() }
+    };
+    let moved = SectionSpec { depth: 2.5, far_clip: true, ..to(&made, 1.3) };
+    m.update_view_def(id, &moved).unwrap();
+    let again = plan_drawing_set(&m, &opt, &ctx()).unwrap().plan;
+    assert_eq!(again.views.iter().find(|v| v.name == "1-1"), Some(&moved));
+    assert_eq!(again.views.iter().find(|v| v.name == "2-2"), first.views.iter().find(|v| v.name == "2-2"));
+    m.apply_drawing_set(&again).unwrap();
+    assert_eq!(m.view_def(id).unwrap(), moved);
+    m.update_view_def(id, &to(&made, 500.0)).unwrap();
+    let off = plan_drawing_set(&m, &opt, &ctx()).unwrap().plan;
+    assert_eq!(off.views.iter().find(|v| v.name == "1-1"), Some(&made));
+}
