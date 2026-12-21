@@ -247,12 +247,20 @@ pub fn tab(
             .id_salt("ai.checks.all")
             .auto_shrink([false, false])
             .show(ui, |ui| {
+                // a result on show leads the tab: it starts at the top, not under the other sections
+                let lead = st.checks.ids.has_report();
+                if lead {
+                    super::ids::section(ui, &mut st.checks.ids, cx, acts, hot);
+                    ui.separator();
+                }
                 super::requirements::section(ui, &mut st.checks.reqs, cx, acts, hot);
                 ui.separator();
                 super::norms::section(ui, &mut st.checks.norms, cx, acts, hot);
                 ui.separator();
-                super::ids::section(ui, &mut st.checks.ids, cx, acts, hot);
-                ui.separator();
+                if !lead {
+                    super::ids::section(ui, &mut st.checks.ids, cx, acts, hot);
+                    ui.separator();
+                }
                 view(ui, &st.checks, cx.th, cx.cat, units::active_units(), acts, hot, true)
             })
             .inner;

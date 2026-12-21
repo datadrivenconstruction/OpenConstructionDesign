@@ -42,24 +42,34 @@ impl Fmt {
 
 /// The words of a report in the person's language; the facets stay in IFC words.
 pub fn labels(cat: &Catalog) -> Labels {
-    let t = |k: &str| cat.t(k);
+    labels_with(&|k, a| cat.tf(k, a))
+}
+
+/// The same words in the language in force, for code that has no catalog at hand (the worker):
+/// English fills what a locale lacks.
+pub fn labels_now() -> Labels {
+    labels_with(&|k, a| crate::tr(k, a))
+}
+
+fn labels_with(tf: &dyn Fn(&str, &[(&str, &str)]) -> String) -> Labels {
+    let t = |k: &str| tf(k, &[]);
     Labels {
         report: t("ids.rep.title"),
         source: t("ids.rep.source"),
         elements_checked: t("ids.rep.elements"),
-        specs_pass: cat.tf("ids.rep.specs_pass", &[("ok", "{ok}"), ("n", "{n}")]),
+        specs_pass: tf("ids.rep.specs_pass", &[("ok", "{ok}"), ("n", "{n}")]),
         pass: t("ids.pass"),
         fail: t("ids.fail"),
         cardinality: t("ids.rep.cardinality"),
         required: t("ids.rep.required"),
         optional: t("ids.rep.optional"),
         prohibited: t("ids.rep.prohibited"),
-        applies: cat.tf("ids.applies", &[("what", "{what}")]),
+        applies: tf("ids.applies", &[("what", "{what}")]),
         applicable: t("ids.rep.applicable"),
         passed: t("ids.rep.passed"),
         failing: t("ids.rep.failing"),
         instructions: t("ids.rep.instructions"),
-        not_checked: cat.tf("ids.unknown", &[("what", "{what}")]),
+        not_checked: tf("ids.unknown", &[("what", "{what}")]),
         none_required: t("ids.none_required"),
         prohibited_found: t("ids.prohibited_found"),
         element: t("ids.rep.element"),
@@ -70,7 +80,7 @@ pub fn labels(cat: &Catalog) -> Labels {
         facet: t("ids.rep.facet"),
         found: t("ids.rep.found"),
         found_none: t("ids.found_none"),
-        more: cat.tf("ids.rep.more", &[("n", "{n}")]),
+        more: tf("ids.rep.more", &[("n", "{n}")]),
         unnamed: t("ids.unnamed"),
         basis: t("ids.basis"),
         specification: t("ids.rep.specification"),
@@ -81,9 +91,9 @@ pub fn labels(cat: &Catalog) -> Labels {
         summary: t("ids.rep.summary"),
         specifications: t("ids.rep.specifications"),
         failures: t("ids.rep.failures"),
-        why_missing: cat.tf("ids.why.missing", &[("facet", "{facet}")]),
-        why_wrong: cat.tf("ids.why.wrong", &[("facet", "{facet}"), ("found", "{found}")]),
-        why_prohibited: cat.tf("ids.why.prohibited", &[("facet", "{facet}"), ("found", "{found}")]),
+        why_missing: tf("ids.why.missing", &[("facet", "{facet}")]),
+        why_wrong: tf("ids.why.wrong", &[("facet", "{facet}"), ("found", "{found}")]),
+        why_prohibited: tf("ids.why.prohibited", &[("facet", "{facet}"), ("found", "{found}")]),
     }
 }
 
