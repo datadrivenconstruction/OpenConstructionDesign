@@ -1465,8 +1465,11 @@ fn the_cut_of_a_detail_ends_at_its_break_and_bodies_are_whole() {
                 .fold(f64::NEG_INFINITY, f64::max)
         };
         // the notch of a break line reaches 2.5 mm over it
-        let (cut, notch) = (top(1, super::CUT), top(1, super::BEYOND));
-        assert!((notch - 2.5 - cut).abs() < 0.05, "{}: cut to {cut}, broken at {}", s.key(), notch - 2.5);
+        // at the base and at a floor the wall goes on above, at the top it ends
+        for vp in 0..viewports_of(&m, "details").len() - 1 {
+            let (cut, notch) = (top(vp, super::CUT), top(vp, super::BEYOND));
+            assert!((notch - 2.5 - cut).abs() < 0.05, "{} {vp}: cut to {cut}, broken at {}", s.key(), notch - 2.5);
+        }
         for v in viewports_of(&m, "details") {
             let d = super::set::view_drawing(&m, &v).unwrap();
             let j = ddc_model::cut_join::join(&d.prims);

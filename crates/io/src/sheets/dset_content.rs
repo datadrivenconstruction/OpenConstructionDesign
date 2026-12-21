@@ -445,7 +445,11 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
     let ways = room.columns(&names, &[col], |i, at, _| {
         let r = if at[3] <= under { i } else if at[1] >= over { n - 1 - i } else { return None };
         let b = boxes[i];
-        Some(((col - (4.0 + 4.0 * r as f64) * k).max(from[i] + (2.0 + 4.0 * (n - 1 - r) as f64) * k), (b[1] + b[3]) / 2.0))
+        let y = (b[1] + b[3]) / 2.0;
+        // the further down it goes, the further out: past the names between
+        let fall = 0.3 * (at[3] - step * (i as f64 + 0.5) - y).abs();
+        let out = if r == 0 { 4.0 * k } else { fall.max(4.0 * k) + 4.0 * r as f64 * k };
+        Some(((col - out).max(from[i] + (2.0 + 4.0 * (n - 1 - r) as f64) * k), y))
     });
     for (s, (head, at)) in texts.into_iter().zip(room.place(&names, ways).unwrap_or_default()) {
         out.push(note(at, head, s));
