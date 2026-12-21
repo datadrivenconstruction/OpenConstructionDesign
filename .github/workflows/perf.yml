@@ -170,7 +170,7 @@ jobs:
   # bench/perf_budget_ledger.jsonl fails; the ledger and a dashboard page are the artifact.
   scale:
     name: scale budget (${{ matrix.os }})
-    if: ${{ !inputs.open_time }}
+    if: ${{ !inputs.open_time && inputs.ifc_profile == '' }}
     strategy:
       fail-fast: false
       matrix:

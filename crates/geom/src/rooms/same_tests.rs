@@ -195,6 +195,18 @@ fn seeded_plans_give_the_bits_of_the_plain_arrangement() {
     assert!(rooms.iter().all(|n| *n > 100) && holes > 100 && outlines > 1_000);
 }
 
+/// Joined walls meet end to end: almost no pair of their edges needs the exact predicates.
+#[test]
+fn few_edge_pairs_of_a_storey_reach_the_exact_predicates() {
+    let (walls, lines) = storey(&mut Rng(1), 12, 10, 100);
+    let edges: usize = walls.iter().map(Vec::len).sum();
+    TESTED.with(|n| n.set(0));
+    assert_eq!(arrange_with_lines(&walls, &lines, Tol::default()).rooms.len(), 120);
+    let tested = TESTED.with(|n| n.get());
+    eprintln!("ARRANGE-PAIRS {edges} edges, {tested} pairs tested");
+    assert!(tested <= edges, "{tested} pairs tested for {edges} edges");
+}
+
 #[test]
 #[ignore = "heavy, release: perf job"]
 fn arrangement_time() {
