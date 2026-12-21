@@ -48,6 +48,10 @@ on:
         description: also build the macOS arm64 app bundle and .dmg of the branch, check its ad-hoc signature (no release)
         type: boolean
         default: false
+      skip_merge:
+        description: "test the branch as it is, without merging main (bisecting old commits; give crates)"
+        type: boolean
+        default: false
       bless:
         description: "re-pin the generator golden projects and bench baseline (DDC_GOLDEN_UPDATE, DDC_BENCH_UPDATE); artifact `bless` holds both files"
         type: boolean
@@ -107,7 +111,8 @@ jobs:
             w="${ws[$((i-1))]:--}"
             ref=$(git rev-parse -q --verify "origin/$b^{commit}" || git rev-parse -q --verify "$b^{commit}") || { echo "::error::no such ref: $b"; exit 1; }
             git checkout -q -f --detach "$ref"
-            if git merge --no-edit -q "$main_sha"; then
+            if [ "${{ inputs.skip_merge }}" = true ]; then pk=""
+            elif git merge --no-edit -q "$main_sha"; then
               pk=$(git diff --name-only "$main_sha" HEAD | sed -n 's#^crates/\([^/]*\)/.*#ddc-\1#p' | sort -u | tr '\n' ' ')
             else git merge --abort || true; pk=""; fi
             [ -z "$CRATES" ] || pk="$CRATES"
@@ -160,6 +165,7 @@ jobs:
         run: |
           git config user.name check && git config user.email check@local
           echo "branch_sha=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          [ "${{ inputs.skip_merge }}" = true ] && exit 0
           git merge --no-edit -q "$main_sha" || { echo "conflict with main" > conflict.txt; git merge --abort; exit 1; }
       - name: toolchain
         shell: bash
