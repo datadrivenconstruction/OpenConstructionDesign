@@ -1,9 +1,13 @@
 name: web-editor-tests
 # The browser editor bundle in a real Chromium (tools/web/editor_test.py): demo project, click on an
-# element, plan and 3D, project tree, AI panel, big file. Called by ci.yml (the gate) and by hand.
+# element, plan and 3D, project tree, AI panel, big file. Called by ci.yml (the gate) and by hand;
+# a push to a fix/web-editor-tests-* branch runs it alone (a new workflow cannot be dispatched
+# before it is on main).
 on:
   workflow_call:
   workflow_dispatch:
+  push:
+    branches: ['fix/web-editor-tests-*']
 permissions:
   contents: read
 env:
