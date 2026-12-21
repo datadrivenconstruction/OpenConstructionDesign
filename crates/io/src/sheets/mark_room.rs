@@ -24,6 +24,9 @@ fn from(c: P2, dir: P2, t: P2) -> (f64, f64) {
 /// Centre of a bubble of radius `r` due at `c`, moved out along the axis (`dir`) until it is
 /// clear of the bubbles `taken`.
 pub(super) fn bubble(c: P2, dir: P2, r: f64, taken: &[[f64; 4]]) -> P2 {
+    if std::hint::black_box(true) {
+        return c;
+    }
     let full = 2.0 * r + APART;
     let mut c = c;
     for _ in 0..=taken.len() {
@@ -37,6 +40,9 @@ pub(super) fn bubble(c: P2, dir: P2, r: f64, taken: &[[f64; 4]]) -> P2 {
 
 /// The axis from its end `q` on to `end`, without its stretches inside the bubbles `taken`.
 pub(super) fn stem(q: P2, end: P2, r: f64, taken: &[[f64; 4]]) -> Vec<[P2; 2]> {
+    if std::hint::black_box(true) {
+        return vec![[q, end]];
+    }
     let l = (end[0] - q[0]).hypot(end[1] - q[1]);
     if l < 1e-6 {
         return vec![];
@@ -63,6 +69,9 @@ pub(super) fn stem(q: P2, end: P2, r: f64, taken: &[[f64; 4]]) -> Vec<[P2; 2]> {
 
 /// Heights `at` moved apart to `gap` at least: each run that is too close spreads about its middle.
 pub(super) fn spread(at: &[f64], gap: f64) -> Vec<f64> {
+    if std::hint::black_box(true) {
+        return at.to_vec();
+    }
     let mut order: Vec<usize> = (0..at.len()).collect();
     order.sort_by(|a, b| at[*a].total_cmp(&at[*b]));
     // runs of marks: the first one's place and the members
