@@ -2,16 +2,18 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! National grids with their official datum and height models, through one pipeline:
 //! ETRS89 longitude, latitude and ellipsoidal height -> optional datum step (Helmert between
-//! ellipsoids) -> projection (Transverse Mercator, Swiss oblique
-//! cylindrical or oblique stereographic) -> optional
-//! shift grid in the projected plane (easting, northing and height shifts) -> height from a
-//! geoid grid. The way back undoes the plane shift by iteration, then the projection by its own
-//! inverse, then the datum step by iteration. A system is a table entry: its numbers name the publication they come
-//! from; its grids are downloaded on request from the publisher, checked against the SHA-256
-//! written here and kept in the cache.
+//! ellipsoids, or a latitude/longitude shift grid) -> projection (Transverse Mercator, Lambert
+//! conformal conic, Swiss oblique cylindrical or oblique stereographic) -> optional shift grid
+//! in the projected plane (easting, northing and height shifts) -> height from a geoid grid.
+//! The way back undoes the plane shift by iteration, then the projection by its own inverse,
+//! then the datum step. A system is a table entry: two are written here with the numbers of
+//! their survey offices, the others come from `data/crs_catalog.json` (written by
+//! `tools/gen_crs_catalog.py`, which reads the licence of every grid). Grids are downloaded on
+//! request, checked against the SHA-256 of the entry and kept in the cache.
 
-use super::crs::{tm_forward, tm_inverse, Ellipsoid, Tm, GRS80};
+use super::crs::{lcc_forward, lcc_inverse, tm_forward, tm_inverse, Ellipsoid, Lcc, Tm, GRS80};
 use super::geodesy::{from_ecef, to_ecef, Helmert, ObliqueStereo, SwissObl, TmSeries};
+use super::grid::{self, Ntv2};
 use super::vgrid::{parse_agr, parse_geotiff, parse_gtx, parse_node_list, GridSet};
 use super::web::{Cache, Net, Run};
 use sha2::{Digest, Sha256};
@@ -39,23 +41,26 @@ pub enum Plane {
     TmSeries(TmSeries),
     Swiss(SwissObl),
     Stereo(ObliqueStereo),
+    Lcc(Lcc),
 }
 
 impl Plane {
-    fn project(&self, lon: f64, lat: f64) -> Result<(f64, f64), String> {
+    pub fn project(&self, lon: f64, lat: f64) -> Result<(f64, f64), String> {
         match self {
             Plane::Tm(p) => tm_forward(p, lon, lat),
             Plane::TmSeries(p) => p.forward(lon, lat),
             Plane::Swiss(p) => Ok(p.forward(lon, lat)),
             Plane::Stereo(p) => p.forward(lon, lat),
+            Plane::Lcc(p) => Ok(lcc_forward(p, lon, lat)),
         }
     }
-    fn unproject(&self, x: f64, y: f64) -> Result<(f64, f64), String> {
+    pub fn unproject(&self, x: f64, y: f64) -> Result<(f64, f64), String> {
         match self {
             Plane::Tm(p) => tm_inverse(p, x, y),
             Plane::TmSeries(p) => p.inverse(x, y),
             Plane::Swiss(p) => Ok(p.inverse(x, y)),
             Plane::Stereo(p) => p.inverse(x, y),
+            Plane::Lcc(p) => lcc_inverse(p, x, y),
         }
     }
 }
@@ -91,7 +96,8 @@ pub struct Geoid {
 
 #[derive(Debug, PartialEq)]
 pub struct National {
-    /// `EPSG:<code>` of the horizontal system.
+    /// `EPSG:<code>` of the horizontal system; `EPSG:<code>+<height code>` where the horizontal
+    /// system stands on its own and the entry adds the heights.
     pub code: &'static str,
     pub name: &'static str,
     /// The height system the heights are given in.
@@ -100,13 +106,20 @@ pub struct National {
     pub vertical: &'static str,
     /// ISO 3166 country code, for searching.
     pub country: &'static str,
+    /// The country in English, for searching.
+    pub area: &'static str,
+    /// The datum positions are exchanged in (see [`super::crs::Crs::hub`]).
+    pub hub: &'static str,
+    /// Latitude/longitude shift grid from the national datum to the hub.
+    pub datum_grid: Option<&'static Source>,
     /// Ellipsoid of the national datum and the step to it from ETRS89 geocentric coordinates.
     pub datum: Option<(Ellipsoid, Helmert)>,
     pub plane: Plane,
     pub shift: Option<PlaneShift>,
     pub geoid: Option<Geoid>,
-    /// Agreement with the publisher's own reference results, metres (horizontal, height).
-    pub fit_m: (f64, f64),
+    /// Agreement with the publisher's own reference results, metres; the height is
+    /// `None` where only positions were compared, the pair where nothing was.
+    pub fit_m: Option<(f64, Option<f64>)>,
     /// Accuracy the publisher states for the model itself, metres (horizontal, height); `None`
     /// where the national datum is defined by the transformation.
     pub model_m: (Option<f64>, Option<f64>),
@@ -117,6 +130,7 @@ pub struct National {
 impl National {
     pub fn sources(&self) -> Vec<&'static Source> {
         let mut v = vec![];
+        v.extend(self.datum_grid);
         if let Some(s) = &self.shift {
             v.push(s.src);
         }
@@ -130,7 +144,7 @@ impl National {
 
     /// Whether positions (not only heights) need a downloaded grid.
     pub fn needs_grid_for_positions(&self) -> bool {
-        self.shift.is_some()
+        self.shift.is_some() || self.datum_grid.is_some()
     }
 }
 
@@ -166,18 +180,21 @@ static CHGEO2004: Source = Source {
 // projection and for the transformation between coordinate systems", 2016, sections 3.1, 1.4.
 const BESSEL_CH: Ellipsoid = Ellipsoid { a: 6_377_397.155, f: 1.0 / 299.152_812_85 };
 
-pub static SYSTEMS: [National; 2] = [
+static OWN: [National; 2] = [
     National {
         code: "EPSG:27700",
         name: "OSGB36 / British National Grid",
         heights: "ODN height",
         vertical: "EPSG:5701",
         country: "GB",
+        area: "Great Britain",
+        hub: "ETRS89",
+        datum_grid: None,
         datum: None,
         plane: Plane::TmSeries(TmSeries(Tm { ell: GRS80, lat0: 49.0, lon0: -2.0, k0: 0.999_601_271_7, fe: 400_000.0, fnn: -100_000.0 })),
         shift: Some(PlaneShift { src: &OSTN15, x0: 0.0, y0: 0.0, step: 1000.0, cols: 701, rows: 1251 }),
         geoid: None,
-        fit_m: (0.001, 0.001),
+        fit_m: Some((0.001, Some(0.001))),
         // OSTN15: 0.1 m RMS at the triangulation stations; OSGM15: standard error 0.01 m
         model_m: (Some(0.1), Some(0.01)),
         params_url: "https://www.ordnancesurvey.co.uk/documents/resources/guide-coordinate-systems-great-britain.pdf",
@@ -188,6 +205,9 @@ pub static SYSTEMS: [National; 2] = [
         heights: "LHN95 height",
         vertical: "EPSG:5729",
         country: "CH",
+        area: "Switzerland",
+        hub: "ETRS89",
+        datum_grid: None,
         datum: Some((
             BESSEL_CH,
             Helmert { t: [-674.374, -15.056, -405.346], r_arcsec: [0.0; 3], s_ppm: 0.0, coordinate_frame: true },
@@ -202,16 +222,155 @@ pub static SYSTEMS: [National; 2] = [
         }),
         shift: None,
         geoid: Some(Geoid { src: &CHGEO2004, format: GeoidFormat::Agr }),
-        fit_m: (0.001, 0.002),
+        fit_m: Some((0.001, Some(0.002))),
         // the geoid model: "1 to 3 centimetres"
         model_m: (None, Some(0.03)),
         params_url: "https://www.swisstopo.admin.ch/dam/en/sd-web/c46Fz-MHIc3u/refsys-EN.pdf",
     },
 ];
 
+/// Terms of the EPSG Dataset, which the parameters of the catalogue come from: its owner is named
+/// and the terms are passed on wherever they are shown.
+pub const EPSG_TERMS: &str = "https://epsg.org/terms-of-use.html";
+/// The acknowledgement those terms ask for.
+pub const EPSG_CREDIT: &str = "Parameters derived from the EPSG Dataset, owned by IOGP, provided as is: https://epsg.org/terms-of-use.html";
+
+/// The catalogue file.
+#[derive(serde::Deserialize)]
+struct Catalog {
+    left_out: Vec<LeftOut>,
+    grids: Vec<GridRow>,
+    systems: Vec<SystemRow>,
+}
+
+/// A country whose grids are not offered, and why.
+#[derive(Debug, serde::Deserialize)]
+pub struct LeftOut {
+    pub country: String,
+    pub what: String,
+    pub why: String,
+}
+
+#[derive(serde::Deserialize)]
+struct GridRow {
+    id: String,
+    url: String,
+    sha256: String,
+    bytes: u64,
+    publisher: String,
+    license: String,
+    license_url: String,
+    attribution: String,
+}
+
+#[derive(serde::Deserialize)]
+struct SystemRow {
+    code: String,
+    name: String,
+    country: String,
+    area: String,
+    /// Semi-major axis and inverse flattening.
+    ell: (f64, f64),
+    /// Method, then its parameters (degrees, metres).
+    plane: Vec<serde_json::Value>,
+    vertical: String,
+    heights: String,
+    datum: String,
+    geoid: String,
+    hub: String,
+}
+
+fn plane_of(ell: Ellipsoid, row: &[serde_json::Value]) -> Option<Plane> {
+    let v: Vec<f64> = row.iter().skip(1).filter_map(|x| x.as_f64()).collect();
+    Some(match (row.first()?.as_str()?, v.as_slice()) {
+        ("tm", &[lat0, lon0, k0, fe, fnn]) => Plane::Tm(Tm { ell, lat0, lon0, k0, fe, fnn }),
+        ("stereo", &[lat0, lon0, k0, fe, fnn]) => Plane::Stereo(ObliqueStereo { ell, lat0, lon0, k0, fe, fnn }),
+        ("lcc1", &[lat0, lon0, k0, fe, fnn]) => Plane::Lcc(Lcc { ell, lat1: lat0, lat2: lat0, lat0, lon0, k0, fe, fnn }),
+        ("lcc2", &[lat0, lon0, lat1, lat2, fe, fnn]) => Plane::Lcc(Lcc { ell, lat1, lat2, lat0, lon0, k0: 1.0, fe, fnn }),
+        ("swiss", &[lat0, lon0, fe, fnn]) => Plane::Swiss(SwissObl { ell, lat0, lon0, fe, fnn }),
+        _ => return None,
+    })
+}
+
+fn read_catalog() -> Result<(Vec<National>, Vec<LeftOut>), String> {
+    let c: Catalog = serde_json::from_str(include_str!("data/crs_catalog.json")).map_err(|e| e.to_string())?;
+    // the entries live as long as the program, like the ones written above
+    let keep = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
+    let grids: std::collections::BTreeMap<String, &'static Source> = c
+        .grids
+        .into_iter()
+        .map(|g| {
+            let license = if g.license_url.is_empty() { g.license } else { format!("{} ({})", g.license, g.license_url) };
+            let src: &'static Source = Box::leak(Box::new(Source {
+                name: keep(g.id.clone()),
+                url: keep(g.url),
+                sha256: keep(g.sha256),
+                member: "",
+                bytes: g.bytes,
+                publisher: keep(g.publisher),
+                license: keep(license),
+                attribution: keep(g.attribution),
+            }));
+            (g.id, src)
+        })
+        .collect();
+    let mut out = vec![];
+    for s in c.systems {
+        let ell = Ellipsoid { a: s.ell.0, f: 1.0 / s.ell.1 };
+        let grid = |id: &str| if id.is_empty() { Ok(None) } else { grids.get(id).map(|g| Some(*g)).ok_or(format!("{}: no grid {id}", s.code)) };
+        out.push(National {
+            plane: plane_of(ell, &s.plane).ok_or_else(|| format!("{}: unknown projection", s.code))?,
+            datum_grid: grid(&s.datum)?,
+            geoid: grid(&s.geoid)?.map(|src| Geoid { src, format: GeoidFormat::GeoTiff }),
+            fit_m: None,
+            code: keep(s.code),
+            name: keep(s.name),
+            heights: keep(s.heights),
+            vertical: keep(s.vertical),
+            country: keep(s.country),
+            area: keep(s.area),
+            hub: keep(s.hub),
+            datum: None,
+            shift: None,
+            model_m: (None, None),
+            params_url: EPSG_TERMS,
+        });
+    }
+    Ok((out, c.left_out))
+}
+
+fn catalog() -> &'static (Vec<&'static National>, Vec<LeftOut>) {
+    static C: std::sync::OnceLock<(Vec<&'static National>, Vec<LeftOut>)> = std::sync::OnceLock::new();
+    C.get_or_init(|| {
+        // the file is part of the program and a test reads it whole
+        let (more, left) = read_catalog().unwrap_or_default();
+        let more: &'static [National] = Box::leak(more.into_boxed_slice());
+        (OWN.iter().chain(more).collect(), left)
+    })
+}
+
+/// Every system with a model, the ones checked against control points first.
+pub fn systems() -> &'static [&'static National] {
+    &catalog().0
+}
+
+/// The countries whose grids are not offered, with the reason.
+pub fn left_out() -> &'static [LeftOut] {
+    &catalog().1
+}
+
+/// The system of a code: `EPSG:<code>+<height code>` finds the entry with those heights first,
+/// then the one of the horizontal code.
 pub fn by_code(code: &str) -> Option<&'static National> {
     let n = super::crs::epsg_number(code)?;
-    SYSTEMS.iter().find(|s| s.code == format!("EPSG:{n}"))
+    let v = code.rsplit_once('+').map(|(_, v)| v.trim().trim_start_matches("EPSG:")).unwrap_or_default();
+    let (bare, both) = (format!("EPSG:{n}"), format!("EPSG:{n}+{v}"));
+    let find = |c: &str| systems().iter().copied().find(|s| s.code == c);
+    if v.is_empty() {
+        find(&bare)
+    } else {
+        find(&both).or_else(|| find(&bare))
+    }
 }
 
 type Store = std::sync::RwLock<std::collections::BTreeMap<&'static str, std::sync::Arc<Grids>>>;
@@ -229,6 +388,7 @@ pub fn installed(sys: &National) -> Option<std::sync::Arc<Grids>> {
 /// The grids of one system, read.
 #[derive(Debug, Default)]
 pub struct Grids {
+    pub datum: Option<Ntv2>,
     pub shift: Option<GridSet>,
     pub geoid: Option<GridSet>,
 }
@@ -281,6 +441,9 @@ pub fn is_cached(cache: &Cache, sys: &National) -> bool {
 /// Reads the used member of each source into the grids of `sys`.
 pub fn read_grids(sys: &National, member: &dyn Fn(&'static Source) -> Result<Vec<u8>, String>) -> Result<Grids, String> {
     let mut g = Grids::default();
+    if let Some(src) = sys.datum_grid {
+        g.datum = Some(grid::parse_geotiff(&member(src)?)?);
+    }
     if let Some(p) = &sys.shift {
         let b = member(p.src)?;
         let t = String::from_utf8_lossy(&b);
@@ -324,12 +487,24 @@ pub fn load(net: Net, sys: &National, run: &Run) -> Result<Grids, String> {
 }
 
 fn need<'a>(g: Option<&'a GridSet>, src: &Source) -> Result<&'a GridSet, String> {
-    g.ok_or_else(|| format!("the {} grid is not downloaded yet ({:.1} MB from {})", src.name, src.bytes as f64 / 1e6, src.publisher))
+    g.ok_or_else(|| missing(src))
 }
 
-/// Datum step and projection of an ETRS89 position, before any plane shift.
-fn to_plane(sys: &National, lon: f64, lat: f64, h: Option<f64>) -> Result<(f64, f64), String> {
+fn missing(src: &Source) -> String {
+    format!("the {} grid is not downloaded yet ({:.1} MB from {})", src.name, src.bytes as f64 / 1e6, src.publisher)
+}
+
+fn outside(src: &Source) -> String {
+    format!("the position is outside the {} model", src.name)
+}
+
+/// Datum step and projection of a hub position, before any plane shift.
+fn to_plane(sys: &National, g: Option<&Grids>, lon: f64, lat: f64, h: Option<f64>) -> Result<(f64, f64), String> {
     let (mut lo, mut la) = (lon, lat);
+    if let Some(src) = sys.datum_grid {
+        let d = g.and_then(|g| g.datum.as_ref()).ok_or_else(|| missing(src))?;
+        (lo, la) = d.inverse(lon, lat).ok_or_else(|| outside(src))?;
+    }
     if let Some((ell, hm)) = &sys.datum {
         (lo, la, _) = from_ecef(*ell, hm.apply(to_ecef(GRS80, lon, lat, h.unwrap_or(0.0))));
     }
@@ -343,7 +518,7 @@ pub fn forward(sys: &National, g: Option<&Grids>, lon: f64, lat: f64, h: Option<
     if !(lon.is_finite() && lat.is_finite() && lat.abs() <= 90.0) {
         return Err(format!("position {lon}, {lat} is not a longitude and latitude"));
     }
-    let (mut x, mut y) = to_plane(sys, lon, lat, h)?;
+    let (mut x, mut y) = to_plane(sys, g, lon, lat, h)?;
     let mut hh = None;
     if let Some(ps) = &sys.shift {
         let s = need(g.and_then(|g| g.shift.as_ref()), ps.src)?
@@ -387,10 +562,21 @@ pub fn inverse(sys: &National, g: Option<&Grids>, e: f64, n: f64, height: Option
         }
     }
     let (ulon, ulat) = sys.plane.unproject(x, y)?;
-    if sys.datum.is_none() && sys.geoid.is_none() {
-        return Ok((ulon, ulat, h));
-    }
     let (mut lon, mut lat) = (ulon, ulat);
+    // the shift grid leads straight to the hub; what is left is the height there
+    if let Some(src) = sys.datum_grid {
+        let d = g.and_then(|g| g.datum.as_ref()).ok_or_else(|| missing(src))?;
+        (lon, lat) = d.forward(ulon, ulat).ok_or_else(|| outside(src))?;
+    }
+    if sys.datum.is_none() {
+        if let (Some(q), Some(t)) = (&sys.geoid, height) {
+            let s = need(g.and_then(|g| g.geoid.as_ref()), q.src)?
+                .at(lon, lat)
+                .ok_or_else(|| format!("the position is outside the {} height model", q.src.name))?;
+            h = Some(t + s[0]);
+        }
+        return Ok((lon, lat, h));
+    }
     for _ in 0..20 {
         if let (Some(q), Some(t)) = (&sys.geoid, height) {
             let s = need(g.and_then(|g| g.geoid.as_ref()), q.src)?
@@ -398,7 +584,7 @@ pub fn inverse(sys: &National, g: Option<&Grids>, e: f64, n: f64, height: Option
                 .ok_or_else(|| format!("the position is outside the {} height model", q.src.name))?;
             h = Some(t + s[0]);
         }
-        let (px, py) = to_plane(sys, lon, lat, h)?;
+        let (px, py) = to_plane(sys, g, lon, lat, h)?;
         if (x - px).abs().max((y - py).abs()) < 1e-5 {
             return Ok((lon, lat, h));
         }

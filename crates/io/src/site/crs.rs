@@ -41,15 +41,19 @@ pub struct Tm {
     pub fnn: f64,
 }
 
+/// Lambert conformal conic: two standard parallels, or one (`lat1 == lat2`) with a scale.
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Lcc {
-    ell: Ellipsoid,
-    lat1: f64,
-    lat2: f64,
-    lat0: f64,
-    lon0: f64,
-    fe: f64,
-    fnn: f64,
+pub struct Lcc {
+    pub ell: Ellipsoid,
+    pub lat1: f64,
+    pub lat2: f64,
+    /// Latitude and longitude of the false origin (easting `fe`, northing `fnn` there).
+    pub lat0: f64,
+    pub lon0: f64,
+    /// Scale on the standard parallels, 1 with two of them.
+    pub k0: f64,
+    pub fe: f64,
+    pub fnn: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -134,6 +138,7 @@ fn by_epsg(code: i64) -> Option<(String, Kind)> {
                 lat2: 44.0,
                 lat0: 46.5,
                 lon0: 3.0,
+                k0: 1.0,
                 fe: 700_000.0,
                 fnn: 6_600_000.0,
             }),
@@ -146,9 +151,8 @@ fn by_epsg(code: i64) -> Option<(String, Kind)> {
 /// Codes the checker knows by name: the reason a well-known code is not offered.
 fn refused(code: i64) -> Option<&'static str> {
     match code {
-        28_992 | 7_415 => Some("Amersfoort / RD New needs a datum grid; give ETRS89 (EPSG:25831) for the project"),
-        31_466..=31_469 | 4647 | 5650 => Some("Gauss-Krueger on DHDN needs a datum shift; give ETRS89 UTM (EPSG:25832 or 25833) for the project"),
-        21_781 => Some("Swiss CH1903 / LV03 needs a datum grid; give CH1903+ / LV95 (EPSG:2056) for the project"),
+        7_415 => Some("give RD New (EPSG:28992), whose datum shift grid can be downloaded; NAP heights come with it"),
+        4647 | 5650 => Some("this zone writes its number into the easting; give ETRS89 UTM (EPSG:25832 or 25833) for the project"),
         _ => None,
     }
 }
@@ -193,7 +197,7 @@ impl Crs {
             if sys.needs_grid_for_positions() {
                 let names: Vec<&str> = sys.sources().iter().map(|s| s.name).collect();
                 return Err(format!(
-                    "{}: {} needs the {} grid; download it once (Site, coordinate system) or give ETRS89 for the project",
+                    "{}: {} needs the official datum shift grid {}; download it once (Site, coordinate system) or give ETRS89 for the project",
                     sys.code,
                     sys.name,
                     names.join(", ")
@@ -217,11 +221,20 @@ impl Crs {
         }
     }
 
-    /// Whether the system is tied to ETRS89, which the national models start from. The others
-    /// (WGS 84, NAD83, GDA, NZGD) are taken as equal to it, which holds to metres only.
-    pub fn is_etrs89(&self) -> bool {
-        let n = epsg_number(&self.code).unwrap_or(0);
-        self.national().is_some() || matches!(n, 4258 | 25_828..=25_838 | 3067 | 3006 | 2180 | 3346 | 3059 | 3794 | 2154)
+    /// The geodetic datum positions are exchanged in: two systems of one hub convert to the
+    /// accuracy of their models, two hubs are taken as equal, which holds to metres only.
+    pub fn hub(&self) -> &'static str {
+        if let Some(s) = self.national() {
+            return s.hub;
+        }
+        match epsg_number(&self.code).unwrap_or(0) {
+            4258 | 25_828..=25_838 | 3067 | 3006 | 2180 | 3346 | 3059 | 3794 | 2154 => "ETRS89",
+            4269 | 26_901..=26_923 => "NAD83",
+            28_349..=28_356 => "GDA94",
+            7_849..=7_859 => "GDA2020",
+            2193 => "NZGD2000",
+            _ => "WGS 84",
+        }
     }
 
     /// A national system with its read grids (see [`national::load`]).
@@ -317,8 +330,8 @@ pub fn supported() -> Vec<(String, String)> {
             out.push((format!("EPSG:{c}"), n));
         }
     }
-    // national grids whose positions need a downloaded model are listed by `national::SYSTEMS`
-    out.extend(national::SYSTEMS.iter().filter(|s| !s.needs_grid_for_positions()).map(|s| (s.code.to_string(), s.name.to_string())));
+    // national grids whose positions need a downloaded model are listed by `national::systems`
+    out.extend(national::systems().iter().filter(|s| !s.needs_grid_for_positions()).map(|s| (s.code.to_string(), s.name.to_string())));
     out
 }
 
@@ -433,13 +446,13 @@ fn lcc_consts(p: &Lcc) -> (f64, f64, f64) {
     let (p1, p2, p0) = (p.lat1.to_radians(), p.lat2.to_radians(), p.lat0.to_radians());
     let (m1, m2) = (lcc_m(e, p1), lcc_m(e, p2));
     let (t1, t2, t0) = (lcc_t(e, p1), lcc_t(e, p2), lcc_t(e, p0));
-    let n = (m1.ln() - m2.ln()) / (t1.ln() - t2.ln());
-    let f = m1 / (n * t1.powf(n));
+    let n = if (p1 - p2).abs() < 1e-12 { p1.sin() } else { (m1.ln() - m2.ln()) / (t1.ln() - t2.ln()) };
+    let f = p.k0 * m1 / (n * t1.powf(n));
     let rho0 = p.ell.a * f * t0.powf(n);
     (n, f, rho0)
 }
 
-fn lcc_forward(p: &Lcc, lon: f64, lat: f64) -> (f64, f64) {
+pub fn lcc_forward(p: &Lcc, lon: f64, lat: f64) -> (f64, f64) {
     let e = p.ell.e();
     let (n, f, rho0) = lcc_consts(p);
     let rho = p.ell.a * f * lcc_t(e, lat.to_radians()).powf(n);
@@ -447,7 +460,7 @@ fn lcc_forward(p: &Lcc, lon: f64, lat: f64) -> (f64, f64) {
     (p.fe + rho * theta.sin(), p.fnn + rho0 - rho * theta.cos())
 }
 
-fn lcc_inverse(p: &Lcc, x: f64, y: f64) -> Result<(f64, f64), String> {
+pub fn lcc_inverse(p: &Lcc, x: f64, y: f64) -> Result<(f64, f64), String> {
     let e = p.ell.e();
     let (n, f, rho0) = lcc_consts(p);
     let (dx, dy) = (x - p.fe, rho0 - (y - p.fnn));

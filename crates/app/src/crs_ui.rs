@@ -49,12 +49,19 @@ enum Msg {
     Done(Result<(), String>),
 }
 
-/// (code, name, country) of every system on offer, national ones first.
-pub fn catalog() -> Vec<(String, String, &'static str)> {
-    let mut v: Vec<(String, String, &'static str)> =
-        national::SYSTEMS.iter().map(|s| (s.code.to_string(), s.name.to_string(), s.country)).collect();
-    v.extend(crs::supported().into_iter().filter(|(c, _)| national::by_code(c).is_none()).map(|(c, n)| (c, n, "")));
-    v
+/// (code, name, search words) of every system on offer, national ones first. An entry that adds
+/// heights to a system says which.
+pub fn catalog() -> &'static [(String, String, String)] {
+    static C: std::sync::OnceLock<Vec<(String, String, String)>> = std::sync::OnceLock::new();
+    C.get_or_init(|| {
+        let one = |s: &&'static National| {
+            let name = if s.code.contains('+') { format!("{}, {}", s.name, s.heights) } else { s.name.to_string() };
+            (s.code.to_string(), name, format!("{} {} {}", s.country, s.area, s.heights))
+        };
+        let mut v: Vec<(String, String, String)> = national::systems().iter().map(one).collect();
+        v.extend(crs::supported().into_iter().filter(|(c, _)| national::by_code(c).is_none()).map(|(c, n)| (c, n, String::new())));
+        v
+    })
 }
 
 /// The systems whose code, name or country holds every word of the search; a code typed in full
@@ -65,14 +72,14 @@ pub fn search(q: &str) -> Vec<(String, String)> {
         return vec![];
     }
     let mut hits: Vec<(bool, String, String)> = catalog()
-        .into_iter()
+        .iter()
         .filter(|(c, n, k)| {
             let t = format!("{c} {n} {k}").to_lowercase();
             words.iter().all(|w| t.contains(w.as_str()))
         })
         .map(|(c, n, _)| {
             let exact = words.iter().any(|w| c.to_lowercase() == *w || c.rsplit(':').next() == Some(w.as_str()));
-            (!exact, c, n)
+            (!exact, c.clone(), n.clone())
         })
         .collect();
     hits.sort_by_key(|h| h.0);
@@ -195,9 +202,17 @@ fn acc(v: f64) -> String {
 
 /// Puts a system into the form. A height system of another country does not stay behind.
 fn choose(b: &mut SiteBuf, code: &str, name: &str) {
-    b.crs_code = code.to_string();
-    b.crs_name = name.to_string();
-    b.crs_vertical = national::by_code(code).map_or_else(String::new, |s| s.vertical.to_string());
+    // the project keeps the horizontal and the height system in fields of their own
+    b.crs_code = code.split('+').next().unwrap_or(code).to_string();
+    let s = national::by_code(code);
+    b.crs_name = s.map_or(name, |s| s.name).to_string();
+    b.crs_vertical = s.map_or_else(String::new, |s| s.vertical.to_string());
+}
+
+/// The national system the two codes of the form stand for.
+fn system_of(b: &SiteBuf) -> Option<&'static National> {
+    let v = b.crs_vertical.trim().trim_start_matches("EPSG:");
+    national::by_code(&if v.is_empty() { b.crs_code.trim().to_string() } else { format!("{}+{v}", b.crs_code.trim()) })
 }
 
 /// Search field, result rows, and for a national system its accuracy and grid.
@@ -228,15 +243,24 @@ pub fn section(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, st: &mut State, b: 
             note(ui, cat.t("site_crs.more").replace("{n}", &(hits.len() - SHOWN).to_string()));
         }
     }
-    let Some(s) = national::by_code(b.crs_code.trim()) else { return };
-    let mut t = cat.t("site_crs.fit").replace("{h}", &acc(s.fit_m.0)).replace("{v}", &acc(s.fit_m.1));
+    let Some(s) = system_of(b) else { return };
+    let mut t = match s.fit_m {
+        Some((h, Some(v))) => cat.t("site_crs.fit").replace("{h}", &acc(h)).replace("{v}", &acc(v)),
+        Some((h, None)) => cat.t("site_crs.fit_h").replace("{h}", &acc(h)),
+        None => cat.t("site_crs.unchecked"),
+    };
     for (key, v) in [("site_crs.model_h", s.model_m.0), ("site_crs.model_v", s.model_m.1)] {
         if let Some(v) = v {
             t = format!("{t} {}", cat.t(key).replace("{a}", &acc(v)));
         }
     }
     note(ui, t);
-    note(ui, cat.t("site_crs.heights").replace("{name}", s.heights));
+    if !s.heights.is_empty() {
+        note(ui, cat.t("site_crs.heights").replace("{name}", s.heights));
+    }
+    if s.params_url == national::EPSG_TERMS {
+        note(ui, cat.t("site_crs.epsg").replace("{url}", s.params_url));
+    }
     for src in s.sources() {
         note(ui, format!("{}: {}", src.name, src.attribution));
     }
@@ -297,13 +321,29 @@ mod tests {
         assert_eq!(search("lv95")[0].0, "EPSG:2056");
         assert_eq!(search("epsg:25832")[0].0, "EPSG:25832");
         assert!(search("utm 33n").len() >= 2 && search("utm 33n").iter().all(|(_, n)| n.contains("33N")));
+        // by country in words and by height system; a system of its own comes before the entries with heights
+        assert!(search("netherlands").iter().any(|(c, _)| c == "EPSG:28992"));
+        assert!(search("germany dhhn2016").iter().any(|(c, n)| c == "EPSG:25832+7837" && n.contains("DHHN2016")));
         assert!(search("  ").is_empty() && search("no such system").is_empty());
         // every system on offer appears once
-        let mut codes: Vec<String> = catalog().into_iter().map(|c| c.0).collect();
+        let mut codes: Vec<String> = catalog().iter().map(|c| c.0.clone()).collect();
         let n = codes.len();
         codes.sort();
         codes.dedup();
         assert_eq!(codes.len(), n);
+    }
+
+    #[test]
+    fn an_entry_with_heights_fills_both_fields_and_is_found_again() {
+        let t = String::new;
+        let mut b = SiteBuf { name: t(), north: 0.0, base: [0.0; 3], lat: 0.0, lon: 0.0, crs_code: t(), crs_name: t(), crs_vertical: t() };
+        choose(&mut b, "EPSG:25832+7837", "shown name");
+        assert_eq!((b.crs_code.as_str(), b.crs_vertical.as_str(), b.crs_name.as_str()), ("EPSG:25832", "EPSG:7837", "ETRS89 / UTM zone 32N"));
+        assert_eq!(system_of(&b).unwrap().code, "EPSG:25832+7837");
+        b.crs_vertical.clear();
+        assert!(system_of(&b).is_none());
+        choose(&mut b, "EPSG:28992", "x");
+        assert_eq!((b.crs_vertical.as_str(), system_of(&b).unwrap().fit_m), ("EPSG:5709", None));
     }
 
     #[test]
