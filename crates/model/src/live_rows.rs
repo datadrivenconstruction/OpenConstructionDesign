@@ -1,0 +1,590 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Edits of a live session as changed table rows. Temporary triggers note every row a transaction
+//! touches, whatever wrote it (tool, command, assistant, undo, redo), with the row as it was; a
+//! rollback takes the notes back too. Derived tables do not travel: the receiver recomputes them.
+//!
+//! New elements get numbers no other participant gives out: participant `slot` numbers a new row
+//! with the next value whose remainder by [`STRIDE`] is `slot`. A contiguous range per participant
+//! cannot work: SQLite gives a new row `max(rowid)+1`, and the highest row may be someone else's.
+//! In a table with `id INTEGER PRIMARY KEY` a placeholder row one below that number is put before
+//! the insert and removed after it, so `last_insert_rowid` is right; in the others nothing refers
+//! to the row number and the new row is renumbered.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use rusqlite::{params_from_iter, types::Value, Connection, OptionalExtension};
+
+use crate::{Error, Model};
+
+/// Participants of one session, and the step between the numbers one of them gives out.
+pub const STRIDE: i64 = 1024;
+
+/// Caches and records of this copy of the file: never sent and never missed.
+const OWN: &[&str] = &["op", "mesh_proto", "mesh_geo", "comp_thumb", "gid_gen", "merge_peer", "merge_map"];
+
+/// Content written outside the undo journal, or tied to files of this computer: not shared yet,
+/// an edit of it in a session is reported by [`RowDelta::refused`].
+const REFUSED: &[&str] = &[
+    "ai_chat", "ai_audit", "ai_policy", "ai_option", "ai_option_merge", "calc_run", "calc_blob", "underlay",
+    "fam_doc", "clash_item", "model_link",
+];
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Class {
+    Shared,
+    Own,
+    Refused,
+}
+
+fn class(t: &str) -> Class {
+    if t.starts_with("sqlite_") || OWN.contains(&t) || crate::regen::is_derived(t) {
+        Class::Own
+    } else if REFUSED.contains(&t) || t.starts_with("src_") {
+        Class::Refused
+    } else {
+        Class::Shared
+    }
+}
+
+/// One row: `old` before the edit and `new` after it (`None`: no such row), values in the order
+/// of [`RowDelta::cols`]. Rows of `meta` go by key; the number means nothing there.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RowEdit {
+    pub table: String,
+    pub rowid: i64,
+    pub old: Option<Vec<Value>>,
+    pub new: Option<Vec<Value>>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RowDelta {
+    pub cols: BTreeMap<String, Vec<String>>,
+    pub rows: Vec<RowEdit>,
+    /// Tables written that a session does not share.
+    pub refused: BTreeSet<String>,
+}
+
+impl RowDelta {
+    pub fn is_empty(&self) -> bool {
+        self.rows.is_empty() && self.refused.is_empty()
+    }
+
+    /// The edit that takes this one back.
+    pub fn inverse(&self) -> RowDelta {
+        let mut d = self.clone();
+        for r in &mut d.rows {
+            std::mem::swap(&mut r.old, &mut r.new);
+        }
+        d
+    }
+}
+
+fn q(n: &str) -> String {
+    format!("\"{}\"", n.replace('"', "\"\""))
+}
+
+fn lit(t: &str) -> String {
+    format!("'{}'", t.replace('\'', "''"))
+}
+
+struct Table {
+    name: String,
+    cols: Vec<String>,
+    /// `id INTEGER PRIMARY KEY`: the row number is the element's number.
+    id: Option<String>,
+    /// Unique keys, the primary key of a table without a number included.
+    uniq: Vec<Vec<String>>,
+    /// (column, NOT NULL, text) of every column.
+    kind: Vec<(String, bool, bool)>,
+}
+
+fn names(db: &Connection) -> Result<Vec<String>, Error> {
+    let sql = "SELECT name FROM main.sqlite_master WHERE type='table' AND sql NOT LIKE '%WITHOUT ROWID%' \
+               AND sql NOT LIKE 'CREATE VIRTUAL%' ORDER BY name";
+    Ok(db.prepare(sql)?.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?)
+}
+
+fn table(db: &Connection, name: &str) -> Result<Table, Error> {
+    let info: Vec<(String, String, bool, i64)> = db
+        .prepare("SELECT name, upper(type), \"notnull\", pk FROM pragma_table_info(?1) ORDER BY cid")?
+        .query_map([name], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+        .collect::<Result<_, _>>()?;
+    let pk: Vec<&(String, String, bool, i64)> = info.iter().filter(|c| c.3 > 0).collect();
+    let id = (pk.len() == 1 && pk[0].1 == "INTEGER").then(|| pk[0].0.clone());
+    let idx: Vec<String> = db
+        .prepare("SELECT name FROM pragma_index_list(?1) WHERE \"unique\"=1")?
+        .query_map([name], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    let mut uniq = vec![];
+    for i in idx {
+        let cols: Vec<Option<String>> = db
+            .prepare("SELECT name FROM pragma_index_info(?1) ORDER BY seqno")?
+            .query_map([&i], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        uniq.push(cols.into_iter().flatten().collect());
+    }
+    Ok(Table {
+        name: name.to_string(),
+        cols: info.iter().map(|c| c.0.clone()).collect(),
+        id,
+        uniq,
+        kind: info.iter().map(|c| (c.0.clone(), c.2, c.1.contains("TEXT") || c.1.contains("CHAR"))).collect(),
+    })
+}
+
+/// Triggers noting the touched rows of `t`; the first note of a row keeps it as it was.
+fn note_sql(t: &Table) -> String {
+    let (tq, tl) = (q(&t.name), lit(&t.name));
+    let img = |r: &str| {
+        let v: Vec<String> = t.cols.iter().map(|c| format!("quote({r}.{})", q(c))).collect();
+        format!("json_array({})", v.join(","))
+    };
+    let put = "INSERT OR IGNORE INTO live_touched(t,r,old)";
+    let mut s = format!(
+        "CREATE TEMP TRIGGER IF NOT EXISTS {ai} AFTER INSERT ON main.{tq} BEGIN {put} VALUES({tl},new.rowid,NULL); END;\n\
+         CREATE TEMP TRIGGER IF NOT EXISTS {au} AFTER UPDATE ON main.{tq} BEGIN {put} VALUES({tl},old.rowid,{o}); \
+         {put} VALUES({tl},new.rowid,NULL); END;\n\
+         CREATE TEMP TRIGGER IF NOT EXISTS {ad} AFTER DELETE ON main.{tq} BEGIN {put} VALUES({tl},old.rowid,{o}); END;\n",
+        ai = q(&format!("live_ai_{}", t.name)),
+        au = q(&format!("live_au_{}", t.name)),
+        ad = q(&format!("live_ad_{}", t.name)),
+        o = img("old"),
+    );
+    // OR REPLACE removes the row holding the key without a delete trigger
+    let mut keys: Vec<String> = t
+        .uniq
+        .iter()
+        .filter(|u| !u.is_empty())
+        .map(|u| u.iter().map(|c| format!("x.{0}=new.{0}", q(c))).collect::<Vec<_>>().join(" AND "))
+        .map(|k| format!("({k})"))
+        .collect();
+    keys.push("x.rowid=new.rowid".into());
+    for (tag, ev) in [("bi", "INSERT"), ("bu", "UPDATE")] {
+        s.push_str(&format!(
+            "CREATE TEMP TRIGGER IF NOT EXISTS {n} BEFORE {ev} ON main.{tq} BEGIN {put} \
+             SELECT {tl},x.rowid,{i} FROM {tq} x WHERE {w}; END;\n",
+            n = q(&format!("live_{tag}_{}", t.name)),
+            i = img("x"),
+            w = keys.join(" OR "),
+        ));
+    }
+    s
+}
+
+/// Triggers giving new rows of `t` numbers of `slot`. `new.rowid` is -1 before an insert that
+/// leaves the number to SQLite.
+fn number_sql(t: &Table, slot: i64) -> String {
+    let (tq, tl) = (q(&t.name), lit(&t.name));
+    let next = format!("(SELECT coalesce(max(rowid),0)/{STRIDE}*{STRIDE}+{STRIDE}+{slot} FROM {tq})");
+    let (b, a) = (q(&format!("live_nb_{}", t.name)), q(&format!("live_na_{}", t.name)));
+    let Some(id) = &t.id else {
+        return format!(
+            "CREATE TEMP TRIGGER IF NOT EXISTS {b} BEFORE INSERT ON main.{tq} BEGIN \
+             DELETE FROM live_seed WHERE t={tl}; INSERT INTO live_seed(t,r) SELECT {tl},{next} WHERE new.rowid=-1; END;\n\
+             CREATE TEMP TRIGGER IF NOT EXISTS {a} AFTER INSERT ON main.{tq} \
+             WHEN EXISTS(SELECT 1 FROM live_seed WHERE t={tl}) BEGIN \
+             UPDATE {tq} SET rowid=(SELECT r FROM live_seed WHERE t={tl}) WHERE rowid=new.rowid; \
+             DELETE FROM live_seed WHERE t={tl}; END;\n"
+        );
+    };
+    // the placeholder copies the new row; one column of every unique key is changed
+    let odd: BTreeSet<&str> = t
+        .uniq
+        .iter()
+        .filter_map(|u| {
+            let k = |c: &&String| t.kind.iter().find(|x| x.0 == **c).map_or(2, |x| u8::from(x.1) + u8::from(!x.2));
+            u.iter().filter(|c| *c != id).min_by_key(k).map(String::as_str)
+        })
+        .collect();
+    let cols: Vec<&(String, bool, bool)> = t.kind.iter().filter(|c| c.0 != *id).collect();
+    let vals: Vec<String> = cols
+        .iter()
+        .map(|(c, notnull, text)| match (odd.contains(c.as_str()), notnull, text) {
+            (false, ..) => format!("new.{}", q(c)),
+            (true, false, _) => "NULL".into(),
+            (true, true, true) => format!("'~'||new.{}", q(c)),
+            (true, true, false) => "-s.r".into(),
+        })
+        .collect();
+    let list: String = cols.iter().map(|c| format!(",{}", q(&c.0))).collect();
+    let vals: String = vals.iter().map(|v| format!(",{v}")).collect();
+    // a row whose key exists is ignored or replaced: no placeholder, it would be left behind
+    let taken: Vec<String> = t
+        .uniq
+        .iter()
+        .filter(|u| !u.is_empty())
+        .map(|u| {
+            let w: Vec<String> = u.iter().map(|c| format!("{0}=new.{0}", q(c))).collect();
+            format!(" AND NOT EXISTS(SELECT 1 FROM {tq} WHERE {})", w.join(" AND "))
+        })
+        .collect();
+    format!(
+        "CREATE TEMP TRIGGER IF NOT EXISTS {b} BEFORE INSERT ON main.{tq} WHEN new.rowid=-1{taken} BEGIN \
+         INSERT OR REPLACE INTO live_seed(t,r) SELECT {tl},{next}-1; \
+         INSERT INTO {tq}({idq}{list}) SELECT s.r{vals} FROM live_seed s WHERE s.t={tl}; END;\n\
+         CREATE TEMP TRIGGER IF NOT EXISTS {a} AFTER INSERT ON main.{tq} \
+         WHEN new.rowid=(SELECT r+1 FROM live_seed WHERE t={tl}) BEGIN \
+         DELETE FROM {tq} WHERE rowid=new.rowid-1; DELETE FROM live_seed WHERE t={tl}; END;\n",
+        taken = taken.concat(),
+        idq = q(id),
+    )
+}
+
+/// A value as SQLite's `quote()` writes it (exact for every number).
+fn unquote(s: &str) -> Option<Value> {
+    if s == "NULL" {
+        return Some(Value::Null);
+    }
+    if let Some(t) = s.strip_prefix('\'') {
+        return Some(Value::Text(t.strip_suffix('\'')?.replace("''", "'")));
+    }
+    if let Some(h) = s.strip_prefix("X'") {
+        let h = h.strip_suffix('\'')?.as_bytes();
+        let d = |c: u8| (c as char).to_digit(16);
+        return h
+            .chunks(2)
+            .map(|p| Some(((d(p[0])? << 4) | d(*p.get(1)?)?) as u8))
+            .collect::<Option<Vec<u8>>>()
+            .map(Value::Blob);
+    }
+    if let Ok(i) = s.parse::<i64>() {
+        return Some(Value::Integer(i));
+    }
+    s.parse::<f64>().ok().map(Value::Real)
+}
+
+fn meta_shared(cols: &[String], row: &Option<Vec<Value>>) -> bool {
+    let k = cols.iter().position(|c| c == "key");
+    match (k, row) {
+        (Some(i), Some(v)) => matches!(&v[i], Value::Text(k) if crate::compare::content_meta_key(k)),
+        _ => false,
+    }
+}
+
+impl Model {
+    /// Starts noting changed rows; with `slot` (1..[`STRIDE`]) new rows get that participant's numbers.
+    pub fn live_watch(&mut self, slot: Option<u16>) -> Result<(), Error> {
+        if slot.is_some_and(|s| s == 0 || i64::from(s) >= STRIDE) {
+            return Err(Error::Invalid("live session: bad participant number".into()));
+        }
+        self.live_unwatch()?;
+        self.db.execute_batch(
+            "CREATE TEMP TABLE live_touched(t TEXT NOT NULL, r INTEGER NOT NULL, old TEXT, PRIMARY KEY(t,r)) WITHOUT ROWID;
+             CREATE TEMP TABLE live_seed(t TEXT PRIMARY KEY, r INTEGER NOT NULL) WITHOUT ROWID;
+             CREATE TEMP TABLE live_tables(t TEXT PRIMARY KEY, slot INTEGER) WITHOUT ROWID;",
+        )?;
+        for n in names(&self.db)? {
+            self.live_table(&n, slot.map(i64::from))?;
+        }
+        Ok(())
+    }
+
+    fn live_table(&self, n: &str, slot: Option<i64>) -> Result<(), Error> {
+        let c = class(n);
+        if c != Class::Own {
+            let t = table(&self.db, n)?;
+            let mut sql = note_sql(&t);
+            if let (Some(s), Class::Shared, false) = (slot, c, n == "meta") {
+                sql.push_str(&number_sql(&t, s));
+            }
+            self.db.execute_batch(&sql)?;
+        }
+        self.db.execute("INSERT OR REPLACE INTO live_tables(t,slot) VALUES(?1,?2)", rusqlite::params![n, slot])?;
+        Ok(())
+    }
+
+    pub fn live_unwatch(&mut self) -> Result<(), Error> {
+        let old: Vec<String> = self
+            .db
+            .prepare("SELECT name FROM temp.sqlite_master WHERE type='trigger' AND name LIKE 'live\\___\\_%' ESCAPE '\\'")?
+            .query_map([], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        for t in old {
+            self.db.execute_batch(&format!("DROP TRIGGER temp.{}", q(&t)))?;
+        }
+        for t in ["live_touched", "live_seed", "live_tables"] {
+            self.db.execute_batch(&format!("DROP TABLE IF EXISTS temp.{t}"))?;
+        }
+        Ok(())
+    }
+
+    /// The rows changed since the last call, as one edit; the notes start over.
+    pub fn live_take(&mut self) -> Result<RowDelta, Error> {
+        let mut d = RowDelta::default();
+        // tables made since the last call: every row of theirs is new
+        let slot: Option<i64> = self.db.query_row("SELECT max(slot) FROM live_tables", [], |r| r.get(0))?;
+        let known: BTreeSet<String> = self
+            .db
+            .prepare("SELECT t FROM live_tables")?
+            .query_map([], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        for n in names(&self.db)?.into_iter().filter(|n| !known.contains(n)) {
+            if class(&n) != Class::Own {
+                self.db.execute(
+                    &format!("INSERT OR IGNORE INTO live_touched(t,r,old) SELECT ?1,rowid,NULL FROM main.{}", q(&n)),
+                    [&n],
+                )?;
+            }
+            self.live_table(&n, slot)?;
+        }
+        let notes: Vec<(String, i64, Option<String>)> = self
+            .db
+            .prepare("SELECT t,r,old FROM live_touched ORDER BY t,r")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<Result<_, _>>()?;
+        let present: BTreeSet<String> = names(&self.db)?.into_iter().collect();
+        for (t, rowid, old) in notes {
+            if !d.cols.contains_key(&t) {
+                let cols = if present.contains(&t) { table(&self.db, &t)?.cols } else { vec![] };
+                d.cols.insert(t.clone(), cols);
+            }
+            let cols = &d.cols[&t];
+            if cols.is_empty() {
+                continue;
+            }
+            let old = match old {
+                None => None,
+                Some(j) => Some(
+                    serde_json::from_str::<Vec<String>>(&j)?
+                        .iter()
+                        .map(|s| unquote(s).ok_or_else(|| Error::Invalid(format!("live session: value {s}"))))
+                        .collect::<Result<Vec<_>, _>>()?,
+                ),
+            };
+            let list: Vec<String> = cols.iter().map(|c| q(c)).collect();
+            let n = cols.len();
+            let new = self
+                .db
+                .prepare_cached(&format!("SELECT {} FROM main.{} WHERE rowid=?1", list.join(","), q(&t)))?
+                .query_row([rowid], |r| (0..n).map(|i| r.get(i)).collect::<rusqlite::Result<Vec<Value>>>())
+                .optional()?;
+            if old == new {
+                continue;
+            }
+            if t == "meta" && !meta_shared(cols, &old) && !meta_shared(cols, &new) {
+                continue;
+            }
+            if class(&t) == Class::Refused {
+                d.refused.insert(t);
+                continue;
+            }
+            d.rows.push(RowEdit { table: t, rowid, old, new });
+        }
+        d.cols.retain(|t, _| d.rows.iter().any(|r| r.table == *t));
+        self.db.execute_batch("DELETE FROM live_touched")?;
+        Ok(d)
+    }
+
+    /// Writes an edit taken from another copy of the same model and recomputes the derived tables.
+    pub fn live_put(&mut self, d: &RowDelta) -> Result<(), Error> {
+        self.cold_index()?;
+        // the sender's cascades are rows of the edit already
+        let fk: bool = self.db.query_row("PRAGMA foreign_keys", [], |r| r.get(0))?;
+        self.db.execute_batch("PRAGMA foreign_keys=OFF")?;
+        let r = self.live_put_rows(d);
+        if fk {
+            self.db.execute_batch("PRAGMA foreign_keys=ON")?;
+        }
+        r
+    }
+
+    fn live_put_rows(&mut self, d: &RowDelta) -> Result<(), Error> {
+        let tx = crate::ops::scope(&mut self.db)?;
+        for (t, cols) in &d.cols {
+            if class(t) != Class::Shared {
+                return Err(Error::Invalid(format!("live session: table {t} is not shared")));
+            }
+            let mine = table(&tx, t)?.cols;
+            if mine.is_empty() || cols.iter().any(|c| !mine.contains(c)) {
+                return Err(Error::Invalid(format!("live session: table {t} differs here")));
+            }
+        }
+        let key = |r: &RowEdit, v: &Option<Vec<Value>>| -> Option<Value> {
+            let i = d.cols.get(&r.table)?.iter().position(|c| c == "key")?;
+            v.as_ref().map(|v| v[i].clone())
+        };
+        for r in &d.rows {
+            if r.table == "meta" {
+                if let Some(k) = key(r, &r.old) {
+                    tx.execute("DELETE FROM meta WHERE key=?1", [k])?;
+                }
+            } else {
+                tx.prepare_cached(&format!("DELETE FROM main.{} WHERE rowid=?1", q(&r.table)))?.execute([r.rowid])?;
+            }
+        }
+        for r in &d.rows {
+            let Some(new) = &r.new else { continue };
+            let Some(cols) = d.cols.get(&r.table) else { continue };
+            if new.len() != cols.len() {
+                return Err(Error::Invalid(format!("live session: row of {} is cut short", r.table)));
+            }
+            let id = table_id(&tx, &r.table)?;
+            let mut list: Vec<String> = cols.iter().map(|c| q(c)).collect();
+            let mut vals = new.clone();
+            if id.is_none() && r.table != "meta" {
+                list.push("rowid".into());
+                vals.push(Value::Integer(r.rowid));
+            }
+            let marks = vec!["?"; list.len()].join(",");
+            tx.prepare_cached(&format!("INSERT OR REPLACE INTO main.{}({}) VALUES({marks})", q(&r.table), list.join(",")))?
+                .execute(params_from_iter(vals))?;
+        }
+        crate::struct_ext::clear_stash();
+        crate::walls::LENIENT.with(|l| l.set(true));
+        let regen = crate::regen::logged(&tx, &self.tracker, &mut self.regen);
+        crate::walls::LENIENT.with(|l| l.set(false));
+        regen?;
+        crate::regen::seal(&tx, &self.regen, true)?;
+        tx.commit()?;
+        self.regen.promote(self.change_head());
+        self.adopt_struct();
+        Ok(())
+    }
+}
+
+fn table_id(db: &Connection, t: &str) -> Result<Option<String>, Error> {
+    Ok(db
+        .prepare_cached(
+            "SELECT max(name) FROM pragma_table_info(?1) WHERE pk>0 HAVING count(*)=1 AND max(upper(type))='INTEGER'",
+        )?
+        .query_row([t], |r| r.get(0))
+        .optional()?
+        .flatten())
+}
+
+/// Coverage of the journal by row edits, for a test run with `DDC_LIVE_LEDGER=<file>`: a sample of
+/// every journal kind is sent to a copy of the model as it was, and the two are compared.
+#[cfg(any(test, feature = "sql-count"))]
+pub mod probe {
+    use std::cell::{Cell, RefCell};
+    use std::collections::HashMap;
+    use std::io::Write;
+    use std::sync::{Mutex, OnceLock};
+
+    use crate::Model;
+
+    /// Samples per kind and process; larger models are not copied.
+    const SAMPLES: u32 = 4;
+    const MAX_PAGES: i64 = 1500;
+
+    thread_local! {
+        static BUSY: Cell<bool> = const { Cell::new(false) };
+        static LABEL: RefCell<String> = const { RefCell::new(String::new()) };
+    }
+
+    /// Command under test, written into the ledger next to the kind.
+    pub fn label(id: &str) {
+        LABEL.with(|l| *l.borrow_mut() = id.to_string());
+    }
+
+    fn ledger() -> Option<&'static str> {
+        static P: OnceLock<Option<String>> = OnceLock::new();
+        P.get_or_init(|| std::env::var("DDC_LIVE_LEDGER").ok()).as_deref()
+    }
+
+    pub(crate) struct Probe {
+        kind: String,
+        copy: Model,
+    }
+
+    pub(crate) fn before(m: &mut Model, kind: &str) -> Option<Probe> {
+        static SEEN: OnceLock<Mutex<HashMap<String, u32>>> = OnceLock::new();
+        ledger()?;
+        if BUSY.with(Cell::get) || !m.db.is_autocommit() {
+            return None;
+        }
+        let pages: i64 = m.db.query_row("PRAGMA page_count", [], |r| r.get(0)).ok()?;
+        if pages > MAX_PAGES {
+            return None;
+        }
+        let key = format!("{}|{kind}", LABEL.with(|l| l.borrow().clone()));
+        {
+            let mut g = SEEN.get_or_init(Mutex::default).lock().ok()?;
+            let n = g.entry(key).or_default();
+            if *n >= SAMPLES {
+                return None;
+            }
+            *n += 1;
+        }
+        BUSY.with(|b| b.set(true));
+        let copy = m.to_bytes().and_then(|b| Model::from_bytes(&b));
+        let r = copy.and_then(|copy| m.live_watch(None).map(|()| copy));
+        match r {
+            Ok(copy) => Some(Probe { kind: kind.to_string(), copy }),
+            Err(e) => {
+                write(kind, &format!("setup: {e}"));
+                BUSY.with(|b| b.set(false));
+                None
+            }
+        }
+    }
+
+    impl Probe {
+        pub(crate) fn after(mut self, m: &mut Model, ok: bool) {
+            let r = m.live_take().and_then(|d| {
+                if !ok {
+                    return Ok(None);
+                }
+                if !d.refused.is_empty() {
+                    return Ok(Some(format!("refused: {:?}", d.refused)));
+                }
+                self.copy.live_put(&d)?;
+                if self.copy.content_hash()? != m.content_hash()? {
+                    let t = super::first_difference(&m.db, &self.copy.db)?;
+                    return Ok(Some(format!("differs: {t}")));
+                }
+                Ok(Some(match crate::regen::derived_diff(&m.db, &self.copy.db)? {
+                    Some(t) => format!("derived: {t}"),
+                    None => "same".into(),
+                }))
+            });
+            let _ = m.live_unwatch();
+            BUSY.with(|b| b.set(false));
+            match r {
+                Ok(Some(s)) => write(&self.kind, &s),
+                Ok(None) => {}
+                Err(e) => write(&self.kind, &format!("error: {e}")),
+            }
+        }
+    }
+
+    fn write(kind: &str, what: &str) {
+        let Some(p) = ledger() else { return };
+        let label = LABEL.with(|l| l.borrow().clone());
+        let what: String = what.replace(['\n', '\t'], " ").chars().take(300).collect();
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p) {
+            let _ = f.write_all(format!("{label}\t{kind}\t{what}\n").as_bytes());
+        }
+    }
+}
+
+/// The first shared table whose rows are not the same in two models.
+#[cfg(any(test, feature = "sql-count"))]
+fn first_difference(a: &Connection, b: &Connection) -> Result<String, Error> {
+    let rows = |db: &Connection, t: &str| -> Result<Vec<String>, Error> {
+        let mut st = db.prepare(&format!("SELECT rowid,* FROM {} ORDER BY rowid", q(t)))?;
+        let n = st.column_count();
+        let v = st
+            .query_map([], |r| (0..n).map(|i| r.get::<_, Value>(i).map(|v| format!("{v:?}"))).collect::<rusqlite::Result<Vec<_>>>())?
+            .map(|r| r.map(|v| v.join("|")))
+            .collect::<Result<_, _>>()?;
+        Ok(v)
+    };
+    let theirs = names(b)?;
+    for t in names(a)?.into_iter().filter(|t| class(t) == Class::Shared && t != "meta") {
+        if !theirs.contains(&t) {
+            return Ok(format!("{t} is missing"));
+        }
+        let (x, y) = (rows(a, &t)?, rows(b, &t)?);
+        if x != y {
+            let at = x.iter().zip(&y).position(|(p, r)| p != r).unwrap_or(x.len().min(y.len()));
+            return Ok(format!("{t}: {} and {} rows, {:?} / {:?}", x.len(), y.len(), x.get(at), y.get(at)));
+        }
+    }
+    Ok("meta or a table outside the shared ones".into())
+}
+
+#[cfg(test)]
+#[path = "live_rows_tests.rs"]
+mod tests;

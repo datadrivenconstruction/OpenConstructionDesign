@@ -187,6 +187,7 @@ mod journal;
 mod clock;
 mod replay;
 pub mod live;
+pub mod live_rows;
 pub mod live_wire;
 mod imported;
 mod keys;

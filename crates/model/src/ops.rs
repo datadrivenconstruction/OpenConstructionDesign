@@ -421,6 +421,20 @@ impl Model {
         kind: &str,
         f: impl FnOnce(&Connection) -> Result<(T, i64, Inv), Error>,
     ) -> Result<T, Error> {
+        #[cfg(any(test, feature = "sql-count"))]
+        if let Some(p) = crate::live_rows::probe::before(self, kind) {
+            let r = self.op_now(kind, f);
+            p.after(self, r.is_ok());
+            return r;
+        }
+        self.op_now(kind, f)
+    }
+
+    fn op_now<T>(
+        &mut self,
+        kind: &str,
+        f: impl FnOnce(&Connection) -> Result<(T, i64, Inv), Error>,
+    ) -> Result<T, Error> {
         let _all = crate::perf::span("model.op");
         // only a copy that can be thrown away has a stop: its caller takes the whole change back
         if self.stop.is_some() && ddc_geom::cancel::requested() {
@@ -777,6 +791,16 @@ impl Model {
     }
 
     pub fn undo(&mut self) -> Result<(), Error> {
+        #[cfg(any(test, feature = "sql-count"))]
+        if let Some(p) = crate::live_rows::probe::before(self, "undo") {
+            let r = self.undo_now();
+            p.after(self, r.is_ok());
+            return r;
+        }
+        self.undo_now()
+    }
+
+    fn undo_now(&mut self) -> Result<(), Error> {
         let _s = crate::perf::span("model.undo");
         self.cold_index()?;
         let tx = scope(&mut self.db)?;

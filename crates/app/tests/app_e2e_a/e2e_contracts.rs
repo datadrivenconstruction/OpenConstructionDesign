@@ -361,6 +361,7 @@ fn exercise(c: &Check, k: &Keys) -> (Vec<String>, Vec<String>) {
     }
     let toasts0 = fx.app.sh.toasts.live.len();
     let before = data(&fx.app.ed.model);
+    ddc_model::live_rows::probe::label(&c.id);
     let ran = fx.app.run(&c.id);
     let after = data(&fx.app.ed.model);
     let changed = ec::hash_of(&after) != ec::hash_of(&before);

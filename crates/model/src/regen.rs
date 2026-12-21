@@ -131,6 +131,10 @@ const DERIVED: &[&str] = &[
     "wall_spline_piece",
 ];
 
+pub(crate) fn is_derived(t: &str) -> bool {
+    DERIVED.contains(&t)
+}
+
 fn inert(t: &str) -> bool {
     INERT.contains(&t)
         || t.starts_with("d_")
@@ -1043,6 +1047,12 @@ fn same(a: &Value, b: &Value) -> bool {
         }
         _ => a == b,
     }
+}
+
+/// The first derived row two models of the same content disagree on.
+#[cfg(any(test, feature = "sql-count"))]
+pub(crate) fn derived_diff(a: &Connection, b: &Connection) -> Result<Option<String>, Error> {
+    Ok(diff(&snapshot(a)?, &snapshot(b)?))
 }
 
 /// The first difference between two snapshots.
