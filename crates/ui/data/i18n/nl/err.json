@@ -62,6 +62,7 @@
  "opt.mullion_d": "Diepte tussenstijl",
  "browser.plan": "Plattegrond",
  "browser.open": "Openen",
+ "browser.open_tip": "Dubbelklik om te openen",
  "browser.flip": "Kijkrichting omkeren",
  "browser.delete": "Verwijderen",
  "empty.families.title": "Nog geen families in gebruik",

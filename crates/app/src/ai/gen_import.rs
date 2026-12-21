@@ -57,7 +57,7 @@ pub fn kind_arg(a: &J, k: &str) -> Result<String, String> {
 }
 
 /// A kind word, an alias of a data kind, or a core kind.
-fn kind_word(s: &str) -> Option<RoomKind> {
+pub(super) fn kind_word(s: &str) -> Option<RoomKind> {
     kinds::parse(&s.trim().to_lowercase())
         .map(|k| k.0)
         .or_else(|| RoomKind::from_key(s))

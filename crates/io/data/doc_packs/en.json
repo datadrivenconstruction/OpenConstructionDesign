@@ -1,0 +1,19 @@
+{
+ "id": "en",
+ "name": "English",
+ "documents": {
+  "doc:description": { "title": "Explanatory note" },
+  "doc:specification": { "title": "Outline specification" },
+  "doc:rooms": { "title": "Room data book" },
+  "doc:register": { "title": "Drawing register", "chapters": ["register"] }
+ },
+ "texts": {
+  "summary": "This note describes the building at {site.address} for {site.client}. It has {building.storeys} storeys and measures {building.size} in plan. The net floor area is {areas.net}, of which usable: {areas.usable}.",
+  "site": "The site is at {site.address}. Client: {site.client}.",
+  "building": "Number of storeys: {building.storeys}. Overall height: {building.height}. Size in plan: {building.size}.",
+  "areas": "Gross area: {areas.gross}. Net area of all rooms: {areas.net}. Usable area: {areas.usable}. Volume: {areas.volume}.",
+  "construction": "Walls: {construction.walls}. Floors: {construction.floors}. Roof: {construction.roof}.",
+  "structure": "Bearing system: {structure.system}. Design loads: {structure.loads}.",
+  "assumptions": "All quantities are read from the model. Standards applied: {assumptions.standards}."
+ }
+}

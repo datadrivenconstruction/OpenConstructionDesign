@@ -93,6 +93,8 @@
  "api.cmd.set_3d_view": "Zoom the 3D view to fit or turn its section box on or off",
  "api.cmd.underlay_on_sheets": "List the placed underlays and switch them on sheets and in print",
  "api.cmd.check_ids": "Check the model against an IDS",
+ "api.cmd.export_ids_report": "Save the IDS check report",
+ "api.cmd.ids_to_issues": "Issues from IDS failures",
  "api.cmd.open_sample": "Open the sample project",
  "api.cmd.list_versions": "List kept versions of the project",
  "api.cmd.compare_versions": "Compare two kept versions",

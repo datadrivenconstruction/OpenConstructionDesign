@@ -143,14 +143,44 @@ pub fn explicit(model: &Model, wall: i64) -> Option<bool> {
 /// Wall of a level: id, axis ends, bulge, first layer offset, total thickness.
 pub(super) type WallGeom = (i64, V2, V2, f64, f64, f64);
 
+/// Explicit flags of all walls that carry the key: one query instead of one per wall.
+/// (explicit value, computed marker) per wall id.
+fn explicit_all(model: &Model) -> Option<std::collections::HashMap<i64, (Option<bool>, Option<bool>)>> {
+    let mut st = model
+        .sql()
+        .prepare("SELECT ref, key, value FROM prop WHERE kind='wall' AND key IN (?1, ?2)")
+        .ok()?;
+    let rows = st
+        .query_map([KEY, COMPUTED], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, Value>(2)?)))
+        .ok()?;
+    let mut out: std::collections::HashMap<i64, (Option<bool>, Option<bool>)> = Default::default();
+    for r in rows {
+        let (id, key, v) = r.ok()?;
+        let e = out.entry(id).or_default();
+        if key == KEY {
+            e.0 = flag(&v);
+        } else {
+            e.1 = flag(&v);
+        }
+    }
+    Some(out)
+}
+
 /// Final flag per wall id: explicit value, else computed.
 pub(super) fn resolve(model: &Model, regions: &[Region], walls: &[WallGeom]) -> BTreeMap<i64, bool> {
     let regions = RegionIndex::new(regions);
+    let all = explicit_all(model);
     walls
         .iter()
         .map(|(id, a, b, bulge, o0, total)| {
-            let v = explicit(model, *id)
-                .unwrap_or_else(|| is_external(&regions, *a, *b, *bulge, *o0, *total));
+            let given = match &all {
+                Some(m) => m.get(id).and_then(|(v, c)| {
+                    let v = (*v)?;
+                    (*c != Some(v)).then_some(v)
+                }),
+                None => explicit(model, *id),
+            };
+            let v = given.unwrap_or_else(|| is_external(&regions, *a, *b, *bulge, *o0, *total));
             (*id, v)
         })
         .collect()

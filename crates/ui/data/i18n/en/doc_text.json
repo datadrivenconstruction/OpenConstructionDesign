@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Editing the sheets",
  "api.cmd.write_documents": "Texts of the project documents",
  "ai.tool.edit_sheets": "Editing the sheets",
- "ai.tool.write_documents": "Texts of the project documents"
+ "ai.tool.write_documents": "Texts of the project documents",
+ "doctext.sec.register": "Drawings",
+ "doctext.col.paper": "Format",
+ "doctext.pack": "Template pack",
+ "doctext.pack.none": "Choose a template pack",
+ "doctext.pack.apply": "Apply",
+ "doctext.pack.hint": "Sets document titles and chapter texts for the country; your own texts stay",
+ "doctext.pack.done": "Template pack applied: {name}",
+ "doctext.pack.failed": "Template pack not applied: {error}"
 }

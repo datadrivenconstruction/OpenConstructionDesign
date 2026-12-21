@@ -401,6 +401,8 @@ fn fail_text(c: &ddc_ui::i18n::Catalog, base: Option<&str>, f: &Fail) -> String 
         Fail::Link(LinkError::Throttled { retry_after: None }) => c.t("erp.err.throttled"),
         Fail::WrongProject => c.t("erp_ask.other"),
         Fail::Imported(n) => c.tf("erp.err.imported", &[("n", &n.to_string())]),
+        Fail::Queued(_) => c.t("erp.err.queued"),
+        Fail::QueueConflict(_) => c.t("erp.err.queue_conflict"),
         Fail::Link(LinkError::Network(d)) => c.tf("erp.err.network", &[("detail", d)]),
         other => c.tf("erp.err.other", &[("detail", &other.to_string())]),
     }

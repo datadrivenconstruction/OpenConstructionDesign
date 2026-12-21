@@ -62,6 +62,7 @@
  "opt.mullion_d": "Głębokość słupka",
  "browser.plan": "Rzut",
  "browser.open": "Otwórz",
+ "browser.open_tip": "Kliknij dwukrotnie, aby otworzyć",
  "browser.flip": "Odwróć kierunek widoku",
  "browser.delete": "Usuń",
  "empty.families.title": "Brak używanych rodzin",

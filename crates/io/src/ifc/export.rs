@@ -53,6 +53,8 @@ mod userprops;
 mod works;
 #[cfg(test)]
 mod works_tests;
+#[cfg(test)]
+mod scale_tests;
 
 const NONE: &str = "$";
 /// Opening body overshoots both wall faces so boolean cuts are not coplanar.
@@ -412,7 +414,23 @@ pub fn finish_ifc_draft(d: IfcDraft, opts: &IfcOptions) -> Result<(String, Vec<S
 }
 
 /// The whole model through `step`, kept in memory or streaming to a sink.
+/// Times the export phase by phase (`ddc_model::perf`): `to` closes the running span, opens the next.
+struct Lap(Option<ddc_model::perf::Span>);
+
+impl Lap {
+    fn to(&mut self, name: &'static str) {
+        self.0 = Some(ddc_model::perf::span(name));
+    }
+}
+
+/// An opening of a wall: id, along, width, sill, height, kind, swing side and hinge.
+type Op = (i64, f64, f64, f64, f64, String, bool, bool);
+
 fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
+    let mut lap = Lap(None);
+    lap.to("ifc.checks");
+    let open_rooms = open_rooms(model);
+    lap.to("ifc.head");
     let sql = model.sql();
     let tol = Tol::default();
     let mut c = Ctx {
@@ -546,6 +564,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         eprintln!("ifc export: {w}");
     }
 
+    lap.to("ifc.types");
     // --- materials and layer sets
     let mut layer_sets: BTreeMap<i64, (u32, f64)> = BTreeMap::new();
     let types: Vec<(i64, String)> = {
@@ -664,7 +683,15 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         devices: mep::device_ports(model, &net)?,
         ..Default::default()
     };
+    // the wall regions of every level (exterior flags)
+    lap.to("ifc.arrange");
+    let regions_of: BTreeMap<i64, Vec<_>> = {
+        let ids: Vec<i64> = levels.iter().map(|l| l.0).collect();
+        let all = model.wall_regions_many(&ids).unwrap_or_default();
+        ids.into_iter().zip(all).collect()
+    };
     for (lid, lname, elev) in &levels {
+        lap.to("ifc.lvl.head");
         c.s.alive()?;
         let p = c.point3(0.0, 0.0, *elev);
         let ax = c.axis3(p, None);
@@ -686,6 +713,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         );
         storeys.push(storey);
 
+        lap.to("ifc.w.rows");
         let walls: Vec<WallRow> = {
             let mut st = sql
                 .prepare(
@@ -725,16 +753,18 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             }
             v
         };
+        lap.to("ifc.w.ext");
         {
-            let regions = model.wall_regions(*lid).unwrap_or_default();
+            let regions = regions_of.get(lid).map(Vec::as_slice).unwrap_or_default();
             let mut geoms = vec![];
             for w in &walls {
                 let (_, total) = layer_sets.get(&w.wtype).ok_or("wall type missing")?;
                 let o0 = w.offset0.unwrap_or(-total / 2.0);
                 geoms.push((w.id, w.a, w.b, w.bulge, o0, *total));
             }
-            wall_ext.extend(ext_walls::resolve(model, &regions, &geoms));
+            wall_ext.extend(ext_walls::resolve(model, regions, &geoms));
         }
+        lap.to("ifc.w.strips");
         let mut strips = vec![];
         // layers of each wall type: read once, not once per wall
         let mut type_layers: BTreeMap<i64, (Vec<f64>, Vec<(bool, u8)>)> = BTreeMap::new();
@@ -769,6 +799,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 height: w.height,
             });
         }
+        lap.to("ifc.w.join");
         let bulges: Vec<f64> = walls.iter().map(|w| w.bulge).collect();
         // an edited model may hold overlapping corners: those walls get butt ends, as in the model
         let ids: Vec<i64> = walls.iter().map(|w| w.id).collect();
@@ -801,6 +832,46 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 spline_of.insert(p, *sid);
             }
         }
+        lap.to("ifc.w.loop");
+        // quantities, openings and shaped openings of the level's walls: one query each, not one per wall
+        let wall_qty: BTreeMap<i64, (f64, f64)> = {
+            let mut st = sql
+                .prepare(
+                    "SELECT q.wall, COALESCE(SUM(q.volume),0), COALESCE(SUM(q.plan_area),0) \
+                     FROM wall_qty q JOIN wall w ON w.id=q.wall WHERE w.level=?1 GROUP BY q.wall",
+                )
+                .or_else(db)?;
+            let rows = st.query_map([lid], |x| Ok((x.get(0)?, (x.get(1)?, x.get(2)?)))).or_else(db)?;
+            rows.collect::<Result<_, _>>().or_else(db)?
+        };
+        let mut ops_of: BTreeMap<i64, Vec<Op>> = BTreeMap::new();
+        {
+            let mut st = sql
+                .prepare(
+                    "SELECT o.wall,o.id,o.along,o.width,o.sill,o.height,o.kind,o.swing_side,o.swing_hinge FROM opening o \
+                     JOIN wall w ON w.id=o.wall WHERE w.level=?1 ORDER BY o.id",
+                )
+                .or_else(db)?;
+            let rows = st
+                .query_map([lid], |x| {
+                    Ok((x.get::<_, i64>(0)?, (x.get(1)?, x.get(2)?, x.get(3)?, x.get(4)?, x.get(5)?, x.get(6)?, x.get(7)?, x.get(8)?)))
+                })
+                .or_else(db)?;
+            for r in rows {
+                let (wall, op) = r.or_else(db)?;
+                ops_of.entry(wall).or_default().push(op);
+            }
+        }
+        let shaped_walls: std::collections::BTreeSet<i64> = {
+            let mut st = sql
+                .prepare(
+                    "SELECT DISTINCT o.wall FROM opening_shape s JOIN opening o ON o.id=s.opening \
+                     JOIN wall w ON w.id=o.wall WHERE w.level=?1",
+                )
+                .or_else(db)?;
+            let rows = st.query_map([lid], |x| x.get(0)).or_else(db)?;
+            rows.collect::<Result<_, _>>().or_else(db)?
+        };
         let mut spline_ent: BTreeMap<i64, u32> = BTreeMap::new();
         let mut elems = vec![];
         for (i, w) in walls.iter().enumerate() {
@@ -847,6 +918,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 None => None,
             };
 
+            lap.to("ifc.w.body");
             // body
             let mut solids = vec![];
             // core layers under a roof with a finish below its structure: own outlines and own clip
@@ -1074,33 +1146,11 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 }
             };
 
+            lap.to("ifc.w.open");
             // openings
-            type Op = (i64, f64, f64, f64, f64, String, bool, bool);
-            let ops: Vec<Op> = {
-                let mut q = sql
-                    .prepare_cached(
-                        "SELECT id,along,width,sill,height,kind,swing_side,swing_hinge FROM opening \
-                         WHERE wall=?1 ORDER BY id",
-                    )
-                    .or_else(db)?;
-                let rows = q
-                    .query_map([w.id], |x| {
-                        Ok((
-                            x.get(0)?,
-                            x.get(1)?,
-                            x.get(2)?,
-                            x.get(3)?,
-                            x.get(4)?,
-                            x.get(5)?,
-                            x.get(6)?,
-                            x.get(7)?,
-                        ))
-                    })
-                    .or_else(db)?;
-                rows.collect::<Result<_, _>>().or_else(db)?
-            };
+            let ops: Vec<Op> = ops_of.remove(&w.id).unwrap_or_default();
             let mut fills = vec![];
-            let shaped = shaped_holes(model, w.id)?;
+            let shaped = if shaped_walls.contains(&w.id) { shaped_holes(model, w.id)? } else { BTreeMap::new() };
             let open_area: f64 = ops.iter().map(|o| shaped.get(&o.0).map_or(o.2 * o.4, |h| h.1)).sum();
             for (oid, along, width, sill, oh, kind, side, hinge) in ops {
                 // on an arc wall the opening frame sits at the arc point, x along the tangent;
@@ -1276,15 +1326,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 elems.extend(fills);
                 continue;
             }
+            lap.to("ifc.w.qty");
             // quantities (equal to the model's wall_qty)
-            let (net, area): (f64, f64) = sql
-                .query_row(
-                    "SELECT COALESCE(SUM(volume),0), COALESCE(SUM(plan_area),0) \
-                     FROM wall_qty WHERE wall=?1",
-                    [w.id],
-                    |x| Ok((x.get(0)?, x.get(1)?)),
-                )
-                .or_else(db)?;
+            let (net, area): (f64, f64) = wall_qty.get(&w.id).copied().unwrap_or((0.0, 0.0));
             let gross = area * w.height;
             let q = |c: &mut Ctx, name: &str, ent: &str, unit: u32, v: f64| {
                 c.s.add(ent, &[text(name), s(NONE), r(unit), real(v), s(NONE)])
@@ -1316,6 +1360,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             elems.push(wall);
             elems.extend(fills);
         }
+        lap.to("ifc.c.geo");
         let g = Geo {
             storey_pl: pl,
             body_ctx,
@@ -1323,10 +1368,15 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             dir_down,
             units: q_units,
         };
+        lap.to("ifc.c.slabs");
         slabs(&mut c, model, *lid, &g, &slab_sets, &mut elems)?;
+        lap.to("ifc.c.wall_joins");
         wall_joins(&mut c, &walls, &wall_ent);
+        lap.to("ifc.c.curtain");
         curtain_walls(&mut c, model, *lid, *elev, &g, axis_ctx, &mut elems)?;
+        lap.to("ifc.c.separators");
         let seps = separators(&mut c, model, *lid, &g, axis_ctx, &mut elems)?;
+        lap.to("ifc.c.spaces");
         let spaces = spaces(
             &mut c,
             model,
@@ -1336,7 +1386,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             &wall_ext,
             &seps,
             &mut room_spaces,
+            &open_rooms,
         )?;
+        lap.to("ifc.c.components");
         components(
             &mut c,
             model,
@@ -1349,12 +1401,15 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             &mut waiting,
             &mut elems,
         )?;
+        lap.to("ifc.c.waiting");
         for f in waiting.rest() {
             elems.push(f.write_plain(&mut c, body_ctx, q_units));
         }
+        lap.to("ifc.c.extra");
         extra::all(
             &mut c, model, &extra, &slab_sets, *lid, *elev, &g, &mut elems,
         )?;
+        lap.to("ifc.c.solids");
         solids::solids(
             &mut c,
             model,
@@ -1365,11 +1420,17 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             &mut solid_asm,
             &mut elems,
         )?;
+        lap.to("ifc.c.comp_voids");
         solids::component_voids(&mut c, model, *lid, *elev, &g, &mut solid_voids)?;
+        lap.to("ifc.c.freeform");
         freeform::freeforms(&mut c, model, *lid, &g, &mut elems)?;
+        lap.to("ifc.c.masses");
         adv::masses(&mut c, model, *lid, *elev, &g, &mut elems)?;
+        lap.to("ifc.c.panel");
         panel_system::panel_systems(&mut c, model, *lid, *elev, &g, &mut elems)?;
+        lap.to("ifc.c.shells");
         shell_elem::shells(&mut c, model, *lid, &g, &mut elems)?;
+        lap.to("ifc.c.mep_runs");
         mep::runs(
             &mut c,
             model,
@@ -1380,17 +1441,27 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             &mut mep_out,
             &mut elems,
         )?;
+        lap.to("ifc.c.mep_cables");
         mep::cables(&mut c, model, *lid, *elev, &g, &mut mep_out, &mut elems)?;
+        lap.to("ifc.c.mep_dev");
         mep::devices(&mut c, model, *elev, &g, &mut mep_out)?;
+        lap.to("ifc.c.structure");
         structure::export(&mut c, &struct_bodies, *lid, *elev, &g, &mut elems)?;
+        lap.to("ifc.c.roof_edge");
         roof_edge::items(&mut c, model, *lid, *elev, &g, &mut elems)?;
+        lap.to("ifc.c.rebar");
         rebar::bars(&mut c, model, *lid, *elev, &g, &mut elems)?;
+        lap.to("ifc.c.ramps");
         ramps::items(&mut c, model, *lid, *elev, &g, &mut elems)?;
+        lap.to("ifc.c.stairs");
         stairs::stairs(&mut c, model, *lid, *elev, &g, &mut elems)?;
+        lap.to("ifc.c.railings");
         stairs::railings(&mut c, model, *lid, *elev, &g, &mut elems)?;
+        lap.to("ifc.lvl.tail");
         storey_walls.push((storey, elems));
         storey_spaces.push((storey, spaces));
     }
+    lap.to("ifc.post.zones");
     ramps::zones(&mut c, model, &room_spaces)?;
     library_types::write(&mut c, model, &layer_sets)?;
     // void hosts may sit on other levels: relate after all levels
@@ -1399,6 +1470,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     solids::assemblies(&mut c, &solid_asm, &level_ids, &storey_pls, &mut storey_walls);
     comp_types::write(&mut c, model, &comp_type_out)?;
     let comp_typed: std::collections::HashSet<u32> = comp_type_out.values().flat_map(|t| t.members.iter().copied()).collect();
+    lap.to("ifc.post.classify");
     classify_auto::write(&mut c, model, &wall_ext);
     elem_types::write(&mut c, model, [len_u, area_u, vol_u, ang_u], &comp_typed)?;
     c.s.alive()?;
@@ -1412,9 +1484,11 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             );
         }
     }
+    lap.to("ifc.post.mep");
     mep::finish(&mut c, model, &net, &mep_out)?;
     mep::circuits(&mut c, model, building, &mep_out)?;
     rebar::analysis(&mut c, model, ctx, building)?;
+    lap.to("ifc.post.grids");
     grids(
         &mut c,
         model,
@@ -1431,6 +1505,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             &[r(building), list(&storeys)],
         );
     }
+    lap.to("ifc.post.contain");
     for (k, (storey, elems)) in storey_walls.iter().enumerate() {
         if !elems.is_empty() {
             c.rel(
@@ -1441,8 +1516,10 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             );
         }
     }
+    lap.to("ifc.post.userprops");
     userprops::write(&mut c, model, [len_u, area_u, vol_u, ang_u], &wall_ext)?;
     provenance::write(&mut c, model);
+    lap.to("ifc.end");
     Ok((c.s, c.g))
 }
 
@@ -2691,6 +2768,17 @@ fn curtain_walls(
     Ok(())
 }
 
+/// The editor's `room_open` and `room_unplaced` checks: such a room has no body and no area.
+/// Read once per export; the checks look at the whole model.
+fn open_rooms(model: &Model) -> std::collections::BTreeSet<i64> {
+    use ddc_model::checks::{run_all, CheckScope};
+    run_all(model, Some(&["room_open", "room_unplaced"]), &CheckScope::All, usize::MAX)
+        .unwrap_or_default()
+        .iter()
+        .flat_map(|f| f.elements.iter().filter(|e| e.0 == "room").map(|e| e.1))
+        .collect()
+}
+
 /// Rooms of a level as IfcSpace placed at the room point; enclosed rooms get a body.
 fn spaces(
     c: &mut Ctx,
@@ -2701,6 +2789,7 @@ fn spaces(
     wall_ext: &BTreeMap<i64, bool>,
     seps: &BTreeMap<i64, u32>,
     room_spaces: &mut BTreeMap<i64, u32>,
+    open: &std::collections::BTreeSet<i64>,
 ) -> Result<Vec<u32>, String> {
     type Row = (i64, String, String, f64, f64, f64);
     let rows: Vec<Row> = {
@@ -2723,14 +2812,10 @@ fn spaces(
         rows.collect::<Result<_, _>>().or_else(db)?
     };
     // the editor's `room_open` and `room_unplaced` checks: such a room has no body and no area
-    let open: std::collections::BTreeSet<i64> = {
-        use ddc_model::checks::{run_all, CheckScope};
-        run_all(model, Some(&["room_open", "room_unplaced"]), &CheckScope::All, usize::MAX)
-            .unwrap_or_default()
-            .iter()
-            .flat_map(|f| f.elements.iter().filter(|e| e.0 == "room").map(|e| e.1))
-            .collect()
-    };
+    // the walls and separators of the level are read once for all its rooms
+    let sp_bounds = ddc_model::perf::span("ifc.sp.bounds");
+    let bounds = model.room_boundaries_on_level(level).map_err(|e| e.to_string())?;
+    drop(sp_bounds);
     let mut out = vec![];
     for (id, name, number, px, py, h) in rows {
         let q = model.room_quantities(id).map_err(|e| e.to_string())?;
@@ -2777,12 +2862,7 @@ fn spaces(
         }
         qto(c, g, "space-qto", id, "Qto_SpaceBaseQuantities", sp, &ql);
         // second-level boundaries: bounding walls (physical) and separators (virtual)
-        for (k, b) in model
-            .room_boundaries(id)
-            .map_err(|e| e.to_string())?
-            .into_iter()
-            .enumerate()
-        {
+        for (k, b) in bounds.get(&id).into_iter().flatten().copied().enumerate() {
             let (el, kind, ext) = match b {
                 Boundary::Wall(w) => (
                     wall_ent.get(&w),

@@ -62,6 +62,7 @@
  "opt.mullion_d": "Дълбочина на импоста",
  "browser.plan": "План",
  "browser.open": "Отвори",
+ "browser.open_tip": "Щракнете двукратно, за да отворите",
  "browser.flip": "Обърни посоката на изгледа",
  "browser.delete": "Изтрий",
  "empty.families.title": "Все още няма използвани семейства",

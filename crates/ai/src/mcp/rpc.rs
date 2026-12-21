@@ -229,15 +229,14 @@ fn discover(id: &J) -> Resp {
     result(id, Era::Modern, object(body))
 }
 
-/// `?tools=compact` on the endpoint address asks for the compact list.
-fn compact(head: &Head) -> bool {
-    head.target.split_once('?').is_some_and(|(_, q)| q.split('&').any(|p| p == "tools=compact"))
+/// `?tools=core` or `?tools=compact` on the endpoint address picks a shorter list.
+fn profile(head: &Head) -> tools::Profile {
+    tools::Profile::from_query(&head.target)
 }
 
-fn list_tools(id: &J, era: Era, compact: bool) -> Resp {
+fn list_tools(id: &J, era: Era, profile: tools::Profile) -> Resp {
     let mut body = Map::new();
-    let list = if compact { tools::compact_list_json() } else { tools::list_json() };
-    body.insert("tools".to_string(), list.clone());
+    body.insert("tools".to_string(), profile.list().clone());
     if era == Era::Modern {
         body.insert("ttlMs".to_string(), json!(LIST_TTL_MS));
         body.insert("cacheScope".to_string(), json!("private"));
@@ -389,6 +388,10 @@ fn call_tool(shared: &Shared, id: &J, era: Era, client: String, params: &J, lang
             let q = args_in["query"].as_str().unwrap_or("");
             return result(id, era, outcome_result(data(tools::find_tools(q))));
         }
+        tools::DOCS_LOOKUP => {
+            let q = args_in["query"].as_str().unwrap_or("");
+            return result(id, era, outcome_result(data(tools::docs_lookup(q))));
+        }
         tools::DESCRIBE_TOOL => {
             let n = args_in["name"].as_str().unwrap_or("");
             let out = match tools::describe_tool(n) {
@@ -491,7 +494,7 @@ pub(crate) fn dispatch(shared: &Shared, head: &Head, body: &[u8]) -> Resp {
                 "server/discover" => discover(id),
                 "tools/list" => {
                     shared.note_client(&client);
-                    list_tools(id, era, compact(head))
+                    list_tools(id, era, profile(head))
                 }
                 "tools/call" => call_tool(shared, id, era, client, params, agent_lang(head, params)),
                 "resources/list" => {
@@ -523,7 +526,7 @@ pub(crate) fn dispatch(shared: &Shared, head: &Head, body: &[u8]) -> Resp {
                 "ping" => result(id, era, Map::new()),
                 "tools/list" => {
                     shared.note_client(&client);
-                    list_tools(id, era, compact(head))
+                    list_tools(id, era, profile(head))
                 }
                 "tools/call" => call_tool(shared, id, era, client, params, agent_lang(head, params)),
                 "resources/list" => {
