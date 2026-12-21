@@ -4488,6 +4488,8 @@ mod opening_type_name_tests;
 
 #[cfg(test)]
 mod qto_e2e_tests;
+#[cfg(test)]
+mod modal_tool_tests;
 
 #[cfg(test)]
 mod tool_error_tests {

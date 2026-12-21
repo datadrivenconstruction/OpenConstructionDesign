@@ -4101,6 +4101,7 @@ mod tests {
         "compare_versions",
         "restore_version",
         "save_version",
+        "run_modal_analysis",
         "scope_get",
         "get_reference",
         "attachments_list",
@@ -4456,6 +4457,11 @@ mod tests {
         ok("save_version", json!({ "name": "B", "id": 1_800_000_000_000_i64, "branch_to": "b.ddc" }));
         bad("save_version", json!({ "author": "A" }));
         bad("save_version", json!({ "name": "x".repeat(121) }));
+        ok("run_modal_analysis", json!({}));
+        ok("run_modal_analysis", json!({ "mode": 3 }));
+        bad("run_modal_analysis", json!({ "mode": 0 }));
+        bad("run_modal_analysis", json!({ "mode": 7 }));
+        bad("run_modal_analysis", json!({ "modes": 2 }));
         ok("export_dwg", json!({ "sheets": ["A-101", "A-102"], "path": "out/plans.dwg" }));
         bad("export_dwg", json!({ "sheets": "A-101" }));
         bad("export_dwg", json!({ "path": 5 }));
