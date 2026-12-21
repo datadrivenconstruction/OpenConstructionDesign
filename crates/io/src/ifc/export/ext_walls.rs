@@ -387,7 +387,7 @@ mod tests {
     }
 
     /// `wall_flags` as the assistant's reads call it must grow in step with the model: a wall
-    /// looks at a few regions and takes as much SQL on a level of 10 000 walls as on one of 220.
+    /// looks at a few regions, a level takes the same few statements with 220 walls as with 10 000.
     /// Work is counted; the time, which a busy machine stretches, is a report of
     /// tools/perf_gate.py. The work of the wall regions themselves: `ddc_geom::rooms`.
     #[test]
@@ -412,15 +412,16 @@ mod tests {
             eprintln!("WALLFLAGS {levels} levels, {count} walls: {looked} regions, {sql:?}");
             assert!(looked >= count, "every wall is probed: {looked} for {count}");
             assert!(looked <= 16 * count, "{levels} levels, {count} walls looked at {looked} regions");
-            // rooms and properties: statements and steps per wall, the few of a level shared out
-            let per = |x: i64| x as f64 / count as f64;
-            let now = (per(sql.statements), per(sql.steps));
-            assert!(now.0 >= 1.0 && now.1 >= 1.0, "nothing was counted: {sql:?}");
-            assert!(now.0 <= 30.0 && now.1 <= 2000.0, "{levels} levels, {count} walls: {now:?} per wall");
-            let first = *small.get_or_insert(now);
+            // a level takes a few statements whatever its number of walls; steps go by the wall
+            let steps = sql.steps as f64 / count as f64;
+            assert!(sql.statements > 0 && steps >= 1.0, "nothing was counted: {sql:?}");
+            assert!(sql.statements <= 16 * levels as i64, "{levels} levels, {count} walls: {sql:?}");
+            assert!(steps <= 2000.0, "{levels} levels, {count} walls: {steps} steps per wall");
+            let first = *small.get_or_insert((sql.statements, steps));
+            assert!(levels > 1 || sql.statements == first.0, "{count} walls: {sql:?}, {} statements on a small level", first.0);
             assert!(
-                now.0 <= 1.25 * first.0 && now.1 <= 1.25 * first.1,
-                "{levels} levels, {count} walls: {now:?} statements and steps per wall, {first:?} on a small level"
+                steps <= 1.25 * first.1,
+                "{levels} levels, {count} walls: {steps} steps per wall, {} on a small level", first.1
             );
         }
     }

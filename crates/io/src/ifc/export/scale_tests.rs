@@ -248,6 +248,20 @@ fn the_sample_export_is_the_one_the_exporter_wrote_before_the_speed_fixes() {
 #[test]
 #[ignore = "heavy, release: perf job"]
 fn ifc_export_digest() {
+    // files written by other programs (tests/data/ifc_samples)
+    for name in ["building-architecture.ifc", "building-hvac.ifc", "style_a_ifc4.ifc", "style_b_ifc2x3.ifc"] {
+        let file = std::path::Path::new("tests/data/ifc_samples").join(name);
+        let mut m = Model::open(":memory:").unwrap();
+        crate::ifc::import_ifc_file(&mut m, &file).unwrap();
+        let levels: Vec<i64> = {
+            let mut st = m.sql().prepare("SELECT id FROM level ORDER BY id").unwrap();
+            st.query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect()
+        };
+        let regions: usize = m.wall_regions_many(&levels).unwrap().iter().map(Vec::len).sum();
+        let walls: i64 = m.sql().query_row("SELECT COUNT(*) FROM wall", [], |r| r.get(0)).unwrap();
+        let (lines, bytes, ordered, multiset) = digest(&m, 0);
+        eprintln!("IFC-DIGEST {name} walls={walls} regions={regions} lines={lines} bytes={bytes} ordered={ordered} multiset={multiset:016x}");
+    }
     let big: i64 = std::env::var("DDC_IFC_N").ok().and_then(|v| v.parse().ok()).unwrap_or(100_000);
     for (n, nx, ny, turn) in [(1_500, 8, 6, 0.0), (1_500, 8, 6, 27.3), (big, 50, 45, 0.0), (big, 50, 45, 27.3)] {
         let m = office_turned(n, nx, ny, turn);
