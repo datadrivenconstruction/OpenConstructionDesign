@@ -273,6 +273,23 @@ fn a_view_is_in_the_fewest_parts_its_paper_allows() {
     assert!(cut >= 2, "{cut} plans in parts");
 }
 
+/// A hall of 36 x 18 m at 1:100 with its chains, axes and section marks: two sheets of A3 across
+/// and two down, level by rows and flush by columns.
+#[test]
+fn a_hall_takes_four_sheets_and_not_six() {
+    use crate::sheets::dset_samples::{sample_into, Sample};
+    let mut m = Model::open(":memory:").unwrap();
+    sample_into(&mut m, Sample::Hall).unwrap();
+    let opt = DsetOptions { standard: "iso".into(), paper: Some("A3".into()), scale: Some(100.0), schedules: false, ..Default::default() };
+    let p = plan_drawing_set(&m, &opt, &ctx()).unwrap();
+    let ids = m.apply_drawing_set(&p.plan).unwrap().sheets;
+    let on = first_plan(&m, &ids);
+    assert_eq!(on.len(), 4);
+    let c: Vec<(f64, f64)> = on.iter().map(|v| v.2.center).collect();
+    assert!((c[0].1 - c[1].1).abs() < 1e-6 && (c[2].1 - c[3].1).abs() < 1e-6, "rows stand level: {c:?}");
+    assert!((c[0].0 - c[2].0).abs() < 1e-6 && (c[1].0 - c[3].0).abs() < 1e-6, "columns stand flush: {c:?}");
+}
+
 #[test]
 fn a_larger_paper_comes_before_parts() {
     let (m, ids) = form((36.0, 18.0), None, None);

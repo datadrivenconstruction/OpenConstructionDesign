@@ -189,8 +189,8 @@ fn a_match_line_between_two_buildings_keeps_off_the_chains() {
         prims.push(dim(c, (0.0, 20.0), (10.0, 20.0)));
     }
     let d = PlanView { prims, bbox: [0.0, 0.0, 10.0, 28.0] };
-    // chains stand 10, 18 and 26 mm below the building behind: 1.0, 1.8 and 2.6 m
-    let p = split(&d, [-2.0, 4.0, 12.0, 32.0], 1, 2, (30.0, 17.0), 1.0, 0.1).unwrap();
+    // chains stand 10, 18 and 26 mm below the building behind, the bubbles past them: to 4.2 m
+    let p = split(&d, [-2.0, 4.0, 12.0, 32.0], 1, 2, (30.0, 18.0), 1.0, 0.1).unwrap();
     let y = p[0].own[1];
-    assert!(y <= 16.9 + 1e-6 || y >= 20.0 - 1e-6, "the match line at {y} runs through the chains");
+    assert!(y <= 15.8 + 1e-6 || y >= 20.0 - 1e-6, "the match line at {y} runs through the chains");
 }
