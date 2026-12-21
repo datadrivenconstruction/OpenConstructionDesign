@@ -145,6 +145,14 @@ fn the_slim_bar_is_one_small_strip() {
                     let share = bar.width() * bar.height() / (canvas.width() * canvas.height());
                     let over = sel.is_some_and(|s| s.intersects(bar));
                     println!("bar {mode} {demo} {w}x{h}@{scale}: {:.0}x{:.0} share {:.3} over selection {over}", bar.width(), bar.height(), share);
+                    let inside = bar.min.x >= canvas.min.x - 1.0 && bar.min.y >= canvas.min.y - 1.0 && bar.max.x <= canvas.max.x + 1.0 && bar.max.y <= canvas.max.y + 1.0;
+                    assert!(inside, "{mode} {demo} {w}@{scale}: {bar:?} leaves {canvas:?}");
+                    if let (Some(s), "slim") = (sel, mode) {
+                        let room = (s.top() - canvas.top()).max(canvas.bottom() - s.bottom());
+                        if room >= bar.height() + 16.0 {
+                            assert!(!s.intersects(bar), "{demo} {w}@{scale}: the bar {bar:?} lies on the selection {s:?}");
+                        }
+                    }
                     if mode == "slim" {
                         assert!(bar.height() <= 64.0, "{demo} {w}@{scale}: {bar:?}");
                         assert!(share < 0.08, "{demo} {w}@{scale}: {share}");
