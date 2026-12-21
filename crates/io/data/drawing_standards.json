@@ -65,6 +65,7 @@
       ]}
     }
   },
+  "detail_lines": {"cut": 0.5, "outline": 0.25, "thin": 0.18, "hatch": 0.13, "dim": 0.13},
   "hatch": [
     {"match": ["brick", "кирпич", "masonry"], "angles": [45], "spacing": 1.5},
     {"match": ["concrete", "бетон"], "angles": [45, 135], "spacing": 2.5},

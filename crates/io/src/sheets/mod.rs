@@ -6,7 +6,6 @@
 
 use std::collections::BTreeMap;
 
-use ddc_model::cut_join::CutEdge;
 use ddc_model::{LineClass, PlanView, Side, TagCat, ViewPrim};
 use serde_json::Value;
 
@@ -65,6 +64,7 @@ mod doc_packs_tests;
 mod pens_tests;
 mod set;
 mod links;
+mod line_roles;
 mod stamp_tpl;
 #[cfg(test)]
 mod stamp_tpl_tests;
@@ -274,7 +274,7 @@ pub fn weights(standard: &str, denom: f64) -> Result<Weights, SheetError> {
 /// it has one, else of its standard profile.
 pub fn pen_weights(pens: Option<&PenSet>, standard: &str, denom: f64) -> Result<Weights, SheetError> {
     if let Some(w) = pens.and_then(|p| p.weights(denom)) {
-        return Ok(w.clone());
+        return Ok(line_roles::for_scale(w.clone(), pens, denom));
     }
     let d = data();
     let Some(st) = d["standards"].get(standard) else {
@@ -284,7 +284,7 @@ pub fn pen_weights(pens: Option<&PenSet>, standard: &str, denom: f64) -> Result<
     let Some(r) = rows.iter().find(|r| denom <= num(r, "max")) else {
         return err("no scale row");
     };
-    Ok(Weights::of_row(r))
+    Ok(line_roles::for_scale(Weights::of_row(r), None, denom))
 }
 
 /// The tallest text any standard sets in a tag at 1:`denom`: room kept for it does for them all.
@@ -919,7 +919,7 @@ pub fn compose_stamped(
         }
         let wt = pen_weights(spec.pens, &spec.standard, vp.scale)?;
         // hatch spacing follows the model (true scale) within readable limits, times the standard's own
-        let hatch_k = gstd.as_ref().map_or(1.0, |g| g.hatch_k) * (100.0 / vp.scale).clamp(0.6, 1.6);
+        let hatch_k = gstd.as_ref().map_or(1.0, |g| g.hatch_k) * if vp.scale <= detail_hatch::DETAIL_MAX { 1.0 } else { (100.0 / vp.scale).clamp(0.6, 1.6) };
         let (grid_dash, hidden_dash) = (draw_std::dash_for(&dash, wt.thin), draw_std::dash_for(&hidden, wt.thin));
         let rect = vp.rect.unwrap_or([ix, iy + sh, iw, ih - sh]);
         let bb = vp.view.bbox;
@@ -937,6 +937,7 @@ pub fn compose_stamped(
                 sheet_c[1] + paper_mm(p.1 - model_c[1], vp.scale),
             ]
         };
+        let window = line_roles::window(prims, &tf, sheet_c);
         let mut pen = Pen {
             out: &mut marks,
             vp: Some(k),
@@ -1094,6 +1095,17 @@ pub fn compose_stamped(
                     let (lines, _) = declutter::tag_words(tag, &unit, &sep, show, th, c, &walls);
                     let (hw, hh) = tag_half(tag.cat, &lines, th);
                     blocks.push([c[0] - hw, c[1] - hh, c[0] + hw, c[1] + hh]);
+                    if dset_content::is_note(tag) {
+                        // a note of a detail: words in line, a leader and a dot on what they name
+                        let left = c[0] - dset_content::note_half(&lines[0]);
+                        let right = left + text_w(&lines[0], th);
+                        let x = if at[0] < left { left - 1.0 } else if at[0] > right { right + 1.0 } else { at[0] };
+                        let from = [x, at[1].clamp(c[1] - th * 0.6, c[1] + th * 0.6)];
+                        pen.line(vec![from, at], false, wt.dim, TAGS);
+                        pen.fill(vec![arc_pts(at, DOT_R, 0.0, 360.0)], 0, TAGS);
+                        pen.text([left, c[1] - th * 0.4], th, 0.0, &lines[0], TAGS);
+                        continue;
+                    }
                     let frame = match tag.cat {
                         TagCat::Window => {
                             let k = hh * 0.6;
@@ -1194,17 +1206,17 @@ pub fn compose_stamped(
                         if under {
                             pen.fill(rs.clone(), 255, CUT);
                         }
-                        if !detail_hatch::draw(&mut pen, &rs, material, vp.scale, wt.hatch) {
+                        let film = line_roles::film_gray(&rs, vp.scale).filter(|_| !under && detail_hatch::symbol(material, &rs).is_none());
+                        if let Some(g) = film {
+                            pen.fill(rs.clone(), g, CUT);
+                        } else if !detail_hatch::draw(&mut pen, &rs, material, vp.scale, wt.hatch) {
                             hatch_section(&mut pen, &rs, material, BUILT.contains(table), &hatch_rules, style, wt.hatch, hatch_k);
                         }
                     }
                     for l in joined.iter().flat_map(|j| &j.lines[at]) {
-                        let w = match l.kind {
-                            CutEdge::Outer => wt.cut,
-                            CutEdge::Joint => wt.outline,
-                            CutEdge::Layer => wt.thin,
-                        };
-                        pen.line(l.pts.iter().map(|&q| tf(q)).collect(), l.closed, w, CUT);
+                        if let Some(w) = line_roles::cut_pen(l, &wt, vp.scale) {
+                            pen.line(l.pts.iter().map(|&q| tf(q)).collect(), l.closed, w, CUT);
+                        }
                     }
                 }
                 ViewPrim::Edge { class, a, b, table, .. } => {
@@ -1227,6 +1239,11 @@ pub fn compose_stamped(
                             }
                         } else {
                             pen.line(vec![pa, pb], false, w, l);
+                        }
+                        if *table == "toposolid" && vp.scale <= detail_hatch::DETAIL_MAX {
+                            for s in line_roles::earth(pa, pb) {
+                                pen.line(s.to_vec(), false, wt.hatch, l);
+                            }
                         }
                     }
                 }
@@ -1373,6 +1390,10 @@ pub fn compose_stamped(
                 if s.is_quiet(p) {
                     view_style::soften(&mut pen.out[first_mark..], wt.thin);
                 }
+            }
+            let ends = matches!(p, ViewPrim::SectionCut { .. }) || matches!(p, ViewPrim::Edge { table, .. } if *table != "break");
+            if let Some(w) = window.filter(|_| ends) {
+                line_roles::trim(pen.out, first_mark, k, w);
             }
         }
         let facade = declutter::facade_edges(prims, &quiet, &tf);

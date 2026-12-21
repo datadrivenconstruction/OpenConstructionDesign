@@ -445,101 +445,106 @@ impl SheetDrawing {
     /// that do not fit the box entirely are dropped; view captions (Titles layer) are left alone.
     pub fn clip(&mut self, k: usize, r: [f64; 4]) {
         let marks = std::mem::take(&mut self.marks);
-        for (vp, m) in marks {
-            if vp != Some(k) {
-                self.marks.push((vp, m));
-                continue;
-            }
-            match m {
-                Mark::Line {
-                    pts,
-                    closed,
-                    weight,
-                    rgb,
-                    layer,
-                } => {
-                    if pts.iter().all(|&p| inside(p, r)) || layer == TITLES {
-                        self.marks.push((
+        clip_marks(marks, &mut self.marks, k, r);
+    }
+}
+
+/// [`SheetDrawing::clip`] of `marks` into `out`.
+pub(super) fn clip_marks(marks: Vec<(Option<usize>, Mark)>, out: &mut Vec<(Option<usize>, Mark)>, k: usize, r: [f64; 4]) {
+    for (vp, m) in marks {
+        if vp != Some(k) {
+            out.push((vp, m));
+            continue;
+        }
+        match m {
+            Mark::Line {
+                pts,
+                closed,
+                weight,
+                rgb,
+                layer,
+            } => {
+                if pts.iter().all(|&p| inside(p, r)) || layer == TITLES {
+                    out.push((
+                        vp,
+                        Mark::Line {
+                            pts,
+                            closed,
+                            weight,
+                            rgb,
+                            layer,
+                        },
+                    ));
+                    continue;
+                }
+                let mut path = pts;
+                if closed && path.len() > 2 {
+                    path.push(path[0]);
+                }
+                let mut cur: Vec<[f64; 2]> = vec![];
+                let flush = |cur: &mut Vec<[f64; 2]>, out: &mut Vec<(Option<usize>, Mark)>| {
+                    if cur.len() >= 2 {
+                        out.push((
                             vp,
                             Mark::Line {
-                                pts,
-                                closed,
+                                pts: std::mem::take(cur),
+                                closed: false,
                                 weight,
                                 rgb,
                                 layer,
                             },
                         ));
-                        continue;
                     }
-                    let mut path = pts;
-                    if closed && path.len() > 2 {
-                        path.push(path[0]);
-                    }
-                    let mut cur: Vec<[f64; 2]> = vec![];
-                    let flush = |cur: &mut Vec<[f64; 2]>, out: &mut Vec<(Option<usize>, Mark)>| {
-                        if cur.len() >= 2 {
-                            out.push((
-                                vp,
-                                Mark::Line {
-                                    pts: std::mem::take(cur),
-                                    closed: false,
-                                    weight,
-                                    rgb,
-                                    layer,
-                                },
-                            ));
-                        }
-                        cur.clear();
-                    };
-                    for w in path.windows(2) {
-                        let (a, b) = (w[0], w[1]);
-                        match clip_seg(a, b, r) {
-                            None => flush(&mut cur, &mut self.marks),
-                            Some((t0, t1)) => {
-                                let at =
-                                    |t: f64| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-                                let (p, q) = (at(t0), at(t1));
-                                if t0 > 0.0 || cur.is_empty() {
-                                    flush(&mut cur, &mut self.marks);
-                                    cur.push(p);
-                                }
-                                cur.push(q);
-                                if t1 < 1.0 {
-                                    flush(&mut cur, &mut self.marks);
-                                }
+                    cur.clear();
+                };
+                for w in path.windows(2) {
+                    let (a, b) = (w[0], w[1]);
+                    match clip_seg(a, b, r) {
+                        None => flush(&mut cur, out),
+                        Some((t0, t1)) => {
+                            let at =
+                                |t: f64| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+                            let (p, q) = (at(t0), at(t1));
+                            if t0 > 0.0 || cur.is_empty() {
+                                flush(&mut cur, out);
+                                cur.push(p);
+                            }
+                            cur.push(q);
+                            if t1 < 1.0 {
+                                flush(&mut cur, out);
                             }
                         }
                     }
-                    flush(&mut cur, &mut self.marks);
                 }
-                Mark::Fill {
-                    rings,
-                    gray,
-                    rgb,
-                    layer,
-                } => {
-                    let rings: Vec<Vec<[f64; 2]>> = rings
-                        .iter()
-                        .map(|g| clip_ring(g, r))
-                        .filter(|g| g.len() >= 3)
-                        .collect();
-                    if !rings.is_empty() {
-                        self.marks.push((
-                            vp,
-                            Mark::Fill {
-                                rings,
-                                gray,
-                                rgb,
-                                layer,
-                            },
-                        ));
-                    }
-                }
-                Mark::Text {
-                    pos, h, rot, ref s, ..
-                } if !text_inside(pos, h, rot, s, r) => {}
-                m => self.marks.push((vp, m)),
+                flush(&mut cur, out);
             }
+            Mark::Fill {
+                rings,
+                gray,
+                rgb,
+                layer,
+            } => {
+                let rings: Vec<Vec<[f64; 2]>> = rings
+                    .iter()
+                    .map(|g| clip_ring(g, r))
+                    .filter(|g| g.len() >= 3)
+                    .collect();
+                if !rings.is_empty() {
+                    out.push((
+                        vp,
+                        Mark::Fill {
+                            rings,
+                            gray,
+                            rgb,
+                            layer,
+                        },
+                    ));
+                }
+            }
+            Mark::Text {
+                pos, h, rot, ref s, ..
+            } if !text_inside(pos, h, rot, s, r) => {}
+            m => out.push((vp, m)),
         }
     }
 }
