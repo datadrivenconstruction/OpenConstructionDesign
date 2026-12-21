@@ -723,7 +723,10 @@ fn layouts_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
                 ui.add(egui::Label::new(strategy_text(cat, &v.strategy)).wrap());
                 plan_thumb(ui, v.storeys.get(w.lay_storey));
                 mass_thumb(ui, v);
-                ui.add(egui::Label::new(cat.tf("gen.layouts.units", &[("units", &units_text(&v.metrics["units"]))])).wrap());
+                let units = units_text(&v.metrics["units"]);
+                if !units.is_empty() {
+                    ui.add(egui::Label::new(cat.tf("gen.layouts.units", &[("units", &units)])).wrap());
+                }
                 if kit::secondary_button(ui, cat.t("gen.layouts.apply")).on_hover_text(cat.t("gen.layouts.apply_hint")).clicked() {
                     pick = Some(i);
                 }
@@ -743,10 +746,8 @@ fn layouts_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
             for (i, v) in lays.cards.iter().enumerate() {
                 let t = metric_text(key, &v.metrics[key], nf);
                 if best == Some(i) {
-                    ui.horizontal(|ui| {
-                        ui.strong(t);
-                        widgets::badge(ui, &th, &cat.t("gen.layouts.best"), Tone::Success);
-                    });
+                    let hi = egui::RichText::new(t).strong().background_color(ui.visuals().selection.bg_fill);
+                    ui.label(hi).on_hover_text(cat.t("gen.layouts.best"));
                 } else {
                     ui.label(t);
                 }
@@ -761,7 +762,10 @@ fn layouts_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
             let n = |k: &str| s[k].as_u64().unwrap_or(0).to_string();
             ui.horizontal(|ui| {
                 ui.label(cat.tf("gen.layouts.mix_row", &[("storey", &n("storey")), ("from", &n("from")), ("into", &n("into"))]));
-                ui.label(cat.tf("gen.layouts.units", &[("units", &units_text(&s["metrics"]["units"]))]));
+                let units = units_text(&s["metrics"]["units"]);
+                if !units.is_empty() {
+                    ui.label(cat.tf("gen.layouts.units", &[("units", &units)]));
+                }
                 ui.add_enabled_ui(false, |ui| kit::secondary_button(ui, cat.t("gen.layouts.apply")))
                     .inner
                     .on_disabled_hover_text(cat.t("gen.layouts.mix_off"));
