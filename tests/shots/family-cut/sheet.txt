@@ -14,8 +14,10 @@ wait 2
 frames 10
 quiet
 shot family_cut_sheet.png
-scroll 576,569 0,300
+scroll 708,555 0,300
 frames 6
-scroll 576,569 0,300
+scroll 708,555 0,300
+frames 6
+scroll 708,555 0,200
 frames 6
 shot family_cut_sheet_zoom.png

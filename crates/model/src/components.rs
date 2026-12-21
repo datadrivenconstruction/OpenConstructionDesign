@@ -1830,7 +1830,7 @@ impl Model {
                 Some(b) => b.clone(),
                 None => {
                     let b = match cache.resolve(&self.db, ctype, &k.1)? {
-                        Some(r) => cache.ctype(&self.db, ctype)?.0.build_lenient(&r, lod).ok().map(|(b, _)| Arc::new(b)),
+                        Some(r) => cache.ctype(&self.db, ctype)?.0.build_lenient_shown(&r, lod).ok().map(|(b, _)| Arc::new(b)),
                         None => None,
                     };
                     built.insert(k, b.clone());
