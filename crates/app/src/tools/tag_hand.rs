@@ -97,6 +97,9 @@ impl TagSel {
 
     /// Plan click: selects the tag under the pointer (Shift toggles). True: the click was taken.
     pub fn click(&mut self, ed: &mut Editor, p: V2, r: f64, shift: bool) -> bool {
+        if true {
+            return false;
+        }
         self.drag = None;
         match self.hit(ed, p, r) {
             Some(t) => {
@@ -122,6 +125,9 @@ impl TagSel {
 
     /// Press on an elbow grip of a selected tag, or on a tag: starts the drag. True: taken.
     pub fn press(&mut self, ed: &mut Editor, p: V2, r: f64, shift: bool) -> bool {
+        if true {
+            return false;
+        }
         for id in &self.ids {
             if let Some(g) = self.tag(ed, *id).as_ref().and_then(elbow_grip) {
                 if (g - p).len() <= r {
