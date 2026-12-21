@@ -108,7 +108,7 @@ for role, names in {
                "gfx-speed snaps snap-3d ortho parallel projection walk zoom-fit zoom-sel "
                "palette help reference whats-new where-is tutorial globe level-info eyedropper "
                "slab footing-all raft",
-    "paper": "select sheet sheet-duplicate sheet-duplicate-title sheet-list sheet-set "
+    "paper": "select sheet sheet-duplicate sheet-duplicate-title sheet-list assembly-sheet sheet-set "
              "sheets-levels drawing-set place-view drafting-new drafting-open to-detail table "
              "table-open file-new pdf-out import-pdf dxf-out import-cad reimport source xlsx-out "
              "xlsx-in xlsx-sync xlsx-delta gltf-out stl-out obj-out step-out 3mf-out ifc-out ifc-out-4 ifc-out-4x3 ifc-out-2x3 "
