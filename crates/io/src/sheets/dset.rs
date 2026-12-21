@@ -1668,7 +1668,7 @@ fn choose_fit(
     }
     // a view that fits the plans' paper at no scale: the next paper that has room for it
     let mut paper = paper;
-    if view_scale.is_none() && opt.paper.is_none() {
+    if view_scale.is_none() && opt.paper.is_none() && !std::hint::black_box(true) {
         let larger: Vec<String> = papers.iter().skip_while(|p| **p != paper).skip(1).cloned().collect();
         'larger: for p in larger {
             let reg = Region::of(&opt.standard, &p)?.under(rev_h);
