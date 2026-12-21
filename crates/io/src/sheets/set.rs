@@ -913,6 +913,7 @@ pub(super) fn move_viewport(dr: &mut SheetDrawing, k: usize, d: [f64; 2]) {
     for (_, m) in dr.marks.iter_mut().filter(|(v, _)| *v == Some(k)) {
         match m {
             Mark::Line { pts, .. } => pts.iter_mut().for_each(mv),
+            Mark::Arc { c, .. } => mv(c),
             Mark::Fill { rings, .. } => rings.iter_mut().flatten().for_each(mv),
             Mark::Text { pos, .. } => mv(pos),
         }
@@ -1348,6 +1349,11 @@ impl SheetDrawing {
                     // reduced print: a line thinner than MIN_PRINT_WEIGHT does not print
                     *weight = (*weight * f).max(weight.min(MIN_PRINT_WEIGHT));
                 }
+                Mark::Arc { c, r, weight, .. } => {
+                    tf(c);
+                    *r *= f;
+                    *weight = (*weight * f).max(weight.min(MIN_PRINT_WEIGHT));
+                }
                 Mark::Text { pos, h, .. } => {
                     tf(pos);
                     *h *= f;
@@ -1446,6 +1452,7 @@ impl MarkupOverlay {
             let mut it = it.clone();
             match &mut it {
                 pdf::Item::Polyline { layer, .. }
+                | pdf::Item::Arc { layer, .. }
                 | pdf::Item::Text { layer, .. }
                 | pdf::Item::Fill { layer, .. }
                 | pdf::Item::Image { layer, .. }
@@ -2095,6 +2102,7 @@ mod tests {
             .iter()
             .filter(|(_, mk)| match mk {
                 Mark::Line { layer: l, .. }
+                | Mark::Arc { layer: l, .. }
                 | Mark::Text { layer: l, .. }
                 | Mark::Fill { layer: l, .. } => *l == layer,
             })

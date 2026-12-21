@@ -153,6 +153,7 @@ pub mod compat;
 mod reveal_order;
 mod compare_keys;
 mod comp_export;
+mod comp_seen;
 mod components;
 pub mod content_pack;
 mod constraints;

@@ -1,0 +1,23 @@
+# the plan sheet of a pier of four materials, whole and zoomed in on the cut
+size 1400x1000
+look-demo Cut Pier fine
+key escape
+quiet
+run view.plan
+wait 2
+frames 20
+shot family_cut_pier_plan.png
+drawing-set construction
+wait 3
+open-sheet 2
+wait 2
+frames 10
+quiet
+shot family_cut_sheet.png
+scroll 708,555 0,300
+frames 6
+scroll 708,555 0,300
+frames 6
+scroll 708,555 0,200
+frames 6
+shot family_cut_sheet_zoom.png

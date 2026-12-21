@@ -1790,6 +1790,59 @@ impl Model {
         Ok(out)
     }
 
+    /// Cut fills of a level's components at `cut_height` above the level: every visible body of
+    /// a component cut on its own, with that body's material, outlines with arcs recovered.
+    pub fn components_cut(&self, level: i64, lod: Lod, cut_height: f64) -> Result<Vec<ViewPrim>, Error> {
+        let elev: f64 = self
+            .db
+            .query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| r.get(0))
+            .optional()?
+            .unwrap_or(0.0);
+        let z = elev + cut_height;
+        let mut cache = Cache::default();
+        let mut built: HashMap<(i64, String), Option<Arc<Built>>> = HashMap::new();
+        let rows: Vec<(i64, i64, String, Placement)> = {
+            let mut st = self.db.prepare_cached(
+                "SELECT c.id, c.ctype, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), q.wx, q.wy, q.wz, q.wrot, q.wmirror, c.tilt FROM comp c \
+                 JOIN comp_qty q ON q.comp=c.id WHERE c.level=?1 AND c.host_ceiling IS NULL AND q.z0 <= ?2 AND q.z1 >= ?2 ORDER BY c.id",
+            )?;
+            let v = st
+                .query_map(params![level, z], |r| {
+                    Ok((
+                        r.get(0)?,
+                        r.get(1)?,
+                        r.get(2)?,
+                        Placement {
+                            origin: (r.get(3)?, r.get(4)?, r.get(5)?),
+                            rotation: r.get(6)?,
+                            mirror: r.get::<_, i64>(7)? != 0,
+                            tilt: tilt_parse(r.get(8)?),
+                        },
+                    ))
+                })?
+                .collect::<Result<_, _>>()?;
+            v
+        };
+        let mut out = vec![];
+        for (id, ctype, vals, p) in rows {
+            let k = (ctype, vals);
+            let b = match built.get(&k) {
+                Some(b) => b.clone(),
+                None => {
+                    let b = match cache.resolve(&self.db, ctype, &k.1)? {
+                        Some(r) => cache.ctype(&self.db, ctype)?.0.build_lenient_shown(&r, lod).ok().map(|(b, _)| Arc::new(b)),
+                        None => None,
+                    };
+                    built.insert(k, b.clone());
+                    b
+                }
+            };
+            let Some(b) = b else { continue };
+            out.extend(part_cuts(&b, &p, z, id));
+        }
+        Ok(out)
+    }
+
     /// Plants placed in the model as world-space bodies for sections and elevations: the
     /// crown and trunk of every tree, shrub and hedge, cut or seen like any other body. Coarse
     /// when there are many of them; other components stay out of the views.
@@ -1817,6 +1870,28 @@ impl Model {
                 })
                 .collect();
             out.push(("comp", i.id, String::new(), ddc_geom::mesh::Mesh { positions, triangles: m.triangles.clone(), face_of: m.face_of.clone() }));
+        }
+        Ok(out)
+    }
+
+    /// Free-standing components other than plants for sections and elevations. A door or a window
+    /// in a wall is drawn by the wall's opening.
+    pub(crate) fn comp_bodies(&self) -> Result<crate::comp_seen::CompBodies, Error> {
+        let mut out = crate::comp_seen::CompBodies::default();
+        let free: std::collections::HashSet<i64> = {
+            let mut st = self.db.prepare_cached("SELECT id FROM comp WHERE host_wall IS NULL")?;
+            let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+            v
+        };
+        if free.is_empty() {
+            return Ok(out);
+        }
+        let mut cache = Cache::default();
+        out.scene = self.component_scene(Lod::Medium, None)?;
+        for (k, i) in out.scene.instances.iter().enumerate() {
+            if free.contains(&i.id) && cache.ctype(&self.db, i.ctype).is_ok_and(|(f, _)| !is_plant(&f)) {
+                out.shown.push(k);
+            }
         }
         Ok(out)
     }
@@ -2068,4 +2143,58 @@ pub(crate) fn check_instances(db: &Connection, filter: &str) -> Result<(), Error
         f.build_check(&r, Lod::Medium).map_err(fam_err)?;
     }
     Ok(())
+}
+
+/// Cut fills of one placed component: the world plane `z` taken into component coordinates
+/// (rotation, mirror and tilt included), each visible body cut alone with its own material.
+fn part_cuts(b: &Built, p: &Placement, z: f64, id: i64) -> Vec<ViewPrim> {
+    use ddc_geom::cut_curve;
+    use ddc_geom::mesh_ops::Plane;
+    let m = p.matrix();
+    // world z of a local point is m[8] x + m[9] y + m[10] z + m[11]
+    let Some(pl) = Plane::new(v3(m[8], m[9], m[10]), v3(0.0, 0.0, 0.0)) else { return vec![] };
+    let n2 = m[8] * m[8] + m[9] * m[9] + m[10] * m[10];
+    let pl = Plane { n: pl.n, d: (z - m[11]) / n2.sqrt() };
+    let (o, u, v) = pl.frame();
+    let world = |q: ddc_geom::V2| {
+        let l = o + u * q.x + v * q.y;
+        let w = p.apply((l.x, l.y, l.z));
+        (w.0, w.1)
+    };
+    // chord error of the drawn outline (0.02 mm): a 50 mm bore loses under 0.1 % of its area
+    const CHORD: f64 = 2e-5;
+    let mut out = vec![];
+    for (i, part) in b.parts.iter().enumerate() {
+        if part.void || !part.visible {
+            continue;
+        }
+        let mut sub = Mesh::default();
+        let mut map: HashMap<u32, u32> = HashMap::new();
+        for (t, f) in b.mesh.triangles.iter().zip(&b.mesh.face_of) {
+            if *f as usize != i {
+                continue;
+            }
+            let tri = t.map(|k| {
+                *map.entry(k).or_insert_with(|| {
+                    sub.positions.push(b.mesh.positions[k as usize]);
+                    (sub.positions.len() - 1) as u32
+                })
+            });
+            sub.triangles.push(tri);
+            sub.face_of.push(*f);
+        }
+        if sub.triangles.is_empty() {
+            continue;
+        }
+        for r in cut_curve::section(&sub, &pl, 1e-6) {
+            out.push(ViewPrim::SectionCut {
+                table: "comp",
+                element: id,
+                material: part.material.clone(),
+                rings: r.outer.polygon(CHORD).into_iter().map(world).collect(),
+                holes: r.holes.iter().map(|h| h.polygon(CHORD).into_iter().map(world).collect()).collect(),
+            });
+        }
+    }
+    out
 }

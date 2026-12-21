@@ -1,0 +1,12 @@
+family Cut Pier
+category generic
+host floor
+param R length type 500mm
+param H length type 3m
+type "1000" R=500mm, H=3m
+extrude Core circle(0, 0, R) z(0, H) mat("Concrete")
+extrude Shell circle(0, 0, R + 120mm) z(0, H) mat("Mineral wool")
+extrude ShellBore circle(0, 0, R) z(-1mm, H + 1mm) void cuts(Shell)
+extrude Jacket circle(0, 0, R + 150mm) z(0, H) mat("Steel")
+extrude JacketBore circle(0, 0, R + 120mm) z(-1mm, H + 1mm) void cuts(Jacket)
+extrude Bracket rect(R + 140mm, -150mm, R + 700mm, 150mm) z(0, 2m) mat("Oak")

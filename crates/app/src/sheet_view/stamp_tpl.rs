@@ -297,7 +297,7 @@ fn preview(ui: &mut egui::Ui, th: &Theme, ed: &Editor, d: &mut TplEditor, ru: bo
         painter.rect_filled(cell_rect(c), 0.0, s.selection_fill);
     }
     for m in &marks {
-        match m {
+        match &m.flat(0.05) {
             Mark::Line {
                 pts,
                 closed,
@@ -324,7 +324,7 @@ fn preview(ui: &mut egui::Ui, th: &Theme, ed: &Editor, d: &mut TplEditor, ru: bo
                     painter.layout_no_wrap(shown, egui::FontId::proportional(px), s.text_primary);
                 painter.galley(to_s(pos) - Vec2::new(0.0, px * 0.9), g, s.text_primary);
             }
-            Mark::Fill { .. } => {}
+            Mark::Arc { .. } | Mark::Fill { .. } => {}
         }
     }
     let under = resp

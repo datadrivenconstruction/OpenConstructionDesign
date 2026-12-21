@@ -88,6 +88,9 @@ pub(super) fn validate(sheets: &[Sheet]) -> Result<(), super::PdfError> {
                         && height_mm.is_finite()
                         && rotation.is_finite()
                 }
+                Item::Arc { c, r, a0, a1, weight_mm, .. } => {
+                    [c[0], c[1], *r, *a0, *a1, *weight_mm].iter().all(|v| v.is_finite())
+                }
                 Item::Fill { rings, .. } => rings
                     .iter()
                     .flatten()
@@ -125,6 +128,7 @@ pub(super) fn num(out: &mut Vec<u8>, v: f64) {
 fn item_layer(it: &Item) -> usize {
     match it {
         Item::Polyline { layer, .. }
+        | Item::Arc { layer, .. }
         | Item::Text { layer, .. }
         | Item::Fill { layer, .. }
         | Item::Image { layer, .. }
@@ -169,6 +173,7 @@ pub(super) fn content(sheet: &Sheet, font: Option<&Fonts>, srcs: &[&[u8]]) -> Ve
             }
             match it {
                 Item::Polyline { .. } => emit_poly(&mut o, it),
+                Item::Arc { .. } => emit_arc(&mut o, it),
                 Item::Text { .. } => emit_text(&mut o, it, font, srcs),
                 Item::Fill { .. } => emit_fill(&mut o, it),
                 Item::Image { .. } | Item::Picture { .. } => emit_image(&mut o, it, &images),
@@ -281,6 +286,40 @@ fn emit_poly(o: &mut Vec<u8>, it: &Item) {
         o.extend_from_slice(b"l ");
     }
     o.extend_from_slice(if *closed { b"s\n" } else { b"S\n" });
+}
+
+/// An arc as cubic Béziers of at most 90° each (radial error below 3e-4 of the radius).
+fn emit_arc(o: &mut Vec<u8>, it: &Item) {
+    let Item::Arc { c, r, a0, a1, weight_mm, rgb, .. } = it else {
+        return;
+    };
+    let t = (a1 - a0).to_radians();
+    if *r <= 0.0 || t.abs() < 1e-12 {
+        return;
+    }
+    for v in rgb {
+        num(o, *v as f64 / 255.0);
+    }
+    o.extend_from_slice(b"RG ");
+    num(o, weight_mm.max(0.0));
+    o.extend_from_slice(b"w ");
+    let n = (t.abs() / std::f64::consts::FRAC_PI_2).ceil().max(1.0) as usize;
+    let d = t / n as f64;
+    let k = 4.0 / 3.0 * (d / 4.0).tan() * r;
+    let at = |a: f64| [c[0] + r * a.cos(), c[1] + r * a.sin()];
+    let s0 = at(a0.to_radians());
+    num(o, s0[0]);
+    num(o, s0[1]);
+    o.extend_from_slice(b"m ");
+    for i in 0..n {
+        let (u, w) = (a0.to_radians() + d * i as f64, a0.to_radians() + d * (i + 1) as f64);
+        let (p, q) = (at(u), at(w));
+        for v in [p[0] - k * u.sin(), p[1] + k * u.cos(), q[0] + k * w.sin(), q[1] - k * w.cos(), q[0], q[1]] {
+            num(o, v);
+        }
+        o.extend_from_slice(b"c ");
+    }
+    o.extend_from_slice(b"S\n");
 }
 
 fn emit_fill(o: &mut Vec<u8>, it: &Item) {

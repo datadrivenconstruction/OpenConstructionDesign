@@ -57,6 +57,8 @@ pub struct Layer {
     pub stairs: Vec<(i64, Vec<V2>)>,
     /// Component insertion points and phase graphics.
     pub comps: Vec<(V2, PhaseShow)>,
+    /// Component cuts at the plan height: material, outer ring then holes, phase graphics.
+    pub cuts: Vec<(String, Vec<Vec<V2>>, PhaseShow)>,
     /// Level room separators (snapping).
     pub seps: Vec<(V2, V2)>,
     /// Plan labels: ramp slope, zone name.
@@ -266,6 +268,17 @@ impl Layer {
                 let Some(sh) = show("comp", element) else { continue };
                 drawn.insert(element);
                 l.polys.push((Cls::Comp, vec![v2(a.0, a.1), v2(b.0, b.1)], false, sh));
+            }
+        }
+        // the same cuts the sheets draw, part by part with each part's material
+        let lod = m.view_lod(ViewKey::Plan(level)).unwrap_or(ddc_model::Lod::Medium);
+        for p in m.components_cut(level, lod, crate::mesh_tools::PLAN_CUT).unwrap_or_default() {
+            if let ddc_model::ViewPrim::SectionCut { element, material, rings, holes, .. } = p {
+                let Some(sh) = show("comp", element) else { continue };
+                let ring = |r: &[(f64, f64)]| r.iter().map(|q| v2(q.0, q.1)).collect::<Vec<V2>>();
+                let mut all = vec![ring(&rings)];
+                all.extend(holes.iter().map(|h| ring(h)));
+                l.cuts.push((material, all, sh));
             }
         }
         for id in m.components(Some(level)).unwrap_or_default() {

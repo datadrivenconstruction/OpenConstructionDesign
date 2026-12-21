@@ -331,6 +331,9 @@ impl ViewStyle {
             match m {
                 Mark::Line {
                     weight, rgb, layer, ..
+                }
+                | Mark::Arc {
+                    weight, rgb, layer, ..
                 } => {
                     if line.is_some() {
                         *rgb = line;

@@ -284,6 +284,7 @@ pub fn mark_box(m: &Mark) -> [f64; 4] {
     ];
     match m {
         Mark::Line { pts, .. } => pts.iter().for_each(|p| grow(&mut bb, *p)),
+        Mark::Arc { .. } => m.stroke_points(0.05).iter().for_each(|p| grow(&mut bb, *p)),
         Mark::Fill { rings, .. } => rings.iter().flatten().for_each(|p| grow(&mut bb, *p)),
         Mark::Text { pos, h, rot, s, .. } => {
             for q in text_corners(*pos, *h, *rot, s) {
