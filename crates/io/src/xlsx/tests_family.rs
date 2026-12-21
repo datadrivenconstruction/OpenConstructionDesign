@@ -626,6 +626,14 @@ fn cell_is(g: &Grid, row: usize, head: &str, want: &str) -> bool {
     matches!(&g[row][col(g, head)], Data::String(s) if s == want)
 }
 
+/// Type ids of a long shared project: the neighbouring type is another type.
+#[test]
+fn large_ids_one_apart_are_different_cells() {
+    use super::baseline::BVal;
+    assert!(!BVal::N(5_000_000_001.0).same(&BVal::N(5_000_000_002.0)));
+    assert!(BVal::N(5_000_000_001.0).same(&BVal::N(5_000_000_001.1)) && BVal::N(0.3).same(&BVal::N(0.1 + 0.2)));
+}
+
 #[test]
 fn family_type_cell_by_name_roundtrips() {
     let (mut m, ids, rib) = model_pick();

@@ -169,8 +169,12 @@ fn num(v: &Value) -> Option<f64> {
     }
 }
 
-/// Equal values; numbers within a relative 1e-9 (an integer equals the same real).
+/// Equal values; numbers within a relative 1e-9 (an integer equals the same real), whole ones exactly:
+/// two large ids one apart are not the same.
 pub(crate) fn same(a: &Value, b: &Value) -> bool {
+    if let (Value::Integer(x), Value::Integer(y)) = (a, b) {
+        return x == y;
+    }
     match (num(a), num(b)) {
         (Some(x), Some(y)) => x == y || (x - y).abs() <= REL_TOL * x.abs().max(y.abs()).max(1.0),
         _ => a == b,
@@ -609,6 +613,12 @@ mod tests {
         let levels: Vec<_> = v.elements.iter().filter(|e| e.table == "level").collect();
         assert_eq!(levels.len(), 1, "{levels:?}");
         assert_eq!((levels[0].kind, levels[0].key.as_deref()), (DiffKind::HereOnly, Some("lvl-b")));
+    }
+
+    #[test]
+    fn large_ids_one_apart_are_different_values() {
+        assert!(!same(&Value::Integer(5_000_000_001), &Value::Integer(5_000_000_002)));
+        assert!(same(&Value::Integer(3), &Value::Real(3.0)) && same(&Value::Real(5.0e9), &Value::Real(5.0e9 + 1.0e-3)));
     }
 
     #[test]

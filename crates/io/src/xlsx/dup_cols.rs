@@ -54,7 +54,7 @@ fn same_cell(a: Option<&Data>, ka: f64, b: Option<&Data>, kb: f64) -> bool {
         (Some(a), Some(b)) => match (number(a), number(b)) {
             (Some(x), Some(y)) => {
                 let (x, y) = (x * ka, y * kb);
-                (x - y).abs() <= 1e-9 * x.abs().max(y.abs()).max(1.0)
+                (x - y).abs() <= (1e-9 * x.abs().max(y.abs()).max(1.0)).min(0.5)
             }
             _ => units::same_text(&a.to_string(), &b.to_string()),
         },
