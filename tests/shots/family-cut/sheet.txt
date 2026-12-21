@@ -1,0 +1,11 @@
+# the drawing set of a lone family: its plan sheet with the cut filled and hatched by material
+size 1400x1000
+look-demo Floor Lamp fine
+key escape
+quiet
+drawing-set construction
+wait 3
+open-sheet 2
+wait 2
+frames 10
+shot family_cut_sheet.png
