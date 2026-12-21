@@ -17,6 +17,8 @@ struct Rig {
     ed: Editor,
     /// Held modifier keys, as the window reports them every frame.
     mods: Modifiers,
+    /// Secondary clicks the pointer reported (what the quick menu opens on).
+    right_clicks: u32,
 }
 
 const A: Pos2 = Pos2::new(600.0, 400.0);
@@ -30,7 +32,7 @@ impl Rig {
         view.camera.distance = 25.0;
         let ctx = egui::Context::default();
         ddc_ui::theme::install_fonts(&ctx);
-        let mut r = Rig { ctx, view, scene: Scene::default(), ed: Editor::new_in_memory().unwrap(), mods: Modifiers::NONE };
+        let mut r = Rig { ctx, view, scene: Scene::default(), ed: Editor::new_in_memory().unwrap(), mods: Modifiers::NONE, right_clicks: 0 };
         r.frame(vec![]);
         r.frame(vec![]);
         r
@@ -44,9 +46,12 @@ impl Rig {
             ..Default::default()
         };
         let (view, scene, ed) = (&mut self.view, &self.scene, &mut self.ed);
+        let mut clicks = 0;
         let _ = self.ctx.run(input, |c| {
             egui::CentralPanel::default().show(c, |ui| show(ui, view, scene, ed));
+            clicks += u32::from(c.input(|i| i.pointer.button_clicked(PointerButton::Secondary)));
         });
+        self.right_clicks += clicks;
     }
 
     fn cam(&self) -> (f32, f32, Vec3) {
@@ -248,6 +253,16 @@ fn the_game_scheme_has_a_weak_perspective_and_gives_the_lens_back() {
 }
 
 impl Rig {
+    /// The scene of the model, as the app composes it, then a few frames.
+    fn with_scene(&mut self) {
+        let (scene, t) = super::scene3d::compose(&mut self.ed);
+        self.scene = scene;
+        self.view.e3.set_ext(t);
+        for _ in 0..4 {
+            self.frame(vec![]);
+        }
+    }
+
     fn screen(&self, x: f64, y: f64, z: f64) -> Pos2 {
         let rect = self.view.e3.rect.expect("a frame was drawn");
         let wp = super::plane::WorkPlane::level(self.ed.level, 0.0);
@@ -285,7 +300,7 @@ fn the_left_drag_on_a_selected_element_moves_it_and_elsewhere_frames() {
     let mut r = Rig::new(Scheme::Pro);
     r.ed.set_mode(crate::wall_tool::Mode::Select);
     r.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0))]);
-    r.frame(vec![]);
+    r.with_scene();
     let id = r.ed.walls[0].id;
     let before = wall_a(&r, id);
     let (on_wall, off) = (r.screen(3.0, 0.0, 1.0), r.screen(3.0, 0.0, 1.0) + egui::vec2(90.0, 40.0));
@@ -302,4 +317,154 @@ fn the_left_drag_on_a_selected_element_moves_it_and_elsewhere_frames() {
     assert_eq!(r.ed.pushes - pushes, 1, "one drag, one undo step");
     r.ed.undo();
     assert_eq!(wall_a(&r, id), before);
+}
+
+/// Game scheme: a right click that does not move is still a click (the quick menu opens on it),
+/// and a right drag that orbits is not one.
+#[test]
+fn in_the_game_scheme_a_still_right_click_stays_a_click() {
+    let mut r = Rig::new(Scheme::Game);
+    r.frame(vec![Event::PointerMoved(A)]);
+    r.frame(vec![Rig::btn(A, PointerButton::Secondary, true, Modifiers::NONE)]);
+    r.frame(vec![Rig::btn(A, PointerButton::Secondary, false, Modifiers::NONE)]);
+    r.frame(vec![]);
+    assert_eq!(r.right_clicks, 1, "the right click was swallowed");
+    let before = r.cam();
+    r.drag(PointerButton::Secondary, Modifiers::NONE, |_| {});
+    assert_eq!(r.right_clicks, 1, "an orbit counted as a click");
+    assert!(changed(r.cam().0, before.0) || changed(r.cam().1, before.1));
+}
+
+/// The left drag never turns or moves the camera in the default and the game scheme.
+#[test]
+fn a_left_drag_never_moves_the_camera_in_pro_and_game() {
+    for s in [Scheme::Pro, Scheme::Game] {
+        let mut r = Rig::new(s);
+        let before = r.cam();
+        let dist = r.view.camera.distance;
+        r.drag(PointerButton::Primary, Modifiers::NONE, |_| {});
+        assert_eq!(r.cam(), before, "{s:?}");
+        assert_eq!(r.view.camera.distance, dist, "{s:?}");
+        let mut r = Rig::new(s);
+        r.mods = Modifiers::SHIFT;
+        let before = r.cam();
+        r.drag(PointerButton::Primary, Modifiers::SHIFT, |_| {});
+        assert_eq!(r.cam(), before, "{s:?} with Shift");
+    }
+}
+
+fn slab_x(r: &Rig, id: i64) -> f64 {
+    r.ed.model
+        .sql()
+        .query_row("SELECT MIN(x) FROM slab_vertex WHERE slab=?1", [id], |q| q.get(0))
+        .unwrap()
+}
+
+fn comp_xy(r: &Rig, id: i64) -> (f64, f64) {
+    r.ed.model.sql().query_row("SELECT x, y FROM comp WHERE id=?1", [id], |q| Ok((q.get(0)?, q.get(1)?))).unwrap()
+}
+
+/// Selects what is at `at` with a click, then drags from there; the drag is one undo step.
+fn drag_selected(r: &mut Rig, at: Pos2, by: egui::Vec2) -> u64 {
+    r.click_at(at);
+    assert!(!r.ed.selection.is_empty(), "the click did not select anything");
+    let pushes = r.ed.pushes;
+    r.drag_between(at, at + by);
+    (r.ed.pushes - pushes) as u64
+}
+
+/// A door dragged by its body slides along its own wall: it stays in that wall and inside its ends.
+#[test]
+fn a_selected_door_dragged_by_the_left_button_stays_in_its_wall() {
+    let mut r = Rig::new(Scheme::Pro);
+    r.ed.set_mode(crate::wall_tool::Mode::Select);
+    r.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0))]);
+    let wall = r.ed.walls[0].id;
+    let spec = ddc_model::OpeningSpec { along: 2.0, width: 1.0, sill: 0.0, height: 2.1, kind: "door".into() };
+    let door = r.ed.model.add_opening(wall, &spec).unwrap();
+    r.ed.reload().unwrap();
+    r.with_scene();
+    let at = r.screen(2.5, 0.0, 1.0);
+    let n = drag_selected(&mut r, at, egui::vec2(120.0, -20.0));
+    assert_eq!(n, 1, "one drag, one undo step");
+    let o = r.ed.openings.iter().find(|o| o.id == door).expect("the door is still there");
+    assert_eq!(o.wall, wall, "the door left its wall");
+    assert!(o.along >= -1e-6 && o.along + o.width <= 6.0 + 1e-6, "the door left the wall ends: {}", o.along);
+    r.ed.undo();
+    let o = r.ed.openings.iter().find(|o| o.id == door).unwrap();
+    assert!((o.along - 2.0).abs() < 1e-6);
+}
+
+#[test]
+fn a_selected_slab_dragged_by_the_left_button_moves_in_one_step() {
+    let mut r = Rig::new(Scheme::Pro);
+    let layer = [ddc_model::LayerSpec { material: "c".into(), thickness: 0.2 }];
+    let st = r.ed.model.add_slab_type("S nav", &layer).unwrap();
+    let spec = ddc_model::SlabSpec {
+        level: r.ed.level,
+        slab_type: st,
+        offset: 0.0,
+        outer: vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)],
+        holes: vec![],
+    };
+    let id = r.ed.model.add_slab(&spec).unwrap();
+    r.ed.reload().unwrap();
+    r.with_scene();
+    let at = r.screen(3.0, 2.0, 0.0);
+    let n = drag_selected(&mut r, at, egui::vec2(90.0, 0.0));
+    assert_eq!(n, 1);
+    assert!((slab_x(&r, id) - 0.0).abs() > 0.05, "the slab did not move");
+    r.ed.undo();
+    assert!(slab_x(&r, id).abs() < 1e-9);
+}
+
+#[test]
+fn a_selected_component_dragged_by_the_left_button_moves_in_one_step() {
+    let mut r = Rig::new(Scheme::Pro);
+    let ctype: i64 = r.ed.model.sql().query_row("SELECT id FROM comp_type ORDER BY id LIMIT 1", [], |q| q.get(0)).unwrap();
+    let id = r.ed.model.add_component(&ddc_model::CompSpec::at(r.ed.level, ctype, 3.0, 2.0)).unwrap();
+    r.ed.reload().unwrap();
+    r.with_scene();
+    let at = r.screen(3.0, 2.0, 0.3);
+    let n = drag_selected(&mut r, at, egui::vec2(90.0, 0.0));
+    assert_eq!(n, 1);
+    let (x, y) = comp_xy(&r, id);
+    assert!((x - 3.0).abs() + (y - 2.0).abs() > 0.05, "the component did not move");
+    r.ed.undo();
+    assert_eq!(comp_xy(&r, id), (3.0, 2.0));
+}
+
+/// Several selected elements move together, in one undo step, by the same shift.
+#[test]
+fn a_multiple_selection_dragged_by_one_of_its_elements_moves_together() {
+    let mut r = Rig::new(Scheme::Pro);
+    r.ed.set_mode(crate::wall_tool::Mode::Select);
+    r.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0)), (ddc_geom::v2(0.0, 4.0), ddc_geom::v2(6.0, 4.0))]);
+    let ids: Vec<i64> = r.ed.walls.iter().map(|w| w.id).collect();
+    r.with_scene();
+    r.ed.selection = ids.iter().map(|i| crate::editor::Sel::Wall(*i)).collect();
+    r.frame(vec![]);
+    let before: Vec<(f64, f64)> = ids.iter().map(|i| wall_a(&r, *i)).collect();
+    let at = r.screen(3.0, 0.0, 1.0);
+    let pushes = r.ed.pushes;
+    r.drag_between(at, at + egui::vec2(80.0, 0.0));
+    assert_eq!(r.ed.pushes - pushes, 1, "one undo step for the whole selection");
+    let after: Vec<(f64, f64)> = ids.iter().map(|i| wall_a(&r, *i)).collect();
+    let d0 = (after[0].0 - before[0].0, after[0].1 - before[0].1);
+    let d1 = (after[1].0 - before[1].0, after[1].1 - before[1].1);
+    assert!(d0.0.abs() + d0.1.abs() > 0.05, "nothing moved");
+    assert!((d0.0 - d1.0).abs() < 1e-6 && (d0.1 - d1.1).abs() < 1e-6, "{d0:?} {d1:?}");
+}
+
+/// With a 3D drawing tool armed the left drag belongs to the tool: the camera stays.
+#[test]
+fn a_left_drag_with_a_3d_tool_armed_never_orbits() {
+    for s in [Scheme::Pro, Scheme::Game] {
+        let mut r = Rig::new(s);
+        r.view.e3.set_tool(Tool::Create(super::create::Kind::Wall));
+        r.frame(vec![]);
+        let before = r.cam();
+        r.drag(PointerButton::Primary, Modifiers::NONE, |_| {});
+        assert_eq!(r.cam(), before, "{s:?}");
+    }
 }
