@@ -22,6 +22,9 @@ on:
         description: scale budget run is recorded as the new baseline (main only)
         type: boolean
         default: false
+      ifc_profile:
+        description: only the IFC export profile of ddc-io at this many elements (e.g. 100000), phase by phase
+        default: ''
       open_time:
         description: only the big-file open and save time test of ddc-io, stage by stage
         type: boolean
@@ -58,7 +61,7 @@ env:
 jobs:
   perf:
     name: perf budgets (release)
-    if: ${{ !inputs.scale }}
+    if: ${{ (!inputs.scale) && (inputs.ifc_profile == '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
@@ -177,6 +180,11 @@ jobs:
     defaults:
       run:
         shell: bash
+  ifc-profile:
+    name: ifc export profile (release)
+    if: ${{ inputs.ifc_profile != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: toolchain
@@ -215,3 +223,13 @@ jobs:
             bench/perf_budget_ledger.jsonl
             perf_dashboard.html
           if-no-files-found: ignore
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: perf-ifc-release
+          cache-workspace-crates: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: export profile
+        timeout-minutes: 90
+        env:
+          DDC_IFC_N: ${{ inputs.ifc_profile }}
+        run: cargo test -q --release --locked -p ddc-io --lib ifc_export_ -- --ignored --nocapture 2>&1 | grep -E "IFC-PROFILE|IFC-DIGEST|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0
