@@ -244,13 +244,10 @@ fn through_hole_takes_the_closed_form_path() {
     let tg = time(&|| block.boolean_general(&bore, ddc_geom::csg::BoolOp::Subtract, T));
     let tf = time(&|| block.subtract(&bore, T));
     let line = format!("TIMING through_hole 256-gon: general {:.3} ms, closed form {:.3} ms", tg * 1e3, tf * 1e3);
-    eprintln!("{line}");
-    // a passing test's output is hidden: the job summary keeps the numbers
-    if let Ok(p) = std::env::var("GITHUB_STEP_SUMMARY") {
+    // the stderr handle is not captured by the test harness, so a passing run logs it too
+    {
         use std::io::Write;
-        if let Ok(mut f) = std::fs::OpenOptions::new().append(true).open(p) {
-            let _ = writeln!(f, "{line}");
-        }
+        let _ = writeln!(std::io::stderr(), "{line}");
     }
     assert!(tf * 2.0 < tg, "closed form {tf} s vs general {tg} s");
 }
