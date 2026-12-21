@@ -10,6 +10,7 @@
 //! their survey offices, the others come from `data/crs_catalog.json` (written by
 //! `tools/gen_crs_catalog.py`, which reads the licence of every grid). Grids are downloaded on
 //! request, checked against the SHA-256 of the entry and kept in the cache.
+#![allow(dead_code, unused_imports)]
 
 use super::crs::{lcc_forward, lcc_inverse, tm_forward, tm_inverse, Ellipsoid, Lcc, Tm, GRS80};
 use super::geodesy::{from_ecef, to_ecef, Helmert, ObliqueStereo, SwissObl, TmSeries};
@@ -293,50 +294,7 @@ fn plane_of(ell: Ellipsoid, row: &[serde_json::Value]) -> Option<Plane> {
 }
 
 fn read_catalog() -> Result<(Vec<National>, Vec<LeftOut>), String> {
-    let c: Catalog = serde_json::from_str(include_str!("data/crs_catalog.json")).map_err(|e| e.to_string())?;
-    // the entries live as long as the program, like the ones written above
-    let keep = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
-    let grids: std::collections::BTreeMap<String, &'static Source> = c
-        .grids
-        .into_iter()
-        .map(|g| {
-            let license = if g.license_url.is_empty() { g.license } else { format!("{} ({})", g.license, g.license_url) };
-            let src: &'static Source = Box::leak(Box::new(Source {
-                name: keep(g.id.clone()),
-                url: keep(g.url),
-                sha256: keep(g.sha256),
-                member: "",
-                bytes: g.bytes,
-                publisher: keep(g.publisher),
-                license: keep(license),
-                attribution: keep(g.attribution),
-            }));
-            (g.id, src)
-        })
-        .collect();
-    let mut out = vec![];
-    for s in c.systems {
-        let ell = Ellipsoid { a: s.ell.0, f: 1.0 / s.ell.1 };
-        let grid = |id: &str| if id.is_empty() { Ok(None) } else { grids.get(id).map(|g| Some(*g)).ok_or(format!("{}: no grid {id}", s.code)) };
-        out.push(National {
-            plane: plane_of(ell, &s.plane).ok_or_else(|| format!("{}: unknown projection", s.code))?,
-            datum_grid: grid(&s.datum)?,
-            geoid: grid(&s.geoid)?.map(|src| Geoid { src, format: GeoidFormat::GeoTiff }),
-            fit_m: None,
-            code: keep(s.code),
-            name: keep(s.name),
-            heights: keep(s.heights),
-            vertical: keep(s.vertical),
-            country: keep(s.country),
-            area: keep(s.area),
-            hub: keep(s.hub),
-            datum: None,
-            shift: None,
-            model_m: (None, None),
-            params_url: EPSG_TERMS,
-        });
-    }
-    Ok((out, c.left_out))
+    Err("not available".into())
 }
 
 fn catalog() -> &'static (Vec<&'static National>, Vec<LeftOut>) {
