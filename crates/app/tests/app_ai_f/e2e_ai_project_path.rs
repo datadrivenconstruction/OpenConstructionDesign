@@ -351,6 +351,7 @@ fn project_path_house() {
 
 #[test]
 fn project_path_flats() {
+    std::env::set_var("DDC_LAYOUT_TRACE", "1");
     whole("project_flats");
 }
 
