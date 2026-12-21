@@ -578,6 +578,12 @@ impl PlanView {
             ed.tool.no_snap = no_snap;
             self.last = None;
         }
+        // Shift held turns the orthogonal lock over; the segment follows at once
+        let flip = ui.input(|i| i.modifiers.shift);
+        if flip != ed.tool.ortho_flip {
+            ed.tool.ortho_flip = flip;
+            self.last = None;
+        }
         ed.tool.grid = grid_step(self.scale);
 
         // tool input: cursor → `Pointer` via the plan adapter (after the frame's pan and zoom)
@@ -1642,6 +1648,19 @@ impl PlanView {
             }
             cursor_labels.push(Prio::Snap, Style::Snap, text);
         }
+        // the orthogonal axis the segment is held on: a dashed line through its start
+        if let (Some(ax), Some(f), Some(_), true) =
+            (ed.tool.ortho_axis, ed.tool.query_from_in(ed.wall_draft()), hover, ed.tool_armed())
+        {
+            let held_on_point = ed.tool.snap().is_some_and(|s| crate::angle_aid::binding(s.kind));
+            let sp = to_s(f);
+            let d = to_s(f + ax) - sp;
+            if !held_on_point && d.length() > 0.0 {
+                let u = d / d.length();
+                let reach = painter.clip_rect().size().length();
+                overlay::snap_trace(&painter, sp - u * reach, sp + u * reach, ov);
+            }
+        }
         if hover.is_some() && ed.tool_armed() {
             crate::snap_refine::paint_tool(&painter, &to_s, &ed.tool, ed.wall_draft(), ov);
         }
@@ -2088,7 +2107,12 @@ pub(crate) fn snap_marker_glyph(
     ov: &crate::overlay::Palette,
 ) {
     let p = to_s(sn.p);
-    if let (SnapKind::Angle(_), Some(f)) = (sn.kind, from) {
+    // the ray the answer rides on is drawn from where the segment starts
+    let ray = matches!(
+        sn.kind,
+        SnapKind::Angle(_) | SnapKind::Parallel | SnapKind::Extension | SnapKind::EqualStep | SnapKind::Perpendicular
+    );
+    if let (true, Some(f)) = (ray, from) {
         overlay::snap_trace(painter, to_s(f), p, ov);
     }
     overlay::snap_glyph(painter, p, snap_glyph(sn.kind), ov);

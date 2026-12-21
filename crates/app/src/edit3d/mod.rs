@@ -1456,6 +1456,8 @@ impl Edit3d {
                 crate::tools::options_3d(ui, under_bar(ui.ctx(), rect), ed, view.dark);
             }
             Tool::Create(_) if self.plan_tool.is_some() => {
+                // Shift held frees the orthogonal lock and the angle pull, as in the plan
+                ed.tool.ortho_flip = ui.input(|i| i.modifiers.shift);
                 if let Some(p) = self.pointer {
                     let p = wall_pick_pointer(ed, p);
                     plan_route::pointer(ed, p, &mut self.plan_last, click);

@@ -144,6 +144,11 @@ pub struct WallTool {
     pub grid_on: bool,
     pub snap_on: bool,
     pub ortho: bool,
+    /// Shift held: the orthogonal lock and the angle pull are off for as long as it is held.
+    pub ortho_flip: bool,
+    /// Axis the segment being drawn is held on (project axes and the frames of the walls it
+    /// belongs to); recomputed with every candidate update.
+    pub ortho_axis: Option<V2>,
     /// Arc mode in the Wall tool: start, point on the arc, end.
     pub arc: bool,
     /// Wall tool: one click ends a segment and the next starts a new chain (false) or a segment
@@ -222,6 +227,8 @@ impl WallTool {
             grid_on: true,
             snap_on: true,
             ortho: false,
+            ortho_flip: false,
+            ortho_axis: None,
             arc: false,
             chain: true,
             spline: false,
@@ -288,6 +295,7 @@ impl WallTool {
         self.pin_armed = None;
         // a session's chain from before would keep drawing its preview
         self.last = Chain::default();
+        self.ortho_axis = None;
     }
 
     pub fn is_drawing_in(&self, dr: &WallDraft) -> bool {
@@ -309,8 +317,13 @@ impl WallTool {
                 let d = dir_deg(a);
                 f + d * crate::snap::dot(p - f, d).max(0.0)
             }
-            // a rectangle needs both axes: ortho would flatten it
-            (None, Some(f)) if self.ortho && self.kind() != Mode::Rect => ortho_point(f, p),
+            // the held axis (a rectangle needs both: `update` leaves it none there); object points and
+            // guides keep their place, everything else goes onto the axis (`angle_aid`)
+            (None, Some(f)) => match (self.ortho_axis, self.snaps.get(self.snap_idx)) {
+                (Some(_), Some(s)) if crate::angle_aid::binding(s.kind) => p,
+                (Some(ax), _) => crate::angle_aid::project(f, ax, p),
+                _ => p,
+            },
             _ => p,
         }
     }
@@ -365,8 +378,33 @@ impl WallTool {
         }
     }
 
+    /// The strict orthogonal lock is in force: the status-bar switch, off while Shift is held.
+    pub fn ortho_on(&self) -> bool {
+        self.ortho && !self.ortho_flip
+    }
+
+    /// The axis the segment from the chain's last point is held on, for the cursor `p`.
+    fn aim_axis(&mut self, p: V2, walls: &[SnapWall]) {
+        let held = self.ortho_axis.take();
+        let straight = self.last.refine && !self.arc && !self.spline && self.kind() == Mode::Polyline;
+        let Some(f) = self.last.from_xy().filter(|_| straight && self.ortho_on() && !self.no_snap && !self.last.locked)
+        else {
+            return;
+        };
+        let bases = crate::angle_aid::frames(f, &self.last.pts, walls);
+        self.ortho_axis = crate::angle_aid::nearest_axis(p - f, &bases, None, held);
+    }
+
     fn update(&mut self, p: V2) {
         self.cursor = p;
+        if self.mode == Mode::Select && self.last.own {
+            // selecting is not drawing: no candidate, no mark, and a click picks under the cursor
+            self.snaps = vec![Snap { p, kind: SnapKind::Free }];
+            self.snap_idx = 0;
+            self.snap_state.held = None;
+            self.ortho_axis = None;
+            return;
+        }
         let grid = if self.grid_on { self.grid } else { 0.0 };
         if !self.snap_on {
             // object snaps off: the grid (its own toggle) and the free point stay
@@ -379,6 +417,7 @@ impl WallTool {
             };
             self.snaps = candidates(&ctx, p);
             self.snap_idx = 0;
+            self.aim_axis(p, &[]);
             return;
         }
         let all: std::borrow::Cow<[SnapWall]> = if self.link_walls.is_empty() {
@@ -394,6 +433,18 @@ impl WallTool {
             radius: self.radius,
         };
         self.snaps = candidates(&ctx, p);
+        // the fixed 45-degree answer gives way to the configured step, measured from the frames
+        // of the chain and of the walls it belongs to (and to the orthogonal lock)
+        if let (Some(f), true) = (self.last.from_xy(), self.last.refine) {
+            self.snaps.retain(|s| !matches!(s.kind, SnapKind::Angle(_)));
+            if !self.ortho && !self.ortho_flip && !self.no_snap {
+                let bases = crate::angle_aid::frames(f, &self.last.pts, &all);
+                let step = crate::angle_aid::effective_step();
+                if let Some(s) = crate::angle_aid::step_candidate(f, p, &bases, step, self.radius, grid) {
+                    crate::snap::merge(&mut self.snaps, vec![s], p);
+                }
+            }
+        }
         self.align.refresh(&all);
         let extra = self.align.candidates(&self.last.pts, p, self.radius);
         if !extra.is_empty() {
@@ -445,6 +496,11 @@ impl WallTool {
             crate::snap::merge(&mut self.snaps, vec![s], p);
         }
         crate::snap_refine::refine_tool(self, p);
+        // on the held axis a nearest-on-line answer would be projected off its line: it stays out
+        self.aim_axis(p, &all);
+        if self.ortho_axis.is_some() {
+            self.snaps.retain(|s| !crate::angle_aid::on_line(s.kind));
+        }
         self.snaps = self.profile.gate(std::mem::take(&mut self.snaps));
         self.hold_best(p);
     }
@@ -557,6 +613,8 @@ impl WallTool {
     fn click_in(&mut self, dr: &mut WallDraft) -> Outcome {
         let p = self.snapped_in(dr);
         self.snap_state.clicked();
+        // the next segment chooses its own axis
+        self.ortho_axis = None;
         match self.mode {
             Mode::Select => Outcome::Pick(p),
             Mode::Rect => match dr.rect_start {
