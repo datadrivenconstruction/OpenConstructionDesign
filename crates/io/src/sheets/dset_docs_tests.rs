@@ -1724,7 +1724,7 @@ fn every_name_of_a_detail_points_into_its_layer() {
                 let own = |_: &str, m: &str| name.starts_with(&format!("{} ", super::dset_content::material_name(m)));
                 assert!(at(&whole, tag.anchor, &own), "{} {}: {name} points at {:?}", s.key(), v.title, tag.anchor);
                 if !name.contains(" x ") {
-                    assert!(!at(&d.prims, tag.anchor, &|t, _| t.contains("footing")), "{} {}: {name} points into the footing", s.key(), v.title);
+                    assert!(!at(&whole, tag.anchor, &|t, _| t.contains("footing")), "{} {}: {name} points into the footing", s.key(), v.title);
                 }
                 seen += 1;
             }

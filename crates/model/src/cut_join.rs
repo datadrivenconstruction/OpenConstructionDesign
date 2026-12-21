@@ -175,7 +175,16 @@ impl Region {
 
     fn one_body(&self, o: &Region) -> bool {
         let named = |s: &str| s.trim().to_lowercase();
-        self.fabric && o.fabric && named(&self.material) == named(&o.material) && (self.same(o) || runs_on(&self.material))
+        self.fabric && o.fabric && named(&self.material) == named(&o.material) && (self.same(o) || self.core == o.core && runs_on(&self.material))
+    }
+
+    fn footing(&self) -> bool {
+        matches!(self.table, "footing" | "iso_footing" | "strip_footing" | "raft")
+    }
+
+    /// A layer that lies on a floor and does not carry it.
+    fn topping(&self) -> bool {
+        self.table == "slab" && !self.core && self.wide < 0.0
     }
 
     /// `self` keeps the place where it overlaps `o`.
@@ -277,6 +286,37 @@ fn read(prims: &[ViewPrim]) -> Vec<Region> {
     out
 }
 
+/// The layers on a floor end at the face of a wall that stands on the same footing: the wall
+/// bears on the footing, not on them.
+fn beds(whole: Vec<Region>) -> Vec<Region> {
+    let mut out: Vec<Region> = vec![];
+    let mut under: Vec<(usize, Vec<Rings>)> = vec![];
+    for (i, r) in whole.iter().enumerate().filter(|(_, r)| r.topping()) {
+        let mut strips = vec![];
+        for f in whole.iter().filter(|f| f.footing() && overlap(r, f)) {
+            for w in whole.iter().filter(|w| w.table == "wall" && (w.lo.y - f.hi.y).abs() < 0.05 && w.near(f.lo, f.hi, 0.05)) {
+                let (a, b) = (v2(w.lo.x, f.lo.y), v2(w.hi.x, f.hi.y));
+                let rings = (vec![a, v2(b.x, a.y), b, v2(a.x, b.y)], vec![]);
+                strips.push(Region { rings, lo: a, hi: b, material: String::new(), ..*f });
+            }
+        }
+        if let Some(v) = (!strips.is_empty()).then(|| cut_by(r, &strips.iter().collect::<Vec<_>>())).flatten() {
+            under.push((i, v));
+        }
+    }
+    let mut under = under.into_iter().peekable();
+    for (i, r) in whole.into_iter().enumerate() {
+        match under.next_if(|u| u.0 == i) {
+            Some((_, v)) => out.extend(v.into_iter().map(|rings| {
+                let (lo, hi) = bounds(&rings.0);
+                Region { rings, lo, hi, material: r.material.clone(), ..r }
+            })),
+            None => out.push(r),
+        }
+    }
+    out
+}
+
 /// Pairs of parts whose boxes meet, both ways.
 fn neighbours(rs: &[Region]) -> Vec<Vec<usize>> {
     let mut order: Vec<usize> = (0..rs.len()).collect();
@@ -323,7 +363,7 @@ fn tri(t: &[V2; 3]) -> f64 {
 
 /// Joins the cuts of a view; the primitives of a view without a cut come back as they are.
 pub fn join(prims: &[ViewPrim]) -> Joined {
-    let whole = read(prims);
+    let whole = beds(read(prims));
     if whole.is_empty() {
         return Joined { prims: prims.to_vec(), lines: vec![vec![]; prims.len()], core: vec![false; prims.len()] };
     }
@@ -347,6 +387,10 @@ pub fn join(prims: &[ViewPrim]) -> Joined {
     }
     let key = |r: &Region| (r.table, r.element);
     let wins = |a: &Region, b: &Region| {
+        // a footing that reaches up into the floor is cast up to its layers
+        if a.topping() && b.footing() || a.footing() && b.topping() {
+            return a.topping();
+        }
         if ends.contains(&(key(b), key(a))) {
             return true;
         }
@@ -501,7 +545,7 @@ fn outlines(parts: &[Region]) -> Vec<Vec<CutLine>> {
                                 (true, false) => None,
                                 _ if r.one_body(o) || j < i => None,
                                 _ if r.same(o) => Some(both(CutEdge::Layer, r.core || o.core)),
-                                _ => Some(both(CutEdge::Joint, r.core && o.core)),
+                                _ => Some(both(CutEdge::Joint, r.core || o.core)),
                             }
                         }
                     };

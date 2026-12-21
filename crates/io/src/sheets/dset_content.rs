@@ -13,7 +13,7 @@ use ddc_model::{
 };
 
 use super::dset_draft::{self, Draft};
-use super::dset_notes::{Name, Room};
+use super::dset_notes::{Name, Room, Set};
 use super::SheetError;
 
 type P = (f64, f64);
@@ -289,8 +289,8 @@ const LEVEL_LINE: f64 = 18.0;
 /// Scales a detail is drawn at, the larger first.
 pub(super) const DETAIL_SCALES: [f64; 2] = [5.0, 10.0];
 
-/// Room kept at a crop edge for the wall's dimension chains, paper mm.
-const DIM_ROOM: f64 = 29.0;
+/// Room between a crop edge and the break line for the wall's dimension chains, paper mm.
+const DIM_ROOM: f64 = 24.0;
 /// How far inside the crop a break line stands and how far its notch reaches, paper mm.
 const BREAK_IN: f64 = 3.0;
 const BREAK_NOTCH: f64 = 2.5;
@@ -362,15 +362,22 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
     let col = c[2] - edge - widest;
     // the lines as they are drawn: parts joined, none inside another
     let whole = ddc_model::cut_join::join(prims).prims;
+    let chain = detail_chain(&walls.values().map(|w| w.0).collect::<Vec<_>>(), c, DIM_ROOM * k);
+    // the cut ends at a break line under the chain, so no figure stands on a hatch
+    let c = match chain.first() {
+        Some(ViewPrim::Dim { side: Side::North, .. }) => [c[0], c[1], c[2], c[3] - (DIM_ROOM - BREAK_IN) * k],
+        Some(_) => [c[0], c[1] + (DIM_ROOM - BREAK_IN) * k, c[2], c[3]],
+        None => c,
+    };
     let mut room = Room::of_detail(&whole, c, k);
     // what is seen of the cut at a point is of this material
-    let own = |p: P, of: &str| {
+    let own = |p: P, part: &str, of: &str| {
         !whole.is_empty() || whole.iter().any(|q| match q {
-            ViewPrim::SectionCut { material, rings, holes, .. } => material == of && in_ring(p, rings) && !holes.iter().any(|h| in_ring(p, h)),
+            ViewPrim::SectionCut { table, material, rings, holes, .. } => *table == part && material == of && in_ring(p, rings) && !holes.iter().any(|h| in_ring(p, h)),
             _ => false,
         })
     };
-    for p in detail_chain(&walls.values().map(|w| w.0).collect::<Vec<_>>(), c, DIM_ROOM * k) {
+    for p in chain {
         if let ViewPrim::Dim { side, chain, a, b, .. } = &p {
             // the lines of both chains with their figures, as the sheet sets them out
             let out = if *side == Side::North { 1.0 } else { -1.0 };
@@ -381,16 +388,21 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
     }
     // level marks stand outside the wall, clear of the name column, where the wall goes on above
     let face = walls.values().map(|w| w.0[0]).fold(f64::INFINITY, f64::min);
-    if face.is_finite() && face - (LEVEL_LINE + 3.0) * k > c[0] {
+    if face.is_finite() {
         for (name, z) in levels {
+            // a footing in the way moves the mark out beside it
+            let beside = pads.iter().filter(|(_, f)| f[1] < z + 5.0 * k && f[3] > z - 5.0 * k).map(|(_, f)| f[0]).fold(face, f64::min);
+            if beside - (LEVEL_LINE + 2.5) * k < c[0] {
+                continue;
+            }
             let above = walls.values().any(|w| w.0[1] <= *z && w.0[3] > z + 0.3);
-            if above && *z > c[1] + 15.0 * k && *z < c[3] - DIM_ROOM * k {
-                let a = (face - 2.0 * k, *z);
-                room.take([a.0 - LEVEL_LINE * k, z - 4.5 * k, a.0, z + 5.0 * k]);
+            if above && *z > c[1] + 15.0 * k && *z < c[3] - 8.0 * k {
+                let a = (beside - 2.0 * k, *z);
+                room.take([a.0 - LEVEL_LINE * k, z - 6.0 * k, a.0, z + 5.0 * k]);
                 // the name goes where a footing or a line runs under it: the height is enough
                 let th = super::tag_h(scale);
                 let from = a.0 - LEVEL_LINE * k + (th * 0.8 + 1.0) * k;
-                let under = [from, z - (th + 1.0) * k, from + super::text_w(name, th) * k, z - 0.3 * k];
+                let under = [from, z - (1.6 * th + 1.2) * k, from + super::text_w(name, th) * k, z - 0.3 * k];
                 let name = if room.on_line(under) { String::new() } else { name.clone() };
                 out.push(ViewPrim::Level { name, elevation: *z, a, b: (a.0 - LEVEL_LINE * k, *z) });
             }
@@ -408,7 +420,7 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
         let x = (b[0] + b[2]) / 2.0;
         let y = (at[3] - step * (i as f64 + 0.5)).clamp(b[1].max(c[1]).min(b[3]), b[3]);
         // where a sloped roof takes the layer's head, a little lower
-        (0..60).map(|n| (x, y - n as f64 * step / 4.0)).find(|p| own(*p, &stuff[i])).or(Some((x, y)))
+        (0..60).map(|n| (x, y - n as f64 * step / 4.0)).find(|p| own(*p, "wall", &stuff[i])).or(Some((x, y)))
     });
     for (s, (head, at)) in texts.into_iter().zip(room.place(&names, ways).unwrap_or_default()) {
         out.push(note(at, head, s));
@@ -423,7 +435,7 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
         .map(|(b, m)| {
             let y = (b[1] + b[3]) / 2.0;
             let mut x = b[0].max(c[0]);
-            while x < c[2] && (!own((x, y), m) || pads.iter().take(0).any(|(_, f)| f[0] <= x && f[2] >= x && f[1] <= y && f[3] >= y)) {
+            while x < c[2] && !own((x, y), "slab", m) {
                 x += k;
             }
             if x < c[2] { x } else { b[0] }
@@ -451,7 +463,26 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
             mid_at(&roof[i].ring, x).filter(|_| x > c[0] && x < c[2]).map(|h| (x, h))
         }));
     }
-    for (s, (head, at)) in texts.into_iter().zip(room.place(&names, ways).unwrap_or_default()) {
+    // straight across to each layer of a sloped roof where that can be: such leaders never meet
+    let level: Vec<Vec<Set>> = room
+        .lefts(wide)
+        .into_iter()
+        .flat_map(|x| {
+            room.columns(&names, &[x], |i, at, _| {
+                let y = at[3] - step * (i as f64 + 0.5);
+                let ring = &roof[i].ring;
+                let n = ((c[2] - c[0]) / k) as usize;
+                let hit = |s: f64| mid_at(ring, s).is_some_and(|h| (h - y).abs() < 1.5 * k);
+                (0..n)
+                    .map(|j| c[0] + j as f64 * k)
+                    .filter(|s| hit(*s) && (*s < at[0] - 3.0 * k || *s > at[2] + 3.0 * k))
+                    .min_by(|a, b| (a - at[0]).abs().total_cmp(&(b - at[0]).abs()))
+                    .and_then(|s| mid_at(ring, s).map(|h| (s, h)))
+            })
+        })
+        .collect();
+    let set = room.place(&names, level).or_else(|| room.place(&names, ways));
+    for (s, (head, at)) in texts.into_iter().zip(set.unwrap_or_default()) {
         out.push(note(at, head, s));
     }
     for (s, b) in pads {
