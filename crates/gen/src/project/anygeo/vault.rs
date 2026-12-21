@@ -45,7 +45,7 @@ fn bbox(ring: &[P]) -> Option<(P, P, (f64, f64), (f64, f64))> {
 /// curve whose largest radius of curvature is `big`.
 fn chords(f: impl Fn(f64) -> P, t0: f64, t1: f64, big: f64) -> Vec<P> {
     let tol = rule("massing.arc_tolerance").min(big);
-    let step = 2.0 * (1.0 - tol / big).clamp(-1.0, 1.0).acos();
+    let step = 2.0 * (1.0 - tol / big).clamp(-1.0, 1.0).acos_p();
     let n = (((t1 - t0).abs() / step.max(1e-9)).ceil() as usize).clamp(MIN_CHORDS, MAX_CHORDS);
     (0..=n).map(|i| f(t0 + (t1 - t0) * i as f64 / n as f64)).collect()
 }
@@ -64,7 +64,7 @@ pub(crate) fn profile(span: f64) -> Vec<P> {
         1 => chords(|t| (half + half * t.cos_p(), half * t.sin_p()), PI, 0.0, half),
         2 => {
             let r = (rise * rise + half * half) / (2.0 * rise);
-            let a = (half / r).clamp(-1.0, 1.0).asin();
+            let a = (half / r).clamp(-1.0, 1.0).asin_p();
             let cz = rise - r;
             chords(|t| (half + r * t.cos_p(), cz + r * t.sin_p()), PI / 2.0 + a, PI / 2.0 - a, r)
         }

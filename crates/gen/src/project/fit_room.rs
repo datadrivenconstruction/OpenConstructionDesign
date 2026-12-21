@@ -4,6 +4,7 @@
 //! openings, columns and what already stands in it. The room is measured along its longest side
 //! by its largest rectangle, and the rules that furnish a generated storey furnish it.
 
+use crate::math::Pm;
 use super::anygeo::usable_rect;
 use super::fit_rules::{rules_for, R};
 use super::furnish::{furnish, RoomIn};
@@ -67,7 +68,7 @@ pub fn fit_room(room: &RoomSpace<'_>, dwell: &mut Dwellings) -> Result<RoomFitte
     let rules = rules_for(None).map_err(|e| e.join("; "))?;
     let n = room.ring.len();
     let edge = |i: usize| (room.ring[i], room.ring[(i + 1) % n]);
-    let len = |e: (P, P)| (e.1 .0 - e.0 .0).hypot(e.1 .1 - e.0 .1);
+    let len = |e: (P, P)| (e.1 .0 - e.0 .0).hypot_p(e.1 .1 - e.0 .1);
     let Some(long) = (0..n).map(edge).max_by(|a, b| len(*a).total_cmp(&len(*b))).filter(|e| len(*e) > ON) else {
         return Err("the room has no outline".into());
     };
@@ -110,7 +111,7 @@ pub fn fit_room(room: &RoomSpace<'_>, dwell: &mut Dwellings) -> Result<RoomFitte
     for o in room.openings {
         let (a, b) = (local(o.a), local(o.b));
         let mid = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
-        let width = (b.0 - a.0).hypot(b.1 - a.1);
+        let width = (b.0 - a.0).hypot_p(b.1 - a.1);
         let mut placed = false;
         for (k, &(horiz, at, way)) in sides.iter().enumerate() {
             let turn = |p: P| if horiz { p } else { (p.1, p.0) };
@@ -151,7 +152,7 @@ pub fn fit_room(room: &RoomSpace<'_>, dwell: &mut Dwellings) -> Result<RoomFitte
     };
     let typology = if room.dwelling.is_some() { Typology::ApartmentSection } else { Typology::Office };
     let (fx, fits) = furnish(&out, std::slice::from_ref(&spot), room.height, (typology, false), &rules, &mut dwell.0);
-    let angle = s.atan2(c);
+    let angle = s.atan2_p(c);
     let fit = fits.into_iter().next();
     Ok(RoomFitted {
         fixtures: fx.into_iter().map(|f| GFixture { at: plan(f.at), rotation: f.rotation + angle, wall: None, ..f }).collect(),
@@ -164,7 +165,7 @@ fn seg_dist(p: P, a: P, b: P) -> f64 {
     let d = (b.0 - a.0, b.1 - a.1);
     let l2 = d.0 * d.0 + d.1 * d.1;
     let t = if l2 < 1e-12 { 0.0 } else { (((p.0 - a.0) * d.0 + (p.1 - a.1) * d.1) / l2).clamp(0.0, 1.0) };
-    (p.0 - a.0 - d.0 * t).hypot(p.1 - a.1 - d.1 * t)
+    (p.0 - a.0 - d.0 * t).hypot_p(p.1 - a.1 - d.1 * t)
 }
 
 #[cfg(test)]
@@ -192,7 +193,7 @@ mod tests {
             (Storage, 4.0, 3.0, false),
         ] {
             for deg in [0.0f64, 30.0, 90.0, 200.0] {
-                let (s, c) = deg.to_radians().sin_cos();
+                let (s, c) = deg.to_radians().sin_cos_p();
                 let turn = |x: f64, y: f64| (10.0 + x * c - y * s, -4.0 + x * s + y * c);
                 let ring = [turn(0.0, 0.0), turn(w, 0.0), turn(w, d), turn(0.0, d)];
                 let doors = [RoomOpening { a: turn(0.3, -0.1), b: turn(1.2, -0.1), door: true }];

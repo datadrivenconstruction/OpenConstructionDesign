@@ -123,7 +123,7 @@ fn lines_form(ring: &[P]) -> Form {
     let u2 = turned(u, ang);
     match v {
         Some(v) => {
-            let between = dot(u, v).clamp(-1.0, 1.0).acos().to_degrees();
+            let between = dot(u, v).clamp(-1.0, 1.0).acos_p().to_degrees();
             if (between - 90.0).abs() > rule("grid.ortho_tolerance") {
                 Form::Skew { u: u2, v: turned(v, ang) }
             } else {

@@ -215,7 +215,7 @@ pub fn miter_clear(walls: &[GWall], k: usize) -> (f64, f64) {
                     continue;
                 }
                 let v = away(o, o_at_a);
-                let phi = (u.0 * v.0 + u.1 * v.1).clamp(-1.0, 1.0).acos().max(0.17);
+                let phi = (u.0 * v.0 + u.1 * v.1).clamp(-1.0, 1.0).acos_p().max(0.17);
                 c = c.max(half / (phi / 2.0).tan_p());
             }
         }

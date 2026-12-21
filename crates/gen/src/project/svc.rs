@@ -1180,7 +1180,7 @@ fn node_trims(runs: &[&GRun], net: &Net, ports: &[V3], out: &mut Vec<(V3, String
                 let d0 = depart(&net.edges[a[0].0].1, a[0].1);
                 let d1 = depart(&net.edges[a[1].0].1, a[1].1);
                 let (s0, s1) = (sec(0), sec(1));
-                let turn = std::f64::consts::PI - d0.dot(d1).clamp(-1.0, 1.0).acos();
+                let turn = std::f64::consts::PI - d0.dot(d1).clamp(-1.0, 1.0).acos_p();
                 let min = rule("services.bend_min").to_radians();
                 let r_of = |k: usize, inc: V3, out_d: V3| {
                     let axis = inc.cross(out_d).normalized();

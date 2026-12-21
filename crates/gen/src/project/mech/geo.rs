@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Boxes, points and the structure the services keep clear of: columns, slabs and beams.
 
+use crate::math::Pm;
 use super::super::{svc, GProject};
 
 pub type P3 = (f64, f64, f64);
@@ -74,7 +75,7 @@ pub fn dot(a: P3, b: P3) -> f64 {
 
 /// Turn angle, degrees, between two directions.
 pub fn turn(a: P3, b: P3) -> f64 {
-    dot(a, b).clamp(-1.0, 1.0).acos().to_degrees()
+    dot(a, b).clamp(-1.0, 1.0).acos_p().to_degrees()
 }
 
 pub fn area(p: &[(f64, f64)]) -> f64 {

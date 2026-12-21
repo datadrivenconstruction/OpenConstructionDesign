@@ -1743,7 +1743,7 @@ fn trims(at: &dyn Fn(f64) -> (f64, f64), de: f64, e: End) -> (f64, f64) {
     if li < EPS || lo < EPS {
         return (f64::INFINITY, f64::INFINITY);
     }
-    let turn = ((ix * ox + iy * oy) / (li * lo)).clamp(-1.0, 1.0).acos();
+    let turn = ((ix * ox + iy * oy) / (li * lo)).clamp(-1.0, 1.0).acos_p();
     let t = e.r * (turn / 2.0).tan_p();
     (t + e.far, t + e.near + e.leg_prev)
 }

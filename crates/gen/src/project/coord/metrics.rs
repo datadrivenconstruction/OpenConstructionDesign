@@ -6,6 +6,7 @@
 //! of the sorted segments. Every number comes from integer millimetres relative to the project
 //! origin, so the same design gives the same JSON wherever it stands.
 
+use crate::math::Pm;
 use std::collections::BTreeMap;
 
 use serde_json::{json, Value as J};
@@ -41,7 +42,7 @@ pub(crate) fn turn(a: P3, b: P3, c: P3) -> f64 {
     if lu < 1e-9 || lv < 1e-9 {
         return 0.0;
     }
-    (dot(u, v) / (lu * lv)).clamp(-1.0, 1.0).acos().to_degrees()
+    (dot(u, v) / (lu * lv)).clamp(-1.0, 1.0).acos_p().to_degrees()
 }
 
 pub(crate) fn is_bend(t: f64) -> bool {

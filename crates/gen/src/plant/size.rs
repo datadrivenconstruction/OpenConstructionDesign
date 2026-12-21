@@ -3,6 +3,7 @@
 //! Sizing data: water properties, pipe sizes by velocity, flanges, motors and inline items.
 //! Physical constants and catalogue rows, not decisions: the decisions read `plant.*` rules.
 
+use crate::math::Pm;
 use ddc_geom::mep::{PipeMaterial, PipeSize};
 use std::f64::consts::PI;
 
@@ -42,7 +43,7 @@ pub fn d_of_area(a: f64) -> f64 {
 
 /// Diameter, m, of an upright cylinder of volume `v` m³ whose height is `hd` diameters.
 pub fn d_of_volume(v: f64, hd: f64) -> f64 {
-    (4.0 * v / (PI * hd)).cbrt()
+    (4.0 * v / (PI * hd)).cbrt_p()
 }
 
 /// Gap, m, between a bund wall and the tanks' bounding box `w` x `l` so that walls `h` high hold
