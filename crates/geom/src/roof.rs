@@ -1639,6 +1639,10 @@ mod tests {
 mod plan_tests;
 
 #[cfg(test)]
+#[path = "roof_corpus_tests.rs"]
+mod corpus_tests;
+
+#[cfg(test)]
 mod eave_tests {
     use super::*;
 
