@@ -2133,7 +2133,8 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                                 rgb(&t)?;
                                 MatRef::Literal(t)
                             }
-                            None => MatRef::Param(a.trim().to_string()),
+                            None if name::is_ident(a.trim()) => MatRef::Param(a.trim().to_string()),
+                            None => return Err(format!("color({}): \"#RRGGBB\" or a text parameter; without it a body has the colour of its mat()", a.trim())),
                         })
                     }
                     "show" => v = vis(a)?,

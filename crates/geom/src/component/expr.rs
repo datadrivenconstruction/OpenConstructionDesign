@@ -412,21 +412,12 @@ impl P<'_> {
             }
             return Ok(e);
         }
-        if c == '[' {
+        if self.sheet && c == '[' {
             let st = self.i + 1;
             let Some(len) = self.s[st..].iter().position(|&c| c == ']') else {
                 return self.err(Code::Bracket, "expected ']'");
             };
             let name: String = self.s[st..st + len].iter().collect();
-            if !self.sheet {
-                return match name::ident(&name) {
-                    Ok(id) => {
-                        self.i = st + len + 1;
-                        Ok(Expr::Var(id))
-                    }
-                    Err(e) => self.err(Code::Bracket, e),
-                };
-            }
             self.i = st + len + 1;
             return Ok(Expr::Var(name.trim().to_string()));
         }

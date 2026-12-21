@@ -101,6 +101,10 @@ pub fn ident(s: &str) -> Result<String, String> {
 /// An identifier for a new item, with the label it needs when the shown name is another text.
 pub fn new_name(s: &str) -> Result<(String, Option<String>), String> {
     let (id, text) = (ident(s)?, shown(s)?);
+    // `2m` and `1E` read as values where a whole text is a formula
+    if text.starts_with(char::is_numeric) && (!text.contains(' ') || super::expr::parse(&text).is_ok()) {
+        return Err(format!("name '{text}' reads as a number; start it with a letter"));
+    }
     if is_reserved(&id) {
         return Err(format!("name '{text}' is a word of the formulas ({}); choose another one", RESERVED.join(", ")));
     }

@@ -83,9 +83,9 @@ fn every_part_has_its_style_and_material() {
     assert_eq!(count(&t, "IFCMATERIAL"), 2);
     let blue = t.lines().find(|l| l.contains("=IFCCOLOURRGB(") && l.contains("0.4352941")).expect("the family colour");
     assert!(blue.contains("0.1215686") && blue.contains("0.698039"), "{blue}");
-    // each item of the device's body has a style of its own
+    // each of the three bodies of the device and the pipe have a style of their own
     let bodies = t.lines().filter(|l| l.contains("=IFCSTYLEDITEM(#")).count();
-    assert_eq!(bodies, 3, "{t}");
+    assert_eq!(bodies, 4, "{t}");
     // the constituents and the aspects tie by name
     let names = |ent: &str, at: usize| -> Vec<String> {
         let mut v: Vec<String> = t

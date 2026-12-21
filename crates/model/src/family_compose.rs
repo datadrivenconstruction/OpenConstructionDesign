@@ -1537,10 +1537,14 @@ pub fn prepare(src: &J) -> Prepared {
     if o.get("name").and_then(|n| n.as_str()).map_or(true, |n| n.trim().is_empty()) {
         problem(&mut p, "/name", "schema", "family needs a name", None);
     }
-    for (path, code, msg) in crate::family_names::apply(&mut o) {
-        problem(&mut p, path, code, msg, None);
-    }
+    let names = crate::family_names::apply(&mut o);
     let org = repair(&mut o, None, &mut p);
+    for (path, code, msg) in names {
+        // the reader of parts may have refused the same name already
+        if !p.problems.iter().any(|x| x.path == path) {
+            problem(&mut p, path, code, msg, None);
+        }
+    }
     p.def = J::Object(o);
     // without its table every formula that reads it fails too: the table is the one problem to fix
     if p.problems.iter().any(|x| x.path.contains("/tables/")) {

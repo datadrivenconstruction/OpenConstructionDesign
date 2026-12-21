@@ -138,6 +138,10 @@ fn the_document_adds_renames_and_edits_by_shown_name() {
     d.add_param("Half", Kind::Length, false, "= [عرض الباب] / 2").unwrap();
     assert!(d.add_param("عرض  الباب", Kind::Length, false, "1m").is_err(), "the same name again");
     assert!(d.add_param("not", Kind::Length, false, "1m").is_err());
+    for number in ["2m", "1E", "2 + 3", "٣"] {
+        let e = d.add_param(number, Kind::Length, false, "1m").unwrap_err().to_string();
+        assert!(e.contains("reads as a number"), "{number}: {e}");
+    }
     d.set_param("عرض الباب", Kind::Length, true, "800mm").unwrap();
     d.set_label("Half", "Halbe Breite").unwrap();
     let f = d.family().unwrap();
