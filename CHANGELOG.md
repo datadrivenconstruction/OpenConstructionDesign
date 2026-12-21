@@ -3,6 +3,8 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.0 (Unreleased)
+
 ## 2.0.9 (2026-12-21)
 
 ### Site and surroundings
