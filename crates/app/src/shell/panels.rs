@@ -348,17 +348,19 @@ impl EditorApp {
                         {
                             for (id, label) in &plans {
                                 let on = plan_on && *id == cur_level;
-                                let r = row(ui, "plan-view", label, "", on);
+                                // as in authoring tools: one click picks the row, a double click opens the view
+                                let r = row(ui, "plan-view", label, "", on).on_hover_text(s.cat.t("browser.open_tip"));
                                 note_row(&r, None, &mut cur_row);
-                                if r.double_clicked() || (r.clicked() && *id == cur_level) {
+                                if r.double_clicked() {
                                     lact = Some((*id, 0));
                                 }
                                 level_menu(&r, *id, &mut lact, &s.cat, th, true);
                             }
                             if show3d {
-                                let r = row(ui, "3d-view", &view3d_label, "", self.view3d);
+                                let r = row(ui, "3d-view", &view3d_label, "", self.view3d)
+                                    .on_hover_text(s.cat.t("browser.open_tip"));
                                 note_row(&r, None, &mut cur_row);
-                                if r.clicked() {
+                                if r.double_clicked() {
                                     go3d = Some(true);
                                 }
                             }
@@ -402,7 +404,7 @@ impl EditorApp {
                                     }
                                     let name = crate::editor::sec::display_name(v);
                                     let on = active == Some(*id) && !self.view3d;
-                                    let r = row(ui, icon, &name, "", on);
+                                    let r = row(ui, icon, &name, "", on).on_hover_text(s.cat.t("browser.open_tip"));
                                     note_row(&r, Some(Target::View(*id)), &mut cur_row);
                                     if let Some(k) = take_key(ui, &r) {
                                         row_key = Some((Target::View(*id), k));

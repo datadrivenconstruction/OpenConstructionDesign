@@ -62,6 +62,7 @@
  "opt.mullion_d": "멀리언 깊이",
  "browser.plan": "평면",
  "browser.open": "열기",
+ "browser.open_tip": "두 번 클릭하여 열기",
  "browser.flip": "뷰 방향 뒤집기",
  "browser.delete": "삭제",
  "empty.families.title": "사용 중인 패밀리가 아직 없습니다",
