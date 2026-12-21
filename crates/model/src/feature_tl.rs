@@ -96,6 +96,7 @@ fn find_tl(f: &mut Form) -> Option<&mut Timeline> {
         | Form::Shell { base, .. }
         | Form::Offset { base, .. }
         | Form::Move { base, .. }
+        | Form::Turn { base, .. }
         | Form::SplitFace { base, .. }
         | Form::PushTo { base, .. }
         | Form::Blends { base, .. }
@@ -377,6 +378,7 @@ impl Conv {
             }
             Form::SweptBlend { .. } => return cant("swept blend"),
             Form::SplitFace { .. } => return cant("split face"),
+            Form::Turn { .. } => return cant("turn"),
             Form::Timeline(_) => return cant("a timeline inside a history"),
         })
     }

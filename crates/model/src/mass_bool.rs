@@ -637,12 +637,15 @@ mod tests {
         let (mut m, _lv, a, b) = setup();
         let r = m.apply_boolean(&req(BoolOp::Subtract, a, b)).unwrap();
         let link = m.boolean_link(r).unwrap();
-        let n = ops(&m);
-        // a mirror of a form is not supported: refused as a whole, links untouched
-        assert!(m
+        // a mirrored copy is a free form of its own: the original stays the operand
+        let mirrored = m
             .mirror_elements(&[crate::Target::Mass(b)], (0.0, 0.0), (0.0, 1.0), true)
-            .is_err());
-        assert_eq!(ops(&m), n);
+            .unwrap();
+        assert_eq!(mirrored.len(), 1);
+        assert_eq!(m.boolean_link(r).unwrap(), link);
+        let all = m.masses().unwrap();
+        assert!(all.len() == 4 && all.starts_with(&[a, b, r]), "{all:?}");
+        m.undo().unwrap();
         assert_eq!(m.masses().unwrap(), vec![a, b, r]);
         // a plain copy is a free form: the original stays the operand
         let c = m

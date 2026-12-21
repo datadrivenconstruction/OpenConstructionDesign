@@ -64,8 +64,8 @@ pub enum Target {
     Brace(i64),
     Truss(i64),
     BeamSystem(i64),
-    /// Conceptual form: moved and copied (hosted walls and floors follow); a turn or mirror is
-    /// refused, because the form history has no rotated step.
+    /// Conceptual form: moved, turned, mirrored and copied (hosted walls and floors follow); a
+    /// turn or mirror is one more step of the form history.
     Mass(i64),
     /// Terrain: every plan coordinate of its points, lines, boundary, regions and pads; the
     /// elevations stay.
@@ -913,11 +913,12 @@ pub(crate) fn apply(
             Target::Anno(_) => Target::Anno(id),
         };
         if let Target::Mass(m) = nt {
-            // the form history knows a shift only; hosted elements follow it in this batch
+            // a shift, or a turn or mirror recorded as one more step; hosted elements follow in this batch
             if xf.m != [[1.0, 0.0], [0.0, 1.0]] {
-                return me(ModifyError::Unsupported("turning or mirroring a mass", nt));
+                s.push(crate::mass::turn_in(db, m, xf.m, xf.t)?);
+            } else {
+                s.push(crate::mass::shift_in(db, m, (xf.t.0, xf.t.1, 0.0))?);
             }
-            s.push(crate::mass::shift_in(db, m, (xf.t.0, xf.t.1, 0.0))?);
             shifted.push(m);
         } else {
             transform(db, nt, xf, &map)?;

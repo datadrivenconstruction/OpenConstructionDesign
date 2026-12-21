@@ -232,6 +232,24 @@ impl Body {
         self
     }
 
+    /// Plane map x' = a x + b y + tx, y' = c x + d y + ty (`m` = [a, b, c, d]), z stays. A mirror
+    /// (negative determinant) reverses every polygon so the faces still look outward. Tags stay.
+    pub fn affine_xy(mut self, m: [f64; 4], t: (f64, f64)) -> Body {
+        let mirror = m[0] * m[3] - m[1] * m[2] < 0.0;
+        let map = |q: V3| v3(m[0] * q.x + m[1] * q.y + t.0, m[2] * q.x + m[3] * q.y + t.1, q.z);
+        for p in &mut self.polys {
+            let mut pts: Vec<V3> = p.pts.iter().map(|q| map(*q)).collect();
+            if mirror {
+                pts.reverse();
+            }
+            if let Some(pl) = Plane::of(&pts) {
+                p.plane = pl;
+            }
+            p.pts = pts;
+        }
+        self
+    }
+
     pub fn flipped(mut self) -> Body {
         self.polys.iter_mut().for_each(Poly::flip);
         self

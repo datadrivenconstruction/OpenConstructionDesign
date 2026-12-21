@@ -309,7 +309,7 @@ fn arg_label(key: &str) -> String {
 }
 
 const KINDS: &[&str] = &[
-    "sketch", "extrude", "revolve", "sweep", "loft", "boolean", "move", "chamfer", "fillet",
+    "sketch", "extrude", "revolve", "sweep", "loft", "boolean", "move", "turn", "chamfer", "fillet",
     "shell", "offset", "push_pull", "push_region", "blend", "draft", "fillet_var",
 ];
 

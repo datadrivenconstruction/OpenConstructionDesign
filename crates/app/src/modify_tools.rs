@@ -893,9 +893,9 @@ impl ModTool {
         typed_length(&self.input, ed.tool.units, self.mark).ok()
     }
 
-    /// This tool can edit the element (a mass moves and copies, it never turns).
+    /// This tool can edit the element (a mass moves, copies, turns and mirrors).
     fn handled(&self, s: Sel) -> bool {
-        let moves_mass = matches!(self.op, Op::Move | Op::Copy);
+        let moves_mass = matches!(self.op, Op::Move | Op::Copy | Op::Rotate | Op::Mirror | Op::MirrorDraw);
         // annotations follow the transforms only (see `annot_text::tool_step`)
         let annos = self.op.needs_selection() && matches!(s, Sel::Anno(_));
         target(s).is_some() || (moves_mass && matches!(s, Sel::Mass(_))) || annos
@@ -926,19 +926,9 @@ impl ModTool {
             if let Some(why) = crate::elem::hosted_refusal(&self.targets) {
                 return Out::Refused(why);
             }
-            // a mass cannot turn: say why, not the generic refusal
-            if self.turns_mass() {
-                return Out::Refused(crate::tr("elem.no.mass_turn", &[]));
-            }
             let kinds = self.skipped(ed);
             Out::Refused(crate::tr("mt.unsupported", &[("kinds", kinds.as_str())]))
         })
-    }
-
-    /// The tool turns or mirrors a selection that holds a mass (its form history has no turn).
-    fn turns_mass(&self) -> bool {
-        matches!(self.op, Op::Rotate | Op::Mirror | Op::MirrorDraw)
-            && self.targets.iter().any(|s| matches!(s, Sel::Mass(_)))
     }
 
     /// Operation outcome: part of the selection stayed in place, and it says so.
@@ -948,15 +938,10 @@ impl ModTool {
             kinds = self.held_back.clone();
         }
         if self.op.needs_selection() && !kinds.is_empty() {
-            let said = crate::tr(
+            crate::tr(
                 "mt.partial",
                 &[("op", &crate::tr(&format!("cmd.{}", self.op.command()), &[])), ("kinds", kinds.as_str())],
-            );
-            if self.turns_mass() {
-                format!("{said} {}", crate::tr("elem.no.mass_turn", &[]))
-            } else {
-                said
-            }
+            )
         } else {
             crate::tr("modify_ops.op.done", &[("op", &crate::tr(&format!("cmd.{}", self.op.command()), &[]))])
         }
@@ -1004,7 +989,14 @@ impl ModTool {
                 return o;
             }
         }
-        let ts: Vec<Target> = self.targets.iter().filter_map(|&s| target(s)).collect();
+        let mut ts: Vec<Target> = self.targets.iter().filter_map(|&s| target(s)).collect();
+        // a mass turns and mirrors with the rest; its shift goes through `translate`
+        if matches!(self.op, Op::Rotate | Op::Mirror | Op::MirrorDraw) {
+            ts.extend(self.targets.iter().filter_map(|s| match s {
+                Sel::Mass(id) => Some(Target::Mass(*id)),
+                _ => None,
+            }));
+        }
         match self.op {
             Op::Move | Op::Copy => {
                 let Some(&p0) = self.pts.first() else {
@@ -3323,11 +3315,34 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn rotating_a_mass_says_why() {
+    fn a_mass_turns_by_the_rotate_tool_in_one_undo_step() {
         let mut ed = Editor::new_in_memory().unwrap();
-        let mut t = ModTool::new(Op::Rotate, &[Sel::Mass(1)]);
-        let want = crate::tr("elem.no.mass_turn", &[]);
-        assert_eq!(t.click(&mut ed, v2(1.0, 1.0)), Out::Refused(want));
+        let level = ed.level;
+        let id = ed
+            .model
+            .add_mass(&ddc_model::MassSpec {
+                level,
+                name: "m".into(),
+                void: false,
+                inplace: false,
+                form: ddc_model::Form::Cuboid { lo: (0.0, 0.0, 0.0), hi: (4.0, 2.0, 3.0) },
+            })
+            .unwrap();
+        ed.selection = vec![Sel::Mass(id)];
+        let side = |ed: &Editor| {
+            let (lo, hi) = ed.model.mass_body(id).unwrap().bbox().unwrap();
+            (hi.x - lo.x, hi.y - lo.y)
+        };
+        let mut t = ModTool::new(Op::Rotate, &ed.selection);
+        assert_eq!(t.click(&mut ed, v2(0.0, 0.0)), Out::Nothing, "the centre");
+        assert_eq!(t.click(&mut ed, v2(4.0, 0.0)), Out::Nothing, "the first ray");
+        "90".chars().for_each(|c| t.char(c));
+        assert_eq!(t.enter(&mut ed), Out::Exit);
+        let (dx, dy) = side(&ed);
+        assert!((dx - 2.0).abs() < 1e-6 && (dy - 4.0).abs() < 1e-6, "{dx} x {dy}");
+        ed.undo();
+        let (dx, dy) = side(&ed);
+        assert!((dx - 4.0).abs() < 1e-6 && (dy - 2.0).abs() < 1e-6, "one undo step: {dx} x {dy}");
     }
 
     #[test]

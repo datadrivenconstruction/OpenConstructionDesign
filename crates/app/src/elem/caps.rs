@@ -121,8 +121,10 @@ mod tests {
     #[test]
     fn reason_reads_the_family_row() {
         assert_eq!(reason(stair(), XfOp::Rotate), super::super::REBAR_HOST);
-        // annotations take every transform since d0f9a638: the mass keeps a design refusal
-        assert_eq!(reason(Sel::Mass(1), XfOp::Rotate), super::super::MASS_TURN);
+        // a mass turns and mirrors as a step of its form history
+        for op in [XfOp::Rotate, XfOp::Mirror] {
+            assert!(matches!(of_sel(Sel::Mass(1)).map(|f| cap(&f.xf, op)), Some(Cap::Yes(()))), "{op:?}");
+        }
         assert_eq!(reason(Sel::Anno(1), XfOp::Rotate), UNSUPPORTED);
         assert_eq!(reason(Sel::Panel(1, 2), XfOp::Move), PANEL);
         assert_eq!(reason(Sel::Opening(1), XfOp::Rotate), super::super::HOSTED);

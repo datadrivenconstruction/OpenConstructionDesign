@@ -402,6 +402,8 @@ mod qa_ufcs_tests;
 #[cfg(test)]
 mod qa_mass_tests;
 #[cfg(test)]
+mod mass_turn_tests;
+#[cfg(test)]
 mod mass_direct_tests;
 #[cfg(test)]
 mod qa_mep_tests;

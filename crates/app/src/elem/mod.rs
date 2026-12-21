@@ -149,13 +149,7 @@ const XF_NO_TARGET: XfCaps = XfCaps {
     array: Cap::No(NOT_YET),
     delete: Cap::Yes(()),
 };
-/// The form history has no rotated step: a mass moves, copies and arrays, and says why it cannot turn.
-const MASS_TURN: &str = "elem.no.mass_turn";
-const XF_MASS: XfCaps = XfCaps {
-    rotate: Cap::No(MASS_TURN),
-    mirror: Cap::No(MASS_TURN),
-    ..XF_ALL
-};
+const XF_MASS: XfCaps = XF_ALL;
 /// A hosted element moves and copies along its host only.
 const XF_HOSTED: XfCaps = XfCaps {
     rotate: Cap::No(HOSTED),

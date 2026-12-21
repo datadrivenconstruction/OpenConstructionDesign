@@ -106,6 +106,9 @@ pub enum Form {
     },
     /// Translation of the whole form (face tags are preserved).
     Move { base: Box<Form>, d: (f64, f64, f64) },
+    /// Turn or mirror of the whole form in the plan: x' = m x + t with `m` = [a, b, c, d] row by
+    /// row, z stays (face tags are preserved). Forms saved before this step never contain it.
+    Turn { base: Box<Form>, m: [f64; 4], t: (f64, f64) },
     SplitFace {
         base: Box<Form>,
         face: u32,
@@ -384,6 +387,7 @@ impl Form {
             | Form::Shell { base, .. }
             | Form::Offset { base, .. }
             | Form::Move { base, .. }
+            | Form::Turn { base, .. }
             | Form::SplitFace { base, .. }
             | Form::PushTo { base, .. }
             | Form::Blends { base, .. }
@@ -410,6 +414,7 @@ impl Form {
             Form::Offset { .. } => "offset",
             Form::SplitFace { .. } => "split_face",
             Form::Move { .. } => "move",
+            Form::Turn { .. } => "turn",
             Form::PushTo { .. } => "push_to",
             Form::Blends { .. } => "blends",
             Form::Draft { .. } => "draft",
@@ -524,6 +529,7 @@ impl Form {
             | (Form::SplitFace { base, .. }, Form::SplitFace { base: ob, .. })
             | (Form::Blends { base, .. }, Form::Blends { base: ob, .. })
             | (Form::Draft { base, .. }, Form::Draft { base: ob, .. })
+            | (Form::Turn { base, .. }, Form::Turn { base: ob, .. })
             | (Form::Move { base, .. }, Form::Move { base: ob, .. }) => base.inherit(ob),
             _ => {}
         }
@@ -608,6 +614,14 @@ impl Form {
                     return invalid("move: offset");
                 }
                 Ok(b.translated(t3(*d)))
+            }
+            Form::Turn { base, m, t } => {
+                let b = base.eval_at(next)?;
+                *next += 1;
+                if !m.iter().chain([&t.0, &t.1]).all(|v| v.is_finite()) || (m[0] * m[3] - m[1] * m[2]).abs() < 1e-9 {
+                    return invalid("turn: matrix");
+                }
+                Ok(b.affine_xy(*m, *t))
             }
             Form::PushPull {
                 base,
@@ -795,6 +809,7 @@ impl Form {
                 json!({"k":"offset","base":b(base),"faces":faces,"d":d})
             }
             Form::Move { base, d } => json!({"k":"move","base":b(base),"d":[d.0,d.1,d.2]}),
+            Form::Turn { base, m, t } => json!({"k":"turn","base":b(base),"m":m,"t":[t.0,t.1]}),
             Form::SplitFace { base, face, at, n } => {
                 json!({"k":"split_face","base":b(base),"face":face,"at":[at.0,at.1,at.2],"n":[n.0,n.1,n.2]})
             }
@@ -996,6 +1011,20 @@ impl Form {
                 faces: tags("faces")?,
                 d: f("d")?,
                 keys: keys()?,
+            },
+            "turn" => Form::Turn {
+                base: sub("base")?,
+                m: {
+                    let a: Vec<f64> = v
+                        .get("m")
+                        .and_then(Value::as_array)
+                        .ok_or_else(bad)?
+                        .iter()
+                        .filter_map(Value::as_f64)
+                        .collect();
+                    <[f64; 4]>::try_from(a).map_err(|_| bad())?
+                },
+                t: v.get("t").and_then(pt2).ok_or_else(bad)?,
             },
             "move" => Form::Move {
                 base: sub("base")?,
@@ -2389,6 +2418,22 @@ pub(crate) fn shift_in(db: &Connection, id: i64, d: (f64, f64, f64)) -> Result<I
             d,
         },
     };
+    let s = prepare(db, &s, Some(&old))?;
+    write(db, &s, Some(id))?;
+    sync_hosts(db, id, Inv::default())
+}
+
+/// Turns or mirrors a form inside a batch of the modify module (plan map x' = m x + t): the
+/// caller has snapshotted the mass rows; hosted elements follow through their face tags.
+pub(crate) fn turn_in(db: &Connection, id: i64, m: [[f64; 2]; 2], t: (f64, f64)) -> Result<Inv, Error> {
+    let m = [m[0][0], m[0][1], m[1][0], m[1][1]];
+    if !m.iter().chain([&t.0, &t.1]).all(|v| v.is_finite()) {
+        return invalid("turn mass: matrix");
+    }
+    bool_link::guard_edit(db, id)?;
+    let mut s = read(db, id)?;
+    let old = s.form.clone();
+    s.form = Form::Turn { base: Box::new(s.form), m, t };
     let s = prepare(db, &s, Some(&old))?;
     write(db, &s, Some(id))?;
     sync_hosts(db, id, Inv::default())
@@ -3933,14 +3978,17 @@ mod tests {
         m.undo().unwrap();
         assert_eq!(at(&m), p0);
 
-        let head = m.change_head();
-        assert!(m
-            .rotate_elements(&[Target::Mass(id)], (0.0, 0.0), 0.5, false)
-            .is_err());
-        assert!(m
-            .mirror_elements(&[Target::Mass(id)], (0.0, 0.0), (0.0, 1.0), false)
-            .is_err());
-        assert_eq!(m.change_head(), head);
+        // a turn and a mirror carry the hosted wall along and undo in one step each
+        let r0 = p0.0.hypot(p0.1);
+        m.rotate_elements(&[Target::Mass(id)], (0.0, 0.0), 0.5, false).unwrap();
+        let q = at(&m);
+        assert!((q.0.hypot(q.1) - r0).abs() < 1e-9 && (q.0 - p0.0).abs() > 1e-6, "{p0:?} -> {q:?}");
+        m.undo().unwrap();
+        assert_eq!(at(&m), p0);
+        m.mirror_elements(&[Target::Mass(id)], (0.0, 0.0), (0.0, 1.0), false).unwrap();
+        assert_ne!(at(&m), p0, "the hosted wall followed the mirrored form");
+        m.undo().unwrap();
+        assert_eq!(at(&m), p0);
 
         let out = m
             .copy_elements(&[Target::Mass(id)], &[(10.0, 0.0)])

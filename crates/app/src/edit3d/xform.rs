@@ -109,12 +109,6 @@ pub fn apply(m: &mut Model, z0: f64, ts: &[Target], x: &Xform, copy: bool) -> Re
         let refs: Vec<(&str, i64)> = items.iter().map(|i| (i.0.as_str(), i.1)).collect();
         m.reject_group_turn(&refs)?;
     }
-    // mass history does not store rotation: refuse with an explanation, the model is untouched
-    if matches!(x, Xform::Rotate { .. })
-        && ts.iter().any(|t| t.cat == Cat::Ext(crate::scene_ids::EXT_MASS))
-    {
-        return Err(bad("elem.no.mass_turn"));
-    }
     // rollback goes to this journal mark, not by a count of ops: a miscount must never undo
     // an edit made before this one
     let mark = m.op_top()?;
