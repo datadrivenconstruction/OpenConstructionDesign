@@ -143,6 +143,12 @@ pub fn compute(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
 /// from the previous neighbour (wall start or the opening before) to its near jamb, and from the
 /// next neighbour (wall end or the opening after) to its far jamb. `to` is where the centre is dragged.
 pub fn gaps(m: &Model, g: &Grip, to: V2) -> Vec<TempDim> {
+    let _ = (m, g, to);
+    vec![]
+}
+
+#[allow(dead_code)]
+fn gaps_off(m: &Model, g: &Grip, to: V2) -> Vec<TempDim> {
     let go = || -> Result<Vec<TempDim>, Error> {
         let r = row(m, g.id)?;
         let (a, u, len) = axis(m, r.wall)?.ok_or_else(|| Error::Invalid("curved wall".into()))?;
@@ -175,6 +181,12 @@ pub fn gaps(m: &Model, g: &Grip, to: V2) -> Vec<TempDim> {
 /// Where to drop the Move grip so that the typed `gap` holds: the jamb next to the reference stays
 /// `value` away from it, on the side the dimension was drawn from. None for any other dimension.
 pub fn retarget(m: &Model, g: &Grip, d: &TempDim, value: f64) -> Option<V2> {
+    let _ = (m, g, d, value);
+    None
+}
+
+#[allow(dead_code)]
+fn retarget_off(m: &Model, g: &Grip, d: &TempDim, value: f64) -> Option<V2> {
     if g.kind != Kind::Opening || g.role != Role::Move {
         return None;
     }

@@ -10,10 +10,8 @@ use ddc_model::SketchHost;
 pub fn boundary_host(sel: &[Sel]) -> Option<SketchHost> {
     sel.iter().find_map(|s| match s {
         Sel::Slab(id) => Some(SketchHost::Slab(*id)),
-        Sel::Body(BodyKind::Ceiling, id) => Some(SketchHost::Ceiling(*id)),
-        Sel::Ext(c, id) => match structx::kind_of(*c) {
-            Some("roof") => Some(SketchHost::Roof(*id)),
-            Some("shaft") => Some(SketchHost::Shaft(*id)),
+        Sel::Body(BodyKind::Ceiling, _) => None,
+        Sel::Ext(c, _) => match structx::kind_of(*c) {
             _ => None,
         },
         _ => None,
@@ -22,15 +20,8 @@ pub fn boundary_host(sel: &[Sel]) -> Option<SketchHost> {
 
 /// The command a double click on the selected element runs: one element, nothing armed.
 pub fn dbl_command(sel: &[Sel]) -> Option<&'static str> {
-    let [one] = sel else { return None };
-    if boundary_host(sel).is_some() {
-        return Some("ctx.floor.sketch");
-    }
-    match one {
-        Sel::Curtain(_) => Some("mod.curtain_edit"),
-        Sel::Comp(_) => Some("mod.family_edit"),
-        _ => None,
-    }
+    let _ = sel;
+    None
 }
 
 fn dbl_id() -> egui::Id {
