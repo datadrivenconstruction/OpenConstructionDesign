@@ -137,3 +137,74 @@ fn a_file_of_the_last_release_opens_saves_and_reopens_with_its_annotations() {
     assert!(back.view_hands(ViewKey::Section(sec)).unwrap().contains_key(&key));
     assert!(back.dims(lv).unwrap().iter().any(|d| matches!(d.geom, DimGeom::Linear(_))));
 }
+
+/// The file a published 2.0.8 program saved (`crates/model/tests/data/golden/house_2.0.8_annot.ddc.z`:
+/// four walls, two doors, three tags, eleven dimensions, a section view), zlib-packed.
+fn saved_by_2_0_8(dir: &std::path::Path) -> std::path::PathBuf {
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/golden/house_2.0.8_annot.ddc.z");
+    let packed = std::fs::read(&src).unwrap_or_else(|e| panic!("{}: {e}", src.display()));
+    let bytes = miniz_oxide::inflate::decompress_to_vec_zlib(&packed).expect("zlib");
+    assert!(bytes.starts_with(b"SQLite format 3\0"));
+    let p = dir.join("house_2.0.8_annot.ddc");
+    std::fs::write(&p, bytes).unwrap();
+    p
+}
+
+#[test]
+fn a_file_saved_by_the_published_2_0_8_opens_takes_the_drags_saves_and_reopens() {
+    use crate::{DimGeom, TagOrient};
+    let dir = std::env::temp_dir().join(format!("ddc-annot208-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = saved_by_2_0_8(&dir);
+    // what 2.0.8 wrote: no hand columns, no view_hand
+    let raw = rusqlite::Connection::open(&file).unwrap();
+    let cols: Vec<String> = raw.prepare("SELECT name FROM pragma_table_info('dim')").unwrap().query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect();
+    assert!(!cols.iter().any(|c| c.starts_with("annot_")), "{cols:?}");
+    drop(raw);
+    let mut m = Model::open(file.to_str().unwrap()).unwrap();
+    let lv: i64 = m.sql().query_row("SELECT id FROM level ORDER BY id", [], |r| r.get(0)).unwrap();
+    let sec: i64 = m.sql().query_row("SELECT id FROM view_def ORDER BY id", [], |r| r.get(0)).unwrap();
+    let dims = |m: &Model| m.dims(lv).unwrap().into_iter().map(|d| (d.id, d.spec, d.geom)).collect::<Vec<_>>();
+    let tags = |m: &Model| m.tags(lv).unwrap().into_iter().map(|t| (t.id, t.spec, t.head)).collect::<Vec<_>>();
+    let (d0, t0) = (dims(&m), tags(&m));
+    assert_eq!((d0.len(), t0.len()), (11, 3));
+    assert!(m.dims(lv).unwrap().iter().all(|d| !d.hand) && m.tags(lv).unwrap().iter().all(|t| !t.hand && t.orient == TagOrient::Horizontal));
+    let count = |m: &Model, t: &str| -> i64 { m.sql().query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get(0)).unwrap() };
+    let rows0: Vec<i64> = ["wall", "opening", "level", "view_def"].iter().map(|t| count(&m, t)).collect();
+    // the edits
+    let tag = t0[0].0;
+    m.drag_tags(&[(tag, (2.5, 2.0))]).unwrap();
+    m.set_tag_orient(&[t0[1].0], TagOrient::Vertical).unwrap();
+    let key = levels(&m, sec)[0].0.clone();
+    m.set_view_hands(ViewKey::Section(sec), &[(key.clone(), Some((0.5, 0.25)))]).unwrap();
+    let text_dim = d0.iter().find(|d| matches!(d.2, DimGeom::Linear(_))).unwrap().0;
+    m.set_dim_text(text_dim, Some((0.3, 0.2))).unwrap();
+    // saved and reopened
+    let out = dir.join("saved.ddc");
+    m.snapshot_to(&out).unwrap();
+    drop(m);
+    let back = Model::open(out.to_str().unwrap()).unwrap();
+    let t1 = tags(&back);
+    assert_eq!(t1.len(), 3);
+    let moved = back.tags(lv).unwrap().into_iter().find(|t| t.id == tag).unwrap();
+    assert!(moved.hand && moved.spec.leader, "a tag taken off its host is by hand and has a leader");
+    assert!((moved.spec.offset.0 - 2.5).abs() < 1e-9 && (moved.spec.offset.1 - 2.0).abs() < 1e-9);
+    assert!((moved.head.0 - moved.anchor.0 - 2.5).abs() < 1e-9 && (moved.head.1 - moved.anchor.1 - 2.0).abs() < 1e-9);
+    let turned = back.tags(lv).unwrap().into_iter().find(|t| t.id == t0[1].0).unwrap();
+    assert_eq!(turned.orient, TagOrient::Vertical);
+    // nothing else changed: the third tag as it was, every dimension but the one edited as it was
+    assert_eq!(t1.iter().find(|t| t.0 == t0[2].0), t0.iter().find(|t| t.0 == t0[2].0));
+    let d1 = dims(&back);
+    for (a, b) in d0.iter().zip(&d1) {
+        if a.0 != text_dim {
+            assert_eq!(a, b, "dimension {} changed", a.0);
+        }
+    }
+    let shifted = back.dims(lv).unwrap().into_iter().find(|d| d.id == text_dim).unwrap();
+    assert!(shifted.hand && matches!(shifted.geom, DimGeom::Linear(l) if (l.text.x - 0.3).abs() < 1e-9 && (l.text.y - 0.2).abs() < 1e-9));
+    assert_eq!(back.view_hands(ViewKey::Section(sec)).unwrap().get(&key), Some(&(0.5, 0.25)));
+    let rows1: Vec<i64> = ["wall", "opening", "level", "view_def"].iter().map(|t| count(&back, t)).collect();
+    assert_eq!(rows0, rows1);
+    let _ = std::fs::remove_dir_all(&dir);
+}

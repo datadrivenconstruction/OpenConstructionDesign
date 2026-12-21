@@ -45,6 +45,8 @@ mod dset_permit_tests;
 mod dset_tests;
 #[cfg(test)]
 mod dset_hand_tests;
+#[cfg(test)]
+mod tag_frame_tests;
 mod output;
 pub mod pictures;
 mod pens;
@@ -641,6 +643,23 @@ pub(super) fn tag_lines(tag: &ddc_model::Tag, unit: &str, sep: &str, finish: boo
 
 /// Half width and half height of a tag's frame about its head, mm; a window frame reaches
 /// `0.6 * half height` further on each side.
+fn v(p: [f64; 2]) -> ddc_geom::V2 {
+    ddc_geom::v2(p[0], p[1])
+}
+
+/// `q` turned counter-clockwise by `angle` about `c` (sheet mm).
+pub(super) fn turn_pt(c: [f64; 2], angle: f64, q: [f64; 2]) -> [f64; 2] {
+    let t = ddc_geom::turned_box::turn(v(c), angle, v(q));
+    [t.x, t.y]
+}
+
+/// Start (baseline, left) of text line `i` of `n`, width `w`, height `th`, of a tag at `c` whose
+/// frame and lines are turned by `angle` about `c`.
+pub(super) fn tag_line_at(c: [f64; 2], th: f64, w: f64, i: usize, n: usize, angle: f64) -> [f64; 2] {
+    let y = c[1] + (n as f64 - 1.0) * th * 0.8 - i as f64 * th * 1.6 - th * 0.4;
+    turn_pt(c, angle, [c[0] - w / 2.0, y])
+}
+
 pub(super) fn tag_half(cat: TagCat, lines: &[String], th: f64) -> (f64, f64) {
     let tw = lines.iter().map(|l| text_w(l, th)).fold(0.0, f64::max);
     if cat == TagCat::Room {
@@ -1068,9 +1087,7 @@ pub fn compose_stamped(
                     let (hw, hh) = tag_half(tag.cat, &lines, th);
                     // a turned tag (along its element, upright): frame and text turn about the head
                     let (sn, cs) = tag.angle.sin_cos();
-                    let turn = |q: [f64; 2]| {
-                        [c[0] + (q[0] - c[0]) * cs - (q[1] - c[1]) * sn, c[1] + (q[0] - c[0]) * sn + (q[1] - c[1]) * cs]
-                    };
+                    let turn = |q: [f64; 2]| turn_pt(c, tag.angle, q);
                     let (bx, by) = (hw * cs.abs() + hh * sn.abs(), hw * sn.abs() + hh * cs.abs());
                     blocks.push([c[0] - bx, c[1] - by, c[0] + bx, c[1] + by]);
                     let frame = match tag.cat {
@@ -1096,15 +1113,14 @@ pub fn compose_stamped(
                     if !frame.is_empty() {
                         pen.line(frame.into_iter().map(turn).collect(), true, wt.thin, TAGS);
                     }
-                    let outside = (at[0] - c[0]).abs() > bx || (at[1] - c[1]).abs() > by;
+                    let away = ddc_geom::turned_box::local(v(c), tag.angle, v(at));
+                    let outside = away.x.abs() > hw || away.y.abs() > hh;
                     if tag.spec.leader && outside {
                         // a bent leader runs from the frame to the elbow, then to the host
                         let elbow = tag.elbow.map(|e| tf(e));
                         let aim = elbow.unwrap_or(at);
-                        let from = [
-                            aim[0].clamp(c[0] - bx, c[0] + bx),
-                            aim[1].clamp(c[1] - by, c[1] + by),
-                        ];
+                        let from = ddc_geom::turned_box::border_toward(v(c), hw, hh, tag.angle, v(aim));
+                        let from = [from.x, from.y];
                         let mut path = vec![from];
                         path.extend(elbow);
                         path.push(at);
@@ -1114,10 +1130,8 @@ pub fn compose_stamped(
                             pen.fill(vec![arc_pts(at, th * 0.2, 0.0, 360.0)], 0, TAGS);
                         }
                     }
-                    let n = lines.len() as f64;
                     for (i, l) in lines.iter().enumerate() {
-                        let y = c[1] + (n - 1.0) * th * 0.8 - i as f64 * th * 1.6 - th * 0.4;
-                        pen.text(turn([c[0] - text_w(l, th) / 2.0, y]), th, tag.angle.to_degrees(), l, TAGS);
+                        pen.text(tag_line_at(c, th, text_w(l, th), i, lines.len(), tag.angle), th, tag.angle.to_degrees(), l, TAGS);
                     }
                 }
                 ViewPrim::Grid {
