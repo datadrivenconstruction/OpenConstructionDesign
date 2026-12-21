@@ -252,6 +252,7 @@ mod roof_auto_tests;
 mod roof_edge;
 mod roof_xf;
 mod roofs;
+mod room_bounds;
 mod rooms;
 pub mod floor_plan;
 pub mod house_program;
@@ -569,7 +570,7 @@ pub use instance_set::{
     read_instance_set_file, read_proto_levels_file, InstLevel, InstProto, InstRow, InstanceSet,
 };
 pub use integrity::Issue;
-pub use mass::{join_priority, FaceClass, Form, MassFace, MassHost, MassRow, MassSpec, PushGoal};
+pub use mass::{join_priority, FaceClass, Form, MassFace, MassHost, MassMeasure, MassRow, MassSpec, PushGoal};
 pub use mass::{BoolLink, BoolRequest, VoidRequest};
 pub use materials::{
     is_lib_hatch, material_default_hatch, material_defaults, Material, MaterialSpec,

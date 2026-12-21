@@ -53,7 +53,7 @@
     {"name": "norms", "on_demand": true, "about": "building norms: look up, check, room programme",
      "tools": ["norms_lookup", "norms_check", "norms_programme"]},
     {"name": "requirements", "on_demand": true, "about": "information requirements, IDS, company rules",
-     "tools": ["check_requirements", "load_requirements", "requirements_report", "check_ids", "define_rule"]},
+     "tools": ["check_requirements", "load_requirements", "requirements_report", "check_ids", "export_ids_report", "ids_to_issues", "define_rule"]},
     {"name": "scope", "on_demand": true, "about": "the work wanted and its facts, what is missing",
      "tools": ["scope_get", "scope_set_intent", "scope_set_fact", "find_missing"]},
     {"name": "issues", "on_demand": true, "about": "fixes of findings, issues, checkpoints of the checks",

@@ -140,6 +140,22 @@ fn a_script_is_a_draft_and_its_rerun_touches_only_its_own_parts() {
     assert_eq!(rows(&ed, "wall"), walls);
 }
 
+/// The reply carries a structured diff of the draft: added part keys and counts, applied false.
+#[test]
+fn a_script_reply_carries_its_draft_diff() {
+    let mut ed = with_wall();
+    let before = live_hash(&ed.model);
+    let (_s, provider) = run(&mut ed, vec![run_script(FRAME, json!({}))]);
+    let r = &ok(&provider)[0];
+    let d = &r["diff"];
+    assert_eq!(d["applied"], json!(false), "{r}");
+    assert_eq!(d["counts"], r["changes"], "{r}");
+    assert_eq!(d["remove"], json!(0), "{r}");
+    let added = d["add"].as_array().expect("added keys");
+    assert!(!added.is_empty() && added.len() <= 9, "{r}");
+    assert_eq!(live_hash(&ed.model), before, "a script reply never writes the model");
+}
+
 #[test]
 fn script_errors_come_back_with_line_column_and_hint() {
     let mut ed = with_wall();

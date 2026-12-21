@@ -196,4 +196,18 @@ mod tests {
             assert_eq!(of_name(name), kind, "{name}");
         }
     }
+
+    /// Words a brief uses for halls of sport and changing rooms: the longest stem wins
+    /// over a shorter one inside it ("hall" in "sports hall").
+    #[test]
+    fn brief_words_for_sport_and_changing_rooms_give_their_kind() {
+        for (word, kind) in [
+            ("sports", RoomKind::Gym),
+            ("Sports hall", RoomKind::Gym),
+            ("Gymnasium", RoomKind::Gym),
+            ("Changing room 1", RoomKind::Staff),
+        ] {
+            assert_eq!(of_name(word), Some(kind), "{word}");
+        }
+    }
 }

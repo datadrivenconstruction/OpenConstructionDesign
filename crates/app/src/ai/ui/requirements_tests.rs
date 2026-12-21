@@ -213,6 +213,15 @@ fn offers() -> Vec<ReqOffer> {
             source: "requirements.xlsx".to_string(),
         },
         ReqOffer::Export,
+        ReqOffer::Ids {
+            rep: Box::new(ddc_io::ids::Report {
+                title: String::new(),
+                elements: 0,
+                specs: vec![],
+            }),
+            source: "client.ids".to_string(),
+            fmt: crate::ai::ids_out::Fmt::Pdf,
+        },
     ]
 }
 

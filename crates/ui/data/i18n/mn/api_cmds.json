@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "Буцаах бүртгэлийн хамгийн сүүлийн алхмыг буцаах",
  "api.cmd.redo_step": "Буцаасан алхмыг сэргээх",
  "api.cmd.check_ids": "Загварыг IDS-тэй шалгах",
+ "api.cmd.export_ids_report": "IDS шалгалтын тайланг хадгалах",
+ "api.cmd.ids_to_issues": "IDS алдаанаас асуудал үүсгэх",
  "api.cmd.open_sample": "Жишээ төслийг нээх",
  "api.cmd.list_versions": "Төслийн хадгалагдсан хувилбаруудын жагсаалт",
  "api.cmd.compare_versions": "Хадгалагдсан хоёр хувилбарыг харьцуулах",

@@ -378,7 +378,7 @@ fn read(m: &Model) -> Result<Building, PlanError> {
             here.push(Room {
                 level: b.levels.len(),
                 drop: None,
-                area: Area { label, outer: outer.clone(), holes: holes.to_vec(), area: q.area, height: (*h > 0.0).then_some(*h) },
+                area: Area { room: Some(*room), name: rname.to_string(), label, outer: outer.clone(), holes: holes.to_vec(), area: q.area, height: (*h > 0.0).then_some(*h) },
                 air: load.map_or(0.0, |l| l.oa),
                 heat: load.map_or(q.area * 50.0, |l| l.heating()),
                 cool: load.map_or(q.area * 60.0, |l| l.cooling()),
@@ -663,6 +663,32 @@ fn radius(q_m3h: f64) -> f64 {
 /// What each system got, by name, and why ends were refused.
 type Got = BTreeMap<String, (RouteMetrics, Vec<String>)>;
 
+/// Why the ends the router reached no way to stayed open, counted: what to change is read off it
+/// (a wall or slab in the way, other services, the search) instead of guessed.
+fn open_why(m: &RouteMetrics) -> Option<J> {
+    use ddc_geom::mep::route3d::Why;
+    let mut by: BTreeMap<&str, usize> = BTreeMap::new();
+    for (i, w) in m.why.iter().enumerate() {
+        let what = match w {
+            Why::CutOff => match m.shut.get(i) {
+                Some(s) if s.structure >= s.others.max(s.tree) => "closed in by walls, slabs or beams",
+                Some(s) if s.others >= s.tree => "closed in by other services",
+                Some(_) => "closed in by its own runs",
+                None => "closed in",
+            },
+            Why::NoTee => "no straight long enough for a tee",
+            Why::NoRoom => "no run with room for its load",
+            Why::Turns => "no room for the turns it needs",
+            Why::Limit => "the search gave up",
+            // nothing of the net was built: the way out of its plant connection is closed
+            Why::Main if m.runs == 0 => "its plant connection is closed in",
+            Why::Main => "its main found no way",
+        };
+        *by.entry(what).or_default() += 1;
+    }
+    (!by.is_empty()).then(|| json!(by))
+}
+
 fn metrics(into: &mut RouteMetrics, m: &RouteMetrics) {
     into.runs += m.runs;
     into.length += m.length;
@@ -673,6 +699,8 @@ fn metrics(into: &mut RouteMetrics, m: &RouteMetrics) {
     into.clashes += m.clashes;
     into.failed.extend(m.failed.iter().cloned());
     into.bad_cuts.extend(m.bad_cuts.iter().cloned());
+    into.why.extend(m.why.iter().copied());
+    into.shut.extend(m.shut.iter().copied());
     into.min_slope = match (into.min_slope, m.min_slope) {
         (Some(a), Some(b)) => Some(a.min(b)),
         (a, b) => a.or(b),
@@ -800,13 +828,14 @@ impl Run<'_, '_, '_> {
             return Ok(vec![]);
         }
         let mut specs: Vec<DeviceSpec> = puts.iter().map(|p| p.spec.clone()).collect();
+        let mut hosts = super::mep_tools::Hosts::default();
         // a level with ceilings of its own: terminals sit in them
         for s in &mut specs {
             let above = s.place.at.2 > 1.8 && s.place.host == CompHost::None;
             let at = (s.place.at.0, s.place.at.1);
             let table = if above { "ceiling" } else { "slab" };
             if s.place.host == CompHost::None {
-                if let Some(id) = super::mep_tools::host_under(&self.cx.ed.model, table, s.place.level, at) {
+                if let Some(id) = hosts.under(&self.cx.ed.model, table, s.place.level, at) {
                     s.place.host = if above { CompHost::Ceiling(id) } else { CompHost::Floor(id) };
                     s.place.at.2 = 0.0;
                 }
@@ -1014,6 +1043,9 @@ impl Run<'_, '_, '_> {
             if !why.is_empty() {
                 o["why"] = json!(why.iter().take(2).collect::<Vec<_>>());
             }
+            if let Some(w) = open_why(m) {
+                o["open_why"] = w;
+            }
         }
         self.rep.systems.push(o);
     }
@@ -1028,6 +1060,29 @@ pub use lay::layout_services;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Ends left open say why, and what closed them in, after the parts of a net are summed.
+    #[test]
+    fn open_ends_carry_their_reason_through_the_sum() {
+        use ddc_geom::mep::route3d::{Shut, Why};
+        let walled = Shut { structure: 5, others: 1, ..Shut::default() };
+        let crowded = Shut { structure: 0, others: 4, ..Shut::default() };
+        let part = RouteMetrics {
+            failed: vec![(1, "Supply".into()), (2, "Supply".into()), (3, "Supply".into())],
+            why: vec![Why::CutOff, Why::CutOff, Why::Limit],
+            shut: vec![walled, crowded, Shut::default()],
+            ..RouteMetrics::default()
+        };
+        let mut sum = RouteMetrics::default();
+        metrics(&mut sum, &part);
+        let w = open_why(&sum).expect("reasons");
+        assert_eq!(w["closed in by walls, slabs or beams"], 1, "{w}");
+        assert_eq!(w["closed in by other services"], 1, "{w}");
+        assert_eq!(w["the search gave up"], 1, "{w}");
+        assert_eq!(open_why(&RouteMetrics::default()), None);
+        let shut = RouteMetrics { why: vec![Why::Main; 2], ..RouteMetrics::default() };
+        assert_eq!(open_why(&shut).unwrap()["its plant connection is closed in"], 2);
+    }
 
     /// One deep beam lowers its own room, not the storey; a room too low for services is told.
     #[test]
@@ -1113,7 +1168,7 @@ mod tests {
         let mut l = bare();
         l.beams[1] = vec![((4.85, 0.0), (5.15, 8.0))];
         let outer = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
-        let a = Area { label: "R".into(), outer, holes: vec![], area: 80.0, height: None };
+        let a = Area { room: None, name: String::new(), label: "R".into(), outer, holes: vec![], area: 80.0, height: None };
         let q = beside_beams(&a, &l, (5.0, 4.0), 0.2, 0.4);
         assert!((q.0 - 5.0).abs() >= 0.4 - 1e-9 && (q.0 - 5.0).abs() < 0.6 && q.1 == 4.0, "{q:?}");
         assert_eq!(beside_beams(&a, &l, (3.0, 4.0), 0.2, 0.4), (3.0, 4.0));

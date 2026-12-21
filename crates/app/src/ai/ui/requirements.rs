@@ -7,6 +7,7 @@
 
 use super::kit::{self, space, Button, Tone};
 use super::{Action, Cx, Entry, PanelUi};
+use crate::ai::ids_out::{self, Fmt};
 use crate::ai::reqbook::{self, Refusal};
 use crate::ai::session::ReqOffer;
 use crate::ai::AiError;
@@ -328,8 +329,18 @@ pub fn card(
                 (title, "req.offer.save", "req.offer.saved")
             }
             ReqOffer::Export => (cat.t("req.offer.export"), "req.export", "req.offer.exported"),
+            ReqOffer::Ids { source, fmt, .. } => {
+                let f = fmt.ext().to_uppercase();
+                let title = cat.tf("ids.offer.title", &[("source", source), ("format", &f)]);
+                (title, "ids.offer.save", "ids.offer.saved")
+            }
         };
         wrapped(ui, th, &title, Role::BodyStrong, "text.primary");
+        if let ReqOffer::Ids { rep, .. } = offer {
+            let ok = rep.specs.iter().filter(|s| s.ok()).count().to_string();
+            let n = rep.specs.len().to_string();
+            kit::caption(ui, th, &cat.tf("ids.rep.specs_pass", &[("ok", &ok), ("n", &n)]));
+        }
         if let ReqOffer::Draft { rules, .. } = offer {
             for r in rules.iter().take(OFFER_LINES) {
                 wrapped(ui, th, &offer_line(cat, r), Role::Caption, "text.secondary");
@@ -373,6 +384,23 @@ fn export(app: &mut EditorApp, rep: &ReqReport) -> Result<bool, String> {
         return Ok(false);
     };
     write_report(&app.sh.cat, rep, &path)?;
+    Ok(true)
+}
+
+/// Asks where the IDS report goes and writes it there; false when the person cancelled.
+fn export_ids(app: &mut EditorApp, rep: &ddc_io::ids::Report, source: &str, f: Fmt) -> Result<bool, String> {
+    let stem = Path::new(source)
+        .file_stem()
+        .map_or_else(|| "ids".to_string(), |s| s.to_string_lossy().into_owned());
+    let Some(path) = crate::file_pick::Dlg::new()
+        .add_filter(f.ext().to_uppercase(), &[f.ext()])
+        .set_file_name(format!("{stem}.{}", f.ext()))
+        .save_file()
+    else {
+        return Ok(false);
+    };
+    let l = ids_out::labels(&app.sh.cat);
+    ids_out::write_report(rep, source, f, &l, &path)?;
     Ok(true)
 }
 
@@ -461,6 +489,11 @@ pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
                         .and_then(|rep| export(app, &rep));
                     *done = matches!(r, Ok(true));
                     toast(app, r, "req.exported");
+                }
+                ReqOffer::Ids { rep, source, fmt } => {
+                    let r = export_ids(app, &**rep, source.as_str(), *fmt);
+                    *done = matches!(r, Ok(true));
+                    toast(app, r, "ids.offer.saved");
                 }
             }
         }

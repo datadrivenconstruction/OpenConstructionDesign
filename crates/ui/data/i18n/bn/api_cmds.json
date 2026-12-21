@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "আনডু লগের সবচেয়ে নতুন ধাপটি ফিরিয়ে নিন",
  "api.cmd.redo_step": "যে ধাপটি ফিরিয়ে নেওয়া হয়েছিল তা আবার আনুন",
  "api.cmd.check_ids": "একটি IDS-এর বিপরীতে মডেল পরীক্ষা করুন",
+ "api.cmd.export_ids_report": "IDS যাচাইয়ের প্রতিবেদন সংরক্ষণ",
+ "api.cmd.ids_to_issues": "IDS ব্যর্থতা থেকে সমস্যা",
  "api.cmd.open_sample": "নমুনা প্রকল্প খুলুন",
  "api.cmd.list_versions": "প্রকল্পের রাখা সংস্করণগুলোর তালিকা করুন",
  "api.cmd.compare_versions": "দুটি রাখা সংস্করণের তুলনা করুন",
