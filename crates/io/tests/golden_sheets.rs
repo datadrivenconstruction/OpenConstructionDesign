@@ -103,6 +103,10 @@ fn rows(name: &str, mut m: Model) -> Vec<String> {
     let ctx = Ctx { units: LengthUnits::Metric, schedules: &none, index: None, paper: None, text: &text, refs: None };
     let p = plan_drawing_set(&m, &DsetOptions::default(), &ctx).unwrap();
     m.apply_drawing_set(&p.plan).unwrap();
+    use base64::Engine;
+    let ids: Vec<i64> = m.sheets().unwrap().iter().map(|s| s.0).collect();
+    let pdf = ddc_io::sheets::export_sheets_pdf(&m, &ids, &ctx).unwrap();
+    println!("SHEETPDF {name} {}", base64::engine::general_purpose::STANDARD.encode(pdf));
     let mut out = vec![];
     for (id, def) in m.sheets().unwrap() {
         let c = print_composed(&m, id, &ctx).unwrap();
