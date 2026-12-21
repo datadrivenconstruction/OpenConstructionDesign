@@ -180,7 +180,7 @@ pub const STILL_ALPHA: u8 = 89;
 /// Strokes of the rest outline and of the moving frame, from the overlay colour.
 pub fn styles(c: Color32) -> [Stroke; 2] {
     let still = Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), STILL_ALPHA);
-    [Stroke::new(1.5, still), Stroke::new(2.5, Color32::from_rgb(c.r(), c.g(), c.b()))]
+    [Stroke::new(2.0, still), Stroke::new(2.5, Color32::from_rgb(c.r(), c.g(), c.b()))]
 }
 
 /// The block under the structural run's check: shown only when the run has mode shapes.

@@ -93,7 +93,7 @@ fn modal_tool_shows_the_first_mode_by_default_and_refuses_a_mode_past_the_run() 
     assert_eq!(shown(&sent), vec![0]);
     let (v, sent) = call(&ed, json!({ "mode": crate::modal_run::MODES + 1 }));
     let e = v.expect_err("a mode the run does not have");
-    assert!(e.contains("the run has modes 1 to"), "{e}");
+    assert!(e.contains("args.mode") && e.contains("out of range"), "{e}");
     assert!(shown(&sent).is_empty(), "nothing is shown on a refusal");
 }
 
