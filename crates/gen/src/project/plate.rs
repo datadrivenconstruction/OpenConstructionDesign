@@ -252,7 +252,7 @@ fn in_any(rs: &[Region], p: P) -> bool {
 fn fits(f: &Frame, w: f64, d: f64, zs: &[Region]) -> bool {
     let c = f.at(w / 2.0, d / 2.0);
     let Some(z) = zs.iter().find(|z| offset::contains(z, c)) else { return false };
-    let steps = |l: f64| ((l / 0.5 - 1e-9).ceil() as usize).max(1);
+    let steps = |l: f64| ((l / 0.5).ceil() as usize).max(1);
     let (nw, nd) = (steps(w), steps(d));
     for i in 0..=nw {
         let x = w * i as f64 / nw as f64;
@@ -428,7 +428,7 @@ fn band_seat(spec: &ProjectSpec, base: &Region, rb: &RingBand, lp: &Lp, d: f64, 
     let ring0 = std::slice::from_ref(rb);
     let inner = offset::inset(base, d);
     let mut starts: Vec<f64> = spans.iter().filter(|(a, b)| b - a >= w0).map(|(a, b)| (a + b - w0) / 2.0).collect();
-    let n = (per / 0.25 - 1e-9).ceil() as usize;
+    let n = (per / 0.25).ceil() as usize;
     starts.extend((0..n).map(|i| per * i as f64 / n as f64));
     let mut best: Option<((i64, f64), Core)> = None;
     for t0 in starts {
@@ -441,7 +441,7 @@ fn band_seat(spec: &ProjectSpec, base: &Region, rb: &RingBand, lp: &Lp, d: f64, 
             let l = dist(a, b).max(1e-9);
             let f = Frame { o: a, u: ((b.0 - a.0) / l, (b.1 - a.1) / l) };
             let Some(sag) = sag_of(t0, t1, &f) else { break };
-            let de = if sag <= 1e-9 { d } else { ((d - sag) * 1000.0 + 1e-6).floor() / 1000.0 };
+            let de = if sag <= 1e-9 { d } else { ((d - sag) * 1000.0).floor() / 1000.0 };
             let Some(wd) = width(de) else { break };
             if wd <= w + 1e-9 {
                 seat = Some((f, sag, de));
@@ -469,7 +469,7 @@ fn band_seat(spec: &ProjectSpec, base: &Region, rb: &RingBand, lp: &Lp, d: f64, 
         // the rectangle inside the plate and the band, and the band stretch round it
         let tc = t0 + core.w / 2.0;
         let (mut ts0, mut ts1) = (t0, t0 + core.w);
-        let steps = |l: f64| ((l / 0.25 - 1e-9).ceil() as usize).max(1);
+        let steps = |l: f64| ((l / 0.25).ceil() as usize).max(1);
         let (nw, nd) = (steps(core.w), steps(de));
         let mut pts: Vec<(P, bool)> = vec![];
         for i in 0..=nw {
@@ -776,7 +776,7 @@ impl Planner<'_> {
                 )));
             }
         }
-        let n = (left / SPARE_MAX - 1e-9).ceil().max(1.0) as usize;
+        let n = (left / SPARE_MAX).ceil().max(1.0) as usize;
         let mut a = cur;
         for i in 1..=n {
             let b = if i == n {
@@ -1710,16 +1710,16 @@ fn windows(l: &mut GLayout, cs: &[Chain], x: Lab, area: f64, win: WinSize) -> bo
         }
         let len = c.len();
         let mut ww = if len < win.w + 2.0 * WIN_CLEAR { 0.9 } else { win.w };
-        let fit = ((len - 2.0 * WIN_CLEAR + WIN_GAP) / (ww + WIN_GAP) + 1e-9).floor() as i64;
+        let fit = ((len - 2.0 * WIN_CLEAR + WIN_GAP) / (ww + WIN_GAP)).floor() as i64;
         if fit < 1 {
             continue;
         }
-        let need = ((want - glazed) / (ww * win.h) - 1e-9).ceil().max(1.0) as i64;
+        let need = ((want - glazed) / (ww * win.h)).ceil().max(1.0) as i64;
         let k = need.min(fit);
         if k < need {
             let room = (len - 2.0 * WIN_CLEAR - (k - 1) as f64 * WIN_GAP) / k as f64;
-            let wide = ((want - glazed) / (k as f64 * win.h) / 0.05 - 1e-9).ceil() * 0.05;
-            ww = wide.min((room / 0.05 + 1e-9).floor() * 0.05).min(MAX_WIN_W).max(ww);
+            let wide = ((want - glazed) / (k as f64 * win.h) / 0.05).ceil() * 0.05;
+            ww = wide.min((room / 0.05).floor() * 0.05).min(MAX_WIN_W).max(ww);
         }
         // a window the wall cannot take (a mitre, a door already there) leaves the others: the
         // next run makes up the glazing
@@ -1737,7 +1737,7 @@ fn windows(l: &mut GLayout, cs: &[Chain], x: Lab, area: f64, win: WinSize) -> bo
     let Some(c) = cs.iter().filter(|c| c.has(Some(x), None)).max_by(|a, b| a.len().near_cmp(&b.len())) else {
         return false;
     };
-    let ww = ((c.len() - 2.0 * NARROW_CLEAR).min(0.9) / 0.05 + 1e-9).floor() * 0.05;
+    let ww = ((c.len() - 2.0 * NARROW_CLEAR).min(0.9) / 0.05).floor() * 0.05;
     ww >= 0.6 - 1e-9 && put(l, c, c.len() / 2.0, ww, false, win).is_some()
 }
 
