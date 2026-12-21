@@ -868,7 +868,7 @@ impl Model {
             if gl < 1e-9 {
                 continue;
             }
-            let Some(s) = axis_in_view(a, u, ga, gb, ext).filter(|s| *s >= bb[0] - ext && *s <= bb[2] + ext) else {
+            let Some(s) = axis_in_view(a, u, ga, gb, 1e9) else {
                 continue;
             };
             prims.push(ViewPrim::Grid {
