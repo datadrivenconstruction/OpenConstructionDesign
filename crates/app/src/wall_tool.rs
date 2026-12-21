@@ -87,6 +87,9 @@ pub struct Chain {
     pub pts: Vec<V2>,
     pub from: Option<V3>,
     pub refine: bool,
+    /// The segment from the last point is a straight one: the direction aids (lock, step pull,
+    /// closing on the first point) apply. A session that draws something else leaves it off.
+    pub aim: bool,
     /// The query of the wall tool itself (`track`): its start point follows its draft live.
     pub own: bool,
     /// What the session draws: a session's chain is a polyline (`of`), the wall's its mode.
@@ -99,7 +102,21 @@ impl Chain {
     /// A session's chain of points in the plan at `z`: the segment starts at the last one.
     pub fn of(pts: &[V2], z: f64, refine: bool) -> Chain {
         let from = pts.last().map(|p| v3(p.x, p.y, z));
-        Chain { pts: pts.to_vec(), from, refine, own: false, kind: Mode::Polyline, locked: false }
+        Chain {
+            pts: pts.to_vec(),
+            from,
+            refine,
+            aim: refine,
+            own: false,
+            kind: Mode::Polyline,
+            locked: false,
+        }
+    }
+
+    /// The same chain with the direction aids on or off.
+    pub fn aimed(mut self, on: bool) -> Chain {
+        self.aim = on;
+        self
     }
 
     pub fn from_xy(&self) -> Option<V2> {
@@ -149,6 +166,8 @@ pub struct WallTool {
     /// Axis the segment being drawn is held on (project axes and the frames of the walls it
     /// belongs to); recomputed with every candidate update.
     pub ortho_axis: Option<V2>,
+    /// The step ray the pull holds between two moves (no flicker on the edge between two steps).
+    pub step_held: Option<crate::angle_aid::Held>,
     /// Arc mode in the Wall tool: start, point on the arc, end.
     pub arc: bool,
     /// Wall tool: one click ends a segment and the next starts a new chain (false) or a segment
@@ -229,6 +248,7 @@ impl WallTool {
             ortho: false,
             ortho_flip: false,
             ortho_axis: None,
+            step_held: None,
             arc: false,
             chain: true,
             spline: false,
@@ -296,6 +316,7 @@ impl WallTool {
         // a session's chain from before would keep drawing its preview
         self.last = Chain::default();
         self.ortho_axis = None;
+        self.step_held = None;
     }
 
     pub fn is_drawing_in(&self, dr: &WallDraft) -> bool {
@@ -340,7 +361,18 @@ impl WallTool {
         let from = self.from_in(dr).map(|f| v3(f.x, f.y, self.snap_state.z));
         let pts = dr.points.clone();
         let locked = dr.lock_angle.is_some();
-        self.track_chain(p, Chain { pts, from, refine: true, own: true, kind: self.mode, locked });
+        self.track_chain(
+            p,
+            Chain {
+                pts,
+                from,
+                refine: true,
+                aim: true,
+                own: true,
+                kind: self.mode,
+                locked,
+            },
+        );
     }
 
     /// Cursor and snap candidates for the chain of session `c`.
@@ -383,11 +415,19 @@ impl WallTool {
         self.ortho && !self.ortho_flip
     }
 
+    /// The segment being drawn is a straight one the direction aids apply to (not an arc, a spline
+    /// or a rectangle).
+    fn straight(&self) -> bool {
+        self.last.aim && !self.arc && !self.spline && self.kind() == Mode::Polyline
+    }
+
     /// The axis the segment from the chain's last point is held on, for the cursor `p`.
     fn aim_axis(&mut self, p: V2, walls: &[SnapWall]) {
         let held = self.ortho_axis.take();
-        let straight = self.last.refine && !self.arc && !self.spline && self.kind() == Mode::Polyline;
-        let Some(f) = self.last.from_xy().filter(|_| straight && self.ortho_on() && !self.no_snap && !self.last.locked)
+        let Some(f) = self
+            .last
+            .from_xy()
+            .filter(|_| self.straight() && self.ortho_on() && !self.no_snap && !self.last.locked)
         else {
             return;
         };
@@ -435,12 +475,22 @@ impl WallTool {
         self.snaps = candidates(&ctx, p);
         // the fixed 45-degree answer gives way to the configured step, measured from the frames
         // of the chain and of the walls it belongs to (and to the orthogonal lock)
-        if let (Some(f), true) = (self.last.from_xy(), self.last.refine) {
+        if let (Some(f), true) = (self.last.from_xy(), self.straight()) {
             self.snaps.retain(|s| !matches!(s.kind, SnapKind::Angle(_)));
             if !self.ortho && !self.ortho_flip && !self.no_snap {
                 let bases = crate::angle_aid::frames(f, &self.last.pts, &all);
                 let step = crate::angle_aid::effective_step();
-                if let Some(s) = crate::angle_aid::step_candidate(f, p, &bases, step, self.radius, grid) {
+                let pulled = crate::angle_aid::step_candidate(
+                    f,
+                    p,
+                    &bases,
+                    step,
+                    self.radius,
+                    grid,
+                    self.step_held,
+                );
+                self.step_held = pulled.map(|(_, h)| h);
+                if let Some((s, _)) = pulled {
                     crate::snap::merge(&mut self.snaps, vec![s], p);
                 }
             }
@@ -496,6 +546,27 @@ impl WallTool {
             crate::snap::merge(&mut self.snaps, vec![s], p);
         }
         crate::snap_refine::refine_tool(self, p);
+        // closing an outline on its first point always wins over the pull
+        if let (true, [first, rest @ ..]) = (
+            self.straight() && self.last.pts.len() >= 3,
+            self.last.pts.as_slice(),
+        ) {
+            let close = crate::snap_refine::closing_radius(
+                *first,
+                rest.iter().copied(),
+                self.radius.max(1e-3),
+            );
+            if (*first - p).len() <= close {
+                crate::snap::merge(
+                    &mut self.snaps,
+                    vec![Snap {
+                        p: *first,
+                        kind: SnapKind::Endpoint,
+                    }],
+                    p,
+                );
+            }
+        }
         // on the held axis a nearest-on-line answer would be projected off its line: it stays out
         self.aim_axis(p, &all);
         if self.ortho_axis.is_some() {
@@ -613,8 +684,9 @@ impl WallTool {
     fn click_in(&mut self, dr: &mut WallDraft) -> Outcome {
         let p = self.snapped_in(dr);
         self.snap_state.clicked();
-        // the next segment chooses its own axis
+        // the next segment chooses its own axis and step
         self.ortho_axis = None;
+        self.step_held = None;
         match self.mode {
             Mode::Select => Outcome::Pick(p),
             Mode::Rect => match dr.rect_start {

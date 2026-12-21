@@ -1562,6 +1562,8 @@ pub struct State {
     /// The pointer of the drag, and the axis the dragged point is held on (a dashed guide).
     pub cursor: Option<V2>,
     pub axis: Option<V2>,
+    /// The step ray held between two moves of the drag.
+    pub step: Option<crate::angle_aid::Held>,
     /// Grip highlighted by Tab from the keyboard; Enter or Space starts dragging it.
     pub hl: Option<(Kind, i64, Role)>,
     /// Selection and level `hl` was set under; any change drops the highlight.
@@ -1821,6 +1823,7 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
             };
             ed.grip.typing = None;
             ed.grip.axis = None;
+            ed.grip.step = None;
             ed.grip.cursor = None;
             ed.grip.moving = crate::snap_refine::moving_parts(&ed.model, &g);
             ed.grip.active = Some(Active {
@@ -2122,19 +2125,50 @@ fn aim_frame(ed: &crate::editor::Editor, g: &Grip) -> Option<(V2, Option<f64>, V
     if d.len() < 1e-6 {
         return None;
     }
-    let near: Vec<crate::snap::SnapWall> = ed
-        .walls
-        .iter()
-        .filter(|w| w.id != g.id)
-        .filter(|w| (crate::snap::closest_on_segment(from, w.a, w.b).0 - from).len() <= crate::angle_aid::JOIN_M)
-        .map(|w| crate::snap::SnapWall { a: w.a, b: w.b, half: 0.0, mid: 0.0 })
-        .collect();
+    let near = crate::angle_aid::joined(
+        from,
+        ed.walls.iter().filter(|w| w.id != g.id).map(|w| (w.a, w.b)),
+    );
     let bases = crate::angle_aid::frames(from, &[], &near);
     Some((from, Some(d.y.atan2(d.x)), bases))
 }
 
+/// The plan point `cursor` of a drag of grip `g` under the direction aids (the 3D view drags the
+/// same grips): None when no aid applies or one is switched off. `r` is the capture radius, m.
+pub fn aim_point(
+    ed: &crate::editor::Editor,
+    g: &Grip,
+    cursor: V2,
+    r: f64,
+    hold: &mut crate::angle_aid::Aim,
+) -> Option<V2> {
+    let t = &ed.tool;
+    if t.no_snap || t.ortho_flip {
+        *hold = Default::default();
+        return None;
+    }
+    let (from, own, bases) = aim_frame(ed, g)?;
+    let (p, axis, step) = crate::angle_aid::pull(
+        from,
+        cursor,
+        &bases,
+        own,
+        hold.axis,
+        hold.step,
+        t.ortho,
+        crate::angle_aid::step_deg(),
+        r,
+    )?;
+    *hold = crate::angle_aid::Aim { axis, step };
+    Some(p)
+}
+
 /// The point the direction aids put the dragged grip on, with the axis; None leaves the snap answer.
-fn pulled(ed: &crate::editor::Editor, g: &Grip, sn: Option<crate::snap::Snap>) -> Option<(V2, Option<V2>)> {
+fn pulled(
+    ed: &crate::editor::Editor,
+    g: &Grip,
+    sn: Option<crate::snap::Snap>,
+) -> Option<(V2, Option<V2>, Option<crate::angle_aid::Held>)> {
     let t = &ed.tool;
     // Alt frees every snap, Shift the direction aids, Tab picked another candidate by hand
     if t.no_snap || t.ortho_flip || ed.grip.snap_idx != 0 || sn.is_some_and(|s| crate::angle_aid::binding(s.kind)) {
@@ -2142,7 +2176,17 @@ fn pulled(ed: &crate::editor::Editor, g: &Grip, sn: Option<crate::snap::Snap>) -
     }
     let (from, own, bases) = aim_frame(ed, g)?;
     let to = ed.grip.cursor?;
-    crate::angle_aid::pull(from, to, &bases, own, ed.grip.axis, t.ortho, crate::angle_aid::step_deg(), t.radius)
+    crate::angle_aid::pull(
+        from,
+        to,
+        &bases,
+        own,
+        ed.grip.axis,
+        ed.grip.step,
+        t.ortho,
+        crate::angle_aid::step_deg(),
+        t.radius,
+    )
 }
 
 /// Moves the active grip to the chosen snap candidate and refreshes preview and dimensions.
@@ -2155,9 +2199,9 @@ fn drag_to(ed: &mut crate::editor::Editor) -> bool {
     let mut to = sn.map_or(a.now, |s| s.p);
     // an object point or a guide wins where the cursor is on it; elsewhere the direction aids pull
     let pull = pulled(ed, &g, sn);
-    ed.grip.axis = None;
-    if let Some((p, ax)) = pull {
-        (to, ed.grip.axis) = (p, ax);
+    (ed.grip.axis, ed.grip.step) = (None, None);
+    if let Some((p, ax, h)) = pull {
+        (to, ed.grip.axis, ed.grip.step) = (p, ax, h);
     }
     let (preview, error) = match compute(&ed.model, &g, to) {
         Ok(c) => (outline(&c), None),

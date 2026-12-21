@@ -36,13 +36,23 @@ fn views(ed: &Editor, around: V2) -> Vec<View> {
         .into_iter()
         .map(|scale| View {
             name: format!("plan {scale} px/m"),
-            ad: Box::new(PlanAdapter { center: around, scale, canvas: [400.0, 300.0], level: ed.level, z: ed.elevation }),
+            ad: Box::new(PlanAdapter {
+                center: around,
+                scale,
+                canvas: [400.0, 300.0],
+                level: ed.level,
+                z: ed.elevation,
+            }),
             scale,
         })
         .collect();
     for ortho in [false, true] {
         let cam = ddc_render::OrbitCamera {
-            target: ddc_render::glam::Vec3::new(around.x as f32, around.y as f32, ed.elevation as f32),
+            target: ddc_render::glam::Vec3::new(
+                around.x as f32,
+                around.y as f32,
+                ed.elevation as f32,
+            ),
             yaw: -2.2,
             pitch: 0.9,
             distance: 22.0,
@@ -52,7 +62,13 @@ fn views(ed: &Editor, around: V2) -> Vec<View> {
         let plane = WorkPlane::level(ed.level, ed.elevation);
         out.push(View {
             name: format!("3d ortho={ortho}"),
-            ad: Box::new(View3dAdapter::new(&cam, [0.0, 0.0], [800.0, 600.0], ed.elevation, plane)),
+            ad: Box::new(View3dAdapter::new(
+                &cam,
+                [0.0, 0.0],
+                [800.0, 600.0],
+                ed.elevation,
+                plane,
+            )),
             scale: 100.0,
         });
     }
@@ -61,7 +77,9 @@ fn views(ed: &Editor, around: V2) -> Vec<View> {
 
 fn feed(ed: &mut Editor, v: &View, p: V2, click: bool) {
     ed.tool.radius = crate::snap_refine::radius_m(crate::snap_refine::snap_px(), v.scale);
-    let s = v.ad.project_at(v3(p.x, p.y, ed.elevation)).expect("on screen");
+    let s =
+        v.ad.project_at(v3(p.x, p.y, ed.elevation))
+            .expect("on screen");
     let ptr = v.ad.pointer_at(s);
     ed.input(Input::Move(ptr));
     if click {
@@ -79,11 +97,26 @@ fn cross(a: V2, b: V2) -> f64 {
 fn hover_and_click_in_select_mode_do_not_snap() {
     let mut ed = editor_with(&[((0.0, 0.0), (5.0, 0.0)), ((5.0, 0.0), (5.0, 4.0))]);
     for v in views(&ed, v2(3.0, 1.0)) {
-        for p in [v2(5.01, 0.01), v2(2.5, 0.02), v2(0.0, 0.0), v2(5.0, 2.0), v2(4.97, 3.99)] {
+        for p in [
+            v2(5.01, 0.01),
+            v2(2.5, 0.02),
+            v2(0.0, 0.0),
+            v2(5.0, 2.0),
+            v2(4.97, 3.99),
+        ] {
             feed(&mut ed, &v, p, false);
-            assert!(ed.tool.snap().is_none(), "{}: a snap at {p:?}: {:?}", v.name, ed.tool.snaps);
+            assert!(
+                ed.tool.snap().is_none(),
+                "{}: a snap at {p:?}: {:?}",
+                v.name,
+                ed.tool.snaps
+            );
             assert_eq!(ed.tool.snaps.len(), 1, "{}: only the free point", v.name);
-            assert!((ed.wall_snapped() - p).len() < 1e-6, "{}: the pointer is not moved", v.name);
+            assert!(
+                (ed.wall_snapped() - p).len() < 1e-6,
+                "{}: the pointer is not moved",
+                v.name
+            );
         }
     }
     // the same pointer in a drawing tool does snap: the aid is not gone, it belongs to drawing
@@ -122,12 +155,27 @@ fn the_lock_follows_the_axes_of_a_turned_building() {
         ed.tool.ortho = true;
         let v = views(&ed, b).remove(vi);
         feed(&mut ed, &v, b, true);
-        assert_eq!(ed.chain().len(), 1, "{}: the chain starts on the wall end", v.name);
-        for (aim, want) in [(23.0, 17.0), (12.0, 17.0), (100.0, 107.0), (1.0, 0.0), (80.0, 90.0)] {
+        assert_eq!(
+            ed.chain().len(),
+            1,
+            "{}: the chain starts on the wall end",
+            v.name
+        );
+        for (aim, want) in [
+            (23.0, 17.0),
+            (12.0, 17.0),
+            (100.0, 107.0),
+            (1.0, 0.0),
+            (80.0, 90.0),
+        ] {
             feed(&mut ed, &v, b + dir(aim) * 4.0, false);
             let d = ed.wall_snapped() - b;
             assert!(d.len() > 1.0, "{}", v.name);
-            assert!(cross(d, dir(want)).abs() < 1e-6, "{}: aim {aim} goes {d:?}, want {want}", v.name);
+            assert!(
+                cross(d, dir(want)).abs() < 1e-6,
+                "{}: aim {aim} goes {d:?}, want {want}",
+                v.name
+            );
         }
     }
 }
@@ -142,10 +190,17 @@ fn shift_frees_the_lock() {
     feed(&mut ed, &v, v2(0.0, 0.0), true);
     let aim = dir(23.0) * 4.0;
     feed(&mut ed, &v, aim, false);
-    assert!((ed.wall_snapped() - v2(aim.x, 0.0)).len() < 1e-6, "locked on the axis: {:?}", ed.wall_snapped());
+    assert!(
+        (ed.wall_snapped() - v2(aim.x, 0.0)).len() < 1e-6,
+        "locked on the axis: {:?}",
+        ed.wall_snapped()
+    );
     ed.tool.ortho_flip = true;
     feed(&mut ed, &v, aim, false);
-    assert!((ed.wall_snapped() - aim).len() < 1e-6, "Shift: the point is the pointer's");
+    assert!(
+        (ed.wall_snapped() - aim).len() < 1e-6,
+        "Shift: the point is the pointer's"
+    );
 }
 
 /// The held axis does not flip between two frames when the pointer rests between them.
@@ -192,26 +247,51 @@ fn the_default_pull_snaps_to_steps_and_axes_at_every_zoom() {
         let near = o + dir(30.0) * 4.0 + dir(120.0) * across;
         fresh(&mut ed);
         feed(&mut ed, &v, near, false);
-        assert_eq!(ed.tool.snap().map(|s| s.kind), Some(SnapKind::Angle(30)), "{}", v.name);
-        assert!(cross(ed.wall_snapped() - o, dir(30.0)).abs() < 1e-9, "{}", v.name);
-        // far across the ray (3 radii, at the fine zooms): free
-        if v.scale >= 100.0 {
-            let off = o + dir(30.0) * 4.0 + dir(120.0) * (3.0 * r);
+        assert_eq!(
+            ed.tool.snap().map(|s| s.kind),
+            Some(SnapKind::Angle(30)),
+            "{}",
+            v.name
+        );
+        assert!(
+            cross(ed.wall_snapped() - o, dir(30.0)).abs() < 1e-9,
+            "{}",
+            v.name
+        );
+        // no gap between the steps: 40 and 8 degrees off the axis go to a step or the axis, at any zoom
+        for (deg, want) in [
+            (40.0, SnapKind::Angle(45)),
+            (8.0, SnapKind::Angle(0)),
+            (37.0, SnapKind::Angle(30)),
+            (53.0, SnapKind::Angle(60)),
+        ] {
             fresh(&mut ed);
-            feed(&mut ed, &v, off, false);
-            assert!((ed.wall_snapped() - off).len() < 1e-9, "{}: nothing to pull to", v.name);
+            feed(&mut ed, &v, o + dir(deg) * 4.0, false);
+            assert_eq!(
+                ed.tool.snap().map(|s| s.kind),
+                Some(want),
+                "{}: {deg}",
+                v.name
+            );
+            let d = ed.wall_snapped() - o;
+            let Some(SnapKind::Angle(a)) = ed.tool.snap().map(|s| s.kind) else {
+                unreachable!()
+            };
+            assert!(
+                cross(d, dir(f64::from(a))).abs() < 1e-9,
+                "{}: {deg} lands on the ray",
+                v.name
+            );
         }
-        // right angles pull from 8 degrees where the radius allows (2 r across)
-        let aim = o + dir(8.0) * 4.0;
-        fresh(&mut ed);
-        feed(&mut ed, &v, aim, false);
-        let pulled = (ed.wall_snapped().y - o.y).abs() < 1e-9;
-        assert_eq!(pulled, 4.0 * 8.0_f64.to_radians().sin() <= 2.0 * r, "{}: 8 degrees at r {r}", v.name);
         // Shift: no pull
         ed.tool.ortho_flip = true;
         fresh(&mut ed);
         feed(&mut ed, &v, near, false);
-        assert!((ed.wall_snapped() - near).len() < 1e-9, "{}: Shift frees the pull", v.name);
+        assert!(
+            (ed.wall_snapped() - near).len() < 1e-9,
+            "{}: Shift frees the pull",
+            v.name
+        );
         ed.tool.ortho_flip = false;
     }
 }
@@ -246,8 +326,15 @@ fn a_pulled_wall_end_keeps_its_direction() {
         ed.handle(Event::Release(to));
         let (a, nb) = wall_ends(&ed, id);
         let d = nb - a;
-        assert!(cross(d, dir(23.0)).abs() < 1e-9, "across {across}: the wall turned, {d:?}");
-        assert!((d.len() - 6.5).abs() < 0.01, "the wall grew along its line: {}", d.len());
+        assert!(
+            cross(d, dir(23.0)).abs() < 1e-9,
+            "across {across}: the wall turned, {d:?}"
+        );
+        assert!(
+            (d.len() - 6.5).abs() < 0.01,
+            "the wall grew along its line: {}",
+            d.len()
+        );
         assert_eq!(ed.undo_len(), u0 + 1, "one undo step per drag");
     }
 }
@@ -263,7 +350,11 @@ fn a_pulled_end_takes_steps_and_the_lock_projects() {
     ed.handle(Event::Move(to));
     ed.handle(Event::Release(to));
     let (a, nb) = wall_ends(&ed, id);
-    assert!(cross(nb - a, dir(60.0)).abs() < 1e-9, "15 degree step: {:?}", nb - a);
+    assert!(
+        cross(nb - a, dir(60.0)).abs() < 1e-9,
+        "15 degree step: {:?}",
+        nb - a
+    );
     // the lock, from the end of that wall: 48 degrees goes to the wall's own 60
     ed.tool.ortho = true;
     let _ = grab(&mut ed, id, crate::grips::Role::End(1));
@@ -271,7 +362,11 @@ fn a_pulled_end_takes_steps_and_the_lock_projects() {
     ed.handle(Event::Move(to));
     ed.handle(Event::Release(to));
     let (a, nb) = wall_ends(&ed, id);
-    assert!(cross(nb - a, dir(60.0)).abs() < 1e-9, "locked on its own direction: {:?}", nb - a);
+    assert!(
+        cross(nb - a, dir(60.0)).abs() < 1e-9,
+        "locked on its own direction: {:?}",
+        nb - a
+    );
     // Shift: free
     ed.tool.ortho_flip = true;
     let _ = grab(&mut ed, id, crate::grips::Role::End(1));
@@ -279,7 +374,10 @@ fn a_pulled_end_takes_steps_and_the_lock_projects() {
     ed.handle(Event::Move(to));
     ed.handle(Event::Release(to));
     let (a, nb) = wall_ends(&ed, id);
-    assert!((nb - a - to).len() < 1e-6, "Shift: the end goes where the pointer is");
+    assert!(
+        (nb - a - to).len() < 1e-6,
+        "Shift: the end goes where the pointer is"
+    );
 }
 
 /// A wall dragged by its middle grip moves along its own axis or across it.
@@ -295,6 +393,87 @@ fn a_wall_moved_by_its_grip_moves_across_its_axis() {
     let (a, nb) = wall_ends(&ed, id);
     let moved = a - v2(0.0, 0.0);
     assert!(moved.len() > 1.4, "the wall moved: {moved:?}");
-    assert!(moved.dot(dir(23.0)).abs() < 1e-9, "across the axis exactly: {moved:?}");
-    assert!((nb - a - b).len() < 1e-9, "the wall keeps its length and direction");
+    assert!(
+        moved.dot(dir(23.0)).abs() < 1e-9,
+        "across the axis exactly: {moved:?}"
+    );
+    assert!(
+        (nb - a - b).len() < 1e-9,
+        "the wall keeps its length and direction"
+    );
+}
+
+/// Closing an outline on its first point wins over every direction aid: the step pull and the
+/// strict lock, at every zoom.
+#[test]
+fn closing_an_outline_on_its_first_point_beats_the_pull() {
+    let mut ed = editor_with(&[]);
+    ed.set_mode(Mode::Polyline);
+    let z = ed.elevation;
+    // a turned slab outline, the last point 4 m from the first
+    let pts = [v2(0.0, 0.0), v2(3.8, 1.2), v2(5.0, 4.4), v2(1.1, 3.2)];
+    for v in views(&ed, v2(2.0, 2.0)) {
+        for lock in [false, true] {
+            ed.tool.ortho = lock;
+            let r = crate::snap_refine::radius_m(crate::snap_refine::snap_px(), v.scale);
+            let close = crate::snap_refine::closing_radius(pts[0], pts[1..].iter().copied(), r);
+            // the point nearest the first one that still closes, off every ray from the last point
+            let at = pts[0] + dir(115.0) * (0.9 * close);
+            ed.tool.radius = r;
+            ed.tool
+                .track_chain(at, crate::wall_tool::Chain::of(&pts, z, true));
+            let got = ed.wall_snapped();
+            assert!(
+                (got - pts[0]).len() < 1e-9,
+                "{} lock={lock}: went to {got:?}",
+                v.name
+            );
+        }
+    }
+}
+
+/// The 3D creation tools take the same aim: a beam or a floor edge lands on the step of the
+/// frame, the closing point of a floor outline wins, and Shift or a snap on an object frees it.
+#[test]
+fn the_3d_creation_tools_use_the_same_aim() {
+    use crate::edit3d::create::{Create, Kind};
+    use crate::edit3d::plane::WorkPlane as Wp;
+    use ddc_render::glam::Vec3;
+    let ed = editor_with(&[((0.0, 0.0), (6.0, 2.0))]);
+    let wp = Wp::level(ed.level, ed.elevation as f32);
+    let z = ed.elevation as f32;
+    let at = |p: V2| Vec3::new(p.x as f32, p.y as f32, z);
+    let ang = |a: Vec3, b: Vec3| ((b.y - a.y).atan2(b.x - a.x)).to_degrees();
+    let frame = 2.0_f64.atan2(6.0).to_degrees();
+    for kind in [Kind::Beam, Kind::Floor, Kind::Wall] {
+        let mut c = Create::new(kind);
+        // a segment starting on the turned wall's end follows the wall's frame: its own direction
+        c.pts = vec![at(v2(0.0, 0.0))];
+        let near = at(dir(frame + 3.0) * 4.0);
+        let got = c.aim(&ed, &wp, near, 0.1, false);
+        assert!(
+            (f64::from(ang(c.pts[0], got)) - frame).abs() < 1e-3,
+            "{kind:?}: {got:?}"
+        );
+        // an object snap keeps the cursor where it is
+        assert_eq!(c.aim(&ed, &wp, near, 0.1, true), near, "{kind:?}");
+    }
+    // Shift frees it
+    let mut ed = ed;
+    ed.tool.ortho_flip = true;
+    let mut c = Create::new(Kind::Beam);
+    c.pts = vec![at(v2(0.0, 0.0))];
+    let near = at(dir(frame + 3.0) * 4.0);
+    assert_eq!(c.aim(&ed, &wp, near, 0.1, false), near);
+    // the closing point of a floor outline wins over the pull
+    ed.tool.ortho_flip = false;
+    let mut c = Create::new(Kind::Floor);
+    c.pts = vec![
+        at(v2(0.0, 0.0)),
+        at(v2(4.0, 0.7)),
+        at(v2(5.0, 4.0)),
+        at(v2(1.0, 3.0)),
+    ];
+    let close = at(dir(100.0) * 0.05);
+    assert_eq!(c.aim(&ed, &wp, close, 0.1, false), close);
 }
