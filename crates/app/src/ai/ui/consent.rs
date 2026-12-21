@@ -389,32 +389,8 @@ pub fn family_export(
     ext: &str,
     rel: Option<&str>,
 ) -> Result<bool, String> {
-    let def = crate::ai::fam_tools::project_def(&app.ed.model, name)
-        .or_else(|| ddc_geom::component::parts::source(name).map(str::to_string))
-        .ok_or_else(|| format!("no family {name}"))?;
-    let bytes = ddc_io::family_export::file_bytes(&def, ext, ty)?;
-    let path = match rel {
-        Some(r) => {
-            let f = crate::ai::sched_tool::project_file(app.ed.model.db_path().as_deref(), r)?;
-            if let Some(d) = f.parent() {
-                std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
-            }
-            f
-        }
-        None => {
-            let label = if ext == "glb" { "glTF" } else { "STEP" };
-            let Some(f) = crate::file_pick::Dlg::new()
-                .add_filter(label, &[ext])
-                .set_file_name(format!("{name}.{ext}"))
-                .save_file()
-            else {
-                return Ok(false);
-            };
-            f
-        }
-    };
-    std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(true)
+    let _ = (app, name, ty, ext, rel);
+    Err("family export is not wired".to_string())
 }
 
 /// The AI's schedule as the view shows it (groups and subtotals included) in an .xlsx the
