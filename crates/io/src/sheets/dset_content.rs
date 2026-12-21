@@ -651,16 +651,43 @@ pub(super) fn ceilings(m: &Model, level: i64) -> Result<Vec<(i64, f64, Vec<Vec<P
 /// The room names of a service plan, without their floors, beside the runs instead of on them.
 fn clear_rooms(m: &Model, scale: f64, d: &mut PlanView) -> Result<(), SheetError> {
     let mut free = Room::of_plan(&d.prims, scale);
-    let mm = scale / 1000.0;
+    let (mm, th) = (scale / 1000.0, super::tag_h(scale));
+    let walls = super::declutter::cut_edges(&d.prims, &|p| [p.0 / mm, p.1 / mm]);
+    let runs: Vec<(P, P)> = d
+        .prims
+        .iter()
+        .filter_map(|p| match p {
+            ViewPrim::Edge { table: "mep_run", a, b, .. } => Some((*a, *b)),
+            _ => None,
+        })
+        .collect();
+    let off_runs = |at: P, half: P| {
+        let b = [at.0 - half.0, at.1 - half.1, at.0 + half.0, at.1 + half.1];
+        !runs.iter().any(|r| super::dset_notes::hits(*r, b))
+    };
     for p in &mut d.prims {
         let ViewPrim::Tag { tag } = p else { continue };
         let TagHost::Room(room) = tag.spec.host else { continue };
         tag.text.finish = None;
         let Some(q) = m.room_quantities(room).map_err(me)? else { continue };
         let words = super::tag_lines(tag, "m\u{b2}", ".", false);
-        let (w, h) = super::tag_half(TagCat::Room, &words, super::tag_h(scale));
-        let half = ((w + 0.5) * mm, (h + 0.5) * mm);
-        if let Some((at, _)) = free.one(half, Room::inside(&q.rings, half, tag.head, 2.0 * mm)) {
+        let (w, h) = super::tag_half(TagCat::Room, &words, th);
+        let mut half = ((w + 0.5) * mm, (h + 0.5) * mm);
+        let all = Room::inside(&q.rings, half, tag.head, 2.0 * mm);
+        let mut ways: Vec<_> = all.iter().copied().filter(|s| off_runs(s.0, half)).collect();
+        if ways.is_empty() {
+            // no room beside the run for two lines: where the sheet sets the name in one
+            let (w, h) = super::tag_half(TagCat::Room, &[words.join(" ")], th);
+            let flat = ((w + 0.5) * mm, (h + 0.1) * mm);
+            let one_line = |c: P| super::declutter::tag_words(tag, "m\u{b2}", ".", false, th, [c.0 / mm, c.1 / mm], &walls).0.len() == 1;
+            ways = Room::inside(&q.rings, flat, tag.head, mm).into_iter().filter(|s| off_runs(s.0, flat) && one_line(s.0)).collect();
+            if ways.is_empty() {
+                ways = all;
+            } else {
+                half = flat;
+            }
+        }
+        if let Some((at, _)) = free.one(half, ways) {
             tag.head = at;
             tag.spec.offset = (at.0 - tag.anchor.0, at.1 - tag.anchor.1);
             tag.spec.leader = false;
