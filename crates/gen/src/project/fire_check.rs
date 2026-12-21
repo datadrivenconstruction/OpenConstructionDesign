@@ -6,6 +6,7 @@
 //! heads clear of the columns and under the ceiling, pipes clear of the columns, and a
 //! standpipe with a landing valve on every storey within hose reach. Every number is a rule.
 
+use crate::math::Pm;
 use super::rules::{self, rule};
 use super::sprinkler::{bbox, coverage_by, grid_for, inside, P2, SAMPLES};
 use super::{svc, GProject, RoomKind};
@@ -80,7 +81,7 @@ pub(super) fn coverage_sq(poly: &[P2], heads: &[P2], hz: &Hazard) -> (f64, Optio
 
 /// Plan box of a column grown by `pad`.
 fn column_box(c: &GColumn, pad: f64) -> [f64; 4] {
-    let (cs, sn) = (c.rotation.cos().abs(), c.rotation.sin().abs());
+    let (cs, sn) = (c.rotation.cos_p().abs(), c.rotation.sin_p().abs());
     let hx = (cs * c.section.0 + sn * c.section.1) / 2.0 + pad;
     let hy = (sn * c.section.0 + cs * c.section.1) / 2.0 + pad;
     [c.at.0 - hx, c.at.1 - hy, c.at.0 + hx, c.at.1 + hy]
@@ -232,7 +233,7 @@ fn heads_of_storey(p: &GProject, k: usize, out: &mut Vec<String>) {
             out.push(format!("{what}: {per:.2} m2 per head over the {} m2 of the class", hz.area));
         }
         for h in &hs {
-            let near = hs.iter().filter(|o| *o != h).map(|o| (o.0 - h.0).hypot(o.1 - h.1)).fold(f64::MAX, f64::min);
+            let near = hs.iter().filter(|o| *o != h).map(|o| (o.0 - h.0).hypot_p(o.1 - h.1)).fold(f64::MAX, f64::min);
             if hs.len() > 1 && near > hz.spacing + 1e-6 {
                 out.push(format!("{what}: the head at {h:?} is {near:.2} m from the next, over {}", hz.spacing));
             }

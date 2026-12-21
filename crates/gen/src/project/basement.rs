@@ -3,6 +3,7 @@
 //! Storeys below ground. The corridors, stairs and lifts of the ground floor run straight
 //! down; the rest of the box under the building is parking, narrow leftovers are stores.
 
+use crate::math::Pm;
 use super::build::{hole_clear, shift, spin, stair_box};
 use super::names;
 use super::rules::rule_mm;
@@ -221,12 +222,12 @@ fn moved(g: &GLayout, o: (f64, f64)) -> GLayout {
 fn turn_of(ring: &[(f64, f64)]) -> f64 {
     let n = ring.len();
     let long = (0..n).map(|i| (ring[i], ring[(i + 1) % n])).max_by(|a, b| {
-        let l = |e: &((f64, f64), (f64, f64))| (e.1 .0 - e.0 .0).hypot(e.1 .1 - e.0 .1);
+        let l = |e: &((f64, f64), (f64, f64))| (e.1 .0 - e.0 .0).hypot_p(e.1 .1 - e.0 .1);
         l(a).total_cmp(&l(b))
     });
     let Some((a, b)) = long else { return 0.0 };
     let q = std::f64::consts::FRAC_PI_2;
-    let mut t = (b.1 - a.1).atan2(b.0 - a.0).rem_euclid(q);
+    let mut t = (b.1 - a.1).atan2_p(b.0 - a.0).rem_euclid(q);
     if t > q / 2.0 {
         t -= q;
     }
@@ -664,7 +665,7 @@ mod tests {
         let b = &p.basements[0].layout.slab;
         for i in 0..b.len() {
             let (a, c) = (b[i], b[(i + 1) % b.len()]);
-            let off = ((c.1 - a.1).atan2(c.0 - a.0) - t).rem_euclid(q);
+            let off = ((c.1 - a.1).atan2_p(c.0 - a.0) - t).rem_euclid(q);
             assert!(off.min(q - off) < 1e-6, "slab side {a:?}-{c:?} off the core by {off}");
         }
     }

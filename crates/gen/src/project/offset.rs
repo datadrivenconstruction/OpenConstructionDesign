@@ -6,6 +6,7 @@
 //! edge's straight-skeleton face (outer ring) or its mitered quad (convex courtyard), cut at
 //! the band depth; areas along the facade are exact for any shape.
 
+use crate::math::Pm;
 use super::footprint::{clean, signed_area, Region, P};
 use ddc_geom::roof::Footprint;
 use ddc_geom::{v2, V2};
@@ -42,7 +43,7 @@ fn sausages(r: &Region, d: f64) -> Vec<Vec<V2>> {
         let norm = |i: usize| {
             let (a, b) = (ring[i], ring[(i + 1) % n]);
             let e = sub(b, a);
-            let l = e.0.hypot(e.1);
+            let l = e.0.hypot_p(e.1);
             (-e.1 / l, e.0 / l)
         };
         for i in 0..n {
@@ -52,7 +53,7 @@ fn sausages(r: &Region, d: f64) -> Vec<Vec<V2>> {
             out.push(vec![q(a, -1.0), q(b, -1.0), q(b, 1.0), q(a, 1.0)]);
             // the corner at b: reflex when the ring turns right (region on the left)
             let (e0, e1) = (sub(b, a), sub(ring[(i + 2) % n], b));
-            if cross(e0, e1) < -1e-12 * e0.0.hypot(e0.1) * e1.0.hypot(e1.1) {
+            if cross(e0, e1) < -1e-12 * e0.0.hypot_p(e0.1) * e1.0.hypot_p(e1.1) {
                 let mn = norm((i + 1) % n);
                 let k = d / (1.0 + dot(m, mn));
                 let mi = v2(b.0 + (m.0 + mn.0) * k, b.1 + (m.1 + mn.1) * k);
@@ -239,7 +240,7 @@ impl RingBand {
 
 fn frame(a: P, b: P) -> (P, P, f64) {
     let e = sub(b, a);
-    let l = e.0.hypot(e.1);
+    let l = e.0.hypot_p(e.1);
     let u = (e.0 / l, e.1 / l);
     (u, (-u.1, u.0), l)
 }
@@ -263,7 +264,7 @@ fn skeleton_faces(ring: &[P]) -> Result<Vec<Vec<P>>, String> {
         }
         let pts: Vec<P> = f.pts.iter().map(|p| (p.x, p.y)).collect();
         // the face's own edge: the ring edge both of whose ends are on it at height zero
-        let on = |q: P| f.pts.iter().any(|p| p.z.abs() < 1e-6 && (p.x - q.0).hypot(p.y - q.1) < 1e-6);
+        let on = |q: P| f.pts.iter().any(|p| p.z.abs() < 1e-6 && (p.x - q.0).hypot_p(p.y - q.1) < 1e-6);
         let i = (0..n).find(|&i| on(ring[i]) && on(ring[(i + 1) % n])).unwrap_or(f.edge);
         if i < n && faces[i].is_empty() {
             faces[i] = pts;

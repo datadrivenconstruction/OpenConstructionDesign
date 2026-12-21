@@ -5,6 +5,7 @@
 //! and stubs; platforms with handrails and a ladder or stair where a valve is out of reach; the
 //! terminal points on the east wall; the rack over the walkway; the hall around it all.
 
+use crate::math::Pm;
 use ddc_geom::math::{v3, V3};
 use ddc_geom::mep::route3d::seg_seg_dist;
 use serde_json::{json, Value as J};
@@ -353,12 +354,12 @@ fn need(e: &Equip, t: &Topo) -> Need {
             (v3(hi.x + gap, lo.y, deck - DECK_T), v3(hi.x + gap + w, hi.y, deck), v3(1.0, 0.0, 0.0), v3(0.0, -1.0, 0.0))
         };
         let stair = deck >= rule("plant.access.stair_from");
-        let ship = stair && deck / rule("plant.stair.angle").to_radians().tan() > rule("plant.stair.max_run");
+        let ship = stair && deck / rule("plant.stair.angle").to_radians().tan_p() > rule("plant.stair.max_run");
         let caged = !stair && deck > rule("plant.ladder.cage_from");
         let run = if ship {
-            deck / ship_angle().0.to_radians().tan()
+            deck / ship_angle().0.to_radians().tan_p()
         } else if stair {
-            deck / rule("plant.stair.angle").to_radians().tan()
+            deck / rule("plant.stair.angle").to_radians().tan_p()
         } else {
             LADDER_D + if caged { rule("plant.ladder.hoop") } else { 0.0 }
         };
@@ -369,10 +370,10 @@ fn need(e: &Equip, t: &Topo) -> Need {
         // two means of access above the reach height: the other kind at the opposite end
         let second = (rule("plant.platform_exits") >= 2.0 && deck > reach).then(|| {
             // a ship ladder is no second kind of way up: the other end gets the caged ladder
-            let st = !stair && deck / rule("plant.stair.angle").to_radians().tan() <= rule("plant.stair.max_run");
+            let st = !stair && deck / rule("plant.stair.angle").to_radians().tan_p() <= rule("plant.stair.max_run");
             let cg = !st && deck > rule("plant.ladder.cage_from");
             let r = if st {
-                deck / rule("plant.stair.angle").to_radians().tan()
+                deck / rule("plant.stair.angle").to_radians().tan_p()
             } else {
                 LADDER_D + if cg { rule("plant.ladder.hoop") } else { 0.0 }
             };

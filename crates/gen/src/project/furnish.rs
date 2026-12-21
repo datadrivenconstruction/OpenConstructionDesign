@@ -6,6 +6,7 @@
 //! tall pieces keep off the windows, radiators sit under them, wet pieces gather on the wet
 //! side, and every drain is checked against its stack.
 
+use crate::math::Pm;
 use super::fit_rules::{
     fixture_at, hit, inside, Count, Face, Org, Placed, Rules, Run, Set, Sides, Slot, Step, EPS, R,
 };
@@ -134,7 +135,7 @@ impl<'a> Geo<'a> {
         for o in &self.l.openings {
             let wall = &self.l.walls[o.wall];
             let (dx, dy) = (wall.b.0 - wall.a.0, wall.b.1 - wall.a.1);
-            let len = dx.hypot(dy);
+            let len = dx.hypot_p(dy);
             if len < EPS {
                 continue;
             }
@@ -275,7 +276,7 @@ pub(crate) fn host_wall(l: &GLayout, at: (f64, f64), front: (f64, f64), body: &R
 pub(crate) fn rect_dist(r: &R, p: (f64, f64)) -> f64 {
     let dx = (r[0] - p.0).max(p.0 - r[2]).max(0.0);
     let dy = (r[1] - p.1).max(p.1 - r[3]).max(0.0);
-    dx.hypot(dy)
+    dx.hypot_p(dy)
 }
 
 /// What a room holds while it is being fitted out.
@@ -468,7 +469,7 @@ impl Cx<'_, '_> {
             if let Some((f, _)) = drain {
                 let far = [(zone[0], zone[1]), (zone[2], zone[1]), (zone[2], zone[3]), (zone[0], zone[3])]
                     .iter()
-                    .map(|c| (c.0 - f.at.0).hypot(c.1 - f.at.1))
+                    .map(|c| (c.0 - f.at.0).hypot_p(c.1 - f.at.1))
                     .fold(0.0, f64::max);
                 plan.fall = Some(far * self.rules.drainage.floor_fall);
             }
@@ -812,8 +813,8 @@ impl Cx<'_, '_> {
             while x <= c[2] - r + EPS {
                 let p = (x, y);
                 let clear = !self.st.taken.iter().chain(&self.g.columns).any(|t| rect_dist(t, p) < r - EPS)
-                    && !self.st.turning.iter().any(|(q, e)| (q.0 - x).hypot(q.1 - y) < r + e / 2.0 - EPS);
-                let dist = (x - mid.0).hypot(y - mid.1);
+                    && !self.st.turning.iter().any(|(q, e)| (q.0 - x).hypot_p(q.1 - y) < r + e / 2.0 - EPS);
+                let dist = (x - mid.0).hypot_p(y - mid.1);
                 if clear && best.is_none_or(|b| dist < b.0 - EPS) {
                     best = Some((dist, p));
                 }
@@ -1075,7 +1076,7 @@ impl Cx<'_, '_> {
             self.st.triangle = None;
             return Some(!need_tri);
         }
-        let d = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1);
+        let d = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot_p(a.1 - b.1);
         let legs = [d(pts[0], pts[1]), d(pts[1], pts[2]), d(pts[2], pts[0])];
         self.st.triangle = Some(legs);
         Some(!need_tri || triangle_ok(&legs, t.leg, t.sum))

@@ -4,6 +4,7 @@
 //! T, Y, X, H, a closed ring of arms around a court are all the same call) and the cut of a
 //! plate by a straight terrace line. No shape is a special case.
 
+use crate::math::Pm;
 use super::{dot, perp, seg_dist, sub, unit, P};
 use crate::project::arrange::Arrangement;
 use crate::project::footprint::{self, Region};
@@ -74,7 +75,7 @@ pub(crate) fn clip_half(r: &Region, dir: P, limit: f64) -> Option<Region> {
         ring_segs(ring, &mut segs);
     }
     let ((x0, y0), (x1, y1)) = footprint::bbox(&r.outer);
-    let reach = (x1 - x0).hypot(y1 - y0) + 1.0;
+    let reach = (x1 - x0).hypot_p(y1 - y0) + 1.0;
     let c = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
     let t = perp(dir);
     // the line through the point of the line nearest the box centre

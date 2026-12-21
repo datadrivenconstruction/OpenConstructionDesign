@@ -7,6 +7,7 @@
 //! else by `site.split_lift` a platform lift beside each flight or a second lift, and every
 //! room keeps a barrier-free way to an entrance.
 
+use crate::math::Pm;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::super::footprint::{self, P};
@@ -325,7 +326,7 @@ impl GSplit {
                 Some(c) => {
                     let across = |j: &usize| {
                         let (a, b) = (r.ring[*j], r.ring[(*j + 1) % m]);
-                        let l = (b.0 - a.0).hypot(b.1 - a.1);
+                        let l = (b.0 - a.0).hypot_p(b.1 - a.1);
                         if l <= self.tol {
                             1.0
                         } else {
@@ -389,7 +390,7 @@ fn face_area(f: &Face) -> f64 {
 
 /// The ring with `q` made a vertex where it lies on an edge.
 fn insert(r: &[P], q: P, tol: f64) -> Vec<P> {
-    if r.iter().any(|v| (v.0 - q.0).hypot(v.1 - q.1) <= tol) {
+    if r.iter().any(|v| (v.0 - q.0).hypot_p(v.1 - q.1) <= tol) {
         return r.to_vec();
     }
     let n = r.len();
@@ -404,7 +405,7 @@ fn insert(r: &[P], q: P, tol: f64) -> Vec<P> {
 }
 
 fn vertex(r: &[P], q: P, tol: f64) -> Option<usize> {
-    r.iter().position(|v| (v.0 - q.0).hypot(v.1 - q.1) <= tol)
+    r.iter().position(|v| (v.0 - q.0).hypot_p(v.1 - q.1) <= tol)
 }
 
 /// A region parted along chords that run through it from boundary to boundary: a chord
@@ -476,7 +477,7 @@ fn door_points(l: &GLayout) -> Vec<(P, f64, usize)> {
     let mut out = vec![];
     for (k, o) in l.openings.iter().enumerate().filter(|(_, o)| o.door) {
         let w = &l.walls[o.wall];
-        let len = (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1);
+        let len = (w.b.0 - w.a.0).hypot_p(w.b.1 - w.a.1);
         if len <= 0.0 {
             continue;
         }
@@ -551,7 +552,7 @@ fn flight(
     above: (f64, &[Vec<P>]),
 ) -> Option<(GStair, Option<GFixture>)> {
     let (a, b) = span(room, c, tol)?;
-    let len = (b.0 - a.0).hypot(b.1 - a.1);
+    let len = (b.0 - a.0).hypot_p(b.1 - a.1);
     let th = WallRole::Exterior.thickness();
     let clear = len - th;
     if len <= tol || clear <= tol {
@@ -568,12 +569,12 @@ fn flight(
             vec![(along(pw + gap + w * 0.5), w, Some(along(pw * 0.5))), (along(w * 0.5), w, Some(along(clear - pw * 0.5)))]
         }
     };
-    let angle = (-c.low.1).atan2(-c.low.0);
+    let angle = (-c.low.1).atan2_p(-c.low.0);
     let reach = WallRole::Corridor.thickness();
     let mut doors: Vec<P> = vec![];
     for o in l.openings.iter().filter(|o| o.door) {
         let w = &l.walls[o.wall];
-        let wl = (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1);
+        let wl = (w.b.0 - w.a.0).hypot_p(w.b.1 - w.a.1);
         if wl <= tol {
             continue;
         }
@@ -584,7 +585,7 @@ fn flight(
     }
     let clear_of = |ring: &[P]| doors.iter().all(|q| !inside(*q, ring) && dist_ring(*q, ring) > reach);
     // a door beside a flight counts only at its ends, where people step on and off
-    let d = (angle.cos(), angle.sin());
+    let d = (angle.cos_p(), angle.sin_p());
     let ends_clear = |ring: &[P]| {
         if ring.len() != 4 {
             return clear_of(ring);
@@ -592,7 +593,7 @@ fn flight(
         let ends: Vec<(P, P)> = (0..4)
             .map(|i| (ring[i], ring[(i + 1) % 4]))
             .filter(|(a, b)| {
-                let l = (b.0 - a.0).hypot(b.1 - a.1);
+                let l = (b.0 - a.0).hypot_p(b.1 - a.1);
                 l > tol && ((b.0 - a.0) * d.0 + (b.1 - a.1) * d.1).abs() <= 1e-6 * l
             })
             .collect();
@@ -632,7 +633,7 @@ fn flight(
                     family: PLATFORM.0,
                     ty: PLATFORM.1,
                     at: (q.0 + n.0 * pd * 0.5, q.1 + n.1 * pd * 0.5),
-                    rotation: n.0.atan2(-n.1),
+                    rotation: n.0.atan2_p(-n.1),
                     wall: None,
                     z: 0.0,
                 })
@@ -672,7 +673,7 @@ fn through(l: &GLayout, rooms: &[PRoom], i: usize, c: &GCut, tol: f64) -> Option
     let mut faces = 0;
     for e in 0..4 {
         let (a, b) = (r[e], r[(e + 1) % 4]);
-        let len = (b.0 - a.0).hypot(b.1 - a.1);
+        let len = (b.0 - a.0).hypot_p(b.1 - a.1);
         if len <= tol || ((b.0 - a.0) * c.low.0 + (b.1 - a.1) * c.low.1).abs() > tol * len {
             continue;
         }
@@ -687,7 +688,7 @@ fn through(l: &GLayout, rooms: &[PRoom], i: usize, c: &GCut, tol: f64) -> Option
         }
         let w = l.walls.iter().position(|w| dist_seg(m, w.a, w.b) <= tol)?;
         let wall = &l.walls[w];
-        let wl = (wall.b.0 - wall.a.0).hypot(wall.b.1 - wall.a.1);
+        let wl = (wall.b.0 - wall.a.0).hypot_p(wall.b.1 - wall.a.1);
         if wl <= tol {
             return None;
         }
@@ -740,7 +741,7 @@ fn check_cut(spec: &ProjectSpec, p: &GProject, c: &GCut, drop: f64, tol: f64) ->
                 return Err(format!("{}: a door in a wall on the cut would join two half-levels", st.name));
             }
             if let Some(s) = c.spans(w.a, w.b, tol) {
-                let x = (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1) * s;
+                let x = (w.b.0 - w.a.0).hypot_p(w.b.1 - w.a.1) * s;
                 if x > o.along - tol && x < o.along + o.width + tol {
                     return Err(format!("{}: a door or window stands on the cut", st.name));
                 }
@@ -788,7 +789,7 @@ pub(in super::super) fn candidates(spec: &ProjectSpec, p: &GProject, downhill: P
     let court: Vec<Vec<P>> = p.court.iter().cloned().collect();
     let mut cands: Vec<GCut> = vec![];
     for w in &l.walls {
-        let len = (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1);
+        let len = (w.b.0 - w.a.0).hypot_p(w.b.1 - w.a.1);
         if len <= tol {
             continue;
         }
@@ -862,7 +863,7 @@ fn part_walls(l: &mut GLayout, c: &GCut, tol: f64) {
         let w = l.walls[i].clone();
         let Some(t) = c.spans(w.a, w.b, tol) else { continue };
         let x = (w.a.0 + (w.b.0 - w.a.0) * t, w.a.1 + (w.b.1 - w.a.1) * t);
-        let cut = (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1) * t;
+        let cut = (w.b.0 - w.a.0).hypot_p(w.b.1 - w.a.1) * t;
         let j = l.walls.len();
         l.walls[i].b = x;
         let far = c.f(w.b) > 0.0;
@@ -920,7 +921,7 @@ fn shaft_in(r: &[P]) -> Option<Vec<P>> {
     let margin = build::lift_inset() * 2.0 + WallRole::Party.thickness();
     let e0 = (r[1].0 - r[0].0, r[1].1 - r[0].1);
     let e1 = (r[2].0 - r[1].0, r[2].1 - r[1].1);
-    let (l0, l1) = (e0.0.hypot(e0.1), e1.0.hypot(e1.1));
+    let (l0, l1) = (e0.0.hypot_p(e0.1), e1.0.hypot_p(e1.1));
     if l0 <= 0.0 || l1 <= 0.0 {
         return None;
     }
@@ -966,7 +967,7 @@ fn second_lift(p: &GProject, sp: &GSplit, need: &[u32]) -> Option<(Vec<(u32, usi
         for (k, st) in p.blocks() {
             let same = st.layout.rooms.iter().zip(&st.rooms).position(|(g, x)| {
                 let m = footprint::centroid(&g.polygon);
-                x.kind == pr.kind && (m.0 - c.0).hypot(m.1 - c.1) <= tol && (area(&g.polygon) - a).abs() <= tol
+                x.kind == pr.kind && (m.0 - c.0).hypot_p(m.1 - c.1) <= tol && (area(&g.polygon) - a).abs() <= tol
             });
             if let Some(j) = same {
                 rooms.push((k, j));
@@ -1125,7 +1126,7 @@ fn open_side(a: &[P], b: &[P], walls: &[GWall], tol: f64) -> Option<P> {
     let (n, m) = (a.len(), b.len());
     for i in 0..n {
         let (p, q) = (a[i], a[(i + 1) % n]);
-        let len = (q.0 - p.0).hypot(q.1 - p.1);
+        let len = (q.0 - p.0).hypot_p(q.1 - p.1);
         if len <= tol {
             continue;
         }
@@ -1162,7 +1163,7 @@ pub fn barrier_free(p: &GProject) -> Vec<String> {
     let level = |q: P| {
         !p.site.terrain
             || p.site.approaches.iter().any(|a| {
-                (a.door.0 - q.0).hypot(a.door.1 - q.1) <= tol && matches!(a.kind, Some(Approach::Grade) | Some(Approach::Ramp))
+                (a.door.0 - q.0).hypot_p(a.door.1 - q.1) <= tol && matches!(a.kind, Some(Approach::Grade) | Some(Approach::Ramp))
             })
     };
     let mut gr = Graph::default();
@@ -1218,7 +1219,7 @@ pub fn barrier_free(p: &GProject) -> Vec<String> {
     for i in 0..lifts.len() {
         for j in i + 1..lifts.len() {
             let (a, b) = (lifts[i].0, lifts[j].0);
-            if (a.0 - b.0).hypot(a.1 - b.1) <= tol {
+            if (a.0 - b.0).hypot_p(a.1 - b.1) <= tol {
                 gr.join(lifts[i].1, lifts[j].1);
             }
         }

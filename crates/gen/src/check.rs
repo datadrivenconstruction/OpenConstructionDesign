@@ -3,6 +3,7 @@
 //! Validity of a layout without a model: every generator passes this before it returns.
 //! The model's own integrity check is the second gate, in the tests of the app crate.
 
+use crate::math::Pm;
 use crate::{GLayout, GRoom, GWall};
 
 const EPS: f64 = 1e-6;
@@ -210,12 +211,12 @@ pub fn miter_clear(walls: &[GWall], k: usize) -> (f64, f64) {
             }
             for o_at_a in [true, false] {
                 let q = if o_at_a { o.a } else { o.b };
-                if (q.0 - p.0).hypot(q.1 - p.1) > EPS {
+                if (q.0 - p.0).hypot_p(q.1 - p.1) > EPS {
                     continue;
                 }
                 let v = away(o, o_at_a);
                 let phi = (u.0 * v.0 + u.1 * v.1).clamp(-1.0, 1.0).acos().max(0.17);
-                c = c.max(half / (phi / 2.0).tan());
+                c = c.max(half / (phi / 2.0).tan_p());
             }
         }
         c
@@ -516,7 +517,7 @@ mod tests {
     #[test]
     fn rooms_on_a_slanted_wall_meet_without_overlap() {
         for deg in [0.0f64, 17.0, 30.0, 45.0, 61.0, 77.7] {
-            let (s, c) = deg.to_radians().sin_cos();
+            let (s, c) = deg.to_radians().sin_cos_p();
             let rot = |p: P| (12.3 + p.0 * c - p.1 * s, 4.7 + p.0 * s + p.1 * c);
             let a = room([(0.0, 0.0), (7.3, 7.3), (7.3, 0.0)].map(rot).to_vec());
             let b = room([(0.0, 0.0), (0.0, 7.3), (7.3, 7.3)].map(rot).to_vec());
@@ -545,7 +546,7 @@ mod tests {
     /// Slab holes of a core turned with a round plate share a box, not area.
     #[test]
     fn turned_slab_holes_side_by_side_do_not_overlap() {
-        let (s, c) = 30f64.to_radians().sin_cos();
+        let (s, c) = 30f64.to_radians().sin_cos_p();
         let rot = |p: P| (p.0 * c - p.1 * s, p.0 * s + p.1 * c);
         let lift = [(0.0, 0.0), (2.4, 0.0), (2.4, 2.6), (0.0, 2.6)].map(rot).to_vec();
         let stair = [(2.4, 0.0), (5.4, 0.0), (5.4, 6.0), (2.4, 6.0)].map(rot).to_vec();

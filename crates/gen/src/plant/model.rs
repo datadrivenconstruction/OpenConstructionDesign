@@ -6,6 +6,7 @@
 //! size, cut at every bend, tee and reducer and at the longest standard length, meeting end to
 //! end and at the nozzle stacks' connectors.
 
+use crate::math::Pm;
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
 
@@ -132,7 +133,7 @@ impl Orient {
         } else if d.z < -0.5 {
             (Orient::D, 0.0)
         } else {
-            (Orient::H, d.y.atan2(d.x))
+            (Orient::H, d.y.atan2_p(d.x))
         }
     }
     fn axis(self) -> V3 {
@@ -284,7 +285,7 @@ fn straight(pts: Vec<V3>) -> Vec<V3> {
 fn fall_pct(pts: &[V3]) -> f64 {
     let mut pct: Option<f64> = None;
     for w in pts.windows(2) {
-        let run = (w[1].x - w[0].x).hypot(w[1].y - w[0].y);
+        let run = (w[1].x - w[0].x).hypot_p(w[1].y - w[0].y);
         let dz = w[1].z - w[0].z;
         if run < 1e-6 || dz.abs() > run {
             continue;

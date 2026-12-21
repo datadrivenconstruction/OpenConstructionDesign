@@ -6,6 +6,7 @@
 //! single project, then the block is checked as a whole. Every decision names its rule.
 //! Coordinates are the block's frame in metres; each brief's `origin` places its plot.
 
+use crate::math::Pm;
 use super::footprint::{self, P};
 use super::rules::{def, rule, Layer, RuleSet};
 use super::{build_project, check_project, merge_patch, parse_spec, GProject, Gates, ProjectSpec};
@@ -125,7 +126,7 @@ fn dist_seg(p: P, a: P, b: P) -> f64 {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let l2 = dx * dx + dy * dy;
     let t = if l2 > 0.0 { (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
-    (a.0 + dx * t - p.0).hypot(a.1 + dy * t - p.1)
+    (a.0 + dx * t - p.0).hypot_p(a.1 + dy * t - p.1)
 }
 
 fn dist_ring(p: P, r: &[P]) -> f64 {
@@ -172,7 +173,7 @@ fn width(r: &[P]) -> f64 {
     (0..n)
         .map(|i| {
             let (a, b) = (r[i], r[(i + 1) % n]);
-            let l = (b.0 - a.0).hypot(b.1 - a.1);
+            let l = (b.0 - a.0).hypot_p(b.1 - a.1);
             if l <= 0.0 {
                 return f64::MAX;
             }
@@ -186,7 +187,7 @@ fn bbox_gap(a: &[P], b: &[P]) -> f64 {
     let ((bx0, by0), (bx1, by1)) = footprint::bbox(b);
     let dx = (bx0 - ax1).max(ax0 - bx1).max(0.0);
     let dy = (by0 - ay1).max(ay0 - by1).max(0.0);
-    dx.hypot(dy)
+    dx.hypot_p(dy)
 }
 
 fn points(v: &J, path: &str) -> Result<Vec<P>, String> {
@@ -299,7 +300,7 @@ fn corner(r: &[P], edges: &[Edge]) -> bool {
         .filter(|&e| edges[e] == Edge::Street)
         .map(|e| {
             let (a, b) = (r[e], r[(e + 1) % n]);
-            let l = (b.0 - a.0).hypot(b.1 - a.1);
+            let l = (b.0 - a.0).hypot_p(b.1 - a.1);
             ((b.0 - a.0) / l, (b.1 - a.1) / l)
         })
         .collect();
@@ -320,7 +321,7 @@ fn nearest(a: P, b: P, r: &[P]) -> (f64, P, P) {
     for j in 0..m {
         let (c, d) = (r[j], r[(j + 1) % m]);
         for (p, q) in [(a, foot(a, c, d)), (b, foot(b, c, d)), (foot(c, a, b), c), (foot(d, a, b), d)] {
-            let l = (q.0 - p.0).hypot(q.1 - p.1);
+            let l = (q.0 - p.0).hypot_p(q.1 - p.1);
             if l < best.0 {
                 best = (l, p, q);
             }
@@ -371,7 +372,7 @@ fn setbacks(i: usize, edges: &[Edge], rs: &RuleSet, h: &[f64], spacing: f64, sun
                 }
             };
             let (a, b) = (ring[k], ring[(k + 1) % n]);
-            let l = (b.0 - a.0).hypot(b.1 - a.1);
+            let l = (b.0 - a.0).hypot_p(b.1 - a.1);
             if l <= tol() {
                 return best;
             }
@@ -672,7 +673,7 @@ pub fn height(p: &GProject, allowance: f64) -> f64 {
     let rise = std::iter::once(&p.roof)
         .chain(&p.extra_roofs)
         .filter(|r| r.slope > super::FLAT_FALL_DEG + tol() && r.ring.len() >= 3)
-        .map(|r| r.slope.to_radians().tan() * width(&r.ring) * 0.5)
+        .map(|r| r.slope.to_radians().tan_p() * width(&r.ring) * 0.5)
         .fold(0.0, f64::max);
     p.roof.elevation + allowance + rise
 }

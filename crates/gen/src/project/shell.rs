@@ -23,6 +23,7 @@
 //! `top(s) = z0 + wave*cos(2*pi*waves*s/L)`; roof
 //! `z = z0 + wave*cos(..)*rho^2 + crown*(1 + cos(pi*rho))/2`.
 
+use crate::math::Pm;
 use super::rules::rule;
 use super::{GProject, ProjectSpec};
 use crate::GenError;
@@ -141,7 +142,7 @@ fn sub(a: P, b: P) -> P {
     (a.0 - b.0, a.1 - b.1)
 }
 fn dist(a: P, b: P) -> f64 {
-    (a.0 - b.0).hypot(a.1 - b.1)
+    (a.0 - b.0).hypot_p(a.1 - b.1)
 }
 fn cross(a: P, b: P) -> f64 {
     a.0 * b.1 - a.1 * b.0
@@ -150,7 +151,7 @@ fn dot(a: P, b: P) -> f64 {
     a.0 * b.0 + a.1 * b.1
 }
 fn norm(a: P) -> P {
-    let l = a.0.hypot(a.1);
+    let l = a.0.hypot_p(a.1);
     if l < 1e-12 {
         (0.0, 0.0)
     } else {
@@ -236,8 +237,8 @@ impl Ring {
         let kap: Vec<f64> = (0..n)
             .map(|i| {
                 let (a, b) = (dirs[(i + n - 1) % n], dirs[i]);
-                let turn = cross(a, b).atan2(dot(a, b));
-                let lc = (a.0.hypot(a.1) + b.0.hypot(b.1)) / 2.0;
+                let turn = cross(a, b).atan2_p(dot(a, b));
+                let lc = (a.0.hypot_p(a.1) + b.0.hypot_p(b.1)) / 2.0;
                 turn / lc.max(1e-9)
             })
             .collect();
@@ -352,19 +353,19 @@ impl Form {
         TAU * self.waves * s / self.ring.len
     }
     fn swell(&self, s: f64) -> f64 {
-        0.5 + 0.5 * (self.phase(s) + self.ph_swell).cos()
+        0.5 + 0.5 * (self.phase(s) + self.ph_swell).cos_p()
     }
     fn lean_at(&self, s: f64) -> f64 {
-        0.5 + 0.5 * (self.phase(s) + self.ph_lean).cos()
+        0.5 + 0.5 * (self.phase(s) + self.ph_lean).cos_p()
     }
     fn top(&self, s: f64) -> f64 {
-        self.z0 + self.wave * self.phase(s).cos()
+        self.z0 + self.wave * self.phase(s).cos_p()
     }
     /// How far the skin stands out from the slab outline at arc length `s` and height share `t`.
     fn offset(&self, s: f64, t: f64) -> f64 {
         let k = self.ring.at(s).2;
         let raw = self.gap
-            + self.bulge * self.swell(s) * (PI * t.clamp(0.0, 1.0).powf(self.q)).sin().max(0.0)
+            + self.bulge * self.swell(s) * (PI * t.clamp(0.0, 1.0).powf_p(self.q)).sin_p().max(0.0)
             + self.lean * self.lean_at(s) * t;
         if k < 0.0 {
             raw.min(self.concave / -k)
@@ -390,8 +391,8 @@ impl Form {
         let dir = norm(sub(e, self.c));
         let i = (self.c.0 + dir.0 * self.r_in, self.c.1 + dir.1 * self.r_in);
         let z = self.z0
-            + self.wave * self.phase(s).cos() * rho * rho
-            + self.crown * 0.5 * (1.0 + (PI * rho).cos());
+            + self.wave * self.phase(s).cos_p() * rho * rho
+            + self.crown * 0.5 * (1.0 + (PI * rho).cos_p());
         [i.0 + (e.0 - i.0) * rho, i.1 + (e.1 - i.1) * rho, z]
     }
     fn rim(&self) -> f64 {
@@ -423,7 +424,7 @@ fn sector_bounds(r: &Ring, k: usize) -> Vec<f64> {
     let sharp: Vec<f64> = (0..n)
         .filter(|&i| {
             let (a, b) = (sub(r.pts[i], r.pts[(i + n - 1) % n]), sub(r.pts[(i + 1) % n], r.pts[i]));
-            cross(a, b).atan2(dot(a, b)).abs() > SHARP_TURN.to_radians()
+            cross(a, b).atan2_p(dot(a, b)).abs() > SHARP_TURN.to_radians()
         })
         .map(|i| r.cum[i])
         .collect();
@@ -629,7 +630,7 @@ pub fn envelope(outer: &[P], zg: f64, h: f64, plant: &[(P, f64)]) -> Result<GShe
         / samples as f64;
     let (k, m) = plan(ring.len, r_mean, r_in);
     let wave = rule("massing.shell_wave");
-    let lean = h * rule("massing.shell_lean").to_radians().tan();
+    let lean = h * rule("massing.shell_lean").to_radians().tan_p();
     let mut f = Form {
         ring,
         c,
@@ -645,7 +646,7 @@ pub fn envelope(outer: &[P], zg: f64, h: f64, plant: &[(P, f64)]) -> Result<GShe
         concave: rule("massing.shell_concave"),
         ph_swell: rule("massing.shell_phase_swell").to_radians(),
         ph_lean: rule("massing.shell_phase_lean").to_radians(),
-        q: 0.5f64.ln() / rule("massing.shell_peak").ln(),
+        q: 0.5f64.ln_p() / rule("massing.shell_peak").ln_p(),
     };
     let want = rule("massing.shell_plant_clear");
     let lift = plant
@@ -786,7 +787,7 @@ mod tests {
     use serde_json::json;
 
     fn ellipse(a: f64, b: f64, n: usize) -> Vec<P> {
-        (0..n).map(|i| { let t = TAU * i as f64 / n as f64; (a * t.cos(), b * t.sin()) }).collect()
+        (0..n).map(|i| { let t = TAU * i as f64 / n as f64; (a * t.cos_p(), b * t.sin_p()) }).collect()
     }
 
     fn with<T>(patch: serde_json::Value, f: impl FnOnce() -> T) -> T {

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The fit-out rules against the library, and fitted-out projects against the audit.
 
+use crate::math::Pm;
 use super::fit_audit::{audit, connections};
 use super::fit_rules::{rules_for, Placed, Rules};
 use super::{build_project, parse_spec, GProject, ProjectSpec};
@@ -385,7 +386,7 @@ fn classroom_pairs_face_the_board_within_the_occupancy() {
         let board = fx.iter().find(|f| f.family == fam(&rules, "board")).expect("a board");
         // from each chair the pupil looks over the desk to the board
         for c in fx.iter().filter(|f| f.family == fam(&rules, "chair")) {
-            let d2 = |f: &GFixture| (f.at.0 - c.at.0).hypot(f.at.1 - c.at.1);
+            let d2 = |f: &GFixture| (f.at.0 - c.at.0).hypot_p(f.at.1 - c.at.1);
             // the teacher's chair sits by no pupil desk
             let Some(&&d) = desks.iter().min_by(|x, y| d2(***x).total_cmp(&d2(***y))) else { continue };
             if d2(d) >= 1.0 {

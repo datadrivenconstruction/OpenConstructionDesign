@@ -5,6 +5,7 @@
 //! the cooling units, their chilled water headers in the floor void joined into a ring, and
 //! two cable trays over each row on their own trunks.
 
+use crate::math::Pm;
 use ddc_geom::math::{v3, V3};
 
 use std::f64::consts::FRAC_PI_2;
@@ -78,7 +79,7 @@ impl Plan {
 
 /// Turn of a family whose front (local -y) faces the plan direction `f`.
 fn facing(f: (f64, f64)) -> f64 {
-    f.0.atan2(-f.1)
+    f.0.atan2_p(-f.1)
 }
 
 fn plan_hall(p: &GProject, h: &DcRoom, rack: &Lib, crahs: &[Lib], cd: f64) -> Plan {

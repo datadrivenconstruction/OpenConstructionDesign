@@ -5,6 +5,7 @@
 //! pressurise the stairs of a tall building, and the car
 //! of every lift shaft. Every number is a rule.
 
+use crate::math::Pm;
 use ddc_geom::math::{v3, V3};
 use ddc_geom::mep::PipeMaterial;
 
@@ -95,7 +96,7 @@ fn riser_spot(p: &GProject, a: P2, xs: &[f64]) -> P2 {
             let n = (std::f64::consts::TAU * r / step).ceil() as usize;
             (0..n).map(move |j| (r, std::f64::consts::TAU * j as f64 / n as f64))
         })
-        .map(|(r, t)| (a0.0 + r * t.cos(), a0.1 + r * t.sin()))
+        .map(|(r, t)| (a0.0 + r * t.cos_p(), a0.1 + r * t.sin_p()))
         .find(|&q| clear(q))
         .unwrap_or(a0)
 }
@@ -125,7 +126,7 @@ pub(super) fn edge_dist(poly: &[P2], q: P2) -> f64 {
             let (dx, dy) = (b.0 - a.0, b.1 - a.1);
             let l2 = dx * dx + dy * dy;
             let t = if l2 > 0.0 { (((q.0 - a.0) * dx + (q.1 - a.1) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
-            (q.0 - a.0 - t * dx).hypot(q.1 - a.1 - t * dy)
+            (q.0 - a.0 - t * dx).hypot_p(q.1 - a.1 - t * dy)
         })
         .fold(f64::MAX, f64::min)
 }
@@ -522,7 +523,7 @@ pub(crate) fn ports(p: &GProject) -> Vec<V3> {
 /// sample out of reach.
 #[cfg_attr(not(test), allow(dead_code))]
 pub(super) fn coverage(poly: &[P2], heads: &[P2], reach: f64, step: f64) -> (f64, Option<P2>) {
-    coverage_by(poly, step, |q| heads.iter().any(|h| (h.0 - q.0).hypot(h.1 - q.1) <= reach))
+    coverage_by(poly, step, |q| heads.iter().any(|h| (h.0 - q.0).hypot_p(h.1 - q.1) <= reach))
 }
 
 /// The share of a room's floor samples, every `step`, that `hit` accepts, and the first that

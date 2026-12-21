@@ -3,6 +3,7 @@
 //! The process topology of each kind of plant: units sized from the duty by the rules, their
 //! nozzles with the valves and instruments they ask for, and the lines between them.
 
+use crate::math::Pm;
 use std::f64::consts::PI;
 
 use ddc_geom::math::V3;
@@ -385,7 +386,7 @@ fn boiler_house(t: &mut Topo, b: &Brief) -> Result<(), String> {
     let gas = unit * MJ_PER_KWH / (rule("plant.boiler.efficiency") * rule("plant.fuel.lhv"));
     let fg = gas * (FLUE_PER_GAS + (rule("plant.flue.excess_air") - 1.0) * AIR_PER_GAS) * (T0 + rule("plant.flue.temp")) / T0;
     let d_flue = size::round_up(size::d_of_area(fg / 3600.0 / rule("plant.flue.velocity")), rule("plant.flue.step"));
-    let bd = BOILER_D_K * unit.powf(BOILER_D_EXP);
+    let bd = BOILER_D_K * unit.powf_p(BOILER_D_EXP);
     let (mut boilers, mut sup, mut ret, mut gasn) = (vec![], vec![], vec![], vec![]);
     for i in 0..total {
         let dims = Dims { d: bd, l: BOILER_L_PER_D * bd, kw: unit, h: 0.0 };
@@ -637,7 +638,7 @@ fn distillation(t: &mut Topo, q: f64, q_d: f64) -> Result<Distil, String> {
         let tubes = area / (PI * TUBE_OD * tube_l);
         vessel_d(BUNDLE_K * TUBE_PITCH * TUBE_OD * tubes.sqrt())
     };
-    let lmtd = |d1: f64, d2: f64| if (d1 - d2).abs() < 1e-6 { d1 } else { (d1 - d2) / (d1 / d2).ln() };
+    let lmtd = |d1: f64, d2: f64| if (d1 - d2).abs() < 1e-6 { d1 } else { (d1 - d2) / (d1 / d2).ln_p() };
 
     let vol = q * rule("plant.column.hold") / 60.0;
     let hd = rule("plant.column.hd");
@@ -741,7 +742,7 @@ fn process_line(t: &mut Topo, b: &Brief) -> Result<(), String> {
     // product cooler: counterflow shell-and-tube on cooling water
     let kw_c = size::heat_of(q_p, t_hot - t_out, t_out);
     let cw = size::heat_flow(kw_c, cw_dt, cw_in);
-    let lmtd = if (dt1 - dt2).abs() < 1e-6 { dt1 } else { (dt1 - dt2) / (dt1 / dt2).ln() };
+    let lmtd = if (dt1 - dt2).abs() < 1e-6 { dt1 } else { (dt1 - dt2) / (dt1 / dt2).ln_p() };
     let u = rule("plant.hx.u");
     let area = kw_c * W_PER_KW / (u * lmtd) * (1.0 + rule("plant.hx.margin"));
     let tube_l = rule("plant.hx.tube_l");

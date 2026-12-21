@@ -5,6 +5,7 @@
 //! design against the rules the model applies when the runs are written (fittings fit, every
 //! end meets something, one tree per system, approach, fall, size and load) plus clashes.
 
+use crate::math::Pm;
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
@@ -226,7 +227,7 @@ impl Norms {
             return sum;
         }
         let c = |i: usize| self.j["supply"]["peak"][use_][i].as_f64().unwrap_or_else(|| panic!("services_norms.json: no peak row {use_}"));
-        (c(0) * sum.powf(c(1)) - c(2)).clamp(max.min(sum), sum)
+        (c(0) * sum.powf_p(c(1)) - c(2)).clamp(max.min(sum), sum)
     }
     pub fn lu(&self, fam: &str) -> f64 {
         self.j["supply"]["lu"][fam].as_f64().unwrap_or(0.0)
@@ -323,14 +324,14 @@ fn local_ports(fam: &str, ty: &str) -> (Vec<Local>, bool) {
 }
 
 fn rot(f: &GFixture, p: (f64, f64)) -> (f64, f64) {
-    let (c, s) = (f.rotation.cos(), f.rotation.sin());
+    let (c, s) = (f.rotation.cos_p(), f.rotation.sin_p());
     (f.at.0 + c * p.0 - s * p.1, f.at.1 + s * p.0 + c * p.1)
 }
 
 /// Service connectors of a fixture, in plan with z above the fixture's level.
 pub fn svc_ports(f: &GFixture) -> Vec<SvcPort> {
     let (loc, source) = local_ports(f.family, f.ty);
-    let (c, s) = (f.rotation.cos(), f.rotation.sin());
+    let (c, s) = (f.rotation.cos_p(), f.rotation.sin_p());
     loc.into_iter()
         .map(|(name, sys, p, d, size, flow)| {
             let (x, y) = rot(f, (p.0, p.1));
@@ -460,11 +461,11 @@ impl Side {
     }
     /// Plan direction a wall-hosted family looks into the room with.
     pub fn wall_rot(&self) -> f64 {
-        self.t.1.atan2(self.t.0)
+        self.t.1.atan2_p(self.t.0)
     }
     /// Turn of a floor family whose back (local +y) faces this side's wall.
     pub fn back_rot(&self) -> f64 {
-        (-self.t.1).atan2(-self.t.0)
+        (-self.t.1).atan2_p(-self.t.0)
     }
     /// No opening within `pad` of `s0..s1` reaching the height band `z0..z1`.
     pub fn free(&self, s0: f64, s1: f64, pad: f64, z0: f64, z1: f64) -> bool {
@@ -596,7 +597,7 @@ pub(crate) fn rooms(st: &super::PStorey) -> Vec<Room> {
         for o in &l.openings {
             let wall = &l.walls[o.wall];
             let (dx, dy) = (wall.b.0 - wall.a.0, wall.b.1 - wall.a.1);
-            let len = dx.hypot(dy);
+            let len = dx.hypot_p(dy);
             if len < EPS {
                 continue;
             }
@@ -1190,7 +1191,7 @@ fn node_trims(runs: &[&GRun], net: &Net, ports: &[V3], out: &mut Vec<(V3, String
                     let (ks, kb) = if s0.envelope().area() <= s1.envelope().area() { (0, 1) } else { (1, 0) };
                     let (ds, db) = if ks == 0 { (d0, d1) } else { (d1, d0) };
                     let r = r_of(ks, -ds, db);
-                    let t = r * (turn / 2.0).tan();
+                    let t = r * (turn / 2.0).tan_p();
                     let l = mep::transition_length(&sec(ks), &sec(kb));
                     trim[a[ks].0][a[ks].1] += t;
                     trim[a[kb].0][a[kb].1] += t + l;
@@ -1200,7 +1201,7 @@ fn node_trims(runs: &[&GRun], net: &Net, ports: &[V3], out: &mut Vec<(V3, String
                     trim[a[1].0][a[1].1] += l / 2.0;
                 } else if turn > 1e-6 {
                     let r = r_of(0, -d0, d1);
-                    let t = r * (turn / 2.0).tan();
+                    let t = r * (turn / 2.0).tan_p();
                     trim[a[0].0][a[0].1] += t;
                     trim[a[1].0][a[1].1] += t;
                 }
@@ -1328,7 +1329,7 @@ fn nominal_mm(r: &GRun) -> f64 {
 fn half(sec: &Section, a: V3, b: V3) -> (f64, f64, f64) {
     let (w, h) = sec.envelope().wh();
     let d = b - a;
-    let plan = d.x.hypot(d.y);
+    let plan = d.x.hypot_p(d.y);
     if d.z.abs() > plan {
         (w / 2.0, h / 2.0, 0.0)
     } else if d.x.abs() >= d.y.abs() {
@@ -1592,7 +1593,7 @@ fn check_flows(sys: SvcSys, runs: &[&GRun], links: &[SvcPort], use_: &str, out: 
             let leg = if tag == 0 { p[1] - p[0] } else if tag == 1 { p[p.len() - 2] - p[p.len() - 1] } else { continue };
             let skew = leg.normalized().dot(v3(c.dir.0, c.dir.1, c.dir.2)) < approach_cos
                 || p.windows(2).any(|w| {
-                    let plan = (w[1].x - w[0].x).hypot(w[1].y - w[0].y);
+                    let plan = (w[1].x - w[0].x).hypot_p(w[1].y - w[0].y);
                     let dz = (w[1].z - w[0].z).abs();
                     dz > plan * approach_tilt && dz * approach_tilt < plan
                 });
@@ -1681,7 +1682,7 @@ fn check_flows(sys: SvcSys, runs: &[&GRun], links: &[SvcPort], use_: &str, out: 
             SvcSys::Sanitary => {
                 let min = if r.section.inner().wh().0 < small_dn { fall_small } else { fall_large };
                 for w in r.points.windows(2) {
-                    let run = (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1);
+                    let run = (w[1].0 - w[0].0).hypot_p(w[1].1 - w[0].1);
                     let dz = (w[1].2 - w[0].2).abs();
                     if run >= fall_run && dz < run && dz / run * 100.0 + 1e-6 < min {
                         out.push(format!("Sanitary: fall {:.2} % under {min} % at {:?}", dz / run * 100.0, w[0]));
@@ -2012,7 +2013,7 @@ const N_PVC: f64 = 0.013;
 /// Half-full capacity of a drain by Manning with the model's roughness, l/s.
 pub(crate) fn drain_capacity(id: f64, pct: f64) -> f64 {
     let a = std::f64::consts::PI * id * id / 8.0;
-    a * (id / 4.0).powf(2.0 / 3.0) * (pct / 100.0).sqrt() / N_PVC * 1000.0
+    a * (id / 4.0).powf_p(2.0 / 3.0) * (pct / 100.0).sqrt() / N_PVC * 1000.0
 }
 
 /// Drain DN for a design flow at its fall: the smallest plastic size from `min` up that runs

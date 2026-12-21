@@ -5,6 +5,7 @@
 //! bottom, a caged ladder up the shell and a ring foundation under it. Each nozzle and the
 //! manway is its own element, so it can be tagged, scheduled and piped later.
 
+use crate::math::Pm;
 use std::collections::BTreeMap;
 use std::f64::consts::{FRAC_PI_2, PI};
 
@@ -104,7 +105,7 @@ fn ladder_family(name: &str, h: f64) -> (KitFamily, usize, bool) {
 }
 
 fn on_shell(r: f64, a: f64, z: f64) -> V3 {
-    v3(r * a.cos(), r * a.sin(), z)
+    v3(r * a.cos_p(), r * a.sin_p(), z)
 }
 
 pub(super) fn build(brief: Brief) -> Result<Plant, String> {
@@ -180,7 +181,7 @@ pub(super) fn build(brief: Brief) -> Result<Plant, String> {
     add(&mut why, TAG, rid, key, vec![("tag", TAG.to_string()), ("n", rungs.to_string())]);
 
     let (rw, depth) = (rule("plant.tank.ring_w"), rule("plant.tank.ring_depth"));
-    let bulge = (PI / 8.0).tan();
+    let bulge = (PI / 8.0).tan_p();
     for k in 0..4 {
         let (a, b) = (k as f64 * FRAC_PI_2, (k + 1) as f64 * FRAC_PI_2);
         kit.footings.push(KitFooting { key: format!("ring:{TAG}:{k}"), a: on_shell(r, a, 0.0), b: on_shell(r, b, 0.0), bulge, width: rw, depth });

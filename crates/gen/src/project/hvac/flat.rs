@@ -4,6 +4,7 @@
 //! slab of the flat's storage room or hall, a manifold over each port feeds one duct to each
 //! terminal of the flat, and its outdoor and exhaust ducts run to the flat's own facade.
 
+use crate::math::Pm;
 use super::*;
 
 type P = (f64, f64);
@@ -222,16 +223,16 @@ pub(super) fn per_flat(spec: &ProjectSpec, p: &mut GProject) -> Result<bool, Gen
         let mut wall: Option<(f64, P, P)> = None;
         for w in st.layout.walls.iter().filter(|w| w.role == crate::WallRole::Exterior && w.bulge == 0.0) {
             let (a, b) = (w.a, w.b);
-            let l = (b.0 - a.0).hypot(b.1 - a.1);
+            let l = (b.0 - a.0).hypot_p(b.1 - a.1);
             if l < gap + 1.0 {
                 continue;
             }
             let u = ((b.0 - a.0) / l, (b.1 - a.1) / l);
             let t = ((at.0 - a.0) * u.0 + (at.1 - a.1) * u.1).clamp(gap / 2.0 + 0.5, l - gap / 2.0 - 0.5);
             let f = (a.0 + u.0 * t, a.1 + u.1 * t);
-            let nrm = { let v = (at.0 - f.0, at.1 - f.1); let m = v.0.hypot(v.1).max(1e-9); (v.0 / m, v.1 / m) };
+            let nrm = { let v = (at.0 - f.0, at.1 - f.1); let m = v.0.hypot_p(v.1).max(1e-9); (v.0 / m, v.1 / m) };
             let ok = [-1.0, 1.0].iter().all(|sg| in_flat((f.0 + u.0 * sg * gap / 2.0 + nrm.0 * 0.4, f.1 + u.1 * sg * gap / 2.0 + nrm.1 * 0.4), &rings));
-            let dist = (at.0 - f.0).hypot(at.1 - f.1);
+            let dist = (at.0 - f.0).hypot_p(at.1 - f.1);
             if ok && wall.as_ref().is_none_or(|b| dist < b.0) {
                 wall = Some((dist, f, u));
             }
@@ -239,7 +240,7 @@ pub(super) fn per_flat(spec: &ProjectSpec, p: &mut GProject) -> Result<bool, Gen
         if let Some((_, f, u)) = wall {
             let q_oa = tot[0].max(tot[1]);
             let dd = round(&dn, q_oa, dn.v_branch);
-            let (c, sn) = (rot.cos(), rot.sin());
+            let (c, sn) = (rot.cos_p(), rot.sin_p());
             for s in 0..2 {
                 // the outdoor duct leaves the unit's top on one side of its axis, the exhaust
                 // on the other, each at its system's level

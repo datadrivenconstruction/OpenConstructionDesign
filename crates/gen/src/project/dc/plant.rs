@@ -6,6 +6,7 @@
 //! feeder from each hall trunk to the UPS of its path. Mains and feeders are routed clear of
 //! the columns and of each other.
 
+use crate::math::Pm;
 use std::collections::HashMap;
 
 use ddc_geom::math::{v2, v3, V3};
@@ -20,7 +21,7 @@ use super::super::GProject;
 
 /// Turn of a family whose front (local -y) faces the plan direction `f`.
 fn facing(f: (f64, f64)) -> f64 {
-    f.0.atan2(-f.1)
+    f.0.atan2_p(-f.1)
 }
 
 /// Types by installed capacity for a demand, then by fewer units: (type, units).

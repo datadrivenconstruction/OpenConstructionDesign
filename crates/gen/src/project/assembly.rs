@@ -7,6 +7,7 @@
 //! envelope keeps to the fire class rule. The thickness of a wall role and of a roof is the
 //! total of its build-up, so the plan geometry follows the chosen layers.
 
+use crate::math::Pm;
 use std::sync::OnceLock;
 
 use serde_json::Value as J;
@@ -420,7 +421,7 @@ fn build(c: &Catalogue, d: &Def, size: Option<f64>, boards: usize, get: &dyn Fn(
         1.0 / (s.rsi + r + s.rse)
     });
     let mass: f64 = layers.iter().map(|l| l.thickness() * l.material.density).sum();
-    let rw = d.use_.rw_rule().map(|_| c.mass_a * mass.log10() + c.mass_b);
+    let rw = d.use_.rw_rule().map(|_| c.mass_a * mass.log10_p() + c.mass_b);
     let insulation_class =
         layers.iter().filter(|l| l.material.function == "insulation").map(|l| class_index(&l.material.fire)).max();
     let mut misses = vec![];

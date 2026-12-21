@@ -7,6 +7,7 @@
 //! fire walls at compartment boundaries of a bar, and rated stair enclosures. Every number is
 //! a rule; a country pack sets them with their clauses.
 
+use crate::math::Pm;
 use super::nav::{self, area, dist, finding, Finding};
 use super::tile::{m, Cell, Mm};
 use super::why::{s, RuleFix, Why};
@@ -125,7 +126,7 @@ fn seg_dist(p: P, a: P, b: P) -> f64 {
     } else {
         0.0
     };
-    (p.0 - a.0 - t * dx).hypot(p.1 - a.1 - t * dy)
+    (p.0 - a.0 - t * dx).hypot_p(p.1 - a.1 - t * dy)
 }
 
 pub fn on_outline(poly: &[P], p: P) -> bool {
@@ -1456,7 +1457,7 @@ pub(super) fn stair_heads(spec: &ProjectSpec, p: &mut GProject) {
 fn head_box(g: &crate::GStair, gap: f64) -> Option<(Vec<P>, P)> {
     let st = g.def().layout().ok()?;
     let last = st.flights.last()?;
-    let (c, sn, o) = (g.angle.cos(), g.angle.sin(), g.origin);
+    let (c, sn, o) = (g.angle.cos_p(), g.angle.sin_p(), g.origin);
     let local = |q: P| ((q.0 - o.0) * c + (q.1 - o.1) * sn, -(q.0 - o.0) * sn + (q.1 - o.1) * c);
     let world = |q: P| (o.0 + q.0 * c - q.1 * sn, o.1 + q.0 * sn + q.1 * c);
     let rings = st.flights.iter().flat_map(|f| f.ring(st.tread)).chain(st.landings.iter().flat_map(|l| l.ring.clone()));
@@ -1497,7 +1498,7 @@ fn rise_at(r: &PRoof, q: P) -> f64 {
     if let Some(v) = &r.vault {
         let (Some(f), Some(l)) = (v.profile.first(), v.profile.last()) else { return 0.0 };
         let d = (v.b.0 - v.a.0, v.b.1 - v.a.1);
-        let len = d.0.hypot(d.1).max(ON);
+        let len = d.0.hypot_p(d.1).max(ON);
         let u = (((q.0 - v.a.0) * d.0 + (q.1 - v.a.1) * d.1) / len).clamp(f.0.min(l.0), f.0.max(l.0));
         return v
             .profile
@@ -1514,7 +1515,7 @@ fn rise_at(r: &PRoof, q: P) -> f64 {
     if let Some((a, b)) = r.eave {
         let len = dist(a, b).max(ON);
         let d = ((b.0 - a.0) * (q.1 - a.1) - (b.1 - a.1) * (q.0 - a.0)) / len;
-        return d.max(0.0) * r.slope.to_radians().tan();
+        return d.max(0.0) * r.slope.to_radians().tan_p();
     }
     let n = r.ring.len();
     let mut z = f64::INFINITY;
@@ -1524,7 +1525,7 @@ fn rise_at(r: &PRoof, q: P) -> f64 {
         let (a, b) = (r.ring[j], r.ring[(j + 1) % n]);
         let len = dist(a, b).max(ON);
         let d = ((b.0 - a.0) * (q.1 - a.1) - (b.1 - a.1) * (q.0 - a.0)).abs() / len;
-        z = z.min(d * s.to_radians().tan());
+        z = z.min(d * s.to_radians().tan_p());
     }
     if z.is_finite() { z } else { 0.0 }
 }
@@ -1738,7 +1739,7 @@ pub fn plane_pieces(r: &PRoof, head: &[(f64, f64)]) -> Option<Vec<PRoof>> {
         if rise < ON {
             continue;
         }
-        let (t, s) = ((top.z - zmin) / rise, ((top.z - zmin) / rise).atan().to_degrees());
+        let (t, s) = ((top.z - zmin) / rise, ((top.z - zmin) / rise).atan_p().to_degrees());
         let uv = |q: P| (d.0 * (q.0 - a.0) + d.1 * (q.1 - a.1), nn.0 * (q.0 - a.0) + nn.1 * (q.1 - a.1));
         let w = |u: f64, v: f64| v2(a.0 + d.0 * u + nn.0 * v, a.1 + d.1 * u + nn.1 * v);
         let mut face: Vec<V2> = f.pts.iter().map(|q| v2(q.x, q.y)).collect();
@@ -1992,7 +1993,7 @@ mod roof_cut_tests {
     fn a_head_turned_against_the_slope_cuts_by_its_outline() {
         let ring = vec![(0.0, 0.0), (30.0, 0.0), (30.0, 20.0), (0.0, 20.0)];
         let r = roof(ring, vec![Some(25.0), None, Some(25.0), None], 25.0, 0.5);
-        let (c, s) = (30f64.to_radians().cos(), 30f64.to_radians().sin());
+        let (c, s) = (30f64.to_radians().cos_p(), 30f64.to_radians().sin_p());
         let head: Vec<P> = [(-3.0, -2.0), (3.0, -2.0), (3.0, 2.0), (-3.0, 2.0)].iter().map(|q| (15.0 + q.0 * c - q.1 * s, 7.0 + q.0 * s + q.1 * c)).collect();
         check_cut(&r, &head);
     }

@@ -5,6 +5,7 @@
 //! but does not gets a merge patch for revise_project; one the builder cannot make is named
 //! so the reply calls it an approximation instead of dropping it silently.
 
+use crate::math::Pm;
 use super::why::{fixes_of, RuleFix};
 use super::{Balconies, FacadeSystem, GProject, Massing, ProjectSpec, RoofKind, Structure};
 use serde_json::{json, Value as J};
@@ -175,7 +176,7 @@ fn ground_count(p: &GProject, family: &str) -> usize {
 pub fn plates_turned(p: &GProject) -> bool {
     let turn = |st: &super::PStorey| {
         st.layout.walls.iter().find(|w| w.role == crate::WallRole::Exterior).map(|w| {
-            (w.b.1 - w.a.1).atan2(w.b.0 - w.a.0).to_degrees().rem_euclid(90.0)
+            (w.b.1 - w.a.1).atan2_p(w.b.0 - w.a.0).to_degrees().rem_euclid(90.0)
         })
     };
     let Some(t0) = p.storeys.first().and_then(turn) else { return false };

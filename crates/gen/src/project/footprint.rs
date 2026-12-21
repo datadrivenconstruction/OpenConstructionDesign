@@ -4,6 +4,7 @@
 //! plot outline set back inward; optional convex courtyards; per-floor set-back, offset,
 //! rotation, twist and taper. Arcs become chords within the asked tolerance.
 
+use crate::math::Pm;
 use super::limits::{field, ParamDef};
 use super::offset;
 use ddc_geom::arc::BulgeRing;
@@ -426,7 +427,7 @@ fn template(rd: &mut Rd<'_>, name: &str, fp: &J) -> Option<(BulgeRing, Vec<Bulge
                 (0..n)
                     .map(|i| {
                         let a = std::f64::consts::TAU * i as f64 / n as f64;
-                        (w / 2.0 * (1.0 + a.cos()), d / 2.0 * (1.0 + a.sin()))
+                        (w / 2.0 * (1.0 + a.cos_p()), d / 2.0 * (1.0 + a.sin_p()))
                     })
                     .collect(),
             )
@@ -437,7 +438,7 @@ fn template(rd: &mut Rd<'_>, name: &str, fp: &J) -> Option<(BulgeRing, Vec<Bulge
                 (0..n)
                     .map(|i| {
                         let a = std::f64::consts::TAU * i as f64 / n as f64 - std::f64::consts::FRAC_PI_2;
-                        (w / 2.0 * (1.0 + a.cos()), w / 2.0 * (1.0 + a.sin()))
+                        (w / 2.0 * (1.0 + a.cos_p()), w / 2.0 * (1.0 + a.sin_p()))
                     })
                     .collect(),
             )
@@ -463,8 +464,8 @@ fn template(rd: &mut Rd<'_>, name: &str, fp: &J) -> Option<(BulgeRing, Vec<Bulge
             match name {
                 "l" => {
                     let a = rd.num(ARM_ANGLE.path, &fp["angle"], &ARM_ANGLE, 90.0).to_radians();
-                    let (u2, m2) = ((a.cos(), a.sin()), (a.sin(), -a.cos()));
-                    let ci = (t * (1.0 + a.cos()) / a.sin(), t);
+                    let (u2, m2) = ((a.cos_p(), a.sin_p()), (a.sin_p(), -a.cos_p()));
+                    let ci = (t * (1.0 + a.cos_p()) / a.sin_p(), t);
                     if ci.0 >= w - 1.0 {
                         rd.bad("footprint.angle", "the arms are too short for this angle");
                         return None;
@@ -543,11 +544,11 @@ pub(crate) fn signed_area(r: &[P]) -> f64 {
 pub fn clean(r: &[P], ccw: bool) -> Option<Vec<P>> {
     let mut v: Vec<P> = vec![];
     for &p in r {
-        if v.last().is_none_or(|q: &P| (p.0 - q.0).hypot(p.1 - q.1) > 1e-4) {
+        if v.last().is_none_or(|q: &P| (p.0 - q.0).hypot_p(p.1 - q.1) > 1e-4) {
             v.push(p);
         }
     }
-    while v.len() > 1 && (v[0].0 - v[v.len() - 1].0).hypot(v[0].1 - v[v.len() - 1].1) <= 1e-4 {
+    while v.len() > 1 && (v[0].0 - v[v.len() - 1].0).hypot_p(v[0].1 - v[v.len() - 1].1) <= 1e-4 {
         v.pop();
     }
     loop {
@@ -559,7 +560,7 @@ pub fn clean(r: &[P], ccw: bool) -> Option<Vec<P>> {
             let (a, b, c) = (v[(i + n - 1) % n], v[i], v[(i + 1) % n]);
             let (e0, e1) = ((b.0 - a.0, b.1 - a.1), (c.0 - b.0, c.1 - b.1));
             let cr = e0.0 * e1.1 - e0.1 * e1.0;
-            cr.abs() <= 1e-9 * e0.0.hypot(e0.1) * e1.0.hypot(e1.1)
+            cr.abs() <= 1e-9 * e0.0.hypot_p(e0.1) * e1.0.hypot_p(e1.1)
         });
         match k {
             Some(i) => {
@@ -595,7 +596,7 @@ pub fn bbox(r: &[P]) -> (P, P) {
 }
 
 pub fn rot(p: P, deg: f64, c: P) -> P {
-    let (s, co) = deg.to_radians().sin_cos();
+    let (s, co) = deg.to_radians().sin_cos_p();
     let (x, y) = (p.0 - c.0, p.1 - c.1);
     (c.0 + x * co - y * s, c.1 + x * s + y * co)
 }
@@ -678,7 +679,7 @@ pub fn edge_slopes(ring: &[P], form: RoofForm, slope: f64) -> Vec<Option<f64>> {
     };
     let longest = (0..n).max_by(|&i, &j| {
         let (a, b) = (edge(i), edge(j));
-        a.0.hypot(a.1).total_cmp(&b.0.hypot(b.1))
+        a.0.hypot_p(a.1).total_cmp(&b.0.hypot_p(b.1))
     });
     let Some(k) = longest else { return vec![] };
     match form {
@@ -687,12 +688,12 @@ pub fn edge_slopes(ring: &[P], form: RoofForm, slope: f64) -> Vec<Option<f64>> {
         RoofForm::Gable | RoofForm::Barrel => {
             // edges within 30 degrees of the longest one's direction slope, the rest are gables
             let d = edge(k);
-            let l = d.0.hypot(d.1);
+            let l = d.0.hypot_p(d.1);
             (0..n)
                 .map(|i| {
                     let e = edge(i);
-                    let c = (e.0 * d.0 + e.1 * d.1).abs() / (e.0.hypot(e.1) * l);
-                    (c > 30f64.to_radians().cos()).then_some(slope)
+                    let c = (e.0 * d.0 + e.1 * d.1).abs() / (e.0.hypot_p(e.1) * l);
+                    (c > 30f64.to_radians().cos_p()).then_some(slope)
                 })
                 .collect()
         }
@@ -746,7 +747,7 @@ mod tests {
         let c = centroid(&p.base.outer);
         for w in p.base.outer.windows(2) {
             let m = ((w[0].0 + w[1].0) / 2.0, (w[0].1 + w[1].1) / 2.0);
-            let sag = r - (m.0 - c.0).hypot(m.1 - c.1);
+            let sag = r - (m.0 - c.0).hypot_p(m.1 - c.1);
             assert!(sag <= 0.05 + 1e-9 && sag > 0.0, "sag {sag}");
         }
         let a = signed_area(&p.base.outer);

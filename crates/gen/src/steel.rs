@@ -3,6 +3,7 @@
 //! Steel frame generator: lattice tower, guyed triangular mast, portal frame shed, braced
 //! multi-storey frame, or a single plane truss, with riveted or bolted joints derived and rule-checked.
 
+use crate::math::Pm;
 use crate::hangar::{HallOutfit, Hangar};
 use crate::params::{bad as params_bad, Args};
 use crate::project::rules::{self, RuleSet};
@@ -474,7 +475,7 @@ fn build_all(params: &J, seed: u64) -> Result<Built, GenError> {
         _ => {
             let (span, depth) = (a.num("span"), a.num("height"));
             let n = ((a.count("panels") as f64 / k).round() as usize).max(2);
-            let rise = span / 2.0 * a.num("pitch_deg").to_radians().tan();
+            let rise = span / 2.0 * a.num("pitch_deg").to_radians().tan_p();
             let top: Vec<_> = (0..=n)
                 .map(|i| {
                     let x = span * i as f64 / n as f64;

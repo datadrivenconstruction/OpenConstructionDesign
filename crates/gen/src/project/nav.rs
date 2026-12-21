@@ -10,6 +10,7 @@
 //! straight line between two doors of one room, and a room's distance is from its farthest
 //! corner through its best door.
 
+use crate::math::Pm;
 use super::why::RuleFix;
 use super::{GProject, PRole, PStorey, ProjectSpec, RoomKind};
 use crate::{GLayout, GOpening, WallRole};
@@ -123,7 +124,7 @@ pub fn penalty(found: &[Finding]) -> f64 {
 }
 
 pub(super) fn dist(a: P, b: P) -> f64 {
-    (a.0 - b.0).hypot(a.1 - b.1)
+    (a.0 - b.0).hypot_p(a.1 - b.1)
 }
 
 fn seg_dist(p: P, a: P, b: P) -> f64 {

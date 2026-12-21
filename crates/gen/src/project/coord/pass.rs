@@ -9,6 +9,7 @@
 //! whole project is then checked as the model checks it, and a run that brought a new fault
 //! goes back to how its system routed it.
 
+use crate::math::Pm;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::super::rules::rule;
@@ -64,7 +65,7 @@ fn group(l: &Line) -> &str {
 fn seg_box(size: (f64, f64), a: P3, b: P3) -> [f64; 6] {
     let (w, h) = size;
     let d = sub(b, a);
-    let plan = d.0.hypot(d.1);
+    let plan = d.0.hypot_p(d.1);
     let (hx, hy, hz) = if d.2.abs() > plan {
         (w / 2.0, h / 2.0, 0.0)
     } else if d.0.abs() >= d.1.abs() {
@@ -314,7 +315,7 @@ fn fits(q: &[P3], r: f64) -> bool {
         if t < 1e-6 {
             0.0
         } else {
-            r * (t / 2.0).tan()
+            r * (t / 2.0).tan_p()
         }
     };
     (0..n - 1).all(|k| norm(sub(q[k + 1], q[k])) + 1e-6 >= trim(k) + trim(k + 1))

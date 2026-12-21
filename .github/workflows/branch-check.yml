@@ -360,6 +360,7 @@ jobs:
           path: |
             crates/gen/tests/golden_projects.json
             crates/gen/bench/baseline.json
+            crates/gen/tests/os_same.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

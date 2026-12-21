@@ -4,6 +4,7 @@
 //! round corner halls that join their corridor ends; a stepped block (set back, podium or
 //! cantilever) is two variants of the bar, one above the other, their stairs on one axis.
 
+use crate::math::Pm;
 use super::build::{build_bar, build_bar_one_stair, place, place_fit};
 use super::design::Massing;
 use super::facade;
@@ -343,7 +344,7 @@ fn open_end(l: &mut GLayout, rooms: &[PRoom], e: f64) -> Result<(), GenError> {
     let ends: Vec<usize> = (0..l.walls.len()).filter(|&i| on_end(&l.walls[i])).collect();
     let w = &l.walls[wi];
     let dir = ((w.b.0 - w.a.0), (w.b.1 - w.a.1));
-    let wl = dir.0.hypot(dir.1);
+    let wl = dir.0.hypot_p(dir.1);
     let tc = ((mid.0 - w.a.0) * dir.0 + (mid.1 - w.a.1) * dir.1) / wl;
     let dw = DOOR.min(c1 - c0 - 0.5);
     if dw < 0.8 {
@@ -566,7 +567,7 @@ pub(super) fn inner_joints(l: &mut GLayout) {
             continue;
         }
         let (dx, dy) = (w.b.0 - w.a.0, w.b.1 - w.a.1);
-        let n = dx.hypot(dy);
+        let n = dx.hypot_p(dy);
         if n < EPS {
             continue;
         }
@@ -586,7 +587,7 @@ pub(super) fn inner_joints(l: &mut GLayout) {
         let (s, n) = (w.along(f.at), w.length());
         let foot = (w.a.0 + (w.b.0 - w.a.0) * s / n, w.a.1 + (w.b.1 - w.a.1) * s / n);
         let v = (f.at.0 - foot.0, f.at.1 - foot.1);
-        let off = v.0.hypot(v.1);
+        let off = v.0.hypot_p(v.1);
         if off > face {
             let k = face / off;
             f.at = (foot.0 + v.0 * k, foot.1 + v.1 * k);
@@ -612,11 +613,11 @@ fn clear_grid_ends(grids: &mut [crate::GGrid], outline: &[P], court: Option<&[P]
     };
     let span = outline
         .iter()
-        .flat_map(|q| outline.iter().map(move |r| (q.0 - r.0).hypot(q.1 - r.1)))
+        .flat_map(|q| outline.iter().map(move |r| (q.0 - r.0).hypot_p(q.1 - r.1)))
         .fold(0.0, f64::max);
     const STEP: f64 = 0.01;
     for g in grids.iter_mut() {
-        let l = (g.b.0 - g.a.0).hypot(g.b.1 - g.a.1);
+        let l = (g.b.0 - g.a.0).hypot_p(g.b.1 - g.a.1);
         if l < EPS {
             continue;
         }
@@ -698,7 +699,7 @@ fn lit(l: &GLayout, ri: usize) -> bool {
     l.openings.iter().filter(|o| !o.door).any(|o| {
         let w = &l.walls[o.wall];
         let (dx, dy) = (w.b.0 - w.a.0, w.b.1 - w.a.1);
-        let wl = dx.hypot(dy);
+        let wl = dx.hypot_p(dy);
         let t = o.along + o.width / 2.0;
         let c = (w.a.0 + dx * t / wl, w.a.1 + dy * t / wl);
         (0..poly.len()).any(|i| dist_to_seg(c, poly[i], poly[(i + 1) % poly.len()]) < 1e-3)

@@ -7,6 +7,7 @@
 //! [`design`] returns; spans and widths come from the `timber.*` rules, sections from
 //! `data/timber.json`.
 
+use crate::math::Pm;
 use std::sync::OnceLock;
 
 use serde_json::{json, Value as J};
@@ -33,7 +34,7 @@ pub struct TBeam {
 
 impl TBeam {
     pub fn span(&self) -> f64 {
-        (self.b.0 - self.a.0).hypot(self.b.1 - self.a.1)
+        (self.b.0 - self.a.0).hypot_p(self.b.1 - self.a.1)
     }
 }
 
@@ -240,7 +241,7 @@ fn beams(storey: usize, height: f64, cols: &[(f64, f64)], out: &mut Vec<TBeam>, 
     let max = rule("timber.beam_span_max");
     for (i, c) in cols.iter().enumerate() {
         for primary in [true, false] {
-            let dist = |q: &(f64, f64)| (q.0 - c.0).hypot(q.1 - c.1);
+            let dist = |q: &(f64, f64)| (q.0 - c.0).hypot_p(q.1 - c.1);
             let next = cols
                 .iter()
                 .enumerate()

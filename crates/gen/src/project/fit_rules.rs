@@ -4,6 +4,7 @@
 //! runs and the rule sets of the rooms. They are data (`data/furnish_rules.json`); a brief may
 //! patch them with a `furnish` object.
 
+use crate::math::Pm;
 use super::{RoomKind, RoomTags, Typology};
 use crate::GFixture;
 use serde_json::Value as J;
@@ -1226,7 +1227,7 @@ pub(crate) fn fixture_at(it: &Item, body: R, front: (f64, f64)) -> ((f64, f64), 
     let (cx, cy) = ((lb[0] + lb[2]) / 2.0, (lb[1] + lb[3]) / 2.0);
     let c = ((body[0] + body[2]) / 2.0, (body[1] + body[3]) / 2.0);
     let at = (c.0 - x.0 * cx - y.0 * cy, c.1 - x.1 * cx - y.1 * cy);
-    (at, (-y.0).atan2(y.1))
+    (at, (-y.0).atan2_p(y.1))
 }
 
 /// A placed piece read back from its fixture: body, front direction and the plan frame.
@@ -1240,7 +1241,7 @@ pub(crate) struct Placed {
 
 impl Placed {
     pub fn of(it: &Item, f: &GFixture) -> Placed {
-        let (s, c) = f.rotation.sin_cos();
+        let (s, c) = f.rotation.sin_cos_p();
         let x = (c, s);
         let y = (-s, c);
         let front = if it.org == Org::Wall { y } else { (-y.0, -y.1) };

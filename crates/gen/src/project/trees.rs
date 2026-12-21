@@ -3,6 +3,7 @@
 //! names which groups a site plants (`data/tree_mix.json`). Trees come in a seeded order
 //! without repeats until the table runs out, each turned a different way, so neighbours differ.
 
+use crate::math::Pm;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -317,7 +318,7 @@ pub fn sequence(mix: &str, season: &str, seed: u64, n: usize) -> Vec<(&'static s
         // by the type's name without its season, so every season draws the same trees
         let mut order: BTreeMap<u64, &Species> = BTreeMap::new();
         for s in &pool {
-            let key = -hash(seed.wrapping_add(round), name_key(s.name)).ln() / s.weight;
+            let key = -hash(seed.wrapping_add(round), name_key(s.name)).ln_p() / s.weight;
             order.insert(key.to_bits(), s);
         }
         // the draw in order, each time the first type of another species than the last one; a
