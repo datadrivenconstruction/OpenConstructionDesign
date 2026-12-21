@@ -1301,7 +1301,7 @@ shot a.png").is_ok());
         let a = ed.map.probe.answer.as_ref().unwrap();
         assert!(a.nearest.as_ref().is_some_and(|n| n.1 < 60.0), "a neighbour within 60 m of the middle");
         let (lit, free, n) = a.sun.expect("the import placed the project on the map");
-        assert!(free > 8.0 && lit < free && n >= 3, "{lit} {free} {n}");
+        assert!(free > 8.0 && lit < free - 0.25 && n >= 3, "{lit} {free} {n}");
         let credit = ddc_io::site::web::project_attribution(&ed.model);
         assert!(credit.contains("OpenStreetMap") && credit.contains("Kartverket"));
         assert!(parse("site-demo window\nshot a.png").is_ok());
