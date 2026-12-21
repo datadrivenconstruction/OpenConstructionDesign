@@ -235,22 +235,22 @@ fn swiss_projection_reproduces_the_rigi_example_both_ways() {
     assert!((blat - lat).abs() * 3600.0 < 3e-4 && (blon - lon).abs() * 3600.0 < 3e-4, "{blon} {blat}");
 }
 
-/// IOGP Publication 373-7-2 (Geomatics Guidance Note 7, part 2, September 2019), section
-/// 3.3.1.1, page 72 (https://www.iogp.org/wp-content/uploads/2019/09/373-07-02.pdf): 53 N, 6 E
-/// on Bessel 1841 gives E 196105.283, N 557057.739.
+/// Oblique stereographic (EPSG method 9809) with the parameters of RD New (EPSG:28992): the
+/// position was chosen and computed for this repository with PROJ 9.8 (`+proj=sterea`), a check
+/// against another program.
 #[test]
-fn oblique_stereographic_reproduces_the_published_example_both_ways() {
+fn oblique_stereographic_agrees_with_another_program_both_ways() {
     let p = ObliqueStereo {
-        ell: super::crs::Ellipsoid { a: 6_377_397.155, f: 1.0 / 299.15281 },
+        ell: super::crs::Ellipsoid { a: 6_377_397.155, f: 1.0 / 299.152_812_8 },
         lat0: dms([52.0, 9.0, 22.178]),
         lon0: dms([5.0, 23.0, 15.500]),
         k0: 0.999_907_9,
         fe: 155_000.0,
         fnn: 463_000.0,
     };
-    let (e, n) = p.forward(6.0, 53.0).unwrap();
-    assert!((e - 196_105.283).abs() < 0.001 && (n - 557_057.739).abs() < 0.001, "{e} {n}");
-    assert!(metres(p.inverse(196_105.283, 557_057.739).unwrap(), (6.0, 53.0)) < 0.001);
+    let (e, n) = p.forward(4.25, 51.5).unwrap();
+    assert!((e - 76_018.3232).abs() < 0.0002 && (n - 390_623.6517).abs() < 0.0002, "{e} {n}");
+    assert!(metres(p.inverse(76_018.3232, 390_623.6517).unwrap(), (4.25, 51.5)) < 0.0002);
     assert_eq!(p.inverse(155_000.0, 463_000.0).unwrap(), (p.lon0, p.lat0));
     // the same projection in the southern half is its mirror image, and both invert exactly
     let s = ObliqueStereo { lat0: -p.lat0, ..p };
