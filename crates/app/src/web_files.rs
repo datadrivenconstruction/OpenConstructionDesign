@@ -15,10 +15,13 @@ pub const KEY_PAGES: [(&str, &str); 2] =
 
 /// Under the "AI is off in the page" text: links to the desktop program and to the key pages.
 pub fn ai_links(ui: &mut egui::Ui, cat: &ddc_ui::Catalog) {
-    let get = cat.tf("update_check.up.download", &[("v", "OpenConstructionDesign")]);
-    crate::ui_kit::hyperlink_to(ui, get, DESKTOP_PAGE).on_hover_text(DESKTOP_PAGE);
+    // a new tab: the page holds the person's model, leaving it would drop it
+    let link = |ui: &mut egui::Ui, text: String, url: &str| {
+        ui.add(egui::Hyperlink::from_label_and_url(text, url).open_in_new_tab(true)).on_hover_text(url);
+    };
+    link(ui, cat.tf("update_check.up.download", &[("v", "OpenConstructionDesign")]), DESKTOP_PAGE);
     for (name, url) in KEY_PAGES {
-        crate::ui_kit::hyperlink_to(ui, format!("{} · {name}", cat.t("ai.simple.get_key")), url).on_hover_text(url);
+        link(ui, format!("{} · {name}", cat.t("ai.simple.get_key")), url);
     }
 }
 
