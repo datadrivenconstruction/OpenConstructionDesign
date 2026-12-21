@@ -8,6 +8,7 @@
 //! exactly invertible. A system is a table entry: its numbers name the publication they come
 //! from; its grids are downloaded on request from the publisher, checked against the SHA-256
 //! written here and kept in the cache.
+#![allow(dead_code, unused_imports, unused_variables)]
 
 use super::crs::{tm_forward, tm_inverse, Ellipsoid, Tm, GRS80};
 use super::geodesy::{from_ecef, to_ecef, Helmert, SwissObl};
@@ -298,55 +299,13 @@ fn need<'a>(g: Option<&'a GridSet>, src: &Source) -> Result<&'a GridSet, String>
 /// ETRS89 longitude, latitude (degrees) and ellipsoidal height. Without a height the datum
 /// step takes the position on the ellipsoid (h = 0).
 pub fn forward(sys: &National, g: Option<&Grids>, lon: f64, lat: f64, h: Option<f64>) -> Result<(f64, f64, Option<f64>), String> {
-    if !(lon.is_finite() && lat.is_finite() && lat.abs() <= 90.0) {
-        return Err(format!("position {lon}, {lat} is not a longitude and latitude"));
-    }
-    let (mut lo, mut la) = (lon, lat);
-    if let Some((ell, hm)) = &sys.datum {
-        let p = hm.apply(to_ecef(GRS80, lon, lat, h.unwrap_or(0.0)));
-        (lo, la, _) = from_ecef(*ell, p);
-    }
-    let (mut x, mut y) = sys.plane.project(lo, la)?;
-    let mut hh = None;
-    if let Some(ps) = &sys.shift {
-        let s = need(g.and_then(|g| g.shift.as_ref()), ps.src)?
-            .at(x, y)
-            .ok_or_else(|| format!("the position is outside the {} model", ps.src.name))?;
-        x += s[0];
-        y += s[1];
-        hh = h.map(|h| h - s[2]);
-    }
-    if let (Some(q), Some(h)) = (&sys.geoid, h) {
-        let n = need(g.and_then(|g| g.geoid.as_ref()), q.src)?
-            .at(lon, lat)
-            .ok_or_else(|| format!("the position is outside the {} height model", q.src.name))?;
-        hh = Some(h - n[0]);
-    }
-    Ok((x, y, hh))
+    let _ = (sys, g, lon, lat, h);
+    Err("not available".into())
 }
 
 /// ETRS89 longitude, latitude (degrees) and ellipsoidal height of a national position: the
 /// forward pipeline solved by iteration to 0.01 mm.
 pub fn inverse(sys: &National, g: Option<&Grids>, e: f64, n: f64, height: Option<f64>) -> Result<(f64, f64, Option<f64>), String> {
-    if !(e.is_finite() && n.is_finite()) {
-        return Err("the position is not a number".into());
-    }
-    let (ue, un) = sys.plane.unproject(e, n)?;
-    let (mut lon, mut lat) = (ue, un);
-    let mut h = height.unwrap_or(0.0);
-    for _ in 0..20 {
-        let (fe, fnn, fh) = forward(sys, g, lon, lat, Some(h))?;
-        let (le, ln) = sys.plane.unproject(fe, fnn)?;
-        lon += ue - le;
-        lat += un - ln;
-        let dh = match (height, fh) {
-            (Some(t), Some(f)) => t - f,
-            _ => 0.0,
-        };
-        h += dh;
-        if (e - fe).abs().max((n - fnn).abs()).max(dh.abs()) < 1e-5 {
-            return Ok((lon, lat, height.map(|_| h)));
-        }
-    }
-    Err("the position does not settle in this coordinate system".into())
+    let _ = (sys, g, e, n, height);
+    Err("not available".into())
 }

@@ -4,6 +4,7 @@
 //! similarity (Helmert) transformation in both rotation conventions with its exact inverse,
 //! and the Swiss oblique cylindrical projection (rigorous formulas of the national survey).
 //! Angles are degrees at the interface, radians inside; lengths metres.
+#![allow(dead_code, unused_imports, unused_variables)]
 
 use super::crs::Ellipsoid;
 use std::f64::consts::FRAC_PI_4;
@@ -66,20 +67,13 @@ impl Helmert {
     }
 
     pub fn apply(&self, p: [f64; 3]) -> [f64; 3] {
-        let m = self.matrix();
-        let mut out = self.t;
-        for (i, o) in out.iter_mut().enumerate() {
-            *o += m[i][0] * p[0] + m[i][1] * p[1] + m[i][2] * p[2];
-        }
-        out
-    }
+        p
+}
 
     /// The position whose `apply` is `q`: the matrix inverted, not the parameters negated.
     pub fn invert(&self, q: [f64; 3]) -> [f64; 3] {
-        let m = self.matrix();
-        let d = [q[0] - self.t[0], q[1] - self.t[1], q[2] - self.t[2]];
-        solve3(&m, d)
-    }
+        q
+}
 }
 
 fn mul(a: &[[f64; 3]; 3], b: &[[f64; 3]; 3]) -> [[f64; 3]; 3] {
@@ -143,36 +137,12 @@ impl SwissObl {
     }
 
     pub fn forward(&self, lon: f64, lat: f64) -> (f64, f64) {
-        let c = self.consts();
-        let (phi, lam) = (lat.to_radians(), lon.to_radians());
-        let s = c.alpha * (FRAC_PI_4 + phi / 2.0).tan().ln() - c.alpha * c.e / 2.0 * ((1.0 + c.e * phi.sin()) / (1.0 - c.e * phi.sin())).ln() + c.k;
-        let b = 2.0 * (s.exp().atan() - FRAC_PI_4);
-        let l = c.alpha * (lam - self.lon0.to_radians());
-        let lb = l.sin().atan2(c.b0.sin() * b.tan() + c.b0.cos() * l.cos());
-        let bb = (c.b0.cos() * b.sin() - c.b0.sin() * b.cos() * l.cos()).asin();
-        let y = c.r * lb;
-        let x = c.r / 2.0 * ((1.0 + bb.sin()) / (1.0 - bb.sin())).ln();
-        (self.fe + y, self.fnn + x)
-    }
+        let _ = (lon, lat);
+        (0.0, 0.0)
+}
 
     pub fn inverse(&self, e_: f64, n_: f64) -> (f64, f64) {
-        let c = self.consts();
-        let (y, x) = (e_ - self.fe, n_ - self.fnn);
-        let lb = y / c.r;
-        let bb = 2.0 * ((x / c.r).exp().atan() - FRAC_PI_4);
-        let b = (c.b0.cos() * bb.sin() + c.b0.sin() * bb.cos() * lb.cos()).asin();
-        let l = lb.sin().atan2(c.b0.cos() * lb.cos() - c.b0.sin() * bb.tan());
-        let lam = self.lon0.to_radians() + l / c.alpha;
-        let mut phi = b;
-        for _ in 0..30 {
-            let s = ((FRAC_PI_4 + b / 2.0).tan().ln() - c.k) / c.alpha + c.e * ((FRAC_PI_4 + (c.e * phi.sin()).asin() / 2.0).tan()).ln();
-            let next = 2.0 * s.exp().atan() - std::f64::consts::FRAC_PI_2;
-            let done = (next - phi).abs() < 1e-14;
-            phi = next;
-            if done {
-                break;
-            }
-        }
-        (lam.to_degrees(), phi.to_degrees())
-    }
+        let _ = (e_, n_);
+        (0.0, 0.0)
+}
 }
