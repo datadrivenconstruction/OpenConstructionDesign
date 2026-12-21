@@ -298,6 +298,40 @@ fn a_larger_paper_comes_before_parts() {
     assert!(first_plan(&m, &ids).iter().all(|v| v.2.scale <= 100.0));
 }
 
+/// A tower whose plans stand on A3 and whose elevations fit A3 at no scale: they take a larger
+/// paper whole.
+#[test]
+fn a_tower_too_tall_for_the_paper_of_its_plans_takes_a_larger_one() {
+    use ddc_model::{SolidForm, SolidFrame, SolidSection, SolidSpec};
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L0", 0.0).unwrap();
+    let v = ddc_geom::v2;
+    let ring = vec![v(0.0, 0.0), v(16.0, 0.0), v(16.0, 10.0), v(0.0, 10.0)];
+    let form = SolidForm::Extrusion { profile: SolidSection::polygon(ring), start: 0.0, end: 150.0 };
+    let s = SolidSpec { level, name: "form".into(), void: false, material: "stone".into(), ifc: None, frame: SolidFrame::default(), form };
+    m.add_solid(&s).unwrap();
+    let opt = DsetOptions { standard: "iso".into(), schedules: false, sections: false, ..Default::default() };
+    let p = plan_drawing_set(&m, &opt, &ctx()).unwrap();
+    assert!(!p.warnings.iter().any(|n| n == "dset.warn.too_big"), "{:?}", p.warnings);
+    let ids = m.apply_drawing_set(&p.plan).unwrap().sheets;
+    assert!(placed(&m).unwrap().is_empty(), "no view is in parts");
+    let mut seen = 0;
+    for &s in &ids {
+        if !m.viewports(s).unwrap().iter().any(|v| matches!(v.1.view, ViewRef::View(_))) {
+            continue;
+        }
+        let c = compose_sheet(&m, s, &ctx()).unwrap();
+        let paper = &p.plan.sheets[ids.iter().position(|x| *x == s).unwrap()].def.paper;
+        let f = Region::of("iso", paper).unwrap().frame;
+        for (_, k) in c.drawing.marks.iter().filter(|x| x.0.is_some()) {
+            let b = mark_box(k);
+            assert!(b[0] >= f[0] - 1e-6 && b[1] >= f[1] - 1e-6 && b[2] <= f[2] + 1e-6 && b[3] <= f[3] + 1e-6, "{k:?} is off the frame of {paper}");
+        }
+        seen += 1;
+    }
+    assert!(seen > 0);
+}
+
 #[test]
 fn what_lies_beyond_a_match_line_is_pale() {
     let (m, ids) = block();
