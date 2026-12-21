@@ -103,13 +103,13 @@ fn a_storey_is_at_one_height_in_neighbouring_sections() {
     assert!((at[0] - at[1]).abs() < 1e-6, "{at:?}");
 }
 
-/// Two small sections that leave most of a sheet at 1:100 empty are drawn at 1:50.
+/// Two small sections that leave most of a sheet at 1:100 empty and stand on one at 1:50 too.
 #[test]
 fn sections_that_leave_a_sheet_half_empty_take_the_finer_scale() {
     use crate::sheets::dset::{plan_drawing_set, DsetOptions};
     let mut m = Model::open(":memory:").unwrap();
     let level = m.add_level("Ground", 0.0).unwrap();
-    block(&mut m, level, [0.0, 0.0, 7.0, 6.0], (0.0, 5.0));
+    block(&mut m, level, [0.0, 0.0, 5.0, 4.0], (0.0, 3.0));
     let opt = DsetOptions { standard: "iso".into(), schedules: false, elevations: false, ..Default::default() };
     let p = plan_drawing_set(&m, &opt, &ctx()).unwrap();
     let at: Vec<f64> = p.plan.sheets.iter().flat_map(|s| &s.viewports).filter(|v| matches!(v.view, ddc_model::DsetRef::Def(_))).map(|v| v.scale).collect();

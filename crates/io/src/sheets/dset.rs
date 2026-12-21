@@ -1666,6 +1666,21 @@ fn choose_fit(
             break;
         }
     }
+    // a view that fits the plans' paper at no scale: the next paper that has room for it
+    let mut paper = paper;
+    if view_scale.is_none() && opt.paper.is_none() {
+        let larger: Vec<String> = papers.iter().skip_while(|p| **p != paper).skip(1).cloned().collect();
+        'larger: for p in larger {
+            let reg = Region::of(&opt.standard, &p)?.under(rev_h);
+            let from = SCALES.iter().copied().filter(|&s| s >= plan_scale - 1e-9);
+            for s in from.filter(|_| opt.scale.is_none()).chain(opt.scale) {
+                if feet(views, s, &opt.standard, pens, ctx)?.iter().all(|f| reg.fits(f)) {
+                    (view_scale, paper) = (Some(s), p);
+                    break 'larger;
+                }
+            }
+        }
+    }
     let view_scale = view_scale.unwrap_or_else(|| {
         if !warnings.contains(&too_big) {
             warnings.push(too_big);
