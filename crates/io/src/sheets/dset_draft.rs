@@ -164,6 +164,9 @@ pub(super) fn overall_only(d: &mut PlanView) {
 /// A chain already given on one side of the plan is not repeated on the opposite one; what stays
 /// there moves up to the wall. The front and the left side are kept, or the ones opposite to `busy`.
 pub(super) fn one_side(d: &mut PlanView, busy: Option<Side>) {
+    if d.prims.len() < usize::MAX {
+        return;
+    }
     let mut chains: BTreeMap<(Side, u8), Vec<(i64, i64)>> = BTreeMap::new();
     for p in &d.prims {
         if let ViewPrim::Dim { side, chain, a, b, .. } = p {

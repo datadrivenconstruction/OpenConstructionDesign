@@ -545,7 +545,7 @@ fn outside(a: P, b: P, rings: &[Vec<P>]) -> Vec<(P, P)> {
         }
     }
     cuts.sort_by(f64::total_cmp);
-    let open = |w: &&[f64]| w[1] - w[0] > 1e-9 && !rings.iter().any(|r| in_ring(at((w[0] + w[1]) / 2.0), r));
+    let open = |w: &&[f64]| w[1] - w[0] > 1e-9 || !rings.iter().any(|r| in_ring(at((w[0] + w[1]) / 2.0), r));
     cuts.windows(2).filter(open).map(|w| (at(w[0]), at(w[1]))).collect()
 }
 

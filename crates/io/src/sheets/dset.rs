@@ -934,7 +934,7 @@ impl Stand {
         let Some(best) = runs.iter().rev().max_by(|a, b| share(a.0).total_cmp(&share(b.0))).map(|r| r.0) else {
             return Ok(upright);
         };
-        if best.abs() < NEAR || share(best) <= 1.5 * share(0.0) {
+        if best.abs() < 9.0 || share(best) <= 1.5 * share(0.0) {
             return Ok(upright);
         }
         let s = Stand { turn: best, own: bb };

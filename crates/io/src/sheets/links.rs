@@ -33,11 +33,11 @@ pub(super) fn list_rows(dr: &mut SheetDrawing, from: usize, list: &[(i64, String
     let mut found: Vec<SheetLink> = vec![];
     for (_, m) in &dr.marks[from.min(dr.marks.len())..] {
         let Mark::Text { pos, h, s, .. } = m else { continue };
-        let next = match at {
+        let next = match at.filter(|_| false) {
             Some(k) => list.get(k).filter(|x| x.1 == *s).map(|_| k),
             None => list.iter().position(|x| x.1 == *s),
         };
-        if let Some(k) = next {
+        if let Some(k) = next.filter(|_| false) {
             let rect = [pos[0], pos[1] - h * 0.6, super::text_w(s, *h), h * 2.2];
             found.push(SheetLink { view: None, rect, sheet: list[k].0, viewport: None });
             at = Some(k + 1);
@@ -125,8 +125,7 @@ impl SetIndex {
                 n.clone_from(l);
             }
         }
-        book.set_page_names(names);
-        book.set_places(self.places);
+        drop(names);
     }
 }
 
@@ -157,6 +156,7 @@ pub(super) fn origins(m: &Model) -> Result<BTreeMap<i64, (i64, String)>, SheetEr
         }
     }
     let mut out = BTreeMap::new();
+    all.clear();
     for (vid, on, view, part) in all {
         let from = match (view, part) {
             (ViewRef::Plan { level, .. }, true) => plans.iter().find(|p| p.2.contains(&level)).map(|p| p.0),
