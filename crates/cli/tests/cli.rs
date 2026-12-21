@@ -1400,7 +1400,7 @@ fn every_failure_reads_error_what_message() {
 
 #[test]
 fn every_command_help_is_its_own_text() {
-    let cmds = ["open", "info", "batch", "new", "run", "tool", "ai", "ai-profile"];
+    let cmds = ["open", "info", "batch", "new", "run", "site", "tool", "ai", "ai-profile"];
     let all = String::from_utf8_lossy(&ddc(&["--help"]).stdout).to_string();
     let mut seen: Vec<String> = vec![];
     for c in cmds {

@@ -507,6 +507,14 @@ pub fn hyperlink_to(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>, url: i
     r
 }
 
+/// `hyperlink_to` that opens `url` in a new tab, for a page that must keep what it holds (the browser editor).
+pub fn hyperlink_new_tab(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>, url: impl ToString) -> egui::Response {
+    let was = std::mem::replace(&mut ui.style_mut().interaction.selectable_labels, false);
+    let r = ui.add(egui::Hyperlink::from_label_and_url(text, url).open_in_new_tab(true));
+    ui.style_mut().interaction.selectable_labels = was;
+    r
+}
+
 /// Shows a scroll area and records it for the layout contract (`mark_scroll`).
 pub trait KitScroll {
     fn kit_show<R>(

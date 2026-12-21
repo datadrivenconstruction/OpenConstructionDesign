@@ -1477,3 +1477,22 @@ fn wired_stair_and_door_rules_match_their_dimension_and_fire_on_violations() {
         assert!(eval_kind(&k, &f(good), &p, &[]).is_empty(), "{rid}: the limit itself passes");
     }
 }
+
+/// Energy numbers are offered to the energy export only from public law with a document address.
+#[test]
+fn envelope_numbers_need_a_public_source() {
+    let set = PackSet::embedded();
+    for id in ["de", "uk", "es"] {
+        let p = set.resolve(id).unwrap();
+        for k in ["envelope.u_wall", "envelope.u_roof", "envelope.u_ground"] {
+            assert!(p.has_public_source(k), "{id} {k}");
+        }
+    }
+    let ru = set.resolve("ru").unwrap();
+    assert!(!ru.has_public_source("envelope.u_wall"), "no document address");
+    assert!(!ru.has_public_source("assembly.window.u_value"));
+    let g = set.resolve("generic").unwrap();
+    assert!(!g.has_public_source("assembly.window.u_value"), "own baseline, no outside source");
+    assert!(!g.has_public_source("assembly.window.g_value"));
+    assert!(!g.has_public_source("envelope.u_window"), "absent key");
+}

@@ -32,5 +32,6 @@
  "erp_status.under_construction": "U izgradnji",
  "erp_status.future": "Još nije započeto",
  "erp.err.queued": "Nema veze s ERP-om. Revizija je sačuvana i ide prva pri sljedećem slanju.",
- "erp.err.queue_conflict": "Revizija na čekanju izrađena je na starijoj reviziji ERP-a i nije poslana. Ostaje u mapi reda; pošaljite ponovno iz trenutnog modela."
+ "erp.err.queue_conflict": "Revizija na čekanju izrađena je na starijoj reviziji ERP-a i nije poslana. Ostaje u mapi reda; pošaljite ponovno iz trenutnog modela.",
+ "erp.no_qto": "Količine nisu poslane: ovaj ERP ih još ne prihvaća"
 }

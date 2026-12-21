@@ -3,7 +3,7 @@
 //! Curved faces of advanced breps on spheres, tori, swept surfaces (revolution, linear extrusion)
 //! and B-spline surfaces (plain and rational):
 //! the bounded region is triangulated in the surface parameters and refined until chords stay
-//! within the curve tolerance (7.5 degree steps). Boundary edges are kept as read so faces stay
+//! within the curve tolerance (7.5 degree arc steps). Boundary edges are kept as read so faces stay
 //! watertight with their neighbours; any failure leaves the caller to flatten the face.
 
 use std::collections::{HashMap, HashSet};
@@ -50,6 +50,9 @@ pub(super) struct Spline {
 pub(super) enum Surf {
     Sphere { fr: Frame, r: f64 },
     Torus { fr: Frame, big: f64, r: f64 },
+    /// Cone with radius `r0` at the placement and `tan` radius growth per unit of axis height;
+    /// `size` is the largest radius of the face (set by `fit`).
+    Cone { fr: Frame, r0: f64, tan: f64, size: f64 },
     Spline(Box<Spline>),
     Sweep(Box<Sweep>),
 }
@@ -395,14 +398,36 @@ impl Surf {
                 let k = big + r * v.cos();
                 fr.apply([k * u.cos(), k * u.sin(), r * v.sin()])
             }
+            Surf::Cone { fr, r0, tan, .. } => {
+                let k = r0 + v * tan;
+                fr.apply([k * u.cos(), k * u.sin(), v])
+            }
             Surf::Spline(s) => s.eval(u, v),
             Surf::Sweep(s) => s.eval(u, v),
+        }
+    }
+    /// The surface sized to the face on it (a cone has no size of its own).
+    pub(super) fn fit(self, rings: &[Vec<V3>]) -> Surf {
+        match self {
+            Surf::Cone { fr, r0, tan, .. } => {
+                let size = rings
+                    .iter()
+                    .flatten()
+                    .map(|p| {
+                        let q = local(&fr, *p);
+                        q[0].hypot(q[1])
+                    })
+                    .fold(r0.abs(), f64::max);
+                Surf::Cone { fr, r0, tan, size }
+            }
+            s => s,
         }
     }
     /// Characteristic size (chord tolerance base).
     fn size(&self) -> f64 {
         match self {
             Surf::Sphere { r, .. } | Surf::Torus { r, .. } => *r,
+            Surf::Cone { size, .. } => *size,
             Surf::Spline(s) => s.size,
             Surf::Sweep(s) => s.size,
         }
@@ -413,6 +438,9 @@ impl Surf {
         match self {
             Surf::Sphere { fr, r } => Ok((sphere_rings(fr, *r, rings, sense)?, *r, *r)),
             Surf::Torus { fr, big, r } => Ok((torus_rings(fr, *big, *r, rings)?, *big, *r)),
+            Surf::Cone { fr, r0, tan, size } => {
+                Ok((cone_rings(fr, *r0, *tan, rings)?, *size, tan.hypot(1.0)))
+            }
             Surf::Spline(s) => spline_rings(s, rings),
             Surf::Sweep(s) => Ok((s.rings(rings)?, s.su, 1.0)),
         }
@@ -424,12 +452,73 @@ fn local(fr: &Frame, p: V3) -> V3 {
     [dot(q, fr.x), dot(q, fr.y), dot(q, fr.z)]
 }
 
+/// A ring whose points all lie on one line of constant first parameter (a seam walked out and
+/// back, with or without a pole at its ends) bounds a whole period of that parameter: the face is
+/// the rectangle of one period times the seam's range, and the seam is both its sides. `loc` holds
+/// (first parameter or NaN at a point with none, second parameter) per ring point. Any surface
+/// periodic in its first parameter can use this.
+fn degenerate_domain(loc: &[(f64, f64)], ring: &[V3], period: f64, sense: bool) -> Option<UvRing> {
+    let u0 = loc.iter().map(|q| q.0).find(|u| u.is_finite())?;
+    if loc.iter().filter(|q| q.0.is_finite()).any(|q| wrap_to(q.0 - u0, period).abs() > 1e-6) {
+        return None;
+    }
+    let n = loc.len();
+    let low = (0..n).min_by(|&a, &b| loc[a].1.total_cmp(&loc[b].1))?;
+    let high = (0..n).max_by(|&a, &b| loc[a].1.total_cmp(&loc[b].1))?;
+    if loc[high].1 - loc[low].1 < 1e-9 {
+        return None;
+    }
+    // ring indices from `from` to `to`, ends included when they are real points
+    let walk = |from: usize, to: usize| -> Vec<usize> {
+        let mut v = vec![];
+        let mut i = from;
+        for _ in 0..=n {
+            if loc[i].0.is_finite() {
+                v.push(i);
+            }
+            if i == to {
+                break;
+            }
+            i = (i + 1) % n;
+        }
+        v
+    };
+    let (up, down) = (walk(low, high), walk(high, low));
+    let east = u0 + period;
+    let (vlo, vhi) = (loc[low].1, loc[high].1);
+    let mut pts: Vec<([f64; 2], Option<V3>, bool)> = vec![([u0, vlo], None, false), ([east, vlo], None, false)];
+    pts.extend(up.iter().map(|&i| ([east, loc[i].1], Some(ring[i]), true)));
+    pts.push(([east, vhi], None, false));
+    pts.push(([u0, vhi], None, false));
+    pts.extend(down.iter().map(|&i| ([u0, loc[i].1], Some(ring[i]), true)));
+    if !sense {
+        pts.reverse();
+    }
+    let mut uv = UvRing::default();
+    for (q, o, f) in pts {
+        uv.push(q, o, f);
+    }
+    Some(uv)
+}
+
 /// Sphere rings in (longitude, latitude). A vertex on a pole becomes a pole edge running the
 /// way the region lies; a ring wound once round the axis is closed over the pole on its side.
 fn sphere_rings(fr: &Frame, r: f64, rings: &[Vec<V3>], sense: bool) -> Result<Vec<UvRing>, Why> {
     let mut out = vec![];
     let mut wound = 0;
     for ring in rings {
+        let at: Vec<(f64, f64)> = ring
+            .iter()
+            .map(|p| {
+                let q = local(fr, *p);
+                let h = q[0].hypot(q[1]);
+                (if h > 1e-7 * r { q[1].atan2(q[0]) } else { f64::NAN }, q[2].atan2(h))
+            })
+            .collect();
+        if let Some(full) = degenerate_domain(&at, ring, TAU, sense) {
+            out.push(full);
+            continue;
+        }
         let n = ring.len();
         let mut loc = Vec::with_capacity(n);
         for p in ring {
@@ -490,6 +579,85 @@ fn sphere_rings(fr: &Frame, r: f64, rings: &[Vec<V3>], sense: bool) -> Result<Ve
             uv.push([close, lat0], Some(ring[start]), false);
             uv.push([close, pole], None, false);
             uv.push([first, pole], None, false);
+        }
+        out.push(uv);
+    }
+    Ok(out)
+}
+
+/// A face of a cone that reaches its apex, as a fan of triangles from the apex over its boundary
+/// (the apex has no angle, so the parameter domain cannot carry it). None for every other face.
+pub(super) fn cone_fan(s: &Surf, rings: &[Vec<V3>], sense: bool) -> Option<Tri> {
+    let Surf::Cone { fr, r0, tan, size } = s else { return None };
+    if rings.len() != 1 || tan.abs() < 1e-12 {
+        return None;
+    }
+    let apex = fr.apply([0.0, 0.0, -r0 / tan]);
+    let eps = 1e-7 * size.max(1e-9);
+    let on = |p: &V3| len(sub(*p, apex)) <= eps;
+    if !rings[0].iter().any(on) {
+        return None;
+    }
+    let mut pts: Vec<V3> = vec![];
+    for p in rings[0].iter().filter(|p| !on(p)) {
+        if pts.last().is_none_or(|l| len(sub(*l, *p)) > eps) {
+            pts.push(*p);
+        }
+    }
+    while pts.len() > 1 && len(sub(pts[0], pts[pts.len() - 1])) <= eps {
+        pts.pop();
+    }
+    if pts.len() < 3 {
+        return None;
+    }
+    // the fan winds like the boundary; flip it when that points against the face normal
+    let c = mul(add(add(apex, pts[0]), pts[1]), 1.0 / 3.0);
+    let q = local(fr, c);
+    let h = q[0].hypot(q[1]).max(1e-12);
+    let out = add(add(mul(fr.x, q[0] / h), mul(fr.y, q[1] / h)), mul(fr.z, -tan));
+    let n = cross(sub(pts[0], apex), sub(pts[1], apex));
+    let flip = (dot(n, out) < 0.0) == sense;
+    let mut t = Tri::default();
+    for i in 0..pts.len() {
+        let (a, b) = (pts[i], pts[(i + 1) % pts.len()]);
+        if flip {
+            t.tri(apex, b, a);
+        } else {
+            t.tri(apex, a, b);
+        }
+    }
+    Some(t)
+}
+
+/// Cone rings in (angle round the axis, height along it); the angle must not wind past a half
+/// turn net. A vertex on the apex has no angle: such a face is left to the caller to flatten.
+fn cone_rings(fr: &Frame, r0: f64, tan: f64, rings: &[Vec<V3>]) -> Result<Vec<UvRing>, Why> {
+    let mut out = vec![];
+    for ring in rings {
+        let mut uv = UvRing::default();
+        let mut prev: Option<(f64, f64)> = None;
+        for p in ring {
+            let q = local(fr, *p);
+            let h = q[0].hypot(q[1]);
+            let size = r0.abs().max(h).max(1e-9);
+            if !finite(q) || h < 1e-7 * size {
+                return Err("cone apex");
+            }
+            if (h - (r0 + q[2] * tan)).abs() > 0.02 * size + 1e-9 {
+                return Err(OFF);
+            }
+            let a = q[1].atan2(q[0]);
+            let u = match prev {
+                Some((pu, pa)) => pu + wrap(a - pa),
+                None => a,
+            };
+            prev = Some((u, a));
+            uv.push([u, q[2]], Some(*p), true);
+        }
+        if let (Some((u, a)), Some(f)) = (prev, uv.pts.first()) {
+            if (u + wrap(f[0] - a) - f[0]).abs() > PI {
+                return Err("face winds round its surface");
+            }
         }
         out.push(uv);
     }
@@ -601,9 +769,148 @@ fn mid(a: V3, b: V3) -> V3 {
     mul(add(a, b), 0.5)
 }
 
+/// Parameter values shared by two opposite sides of a rectangle: the longer list when the other
+/// one holds only its corners, `Some(None)` when neither has more than the corners (the values
+/// are then chosen by chord tolerance), `None` when both have inner points that do not agree.
+fn shared_values(a: &[f64], b: &[f64], eps: f64) -> Option<Option<Vec<f64>>> {
+    let (x, y) = if a.len() >= b.len() { (a, b) } else { (b, a) };
+    if x.len() <= 2 {
+        return Some(None);
+    }
+    if y.len() > 2 && (y.len() != x.len() || y.iter().zip(x).any(|(p, q)| (p - q).abs() > eps)) {
+        return None;
+    }
+    Some(Some(x.to_vec()))
+}
+
+/// A face whose boundary ring encloses the whole rectangle of its two parameters (any surface:
+/// a full period of a periodic one, a seam-bounded strip, a spline patch) is meshed as a grid: the boundary samples
+/// give the grid lines where they exist and chord tolerance gives the rest, so the mesh is
+/// conforming with its neighbours (boundary points are the edge samples) and closed by
+/// construction, with no ear clipping across collinear boundary points. None for other faces.
+fn rect_grid(s: &Surf, uv: &[UvRing]) -> Option<Result<Tri, Why>> {
+    if uv.len() != 1 {
+        return None;
+    }
+    let r = &uv[0];
+    if r.pts.len() < 4 || r.pts.iter().any(|p| !(p[0].is_finite() && p[1].is_finite())) {
+        return None;
+    }
+    let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+    for p in &r.pts {
+        for k in 0..2 {
+            lo[k] = lo[k].min(p[k]);
+            hi[k] = hi[k].max(p[k]);
+        }
+    }
+    let (du, dv) = (hi[0] - lo[0], hi[1] - lo[1]);
+    if !(du > 1e-9 && dv > 1e-9) {
+        return None;
+    }
+    // the ring must enclose the whole parameter rectangle, not just touch its sides
+    let ring_area = r.pts.iter().enumerate().map(|(k, a)| {
+        let b = r.pts[(k + 1) % r.pts.len()];
+        a[0] * b[1] - b[0] * a[1]
+    }).sum::<f64>().abs() / 2.0;
+    if (ring_area - du * dv).abs() > 1e-6 * du * dv {
+        return None;
+    }
+    let (eu, ev) = (du * 1e-7, dv * 1e-7);
+    let (mut bottom, mut top, mut left, mut right) = (vec![], vec![], vec![], vec![]);
+    for p in &r.pts {
+        let sides = [(p[0] - lo[0]).abs() <= eu, (hi[0] - p[0]).abs() <= eu, (p[1] - lo[1]).abs() <= ev, (hi[1] - p[1]).abs() <= ev];
+        if !sides.iter().any(|x| *x) {
+            return None;
+        }
+        if sides[0] {
+            left.push(p[1]);
+        }
+        if sides[1] {
+            right.push(p[1]);
+        }
+        if sides[2] {
+            bottom.push(p[0]);
+        }
+        if sides[3] {
+            top.push(p[0]);
+        }
+    }
+    let tidy = |v: &mut Vec<f64>, eps: f64| {
+        v.sort_by(f64::total_cmp);
+        v.dedup_by(|a, b| (*a - *b).abs() <= eps);
+    };
+    tidy(&mut bottom, eu);
+    tidy(&mut top, eu);
+    tidy(&mut left, ev);
+    tidy(&mut right, ev);
+    let cols = shared_values(&bottom, &top, eu)?;
+    let rows = shared_values(&left, &right, ev)?;
+    // two curved directions add up at a cell centre, so each gets half the tolerance
+    let tol = chord_tol(s.size()) / 2.0;
+    let spread = |a: f64, b: f64| (0..5).map(|k| a + (b - a) * k as f64 / 4.0).collect::<Vec<f64>>();
+    // chord tolerance picks the count of equal steps along one parameter
+    let generate = |a: f64, b: f64, dev: &dyn Fn(f64, f64) -> f64| -> Vec<f64> {
+        let mut n = 1usize;
+        while n < 256 {
+            let ok = (0..n).all(|k| dev(a + (b - a) * k as f64 / n as f64, a + (b - a) * (k + 1) as f64 / n as f64) <= tol);
+            if ok {
+                break;
+            }
+            n *= 2;
+        }
+        (0..=n).map(|k| a + (b - a) * k as f64 / n as f64).collect()
+    };
+    let bend = |p: V3, q: V3, m: V3| len(sub(m, mid(p, q)));
+    let row_samples = rows.clone().unwrap_or_else(|| spread(lo[1], hi[1]));
+    let cols = cols.unwrap_or_else(|| {
+        generate(lo[0], hi[0], &|a, b| {
+            row_samples.iter().map(|&v| bend(s.eval(a, v), s.eval(b, v), s.eval((a + b) / 2.0, v))).fold(0.0, f64::max)
+        })
+    });
+    let rows = rows.unwrap_or_else(|| {
+        generate(lo[1], hi[1], &|a, b| {
+            cols.iter().step_by((cols.len() / 8).max(1)).map(|&u| bend(s.eval(u, a), s.eval(u, b), s.eval(u, (a + b) / 2.0))).fold(0.0, f64::max)
+        })
+    });
+    let nearest = |v: &[f64], x: f64, eps: f64| v.iter().position(|y| (y - x).abs() <= 10.0 * eps);
+    let mut given: HashMap<(usize, usize), V3> = HashMap::new();
+    for (k, p) in r.pts.iter().enumerate() {
+        if let (Some(o), Some(i), Some(j)) = (r.orig[k], nearest(&cols, p[0], eu), nearest(&rows, p[1], ev)) {
+            given.entry((i, j)).or_insert(o);
+        }
+    }
+    let at = |i: usize, j: usize| given.get(&(i, j)).copied().unwrap_or_else(|| s.eval(cols[i], rows[j]));
+    let area: f64 = (0..r.pts.len())
+        .map(|k| {
+            let (a, b) = (r.pts[k], r.pts[(k + 1) % r.pts.len()]);
+            a[0] * b[1] - b[0] * a[1]
+        })
+        .sum();
+    let mut t = Tri::default();
+    for i in 0..cols.len() - 1 {
+        for j in 0..rows.len() - 1 {
+            let (a, b, c, d) = (at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1));
+            if !(finite(a) && finite(b) && finite(c) && finite(d)) {
+                return Some(Err("surface does not evaluate"));
+            }
+            if area >= 0.0 {
+                t.tri(a, b, c);
+                t.tri(a, c, d);
+            } else {
+                t.tri(a, c, b);
+                t.tri(a, d, c);
+            }
+        }
+    }
+    Some(Ok(t))
+}
+
 /// Mesh of a face on `s` bounded by `rings` (outer first). Errors leave flattening to the caller.
 pub(super) fn surface_face(s: &Surf, rings: &[Vec<V3>], sense: bool) -> Result<Tri, Why> {
     let (uv, su, sv) = s.rings_uv(rings, sense)?;
+    if let Some(grid) = rect_grid(s, &uv) {
+        return grid;
+    }
     let size = s.size();
     if !(size > 0.0 && size.is_finite()) {
         return Err(BAD);
@@ -743,6 +1050,19 @@ impl Rd<'_> {
                     fr: self.axis_placement(Self::arg(e, 0))?,
                     big,
                     r,
+                })
+            }
+            "IFCCONICALSURFACE" => {
+                let semi = Self::arg(e, 2).as_f64().ok_or(BAD)?;
+                let r0 = Self::arg(e, 1).as_f64().ok_or(BAD)? * self.scale;
+                if !(r0 >= 0.0 && r0.is_finite() && semi.abs() < FRAC_PI_2) {
+                    return Err(BAD);
+                }
+                Ok(Surf::Cone {
+                    fr: self.axis_placement(Self::arg(e, 0))?,
+                    r0,
+                    tan: semi.tan(),
+                    size: r0,
                 })
             }
             "IFCBSPLINESURFACEWITHKNOTS" => Ok(Surf::Spline(Box::new(self.spline(e, false)?))),

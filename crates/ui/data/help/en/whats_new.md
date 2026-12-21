@@ -1,5 +1,16 @@
 # What's new
 
+## 2.0.9
+- Show on map: Type an address in the Site window, and the ground heights and the neighbouring buildings and roads are loaded from OpenStreetMap and open elevation data. Distances to neighbours and sunlit hours can be measured. The sources are named in views, sheets and exports.
+- Parts from files: STEP, glTF and OBJ parts load as a family with progress and Cancel, and one type of a family can be saved as GLB or STEP.
+- IDS checks: Requirements can be edited in the Checks tab; results are saved as a report or turned into issues.
+- Markups and versions: Clouds, arrows and notes on sheets, plans and in 3D belong to an issue and travel with BCF. Versions can carry a name, and a comparison shows quantities and costs.
+- Modal analysis: Natural periods and moving mode shapes of the frame. A qualified engineer has to check the result.
+- Energy model: Saved as gbXML or EnergyPlus IDF. Missing values are listed, not guessed.
+- Drawings and documents: An assembly sheet for any elements in one command, 3D views on sheets, documents as .odt, and shaped text for Arabic, Hebrew and Indic scripts in PDF. Refreshed drawing sets of existing projects can change.
+- US W shapes: Wrong dimensions of several shapes are corrected and heavy shapes are added. Weights in existing projects with these shapes can change.
+- Interface: A Touch density with larger rows and icons, F1 help for the field under the pointer, and a short tour for new users.
+
 ## 2.0.8
 - Curved walls: Doors and windows in curved walls stand in their holes, and the opening volume is exactly the hole that is cut. Opening volumes of curved walls in saved projects can differ by up to about 5 %.
 - Families: What was built is measured and reported; lofts of different outlines and joined outlines close; parts can carry lettering. A family in a door or window is drawn alone in 3D, and families made only of bodies can be edited in place and exploded.

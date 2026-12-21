@@ -32,5 +32,6 @@
  "erp_status.under_construction": "Em construção",
  "erp_status.future": "Ainda não iniciado",
  "erp.err.queued": "Sem conexão com o ERP. A revisão fica guardada e vai primeiro no próximo envio.",
- "erp.err.queue_conflict": "Uma revisão em espera foi criada sobre uma revisão mais antiga do ERP e não foi enviada. Ela permanece na pasta da fila; envie novamente a partir do modelo atual."
+ "erp.err.queue_conflict": "Uma revisão em espera foi criada sobre uma revisão mais antiga do ERP e não foi enviada. Ela permanece na pasta da fila; envie novamente a partir do modelo atual.",
+ "erp.no_qto": "As quantidades não foram enviadas: este ERP ainda não as aceita"
 }

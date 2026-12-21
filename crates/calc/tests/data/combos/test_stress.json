@@ -1,0 +1,19 @@
+{
+ "id": "test-stress",
+ "base": "test-strength",
+ "title": "Test package test-stress",
+ "countries": [],
+ "status": "test",
+ "rules": [
+  {"id": "R1", "state": "uls", "terms": [{"sym": "D", "f": "1.1"}], "source": "T", "clause": "test table 1"},
+  {"id": "R2", "state": "uls", "terms": [{"sym": "D", "f": "1.1"}, {"sym": "L", "f": "0.95", "req": true}], "source": "T", "clause": "test table 2"},
+  {"id": "R3", "state": "uls", "terms": [{"sym": "D", "f": "1.1"}, {"sym": "Lr|S", "f": "0.95", "req": true}], "source": "T", "clause": "test table 3"},
+  {"id": "R4", "state": "uls", "terms": [{"sym": "D", "f": "1.1"}, {"sym": "L", "f": "0.8", "req": true}, {"sym": "Lr|S", "f": "0.8", "req": true}], "source": "T", "clause": "test table 4"},
+  {"id": "R5", "state": "uls", "terms": [{"sym": "D", "f": "1.1"}, {"sym": "W", "f": "0.65", "req": true}], "source": "T", "clause": "test table 5"},
+  {"id": "R6", "state": "uls", "terms": [{"sym": "D", "f": "1.1"}, {"sym": "L", "f": "0.8"}, {"sym": "W", "f": "0.8*0.65", "req": true}, {"sym": "Lr|S", "f": "0.8"}], "source": "T", "clause": "test table 6"},
+  {"id": "R7", "state": "uls", "terms": [{"sym": "D", "f": "0.55"}, {"sym": "W", "f": "0.65", "req": true}], "source": "T", "clause": "test table 7"},
+  {"id": "R8", "state": "seismic", "terms": [{"sym": "D", "f": "1.1+0.2*SDS"}, {"sym": "E", "f": "0.8*rho", "req": true}], "source": "T", "clause": "test table 8"},
+  {"id": "R9", "state": "seismic", "terms": [{"sym": "D", "f": "1.1+0.1*SDS"}, {"sym": "E", "f": "0.6*rho", "req": true}, {"sym": "L", "f": "0.8"}, {"sym": "S", "f": "0.8"}], "source": "T", "clause": "test table 9"},
+  {"id": "R10", "state": "seismic", "terms": [{"sym": "D", "f": "0.55-0.2*SDS"}, {"sym": "E", "f": "0.8*rho", "req": true}], "source": "T", "clause": "test table 10"}
+ ]
+}

@@ -32,5 +32,6 @@
  "erp_status.under_construction": "Yapım aşamasında",
  "erp_status.future": "Henüz başlamadı",
  "erp.err.queued": "ERP bağlantısı yok. Revizyon saklanır ve bir sonraki gönderimde ilk sırada gider.",
- "erp.err.queue_conflict": "Bekleyen bir revizyon ERP'nin daha eski bir revizyonu üzerine kurulmuştu ve gönderilmedi. Kuyruk klasöründe kalır; geçerli modelden yeniden gönderin."
+ "erp.err.queue_conflict": "Bekleyen bir revizyon ERP'nin daha eski bir revizyonu üzerine kurulmuştu ve gönderilmedi. Kuyruk klasöründe kalır; geçerli modelden yeniden gönderin.",
+ "erp.no_qto": "Miktarlar gönderilmedi: bu ERP henüz bunları kabul etmiyor"
 }

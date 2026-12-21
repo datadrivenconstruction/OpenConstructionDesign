@@ -1,0 +1,2022 @@
+{
+ "schema": "t2b-cassette/1",
+ "suite": 1,
+ "model": "truncated-script",
+ "kind": "synthetic",
+ "note": "The reference script cut after its first call, a scene reduced to its levels and grids (nothing for edits): a model that stops early.",
+ "responses": {
+  "B01": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a small cabin",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.0
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B02": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a two-room flat",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.0
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B03": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a three-room house",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.0
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B04": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a four-room bungalow",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.0
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B05": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a six-room house",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.0
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B06": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "an office floor",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.4
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B07": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a three-storey office block",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.5
+       },
+       {
+        "name": "Level 2",
+        "elevation": 3.5,
+        "height": 3.5
+       },
+       {
+        "name": "Level 3",
+        "elevation": 7.0,
+        "height": 3.5
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B08": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a two-storey family house",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 2.8
+       },
+       {
+        "name": "Level 2",
+        "elevation": 2.8,
+        "height": 2.8
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B09": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a four-storey apartment building",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.0
+       },
+       {
+        "name": "Level 2",
+        "elevation": 3.0,
+        "height": 3.0
+       },
+       {
+        "name": "Level 3",
+        "elevation": 6.0,
+        "height": 3.0
+       },
+       {
+        "name": "Level 4",
+        "elevation": 9.0,
+        "height": 3.0
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B10": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a five-storey residential block",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.0
+       },
+       {
+        "name": "Level 2",
+        "elevation": 3.0,
+        "height": 3.0
+       },
+       {
+        "name": "Level 3",
+        "elevation": 6.0,
+        "height": 3.0
+       },
+       {
+        "name": "Level 4",
+        "elevation": 9.0,
+        "height": 3.0
+       },
+       {
+        "name": "Level 5",
+        "elevation": 12.0,
+        "height": 3.0
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B11": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a single-storey clinic",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.2
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B12": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a school wing",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.6
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B13": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a retail unit",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 4.0
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B14": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a storage hall",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 6.0
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B15": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a two-storey hotel wing",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.0
+       },
+       {
+        "name": "Level 2",
+        "elevation": 3.0,
+        "height": 3.0
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B16": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a workshop",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 5.0
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B17": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a kindergarten",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.2
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B18": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a library",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 4.0
+       },
+       {
+        "name": "Level 2",
+        "elevation": 4.0,
+        "height": 4.0
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B19": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "a restaurant",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.6
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "B20": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "L house",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0,
+        "height": 3.0
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "S01": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Frame",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.5
+       },
+       {
+        "name": "Level 2",
+        "elevation": 3.5,
+        "height": 3.5
+       }
+      ],
+      "grids": [
+       {
+        "name": "A",
+        "a": [
+         0,
+         -1
+        ],
+        "b": [
+         0,
+         13
+        ]
+       },
+       {
+        "name": "B",
+        "a": [
+         6,
+         -1
+        ],
+        "b": [
+         6,
+         13
+        ]
+       },
+       {
+        "name": "C",
+        "a": [
+         12,
+         -1
+        ],
+        "b": [
+         12,
+         13
+        ]
+       },
+       {
+        "name": "1",
+        "a": [
+         -1,
+         0
+        ],
+        "b": [
+         13,
+         0
+        ]
+       },
+       {
+        "name": "2",
+        "a": [
+         -1,
+         6
+        ],
+        "b": [
+         13,
+         6
+        ]
+       },
+       {
+        "name": "3",
+        "a": [
+         -1,
+         12
+        ],
+        "b": [
+         13,
+         12
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "S02": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Frame",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0,
+        "height": 4
+       },
+       {
+        "name": "Level 2",
+        "elevation": 4,
+        "height": 4
+       }
+      ],
+      "grids": [
+       {
+        "name": "A",
+        "a": [
+         0,
+         -1
+        ],
+        "b": [
+         0,
+         13
+        ]
+       },
+       {
+        "name": "B",
+        "a": [
+         5,
+         -1
+        ],
+        "b": [
+         5,
+         13
+        ]
+       },
+       {
+        "name": "C",
+        "a": [
+         10,
+         -1
+        ],
+        "b": [
+         10,
+         13
+        ]
+       },
+       {
+        "name": "D",
+        "a": [
+         15,
+         -1
+        ],
+        "b": [
+         15,
+         13
+        ]
+       },
+       {
+        "name": "1",
+        "a": [
+         -1,
+         0
+        ],
+        "b": [
+         16,
+         0
+        ]
+       },
+       {
+        "name": "2",
+        "a": [
+         -1,
+         6
+        ],
+        "b": [
+         16,
+         6
+        ]
+       },
+       {
+        "name": "3",
+        "a": [
+         -1,
+         12
+        ],
+        "b": [
+         16,
+         12
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "S03": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Frame",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0,
+        "height": 3
+       },
+       {
+        "name": "Level 2",
+        "elevation": 3,
+        "height": 3
+       }
+      ],
+      "grids": [
+       {
+        "name": "A",
+        "a": [
+         0,
+         -1
+        ],
+        "b": [
+         0,
+         1
+        ]
+       },
+       {
+        "name": "B",
+        "a": [
+         7,
+         -1
+        ],
+        "b": [
+         7,
+         1
+        ]
+       },
+       {
+        "name": "C",
+        "a": [
+         14,
+         -1
+        ],
+        "b": [
+         14,
+         1
+        ]
+       },
+       {
+        "name": "D",
+        "a": [
+         21,
+         -1
+        ],
+        "b": [
+         21,
+         1
+        ]
+       },
+       {
+        "name": "E",
+        "a": [
+         28,
+         -1
+        ],
+        "b": [
+         28,
+         1
+        ]
+       },
+       {
+        "name": "1",
+        "a": [
+         -1,
+         0
+        ],
+        "b": [
+         29,
+         0
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "S04": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Frame",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0,
+        "height": 5
+       },
+       {
+        "name": "Level 2",
+        "elevation": 5,
+        "height": 5
+       }
+      ],
+      "grids": [
+       {
+        "name": "A",
+        "a": [
+         0,
+         -1
+        ],
+        "b": [
+         0,
+         13
+        ]
+       },
+       {
+        "name": "B",
+        "a": [
+         8,
+         -1
+        ],
+        "b": [
+         8,
+         13
+        ]
+       },
+       {
+        "name": "1",
+        "a": [
+         -1,
+         0
+        ],
+        "b": [
+         9,
+         0
+        ]
+       },
+       {
+        "name": "2",
+        "a": [
+         -1,
+         6
+        ],
+        "b": [
+         9,
+         6
+        ]
+       },
+       {
+        "name": "3",
+        "a": [
+         -1,
+         12
+        ],
+        "b": [
+         9,
+         12
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "S05": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Frame",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.2
+       },
+       {
+        "name": "Level 2",
+        "elevation": 3.2,
+        "height": 3.2
+       },
+       {
+        "name": "Level 3",
+        "elevation": 6.4,
+        "height": 3.2
+       }
+      ],
+      "grids": [
+       {
+        "name": "A",
+        "a": [
+         0,
+         -1
+        ],
+        "b": [
+         0,
+         7
+        ]
+       },
+       {
+        "name": "B",
+        "a": [
+         6,
+         -1
+        ],
+        "b": [
+         6,
+         7
+        ]
+       },
+       {
+        "name": "C",
+        "a": [
+         12,
+         -1
+        ],
+        "b": [
+         12,
+         7
+        ]
+       },
+       {
+        "name": "1",
+        "a": [
+         -1,
+         0
+        ],
+        "b": [
+         13,
+         0
+        ]
+       },
+       {
+        "name": "2",
+        "a": [
+         -1,
+         6
+        ],
+        "b": [
+         13,
+         6
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "S06": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Frame",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0,
+        "height": 4
+       },
+       {
+        "name": "Level 2",
+        "elevation": 4,
+        "height": 4
+       }
+      ],
+      "grids": [
+       {
+        "name": "A",
+        "a": [
+         0,
+         -1
+        ],
+        "b": [
+         0,
+         11
+        ]
+       },
+       {
+        "name": "B",
+        "a": [
+         8,
+         -1
+        ],
+        "b": [
+         8,
+         11
+        ]
+       },
+       {
+        "name": "C",
+        "a": [
+         16,
+         -1
+        ],
+        "b": [
+         16,
+         11
+        ]
+       },
+       {
+        "name": "1",
+        "a": [
+         -1,
+         0
+        ],
+        "b": [
+         17,
+         0
+        ]
+       },
+       {
+        "name": "2",
+        "a": [
+         -1,
+         10
+        ],
+        "b": [
+         17,
+         10
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "S07": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Frame",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0,
+        "height": 3
+       },
+       {
+        "name": "Level 2",
+        "elevation": 3,
+        "height": 3
+       }
+      ],
+      "grids": [
+       {
+        "name": "A",
+        "a": [
+         0,
+         -1
+        ],
+        "b": [
+         0,
+         17
+        ]
+       },
+       {
+        "name": "B",
+        "a": [
+         8,
+         -1
+        ],
+        "b": [
+         8,
+         17
+        ]
+       },
+       {
+        "name": "C",
+        "a": [
+         16,
+         -1
+        ],
+        "b": [
+         16,
+         17
+        ]
+       },
+       {
+        "name": "D",
+        "a": [
+         24,
+         -1
+        ],
+        "b": [
+         24,
+         17
+        ]
+       },
+       {
+        "name": "1",
+        "a": [
+         -1,
+         0
+        ],
+        "b": [
+         25,
+         0
+        ]
+       },
+       {
+        "name": "2",
+        "a": [
+         -1,
+         8
+        ],
+        "b": [
+         25,
+         8
+        ]
+       },
+       {
+        "name": "3",
+        "a": [
+         -1,
+         16
+        ],
+        "b": [
+         25,
+         16
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "S08": {
+   "calls": [
+    {
+     "tool": "author_scene",
+     "args": {
+      "title": "Frame",
+      "levels": [
+       {
+        "name": "Ground",
+        "elevation": 0.0,
+        "height": 3.6
+       },
+       {
+        "name": "Level 2",
+        "elevation": 3.6,
+        "height": 3.6
+       },
+       {
+        "name": "Level 3",
+        "elevation": 7.2,
+        "height": 3.6
+       },
+       {
+        "name": "Level 4",
+        "elevation": 10.8,
+        "height": 3.6
+       }
+      ],
+      "grids": [
+       {
+        "name": "A",
+        "a": [
+         0,
+         -1
+        ],
+        "b": [
+         0,
+         7
+        ]
+       },
+       {
+        "name": "B",
+        "a": [
+         6,
+         -1
+        ],
+        "b": [
+         6,
+         7
+        ]
+       },
+       {
+        "name": "1",
+        "a": [
+         -1,
+         0
+        ],
+        "b": [
+         7,
+         0
+        ]
+       },
+       {
+        "name": "2",
+        "a": [
+         -1,
+         6
+        ],
+        "b": [
+         7,
+         6
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "usage": null
+  },
+  "F01": {
+   "calls": [
+    {
+     "tool": "define_family",
+     "args": {
+      "title": "SimpleTable",
+      "family": {
+       "name": "SimpleTable",
+       "category": "generic",
+       "host": "none",
+       "params": [
+        {
+         "name": "L",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 1600,
+         "min": 800,
+         "max": 3000
+        },
+        {
+         "name": "D",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 800,
+         "min": 500,
+         "max": 1200
+        },
+        {
+         "name": "H",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 750,
+         "min": 600,
+         "max": 900
+        },
+        {
+         "name": "T",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 40,
+         "min": 20,
+         "max": 80
+        },
+        {
+         "name": "Leg",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 60,
+         "min": 40,
+         "max": 100
+        }
+       ],
+       "forms": [
+        {
+         "name": "Top",
+         "extrude": {
+          "rect": [
+           "0",
+           "0",
+           "L",
+           "D"
+          ]
+         },
+         "z": [
+          "H - T",
+          "H"
+         ]
+        },
+        {
+         "name": "Leg1",
+         "extrude": {
+          "rect": [
+           "0",
+           "0",
+           "Leg",
+           "Leg"
+          ]
+         },
+         "z": [
+          "0",
+          "H - T"
+         ]
+        },
+        {
+         "name": "Leg2",
+         "extrude": {
+          "rect": [
+           "L - Leg",
+           "0",
+           "L",
+           "Leg"
+          ]
+         },
+         "z": [
+          "0",
+          "H - T"
+         ]
+        },
+        {
+         "name": "Leg3",
+         "extrude": {
+          "rect": [
+           "0",
+           "D - Leg",
+           "Leg",
+           "D"
+          ]
+         },
+         "z": [
+          "0",
+          "H - T"
+         ]
+        },
+        {
+         "name": "Leg4",
+         "extrude": {
+          "rect": [
+           "L - Leg",
+           "D - Leg",
+           "L",
+           "D"
+          ]
+         },
+         "z": [
+          "0",
+          "H - T"
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "usage": null
+  },
+  "F02": {
+   "calls": [
+    {
+     "tool": "define_family",
+     "args": {
+      "title": "ParkBench",
+      "family": {
+       "name": "ParkBench",
+       "category": "generic",
+       "host": "none",
+       "params": [
+        {
+         "name": "L",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 1800,
+         "min": 1000,
+         "max": 3000
+        },
+        {
+         "name": "D",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 450,
+         "min": 350,
+         "max": 600
+        },
+        {
+         "name": "SeatH",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 450,
+         "min": 400,
+         "max": 500
+        },
+        {
+         "name": "TopH",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 850,
+         "min": 700,
+         "max": 1000
+        }
+       ],
+       "forms": [
+        {
+         "name": "Seat",
+         "extrude": {
+          "rect": [
+           "0",
+           "0",
+           "L",
+           "D"
+          ]
+         },
+         "z": [
+          "SeatH - 40mm",
+          "SeatH"
+         ]
+        },
+        {
+         "name": "Back",
+         "extrude": {
+          "rect": [
+           "0",
+           "0",
+           "L",
+           "60mm"
+          ]
+         },
+         "z": [
+          "SeatH",
+          "TopH"
+         ]
+        },
+        {
+         "name": "SupA",
+         "extrude": {
+          "rect": [
+           "100mm",
+           "0",
+           "160mm",
+           "D"
+          ]
+         },
+         "z": [
+          "0",
+          "SeatH - 40mm"
+         ]
+        },
+        {
+         "name": "SupB",
+         "extrude": {
+          "rect": [
+           "L - 160mm",
+           "0",
+           "L - 100mm",
+           "D"
+          ]
+         },
+         "z": [
+          "0",
+          "SeatH - 40mm"
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "usage": null
+  },
+  "F03": {
+   "calls": [
+    {
+     "tool": "define_family",
+     "args": {
+      "title": "Bollard",
+      "family": {
+       "name": "Bollard",
+       "category": "generic",
+       "host": "none",
+       "params": [
+        {
+         "name": "Dia",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 200,
+         "min": 100,
+         "max": 400
+        },
+        {
+         "name": "H",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 900,
+         "min": 600,
+         "max": 1200
+        },
+        {
+         "name": "Base",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 260,
+         "min": 200,
+         "max": 500
+        }
+       ],
+       "forms": [
+        {
+         "name": "Post",
+         "extrude": {
+          "circle": [
+           "0",
+           "0",
+           "Dia / 2"
+          ]
+         },
+         "z": [
+          "50mm",
+          "H"
+         ]
+        },
+        {
+         "name": "Plate",
+         "extrude": {
+          "circle": [
+           "0",
+           "0",
+           "Base / 2"
+          ]
+         },
+         "z": [
+          "0",
+          "50mm"
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "usage": null
+  },
+  "F04": {
+   "calls": [
+    {
+     "tool": "define_family",
+     "args": {
+      "title": "Planter",
+      "family": {
+       "name": "Planter",
+       "category": "generic",
+       "host": "none",
+       "params": [
+        {
+         "name": "L",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 1200,
+         "min": 600,
+         "max": 3000
+        },
+        {
+         "name": "D",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 500,
+         "min": 300,
+         "max": 900
+        },
+        {
+         "name": "H",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 600,
+         "min": 300,
+         "max": 900
+        },
+        {
+         "name": "Wall",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 80,
+         "min": 40,
+         "max": 150
+        }
+       ],
+       "forms": [
+        {
+         "name": "Shell",
+         "extrude": {
+          "rect": [
+           "0",
+           "0",
+           "L",
+           "D"
+          ]
+         },
+         "z": [
+          "0",
+          "H"
+         ]
+        },
+        {
+         "name": "Cavity",
+         "extrude": {
+          "rect": [
+           "Wall",
+           "Wall",
+           "L - Wall",
+           "D - Wall"
+          ]
+         },
+         "z": [
+          "Wall",
+          "H"
+         ],
+         "void": true
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "usage": null
+  },
+  "F05": {
+   "calls": [
+    {
+     "tool": "define_family",
+     "args": {
+      "title": "Shelf",
+      "family": {
+       "name": "Shelf",
+       "category": "generic",
+       "host": "none",
+       "params": [
+        {
+         "name": "W",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 900,
+         "min": 400,
+         "max": 1500
+        },
+        {
+         "name": "D",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 300,
+         "min": 200,
+         "max": 500
+        },
+        {
+         "name": "H",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 1800,
+         "min": 900,
+         "max": 2400
+        },
+        {
+         "name": "T",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 25,
+         "min": 15,
+         "max": 40
+        }
+       ],
+       "forms": [
+        {
+         "name": "SideL",
+         "extrude": {
+          "rect": [
+           "0",
+           "0",
+           "T",
+           "D"
+          ]
+         },
+         "z": [
+          "0",
+          "H"
+         ]
+        },
+        {
+         "name": "SideR",
+         "extrude": {
+          "rect": [
+           "W - T",
+           "0",
+           "W",
+           "D"
+          ]
+         },
+         "z": [
+          "0",
+          "H"
+         ]
+        },
+        {
+         "name": "S1",
+         "extrude": {
+          "rect": [
+           "T",
+           "0",
+           "W - T",
+           "D"
+          ]
+         },
+         "z": [
+          "0",
+          "T"
+         ]
+        },
+        {
+         "name": "S2",
+         "extrude": {
+          "rect": [
+           "T",
+           "0",
+           "W - T",
+           "D"
+          ]
+         },
+         "z": [
+          "H / 2",
+          "H / 2 + T"
+         ]
+        },
+        {
+         "name": "S3",
+         "extrude": {
+          "rect": [
+           "T",
+           "0",
+           "W - T",
+           "D"
+          ]
+         },
+         "z": [
+          "H - T",
+          "H"
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "usage": null
+  },
+  "F06": {
+   "calls": [
+    {
+     "tool": "define_family",
+     "args": {
+      "title": "Pedestal",
+      "family": {
+       "name": "Pedestal",
+       "category": "generic",
+       "host": "none",
+       "params": [
+        {
+         "name": "Base",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 600,
+         "min": 400,
+         "max": 900
+        },
+        {
+         "name": "Shaft",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 400,
+         "min": 200,
+         "max": 700
+        },
+        {
+         "name": "H",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 1100,
+         "min": 800,
+         "max": 1500
+        }
+       ],
+       "forms": [
+        {
+         "name": "Base",
+         "extrude": {
+          "rect": [
+           "0",
+           "0",
+           "Base",
+           "Base"
+          ]
+         },
+         "z": [
+          "0",
+          "150mm"
+         ]
+        },
+        {
+         "name": "Shaft",
+         "extrude": {
+          "rect": [
+           "(Base - Shaft) / 2",
+           "(Base - Shaft) / 2",
+           "(Base + Shaft) / 2",
+           "(Base + Shaft) / 2"
+          ]
+         },
+         "z": [
+          "150mm",
+          "H - 100mm"
+         ]
+        },
+        {
+         "name": "Cap",
+         "extrude": {
+          "rect": [
+           "(Base - 500mm) / 2",
+           "(Base - 500mm) / 2",
+           "(Base + 500mm) / 2",
+           "(Base + 500mm) / 2"
+          ]
+         },
+         "z": [
+          "H - 100mm",
+          "H"
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "usage": null
+  },
+  "F07": {
+   "calls": [
+    {
+     "tool": "define_family",
+     "args": {
+      "title": "Kiosk",
+      "family": {
+       "name": "Kiosk",
+       "category": "generic",
+       "host": "none",
+       "params": [
+        {
+         "name": "L",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 2400,
+         "min": 1500,
+         "max": 4000
+        },
+        {
+         "name": "D",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 2000,
+         "min": 1500,
+         "max": 3000
+        },
+        {
+         "name": "H",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 2500,
+         "min": 2200,
+         "max": 3000
+        },
+        {
+         "name": "Wall",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 100,
+         "min": 60,
+         "max": 200
+        },
+        {
+         "name": "Over",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 300,
+         "min": 0,
+         "max": 600
+        }
+       ],
+       "forms": [
+        {
+         "name": "Shell",
+         "extrude": {
+          "rect": [
+           "0",
+           "0",
+           "L",
+           "D"
+          ]
+         },
+         "z": [
+          "0",
+          "H"
+         ]
+        },
+        {
+         "name": "Cavity",
+         "extrude": {
+          "rect": [
+           "Wall",
+           "Wall",
+           "L - Wall",
+           "D - Wall"
+          ]
+         },
+         "z": [
+          "Wall",
+          "H"
+         ],
+         "void": true
+        },
+        {
+         "name": "Roof",
+         "extrude": {
+          "rect": [
+           "-Over",
+           "-Over",
+           "L + Over",
+           "D + Over"
+          ]
+         },
+         "z": [
+          "H",
+          "H + 100mm"
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "usage": null
+  },
+  "F08": {
+   "calls": [
+    {
+     "tool": "define_family",
+     "args": {
+      "title": "WaterTank",
+      "family": {
+       "name": "WaterTank",
+       "category": "generic",
+       "host": "none",
+       "params": [
+        {
+         "name": "Dia",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 2000,
+         "min": 1000,
+         "max": 4000
+        },
+        {
+         "name": "H",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 1800,
+         "min": 1000,
+         "max": 3000
+        },
+        {
+         "name": "Plinth",
+         "type": "length",
+         "scope": "type",
+         "unit": "mm",
+         "default": 2200,
+         "min": 1200,
+         "max": 4400
+        }
+       ],
+       "forms": [
+        {
+         "name": "Plinth",
+         "extrude": {
+          "circle": [
+           "0",
+           "0",
+           "Plinth / 2"
+          ]
+         },
+         "z": [
+          "0",
+          "100mm"
+         ]
+        },
+        {
+         "name": "Tank",
+         "extrude": {
+          "circle": [
+           "0",
+           "0",
+           "Dia / 2"
+          ]
+         },
+         "z": [
+          "100mm",
+          "H + 100mm"
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "usage": null
+  },
+  "E01": {
+   "calls": [],
+   "usage": null
+  },
+  "E02": {
+   "calls": [],
+   "usage": null
+  },
+  "E03": {
+   "calls": [],
+   "usage": null
+  },
+  "E04": {
+   "calls": [],
+   "usage": null
+  },
+  "E05": {
+   "calls": [],
+   "usage": null
+  },
+  "E06": {
+   "calls": [],
+   "usage": null
+  },
+  "E07": {
+   "calls": [],
+   "usage": null
+  },
+  "E08": {
+   "calls": [],
+   "usage": null
+  },
+  "E09": {
+   "calls": [],
+   "usage": null
+  },
+  "E10": {
+   "calls": [],
+   "usage": null
+  },
+  "E11": {
+   "calls": [],
+   "usage": null
+  },
+  "E12": {
+   "calls": [],
+   "usage": null
+  },
+  "E13": {
+   "calls": [],
+   "usage": null
+  },
+  "E14": {
+   "calls": [],
+   "usage": null
+  }
+ }
+}

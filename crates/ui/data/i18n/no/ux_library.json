@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "Åpne en familiefil (.fam, .ddcf), kontroller den og legg den til i Mitt bibliotek",
  "ux_library.from_file_off": "Her finnes ingen biblioteksmappe: familiefiler lastes inn i skrivebordsappen",
  "ux_library.file_filter": "Familiefiler",
+ "ux_library.part_filter": "3D-deler (STEP, glTF, OBJ)",
  "ux_library.file_title": "Last inn en familiefil",
  "ux_library.preview": "Forhåndsvisning av {file} · familier: {n}",
  "ux_library.add": "Legg til i Mitt bibliotek",

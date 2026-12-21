@@ -32,3 +32,9 @@ crates/app/src/ai/ui/simple.rs	c8c175e4fd9aacec1feb6971258fe0435cbaac3faa03eae78
 .github/workflows/ai-bench-live.yml	7f871cbf905f6e0cd598b11609f33f609e60a61892ac6b37e80cf1de282ee367	Provider addresses, model id and secret names of the manual live bench: the real values are what the run sends
 .github/workflows/ai-bench-live.yml	c857d09db23e6822e3600bc06ad8d58f92ed62bc8efd81c753f77048662cb97d	Provider addresses, model id and secret names of the manual live bench: the real values are what the run sends
 .github/workflows/ai-bench-live.yml	b371c38ad4c09dc9d9937ee28999c54d1c0f2839d961a958bbfd0976c24aec8f	Provider addresses, model id and secret names of the manual live bench: the real values are what the run sends
+crates/app/src/web_files.rs	7f871cbf905f6e0cd598b11609f33f609e60a61892ac6b37e80cf1de282ee367	Official key pages named in the browser AI panel links: the real provider names, so a person finds where to get a key
+crates/app/src/web_files.rs	c70eca6b0f88f44d81a41311647e50fda1ac454ec04ffd442b0eb4743a993131	Official key pages named in the browser AI panel links: the real provider names, so a person finds where to get a key
+crates/app/src/web_files.rs	c857d09db23e6822e3600bc06ad8d58f92ed62bc8efd81c753f77048662cb97d	Official key pages named in the browser AI panel links: the real provider names, so a person finds where to get a key
+tools/web/editor_test.py	7f871cbf905f6e0cd598b11609f33f609e60a61892ac6b37e80cf1de282ee367	Expected targets of the browser AI panel links: the real provider names and key pages
+tools/web/editor_test.py	c70eca6b0f88f44d81a41311647e50fda1ac454ec04ffd442b0eb4743a993131	Expected targets of the browser AI panel links: the real provider names and key pages
+tools/web/editor_test.py	c857d09db23e6822e3600bc06ad8d58f92ed62bc8efd81c753f77048662cb97d	Expected targets of the browser AI panel links: the real provider names and key pages

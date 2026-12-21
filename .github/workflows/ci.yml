@@ -197,6 +197,10 @@ jobs:
       - name: test shard
         shell: bash
         run: python tools/ci_archive.py run ${{ matrix.group }} ${{ matrix.shard }} --dir ci-archive --tier fast
+      - name: commands that hung
+        if: always()
+        shell: bash
+        run: cat "$RUNNER_TEMP/hung_commands.txt" 2>/dev/null || echo none
       - name: pictures of failed tests
         if: failure()
         uses: actions/upload-artifact@v4

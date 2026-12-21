@@ -302,7 +302,7 @@ class T:
         assert any(t["t"] == "Plan: Level 3" for t in s6["texts"]), p.dump(s6)
         self.shot(p, "project_tree_level3")
 
-    def web_4_ai_panel_without_a_key_says_what_it_needs(self):
+    def web_4_ai_panel_without_a_key_has_links_to_the_app_and_to_keys(self):
         p = self.demo()
         asked, reqs = len(self.ext), []
         p.g.on("request", lambda r: reqs.append(r.url))
@@ -316,6 +316,21 @@ class T:
         assert "AI assistant not connected" in [t["t"] for t in s2["texts"]]
         assert p.ev("window.ddc.ed.ai_open()") == 0, "an AI request is waiting for a host"
         assert reqs == [] and self.ext[asked:] == [], f"the page made requests: {reqs} {self.ext[asked:]}"
+        # links to the desktop program and to the official key pages, each opening its own page
+        links = {"Download OpenConstructionDesign": "https://github.com/datadrivenconstruction/OpenConstructionDesign/releases",
+                 "Get a key · OpenRouter": "https://openrouter.ai/keys",
+                 "Get a key · Anthropic": "https://platform.claude.com/keys/api-keys"}
+        for text in links:
+            assert p.find(p.screen(), text), f"the AI panel lacks the link {text!r}\n{p.dump(p.screen())}"
+        self.shot(p, "ai_panel_links")
+        for text, url in links.items():
+            n = len(self.ext)
+            p.click_text(text)
+            end = time.time() + 20
+            while time.time() < end and len(self.ext) == n:
+                p.g.wait_for_timeout(200)
+            assert len(self.ext) == n + 1 and self.ext[n].startswith(url), f"{text!r} went to {self.ext[n:]}, wanted {url}"
+            p.g.bring_to_front()
         # Ctrl+J closes the panel again
         s3 = p.act(lambda: p.key("Control+j"))
         assert "AI assistant not connected" not in [t["t"] for t in s3["texts"]], p.dump(s3)

@@ -32,5 +32,6 @@
  "erp_status.under_construction": "Ginagawa",
  "erp_status.future": "Hindi pa nasisimulan",
  "erp.err.queued": "Walang koneksyon sa ERP. Itatago ang rebisyon at mauuna itong ipapadala sa susunod na pagpapadala.",
- "erp.err.queue_conflict": "Ang naghihintay na rebisyon ay ginawa mula sa mas lumang rebisyon ng ERP at hindi naipadala. Nananatili ito sa folder ng pila; ipadala muli mula sa kasalukuyang modelo."
+ "erp.err.queue_conflict": "Ang naghihintay na rebisyon ay ginawa mula sa mas lumang rebisyon ng ERP at hindi naipadala. Nananatili ito sa folder ng pila; ipadala muli mula sa kasalukuyang modelo.",
+ "erp.no_qto": "Hindi naipadala ang mga dami: hindi pa ito tinatanggap ng ERP na ito"
 }

@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "Een familiebestand (.fam, .ddcf) openen, controleren en aan Mijn bibliotheek toevoegen",
  "ux_library.from_file_off": "Hier is geen bibliotheekmap: familiebestanden laden in de desktop-app",
  "ux_library.file_filter": "Familiebestanden",
+ "ux_library.part_filter": "3D-onderdelen (STEP, glTF, OBJ)",
  "ux_library.file_title": "Familiebestand laden",
  "ux_library.preview": "Voorbeeld van {file} · families: {n}",
  "ux_library.add": "Aan Mijn bibliotheek toevoegen",

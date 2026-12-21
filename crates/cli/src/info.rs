@@ -46,7 +46,29 @@ fn level_rows(m: &Model) -> Vec<Value> {
 
 /// Extent of the model's bodies: min, max and size in metres; null when it has no geometry.
 fn extent(m: &Model) -> Value {
-    match ddc_io::meshx::MeshSet::from_model(m).ok().and_then(|(set, _)| set.bbox()) {
+    let mut bb = ddc_io::meshx::MeshSet::from_model(m).ok().and_then(|(set, _)| set.bbox());
+    // placed families are not in the mesh set: their boxes come from their stored quantities
+    let ids: Vec<i64> = m
+        .sql()
+        .prepare("SELECT id FROM comp")
+        .ok()
+        .map(|mut st| {
+            let v = st.query_map([], |r| r.get::<_, i64>(0)).map(|it| it.flatten().collect::<Vec<i64>>()).unwrap_or_default();
+            v
+        })
+        .unwrap_or_default();
+    for id in ids {
+        let Ok(q) = m.component_quantities(id) else { continue };
+        let (lo, hi) = ([q.bbox[0].0, q.bbox[0].1, q.bbox[0].2], [q.bbox[1].0, q.bbox[1].1, q.bbox[1].2]);
+        bb = Some(match bb {
+            None => (lo, hi),
+            Some((a, b)) => (
+                [a[0].min(lo[0]), a[1].min(lo[1]), a[2].min(lo[2])],
+                [b[0].max(hi[0]), b[1].max(hi[1]), b[2].max(hi[2])],
+            ),
+        });
+    }
+    match bb {
         Some((a, b)) => json!({
             "min": a, "max": b, "size": [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
         }),

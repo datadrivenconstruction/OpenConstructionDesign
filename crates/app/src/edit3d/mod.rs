@@ -540,6 +540,10 @@ pub fn show(ui: &mut egui::Ui, view: &mut Viewport, scene: &Scene, ed: &mut Edit
     e.frame(ui, view, scene, ed, rect);
     e.sync_scope(ed);
     view.e3 = e;
+    // map data shown in 3D names its sources there too, as its licence asks
+    let v = ui.visuals();
+    let (ink, back) = (v.text_color(), v.panel_fill);
+    crate::site_ctx::paint_attribution(&ui.painter_at(rect), rect, ed, ink, Some(back));
 }
 
 /// The 3D view as a view adapter: camera and rectangle of the frame, scene origin at `z0`

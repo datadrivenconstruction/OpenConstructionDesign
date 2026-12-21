@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "Бүлийн файл (.fam, .ddcf) нээж, шалгаад «Миний сан»-д нэмэх",
  "ux_library.from_file_off": "Энд сангийн хавтас алга: бүлийн файлуудыг ширээний аппд ачаална",
  "ux_library.file_filter": "Бүлийн файлууд",
+ "ux_library.part_filter": "3D эд анги (STEP, glTF, OBJ)",
  "ux_library.file_title": "Бүлийн файл ачаалах",
  "ux_library.preview": "{file}-ийн урьдчилсан харагдац · бүл: {n}",
  "ux_library.add": "«Миний сан»-д нэмэх",

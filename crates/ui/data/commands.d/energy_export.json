@@ -1,0 +1,26 @@
+[
+ {
+  "id": "data.export_gbxml",
+  "dialog": true,
+  "icon": "gbxml-out",
+  "mnemonic": "XB",
+  "shortcuts": [],
+  "tab": "data",
+  "surfaces": [],
+  "stage": "M5",
+  "group": "exchange",
+  "priority": 3
+ },
+ {
+  "id": "data.export_idf",
+  "dialog": true,
+  "icon": "idf-out",
+  "mnemonic": "XF",
+  "shortcuts": [],
+  "tab": "data",
+  "surfaces": [],
+  "stage": "M5",
+  "group": "exchange",
+  "priority": 3
+ }
+]

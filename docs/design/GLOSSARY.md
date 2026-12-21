@@ -196,7 +196,7 @@
 
 <!-- wording-lint:capitals -->
 
-- IFC, IFC2x3, IFC4, PDF, DXF, DWG, RVT, CSV, SVG, PNG, JSON, XML, XLSX, DDC, BIM, MEP, API, MCP, URL, ID, IDs, UI
+- IFC, IFC2x3, IFC4, PDF, DXF, DWG, IDF, RVT, CSV, SVG, PNG, JSON, XML, XLSX, DDC, BIM, MEP, API, MCP, URL, ID, IDs, UI
 - XLSX, STL, OBJ, STEP, AI, ИИ, ПО, RU, EN, 3D, 2D, ISO, ГОСТ, СИ, OK
 - Ctrl, Shift, Alt, Esc, Enter, Space, Tab, Delete, Page, Up, Down
 - A0, A1, A2, A3, A4, X, Y, Z

@@ -62,7 +62,7 @@ fn maps(t: &str) -> Vec<Vec<u32>> {
 
 fn volume(t: &str, items: &[u32]) -> f64 {
     let f = crate::ifc::reader::StepFile::parse(t.as_bytes()).unwrap();
-    let mut rd = Rd { f: &f, scale: 1.0, angle: 1.0, frames: Default::default(), maps: Default::default() };
+    let mut rd = Rd { f: &f, scale: 1.0, angle: 1.0, frames: Default::default(), maps: Default::default(), fine: Default::default() };
     let mut approx = vec![];
     items
         .iter()

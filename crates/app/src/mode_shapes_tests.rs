@@ -90,3 +90,45 @@ fn the_real_period_is_slowed_or_sped_by_a_power_of_ten_and_labelled() {
     let (shown, rate) = playback(0.4);
     assert!((phase(0.7, shown, true, false) - (std::f64::consts::TAU * 0.7 * rate / 0.4).sin()).abs() < 1e-12);
 }
+
+#[test]
+fn a_new_run_opens_on_the_wanted_mode_within_its_modes() {
+    assert_eq!(pick_mode(true, 4, None, 6), 0, "a new run starts at its first mode");
+    assert_eq!(pick_mode(false, 4, None, 6), 4, "the same run keeps the chosen mode");
+    assert_eq!(pick_mode(true, 0, Some(2), 6), 2, "the tool's mode wins over the reset");
+    assert_eq!(pick_mode(false, 1, Some(9), 3), 2, "a mode past the run is its last");
+    assert_eq!(pick_mode(true, 3, Some(1), 0), 0, "a run without modes");
+}
+
+#[test]
+fn the_rest_outline_is_faint_and_the_moving_frame_opaque() {
+    for dark in [false, true] {
+        let p = crate::overlay::pal(dark);
+        let [still, moving] = styles(p);
+        assert_eq!(moving.color, Color32::from_rgb(p.selection.r(), p.selection.g(), p.selection.b()));
+        assert_eq!(moving.color.a(), 255);
+        assert!(moving.width > still.width, "the frame that moves is the stronger line");
+        let _ = still;
+    }
+}
+
+fn luma(c: Color32) -> f64 {
+    let u = c.to_srgba_unmultiplied();
+    (0.2126 * f64::from(u[0]) + 0.7152 * f64::from(u[1]) + 0.0722 * f64::from(u[2])) / 255.0
+}
+
+#[test]
+fn the_rest_outline_is_dark_on_the_light_theme_and_light_on_the_dark() {
+    assert_eq!(STILL_ALPHA, (0.45_f64 * 255.0).round() as u8);
+    let [light, _] = styles(crate::overlay::pal(false));
+    let [dark, _] = styles(crate::overlay::pal(true));
+    for s in [light, dark] {
+        assert_eq!(s.color.a(), STILL_ALPHA, "half seen in both themes");
+    }
+    assert!(luma(light.color) < 0.2, "near black on light paper: {:?}", light.color.to_srgba_unmultiplied());
+    assert!(luma(dark.color) > 0.7, "light on dark paper: {:?}", dark.color.to_srgba_unmultiplied());
+    // against the paper of its theme the outline is the far end of the scale
+    assert!(luma(crate::overlay::pal(false).paper) - luma(light.color) > 0.6);
+    assert!(luma(dark.color) - luma(crate::overlay::pal(true).paper) > 0.5);
+}
+
