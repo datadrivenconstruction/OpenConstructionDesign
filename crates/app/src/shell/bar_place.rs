@@ -75,7 +75,7 @@ impl BarPrefs {
                     _ => None,
                 };
             } else if let Some(v) = p.strip_prefix("dx=") {
-                dx = v.parse::<f32>().ok().filter(|v| v.is_finite()).unwrap_or(0.0);
+                dx = ddc_model::parse_invariant(v).map(|x| x as f32).filter(|v| v.is_finite()).unwrap_or(0.0);
             }
         }
         BarPrefs { mode, pin: edge.map(|bottom| Pin { bottom, dx: dx.clamp(-5000.0, 5000.0) }) }
