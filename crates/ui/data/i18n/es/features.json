@@ -47,6 +47,7 @@
  "features.arg.cy": "Centro Y",
  "features.arg.w": "Ancho",
  "features.arg.h": "Alto",
+ "features.arg.n": "Número de arista (0 = la más larga)",
  "features.arg.r": "Radio",
  "features.arg.dist": "Distancia",
  "features.arg.start": "Inicio",

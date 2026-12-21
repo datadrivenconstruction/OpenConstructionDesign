@@ -47,6 +47,7 @@
  "features.arg.cy": "Mittelpunkt Y",
  "features.arg.w": "Breite",
  "features.arg.h": "Höhe",
+ "features.arg.n": "Kantennummer (0 = längste)",
  "features.arg.r": "Radius",
  "features.arg.dist": "Abstand",
  "features.arg.start": "Anfang",

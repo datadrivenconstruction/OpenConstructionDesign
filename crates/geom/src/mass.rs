@@ -885,6 +885,54 @@ impl Edge {
     }
 }
 
+/// Every shared edge of faces `t1` and `t2` in a stable order: longest first, equal lengths by
+/// midpoint (x, then y, then z). Index `n` of this list is the edge name `t1|t2[n]`, so faces
+/// that meet along several edges (a face split by a groove) name each one.
+pub fn edges_between(b: &Body, t1: u32, t2: u32, tol: f64) -> R<Vec<Edge>> {
+    let n1 = planar_face(b, t1, tol)?.n;
+    let n2 = planar_face(b, t2, tol)?.n;
+    if n1.cross(n2).len() < 1e-9 {
+        return Err(MassError::Coplanar);
+    }
+    let r1 = b.face_outline(t1, tol);
+    let r2 = b.face_outline(t2, tol);
+    let mut out: Vec<Edge> = vec![];
+    for r in &r1 {
+        for i in 0..r.len() {
+            let (p, q) = (r[i], r[(i + 1) % r.len()]);
+            let shared = r2.iter().any(|s| {
+                (0..s.len()).any(|j| (p - s[(j + 1) % s.len()]).len() < tol && (q - s[j]).len() < tol)
+            });
+            if shared {
+                out.push(Edge { a: p, b: q, n1, n2 });
+            }
+        }
+    }
+    let key = |e: &Edge| {
+        let m = (e.a + e.b) * 0.5;
+        // coordinates snapped to the tolerance so that round-off does not reorder ties
+        let q = |x: f64| (x / tol.max(1e-12)).round();
+        ((e.b - e.a).len(), q(m.x), q(m.y), q(m.z))
+    };
+    out.sort_by(|x, y| {
+        let (kx, ky) = (key(x), key(y));
+        let long = if (kx.0 - ky.0).abs() <= tol { std::cmp::Ordering::Equal } else { ky.0.total_cmp(&kx.0) };
+        long.then(kx.1.total_cmp(&ky.1)).then(kx.2.total_cmp(&ky.2)).then(kx.3.total_cmp(&ky.3))
+    });
+    if out.is_empty() {
+        return Err(MassError::NoEdge(t1, t2));
+    }
+    Ok(out)
+}
+
+/// Edge `n` of [`edges_between`].
+pub fn edge_nth(b: &Body, t1: u32, t2: u32, n: usize, tol: f64) -> R<Edge> {
+    edges_between(b, t1, t2, tol)?
+        .into_iter()
+        .nth(n)
+        .ok_or(MassError::NoEdge(t1, t2))
+}
+
 /// Shared edge of faces `t1` and `t2` (the longest one). An error if a face is missing, they are curved at the edge,
 /// there is no shared edge, or the faces are coplanar.
 pub fn edge_between(b: &Body, t1: u32, t2: u32, tol: f64) -> R<Edge> {

@@ -47,6 +47,7 @@
  "features.arg.cy": "Centre Y",
  "features.arg.w": "Width",
  "features.arg.h": "Height",
+ "features.arg.n": "Edge number (0 = longest)",
  "features.arg.r": "Radius",
  "features.arg.dist": "Distance",
  "features.arg.start": "Start",

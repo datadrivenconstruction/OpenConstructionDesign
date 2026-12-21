@@ -179,6 +179,50 @@ fn chamfer_and_fillet_remove_exact_amounts() {
     assert!((f.area() - area).abs() < 1e-12, "{} vs {area}", f.area());
 }
 
+/// Block 3 x 3 x 1 with a groove across the middle of the top: the top face (tag 1) meets the
+/// face of tag 2 along two edges, left and right of the groove. Returns the bar and its edge axis.
+fn grooved() -> (Body, usize) {
+    let bar = cuboid(v3(0., 0., 0.), v3(3., 3., 1.));
+    let e = edge_between(&bar, 1, 2, 1e-9).expect("top edge");
+    let axis = if (e.b - e.a).x.abs() > 0.5 { 0 } else { 1 };
+    let cut = if axis == 0 {
+        cuboid(v3(1., -1., 0.5), v3(2., 4., 2.))
+    } else {
+        cuboid(v3(-1., 1., 0.5), v3(4., 2., 2.))
+    };
+    (bar.subtract(&cut, T), axis)
+}
+
+#[test]
+fn faces_meeting_along_several_edges_name_each_one() {
+    let (g, axis) = grooved();
+    closed(&g);
+    let es = edges_between(&g, 1, 2, 1e-9).unwrap();
+    assert_eq!(es.len(), 2, "{es:?}");
+    let at = |v: ddc_geom::V3| [v.x, v.y, v.z][axis];
+    let mid = |e: &Edge| at((e.a + e.b) * 0.5);
+    assert!(mid(&es[0]) < 1.0 && mid(&es[1]) > 2.0, "order by midpoint");
+    // the longest stays edge 0, as edge_between picks it
+    let one = edge_nth(&g, 1, 2, 0, 1e-9).unwrap();
+    assert!((mid(&one) - mid(&es[0])).abs() < 1e-12);
+    assert!(edge_nth(&g, 1, 2, 2, 1e-9).is_err());
+    for (n, removed_side) in [(0usize, 0.5), (1, 2.5)] {
+        let e = edge_nth(&g, 1, 2, n, 1e-9).unwrap();
+        let c = chamfer(&g, &e, 0.2, 9, T).unwrap();
+        closed(&c);
+        assert!((g.volume() - c.volume() - 0.02).abs() < 1e-12, "edge {n}");
+        let q = (e.a + e.b) * 0.5;
+        // just inside the corner the chamfer cuts away, at `x` along the edge axis
+        let probe = |x: f64| {
+            let mut v = [q.x, q.y, q.z];
+            v[axis] = x;
+            v3(v[0], v[1], v[2]) - (e.n1 + e.n2) * 0.01
+        };
+        assert!(!c.contains(probe(removed_side)), "edge {n} cut on its side");
+        assert!(c.contains(probe(3.0 - removed_side)), "edge {n} keeps the other side");
+    }
+}
+
 #[test]
 fn variable_fillet_removes_the_prismatoid_amount() {
     let b = unit();

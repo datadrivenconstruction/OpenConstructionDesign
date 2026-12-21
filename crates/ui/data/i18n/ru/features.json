@@ -47,6 +47,7 @@
  "features.arg.cy": "Центр Y",
  "features.arg.w": "Ширина",
  "features.arg.h": "Высота",
+ "features.arg.n": "Номер ребра (0 = самое длинное)",
  "features.arg.r": "Радиус",
  "features.arg.dist": "Расстояние",
  "features.arg.start": "Начало",

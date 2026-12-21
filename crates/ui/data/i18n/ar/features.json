@@ -47,6 +47,7 @@
  "features.arg.cy": "المركز Y",
  "features.arg.w": "العرض",
  "features.arg.h": "الارتفاع",
+ "features.arg.n": "رقم الحافة (0 = الأطول)",
  "features.arg.r": "نصف القطر",
  "features.arg.dist": "المسافة",
  "features.arg.start": "البداية",
