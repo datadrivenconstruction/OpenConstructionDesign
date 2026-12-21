@@ -24,6 +24,8 @@ const SHARE: f64 = 0.35;
 const FILM_GRAY: u8 = 205;
 /// Lightness of a cut part that carries, where its hatch is too small to tell it from what is seen.
 const CORE_GRAY: u8 = 190;
+/// The smallest scale at which the hatch alone tells it.
+const HATCH_SHOWN: f64 = 50.0;
 /// Marks of the ground: their step along its face and their length, paper mm.
 const EARTH_STEP: f64 = 9.0;
 const EARTH_LEN: f64 = 2.6;
@@ -70,10 +72,10 @@ pub(super) fn film_gray(rings: &[Vec<Pt>], scale: f64) -> Option<u8> {
     (scale <= DETAIL_MAX && t <= paper_mm(FILM, scale) + 1e-6 && su[1] - su[0] > 2.0 * t).then_some(FILM_GRAY)
 }
 
-/// The tone of a carrying part at 1:`scale`: between the details, that show its material, and
-/// the small scales, that fill every cut solid.
+/// The tone of a carrying part at 1:`scale`: between the larger scales, that show its material,
+/// and the small ones, that fill every cut solid.
 pub(super) fn core_gray(scale: f64) -> Option<u8> {
-    (scale > DETAIL_MAX && scale < set::POCHE_FROM).then_some(CORE_GRAY)
+    (scale > HATCH_SHOWN && scale < set::POCHE_FROM).then_some(CORE_GRAY)
 }
 
 /// Puts the tones of cut parts before the lines of `marks` from `first` on, so the tone of one

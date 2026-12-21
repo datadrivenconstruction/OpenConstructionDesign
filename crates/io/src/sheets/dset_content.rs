@@ -524,12 +524,19 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
             .filter(|p| [(-air, 0.0), (air, 0.0), (0.0, -air), (0.0, air)].iter().all(|d| on((p.0 + d.0, p.1 + d.1))))
             .collect();
         let names = [name(&s)];
-        let ways = room.columns(&names, &room.lefts(2.0 * names[0].half.0), |_, r, _| {
+        let at = |r: [f64; 4]| {
             let (x, y) = ((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
             let far = |p: &P| (p.0 - x).hypot(p.1 - y);
             spots.iter().copied().min_by(|p, q| far(p).total_cmp(&far(q)))
+        };
+        // in line with the other names; a footing where it stands best
+        let lefts = room.lefts(2.0 * names[0].half.0);
+        let (first, rest) = if part.contains("footing") { (lefts, vec![]) } else { (vec![col], lefts) };
+        let set = [first, rest].iter().find_map(|x| {
+            let ways = room.columns(&names, x, |_, r, _| at(r));
+            room.place(&names, ways)
         });
-        for (head, at) in room.place(&names, ways).unwrap_or_default() {
+        for (head, at) in set.unwrap_or_default() {
             out.push(note(at, head, s.clone()));
         }
     }
