@@ -225,3 +225,56 @@ fn ifc_export_digest() {
         eprintln!("IFC-DIGEST n={n} lines={lines} bytes={bytes} ordered={ordered} multiset={multiset:016x}");
     }
 }
+
+/// Every library family (its first type, turned by odd angles) and arc walls: round bodies,
+/// sweeps and arcs, the geometry that takes the most trigonometry.
+fn curved() -> Model {
+    use ddc_geom::pm::Pm;
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let wt = m.add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.3 }]).unwrap();
+    for (i, sweep) in [2.4f64, -2.4, 0.3, 1.0, -0.7].into_iter().enumerate() {
+        let (r, x) = (3.0 + i as f64, 20.0 * i as f64);
+        let (a, b) = ((x + r, -20.0), (x + r * sweep.cos_p(), -20.0 + r * sweep.sin_p()));
+        let s = WallSpec { a, b, level: l, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        m.add_arc_wall(&s, (sweep / 4.0).tan_p()).unwrap();
+    }
+    for (i, f) in ddc_model::library().unwrap().iter().enumerate() {
+        if f.hosting == ddc_model::Hosting::Wall {
+            continue;
+        }
+        let id = m.load_library_family(&f.name).unwrap();
+        let (ct, _) = m.comp_types(id).unwrap().into_iter().next().unwrap();
+        let mut spec = ddc_model::CompSpec::at(l, ct, 6.0 * (i % 12) as f64, 6.0 * (i / 12) as f64);
+        spec.rotation = 0.37 * i as f64;
+        m.add_component(&spec).unwrap_or_else(|e| panic!("{}: {e}", f.name));
+    }
+    m
+}
+
+/// One model gives one IFC file on every OS: the same pin on the Windows and the Linux jobs.
+#[test]
+fn a_curved_model_exports_the_same_file_on_every_os() {
+    let (lines, bytes, ordered, multiset) = digest(&curved(), 7);
+    assert_eq!((lines, bytes, ordered.as_str(), multiset), (0, 0, "", 0), "on {}", std::env::consts::OS);
+}
+
+/// The meshes of every type of every library family, bit for bit, are the same on every OS.
+#[test]
+fn library_meshes_are_the_same_bits_on_every_os() {
+    use sha2::{Digest, Sha256};
+    let mut all = Sha256::new();
+    let mut n = 0;
+    for f in ddc_model::library().unwrap() {
+        let r = f.resolve(&[], &[]).unwrap();
+        for lod in [ddc_geom::component::Lod::Medium, ddc_geom::component::Lod::Fine] {
+            let b = f.build(&r, lod).unwrap_or_else(|e| panic!("{}: {e}", f.name));
+            let h = Sha256::digest(format!("{:?} {:?} {:?}", b.mesh, b.volume, b.plan).as_bytes());
+            println!("MESH {} {lod:?} {:02x}{:02x}{:02x}{:02x}", f.name, h[0], h[1], h[2], h[3]);
+            all.update(h);
+            n += 1;
+        }
+    }
+    let all: String = all.finalize().iter().take(8).map(|b| format!("{b:02x}")).collect();
+    assert_eq!((n, all.as_str()), (0, ""), "on {}", std::env::consts::OS);
+}
