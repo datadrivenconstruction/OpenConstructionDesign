@@ -20,7 +20,7 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
     if !crate::schema::has_col(db, "dim", "kind")? {
         return Ok(());
     }
-    for (col, ty) in [("hand", "INTEGER"), ("ex", "REAL"), ("ey", "REAL")] {
+    for (col, ty) in [("annot_hand", "INTEGER"), ("annot_ex", "REAL"), ("annot_ey", "REAL")] {
         if !crate::schema::has_col(db, "dim", col)? {
             db.execute_batch(&format!("ALTER TABLE dim ADD COLUMN {col} {ty}"))?;
         }
@@ -30,7 +30,7 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
 
 /// Tags placed by hand, every level.
 pub(super) fn hand_ids(db: &Connection) -> Result<BTreeSet<i64>, Error> {
-    let mut st = db.prepare_cached("SELECT id FROM dim WHERE kind='tag' AND COALESCE(hand,0)&1=1")?;
+    let mut st = db.prepare_cached("SELECT id FROM dim WHERE kind='tag' AND COALESCE(annot_hand,0)&1=1")?;
     let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
     Ok(v)
 }
@@ -38,7 +38,7 @@ pub(super) fn hand_ids(db: &Connection) -> Result<BTreeSet<i64>, Error> {
 /// By tag id: placed by hand, elbow offset.
 pub(super) fn extras(db: &Connection, level: i64) -> Result<BTreeMap<i64, (bool, Option<P>)>, Error> {
     let mut st = db.prepare_cached(
-        "SELECT id, COALESCE(hand,0), ex, ey FROM dim WHERE kind='tag' AND level=?1",
+        "SELECT id, COALESCE(annot_hand,0), annot_ex, annot_ey FROM dim WHERE kind='tag' AND level=?1",
     )?;
     let rows = st.query_map([level], |r| {
         Ok((
@@ -87,7 +87,7 @@ fn spec_of(db: &Connection, id: i64) -> Result<DimSpec, Error> {
 fn write_spec(db: &Connection, id: i64, s: &DimSpec) -> Result<(), Error> {
     db.execute(
         "UPDATE dim SET level=?2,kind=?3,refs=?4,dx=?5,dy=?6,side=?7,offset=?8,tier=?9,auto=?10,
-         hand=COALESCE(hand,0)|1,ex=NULL,ey=NULL WHERE id=?1",
+         annot_hand=COALESCE(annot_hand,0)|1,annot_ex=NULL,annot_ey=NULL WHERE id=?1",
         params![
             id,
             s.level,
@@ -142,7 +142,7 @@ impl Model {
             for (id, off, leader) in &rows {
                 inv = inv.restore(db, "dim", "id", *id)?;
                 db.execute(
-                    "UPDATE dim SET dx=?2, dy=?3, side=?4, hand=COALESCE(hand,0)|1 WHERE id=?1 AND kind='tag'",
+                    "UPDATE dim SET dx=?2, dy=?3, side=?4, annot_hand=COALESCE(annot_hand,0)|1 WHERE id=?1 AND kind='tag'",
                     params![id, off.0, off.1, if *leader { 1.0 } else { 0.0 }],
                 )?;
             }
@@ -159,7 +159,7 @@ impl Model {
         self.op("tag_elbow", |db| {
             let inv = Inv::default().restore(db, "dim", "id", id)?;
             let n = db.execute(
-                "UPDATE dim SET ex=?2, ey=?3, hand=COALESCE(hand,0)|1,
+                "UPDATE dim SET annot_ex=?2, annot_ey=?3, annot_hand=COALESCE(annot_hand,0)|1,
                  side=CASE WHEN ?2 IS NULL THEN side ELSE 1.0 END WHERE id=?1 AND kind='tag'",
                 params![id, elbow.map(|e| e.0), elbow.map(|e| e.1)],
             )?;
@@ -173,7 +173,7 @@ impl Model {
     /// Straightens the leaders of several tags in one operation; the count that had an elbow.
     pub fn unbend_tags(&mut self, ids: &[i64]) -> Result<usize, Error> {
         let bent: Vec<i64> = {
-            let mut st = self.db.prepare_cached("SELECT id FROM dim WHERE kind='tag' AND ex IS NOT NULL")?;
+            let mut st = self.db.prepare_cached("SELECT id FROM dim WHERE kind='tag' AND annot_ex IS NOT NULL")?;
             let all: BTreeSet<i64> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
             ids.iter().copied().filter(|i| all.contains(i)).collect()
         };
@@ -184,7 +184,7 @@ impl Model {
             let mut inv = Inv::default();
             for id in &bent {
                 inv = inv.restore(db, "dim", "id", *id)?;
-                db.execute("UPDATE dim SET ex=NULL, ey=NULL, hand=COALESCE(hand,0)|1 WHERE id=?1", [id])?;
+                db.execute("UPDATE dim SET annot_ex=NULL, annot_ey=NULL, annot_hand=COALESCE(annot_hand,0)|1 WHERE id=?1", [id])?;
             }
             Ok((bent.len(), bent[0], inv))
         })
@@ -216,7 +216,7 @@ impl Model {
             for (id, s) in &rows {
                 inv = inv.restore(db, "dim", "id", *id)?;
                 db.execute(
-                    "UPDATE dim SET dx=?2, dy=?3, side=?4, hand=0, ex=NULL, ey=NULL WHERE id=?1 AND kind='tag'",
+                    "UPDATE dim SET dx=?2, dy=?3, side=?4, annot_hand=0, annot_ex=NULL, annot_ey=NULL WHERE id=?1 AND kind='tag'",
                     params![id, s.offset.0, s.offset.1, if s.leader { 1.0 } else { 0.0 }],
                 )?;
             }
@@ -305,7 +305,7 @@ impl Model {
         self.op("dim_text", |db| {
             let inv = Inv::default().restore(db, "dim", "id", id)?;
             let n = db.execute(
-                "UPDATE dim SET ex=?2, ey=?3, hand=COALESCE(hand,0)|1 WHERE id=?1 AND kind<>'tag'",
+                "UPDATE dim SET annot_ex=?2, annot_ey=?3, annot_hand=COALESCE(annot_hand,0)|1 WHERE id=?1 AND kind<>'tag'",
                 params![id, text.map(|t| t.0), text.map(|t| t.1)],
             )?;
             if n == 0 {
@@ -363,7 +363,7 @@ impl Model {
             let inv = Inv::default().restore(db, "dim", "id", id)?;
             write_spec(db, id, &s1)?;
             let nid = super::super::insert(db, &s2)?;
-            db.execute("UPDATE dim SET hand=1 WHERE id=?1", [nid])?;
+            db.execute("UPDATE dim SET annot_hand=1 WHERE id=?1", [nid])?;
             Ok((nid, nid, Inv::default().delete("dim", "id", nid).then(inv)))
         })
     }

@@ -1157,6 +1157,8 @@ mod tests {
             id: Some(id),
             drag: None,
             end: None,
+            text: false,
+            level: None,
         };
         assert!(!s.press(&mut ed, p, r, elem), "the wall drag wins");
         assert!(!s.click(&mut ed, p, r, elem));

@@ -195,7 +195,8 @@ fn the_value_text_of_a_dimension_drags_along_and_off_its_line() {
     assert!((a.geom.value() - 6.0).abs() < 1e-9, "the value stays bound to the points");
     // the label is where the drag left it; grabbing it again moves it from there
     assert!((label(&ed, id) - (c0 + v2(1.2, -0.7))).len() < 1e-9);
-    assert!(s.press(&mut ed, label(&ed, id), r, false));
+    let at = label(&ed, id);
+    assert!(s.press(&mut ed, at, r, false));
     s.moved(c0);
     assert_eq!(s.release(&mut ed), Ok(true));
     let DimGeom::Linear(l) = ed.model.dims(ed.level).unwrap().remove(0).geom else { panic!() };

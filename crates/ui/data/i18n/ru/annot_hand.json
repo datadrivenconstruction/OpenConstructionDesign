@@ -1,0 +1,22 @@
+{
+ "annot.menu.tag_reset": "Вернуть на автоматическое место",
+ "annot.menu.tag_unbend": "Выпрямить выноску",
+ "annot.menu.align_left": "По левому краю",
+ "annot.menu.align_right": "По правому краю",
+ "annot.menu.align_top": "По верхнему краю",
+ "annot.menu.align_bottom": "По нижнему краю",
+ "annot.menu.align_center_x": "По одной вертикали",
+ "annot.menu.align_center_y": "По одной горизонтали",
+ "annot.menu.tag_delete": "Удалить марки",
+ "annot.menu.dim_flip": "Перевернуть сторону",
+ "annot.menu.dim_text_reset": "Текст на место",
+ "annot.menu.dim_point_add": "Добавить точку здесь",
+ "annot.menu.dim_point_del": "Убрать точку",
+ "annot.menu.dim_delete": "Удалить размер",
+ "annot.menu.need_two": "Нужно выбрать не меньше двух марок",
+ "annot.menu.nothing_to_reset": "Марка стоит там, где её поставила программа",
+ "annot.menu.no_bend": "У выноски нет излома",
+ "annot.menu.no_text_shift": "Текст стоит на своём месте",
+ "annot.menu.no_neighbour": "Рядом нет размера, с которым можно слить",
+ "annot.menu.no_linear": "Это возможно только для линейного размера"
+}

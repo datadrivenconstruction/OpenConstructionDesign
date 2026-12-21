@@ -764,7 +764,7 @@ impl Model {
         self.op("dim_update", |db| {
             let inv = Inv::default().restore(db, "dim", "id", id)?;
             let n = db.execute(
-                "UPDATE dim SET level=?2,kind=?3,refs=?4,dx=?5,dy=?6,side=?7,offset=?8,tier=?9,auto=?10,hand=COALESCE(hand,0)|1 WHERE id=?1",
+                "UPDATE dim SET level=?2,kind=?3,refs=?4,dx=?5,dy=?6,side=?7,offset=?8,tier=?9,auto=?10,annot_hand=COALESCE(annot_hand,0)|1 WHERE id=?1",
                 params![id, s.level, s.kind.code(), refs_text(&s.refs), s.dir.0, s.dir.1, s.side, s.offset, s.tier, s.auto as i64],
             )?;
             if n == 0 {
@@ -788,7 +788,7 @@ impl Model {
     pub fn dims(&self, level: i64) -> Result<Vec<Annot>, Error> {
         let mut st = self.db.prepare(
             "SELECT d.id,d.level,d.kind,d.refs,d.dx,d.dy,d.side,d.offset,d.tier,d.auto,g.orphan,g.geom,
-                    COALESCE(d.hand,0),d.ex,d.ey
+                    COALESCE(d.annot_hand,0),d.annot_ex,d.annot_ey
              FROM dim d JOIN dim_geo g ON g.dim=d.id WHERE d.level=?1 ORDER BY d.id",
         )?;
         let rows = st.query_map([level], |r| {
@@ -825,7 +825,7 @@ impl Model {
         // a dimension the user edited stays as it is and is not made again
         let kept: std::collections::BTreeSet<String> = {
             let mut st = self.db.prepare(
-                "SELECT refs FROM dim WHERE level=?1 AND auto=1 AND kind='linear' AND COALESCE(hand,0)&1=1",
+                "SELECT refs FROM dim WHERE level=?1 AND auto=1 AND kind='linear' AND COALESCE(annot_hand,0)&1=1",
             )?;
             let v = st.query_map([level], |r| r.get(0))?.collect::<Result<_, _>>()?;
             v
@@ -834,7 +834,7 @@ impl Model {
         self.op("dim_auto", |db| {
             let old: Vec<i64> = {
                 let mut st = db.prepare(
-                    "SELECT id FROM dim WHERE level=?1 AND auto=1 AND COALESCE(hand,0)&1=0 ORDER BY id",
+                    "SELECT id FROM dim WHERE level=?1 AND auto=1 AND COALESCE(annot_hand,0)&1=0 ORDER BY id",
                 )?;
                 let v = st
                     .query_map([level], |r| r.get(0))?
