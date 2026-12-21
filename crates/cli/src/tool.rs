@@ -55,6 +55,11 @@ Examples:
   ddc tool create_elements '{\"title\":\"Wall\",\"cat\":\"wall\",\"items\":[{\"a\":[0,0],\"b\":[5,0]}]}' --project house.ddc --out house2.ddc
 
 Unknown tool or wrong argument: the error names the valid tools or fields. Run ddc tool list.
+
+Work in stages, as an agent with a window does: one concern per stage, check it (ddc tool
+run_checks), look at it (ddc render <project> writes a PNG, with --plan <level> a plan), correct,
+then the next stage. ddc tool help workflow has the method; every saved write answers with the
+next steps.
 ";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -226,6 +231,14 @@ fn mode_word(s: &ToolSpec) -> &'static str {
     }
 }
 
+/// The first thing `ddc tool list` says: the way of working that makes a model good.
+const WORKFLOW_LINE: &str = "Work in stages: write one stage, check it (run_checks), render it (ddc render <project>), look at the PNG, correct, then the next stage. ddc tool help workflow";
+
+/// `ddc tool help workflow`: the method, the same text an MCP agent gets.
+fn workflow_text() -> String {
+    format!("{}\n\n{}\n", ddc_ai::guidance::STAGES, ddc_ai::guidance::STAGES_CLI)
+}
+
 /// The first sentence, cut to one line.
 fn one_line(text: &str) -> String {
     let t = text.trim();
@@ -294,11 +307,11 @@ fn list(json_out: bool) -> (String, i32) {
             .iter()
             .map(|s| json!({"name": s.name, "access": mode_word(s), "where": where_runs(s), "kind": s.kind.as_str(), "summary": one_line(s.summary)}))
             .collect();
-        let v = json!({"schema": LOG_SCHEMA, "command": "tool list", "exit": EXIT_OK, "tools": t});
+        let v = json!({"schema": LOG_SCHEMA, "command": "tool list", "exit": EXIT_OK, "workflow": WORKFLOW_LINE, "tools": t});
         return (v.to_string(), EXIT_OK);
     }
     let w = all.iter().map(|s| s.name.len()).max().unwrap_or(0);
-    let mut s = String::new();
+    let mut s = format!("{WORKFLOW_LINE}\n\n");
     for t in &all {
         let mark = match where_runs(t) {
             "cli" => String::new(),
@@ -312,6 +325,8 @@ fn list(json_out: bool) -> (String, i32) {
 
 /// What a command line does instead of a chat tool that needs images (render_sheet).
 const CHAT_ONLY: &str = "makes an image, so it runs in the chat only; sheets on the command line: ddc open <in.ddc> --export svg <out.svg> --auto-sheets";
+/// The same for the tools that draw a picture of the model: the command line has `ddc render`.
+const CHAT_ONLY_PICTURE: &str = "makes an image, so it runs in the chat only; sheets on the command line: ddc open <in.ddc> --export svg <out.svg> --auto-sheets; a picture without a window: ddc render <project.ddc> (3D) or ddc render <project.ddc> --plan <level>";
 /// A catalog tool above the tier a command line runs at.
 const NOT_HERE: &str = "not offered by ddc tool, it runs in the chat only";
 
@@ -324,7 +339,9 @@ fn why_not_here(name: &str) -> &'static str {
         return VIEW_ONLY;
     }
     let images = [catalog::VIEW_SNAPSHOT, catalog::RENDER_PLAN, catalog::RENDER_3D, catalog::RENDER_SHEET, catalog::GET_REFERENCE];
-    if images.contains(&name) {
+    if [catalog::VIEW_SNAPSHOT, catalog::RENDER_PLAN, catalog::RENDER_3D].contains(&name) {
+        CHAT_ONLY_PICTURE
+    } else if images.contains(&name) {
         CHAT_ONLY
     } else {
         NOT_HERE
@@ -395,6 +412,14 @@ Note: {n} {}", why_not_here(n));
 
 /// `help <topic>`: the chat's help notes, which the descriptions point to.
 fn help(args: &Value, json_out: bool) -> (String, i32) {
+    if args["topic"].as_str().is_some_and(|t| t.trim().eq_ignore_ascii_case("workflow")) {
+        if json_out {
+            let v = json!({"schema": LOG_SCHEMA, "command": "tool help", "exit": EXIT_OK, "error": false,
+                "result": {"stages": ddc_ai::guidance::STAGES, "command_line": ddc_ai::guidance::STAGES_CLI}});
+            return (v.to_string(), EXIT_OK);
+        }
+        return (workflow_text(), EXIT_OK);
+    }
     let mut loaded = std::collections::BTreeSet::new();
     let r = ddc_ai::toolset::meta_call(ddc_ai::toolset::HELP, Some(args), Mode::Propose, false, &mut loaded);
     let code = if r.is_error { EXIT_FAILED } else { EXIT_OK };
@@ -410,6 +435,9 @@ fn help(args: &Value, json_out: bool) -> (String, i32) {
         .unwrap_or(r.text);
     match r.is_error {
         true => (crate::error_line("tool", &body), code),
+        false if args["topic"].as_str() == Some("topics") => {
+            (format!("{body}\nworkflow [method]: work in stages, check, render, look, correct (ddc tool help workflow)\n"), code)
+        }
         false => (format!("{body}\n"), code),
     }
 }
@@ -432,6 +460,11 @@ pub(crate) fn check(name: &str, args: &Value) -> Result<(), String> {
         let valid = if names.is_empty() { "no fields".to_string() } else { names.join(", ") };
         format!("{name}: {e}; fields: {valid} (ddc tool show {name})")
     })
+}
+
+/// The next steps of a saved write, for the JSON answers: empty when nothing was saved.
+fn next_of(saved: Option<&std::path::Path>) -> Vec<String> {
+    saved.map(|o| ddc_ai::guidance::next_steps(&o.display().to_string())).unwrap_or_default()
 }
 
 fn batch(a: &ToolArgs, json_out: bool) -> (String, i32) {
@@ -470,6 +503,7 @@ fn batch(a: &ToolArgs, json_out: bool) -> (String, i32) {
             "schema": LOG_SCHEMA, "command": "tool batch", "exit": code, "error": failed, "calls": list,
             "queued": r.items, "saved": r.saved, "failure": r.error,
             "out": a.out.as_ref().filter(|_| r.saved).map(|o| o.to_string_lossy().into_owned()),
+            "next": next_of(a.out.as_deref().filter(|_| r.saved)),
         });
         return (v.to_string(), code);
     }
@@ -481,7 +515,11 @@ fn batch(a: &ToolArgs, json_out: bool) -> (String, i32) {
     if let Some(e) = &r.error {
         s += &crate::error_line("tool", e);
     } else if r.saved {
-        s += &format!("applied {} item(s) as one step, saved {}\n", r.items, a.out.as_ref().map(|o| o.display().to_string()).unwrap_or_default());
+        let saved = a.out.as_ref().map(|o| o.display().to_string()).unwrap_or_default();
+        s += &format!("applied {} item(s) as one step, saved {saved}\n", r.items);
+        for l in ddc_ai::guidance::next_steps(&saved) {
+            s += &format!("{l}\n");
+        }
     } else if r.items > 0 && !failed {
         s += &format!("queued {} item(s); pass --out <file> to apply and save\n", r.items);
     }
@@ -513,6 +551,7 @@ pub fn run(a: &ToolArgs, json_out: bool, _quiet: bool) -> (String, i32) {
             "schema": LOG_SCHEMA, "command": "tool", "exit": code, "tool": a.name,
             "error": r.is_error, "result": result, "queued": r.items, "saved": r.saved,
             "out": a.out.as_ref().filter(|_| r.saved).map(|o| o.to_string_lossy().into_owned()),
+            "next": next_of(a.out.as_deref().filter(|_| r.saved)),
         });
         return (v.to_string(), code);
     }
@@ -524,7 +563,10 @@ pub fn run(a: &ToolArgs, json_out: bool, _quiet: bool) -> (String, i32) {
     if r.items > 0 && !r.is_error {
         match (&a.out, r.saved) {
             (Some(o), true) => {
-                s += &format!("applied {} item(s), saved {}\n", r.items, o.display())
+                s += &format!("applied {} item(s), saved {}\n", r.items, o.display());
+                for l in ddc_ai::guidance::next_steps(&o.display().to_string()) {
+                    s += &format!("{l}\n");
+                }
             }
             _ => {
                 s += &format!(

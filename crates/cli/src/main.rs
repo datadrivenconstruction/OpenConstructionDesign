@@ -43,6 +43,16 @@ fn main() {
         #[cfg(feature = "ai")]
         Cmd::Serve(a) => ddc_cli::serve::run(&a, p.json, p.quiet),
         #[cfg(feature = "ai")]
+        Cmd::Render(a) => ddc_cli::render::run(&a, p.json, p.quiet),
+        #[cfg(feature = "ai")]
+        Cmd::Mcp(a) => {
+            if a.action == ddc_cli::mcp::Action::Stdio {
+                // stdout belongs to the protocol: no closing newline of ours
+                std::process::exit(ddc_cli::mcp::stdio(&a));
+            }
+            ddc_cli::mcp::run(&a, p.json, p.quiet)
+        }
+        #[cfg(feature = "ai")]
         Cmd::AiPhoto(a) => ddc_cli::ai_photo::run(&a, p.json, p.quiet),
         #[cfg(feature = "link")]
         Cmd::Gen(a) => ddc_cli::gen::run(&a, p.json, p.quiet),

@@ -1,5 +1,12 @@
 {
  "mcp.set.hide": "隠す",
  "mcp.set.copy_config": "AIエージェントの設定をコピー",
- "mcp.set.no_token": "アクセストークンはまだありません。先にサーバーをオンにしてください。"
+ "mcp.set.no_token": "アクセストークンはまだありません。先にサーバーをオンにしてください。",
+ "mcp.check.caption": "接続",
+ "mcp.check.button": "接続を確認",
+ "mcp.check.running": "確認中",
+ "mcp.check.tip": "AIクライアントと同じ方法でこのサーバーに接続し、問題点と次にすることを表示します。",
+ "mcp.check.result": "結果",
+ "mcp.check.ok": "接続済み",
+ "mcp.check.bad": "未接続"
 }

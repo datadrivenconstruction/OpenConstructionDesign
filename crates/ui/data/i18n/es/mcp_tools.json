@@ -1,5 +1,12 @@
 {
  "mcp.set.hide": "Ocultar",
  "mcp.set.copy_config": "Copiar configuración del agente de IA",
- "mcp.set.no_token": "Aún no hay token de acceso. Primero active el servidor."
+ "mcp.set.no_token": "Aún no hay token de acceso. Primero active el servidor.",
+ "mcp.check.caption": "Conexión",
+ "mcp.check.button": "Comprobar conexión",
+ "mcp.check.running": "Comprobando",
+ "mcp.check.tip": "Se conecta a este servidor como lo hace un cliente de IA e indica qué falla y qué hacer a continuación.",
+ "mcp.check.result": "Resultado",
+ "mcp.check.ok": "Conectado",
+ "mcp.check.bad": "Sin conexión"
 }

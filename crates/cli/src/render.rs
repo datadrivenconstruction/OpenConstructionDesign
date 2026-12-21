@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! `ddc render <project.ddc>`: a picture of a project without a window or a GPU, so that whoever
+//! builds a model on the command line can look at it after every stage. 3D is drawn on the CPU
+//! from the model's own scene; a plan is the level's sheet, rasterized.
+
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+
+use ddc_app::ai_photo::{picture, svg_png};
+use serde_json::json;
+
+use crate::cmd::{run_job, Job};
+use crate::export::{Format, VIEW_LEVEL};
+use crate::{EXIT_FAILED, EXIT_OK, LOG_SCHEMA};
+
+pub const USAGE: &str = "ddc render <project.ddc> [--plan <level>] [--yaw <deg>] [--pitch <deg>] [--size <px>] [--out <file.png>]
+
+Writes a PNG of the project without a window or a GPU, so you can look at what you built after
+every stage. 3D (default): the whole model from a compass angle (--yaw, default 35) and an
+elevation (--pitch, default 30), each category in its own colour, with a legend of the colours
+in the answer. --plan <level>: the plan of that level on its sheet (name as `ddc info` lists
+it); text (labels, dimensions) is not drawn, the lines are. --size is the width in pixels
+(256 to 2048, default 1024 for 3D and 1600 for a plan). --out defaults to <project>-3d.png or
+<project>-plan.png beside the project; an existing PNG is replaced, any other file is kept.
+The project is never changed. Exit 0 written, 2 nothing written.
+";
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Args {
+    pub project: PathBuf,
+    pub plan: Option<String>,
+    pub yaw: f32,
+    pub pitch: f32,
+    pub size: Option<u32>,
+    pub out: Option<PathBuf>,
+}
+
+/// `rest` is what follows `render`; gives the arguments, `--json` and `--quiet`.
+pub fn parse(rest: &[OsString]) -> Result<(Args, bool, bool), String> {
+    let mut a = Args { project: PathBuf::new(), plan: None, yaw: 35.0, pitch: 30.0, size: None, out: None };
+    let (mut json, mut quiet) = (false, false);
+    let mut words: Vec<String> = vec![];
+    let mut it = rest.iter().map(|s| s.to_string_lossy().into_owned());
+    while let Some(w) = it.next() {
+        let mut val = |n: &str| it.next().ok_or(format!("render: {n} needs a value"));
+        let num = |s: String, n: &str| ddc_model::parse_invariant(&s).map(|v| v as f32).ok_or_else(|| format!("render: {n} {s}: expected a number"));
+        match w.as_str() {
+            "--json" => json = true,
+            "--quiet" | "-q" => quiet = true,
+            "--plan" => a.plan = Some(val("--plan")?),
+            "--yaw" => a.yaw = num(val("--yaw")?, "--yaw")?,
+            "--pitch" => a.pitch = num(val("--pitch")?, "--pitch")?,
+            "--size" => {
+                let v = val("--size")?;
+                a.size = Some(v.parse().map_err(|_| format!("render: --size {v}: expected a number of pixels"))?);
+            }
+            "--out" | "-o" => a.out = Some(PathBuf::from(val("--out")?)),
+            f if f.starts_with("--") => return Err(format!("render: unknown option {f} (ddc render --help)")),
+            _ => words.push(w),
+        }
+    }
+    match words.as_slice() {
+        [p] => a.project = PathBuf::from(p),
+        [] => return Err("render: missing the project file (ddc render --help)".into()),
+        _ => return Err("render: too many arguments; quote a level name with spaces".into()),
+    }
+    if a.plan.as_deref().is_some_and(|l| l.trim().is_empty()) {
+        return Err("render: --plan needs a level name".into());
+    }
+    Ok((a, json, quiet))
+}
+
+fn default_out(a: &Args) -> PathBuf {
+    let stem = a.project.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let kind = if a.plan.is_some() { "plan" } else { "3d" };
+    a.project.with_file_name(format!("{stem}-{kind}.png"))
+}
+
+/// A file that is not a PNG is somebody's data: it is never replaced.
+fn writable(out: &Path, project: &Path) -> Result<(), String> {
+    crate::export::check_out(out, &[project])?;
+    let Ok(head) = std::fs::read(out).map(|b| b.into_iter().take(8).collect::<Vec<u8>>()) else {
+        return Ok(());
+    };
+    if head.starts_with(&[0x89, b'P', b'N', b'G']) {
+        Ok(())
+    } else {
+        Err(format!("{} exists and is not a PNG: choose another --out", out.display()))
+    }
+}
+
+struct Made {
+    png: Vec<u8>,
+    w: u32,
+    h: u32,
+    legend: Vec<(String, String, f32)>,
+    covered: Option<f32>,
+    note: String,
+}
+
+fn plan(a: &Args, level: &str) -> Result<Made, String> {
+    let tmp = std::env::temp_dir().join(format!("ddc_render_{}.svg", std::process::id()));
+    let _ = std::fs::remove_file(&tmp);
+    *VIEW_LEVEL.lock().map_err(|e| e.to_string())? = Some(level.trim().to_string());
+    let job = Job { id: None, file: a.project.clone(), info: false, exports: vec![(Format::Svg, tmp.clone())], force: true, bad: None };
+    let r = run_job(&job, &[a.project.as_path()], true);
+    if let Some(bad) = r.steps.iter().find(|s| !s.ok) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(bad.error.clone().unwrap_or_else(|| format!("{} failed", bad.name)));
+    }
+    let svg = std::fs::read_to_string(&tmp).map_err(|e| format!("{}: {e}", tmp.display()));
+    let _ = std::fs::remove_file(&tmp);
+    let (png, w, h) = svg_png(&svg?, a.size.unwrap_or(1600))?;
+    Ok(Made {
+        png,
+        w,
+        h,
+        legend: vec![],
+        covered: None,
+        note: "lines only: labels and dimension text are not drawn here; ddc tool query_elements lists names and ids".into(),
+    })
+}
+
+fn solid(a: &Args) -> Result<Made, String> {
+    let p = picture(&a.project, a.yaw, a.pitch, a.size.unwrap_or(1024))?;
+    let legend = p.legend.iter().map(|(n, c, s)| (n.to_string(), format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]), *s)).collect();
+    Ok(Made { png: p.png, w: p.w, h: p.h, legend, covered: Some(p.covered), note: String::new() })
+}
+
+fn work(a: &Args) -> Result<(PathBuf, Made), String> {
+    if !a.project.is_file() {
+        return Err(format!("no project file {}", a.project.display()));
+    }
+    let out = a.out.clone().unwrap_or_else(|| default_out(a));
+    writable(&out, &a.project)?;
+    let made = match &a.plan {
+        Some(level) => plan(a, level)?,
+        None => solid(a)?,
+    };
+    std::fs::write(&out, &made.png).map_err(|e| format!("{}: {e}", out.display()))?;
+    Ok((out, made))
+}
+
+/// Returns (stdout text, exit code).
+pub fn run(a: &Args, json_out: bool, _quiet: bool) -> (String, i32) {
+    match crate::guarded(|| work(a)) {
+        Ok((out, m)) => {
+            let what = match &a.plan {
+                Some(l) => format!("plan of {l}"),
+                None => format!("3D from yaw {} deg, pitch {} deg", a.yaw, a.pitch),
+            };
+            let next = format!("look at {} now; then ddc tool run_checks --project {}; correct what you see before the next stage", out.display(), a.project.display());
+            if json_out {
+                let legend: Vec<_> = m.legend.iter().map(|(n, c, s)| json!({"category": n, "color": c, "share": s})).collect();
+                let v = json!({"schema": LOG_SCHEMA, "command": "render", "exit": EXIT_OK, "image": out.to_string_lossy(),
+                    "width": m.w, "height": m.h, "view": what, "legend": legend, "covered": m.covered, "note": m.note, "next": next});
+                return (v.to_string(), EXIT_OK);
+            }
+            let mut s = format!("picture: {} ({}x{}, {what})\n", out.display(), m.w, m.h);
+            if !m.legend.is_empty() {
+                let l: Vec<String> = m.legend.iter().map(|(n, c, sh)| format!("{n} {c} {:.0} %", sh * 100.0)).collect();
+                s += &format!("colours: {}\n", l.join(", "));
+            }
+            if let Some(c) = m.covered {
+                s += &format!("the model covers {:.0} % of the picture\n", c * 100.0);
+            }
+            if !m.note.is_empty() {
+                s += &format!("note: {}\n", m.note);
+            }
+            s += &format!("next: {next}\n");
+            (s, EXIT_OK)
+        }
+        Err(e) => {
+            if json_out {
+                return (json!({"schema": LOG_SCHEMA, "command": "render", "exit": EXIT_FAILED, "error": e}).to_string(), EXIT_FAILED);
+            }
+            (crate::error_line("render", &e), EXIT_FAILED)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn words(s: &str) -> Vec<OsString> {
+        s.split_whitespace().map(OsString::from).collect()
+    }
+
+    #[test]
+    fn render_arguments_parse_and_refuse_what_they_must() {
+        let (a, json, _) = parse(&words("house.ddc --plan Level --yaw 10.5 --size 800 --json")).unwrap();
+        assert_eq!((a.plan.as_deref(), a.yaw, a.size, json), (Some("Level"), 10.5, Some(800), true));
+        assert_eq!(default_out(&a), PathBuf::from("house-plan.png"));
+        let (b, _, _) = parse(&words("house.ddc")).unwrap();
+        assert_eq!(default_out(&b), PathBuf::from("house-3d.png"));
+        assert!(parse(&words("")).unwrap_err().contains("missing the project"));
+        assert!(parse(&words("a.ddc b.ddc")).unwrap_err().contains("too many"));
+        assert!(parse(&words("a.ddc --bogus")).unwrap_err().contains("unknown option"));
+        assert!(parse(&words("a.ddc --yaw north")).unwrap_err().contains("expected a number"));
+    }
+}
