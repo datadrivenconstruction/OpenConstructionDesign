@@ -229,6 +229,12 @@ static OWN: [National; 2] = [
     },
 ];
 
+/// Terms of the EPSG Dataset, which the parameters of the catalogue come from: its owner is named
+/// and the terms are passed on wherever they are shown.
+pub const EPSG_TERMS: &str = "https://epsg.org/terms-of-use.html";
+/// The acknowledgement those terms ask for.
+pub const EPSG_CREDIT: &str = "Parameters derived from the EPSG Dataset, owned by IOGP, provided as is: https://epsg.org/terms-of-use.html";
+
 /// The catalogue file.
 #[derive(serde::Deserialize)]
 struct Catalog {
@@ -286,12 +292,6 @@ fn plane_of(ell: Ellipsoid, row: &[serde_json::Value]) -> Option<Plane> {
     })
 }
 
-/// Agreement with official control points, for the systems of the catalogue that were compared
-/// (see the tests): AdV test data of BeTA2007, positions only.
-fn compared(code: &str) -> Option<(f64, Option<f64>)> {
-    matches!(code, "EPSG:31466" | "EPSG:31467" | "EPSG:31468" | "EPSG:31469").then_some((0.001, None))
-}
-
 fn read_catalog() -> Result<(Vec<National>, Vec<LeftOut>), String> {
     let c: Catalog = serde_json::from_str(include_str!("data/crs_catalog.json")).map_err(|e| e.to_string())?;
     // the entries live as long as the program, like the ones written above
@@ -322,7 +322,7 @@ fn read_catalog() -> Result<(Vec<National>, Vec<LeftOut>), String> {
             plane: plane_of(ell, &s.plane).ok_or_else(|| format!("{}: unknown projection", s.code))?,
             datum_grid: grid(&s.datum)?,
             geoid: grid(&s.geoid)?.map(|src| Geoid { src, format: GeoidFormat::GeoTiff }),
-            fit_m: compared(&s.code),
+            fit_m: None,
             code: keep(s.code),
             name: keep(s.name),
             heights: keep(s.heights),
@@ -333,7 +333,7 @@ fn read_catalog() -> Result<(Vec<National>, Vec<LeftOut>), String> {
             datum: None,
             shift: None,
             model_m: (None, None),
-            params_url: "https://epsg.org",
+            params_url: EPSG_TERMS,
         });
     }
     Ok((out, c.left_out))

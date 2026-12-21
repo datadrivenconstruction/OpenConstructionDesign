@@ -258,6 +258,9 @@ pub fn section(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, st: &mut State, b: 
     if !s.heights.is_empty() {
         note(ui, cat.t("site_crs.heights").replace("{name}", s.heights));
     }
+    if s.params_url == national::EPSG_TERMS {
+        note(ui, cat.t("site_crs.epsg").replace("{url}", s.params_url));
+    }
     for src in s.sources() {
         note(ui, format!("{}: {}", src.name, src.attribution));
     }

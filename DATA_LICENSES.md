@@ -364,9 +364,27 @@ Not offered, because the terms are share-alike or unclear:
 - HU: HD72 and EOMA 1980 heights. CC BY-SA 4.0: share-alike, the owner decides.
 - JP: JGD2011 heights. listed as CC BY 4.0, but made under a permit of the Survey Act whose reach is unclear.
 
-The projection parameters of the catalogue are a subset of the EPSG Dataset, which is owned by IOGP
-and provided "as is" under https://epsg.org/terms-of-use.html; whoever passes them on has to pass on
-these terms. `crs_catalog_refs.json` holds positions computed for this repository with PROJ.
+Parameters of the 619 systems (codes, names, ellipsoids, projection parameters): EPSG Geodetic
+Parameter Dataset, owned by IOGP, read through the database of PROJ. Terms of use
+(https://epsg.org/terms-of-use.html, revised 8 April 2016) as they apply here:
+
+- the data may be used, copied and distributed, also as a subset and in a commercial package whose
+  price is not put on the data; the dataset itself may not be distributed for profit;
+- the ownership of IOGP must be acknowledged wherever the data is passed on, and the receivers must
+  be told of the terms: the Site window, the coordinate tool and this file do so;
+- the data comes "as is", without warranty;
+- changed data must not be attributed to the EPSG Dataset beyond the changes the terms permit. Here
+  longitudes are written from Greenwich in degrees (the Paris systems of France) and EPSG:21781 is
+  written as the Swiss oblique cylindrical projection: these entries are derived, not EPSG data.
+
+`crs_catalog_refs.json` holds positions chosen and computed for this repository with PROJ.
+
+Official test data of BeTA2007 (AdV, crs.bkg.bund.de/crs/descrtrans/BeTA/BETA2007testdaten.csv): no
+licence is stated, so the file and its values are not in the repository. A test downloads it at run
+time and checks its SHA-256.
+
+Worked examples of IOGP Publication 373-7-2 are not in the repository: its terms do not say whether
+they may be copied. The projection formulas are implemented from it and it is named as their source.
 
 The OSTN15/OSGM15 models are provided "as is" by their publishers, without any warranty.
 

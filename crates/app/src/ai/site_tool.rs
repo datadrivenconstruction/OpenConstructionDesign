@@ -121,7 +121,10 @@ fn converted(a: &J) -> Result<Vec<(&'static str, J)>, String> {
     if h.is_none() && used.iter().any(|s| s.datum.is_some()) {
         out.push(("note", json!("no height given: the position is taken on the ellipsoid, which can move it by centimetres")));
     }
-    let credit: Vec<&str> = used.iter().flat_map(|s| s.sources()).map(|s| s.attribution).collect();
+    let mut credit: Vec<&str> = used.iter().flat_map(|s| s.sources()).map(|s| s.attribution).collect();
+    if used.iter().any(|s| s.params_url == ddc_io::site::national::EPSG_TERMS) {
+        credit.push(ddc_io::site::national::EPSG_CREDIT);
+    }
     if !credit.is_empty() {
         out.push(("attribution", json!(credit)));
     }

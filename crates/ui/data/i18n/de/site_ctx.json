@@ -28,6 +28,7 @@
  "site_crs.search": "Koordinatensystem suchen",
  "site_crs.none": "Kein System gefunden. EPSG-Code oder Land versuchen.",
  "site_crs.more": "{n} weitere. Namen genauer eingeben.",
+ "site_crs.epsg": "Parameter: EPSG Dataset, Eigentum der IOGP, ohne Gewähr. Bedingungen: {url}",
  "site_crs.fit": "Stimmt mit den Referenzwerten des Vermessungsamts auf {h} in der Lage und {v} in der Höhe überein.",
  "site_crs.fit_h": "Die Lage stimmt mit den Referenzwerten des Vermessungsamts auf {h} überein. Höhen sind nicht an Kontrollpunkten geprüft.",
  "site_crs.unchecked": "Nicht an amtlichen Kontrollpunkten geprüft.",
