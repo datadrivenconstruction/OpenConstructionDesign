@@ -391,6 +391,13 @@ fn h_props(app: &mut EditorApp) {
     app.prefs.save();
 }
 
+/// Opens or reveals Properties wherever they stand; an open panel stays as it is.
+fn h_props_show(app: &mut EditorApp) {
+    if !app.props_expanded() {
+        app.unfold_props();
+    }
+}
+
 fn h_reset(app: &mut EditorApp) {
     app.chrome.settings.reset_panels = true;
 }
@@ -707,6 +714,7 @@ pub fn register(app: &mut EditorApp) {
     app.register_command("view.schedule.close", h_close_table);
     app.register_command("ui.panel.browser", h_browser);
     app.register_command("ui.panel.props", h_props);
+    app.register_command("ui.panel.props_show", h_props_show);
     app.register_command("ui.panels.reset", h_reset);
     app.register_command("ui.start", h_start);
 }

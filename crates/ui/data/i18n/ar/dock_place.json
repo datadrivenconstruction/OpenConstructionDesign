@@ -5,5 +5,6 @@
  "dock.place.bottom": "تثبيت في الأسفل",
  "dock.place.float": "عائمة فوق الرسم",
  "dock.place.here": "اللوحة هنا بالفعل",
- "dock.place.go": "انقل اللوحة إلى هنا"
+ "dock.place.go": "انقل اللوحة إلى هنا",
+ "cmd.ui.panel.props_show": "إظهار الخصائص (تفتح اللوحة أو تُظهرها ولا تطويها أبدًا)"
 }

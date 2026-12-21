@@ -5,5 +5,6 @@
  "dock.place.bottom": "Dock at the bottom",
  "dock.place.float": "Float over the drawing",
  "dock.place.here": "The panel is already here",
- "dock.place.go": "Move the panel here"
+ "dock.place.go": "Move the panel here",
+ "cmd.ui.panel.props_show": "Show properties (opens or reveals the panel, never folds it)"
 }

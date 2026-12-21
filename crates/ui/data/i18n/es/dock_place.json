@@ -5,5 +5,6 @@
  "dock.place.bottom": "Acoplar abajo",
  "dock.place.float": "Flotar sobre el dibujo",
  "dock.place.here": "El panel ya está aquí",
- "dock.place.go": "Mover el panel aquí"
+ "dock.place.go": "Mover el panel aquí",
+ "cmd.ui.panel.props_show": "Mostrar propiedades (abre o muestra el panel, nunca lo pliega)"
 }

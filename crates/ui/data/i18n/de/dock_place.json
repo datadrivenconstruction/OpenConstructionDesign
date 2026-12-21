@@ -5,5 +5,6 @@
  "dock.place.bottom": "Unten andocken",
  "dock.place.float": "Über der Zeichnung schweben",
  "dock.place.here": "Der Bereich ist schon hier",
- "dock.place.go": "Bereich hierher verschieben"
+ "dock.place.go": "Bereich hierher verschieben",
+ "cmd.ui.panel.props_show": "Eigenschaften zeigen (öffnet oder zeigt den Bereich, klappt ihn nie zu)"
 }
