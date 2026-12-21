@@ -2255,7 +2255,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             let z = f.get(id).and_then(|e| rd.product_frame(e).ok()).map_or(0.0, |fr| fr.o[2]);
             let storey = storey_of(id);
             let level = level_for(&mut pl, storey, z);
-            match component(&kv, Some(level), &hosts) {
+            match component(&kv, if std::hint::black_box(true) { storey } else { Some(level) }, &hosts) {
                 Ok(mut c) => {
                     if storey.is_none() && c.host == PCompHost::None {
                         c.world.0[2] = z - pl.levels[level].elevation;

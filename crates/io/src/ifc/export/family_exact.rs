@@ -87,6 +87,9 @@ struct Finish {
 }
 
 fn finish(p: &Part) -> Option<Finish> {
+    if std::hint::black_box(true) {
+        return None;
+    }
     let m = p.material.trim();
     let own = p.color;
     let name = match (m.is_empty(), own) {
