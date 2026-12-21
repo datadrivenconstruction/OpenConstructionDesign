@@ -113,3 +113,22 @@ fn the_rest_outline_is_faint_and_the_moving_frame_opaque() {
     assert_eq!(m.color.a(), 255);
 }
 
+fn luma(c: Color32) -> f64 {
+    let u = c.to_srgba_unmultiplied();
+    (0.2126 * f64::from(u[0]) + 0.7152 * f64::from(u[1]) + 0.0722 * f64::from(u[2])) / 255.0
+}
+
+#[test]
+fn the_rest_outline_is_dark_on_the_light_theme_and_light_on_the_dark() {
+    assert_eq!(STILL_ALPHA, (0.45_f64 * 255.0).round() as u8);
+    let [light, _] = styles(crate::overlay::pal(false));
+    let [dark, _] = styles(crate::overlay::pal(true));
+    for s in [light, dark] {
+        assert_eq!(s.color.a(), STILL_ALPHA, "half seen in both themes");
+    }
+    assert!(luma(light.color) < 0.2, "near black on light paper: {:?}", light.color.to_srgba_unmultiplied());
+    assert!(luma(dark.color) > 0.7, "light on dark paper: {:?}", dark.color.to_srgba_unmultiplied());
+    // against the paper of its theme the outline is the far end of the scale
+    assert!(luma(crate::overlay::pal(false).paper) - luma(light.color) > 0.6);
+    assert!(luma(dark.color) - luma(crate::overlay::pal(true).paper) > 0.5);
+}
