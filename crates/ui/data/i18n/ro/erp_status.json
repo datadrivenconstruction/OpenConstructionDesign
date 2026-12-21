@@ -32,5 +32,6 @@
  "erp_status.under_construction": "În construcție",
  "erp_status.future": "Încă neînceput",
  "erp.err.queued": "Fără conexiune la ERP. Revizia este păstrată și pleacă prima la următoarea trimitere.",
- "erp.err.queue_conflict": "O revizie în așteptare a fost creată pe o revizie ERP mai veche și nu a fost trimisă. Rămâne în folderul cozii; trimiteți din nou din modelul curent."
+ "erp.err.queue_conflict": "O revizie în așteptare a fost creată pe o revizie ERP mai veche și nu a fost trimisă. Rămâne în folderul cozii; trimiteți din nou din modelul curent.",
+ "erp.no_qto": "Cantitățile nu au fost trimise: acest ERP nu le acceptă încă"
 }

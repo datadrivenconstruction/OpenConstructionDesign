@@ -32,5 +32,6 @@
  "erp_status.under_construction": "Under uppförande",
  "erp_status.future": "Ännu inte påbörjad",
  "erp.err.queued": "Ingen anslutning till ERP. Revisionen sparas och går först vid nästa sändning.",
- "erp.err.queue_conflict": "En väntande revision byggdes på en äldre ERP-revision och skickades inte. Den ligger kvar i kömappen; skicka igen från den aktuella modellen."
+ "erp.err.queue_conflict": "En väntande revision byggdes på en äldre ERP-revision och skickades inte. Den ligger kvar i kömappen; skicka igen från den aktuella modellen.",
+ "erp.no_qto": "Mängderna skickades inte: detta ERP tar inte emot dem än"
 }

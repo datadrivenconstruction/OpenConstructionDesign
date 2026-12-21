@@ -60,7 +60,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ### ERP link
 - Work status, cost and dates of elements from a linked OpenConstructionERP colour the model, with a slider over the dates. This needs an ERP version that sends the status.
-- Every package carries quantities by classification code. A package made while the ERP cannot be reached waits and goes first the next time.
+- A package carries quantities by classification code when the linked ERP accepts them. Other ERP versions get the package without them, and the message after sending says so. A package made while the ERP cannot be reached waits and goes first the next time.
 
 ### Browser
 - The AI panel, which works only in the desktop program, now links to it and to the pages where AI keys are made.

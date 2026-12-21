@@ -136,13 +136,14 @@ const HELP_LINK: &str = "\n  ddc gen --brief <brief.json> --out <model.ddc> [--m
       it derived, and the routing metrics of the services (the mep key), which --metrics also writes
       to a file. Exit 0 saved, 2 nothing saved (bad brief, unconfirmed values, build refused).
 
-  ddc publish <file.ddc> --out <rev.ddcrev> [--parent <prev.ddcrev>] [--sheets] [--ifc] [--brief <brief.json>]
+  ddc publish <file.ddc> --out <rev.ddcrev> [--parent <prev.ddcrev>] [--sheets] [--ifc] [--qto] [--brief <brief.json>]
          [--depth D1..D5] [--name <text>] [--author <text>] [--message <text>] [--project-id <uuid>]
          [--erp-url <url>] [--imported-from <file>] [--revision-id <uuid>] [--created-at <time>] [--force] [--allow-unreviewed]
          [--in-place]
       (build with --features link) Write a revision package (ddc-erp-link/1): model, geometry.glb,
       elements.parquet, diff against --parent, optional sheets (PDF) and IFC, manifest with sha256
-      per file. Element keys that were missing are minted into the package; the .ddc is
+      per file. --qto adds the quantities by classification code (qto.json): only for an ERP that
+      takes them, others refuse the package. Element keys that were missing are minted into the package; the .ddc is
       left as it is unless --in-place saves them into it. The package is
       checked against the contract schemas and re-read before it replaces the output.
       Exit 0 written, 2 nothing written.

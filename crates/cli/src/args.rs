@@ -130,7 +130,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
     let (mut brief, mut force, mut allow_unreviewed) = (None, false, false);
     let (mut in_place, mut verify) = (false, false);
     let mut metrics = None;
-    let (mut sheets, mut ifc) = (false, false);
+    let (mut sheets, mut ifc, mut qto) = (false, false, false);
     let mut kv: Vec<(String, String)> = vec![];
     let mut params = vec![];
     let (mut levels, mut fresh) = (None, false);
@@ -182,6 +182,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             "--allow-unreviewed" => allow_unreviewed = true,
             "--in-place" => in_place = true,
             "--sheets" => sheets = true,
+            "--qto" => qto = true,
             "--auto-sheets" => crate::export::AUTO_SHEETS.store(true, std::sync::atomic::Ordering::Relaxed),
             "--view" => {
                 let v = it.next().ok_or("--view needs plan:<level name>")?.to_string_lossy().into_owned();
@@ -334,6 +335,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
                     parent: get("parent").map(PathBuf::from),
                     sheets,
                     ifc,
+                    qto,
                     force,
                     allow_unreviewed,
                     in_place,
@@ -351,7 +353,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             }
             #[cfg(not(feature = "link"))]
             {
-                let _ = (&brief, force, allow_unreviewed, in_place, sheets, ifc, &kv);
+                let _ = (&brief, force, allow_unreviewed, in_place, sheets, ifc, qto, &kv);
                 return Err("publish: needs the ERP link, which this build leaves out; rebuild with `cargo build -p ddc-cli --features link`".into());
             }
         }
