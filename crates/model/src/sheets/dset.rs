@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Drawing set as data: sheets with stable keys (sheet field `dset`), section and elevation
 //! views to ensure (matched by kind and name), viewports, schedule parts and levels to tag.
 //! Applying a plan again updates the sheets of the earlier run in place (same ids): one undo step.

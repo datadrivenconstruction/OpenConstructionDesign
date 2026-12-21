@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Landscape of a generated site: hedge, beds and shrubs, lawn, paths to the street, tree
 //! setbacks and rows, all from `site.*` rules and `data/landscape.json`.
 

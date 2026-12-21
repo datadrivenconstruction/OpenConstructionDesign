@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Landscape of a generated site: a plot round the building, a hedge along its boundary, beds
 //! with shrubs outside the paving, lawn on the open ground, paths from every entrance to the
 //! street, and tree rows along the street and the paths. Every size, count and type comes from

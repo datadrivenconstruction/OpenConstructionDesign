@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 """DDC icon generator: every glyph module -> docs/design/icons_v4/<direction>/<px>/<name>.svg.
 
 Usage: python tools/icons/gen.py [--out DIR]

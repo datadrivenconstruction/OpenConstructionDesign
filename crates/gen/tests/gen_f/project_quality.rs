@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Programme quality of generated projects: the rooms asked are the rooms built, spare band
 //! length does not turn into storerooms, a single storey has no stair, habitable rooms are lit.
 

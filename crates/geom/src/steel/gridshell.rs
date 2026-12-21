@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Surface-hosted node graphs: diagrids, gridshells and cable nets generated on any
 //! [`HostSurface`]. Patterns: diagrid (two helical families and edge rings), triangular, quad
 //! with alternating diagonal bracing, and plain quad (cable nets). Each node carries the surface

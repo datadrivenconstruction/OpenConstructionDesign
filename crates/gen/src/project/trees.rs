@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Species of generated site trees. The species table is the family `Tree` of the built-in
 //! library (one type per tree: form, size, seed, `Group`, `Weight`); the rule `site.tree_mix`
 //! names which groups a site plants (`data/tree_mix.json`). Trees come in a seeded order

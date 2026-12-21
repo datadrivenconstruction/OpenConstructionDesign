@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! GlobalIds of exported entities. Elements that came from an import keep their external id
 //! (`ext_ref`); the others get a stable generated one. Read-only: nothing is written to the model.
 

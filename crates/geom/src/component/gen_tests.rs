@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 use super::from_mesh::{family_text, ImportSpec, Insertion, MeshPart};
 use super::gen::*;
 use super::meshbody::MeshBody;

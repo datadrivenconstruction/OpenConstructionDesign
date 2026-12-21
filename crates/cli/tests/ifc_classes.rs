@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Recipe to IFC: generated parts leave as their semantic class (by role), groups as element
 //! assemblies, the file validates clean and an import keeps every class.
 
