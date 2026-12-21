@@ -228,7 +228,7 @@ fn chain(schema: IfcSchema) {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// Rows of a live session are numbered in steps of 1024: a long one passes 32 bits.
+/// Rows of a live session are numbered in blocks per participant: a long one passes 32 bits.
 #[test]
 fn numbers_above_32_bits_leave_and_come_back() {
     let mut m = Model::open(":memory:").unwrap();
@@ -248,7 +248,7 @@ fn numbers_above_32_bits_leave_and_come_back() {
     };
     for t in ["level", "wall", "opening", "slab", "col", "beam", "stair", "roof", "room"] {
         let l = list(&m, t);
-        assert!(!l.is_empty() && l.iter().all(|i| *i > i64::from(u32::MAX) && i % 1024 == 7), "{t}: {l:?}");
+        assert!(!l.is_empty() && l.iter().all(|i| *i > i64::from(u32::MAX) && ddc_model::live_rows::participant_of(*i) == 7), "{t}: {l:?}");
     }
     let (text, _) = export_ifc_with(&m, &opts(IfcSchema::Ifc4)).unwrap();
     ddc_io::ifc::check_step(&text).unwrap();

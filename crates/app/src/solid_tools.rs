@@ -2050,7 +2050,7 @@ mod tests {
         select(None);
     }
 
-    /// Ids of a live session grow by 1024 a row and pass the scene range sooner or later.
+    /// Ids of a live session go in blocks per participant and pass the scene range sooner or later.
     #[test]
     fn solids_with_large_ids_keep_apart_in_the_scene() {
         let ids = [0, 7, i64::from(OWN_PLACE) - 1, i64::from(OWN_PLACE), i64::from(SOLID_SPAN) + 7, 5_000_000_007, i64::MAX];

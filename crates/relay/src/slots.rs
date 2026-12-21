@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Participant numbers. New elements of a participant are numbered with its remainder by 1024, so
-//! two copies of a project must never number under one remainder at the same time. A number stays
+//! Participant numbers. New elements are numbered in the blocks of their participant, so two copies
+//! of a project must never number as one participant at the same time. A number stays
 //! with its copy of the project, connected or not, until that copy says that every edit it made
 //! was answered; only then another copy gets it.
 
