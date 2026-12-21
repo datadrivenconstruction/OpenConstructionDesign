@@ -156,6 +156,8 @@
  "fam.type.bed": "Клумба",
  "fam.type.pendent": "Подвесной",
  "fam.type.booster": "Подкачивающий",
+ "fam.type.unit": "Агрегат",
+ "fam.type.metered": "С водомером",
  "fam.type.stair_fan": "Подпор лестницы",
  "fam.type.slow": "медленный",
  "fam.type.medium": "средний",
@@ -165,5 +167,9 @@
  "fam.type.genset": "Генератор",
  "fam.type.string": "Гирлянда",
  "fam.type.core": "сердечник",
- "fam.type.span": "пролёт"
+ "fam.type.span": "пролёт",
+ "fam.name.heat_generator": "Теплогенератор",
+ "fam.name.cooling_cassette": "Охлаждающая кассета",
+ "fam.name.fire_water_entry": "Ввод противопожарного водопровода",
+ "fam.name.water_entry": "Ввод воды"
 }

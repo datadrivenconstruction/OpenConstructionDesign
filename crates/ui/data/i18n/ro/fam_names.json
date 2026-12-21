@@ -156,6 +156,8 @@
  "fam.type.bed": "Pat",
  "fam.type.pendent": "Pendul",
  "fam.type.booster": "Stație de ridicare a presiunii",
+ "fam.type.unit": "Unitate",
+ "fam.type.metered": "Cu contor",
  "fam.type.stair_fan": "Ventilator de casa scării",
  "fam.type.slow": "lent",
  "fam.type.medium": "mediu",
@@ -165,5 +167,8 @@
  "fam.type.genset": "Grup electrogen",
  "fam.type.string": "Șir",
  "fam.type.core": "miez",
- "fam.type.span": "deschidere"
+ "fam.type.span": "deschidere",
+ "fam.name.heat_generator": "Generator de căldură",
+ "fam.name.cooling_cassette": "Casetă de răcire",
+ "fam.name.water_entry": "Branșament de apă"
 }

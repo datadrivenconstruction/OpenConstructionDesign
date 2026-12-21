@@ -156,6 +156,8 @@
  "fam.type.bed": "Sänky",
  "fam.type.pendent": "Riippuva",
  "fam.type.booster": "Paineenkorotin",
+ "fam.type.unit": "Yksikkö",
+ "fam.type.metered": "Mittarilla",
  "fam.type.stair_fan": "Porrashuoneen puhallin",
  "fam.type.slow": "hidas",
  "fam.type.medium": "keskikokoinen",
@@ -165,5 +167,8 @@
  "fam.type.genset": "Aggregaatti",
  "fam.type.string": "Naru",
  "fam.type.core": "ydin",
- "fam.type.span": "jänneväli"
+ "fam.type.span": "jänneväli",
+ "fam.name.heat_generator": "Lämmönkehitin",
+ "fam.name.cooling_cassette": "Jäähdytyskasetti",
+ "fam.name.water_entry": "Veden syöttö"
 }

@@ -1,0 +1,6 @@
+# Interface density: comfortable (workbench with the sample building, tour card on the last step)
+size 1366x860
+sample-demo house
+density comfortable
+frames 6
+shot comfortable.png

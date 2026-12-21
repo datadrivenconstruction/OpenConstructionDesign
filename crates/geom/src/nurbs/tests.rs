@@ -472,3 +472,46 @@ fn stack_derivatives_are_the_general_ones_to_the_bit() {
         }
     }
 }
+
+#[test]
+fn coarse_grid_reports_the_dense_deviation() {
+    // S-shaped ruled strip on one cell: zero deviation at every edge midpoint, but not between
+    let ctrl = vec![v3(0., 0., 0.), v3(1. / 3., 0., 1.), v3(2. / 3., 0., -1.), v3(1., 0., 0.)];
+    let c = Curve::bspline(3, vec![0., 0., 0., 0., 1., 1., 1., 1.], ctrl).unwrap();
+    let s = loft(&[c.clone(), c.translated(Y)], 1).unwrap().surface;
+    let (u0, u1) = s.domain_u();
+    let (v0, v1) = s.domain_v();
+    let tol = TessTol::default();
+    let sm = tessellate_on_grid(&s, &[u0, u1], &[v0, v1], &tol);
+    let mut dense = 0.0f64;
+    for t in &sm.mesh.triangles {
+        let [a, b, c] = t.map(|i| i as usize);
+        for i in 0..=4 {
+            for j in 0..=4 - i {
+                let l = [i as f64 / 4.0, j as f64 / 4.0, (4 - i - j) as f64 / 4.0];
+                let u = l[0] * sm.uv[a][0] + l[1] * sm.uv[b][0] + l[2] * sm.uv[c][0];
+                let v = l[0] * sm.uv[a][1] + l[1] * sm.uv[b][1] + l[2] * sm.uv[c][1];
+                let lin = sm.mesh.positions[a] * l[0] + sm.mesh.positions[b] * l[1] + sm.mesh.positions[c] * l[2];
+                dense = dense.max(dist(s.point(u, v), lin));
+            }
+        }
+    }
+    assert!(!sm.converged);
+    assert!(dense > 0.25, "{dense}");
+    assert!(sm.max_dev >= dense - 1e-12, "reported {} measured {dense}", sm.max_dev);
+}
+
+#[test]
+fn edge_audit_finds_cracks_and_welds() {
+    let circ = |r: f64, z: f64| Curve::circle(v3(0., 0., z), X, Y, r).unwrap();
+    let lf = loft(&[circ(1.0, 0.0), circ(1.5, 1.0), circ(1.0, 2.0)], 2).unwrap();
+    let sm = tessellate(&lf.surface, &TessTol::default());
+    let a = edge_audit(&sm.mesh);
+    assert_eq!((a.non_manifold, a.flipped), (0, 0));
+    assert_eq!(a.open, 2 * (sm.us.len() - 1));
+    let th = thicken(&lf.surface, 0.05, &TessTol::default()).unwrap();
+    assert_eq!(edge_audit(&th.mesh), EdgeAudit::default());
+    let mut bad = th.mesh.clone();
+    bad.triangles.pop();
+    assert_eq!(edge_audit(&bad).open, 3);
+}

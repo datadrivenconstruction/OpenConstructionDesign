@@ -156,6 +156,8 @@
  "fam.type.bed": "Lit",
  "fam.type.pendent": "Pendant",
  "fam.type.booster": "Surpresseur",
+ "fam.type.unit": "Unité",
+ "fam.type.metered": "Avec compteur",
  "fam.type.stair_fan": "Ventilateur d’escalier",
  "fam.type.slow": "lent",
  "fam.type.medium": "moyen",
@@ -165,5 +167,8 @@
  "fam.type.genset": "Groupe électrogène",
  "fam.type.string": "Chaîne",
  "fam.type.core": "noyau",
- "fam.type.span": "portée"
+ "fam.type.span": "portée",
+ "fam.name.heat_generator": "Générateur de chaleur",
+ "fam.name.cooling_cassette": "Cassette de refroidissement",
+ "fam.name.water_entry": "Arrivée d'eau"
 }

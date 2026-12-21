@@ -316,7 +316,7 @@ fn duct_outlets(p: &mut GProject) {
                 };
                 pts.dedup_by(|a, b| (*a - *b).len() < svc::EPS);
                 let end = if tee.is_some() { leg } else { 0.0 };
-                mep::fit_bends(&mut pts, &r, (0.0, end));
+                mep::fit_bends(&mut pts, &r, (0.0, end), Some(0.0));
                 let net = branch.map_or(0, |d| d.net);
                 ducts.push(GDuct {
                     net,
@@ -2993,7 +2993,7 @@ fn design(
         let mut pts: Vec<ddc_geom::V3> = points.iter().map(|q| ddc_geom::v3(q.0, q.1, q.2)).collect();
         pts.dedup_by(|a, b| (*a - *b).len() < svc::EPS);
         let r = mep::default_bend_radius(&sec, false).max(mep::default_bend_radius(&sec, true));
-        mep::fit_bends(&mut pts, &|_| r, (mep::junction_leg(&sec), 0.0));
+        mep::fit_bends(&mut pts, &|_| r, (mep::junction_leg(&sec), 0.0), Some(0.0));
         let points: Vec<(f64, f64, f64)> = pts.iter().map(|q| (q.x, q.y, q.z)).collect();
         ducts.push(GDuct {
                 net: pass.net,

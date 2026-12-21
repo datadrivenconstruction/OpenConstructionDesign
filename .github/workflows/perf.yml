@@ -12,6 +12,14 @@ on:
         description: only the big-file open and save time test of ddc-io, stage by stage
         type: boolean
         default: false
+      services:
+        description: only the time of one layout_services call on four buildings
+        type: boolean
+        default: false
+      router:
+        description: only the pipe and duct router on synthetic storeys (ddc-geom, minutes)
+        type: boolean
+        default: false
       render_time:
         description: only the frame time of the realistic 3D style (software Vulkan)
         type: boolean
@@ -63,6 +71,49 @@ jobs:
       - name: open time (release)
         if: ${{ inputs.open_time }}
         run: cargo test -q --release -p ddc-io --lib open_time_of_big_files_per_stage -- --nocapture 2>&1 | grep -E "OPEN-TIME|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0
+      - name: building services (release)
+        if: ${{ inputs.services }}
+        run: cargo test -q --release -p ddc-app --test app_ai_e e2e_ai_services -- --nocapture --test-threads 1 2>&1 | tee all.log | grep -E "^MEP-|^layout |^  (.* level [0-9]+ try|loose|clash|open|conduits)|test result|panicked|not named|error"; test ${PIPESTATUS[0]} -eq 0
+      - name: building services on one thread (release)
+        if: ${{ always() && inputs.services }}
+        # every run of every building must be the one laid on all threads; `alone`: the web build's time
+        run: |
+          DDC_THREADS=1 cargo test -q --release -p ddc-app --test app_ai_e e2e_ai_services -- --nocapture --test-threads 1 > one.log 2>&1 || true
+          grep -aE "^MEP-SERVICES .* after" one.log | cut -c1-90 | sed "s/^/alone /"
+          grep -a "^MEP-HASH" all.log | sort > all.txt; grep -a "^MEP-HASH" one.log | sort > one.txt
+          cat all.txt; test "$(wc -l < all.txt)" -eq 4; diff all.txt one.txt
+      - name: building services profile (release)
+        if: ${{ always() && inputs.services }}
+        run: |
+          sudo apt-get install -y -qq linux-tools-common "linux-tools-$(uname -r)" > /dev/null
+          sudo sysctl -q kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0
+          bin=$(ls -t target/release/deps/app_ai_e-* | grep -v '\.d$' | head -1)
+          cd crates/app
+          for t in office school; do
+            perf record -q -e cpu-clock -F 499 -o /tmp/p.data "../../$bin" services_of_an_${t}_come services_of_a_${t}_come --test-threads 1 > /dev/null 2>&1 || true
+            perf report -i /tmp/p.data --stdio --no-children --sort symbol --percent-limit 0.6 2>/dev/null | grep -E "^ +[0-9]" | cut -c1-200 | sed "s/^/PROF $t /"
+          done
+      - name: router (release)
+        if: ${{ inputs.router }}
+        run: cargo test -q --release -p ddc-geom --lib mep -- --nocapture --test-threads 1 2>&1 | grep -E -A6 "places|targets|test result|panicked|^error|^warning|FAILED"; test ${PIPESTATUS[0]} -eq 0
+      - name: routed networks in the model (release)
+        if: ${{ always() && inputs.router }}
+        run: cargo test -q --release -p ddc-model --lib -- mep compat schema 2>&1 | grep -E -A6 "test result|panicked|^error|^warning|FAILED"; test ${PIPESTATUS[0]} -eq 0
+      - name: runs through IFC, the generator and the panel (release)
+        if: ${{ always() && inputs.router }}
+        run: |
+          cargo test -q --release -p ddc-io --test ifc_mep --test ifc_lossless 2>&1 | grep -E -A6 "test result|panicked|^error|FAILED"; a=${PIPESTATUS[0]}
+          cargo check -q --release -p ddc-gen -p ddc-app --tests > check.log 2>&1 && b=0 || b=1
+          grep -E -A6 "^error" check.log || true
+          test $a -eq 0 -a $b -eq 0
+      - name: router profile (release)
+        if: ${{ always() && inputs.router }}
+        run: |
+          sudo apt-get install -y -qq linux-tools-common "linux-tools-$(uname -r)" > /dev/null
+          sudo sysctl -q kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0
+          bin=$(ls -t target/release/deps/ddc_geom-* | grep -v '\.d$' | head -1)
+          perf record -q -e cpu-clock -F 997 -o /tmp/p.data "$bin" systems_of_a_storey > /dev/null 2>&1 || true
+          perf report -i /tmp/p.data --stdio --no-children --percent-limit 1 2>/dev/null | grep -E "^ +[0-9]" | cut -c1-200 | sed 's/^/PROF /'
       - name: frame time of the realistic style (release)
         if: ${{ inputs.render_time }}
         timeout-minutes: 90
@@ -107,7 +158,7 @@ jobs:
           path: ${{ runner.temp }}/live_shots
           if-no-files-found: error
       - name: budgets
-        if: ${{ !inputs.open_time && !inputs.render_time && !inputs.big && !inputs.live_shots }}
+        if: ${{ !inputs.open_time && !inputs.render_time && !inputs.big && !inputs.services && !inputs.router && !inputs.live_shots }}
         # one run of every budget takes about 17 min on ubuntu-latest, after a 32 min build
         env:
           PERF_DEADLINE_MIN: "100"

@@ -97,5 +97,6 @@
  "api.cmd.list_versions": "Liệt kê các phiên bản đã lưu của dự án",
  "api.cmd.compare_versions": "So sánh hai phiên bản đã lưu",
  "api.cmd.restore_version": "Yêu cầu khôi phục một phiên bản đã lưu",
- "api.cmd.plan_rooms": "Mặt bằng từ danh sách phòng, kèm số liệu"
+ "api.cmd.plan_rooms": "Mặt bằng từ danh sách phòng, kèm số liệu",
+ "api.cmd.layout_services": "Lập kế hoạch hệ thống kỹ thuật toàn tòa nhà"
 }

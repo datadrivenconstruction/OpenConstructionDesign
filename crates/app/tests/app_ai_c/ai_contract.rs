@@ -53,6 +53,7 @@ const ELSEWHERE: &[(&str, &str)] = &[
     ("drop_item", "the plan card: needs an item of the chat"),
     ("connect_members", "e2e_ai_steel"),
     ("create_drawing_set", "e2e_ai_drawing_set"),
+    ("layout_services", "e2e_ai_services"),
     ("place_viewport", "e2e_ai_sheet_tools"),
     ("dimension_view", "e2e_ai_sheet_tools"),
     ("edit_sheets", "e2e_ai_sheet_edit"),

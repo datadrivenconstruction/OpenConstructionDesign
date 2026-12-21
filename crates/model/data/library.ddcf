@@ -6235,3 +6235,135 @@ extrude Tank rect(Centre - Width / 2 + Rail, Wall, Centre + Width / 2 - Rail, Wa
 symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth)
 connector Waste pipe sanitary at(Centre, Wall, Elevation + 300mm) dir(0, 1, 0) size(90mm)
 connector Cold pipe cold_water at(Centre + Width / 2 - 50mm, Wall, Elevation + Height - 100mm) dir(0, -1, 0) size(15mm)
+---
+ddcf 3
+family Heat Generator
+version 1.0.0
+uid 312134d8fd69fef3c20946a26ee63bc6
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
+category equipment
+host floor
+ifc IfcUnitaryEquipment NOTDEFINED
+param Width length type 700mm
+param Depth length type 700mm
+param Height length type 1500mm
+param PortD length type 50mm
+param Flow number type 1
+param Source number type 1
+param Casing material type "Steel White"
+param Panel material type "Steel Grey"
+param Description text type "Heat Generator, generic"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "420"
+param Classification.Uniclass text type "Pr_60"
+type "Floor unit" Width=700mm, Depth=700mm
+type "Floor unit 1000x900" Width=1000mm, Depth=900mm, Height=1700mm, PortD=80mm
+type "28x28in" Width=28in, Depth=28in, Height=60in, PortD=2in
+extrude Body rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2) z(80mm, Height) mat(Casing) show(3d, elev)
+extrude Plinth rect(-Width / 2 + 40mm, -Depth / 2 + 40mm, Width / 2 - 40mm, Depth / 2 - 40mm) z(0mm, 80mm) mat(Panel) show(3d, elev)
+extrude Front rect(-Width / 2 + 100mm, -Depth / 2 - 15mm, Width / 2 - 100mm, -Depth / 2) z(Height - 500mm, Height - 200mm) mat(Panel) show(3d, elev)
+symbol rect(-Width / 2, -Depth / 2, Width / 2, Depth / 2)
+symbol line(-Width / 2, -Depth / 2, Width / 2, Depth / 2) show(medium, fine)
+symbol line(-Width / 2, Depth / 2, Width / 2, -Depth / 2) show(medium, fine)
+connector Supply pipe heating outlet at(-Width / 4, 0, Height) dir(0, 0, 1) size(PortD)
+connector Return pipe heating inlet at(Width / 4, 0, Height) dir(0, 0, 1) size(PortD)
+---
+ddcf 3
+family Cooling Cassette
+version 1.0.0
+uid 7743adec839b1469a7904cd716aa8830
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
+category equipment
+host ceiling
+ifc IfcUnitaryEquipment AIRCONDITIONINGUNIT
+param Size length type 600mm
+param Height length type 250mm
+param PipeD length type 20mm
+param FlowCHWS number type 0.2
+param FlowCHWR number type 0.2
+param Casing material type "Steel White"
+param Grille material type "Aluminium Dark Grey"
+param Description text type "Cooling Cassette, generic"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "430"
+param Classification.Uniclass text type "Pr_70"
+type "600x600" Size=600mm
+type "900x900" Size=900mm, Height=300mm, PipeD=25mm, FlowCHWS=0.4, FlowCHWR=0.4
+type "24x24in" Size=24in, Height=10in, PipeD=0.75in
+extrude Body rect(-Size / 2 + 25mm, -Size / 2 + 25mm, Size / 2 - 25mm, Size / 2 - 25mm) z(20mm, Height) mat(Casing) show(3d, elev)
+extrude Frame rect(-Size / 2, -Size / 2, Size / 2, Size / 2) z(0mm, 20mm) mat(Casing) show(3d, elev)
+extrude Intake rect(-Size / 4, -Size / 4, Size / 4, Size / 4) z(-5mm, 0mm) mat(Grille) show(3d, elev)
+symbol rect(-Size / 2, -Size / 2, Size / 2, Size / 2)
+symbol rect(-Size / 4, -Size / 4, Size / 4, Size / 4) show(medium, fine)
+connector CHWS pipe chilled_water inlet at(Size / 2 - 25mm, -Size / 5, Height / 2) dir(1, 0, 0) size(PipeD)
+connector CHWR pipe chilled_water outlet at(Size / 2 - 25mm, Size / 5, Height / 2) dir(1, 0, 0) size(PipeD)
+---
+ddcf 3
+family Water Entry
+version 1.0.0
+uid b7359c52f29cba034dd8fb896a8bd85c
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
+category plumbing
+host wall
+ifc IfcValve ISOLATING
+param Width length type 500mm
+param Height length type 300mm
+param Depth length type 150mm
+param PortD length type 50mm
+param Source number type 1
+param Body material type "Steel Grey"
+param Description text type "Water Entry, generic"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "410"
+param Classification.Uniclass text type "Pr_65"
+type "Metered" Width=500mm, PortD=50mm
+type "Metered DN32" Width=400mm, PortD=32mm
+type "Metered 20in" Width=20in, Height=12in, Depth=6in, PortD=2in
+ref Wall y = 0
+ref Centre x = 0
+extrude Board rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + 20mm) z(0mm, Height) mat(Body) show(3d, elev)
+extrude Meter circle(Centre, Wall + Depth / 2 + 10mm, Depth / 2 - 10mm) z(Height / 2 - 60mm, Height) mat(Body) show(3d, elev)
+symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth)
+symbol circle(Centre, Wall + Depth / 2, Depth / 3) show(medium, fine)
+connector Outlet pipe cold_water outlet at(Centre, Wall + Depth / 2 + 10mm, Height) dir(0, 0, 1) size(PortD)
+---
+ddcf 3
+family Fire Water Entry
+version 1.0.0
+uid 04f9132d96de3827423ae94dde5a1b9e
+kind generic
+license AGPL-3.0-only
+provenance "OCD project, original generic geometry"
+category plumbing
+host wall
+ifc IfcValve ISOLATING
+param Width length type 500mm
+param Height length type 300mm
+param Depth length type 150mm
+param PortD length type 100mm
+param Source number type 1
+param Body material type "Steel Grey"
+param Description text type "Fire Water Entry, generic"
+param Manufacturer text type "Generic"
+param CostUnit text type "pcs"
+param Classification.DIN276 text type "410"
+param Classification.Uniclass text type "Pr_65"
+type "DN100" Width=500mm, PortD=100mm
+type "DN80" Width=400mm, PortD=80mm
+type "4in" Width=20in, Height=12in, Depth=6in, PortD=4in
+ref Wall y = 0
+ref Centre x = 0
+extrude Board rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + 20mm) z(0mm, Height) mat(Body) show(3d, elev)
+extrude Meter circle(Centre, Wall + Depth / 2 + 10mm, Depth / 2 - 10mm) z(Height / 2 - 60mm, Height) mat(Body) show(3d, elev)
+symbol rect(Centre - Width / 2, Wall, Centre + Width / 2, Wall + Depth)
+symbol circle(Centre, Wall + Depth / 2, Depth / 3) show(medium, fine)
+connector Outlet pipe sprinkler outlet at(Centre, Wall + Depth / 2 + 10mm, Height) dir(0, 0, 1) size(PortD)
