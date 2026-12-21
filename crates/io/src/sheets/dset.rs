@@ -832,6 +832,28 @@ fn bay_middle(grids: &[GridAxis], vertical: bool, lo: f64, hi: f64) -> f64 {
     }
 }
 
+/// [`bay_middle`], but where that place lies in the open between two buildings, the middle bay of
+/// the larger one: a section there would cut nothing.
+fn middle_in(grids: &[GridAxis], vertical: bool, bb: [f64; 4], bodies: &[[f64; 4]]) -> f64 {
+    let x = usize::from(!vertical);
+    let at = bay_middle(grids, vertical, bb[x], bb[x + 2]);
+    let mut spans: Vec<(f64, f64, f64)> = bodies.iter().map(|b| (b[x], b[x + 2], (b[2] - b[0]) * (b[3] - b[1]))).collect();
+    spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+    // from, to and floor area of each run of bodies that meet
+    let mut runs: Vec<(f64, f64, f64)> = vec![];
+    for s in spans {
+        match runs.last_mut() {
+            Some(r) if s.0 <= r.1 + 0.05 => *r = (r.0, r.1.max(s.1), r.2 + s.2),
+            _ => runs.push(s),
+        }
+    }
+    if runs.is_empty() || runs.iter().any(|r| at > r.0 && at < r.1) {
+        return at;
+    }
+    let main = runs.iter().fold(runs[0], |m, r| if r.2 > m.2 + 1e-9 { *r } else { m });
+    bay_middle(grids, vertical, main.0, main.1)
+}
+
 /// Snaps a direction within 2 degrees of an axis onto it.
 fn snap(d: (f64, f64)) -> (f64, f64) {
     let d = unit(d);
@@ -953,8 +975,8 @@ fn sections(m: &Model, bb: [f64; 4], grids: &[GridAxis]) -> Result<Vec<SectionSp
             break;
         }
     }
-    let mid_x = bay_middle(grids, true, bb[0], bb[2]);
-    let mid_y = bay_middle(grids, false, bb[1], bb[3]);
+    let bodies = m.building_boxes().map_err(me)?;
+    let (mid_x, mid_y) = (middle_in(grids, true, bb, &bodies), middle_in(grids, false, bb, &bodies));
     let (ways_y, ways_x) = (wall_bands(m, (0.0, 1.0))?, wall_bands(m, (1.0, 0.0))?);
     let along_y = |name: &str| section_through(name, off_walls((mid_x, mid_y), (0.0, 1.0), BAY_REACH, &ways_y), (0.0, 1.0), bb);
     let along_x = |name: &str| section_through(name, off_walls((mid_x, mid_y), (1.0, 0.0), BAY_REACH, &ways_x), (1.0, 0.0), bb);

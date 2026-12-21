@@ -383,6 +383,25 @@ impl Model {
         self.plan_bbox_but(&self.site_elements()?)
     }
 
+    /// The plan box of every body of the building: scene solids and stored solids, without site
+    /// elements.
+    pub fn building_boxes(&self) -> Result<Vec<[f64; 4]>, Error> {
+        let site = self.site_elements()?;
+        let none = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+        let over = |b: [f64; 4], p: &ddc_geom::V2| [b[0].min(p.x), b[1].min(p.y), b[2].max(p.x), b[3].max(p.y)];
+        let mut out: Vec<[f64; 4]> = self.scene()?.prisms.iter().map(|p| p.rings.iter().flatten().fold(none, over)).collect();
+        let mut st = self.db.prepare("SELECT q.solid, q.x0, q.y0, q.x1, q.y1 FROM solid_qty q JOIN solid s ON s.id = q.solid WHERE s.void = 0 ORDER BY q.solid")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, [r.get::<_, f64>(1)?, r.get::<_, f64>(2)?, r.get::<_, f64>(3)?, r.get::<_, f64>(4)?])))?;
+        for row in rows {
+            let (id, b) = row?;
+            if !site.contains(&("solid", id)) {
+                out.push(b);
+            }
+        }
+        out.retain(|b| b.iter().all(|v| v.is_finite()));
+        Ok(out)
+    }
+
     pub(crate) fn plan_bbox_but(&self, site: &std::collections::HashSet<(&'static str, i64)>) -> Result<Option<[f64; 4]>, Error> {
         let sc = self.scene()?;
         let mut bb = [

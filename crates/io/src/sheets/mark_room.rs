@@ -61,6 +61,25 @@ pub(super) fn stem(q: P2, end: P2, r: f64, taken: &[[f64; 4]]) -> Vec<[P2; 2]> {
     out
 }
 
+/// Something drawn runs through box `r`, mm.
+pub(super) fn crossed(r: [f64; 4], lines: &[[P2; 2]]) -> bool {
+    lines.iter().any(|[a, b]| {
+        let (mut t0, mut t1) = (0.0f64, 1.0f64);
+        for x in 0..2 {
+            let d = b[x] - a[x];
+            if d.abs() < 1e-9 {
+                if a[x] <= r[x] || a[x] >= r[x + 2] {
+                    return false;
+                }
+                continue;
+            }
+            let (u, v) = ((r[x] - a[x]) / d, (r[x + 2] - a[x]) / d);
+            (t0, t1) = (t0.max(u.min(v)), t1.min(u.max(v)));
+        }
+        t0 < t1
+    })
+}
+
 /// Heights `at` moved apart to `gap` at least: each run that is too close spreads about its middle.
 pub(super) fn spread(at: &[f64], gap: f64) -> Vec<f64> {
     let mut order: Vec<usize> = (0..at.len()).collect();

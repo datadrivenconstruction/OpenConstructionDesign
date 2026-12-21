@@ -180,3 +180,17 @@ fn a_chain_cut_to_the_same_sizes_is_not_repeated() {
         assert_eq!(on.iter().filter(|c| c.0 > 0).collect::<Vec<_>>(), [&(1, 30.0)], "the half once, next to the bays");
     }
 }
+
+/// Two buildings, one behind the other: the match line keeps off the chains of the one behind.
+#[test]
+fn a_match_line_between_two_buildings_keeps_off_the_chains() {
+    let mut prims = vec![wall(1, [0.0, 0.0, 10.0, 0.3]), wall(2, [0.0, 7.7, 10.0, 8.0]), wall(3, [0.0, 20.0, 10.0, 20.3]), wall(4, [0.0, 27.7, 10.0, 28.0])];
+    for c in 0..3 {
+        prims.push(dim(c, (0.0, 20.0), (10.0, 20.0)));
+    }
+    let d = PlanView { prims, bbox: [0.0, 0.0, 10.0, 28.0] };
+    // chains stand 10, 18 and 26 mm below the building behind: 1.0, 1.8 and 2.6 m
+    let p = split(&d, [-2.0, 4.0, 12.0, 32.0], 1, 2, (30.0, 17.0), 1.0, 0.1).unwrap();
+    let y = p[0].own[1];
+    assert!(y <= 16.9 + 1e-6 || y >= 20.0 - 1e-6, "the match line at {y} runs through the chains");
+}
