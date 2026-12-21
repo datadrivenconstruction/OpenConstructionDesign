@@ -264,5 +264,8 @@ pub fn paint_attribution(p: &egui::Painter, rect: Rect, ed: &Editor, t: &Tokens)
         return;
     }
     let font = egui::FontId::proportional(ddc_ui::theme::type_size::CAPTION);
-    p.text(rect.right_bottom() - egui::vec2(6.0, 4.0), egui::Align2::RIGHT_BOTTOM, text, font, t.text_dim);
+    // long credits (the elevation providers) wrap inside the view instead of running off it
+    let galley = p.layout(text, font, t.text_dim, (rect.width() - 12.0).max(80.0));
+    let at = rect.right_bottom() - egui::vec2(6.0, 4.0) - galley.size();
+    p.galley(at, galley, t.text_dim);
 }

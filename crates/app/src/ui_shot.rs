@@ -43,6 +43,7 @@
 //!   doc-demo [N]      the description and the specification on new sheets, the N-th of them open, and every text document as a PDF and a Word file (house-*, documents-*) beside the script
 //!   look-demo NAME [coarse|medium|fine]  library family NAME alone on the floor at that 3D detail level
 //!   site-demo [window] a made-up hill with a ground picture and the neighbours of the demo answer, no network; `window` opens the Site window
+//!   site-cam far|near  the 3D eye over the site demo: the whole place, or the neighbours close by
 //!   area-demo         four rooms with DIN 277 categories, the level shown as an area plan
 //!   pc-demo WORDS     a scanned 8 x 6 m room as a point cloud; words: window plan levels dev rot pick busy go0 go1 (see pointcloud::demo)
 //!   table-demo [N]    the family editor on a size table of N sizes (40 when left out) with a row picked; 0: no table yet
@@ -145,6 +146,7 @@ const ACTIONS: &[&str] = &[
     "click-demo",
     "area-demo",
     "site-demo",
+    "site-cam",
     "scene",
     "look-demo",
     "table-demo",
@@ -652,6 +654,16 @@ pub fn run(
                 let (eye, tgt) = (at(e)?, at(t)?);
                 look(&mut app.view.camera, eye, tgt);
             }
+            "site-cam" => {
+                if app.view.needs_fit() {
+                    return Err(err("the 3D view is not shown yet (run view.3d, wait 2)"));
+                }
+                let m = crate::site_ctx::middle(&mut app.ed).ok_or_else(|| err("site-cam: no site context"))?;
+                let (off, up) = if s.arg.trim() == "near" { (60.0, 22.0) } else { (190.0, 120.0) };
+                use ddc_render::glam::Vec3;
+                let v = |x: f64, y: f64, z: f64| Vec3::new(x as f32, y as f32, z as f32);
+                look(&mut app.view.camera, v(m[0] + off * 0.3, m[1] - off, up), v(m[0], m[1], 8.0));
+            }
             "sky" => {
                 app.view.sky = match s.arg.as_str() {
                     "off" => None,
@@ -913,6 +925,9 @@ pub fn run(
                 app.ed.topo.window_open = s.arg.trim() == "window";
                 app.ed.topo.lang = Some(app.sh.cat.lang);
                 app.ed.topo.site_buf = None;
+                if let Some(m) = crate::site_ctx::middle(&mut app.ed) {
+                    (app.plan.center, app.plan.scale) = (ddc_geom::v2(m[0], m[1]), 3.2);
+                }
                 app.plan.fit(&app.ed);
             }
             "frame-comps" => {

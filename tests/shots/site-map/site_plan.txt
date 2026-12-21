@@ -1,0 +1,6 @@
+# The grey site layer on the plan with the map credit in the corner
+size 1500x950
+site-demo
+quiet
+frames 12
+shot plan_context.png
