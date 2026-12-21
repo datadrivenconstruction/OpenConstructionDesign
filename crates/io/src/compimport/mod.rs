@@ -84,6 +84,12 @@ impl Collect {
 
 /// Reads by extension: .obj (with its .mtl names), .gltf/.glb, .step/.stp.
 pub fn read_path(path: &Path, axes: Axes) -> Result<Source, String> {
+    read_path_with(path, axes, &mut |_, _| true)
+}
+
+/// As [`read_path`], telling `report(done, all)` while the solids of a STEP file are meshed (the
+/// other formats report once); it returns false to cancel, which ends in `Err("cancelled")`.
+pub fn read_path_with(path: &Path, axes: Axes, report: &mut dyn FnMut(usize, usize) -> bool) -> Result<Source, String> {
     let ext = path
         .extension()
         .and_then(|e| e.to_str())
@@ -93,7 +99,7 @@ pub fn read_path(path: &Path, axes: Axes) -> Result<Source, String> {
     let mut s = match ext.as_str() {
         "obj" => obj::read(&String::from_utf8_lossy(&bytes), axes)?,
         "glb" | "gltf" => gltf::read(&bytes, path.parent())?,
-        "step" | "stp" => step::read(&bytes)?,
+        "step" | "stp" => step::read_with(&bytes, report)?,
         o => return Err(format!("not a model file: .{o}")),
     };
     if s.name.is_empty() {

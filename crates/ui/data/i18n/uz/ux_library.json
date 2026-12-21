@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "Oila faylini (.fam, .ddcf) ochish, tekshirish va «Mening kutubxonam»ga qo‘shish",
  "ux_library.from_file_off": "Bu yerda kutubxona jildi yo‘q: oila fayllari ish stoli ilovasida yuklanadi",
  "ux_library.file_filter": "Oila fayllari",
+ "ux_library.part_filter": "3D detallar (STEP, glTF, OBJ)",
  "ux_library.file_title": "Oila faylini yuklash",
  "ux_library.preview": "{file} ko‘rinishi · oilalar: {n}",
  "ux_library.add": "«Mening kutubxonam»ga qo‘shish",

@@ -147,13 +147,22 @@ pub fn open_library_window() {
 }
 
 /// Screenshot script step `library-demo`: opens the library window; `what` is words joined by
-/// `+`: `simple`, `advanced` (modules as they are), `all` (every module open), `type2` (the
+/// `+`: `part` (a STEP part read for the preview), `part-running` (that read held half way), `simple`, `advanced` (modules as they are), `all` (every module open), `type2` (the
 /// second type), `turn` (the preview turned 45 degrees), `recipes` (needs a family file with
 /// recipes: none is built in, so the empty state shows).
 pub fn library_demo(what: &str) -> Result<(), String> {
-    let known = ["simple", "advanced", "all", "type2", "turn", "recipes"];
+    let known = ["simple", "advanced", "all", "type2", "turn", "recipes", "part", "part-running"];
     if what.split('+').any(|w| !known.contains(&w)) {
         return Err(format!("library-demo {}", known.join("|")));
+    }
+    // a STEP part of the tests: read for real (`part`), or held half way (`part-running`)
+    let part = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../io/tests/data/step/cylinder_mm.stp"));
+    if what.split('+').any(|w| w == "part") {
+        start_family_file(part.clone());
+    }
+    if what.split('+').any(|w| w == "part-running") {
+        let step = crate::complib::FileStep { stage: 0, done: 3, total: 8 };
+        with(|s| s.load_job = Some(crate::complib::FileJob::held(part, step)));
     }
     open_library_window();
     with(|s| s.card_demo = Some(what.to_string()));
@@ -313,6 +322,7 @@ fn pick_family_file(app: &mut EditorApp) {
     let c = &app.sh.cat;
     let mut d = crate::file_pick::Dlg::new()
         .add_filter(c.t("ux_library.file_filter"), &["fam", "ddcf"])
+        .add_filter(c.t("ux_library.part_filter"), &crate::complib::PART_EXTS)
         .set_title(c.t("ux_library.file_title"));
     if let Some(dir) = crate::complib::user_dir() {
         d = d.set_directory(dir);

@@ -400,6 +400,18 @@ pub(crate) fn item_parts(
     items: &[(u32, String)],
     skipped: &mut Vec<String>,
 ) -> Vec<MeshPart> {
+    item_parts_with(f, scale, items, skipped, &mut |_, _| true)
+}
+
+/// As [`item_parts`], telling `report(done, all)` before each item; it returns false to stop
+/// (the parts meshed so far are returned).
+pub(crate) fn item_parts_with(
+    f: &StepFile,
+    scale: f64,
+    items: &[(u32, String)],
+    skipped: &mut Vec<String>,
+    report: &mut dyn FnMut(usize, usize) -> bool,
+) -> Vec<MeshPart> {
     let mut rd = Rd {
         f,
         scale,
@@ -410,7 +422,10 @@ pub(crate) fn item_parts(
     };
     let mut by_mat: Vec<(String, Vec<[f64; 3]>, Vec<[u32; 3]>)> = vec![];
     let mut approx = vec![];
-    for (item, mat) in items {
+    for (k, (item, mat)) in items.iter().enumerate() {
+        if !report(k, items.len()) {
+            break;
+        }
         match rd.item_mesh(*item, 0, &mut approx) {
             Ok(m) => push_mesh(&mut by_mat, mat, &m, None),
             Err(w) if super::tess::is_curve_only(w) => {}

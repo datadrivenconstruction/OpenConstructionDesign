@@ -260,6 +260,12 @@ fn colours(f: &StepFile) -> HashMap<u32, String> {
 }
 
 pub fn read(bytes: &[u8]) -> Result<Source, String> {
+    read_with(bytes, &mut |_, _| true)
+}
+
+/// As [`read`], telling `report(solids done, solids)` while the solids are meshed; it returns
+/// false to cancel, which ends in `Err("cancelled")`.
+pub fn read_with(bytes: &[u8], report: &mut dyn FnMut(usize, usize) -> bool) -> Result<Source, String> {
     let f = StepFile::parse_tolerant(bytes).map_err(|e| format!("STEP: {e}"))?;
     let scale = unit(&f);
     let mut text = String::from(
@@ -313,7 +319,14 @@ pub fn read(bytes: &[u8]) -> Result<Source, String> {
     }
     let g = StepFile::parse_tolerant(text.as_bytes()).map_err(|e| format!("STEP: {e}"))?;
     let mut warnings = vec![];
-    let parts = crate::ifc::item_parts(&g, scale, &items, &mut warnings);
+    let mut stopped = false;
+    let parts = crate::ifc::item_parts_with(&g, scale, &items, &mut warnings, &mut |d, n| {
+        stopped = !report(d, n);
+        !stopped
+    });
+    if stopped {
+        return Err("cancelled".into());
+    }
     let mut u: Vec<_> = unknown.into_iter().collect();
     u.sort();
     for (t, n) in u {
