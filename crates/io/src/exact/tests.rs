@@ -472,3 +472,38 @@ fn face_volume_of_a_ball_and_a_cone_with_apex() {
         assert!(rel(v, want) < 1e-9, "{v} vs {want}");
     }
 }
+
+#[test]
+fn face_volume_with_ellipse_edges() {
+    // round bar of radius R cut by the plane z = h + m x: ellipse edges on the cap and the side
+    let (r, h, m): (f64, f64, f64) = (0.7, 2.0, 0.6);
+    let n = (1.0 + m * m).sqrt();
+    let top = Ax3 {
+        o: v3(0.0, 0.0, h),
+        z: v3(-m, 0.0, 1.0) * (1.0 / n),
+        x: v3(1.0, 0.0, m) * (1.0 / n),
+    };
+    let b = Body {
+        verts: vec![v3(r, 0.0, 0.0), v3(r, 0.0, h + m * r)],
+        edges: vec![
+            Edge { v: [0, 0], curve: Curve::Circle { ax: Ax3::WORLD, r }, sense: true },
+            Edge { v: [1, 1], curve: Curve::Ellipse { ax: top, a: r * n, b: r }, sense: true },
+            Edge { v: [0, 1], curve: Curve::Line, sense: true },
+        ],
+        faces: vec![
+            Face { surface: Surface::Plane(Ax3::WORLD), sense: false, loops: vec![vec![(0, false)]], rgb: None },
+            Face { surface: Surface::Plane(top), sense: true, loops: vec![vec![(1, true)]], rgb: None },
+            Face {
+                surface: Surface::Cylinder { ax: Ax3::WORLD, r },
+                sense: true,
+                loops: vec![vec![(0, true), (2, true), (1, false), (2, false)]],
+                rgb: None,
+            },
+        ],
+        shells: vec![vec![0, 1, 2]],
+        closed: true,
+    };
+    let want = std::f64::consts::PI * r * r * h;
+    let v = volume(&b).expect("ellipse edges have a volume");
+    assert!(rel(v, want) < 1e-9, "{v} vs {want}");
+}
