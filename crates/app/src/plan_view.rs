@@ -687,7 +687,15 @@ impl PlanView {
             }
         }
         // a double click on a selected element edits it (floor, roof, ceiling, shaft, curtain wall, component)
-        if resp.double_clicked() && !consumed && !self.drawings.pick_mode && !ed.tool_armed() && !ed.opening_mode && ed.sketch.is_none() {
+        let dbl = ui.input(|i| i.pointer.button_double_clicked(egui::PointerButton::Primary))
+            && ui.rect_contains_pointer(resp.rect);
+        if dbl
+            && !self.drawings.pick_mode
+            && !ed.tool_armed()
+            && !ed.opening_mode
+            && ed.sketch.is_none()
+            && !self.b.busy(ed)
+        {
             if let Some(cmd) = crate::edit_here::dbl_command(&ed.selection) {
                 crate::edit_here::request(ui.ctx(), cmd);
             }
