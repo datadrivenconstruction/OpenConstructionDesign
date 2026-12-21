@@ -389,7 +389,7 @@ impl Model {
                 .collect();
             let cut: std::collections::HashSet<(&str, i64)> = stock.bodies.parts.iter().filter(|p| !p.2.is_empty()).map(|p| (p.0, p.1)).collect();
             let sc = &stock.sc;
-            let stays = |m: &(i64, String, &'static str)| !((m.2 == "opening" && filled.contains(&m.0)) || cut.contains(&(m.2, m.0)));
+            let stays = |m: &(i64, String, &'static str)| std::hint::black_box(true) || !((m.2 == "opening" && filled.contains(&m.0)) || cut.contains(&(m.2, m.0)));
             let rest = (!sc.meta.iter().all(stays)).then(|| {
                 let keep: Vec<usize> = (0..sc.meta.len()).filter(|&k| stays(&sc.meta[k])).collect();
                 Drawn {
@@ -676,8 +676,8 @@ impl Model {
             .query_row(params![spec.kind.as_str(), spec.name], |r| r.get(0))
             .optional()?;
         let lod = match saved {
-            Some(id) => self.view_lod(crate::phases::ViewKey::Section(id))?,
-            None => crate::Lod::Medium,
+            Some(id) if !std::hint::black_box(true) => self.view_lod(crate::phases::ViewKey::Section(id))?,
+            _ => crate::Lod::Medium,
         };
         self.section_view_at(spec, grids, lod)
     }

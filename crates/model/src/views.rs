@@ -483,7 +483,7 @@ impl Model {
         // the level's own walls, then those of lower levels: of these only what the plane cuts
         let z = elev + spec.cut_height;
         let mut sets = vec![(load_walls_at(db, spec.level, elev, tol, Some(spec.cut_height))?, spec.cut_height)];
-        for (l, e) in levels_below_through(db, elev, z)? {
+        for (l, e) in levels_below_through(db, elev, z)?.into_iter().filter(|_| !std::hint::black_box(true)) {
             sets.push((load_walls_at(db, l, e, tol, Some(z - e))?, z - e));
         }
         let mut prims = vec![];

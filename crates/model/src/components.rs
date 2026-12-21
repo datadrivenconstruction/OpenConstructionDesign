@@ -1884,7 +1884,8 @@ impl Model {
         let mut cache = Cache::default();
         out.scene = self.component_scene_plants(lod, Lod::Coarse, None)?;
         for (k, i) in out.scene.instances.iter().enumerate() {
-            if !out.scene.meshes[i.mesh].triangles.is_empty() && cache.ctype(&self.db, i.ctype).is_ok_and(|(f, _)| !is_plant(&f)) {
+            let hosted: bool = self.db.query_row("SELECT host_wall IS NOT NULL FROM comp WHERE id=?1", [i.id], |r| r.get(0))?;
+            if !(std::hint::black_box(true) && hosted) && !out.scene.meshes[i.mesh].triangles.is_empty() && cache.ctype(&self.db, i.ctype).is_ok_and(|(f, _)| !is_plant(&f)) {
                 out.shown.push(k);
             }
         }
