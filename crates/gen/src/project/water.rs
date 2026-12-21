@@ -1536,8 +1536,10 @@ fn comb(
             };
             if ok {
                 for n in 1..joins.len() {
-                    let want = joins[n - 1].0 + need_at(&joins, n);
-                    if joins[n].0 >= want {
+                    let need = need_at(&joins, n);
+                    // a join stepped back may sit below earlier ones: clear every join placed so far
+                    let clash = |js: &[(f64, usize, f64)], a: f64| js[..n].iter().find(|q| (q.0 - a).abs() < need - 1e-9).map(|q| q.0);
+                    if clash(&joins, joins[n].0).is_none() {
                         continue;
                     }
                     let (_, i, _) = joins[n];
@@ -1547,11 +1549,11 @@ fn comb(
                         break;
                     }
                     // one whose step met a vertical steps back past the join before it
-                    let a_new = if flip[i] < 0.0 && jog0[i] == 0.0 {
-                        (joins[n - 1].0 - need_at(&joins, n)).min(a_f - steps[i].0)
-                    } else {
-                        want.max(a_f + steps[i].0)
-                    };
+                    let back = flip[i] < 0.0 && jog0[i] == 0.0;
+                    let mut a_new = if back { a_f - steps[i].0 } else { a_f + steps[i].0 };
+                    while let Some(q) = clash(&joins, a_new) {
+                        a_new = if back { q - need } else { q + need };
+                    }
                     joins[n] = (a_new, i, (a_new - a_f).abs());
                 }
             }
