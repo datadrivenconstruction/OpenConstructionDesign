@@ -7,6 +7,7 @@
 //! and taper), insulation, VAV boxes on the supply branches, dampers, and the pressure drop
 //! of each path from the unit to a terminal with the critical one.
 
+use crate::math::Pm;
 use super::super::hvac::air_ports;
 use super::super::rules::rule;
 use super::super::{AirSys, GProject};
@@ -622,7 +623,7 @@ fn place_boxes(p: &GProject, air: &mut Air, solids: &[Solid]) {
             let u0 = (straight * s.d).max(tee_leg_at(air, k, a) + 0.02) + s.l / 2.0;
             let u1 = l - after - s.l / 2.0;
             let d = unit(a, b);
-            let rot = d.1.atan2(d.0);
+            let rot = d.1.atan2_p(d.0);
             let mut u = u0;
             while u <= u1 + 1e-9 {
                 let c = (a.0 + d.0 * u, a.1 + d.1 * u, a.2);
@@ -694,7 +695,7 @@ fn dampers(p: &GProject, air: &mut Air) {
         let from_riser = r.parent.is_some_and(|q| air.runs[q].class == Class::Riser || air.runs[q].class == Class::Plant);
         let (w, h) = if r.size.1 > 0.0 { r.size } else { (r.size.0, r.size.0) };
         let make = |kind: Kind, at: P3, d: P3| {
-            let mut e = Equip::new(kind, r.storey, (at.0, at.1, at.2 - h / 2.0), d.1.atan2(d.0), (dl, w, h));
+            let mut e = Equip::new(kind, r.storey, (at.0, at.1, at.2 - h / 2.0), d.1.atan2_p(d.0), (dl, w, h));
             e.duty = vec![("flow_m3h", r.flow)];
             e.net = r.net;
             e
@@ -797,7 +798,7 @@ fn seg_dist2(c: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
     let d = (b.0 - a.0, b.1 - a.1);
     let l2 = d.0 * d.0 + d.1 * d.1;
     let t = if l2 < 1e-12 { 0.0 } else { (((c.0 - a.0) * d.0 + (c.1 - a.1) * d.1) / l2).clamp(0.0, 1.0) };
-    (c.0 - a.0 - d.0 * t).hypot(c.1 - a.1 - d.1 * t)
+    (c.0 - a.0 - d.0 * t).hypot_p(c.1 - a.1 - d.1 * t)
 }
 
 /// A silencer on a plant run next to the unit: after the supply fan, before the extract fan,
@@ -815,7 +816,7 @@ fn silencer(r: &Run, out: &mut Vec<Equip>) {
     let d = unit(a, b);
     let c = (a.0 + d.0 * u, a.1 + d.1 * u, a.2 + d.2 * u);
     // a vertical run holds it upright: its length along z
-    let (rot, size, base) = if d.2.abs() > 0.5 { (0.0, (w + 2.0 * pad, h + 2.0 * pad, sl), c.2 - sl / 2.0) } else { (d.1.atan2(d.0), (sl, w + 2.0 * pad, h + 2.0 * pad), c.2 - h / 2.0 - pad) };
+    let (rot, size, base) = if d.2.abs() > 0.5 { (0.0, (w + 2.0 * pad, h + 2.0 * pad, sl), c.2 - sl / 2.0) } else { (d.1.atan2_p(d.0), (sl, w + 2.0 * pad, h + 2.0 * pad), c.2 - h / 2.0 - pad) };
     let mut e = Equip::new(Kind::Silencer, r.storey, (c.0, c.1, base), rot, size);
     e.duty = vec![("flow_m3h", r.flow), ("dp_pa", rule("mep.hvac.dp_duct_silencer"))];
     e.net = r.net;
@@ -846,26 +847,26 @@ fn wall_cross(a: P3, b: P3, c: (f64, f64), d: (f64, f64), bulge: f64) -> Vec<P3>
     if bulge.abs() < 1e-9 {
         return seg_cross(a, b, c, d).into_iter().collect();
     }
-    let sweep = 4.0 * bulge.atan();
-    let chord = ((d.0 - c.0).hypot(d.1 - c.1)).max(1e-9);
+    let sweep = 4.0 * bulge.atan_p();
+    let chord = ((d.0 - c.0).hypot_p(d.1 - c.1)).max(1e-9);
     let left = (-(d.1 - c.1) / chord, (d.0 - c.0) / chord);
     let (m, half) = (((c.0 + d.0) / 2.0, (c.1 + d.1) / 2.0), sweep / 2.0);
-    let off = chord / 2.0 / half.tan();
+    let off = chord / 2.0 / half.tan_p();
     let o = (m.0 + left.0 * off, m.1 + left.1 * off);
-    let rad = (chord / 2.0 / half.sin()).abs();
+    let rad = (chord / 2.0 / half.sin_p()).abs();
     let (r, f) = ((b.0 - a.0, b.1 - a.1), (a.0 - o.0, a.1 - o.1));
     let (qa, qb, qc) = (r.0 * r.0 + r.1 * r.1, 2.0 * (f.0 * r.0 + f.1 * r.1), f.0 * f.0 + f.1 * f.1 - rad * rad);
     let disc = qb * qb - 4.0 * qa * qc;
     if qa < 1e-12 || disc < 0.0 {
         return vec![];
     }
-    let phi0 = (c.1 - o.1).atan2(c.0 - o.0);
+    let phi0 = (c.1 - o.1).atan2_p(c.0 - o.0);
     [(-qb - disc.sqrt()) / (2.0 * qa), (-qb + disc.sqrt()) / (2.0 * qa)]
         .into_iter()
         .filter(|u| (0.0..=1.0).contains(u))
         .filter(|u| {
             let q = (a.0 + r.0 * u, a.1 + r.1 * u);
-            let da = (q.1 - o.1).atan2(q.0 - o.0) - phi0;
+            let da = (q.1 - o.1).atan2_p(q.0 - o.0) - phi0;
             let along = if sweep > 0.0 { da.rem_euclid(std::f64::consts::TAU) } else { (-da).rem_euclid(std::f64::consts::TAU) };
             along <= sweep.abs() + 1e-9
         })
@@ -942,12 +943,12 @@ mod damper_tests {
     fn an_arc_wall_is_crossed_on_the_arc_not_on_the_chord() {
         // chord from (-2, 0) to (2, 0), counter-clockwise sweep of 90 degrees: the arc bulges
         // below the chord by bulge * half the chord
-        let bulge = (std::f64::consts::FRAC_PI_2 / 4.0).tan();
+        let bulge = (std::f64::consts::FRAC_PI_2 / 4.0).tan_p();
         let on_chord = wall_cross((0.0, 1.0, 3.0), (0.0, -3.0, 3.0), (-2.0, 0.0), (2.0, 0.0), 0.0);
         assert!((on_chord[0].1).abs() < 1e-9);
         let arc = wall_cross((0.0, 1.0, 3.0), (0.0, -3.0, 3.0), (-2.0, 0.0), (2.0, 0.0), bulge);
         assert_eq!(arc.len(), 1, "{arc:?}");
-        let sag = 2.0 * (std::f64::consts::FRAC_PI_2 / 4.0).tan();
+        let sag = 2.0 * (std::f64::consts::FRAC_PI_2 / 4.0).tan_p();
         assert!((arc[0].1 + sag).abs() < 1e-6, "crosses at the arc's apex y = {}, got {}", -sag, arc[0].1);
         // a run that passes the chord's line outside the arc's span does not meet the arc
         assert!(wall_cross((5.0, 1.0, 3.0), (5.0, -3.0, 3.0), (-2.0, 0.0), (2.0, 0.0), bulge).is_empty());

@@ -6,6 +6,7 @@
 //! Everything is laid in a frame in which the street is the south side (`site.street_side`), then
 //! turned back. Trees keep a setback from the building and clear of the paths (`tree_ok`).
 
+use crate::math::Pm;
 use super::rules::{def, rule};
 use crate::check::{dist_to_seg, inside};
 use crate::{GFixture, GLayout, GenError};
@@ -117,7 +118,7 @@ fn sub(a: P, b: P) -> P {
 
 fn dist(a: P, b: P) -> f64 {
     let d = sub(a, b);
-    d.0.hypot(d.1)
+    d.0.hypot_p(d.1)
 }
 
 fn bbox(r: &[P]) -> (P, P) {
@@ -202,7 +203,7 @@ impl Land {
                 // the group keeps to one side of the trunk
                 let a = a0 + (j as f64 - 0.5 * (n - 1) as f64) * (0.7 + 0.4 * u(4 + j));
                 let d = r * (0.55 + 0.3 * u(8 + j));
-                let p = (t.0 + d * a.cos(), t.1 + d * a.sin());
+                let p = (t.0 + d * a.cos_p(), t.1 + d * a.sin_p());
                 let ok = all.iter().all(|(q, _)| dist(*q, p) >= UNDER_TRUNK)
                     && !built_on(l, p)
                     && to_outline(l, p) >= self.inner

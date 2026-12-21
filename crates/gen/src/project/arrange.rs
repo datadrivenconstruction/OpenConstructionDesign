@@ -5,6 +5,7 @@
 //! label unions traced on shared vertices, so neighbouring rooms agree exactly, and walls are
 //! the edges between different labels, joined along straight runs.
 
+use crate::math::Pm;
 use std::collections::HashMap;
 
 pub(crate) type P = (f64, f64);
@@ -22,7 +23,7 @@ fn dot(a: P, b: P) -> f64 {
     a.0 * b.0 + a.1 * b.1
 }
 fn len(a: P) -> f64 {
-    a.0.hypot(a.1)
+    a.0.hypot_p(a.1)
 }
 
 fn inside(r: &[P], p: P) -> bool {
@@ -159,7 +160,7 @@ impl Arrangement {
         let ang = |k: usize| {
             let (u, v) = he[k];
             let d = sub(vs[v], vs[u]);
-            d.1.atan2(d.0)
+            d.1.atan2_p(d.0)
         };
         for o in &mut out {
             o.sort_by(|&x, &y| ang(x).total_cmp(&ang(y)));

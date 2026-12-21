@@ -6,6 +6,7 @@
 //! the extra area: their outlines follow the arc in short chords, while the model bounds the
 //! rooms by the arc wall itself.
 
+use crate::math::Pm;
 use super::GProject;
 use crate::{GLayout, GWall, GenError, WallRole};
 use std::collections::BTreeMap;
@@ -60,14 +61,14 @@ impl Bow {
     /// Bulge of the arc from x `x0` to `x1`: tan of a quarter of its signed sweep.
     fn bulge(&self, x0: f64, x1: f64) -> f64 {
         let c = self.center();
-        let ang = |x: f64| (self.y(x) - c.1).atan2(x - c.0);
+        let ang = |x: f64| (self.y(x) - c.1).atan2_p(x - c.0);
         let mut d = ang(x1) - ang(x0);
         if d > PI {
             d -= TAU;
         } else if d <= -PI {
             d += TAU;
         }
-        (d / 4.0).tan()
+        (d / 4.0).tan_p()
     }
 }
 
@@ -209,8 +210,8 @@ fn bend(l: &mut GLayout, b: Bow) -> Result<Vec<usize>, GenError> {
             let w = &walls[first + k];
             let u = w.tangent(w.along((x, b.y(x))));
             // the offset off the straight facade turns with the arc at that point
-            let (d, turn) = (f.at.1 - b.y0, u.1.atan2(u.0));
-            f.at = (x - d * turn.sin(), b.y(x) + d * turn.cos());
+            let (d, turn) = (f.at.1 - b.y0, u.1.atan2_p(u.0));
+            f.at = (x - d * turn.sin_p(), b.y(x) + d * turn.cos_p());
             f.rotation += turn;
             f.wall = Some(first + k);
         } else {

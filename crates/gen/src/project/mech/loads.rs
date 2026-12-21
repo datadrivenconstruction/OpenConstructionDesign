@@ -7,6 +7,7 @@
 //! the facade's orientation, people, lighting and equipment; latent: people. Outdoor air per
 //! person and per floor area.
 
+use crate::math::Pm;
 use super::super::rules::rule;
 use super::super::{GProject, ProjectSpec, RoomKind, Typology};
 use super::geo::{area, bbox2, centroid, inside};
@@ -129,7 +130,7 @@ pub fn facades(p: &GProject, k: usize, room: usize) -> Vec<Facade> {
             continue;
         }
         let (a, b) = (w.a, w.b);
-        let wl = (b.0 - a.0).hypot(b.1 - a.1);
+        let wl = (b.0 - a.0).hypot_p(b.1 - a.1);
         if wl < 1e-9 {
             continue;
         }
@@ -138,7 +139,7 @@ pub fn facades(p: &GProject, k: usize, room: usize) -> Vec<Facade> {
         for i in 0..poly.len() {
             let (p0, p1) = (poly[i], poly[(i + 1) % poly.len()]);
             let e = (p1.0 - p0.0, p1.1 - p0.1);
-            let el = e.0.hypot(e.1);
+            let el = e.0.hypot_p(e.1);
             if el < 1e-9 || (u.0 * e.1 - u.1 * e.0).abs() / el > 1e-3 {
                 continue;
             }
@@ -170,7 +171,7 @@ pub fn facades(p: &GProject, k: usize, room: usize) -> Vec<Facade> {
             })
             .map(|o| o.width * o.height)
             .sum();
-        let az = (n.0.atan2(n.1).to_degrees() + rule("mep.hvac.north_deg")).rem_euclid(360.0);
+        let az = (n.0.atan2_p(n.1).to_degrees() + rule("mep.hvac.north_deg")).rem_euclid(360.0);
         out.push(Facade { azimuth: az, wall: ((hi - lo) * st.height - glass).max(0.0), glass });
     }
     out

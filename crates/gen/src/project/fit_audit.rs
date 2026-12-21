@@ -4,6 +4,7 @@
 //! shared transform, walls, door swings, windows and columns from the layout, needs from the
 //! room rules. It keeps no state of the placer, so it checks the placer.
 
+use crate::math::Pm;
 use super::fit_rules::{hit, inside, Org, Placed, RoomFacts, Rules, Step, EPS, R};
 use super::furnish::{rect_dist, triangle_ok};
 use super::{PStorey, RoomKind, RoomTagTable, Typology};
@@ -53,7 +54,7 @@ fn openings(l: &GLayout, r: &R, door: bool, deep: impl Fn(f64) -> f64) -> Vec<R>
     let mut out = vec![];
     for o in l.openings.iter().filter(|o| o.door == door) {
         let w = &l.walls[o.wall];
-        let len = (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1);
+        let len = (w.b.0 - w.a.0).hypot_p(w.b.1 - w.a.1);
         if len < EPS {
             continue;
         }
@@ -349,7 +350,7 @@ fn room_audit(
                 .map(|p| ((p.pl.body[0] + p.pl.body[2]) / 2.0, (p.pl.body[1] + p.pl.body[3]) / 2.0))
                 .collect()
         };
-        let d = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1);
+        let d = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot_p(a.1 - b.1);
         let (a, b, c) = (at(t.items[0]), at(t.items[1]), at(t.items[2]));
         let ok = a.iter().any(|&p| b.iter().any(|&q| c.iter().any(|&r| triangle_ok(&[d(p, q), d(q, r), d(r, p)], t.leg, t.sum))));
         if !ok {

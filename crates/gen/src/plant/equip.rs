@@ -4,6 +4,7 @@
 //! burners, with every nozzle a neck, a flange and a connector at its face. The body boxes the
 //! pipes keep clear of and the maintenance clearances by the rules come with it.
 
+use crate::math::Pm;
 use std::f64::consts::FRAC_PI_2;
 use std::fmt::Write;
 
@@ -332,7 +333,7 @@ fn vessel(f: &mut F, e: &mut Equip, lines: &[Line]) {
     } else {
         for k in 0..=HEAD_N {
             let t = k as f64 / HEAD_N as f64 * FRAC_PI_2;
-            prof.push((r * t.sin(), z0 - hb * t.cos()));
+            prof.push((r * t.sin_p(), z0 - hb * t.cos_p()));
         }
     }
     if tank {
@@ -340,7 +341,7 @@ fn vessel(f: &mut F, e: &mut Equip, lines: &[Line]) {
     } else {
         for k in 0..=HEAD_N {
             let t = FRAC_PI_2 - k as f64 / HEAD_N as f64 * FRAC_PI_2;
-            prof.push((r * t.sin(), z1 + ht * t.cos()));
+            prof.push((r * t.sin_p(), z1 + ht * t.cos_p()));
         }
     }
     f.revolve("Shell", &prof, "Steel");
@@ -538,7 +539,7 @@ fn pump(f: &mut F, e: &mut Equip, lines: &[Line]) {
     let dis = e.nozzles.iter().position(|n| n.spot == Spot::Discharge).unwrap_or(0);
     let suc = e.nozzles.iter().position(|n| n.spot == Spot::Suction).unwrap_or(0);
     let rc = (CASING_K * nozzle_size(e, dis, lines).od.max(nozzle_size(e, suc, lines).od)).max(CASING_MIN);
-    let dm = MOTOR_D.0 * e.dims.kw.max(size::motor_kw(0.0)).powf(MOTOR_D.1);
+    let dm = MOTOR_D.0 * e.dims.kw.max(size::motor_kw(0.0)).powf_p(MOTOR_D.1);
     let lm = MOTOR_L * dm;
     let zc = PUMP_BASE + rc.max(dm / 2.0) + PUMP_CLEAR;
     // y from the motor end to the suction eye, centred on the origin

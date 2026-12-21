@@ -5,6 +5,7 @@
 //! rooms, a canopy marks each entrance, and the site gets paving and trees. All of it is
 //! library families placed as fixtures, so the model and the export treat them as components.
 
+use crate::math::Pm;
 use super::design::{Balconies, FacadeSystem};
 use super::rules::rule;
 use super::{GCurtain, GProject, ProjectSpec, RoofKind};
@@ -48,7 +49,7 @@ fn sub(a: P, b: P) -> P {
 }
 
 fn len(a: P) -> f64 {
-    a.0.hypot(a.1)
+    a.0.hypot_p(a.1)
 }
 
 fn at(w: &GWall, t: f64) -> P {
@@ -190,7 +191,7 @@ fn fixture(family: &'static str, ty: &'static str, p: P, n: P) -> GFixture {
         family,
         ty,
         at: p,
-        rotation: (-n.0).atan2(n.1),
+        rotation: (-n.0).atan2_p(n.1),
         wall: None,
         z: 0.0,
     }
@@ -595,7 +596,7 @@ fn site(l: &mut GLayout, band: f64, trees: u32, courtyard: Option<&[P]>) -> Resu
             for i in 0..in_court {
                 let Some(((ty, turn), c)) = picks.next() else { break };
                 let a = std::f64::consts::TAU * f64::from(i) / f64::from(in_court.max(1));
-                spots.push(((ctr.0 + r * a.cos() * 0.6, ctr.1 + r * a.sin() * 0.6), ty, turn, false, c));
+                spots.push(((ctr.0 + r * a.cos_p() * 0.6, ctr.1 + r * a.sin_p() * 0.6), ty, turn, false, c));
             }
         }
     }
@@ -670,7 +671,7 @@ fn planters(l: &mut GLayout, ring: &[P], inset: f64, ty: &'static str, skip: Opt
                 family: "Planter",
                 ty,
                 at: p,
-                rotation: u.1.atan2(u.0),
+                rotation: u.1.atan2_p(u.0),
                 wall: None,
                 z: 0.0,
             });
@@ -696,7 +697,7 @@ fn rails(l: &mut GLayout, ring: &[P], inset: f64) {
                 family: "Glass Rail",
                 ty: "3000",
                 at: (a.0 + u.0 * t + nin.0 * inset, a.1 + u.1 * t + nin.1 * inset),
-                rotation: u.1.atan2(u.0),
+                rotation: u.1.atan2_p(u.0),
                 wall: None,
                 z: 0.0,
             });

@@ -5,6 +5,7 @@
 //! Every bar is a structural member of the frame, so the model keeps them as columns, beams
 //! and braces.
 
+use crate::math::Pm;
 use ddc_geom::steel::lattice::{Frame, MemRole};
 use ddc_geom::{v3, V3};
 use std::f64::consts::TAU;
@@ -70,7 +71,7 @@ pub fn tree(t: &Tree) -> Result<Frame, String> {
     if !(t.height > 0.0) || t.generations == 0 || t.branches < 2 || !(t.ratio > 0.0 && t.ratio < 1.0) {
         return Err("tree: height > 0, at least one generation, two branches and 0 < ratio < 1".into());
     }
-    let rise = 1.0 + (1..=t.generations).map(|g| t.ratio.powi(g as i32) * lean(g).cos()).sum::<f64>();
+    let rise = 1.0 + (1..=t.generations).map(|g| t.ratio.powi(g as i32) * lean(g).cos_p()).sum::<f64>();
     let trunk = t.height / rise;
     let mut f = Frame::new();
     let top = v3(0.0, 0.0, trunk);
@@ -81,21 +82,21 @@ pub fn tree(t: &Tree) -> Result<Frame, String> {
     for g in 1..=t.generations {
         let len = trunk * t.ratio.powi(g as i32);
         let share = TAU / n.powi(g as i32);
-        let (s, c) = lean(g).sin_cos();
+        let (s, c) = lean(g).sin_cos_p();
         let sec = TREE_SECS[g.min(TREE_SECS.len() - 1)];
         let mut next = Vec::with_capacity(tips.len() * t.branches);
         for &(p, az) in &tips {
             for k in 0..t.branches {
                 let a = if g == 1 { share * k as f64 } else { az + (k as f64 - (n - 1.0) / 2.0) * share };
-                let q = p + v3(s * a.cos(), s * a.sin(), c) * len;
-                f.add(p, q, sec, MemRole::Strut, v3(-a.sin(), a.cos(), 0.0));
+                let q = p + v3(s * a.cos_p(), s * a.sin_p(), c) * len;
+                f.add(p, q, sec, MemRole::Strut, v3(-a.sin_p(), a.cos_p(), 0.0));
                 next.push((q, a));
             }
         }
         tips = next;
     }
     let mut crown: Vec<V3> = tips.into_iter().map(|t| t.0).collect();
-    crown.sort_by(|a, b| a.y.atan2(a.x).total_cmp(&b.y.atan2(b.x)));
+    crown.sort_by(|a, b| a.y.atan2_p(a.x).total_cmp(&b.y.atan2_p(b.x)));
     for i in 0..crown.len() {
         f.add(crown[i], crown[(i + 1) % crown.len()], CROWN_SEC, MemRole::Beam, v3(0.0, 0.0, 1.0));
     }
@@ -117,7 +118,7 @@ pub fn stadium_ring(r: &Ring) -> Result<Frame, String> {
     let head = zo + MAST_HEAD * r.depth;
     let at = |i: usize, out: f64, z: f64| {
         let t = TAU * (i % n) as f64 / n as f64;
-        v3((a + out) * t.cos(), (b + out) * t.sin(), z)
+        v3((a + out) * t.cos_p(), (b + out) * t.sin_p(), z)
     };
     let up = v3(0.0, 0.0, 1.0);
     let mut f = Frame::new();

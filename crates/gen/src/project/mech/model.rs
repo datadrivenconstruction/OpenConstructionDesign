@@ -4,6 +4,7 @@
 //! a sized type per unit with its ports where the design put them, the ducts and pipes cut at
 //! the units that sit inline on them, and which network each port joins.
 
+use crate::math::Pm;
 use super::equip::{Equip, Kind, Medium, Port};
 use super::geo::{dist, P3};
 use super::pipes::SLOTS;
@@ -327,7 +328,7 @@ pub fn content(p: &GProject, m: &Mech) -> Content {
             k += 1;
         }
         fams.entry(name.clone()).or_insert_with(|| sig.clone());
-        let (c, s) = (e.rot.cos(), e.rot.sin());
+        let (c, s) = (e.rot.cos_p(), e.rot.sin_p());
         let mut values = vec![("Length".to_string(), e.size.0), ("Width".to_string(), e.size.1), ("Height".to_string(), e.size.2)];
         values.push(("Source".to_string(), if is_source(e.kind) { 1.0 } else { 0.0 }));
         let mut links = vec![];

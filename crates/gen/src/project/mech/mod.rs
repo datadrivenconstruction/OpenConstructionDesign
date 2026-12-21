@@ -6,6 +6,7 @@
 //! every coil, schedules and a schematic. Opt-in by `mep.hvac.system`: at `off` nothing here
 //! runs and every project stays as it was.
 
+use crate::math::Pm;
 mod detour;
 pub mod ducts;
 pub mod equip;
@@ -333,7 +334,7 @@ fn build(spec: &ProjectSpec, p: &GProject, beams: &[Beam]) -> Mech {
         // the coil's ports stand beside the duct: a box along y has its outlet on the y face
         let used = [false, false, true, true];
         let half = rule("mep.hvac.port_pitch") / 2.0;
-        let spots = if b.rot.cos().abs() < 0.5 {
+        let spots = if b.rot.cos_p().abs() < 0.5 {
             [(bb[3] + stub + half, mid.1), (bb[0] - stub - half, mid.1)]
         } else {
             let other = if side == 1 { bb[1] - stub } else { bb[4] + stub };

@@ -8,6 +8,7 @@
 //! free. The pieces are then turned back. Trapezoids and wedges are furnished in the
 //! rectangle the rule guarantees.
 
+use crate::math::Pm;
 use super::grid::Grid;
 use super::usable::{measured, usable_rect};
 use super::{dot, perp, seg_dist, unit, P};
@@ -40,7 +41,7 @@ impl Frame {
         (self.u.0 * q.0 + self.v.0 * q.1, self.u.1 * q.0 + self.v.1 * q.1)
     }
     fn angle(&self) -> f64 {
-        self.u.1.atan2(self.u.0)
+        self.u.1.atan2_p(self.u.0)
     }
 }
 

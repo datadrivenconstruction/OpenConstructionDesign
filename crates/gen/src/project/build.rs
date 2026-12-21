@@ -5,6 +5,7 @@
 //! segments. Rooms take their asked area; spare length grows the neighbouring room or becomes
 //! the programme's spare room. A single storey has no stair core.
 
+use crate::math::Pm;
 use super::names;
 use super::rules::{rule, rule_mm};
 use super::tile::{self, m, mm, res_win, Cell, Mm, WinSize};
@@ -90,7 +91,7 @@ pub(super) fn lift_plan(spec: &ProjectSpec) -> super::GLifts {
     let per_zone = (floors / zones).ceil().max(1.0);
     let load = rule("core.lift_capacity") * rule("core.lift_fill");
     // stops of a full car among the zone's storeys
-    let stops = per_zone * (1.0 - (1.0 - 1.0 / per_zone).powf(load));
+    let stops = per_zone * (1.0 - (1.0 - 1.0 / per_zone).powf_p(load));
     let (mut wanted, mut worst) = (0.0, 0.0_f64);
     for z in 0..zones as u32 {
         let top = height * f64::from(z + 1) / zones;
@@ -1248,7 +1249,7 @@ fn storey_columns(f: &Frame, spec: &ProjectSpec, l: &GLayout, stair: Option<&[(f
     let in_door = |p: (f64, f64)| {
         l.openings.iter().filter(|o| o.door).any(|o| {
             let w = &l.walls[o.wall];
-            let len = (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1);
+            let len = (w.b.0 - w.a.0).hypot_p(w.b.1 - w.a.1);
             if len <= 0.0 || seg_dist(p, w.a, w.b) > half {
                 return false;
             }
@@ -1294,7 +1295,7 @@ fn seg_dist(p: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
     } else {
         0.0
     };
-    (p.0 - a.0 - t * dx).hypot(p.1 - a.1 - t * dy)
+    (p.0 - a.0 - t * dx).hypot_p(p.1 - a.1 - t * dy)
 }
 
 fn grids(f: &Frame, grid: f64, lang: &str) -> Vec<GGrid> {
@@ -1350,7 +1351,7 @@ pub(super) fn place(l: &mut GLayout, quarter: u8, o: (f64, f64)) {
 
 /// Turns the layout by `angle` radians counter-clockwise about the origin.
 pub(super) fn spin(l: &mut GLayout, angle: f64) {
-    let (c, s) = (angle.cos(), angle.sin());
+    let (c, s) = (angle.cos_p(), angle.sin_p());
     moved_by(l, angle, |p| *p = (c * p.0 - s * p.1, s * p.0 + c * p.1));
 }
 

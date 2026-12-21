@@ -6,6 +6,7 @@
 //! and fill. Every number is a rule; a broken limit is a conflict that names its rule. Site
 //! coordinates (plot, terrain) are in the brief's frame, before `origin` moves the project.
 
+use crate::math::Pm;
 use super::footprint::{self, Plate, Region, P};
 use super::offset;
 use super::rules::{self, rule, RuleSet};
@@ -328,7 +329,7 @@ fn read_terrain(issues: &mut Issues, t: &J) -> Option<Terrain> {
         }
     };
     let d = o.get("downhill").and_then(J::as_array).and_then(|a| match (a.first().and_then(J::as_f64), a.get(1).and_then(J::as_f64)) {
-        (Some(x), Some(y)) if x.is_finite() && y.is_finite() && x.hypot(y) > rule("site.tolerance") => Some((x, y)),
+        (Some(x), Some(y)) if x.is_finite() && y.is_finite() && x.hypot_p(y) > rule("site.tolerance") => Some((x, y)),
         _ => None,
     });
     let Some(downhill) = d.or((slope == 0.0).then_some((0.0, -1.0))) else {
@@ -502,7 +503,7 @@ pub fn inset_edges(plot: &[P], s: &[f64]) -> Option<Vec<P>> {
     let tol = rule("site.tolerance");
     let line = |i: usize| {
         let (a, b) = (plot[i], plot[(i + 1) % n]);
-        let l = (b.0 - a.0).hypot(b.1 - a.1);
+        let l = (b.0 - a.0).hypot_p(b.1 - a.1);
         let u = ((b.0 - a.0) / l, (b.1 - a.1) / l);
         ((a.0 - u.1 * s[i], a.1 + u.0 * s[i]), u)
     };
@@ -615,7 +616,7 @@ fn dist_seg(p: P, a: P, b: P) -> f64 {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let l2 = dx * dx + dy * dy;
     let t = if l2 > 0.0 { (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
-    (a.0 + dx * t - p.0).hypot(a.1 + dy * t - p.1)
+    (a.0 + dx * t - p.0).hypot_p(a.1 + dy * t - p.1)
 }
 
 fn dist_ring(p: P, r: &[P]) -> f64 {
@@ -633,7 +634,7 @@ fn slab_area(l: &crate::GLayout) -> f64 {
 
 /// Length of `ring`'s edges lying along the line through `a` and `b`, within `tol` of it.
 fn along(ring: &[P], a: P, b: P, tol: f64) -> f64 {
-    let l = (b.0 - a.0).hypot(b.1 - a.1);
+    let l = (b.0 - a.0).hypot_p(b.1 - a.1);
     let u = ((b.0 - a.0) / l, (b.1 - a.1) / l);
     let off = |q: P| ((q.0 - a.0) * -u.1 + (q.1 - a.1) * u.0).abs();
     let n = ring.len();
@@ -714,7 +715,7 @@ pub fn conflicts(spec: &ProjectSpec, p: &GProject, envelope: &[P], o: P) -> Vec<
             let share = rule("site.build_to_share");
             for &i in &s.build_to {
                 let (ea, eb) = (envelope[i], envelope[(i + 1) % n]);
-                let need = (eb.0 - ea.0).hypot(eb.1 - ea.1) * share;
+                let need = (eb.0 - ea.0).hypot_p(eb.1 - ea.1) * share;
                 let got = along(&g.layout.slab, ea, eb, rule("site.build_to_tol"));
                 if got + etol < need {
                     out.push(SiteConflict {
@@ -740,7 +741,7 @@ impl Surface {
     fn new(t: &Terrain) -> Result<Surface, GenError> {
         match t {
             Terrain::Plane { z, slope, downhill } => {
-                let l = downhill.0.hypot(downhill.1);
+                let l = downhill.0.hypot_p(downhill.1);
                 Ok(Surface::Plane { z: *z, slope: *slope, d: (downhill.0 / l, downhill.1 / l) })
             }
             Terrain::Points(pts) => {
@@ -828,7 +829,7 @@ fn fall(cs: &[P], t: &Surface) -> (f64, P) {
     }
     let b = (sxz * syy - syz * sxy) / det;
     let c = (syz * sxx - sxz * sxy) / det;
-    let s = b.hypot(c);
+    let s = b.hypot_p(c);
     if s <= f64::EPSILON {
         (0.0, (0.0, -1.0))
     } else {
@@ -852,7 +853,7 @@ fn doors(p: &GProject) -> Vec<Door> {
         if w.role != WallRole::Exterior {
             continue;
         }
-        let len = (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1);
+        let len = (w.b.0 - w.a.0).hypot_p(w.b.1 - w.a.1);
         if len <= 0.0 {
             continue;
         }
@@ -912,7 +913,7 @@ fn retain_edge(
     walls: &mut Vec<GRetain>,
     pads: &mut Vec<GPad>,
 ) {
-    let len = (b.0 - a.0).hypot(b.1 - a.1);
+    let len = (b.0 - a.0).hypot_p(b.1 - a.1);
     if len <= rule("site.tolerance") {
         return;
     }
@@ -981,7 +982,7 @@ fn open_gap(walls: &mut Vec<GRetain>, foot: P, dir: P, reach: f64) {
     let start = (foot.0 - dir.0 * back, foot.1 - dir.1 * back);
     let mut out = Vec::with_capacity(walls.len());
     for w in walls.drain(..) {
-        let len = (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1);
+        let len = (w.b.0 - w.a.0).hypot_p(w.b.1 - w.a.1);
         match crossing(w.a, w.b, start, end) {
             Some(t) if len > 0.0 => {
                 let (s0, s1) = (t * len - half, t * len + half);
@@ -1114,7 +1115,7 @@ fn ground(spec: &ProjectSpec, p: &GProject, t: &Surface, split: Option<&GSplit>,
         let along_room = (0..np)
             .map(|k| (pad[k], pad[(k + 1) % np]))
             .min_by(|x, y| dist_seg(foot, x.0, x.1).total_cmp(&dist_seg(foot, y.0, y.1)))
-            .map_or(0.0, |(a, b)| (foot.0 - a.0).hypot(foot.1 - a.1).max((foot.0 - b.0).hypot(foot.1 - b.1)));
+            .map_or(0.0, |(a, b)| (foot.0 - a.0).hypot_p(foot.1 - a.1).max((foot.0 - b.0).hypot_p(foot.1 - b.1)));
         let room = out_room.max(along_room);
         let (kind, run) = if rise.abs() <= step_tol {
             (Some(Approach::Grade), 0.0)
@@ -1222,7 +1223,7 @@ pub(super) fn apply(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenError
                 None => format!("the terrain falls {:.3} per m, under site.split_slope {}", g.slope, s.split_slope),
             };
         }
-        let retained: f64 = g.walls.iter().map(|w| (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1)).sum();
+        let retained: f64 = g.walls.iter().map(|w| (w.b.0 - w.a.0).hypot_p(w.b.1 - w.a.1)).sum();
         p.metrics.extend([
             ("ground_z", g.ground_z),
             ("cut_m3", g.cut),

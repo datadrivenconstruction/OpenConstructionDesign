@@ -9,6 +9,7 @@
 //! norm pack, the project or the brief steers it, and every decision is explained by [`why`].
 //! The result is schematic: valid geometry, no structural or fire design.
 
+use crate::math::Pm;
 pub mod why;
 
 use crate::project::rules::{self, RuleSet};
@@ -398,7 +399,7 @@ pub fn plan(rs: &RuleSet) -> Result<GStation, GenError> {
     let per_bank = ((flow / banks as f64 / cap) - 1e-9).ceil().max(1.0) + standby;
     let ew = cx.r("station.escalator_width");
     let land = cx.r("station.escalator_landing");
-    let tan = cx.r("station.escalator_angle").to_radians().tan();
+    let tan = cx.r("station.escalator_angle").to_radians().tan_p();
     let rise = cz - pz;
     let well_len = rise / tan + 2.0 * land;
     let well_wid = per_bank * ew;

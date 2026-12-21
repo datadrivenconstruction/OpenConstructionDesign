@@ -5,6 +5,7 @@
 //! names the gen bundles translate), so the generator never relies on the model to list them. A type that already has a
 //! preset or a base typology hands over to it. Rooms, a preset or a program of the brief win.
 
+use crate::math::Pm;
 use super::footprint;
 use super::rules::{Layer, RuleSet};
 use super::Typology;
@@ -769,7 +770,7 @@ mod tests {
             return false;
         }
         let a = r.slope.to_radians();
-        let under = r.elevation + r.lift + e * a.tan() - crate::project::roof_thickness(r.slope) / a.cos();
+        let under = r.elevation + r.lift + e * a.tan_p() - crate::project::roof_thickness(r.slope) / a.cos_p();
         q.2 <= under + 1e-6
     }
 
@@ -813,7 +814,7 @@ mod tests {
         let e = (q.0 - b.0).min(b.2 - q.0).min(q.1 - b.1).min(b.3 - q.1).max(0.0);
         let a = r.slope.to_radians();
         // the underside of the solid passes, a point just into the solid does not
-        let under = r.elevation + r.lift + e * a.tan() - crate::project::roof_thickness(r.slope) / a.cos();
+        let under = r.elevation + r.lift + e * a.tan_p() - crate::project::roof_thickness(r.slope) / a.cos_p();
         assert!(in_envelope(&p, (q.0, q.1, under.max(h))), "the roof void is the top storey's own");
         assert!(!in_envelope(&p, (q.0, q.1, under.max(h) + 0.05)), "a duct pushed into the roof solid passes");
         assert!(!in_envelope(&p, (q.0, q.1, -1.0)), "a duct under the floor passes");

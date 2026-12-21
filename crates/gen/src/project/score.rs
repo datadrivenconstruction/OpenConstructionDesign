@@ -6,6 +6,7 @@
 //! strongest first, so weak goals never outweigh a stronger one. Every unit of penalty belongs
 //! to one rule id.
 
+use crate::math::Pm;
 use super::rules::{self, Tier};
 use super::{GProject, PStorey, ProjectSpec, RoomKind};
 use crate::{GWall, WallRole};
@@ -137,7 +138,7 @@ fn dist_seg(p: P, a: P, b: P) -> f64 {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let l2 = dx * dx + dy * dy;
     let t = if l2 == 0.0 { 0.0 } else { (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / l2).clamp(0.0, 1.0) };
-    (p.0 - a.0 - t * dx).hypot(p.1 - a.1 - t * dy)
+    (p.0 - a.0 - t * dx).hypot_p(p.1 - a.1 - t * dy)
 }
 
 fn edges(poly: &[P]) -> impl Iterator<Item = (P, P)> + '_ {
@@ -164,7 +165,7 @@ fn centroid(poly: &[P]) -> P {
 fn sides(poly: &[P]) -> (f64, f64) {
     let mut best = (0.0, 0.0, f64::MAX);
     for (a, b) in edges(poly) {
-        let l = (b.0 - a.0).hypot(b.1 - a.1);
+        let l = (b.0 - a.0).hypot_p(b.1 - a.1);
         if l < 1e-6 {
             continue;
         }
@@ -187,7 +188,7 @@ fn sides(poly: &[P]) -> (f64, f64) {
 
 fn opening_centre(w: &GWall, along: f64, width: f64) -> P {
     let (dx, dy) = (w.b.0 - w.a.0, w.b.1 - w.a.1);
-    let l = dx.hypot(dy).max(1e-9);
+    let l = dx.hypot_p(dy).max(1e-9);
     let d = along + width / 2.0;
     (w.a.0 + dx / l * d, w.a.1 + dy / l * d)
 }
@@ -274,7 +275,7 @@ fn stair_reach(c: &Ctx<'_>, t: f64) -> (f64, f64, usize, usize) {
             }
             of += 1;
             let m = centroid(poly);
-            if stairs.iter().all(|s| (s.0 - m.0).hypot(s.1 - m.1) > t) {
+            if stairs.iter().all(|s| (s.0 - m.0).hypot_p(s.1 - m.1) > t) {
                 failed += 1;
             }
         }
@@ -396,7 +397,7 @@ fn wet_stack(c: &Ctx<'_>, t: f64) -> (f64, f64, usize, usize) {
         let below = wet(&c.p.storeys[k - 1]);
         for m in wet(&c.p.storeys[k]) {
             of += 1;
-            if below.iter().all(|b| (b.0 - m.0).hypot(b.1 - m.1) > t) {
+            if below.iter().all(|b| (b.0 - m.0).hypot_p(b.1 - m.1) > t) {
                 failed += 1;
             }
         }

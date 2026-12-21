@@ -8,6 +8,7 @@
 //! Arms of any branched plan and terrace steps are cut from one planar arrangement, so L, U,
 //! T, Y and ring plans are the same operation. Every decision number is a rule.
 
+use crate::math::Pm;
 mod curves;
 mod fitout;
 pub(crate) mod grid;
@@ -34,10 +35,10 @@ pub(crate) fn cross(a: P, b: P) -> f64 {
     a.0 * b.1 - a.1 * b.0
 }
 pub(crate) fn dist(a: P, b: P) -> f64 {
-    (a.0 - b.0).hypot(a.1 - b.1)
+    (a.0 - b.0).hypot_p(a.1 - b.1)
 }
 pub(crate) fn unit(a: P) -> P {
-    let l = a.0.hypot(a.1);
+    let l = a.0.hypot_p(a.1);
     if l < 1e-12 {
         (1.0, 0.0)
     } else {

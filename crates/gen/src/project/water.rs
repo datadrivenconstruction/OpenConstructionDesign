@@ -6,6 +6,7 @@
 //! the slab falling to the stack; mains and the building drain under the ground slab to a
 //! capped inlet and outlet; the stack vented above the roof.
 
+use crate::math::Pm;
 use ddc_geom::math::{v3, V3};
 use ddc_geom::mep::{self, PipeMaterial};
 
@@ -80,7 +81,7 @@ pub(crate) fn shaft_order(corners: &[(f64, f64)], shafts: &[Vec<(f64, f64)>]) ->
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
         let l2 = dx * dx + dy * dy;
         let t = if l2 > 0.0 { (((q.0 - a.0) * dx + (q.1 - a.1) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
-        (q.0 - a.0 - t * dx).hypot(q.1 - a.1 - t * dy)
+        (q.0 - a.0 - t * dx).hypot_p(q.1 - a.1 - t * dy)
     };
     let dist = |q: (f64, f64)| {
         shafts
@@ -210,7 +211,7 @@ fn roof_top(p: &GProject, q: (f64, f64)) -> f64 {
             continue;
         }
         let e = (q.0 - b[0]).min(b[2] - q.0).min(q.1 - b[1]).min(b[3] - q.1);
-        let z = r.elevation + super::roof_thickness(r.slope) + e * r.slope.to_radians().tan();
+        let z = r.elevation + super::roof_thickness(r.slope) + e * r.slope.to_radians().tan_p();
         best = Some(best.map_or(z, |x: f64| x.max(z)));
     }
     best.unwrap_or(p.roof.elevation + super::roof_thickness(p.roof.slope))
@@ -579,7 +580,7 @@ fn drains_at(space: &mut Space<'_>, p: &GProject, k: usize, room: &Room, fx: &[u
     let (sc, ss) = (n.slope(dn_c) / 100.0, cl.s);
     // what the fittings at a stretch end take from it; falls turn an elbow past a right angle
     let s_max = feet.iter().map(|f| n.slope(f.dn)).fold(n.slope(dn_c), f64::max) / 100.0;
-    let tan_h = (std::f64::consts::FRAC_PI_4 + s_max.atan()).tan();
+    let tan_h = (std::f64::consts::FRAC_PI_4 + s_max.atan_p()).tan_p();
     let sec = |dn: u32| svc::pipe_run(SvcSys::Sanitary, k, pvc, dn, vec![]).section;
     let elbow = |dn: u32| svc::bend_of(pvc, dn) * tan_h;
     // two sizes meeting: the smaller one's elbow, the reducer on the larger
@@ -756,7 +757,7 @@ fn drains_at(space: &mut Space<'_>, p: &GProject, k: usize, room: &Room, fx: &[u
                 let pz = f.c.at.2 + e;
                 let foot = to_xy(a, b);
                 let mut pts = vec![v3(f.c.at.0, f.c.at.1, pz)];
-                let stub = (foot.0 - f.c.at.0).hypot(foot.1 - f.c.at.1);
+                let stub = (foot.0 - f.c.at.0).hypot_p(foot.1 - f.c.at.1);
                 if stub > 1e-9 {
                     // the outlet into the wall falls to the drop like any branch
                     pts.push(v3(foot.0, foot.1, pz - s * stub));
@@ -1364,7 +1365,7 @@ fn into_shaft(p: &GProject, space: &mut Space<'_>, runs: &mut [GRun]) {
             let shared = cable.contains(r);
             (0..nx * ny)
                 .map(|i| (ox + (i % nx) as f64 * pitch, oy + (i / nx) as f64 * pitch))
-                .filter(|q| !shared || (q.0 - mid.0).hypot(q.1 - mid.1) > 2.0 * pitch)
+                .filter(|q| !shared || (q.0 - mid.0).hypot_p(q.1 - mid.1) > 2.0 * pitch)
                 .collect()
         })
         .collect();
@@ -1391,7 +1392,7 @@ fn into_shaft(p: &GProject, space: &mut Space<'_>, runs: &mut [GRun]) {
         let mut cands: Vec<(usize, usize, f64)> = vec![];
         for (b, list) in slots.iter().enumerate() {
             for (j, q) in list.iter().enumerate() {
-                cands.push((b, j, (q.0 - xy.0).hypot(q.1 - xy.1)));
+                cands.push((b, j, (q.0 - xy.0).hypot_p(q.1 - xy.1)));
             }
         }
         cands.sort_by(|x, y| x.2.total_cmp(&y.2));

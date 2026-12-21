@@ -7,6 +7,7 @@
 //! and velocity limits of the rules, with its elbows, tees and reducers; valves at every
 //! coil, lane and pump; the pumps sized on the index circuit.
 
+use crate::math::Pm;
 use super::super::rules::rule;
 use super::super::GProject;
 use super::detour::{detour, Joined, Room};
@@ -913,7 +914,7 @@ fn valves_and_pumps(cons: &[Consumer], pipes: &[Pipe], hp: bool, out: &mut Hydro
         let d = unit(a, b);
         let l = rule("mep.hvac.pump_len");
         let mid = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0, a.2 - head.od);
-        let mut e = Equip::new(Kind::Pump, head.storey, mid, d.1.atan2(d.0), (l, head.od * 2.0, head.od * 2.0));
+        let mut e = Equip::new(Kind::Pump, head.storey, mid, d.1.atan2_p(d.0), (l, head.od * 2.0, head.od * 2.0));
         let half = l / 2.0;
         e.ports = vec![
             Port { name: "Suction", medium: SLOTS[2 * circ], at: e.local(-half, 0.0, head.od), dir: e.dir(-1.0, 0.0, 0.0), size: head.id, flow: head.q },

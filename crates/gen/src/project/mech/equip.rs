@@ -3,6 +3,7 @@
 //! Equipment as parametric objects: casing, the sections inside it in air order, and ports
 //! with the medium, position, outward direction, size and flow each connection takes.
 
+use crate::math::Pm;
 use super::super::rules::rule;
 use super::geo::{Bx, P3};
 
@@ -135,12 +136,12 @@ impl Equip {
 
     /// A point of the casing frame (u along the length, v across, w up from the base).
     pub fn local(&self, u: f64, v: f64, w: f64) -> P3 {
-        let (c, s) = (self.rot.cos(), self.rot.sin());
+        let (c, s) = (self.rot.cos_p(), self.rot.sin_p());
         (self.at.0 + c * u - s * v, self.at.1 + s * u + c * v, self.at.2 + w)
     }
 
     pub fn dir(&self, u: f64, v: f64, w: f64) -> P3 {
-        let (c, s) = (self.rot.cos(), self.rot.sin());
+        let (c, s) = (self.rot.cos_p(), self.rot.sin_p());
         (c * u - s * v, s * u + c * v, w)
     }
 

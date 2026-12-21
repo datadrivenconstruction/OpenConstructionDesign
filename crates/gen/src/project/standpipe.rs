@@ -6,6 +6,7 @@
 //! pump room feeds it, and the hose reach of the valves measured over every room. Every number
 //! is a rule.
 
+use crate::math::Pm;
 use ddc_geom::math::v3;
 use ddc_geom::mep::PipeMaterial;
 
@@ -66,7 +67,7 @@ pub(super) fn standpipes(spec: &ProjectSpec, p: &mut GProject) {
 }
 
 fn valve_at(s: &Spot) -> GFixture {
-    GFixture { scale: 1.0, min_clear: 0.0, family: VALVE.0, ty: s.valve_ty, at: s.valve, rotation: s.dir.1.atan2(s.dir.0), wall: None, z: 0.0 }
+    GFixture { scale: 1.0, min_clear: 0.0, family: VALVE.0, ty: s.valve_ty, at: s.valve, rotation: s.dir.1.atan2_p(s.dir.0), wall: None, z: 0.0 }
 }
 
 /// Plan rings of the flights and landings of a storey's stairs.

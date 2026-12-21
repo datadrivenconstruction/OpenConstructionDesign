@@ -7,6 +7,7 @@
 //! Rooms, walls and openings come from one planar arrangement of all zone lines, so
 //! neighbouring rooms share exact vertices and every room edge lies on a wall.
 
+use crate::math::Pm;
 use super::arrange::{Arrangement, P};
 use super::build::{bank_room, bank_rows, facing_depth, fit_stair, lift_inset, lift_row_full, lift_shaft, stair_band, stair_def};
 use super::footprint::{self, Region};
@@ -107,7 +108,7 @@ fn cross(a: P, b: P) -> f64 {
     a.0 * b.1 - a.1 * b.0
 }
 fn dist(a: P, b: P) -> f64 {
-    (a.0 - b.0).hypot(a.1 - b.1)
+    (a.0 - b.0).hypot_p(a.1 - b.1)
 }
 fn to_v(r: &[P]) -> Vec<V2> {
     r.iter().map(|p| v2(p.0, p.1)).collect()
@@ -189,7 +190,7 @@ fn core_at(spec: &ProjectSpec, f: Frame, d: f64, pair: bool) -> Result<Core, Gen
     let (bw, bd) = (fit.hi.0 - fit.lo.0, fit.hi.1 - fit.lo.1);
     let first_w = cells.last().map_or(sw, |c| c.1);
     let target = ((sw - bw) / 2.0, 0.1);
-    let mut stair = stair_def(spec, fit.angle + f.u.1.atan2(f.u.0));
+    let mut stair = stair_def(spec, fit.angle + f.u.1.atan2_p(f.u.0));
     stair.origin = f.at(target.0 - fit.lo.0, target.1 - fit.lo.1);
     let hole = f.rect(
         (target.0 - 0.05).max(0.0),
@@ -210,7 +211,7 @@ fn core_at(spec: &ProjectSpec, f: Frame, d: f64, pair: bool) -> Result<Core, Gen
     // a separated pair: a second stair room at the far end of the core, the lifts between
     let stair2 = pair.then(|| {
         cells.push((first_w, first_w + sw, RoomKind::Stair));
-        let mut s2 = stair_def(spec, fit.angle + f.u.1.atan2(f.u.0));
+        let mut s2 = stair_def(spec, fit.angle + f.u.1.atan2_p(f.u.0));
         s2.origin = f.at(first_w + target.0 - fit.lo.0, target.1 - fit.lo.1);
         let h2 = f.rect(
             first_w + (target.0 - 0.05).max(0.0),
@@ -279,7 +280,7 @@ fn end_stair(spec: &ProjectSpec, f: Frame, d: f64) -> Result<(f64, GStair, Vec<P
     let sw = (wmm as f64 / 1000.0).max(2.0);
     let (bw, bd) = (fit.hi.0 - fit.lo.0, fit.hi.1 - fit.lo.1);
     let target = ((sw - bw) / 2.0, 0.1);
-    let mut stair = stair_def(spec, fit.angle + f.u.1.atan2(f.u.0));
+    let mut stair = stair_def(spec, fit.angle + f.u.1.atan2_p(f.u.0));
     stair.origin = f.at(target.0 - fit.lo.0, target.1 - fit.lo.1);
     let hole = f.rect(
         (target.0 - 0.05).max(0.0),
@@ -299,7 +300,7 @@ fn central(base: &Region, zs: &[Vec<Region>], w: f64, d: f64, target: P) -> Opti
     let mut edges: Vec<(f64, f64)> = (0..n)
         .map(|i| {
             let e = sub(base.outer[(i + 1) % n], base.outer[i]);
-            (e.0.hypot(e.1), e.1.atan2(e.0))
+            (e.0.hypot_p(e.1), e.1.atan2_p(e.0))
         })
         .collect();
     edges.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -314,10 +315,10 @@ fn central(base: &Region, zs: &[Vec<Region>], w: f64, d: f64, target: P) -> Opti
         .iter()
         .map(|z| footprint::bbox(&z.outer))
         .reduce(|a, b| ((a.0 .0.min(b.0 .0), a.0 .1.min(b.0 .1)), (a.1 .0.max(b.1 .0), a.1 .1.max(b.1 .1))))?;
-    let step = ((x1 - x0).hypot(y1 - y0) / 60.0).max(0.25);
+    let step = ((x1 - x0).hypot_p(y1 - y0) / 60.0).max(0.25);
     let mut best: Option<(f64, Frame)> = None;
     for &a in &dirs {
-        let u = (a.cos(), a.sin());
+        let u = (a.cos_p(), a.sin_p());
         let nn = (-u.1, u.0);
         let mut y = y0;
         while y <= y1 {
@@ -568,7 +569,7 @@ impl<'a> Lp<'a> {
         let n = rb.edges.len();
         let corner = |i: usize| {
             let (p, q) = (rb.edges[(i + n - 1) % n].u, rb.edges[i].u);
-            cross(p, q).atan2(dot(p, q)).abs() > CURVE_TURN
+            cross(p, q).atan2_p(dot(p, q)).abs() > CURVE_TURN
         };
         let spans = depth.map(|(h0, h1)| {
             let mut v = vec![];
@@ -1364,7 +1365,7 @@ fn chord_ring(r0: &[P], fixed: &[P]) -> Vec<P> {
     let turn = |r: &[P], i: usize| {
         let n = r.len();
         let (p, q) = (sub(r[i], r[(i + n - 1) % n]), sub(r[(i + 1) % n], r[i]));
-        cross(p, q).atan2(dot(p, q)).abs()
+        cross(p, q).atan2_p(dot(p, q)).abs()
     };
     // the fixed points on the ring become vertices, kept with the corners
     let mut r: Vec<P> = vec![];
@@ -1571,7 +1572,7 @@ fn chains(ar: &Arrangement, labels: &[Option<Lab>]) -> Vec<Chain> {
     let dir = |e: usize| {
         let (u, v) = ar.he[2 * e];
         let d = sub(ar.v[v], ar.v[u]);
-        let l = d.0.hypot(d.1);
+        let l = d.0.hypot_p(d.1);
         (d.0 / l, d.1 / l)
     };
     let mut done = vec![false; ne];
@@ -1757,7 +1758,7 @@ fn label_point(ring: &[P], probes: &[P]) -> P {
 /// Pieces of `r` on either side of the line through `o` along `dir`.
 fn halves(r: &Region, o: P, dir: P) -> Vec<Region> {
     let ((x0, y0), (x1, y1)) = footprint::bbox(&r.outer);
-    let big = 4.0 * ((x1 - x0).hypot(y1 - y0) + 10.0);
+    let big = 4.0 * ((x1 - x0).hypot_p(y1 - y0) + 10.0);
     let nn = (-dir.1, dir.0);
     let side = |s: f64| {
         let f = Frame { o: (o.0 - dir.0 * big + nn.0 * s.min(0.0) * big, o.1 - dir.1 * big + nn.1 * s.min(0.0) * big), u: dir };
@@ -2050,7 +2051,7 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
         ring_segs(r, &mut segs);
     }
     let ((bx0, by0), (bx1, by1)) = footprint::bbox(&region.outer);
-    let reach = (bx1 - bx0).hypot(by1 - by0) + 10.0;
+    let reach = (bx1 - bx0).hypot_p(by1 - by0) + 10.0;
     let line = |o: P, dir: P| ((o.0 - dir.0 * reach, o.1 - dir.1 * reach), (o.0 + dir.0 * reach, o.1 + dir.1 * reach));
     // the first splits tie every closed loop of lines to the rest: through the core and
     // through every courtyard
@@ -2167,7 +2168,7 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
                     }
                     let small = if super::arrange::area(&outs[0]).abs() < super::arrange::area(&outs[1]).abs() { &outs[0] } else { &outs[1] };
                     let to = if merge {
-                        let Some(x) = cb.iter().find(|x| a2.region(&l2, Lab::Room(x.2)).0.iter().any(|q| q.iter().any(|v| small.iter().any(|w| (v.0 - w.0).hypot(v.1 - w.1) < 1e-6)))) else { continue };
+                        let Some(x) = cb.iter().find(|x| a2.region(&l2, Lab::Room(x.2)).0.iter().any(|q| q.iter().any(|v| small.iter().any(|w| (v.0 - w.0).hypot_p(v.1 - w.1) < 1e-6)))) else { continue };
                         x.2
                     } else {
                         units.push(units[i].clone());
@@ -2484,7 +2485,7 @@ pub(super) fn build(spec: &ProjectSpec) -> Result<GProject, GenError> {
     let mut ed: Vec<(f64, P)> = (0..nb)
         .map(|i| {
             let e = sub(base.outer[(i + 1) % nb], base.outer[i]);
-            let l = e.0.hypot(e.1);
+            let l = e.0.hypot_p(e.1);
             (l, (e.0 / l, e.1 / l))
         })
         .collect();
@@ -2495,7 +2496,7 @@ pub(super) fn build(spec: &ProjectSpec) -> Result<GProject, GenError> {
         let pair = core_pair(spec, area(&base.outer));
         let f0 = Frame { o: (0.0, 0.0), u: (1.0, 0.0) };
         let ((bx0, by0), (bx1, by1)) = footprint::bbox(&base.outer);
-        let diag = (bx1 - bx0).hypot(by1 - by0);
+        let diag = (bx1 - bx0).hypot_p(by1 - by0);
         // a pair in one core stands one core width apart: too close for the exit separation, so
         // the second stair goes to the plate perimeter and the core moves to the far side
         let mut end: Option<End> = None;
@@ -2516,7 +2517,7 @@ pub(super) fn build(spec: &ProjectSpec) -> Result<GProject, GenError> {
             Some(e) => {
                 let c0 = footprint::centroid(&base.outer);
                 let v = sub(c0, e.door);
-                let l = v.0.hypot(v.1).max(1e-9);
+                let l = v.0.hypot_p(v.1).max(1e-9);
                 let k = 0.65 * diag / l;
                 (e.door.0 + v.0 * k, e.door.1 + v.1 * k)
             }

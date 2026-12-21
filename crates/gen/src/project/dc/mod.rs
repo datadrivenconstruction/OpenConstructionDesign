@@ -7,6 +7,7 @@
 //! unit is a library family; every count and clearance comes from a `dc.*` rule. Pure: the
 //! project is not changed, the caller places what [`design`] returns.
 
+use crate::math::Pm;
 mod hall;
 mod plant;
 pub mod why;
@@ -402,12 +403,12 @@ pub(crate) fn types(k: Kind) -> Vec<Lib> {
 
 /// Local to plan: turn by `rot` and move to `at`.
 pub(crate) fn place(at: (f64, f64), rot: f64, p: V3) -> (f64, f64) {
-    let (c, s) = (rot.cos(), rot.sin());
+    let (c, s) = (rot.cos_p(), rot.sin_p());
     (at.0 + p.x * c - p.y * s, at.1 + p.x * s + p.y * c)
 }
 
 pub(crate) fn turn(rot: f64, d: V3) -> V3 {
-    let (c, s) = (rot.cos(), rot.sin());
+    let (c, s) = (rot.cos_p(), rot.sin_p());
     v3(d.x * c - d.y * s, d.x * s + d.y * c, d.z)
 }
 

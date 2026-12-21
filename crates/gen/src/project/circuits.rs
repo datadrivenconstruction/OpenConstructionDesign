@@ -5,6 +5,7 @@
 //! and voltage drop along the carrier route, the residual current devices grouped per board;
 //! circuit lines for the plans and cable traces in 3D derived from the circuits.
 
+use crate::math::Pm;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 use std::sync::OnceLock;
@@ -635,7 +636,7 @@ fn wires(p: &GProject, out: &[GCircuit], boards: &[GBoard], routes: &Routes) -> 
                 w.push(GWire { storey: k, circuit: ci, points: vec![cur, (cur.0 + dx / d * l, cur.1 + dy / d * l)], home: true, ticks: c.cores, label: label.clone() });
             }
             while !left.is_empty() {
-                let dist = |q: (f64, f64)| (q.0 - cur.0).hypot(q.1 - cur.1);
+                let dist = |q: (f64, f64)| (q.0 - cur.0).hypot_p(q.1 - cur.1);
                 let next = (0..left.len()).min_by(|&i, &j| dist(left[i].0).total_cmp(&dist(left[j].0))).unwrap_or(0);
                 let q = left.swap_remove(next).0;
                 if dist(q) > 1e-6 {

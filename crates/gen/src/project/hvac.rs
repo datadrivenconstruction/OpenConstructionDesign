@@ -8,6 +8,7 @@
 //! Ducts are sized by equal friction, and runs meet only end to end, so each system builds as
 //! one tree from the unit to every terminal.
 
+use crate::math::Pm;
 use super::rules::rule;
 use super::svc;
 use ddc_geom::mep;
@@ -243,7 +244,7 @@ pub fn air_ports(f: &GFixture) -> Vec<(&'static str, (f64, f64, f64))> {
     }
     if f.family == UNIT_FAMILY {
         if let Some(u) = units().into_iter().find(|u| u.ty == f.ty) {
-            let (c, s) = (f.rotation.cos(), f.rotation.sin());
+            let (c, s) = (f.rotation.cos_p(), f.rotation.sin_p());
             let at = |dx: f64| (f.at.0 + c * dx, f.at.1 + s * dx, f.z + u.h);
             let off = u.l * rule("services.hvac.port_frac");
             return vec![("Supply", at(off)), ("Return", at(-off))];
@@ -280,7 +281,7 @@ fn duct_outlets(p: &mut GProject) {
                     .hvac
                     .ducts
                     .iter()
-                    .position(|d| d.points.last().is_some_and(|e| (e.0 - q.0).hypot(e.1 - q.1) < svc::EPS && (e.2 - z).abs() < svc::EPS))
+                    .position(|d| d.points.last().is_some_and(|e| (e.0 - q.0).hypot_p(e.1 - q.1) < svc::EPS && (e.2 - z).abs() < svc::EPS))
                     .filter(|b| !cuts.iter().any(|c| c.0 == *b));
                 let branch = bi.map(|b| &p.hvac.ducts[b]);
                 let flow = branch.map_or(0.0, |d| d.flow);
@@ -520,7 +521,7 @@ fn node_trim(k: &Dn, secs: &[(f64, f64)]) -> f64 {
             let (aw, ah) = dims(a);
             let (bw, bh) = dims(b);
             let d = (aw - bw).abs().max((ah - bh).abs());
-            red = red.max((d / 2.0 / k.red_angle.to_radians().tan()).max(k.red_min));
+            red = red.max((d / 2.0 / k.red_angle.to_radians().tan_p()).max(k.red_min));
         }
     }
     big + red
@@ -797,7 +798,7 @@ impl Ctx<'_> {
             return f64::MAX;
         };
         let a = slope.to_radians();
-        e * a.tan() - super::roof_thickness(slope) / a.cos()
+        e * a.tan_p() - super::roof_thickness(slope) / a.cos_p()
     }
 
     fn unit(&self) -> Unit {
@@ -1364,7 +1365,7 @@ impl Ctx<'_> {
 
     /// Plan x of the unit's supply and return ports.
     fn ports(dn: &Dn, at: (f64, f64), rot: f64, u: Unit) -> [f64; 2] {
-        let c = rot.cos() * u.l * dn.port_frac;
+        let c = rot.cos_p() * u.l * dn.port_frac;
         [at.0 + c, at.0 - c]
     }
 
@@ -1465,7 +1466,7 @@ fn plant_z_of(dn: &Dn, u: Unit, d: [f64; 2], has: [bool; 2]) -> (f64, f64) {
 /// Plan rectangle of unit `u` at `at` turned by `rot`, and the connection legs from the
 /// riser heads `risers` to it: the zone the plant ducts run in above the roof.
 fn plant_rect(u: Unit, at: (f64, f64), rot: f64, risers: &[(f64, f64)], r: f64) -> Rect {
-    let (c, s) = (rot.cos().abs(), rot.sin().abs());
+    let (c, s) = (rot.cos_p().abs(), rot.sin_p().abs());
     let (hx, hy) = ((u.l * c + u.w * s) / 2.0, (u.l * s + u.w * c) / 2.0);
     risers.iter().fold((at.0 - hx, at.1 - hy, at.0 + hx, at.1 + hy), |b, p| {
         (b.0.min(p.0 - r), b.1.min(p.1 - r), b.2.max(p.0 + r), b.3.max(p.1 + r))
@@ -2000,7 +2001,7 @@ fn place_design(p: &mut GProject, mut d: Design) -> Result<(), GenError> {
 /// Equivalent diameter of a section: round as is, rectangular of equal friction (EN 1505).
 fn de(s: (f64, f64)) -> f64 {
     if s.1 > 0.0 {
-        1.30 * (s.0 * s.1).powf(0.625) / (s.0 + s.1).powf(0.25)
+        1.30 * (s.0 * s.1).powf_p(0.625) / (s.0 + s.1).powf_p(0.25)
     } else {
         s.0
     }

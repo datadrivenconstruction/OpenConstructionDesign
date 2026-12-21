@@ -3,9 +3,11 @@
 //! Pure, seed-deterministic generators and family templates. No model access.
 //! Results are schematic starting points: valid geometry, not a checked design.
 
+use crate::math::Pm;
 use serde_json::Value as J;
 
 mod check;
+mod math;
 #[doc(hidden)]
 pub use check::miter_clear;
 mod columns;
@@ -159,7 +161,7 @@ impl GWall {
     pub fn length(&self) -> f64 {
         match self.arc() {
             Some(ax) => ax.length(),
-            None => (self.b.0 - self.a.0).hypot(self.b.1 - self.a.1),
+            None => (self.b.0 - self.a.0).hypot_p(self.b.1 - self.a.1),
         }
     }
 
@@ -208,10 +210,10 @@ impl GWall {
             return check::dist_to_seg(p, self.a, self.b);
         };
         let t = self.along(p);
-        let to = |q: (f64, f64)| (p.0 - q.0).hypot(p.1 - q.1);
+        let to = |q: (f64, f64)| (p.0 - q.0).hypot_p(p.1 - q.1);
         if (0.0..=ax.length()).contains(&t) {
             let c = ax.center;
-            ((p.0 - c.x).hypot(p.1 - c.y) - ax.radius).abs()
+            ((p.0 - c.x).hypot_p(p.1 - c.y) - ax.radius).abs()
         } else {
             to(self.a).min(to(self.b))
         }

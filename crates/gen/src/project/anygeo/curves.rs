@@ -5,6 +5,7 @@
 //! the facade whose every bend is gentle; it is an arc when all its points lie on one circle,
 //! else a cubic through its bends. A closed curve (a round or elliptical tower) is two runs.
 
+use crate::math::Pm;
 use super::{cross, dist, dot, sub, P};
 use crate::project::rules::rule;
 use crate::{GLayout, WallRole};
@@ -44,7 +45,7 @@ pub(crate) struct Run {
 /// Signed turn at `b`, degrees, positive to the left.
 fn turn(a: P, b: P, c: P) -> f64 {
     let (u, v) = (sub(b, a), sub(c, b));
-    cross(u, v).atan2(dot(u, v)).to_degrees()
+    cross(u, v).atan2_p(dot(u, v)).to_degrees()
 }
 
 /// Circle through three points.

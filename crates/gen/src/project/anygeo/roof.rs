@@ -4,6 +4,7 @@
 //! model uses (hip, gable and shed are edge slopes of one ring, flat is the drainage fall on
 //! every edge), so a footprint whose roof would not close is seen at generation time.
 
+use crate::math::Pm;
 use crate::project::{GProject, PRoof};
 use ddc_geom::roof::{Extrusion, Footprint};
 use ddc_geom::v2;
@@ -17,9 +18,9 @@ pub(crate) fn closes(r: &PRoof) -> bool {
     let ring: Vec<_> = r.ring.iter().map(|p| v2(p.0, p.1)).collect();
     if let Some((a, b)) = r.eave {
         // a plane piece on an eave line off its ring: the plane rises to the left of a->b
-        let len = (b.0 - a.0).hypot(b.1 - a.1);
+        let len = (b.0 - a.0).hypot_p(b.1 - a.1);
         let up = v2(a.0 - (b.1 - a.1) / len, a.1 + (b.0 - a.0) / len);
-        return ddc_geom::slope::Plane::arrow(v2(a.0, a.1), up, r.slope.to_radians().tan())
+        return ddc_geom::slope::Plane::arrow(v2(a.0, a.1), up, r.slope.to_radians().tan_p())
             .is_some_and(|pl| ring.len() >= 3 && !ddc_geom::shape_edit::arrow_roof(&ring, &pl, r.elevation).faces.is_empty());
     }
     let n = r.ring.len();

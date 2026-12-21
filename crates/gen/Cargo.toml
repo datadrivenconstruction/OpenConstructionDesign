@@ -14,6 +14,8 @@ ddc-geom = { path = "../geom" }
 serde_json.workspace = true
 thiserror.workspace = true
 sha2 = "0.10"
+# transcendental functions with the same bits on every OS (src/math.rs)
+libm = "0.2.16"
 
 [features]
 # tests of the offline generator: off by default, run with `--features generator`

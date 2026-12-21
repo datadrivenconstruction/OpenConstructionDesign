@@ -7,6 +7,7 @@
 //! hang from rows of conduit off the ring; sockets, switches and appliances take a drop down
 //! the wall from it. The circuits of the boards are formed and sized in `circuits`.
 
+use crate::math::Pm;
 use std::collections::{HashMap, VecDeque};
 
 use ddc_geom::math::{v3, V3};
@@ -610,7 +611,7 @@ fn floor_boards(p: &GProject, rooms: &[Vec<Room>], fps: &[Vec<svc::R>], core: Op
                                     while ss + after < r.sides[jj].len {
                                         if fits_side(r, jj, ss, &fps[k]) {
                                             let q = r.sides[jj].at(ss, 0.0);
-                                            let d = (q.0 - c.0).hypot(q.1 - c.1);
+                                            let d = (q.0 - c.0).hypot_p(q.1 - c.1);
                                             if best.as_ref().is_none_or(|b| d < b.0 - EPS) {
                                                 best = Some((d, Board { room: r.idx, j: jj, s: ss }));
                                             }
@@ -1738,12 +1739,12 @@ fn trims(at: &dyn Fn(f64) -> (f64, f64), de: f64, e: End) -> (f64, f64) {
     let (a, b) = (at(de), at(de - step));
     let (ix, iy) = (a.0 - b.0, a.1 - b.1);
     let (ox, oy) = (e.w.0 - a.0, e.w.1 - a.1);
-    let (li, lo) = (ix.hypot(iy), ox.hypot(oy));
+    let (li, lo) = (ix.hypot_p(iy), ox.hypot_p(oy));
     if li < EPS || lo < EPS {
         return (f64::INFINITY, f64::INFINITY);
     }
     let turn = ((ix * ox + iy * oy) / (li * lo)).clamp(-1.0, 1.0).acos();
-    let t = e.r * (turn / 2.0).tan();
+    let t = e.r * (turn / 2.0).tan_p();
     (t + e.far, t + e.near + e.leg_prev)
 }
 
@@ -1756,7 +1757,7 @@ fn arm_end(at: &dyn Fn(f64) -> (f64, f64), d_end: f64, floor: f64, e: End) -> Op
     let holds = |de: f64| {
         let (a, w) = (at(de), e.w);
         let (h, arm) = trims(at, de, e);
-        (w.0 - a.0).hypot(w.1 - a.1) >= h + EPS && de - floor >= arm + EPS
+        (w.0 - a.0).hypot_p(w.1 - a.1) >= h + EPS && de - floor >= arm + EPS
     };
     let mut de = d_end;
     while de > floor {
@@ -1771,7 +1772,7 @@ fn arm_end(at: &dyn Fn(f64) -> (f64, f64), d_end: f64, floor: f64, e: End) -> Op
 /// Whether a tee at `de` holds what hangs on it: the horizontal from the tee leg to its end.
 fn tee_holds(at: &dyn Fn(f64) -> (f64, f64), de: f64, e: End) -> bool {
     let a = at(de);
-    (e.w.0 - a.0).hypot(e.w.1 - a.1) >= e.leg_prev + e.far + EPS
+    (e.w.0 - a.0).hypot_p(e.w.1 - a.1) >= e.leg_prev + e.far + EPS
 }
 
 /// The services check line for a device or luminaire row the retries leave out.

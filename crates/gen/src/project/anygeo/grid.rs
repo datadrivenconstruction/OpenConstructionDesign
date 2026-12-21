@@ -8,6 +8,7 @@
 //! that is not circulation or core, clear of every wall and door; a column above the ground
 //! always stands on the one below.
 
+use crate::math::Pm;
 use super::curves::{smooth_runs, Run};
 use super::{dist, dot, perp, seg_dist, sub, unit, P};
 use crate::project::footprint::{self, Region};
@@ -51,7 +52,7 @@ impl Form {
             Form::Ortho { u } | Form::Skew { u, .. } => *u,
             Form::Radial { c } => {
                 let d = sub(p, *c);
-                if d.0.hypot(d.1) < 1e-9 {
+                if d.0.hypot_p(d.1) < 1e-9 {
                     (1.0, 0.0)
                 } else {
                     perp(unit(d))
@@ -71,7 +72,7 @@ pub(crate) struct Grid {
 }
 
 fn turned(u: P, deg: f64) -> P {
-    let (s, c) = deg.to_radians().sin_cos();
+    let (s, c) = deg.to_radians().sin_cos_p();
     (u.0 * c - u.1 * s, u.0 * s + u.1 * c)
 }
 
@@ -82,11 +83,11 @@ fn dominant(ring: &[P]) -> (P, Option<P>) {
     let mut fams: Vec<(f64, f64)> = vec![];
     for i in 0..n {
         let e = sub(ring[(i + 1) % n], ring[i]);
-        let l = e.0.hypot(e.1);
+        let l = e.0.hypot_p(e.1);
         if l < 1e-9 {
             continue;
         }
-        let a = e.1.atan2(e.0).to_degrees().rem_euclid(180.0);
+        let a = e.1.atan2_p(e.0).to_degrees().rem_euclid(180.0);
         let near = |b: f64| {
             let d = (a - b).abs();
             d.min(180.0 - d) <= SAME_DIR_DEG
@@ -144,7 +145,7 @@ pub(crate) fn choose(outline: &[P]) -> Grid {
     let longest: Option<&Run> = runs.iter().max_by(|a, b| a.len.total_cmp(&b.len));
     let centroid = footprint::centroid(outline);
     let ((x0, y0), (x1, y1)) = footprint::bbox(outline);
-    let size = (x1 - x0).hypot(y1 - y0);
+    let size = (x1 - x0).hypot_p(y1 - y0);
     // an arc whose centre is no farther than the plate is wide turns the grid about it
     let centre = |r: &Run| r.arc.filter(|a| a.1 <= size).map(|a| a.0);
     let pick = rule("grid.form").round() as usize;
@@ -238,7 +239,7 @@ fn layout(g: &Grid, span: f64, over: f64) -> (Vec<(P, P, usize)>, Vec<(P, f64)>)
                     for b in &fb {
                         let (ci, cj) = (a.2, b.2);
                         let p = ((ci * nb.1 - cj * na.1) / det, (na.0 * cj - nb.0 * ci) / det);
-                        nodes.push((p, u.1.atan2(u.0)));
+                        nodes.push((p, u.1.atan2_p(u.0)));
                     }
                 }
             }
@@ -253,7 +254,7 @@ fn layout(g: &Grid, span: f64, over: f64) -> (Vec<(P, P, usize)>, Vec<(P, f64)>)
             let mut nodes = vec![];
             for i in 0..nr {
                 let th = (rule("grid.angle") + 360.0 * i as f64 / nr as f64).to_radians();
-                let d = (th.cos(), th.sin());
+                let d = (th.cos_p(), th.sin_p());
                 let Some(s) = ray_reach(ring, *c, d) else { continue };
                 let b = (c.0 + d.0 * (s + over), c.1 + d.1 * (s + over));
                 lines.push((*c, b, 0));
@@ -290,7 +291,7 @@ fn layout(g: &Grid, span: f64, over: f64) -> (Vec<(P, P, usize)>, Vec<(P, f64)>)
                 let rows = steps(reach, span, max);
                 for j in 0..=rows {
                     let r = reach * j as f64 / rows as f64;
-                    nodes.push(((q.0 + n.0 * r, q.1 + n.1 * r), t.1.atan2(t.0)));
+                    nodes.push(((q.0 + n.0 * r, q.1 + n.1 * r), t.1.atan2_p(t.0)));
                 }
             }
             (lines, nodes)

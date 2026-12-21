@@ -6,6 +6,7 @@
 //! rated capacity (`core.lift_capacity`), the band the rated speed (`core.lift_speed`). The
 //! shaft is never smaller than the car plus its clearances, and [`check`] proves it.
 
+use crate::math::Pm;
 use super::rules::rule;
 use super::{slots, GProject};
 use crate::GFixture;
@@ -201,7 +202,7 @@ fn geom(rooms: &[crate::GRoom], bank: &[Vec<P2>], ring: &[P2], env: P2) -> Optio
     let mut best: Option<(bool, i32, P2)> = None;
     for i in 0..ring.len() {
         let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
-        let len = (b.0 - a.0).hypot(b.1 - a.1);
+        let len = (b.0 - a.0).hypot_p(b.1 - a.1);
         if len < 1e-6 {
             continue;
         }
@@ -243,7 +244,7 @@ fn geom_of(ring: &[P2], c: P2, n: P2) -> Geom {
 
 /// Turn of a family whose local +y is the door side, for a door facing `n`.
 fn turn(n: P2) -> f64 {
-    n.1.atan2(n.0) - std::f64::consts::FRAC_PI_2
+    n.1.atan2_p(n.0) - std::f64::consts::FRAC_PI_2
 }
 
 /// A car fits when its envelope lies within the shaft's two extents.

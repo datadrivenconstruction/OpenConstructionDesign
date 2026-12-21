@@ -9,6 +9,7 @@ mod freeform;
 mod hvac3;
 mod hvac4;
 mod hvac5;
+mod os_same;
 mod rules;
 mod school_brief;
 mod steel_detail;

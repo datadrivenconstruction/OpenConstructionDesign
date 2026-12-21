@@ -7,6 +7,7 @@
 //! The vault covers its box, so an outline filling less than `massing.vault_fill` of it keeps
 //! its gable roof. The profile is cut into chords within `massing.arc_tolerance`.
 
+use crate::math::Pm;
 use super::{dot, perp, sub, unit, P};
 use crate::project::footprint::RoofForm;
 use crate::project::rules::rule;
@@ -26,7 +27,7 @@ fn bbox(ring: &[P]) -> Option<(P, P, (f64, f64), (f64, f64))> {
     let mut best: Option<(f64, P, P, (f64, f64), (f64, f64))> = None;
     for i in 0..n {
         let e = sub(ring[(i + 1) % n], ring[i]);
-        if e.0.hypot(e.1) < 1e-9 {
+        if e.0.hypot_p(e.1) < 1e-9 {
             continue;
         }
         let (u, v) = (unit(e), perp(unit(e)));
@@ -60,16 +61,16 @@ pub(crate) fn profile(span: f64) -> Vec<P> {
     let rise = rule("massing.vault_rise") * span;
     let half = span / 2.0;
     let mut pts = match form {
-        1 => chords(|t| (half + half * t.cos(), half * t.sin()), PI, 0.0, half),
+        1 => chords(|t| (half + half * t.cos_p(), half * t.sin_p()), PI, 0.0, half),
         2 => {
             let r = (rise * rise + half * half) / (2.0 * rise);
             let a = (half / r).clamp(-1.0, 1.0).asin();
             let cz = rise - r;
-            chords(|t| (half + r * t.cos(), cz + r * t.sin()), PI / 2.0 + a, PI / 2.0 - a, r)
+            chords(|t| (half + r * t.cos_p(), cz + r * t.sin_p()), PI / 2.0 + a, PI / 2.0 - a, r)
         }
         _ => {
             let big = (half * half / rise).max(rise * rise / half);
-            chords(|t| (half + half * t.cos(), rise * t.sin()), PI, 0.0, big)
+            chords(|t| (half + half * t.cos_p(), rise * t.sin_p()), PI, 0.0, big)
         }
     };
     // the springing points exactly on the eaves
