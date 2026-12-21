@@ -1412,6 +1412,21 @@ impl Model {
                 site.take_from(&s, *from);
                 out.push(done);
             } else {
+                if std::env::var_os("DDC_LAYOUT_TRACE").is_some() {
+                    let hit: Vec<&Routed> = s.others[from[0]..].iter().filter(|r| !free(r)).take(4).collect();
+                    let near: Vec<&Routed> = hit
+                        .iter()
+                        .flat_map(|h| site.others.iter().find(|o| !RoutedIndex::new(vec![**o]).clear(h.a, h.b, h.clearance, None)))
+                        .collect();
+                    eprintln!(
+                        "MEP-AGAIN {} level {} ok {} stacks {:?} foreseen {:?} hits {hit:.3?} on {near:.3?}",
+                        reqs[i].name,
+                        reqs[i].level,
+                        done.is_ok(),
+                        &real.stacks[now[1]..],
+                        &foreseen.stacks[from[1]..],
+                    );
+                }
                 out.push(Self::plan_one(site, &known[i], &reqs[i]));
             }
         }
