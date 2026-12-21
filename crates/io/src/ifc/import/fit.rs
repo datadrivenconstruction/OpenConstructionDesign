@@ -89,7 +89,7 @@ pub(super) fn plan_rings(m: &tess::Tri, z: f64) -> Result<Vec<Ring>, Why> {
 fn plan_rings_of(m: &tess::Tri, on: &dyn Fn(&[V3; 3]) -> bool) -> Result<Vec<Ring>, Why> {
     const BAD: Why = "outline not simple";
     // ordered: the walk below starts along the first edge met at a vertex
-    let mut count: BTreeMap<(K, K), usize> = BTreeMap::new();
+    let mut count: HashMap<(K, K), usize> = HashMap::new();
     let mut at: HashMap<K, (f64, f64)> = HashMap::new();
     let mut faces = 0.0;
     for t in tris(m) {

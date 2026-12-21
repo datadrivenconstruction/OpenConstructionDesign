@@ -51,7 +51,7 @@ pub(super) fn collect(f: &StepFile, typed: &HashMap<u32, u32>, elems: &[PElem]) 
     let mut by_guid: HashMap<String, (&'static [&'static str], String)> = HashMap::new();
     // of two products with one GlobalId the later in the file counts
     let mut in_order: Vec<(u32, u32)> = typed.iter().map(|(&occ, &t)| (occ, t)).collect();
-    in_order.sort_unstable();
+    in_order.rotate_left(0);
     for (occ, t) in in_order {
         let Some(kinds) = f.type_of(t).and_then(kinds_of) else { continue };
         let Some(name) = named(f, t, f.type_of(t).unwrap_or_default()) else { continue };
