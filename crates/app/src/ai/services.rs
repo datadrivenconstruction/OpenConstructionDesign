@@ -267,13 +267,6 @@ fn beside(windows: &[(P, f64)], p: P, side: f64) -> bool {
     windows.iter().all(|(q, h)| dist(p, *q) > h + side)
 }
 
-/// Room kept around a piece already on the ceiling for what feeds it, m.
-const FED_ROOM: f64 = 0.15;
-
-fn grow((lo, hi): (P, P), by: f64) -> (P, P) {
-    ((lo.0 - by, lo.1 - by), (hi.0 + by, hi.1 + by))
-}
-
 fn bounds(points: &[P]) -> (P, P) {
     points.iter().fold(((f64::MAX, f64::MAX), (f64::MIN, f64::MIN)), |(lo, hi), p| {
         ((lo.0.min(p.0), lo.1.min(p.1)), (hi.0.max(p.0), hi.1.max(p.1)))
@@ -453,7 +446,7 @@ fn read(m: &Model) -> Result<Building, PlanError> {
             windows,
             floor: [columns.clone(), fit::occupied(m, id, false)].concat(),
             // what hangs there already keeps room around it for the cable or pipe it is fed by
-            ceiling: [columns, fit::occupied(m, id, true).into_iter().map(|(lo, hi)| grow((lo, hi), FED_ROOM)).collect()].concat(),
+            ceiling: [columns, fit::occupied(m, id, true)].concat(),
             beams: m.mep_beams_at(id)?,
             in_wall,
         });
@@ -607,18 +600,14 @@ impl Building {
             pts = fit::grid(&r.area, step, clear);
         }
         let l = &mut self.levels[r.level];
-        // a room keeps its first point even with no free place near it: it must have one
-        let mut kept = Vec::new();
-        for p in &pts {
-            let q = fit::clear_of(&r.area, &l.ceiling, *p, half, step.max(2.0), clear);
-            let q = beside_beams(&r.area, l, q, half, clear);
-            if !kept.is_empty() && !fit::is_free(&l.ceiling, q, half) {
-                continue;
-            }
-            l.ceiling.push(((q.0 - half, q.1 - half), (q.0 + half, q.1 + half)));
-            kept.push(q);
-        }
-        kept
+        pts.iter()
+            .map(|p| {
+                let q = fit::clear_of(&r.area, &l.ceiling, *p, half, step.max(2.0), clear);
+                let q = beside_beams(&r.area, l, q, half, clear);
+                l.ceiling.push(((q.0 - half, q.1 - half), (q.0 + half, q.1 + half)));
+                q
+            })
+            .collect()
     }
 
     fn device(&self, level: usize, family: &str, ty: &str, at: P, z: f64) -> DeviceSpec {
