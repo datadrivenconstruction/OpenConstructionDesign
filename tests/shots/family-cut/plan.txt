@@ -8,3 +8,8 @@ wait 2
 view 0,0,1800
 frames 20
 shot family_cut_plan.png
+run view.section_here
+wait 2
+fit
+frames 20
+shot family_cut_section.png

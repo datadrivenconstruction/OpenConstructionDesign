@@ -754,6 +754,19 @@ mod tests {
     }
 
     #[test]
+    fn section_here_through_a_lone_component_cuts_it() {
+        let mut a = app();
+        crate::shot_scenes::look_family(&mut a.ed, "Floor Lamp", "fine").unwrap();
+        a.plan.center = v2(0.0, 0.0);
+        assert!(a.run("view.section_here"));
+        let (id, _) = a.ed.views.last().cloned().unwrap();
+        let d = a.ed.draw_view(id);
+        assert_eq!(crate::section_hud::section_empty_kind(d.as_ref(), ddc_model::ViewKind::Section), None);
+        let cuts = d.unwrap().prims.iter().filter(|p| matches!(p, ddc_model::ViewPrim::SectionCut { table: "comp", .. })).count();
+        assert!(cuts > 0, "the lamp is cut");
+    }
+
+    #[test]
     fn section_here_in_3d_follows_the_camera() {
         let mut a = app();
         a.view3d = true;

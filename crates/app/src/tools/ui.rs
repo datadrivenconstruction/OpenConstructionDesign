@@ -237,6 +237,26 @@ fn draw_layer(p: &egui::Painter, ed: &Editor, t: &Tokens, c: &Pal, to_s: &dyn Fn
         let stroke = if s.pinned { edge } else { st };
         super::grid_bubble::paint(p, s.centre, name, stroke, t.text, c.ov);
     }
+    if !l.cuts.is_empty() {
+        let gfx = crate::view_gfx_ui::layer(ed, ddc_model::ViewKey::Plan(ed.level));
+        let hatch = Stroke::new(0.6, t.cut.gamma_multiply(0.35));
+        for (material, rings, sh) in &l.cuts {
+            let all: Vec<Vec<Pos2>> = rings.iter().map(|r| r.iter().map(|q| to_s(*q)).collect()).collect();
+            let edge = Stroke::new(t.lw[0], if *sh == PhaseShow::Halftone { t.cut.gamma_multiply(0.35) } else { t.cut });
+            if *sh != PhaseShow::Dashed {
+                let fill = crate::section_view::cut_color(material, &gfx, t);
+                let fill = if *sh == PhaseShow::Halftone { fill.gamma_multiply(0.35) } else { fill };
+                crate::section_view::paint_material_cut(p, &all, material, &gfx, fill, hatch);
+            }
+            for r in &all {
+                let mut pts = r.clone();
+                if let Some(&f) = pts.first() {
+                    pts.push(f);
+                }
+                p.add(egui::Shape::line(pts, edge));
+            }
+        }
+    }
     for (a, b) in &l.refs {
         dashed(p, to_s(*a), to_s(*b), Stroke::new(1.0, c.refp), 5.0, 4.0);
     }
