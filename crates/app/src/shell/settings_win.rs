@@ -299,6 +299,7 @@ const LAYOUT_FILE: K = K("theme.layout.file", "theme.layout.file_desc");
 const XLSX: K = K("settings.spreadsheet", "settings.spreadsheet_desc");
 const AXES: K = K("settings.axes_full", "settings.axes_full_desc");
 const ROOMS3D: K = K("settings.rooms3d", "settings.rooms3d_desc");
+const NAV_SCHEME: K = K("settings.nav_scheme", "settings.nav_scheme_desc");
 const START: K = K("settings.start_screen", "settings.start_screen_desc");
 const RESET_PANELS: K = K("settings.reset_panels", "settings.reset_panels_desc");
 const SNAP: K = K("snap_refine.settings.snap_px", "snap_refine.settings.snap_px_desc");
@@ -354,6 +355,7 @@ const ALL_ROWS: &[K] = &[
     XLSX,
     AXES,
     ROOMS3D,
+    NAV_SCHEME,
     START,
     RESET_PANELS,
     SNAP,
@@ -600,6 +602,16 @@ fn appearance(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Ve
     });
     row_k(ui, th, c, f, ROOMS3D, |ui| {
         widgets::toggle_bare(ui, th, &mut p.rooms_3d, &c.t("settings.rooms3d_on"));
+    });
+    row_k(ui, th, c, f, NAV_SCHEME, |ui| {
+        let all = crate::nav_scheme::Scheme::ALL;
+        let names: Vec<String> = all.iter().map(|k| c.t(&format!("settings.nav_scheme.{}", k.key()))).collect();
+        let mut sel = all.iter().position(|k| *k == p.nav_scheme).unwrap_or(0);
+        if drop_down(ui, th, "settings.nav_scheme", &c.t(NAV_SCHEME.0), &mut sel, &names) {
+            p.nav_scheme = all[sel];
+            // a choice made here is the answer to the first-start card too
+            p.nav_seen = true;
+        }
     });
     row_k(ui, th, c, f, START, |ui| {
         widgets::toggle_bare(ui, th, &mut p.start_screen, &c.t("settings.start_screen_on"));

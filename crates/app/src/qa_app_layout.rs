@@ -623,7 +623,7 @@ fn qa_rtl_every_command_draws_arabic_shaped() {
 #[test]
 fn qa_rtl_3d_hint_is_shaped_and_clears_the_section_box() {
     isolate();
-    let want = ddc_ui::rtl::display_for(&ddc_ui::Catalog::new(Lang::Ar).t_in(Lang::Ar, "v3d.hint.nav"), true)
+    let want = ddc_ui::rtl::display_for(&ddc_ui::Catalog::new(Lang::Ar).t_in(Lang::Ar, crate::nav_scheme::hint_key()), true)
         .into_owned();
     let mut bad = vec![];
     for screen in [(1366.0, 800.0), (1280.0, 720.0), (1024.0, 700.0)] {
