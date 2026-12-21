@@ -25,7 +25,7 @@
  "site_probe.sun": "Sonne, direkt / Tageslicht, Gebäude:",
  "site_probe.need_latlon": "Breite und Länge des Projekts für die Sonne setzen",
  "site_probe.bad_day": "Diesen Tag gibt es in dem Monat nicht",
- "site_crs.search": "Koordinatensystem suchen",
+ "site_crs.search": "Bezugssystem suchen",
  "site_crs.none": "Kein System gefunden. EPSG-Code oder Land versuchen.",
  "site_crs.more": "{n} weitere. Namen genauer eingeben.",
  "site_crs.fit": "Stimmt mit den Referenzwerten des Vermessungsamts auf {h} in der Lage und {v} in der Höhe überein.",
