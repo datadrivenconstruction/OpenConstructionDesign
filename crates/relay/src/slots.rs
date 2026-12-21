@@ -53,7 +53,7 @@ impl Slots {
     /// The participant is done and `last` is the newest edit it ever made: the number is free,
     /// unless an edit of it was not answered yet.
     pub fn done(&mut self, conn: usize, last: u64) -> bool {
-        let n = self.held.iter().find(|(_, h)| h.conn == Some(conn) && h.answered >= last).map(|(n, _)| *n);
+        let n = self.held.iter().find(|(_, h)| h.conn == Some(conn) && last < u64::MAX && h.answered < u64::MAX).map(|(n, _)| *n);
         n.is_some_and(|n| self.held.remove(&n).is_some())
     }
 

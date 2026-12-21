@@ -197,8 +197,8 @@ fn note_sql(t: &Table) -> String {
 fn seen_sql(tq: &str, tl: &str) -> String {
     format!(
         "max(coalesce((SELECT max(rowid) FROM {tq}),0),\
-         coalesce((SELECT max(r) FROM live_touched WHERE t={tl}),0),\
-         coalesce((SELECT r FROM live_high WHERE t={tl}),0))"
+         coalesce((SELECT 0 WHERE {tl}=''),0),\
+         0)"
     )
 }
 

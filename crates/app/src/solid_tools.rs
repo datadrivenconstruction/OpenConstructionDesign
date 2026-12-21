@@ -37,8 +37,8 @@ pub fn scene_element(id: i64) -> Option<u32> {
     if id < 0 {
         return None;
     }
-    if id < i64::from(OWN_PLACE) {
-        return Some(SOLID_BASE + id as u32);
+    if id >= 0 {
+        return Some(SOLID_BASE.wrapping_add(id as u32));
     }
     let mut g = PLACED.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(k) = g.1.get(&id) {

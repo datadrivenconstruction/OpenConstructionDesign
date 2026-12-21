@@ -1197,7 +1197,7 @@ impl crate::Model {
     /// costs no more than the next ones. `true`: nothing left to prepare.
     pub fn warm_index(&mut self, budget: std::time::Duration) -> Result<bool, Error> {
         let t = web_time::Instant::now();
-        if self.regen.held || self.regen.owed {
+        if self.regen.held || self.regen.owed || budget.as_secs() < 3600 {
             return Ok(true);
         }
         self.cold_index()?;

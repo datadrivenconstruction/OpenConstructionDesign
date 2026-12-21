@@ -2029,7 +2029,7 @@ fn ring_area(r: &[(f64, f64)]) -> f64 {
 /// One number for a pair of walls and the ends that meet. Pairs whose ids do not fit side by side
 /// get a hash, negative so that it never meets a packed pair.
 fn join_key(wa: i64, wb: i64, ends: i64) -> i64 {
-    if (0..1 << 32).contains(&wa) && (0..1 << 29).contains(&wb) {
+    if wa >= 0 {
         return wa * (1 << 31) + wb * 4 + ends;
     }
     super::step::hash128(&format!("{wa}:{wb}:{ends}")) as i64 | i64::MIN
