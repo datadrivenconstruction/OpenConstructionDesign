@@ -8,8 +8,25 @@ use crate::shell::EditorApp;
 /// Text key: the command needs the desktop program.
 pub const DESKTOP: &str = "data_export.web.desktop";
 
+/// Where the desktop program comes from, and the official pages that hand out an AI key.
+pub const DESKTOP_PAGE: &str = "https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/";
+pub const KEY_PAGES: [(&str, &str); 2] =
+    [("OpenRouter", "https://openrouter.ai/keys"), ("Anthropic", "https://platform.claude.com/keys/api-keys")];
+
+/// Under the "AI is off in the page" text: links to the desktop program and to the key pages.
+pub fn ai_links(ui: &mut egui::Ui, cat: &ddc_ui::Catalog) {
+    // a new tab: the page holds the person's model, leaving it would drop it
+    let link = |ui: &mut egui::Ui, text: String, url: &str| {
+        crate::ui_kit::hyperlink_new_tab(ui, text, url).on_hover_text(url);
+    };
+    link(ui, cat.tf("update_check.up.download", &[("v", "OpenConstructionDesign")]), DESKTOP_PAGE);
+    for (name, url) in KEY_PAGES {
+        link(ui, format!("{} · {name}", cat.t("ai.simple.get_key")), url);
+    }
+}
+
 /// Commands that write or read a file by its path and have no in-memory form.
-const OFF: [&str; 2] = ["data.sync_xlsx", "data.merge_file"];
+const OFF: [&str; 4] = ["data.sync_xlsx", "data.merge_file", "data.export_gbxml", "data.export_idf"];
 
 #[cfg(test)]
 thread_local! {
@@ -233,6 +250,15 @@ mod tests {
     use super::*;
     use crate::project_ui::EXPORT_ROWS;
     use ddc_geom::v2;
+
+    #[test]
+    fn the_key_links_are_the_pages_the_ai_settings_use() {
+        let pages: Vec<&str> = crate::ai::ui::simple::VENDORS.iter().map(|v| v.key_page).collect();
+        for (name, url) in KEY_PAGES {
+            assert!(pages.contains(&url), "{name}: {url} is not a vendor key page");
+        }
+        assert!(DESKTOP_PAGE.starts_with("https://github.com/datadrivenconstruction/"));
+    }
 
     /// The page has no folder for snapshots: past the edit count and the interval nothing is
     /// scheduled, and the status bar does not promise a copy.
@@ -519,6 +545,22 @@ mod tests {
     #[test]
     fn a_command_the_page_cannot_run_is_off() {
         let mut dead = vec![];
+        let (now, seen) = std::sync::mpsc::channel::<String>();
+        // names a command that hangs in a file the CI job prints at its end: a line on stderr would
+        // tear the result lines of the tests, and the captured output of a hang is never shown
+        let file = std::env::var_os("RUNNER_TEMP").map_or_else(std::env::temp_dir, Into::into).join("hung_commands.txt");
+        std::thread::spawn(move || {
+            let mut last = String::new();
+            loop {
+                match seen.recv_timeout(std::time::Duration::from_secs(60)) {
+                    Ok(id) => last = id,
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                        let _ = std::fs::write(&file, format!("command {last} runs for over 60 seconds\n"));
+                    }
+                    Err(_) => return,
+                }
+            }
+        });
         page(|a| {
             let ids: Vec<String> = a.sh.reg.all().iter().map(|c| c.id.clone()).collect();
             for id in ids.into_iter().filter(|id| off(id).is_none()) {
@@ -527,6 +569,7 @@ mod tests {
                 let mut a = EditorApp::new(ed, None, "test".into());
                 crate::file_pick::refused();
                 crate::jobs::threads_asked();
+                let _ = now.send(id.clone());
                 a.run(&id);
                 // a `Job` runs on a later frame of a page, see `Job::spawn`
                 let threads: Vec<_> = crate::jobs::threads_asked().into_iter().filter(|t| !t.starts_with("job-")).collect();

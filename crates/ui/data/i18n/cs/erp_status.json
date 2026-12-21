@@ -32,5 +32,6 @@
  "erp_status.under_construction": "Ve výstavbě",
  "erp_status.future": "Ještě nezahájeno",
  "erp.err.queued": "Bez spojení s ERP. Revize zůstává uložena a při příštím odeslání půjde jako první.",
- "erp.err.queue_conflict": "Čekající revize vznikla na starší revizi ERP a nebyla odeslána. Zůstává ve složce fronty; odešlete znovu z aktuálního modelu."
+ "erp.err.queue_conflict": "Čekající revize vznikla na starší revizi ERP a nebyla odeslána. Zůstává ve složce fronty; odešlete znovu z aktuálního modelu.",
+ "erp.no_qto": "Množství nebyla odeslána: tento ERP je zatím nepřijímá"
 }

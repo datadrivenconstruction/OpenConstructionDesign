@@ -1,0 +1,6 @@
+{
+ "api.cmd.family_export": "Предлагане на фамилия за запис като 3D файл (glTF или STEP)",
+ "ai.tool.family_export": "Подготовка на 3D файл на фамилия",
+ "ai.family_export.offer": "AI асистентът предлага да експортира фамилията {name} като {ext}",
+ "ai.family_export.save": "Запис като 3D файл"
+}

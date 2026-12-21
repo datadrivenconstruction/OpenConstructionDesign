@@ -52,6 +52,9 @@ pub enum Holder {
     Other(String),
 }
 
+/// The closed role list of the ERP release 21.0.0: a manifest naming any other role is refused.
+pub const ROLES_21: &[&str] = &["source", "geometry", "elements", "diff", "sheet", "issues", "ifc", "brief", "thumbnail", "groups", "scope"];
+
 #[derive(Debug, Default)]
 pub struct State {
     /// code → used
@@ -87,6 +90,10 @@ pub struct State {
     pub statuses: Vec<Value>,
     pub no_status: bool,
     pub status_limit: Option<usize>,
+    /// answered instead of the element status: HTTP code and body
+    pub status_reply: Option<(u16, Value)>,
+    /// package roles the ERP knows; all of the contract when `None` (see [`ROLES_21`])
+    pub roles: Option<&'static [&'static str]>,
 }
 
 /// The contract's German residential brief, as the ERP would hand it over.
@@ -497,6 +504,10 @@ fn route(req: &Req, s: &mut State, pid: &str) -> Resp {
             None => detail(404, json!("Revision not found")),
         },
         ("GET", ["revisions", r, "impact"]) if !s.no_impact => impact(s, r),
+        ("GET", ["projects", p, "element-status"]) if *p == pid && s.status_reply.is_some() => {
+            let (code, body) = s.status_reply.clone().unwrap_or_default();
+            j(code, body)
+        }
         ("GET", ["projects", p, "element-status"]) if *p == pid && !s.no_status => element_status(req, s, pid),
         ("GET", ["revisions", r, "files", rest @ ..]) => {
             let p = rest.join("/").replace("%20", " ");
@@ -633,6 +644,12 @@ fn upload(req: &Req, s: &mut State, pid: &str) -> Resp {
     };
     if let Err(e) = validate(Doc::Revision, &m) {
         return detail(422, json!(e));
+    }
+    if let Some(known) = s.roles {
+        let unknown = m["files"].as_array().into_iter().flatten().filter_map(|f| f["role"].as_str()).find(|r| !known.contains(r));
+        if let Some(r) = unknown {
+            return detail(422, json!([{"loc": ["files", "role"], "msg": format!("Input should be one of {known:?}, not '{r}'")}]));
+        }
     }
     if m["project_ref"]["erp_project_id"] != pid {
         return reject(422, "manifest is for another project");

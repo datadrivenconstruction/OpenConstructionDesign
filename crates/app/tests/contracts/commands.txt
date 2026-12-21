@@ -423,6 +423,7 @@ str.rebar_delete | P R | - | ? | ? | todo |
 str.rebar_toggle | P R | - | ? | ? | todo |
 str.rebar_host | P | - | 0 | once | run |
 str.analytical_export | P R | - | ? | ? | todo |
+str.modal_run | P | - | 0 | once | run |
 view.range | P R | - | ? | ? | todo |
 view.sheet_set | P R D | - | ? | ? | todo |
 view.sheets_for_levels | P R D | - | ? | ? | todo |
@@ -472,6 +473,8 @@ data.export_ifc2x3 | P C | - | ? | ? | skip | opens a dialog needing input
 data.export_step | P R | - | ? | ? | skip | opens a dialog needing input
 data.export_3mf | P R | - | ? | ? | skip | opens a dialog needing input
 data.export_dwg | P | - | ? | ? | skip | opens a dialog needing input
+data.export_gbxml | P | - | ? | ? | skip | opens a dialog needing input
+data.export_idf | P | - | ? | ? | skip | opens a dialog needing input
 data.export_documents | P | - | ? | ? | skip | opens a dialog needing input
 props.verify_ai | P | - | ? | ? | todo |
 wall_types.library | P | - | ? | ? | todo |
@@ -530,6 +533,7 @@ view.sheet_duplicate | P R D | - | ? | ? | todo |
 view.sheet_duplicate_title | P R D | - | ? | ? | todo |
 view.drawing_set | P R D | - | ? | ? | todo |
 view.plan_sheets | P D | - | ? | once | run | plan sheets per level, or says no level has elements
+view.assembly_sheet | P R | - | 0 | once | run | makes one sheet of what is selected (plan, two elevations, section, 3D view, parts list) and opens it, one undo step; nothing selected: warns, changes nothing
 ctx.floor.clean_outline | P R | floor | ? | ? | todo |
 ctx.ceiling.clean_outline | P R | ceiling | ? | ? | todo |
 ctx.shaft.clean_outline | P R | shaft | ? | ? | todo |

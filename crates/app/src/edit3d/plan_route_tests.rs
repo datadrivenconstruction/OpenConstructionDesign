@@ -15,6 +15,7 @@ struct Rig {
     view: Viewport,
     scene: Scene,
     ed: Editor,
+    shapes: Vec<egui::epaint::ClippedShape>,
 }
 
 impl Rig {
@@ -32,6 +33,7 @@ impl Rig {
             view,
             scene: Scene::default(),
             ed,
+            shapes: vec![],
         }
     }
 
@@ -45,9 +47,26 @@ impl Rig {
             ..Default::default()
         };
         let (view, scene, ed) = (&mut self.view, &self.scene, &mut self.ed);
-        let _ = self.ctx.run(input, |c| {
+        self.shapes = self.ctx.run(input, |c| {
             egui::CentralPanel::default().show(c, |ui| show(ui, view, scene, ed));
-        });
+        }).shapes;
+    }
+
+    /// The texts of the last frame.
+    fn texts(&self) -> String {
+        fn walk(s: &egui::Shape, out: &mut String) {
+            match s {
+                egui::Shape::Text(t) => {
+                    out.push_str(t.galley.text());
+                    out.push('\n');
+                }
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                _ => {}
+            }
+        }
+        let mut out = String::new();
+        self.shapes.iter().for_each(|c| walk(&c.shape, &mut out));
+        out
     }
 
     /// Screen position of a model point through the 3D view of the last frame.
@@ -325,4 +344,17 @@ fn rotate_in_3d_turns_about_the_center_seen_on_the_element() {
         assert!((turned.a.0 - 3.0).abs() < 0.35 && (turned.a.1 + 3.0).abs() < 0.35, "space {space}: {:?}", turned.a);
         assert!((turned.a.2 - 4.8).abs() < 1e-6, "height kept: {:?}", turned.a);
     }
+}
+
+/// Map data shown in 3D names its sources in the 3D view; a model without it shows no credit.
+#[test]
+fn the_3d_view_credits_the_map_data() {
+    crate::editor::ops_run::set_thread_exec(Some(std::sync::Arc::new(crate::ops_exec::ModelExec)));
+    let mut r = Rig::new();
+    r.frame(vec![]);
+    assert!(!r.texts().contains("OpenStreetMap"));
+    crate::site_map::demo_load(&mut r.ed).unwrap();
+    r.frame(vec![]);
+    let t = r.texts();
+    assert!(t.contains("OpenStreetMap contributors") && t.contains("Kartverket"), "{t}");
 }

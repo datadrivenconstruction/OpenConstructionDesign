@@ -32,5 +32,6 @@
  "erp_status.under_construction": "시공 중",
  "erp_status.future": "아직 시작 전",
  "erp.err.queued": "ERP에 연결되지 않았습니다. 리비전은 보관되며 다음 전송 때 가장 먼저 전송됩니다.",
- "erp.err.queue_conflict": "대기 중이던 리비전이 이전 ERP 리비전을 기반으로 작성되어 전송되지 않았습니다. 대기열 폴더에 남아 있으니 현재 모델에서 다시 전송하세요."
+ "erp.err.queue_conflict": "대기 중이던 리비전이 이전 ERP 리비전을 기반으로 작성되어 전송되지 않았습니다. 대기열 폴더에 남아 있으니 현재 모델에서 다시 전송하세요.",
+ "erp.no_qto": "수량은 전송되지 않았습니다: 이 ERP는 아직 수량을 받지 않습니다"
 }

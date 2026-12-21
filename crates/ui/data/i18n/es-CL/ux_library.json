@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "Abrir un archivo de familia (.fam, .ddcf), comprobarlo y añadirlo a Mi biblioteca",
  "ux_library.from_file_off": "Aquí no hay carpeta de biblioteca: los archivos de familia se cargan en la aplicación de escritorio",
  "ux_library.file_filter": "Archivos de familia",
+ "ux_library.part_filter": "Piezas 3D (STEP, glTF, OBJ)",
  "ux_library.file_title": "Cargar un archivo de familia",
  "ux_library.preview": "Vista previa de {file} · familias: {n}",
  "ux_library.add": "Añadir a Mi biblioteca",

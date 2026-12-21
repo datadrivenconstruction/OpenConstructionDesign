@@ -32,5 +32,6 @@
  "erp_status.under_construction": "En construction",
  "erp_status.future": "Pas encore commencé",
  "erp.err.queued": "Aucune connexion à l'ERP. La révision est conservée et partira en premier au prochain envoi.",
- "erp.err.queue_conflict": "Une révision en attente a été créée à partir d'une ancienne révision de l'ERP et n'a pas été envoyée. Elle reste dans le dossier de la file ; renvoyez à partir du modèle actuel."
+ "erp.err.queue_conflict": "Une révision en attente a été créée à partir d'une ancienne révision de l'ERP et n'a pas été envoyée. Elle reste dans le dossier de la file ; renvoyez à partir du modèle actuel.",
+ "erp.no_qto": "Les quantités n’ont pas été envoyées : cet ERP ne les accepte pas encore"
 }

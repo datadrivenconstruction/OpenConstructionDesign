@@ -1,0 +1,4 @@
+size 1366x900
+library-demo part-running
+frames 8
+shot part_running.png

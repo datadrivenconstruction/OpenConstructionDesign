@@ -49,7 +49,7 @@ on:
         type: boolean
         default: false
       bless:
-        description: "re-pin the generator golden projects and bench baseline (DDC_GOLDEN_UPDATE, DDC_BENCH_UPDATE); artifact `bless` holds both files"
+        description: "re-pin the generator golden projects, bench baseline and the AI command schema snapshot (DDC_GOLDEN_UPDATE, DDC_BENCH_UPDATE, DDC_BLESS_SCHEMA); artifact `bless` holds the files"
         type: boolean
         default: false
 permissions:
@@ -244,10 +244,12 @@ jobs:
           DDC_DWG_SAMPLES: ${{ runner.temp }}/dwg
           # the ddc-io document tests leave their .odt files here for the ODF validator below
           DDC_ODT_OUT: ${{ runner.temp }}/odt
+          # the family and model glb tests leave their files here for the Khronos validator below
+          DDC_GLB_OUT: ${{ runner.temp }}/glb
         run: |
           app_built=
           # set only when asked: the tests re-pin when the variable exists, whatever its value
-          if [ "${{ inputs.bless }}" = true ] && [ "$SIDE" = with ]; then export DDC_GOLDEN_UPDATE=1 DDC_BENCH_UPDATE=1; fi
+          if [ "${{ inputs.bless }}" = true ] && [ "$SIDE" = with ]; then export DDC_GOLDEN_UPDATE=1 DDC_BENCH_UPDATE=1 DDC_BLESS_SCHEMA=1; fi
           for p in $pkgs; do
             case $p in
               ddc-app|ddc-cli|ddc-web-editor) [ -n "${{ inputs.crates }}" ] || continue ;;
@@ -330,6 +332,44 @@ jobs:
           tail -n 60 dwg_check.log
           cat dwg_check.log >> check.log; echo "[independent dwg reader] exit $rc" >> check.log
           [ "$rc" = 0 ] || echo "independent DWG reader: exit $rc, see check.log" >> build_errors.txt
+      # the energy exports of the sample projects: gbXML against the GreenBuildingXML 7.03 schema
+      # (pinned commit) with xmllint, the IDF read by EnergyPlus 24.2 (release asset, test tool only)
+      - name: independent energy validators
+        if: matrix.side == 'with' && runner.os == 'Linux' && (contains(format(' {0} ', matrix.pkgs), ' ddc-io ') || contains(format(' {0} ', matrix.pkgs), ' ddc-cli '))
+        shell: bash
+        env:
+          GBXML_XSD_COMMIT: 4541f229c2278a83094cafec9c619fddb430a641
+          ENERGYPLUS_TAR: EnergyPlus-24.2.0-e7ecb2d53b-Linux-Ubuntu22.04-x86_64.tar.gz
+          DDC_ENERGY_OUT: ${{ runner.temp }}/energy_out
+        run: |
+          rc=0
+          # a subshell: the exit inside the loops ends the group, not the step
+          (
+            echo "== independent energy validators"
+            sudo apt-get install -y -q libxml2-utils &&
+            curl -fsSL -o "$RUNNER_TEMP/gbxml.xsd" "https://raw.githubusercontent.com/GreenBuildingXML/gbXML_Schemas/${GBXML_XSD_COMMIT}/GreenBuildingXML_Ver7.03.xsd" &&
+            test "$(wc -c < "$RUNNER_TEMP/gbxml.xsd")" -gt 100000 &&
+            cargo test -p ddc-cli --features link --test energy -- --nocapture &&
+            rm -f "$RUNNER_TEMP/energy_bad" &&
+            test "$(ls "$DDC_ENERGY_OUT"/*.gbxml | wc -l)" -ge 2 &&
+            for f in "$DDC_ENERGY_OUT"/*.gbxml; do xmllint --noout --schema "$RUNNER_TEMP/gbxml.xsd" "$f" || touch "$RUNNER_TEMP/energy_bad"; done;
+            curl -fsSL -o "$RUNNER_TEMP/ep.tar.gz" "https://github.com/NREL/EnergyPlus/releases/download/v24.2.0/${ENERGYPLUS_TAR}" &&
+            mkdir -p "$RUNNER_TEMP/ep" && tar -xzf "$RUNNER_TEMP/ep.tar.gz" -C "$RUNNER_TEMP/ep" --strip-components=1 &&
+            test "$(ls "$DDC_ENERGY_OUT"/*.idf | wc -l)" -ge 2 &&
+            for f in "$DDC_ENERGY_OUT"/*.idf; do
+              d="$RUNNER_TEMP/ep_$(basename "$f" .idf)"; mkdir -p "$d"
+              "$RUNNER_TEMP/ep/energyplus" -d "$d" -i "$RUNNER_TEMP/ep/Energy+.idd" "$f" > "$d/stdout.txt" 2>&1
+              # the file asks for no simulation, so EnergyPlus ends after reading it with exactly this
+              # Severe and the Fatal that follows; any other Severe or Fatal is an input error
+              if grep -E "^ *\*\* +(Severe|Fatal)" "$d/eplusout.err" | grep -vE "All elements of SimulationControl|Program terminates due to preceding" | grep -q . || ! grep -q "All elements of SimulationControl" "$d/eplusout.err"; then
+                echo "EnergyPlus rejected $f"; grep -E "\*\*" "$d/eplusout.err" | head -30; touch "$RUNNER_TEMP/energy_bad"
+              fi
+            done
+            test ! -e "$RUNNER_TEMP/energy_bad"
+          ) > energy_check.log 2>&1 || rc=$?
+          tail -n 60 energy_check.log
+          cat energy_check.log >> check.log; echo "[independent energy validators] exit $rc" >> check.log
+          [ "$rc" = 0 ] || echo "independent energy validators: exit $rc, see check.log" >> build_errors.txt
       # the .odt documents of our writer checked by the OpenDocument schema validator (a pinned
       # release, run here only as a test tool; nothing of it is linked or shipped)
       - name: independent ODF validator
@@ -353,6 +393,33 @@ jobs:
           tail -n 40 odf_check.log
           cat odf_check.log >> check.log; echo "[independent odf validator] exit $rc" >> check.log
           [ "$rc" = 0 ] || echo "independent ODF validator: exit $rc, see check.log" >> build_errors.txt
+      # the .glb files of our exporter checked by the Khronos glTF-Validator (Apache-2.0, npm), a test tool only
+      - name: glTF validator
+        if: matrix.side == 'with' && runner.os == 'Linux' && contains(format(' {0} ', matrix.pkgs), ' ddc-io ')
+        shell: bash
+        run: |
+          rc=0
+          {
+            echo "== glTF-Validator"
+            d="$RUNNER_TEMP/glb"; n=$(ls "$d"/*.glb 2>/dev/null | wc -l); echo "files: $n"; [ "$n" -gt 0 ] &&
+            (cd "$RUNNER_TEMP" && npm install --no-save --silent gltf-validator@2.0.0-dev.3.10) &&
+            DIR="$d" NODE_PATH="$RUNNER_TEMP/node_modules" node -e '
+              const v=require("gltf-validator"),fs=require("fs"),d=process.env.DIR;
+              (async()=>{let bad=0;
+              for(const f of fs.readdirSync(d).filter(f=>f.endsWith(".glb"))){
+                const r=await v.validateBytes(new Uint8Array(fs.readFileSync(d+"/"+f)));const i=r.issues;
+                console.log(f,"errors",i.numErrors,"warnings",i.numWarnings);
+                for(const m of i.messages)if(m.severity<2)console.log(" ",m.severity,m.code,m.pointer,m.message);
+                if(i.numErrors||i.numWarnings)bad=1}
+              process.exit(bad)})()'
+          } > gltf_check.log 2>&1 || rc=$?
+          tail -n 40 gltf_check.log
+          cat gltf_check.log >> check.log; echo "[gltf validator] exit $rc" >> check.log
+          [ "$rc" = 0 ] || echo "glTF validator: exit $rc, see check.log" >> build_errors.txt
+      - name: commands that hung
+        if: always()
+        shell: bash
+        run: cat "$RUNNER_TEMP/hung_commands.txt" 2>/dev/null || echo none
       - name: failures
         if: always()
         shell: bash
@@ -377,6 +444,7 @@ jobs:
           path: |
             crates/gen/tests/golden_projects.json
             crates/gen/bench/baseline.json
+            crates/ai/tests/data/commands.v1.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

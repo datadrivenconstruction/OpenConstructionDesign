@@ -237,6 +237,14 @@ pub enum Entry {
     },
     /// Text documents offered as one file; the card saves as `data.export_documents` does.
     DocsExport(crate::doc_export::Card),
+    /// A family offered as a 3D file; the card saves it as glb or STEP.
+    FamilyExport {
+        name: String,
+        ty: Option<String>,
+        ext: String,
+        path: Option<String>,
+        saved: bool,
+    },
     /// Sheets offered for one DWG file; the card runs `data.export_dwg`.
     DwgExport {
         numbers: Vec<String>,
@@ -393,6 +401,8 @@ pub enum Action {
     Export(usize),
     /// The card of a DWG offer: run `data.export_dwg` for its sheets.
     ExportDwg(usize),
+    /// The card of a family offer: save it as glb or STEP.
+    ExportFamily(usize),
     /// The card of the text documents: save them and say how it ended.
     ExportDocs(usize),
     OpenSchedule(usize),
@@ -1170,6 +1180,9 @@ impl PanelUi {
                     opts,
                     saved: false,
                 }),
+                UiEvent::FamilyExportOffer { name, ty, ext, path } => {
+                    self.log.push(Entry::FamilyExport { name, ty, ext, path, saved: false })
+                }
                 UiEvent::DwgOffer { numbers, n, path } => {
                     self.log.push(Entry::DwgExport { numbers, n, path, saved: false })
                 }
@@ -2220,6 +2233,15 @@ impl PanelUi {
                         group.as_deref(),
                         opts,
                     ) {
+                        Ok(true) => *saved = true,
+                        Ok(false) => {}
+                        Err(e) => self.error = Some(AiError::Internal(e)),
+                    }
+                }
+            }
+            Action::ExportFamily(i) => {
+                if let Some(Entry::FamilyExport { name, ty, ext, path, saved }) = self.log.get_mut(i) {
+                    match consent::family_export(app, name, ty.as_deref(), ext, path.as_deref()) {
                         Ok(true) => *saved = true,
                         Ok(false) => {}
                         Err(e) => self.error = Some(AiError::Internal(e)),

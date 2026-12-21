@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+
+use super::*;
+use ddc_model::{FootingSpec, FootingStep, Model};
+
+fn case(name: &str, category: &str, self_weight: bool) -> LoadCase {
+    LoadCase {
+        id: 0,
+        name: name.into(),
+        category: category.into(),
+        self_weight,
+        note: String::new(),
+        locked: false,
+        src: String::new(),
+    }
+}
+
+#[test]
+fn modal_mass_takes_permanent_cases_without_the_self_weight_twice() {
+    let cs = [case("G", "permanent", true), case("G2", "permanent", false), case("Q", "imposed_office", false)];
+    assert_eq!(mass_cases(&cs), vec![("G2".to_string(), 1.0)]);
+    assert!(mass_cases(&[]).is_empty());
+}
+
+#[test]
+fn modal_refusal_names_the_cause_a_person_fixes_first() {
+    assert_eq!(refusal(&["unstable", "no_members"]), "modal.err.no_members");
+    assert_eq!(refusal(&["unstable", "no_material"]), "modal.err.no_section");
+    assert_eq!(refusal(&["unstable"]), "modal.err.unstable");
+    assert_eq!(refusal(&["solver_input"]), "modal.err.other");
+    assert_eq!(failure("the model has no mass on free DOFs: give a density"), "modal.err.no_mass");
+    assert_eq!(failure("Sturm check: K - shift M stays singular"), "modal.err.unstable");
+}
+
+/// The sample house: terrace columns and beams on no footing, the frame floats.
+fn sample() -> Model {
+    crate::help::sample::build_in(ddc_ui::i18n::Lang::En).expect("sample")
+}
+
+fn columns(m: &Model) -> Vec<i64> {
+    let a = m.analytical().expect("analytical");
+    a.members.iter().filter(|x| x.kind == "column").map(|x| x.id).collect()
+}
+
+fn footings(m: &mut Model) {
+    let cols = columns(m);
+    assert!(!cols.is_empty(), "the sample has load-bearing columns");
+    let lvl = m.level_list().expect("levels")[0].0;
+    let s = FootingSpec {
+        level: lvl,
+        column: None,
+        at: (0.0, 0.0),
+        rotation: 0.0,
+        round: false,
+        steps: vec![FootingStep { w: 1.2, l: 1.2, h: 0.5 }],
+        top_offset: 0.0,
+        material: "concrete".into(),
+    };
+    m.footings_under_columns(&cols, &s).expect("footings");
+}
+
+fn opts(m: &Model) -> RunOptions<'static> {
+    RunOptions { modal: Some(spec(m)), ..RunOptions::default() }
+}
+
+#[test]
+fn modal_run_of_a_frame_without_supports_is_refused_in_plain_words() {
+    let m = sample();
+    match ddc_calc::run(&m, &opts(&m)) {
+        Err(CalcError::Blocked(v)) => {
+            let codes: Vec<&str> = v.iter().filter(|i| i.blocking).map(|i| i.code).collect();
+            assert_eq!(refusal(&codes), "modal.err.unstable", "{codes:?}");
+        }
+        Err(e) => panic!("unexpected error {e}"),
+        Ok(o) => panic!("a floating frame was solved: modal {:?}", o.modal.is_some()),
+    }
+    assert!(m.calc_runs().expect("runs").is_empty(), "a refused run stores nothing");
+}
+
+#[test]
+fn modal_run_of_the_sample_frame_on_footings_stores_real_mode_shapes() {
+    let mut m = sample();
+    footings(&mut m);
+    let out = ddc_calc::run(&m, &opts(&m)).unwrap_or_else(|e| panic!("run refused: {e}"));
+    let md = out.modal.as_ref().unwrap_or_else(|| panic!("modal failed: {:?}", out.issues.iter().map(|i| &i.note).collect::<Vec<_>>()));
+    assert_eq!(md.modal.modes.len(), MODES);
+    let t: Vec<f64> = md.modal.modes.iter().map(|x| x.period).collect();
+    assert!(t.iter().all(|p| p.is_finite() && *p > 0.0), "{t:?}");
+    assert!(t.windows(2).all(|w| w[0] >= w[1] - 1e-12), "periods fall: {t:?}");
+    // the run the window reads: newest, with a modes blob the overlay parses
+    let r = m.calc_runs().expect("runs").into_iter().next().expect("stored");
+    assert_eq!(Some(r.id), out.run_id);
+    let b = m.calc_blob(r.id, "modes").expect("blob").expect("modes blob");
+    let s = crate::mode_shapes::Shapes::parse(r.id, &b, &r.stats).expect("parsed");
+    assert_eq!(s.count(), MODES);
+    assert!(s.peak(0) > 0.0);
+    // the analytical nodes move: the shape drawn in 3D is not the rest shape
+    let a = m.analytical().expect("analytical");
+    let nodes: Vec<[f64; 3]> = a.nodes.iter().map(|p| [p.x, p.y, p.z]).collect();
+    let moved = crate::mode_shapes::displaced(&nodes, &a.node_keys, &s, 0, 1.0, 1.0);
+    let far = nodes.iter().zip(&moved).map(|(p, q)| (0..3).map(|k| (p[k] - q[k]).powi(2)).sum::<f64>().sqrt()).fold(0.0, f64::max);
+    assert!((far - 1.0).abs() < 1e-9, "largest drawn move is the amplitude: {far}");
+}
+
+#[test]
+fn modal_run_solve_and_its_answer_match_the_stored_run() {
+    let (key, _) = ensure(&sample()).err().expect("a floating frame is refused");
+    assert_eq!(key, "modal.err.unstable");
+    let mut m = sample();
+    footings(&mut m);
+    let out = ddc_calc::run(&m, &opts(&m)).unwrap_or_else(|e| panic!("refused: {e}"));
+    let md = out.modal.expect("modes");
+    let g = ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    assert_eq!(Some(g.id), out.run_id, "the stored run answers");
+    let j = result_json(&g.stats, 3);
+    let modes = j["modes"].as_array().expect("modes");
+    assert_eq!(modes.len(), MODES);
+    assert_eq!(j["shown_mode"], serde_json::json!(3));
+    assert_eq!(j["sturm_ok"], serde_json::json!(md.modal.sturm.ok));
+    assert_eq!(j["check"], serde_json::json!(md.modal.check));
+    for (i, x) in md.modal.modes.iter().enumerate() {
+        let near = |v: &serde_json::Value, w: f64| (v.as_f64().unwrap_or(f64::NAN) - w).abs() < 1e-4;
+        assert!(near(&modes[i]["period_s"], x.period) && near(&modes[i]["freq_hz"], x.freq), "{}", modes[i]);
+        assert!(near(&modes[i]["ratio"]["x"], x.ratio[0]) && near(&modes[i]["ratio"]["y"], x.ratio[1]), "{}", modes[i]);
+    }
+    assert!((j["cum_ratio"]["x"].as_f64().unwrap_or(-1.0) - md.modal.cum_ratio[0]).abs() < 1e-4);
+}
+
+#[test]
+fn modal_run_reuses_the_stored_run_of_an_unchanged_model_and_solves_a_changed_one() {
+    let mut m = sample();
+    footings(&mut m);
+    let a = ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    assert!(a.fresh, "the first run solves");
+    let b = ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    assert!(!b.fresh, "an unchanged model is not solved again");
+    assert_eq!((b.id, &b.hash), (a.id, &a.hash));
+    assert_eq!(m.calc_runs().expect("runs").len(), 1, "no new calc_run row");
+    assert_eq!(result_json(&b.stats, 1), result_json(&a.stats, 1));
+    // a heavier permanent case changes the mass: a new input, a new run
+    m.add_load_case(&LoadCase { src: "manual".into(), ..case("Finishes", "permanent", false) }).expect("case");
+    assert_ne!(input_hash(&m).as_deref(), Some(a.hash.as_str()), "the mass cases are in the input");
+    let c = ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    assert!(c.fresh && c.id != a.id, "a changed model is solved again");
+    assert_eq!(m.calc_runs().expect("runs").len(), 2);
+}
+
+#[test]
+fn modal_run_carried_to_another_copy_is_stored_once_and_reused_there() {
+    let mut m = sample();
+    footings(&mut m);
+    let g = ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    let c = carry(&m, g.id).expect("carry");
+    assert!(c.parts.iter().any(|(p, _)| p == "modes"), "the shapes travel");
+    // the same building built again: another file with the same solver input and no runs
+    let mut other = sample();
+    footings(&mut other);
+    assert!(other.calc_runs().expect("runs").is_empty());
+    let id = adopt(&other, &c).expect("adopt");
+    assert_eq!(adopt(&other, &c).expect("again"), id, "stored once");
+    assert_eq!(other.calc_runs().expect("runs").len(), 1);
+    let h = ensure(&other).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    assert!(!h.fresh && h.id == id, "the copy shows the carried run without solving");
+}

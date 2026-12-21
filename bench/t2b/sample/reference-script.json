@@ -1,0 +1,1058 @@
+{
+ "ddc": "ddc 2.0.8",
+ "kind": "authored",
+ "mode": "offline",
+ "model": "reference-script",
+ "note": "Hand-authored tool-call scripts that follow each prompt exactly. Not model output: the ceiling the scorer can award.",
+ "prompts": [
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B01",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.73,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B02",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.63,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B03",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.67,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B04",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.71,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B05",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.64,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B06",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.63,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B07",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.87,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B08",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.76,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B09",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.67,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B10",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.79,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B11",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.68,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B12",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.64,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B13",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.63,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B14",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.65,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B15",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.66,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B16",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.74,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B17",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 1.28,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B18",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.66,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B19",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.68,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": 1.0,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "building",
+   "id": "B20",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.63,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "structure",
+   "id": "S01",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.6,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "structure",
+   "id": "S02",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.67,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "structure",
+   "id": "S03",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.65,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "structure",
+   "id": "S04",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.65,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "structure",
+   "id": "S05",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.63,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "structure",
+   "id": "S06",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.62,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "structure",
+   "id": "S07",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.66,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 1.0,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "structure",
+   "id": "S08",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.66,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "family",
+   "id": "F01",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 1.85,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "family",
+   "id": "F02",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 1.83,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "family",
+   "id": "F03",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 1.89,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "family",
+   "id": "F04",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 2.3,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "family",
+   "id": "F05",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 1.9,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "family",
+   "id": "F06",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 1.85,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "family",
+   "id": "F07",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 2.36,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "family",
+   "id": "F08",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 1.92,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 1.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E01",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.66,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 1.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E02",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.69,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 1.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E03",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.98,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 1.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E04",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.69,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 1.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E05",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.66,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 1.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E06",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.73,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 1.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E07",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.67,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 1.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E08",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.72,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 1.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": 1.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E09",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.71,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 1.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E10",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.73,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 1.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E11",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.89,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 1.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E12",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.68,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 1.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E13",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.75,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 1.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [],
+   "group": "edit",
+   "id": "E14",
+   "ifc_validator": "ifcopenshell",
+   "passed": true,
+   "score": 1.0,
+   "time_s": 0.71,
+   "tokens_in": null,
+   "tokens_out": null
+  }
+ ],
+ "schema": "t2b-results/1",
+ "suite": 1,
+ "summary": {
+  "by_group": {
+   "building": {
+    "n": 20,
+    "pass_rate": 1.0,
+    "score_mean": 1.0
+   },
+   "edit": {
+    "n": 14,
+    "pass_rate": 1.0,
+    "score_mean": 1.0
+   },
+   "family": {
+    "n": 8,
+    "pass_rate": 1.0,
+    "score_mean": 1.0
+   },
+   "structure": {
+    "n": 8,
+    "pass_rate": 1.0,
+    "score_mean": 1.0
+   }
+  },
+  "ifc_validators": [
+   "ifcopenshell"
+  ],
+  "pass_rate": 1.0,
+  "prompts": 50,
+  "score_mean": 1.0,
+  "time_total_s": 45.66,
+  "tokens_in": null,
+  "tokens_out": null
+ }
+}

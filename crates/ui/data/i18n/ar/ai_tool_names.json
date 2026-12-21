@@ -9,6 +9,7 @@
  "ai.tool.compare_versions": "مقارنة الإصدارات",
  "ai.tool.restore_version": "تحضير استعادة إصدار",
  "ai.tool.save_version": "جارٍ حفظ نسخة مسماة",
+ "ai.tool.run_modal_analysis": "جارٍ تشغيل التحليل الشكلي",
  "ai.tool.query_relations": "قراءة العلاقات",
  "ai.tool.query_topology": "قراءة الطوبولوجيا",
  "ai.tool.script_recipes": "عرض وصفات البرامج النصية",

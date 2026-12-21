@@ -41,6 +41,7 @@ fn args(file: &Path, out: &Path) -> Args {
         revision_id: Some(REV.into()),
         created_at: Some(AT.into()),
         author: Some("Planer".into()),
+        qto: true,
         ..Default::default()
     }
 }

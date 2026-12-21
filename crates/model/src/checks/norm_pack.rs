@@ -430,6 +430,26 @@ impl NormPack {
         let mark = if d.verified { "" } else { ", unverified" };
         Some((d.value.clone(), format!("{} {}: {}, {}{mark}", d.pack, d.key, title, d.clause)))
     }
+    /// True when the value of `key` comes from a source that is public law (or an open
+    /// government licence) and names a document address; a number without such a source is
+    /// not offered as a ready value outside the pack's own checks.
+    pub fn has_public_source(&self, key: &str) -> bool {
+        let sid = if let Some(rest) = key.strip_prefix("assembly.") {
+            let Some((role, _)) = rest.rsplit_once('.') else { return false };
+            match self.assemblies.iter().find(|a| a["role"].as_str() == Some(role)) {
+                Some(a) => a["source"].as_str().unwrap_or("").to_string(),
+                None => return false,
+            }
+        } else {
+            match self.dim(key) {
+                Some(d) => d.source.clone(),
+                None => return false,
+            }
+        };
+        self.source(&sid).is_some_and(|s| {
+            matches!(s.licence.as_str(), "public-law" | "ogl") && s.url.as_deref().is_some_and(|u| !u.is_empty())
+        })
+    }
     /// `<role>.<field>` of the first assembly with that role (`exterior_wall.u_value`), cited
     /// like a dimension.
     fn assembly_cite(&self, key: &str) -> Option<(J, String)> {

@@ -116,6 +116,7 @@ const ACTIONS: &[&str] = &[
     "country",
     "country-values",
     "room-loads",
+    "modes-still",
     "drawing-set",
     "set-pdf",
     "sample-demo",
@@ -912,6 +913,15 @@ pub fn run(
                         v.amp = 1.0;
                     });
                 }
+            }
+            // the mode shape shown still at its extreme with amplitude A metres: `modes-still A`
+            "modes-still" => {
+                let amp: f64 = s.arg.trim().parse().map_err(|_| err("modes-still AMPLITUDE_M"))?;
+                crate::mode_shapes::with(|v| {
+                    v.on = true;
+                    v.playing = false;
+                    v.amp = amp;
+                });
             }
             "drawing-set" => {
                 crate::sheet_view::drawing_set_at(&mut app.ed, &s.arg, app.sh.cat.lang).map_err(|e| err(&e))?;

@@ -101,6 +101,13 @@ fn load(m: &Model) -> Result<Data, ddc_model::Error> {
     Ok(d)
 }
 
+impl HvacValues {
+    /// Reads the project again on the next frame: a run was stored outside an edit.
+    pub(crate) fn forget(&mut self) {
+        self.cache = None;
+    }
+}
+
 /// The project's own value of a field.
 fn own(f: &HvacField) -> Option<&HvacValue> {
     f.values.first().filter(|v| v.layer == Layer::Project)

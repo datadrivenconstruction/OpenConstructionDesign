@@ -1,0 +1,6 @@
+{
+ "api.cmd.family_export": "Ponudi obitelj za spremanje kao 3D datoteku (glTF ili STEP)",
+ "ai.tool.family_export": "Priprema 3D datoteke obitelji",
+ "ai.family_export.offer": "AI asistent predlaže izvoz obitelji {name} kao {ext}",
+ "ai.family_export.save": "Spremi kao 3D datoteku"
+}

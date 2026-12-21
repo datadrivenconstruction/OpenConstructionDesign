@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "تصدير gbXML…",
+ "cmd.data.export_gbxml.desc": "يحفظ نموذج التحليل الطاقي كملف gbXML 7.03: الفراغات من الغرف، والأسطح مع جيرانها، والنوافذ والأبواب، والتركيبات بطبقاتها وقيم U.",
+ "cmd.data.export_idf": "تصدير EnergyPlus IDF…",
+ "cmd.data.export_idf.desc": "يحفظ نموذج التحليل الطاقي كملف إدخال EnergyPlus 24.2 (IDF): المناطق من الغرف، والأسطح مع جيرانها، والنوافذ والأبواب، والتركيبات بطبقاتها.",
+ "fmenu.export.gbxml": "نموذج الطاقة gbXML (.gbxml)",
+ "fmenu.export.idf": "نموذج الطاقة EnergyPlus (.idf)",
+ "energy.stage.build": "إنشاء نموذج الطاقة",
+ "energy.saved": "تم حفظ نموذج الطاقة: {path} ({what})",
+ "energy.saved_notes": "تم حفظ نموذج الطاقة: {path} ({what}); {n} ملاحظات، أولها: {first}",
+ "energy.failed": "فشل تصدير نموذج الطاقة: {error}",
+ "energy.cancelled": "أُلغي تصدير نموذج الطاقة ولم يُكتب أي ملف",
+ "api.cmd.export_energy": "تصدير نموذج الطاقة إلى gbXML أو EnergyPlus"
+}

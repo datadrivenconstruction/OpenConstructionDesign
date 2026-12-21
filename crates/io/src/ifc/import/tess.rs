@@ -4,6 +4,7 @@
 //! profile, revolutions, sweeps, faceted/advanced breps, face sets, surface models, mapped items,
 //! CSG primitives, half-space clipping. Curves keep arcs exact until sampled (7.5° steps).
 
+use std::collections::{HashMap, HashSet};
 use std::f64::consts::{PI, TAU};
 
 use super::{add, cross, dot, mul, norm, Frame, Rd, Why, V3};
@@ -28,6 +29,17 @@ pub(super) fn arc_steps(sweep: f64) -> usize {
     let n = (sweep.abs() / (PI / 24.0)).ceil();
     if n.is_finite() {
         (n as usize).clamp(1, 96)
+    } else {
+        1
+    }
+}
+
+/// Steps of an arc on the edge of a doubly curved face: the centre of a cell deviates by about
+/// (h_u^2 k_u + h_v^2 k_v) / 8, so equal steps in both directions are 1/sqrt(2) of a single one.
+fn arc_steps_fine(sweep: f64) -> usize {
+    let n = (sweep.abs() * 2f64.sqrt() / (PI / 24.0)).ceil();
+    if n.is_finite() {
+        (n as usize).clamp(1, 136)
     } else {
         1
     }
@@ -537,7 +549,120 @@ pub(super) fn tri_poly(rings: &[Vec<V3>]) -> Vec<[usize; 3]> {
         ins.push(poly[pi]);
         poly.splice(pi + 1..pi + 1, ins);
     }
-    ear_clip(&pts, poly)
+    let constrained: HashSet<(usize, usize)> = (0..poly.len())
+        .map(|i| {
+            let (a, b) = (poly[i], poly[(i + 1) % poly.len()]);
+            (a.min(b), a.max(b))
+        })
+        .collect();
+    let mut tris = ear_clip(&pts, poly);
+    delaunay_flips(&pts, &mut tris, &constrained);
+    #[cfg(debug_assertions)]
+    if let Some(why) = overlap_defect(rings, &pts, &tris) {
+        eprintln!("tri_poly: {why}");
+    }
+    tris
+}
+
+/// Lawson flips turn a triangulation of a polygon into its constrained Delaunay triangulation:
+/// boundary and bridge edges stay, every other edge satisfies the empty-circle rule, which
+/// avoids the sliver fans of ear clipping. Triangles are counter-clockwise on entry and exit.
+fn delaunay_flips(pts: &[(f64, f64)], tris: &mut [[usize; 3]], fixed: &HashSet<(usize, usize)>) {
+    let cr = |a: (f64, f64), b: (f64, f64), c: (f64, f64)| {
+        (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)
+    };
+    // > 0 when d lies inside the circle through the counter-clockwise a, b, c
+    let incircle = |a: (f64, f64), b: (f64, f64), c: (f64, f64), d: (f64, f64)| {
+        let m = |p: (f64, f64)| (p.0 - d.0, p.1 - d.1, (p.0 - d.0).powi(2) + (p.1 - d.1).powi(2));
+        let (x, y, z) = (m(a), m(b), m(c));
+        x.0 * (y.1 * z.2 - y.2 * z.1) - x.1 * (y.0 * z.2 - y.2 * z.0) + x.2 * (y.0 * z.1 - y.1 * z.0)
+    };
+    let scale = pts
+        .iter()
+        .fold(0.0f64, |m, p| m.max(p.0.abs()).max(p.1.abs()))
+        .max(1e-9);
+    let eps = 1e-12 * scale * scale;
+    for _ in 0..64 {
+        let mut owner: HashMap<(usize, usize), Vec<(usize, usize)>> = HashMap::new();
+        for (ti, t) in tris.iter().enumerate() {
+            for k in 0..3 {
+                let (a, b) = (t[k], t[(k + 1) % 3]);
+                owner.entry((a.min(b), a.max(b))).or_default().push((ti, (k + 2) % 3));
+            }
+        }
+        let mut dirty = vec![false; tris.len()];
+        let mut flipped = false;
+        let mut edges: Vec<_> = owner.into_iter().collect();
+        edges.sort_by_key(|e| e.0);
+        for ((a, b), o) in edges {
+            if o.len() != 2 || fixed.contains(&(a, b)) {
+                continue;
+            }
+            let ((t1, k1), (t2, k2)) = (o[0], o[1]);
+            if dirty[t1] || dirty[t2] {
+                continue;
+            }
+            let (c, d) = (tris[t1][k1], tris[t2][k2]);
+            let (pa, pb, pc, pd) = (pts[a], pts[b], pts[c], pts[d]);
+            let (x, y) = if cr(pa, pb, pc) > 0.0 { (pa, pb) } else { (pb, pa) };
+            if incircle(x, y, pc, pd) <= eps {
+                continue;
+            }
+            // the new diagonal c-d must separate a from b, else the quad is not convex
+            let (n1, n2) = (cr(pc, pd, pa), cr(pc, pd, pb));
+            if !(n1 > eps && n2 < -eps || n1 < -eps && n2 > eps) {
+                continue;
+            }
+            let ccw = |t: [usize; 3]| {
+                if cr(pts[t[0]], pts[t[1]], pts[t[2]]) >= 0.0 {
+                    t
+                } else {
+                    [t[0], t[2], t[1]]
+                }
+            };
+            tris[t1] = ccw([c, a, d]);
+            tris[t2] = ccw([c, d, b]);
+            dirty[t1] = true;
+            dirty[t2] = true;
+            flipped = true;
+        }
+        if !flipped {
+            break;
+        }
+    }
+}
+
+/// None when the triangles tile the polygon (outer ring minus holes) without overlap or
+/// inverted triangles; otherwise what is wrong.
+pub(super) fn overlap_defect(
+    rings: &[Vec<V3>],
+    pts: &[(f64, f64)],
+    tris: &[[usize; 3]],
+) -> Option<String> {
+    let mut start = 0;
+    let mut want = 0.0;
+    for (k, r) in rings.iter().enumerate() {
+        let a = area2(&pts[start..start + r.len()]).abs();
+        want += if k == 0 { a } else { -a };
+        start += r.len();
+    }
+    let mut sum = 0.0;
+    let mut neg = 0usize;
+    for t in tris {
+        let (a, b, c) = (pts[t[0]], pts[t[1]], pts[t[2]]);
+        let ar = ((b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)) / 2.0;
+        if ar < 0.0 {
+            neg += 1;
+        }
+        sum += ar.abs();
+    }
+    if neg > 0 {
+        return Some(format!("{neg} inverted triangles"));
+    }
+    if (sum - want).abs() > 1e-6 * want.abs().max(1e-12) {
+        return Some(format!("triangle area {sum} differs from face area {want}"));
+    }
+    None
 }
 
 fn seg_cross(p: (f64, f64), q: (f64, f64), a: (f64, f64), b: (f64, f64)) -> bool {
@@ -2713,10 +2838,13 @@ impl Rd<'_> {
             }
             Some(_) => {
                 let sense = Self::at(&fe, 2).as_enum() != Some("F");
-                match self
-                    .surface(surf.unwrap_or(0))
-                    .and_then(|s| super::surf::surface_face(&s, &rs, sense))
-                {
+                match self.surface(surf.unwrap_or(0)).and_then(|s| {
+                    let s = s.fit(&rs);
+                    match super::surf::cone_fan(&s, &rs, sense) {
+                        Some(m) => Ok(m),
+                        None => super::surf::surface_face(&s, &rs, sense),
+                    }
+                }) {
                     Ok(m) => out.append(&m),
                     Err(why) => {
                         approx.push("curved face flattened");
@@ -2768,6 +2896,47 @@ impl Rd<'_> {
         }
     }
 
+    /// Edge curves of faces on surfaces curved in both directions (found once per file).
+    fn fine_edges(&self) -> &HashSet<u32> {
+        self.fine.get_or_init(|| {
+            let mut out = HashSet::new();
+            for (id, ty) in self.f.iter() {
+                if ty != "IFCADVANCEDFACE" {
+                    continue;
+                }
+                let Some(fe) = self.f.leaf(id) else { continue };
+                let doubly = Self::at(&fe, 1).as_ref().is_some_and(|s| {
+                    matches!(
+                        self.f.type_of(s),
+                        Some(
+                            "IFCSPHERICALSURFACE"
+                                | "IFCTOROIDALSURFACE"
+                                | "IFCBSPLINESURFACEWITHKNOTS"
+                                | "IFCRATIONALBSPLINESURFACEWITHKNOTS"
+                                | "IFCSURFACEOFREVOLUTION"
+                        )
+                    )
+                });
+                if !doubly {
+                    continue;
+                }
+                for b in Self::refs_at(&fe, 0) {
+                    let Some(be) = self.f.leaf(b) else { continue };
+                    let Some(l) = Self::at(&be, 0).as_ref() else { continue };
+                    let Ok(le) = self.ent(l, &[]) else { continue };
+                    for oe in Self::refs(le, 0) {
+                        if let Ok(oee) = self.ent(oe, &["IFCORIENTEDEDGE"]) {
+                            if let Ok(ec) = Self::reference(oee, 2) {
+                                out.insert(ec);
+                            }
+                        }
+                    }
+                }
+            }
+            out
+        })
+    }
+
     /// Points of an edge from its start vertex to its end vertex.
     fn edge_points(&self, ec: u32) -> Result<Vec<V3>, Why> {
         let e = self.ent(ec, &[])?;
@@ -2802,7 +2971,7 @@ impl Rd<'_> {
                 if sw < 1e-9 {
                     sw = TAU;
                 }
-                let k = arc_steps(sw);
+                let k = if self.fine_edges().contains(&ec) { arc_steps_fine(sw) } else { arc_steps(sw) };
                 let mut v = vec![s];
                 for i in 1..k {
                     let u = a0 + sw * i as f64 / k as f64;
@@ -2873,32 +3042,61 @@ fn cylinder_face(fr: &Frame, r: f64, rings: &[Vec<V3>], out: &mut Tri) {
     flat.poly(&uv);
     // `poly` winds like the uv boundary and the uv→surface map keeps orientation, so the 3D
     // boundary winding survives as is
+    // an edge longer than `lim` (arc length) is halved in every triangle that has it, so the
+    // neighbours agree on the new vertex and the mesh stays closed
     let lim = r * PI / 12.0;
-    let mut stack: Vec<([V3; 3], usize)> = flat
+    let mut tris: Vec<[V3; 3]> = flat
         .t
         .iter()
-        .map(|t| {
-            (
-                [
-                    flat.p[t[0] as usize],
-                    flat.p[t[1] as usize],
-                    flat.p[t[2] as usize],
-                ],
-                0,
-            )
-        })
+        .map(|t| [flat.p[t[0] as usize], flat.p[t[1] as usize], flat.p[t[2] as usize]])
         .collect();
-    while let Some((t, d)) = stack.pop() {
-        let span = t.iter().map(|p| p[0]).fold(f64::MIN, f64::max)
-            - t.iter().map(|p| p[0]).fold(f64::MAX, f64::min);
-        if span > lim && d < 5 && out.t.len() < MAX_TRIS {
-            let m = |a: V3, b: V3| mul(add(a, b), 0.5);
-            let (ab, bc, ca) = (m(t[0], t[1]), m(t[1], t[2]), m(t[2], t[0]));
-            for s in [[t[0], ab, ca], [ab, t[1], bc], [ca, bc, t[2]], [ab, bc, ca]] {
-                stack.push((s, d + 1));
-            }
-            continue;
+    let long = |a: V3, b: V3| (a[0] - b[0]).abs() > lim;
+    let mid = |a: V3, b: V3| mul(add(a, b), 0.5);
+    for _ in 0..5 {
+        if out.t.len() + tris.len() >= MAX_TRIS {
+            break;
         }
+        let mut next = Vec::with_capacity(tris.len());
+        let mut split = false;
+        for t in tris {
+            let m = [long(t[0], t[1]), long(t[1], t[2]), long(t[2], t[0])];
+            // rotate so that the unmarked edge, if any, is the last one
+            let k = match m {
+                [false, false, false] => {
+                    next.push(t);
+                    continue;
+                }
+                [true, true, true] => 3,
+                [true, true, false] | [true, false, false] => 0,
+                [false, true, true] | [false, true, false] => 1,
+                [true, false, true] | [false, false, true] => 2,
+            };
+            split = true;
+            let n = m.iter().filter(|x| **x).count();
+            let [a, b, c] = if k == 3 { t } else { [t[k], t[(k + 1) % 3], t[(k + 2) % 3]] };
+            match n {
+                3 => {
+                    let (ab, bc, ca) = (mid(a, b), mid(b, c), mid(c, a));
+                    next.extend([[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]]);
+                }
+                // edges a-b and b-c marked, c-a not
+                2 => {
+                    let (ab, bc) = (mid(a, b), mid(b, c));
+                    next.extend([[ab, b, bc], [a, ab, bc], [a, bc, c]]);
+                }
+                // only a-b marked
+                _ => {
+                    let ab = mid(a, b);
+                    next.extend([[a, ab, c], [ab, b, c]]);
+                }
+            }
+        }
+        tris = next;
+        if !split {
+            break;
+        }
+    }
+    for t in tris {
         out.tri(map(t[0]), map(t[1]), map(t[2]));
     }
 }
@@ -2919,6 +3117,55 @@ pub(super) fn is_curve_only(w: Why) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn flat(pts: &[(f64, f64)]) -> Vec<V3> {
+        pts.iter().map(|p| [p.0, p.1, 0.0]).collect()
+    }
+
+    #[test]
+    fn trimmed_polygons_tile_without_overlap() {
+        let l = flat(&[(0., 0.), (4., 0.), (4., 1.), (1., 1.), (1., 4.), (0., 4.)]);
+        let comb = flat(&[
+            (0., 0.), (1., 0.), (2., 0.), (3., 0.), (3., 3.), (2.5, 3.), (2.5, 1.), (2., 1.),
+            (2., 3.), (1., 3.), (1., 1.), (0.5, 1.), (0.5, 3.), (0., 3.),
+        ]);
+        let outer = flat(&[(0., 0.), (6., 0.), (6., 6.), (0., 6.)]);
+        let hole = flat(&[(2., 2.), (2., 4.), (4., 4.), (4., 2.)]);
+        let hole2 = flat(&[(4.5, 0.5), (4.5, 1.5), (5.5, 1.5), (5.5, 0.5)]);
+        let thin = flat(&[(0., 0.), (100., 0.), (100., 0.01), (50., 0.02), (0., 0.01)]);
+        for (name, rings) in [
+            ("L", vec![l]),
+            ("comb", vec![comb]),
+            ("annulus", vec![outer.clone(), hole.clone()]),
+            ("two holes", vec![outer, hole, hole2]),
+            ("thin", vec![thin]),
+        ] {
+            let tris = tri_poly(&rings);
+            let pts: Vec<(f64, f64)> = rings.iter().flatten().map(|p| (p[0], p[1])).collect();
+            assert_eq!(overlap_defect(&rings, &pts, &tris), None, "{name}");
+        }
+    }
+
+    #[test]
+    fn delaunay_flips_leave_no_edge_that_breaks_the_empty_circle_rule() {
+        // a long thin strip: ear clipping fans from one end, flips must even it out
+        let strip = flat(&[(0., 0.), (1., 0.), (2., 0.), (3., 0.), (4., 0.), (4., 1.), (3., 1.), (2., 1.), (1., 1.), (0., 1.)]);
+        let tris = tri_poly(&[strip.clone()]);
+        let pts: Vec<(f64, f64)> = strip.iter().map(|p| (p[0], p[1])).collect();
+        assert_eq!(overlap_defect(&[strip], &pts, &tris), None);
+        let longest = tris
+            .iter()
+            .map(|t| {
+                (0..3)
+                    .map(|k| {
+                        let (a, b) = (pts[t[k]], pts[t[(k + 1) % 3]]);
+                        ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt()
+                    })
+                    .fold(0.0, f64::max)
+            })
+            .fold(0.0, f64::max);
+        assert!(longest < 2.0, "slivers remain: longest edge {longest}");
+    }
 
     #[test]
     fn polygon_with_hole_triangulates_to_its_area() {
@@ -2991,6 +3238,7 @@ mod tests {
             angle: 1.0,
             frames: std::collections::HashMap::new(),
             maps: std::collections::HashMap::new(),
+            fine: Default::default(),
         }
     }
 
