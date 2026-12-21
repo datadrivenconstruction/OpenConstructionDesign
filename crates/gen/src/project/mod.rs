@@ -535,7 +535,8 @@ impl Pin {
     }
 
     fn from_json(r: &serde_json::Value) -> Result<Pin, String> {
-        let kind = r["kind"].as_str().and_then(RoomKind::parse).ok_or("unknown kind")?;
+        // core kinds too: a pinned core keeps its stairs and lifts
+        let kind = r["kind"].as_str().and_then(RoomKind::from_key).ok_or("unknown kind")?;
         let storey = r["storey"].as_u64().ok_or("storey must be a whole number")? as usize;
         let owner = match r["apartment"].as_u64() {
             Some(n) => PRole::Apartment(u32::try_from(n).map_err(|_| "apartment out of range")?),

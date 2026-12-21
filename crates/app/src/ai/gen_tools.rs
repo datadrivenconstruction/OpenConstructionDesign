@@ -311,19 +311,17 @@ fn layouts(a: &J, cur: &Current) -> Result<lv::LayoutVariants, String> {
     lv::layout_variants(&cur.read, n, overlap, &[])
 }
 
-/// Storeys of variant `j` that can move into variant `i`: core, shafts and slab stack.
-pub fn swappable(v: &lv::LayoutVariants) -> Vec<J> {
+/// Storeys of variant `j` that can move into variant `i`: `j`'s strategy laid out round `i`'s
+/// core, the storey swapped, slab, core and shafts stacking and the gates passing.
+pub fn swappable(brief: &J, v: &lv::LayoutVariants) -> Vec<J> {
     let mut out = vec![];
     for (i, a) in v.chosen.iter().enumerate() {
         for (j, b) in v.chosen.iter().enumerate() {
             if i == j {
                 continue;
             }
-            for k in 0..a.project.storeys.len().min(b.project.storeys.len()) {
-                if a.project.storeys[k] == b.project.storeys[k] {
-                    continue;
-                }
-                if let Ok(m) = lv::mix(a, b, k) {
+            for k in 0..a.project.storeys.len() {
+                if let Ok((m, _)) = lv::mix_on_core(brief, a, b, k) {
                     out.push(json!({"into": i + 1, "from": j + 1, "storey": k, "metrics": m.metrics.to_json()}));
                 }
             }
@@ -336,7 +334,7 @@ fn generate_variants(c: &mut Core, a: &J, _: &CallCx<'_>) -> Result<Done, String
     let cur = of(c, a)?;
     let v = layouts(a, &cur)?;
     let mut cmp = lv::compare(&v);
-    cmp["swappable"] = J::Array(swappable(&v));
+    cmp["swappable"] = J::Array(swappable(&cur.read, &v));
     let why = "layouts by strategy, each passing the gates, no two plans overlapping past max_overlap; best \
                names the variant with the best value per metric; nothing changed: use_variant with the same \
                n and max_overlap drafts one";
@@ -354,10 +352,17 @@ fn use_variant(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         .chosen
         .get(k.saturating_sub(1))
         .ok_or(format!("variant {k} of {}: call generate_variants with the same n and max_overlap", v.chosen.len()))?;
-    let mut next = x.brief.clone();
-    keep_model_terrain(&cur.input, &mut next);
     let rules: serde_json::Map<String, J> = x.strategy.rules.iter().cloned().collect();
-    let asked = json!({"variant": k, "strategy": x.strategy.id, "rules": rules});
+    let (mut next, asked) = match a.get("mix").filter(|m| m.is_object()) {
+        None => (x.brief.clone(), json!({"variant": k, "strategy": x.strategy.id, "rules": rules})),
+        Some(m) => {
+            let (from, storey) = (m["from"].as_u64().unwrap_or(0) as usize, m["storey"].as_u64().unwrap_or(0) as usize);
+            let y = v.chosen.get(from.wrapping_sub(1)).filter(|_| from != k).ok_or(format!("mix.from {from}: another variant of 1..{}", v.chosen.len()))?;
+            let (_, brief) = lv::mix_on_core(&cur.read, x, y, storey)?;
+            (brief, json!({"variant": k, "strategy": x.strategy.id, "rules": rules, "mix": {"from": from, "storey": storey}}))
+        }
+    };
+    keep_model_terrain(&cur.input, &mut next);
     let why = "rebuilt as the chosen layout around the locks: changes a lock forbids are refused one by one and \
                listed under locks.refused, the rest applied";
     revise(c, a, cx, &cur, Change { next, asked, why, strict: false })

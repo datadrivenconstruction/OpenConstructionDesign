@@ -9,7 +9,7 @@ use super::gates::check_project;
 use super::rules;
 use super::score::{score, Score};
 use super::variants::{axes, build};
-use super::{build_project, parse_spec, GProject, PRole, PStorey, ProjectSpec, RoomKind};
+use super::{build_project, parse_spec, GProject, Pin, Pins, PRole, PStorey, ProjectSpec, RoomKind};
 use crate::WallRole;
 use serde_json::{json, Map, Value as J};
 use std::collections::BTreeMap;
@@ -484,6 +484,74 @@ pub fn core(s: &PStorey) -> Vec<Vec<P>> {
 /// Shaft outlines of a storey, in plan order.
 pub fn shafts(s: &PStorey) -> Vec<Vec<P>> {
     sorted(s.layout.shafts.iter().map(|x| x.ring.clone()).collect())
+}
+
+/// Pins that hold the vertical core of `base` (every stair and lift room of every storey) on
+/// its plate, in plan coordinates before the brief's origin: a brief built with them lays its
+/// storeys out round the same stairs, lifts and the shafts in them.
+pub fn core_pins(base: &LayoutVariant) -> Pins {
+    let o = base.spec.origin;
+    let mut rooms = vec![];
+    for (k, st) in base.project.storeys.iter().enumerate() {
+        for (g, r) in st.layout.rooms.iter().zip(&st.rooms) {
+            if r.kind == RoomKind::Stair || r.kind == RoomKind::Lift {
+                let polygon: Vec<P> = g.polygon.iter().map(|q| (q.0 - o.0, q.1 - o.1)).collect();
+                rooms.push(Pin { storey: k, kind: r.kind, name: g.name.clone(), owner: r.owner, polygon });
+            }
+        }
+    }
+    let core_x = rooms.iter().filter(|r| r.kind == RoomKind::Stair).flat_map(|r| r.polygon.iter().map(|q| q.0)).reduce(f64::min);
+    let had = base.spec.pins.as_ref();
+    Pins {
+        width: base.project.footprint.0,
+        depth: base.project.footprint.1,
+        south: had.map_or(base.spec.band_depth, |x| x.south),
+        core_x: had.and_then(|x| x.core_x).or(core_x),
+        rooms,
+        flats: vec![],
+    }
+}
+
+/// Strategy `s` of brief `v` laid out round the core of `base`: storeys change, the stairs,
+/// lifts and shafts stay where `base` has them.
+pub fn build_on_core(v: &J, s: &Strategy, base: &LayoutVariant) -> Result<LayoutVariant, String> {
+    let mut w = brief_with(v, s);
+    w["pins"] = core_pins(base).to_json();
+    let x = build(w, s.rules.clone())?;
+    let metrics = metrics(&x.spec, &x.project);
+    let strategy = Strategy { id: format!("{}_on_core", s.id), rules: s.rules.clone() };
+    Ok(LayoutVariant { strategy, brief: x.brief, spec: x.spec, project: x.project, score: x.score, metrics })
+}
+
+/// The brief of a mix: `a`'s brief with every room pinned, those of storey `level` from `b`, so
+/// the brief alone builds the mixed project again (what a draft of it applies).
+pub fn mix_brief(a: &LayoutVariant, b: &LayoutVariant, level: usize) -> Result<J, String> {
+    let m = mix(a, b, level)?;
+    let o = a.spec.origin;
+    let mut rooms = vec![];
+    for (k, st) in m.project.storeys.iter().enumerate() {
+        for (g, r) in st.layout.rooms.iter().zip(&st.rooms) {
+            let polygon: Vec<P> = g.polygon.iter().map(|q| (q.0 - o.0, q.1 - o.1)).collect();
+            rooms.push(Pin { storey: k, kind: r.kind, name: g.name.clone(), owner: r.owner, polygon });
+        }
+    }
+    let core = core_pins(a);
+    let pins = Pins { rooms, ..core };
+    let mut w = a.brief.clone();
+    w["pins"] = pins.to_json();
+    Ok(w)
+}
+
+/// `a` with storey `level` of `b`'s strategy, that strategy laid out round `a`'s core first: the
+/// mixed variant and the brief that builds it again.
+pub fn mix_on_core(v: &J, a: &LayoutVariant, b: &LayoutVariant, level: usize) -> Result<(LayoutVariant, J), String> {
+    let b2 = build_on_core(v, &b.strategy, a)?;
+    if a.project.storeys.get(level) == b2.project.storeys.get(level) {
+        return Err(format!("storey {level}: the other layout gives the same storey on this core"));
+    }
+    let m = mix(a, &b2, level)?;
+    let brief = mix_brief(a, &b2, level)?;
+    Ok((m, brief))
 }
 
 /// Side-by-side table: per variant its strategy, rules and metrics; per metric the index of the

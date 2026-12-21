@@ -103,6 +103,8 @@ pub struct Layouts {
 
 /// Variants the layouts tab builds; `use_variant` gets the same count.
 pub const LAYOUT_N: usize = 3;
+/// Width share of the metric names in the layout table.
+const TABLE_LABEL_SHARE: f32 = 0.4;
 
 /// Metric rows of the layout table, in order.
 pub const METRICS: [&str; 10] = [
@@ -274,7 +276,7 @@ pub fn layouts_of(brief: &J) -> Result<Layouts, String> {
                 .collect(),
         })
         .collect();
-    Ok(Layouts { cards, best: cmp["best"].clone(), swaps: crate::ai::gen_tools::swappable(&v) })
+    Ok(Layouts { cards, best: cmp["best"].clone(), swaps: crate::ai::gen_tools::swappable(brief, &v) })
 }
 
 fn spawn<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Job<T> {
@@ -682,8 +684,19 @@ fn metric_text(key: &str, v: &J, nf: NumberFormat) -> String {
     }
 }
 
-fn units_text(v: &J) -> String {
-    v.as_object().map_or_else(String::new, |o| o.iter().map(|(k, n)| format!("{k} \u{d7}{n}")).collect::<Vec<_>>().join(", "))
+/// Units by type in the UI language: `studio` or `<n>br` keys of the metrics, with their count.
+fn units_text(cat: &Catalog, v: &J) -> String {
+    let Some(o) = v.as_object() else { return String::new() };
+    o.iter()
+        .map(|(k, n)| {
+            let unit = match k.strip_suffix("br") {
+                Some(b) => cat.tf("gen.units.bedrooms", &[("n", b)]),
+                None => cat.t("gen.units.studio"),
+            };
+            cat.tf("gen.units.item", &[("unit", &unit), ("count", &n.as_u64().unwrap_or(0).to_string())])
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 fn layouts_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
@@ -715,7 +728,7 @@ fn layouts_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
             .show(ui, &th);
         w.lay_storey = k.round().clamp(0.0, (floors - 1) as f64) as usize;
     });
-    let mut pick = None;
+    let (mut pick, mut mix_pick) = (None, None);
     ui.columns(lays.cards.len(), |cols| {
         for (i, (ui, v)) in cols.iter_mut().zip(&lays.cards).enumerate() {
             ui.push_id(("gen_rules.lay", i), |ui| {
@@ -727,7 +740,7 @@ fn layouts_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
                     plan_thumb(ui, v.storeys.get(w.lay_storey), half);
                     mass_thumb(ui, v, half);
                 });
-                let units = units_text(&v.metrics["units"]);
+                let units = units_text(cat, &v.metrics["units"]);
                 if !units.is_empty() {
                     ui.add(egui::Label::new(cat.tf("gen.layouts.units", &[("units", &units)])).wrap());
                 }
@@ -738,26 +751,35 @@ fn layouts_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
         }
     });
     ui.add_space(space::SM);
-    egui::Grid::new("gen_rules.lay_table").striped(true).show(ui, |ui| {
-        ui.label("");
-        for i in 0..lays.cards.len() {
-            ui.strong(cat.tf("gen.variant", &[("n", &(i + 1).to_string())]));
+    // the header stays while the metric rows scroll under it
+    let n = lays.cards.len();
+    let label_w = ui.available_width() * TABLE_LABEL_SHARE;
+    let col_w = (ui.available_width() - label_w) / n.max(1) as f32;
+    let row_h = ui.text_style_height(&egui::TextStyle::Body) + space::XS;
+    let cell = |ui: &mut egui::Ui, w: f32, t: egui::RichText| ui.add_sized([w, row_h], egui::Label::new(t).truncate());
+    ui.horizontal(|ui| {
+        cell(ui, label_w, egui::RichText::new(""));
+        for i in 0..n {
+            cell(ui, col_w, egui::RichText::new(cat.tf("gen.variant", &[("n", &(i + 1).to_string())])).strong());
         }
-        ui.end_row();
+    });
+    egui::ScrollArea::vertical().id_salt("gen_rules.lay_table").max_height(row_h * METRICS.len() as f32).show(ui, |ui| {
         for key in METRICS {
-            ui.label(cat.t(&format!("gen.metric.{key}")));
-            // every variant that ties the best value is marked
-            let top = lays.best[key].as_u64().and_then(|b| lays.cards.get(b as usize - 1)).map(|c| metric_text(key, &c.metrics[key], nf));
-            for v in &lays.cards {
-                let t = metric_text(key, &v.metrics[key], nf);
-                if top.as_deref() == Some(t.as_str()) {
-                    let hi = egui::RichText::new(t).strong().background_color(ui.visuals().selection.bg_fill);
-                    ui.label(hi).on_hover_text(cat.t("gen.layouts.best"));
-                } else {
-                    ui.label(t);
+            ui.horizontal(|ui| {
+                let name = cat.t(&format!("gen.metric.{key}"));
+                cell(ui, label_w, egui::RichText::new(name.as_str())).on_hover_text(name.as_str());
+                // every variant that ties the best value is marked
+                let top = lays.best[key].as_u64().and_then(|b| lays.cards.get(b as usize - 1)).map(|c| metric_text(key, &c.metrics[key], nf));
+                for v in &lays.cards {
+                    let t = metric_text(key, &v.metrics[key], nf);
+                    if top.as_deref() == Some(t.as_str()) {
+                        let hi = egui::RichText::new(t).strong().background_color(ui.visuals().selection.bg_fill);
+                        cell(ui, col_w, hi).on_hover_text(cat.t("gen.layouts.best"));
+                    } else {
+                        cell(ui, col_w, egui::RichText::new(t));
+                    }
                 }
-            }
-            ui.end_row();
+            });
         }
     });
     if !lays.swaps.is_empty() {
@@ -767,15 +789,19 @@ fn layouts_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
             let n = |k: &str| s[k].as_u64().unwrap_or(0).to_string();
             ui.horizontal(|ui| {
                 ui.label(cat.tf("gen.layouts.mix_row", &[("storey", &n("storey")), ("from", &n("from")), ("into", &n("into"))]));
-                let units = units_text(&s["metrics"]["units"]);
+                let units = units_text(cat, &s["metrics"]["units"]);
                 if !units.is_empty() {
                     ui.label(cat.tf("gen.layouts.units", &[("units", &units)]));
                 }
-                ui.add_enabled_ui(false, |ui| kit::secondary_button(ui, cat.t("gen.layouts.apply")))
-                    .inner
-                    .on_disabled_hover_text(cat.t("gen.layouts.mix_off"));
+                if kit::secondary_button(ui, cat.t("gen.layouts.apply")).on_hover_text(cat.t("gen.layouts.mix_hint")).clicked() {
+                    mix_pick = Some((s["into"].as_u64().unwrap_or(1), s["from"].as_u64().unwrap_or(1), s["storey"].as_u64().unwrap_or(0)));
+                }
             });
         }
+    }
+    if let Some((into, from, storey)) = mix_pick {
+        let args = json!({"variant": into, "n": LAYOUT_N, "mix": {"from": from, "storey": storey}, "project": cur.pid, "why": "Rules window"});
+        w.queue.push(("use_variant".into(), args));
     }
     if let Some(i) = pick {
         w.queue.push(("use_variant".into(), json!({"variant": i + 1, "n": LAYOUT_N, "project": cur.pid, "why": "Rules window"})));

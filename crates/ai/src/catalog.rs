@@ -2650,6 +2650,16 @@ fn use_variant() -> Schema {
         ("title", opt(title())),
         ("why", why()),
         ("variant", desc("From generate_variants, same n and max_overlap", int_range(1, crate::limits::VARIANTS.hi() as i64))),
+        (
+            "mix",
+            opt(desc(
+                "A swappable storey of generate_variants: from (variant), storey",
+                obj(vec![
+                    ("from", desc("Variant the storey comes from", int_range(1, crate::limits::VARIANTS.hi() as i64))),
+                    ("storey", desc("Storey index, 0 the ground floor", int_range(0, 200))),
+                ]),
+            )),
+        ),
         layout_n(),
         layout_overlap(),
         gen_project(),
