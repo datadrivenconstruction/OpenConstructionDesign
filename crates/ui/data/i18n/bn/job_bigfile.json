@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "প্রক্সি অবজেক্ট",
  "job.dxf.kind.others": "অন্যান্য এন্টিটি",
  "job.title.export": "রপ্তানি",
- "job.stage.ai_tool": "সহকারীর টুল চলছে"
+ "job.stage.ai_tool": "সহকারীর টুল চলছে",
+ "ai.stage.family_types": "ধরন যাচাই",
+ "ai.stage.family_connectors": "সংযোগকারী যাচাই",
+ "ai.stage.family_tests": "পরীক্ষা চলছে",
+ "ai.stage.family_limits": "সীমা যাচাই"
 }

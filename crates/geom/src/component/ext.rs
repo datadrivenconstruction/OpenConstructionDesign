@@ -905,11 +905,12 @@ impl Ext {
                     let alike = |l: &&(NestPlace, Vec<Tf>, Arc<Built>)| {
                         l.0.values == p.values && l.0.ty == p.ty && l.0.family.name == p.family.name
                     };
-                    let cb = match out.last().filter(alike).map(|l| l.2.clone()) {
+                    let cb = match out.iter().rev().find(alike).map(|l| l.2.clone()) {
                         Some(b) => b,
                         None => {
                             let e = |e: FamilyError| gerr(format!("{}: {e}", p.family.name));
-                            let cr = p.family.resolve(&p.values, &[]).map_err(e)?;
+                            let mut cr = p.family.resolve(&p.values, &[]).map_err(e)?;
+                            cr.sag = r.sag;
                             Arc::new(p.family.build_in(&cr, lod, inner.as_mut(), cut).map_err(e)?)
                         }
                     };

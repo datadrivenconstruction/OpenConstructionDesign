@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "прокси-объекттер",
  "job.dxf.kind.others": "башка объекттер",
  "job.title.export": "Экспорт",
- "job.stage.ai_tool": "Жардамчынын куралы иштеп жатат"
+ "job.stage.ai_tool": "Жардамчынын куралы иштеп жатат",
+ "ai.stage.family_types": "типтерди текшерүү",
+ "ai.stage.family_connectors": "туташтыргычтарды текшерүү",
+ "ai.stage.family_tests": "сыноолорду аткаруу",
+ "ai.stage.family_limits": "чектерди сынап көрүү"
 }

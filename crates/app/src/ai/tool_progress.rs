@@ -210,6 +210,15 @@ pub fn view_of(slot: &Slot) -> Option<JobView> {
 }
 
 /// The call of the open session, for the status bar and the task card.
+/// Shows the stages of checking a family on `p`: its types, connectors, tests and limits.
+pub fn family_stage(p: Arc<Progress>) -> impl Fn(&'static str, usize, usize) + 'static {
+    move |stage, done, total| {
+        p.set_detail(&format!("define_family|ai.stage.family_{stage}"));
+        p.set_total(total as u64);
+        p.set(done as u64);
+    }
+}
+
 pub fn view(_a: &EditorApp) -> Option<JobView> {
     super::session::with_session(|s| s.as_ref().and_then(|u| u.tool_now()))
 }
@@ -226,6 +235,42 @@ pub fn cancel(_a: &mut EditorApp) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The check of a family says where it is, and Cancel ends it there.
+    #[test]
+    fn checking_a_family_names_its_stage_and_stops_on_cancel() {
+        use ddc_geom::cancel;
+        use std::cell::RefCell;
+        use std::rc::Rc;
+        let def = serde_json::json!({
+            "name": "Stage Plate", "category": "generic", "host": "floor",
+            "params": [{"name": "W", "type": "length", "unit": "mm", "default": 400, "min": 200, "max": 800}],
+            "types": [{"name": "A", "values": {"W": 400}}, {"name": "B", "values": {"W": 600}}],
+            "forms": [{"name": "Plate", "extrude": {"rect": [0, 0, "W", "300mm"]}, "z": [0, "20mm"]}],
+            "tests": [{"W": 300}]
+        });
+        let def = ddc_model::family_def_from_json(&def.to_string()).unwrap();
+        let slot = Slot::default();
+        let p = begin(&slot, "define_family");
+        let seen: Rc<RefCell<Vec<(String, (u64, u64))>>> = Rc::default();
+        let (say, log, s2) = (family_stage(p.clone()), seen.clone(), slot.clone());
+        let tell = move |a: &'static str, b: usize, c: usize| {
+            say(a, b, c);
+            let v = view_of(&s2).expect("the call shows");
+            assert!(v.cancellable);
+            log.borrow_mut().push((v.detail, v.counts));
+        };
+        cancel::listen(tell, || ddc_geom::component::define::define(&def)).unwrap();
+        let seen = seen.borrow();
+        let detail = |k: &str| crate::tr(k, &[]);
+        for (stage, n) in [("types", 2), ("connectors", 2), ("tests", 1), ("limits", 1)] {
+            let key = format!("ai.stage.family_{stage}");
+            assert_ne!(detail(&key), key, "{key} has no text");
+            let of: Vec<_> = seen.iter().filter(|x| x.0.ends_with(&detail(&key))).collect();
+            assert_eq!(of.len(), n, "{stage}: {seen:?}");
+            assert_eq!(of[0].1, (0, n as u64), "{stage}");
+        }
+    }
 
     #[test]
     fn a_tool_call_shows_while_it_runs_and_counts_on_the_shared_reporter() {

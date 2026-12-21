@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "proxy-objecten",
  "job.dxf.kind.others": "overige entiteiten",
  "job.title.export": "Exporteren",
- "job.stage.ai_tool": "Assistenthulpmiddel wordt uitgevoerd"
+ "job.stage.ai_tool": "Assistenthulpmiddel wordt uitgevoerd",
+ "ai.stage.family_types": "typen controleren",
+ "ai.stage.family_connectors": "aansluitingen controleren",
+ "ai.stage.family_tests": "tests uitvoeren",
+ "ai.stage.family_limits": "grenzen proberen"
 }

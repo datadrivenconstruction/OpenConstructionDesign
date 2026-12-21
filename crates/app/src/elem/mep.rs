@@ -359,6 +359,9 @@ pub fn comp_props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
         .collect();
     crate::shell::panels::type_items::type_row(ui, ed, "comp", &ids);
     crate::fam_swap_ui::row(ui, ed, "comp", id);
+    if let Some(f) = crate::fam_swap_ui::family_of(&ed.model, id).filter(|f| ed.big.simplified().contains(f)) {
+        ui_kit::warn_note(ui, tr("mep3d.simplified", &[("n", &f)]));
+    }
     crate::geom_props::show(ui, ed, "comp", id);
     if let Ok(q) = ed.model.component_quantities(id) {
         ui_kit::kv_num(ui, &tr("props.volume", &[]), crate::unit_text::vol_ui(q.volume));

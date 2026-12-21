@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Poświata wokół odblasków",
  "v3d.render.quality": "Jakość",
  "v3d.render.fast": "Szybka",
- "v3d.render.high": "Wysoka"
+ "v3d.render.high": "Wysoka",
+ "v3d.vg.ports": "Złącza",
+ "v3d.vg.ports.tip": "Gdzie podłącza się urządzenia: kierunek, rozmiar i system. Widoczne dla zaznaczenia, a na karcie Systemy dla wszystkich urządzeń."
 }

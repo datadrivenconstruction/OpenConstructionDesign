@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "پراکسی آبجیکٹس",
  "job.dxf.kind.others": "دیگر عناصر",
  "job.title.export": "برآمد",
- "job.stage.ai_tool": "معاون کا ٹول چل رہا ہے"
+ "job.stage.ai_tool": "معاون کا ٹول چل رہا ہے",
+ "ai.stage.family_types": "اقسام کی جانچ",
+ "ai.stage.family_connectors": "کنیکٹرز کی جانچ",
+ "ai.stage.family_tests": "ٹیسٹ چل رہے ہیں",
+ "ai.stage.family_limits": "حدود آزمائی جا رہی ہیں"
 }

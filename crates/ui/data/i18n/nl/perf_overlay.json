@@ -26,5 +26,6 @@
  "v3d.status.loading": "Geometrie laden: een deel van het model staat nog niet op het scherm",
  "v3d.status.coarse": "Vereenvoudigde vormen: {v}: het exacte mesh staat niet in het geheugen",
  "v3d.status.index": "Selectie-index wordt opgebouwd: nog geen hover, klikken zoekt alles",
- "v3d.status.refining": "Weergave verfijnen: nog {v}"
+ "v3d.status.refining": "Weergave verfijnen: nog {v}",
+ "v3d.status.families": "Eenvoudiger getekende families: {v}: boven de driehoekslimiet, exports behouden alle details"
 }

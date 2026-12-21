@@ -89,7 +89,7 @@ pub(crate) use beam::{pick_rec as beam_pick_rec, tool_z as beam_tool_z};
 pub(crate) use column::catalog_names as beam_catalog_names;
 pub(crate) use grid::{is_horizontal, pick_names as grid_pick_names, pick_rec as grid_pick_rec};
 pub(crate) use mep::size_label as mep_size_label;
-pub(crate) use mep_color::{missing_label as mep_missing_label, swatch_color as mep_swatch_color, system_dropdown_w as mep_system_dropdown_w, system_items as mep_system_items, Mark as MepMark, SysRow as MepSysRow};
+pub(crate) use mep_color::{kind_color as mep_kind_color, missing_label as mep_missing_label, swatch_color as mep_swatch_color, system_dropdown_w as mep_system_dropdown_w, system_items as mep_system_items, Mark as MepMark, SysRow as MepSysRow};
 pub use layer::Layer;
 pub use level::{overlay as level_overlay, place as level_place};
 pub use ui::{options, options_3d, paint, paint_layer, BAR_H};

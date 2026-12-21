@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "프록시 객체",
  "job.dxf.kind.others": "기타 개체",
  "job.title.export": "내보내기",
- "job.stage.ai_tool": "어시스턴트 도구 실행 중"
+ "job.stage.ai_tool": "어시스턴트 도구 실행 중",
+ "ai.stage.family_types": "유형 확인 중",
+ "ai.stage.family_connectors": "연결부 확인 중",
+ "ai.stage.family_tests": "테스트 실행 중",
+ "ai.stage.family_limits": "한계값 시험 중"
 }

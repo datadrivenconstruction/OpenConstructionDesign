@@ -67,8 +67,11 @@ pub fn status_lines(app: &crate::shell::EditorApp, cat: &ddc_ui::i18n::Catalog) 
         crate::spatial::index_pending(app.view.index.as_deref(), &app.scene),
         app.view.e3.cache.inst.loading(),
     );
+    let families = app.ed.big.simplified().len();
+    let coarse = (families > 0).then_some(("v3d.status.families", families));
     notes
         .into_iter()
+        .chain(coarse)
         .map(|(k, n)| cat.tf(k, &[("v", &n.to_string())]))
         .collect()
 }
@@ -213,6 +216,32 @@ mod tests {
     #[test]
     fn a_complete_frame_at_rest_has_no_notes() {
         assert!(status_notes(&FrameStats::default(), false, false).is_empty());
+    }
+
+    /// The message of the build goes with the next one; the note stays as long as the picture is coarse.
+    #[test]
+    fn a_family_drawn_coarser_stays_named_under_the_view() {
+        use ddc_model::CompSpec;
+        let mut a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
+        let level = a.ed.level;
+        let comp = |a: &mut crate::shell::EditorApp, text: &str| {
+            let f = a.ed.model.load_family(text).unwrap();
+            let t = a.ed.model.comp_type_id(f, "Std").unwrap().unwrap();
+            a.ed.model.add_component(&CompSpec::at(level, t, 0.0, 0.0)).unwrap();
+        };
+        let head = "category generic\nhost floor\nparam Size length type 1m\ntype \"Std\" Size=1m\n";
+        comp(&mut a, &format!("family Plain\n{head}extrude P rect(0, 0, 1m, 1m) z(0, 1m)\n"));
+        let lines = |a: &mut crate::shell::EditorApp| {
+            let _ = crate::mep3d::scene(&mut a.ed);
+            a.ed.status = None;
+            status_lines(a, &a.sh.cat)
+        };
+        let before = lines(&mut a);
+        comp(&mut a, &format!("family Heavy\n{head}extrude P circle(0, 0, 0.3m) z(0, 1m) grid(30, 20, 1m, 1m)\n"));
+        let after = lines(&mut a);
+        let note = a.sh.cat.tf("v3d.status.families", &[("v", "1")]);
+        assert!(!before.contains(&note) && after.contains(&note), "{before:?} {after:?}");
+        assert_eq!(a.ed.big.simplified(), ["Heavy"]);
     }
 
     #[test]

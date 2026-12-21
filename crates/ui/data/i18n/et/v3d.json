@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Kuma läigete ümber",
  "v3d.render.quality": "Kvaliteet",
  "v3d.render.fast": "Kiire",
- "v3d.render.high": "Kõrge"
+ "v3d.render.high": "Kõrge",
+ "v3d.vg.ports": "Ühendused",
+ "v3d.vg.ports.tip": "Kuhu seadmed ühenduvad: suund, suurus ja süsteem. Näidatakse valiku kohta ja vahekaardil Süsteemid kõigi seadmete kohta."
 }

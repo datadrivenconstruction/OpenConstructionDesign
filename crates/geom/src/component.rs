@@ -66,6 +66,8 @@ pub mod parts;
 pub mod recipe;
 pub mod repeat;
 #[cfg(test)]
+mod memo_tests;
+#[cfg(test)]
 mod repeat_tests;
 #[cfg(test)]
 mod recipe_tests;
@@ -100,7 +102,7 @@ mod validate_tests;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
-pub use build::{plant_of, plant_part, Built, Exact, Fault, Frame, Lod, Outline, Part, HOST};
+pub use build::{booleans_made, plant_of, plant_part, Built, Exact, Fault, Frame, Lod, Outline, Part, HOST};
 use repeat::Repeat;
 use expr::{Dim, Expr, ANGLE, AREA, LENGTH, NUMBER, Q, VOLUME};
 
@@ -661,6 +663,8 @@ pub struct Resolved {
     pub texts: HashMap<String, String>,
     /// Bodies and nested items hidden by visibility parameters.
     pub hidden: Vec<String>,
+    /// Farthest a facet may stay off a round body, m; None: the level's own count of facets.
+    pub sag: Option<f64>,
 }
 
 impl Resolved {

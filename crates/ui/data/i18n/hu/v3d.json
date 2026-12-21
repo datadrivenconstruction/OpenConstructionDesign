@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Ragyogás a csúcsfények körül",
  "v3d.render.quality": "Minőség",
  "v3d.render.fast": "Gyors",
- "v3d.render.high": "Magas"
+ "v3d.render.high": "Magas",
+ "v3d.vg.ports": "Csatlakozók",
+ "v3d.vg.ports.tip": "Hol csatlakoznak a berendezések: irány, méret és rendszer. A kijelöléshez látható, a Rendszerek lapon minden berendezéshez."
 }

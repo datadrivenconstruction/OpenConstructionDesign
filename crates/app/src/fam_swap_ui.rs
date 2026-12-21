@@ -8,6 +8,13 @@ use crate::editor::family_swap::comp_of;
 use crate::editor::Editor;
 use crate::ui_kit;
 
+/// Name of the family `comp` is made of.
+pub(crate) fn family_of(m: &ddc_model::Model, comp: i64) -> Option<String> {
+    let ctype = m.component(comp).ok()?.ctype;
+    let q = "SELECT f.name FROM comp_type t JOIN comp_family f ON f.id=t.family WHERE t.id=?1";
+    m.sql().query_row(q, [ctype], |r| r.get(0)).ok()
+}
+
 /// Current family name and the families it can swap to (label, family name), read once per revision.
 fn choices(ui: &egui::Ui, ed: &Editor, comp: i64) -> (String, Vec<(String, String)>) {
     let key = egui::Id::new(("fam_swap.choices", comp));
@@ -18,15 +25,7 @@ fn choices(ui: &egui::Ui, ed: &Editor, comp: i64) -> (String, Vec<(String, Strin
         }
     }
     let m = &ed.model;
-    let own = m
-        .component(comp)
-        .ok()
-        .and_then(|s| m.sql().query_row(
-            "SELECT f.name FROM comp_type t JOIN comp_family f ON f.id=t.family WHERE t.id=?1",
-            [s.ctype],
-            |r| r.get::<_, String>(0),
-        ).ok())
-        .unwrap_or_default();
+    let own = family_of(m, comp).unwrap_or_default();
     let lib = crate::tr("fam_swap.lib", &[]);
     let list: Vec<(String, String)> = m
         .swap_family_choices(comp)

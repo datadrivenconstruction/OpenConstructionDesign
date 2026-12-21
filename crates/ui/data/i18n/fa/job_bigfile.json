@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "اشیای پراکسی",
  "job.dxf.kind.others": "سایر موجودیت‌ها",
  "job.title.export": "برون‌بری",
- "job.stage.ai_tool": "در حال اجرای ابزار دستیار"
+ "job.stage.ai_tool": "در حال اجرای ابزار دستیار",
+ "ai.stage.family_types": "بررسی نوع‌ها",
+ "ai.stage.family_connectors": "بررسی اتصال‌دهنده‌ها",
+ "ai.stage.family_tests": "اجرای آزمون‌ها",
+ "ai.stage.family_limits": "آزمودن حدها"
 }

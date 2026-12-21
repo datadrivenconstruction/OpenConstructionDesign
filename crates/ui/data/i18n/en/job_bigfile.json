@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "proxy objects",
  "job.dxf.kind.others": "other entities",
  "job.title.export": "Export",
- "job.stage.ai_tool": "Running an AI assistant tool"
+ "job.stage.ai_tool": "Running an AI assistant tool",
+ "ai.stage.family_types": "checking the types",
+ "ai.stage.family_connectors": "checking the connectors",
+ "ai.stage.family_tests": "running the tests",
+ "ai.stage.family_limits": "trying the limits"
 }

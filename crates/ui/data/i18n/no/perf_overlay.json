@@ -26,5 +26,6 @@
  "v3d.status.loading": "Laster geometri: en del av modellen er ikke på skjermen ennå",
  "v3d.status.coarse": "Forenklede former: {v}: det eksakte nettet er ikke i minnet",
  "v3d.status.index": "Pekeindeksen bygges: ingen peking ennå, klikk søker i alt",
- "v3d.status.refining": "Forbedrer visningen: {v} igjen"
+ "v3d.status.refining": "Forbedrer visningen: {v} igjen",
+ "v3d.status.families": "Familier tegnet enklere: {v}: over trekantgrensen, eksporter beholder alle detaljer"
 }

@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "proxy objekti",
  "job.dxf.kind.others": "ostali entiteti",
  "job.title.export": "Izvoz",
- "job.stage.ai_tool": "Pokreće se alat asistenta"
+ "job.stage.ai_tool": "Pokreće se alat asistenta",
+ "ai.stage.family_types": "provjera tipova",
+ "ai.stage.family_connectors": "provjera priključaka",
+ "ai.stage.family_tests": "izvođenje testova",
+ "ai.stage.family_limits": "isprobavanje granica"
 }

@@ -79,5 +79,7 @@
  "v3d.render.bloom": "하이라이트 주변 글로우",
  "v3d.render.quality": "품질",
  "v3d.render.fast": "빠름",
- "v3d.render.high": "높음"
+ "v3d.render.high": "높음",
+ "v3d.vg.ports": "연결부",
+ "v3d.vg.ports.tip": "장비가 연결되는 위치: 방향, 크기, 계통. 선택한 장비에 표시되며 시스템 탭에서는 모든 장비에 표시됩니다."
 }

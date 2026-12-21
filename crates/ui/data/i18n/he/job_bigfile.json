@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "אובייקטי proxy",
  "job.dxf.kind.others": "ישויות אחרות",
  "job.title.export": "ייצוא",
- "job.stage.ai_tool": "מריץ כלי של העוזר"
+ "job.stage.ai_tool": "מריץ כלי של העוזר",
+ "ai.stage.family_types": "בדיקת הטיפוסים",
+ "ai.stage.family_connectors": "בדיקת המחברים",
+ "ai.stage.family_tests": "הרצת הבדיקות",
+ "ai.stage.family_limits": "ניסוי הגבולות"
 }

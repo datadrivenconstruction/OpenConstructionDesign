@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "proxy objektumok",
  "job.dxf.kind.others": "egyéb elemek",
  "job.title.export": "Exportálás",
- "job.stage.ai_tool": "Az asszisztens eszköze fut"
+ "job.stage.ai_tool": "Az asszisztens eszköze fut",
+ "ai.stage.family_types": "típusok ellenőrzése",
+ "ai.stage.family_connectors": "csatlakozók ellenőrzése",
+ "ai.stage.family_tests": "tesztek futtatása",
+ "ai.stage.family_limits": "határértékek próbája"
 }

@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Liwanag sa paligid ng kinang",
  "v3d.render.quality": "Kalidad",
  "v3d.render.fast": "Mabilis",
- "v3d.render.high": "Mataas"
+ "v3d.render.high": "Mataas",
+ "v3d.vg.ports": "Mga konektor",
+ "v3d.vg.ports.tip": "Kung saan kumokonekta ang kagamitan: direksyon, sukat at sistema. Ipinapakita para sa napili, at para sa lahat ng kagamitan sa tab na Mga Sistema."
 }

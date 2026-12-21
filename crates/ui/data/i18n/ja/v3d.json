@@ -79,5 +79,7 @@
  "v3d.render.bloom": "ハイライトのグロー",
  "v3d.render.quality": "品質",
  "v3d.render.fast": "高速",
- "v3d.render.high": "高品質"
+ "v3d.render.high": "高品質",
+ "v3d.vg.ports": "接続口",
+ "v3d.vg.ports.tip": "機器の接続位置：向き、サイズ、系統。選択中の機器に表示し、「設備」タブではすべての機器に表示します。"
 }

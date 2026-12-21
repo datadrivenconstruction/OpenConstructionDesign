@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Záře kolem odlesků",
  "v3d.render.quality": "Kvalita",
  "v3d.render.fast": "Rychlá",
- "v3d.render.high": "Vysoká"
+ "v3d.render.high": "Vysoká",
+ "v3d.vg.ports": "Připojení",
+ "v3d.vg.ports.tip": "Kde se zařízení připojuje: směr, velikost a systém. Zobrazeno pro výběr a na kartě Systémy pro všechna zařízení."
 }

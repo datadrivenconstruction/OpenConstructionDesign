@@ -20,8 +20,8 @@ use crate::opening_tool::Kind as OpKind;
 use crate::expr_field::Scope;
 use crate::units::{
     area_in_units, edit_length, fmt_fixed, fmt_num, fmt_num_en, parse_edit_length,
-    parse_edit_length_lang, precision, small_volume, ui_decimal_mark, volume_in_units, volume_places, DecimalMark, InputError,
-    NumError, Units,
+    parse_edit_length_lang, precision, small_volume, ui_decimal_mark, volume_in_units, volume_places,
+    DecimalMark, InputError, NumError, Units,
 };
 use crate::doc_lang::AsLang;
 use ddc_ui::i18n::Lang;
@@ -1204,12 +1204,15 @@ pub fn export_xlsx_keyed(
     export_book(tb, rows, cols, u, path, lines, Some(model))
 }
 
-/// Spreadsheet format of a volume column: the project's decimals, more only where a value has them.
+/// Spreadsheet format of a volume column: the project's decimals, more only for a value they
+/// would show with fewer than two digits.
 fn vol_format(d: usize) -> String {
     if d == 0 {
         return String::new();
     }
-    format!("0.{}{}", "0".repeat(d), "#".repeat(9usize.saturating_sub(d)))
+    let whole = format!("0.{}", "0".repeat(d));
+    let small = 10f64.powi(1 - d as i32);
+    format!("[<{small}]{whole}{};{whole}", "#".repeat(9usize.saturating_sub(d)))
 }
 
 fn export_book(
@@ -1666,7 +1669,8 @@ mod tests {
             assert_eq!(fmt(&Val::N(0.25), Kind::Vol, Units::Metric), "0.250");
             assert_eq!(edit_text(&v, Kind::Vol, Units::Metric), "0.0000955");
         });
-        assert_eq!(vol_format(3), "0.000######");
+        assert_eq!(vol_format(3), "[<0.01]0.000######;0.000");
+        assert_eq!(vol_format(1), "[<1]0.0########;0.0");
     }
 
     #[test]

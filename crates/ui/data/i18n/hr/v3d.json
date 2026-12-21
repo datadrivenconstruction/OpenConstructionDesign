@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Sjaj oko odsjaja",
  "v3d.render.quality": "Kvaliteta",
  "v3d.render.fast": "Brzo",
- "v3d.render.high": "Visoko"
+ "v3d.render.high": "Visoko",
+ "v3d.vg.ports": "Priključci",
+ "v3d.vg.ports.tip": "Gdje se oprema priključuje: smjer, veličina i sustav. Prikazano za odabir, a na kartici Sustavi za svu opremu."
 }

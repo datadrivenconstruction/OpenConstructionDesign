@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Halo autour des reflets",
  "v3d.render.quality": "Qualité",
  "v3d.render.fast": "Rapide",
- "v3d.render.high": "Élevée"
+ "v3d.render.high": "Élevée",
+ "v3d.vg.ports": "Connecteurs",
+ "v3d.vg.ports.tip": "Où les équipements se raccordent : direction, taille et système. Affichés pour la sélection et, dans l’onglet Systèmes, pour tous les équipements."
 }

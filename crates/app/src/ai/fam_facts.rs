@@ -107,10 +107,10 @@ pub fn to_json(f: &Facts, keep: u8) -> J {
 }
 
 /// Four views of the first type in one picture, 2 by 2, and what they are.
-pub fn four_sides(f: &Family) -> Option<(Vec<u8>, u32, u32, &'static str)> {
+pub fn four_sides(f: &Family) -> Option<(Vec<u8>, u32, u32, String)> {
     let vals = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
     let r = f.resolve(&vals, &[]).ok()?;
-    let b = f.build_view(&r, Lod::Fine).ok()?.0;
+    let (b, coarse) = f.build_view(&r, Lod::Fine).ok()?;
     if b.mesh.triangles.is_empty() {
         return None;
     }
@@ -145,6 +145,10 @@ pub fn four_sides(f: &Family) -> Option<(Vec<u8>, u32, u32, &'static str)> {
     } else {
         "four views of the first type: top left from y < 0, top right from x > 0, bottom left from above (y up), bottom right 3D; each fitted on its own, one colour per material"
     };
+    let mut text = text.to_string();
+    if coarse {
+        text += "; too many triangles for the fine level, so this picture and the 3D view show it coarser: round parts have fewer sides and parts of the finer levels are left out; the model and its exports keep them";
+    }
     Some((img, w as u32, w as u32, text))
 }
 
@@ -312,6 +316,15 @@ mod tests {
         assert!(!o.is_error && j["replaced"] == json!(true) && j["unticked"].is_null(), "{}", o.text);
         assert_eq!(j["facts"]["types"][0]["size"], json!([900, 300, 400]), "{}", o.text);
         assert_eq!(run.items(), 2, "no second item");
+    }
+
+    #[test]
+    fn a_picture_coarser_than_the_family_says_so() {
+        let of = |t: &str| four_sides(&fam(t)).unwrap().3;
+        let heavy = of("family Heavy\nextrude P circle(0, 0, 0.3m) z(0, 1m) grid(30, 20, 1m, 1m)\n");
+        assert!(heavy.contains("too many triangles"), "{heavy}");
+        let plain = of("family Plain\nextrude P circle(0, 0, 0.3m) z(0, 1m)\n");
+        assert!(!plain.contains("too many triangles"), "{plain}");
     }
 
     #[test]

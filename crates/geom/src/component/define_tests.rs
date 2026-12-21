@@ -124,6 +124,29 @@ fn table() -> FamilyDef {
     }
 }
 
+/// Every later step of a draft reads its families again: one accepted before is not checked anew,
+/// a changed one is.
+#[test]
+fn a_definition_accepted_before_is_not_checked_again() {
+    use std::cell::Cell;
+    use std::rc::Rc;
+    let stages = |d: &FamilyDef| {
+        let n = Rc::new(Cell::new(0));
+        let m = n.clone();
+        let a = crate::cancel::listen(move |_, _, _| m.set(m.get() + 1), || define(d).unwrap());
+        (a, n.get())
+    };
+    let mut d = table();
+    d.name = "ReadAgain".into();
+    let (a, n) = stages(&d);
+    assert!(n > 0, "the first reading checks types, tests and limits");
+    let (b, again) = stages(&d);
+    assert_eq!(again, 0);
+    assert_eq!((a.text, a.sweeps, a.family), (b.text, b.sweeps, b.family));
+    d.types[0].values[0].1 = Lit::Num(1500.0);
+    assert!(stages(&d).1 > 0, "a changed definition is checked");
+}
+
 #[test]
 fn define_family_roundtrip_text() {
     let d = table();

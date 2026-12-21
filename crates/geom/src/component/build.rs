@@ -28,6 +28,9 @@ use std::rc::Rc;
 mod skin;
 #[path = "exact.rs"]
 mod exact;
+#[path = "memo.rs"]
+mod memo;
+pub use memo::booleans_made;
 pub use exact::{Exact, Frame, Outline};
 
 /// Level of detail.
@@ -277,7 +280,7 @@ fn seg_for(ps: &[&Profile], r: &Resolved, base: usize, what: &str) -> Result<usi
         let far = q.pts.iter().map(|x| (*x - q.centroid).len()).fold(0.0, f64::max);
         rad = Some(rad.map_or(far, |o| o.max(far)));
     }
-    Ok(rad.map_or(base, |x| look::scale_segments(base, x)))
+    Ok(rad.map_or(base, |x| look::facets(base, x, r.sag)))
 }
 
 /// Placement of one pattern copy: turn by the rotation `m` (rows) about the origin, then move by `t`.
@@ -326,6 +329,17 @@ impl Tf {
     pub(super) fn mirrored(&self) -> bool {
         let [a, b, c] = self.m.map(|r| v3(r[0], r[1], r[2]));
         a.cross(b).dot(c) < 0.0
+    }
+    /// The placement that takes a copy back: every one is a turn or an image, so its transpose.
+    fn back(&self) -> Tf {
+        let mut m = [[0.0; 3]; 3];
+        for (i, row) in m.iter_mut().enumerate() {
+            for (j, x) in row.iter_mut().enumerate() {
+                *x = self.m[j][i];
+            }
+        }
+        let turn = Tf { m, t: v3(0.0, 0.0, 0.0) };
+        Tf { m, t: turn.p3(self.t) * -1.0 }
     }
     /// Position and turn about z, when that is all it is.
     pub(super) fn in_plan(&self) -> Option<([f64; 3], f64)> {
@@ -863,7 +877,8 @@ fn shape(
             if let Some(k) = skin {
                 return skin::skin(&k.form, *dir, k.open, k.thick.as_ref(), k.side, k.cap, r, lod, name);
             }
-            let p = prof(profile, r, lod.segments(), name)?;
+            let round = if r.sag.is_some() { seg_for(&[profile], r, lod.segments(), name)? } else { lod.segments() };
+            let p = prof(profile, r, round, name)?;
             let (ax, ay) = (l(&axis[0])?, l(&axis[1])?);
             let th = num(angle, r, ANGLE, name)?;
             if th <= 1e-9 || th > TAU + 1e-9 {
@@ -873,7 +888,7 @@ fn shape(
                 return Err(gerr(name, "revolve profile crosses the axis (r < 0): its points are (r, h), r from the axis and h along it; `axis` places the axis"));
             }
             let full = th > TAU - 1e-9;
-            let seg = look::scale_segments(lod.segments(), p.pts.iter().map(|q| q.x).fold(0.0, f64::max));
+            let seg = look::facets(lod.segments(), p.pts.iter().map(|q| q.x).fold(0.0, f64::max), r.sag);
             let n = ((seg as f64 * th / TAU).ceil() as usize).max(3);
             let rings = if full { n } else { n + 1 };
             // x is a cyclic relabelling of z (winding kept); y keeps the (x, z) axis of `Extrude`
@@ -976,7 +991,10 @@ fn shape(
                 if rad.is_nan() || rad < 0.0 {
                     return Err(gerr(name, format!("bend radius must be 0 or more, got {rad}")));
                 }
-                pts = bent(&pts, rad, lod.segments());
+                // the outer side of the bend is the one that shows its facets
+                let out = p.pts.iter().map(|q| q.x.hypot(q.y)).fold(rad, |a, x| a.max(rad + x));
+                let seg = r.sag.map_or(lod.segments(), |s| lod.segments().min(look::sag_segments(out, s)));
+                pts = bent(&pts, rad, seg);
             }
             if pts.len() * (p.pts.len() + p.hole.len()) > MAX_SWEPT {
                 return Err(gerr(name, format!(
@@ -1489,37 +1507,73 @@ pub(super) enum Cut {
     Show,
 }
 
-/// `body` minus the voids `hits` (index into `cuts`, mesh), and the volume they took; voids
-/// whose boxes are apart go in one boolean. None when nothing hits, when the mesh boolean
-/// refuses, or past the work cap: the caller keeps the body whole.
-fn subtract(body: &Mb, hits: &[(usize, &Mb)], cuts: &[(Mb, Option<Mb>, [V3; 2], f64)], work: &mut usize) -> Option<(Mesh, f64)> {
+/// `body`, a copy placed by `tf`, minus the voids `hits`, and the volume they took; voids whose
+/// boxes are apart go in one boolean. None when nothing hits, when the mesh boolean refuses, or
+/// past the work cap: the caller keeps the body whole.
+fn subtract(body: &Mb, tf: &Tf, hits: &[&Mb], work: &mut memo::Work) -> Option<(Mesh, f64)> {
     use crate::csg::BoolOp;
     if hits.is_empty() {
         return None;
     }
-    let closed = welded;
+    let back = tf.back();
+    let body = [memo::local(body, &back)];
+    let tools: Vec<Mb> = hits.iter().map(|m| memo::local(m, &back)).collect();
+    let k = memo::key(BoolOp::Subtract, [&body[..], &tools[..]].into_iter());
+    let left = work.left(k, CUT_WORK_MAX);
+    if left == Some(0) {
+        return None;
+    }
+    let mut over = false;
+    let made = memo::get(k, || {
+        memo::count_one();
+        let done = cut_out(&body[0], &tools, left.unwrap_or(usize::MAX));
+        over = done.is_none();
+        done
+    });
+    let Some(made) = made else {
+        if over {
+            work.pay(k, usize::MAX, CUT_WORK_MAX);
+        }
+        return None;
+    };
+    if !work.pay(k, made.work, CUT_WORK_MAX) {
+        return None;
+    }
+    let mesh = made.mesh.as_ref().ok()?;
+    let whole = Mb { pos: mesh.positions.clone(), tris: mesh.triangles.clone() };
+    let (m, _) = placed(&whole, &[], tf);
+    Some((Mesh { positions: m.pos, triangles: m.tris, face_of: mesh.face_of.clone() }, made.taken))
+}
+
+/// `subtract` in the frame of the body; None when it takes more than `max` work.
+fn cut_out(body: &Mb, tools: &[Mb], max: usize) -> Option<memo::Kept> {
+    use crate::csg::BoolOp;
     let vol = |m: &Mesh| Mb { pos: m.positions.clone(), tris: m.triangles.clone() }.volume().abs();
     // batches of voids whose boxes are apart: one boolean each
+    let boxes: Vec<[V3; 2]> = tools.iter().map(bounds).collect();
     let mut batches: Vec<Vec<usize>> = vec![];
-    for (k, (i, _)) in hits.iter().enumerate() {
-        let free = batches.iter_mut().find(|bt| bt.iter().all(|&j| apart(&cuts[hits[j].0].2, &cuts[*i].2)));
-        match free {
+    for k in 0..tools.len() {
+        match batches.iter_mut().find(|bt| bt.iter().all(|&j| apart(&boxes[j], &boxes[k]))) {
             Some(bt) => bt.push(k),
             None => batches.push(vec![k]),
         }
     }
-    let mut cur = closed(&[body]);
+    let mut cur = welded(&[body]);
     let before = vol(&cur);
+    let mut work = 0;
     for (lap, bt) in batches.into_iter().enumerate() {
-        let tool = closed(&bt.iter().map(|&k| hits[k].1).collect::<Vec<_>>());
-        *work += cur.triangles.len() + tool.triangles.len();
-        if *work > CUT_WORK_MAX {
+        let tool = welded(&bt.iter().map(|&k| &tools[k]).collect::<Vec<_>>());
+        work += cur.triangles.len() + tool.triangles.len();
+        if work > max {
             return None;
         }
-        cur = crate::csg2::mesh_boolean_after(&cur, &tool, BoolOp::Subtract, crate::Tol::default(), lap > 0).ok()?.mesh;
+        match crate::csg2::mesh_boolean_after(&cur, &tool, BoolOp::Subtract, crate::Tol::default(), lap > 0) {
+            Ok(r) => cur = r.mesh,
+            Err(e) => return Some(memo::Kept { mesh: Err(e.to_string()), taken: 0.0, work, checks: 0 }),
+        }
     }
-    let after = vol(&cur);
-    Some((cur, before - after))
+    let taken = before - vol(&cur);
+    Some(memo::Kept { mesh: Ok(cur), taken, work, checks: 0 })
 }
 
 /// Closed bodies as one mesh, each welded so the mesh booleans see them closed.
@@ -1537,53 +1591,75 @@ fn welded(ms: &[&Mb]) -> Mesh {
 
 /// The one body of a `union`, `subtract` or `intersect` group from the placed copies of each of
 /// its parts, in the order of `parts(...)`; None when a part it needs has no copy (hidden).
-fn joined(op: crate::csg::BoolOp, each: &[Vec<Mb>], name: &str) -> Result<Option<Mb>, FamilyError> {
+/// Copies of the group that keep apart are worked out one by one, alike ones once.
+fn joined(op: crate::csg::BoolOp, each: &[Vec<(Mb, Tf)>], name: &str) -> Result<Option<Mb>, FamilyError> {
     use crate::csg::BoolOp;
     let word = super::repeat::OPS.iter().find(|o| o.1 == op).map_or("", |o| o.0);
-    let fail = |e: crate::csg2::MeshBoolError| gerr(name, format!("{word} of its parts fails: {e}"));
-    // `acc op` every body of `ms`; bodies whose boxes are apart go in one boolean. `after`: `acc`
-    // is already the result of a boolean of checked bodies
-    let fold = |acc: Mesh, ms: &[&Mb], op: BoolOp, mut after: bool| -> Result<Mesh, FamilyError> {
-        let mut batches: Vec<Vec<(&Mb, [V3; 2])>> = vec![];
-        for &m in ms {
-            let b = bounds(m);
-            match batches.iter_mut().find(|bt| bt.iter().all(|o| apart(&o.1, &b))) {
-                Some(bt) => bt.push((m, b)),
-                None => batches.push(vec![(m, b)]),
-            }
-        }
-        let mut cur = acc;
-        for bt in batches {
-            let tool = welded(&bt.iter().map(|x| x.0).collect::<Vec<_>>());
-            cur = crate::csg2::mesh_boolean_after(&cur, &tool, op, crate::Tol::default(), after).map_err(&fail)?.mesh;
-            after = true;
-        }
-        Ok(cur)
-    };
-    // all copies of one part as one body
-    let whole = |ms: &[Mb]| -> Result<Option<Mesh>, FamilyError> {
-        let Some((first, rest)) = ms.split_first() else { return Ok(None) };
-        fold(welded(&[first]), &rest.iter().collect::<Vec<_>>(), BoolOp::Union, false).map(Some)
-    };
-    let Some(mut acc) = whole(&each[0])? else { return Ok(None) };
-    for ms in &each[1..] {
-        acc = match op {
-            BoolOp::Intersect => {
-                let Some(b) = whole(ms)? else { return Ok(None) };
-                let b = Mb { pos: b.positions, tris: b.triangles };
-                fold(acc, &[&b], op, false)?
-            }
-            _ => fold(acc, &ms.iter().collect::<Vec<_>>(), op, false)?,
-        };
+    if each[0].is_empty() || (op == BoolOp::Intersect && each.iter().any(|ms| ms.is_empty())) {
+        return Ok(None);
     }
-    if acc.triangles.is_empty() {
+    let all: Vec<(usize, &(Mb, Tf))> = each.iter().enumerate().flat_map(|(p, ms)| ms.iter().map(move |m| (p, m))).collect();
+    let boxes: Vec<[V3; 2]> = all.iter().map(|x| bounds(&x.1 .0)).collect();
+    let mut out = Mb::default();
+    for c in memo::clusters(&boxes) {
+        let tf = all[c[0]].1 .1;
+        let back = tf.back();
+        let mut parts: Vec<Vec<Mb>> = each.iter().map(|_| vec![]).collect();
+        c.iter().for_each(|&i| parts[all[i].0].push(memo::local(&all[i].1 .0, &back)));
+        let empty = match op {
+            BoolOp::Subtract => parts[0].is_empty(),
+            BoolOp::Intersect => parts.iter().any(|p| p.is_empty()),
+            BoolOp::Union => false,
+        };
+        if empty {
+            continue;
+        }
+        let made = memo::get(memo::key(op, parts.iter().map(|p| &p[..])), || {
+            if c.len() > 1 {
+                memo::count_one();
+            }
+            Some(memo::Kept { mesh: joined_one(op, &parts), taken: 0.0, work: 0, checks: 0 })
+        });
+        let fail = |e: &str| gerr(name, format!("{word} of its parts fails: {e}"));
+        // a stop keeps nothing: the caller tells it from a refusal by `cancel::requested`
+        let Some(made) = made else { return Err(fail("stopped")) };
+        let mesh = made.mesh.as_ref().map_err(|e| fail(e))?;
+        let (m, _) = placed(&Mb { pos: mesh.positions.clone(), tris: mesh.triangles.clone() }, &[], &tf);
+        let base = out.pos.len() as u32;
+        out.pos.extend(m.pos);
+        out.tris.extend(m.tris.iter().map(|t| t.map(|i| i + base)));
+    }
+    if out.tris.is_empty() {
         let why = match op {
             BoolOp::Intersect => "the parts do not overlap",
             _ => "the first part is taken away whole",
         };
         return Err(gerr(name, format!("{word} leaves nothing: {why}")));
     }
-    Ok(Some(Mb { pos: acc.positions, tris: acc.triangles }))
+    Ok(Some(out))
+}
+
+/// `joined` for parts that meet one another, in the frame of the first of them.
+fn joined_one(op: crate::csg::BoolOp, parts: &[Vec<Mb>]) -> Result<Mesh, String> {
+    use crate::csg::BoolOp;
+    // all copies of one part as one body
+    let whole = |ms: &[Mb]| match ms.split_first() {
+        Some((first, rest)) => memo::fold(welded(&[first]), rest, BoolOp::Union, false),
+        None => Ok(Mesh::default()),
+    };
+    let mut parts = parts.iter().filter(|p| !p.is_empty());
+    let Some(first) = parts.next() else { return Ok(Mesh::default()) };
+    let mut acc = whole(first)?;
+    for ms in parts {
+        acc = match op {
+            BoolOp::Intersect => {
+                let b = whole(ms)?;
+                memo::fold(acc, &[Mb { pos: b.positions, tris: b.triangles }], op, false)?
+            }
+            _ => memo::fold(acc, ms, op, false)?,
+        };
+    }
+    Ok(acc)
 }
 
 fn apart(a: &[V3; 2], b: &[V3; 2]) -> bool {
@@ -1685,6 +1761,13 @@ impl Family {
         if fixed || b.mesh.triangles.len() <= look::tri_cap(lod) {
             return (b, cut);
         }
+        if let (None, Some(sag)) = (r.sag, look::view_sag(lod)) {
+            let fewer = Resolved { sag: Some(sag), ..r.clone() };
+            match self.build_in(&fewer, lod, None, Cut::Show) {
+                Ok(c) if c.mesh.triangles.len() <= look::tri_cap(lod) => return (c, cut),
+                _ => {}
+            }
+        }
         match self.build_in(r, lower, None, Cut::Show) {
             Ok(c) => self.within_budget(r, lower, c, true),
             Err(_) => (b, cut),
@@ -1768,8 +1851,8 @@ impl Family {
                 _ => shape(&s.shape, env, Lod::Coarse, &s.name).ok().map(|(m, _, o)| placed(&m, &o, tf).0),
             }
         };
-        // bodies: (part index, mesh, coarse mesh when lod is not coarse, box, shown, counted)
-        let mut pieces: Vec<(u32, Mb, Option<Mb>, [V3; 2], bool, bool)> = vec![];
+        // bodies: (part index, mesh, coarse mesh when lod is not coarse, box, shown, counted, placement)
+        let mut pieces: Vec<(u32, Mb, Option<Mb>, [V3; 2], bool, bool, Tf)> = vec![];
         // voids: (mesh, coarse mesh, box, exact volume)
         let mut cuts: Vec<(Mb, Option<Mb>, [V3; 2], f64)> = vec![];
         // the solid each of `cuts` is a copy of, and its index in `voids`
@@ -1779,7 +1862,7 @@ impl Family {
         let mut open: Vec<(usize, Vec<V3>, Vec<[u32; 3]>)> = vec![];
         // groups that join their parts into one body, and the placed copies of each part
         let combos: Vec<&super::repeat::Group> = self.ext.groups.iter().filter(|g| g.op.is_some()).collect();
-        let mut joins: Vec<Vec<Vec<Mb>>> = combos.iter().map(|g| g.parts.iter().map(|_| vec![]).collect()).collect();
+        let mut joins: Vec<Vec<Vec<(Mb, Tf)>>> = combos.iter().map(|g| g.parts.iter().map(|_| vec![]).collect()).collect();
         for s in &self.solids {
             if r.hidden.contains(&s.name) {
                 continue;
@@ -1837,7 +1920,7 @@ impl Family {
                 break 'copies;
             }
             if let Some((gi, pi)) = combos.iter().enumerate().find_map(|(gi, g)| g.parts.iter().position(|p| *p == s.name).map(|pi| (gi, pi))) {
-                joins[gi][pi].push(m);
+                joins[gi][pi].push((m, tf));
                 continue;
             }
             let visible = !s.void && s.vis & MODEL != 0 && s.vis & lod.bit() != 0;
@@ -1877,7 +1960,7 @@ impl Family {
             let counted = !s.void && !s.alt && !surface_only && !tone;
             if visible || (cutting && counted) {
                 let mc = if cutting && counted { coarse(s, r, &tf) } else { None };
-                pieces.push((parts.len() as u32, Mb { pos: m.pos.clone(), tris: m.tris.clone() }, mc, b, visible, counted));
+                pieces.push((parts.len() as u32, Mb { pos: m.pos.clone(), tris: m.tris.clone() }, mc, b, visible, counted, tf));
             }
             let material = s.material.as_ref().map(|m| r.material_name(m)).unwrap_or_default();
             parts.push(Part {
@@ -1922,7 +2005,7 @@ impl Family {
                 }
             }
             let material = g.parts.first().and_then(of).and_then(|s| s.material.as_ref()).map(|m| r.material_name(m)).unwrap_or_default();
-            pieces.push((parts.len() as u32, one, None, b, visible, true));
+            pieces.push((parts.len() as u32, one, None, b, visible, true, Tf::ID));
             parts.push(Part {
                 name: g.name.clone(),
                 material,
@@ -1955,12 +2038,12 @@ impl Family {
                 None => return Err(e),
             }
         }
-        let mut work = 0usize;
+        let mut work = memo::Work::default();
         // volume: what the voids take from the counted bodies, against what they hold
         let (mut taken, mut whole, mut held, mut sound) = (0.0, 0.0, 0.0, true);
         let mut met = vec![false; cuts.len()];
         if cutting && (cut != Cut::Check || volume <= 0.0) {
-            for (fi, m, mc, b, _, counted) in &pieces {
+            for (fi, m, mc, b, _, counted, tf) in &pieces {
                 if !*counted {
                     continue;
                 }
@@ -1972,7 +2055,7 @@ impl Family {
                     .map(|(i, c)| (i, c.1.as_ref().unwrap_or(&c.0)))
                     .collect();
                 hits.iter().for_each(|(i, _)| met[*i] = true);
-                match subtract(body, &hits, &cuts, &mut work) {
+                match subtract(body, tf, &hits.iter().map(|h| h.1).collect::<Vec<_>>(), &mut work) {
                     Some((_, removed)) => taken += removed,
                     None if hits.is_empty() => {}
                     None => sound = false,
@@ -1989,18 +2072,18 @@ impl Family {
             volume += held * (1.0 - (taken / whole).max(0.0));
         }
         let shown_cuts = cut == Cut::Show && cutting && lod != Lod::Coarse;
-        for (fi, m, _, b, shown, _) in pieces {
+        for (fi, m, _, b, shown, _, tf) in pieces {
             if !shown {
                 continue;
             }
             let holed = if shown_cuts {
-                let hits: Vec<(usize, &Mb)> = cuts
+                let hits: Vec<&Mb> = cuts
                     .iter()
                     .enumerate()
                     .filter(|(i, c)| !apart(&c.2, &b) && self.cut_by(cutters[*i].0, &parts[fi as usize].name))
-                    .map(|(i, c)| (i, &c.0))
+                    .map(|(_, c)| &c.0)
                     .collect();
-                subtract(&m, &hits, &cuts, &mut work).map(|x| x.0)
+                subtract(&m, &tf, &hits, &mut work).map(|x| x.0)
             } else {
                 None
             };

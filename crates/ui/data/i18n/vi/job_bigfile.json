@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "đối tượng proxy",
  "job.dxf.kind.others": "các thực thể khác",
  "job.title.export": "Xuất",
- "job.stage.ai_tool": "Đang chạy công cụ của trợ lý"
+ "job.stage.ai_tool": "Đang chạy công cụ của trợ lý",
+ "ai.stage.family_types": "kiểm tra các kiểu",
+ "ai.stage.family_connectors": "kiểm tra các đầu nối",
+ "ai.stage.family_tests": "chạy các phép thử",
+ "ai.stage.family_limits": "thử các giới hạn"
 }
