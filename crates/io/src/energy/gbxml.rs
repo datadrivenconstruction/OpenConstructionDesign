@@ -336,8 +336,8 @@ pub fn check(text: &str) -> Result<Found, String> {
     for n in root.descendants().filter(roxmltree::Node::is_element) {
         match n.tag_name().name() {
             "Space" => {
-                let area: f64 = child(n, "Area").and_then(|a| parse_invariant(a)).ok_or("a Space has no Area")?;
-                if child(n, "Volume").and_then(|a| parse_invariant(a)).is_none() {
+                let area: f64 = child(n, "Area").and_then(|a| parse_invariant(&a)).ok_or("a Space has no Area")?;
+                if child(n, "Volume").and_then(|a| parse_invariant(&a)).is_none() {
                     return Err("a Space has no Volume".into());
                 }
                 f.space_area += area;
@@ -380,7 +380,7 @@ pub fn check(text: &str) -> Result<Found, String> {
             }
             "Construction" => {
                 if let Some(u) = child(n, "U-value") {
-                    match parse_invariant(u) {
+                    match parse_invariant(&u) {
                         Some(x) if x > 0.0 => {}
                         _ => return Err(format!("U-value '{u}'")),
                     }
