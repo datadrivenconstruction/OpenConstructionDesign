@@ -85,30 +85,8 @@ impl Blocks {
 impl Model {
     /// The doors, windows, columns and beams of the building as the planner keeps clear of them.
     pub fn mep_blocks(&self) -> Result<Blocks, Error> {
-        const BEFORE: f64 = 0.2;
-        let site = self.read_site()?;
-        let mut all = site.obstacles;
+        let mut all = self.read_site()?.obstacles;
         all.retain(|o| o.pass == Pass::Block);
-        // the planner's gap before an opening lies on one side of its wall: a piece may hang on either
-        let mut st = self.db.prepare(
-            "SELECT along, width, sill, height FROM opening WHERE wall=?1 AND kind<>'void'",
-        )?;
-        for w in &site.walls {
-            let rows = st.query_map([w.id], |r| Ok([r.get::<_, f64>(0)?, r.get(1)?, r.get(2)?, r.get(3)?]))?;
-            for o in rows {
-                let [along, width, sill, height] = o?;
-                for (a, b, s0) in &w.chords {
-                    let len = (*b - *a).len();
-                    let (u0, u1) = (along.max(*s0) - s0, (along + width).min(s0 + len) - s0);
-                    if u1 - u0 < 1e-9 {
-                        continue;
-                    }
-                    let at = |u: f64| *a + (*b - *a) * (u / len);
-                    let ring = clash::wall_footprint(at(u0), at(u1), w.t + 2.0 * BEFORE, w.off);
-                    all.push(Obstacle { ring, z0: w.z0 + sill, z1: w.z0 + sill + height, pass: Pass::Block, tag: w.id });
-                }
-            }
-        }
         Ok(Blocks(all))
     }
 
@@ -233,6 +211,30 @@ mod tests {
                 let at = |x: f64| Stand { at: (x, 0.1 * side, 0.9), x: (side, 0.0), y: (0.0, side) };
                 let up = |x: f64| b.way_up(&e[0], &at(x), (0.0, 2.6), &|p| (0.0..10.0).contains(&p.0));
                 assert!(!up(5.0) && up(3.0) && up(7.0), "side {side}");
+            }
+        }
+    }
+
+    /// The planner keeps the same gap before an opening on both faces of its wall, for a wall drawn
+    /// either way and one whose body lies beside its line.
+    #[test]
+    fn an_opening_is_kept_clear_of_alike_on_both_faces() {
+        for (a, b) in [((0.0, 0.0), (10.0, 0.0)), ((10.0, 0.0), (0.0, 0.0))] {
+            for offset0 in [None, Some(0.2)] {
+                let mut m = Model::open(":memory:").unwrap();
+                let level = m.add_level("L1", 0.0).unwrap();
+                let wall_type = m.add_wall_type("W", &[crate::LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+                let w = crate::WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0 };
+                let w = m.add_wall(&w).unwrap();
+                m.add_opening(w, &OpeningSpec { along: 4.0, width: 2.0, sill: 0.9, height: 1.5, kind: "window".into() }).unwrap();
+                let site = m.read_site().unwrap();
+                let span = |pass: Pass| {
+                    let o = site.obstacles.iter().find(|o| o.pass == pass).unwrap();
+                    o.ring.iter().fold((f64::MAX, f64::MIN), |s, p| (s.0.min(p.y), s.1.max(p.y)))
+                };
+                let (wall, open) = (span(Pass::Wall), span(Pass::Block));
+                let (below, above) = (wall.0 - open.0, open.1 - wall.1);
+                assert!((below - 0.2).abs() < 1e-9 && (above - 0.2).abs() < 1e-9, "{a:?} {offset0:?}: {below} {above}");
             }
         }
     }

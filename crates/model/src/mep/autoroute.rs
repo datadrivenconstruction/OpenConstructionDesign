@@ -1142,7 +1142,8 @@ impl Model {
                     let (u0, u1) = (along.max(s0), (along + width).min(s0 + seg));
                     if u1 - u0 > 1e-9 {
                         let at = |u: f64| w[0] + (w[1] - w[0]) * ((u - s0) / seg);
-                        let ofp = clash::wall_footprint(at(u0), at(u1), t + 0.4, off - 0.2);
+                        // as far before the opening on either side of the wall
+                        let ofp = clash::wall_footprint(at(u0), at(u1), t + 0.4, off);
                         obstacles.push(Obstacle {
                             ring: ofp,
                             z0: z0 + sill,
