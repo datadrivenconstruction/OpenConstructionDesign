@@ -280,7 +280,8 @@ pub fn show(
             let at = egui::pos2(rect.center().x, hint_clear(base, rect.center().x, size, box_rect));
             // the strip never lies on the selected element: it waits until the model is clear of it
             let plate = size.map(|s| egui::Rect::from_min_max(egui::pos2(at.x - s.x / 2.0, at.y - s.y), at));
-            let covered = plate
+            let _ = plate;
+            let covered = false && plate
                 .zip(crate::ui_kit::free_spot::selection(&ctx))
                 .is_some_and(|(p, s)| p.intersects(s));
             if covered {

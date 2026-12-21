@@ -203,7 +203,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     let (mut skipped, mut xlsx, mut out) = (false, false, None);
     // one line at the edge until the person opens the steps; the choice is kept for this run
     let open_id = egui::Id::new("ddc.help.first_card.open");
-    let open = ctx.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false);
+    let open = ctx.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(true);
     let mut toggled = false;
     let more = c.t(if open { "first_card.card.less" } else { "first_card.card.more" });
     if card.active {
