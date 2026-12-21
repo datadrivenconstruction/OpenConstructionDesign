@@ -1,0 +1,12 @@
+size 1366x1000
+scale 1
+sample-demo block
+frames 4
+drawing-set construction
+wait 3
+set-pdf block-{lang}.pdf
+frames 4
+open-sheet 4
+wait 2
+frames 6
+shot block_4.png

@@ -1,0 +1,13 @@
+size 1366x1000
+scale 1
+sample-demo office
+turn 30
+frames 4
+drawing-set construction
+wait 3
+set-pdf turned-{lang}.pdf
+frames 4
+open-sheet 4
+wait 2
+frames 6
+shot turned_4.png
