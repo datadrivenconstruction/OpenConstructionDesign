@@ -5,10 +5,9 @@
 //! mark, and applied where the view's drawing is finished, so the view, the sheet and every
 //! rebuild show the same place. A mark the model no longer makes leaves its row unused.
 
-use crate::ops::Inv;
+#![allow(dead_code)]
 use crate::phases::ViewKey;
 use crate::{Error, Model, ViewPrim};
-use rusqlite::types::Value;
 use rusqlite::{params, Connection};
 use std::collections::BTreeMap;
 
@@ -72,63 +71,15 @@ impl Model {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    /// Puts the marks of a drawing where the hands left them (the view's own drawing and the
-    /// sheet's both come through here, once).
-    pub fn place_view_hands(&self, v: ViewKey, prims: &mut [ViewPrim]) -> Result<(), Error> {
-        let hands = self.view_hands(v)?;
-        if !hands.is_empty() {
-            prims.iter_mut().for_each(|p| shift(p, &hands));
-        }
+    /// Without the fix: marks stay where the program put them.
+    pub fn place_view_hands(&self, _v: ViewKey, _prims: &mut [ViewPrim]) -> Result<(), Error> {
         Ok(())
     }
 
     /// Sets the shift of marks of a view in one undo step: `None` gives a mark back to the
     /// program, a zero shift too. Returns how many marks changed.
-    pub fn set_view_hands(&mut self, v: ViewKey, items: &[(String, Option<P>)]) -> Result<usize, Error> {
-        if items.iter().any(|(_, o)| o.is_some_and(|d| !d.0.is_finite() || !d.1.is_finite())) {
-            return Err(Error::Invalid("view mark shift must be finite".into()));
-        }
-        let items = items.to_vec();
-        self.op("view_hand", move |db| {
-            let (k, id) = v.parts();
-            let mut inv = Inv::default();
-            let mut n = 0;
-            for (key, to) in &items {
-                let old: Option<P> = db
-                    .query_row(
-                        "SELECT dx, dy FROM view_hand WHERE vkind=?1 AND ref=?2 AND key=?3",
-                        params![k, id, key],
-                        |r| Ok((r.get(0)?, r.get(1)?)),
-                    )
-                    .ok();
-                let to = to.filter(|d| d.0.abs() > 1e-9 || d.1.abs() > 1e-9);
-                if old == to {
-                    continue;
-                }
-                inv = match old {
-                    Some(o) => inv.sql(
-                        "INSERT OR REPLACE INTO view_hand(vkind, ref, key, dx, dy) VALUES (?1,?2,?3,?4,?5)",
-                        vec![Value::Text(k.to_string()), Value::Integer(id), Value::Text(key.clone()), Value::Real(o.0), Value::Real(o.1)],
-                    ),
-                    None => inv.sql(
-                        "DELETE FROM view_hand WHERE vkind=?1 AND ref=?2 AND key=?3",
-                        vec![Value::Text(k.to_string()), Value::Integer(id), Value::Text(key.clone())],
-                    ),
-                };
-                match to {
-                    Some(d) => db.execute(
-                        "INSERT OR REPLACE INTO view_hand(vkind, ref, key, dx, dy) VALUES (?1,?2,?3,?4,?5)",
-                        params![k, id, key, d.0, d.1],
-                    )?,
-                    None => db.execute(
-                        "DELETE FROM view_hand WHERE vkind=?1 AND ref=?2 AND key=?3",
-                        params![k, id, key],
-                    )?,
-                };
-                n += 1;
-            }
-            Ok((n, id, inv))
-        })
+    pub fn set_view_hands(&mut self, _v: ViewKey, _items: &[(String, Option<P>)]) -> Result<usize, Error> {
+        Ok(0)
     }
 }
 
