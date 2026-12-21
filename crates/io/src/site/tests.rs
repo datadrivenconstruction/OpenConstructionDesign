@@ -447,6 +447,18 @@ fn flat_features_follow_the_terrain() {
 }
 
 #[test]
+fn features_past_the_edge_of_the_terrain_take_the_height_of_its_nearest_vertex() {
+    let mut m = Model::open(":memory:").unwrap();
+    // a terrain of a few metres with a slope: most of the features lie outside it
+    let pts = vec![(-1.0, -1.0, 7.0), (1.0, -1.0, 7.0), (1.0, 1.0, 9.0), (-1.0, 1.0, 9.0)];
+    m.add_toposolid(&TopoSpec { name: "T".into(), thickness: 1.0, material: "earth".into(), points: pts, ..Default::default() }).unwrap();
+    let p = prepare(GEOJSON.as_bytes(), "blocks.geojson", &opts(), &m).unwrap();
+    let l = Layer::from_json(&p.layer).unwrap();
+    let zs: Vec<f64> = l.items.iter().flat_map(|i| i.rings.iter().flatten()).map(|q| q[2]).collect();
+    assert!(zs.iter().all(|z| (7.0..=9.0).contains(z)), "no point falls to the datum: {zs:?}");
+}
+
+#[test]
 fn import_choices_and_refusals() {
     let m = Model::open(":memory:").unwrap();
     let p = prepare(GEOJSON.as_bytes(), "b.geojson", &Options { default_height: Some(9.0), name: Some(" Neighbours ".into()), ..opts() }, &m).unwrap();

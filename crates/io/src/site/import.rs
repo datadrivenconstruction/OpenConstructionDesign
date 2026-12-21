@@ -271,7 +271,17 @@ pub fn prepare(bytes: &[u8], file_name: &str, o: &Options, m: &Model) -> Result<
         .filter_map(|(id, _)| m.topo_built_shared(id).ok())
         .collect();
     let mut draped = false;
-    let ground = |x: f64, y: f64| terrains.iter().find_map(|t| t.tin.z_at(v2(x, y)));
+    // outside the surface the height of the closest vertex of the surface is taken, so an item
+    // that reaches past the edge of the terrain does not fall to the datum
+    let ground = |x: f64, y: f64| {
+        terrains.iter().find_map(|t| t.tin.z_at(v2(x, y))).or_else(|| {
+            terrains
+                .iter()
+                .flat_map(|t| t.tin.pts.iter())
+                .min_by(|a, b| ((a.x - x).powi(2) + (a.y - y).powi(2)).total_cmp(&((b.x - x).powi(2) + (b.y - y).powi(2))))
+                .map(|p| p.z)
+        })
+    };
     each_point(&mut items, |p| {
         if p[2].is_nan() {
             p[2] = match ground(p[0], p[1]) {
