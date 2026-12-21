@@ -139,8 +139,11 @@ impl Model {
             v
         };
         let mut out = vec![];
+        // the walls of the level are read once for all its rooms
+        let ids: Vec<i64> = rooms.iter().map(|r| r.0).collect();
+        let bounds = self.room_boundaries_of(&ids)?;
         for (room, zone) in rooms {
-            if !out.contains(&zone) && self.room_boundaries(room)?.contains(&crate::Boundary::Wall(wall)) {
+            if !out.contains(&zone) && bounds.get(&room).is_some_and(|b| b.contains(&crate::Boundary::Wall(wall))) {
                 out.push(zone);
             }
         }

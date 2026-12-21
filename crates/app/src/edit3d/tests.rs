@@ -1050,3 +1050,22 @@ fn scale_of_a_solid_is_refused_with_its_name() {
     assert!(said.contains("Nothing changed"), "{said}");
     assert!(!said.contains("not available for the selected"), "{said}");
 }
+
+#[test]
+fn a_select_click_on_another_levels_body_makes_that_level_active() {
+    let mut t = base();
+    let first = t.ed.level;
+    let upper = t.ed.add_level("Upper e3d", 3.0).unwrap();
+    t.ed.set_level(first);
+    assert_eq!(t.ed.level, first);
+    assert_ne!(first, upper);
+    // a wall of the upper level as the 3D view holds it: it occludes but is not pickable here
+    let mut body = super::pick::tests::cube(Target::new(Cat::Wall, 1), Vec3::new(0.0, 0.0, 3.0), 1.0);
+    body.target = None;
+    let bodies = Bodies::from_list(vec![body]);
+    let ray = Ray { origin: Vec3::new(0.0, 0.0, 50.0), dir: Vec3::NEG_Z };
+    let mut e = Edit3d::default();
+    e.other_level_click(&mut t.ed, &bodies, &Scene::default(), Some(&ray), &pick::ALL, None, false);
+    assert_eq!(t.ed.level, upper, "the click goes to the level of the body under it");
+    assert!(e.reclick.is_some(), "the body is selected once that level's scene is built");
+}

@@ -30,6 +30,7 @@ pub mod first_frame;
 pub mod found;
 pub mod glyph;
 pub mod ids;
+mod ids_edit;
 pub mod keys;
 pub mod kit;
 pub mod logic;

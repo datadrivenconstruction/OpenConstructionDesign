@@ -55,6 +55,8 @@
  "api.cmd.create_grids": "Eine Achsengruppe erstellen",
  "api.cmd.check_requirements": "Informationsanforderungen prüfen",
  "api.cmd.check_ids": "Modell gegen eine IDS prüfen",
+ "api.cmd.export_ids_report": "IDS-Prüfbericht speichern",
+ "api.cmd.ids_to_issues": "Probleme aus IDS-Fehlern",
  "api.cmd.requirements_report": "Bericht über Informationsanforderungen",
  "api.cmd.load_requirements": "Informationsanforderungen laden",
  "api.cmd.changeset_begin": "Eine Gruppe von Schreibvorgängen beginnen",

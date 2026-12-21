@@ -1,0 +1,19 @@
+{
+ "id": "de",
+ "name": "Deutsch",
+ "documents": {
+  "doc:description": { "title": "Erläuterungsbericht" },
+  "doc:specification": { "title": "Baubeschreibung" },
+  "doc:rooms": { "title": "Raumbuch" },
+  "doc:register": { "title": "Planverzeichnis", "chapters": ["register"] }
+ },
+ "texts": {
+  "summary": "Dieser Bericht beschreibt das Gebäude {site.address} für {site.client}. Es hat {building.storeys} Geschosse und misst im Grundriss {building.size}. Die Netto-Raumfläche beträgt {areas.net}, davon nutzbar: {areas.usable}.",
+  "site": "Das Grundstück liegt in {site.address}. Bauherr: {site.client}.",
+  "building": "Anzahl der Geschosse: {building.storeys}. Gesamthöhe: {building.height}. Abmessungen im Grundriss: {building.size}.",
+  "areas": "Brutto-Grundfläche: {areas.gross}. Netto-Raumfläche aller Räume: {areas.net}. Nutzfläche: {areas.usable}. Rauminhalt: {areas.volume}.",
+  "construction": "Wände: {construction.walls}. Decken: {construction.floors}. Dach: {construction.roof}.",
+  "structure": "Tragsystem: {structure.system}. Lastannahmen: {structure.loads}.",
+  "assumptions": "Alle Mengen werden aus dem Modell gelesen. Angewandte Normen: {assumptions.standards}."
+ }
+}

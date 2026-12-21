@@ -62,6 +62,7 @@
  "opt.mullion_d": "Osztóléc mélysége",
  "browser.plan": "Alaprajz",
  "browser.open": "Megnyitás",
+ "browser.open_tip": "Dupla kattintás a megnyitáshoz",
  "browser.flip": "Nézet irányának megfordítása",
  "browser.delete": "Törlés",
  "empty.families.title": "Még nincs használatban lévő család",
