@@ -608,11 +608,15 @@ look.icons={}
     /// Writes the settings file whole (temporary file, then rename) or not at all.
     pub fn try_save(&self) -> Result<(), String> {
         let Some(p) = &self.path else {
+            crate::web_local::put(WEB_KEY, &self.text());
             return Ok(());
         };
         crate::safe_file::write_atomic_mkdir(p, self.text().as_bytes()).map_err(|e| e.to_string())
     }
 }
+
+/// Key of the settings in a browser's storage, for a page without a data folder.
+pub const WEB_KEY: &str = "ddc.prefs";
 
 #[cfg(test)]
 #[test]

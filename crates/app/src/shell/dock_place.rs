@@ -54,10 +54,16 @@ pub enum Which {
 }
 
 impl Which {
+    /// Where the panel is born: the browser at the start of the reading direction, Properties at
+    /// its end. A place chosen by hand stays where it was put.
     pub fn default_spot(self) -> Spot {
-        match self {
-            Which::Browser => Spot::Left,
-            Which::Props => Spot::Right,
+        self.default_for(ddc_ui::i18n::rtl())
+    }
+
+    pub fn default_for(self, rtl: bool) -> Spot {
+        match (self, rtl) {
+            (Which::Browser, false) | (Which::Props, true) => Spot::Left,
+            _ => Spot::Right,
         }
     }
 
@@ -131,10 +137,13 @@ pub fn rail_side(which: Which, spot: Spot) -> Side {
     match spot {
         Spot::Left => Side::Left,
         Spot::Right => Side::Right,
-        _ => match which.default_spot() {
-            Spot::Right => Side::Right,
-            _ => Side::Left,
-        },
+        _ => {
+            if which.default_spot() == Spot::Right {
+                Side::Right
+            } else {
+                Side::Left
+            }
+        }
     }
 }
 
@@ -238,7 +247,7 @@ impl EditorApp {
     }
 
     fn store_place(&mut self, which: Which, w: Where) {
-        let text = if w == Where::parse("", which.default_spot()) { String::new() } else { w.text() };
+        let text = w.text();
         match which {
             Which::Browser => self.prefs.browser_place = text,
             Which::Props => self.prefs.props_place = text,
@@ -292,7 +301,8 @@ impl EditorApp {
         }
         let last = self.chrome.dock.last_vis.replace(vis);
         let moved = last.is_some_and(|l| (l.min - vis.min).length() > 0.5 || (l.max - vis.max).length() > 0.5);
-        if !moved || self.view3d || crate::sheet_view::active().is_some() {
+        // a section has no screen box of the selection to go by: it is left as it is
+        if !moved || crate::sheet_view::active().is_some() || (self.section.is_some() && !self.view3d) {
             return;
         }
         let Some(sel) = self.zone_selection() else {
@@ -302,9 +312,13 @@ impl EditorApp {
         if d == egui::Vec2::ZERO {
             return;
         }
-        let s = self.plan.scale.max(1e-9);
-        self.plan.center.x -= f64::from(d.x) / s;
-        self.plan.center.y += f64::from(d.y) / s;
+        if self.view3d {
+            self.view.camera.pan(d.x, d.y, area.height());
+        } else {
+            let s = self.plan.scale.max(1e-9);
+            self.plan.center.x -= f64::from(d.x) / s;
+            self.plan.center.y += f64::from(d.y) / s;
+        }
         ctx.request_repaint();
     }
 
@@ -432,6 +446,12 @@ mod tests {
             assert_eq!(zone_at(pos2(w * 0.5, h - 2.0), screen), Spot::Bottom);
             assert_eq!(zone_at(screen.center() - vec2(0.0, h * 0.2), screen), Spot::Float);
         }
+    }
+
+    #[test]
+    fn the_default_sides_mirror_in_right_to_left() {
+        assert_eq!((Which::Browser.default_for(false), Which::Props.default_for(false)), (Spot::Left, Spot::Right));
+        assert_eq!((Which::Browser.default_for(true), Which::Props.default_for(true)), (Spot::Right, Spot::Left));
     }
 
     #[test]

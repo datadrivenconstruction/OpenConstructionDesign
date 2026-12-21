@@ -1132,6 +1132,8 @@ pub fn forget_geometry_key(key: &str) {
             if let Some(p) = &g.path {
                 // a lost write only loses a window position
                 let _ = std::fs::write(p, geometry_text(&g.map));
+            } else {
+                crate::web_local::put(WEB_KEY, &geometry_text(&g.map));
             }
         }
     });
@@ -1160,6 +1162,17 @@ pub fn load_dialog_geometry(path: PathBuf) {
     });
 }
 
+/// Window places read from text, for a page that keeps them in the browser's storage: they are
+/// written back there on every change.
+pub fn load_dialog_geometry_text(text: &str) {
+    GEOM.with(|g| {
+        *g.borrow_mut() = Geom { path: None, map: parse_geometry(text) };
+    });
+}
+
+/// Key of the window places in a browser's storage.
+pub const WEB_KEY: &str = "ddc.dialogs";
+
 fn geom_get(key: &str) -> Option<[f32; 4]> {
     GEOM.with(|g| g.borrow().map.get(key).copied())
 }
@@ -1178,6 +1191,8 @@ fn geom_put(key: &str, v: [f32; 4]) {
         if let Some(p) = &g.path {
             // a lost write only loses a window position
             let _ = std::fs::write(p, geometry_text(&g.map));
+        } else {
+            crate::web_local::put(WEB_KEY, &geometry_text(&g.map));
         }
     });
 }
@@ -1302,6 +1317,30 @@ mod tests {
             });
         }
         assert!(h <= 640.5 && h > 0.0, "height {h}");
+    }
+
+    #[test]
+    fn a_window_saved_on_a_missing_monitor_comes_back_into_view() {
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0));
+        for (i, at) in [[5000.0, 4000.0], [-4000.0, -300.0], [1270.0, 710.0]].into_iter().enumerate() {
+            let key = format!("t.far.{i}");
+            save_geometry(&key, [at[0], at[1], 400.0, 300.0]);
+            let ctx = ddc_ui::theme::headless_ctx();
+            let mut got = None;
+            for _ in 0..3 {
+                let raw = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+                let _ = ctx.run(raw, |c| {
+                    got = Dialog::new(&key, "T", DialogSize::Tool)
+                        .show(c, |ui| {
+                            ui.label("x");
+                        })
+                        .map(|r| r.response.rect);
+                });
+            }
+            forget_geometry(&key);
+            let vis = got.expect("shown").intersect(screen);
+            assert!(vis.width() >= 70.0 && vis.height() >= 30.0, "{at:?}: {vis:?}");
+        }
     }
 
     fn key_event(key: Key, repeat: bool, modifiers: Modifiers) -> egui::Event {

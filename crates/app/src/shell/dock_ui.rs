@@ -249,14 +249,14 @@ impl EditorApp {
                 });
             };
             match place.spot {
-                Spot::Right => {
+                Spot::Right if Which::Props.default_spot() == Spot::Right => {
                     let w = ui_kit::side_panel(ctx, t, width, body);
                     if let Some(w) = self.chrome.dock.props_drag.update(w, held) {
                         self.prefs.props_width = w;
                         self.prefs.save();
                     }
                 }
-                Spot::Left => {
+                Spot::Left | Spot::Right => {
                     let r = dock_place::dock_panel(ctx, Which::Props, place, (width, ui_kit::PROPS_MIN_W, max), frame, body);
                     if let Some(w) = self.chrome.dock.props_drag.update(r.width(), held) {
                         self.prefs.props_width = w;
