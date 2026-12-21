@@ -46,6 +46,10 @@ struct Host {
     saving: Option<crate::project::SaveMark>,
     /// `cb(paths_json)`: bundle files the UI needs now (locale catalogs, script fonts).
     on_assets: Option<js_sys::Function>,
+    /// `watch_screen`: keep what each frame paints, for `screen`.
+    watch: bool,
+    screen: String,
+    frames: u64,
 }
 
 static AI_MAILBOX: OnceLock<Arc<Mailbox>> = OnceLock::new();
@@ -132,7 +136,12 @@ impl eframe::App for WebApp {
         crate::web_stop::copy_kept(self.app.web_keep.as_ref().is_some_and(|k| k.any()));
         crate::web_stop::drawn();
         let rev = self.app.ed.revision;
+        let snap = self.host.borrow().watch.then(|| screen_json(&self.app, ctx, self.host.borrow().frames + 1));
         let mut h = self.host.borrow_mut();
+        h.frames += 1;
+        if let Some(s) = snap {
+            h.screen = s;
+        }
         if h.first_frame_ms.is_none() {
             h.first_frame_ms = Some(now_ms());
         }
@@ -172,6 +181,38 @@ impl eframe::App for WebApp {
             let _ = f.call1(&JsValue::NULL, &JsValue::from_f64(rev as f64));
         }
     }
+}
+
+/// What this frame paints (`WebEditor::screen`): texts and walls in CSS pixels of the canvas.
+fn screen_json(a: &EditorApp, ctx: &egui::Context, frame: u64) -> String {
+    let z = ctx.zoom_factor();
+    let texts: Vec<_> = crate::web_probe::painted(ctx)
+        .iter()
+        .map(|p| {
+            let r = p.rect;
+            serde_json::json!({ "t": p.text, "x": r.min.x * z, "y": r.min.y * z, "w": r.width() * z, "h": r.height() * z })
+        })
+        .collect();
+    // the middle of each wall of the shown level, where the plan drew it
+    let drawn = a.plan.drawn_rect().filter(|_| !a.view3d && a.section.is_none());
+    let walls: Vec<_> = drawn
+        .map(|r| {
+            let at = |w: &crate::editor::Wall| a.plan.screen_of(v2((w.a.x + w.b.x) / 2.0, (w.a.y + w.b.y) / 2.0));
+            a.ed.walls
+                .iter()
+                .filter_map(|w| at(w).filter(|p| r.contains(*p)).map(|p| serde_json::json!({ "id": w.id, "x": p.x * z, "y": p.y * z })))
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    serde_json::json!({
+        "frame": frame,
+        "view3d": a.view3d,
+        "scene_meshes": a.scene.meshes.len() + a.scene.instanced.len(),
+        "selected": a.ed.selection.len(),
+        "texts": texts,
+        "walls": walls,
+    })
+    .to_string()
 }
 
 fn now_ms() -> f64 {
@@ -519,6 +560,23 @@ impl WebEditor {
     /// The sun shadow of the last 3D frame (map size, switches, light, draws), for support.
     pub fn shadow_probe(&self) -> String {
         ddc_render::perf::shadow_probe()
+    }
+
+    /// On: every frame keeps the text it painted (`screen`); off drops it. For support and page tests.
+    pub fn watch_screen(&self, on: bool) {
+        {
+            let mut h = self.host.borrow_mut();
+            h.watch = on;
+            h.screen.clear();
+        }
+        let _ = self.with(|_| ());
+    }
+
+    /// JSON of the last frame after `watch_screen(true)`: `frame`, `view3d`, `scene_meshes`, `selected`,
+    /// `texts` (`t`, `x`, `y`, `w`, `h`) and `walls` (`id`, `x`, `y`: where the plan shows the wall's
+    /// middle), all positions in CSS pixels of the canvas; empty before the first such frame.
+    pub fn screen(&self) -> String {
+        self.host.borrow().screen.clone()
     }
 
     /// `performance.now()` of the first painted frame, or -1 before it.

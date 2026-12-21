@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openconstructiondesign.org/schemas/ddc-element-status/1",
+  "title": "ddc-element-status/1 - progress, dates and cost of model elements as the ERP knows them",
+  "description": "Body of GET /projects/{id}/element-status?offset=&limit=: one page of elements by element key (the stable key of element-row). Read only for the editor: it shows the values in 3D and never writes them back. Money and percentages are decimal strings as the ERP stores them. `url` is a path of the ERP web app (no scheme, no host) that opens the element there.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "project_id", "as_of", "currency", "items", "total", "offset", "limit"],
+  "properties": {
+    "schema": { "const": "ddc-element-status/1" },
+    "project_id": { "$ref": "#/$defs/uuid" },
+    "as_of": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$" },
+    "currency": { "type": "string", "pattern": "^([A-Z]{3})?$", "description": "ISO 4217 of every cost; empty when the project has no estimate." },
+    "schedule_start": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
+    "total": { "type": "integer", "minimum": 0 },
+    "offset": { "type": "integer", "minimum": 0 },
+    "limit": { "type": "integer", "minimum": 1, "maximum": 5000 },
+    "items": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "status"],
+        "properties": {
+          "key": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "status": { "enum": ["not_started", "in_progress", "done", "on_hold"] },
+          "progress": { "anyOf": [{ "$ref": "#/$defs/percent" }, { "type": "null" }] },
+          "planned_start": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
+          "planned_finish": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
+          "actual_start": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
+          "actual_finish": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
+          "cost": { "anyOf": [{ "$ref": "#/$defs/decimal" }, { "type": "null" }] },
+          "activities": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "name"],
+              "properties": {
+                "id": { "type": "string", "minLength": 1, "maxLength": 100 },
+                "name": { "type": "string", "maxLength": 500 }
+              }
+            }
+          },
+          "url": { "anyOf": [{ "type": "string", "pattern": "^/[^/]", "maxLength": 2000 }, { "type": "null" }] }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "uuid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "decimal": { "type": "string", "pattern": "^-?\\d{1,15}(\\.\\d{1,6})?$" },
+    "percent": { "type": "string", "pattern": "^(100(\\.0{1,4})?|\\d{1,2}(\\.\\d{1,4})?)$" }
+  }
+}

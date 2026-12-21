@@ -92,3 +92,17 @@ fn reasons_read_in_the_language_with_the_facet_kept() {
         assert!(!t.contains("ids.why"), "{t}");
     }
 }
+
+#[test]
+fn the_filter_and_the_search_pick_specifications() {
+    let mut m = wall_model();
+    let mut st = IdsState::default();
+    load(&mut st, &mut m, &file("client.ids", IDS));
+    let Some(Ok(rep)) = &st.report else { panic!("no report") };
+    let s = &rep.specs[0];
+    assert!(!s.ok());
+    assert!(visible(s, Filter::All, ""));
+    assert!(visible(s, Filter::Failing, "FIRE"));
+    assert!(!visible(s, Filter::Passing, ""));
+    assert!(!visible(s, Filter::All, "door"));
+}

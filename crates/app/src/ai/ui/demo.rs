@@ -259,9 +259,19 @@ fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
     start(app, which, prompt, provider, mode, grow)
 }
 
-/// `scene:NAME`: a building of `demo_buildings.json` or a frame of `demo_frames.json` as a model writes it, every call in one turn;
+/// `scene:project_NAME`: a whole project of `demo_projects.json`, its calls grouped in answers as
+/// a model sends them. `scene:NAME`: a building of `demo_buildings.json` or a frame of `demo_frames.json`, every call in one turn;
 /// `scene:NAME+services`: with its building services laid out after it.
 fn scene(name: &str) -> Result<(String, Vec<Vec<Script>>, ddc_ai::Mode), String> {
+    if name.starts_with("project_") {
+        let all: serde_json::Value = serde_json::from_str(include_str!("demo_projects.json")).map_err(|e| e.to_string())?;
+        let p = all.get(name).ok_or_else(|| format!("ai-demo scene:NAME: no project {name:?}"))?;
+        let call = |c: &serde_json::Value| Script::Tool { name: c[0].as_str().unwrap_or_default().to_string(), args: c[1].clone() };
+        let mut script: Vec<Vec<Script>> =
+            p["steps"].as_array().into_iter().flatten().map(|s| s.as_array().into_iter().flatten().map(call).collect()).collect();
+        script.push(vec![Script::Text("Drafted the project: building, fittings, services and drawings. Check it in the preview, then **Apply**.".into())]);
+        return Ok((p["prompt"].as_str().unwrap_or_default().to_string(), script, ddc_ai::Mode::Propose));
+    }
     let all: serde_json::Value = serde_json::from_str(include_str!("demo_buildings.json")).map_err(|e| e.to_string())?;
     let frames: serde_json::Value = serde_json::from_str(include_str!("demo_frames.json")).map_err(|e| e.to_string())?;
     let (name, services) = name.strip_suffix("+services").map_or((name, false), |n| (n, true));

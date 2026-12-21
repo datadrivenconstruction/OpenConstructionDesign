@@ -242,6 +242,8 @@ jobs:
           CARGO_TERM_COLOR: never
           # the ddc-io writer tests leave their .dwg files here for the independent reader below
           DDC_DWG_SAMPLES: ${{ runner.temp }}/dwg
+          # the ddc-io document tests leave their .odt files here for the ODF validator below
+          DDC_ODT_OUT: ${{ runner.temp }}/odt
         run: |
           app_built=
           # set only when asked: the tests re-pin when the variable exists, whatever its value
@@ -252,6 +254,11 @@ jobs:
             esac
             echo "== cargo test -p $p" >> check.log
             rc=0; python tools/known_tests.py run "$p" --out . -- --locked >> check.log 2>&1 || rc=$?; echo "[$p] exit $rc" >> check.log
+            # the ERP contract tests need the mock ERP, which is behind a feature
+            if [ "$p" = ddc-link ]; then
+              echo "== cargo test -p ddc-link --features mock-erp" >> check.log
+              rc=0; python tools/known_tests.py run ddc-link --out . -- --locked --features mock-erp >> check.log 2>&1 || rc=$?; echo "[ddc-link mock-erp] exit $rc" >> check.log
+            fi
           done
           # the lint targets of tests/cross.txt, per crate in one command; a crate tested whole above is skipped
           for c in $(echo $cross_targets | xargs -rn1 | cut -d: -f1 | sort -u); do
@@ -361,6 +368,29 @@ jobs:
           tail -n 60 energy_check.log
           cat energy_check.log >> check.log; echo "[independent energy validators] exit $rc" >> check.log
           [ "$rc" = 0 ] || echo "independent energy validators: exit $rc, see check.log" >> build_errors.txt
+      # the .odt documents of our writer checked by the OpenDocument schema validator (a pinned
+      # release, run here only as a test tool; nothing of it is linked or shipped)
+      - name: independent ODF validator
+        if: matrix.side == 'with' && runner.os == 'Linux' && contains(format(' {0} ', matrix.pkgs), ' ddc-io ')
+        shell: bash
+        env:
+          ODFVALIDATOR: "0.12.0"
+          ODFVALIDATOR_SHA256: 6809677e5f5d7f8a9f8bbfb70514d725308cf0ae316cd529d3bf550da3211c9b
+        run: |
+          jar="$RUNNER_TEMP/odfvalidator.jar"; out="$RUNNER_TEMP/odt"; rc=0
+          {
+            echo "== independent ODF validator $ODFVALIDATOR"
+            curl -fsSL -o "$jar" "https://repo1.maven.org/maven2/org/odftoolkit/odfvalidator/$ODFVALIDATOR/odfvalidator-$ODFVALIDATOR-jar-with-dependencies.jar" &&
+            echo "$ODFVALIDATOR_SHA256  $jar" | sha256sum -c - &&
+            test "$(ls "$out"/*.odt | wc -l)" -ge 2 &&
+            for f in "$out"/*.odt; do
+              java -jar "$jar" "$f" > "$f.log" 2>&1; cat "$f.log"
+              if grep -Eq "^(Error|ERROR|Fatal)|: Error|Error:" "$f.log"; then echo "not valid ODF: $f"; false; fi
+            done
+          } > odf_check.log 2>&1 || rc=$?
+          tail -n 40 odf_check.log
+          cat odf_check.log >> check.log; echo "[independent odf validator] exit $rc" >> check.log
+          [ "$rc" = 0 ] || echo "independent ODF validator: exit $rc, see check.log" >> build_errors.txt
       - name: failures
         if: always()
         shell: bash

@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "Bawiin ang pinakabagong hakbang ng undo log",
  "api.cmd.redo_step": "Ibalik ang hakbang na binawi",
  "api.cmd.check_ids": "Suriin ang model laban sa IDS",
+ "api.cmd.export_ids_report": "I-save ang ulat ng IDS check",
+ "api.cmd.ids_to_issues": "Mga isyu mula sa mga pagkabigo sa IDS",
  "api.cmd.open_sample": "Buksan ang sample na proyekto",
  "api.cmd.list_versions": "Ilista ang mga naka-save na bersyon ng proyekto",
  "api.cmd.compare_versions": "Ikumpara ang dalawang naka-save na bersyon",

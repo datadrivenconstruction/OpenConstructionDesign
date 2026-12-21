@@ -1305,7 +1305,7 @@ fn place_rooms() -> Schema {
     ])
 }
 
-const AUTHOR_SCENE_HELP: &str = "Plan: building or part, one undo. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are wall axes shared by neighbours; door/window on edge i (i to i+1), offset = centre from i. Any problem writes nothing.";
+const AUTHOR_SCENE_HELP: &str = "Plan: building or part. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are shared wall axes; door/window on edge i (i to i+1), offset = centre from i.";
 
 fn author_scene() -> Schema {
     let lv = || opt(str_max(80));
@@ -1334,7 +1334,8 @@ fn author_scene() -> Schema {
                     ("elevation", opt(num())),
                     ("height", opt(num())),
                     ("mode", opt(desc("merge, replace", str_max(20)))),
-                    ("stair", opt(desc("[x0,y0,x1,y1]: stair foot to top", arr_max(num(), 4)))),
+                    ("stair", opt(desc("[x0,y0,x1,y1]: foot to top", arr_max(num(), 4)))),
+                    ("repeat", opt(desc("storeys alike", int()))),
                 ]),
                 16,
             )),
@@ -1365,7 +1366,7 @@ fn author_scene() -> Schema {
                     ("level", lv()),
                     ("polygon", ring()),
                     ("kind", opt(desc("gable, hip, flat", str_max(20)))),
-                    ("slope", opt(desc("deg, default 30", num()))),
+                    ("slope", opt(desc("deg", num()))),
                     ("overhang", opt(num())),
                     ("offset", opt(num())),
                 ]),
@@ -1604,7 +1605,8 @@ fn write_documents() -> Schema {
         ("texts", opt(desc("Prose by section; none given: the answer lists sections, fields and gaps", arr_max(text(), 30)))),
         ("stated", opt(desc("Facts the person gave that the model does not hold", arr_max(stated(), 40)))),
         ("documents", opt(desc("Documents meant, by key; title and chapters make a new one or change one, both empty remove it", arr_max(document(), 10)))),
-        ("pdf", opt(desc("Also offer the documents as PDF or Word", bool_()))),
+        ("pack", opt(desc("Country template pack for titles and chapter prose: de, en, ru; your own texts stay", str_max(20)))),
+        ("pdf", opt(desc("Also offer the documents as PDF, Word or ODT", bool_()))),
     ])
 }
 
@@ -2824,8 +2826,24 @@ fn merge_copy() -> Schema {
 fn check_ids() -> Schema {
     obj(vec![
         ("path", opt(desc("A .ids file; without it the IDS loaded on the Checks tab", str_max(1000)))),
+        ("ifc", opt(desc("An .ifc file instead of the model", str_max(1000)))),
         ("spec", opt(desc("One specification only, by its name", str_max(500)))),
         ("limit", opt(desc("Failing elements listed per specification", int_range(0, 200)))),
+    ])
+}
+
+fn export_ids_report() -> Schema {
+    obj(vec![
+        ("path", opt(desc("As check_ids", str_max(1000)))),
+        ("ifc", opt(desc("As check_ids", str_max(1000)))),
+        ("format", opt(desc("Default html", enum_(&["html", "xlsx", "pdf"])))),
+    ])
+}
+
+fn ids_to_issues() -> Schema {
+    obj(vec![
+        ("path", opt(desc("As check_ids", str_max(1000)))),
+        ("spec", opt(desc("One specification only, by its name", str_max(500)))),
     ])
 }
 
@@ -3011,7 +3029,7 @@ fn place_fixtures() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("level", level_opt()),
+        ("level", opt(desc("Level id, level:ID, name, or all for every storey with rooms; default the current", one_of(vec![int(), str_()])))),
         (
             "items",
             opt(desc(
@@ -3029,7 +3047,7 @@ fn place_fixtures() -> Schema {
         (
             "furnish",
             opt(desc(
-                "Instead of items, furniture by room use: {rooms?, set? office|meeting|kitchen|bedroom|living, seats?, wall? north|south|east|west|wall:ID, families? a row along it}",
+                "Instead of items, furniture and sanitary ware by room use, {} for all: {rooms?, set? use, seats?, wall? north|south|east|west|wall:ID, families? in a row}",
                 map(),
             )),
         ),
@@ -3386,7 +3404,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("convert_meshes", "Plan: turn imported meshes into native elements by their best fit; the rest stay meshes.", convert_meshes).plan_item().with_effect(Effect::Overwrites),
     propose(CREATE_VIEWS, CREATE_VIEWS_HELP, create_views).plan_item(),
     propose("set_value_source", "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment, or lock alone; lock with refs locks one parameter on many elements. In a family text use the source statement instead.", set_value_source).plan_item().at_version(3).with_effect(Effect::Overwrites),
-    propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item().at_version(3),
+    propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item().at_version(4),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(3),
     propose("create_room", CREATE_ROOM_HELP, create_room).plan_item().at_version(3),
     propose("annotate_plans", "Plan: dimension and tag floor plans: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls and other tags, with a leader when moved. Nothing new: no_effect. Printed sheets: create_drawing_set.", annotate_plans).plan_item().at_version(3),
@@ -3403,7 +3421,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("place_viewport", "Plan: move, rescale or centre one view on a drawing sheet. A place where the view, its title or its marks would leave the frame or cover the title block is refused with the centres it may take. One undo step.", place_viewport).plan_item().with_effect(Effect::Overwrites),
     propose("dimension_view", "Plan: height and width dimension chains on a section or elevation: every level with the drawing's bottom and top, the grids, then the overall height and width. They print on every sheet showing the view; a crop that would cut them grows. A rerun replaces the chains of that direction.", dimension_view).plan_item().with_effect(Effect::Overwrites),
     propose("edit_sheets", "Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture.", edit_sheets).plan_item().with_effect(Effect::Overwrites),
-    propose("write_documents", "Plan: the project's text documents written from the model: design description, specification, room book (doc:rooms), technical report, short summary for the client, or one of your own for any other purpose. Without texts it lists documents, sections, fields with present values and gaps; then give prose by section naming values as {field}. They follow the model after every change. Place them with edit_sheets.", write_documents).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose("write_documents", "Plan: the project's text documents written from the model: design description, specification, room book (doc:rooms), technical report, short summary for the client, or one of your own for any other purpose. Without texts it lists documents, sections, fields with present values and gaps; then give prose by section naming values as {field}. They follow the model after every change. Place them with edit_sheets.", write_documents).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
     propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in). Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_visibility", "Plan: show or hide a category in one view; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
@@ -3430,7 +3448,9 @@ static CATALOG: &[ToolSpec] = &[
     propose(MASS_TO_FAMILY, MASS_TO_FAMILY_HELP, mass_to_family).plan_item(),
     propose(MAKE_FAMILY, MAKE_FAMILY_HELP, make_family).plan_item().with_effect(Effect::Overwrites).at_version(2),
     read("check_requirements", "Check the loaded information requirements: per category how many elements comply (198 of 202) and what is missing or invalid, with finding references for apply_fix. Only presence and form of values are checked: passing is not proof of code compliance.", check_requirements),
-    read("check_ids", "Check the model against a buildingSMART IDS 1.0 file (all facets and restrictions): per specification how many applicable elements pass, and per failing element which requirement is missing, wrong or prohibited. Elements are seen as the IFC export names them. Passing is not proof of code compliance.", check_ids),
+    read("check_ids", "Check the model, or an .ifc file, against a buildingSMART IDS 1.0 file: per specification how many elements pass, and per failing element which requirement is missing, wrong or prohibited.", check_ids),
+    read("export_ids_report", "Offer the check_ids report as a file the person saves.", export_ids_report),
+    propose("ids_to_issues", "Draft one issue per failing IDS specification; the person confirms each card.", ids_to_issues),
     read("requirements_report", "The loaded information requirements and the failing elements per category and parameter; `export` offers the report as a workbook the person saves. Passing is not proof of code compliance.", requirements_report),
     propose(
         "create_drawing_set",
@@ -4052,6 +4072,7 @@ mod tests {
         "set_3d_view",
         "underlay_on_sheets",
         "check_ids",
+        "export_ids_report",
         "open_sample",
         "pointcloud_list",
         "pointcloud_place",
@@ -4171,6 +4192,7 @@ mod tests {
         "apply_fix",
         "define_rule",
         "create_issue",
+        "ids_to_issues",
         "edit_wall_type",
         "copy_types_from",
         "drop_item",
@@ -4576,6 +4598,10 @@ mod tests {
         ok("requirements_report", json!({ "limit": 20, "export": true }));
         ok("check_ids", json!({ "path": "client.ids", "spec": "Walls", "limit": 10 }));
         bad("check_ids", json!({ "limit": 500 }));
+        ok("export_ids_report", json!({ "path": "client.ids", "format": "pdf" }));
+        bad("export_ids_report", json!({ "format": "docx" }));
+        ok("ids_to_issues", json!({ "spec": "Walls" }));
+        bad("ids_to_issues", json!({ "limit": 5 }));
         ok(
             "load_requirements",
             json!({ "text": "windows need a rating", "rows": [

@@ -103,6 +103,8 @@ pub mod wall_ext_ui;
 pub mod erp_panel;
 #[cfg(feature = "link")]
 pub mod erp_revisions;
+#[cfg(feature = "link")]
+pub mod erp_progress;
 pub mod explain_ui;
 pub mod gen_rules_ui;
 pub mod pdf_underlay;
@@ -179,6 +181,7 @@ pub mod web_io;
 #[cfg(target_arch = "wasm32")]
 pub mod web_worker;
 pub mod web_keep;
+pub mod web_probe;
 pub mod os_assoc;
 pub mod overlay;
 pub mod params_multi;
