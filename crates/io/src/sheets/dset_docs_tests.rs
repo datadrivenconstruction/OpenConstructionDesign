@@ -1570,11 +1570,14 @@ fn room_names_stand_off_the_runs_of_a_service() {
             _ => None,
         })
         .collect();
+    let walls = super::declutter::cut_edges(&d.prims, &|p| [p.0 * 10.0, p.1 * 10.0]);
     let mut seen = 0;
     for p in &d.prims {
         let ViewPrim::Tag { tag } = p else { continue };
-        let words = super::tag_lines(tag, "m\u{b2}", ".", true);
-        let (w, h) = super::tag_half(TagCat::Room, &words, super::weights("iso", 100.0).unwrap().tag);
+        // in as many lines as the sheet sets it
+        let th = super::weights("iso", 100.0).unwrap().tag;
+        let (words, _) = super::declutter::tag_words(tag, "m\u{b2}", ".", false, th, [tag.head.0 * 10.0, tag.head.1 * 10.0], &walls);
+        let (w, h) = super::tag_half(TagCat::Room, &words, th);
         let ddc_model::TagHost::Room(room) = tag.spec.host else { panic!("{words:?}") };
         let rings = m.room_quantities(room).unwrap().unwrap().rings;
         for c in [(-w, -h), (w, -h), (w, h), (-w, h)] {
