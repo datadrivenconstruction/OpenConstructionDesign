@@ -27,19 +27,42 @@ pub trait Pm: Copy {
     fn tanh_p(self) -> Self;
 }
 
+/// The root of the sum of squares: exact IEEE operations, so the same bits everywhere, and several
+/// times faster than a library `hypot` (it is the hottest call of picking). `libm` takes the
+/// lengths whose squares leave the range.
+#[inline]
+fn hypot(x: f64, y: f64) -> f64 {
+    let s = x * x + y * y;
+    if (1e-280..1e300).contains(&s) {
+        s.sqrt()
+    } else {
+        libm::hypot(x, y)
+    }
+}
+
+/// The squares of `f32` never leave the range of `f64`.
+#[inline]
+fn hypotf(x: f32, y: f32) -> f32 {
+    let (x, y) = (x as f64, y as f64);
+    if x.is_infinite() || y.is_infinite() {
+        return f32::INFINITY;
+    }
+    (x * x + y * y).sqrt() as f32
+}
+
 macro_rules! portable {
-    ($t:ty, $sin:ident, $cos:ident, $tan:ident, $asin:ident, $acos:ident, $atan:ident, $atan2:ident, $hypot:ident,
+    ($t:ty, $sincos:ident, $sin:ident, $cos:ident, $tan:ident, $asin:ident, $acos:ident, $atan:ident, $atan2:ident, $hypot:ident,
      $exp:ident, $ln:ident, $log10:ident, $log2:ident, $pow:ident, $cbrt:ident, $tanh:ident) => {
         impl Pm for $t {
             fn sin_p(self) -> Self { libm::$sin(self) }
             fn cos_p(self) -> Self { libm::$cos(self) }
             fn tan_p(self) -> Self { libm::$tan(self) }
-            fn sin_cos_p(self) -> (Self, Self) { (libm::$sin(self), libm::$cos(self)) }
+            fn sin_cos_p(self) -> (Self, Self) { libm::$sincos(self) }
             fn asin_p(self) -> Self { libm::$asin(self) }
             fn acos_p(self) -> Self { libm::$acos(self) }
             fn atan_p(self) -> Self { libm::$atan(self) }
             fn atan2_p(self, x: Self) -> Self { libm::$atan2(self, x) }
-            fn hypot_p(self, o: Self) -> Self { libm::$hypot(self, o) }
+            fn hypot_p(self, o: Self) -> Self { $hypot(self, o) }
             fn exp_p(self) -> Self { libm::$exp(self) }
             fn ln_p(self) -> Self { libm::$ln(self) }
             fn log10_p(self) -> Self { libm::$log10(self) }
@@ -51,12 +74,23 @@ macro_rules! portable {
     };
 }
 
-portable!(f64, sin, cos, tan, asin, acos, atan, atan2, hypot, exp, log, log10, log2, pow, cbrt, tanh);
-portable!(f32, sinf, cosf, tanf, asinf, acosf, atanf, atan2f, hypotf, expf, logf, log10f, log2f, powf, cbrtf, tanhf);
+portable!(f64, sincos, sin, cos, tan, asin, acos, atan, atan2, hypot, exp, log, log10, log2, pow, cbrt, tanh);
+portable!(f32, sincosf, sinf, cosf, tanf, asinf, acosf, atanf, atan2f, hypotf, expf, logf, log10f, log2f, powf, cbrtf, tanhf);
 
 #[cfg(test)]
 mod tests {
     use super::Pm;
+
+    #[test]
+    fn a_length_is_right_at_the_ends_of_the_range() {
+        assert_eq!((3.0f64.hypot_p(4.0), 0.0f64.hypot_p(0.0), (-7.3f64).hypot_p(0.0)), (5.0, 0.0, 7.3));
+        for k in [1e-300f64, 1e-160, 1e-140, 1e150, 1e200, 1e300] {
+            assert!(((3.0 * k).hypot_p(4.0 * k) / (5.0 * k) - 1.0).abs() < 1e-15, "{k}");
+        }
+        assert_eq!(f64::INFINITY.hypot_p(f64::NAN), f64::INFINITY);
+        assert!(f64::NAN.hypot_p(1.0).is_nan() && f32::NAN.hypot_p(1.0).is_nan());
+        assert_eq!((3.0f32.hypot_p(4.0), 3e30f32.hypot_p(4e30)), (5.0, 5e30));
+    }
 
     #[test]
     fn the_portable_functions_agree_with_the_platform_to_a_few_ulps() {
