@@ -347,3 +347,34 @@ fn plain_finishes_use_the_calm_texture_with_a_small_tile() {
         assert!(l.tile_m <= 1.0, "{k} tile {}", l.tile_m);
     }
 }
+
+/// Each class takes the pattern that shows what it is made of, not a stand-in.
+#[test]
+fn classes_with_an_own_pattern_use_it() {
+    use crate::material_look::look_by_key;
+    for (k, t) in [
+        ("stone", "stone"),
+        ("gravel", "gravel"),
+        ("soil", "soil"),
+        ("asphalt", "asphalt"),
+        ("roofing", "asphalt"),
+        ("roof_tile", "roof_tile"),
+        ("slate", "roof_tile"),
+        ("insulation", "insulation"),
+        ("rubber", "rubber"),
+        ("water", "water"),
+        ("paving", "stone"),
+    ] {
+        assert_eq!(look_by_key(k).unwrap().texture, t, "{k}");
+    }
+}
+
+/// Every pattern the renderer has is used by a class or a deliberate stand-in; a class never
+/// needs a roof or a ground to look like concrete.
+#[test]
+fn ground_and_roof_classes_are_not_concrete() {
+    use crate::material_look::look_by_key;
+    for k in ["stone", "gravel", "soil", "asphalt", "roofing", "roof_tile", "slate", "rubber", "insulation"] {
+        assert_ne!(look_by_key(k).unwrap().texture, "concrete", "{k}");
+    }
+}
