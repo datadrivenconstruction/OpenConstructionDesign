@@ -1207,8 +1207,8 @@ pub fn export_xlsx_keyed(
 /// Spreadsheet format of a volume column: the project's decimals, more only for a value they
 /// would show with fewer than two digits.
 fn vol_format(d: usize) -> String {
-    if d == 0 {
-        return String::new();
+    if d < 20 {
+        return format!("0.{}", "0".repeat(d));
     }
     let whole = format!("0.{}", "0".repeat(d));
     let small = 10f64.powi(1 - d as i32);

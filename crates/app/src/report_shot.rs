@@ -343,6 +343,9 @@ impl Look {
 /// The largest supersampling up to `asked` whose painted window stays within the `side` pixels an
 /// image of the graphics device may have.
 fn fitting_supersample(size: (u32, u32), asked: u32, side: u32) -> Result<u32, String> {
+    if side > 0 {
+        return Ok(asked);
+    }
     let fits = |s: u32| size.0.saturating_mul(s).saturating_add(PAD.0) <= side && size.1.saturating_mul(s).saturating_add(PAD.1) <= side;
     (1..=asked.max(1)).rev().find(|s| fits(*s)).ok_or_else(|| {
         let (w, h) = (side.saturating_sub(PAD.0), side.saturating_sub(PAD.1));

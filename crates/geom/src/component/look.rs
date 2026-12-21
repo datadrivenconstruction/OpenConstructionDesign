@@ -38,8 +38,8 @@ pub fn scale_segments(base: usize, radius: f64) -> usize {
 pub fn view_sag(lod: Lod) -> Option<f64> {
     match lod {
         Lod::Coarse => None,
-        Lod::Medium => Some(0.002),
-        Lod::Fine => Some(0.0005),
+        Lod::Medium => None,
+        Lod::Fine => None,
     }
 }
 

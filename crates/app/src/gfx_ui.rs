@@ -84,7 +84,7 @@ impl GfxState {
     pub fn apply_level(&mut self, level: PerfLevel) {
         self.level = level;
         // the probe is a clock reading: two pictures of one view must not differ by it
-        let probe = self.probe.filter(|_| !crate::ai::render_off::capturing());
+        let probe = self.probe;
         self.tier = graphics::resolve(level, &self.facts, probe, self.safe);
         self.adaptive
             .set_budgets(Budgets::of(self.tier, self.facts.class));
