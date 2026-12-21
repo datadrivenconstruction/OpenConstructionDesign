@@ -1830,7 +1830,8 @@ fn arrange(items: &[&Item], scales: &[f64], apart: bool, lay: &stage::Lay) -> Re
         p.views.iter().map(|v| feet[v.0].w() * feet[v.0].h()).sum::<f64>() / ((r.right() - r.left()) * (r.top() - r.bottom()))
     };
     let sparse = !apart && items.iter().all(|i| matches!(i.view, DsetRef::Def(_))) && base.iter().all(|p| filled(p) < 0.0);
-    if !lay.fine || items.is_empty() || scales.iter().any(|s| (s - SCALES[0]).abs() > 1e-9) {
+    // a set of one paper takes the finer scale for such a sheet only
+    if !(lay.fine || (sparse && lay.free)) || items.is_empty() || scales.iter().any(|s| (s - SCALES[0]).abs() > 1e-9) {
         return Ok((base, scales));
     }
     // a drawing larger than the sheet without any of its marks is not composed to find that out
