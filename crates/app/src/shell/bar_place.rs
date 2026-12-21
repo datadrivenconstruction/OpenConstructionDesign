@@ -20,7 +20,7 @@ pub enum BarMode {
 }
 
 /// What a bar without a saved choice shows.
-pub const DEFAULT_MODE: BarMode = BarMode::Full;
+pub const DEFAULT_MODE: BarMode = BarMode::Slim;
 
 impl BarMode {
     pub const ALL: [BarMode; 3] = [BarMode::Slim, BarMode::Full, BarMode::Hidden];

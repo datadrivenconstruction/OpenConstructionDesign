@@ -5,5 +5,6 @@
  "ctxbar.pin_bottom": "تثبيت على الحافة السفلى",
  "ctxbar.slim": "الإجراءات فقط",
  "ctxbar.full": "مع القيم والحواف والوصلات",
- "ctxbar.hide": "إخفاء مع إبقاء المقبض"
+ "ctxbar.hide": "إخفاء مع إبقاء المقبض",
+ "ctxbar.show_props": "الخصائص"
 }

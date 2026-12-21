@@ -5,5 +5,6 @@
  "ctxbar.pin_bottom": "Pin to the bottom edge",
  "ctxbar.slim": "Actions only",
  "ctxbar.full": "With values, edges and joins",
- "ctxbar.hide": "Hide, keep this handle"
+ "ctxbar.hide": "Hide, keep this handle",
+ "ctxbar.show_props": "Properties"
 }

@@ -611,6 +611,14 @@ impl EditorApp {
             ui.set_min_height(k::BUTTON);
             ui.spacing_mut().item_spacing.x = k::INSET;
             self.click_actions(ui, &bar, cat_key, out);
+            // the values are in the docked properties; when the user folded them, a button, no forced opening
+            if !self.props_expanded() {
+                let th = self.sh.theme.clone();
+                let text = ddc_ui::rtl::display(&self.sh.cat.t("ctxbar.show_props")).into_owned();
+                if ddc_ui::widgets::Button::secondary(&text).show(ui, &th).clicked() {
+                    *out = Some("ui.panel.props_show".into());
+                }
+            }
         });
         self.chrome.rail.click = bar;
     }
