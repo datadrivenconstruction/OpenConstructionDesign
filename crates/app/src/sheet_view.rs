@@ -2905,12 +2905,47 @@ pub fn drawing_set_now(ed: &mut Editor, ui: Lang) -> Result<Vec<i64>, String> {
     drawing_set_at(ed, "", ui)
 }
 
+/// A plan and a section that jogs, on one sheet.
+fn jog_sheet(ed: &mut Editor) -> Result<Vec<i64>, String> {
+    let e = |e: ddc_model::Error| e.to_string();
+    let bb = ed.model.plan_bbox().map_err(e)?.ok_or("empty")?;
+    let (w, h) = (bb[2] - bb[0], bb[3] - bb[1]);
+    let s = ddc_model::SectionSpec {
+        kind: ddc_model::ViewKind::Section,
+        name: "S".into(),
+        a: (bb[0] - 1.0, bb[1] + h * 0.3),
+        b: (bb[2] + 1.0, bb[1] + h * 0.3),
+        depth: 30.0,
+        far_clip: false,
+        steps: vec![(1.0 + w * 0.45, h * 0.4)],
+    };
+    let v = ed.model.add_view_def(&s).map_err(e)?;
+    let level = ed.level;
+    let id = ed
+        .model
+        .add_sheet(&ddc_model::SheetDef { number: "J-1".into(), name: "Jog".into(), paper: "A1".into(), landscape: true, standard: "iso".into(), fields: Default::default() })
+        .map_err(e)?;
+    for (view, y) in [(ViewRef::Plan { level, cut: 1.2 }, 420.0), (ViewRef::View(v), 150.0)] {
+        let d = ddc_model::ViewportDef { sheet: id, view, scale: 100.0, center: (330.0, y), crop: None, title: "S".into() };
+        ed.model.add_viewport(&d).map_err(e)?;
+    }
+    ed.reload().map_err(e)?;
+    Ok(vec![id])
+}
+
 /// [`drawing_set_now`] for a stage; empty: the stage the project has, else permit.
 pub fn drawing_set_at(ed: &mut Editor, stage: &str, ui: Lang) -> Result<Vec<i64>, String> {
     let a = match stage {
         "" => serde_json::json!({}),
+        s if s.contains(' ') => {
+            let w: Vec<&str> = s.split(' ').collect();
+            serde_json::json!({ "stage": w[0], "paper": w[1], "scale": w[2].parse::<f64>().unwrap_or(100.0) })
+        }
         s => serde_json::json!({ "stage": s }),
     };
+    if stage.ends_with(" jog") {
+        return jog_sheet(ed);
+    }
     let (o, _) = crate::ai::dset_tool::options_for(&ed.model, &a, ui.code())?;
     build_drawing_set(ed, o, ui)
 }
