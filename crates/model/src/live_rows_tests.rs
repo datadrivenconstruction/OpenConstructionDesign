@@ -209,7 +209,7 @@ fn an_index_prepared_in_portions_is_the_index_of_the_whole() {
     }
     assert!(portions > 4, "{portions} portions of {} walls", ids.len());
     let near = crate::regen::near_passes();
-    m.set_wall_axis(ids[80], specs[80].a, (specs[80].b.0 + 0.5, specs[80].b.1 + 0.5)).unwrap();
+    m.set_wall_axis(ids[80], specs[80].a, (specs[80].b.0 - 2.0, specs[80].b.1)).unwrap();
     assert_eq!(crate::regen::near_passes(), near + 1, "the first edit recomputes its neighbours only");
     let full = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
     crate::regen::full(&full.db).unwrap();
