@@ -20,8 +20,9 @@ pub fn corners(c: V2, hw: f64, hh: f64, angle: f64) -> [V2; 4] {
 /// The point of the turned box's border nearest to `aim`: where a leader to `aim` leaves the
 /// frame. `aim` inside the box gives `aim` itself.
 pub fn border_toward(c: V2, hw: f64, hh: f64, angle: f64, aim: V2) -> V2 {
-    let local = turn(c, -angle, aim) - c;
-    turn(c, angle, c + v2(local.x.clamp(-hw, hw), local.y.clamp(-hh, hh)))
+    let (sn, cs) = angle.sin_cos();
+    let (bx, by) = (hw * cs.abs() + hh * sn.abs(), hw * sn.abs() + hh * cs.abs());
+    v2(aim.x.clamp(c.x - bx, c.x + bx), aim.y.clamp(c.y - by, c.y + by))
 }
 
 /// `q` in the box's own axes (x along the text, y across), origin at the middle.
