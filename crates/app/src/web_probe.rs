@@ -83,10 +83,9 @@ mod tests {
         assert!(has("Plan label"), "{got:?}");
         assert!(has("Wall length 4.20"), "{got:?}");
         assert!(!has("cut away"), "{got:?}");
-        let at = got.iter().find(|p| p.text == "Plan label").unwrap().rect;
-        assert!(at.width() > 20.0 && at.height() > 5.0, "{at:?}");
-        let area = got.iter().find(|p| p.text == "Wall length 4.20").unwrap().rect;
-        assert!(area.min.x >= 300.0, "{area:?}");
+        let place = |s: &str| got.iter().find(|p| p.text == s).unwrap().rect.min;
+        assert!(place("Plan label").x < 100.0, "{got:?}");
+        assert!(place("Wall length 4.20").x >= 300.0, "{got:?}");
     }
 
     #[test]
