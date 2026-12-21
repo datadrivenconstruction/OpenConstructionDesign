@@ -642,8 +642,8 @@ fn fit(rect: egui::Rect, pts: &[(f64, f64)]) -> Option<impl Fn(&(f64, f64)) -> e
 }
 
 /// Plan of one storey: rooms outlined, circulation shaded.
-fn plan_thumb(ui: &mut egui::Ui, st: Option<&StoreyView>) {
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), SKETCH_H), egui::Sense::hover());
+fn plan_thumb(ui: &mut egui::Ui, st: Option<&StoreyView>, w: f32) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(w, SKETCH_H), egui::Sense::hover());
     let Some(st) = st else { return };
     let Some(at) = fit(rect, &st.slab) else { return };
     let (ink, shade) = (ui.visuals().text_color(), ui.visuals().faint_bg_color);
@@ -658,8 +658,8 @@ fn plan_thumb(ui: &mut egui::Ui, st: Option<&StoreyView>) {
 }
 
 /// Axonometric of every storey slab, stacked at its level.
-fn mass_thumb(ui: &mut egui::Ui, v: &LayoutView) {
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), SKETCH_H), egui::Sense::hover());
+fn mass_thumb(ui: &mut egui::Ui, v: &LayoutView, w: f32) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(w, SKETCH_H), egui::Sense::hover());
     let (c, s) = (std::f64::consts::FRAC_PI_6.cos(), std::f64::consts::FRAC_PI_6.sin());
     let iso = |p: &(f64, f64), z: f64| ((p.0 - p.1) * c, (p.0 + p.1) * s + z);
     let rings: Vec<Vec<(f64, f64)>> = v.storeys.iter().map(|st| st.slab.iter().map(|p| iso(p, st.elevation)).collect()).collect();
@@ -721,8 +721,12 @@ fn layouts_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
             ui.push_id(("gen_rules.lay", i), |ui| {
                 kit::section_title(ui, cat.tf("gen.variant", &[("n", &(i + 1).to_string())]));
                 ui.add(egui::Label::new(strategy_text(cat, &v.strategy)).wrap());
-                plan_thumb(ui, v.storeys.get(w.lay_storey));
-                mass_thumb(ui, v);
+                // plan and massing side by side, so the table below stays in view
+                let half = ((ui.available_width() - space::SM) / 2.0).max(0.0);
+                ui.horizontal(|ui| {
+                    plan_thumb(ui, v.storeys.get(w.lay_storey), half);
+                    mass_thumb(ui, v, half);
+                });
                 let units = units_text(&v.metrics["units"]);
                 if !units.is_empty() {
                     ui.add(egui::Label::new(cat.tf("gen.layouts.units", &[("units", &units)])).wrap());
@@ -742,10 +746,11 @@ fn layouts_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
         ui.end_row();
         for key in METRICS {
             ui.label(cat.t(&format!("gen.metric.{key}")));
-            let best = lays.best[key].as_u64().map(|b| b as usize - 1);
-            for (i, v) in lays.cards.iter().enumerate() {
+            // every variant that ties the best value is marked
+            let top = lays.best[key].as_u64().and_then(|b| lays.cards.get(b as usize - 1)).map(|c| metric_text(key, &c.metrics[key], nf));
+            for v in &lays.cards {
                 let t = metric_text(key, &v.metrics[key], nf);
-                if best == Some(i) {
+                if top.as_deref() == Some(t.as_str()) {
                     let hi = egui::RichText::new(t).strong().background_color(ui.visuals().selection.bg_fill);
                     ui.label(hi).on_hover_text(cat.t("gen.layouts.best"));
                 } else {
