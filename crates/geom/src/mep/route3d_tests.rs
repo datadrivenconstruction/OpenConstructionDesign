@@ -887,6 +887,29 @@ fn heads_a_common_main_cannot_reach_get_their_own() {
     check_tree(&s, &t, &laid);
 }
 
+/// A port takes one main: where only one of many targets is open to a main for all, that one is
+/// found and the others tee into its run through their narrow gaps.
+#[test]
+fn the_main_of_a_port_is_tried_to_every_target() {
+    let wall = |x0: f64, x1: f64| Obstacle::aabb(v3(x0, 5.0, 0.0), v3(x1, 5.2, 4.0), Pass::Block, 1);
+    let at = |i: usize| 4.0 + 2.0 * i as f64;
+    let half = |i: usize| if i == 3 { 0.6 } else { 0.15 };
+    let mut solid = vec![wall(-3.0, at(0) - half(0)), wall(at(8) + half(8), 26.0)];
+    solid.extend((0..8).map(|i| wall(at(i) + half(i), at(i + 1) - half(i + 1))));
+    let rules = storey_rules(v2(22.0, 10.0), vec![3.2, 2.95]);
+    let source = Source::Terminal(port(1.0, 2.0, 1.4, UP));
+    let to: Vec<Terminal> = (0..9).map(|i| port(at(i), 7.0, 2.7, UP)).collect();
+    let lane = |of: &[usize]| {
+        let c = if of.len() == 1 { 0.1 } else { 0.2 + 0.02 * of.len() as f64 };
+        Lane { clearance: c, lift: c, min_leg: 0.4, tangent: 0.15, tee_leg: 0.5, main: 0.1 }
+    };
+    let sizing = Sizing { lane: &lane, source: 0.1, riser: 0.0 };
+    let t = route_tree_sized(&Index::new(solid), &rules, &source, &to, &mut RoutedIndex::default(), Some(&sizing));
+    assert!(t.failed.is_empty(), "{:?} {:?}", t.failed, t.why);
+    assert_eq!(t.branches[0].target, 3);
+    assert_eq!(t.branches.iter().filter(|b| b.parent.is_none()).count(), 1);
+}
+
 /// Whole storeys, plain and sized: time and places looked at are printed, the trees are sound,
 /// nothing reachable is left and the work stays in proportion to the targets.
 #[test]
