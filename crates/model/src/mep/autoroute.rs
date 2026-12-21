@@ -299,10 +299,14 @@ struct SlabInfo {
     z1: f64,
 }
 
-/// How far around a connector its way out is looked for, m.
-const AROUND: f64 = 3.0;
-/// Diameter of the least run, for a connector without a size of its own, m.
-const LEAST_RUN: f64 = 0.05;
+/// How far a planning goes: the whole network, the riser of a layout alone, or only the test of
+/// each target's way out, by the very search the network would grow in.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Only {
+    All,
+    Riser,
+    Ways,
+}
 
 /// The straight a connector needs before a run of its own size can turn, with that run's size.
 fn way_out(p: &WorldPort) -> Option<Routed> {
@@ -1019,11 +1023,11 @@ impl Model {
         let bodies = Self::bodies_of(site, req);
         if bodies.is_empty() {
             let before = (domain_of(req.kind) == Domain::Duct).then(|| site.clone());
-            let best = Self::plan_clear(site, known, req, (&[], &[]), false);
+            let best = Self::plan_clear(site, known, req, (&[], &[]), Only::All);
             return Self::or_flat(site, known, before, req, &[], best);
         }
         let mut tried = site.clone();
-        let clear = Self::plan_clear(&mut tried, known, req, (&bodies, &bodies), false);
+        let clear = Self::plan_clear(&mut tried, known, req, (&bodies, &bodies), Only::All);
         if clear.as_ref().is_ok_and(|r| r.1.failed.is_empty()) {
             *site = tried;
             return clear;
@@ -1037,7 +1041,7 @@ impl Model {
             *site = tried;
             return Self::or_flat(site, known, before, req, &bodies, clear);
         }
-        let through = Self::plan_clear(site, known, req, (&[], &bodies), false);
+        let through = Self::plan_clear(site, known, req, (&[], &bodies), Only::All);
         let best = match (clear, through) {
             (Ok(c), Ok(t)) if c.1.failed.len() > t.1.failed.len() => Ok(t),
             (Ok(c), _) => {
@@ -1063,7 +1067,7 @@ impl Model {
         let free = req.size.is_none() && req.plenum.is_none() && req.friction.is_none() && !req.rect;
         let Some(mut flat_site) = before.filter(|_| missed > 0 && free) else { return best };
         let flat = NetReq { rect: true, flat: true, ..req.clone() };
-        match Self::plan_clear(&mut flat_site, known, &flat, (bodies, bodies), false) {
+        match Self::plan_clear(&mut flat_site, known, &flat, (bodies, bodies), Only::All) {
             Ok(f) if f.1.failed.len() < missed => {
                 *site = flat_site;
                 Ok(f)
@@ -1379,7 +1383,7 @@ impl Model {
             let bodies = Self::bodies_of(site, &reqs[i]);
             let from = site.laid();
             // one refused here is refused, with its reason, when its storey is planned
-            let _ = Self::plan_clear(site, &known[i], &reqs[i], (&bodies, &bodies), true);
+            let _ = Self::plan_clear(site, &known[i], &reqs[i], (&bodies, &bodies), Only::Riser);
             from
         };
         // each storey sees what stood before and the risers of the storeys before it
@@ -1452,13 +1456,12 @@ impl Model {
         Ok((out.build, notes))
     }
 
-    /// The connectors of these components that have no way out: their own straight, and the room
-    /// past it, barred by the structure, an opening or another body: the obstacles the router
-    /// keeps clear of. Runs are left aside: a later one may still move. What bars it: the tag of
-    /// an obstacle, 0 nothing at the start.
+    /// The connectors of these components that have no way out: for each system and storey, the
+    /// router's own search (its obstacles, gap, lattice and runs) is set up as for a network to
+    /// them and asked whether a run gets out of each port. A connector already joined has its way.
+    /// What bars it: the tag of an obstacle, -1 a run, 0 nothing at the start.
     pub fn mep_ways_out(&self, comps: &[i64]) -> Result<Vec<(i64, String, i64)>, Error> {
         let site = self.read_site()?;
-        // a connector a run is joined to has its way already
         let joined: std::collections::HashSet<(i64, String)> =
             self.mep_port_links(None)?.into_iter().map(|l| (l.comp, l.connector)).collect();
         let mut ports: Vec<&WorldPort> = site
@@ -1467,35 +1470,38 @@ impl Model {
             .filter(|p| comps.contains(&p.comp) && !joined.contains(&(p.comp, p.name.clone())))
             .collect();
         ports.sort_by(|a, b| a.comp.cmp(&b.comp).then(a.name.cmp(&b.name)));
-        let mut out = vec![];
+        let mut groups: Vec<NetReq> = vec![];
         for p in ports {
-            // a connector sized by what flows through it has no size of its own yet: the least run
-            let least = WorldPort { size: LEAST_RUN, height: None, ..p.clone() };
-            let Some(w) = way_out(p).or_else(|| way_out(&least)) else { continue };
-            let at = pv(p.at);
-            let inside = |o: &Obstacle| {
-                let (lo, hi) = (o.ring[0], o.ring[2]);
-                (lo.x..=hi.x).contains(&at.x) && (lo.y..=hi.y).contains(&at.y) && (o.z0..=o.z1).contains(&at.z)
+            let Some(kind) = SystemKind::ALL.into_iter().find(|k| super::manual::accepts(p, *k)) else { continue };
+            let level: i64 = self.db.query_row("SELECT level FROM comp WHERE id=?1", [p.comp], |r| r.get(0))?;
+            let at = groups.iter().position(|g| g.kind == kind && g.level == level);
+            let g = match at {
+                Some(i) => &mut groups[i],
+                None => {
+                    // the riser stands at the first connector: the test is of the ports alone
+                    let from = RouteFrom::Riser { x: p.at.0, y: p.at.1 };
+                    groups.push(NetReq::new(&format!("ways out {}", kind.name()), kind, level, from));
+                    groups.last_mut().expect("pushed")
+                }
             };
-            let bodies = site.bodies.iter().filter(|(c, o)| *c != Some(p.comp) && !inside(o)).map(|b| &b.1);
-            let ix = Index::new(site.obstacles.iter().chain(bodies).cloned().collect());
-            let tangent = (w.b - w.a).len() / 1.05;
-            let layers: Vec<f64> = (-6..=8).map(|k| at.z + 0.4 * k as f64).collect();
-            let bounds = (v2(at.x - AROUND, at.y - AROUND), v2(at.x + AROUND, at.y + AROUND));
-            // the router keeps its gap to everything around a run
-            let clearance = w.clearance + GAP;
-            let mut rules = Rules::new(clearance, tangent.max(0.1), layers, bounds);
-            rules.tangent = tangent;
-            let t = Terminal { at, dir: Some((w.b - w.a).normalized()) };
-            let shut = route3d::ways_out(&ix, &rules, &[t], RoutedIndex::default());
-            if std::env::var_os("DDC_LAYOUT_TRACE").is_some() {
-                eprintln!("MEP-WAYOUT comp:{}/{} at {at:.2?} way {:.2?} clearance {clearance:.3} {:.2?}", p.comp, p.name, w.b, shut.first());
-            }
-            if let Some(s) = shut.first().filter(|s| !route3d::gets_out(s)) {
+            g.to.push((p.comp, p.name.clone()));
+        }
+        let mut out = vec![];
+        for req in self.by_country(&site, &groups)? {
+            let mut site = site.clone();
+            // a request the router refuses as a whole names no connector here: placing stays
+            let Ok(known) = self.known(&site, &req) else { continue };
+            let bodies = Self::bodies_of(&site, &req);
+            let Ok((_, m)) = Self::plan_clear(&mut site, &known, &req, (&bodies, &bodies), Only::Ways) else { continue };
+            for ((comp, conn), s) in m.failed.into_iter().zip(m.shut) {
+                if std::env::var_os("DDC_LAYOUT_TRACE").is_some() {
+                    eprintln!("MEP-WAYOUT comp:{comp}/{conn} {} level {} closed {s:.2?}", req.kind.name(), req.level);
+                }
                 let by = s.by.iter().copied().find(|b| *b != 0).unwrap_or(0);
-                out.push((p.comp, p.name.clone(), by));
+                out.push((comp, conn, by));
             }
         }
+        out.sort();
         Ok(out)
     }
 
@@ -1740,14 +1746,14 @@ impl Model {
         Ok((targets, loads))
     }
 
-    /// `avoid` blocks the way, `seen` is counted when hit. `riser_only`: lays the riser of a layout
-    /// in `site` and stops there.
+    /// `avoid` blocks the way, `seen` is counted when hit. `Only::Riser`: lays the riser of a layout
+    /// in `site` and stops there; `Only::Ways`: names the targets closed in, as `failed` and `shut`.
     fn plan_clear(
         site: &mut Site,
         known: &Known,
         req: &NetReq,
         (avoid, seen): (&[Obstacle], &[Obstacle]),
-        riser_only: bool,
+        only: Only,
     ) -> Result<(MepBuild, RouteMetrics), Error> {
         if req.to.is_empty() {
             return invalid("mep.err.no_targets");
@@ -2118,6 +2124,16 @@ impl Model {
                 rules.heads = own.map(|c| (c.1.clone(), c.2 + up)).collect();
             }
             let mut others = base_others.clone();
+            if only == Only::Ways {
+                let mut m = RouteMetrics::default();
+                for (i, shut) in route3d::ways_out(&ix, &rules, &source, &targets, others, sizing).into_iter().enumerate() {
+                    if let Some(shut) = shut {
+                        m.failed.push(req.to[i].clone());
+                        m.shut.push(shut);
+                    }
+                }
+                return Ok((MepBuild::default(), m));
+            }
             if let Some((a, b)) = ris {
                 // a riser of this system: other systems' risers keep clear of it; the stack it
                 // continues meets it at the joints
@@ -2133,7 +2149,7 @@ impl Model {
                     return invalid("mep.err.riser_blocked");
                 }
             }
-            if riser_only {
+            if only == Only::Riser {
                 if let Some((a, b)) = ris {
                     site.lay_riser(&req.name, a, b);
                     site.others.push(routed(&rise.0, a, b));

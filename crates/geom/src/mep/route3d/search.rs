@@ -302,7 +302,7 @@ const LOST: usize = 1500;
 /// Steps of a field, or of a path, after which the start is checked for a way out at all, and the
 /// places that check looks at.
 const LONG: usize = 1000;
-pub(super) const POCKET: usize = 400;
+const POCKET: usize = 400;
 
 /// Edges barred for one path before it is given up.
 const BARRED: usize = 64;
@@ -1069,6 +1069,20 @@ impl<'a> Search<'a> {
         false
     }
 
+    /// The gap a run keeps on the straight off its port.
+    fn start_gap(&self, end: Option<EndRun>) -> f64 {
+        end.map_or(self.lane.clearance, |e| e.clearance.min(self.lane.clearance))
+    }
+
+    /// Whether a run from this start gets out of the pocket around it: the test every path
+    /// makes once it is long, made at once.
+    pub fn opens(&mut self, start: V3, dir: Option<u8>, end: Option<EndRun>) -> bool {
+        let Some(n0) = self.lat.node(start) else { return false };
+        let d0 = heading(dir.unwrap_or(NONE)).0;
+        let c0 = self.start_gap(end);
+        self.gets_out(n0, d0, c0, None, POCKET)
+    }
+
     /// What bars the ways out around a start.
     pub fn shut(&mut self, start: V3, dir: Option<u8>, c: f64) -> Shut {
         let mut out = Shut::default();
@@ -1174,7 +1188,7 @@ impl<'a> Search<'a> {
         self.barred.clear();
         self.sealed = false;
         self.why = Why::CutOff;
-        let c0 = end.map_or(self.lane.clearance, |e| e.clearance.min(self.lane.clearance));
+        let c0 = self.start_gap(end);
         let to = goal.map(|g| g.0);
         let mut out = |s: &mut Self| {
             s.sealed = !s.gets_out(n0, d0, c0, to, POCKET);

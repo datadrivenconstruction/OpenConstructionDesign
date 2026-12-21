@@ -776,57 +776,10 @@ pub fn route_tree_sized(
     others: &mut RoutedIndex,
     sizing: Option<&Sizing<'_>>,
 ) -> Tree {
-    let mut ports: Vec<(Terminal, Option<EndRun>)> = targets
-        .iter()
-        .enumerate()
-        .map(|(i, t)| (*t, rules.ends.get(i).copied().flatten()))
-        .collect();
-    if let Source::Terminal(t) = source {
-        ports.push((*t, None));
-    }
-    let moved = reachable_layers(rules, &ports);
+    let moved = reachable_layers(rules, &ports_of(rules, source, targets));
     let rules = moved.as_ref().unwrap_or(rules);
     let end_of = |i: usize| rules.ends.get(i).copied().flatten();
-    let mut extra: Vec<V3> = vec![];
-    for (i, t) in targets.iter().enumerate() {
-        extra.push(t.at);
-        extra.push(escape(t, rules, end_of(i)).0);
-    }
-    match source {
-        Source::Terminal(t) => {
-            extra.push(t.at);
-            extra.push(escape(t, rules, None).0);
-        }
-        Source::Lines(l) => {
-            for (a, b) in l {
-                extra.push(*a);
-                extra.push(*b);
-                for z in &rules.layers {
-                    if (a.z.min(b.z)..=a.z.max(b.z)).contains(z) {
-                        extra.push(v3(a.x, a.y, *z));
-                    }
-                }
-            }
-        }
-    }
-    let mut s = Search::new(ix, rules, &extra, std::mem::take(others));
-    s.routed = vec![false; targets.len()];
-    if let Source::Lines(l) = source {
-        s.touch(l);
-        for &(a, b) in l.iter().filter(|_| sizing.is_some_and(|z| z.riser > 0.0)) {
-            s.keep_clear(Routed::new(a, b, sizing.map_or(0.0, |z| z.riser)));
-        }
-    }
-    for (i, t) in targets.iter().enumerate().filter(|(_, t)| t.dir.is_some()) {
-        let clearance = end_of(i).map_or(rules.clearance, |e| e.clearance);
-        s.reserve(i, Routed { a: t.at, b: escape(t, rules, end_of(i)).0, clearance, lift: clearance });
-    }
-    let single: Vec<Lane> = (0..targets.len())
-        .map(|i| sizing.map_or_else(|| rules.lane(), |z| (z.lane)(&[i])))
-        .collect();
-    let least = rules.ends.iter().flatten().fold(rules.clearance, |a, e| a.min(e.clearance));
-    let least = single.iter().fold((least, least), |a, l| (a.0.min(l.clearance), a.1.min(l.lift)));
-    s.smallest(least.0, least.1);
+    let (s, single, least) = search_for(ix, rules, source, targets, std::mem::take(others), sizing);
     // a tee keeps a leg from either end of the straight it is on and from the next tee: the
     // branch's own straight (`tee_leg`) is off the main, so two tees need not hold two of it;
     // a grid of that cell answers "any close?" in O(1)
@@ -915,33 +868,104 @@ pub fn route_tree_sized(
     tree
 }
 
-/// What bars the way out of each port: its own straight (`rules.tangent`) and the places a run
-/// gets to past it, as for a target no path reached. A port with more than a pocket of places
-/// around its straight has a way on to wherever a network is.
-pub fn ways_out(ix: &Index, rules: &Rules, ports: &[Terminal], others: RoutedIndex) -> Vec<Shut> {
-    let mut extra: Vec<V3> = vec![];
-    for t in ports {
-        extra.push(t.at);
-        extra.push(escape(t, rules, None).0);
-    }
-    let mut s = Search::new(ix, rules, &extra, others);
-    s.routed = vec![false; ports.len()];
-    let lane = rules.lane();
-    s.smallest(lane.clearance, lane.lift);
-    ports
+/// Every port of a tree with its own straight: the targets', then the source's.
+fn ports_of(rules: &Rules, source: &Source, targets: &[Terminal]) -> Vec<(Terminal, Option<EndRun>)> {
+    let mut ports: Vec<(Terminal, Option<EndRun>)> = targets
         .iter()
-        .map(|t| {
-            let (e, dir, _) = escape(t, rules, None);
-            s.take(lane);
-            s.begin();
-            Shut { at: t.at, ..s.shut(e, dir, lane.clearance) }
-        })
-        .collect()
+        .enumerate()
+        .map(|(i, t)| (*t, rules.ends.get(i).copied().flatten()))
+        .collect();
+    if let Source::Terminal(t) = source {
+        ports.push((*t, None));
+    }
+    ports
 }
 
-/// Whether a run gets out of the pocket around a start `ways_out` looked at.
-pub fn gets_out(s: &Shut) -> bool {
-    s.places > search::POCKET
+/// The search a tree grows in: its lattice, the ports' straights kept for their own runs, the
+/// size of each target's run and the least of all sizes.
+fn search_for<'a>(
+    ix: &'a Index,
+    rules: &'a Rules,
+    source: &Source,
+    targets: &[Terminal],
+    others: RoutedIndex,
+    sizing: Option<&Sizing<'_>>,
+) -> (Search<'a>, Vec<Lane>, (f64, f64)) {
+    let end_of = |i: usize| rules.ends.get(i).copied().flatten();
+    let mut extra: Vec<V3> = vec![];
+    for (i, t) in targets.iter().enumerate() {
+        extra.push(t.at);
+        extra.push(escape(t, rules, end_of(i)).0);
+    }
+    match source {
+        Source::Terminal(t) => {
+            extra.push(t.at);
+            extra.push(escape(t, rules, None).0);
+        }
+        Source::Lines(l) => {
+            for (a, b) in l {
+                extra.push(*a);
+                extra.push(*b);
+                for z in &rules.layers {
+                    if (a.z.min(b.z)..=a.z.max(b.z)).contains(z) {
+                        extra.push(v3(a.x, a.y, *z));
+                    }
+                }
+            }
+        }
+    }
+    let mut s = Search::new(ix, rules, &extra, others);
+    s.routed = vec![false; targets.len()];
+    if let Source::Lines(l) = source {
+        s.touch(l);
+        for &(a, b) in l.iter().filter(|_| sizing.is_some_and(|z| z.riser > 0.0)) {
+            s.keep_clear(Routed::new(a, b, sizing.map_or(0.0, |z| z.riser)));
+        }
+    }
+    for (i, t) in targets.iter().enumerate().filter(|(_, t)| t.dir.is_some()) {
+        let clearance = end_of(i).map_or(rules.clearance, |e| e.clearance);
+        s.reserve(i, Routed { a: t.at, b: escape(t, rules, end_of(i)).0, clearance, lift: clearance });
+    }
+    let single: Vec<Lane> = (0..targets.len())
+        .map(|i| sizing.map_or_else(|| rules.lane(), |z| (z.lane)(&[i])))
+        .collect();
+    let least = rules.ends.iter().flatten().fold(rules.clearance, |a, e| a.min(e.clearance));
+    let least = single.iter().fold((least, least), |a, l| (a.0.min(l.clearance), a.1.min(l.lift)));
+    s.smallest(least.0, least.1);
+    (s, single, least)
+}
+
+/// For each target, what closes it in where `route_tree_sized` with the same arguments could
+/// never get a run out of its port; None where one gets out. The tree's own search and test.
+pub fn ways_out(
+    ix: &Index,
+    rules: &Rules,
+    source: &Source,
+    targets: &[Terminal],
+    others: RoutedIndex,
+    sizing: Option<&Sizing<'_>>,
+) -> Vec<Option<Shut>> {
+    let moved = reachable_layers(rules, &ports_of(rules, source, targets));
+    let rules = moved.as_ref().unwrap_or(rules);
+    let (mut s, single, _) = search_for(ix, rules, source, targets, others, sizing);
+    (0..targets.len())
+        .map(|i| {
+            let end = rules.ends.get(i).copied().flatten();
+            let (e, dir, _) = escape(&targets[i], rules, end);
+            s.take(single[i]);
+            s.begin();
+            let was = std::mem::replace(&mut s.routed[i], true);
+            let out = match s.opens(e, dir, end) {
+                true => None,
+                false => {
+                    let c = end.map_or(single[i].clearance, |x| x.clearance.min(single[i].clearance));
+                    Some(Shut { at: targets[i].at, ..s.shut(e, dir, c) })
+                }
+            };
+            s.routed[i] = was;
+            out
+        })
+        .collect()
 }
 
 /// Tells the listener of this thread that a target is done with.
