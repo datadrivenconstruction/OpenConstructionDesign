@@ -153,6 +153,11 @@ fn a_stepped_section_shows_its_jogs_on_the_plan() {
 
 /// Views of a block 26 x 8 m and 9.35 m high at 1:50 on A3.
 fn block() -> (Model, Vec<i64>) {
+    form((26.0, 8.0), Some("A3"), Some(50.0))
+}
+
+/// The set of a block `w` x `d` m with an axis at each quarter of its length.
+fn form((w, d): (f64, f64), paper: Option<&str>, scale: Option<f64>) -> (Model, Vec<i64>) {
     use ddc_model::{GridSpec, SolidForm, SolidFrame, SolidSection, SolidSpec};
     let mut m = Model::open(":memory:").unwrap();
     let level = m.add_level("L0", 0.0).unwrap();
@@ -160,14 +165,14 @@ fn block() -> (Model, Vec<i64>) {
         m.add_level(&format!("L{k}"), 3.0 * f64::from(k)).unwrap();
     }
     let v = ddc_geom::v2;
-    let ring = vec![v(0.0, 0.0), v(26.0, 0.0), v(26.0, 8.0), v(0.0, 8.0)];
+    let ring = vec![v(0.0, 0.0), v(w, 0.0), v(w, d), v(0.0, d)];
     let form = SolidForm::Extrusion { profile: SolidSection::polygon(ring), start: 0.0, end: 9.35 };
     let s = SolidSpec { level, name: "form".into(), void: false, material: "stone".into(), ifc: None, frame: SolidFrame::default(), form };
     m.add_solid(&s).unwrap();
-    for (k, x) in [0.0, 6.5, 13.0, 19.5, 26.0].into_iter().enumerate() {
-        m.add_grid(&GridSpec::line(&format!("{}", k + 1), (x, -2.0), (x, 10.0))).unwrap();
+    for (k, x) in [0.0, 0.25, 0.5, 0.75, 1.0].map(|t| t * w).into_iter().enumerate() {
+        m.add_grid(&GridSpec::line(&format!("{}", k + 1), (x, -2.0), (x, d + 2.0))).unwrap();
     }
-    let opt = DsetOptions { standard: "iso".into(), paper: Some("A3".into()), scale: Some(50.0), schedules: false, sections: false, ..Default::default() };
+    let opt = DsetOptions { standard: "iso".into(), paper: paper.map(String::from), scale, schedules: false, sections: false, ..Default::default() };
     let p = plan_drawing_set(&m, &opt, &ctx()).unwrap();
     let ids = m.apply_drawing_set(&p.plan).unwrap().sheets;
     (m, ids)
@@ -217,4 +222,106 @@ fn a_match_line_on_an_axis_leaves_its_bubble_clear() {
         }
     }
     assert!(seen > 4, "{seen} bubbles");
+}
+
+/// Most of a length, mm, that `n` parts show where each has `room`: they overlap at each cut.
+fn reach(n: usize, room: f64) -> f64 {
+    match n {
+        1 => room,
+        n => 2.0 * (room - LAP) + (n - 2) as f64 * (room - 2.0 * LAP),
+    }
+}
+
+#[test]
+fn a_view_is_in_the_fewest_parts_its_paper_allows() {
+    let r = Region::of("iso", "A3").unwrap();
+    // drawing room above the title block and beside it, 5 mm off the frame and the block
+    let above = (r.frame[2] - r.frame[0] - 10.0, r.frame[3] - r.stamp[1] - 10.0);
+    let beside = (r.stamp[0] - r.frame[0] - 10.0, r.frame[3] - r.frame[1] - 10.0);
+    let mut cut = 0;
+    for size in [(18.0, 10.0), (36.0, 18.0), (60.0, 14.0), (24.0, 30.0)] {
+        let (m, ids) = form(size, Some("A3"), Some(100.0));
+        let on = first_plan(&m, &ids);
+        let all = placed(&m).unwrap();
+        let Some(p) = all.iter().find(|p| p.viewport == on[0].1) else {
+            assert_eq!(on.len(), 1);
+            continue;
+        };
+        cut += 1;
+        let (mut whole, mut around) = ([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], [0.0f64; 2]);
+        for (k, v) in on.iter().enumerate() {
+            let c = p.parts[k].crop;
+            whole = [whole[0].min(c[0]), whole[1].min(c[1]), whole[2].max(c[2]), whole[3].max(c[3])];
+            let marks = compose_sheet(&m, v.0, &ctx()).unwrap().drawing.marks;
+            let b = marks.iter().filter(|x| x.0 == Some(0)).map(|x| mark_box(&x.1)).fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |a, b| {
+                [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]
+            });
+            for x in 0..2 {
+                around[x] = around[x].max(b[x + 2] - b[x] - (c[x + 2] - c[x]) * 10.0);
+            }
+        }
+        let long = [(whole[2] - whole[0]) * 10.0, (whole[3] - whole[1]) * 10.0];
+        for n in 1..on.len() {
+            for nx in (1..=n).filter(|nx| n % nx == 0) {
+                for room in [above, beside] {
+                    let fits = reach(nx, room.0 - around[0]) >= long[0] && reach(n / nx, room.1 - around[1]) >= long[1];
+                    assert!(!fits, "{size:?}: {} parts where {nx} x {} do: {long:?} with {around:?} around, {room:?} free", on.len(), n / nx);
+                }
+            }
+        }
+    }
+    assert!(cut >= 2, "{cut} plans in parts");
+}
+
+#[test]
+fn a_larger_paper_comes_before_parts() {
+    let (m, ids) = form((36.0, 18.0), None, None);
+    assert!(placed(&m).unwrap().is_empty());
+    assert!(first_plan(&m, &ids).iter().all(|v| v.2.scale <= 100.0));
+}
+
+#[test]
+fn what_lies_beyond_a_match_line_is_pale() {
+    let (m, ids) = block();
+    let all = placed(&m).unwrap();
+    let mut seen = 0;
+    for s in elevations(&m, &ids).into_iter().flatten() {
+        let dr = compose_sheet(&m, s, &ctx()).unwrap().drawing;
+        for (k, (id, _)) in m.viewports(s).unwrap().iter().enumerate() {
+            let Some(p) = all.iter().find(|p| p.viewport == *id) else { continue };
+            let (sc, mc, f) = dr.transforms[k];
+            for (_, x) in dr.marks.iter().filter(|x| x.0 == Some(k)) {
+                let Mark::Line { pts, layer, rgb, weight, .. } = x else { continue };
+                if [TAGS, DIMS, GRID, LEVELS, TITLES].contains(layer) || pts.len() < 2 {
+                    continue;
+                }
+                let mid = [0, 1].map(|i| mc[i] + ((pts[0][i] + pts[1][i]) / 2.0 - sc[i]) * f);
+                if !p.part().faces((mid[0], mid[1])) {
+                    seen += 1;
+                    assert!(*rgb == Some([PALE; 3]) && *weight <= PALE_LINE, "{x:?}");
+                }
+            }
+        }
+    }
+    assert!(seen > 0, "nothing beyond the match lines");
+}
+
+#[test]
+fn the_key_names_sheets_and_no_sizes() {
+    let (m, _, ids) = set();
+    for v in first_plan(&m, &ids) {
+        let marks = compose_sheet(&m, v.0, &ctx()).unwrap().drawing.marks;
+        let small: Vec<String> = marks
+            .iter()
+            .filter_map(|(k, x)| match x {
+                Mark::Text { s, h, layer, .. } if k.is_some() && *layer == TITLES && *h <= KEY_H => Some(s.clone()),
+                _ => None,
+            })
+            .collect();
+        let numbers: Vec<String> = first_plan(&m, &ids).iter().map(|o| m.sheet(o.0).unwrap().number).collect();
+        for n in &numbers {
+            assert!(small.contains(n), "{n} in {small:?}");
+        }
+        assert!(!small.iter().any(|s| s.len() > 3 && s.chars().all(|c| c.is_ascii_digit())), "a size in the key: {small:?}");
+    }
 }

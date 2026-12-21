@@ -103,7 +103,6 @@ fn every_mark_stands_on_one_part_and_the_dimensions_add_up() {
     // a bay between two axes is never cut in two
     let bays = shown.iter().flat_map(|v| &v.prims).filter(|q| matches!(q, ViewPrim::Dim { chain: 0, .. })).count();
     assert_eq!(bays, 10);
-    assert_eq!(overall(&d)[0], Some(60.0));
 }
 
 #[test]

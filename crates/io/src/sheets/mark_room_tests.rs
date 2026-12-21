@@ -65,3 +65,36 @@ fn marks_of_two_buildings_in_one_section_stand_clear_of_each_other() {
         }
     }
 }
+
+/// A room 8 x 3 m whose middle is crossed by the flight behind the plane: its name moves off the
+/// lines, in a shorter form where the full one has no clear place.
+#[test]
+fn a_room_name_in_a_section_keeps_off_the_stair() {
+    use crate::sheets::{compose, SheetSpec, Viewport, TAGS};
+    use ddc_model::{LineClass, PlanView, ViewPrim};
+    let mut prims = vec![ViewPrim::RoomTag { room: 1, pos: (4.0, 1.5), name: "Hall".into(), number: "103".into(), area: 19.4, finish: None, cut: Some((8.0, 3.0)) }];
+    // treads all over the room but for a strip under the ceiling
+    let steps: Vec<((f64, f64), (f64, f64))> = (0..12).map(|k| ((0.0, 0.18 * f64::from(k)), (8.0, 0.18 * f64::from(k)))).collect();
+    prims.extend(steps.iter().map(|&(a, b)| ViewPrim::Edge { table: "stair", element: 1, class: LineClass::Projection, a, b }));
+    let view = PlanView { prims, bbox: [0.0, 0.0, 8.0, 3.0] };
+    let dr = compose(&SheetSpec {
+        paper: "A3".into(),
+        landscape: true,
+        standard: "iso".into(),
+        pens: None,
+        fields: Default::default(),
+        viewports: vec![Viewport { view: &view, scale: 100.0, rect: None, title: String::new() }],
+        units: LengthUnits::Metric,
+        area_unit: None,
+        logo: None,
+        words: None,
+    })
+    .unwrap();
+    let (sc, mc, k) = dr.transforms[0];
+    let names: Vec<[f64; 4]> = dr.marks.iter().filter(|(v, m)| v.is_some() && matches!(m, Mark::Text { layer: TAGS, .. })).map(|(_, m)| mark_box(m)).collect();
+    assert!(!names.is_empty());
+    for (a, _) in steps {
+        let y = sc[1] + (a.1 - mc[1]) / k;
+        assert!(names.iter().all(|b| b[1] >= y || b[3] <= y), "a tread at {y} under {names:?}");
+    }
+}
