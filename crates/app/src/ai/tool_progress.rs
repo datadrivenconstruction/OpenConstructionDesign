@@ -209,7 +209,6 @@ pub fn view_of(slot: &Slot) -> Option<JobView> {
     Some(v)
 }
 
-/// The call of the open session, for the status bar and the task card.
 /// Shows the stages of checking a family on `p`: its types, connectors, tests and limits.
 pub fn family_stage(p: Arc<Progress>) -> impl Fn(&'static str, usize, usize) + 'static {
     move |stage, done, total| {
@@ -219,6 +218,7 @@ pub fn family_stage(p: Arc<Progress>) -> impl Fn(&'static str, usize, usize) + '
     }
 }
 
+/// The call of the open session, for the status bar and the task card.
 pub fn view(_a: &EditorApp) -> Option<JobView> {
     super::session::with_session(|s| s.as_ref().and_then(|u| u.tool_now()))
 }
@@ -270,6 +270,18 @@ mod tests {
             assert_eq!(of.len(), n, "{stage}: {seen:?}");
             assert_eq!(of[0].1, (0, n as u64), "{stage}");
         }
+        // Cancel while the types are checked: the same check of a changed family ends there
+        let mut other = def.clone();
+        other.name = "Stage Plate 2".into();
+        let token = cancel::Token::new();
+        let press = token.clone();
+        let stop = move |stage: &'static str, _: usize, _: usize| {
+            if stage == "types" {
+                press.cancel();
+            }
+        };
+        let _ = cancel::scope(&token, || cancel::listen(stop, || ddc_geom::component::define::define(&other)));
+        assert!(token.heard(), "the check goes on after Cancel");
     }
 
     #[test]

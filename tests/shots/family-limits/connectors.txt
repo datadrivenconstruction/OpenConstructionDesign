@@ -6,7 +6,7 @@ wait 2
 quiet
 frames 20
 shot plain.png
-tap 640,470
+key ctrl+a
 frames 6
 shot selected.png
 key escape

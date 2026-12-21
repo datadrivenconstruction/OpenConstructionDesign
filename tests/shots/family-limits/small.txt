@@ -5,6 +5,6 @@ run view.3d
 wait 2
 quiet
 frames 20
-tap 640,470
+key ctrl+a
 frames 6
 shot switch_props.png

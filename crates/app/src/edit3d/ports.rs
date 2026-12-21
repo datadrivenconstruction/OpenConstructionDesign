@@ -12,6 +12,7 @@ use super::math::Cam;
 use super::pick::{Bodies, Target};
 use super::{paint, Tool};
 use crate::editor::{Editor, Sel};
+use crate::view3d::Nav;
 use crate::viewport::Viewport;
 
 /// Connectors drawn at once; more of them would cover the model.
@@ -26,8 +27,6 @@ const GAP: f32 = 6.0;
 /// One connector ready to paint.
 #[derive(Clone, Debug)]
 pub struct Drawn {
-    pub comp: i64,
-    pub name: String,
     pub outline: Vec<Pos2>,
     pub from: Pos2,
     pub tip: Pos2,
@@ -37,19 +36,28 @@ pub struct Drawn {
     pub chip: Option<Rect>,
 }
 
-/// Connectors to show, those of the selection first.
-fn wanted(ed: &Editor, all: bool, shown: impl Fn(i64) -> bool) -> Vec<WorldPort> {
+/// Where a connector stands in the scene, its z from the open level.
+fn scene_at(p: &WorldPort, z0: f64) -> Vec3 {
+    Vec3::new(p.at.0 as f32, p.at.1 as f32, (p.at.2 - z0) as f32)
+}
+
+/// Connectors to show: those of the selection, then the others that are `seen`, the nearest to
+/// `eye` first.
+fn wanted(ed: &Editor, all: bool, eye: Vec3, seen: impl Fn(&WorldPort) -> bool) -> Vec<WorldPort> {
     let picked: Vec<i64> = ed.selection.iter().filter_map(|s| if let Sel::Comp(i) = s { Some(*i) } else { None }).collect();
     let mut out: Vec<WorldPort> = vec![];
     for id in &picked {
-        out.extend(ed.model.component_ports(Some(*id)).unwrap_or_default());
+        out.extend(ed.model.component_ports(Some(*id)).unwrap_or_default().into_iter().filter(&seen));
         if out.len() >= MOST {
             break;
         }
     }
     if all {
-        let rest = ed.model.component_ports(None).unwrap_or_default();
-        out.extend(rest.into_iter().filter(|p| !picked.contains(&p.comp) && shown(p.comp)));
+        let far = |p: &WorldPort| (scene_at(p, ed.elevation) - eye).length_squared();
+        let mut rest = ed.model.component_ports(None).unwrap_or_default();
+        rest.retain(|p| !picked.contains(&p.comp) && seen(p));
+        rest.sort_by(|a, b| far(a).total_cmp(&far(b)));
+        out.extend(rest);
     }
     out.truncate(MOST);
     out
@@ -103,11 +111,11 @@ fn place(tip: Pos2, away: Vec2, size: Vec2, view: Rect, taken: &[Rect]) -> Optio
 
 /// Everything the layer paints this frame; `measure` gives the size of a chip.
 fn lay_out(ports: &[WorldPort], cam: &Cam, z0: f64, near: Option<Pos2>, dark: bool, ink: Color32, text: impl Fn(&WorldPort) -> String, measure: impl Fn(&str) -> Vec2) -> Vec<Drawn> {
-    let v = |p: (f64, f64, f64), z: f64| Vec3::new(p.0 as f32, p.1 as f32, (p.2 - z) as f32);
     let mut out: Vec<Drawn> = ports
         .iter()
         .filter_map(|p| {
-            let (at, dir) = (v(p.at, z0), v(p.dir, 0.0).try_normalize()?);
+            let (at, d) = (scene_at(p, z0), p.dir);
+            let dir = Vec3::new(d.0 as f32, d.1 as f32, d.2 as f32).try_normalize()?;
             let size = p.size as f32;
             let len = (size.max(p.height.unwrap_or(0.0) as f32) * ARROW.0).clamp(ARROW.1, ARROW.2);
             let (from, tip) = (cam.to_screen(at)?, cam.to_screen(at + dir * len)?);
@@ -116,7 +124,7 @@ fn lay_out(ports: &[WorldPort], cam: &Cam, z0: f64, near: Option<Pos2>, dark: bo
             }
             let outline = opening(at, dir, size, p.height.map(|h| h as f32)).into_iter().map(|q| cam.to_screen(q)).collect::<Option<Vec<_>>>()?;
             let color = p.system.map_or(ink, |k| crate::tools::mep_kind_color(k, dark));
-            Some(Drawn { comp: p.comp, name: p.name.clone(), outline, from, tip, color, text: text(p), chip: None })
+            Some(Drawn { outline, from, tip, color, text: text(p), chip: None })
         })
         .collect();
     // arrows are never covered; the connector under the pointer gets its chip before the others
@@ -134,19 +142,23 @@ fn lay_out(ports: &[WorldPort], cam: &Cam, z0: f64, near: Option<Pos2>, dark: bo
     out
 }
 
-/// The layer of this frame, painted under the grips. `busy`: something is being dragged.
+/// Whether the layer is drawn, and then whether for all equipment or for the selection only.
+/// `busy`: something is being dragged.
+fn layer(nav: &Nav, tool: Tool, busy: bool) -> Option<bool> {
+    let on = nav.ports && !busy && nav.cat_visible("other") && !crate::ai::render_off::capturing();
+    on.then_some(nav.ports_all || matches!(tool, Tool::Mep(_)))
+}
+
+/// The layer of this frame, painted under the grips.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn show(painter: &egui::Painter, view: &Viewport, ed: &Editor, cam: &Cam, tool: Tool, bodies: &Bodies, near: Option<Pos2>, busy: bool, ru: bool) -> Vec<Drawn> {
-    if !view.nav.ports || busy || crate::ai::render_off::capturing() {
-        return vec![];
-    }
-    let all = view.nav.ports_all || matches!(tool, Tool::Mep(_));
-    let hidden = !view.nav.cat_visible("other");
+pub(super) fn show(painter: &egui::Painter, view: &Viewport, ed: &Editor, cam: &Cam, tool: Tool, bodies: &Bodies, near: Option<Pos2>, busy: bool, ru: bool) {
+    let Some(all) = layer(&view.nav, tool, busy) else { return };
     let clip = super::section_box(view);
-    let mut ports = wanted(ed, all, |id| Target::from_sel(Sel::Comp(id)).is_some_and(|t| bodies.of(t).is_some()));
-    ports.retain(|p| {
-        let q = Vec3::new(p.at.0 as f32, p.at.1 as f32, (p.at.2 - ed.elevation) as f32);
-        !hidden && clip.is_none_or(|b| q.cmpge(b.min).all() && q.cmple(b.max).all())
+    let ports = wanted(ed, all, cam.eye, |p| {
+        let q = scene_at(p, ed.elevation);
+        Target::from_sel(Sel::Comp(p.comp)).is_some_and(|t| bodies.of(t).is_some())
+            && cam.to_screen(q).is_some_and(|s| cam.rect.contains(s))
+            && clip.is_none_or(|b| q.cmpge(b.min).all() && q.cmple(b.max).all())
     });
     let ov = crate::overlay::pal(view.dark);
     let font = egui::FontId::proportional(ddc_ui::theme::type_size::LABEL);
@@ -168,7 +180,6 @@ pub(super) fn show(painter: &egui::Painter, view: &Viewport, ed: &Editor, cam: &
             paint::label(painter, r.center(), &d.text, ov.ink, ov.plate, Some(d.color));
         }
     }
-    out
 }
 
 #[cfg(test)]
@@ -195,8 +206,9 @@ mod tests {
     }
 
     fn drawn(ed: &Editor, all: bool, dist: f32) -> Vec<Drawn> {
-        let p = wanted(ed, all, |_| true);
-        lay_out(&p, &cam(dist), 0.0, None, false, Color32::BLACK, |p| text_of(p, ed, false), |t| Vec2::new(7.0 * t.chars().count() as f32, 18.0)) // design-lint: data
+        let (c, id) = (cam(dist), |_: &WorldPort| true);
+        let p = wanted(ed, all, c.eye, id);
+        lay_out(&p, &c, 0.0, None, false, Color32::BLACK, |p| text_of(p, ed, false), |t| Vec2::new(7.0 * t.chars().count() as f32, 18.0)) // design-lint: data
     }
 
     #[test]
@@ -206,7 +218,7 @@ mod tests {
         let id = ed.model.component_ports(None).unwrap()[0].comp;
         ed.selection = vec![Sel::Comp(id)];
         let d = drawn(&ed, false, 5.0);
-        assert_eq!(d.iter().map(|x| (x.comp, x.name.as_str())).collect::<Vec<_>>(), [(id, "Flow"), (id, "Air")]);
+        assert_eq!(d.len(), 2, "both connectors of the selected one, none of the other");
         let sys = |k: &str| super::super::tr(false, &format!("mep.kind.{k}"));
         let plain = |i: usize| d[i].text.replace('\u{a0}', " ");
         assert!(plain(0).contains("50") && plain(0).ends_with(&sys("heating")), "{}", plain(0));
@@ -234,23 +246,13 @@ mod tests {
 
     #[test]
     fn the_layer_switches_off() {
-        use crate::layout_contract::app_in;
-        let mut a = app_in(ddc_ui::i18n::Lang::En);
-        let shapes = |a: &mut crate::shell::EditorApp, on: bool| {
-            a.view.nav.ports = on;
-            a.view.nav.ports_all = true;
-            let ctx = ddc_ui::theme::headless_ctx();
-            let (ed, view) = (&a.ed, &a.view);
-            let mut n = 0;
-            let _ = ctx.run(egui::RawInput::default(), |ctx| {
-                let p = ctx.debug_painter();
-                n = show(&p, view, ed, &cam(5.0), Tool::Select, &Bodies::default(), None, false, false).len();
-            });
-            n
-        };
-        a.ed = placed(1);
-        let id = a.ed.model.component_ports(None).unwrap()[0].comp;
-        a.ed.selection = vec![Sel::Comp(id)];
-        assert_eq!((shapes(&mut a, true), shapes(&mut a, false)), (2, 0));
+        let mut nav = Nav::default();
+        assert_eq!(layer(&nav, Tool::Select, false), Some(false), "the selection by itself");
+        assert_eq!(layer(&nav, Tool::Mep(super::super::mep_draw::Kind::Pipe), false), Some(true), "a network tool: all");
+        nav.ports_all = true;
+        assert_eq!(layer(&nav, Tool::Select, false), Some(true), "the Systems tab: all");
+        assert_eq!(layer(&nav, Tool::Select, true), None, "nothing over a drag");
+        nav.ports = false;
+        assert_eq!(layer(&nav, Tool::Select, false), None);
     }
 }
