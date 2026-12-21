@@ -8,7 +8,7 @@
 #[allow(dead_code)]
 mod suite;
 
-use ddc_gen::project::{build_project, parse_spec};
+use ddc_gen::project::{build_project, check_project, parse_spec};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -55,4 +55,41 @@ fn the_free_forms_build_the_same_bits_on_every_os() {
     let pinned: BTreeMap<String, String> = serde_json::from_str(&text).unwrap();
     let differ: Vec<&String> = now.keys().filter(|k| pinned.get(*k) != now.get(*k)).collect();
     assert!(differ.is_empty(), "built other bits than the pin on {}: {differ:?}", std::env::consts::OS);
+}
+
+/// A plan a rounding wider is the same plan: equal facets and values at a limit are not told
+/// apart by their last bits. Every free form that states a width, all failures at once.
+#[test]
+fn a_width_a_rounding_off_builds_the_same_rooms_and_findings() {
+    let mut differ = vec![];
+    for b in suite::load_briefs().iter().filter(|b| FORMS.contains(&b.name.as_str())) {
+        let Some(w) = b.spec["footprint"]["width"].as_f64() else { continue };
+        let plan = |d: f64| {
+            let mut v = b.spec.clone();
+            v["footprint"]["width"] = (w + d).into();
+            let s = parse_spec(&v).unwrap_or_else(|e| panic!("{}: {e}", b.name));
+            let p = build_project(&s).unwrap_or_else(|e| panic!("{}: {e}", b.name));
+            let g = check_project(&s, &p);
+            let rooms: Vec<(String, f64)> = p
+                .storeys
+                .iter()
+                .flat_map(|st| st.layout.rooms.iter().zip(&st.rooms))
+                .map(|(r, m)| {
+                    let (q, n) = (&r.polygon, r.polygon.len());
+                    let a: f64 = (0..n).map(|i| q[i].0 * q[(i + 1) % n].1 - q[(i + 1) % n].0 * q[i].1).sum();
+                    (format!("{} {:?}", m.number, m.kind), a.abs() / 2.0)
+                })
+                .collect();
+            (rooms, format!("{:?} {:?}", g.failures, g.warnings))
+        };
+        let (rooms, found) = plan(0.0);
+        for d in [1e-12, -1e-12, 1e-9, -1e-9] {
+            let (r, f) = plan(d);
+            let moved = r.len() != rooms.len() || r.iter().zip(&rooms).any(|(x, y)| x.0 != y.0 || (x.1 - y.1).abs() > 1e-6);
+            if moved || f != found {
+                differ.push(format!("{} {d:e}: rooms moved {moved}, findings {found} -> {f}", b.name));
+            }
+        }
+    }
+    assert!(differ.is_empty(), "{}", differ.join("\n"));
 }
