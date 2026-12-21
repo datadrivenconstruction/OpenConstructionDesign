@@ -234,15 +234,8 @@ pub fn select(id: Option<i64>) {
 
 /// The solid whose handles are live: the only item of the editor selection.
 fn own(ed: &Editor) -> Option<i64> {
-    // a solid picked in 3D, in the browser, by a box or by a result carries its handles too
-    let id = match ed.selection.as_slice() {
-        [Sel::Ext(c, id)] if *c == crate::scene_ids::EXT_SOLID => *id,
-        _ => return None,
-    };
-    if selected() != Some(id) {
-        select(Some(id));
-    }
-    Some(id)
+    let id = selected()?;
+    (ed.selection == [sel_of(id)]).then_some(id)
 }
 
 fn sel_of(id: i64) -> Sel {
