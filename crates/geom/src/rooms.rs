@@ -14,6 +14,11 @@ use crate::math::{v2, Tol, V2};
 use crate::predicates::{orient2d, point_in_ring};
 use crate::profile::signed_area;
 
+#[cfg(test)]
+mod plain;
+#[cfg(test)]
+mod same_tests;
+
 /// Closed region: outer contour counter-clockwise, holes clockwise.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Region {

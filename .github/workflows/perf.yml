@@ -19,7 +19,7 @@ on:
         description: scale budget sizes, comma separated
         default: '100000,250000'
       ab_ref:
-        description: branch measured alternately with this one on the same runner (its verdict decides; empty = ledger baseline)
+        description: branch measured alternately with this one on the same runner (scale budget, where its verdict decides, and ifc_profile; empty = ledger baseline)
         default: ''
       set_baseline:
         description: scale budget run is recorded as the new baseline (main only)
@@ -239,4 +239,28 @@ jobs:
         timeout-minutes: 90
         env:
           DDC_IFC_N: ${{ inputs.ifc_profile }}
-        run: cargo test -q --release --locked -p ddc-io --lib ifc_export_ -- --ignored --nocapture 2>&1 | grep -E "IFC-PROFILE|IFC-DIGEST|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0
+          BEFORE: ${{ inputs.ab_ref }}
+        run: |
+          export CARGO_TARGET_DIR="$PWD/target"
+          build() { (cd "$1" && cargo test --release --locked -p "$2" --lib --no-run --message-format=json | python3 -c 'import json,sys; print([m["executable"] for m in map(json.loads, sys.stdin) if m.get("executable")][-1])'); }
+          time_of() { (cd "$2" && "$3" "$4" --ignored --nocapture 2>&1 | grep -E "IFC-PROFILE|IFC-DIGEST|ARRANGE-TIME|test result|panicked|error" | sed "s/^/$1: /"; test ${PIPESTATUS[0]} -eq 0); }
+          # both commits build to the same file name: each binary is copied aside
+          cp "$(build . ddc-geom)" "$RUNNER_TEMP/geom"
+          cp "$(build . ddc-io)" "$RUNNER_TEMP/after"; after="$RUNNER_TEMP/after"
+          time_of plan crates/geom "$RUNNER_TEMP/geom" arrangement_time
+          if [ -n "$BEFORE" ]; then
+            git fetch -q --depth 1 origin "$BEFORE"
+            git worktree add -q --detach ../before FETCH_HEAD
+            cp "$(build ../before ddc-io)" "$RUNNER_TEMP/before"; before="$RUNNER_TEMP/before"
+            if cmp -s "$before" "$after"; then echo "error: one binary for both commits"; exit 1; fi
+            for k in 1 2 3; do
+              time_of "before $k" ../before/crates/io "$before" ifc_export_profile
+              time_of "after $k" crates/io "$after" ifc_export_profile
+            done
+            time_of before ../before/crates/io "$before" ifc_export_digest | tee before.txt
+            time_of after crates/io "$after" ifc_export_digest | tee after.txt
+            # the export must be the same file, bar the random ids
+            diff <(grep -o "IFC-DIGEST.*" before.txt) <(grep -o "IFC-DIGEST.*" after.txt)
+          else
+            time_of after crates/io "$after" ifc_export_
+          fi
