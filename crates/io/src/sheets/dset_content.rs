@@ -387,7 +387,9 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
         None => c,
     };
     // the first leader leaves the break line alone
-    let mut room = Room::of_detail(&whole, [c[0], c[1], c[2], c[3] - (BREAK_IN + 3.0) * k], k);
+    // the ground is free to write on
+    let body: Vec<ViewPrim> = whole.iter().filter(|p| !matches!(p, ViewPrim::SectionCut { table: "toposolid", .. })).cloned().collect();
+    let mut room = Room::of_detail(&body, [c[0], c[1], c[2], c[3] - (BREAK_IN + 3.0) * k], k);
     // what is seen of the cut at a point is of this material
     let own = |p: P, part: &str, of: &str| {
         !whole.is_empty() || whole.iter().any(|q| match q {
@@ -579,15 +581,16 @@ pub(super) fn break_lines(prims: &[ViewPrim], c: [f64; 4], k: f64) -> Vec<ViewPr
     // (edge coordinate, inward sign, whether the edge is horizontal)
     let edges: [(f64, f64, bool); 4] = [(c[3], -1.0, true), (c[1], 1.0, true), (c[0], 1.0, false), (c[2], -1.0, false)];
     for (at, inward, horizontal) in edges {
-        // where each outline crosses the edge line: the stretches inside it, cut to the crop
+        let line = at + inward * BREAK_IN * k;
+        // where each outline crosses the break line, also one that ends at the edge itself
         let (lo, hi) = if horizontal { (c[0], c[2]) } else { (c[1], c[3]) };
         let across = |r: &[P]| -> Vec<[f64; 2]> {
             let mut xs: Vec<f64> = vec![];
             for i in 0..r.len() {
                 let (a, b) = (r[i], r[(i + 1) % r.len()]);
                 let (pa, pb, qa, qb) = if horizontal { (a.1, b.1, a.0, b.0) } else { (a.0, b.0, a.1, b.1) };
-                if (pa > at) != (pb > at) {
-                    xs.push(qa + (at - pa) / (pb - pa) * (qb - qa));
+                if (pa > line) != (pb > line) {
+                    xs.push(qa + (line - pa) / (pb - pa) * (qb - qa));
                 }
             }
             xs.sort_by(f64::total_cmp);
@@ -608,7 +611,6 @@ pub(super) fn break_lines(prims: &[ViewPrim], c: [f64; 4], k: f64) -> Vec<ViewPr
                 merged.push([s[0].max(s[1] - GROUND_SHOWN * k), s[1]]);
             }
         }
-        let line = at + inward * BREAK_IN * k;
         let pt = |s: f64, o: f64| if horizontal { (s, line + o) } else { (line + o, s) };
         for [s0, s1] in merged {
             let mid = (s0 + s1) / 2.0;

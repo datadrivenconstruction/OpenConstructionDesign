@@ -1793,3 +1793,20 @@ fn the_sizes_of_a_detail_stand_off_the_cut() {
         }
     }
 }
+
+/// What runs on past a detail is broken off at every side it leaves by.
+#[test]
+fn a_detail_is_broken_off_wherever_its_cut_goes_on() {
+    let part = |b: [f64; 4]| ViewPrim::SectionCut {
+        table: "roof",
+        element: 1,
+        material: "wood".into(),
+        rings: vec![(b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3])],
+        holes: vec![],
+    };
+    // it ends at the edge itself, runs over it, or ends well inside
+    for (right, broken) in [(1.0, true), (1.4, true), (0.9, false)] {
+        let lines = super::dset_content::break_lines(&[part([0.3, 0.4, right, 0.6])], [0.0, 0.0, 1.0, 1.0], 0.005);
+        assert_eq!(!lines.is_empty(), broken, "{right}: {lines:?}");
+    }
+}
