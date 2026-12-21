@@ -1948,6 +1948,102 @@
     },
     {
       "destructive": false,
+      "id": "family_export",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "description": "glb (glTF 2.0, default) or step (AP242); the extension of `path` wins",
+            "enum": [
+              "glb",
+              "step"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "A project or built-in family name",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "path": {
+            "description": "Relative .glb, .step or .stp file name in the project folder, e.g. out/valve.glb; the person confirms on the card",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "type": {
+            "description": "Type of the family to export; none: its first type",
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "kind": "export",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Offer a family as a 3D file: glTF 2.0 (.glb) or STEP AP242 (.step), one node or part per body, one type. The person confirms the card and, without `path`, picks the file. `path` is a relative name in the project folder. Nothing is written here.",
+      "surface": "all",
+      "text": "api.cmd.family_export",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "run_checks",
       "input": {
         "additionalProperties": false,

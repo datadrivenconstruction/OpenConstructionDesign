@@ -293,6 +293,15 @@ fn export_dwg() -> Schema {
     ])
 }
 
+fn family_export() -> Schema {
+    obj(vec![
+        ("name", desc("A project or built-in family name", str_max(MAX_FAMILY_NAME))),
+        ("type", opt(desc("Type of the family to export; none: its first type", str_max(MAX_FAMILY_NAME)))),
+        ("format", opt(desc("glb (glTF 2.0, default) or step (AP242); the extension of `path` wins", enum_(&["glb", "step"])))),
+        ("path", opt(desc("Relative .glb, .step or .stp file name in the project folder, e.g. out/valve.glb; the person confirms on the card", str_max(200)))),
+    ])
+}
+
 fn run_checks() -> Schema {
     let scope = one_of(vec![
         enum_(&["all"]),
@@ -3291,6 +3300,7 @@ static CATALOG: &[ToolSpec] = &[
     read("schedule", "Tabular schedule of a category.", schedule),
     read("export_schedule", "Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.", export_schedule).as_kind(Kind::Export).at_version(2),
     read("export_dwg", "Offer the drawing sheets for saving as one DWG file (version 2000), a layout per sheet: the person confirms the card and, without `path`, picks the file. `path` is a relative .dwg name in the project folder. Nothing is written here.", export_dwg).as_kind(Kind::Export),
+    read("family_export", "Offer a family as a 3D file: glTF 2.0 (.glb) or STEP AP242 (.step), one node or part per body, one type. The person confirms the card and, without `path`, picks the file. `path` is a relative name in the project folder. Nothing is written here.", family_export).as_kind(Kind::Export),
     read("run_checks", "Run deterministic model checks and company rules. Returns findings with references, and which rules ran. Each finding carries cite (rule id, message, table#id elements), title and clause when the project rule has them; summary states what was checked. For does-this-comply or check-against-the-norms questions call this and cite the rule and the elements; never claim compliance without a check. Passing means only that those rules found nothing: it is not proof of code compliance.", run_checks).at_version(2),
     read("mark_checkpoint", "Mark the model as it stands now and note its findings. Answers a token; run_checks with since set to the name or the token then lists only what changed after it.", mark_checkpoint),
     read("clash", "Find clashes between two groups of elements.", clash),
@@ -4173,6 +4183,7 @@ mod tests {
         "family_reference",
         "history_recent",
         "export_dwg",
+        "family_export",
     ];
     const CONTRACT_WRITES: &[&str] = &[
         "distribute_openings",
@@ -4506,6 +4517,10 @@ mod tests {
         ok("export_dwg", json!({ "sheets": ["A-101", "A-102"], "path": "out/plans.dwg" }));
         bad("export_dwg", json!({ "sheets": "A-101" }));
         bad("export_dwg", json!({ "path": 5 }));
+        ok("family_export", json!({ "name": "Valve" }));
+        ok("family_export", json!({ "name": "Valve", "type": "DN50", "format": "step", "path": "out/valve.step" }));
+        bad("family_export", json!({}));
+        bad("family_export", json!({ "name": "Valve", "format": "obj" }));
         ok("render_plan", json!({ "level": "Level 1", "region": [0, 0, 8, 6], "scale": 40 }));
         ok("render_plan", json!({ "level": 3 }));
         ok("render_3d", json!({ "target": { "refs": ["wall:12"] }, "camera": { "preset": "iso" }, "max_px": 800 }));

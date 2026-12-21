@@ -141,11 +141,11 @@ pub fn step(f: &Family, ty: Option<&str>, schema: Schema, units: Units) -> Resul
 
 /// Bytes of the file for a definition text and an extension (`glb`, `step`, `stp`): the first
 /// type of the family, STEP AP242 in millimetres.
-pub fn file_bytes(def: &str, ext: &str) -> Result<Vec<u8>, String> {
+pub fn file_bytes(def: &str, ext: &str, ty: Option<&str>) -> Result<Vec<u8>, String> {
     let f = Family::parse(def).map_err(|e| e.to_string())?;
     match ext {
-        "glb" => glb(&f, None),
-        "step" | "stp" => step(&f, None, Schema::Ap242, Units::Millimetre).map(String::into_bytes),
+        "glb" => glb(&f, ty),
+        "step" | "stp" => step(&f, ty, Schema::Ap242, Units::Millimetre).map(String::into_bytes),
         e => Err(format!("not a 3D file: .{e}")),
     }
 }

@@ -1,0 +1,6 @@
+{
+ "api.cmd.family_export": "Bir aileyi 3B dosya (glTF veya STEP) olarak kaydetmek üzere öner",
+ "ai.tool.family_export": "Bir ailenin 3B dosyası hazırlanıyor",
+ "ai.family_export.offer": "Yapay zekâ asistanı {name} ailesini {ext} olarak dışa aktarmayı öneriyor",
+ "ai.family_export.save": "3B dosya olarak kaydet"
+}
