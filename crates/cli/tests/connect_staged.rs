@@ -179,4 +179,25 @@ fn the_stdio_bridge_answers_a_client_at_once_while_the_editor_is_closed() {
     drop(stdin);
     let end = child.wait().unwrap();
     assert!(end.success(), "the bridge ends when its input ends: {end:?}");
+    // every line it wrote was one of the three answers: nothing else reached the protocol stream
+    assert_eq!(rx.try_iter().count(), 0);
+}
+
+#[test]
+fn paths_with_spaces_and_non_latin_letters_work_from_the_stage_to_the_picture() {
+    let base = tmp("paths");
+    let d = base.join("Мой проект 家 with spaces");
+    std::fs::create_dir_all(&d).unwrap();
+    let p = stage_one(&d);
+    let shot = d.join("вид 3D.png");
+    let (so, se, code) = ddc(&["render", &p, "--out", &shot.to_string_lossy(), "--size", "300"]);
+    assert_eq!(code, 0, "{so}{se}");
+    assert!(decode(&shot).0 == 300 && so.contains("вид 3D.png"), "{so}");
+    let plan = d.join("план 平面.png");
+    let (so, se, code) = ddc(&["render", &p, "--plan", "Level 1", "--out", &plan.to_string_lossy(), "--size", "600"]);
+    assert_eq!(code, 0, "{so}{se}");
+    assert_eq!(decode(&plan).0, 600);
+    let (so, se, code) = ddc(&["tool", "run_checks", "--project", &p]);
+    assert_eq!(code, 0, "{so}{se}");
+    let _ = std::fs::remove_dir_all(&base);
 }
