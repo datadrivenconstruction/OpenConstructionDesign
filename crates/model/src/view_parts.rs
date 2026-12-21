@@ -265,6 +265,9 @@ const NOWHERE: f64 = 0.8;
 const WALL: f64 = 0.25;
 const THROUGH: f64 = 4.0;
 const STAIR: f64 = 1.5;
+/// Where the chains of a side stand off the points they measure, mm: the first and each next one.
+const CHAIN_FIRST: f64 = 10.0;
+const CHAIN_STEP: f64 = 8.0;
 
 impl Seams {
     /// `mm`: model metres per sheet millimetre.
@@ -272,6 +275,7 @@ impl Seams {
         let y = 1 - x;
         let mut s = Seams::default();
         let mut parts: BTreeMap<(&str, i64), B> = BTreeMap::new();
+        let mut chains: Vec<(f64, f64)> = vec![];
         let mut grow = |k: (&'static str, i64), pts: &[P]| {
             let b = parts.entry(k).or_insert([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY]);
             for q in pts {
@@ -285,6 +289,16 @@ impl Seams {
                     if (a[x] - b[x]).abs() < 0.01 {
                         s.good.push((a[x], 0.0));
                     }
+                }
+                // a chain along the cut: the line would run through its figures
+                ViewPrim::Dim { side, chain, a, .. } if *chain < crate::INNER_CHAIN => {
+                    let out = match (side, x) {
+                        (Side::North, 1) | (Side::East, 0) => 1.0,
+                        (Side::South, 1) | (Side::West, 0) => -1.0,
+                        _ => continue,
+                    };
+                    let (from, far) = ([a.0, a.1][x], (CHAIN_FIRST + f64::from(*chain) * CHAIN_STEP + 5.0) * mm * out);
+                    chains.push((from.min(from + far), from.max(from + far)));
                 }
                 ViewPrim::Level { a, .. } if x == 1 => s.good.push((a.1, 0.0)),
                 ViewPrim::Cut { ring, .. } => s.wall(ring, x, y),
@@ -310,6 +324,16 @@ impl Seams {
                 _ => {}
             }
         }
+        // chains of one side count once, however many figures they hold
+        chains.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut runs: Vec<(f64, f64)> = vec![];
+        for c in chains {
+            match runs.last_mut() {
+                Some(r) if c.0 <= r.1 => r.1 = r.1.max(c.1),
+                _ => runs.push(c),
+            }
+        }
+        s.bad.extend(runs.iter().map(|r| (r.0, r.1, THROUGH)));
         s.bad.extend(parts.iter().map(|((t, _), b)| (b[x], b[x + 2], if *t == "stair" { STAIR } else { THROUGH })));
         s
     }
