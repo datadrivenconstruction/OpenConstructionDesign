@@ -1,0 +1,12 @@
+size 1366x900
+scale 1
+sample-demo house
+frames 4
+drawing-set x x x zoom
+wait 3
+set-pdf zoomh.pdf
+frames 4
+open-sheet 1
+wait 2
+frames 6
+shot zoomh.png

@@ -2933,6 +2933,41 @@ fn jog_sheet(ed: &mut Editor) -> Result<Vec<i64>, String> {
     Ok(vec![id])
 }
 
+/// A section across the building at 1:25, its services and openings large.
+fn zoom_sheet(ed: &mut Editor) -> Result<Vec<i64>, String> {
+    let e = |e: ddc_model::Error| e.to_string();
+    let bb = ed.model.plan_bbox().map_err(e)?.ok_or("empty")?;
+    let y = bb[1] + (bb[3] - bb[1]) * 0.42;
+    let s = ddc_model::SectionSpec { kind: ddc_model::ViewKind::Section, name: "Z".into(), a: (bb[0] - 1.0, y), b: (bb[2] + 1.0, y), depth: 6.0, far_clip: true, steps: vec![] };
+    let v = ed.model.add_view_def(&s).map_err(e)?;
+    let d = ddc_model::SheetDef { number: "Z-1".into(), name: "Zoom".into(), paper: "A0".into(), landscape: true, standard: "iso".into(), fields: Default::default() };
+    let id = ed.model.add_sheet(&d).map_err(e)?;
+    ed.model.add_viewport(&ddc_model::ViewportDef { sheet: id, view: ViewRef::View(v), scale: 25.0, center: (560.0, 480.0), crop: None, title: "Z".into() }).map_err(e)?;
+    ed.reload().map_err(e)?;
+    Ok(vec![id])
+}
+
+/// A second building behind the first, its axes and storeys a little off those of the first.
+fn neighbour(ed: &mut Editor) -> Result<(), String> {
+    let e = |e: ddc_model::Error| e.to_string();
+    let bb = ed.model.plan_bbox().map_err(e)?.ok_or("empty")?;
+    let level = ed.level;
+    for (n, z) in [("B Level 2", 3.4), ("B Level 3", 6.8)] {
+        ed.model.add_level(n, z).map_err(e)?;
+    }
+    let v = ddc_geom::v2;
+    let (x0, x1, y0, y1) = (bb[0] + 0.6, bb[2] + 0.6, bb[3] + 12.0, bb[3] + 20.0);
+    let ring = vec![v(x0, y0), v(x1, y0), v(x1, y1), v(x0, y1)];
+    let form = ddc_model::SolidForm::Extrusion { profile: ddc_model::SolidSection::polygon(ring), start: 0.0, end: 9.0 };
+    let s = ddc_model::SolidSpec { level, name: "B".into(), void: false, material: "stone".into(), ifc: None, frame: ddc_model::SolidFrame::default(), form };
+    ed.model.add_solid(&s).map_err(e)?;
+    for k in 0..4 {
+        let x = x0 + (x1 - x0) * f64::from(k) / 3.0;
+        ed.model.add_grid(&ddc_model::GridSpec::line(&format!("B{}", k + 1), (x, y0 - 2.0), (x, y1 + 2.0))).map_err(e)?;
+    }
+    ed.reload().map_err(e)
+}
+
 /// [`drawing_set_now`] for a stage; empty: the stage the project has, else permit.
 pub fn drawing_set_at(ed: &mut Editor, stage: &str, ui: Lang) -> Result<Vec<i64>, String> {
     let a = match stage {
@@ -2945,6 +2980,12 @@ pub fn drawing_set_at(ed: &mut Editor, stage: &str, ui: Lang) -> Result<Vec<i64>
     };
     if stage.ends_with(" jog") {
         return jog_sheet(ed);
+    }
+    if stage.ends_with(" zoom") {
+        return zoom_sheet(ed);
+    }
+    if stage.ends_with(" two") {
+        neighbour(ed)?;
     }
     let (o, _) = crate::ai::dset_tool::options_for(&ed.model, &a, ui.code())?;
     build_drawing_set(ed, o, ui)
