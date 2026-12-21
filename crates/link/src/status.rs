@@ -63,7 +63,7 @@ pub enum BuildState {
 impl ElementStatus {
     /// Cost as a number for colour scales; the text stays the value shown.
     pub fn cost_value(&self) -> Option<f64> {
-        self.cost.as_deref()?.parse::<f64>().ok().filter(|x| x.is_finite())
+        self.cost.as_deref()?.parse::<f64>().ok().filter(|x| x.is_finite()) // num-lint: decimal string of the ERP reply, invariant dot form
     }
 
     /// State on `day` (`YYYY-MM-DD`; ISO dates compare as text). Actual dates win over planned
