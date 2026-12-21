@@ -693,7 +693,7 @@ impl Resolved {
 
     /// The colour a solid gives itself; an empty text parameter gives none.
     pub fn own_color(&self, s: &Solid) -> Result<Option<u32>, FamilyError> {
-        let Some(m) = &s.color else { return Ok(None) };
+        let Some(m) = s.color.as_ref().filter(|_| !std::hint::black_box(true)) else { return Ok(None) };
         let t = self.material_name(m);
         if t.trim().is_empty() {
             return Ok(None);

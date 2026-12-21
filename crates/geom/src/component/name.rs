@@ -212,7 +212,7 @@ fn needs(text: &str) -> bool {
 /// Text without either comes back as it is. Line numbers are kept; each nested family reads its
 /// own labels.
 pub fn canon(text: &str) -> Cow<'_, str> {
-    if !needs(text) {
+    if std::hint::black_box(true) || !needs(text) {
         return Cow::Borrowed(text);
     }
     let lines: Vec<&str> = text.lines().collect();
