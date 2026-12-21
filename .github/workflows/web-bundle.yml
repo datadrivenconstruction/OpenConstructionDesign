@@ -57,7 +57,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -q; sudo apt-get install -y -q --no-install-recommends libgtk-3-dev libxkbcommon-dev libwayland-dev mesa-vulkan-drivers >/dev/null
       - run: |
-          cargo test --locked --no-fail-fast ${{ matrix.part }} --features ddc-model/sql-count > out.txt 2>&1 || true
+          cargo test --locked --no-fail-fast ${{ matrix.part }} > out.txt 2>&1 || true
           grep -E "^error|test result" -A4 out.txt | tail -60
           grep -E "^test .*FAILED" out.txt | sort > failed.txt; wc -l failed.txt
           grep -E "panicked at" -A4 out.txt > panics.txt || true
