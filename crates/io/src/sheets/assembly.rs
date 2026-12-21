@@ -241,6 +241,17 @@ fn what(m: &Model, keys: &[ElKey], text: &dyn Fn(&str) -> String) -> Result<Stri
     })
 }
 
+/// What a view keeps free about the elements it shows.
+#[derive(Clone, Copy)]
+enum Room {
+    /// Dimension lines at the left and foot, a rim at the others.
+    Side,
+    /// As `Side`, and the dimension room at the top too.
+    Plan,
+    /// This much on every side, m.
+    Own(f64),
+}
+
 /// The sheet for `keys`. Views and the parts list are fitted to the paper; with a paper or a
 /// scale named in `opt` only that one is tried. Fails where the elements have no geometry the
 /// model can measure, or where nothing fits.
@@ -309,9 +320,9 @@ pub fn plan_assembly(m: &Model, keys: &[ElKey], opt: &AssemblyOptions, ctx: &Ctx
         .filter(|b| b.iter().all(|v| v.is_finite()) && b[2] > b[0] && b[3] > b[1]);
     // plan, south elevation, east elevation, section, isometric: width and height of what each
     // shows, m, and the room kept around it where it is not the dimension room
-    let mut shown: Vec<(f64, f64, Option<f64>)> = vec![(w, d, None), (w, h, None), (d, h, None), (w, h, None)];
+    let mut shown: Vec<(f64, f64, Room)> = vec![(w, d, Room::Plan), (w, h, Room::Side), (d, h, Room::Side), (w, h, Room::Side)];
     if let Some(b) = iso_box {
-        shown.push((b[2] - b[0], b[3] - b[1], Some(0.05 * biggest)));
+        shown.push((b[2] - b[0], b[3] - b[1], Room::Own(0.05 * biggest)));
     }
     // room for the dimension lines at the left and foot of a view; the other sides keep little
     let pad_at = |s: f64| (0.1 * biggest).max(DIM_MM * s / 1000.0);
@@ -319,9 +330,14 @@ pub fn plan_assembly(m: &Model, keys: &[ElKey], opt: &AssemblyOptions, ctx: &Ctx
     let feet_at = |s: f64| -> Vec<Foot> {
         shown
             .iter()
-            .map(|(a, b, own)| {
-                let room = own.map_or(pad_at(s) + rim_at(s), |p| 2.0 * p);
-                let (pw, ph) = ((a + room) * 1000.0 / s, (b + room) * 1000.0 / s);
+            .map(|(a, b, room)| {
+                let (rx, ry) = match room {
+                    Room::Side => (pad_at(s) + rim_at(s), pad_at(s) + rim_at(s)),
+                    // a door swings out of the plan on either side of its wall
+                    Room::Plan => (pad_at(s) + rim_at(s), 2.0 * pad_at(s)),
+                    Room::Own(p) => (2.0 * p, 2.0 * p),
+                };
+                let (pw, ph) = ((a + rx) * 1000.0 / s, (b + ry) * 1000.0 / s);
                 Foot { l: pw / 2.0 + SIDE_MM, r: pw / 2.0 + SIDE_MM, b: ph / 2.0 + TITLE_MM, t: ph / 2.0 + SIDE_MM }
             })
             .collect()
@@ -384,7 +400,7 @@ pub fn plan_assembly(m: &Model, keys: &[ElKey], opt: &AssemblyOptions, ctx: &Ctx
         title,
     };
     let viewports = vec![
-        vp(DsetRef::Plan { level, cut }, [x0 - pad, y0 - pad, x1 + rim, y1 + rim], level_title, 0),
+        vp(DsetRef::Plan { level, cut }, [x0 - pad, y0 - pad, x1 + rim, y1 + pad], level_title, 0),
         vp(DsetRef::Def(0), across(w), text("dset.title.elevation_south"), 1),
         vp(DsetRef::Def(1), across(d), text("dset.title.elevation_east"), 2),
         vp(DsetRef::Def(2), across(w), text("dset.title.section").replace("{name}", "A-A"), 3),
