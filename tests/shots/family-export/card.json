@@ -1,0 +1,1 @@
+{"prompt": "Save the Table family as a 3D file", "calls": [["family_export", {"name": "Table", "format": "glb"}]]}

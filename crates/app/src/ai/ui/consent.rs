@@ -389,8 +389,7 @@ pub fn family_export(
     ext: &str,
     rel: Option<&str>,
 ) -> Result<bool, String> {
-    let def = crate::ai::fam_tools::project_def(&app.ed.model, name)
-        .or_else(|| ddc_geom::component::parts::source(name).map(str::to_string))
+    let def = crate::ai::fam_tools::any_def(&app.ed.model, name)
         .ok_or_else(|| format!("no family {name}"))?;
     let bytes = ddc_io::family_export::file_bytes(&def, ext, ty)?;
     let path = match rel {

@@ -27,6 +27,13 @@ pub fn project_def(m: &Model, name: &str) -> Option<String> {
     m.family_def(id).ok()
 }
 
+/// A project family, else a built-in library family, else a nested part, by name.
+pub fn any_def(m: &Model, name: &str) -> Option<String> {
+    project_def(m, name)
+        .or_else(|| ddc_model::library_source(name).map(str::to_string))
+        .or_else(|| ddc_geom::component::parts::source(name).map(str::to_string))
+}
+
 /// Visible bodies that would draw without a look, with the material they name. The rule is the
 /// model's own (`Model::material_look`); every type and level of detail is built.
 pub fn grey_parts(m: &Model, def: &str) -> Result<Vec<(String, String)>, String> {
@@ -86,9 +93,7 @@ fn family_export(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> 
         None => (if a["format"].as_str() == Some("step") { "step" } else { "glb" }).to_string(),
     };
     let path = super::sched_tool::export_path_ext(a, &ext)?;
-    let def = project_def(&c.ed.model, name)
-        .or_else(|| ddc_geom::component::parts::source(name).map(str::to_string))
-        .ok_or_else(|| fd::Refusal::UnknownFamily(name.to_string()).wire())?;
+    let def = any_def(&c.ed.model, name).ok_or_else(|| fd::Refusal::UnknownFamily(name.to_string()).wire())?;
     ddc_io::family_export::file_bytes(&def, &ext, ty.as_deref())?;
     c.send(FromWorker::FamilyExportOffer { name: name.to_string(), ty, ext: ext.clone(), path });
     let mut o = Out::new(c.max_chars);
