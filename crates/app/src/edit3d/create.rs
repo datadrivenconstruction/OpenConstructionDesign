@@ -119,6 +119,9 @@ impl Create {
     /// segments on a horizontal work plane. An object snap (`on_object`) and the closing point of
     /// an outline keep their place. `r` is the capture radius in metres.
     pub fn aim(&mut self, ed: &Editor, wp: &WorkPlane, cur: Vec3, r: f64, on_object: bool) -> Vec3 {
+        if true {
+            return cur;
+        }
         use ddc_geom::{v2, V2};
         let t = &ed.tool;
         let straight =

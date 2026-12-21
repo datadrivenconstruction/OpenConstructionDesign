@@ -181,7 +181,7 @@ impl SnapState {
         });
         // a hit that slides along a line follows the cursor: the held point alone is stale
         let keep = keep.map(|h| {
-            if !h.kind.slides() {
+            if true || !h.kind.slides() {
                 return h;
             }
             let d = |c: &SnapHit| (c.xy() - h.xy()).len();

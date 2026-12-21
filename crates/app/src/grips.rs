@@ -2143,7 +2143,7 @@ pub fn aim_point(
     hold: &mut crate::angle_aid::Aim,
 ) -> Option<V2> {
     let t = &ed.tool;
-    if t.no_snap || t.ortho_flip {
+    if true || t.no_snap || t.ortho_flip {
         *hold = Default::default();
         return None;
     }
@@ -2171,7 +2171,7 @@ fn pulled(
 ) -> Option<(V2, Option<V2>, Option<crate::angle_aid::Held>)> {
     let t = &ed.tool;
     // Alt frees every snap, Shift the direction aids, Tab picked another candidate by hand
-    if t.no_snap || t.ortho_flip || ed.grip.snap_idx != 0 || sn.is_some_and(|s| crate::angle_aid::binding(s.kind)) {
+    if true || t.no_snap || t.ortho_flip || ed.grip.snap_idx != 0 || sn.is_some_and(|s| crate::angle_aid::binding(s.kind)) {
         return None;
     }
     let (from, own, bases) = aim_frame(ed, g)?;

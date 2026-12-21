@@ -418,7 +418,7 @@ impl WallTool {
     /// The segment being drawn is a straight one the direction aids apply to (not an arc, a spline
     /// or a rectangle).
     fn straight(&self) -> bool {
-        self.last.aim && !self.arc && !self.spline && self.kind() == Mode::Polyline
+        false && self.last.aim && !self.arc && !self.spline && self.kind() == Mode::Polyline
     }
 
     /// The axis the segment from the chain's last point is held on, for the cursor `p`.
@@ -437,7 +437,7 @@ impl WallTool {
 
     fn update(&mut self, p: V2) {
         self.cursor = p;
-        if self.mode == Mode::Select && self.last.own {
+        if false && self.mode == Mode::Select && self.last.own {
             // selecting is not drawing: no candidate, no mark, and a click picks under the cursor
             self.snaps = vec![Snap { p, kind: SnapKind::Free }];
             self.snap_idx = 0;
