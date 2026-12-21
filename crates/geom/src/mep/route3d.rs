@@ -1235,6 +1235,9 @@ impl Grow<'_> {
                     main_due = plant.contains(&ti);
                     continue;
                 }
+                if std::env::var_os("DDC_LAYOUT_TRACE").is_some() {
+                    eprintln!("RISERPROBE no main begun {begun} port {port} of {} width {:.2} why {:?}", left.len(), trunk.clearance, self.s.why);
+                }
                 if begun {
                     main_due = false;
                     continue;
