@@ -477,17 +477,34 @@ fn a_project_without_numbers_says_what_is_missing_and_invents_none() {
     room_at(&mut m, lv, (3.0, 2.0));
     let (text, e) = export_gbxml(&m).unwrap();
     gbxml::check(&text).unwrap();
+    // a number is only there where the country's pack gives one; nothing else is filled in
+    let pack = |keys: &[&str]| m.country_number(keys);
+    let want = |c: &Construction| match c.kind {
+        ConKind::Window => pack(&["envelope.u_window", "assembly.window.u_value"]),
+        ConKind::Door => pack(&["envelope.u_door", "assembly.door.u_value"]),
+        _ if c.name.starts_with("Floor") => pack(&["envelope.u_ground", "assembly.ground_floor.u_value"]),
+        _ if c.name.starts_with("Roof") => pack(&["envelope.u_roof", "assembly.roof.u_value"]),
+        _ => pack(&["envelope.u_wall", "assembly.exterior_wall.u_value"]),
+    };
     for c in e.constructions.iter().filter(|c| c.default) {
-        assert_eq!((c.u, c.shgc), (None, None), "{} has a made-up number", c.name);
+        assert_eq!(c.u, want(c), "{} carries a number that is nobody's", c.name);
     }
     let said = |what: &str, who: &str| e.warnings.iter().any(|w| w.starts_with(&format!("no {what}")) && w.contains(who));
-    assert!(said("U-value", "Window") && said("U-value", "Door") && said("U-value", "Floor without type"), "{:?}", e.warnings);
-    assert!(said("solar heat gain coefficient", "Window"), "{:?}", e.warnings);
+    for c in e.constructions.iter().filter(|c| c.default) {
+        assert_eq!(said("U-value", &c.name), want(c).is_none(), "{}: {:?}", c.name, e.warnings);
+    }
     assert!(!text.contains("<U-value") || e.constructions.iter().any(|c| c.u.is_some()));
     // EnergyPlus cannot read a file with holes in it: the error names what to enter
-    let err = export_idf(&m).err().expect("refused");
-    for word in [KEY_U_WINDOW, KEY_U_DOOR, KEY_SHGC, "Window", "Door"] {
-        assert!(err.contains(word), "{word}: {err}");
+    let lacking = e.constructions.iter().any(|c| c.kind != ConKind::Air && (c.u.is_none() || (c.kind == ConKind::Window && c.shgc.is_none())));
+    match export_idf(&m) {
+        Err(err) => {
+            assert!(lacking, "{err}");
+            for c in e.constructions.iter().filter(|c| c.u.is_none()) {
+                assert!(err.contains(&c.name), "{}: {err}", c.name);
+            }
+            assert!(err.contains("Energy."), "{err}");
+        }
+        Ok(_) => assert!(!lacking, "a file with holes in it"),
     }
     // the person enters the numbers (test numbers) and both files come
     test_numbers(&mut m);

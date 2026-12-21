@@ -54,13 +54,9 @@ fn keep(from: &Path, name: &str) {
     }
 }
 
-fn check_project(name: &str, brief: &Value) {
-    let d = dir(name);
-    let file = generate(brief, &d);
-    let loaded = ddc_cli::load::load(&file).unwrap();
-    let m = &loaded.model;
-    // TEST NUMBERS: the generated project names no design numbers and some materials have no
-    // data; the export invents none, so the test gives them (they stand for nothing)
+/// TEST NUMBERS: the generated project names no design numbers and some materials have no
+/// data; the export invents none, so the test gives them (they stand for nothing).
+fn give_numbers(m: &ddc_model::Model) {
     m.sql()
         .execute_batch(
             "UPDATE material SET conductivity=COALESCE(conductivity,1.0), density=COALESCE(density,1000.0), \
@@ -70,6 +66,14 @@ fn check_project(name: &str, brief: &Value) {
              ('project',0,'Energy.SHGC',0.5,'test');",
         )
         .unwrap();
+}
+
+fn check_project(name: &str, brief: &Value) {
+    let d = dir(name);
+    let file = generate(brief, &d);
+    let loaded = ddc_cli::load::load(&file).unwrap();
+    let m = &loaded.model;
+    give_numbers(m);
 
     // the CLI writes both files through the export path every `ddc open --export` takes
     let gb = d.join(format!("{name}.gbxml"));
@@ -150,6 +154,7 @@ fn the_export_is_the_same_every_time() {
     let d = dir("det");
     let file = generate(&office(), &d);
     let loaded = ddc_cli::load::load(&file).unwrap();
+    give_numbers(&loaded.model);
     let a = energy::export_gbxml(&loaded.model).unwrap().0;
     let b = energy::export_gbxml(&loaded.model).unwrap().0;
     assert_eq!(a, b);
