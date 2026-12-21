@@ -1,4 +1,7 @@
 {
+ "sheets.std.iso.project": "Projeto",
+ "sheets.std.iso.checker": "Verificado por",
+ "sheets.std.iso.format": "Papel",
  "cmd.view.issue_revision": "Emitir revisão…",
  "cmd.view.place_sheet_list": "Colocar lista de folhas",
  "cmd.view.place_legend": "Colocar legenda",

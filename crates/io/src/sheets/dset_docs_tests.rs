@@ -1053,9 +1053,9 @@ fn the_pdf_of_a_set_has_bookmarks_links_and_page_names() {
     for l in links {
         assert!(dests.iter().any(|d| d.starts_with(&format!("/{l} ["))), "{l} leads nowhere");
     }
-    let number: String = m.sheet(ids[1]).unwrap().number.encode_utf16().map(|u| format!("{u:04X}")).collect();
+    let number = m.sheet(ids[1]).unwrap().number;
     let names = t.split("/PageLabels").nth(1).expect("page names");
-    assert!(names.contains(&format!("1 << /P <FEFF{number}>")), "the second page is called by its sheet number");
+    assert!(names.contains(&format!("1 << /P ({number}) >>")), "the second page is called by its sheet number");
 }
 
 /// A size stands once: no chain is repeated on the opposite side, the pieces of a chain add up to
@@ -1192,4 +1192,244 @@ fn the_ground_does_not_run_through_the_building() {
     let sides: Vec<Side> = d.prims.iter().filter_map(|p| if let ViewPrim::Dim { side, .. } = p { Some(*side) } else { None }).collect();
     assert_eq!(sides.len(), 2, "each overall size once: {sides:?}");
     assert!(!sides.contains(&Side::West), "the entrance is on the west: {sides:?}");
+}
+
+type Box4 = [f64; 4];
+
+fn clash(a: Box4, b: Box4) -> bool {
+    a[0] < b[2] - 1e-6 && b[0] < a[2] - 1e-6 && a[1] < b[3] - 1e-6 && b[1] < a[3] - 1e-6
+}
+
+fn drawn(m: &Model, sheet: i64) -> super::SheetDrawing {
+    with_ctx(m, |ctx| compose_sheet(m, sheet, ctx)).unwrap().drawing
+}
+
+/// Every text of a sheet that stands upright: the text, its layer and its box, mm.
+fn upright_texts(d: &super::SheetDrawing) -> Vec<(String, usize, Box4)> {
+    d.marks
+        .iter()
+        .filter_map(|(_, x)| match x {
+            Mark::Text { s, layer, rot, .. } if *rot == 0.0 => Some((s.clone(), *layer, super::dset::mark_box(x))),
+            _ => None,
+        })
+        .collect()
+}
+
+fn viewports_of(m: &Model, key: &str) -> Vec<ViewportDef> {
+    let all = m.drawing_set_sheets().unwrap();
+    all.into_iter().filter(|s| s.1.starts_with(key)).flat_map(|s| m.viewports(s.0).unwrap()).map(|v| v.1).collect()
+}
+
+/// The plans of a building turned on its plot are measured along the building: the same sizes and
+/// axes as if it stood square to the sheet, and none along the sheet.
+#[test]
+fn a_turned_building_is_measured_along_its_sides() {
+    let sizes = |m: &Model, turn: f64| -> (Vec<(u8, i64)>, Vec<String>) {
+        let d = super::dset::raw_plan(m, super::dset::tag_levels(m).unwrap()[0]).unwrap();
+        let (mut out, mut axes) = (vec![], vec![]);
+        for p in &d.prims {
+            let (a, b) = match p {
+                ViewPrim::Dim { chain, a, b, value, .. } => {
+                    out.push((*chain, (value * 2000.0).round() as i64));
+                    (a, b)
+                }
+                ViewPrim::Grid { label, a, b, .. } => {
+                    axes.push(label.clone());
+                    (a, b)
+                }
+                _ => continue,
+            };
+            let off = ((b.1 - a.1).atan2(b.0 - a.0).to_degrees() - turn) / 90.0;
+            assert!((off - off.round()).abs() < 1e-4, "{turn}: a line is {} degrees off the building", (off - off.round()) * 90.0);
+        }
+        out.sort_unstable();
+        axes.sort();
+        (out, axes)
+    };
+    let want = sizes(&sample(Sample::Office, Stage::Construction).0, 0.0);
+    assert!(want.0.iter().filter(|d| d.0 < ddc_model::INNER_CHAIN).count() > 20);
+    for deg in [30.0, -20.0] {
+        assert_eq!(sizes(&turned(deg).0, deg), want, "{deg}");
+    }
+}
+
+/// The names of a detail stand clear of each other, and no leader runs through a name.
+#[test]
+fn the_names_of_a_detail_never_lie_on_each_other() {
+    for s in Sample::ALL {
+        let (m, _, _) = sample(s, Stage::Construction);
+        for v in viewports_of(&m, "details") {
+            let mut d = super::set::view_drawing(&m, &v).unwrap();
+            super::dset_content::show(&m, &super::Content::Detail, &v.view, v.crop, v.scale, &mut d, &|k| k.to_string()).unwrap();
+            let mm = v.scale / 1000.0;
+            let names: Vec<(String, Box4, [(f64, f64); 2])> = d
+                .prims
+                .iter()
+                .filter_map(|p| {
+                    let ViewPrim::Tag { tag } = p else { return None };
+                    let (w, h) = super::tag_half(tag.cat, std::slice::from_ref(&tag.text.mark), 2.5);
+                    let (w, h) = (w * mm, h * mm);
+                    let b = [tag.head.0 - w, tag.head.1 - h, tag.head.0 + w, tag.head.1 + h];
+                    let from = (tag.anchor.0.clamp(b[0], b[2]), tag.anchor.1.clamp(b[1], b[3]));
+                    Some((tag.text.mark.clone(), b, [from, tag.anchor]))
+                })
+                .collect();
+            assert!(names.len() >= 2, "{} {}: {names:?}", s.key(), v.title);
+            for (i, a) in names.iter().enumerate() {
+                for (k, b) in names.iter().enumerate() {
+                    assert!(k <= i || !clash(a.1, b.1), "{} {}: {} lies on {}", s.key(), v.title, a.0, b.0);
+                    assert!(k == i || !super::dset_notes::hits((a.2[0], a.2[1]), b.1), "{} {}: the leader of {} runs through {}", s.key(), v.title, a.0, b.0);
+                }
+            }
+        }
+    }
+}
+
+/// A figure too wide for its size stands beside it, not on the lines that end it.
+#[test]
+fn a_narrow_layer_has_its_figure_beside_it() {
+    let (m, _, _) = sample(Sample::House, Stage::Construction);
+    let d = drawn(&m, sheet_of(&m, "details"));
+    let ends: Vec<Box4> = d
+        .marks
+        .iter()
+        .filter(|(_, x)| matches!(x, Mark::Line { layer, pts, closed: false, .. } if *layer == super::DIMS && pts.len() == 2 && (pts[0][0] - pts[1][0]).abs() < 1e-6))
+        .map(|(_, x)| super::dset::mark_box(x))
+        .collect();
+    let narrow: Vec<Box4> = upright_texts(&d).into_iter().filter(|t| t.0 == "15" && t.1 == super::DIMS).map(|t| t.2).collect();
+    assert!(narrow.len() >= 4 && !ends.is_empty(), "{} figures", narrow.len());
+    for t in narrow {
+        assert!(!ends.iter().any(|e| e[0] > t[0] + 0.1 && e[0] < t[2] - 0.1 && e[1] < t[3] && e[3] > t[1]), "{t:?}");
+    }
+}
+
+/// The sizes of the footings stand clear of each other and of the pads.
+#[test]
+fn footing_sizes_stand_clear_of_the_pads() {
+    for (m, name) in [(sample(Sample::Office, Stage::Construction).0, "office"), (sample(Sample::Hall, Stage::Construction).0, "hall"), (turned(30.0).0, "turned")] {
+        let level = super::dset::tag_levels(&m).unwrap()[0];
+        let v = viewports_of(&m, "structure:foundation").remove(0);
+        let d = shown(&m, level, &super::Content::Foundation);
+        let pads: Vec<((f64, f64), (f64, f64))> = d
+            .prims
+            .iter()
+            .filter_map(|p| match p {
+                ViewPrim::Edge { table: "iso_footing", a, b, .. } => Some((*a, *b)),
+                _ => None,
+            })
+            .collect();
+        let sizes: Vec<(String, Box4)> = d
+            .prims
+            .iter()
+            .filter_map(|p| match p {
+                ViewPrim::Anno { item } => match &item.shape {
+                    AnnoShape::Text(t) if t.rot_deg == 0.0 => {
+                        let w = t.text.lines().map(|l| super::text_width(l, 2.5)).fold(0.0, f64::max) * 0.1 / 2.0;
+                        Some((t.text.clone(), [t.pos.0 - w, t.pos.1 - 0.62, t.pos.0 + w, t.pos.1]))
+                    }
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect();
+        assert!(sizes.iter().filter(|s| s.0.matches(" x ").count() == 2).count() >= 4, "{name} at 1:{}: {sizes:?}", v.scale);
+        for (i, a) in sizes.iter().enumerate() {
+            assert!(!sizes[i + 1..].iter().any(|b| clash(a.1, b.1)), "{name}: {} lies on another size", a.0);
+            assert!(!pads.iter().any(|p| super::dset_notes::hits(*p, a.1)), "{name}: {} lies on a pad", a.0);
+        }
+    }
+}
+
+/// A room label of a ceiling plan, wider for its finish, still stands inside its room.
+#[test]
+fn ceiling_labels_stay_in_their_rooms() {
+    let (m, _, _) = sample(Sample::Office, Stage::Construction);
+    let mut seen = 0;
+    for level in super::dset::tag_levels(&m).unwrap() {
+        let d = shown(&m, level, &super::Content::Ceiling);
+        for p in &d.prims {
+            let ViewPrim::RoomTag { room, pos, name, number, .. } = p else { continue };
+            let w = [name, number].map(|s| super::text_width(s, 2.5)).into_iter().fold(0.0, f64::max) * 0.1 / 2.0;
+            let rings = m.room_quantities(*room).unwrap().unwrap().rings;
+            for c in [(-w, -0.6), (w, -0.6), (w, 0.35), (-w, 0.35)] {
+                let q = (pos.0 + c.0, pos.1 + c.1);
+                assert!(super::dset_content::in_ring(q, &rings[0]), "{name}, {number} leaves its room");
+            }
+            seen += 1;
+        }
+    }
+    assert!(seen >= 14, "{seen}");
+}
+
+/// The heights of an elevation, the marks of its levels among them, are read apart.
+#[test]
+fn the_heights_of_an_elevation_stand_apart() {
+    for m in [sample(Sample::Block, Stage::Construction).0, turned(30.0).0] {
+        for (id, _) in m.drawing_set_sheets().unwrap().into_iter().filter(|s| s.1.starts_with("elevations")) {
+            let t: Vec<_> = upright_texts(&drawn(&m, id)).into_iter().filter(|t| t.1 == super::LEVELS).collect();
+            for (i, a) in t.iter().enumerate() {
+                for b in &t[i + 1..] {
+                    assert!(!clash(a.2, b.2), "{} lies on {}", a.0, b.0);
+                }
+            }
+        }
+    }
+}
+
+/// A part of a plan drawn larger shows only the sizes that are whole in it.
+#[test]
+fn an_enlarged_part_has_no_size_cut_by_its_edge() {
+    let (m, _, _) = sample(Sample::Block, Stage::Construction);
+    let mut sizes = 0;
+    for v in viewports_of(&m, "enlarged") {
+        let (c, mut d) = (v.crop.unwrap(), super::set::view_drawing(&m, &v).unwrap());
+        super::dset_content::show(&m, &super::Content::Enlarged, &v.view, v.crop, v.scale, &mut d, &|k| k.to_string()).unwrap();
+        for p in &d.prims {
+            let ViewPrim::Dim { a, b, value, .. } = p else { continue };
+            assert!([a, b].iter().all(|q| q.0 >= c[0] && q.0 <= c[2] && q.1 >= c[1] && q.1 <= c[3]), "{}: {value} runs out", v.title);
+            sizes += 1;
+        }
+    }
+    assert!(sizes > 0);
+}
+
+/// The cover opens with the project in large letters over the tables, and a table that has room
+/// in one column is not cut in two.
+#[test]
+fn the_cover_opens_with_the_project() {
+    let mut m = sample(Sample::House, Stage::Construction).0;
+    let mut i = m.project_info().unwrap();
+    (i.name, i.address, i.client, i.number) = ("North house".into(), "2 Harbour Road".into(), "K. Lund".into(), "2026-17".into());
+    m.set_project_info(&i).unwrap();
+    let cover = sheet_of(&m, "cover");
+    let d = drawn(&m, cover);
+    let tops: Vec<f64> = m.schedule_places(cover).unwrap().iter().map(|p| p.1.pos.1).collect();
+    let top = tops.iter().copied().fold(0.0, f64::max);
+    let find = |s: &str| upright_texts(&d).into_iter().find(|t| t.0.contains(s) && t.2[1] > top).unwrap_or_else(|| panic!("no {s} over the tables"));
+    let name = find("North house");
+    assert!(name.2[3] - name.2[1] > 8.0, "{:?}", name.2);
+    for s in ["2 Harbour Road", "K. Lund", "2026-17"] {
+        assert!(find(s).2[3] < name.2[1], "{s} is under the name");
+    }
+    for s in Sample::ALL {
+        let (m, _, ids) = sample(s, Stage::Construction);
+        for p in ids.iter().flat_map(|&id| m.schedule_places(id).unwrap()) {
+            if let (key, Some(r)) = super::dset::page_key(&p.1.schedule) {
+                assert!(r.len() > 24 || r.start > 0 || !key.starts_with("building"), "{}: {} is cut", s.key(), p.1.schedule);
+            }
+        }
+    }
+}
+
+/// Four views that take two rows stand two by two.
+#[test]
+fn the_elevations_of_a_house_stand_in_even_rows() {
+    let v = viewports_of(&sample(Sample::House, Stage::Construction).0, "elevations");
+    assert_eq!(v.len(), 4);
+    let mut rows: BTreeMap<i64, usize> = BTreeMap::new();
+    let mid = v.iter().map(|v| v.center.1).sum::<f64>() / 4.0;
+    for v in &v {
+        *rows.entry(i64::from(v.center.1 > mid)).or_default() += 1;
+    }
+    assert_eq!(rows.into_values().collect::<Vec<_>>(), [2, 2]);
 }

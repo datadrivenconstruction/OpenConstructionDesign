@@ -124,6 +124,9 @@
  "sheets.std.gost.chief": "Punong inhinyero",
  "sheets.std.gost.doc_no": "Blg. ng dok.",
  "sheets.std.iso.document_type": "Uri ng dokumento",
+ "sheets.std.iso.project": "Proyekto",
+ "sheets.std.iso.checker": "Tiningnan ni",
+ "sheets.std.iso.format": "Papel",
  "sheets.cloud.hint": "Revision cloud: i-click ang mga punto sa paligid ng pagbabago sa ibabaw ng view, Enter para ilagay, Esc para kanselahin",
  "sheets.cloud.few": "Kailangan ng cloud ang 3 o higit pang punto",
  "sheets.cloud.no_view": "Simulan ang cloud sa ibabaw ng view na nakalagay sa sheet"

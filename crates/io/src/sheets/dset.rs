@@ -190,16 +190,16 @@ impl Region {
         self.stamp[1] += h;
         self
     }
-    fn left(&self) -> f64 {
+    pub(super) fn left(&self) -> f64 {
         self.frame[0] + MARGIN
     }
-    fn right(&self) -> f64 {
+    pub(super) fn right(&self) -> f64 {
         self.frame[2] - MARGIN
     }
     fn bottom(&self) -> f64 {
         self.frame[1] + MARGIN
     }
-    fn top(&self) -> f64 {
+    pub(super) fn top(&self) -> f64 {
         self.frame[3] - MARGIN
     }
     /// A box [x0, y0, x1, y1] lies in the frame and clear of the title block (by `gap`).
@@ -451,6 +451,7 @@ fn pack_by(feet: &[Foot], reg: &Region, centre: &dyn Fn(&Boxes, &Region) -> (f64
     pages
         .into_iter()
         .map(|p| {
+            let p = evened(p, feet, reg);
             let (dx, dy) = centre(&p, reg);
             p.into_iter()
                 .map(|(i, b)| {
@@ -460,6 +461,41 @@ fn pack_by(feet: &[Foot], reg: &Region, centre: &dyn Fn(&Boxes, &Region) -> (f64
                 .collect()
         })
         .collect()
+}
+
+/// The same views in as many rows with as even a count in each, their left edges in columns;
+/// the boxes as they were where the rows are even already or the even ones have no room.
+fn evened(p: Vec<(usize, [f64; 4])>, feet: &[Foot], reg: &Region) -> Vec<(usize, [f64; 4])> {
+    let mut rows: Vec<usize> = vec![];
+    for (k, (_, b)) in p.iter().enumerate() {
+        match k > 0 && b[3] >= p[k - 1].1[3] - 1e-9 {
+            true => *rows.last_mut().expect("a row is open") += 1,
+            false => rows.push(1),
+        }
+    }
+    let per = p.len().div_ceil(rows.len().max(1));
+    if rows.len() < 2 || rows.iter().max() == Some(&per) {
+        return p;
+    }
+    let mut wide = vec![0.0f64; per];
+    for (k, (i, _)) in p.iter().enumerate() {
+        wide[k % per] = wide[k % per].max(feet[*i].w());
+    }
+    let mut out = vec![];
+    let mut top = reg.top();
+    for row in p.chunks(per) {
+        let mut x = reg.left();
+        for (c, (i, _)) in row.iter().enumerate() {
+            out.push((*i, [x, top - feet[*i].h(), x + feet[*i].w(), top]));
+            x += wide[c] + GAP;
+        }
+        top -= row.iter().map(|(i, _)| feet[*i].h()).fold(0.0, f64::max) + GAP;
+    }
+    let (dx, dy) = centre_near(&out, reg);
+    match out.iter().all(|(_, b)| reg.holds([b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy], CLEAR)) {
+        true => out,
+        false => p,
+    }
 }
 
 /// Shift that centres a sheet's group: in the free room beside the title block (full height),
@@ -615,7 +651,15 @@ pub fn flow_tables(
     reg: &Region,
     text: &dyn Fn(&str) -> String,
 ) -> Vec<Part> {
+    flow_under(tables, reg, 0.0, text)
+}
+
+/// [`flow_tables`] with `head` mm left free at the top of the first sheet.
+fn flow_under(tables: &[(String, Table)], reg: &Region, head: f64, text: &dyn Fn(&str) -> String) -> Vec<Part> {
+    /// A table of up to this many rows that has room in one column is not cut.
+    const WHOLE: usize = 24;
     let max_w = reg.right() - reg.left();
+    let top_of = |page: usize| if page == 0 { reg.top() - head } else { reg.top() };
     let bottom_at = |x1: f64| {
         if x1 > reg.stamp[0] - TABLE_GAP {
             reg.stamp[1] + TABLE_GAP
@@ -624,7 +668,7 @@ pub fn flow_tables(
         }
     };
     let mut out = vec![];
-    let (mut page, mut x, mut y, mut col_w) = (0usize, reg.left(), reg.top(), 0.0f64);
+    let (mut page, mut x, mut y, mut col_w) = (0usize, reg.left(), top_of(0), 0.0f64);
     for (key, t) in tables {
         let full = Layout::new(t, &t.title, TEXT_H, max_w, 1e6);
         let n = t.rows.len();
@@ -633,9 +677,9 @@ pub fn flow_tables(
         loop {
             guard += 1;
             let width = full.width();
-            let fresh_col = y >= reg.top() - 1e-9;
+            let fresh_col = y >= top_of(page) - 1e-9;
             if x + width > reg.right() + 1e-9 && !(fresh_col && x <= reg.left() + 1e-9) {
-                (page, x, y, col_w) = (page + 1, reg.left(), reg.top(), 0.0);
+                (page, x, y, col_w) = (page + 1, reg.left(), top_of(page + 1), 0.0);
                 continue;
             }
             let avail = y - bottom_at(x + width);
@@ -657,13 +701,14 @@ pub fn flow_tables(
                 fit = part_h(t, start..end, max_w, text);
             }
             let alone = end < n && n - start > 1 && (end - start < KEEP || n - end < KEEP);
-            let fits = fit.0 <= avail + 1e-9 && (end > start || n == 0) && !alone;
+            let cut = end < n && start == 0 && n <= WHOLE && !fresh_col && full.head_h() + full.heights.iter().sum::<f64>() <= reg.top() - reg.stamp[1] - TABLE_GAP;
+            let fits = fit.0 <= avail + 1e-9 && (end > start || n == 0) && !alone && !cut;
             if !fits && guard < 4 * (n + 4) {
                 if !fresh_col {
                     x += col_w + TABLE_GAP;
-                    (y, col_w) = (reg.top(), 0.0);
+                    (y, col_w) = (top_of(page), 0.0);
                 } else {
-                    (page, x, y, col_w) = (page + 1, reg.left(), reg.top(), 0.0);
+                    (page, x, y, col_w) = (page + 1, reg.left(), top_of(page + 1), 0.0);
                 }
                 continue;
             }
@@ -913,31 +958,11 @@ impl Stand {
         let mut st = m.sql().prepare("SELECT ax, ay, bx, by FROM wall WHERE bulge IS NULL OR bulge = 0 ORDER BY id").map_err(e)?;
         let walls: Vec<[f64; 4]> =
             st.query_map([], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?])).map_err(e)?.collect::<Result<_, _>>().map_err(e)?;
-        /// Walls this far apart in direction still run together, radians.
-        const NEAR: f64 = 0.0175;
-        const QUARTER: f64 = std::f64::consts::FRAC_PI_2;
-        // the angle to the nearest sheet direction, within an eighth of a turn, and the length
-        let runs: Vec<(f64, f64)> = walls
-            .iter()
-            .map(|w| {
-                let a = (w[3] - w[1]).atan2(w[2] - w[0]);
-                (a - (a / QUARTER).round() * QUARTER, (w[2] - w[0]).hypot(w[3] - w[1]))
-            })
-            .collect();
-        let apart = |a: f64, b: f64| {
-            let d = a - b;
-            d - (d / QUARTER).round() * QUARTER
-        };
-        let share = |a: f64| -> f64 { runs.iter().filter(|r| apart(r.0, a).abs() < NEAR).map(|r| r.1).sum() };
-        let upright = Stand { turn: 0.0, own: bb };
-        // equal shares: the first wall drawn
-        let Some(best) = runs.iter().rev().max_by(|a, b| share(a.0).total_cmp(&share(b.0))).map(|r| r.0) else {
-            return Ok(upright);
-        };
-        if best.abs() < NEAR || share(best) <= 1.5 * share(0.0) {
-            return Ok(upright);
+        let turn = ddc_model::views_axes::building_turn(walls.iter().map(|w| ((w[0], w[1]), (w[2], w[3]))));
+        let s = Stand { turn, own: bb };
+        if turn == 0.0 {
+            return Ok(s);
         }
-        let s = Stand { turn: best, own: bb };
         let box_of = |p: &dyn Fn((f64, f64)) -> (f64, f64)| {
             walls.iter().flat_map(|w| [(w[0], w[1]), (w[2], w[3])]).map(p).fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, p| {
                 [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]
@@ -951,12 +976,11 @@ impl Stand {
     }
 
     fn outward(&self, p: (f64, f64)) -> (f64, f64) {
-        let (s, c) = self.turn.sin_cos();
-        (p.0 * c - p.1 * s, p.0 * s + p.1 * c)
+        ddc_model::views_axes::turned(p, self.turn)
     }
 
     fn inward(&self, p: (f64, f64)) -> (f64, f64) {
-        Stand { turn: -self.turn, own: self.own }.outward(p)
+        ddc_model::views_axes::turned(p, -self.turn)
     }
 
     fn placed(&self, mut s: SectionSpec) -> SectionSpec {
@@ -1964,7 +1988,7 @@ fn number_sheets(
             if papers.len() > 1 && p.name != papers[papers.len() - 1].name && flow.iter().any(|t| wide(&t.1)) {
                 continue;
             }
-            let parts = flow_tables(flow, &p.reg, text);
+            let parts = flow_under(flow, &p.reg, super::dset_cover::HEAD, text);
             let n = parts.iter().map(|x| x.page + 1).max().unwrap_or(1);
             let cost = n as f64 * p.cost;
             if best.as_ref().is_none_or(|b| cost < b.0 - 1e-9) {

@@ -220,8 +220,8 @@ pub(crate) fn room_chords(rings: &[Vec<(f64, f64)>]) -> Vec<ViewPrim> {
 }
 
 impl Model {
-    /// Clear dimensions of the closed rooms of a level.
-    pub(crate) fn inner_room_dims(&self, level: i64) -> Result<Vec<ViewPrim>, Error> {
+    /// Clear dimensions of the closed rooms of a level, measured with the plan turned by `-turn`.
+    pub(crate) fn inner_room_dims(&self, level: i64, turn: f64) -> Result<Vec<ViewPrim>, Error> {
         let ids: Vec<i64> = {
             let mut st = self
                 .db
@@ -232,7 +232,14 @@ impl Model {
         let mut out = vec![];
         for id in ids {
             if let Some(q) = self.room_quantities(id)? {
-                out.extend(room_chords(&q.rings));
+                match turn == 0.0 {
+                    true => out.extend(room_chords(&q.rings)),
+                    false => {
+                        let rings: Vec<Vec<(f64, f64)>> =
+                            q.rings.iter().map(|r| r.iter().map(|&p| crate::views_axes::turned(p, -turn)).collect()).collect();
+                        out.extend(room_chords(&rings));
+                    }
+                }
             }
         }
         Ok(out)

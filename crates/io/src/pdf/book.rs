@@ -480,7 +480,11 @@ impl<W: Write> PdfBook<W> {
             match self.names.get(k).filter(|n| !n.is_empty()) {
                 Some(n) => {
                     out.extend_from_slice(b"/P ");
-                    write_utf16_hex(&mut out, n);
+                    // a plain name as plain text: not every reader decodes the other form here
+                    match n.chars().all(|c| c.is_ascii_graphic() && !"()\\".contains(c)) {
+                        true => out.extend_from_slice(format!("({n})").as_bytes()),
+                        false => write_utf16_hex(&mut out, n),
+                    }
                 }
                 None => out.extend_from_slice(format!("/S /D /St {}", k + 1).as_bytes()),
             }

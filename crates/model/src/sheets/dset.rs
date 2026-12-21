@@ -400,6 +400,18 @@ impl Model {
             let v = st.query_map([lv], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<Vec<(f64, f64)>, _>>()?;
             posts.extend(v);
         }
+        // a building turned on its plot gets axes along its own sides
+        let turn = crate::views_axes::building_turn(walls.iter().map(|w| ((w[0], w[1]), (w[2], w[3]))));
+        if turn != 0.0 {
+            let own = |x: f64, y: f64| crate::views_axes::turned((x, y), -turn);
+            for w in &mut walls {
+                let (a, b) = (own(w[0], w[1]), own(w[2], w[3]));
+                *w = [a.0, a.1, b.0, b.1];
+            }
+            for p in &mut posts {
+                *p = own(p.0, p.1);
+            }
+        }
         let spots: Vec<[f64; 4]> = posts.iter().map(|p| [p.0, p.1, p.0, p.1]).collect();
         let Some(bb) = walls.iter().chain(&spots).fold(None, |b: Option<[f64; 4]>, w| {
             let b = b.unwrap_or([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY]);
@@ -430,6 +442,9 @@ impl Model {
         }
         if specs.is_empty() {
             return Ok(0);
+        }
+        for s in &mut specs {
+            (s.a, s.b) = (crate::views_axes::turned(s.a, turn), crate::views_axes::turned(s.b, turn));
         }
         let n = specs.len();
         self.step(|m| {

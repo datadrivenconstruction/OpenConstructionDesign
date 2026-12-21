@@ -1169,6 +1169,11 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         places.push((pid, p, m.schedule_split(pid).map_err(me)?));
     }
     let of_set = s.fields.contains_key(ddc_model::DSET_FIELD);
+    if vps.is_empty() && s.fields.get(ddc_model::DSET_FIELD).is_some_and(|k| k == "cover") {
+        let tops: Vec<f64> = places.iter().map(|p| p.1.pos.1).collect();
+        let reg = super::dset::Region::of(&s.standard, &s.paper)?;
+        super::dset_cover::draw(m, &mut dr.marks, &reg, &s.name, &tops, ctx.text)?;
+    }
     for (n, (pid, p, sp)) in places.iter().enumerate() {
         let pid = *pid;
         // «doors@0-24»: rows 0..24 of the doors schedule, a part split across sheets

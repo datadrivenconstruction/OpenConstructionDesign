@@ -124,6 +124,9 @@
  "sheets.std.gost.chief": "Hlavní inženýr",
  "sheets.std.gost.doc_no": "Č. dok.",
  "sheets.std.iso.document_type": "Typ dokumentu",
+ "sheets.std.iso.project": "Projekt",
+ "sheets.std.iso.checker": "Zkontroloval",
+ "sheets.std.iso.format": "Papír",
  "sheets.cloud.hint": "Revizní mrak: klikejte body kolem změny nad pohledem, Enter jej umístí, Esc zruší",
  "sheets.cloud.few": "Mrak potřebuje alespoň 3 body",
  "sheets.cloud.no_view": "Začněte mrak nad pohledem umístěným na listu"

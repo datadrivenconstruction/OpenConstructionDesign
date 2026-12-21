@@ -1,4 +1,7 @@
 {
+ "sheets.std.iso.project": "Project",
+ "sheets.std.iso.checker": "Checked by",
+ "sheets.std.iso.format": "Paper",
  "cmd.view.issue_revision": "Issue revision…",
  "cmd.view.place_sheet_list": "Place sheet list",
  "cmd.view.place_legend": "Place legend",

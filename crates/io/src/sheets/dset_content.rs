@@ -13,6 +13,7 @@ use ddc_model::{
 };
 
 use super::dset_draft::{self, Draft};
+use super::dset_notes::{Name, Room};
 use super::SheetError;
 
 type P = (f64, f64);
@@ -197,9 +198,16 @@ pub fn member_types(m: &Model) -> Result<Vec<MemberType>, SheetError> {
     Ok(out)
 }
 
-/// Marks of the columns and beams of a level beside them.
-fn member_labels(m: &Model, level: i64) -> Result<Vec<ViewPrim>, SheetError> {
+/// Marks of the columns and beams of a level beside them, clear of the lines of `prims` and of
+/// each other at 1:`scale`.
+fn member_labels(m: &Model, level: i64, prims: &[ViewPrim], scale: f64) -> Result<Vec<ViewPrim>, SheetError> {
     let types = member_types(m)?;
+    let mm = scale / 1000.0;
+    let mut room = Room::of_plan(prims, scale);
+    let half = |s: &String| -> P {
+        let (w, h) = super::tag_half(TagCat::Comp, std::slice::from_ref(s), NOTE_H);
+        ((w + 0.5) * mm, (h + 0.5) * mm)
+    };
     let mark = |beam: bool, t: i64| types.iter().find(|x| x.beam == beam && x.id == t).map(|x| x.mark.clone());
     let mut out = vec![];
     let mut st = m.sql().prepare("SELECT mtype, x, y FROM col WHERE level=?1 ORDER BY id").map_err(sql)?;
@@ -210,7 +218,14 @@ fn member_labels(m: &Model, level: i64) -> Result<Vec<ViewPrim>, SheetError> {
         .map_err(sql)?;
     for (t, x, y) in cols {
         if let Some(s) = mark(false, t) {
-            out.push(label(level, (x, y), (0.65, 0.5), s));
+            let r = 0.1;
+            let size = half(&s);
+            let ways = Room::about([x - r, y - r, x + r, y + r], size, [2.0, 3.5, 5.0, 8.0].map(|g| g * mm));
+            // at a corner first: axes run through the middle
+            let (sides, corners): (Vec<_>, Vec<_>) = ways.into_iter().partition(|w| (w.0 .0 - x).abs() < 1e-6 || (w.0 .1 - y).abs() < 1e-6);
+            if let Some((at, _)) = room.one(size, corners.into_iter().chain(sides)) {
+                out.push(label(level, (x, y), (at.0 - x, at.1 - y), s));
+            }
         }
     }
     let mut st = m.sql().prepare("SELECT mtype, ax, ay, bx, by FROM beam WHERE level=?1 ORDER BY id").map_err(sql)?;
@@ -221,7 +236,22 @@ fn member_labels(m: &Model, level: i64) -> Result<Vec<ViewPrim>, SheetError> {
         .map_err(sql)?;
     for (t, ax, ay, bx, by) in beams {
         if let Some(s) = mark(true, t) {
-            out.push(label(level, ((ax + bx) / 2.0, (ay + by) / 2.0), (0.0, 0.0), s));
+            let l = (bx - ax).hypot(by - ay).max(1e-9);
+            let n = (-(by - ay) / l, (bx - ax) / l);
+            let size = half(&s);
+            let off = size.0 * n.0.abs() + size.1 * n.1.abs();
+            let ways = [0.0, 1.5, 3.0, 5.0].iter().flat_map(|g| {
+                [0.5, 0.35, 0.65, 0.2, 0.8].iter().flat_map(move |k| {
+                    [1.0, -1.0].map(|sg| {
+                        let p = (ax + (bx - ax) * k, ay + (by - ay) * k);
+                        let o = sg * (off + g * mm);
+                        ((p.0 + n.0 * o, p.1 + n.1 * o), p)
+                    })
+                })
+            });
+            if let Some((at, to)) = room.one(size, ways) {
+                out.push(label(level, to, (at.0 - to.0, at.1 - to.1), s));
+            }
         }
     }
     Ok(out)
@@ -251,6 +281,8 @@ fn mid_at(ring: &[P], x: f64) -> Option<f64> {
     ys.chunks_exact(2).max_by(|a, b| (a[1] - a[0]).total_cmp(&(b[1] - b[0]))).map(|c| (c[0] + c[1]) / 2.0)
 }
 
+/// Height of the letters of a mark or a room label, mm.
+const NOTE_H: f64 = 2.5;
 /// Size of a note on paper: a character and the frame around the text, mm.
 const NOTE_CHAR: f64 = 2.5;
 const NOTE_STEP: f64 = 8.5;
@@ -258,14 +290,14 @@ const NOTE_STEP: f64 = 8.5;
 pub(super) const DETAIL_SCALE: f64 = 10.0;
 
 /// Room kept at a crop edge for the wall's dimension chains, m at the detail scale.
-const DIM_ROOM: f64 = 0.22;
+const DIM_ROOM: f64 = 0.27;
 /// How far inside the crop a break line stands and how far its notch reaches, m.
 const BREAK_IN: f64 = 0.015;
 const BREAK_NOTCH: f64 = 0.025;
 
 /// What the cut parts of a detail are: wall layers beside the wall, floor layers under the
-/// floor, the roof above and the footing at the bottom, each with its thickness, mm, the names in
-/// one left-aligned column; a dimension chain over the wall layers, break lines where the cut runs
+/// floor, the roof and the footing, each with its thickness, mm, where they cover the least, the
+/// names of walls and floors in one left-aligned column; a dimension chain over the wall layers, break lines where the cut runs
 /// out of the crop and the marks of the `levels` (name, elevation) it shows.
 fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String, f64)], c: [f64; 4]) -> Vec<ViewPrim> {
     let k = DETAIL_SCALE / 1000.0;
@@ -277,6 +309,7 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
     let mut floors: BTreeMap<i64, ([f64; 4], String)> = BTreeMap::new();
     let mut out = vec![];
     let mut footings = HashSet::new();
+    let mut pads: Vec<(String, [f64; 4])> = vec![];
     for p in prims {
         let ViewPrim::SectionCut { table, element, material, rings, .. } = p else { continue };
         let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
@@ -298,9 +331,9 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
                 floors.entry(-mm(b[3])).or_insert_with(|| (b, material.clone()));
             }
             t if t.contains("footing") && footings.insert(*element) => {
-                let s = format!("{} {} x {}", material_name(material), mm(b[2] - b[0]), mm(b[3] - b[1]));
-                let at = (b[0].max(c[0]) + 0.05, b[1].max(c[1]) + 0.1);
-                out.push(note(at, (c[0] + edge + half(&s), c[1] + step * 0.6), s));
+                let text = format!("{} {} x {}", material_name(material), mm(b[2] - b[0]), mm(b[3] - b[1]));
+                let seen = [b[0].max(c[0]), b[1].max(c[1]), b[2].min(c[2]), b[3].min(c[3])];
+                pads.push((text, seen));
             }
             _ => {}
         }
@@ -315,22 +348,15 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
         .map(|s| 2.0 * half(&s))
         .fold(0.0, f64::max);
     let col = c[2] - edge - widest;
-    let chain = detail_chain(&walls.values().map(|w| w.0).collect::<Vec<_>>(), c);
-    let dims_on_top = chain.iter().any(|p| matches!(p, ViewPrim::Dim { side: Side::North, .. }));
-    out.extend(chain);
-    // layers cut to a slope end at different heights: one column of names under the lowest
-    let wall_top = walls.values().map(|w| w.0[3]).fold(if dims_on_top { c[3] - DIM_ROOM } else { c[3] }, f64::min);
-    for (i, (b, material)) in walls.values().enumerate() {
-        let s = wall_text(b, material);
-        let y = wall_top - step * (i as f64 + 0.7);
-        out.push(note(((b[0] + b[2]) / 2.0, y), (col + half(&s), y), s));
-    }
-    // the lower a layer, the further left its leader ends: no two leaders cross
-    let under = floors.values().map(|f| f.0[1]).fold(f64::INFINITY, f64::min);
-    for (i, (b, material)) in floors.values().enumerate() {
-        let s = floor_text(b, material);
-        let x = (col - 0.08 - 0.06 * i as f64).max(b[0] + 0.02);
-        out.push(note((x, (b[1] + b[3]) / 2.0), (col + half(&s), under - step * (i as f64 + 0.7)), s));
+    let mut room = Room::new(prims, c);
+    for p in detail_chain(&walls.values().map(|w| w.0).collect::<Vec<_>>(), c) {
+        if let ViewPrim::Dim { side, chain, a, b, .. } = &p {
+            // the lines of both chains with their figures, as the sheet sets them out
+            let out = if *side == Side::North { 1.0 } else { -1.0 };
+            let y = a.1 + out * (10.0 + 8.0 * *chain as f64) * k;
+            room.take([a.0.min(b.0) - 5.0 * k, y - 2.0 * k, a.0.max(b.0) + 5.0 * k, y + 4.0 * k]);
+        }
+        out.push(p);
     }
     // level marks stand outside the wall, clear of the name column, where the wall goes on above
     let face = walls.values().map(|w| w.0[0]).fold(f64::INFINITY, f64::min);
@@ -339,30 +365,67 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
             let above = walls.values().any(|w| w.0[1] <= *z && w.0[3] > z + 0.3);
             if above && *z > c[1] + 0.15 && *z < c[3] - DIM_ROOM {
                 let a = (face - 0.02, *z);
+                room.take([a.0 - 0.18, z - 0.045, a.0, z + 0.05]);
                 out.push(ViewPrim::Level { name: name.clone(), elevation: *z, a, b: (a.0 - 0.18, *z) });
             }
         }
     }
     out.extend(break_lines(prims, c));
-    // the roof's layers stand over its low end, where the junction is empty
-    let high = |x: f64| roof.first().and_then(|b| mid_at(&b.ring, x)).unwrap_or(f64::NEG_INFINITY);
-    let low_left = high(c[0] + edge) < high(c[2] - edge);
-    for (i, b) in roof.iter().enumerate() {
-        let s = format!("{} {}", material_name(&b.material), mm(b.thickness));
-        let y = c[3] - step * (i as f64 + 0.7);
-        let (x, at) = match low_left {
-            true => (c[0] + edge + half(&s), c[0] + 0.5 + 0.06 * i as f64),
-            false => (c[2] - edge - half(&s), c[2] - 0.5 - 0.06 * i as f64),
-        };
-        if let Some(h) = mid_at(&b.ring, at) {
-            out.push(note((at, h), (x, y), s));
+    let name = |s: &String| Name { half: (half(s), step / 2.0) };
+    // walls: straight across to the layer where it can be; the lower a floor layer, the further
+    // its leader reaches, so no two leaders cross
+    let (texts, names): (Vec<String>, Vec<Name>) = walls.values().map(|(b, m)| wall_text(b, m)).map(|s| (s.clone(), name(&s))).unzip();
+    let boxes: Vec<[f64; 4]> = walls.values().map(|w| w.0).collect();
+    let ways = room.columns(&names, &[col], |i, at, _| {
+        let b = boxes[i];
+        let y = at[3] - step * (i as f64 + 0.5);
+        Some(((b[0] + b[2]) / 2.0, y.clamp(b[1].max(c[1]).min(b[3]), b[3])))
+    });
+    for (s, (head, at)) in texts.into_iter().zip(room.place(&names, ways).unwrap_or_default()) {
+        out.push(note(at, head, s));
+    }
+    let (texts, names): (Vec<String>, Vec<Name>) = floors.values().map(|(b, m)| floor_text(b, m)).map(|s| (s.clone(), name(&s))).unzip();
+    let boxes: Vec<[f64; 4]> = floors.values().map(|w| w.0).collect();
+    let (under, over) = boxes.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |m, b| (m.0.min(b[1]), m.1.max(b[3])));
+    let n = names.len();
+    let ways = room.columns(&names, &[col], |i, at, _| {
+        let k = if at[3] <= under { i } else if at[1] >= over { n - 1 - i } else { return None };
+        let b = boxes[i];
+        Some(((col - 0.08 - 0.06 * k as f64).max(b[0] + 0.02), (b[1] + b[3]) / 2.0))
+    });
+    for (s, (head, at)) in texts.into_iter().zip(room.place(&names, ways).unwrap_or_default()) {
+        out.push(note(at, head, s));
+    }
+    // the roof's layers stand beside the stretch their leaders point to
+    let (texts, names): (Vec<String>, Vec<Name>) =
+        roof.iter().map(|b| format!("{} {}", material_name(&b.material), mm(b.thickness))).map(|s| (s.clone(), name(&s))).unzip();
+    let wide = names.iter().map(|n| 2.0 * n.half.0).fold(0.0, f64::max);
+    let n = names.len();
+    let mut ways = vec![];
+    for right in [true, false] {
+        ways.extend(room.columns(&names, &room.lefts(wide), |i, at, back| {
+            let far = if back { n - 1 - i } else { i };
+            let by = 0.06 + 0.06 * far as f64;
+            let x = if right { at[2] + by } else { at[0] - by };
+            mid_at(&roof[i].ring, x).filter(|_| x > c[0] && x < c[2]).map(|h| (x, h))
+        }));
+    }
+    for (s, (head, at)) in texts.into_iter().zip(room.place(&names, ways).unwrap_or_default()) {
+        out.push(note(at, head, s));
+    }
+    for (s, b) in pads {
+        let names = [name(&s)];
+        let at = |x: f64, y: f64| (x.clamp(b[0].min(b[2]), b[2]), y.clamp(b[1].min(b[3]), b[3]));
+        let (dx, dy) = ((b[2] - b[0]) / 6.0, (b[3] - b[1]) / 6.0);
+        let ways = room.columns(&names, &room.lefts(2.0 * names[0].half.0), |_, r, _| {
+            // a little inside the footing, on the side the name stands
+            let p = at((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
+            Some((p.0.clamp(b[0] + dx, b[2] - dx), p.1.clamp(b[1] + dy, b[3] - dy)))
+        });
+        for (head, at) in room.place(&names, ways).unwrap_or_default() {
+            out.push(note(at, head, s.clone()));
         }
     }
-    // a note the frame would cut says half a word: it goes
-    out.retain(|p| match p {
-        ViewPrim::Tag { tag } => tag.head.1 - step / 2.0 >= c[1] && tag.head.1 + step / 2.0 <= c[3],
-        _ => true,
-    });
     out
 }
 
@@ -583,7 +646,7 @@ pub(super) fn ceilings(m: &Model, level: i64) -> Result<Vec<(i64, f64, Vec<Vec<P
 }
 
 /// Room labels of a ceiling plan: the room, its ceiling finish and clear height.
-fn ceiling_plan(m: &Model, level: i64, d: &mut PlanView, text: &dyn Fn(&str) -> String) -> Result<(), SheetError> {
+fn ceiling_plan(m: &Model, level: i64, scale: f64, d: &mut PlanView, text: &dyn Fn(&str) -> String) -> Result<(), SheetError> {
     let pack = super::dset_area::project_pack(m, text)?;
     let finish: HashMap<i64, String> = m.room_finishes(&pack).map_err(me)?.into_iter().map(|f| (f.room, f.ceiling)).collect();
     let mut st = m.sql().prepare("SELECT id, px, py, height FROM room WHERE level=?1").map_err(sql)?;
@@ -634,6 +697,18 @@ fn ceiling_plan(m: &Model, level: i64, d: &mut PlanView, text: &dyn Fn(&str) -> 
                 let (a, b) = (r[i], r[(i + 1) % r.len()]);
                 d.prims.push(ViewPrim::Edge { table: "ceiling", element: id, class: LineClass::Projection, a, b });
             }
+        }
+    }
+    // the finish makes a label wider than on the floor plan: it finds its own place in the room
+    let mut free = Room::of_plan(&d.prims, scale);
+    let mm = scale / 1000.0;
+    for p in &mut d.prims {
+        let ViewPrim::RoomTag { room, pos, name, number, .. } = p else { continue };
+        let w = [name.as_str(), number.as_str()].map(|s| super::text_w(s, NOTE_H)).into_iter().fold(0.0, f64::max);
+        let half = ((w / 2.0 + 0.8) * mm, (NOTE_H * 2.4 + 0.5) * mm);
+        let Some(q) = m.room_quantities(*room).map_err(me)? else { continue };
+        if let Some((at, _)) = free.one(half, Room::inside(&q.rings, half, *pos, 2.0 * mm)) {
+            *pos = at;
         }
     }
     Ok(())
@@ -688,6 +763,9 @@ pub(super) fn show(
                     && !matches!(p, ViewPrim::Edge { table: "mep_run", .. })
             });
             if let Some(c) = crop {
+                // a size the edge cuts through says nothing here
+                let on = |q: &P| q.0 >= c[0] && q.0 <= c[2] && q.1 >= c[1] && q.1 <= c[3];
+                d.prims.retain(|p| !matches!(p, ViewPrim::Dim { a, b, .. } if !(on(a) && on(b))));
                 marks_inside(d, c);
                 dset_draft::stair_sizes(m, level, c, d, &mut dr, text)?;
             }
@@ -732,9 +810,6 @@ pub(super) fn show(
                 (false, _, false) => Side::South,
             });
             dset_draft::one_side(d, busy);
-            if let [ring] = &rings[..] {
-                dset_draft::turned_size(d, ring, &mut dr);
-            }
         }
         Content::Roof => {
             let mut all = vec![];
@@ -761,7 +836,7 @@ pub(super) fn show(
             });
             dset_draft::axes_only(d);
             dset_draft::one_side(d, None);
-            ceiling_plan(m, level, d, text)?;
+            ceiling_plan(m, level, scale, d, text)?;
         }
         Content::Structure => {
             d.prims.retain(|p| {
@@ -772,7 +847,8 @@ pub(super) fn show(
             });
             dset_draft::one_side(d, None);
             d.prims.extend(bodies(m, level, cut, &is_frame)?);
-            d.prims.extend(member_labels(m, level)?);
+            let marks = member_labels(m, level, &d.prims, scale)?;
+            d.prims.extend(marks);
         }
         Content::Foundation => {
             d.prims.retain(|p| outer(p) || matches!(p, ViewPrim::Grid { .. }));
@@ -789,7 +865,7 @@ pub(super) fn show(
                 p => p,
             }));
             d.prims.extend(bodies(m, level, cut, &|k| k == "column")?);
-            dset_draft::footing_sizes(m, level, &mut dr, text)?;
+            dset_draft::footing_sizes(m, level, &d.prims, &mut dr, text)?;
         }
         Content::Service(domain) => {
             let ids = dset_draft::runs(m, level, domain, &mut dr, text)?;

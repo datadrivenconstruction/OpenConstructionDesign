@@ -124,6 +124,9 @@
  "sheets.std.gost.chief": "Ерөнхий инженер",
  "sheets.std.gost.doc_no": "Баримт №",
  "sheets.std.iso.document_type": "Баримтын төрөл",
+ "sheets.std.iso.project": "Төсөл",
+ "sheets.std.iso.checker": "Шалгасан",
+ "sheets.std.iso.format": "Цаас",
  "sheets.cloud.hint": "Засварын үүл: харагдацын дээр өөрчлөлтийн эргэн тойронд цэг дарна уу, Enter байрлуулна, Esc цуцална",
  "sheets.cloud.few": "Үүлд 3-аас доошгүй цэг хэрэгтэй",
  "sheets.cloud.no_view": "Хуудсан дээр байрлуулсан харагдацын дээр үүлийг эхлүүлнэ үү"

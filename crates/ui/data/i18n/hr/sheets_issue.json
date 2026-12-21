@@ -124,6 +124,9 @@
  "sheets.std.gost.chief": "Glavni projektant",
  "sheets.std.gost.doc_no": "Br. dok.",
  "sheets.std.iso.document_type": "Vrsta dokumenta",
+ "sheets.std.iso.project": "Projekt",
+ "sheets.std.iso.checker": "Provjerio",
+ "sheets.std.iso.format": "Papir",
  "sheets.cloud.hint": "Revizijski oblak: kliknite točke oko promjene iznad pogleda, Enter ga postavlja, Esc odustaje",
  "sheets.cloud.few": "Oblak treba barem 3 točke",
  "sheets.cloud.no_view": "Započnite oblak iznad pogleda postavljenog na list"

@@ -312,7 +312,7 @@ mod underlay_store;
 mod view_gfx;
 mod view_render;
 mod views;
-mod views_axes;
+pub mod views_axes;
 mod views_inner;
 mod views_kept;
 mod area_std;

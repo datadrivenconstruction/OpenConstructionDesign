@@ -1116,7 +1116,8 @@ pub(super) fn draw_stamp(
             }
         }
         if !c.label.is_empty() {
-            pen.text([cx + 1.0, cy + ch - s.lh - 1.0], s.lh, 0.0, &c.label, STAMP);
+            let (lh, label) = fit_text(&c.label, s.lh, s.lh, cw - 2.0);
+            pen.text([cx + 1.0, cy + ch - s.lh - 1.0], lh, 0.0, &label, STAMP);
             let (vh, value) = fit_text(&value, vh, s.min_h, cx + cw - 1.0 - x);
             pen.text(
                 [x, cy + (ch - s.lh - 1.0 - vh) / 2.0],

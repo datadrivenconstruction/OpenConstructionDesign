@@ -26,7 +26,9 @@ mod dset_check;
 mod dset_callout;
 mod dset_content;
 mod dset_country;
+mod dset_cover;
 mod dset_draft;
+mod dset_notes;
 #[cfg(test)]
 mod dset_country_tests;
 mod dset_rooms;
@@ -217,10 +219,6 @@ pub(crate) fn std_word(
     name: &str,
     own: &str,
 ) -> String {
-    // a norm whose words are part of it (ISO 7200 labels, N/E) keeps them in every language
-    if data()["standards"][standard]["fixed_words"].as_bool() == Some(true) {
-        return own.to_string();
-    }
     let key = format!("sheets.std.{standard}.{name}");
     match words.map(|w| w(&key)) {
         Some(s) if !s.is_empty() && s != key => s,
@@ -423,49 +421,57 @@ pub enum Mark {
     },
 }
 
-/// Paper position of the outermost implicit dimension chain of each side: south, north, west, east.
-fn outer_chains(prims: &[ViewPrim], tf: &impl Fn((f64, f64)) -> [f64; 2], first: f64, step: f64) -> [Option<f64>; 4] {
+/// The way out of the building for a dimension between `pa` and `pb` (paper) on its `side`:
+/// square to the measured line.
+fn facing(side: Side, pa: [f64; 2], pb: [f64; 2]) -> [f64; 2] {
+    let n = match side {
+        Side::South => [0.0, -1.0],
+        Side::North => [0.0, 1.0],
+        Side::West => [-1.0, 0.0],
+        Side::East => [1.0, 0.0],
+    };
+    let u = [pb[0] - pa[0], pb[1] - pa[1]];
+    let l = u[0].hypot(u[1]);
+    if l < 1e-9 || (u[0] * n[0] + u[1] * n[1]).abs() < 1e-6 * l {
+        return n;
+    }
+    let s = [-u[1] / l, u[0] / l];
+    let k = if s[0] * n[0] + s[1] * n[1] < 0.0 { -1.0 } else { 1.0 };
+    [s[0] * k, s[1] * k]
+}
+
+/// The outermost implicit dimension chain of each side: the way out there and how far along it
+/// the chain stands on paper.
+fn outer_chains(prims: &[ViewPrim], tf: &impl Fn((f64, f64)) -> [f64; 2], first: f64, step: f64) -> [Option<([f64; 2], f64)>; 4] {
     let mut out = [None; 4];
     for p in prims {
-        let ViewPrim::Dim { side, chain, a, .. } = p else { continue };
+        let ViewPrim::Dim { side, chain, a, b, .. } = p else { continue };
         if *chain >= ddc_model::INNER_CHAIN {
             continue;
         }
         let (q, o) = (tf(*a), first + *chain as f64 * step);
-        let (k, at) = match side {
-            Side::South => (0, q[1] - o),
-            Side::North => (1, q[1] + o),
-            Side::West => (2, q[0] - o),
-            Side::East => (3, q[0] + o),
-        };
-        let far = if k % 2 == 0 { f64::min } else { f64::max };
-        out[k] = Some(out[k].map_or(at, |v| far(v, at)));
+        let n = facing(*side, q, tf(*b));
+        let at = q[0] * n[0] + q[1] * n[1] + o;
+        let e = out[*side as usize].get_or_insert((n, at));
+        if at > e.1 {
+            *e = (n, at);
+        }
     }
     out
 }
 
 /// End `p` of an axis running from `q`, moved on along the axis until it is `gap` outside the
-/// chains of the side it points to; a slanting axis, or a side without chains, keeps its end.
-fn past_chains(p: [f64; 2], q: [f64; 2], chains: &[Option<f64>; 4], gap: f64) -> [f64; 2] {
+/// chains of the side it points to; an axis askew to them, or a side without chains, keeps its end.
+fn past_chains(p: [f64; 2], q: [f64; 2], chains: &[Option<([f64; 2], f64)>; 4], gap: f64) -> [f64; 2] {
     let d = [p[0] - q[0], p[1] - q[1]];
     let l = d[0].hypot(d[1]);
     if l < 1e-9 {
         return p;
     }
-    let (i, k) = if (d[0] / l).abs() < 1e-3 {
-        (1, usize::from(d[1] > 0.0))
-    } else if (d[1] / l).abs() < 1e-3 {
-        (0, 2 + usize::from(d[0] > 0.0))
-    } else {
-        return p;
-    };
-    let sg = d[i].signum();
-    match chains[k].map(|c| c + sg * gap) {
-        Some(c) if (c - p[i]) * sg > 0.0 => {
-            let mut e = p;
-            e[i] = c;
-            e
-        }
+    let on = |n: &[f64; 2]| (d[0] * n[0] + d[1] * n[1]) / l > 1.0 - 1e-6;
+    let short = chains.iter().flatten().find(|(n, _)| on(n)).map(|(n, at)| (n, at + gap - p[0] * n[0] - p[1] * n[1]));
+    match short {
+        Some((n, by)) if by > 0.0 => [p[0] + n[0] * by, p[1] + n[1] * by],
         _ => p,
     }
 }
@@ -937,6 +943,15 @@ pub fn compose_stamped(
         let mut chain_texts: Vec<annot::Pending> = vec![];
         let mut bubbles_at: Vec<[f64; 4]> = vec![];
         let chains = outer_chains(&vp.view.prims, &tf, num(&dim, "first"), num(&dim, "step"));
+        // the middle of every chain along it: a figure too wide for its size stands on the outer side
+        let mut middle: BTreeMap<(Side, u8), ([f64; 2], f64)> = BTreeMap::new();
+        for p in &vp.view.prims {
+            if let ViewPrim::Dim { side, chain, a, b, .. } = p {
+                let (pa, pb) = (tf(*a), tf(*b));
+                let e = middle.entry((*side, *chain)).or_default();
+                *e = ([e.0[0] + pa[0] + pb[0], e.0[1] + pa[1] + pb[1]], e.1 + 2.0);
+            }
+        }
         // the figures of a chain stand on its line
         let past = num(&dim, "gap") + num(&dim, "text_gap") + wt.dim_text;
         let mut inner = vec![];
@@ -1239,13 +1254,8 @@ pub fn compose_stamped(
                     b,
                     value,
                 } => {
-                    let n = match side {
-                        Side::South => [0.0, -1.0],
-                        Side::North => [0.0, 1.0],
-                        Side::West => [-1.0, 0.0],
-                        Side::East => [1.0, 0.0],
-                    };
                     let (pa, pb) = (tf(*a), tf(*b));
+                    let n = facing(*side, pa, pb);
                     let o = num(&dim, "first") + *chain as f64 * num(&dim, "step");
                     let (gap, over, ext) = (
                         num(&dim, "gap"),
@@ -1305,20 +1315,28 @@ pub fn compose_stamped(
                     let tg = num(&dim, "text_gap");
                     let mid = [(da[0] + db[0]) / 2.0, (da[1] + db[1]) / 2.0];
                     let tw = text_w(&s, th);
-                    let (at, rot, d) = if matches!(side, Side::South | Side::North) {
-                        ([mid[0] - tw / 2.0, mid[1] + tg], 0.0, [1.0, 0.0])
-                    } else {
-                        ([mid[0] - tg, mid[1] - tw / 2.0], 90.0, [0.0, 1.0])
+                    let rot = match ul > 1e-9 {
+                        true => annot::readable(u),
+                        false if matches!(side, Side::South | Side::North) => 0.0,
+                        false => 90.0,
                     };
+                    let d = match rot {
+                        0.0 => [1.0, 0.0],
+                        90.0 => [0.0, 1.0],
+                        r => [r.to_radians().cos(), r.to_radians().sin()],
+                    };
+                    let at = [mid[0] - d[0] * tw / 2.0 - d[1] * tg, mid[1] - d[1] * tw / 2.0 + d[0] * tg];
                     // a figure on an axis bubble or another text slides along its line
                     let k = tw + 1.0;
-                    chain_texts.push(annot::Pending {
-                        lines: vec![(at, s)],
-                        h: th,
-                        rot,
-                        layer: DIMS,
-                        moves: [0.0, 1.0, -1.0, 2.0, -2.0].map(|f| [d[0] * k * f, d[1] * k * f]).to_vec(),
-                    });
+                    let mut moves = [0.0, 1.0, -1.0, 2.0, -2.0].map(|f| [d[0] * k * f, d[1] * k * f]).to_vec();
+                    if tw > ul && ul > 1e-9 {
+                        let (sum, n) = middle.get(&(*side, *chain)).copied().unwrap_or_default();
+                        let from = (mid[0] - sum[0] / n.max(1.0)) * d[0] + (mid[1] - sum[1] / n.max(1.0)) * d[1];
+                        let by = (ul + tw) / 2.0 + 1.0;
+                        let out = if from < 0.0 { -by } else { by };
+                        moves = [out, -out].map(|f| [d[0] * f, d[1] * f]).into_iter().chain(moves).collect();
+                    }
+                    chain_texts.push(annot::Pending { lines: vec![(at, s)], h: th, rot, layer: DIMS, moves });
                 }
             }
             if let Some(s) = style {
@@ -1346,7 +1364,22 @@ pub fn compose_stamped(
                 let p = [p[0] + off, p[1]];
                 pen.line(vec![p, [p[0] - k, p[1] + k * up], [p[0] + k, p[1] + k * up]], true, wt.thin, LEVELS);
                 let y = if up > 0.0 { p[1] + k * 0.5 } else { p[1] - k * 0.5 - th };
-                pen.text([p[0] + k + 1.0, y], th, 0.0, &height_text(h.z, &sep), LEVELS);
+                let s = height_text(h.z, &sep);
+                let w = text_w(&s, th);
+                // the other side of the mark where a level already has its figure there
+                let free = |at: [f64; 2]| {
+                    !pen.out[first..].iter().any(|(_, m)| match m {
+                        Mark::Text { layer: LEVELS, .. } => {
+                            let b = dset::mark_box(m);
+                            b[0] < at[0] + w + 0.5 && b[2] > at[0] - 0.5 && b[1] < at[1] + th + 0.5 && b[3] > at[1] - 0.5
+                        }
+                        _ => false,
+                    })
+                };
+                let (right, left) = ([p[0] + k + 1.0, y], [p[0] - k - 1.0 - w, y]);
+                let above = |a: [f64; 2]| [a[0], a[1] + up * th * 1.5];
+                let at = [right, left, above(right), above(left)].into_iter().find(|a| free(*a)).unwrap_or(right);
+                pen.text(at, th, 0.0, &s, LEVELS);
             }
         }
         chain_texts.extend(pending);

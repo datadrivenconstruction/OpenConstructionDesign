@@ -114,7 +114,7 @@
  "sheets.std.iso.legal_owner": "Õiguslik omanik",
  "sheets.std.iso.east": "I",
  "sheets.std.gost.east": "I",
- "sheets.std.iso.issue_date": "Väljaandmise kuupäev",
+ "sheets.std.iso.issue_date": "Väljastatud",
  "sheets.std.gost.rev": "Red.",
  "sheets.std.gost.north": "P",
  "sheets.std.iso.scale": "Mõõtkava",
@@ -124,6 +124,9 @@
  "sheets.std.gost.chief": "Peainsener",
  "sheets.std.gost.doc_no": "Dok. nr",
  "sheets.std.iso.document_type": "Dokumendi liik",
+ "sheets.std.iso.project": "Projekt",
+ "sheets.std.iso.checker": "Kontrollis",
+ "sheets.std.iso.format": "Paber",
  "sheets.cloud.hint": "Redaktsioonipilv: klõpsake vaate kohal muudatuse ümber punkte, Enter paigutab, Esc tühistab",
  "sheets.cloud.few": "Pilv vajab vähemalt 3 punkti",
  "sheets.cloud.no_view": "Alustage pilve lehele paigutatud vaate kohal"
