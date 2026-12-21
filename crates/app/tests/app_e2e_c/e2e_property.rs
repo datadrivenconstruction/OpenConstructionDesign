@@ -1389,6 +1389,9 @@ impl Sess {
             .map_err(|e| format!("snapshot_to: {e}"))?;
         let r = Model::open(p.to_str().ok_or("temp path is not UTF-8")?)
             .map_err(|e| format!("reopen: {e}"))?;
+        // a file model stamps op.ts with the real time, so a redo would differ in the time only
+        r.set_clock(ddc_model::Clock::Fixed)
+            .map_err(|e| format!("set_clock: {e}"))?;
         same(&without_added_materials(ec::dump_data(&r), &data), &data, "save then reopen")?;
         if ec::journal_len(&r) != jlen {
             return Err(format!(
