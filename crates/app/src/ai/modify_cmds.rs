@@ -1113,6 +1113,23 @@ pub fn set_view_props(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     add_op(c, a, cx, PlanOp::Tool(ToolAct::SetViewProps { view, patch }))
 }
 
+/// The jogs of `create_section` on a line `len` m long; one that would not be drawn is refused.
+fn section_steps(a: &J, len: f64) -> Result<Vec<P2>, String> {
+    if a["steps"].is_null() {
+        return Ok(vec![]);
+    }
+    let list = a["steps"].as_array().ok_or_else(|| bad("steps", "needs a list of [s, d] in metres, such as [[4, 1.5]]"))?;
+    let steps: Vec<P2> = list
+        .iter()
+        .enumerate()
+        .map(|(i, v)| pair(v).ok_or_else(|| bad(&format!("steps[{i}]"), "needs [s, d] in metres")))
+        .collect::<Result<_, _>>()?;
+    match ddc_model::section_steps::fault(&steps, len) {
+        Some((i, why)) => Err(bad(&format!("steps[{i}]"), &why)),
+        None => Ok(steps),
+    }
+}
+
 /// `create_section`: the plan's two-click section tool, on the current level.
 pub fn create_section(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let (pa, pb) = (point(a, "a")?, point(a, "b")?);
@@ -1127,7 +1144,8 @@ pub fn create_section(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     if depth.is_nan() || depth <= 0.0 {
         return Err(bad("depth", "needs a positive depth in metres"));
     }
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::CreateSection { a: pa, b: pb, flip, depth }))
+    let steps = section_steps(a, (pb.0 - pa.0).hypot(pb.1 - pa.1))?;
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::CreateSection { a: pa, b: pb, flip, depth, steps }))
 }
 
 /// `clean_outline`: the clean-up of a slab, ceiling or shaft outline the context menu offers.

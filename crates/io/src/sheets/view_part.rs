@@ -8,6 +8,7 @@ use ddc_model::view_parts::{of_crops, Part};
 use ddc_model::{Model, PlanView, ViewPrim, ViewRef, DSET_FIELD};
 
 use super::dset::mark_box;
+use super::mark_room::stem;
 use super::set::Ctx;
 use super::{dashed, format_length, text_w, Mark, Pen, SheetDrawing, SheetError, DIMS, GRID, LEVELS, TAGS, TITLES};
 
@@ -105,10 +106,33 @@ impl PlacedPart {
             Mark::Text { .. } => true,
             Mark::Line { layer, .. } | Mark::Fill { layer, .. } => [TAGS, DIMS, GRID, LEVELS, TITLES].contains(layer),
         };
-        let (keep, cut): (Vec<_>, Vec<_>) = std::mem::take(&mut dr.marks).into_iter().partition(|(v, m)| *v != Some(k) || whole(m));
+        let mut marks = std::mem::take(&mut dr.marks);
+        self.own_heights(&mut marks, k, dr.transforms[k]);
+        let (keep, cut): (Vec<_>, Vec<_>) = marks.into_iter().partition(|(v, m)| *v != Some(k) || whole(m));
         dr.marks = cut;
         dr.clip(k, r);
         dr.marks.extend(keep);
+    }
+
+    /// The heights of the ridge and the eaves stand on the part that holds their point. A height
+    /// mark is a triangle on that point and the texts after it; a level ends at the right edge.
+    fn own_heights(&self, marks: &mut Vec<(Option<usize>, Mark)>, k: usize, (sc, mc, s): ([f64; 2], [f64; 2], f64)) {
+        // how far a level mark may be set off its line, mm
+        const OFF: f64 = 10.0;
+        let p = self.part();
+        let at = |q: [f64; 2]| (mc[0] + (q[0] - sc[0]) * s, mc[1] + (q[1] - sc[1]) * s);
+        let mut on = true;
+        marks.retain(|(v, m)| match m {
+            _ if *v != Some(k) => true,
+            Mark::Line { pts, closed: true, layer: LEVELS, .. } if pts.len() == 3 => {
+                let q = at(pts[0]);
+                let level = p.next[2].is_none() && [-OFF, OFF].iter().any(|d| p.holds((q.0, q.1 + d * s)));
+                on = p.holds(q) || level || q.0 >= p.crop[2] - 1e-6;
+                on
+            }
+            Mark::Text { layer: LEVELS, .. } => on,
+            _ => true,
+        });
     }
 
     /// The match lines of view `k` and their labels, outside everything the view draws.
@@ -120,6 +144,13 @@ impl PlacedPart {
             let b = mark_box(m);
             all = [all[0].min(b[0]), all[1].min(b[1]), all[2].max(b[2]), all[3].max(b[3])];
         }
+        let bubbles: Vec<[f64; 4]> = dr
+            .marks
+            .iter()
+            .filter(|(v, m)| *v == Some(k) && matches!(m, Mark::Line { closed: true, layer: GRID, pts, .. } if pts.len() > 8))
+            .map(|(_, m)| mark_box(m))
+            .collect();
+        let round = bubbles.first().map_or(0.0, |b| (b[2] - b[0]) / 2.0 + 1.0);
         let mut pen = Pen { out: &mut dr.marks, vp: Some(k) };
         for (i, n) in p.next.iter().enumerate() {
             let Some(n) = *n else { continue };
@@ -136,7 +167,7 @@ impl PlacedPart {
                 let ty = if i == 1 { all[1] - gap - LABEL_H } else { all[3] + gap };
                 ([rect[0] - PAST, v], [rect[0] + rect[2] + PAST, v], [mid, ty], 0.0)
             };
-            for d in dashed(a, b, &DASH) {
+            for d in stem(a, b, round, &bubbles).into_iter().flat_map(|[a, b]| dashed(a, b, &DASH)) {
                 pen.line(d.to_vec(), false, WEIGHT, TITLES);
             }
             pen.text(at, LABEL_H, rot, &label, TITLES);

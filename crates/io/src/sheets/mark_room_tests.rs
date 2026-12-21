@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::v2;
+use ddc_model::{GridSpec, Model, SectionSpec, SheetDef, SolidForm, SolidFrame, SolidSection, SolidSpec, ViewKind, ViewRef, ViewportDef};
+
+use super::*;
+use crate::sheets::set::{compose_sheet, Ctx};
+use crate::sheets::table::Table;
+use crate::sheets::{mark_box, LengthUnits, Mark, GRID, LEVELS};
+
+fn word(k: &str) -> String {
+    k.to_string()
+}
+
+fn no_tables(_: &str) -> Option<Table> {
+    None
+}
+
+#[test]
+fn heights_are_spread_about_their_middle_and_keep_their_order() {
+    assert_eq!(spread(&[0.0, 30.0, 60.0], 8.0), [0.0, 30.0, 60.0]);
+    assert_eq!(spread(&[33.0, 0.0, 30.0], 8.0), [35.5, 0.0, 27.5]);
+    let v = spread(&[0.0, 7.0, 9.0, 10.0], 8.0);
+    assert!(v.windows(2).all(|w| w[1] - w[0] > 8.0 - 1e-9), "{v:?}");
+    assert!((v.iter().sum::<f64>() - 26.0).abs() < 1e-9, "{v:?}");
+}
+
+/// Two buildings in one section: their axes meet or nearly meet, their storeys lie 0.6 m apart.
+#[test]
+fn marks_of_two_buildings_in_one_section_stand_clear_of_each_other() {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("Ground", 0.0).unwrap();
+    for (name, z) in [("First", 3.0), ("First of B", 3.6), ("Roof", 6.6)] {
+        m.add_level(name, z).unwrap();
+    }
+    for y in [0.0, 20.0] {
+        let ring = vec![v2(0.0, y), v2(12.0, y), v2(12.0, y + 8.0), v2(0.0, y + 8.0)];
+        let form = SolidForm::Extrusion { profile: SolidSection::polygon(ring), start: 0.0, end: 6.6 };
+        let s = SolidSpec { level, name: "form".into(), void: false, material: "stone".into(), ifc: None, frame: SolidFrame::default(), form };
+        m.add_solid(&s).unwrap();
+    }
+    for (label, x, y) in [("1", 0.0, 0.0), ("2", 6.0, 0.0), ("3", 12.0, 0.0), ("4", 0.0, 20.0), ("5", 6.5, 20.0), ("6", 12.0, 20.0)] {
+        m.add_grid(&GridSpec::line(label, (x, y - 2.0), (x, y + 10.0))).unwrap();
+    }
+    let s = SectionSpec { kind: ViewKind::Section, name: "A".into(), a: (-1.0, 4.0), b: (13.0, 4.0), depth: 40.0, far_clip: false, steps: vec![] };
+    let view = ViewRef::View(m.add_view_def(&s).unwrap());
+    let sheet = m.add_sheet(&SheetDef { paper: "A1".into(), ..SheetDef::new("A-1", "Section") }).unwrap();
+    m.add_viewport(&ViewportDef { sheet, view, scale: 100.0, center: (300.0, 300.0), crop: None, title: "A".into() }).unwrap();
+    let ctx = Ctx { units: LengthUnits::Metric, schedules: &no_tables, index: None, paper: None, text: &word, refs: None };
+    let marks = compose_sheet(&m, sheet, &ctx).unwrap().drawing.marks;
+    let boxes = |f: &dyn Fn(&Mark) -> bool| -> Vec<[f64; 4]> { marks.iter().filter(|(v, k)| v.is_some() && f(k)).map(|(_, k)| mark_box(k)).collect() };
+    let texts = boxes(&|k| matches!(k, Mark::Text { layer: LEVELS, .. }));
+    assert_eq!(texts.len(), 8, "a height and a name for each level");
+    for (i, a) in texts.iter().enumerate() {
+        let hit = texts[i + 1..].iter().find(|b| a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]);
+        assert!(hit.is_none(), "{a:?} on {hit:?}");
+    }
+    let rings = boxes(&|k| matches!(k, Mark::Line { closed: true, layer: GRID, pts, .. } if pts.len() > 8));
+    assert_eq!(rings.len(), 6);
+    let r = (rings[0][2] - rings[0][0]) / 2.0;
+    for (i, a) in rings.iter().enumerate() {
+        for b in &rings[i + 1..] {
+            let (p, q) = (middle(a), middle(b));
+            assert!((p[0] - q[0]).hypot(p[1] - q[1]) > 2.0 * r - 0.05, "{a:?} on {b:?}");
+        }
+    }
+}

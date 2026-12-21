@@ -150,3 +150,71 @@ fn a_stepped_section_shows_its_jogs_on_the_plan() {
         assert!(corner, "no corner at {c:?}");
     }
 }
+
+/// Views of a block 26 x 8 m and 9.35 m high at 1:50 on A3.
+fn block() -> (Model, Vec<i64>) {
+    use ddc_model::{GridSpec, SolidForm, SolidFrame, SolidSection, SolidSpec};
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L0", 0.0).unwrap();
+    for k in 1..3 {
+        m.add_level(&format!("L{k}"), 3.0 * f64::from(k)).unwrap();
+    }
+    let v = ddc_geom::v2;
+    let ring = vec![v(0.0, 0.0), v(26.0, 0.0), v(26.0, 8.0), v(0.0, 8.0)];
+    let form = SolidForm::Extrusion { profile: SolidSection::polygon(ring), start: 0.0, end: 9.35 };
+    let s = SolidSpec { level, name: "form".into(), void: false, material: "stone".into(), ifc: None, frame: SolidFrame::default(), form };
+    m.add_solid(&s).unwrap();
+    for (k, x) in [0.0, 6.5, 13.0, 19.5, 26.0].into_iter().enumerate() {
+        m.add_grid(&GridSpec::line(&format!("{}", k + 1), (x, -2.0), (x, 10.0))).unwrap();
+    }
+    let opt = DsetOptions { standard: "iso".into(), paper: Some("A3".into()), scale: Some(50.0), schedules: false, sections: false, ..Default::default() };
+    let p = plan_drawing_set(&m, &opt, &ctx()).unwrap();
+    let ids = m.apply_drawing_set(&p.plan).unwrap().sheets;
+    (m, ids)
+}
+
+/// The sheets of each elevation in parts.
+fn elevations(m: &Model, ids: &[i64]) -> Vec<Vec<i64>> {
+    let mut out: Vec<(ViewRef, Vec<i64>)> = vec![];
+    for (s, v) in ids.iter().flat_map(|&s| m.viewports(s).unwrap().into_iter().map(move |v| (s, v.1))) {
+        if !matches!(v.view, ViewRef::View(_)) {
+            continue;
+        }
+        match out.iter_mut().find(|o| o.0 == v.view) {
+            Some(o) => o.1.push(s),
+            None => out.push((v.view, vec![s])),
+        }
+    }
+    out.into_iter().map(|o| o.1).filter(|o| o.len() > 1).collect()
+}
+
+#[test]
+fn an_elevation_is_cut_no_finer_than_its_paper_asks_and_its_height_is_given_once() {
+    let (m, ids) = block();
+    let on = elevations(&m, &ids);
+    assert!(on.len() >= 2, "the long elevations are in parts");
+    for sheets in on {
+        assert!(sheets.len() <= 4, "520 x 187 mm of building on {} sheets of A3", sheets.len());
+        let n = sheets.iter().flat_map(|&s| texts(&m, s)).filter(|t| t == "+9.350").count();
+        assert_eq!(n, 1, "the height of the roof is given {n} times");
+    }
+}
+
+#[test]
+fn a_match_line_on_an_axis_leaves_its_bubble_clear() {
+    let (m, ids) = block();
+    let mut seen = 0;
+    for s in elevations(&m, &ids).into_iter().flatten() {
+        let marks = compose_sheet(&m, s, &ctx()).unwrap().drawing.marks;
+        let boxes = |f: &dyn Fn(&Mark) -> bool| -> Vec<[f64; 4]> { marks.iter().filter(|(v, k)| v.is_some() && f(k)).map(|(_, k)| mark_box(k)).collect() };
+        let lines = boxes(&|k| matches!(k, Mark::Line { closed: false, layer: TITLES, weight, .. } if *weight == WEIGHT));
+        assert!(!lines.is_empty());
+        for b in boxes(&|k| matches!(k, Mark::Line { closed: true, layer: GRID, pts, .. } if pts.len() > 8)) {
+            seen += 1;
+            let (c, r) = ([(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0], (b[2] - b[0]) / 2.0);
+            let near = |l: &&[f64; 4]| (c[0] - c[0].clamp(l[0], l[2])).hypot(c[1] - c[1].clamp(l[1], l[3])) < r;
+            assert_eq!(lines.iter().find(near), None, "a match line runs through the bubble {b:?}");
+        }
+    }
+    assert!(seen > 4, "{seen} bubbles");
+}

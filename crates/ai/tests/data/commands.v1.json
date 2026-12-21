@@ -17244,6 +17244,18 @@
             "description": "Look to the right of the line instead (default false)",
             "type": "boolean"
           },
+          "steps": {
+            "description": "Jogs of a stepped section, [[s, d], ...] in metres: from s along a to b on, the cut runs d to the left of the line (negative: right), until the next jog",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 2,
+              "type": "array"
+            },
+            "maxItems": 16,
+            "type": "array"
+          },
           "title": {
             "description": "Item title, shown to the person",
             "maxLength": 200,
@@ -17358,10 +17370,10 @@
           }
         ]
       },
-      "summary": "Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view.",
+      "summary": "Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view. steps make it jog through rooms on no common line.",
       "surface": "all",
       "text": "api.cmd.create_section",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,

@@ -29,6 +29,7 @@ use super::set::{
     area_unit, extent, extent_with_pens, plan_annotations, title_rect, view_drawing, view_title, Ctx, PlanMarks,
     PAD,
 };
+use super::view_level::{self, Zero};
 use super::table::{continued_title, Layout, Table};
 use super::{
     compose_styled, data, num, paper_size, Mark, Pen, SheetDrawing, SheetError, SheetSpec,
@@ -435,34 +436,47 @@ fn foot_of(
 /// does not fit beside, a new sheet when no row fits; a view never reaches the title block.
 /// Each sheet's group is then centred where it can be. Returns per sheet (item, centre).
 pub fn pack_views(feet: &[Foot], reg: &Region) -> Vec<Vec<(usize, (f64, f64))>> {
-    pack_by(feet, reg, &centre)
+    pack_by(feet, &[], reg, &centre)
+}
+
+/// [`pack_views`] with the views of one row level by their `zeros` (see `view_level`).
+pub fn pack_level(feet: &[Foot], zeros: &[Zero], reg: &Region) -> Vec<Vec<(usize, (f64, f64))>> {
+    pack_by(feet, zeros, reg, &centre)
 }
 
 type Boxes = [(usize, [f64; 4])];
 
-fn pack_by(feet: &[Foot], reg: &Region, centre: &dyn Fn(&Boxes, &Region) -> (f64, f64)) -> Vec<Vec<(usize, (f64, f64))>> {
+fn pack_by(feet: &[Foot], zeros: &[Zero], reg: &Region, centre: &dyn Fn(&Boxes, &Region) -> (f64, f64)) -> Vec<Vec<(usize, (f64, f64))>> {
     let mut pages: Vec<Vec<(usize, [f64; 4])>> = vec![];
     let mut cur: Vec<(usize, [f64; 4])> = vec![];
     let (mut x, mut row_top, mut row_h) = (reg.left(), reg.top(), 0.0f64);
+    // where the row begins in `cur`
+    let mut from = 0;
     for (i, f) in feet.iter().enumerate() {
         loop {
             let b = [x, row_top - f.h(), x + f.w(), row_top];
-            if reg.holds(b, CLEAR) {
-                cur.push((i, b));
+            let mut row = cur[from..].to_vec();
+            row.push((i, b));
+            view_level::level(&mut row, feet, zeros, row_top);
+            if row.iter().enumerate().all(|(k, r)| cur.get(from + k) == Some(r) || reg.holds(r.1, CLEAR)) {
+                row_h = row.iter().map(|r| row_top - r.1[1]).fold(row_h, f64::max);
+                cur.truncate(from);
+                cur.extend(row);
                 x += f.w() + GAP;
-                row_h = row_h.max(f.h());
                 break;
             }
             if x > reg.left() + 1e-9 {
                 row_top -= row_h + GAP;
                 x = reg.left();
                 row_h = 0.0;
+                from = cur.len();
                 if row_top - f.h() >= reg.bottom() - 1e-9 {
                     continue;
                 }
             }
             if !cur.is_empty() {
                 pages.push(std::mem::take(&mut cur));
+                from = 0;
                 (x, row_top, row_h) = (reg.left(), reg.top(), 0.0);
                 continue;
             }
@@ -584,10 +598,10 @@ pub(super) struct Page {
 
 /// The views on the sheets that cost least: few large ones or more small ones, each cut down to
 /// the smallest paper that still holds it. With one paper the views are packed on it.
-pub(super) fn pages(feet: &[Foot], papers: &[PaperRoom]) -> Vec<Page> {
+pub(super) fn pages(feet: &[Foot], zeros: &[Zero], papers: &[PaperRoom]) -> Vec<Page> {
     let last = papers.len().saturating_sub(1);
     if last == 0 {
-        let pack = papers.first().map(|p| pack_views(feet, &p.reg)).unwrap_or_default();
+        let pack = papers.first().map(|p| pack_level(feet, zeros, &p.reg)).unwrap_or_default();
         return pack.into_iter().map(|views| Page { paper: 0, views }).collect();
     }
     let mut best: Option<(f64, Vec<Page>)> = None;
@@ -595,16 +609,17 @@ pub(super) fn pages(feet: &[Foot], papers: &[PaperRoom]) -> Vec<Page> {
         if n < last && !feet.iter().all(|f| p.reg.fits(f)) {
             continue;
         }
-        let set: Vec<Page> = pack_by(feet, &p.reg, &centre_near)
+        let set: Vec<Page> = pack_by(feet, zeros, &p.reg, &centre_near)
             .into_iter()
             .map(|views| {
                 let own: Vec<Foot> = views.iter().map(|v| feet[v.0]).collect();
+                let level: Vec<Zero> = views.iter().map(|v| zeros.get(v.0).copied().flatten()).collect();
                 papers[..n]
                     .iter()
                     .enumerate()
                     .filter(|(_, q)| own.iter().all(|f| q.reg.fits(f)))
                     .find_map(|(k, q)| {
-                        let mut on = pack_by(&own, &q.reg, &centre_near);
+                        let mut on = pack_by(&own, &level, &q.reg, &centre_near);
                         (on.len() == 1).then(|| Page {
                             paper: k,
                             views: on.remove(0).into_iter().map(|(i, c)| (views[i].0, c)).collect(),
@@ -1104,6 +1119,15 @@ fn measured(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: 
     let f = foot_of(&i.draw, scale, std, pens, ctx, &i.title, &i.shows, &i.marks, crop, i.part.as_ref())?;
     i.seen.borrow_mut().push((scale, f, crop));
     Ok((f, crop))
+}
+
+/// Where elevation 0 lies in a section or elevation at 1:`scale`, as it is placed on a sheet.
+fn zero(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx) -> Result<Zero, SheetError> {
+    if !matches!(i.view, DsetRef::Def(_)) {
+        return Ok(None);
+    }
+    let b = crop_at(i, scale, std, pens, ctx)?.unwrap_or_else(|| extent_with_pens(&i.draw, scale, std, pens));
+    Ok(view_level::zero_at((b[1] + b[3]) / 2.0, scale))
 }
 
 fn crop_at(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx) -> Result<Option<[f64; 4]>, SheetError> {
@@ -1746,16 +1770,17 @@ fn arrange(items: &[&Item], scales: &[f64], apart: bool, lay: &stage::Lay) -> Re
     let sizes = |scales: &[f64]| -> Result<Vec<Foot>, SheetError> {
         items.iter().zip(scales).map(|(i, &s)| lay.foot(i, s)).collect()
     };
-    let at = |f: &[Foot]| -> Vec<Page> {
+    let at = |f: &[Foot], scales: &[f64]| -> Result<Vec<Page>, SheetError> {
         if !apart {
-            return pages(f, lay.papers);
+            let zeros = items.iter().zip(scales).map(|(i, &s)| lay.zero(i, s)).collect::<Result<Vec<_>, _>>()?;
+            return Ok(pages(f, &zeros, lay.papers));
         }
         let mut out = vec![];
         for (k, f) in f.iter().enumerate() {
-            let one = pages(std::slice::from_ref(f), lay.papers);
+            let one = pages(std::slice::from_ref(f), &[], lay.papers);
             out.extend(one.into_iter().map(|p| Page { views: p.views.into_iter().map(|v| (k, v.1)).collect(), ..p }));
         }
-        out
+        Ok(out)
     };
     let cost = |p: &[Page]| p.iter().map(|p| lay.papers[p.paper].cost).sum::<f64>();
     let fits = |f: &Foot| lay.papers.iter().any(|p| p.reg.fits(f));
@@ -1776,7 +1801,7 @@ fn arrange(items: &[&Item], scales: &[f64], apart: bool, lay: &stage::Lay) -> Re
             }
         }
     }
-    let base = at(&feet);
+    let base = at(&feet, &scales)?;
     if !lay.fine || items.is_empty() || scales.iter().any(|s| (s - SCALES[0]).abs() > 1e-9) {
         return Ok((base, scales));
     }
@@ -1791,7 +1816,7 @@ fn arrange(items: &[&Item], scales: &[f64], apart: bool, lay: &stage::Lay) -> Re
     if !feet.iter().all(fits) {
         return Ok((base, scales));
     }
-    let got = at(&feet);
+    let got = at(&feet, &fine)?;
     Ok(match got.len() <= base.len() && cost(&got) <= cost(&base) + 1e-9 {
         true => (got, fine),
         false => (base, scales),
@@ -1855,25 +1880,38 @@ fn parts_of(i: &Item, scale: f64, lay: &stage::Lay) -> Result<Option<Vec<Item>>,
     };
     let mm = scale / 1000.0;
     let whole = std::rc::Rc::new(i.draw.clone());
+    // what a part takes beside its crop, mm: across and down, where it is cut and where not
     let (dx, dy) = super::view_part::AROUND;
+    let mut around = [[0.0, dx], [0.0, dy]];
     for count in 2..=MOST_PARTS {
         for ny in (1..=count).filter(|ny| count % ny == 0) {
             let nx = count / ny;
             for p in lay.papers {
-                let (w, h) = (p.reg.right() - p.reg.left(), p.reg.top() - p.reg.bottom());
-                let room = |full: f64, less: f64, n: usize| if n > 1 { (full - less) * mm } else { full * mm };
-                let room = (room(w, dx, nx), room(h, dy, ny));
-                let Some(parts) = ddc_model::view_parts::split(&i.draw, all, nx, ny, room, super::view_part::LAP * mm, mm) else {
-                    continue;
-                };
-                let items: Vec<Item> = parts.iter().enumerate().map(|(k, q)| part_item(i, k, q, &parts, &whole, lay)).collect();
-                let feet = items.iter().map(|x| lay.foot(x, scale)).collect::<Result<Vec<_>, _>>()?;
-                let most = feet.iter().fold(Foot { l: 0.0, r: 0.0, b: 0.0, t: 0.0 }, |a, f| Foot { l: a.l.max(f.l), r: a.r.max(f.r), b: a.b.max(f.b), t: a.t.max(f.t) });
-                if p.reg.fits(&most) {
-                    for x in &items {
-                        x.seen.borrow_mut().iter_mut().for_each(|s| s.1 = most);
+                let r = &p.reg;
+                let (w, h) = (r.right() - r.left(), r.top() - r.bottom());
+                // above the title block or beside it; a second try knows what the parts take
+                let above = (w, r.top() - r.stamp[1] - CLEAR);
+                let beside = (r.stamp[0] - CLEAR - r.left(), h);
+                for (w, h) in [above, above, beside, beside] {
+                    let less = (around[0][usize::from(nx > 1)], around[1][usize::from(ny > 1)]);
+                    let room = ((w - less.0) * mm, (h - less.1) * mm);
+                    let Some(parts) = ddc_model::view_parts::split(&i.draw, all, nx, ny, room, super::view_part::LAP * mm, mm) else {
+                        continue;
+                    };
+                    let items: Vec<Item> = parts.iter().enumerate().map(|(k, q)| part_item(i, k, q, &parts, &whole, lay)).collect();
+                    let feet = items.iter().map(|x| lay.foot(x, scale)).collect::<Result<Vec<_>, _>>()?;
+                    let most = feet.iter().fold(Foot { l: 0.0, r: 0.0, b: 0.0, t: 0.0 }, |a, f| Foot { l: a.l.max(f.l), r: a.r.max(f.r), b: a.b.max(f.b), t: a.t.max(f.t) });
+                    if p.reg.fits(&most) {
+                        for x in &items {
+                            x.seen.borrow_mut().iter_mut().for_each(|s| s.1 = most);
+                        }
+                        return Ok(Some(items));
                     }
-                    return Ok(Some(items));
+                    let most_of = |x: usize| parts.iter().map(|q| (q.crop[x + 2] - q.crop[x]) / mm).fold(0.0, f64::max);
+                    for (x, n, full) in [(0, nx, most.w()), (1, ny, most.h())] {
+                        let a = &mut around[x][usize::from(n > 1)];
+                        *a = a.max(full - most_of(x));
+                    }
                 }
             }
         }

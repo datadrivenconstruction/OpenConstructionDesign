@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use ddc_geom::V2;
 
-use crate::views::{PlanView, ViewPrim};
+use crate::views::{PlanView, Side, ViewPrim};
 use crate::{AnnoShape, DimGeom};
 
 type P = (f64, f64);
@@ -153,7 +153,47 @@ pub fn show(d: &PlanView, p: &Part) -> PlanView {
         };
         prims.extend(q);
     }
+    once(&mut prims);
     PlanView { prims, bbox: p.crop }
+}
+
+/// A chain that on this part measures the same as the one inside it goes, and those outside it
+/// close up: the overall size of a view is cut to the size of a bay there.
+fn once(prims: &mut Vec<ViewPrim>) {
+    let mut chains: BTreeMap<(Side, u8), Vec<[i64; 4]>> = BTreeMap::new();
+    let mm = |v: f64| (v * 1e4).round() as i64;
+    for q in prims.iter() {
+        if let ViewPrim::Dim { side, chain, a, b, .. } = q {
+            if *chain < crate::INNER_CHAIN {
+                chains.entry((*side, *chain)).or_default().push([mm(a.0), mm(a.1), mm(b.0), mm(b.1)]);
+            }
+        }
+    }
+    let mut to: BTreeMap<(Side, u8), Option<u8>> = BTreeMap::new();
+    let mut last: Option<(Side, u8, Vec<[i64; 4]>)> = None;
+    for ((side, chain), mut on) in chains {
+        on.sort_unstable();
+        let place = match &last {
+            Some((s, _, same)) if *s == side && *same == on => None,
+            Some((s, k, _)) if *s == side => Some(k + 1),
+            // the innermost chain keeps its place
+            _ => Some(chain),
+        };
+        to.insert((side, chain), place);
+        if let Some(k) = place {
+            last = Some((side, k, on));
+        }
+    }
+    prims.retain_mut(|q| match q {
+        ViewPrim::Dim { side, chain, .. } if *chain < crate::INNER_CHAIN => match to.get(&(*side, *chain)) {
+            Some(Some(k)) => {
+                *chain = *k;
+                true
+            }
+            _ => false,
+        },
+        _ => true,
+    });
 }
 
 fn middle(p: &[P]) -> Option<P> {
@@ -326,8 +366,8 @@ impl Seams {
             let most = from + if k == 1 { end } else { mid };
             let least = hi - end - (n - 1 - k) as f64 * mid;
             // a piece is never a sliver
-            let least = least.max(from + share * 0.25);
-            let most = most.min(hi - (n - k) as f64 * share * 0.25);
+            let least = least.max(from + share * 0.4);
+            let most = most.min(hi - (n - k) as f64 * share * 0.4);
             let ideal = lo + share * k as f64;
             let mut best: Option<(f64, f64)> = None;
             let steps = 64;
