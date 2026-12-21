@@ -35,6 +35,9 @@ fn step_parts_become_families_that_keep_volume_and_size() {
             let tol = chord_tolerance(0.01);
             deviation_within(&src, file, tol, &|p| ((p.x.hypot(p.y) - 0.01).abs()).min(p.z.abs()).min((p.z - 0.02).abs())).unwrap();
             let curved = 2.0 * std::f64::consts::PI * 0.01 * 0.02;
+            // a singly curved part keeps its step: 48 samples a ring, two rings, no more vertices
+            let verts: usize = src.parts.iter().map(|q| q.body.pos.len()).sum();
+            assert!(verts <= 96, "{file}: {verts} vertices");
             let (mut mesh, mut area) = (0.0, 0.0);
             for q in &src.parts {
                 for t in &q.body.tris {

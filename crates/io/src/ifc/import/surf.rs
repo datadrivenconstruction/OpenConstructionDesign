@@ -3,7 +3,7 @@
 //! Curved faces of advanced breps on spheres, tori, swept surfaces (revolution, linear extrusion)
 //! and B-spline surfaces (plain and rational):
 //! the bounded region is triangulated in the surface parameters and refined until chords stay
-//! within the curve tolerance (5 degree arc steps). Boundary edges are kept as read so faces stay
+//! within the curve tolerance (7.5 degree arc steps). Boundary edges are kept as read so faces stay
 //! watertight with their neighbours; any failure leaves the caller to flatten the face.
 
 use std::collections::{HashMap, HashSet};
@@ -845,7 +845,8 @@ fn rect_grid(s: &Surf, uv: &[UvRing]) -> Option<Result<Tri, Why>> {
     tidy(&mut right, ev);
     let cols = shared_values(&bottom, &top, eu)?;
     let rows = shared_values(&left, &right, ev)?;
-    let tol = chord_tol(s.size());
+    // two curved directions add up at a cell centre, so each gets half the tolerance
+    let tol = chord_tol(s.size()) / 2.0;
     let spread = |a: f64, b: f64| (0..5).map(|k| a + (b - a) * k as f64 / 4.0).collect::<Vec<f64>>();
     // chord tolerance picks the count of equal steps along one parameter
     let generate = |a: f64, b: f64, dev: &dyn Fn(f64, f64) -> f64| -> Vec<f64> {

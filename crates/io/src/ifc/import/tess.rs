@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Tessellation of IFC geometry into triangle meshes (in the frame of the item): extrusions of any
 //! profile, revolutions, sweeps, faceted/advanced breps, face sets, surface models, mapped items,
-//! CSG primitives, half-space clipping. Curves keep arcs exact until sampled (5° steps: curved faces stay within the chord tolerance at cell centres too).
+//! CSG primitives, half-space clipping. Curves keep arcs exact until sampled (7.5° steps).
 
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::{PI, TAU};
@@ -26,9 +26,20 @@ fn finite(p: V3) -> bool {
 
 /// Steps of an arc of `sweep` radians.
 pub(super) fn arc_steps(sweep: f64) -> usize {
-    let n = (sweep.abs() / (PI / 36.0)).ceil();
+    let n = (sweep.abs() / (PI / 24.0)).ceil();
     if n.is_finite() {
         (n as usize).clamp(1, 96)
+    } else {
+        1
+    }
+}
+
+/// Steps of an arc on the edge of a doubly curved face: the centre of a cell deviates by about
+/// (h_u^2 k_u + h_v^2 k_v) / 8, so equal steps in both directions are 1/sqrt(2) of a single one.
+fn arc_steps_fine(sweep: f64) -> usize {
+    let n = (sweep.abs() * 2f64.sqrt() / (PI / 24.0)).ceil();
+    if n.is_finite() {
+        (n as usize).clamp(1, 136)
     } else {
         1
     }
@@ -2869,6 +2880,47 @@ impl Rd<'_> {
         }
     }
 
+    /// Edge curves of faces on surfaces curved in both directions (found once per file).
+    fn fine_edges(&self) -> &HashSet<u32> {
+        self.fine.get_or_init(|| {
+            let mut out = HashSet::new();
+            for (id, ty) in self.f.iter() {
+                if ty != "IFCADVANCEDFACE" {
+                    continue;
+                }
+                let Some(fe) = self.f.leaf(id) else { continue };
+                let doubly = Self::at(&fe, 1).as_ref().is_some_and(|s| {
+                    matches!(
+                        self.f.type_of(s),
+                        Some(
+                            "IFCSPHERICALSURFACE"
+                                | "IFCTOROIDALSURFACE"
+                                | "IFCBSPLINESURFACEWITHKNOTS"
+                                | "IFCRATIONALBSPLINESURFACEWITHKNOTS"
+                                | "IFCSURFACEOFREVOLUTION"
+                        )
+                    )
+                });
+                if !doubly {
+                    continue;
+                }
+                for b in Self::refs_at(&fe, 0) {
+                    let Some(be) = self.f.leaf(b) else { continue };
+                    let Some(l) = Self::at(&be, 0).as_ref() else { continue };
+                    let Ok(le) = self.ent(l, &[]) else { continue };
+                    for oe in Self::refs(le, 0) {
+                        if let Ok(oee) = self.ent(oe, &["IFCORIENTEDEDGE"]) {
+                            if let Ok(ec) = Self::reference(oee, 2) {
+                                out.insert(ec);
+                            }
+                        }
+                    }
+                }
+            }
+            out
+        })
+    }
+
     /// Points of an edge from its start vertex to its end vertex.
     fn edge_points(&self, ec: u32) -> Result<Vec<V3>, Why> {
         let e = self.ent(ec, &[])?;
@@ -2903,7 +2955,7 @@ impl Rd<'_> {
                 if sw < 1e-9 {
                     sw = TAU;
                 }
-                let k = arc_steps(sw);
+                let k = if self.fine_edges().contains(&ec) { arc_steps_fine(sw) } else { arc_steps(sw) };
                 let mut v = vec![s];
                 for i in 1..k {
                     let u = a0 + sw * i as f64 / k as f64;
@@ -3170,6 +3222,7 @@ mod tests {
             angle: 1.0,
             frames: std::collections::HashMap::new(),
             maps: std::collections::HashMap::new(),
+            fine: Default::default(),
         }
     }
 
@@ -4085,7 +4138,7 @@ mod tests {
 
     #[test]
     fn centerline_profile_on_a_circle_is_a_ring() {
-        // radius 1, wall 0.2: ring between radii 0.9 and 1.1 (arcs sampled at 5 degrees)
+        // radius 1, wall 0.2: ring between radii 0.9 and 1.1 (arcs sampled at 7.5 degrees)
         let data = "#1=IFCCARTESIANPOINT((0.,0.));
 #2=IFCAXIS2PLACEMENT2D(#1,$);
 #3=IFCCIRCLE(#2,1.);
