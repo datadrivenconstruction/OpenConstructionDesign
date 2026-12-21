@@ -8,5 +8,19 @@
  "mcp.check.tip": "Se conecta a este servidor como lo hace un cliente de IA e indica qué falla y qué hacer a continuación.",
  "mcp.check.result": "Resultado",
  "mcp.check.ok": "Conectado",
- "mcp.check.bad": "Sin conexión"
+ "mcp.check.bad": "Sin conexión",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "ERROR",
+ "mcp.check.step.listening": "puerto",
+ "mcp.check.step.server": "servidor",
+ "mcp.check.step.handshake": "protocolo inicial",
+ "mcp.check.step.tools": "lista de herramientas",
+ "mcp.check.step.editor": "ventana del editor",
+ "mcp.check.next.ready": "Añada el servidor a su cliente de IA: copie aquí la configuración del cliente o dele el comando ddc mcp stdio.",
+ "mcp.check.next.not_running": "Nada responde en el puerto {port}. Active aquí el servidor MCP; si ya está activo, el error de arriba dice por qué no arrancó (por ejemplo un puerto ocupado por otro programa: elija otro).",
+ "mcp.check.next.not_ours": "Otro programa responde en el puerto {port}, no el editor. Elija otro puerto aquí o cierre ese programa.",
+ "mcp.check.next.no_token": "Aún no hay token de acceso. Active aquí el servidor MCP, que lo crea, y copie la configuración del cliente.",
+ "mcp.check.next.token_rejected": "El token guardado no es el del editor en marcha (renovado, otro editor o una versión anterior). Copie de nuevo la configuración del cliente; el comando ddc mcp stdio lee el token vigente por sí mismo.",
+ "mcp.check.next.editor_not_taking_calls": "El servidor funciona, pero la ventana del editor no atiende llamadas ahora: tráigala al frente, cierre los diálogos, espere a que termine la operación y compruebe de nuevo.",
+ "mcp.check.next.broken": "El servidor responde, pero no como se esperaba: lea las líneas de arriba, actualice el editor y vuelva a intentarlo."
 }

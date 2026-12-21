@@ -8,5 +8,19 @@
  "mcp.check.tip": "Verbindet sich mit diesem Server wie ein KI-Client und sagt, was nicht stimmt und was als Nächstes zu tun ist.",
  "mcp.check.result": "Ergebnis",
  "mcp.check.ok": "Verbunden",
- "mcp.check.bad": "Nicht verbunden"
+ "mcp.check.bad": "Nicht verbunden",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "FEHLER",
+ "mcp.check.step.listening": "Port",
+ "mcp.check.step.server": "Server",
+ "mcp.check.step.handshake": "Handshake",
+ "mcp.check.step.tools": "Werkzeugliste",
+ "mcp.check.step.editor": "Editorfenster",
+ "mcp.check.next.ready": "Server im KI-Client eintragen: die Client-Konfiguration hier kopieren oder dem Client den Befehl ddc mcp stdio geben.",
+ "mcp.check.next.not_running": "Auf Port {port} antwortet nichts. Den MCP-Server hier einschalten; ist er an, nennt der Fehler oben den Grund (etwa ein Port, den ein anderes Programm belegt: anderen Port wählen).",
+ "mcp.check.next.not_ours": "Auf Port {port} antwortet ein anderes Programm, nicht der Editor. Hier einen anderen Port wählen oder das Programm schließen.",
+ "mcp.check.next.no_token": "Noch kein Zugriffstoken gespeichert. MCP-Server hier einschalten, das erzeugt es, dann die Client-Konfiguration kopieren.",
+ "mcp.check.next.token_rejected": "Das gespeicherte Token ist nicht das des laufenden Editors (erneuert, anderer Editor oder ältere Version). Client-Konfiguration erneut kopieren; der Befehl ddc mcp stdio liest das aktuelle Token selbst.",
+ "mcp.check.next.editor_not_taking_calls": "Der Server läuft, aber das Editorfenster nimmt gerade keine Aufrufe an: nach vorn holen, Dialoge schließen, laufende Aktion abwarten, dann erneut prüfen.",
+ "mcp.check.next.broken": "Der Server antwortet, aber nicht wie erwartet: die Zeilen oben lesen, den Editor aktualisieren und erneut versuchen."
 }
