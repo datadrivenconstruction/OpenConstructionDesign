@@ -172,3 +172,48 @@ fn a_pinned_bar_stands_at_its_edge_and_the_choice_is_kept() {
     let back = crate::prefs::Prefs::parse(&a.prefs.text());
     assert_eq!(back.ctx_bar, "slim;pin=bottom;dx=0");
 }
+
+/// Everything that stands over the canvas without being asked, at the first start and with a
+/// selection: its place and its share of the canvas, printed for the record.
+#[test]
+fn what_opens_by_itself_over_the_canvas() {
+    for (w, h) in [(1366.0, 768.0), (1920.0, 1080.0)] {
+        for demo in ["", "wall", "roof", "stair"] {
+            let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+            a.chrome.start.open = false;
+            if !demo.is_empty() {
+                crate::click_edit::demo(&mut a.ed, demo).unwrap();
+                a.plan.fit(&a.ed);
+            }
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            run(&mut a, &ctx, w, h, 14);
+            let canvas = a.chrome.fold.canvas.expect("canvas");
+            let sel = a.selection_screen();
+            let mut total = 0.0;
+            let layers: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
+            for l in layers {
+                if !matches!(l.order, egui::Order::Middle | egui::Order::Foreground) {
+                    continue;
+                }
+                let Some(r) = ctx.memory(|m| m.area_rect(l.id)) else { continue };
+                let part = r.intersect(canvas);
+                if part.width() < 8.0 || part.height() < 8.0 || r.width() >= w - 1.0 {
+                    continue;
+                }
+                let share = part.width() * part.height() / (canvas.width() * canvas.height());
+                total += share;
+                println!(
+                    "over canvas {w}x{h} [{}]: {:?} {:.0}x{:.0} share {:.3} on selection {}",
+                    if demo.is_empty() { "first start" } else { demo },
+                    l.id,
+                    r.width(),
+                    r.height(),
+                    share,
+                    sel.is_some_and(|s| s.intersects(r))
+                );
+            }
+            println!("over canvas {w}x{h} [{demo}] total share {total:.3}");
+        }
+    }
+}
