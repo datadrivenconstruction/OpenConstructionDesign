@@ -27,7 +27,6 @@ pub fn dbl_command(sel: &[Sel]) -> Option<&'static str> {
         return Some("ctx.floor.sketch");
     }
     match one {
-        Sel::Wall(_) => Some("ctx.wall.profile"),
         Sel::Curtain(_) => Some("mod.curtain_edit"),
         Sel::Comp(_) => Some("mod.family_edit"),
         _ => None,
