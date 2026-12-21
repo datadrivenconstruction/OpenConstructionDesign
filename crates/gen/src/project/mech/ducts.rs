@@ -923,6 +923,7 @@ fn paths(air: &mut Air) {
 #[cfg(test)]
 mod damper_tests {
     use super::{in_wall_height, seg_cross, wall_cross};
+    use crate::math::Pm;
 
     #[test]
     fn a_run_crossing_a_wall_axis_is_found_where_it_crosses() {
