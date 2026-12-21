@@ -143,11 +143,20 @@ fn a_stepped_section_shows_its_jogs_on_the_plan() {
     let (sc, mc, k) = dr.transforms[0];
     let at = |p: (f64, f64)| [sc[0] + (p.0 - mc[0]) / k, sc[1] + (p.1 - mc[1]) / k];
     for c in [at((7.0, 3.0)), at((7.0, 7.0))] {
-        let corner = dr.marks.iter().any(|(_, x)| match x {
-            Mark::Line { pts, closed: false, layer, .. } if *layer == TAGS && pts.len() == 3 => (pts[1][0] - c[0]).hypot(pts[1][1] - c[1]) < 1e-6,
-            _ => false,
-        });
-        assert!(corner, "no corner at {c:?}");
+        // a stroke that meets a text is drawn in pieces
+        let strokes: Vec<[[f64; 2]; 2]> = dr
+            .marks
+            .iter()
+            .filter_map(|(_, x)| match x {
+                Mark::Line { pts, closed: false, layer, .. } if *layer == TAGS => Some(pts.windows(2).map(|w| [w[0], w[1]]).collect::<Vec<_>>()),
+                _ => None,
+            })
+            .flatten()
+            .filter(|s| s.iter().any(|p| (p[0] - c[0]).hypot(p[1] - c[1]) < 1e-6))
+            .collect();
+        for i in 0..2 {
+            assert!(strokes.iter().any(|s| (s[0][i] - s[1][i]).abs() > 0.5), "no corner at {c:?}: {strokes:?}");
+        }
     }
 }
 
@@ -197,7 +206,8 @@ fn elevations(m: &Model, ids: &[i64]) -> Vec<Vec<i64>> {
 fn an_elevation_is_cut_no_finer_than_its_paper_asks_and_its_height_is_given_once() {
     let (m, ids) = block();
     let on = elevations(&m, &ids);
-    assert!(on.len() >= 2, "the long elevations are in parts");
+    let all: Vec<_> = ids.iter().flat_map(|&s| m.viewports(s).unwrap()).map(|(_, v)| (v.view, v.scale, v.crop, v.title)).collect();
+    assert!(on.len() >= 2, "the long elevations are in parts: {all:?}");
     for sheets in on {
         assert!(sheets.len() <= 4, "520 x 187 mm of building on {} sheets of A3", sheets.len());
         let n = sheets.iter().flat_map(|&s| texts(&m, s)).filter(|t| t == "+9.350").count();
