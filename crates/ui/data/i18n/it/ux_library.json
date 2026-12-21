@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "Apri un file di famiglia (.fam, .ddcf), verificalo e aggiungilo a La mia libreria",
  "ux_library.from_file_off": "Qui non c’è una cartella della libreria: i file di famiglia si caricano nell’app desktop",
  "ux_library.file_filter": "File di famiglia",
+ "ux_library.part_filter": "Parti 3D (STEP, glTF, OBJ)",
  "ux_library.file_title": "Carica un file di famiglia",
  "ux_library.preview": "Anteprima di {file} · famiglie: {n}",
  "ux_library.add": "Aggiungi a La mia libreria",

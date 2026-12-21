@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "Ava perekonnafail (.fam, .ddcf), kontrolli seda ja lisa see Minu teeki",
  "ux_library.from_file_off": "Siin pole teegikausta: perekonnafailid laaditakse töölauarakenduses",
  "ux_library.file_filter": "Perekonnafailid",
+ "ux_library.part_filter": "3D-osad (STEP, glTF, OBJ)",
  "ux_library.file_title": "Laadi perekonnafail",
  "ux_library.preview": "Faili {file} eelvaade · perekondi: {n}",
  "ux_library.add": "Lisa Minu teeki",

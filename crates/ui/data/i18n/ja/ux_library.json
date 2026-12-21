@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "ファミリファイル（.fam、.ddcf）を開いて検証し、マイライブラリに追加します",
  "ux_library.from_file_off": "ここにはライブラリフォルダーがありません。ファミリファイルはデスクトップアプリで読み込めます",
  "ux_library.file_filter": "ファミリファイル",
+ "ux_library.part_filter": "3D部品（STEP、glTF、OBJ）",
  "ux_library.file_title": "ファミリファイルを読み込む",
  "ux_library.preview": "{file} のプレビュー · ファミリ数: {n}",
  "ux_library.add": "マイライブラリに追加",

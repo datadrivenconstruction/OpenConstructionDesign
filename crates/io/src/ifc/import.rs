@@ -27,7 +27,7 @@ mod tess;
 mod types;
 pub use routes::{product_route_report, route_of, Route};
 pub use types::{type_drafts, TypeDraft};
-pub(crate) use types::item_parts;
+pub(crate) use types::{item_parts, item_parts_with};
 mod uparams;
 
 pub(in crate::ifc) use props::{units as file_units, Units, CLASS_REFS, QSETS, TYPE_GID, TYPE_SETS, TYPE_VALUE, VALUE_TYPES};

@@ -219,8 +219,51 @@ pub fn read_family_file(path: &Path) -> Result<Vec<Entry>, FileRefusal> {
     }
 }
 
+/// Extensions of a manufacturer part: its solids become one family.
+pub const PART_EXTS: [&str; 5] = ["stp", "step", "glb", "gltf", "obj"];
+
+/// A 3D part file is far bigger than a family text.
+pub const PART_MAX: u64 = 512 << 20;
+
+pub fn is_part_file(path: &Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| PART_EXTS.contains(&e.to_ascii_lowercase().as_str()))
+}
+
+/// A STEP, glTF or OBJ part as one family: stage 0 meshes the file (done/total are its solids),
+/// stage 1 writes and checks the family text.
+fn read_part_in(path: &Path, p: &FileProgress) -> Result<Vec<Entry>, Option<FileRefusal>> {
+    use ddc_geom::component::from_mesh::{family_text, ImportSpec};
+    let size = std::fs::metadata(path).map_err(|e| FileRefusal::Read(e.to_string()))?.len();
+    if size > PART_MAX {
+        return Err(Some(FileRefusal::TooBig));
+    }
+    p.enter(0, 0)?;
+    let axes = ddc_io::compimport::Axes { unit: 1.0, y_up: false };
+    let src = ddc_io::compimport::read_path_with(path, axes, &mut |d, n| {
+        p.set(FileStep { stage: 0, done: d, total: n }).is_ok()
+    })
+    .map_err(|e| if p.is_cancelled() { None } else { Some(FileRefusal::Read(e)) })?;
+    p.enter(1, 1)?;
+    let name: String = src.name.chars().map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' { c } else { '_' }).collect();
+    let name = if name.trim().is_empty() { "Part".to_string() } else { name.trim().to_string() };
+    let mut spec = ImportSpec::new(&name, ddc_geom::component::Category::Generic);
+    spec.props.push(("Source".into(), path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned())));
+    if !src.warnings.is_empty() {
+        spec.props.push(("Import notes".into(), src.warnings.join("; ")));
+    }
+    let text = family_text(&src.parts, &spec).map_err(FileRefusal::Bad)?;
+    let f = ddc_geom::component::ddcf::check(&text).map_err(|e| FileRefusal::Bad(e.to_string()))?;
+    crate::family_editor::load_set::check_def(&text).map_err(|e| FileRefusal::Bad(format!("{}: {e}", f.name)))?;
+    let entry = Entry::new(f, Source::User, Arc::from(text.as_str()), Some(path.to_path_buf()));
+    p.enter(2, 0)?;
+    Ok(vec![entry])
+}
+
 /// As `read_family_file`, reporting into `p` and stopping at its cancel flag (`Err(None)`).
 fn read_family_file_in(path: &Path, p: &FileProgress) -> Result<Vec<Entry>, Option<FileRefusal>> {
+    if is_part_file(path) {
+        return read_part_in(path, p);
+    }
     let size = std::fs::metadata(path).map_err(|e| FileRefusal::Read(e.to_string()))?.len();
     if size > FILE_MAX {
         return Err(Some(FileRefusal::TooBig));
@@ -436,6 +479,18 @@ impl FileJob {
             let _ = tx.send(Err(Some(FileRefusal::Read(e.to_string()))));
             return Self { path, progress, rx: rx2 };
         }
+        Self { path, progress, rx }
+    }
+
+    /// Pictures: a job that stays at `step` until it is cancelled.
+    pub fn held(path: PathBuf, step: FileStep) -> Self {
+        let progress = Arc::new(FileProgress::default());
+        if let Ok(mut g) = progress.step.lock() {
+            *g = step;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        // the sender is never dropped, so the job never ends by itself
+        std::mem::forget(tx);
         Self { path, progress, rx }
     }
 
@@ -788,5 +843,42 @@ recipe
         assert!(l.iter().any(|x| x.starts_with("Bed : ")));
         assert_eq!(def_of(&m, "Program Bench").as_deref().map(str::trim), Some(ai.trim()));
         assert_eq!(family_of(&m, "Bed").unwrap().name, "Bed");
+    }
+
+    fn sample(name: &str) -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../io/tests/data/step").join(name)
+    }
+
+    #[test]
+    fn a_step_part_is_read_as_one_family_that_keeps_its_volume_and_reports_each_solid() {
+        use ddc_geom::component::Lod;
+        assert!(is_part_file(Path::new("a/B.STP")) && is_part_file(Path::new("x.glb")) && !is_part_file(Path::new("x.ddcf")));
+        let seen = Arc::new(std::sync::Mutex::new(vec![]));
+        let rec = seen.clone();
+        let hook: StepHook = Arc::new(move |s| rec.lock().unwrap().push(s));
+        let p = FileProgress { hook: Some(hook), ..FileProgress::default() };
+        let got = read_part_in(&sample("box_mm.stp"), &p).unwrap();
+        assert_eq!(got.len(), 1);
+        let fam = &got[0].fam;
+        let r = fam.resolve(&fam.types[0].values, &[]).unwrap();
+        let built = fam.build(&r, Lod::Fine).unwrap();
+        let (doc, _) = ddc_io::step::read_exact(&std::fs::read(sample("box_mm.stp")).unwrap()).unwrap();
+        let want: f64 = doc.parts.iter().map(|q| ddc_io::exact::volume(&q.body).unwrap()).sum();
+        assert!((built.volume - want).abs() <= 1e-6 * want, "{} vs {want}", built.volume);
+        let stages: Vec<usize> = seen.lock().unwrap().iter().map(|s| s.stage).collect();
+        assert_eq!(stages.first(), Some(&0), "{stages:?}");
+        assert_eq!(stages.last(), Some(&2), "{stages:?}");
+        assert!(seen.lock().unwrap().iter().any(|s| s.stage == 0 && s.total >= 1), "the solids are counted");
+    }
+
+    #[test]
+    fn a_part_job_stops_at_cancel_and_refuses_what_is_no_part() {
+        let p = FileProgress::default();
+        p.cancel();
+        assert!(matches!(read_part_in(&sample("box_mm.stp"), &p), Err(None)));
+        let bad = std::env::temp_dir().join(format!("ddc-part-bad-{}.stp", std::process::id()));
+        std::fs::write(&bad, "not a STEP file").unwrap();
+        assert!(matches!(read_part_in(&bad, &FileProgress::default()), Err(Some(FileRefusal::Read(_)))));
+        let _ = std::fs::remove_file(&bad);
     }
 }
