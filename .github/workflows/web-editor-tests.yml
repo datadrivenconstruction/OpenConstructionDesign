@@ -40,6 +40,12 @@ jobs:
           BUNDLE_JOBS: "4"
           PYTHON: python3
         run: bash tools/web/build_bundle.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-editor-bundle
+          path: dist/web-editor
+          retention-days: 3
       - name: browser
         run: |
           pip install -q playwright pillow
