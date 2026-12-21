@@ -171,6 +171,9 @@ pub(crate) fn appliances(spec: &ProjectSpec, p: &mut GProject) -> usize {
                             }
                             fit.drains.push((d.item.id.clone(), l, drop));
                         }
+                        if super::elec::diag_ok() {
+                            eprintln!("DIAG svc: st{k} washer in room {} {:?} at {:?} rot={} wall={:?} clear={:?}", room.idx, room.kind, f.at, f.rotation, f.wall, room.clear);
+                        }
                         p.storeys[k].layout.fixtures.push(f);
                         washer.push(room.owner);
                         added += 1;

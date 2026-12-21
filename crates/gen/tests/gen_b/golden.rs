@@ -119,12 +119,30 @@ fn metric_diff(was: &BTreeMap<String, f64>, now: &BTreeMap<String, f64>) -> Vec<
         .collect()
 }
 
+/// DIAG probe: hash of each element kind, to tell which kinds' geometry moved.
+fn diag_kinds(name: &str, p: &GProject) {
+    let h = |x: String| fnv(&x)[..8].to_string();
+    let ls = |f: &dyn Fn(&ddc_gen::project::PStorey) -> String| h(p.storeys.iter().chain(&p.basements).map(|s| f(s)).collect::<Vec<_>>().join("|"));
+    let spr = |s: &ddc_gen::project::PStorey, y: bool| format!("{:?}", s.layout.fixtures.iter().filter(|f| f.family.contains("Sprinkler") == y).collect::<Vec<_>>());
+    let heads: usize = p.storeys.iter().chain(&p.basements).map(|s| s.layout.fixtures.iter().filter(|f| f.family.contains("Sprinkler")).count()).sum();
+    let lawn = format!("{:?}", p.site).to_lowercase().contains("lawn");
+    eprintln!(
+        "DIAG golden {name}: spr_heads={heads} lawn={lawn} walls={} open={} rooms={} cols={} stairs={} shafts={} fx={} fx_spr={} fit={} curt={} rail={} roof={} xroofs={} hvac={} services={} site={} shell={} fire={} lifts={}",
+        ls(&|s| format!("{:?}", s.layout.walls)), ls(&|s| format!("{:?}", s.layout.openings)), ls(&|s| format!("{:?}{:?}", s.layout.rooms, s.rooms)),
+        ls(&|s| format!("{:?}", s.layout.columns)), ls(&|s| format!("{:?}", s.layout.stairs)), ls(&|s| format!("{:?}", s.layout.shafts)),
+        ls(&|s| spr(s, false)), ls(&|s| spr(s, true)), ls(&|s| format!("{:?}", s.fit)), ls(&|s| format!("{:?}", s.curtains)), ls(&|s| format!("{:?}", s.railings)),
+        h(format!("{:?}", p.roof)), h(format!("{:?}", p.extra_roofs)), h(format!("{:?}", p.hvac)), h(format!("{:?}", p.services)),
+        h(format!("{:?}", p.site)), h(format!("{:?}", p.shell)), h(format!("{:?}", p.fire)), h(format!("{:?}", p.lifts)),
+    );
+}
+
 #[test]
 fn the_fifteen_pinned_projects_build_unchanged() {
     let mut now: BTreeMap<String, (String, BTreeMap<String, f64>)> = BTreeMap::new();
     for (name, v) in briefs() {
         let s = parse_spec(&v).unwrap_or_else(|e| panic!("{name}: {e}"));
         let p = build_project(&s).unwrap_or_else(|e| panic!("{name}: {e}"));
+        diag_kinds(&name, &p);
         now.insert(name, (fnv(&format!("{p:?}")), metrics(&p)));
     }
     assert_eq!(now.len(), 15);

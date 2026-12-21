@@ -2112,6 +2112,9 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
     }
     // on the ground floor each stair of a separated pair in a central core leaves the building
     // by a protected passage of its own to the facade, not through the corridor
+    if k == 0 {
+        eprintln!("DIAG fire: ground central={} end={} stair2={}", central.is_some(), central.is_some_and(|c| c.end.is_some()), central.is_some_and(|c| c.stair2.is_some()));
+    }
     if let Some(c) = central.filter(|c| k == 0 && (c.end.is_some() || c.stair2.is_some())) {
         let cells: Vec<usize> = (0..c.cells.len()).filter(|&i| c.cells[i].2 == RoomKind::Stair).collect();
         let options = |i: usize| -> Vec<(Vec<P>, (P, P))> {
@@ -2126,6 +2129,7 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
             }
             v
         };
+        eprintln!("DIAG fire: k={k} cells={cells:?} core_first={core_first} splits={} w={:.2} d={:.2}", splits.len(), c.w, c.d);
         let mut combos: Vec<Vec<(Vec<P>, (P, P), usize)>> = vec![vec![]];
         for &i in &cells {
             combos = combos.into_iter().flat_map(|cb| options(i).into_iter().map(move |o| {
@@ -2180,9 +2184,24 @@ fn storey_with(sh: &Shared, k: usize, region: &Region, slab: Vec<P>, next_apt: &
                     }
                 }
                 let out = |r: usize| chains(&a2, &l2).iter().any(|ch| ch.has(Some(Lab::Room(r)), None));
+                {
+                    let bad: Vec<String> = (0..units.len()).map(Lab::Room).chain(l2.iter().flatten().copied().filter(|l| *l != Lab::Lost)).filter_map(|l| {
+                        let (o, h) = a2.region(&l2, l);
+                        (o.len() > 1 || !h.is_empty()).then(|| format!("{l:?}:outs{}holes{}", o.len(), h.len()))
+                    }).take(6).collect();
+                    eprintln!(
+                        "DIAG fire: cb={:?} merge={merge} whole={} bad={bad:?} corr_simple={} cut_short={} out={:?}",
+                        cb.iter().map(|x| (x.2, x.1)).collect::<Vec<_>>(),
+                        whole(&a2, &l2, units.len()),
+                        corridors_simple(&a2, &l2),
+                        cut_short(&a2, &l2),
+                        cb.iter().map(|x| out(x.2)).collect::<Vec<_>>()
+                    );
+                }
                 if whole(&a2, &l2, units.len()) && corridors_simple(&a2, &l2) && !cut_short(&a2, &l2) && cb.iter().all(|x| out(x.2)) {
-                    if let Ok(st) = finish(sh, k, region, slab.clone(), &units, core, &a2, &l2) {
-                        return Ok(st);
+                    match finish(sh, k, region, slab.clone(), &units, core, &a2, &l2) {
+                        Ok(st) => return Ok(st),
+                        Err(e) => eprintln!("DIAG fire: finish failed: {e:?}"),
                     }
                 }
             }

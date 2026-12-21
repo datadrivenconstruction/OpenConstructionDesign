@@ -1009,6 +1009,9 @@ pub(crate) fn plumb(spec: &ProjectSpec, p: &mut GProject) -> usize {
                     };
                     let d = design_room(&mut space, p, k, room, fx, cl, &pk);
                     let score = d.served;
+                    if score < total && super::elec::diag_ok() {
+                        eprintln!("DIAG water: st{k} room {} {:?} cand={cand:?} cj={cj} align={align:?} loose={loose} stack={:?} served {score}/{total}", room.idx, room.kind, cl.stack());
+                    }
                     let keep = best.as_ref().is_none_or(|b| score > b.3);
                     space.rollback(m);
                     if keep {
@@ -1020,6 +1023,9 @@ pub(crate) fn plumb(spec: &ProjectSpec, p: &mut GProject) -> usize {
                 }
             }
             let Some((ci, _, fresh, _)) = best else {
+                if super::elec::diag_ok() {
+                    eprintln!("DIAG water: st{k} room {} {:?}: no riser candidate clear, {total} fixtures unserved", room.idx, room.kind);
+                }
                 unserved += total;
                 continue;
             };
@@ -1451,6 +1457,10 @@ fn comb(
     let om = svc::od(mm, dm);
     let (gap, join_gap) = (svc::gap(), rule("services.water.main_join_gap"));
     let out_len = out_len();
+    let mut diag_n = 0usize;
+    if drain {
+        eprintln!("DIAG hvac4: comb drain feet={} foot={foot:?} om={om:.3} gap={gap:.3} join_gap={join_gap:.3}", feet.len());
+    }
     for along_x in [true, false] {
         let (lo, hi) = if along_x { (foot[1], foot[3]) } else { (foot[0], foot[2]) };
         let mut line = lo - 2.0;
@@ -1504,6 +1514,10 @@ fn comb(
                         .unwrap_or((pref, jog_in))
                 };
                 if (b - line).abs() < if jog > 0.0 { bend } else { off } + om + gap {
+                    if drain && diag_n < 60 {
+                        diag_n += 1;
+                        eprintln!("DIAG hvac4: along_x={along_x} line={line:.2} foot {i} b={b:.3} too near (jog={jog:.3} bend={bend:.3} off={off:.3})");
+                    }
                     ok = false;
                     break;
                 }
@@ -1556,6 +1570,11 @@ fn comb(
                 }
             }
             joins.sort_by(|x, y| x.0.total_cmp(&y.0));
+            if ok && !(1..n_j).all(|n| joins[n].0 - joins[n - 1].0 >= need_at(&joins, n) - 1e-9) && drain && diag_n < 60 {
+                diag_n += 1;
+                let bad: Vec<(usize, f64, f64)> = (1..n_j).filter(|&n| joins[n].0 - joins[n - 1].0 < need_at(&joins, n) - 1e-9).take(5).map(|n| (joins[n].1, joins[n].0 - joins[n - 1].0, need_at(&joins, n))).collect();
+                eprintln!("DIAG hvac4: along_x={along_x} line={line:.2} spacing fails (foot, gap, need) {bad:?}");
+            }
             if ok && !(1..n_j).all(|n| joins[n].0 - joins[n - 1].0 >= need_at(&joins, n) - 1e-9) {
                 ok = false;
             }
@@ -1603,6 +1622,17 @@ fn comb(
                 }
                 if space.try_add(&out_runs, gap) {
                     return Some(out_runs);
+                }
+                if drain && diag_n < 60 {
+                    diag_n += 1;
+                    let bad: Vec<(usize, Vec<(f64, f64, f64)>)> = out_runs
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, r)| !space.fits(r, gap))
+                        .take(4)
+                        .map(|(n, r)| (n, r.points.clone()))
+                        .collect();
+                    eprintln!("DIAG hvac4: along_x={along_x} line={line:.2} try_add fails; runs not fitting alone (0=main): {bad:?}");
                 }
                 // a jog or a step meeting a vertical turns the other way
                 let stuck: Vec<usize> = (0..n_j)

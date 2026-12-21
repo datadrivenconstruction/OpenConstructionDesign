@@ -80,6 +80,37 @@ fn same_spec_twice_gives_the_same_keys() {
     }
 }
 
+/// DIAG probe: the school's staff rooms, stairs and staff furniture by storey, 3 against 4 floors.
+#[test]
+fn diag_school_staff() {
+    for n in [3, 4] {
+        let s = parse_spec(&json!({"typology": "school", "floors": n})).unwrap();
+        let p = build_project(&s).unwrap();
+        let k = project_keys(&p, 1);
+        for (i, st) in p.storeys.iter().enumerate() {
+            let l = &st.layout;
+            let stairs: Vec<String> = l.stairs.iter().map(|x| format!("{:?} w{:.2} @({:.1},{:.1})", x.shape, x.width, x.origin.0, x.origin.1)).collect();
+            eprintln!("DIAG keys: floors {n} s{:02} stairs {} {:?} stair_room {:?}", i + 1, l.stairs.len(), stairs, st.stair_room);
+            for (r, pr) in l.rooms.iter().zip(&st.rooms) {
+                if pr.kind != ddc_gen::project::RoomKind::Staff && !r.name.to_lowercase().contains("staff") {
+                    continue;
+                }
+                let a = r.polygon.iter().zip(r.polygon.iter().cycle().skip(1)).map(|(p, q)| p.0 * q.1 - q.0 * p.1).sum::<f64>().abs() / 2.0;
+                let bb = r.polygon.iter().fold((f64::MAX, f64::MAX, f64::MIN, f64::MIN), |b, p| (b.0.min(p.0), b.1.min(p.1), b.2.max(p.0), b.3.max(p.1)));
+                eprintln!("DIAG keys:   room {:?} {:?} area {a:.2} bbox ({:.2},{:.2})-({:.2},{:.2}) pts {}", r.name, pr.kind, bb.0, bb.1, bb.2, bb.3, r.polygon.len());
+            }
+            let pre = format!("b1/s{:02}/", i + 1);
+            let mut pieces: std::collections::BTreeMap<String, usize> = Default::default();
+            for x in set(&k).iter().filter(|x| x.starts_with(&pre) && x.contains("room-staff")) {
+                let item = x.rsplit('/').next().unwrap_or("").split('#').next().unwrap_or("").to_string();
+                *pieces.entry(item).or_default() += 1;
+            }
+            eprintln!("DIAG keys:   staff pieces {pieces:?}");
+        }
+    }
+    panic!("DIAG keys end");
+}
+
 #[test]
 fn one_more_floor_keeps_every_key_of_the_floors_below() {
     for (t, from) in [("apartment_section", 5), ("office", 5), ("school", 3), ("house", 2)] {

@@ -1752,6 +1752,7 @@ pub(crate) fn ventilate(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenE
         }
     }
     let Some((mut q, _)) = zoned(spec, p, super::RoomTags::default(), &mut why)? else {
+        eprintln!("DIAG hvac3: zoned none, storey h={:.2} why={:?}", p.storeys.first().map_or(0.0, |s| s.height), why.iter().take(12).collect::<Vec<_>>());
         p.metrics.push(("hvac_unserved", 1.0));
         p.metrics.extend(why);
         return Ok(());
@@ -1872,6 +1873,7 @@ fn zoned(
                 cuts.push(c);
             }
         }
+        eprintln!("DIAG hvac3: n={n} n_min={n_min} n_max={n_max} h_max={h_max:.3} main_cap={main_cap:.0} zone_cap={zone_cap:.0} grand={grand:.0} floor_max={floor_max:.0} centres={} cuts={:?}", centres.len(), &cuts[1..]);
         if cuts.len() < n {
             break;
         }
@@ -1887,7 +1889,14 @@ fn zoned(
             let q = done.last().map_or(p, |z| &z.0);
             let win = (m > 1).then(|| (cuts[i], cuts[i + 1]));
             let pass = Pass { tags, net: i as u8, plant_ix: q.hvac.plant.len(), win, ..Pass::all() };
-            match best_design(spec, q, &pass, &mut zone_why)? {
+            let zw0 = zone_why.len();
+            let got = best_design(spec, q, &pass, &mut zone_why)?;
+            eprintln!(
+                "DIAG hvac3: n={n} zone {i}/{m} win={win:?} design={} why={:?}",
+                got.as_ref().map_or("none".to_string(), |d| format!("placed={:?} fast={} unserved={:.0} sound={}", d.placed, d.fast, unserved(d), sound(d))),
+                zone_why.get(zw0..).map(|w| w.iter().take(8).collect::<Vec<_>>())
+            );
+            match got {
                 Some(d) => {
                     let ok = sound(&d);
                     // what the zone falls short by: air of the terminals it lost, its
@@ -1913,6 +1922,7 @@ fn zoned(
             }
         }
         if !whole || done.is_empty() {
+            eprintln!("DIAG hvac3: n={n} rejected whole={whole} done={}", done.len());
             if n == n_min {
                 why.extend(zone_why);
             }

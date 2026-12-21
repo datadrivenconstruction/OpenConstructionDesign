@@ -90,6 +90,11 @@ fn w32() -> f64 {
     rule("services.elec.conduit_a_large") * volts()
 }
 
+pub(crate) fn diag_ok() -> bool {
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    N.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 400
+}
+
 fn circulation(k: RoomKind) -> bool {
     k.circulation() || k == RoomKind::Stair
 }
@@ -1028,6 +1033,9 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                     for cj in 0..4 {
                         let b = &rv.sides[cj];
                         if a.horiz != b.horiz || (a.line - b.line).abs() > EPS || a.t.0 * b.t.0 + a.t.1 * b.t.1 > -0.5 {
+                            if rv.kind == RoomKind::Storage && a.horiz == b.horiz && (a.line - b.line).abs() < 0.5 && diag_ok() {
+                                eprintln!("DIAG svc: st{k} u={} {:?} pj={pj} -> v={} Storage cj={cj}: no shared line a.line={:.3} b.line={:.3} dot={:.2}", ru.idx, ru.kind, rv.idx, a.line, b.line, a.t.0 * b.t.0 + a.t.1 * b.t.1);
+                            }
                             continue;
                         }
                         let child_spine = circulation(rv.kind);
@@ -1050,6 +1058,9 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                         let lo = bs0.min(bs1).max(blo);
                         let hi = bs0.max(bs1).min(bhi);
                         if hi < lo {
+                            if rv.kind == RoomKind::Storage && diag_ok() {
+                                eprintln!("DIAG svc: st{k} u={} -> v={} Storage pj={pj} cj={cj}: overlap empty lo={lo:.3} hi={hi:.3} alo={alo:.3} ahi={ahi:.3} blo={blo:.3} bhi={bhi:.3} b.len={:.3}", ru.idx, rv.idx, b.len);
+                            }
                             continue;
                         }
                         let mid = (lo + hi) / 2.0;
@@ -1074,6 +1085,9 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                             };
                             let pj_c = spine[u].unwrap_or(pj);
                             if barred.contains(&(v, pj_c, ddc_geom::to_mm(ps))) {
+                                if rv.kind == RoomKind::Storage && diag_ok() {
+                                    eprintln!("DIAG svc: st{k} u={} -> v={} Storage cs={cs:.3}: barred", ru.idx, rv.idx);
+                                }
                                 continue;
                             }
                             // the feed across the wall clear of shafts, ducts and pipes
@@ -1085,6 +1099,10 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                             if !crowded(ru, spine[u], &taken[u], pj_c, ps) && space.fits(&probe, svc::gap()) {
                                 found = Some(Feed { parent: u, pj: pj_c, ps, cj, cs });
                                 break 'pair;
+                            }
+                            if rv.kind == RoomKind::Storage && diag_ok() {
+                                let cr = crowded(ru, spine[u], &taken[u], pj_c, ps);
+                                eprintln!("DIAG svc: st{k} u={} -> v={} Storage cs={cs:.3} ps={ps:.3}: crowded={cr} fits={} from={from:?} to={to:?}", ru.idx, rv.idx, space.fits(&probe, svc::gap()));
                             }
                         }
                     }
@@ -1589,6 +1607,9 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
         }
         for v in 0..rs.len() {
             if !seen[v] && wired(rs[v].kind) {
+                if diag_ok() {
+                    eprintln!("DIAG svc: st{k} room {} {:?} unpowered; clear={:?} outline={:?}", rs[v].idx, rs[v].kind, rs[v].clear, p.storeys[k].layout.rooms[rs[v].idx].polygon);
+                }
                 dropped.push(format!("storey {k} room {} {:?} unpowered: no feed into it fits", rs[v].idx, rs[v].kind));
                 unserved += 1;
             }
