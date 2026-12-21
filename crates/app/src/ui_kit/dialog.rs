@@ -289,10 +289,19 @@ impl<'o> Dialog<'o> {
             win = win.default_pos(clamp_pos(egui::pos2(g[0], g[1]), screen));
         } else if let Some(p) = first_pos {
             win = win.default_pos(p);
+        } else if let Some(p) = super::free_spot::first_pos(
+            ctx,
+            Vec2::new(size.x.min(room.x), if size.y > 0.0 { size.y.min(room.y) } else { 320.0 }),
+        ) {
+            // the middle of the window would stand on the selection: beside it instead
+            win = win.pivot(Align2::LEFT_TOP).default_pos(p);
         } else {
             win = win
                 .pivot(Align2::CENTER_CENTER)
                 .default_pos(screen.center());
+        }
+        if let Some(p) = PUT.with(|m| m.borrow_mut().remove(&key)) {
+            win = win.current_pos(p);
         }
         if anchor.is_none() {
             // egui overwrites the live pivot every frame and keeps the pivot position, so
@@ -1099,6 +1108,33 @@ fn clamp_pos(p: egui::Pos2, screen: egui::Rect) -> egui::Pos2 {
         p.x.min(screen.max.x - 80.0).max(screen.min.x),
         p.y.min(screen.max.y - 40.0).max(screen.min.y),
     )
+}
+
+/// Where a window of `key` opens next, as if the person had put it there.
+pub fn set_geometry(key: &str, g: [f32; 4]) {
+    geom_put(key, g);
+}
+
+thread_local! {
+    static PUT: RefCell<BTreeMap<String, egui::Pos2>> = RefCell::default();
+}
+
+/// The window of `key` stands at `pos` the next time it is shown, wherever it stood.
+pub fn put_at(key: &str, pos: egui::Pos2) {
+    PUT.with(|m| m.borrow_mut().insert(key.to_string(), pos));
+}
+
+/// The window of `key` opens where a new one does, as if it was never moved.
+pub fn forget_geometry_key(key: &str) {
+    GEOM.with(|g| {
+        let mut g = g.borrow_mut();
+        if g.map.remove(key).is_some() {
+            if let Some(p) = &g.path {
+                // a lost write only loses a window position
+                let _ = std::fs::write(p, geometry_text(&g.map));
+            }
+        }
+    });
 }
 
 #[derive(Default)]

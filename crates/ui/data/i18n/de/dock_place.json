@@ -1,0 +1,9 @@
+{
+ "dock.move.tip": "Bereich verschieben: an einen Fensterrand ziehen oder anklicken für die Liste",
+ "dock.place.left": "Links andocken",
+ "dock.place.right": "Rechts andocken",
+ "dock.place.bottom": "Unten andocken",
+ "dock.place.float": "Über der Zeichnung schweben",
+ "dock.place.here": "Der Bereich ist schon hier",
+ "dock.place.go": "Bereich hierher verschieben"
+}

@@ -76,6 +76,10 @@ pub struct Prefs {
     pub browser_open: bool,
     /// The browser is folded for the assistant, as `props_folded` is for Properties.
     pub browser_folded: bool,
+    /// Where the project browser and Properties stand: `shell::dock_place::Where` text; empty is
+    /// the default side.
+    pub browser_place: String,
+    pub props_place: String,
     pub props_open: bool,
     /// Properties are folded for the assistant, not by the person: never written, and `text`
     /// keeps them open in the file.
@@ -199,7 +203,7 @@ impl Default for Prefs {
             effects: "auto".into(),
             gfx_level: "auto".into(),
             gfx_probe: String::new(),
-            ribbon_small: false,
+            ribbon_small: true,
             xlsx_open_after: true,
             hint_card: true,
             recent: Vec::new(),
@@ -220,6 +224,8 @@ impl Default for Prefs {
             browser_width: crate::shell::dock_ui::BROWSER_W,
             browser_open: true,
             browser_folded: false,
+            browser_place: String::new(),
+            props_place: String::new(),
             props_open: true,
             props_folded: false,
             table_height: 0.0,
@@ -324,6 +330,8 @@ impl Prefs {
                 "browser_width" => p.browser_width = v.parse().unwrap_or(p.browser_width),
                 "panel.browser_open" => p.browser_open = v != "0",
                 "panel.props_open" => p.props_open = v != "0",
+                "panel.browser_place" => p.browser_place = v.trim().to_string(),
+                "panel.props_place" => p.props_place = v.trim().to_string(),
                 "panel.table_height" => p.table_height = v.parse().unwrap_or(p.table_height),
                 "ribbon_collapsed" => p.ribbon_collapsed = v == "1",
                 "panel.collapsed" => p.panels_collapsed = crate::shell::panel_fold::parse_list(v),
@@ -466,6 +474,10 @@ impl Prefs {
             self.remind_min
         );
         let shell = format!(
+            "panel.browser_place={}\npanel.props_place={}\n",
+            self.browser_place.replace('\n', " "),
+            self.props_place.replace('\n', " ")
+        ) + &format!(
             "browser_width={:.0}\npanel.browser_open={}\npanel.props_open={}\npanel.table_height={:.0}\nribbon_collapsed={}\nlang={}\nui_scale={}\ndensity={}\nstart_screen={}\n",
             self.browser_width,
             u8::from(self.browser_open || self.browser_folded),

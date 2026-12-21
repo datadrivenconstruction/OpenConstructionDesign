@@ -1,0 +1,9 @@
+{
+ "dock.move.tip": "Mover este panel: arrástrelo a un borde de la ventana o haga clic para ver la lista",
+ "dock.place.left": "Acoplar a la izquierda",
+ "dock.place.right": "Acoplar a la derecha",
+ "dock.place.bottom": "Acoplar abajo",
+ "dock.place.float": "Flotar sobre el dibujo",
+ "dock.place.here": "El panel ya está aquí",
+ "dock.place.go": "Mover el panel aquí"
+}

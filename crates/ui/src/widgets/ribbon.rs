@@ -772,7 +772,11 @@ impl Ribbon {
             if self.tips.level == TipLevel::Tabs {
                 tip_badge(&tips_layer, th, pos2(r.center().x, r.bottom() - 2.0), &tab_tips[i], "");
             }
-            if resp.clicked() {
+            if resp.double_clicked() {
+                // a double click on a tab folds the band to the tab names, or opens it again
+                self.collapsed = !self.collapsed;
+                self.peek = false;
+            } else if resp.clicked() {
                 if self.collapsed {
                     // tabs only: the band opens over the canvas; the open tab closes it
                     self.peek = !(on && self.peek);
