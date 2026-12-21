@@ -139,6 +139,10 @@ pub(super) fn bounds(s: &pdf::Sheet) -> Option<[f64; 4]> {
                     put([pos[0] + x * cos - y * sin, pos[1] + x * sin + y * cos]);
                 }
             }
+            Item::Arc { c, r, .. } => {
+                put([c[0] - r, c[1] - r]);
+                put([c[0] + r, c[1] + r]);
+            }
             Item::Image { rect, .. } => {
                 put([rect[0], rect[1]]);
                 put([rect[0] + rect[2], rect[1] + rect[3]]);

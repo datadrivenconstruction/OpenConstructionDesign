@@ -47,7 +47,7 @@ fn me(e: ddc_model::Error) -> SheetError {
 fn pale(marks: &mut [(Option<usize>, Mark)], k: usize) {
     for (_, m) in marks.iter_mut().filter(|(v, _)| *v == Some(k)) {
         match m {
-            Mark::Line { weight, rgb, .. } => (*weight, *rgb) = (weight.min(PALE_LINE), Some([PALE; 3])),
+            Mark::Line { weight, rgb, .. } | Mark::Arc { weight, rgb, .. } => (*weight, *rgb) = (weight.min(PALE_LINE), Some([PALE; 3])),
             Mark::Fill { gray, rgb, .. } => {
                 *gray = (*gray).max(PALE_FILL);
                 *rgb = rgb.map(|c| c.map(|v| v.max(PALE_FILL)));
@@ -120,7 +120,7 @@ impl PlacedPart {
     pub(super) fn clip(&self, dr: &mut SheetDrawing, k: usize, r: [f64; 4]) {
         let whole = |m: &Mark| match m {
             Mark::Text { .. } => true,
-            Mark::Line { layer, .. } | Mark::Fill { layer, .. } => [TAGS, DIMS, GRID, LEVELS, TITLES].contains(layer),
+            Mark::Line { layer, .. } | Mark::Arc { layer, .. } | Mark::Fill { layer, .. } => [TAGS, DIMS, GRID, LEVELS, TITLES].contains(layer),
         };
         let mut marks = std::mem::take(&mut dr.marks);
         self.own_heights(&mut marks, k, dr.transforms[k]);

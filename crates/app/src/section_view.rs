@@ -113,6 +113,30 @@ fn extent(d: &Drawing) -> Option<[f64; 4]> {
 
 /// Even-odd fill of rings (with holes) using trapezoids between height breakpoints: exact and
 /// seamless; a single mesh without anti-aliasing, the outline is drawn on top.
+/// Fill colour of a cut of `material`: the view's own, the network's, else its class colour.
+pub fn cut_color(material: &str, gfx: &crate::view_gfx_ui::GfxLayer, t: &Tokens) -> Color32 {
+    gfx.mat_color(material)
+        .or_else(|| crate::mep3d::cut_fill(material))
+        .unwrap_or(t.mat[mat_class(material)])
+}
+
+/// A cut region filled and hatched by its material, the same in sections and plans.
+pub fn paint_material_cut(
+    painter: &egui::Painter,
+    rings: &[Vec<Pos2>],
+    material: &str,
+    gfx: &crate::view_gfx_ui::GfxLayer,
+    fill: Color32,
+    hatch: Stroke,
+) {
+    fill_even_odd(painter, rings, fill);
+    if !gfx.coarse() {
+        let h = gfx.mat_hatch(material);
+        let step = if h == "cross" { 9.0 } else { 6.0 };
+        crate::view_gfx_ui::paint_hatch(painter, rings, h, step, hatch);
+    }
+}
+
 pub fn fill_even_odd(painter: &egui::Painter, rings: &[Vec<Pos2>], col: Color32) {
     let mesh = even_odd_mesh(rings, col);
     if !mesh.is_empty() {
@@ -744,18 +768,9 @@ impl SectionView {
                 let k = mat_class(material);
                 let sel = selected(ed, table, *element);
                 let is_hot = hot == Some((*table, *element));
-                let base = gfx
-                    .mat_color(material)
-                    .or_else(|| crate::mep3d::cut_fill(material))
-                    .unwrap_or(t.mat[k]);
-                let base = gfx.fill_at(table, *element, base);
+                let base = gfx.fill_at(table, *element, cut_color(material, &gfx, t));
                 let fill = t.ov().state_fill(sel, base);
-                fill_even_odd(&painter, &all, fill);
-                if !gfx.coarse() {
-                    let h = gfx.mat_hatch(material);
-                    let step = if h == "cross" { 9.0 } else { 6.0 };
-                    crate::view_gfx_ui::paint_hatch(&painter, &all, h, step, hatch_st);
-                }
+                paint_material_cut(&painter, &all, material, &gfx, fill, hatch_st);
                 let w = gfx.width_at(
                     table,
                     *element,

@@ -406,7 +406,7 @@ fn outer_band(marks: &[(Option<usize>, Mark)], k: usize) -> Option<[f64; 4]> {
     ];
     for (v, m) in marks {
         let layer = match m {
-            Mark::Line { layer, .. } | Mark::Text { layer, .. } | Mark::Fill { layer, .. } => {
+            Mark::Line { layer, .. } | Mark::Arc { layer, .. } | Mark::Text { layer, .. } | Mark::Fill { layer, .. } => {
                 *layer
             }
         };
