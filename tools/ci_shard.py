@@ -153,8 +153,6 @@ def tier_units(pkg, tier):
     crate, all_units = pkg["name"], units(pkg)
     if tier == "all":
         return all_units
-    if crate in ci_tiers.GENERATOR_CRATES:
-        return all_units if tier == "generator" else []
     heavy = ci_tiers.HEAVY_UNITS.get(crate, set())
     if tier == "fast":
         return [u for u in all_units if u[0] not in heavy]

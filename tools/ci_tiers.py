@@ -2,8 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 """Which tests run in which CI job.
 
-  fast       the required gate: everything except the generator and the heavy or timing tests
-  generator  ddc-gen and the tests listed in tests/generator.txt (non-blocking job)
+  fast       the required gate: everything (ddc-gen included) except the tests of tests/generator.txt
+             and the heavy or timing tests
+  generator  the tests listed in tests/generator.txt (non-blocking job)
   heavy      the heavy and timing tests of tests/heavy.txt and HEAVY_UNITS (non-blocking job)
   all        everything (nightly, local runs)
 
@@ -15,8 +16,6 @@ import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TIERS = ("fast", "generator", "heavy", "all")
 
-# crates that run whole in the generator tier and not at all in the others
-GENERATOR_CRATES = {"ddc-gen"}
 # units of tools/ci_shard.py that run whole in the heavy tier and not in the fast one
 HEAVY_UNITS = {
     "ddc-app": {"lib:ai_tower", "lib:qa", "lib:layout", "app_ai_b",
@@ -61,5 +60,5 @@ def runs_crate(crate, tier):
     if tier == "all":
         return True
     if tier == "fast":
-        return crate not in GENERATOR_CRATES
-    return (tier == "generator" and crate in GENERATOR_CRATES) or bool(filters(crate, tier))
+        return True
+    return bool(filters(crate, tier))

@@ -1,6 +1,6 @@
 # Tests of the generator: they run in the non-blocking `generator` job of the CI and in the nightly
-# run, never in the required gate. They are not ignored and not weakened. ddc-gen runs whole and is
-# not listed. One line per filter: <crate> <substring of the full test name>. See tools/ci_tiers.py.
+# run, never in the required gate. They are not ignored and not weakened. ddc-gen itself runs whole in
+# the gate (tools/ci_archive.py group gen) and is not listed. One line per filter: <crate> <substring of the full test name>. See tools/ci_tiers.py.
 
 # 2026-12-01: the generator is frozen and its pinned outputs are red on main.
 ddc-app ai::eval::tests_h01::
