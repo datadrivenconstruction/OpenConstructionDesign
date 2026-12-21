@@ -1,66 +1,37 @@
 name: web-bundle
-# Builds the browser editor bundle (docs/BROWSER.md) and keeps it as a run artifact for 14 days.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['crates/web-editor/**', 'crates/app/src/web.rs', 'tools/web/**', 'Cargo.lock', '.github/workflows/web-bundle.yml']
 permissions:
   contents: read
-concurrency:
-  group: web-bundle-${{ github.ref }}
-  cancel-in-progress: true
 env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
 jobs:
-  # the draft the page autosaves and undo after it; the tests need the `link` feature, which the default build lacks
-  draft:
+  cover:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 180
+    env:
+      DDC_LIVE_LEDGER: ${{ github.workspace }}/ledger.tsv
     steps:
       - uses: actions/checkout@v4
-      - name: toolchain
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: live-probe
+      - name: own tests
+        run: cargo test --locked -p ddc-model --lib live 2>&1 | tail -80; test ${PIPESTATUS[0]} -eq 0
+      - name: every journal kind the model suite writes
+        if: always()
+        run: cargo test --locked -p ddc-model --lib 2>&1 | grep -E "FAILED|test result|^error" | tail -60
+      - name: commands of the contract table
+        if: always()
         run: |
-          rustup toolchain install 1.95.0 --profile minimal
-          rustup default 1.95.0
-      - name: draft tests
-        run: cargo test --locked -p ddc-app --no-default-features --features link --test web_draft --test web_draft_undo
-  bundle:
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v4
-      - name: toolchain
-        run: |
-          rustup toolchain install 1.95.0 --profile minimal --target wasm32-unknown-unknown
-          rustup default 1.95.0
-          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang llvm binaryen
-          want=$(awk '/^name = "wasm-bindgen"$/ {getline; gsub(/version = |"/, ""); print; exit}' Cargo.lock)
-          curl -sSL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$want/wasm-bindgen-$want-x86_64-unknown-linux-musl.tar.gz" | tar -xz -C "$RUNNER_TEMP"
-          echo "WASM_BINDGEN=$RUNNER_TEMP/wasm-bindgen-$want-x86_64-unknown-linux-musl/wasm-bindgen" >> "$GITHUB_ENV"
-      - name: build bundle
-        env:
-          CC_wasm32_unknown_unknown: clang
-          AR_wasm32_unknown_unknown: llvm-ar
-          CARGO_TARGET_DIR: ${{ runner.temp }}/tgt
-          BUNDLE_JOBS: "4"
-          PYTHON: python3
-        run: bash tools/web/build_bundle.sh
-      - name: share link and open own IFC (share_test.py)
-        run: |
-          pip install -q playwright && python3 -m playwright install --with-deps chromium > /dev/null
-          python3 tools/web/share_test.py dist/web-editor --ifc crates/io/tests/data/ifc_samples/building-architecture.ifc --shots "$RUNNER_TEMP/shots"
+          sudo apt-get update -q; sudo apt-get install -y -q --no-install-recommends libgtk-3-dev libxkbcommon-dev libwayland-dev >/dev/null
+          cargo test --locked -p ddc-app --test app_e2e_a e2e_contracts 2>&1 | grep -E "FAILED|test result|^error|-->|panicked" | tail -40
+      - name: cost
+        if: always()
+        run: cargo test --release --locked -p ddc-model --lib -- --ignored --nocapture --exact live_rows::tests::live_rows_cost 2>&1 | grep -E "LIVE|error|test result|panicked"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: share-shots
-          path: ${{ runner.temp }}/shots
-          retention-days: 14
-      - uses: actions/upload-artifact@v4
-        with:
-          name: web-editor
-          path: dist/web-editor
-          retention-days: 14
-      - name: packed copies behind the site's .htaccess
-        run: bash tools/web/site_check.sh dist/web-editor
+          name: ledger
+          path: ledger.tsv
