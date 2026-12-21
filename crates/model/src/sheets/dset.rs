@@ -430,6 +430,10 @@ impl Model {
             .filter(|w| (w[1] - w[3]).abs() < 0.01 && (w[0] - w[2]).abs() > 0.01)
             .map(|w| ((w[1] + w[3]) / 2.0, (w[0] - w[2]).abs()))
             .collect();
+        // walls askew to each other have no frame to stand in
+        if turn != 0.0 && (along_x.is_empty() || along_y.is_empty()) {
+            return Ok(0);
+        }
         let mut specs = vec![];
         let (xs, ys): (Vec<f64>, Vec<f64>) = posts.into_iter().unzip();
         for (k, x) in with_posts(axis_lines(&along_y), &xs).into_iter().enumerate() {

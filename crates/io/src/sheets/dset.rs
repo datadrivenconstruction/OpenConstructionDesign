@@ -1568,8 +1568,6 @@ fn plan_items(
     for group in typical_floors(plans, &rooms) {
         let (lv, name, _, d) = &plans[group[0]];
         let mut draw = d.clone();
-        // as the sheet will show it, so the paper is not chosen for chains it leaves out
-        super::dset_draft::one_side(&mut draw, None);
         let mut note = None;
         let title = match group[..] {
             [_] => text("dset.title.plan").replace("{level}", name),
