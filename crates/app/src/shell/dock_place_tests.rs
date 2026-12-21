@@ -228,11 +228,11 @@ fn the_chat_can_be_set_to_a_side_or_closed_without_a_restart() {
     a.set_chat_dock(ChatDock::Left);
     assert!(a.prefs.ai_panel_open);
     run(&mut a, &ctx, 1366.0, 768.0, 6);
-    let panel = ctx.memory(|m| m.area_rect(egui::Id::new("ddc.panel.ai"))).expect("the chat is a panel");
+    let panel = egui::containers::panel::PanelState::load(&ctx, egui::Id::new("ddc.panel.ai")).expect("the chat is a panel").rect;
     assert!(panel.left() < 200.0, "docked at the left: {panel:?}");
     a.set_chat_dock(ChatDock::Right);
     run(&mut a, &ctx, 1366.0, 768.0, 6);
-    let panel = ctx.memory(|m| m.area_rect(egui::Id::new("ddc.panel.ai"))).expect("the chat is a panel");
+    let panel = egui::containers::panel::PanelState::load(&ctx, egui::Id::new("ddc.panel.ai")).expect("the chat is a panel").rect;
     assert!(panel.right() > 1366.0 - 200.0, "docked at the right: {panel:?}");
     a.set_chat_dock(ChatDock::Closed);
     assert!(!a.prefs.ai_panel_open);
