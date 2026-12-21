@@ -19,7 +19,10 @@ fn lay(material: &str, thickness: f64) -> LayerSpec {
 }
 
 fn source() -> Model {
-    let mut m = Model::open(":memory:").unwrap();
+    filled(Model::open(":memory:").unwrap())
+}
+
+fn filled(mut m: Model) -> Model {
     let l1 = m.add_level("L1", 0.0).unwrap();
     let l2 = m.add_level("L2", 3.5).unwrap();
     let wt = m.add_wall_type("W200", &[lay("brick", 0.2)]).unwrap();
@@ -223,6 +226,54 @@ fn chain(schema: IfcSchema) {
     assert!(missing.is_empty(), "{schema:?}: GlobalIds lost: {missing:?}");
     assert_eq!(got_project, want_project, "{schema:?}: project GlobalId");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Rows of a live session are numbered in steps of 1024: a long one passes 32 bits.
+#[test]
+fn numbers_above_32_bits_leave_and_come_back() {
+    let mut m = Model::open(":memory:").unwrap();
+    m.sql()
+        .execute(
+            "INSERT INTO meta(key,value) SELECT 'live:high',json_group_object(name,5000000000) \
+             FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite%'",
+            [],
+        )
+        .unwrap();
+    m.live_watch(Some(7)).unwrap();
+    let (m, small) = (filled(m), source());
+    let list = |m: &Model, t: &str| -> Vec<i64> {
+        let mut st = m.sql().prepare(&format!("SELECT id FROM {t} ORDER BY id")).unwrap();
+        let v = st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+        v
+    };
+    for t in ["level", "wall", "opening", "slab", "col", "beam", "stair", "roof", "room"] {
+        let l = list(&m, t);
+        assert!(!l.is_empty() && l.iter().all(|i| *i > i64::from(u32::MAX) && i % 1024 == 7), "{t}: {l:?}");
+    }
+    let (text, _) = export_ifc_with(&m, &opts(IfcSchema::Ifc4)).unwrap();
+    ddc_io::ifc::check_step(&text).unwrap();
+    let (plain, _) = export_ifc_with(&small, &opts(IfcSchema::Ifc4)).unwrap();
+    let classes = |t: &str| {
+        let mut v: Vec<String> = ids(t).0.into_values().collect();
+        v.sort();
+        v
+    };
+    assert_eq!(classes(&text), classes(&plain), "the same elements, each with a GlobalId of its own");
+    let mut back = Model::open(":memory:").unwrap();
+    import_ifc(&mut back, text.as_bytes()).unwrap();
+    assert_eq!(list(&back, "wall").len(), 4);
+
+    let path = std::env::temp_dir().join(format!("ddc_big_numbers_{}.xlsx", std::process::id()));
+    ddc_io::xlsx::export_xlsx(&m, &path).unwrap();
+    let book = ddc_io::xlsx::book_info(&path).unwrap().unwrap();
+    let mut walls = book.ids.walls;
+    walls.sort_unstable();
+    assert_eq!(walls, list(&m, "wall"));
+    let mut m = m;
+    let before = m.content_hash().unwrap();
+    ddc_io::xlsx::import_xlsx(&mut m, &path).unwrap();
+    assert_eq!(m.content_hash().unwrap(), before, "an unchanged book changes nothing");
+    let _ = std::fs::remove_file(&path);
 }
 
 #[test]

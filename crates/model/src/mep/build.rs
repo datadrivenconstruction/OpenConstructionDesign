@@ -196,7 +196,10 @@ impl Model {
                 let mut inv = Inv::default();
                 let (mut runs, mut changed) = (vec![], vec![]);
                 let top: i64 = db.query_row("SELECT COALESCE(MAX(id),0) FROM mep_run", [], |r| r.get(0))?;
-                let mut first = (top < b.above).then_some(b.above + 1);
+                let mut first = match top < b.above {
+                    true => Some(crate::live_rows::next_number(db, "mep_run", b.above + 1)?),
+                    false => None,
+                };
                 for (i, s) in specs.iter().enumerate() {
                     if let Some(id) = b.standing.get(&i) {
                         inv = inv.restore(db, "mep_run", "id", *id)?;

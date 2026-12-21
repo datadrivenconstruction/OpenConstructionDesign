@@ -2164,6 +2164,70 @@ pub(crate) fn regenerate_near(
     Ok(Some(lw.layers))
 }
 
+/// The wall contributions of a level computed in portions (the same as [`level_walls`] gives):
+/// the first edit of a large level after opening would otherwise compute all of them at once.
+pub(crate) struct LevelLoad {
+    pub level: i64,
+    pub elevation: f64,
+    walls: Vec<WallRow>,
+    boxes: Vec<[f64; 4]>,
+    /// Walls by place in plan, so that a portion has few neighbours.
+    order: Vec<usize>,
+    next: usize,
+    pub pieces: Pieces,
+}
+
+impl LevelLoad {
+    const PORTION: usize = 48;
+
+    pub(crate) fn new(db: &Connection, level: i64, elevation: f64) -> Result<Self, Error> {
+        let mut st = db.prepare_cached(&format!("{WALL_SEL} WHERE level=?1 ORDER BY id"))?;
+        let walls: Vec<WallRow> = st.query_map([level], wall_row)?.collect::<Result<_, _>>()?;
+        Ok(LevelLoad { level, elevation, walls, boxes: vec![], order: vec![], next: 0, pieces: Pieces::new() })
+    }
+
+    /// One portion. `Some(true)`: done; `None`: this level is only computed as a whole.
+    pub(crate) fn step(&mut self, db: &Connection) -> Result<Option<bool>, Error> {
+        let tol = Tol::default();
+        if self.boxes.len() < self.walls.len() {
+            let to = (self.boxes.len() + 4 * Self::PORTION).min(self.walls.len());
+            for w in &self.walls[self.boxes.len()..to] {
+                let Ok(s) = wall_strip(db, w, self.elevation) else { return Ok(None) };
+                self.boxes.push(wall_box(&s.0, w.4, tol));
+            }
+            return Ok(Some(false));
+        }
+        if self.order.is_empty() {
+            self.order = (0..self.walls.len()).collect();
+            let cell = |i: &usize| {
+                let b = self.boxes[*i];
+                (((b[0] + b[2]) / 60.0).floor() as i64, ((b[1] + b[3]) / 60.0).floor() as i64, *i)
+            };
+            self.order.sort_by_key(cell);
+        }
+        let to = (self.next + Self::PORTION).min(self.order.len());
+        let part = &self.order[self.next..to];
+        if part.is_empty() {
+            return Ok(Some(true));
+        }
+        let hull = part.iter().map(|i| self.boxes[*i]).fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |a, b| {
+            [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]
+        });
+        let near: Vec<WallRow> = (0..self.walls.len())
+            .filter(|i| boxes_touch(&hull, &self.boxes[*i]))
+            .filter(|i| part.iter().any(|p| boxes_touch(&self.boxes[*p], &self.boxes[*i])))
+            .map(|i| self.walls[i].clone())
+            .collect();
+        let keep: std::collections::BTreeSet<i64> = part.iter().map(|i| self.walls[*i].0).collect();
+        match build_walls(db, self.elevation, &near, Some(&keep)) {
+            Ok(lw) if lw.overlaps.is_empty() => self.pieces.extend(lw.pieces),
+            _ => return Ok(None),
+        }
+        self.next = to;
+        Ok(Some(to == self.order.len()))
+    }
+}
+
 /// Restore the wall rows to their values before column deduction.
 pub(crate) fn restore_gross(db: &Connection, id: i64, p: &Piece) -> Result<(), Error> {
     db.prepare_cached("DELETE FROM wall_qty WHERE wall=?1")?

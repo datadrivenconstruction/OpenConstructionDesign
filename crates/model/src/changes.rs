@@ -271,7 +271,7 @@ impl Changes {
 
 /// `meta` keys that hold view state or preferences, never model content.
 fn is_view_key(k: &str) -> bool {
-    matches!(k, "phase_current" | "project_uid") || k.starts_with("view:") || k.starts_with("pref:")
+    matches!(k, "phase_current" | "project_uid") || ["view:", "pref:", "live:"].iter().any(|p| k.starts_with(p))
 }
 
 /// User keys of `schema.meta` with their values, by key (view state left out).

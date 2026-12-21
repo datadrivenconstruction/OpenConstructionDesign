@@ -49,7 +49,7 @@ fn tcp_orders_for_everyone_and_refuses_viewers_and_claims() {
     let mut p = Tcp::open(a, "ed", "p");
     let mut q = Tcp::open(a, "ed", "q");
     let mut v = Tcp::open(a, "view", "v");
-    assert_eq!(v.down(), Down::Welcome { role: Role::Viewer, top: 0 });
+    assert_eq!(v.down(), Down::Welcome { role: Role::Viewer, top: 0, slot: 0 });
     p.up(json!({"t": "submit", "local": 1, "claims": ["wall:1"], "env": {"n": 1}}));
     let want = Down::Seq { seq: 1, user: "p".into(), local: 1, env: json!({"n": 1}) };
     for c in [&mut p, &mut q, &mut v] {
@@ -90,7 +90,7 @@ fn websocket_peer_sees_tcp_peers_edits_in_the_same_order() {
             }
         }
     }
-    assert_eq!(read(&mut sock), Down::Welcome { role: Role::Editor, top: 0 });
+    assert_eq!(read(&mut sock), Down::Welcome { role: Role::Editor, top: 0, slot: 0 });
     let mut p = Tcp::open(t, "ed", "p");
     p.up(json!({"t": "submit", "local": 1, "claims": [], "env": "a"}));
     sock.send(Message::text(json!({"t": "submit", "local": 1, "claims": [], "env": "b"}).to_string()))
@@ -99,4 +99,28 @@ fn websocket_peer_sees_tcp_peers_edits_in_the_same_order() {
     let on_ws = vec![read(&mut sock), read(&mut sock)];
     assert_eq!(on_ws, on_tcp);
     assert!(matches!(on_ws[1], Down::Seq { seq: 2, .. }), "{on_ws:?}");
+}
+
+#[test]
+fn a_named_copy_gets_its_number_back_after_a_drop() {
+    let (hub, tokens) = relay();
+    let a = serve_tcp("127.0.0.1:0", hub, tokens).unwrap();
+    let join = |copy: &str, tab: &str| -> (Tcp, u16) {
+        let s = TcpStream::connect(a).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
+        let mut t = Tcp(s.try_clone().unwrap(), BufReader::new(s).lines());
+        t.up(json!({"t": "hello", "token": "ed", "user": "u", "since": 0, "copy": copy, "tab": tab}));
+        match t.down() {
+            Down::Welcome { slot, .. } => (t, slot),
+            d => panic!("{d:?}"),
+        }
+    };
+    let (mut p, one) = join("file", "tab 1");
+    p.up(json!({"t": "submit", "local": 1, "claims": [], "env": 1}));
+    p.next_seq_or_refusal();
+    p.0.shutdown(std::net::Shutdown::Both).unwrap();
+    let (_q, two) = join("other", "tab 2");
+    assert_ne!(one, two);
+    let (_p, again) = join("file", "tab 1");
+    assert_eq!((one, again), (1, 1));
 }
