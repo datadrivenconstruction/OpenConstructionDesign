@@ -374,14 +374,21 @@ fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
     let c = weak(ui);
     let w = key_w(ui);
     let mut g = key_galley(ui, k, w + spill.max(0.0), c);
+    // a wrapped label keeps its first line on the row's centre line and grows the row downwards
+    // (as `form::field_row`), so it reads on the line of its field
+    let mut top = 0.0;
     if g.elided && WRAP_KEYS.with(|x| x.get()) {
         let font = egui::TextStyle::Body.resolve(ui.style());
         let shown = ddc_ui::rtl::display(k).into_owned();
+        let line = ui.fonts(|f| f.layout_no_wrap(shown.clone(), font.clone(), c).size().y);
         let mut job = egui::text::LayoutJob::single_section(shown, egui::TextFormat::simple(font, c));
         job.wrap = egui::text::TextWrapping::wrap_at_width(w);
         g = ui.fonts(|f| f.layout_job(job));
+        if g.rows.len() > 1 {
+            top = ((row_h(ui) - line) / 2.0).max(0.0);
+        }
     }
-    let h = row_h(ui).max(g.size().y);
+    let h = row_h(ui).max(top + g.size().y);
     cell_h(
         ui,
         w,
@@ -391,9 +398,13 @@ fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
             let elided = g.elided;
             #[cfg(test)]
             let rows = g.rows.len();
-            let size = egui::vec2(g.size().x.min(w), g.size().y);
+            let size = egui::vec2(g.size().x.min(w), if top > 0.0 { h } else { g.size().y });
             let (mut r, resp) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
             r.max.x = r.min.x + g.size().x;
+            if top > 0.0 {
+                r.min.y += top;
+                r.max.y = r.min.y + g.size().y;
+            }
             #[cfg(test)]
             ui.ctx().data_mut(|d| {
                 d.get_temp_mut_or_default::<Vec<KeyRow>>(key_log_id()).push((k.to_owned(), r, rows, elided))
