@@ -531,7 +531,7 @@ view.sheet_duplicate | P R D | - | ? | ? | todo |
 view.sheet_duplicate_title | P R D | - | ? | ? | todo |
 view.drawing_set | P R D | - | ? | ? | todo |
 view.plan_sheets | P D | - | ? | once | run | plan sheets per level, or says no level has elements
-view.assembly_sheet | P R | * | 1 | once | run | makes one sheet of the selection (plan, two elevations, section, 3D view, parts list) and opens it; a new sheet with its views in one undo step; nothing selected: warns, changes nothing
+view.assembly_sheet | P R | - | 0 | once | run | makes one sheet of what is selected (plan, two elevations, section, 3D view, parts list) and opens it, one undo step; nothing selected: warns, changes nothing
 ctx.floor.clean_outline | P R | floor | ? | ? | todo |
 ctx.ceiling.clean_outline | P R | ceiling | ? | ? | todo |
 ctx.shaft.clean_outline | P R | shaft | ? | ? | todo |
