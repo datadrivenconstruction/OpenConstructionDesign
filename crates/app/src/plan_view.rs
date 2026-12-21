@@ -633,7 +633,9 @@ impl PlanView {
         }
         let crop_took = self.crop.input(ui, &resp, ed, ddc_model::ViewKey::Plan(ed.level), &to_s, &to_w);
         let dim_took = !crop_took && self.dim_input(&resp, ed, &to_w);
-        let consumed = crop_took || self.b.input(ui, &resp, ed, &to_w, 8.0 / self.scale);
+        // Space + a held button is a pan by key: neither a running tool nor a frame sees that drag
+        let key_pan = crate::nav_scheme::key_nav(ui) && ui.input(|i| i.pointer.primary_down());
+        let consumed = crop_took || (!key_pan && self.b.input(ui, &resp, ed, &to_w, 8.0 / self.scale));
         if dim_took {
             // the press was on a dimension: no rubber band, no editor press/release
             self.b.drag = None;
@@ -653,7 +655,7 @@ impl PlanView {
         let consumed = consumed || grip;
         let rect_mode =
             matches!(ed.wall_mode(), Mode::Rect | Mode::Select)
-                && !crate::nav_scheme::key_nav(ui)
+                && !key_pan
                 && !ed.opening_mode
                 && !consumed
                 && !self.drawings.pick_mode;
@@ -3384,3 +3386,7 @@ fn label_point(r: &ddc_geom::rooms::Region, lo: V2, hi: V2) -> V2 {
 #[cfg(test)]
 #[path = "plan_view_dim_tests.rs"]
 mod dim_tests;
+
+#[cfg(test)]
+#[path = "plan_view_nav_tests.rs"]
+mod nav_tests;

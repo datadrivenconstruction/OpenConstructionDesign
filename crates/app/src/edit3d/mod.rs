@@ -205,6 +205,8 @@ pub struct Edit3d {
     cycle_at: Option<Pos2>,
     snap: Option<Snap>,
     drag: Option<Drag3>,
+    /// The running gizmo drag was started by a press on a selected element, not on the gizmo.
+    body_drag: bool,
     typing: Option<String>,
     /// Value entry for a grip's temporary dimension (its role: the number changes after undo).
     edit_dim: Option<grips::Role3>,
@@ -1140,6 +1142,13 @@ impl Edit3d {
             paint::gizmo(&painter, &cam, &shape, hot, rings, ov);
         }
 
+        // a drag that began on a selected element ends with the button (the gizmo's own widget never saw its press)
+        self.body_drag &= self.drag.is_some();
+        if self.body_drag && ui.input(|i| i.pointer.primary_released()) {
+            self.body_drag = false;
+            self.finish_gizmo(ed, mods.ctrl || mods.alt);
+        }
+
         // ---- drag progress ----
         let snap_p = self.snap.map(|s| s.p);
         let mut after = After::None;
@@ -1306,7 +1315,23 @@ impl Edit3d {
         if frames && self.drag.is_none() && !over_handle && !view.overlay_hover {
             if let Some(p) = pointer {
                 if ui.input(|i| i.pointer.primary_pressed()) {
-                    self.drag = Some(Drag3::Box { from: p });
+                    // the left drag that starts on a selected element moves it on the level plane
+                    // (the snaps and the one undo step of the gizmo); elsewhere it frames
+                    let on_selected = self.tool == Tool::Select
+                        && self.gizmo
+                        && hit.as_ref().is_some_and(|h| self.sel.contains(&h.target));
+                    let body = match (on_selected, origin, ray.as_ref()) {
+                        (true, Some(o), Some(r)) => gizmo::Drag::begin(gizmo::Handle::Plane(2), o, r),
+                        _ => None,
+                    };
+                    match body {
+                        Some(d) => {
+                            self.drag = Some(Drag3::Gizmo { d, x: None });
+                            self.body_drag = true;
+                            self.typing = None;
+                        }
+                        None => self.drag = Some(Drag3::Box { from: p }),
+                    }
                 }
             }
         }
