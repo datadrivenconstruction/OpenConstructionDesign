@@ -142,3 +142,16 @@ fn steps_are_stored_undone_and_flipped_with_the_view() {
     let unsorted = SectionSpec { steps: vec![(4.0, 1.0), (2.0, 0.0)], ..s };
     assert!(m.add_view_def(&unsorted).is_err());
 }
+
+#[test]
+fn a_jog_that_would_not_be_drawn_is_named_with_the_reason() {
+    assert_eq!(fault(&[(2.0, 1.0), (4.0, -1.0), (6.0, 0.0)], 8.0), None);
+    let at = |steps: &[P]| fault(steps, 8.0).map(|f| f.0);
+    assert_eq!(at(&[(0.0, 1.0)]), Some(0), "at the start of the line");
+    assert_eq!(at(&[(2.0, 1.0), (8.0, 2.0)]), Some(1), "at its end");
+    assert_eq!(at(&[(4.0, 1.0), (2.0, 2.0)]), Some(1), "back along the line");
+    assert_eq!(at(&[(2.0, 0.0)]), Some(0), "no jog at all");
+    assert_eq!(at(&[(2.0, f64::NAN)]), Some(0));
+    let many: Vec<P> = (0..=MOST_STEPS).map(|i| (0.1 * (i + 1) as f64, (i % 2) as f64 + 1.0)).collect();
+    assert_eq!(at(&many), Some(MOST_STEPS));
+}

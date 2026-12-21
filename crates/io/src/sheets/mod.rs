@@ -72,12 +72,15 @@ mod tests;
 mod tests_output;
 #[cfg(test)]
 mod tests_area_plan;
+mod mark_room;
+mod view_level;
 mod view_part;
 mod view_style;
 
 pub use anno::{anno_fmt, view_anno_fmt, AnnoFmt};
 pub use annot::text_width;
-pub use arrange::{area_of, arrange, fits, free_spot, table_on, table_size, view_foot, Page};
+pub use arrange::{area_of, arrange, arrange_level, fits, free_spot, table_on, table_size, view_foot, view_zero, Page};
+pub use view_level::Zero;
 pub use dset::{
     add_default_views, compass_keys, flow_tables, footprint, levels_without_plan, mark_box, mark_prefix, pack_views, page_key, page_table,
     plan_drawing_set, section_through, tag_levels,
@@ -938,6 +941,21 @@ pub fn compose_stamped(
         // chain figures go first: they stay on their lines, tags have room to move
         let mut chain_texts: Vec<annot::Pending> = vec![];
         let mut bubbles_at: Vec<[f64; 4]> = vec![];
+        // the heights at which the marks of close levels stand, by the place of the level in `prims`
+        let ends = prims.iter().enumerate().filter_map(|(i, p)| match p {
+            ViewPrim::Level { b, .. } => Some((i, tf(*b))),
+            _ => None,
+        });
+        let ends: Vec<(usize, [f64; 2])> = ends.collect();
+        let mut level_at: std::collections::HashMap<usize, f64> = Default::default();
+        for (_, q) in &ends {
+            let on: Vec<&(usize, [f64; 2])> = ends.iter().filter(|e| (e.1[0] - q[0]).abs() < 1.0).collect();
+            let y: Vec<f64> = on.iter().map(|e| e.1[1]).collect();
+            // a height above the line and a name below it
+            for (e, y) in on.iter().zip(mark_room::spread(&y, 2.8 * wt.tag + 1.5)) {
+                level_at.insert(e.0, y);
+            }
+        }
         let chains = outer_chains(prims, &tf, num(&dim, "first"), num(&dim, "step"));
         // the figures of a chain stand on its line
         let past = num(&dim, "gap") + num(&dim, "text_gap") + wt.dim_text;
@@ -1139,10 +1157,11 @@ pub fn compose_stamped(
                         if !on {
                             continue;
                         }
-                        let c = [
-                            q[0] + sg * (pb[0] - pa[0]) / len * r,
-                            q[1] + sg * (pb[1] - pa[1]) / len * r,
-                        ];
+                        let out = [sg * (pb[0] - pa[0]) / len, sg * (pb[1] - pa[1]) / len];
+                        let c = mark_room::bubble([q[0] + out[0] * r, q[1] + out[1] * r], out, r, &bubbles_at);
+                        for s in mark_room::stem(q, [c[0] - out[0] * r, c[1] - out[1] * r], r, &bubbles_at) {
+                            pen.line(s.to_vec(), false, wt.thin, GRID);
+                        }
                         pen.line(arc_pts(c, r, 0.0, 360.0), true, wt.thin, GRID);
                         bubbles_at.push([c[0] - r, c[1] - r, c[0] + r, c[1] + r]);
                         let th = wt.grid_text;
@@ -1220,6 +1239,14 @@ pub fn compose_stamped(
                     // Level mark: a triangle tick above the line end, labels — name and ±0.000.
                     let th = wt.tag;
                     let k = th * 0.8;
+                    let pb = match level_at.get(&at) {
+                        Some(&y) if (y - pb[1]).abs() > 1e-6 => {
+                            let q = [pb[0] + mark_room::ELBOW, y];
+                            pen.line(vec![pb, q], false, wt.thin, LEVELS);
+                            q
+                        }
+                        _ => pb,
+                    };
                     pen.line(
                         vec![pb, [pb[0] - k, pb[1] + k], [pb[0] + k, pb[1] + k]],
                         true,

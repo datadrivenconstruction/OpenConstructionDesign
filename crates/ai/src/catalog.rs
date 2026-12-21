@@ -1254,6 +1254,7 @@ fn create_section() -> Schema {
         ("b", xy("Line end [x, y] in metres; the view looks to the left of a to b")),
         ("flip", opt(desc("Look to the right of the line instead (default false)", bool_()))),
         ("depth", opt(desc("View depth in metres (default 4)", num()))),
+        ("steps", opt(desc("Jogs of a stepped section, [[s, d], ...] in metres: from s along a to b on, the cut runs d to the left of the line (negative: right), until the next jog", arr_max(pair(num()), 16)))),
     ])
 }
 
@@ -3397,7 +3398,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("edit_level", "Plan: rename a level or move it to a new elevation in metres; wall tops bound to it follow.", edit_level).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_props", "Plan: change a view's drawing scale, detail level, plan view range, section far clip or view template, as the Properties panel does with nothing selected. Fields a template controls are refused until it is unlinked.", set_view_props).plan_item().with_effect(Effect::Overwrites),
-    propose("create_section", "Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view.", create_section).plan_item(),
+    propose("create_section", "Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view. steps make it jog through rooms on no common line.", create_section).plan_item().at_version(2),
     propose("clean_outline", "Plan: drop the spikes from the outline of a slab, ceiling or shaft. No spike: no_effect.", clean_outline).plan_item().with_effect(Effect::Overwrites),
     propose("join_geometry", "Plan: join, unjoin or cut the geometry of two elements.", join_geometry).plan_item().with_effect(Effect::Overwrites),
     propose("rename_view", "Plan: rename a section or elevation.", rename_view).plan_item().with_effect(Effect::Overwrites),

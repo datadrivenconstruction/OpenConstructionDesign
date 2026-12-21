@@ -151,6 +151,11 @@ impl Lay<'_> {
         foot(self.at(i, scale)?.as_deref().unwrap_or(i), scale, self.std, self.pens, self.ctx)
     }
 
+    /// Where elevation 0 lies in item `i` at 1:`scale`; None for a plan.
+    pub fn zero(&self, i: &Item, scale: f64) -> Result<Zero, SheetError> {
+        zero(self.at(i, scale)?.as_deref().unwrap_or(i), scale, self.std, self.pens, self.ctx)
+    }
+
     pub fn viewport(&self, i: &Item, center: (f64, f64), scale: f64) -> Result<DsetViewport, SheetError> {
         viewport(self.at(i, scale)?.as_deref().unwrap_or(i), center, scale, self.std, self.pens, self.ctx)
     }

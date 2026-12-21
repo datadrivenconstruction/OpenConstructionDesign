@@ -118,6 +118,29 @@ pub(crate) fn check(s: &SectionSpec) -> Result<(), Error> {
     Ok(())
 }
 
+/// The first of `steps` that makes no jog on a line `len` m long, and why, for who wrote them.
+pub fn fault(steps: &[P], len: f64) -> Option<(usize, String)> {
+    let mut last = (0.0, 0.0);
+    for (i, &(at, off)) in steps.iter().enumerate() {
+        let why = if i >= MOST_STEPS {
+            format!("a section has {MOST_STEPS} jogs at most")
+        } else if !(at.is_finite() && off.is_finite()) {
+            "needs two finite numbers".to_string()
+        } else if !(at > 1e-3 && at < len - 1e-3) {
+            format!("jogs at {at} m, which is not between the ends of the line, 0 and {len:.3} m")
+        } else if at < last.0 + 1e-3 {
+            format!("jogs at {at} m, not after the jog before it at {} m", last.0)
+        } else if (off - last.1).abs() < 1e-3 {
+            format!("stays {off} m off the line, where the cut already runs")
+        } else {
+            last = (at, off);
+            continue;
+        };
+        return Some((i, why));
+    }
+    None
+}
+
 fn key(id: i64) -> String {
     format!("steps:section:{id}")
 }

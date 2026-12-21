@@ -161,3 +161,23 @@ fn crops_that_are_not_one_view_are_not_parts() {
     assert_eq!(p[0].next, [None, Some(2), Some(1), None]);
     assert_eq!(p[3].own, [10.0, 0.0, 20.0, 10.0]);
 }
+
+#[test]
+fn a_chain_cut_to_the_same_sizes_is_not_repeated() {
+    let mut d = long_plan();
+    // bays, halves of the building and overall
+    d.prims.retain(|p| !matches!(p, ViewPrim::Dim { chain: 1, .. }));
+    d.prims.extend([dim(1, (0.0, 0.0), (30.0, 0.0)), dim(1, (30.0, 0.0), (60.0, 0.0)), dim(2, (0.0, 0.0), (60.0, 0.0))]);
+    let p = split(&d, ALL, 2, 1, (40.0, 20.0), 1.0, 0.1).unwrap();
+    assert_eq!(p[0].own[2], 30.0);
+    for q in &p {
+        let mut on: Vec<(u8, f64)> = vec![];
+        for x in show(&d, q).prims {
+            if let ViewPrim::Dim { chain, value, .. } = x {
+                on.push((chain, value));
+            }
+        }
+        assert_eq!(on.iter().filter(|c| c.0 == 0).count(), 5, "{on:?}");
+        assert_eq!(on.iter().filter(|c| c.0 > 0).collect::<Vec<_>>(), [&(1, 30.0)], "the half once, next to the bays");
+    }
+}
