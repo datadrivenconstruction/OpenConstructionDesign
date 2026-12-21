@@ -104,31 +104,34 @@ fn a_room_name_in_a_section_keeps_off_the_stair() {
 fn a_level_name_stands_clear_of_the_ground_beside_the_building() {
     use crate::sheets::{compose, SheetSpec, Viewport};
     use ddc_model::{LineClass, PlanView, ViewPrim};
-    let ground = [((-2.0, -0.2), (13.0, -0.2)), ((13.0, -0.2), (13.0, -1.0)), ((13.0, -1.0), (-2.0, -1.0))];
-    let mut prims: Vec<ViewPrim> = ground.iter().map(|&(a, b)| ViewPrim::Edge { table: "toposolid", element: 1, class: LineClass::Projection, a, b }).collect();
-    prims.extend([("Ground", 0.0), ("First", 3.0)].map(|(n, z)| ViewPrim::Level { name: n.into(), elevation: z, a: (-1.0, z), b: (12.0, z) }));
-    let view = PlanView { prims, bbox: [-2.0, -1.0, 14.0, 6.0] };
-    let dr = compose(&SheetSpec {
-        paper: "A3".into(),
-        landscape: true,
-        standard: "iso".into(),
-        pens: None,
-        fields: Default::default(),
-        viewports: vec![Viewport { view: &view, scale: 100.0, rect: None, title: String::new() }],
-        units: LengthUnits::Metric,
-        area_unit: None,
-        logo: None,
-        words: None,
-    })
-    .unwrap();
-    let (sc, mc, k) = dr.transforms[0];
-    let sheet = |p: (f64, f64)| [sc[0] + (p.0 - mc[0]) / k, sc[1] + (p.1 - mc[1]) / k];
-    let drawn = ground.map(|(a, b)| [sheet(a), sheet(b)]);
-    let texts: Vec<[f64; 4]> = dr.marks.iter().filter(|(v, m)| v.is_some() && matches!(m, Mark::Text { layer: LEVELS, .. })).map(|(_, m)| mark_box(m)).collect();
-    assert_eq!(texts.len(), 4);
-    for (i, t) in texts.iter().enumerate() {
-        assert!(!crossed(*t, &drawn), "{t:?} on the ground {drawn:?}");
-        assert!(texts[i + 1..].iter().all(|b| t[0] >= b[2] || b[0] >= t[2] || t[1] >= b[3] || b[1] >= t[3]), "{texts:?}");
+    // the ground ends under the name, just short of it, or well before it
+    for end in (0..=10).map(|n| 12.0 + 0.1 * n as f64) {
+        let ground = [((-2.0, -0.2), (end, -0.2)), ((end, -0.2), (end, -1.0)), ((end, -1.0), (-2.0, -1.0))];
+        let mut prims: Vec<ViewPrim> = ground.iter().map(|&(a, b)| ViewPrim::Edge { table: "toposolid", element: 1, class: LineClass::Projection, a, b }).collect();
+        prims.extend([("Ground", 0.0), ("First", 3.0)].map(|(n, z)| ViewPrim::Level { name: n.into(), elevation: z, a: (-1.0, z), b: (12.0, z) }));
+        let view = PlanView { prims, bbox: [-2.0, -1.0, 14.0, 6.0] };
+        let dr = compose(&SheetSpec {
+            paper: "A3".into(),
+            landscape: true,
+            standard: "iso".into(),
+            pens: None,
+            fields: Default::default(),
+            viewports: vec![Viewport { view: &view, scale: 100.0, rect: None, title: String::new() }],
+            units: LengthUnits::Metric,
+            area_unit: None,
+            logo: None,
+            words: None,
+        })
+        .unwrap();
+        let (sc, mc, k) = dr.transforms[0];
+        let sheet = |p: (f64, f64)| [sc[0] + (p.0 - mc[0]) / k, sc[1] + (p.1 - mc[1]) / k];
+        let drawn = ground.map(|(a, b)| [sheet(a), sheet(b)]);
+        let texts: Vec<[f64; 4]> = dr.marks.iter().filter(|(v, m)| v.is_some() && matches!(m, Mark::Text { layer: LEVELS, .. })).map(|(_, m)| mark_box(m)).collect();
+        assert_eq!(texts.len(), 4);
+        for (i, t) in texts.iter().enumerate() {
+            assert!(!crossed([t[0] - 1.0, t[1], t[2], t[3]], &drawn), "{t:?} on the ground {drawn:?}");
+            assert!(texts[i + 1..].iter().all(|b| t[0] >= b[2] || b[0] >= t[2] || t[1] >= b[3] || b[1] >= t[3]), "{texts:?}");
+        }
     }
 }
 
