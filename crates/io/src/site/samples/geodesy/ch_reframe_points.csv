@@ -1,0 +1,21 @@
+# Reference values of our own positions in Switzerland, computed by the publisher's service.
+# Source: Federal Office of Topography swisstopo, REST geoservice REFRAME
+#   https://geodesy.geo.admin.ch/reframe/wgs84tolv95, then /besseltolhn95; requested 2026-12-21.
+# Terms (https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices):
+#   "The free geodata and geoservices of swisstopo may be used, distributed and made accessible."
+#   "A reference to the source is mandatory."
+# longitude, latitude (degrees), ellipsoidal height; LV95 easting, northing; LHN95 height (metres)
+7.46,46.875,900,2601628.8208,1191542.0574,850.7426
+6.15,46.21,430,2500551.0354,1118434.8470,380.1764
+6.62,46.78,650,2537483.1243,1181307.9798,600.1460
+7.03,47.22,1150,2569048.7690,1229977.5548,1100.0588
+7.35,46.24,2750,2593162.4235,1120955.1806,2698.0970
+7.72,45.985,4100,2621803.4301,1092642.6510,4045.3451
+7.62,47.52,310,2613661.2201,1263266.7689,261.0697
+8.56,47.39,520,2684664.9913,1249401.5440,472.6685
+8.63,47.71,1000,2689409.4492,1285055.7018,951.9908
+8.95,46.03,320,2717019.6616,1098733.0473,270.8736
+8.42,46.63,2400,2675151.9180,1164775.1931,2348.1265
+9.44,47.44,1500,2750952.8879,1256281.1404,1453.2267
+9.86,46.49,1830,2785881.5920,1151610.8011,1778.4848
+10.41,46.62,1290,2827537.9460,1167503.2030,1238.5483
