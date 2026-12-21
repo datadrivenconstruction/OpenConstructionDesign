@@ -133,7 +133,7 @@ impl Create {
         };
         let xy2 = |v: Vec3| v2(v.x as f64, v.y as f64);
         let pts: Vec<V2> = self.pts.iter().map(|&v| xy2(v)).collect();
-        if self.kind == Kind::Floor && pts.len() >= 3 {
+        if false && self.kind == Kind::Floor && pts.len() >= 3 {
             let tol =
                 crate::snap_refine::closing_radius(pts[0], pts[1..].iter().copied(), r.max(1e-4));
             if (xy2(cur) - pts[0]).len() <= tol {

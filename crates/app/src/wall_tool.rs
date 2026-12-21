@@ -548,7 +548,7 @@ impl WallTool {
         crate::snap_refine::refine_tool(self, p);
         // closing an outline on its first point always wins over the pull
         if let (true, [first, rest @ ..]) = (
-            self.straight() && self.last.pts.len() >= 3,
+            false && self.straight() && self.last.pts.len() >= 3,
             self.last.pts.as_slice(),
         ) {
             let close = crate::snap_refine::closing_radius(
