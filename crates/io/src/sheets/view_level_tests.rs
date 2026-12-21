@@ -4,7 +4,7 @@ use ddc_geom::v2;
 use ddc_model::{Model, SectionSpec, SheetDef, SolidForm, SolidFrame, SolidSection, SolidSpec, ViewKind, ViewRef, ViewportDef};
 
 use super::*;
-use crate::sheets::dset::{pack_level, pack_views, Region};
+use crate::sheets::dset::{mark_box, pack_level, pack_views, Region};
 use crate::sheets::set::{compose_sheet, Ctx};
 use crate::sheets::table::Table;
 use crate::sheets::{arrange_level, view_foot, view_zero, LengthUnits, Mark};
@@ -103,15 +103,40 @@ fn a_storey_is_at_one_height_in_neighbouring_sections() {
     assert!((at[0] - at[1]).abs() < 1e-6, "{at:?}");
 }
 
-/// Two small sections that leave most of a sheet at 1:100 empty and stand on one at 1:50 too.
-#[test]
-fn sections_that_leave_a_sheet_half_empty_take_the_finer_scale() {
+/// The scales of the two sections of a set of one block; both are whole, on one sheet and inside
+/// its frame.
+fn sections_of(size: [f64; 3]) -> Vec<f64> {
     use crate::sheets::dset::{plan_drawing_set, DsetOptions};
     let mut m = Model::open(":memory:").unwrap();
     let level = m.add_level("Ground", 0.0).unwrap();
-    block(&mut m, level, [0.0, 0.0, 5.0, 4.0], (0.0, 3.0));
+    block(&mut m, level, [0.0, 0.0, size[0], size[1]], (0.0, size[2]));
     let opt = DsetOptions { standard: "iso".into(), schedules: false, elevations: false, ..Default::default() };
     let p = plan_drawing_set(&m, &opt, &ctx()).unwrap();
-    let at: Vec<f64> = p.plan.sheets.iter().flat_map(|s| &s.viewports).filter(|v| matches!(v.view, ddc_model::DsetRef::Def(_))).map(|v| v.scale).collect();
-    assert_eq!(at, [50.0, 50.0]);
+    let ids = m.apply_drawing_set(&p.plan).unwrap().sheets;
+    let of = |s: i64| m.viewports(s).unwrap().into_iter().map(|v| v.1).filter(|v| matches!(v.view, ViewRef::View(_))).collect::<Vec<_>>();
+    let on: Vec<(i64, Vec<ViewportDef>)> = ids.iter().map(|&s| (s, of(s))).filter(|x| !x.1.is_empty()).collect();
+    assert_eq!(on.len(), 1, "the sections are on one sheet: {on:?}");
+    let (sheet, views) = &on[0];
+    assert_eq!(views.len(), 2, "{views:?}");
+    assert!(views[0].view != views[1].view && views.iter().all(|v| v.crop.is_none()), "each section once and whole: {views:?}");
+    let paper = &p.plan.sheets.iter().find(|s| s.viewports.iter().any(|v| matches!(v.view, ddc_model::DsetRef::Def(_)))).unwrap().def.paper;
+    let f = Region::of("iso", paper).unwrap().frame;
+    let c = compose_sheet(&m, *sheet, &ctx()).unwrap();
+    for (_, k) in c.drawing.marks.iter().filter(|x| x.0.is_some()) {
+        let b = mark_box(k);
+        assert!(b[0] >= f[0] - 1e-6 && b[1] >= f[1] - 1e-6 && b[2] <= f[2] + 1e-6 && b[3] <= f[3] + 1e-6, "{k:?} is off the frame {f:?}");
+    }
+    views.iter().map(|v| v.scale).collect()
+}
+
+/// Two small sections that leave most of a sheet at 1:100 empty and stand on one at 1:50 too.
+#[test]
+fn sections_that_leave_a_sheet_half_empty_take_the_finer_scale() {
+    assert_eq!(sections_of([5.0, 4.0, 3.0]), [50.0, 50.0]);
+}
+
+/// At 1:50 the two would need a second sheet: the next scale keeps them whole on one.
+#[test]
+fn sections_too_wide_for_one_sheet_at_the_finer_scale_keep_the_next() {
+    assert_eq!(sections_of([7.0, 6.0, 5.0]), [100.0, 100.0]);
 }
