@@ -303,7 +303,7 @@ fn central(base: &Region, zs: &[Vec<Region>], w: f64, d: f64, target: P) -> Opti
             (e.0.hypot_p(e.1), e.1.atan2_p(e.0))
         })
         .collect();
-    edges.sort_by(|a, b| b.0.near_cmp(&a.0));
+    edges.sort_by(|a, b| b.0.total_cmp(&a.0));
     let mut dirs: Vec<f64> = vec![];
     for a in edges.iter().map(|e| e.1).chain([0.0, std::f64::consts::FRAC_PI_2]) {
         let a = a.rem_euclid(std::f64::consts::PI);
@@ -2489,7 +2489,7 @@ pub(super) fn build(spec: &ProjectSpec) -> Result<GProject, GenError> {
             (l, (e.0 / l, e.1 / l))
         })
         .collect();
-    ed.sort_by(|a, b| b.0.near_cmp(&a.0));
+    ed.sort_by(|a, b| b.0.total_cmp(&a.0));
     let u0 = ed.first().map_or((1.0, 0.0), |e| e.1);
     let dirs = vec![u0, (-u0.1, u0.0)];
     let core = if spec.has_stair() {
@@ -2504,7 +2504,7 @@ pub(super) fn build(spec: &ProjectSpec) -> Result<GProject, GenError> {
             let rbs = offset::bands(base, d).map_err(infeasible)?;
             let lp = Lp::new(&rbs[0], d, df);
             let sw0 = end_stair(spec, f0, d)?.0;
-            if let Some(span) = lp.spans[0].iter().copied().filter(|(a, b)| b - a >= sw0).max_by(|x, y| (x.1 - x.0).near_cmp(&(y.1 - y.0))) {
+            if let Some(span) = lp.spans[0].iter().copied().filter(|(a, b)| b - a >= sw0).max_by(|x, y| (x.1 - x.0).total_cmp(&(y.1 - y.0))) {
                 let (e, s) = rbs[0].locate(span.0);
                 let eb = &rbs[0].edges[e];
                 let f = Frame { o: eb.at(s, 0.0), u: eb.u };
