@@ -261,3 +261,69 @@ fn records_of_a_class_that_is_no_product_are_not_read_one_by_one() {
     assert!(base > 0, "the file is streamed");
     assert!(more - base < 100, "20000 colour records cost {} more leaf reads", more - base);
 }
+
+/// Our own export of `units` groups: 4 extruded solids with properties, a family instance and
+/// a wall with a door, as a model written by the app holds them.
+fn own_export(units: usize) -> String {
+    use ddc_geom::{v2, V2};
+    use ddc_model::{PropWrite, SolidForm, SolidFrame, SolidSection, SolidSpec};
+    use rusqlite::types::Value as V;
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let t = m.add_wall_type("W", &[LayerSpec { material: "masonry".into(), thickness: 0.2 }]).unwrap();
+    let fam = m
+        .load_family("family Box\ncategory generic\nhost none\nparam Size length type 10mm\ntype \"Default\" Size=10mm\nextrude Body rect(-Size, -Size, Size, Size) z(0, Size)\n")
+        .unwrap();
+    let ct = m.comp_types(fam).unwrap()[0].0;
+    let rect = |x: f64, y: f64| -> Vec<V2> { vec![v2(x, y), v2(x + 1.0, y), v2(x + 1.0, y + 1.0), v2(x, y + 1.0)] };
+    for k in 0..units {
+        let (x, y) = ((k % 40) as f64 * 8.0, (k / 40) as f64 * 8.0);
+        for s in 0..4 {
+            let id = m
+                .add_solid(&SolidSpec {
+                    level: l,
+                    name: format!("s{k}_{s}"),
+                    void: false,
+                    material: "steel".into(),
+                    ifc: None,
+                    frame: SolidFrame::default(),
+                    form: SolidForm::Extrusion {
+                        profile: SolidSection::polygon(rect(x + s as f64 * 1.5, y)),
+                        start: 0.0,
+                        end: 2.0,
+                    },
+                })
+                .unwrap();
+            let keys = ["Pset_Own.Mark", "Pset_Own.Note"];
+            let vals = [format!("m{k}"), format!("n{s}")];
+            let sets: Vec<_> = keys
+                .iter()
+                .zip(&vals)
+                .map(|(key, v)| PropWrite { kind: "solid", id, key, value: Some((V::Text(v.clone()), "")) })
+                .collect();
+            m.set_props(&sets).unwrap();
+        }
+        m.add_component(&ddc_model::CompSpec::at(l, ct, x + 7.0, y + 3.0)).unwrap();
+        let w = m
+            .add_wall(&WallSpec { a: (x, y + 5.0), b: (x + 6.0, y + 5.0), level: l, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None })
+            .unwrap();
+        m.add_opening(w, &OpeningSpec { along: 1.0, width: 1.0, sill: 0.0, height: 2.1, kind: "door".into() })
+            .unwrap();
+    }
+    crate::ifc::export_ifc(&m).unwrap()
+}
+
+/// Open time of our own export at three sizes: the stage times must grow in step with the size.
+#[test]
+fn open_time_of_big_files_per_stage_own_export_scaling() {
+    use std::io::Write as _;
+    for units in [250usize, 500, 1000] {
+        let t = Instant::now();
+        let src = own_export(units);
+        let gen = t.elapsed().as_secs_f64();
+        let name = format!("own{units}");
+        let o = open(&name, &src);
+        let _ = writeln!(std::io::stderr(), "OPEN-TIME {name} fixture {gen:.2} s");
+        report(&name, src.len() as f64 / 1e6, &o);
+    }
+}
