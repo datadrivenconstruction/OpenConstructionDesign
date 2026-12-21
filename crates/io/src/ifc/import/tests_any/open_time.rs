@@ -324,7 +324,16 @@ fn own_export(units: usize) -> String {
                     m.set_props(&sets)?;
                 }
             }
-            m.add_component(&ddc_model::CompSpec::at(l, cts[k % cts.len()], x + 7.0, y + 3.0))?;
+            // every instance states its own first length parameter, so none shares a build
+            let mut spec = ddc_model::CompSpec::at(l, cts[k % cts.len()], x + 7.0, y + 3.0);
+            let own = FAMILIES[k % FAMILIES.len()]
+                .lines()
+                .find_map(|ln| ln.strip_prefix("param ").filter(|r| r.contains(" length ")))
+                .and_then(|r| r.split_whitespace().next());
+            if let Some(n) = own {
+                spec.values = vec![(n.to_string(), ddc_geom::component::Value::Num(0.8 + (k / FAMILIES.len()) as f64 * 0.003))];
+            }
+            m.add_component(&spec)?;
             let w = m.add_wall(&WallSpec { a: (x, y + 5.0), b: (x + 6.0, y + 5.0), level: l, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None })?;
             m.add_opening(w, &OpeningSpec { along: 1.0, width: 1.0, sill: 0.0, height: 2.1, kind: "door".into() })?;
         }
