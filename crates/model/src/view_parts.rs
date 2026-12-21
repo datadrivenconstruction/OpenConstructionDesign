@@ -268,6 +268,8 @@ const STAIR: f64 = 1.5;
 /// Where the chains of a side stand off the points they measure, mm: the first and each next one.
 const CHAIN_FIRST: f64 = 10.0;
 const CHAIN_STEP: f64 = 8.0;
+/// Room of an axis bubble past the end of its axis or past the last chain, mm.
+const BUBBLE: f64 = 16.0;
 
 impl Seams {
     /// `mm`: model metres per sheet millimetre.
@@ -284,8 +286,15 @@ impl Seams {
         };
         for p in &d.prims {
             match p {
-                ViewPrim::Grid { a, b, .. } => {
+                ViewPrim::Grid { a, b, bubbles, .. } => {
                     let (a, b) = ([a.0, a.1], [b.0, b.1]);
+                    // the bubble at an end that points across the cut
+                    for (on, end, other) in [(bubbles.0, a, b), (bubbles.1, b, a)] {
+                        if on && (end[x] - other[x]).abs() > (end[y] - other[y]).abs() {
+                            let far = end[x] + BUBBLE * mm * (end[x] - other[x]).signum();
+                            chains.push((end[x].min(far), end[x].max(far)));
+                        }
+                    }
                     if (a[x] - b[x]).abs() < 0.01 {
                         s.good.push((a[x], 0.0));
                     }
@@ -297,7 +306,7 @@ impl Seams {
                         (Side::South, 1) | (Side::West, 0) => -1.0,
                         _ => continue,
                     };
-                    let (from, far) = ([a.0, a.1][x], (CHAIN_FIRST + f64::from(*chain) * CHAIN_STEP + 5.0) * mm * out);
+                    let (from, far) = ([a.0, a.1][x], (CHAIN_FIRST + f64::from(*chain) * CHAIN_STEP + BUBBLE) * mm * out);
                     chains.push((from.min(from + far), from.max(from + far)));
                 }
                 ViewPrim::Level { a, .. } if x == 1 => s.good.push((a.1, 0.0)),
@@ -313,7 +322,8 @@ impl Seams {
                 ViewPrim::DoorLeaf { opening, a, b } | ViewPrim::WindowLine { opening, a, b } => grow(("opening", *opening), &[*a, *b]),
                 ViewPrim::RoomTag { pos, name, number, .. } => {
                     let half = (name.chars().count().max(number.chars().count()).max(8) as f64 * 1.0 + 1.0) * mm;
-                    let half = if x == 0 { half } else { 6.0 * mm };
+                    // name, area and floor finish one under another
+                    let half = if x == 0 { half } else { 10.0 * mm };
                     let v = [pos.0, pos.1][x];
                     s.bad.push((v - half, v + half, THROUGH));
                 }

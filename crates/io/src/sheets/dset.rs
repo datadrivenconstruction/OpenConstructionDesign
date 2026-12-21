@@ -1897,8 +1897,9 @@ fn in_parts(items: &[&Item], scales: &[f64], lay: &stage::Lay, cut: &mut Cut) ->
     Ok(out)
 }
 
-/// View `i` at 1:`scale` in the fewest parts that each have a sheet; all take one place on it, so
-/// the drawing runs on level from sheet to sheet.
+/// View `i` at 1:`scale` in the fewest parts that each have a sheet. They take one place on it, or
+/// where that needs more parts one height by rows and one side by columns, so the drawing runs on
+/// level from sheet to sheet.
 fn parts_of(i: &Item, scale: f64, lay: &stage::Lay) -> Result<Option<Vec<Item>>, SheetError> {
     let drawn = lay.at(i, scale)?;
     let i = drawn.as_deref().unwrap_or(i);
@@ -1934,16 +1935,30 @@ fn parts_of(i: &Item, scale: f64, lay: &stage::Lay) -> Result<Option<Vec<Item>>,
                     };
                     let items: Vec<Item> = parts.iter().enumerate().map(|(k, q)| part_item(i, k, q, &parts, &whole, lay)).collect();
                     let feet = items.iter().map(|x| lay.foot(x, scale)).collect::<Result<Vec<_>, _>>()?;
-                    let most = feet.iter().fold(Foot { l: 0.0, r: 0.0, b: 0.0, t: 0.0 }, |a, f| Foot { l: a.l.max(f.l), r: a.r.max(f.r), b: a.b.max(f.b), t: a.t.max(f.t) });
-                    if p.reg.fits(&most) {
-                        for x in &items {
-                            x.seen.borrow_mut().iter_mut().for_each(|s| s.1 = most);
+                    let one = feet.iter().fold(Foot { l: 0.0, r: 0.0, b: 0.0, t: 0.0 }, |a, f| Foot { l: a.l.max(f.l), r: a.r.max(f.r), b: a.b.max(f.b), t: a.t.max(f.t) });
+                    // where one place for all does not do, the parts of a row stand level and those of a column flush
+                    let most: Vec<Foot> = (0..feet.len())
+                        .map(|k| {
+                            let row = feet.iter().enumerate().filter(|(j, _)| j / nx == k / nx).map(|f| f.1);
+                            let column = feet.iter().enumerate().filter(|(j, _)| j % nx == k % nx).map(|f| f.1);
+                            let (b, t) = row.fold((0.0, 0.0), |a: (f64, f64), f| (a.0.max(f.b), a.1.max(f.t)));
+                            let (l, r) = column.fold((0.0, 0.0), |a: (f64, f64), f| (a.0.max(f.l), a.1.max(f.r)));
+                            Foot { l, r, b, t }
+                        })
+                        .collect();
+                    let taken = if p.reg.fits(&one) { vec![one; feet.len()] } else { most.clone() };
+                    if taken.iter().all(|f| p.reg.fits(f)) {
+                        for (x, f) in items.iter().zip(&taken) {
+                            x.seen.borrow_mut().iter_mut().for_each(|s| s.1 = *f);
                         }
                         return Ok(Some(items));
                     }
-                    let most_of = |x: usize| parts.iter().map(|q| (q.crop[x + 2] - q.crop[x]) / mm).fold(0.0, f64::max);
-                    for (x, full) in [(0, most.w()), (1, most.h())] {
-                        own[x] = full - most_of(x);
+                    let beyond = |x: usize| {
+                        let over = most.iter().zip(&parts).map(|(f, q)| [f.w(), f.h()][x] - (q.crop[x + 2] - q.crop[x]) / mm);
+                        over.fold(0.0, f64::max)
+                    };
+                    for x in 0..2 {
+                        own[x] = beyond(x);
                         let a = &mut around[x][at[x]];
                         *a = Some(a.map_or(own[x], |v| v.min(own[x])));
                     }
