@@ -1865,6 +1865,15 @@ pub const MEASURE: &str = "measure";
 pub const GET_REFERENCE: &str = "get_reference";
 pub const MEASURE_LIST: &str = "measure_list";
 pub const MEASURE_EVAL: &str = "measure_eval";
+pub const SITE_CONTEXT: &str = "site_context";
+const SITE_CONTEXT_HELP: &str = "Site context imported or loaded from the map: layers (name, source, items), the distance in metres from `point` [x, y] to the closest neighbour, parcel, road or other item, and with `month` and `day` the hours of direct sun at `point` [x, y, height above the ground, 1.5 m when left out] that day with the shadows of the neighbouring buildings (needs the project latitude and longitude). Also the attribution that sheets print.";
+fn site_context() -> Schema {
+    obj(vec![
+        ("point", opt(desc("Position in project metres, [x, y] or [x, y, z]", arr_max(num(), 3)))),
+        ("month", opt(desc("Month 1-12, with `day`: sun and shadow hours", int_range(1, 12)))),
+        ("day", opt(desc("Day of the month, with `month`", int_range(1, 31)))),
+    ])
+}
 const MEASURE_LIST_HELP: &str = "Saved measurements of the project (made in plan, section and 3D views): id, view, kind, value with unit, state (live, orphan, unavailable) and the reason when there is no number. Never a zero for a missing number. Lengths in metres, areas in m2, volumes in m3, angles in degrees, slope in percent.";
 const MEASURE_EVAL_HELP: &str = "Evaluate a measurement as the model does, the number the person sees in 3D. Give `measure_id` of a saved one, or `kind` with `anchors` ([x, y, z] in metres, two for distance, clear, perimeter edges; three for angle; three or more for area, perimeter, slope). The reply has value, unit, state and reason; a measurement without a number says why. Reading only: nothing is saved and nothing is driven.";
 pub const MEASURE_KINDS: [&str; 5] = ["distance", "clearance", "height", "length", "volume"];
@@ -3292,6 +3301,7 @@ static CATALOG: &[ToolSpec] = &[
     read("query_spatial", "Spatial query, one of near, inside, intersects, on_level, ray. Lengths in metres. Hits are refs sorted by distance then id, cut to limit (default 20); `more` counts the rest; `set` holds every hit as a target {\"set\": id}.", query_spatial).at_version(2),
     read(MEASURE, MEASURE_HELP, measure),
     read(MEASURE_LIST, MEASURE_LIST_HELP, no_args),
+    read(SITE_CONTEXT, SITE_CONTEXT_HELP, site_context),
     read(MEASURE_EVAL, MEASURE_EVAL_HELP, measure_eval),
     read("list_versions", LIST_VERSIONS_HELP, no_args),
     read("compare_versions", COMPARE_VERSIONS_HELP, compare_versions),
@@ -4124,6 +4134,7 @@ mod tests {
         "query_spatial",
         "measure",
         "measure_list",
+        "site_context",
         "build_state",
         "measure_eval",
         "list_versions",

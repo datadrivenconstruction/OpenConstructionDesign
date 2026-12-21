@@ -123,6 +123,7 @@
  "ai.tool.help": "Reading help",
  "ai.tool.undo_last": "Undoing the last change",
  "ai.tool.elem_describe": "Describing an element",
+ "ai.tool.site_context": "Looking at the site context",
  "ai.tool.measure_list": "Looking at the measurements",
  "ai.tool.measure_eval": "Evaluating a measurement",
  "ai.tool.scope_get": "Reading the project scope",

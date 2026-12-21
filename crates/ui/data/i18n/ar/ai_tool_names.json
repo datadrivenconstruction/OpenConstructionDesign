@@ -123,6 +123,7 @@
  "ai.tool.help": "قراءة المساعدة",
  "ai.tool.undo_last": "التراجع عن آخر تغيير",
  "ai.tool.elem_describe": "وصف عنصر",
+ "ai.tool.site_context": "أنظر إلى محيط الموقع",
  "ai.tool.measure_list": "عرض القياسات",
  "ai.tool.measure_eval": "تقييم قياس",
  "ai.tool.scope_get": "قراءة نطاق المشروع",

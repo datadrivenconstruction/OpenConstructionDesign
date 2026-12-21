@@ -123,6 +123,7 @@
  "ai.tool.help": "Читаю справку",
  "ai.tool.undo_last": "Отменяю последнее изменение",
  "ai.tool.elem_describe": "Описываю элемент",
+ "ai.tool.site_context": "Смотрю контекст участка",
  "ai.tool.measure_list": "Смотрю измерения",
  "ai.tool.measure_eval": "Вычисляю измерение",
  "ai.tool.scope_get": "Читаю рамки проекта",

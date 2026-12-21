@@ -99,6 +99,8 @@ const INERT: &[&str] = &[
     "scope_fact",
     "scope_place",
     "scope_type_uid",
+    // imported site context: text layers, no geometry of the model
+    "site_ctx",
 ];
 
 /// Derived tables (written only by regeneration), for comparison with a full regeneration.

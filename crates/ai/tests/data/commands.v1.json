@@ -3201,6 +3201,97 @@
     },
     {
       "destructive": false,
+      "id": "site_context",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "description": "Day of the month, with `month`",
+            "maximum": 31,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "month": {
+            "description": "Month 1-12, with `day`: sun and shadow hours",
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "point": {
+            "description": "Position in project metres, [x, y] or [x, y, z]",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "type": "array"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Site context imported or loaded from the map: layers (name, source, items), the distance in metres from `point` [x, y] to the closest neighbour, parcel, road or other item, and with `month` and `day` the hours of direct sun at `point` [x, y, height above the ground, 1.5 m when left out] that day with the shadows of the neighbouring buildings (needs the project latitude and longitude). Also the attribution that sheets print.",
+      "surface": "all",
+      "text": "api.cmd.site_context",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "measure_eval",
       "input": {
         "additionalProperties": false,

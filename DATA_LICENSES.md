@@ -240,6 +240,53 @@ https://github.com/buildingSMART/IDS (folder `Documentation/ImplementersDocument
 and uses them unmodified; no file of them is stored in this repository or shipped. Only our own
 verdict per case (name, expected, got) is kept as the pass-rate ledger.
 
+## Site context samples
+
+`crates/io/src/site/samples/blocks.geojson` and `crates/io/src/site/samples/lod2.city.json` are
+written for this repository from invented coordinates and are released under CC0 1.0. No third-party
+map data is copied. The tests of the site context import (GeoJSON, CityJSON, coordinate systems,
+shadows) read only these two files and grids built inside the tests.
+
+`crates/io/src/site/samples/overpass_demo.json` is an answer in the Overpass format with invented streets
+and buildings, written for this repository and released under CC0 1.0; it holds no OpenStreetMap
+data. The tests of the map loader also build their elevation tiles themselves. No third-party map
+data is stored in the repository.
+
+## Map services used at run time (on a press of "Show on map")
+
+Nothing is bundled: the data comes from the services below, only when the person presses the
+button, and the answers are cached on the person's machine. The client name sent is
+`OpenConstructionDesign/1.0 (+https://openconstructiondesign.com)`; no personal data goes into a
+request. At most one request a second goes to a host; `429` and `503` with `Retry-After` are
+waited out. Every project that holds this data prints the attribution below on its views, sheets
+and exports (IFC property `MapDataAttribution`, DXF layer `DDC-CREDIT`).
+
+| Service | Data licence | Policy kept | Attribution text |
+|---|---|---|---|
+| Map tiles, `tile.openstreetmap.org` | ODbL 1.0 | Tile Usage Policy (operations.osmfoundation.org/policies/tiles): identifying client name, tiles cached, a few tiles per view, no bulk download | `© OpenStreetMap contributors, ODbL` (openstreetmap.org/copyright) |
+| Overpass API, `overpass-api.de` | ODbL 1.0 | Overpass usage policy: one query per press, answer cached, 429 respected | `© OpenStreetMap contributors, ODbL` |
+| Address search, `nominatim.openstreetmap.org` | ODbL 1.0 | Nominatim Usage Policy (operations.osmfoundation.org/policies/nominatim): at most 1 request a second, no search-as-you-type, results cached | `© OpenStreetMap contributors, ODbL` |
+| Elevation, Terrain Tiles on AWS Open Data (`elevation-tiles-prod`, Terrarium) | per provider, table below | free public bucket, answers cached | the short line shown in the view, on sheets and in exports: `Elevation: ArcticDEM, Geoscience Australia, data.gv.at, Open Government Canada, Copernicus EU-DEM, NOAA ETOPO1, INEGI, LINZ, Kartverket, UK Environment Agency, USGS (3DEP, GMTED2010, SRTM); full text: github.com/tilezen/joerd/blob/master/docs/attribution.md` |
+
+### Elevation providers
+
+The Terrain Tiles dataset is assembled from these sources. The text of each is the one in the tile
+project's `docs/attribution.md` (github.com/tilezen/joerd).
+
+| Provider | Licence | Required text |
+|---|---|---|
+| ArcticDEM | no licence, use without permission | ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736 |
+| Geoscience Australia | CC BY 4.0 | Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017 |
+| data.gv.at (DGM Austria) | CC BY 3.0 AT | Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM) Österreich |
+| Natural Resources Canada (CDEM) | Open Government Licence - Canada | Canada terrain data contains information licensed under the Open Government Licence – Canada |
+| EU-DEM (European Environment Agency) | Copernicus open data | Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers |
+| NOAA ETOPO1 | public domain | Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration |
+| INEGI | free use of information | Mexico terrain data source: INEGI, Continental relief, 2016 |
+| LINZ | CC BY 3.0 NZ | New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand Government (All rights reserved) |
+| Kartverket | CC BY 4.0 | Norway terrain data © Kartverket |
+| UK Environment Agency (LIDAR composite DTM) | Open Government Licence v3 | United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved |
+| USGS 3DEP, GMTED2010, SRTM | public domain | United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey |
+
 ## Not included
 
 Real project models and drawings used for testing are not part of this repository. Tests that need
