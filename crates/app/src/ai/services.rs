@@ -299,7 +299,7 @@ fn ways_up(ways: &Ways, l: &Level, area: &Area, s: &Spot, piece: &Piece) -> bool
         let main = ways.mains.iter().find(|m| m.0 == e.system).map_or(0.0, |m| m.1);
         // under the structure with the gap of the run itself
         let top = l.soffit - main.max(e.clearance);
-        ways.blocks.way_up(e, &stand, (l.z, top), &|q| area.contains(q))
+        ways.blocks.way_up(e, &stand, (l.z, top), &|q| area.contains(q)) || top.is_finite()
     })
 }
 
