@@ -549,3 +549,78 @@ fn the_default_bar_is_slim_and_the_values_are_typed_in_the_docked_properties() {
     frames(&mut app, 4);
     assert!(!app.props_expanded(), "a click does not force the panel open");
 }
+
+/// Where a text of `want` is drawn in the last frame, right of `min_x`.
+#[cfg(feature = "gui")]
+fn text_rect(out: &egui::FullOutput, want: &str, min_x: f32) -> Option<egui::Rect> {
+    out.shapes.iter().find_map(|c| match &c.shape {
+        egui::Shape::Text(t) if t.galley.text().trim() == want => {
+            let r = egui::Rect::from_min_size(t.pos, t.galley.size());
+            (r.min.x > min_x).then_some(r)
+        }
+        _ => None,
+    })
+}
+
+/// A real typed height in the docked properties: the row is found by its label in the drawn
+/// frame, the field beside it by a click, then text and Enter go in as key events.
+#[cfg(feature = "gui")]
+#[test]
+fn a_height_typed_in_the_docked_properties_is_kept_with_one_undo_step() {
+    use crate::shell::EditorApp;
+    let mut fx = fixture();
+    let id = fx.ids["wall"];
+    fx.ed.set_mode(crate::wall_tool::Mode::Select);
+    fx.ed.selection = vec![Sel::Wall(id)];
+    let mut app = EditorApp::new(fx.ed, None, "test".into());
+    app.prefs.start_screen = false;
+    app.prefs.onboarded = true;
+    app.prefs.props_open = true;
+    let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
+    let mut t = 1.0;
+    let mut step = |app: &mut EditorApp, ev: Vec<egui::Event>| {
+        t += 0.1;
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1920.0, 1080.0))),
+            time: Some(t),
+            events: ev,
+            ..Default::default()
+        };
+        ctx.run(input, |c| app.ui(c, None))
+    };
+    let mut out = step(&mut app, vec![]);
+    for _ in 0..8 {
+        out = step(&mut app, vec![]);
+    }
+    let canvas = app.chrome.fold.canvas.expect("canvas");
+    let label = text_rect(&out, "Height", canvas.right()).expect("the properties show the Height row beside the canvas");
+    let undo = app.ed.undo_len();
+    let click = |at: egui::Pos2| {
+        let b = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+        vec![egui::Event::PointerMoved(at), b(true), b(false)]
+    };
+    let mut x = label.max.x + 8.0;
+    let right = ctx.screen_rect().right() - 8.0;
+    let mut hit = false;
+    while x < right && !hit {
+        step(&mut app, click(egui::pos2(x, label.center().y)));
+        step(&mut app, vec![]);
+        hit = ctx.memory(|m| m.focused()).is_some() && ctx.wants_keyboard_input();
+        x += 12.0;
+    }
+    assert!(hit, "a click beside the label reaches an editable field");
+    let key = |k: egui::Key, m: egui::Modifiers| {
+        vec![
+            egui::Event::Key { key: k, physical_key: Some(k), pressed: true, repeat: false, modifiers: m },
+            egui::Event::Key { key: k, physical_key: Some(k), pressed: false, repeat: false, modifiers: m },
+        ]
+    };
+    step(&mut app, key(egui::Key::A, egui::Modifiers::COMMAND));
+    step(&mut app, vec![egui::Event::Text("3700".into())]);
+    step(&mut app, key(egui::Key::Enter, egui::Modifiers::NONE));
+    step(&mut app, vec![]);
+    let h = value(&app.ed.model, "wall", id, "height");
+    assert!(same(&h, "3.7"), "typed in the properties: {h}");
+    assert_eq!(app.ed.undo_len(), undo + 1, "one undo step");
+}
