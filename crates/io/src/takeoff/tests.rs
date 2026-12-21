@@ -442,3 +442,50 @@ fn a_role_an_older_release_stored_is_marked_stored_only_when_it_differs_from_the
     let old = [pair("structure", "guessed"), pair("membrane", "stored"), pair("insulation", "guessed")];
     assert_eq!(word_and_source(&mut m), old);
 }
+
+#[test]
+fn a_piece_volume_turns_layer_volume_into_pieces_and_members_are_priced() {
+    use ddc_model::MaterialRate;
+    let mut m = wall_model(false);
+    let rate = |v: f64, u: &str| MaterialRate { value: v, unit: u.into() };
+    // 0.25 x 0.12 x 0.065 m brick with its joint: 0.00195 m3 a piece
+    m.set_material_piece("brick", Some(0.00195)).unwrap();
+    m.set_material_rate("brick", Some(&rate(0.5, "pcs"))).unwrap();
+    let layers: Vec<LayerRow> = collect_layers_ro(&m).unwrap().into_iter().map(|x| x.1).collect();
+    let brick = layers.iter().find(|l| l.material == "brick").unwrap();
+    let e = estimate(&m, &layers).unwrap();
+    let line = e.lines.iter().find(|l| l.layer.material == "brick").expect("brick priced");
+    assert_eq!(line.unit, "pcs");
+    assert!(near(line.qty, brick.volume_m3 / 0.00195), "{line:?}");
+    assert!(near(line.cost, line.qty * 0.5));
+    // without a piece volume the same rate stays a gap
+    m.set_material_piece("brick", None).unwrap();
+    let e = estimate(&m, &layers).unwrap();
+    assert!(e.unpriced.contains(&"brick".to_string()));
+
+    // a steel member: priced by kg from volume times density, by m from its length, by pcs as one
+    m.set_material_rate("steel", Some(&rate(1.2, "kg"))).unwrap();
+    let steel = m.material("steel").unwrap().spec.density.expect("steel has a density");
+    let beam = MemberQty {
+        element_key: "beam:1".into(),
+        element_type: "Beam".into(),
+        storey: Some("EG".into()),
+        type_name: "W14x426".into(),
+        material: "steel".into(),
+        length_m: Some(6.0),
+        surface_m2: 9.0,
+        volume_m3: 0.05,
+    };
+    let e = estimate_with(&m, &[], std::slice::from_ref(&beam)).unwrap();
+    assert!(e.complete(), "{:?}", e.gaps);
+    assert!(near(e.lines[0].qty, 0.05 * steel) && near(e.total, 0.05 * steel * 1.2), "{:?}", e.lines[0]);
+    m.set_material_rate("steel", Some(&rate(3.0, "m"))).unwrap();
+    assert!(near(estimate_with(&m, &[], std::slice::from_ref(&beam)).unwrap().total, 18.0));
+    m.set_material_rate("steel", Some(&rate(100.0, "pcs"))).unwrap();
+    assert!(near(estimate_with(&m, &[], std::slice::from_ref(&beam)).unwrap().total, 100.0));
+    // no length: a rate per m is a named gap, not a zero
+    let flat = MemberQty { length_m: None, ..beam };
+    m.set_material_rate("steel", Some(&rate(3.0, "m"))).unwrap();
+    let e = estimate_with(&m, &[], &[flat]).unwrap();
+    assert_eq!(e.gaps[0].reason, GapReason::UnitNotAvailable("m".into()));
+}

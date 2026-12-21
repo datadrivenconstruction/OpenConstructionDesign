@@ -251,6 +251,11 @@ fn cw_pick_50k() {
 #[test]
 #[ignore = "release budget, run by tools/perf_gate.py"]
 fn calib_cpu() {
+    println!("calib: bench_secs={:.6}", calib_secs());
+}
+
+/// Median of seven runs of the fixed workload, seconds.
+pub(super) fn calib_secs() -> f64 {
     let samples = (0..7)
         .map(|_| {
             let t = Instant::now();
@@ -274,5 +279,5 @@ fn calib_cpu() {
         .collect();
     let mut s: Vec<f64> = samples;
     s.sort_by(f64::total_cmp);
-    println!("calib: bench_secs={:.6}", s[s.len() / 2]);
+    s[s.len() / 2]
 }

@@ -272,6 +272,8 @@ pub struct Look<'a> {
     pub sky: Option<crate::style::SkyPreset>,
     /// Screen-space reflections on the accumulated samples of a realistic frame.
     pub reflections: bool,
+    /// Picture settings of a realistic frame; `None` the plain ones.
+    pub grade: Option<crate::grade::Grade>,
 }
 
 impl Default for Look<'_> {
@@ -288,6 +290,7 @@ impl Default for Look<'_> {
             bloom: true,
             sky: None,
             reflections: true,
+            grade: None,
         }
     }
 }
@@ -340,6 +343,42 @@ pub fn render_rgba_on(
 ) -> Result<Image, String> {
     let rgba = render_bytes_on(device, queue, info, scene, cam, (w, h), look, wgpu::TextureFormat::Rgba8UnormSrgb)?;
     Ok(Image { w, h, rgba })
+}
+
+/// What `look` asks of a frame, with the light of the room the camera stands in.
+fn uniforms_of(scene: &Scene, cam: &OrbitCamera, aspect: f32, look: &Look<'_>) -> FrameUniforms {
+    let mut u = FrameUniforms::new(cam, aspect, None).with_quality(look.quality).with_style(look.style);
+    if let Some(at) = look.sun {
+        u = u.with_sun(at);
+    }
+    if let Some(p) = look.sky {
+        u = match look.sun {
+            Some(_) => u.with_atmosphere(p.atmosphere()),
+            None => u.with_sky_preset(p),
+        };
+        u = u.with_painted_sky(true);
+    }
+    if let (true, Some(g)) = (look.realistic, look.grade.as_ref()) {
+        u = u.with_grade(g);
+    }
+    if look.realistic && !cam.ortho {
+        let eye = cam.eye();
+        u = u.with_room(crate::room::around(scene, &crate::room::panes(scene), eye).as_ref());
+    }
+    match look.highlight {
+        [] => {}
+        [r] => u.sel = [r.0, r.1, NO_SELECTION, NO_SELECTION],
+        set => u = u.with_selection_set(set, 1),
+    }
+    if let Some(c) = look.accent {
+        let l = |v: u8| srgb_to_linear(v) as f32;
+        u.accent = [l(c[0]), l(c[1]), l(c[2]), 1.0];
+    }
+    if let Some(b) = look.clip {
+        u.clip_min = [b[0], b[1], b[2], 1.0];
+        u.clip_max = [b[3], b[4], b[5], 1.0];
+    }
+    u
 }
 
 /// The pixels of `render_rgba_on` as a target of `color_format` holds them, rows without padding.
@@ -416,30 +455,7 @@ fn render_bytes_on(
         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
-    let mut u = FrameUniforms::new(cam, w as f32 / h as f32, None).with_quality(look.quality).with_style(look.style);
-    if let Some(at) = look.sun {
-        u = u.with_sun(at);
-    }
-    if let Some(p) = look.sky {
-        u = match look.sun {
-            Some(_) => u.with_atmosphere(p.atmosphere()),
-            None => u.with_sky_preset(p),
-        };
-        u = u.with_painted_sky(true);
-    }
-    match look.highlight {
-        [] => {}
-        [r] => u.sel = [r.0, r.1, NO_SELECTION, NO_SELECTION],
-        set => u = u.with_selection_set(set, 1),
-    }
-    if let Some(c) = look.accent {
-        let l = |v: u8| srgb_to_linear(v) as f32;
-        u.accent = [l(c[0]), l(c[1]), l(c[2]), 1.0];
-    }
-    if let Some(b) = look.clip {
-        u.clip_min = [b[0], b[1], b[2], 1.0];
-        u.clip_max = [b[3], b[4], b[5], 1.0];
-    }
+    let u = uniforms_of(scene, cam, w as f32 / h as f32, look);
     let clear = wgpu::Color {
         r: srgb_to_linear(CLEAR[0]),
         g: srgb_to_linear(CLEAR[1]),
@@ -1268,6 +1284,48 @@ mod tests {
         (Scene::new(m), cam)
     }
 
+    /// A wall folded by 24 degrees is shaded smooth across the fold. Seen at a grazing angle from
+    /// its lit side, the smooth normal near the fold leans past the eye; the face still shows its
+    /// lit side (the side is the triangle's, not the bent normal's), not a dark patch.
+    #[test]
+    fn a_grazing_smooth_face_keeps_its_lit_side() {
+        let (c, s) = (24f32.to_radians().cos(), 24f32.to_radians().sin());
+        let col = |x0: f32, y0: f32, x1: f32, y1: f32| -> Vec<[f32; 3]> { vec![[x0, y0, 0.], [x1, y1, 0.], [x1, y1, 3.], [x0, y0, 3.]] };
+        let mut positions = vec![];
+        let mut triangles = vec![];
+        for q in [col(0., 0., 2., 0.), col(2., 0., 4., 0.), col(4., 0., 4. + 2. * c, 2. * s), col(4. + 2. * c, 2. * s, 4. + 4. * c, 4. * s)] {
+            let b = positions.len() as u32;
+            positions.extend(q);
+            triangles.extend([[b, b + 1, b + 2], [b, b + 2, b + 3]]);
+        }
+        let wall = SceneMesh { element: 1, tag: 0, positions, triangles };
+        assert!(crate::shade::corner_normals(&wall).is_some(), "the fold is shaded smooth");
+        let floor = SceneMesh { element: 2, tag: crate::scene::TAG_SLAB, positions: vec![[-9., -9., -0.01], [12., -9., -0.01], [12., 9., -0.01], [-9., 9., -0.01]], triangles: vec![[0, 1, 2], [0, 2, 3]] };
+        let scene = Scene::new(vec![wall, floor]);
+        let target = Vec3::new(3.0, 0.0, 1.5);
+        let off = Vec3::new(-4.0, -0.6, 1.5) - target;
+        let cam = OrbitCamera { target, yaw: off.y.atan2(off.x), pitch: 0.0, distance: off.length(), scene_radius: 12.0, ..Default::default() };
+        let (w, h) = (400u32, 300u32);
+        let Ok(img) = render_rgba(&scene, &cam, (w, h), &Look::default()) else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        // mean light of the 3 x 3 pixels where a point of the front face lands
+        let at = |x: f32| {
+            let p = cam.project(Vec3::new(x, -0.001, 1.5), w as f32 / h as f32);
+            let (px, py) = (((p.x * 0.5 + 0.5) * w as f32) as i64, ((0.5 - p.y * 0.5) * h as f32) as i64);
+            let mut sum = 0.0;
+            for dy in -1..=1 {
+                for dx in -1..=1 {
+                    let i = (((py + dy).clamp(0, h as i64 - 1) * w as i64 + (px + dx).clamp(0, w as i64 - 1)) * 4) as usize;
+                    sum += (0..3).map(|k| f64::from(img.rgba[i + k])).sum::<f64>();
+                }
+            }
+            sum / 9.0
+        };
+        let (open, fold) = (at(1.0), at(3.8));
+        assert!(fold > open * 0.88, "near the fold {fold:.0}, open face {open:.0}");
+    }
+
     /// Realistic budgets without the procedural surface detail: what a sample changes is then
     /// edges, the shadow's penumbra and the occlusion noise.
     fn realistic_fx(accum: u32, bloom: bool) -> crate::graphics::FrameFx {
@@ -1450,6 +1508,70 @@ mod tests {
             let (a, b) = (steps(&on, x, y), steps(&off, x, y));
             assert!((0..3).all(|c| (a[c] - b[c]).abs() <= 6.0), "far corner ({x},{y}) keeps its pixel");
         }
+    }
+
+    #[test]
+    fn a_realistic_picture_indoors_takes_the_light_of_the_room() {
+        let wall = |element, p: [[f32; 3]; 4]| SceneMesh { element, tag: 0, positions: p.to_vec(), triangles: vec![[0, 1, 2], [0, 2, 3]] };
+        let s = Scene::new(vec![
+            wall(1, [[0., 0., 0.], [4., 0., 0.], [4., 4., 0.], [0., 4., 0.]]),
+            wall(2, [[0., 0., 3.], [4., 0., 3.], [4., 4., 3.], [0., 4., 3.]]),
+            wall(3, [[0., 0., 0.], [4., 0., 0.], [4., 0., 3.], [0., 0., 3.]]),
+            wall(4, [[0., 4., 0.], [4., 4., 0.], [4., 4., 3.], [0., 4., 3.]]),
+            wall(5, [[0., 0., 0.], [0., 4., 0.], [0., 4., 3.], [0., 0., 3.]]),
+            wall(6, [[4., 0., 0.], [4., 4., 0.], [4., 4., 3.], [4., 0., 3.]]),
+        ]);
+        let cam = |distance| OrbitCamera { target: Vec3::new(2.0, 2.0, 1.5), yaw: 0.3, pitch: 0.0, distance, ..Default::default() };
+        let gain = |distance, realistic| uniforms_of(&s, &cam(distance), 1.0, &Look { realistic, ..Look::default() }).room_gain();
+        assert!(gain(1.0, true) > 1.5, "indoors: {}", gain(1.0, true));
+        assert_eq!(gain(20.0, true), 1.0, "outdoors");
+        assert_eq!(gain(1.0, false), 1.0, "the plain styles have no exposure");
+    }
+
+    /// Every picture setting moves the frame the way its name says; the default one is the frame
+    /// without settings, pixel for pixel.
+    #[test]
+    fn picture_settings_change_the_frame_the_right_way() {
+        use crate::grade::{Grade, ToneCurve};
+        let (s, cam) = box_on_plate();
+        let shot = |g: Option<Grade>| {
+            let look = Look { realistic: true, frames: 1, bloom: false, sky: Some(crate::style::SkyPreset::Noon), grade: g, ..Look::default() };
+            render_rgba(&s, &cam, (96, 64), &look).map(|i| i.rgba)
+        };
+        let Ok(plain) = shot(None) else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        assert_eq!(shot(Some(Grade::default())).unwrap(), plain, "the default changes nothing");
+        // mean of a channel over the frame, and over its corners
+        let mean = |p: &[u8], c: usize| p.chunks_exact(4).map(|q| f64::from(q[c])).sum::<f64>() / (p.len() / 4) as f64;
+        let luma = |p: &[u8]| (0..3).map(|c| mean(p, c)).sum::<f64>();
+        let corners = |p: &[u8]| {
+            let at = |x: usize, y: usize| (0..3).map(|c| f64::from(p[(y * 96 + x) * 4 + c])).sum::<f64>();
+            at(1, 1) + at(94, 1) + at(1, 62) + at(94, 62)
+        };
+        let spread = |p: &[u8]| {
+            let m = luma(p) / 3.0;
+            p.chunks_exact(4).map(|q| (f64::from(q[0]) - m).abs()).sum::<f64>() / (p.len() / 4) as f64
+        };
+        let chroma = |p: &[u8]| p.chunks_exact(4).map(|q| f64::from(q[0].max(q[1]).max(q[2]) - q[0].min(q[1]).min(q[2]))).sum::<f64>();
+        let with = |g: Grade| shot(Some(g)).unwrap();
+        let d = Grade::default();
+        // light of the frame in linear terms: below the curve's shoulder a stop is twice the light
+        let lin = |p: &[u8]| p.chunks_exact(4).map(|q| (0..3).map(|c| srgb_to_linear(q[c])).sum::<f64>()).sum::<f64>();
+        let ev = |e: f32| lin(&with(Grade { ev: e, ..d }));
+        let (m3, m2, m1, p1) = (ev(-3.0), ev(-2.0), ev(-1.0), ev(1.0));
+        let z = lin(&plain);
+        let says = format!("linear light at -3..+1 EV: {m3:.0} {m2:.0} {m1:.0} {z:.0} {p1:.0}");
+        assert!((1.7..2.3).contains(&(m2 / m3)) && (1.7..2.3).contains(&(m1 / m2)), "a stop doubles the light: {says}");
+        // two stops up the shoulder of the curve holds the brightest parts back
+        assert!(p1 > m1 * 1.5, "brighter up to the shoulder: {says}");
+        let warm = with(Grade { white_k: 9000.0, ..d });
+        assert!(mean(&warm, 0) - mean(&warm, 2) > mean(&plain, 0) - mean(&plain, 2) + 3.0, "balanced for cool light the frame warms");
+        assert!(spread(&with(Grade { contrast: 1.5, ..d })) > spread(&plain) + 2.0, "more contrast");
+        assert!(chroma(&with(Grade { saturation: 0.0, ..d })) < chroma(&plain) * 0.2, "grey without saturation");
+        assert!(corners(&with(Grade { vignette: 1.0, ..d })) < corners(&plain) - 40.0, "darker corners");
+        assert_ne!(with(Grade { curve: ToneCurve::Aces, ..d }), plain, "another curve");
+        assert!(luma(&with(Grade { sun: 0.2, ..d })) < luma(&plain) - 10.0, "weaker sun");
     }
 
     /// Water mirrors a red block standing behind it once the frame has gathered samples (screen
@@ -1846,6 +1968,159 @@ mod tests {
         let a = render_rgba(&with, &cam, (96, 96), &Look::default()).unwrap();
         let b = render_rgba(&without, &cam, (96, 96), &Look::default()).unwrap();
         assert!(apart(&a.rgba, &b.rgba) > 100, "the shaded style draws it");
+    }
+
+    fn block(element: u32, rgb: [u8; 3], a: [f32; 3], b: [f32; 3]) -> SceneMesh {
+        let p = |i: usize| [if i & 1 == 0 { a[0] } else { b[0] }, if i & 2 == 0 { a[1] } else { b[1] }, if i & 4 == 0 { a[2] } else { b[2] }];
+        let quads = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]];
+        SceneMesh {
+            element,
+            tag: crate::scene::tag_rgb(rgb, false),
+            positions: (0..8).map(p).collect(),
+            triangles: quads.iter().flat_map(|q| [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]).collect(),
+        }
+    }
+
+    fn eye_at(yaw: f32, pitch: f32, distance: f32) -> OrbitCamera {
+        // a narrow lens keeps the beam large in the picture however far the eye is
+        let fov_y = 2.0 * (4.0 / distance).atan();
+        OrbitCamera { target: Vec3::new(3.0, 0.15, 0.25), yaw, pitch, distance, scene_radius: 4.0, fov_y, ..Default::default() }
+    }
+
+    /// Bars with 20 to 50 mm of cover stay inside the concrete at every distance and angle: the
+    /// picture is the same with and without them.
+    #[test]
+    fn a_covered_bar_never_shows_through() {
+        let (w, h, z1) = (0.4_f32, 0.5_f32, 0.0_f32);
+        let concrete = || block(1, [170, 170, 168], [0., 0., z1], [6., w, h]);
+        let slab = || block(2, [170, 170, 168], [0., w, h - 0.2], [6., 5., h]);
+        let mut with = vec![concrete(), slab()];
+        for (k, c) in [0.02_f32, 0.035, 0.05].into_iter().enumerate() {
+            let y = 0.08 * k as f32 + c;
+            with.push(block(10 + k as u32, [200, 30, 30], [c, y, h - c - 0.016], [6. - c, y + 0.016, h - c]));
+            with.push(block(20 + k as u32, [200, 30, 30], [c, c, 0.1 * k as f32 + c], [6. - c, c + 0.016, 0.1 * k as f32 + c + 0.016]));
+        }
+        // a net in the slab: many parallel bars
+        for k in 0..24 {
+            let y = w + 0.1 + 0.18 * k as f32;
+            with.push(block(40 + k, [200, 30, 30], [0.03, y, h - 0.042], [5.97, y + 0.012, h - 0.03]));
+        }
+        let (a, b) = (Scene::new(with), Scene::new(vec![concrete(), slab()]));
+        let size = (192, 128);
+        let (mut a, mut b) = match (Views::new(&a, 1, size), Views::new(&b, 1, size)) {
+            (Ok(a), Ok(b)) => (a, b),
+            (Err(e), _) | (_, Err(e)) => return eprintln!("offscreen skipped: {e}"),
+        };
+        let mut bad = vec![];
+        use crate::graphics::{frame_fx, ladder, Budgets, Limits, Tier};
+        // every level: Speed and Lite build the main set without the realistic extras
+        for tier in [Tier::Speed, Tier::Lite, Tier::Balanced, Tier::Quality] {
+        let budgets = Budgets::of(tier, a.class);
+        for distance in [6.0_f32, 25.0, 100.0, 400.0] {
+            for (yaw, pitch) in [(-1.2, 0.08), (-1.2, 0.5), (-2.6, 0.2)] {
+                for wide in [false, true] {
+                    let mut cam = eye_at(yaw, pitch, distance);
+                    if wide {
+                        cam.fov_y = OrbitCamera::default().fov_y;
+                    }
+                    let mut pair = |off: &str| {
+                        let mut fx = frame_fx(crate::VisualStyle::ShadedEdges, &budgets, &ladder(&budgets)[0], &Limits::default(), false);
+                        match off {
+                            "edges" => fx.edges = false,
+                            "shadows" => fx.shadows = false,
+                            "occlusion" => fx.ao = crate::graphics::AoMode::Off,
+                            _ => {}
+                        }
+                        (a.fx, b.fx) = (Some(fx), Some(fx));
+                        (a.frame(std::slice::from_ref(&cam)).remove(0), b.frame(std::slice::from_ref(&cam)).remove(0))
+                    };
+                    let (x, y) = pair("");
+                    let at: Vec<_> = (x.chunks(4).zip(y.chunks(4)).enumerate())
+                        .filter(|(_, (p, q))| (0..3).any(|k| p[k].abs_diff(q[k]) > 6))
+                        .map(|(i, (p, q))| (i % 192, i / 192, [p[0], p[1], p[2]], [q[0], q[1], q[2]]))
+                        .collect();
+                    if let Some(first) = at.first() {
+                        let mid = at[at.len() / 2];
+                        let left = ["edges", "shadows", "occlusion"].map(|off| {
+                            let (x, y) = pair(off);
+                            let n = x.chunks(4).zip(y.chunks(4)).filter(|(p, q)| (0..3).any(|k| p[k].abs_diff(q[k]) > 6)).count();
+                            format!("without {off} {n}")
+                        });
+                        bad.push(format!("{tier:?}, {distance} m, yaw {yaw}, pitch {pitch}, wide {wide}: {} pixels, {first:?}, {mid:?}, {left:?}", at.len()));
+                    }
+                }
+            }
+        }
+        }
+        assert!(bad.is_empty(), "bar pixels (x, y, with, without):\n{}", bad.join("\n"));
+    }
+
+    /// X-ray keeps the edges of what lies inside.
+    #[test]
+    fn xray_shows_the_edges_inside_a_block() {
+        let outer = || block(1, [170, 170, 168], [0., 0., 0.], [6., 3., 0.5]);
+        // the same colour: only the edges tell the inner block apart far from its faces
+        let inner = block(2, [170, 170, 168], [1., 1., 0.1], [5., 2., 0.4]);
+        let cam = eye_at(-1.1, 0.5, 12.0);
+        let look = Look { style: crate::style::VisualStyle::XRay, ..Look::default() };
+        let shot = |s: Vec<SceneMesh>| render_rgba(&Scene::new(s), &cam, (192, 128), &look);
+        let (Ok(a), Ok(b)) = (shot(vec![outer(), inner]), shot(vec![outer()])) else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        let vp = cam.view_proj(1.5);
+        // the near top edge of the inner block against the faces beside it; other edges cross there, so
+        // the lighter side counts
+        let dark = |i: &Image| {
+            let sum = |x: usize, y: usize| px(i, x, y).iter().map(|&v| i32::from(v)).sum::<i32>();
+            let at = |k: i32| {
+                let c = vp * Vec3::new(1.0 + 4.0 * k as f32 / 40.0, 1.0, 0.4).extend(1.0);
+                (((c.x / c.w * 0.5 + 0.5) * 192.0) as usize, ((0.5 - c.y / c.w * 0.5) * 128.0) as usize)
+            };
+            let line = |x: usize, y: usize| (y - 1..=y + 1).map(|y| sum(x, y)).min().unwrap() + 12 < sum(x, y - 4).max(sum(x, y + 4));
+            (4..36).filter(|&k| { let (x, y) = at(k); line(x, y) }).count()
+        };
+        assert!(dark(&a) >= 28 && dark(&b) <= 4, "of 32 points of an inner edge {} are dark, without the inner block {}", dark(&a), dark(&b));
+    }
+
+    /// The edges of a visible block are unbroken lines, seen flat and from far too.
+    #[test]
+    fn edges_of_a_visible_block_are_unbroken() {
+        let s = Scene::new(vec![block(1, [200, 200, 198], [0., 0., 0.], [6., 3., 0.5])]);
+        let size = (256_u32, 160_u32);
+        let mut got = vec![];
+        for distance in [8.0_f32, 60.0, 300.0] {
+            for pitch in [0.1_f32, 0.35, 0.8] {
+                let cam = eye_at(-1.1, pitch, distance);
+                let vp = cam.view_proj(size.0 as f32 / size.1 as f32);
+                let Ok(img) = render_rgba(&s, &cam, size, &Look::default()) else {
+                    return eprintln!("offscreen skipped: no adapter");
+                };
+                let sum = |x: usize, y: usize| px(&img, x, y).iter().map(|&v| i32::from(v)).sum::<i32>();
+                // the near top edge: faces on both sides of it
+                let (mut seen, mut all, mut gap) = (0, 0, vec![]);
+                for k in 5..95 {
+                    let c = vp * Vec3::new(6.0 * k as f32 / 100.0, 0.0, 0.5).extend(1.0);
+                    let (x, y) = ((c.x / c.w * 0.5 + 0.5) * size.0 as f32, (0.5 - c.y / c.w * 0.5) * size.1 as f32);
+                    if x < 3.0 || y < 6.0 || x > size.0 as f32 - 4.0 || y > size.1 as f32 - 7.0 {
+                        continue;
+                    }
+                    let (x, y) = (x as usize, y as usize);
+                    let line = (y - 1..=y + 1).map(|y| sum(x, y)).min().unwrap();
+                    all += 1;
+                    // against the front face below it, unless another edge lies there
+                    let front = sum(x, y + 4).max(sum(x, y + 3));
+                    seen += i32::from(line + 8 < front);
+                    if line + 8 >= front {
+                        gap.push((x, y, line, sum(x, y - 4), sum(x, y + 4)));
+                    }
+                }
+                assert!(all > 40, "the edge is in the picture: {all}");
+                gap.truncate(4);
+                got.push((seen * 100 >= all * 95, format!("{distance} m, pitch {pitch}: {seen} of {all}, gaps {gap:?}")));
+            }
+        }
+        let list = got.iter().map(|g| g.1.as_str()).collect::<Vec<_>>().join("\n");
+        assert!(got.iter().all(|g| g.0), "edge broken (x, y, line, above, below):\n{list}");
     }
 
     /// Presets light a wall facing the evening sun by the time of day: evening warmer than

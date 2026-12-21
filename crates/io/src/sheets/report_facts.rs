@@ -124,6 +124,82 @@ impl<'a> Facts<'a> {
         Row { id, label, fact, cells: vec![] }
     }
 
+    /// One row for each calculated result of `kind` with its engineer's check status. A result
+    /// nobody has checked says so in the report: it never reads as a verified number.
+    fn review_rows(&self, kind: &str, section: &str) -> Result<Vec<Row>, SheetError> {
+        let items = self.m.review_items().map_err(me)?;
+        Ok(items
+            .iter()
+            .filter(|i| i.kind == kind)
+            .map(|i| {
+                let value = match i.state.by_date() {
+                    None => self.t("calc.review.unchecked"),
+                    Some((by, date)) => {
+                        let head = match i.state.is_checked() {
+                            true => self.t("calc.review.report.checked"),
+                            false => self.t("calc.review.report.changed"),
+                        };
+                        format!("{head}: {by}, {date}")
+                    }
+                };
+                let label = format!("{}: {}", self.t("calc.review.label"), self.t(&format!("calc.review.kind.{kind}")));
+                Row { id: format!("{section}.review.{}", i.scope), label, fact: Fact::Known(value), cells: vec![] }
+            })
+            .collect())
+    }
+
+    /// Figures of the newest run's modal analysis, each with the check note: a period or a base
+    /// shear in a report must never read as a verified number.
+    fn modal_rows(&self, section: &str) -> Result<Vec<Row>, SheetError> {
+        let runs = self.m.calc_runs().map_err(me)?;
+        let Some(m) = runs.first().map(|r| &r.stats["modal"]).filter(|m| m.is_object()) else {
+            return Ok(vec![]);
+        };
+        let note = self.t("calc.modal.note");
+        let row = |id: &str, key: &str, v: String| Row {
+            id: format!("{section}.modal.{id}"),
+            label: self.t(key),
+            fact: Fact::Known(format!("{v} ({note})")),
+            cells: vec![],
+        };
+        let mut out = vec![];
+        let modes = m["modes"].as_array().map_or(&[][..], |v| &v[..]);
+        let periods: Vec<String> = (modes.iter().take(3).enumerate())
+            .filter_map(|(i, md)| md["period"].as_f64().map(|t| (i, t)))
+            .map(|(i, t)| format!("T{} {} {}", i + 1, self.num(t, 3), self.t("calc.modal.unit.s")))
+            .collect();
+        if !periods.is_empty() {
+            out.push(row("periods", "calc.modal.periods", periods.join(", ")));
+        }
+        if let (Some(x), Some(y)) = (m["cum_ratio"][0].as_f64(), m["cum_ratio"][1].as_f64()) {
+            let v = format!("X {} %, Y {} %", self.num(x * 100.0, 1), self.num(y * 100.0, 1));
+            out.push(row("mass", "calc.modal.mass", v));
+        }
+        let seis = m["seismic"].as_array().map_or(&[][..], |v| &v[..]);
+        let kn = self.t("calc.modal.unit.kn");
+        let shear: Vec<String> = seis
+            .iter()
+            .filter_map(|s| Some(format!("{} {} {kn}", s["dir"].as_str()?, self.num(s["base_shear"].as_f64()? / 1000.0, 1))))
+            .collect();
+        if !shear.is_empty() {
+            out.push(row("shear", "calc.modal.shear", shear.join(", ")));
+        }
+        let drift = (seis.iter())
+            .flat_map(|s| s["storeys"].as_array().map_or(&[][..], |v| &v[..]))
+            .filter_map(|t| t["drift_ratio"].as_f64())
+            .filter(|d| d.is_finite())
+            .map(f64::abs)
+            .fold(None, |a: Option<f64>, d| Some(a.map_or(d, |a| a.max(d))));
+        if let Some(d) = drift {
+            out.push(row("drift", "calc.modal.drift", self.num(d, 4)));
+        }
+        if let Some(ok) = m["sturm"]["ok"].as_bool() {
+            let v = self.t(if ok { "calc.modal.sturm_ok" } else { "calc.modal.sturm_fail" });
+            out.push(row("sturm", "calc.modal.sturm", v));
+        }
+        Ok(out)
+    }
+
     /// The building is modelled at all: only then does a missing kind of element say something.
     fn built(&self) -> bool {
         let any = "SELECT EXISTS(SELECT 1 FROM wall) OR EXISTS(SELECT 1 FROM slab) OR EXISTS(SELECT 1 FROM room) \
@@ -270,6 +346,33 @@ fn structure(f: &Facts, prefix: &str) -> Result<Vec<Row>, SheetError> {
         let n = rows.len();
         let v = if what.is_empty() { n.to_string() } else { format!("{n}: {what}") };
         out.push(f.known(format!("{prefix}.{id}"), f.t(label), v));
+    }
+    Ok(out)
+}
+
+/// Stored load combinations, `1.35 G + 1.5 Q`, with their rule; never read as checked.
+fn combos(f: &Facts, prefix: &str) -> Result<Vec<Row>, SheetError> {
+    let terms = f.rows(
+        "SELECT t.combo, t.factor, l.name FROM load_combo_term t JOIN load_case l ON l.id=t.lcase \
+         ORDER BY t.combo, t.lcase",
+    )?;
+    let check = f.t("combo.report.check");
+    let mut out = vec![];
+    for r in f.rows("SELECT id, name, state, rule FROM load_combo ORDER BY id")? {
+        let id = int(&r, 0);
+        let sum: Vec<String> = terms
+            .iter()
+            .filter(|t| int(t, 0) == id)
+            .map(|t| format!("{} {}", real(t, 1), txt(t, 2)))
+            .collect();
+        let mut v = sum.join(" + ");
+        let rule = txt(&r, 3);
+        if !rule.is_empty() {
+            v.push_str(&format!("; {}", f.t("combo.report.rule").replace("{rule}", &rule)));
+        }
+        v.push_str(&format!("; {check}"));
+        let label = format!("{} {} ({})", f.t("combo.report.label"), txt(&r, 1), f.t(&format!("combo.state.{}", txt(&r, 2))));
+        out.push(Row { id: format!("{prefix}.combo.{id}"), label, fact: Fact::Known(v), cells: vec![] });
     }
     Ok(out)
 }
@@ -497,12 +600,16 @@ pub(super) fn description(f: &Facts) -> Result<Sections, SheetError> {
         }
     }
 
+    serv.extend(f.review_rows("heating", "services")?);
     let mut stru = structure(f, "structure")?;
     if stru.is_empty() {
         stru.push(f.asked("structure.system", f.t("doctext.bearing")));
     }
+    stru.extend(combos(f, "structure")?);
     stru.push(f.prop("structure.strength", "doctext.strength", "'col','beam','member_type','wall_type'", STRENGTH)?);
     stru.push(f.asked("structure.loads", f.t("doctext.loads")));
+    stru.extend(f.modal_rows("structure")?);
+    stru.extend(f.review_rows("structural", "structure")?);
 
     let assumptions = vec![
         f.known("assumptions.source", f.t("doctext.source"), f.t("doctext.source_text")),

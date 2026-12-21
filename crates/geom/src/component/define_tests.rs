@@ -306,3 +306,36 @@ fn a_family_of_several_parts_shows_more_than_one_material() {
     mats.dedup();
     assert_eq!(mats, ["Glass", "Rubber", "Steel", "Timber"]);
 }
+
+#[test]
+fn a_group_of_define_family_joins_its_forms_into_one_body() {
+    let mut d = table();
+    let mut apron = d.forms[0].clone();
+    apron.name = "Apron".into();
+    // 120 mm deep, reaching 20 mm up into the board
+    apron.shape = FormShape::Extrude {
+        profile: ProfileDef::Rect([s("Left"), s("Front"), s("Right"), s("Front + 20mm")]),
+        dir: Axis::Z,
+        from: s("Height - 140mm"),
+        to: s("Height - 20mm"),
+    };
+    d.forms.push(apron);
+    d.groups.push(GroupDef { name: "Slab".into(), parts: vec![s("Board"), s("Apron")], pattern: s("union"), visible: None });
+    let a = define(&d).expect("a union group is accepted");
+    assert!(a.text.contains("group Slab parts(Board, Apron) union"), "{}", a.text);
+    let f = &a.family;
+    let r = f.resolve(&f.types[0].values, &[]).unwrap();
+    let b = f.build(&r, Lod::Medium).unwrap();
+    let want = 1.6 * 0.8 * 0.04 + 1.6 * 0.02 * 0.12 - 1.6 * 0.02 * 0.02;
+    assert!((b.volume - want).abs() < 1e-9, "{} vs {want}", b.volume);
+    assert_eq!(b.parts.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Slab"]);
+    d.groups[0].pattern = s("intersect");
+    d.forms[1].shape = FormShape::Extrude {
+        profile: ProfileDef::Rect([s("Left"), s("Front"), s("Right"), s("Front + 20mm")]),
+        dir: Axis::Z,
+        from: s("0"),
+        to: s("100mm"),
+    };
+    let e = define(&d).expect_err("parts apart leave nothing");
+    assert!(format!("{e:?}").contains("intersect leaves nothing"), "{e:?}");
+}

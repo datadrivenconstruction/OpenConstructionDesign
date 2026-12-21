@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "इंजीनियर की जाँच",
+ "calc.review.unchecked": "योग्य इंजीनियर द्वारा अभी जाँच नहीं की गई",
+ "calc.review.checked": "{by} द्वारा {date} को जाँचा गया",
+ "calc.review.changed": "{by} की {date} की जाँच के बाद बदला गया: फिर से जाँचें",
+ "calc.review.name": "जाँचकर्ता (नाम)",
+ "calc.review.mark": "जाँचा हुआ चिह्नित करें",
+ "calc.review.mark_tip": "वर्तमान परिणाम के लिए यह नाम और आज की तारीख दर्ज करता है।",
+ "calc.review.mark_off": "पहले इंजीनियर का नाम दर्ज करें।",
+ "calc.review.reason": "हटाने का कारण",
+ "calc.review.clear": "जाँच चिह्न हटाएँ",
+ "calc.review.clear_tip": "चिह्न हटाता है; नाम, तारीख और कारण लॉग में रहते हैं।",
+ "calc.review.clear_off": "पहले अपना नाम और कारण दर्ज करें।",
+ "calc.review.note": "गणना किए गए मानों का उपयोग से पहले योग्य इंजीनियर द्वारा जाँचा जाना आवश्यक है।",
+ "calc.review.kind.structural": "संरचनात्मक विश्लेषण",
+ "calc.review.kind.heating": "तापन और शीतलन भार",
+ "calc.review.report.checked": "जाँचकर्ता",
+ "calc.review.report.changed": "जाँच के बाद बदला गया, जाँचकर्ता"
+}

@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Sprawdzenie przez inżyniera",
+ "calc.review.unchecked": "Jeszcze niesprawdzone przez wykwalifikowanego inżyniera",
+ "calc.review.checked": "Sprawdził: {by}, {date}",
+ "calc.review.changed": "Zmieniono po sprawdzeniu przez {by} ({date}): sprawdź ponownie",
+ "calc.review.name": "Sprawdził (imię i nazwisko)",
+ "calc.review.mark": "Oznacz jako sprawdzone",
+ "calc.review.mark_tip": "Zapisuje to nazwisko i dzisiejszą datę dla bieżącego wyniku.",
+ "calc.review.mark_off": "Najpierw wpisz nazwisko inżyniera.",
+ "calc.review.reason": "Powód usunięcia",
+ "calc.review.clear": "Usuń oznaczenie sprawdzenia",
+ "calc.review.clear_tip": "Usuwa oznaczenie; nazwisko, data i powód zostają w dzienniku.",
+ "calc.review.clear_off": "Najpierw wpisz swoje nazwisko i powód.",
+ "calc.review.note": "Obliczone wartości przed użyciem musi sprawdzić wykwalifikowany inżynier.",
+ "calc.review.kind.structural": "Analiza konstrukcji",
+ "calc.review.kind.heating": "Obciążenia grzewcze i chłodnicze",
+ "calc.review.report.checked": "Sprawdził",
+ "calc.review.report.changed": "Zmieniono po sprawdzeniu przez"
+}

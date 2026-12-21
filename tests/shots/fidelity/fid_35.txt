@@ -1,0 +1,17 @@
+# each request of the fidelity bench alone in 3D: front, side, top and a close-up
+size 900x900
+fidelity-demo 35
+run view.3d
+wait 2
+frame-comps front
+frames 12
+shot fid_35_drawer_cabinet_front.png
+frame-comps side
+frames 12
+shot fid_35_drawer_cabinet_side.png
+frame-comps top
+frames 12
+shot fid_35_drawer_cabinet_top.png
+frame-comps close
+frames 12
+shot fid_35_drawer_cabinet_close.png

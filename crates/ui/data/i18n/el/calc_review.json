@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Έλεγχος από μηχανικό",
+ "calc.review.unchecked": "Δεν έχει ελεγχθεί ακόμη από εξειδικευμένο μηχανικό",
+ "calc.review.checked": "Ελέγχθηκε από {by} στις {date}",
+ "calc.review.changed": "Άλλαξε μετά τον έλεγχο από {by} στις {date}: ελέγξτε ξανά",
+ "calc.review.name": "Ελέγχθηκε από (όνομα)",
+ "calc.review.mark": "Σήμανση ως ελεγμένο",
+ "calc.review.mark_tip": "Καταγράφει αυτό το όνομα και τη σημερινή ημερομηνία για το τρέχον αποτέλεσμα.",
+ "calc.review.mark_off": "Πρώτα εισαγάγετε το όνομα του μηχανικού.",
+ "calc.review.reason": "Λόγος αφαίρεσης",
+ "calc.review.clear": "Αφαίρεση σήμανσης ελέγχου",
+ "calc.review.clear_tip": "Αφαιρεί τη σήμανση· το όνομα, η ημερομηνία και ο λόγος μένουν στο αρχείο καταγραφής.",
+ "calc.review.clear_off": "Πρώτα εισαγάγετε το όνομά σας και έναν λόγο.",
+ "calc.review.note": "Οι υπολογισμένες τιμές πρέπει να ελέγχονται από εξειδικευμένο μηχανικό πριν από τη χρήση.",
+ "calc.review.kind.structural": "Στατική ανάλυση",
+ "calc.review.kind.heating": "Φορτία θέρμανσης και ψύξης",
+ "calc.review.report.checked": "Ελέγχθηκε από",
+ "calc.review.report.changed": "Άλλαξε μετά τον έλεγχο από"
+}

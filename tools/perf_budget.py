@@ -1,0 +1,329 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+"""Scale budget of the perf job: synthetic office models of 100k and 250k elements.
+
+  python tools/perf_budget.py [--sizes 100000,250000] [--ledger bench/perf_budget_ledger.jsonl]
+                              [--render] [--set-baseline] [--dashboard perf_dashboard.html]
+  python tools/perf_budget.py --check LINES.jsonl      # judge lines already measured (no cargo)
+
+Per size it runs the ignored test `elem::scale_budget::scale_budget_line` of crates/app (open, first
+frame of the window, plan regeneration, selection latency, memory, save, IFC export) and, with
+--render, `ddc-app --bench synthetic:N` (GPU or software first frame, orbit frames). Every run appends
+one line per size to the ledger (JSONL, one record per run, never rewritten). The verdict compares
+each metric with the newest `"baseline": true` record of the same size; more than 10 % worse fails
+(exit 1; the limit widens by half the machine-speed difference of the two runs). Times are divided by the machine-speed calibration of the same run (`calib_secs`), so a
+slower runner does not fail; memory and sizes are compared as they are. A metric without a baseline
+is reported and passes. A baseline is made by `--set-baseline` on a main run, committed with the ledger.
+"""
+import argparse
+import html
+import json
+import os
+import platform
+import re
+import subprocess
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCHEMA = "ddc-perf-ledger/1"
+LIMIT = 0.10  # 10 % worse than the baseline fails
+MISMATCH_CAP = 0.6  # the limit grows by half of the machine-speed difference, at most 30 points
+FLOOR_MS = 2.0  # a time metric under this many ms (normalised back) is noise, never a failure
+TEST = "elem::scale_budget::scale_budget_line"
+LINE = re.compile(r"^SCALE-LINE (\{.*\})$", re.M)
+# metric -> (unit, lower is better, scaled by machine speed)
+METRICS = {
+    "open_ms": ("ms", True, True),
+    "open_plan_ms": ("ms", True, True),
+    "first_frame_ms": ("ms", True, True),
+    "plan_regen_ms": ("ms", True, True),
+    "select_click_ms": ("ms", True, True),
+    "select_box_ms": ("ms", True, True),
+    "save_ms": ("ms", True, True),
+    "ifc_export_ms": ("ms", True, True),
+    "peak_memory_mb": ("MB", True, False),
+    "gpu_first_frame_ms": ("ms", True, True),
+    "orbit_fps": ("fps", False, True),
+}
+
+
+def flatten(line):
+    """The metrics of one measured line (test line plus optional render line merged in)."""
+    out = {k: line.get(k) for k in METRICS if k not in ("peak_memory_mb",)}
+    pm = line.get("peak_memory_bytes")
+    out["peak_memory_mb"] = None if pm is None else pm / 1048576
+    return {k: v for k, v in out.items() if isinstance(v, (int, float))}
+
+
+def scaled(name, value, calib):
+    """The value as it is compared: time divided by the machine calibration, rate multiplied."""
+    unit, lower, by_speed = METRICS[name]
+    if not by_speed or not calib:
+        return value
+    return value / calib if lower else value * calib
+
+
+def judge(base, cur):
+    """Rows (metric, baseline, current, change, status): status ok | worse | none (no baseline)."""
+    rows = []
+    bc, cc = base.get("calib_secs") if base else None, cur.get("calib_secs")
+    bm, cm = (flatten(base) if base else {}), flatten(cur)
+    # the calibration workload does not slow down like the real ones (measured: 33 % faster runner,
+    # open 31 %, plan regeneration 20 % faster): the less alike the machines, the wider the limit
+    mismatch = min(abs(cc / bc - 1), MISMATCH_CAP) if bc and cc else 0.0
+    for name in METRICS:
+        if name not in cm:
+            continue
+        if name not in bm:
+            rows.append((name, None, cm[name], None, "none"))
+            continue
+        b, c = scaled(name, bm[name], bc), scaled(name, cm[name], cc)
+        lower = METRICS[name][1]
+        change = (c / b - 1) if b else 0.0
+        limit = LIMIT + 0.5 * mismatch
+        if name == "orbit_fps":  # a software-rendered orbit is noisy: twice the spread of either run
+            limit = max(LIMIT, 2 * (cur.get("orbit_noise") or 0), 2 * ((base or {}).get("orbit_noise") or 0))
+        worse = change > limit if lower else change < -limit
+        if worse and METRICS[name][0] == "ms":  # a few ms on a fast metric is noise
+            worse = abs(cm[name] - bm[name] * (cc / bc if bc and cc else 1.0)) > FLOOR_MS
+        rows.append((name, bm[name], cm[name], change, "worse" if worse else "ok"))
+    return rows
+
+
+def table(size, rows):
+    lines = [f"{size} elements", f"{'metric':<20} {'baseline':>12} {'now':>12} {'change':>8}  verdict"]
+    for name, b, c, ch, st in rows:
+        lines.append(f"{name:<20} {'-' if b is None else format(b, '.1f'):>12} {c:>12.1f} "
+                     f"{'-' if ch is None else format(ch * 100, '+.0f') + '%':>8}  "
+                     + {"ok": "ok", "worse": "REGRESSION", "none": "no baseline"}[st])
+    return "\n".join(lines)
+
+
+def read_ledger(path):
+    if not path or not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        return [json.loads(x) for x in f if x.strip()]
+
+
+def baseline_of(ledger, size, os_name=None):
+    """Newest baseline record of this size (and, when given, of this operating system)."""
+    got = [r for r in ledger if r.get("target") == size and r.get("baseline")
+           and (os_name is None or r.get("os", os_name) == os_name)]
+    return got[-1] if got else None
+
+
+def record(line, extra, baseline):
+    r = {**line, **extra, "schema": SCHEMA, "baseline": bool(baseline), "unix": int(time.time()),
+         "sha": os.environ.get("GITHUB_SHA", "")[:9], "ref": os.environ.get("GITHUB_REF_NAME", ""),
+         "run": os.environ.get("GITHUB_RUN_ID", "")}
+    return r
+
+
+def spark(vals, w=120, h=24):
+    if len(vals) < 2:
+        return ""
+    lo, hi = min(vals), max(vals)
+    span = (hi - lo) or 1.0
+    pts = " ".join(f"{i * w / (len(vals) - 1):.1f},{h - 2 - (v - lo) / span * (h - 4):.1f}" for i, v in enumerate(vals))
+    return f'<svg width="{w}" height="{h}" role="img" aria-label="history"><polyline fill="none" stroke="#4a6fa5" stroke-width="1.5" points="{pts}"/></svg>'
+
+
+def dashboard(ledger, verdicts):
+    """One self-contained page: per size, baseline and latest value of each metric, change, history."""
+    sizes = sorted({r["target"] for r in ledger if "target" in r})
+    out = ["<!doctype html><meta charset=utf-8><title>perf budget</title>",
+           "<style>body{font:14px system-ui;margin:2em;color:#222}table{border-collapse:collapse;margin:1em 0}"
+           "td,th{padding:4px 10px;border-bottom:1px solid #ddd;text-align:right}td:first-child,th:first-child{text-align:left}"
+           ".worse{color:#b00020;font-weight:600}.ok{color:#1b6e2d}.none{color:#777}</style><h1>Scale budget</h1>"]
+    for s in sizes:
+        runs = [r for r in ledger if r.get("target") == s]
+        last, base = runs[-1], baseline_of(ledger, s, runs[-1].get("os"))
+        rows = verdicts.get(s) or judge(base, last)
+        out.append(f"<h2>{s:,} elements</h2><table><tr><th>metric<th>baseline<th>latest<th>change<th>history<th>verdict")
+        for name, b, c, ch, st in rows:
+            hist = [scaled(name, flatten(r)[name], r.get("calib_secs")) for r in runs if name in flatten(r)]
+            out.append(f"<tr><td>{html.escape(name)} ({METRICS[name][0]})<td>{'-' if b is None else f'{b:.1f}'}<td>{c:.1f}"
+                       f"<td>{'-' if ch is None else f'{ch * 100:+.0f}%'}<td>{spark(hist)}<td class={st}>{st}")
+        out.append("</table>")
+        out.append(f"<p>latest run {html.escape(str(last.get('sha', '')))} {html.escape(str(last.get('ref', '')))}, "
+                   f"{len(runs)} records.</p>")
+    return "\n".join(out)
+
+
+def cargo_line(size, reps, cwd=ROOT, target="target"):
+    env = {**os.environ, "DDC_SCALE_N": str(size), "DDC_SCALE_REPS": str(reps),
+           "CARGO_TARGET_DIR": os.path.join(ROOT, target)}
+    # stream the output: a slow phase must show in the job log, not only at the end
+    p = subprocess.Popen(["cargo", "test", "--release", "--locked", "-p", "ddc-app", "--lib", "--", "--ignored",
+                          "--nocapture", "--exact", TEST], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         text=True, encoding="utf-8", errors="replace", env=env)
+    out = []
+    t0 = time.time()
+    for row in p.stdout:
+        out.append(row)
+        if row.startswith("SCALE-") or "panicked" in row or row.startswith("error"):
+            print(f"[{time.time() - t0:6.0f}s] {row.rstrip()[:300]}", flush=True)
+    p.wait()
+    m = LINE.findall("".join(out))
+    if p.returncode or not m:
+        print("".join(out)[-3000:])
+        raise SystemExit(f"scale test for {size} failed (exit {p.returncode})")
+    return json.loads(m[-1])
+
+
+def render_once(size, frames):
+    """One `ddc-app --bench synthetic:N` of the release build; None where no adapter is available."""
+    out = os.path.join(ROOT, "target", f"render_bench_{size}.jsonl")
+    if os.path.exists(out):
+        os.remove(out)
+    exe = os.path.join(ROOT, "target", "release", "ddc-app" + (".exe" if os.name == "nt" else ""))
+    try:
+        p = subprocess.run([exe, "--bench", f"synthetic:{size}", "--frames", str(frames), "--size", "640x360",
+                            "--bench-jsonl", out], cwd=ROOT, capture_output=True, text=True, timeout=600)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print(f"render bench {size}: {e}")
+        return None
+    if p.returncode or not os.path.exists(out):
+        print(f"render bench {size}: exit {p.returncode}: {(p.stdout + p.stderr)[-400:]}")
+        return None
+    r = json.loads(open(out, encoding="utf-8").read().splitlines()[-1])
+    p50 = (r.get("moving") or {}).get("p50_ms") or 0
+    return {"gpu_first_frame_ms": r.get("cold_first_frame_ms"), "orbit_fps": 1000 / p50 if p50 else None,
+            "render_adapter": r.get("adapter")}
+
+
+def render_line(size, frames=20, runs=5, budget_s=900):
+    """Median of up to `runs` render benches (stops when `budget_s` is used up); `orbit_noise` is the
+    spread of the orbit rate relative to its median, which widens the limit for that metric."""
+    t0, got = time.time(), []
+    while len(got) < runs and (not got or time.time() - t0 < budget_s):
+        r = render_once(size, frames)
+        if not r:
+            break
+        got.append(r)
+    if not got:
+        return None
+    return aggregate_render(got)
+
+
+def aggregate_render(got):
+    import statistics
+    fps = [g["orbit_fps"] for g in got if g.get("orbit_fps")]
+    first = [g["gpu_first_frame_ms"] for g in got if g.get("gpu_first_frame_ms")]
+    out = {"render_adapter": got[0].get("render_adapter"), "render_runs": len(got)}
+    if fps:
+        med = statistics.median(fps)
+        out["orbit_fps"] = round(med, 2)
+        out["orbit_noise"] = round((max(fps) - min(fps)) / med, 3) if len(fps) > 1 and med else 0.0
+    if first:
+        out["gpu_first_frame_ms"] = round(statistics.median(first), 1)
+    return out
+
+
+def best(lines):
+    """One line of the best value of every metric over `lines` (calibration neutral: paired runs)."""
+    flat = [flatten(x) for x in lines]
+    out = {"target": lines[0]["target"], "elements": lines[0]["elements"], "calib_secs": 1.0,
+           "os": lines[0].get("os"), "runs": len(lines)}
+    for k in {k for f in flat for k in f}:
+        v = [f[k] for f in flat if k in f]
+        out[k] = max(v) if not METRICS[k][1] else min(v)
+    if "peak_memory_mb" in out:
+        out["peak_memory_bytes"] = out.pop("peak_memory_mb") * 1048576
+    return out
+
+
+def ab_worktree(ref):
+    """The tree of `ref` next to this one, or None when it has no scale test (before this change lands)."""
+    d = os.path.join(os.path.dirname(ROOT), "ab_ref_tree")
+    subprocess.run(["git", "fetch", "-q", "--depth", "1", "origin", ref], cwd=ROOT, check=True)
+    subprocess.run(["git", "worktree", "add", "-q", "--detach", d, "FETCH_HEAD"], cwd=ROOT, check=True)
+    if not os.path.exists(os.path.join(d, "crates", "app", "src", "elem", "scale_budget.rs")):
+        return None
+    return d
+
+
+def run_ab(size, reps, ref_dir, rounds):
+    """Current tree and `ref_dir` measured alternately on this machine: the machine drops out."""
+    cur, ref = [], []
+    for _ in range(rounds):
+        cur.append(cargo_line(size, reps))
+        # own target dir: cargo takes both trees for one package and would reuse the other one's binary
+        ref.append(cargo_line(size, reps, ref_dir, "target_ref"))
+    for x in cur + ref:
+        x["target"] = size
+        x["os"] = platform.system()
+    return cur, ref
+
+
+def run_check(lines, ledger_path, set_baseline, dash, ab=None):
+    ledger = read_ledger(ledger_path)
+    verdicts, bad, text = {}, [], []
+    new = []
+    for line in lines:
+        size = line["target"]
+        rows = (ab or {}).get(size) or judge(baseline_of(ledger, size, line.get("os")), line)
+        verdicts[size] = rows
+        text.append(table(size, rows))
+        bad += [f"{size}: {r[0]} {r[3] * 100:+.0f}% (baseline {r[1]:.1f}, now {r[2]:.1f}, limit +{LIMIT * 100:.0f}%)"
+                for r in rows if r[4] == "worse"]
+        new.append(record(line, {}, set_baseline))
+    if ledger_path and new:
+        with open(ledger_path, "a", encoding="utf-8", newline="\n") as f:
+            f.writelines(json.dumps(r, sort_keys=True) + "\n" for r in new)
+    if dash:
+        with open(dash, "w", encoding="utf-8") as f:
+            f.write(dashboard(ledger + new, verdicts))
+    summary = "\n\n".join(text)
+    print(summary)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+            f.write("### scale budget\n```\n" + summary + "\n```\n")
+    if bad:
+        print("\nSCALE BUDGET FAILED:\n  " + "\n  ".join(bad))
+        return 1
+    print("\nscale budget ok")
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--sizes", default="100000,250000")
+    ap.add_argument("--ledger", default=os.path.join(ROOT, "bench", "perf_budget_ledger.jsonl"))
+    ap.add_argument("--dashboard", default=os.path.join(ROOT, "perf_dashboard.html"))
+    ap.add_argument("--reps", type=int, default=3)
+    ap.add_argument("--render", action="store_true")
+    ap.add_argument("--set-baseline", action="store_true")
+    ap.add_argument("--ab-ref", help="git ref measured alternately with this tree in the same job; its verdict decides")
+    ap.add_argument("--check", help="judge lines of this JSONL instead of running cargo")
+    a = ap.parse_args(argv)
+    if a.check:
+        lines = [json.loads(x) for x in open(a.check, encoding="utf-8") if x.strip()]
+    else:
+        lines, ab = [], {}
+        ref_dir = ab_worktree(a.ab_ref) if a.ab_ref else None
+        if a.ab_ref and not ref_dir:
+            print(f"{a.ab_ref} has no scale test yet: the baseline of the ledger decides")
+        for size in (int(x) for x in a.sizes.split(",")):
+            if ref_dir:
+                cur, ref = run_ab(size, a.reps, ref_dir, 2 if size <= 100000 else 1)
+                line = best(cur)
+                calib = cur[0].get("calib_secs")
+                ab[size] = judge(best(ref), line)
+                line["calib_secs"] = calib
+                line.update({k: v for k, v in cur[0].items() if k in ("build_ms", "file_mb", "ifc_mb", "version")})
+            else:
+                line = cargo_line(size, a.reps)
+                line["target"] = size
+                line["os"] = platform.system()
+            if a.render:
+                line.update({k: v for k, v in (render_line(size) or {}).items() if v is not None})
+            lines.append(line)
+        return run_check(lines, a.ledger, a.set_baseline, a.dashboard, ab)
+    return run_check(lines, a.ledger, a.set_baseline, a.dashboard)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

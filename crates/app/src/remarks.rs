@@ -18,6 +18,8 @@ pub enum Cmd {
     Comment { id: i64, author: String, text: String },
     View { id: i64, view: Option<Viewpoint>, snapshot: Option<Vec<u8>> },
     Delete(i64),
+    /// Replaces the markup shapes of an issue.
+    Markups { id: i64, shapes: Vec<ddc_model::Markup> },
 }
 
 fn run(ed: &mut Editor, f: impl Fn(&mut Model) -> Result<(), Error> + 'static) -> Result<(), String> {
@@ -58,6 +60,10 @@ pub fn apply(ed: &mut Editor, c: Cmd) -> Result<i64, String> {
         Cmd::Delete(id) => {
             o.store(id, Ordering::Relaxed);
             run(ed, move |m| m.topic_delete(id))?;
+        }
+        Cmd::Markups { id, shapes } => {
+            o.store(id, Ordering::Relaxed);
+            run(ed, move |m| m.markup_set(id, &shapes))?;
         }
     }
     Ok(out.load(Ordering::Relaxed))
@@ -186,7 +192,30 @@ mod tests {
                 assert!(!o.text.contains(other), "{other} must not be listed for {args}: {}", o.text);
             }
         }
+        assert!(!run.call("list_issues", &json!({})).text.contains("markups"), "plain issues have no markups");
         assert!(run.call("create_issue", &json!({"title": "x", "due": "never"})).is_error);
         assert!(run.call("create_issue", &json!({"title": "x", "status": "weird"})).is_error);
+    }
+
+    #[test]
+    fn the_assistant_reads_open_markups_with_their_measure_and_links() {
+        use ddc_model::{Markup, MarkupKind, MarkupSpace, TopicElem};
+        let ed = Editor::new_in_memory().unwrap();
+        let mut d = Markup::new(MarkupKind::DimCheck, MarkupSpace::View(2), vec![[0.0, 0.0, 0.0], [3.0, 4.0, 0.0]]);
+        d.stated = Some(5.25);
+        d.text = "door width".into();
+        let open = ed.model.markup_add("Widen door", "Ann", &[d], &[TopicElem::external("2O2Fr$t4X7Zf8NOew3FLOH")]).unwrap();
+        let mut s = Markup::new(MarkupKind::Stamp, MarkupSpace::Sheet(1), vec![[1.0, 1.0, 0.0]]);
+        s.text = "approved".into();
+        let done = ed.model.markup_add("Signed", "Bo", &[s], &[]).unwrap();
+        ed.model.topic_edit(done, &TopicEdit { status: Some("closed".into()), ..TopicEdit::default() }).unwrap();
+        let mut run = PureRun::of_editor(&ed, "remarks_markups");
+        let o = run.call("list_issues", &json!({}));
+        assert!(!o.is_error, "{}", o.text);
+        for want in ["dim_check", "view:2", "door width", "\"measured\":5.0", "\"stated\":5.25", "2O2Fr$t4X7Zf8NOew3FLOH", "plan them"] {
+            assert!(o.text.contains(want), "{want} in {}", o.text);
+        }
+        assert!(!o.text.contains("approved"), "a closed markup asks for nothing: {}", o.text);
+        assert!(ed.model.topic_exists(open));
     }
 }

@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "ڈیوائس یا لائن کے سرے کو نیٹ ورک سے علیحدہ کرتا ہے۔ کنیکٹر یا لائن کا سرا منتخب کریں۔",
  "cmd.mep.browser": "سسٹم براؤزر",
  "cmd.mep.browser.desc": "سسٹمز، ہر رن کا بہاؤ اور سائز، ڈیوائسز اور سادہ جانچ کے نتائج دکھاتا ہے۔",
- "fe.cat.air_terminal": "ایئر ٹرمینلز",
- "fe.cat.electrical": "برقی ڈیوائسز",
  "tool.conduit": "کنڈیوٹ",
  "tool.terminal": "ایئر ٹرمینل",
  "tool.fixture": "پلمبنگ فکسچر",

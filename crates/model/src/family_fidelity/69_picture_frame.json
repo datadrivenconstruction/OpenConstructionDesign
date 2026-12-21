@@ -1,0 +1,212 @@
+{
+ "request": "Oak picture frame 500 x 350 mm (x by z, from z = 0), 25 mm deep (y 0 to 25), frame bars 40 mm wide, outer edges chamfered 2 mm. At the back a rebate 10 mm wide and 8 mm deep runs round the opening. In the rebate lie 2 mm glass (y 17 to 19) and a 3 mm hardboard back (y 19 to 22), each 438 x 288 mm. A small round brass hook 12 mm across and 5 mm deep sits on the back at the middle, 300 mm high. Width is the parameter; 600 mm as a second type.",
+ "expect": {
+  "size": [
+   500,
+   27,
+   350
+  ],
+  "parts": {
+   "frame": {
+    "count": 1,
+    "each": [
+     500,
+     25,
+     350
+    ],
+    "material": "oak"
+   },
+   "glass": {
+    "count": 1,
+    "each": [
+     438,
+     2,
+     288
+    ],
+    "material": "glass"
+   },
+   "back": {
+    "count": 1,
+    "each": [
+     438,
+     3,
+     288
+    ],
+    "material": "hardboard"
+   },
+   "hook": {
+    "count": 1,
+    "each": [
+     12,
+     5,
+     12
+    ]
+   }
+  },
+  "touch": [
+   [
+    "glass",
+    "frame"
+   ],
+   [
+    "back",
+    "glass"
+   ],
+   [
+    "hook",
+    "back"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Width": 600
+    },
+    "size": [
+     600,
+     27,
+     350
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Picture frame",
+  "category": "generic",
+  "host": "wall",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Width",
+    "type": "length",
+    "default": 500,
+    "min": 200,
+    "max": 1200
+   },
+   {
+    "name": "Oak",
+    "type": "material",
+    "default": "Oak"
+   },
+   {
+    "name": "Glass",
+    "type": "material",
+    "default": "Float glass"
+   },
+   {
+    "name": "Board",
+    "type": "material",
+    "default": "Hardboard"
+   },
+   {
+    "name": "Brass",
+    "type": "material",
+    "default": "Brass"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Frame",
+    "extrude": {
+     "frame": [
+      "-Width/2",
+      0,
+      "Width/2",
+      350,
+      40
+     ]
+    },
+    "z": [
+     0,
+     25
+    ],
+    "mat": "Oak",
+    "dir": "y",
+    "chamfer": 2
+   },
+   {
+    "name": "Rebate",
+    "extrude": {
+     "rect": [
+      "-Width/2+30",
+      30,
+      "Width/2-30",
+      320
+     ]
+    },
+    "z": [
+     17,
+     26
+    ],
+    "void": true,
+    "cuts": [
+     "Frame"
+    ],
+    "dir": "y"
+   },
+   {
+    "name": "Glass",
+    "extrude": {
+     "rect": [
+      "-Width/2+31",
+      31,
+      "Width/2-31",
+      319
+     ]
+    },
+    "z": [
+     17,
+     19
+    ],
+    "mat": "Glass",
+    "dir": "y"
+   },
+   {
+    "name": "Back",
+    "extrude": {
+     "rect": [
+      "-Width/2+31",
+      31,
+      "Width/2-31",
+      319
+     ]
+    },
+    "z": [
+     19,
+     22
+    ],
+    "mat": "Board",
+    "dir": "y"
+   },
+   {
+    "name": "Hook",
+    "extrude": {
+     "circle": [
+      0,
+      300,
+      6
+     ]
+    },
+    "z": [
+     22,
+     27
+    ],
+    "mat": "Brass",
+    "dir": "y"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Width"
+   ],
+   "rows": {
+    "500": [
+     500
+    ],
+    "600": [
+     600
+    ]
+   }
+  }
+ }
+}

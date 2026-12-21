@@ -122,6 +122,7 @@ impl Core {
                 mcp_tools::OPS_DRY_RUN => self.ops_dry_run(actor, &args),
                 mcp_tools::OPS_PROPOSE => self.ops_propose(actor, &args),
                 mcp_tools::PROJECT_INFO => self.project_info(),
+                mcp_tools::JOURNAL_READ => self.journal_read(&args),
                 mcp_tools::EXPORT_IFC => self.export_ifc_tool(&args),
                 mcp_tools::PLAN_STATUS => self.plan_status(actor),
                 other => CmdError::from_text(&format!("unknown tool: {other}")).outcome(),

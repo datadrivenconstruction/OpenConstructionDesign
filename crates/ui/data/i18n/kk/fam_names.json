@@ -156,6 +156,8 @@
  "fam.type.bed": "Төсек",
  "fam.type.pendent": "Төмен қараған",
  "fam.type.booster": "Күшейткіш",
+ "fam.type.unit": "Агрегат",
+ "fam.type.metered": "Есептегішпен",
  "fam.type.stair_fan": "Баспалдақ желдеткіші",
  "fam.type.slow": "баяу",
  "fam.type.medium": "орташа",
@@ -165,5 +167,8 @@
  "fam.type.genset": "Генератор қондырғысы",
  "fam.type.string": "Желі",
  "fam.type.core": "өзек",
- "fam.type.span": "аралық"
+ "fam.type.span": "аралық",
+ "fam.name.heat_generator": "Жылу генераторы",
+ "fam.name.cooling_cassette": "Салқындату кассетасы",
+ "fam.name.water_entry": "Су кірісі"
 }

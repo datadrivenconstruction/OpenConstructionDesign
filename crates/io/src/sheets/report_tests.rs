@@ -658,3 +658,128 @@ fn a_building_of_any_length_finds_a_scale() {
     let scale: f64 = pics[0].caption.rsplit("1:").next().unwrap().trim().parse().unwrap();
     assert!(pics[0].sheet.width_mm <= 170.0 && scale >= 50_000.0, "{}", pics[0].caption);
 }
+
+#[test]
+fn a_calculation_result_in_the_report_carries_its_engineer_check_status() {
+    let (mut m, _) = building(1).unwrap();
+    assert!(description(&m).sections.iter().all(|s| s.rows.iter().all(|r| !r.id.contains(".review."))), "no result, no row");
+    let run = ddc_model::CalcRun {
+        id: 0,
+        created: 0,
+        input_hash: "h1".into(),
+        fem_version: "fem".into(),
+        status: "ok".into(),
+        stats: serde_json::json!({}),
+        pinned: false,
+        src: "manual".into(),
+        note: String::new(),
+    };
+    let id = m.add_calc_run(&run, &[]).unwrap();
+    let row = format!("structure.review.calc.{id}");
+    assert_eq!(known(&description(&m), &row), "calc.review.unchecked");
+    m.review_mark(&ddc_model::scope_run(id), "A. Engineer", "2026-12-20", "h1").unwrap();
+    assert_eq!(known(&description(&m), &row), "calc.review.report.checked: A. Engineer, 2026-12-20");
+    m.review_clear(&ddc_model::scope_run(id), "B", "2026-12-21", "wrong input").unwrap();
+    assert_eq!(known(&description(&m), &row), "calc.review.unchecked");
+}
+
+fn modal_run(m: &mut Model, sturm_ok: bool) -> i64 {
+    let stats = serde_json::json!({ "modal": {
+        "check": "Check by a qualified engineer before use.",
+        "converged": true,
+        "sturm": { "ok": sturm_ok },
+        "total_mass": 1000.0,
+        "cum_ratio": [0.921, 0.874, 0.0],
+        "modes": [
+            { "period": 0.5123, "freq": 1.952, "ratio": [0.8, 0.0, 0.0], "eff_mass": [800.0, 0.0, 0.0] },
+            { "period": 0.4, "freq": 2.5, "ratio": [0.0, 0.7, 0.0], "eff_mass": [0.0, 700.0, 0.0] },
+            { "period": 0.2, "freq": 5.0, "ratio": [0.1, 0.1, 0.0], "eff_mass": [100.0, 100.0, 0.0] },
+            { "period": 0.1, "freq": 10.0, "ratio": [0.0, 0.0, 0.0], "eff_mass": [0.0, 0.0, 0.0] }
+        ],
+        "seismic": [
+            { "dir": "X", "base_shear": 123456.0, "storeys": [
+                { "drift_ratio": 0.0012 }, { "drift_ratio": -0.0042 } ] },
+            { "dir": "Y", "base_shear": 98000.0, "storeys": [ { "drift_ratio": 0.003 } ] }
+        ]
+    }});
+    let run = ddc_model::CalcRun {
+        id: 0,
+        created: 0,
+        input_hash: "h1".into(),
+        fem_version: "fem".into(),
+        status: "ok".into(),
+        stats,
+        pinned: false,
+        src: "manual".into(),
+        note: String::new(),
+    };
+    m.add_calc_run(&run, &[]).unwrap()
+}
+
+#[test]
+fn modal_figures_of_the_newest_run_stand_in_the_report_with_the_check_note() {
+    let (mut m, _) = building(1).unwrap();
+    assert!(description(&m).sections.iter().all(|s| s.rows.iter().all(|r| !r.id.contains(".modal."))), "no run, no row");
+    let id = modal_run(&mut m, true);
+    let d = description(&m);
+    let note = " (calc.modal.note)";
+    assert_eq!(
+        known(&d, "structure.modal.periods"),
+        format!("T1 0.512 calc.modal.unit.s, T2 0.400 calc.modal.unit.s, T3 0.200 calc.modal.unit.s{note}")
+    );
+    assert_eq!(known(&d, "structure.modal.mass"), format!("X 92.1 %, Y 87.4 %{note}"));
+    assert_eq!(known(&d, "structure.modal.shear"), format!("X 123.5 calc.modal.unit.kn, Y 98.0 calc.modal.unit.kn{note}"));
+    assert_eq!(known(&d, "structure.modal.drift"), format!("0.0042{note}"));
+    assert_eq!(known(&d, "structure.modal.sturm"), format!("calc.modal.sturm_ok{note}"));
+    // the modal figures come before the engineer's check of the same run
+    let ids: Vec<&str> = d.sections.iter().flat_map(|s| &s.rows).map(|r| r.id.as_str()).collect();
+    let at = |x: &str| ids.iter().position(|i| *i == x).unwrap();
+    assert!(at("structure.modal.sturm") < at(&format!("structure.review.calc.{id}")));
+    modal_run(&mut m, false);
+    assert_eq!(known(&description(&m), "structure.modal.sturm"), format!("calc.modal.sturm_fail{note}"));
+}
+
+#[test]
+fn a_run_without_modal_analysis_adds_no_modal_rows() {
+    let (mut m, _) = building(1).unwrap();
+    modal_run(&mut m, true);
+    let run = ddc_model::CalcRun { stats: serde_json::json!({ "modal": null }), ..m.calc_runs().unwrap()[0].clone() };
+    m.add_calc_run(&ddc_model::CalcRun { id: 0, ..run }, &[]).unwrap();
+    assert!(description(&m).sections.iter().all(|s| s.rows.iter().all(|r| !r.id.contains(".modal."))), "newest run counts");
+}
+
+#[test]
+fn load_combinations_are_listed_with_rule_and_never_as_checked() {
+    use ddc_model::{LoadCase, LoadCombo};
+    let mut m = Model::open(":memory:").unwrap();
+    let mut ids = vec![];
+    for (n, cat) in [("G", "permanent"), ("Q", "imposed_office")] {
+        let c = LoadCase {
+            id: 0,
+            name: n.into(),
+            category: cat.into(),
+            self_weight: false,
+            note: String::new(),
+            locked: false,
+            src: "manual".into(),
+        };
+        ids.push(m.add_load_case(&c).unwrap());
+    }
+    let c = LoadCombo {
+        id: 0,
+        name: "ULS 1".into(),
+        state: "uls".into(),
+        generated: true,
+        rule: Some("en1990-uk:6.10b lead=imposed".into()),
+        locked: false,
+        src: "generated".into(),
+        terms: vec![(ids[0], 1.25), (ids[1], 1.5)],
+    };
+    let id = m.add_load_combo(&c).unwrap();
+    let d = description(&m);
+    let v = known(&d, &format!("structure.combo.{id}"));
+    assert_eq!(v, "1.25 G + 1.5 Q; combo.report.rule; combo.report.check");
+    let row = d.sections.iter().flat_map(|s| &s.rows).find(|r| r.id == format!("structure.combo.{id}")).unwrap();
+    assert_eq!(row.label, "combo.report.label ULS 1 (combo.state.uls)");
+    assert_eq!(value(&d, "structure.system"), Fact::Gap);
+}

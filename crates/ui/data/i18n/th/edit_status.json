@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "ไม่ใช่ความยาว: {text}",
  "edit_status.seed.level": "ระดับ 1",
  "edit_status.seed.wt_masonry": "ผนังก่ออิฐ 200",
- "edit_status.ed.opening_placed": "วางช่องเปิด #{id} แล้ว",
+ "edit_status.ed.opening_placed": "{what} #{id}: วางแล้ว",
  "edit_status.ed.opening_not_placed": "ยังไม่ได้วางช่องเปิด: {e}",
  "edit_status.ed.no_opening": "ไม่มีช่องเปิดดังกล่าว",
  "edit_status.ed.no_host": "ช่องเปิดไม่มีผนัง",

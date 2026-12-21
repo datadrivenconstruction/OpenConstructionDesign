@@ -18,6 +18,8 @@ pub enum RenderState {}
 
 pub mod ai;
 pub mod ai_photo;
+pub mod render_look;
+pub mod render_panel;
 mod all_langs;
 pub mod link;
 #[cfg(test)]
@@ -76,6 +78,7 @@ pub mod scope_ui;
 pub mod deliver;
 pub mod issues_ui;
 pub mod remarks;
+pub mod markup_tool;
 pub mod demo;
 pub mod browser_ux;
 pub mod drafting_view;
@@ -157,6 +160,7 @@ pub mod pointcloud;
 pub mod pointcloud_fit;
 #[cfg(test)]
 mod pointcloud_accept;
+pub mod mode_shapes;
 pub mod room_loads;
 pub mod mep_follow;
 pub mod mesh_tools;

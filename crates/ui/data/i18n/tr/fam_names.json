@@ -156,6 +156,8 @@
  "fam.type.bed": "Yatak",
  "fam.type.pendent": "Aşağı Bakan",
  "fam.type.booster": "Hidrofor",
+ "fam.type.unit": "Ünite",
+ "fam.type.metered": "Sayaçlı",
  "fam.type.stair_fan": "Merdiven fanı",
  "fam.type.slow": "yavaş",
  "fam.type.medium": "orta",
@@ -165,5 +167,8 @@
  "fam.type.genset": "Jeneratör",
  "fam.type.string": "Kiriş",
  "fam.type.core": "çekirdek",
- "fam.type.span": "açıklık"
+ "fam.type.span": "açıklık",
+ "fam.name.heat_generator": "Isı üreticisi",
+ "fam.name.cooling_cassette": "Soğutma kaseti",
+ "fam.name.water_entry": "Su girişi"
 }

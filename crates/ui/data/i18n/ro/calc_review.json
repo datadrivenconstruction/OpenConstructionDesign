@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Verificare de către inginer",
+ "calc.review.unchecked": "Încă neverificat de un inginer calificat",
+ "calc.review.checked": "Verificat de {by} la {date}",
+ "calc.review.changed": "Modificat după verificarea făcută de {by} la {date}: verificați din nou",
+ "calc.review.name": "Verificat de (nume)",
+ "calc.review.mark": "Marchează ca verificat",
+ "calc.review.mark_tip": "Salvează acest nume și data de azi pentru rezultatul curent.",
+ "calc.review.mark_off": "Introduceți mai întâi numele inginerului.",
+ "calc.review.reason": "Motivul eliminării",
+ "calc.review.clear": "Elimină marcajul de verificare",
+ "calc.review.clear_tip": "Elimină marcajul; numele, data și motivul rămân în jurnal.",
+ "calc.review.clear_off": "Introduceți mai întâi numele dvs. și un motiv.",
+ "calc.review.note": "Valorile calculate trebuie verificate de un inginer calificat înainte de utilizare.",
+ "calc.review.kind.structural": "Analiză structurală",
+ "calc.review.kind.heating": "Sarcini de încălzire și răcire",
+ "calc.review.report.checked": "Verificat de",
+ "calc.review.report.changed": "Modificat după verificarea făcută de"
+}

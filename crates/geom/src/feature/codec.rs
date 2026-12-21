@@ -38,6 +38,14 @@ pub fn encode(g: &Geo) -> (&'static str, Vec<f64>) {
         Geo::Midpoint(a, m) => ("midpoint", vec![n(*a), n(m.0), n(m.1)]),
         Geo::DistX(a, b, d) => ("dist_x", vec![n(*a), n(*b), *d]),
         Geo::DistY(a, b, d) => ("dist_y", vec![n(*a), n(*b), *d]),
+        Geo::Symmetric(a, b, m) => ("symmetric", vec![n(*a), n(*b), n(m.0), n(m.1)]),
+        Geo::OnCircle(a, c, r) => ("on_circle", vec![n(*a), n(*c), n(*r)]),
+        Geo::TangentLine(m, c, r) => ("tangent_line", vec![n(m.0), n(m.1), n(*c), n(*r)]),
+        Geo::TangentCircles(a, b, c, d, inner) => (
+            "tangent_circles",
+            vec![n(*a), n(*b), n(*c), n(*d), if *inner { 1.0 } else { 0.0 }],
+        ),
+        Geo::EqualRadius(a, b, c, d) => ("equal_radius", vec![n(*a), n(*b), n(*c), n(*d)]),
     }
 }
 
@@ -62,6 +70,11 @@ pub fn decode(kind: &str, v: &[f64]) -> Option<Geo> {
         "midpoint" => Geo::Midpoint(p(v, 0)?, l(v, 1)?),
         "dist_x" => Geo::DistX(p(v, 0)?, p(v, 1)?, f(v, 2)?),
         "dist_y" => Geo::DistY(p(v, 0)?, p(v, 1)?, f(v, 2)?),
+        "symmetric" => Geo::Symmetric(p(v, 0)?, p(v, 1)?, l(v, 2)?),
+        "on_circle" => Geo::OnCircle(p(v, 0)?, p(v, 1)?, p(v, 2)?),
+        "tangent_line" => Geo::TangentLine(l(v, 0)?, p(v, 2)?, p(v, 3)?),
+        "tangent_circles" => Geo::TangentCircles(p(v, 0)?, p(v, 1)?, p(v, 2)?, p(v, 3)?, f(v, 4)? != 0.0),
+        "equal_radius" => Geo::EqualRadius(p(v, 0)?, p(v, 1)?, p(v, 2)?, p(v, 3)?),
         _ => return None,
     })
 }

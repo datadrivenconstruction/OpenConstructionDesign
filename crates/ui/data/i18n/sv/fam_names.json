@@ -156,6 +156,8 @@
  "fam.type.bed": "Bädd",
  "fam.type.pendent": "Hängande",
  "fam.type.booster": "Tryckstegring",
+ "fam.type.unit": "Enhet",
+ "fam.type.metered": "Med mätare",
  "fam.type.stair_fan": "Trapphusfläkt",
  "fam.type.slow": "långsam",
  "fam.type.medium": "medel",
@@ -165,5 +167,8 @@
  "fam.type.genset": "Reservkraftaggregat",
  "fam.type.string": "Sträng",
  "fam.type.core": "kärna",
- "fam.type.span": "spännvidd"
+ "fam.type.span": "spännvidd",
+ "fam.name.heat_generator": "Värmekälla",
+ "fam.name.cooling_cassette": "Kylkassett",
+ "fam.name.water_entry": "Vattenservis"
 }

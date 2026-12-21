@@ -156,6 +156,8 @@
  "fam.type.bed": "Cama",
  "fam.type.pendent": "Colgante",
  "fam.type.booster": "Grupo de presión",
+ "fam.type.unit": "Unidad",
+ "fam.type.metered": "Con contador",
  "fam.type.stair_fan": "Ventilador de escalera",
  "fam.type.slow": "lento",
  "fam.type.medium": "medio",
@@ -165,5 +167,8 @@
  "fam.type.genset": "Grupo electrógeno",
  "fam.type.string": "Cuerda",
  "fam.type.core": "núcleo",
- "fam.type.span": "vano"
+ "fam.type.span": "vano",
+ "fam.name.heat_generator": "Generador de calor",
+ "fam.name.cooling_cassette": "Casete de refrigeración",
+ "fam.name.water_entry": "Acometida de agua"
 }

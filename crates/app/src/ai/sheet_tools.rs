@@ -57,6 +57,10 @@ pub(super) fn label_of(m: &Model, v: &ViewportDef) -> (String, String) {
             let name = m.view_def(id).ok().map(|s| s.name);
             (format!("view:{id}"), name.unwrap_or_default())
         }
+        ViewRef::View3d(id) => {
+            let name = m.view3d(id).ok().map(|s| s.name);
+            (format!("view3d:{id}"), name.unwrap_or_default())
+        }
     }
 }
 

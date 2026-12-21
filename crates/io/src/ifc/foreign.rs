@@ -28,6 +28,17 @@ pub(crate) const CLASSES: &[&str] = &[
     "IFCDISTRIBUTIONSYSTEM",
     "IFCSYSTEM",
     "IFCPROJECTLIBRARY",
+    // IFC4X3 facilities and their parts: the model has levels only
+    "IFCFACILITY",
+    "IFCFACILITYPARTCOMMON",
+    "IFCBRIDGE",
+    "IFCBRIDGEPART",
+    "IFCROAD",
+    "IFCROADPART",
+    "IFCRAILWAY",
+    "IFCRAILWAYPART",
+    "IFCMARINEFACILITY",
+    "IFCMARINEPART",
 ];
 
 /// One kept entity of a file, or one kept relation with what it needs.
@@ -185,4 +196,11 @@ mod tests {
         let m = Value::Typed("IFCLENGTHMEASURE".into(), vec![Value::Real(300.0)]);
         assert_eq!(ser(&m, &mut |_| None, [0.5, 1.0, 1.0]), "IFCLENGTHMEASURE(150.)");
     }
+}
+
+/// The units a file of `schema` can hold: an entity of a class the schema lacks is left out, and
+/// so are the relations that reach it.
+pub(crate) fn for_schema(units: &[Unit], schema: super::IfcSchema) -> Vec<Unit> {
+    let fits = |c: &str| !matches!(super::schema_spec::attrs(c, schema.column()), Some(None));
+    units.iter().filter(|u| !u.entity || fits(&u.class)).cloned().collect()
 }

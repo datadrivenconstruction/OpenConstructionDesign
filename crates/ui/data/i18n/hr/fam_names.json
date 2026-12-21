@@ -156,6 +156,8 @@
  "fam.type.bed": "Gredica",
  "fam.type.pendent": "Viseći",
  "fam.type.booster": "Potisna",
+ "fam.type.unit": "Jedinica",
+ "fam.type.metered": "S brojilom",
  "fam.type.stair_fan": "Ventilator stubišta",
  "fam.type.slow": "sporo",
  "fam.type.medium": "srednje",
@@ -165,5 +167,8 @@
  "fam.type.genset": "Agregat",
  "fam.type.string": "Niz",
  "fam.type.core": "jezgra",
- "fam.type.span": "raspon"
+ "fam.type.span": "raspon",
+ "fam.name.heat_generator": "Generator topline",
+ "fam.name.cooling_cassette": "Rashladna kaseta",
+ "fam.name.water_entry": "Vodovodni ulaz"
 }

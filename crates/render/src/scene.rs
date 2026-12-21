@@ -359,11 +359,17 @@ impl Scene {
     /// the zero or mostly below it.
     pub fn grade(&self) -> f32 {
         let Some(b) = self.bounds else { return 0.0 };
-        let terrain = self.meshes.iter().any(|m| (20..=25).contains(&crate::style::base_tag(m.tag)));
-        if !terrain && b.min.z < 0.0 && b.max.z > -b.min.z {
-            0.0
-        } else {
-            b.min.z
+        let terrain_low = self
+            .meshes
+            .iter()
+            .filter(|m| (20..=25).contains(&crate::style::base_tag(m.tag)))
+            .flat_map(|m| m.positions.iter().map(|p| p[2]))
+            .reduce(f32::min);
+        match terrain_low {
+            // the site's own surface, not the footings and cellars under it
+            Some(z) => z,
+            None if b.min.z < 0.0 && b.max.z > -b.min.z => 0.0,
+            None => b.min.z,
         }
     }
 
@@ -433,6 +439,7 @@ mod edge_tests {
         assert_eq!(at(vec![body(0, 300.0, 306.0)]), 300.0, "a site far above zero");
         assert_eq!(at(vec![body(0, -9.0, -2.0)]), -9.0, "all below zero");
         assert_eq!(at(vec![body(0, 0.0, 6.0), body(20, -2.0, 1.0)]), -2.0, "its own terrain");
+        assert_eq!(at(vec![body(0, -2.5, 18.0), body(21, 0.0, 0.05)]), 0.0, "the lawn, not the footings under it");
         assert_eq!(Scene::default().grade(), 0.0);
     }
 
@@ -538,6 +545,18 @@ mod foliage_tests {
 
     /// The accumulation path's entry points are there, the realistic faces leave the tone curve
     /// to the frame output on it, and the noise of occlusion and soft shadows turns per sample.
+    /// A sample that is not a number (or infinite) never enters the running mean of a still
+    /// frame: it would stay there for good and the bloom would spread it into a black patch.
+    #[test]
+    fn a_sample_that_is_not_a_number_stays_out_of_the_mean() {
+        let post = include_str!("post.wgsl");
+        let r = &post[post.find("fn fs_resolve(").unwrap()..];
+        let r = &r[..r.find("fn finite4(").unwrap()];
+        let (guard, blend) = (r.find("if (!finite4(c))").expect("the sample is checked"), r.find("mix(prev, c,").unwrap());
+        assert!(guard < blend && r.contains("if (!finite4(prev))"), "checked before it is blended");
+        assert!(post.contains("bitcast<vec4<u32>>(v) & vec4<u32>(0x7f800000u)"), "by the exponent bits, which no compiler folds away");
+    }
+
     #[test]
     fn accumulation_path_shaders_are_in_place() {
         let src = format!("{}\n{}", include_str!("common.wgsl"), include_str!("post.wgsl"));
@@ -614,8 +633,10 @@ mod foliage_tests {
         assert!(!fs.contains("vec3<f32>(0.93, 0.96, 1.0)"), "no private sky colour");
         let real = include_str!("realistic.wgsl");
         let fr = &real[real.find("fn fs_real").unwrap()..];
-        assert!(fr.contains("tone_neutral(c * u.tone.x)") && fr.contains("sky_dir(r)") && fr.contains("sky_ambient(n)"));
+        assert!(fr.contains("tone_out(c * u.tone.x") && fr.contains("sky_dir(r)") && fr.contains("sky_ambient(n)"));
         let common = include_str!("common.wgsl");
+        // without picture settings of the view the realistic style takes the neutral curve alone
+        assert!(common.contains("if (u.grade[1].w < 0.5) { return tone_neutral(c0); }"));
         for f in ["fn tone_neutral(", "fn tone_filmic(", "fn sky_ambient(", "fn sky_dir(", "fn haze("] {
             assert!(common.contains(f), "{f}");
         }

@@ -184,6 +184,8 @@ mod geo_convert;
 mod groups;
 mod history;
 mod journal;
+mod clock;
+mod replay;
 mod imported;
 mod keys;
 mod host_voids;
@@ -251,9 +253,11 @@ mod roof_edge;
 mod roof_xf;
 mod roofs;
 mod rooms;
+pub mod floor_plan;
 pub mod house_program;
 pub mod room_program;
 pub mod room_loads;
+pub mod review;
 mod saved_filters;
 mod schedule_defs;
 mod doc_texts;
@@ -305,6 +309,7 @@ mod types;
 pub mod elem_api;
 mod underlay_store;
 mod view_gfx;
+mod view_render;
 mod views;
 mod views_axes;
 mod views_inner;
@@ -405,6 +410,7 @@ mod qa_source_tests;
 mod qa_misc_tests;
 mod topic_clip;
 mod topics;
+pub mod markup;
 pub mod wall_types;
 pub mod wtime;
 pub mod versions;
@@ -413,6 +419,7 @@ pub use wall_types::{
     TypePack, TypeUse,
 };
 
+pub use markup::{Markup, MarkupKind, MarkupQuery, MarkupRequest, MarkupRow, MarkupSpace};
 pub use topic_clip::{clip_box, ClipBox, ClipPlane};
 pub use topics::{
     due_day as topic_due_day, normalize_due as topic_normalize_due, now_secs, today_day as topic_today,
@@ -426,6 +433,7 @@ pub use calc_store::{
     LoadCombo, MatMech, CALC_KEEP_UNPINNED, CALC_TABLES, COMBO_STATES, LOAD_CATEGORIES,
     LOAD_FRAMES, LOAD_KINDS, RUN_STATUSES,
 };
+pub use review::{result_hash, scope_run, ReviewEvent, ReviewItem, ReviewState, SCOPE_HEATING};
 pub use op_fate::{OpFate, OpMark};
 pub use op_revert::RevertCheck;
 pub use underlay_store::{saved_underlays, UnderlayRow};
@@ -550,6 +558,8 @@ pub use solid_member::{extrusion_axis, MemberAxis, MemberKind, SolidMember};
 pub use groups::{GroupInfo, InstInfo};
 pub use history::JournalEntry;
 pub use journal::Provenance;
+pub use clock::{Clock, FIXED_EPOCH_MS};
+pub use replay::{JournalReplay, ReplayStop};
 pub use ddc_ops;
 pub use imported::{
     mesh_area_volume, mesh_blobs, put_beam, put_ceiling, put_column, put_roof, ImportedMesh, PropWrite,
@@ -597,7 +607,7 @@ pub use mep::{run_axis_length, NewSize as MepNewSize};
 pub use mep::{MepLimit, MepSize};
 pub use mep::{
     cable_mesh, wire_bow, Built as MepBuilt, CABLE_DRAWN_R, CableTrace, Circuit, CircuitDevice, CircuitWire, CircuitIssue, CircuitKind, CircuitReport,
-    CircuitSpec, MepBuild, NetReq, PanelSchedule, Planned as MepPlanned, RouteFrom, RouteMetrics,
+    cable_fill_limit, CableFill, CircuitSpec, LayoutPart, MepBuild, NetReq, PanelSchedule, Planned as MepPlanned, RouteFrom, RouteMetrics,
     SysRef, VARIANTS as ROUTE_VARIANTS,
 };
 pub use mep3d::{segments as mep_segments, MepBody, MepPart, RunInfo};
@@ -704,6 +714,7 @@ pub use view_gfx::{
     GfxOverride, RangeIssue, RuleOp, TemplateField, ViewFilter, ViewFilterSpec, ViewGfx,
     ViewGfxState, ViewPaint, ViewRange, ViewTemplate, GFX_CATEGORIES,
 };
+pub use view_render::{RenderPreset, SunSetting, ViewRender};
 pub use views::{GridAxis, LineClass, PlanView, PlanViewSpec, Side, ViewPrim};
 pub use views_inner::{INNER_CHAIN, RADIUS_CHAIN};
 pub use area_std::{AreaMethod, AreaReport, RoomArea, StoreyArea, UseArea};
@@ -974,6 +985,7 @@ impl Model {
                 | rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC,
             |ctx| Ok(ctx.get::<Option<f64>>(0)?.filter(|x| *x >= 0.0).map(f64::sqrt)),
         )?;
+        clock::install(&db, clock::Clock::default_for(path))?;
         #[cfg(feature = "test-hooks")]
         db.trace_v2(rusqlite::trace::TraceEventCodes::SQLITE_TRACE_STMT, Some(query_count::on_trace))?;
         materials::COPY_OPEN.with(|c| c.set(!check));

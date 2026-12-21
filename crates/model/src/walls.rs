@@ -124,6 +124,10 @@ impl Model {
             return invalid("level elevation must be finite");
         }
         self.op("level_add", |db| {
+            let taken: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM level WHERE name=?1)", [name], |r| r.get(0))?;
+            if taken {
+                return invalid("a level with this name already exists");
+            }
             db.execute(
                 "INSERT INTO level(name, elevation) VALUES (?1,?2)",
                 params![name, elevation],

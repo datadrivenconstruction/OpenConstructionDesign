@@ -126,5 +126,8 @@
  "sheets.std.iso.document_type": "Dokumentenart",
  "sheets.cloud.hint": "Revisionswolke: Punkte um die Änderung über einer Ansicht anklicken, Enter setzt sie, Esc bricht ab",
  "sheets.cloud.few": "Eine Wolke braucht mindestens 3 Punkte",
- "sheets.cloud.no_view": "Die Wolke über einer auf dem Plan platzierten Ansicht beginnen"
+ "sheets.cloud.no_view": "Die Wolke über einer auf dem Plan platzierten Ansicht beginnen",
+ "sheets.redline.hint": "Markierung: Punkte auf dem Blatt klicken, Enter oder Doppelklick setzt sie, Esc bricht ab",
+ "sheets.redline.few": "Diese Markierung braucht mehr Punkte",
+ "sheets.redline.need_text": "Geben Sie zuerst den Markierungstext im Problemfenster ein"
 }

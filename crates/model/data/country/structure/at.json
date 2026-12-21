@@ -20,6 +20,15 @@
    "attribution": "",
    "read_on": "2026-12-03",
    "may_ship": "lawyer_check"
+  },
+  "ONB1998": {
+   "title": "ÖNORM B 1998-1, national annex to EN 1998-1: spectrum type 1 only (note to 3.2.2.2(2)P); checked against a TU Graz thesis",
+   "edition": "2017",
+   "url": "https://meinnormenradar.austrian-standards.at/Preview.action?preview=&dokkey=97215&selectedLocale=de",
+   "licence": "Not cleared: needs the lawyer",
+   "attribution": "",
+   "read_on": "2026-12-20",
+   "may_ship": "lawyer_check"
   }
  },
  "values": [
@@ -33,7 +42,12 @@
    "zone": "Kärnten"
   }
  ],
- "ask": [],
+ "ask": [
+  {
+   "key": "seismic.spectrum",
+   "source": "ONB1998"
+  }
+ ],
  "links": [
   "OIB1"
  ]
