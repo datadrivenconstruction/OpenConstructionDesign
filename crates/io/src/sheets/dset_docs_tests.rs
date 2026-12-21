@@ -1517,3 +1517,29 @@ fn the_elevations_of_a_house_stand_in_even_rows() {
     }
     assert_eq!(rows.into_values().collect::<Vec<_>>(), [2, 2]);
 }
+
+/// On the plan of a service the names of the rooms stand beside its runs, not on them.
+#[test]
+fn room_names_stand_off_the_runs_of_a_service() {
+    let (m, _, _) = sample(Sample::Office, Stage::Construction);
+    let level = super::dset::tag_levels(&m).unwrap()[0];
+    let d = shown(&m, level, &super::Content::Service("duct".into()));
+    let runs: Vec<((f64, f64), (f64, f64))> = d
+        .prims
+        .iter()
+        .filter_map(|p| match p {
+            ViewPrim::Edge { table: "mep_run", a, b, .. } => Some((*a, *b)),
+            _ => None,
+        })
+        .collect();
+    let mut seen = 0;
+    for p in &d.prims {
+        let ViewPrim::Tag { tag } = p else { continue };
+        let words = super::tag_lines(tag, "m\u{b2}", ".", true);
+        let (w, h) = super::tag_half(TagCat::Room, &words, 2.5);
+        let b = [tag.head.0 - w * 0.1, tag.head.1 - h * 0.1, tag.head.0 + w * 0.1, tag.head.1 + h * 0.1];
+        assert!(!runs.iter().any(|r| super::dset_notes::hits(*r, b)), "{words:?} lies on a duct");
+        seen += 1;
+    }
+    assert!(seen >= 7 && !runs.is_empty(), "{seen} rooms");
+}

@@ -645,6 +645,27 @@ pub(super) fn ceilings(m: &Model, level: i64) -> Result<Vec<(i64, f64, Vec<Vec<P
     Ok(by.into_iter().map(|(id, (h, r))| (id, h, r.into_values().collect())).collect())
 }
 
+/// The room names of a service plan, without their floors, beside the runs instead of on them.
+fn clear_rooms(m: &Model, scale: f64, d: &mut PlanView) -> Result<(), SheetError> {
+    let mut free = Room::of_plan(&d.prims, scale);
+    let mm = scale / 1000.0;
+    for p in &mut d.prims {
+        let ViewPrim::Tag { tag } = p else { continue };
+        let TagHost::Room(room) = tag.spec.host else { continue };
+        tag.text.finish = None;
+        let Some(q) = m.room_quantities(room).map_err(me)? else { continue };
+        let words = super::tag_lines(tag, "m\u{b2}", ".", false);
+        let (w, h) = super::tag_half(TagCat::Room, &words, NOTE_H);
+        let half = ((w + 0.5) * mm, (h + 0.5) * mm);
+        if let Some((at, _)) = free.one(half, Room::inside(&q.rings, half, tag.head, 2.0 * mm)) {
+            tag.head = at;
+            tag.spec.offset = (at.0 - tag.anchor.0, at.1 - tag.anchor.1);
+            tag.spec.leader = false;
+        }
+    }
+    Ok(())
+}
+
 /// Room labels of a ceiling plan: the room, its ceiling finish and clear height.
 fn ceiling_plan(m: &Model, level: i64, scale: f64, d: &mut PlanView, text: &dyn Fn(&str) -> String) -> Result<(), SheetError> {
     let pack = super::dset_area::project_pack(m, text)?;
@@ -875,6 +896,7 @@ pub(super) fn show(
                 ViewPrim::Edge { table: "mep_run", element, .. } => ids.contains(element),
                 _ => true,
             });
+            clear_rooms(m, scale, d)?;
         }
     }
     d.prims.extend(dr.out);
