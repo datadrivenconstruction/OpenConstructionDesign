@@ -344,18 +344,20 @@ pub fn paper_mm(m: f64, scale: f64) -> f64 {
 
 /// Fits a field value into width `avail`: first reduces height down to `min_h`, then truncates with "…".
 fn fit_text(s: &str, h: f64, min_h: f64, avail: f64) -> (f64, String) {
-    if s.is_empty() || text_w(s, h) <= avail {
+    // a text shrunk to exactly `avail` measures a rounding error more
+    let room = avail;
+    if s.is_empty() || text_w(s, h) <= room {
         return (h, s.to_string());
     }
     let min_h = min_h.min(h).max(0.0);
     let h2 = (h * avail / text_w(s, h)).max(min_h);
-    if text_w(s, h2) <= avail || h2 <= 0.0 {
+    if text_w(s, h2) <= room || h2 <= 0.0 {
         return (h2, s.to_string());
     }
     let mut cut = String::new();
     for c in s.chars() {
         cut.push(c);
-        if text_w(&format!("{}…", cut.trim_end()), h2) > avail {
+        if text_w(&format!("{}…", cut.trim_end()), h2) > room {
             cut.pop();
             break;
         }
