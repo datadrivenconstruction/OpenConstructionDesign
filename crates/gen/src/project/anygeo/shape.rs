@@ -4,7 +4,7 @@
 //! T, Y, X, H, a closed ring of arms around a court are all the same call) and the cut of a
 //! plate by a straight terrace line. No shape is a special case.
 
-use crate::math::Pm;
+use crate::math::{Near, Pm};
 use super::{dot, perp, seg_dist, sub, unit, P};
 use crate::project::arrange::Arrangement;
 use crate::project::footprint::{self, Region};
@@ -87,7 +87,7 @@ pub(crate) fn clip_half(r: &Region, dir: P, limit: f64) -> Option<Region> {
     let ar = Arrangement::new(&segs);
     let labels = ar.label(|p| (crate::project::offset::contains(r, p) && dot(p, dir) <= limit).then_some(1u8));
     let (outs, holes) = ar.region(&labels, 1u8);
-    let outer = outs.into_iter().max_by(|a, b| crate::check::ring_area(a).abs().total_cmp(&crate::check::ring_area(b).abs()))?;
+    let outer = outs.into_iter().max_by(|a, b| crate::check::ring_area(a).abs().near_cmp(&crate::check::ring_area(b).abs()))?;
     let holes = holes.into_iter().filter(|h| h.first().is_some_and(|q| crate::check::inside(&outer, *q))).collect();
     Some(Region { outer, holes })
 }

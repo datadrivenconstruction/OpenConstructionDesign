@@ -7,7 +7,7 @@
 //! Rooms, walls and openings come from one planar arrangement of all zone lines, so
 //! neighbouring rooms share exact vertices and every room edge lies on a wall.
 
-use crate::math::Pm;
+use crate::math::{Near, Pm};
 use super::arrange::{Arrangement, P};
 use super::build::{bank_room, bank_rows, facing_depth, fit_stair, lift_inset, lift_row_full, lift_shaft, stair_band, stair_def};
 use super::footprint::{self, Region};
@@ -252,7 +252,7 @@ fn in_any(rs: &[Region], p: P) -> bool {
 fn fits(f: &Frame, w: f64, d: f64, zs: &[Region]) -> bool {
     let c = f.at(w / 2.0, d / 2.0);
     let Some(z) = zs.iter().find(|z| offset::contains(z, c)) else { return false };
-    let steps = |l: f64| ((l / 0.5).ceil() as usize).max(1);
+    let steps = |l: f64| ((l / 0.5 - 1e-9).ceil() as usize).max(1);
     let (nw, nd) = (steps(w), steps(d));
     for i in 0..=nw {
         let x = w * i as f64 / nw as f64;
@@ -303,7 +303,7 @@ fn central(base: &Region, zs: &[Vec<Region>], w: f64, d: f64, target: P) -> Opti
             (e.0.hypot_p(e.1), e.1.atan2_p(e.0))
         })
         .collect();
-    edges.sort_by(|a, b| b.0.total_cmp(&a.0));
+    edges.sort_by(|a, b| b.0.near_cmp(&a.0));
     let mut dirs: Vec<f64> = vec![];
     for a in edges.iter().map(|e| e.1).chain([0.0, std::f64::consts::FRAC_PI_2]) {
         let a = a.rem_euclid(std::f64::consts::PI);
@@ -428,7 +428,7 @@ fn band_seat(spec: &ProjectSpec, base: &Region, rb: &RingBand, lp: &Lp, d: f64, 
     let ring0 = std::slice::from_ref(rb);
     let inner = offset::inset(base, d);
     let mut starts: Vec<f64> = spans.iter().filter(|(a, b)| b - a >= w0).map(|(a, b)| (a + b - w0) / 2.0).collect();
-    let n = (per / 0.25).ceil() as usize;
+    let n = (per / 0.25 - 1e-9).ceil() as usize;
     starts.extend((0..n).map(|i| per * i as f64 / n as f64));
     let mut best: Option<((i64, f64), Core)> = None;
     for t0 in starts {
@@ -441,7 +441,7 @@ fn band_seat(spec: &ProjectSpec, base: &Region, rb: &RingBand, lp: &Lp, d: f64, 
             let l = dist(a, b).max(1e-9);
             let f = Frame { o: a, u: ((b.0 - a.0) / l, (b.1 - a.1) / l) };
             let Some(sag) = sag_of(t0, t1, &f) else { break };
-            let de = if sag <= 1e-9 { d } else { ((d - sag) * 1000.0).floor() / 1000.0 };
+            let de = if sag <= 1e-9 { d } else { ((d - sag) * 1000.0 + 1e-6).floor() / 1000.0 };
             let Some(wd) = width(de) else { break };
             if wd <= w + 1e-9 {
                 seat = Some((f, sag, de));
@@ -469,7 +469,7 @@ fn band_seat(spec: &ProjectSpec, base: &Region, rb: &RingBand, lp: &Lp, d: f64, 
         // the rectangle inside the plate and the band, and the band stretch round it
         let tc = t0 + core.w / 2.0;
         let (mut ts0, mut ts1) = (t0, t0 + core.w);
-        let steps = |l: f64| ((l / 0.25).ceil() as usize).max(1);
+        let steps = |l: f64| ((l / 0.25 - 1e-9).ceil() as usize).max(1);
         let (nw, nd) = (steps(core.w), steps(de));
         let mut pts: Vec<(P, bool)> = vec![];
         for i in 0..=nw {
@@ -505,7 +505,7 @@ fn band_seat(spec: &ProjectSpec, base: &Region, rb: &RingBand, lp: &Lp, d: f64, 
             continue;
         }
         let room = (s0.rem_euclid(per) - a0.0).min(a1.1 - s1.rem_euclid(per));
-        if best.as_ref().is_some_and(|b| key_sag == b.0 .0 && room < b.0 .1) {
+        if best.as_ref().is_some_and(|b| key_sag == b.0 .0 && room < b.0 .1 - 1e-6) {
             continue;
         }
         // where each inner cell wall meets the band, as a loop position
@@ -776,7 +776,7 @@ impl Planner<'_> {
                 )));
             }
         }
-        let n = (left / SPARE_MAX).ceil().max(1.0) as usize;
+        let n = (left / SPARE_MAX - 1e-9).ceil().max(1.0) as usize;
         let mut a = cur;
         for i in 1..=n {
             let b = if i == n {
@@ -879,7 +879,7 @@ impl Planner<'_> {
             return None;
         }
         // widest rooms at the ends, where the wet rooms sit behind them
-        front.sort_by(|x, y| y.area.total_cmp(&x.area));
+        front.sort_by(|x, y| y.area.near_cmp(&x.area));
         let mut order: Vec<&RoomReq> = vec![];
         let mut tail = vec![];
         for (i, r) in front.into_iter().enumerate() {
@@ -890,7 +890,7 @@ impl Planner<'_> {
             }
         }
         order.extend(tail);
-        back.sort_by(|x, y| x.area.total_cmp(&y.area));
+        back.sort_by(|x, y| x.area.near_cmp(&y.area));
         let mut cuts = vec![];
         let mut x = cur;
         let mut fronts = vec![];
@@ -1044,7 +1044,7 @@ fn self_cuts_back(zones: &[Zone], ring: usize, cur: f64, stop: f64) -> Vec<f64> 
 
 /// Loop start of a ring: the first full-depth cut on its longest edge.
 fn loop_start(lp: &Lp) -> Option<f64> {
-    let (i, _) = lp.rb.edges.iter().enumerate().max_by(|a, b| a.1.len.total_cmp(&b.1.len))?;
+    let (i, _) = lp.rb.edges.iter().enumerate().max_by(|a, b| a.1.len.near_cmp(&b.1.len))?;
     lp.next_span(Strip::Full, lp.rb.start[i])
 }
 
@@ -1070,7 +1070,7 @@ fn corner_fill(lp: &Lp, queue: &mut std::collections::VecDeque<Item>, cur: f64, 
             Item::Room(r) => fit(r).map(|f| (i, f.1)),
             _ => None,
         })
-        .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
+        .min_by(|a, b| a.1.near_cmp(&b.1).then(a.0.cmp(&b.0)));
     if let Some((i, _)) = best.filter(|b| b.1 < w0 - 1e-6) {
         if let Some(it) = queue.remove(i) {
             queue.push_front(it);
@@ -1397,7 +1397,7 @@ fn chord_ring(r0: &[P], fixed: &[P]) -> Vec<P> {
     if keep.len() < 2 {
         // a smooth loop: anchor it at a vertex and the one farthest from it
         let k0 = keep.first().copied().unwrap_or(0);
-        let far = (0..n).max_by(|&a, &b| dist(r[k0], r[a]).total_cmp(&dist(r[k0], r[b]))).unwrap_or((k0 + n / 2) % n);
+        let far = (0..n).max_by(|&a, &b| dist(r[k0], r[a]).near_cmp(&dist(r[k0], r[b]))).unwrap_or((k0 + n / 2) % n);
         keep = vec![k0.min(far), k0.max(far)];
     }
     let mut out = vec![];
@@ -1448,7 +1448,7 @@ fn douglas(run: &[P], out: &mut Vec<P>) {
     let (a, b) = (run[0], run[run.len() - 1]);
     let far = (1..run.len().saturating_sub(1))
         .map(|k| (k, crate::check::dist_to_seg(run[k], a, b)))
-        .max_by(|x, y| x.1.total_cmp(&y.1));
+        .max_by(|x, y| x.1.near_cmp(&y.1));
     match far {
         Some((k, dv)) if dv > CHORD_SAG => {
             douglas(&run[..=k], out);
@@ -1661,7 +1661,7 @@ fn free_slot(l: &GLayout, wi: usize, along: f64, width: f64, span: (f64, f64)) -
         .into_iter()
         .chain(near.iter().flat_map(|&(a, b)| [b + OPEN_GAP, a - OPEN_GAP - width]))
         .filter(|&t| ok(t))
-        .min_by(|a, b| (a - along).abs().total_cmp(&(b - along).abs()))
+        .min_by(|a, b| (a - along).abs().near_cmp(&(b - along).abs()))
 }
 
 /// A door on the longest run between `x` and one of `ys`, a run `front` accepts first.
@@ -1676,7 +1676,7 @@ fn door(
 ) -> bool {
     let fit = |c: &&Chain| c.len() >= 0.8 + 2.0 * DOOR_CLEAR;
     let mut ok: Vec<&Chain> = cs.iter().filter(|c| ys.iter().any(|&y| c.has(x, y))).collect();
-    ok.sort_by(|a, b| (front(b) && fit(b)).cmp(&(front(a) && fit(a))).then(b.len().total_cmp(&a.len())));
+    ok.sort_by(|a, b| (front(b) && fit(b)).cmp(&(front(a) && fit(a))).then(b.len().near_cmp(&a.len())));
     // the best run may be full of openings already, or not one wall: the next run hosts it
     let mut tried = false;
     for c in ok {
@@ -1702,7 +1702,7 @@ fn door(
 fn windows(l: &mut GLayout, cs: &[Chain], x: Lab, area: f64, win: WinSize) -> bool {
     let want = area / 8.0;
     let mut runs: Vec<&Chain> = cs.iter().filter(|c| c.has(Some(x), None)).collect();
-    runs.sort_by(|a, b| b.len().total_cmp(&a.len()));
+    runs.sort_by(|a, b| b.len().near_cmp(&a.len()));
     let mut glazed = 0.0;
     for c in runs {
         if glazed >= want - 1e-9 {
@@ -1710,16 +1710,16 @@ fn windows(l: &mut GLayout, cs: &[Chain], x: Lab, area: f64, win: WinSize) -> bo
         }
         let len = c.len();
         let mut ww = if len < win.w + 2.0 * WIN_CLEAR { 0.9 } else { win.w };
-        let fit = ((len - 2.0 * WIN_CLEAR + WIN_GAP) / (ww + WIN_GAP)).floor() as i64;
+        let fit = ((len - 2.0 * WIN_CLEAR + WIN_GAP) / (ww + WIN_GAP) + 1e-9).floor() as i64;
         if fit < 1 {
             continue;
         }
-        let need = ((want - glazed) / (ww * win.h)).ceil().max(1.0) as i64;
+        let need = ((want - glazed) / (ww * win.h) - 1e-9).ceil().max(1.0) as i64;
         let k = need.min(fit);
         if k < need {
             let room = (len - 2.0 * WIN_CLEAR - (k - 1) as f64 * WIN_GAP) / k as f64;
-            let wide = ((want - glazed) / (k as f64 * win.h) / 0.05).ceil() * 0.05;
-            ww = wide.min((room / 0.05).floor() * 0.05).min(MAX_WIN_W).max(ww);
+            let wide = ((want - glazed) / (k as f64 * win.h) / 0.05 - 1e-9).ceil() * 0.05;
+            ww = wide.min((room / 0.05 + 1e-9).floor() * 0.05).min(MAX_WIN_W).max(ww);
         }
         // a window the wall cannot take (a mitre, a door already there) leaves the others: the
         // next run makes up the glazing
@@ -1734,10 +1734,10 @@ fn windows(l: &mut GLayout, cs: &[Chain], x: Lab, area: f64, win: WinSize) -> bo
         return true;
     }
     // facets of a curve too short for a standard window: one narrow window on the longest
-    let Some(c) = cs.iter().filter(|c| c.has(Some(x), None)).max_by(|a, b| a.len().total_cmp(&b.len())) else {
+    let Some(c) = cs.iter().filter(|c| c.has(Some(x), None)).max_by(|a, b| a.len().near_cmp(&b.len())) else {
         return false;
     };
-    let ww = ((c.len() - 2.0 * NARROW_CLEAR).min(0.9) / 0.05).floor() * 0.05;
+    let ww = ((c.len() - 2.0 * NARROW_CLEAR).min(0.9) / 0.05 + 1e-9).floor() * 0.05;
     ww >= 0.6 - 1e-9 && put(l, c, c.len() / 2.0, ww, false, win).is_some()
 }
 
@@ -1751,7 +1751,7 @@ fn label_point(ring: &[P], probes: &[P]) -> P {
     std::iter::once(c)
         .chain(probes.iter().copied())
         .filter(|p| crate::check::inside(ring, *p))
-        .max_by(|a, b| clear(*a).total_cmp(&clear(*b)))
+        .max_by(|a, b| clear(*a).near_cmp(&clear(*b)))
         .unwrap_or(c)
 }
 
@@ -1809,7 +1809,7 @@ fn union_outer(a: &[P], b: &[P]) -> Vec<P> {
         .flat_map(|(_, holes)| holes)
         .map(|h| to_p(&h))
         .filter_map(|h| footprint::clean(&h, true))
-        .max_by(|p, q| footprint::signed_area(p).total_cmp(&footprint::signed_area(q)))
+        .max_by(|p, q| footprint::signed_area(p).near_cmp(&footprint::signed_area(q)))
         .unwrap_or_else(|| a.to_vec())
 }
 
@@ -2489,7 +2489,7 @@ pub(super) fn build(spec: &ProjectSpec) -> Result<GProject, GenError> {
             (l, (e.0 / l, e.1 / l))
         })
         .collect();
-    ed.sort_by(|a, b| b.0.total_cmp(&a.0));
+    ed.sort_by(|a, b| b.0.near_cmp(&a.0));
     let u0 = ed.first().map_or((1.0, 0.0), |e| e.1);
     let dirs = vec![u0, (-u0.1, u0.0)];
     let core = if spec.has_stair() {
@@ -2504,7 +2504,7 @@ pub(super) fn build(spec: &ProjectSpec) -> Result<GProject, GenError> {
             let rbs = offset::bands(base, d).map_err(infeasible)?;
             let lp = Lp::new(&rbs[0], d, df);
             let sw0 = end_stair(spec, f0, d)?.0;
-            if let Some(span) = lp.spans[0].iter().copied().filter(|(a, b)| b - a >= sw0).max_by(|x, y| (x.1 - x.0).total_cmp(&(y.1 - y.0))) {
+            if let Some(span) = lp.spans[0].iter().copied().filter(|(a, b)| b - a >= sw0).max_by(|x, y| (x.1 - x.0).near_cmp(&(y.1 - y.0))) {
                 let (e, s) = rbs[0].locate(span.0);
                 let eb = &rbs[0].edges[e];
                 let f = Frame { o: eb.at(s, 0.0), u: eb.u };
@@ -2739,7 +2739,7 @@ fn match_rooms(kind: &FlatKind, pins: &[Pin]) -> Option<Vec<(usize, usize)>> {
                 let (kd, _, asked) = &kind.rooms[i];
                 !out.iter().any(|x| x.1 == i) && *kd == p.kind && a >= asked * (1.0 - AREA_MATCH) && a <= asked * (1.0 + AREA_MATCH) + grow
             })
-            .min_by(|&i, &j| (a - kind.rooms[i].2).abs().total_cmp(&(a - kind.rooms[j].2).abs()));
+            .min_by(|&i, &j| (a - kind.rooms[i].2).abs().near_cmp(&(a - kind.rooms[j].2).abs()));
         match hit {
             Some(i) => out.push((j, i)),
             None if p.kind == RoomKind::Storage => {}
