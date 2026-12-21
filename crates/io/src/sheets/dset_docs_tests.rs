@@ -1725,6 +1725,8 @@ fn every_name_of_a_detail_points_into_its_layer() {
                 assert!(at(&whole, tag.anchor, &own), "{} {}: {name} points at {:?}", s.key(), v.title, tag.anchor);
                 if !name.contains(" x ") {
                     assert!(!at(&whole, tag.anchor, &|t, _| t.contains("footing")), "{} {}: {name} points into the footing", s.key(), v.title);
+                } else {
+                    assert!(at(&whole, tag.anchor, &|t, _| t.contains("footing")), "{} {}: {name} points past the footing", s.key(), v.title);
                 }
                 seen += 1;
             }
@@ -1745,4 +1747,27 @@ fn the_carrying_parts_of_a_section_have_a_tone() {
     let d = drawn(&m, sheet_of(&m, "details"));
     let stones = d.marks.iter().filter(|(_, x)| matches!(x, Mark::Line { layer, closed: true, pts, .. } if *layer == super::HATCH && pts.len() == 3)).count();
     assert!(stones >= 20, "{stones} stones in the concrete");
+}
+
+/// The sizes of a wall stand over its break line, on no hatch and no layer, and a narrow one on
+/// a line of its own beside the wall.
+#[test]
+fn the_sizes_of_a_detail_stand_off_the_cut() {
+    for s in [Sample::House, Sample::Office] {
+        let (m, _, _) = sample(s, Stage::Construction);
+        let d = drawn(&m, sheet_of(&m, "details"));
+        let drawn_on: Vec<Box4> = d
+            .marks
+            .iter()
+            .filter(|(vp, x)| {
+                vp.is_some() && matches!(x, Mark::Line { layer, .. } | Mark::Fill { layer, .. } if [super::CUT, super::HATCH].contains(layer))
+            })
+            .map(|(_, x)| super::dset::mark_box(x))
+            .collect();
+        let sizes: Vec<_> = upright_texts(&d).into_iter().filter(|t| t.1 == super::DIMS).collect();
+        assert!(sizes.len() >= 15, "{}: {}", s.key(), sizes.len());
+        for t in &sizes {
+            assert!(!drawn_on.iter().any(|b| clash(*b, t.2)), "{}: {} stands on the cut", s.key(), t.0);
+        }
+    }
 }

@@ -369,7 +369,8 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
         Some(_) => [c[0], c[1] + (DIM_ROOM - BREAK_IN) * k, c[2], c[3]],
         None => c,
     };
-    let mut room = Room::of_detail(&whole, c, k);
+    // the first leader leaves the break line alone
+    let mut room = Room::of_detail(&whole, [c[0], c[1], c[2], c[3] - (BREAK_IN + 3.0) * k], k);
     // what is seen of the cut at a point is of this material
     let own = |p: P, part: &str, of: &str| {
         whole.iter().any(|q| match q {
@@ -485,6 +486,12 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
     for (s, (head, at)) in texts.into_iter().zip(set.unwrap_or_default()) {
         out.push(note(at, head, s));
     }
+    let in_footing = |p: P| {
+        whole.iter().any(|q| match q {
+            ViewPrim::SectionCut { table, rings, .. } => table.contains("footing") && in_ring(p, rings),
+            _ => false,
+        })
+    };
     for (s, b) in pads {
         let names = [name(&s)];
         let at = |x: f64, y: f64| (x.clamp(b[0].min(b[2]), b[2]), y.clamp(b[1].min(b[3]), b[3]));
@@ -492,7 +499,9 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
         let ways = room.columns(&names, &room.lefts(2.0 * names[0].half.0), |_, r, _| {
             // a little inside the footing, on the side the name stands
             let p = at((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0);
-            Some((p.0.clamp(b[0] + dx, b[2] - dx), p.1.clamp(b[1] + dy, b[3] - dy)))
+            let p = (p.0.clamp(b[0] + dx, b[2] - dx), p.1.clamp(b[1] + dy, b[3] - dy));
+            // under the floor layers that lie over a part of it
+            (0..60).map(|n| (p.0, p.1 - n as f64 * dy / 12.0)).find(|q| in_footing(*q)).or(Some(p))
         });
         for (head, at) in room.place(&names, ways).unwrap_or_default() {
             out.push(note(at, head, s.clone()));
