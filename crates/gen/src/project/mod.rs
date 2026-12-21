@@ -468,9 +468,12 @@ pub struct ProjectSpec {
     pub site: site::SiteSpec,
     /// Rooms a regeneration keeps where they are; the rest is placed freely around them.
     pub pins: Option<Pins>,
-    /// The x span (m, plan coordinates) the band builder holds its core at: set while storeys are
-    /// laid out round fixed stairs and lifts; `None` lets the program place the core.
-    pub hold_core: Option<(f64, f64)>,
+    /// The brief whose stairs, lifts and shafts stay: the storeys are laid out round them.
+    pub core_of: Option<Box<ProjectSpec>>,
+    /// Storeys taken from another brief, laid out round this one's stairs, lifts and shafts.
+    pub storeys_from: Vec<(usize, Box<ProjectSpec>)>,
+    /// The vertical elements a build stands round; set by the builder from `core_of`.
+    pub held: Option<std::sync::Arc<build::around::Held>>,
     /// The typology as data: spaces with their needs, zones, levels below ground, plant.
     pub model: Option<std::sync::Arc<typology::Model>>,
 }

@@ -51,7 +51,7 @@ const TOP: [&str; 16] = [
     "apartments",
     "roof",
 ];
-const TOP_MORE: [&str; 20] = [
+const TOP_MORE: [&str; 22] = [
     "storey_heights", "params", "origin", "design", "services", "furnish", "features", "basements", "rules", "preset", "program",
     "traits",
     "norms", "site", "sprinklers", "lifts", "storey_rooms", "mep_auto",
@@ -59,6 +59,8 @@ const TOP_MORE: [&str; 20] = [
     "locks",
     // rooms a regeneration kept in place; the free layout builds round them
     "pins",
+    // the brief whose core stays, and storeys taken from a patched copy of this brief
+    "core_of", "storeys_from",
 ];
 
 /// The brief with every rule of `rules` that is an alias of a brief field written into that
@@ -437,6 +439,7 @@ pub fn parse_spec_with(v: &J, pg: Option<&Programme>) -> Result<ProjectSpec, Spe
         notes: vec![],
         asked: vec![],
     };
+    let given = v;
     let mut ruled = with_rule_fields(v);
     // climate words of the site pick the tree mix unless the brief's rules name one
     // and its species and hedge words (English, Russian or German) the species and the hedge
@@ -787,6 +790,11 @@ pub fn parse_spec_with(v: &J, pg: Option<&Programme>) -> Result<ProjectSpec, Spe
         J::Null => None,
         p => super::Pins::from_json(p).map_err(|e| rd.bad("pins", e)).ok(),
     };
+    let core_of = match &given["core_of"] {
+        J::Null => None,
+        b => parse_spec(b).map_err(|e| rd.bad("core_of", e.to_string())).ok().map(Box::new),
+    };
+    let storeys_from = read_storeys_from(&mut rd, given);
     let mut found = vec![];
     let site = super::site::read(v, &rules, &mut found);
     for (path, msg) in found {
@@ -872,9 +880,40 @@ pub fn parse_spec_with(v: &J, pg: Option<&Programme>) -> Result<ProjectSpec, Spe
         program,
         site,
         pins,
-        hold_core: None,
+        core_of,
+        storeys_from,
+        held: None,
         model: tpl.as_deref().and_then(|t| t.model.clone()),
     })
+}
+
+/// `storeys_from`: a list of `{storey, patch}`, each the brief with a merge patch applied.
+fn read_storeys_from(rd: &mut Rd, given: &J) -> Vec<(usize, Box<ProjectSpec>)> {
+    let list = match &given["storeys_from"] {
+        J::Null => return vec![],
+        J::Array(l) => l,
+        _ => {
+            rd.bad("storeys_from", "must be a list of {storey, patch}");
+            return vec![];
+        }
+    };
+    let mut out: Vec<(usize, Box<ProjectSpec>)> = vec![];
+    for (i, e) in list.iter().enumerate() {
+        let at = format!("storeys_from[{i}]");
+        let Some(k) = e["storey"].as_u64().map(|k| k as usize).filter(|k| out.iter().all(|o| o.0 != *k)) else {
+            rd.bad(&at, "storey must be a storey index named once");
+            continue;
+        };
+        if !e["patch"].is_object() {
+            rd.bad(&at, "patch must be an object, a merge patch of this brief");
+            continue;
+        }
+        match parse_spec(&super::layout_variants::storey_brief(given, k)) {
+            Ok(s) => out.push((k, Box::new(s))),
+            Err(x) => rd.bad(&at, x.to_string()),
+        }
+    }
+    out
 }
 
 /// `"raft"`, `"strip"` or `{kind, thickness | width, depth}`; absent or null builds none.

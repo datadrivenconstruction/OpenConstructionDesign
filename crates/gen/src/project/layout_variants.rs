@@ -9,7 +9,7 @@ use super::gates::check_project;
 use super::rules;
 use super::score::{score, Score};
 use super::variants::{axes, build};
-use super::{build_project, parse_spec, GProject, Pin, Pins, PRole, PStorey, ProjectSpec, RoomKind};
+use super::{build_project, parse_spec, GProject, PRole, PStorey, ProjectSpec, RoomKind};
 use crate::WallRole;
 use serde_json::{json, Map, Value as J};
 use std::collections::BTreeMap;
@@ -415,7 +415,19 @@ fn rescore(spec: &ProjectSpec, p: &GProject) -> (Score, Metrics) {
 /// stack through the storeys; circuits fed from a board on that storey are not moved, so a
 /// storey with a board is refused. The mix must pass the gates of `a`.
 pub fn mix(a: &LayoutVariant, b: &LayoutVariant, level: usize) -> Result<LayoutVariant, String> {
-    let (sa, sb) = match (a.project.storeys.get(level), b.project.storeys.get(level)) {
+    let p = swap_storey(&a.project, &b.project, level)?;
+    let gates = check_project(&a.spec, &p);
+    if !gates.passed() {
+        return Err(format!("gates: {}", gates.failures.join("; ")));
+    }
+    let (score, metrics) = rescore(&a.spec, &p);
+    let strategy = Strategy { id: format!("{}+{}@{level}", a.strategy.id, b.strategy.id), rules: a.strategy.rules.clone() };
+    Ok(LayoutVariant { strategy, brief: a.brief.clone(), spec: a.spec.clone(), project: p, score, metrics })
+}
+
+/// `a` with storey `level` and its storey-bound services from `b`; see [`mix`].
+pub(super) fn swap_storey(a: &GProject, b: &GProject, level: usize) -> Result<GProject, String> {
+    let (sa, sb) = match (a.storeys.get(level), b.storeys.get(level)) {
         (Some(x), Some(y)) => (x, y),
         _ => return Err(format!("storey {level} is missing in one of the variants")),
     };
@@ -432,12 +444,12 @@ pub fn mix(a: &LayoutVariant, b: &LayoutVariant, level: usize) -> Result<LayoutV
         return Err(format!("storey {level}: the shafts stand elsewhere, so the risers would not stack"));
     }
     let boards = |p: &GProject| p.services.circuits.iter().any(|c| c.board.0 == level);
-    if boards(&a.project) || boards(&b.project) {
+    if boards(a) || boards(b) {
         return Err(format!("storey {level}: a distribution board feeds circuits from it"));
     }
-    let mut p = a.project.clone();
+    let mut p = a.clone();
     p.storeys[level] = sb.clone();
-    let q = &b.project;
+    let q = b;
     macro_rules! swap {
         ($($f:ident).+, $st:expr) => {{
             p.$($f).+.retain(|x| $st(x) != level);
@@ -454,20 +466,14 @@ pub fn mix(a: &LayoutVariant, b: &LayoutVariant, level: usize) -> Result<LayoutV
     swap!(fire.runs, |x: &super::GFireRun| x.run.storey);
     swap!(fire.links, |x: &super::GFireLink| x.storey);
     swap!(fire.gaps, |x: &super::GFireGap| x.storey);
-    let gates = check_project(&a.spec, &p);
-    if !gates.passed() {
-        return Err(format!("gates: {}", gates.failures.join("; ")));
-    }
-    let (score, metrics) = rescore(&a.spec, &p);
-    let strategy = Strategy { id: format!("{}+{}@{level}", a.strategy.id, b.strategy.id), rules: a.strategy.rules.clone() };
-    Ok(LayoutVariant { strategy, brief: a.brief.clone(), spec: a.spec.clone(), project: p, score, metrics })
+    Ok(p)
 }
 
 fn same_ring(x: &[P], y: &[P]) -> bool {
     x.len() == y.len() && (area(x) - area(y)).abs() < 0.01 && x.iter().all(|p| dist_poly(*p, y) < 0.01)
 }
 
-fn same_rings(x: &[Vec<P>], y: &[Vec<P>]) -> bool {
+pub(super) fn same_rings(x: &[Vec<P>], y: &[Vec<P>]) -> bool {
     x.len() == y.len() && x.iter().zip(y).all(|(a, b)| same_ring(a, b))
 }
 
@@ -486,59 +492,76 @@ pub fn shafts(s: &PStorey) -> Vec<Vec<P>> {
     sorted(s.layout.shafts.iter().map(|x| x.ring.clone()).collect())
 }
 
-/// Pins that hold the vertical core of `base` (every stair and lift room of every storey) on
-/// its plate, in plan coordinates before the brief's origin: a brief built with them lays its
-/// storeys out round the same stairs, lifts and the shafts in them.
-pub fn core_pins(base: &LayoutVariant) -> Pins {
-    let o = base.spec.origin;
-    let mut rooms = vec![];
-    for (k, st) in base.project.storeys.iter().enumerate() {
-        for (g, r) in st.layout.rooms.iter().zip(&st.rooms) {
-            if r.kind == RoomKind::Stair || r.kind == RoomKind::Lift {
-                let polygon: Vec<P> = g.polygon.iter().map(|q| (q.0 - o.0, q.1 - o.1)).collect();
-                rooms.push(Pin { storey: k, kind: r.kind, name: g.name.clone(), owner: r.owner, polygon });
+/// Keys of a brief that name other briefs.
+const LINKS: [&str; 2] = ["core_of", "storeys_from"];
+
+fn unlinked(v: &J) -> J {
+    let mut out = v.clone();
+    if let Some(o) = out.as_object_mut() {
+        for k in LINKS {
+            o.remove(k);
+        }
+    }
+    out
+}
+
+/// The brief storey `level` is built from: `v` alone, patched where `storeys_from` names it.
+pub(super) fn storey_brief(v: &J, level: usize) -> J {
+    let mut out = unlinked(v);
+    let own = v["storeys_from"].as_array().and_then(|l| l.iter().find(|e| e["storey"].as_u64() == Some(level as u64)));
+    if let Some(e) = own {
+        super::spec::merge_patch(&mut out, &e["patch"]);
+        out = unlinked(&out);
+    }
+    out
+}
+
+/// The merge patch that makes `b` of `a`; both are objects.
+fn patch_between(a: &J, b: &J) -> J {
+    let empty = Map::new();
+    let (x, y) = (a.as_object().unwrap_or(&empty), b.as_object().unwrap_or(&empty));
+    let mut out = Map::new();
+    for k in x.keys().filter(|k| !y.contains_key(*k)) {
+        out.insert(k.clone(), J::Null);
+    }
+    for (k, v) in y {
+        match x.get(k) {
+            Some(u) if u == v => {}
+            Some(u) if u.is_object() && v.is_object() => {
+                out.insert(k.clone(), patch_between(u, v));
+            }
+            _ => {
+                out.insert(k.clone(), v.clone());
             }
         }
     }
-    let core_x = rooms.iter().filter(|r| r.kind == RoomKind::Stair).flat_map(|r| r.polygon.iter().map(|q| q.0)).reduce(f64::min);
-    let had = base.spec.pins.as_ref();
-    Pins {
-        width: base.project.footprint.0,
-        depth: base.project.footprint.1,
-        south: had.map_or(base.spec.band_depth, |x| x.south),
-        core_x: had.and_then(|x| x.core_x).or(core_x),
-        rooms,
-        flats: vec![],
-    }
+    J::Object(out)
 }
 
 /// Strategy `s` of brief `v` laid out round the core of `base`: storeys change, the stairs,
 /// lifts and shafts stay where `base` has them.
 pub fn build_on_core(v: &J, s: &Strategy, base: &LayoutVariant) -> Result<LayoutVariant, String> {
     let mut w = brief_with(v, s);
-    w["pins"] = core_pins(base).to_json();
-    let x = build(w, s.rules.clone())?;
+    // a base that itself stands round a core has that core
+    w["core_of"] = match &base.brief["core_of"] {
+        J::Null => unlinked(&base.brief),
+        c => c.clone(),
+    };
+    let x = build(w, s.rules.clone()).map_err(|e| format!("round the fixed core of {}: {e}", base.strategy.id))?;
     let metrics = metrics(&x.spec, &x.project);
     let strategy = Strategy { id: format!("{}_on_core", s.id), rules: s.rules.clone() };
     Ok(LayoutVariant { strategy, brief: x.brief, spec: x.spec, project: x.project, score: x.score, metrics })
 }
 
-/// The brief of a mix: `a`'s brief with every room pinned, those of storey `level` from `b`, so
-/// the brief alone builds the mixed project again (what a draft of it applies).
+/// The brief of a mix: `a`'s brief taking storey `level` from `b`'s, so the brief alone builds
+/// the mixed project again (what a draft of it applies). `b` stands on the core of `a`.
 pub fn mix_brief(a: &LayoutVariant, b: &LayoutVariant, level: usize) -> Result<J, String> {
-    let m = mix(a, b, level)?;
-    let o = a.spec.origin;
-    let mut rooms = vec![];
-    for (k, st) in m.project.storeys.iter().enumerate() {
-        for (g, r) in st.layout.rooms.iter().zip(&st.rooms) {
-            let polygon: Vec<P> = g.polygon.iter().map(|q| (q.0 - o.0, q.1 - o.1)).collect();
-            rooms.push(Pin { storey: k, kind: r.kind, name: g.name.clone(), owner: r.owner, polygon });
-        }
-    }
-    let core = core_pins(a);
-    let pins = Pins { rooms, ..core };
+    mix(a, b, level)?;
     let mut w = a.brief.clone();
-    w["pins"] = pins.to_json();
+    let mut list: Vec<J> = w["storeys_from"].as_array().cloned().unwrap_or_default();
+    list.retain(|e| e["storey"].as_u64() != Some(level as u64));
+    list.push(json!({"storey": level, "patch": patch_between(&unlinked(&a.brief), &storey_brief(&b.brief, level))}));
+    w["storeys_from"] = J::Array(list);
     Ok(w)
 }
 
@@ -549,9 +572,16 @@ pub fn mix_on_core(v: &J, a: &LayoutVariant, b: &LayoutVariant, level: usize) ->
     if a.project.storeys.get(level) == b2.project.storeys.get(level) {
         return Err(format!("storey {level}: the other layout gives the same storey on this core"));
     }
-    let m = mix(a, &b2, level)?;
-    let brief = mix_brief(a, &b2, level)?;
-    Ok((m, brief))
+    Ok((mix(a, &b2, level)?, mix_brief(a, &b2, level)?))
+}
+
+/// Every storey of `b`'s strategy that can move into `a`, with the mix it gives.
+pub fn mixes_on_core(v: &J, a: &LayoutVariant, b: &LayoutVariant) -> Vec<(usize, LayoutVariant)> {
+    let Ok(b2) = build_on_core(v, &b.strategy, a) else { return vec![] };
+    (0..a.project.storeys.len())
+        .filter(|&k| a.project.storeys.get(k) != b2.project.storeys.get(k))
+        .filter_map(|k| Some((k, mix(a, &b2, k).ok()?)))
+        .collect()
 }
 
 /// Side-by-side table: per variant its strategy, rules and metrics; per metric the index of the

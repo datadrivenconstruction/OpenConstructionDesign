@@ -320,10 +320,8 @@ pub fn swappable(brief: &J, v: &lv::LayoutVariants) -> Vec<J> {
             if i == j {
                 continue;
             }
-            for k in 0..a.project.storeys.len() {
-                if let Ok((m, _)) = lv::mix_on_core(brief, a, b, k) {
-                    out.push(json!({"into": i + 1, "from": j + 1, "storey": k, "metrics": m.metrics.to_json()}));
-                }
+            for (k, m) in lv::mixes_on_core(brief, a, b) {
+                out.push(json!({"into": i + 1, "from": j + 1, "storey": k, "metrics": m.metrics.to_json()}));
             }
         }
     }

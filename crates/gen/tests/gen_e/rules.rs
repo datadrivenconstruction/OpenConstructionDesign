@@ -326,8 +326,9 @@ fn literals(src: &str) -> Vec<(usize, String)> {
     out
 }
 
-const SOURCES: [(&str, &str); 25] = [
+const SOURCES: [(&str, &str); 26] = [
     ("build.rs", include_str!("../../src/project/build.rs")),
+    ("around.rs", include_str!("../../src/project/build/around.rs")),
     ("block.rs", include_str!("../../src/project/block.rs")),
     ("tile.rs", include_str!("../../src/project/tile.rs")),
     ("basement.rs", include_str!("../../src/project/basement.rs")),
