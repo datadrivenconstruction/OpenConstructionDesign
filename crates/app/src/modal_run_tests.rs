@@ -137,7 +137,7 @@ fn modal_run_reuses_the_stored_run_of_an_unchanged_model_and_solves_a_changed_on
     assert_eq!(m.calc_runs().expect("runs").len(), 1, "no new calc_run row");
     assert_eq!(result_json(&b.stats, 1), result_json(&a.stats, 1));
     // a heavier permanent case changes the mass: a new input, a new run
-    m.add_load_case(&case("Finishes", "permanent", false)).expect("case");
+    m.add_load_case(&LoadCase { src: "manual".into(), ..case("Finishes", "permanent", false) }).expect("case");
     assert_ne!(input_hash(&m).as_deref(), Some(a.hash.as_str()), "the mass cases are in the input");
     let c = ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
     assert!(c.fresh && c.id != a.id, "a changed model is solved again");
