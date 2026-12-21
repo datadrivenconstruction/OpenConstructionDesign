@@ -1,0 +1,5 @@
+# Settings, Interface page: the mouse navigation row.
+size 1600x1000
+settings interface
+frames 20
+shot nav_settings.png

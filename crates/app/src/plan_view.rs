@@ -553,10 +553,14 @@ impl PlanView {
             }
         }
 
-        // navigation: middle mouse button pans, wheel zooms toward the cursor
-        if resp.dragged_by(egui::PointerButton::Middle) {
+        // navigation: middle mouse button (or Space + left drag) pans, wheel zooms toward the
+        // cursor, a double middle click fits the level
+        if crate::nav_scheme::pans_2d(&resp, ui, false) {
             let d = resp.drag_delta();
             self.center = self.center - v2(d.x as f64 / s, -d.y as f64 / s);
+        }
+        if resp.double_clicked_by(egui::PointerButton::Middle) {
+            self.fit(ed);
         }
         let hover = resp.hover_pos();
         self.cursor = hover.map(to_w);
@@ -649,6 +653,7 @@ impl PlanView {
         let consumed = consumed || grip;
         let rect_mode =
             matches!(ed.wall_mode(), Mode::Rect | Mode::Select)
+                && !crate::nav_scheme::key_nav(ui)
                 && !ed.opening_mode
                 && !consumed
                 && !self.drawings.pick_mode;

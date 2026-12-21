@@ -899,7 +899,10 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
             k = k2;
         }
     }
-    if resp.dragged_by(egui::PointerButton::Middle)
+    if resp.double_clicked_by(egui::PointerButton::Middle) {
+        (_, cen, k) = fit();
+    }
+    if crate::nav_scheme::pans_2d(&resp, ui, false)
         || (st.pan && resp.dragged_by(egui::PointerButton::Primary))
     {
         let dd = resp.drag_delta();

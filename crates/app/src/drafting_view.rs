@@ -805,14 +805,16 @@ pub fn show(
         (c, px) = fit(ed, id, rect.size());
     }
     // navigation: middle or left drag on empty paper pans, the wheel zooms at the cursor
-    if resp.dragged_by(egui::PointerButton::Middle)
-        || (resp.dragged_by(egui::PointerButton::Primary)
-            && !resp.drag_started_by(egui::PointerButton::Primary)
-            && !crate::annot_text::dragging()
-            && !crate::annot_text::armed())
-    {
+    let old_left = resp.dragged_by(egui::PointerButton::Primary)
+        && !resp.drag_started_by(egui::PointerButton::Primary)
+        && !crate::annot_text::dragging()
+        && !crate::annot_text::armed();
+    if crate::nav_scheme::pans_2d(&resp, ui, old_left) {
         let d = resp.drag_delta();
         c = c - v2(f64::from(d.x) / px, -f64::from(d.y) / px);
+    }
+    if resp.double_clicked_by(egui::PointerButton::Middle) {
+        (c, px) = fit(ed, id, rect.size());
     }
     let c0 = rect.center();
     if let Some(h) = resp.hover_pos() {

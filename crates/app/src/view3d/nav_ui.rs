@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! On-canvas navigation help of the mouse schemes: buttons for touchpads and mice without a
+//! middle button, and the card shown at the first start or once after the change.
+
+use super::overlay::frame;
+use crate::nav_scheme::{self, Hand, Scheme};
+use crate::viewport::Viewport;
+use egui::{Align2, Rect};
+
+/// Buttons at the right edge: the left button orbits, pans (sticky until pressed again or Esc),
+/// or the view fits at once. Not drawn in the classic scheme (the left drag orbits there).
+pub(super) fn controls(ctx: &egui::Context, id: egui::Id, v: &mut Viewport, rect: Rect) -> Option<Rect> {
+    if nav_scheme::current() == Scheme::Classic || v.nav.walk.is_some() {
+        v.nav.hand = None;
+        return None;
+    }
+    if v.nav.hand.is_some() && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        v.nav.hand = None;
+    }
+    let t = |k: &str| v.nav.t(k).to_owned();
+    let rows = [
+        (Some(Hand::Orbit), t("v3d.nav.orbit"), t("v3d.nav.orbit_tip")),
+        (Some(Hand::Pan), t("v3d.nav.pan"), t("v3d.nav.pan_tip")),
+        (None, t("v3d.nav.fit"), t("v3d.nav.fit_tip")),
+    ];
+    let at = rect.right_center() + egui::vec2(-8.0, 0.0);
+    let mut fit = false;
+    let mut hand = v.nav.hand;
+    let dark = v.dark;
+    let r = ddc_ui::z::on_view(ctx, id.with("v3d_nav"), Align2::RIGHT_CENTER, at, rect, |ui| {
+        frame(dark).show(ui, |ui| {
+            ui.vertical(|ui| {
+                for (h, name, tip) in &rows {
+                    match h {
+                        Some(h) => {
+                            let on = hand == Some(*h);
+                            if ui.selectable_label(on, name).on_hover_text(tip).clicked() {
+                                hand = if on { None } else { Some(*h) };
+                            }
+                        }
+                        None => {
+                            if ui.button(name).on_hover_text(tip).clicked() {
+                                fit = true;
+                            }
+                        }
+                    }
+                }
+            });
+        });
+    });
+    v.nav.hand = hand;
+    if fit {
+        v.refit();
+    }
+    Some(r)
+}
+
+/// First-start card, or the note for people who used the program before: what the buttons do
+/// now, and the way to another scheme. It stays until closed (a note) or until the first action
+/// in the view (the first-start card).
+pub(super) fn card(ctx: &egui::Context, id: egui::Id, v: &mut Viewport, rect: Rect, acted: bool) -> Option<Rect> {
+    if nav_scheme::seen() {
+        return None;
+    }
+    let changed = nav_scheme::existing_user();
+    let card_id = id.with("v3d_nav_card");
+    let over = ddc_ui::z::on_view_rect(ctx, card_id)
+        .is_some_and(|r| ctx.pointer_hover_pos().is_some_and(|p| r.contains(p)));
+    if acted && !changed && !over {
+        nav_scheme::dismiss();
+        return None;
+    }
+    let t = |k: &str| v.nav.t(k).to_owned();
+    let (title, body) = if changed {
+        (t("v3d.nav.card_changed"), t("v3d.nav.card_changed_body"))
+    } else {
+        (t("v3d.nav.card_new"), t(nav_scheme::hint_key()))
+    };
+    let (ok, other_a, other_b) = (t("v3d.nav.card_ok"), t("v3d.nav.card_game"), t("v3d.nav.card_classic"));
+    let back = t("v3d.nav.card_back");
+    let mut act: Option<Option<Scheme>> = None;
+    let at = rect.center_top() + egui::vec2(0.0, 56.0);
+    let dark = v.dark;
+    let r = ddc_ui::z::on_view(ctx, card_id, Align2::CENTER_TOP, at, rect, |ui| {
+        frame(dark).show(ui, |ui| {
+            ui.set_max_width(420.0);
+            ui.strong(title);
+            ui.label(body);
+            ui.horizontal_wrapped(|ui| {
+                if ui.button(&ok).clicked() {
+                    act = Some(None);
+                }
+                if changed {
+                    if ui.button(&back).clicked() {
+                        act = Some(Some(Scheme::Classic));
+                    }
+                } else {
+                    if ui.button(&other_a).clicked() {
+                        act = Some(Some(Scheme::Game));
+                    }
+                    if ui.button(&other_b).clicked() {
+                        act = Some(Some(Scheme::Classic));
+                    }
+                }
+            });
+        });
+    });
+    match act {
+        Some(Some(s)) => nav_scheme::choose(s),
+        Some(None) => nav_scheme::dismiss(),
+        None => {}
+    }
+    Some(r)
+}
