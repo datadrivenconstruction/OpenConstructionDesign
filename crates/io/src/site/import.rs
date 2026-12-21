@@ -175,7 +175,7 @@ pub fn prepare(bytes: &[u8], file_name: &str, o: &Options, m: &Model) -> Result<
         (None, None, Format::CityJson) => None,
     };
     let src = match &text {
-        Some(t) => Some(Crs::from_code(t)?),
+        Some(t) => Some(Crs::resolve(t)?),
         None => None,
     };
     if src.is_none() {
@@ -203,13 +203,13 @@ pub fn prepare(bytes: &[u8], file_name: &str, o: &Options, m: &Model) -> Result<
         None => None,
         Some(s) => {
             if !site.crs_code.trim().is_empty() {
-                Some(Crs::from_code(&site.crs_code).map_err(|e| format!("the project's coordinate system: {e}"))?)
+                Some(Crs::resolve(&site.crs_code).map_err(|e| format!("the project's coordinate system: {e}"))?)
             } else if !s.is_geographic() && s.code != "EPSG:3857" {
                 Some(s.clone())
             } else {
                 let (lat, lon) = latlon.ok_or("the position of the file cannot be placed on the globe")?;
                 let (code, _) = ddc_model::suggest_utm(lat, lon).ok_or("the file lies where no UTM zone is suggested; give the project a coordinate system")?;
-                Some(Crs::from_code(&code)?)
+                Some(Crs::resolve(&code)?)
             }
         }
     };

@@ -24,5 +24,21 @@
  "site_probe.no_neighbour": "計測対象が読み込まれていません",
  "site_probe.sun": "日照 直射 / 昼間 建物:",
  "site_probe.need_latlon": "日照にはプロジェクトの緯度と経度を設定してください",
- "site_probe.bad_day": "その月にその日はありません"
+ "site_probe.bad_day": "その月にその日はありません",
+ "site_crs.search": "座標系を検索",
+ "site_crs.none": "一致する座標系がありません。EPSGコードか国名を試してください。",
+ "site_crs.more": "他に{n}件。名前を続けて入力してください。",
+ "site_crs.fit": "測量機関の基準値との差は位置{h}以内、高さ{v}以内。",
+ "site_crs.model_h": "位置モデル自体の精度: {a}。",
+ "site_crs.model_v": "高さモデル自体の精度: {a}。",
+ "site_crs.heights": "高さ: {name}",
+ "site_crs.ready": "グリッドはこのコンピューターにあります。",
+ "site_crs.reading": "保存済みグリッドを読み込み中",
+ "site_crs.desktop": "グリッドはデスクトップ版でダウンロードできます。",
+ "site_crs.need": "この座標系はすべての位置に公式グリッドが必要です。",
+ "site_crs.need_h": "位置はダウンロードなしで使えます。高さには公式グリッドが必要です。",
+ "site_crs.get": "グリッドをダウンロード ({mb} MB、{who})",
+ "site_crs.loading": "ダウンロード中: {done} / {total} MB",
+ "site_crs.stopped": "ダウンロードを停止しました。",
+ "site_crs.no_folder": "グリッドの保存先フォルダーがありません。"
 }

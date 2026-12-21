@@ -3292,6 +3292,99 @@
     },
     {
       "destructive": false,
+      "id": "convert_coordinates",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "description": "Code of the given position, e.g. EPSG:4258",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "point": {
+            "description": "[x, y] or [x, y, height]; degrees as [longitude, latitude], else metres",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "to": {
+            "description": "Code to convert to, e.g. EPSG:27700",
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "point"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Convert a position between coordinate systems (EPSG codes), national grids with their official datum and height models included. Reply: point, height systems, accuracy, attribution. A grid that is not downloaded is named: the person downloads it in the Site window.",
+      "surface": "all",
+      "text": "api.cmd.convert_coordinates",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "measure_eval",
       "input": {
         "additionalProperties": false,

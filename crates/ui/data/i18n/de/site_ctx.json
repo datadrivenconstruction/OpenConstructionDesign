@@ -24,5 +24,21 @@
  "site_probe.no_neighbour": "Nichts zum Messen importiert",
  "site_probe.sun": "Sonne, direkt / Tageslicht, Gebäude:",
  "site_probe.need_latlon": "Breite und Länge des Projekts für die Sonne setzen",
- "site_probe.bad_day": "Diesen Tag gibt es in dem Monat nicht"
+ "site_probe.bad_day": "Diesen Tag gibt es in dem Monat nicht",
+ "site_crs.search": "Koordinatensystem suchen",
+ "site_crs.none": "Kein System gefunden. EPSG-Code oder Land versuchen.",
+ "site_crs.more": "{n} weitere. Namen genauer eingeben.",
+ "site_crs.fit": "Stimmt mit den Referenzwerten des Vermessungsamts auf {h} in der Lage und {v} in der Höhe überein.",
+ "site_crs.model_h": "Das Lagemodell selbst: {a}.",
+ "site_crs.model_v": "Das Höhenmodell selbst: {a}.",
+ "site_crs.heights": "Höhen: {name}",
+ "site_crs.ready": "Das Gitter liegt auf diesem Computer.",
+ "site_crs.reading": "Gespeichertes Gitter wird gelesen",
+ "site_crs.desktop": "Das Gitter lässt sich in der Desktop-Version laden.",
+ "site_crs.need": "Dieses System braucht das amtliche Gitter für jede Position.",
+ "site_crs.need_h": "Positionen gehen ohne Download. Höhen brauchen das amtliche Gitter.",
+ "site_crs.get": "Gitter laden ({mb} MB, {who})",
+ "site_crs.loading": "Laden: {done} von {total} MB",
+ "site_crs.stopped": "Download angehalten.",
+ "site_crs.no_folder": "Es gibt keinen Ordner für das Gitter."
 }

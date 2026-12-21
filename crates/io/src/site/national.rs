@@ -88,8 +88,10 @@ pub struct National {
     /// `EPSG:<code>` of the horizontal system.
     pub code: &'static str,
     pub name: &'static str,
-    /// The height system the heights are given in, with its code.
+    /// The height system the heights are given in.
     pub heights: &'static str,
+    /// The code of that height system.
+    pub vertical: &'static str,
     /// ISO 3166 country code, for searching.
     pub country: &'static str,
     /// Ellipsoid of the national datum and the step to it from ETRS89 geocentric coordinates.
@@ -99,8 +101,9 @@ pub struct National {
     pub geoid: Option<Geoid>,
     /// Agreement with the publisher's own reference results, metres (horizontal, height).
     pub fit_m: (f64, f64),
-    /// Accuracy the publisher states for the model itself, metres (horizontal, height).
-    pub model_m: (f64, f64),
+    /// Accuracy the publisher states for the model itself, metres (horizontal, height); `None`
+    /// where the national datum is defined by the transformation.
+    pub model_m: (Option<f64>, Option<f64>),
     /// Where the numbers of this entry are published.
     pub params_url: &'static str,
 }
@@ -161,20 +164,23 @@ pub static SYSTEMS: [National; 2] = [
     National {
         code: "EPSG:27700",
         name: "OSGB36 / British National Grid",
-        heights: "ODN height (EPSG:5701)",
+        heights: "ODN height",
+        vertical: "EPSG:5701",
         country: "GB",
         datum: None,
         plane: Plane::TmSeries(TmSeries(Tm { ell: GRS80, lat0: 49.0, lon0: -2.0, k0: 0.999_601_271_7, fe: 400_000.0, fnn: -100_000.0 })),
         shift: Some(PlaneShift { src: &OSTN15, x0: 0.0, y0: 0.0, step: 1000.0, cols: 701, rows: 1251 }),
         geoid: None,
         fit_m: (0.001, 0.001),
-        model_m: (0.1, 0.02),
+        // OSTN15: 0.1 m RMS at the triangulation stations; OSGM15: standard error 0.01 m
+        model_m: (Some(0.1), Some(0.01)),
         params_url: "https://www.ordnancesurvey.co.uk/documents/resources/guide-coordinate-systems-great-britain.pdf",
     },
     National {
         code: "EPSG:2056",
         name: "CH1903+ / LV95",
         heights: "LHN95 height",
+        vertical: "EPSG:5729",
         country: "CH",
         datum: Some((
             BESSEL_CH,
@@ -191,7 +197,8 @@ pub static SYSTEMS: [National; 2] = [
         shift: None,
         geoid: Some(Geoid { src: &CHGEO2004, format: GeoidFormat::Agr }),
         fit_m: (0.001, 0.002),
-        model_m: (0.01, 0.03),
+        // the geoid model: "1 to 3 centimetres"
+        model_m: (None, Some(0.03)),
         params_url: "https://www.swisstopo.admin.ch/dam/en/sd-web/c46Fz-MHIc3u/refsys-EN.pdf",
     },
 ];
@@ -199,6 +206,18 @@ pub static SYSTEMS: [National; 2] = [
 pub fn by_code(code: &str) -> Option<&'static National> {
     let n = super::crs::epsg_number(code)?;
     SYSTEMS.iter().find(|s| s.code == format!("EPSG:{n}"))
+}
+
+type Store = std::sync::RwLock<std::collections::BTreeMap<&'static str, std::sync::Arc<Grids>>>;
+static STORE: Store = Store::new(std::collections::BTreeMap::new());
+
+/// Keeps the read grids of a system for this run of the program (`Crs::resolve` uses them).
+pub fn install(sys: &National, g: std::sync::Arc<Grids>) {
+    STORE.write().unwrap_or_else(|e| e.into_inner()).insert(sys.code, g);
+}
+
+pub fn installed(sys: &National) -> Option<std::sync::Arc<Grids>> {
+    STORE.read().unwrap_or_else(|e| e.into_inner()).get(sys.code).cloned()
 }
 
 /// The grids of one system, read.
@@ -229,7 +248,7 @@ pub fn unpack(src: &Source, bytes: &[u8]) -> Result<Vec<u8>, String> {
 
 /// The download of `src`: from the cache when its checksum holds, else fetched, checked and
 /// kept. A file with another checksum is refused and never kept.
-pub fn fetch_source(net: Net, src: &Source) -> Result<Vec<u8>, String> {
+pub fn fetch_source(net: Net, src: &Source, run: &Run) -> Result<Vec<u8>, String> {
     let key = format!("grid:{}:{}", src.name, src.sha256);
     if let Some(b) = net.cache.and_then(|c: &Cache| c.read(&key)).filter(|b| hex(b) == src.sha256) {
         return Ok(b);
@@ -237,7 +256,7 @@ pub fn fetch_source(net: Net, src: &Source) -> Result<Vec<u8>, String> {
     if net.offline {
         return Err(format!("{} is not downloaded yet and the network is off", src.name));
     }
-    let b = net.fetch.get(src.url)?;
+    let b = net.fetch.get_large(src.url, src.bytes, run)?;
     let got = hex(&b);
     if got != src.sha256 {
         return Err(format!("{}: checksum {got} differs from the published file {}", src.name, src.sha256));
@@ -275,16 +294,19 @@ pub fn read_grids(sys: &National, member: &dyn Fn(&'static Source) -> Result<Vec
 /// does and stopping when cancelled.
 pub fn load(net: Net, sys: &National, run: &Run) -> Result<Grids, String> {
     let srcs = sys.sources();
-    let total = srcs.len() * 2;
+    // kilobytes, over all files
+    let total = (srcs.iter().map(|s| s.bytes).sum::<u64>() / 1000) as usize;
+    let mut before = 0;
     let mut files = vec![];
-    for (i, s) in srcs.iter().enumerate() {
+    for s in &srcs {
         if run.cancel.load(std::sync::atomic::Ordering::Relaxed) {
             return Err("cancelled".into());
         }
-        (run.progress)(i * 2, total, &format!("{} ({:.1} MB, {})", s.name, s.bytes as f64 / 1e6, s.publisher));
-        let b = fetch_source(net, s)?;
-        (run.progress)(i * 2 + 1, total, s.name);
+        (run.progress)(before, total, &format!("{} ({:.1} MB, {})", s.name, s.bytes as f64 / 1e6, s.publisher));
+        let step = |d: usize, _: usize, w: &str| (run.progress)(before + d, total, w);
+        let b = fetch_source(net, s, &Run { cancel: run.cancel, progress: &step })?;
         files.push((s.name, unpack(s, &b)?));
+        before += (s.bytes / 1000) as usize;
     }
     if run.cancel.load(std::sync::atomic::Ordering::Relaxed) {
         return Err("cancelled".into());

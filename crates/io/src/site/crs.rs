@@ -209,6 +209,21 @@ impl Crs {
         }
     }
 
+    /// As [`Crs::from_code`], with the grids already read in this run of the program.
+    pub fn resolve(text: &str) -> Result<Crs, String> {
+        match national::by_code(text).and_then(national::installed) {
+            Some(g) => Crs::with_grids(text, g),
+            None => Crs::from_code(text),
+        }
+    }
+
+    /// Whether the system is tied to ETRS89, which the national models start from. The others
+    /// (WGS 84, NAD83, GDA, NZGD) are taken as equal to it, which holds to metres only.
+    pub fn is_etrs89(&self) -> bool {
+        let n = epsg_number(&self.code).unwrap_or(0);
+        self.national().is_some() || matches!(n, 4258 | 25_828..=25_838 | 3067 | 3006 | 2180 | 3346 | 3059 | 3794 | 2154)
+    }
+
     /// A national system with its read grids (see [`national::load`]).
     pub fn with_grids(text: &str, grids: Arc<Grids>) -> Result<Crs, String> {
         let sys = national::by_code(text).ok_or_else(|| format!("`{}` is not a national grid with a model", text.trim()))?;
@@ -269,6 +284,22 @@ pub fn convert(from: &Crs, to: &Crs, x: f64, y: f64) -> Result<(f64, f64), Strin
     }
     let (lon, lat) = from.to_lonlat(x, y)?;
     to.from_lonlat(lon, lat)
+}
+
+/// As [`convert`] with a height: the national height for a national system, the ellipsoidal
+/// height for every other one.
+pub fn convert3(from: &Crs, to: &Crs, x: f64, y: f64, h: Option<f64>) -> Result<(f64, f64, Option<f64>), String> {
+    if from.code == to.code {
+        return Ok((x, y, h));
+    }
+    let (lon, lat, h) = match from.kind {
+        Kind::National(s) => national::inverse(s, from.grids.as_deref(), x, y, h)?,
+        _ => from.to_lonlat(x, y).map(|(lo, la)| (lo, la, h))?,
+    };
+    match to.kind {
+        Kind::National(s) => national::forward(s, to.grids.as_deref(), lon, lat, h),
+        _ => to.from_lonlat(lon, lat).map(|(x, y)| (x, y, h)),
+    }
 }
 
 /// Every code this build can convert, with its name: the coded list of zones is summarised.

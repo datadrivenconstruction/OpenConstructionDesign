@@ -152,5 +152,6 @@
  "ai.tool.add_ramp": "Füge eine Rampe hinzu",
  "ai.tool.edit_phases": "Bearbeite Phasen",
  "ai.tool.self_check": "Prüfe Bilder des Ergebnisses",
- "ai.tool.layout_services": "Plane die Haustechnik"
+ "ai.tool.layout_services": "Plane die Haustechnik",
+ "ai.tool.convert_coordinates": "Koordinaten werden umgerechnet"
 }

@@ -51,7 +51,7 @@ fn os_pack() -> &'static OsPack {
     P.get_or_init(|| {
         let s = sys("EPSG:27700");
         let src = s.sources()[0];
-        let zip = fetch_source(Net { fetch: &Http, cache: None, offline: false }, src).unwrap();
+        let zip = fetch_source(Net { fetch: &Http, cache: None, offline: false }, src, &Run { cancel: &AtomicBool::new(false), progress: &|_, _, _| {} }).unwrap();
         let grids = read_grids(s, &|src| unpack(src, &zip)).unwrap();
         let mut files = vec![];
         for name in [
@@ -137,6 +137,20 @@ fn great_britain_outside_the_model_and_without_the_grid_is_refused() {
     assert!((x - 449_816.371).abs() <= 0.001 && (y - 75_335.861).abs() <= 0.001, "{x} {y}");
     let (lon, lat) = c.to_lonlat(x, y).unwrap();
     assert!(metres((lon, lat), (-1.29782277240, 50.57563665000)) < 1e-4);
+}
+
+#[test]
+fn a_height_goes_with_the_position_between_two_systems() {
+    let g = Arc::new(read_grids(sys("EPSG:2056"), &|_| Ok(CH_GEOID.as_bytes().to_vec())).unwrap());
+    let (utm, lv, geo) = (Crs::from_code("EPSG:25832").unwrap(), Crs::with_grids("EPSG:2056", g).unwrap(), Crs::from_code("EPSG:4258").unwrap());
+    let (_, lon, lat, h, e, n, hgt) = CH_POINTS[0];
+    let (x, y, z) = super::crs::convert3(&geo, &utm, dms(lon), dms(lat), Some(h)).unwrap();
+    assert_eq!(z, Some(h));
+    let (a, b, c) = super::crs::convert3(&utm, &lv, x, y, z).unwrap();
+    assert!((a - e).abs() <= 0.001 && (b - n).abs() <= 0.001 && (c.unwrap() - hgt).abs() <= 0.002, "{a} {b} {c:?}");
+    let (x2, y2, z2) = super::crs::convert3(&lv, &utm, a, b, c).unwrap();
+    assert!((x2 - x).abs() < 1e-4 && (y2 - y).abs() < 1e-4 && (z2.unwrap() - h).abs() < 1e-4);
+    assert!(lv.is_etrs89() && utm.is_etrs89() && !Crs::from_code("EPSG:32632").unwrap().is_etrs89());
 }
 
 /// Near the central meridian the published series and the exact projection are the same.
