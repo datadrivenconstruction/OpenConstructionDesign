@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Insenerikontroll",
+ "calc.review.unchecked": "Kvalifitseeritud insener pole veel kontrollinud",
+ "calc.review.checked": "Kontrollis {by}, {date}",
+ "calc.review.changed": "Muutunud pärast kontrolli ({by}, {date}): kontrolli uuesti",
+ "calc.review.name": "Kontrollis (nimi)",
+ "calc.review.mark": "Märgi kontrollituks",
+ "calc.review.mark_tip": "Salvestab selle nime ja tänase kuupäeva praegusele tulemusele.",
+ "calc.review.mark_off": "Sisesta kõigepealt inseneri nimi.",
+ "calc.review.reason": "Eemaldamise põhjus",
+ "calc.review.clear": "Eemalda kontrollimärge",
+ "calc.review.clear_tip": "Eemaldab märke; nimi, kuupäev ja põhjus jäävad logisse.",
+ "calc.review.clear_off": "Sisesta kõigepealt oma nimi ja põhjus.",
+ "calc.review.note": "Arvutatud väärtusi peab enne kasutamist kontrollima kvalifitseeritud insener.",
+ "calc.review.kind.structural": "Konstruktsiooni analüüs",
+ "calc.review.kind.heating": "Kütte- ja jahutuskoormused",
+ "calc.review.report.checked": "Kontrollis",
+ "calc.review.report.changed": "Muutunud pärast kontrolli, kontrollis"
+}

@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Kontrola inženýrem",
+ "calc.review.unchecked": "Zatím nekontrolováno kvalifikovaným inženýrem",
+ "calc.review.checked": "Zkontroloval {by} dne {date}",
+ "calc.review.changed": "Změněno od kontroly {by} dne {date}: zkontrolujte znovu",
+ "calc.review.name": "Zkontroloval (jméno)",
+ "calc.review.mark": "Označit jako zkontrolované",
+ "calc.review.mark_tip": "Uloží toto jméno a dnešní datum k aktuálnímu výsledku.",
+ "calc.review.mark_off": "Nejprve zadejte jméno inženýra.",
+ "calc.review.reason": "Důvod odebrání",
+ "calc.review.clear": "Odebrat značku kontroly",
+ "calc.review.clear_tip": "Odebere značku; jméno, datum a důvod zůstanou v záznamu.",
+ "calc.review.clear_off": "Nejprve zadejte své jméno a důvod.",
+ "calc.review.note": "Vypočtené hodnoty musí před použitím zkontrolovat kvalifikovaný inženýr.",
+ "calc.review.kind.structural": "Statický výpočet",
+ "calc.review.kind.heating": "Tepelné a chladicí zátěže",
+ "calc.review.report.checked": "Zkontroloval",
+ "calc.review.report.changed": "Změněno od kontroly"
+}

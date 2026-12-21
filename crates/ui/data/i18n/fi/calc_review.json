@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Insinöörin tarkastus",
+ "calc.review.unchecked": "Pätevä insinööri ei ole vielä tarkastanut",
+ "calc.review.checked": "Tarkastanut {by}, {date}",
+ "calc.review.changed": "Muuttunut tarkastuksen ({by}, {date}) jälkeen: tarkasta uudelleen",
+ "calc.review.name": "Tarkastanut (nimi)",
+ "calc.review.mark": "Merkitse tarkastetuksi",
+ "calc.review.mark_tip": "Tallentaa tämän nimen ja tämän päivän päivämäärän nykyiselle tulokselle.",
+ "calc.review.mark_off": "Anna ensin insinöörin nimi.",
+ "calc.review.reason": "Poiston syy",
+ "calc.review.clear": "Poista tarkastusmerkintä",
+ "calc.review.clear_tip": "Poistaa merkinnän; nimi, päivämäärä ja syy jäävät lokiin.",
+ "calc.review.clear_off": "Anna ensin nimesi ja syy.",
+ "calc.review.note": "Laskennalliset arvot on tarkastutettava pätevällä insinöörillä ennen käyttöä.",
+ "calc.review.kind.structural": "Rakenneanalyysi",
+ "calc.review.kind.heating": "Lämmitys- ja jäähdytystehot",
+ "calc.review.report.checked": "Tarkastanut",
+ "calc.review.report.changed": "Muuttunut tarkastuksen jälkeen, tarkastanut"
+}

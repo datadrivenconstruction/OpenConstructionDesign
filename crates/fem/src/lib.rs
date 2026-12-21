@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Linear static 3D frame finite elements: pure, no dependency on the model, app or ui crates.
+//! Linear static and modal 3D frame finite elements: pure, no dependency on the model, app or ui crates.
 //!
 //! Conventions (one item each):
 //! - Units: any consistent set (N, m, Pa, kg/m3 and g in m/s2); results come in the same units.
@@ -22,12 +22,19 @@
 //! - Equilibrium: applied load + reactions about the global origin; `residual` should be ~0.
 
 mod element;
+mod modal;
 /// Sparse symmetric solver (profile LDL^T, RCM order), shared with form finding in geometry.
 pub mod skyline;
 mod solve;
 #[cfg(test)]
+mod modal_tests;
+#[cfg(test)]
 mod tests;
 
+pub use modal::{
+    cqc_rho, modal, response_spectrum, Combination, MassModel, ModalOptions, ModalResult, Mode,
+    RsOptions, RsResult, SoilClass, Spectrum, Storey, Sturm, CHECK_NOTE,
+};
 pub use solve::{solve, CaseResult, Diagram, EnvelopeResult, Equilibrium, Solution, Summary};
 
 /// Isotropic material: Young's modulus, shear modulus, mass density.

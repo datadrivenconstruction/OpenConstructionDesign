@@ -11,6 +11,15 @@
    "attribution": "Source: Lovdata, NLOD 2.0",
    "read_on": "2026-12-03",
    "may_ship": "yes"
+  },
+  "NA1998": {
+   "title": "NS-EN 1998-1:2004+A1:2013+NA:2021, Table NA.3.3 (S, TB, TC, TD)",
+   "edition": "2021",
+   "url": "https://www.norsar.no/getfile.php/1322077-1733829839/Dokumenter/Presentasjon_WEBINAR_2024.pdf",
+   "licence": "Not cleared: needs the lawyer",
+   "attribution": "",
+   "read_on": "2026-12-20",
+   "may_ship": "lawyer_check"
   }
  },
  "values": [
@@ -23,7 +32,12 @@
    "clause": "§ 10-2 (3)"
   }
  ],
- "ask": [],
+ "ask": [
+  {
+   "key": "seismic.spectrum",
+   "source": "NA1998"
+  }
+ ],
  "links": [
   "TEK17"
  ]

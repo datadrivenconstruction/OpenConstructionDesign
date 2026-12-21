@@ -257,6 +257,7 @@ pub mod floor_plan;
 pub mod house_program;
 pub mod room_program;
 pub mod room_loads;
+pub mod review;
 mod saved_filters;
 mod schedule_defs;
 mod doc_texts;
@@ -432,6 +433,7 @@ pub use calc_store::{
     LoadCombo, MatMech, CALC_KEEP_UNPINNED, CALC_TABLES, COMBO_STATES, LOAD_CATEGORIES,
     LOAD_FRAMES, LOAD_KINDS, RUN_STATUSES,
 };
+pub use review::{result_hash, scope_run, ReviewEvent, ReviewItem, ReviewState, SCOPE_HEATING};
 pub use op_fate::{OpFate, OpMark};
 pub use op_revert::RevertCheck;
 pub use underlay_store::{saved_underlays, UnderlayRow};

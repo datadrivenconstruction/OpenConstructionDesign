@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Vérification par un ingénieur",
+ "calc.review.unchecked": "Pas encore vérifié par un ingénieur qualifié",
+ "calc.review.checked": "Vérifié par {by} le {date}",
+ "calc.review.changed": "Modifié depuis la vérification de {by} le {date} : à revérifier",
+ "calc.review.name": "Vérifié par (nom)",
+ "calc.review.mark": "Marquer comme vérifié",
+ "calc.review.mark_tip": "Enregistre ce nom et la date du jour pour le résultat actuel.",
+ "calc.review.mark_off": "Saisissez d'abord le nom de l'ingénieur.",
+ "calc.review.reason": "Motif du retrait",
+ "calc.review.clear": "Retirer la marque de vérification",
+ "calc.review.clear_tip": "Retire la marque ; le nom, la date et le motif restent dans le journal.",
+ "calc.review.clear_off": "Saisissez d'abord votre nom et un motif.",
+ "calc.review.note": "Les valeurs calculées doivent être vérifiées par un ingénieur qualifié avant utilisation.",
+ "calc.review.kind.structural": "Analyse de structure",
+ "calc.review.kind.heating": "Charges de chauffage et de refroidissement",
+ "calc.review.report.checked": "Vérifié par",
+ "calc.review.report.changed": "Modifié depuis la vérification de"
+}

@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Инженердин текшерүүсү",
+ "calc.review.unchecked": "Квалификациялуу инженер дагы текшере элек",
+ "calc.review.checked": "{by} текшерди, {date}",
+ "calc.review.changed": "{by} текшергенден кийин ({date}) өзгөрдү: кайра текшериңиз",
+ "calc.review.name": "Текшерген (аты-жөнү)",
+ "calc.review.mark": "Текшерилди деп белгилөө",
+ "calc.review.mark_tip": "Учурдагы жыйынтык үчүн бул ысымды жана бүгүнкү датаны жазат.",
+ "calc.review.mark_off": "Адегенде инженердин атын киргизиңиз.",
+ "calc.review.reason": "Алып салуу себеби",
+ "calc.review.clear": "Текшерүү белгисин алып салуу",
+ "calc.review.clear_tip": "Белгини алып салат; ысым, дата жана себеп журналда калат.",
+ "calc.review.clear_off": "Адегенде өз атыңызды жана себепти киргизиңиз.",
+ "calc.review.note": "Эсептелген маанилерди колдонуудан мурун квалификациялуу инженер текшерүүсү керек.",
+ "calc.review.kind.structural": "Конструкцияны эсептөө",
+ "calc.review.kind.heating": "Жылытуу жана муздатуу жүктөмдөрү",
+ "calc.review.report.checked": "Текшерген",
+ "calc.review.report.changed": "Текшерүүдөн кийин өзгөрдү, текшерген"
+}

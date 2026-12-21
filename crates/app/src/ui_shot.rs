@@ -112,6 +112,8 @@ const ACTIONS: &[&str] = &[
     "target",
     "open-sheet",
     "country",
+    "country-values",
+    "room-loads",
     "drawing-set",
     "set-pdf",
     "sample-demo",
@@ -845,6 +847,68 @@ pub fn run(
             // the project's country, as the project settings choose it: norms and drawing standard
             "country" => {
                 app.ed.model.set_project_country(s.arg.trim()).map_err(|e| err(&e.to_string()))?;
+            }
+            // the country values window on the structures topic (the seismic fields and their hints)
+            "country-values" => {
+                crate::country_values::open_on(&mut app, 0);
+            }
+            // room loads of the rooms drawn, the Design values window open on them; words: `checked`
+            // marks them checked, `run` adds a structural run row, `modes` one with mode shapes
+            "room-loads" => {
+                let e = |x: ddc_model::Error| err(&x.to_string());
+                for (k, v) in [
+                    ("outdoor.heating_temp", -10.0),
+                    ("indoor.heating_temp", 20.0),
+                    ("outdoor.cooling_temp", 32.0),
+                    ("indoor.cooling_temp", 24.0),
+                ] {
+                    app.ed.model.set_hvac_value(k, Some(v)).map_err(e)?;
+                }
+                let r = crate::room_loads::run(&mut app.ed, None);
+                app.hvac_values.loads = Some((app.ed.revision, r));
+                app.hvac_values.open = true;
+                app.hvac_values.seek_loads = 12;
+                if s.arg.contains("checked") {
+                    let h = app.ed.model.heating_result_hash().map_err(e)?.unwrap_or_default();
+                    app.ed.model.review_mark(ddc_model::SCOPE_HEATING, "A. Engineer", "2026-12-20", &h).map_err(e)?;
+                    app.ed.model.sync_heating_review().map_err(e)?;
+                }
+                if s.arg.contains("run") {
+                    let run = ddc_model::CalcRun {
+                        id: 0,
+                        created: 0,
+                        input_hash: "shot".into(),
+                        fem_version: "shot".into(),
+                        status: "ok".into(),
+                        stats: serde_json::json!({}),
+                        pinned: false,
+                        src: "manual".into(),
+                        note: String::new(),
+                    };
+                    app.ed.model.add_calc_run(&run, &[]).map_err(e)?;
+                }
+                // `modes`: a stand-in modal run on the analytical model, its shape drawn still in 3D
+                if s.arg.contains("modes") {
+                    let a = app.ed.model.analytical().map_err(e)?;
+                    let (blob, stats) = crate::mode_shapes::shot_run(&a);
+                    let run = ddc_model::CalcRun {
+                        id: 0,
+                        created: 0,
+                        input_hash: "shot-modes".into(),
+                        fem_version: "shot".into(),
+                        status: "ok".into(),
+                        stats,
+                        pinned: false,
+                        src: "manual".into(),
+                        note: String::new(),
+                    };
+                    app.ed.model.add_calc_run(&run, &[("modes", &blob)]).map_err(e)?;
+                    crate::mode_shapes::with(|v| {
+                        v.on = true;
+                        v.playing = false;
+                        v.amp = 1.0;
+                    });
+                }
             }
             "drawing-set" => {
                 crate::sheet_view::drawing_set_at(&mut app.ed, &s.arg, app.sh.cat.lang).map_err(|e| err(&e))?;

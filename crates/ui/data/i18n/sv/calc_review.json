@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Kontroll av ingenjör",
+ "calc.review.unchecked": "Ännu inte kontrollerad av en kvalificerad ingenjör",
+ "calc.review.checked": "Kontrollerad av {by} den {date}",
+ "calc.review.changed": "Ändrad sedan kontrollen av {by} den {date}: kontrollera igen",
+ "calc.review.name": "Kontrollerad av (namn)",
+ "calc.review.mark": "Markera som kontrollerad",
+ "calc.review.mark_tip": "Sparar detta namn och dagens datum för det aktuella resultatet.",
+ "calc.review.mark_off": "Ange först ingenjörens namn.",
+ "calc.review.reason": "Skäl till borttagning",
+ "calc.review.clear": "Ta bort kontrollmarkering",
+ "calc.review.clear_tip": "Tar bort markeringen; namn, datum och skäl finns kvar i loggen.",
+ "calc.review.clear_off": "Ange först ditt namn och ett skäl.",
+ "calc.review.note": "Beräknade värden måste kontrolleras av en kvalificerad ingenjör före användning.",
+ "calc.review.kind.structural": "Konstruktionsanalys",
+ "calc.review.kind.heating": "Värme- och kyllaster",
+ "calc.review.report.checked": "Kontrollerad av",
+ "calc.review.report.changed": "Ändrad sedan kontrollen av"
+}
