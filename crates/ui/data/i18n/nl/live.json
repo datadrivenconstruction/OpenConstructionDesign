@@ -1,0 +1,23 @@
+{
+ "cmd.data.live_join": "Deelnemen aan livesessie…",
+ "live.title": "Livesessie",
+ "live.viewer": "Alleen bekijken: je wijzigingen worden niet gedeeld.",
+ "live.pending": "Nog niet bevestigd door de server: {n}",
+ "live.nobody": "Niemand anders in de sessie",
+ "live.refused": "Wijziging geweigerd: {why}",
+ "live.undo": "Mijn laatste wijziging ongedaan maken",
+ "live.selected": "Geselecteerd: {items}",
+ "live.holds": "Bewerkt: {items}",
+ "live.held_by": "{user} bewerkt {items}",
+ "live.join.title": "Deelnemen aan livesessie",
+ "live.join.address": "Server",
+ "live.join.address_hint": "wss://host:port",
+ "live.join.token": "Toegangstoken",
+ "live.join.name": "Je naam",
+ "live.join.color": "Je kleur",
+ "live.join.go": "Deelnemen",
+ "live.join.failed": "Deelnemen mislukt: {why}",
+ "live.join.no_address": "Serveradres niet gevonden",
+ "live.join.no_name": "Voer je naam in",
+ "live.join.insecure": "Geen TLS: het token en elke wijziging gaan onversleuteld over het netwerk. Gebruik wss://."
+}

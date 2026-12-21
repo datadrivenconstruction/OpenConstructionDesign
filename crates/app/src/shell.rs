@@ -1400,6 +1400,7 @@ impl EditorApp {
             self.panel_table(ctx, r.height());
         }
         let area = self.panel_views(ctx, rs, &ws, &pl, &t, &mut fire);
+        crate::collab::live_win::marks(self, ctx);
         self.chrome.tasks.canvas = Some(area);
         ddc_ui::help_ctx::tag(ctx, area, "tour.canvas");
         crate::rebar_ui::note_view_area(ctx, area);

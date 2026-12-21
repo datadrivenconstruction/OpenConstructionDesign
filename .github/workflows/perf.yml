@@ -48,6 +48,10 @@ on:
       big_levels:
         description: storeys of that model, 12.6k elements each
         default: "8"
+      live_shots:
+        description: only the shots of two editor windows in one live session (software Vulkan)
+        type: boolean
+        default: false
   workflow_call:
 permissions:
   contents: read
@@ -154,8 +158,22 @@ jobs:
         run: |
           nproc; free -m | head -2; grep -m1 "model name" /proc/cpuinfo
           cargo test -q --release --locked -p ddc-app --lib -- --ignored --nocapture --exact elem::big_model::big_model_actions 2>&1 | grep -E "BIG|test result|panicked|^error|^ +-->"; test ${PIPESTATUS[0]} -eq 0
+      - name: live session shots (release)
+        if: ${{ inputs.live_shots }}
+        timeout-minutes: 90
+        run: |
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
+          export DDC_SHOT_DIR="$RUNNER_TEMP/live_shots"
+          cargo test -q --release --locked -p ddc-app --lib -- --ignored --nocapture --exact collab::live_shots::live_shots 2>&1 | grep -E "test result|panicked|^error|^ +-->"; test ${PIPESTATUS[0]} -eq 0
+          ls -l "$DDC_SHOT_DIR"
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.live_shots && always() }}
+        with:
+          name: live-shots
+          path: ${{ runner.temp }}/live_shots
+          if-no-files-found: error
       - name: budgets
-        if: ${{ !inputs.open_time && !inputs.render_time && !inputs.big && !inputs.services && !inputs.router }}
+        if: ${{ !inputs.open_time && !inputs.render_time && !inputs.big && !inputs.services && !inputs.router && !inputs.live_shots }}
         # one run of every budget takes about 17 min on ubuntu-latest, after a 32 min build
         env:
           PERF_DEADLINE_MIN: "100"

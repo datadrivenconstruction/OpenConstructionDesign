@@ -1,0 +1,23 @@
+{
+ "cmd.data.live_join": "Bli med i live-økt…",
+ "live.title": "Live-økt",
+ "live.viewer": "Kun visning: endringene dine deles ikke.",
+ "live.pending": "Ikke bekreftet av serveren ennå: {n}",
+ "live.nobody": "Ingen andre er i økten",
+ "live.refused": "Endring avvist: {why}",
+ "live.undo": "Angre min siste endring",
+ "live.selected": "Valgt: {items}",
+ "live.holds": "Redigerer: {items}",
+ "live.held_by": "{user} redigerer {items}",
+ "live.join.title": "Bli med i live-økt",
+ "live.join.address": "Server",
+ "live.join.address_hint": "wss://host:port",
+ "live.join.token": "Tilgangstoken",
+ "live.join.name": "Navnet ditt",
+ "live.join.color": "Fargen din",
+ "live.join.go": "Bli med",
+ "live.join.failed": "Kunne ikke bli med: {why}",
+ "live.join.no_address": "Fant ikke serveradressen",
+ "live.join.no_name": "Skriv inn navnet ditt",
+ "live.join.insecure": "Ingen TLS: token og hver endring går ukryptert over nettet. Bruk wss://."
+}

@@ -1,0 +1,23 @@
+{
+ "cmd.data.live_join": "लाइव सत्र से जुड़ें…",
+ "live.title": "लाइव सत्र",
+ "live.viewer": "केवल देखें: आपके संपादन साझा नहीं होते।",
+ "live.pending": "सर्वर द्वारा अभी पुष्टि नहीं: {n}",
+ "live.nobody": "सत्र में कोई और नहीं है",
+ "live.refused": "संपादन अस्वीकृत: {why}",
+ "live.undo": "मेरा पिछला संपादन पूर्ववत करें",
+ "live.selected": "चयनित: {items}",
+ "live.holds": "संपादित कर रहे हैं: {items}",
+ "live.held_by": "{user} {items} संपादित कर रहे हैं",
+ "live.join.title": "लाइव सत्र से जुड़ें",
+ "live.join.address": "सर्वर",
+ "live.join.address_hint": "wss://host:port",
+ "live.join.token": "एक्सेस टोकन",
+ "live.join.name": "आपका नाम",
+ "live.join.color": "आपका रंग",
+ "live.join.go": "जुड़ें",
+ "live.join.failed": "जुड़ नहीं सके: {why}",
+ "live.join.no_address": "सर्वर पता नहीं मिला",
+ "live.join.no_name": "अपना नाम दर्ज करें",
+ "live.join.insecure": "TLS नहीं: टोकन और हर संपादन बिना एन्क्रिप्शन के नेटवर्क पर जाता है। wss:// का उपयोग करें।"
+}

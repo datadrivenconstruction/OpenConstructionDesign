@@ -9,6 +9,10 @@ pub(crate) mod diff_report;
 pub mod diff_view;
 mod job;
 mod merge_win;
+pub mod live;
+pub mod live_win;
+#[cfg(test)]
+mod live_shots;
 pub(crate) mod options_win;
 pub(crate) mod versions_win;
 mod workdir;
@@ -31,6 +35,7 @@ pub struct State {
     diff: diff_view::DiffWin,
     options: options_win::OptionsWin,
     versions: versions_win::VersionsWin,
+    pub(crate) live: live_win::LiveState,
 }
 
 pub fn register(a: &mut EditorApp) {
@@ -38,6 +43,7 @@ pub fn register(a: &mut EditorApp) {
     a.register_command("data.compare_version", diff_view::start);
     a.register_command("mgr.design_options", options_win::open);
     a.register_command("file.versions", versions_win::start);
+    a.register_command("data.live_join", live_win::open_join);
 }
 
 /// What a collab window shows right now (read-only view for e2e runs).
@@ -75,6 +81,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     versions_win::frame(&mut st.versions, &mut st.diff, a, ctx);
     diff_view::frame(&mut st.diff, a, ctx);
     options_win::frame(&mut st.options, a, ctx);
+    live_win::frame(&mut st.live, a, ctx);
     a.collab = st;
     crate::reveal::controls(a, ctx);
 }

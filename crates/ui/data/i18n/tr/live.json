@@ -1,0 +1,23 @@
+{
+ "cmd.data.live_join": "Canlı oturuma katıl…",
+ "live.title": "Canlı oturum",
+ "live.viewer": "Yalnızca görüntüleme: düzenlemeleriniz paylaşılmaz.",
+ "live.pending": "Sunucu henüz onaylamadı: {n}",
+ "live.nobody": "Oturumda başka kimse yok",
+ "live.refused": "Düzenleme reddedildi: {why}",
+ "live.undo": "Son düzenlememi geri al",
+ "live.selected": "Seçili: {items}",
+ "live.holds": "Düzenliyor: {items}",
+ "live.held_by": "{user} düzenliyor: {items}",
+ "live.join.title": "Canlı oturuma katıl",
+ "live.join.address": "Sunucu",
+ "live.join.address_hint": "wss://host:port",
+ "live.join.token": "Erişim belirteci",
+ "live.join.name": "Adınız",
+ "live.join.color": "Renginiz",
+ "live.join.go": "Katıl",
+ "live.join.failed": "Katılınamadı: {why}",
+ "live.join.no_address": "Sunucu adresi bulunamadı",
+ "live.join.no_name": "Adınızı girin",
+ "live.join.insecure": "TLS yok: belirteç ve her düzenleme ağda şifresiz gider. wss:// kullanın."
+}

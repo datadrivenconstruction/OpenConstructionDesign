@@ -1,0 +1,23 @@
+{
+ "cmd.data.live_join": "Liity live-istuntoon…",
+ "live.title": "Live-istunto",
+ "live.viewer": "Vain katselu: muokkauksiasi ei jaeta.",
+ "live.pending": "Palvelin ei ole vielä vahvistanut: {n}",
+ "live.nobody": "Istunnossa ei ole muita",
+ "live.refused": "Muokkaus hylätty: {why}",
+ "live.undo": "Kumoa viimeisin muokkaukseni",
+ "live.selected": "Valittu: {items}",
+ "live.holds": "Muokkaa: {items}",
+ "live.held_by": "{user} muokkaa: {items}",
+ "live.join.title": "Liity live-istuntoon",
+ "live.join.address": "Palvelin",
+ "live.join.address_hint": "wss://host:port",
+ "live.join.token": "Käyttötunnus",
+ "live.join.name": "Nimesi",
+ "live.join.color": "Värisi",
+ "live.join.go": "Liity",
+ "live.join.failed": "Liittyminen epäonnistui: {why}",
+ "live.join.no_address": "Palvelimen osoitetta ei löytynyt",
+ "live.join.no_name": "Anna nimesi",
+ "live.join.insecure": "Ei TLS:ää: tunnus ja jokainen muokkaus kulkevat verkossa salaamattomina. Käytä wss://."
+}
