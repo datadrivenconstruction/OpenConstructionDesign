@@ -993,7 +993,7 @@ struct Grow<'a> {
 /// Targets tried for the trunk of a sized tree before narrower ones are.
 const TRUNK_TRIES: usize = 4;
 
-/// The same where the source is a port.
+/// The same for the first main of a port.
 const PORT_TRIES: usize = 16;
 
 /// Lattice lines added for one target at once.
@@ -1226,11 +1226,22 @@ impl Grow<'_> {
                     let some = [first[0], first[1], first[n / 2], first[n - 1]];
                     // a port takes one main: what that one has no room for is lost, so more
                     // targets are tried before a narrower one
-                    let more = if port { PORT_TRIES - TRUNK_TRIES } else { 0 };
+                    let more = if port && later.is_empty() { PORT_TRIES - TRUNK_TRIES } else { 0 };
                     let rest = first.iter().copied().filter(|i| !some.contains(i)).take(more);
                     first = some.into_iter().chain(rest).collect();
                 }
-                if let Some(ti) = first.into_iter().find(|ti| self.reach(*ti, trunk) || self.reach_over(*ti, trunk)) {
+                let mut hit = None;
+                for (k, ti) in first.into_iter().enumerate() {
+                    // the extra ones only while searches end by themselves, not at their limit
+                    if k >= TRUNK_TRIES && self.s.given_up >= FULL_SEARCHES {
+                        break;
+                    }
+                    if self.reach(ti, trunk) || self.reach_over(ti, trunk) {
+                        hit = Some(ti);
+                        break;
+                    }
+                }
+                if let Some(ti) = hit {
                     left.retain(|i| *i != ti);
                     main_due = plant.contains(&ti);
                     continue;

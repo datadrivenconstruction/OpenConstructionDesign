@@ -38,7 +38,7 @@ impl Stand {
     }
 }
 
-/// What no run passes: doors, windows, columns, beams.
+/// What no run passes: doors, windows, columns, beams, equipment, stairs.
 #[derive(Clone, Debug, Default)]
 pub struct Blocks(Vec<Obstacle>);
 
@@ -83,10 +83,12 @@ impl Blocks {
 }
 
 impl Model {
-    /// The doors, windows, columns and beams of the building as the planner keeps clear of them.
+    /// The doors, windows, columns, beams, equipment and stairs of the building as the planner keeps clear of them.
     pub fn mep_blocks(&self) -> Result<Blocks, Error> {
-        let mut all = self.read_site()?.obstacles;
+        let site = self.read_site()?;
+        let mut all = site.obstacles;
         all.retain(|o| o.pass == Pass::Block);
+        all.extend(site.bodies.into_iter().map(|b| b.1));
         Ok(Blocks(all))
     }
 
@@ -276,6 +278,19 @@ mod tests {
         assert_eq!(ways(&blocks(0.0), &e, at(5.0, 0.3)), [false]);
         let short = |p: (f64, f64)| (4.2..5.8).contains(&p.0);
         assert!(!blocks(0.9).way_up(&e[0], &at(5.0, 0.3), (0.0, 2.6), &short));
+    }
+
+    /// Equipment against the other side of a thin wall shuts the way of a low pipe in it.
+    #[test]
+    fn no_pipe_rises_against_equipment_behind_the_wall() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let f = m.load_library_family("Fire Pump").unwrap();
+        let ctype = m.comp_type_id(f, "Booster").unwrap().unwrap();
+        m.add_component(&crate::CompSpec::at(l, ctype, 5.0, -0.31)).unwrap();
+        let (b, e) = (m.mep_blocks().unwrap(), m.mep_exits("Radiator", "1000x500", 0.0).unwrap());
+        assert_eq!(ways(&b, &e, at(5.0, 0.0)), [false, false]);
+        assert_eq!(ways(&b, &e, at(8.0, 0.0)), [true, true]);
     }
 
     /// A connector that looks up asks the same question, of any system.
