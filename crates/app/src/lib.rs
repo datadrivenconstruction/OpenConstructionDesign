@@ -182,6 +182,7 @@ pub mod web_io;
 #[cfg(target_arch = "wasm32")]
 pub mod web_worker;
 pub mod web_keep;
+pub mod web_local;
 pub mod web_probe;
 pub mod os_assoc;
 pub mod overlay;

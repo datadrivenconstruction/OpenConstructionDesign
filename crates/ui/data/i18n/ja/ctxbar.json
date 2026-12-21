@@ -1,0 +1,10 @@
+{
+ "ctxbar.grip_tip": "選択バー: 上端または下端へドラッグ、クリックで詳細",
+ "ctxbar.follow": "選択に追従",
+ "ctxbar.pin_top": "上端に固定",
+ "ctxbar.pin_bottom": "下端に固定",
+ "ctxbar.slim": "操作のみ",
+ "ctxbar.full": "値・辺・接合を含める",
+ "ctxbar.hide": "隠してハンドルのみ残す",
+ "ctxbar.show_props": "プロパティ"
+}

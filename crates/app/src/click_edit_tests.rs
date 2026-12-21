@@ -319,6 +319,8 @@ fn the_bar_takes_a_typed_height_with_enter_and_esc_takes_a_preview_back() {
     fx.ed.set_mode(crate::wall_tool::Mode::Select);
     fx.ed.selection = vec![Sel::Wall(id)];
     let mut app = EditorApp::new(fx.ed, None, "test".into());
+    // the full bar is a choice now; the slim one is the default
+    app.prefs.ctx_bar = "full".into();
     app.prefs.start_screen = false;
     app.prefs.onboarded = true;
     let ctx = egui::Context::default();
@@ -503,4 +505,47 @@ fn a_wall_selection_lists_its_top_and_joins_and_a_pick_writes_like_a_typed_value
 
 fn picks_of(ed: &Editor, items: &[(&'static str, i64)]) -> Vec<Pick> {
     picks(&ed.model, items)
+}
+
+/// The default bar is one slim row without value fields; the values are typed in the docked
+/// properties, which show the clicked wall at once, and the bar offers a button when they are folded.
+#[cfg(feature = "gui")]
+#[test]
+fn the_default_bar_is_slim_and_the_values_are_typed_in_the_docked_properties() {
+    use crate::shell::ui_mode::click_bar::field_id;
+    use crate::shell::EditorApp;
+    let mut fx = fixture();
+    let id = fx.ids["wall"];
+    fx.ed.set_mode(crate::wall_tool::Mode::Select);
+    fx.ed.selection = vec![Sel::Wall(id)];
+    let mut app = EditorApp::new(fx.ed, None, "test".into());
+    app.prefs.start_screen = false;
+    app.prefs.onboarded = true;
+    let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
+    let frames = |app: &mut EditorApp, n: u32| {
+        for i in 0..n {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1366.0, 768.0))),
+                time: Some(1.0 + f64::from(i) * 0.1),
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |c| app.ui(c, None));
+        }
+    };
+    app.prefs.props_open = true;
+    frames(&mut app, 8);
+    let bar = ctx.memory(|m| m.area_rect(egui::Id::new(crate::click_edit::BAR_AREA))).expect("the bar is drawn");
+    assert!(bar.height() <= 64.0, "one slim row: {bar:?}");
+    ctx.memory_mut(|m| m.request_focus(field_id("height")));
+    frames(&mut app, 2);
+    assert!(!ctx.memory(|m| m.has_focus(field_id("height"))), "the slim bar has no height field");
+    assert!(app.props_expanded(), "the docked properties show the clicked wall");
+    // the properties commit through the same call
+    crate::elem::api::set(&mut app.ed.model, "wall", id, "height", "3.7", &ddc_model::TypeScope::Auto).unwrap();
+    assert!(same(&value(&app.ed.model, "wall", id, "height"), "3.7"));
+    // folded: a visible button, no forced opening
+    app.prefs.props_open = false;
+    frames(&mut app, 4);
+    assert!(!app.props_expanded(), "a click does not force the panel open");
 }
