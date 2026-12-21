@@ -1,0 +1,8 @@
+# IDS editor: specifications of the working copy with cardinality, the form half filled, Add / Apply / Save.
+size 1600x1000
+sample-demo house
+run view.3d
+wait 2
+ids-demo editor
+frames 12
+shot ids_editor.png

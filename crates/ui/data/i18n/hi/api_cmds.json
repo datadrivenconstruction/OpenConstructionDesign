@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "अनडू लॉग का नवीनतम चरण वापस लें",
  "api.cmd.redo_step": "वापस लिया गया चरण फिर से लाएँ",
  "api.cmd.check_ids": "मॉडल को IDS के विरुद्ध जाँचें",
+ "api.cmd.export_ids_report": "IDS जाँच रिपोर्ट सहेजें",
+ "api.cmd.ids_to_issues": "IDS विफलताओं से समस्याएँ",
  "api.cmd.open_sample": "नमूना प्रोजेक्ट खोलें",
  "api.cmd.list_versions": "प्रोजेक्ट के सहेजे गए संस्करणों की सूची देखें",
  "api.cmd.compare_versions": "दो सहेजे गए संस्करणों की तुलना करें",

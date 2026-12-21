@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "Отменя най-новата стъпка от дневника за отмяна",
  "api.cmd.redo_step": "Възстановява стъпката, която е била отменена",
  "api.cmd.check_ids": "Проверява модела спрямо IDS",
+ "api.cmd.export_ids_report": "Запазване на отчета от проверката по IDS",
+ "api.cmd.ids_to_issues": "Проблеми от неуспехите по IDS",
  "api.cmd.open_sample": "Отваря примерния проект",
  "api.cmd.list_versions": "Показва запазените версии на проекта",
  "api.cmd.compare_versions": "Сравнява две запазени версии",

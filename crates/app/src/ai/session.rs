@@ -372,12 +372,14 @@ pub enum FromWorker {
     UndoAsked { seq: i64 },
 }
 
-/// What `load_requirements` and `requirements_report` hand the person; nothing is stored or
-/// written to disk until they press the card's button.
+/// What `load_requirements`, `requirements_report` and `export_ids_report` hand the person;
+/// nothing is stored or written to disk until they press the card's button.
 #[derive(Clone, Debug)]
 pub enum ReqOffer {
     Draft { rules: Vec<RuleDef>, source: String },
     Export,
+    /// An IDS check report; the card renders it in the person's language when they save it.
+    Ids { rep: Box<ddc_io::ids::Report>, source: String, fmt: super::ids_out::Fmt },
 }
 
 /// What the panel reads each frame; the plan itself is `UiSession::plan`.

@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "De nieuwste stap uit het ongedaanmakenlogboek terugnemen",
  "api.cmd.redo_step": "De stap die is teruggenomen weer herstellen",
  "api.cmd.check_ids": "Het model controleren tegen een IDS",
+ "api.cmd.export_ids_report": "IDS-controlerapport opslaan",
+ "api.cmd.ids_to_issues": "Issues uit IDS-fouten",
  "api.cmd.open_sample": "Het voorbeeldproject openen",
  "api.cmd.list_versions": "Bewaarde versies van het project tonen",
  "api.cmd.compare_versions": "Twee bewaarde versies vergelijken",

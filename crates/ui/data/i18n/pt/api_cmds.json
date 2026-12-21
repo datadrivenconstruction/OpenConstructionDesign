@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "Anular o passo mais recente do registo de anulação",
  "api.cmd.redo_step": "Repor o passo que foi anulado",
  "api.cmd.check_ids": "Verificar o modelo contra um IDS",
+ "api.cmd.export_ids_report": "Guardar o relatório da verificação IDS",
+ "api.cmd.ids_to_issues": "Problemas a partir das falhas IDS",
  "api.cmd.open_sample": "Abrir o projeto de exemplo",
  "api.cmd.list_versions": "Listar as versões guardadas do projeto",
  "api.cmd.compare_versions": "Comparar duas versões guardadas",

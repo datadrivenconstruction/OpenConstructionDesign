@@ -25782,6 +25782,11 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "ifc": {
+            "description": "An .ifc file instead of the model",
+            "maxLength": 1000,
+            "type": "string"
+          },
           "limit": {
             "description": "Failing elements listed per specification",
             "maximum": 200,
@@ -25858,9 +25863,180 @@
           }
         ]
       },
-      "summary": "Check the model against a buildingSMART IDS 1.0 file (all facets and restrictions): per specification how many applicable elements pass, and per failing element which requirement is missing, wrong or prohibited. Elements are seen as the IFC export names them. Passing is not proof of code compliance.",
+      "summary": "Check the model, or an .ifc file, against a buildingSMART IDS 1.0 file: per specification how many elements pass, and per failing element which requirement is missing, wrong or prohibited.",
       "surface": "all",
       "text": "api.cmd.check_ids",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "export_ids_report",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "description": "Default html",
+            "enum": [
+              "html",
+              "xlsx",
+              "pdf"
+            ],
+            "type": "string"
+          },
+          "ifc": {
+            "description": "As check_ids",
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "path": {
+            "description": "As check_ids",
+            "maxLength": 1000,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Offer the check_ids report as a file the person saves.",
+      "surface": "all",
+      "text": "api.cmd.export_ids_report",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "ids_to_issues",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "description": "As check_ids",
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "spec": {
+            "description": "One specification only, by its name",
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Draft one issue per failing IDS specification; the person confirms each card.",
+      "surface": "all",
+      "text": "api.cmd.ids_to_issues",
       "version": 1
     },
     {
