@@ -31,5 +31,9 @@
  "cmd.ui.style.draft2d": "Arbeitsweise: 2D-Zeichnen",
  "cmd.ui.style.draft2d.desc": "Plan, Befehlszeile und Ebenen",
  "cmd.ui.style.reset": "Diese Arbeitsweise zurücksetzen",
- "cmd.ui.style.reset.desc": "Eigene Änderungen der aktuellen Arbeitsweise verwerfen und ihre Einstellungen wiederherstellen"
+ "cmd.ui.style.reset.desc": "Eigene Änderungen der aktuellen Arbeitsweise verwerfen und ihre Einstellungen wiederherstellen",
+ "wstyle.way": "Arbeitsweise",
+ "wstyle.way.desc": "Wechseln zwischen Arbeit mit KI, BIM von Hand, einfachem 3D und 2D-Zeichnen. Ihr Projekt bleibt unverändert.",
+ "wstyle.chat": "Assistent",
+ "wstyle.chat.desc": "Den KI-Assistenten an der Seite öffnen"
 }

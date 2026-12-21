@@ -31,5 +31,9 @@
  "cmd.ui.style.draft2d": "作業方法: 2D 作図",
  "cmd.ui.style.draft2d.desc": "平面図、コマンドライン、レイヤー",
  "cmd.ui.style.reset": "この作業方法をリセット",
- "cmd.ui.style.reset.desc": "現在の作業方法に加えた変更を破棄して設定を元に戻します"
+ "cmd.ui.style.reset.desc": "現在の作業方法に加えた変更を破棄して設定を元に戻します",
+ "wstyle.way": "作業方法",
+ "wstyle.way.desc": "AI、手作業の BIM、シンプル 3D、2D 作図を切り替えます。プロジェクトはそのままです。",
+ "wstyle.chat": "アシスタント",
+ "wstyle.chat.desc": "AI アシスタントを横に開きます"
 }

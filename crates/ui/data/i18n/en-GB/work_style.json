@@ -31,5 +31,9 @@
  "cmd.ui.style.draft2d": "Way of working: 2D drafting",
  "cmd.ui.style.draft2d.desc": "Plan, command line and layers",
  "cmd.ui.style.reset": "Reset this way of working",
- "cmd.ui.style.reset.desc": "Drop your own changes of the current way of working and restore its settings"
+ "cmd.ui.style.reset.desc": "Drop your own changes of the current way of working and restore its settings",
+ "wstyle.way": "Way of working",
+ "wstyle.way.desc": "Switch between working with AI, BIM by hand, simple 3D and 2D drafting. Your project stays as it is.",
+ "wstyle.chat": "Assistant",
+ "wstyle.chat.desc": "Open the AI assistant at the side"
 }

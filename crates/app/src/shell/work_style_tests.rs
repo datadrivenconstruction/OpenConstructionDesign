@@ -314,3 +314,49 @@ fn every_text_of_the_screen_exists_in_the_languages_of_this_change() {
         }
     }
 }
+
+fn text_rect(w: &Win, text: &str) -> Option<Rect> {
+    let mut out = None;
+    for s in &w.shapes {
+        visit(s, &mut |t| {
+            if t.galley.text() == text {
+                out = Some(t.galley.rect.translate(t.pos.to_vec2()));
+            }
+        });
+    }
+    out
+}
+
+fn bar_item(w: &Win, salt: &str) -> Option<Rect> {
+    w.ctx.read_response(egui::Id::new(("ddc.sb", salt))).map(|r| r.rect).filter(|r| r.width() > 4.0)
+}
+
+#[test]
+fn the_status_bar_switches_the_way_with_the_pointer() {
+    let mut w = Win::new("bar", (1024.0, 700.0), Lang::En);
+    w.press("wstyle.bim");
+    let chip = bar_item(&w, "way").expect("the switch is on the status bar at 1024x700");
+    assert!(Rect::from_min_size(Pos2::ZERO, w.size).contains_rect(chip), "{chip:?}");
+    w.a.ed.add_level("L2", 3.0).expect("a level");
+    let depth = w.a.ed.undo_depth();
+    w.click(chip.center());
+    let ai = w.a.sh.cat.t("wstyle.ai");
+    let row = text_rect(&w, &ai).expect("the menu lists the four ways");
+    w.click(row.center());
+    assert_eq!(w.a.work_style(), Some(Style::Ai));
+    assert!(w.a.prefs.ai_panel_open, "the assistant docked");
+    assert_eq!(w.a.ed.undo_depth(), depth, "the project and its undo are kept");
+}
+
+#[test]
+fn a_closed_assistant_has_a_visible_button_in_the_three_other_styles() {
+    for s in [Style::Bim, Style::Simple3d, Style::Draft2d] {
+        let mut w = Win::new(s.key(), (1024.0, 700.0), Lang::En);
+        w.press(name_key(s));
+        assert!(!w.a.prefs.ai_panel_open, "{s:?}: the chat is closed");
+        let b = bar_item(&w, "chat").unwrap_or_else(|| panic!("{s:?}: no button for the assistant"));
+        assert!(Rect::from_min_size(Pos2::ZERO, w.size).contains_rect(b), "{s:?}: {b:?}");
+        w.click(b.center());
+        assert!(w.a.prefs.ai_panel_open, "{s:?}: one click opens it");
+    }
+}

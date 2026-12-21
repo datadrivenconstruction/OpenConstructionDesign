@@ -615,6 +615,10 @@ struct View {
     echo: String,
     hint: Option<String>,
     level_id: i64,
+    /// The switch of the way of working is on the bar: after the first start, or for a person who had the program before.
+    way_on: bool,
+    way: Option<super::work_style::Style>,
+    chat_btn: bool,
     level: String,
     /// The option bar shows the level combo now, so the bar does not repeat it.
     opt_level: bool,
@@ -764,6 +768,9 @@ fn gather(a: &mut EditorApp, now: f64) -> View {
         echo,
         hint,
         level_id: ed.level,
+        way_on: a.work_style().is_some() || a.prefs.onboarded,
+        way: a.work_style(),
+        chat_btn: (a.work_style().is_some() || a.prefs.onboarded) && !a.prefs.ai_panel_open && a_status.is_none(),
         level: ed.level_name(),
         levels,
         style: a.view.nav.style,
@@ -901,6 +908,10 @@ enum Item {
     Gpu,
     Task,
     Level,
+    /// The way of working (`work_style`): the same four choices as the first start.
+    Way,
+    /// The assistant is closed: one button opens it.
+    Chat,
     Style,
     Perf,
     Pick,
@@ -1209,6 +1220,38 @@ impl Painter<'_> {
                 }),
             ));
         }
+        if v.way_on {
+            let name = match v.way {
+                Some(s) => c.t(super::work_style::name_key(s)),
+                None => c.t("wstyle.way"),
+            };
+            out.push((
+                Item::Way,
+                Some(Chip {
+                    icon: Some("properties"),
+                    tint: None,
+                    dot: None,
+                    label: Some(self.text(ui, &name, Role::Body, "text.secondary")),
+                    extra: None,
+                    chevron: true,
+                    shape: None,
+                }),
+            ));
+        }
+        if v.chat_btn {
+            out.push((
+                Item::Chat,
+                Some(Chip {
+                    icon: Some("ai-chat"),
+                    tint: None,
+                    dot: None,
+                    label: Some(self.text(ui, &c.t("wstyle.chat"), Role::Body, "text.secondary")),
+                    extra: None,
+                    chevron: false,
+                    shape: None,
+                }),
+            ));
+        }
         out.push((
             Item::Style,
             Some(Chip {
@@ -1440,6 +1483,8 @@ impl Painter<'_> {
                 };
                 let (label, trail, enabled) = match item {
                     Item::Level => (c.t("sb.level"), v.level.clone(), !v.levels.is_empty()),
+                    Item::Way => (c.t("wstyle.way"), v.way.map_or(String::new(), |s| c.t(super::work_style::name_key(s))), true),
+                    Item::Chat => (c.t("wstyle.chat"), String::new(), true),
                     Item::Style => (
                         c.t("sb.style"),
                         c.t(&format!("v3d.style.{}", v.style.key())),
@@ -1490,6 +1535,7 @@ impl Painter<'_> {
             Some(Item::Warn) => self.acts.push(warn_act(v)),
             Some(Item::Gpu) => self.acts.push(Act::Note(NoteAct::TryCard)),
             Some(Item::Ai) => self.acts.push(ai_act(v.ai.as_ref(), v.faults)),
+            Some(Item::Chat) => self.acts.push(Act::ShowAi),
             Some(item) => {
                 egui::Popup::open_id(ui.ctx(), sb_id(salt_of(item)).with("popup"));
             }
@@ -1694,6 +1740,18 @@ impl Painter<'_> {
                     }
                 }
             }
+            Item::Way => {
+                let name = v.way.map_or(c.t("wstyle.way"), |s| c.t(super::work_style::name_key(s)));
+                let title = format!("{} \u{b7} {name}", c.t("wstyle.way"));
+                let resp = widgets::rich_tooltip(resp, th, &title, &c.t("wstyle.way.desc"), "");
+                self.way_menu(&resp, v);
+            }
+            Item::Chat => {
+                let resp = widgets::rich_tooltip(resp, th, &c.t("wstyle.chat"), &c.t("wstyle.chat.desc"), "");
+                if resp.clicked() {
+                    self.acts.push(Act::ShowAi);
+                }
+            }
             Item::Task => {}
         }
     }
@@ -1815,6 +1873,32 @@ impl Painter<'_> {
         });
         if let Some(id) = pick.filter(|id| *id != v.level_id) {
             self.acts.push(Act::Level(id));
+        }
+    }
+
+    fn way_menu(&mut self, resp: &egui::Response, v: &View) {
+        let mut pick: Option<&'static str> = None;
+        let (th, c) = (self.th, self.c);
+        let icons = &mut *self.icons;
+        up_menu(resp, |ui| {
+            section(ui, th, &c.t("wstyle.way"));
+            for s in super::work_style::Style::ALL {
+                let name = c.t(super::work_style::label_key(s));
+                let r = menu_row(ui, th, icons, None, &name, Trail::None, Some(s) == v.way);
+                let r = r.on_hover_text(c.t(&format!("cmd.{}.desc", s.command())));
+                if r.clicked() {
+                    pick = Some(s.command());
+                }
+            }
+            ui.separator();
+            let reset = c.t("cmd.ui.style.reset");
+            let r = menu_row(ui, th, icons, None, &reset, Trail::None, false);
+            if r.on_hover_text(c.t("cmd.ui.style.reset.desc")).clicked() {
+                pick = Some("ui.style.reset");
+            }
+        });
+        if let Some(cmd) = pick {
+            self.acts.push(Act::Run(cmd));
         }
     }
 
@@ -2020,6 +2104,8 @@ fn sb_id(salt: &str) -> egui::Id {
 fn salt_of(item: Item) -> &'static str {
     match item {
         Item::Level => "level",
+        Item::Way => "way",
+        Item::Chat => "chat",
         Item::Style => "style",
         Item::Perf => "perf",
         Item::Pick => "pick",

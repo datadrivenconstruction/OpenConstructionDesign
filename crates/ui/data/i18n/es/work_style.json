@@ -31,5 +31,9 @@
  "cmd.ui.style.draft2d": "Forma de trabajo: dibujo 2D",
  "cmd.ui.style.draft2d.desc": "Plano, línea de comandos y capas",
  "cmd.ui.style.reset": "Restablecer esta forma de trabajo",
- "cmd.ui.style.reset.desc": "Descartar sus cambios en la forma de trabajo actual y restaurar sus ajustes"
+ "cmd.ui.style.reset.desc": "Descartar sus cambios en la forma de trabajo actual y restaurar sus ajustes",
+ "wstyle.way": "Forma de trabajo",
+ "wstyle.way.desc": "Cambiar entre trabajar con IA, BIM a mano, 3D sencillo y dibujo 2D. Su proyecto no cambia.",
+ "wstyle.chat": "Asistente",
+ "wstyle.chat.desc": "Abrir el asistente de IA al lado"
 }

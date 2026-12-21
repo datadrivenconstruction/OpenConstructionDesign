@@ -127,6 +127,21 @@ impl Bundle {
     }
 }
 
+/// Catalog key of the short name of a style.
+pub fn name_key(s: Style) -> &'static str {
+    match s {
+        Style::Ai => "wstyle.ai",
+        Style::Bim => "wstyle.bim",
+        Style::Simple3d => "wstyle.simple3d",
+        Style::Draft2d => "wstyle.draft2d",
+    }
+}
+
+/// Same as `name_key`: the list of the status bar uses the names of the screen.
+pub fn label_key(s: Style) -> &'static str {
+    name_key(s)
+}
+
 impl EditorApp {
     /// The style in force; None until one was chosen.
     pub fn work_style(&self) -> Option<Style> {
@@ -251,6 +266,10 @@ pub const KEYS: &[&str] = &[
     "wstyle.draft2d.tip",
     "wstyle.skip",
     "wstyle.skip.tip",
+    "wstyle.way",
+    "wstyle.way.desc",
+    "wstyle.chat",
+    "wstyle.chat.desc",
 ];
 
 const CHIPS: [&str; 3] = ["wstyle.ai.chip1", "wstyle.ai.chip2", "wstyle.ai.chip3"];
