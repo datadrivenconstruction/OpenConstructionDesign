@@ -323,14 +323,20 @@ pub fn draw_tag_list(
             t.text
         };
         let anchor = to_s(v2(tag.anchor.0, tag.anchor.1));
-        if tag.spec.leader && !r.expand(2.0).contains(anchor) {
+        // a turned frame is wider on one side than the box it was made in: the leader meets its extent
+        let rb = {
+            let (sn, cs) = (tag.angle.sin().abs() as f32, tag.angle.cos().abs() as f32);
+            egui::Rect::from_center_size(r.center(), egui::vec2(r.width() * cs + r.height() * sn, r.width() * sn + r.height() * cs))
+        };
+        let rl = if tag.angle.abs() > 1e-6 { rb } else { r };
+        if tag.spec.leader && !rl.expand(2.0).contains(anchor) {
             // leader from the nearest frame point to the host, dot on the host
             // a bent leader runs from the frame to its elbow, then to the host
             let elbow = tag.elbow.map(|e| to_s(v2(e.0, e.1)));
             let tip = elbow.unwrap_or(anchor);
             let from = egui::pos2(
-                tip.x.clamp(r.left(), r.right()),
-                tip.y.clamp(r.top(), r.bottom()),
+                tip.x.clamp(rl.left(), rl.right()),
+                tip.y.clamp(rl.top(), rl.bottom()),
             );
             let mut pts = vec![from];
             pts.extend(elbow);

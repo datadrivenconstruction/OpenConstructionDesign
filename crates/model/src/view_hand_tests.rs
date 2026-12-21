@@ -91,3 +91,49 @@ fn an_old_file_gets_the_table_and_opens_unchanged() {
     assert!(back.view_hands(ViewKey::Section(sec)).unwrap().is_empty());
     assert!(back.draw_view_def(sec, &[]).unwrap().prims.iter().any(|p| matches!(p, ViewPrim::Level { .. })));
 }
+
+/// A file the last release wrote: no hand columns of `dim`, no `view_hand`, but dimensions, a tag
+/// and a section.
+#[test]
+fn a_file_of_the_last_release_opens_saves_and_reopens_with_its_annotations() {
+    use crate::{DimGeom, GridSpec, TagHost};
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    m.add_grid(&GridSpec::line("A", (2.0, -3.0), (2.0, 6.0))).unwrap();
+    m.auto_dimension(lv).unwrap();
+    let door: i64 = m.sql().query_row("SELECT id FROM opening WHERE kind='door' ORDER BY id", [], |r| r.get(0)).unwrap();
+    let tag = m.tag_element(lv, TagHost::Opening(door), false).unwrap();
+    let sec = section(&mut m);
+    let dims: Vec<_> = m.dims(lv).unwrap().into_iter().map(|d| (d.id, d.spec, d.geom)).collect();
+    let tags: Vec<_> = m.tags(lv).unwrap().into_iter().map(|t| (t.id, t.spec, t.head)).collect();
+    assert!(!dims.is_empty() && !tags.is_empty());
+    m.sql()
+        .execute_batch(
+            "ALTER TABLE dim DROP COLUMN hand; ALTER TABLE dim DROP COLUMN ex; ALTER TABLE dim DROP COLUMN ey;
+             ALTER TABLE dim DROP COLUMN rot; ALTER TABLE dim DROP COLUMN src; DROP TABLE view_hand;",
+        )
+        .unwrap();
+    let bytes = m.to_bytes().unwrap();
+    // opens: the columns and the table are there, nothing else changed
+    let mut old = Model::from_bytes(&bytes).unwrap();
+    let same = |m: &Model| {
+        let d: Vec<_> = m.dims(lv).unwrap().into_iter().map(|d| (d.id, d.spec, d.geom)).collect();
+        let t: Vec<_> = m.tags(lv).unwrap().into_iter().map(|t| (t.id, t.spec, t.head)).collect();
+        d == dims && t == tags
+    };
+    assert!(same(&old));
+    assert!(old.dims(lv).unwrap().iter().all(|d| !d.hand));
+    assert!(old.view_hands(ViewKey::Section(sec)).unwrap().is_empty());
+    // saves and reopens
+    let again = Model::from_bytes(&old.to_bytes().unwrap()).unwrap();
+    assert!(same(&again));
+    // the new edits work on it, save and come back
+    old.drag_tags(&[(tag, (3.0, 3.0))]).unwrap();
+    let key = levels(&old, sec)[0].0.clone();
+    old.set_view_hands(ViewKey::Section(sec), &[(key.clone(), Some((1.0, 1.0)))]).unwrap();
+    old.set_tag_orient(&[tag], crate::TagOrient::Vertical).unwrap();
+    let back = Model::from_bytes(&old.to_bytes().unwrap()).unwrap();
+    let t = back.tags(lv).unwrap().into_iter().find(|t| t.id == tag).unwrap();
+    assert!(t.hand && t.orient == crate::TagOrient::Vertical);
+    assert!(back.view_hands(ViewKey::Section(sec)).unwrap().contains_key(&key));
+    assert!(back.dims(lv).unwrap().iter().any(|d| matches!(d.geom, DimGeom::Linear(_))));
+}
