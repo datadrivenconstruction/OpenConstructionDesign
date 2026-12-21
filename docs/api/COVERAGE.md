@@ -533,6 +533,7 @@ Every interactive command is one row below, with one of these kinds.
 | `ui.theme.dark` | view |  | switches light or dark theme |
 | `ui.theme.light` | view |  | switches light or dark theme |
 | `view.3d` | nav |  | switch to 3D view |
+| `view.assembly_sheet` | api | `create_views` | assembly sheet of the selection; action assembly |
 | `view.axes_full` | view |  | full axes in plan HUD |
 | `view.close` | nav |  | close view |
 | `view.detail_level` | api | `set_view_props` | per-view detail level |

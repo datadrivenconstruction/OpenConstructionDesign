@@ -283,6 +283,17 @@ def sheet_list(g):
     return out
 
 
+@icon("assembly-sheet", "Assembly sheet")
+def assembly_sheet(g):
+    out = sheet_at(g, 2.75, 3.75, 21.25, 20.25, False)
+    box = [(12, 6.25), (15.75, 8.5), (15.75, 13), (12, 15.25), (8.25, 13), (8.25, 8.5)]
+    out.append(("L", g.poly(box, True)))
+    out.append(("D", g.poly([(8.25, 8.5), (12, 10.75), (15.75, 8.5)])))
+    out.append(("D", g.poly([(12, 10.75), (12, 15.25)])))
+    out.append(("D", g.p(("M", 6.75, 18.0), ("H", 17.25))))
+    return out
+
+
 @icon("sheet-set", "Sheet set")
 def sheet_set(g):
     return ([("L", g.p(("M", 10.75, 6.75), ("V", 2.75), ("H", 21.25), ("V", 13.25), ("H", 17.25))),

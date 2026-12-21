@@ -1195,15 +1195,16 @@ fn set_view_props() -> Schema {
 
 pub const CREATE_VIEWS: &str = "create_views";
 
-const CREATE_VIEWS_HELP: &str = "Plan: elevations adds the missing compass elevations around the walls; duplicate_sheet copies a sheet under the next number, with its views unless views is false; level_sheets adds a plan sheet for each level on no sheet yet, in the levels sheet set, formatted like sheet when given; drafting adds an empty drafting view at 1:10; sheet_list places the sheet list on sheet. Already so: no_effect. The answer names the new view_def, sheet, drafting view or schedule_place.";
+const CREATE_VIEWS_HELP: &str = "Plan: elevations adds the missing compass elevations around the walls; duplicate_sheet copies a sheet under the next number, with its views unless views is false; level_sheets adds a plan sheet for each level on no sheet yet, in the levels sheet set, formatted like sheet when given; drafting adds an empty drafting view at 1:10; sheet_list places the sheet list on sheet; assembly makes one sheet for elements (a fabrication sheet): plan, two elevations, a section and an isometric 3D view of only those elements, with overall dimensions, a parts list with materials and masses, the title block, at the finest scale that fits. Already so: no_effect. The answer names the new view_def, sheet, drafting view or schedule_place.";
 
 fn create_views() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("action", desc("What to add; the tool text explains each", enum_(&["elevations", "duplicate_sheet", "level_sheets", "drafting", "sheet_list"]))),
+        ("action", desc("What to add; the tool text explains each", enum_(&["elevations", "duplicate_sheet", "level_sheets", "drafting", "sheet_list", "assembly"]))),
         ("name", opt(desc("drafting only: the view's name, numbered on when taken; default the drafting command's name", str_max(80)))),
         ("sheet", opt(desc("Sheet id, number such as A-101, or name. duplicate_sheet: the one to copy; level_sheets: the one whose paper and title block the new sheets take (default a blank one); sheet_list: the one it goes on. Default the only sheet", one_of(vec![int(), str_()])))),
+        ("elements", opt(desc("assembly only: wall:3, comp:5 or family:Name (every placed instance)", arr(str_())))),
         ("views", opt(desc("duplicate_sheet only: copy its views, schedules and legends too (default true); false copies the sheet and title block only", bool_()))),
     ])
 }
@@ -3409,7 +3410,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("join_geometry", "Plan: join, unjoin or cut the geometry of two elements.", join_geometry).plan_item().with_effect(Effect::Overwrites),
     propose("rename_view", "Plan: rename a section or elevation.", rename_view).plan_item().with_effect(Effect::Overwrites),
     propose("convert_meshes", "Plan: turn imported meshes into native elements by their best fit; the rest stay meshes.", convert_meshes).plan_item().with_effect(Effect::Overwrites),
-    propose(CREATE_VIEWS, CREATE_VIEWS_HELP, create_views).plan_item(),
+    propose(CREATE_VIEWS, CREATE_VIEWS_HELP, create_views).plan_item().at_version(2),
     propose("set_value_source", "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment, or lock alone; lock with refs locks one parameter on many elements. In a family text use the source statement instead.", set_value_source).plan_item().at_version(3).with_effect(Effect::Overwrites),
     propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item().at_version(4),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(3),

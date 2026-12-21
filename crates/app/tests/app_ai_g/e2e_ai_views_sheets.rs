@@ -173,3 +173,22 @@ fn calls_that_cannot_apply_are_coded_and_leave_the_model_alone() {
         assert_eq!(live_hash(&ed.model), before, "{args}");
     }
 }
+
+#[test]
+fn an_assembly_sheet_by_the_assistant_matches_the_palette_command() {
+    let id: i64 = walls().model.sql().query_row("SELECT min(id) FROM wall", [], |r| r.get(0)).unwrap();
+    let args = json!({"title": "Assembly sheet", "action": "assembly", "elements": [format!("wall:{id}")]});
+    same_as_hand(walls, "assembly", args, |ed| {
+        sheet_view::assembly_make(ed, &[("wall".to_string(), id)], None, None).unwrap();
+    });
+}
+
+#[test]
+fn an_assembly_sheet_for_nothing_the_model_can_draw_is_refused_untouched() {
+    let mut ed = walls();
+    let before = live_hash(&ed.model);
+    let (_, provider) = run(&mut ed, vec![tool("create_views", json!({"title": "Assembly", "action": "assembly", "elements": ["wall:99999"]}))]);
+    let results = tool_results(&provider);
+    assert!(results[0].1, "{}", results[0].0);
+    assert_eq!(live_hash(&ed.model), before);
+}
