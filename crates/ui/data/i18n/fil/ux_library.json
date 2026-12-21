@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "Buksan ang isang family file (.fam, .ddcf), suriin ito at idagdag sa Aking library",
  "ux_library.from_file_off": "Walang library folder dito: nilo-load ang mga family file sa desktop app",
  "ux_library.file_filter": "Mga family file",
+ "ux_library.part_filter": "Mga 3D na piyesa (STEP, glTF, OBJ)",
  "ux_library.file_title": "I-load ang isang family file",
  "ux_library.preview": "Preview ng {file} · mga family: {n}",
  "ux_library.add": "Idagdag sa Aking library",

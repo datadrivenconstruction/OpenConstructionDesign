@@ -57,6 +57,32 @@ fn an_erp_without_the_route_is_not_found_and_an_empty_project_is_an_empty_book()
     assert!(matches!(l.client.element_status(&l.project_id), Err(LinkError::NotFound(_))));
 }
 
+#[test]
+fn only_a_valid_status_answer_means_the_erp_takes_quantities() {
+    let erp = MockErp::start();
+    let l = linked(&erp, "takes_qto");
+    let takes = || l.client.takes_qto(&l.project_id);
+    erp.state().statuses = (0..3).map(elem).collect();
+    assert!(takes());
+    let good = json!({"schema": "ddc-element-status/1", "project_id": l.project_id, "as_of": "2027-01-01T00:00:00Z",
+                      "currency": "EUR", "items": [], "total": 0, "offset": 0, "limit": 1});
+    let mut other = good.clone();
+    other["project_id"] = json!("another");
+    let mut newer = good.clone();
+    newer["schema"] = json!("ddc-element-status/9");
+    for (code, body) in [(401, json!({})), (403, json!({"detail": "no"})), (404, json!({"detail": "Not Found"})), (500, json!({})), (200, json!([])), (200, json!({"ok": true})), (200, other), (200, newer)] {
+        erp.state().status_reply = Some((code, body.clone()));
+        assert!(!takes(), "{code} {body}");
+    }
+    erp.state().status_reply = Some((200, good));
+    assert!(takes(), "a project without elements answers too");
+    erp.state().status_reply = None;
+    erp.state().no_status = true;
+    assert!(!takes(), "an ERP without the route");
+    drop(erp);
+    assert!(!takes(), "no connection");
+}
+
 fn st(status: WorkStatus, ps: Option<&str>, pf: Option<&str>, a_s: Option<&str>, af: Option<&str>) -> ElementStatus {
     let o = |x: Option<&str>| x.map(String::from);
     ElementStatus {

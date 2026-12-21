@@ -506,7 +506,13 @@ impl Default for Dlg {
 
 /// Yes/No question; `false` without a dialog in screenshot mode.
 pub fn confirm_yes_no(title: impl Into<String>, text: impl Into<String>) -> bool {
-    confirm_gated(crate::shot_press::native_blocked(), title, text)
+    confirm_gated(crate::shot_press::native_blocked() || os_box_in_page(), title, text)
+}
+
+/// A desktop build that plays the page has no OS message box: the answer is No. The real page asks
+/// with the browser's own question.
+fn os_box_in_page() -> bool {
+    cfg!(not(target_arch = "wasm32")) && crate::web_files::in_browser()
 }
 
 fn confirm_gated(blocked: bool, title: impl Into<String>, text: impl Into<String>) -> bool {
@@ -548,6 +554,16 @@ mod tests {
         assert!(Dlg::with_blocked(true).set_file_name("a.x").set_directory(".").save_file().is_none());
         assert!(Dlg::with_blocked(true).pick_folder().is_none());
         assert!(!confirm_gated(true, "t", "d"));
+    }
+
+    /// The screenshot flag is shared by the whole process, so the page needs a gate of its own.
+    #[test]
+    fn a_played_page_opens_no_os_message_box() {
+        assert!(!os_box_in_page());
+        crate::web_files::play(true);
+        let gated = os_box_in_page();
+        crate::web_files::play(false);
+        assert!(gated);
     }
 
     /// While the OS dialog is up the frame returns at once; the answer is applied as a command

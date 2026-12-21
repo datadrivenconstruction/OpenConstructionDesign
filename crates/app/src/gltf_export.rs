@@ -543,6 +543,7 @@ impl Steps {
     }
 
     let topo = m.toposolids().map_err(err)?;
+    g.copyright = ddc_io::site::web::export_credit(m);
     let mut bodies = vec![];
     crate::topo::append_scene(ed, &mut bodies);
     let dz = ed.elevation as f32;
@@ -850,6 +851,19 @@ mod tests {
         let row = g.materials.iter().find(|m| m.extras["material"] == name.as_str()).expect("row material");
         assert_eq!((row.roughness, row.metallic), (0.2, 0.9));
         assert_eq!(row.color[3], 1.0);
+    }
+
+    /// Terrain and surroundings from map services carry their credit in the file; a model without them has none.
+    #[test]
+    fn map_data_is_credited_in_the_file() {
+        crate::editor::ops_run::set_thread_exec(Some(std::sync::Arc::new(crate::ops_exec::ModelExec)));
+        let mut ed = Editor::new_in_memory().unwrap();
+        let plain = glb_json(&ddc_io::gltf::write_glb(&build(&mut ed, "t").unwrap().gltf).unwrap());
+        assert!(plain["asset"].get("copyright").is_none());
+        crate::site_map::demo_load(&mut ed).unwrap();
+        let j = glb_json(&ddc_io::gltf::write_glb(&build(&mut ed, "t").unwrap().gltf).unwrap());
+        let c = j["asset"]["copyright"].as_str().unwrap();
+        assert!(c.contains("OpenStreetMap contributors, ODbL") && c.contains("Kartverket"), "{c}");
     }
 
     #[test]

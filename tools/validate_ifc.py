@@ -412,6 +412,20 @@ def compare_expected(report: dict, expected: dict) -> list[str]:
     return out
 
 
+def grid_findings(g) -> list[str]:
+    """An IfcGrid needs axes in both directions and a FootPrint curve set."""
+    out = []
+    if not g.UAxes or not g.VAxes:
+        out.append(f"X004 #{g.id()} IfcGrid: axes in both directions needed (U {len(g.UAxes or ())}, V {len(g.VAxes or ())})")
+    reps = list(g.Representation.Representations) if getattr(g, "Representation", None) is not None else []
+    foot = any(
+        r.RepresentationIdentifier == "FootPrint" and any(i.is_a("IfcGeometricCurveSet") for i in r.Items) for r in reps
+    )
+    if not foot:
+        out.append(f"X005 #{g.id()} IfcGrid: no FootPrint representation of curves")
+    return out
+
+
 def external(path: str, required: bool) -> tuple[str, list[str]]:
     """('ok'|'skipped'|'failed', findings) from the optional external toolkit."""
     name = os.environ.get("DDC_IFC_TOOLKIT", "").strip()
@@ -431,6 +445,11 @@ def external(path: str, required: bool) -> tuple[str, list[str]]:
         out += [f"X001 schema: {s.get('message', s)}" for s in getattr(log, "statements", [])]
         settings = geom.settings()
         for p in f.by_type("IfcProduct"):
+            if p.is_a("IfcGrid"):
+                # a grid is axes and a curve set, no body: the toolkit builds no shape from it, so
+                # it is read by its parts instead
+                out += grid_findings(p)
+                continue
             if getattr(p, "Representation", None) is None:
                 continue
             try:

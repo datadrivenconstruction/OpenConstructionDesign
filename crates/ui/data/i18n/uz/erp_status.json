@@ -32,5 +32,6 @@
  "erp_status.under_construction": "Qurilmoqda",
  "erp_status.future": "Hali boshlanmagan",
  "erp.err.queued": "ERP bilan aloqa yo'q. Tahrir saqlanadi va keyingi yuborishda birinchi bo'lib ketadi.",
- "erp.err.queue_conflict": "Kutayotgan tahrir ERP'ning eskiroq tahriri asosida yaratilgan va yuborilmadi. U navbat papkasida qoladi; joriy modeldan qayta yuboring."
+ "erp.err.queue_conflict": "Kutayotgan tahrir ERP'ning eskiroq tahriri asosida yaratilgan va yuborilmadi. U navbat papkasida qoladi; joriy modeldan qayta yuboring.",
+ "erp.no_qto": "Miqdorlar yuborilmadi: bu ERP ularni hozircha qabul qilmaydi"
 }

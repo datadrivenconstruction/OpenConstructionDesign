@@ -18,6 +18,7 @@ pub const OPS_DRY_RUN: &str = "ops_dry_run";
 pub const OPS_PROPOSE: &str = "ops_propose";
 pub const PROJECT_INFO: &str = "project_info";
 pub const EXPORT_IFC: &str = "export_ifc";
+pub const EXPORT_ENERGY: &str = "export_energy";
 pub const DRAFT_STATUS: &str = "draft_status";
 pub const DISCARD_DRAFT: &str = "discard_draft";
 pub const REQUEST_APPLY: &str = "request_apply";
@@ -85,6 +86,16 @@ const fn session(name: &'static str, summary: &'static str, input: fn() -> Schem
     propose(name, summary, input).as_kind(Kind::Session)
 }
 
+fn export_energy_args() -> Schema {
+    obj(vec![(
+        "file",
+        desc(
+            "Plain file name ending in .gbxml or .xml (gbXML 7.03) or .idf (EnergyPlus 24.2), no folders. It is written into the project's exports folder",
+            str_max(120),
+        ),
+    )])
+}
+
 fn export_args() -> Schema {
     obj(vec![(
         "file",
@@ -95,7 +106,7 @@ fn export_args() -> Schema {
     )])
 }
 
-static ONLY_HERE: [ToolSpec; 12] = [
+static ONLY_HERE: [ToolSpec; 13] = [
     session(CHANGESET_BEGIN, "Start a group of writes in your draft. Pass the returned handle to each following call. A failed write answers op_failed with its own error and leaves nothing; earlier writes stay. Pass atomic: true to take the whole group out on any failure.", begin).at_version(2),
     // a commit may carry a deletion
     session(CHANGESET_COMMIT, "Close the group: its writes stay queued in your draft until the person presses Apply. Answers queued with the draft number and pending_user.", commit).with_effect(Effect::Overwrites),
@@ -108,6 +119,7 @@ static ONLY_HERE: [ToolSpec; 12] = [
     propose(OPS_PROPOSE, "Dry-run an ops envelope and leave it on a plan card for the person. It is applied only when the person presses Apply; this tool never writes. Follow it with plan_status.", envelope),
     read(PROJECT_INFO, "Project file name, units, levels with element counts, and model totals.", status),
     propose(EXPORT_IFC, "Write the project as an IFC file into the project's exports folder (next to the saved project). Only a plain file name is accepted; the model does not change.", export_args).as_kind(Kind::Export),
+    propose(EXPORT_ENERGY, "Write the analytical energy model of the project into the project's exports folder: gbXML 7.03 (.gbxml, .xml) or an EnergyPlus 24.2 input file (.idf). Spaces come from the rooms, surfaces from walls, slabs and roofs with their neighbours, windows and doors, constructions with layers and U-values from the types. Answers the counts and what had to be assumed. Only a plain file name is accepted; the model does not change.", export_energy_args).as_kind(Kind::Export),
     read(JOURNAL_READ, "The project's edit journal, oldest first after a seq: who made each edit, when, its title and why, and its ops envelope when it has one. Replay an entry by passing its envelope to ops_propose.", journal_args),
 ];
 

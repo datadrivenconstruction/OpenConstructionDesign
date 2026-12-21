@@ -32,5 +32,6 @@
  "erp_status.under_construction": "In uitvoering",
  "erp_status.future": "Nog niet gestart",
  "erp.err.queued": "Geen verbinding met het ERP. De revisie blijft bewaard en gaat bij de volgende verzending als eerste mee.",
- "erp.err.queue_conflict": "Een wachtende revisie was gebouwd op een oudere ERP-revisie en is niet verzonden. Ze blijft in de wachtrijmap; verzend opnieuw vanuit het huidige model."
+ "erp.err.queue_conflict": "Een wachtende revisie was gebouwd op een oudere ERP-revisie en is niet verzonden. Ze blijft in de wachtrijmap; verzend opnieuw vanuit het huidige model.",
+ "erp.no_qto": "Hoeveelheden zijn niet verzonden: dit ERP accepteert ze nog niet"
 }

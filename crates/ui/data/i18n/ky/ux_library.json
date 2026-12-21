@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "Үй-бүлө файлын (.fam, .ddcf) ачып, текшерип, «Менин китепканама» кошуу",
  "ux_library.from_file_off": "Бул жерде китепкана папкасы жок: үй-бүлө файлдары иш тактасы колдонмосунда жүктөлөт",
  "ux_library.file_filter": "Үй-бүлө файлдары",
+ "ux_library.part_filter": "3D тетиктер (STEP, glTF, OBJ)",
  "ux_library.file_title": "Үй-бүлө файлын жүктөө",
  "ux_library.preview": "{file} алдын ала көрүү · үй-бүлөлөр: {n}",
  "ux_library.add": "«Менин китепканама» кошуу",

@@ -1,0 +1,6 @@
+{
+ "api.cmd.family_export": "הצעת משפחה לשמירה כקובץ תלת-ממדי (glTF או STEP)",
+ "ai.tool.family_export": "מכין קובץ תלת-ממדי של משפחה",
+ "ai.family_export.offer": "עוזר ה-AI מציע לייצא את המשפחה {name} כ-{ext}",
+ "ai.family_export.save": "שמירה כקובץ תלת-ממדי"
+}

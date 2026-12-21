@@ -1,0 +1,314 @@
+{
+ "version": 0.6,
+ "generator": "written by hand for this repository, CC0 1.0",
+ "osm3s": {
+  "copyright": "invented content in the Overpass answer format; no OpenStreetMap data"
+ },
+ "elements": [
+  {
+   "type": "way",
+   "id": 101,
+   "tags": {
+    "building": "yes",
+    "height": "14",
+    "name": "Block A"
+   },
+   "geometry": [
+    {
+     "lat": 48.1372,
+     "lon": 11.5765
+    },
+    {
+     "lat": 48.1372,
+     "lon": 11.577
+    },
+    {
+     "lat": 48.1375,
+     "lon": 11.577
+    },
+    {
+     "lat": 48.1375,
+     "lon": 11.5765
+    },
+    {
+     "lat": 48.1372,
+     "lon": 11.5765
+    }
+   ]
+  },
+  {
+   "type": "way",
+   "id": 102,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "5"
+   },
+   "geometry": [
+    {
+     "lat": 48.1371,
+     "lon": 11.5772
+    },
+    {
+     "lat": 48.1371,
+     "lon": 11.5776
+    },
+    {
+     "lat": 48.1374,
+     "lon": 11.5776
+    },
+    {
+     "lat": 48.1374,
+     "lon": 11.5772
+    },
+    {
+     "lat": 48.1371,
+     "lon": 11.5772
+    }
+   ]
+  },
+  {
+   "type": "way",
+   "id": 103,
+   "tags": {
+    "building": "residential",
+    "height": "9"
+   },
+   "geometry": [
+    {
+     "lat": 48.1368,
+     "lon": 11.5752
+    },
+    {
+     "lat": 48.1368,
+     "lon": 11.5757
+    },
+    {
+     "lat": 48.1371,
+     "lon": 11.5757
+    },
+    {
+     "lat": 48.1371,
+     "lon": 11.5752
+    },
+    {
+     "lat": 48.1368,
+     "lon": 11.5752
+    }
+   ]
+  },
+  {
+   "type": "way",
+   "id": 104,
+   "tags": {
+    "building": "yes",
+    "building:levels": "3"
+   },
+   "geometry": [
+    {
+     "lat": 48.1376,
+     "lon": 11.5758
+    },
+    {
+     "lat": 48.1376,
+     "lon": 11.5762
+    },
+    {
+     "lat": 48.1379,
+     "lon": 11.5762
+    },
+    {
+     "lat": 48.1379,
+     "lon": 11.5758
+    },
+    {
+     "lat": 48.1376,
+     "lon": 11.5758
+    }
+   ]
+  },
+  {
+   "type": "way",
+   "id": 201,
+   "tags": {
+    "highway": "residential",
+    "name": "Example Street"
+   },
+   "geometry": [
+    {
+     "lat": 48.137,
+     "lon": 11.5745
+    },
+    {
+     "lat": 48.13705,
+     "lon": 11.5755
+    },
+    {
+     "lat": 48.137,
+     "lon": 11.5765
+    },
+    {
+     "lat": 48.13695,
+     "lon": 11.5775
+    },
+    {
+     "lat": 48.137,
+     "lon": 11.5785
+    }
+   ]
+  },
+  {
+   "type": "way",
+   "id": 202,
+   "tags": {
+    "highway": "primary"
+   },
+   "geometry": [
+    {
+     "lat": 48.136,
+     "lon": 11.5763
+    },
+    {
+     "lat": 48.1372,
+     "lon": 11.5763
+    },
+    {
+     "lat": 48.1385,
+     "lon": 11.5763
+    }
+   ]
+  },
+  {
+   "type": "way",
+   "id": 301,
+   "tags": {
+    "natural": "water"
+   },
+   "geometry": [
+    {
+     "lat": 48.1374,
+     "lon": 11.574
+    },
+    {
+     "lat": 48.1374,
+     "lon": 11.5746
+    },
+    {
+     "lat": 48.1377,
+     "lon": 11.5746
+    },
+    {
+     "lat": 48.1377,
+     "lon": 11.574
+    },
+    {
+     "lat": 48.1374,
+     "lon": 11.574
+    }
+   ]
+  },
+  {
+   "type": "way",
+   "id": 401,
+   "tags": {
+    "leisure": "park",
+    "name": "Example Park"
+   },
+   "geometry": [
+    {
+     "lat": 48.1376,
+     "lon": 11.5766
+    },
+    {
+     "lat": 48.1376,
+     "lon": 11.5775
+    },
+    {
+     "lat": 48.1381,
+     "lon": 11.5775
+    },
+    {
+     "lat": 48.1381,
+     "lon": 11.5766
+    },
+    {
+     "lat": 48.1376,
+     "lon": 11.5766
+    }
+   ]
+  },
+  {
+   "type": "relation",
+   "id": 501,
+   "tags": {
+    "type": "multipolygon",
+    "building": "yes",
+    "height": "12"
+   },
+   "members": [
+    {
+     "type": "way",
+     "ref": 511,
+     "role": "outer",
+     "geometry": [
+      {
+       "lat": 48.1366,
+       "lon": 11.5778
+      },
+      {
+       "lat": 48.1366,
+       "lon": 11.5784
+      },
+      {
+       "lat": 48.1371,
+       "lon": 11.5784
+      },
+      {
+       "lat": 48.1371,
+       "lon": 11.5778
+      },
+      {
+       "lat": 48.1366,
+       "lon": 11.5778
+      }
+     ]
+    },
+    {
+     "type": "way",
+     "ref": 512,
+     "role": "inner",
+     "geometry": [
+      {
+       "lat": 48.1368,
+       "lon": 11.578
+      },
+      {
+       "lat": 48.1368,
+       "lon": 11.5782
+      },
+      {
+       "lat": 48.1369,
+       "lon": 11.5782
+      },
+      {
+       "lat": 48.1369,
+       "lon": 11.578
+      },
+      {
+       "lat": 48.1368,
+       "lon": 11.578
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "node",
+   "id": 601,
+   "lat": 48.1374,
+   "lon": 11.576,
+   "tags": {
+    "natural": "tree"
+   }
+  }
+ ]
+}

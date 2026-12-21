@@ -1,0 +1,6 @@
+{
+ "api.cmd.family_export": "Đề xuất lưu một họ thành tệp 3D (glTF hoặc STEP)",
+ "ai.tool.family_export": "Đang chuẩn bị tệp 3D của một họ",
+ "ai.family_export.offer": "Trợ lý AI đề xuất xuất họ {name} dưới dạng {ext}",
+ "ai.family_export.save": "Lưu thành tệp 3D"
+}

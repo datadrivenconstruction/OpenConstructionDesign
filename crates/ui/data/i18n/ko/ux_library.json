@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "패밀리 파일(.fam, .ddcf)을 열어 검사한 뒤 내 라이브러리에 추가합니다",
  "ux_library.from_file_off": "여기에는 라이브러리 폴더가 없습니다. 패밀리 파일은 데스크톱 앱에서 불러올 수 있습니다",
  "ux_library.file_filter": "패밀리 파일",
+ "ux_library.part_filter": "3D 부품(STEP, glTF, OBJ)",
  "ux_library.file_title": "패밀리 파일 불러오기",
  "ux_library.preview": "{file} 미리 보기 · 패밀리: {n}",
  "ux_library.add": "내 라이브러리에 추가",

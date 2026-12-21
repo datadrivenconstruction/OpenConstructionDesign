@@ -1,0 +1,6 @@
+{
+ "api.cmd.family_export": "Отбасын 3D файл (glTF немесе STEP) ретінде сақтауға ұсыну",
+ "ai.tool.family_export": "Отбасының 3D файлын дайындау",
+ "ai.family_export.offer": "AI көмекшісі {name} отбасын {ext} ретінде экспорттауды ұсынады",
+ "ai.family_export.save": "3D файл ретінде сақтау"
+}

@@ -110,6 +110,52 @@ pub fn effective_crop(m: &Model, v: &ViewportDef) -> Result<Option<[f64; 4]>, Sh
 
 /// Drawing of a viewport's view in model coordinates.
 pub fn view_drawing(m: &Model, v: &ViewportDef) -> Result<PlanView, SheetError> {
+    // the views of an assembly sheet show the elements it was made for and nothing else
+    let only = super::assembly::sheet_elements(m, v.sheet)?;
+    if let (ViewRef::View3d(id), Some(only)) = (&v.view, &only) {
+        return m.draw_view3d_only(*id, Some(only)).map_err(me);
+    }
+    if let (ViewRef::View(id), Some(only)) = (&v.view, &only) {
+        // a section or an elevation is built anew from the chosen elements
+        let mut d = m.draw_view_def_only(*id, &m.grid_axes(None).map_err(me)?, only).map_err(me)?;
+        ddc_model::Model::isolate_prims(&mut d.prims, only);
+        d.bbox = extent(&d);
+        return Ok(d);
+    }
+    let mut d = plain_drawing(m, v)?;
+    if let Some(only) = &only {
+        ddc_model::Model::isolate_prims(&mut d.prims, only);
+        let plan = matches!(v.view, ViewRef::Plan { .. });
+        if plan {
+            d.prims.retain(|p| !matches!(p, ViewPrim::Anno { .. } | ViewPrim::Annot { .. } | ViewPrim::Measure { .. }));
+        }
+        d.bbox = extent(&d);
+        if plan {
+            // the overall size is that of the elements, not of the marks and lines about them
+            let own: Vec<ViewPrim> = d
+                .prims
+                .iter()
+                .filter(|p| {
+                    matches!(
+                        p,
+                        ViewPrim::Cut { .. }
+                            | ViewPrim::SectionCut { .. }
+                            | ViewPrim::Edge { .. }
+                            | ViewPrim::DoorLeaf { .. }
+                            | ViewPrim::WindowLine { .. }
+                            | ViewPrim::CurtainLine { .. }
+                    )
+                })
+                .cloned()
+                .collect();
+            let dims = super::assembly::overall_dims(extent(&PlanView { prims: own, bbox: d.bbox }));
+            d.prims.extend(dims);
+        }
+    }
+    Ok(d)
+}
+
+fn plain_drawing(m: &Model, v: &ViewportDef) -> Result<PlanView, SheetError> {
     match v.view {
         ViewRef::Plan { level, .. }
             if m.plan_range_saved(level).map_err(me)?.is_some() =>
@@ -1071,6 +1117,12 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         None => (num(&st["stamp"], "w"), num(&st["stamp"], "h")),
     };
     let stamp_top = frame_bottom + sh;
+    // data from open maps is printed with its source
+    let credit = crate::site::web::project_attribution(m);
+    if !credit.is_empty() {
+        let mut pen = Pen { out: &mut dr.marks, vp: None };
+        pen.text([frame_left + 2.0, frame_bottom + 1.5], 2.0, 0.0, &credit, TITLES);
+    }
     let mut room_top = stamp_top;
     let mut stamp_left = right - sw;
     // a template with revision rows shows them itself

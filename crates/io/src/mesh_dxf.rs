@@ -31,12 +31,20 @@ pub struct DxfOptions {
     pub sections: Vec<SectionCut>,
     pub faces: bool,
     pub units: Units,
+    /// Credit of open map data in the model, written on layer `DDC-CREDIT`; empty: none.
+    pub credit: String,
 }
 
 /// Height of a plan cut above its level (m).
 pub const PLAN_CUT: f64 = 1.2;
 
 impl DxfOptions {
+    /// With the credit line of the open map data of the model (see `site::web::export_credit`).
+    pub fn with_credit(mut self, credit: String) -> Self {
+        self.credit = credit;
+        self
+    }
+
     /// One plan per level (`(name, elevation)`) at [`PLAN_CUT`], a section along X and one
     /// along Y through the middle of the set, and the 3D faces. Without levels: one plan at
     /// [`PLAN_CUT`] above the lowest point.
@@ -72,6 +80,7 @@ impl DxfOptions {
             ],
             faces: true,
             units,
+            credit: String::new(),
         }
     }
 }
@@ -235,6 +244,17 @@ pub fn build(set: &MeshSet, o: &DxfOptions) -> Result<(DxfDocument, DxfStats), S
         }
         view(&mut doc, &mut layers, &mut stats, &sc.name, segs);
     }
+    if !o.credit.is_empty() {
+        layers.entry("DDC-CREDIT".into()).or_insert(None);
+        doc.entities.push(Entity::Text(Text {
+            common: crate::dxf::Common::on_layer("DDC-CREDIT"),
+            pos: s([lo[0], lo[1] - 4.0 * title_h, 0.0]),
+            height: title_h * k,
+            text: o.credit.clone(),
+            rotation: 0.0,
+            style: None,
+        }));
+    }
     if o.faces {
         for p in &set.parts {
             let layer = format!("3D-{}", layer_name(&p.category));
@@ -298,6 +318,19 @@ mod tests {
     }
 
     #[test]
+    fn the_credit_of_map_data_is_written_as_text_on_its_own_layer() {
+        let s = two_cubes();
+        let o = DxfOptions::standard(&s, &[], Units::Metre);
+        let none = crate::dxf::read_str(&write_string(&s, &o).unwrap().0).unwrap();
+        assert!(!none.layers.iter().any(|l| l.name == "DDC-CREDIT"));
+        let credit = "\u{a9} OpenStreetMap contributors, ODbL".to_string();
+        let (text, _) = write_string(&s, &o.with_credit(credit.clone())).unwrap();
+        let back = crate::dxf::read_str(&text).unwrap();
+        assert!(back.layers.iter().any(|l| l.name == "DDC-CREDIT"));
+        assert!(back.entities.iter().any(|e| matches!(e, Entity::Text(t) if t.common.layer == "DDC-CREDIT" && t.text == credit)));
+    }
+
+    #[test]
     fn opens_in_our_reader_with_layers_cuts_and_faces() {
         let mut s = two_cubes();
         s.parts[1].category = "wall".into();
@@ -306,6 +339,7 @@ mod tests {
             sections: vec![SectionCut { name: "S".into(), origin: [0.0, 0.5], dir: [1.0, 0.0] }],
             faces: true,
             units: Units::Millimetre,
+            credit: String::new(),
         };
         let (text, st) = write_string(&s, &o).unwrap();
         let back = crate::dxf::read_str(&text).unwrap();
@@ -351,6 +385,7 @@ mod tests {
             sections: vec![],
             faces: false,
             units: Units::Metre,
+            credit: String::new(),
         };
         let (doc, st) = build(&s, &o).unwrap();
         assert_eq!(st.views, 1);

@@ -93,6 +93,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "export_schedule": ("export", True, False, 2),
     "extend_line": ("edit", False, True, 1),
     "family_draft": ("session", False, False, 2),
+    "family_export": ("export", True, False, 1),
     "family_find": ("query", True, False, 1),
     "family_quick": ("session", False, False, 1),
     "family_read": ("query", True, False, 1),
@@ -114,6 +115,8 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "isolate_elements": ("view", True, False, 2),
     "join_elements": ("edit", False, True, 2),
     "join_geometry": ("edit", False, True, 1),
+    "journal_read": ("query", True, False, 1),
+    "layout_services": ("edit", False, False, 1),
     "list_boundary_links": ("query", True, False, 1),
     "list_generators": ("query", True, False, 1),
     "list_groups": ("query", True, False, 1),
@@ -158,6 +161,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "place_rooms": ("edit", False, False, 3),
     "place_viewport": ("edit", False, True, 1),
     "plan_from_image": ("edit", False, False, 2),
+    "plan_rooms": ("query", True, False, 1),
     "plan_semantics": ("query", True, False, 1),
     "plan_station": ("edit", False, False, 2),
     "plan_status": ("session", True, False, 1),
@@ -195,6 +199,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "run_checks": ("query", True, False, 2),
     "run_generator": ("edit", False, False, 1),
     "run_script": ("edit", False, False, 2),
+    "save_version": ("export", True, False, 1),
     "save_view3d": ("edit", False, True, 1),
     "scale_elements": ("edit", False, True, 2),
     "schedule": ("query", True, False, 1),
@@ -205,7 +210,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "select_similar": ("view", True, False, 2),
     "set_3d_view": ("view", True, False, 1),
     "set_georef": ("edit", False, True, 1),
-    "set_material": ("edit", False, True, 2),
+    "set_material": ("edit", False, True, 3),
     "set_project_units": ("edit", False, True, 1),
     "set_rule": ("edit", False, True, 1),
     "set_value_source": ("edit", False, True, 3),
@@ -318,6 +323,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "export_schedule": (frozenset(["cat"]), frozenset(["cat", "classification", "columns", "filter", "filters", "group", "group_by", "path", "sort", "subtotals", "title"])),
     "extend_line": (frozenset(["line", "line_at", "title", "to"]), frozenset(["line", "line_at", "title", "to", "to_at", "why"])),
     "family_draft": (frozenset([]), frozenset(["base_family", "name", "patch", "text"])),
+    "family_export": (frozenset(["name"]), frozenset(["format", "name", "path", "type"])),
     "family_find": (frozenset(["query"]), frozenset(["category", "host", "query"])),
     "family_quick": (frozenset(["brief"]), frozenset(["base_family", "brief", "target"])),
     "family_read": (frozenset(["name"]), frozenset(["name"])),
@@ -339,6 +345,8 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "isolate_elements": (frozenset(["target"]), frozenset(["mode", "target"])),
     "join_elements": (frozenset(["action", "target", "title"]), frozenset(["action", "target", "title", "why"])),
     "join_geometry": (frozenset(["action", "first", "second", "title"]), frozenset(["action", "first", "second", "title", "why"])),
+    "journal_read": (frozenset([]), frozenset(["after", "limit"])),
+    "layout_services": (frozenset(["title"]), frozenset(["plant_room", "shaft", "systems", "title", "why"])),
     "list_boundary_links": (frozenset(["host"]), frozenset(["host"])),
     "list_generators": (frozenset([]), frozenset([])),
     "list_groups": (frozenset([]), frozenset(["group"])),
@@ -383,6 +391,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "place_rooms": (frozenset(["level", "title"]), frozenset(["height", "kind", "level", "name", "title", "why"])),
     "place_viewport": (frozenset(["sheet", "title", "view"]), frozenset(["at", "scale", "sheet", "title", "view", "why"])),
     "plan_from_image": (frozenset(["id", "title"]), frozenset(["calibrate", "dpi", "height_m", "id", "length_m", "level", "min_confidence", "offset", "page", "plan", "px_per_m", "rooms", "scale", "title", "why", "width_m"])),
+    "plan_rooms": (frozenset([]), frozenset(["base", "options", "outline", "remove", "rooms", "storeys"])),
     "plan_semantics": (frozenset([]), frozenset(["title"])),
     "plan_station": (frozenset([]), frozenset(["lang", "origin", "rules", "title", "why"])),
     "plan_status": (frozenset([]), frozenset([])),
@@ -420,6 +429,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "run_checks": (frozenset([]), frozenset(["rules", "scope", "since"])),
     "run_generator": (frozenset(["id", "params"]), frozenset(["id", "params", "variants"])),
     "run_script": (frozenset(["script", "title"]), frozenset(["allow_many", "more", "params", "script", "title", "why"])),
+    "save_version": (frozenset(["name"]), frozenset(["author", "branch_to", "id", "message", "name"])),
     "save_view3d": (frozenset(["name", "title"]), frozenset(["caps", "delete", "distance", "name", "ortho", "pitch", "section_box", "style", "target", "title", "why", "yaw"])),
     "scale_elements": (frozenset(["center", "factor", "target", "title"]), frozenset(["center", "copy", "factor", "target", "title", "why"])),
     "schedule": (frozenset(["cat"]), frozenset(["cat", "columns", "filter", "group"])),
@@ -430,7 +440,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "select_similar": (frozenset(["target"]), frozenset(["match", "scope", "target"])),
     "set_3d_view": (frozenset([]), frozenset(["fit", "section_box"])),
     "set_georef": (frozenset(["title"]), frozenset(["crs", "crs_name", "eastings", "height", "northings", "rotation", "scale", "title", "vertical_datum", "why"])),
-    "set_material": (frozenset(["name", "title"]), frozenset(["color", "ior", "look", "metallic", "name", "opacity", "roughness", "texture", "tile", "title", "why"])),
+    "set_material": (frozenset(["name", "title"]), frozenset(["color", "ior", "joint", "look", "metallic", "name", "opacity", "rate", "rate_unit", "roughness", "texture", "tile", "title", "unit_size", "why"])),
     "set_project_units": (frozenset(["length_unit", "title"]), frozenset(["length_unit", "title", "why"])),
     "set_rule": (frozenset(["rules"]), frozenset(["project", "rules", "title", "why"])),
     "set_value_source": (frozenset(["name", "title"]), frozenset(["attachment", "clear", "confidence", "lock", "name", "page", "quote", "ref", "refs", "title", "url", "why"])),
@@ -706,8 +716,8 @@ class Tools:
 
         Args:
             title: Item title, shown to the person
-            program: Rooms
-            {level,rooms:[{name,area}],adjacent:[[a,b]],entry,width,depth}|{storeys:[those+use],roof,variant(s)}
+            program:
+            {layout}|{level,rooms:[{name,area}],adjacent:[[a,b]],entry,width,depth}|{storeys:[..+use],roof,variant(s)}
             why: One-sentence reason, for the history
         """
         return self._run("author_scene", {"title": title, "families": families, "grids": grids, "levels": levels, "program": program, "roofs": roofs, "rooms": rooms, "slabs": slabs, "structure": structure, "walls": walls, "why": why})
@@ -880,7 +890,7 @@ class Tools:
         return self._run("compare_variants", {"n": n, "project": project, "seed": seed, "vary": vary})
 
     def compare_versions(self, *, from_: int, to: int | None = None) -> Any:
-        """Compare two kept versions, or one with the open model: changes from `from` to `to` (omit `to` for the open model), as counts by table and the changed elements with their changed fields. Reading only.
+        """Compare two kept versions, or one with the open model: changes from `from` to `to` (omit `to` for the open model), as counts by table, the changed elements with their changed fields, and volume, area and cost changes by material. Reading only.
 
         Kind: query; read only: True; registry version 1.
 
@@ -1557,8 +1567,9 @@ class Tools:
             show: Categories to show again
             standard: Frame and title block
             views: What it is about: plans, sections, elevations, all; or level:ID,
-            view:ID, a view's name; or a table: doors, windows, rooms, a schedule's
-            name, a text document such as doc:description, doc:rooms
+            view:ID, view3d:ID, a view's name (saved 3D views too); or a table: doors,
+            windows, rooms, a schedule's name, a text document such as doc:description,
+            doc:rooms
             why: One-sentence reason, for the history
         """
         return self._run("edit_sheets", {"title": title, "arrange": arrange, "crop": crop, "dimension": dimension, "fields": fields, "hide": hide, "name": name, "paper": paper, "remove": remove, "renumber_from": renumber_from, "scale": scale, "section_through": section_through, "sheet": sheet, "show": show, "standard": standard, "views": views, "why": why})
@@ -1772,6 +1783,21 @@ class Tools:
             text: Definition text, at most 200 KB
         """
         return self._run("family_draft", {"base_family": base_family, "name": name, "patch": patch, "text": text})
+
+    def family_export(self, *, name: str, format: Literal["glb", "step"] | None = None, path: str | None = None, type: str | None = None) -> Any:
+        """Offer a family as a 3D file: glTF 2.0 (.glb) or STEP AP242 (.step), one node or part per body, one type. The person confirms the card and, without `path`, picks the file. `path` is a relative name in the project folder. Nothing is written here.
+
+        Kind: export; read only: True; registry version 1.
+
+        Args:
+            name: A project or built-in family name
+            format: glb (glTF 2.0, default) or step (AP242); the extension of `path`
+            wins
+            path: Relative .glb, .step or .stp file name in the project folder, e.g.
+            out/valve.glb; the person confirms on the card
+            type: Type of the family to export; none: its first type
+        """
+        return self._run("family_export", {"name": name, "format": format, "path": path, "type": type})
 
     def family_find(self, *, query: str, category: str | None = None, host: Literal["none", "wall", "floor", "ceiling", "face"] | None = None) -> Any:
         """Look here first: known families and parameters.
@@ -2011,6 +2037,33 @@ class Tools:
             why: One-sentence reason, for the history
         """
         return self._run("join_geometry", {"action": action, "first": first, "second": second, "title": title, "why": why})
+
+    def journal_read(self, *, after: int | None = None, limit: int | None = None) -> Any:
+        """The project's edit journal, oldest first after a seq: who made each edit, when, its title and why, and its ops envelope when it has one. Replay an entry by passing its envelope to ops_propose.
+
+        Kind: query; read only: True; registry version 1.
+
+        Args:
+            after: Journal seq to read after; 0 or left out reads from the first entry
+            limit: Most entries to answer, 1 to 200 (default 50)
+        """
+        return self._run("journal_read", {"after": after, "limit": limit})
+
+    def layout_services(self, *, title: str, plant_room: str | None = None, shaft: str | None = None, systems: list[Literal["drainage", "ventilation", "sprinklers", "heating", "cooling", "water", "power"]] | None = None, why: str | None = None) -> Any:
+        """Plan: services of the whole building in one call: terminals by room use and load, plant, risers through all storeys, every system routed and sized from its plant. Use it first when asked for services, ventilation, heating, cooling, plumbing, electrics or sprinklers of a building. Replies per system what is connected, assumptions and what is left; pass on that sizing is preliminary.
+
+        Kind: edit; read only: False; registry version 1.
+
+        Args:
+            title: Item title, shown to the person
+            plant_room: Room of the plant, number or name; default a technical or store
+            room
+            shaft: shaft:4 for the risers; default a place free on every storey
+            systems: Default: what the building needs (sprinklers only in large or tall
+            ones)
+            why: One-sentence reason, for the history
+        """
+        return self._run("layout_services", {"title": title, "plant_room": plant_room, "shaft": shaft, "systems": systems, "why": why})
 
     def list_boundary_links(self, *, host: str) -> Any:
         """Edges of the outline sketch of a floor, roof, ceiling or shaft: index, ends, and for an edge that follows a wall its wall, offset and state (linked, source_lost, cannot_follow).
@@ -2479,7 +2532,12 @@ class Tools:
             north|south|east|west|wall:ID, families? a row along it}
             items: Library family and type, at [x, y] or [x, y, z] in metres (z above
             the level, default 0), rotation_deg, optional system ref mep_system:3 to
-            connect to, optional flow
+            connect to, optional flow. Host and side are picked (host
+            wall|wall:ID|floor|ceiling forces a face family). snap
+            grid|wall|room_center; face wall|door|center|comp:ID|[x, y]; around comp:ID
+            + count seats it; along wall:ID + count or spacing_m. An element in the way
+            or a point in a wall is refused, a door swing or wall reached into is
+            warned, each with a free spot; overlap true skips it
             level: Level id, level:ID or full name; default the current level
             why: One-sentence reason, for the history
         """
@@ -2584,6 +2642,27 @@ class Tools:
             width_m: Width of the drawn plan (its ink, left to right), metres
         """
         return self._run("plan_from_image", {"id": id, "title": title, "calibrate": calibrate, "dpi": dpi, "height_m": height_m, "length_m": length_m, "level": level, "min_confidence": min_confidence, "offset": offset, "page": page, "plan": plan, "px_per_m": px_per_m, "rooms": rooms, "scale": scale, "why": why, "width_m": width_m})
+
+    def plan_rooms(self, *, base: str | None = None, options: dict[str, Any] | None = None, outline: list[list[float]] | None = None, remove: list[str] | None = None, rooms: list[dict[str, Any]] | None = None, storeys: int | None = None) -> Any:
+        """Floor plans from a list of rooms on any outline, each measured: areas, corridor share, daylight, wet stacks, doors. Replies 1 to 3 plans with ids, or what does not fit in m2. Writes nothing: author_scene program {layout: id} builds one. base + changed rooms corrects a plan, the rest stays.
+
+        Kind: query; read only: True; registry version 1.
+
+        Args:
+            base: Plan id to correct
+            options: {storey_height 3, corridor m, tolerance 0.1, grid m, columns,
+            stairs 0..2, lift, front: entrance edge, blind: [{edge, storeys}] no
+            windows, roof: flat|gable|hip, variants 3}
+            outline: Corners [x, y] or [x, y, bend] (how far the edge to the next
+            bulges). None: a bar
+            remove: With base: rooms to drop
+            rooms: {name, use, area m2, count, storey: 0 | [1,2] | each, near:[names],
+            link:[names] (a door), in: name (entered from it), daylight, wet, min_side,
+            rooms:[..] of a flat}. No corridors, stairs or lifts. With base: only new or
+            changed ones
+            storeys: Rooms without a storey are spread
+        """
+        return self._run("plan_rooms", {"base": base, "options": options, "outline": outline, "remove": remove, "rooms": rooms, "storeys": storeys})
 
     def plan_semantics(self, *, title: str | None = None) -> Any:
         """What generator stages read of the open model: storeys and roof, spaces with kind and unit, walls by role, openings, shafts by kind, stairs, fixtures. Kinds: RoomKind property, else the room name; unresolved lists rooms of unknown kind, unmatched the components outside the built-in library.
@@ -2729,7 +2808,7 @@ class Tools:
         return self._run("query_relations", {"ref": ref, "rel": rel, "limit": limit, "offset": offset})
 
     def query_spatial(self, *, cats: list[str] | None = None, inside: dict[str, Any] | None = None, intersects: dict[str, Any] | None = None, limit: int | None = None, near: dict[str, Any] | None = None, offset: int | None = None, on_level: int | None = None, ray: dict[str, Any] | None = None) -> Any:
-        """Spatial query, one of near, inside, intersects, on_level, ray. Lengths in metres. Hits are refs sorted by distance then id, cut to limit (default 20); `more` counts the rest.
+        """Spatial query, one of near, inside, intersects, on_level, ray. Lengths in metres. Hits are refs sorted by distance then id, cut to limit (default 20); `more` counts the rest; `set` holds every hit as a target {"set": id}.
 
         Kind: query; read only: True; registry version 2.
 
@@ -3048,7 +3127,7 @@ class Tools:
         return self._run("run_generator", {"id": id, "params": params, "variants": variants})
 
     def run_script(self, *, script: str, title: str, allow_many: bool | None = None, more: bool | None = None, params: dict[str, Any] | None = None, why: str | None = None) -> Any:
-        """Plan: build geometry with a deterministic script, for many parts (frames, domes, stairs, patterns). Syntax: `local x = 1`, `for i = 1, n do ... end`, `if a then ... end`, `function f(a) return a end`, tables {1, 2} and {k = v}, `--` comments, math.*. No files, network, clock or random. Units in the script are metres and radians; write lengths as len("1200 mm") or mm(1200), angles as deg(30). Stdlib: param(name, default, {min, max}) (bounds of a value with a unit carry a unit too: min = "2 m") declares an input the person can change later (default "12 m" is a length); vec3(x, y, z) with + - * and :dot :cross :length :unit; translate(v), rot_x/rot_y/rot_z(a), rot(axis, a), m1 * m2, m * v, m * form; profile.rect(w, h), circle(r), ring(ro, ri), chs(d, t), rhs(w, h, t), shs(b, t), i, h, c, t, l(h, b, t), polygon({{x, y}, ...}), named("IPE 200") from the catalog, list(); forms: extrude(prof, a, b) a member from point a to b, sweep(path, prof) with polyline({p, ...}, closed) or arc(centre, r, a0, a1) in plan, revolve(prof, centre, r, angle), loft({{profile = p, at = v}, ...}), transform(form, m); pattern(form, n, m), pattern_linear(form, n, step), pattern_radial(form, n, total_angle, centre) give lists of forms; part(name, form, material) and parts(name, forms, material) make elements; member{from = a, to = b, profile = "HEA 200", role = "column"} makes one straight member of any section (the role gives its IFC class: column, beam, brace, chord, diagonal...), slab{outline = {{0, 0}, {6, 0}, {6, 4}}, z = 3, thickness = "200 mm", holes = {...}} a flat slab with its top at z; group(name, function or list) and define_component(name, forms) + place(comp, at, rot, role) give parts stable keys group/name (a role such as "blade" or "gondola" also makes the placed group a component of that name, which counts and schedules read); boolean(cut|union|intersect, part, form) turns an extruded part without a material into a mass and adds the tool and the linked result as masses, a rerun cannot change such a part; constrain(coincident|distance|parallel|perpendicular, a, b, value) is checked at once to 1 mm; measure(a, b) or measure(x) reports a length; assert(cond, message). Blocks build whole structures from one options table with shared nodes: tower, space_frame, arch, vault, helix_stair, helix_ramp, fins, bridge, stadium_roof, surface_grid over surf.*, hypar_umbrella, membrane, perforated_panel; end with audit{strict = true} (missed nodes, clashes, floating parts); script_recipes lists their options and worked examples. A script longer than one reply allows (a call cut off as invalid JSON) goes in parts: run_script with more=true for each part but the last. Limits: 2 s CPU, 256 MB, 200000 steps and 20000 elements unless allow_many. Errors come back with line, column and a hint. Apply stores the script as a recipe; rerun_recipe changes its params later. Draft only: nothing reaches the model before Apply.
+        """Plan: build geometry with a deterministic script, for many parts (frames, domes, stairs, patterns). Syntax: `local x = 1`, `for i = 1, n do ... end`, `if a then ... end`, `function f(a) return a end`, tables {1, 2} and {k = v}, `--` comments, math.*. No files, network, clock or random. Units in the script are metres and radians; write lengths as len("1200 mm") or mm(1200), angles as deg(30). Stdlib: param(name, default, {min, max}) (bounds of a value with a unit carry a unit too: min = "2 m") declares an input the person can change later (default "12 m" is a length); vec3(x, y, z) with + - * and :dot :cross :length :unit; translate(v), rot_x/rot_y/rot_z(a), rot(axis, a), m1 * m2, m * v, m * form; profile.rect(w, h), circle(r), ring(ro, ri), chs(d, t), rhs(w, h, t), shs(b, t), i, h, c, t, l(h, b, t), polygon({{x, y}, ...}), named("IPE 200") from the catalog, list(); forms: extrude(prof, a, b) a member from point a to b, sweep(path, prof) with polyline({p, ...}, closed) or arc(centre, r, a0, a1) in plan, revolve(prof, centre, r, angle) a ring sweep, revolve_axis({{r, z}, ...}, a, b, angle) a solid of revolution about the axis a-b (a dome, vase, bulb), loft({{profile = p, at = v}, ...}), transform(form, m); pattern(form, n, m), pattern_linear(form, n, step), pattern_radial(form, n, total_angle, centre) give lists of forms; part(name, form, material) and parts(name, forms, material) make elements; member{from = a, to = b, profile = "HEA 200", role = "column"} makes one straight member of any section (the role gives its IFC class: column, beam, brace, chord, diagonal...), slab{outline = {{0, 0}, {6, 0}, {6, 4}}, z = 3, thickness = "200 mm", holes = {...}} a flat slab with its top at z; group(name, function or list) and define_component(name, forms) + place(comp, at, rot, role) give parts stable keys group/name (a role such as "blade" or "gondola" also makes the placed group a component of that name, which counts and schedules read); boolean(cut|union|intersect, part, form) turns an extruded part without a material into a mass and adds the tool and the linked result as masses, a rerun cannot change such a part; constrain(coincident|distance|parallel|perpendicular, a, b, value) is checked at once to 1 mm; measure(a, b) or measure(x) reports a length; assert(cond, message). Blocks build whole structures from one options table with shared nodes: tower, space_frame, arch, vault, helix_stair, helix_ramp, fins, bridge, stadium_roof, surface_grid over surf.*, hypar_umbrella, membrane, perforated_panel; end with audit{strict = true} (missed nodes, clashes, floating parts); script_recipes lists their options and worked examples. A script longer than one reply allows (a call cut off as invalid JSON) goes in parts: run_script with more=true for each part but the last. Limits: 2 s CPU, 256 MB, 200000 steps and 20000 elements unless allow_many. Errors come back with line, column and a hint. Apply stores the script as a recipe; rerun_recipe changes its params later. Draft only: nothing reaches the model before Apply.
 
         Kind: edit; read only: False; registry version 2.
 
@@ -3063,6 +3142,20 @@ class Tools:
             why: One-sentence reason, for the history
         """
         return self._run("run_script", {"script": script, "title": title, "allow_many": allow_many, "more": more, "params": params, "why": why})
+
+    def save_version(self, *, name: str, author: str | None = None, branch_to: str | None = None, id: int | None = None, message: str | None = None) -> Any:
+        """Keep the saved project file as a named version (name, author, message) that thinning never drops; with `id`, rename that version instead; with `id` and `branch_to`, start a new project file from it (a relative .ddc name in the project folder, never overwritten). Unsaved edits are not in it: save first.
+
+        Kind: export; read only: True; registry version 1.
+
+        Args:
+            name: Name of the version, e.g. Issued for tender
+            author: Who made it
+            branch_to: New project file, a relative .ddc name in the project folder
+            id: Id of a kept version to rename or branch, from list_versions
+            message: What changed and why
+        """
+        return self._run("save_version", {"name": name, "author": author, "branch_to": branch_to, "id": id, "message": message})
 
     def save_view3d(self, *, name: str, title: str, caps: bool | None = None, delete: bool | None = None, distance: float | None = None, ortho: bool | None = None, pitch: float | None = None, section_box: list[float] | None = None, style: str | None = None, target: list[float] | None = None, why: str | None = None, yaw: float | None = None) -> Any:
         """Plan: save a named 3D view with its camera (target, distance, heading, elevation, projection), visual style and optional section box, as Save view in the 3D view does; a name already saved is replaced, delete: true removes it. One undo step.
@@ -3222,27 +3315,33 @@ class Tools:
         """
         return self._run("set_georef", {"title": title, "crs": crs, "crs_name": crs_name, "eastings": eastings, "height": height, "northings": northings, "rotation": rotation, "scale": scale, "vertical_datum": vertical_datum, "why": why})
 
-    def set_material(self, *, name: str, title: str, color: str | None = None, ior: float | None = None, look: str | None = None, metallic: float | None = None, opacity: float | None = None, roughness: float | None = None, texture: Literal["brick", "concrete", "wood", "tile", "metal", "glass", "grass", "stone", "gravel", "soil", "asphalt", "plaster", "roof_tile", "insulation", "water", "steel_plate", "rubber"] | None = None, tile: float | None = None, why: str | None = None) -> Any:
+    def set_material(self, *, name: str, title: str, color: str | None = None, ior: float | None = None, joint: float | None = None, look: str | None = None, metallic: float | None = None, opacity: float | None = None, rate: float | None = None, rate_unit: Literal["m2", "m3", "m", "pcs", "kg"] | None = None, roughness: float | None = None, texture: Literal["brick", "concrete", "wood", "tile", "metal", "glass", "grass", "stone", "gravel", "soil", "asphalt", "plaster", "roof_tile", "insulation", "water", "steel_plate", "rubber"] | None = None, tile: float | None = None, unit_size: list[float] | None = None, why: str | None = None) -> Any:
         """Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it by name in layers, create_geometry parts and fields. Already so: no_effect.
 
-        Kind: edit; read only: False; registry version 2.
+        Kind: edit; read only: False; registry version 3.
 
         Args:
             name: Material name; a new name becomes a project material
             title: Item title, shown to the person
             color: Base colour #RRGGBB; overrides the class colour
             ior: Refraction index 1 to 3, glass 1.5, water 1.33
+            joint: Joint added to each side of unit_size, metres; default 0
             look: Library class from list_materials.library, e.g. steel, concrete,
             timber, glass, brick, render, grass
             metallic: 0 dielectric to 1 bare metal; default: the class value
             opacity: 1 opaque to 0 clear; default: opaque unless the class is glass
+            rate: Price of one rate_unit for the cost estimate (quantities group_by
+            cost); needs rate_unit
+            rate_unit: m2, m3, m, pcs or kg
             roughness: Surface roughness 0 (mirror) to 1 (matt); default: the class
             value
             texture: Built-in texture
             tile: Texture repeat in metres; default: the class tile
+            unit_size: One piece (brick, block) [length, width, height] in metres: pcs =
+            volume / piece with joint
             why: One-sentence reason, for the history
         """
-        return self._run("set_material", {"name": name, "title": title, "color": color, "ior": ior, "look": look, "metallic": metallic, "opacity": opacity, "roughness": roughness, "texture": texture, "tile": tile, "why": why})
+        return self._run("set_material", {"name": name, "title": title, "color": color, "ior": ior, "joint": joint, "look": look, "metallic": metallic, "opacity": opacity, "rate": rate, "rate_unit": rate_unit, "roughness": roughness, "texture": texture, "tile": tile, "unit_size": unit_size, "why": why})
 
     def set_project_units(self, *, length_unit: Literal["m", "mm", "cm", "ft", "in"], title: str, why: str | None = None) -> Any:
         """Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in). Lengths in the model stay in metres. Already so: no_effect.
@@ -3899,8 +3998,8 @@ class AsyncTools:
 
         Args:
             title: Item title, shown to the person
-            program: Rooms
-            {level,rooms:[{name,area}],adjacent:[[a,b]],entry,width,depth}|{storeys:[those+use],roof,variant(s)}
+            program:
+            {layout}|{level,rooms:[{name,area}],adjacent:[[a,b]],entry,width,depth}|{storeys:[..+use],roof,variant(s)}
             why: One-sentence reason, for the history
         """
         return await self._run("author_scene", {"title": title, "families": families, "grids": grids, "levels": levels, "program": program, "roofs": roofs, "rooms": rooms, "slabs": slabs, "structure": structure, "walls": walls, "why": why})
@@ -4073,7 +4172,7 @@ class AsyncTools:
         return await self._run("compare_variants", {"n": n, "project": project, "seed": seed, "vary": vary})
 
     async def compare_versions(self, *, from_: int, to: int | None = None) -> Any:
-        """Compare two kept versions, or one with the open model: changes from `from` to `to` (omit `to` for the open model), as counts by table and the changed elements with their changed fields. Reading only.
+        """Compare two kept versions, or one with the open model: changes from `from` to `to` (omit `to` for the open model), as counts by table, the changed elements with their changed fields, and volume, area and cost changes by material. Reading only.
 
         Kind: query; read only: True; registry version 1.
 
@@ -4750,8 +4849,9 @@ class AsyncTools:
             show: Categories to show again
             standard: Frame and title block
             views: What it is about: plans, sections, elevations, all; or level:ID,
-            view:ID, a view's name; or a table: doors, windows, rooms, a schedule's
-            name, a text document such as doc:description, doc:rooms
+            view:ID, view3d:ID, a view's name (saved 3D views too); or a table: doors,
+            windows, rooms, a schedule's name, a text document such as doc:description,
+            doc:rooms
             why: One-sentence reason, for the history
         """
         return await self._run("edit_sheets", {"title": title, "arrange": arrange, "crop": crop, "dimension": dimension, "fields": fields, "hide": hide, "name": name, "paper": paper, "remove": remove, "renumber_from": renumber_from, "scale": scale, "section_through": section_through, "sheet": sheet, "show": show, "standard": standard, "views": views, "why": why})
@@ -4965,6 +5065,21 @@ class AsyncTools:
             text: Definition text, at most 200 KB
         """
         return await self._run("family_draft", {"base_family": base_family, "name": name, "patch": patch, "text": text})
+
+    async def family_export(self, *, name: str, format: Literal["glb", "step"] | None = None, path: str | None = None, type: str | None = None) -> Any:
+        """Offer a family as a 3D file: glTF 2.0 (.glb) or STEP AP242 (.step), one node or part per body, one type. The person confirms the card and, without `path`, picks the file. `path` is a relative name in the project folder. Nothing is written here.
+
+        Kind: export; read only: True; registry version 1.
+
+        Args:
+            name: A project or built-in family name
+            format: glb (glTF 2.0, default) or step (AP242); the extension of `path`
+            wins
+            path: Relative .glb, .step or .stp file name in the project folder, e.g.
+            out/valve.glb; the person confirms on the card
+            type: Type of the family to export; none: its first type
+        """
+        return await self._run("family_export", {"name": name, "format": format, "path": path, "type": type})
 
     async def family_find(self, *, query: str, category: str | None = None, host: Literal["none", "wall", "floor", "ceiling", "face"] | None = None) -> Any:
         """Look here first: known families and parameters.
@@ -5204,6 +5319,33 @@ class AsyncTools:
             why: One-sentence reason, for the history
         """
         return await self._run("join_geometry", {"action": action, "first": first, "second": second, "title": title, "why": why})
+
+    async def journal_read(self, *, after: int | None = None, limit: int | None = None) -> Any:
+        """The project's edit journal, oldest first after a seq: who made each edit, when, its title and why, and its ops envelope when it has one. Replay an entry by passing its envelope to ops_propose.
+
+        Kind: query; read only: True; registry version 1.
+
+        Args:
+            after: Journal seq to read after; 0 or left out reads from the first entry
+            limit: Most entries to answer, 1 to 200 (default 50)
+        """
+        return await self._run("journal_read", {"after": after, "limit": limit})
+
+    async def layout_services(self, *, title: str, plant_room: str | None = None, shaft: str | None = None, systems: list[Literal["drainage", "ventilation", "sprinklers", "heating", "cooling", "water", "power"]] | None = None, why: str | None = None) -> Any:
+        """Plan: services of the whole building in one call: terminals by room use and load, plant, risers through all storeys, every system routed and sized from its plant. Use it first when asked for services, ventilation, heating, cooling, plumbing, electrics or sprinklers of a building. Replies per system what is connected, assumptions and what is left; pass on that sizing is preliminary.
+
+        Kind: edit; read only: False; registry version 1.
+
+        Args:
+            title: Item title, shown to the person
+            plant_room: Room of the plant, number or name; default a technical or store
+            room
+            shaft: shaft:4 for the risers; default a place free on every storey
+            systems: Default: what the building needs (sprinklers only in large or tall
+            ones)
+            why: One-sentence reason, for the history
+        """
+        return await self._run("layout_services", {"title": title, "plant_room": plant_room, "shaft": shaft, "systems": systems, "why": why})
 
     async def list_boundary_links(self, *, host: str) -> Any:
         """Edges of the outline sketch of a floor, roof, ceiling or shaft: index, ends, and for an edge that follows a wall its wall, offset and state (linked, source_lost, cannot_follow).
@@ -5672,7 +5814,12 @@ class AsyncTools:
             north|south|east|west|wall:ID, families? a row along it}
             items: Library family and type, at [x, y] or [x, y, z] in metres (z above
             the level, default 0), rotation_deg, optional system ref mep_system:3 to
-            connect to, optional flow
+            connect to, optional flow. Host and side are picked (host
+            wall|wall:ID|floor|ceiling forces a face family). snap
+            grid|wall|room_center; face wall|door|center|comp:ID|[x, y]; around comp:ID
+            + count seats it; along wall:ID + count or spacing_m. An element in the way
+            or a point in a wall is refused, a door swing or wall reached into is
+            warned, each with a free spot; overlap true skips it
             level: Level id, level:ID or full name; default the current level
             why: One-sentence reason, for the history
         """
@@ -5777,6 +5924,27 @@ class AsyncTools:
             width_m: Width of the drawn plan (its ink, left to right), metres
         """
         return await self._run("plan_from_image", {"id": id, "title": title, "calibrate": calibrate, "dpi": dpi, "height_m": height_m, "length_m": length_m, "level": level, "min_confidence": min_confidence, "offset": offset, "page": page, "plan": plan, "px_per_m": px_per_m, "rooms": rooms, "scale": scale, "why": why, "width_m": width_m})
+
+    async def plan_rooms(self, *, base: str | None = None, options: dict[str, Any] | None = None, outline: list[list[float]] | None = None, remove: list[str] | None = None, rooms: list[dict[str, Any]] | None = None, storeys: int | None = None) -> Any:
+        """Floor plans from a list of rooms on any outline, each measured: areas, corridor share, daylight, wet stacks, doors. Replies 1 to 3 plans with ids, or what does not fit in m2. Writes nothing: author_scene program {layout: id} builds one. base + changed rooms corrects a plan, the rest stays.
+
+        Kind: query; read only: True; registry version 1.
+
+        Args:
+            base: Plan id to correct
+            options: {storey_height 3, corridor m, tolerance 0.1, grid m, columns,
+            stairs 0..2, lift, front: entrance edge, blind: [{edge, storeys}] no
+            windows, roof: flat|gable|hip, variants 3}
+            outline: Corners [x, y] or [x, y, bend] (how far the edge to the next
+            bulges). None: a bar
+            remove: With base: rooms to drop
+            rooms: {name, use, area m2, count, storey: 0 | [1,2] | each, near:[names],
+            link:[names] (a door), in: name (entered from it), daylight, wet, min_side,
+            rooms:[..] of a flat}. No corridors, stairs or lifts. With base: only new or
+            changed ones
+            storeys: Rooms without a storey are spread
+        """
+        return await self._run("plan_rooms", {"base": base, "options": options, "outline": outline, "remove": remove, "rooms": rooms, "storeys": storeys})
 
     async def plan_semantics(self, *, title: str | None = None) -> Any:
         """What generator stages read of the open model: storeys and roof, spaces with kind and unit, walls by role, openings, shafts by kind, stairs, fixtures. Kinds: RoomKind property, else the room name; unresolved lists rooms of unknown kind, unmatched the components outside the built-in library.
@@ -5922,7 +6090,7 @@ class AsyncTools:
         return await self._run("query_relations", {"ref": ref, "rel": rel, "limit": limit, "offset": offset})
 
     async def query_spatial(self, *, cats: list[str] | None = None, inside: dict[str, Any] | None = None, intersects: dict[str, Any] | None = None, limit: int | None = None, near: dict[str, Any] | None = None, offset: int | None = None, on_level: int | None = None, ray: dict[str, Any] | None = None) -> Any:
-        """Spatial query, one of near, inside, intersects, on_level, ray. Lengths in metres. Hits are refs sorted by distance then id, cut to limit (default 20); `more` counts the rest.
+        """Spatial query, one of near, inside, intersects, on_level, ray. Lengths in metres. Hits are refs sorted by distance then id, cut to limit (default 20); `more` counts the rest; `set` holds every hit as a target {"set": id}.
 
         Kind: query; read only: True; registry version 2.
 
@@ -6241,7 +6409,7 @@ class AsyncTools:
         return await self._run("run_generator", {"id": id, "params": params, "variants": variants})
 
     async def run_script(self, *, script: str, title: str, allow_many: bool | None = None, more: bool | None = None, params: dict[str, Any] | None = None, why: str | None = None) -> Any:
-        """Plan: build geometry with a deterministic script, for many parts (frames, domes, stairs, patterns). Syntax: `local x = 1`, `for i = 1, n do ... end`, `if a then ... end`, `function f(a) return a end`, tables {1, 2} and {k = v}, `--` comments, math.*. No files, network, clock or random. Units in the script are metres and radians; write lengths as len("1200 mm") or mm(1200), angles as deg(30). Stdlib: param(name, default, {min, max}) (bounds of a value with a unit carry a unit too: min = "2 m") declares an input the person can change later (default "12 m" is a length); vec3(x, y, z) with + - * and :dot :cross :length :unit; translate(v), rot_x/rot_y/rot_z(a), rot(axis, a), m1 * m2, m * v, m * form; profile.rect(w, h), circle(r), ring(ro, ri), chs(d, t), rhs(w, h, t), shs(b, t), i, h, c, t, l(h, b, t), polygon({{x, y}, ...}), named("IPE 200") from the catalog, list(); forms: extrude(prof, a, b) a member from point a to b, sweep(path, prof) with polyline({p, ...}, closed) or arc(centre, r, a0, a1) in plan, revolve(prof, centre, r, angle), loft({{profile = p, at = v}, ...}), transform(form, m); pattern(form, n, m), pattern_linear(form, n, step), pattern_radial(form, n, total_angle, centre) give lists of forms; part(name, form, material) and parts(name, forms, material) make elements; member{from = a, to = b, profile = "HEA 200", role = "column"} makes one straight member of any section (the role gives its IFC class: column, beam, brace, chord, diagonal...), slab{outline = {{0, 0}, {6, 0}, {6, 4}}, z = 3, thickness = "200 mm", holes = {...}} a flat slab with its top at z; group(name, function or list) and define_component(name, forms) + place(comp, at, rot, role) give parts stable keys group/name (a role such as "blade" or "gondola" also makes the placed group a component of that name, which counts and schedules read); boolean(cut|union|intersect, part, form) turns an extruded part without a material into a mass and adds the tool and the linked result as masses, a rerun cannot change such a part; constrain(coincident|distance|parallel|perpendicular, a, b, value) is checked at once to 1 mm; measure(a, b) or measure(x) reports a length; assert(cond, message). Blocks build whole structures from one options table with shared nodes: tower, space_frame, arch, vault, helix_stair, helix_ramp, fins, bridge, stadium_roof, surface_grid over surf.*, hypar_umbrella, membrane, perforated_panel; end with audit{strict = true} (missed nodes, clashes, floating parts); script_recipes lists their options and worked examples. A script longer than one reply allows (a call cut off as invalid JSON) goes in parts: run_script with more=true for each part but the last. Limits: 2 s CPU, 256 MB, 200000 steps and 20000 elements unless allow_many. Errors come back with line, column and a hint. Apply stores the script as a recipe; rerun_recipe changes its params later. Draft only: nothing reaches the model before Apply.
+        """Plan: build geometry with a deterministic script, for many parts (frames, domes, stairs, patterns). Syntax: `local x = 1`, `for i = 1, n do ... end`, `if a then ... end`, `function f(a) return a end`, tables {1, 2} and {k = v}, `--` comments, math.*. No files, network, clock or random. Units in the script are metres and radians; write lengths as len("1200 mm") or mm(1200), angles as deg(30). Stdlib: param(name, default, {min, max}) (bounds of a value with a unit carry a unit too: min = "2 m") declares an input the person can change later (default "12 m" is a length); vec3(x, y, z) with + - * and :dot :cross :length :unit; translate(v), rot_x/rot_y/rot_z(a), rot(axis, a), m1 * m2, m * v, m * form; profile.rect(w, h), circle(r), ring(ro, ri), chs(d, t), rhs(w, h, t), shs(b, t), i, h, c, t, l(h, b, t), polygon({{x, y}, ...}), named("IPE 200") from the catalog, list(); forms: extrude(prof, a, b) a member from point a to b, sweep(path, prof) with polyline({p, ...}, closed) or arc(centre, r, a0, a1) in plan, revolve(prof, centre, r, angle) a ring sweep, revolve_axis({{r, z}, ...}, a, b, angle) a solid of revolution about the axis a-b (a dome, vase, bulb), loft({{profile = p, at = v}, ...}), transform(form, m); pattern(form, n, m), pattern_linear(form, n, step), pattern_radial(form, n, total_angle, centre) give lists of forms; part(name, form, material) and parts(name, forms, material) make elements; member{from = a, to = b, profile = "HEA 200", role = "column"} makes one straight member of any section (the role gives its IFC class: column, beam, brace, chord, diagonal...), slab{outline = {{0, 0}, {6, 0}, {6, 4}}, z = 3, thickness = "200 mm", holes = {...}} a flat slab with its top at z; group(name, function or list) and define_component(name, forms) + place(comp, at, rot, role) give parts stable keys group/name (a role such as "blade" or "gondola" also makes the placed group a component of that name, which counts and schedules read); boolean(cut|union|intersect, part, form) turns an extruded part without a material into a mass and adds the tool and the linked result as masses, a rerun cannot change such a part; constrain(coincident|distance|parallel|perpendicular, a, b, value) is checked at once to 1 mm; measure(a, b) or measure(x) reports a length; assert(cond, message). Blocks build whole structures from one options table with shared nodes: tower, space_frame, arch, vault, helix_stair, helix_ramp, fins, bridge, stadium_roof, surface_grid over surf.*, hypar_umbrella, membrane, perforated_panel; end with audit{strict = true} (missed nodes, clashes, floating parts); script_recipes lists their options and worked examples. A script longer than one reply allows (a call cut off as invalid JSON) goes in parts: run_script with more=true for each part but the last. Limits: 2 s CPU, 256 MB, 200000 steps and 20000 elements unless allow_many. Errors come back with line, column and a hint. Apply stores the script as a recipe; rerun_recipe changes its params later. Draft only: nothing reaches the model before Apply.
 
         Kind: edit; read only: False; registry version 2.
 
@@ -6256,6 +6424,20 @@ class AsyncTools:
             why: One-sentence reason, for the history
         """
         return await self._run("run_script", {"script": script, "title": title, "allow_many": allow_many, "more": more, "params": params, "why": why})
+
+    async def save_version(self, *, name: str, author: str | None = None, branch_to: str | None = None, id: int | None = None, message: str | None = None) -> Any:
+        """Keep the saved project file as a named version (name, author, message) that thinning never drops; with `id`, rename that version instead; with `id` and `branch_to`, start a new project file from it (a relative .ddc name in the project folder, never overwritten). Unsaved edits are not in it: save first.
+
+        Kind: export; read only: True; registry version 1.
+
+        Args:
+            name: Name of the version, e.g. Issued for tender
+            author: Who made it
+            branch_to: New project file, a relative .ddc name in the project folder
+            id: Id of a kept version to rename or branch, from list_versions
+            message: What changed and why
+        """
+        return await self._run("save_version", {"name": name, "author": author, "branch_to": branch_to, "id": id, "message": message})
 
     async def save_view3d(self, *, name: str, title: str, caps: bool | None = None, delete: bool | None = None, distance: float | None = None, ortho: bool | None = None, pitch: float | None = None, section_box: list[float] | None = None, style: str | None = None, target: list[float] | None = None, why: str | None = None, yaw: float | None = None) -> Any:
         """Plan: save a named 3D view with its camera (target, distance, heading, elevation, projection), visual style and optional section box, as Save view in the 3D view does; a name already saved is replaced, delete: true removes it. One undo step.
@@ -6415,27 +6597,33 @@ class AsyncTools:
         """
         return await self._run("set_georef", {"title": title, "crs": crs, "crs_name": crs_name, "eastings": eastings, "height": height, "northings": northings, "rotation": rotation, "scale": scale, "vertical_datum": vertical_datum, "why": why})
 
-    async def set_material(self, *, name: str, title: str, color: str | None = None, ior: float | None = None, look: str | None = None, metallic: float | None = None, opacity: float | None = None, roughness: float | None = None, texture: Literal["brick", "concrete", "wood", "tile", "metal", "glass", "grass", "stone", "gravel", "soil", "asphalt", "plaster", "roof_tile", "insulation", "water", "steel_plate", "rubber"] | None = None, tile: float | None = None, why: str | None = None) -> Any:
+    async def set_material(self, *, name: str, title: str, color: str | None = None, ior: float | None = None, joint: float | None = None, look: str | None = None, metallic: float | None = None, opacity: float | None = None, rate: float | None = None, rate_unit: Literal["m2", "m3", "m", "pcs", "kg"] | None = None, roughness: float | None = None, texture: Literal["brick", "concrete", "wood", "tile", "metal", "glass", "grass", "stone", "gravel", "soil", "asphalt", "plaster", "roof_tile", "insulation", "water", "steel_plate", "rubber"] | None = None, tile: float | None = None, unit_size: list[float] | None = None, why: str | None = None) -> Any:
         """Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it by name in layers, create_geometry parts and fields. Already so: no_effect.
 
-        Kind: edit; read only: False; registry version 2.
+        Kind: edit; read only: False; registry version 3.
 
         Args:
             name: Material name; a new name becomes a project material
             title: Item title, shown to the person
             color: Base colour #RRGGBB; overrides the class colour
             ior: Refraction index 1 to 3, glass 1.5, water 1.33
+            joint: Joint added to each side of unit_size, metres; default 0
             look: Library class from list_materials.library, e.g. steel, concrete,
             timber, glass, brick, render, grass
             metallic: 0 dielectric to 1 bare metal; default: the class value
             opacity: 1 opaque to 0 clear; default: opaque unless the class is glass
+            rate: Price of one rate_unit for the cost estimate (quantities group_by
+            cost); needs rate_unit
+            rate_unit: m2, m3, m, pcs or kg
             roughness: Surface roughness 0 (mirror) to 1 (matt); default: the class
             value
             texture: Built-in texture
             tile: Texture repeat in metres; default: the class tile
+            unit_size: One piece (brick, block) [length, width, height] in metres: pcs =
+            volume / piece with joint
             why: One-sentence reason, for the history
         """
-        return await self._run("set_material", {"name": name, "title": title, "color": color, "ior": ior, "look": look, "metallic": metallic, "opacity": opacity, "roughness": roughness, "texture": texture, "tile": tile, "why": why})
+        return await self._run("set_material", {"name": name, "title": title, "color": color, "ior": ior, "joint": joint, "look": look, "metallic": metallic, "opacity": opacity, "rate": rate, "rate_unit": rate_unit, "roughness": roughness, "texture": texture, "tile": tile, "unit_size": unit_size, "why": why})
 
     async def set_project_units(self, *, length_unit: Literal["m", "mm", "cm", "ft", "in"], title: str, why: str | None = None) -> Any:
         """Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in). Lengths in the model stay in metres. Already so: no_effect.

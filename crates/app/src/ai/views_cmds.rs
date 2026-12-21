@@ -23,6 +23,8 @@ pub enum ViewsStep {
     LevelSheets(crate::sheet_view::LevelSheets),
     Drafting { name: String },
     SheetList(ddc_model::SchedulePlace),
+    /// Elements and what `plan_assembly` was asked; words and units as the project has them.
+    Assembly { keys: Vec<(String, i64)>, paper: Option<String>, scale: Option<f64>, lang: ddc_ui::Lang, units: ddc_io::sheets::LengthUnits },
 }
 
 impl ViewsStep {
@@ -34,6 +36,10 @@ impl ViewsStep {
             }
             ViewsStep::DuplicateSheet { sheet, views, copy } => Ok(vec![("sheet", m.duplicate_sheet(*sheet, *views, copy)?)]),
             ViewsStep::LevelSheets(p) => Ok(p.add_in(m)?.into_iter().map(|id| ("sheet", id)).collect()),
+            ViewsStep::Assembly { keys, paper, scale, lang, units } => {
+                let (id, _) = crate::sheet_view::assembly_in(m, keys, paper.clone(), *scale, *lang, *units).map_err(Error::Invalid)?;
+                Ok(vec![("sheet", id)])
+            }
             ViewsStep::SheetList(p) => Ok(vec![("schedule_place", m.add_schedule_place(p)?)]),
             ViewsStep::Drafting { name } => {
                 Ok(vec![("drafting", m.add_drafting(name, crate::drafting_view::DEFAULT_SCALE)?)])
@@ -73,6 +79,25 @@ fn sheet_of(c: &Core, a: &J) -> Result<i64, String> {
     Ok(super::render_req::parse_sheet(&only_sheet, &sheets).map_err(|e| bad("sheet", &e))?.sheet)
 }
 
+/// `wall:3` or `family:Name` for each of the elements the sheet is about.
+fn elements_of(m: &Model, v: &J) -> Result<Vec<(String, i64)>, String> {
+    let list = v.as_array().filter(|l| !l.is_empty()).ok_or_else(|| bad("elements", "needs a list such as [\"wall:3\"] or [\"family:Name\"]"))?;
+    let mut out = vec![];
+    for e in list {
+        let s = e.as_str().ok_or_else(|| bad("elements", "each needs text such as wall:3"))?;
+        if let Some(name) = s.strip_prefix("family:") {
+            out.extend(m.family_instances(name).map_err(|e| e.to_string())?);
+            continue;
+        }
+        let r = super::plan::ElRef::parse(s).map_err(|e| bad("elements", &e.0))?;
+        let super::plan::IdOrNew::Id(id) = r.id else {
+            return Err(bad("elements", "needs elements that are in the model, such as wall:3"));
+        };
+        out.push((super::sets::table_of(&r.cat).to_string(), id));
+    }
+    Ok(out)
+}
+
 fn step_of(c: &Core, a: &J) -> Result<ViewsStep, String> {
     let m = &c.ed.model;
     let action = a["action"].as_str().map(|s| s.trim().to_lowercase());
@@ -99,6 +124,15 @@ fn step_of(c: &Core, a: &J) -> Result<ViewsStep, String> {
             };
             let name = m.drafting_free_name(&base).map_err(|e| e.to_string())?;
             Ok(ViewsStep::Drafting { name })
+        }
+        Some("assembly") => {
+            if let Some(k) = ["sheet", "views"].iter().find(|k| !a[**k].is_null()) {
+                return Err(bad(k, "assembly takes elements only"));
+            }
+            let keys = elements_of(m, &a["elements"])?;
+            let (lang, units) = crate::sheet_view::assembly_words(&c.ed);
+            crate::sheet_view::assembly_plan(&c.ed, &keys, None, None).map_err(|e| bad("elements", &e))?;
+            Ok(ViewsStep::Assembly { keys, paper: None, scale: None, lang, units })
         }
         Some("sheet_list") => {
             if !a["views"].is_null() {
@@ -129,7 +163,7 @@ fn step_of(c: &Core, a: &J) -> Result<ViewsStep, String> {
             };
             Ok(ViewsStep::DuplicateSheet { sheet, views, copy: crate::sheet_view::dup_copy_word(crate::ui_is_ru()) })
         }
-        _ => Err(bad("action", "needs elevations, duplicate_sheet, level_sheets, drafting or sheet_list")),
+        _ => Err(bad("action", "needs elevations, duplicate_sheet, level_sheets, drafting, sheet_list or assembly")),
     }
 }
 

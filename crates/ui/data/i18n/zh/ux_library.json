@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "打开族文件（.fam、.ddcf），检查后添加到“我的库”",
  "ux_library.from_file_off": "此处没有库文件夹：请在桌面应用中加载族文件",
  "ux_library.file_filter": "族文件",
+ "ux_library.part_filter": "3D 零件（STEP、glTF、OBJ）",
  "ux_library.file_title": "加载族文件",
  "ux_library.preview": "{file} 预览 · 族数：{n}",
  "ux_library.add": "添加到“我的库”",

@@ -1,0 +1,6 @@
+{
+ "api.cmd.family_export": "اقتراح عائلة للحفظ كملف ثلاثي الأبعاد (glTF أو STEP)",
+ "ai.tool.family_export": "تجهيز ملف ثلاثي الأبعاد لعائلة",
+ "ai.family_export.offer": "يقترح مساعد الذكاء الاصطناعي تصدير العائلة {name} بصيغة {ext}",
+ "ai.family_export.save": "حفظ كملف ثلاثي الأبعاد"
+}
