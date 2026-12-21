@@ -55,6 +55,10 @@ fn air_unit(q: f64) -> (&'static str, f64, f64, f64) {
 
 /// A unit of the plant: family and type, its plan size and height, the flow of its connectors
 /// and the height it hangs at when it goes on a wall.
+/// From a window's side to the axis of a run rising beside it: what the router keeps clear of
+/// an opening and the run's own half, m.
+const WINDOW_PAD: f64 = 0.45;
+
 struct Unit<'a> {
     family: &'a str,
     ty: &'a str,
@@ -244,12 +248,24 @@ impl Run<'_, '_, '_> {
         if u.outer {
             tries.insert(0, (true, ground));
         }
+        // what leaves a floor unit rises beside it: never through the padding of a window, where
+        // the room has the place
+        let sides = match u.wall {
+            Some(_) => vec![Some(0.3)],
+            None => vec![Some(w / 2.0 + WINDOW_PAD), None],
+        };
+        let mut each: Vec<(bool, Option<f64>, usize)> = vec![];
+        for (outer, list) in &tries {
+            for i in list {
+                each.extend(sides.iter().map(|side| (*outer, *side, *i)));
+            }
+        }
         let mut hit = None;
-        for (outer, i) in tries.into_iter().flat_map(|(o, l)| l.into_iter().map(move |i| (o, i))) {
+        for (outer, riser, i) in each {
             if self.b.rooms[i].drop.unwrap_or(0.0).max(2.4) < h + 0.2 {
                 continue;
             }
-            let fit = Fit { hosted: u.wall.is_some(), outer, riser: u.wall.map(|_| 0.3), ..Fit::default() };
+            let fit = Fit { hosted: u.wall.is_some(), outer, riser, ..Fit::default() };
             if let Some(s) = self.b.spread(i, 1, (w, d), &fit, &[]).first() {
                 hit = Some((i, *s));
                 break;
@@ -668,7 +684,12 @@ impl Run<'_, '_, '_> {
                 let mut on: Vec<usize> =
                     rooms.iter().copied().filter(|i| self.b.rooms[*i].level == li && !self.b.rooms[*i].wet()).collect();
                 on.sort_by_key(|i| plant_rank(&self.b.rooms[*i]));
-                let spot = on.iter().find_map(|i| self.b.along(*i, 1, 0.5, 0.9, true, &near).first().copied());
+                // its cables rise beside it: clear of a window where the room has the place
+                let clear = Fit { hosted: true, riser: Some(0.25 + WINDOW_PAD), ..Fit::default() };
+                let spot = on.iter().find_map(|i| {
+                    let s = self.b.spread(*i, 1, (0.5, 0.9), &clear, &near).first().copied();
+                    s.or_else(|| self.b.along(*i, 1, 0.5, 0.9, true, &near).first().copied())
+                });
                 match spot.and_then(|s| self.b.on_wall(li, "Distribution Board", "600x800", &s, 1.0)) {
                     Some(spec) => puts.push(Put { spec, room: None, role: "board" }),
                     None => self.rep.not_done.push(format!("power on {}: no wall for a board", self.b.levels[li].name)),
@@ -855,7 +876,9 @@ impl Run<'_, '_, '_> {
                 for n in wave.iter().map(|k| &nets[*k]) {
                     let reqs = self.requests(n)?;
                     if reqs.is_empty() {
-                        got.entry(n.name.clone()).or_default().0.failed.extend(n.to.iter().cloned());
+                        let (sum, why) = got.entry(n.name.clone()).or_default();
+                        sum.failed.extend(n.to.iter().cloned());
+                        why.push("no start: its plant is not on the storey of its ends and it has no riser".into());
                     }
                     all.extend(reqs);
                 }
@@ -1062,21 +1085,35 @@ impl Run<'_, '_, '_> {
         let mut all = vec![];
         let boards: Vec<(i64, i64)> =
             puts.iter().zip(ids).filter(|(p, _)| p.role == "board").map(|(p, id)| (p.spec.place.level, *id)).collect();
+        // every load of the storey: what this layout put, and what stood there before (appliances,
+        // fittings) with a power connector no circuit holds yet
+        let model = &self.cx.ed.model;
+        let linked: HashSet<(i64, String)> =
+            model.mep_port_links(None)?.into_iter().filter(|l| l.system.is_some()).map(|l| (l.comp, l.connector)).collect();
+        let mut on: HashMap<i64, Vec<(i64, String)>> = HashMap::new();
+        for (p, id) in puts.iter().zip(ids).filter(|(p, _)| p.powered()) {
+            on.entry(p.spec.place.level).or_default().push((*id, "Power".to_string()));
+        }
+        for (level, _) in &boards {
+            let have = on.entry(*level).or_default();
+            for t in model.mep_targets(*level, SystemKind::Power, None)? {
+                if !linked.contains(&t) && !have.contains(&t) {
+                    have.push(t);
+                }
+            }
+        }
         // the board with the greatest load sizes the feeders
         let mut load: HashMap<i64, f64> = HashMap::new();
-        for (p, id) in puts.iter().zip(ids).filter(|(p, _)| p.powered()) {
-            *load.entry(p.spec.place.level).or_default() += self.cx.ed.model.mep_port_flow(*id, "Power")?;
+        for (level, d) in &on {
+            for (id, port) in d {
+                *load.entry(*level).or_default() += model.mep_port_flow(*id, port)?;
+            }
         }
         let peak = load.values().copied().fold(0.0, f64::max);
         let feeder = n.riser.filter(|_| boards.len() > 1);
         let mut storeys = vec![];
         for (i, (level, board)) in boards.iter().enumerate() {
-            let devices: Vec<(i64, String)> = puts
-                .iter()
-                .zip(ids)
-                .filter(|(p, _)| p.spec.place.level == *level && p.powered())
-                .map(|(_, id)| (*id, "Power".to_string()))
-                .collect();
+            let devices: Vec<(i64, String)> = on.get(level).cloned().unwrap_or_default();
             all.extend(devices.iter().cloned());
             let Some(l) = self.b.levels.iter().find(|l| l.id == *level).filter(|_| !devices.is_empty()) else { continue };
             let part = LayoutPart {
@@ -1109,7 +1146,7 @@ impl Run<'_, '_, '_> {
                     Ok(p) => {
                         let m = p.metrics;
                         if tracing() {
-                            lost("Power", *level, &m);
+                            lost(&self.cx.ed.model, "Power", *level, &m);
                             eprintln!("  Power level {level} try 0 of {} ends: runs, missed {:?}, places and searches given up {:?}", d.len(), (m.runs, m.failed.len()), m.tried);
                         }
                         let r = push(self.cx, self.out, step(p.build));
@@ -1166,7 +1203,7 @@ impl Run<'_, '_, '_> {
         for ((_, d, level, _), m) in storeys.iter().zip(notes) {
             let Ok(m) = m else { continue };
             if tracing() {
-                lost("Power", *level, &m);
+                lost(&self.cx.ed.model, "Power", *level, &m);
                 eprintln!("  Power level {level} try 0 of {} ends: runs, missed {:?}, places and searches given up {:?}", d.len(), (m.runs, m.failed.len()), m.tried);
             }
             metrics(sum, &m);

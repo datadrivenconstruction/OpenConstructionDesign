@@ -267,6 +267,13 @@ fn beside(windows: &[(P, f64)], p: P, side: f64) -> bool {
     windows.iter().all(|(q, h)| dist(p, *q) > h + side)
 }
 
+/// Room kept around a piece already on the ceiling for what feeds it, m.
+const FED_ROOM: f64 = 0.15;
+
+fn grow((lo, hi): (P, P), by: f64) -> (P, P) {
+    ((lo.0 - by, lo.1 - by), (hi.0 + by, hi.1 + by))
+}
+
 fn bounds(points: &[P]) -> (P, P) {
     points.iter().fold(((f64::MAX, f64::MAX), (f64::MIN, f64::MIN)), |(lo, hi), p| {
         ((lo.0.min(p.0), lo.1.min(p.1)), (hi.0.max(p.0), hi.1.max(p.1)))
@@ -378,7 +385,7 @@ fn read(m: &Model) -> Result<Building, PlanError> {
             here.push(Room {
                 level: b.levels.len(),
                 drop: None,
-                area: Area { label, outer: outer.clone(), holes: holes.to_vec(), area: q.area, height: (*h > 0.0).then_some(*h) },
+                area: Area { room: Some(*room), name: rname.to_string(), label, outer: outer.clone(), holes: holes.to_vec(), area: q.area, height: (*h > 0.0).then_some(*h) },
                 air: load.map_or(0.0, |l| l.oa),
                 heat: load.map_or(q.area * 50.0, |l| l.heating()),
                 cool: load.map_or(q.area * 60.0, |l| l.cooling()),
@@ -445,7 +452,8 @@ fn read(m: &Model) -> Result<Building, PlanError> {
             doors,
             windows,
             floor: [columns.clone(), fit::occupied(m, id, false)].concat(),
-            ceiling: [columns, fit::occupied(m, id, true)].concat(),
+            // what hangs there already keeps room around it for the cable or pipe it is fed by
+            ceiling: [columns, fit::occupied(m, id, true).into_iter().map(|(lo, hi)| grow((lo, hi), FED_ROOM)).collect()].concat(),
             beams: m.mep_beams_at(id)?,
             in_wall,
         });
@@ -599,14 +607,18 @@ impl Building {
             pts = fit::grid(&r.area, step, clear);
         }
         let l = &mut self.levels[r.level];
-        pts.iter()
-            .map(|p| {
-                let q = fit::clear_of(&r.area, &l.ceiling, *p, half, step.max(2.0), clear);
-                let q = beside_beams(&r.area, l, q, half, clear);
-                l.ceiling.push(((q.0 - half, q.1 - half), (q.0 + half, q.1 + half)));
-                q
-            })
-            .collect()
+        // a room keeps its first point even with no free place near it: it must have one
+        let mut kept = Vec::new();
+        for p in &pts {
+            let q = fit::clear_of(&r.area, &l.ceiling, *p, half, step.max(2.0), clear);
+            let q = beside_beams(&r.area, l, q, half, clear);
+            if !kept.is_empty() && !fit::is_free(&l.ceiling, q, half) {
+                continue;
+            }
+            l.ceiling.push(((q.0 - half, q.1 - half), (q.0 + half, q.1 + half)));
+            kept.push(q);
+        }
+        kept
     }
 
     fn device(&self, level: usize, family: &str, ty: &str, at: P, z: f64) -> DeviceSpec {
@@ -663,6 +675,32 @@ fn radius(q_m3h: f64) -> f64 {
 /// What each system got, by name, and why ends were refused.
 type Got = BTreeMap<String, (RouteMetrics, Vec<String>)>;
 
+/// Why the ends the router reached no way to stayed open, counted: what to change is read off it
+/// (a wall or slab in the way, other services, the search) instead of guessed.
+fn open_why(m: &RouteMetrics) -> Option<J> {
+    use ddc_geom::mep::route3d::Why;
+    let mut by: BTreeMap<&str, usize> = BTreeMap::new();
+    for (i, w) in m.why.iter().enumerate() {
+        let what = match w {
+            Why::CutOff => match m.shut.get(i) {
+                Some(s) if s.structure >= s.others.max(s.tree) => "closed in by walls, slabs or beams",
+                Some(s) if s.others >= s.tree => "closed in by other services",
+                Some(_) => "closed in by its own runs",
+                None => "closed in",
+            },
+            Why::NoTee => "no straight long enough for a tee",
+            Why::NoRoom => "no run with room for its load",
+            Why::Turns => "no room for the turns it needs",
+            Why::Limit => "the search gave up",
+            // nothing of the net was built: the way out of its plant connection is closed
+            Why::Main if m.runs == 0 => "its plant connection is closed in",
+            Why::Main => "its main found no way",
+        };
+        *by.entry(what).or_default() += 1;
+    }
+    (!by.is_empty()).then(|| json!(by))
+}
+
 fn metrics(into: &mut RouteMetrics, m: &RouteMetrics) {
     into.runs += m.runs;
     into.length += m.length;
@@ -673,6 +711,8 @@ fn metrics(into: &mut RouteMetrics, m: &RouteMetrics) {
     into.clashes += m.clashes;
     into.failed.extend(m.failed.iter().cloned());
     into.bad_cuts.extend(m.bad_cuts.iter().cloned());
+    into.why.extend(m.why.iter().copied());
+    into.shut.extend(m.shut.iter().copied());
     into.min_slope = match (into.min_slope, m.min_slope) {
         (Some(a), Some(b)) => Some(a.min(b)),
         (a, b) => a.or(b),
@@ -762,11 +802,20 @@ fn trace(what: &str, since: web_time::Instant) {
 }
 
 /// The ends a search left open and why, on stderr.
-fn lost(system: &str, level: i64, m: &RouteMetrics) {
+fn lost(model: &Model, system: &str, level: i64, m: &RouteMetrics) {
     for (((comp, port), why), s) in m.failed.iter().zip(&m.why).zip(&m.shut) {
         let by = format!("places {} structure {} others {} tree {} kept {}", s.places, s.structure, s.others, s.tree, s.kept);
-        eprintln!("MEP-LOST {system} level {level} {why:?} comp:{comp}/{port} {by} at {:.2?} by {:?} next {:.2?}", s.at, s.by, s.run);
+        let near = s.run.and_then(|(a, b, _)| run_at(model, a, b));
+        eprintln!("MEP-LOST {system} level {level} {why:?} comp:{comp}/{port} {by} at {:.2?} by {:?} next {:.2?} run {near:?}", s.at, s.by, s.run);
     }
+}
+
+/// The run of the model, and its system, that has the segment a..b: what closed an end in.
+fn run_at(model: &Model, a: ddc_geom::V3, b: ddc_geom::V3) -> Option<(i64, String)> {
+    let q = "SELECT r.id, COALESCE(s.name, '') FROM mep_run r LEFT JOIN mep_system s ON s.id=r.system";
+    let all: Vec<(i64, String)> = model.sql().prepare(q).ok()?.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).ok()?.filter_map(Result::ok).collect();
+    let on = |p: &(f64, f64, f64), v: ddc_geom::V3| (p.0 - v.x).abs() + (p.1 - v.y).abs() + (p.2 - v.z).abs() < 0.02;
+    all.into_iter().find(|(id, _)| model.mep_run(*id).is_ok_and(|r| r.points.iter().any(|p| on(p, a)) && r.points.iter().any(|p| on(p, b))))
 }
 
 /// What the phases since the last call took: seconds and calls; a phase holds those inside it.
@@ -800,13 +849,14 @@ impl Run<'_, '_, '_> {
             return Ok(vec![]);
         }
         let mut specs: Vec<DeviceSpec> = puts.iter().map(|p| p.spec.clone()).collect();
+        let mut hosts = super::mep_tools::Hosts::default();
         // a level with ceilings of its own: terminals sit in them
         for s in &mut specs {
             let above = s.place.at.2 > 1.8 && s.place.host == CompHost::None;
             let at = (s.place.at.0, s.place.at.1);
             let table = if above { "ceiling" } else { "slab" };
             if s.place.host == CompHost::None {
-                if let Some(id) = super::mep_tools::host_under(&self.cx.ed.model, table, s.place.level, at) {
+                if let Some(id) = hosts.under(&self.cx.ed.model, table, s.place.level, at) {
                     s.place.host = if above { CompHost::Ceiling(id) } else { CompHost::Floor(id) };
                     s.place.at.2 = 0.0;
                 }
@@ -907,7 +957,7 @@ impl Run<'_, '_, '_> {
                         let how = n.as_ref().map(|m| (m.runs, m.failed.len())).map_err(|e| e.to_string());
                         let cost = n.as_ref().map_or((0, 0), |m| m.tried);
                         if let Ok(m) = &n {
-                            lost(r.name.as_str(), r.level, m);
+                            lost(&self.cx.ed.model, r.name.as_str(), r.level, m);
                         }
                         eprintln!("  {} level {} try {} of {} ends, layer and ceiling {at:.2?}: runs, missed {how:?}, places and searches given up {cost:?}", r.name, r.level, r.variant, r.to.len());
                     }
@@ -1014,6 +1064,9 @@ impl Run<'_, '_, '_> {
             if !why.is_empty() {
                 o["why"] = json!(why.iter().take(2).collect::<Vec<_>>());
             }
+            if let Some(w) = open_why(m) {
+                o["open_why"] = w;
+            }
         }
         self.rep.systems.push(o);
     }
@@ -1028,6 +1081,29 @@ pub use lay::layout_services;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Ends left open say why, and what closed them in, after the parts of a net are summed.
+    #[test]
+    fn open_ends_carry_their_reason_through_the_sum() {
+        use ddc_geom::mep::route3d::{Shut, Why};
+        let walled = Shut { structure: 5, others: 1, ..Shut::default() };
+        let crowded = Shut { structure: 0, others: 4, ..Shut::default() };
+        let part = RouteMetrics {
+            failed: vec![(1, "Supply".into()), (2, "Supply".into()), (3, "Supply".into())],
+            why: vec![Why::CutOff, Why::CutOff, Why::Limit],
+            shut: vec![walled, crowded, Shut::default()],
+            ..RouteMetrics::default()
+        };
+        let mut sum = RouteMetrics::default();
+        metrics(&mut sum, &part);
+        let w = open_why(&sum).expect("reasons");
+        assert_eq!(w["closed in by walls, slabs or beams"], 1, "{w}");
+        assert_eq!(w["closed in by other services"], 1, "{w}");
+        assert_eq!(w["the search gave up"], 1, "{w}");
+        assert_eq!(open_why(&RouteMetrics::default()), None);
+        let shut = RouteMetrics { why: vec![Why::Main; 2], ..RouteMetrics::default() };
+        assert_eq!(open_why(&shut).unwrap()["its plant connection is closed in"], 2);
+    }
 
     /// One deep beam lowers its own room, not the storey; a room too low for services is told.
     #[test]
@@ -1113,7 +1189,7 @@ mod tests {
         let mut l = bare();
         l.beams[1] = vec![((4.85, 0.0), (5.15, 8.0))];
         let outer = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
-        let a = Area { label: "R".into(), outer, holes: vec![], area: 80.0, height: None };
+        let a = Area { room: None, name: String::new(), label: "R".into(), outer, holes: vec![], area: 80.0, height: None };
         let q = beside_beams(&a, &l, (5.0, 4.0), 0.2, 0.4);
         assert!((q.0 - 5.0).abs() >= 0.4 - 1e-9 && (q.0 - 5.0).abs() < 0.6 && q.1 == 4.0, "{q:?}");
         assert_eq!(beside_beams(&a, &l, (3.0, 4.0), 0.2, 0.4), (3.0, 4.0));

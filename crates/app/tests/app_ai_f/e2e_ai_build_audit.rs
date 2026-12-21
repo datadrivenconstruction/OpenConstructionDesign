@@ -126,6 +126,9 @@ impl Found {
     pub fn count(&self, kind: &str) -> usize {
         self.0.get(kind).map_or(0, |e| e.0)
     }
+    pub fn total(&self) -> usize {
+        self.0.values().map(|e| e.0).sum()
+    }
     pub fn text(&self) -> String {
         self.0.iter().map(|(k, (n, ex))| format!("  {k} x{n}: {}", ex.join(" | "))).collect::<Vec<_>>().join("\n")
     }
@@ -203,11 +206,11 @@ pub fn audit(ed: &Editor, replies: &[(String, bool)]) -> Found {
             f.add("wall_no_slab", format!("wall {} (level {})", w.id, w.lv));
         }
     }
-    // openings: a side is outdoors when no wall of the level stands that way; a window with no
+    // openings but sleeves of pipes (void): a side is outdoors when no wall of the level stands that way; a window with no
     // outdoor side is inside the building, a door above the ground to an outdoor side with no
     // floor there (a balcony) opens into the air
     let lowest = walls.iter().map(|w| z_of(w.lv)).fold(f64::INFINITY, f64::min);
-    for (wall, door) in nums(ed, "SELECT wall, lower(kind) LIKE '%door%' FROM opening").iter().map(|r| (r[0] as i64, r[1] > 0.5)) {
+    for (wall, door) in nums(ed, "SELECT wall, lower(kind) LIKE '%door%' FROM opening WHERE kind <> 'void'").iter().map(|r| (r[0] as i64, r[1] > 0.5)) {
         let Some(w) = walls.iter().find(|w| w.id == wall) else { continue };
         let out: Vec<P> = w
             .sides(0.3)
