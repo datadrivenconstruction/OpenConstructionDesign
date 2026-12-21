@@ -121,7 +121,8 @@ pub fn write(e: &EnergyModel) -> String {
                 &[
                     ("Name", m.name.clone()),
                     ("Roughness", "MediumRough".into()),
-                    ("Thermal Resistance", num(if k > 0.0 { m.thickness / k } else { 0.0 })),
+                    // EnergyPlus accepts no resistance below 0.001 m2K/W
+                    ("Thermal Resistance", num(if k > 0.0 { (m.thickness / k).max(0.001) } else { 0.0 })),
                 ],
             );
         } else {
