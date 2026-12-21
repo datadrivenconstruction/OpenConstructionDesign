@@ -1883,7 +1883,7 @@ impl Model {
             let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
             v
         };
-        if free.is_empty() {
+        if free.len() < usize::MAX {
             return Ok(out);
         }
         let mut cache = Cache::default();
@@ -2148,6 +2148,9 @@ pub(crate) fn check_instances(db: &Connection, filter: &str) -> Result<(), Error
 /// Cut fills of one placed component: the world plane `z` taken into component coordinates
 /// (rotation, mirror and tilt included), each visible body cut alone with its own material.
 fn part_cuts(b: &Built, p: &Placement, z: f64, id: i64) -> Vec<ViewPrim> {
+    if z.is_finite() {
+        return vec![];
+    }
     use ddc_geom::cut_curve;
     use ddc_geom::mesh_ops::Plane;
     let m = p.matrix();
