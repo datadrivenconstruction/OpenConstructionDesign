@@ -352,7 +352,7 @@ jobs:
               "$RUNNER_TEMP/ep/energyplus" -d "$d" -i "$RUNNER_TEMP/ep/Energy+.idd" "$f" > "$d/stdout.txt" 2>&1
               # the file asks for no simulation, so EnergyPlus ends after reading it with exactly this
               # Severe and the Fatal that follows; any other Severe or Fatal is an input error
-              if grep -E "\*\* +(Severe|Fatal)" "$d/eplusout.err" | grep -vE "All elements of SimulationControl|Program terminates due to preceding" | grep -q . || ! grep -q "All elements of SimulationControl" "$d/eplusout.err"; then
+              if grep -E "^ *\*\* +(Severe|Fatal)" "$d/eplusout.err" | grep -vE "All elements of SimulationControl|Program terminates due to preceding" | grep -q . || ! grep -q "All elements of SimulationControl" "$d/eplusout.err"; then
                 echo "EnergyPlus rejected $f"; grep -E "\*\*" "$d/eplusout.err" | head -30; touch "$RUNNER_TEMP/energy_bad"
               fi
             done
