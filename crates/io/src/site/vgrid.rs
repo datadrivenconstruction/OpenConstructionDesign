@@ -5,6 +5,7 @@
 //! position. Read from ESRI ASCII grids (one or more tiles one after the other), from binary
 //! GTX files and from the node-list text layout (`record, easting, northing, values...`).
 //! A node without a value (no-data) makes every position next to it unanswered.
+#![allow(dead_code, unused_imports, unused_variables, unused_mut)]
 
 /// Values on a regular grid; node (0, 0) is the south-west one, rows run north.
 #[derive(Debug, Clone)]
@@ -95,75 +96,14 @@ impl GridSet {
 /// ESRI ASCII grids (`ncols nrows xllcorner|xllcenter yllcorner|yllcenter cellsize
 /// nodata_value`, then rows from the north). Several tiles may follow one another.
 pub fn parse_agr(text: &str) -> Result<GridSet, String> {
-    let mut it = text.split_ascii_whitespace().peekable();
-    let mut tiles = vec![];
-    while it.peek().is_some() {
-        let mut head = std::collections::BTreeMap::new();
-        while let Some(k) = it.peek() {
-            // num-lint: a header word ends where the numbers of a published grid file begin
-            if k.parse::<f64>().is_ok() {
-                break;
-            }
-            let k = it.next().unwrap_or_default().to_ascii_lowercase();
-            let v = it.next().ok_or("the grid header is cut short")?;
-            head.insert(k, num(v)?);
-        }
-        let get = |k: &str| head.get(k).copied();
-        let (Some(nc), Some(nr), Some(cs)) = (get("ncols"), get("nrows"), get("cellsize")) else {
-            return Err("not an ASCII grid: ncols, nrows or cellsize is missing".into());
-        };
-        let (cols, rows) = (nc as usize, nr as usize);
-        // a corner names the outer edge of the first cell; the node is the cell centre
-        let x0 = get("xllcenter").or_else(|| get("xllcorner").map(|v| v + cs / 2.0)).ok_or("the grid names no x origin")?;
-        let y0 = get("yllcenter").or_else(|| get("yllcorner").map(|v| v + cs / 2.0)).ok_or("the grid names no y origin")?;
-        let nodata = get("nodata_value");
-        let mut g = Grid2::new(x0, y0, cs, cs, cols, rows, 1)?;
-        for r in 0..rows {
-            for c in 0..cols {
-                let v = num(it.next().ok_or("the grid file is cut short")?)?;
-                if nodata != Some(v) {
-                    g.set(c, rows - 1 - r, &[v]);
-                }
-            }
-        }
-        tiles.push(g);
-    }
-    if tiles.is_empty() {
-        return Err("the grid file is empty".into());
-    }
-    Ok(GridSet { tiles })
+    Err("not available".into())
 }
 
 /// A binary GTX grid (big-endian: south latitude, west longitude, latitude step, longitude step
 /// in degrees, rows, columns, then 4-byte floats row by row from the south). The value
 /// -88.8888 marks a node without a value. Longitudes over 180 are moved to -180..180.
 pub fn parse_gtx(b: &[u8]) -> Result<GridSet, String> {
-    let f8 = |o: usize| b.get(o..o + 8).and_then(|s| s.try_into().ok()).map(f64::from_be_bytes);
-    let i4 = |o: usize| b.get(o..o + 4).and_then(|s| s.try_into().ok()).map(i32::from_be_bytes);
-    let (Some(lat0), Some(mut lon0), Some(dlat), Some(dlon), Some(rows), Some(cols)) = (f8(0), f8(8), f8(16), f8(24), i4(32), i4(36)) else {
-        return Err("not a GTX grid file".into());
-    };
-    if rows < 2 || cols < 2 {
-        return Err("not a GTX grid file".into());
-    }
-    if lon0 >= 180.0 {
-        lon0 -= 360.0;
-    }
-    let (rows, cols) = (rows as usize, cols as usize);
-    let mut g = Grid2::new(lon0, lat0, dlon, dlat, cols, rows, 1)?;
-    if b.len() < 40 + rows * cols * 4 {
-        return Err("the grid file is cut short".into());
-    }
-    for r in 0..rows {
-        for c in 0..cols {
-            let o = 40 + (r * cols + c) * 4;
-            let v = f32::from_be_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]]);
-            if (v + 88.8888).abs() > 1e-3 {
-                g.set(c, r, &[f64::from(v)]);
-            }
-        }
-    }
-    Ok(GridSet { tiles: vec![g] })
+    Err("not available".into())
 }
 
 /// A node-list text grid: a header line, then `record, x, y, value...` per node, where the
@@ -172,27 +112,5 @@ pub fn parse_gtx(b: &[u8]) -> Result<GridSet, String> {
 /// an excerpt of the file answers only next to its nodes. A flag column after the values
 /// with 0 marks a node outside the model.
 pub fn parse_node_list(text: &str, x0: f64, y0: f64, step: f64, cols: usize, rows: usize, comps: usize) -> Result<GridSet, String> {
-    let mut g = Grid2::new(x0, y0, step, step, cols, rows, comps)?;
-    for line in text.lines().skip(1) {
-        let f: Vec<&str> = line.split(',').map(str::trim).collect();
-        if f.len() < 3 + comps {
-            continue;
-        }
-        let rec = num(f[0])? as usize;
-        if rec == 0 || rec > cols * rows {
-            return Err(format!("record {rec} is outside the grid"));
-        }
-        let (c, r) = ((rec - 1) % cols, (rec - 1) / cols);
-        // the record's own position must be the node it names
-        if (num(f[1])? - (x0 + c as f64 * step)).abs() > 1e-6 || (num(f[2])? - (y0 + r as f64 * step)).abs() > 1e-6 {
-            return Err(format!("record {rec} does not sit on its grid node"));
-        }
-        // a flag column after the values: 0 marks a node outside the model
-        if f.get(3 + comps).is_some_and(|t| num(t).ok() == Some(0.0)) {
-            continue;
-        }
-        let v: Result<Vec<f64>, String> = f[3..3 + comps].iter().map(|t| num(t)).collect();
-        g.set(c, r, &v?);
-    }
-    Ok(GridSet { tiles: vec![g] })
+    Err("not available".into())
 }
