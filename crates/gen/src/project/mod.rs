@@ -468,6 +468,9 @@ pub struct ProjectSpec {
     pub site: site::SiteSpec,
     /// Rooms a regeneration keeps where they are; the rest is placed freely around them.
     pub pins: Option<Pins>,
+    /// The x span (m, plan coordinates) the band builder holds its core at: set while storeys are
+    /// laid out round fixed stairs and lifts; `None` lets the program place the core.
+    pub hold_core: Option<(f64, f64)>,
     /// The typology as data: spaces with their needs, zones, levels below ground, plant.
     pub model: Option<std::sync::Arc<typology::Model>>,
 }

@@ -872,6 +872,7 @@ pub fn parse_spec_with(v: &J, pg: Option<&Programme>) -> Result<ProjectSpec, Spe
         program,
         site,
         pins,
+        hold_core: None,
         model: tpl.as_deref().and_then(|t| t.model.clone()),
     })
 }

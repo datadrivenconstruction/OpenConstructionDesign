@@ -1449,7 +1449,24 @@ fn frame(
         });
     }
     let ends = ew + ee;
-    if let Some(w) = spec.width {
+    if let (Some(w), Some((h0, h1))) = (spec.width, spec.hold_core) {
+        // a fixed core: the sides take what it leaves, the program must fit each side
+        let (k0, k1, w) = (mm(h0), mm(h1), mm(w));
+        let (west, east) = (k0 - ew, w - ee - k1);
+        if k1 - k0 < core || west < left || east < right {
+            return Err(infeasible(format!(
+                "the fixed core at {h0:.2}-{h1:.2} m ({:.2} m wide, it needs {:.2}) leaves {:.2} m west and {:.2} m east of it; \
+                 the program needs {:.2} m west and {:.2} m east",
+                m(k1 - k0),
+                m(core),
+                m(west),
+                m(east),
+                m(left),
+                m(right)
+            )));
+        }
+        (left, core, right) = (west, k1 - k0, east);
+    } else if let Some(w) = spec.width {
         let spare = mm(w) - (left + core + right + ends);
         if spare < 0 {
             // rounded up to a centimetre: the width named here is one that fits
@@ -1713,7 +1730,9 @@ fn sited(spec: &ProjectSpec) -> Result<GProject, GenError> {
     // own: columns and wall assemblies are set while the storeys are drawn
     base.design = super::Design { structure: spec.design.structure, ..super::Design::default() };
     let d = &spec.design;
-    let mut p = if spec.pins.is_some() {
+    let mut p = if let Some(span) = held_core(spec) {
+        around_core(spec, &base, span)?
+    } else if spec.pins.is_some() {
         super::plate::build_free(&base)?
     } else if spec.plate.is_some() {
         super::plate::build(&base)?
@@ -1735,6 +1754,82 @@ fn sited(spec: &ProjectSpec) -> Result<GProject, GenError> {
     super::typology::apply(spec, &mut p);
     super::site::apply(spec, &mut p)?;
     Ok(p)
+}
+
+/// The x span of the core that pins of stairs and lifts alone hold (a storey laid out again
+/// round its vertical core); stairs on the facade ends stay out of the span. `None` when the
+/// pins keep any other room.
+fn held_core(spec: &ProjectSpec) -> Option<(f64, f64)> {
+    let p = spec.pins.as_ref()?;
+    if !p.flats.is_empty() || p.rooms.is_empty() || p.rooms.iter().any(|r| !matches!(r.kind, RoomKind::Stair | RoomKind::Lift)) {
+        return None;
+    }
+    let e = 0.05;
+    p.rooms
+        .iter()
+        .filter(|r| r.storey == 0)
+        .map(|r| r.polygon.iter().fold((f64::MAX, f64::MIN), |a, q| (a.0.min(q.0), a.1.max(q.0))))
+        .filter(|(x0, x1)| *x0 > e && *x1 < p.width - e)
+        .fold(None, |a: Option<(f64, f64)>, (x0, x1)| Some(a.map_or((x0, x1), |a| (a.0.min(x0), a.1.max(x1)))))
+}
+
+/// The storeys laid out by the main builder round a fixed core: the band holds its core at the
+/// pinned span, and every pinned stair and lift must come out where it is. Else the free plan
+/// places the rooms round the pins; when neither keeps the core the refusal names both reasons.
+fn around_core(spec: &ProjectSpec, base: &ProjectSpec, span: (f64, f64)) -> Result<GProject, GenError> {
+    let Some(pins) = base.pins.as_ref() else { return super::plate::build_free(base) };
+    let held = |s: &ProjectSpec| ProjectSpec {
+        pins: None,
+        width: Some(pins.width),
+        depth: Some(pins.depth),
+        band_depth: pins.south,
+        hold_core: Some(span),
+        ..s.clone()
+    };
+    let (s, b) = (held(spec), held(base));
+    let main = if b.plate.is_some() {
+        super::plate::build(&b)
+    } else if s.design.massing == super::Massing::Bar && s.design.step_at(s.floors).is_none() {
+        build_bar(&b)
+    } else {
+        super::massing::compose(&s, &b)
+    };
+    let why = match main {
+        Ok(p) => match core_moved(pins, &p) {
+            None => return Ok(p),
+            Some(w) => w,
+        },
+        Err(e) => e.to_string(),
+    };
+    super::plate::build_free(base).map_err(|e| infeasible(format!("no layout keeps the fixed core: the band plan: {why}; the free plan: {e}")))
+}
+
+/// Why `p` does not keep the pinned stairs and lifts, `None` when every one stands where it is
+/// pinned and no storey has another.
+fn core_moved(pins: &super::Pins, p: &GProject) -> Option<String> {
+    let same = |a: &[(f64, f64)], b: &[(f64, f64)]| a.len() == b.len() && a.iter().all(|q| b.iter().any(|t| (q.0 - t.0).abs() < 0.01 && (q.1 - t.1).abs() < 0.01));
+    let top = pins.rooms.iter().map(|r| r.storey).max().unwrap_or(0);
+    if p.storeys.len() <= top {
+        return Some(format!("{} floors, the core is fixed on {}", p.storeys.len(), top + 1));
+    }
+    for (k, st) in p.storeys.iter().enumerate() {
+        let got: Vec<(RoomKind, &[(f64, f64)])> = st
+            .layout
+            .rooms
+            .iter()
+            .zip(&st.rooms)
+            .filter(|(_, r)| matches!(r.kind, RoomKind::Stair | RoomKind::Lift))
+            .map(|(g, r)| (r.kind, g.polygon.as_slice()))
+            .collect();
+        let want: Vec<&super::Pin> = pins.rooms.iter().filter(|r| r.storey == k).collect();
+        if let Some(w) = want.iter().find(|w| !got.iter().any(|(kd, g)| *kd == w.kind && same(g, &w.polygon))) {
+            return Some(format!("floor {}: {} {:?} does not come out where it is fixed", k + 1, w.name, w.kind));
+        }
+        if got.len() != want.len() {
+            return Some(format!("floor {}: {} stairs and lifts, {} are fixed", k + 1, got.len(), want.len()));
+        }
+    }
+    None
 }
 
 /// The rest of the build on the placed project: the origin, the shell and the services.

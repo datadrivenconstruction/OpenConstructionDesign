@@ -325,3 +325,51 @@ fn random_programs_give_distinct_gated_variants() {
     assert!(built >= 8, "only {built} of 20 random programs build: {skipped:#?}");
     assert!(multi * 4 >= built * 3, "{multi} of {built} programs gave more than one variant");
 }
+
+/// Twenty random programs from a fixed seed, each a storey with its own rooms laid out round
+/// the core of the project built without them: it builds with every stair and lift where the
+/// base has them, every shaft stacking and the gates (egress among them) passing, or it is
+/// refused with a reason that names the fixed core.
+#[test]
+fn random_programs_build_round_a_fixed_core_or_say_why() {
+    let mut st = 20_261_221u64;
+    let plain = Strategy { id: "as_briefed".into(), rules: vec![] };
+    let kinds = ["office", "meeting", "storage", "classroom", "staff", "kitchen", "wc", "lab", "dining", "retail"];
+    let (mut built, mut refused) = (0, vec![]);
+    for _ in 0..400 {
+        if built + refused.len() == 20 {
+            break;
+        }
+        let mut v = random_brief(&mut st);
+        v["floors"] = (2 + rnd(&mut st) % 2).into();
+        let Ok(a) = build_strategy(&v, &plain) else { continue };
+        if a.metrics.units.values().any(|n| *n > 0) {
+            continue;
+        }
+        let n = 2 + rnd(&mut st) % 3;
+        let rooms: Vec<J> = (0..n)
+            .map(|_| json!({"kind": kinds[(rnd(&mut st) % kinds.len() as u64) as usize], "area": 10 + rnd(&mut st) % 30, "count": 1 + rnd(&mut st) % 3}))
+            .collect();
+        let mut other = v.clone();
+        other["storey_rooms"] = json!({"1": rooms});
+        match build_on_core(&other, &plain, &a) {
+            Ok(b) => {
+                for (x, y) in a.project.storeys.iter().zip(&b.project.storeys) {
+                    assert_eq!(format!("{:.2?}", core(x)), format!("{:.2?}", core(y)), "{other}");
+                }
+                for s in &b.project.storeys[1..] {
+                    assert_eq!(format!("{:.2?}", shafts(s)), format!("{:.2?}", shafts(&b.project.storeys[0])), "{other}");
+                }
+                let g = check_project(&b.spec, &b.project);
+                assert!(g.passed(), "{other}: {:?}", g.failures);
+                built += 1;
+            }
+            Err(e) => {
+                assert!(e.contains("fixed core"), "{other}: {e}");
+                refused.push(e);
+            }
+        }
+    }
+    assert_eq!(built + refused.len(), 20, "twenty programs drawn");
+    assert!(built >= 10, "{built} built, refused: {refused:?}");
+}
