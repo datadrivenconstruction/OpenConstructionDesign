@@ -407,7 +407,7 @@ pub fn audit_set(m: &Model, ids: &[i64], ctx: &Ctx, progress: &mut dyn FnMut(usi
                 super::dset_area::AREAS => Some(super::dset_area::areas(m, ctx.text)?),
                 super::dset_area::FINISHES => Some(super::dset_area::finishes(m, ctx.text)?),
                 super::dset_area::AREA_PLAN => Some(super::dset_area::din277(m, ctx.text)?),
-                _ => (ctx.schedules)(base),
+                _ => (ctx.schedules)(base).map(|t| super::dset_blocks::without_total(t, ctx)),
             };
             t.map_or((0, base.to_string()), |t| (t.rows.len(), t.title))
         };

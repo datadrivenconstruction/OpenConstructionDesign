@@ -1425,7 +1425,7 @@ fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             };
             let e = groups.entry(name).or_default();
             e.0 += 1;
-            for f in &fields {
+            for f in fields.iter().filter(|f| crate::schedule::rules::field_sums(f)) {
                 if let Some(x) = row_value(r, f, &level).as_f64() {
                     *e.1.entry(f.clone()).or_default() += x;
                 }

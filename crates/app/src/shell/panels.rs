@@ -1509,8 +1509,8 @@ impl EditorApp {
                 }
                 Action::Export(path) => {
                     let msg = match self.table.table.as_ref().map(|tb| {
-                        crate::schedule::export_xlsx_keyed(
-                            &self.ed.model,
+                        crate::schedule::export_file(
+                            Some(&self.ed.model),
                             tb,
                             &self.table.ord,
                             &self.table.visible_cols(),

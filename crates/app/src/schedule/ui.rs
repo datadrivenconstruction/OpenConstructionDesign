@@ -101,6 +101,11 @@ pub struct View {
     pub ord: Vec<u32>,
     /// Display rows with groups; empty means no grouping (row = position in `ord`).
     lines: Vec<Line>,
+    /// Groups the reader folded, by their path of group texts.
+    folded: std::collections::HashSet<String>,
+    /// Lines on the screen (indices into `lines`; a folded group hides its rows) and the fold
+    /// key of each group header among them.
+    shown: Vec<(usize, Option<String>)>,
     tot: Vec<Option<f64>>,
     /// Which totals leave rows out; counted with `tot`, it walks every row.
     part: Vec<Option<Partial>>,
@@ -161,6 +166,8 @@ impl Default for View {
             view_head: None,
             ord: vec![],
             lines: vec![],
+            folded: Default::default(),
+            shown: vec![],
             tot: vec![],
             part: vec![],
             calc_errs: vec![],
@@ -234,6 +241,7 @@ impl View {
         let t = &self.tabs[self.cat.index()];
         let Some(tb) = self.table.as_ref() else {
             (self.ord, self.lines, self.tot) = (vec![], vec![], vec![]);
+            self.shown.clear();
             self.part.clear();
             return;
         };
@@ -248,6 +256,7 @@ impl View {
             .collect();
         super::group::sort(tb, &mut ord, &by);
         self.lines = super::group::lines(tb, &ord, &by, t.subtotals, u);
+        self.reshow();
         self.ord = ord;
         self.tot = self
             .table
@@ -375,7 +384,7 @@ impl View {
                 .sel
                 .is_some_and(|s| self.sel_set.contains(&s))
         });
-        let first = first.map(|p| self.line_of(p));
+        let first = first.map(|p| self.line_of(p)).map(|l| self.shown.iter().position(|s| s.0 == l).unwrap_or(l));
         if let Some(p) = first.filter(|p| !self.visible.contains(p)) {
             self.scroll_to = Some(((p as f32 - 2.0).max(0.0)) * rh);
         }
@@ -399,6 +408,19 @@ impl View {
     /// Group headers and subtotals as shown; empty without grouping.
     pub fn group_lines(&self) -> &[Line] {
         &self.lines
+    }
+
+    /// The lines to draw: all of them, minus the rows (and inner groups) of folded groups. A
+    /// folded group keeps its header and its subtotal line. Export and copy ignore the folds.
+    fn reshow(&mut self) {
+        self.shown = display_lines(&self.lines, &self.folded);
+    }
+
+    fn toggle_group(&mut self, key: &str) {
+        if !self.folded.remove(key) {
+            self.folded.insert(key.to_string());
+        }
+        self.reshow();
     }
 
     fn line_of(&self, pos: usize) -> usize {
@@ -534,7 +556,9 @@ impl View {
         let (sel_set, local) = (&self.sel_set, &self.local);
         let (ord, lines) = (&self.ord, &self.lines);
 
-        let n_lines = if lines.is_empty() { ord.len() } else { lines.len() };
+        let shown = &self.shown;
+        let n_lines = if lines.is_empty() { ord.len() } else { shown.len() };
+        let mut toggled: Option<String> = None;
         // an empty table has no rows area: one area scrolls both ways, so its action stays
         // reachable in a short pane. With rows only the rows scroll down, and stay virtual.
         let empty = n_lines == 0;
@@ -720,14 +744,23 @@ impl View {
                         ui.spacing_mut().item_spacing.y = 0.0;
                         vis = range.clone();
                         for li in range {
-                            let pos = match lines.get(li) {
+                            let at = shown.get(li);
+                            let pos = match at.and_then(|s| lines.get(s.0)) {
                                 None => li,
                                 Some(Line::Row(p)) => *p,
                                 Some(l) => {
-                                    let (rr, _) =
-                                        ui.allocate_exact_size(Vec2::new(total_w, rh), Sense::hover());
+                                    let key = at.and_then(|s| s.1.as_ref());
+                                    let sense = if key.is_some() { Sense::click() } else { Sense::hover() };
+                                    let (rr, resp) = ui.allocate_exact_size(Vec2::new(total_w, rh), sense);
                                     let colors = (pri, sec, stripe);
-                                    group_line(ui, rr, l, tb, &cols, &xs, &body, colors, u);
+                                    let folded = key.is_some_and(|k| self.folded.contains(k));
+                                    group_line(ui, rr, l, tb, &cols, &xs, &body, colors, u, folded);
+                                    if let Some(k) = key {
+                                        let tip = crate::tr(if folded { "sch.group_unfold" } else { "sch.group_fold" }, &[]);
+                                        if resp.on_hover_text(tip).clicked() {
+                                            toggled = Some(k.clone());
+                                        }
+                                    }
                                     continue;
                                 }
                             };
@@ -923,6 +956,9 @@ impl View {
             self.editing = None;
             self.after_edit(ui.ctx(), None, rh);
         }
+        if let Some(k) = toggled {
+            self.toggle_group(&k);
+        }
         if new_active.is_some() {
             self.active = new_active;
             cursor::take_focus(ui);
@@ -1058,6 +1094,42 @@ fn kind_name(k: Kind) -> String {
     )
 }
 
+/// Lines on the screen with the fold key of each header: a folded group hides its rows and
+/// inner groups but keeps its own header and subtotal.
+fn display_lines(lines: &[Line], folded: &std::collections::HashSet<String>) -> Vec<(usize, Option<String>)> {
+    let mut out = vec![];
+    // open groups: (depth, path, folded)
+    let mut stack: Vec<(u8, String, bool)> = vec![];
+    for (i, l) in lines.iter().enumerate() {
+        match l {
+            Line::Head { depth, text, .. } => {
+                stack.retain(|e| e.0 < *depth);
+                let path = match stack.last() {
+                    Some(p) => format!("{}\u{1f}{text}", p.1),
+                    None => text.clone(),
+                };
+                if !stack.iter().any(|e| e.2) {
+                    out.push((i, Some(path.clone())));
+                }
+                let f = folded.contains(&path);
+                stack.push((*depth, path, f));
+            }
+            Line::Row(_) => {
+                if !stack.iter().any(|e| e.2) {
+                    out.push((i, None));
+                }
+            }
+            Line::Sub { depth, .. } => {
+                if !stack.iter().any(|e| e.0 < *depth && e.2) {
+                    out.push((i, None));
+                }
+                stack.retain(|e| e.0 < *depth);
+            }
+        }
+    }
+    out
+}
+
 /// A group header or its subtotal.
 #[allow(clippy::too_many_arguments)]
 fn group_line(
@@ -1070,6 +1142,7 @@ fn group_line(
     body: &egui::FontId,
     (pri, sec, fill): (egui::Color32, egui::Color32, egui::Color32),
     u: Units,
+    folded: bool,
 ) {
     let p = ui.painter();
     match l {
@@ -1079,7 +1152,7 @@ fn group_line(
             p.with_clip_rect(rr).text(
                 egui::pos2(x, rr.center().y),
                 Align2::LEFT_CENTER,
-                format!("▾ {text} · {}", fmt_num(*n as f64, 0)),
+                format!("{} {text} · {}", if folded { "▸" } else { "▾" }, fmt_num(*n as f64, 0)),
                 body.clone(),
                 pri,
             );
@@ -1145,7 +1218,9 @@ pub(crate) fn save_dialog(current: &str) -> Option<std::path::PathBuf> {
     let cur = std::path::Path::new(current);
     let mut d = crate::file_pick::Dlg::new()
         .set_title(crate::tr("sch.ui.save_title", &[]))
-        .add_filter("XLSX", &["xlsx"]);
+        .add_filter("XLSX", &["xlsx"])
+        .add_filter("CSV", &["csv"])
+        .add_filter("PDF", &["pdf"]);
     if let Some(dir) = cur.parent().filter(|d| d.is_dir()) {
         d = d.set_directory(dir);
     }
@@ -1154,7 +1229,7 @@ pub(crate) fn save_dialog(current: &str) -> Option<std::path::PathBuf> {
     }
     d.save_file().map(|p| {
         if p.extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case("xlsx"))
+            .is_some_and(|e| ["xlsx", "csv", "pdf"].iter().any(|x| e.eq_ignore_ascii_case(x)))
         {
             p
         } else {
@@ -1671,5 +1746,32 @@ mod tests {
         let o = super::super::extra::write_cells(&mut e, v.table.as_ref().unwrap(), &cells);
         assert_eq!((o.done, o.bad, o.unchanged), (1, 0, 1));
         assert_eq!(e.undo_len(), u0 + 1);
+    }
+
+    fn head(depth: u8, text: &str) -> Line {
+        Line::Head { depth, text: text.into(), n: 1 }
+    }
+
+    fn sub(depth: u8) -> Line {
+        Line::Sub { depth, tot: vec![], n: 1, common: vec![], agg: vec![], part: vec![] }
+    }
+
+    #[test]
+    fn a_folded_group_keeps_its_header_and_subtotal_and_hides_the_rest() {
+        let lines = vec![
+            head(0, "L1"), head(1, "A"), Line::Row(0), sub(1), head(1, "B"), Line::Row(1), sub(1), sub(0),
+            head(0, "L2"), Line::Row(2), sub(0),
+        ];
+        let at = |f: &[&str]| -> Vec<usize> {
+            let set = f.iter().map(|s| s.to_string()).collect();
+            display_lines(&lines, &set).iter().map(|s| s.0).collect()
+        };
+        assert_eq!(at(&[]), (0..11).collect::<Vec<_>>());
+        assert_eq!(at(&["L1"]), vec![0, 7, 8, 9, 10], "the group's own header and subtotal stay");
+        assert_eq!(at(&["L1\u{1f}A"]), vec![0, 1, 3, 4, 5, 6, 7, 8, 9, 10]);
+        assert_eq!(at(&["L2"]), vec![0, 1, 2, 3, 4, 5, 6, 7, 8, 10]);
+        let keys: Vec<Option<String>> = display_lines(&lines, &Default::default()).into_iter().map(|s| s.1).collect();
+        assert_eq!(keys[1].as_deref(), Some("L1\u{1f}A"));
+        assert_eq!(keys[2], None);
     }
 }

@@ -1221,7 +1221,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         };
         let t = match t {
             Some(t) if total => Some(super::dset_blocks::with_total(m, key, t, ctx)?),
-            t => t,
+            t => t.map(|t| super::dset_blocks::without_total(t, ctx)),
         }
         .map(|t| super::dset::page_table(t, rows, ctx.text))
         .unwrap_or_else(|| Table {

@@ -166,5 +166,7 @@
  "sch.filter.units.mass": "g=0.001 kg=1 t=1000 lb=0.45359237",
  "sch.filter.units.pct": "%=1",
  "sch.partial_total": "{total} ({n} von {m})",
- "sch.partial_tip": "Teilsumme: nur {n} von {m} Zeilen haben einen Wert. Ohne Wert: {rows}"
+ "sch.partial_tip": "Teilsumme: nur {n} von {m} Zeilen haben einen Wert. Ohne Wert: {rows}",
+ "sch.group_fold": "Gruppe zuklappen",
+ "sch.group_unfold": "Gruppe aufklappen"
 }

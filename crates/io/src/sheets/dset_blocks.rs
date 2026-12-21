@@ -387,21 +387,41 @@ fn materials(m: &Model, ctx: &Ctx) -> Result<Table, SheetError> {
     })
 }
 
+/// Whether the last row of `t` is the total line its maker printed under the rows.
+fn has_own_total(t: &Table, ctx: &Ctx) -> bool {
+    let label = format!("{}: ", (ctx.text)("dset.total"));
+    t.rows.len() > 1 && t.rows.last().and_then(|r| r.first()).is_some_and(|c| c.starts_with(&label))
+}
+
+/// `t` where the sheet prints no total: without the total line its maker put under the rows.
+pub(super) fn without_total(mut t: Table, ctx: &Ctx) -> Table {
+    if has_own_total(&t, ctx) {
+        t.rows.pop();
+        t.swatches.truncate(t.rows.len());
+    }
+    t
+}
+
 /// `t` with a total row: how many rows, and the sums of the model, not of the rounded cells.
 /// Columns no row fills in are left out.
 pub(super) fn with_total(m: &Model, key: &str, mut t: Table, ctx: &Ctx) -> Result<Table, SheetError> {
-    let n = t.rows.len();
+    // a table that comes with its own total line (the schedule of the app) keeps it
+    let own = has_own_total(&t, ctx);
+    let n = t.rows.len() - usize::from(own);
     let wide = t.header.len().max(t.rows.first().map_or(0, Vec::len));
     if n == 0 || wide == 0 {
         return Ok(t);
     }
     if t.rows.iter().all(|r| r.len() == wide) && t.header.len() == wide {
         let empty = |s: &String| s.trim().is_empty() || s == "\u{2014}";
-        let keep: Vec<bool> = (0..wide).map(|j| j == 0 || !t.rows.iter().all(|r| empty(&r[j]))).collect();
+        let keep: Vec<bool> = (0..wide).map(|j| j == 0 || !t.rows.iter().take(n).all(|r| empty(&r[j]))).collect();
         for r in t.rows.iter_mut().chain(std::iter::once(&mut t.header)) {
             let mut on = keep.iter();
             r.retain(|_| on.next().copied().unwrap_or(true));
         }
+    }
+    if own {
+        return Ok(t);
     }
     let wide = t.header.len().max(t.rows.first().map_or(0, Vec::len));
     let mut r = vec![String::new(); wide];
@@ -612,4 +632,37 @@ fn draw_type(pen: &mut Pen, c: [f64; 2], o: &OpeningType, scale: f64, ctx: &Ctx)
     pen.text([c[0] + 3.0, c[1] - CELL[1] + 3.0], 2.5, 0.0, &low, SCHED);
     let sc = format!("1:{scale}");
     pen.text([c[0] + CELL[0] - 3.0 - text_w(&sc, 2.5), c[1] - CELL[1] + 3.0], 2.5, 0.0, &sc, SCHED);
+}
+
+#[cfg(test)]
+mod total_tests {
+    use super::*;
+    use crate::sheets::LengthUnits;
+
+    fn table(rows: &[&[&str]]) -> Table {
+        Table {
+            title: "T".into(),
+            header: vec!["No.".into(), "Area, m\u{b2}".into()],
+            rows: rows.iter().map(|r| r.iter().map(|s| s.to_string()).collect()).collect(),
+            swatches: vec![],
+        }
+    }
+
+    fn with(t: Table) -> Table {
+        let m = Model::open(":memory:").unwrap();
+        let none = |_: &str| None;
+        let text = |k: &str| if k == "dset.total" { "Total".to_string() } else { k.to_string() };
+        let ctx = Ctx { units: LengthUnits::Metric, schedules: &none, index: None, paper: None, text: &text, refs: None };
+        with_total(&m, "walls", t, &ctx).unwrap()
+    }
+
+    #[test]
+    fn a_table_gets_one_total_line_and_one_that_has_its_own_keeps_it() {
+        let plain = with(table(&[&["1", "2.00"], &["2", "3.00"]]));
+        assert_eq!(plain.rows.len(), 3);
+        assert_eq!(plain.rows[2][0], "Total: 2");
+        let own = with(table(&[&["1", "2.00"], &["2", "3.00"], &["Total: 2", "5.00"]]));
+        assert_eq!(own.rows.len(), 3, "no second total: {:?}", own.rows);
+        assert_eq!(own.rows[2][1], "5.00");
+    }
 }

@@ -345,7 +345,81 @@ pub fn schedule_table(ed: &Editor, key: &str) -> Option<io::Table> {
     if schedule::views::is_key(key) {
         return schedule::views::sheet_table(ed, key, doc_lang(&ed.model));
     }
-    schedule_rows(ed, key).map(|t| t.0)
+    schedule_rows(ed, key).map(|(t, tb)| finish_of(&tb, ed.tool.units, doc_lang(&ed.model)).apply(t))
+}
+
+/// The table a sheet prints for `key`: the rows of [`schedule_table`] and, for a category
+/// schedule, its total line as the footer; the sheet keeps it where it prints a total and drops
+/// it where it does not, so the rows and the box the layout reserves stay one per element plus one.
+pub fn printed_table(ed: &Editor, key: &str) -> Option<io::Table> {
+    if schedule::views::is_key(key) {
+        return schedule::views::sheet_table(ed, key, doc_lang(&ed.model));
+    }
+    schedule_rows(ed, key).map(|(t, tb)| finish_of(&tb, ed.tool.units, doc_lang(&ed.model)).printed(t))
+}
+
+/// What a printed category schedule gets beyond its cells: the order a reader looks things up in
+/// (by mark or number, unnumbered rows last) and a total line of the quantity columns, by the
+/// same rule as the window and the .xlsx.
+#[derive(Clone, Debug)]
+pub(crate) struct Finish {
+    /// Sum per column; `None`: the column is not added up.
+    sums: Vec<Option<f64>>,
+    kinds: Vec<schedule::Kind>,
+    sort: Option<usize>,
+    units: Units,
+    label: String,
+}
+
+pub(crate) fn finish_of(tb: &schedule::Table, u: Units, lang: Lang) -> Finish {
+    let all: Vec<u32> = (0..tb.rows.len() as u32).collect();
+    Finish {
+        sums: (0..tb.cols.len()).map(|j| schedule::sum_col(tb, &all, j)).collect(),
+        kinds: tb.cols.iter().map(|c| c.kind).collect(),
+        sort: tb.cols.iter().position(|c| c.key == "number").or_else(|| tb.cols.iter().position(|c| c.key == "mark")),
+        units: u,
+        // the word of the sheet's own total line: the sheet then keeps this one, not a second
+        label: format!("{}: {{n}}", msg_in(lang, "dset.total", &[])),
+    }
+}
+
+impl Finish {
+    /// The rows in reading order; one row per element.
+    pub(crate) fn apply(&self, mut t: io::Table) -> io::Table {
+        if let Some(c) = self.sort {
+            // empty marks after the numbered rows; equal marks keep the model order
+            t.rows.sort_by(|a, b| {
+                let (x, y) = (a.get(c).map_or("", |s| s.trim()), b.get(c).map_or("", |s| s.trim()));
+                x.is_empty().cmp(&y.is_empty()).then_with(|| {
+                    if x.is_empty() { std::cmp::Ordering::Equal } else { schedule::natural(x, y) }
+                })
+            });
+        }
+        t
+    }
+
+    /// [`Self::apply`] and the total line under the rows.
+    pub(crate) fn printed(&self, t: io::Table) -> io::Table {
+        let mut t = self.apply(t);
+        if t.rows.is_empty() || !self.sums.iter().any(Option::is_some) {
+            return t;
+        }
+        let n = t.rows.len().to_string();
+        let mut line: Vec<String> = (0..t.header.len())
+            .map(|j| match self.sums.get(j).copied().flatten() {
+                Some(x) if x.is_nan() => "#".to_string(),
+                Some(x) => printed_cell(&schedule::Val::N(x), self.kinds.get(j).copied().unwrap_or(schedule::Kind::Text), self.units),
+                None => String::new(),
+            })
+            .collect();
+        match line.first_mut() {
+            Some(first) if first.is_empty() => *first = self.label.replace("{n}", &n),
+            // the first column is summed: no room for the label, so no line the sheet knows
+            _ => return t,
+        }
+        t.rows.push(line);
+        t
+    }
 }
 
 /// A category schedule as printed, and the one it is printed from.
@@ -414,7 +488,7 @@ fn with_ctx_in<R>(
     refs: Option<&io::SheetRefs>,
     f: impl FnOnce(&Ctx) -> R,
 ) -> R {
-    let sched = |k: &str| schedule_table(ed, k);
+    let sched = |k: &str| printed_table(ed, k);
     let text = |k: &str| msg_in(lang, k, &[]);
     let ctx = Ctx {
         units: lu(ed.tool.units),
@@ -523,7 +597,7 @@ fn composed_live(
         for (_, p) in ed.model.schedule_places(id).map_err(|e| e.to_string())? {
             let k = p.schedule.split(['@', '#']).next().unwrap_or_default().to_string();
             if !tables.contains_key(&k) {
-                let t = schedule_table(ed, &k);
+                let t = printed_table(ed, &k);
                 tables.insert(k, t);
             }
         }
