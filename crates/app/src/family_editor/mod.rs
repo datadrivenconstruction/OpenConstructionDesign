@@ -215,6 +215,8 @@ pub struct FlexUi {
 #[derive(Default)]
 pub struct Forms {
     pub p_name: String,
+    /// Identifier of the parameter picked in the table; `p_name` is the name people read.
+    pub p_id: String,
     pub p_kind: usize,
     pub p_inst: bool,
     pub p_val: String,

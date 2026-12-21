@@ -21,7 +21,10 @@ pub const CLASSIFICATION_PREFIX: &str = ddc_geom::component::classify::PREFIX;
 /// One resolved parameter of an instance.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CompParam {
+    /// Name people see.
     pub name: String,
+    /// Identifier the formulas and stored values use.
+    pub id: String,
     pub kind: Kind,
     /// Instance parameter (else a type parameter).
     pub instance: bool,
@@ -56,7 +59,7 @@ pub struct CompRecord {
 impl CompRecord {
     /// Value of a parameter by name.
     pub fn param(&self, name: &str) -> Option<&CompParam> {
-        self.params.iter().find(|p| p.name == name)
+        self.params.iter().find(|p| p.id == name).or_else(|| self.params.iter().find(|p| p.name == name))
     }
 }
 
@@ -107,7 +110,8 @@ pub fn resolved_params(
     Ok(f.params
         .iter()
         .map(|p| CompParam {
-            name: p.name.clone(),
+            name: f.label(&p.name).to_string(),
+            id: p.name.clone(),
             kind: p.kind,
             instance: p.instance,
             value: if p.kind.is_text() {

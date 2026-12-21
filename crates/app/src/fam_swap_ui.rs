@@ -97,7 +97,7 @@ pub(crate) fn params_of(ed: &Editor, comp: i64) -> Option<Vec<(String, String)>>
         f.params
             .iter()
             .filter(|p| p.formula.is_none())
-            .map(|p| (p.name.clone(), text(p.kind, own(&p.name).unwrap_or(&p.default))))
+            .map(|p| (f.label(&p.name).to_string(), text(p.kind, own(&p.name).unwrap_or(&p.default))))
             .collect(),
     )
 }

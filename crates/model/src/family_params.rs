@@ -216,12 +216,14 @@ pub fn parse_types_table(
         if name.is_empty() {
             return Err(format!("column {}: the header cell is empty", k + 1));
         }
-        let Some(p) = f.param(&name) else {
+        let whole = f.param_shown(h.trim()).filter(|_| f.param(&name).is_none());
+        let unit = if whole.is_some() { None } else { unit };
+        let Some(p) = whole.or_else(|| f.param_shown(&name)) else {
             let known: Vec<&str> = f
                 .params
                 .iter()
                 .filter(|p| !p.instance && p.formula.is_none() && !f.ext.has_text_formula(&p.name))
-                .map(|p| p.name.as_str())
+                .map(|p| f.label(&p.name))
                 .collect();
             return Err(format!(
                 "column {name}: {} has no such parameter; type parameters: {}",
@@ -234,6 +236,7 @@ pub fn parse_types_table(
                 "column {name}: an instance parameter; set it on the instances, not in the types table"
             ));
         }
+        let name = p.name.clone();
         if p.formula.is_some() || f.ext.has_text_formula(&name) {
             return Err(format!("column {name}: a formula computes it, a value cannot be pasted"));
         }

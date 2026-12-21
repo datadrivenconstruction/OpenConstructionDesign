@@ -621,6 +621,22 @@ impl FamDoc {
         self.replace_stmt(&s, &parts.join(" "))
     }
 
+    /// Colour of a body, `0xRRGGBB`; None gives the body its material's colour again.
+    pub fn set_solid_color(&mut self, solid: &str, rgb: Option<u32>) -> Result<(), FamilyError> {
+        let s = self.solid_stmt(solid)?;
+        let (head, rest) = s.text.split_once(char::is_whitespace).unwrap_or((s.text.as_str(), ""));
+        let it = super::items(rest).map_err(|msg| FamilyError::Param { name: solid.into(), msg })?;
+        let mut parts = vec![head.to_string()];
+        parts.extend(it.into_iter().filter(|(w, a)| w != "color" || a.is_none()).map(|(w, a)| match a {
+            Some(a) => format!("{w}({a})"),
+            None => w,
+        }));
+        if let Some(c) = rgb {
+            parts.push(format!("color(\"#{:06X}\")", c & 0xFF_FFFF));
+        }
+        self.replace_stmt(&s, &parts.join(" "))
+    }
+
     /// Solid from a profile via the kernel (adapter); the preview builds from the same text.
     pub fn add_solid(
         &mut self,
