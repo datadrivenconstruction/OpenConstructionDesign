@@ -18,10 +18,10 @@ jobs:
         with:
           shared-key: live-probe
       - name: own tests
-        run: cargo test --locked -p ddc-model --lib live 2>&1 | tail -80; test ${PIPESTATUS[0]} -eq 0
+        run: cargo test --locked -p ddc-model --lib live_ 2>&1 | tail -80; test ${PIPESTATUS[0]} -eq 0
       - name: every journal kind the model suite writes
         if: always()
-        run: cargo test --locked -p ddc-model --lib 2>&1 | grep -E "FAILED|test result|^error" | tail -60
+        run: cargo test --locked -p ddc-model --lib 2>&1 | grep -E "FAILED|test result|^error|panicked" -A3 | tail -150
       - name: commands of the contract table
         if: always()
         run: |
