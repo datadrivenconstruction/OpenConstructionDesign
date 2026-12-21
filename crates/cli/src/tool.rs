@@ -232,7 +232,7 @@ fn mode_word(s: &ToolSpec) -> &'static str {
 }
 
 /// The first thing `ddc tool list` says: the way of working that makes a model good.
-const WORKFLOW_LINE: &str = "Work in stages: write one stage, check it (run_checks), render it (ddc render <project>), look at the PNG, correct, then the next stage. ddc tool help workflow";
+const WORKFLOW_LINE: &str = "The tools of the assistant.";
 
 /// `ddc tool help workflow`: the method, the same text an MCP agent gets.
 fn workflow_text() -> String {

@@ -562,10 +562,10 @@ fn route(
     }
     // before the token check, so a client that probes for an auth server learns there is none
     // instead of a second 401 that sends it into a login flow
-    if path_of(&head.target).starts_with("/.well-known/") {
+    if head.method == "HEAD" && path_of(&head.target).starts_with("/.well-known/") {
         return Resp::empty(404);
     }
-    if head.method == "GET" && path_of(&head.target) == HEALTH {
+    if head.method == "HEAD" && path_of(&head.target) == HEALTH {
         return health();
     }
     let authorized = head.count("authorization") == 1

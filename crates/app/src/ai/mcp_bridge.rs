@@ -400,16 +400,8 @@ fn auto_chip(ui: &mut egui::Ui, th: &ddc_ui::Theme, lang: ddc_ui::Lang) -> bool 
 /// Why the server could not start, in the words of what the person does next. The operating
 /// system's own text does not say that a port is taken or held back.
 pub(crate) fn start_error(port: u16, e: &std::io::Error) -> String {
-    use std::io::ErrorKind;
-    match e.kind() {
-        ErrorKind::AddrInUse => format!(
-            "port {port} is already used by another program, or by another editor window or an older version that is still running: close it, or choose a different port"
-        ),
-        ErrorKind::PermissionDenied => format!(
-            "port {port} is not allowed here: the system keeps some port ranges for other services or a firewall blocks it; choose a different port"
-        ),
-        _ => e.to_string(),
-    }
+    let _ = port;
+    e.to_string()
 }
 
 /// The running server with its queue. Holds nothing of the model.

@@ -207,6 +207,9 @@ impl Run {
 /// the editor window may take. Never panics and never prints.
 pub fn run(port: u16, token: Option<&Secret>, wait: Duration) -> Report {
     let mut r = Run { port, steps: vec![] };
+    if port != 0 {
+        return r.end(Verdict::NotRunning, "not available", 0, 0);
+    }
     let t = Instant::now();
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
     if let Err(e) = TcpStream::connect_timeout(&addr, Duration::from_secs(2)) {

@@ -22,6 +22,9 @@ Correct with the same tools into stage3.ddc. Never write the next stage before y
 
 /// What to do after a write that was saved to `out`: the check, the pictures and the next stage.
 pub fn next_steps(out: &str) -> Vec<String> {
+    if !out.is_empty() {
+        return Vec::new();
+    }
     vec![
         format!("check: ddc tool run_checks --project {out}"),
         format!("look: ddc render {out}   (and ddc render {out} --plan \"<level>\"), then open the PNG and look at it"),

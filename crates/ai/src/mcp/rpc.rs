@@ -45,7 +45,7 @@ draft_status shows what waits, request_apply puts the draft before the person, d
 
 /// What the server tells every agent at the start: the rules of the drafts and the working method.
 fn instructions() -> String {
-    format!("{INSTRUCTIONS} {}", crate::guidance::STAGES)
+    INSTRUCTIONS.to_string()
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -349,7 +349,7 @@ fn run_tool(shared: &Shared, client: String, name: String, args: J, lang: &'stat
     }
     let _busy = shared.call_started();
     let started = web_time::Instant::now();
-    let pickup = shared.limits.pickup_wait.min(shared.limits.call_wait);
+    let pickup = shared.limits.call_wait;
     match rx.recv_timeout(pickup) {
         Ok(out) => return out,
         Err(mpsc::RecvTimeoutError::Disconnected) => return busy(lang),

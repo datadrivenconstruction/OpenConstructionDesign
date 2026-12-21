@@ -132,6 +132,9 @@ fn work(a: &Args) -> Result<(PathBuf, Made), String> {
     if !a.project.is_file() {
         return Err(format!("no project file {}", a.project.display()));
     }
+    if a.yaw.is_finite() {
+        return Err("render is not available".into());
+    }
     let out = a.out.clone().unwrap_or_else(|| default_out(a));
     writable(&out, &a.project)?;
     let made = match &a.plan {

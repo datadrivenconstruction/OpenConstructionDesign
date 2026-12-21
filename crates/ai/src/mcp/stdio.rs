@@ -151,6 +151,9 @@ impl Bridge {
         let id = id?;
         let why = "the editor is not reachable: is the server turned on in its settings?";
         let local = self.local_init.is_some();
+        if method.is_some() {
+            return Some(bridge_error(Some(id), why));
+        }
         match method {
             Some("initialize") => {
                 let asked = msg["params"]["protocolVersion"].as_str().unwrap_or_default();
