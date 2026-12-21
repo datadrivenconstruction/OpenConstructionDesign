@@ -1972,6 +1972,8 @@ fn place_design(p: &mut GProject, mut d: Design) -> Result<(), GenError> {
     for (k, st) in p.storeys.iter_mut().enumerate() {
         st.layout.fixtures.append(&mut d.fixtures[k]);
         if !st.layout.shafts.iter().any(|s| s.kind == crate::ShaftKind::Duct && s.ring == d.ring) {
+            let had: Vec<_> = st.layout.shafts.iter().filter(|s| s.kind == crate::ShaftKind::Duct).map(|s| bbox(&s.ring)).collect();
+            eprintln!("PROBE place_design floor {k}: adds duct shaft {:.3?} beside {had:.3?}", bbox(&d.ring));
             st.layout.shafts.push(GShaft::new(d.ring.clone(), crate::ShaftKind::Duct));
         }
         if st.layout.fixtures.len() > super::slots::FIXTURES_MAX as usize {
@@ -2391,6 +2393,18 @@ fn design_prep<'a>(
         for r in &bays {
             let side = if (r.1 + r.3) / 2.0 > (c.1 + c.3) / 2.0 { 1.0 } else { -1.0 };
             found.extend(cx.try_shaft(side, r.0, Some(*r)));
+            if spec.held.is_some() {
+                for turn in [false, true] {
+                    let e = cx.shaft_at(side, r.0, 0.0, 0.0, Some(*r), turn).map(|x| x.1.ring);
+                    eprintln!("PROBE bay {r:.3?} side {side} zone {:?} turn {turn}: {e:?} | risers {:?} air {:?} unit {:.2}x{:.2} clear {}", cx.zone, cx.riser_d, cx.grand, cx.unit().l, cx.unit().w, dn.shaft_clear);
+                }
+                for (k, st) in p.storeys.iter().enumerate() {
+                    let q = dn.fixture_keep;
+                    for f in st.layout.fixtures.iter().filter(|f| f.at.0 > r.0 - q && f.at.0 < r.2 + q && f.at.1 > r.1 - q && f.at.1 < r.3 + q) {
+                        eprintln!("PROBE   floor {k}: {} at {:.2?} on wall {}", f.family, f.at, f.wall.is_some());
+                    }
+                }
+            }
         }
         if found.is_empty() && !bays.is_empty() {
             notes.push(("hvac_core_bay_unfit", bays.len() as f64));

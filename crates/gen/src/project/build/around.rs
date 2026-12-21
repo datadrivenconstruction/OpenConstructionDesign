@@ -276,6 +276,7 @@ pub(super) fn plan(spec: &ProjectSpec, h: &Held) -> Result<GProject, GenError> {
     };
     let sh = Shared { stairs: vec![], shafts: vec![], bays: vec![], win, held: h.storeys.clone() };
     let mut p = assemble(spec, &f, &sh, floors, &cuts, next_apt)?;
+    eprintln!("PROBE round core: held shafts {:.3?} ventilated {}", h.storeys[0].shafts.iter().map(|x| (x.kind, bounds(&x.ring))).collect::<Vec<_>>(), h.ventilated);
     if h.ventilated {
         super::super::hvac::ventilate(spec, &mut p)?;
     }
@@ -292,6 +293,9 @@ fn moved(base: &GProject, p: &GProject) -> Option<String> {
         let what = if !lv::same_rings(&lv::core(a), &lv::core(b)) {
             "the stair and lift rooms"
         } else if !lv::same_rings(&lv::shafts(a), &lv::shafts(b)) {
+            for (n, s) in [("base", a), ("new", b)] {
+                eprintln!("PROBE moved floor {k} {n}: {:.3?}", s.layout.shafts.iter().map(|x| (x.kind, bounds(&x.ring))).collect::<Vec<_>>());
+            }
             "the shafts"
         } else if flights(a) != flights(b) {
             "the flights"
