@@ -1661,7 +1661,7 @@ fn free_slot(l: &GLayout, wi: usize, along: f64, width: f64, span: (f64, f64)) -
         .into_iter()
         .chain(near.iter().flat_map(|&(a, b)| [b + OPEN_GAP, a - OPEN_GAP - width]))
         .filter(|&t| ok(t))
-        .min_by(|a, b| (a - along).abs().near_cmp(&(b - along).abs()))
+        .min_by(|a, b| (a - along).abs().total_cmp(&(b - along).abs()))
 }
 
 /// A door on the longest run between `x` and one of `ys`, a run `front` accepts first.
@@ -1676,7 +1676,7 @@ fn door(
 ) -> bool {
     let fit = |c: &&Chain| c.len() >= 0.8 + 2.0 * DOOR_CLEAR;
     let mut ok: Vec<&Chain> = cs.iter().filter(|c| ys.iter().any(|&y| c.has(x, y))).collect();
-    ok.sort_by(|a, b| (front(b) && fit(b)).cmp(&(front(a) && fit(a))).then(b.len().near_cmp(&a.len())));
+    ok.sort_by(|a, b| (front(b) && fit(b)).cmp(&(front(a) && fit(a))).then(b.len().total_cmp(&a.len())));
     // the best run may be full of openings already, or not one wall: the next run hosts it
     let mut tried = false;
     for c in ok {
@@ -1702,7 +1702,7 @@ fn door(
 fn windows(l: &mut GLayout, cs: &[Chain], x: Lab, area: f64, win: WinSize) -> bool {
     let want = area / 8.0;
     let mut runs: Vec<&Chain> = cs.iter().filter(|c| c.has(Some(x), None)).collect();
-    runs.sort_by(|a, b| b.len().near_cmp(&a.len()));
+    runs.sort_by(|a, b| b.len().total_cmp(&a.len()));
     let mut glazed = 0.0;
     for c in runs {
         if glazed >= want - 1e-9 {
@@ -1734,7 +1734,7 @@ fn windows(l: &mut GLayout, cs: &[Chain], x: Lab, area: f64, win: WinSize) -> bo
         return true;
     }
     // facets of a curve too short for a standard window: one narrow window on the longest
-    let Some(c) = cs.iter().filter(|c| c.has(Some(x), None)).max_by(|a, b| a.len().near_cmp(&b.len())) else {
+    let Some(c) = cs.iter().filter(|c| c.has(Some(x), None)).max_by(|a, b| a.len().total_cmp(&b.len())) else {
         return false;
     };
     let ww = ((c.len() - 2.0 * NARROW_CLEAR).min(0.9) / 0.05 + 1e-9).floor() * 0.05;
