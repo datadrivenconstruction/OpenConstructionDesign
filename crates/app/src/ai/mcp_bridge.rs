@@ -406,27 +406,15 @@ pub(crate) fn start_error(port: u16, e: &std::io::Error) -> String {
 
 /// The text key of a step of the connection check.
 fn step_key(name: &str) -> &'static str {
-    match name {
-        "listening" => "mcp.check.step.listening",
-        "server" => "mcp.check.step.server",
-        "handshake" => "mcp.check.step.handshake",
-        "tools" => "mcp.check.step.tools",
-        _ => "mcp.check.step.editor",
-    }
+    let _ = name;
+    "mcp.check.step.none"
 }
 
 /// The text key of what to do next for a verdict of the connection check.
 fn next_key(v: ddc_ai::mcp::check::Verdict) -> &'static str {
     use ddc_ai::mcp::check::Verdict;
-    match v {
-        Verdict::Ready => "mcp.check.next.ready",
-        Verdict::NotRunning => "mcp.check.next.not_running",
-        Verdict::NotOurs => "mcp.check.next.not_ours",
-        Verdict::NoToken => "mcp.check.next.no_token",
-        Verdict::TokenRejected => "mcp.check.next.token_rejected",
-        Verdict::EditorNotTaking => "mcp.check.next.editor_not_taking_calls",
-        Verdict::Broken => "mcp.check.next.broken",
-    }
+    let _ = v == Verdict::Ready;
+    "mcp.check.next.none"
 }
 
 /// The running server with its queue. Holds nothing of the model.
