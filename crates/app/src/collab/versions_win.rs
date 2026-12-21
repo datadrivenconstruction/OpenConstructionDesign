@@ -153,6 +153,27 @@ pub struct VersionsWin {
     ask: Option<PathBuf>,
     /// Why the folder takes no versions, looked at most once a second (the look writes a file).
     folder: Option<String>,
+    /// Name and message of the next named version.
+    name: String,
+    message: String,
+}
+
+/// Who keeps a named version: the account name of this computer, empty when unknown.
+pub fn author() -> String {
+    std::env::var("USERNAME").or_else(|_| std::env::var("USER")).unwrap_or_default()
+}
+
+/// Keeps the saved project as a named version. The one path for the window and its tests.
+pub(crate) fn keep_named(a: &EditorApp, name: &str, message: &str) -> Result<Version, String> {
+    if let Some(why) = state_blocked(a) {
+        return Err(why);
+    }
+    let Some(project) = a.ed.project.path() else {
+        return Err(a.sh.cat.t("versions.why.no_file"));
+    };
+    let note = versions::Note { name: name.into(), author: author(), message: message.into() };
+    versions::snapshot(project, now_ms(), &note, &Keep::default())
+        .map_err(|e| a.sh.cat.tf("versions.name_failed", &[("e", &e.to_string())]))
 }
 
 pub fn start(a: &mut EditorApp) {
@@ -240,6 +261,7 @@ struct Acts {
     with_model: Option<PathBuf>,
     pair: Option<(PathBuf, PathBuf)>,
     restore: Option<Version>,
+    named: bool,
     close: bool,
 }
 
@@ -265,6 +287,32 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut VersionsWin) -> Acts {
     }
     let restore_why = state_blocked(a).or_else(|| w.folder.clone());
     let weak = a.sh.theme.c("text.secondary");
+    // the button first, from the right: it keeps its whole text, the fields share what is left
+    ui.horizontal(|ui| {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let why = restore_why
+                .clone()
+                .or_else(|| w.name.trim().is_empty().then(|| c.t("versions.why.no_name")));
+            let tip = c.t("versions.hint.keep_named");
+            if kit::primary_click_tip(ui, c.t("versions.keep_named"), why.as_deref(), &tip) {
+                acts.named = true;
+            }
+            let gap = ui.spacing().item_spacing.x;
+            let rest = (ui.available_width() - gap).max(160.0);
+            ui.add(
+                egui::TextEdit::singleline(&mut w.message)
+                    .hint_text(c.t("versions.message_hint"))
+                    .char_limit(versions::MESSAGE_MAX)
+                    .desired_width(rest * 0.6 - gap),
+            );
+            ui.add(
+                egui::TextEdit::singleline(&mut w.name)
+                    .hint_text(c.t("versions.name_hint"))
+                    .char_limit(versions::NAME_MAX)
+                    .desired_width(rest * 0.4 - gap),
+            );
+        });
+    });
     egui::ScrollArea::vertical()
         .id_salt("ddc.versions.rows")
         .max_height(360.0)
@@ -276,6 +324,10 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut VersionsWin) -> Acts {
                     let mut on = w.marked.contains(&id);
                     let when = time_text(id);
                     let when = if i == 0 { c.tf("versions.newest", &[("time", &when)]) } else { when };
+                    let when = match &r.version.note {
+                        Some(n) => format!("{} \u{2014} {when}", n.name),
+                        None => when,
+                    };
                     // the whole time: a grid cell is as wide as last frame's, which would cut it
                     let th = &a.sh.theme;
                     let cw = ddc_ui::widgets::checkbox_width(ui, th, &when);
@@ -284,7 +336,13 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut VersionsWin) -> Acts {
                     let mark = ui
                         .allocate_ui_with_layout(size, lay, |ui| ddc_ui::widgets::checkbox(ui, th, &mut on, &when))
                         .inner
-                        .on_hover_text(c.t("versions.hint.mark"));
+                        .on_hover_text(match &r.version.note {
+                            Some(n) => c.tf(
+                                "versions.hint.named",
+                                &[("name", &n.name), ("author", &n.author), ("message", &n.message)],
+                            ),
+                            None => c.t("versions.hint.mark"),
+                        });
                     if mark.changed() {
                         w.marked.retain(|m| *m != id);
                         if on {
@@ -421,6 +479,18 @@ pub(super) fn frame(w: &mut VersionsWin, diff: &mut diff_view::DiffWin, a: &mut 
             }
         }
     }
+    if acts.named {
+        match keep_named(a, &w.name, &w.message) {
+            Ok(v) => {
+                let n = v.note.map(|n| n.name).unwrap_or_default();
+                a.sh.toasts.push(Level::Success, a.sh.cat.tf("versions.named", &[("name", &n)]), None);
+                w.name.clear();
+                w.message.clear();
+                w.of = None;
+            }
+            Err(e) => a.sh.toasts.push(Level::Warning, e, None),
+        }
+    }
     if let Some(p) = acts.with_model {
         diff_view::ask_version(diff, p, None);
     }
@@ -431,6 +501,64 @@ pub(super) fn frame(w: &mut VersionsWin, diff: &mut diff_view::DiffWin, a: &mut 
         w.open = false;
         w.confirm = None;
     }
+}
+
+/// Picture scripts (`versions-demo list|named|compare|ghosts`): a saved project with a removed,
+/// an added and a moved wall since its named version, opened in the editor. Desktop only: the
+/// browser build has no project folder to keep versions in.
+#[cfg(target_arch = "wasm32")]
+pub fn demo(_a: &mut EditorApp, _what: &str) -> Result<(), String> {
+    Err("versions-demo needs a project folder: desktop only".into())
+}
+
+/// As above, on the desktop.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn demo(a: &mut EditorApp, what: &str) -> Result<(), String> {
+    use ddc_model::{LayerSpec, Model, WallSpec};
+    if !matches!(what, "list" | "named" | "compare" | "ghosts") {
+        return Err("versions-demo list|named|compare|ghosts".into());
+    }
+    let e = |x: ddc_model::Error| x.to_string();
+    let dir = std::env::temp_dir().join(format!("ddc-shot-versions-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|x| x.to_string())?;
+    let p = dir.join("house.ddc");
+    let mut m = Model::open(dir.join("work.ddc").to_str().unwrap_or_default()).map_err(e)?;
+    let level = m.add_level("L1", 0.0).map_err(e)?;
+    let t = m.add_wall_type("brick", &[LayerSpec { material: "brick".into(), thickness: 0.24 }]).map_err(e)?;
+    let wall = |m: &mut Model, a: (f64, f64), b: (f64, f64)| {
+        m.add_wall(&WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None })
+    };
+    let ring = [(0.0, 0.0), (12.0, 0.0), (12.0, 8.0), (0.0, 8.0)];
+    let mut ids = vec![];
+    for i in 0..4 {
+        ids.push(wall(&mut m, ring[i], ring[(i + 1) % 4]).map_err(e)?);
+    }
+    let inner = wall(&mut m, (6.0, 0.0), (6.0, 8.0)).map_err(e)?;
+    let save = |m: &Model| m.save_project_to(&p, &mut |_, _| Ok(())).map_err(e);
+    save(&m)?;
+    let t0 = now_ms() - 3 * 3_600_000;
+    let note = versions::Note { name: "Issued for tender".into(), author: "A. Author".into(), message: "Ground floor walls".into() };
+    let tender = versions::snapshot(&p, t0, &note, &Keep::default()).map_err(e)?;
+    // added before the removal, so the new wall does not take the removed one's id
+    wall(&mut m, (0.0, 4.0), (12.0, 4.0)).map_err(e)?;
+    m.delete_wall(inner).map_err(e)?;
+    m.set_wall_bulge(ids[0], 0.15).map_err(e)?;
+    save(&m)?;
+    versions::record(&p, t0 + 3_600_000, &Keep::default()).map_err(e)?;
+    drop(m);
+    a.ed.open_project(&p).map_err(|x| x.to_string())?;
+    start(a);
+    match what {
+        "named" => a.collab.versions.name = "Design freeze".into(),
+        "compare" | "ghosts" => {
+            a.collab.versions.open = false;
+            a.collab.diff.ghost_on_open = what == "ghosts";
+            diff_view::ask_version(&mut a.collab.diff, tender.path, None);
+        }
+        _ => {}
+    }
+    Ok(())
 }
 
 #[cfg(test)]

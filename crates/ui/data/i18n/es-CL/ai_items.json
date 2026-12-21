@@ -10,6 +10,10 @@
  "ai.items.collapse": "Ocultar elementos",
  "ai.items.edit_family": "Editar in situ",
  "ai.items.edit_family.tip": "Abre esta familia para cambiarla antes de colocarla; el elemento sale de Aplicar",
+ "ai.items.layout_again": "Trazar de nuevo",
+ "ai.items.layout_cut": "Extremos unidos a un tramo sin alimentación: {ends}",
+ "ai.items.layout_left": "Cruces pendientes: {crossings}, extremos sin conectar: {ends}",
+ "ai.items.layout_site": "Conexiones a las redes exteriores: {n}",
  "ai.items.apply": {
   "one": "Aplicar # elemento",
   "other": "Aplicar # elementos"

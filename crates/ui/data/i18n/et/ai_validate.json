@@ -8,6 +8,7 @@
  "ai.issue.material_unknown": "Projektis ei ole materjali nimega „{0}”: rakendamine lisaks uue vaikeomadustega",
  "ai.issue.material_suggest": "Projektis ei ole materjali nimega „{0}”: rakendamine lisaks uue. Kas mõtlesid „{1}”?",
  "ai.issue.conflict": "Seda toimingut ei saa käivitada: {0}",
+ "ai.issue.layout_old": "Hoonet muudeti pärast nende tehnosüsteemide paigutamist, paigutus on aegunud",
  "ai.issue.too_large": "{0} elementi muutuks, mis ületab piiri {1}. Vaja on luba",
  "ai.issue.replan_failed": "Plaani ei saanud ümber arvutada. Võetakse mudelist uus koopia",
  "ai.issue.rule_more": "Veel {1} reegli leidu pärast esimest {0} ei ole loetletud. Kõigi nägemiseks käivita mudelil kontrollid",

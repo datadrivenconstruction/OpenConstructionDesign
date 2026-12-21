@@ -20,6 +20,15 @@
    "attribution": "Fuente de los datos: Agencia Estatal Boletín Oficial del Estado, https://www.boe.es",
    "read_on": "2026-12-03",
    "may_ship": "yes"
+  },
+  "NCSE02": {
+   "title": "Real Decreto 997/2002, seismic construction norm NCSE-02 (national spectrum, not EN 1998-1 type 1/2); NCSR-23 based on EN 1998 is a draft",
+   "edition": "2002",
+   "url": "https://www.boe.es/buscar/doc.php?id=BOE-A-2002-19687",
+   "licence": "Not cleared: needs the lawyer",
+   "attribution": "",
+   "read_on": "2026-12-20",
+   "may_ship": "lawyer_check"
   }
  },
  "values": [
@@ -973,7 +982,12 @@
    "clause": "art. 33.6"
   }
  ],
- "ask": [],
+ "ask": [
+  {
+   "key": "seismic.spectrum",
+   "source": "NCSE02"
+  }
+ ],
  "links": [
   "CTE",
   "CE"

@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "การตรวจสอบโดยวิศวกร",
+ "calc.review.unchecked": "ยังไม่ได้รับการตรวจสอบโดยวิศวกรผู้มีคุณสมบัติ",
+ "calc.review.checked": "ตรวจสอบโดย {by} เมื่อ {date}",
+ "calc.review.changed": "เปลี่ยนแปลงหลังการตรวจสอบโดย {by} เมื่อ {date}: โปรดตรวจสอบอีกครั้ง",
+ "calc.review.name": "ผู้ตรวจสอบ (ชื่อ)",
+ "calc.review.mark": "ทำเครื่องหมายว่าตรวจสอบแล้ว",
+ "calc.review.mark_tip": "บันทึกชื่อนี้และวันที่วันนี้สำหรับผลลัพธ์ปัจจุบัน",
+ "calc.review.mark_off": "โปรดกรอกชื่อวิศวกรก่อน",
+ "calc.review.reason": "เหตุผลที่ลบ",
+ "calc.review.clear": "ลบเครื่องหมายการตรวจสอบ",
+ "calc.review.clear_tip": "ลบเครื่องหมาย ชื่อ วันที่ และเหตุผลยังคงอยู่ในบันทึก",
+ "calc.review.clear_off": "โปรดกรอกชื่อของคุณและเหตุผลก่อน",
+ "calc.review.note": "ค่าที่คำนวณได้ต้องได้รับการตรวจสอบโดยวิศวกรผู้มีคุณสมบัติก่อนนำไปใช้",
+ "calc.review.kind.structural": "การวิเคราะห์โครงสร้าง",
+ "calc.review.kind.heating": "ภาระการทำความร้อนและความเย็น",
+ "calc.review.report.checked": "ตรวจสอบโดย",
+ "calc.review.report.changed": "เปลี่ยนแปลงหลังการตรวจสอบโดย"
+}

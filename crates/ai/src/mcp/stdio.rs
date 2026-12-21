@@ -22,6 +22,8 @@ pub struct StdioConfig {
     pub token: Secret,
     /// Ask for the compact tool list: core tools plus find, describe and call.
     pub compact: bool,
+    /// Ask for the core profile: ten tools that reach the rest; wins over `compact`.
+    pub core: bool,
 }
 
 struct Bridge {
@@ -59,7 +61,7 @@ impl Bridge {
             .build();
         Bridge {
             agent,
-            url: format!("http://127.0.0.1:{}/mcp{}", cfg.port, if cfg.compact { "?tools=compact" } else { "" }),
+            url: format!("http://127.0.0.1:{}/mcp{}", cfg.port, if cfg.core { "?tools=core" } else if cfg.compact { "?tools=compact" } else { "" }),
             bearer: format!("Bearer {}", cfg.token.expose()),
             session: None,
             version: None,

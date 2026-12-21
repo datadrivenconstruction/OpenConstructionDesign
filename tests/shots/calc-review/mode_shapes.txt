@@ -1,0 +1,20 @@
+size 1366x1000
+scale 1
+doc-house
+frames 4
+run view.3d
+frames 8
+room-loads run modes
+frames 12
+shot modes.png
+frames 30
+shot modes_moving.png
+drag 420,232 560,0 8
+frames 30
+shot modes_view.png
+country us
+country-values
+frames 8
+scroll 683,600 0,-1400
+frames 6
+shot seismic_fields.png

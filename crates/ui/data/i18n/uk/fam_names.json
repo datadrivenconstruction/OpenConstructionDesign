@@ -156,6 +156,8 @@
  "fam.type.bed": "Ліжко",
  "fam.type.pendent": "Розеткою вниз",
  "fam.type.booster": "Підвищувальний",
+ "fam.type.unit": "Агрегат",
+ "fam.type.metered": "З лічильником",
  "fam.type.stair_fan": "Вентилятор сходів",
  "fam.type.slow": "повільний",
  "fam.type.medium": "середній",
@@ -165,5 +167,8 @@
  "fam.type.genset": "Генераторна установка",
  "fam.type.string": "Струна",
  "fam.type.core": "ядро",
- "fam.type.span": "проліт"
+ "fam.type.span": "проліт",
+ "fam.name.heat_generator": "Теплогенератор",
+ "fam.name.cooling_cassette": "Охолоджувальна касета",
+ "fam.name.water_entry": "Ввід води"
 }

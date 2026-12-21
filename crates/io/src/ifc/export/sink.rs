@@ -395,7 +395,7 @@ fn post_steps(
     let salt = super::post::project_salt(model);
     let opts = &super::projinfo::with_author(model, &super::units::with_project_unit(opts, model));
     let kept = super::post::kept_types(model);
-    let foreign = crate::ifc::foreign::load(model.sql());
+    let foreign = crate::ifc::foreign::for_schema(&crate::ifc::foreign::load(model.sql()), opts.schema);
     let file_qto = super::post::file_qto(model);
     let mut src: &Path = part.as_path();
     if !foreign.is_empty() {

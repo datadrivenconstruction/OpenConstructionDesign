@@ -107,6 +107,7 @@
  "settings.density.auto": "Авто",
  "settings.density.compact": "Компактная",
  "settings.density.comfortable": "Свободная",
+ "settings.density.touch": "Сенсорная",
  "settings.start_screen": "Начальный экран",
  "settings.start_screen_desc": "Недавние проекты и шаблоны при запуске",
  "settings.start_screen_on": "Показывать при запуске",

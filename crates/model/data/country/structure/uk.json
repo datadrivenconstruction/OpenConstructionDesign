@@ -20,6 +20,15 @@
    "attribution": "Contains public sector information licensed under the Open Government Licence v3.0",
    "read_on": "2026-12-03",
    "may_ship": "yes"
+  },
+  "NA1998": {
+   "title": "NA to BS EN 1998-1:2004, Table NA.1 (spectrum type and S, TB, TC, TD)",
+   "edition": "2008",
+   "url": "https://archive.org/details/bs.na.en.1998.1.2004",
+   "licence": "Not cleared: needs the lawyer",
+   "attribution": "",
+   "read_on": "2026-12-20",
+   "may_ship": "lawyer_check"
   }
  },
  "values": [],
@@ -39,6 +48,10 @@
   {
    "key": "foundation.thickness_min",
    "source": "ADA"
+  },
+  {
+   "key": "seismic.spectrum",
+   "source": "NA1998"
   }
  ],
  "links": [

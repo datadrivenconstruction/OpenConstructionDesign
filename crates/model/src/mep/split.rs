@@ -51,6 +51,7 @@ fn halves(s: &RunSpec, at: f64) -> Result<(RunSpec, RunSpec), Error> {
     let mut b = vec![p];
     b.extend_from_slice(&pts[k + 1..]);
     let part = |v: Vec<V3>, caps| RunSpec {
+        roll: s.roll.map(|r| ddc_geom::mep::part_roll(&pts, r, &v)),
         points: v.into_iter().map(p3).collect(),
         slope: 0.0,
         caps,

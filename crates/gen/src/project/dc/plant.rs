@@ -382,7 +382,7 @@ impl Router {
                     parts = parts.into_iter().flat_map(|(s, e)| beyond(s, e, q, apart)).collect();
                 }
                 for (s, e) in parts {
-                    laid.push(Routed { a: s, b: e, clearance: apart - r });
+                    laid.push(Routed::new(s, e, apart - r));
                 }
             }
         }

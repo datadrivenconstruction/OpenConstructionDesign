@@ -1,0 +1,3 @@
+{"at":1797769436,"found_top5":0,"list_tokens":79767,"listed":40,"missed":[],"profile":"full","reached":"40/40","rev":"2308f8028","tasks":40,"tokens_per_task":79767,"tools":221}
+{"at":1797769436,"found_top5":28,"list_tokens":12291,"listed":10,"missed":["copy_elements","create_section"],"profile":"compact","reached":"38/40","rev":"2308f8028","tasks":40,"tokens_per_task":13134,"tools":42}
+{"at":1797769436,"found_top5":29,"list_tokens":2825,"listed":7,"missed":["create_elements","update_elements","copy_elements","create_section"],"profile":"core","reached":"36/40","rev":"2308f8028","tasks":40,"tokens_per_task":3678,"tools":10}

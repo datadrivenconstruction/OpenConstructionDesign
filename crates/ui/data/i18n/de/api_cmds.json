@@ -76,6 +76,7 @@
  "api.cmd.list_versions": "Gespeicherte Projektversionen auflisten",
  "api.cmd.compare_versions": "Zwei gespeicherte Versionen vergleichen",
  "api.cmd.restore_version": "Wiederherstellen einer Version anfragen",
+ "api.cmd.save_version": "Benannte Version speichern",
  "api.cmd.get_reference": "Die Bezugsgröße, die die Person am Bildschirm gewählt hat",
  "api.cmd.define_family": "Eine aus strukturierten Daten definierte Familie planen",
  "api.cmd.create_geometry": "Volumenkörper und Massen aus Geometrieoperationen planen",
@@ -98,5 +99,6 @@
  "api.cmd.list_boundary_links": "Umrisskanten und die Wände, denen sie folgen, auflisten",
  "api.cmd.render_sheet": "Offscreen-Bild eines Zeichnungsblatts",
  "api.cmd.check_layout": "Türfreiraum, Erreichbarkeit und Raumbreite",
- "api.cmd.plan_rooms": "Grundrisse aus einer Raumliste, mit Kennzahlen"
+ "api.cmd.plan_rooms": "Grundrisse aus einer Raumliste, mit Kennzahlen",
+ "api.cmd.layout_services": "Haustechnik des ganzen Gebäudes planen"
 }

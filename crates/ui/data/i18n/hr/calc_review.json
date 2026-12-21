@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Provjera inženjera",
+ "calc.review.unchecked": "Kvalificirani inženjer još nije provjerio",
+ "calc.review.checked": "Provjerio {by}, {date}",
+ "calc.review.changed": "Promijenjeno nakon provjere ({by}, {date}): provjerite ponovno",
+ "calc.review.name": "Provjerio (ime)",
+ "calc.review.mark": "Označi kao provjereno",
+ "calc.review.mark_tip": "Sprema ovo ime i današnji datum za trenutni rezultat.",
+ "calc.review.mark_off": "Prvo unesite ime inženjera.",
+ "calc.review.reason": "Razlog uklanjanja",
+ "calc.review.clear": "Ukloni oznaku provjere",
+ "calc.review.clear_tip": "Uklanja oznaku; ime, datum i razlog ostaju u zapisniku.",
+ "calc.review.clear_off": "Prvo unesite svoje ime i razlog.",
+ "calc.review.note": "Izračunate vrijednosti prije uporabe mora provjeriti kvalificirani inženjer.",
+ "calc.review.kind.structural": "Statički proračun",
+ "calc.review.kind.heating": "Opterećenja grijanja i hlađenja",
+ "calc.review.report.checked": "Provjerio",
+ "calc.review.report.changed": "Promijenjeno nakon provjere, provjerio"
+}

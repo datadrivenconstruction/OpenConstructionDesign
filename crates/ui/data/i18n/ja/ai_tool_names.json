@@ -8,6 +8,7 @@
  "ai.tool.list_versions": "バージョンを確認中",
  "ai.tool.compare_versions": "バージョンを比較中",
  "ai.tool.restore_version": "バージョン復元を準備中",
+ "ai.tool.save_version": "名前付きバージョンを保存中",
  "ai.tool.query_relations": "関係を確認中",
  "ai.tool.query_topology": "トポロジーを確認中",
  "ai.tool.script_recipes": "スクリプトレシピを確認中",
@@ -149,5 +150,6 @@
  "ai.tool.add_railing": "手すりを追加中",
  "ai.tool.add_ramp": "スロープを追加中",
  "ai.tool.edit_phases": "フェーズを編集中",
- "ai.tool.self_check": "結果の画像を確認中"
+ "ai.tool.self_check": "結果の画像を確認中",
+ "ai.tool.layout_services": "建物設備を配置中"
 }

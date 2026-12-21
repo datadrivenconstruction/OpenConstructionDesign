@@ -337,7 +337,7 @@ pub(super) fn category_fields(cat: &str) -> Option<J> {
         "ceiling" => json!({"create": ["outer", "holes", "height above the level", "type slab_type ref or name", level], "edit": ["parameters, type (name or id), own fields: level, outer, holes, height"]}),
         "roof" => json!({"create": ["ring [[x,y],...]", "slope degrees for all edges, none for flat", "overhang", "offset", "type slab_type ref or name", "vault {a, b, profile [[u,z],...], depth, arcs}: the profile stands over a->b (u from a) and is swept depth m to the left of a->b; barrel: a->b across the span, profile [[0,0],[span,0]], arcs [-2*rise/span]", level], "edit": ["parameters, type (name or id), own fields: slope in degrees, slopes per edge, ring, overhang, offset, fascia, level", "form gable, hip, shed, mansard or gambrel: the roof form tools' slopes (30 deg; mansard 70 and 25 deg, gambrel 60 and 25 deg), numbers may follow (hip 35; mansard 70 25 1.5: slope, upper slope, break height m), then slope or slopes in degrees change them", "walls: wall <id>, ... whose tops follow the roof underside in one step, or none", "edges [[fascia or gutter, profile, height shift m, rakes yes or no, shift out m, shift up m], [soffit, drop m, thickness m], [skylight, x, y, width m, length m, curb m],...] sets the whole list, one left out is deleted"]}),
         "stair" => json!({"create": ["origin [x,y]", "angle in deg", "shape straight|l|u|spiral (l, u: left, first; u: gap; spiral: radius and core in m, turn in deg)", level, "top_level"], "edit": ["parameters, own fields: material, level, top_level, origin, angle in deg, base_offset, top_offset, width, thickness, landing, max_riser, tread, stringer_w, stringer_h, stair_shape straight|l|u, stair_turn left|right (l and u only)"]}),
-        "mep" => json!({"create": ["system mep_system ref", "points [[x,y,z],...] absolute", "domain pipe|duct|tray|conduit (default pipe)", "pipe: dn, material", "duct/tray: width and height, or diameter for a round duct", "conduit: diameter", level], "edit": ["parameters, own fields: slope in percent, angle in deg of the end heading, elevation of the start, length, points, dn, material (none|steel|copper|pvc|pp), system id, width, height, link_start and link_end (run <id> the end meets, nearest, or open), insulation (a round section: width and height are its diameter)"], "system": "mep_system: make one with create_elements cat mep_system; elem_describe mep_system:ID reads flow, speed and findings; describe_category mep_system tells more", "prefer": "route_mep, supply_fixtures and power_devices route whole networks: state the intent, never hand-place points"}),
+        "mep" => json!({"create": ["system mep_system ref", "points [[x,y,z],...] absolute", "domain pipe|duct|tray|conduit (default pipe)", "pipe: dn, material", "duct/tray: width and height, or diameter for a round duct", "conduit: diameter", level], "edit": ["parameters, own fields: slope in percent, angle in deg of the end heading, elevation of the start, length, points, dn, material (none|steel|copper|pvc|pp), system id, width, height, link_start and link_end (run <id> the end meets, nearest, or open), insulation, rotation in deg turns the section about the run's axis (a round section: width and height are its diameter)"], "system": "mep_system: make one with create_elements cat mep_system; elem_describe mep_system:ID reads flow, speed and findings; describe_category mep_system tells more", "prefer": "route_mep, supply_fixtures and power_devices route whole networks: state the intent, never hand-place points"}),
         "curtain" => json!({"create": ["a [x,y]", "b [x,y]", "bulge (arc from a to b, as a wall's; 0 straight)", "height", "name", "spacing [u,v]", "mullion [w,d]", "spandrel (solid band height)", level], "edit": ["level", "name", "offset", "base_offset", "height", "grid_u", "grid_v (spacing of the grid lines)", "mullion_w", "mullion_d", "border_w", "border_d", "panels [[u,v,kind],...] cells counted from 0, kind glazed|solid|door|window|empty", "mullions [[u|v,line,segment or null,section],...] one line or segment, section [w,d] or a diameter or none or default (back to the wall's own)"]}),
         "imported" => json!({"create": [], "edit": ["parameters only"]}),
         "solid" | "mass" => json!({"create": ["run_script: Lua part{} and blocks"], "edit": ["run_script"], "note": "type is the material name"}),
@@ -569,24 +569,29 @@ fn family_twins(all: &[Row], hits: &[&Row], by_cat: &HashMap<String, usize>) -> 
     (!out.is_empty()).then_some(J::Object(out))
 }
 
-/// Columns and beams of the target as quantities for the estimate: volume and surface from the
+/// Columns, beams and masses of the target as quantities for the estimate: volume and surface from the
 /// member tables, the length of a beam, the storey and the type name of its row.
 fn member_qtys(c: &Core, want: &std::collections::HashSet<(String, i64)>) -> Vec<ddc_io::takeoff::MemberQty> {
     let all = rows::listed(&c.ed);
     let levels = level_lookup(c);
     let row: HashMap<(&'static str, i64), &Row> =
-        all.iter().filter(|r| r.cat == "column" || r.cat == "beam").map(|r| ((rows::key_of(r).table(), r.id()), r)).collect();
+        all.iter().filter(|r| r.cat == "column" || r.cat == "beam" || r.cat == "mass").map(|r| ((rows::key_of(r).table(), r.id()), r)).collect();
     rows::element_materials(&c.ed.model)
         .into_iter()
-        .filter(|q| (q.table == "col" || q.table == "beam") && want.contains(&(q.table.to_string(), q.id)))
+        .filter(|q| (q.table == "col" || q.table == "beam" || q.table == "mass") && want.contains(&(q.table.to_string(), q.id)))
         .map(|q| {
             let r = row.get(&(q.table, q.id));
             ddc_io::takeoff::MemberQty {
                 element_key: format!("{}:{}", q.table, q.id),
-                element_type: if q.table == "col" { "Column" } else { "Beam" }.into(),
+                element_type: match q.table {
+                    "col" => "Column",
+                    "mass" => "Mass",
+                    _ => "Beam",
+                }
+                .into(),
                 storey: r.and_then(|r| levels.get(&r.level).cloned()),
                 type_name: r.map(|r| r.ty.clone()).unwrap_or_default(),
-                material: q.material,
+                material: q.label(),
                 length_m: r.and_then(|r| r.nums.iter().find(|n| n.0 == "length").map(|n| n.1)),
                 surface_m2: q.area,
                 volume_m3: q.volume,
@@ -1220,7 +1225,7 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         std::collections::HashSet::new();
     if group_by == "material" {
         for ((q, kg), con) in mats.iter().zip(&kgs).zip(&cons) {
-            let g = groups.entry(q.material.clone()).or_default();
+            let g = groups.entry(q.label()).or_default();
             g.volume += q.volume;
             g.kg += kg;
             g.concrete += con;

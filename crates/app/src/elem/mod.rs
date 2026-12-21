@@ -23,6 +23,8 @@ pub(crate) mod big_model;
 #[cfg(test)]
 mod budget;
 #[cfg(test)]
+mod scale_budget;
+#[cfg(test)]
 mod datum_tests;
 #[cfg(test)]
 mod delete_tests;

@@ -344,6 +344,8 @@ limits! {
         tools: [], doc: "", src: ["ai/src/mcp/stdio.rs::MAX_LINE"];
     MCP_FIND = "mcp_find", 20, Count, G, "tools a search lists in the compact tool list",
         tools: [], doc: "", src: ["ai/src/mcp/tools.rs::FIND_MAX"];
+    MCP_DOCS = "mcp_docs", 3, Count, G, "guides docs_lookup answers in the core tool list",
+        tools: [], doc: "", src: ["ai/src/mcp/tools.rs::DOCS_MAX"];
     MCP_REPLY = "mcp_reply", 64 << 20, Bytes, G, "one tool server reply is held in memory",
         tools: [], doc: "", src: ["ai/src/mcp/stdio.rs::MAX_REPLY"];
     MCP_CONNECT_TIMEOUT = "mcp_connect_timeout", 5, Seconds, G, "a tool server that does not start fails fast",
@@ -476,6 +478,8 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/ids_tool.rs::LIMIT"];
     IDS_FAILS_UI = "ids_fails_ui", 50, Count, G, "failing elements drawn per IDS specification",
         tools: [], doc: "", src: ["app/src/ai/ui/ids.rs::ELEMS_MAX"];
+    SANITY_IDS = "sanity_ids", 20, Count, G, "IDS failures sent back to the model per critic cycle",
+        tools: [], doc: "", src: ["app/src/ai/sanity.rs::IDS_MAX"];
     RETRY_TRIES = "retry_tries", 3, Count, G, "a failed step is retried only so often",
         tools: [], doc: "", src: ["app/src/ai/ui/retry.rs::MAX_TRIES"];
     RETRY_WAIT_UI = "retry_wait_ui", 120, Seconds, G, "the longest wait before a retry",

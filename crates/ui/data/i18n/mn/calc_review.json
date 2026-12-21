@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Инженерийн шалгалт",
+ "calc.review.unchecked": "Мэргэшсэн инженер хараахан шалгаагүй",
+ "calc.review.checked": "{by} шалгасан, {date}",
+ "calc.review.changed": "{by}-ийн {date}-ны шалгалтаас хойш өөрчлөгдсөн: дахин шалгана уу",
+ "calc.review.name": "Шалгасан (нэр)",
+ "calc.review.mark": "Шалгасан гэж тэмдэглэх",
+ "calc.review.mark_tip": "Одоогийн үр дүнд энэ нэр болон өнөөдрийн огноог бүртгэнэ.",
+ "calc.review.mark_off": "Эхлээд инженерийн нэрийг оруулна уу.",
+ "calc.review.reason": "Устгах шалтгаан",
+ "calc.review.clear": "Шалгасан тэмдгийг устгах",
+ "calc.review.clear_tip": "Тэмдгийг устгана; нэр, огноо, шалтгаан бүртгэлд үлдэнэ.",
+ "calc.review.clear_off": "Эхлээд өөрийн нэр болон шалтгааныг оруулна уу.",
+ "calc.review.note": "Тооцоолсон утгыг ашиглахын өмнө мэргэшсэн инженер шалгах ёстой.",
+ "calc.review.kind.structural": "Бүтцийн шинжилгээ",
+ "calc.review.kind.heating": "Халаалт, хөргөлтийн ачаалал",
+ "calc.review.report.checked": "Шалгасан",
+ "calc.review.report.changed": "Шалгалтын дараа өөрчлөгдсөн, шалгасан"
+}

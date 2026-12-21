@@ -29,5 +29,13 @@
  "versions.why.read_only": "フォルダー {folder} は読み取り専用のため、バージョンを保存できません。書き込み可能なフォルダーにプロジェクトを保存してください",
  "versions.why.full": "{folder} のディスクがいっぱいのため、バージョンを保存できません",
  "versions.why.io": "{folder} にバージョンを保存できません: {e}",
- "versions.why.mark_two": "比較する 2 つのバージョンにチェックを付けてください"
+ "versions.why.mark_two": "比較する 2 つのバージョンにチェックを付けてください",
+ "versions.name_hint": "バージョン名",
+ "versions.message_hint": "変更内容（任意）",
+ "versions.keep_named": "名前付きバージョンを保存",
+ "versions.hint.keep_named": "保存済みプロジェクトを名前付きバージョンとして保持します。間引きで削除されません",
+ "versions.why.no_name": "先に名前を入力してください",
+ "versions.hint.named": "{name}（{author}）: {message}。チェックして比較",
+ "versions.named": "バージョン「{name}」を保存しました",
+ "versions.name_failed": "名前付きバージョンを保存できませんでした: {e}"
 }

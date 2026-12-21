@@ -10,6 +10,10 @@
  "ai.items.collapse": "Itago ang mga elemento",
  "ai.items.edit_family": "I-edit sa puwesto",
  "ai.items.edit_family.tip": "Buksan ang family na ito para baguhin bago ilagay; aalis ang item sa Apply",
+ "ai.items.layout_again": "Ilatag muli",
+ "ai.items.layout_cut": "Mga dulong nakakabit sa bahaging walang pinagmumulan: {ends}",
+ "ai.items.layout_left": "Natitirang salubungan: {crossings}, mga dulong hindi nakakabit: {ends}",
+ "ai.items.layout_site": "Mga koneksyon sa network ng site: {n}",
  "ai.items.apply": {
   "one": "I-apply ang # item",
   "other": "I-apply ang # item"

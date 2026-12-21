@@ -156,6 +156,8 @@
  "fam.type.bed": "Záhon",
  "fam.type.pendent": "Závěsný",
  "fam.type.booster": "Posilovací",
+ "fam.type.unit": "Jednotka",
+ "fam.type.metered": "S vodoměrem",
  "fam.type.stair_fan": "Schodišťový ventilátor",
  "fam.type.slow": "pomalý",
  "fam.type.medium": "střední",
@@ -165,5 +167,8 @@
  "fam.type.genset": "Agregát",
  "fam.type.string": "Řetězec",
  "fam.type.core": "jádro",
- "fam.type.span": "rozpětí"
+ "fam.type.span": "rozpětí",
+ "fam.name.heat_generator": "Zdroj tepla",
+ "fam.name.cooling_cassette": "Chladicí kazeta",
+ "fam.name.water_entry": "Vodovodní přípojka"
 }
