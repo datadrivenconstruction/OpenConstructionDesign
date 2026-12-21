@@ -26,7 +26,7 @@ fn part_volumes(b: &Built) -> Vec<f64> {
 
 #[test]
 fn an_array_of_alike_bored_bodies_costs_one_boolean_a_level() {
-    let row = "family Row\nextrude P rect(0, 0, 83mm, 81mm) z(0, 11mm) array(40, 100mm, 0)\nextrude H void circle(41mm, 40mm, 9.5mm) z(0, 11mm) array(40, 100mm, 0)\n";
+    let row = "family Row\nextrude P rect(0, 0, 83mm, 81mm) z(0, 11mm) array(40, 100mm, 0, 0)\nextrude H void circle(41mm, 40mm, 9.5mm) z(0, 11mm) array(40, 100mm, 0, 0)\n";
     let f = Family::parse(row).unwrap();
     let (b, n) = made(|| shown(&f, &[], Lod::Fine));
     // one on the coarse meshes for the volume, one for the picture
@@ -90,7 +90,7 @@ fn a_kept_result_still_stops_where_the_work_would() {
 
 #[test]
 fn joined_parts_of_an_array_are_joined_once() {
-    let text = "family Hooks\nextrude A rect(0, 0, 43mm, 12mm) z(0, 9mm) array(25, 100mm, 0)\nextrude B rect(30mm, 0, 42.5mm, 57mm) z(1mm, 8mm) array(25, 100mm, 0)\ngroup Hook parts(A, B) union\n";
+    let text = "family Hooks\nextrude A rect(0, 0, 43mm, 12mm) z(0, 9mm) array(25, 100mm, 0, 0)\nextrude B rect(30mm, 0, 42.5mm, 57mm) z(1mm, 8mm) array(25, 100mm, 0, 0)\ngroup Hook parts(A, B) union\n";
     let f = Family::parse(text).unwrap();
     let (b, n) = made(|| shown(&f, &[], Lod::Fine));
     assert_eq!(n, 1, "25 hooks apart from one another are one hook 25 times");

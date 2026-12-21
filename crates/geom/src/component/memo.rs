@@ -13,9 +13,9 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex};
 
-/// Steps of the grid in a metre: finer than any tolerance of the booleans, coarser than the
-/// rounding of a moved or turned copy.
-const GRID: f64 = 4_294_967_296.0;
+/// Steps of the grid in a metre, 2^36: 15 pm is finer than any tolerance of the booleans and far
+/// coarser than the rounding of a moved or turned copy.
+const GRID: f64 = 68_719_476_736.0;
 /// Memory the kept results may take.
 const KEPT_BYTES: usize = if cfg!(target_arch = "wasm32") { 16 << 20 } else { 64 << 20 };
 
