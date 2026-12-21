@@ -308,6 +308,13 @@ jobs:
           python tools/test_web_entry.py
           python tools/test_wasm_lint.py
 
+  # The bundle in a real browser (tools/web/editor_test.py): its log names each check as a test.
+  web-editor:
+    name: browser editor tests
+    needs: plan
+    if: needs.plan.outputs.done != 'true'
+    uses: ./.github/workflows/web-editor-tests.yml
+
   # Speed budgets the gate holds in a release build, best of their samples: only the test binary
   # tests/release_budgets.rs is built, beside the other jobs.
   release-budgets:
@@ -428,12 +435,12 @@ jobs:
       - if: ${{ !cancelled() }}
         run: python3 tools/closed_deps_check.py
 
-  # The one required check: names, the fast tests (build and test), clippy, supply chain and the wasm build.
+  # The one required check: names, the fast tests (build and test), clippy, supply chain, the wasm build and the browser editor tests.
   # generator, heavy, uq and macos-check report and are not listed.
   gate-ok:
     name: gate ok
     if: always()
-    needs: [plan, names, build, test, clippy, supply, wasm, release-budgets]
+    needs: [plan, names, build, test, clippy, supply, wasm, web-editor, release-budgets]
     runs-on: ubuntu-latest
     steps:
       - shell: bash
@@ -444,7 +451,7 @@ jobs:
           # the long jobs are skipped together, and only when plan found the same commit green
           want=success
           if [ "${{ needs.plan.outputs.done }}" = true ]; then want=skipped; echo "already green, see plan"; fi
-          for r in "${{ needs.build.result }}" "${{ needs.test.result }}" "${{ needs.clippy.result }}" "${{ needs.wasm.result }}" "${{ needs.release-budgets.result }}"; do
+          for r in "${{ needs.build.result }}" "${{ needs.test.result }}" "${{ needs.clippy.result }}" "${{ needs.wasm.result }}" "${{ needs.web-editor.result }}" "${{ needs.release-budgets.result }}"; do
             [ "$r" = "$want" ] || { echo "gate: $r"; exit 1; }
           done
 

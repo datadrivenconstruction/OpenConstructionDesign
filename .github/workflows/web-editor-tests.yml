@@ -1,0 +1,51 @@
+name: web-editor-tests
+# The browser editor bundle in a real Chromium (tools/web/editor_test.py): demo project, click on an
+# element, plan and 3D, project tree, AI panel, big file. Called by ci.yml (the gate) and by hand.
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+jobs:
+  browser:
+    name: web editor in a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --target wasm32-unknown-unknown
+          rustup default 1.95.0
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang llvm binaryen
+          want=$(awk '/^name = "wasm-bindgen"$/ {getline; gsub(/version = |"/, ""); print; exit}' Cargo.lock)
+          curl -sSL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$want/wasm-bindgen-$want-x86_64-unknown-linux-musl.tar.gz" | tar -xz -C "$RUNNER_TEMP"
+          echo "WASM_BINDGEN=$RUNNER_TEMP/wasm-bindgen-$want-x86_64-unknown-linux-musl/wasm-bindgen" >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: web-bundle
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: build bundle
+        timeout-minutes: 40
+        env:
+          CC_wasm32_unknown_unknown: clang
+          AR_wasm32_unknown_unknown: llvm-ar
+          BUNDLE_JOBS: "4"
+          PYTHON: python3
+        run: bash tools/web/build_bundle.sh
+      - name: browser
+        run: |
+          pip install -q playwright pillow
+          python3 -m playwright install --with-deps chromium > /dev/null
+      - name: tests in the browser (editor_test.py)
+        timeout-minutes: 20
+        run: python3 -u tools/web/editor_test.py dist/web-editor --shots "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/editor_test.log"; exit "${PIPESTATUS[0]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-editor-shots
+          path: ${{ runner.temp }}/shots
+          retention-days: 14
