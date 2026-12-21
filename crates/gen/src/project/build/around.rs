@@ -301,10 +301,11 @@ fn reorder(o: Order, list: &mut [usize], units: &[Unit], height: f64, (x0, x1): 
 /// kept shafts serve, else the refusal of the packed one.
 pub(super) fn plan(spec: &ProjectSpec, h: &Held) -> Result<GProject, GenError> {
     let first = ordered(spec, h, Order::Packed);
+    eprintln!("PROBE packed: {:?}", first.as_ref().err());
     if !h.ventilated || first.is_ok() {
         return first;
     }
-    [Order::AirByShaft, Order::Mirrored].into_iter().find_map(|o| ordered(spec, h, o).ok()).map_or(first, Ok)
+    [Order::AirByShaft, Order::Mirrored].into_iter().find_map(|o| { let r = ordered(spec, h, o); eprintln!("PROBE other order: {:?}", r.as_ref().err()); r.ok() }).map_or(first, Ok)
 }
 
 fn ordered(spec: &ProjectSpec, h: &Held, order: Order) -> Result<GProject, GenError> {

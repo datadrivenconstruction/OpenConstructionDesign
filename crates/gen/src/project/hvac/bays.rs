@@ -188,15 +188,22 @@ pub(super) fn zoned_in(
         return Ok(Some((p.clone(), 0.0)));
     }
     let mut room = vec![1.0; plan.bays.len()];
+    eprintln!("PROBE plan bays {:.2?} main {:.0} flows {:.0?} per storey {:.0?} aside {:.0?}", plan.bays, plan.main, plan.flows, plan.cuts.last().map(|c| c.west.clone()), plan.aside);
     let mut best: Option<(f64, GProject, f64)> = None;
     for _ in 0..TRIES {
-        let Some(zones) = plan.zones(&room) else { break };
+        let Some(zones) = plan.zones(&room) else {
+            eprintln!("PROBE no zones for {room:.2?}");
+            break;
+        };
         let (mut q, mut span, mut short, mut sound_all, mut whole) = (p.clone(), 0.0f64, 0.0, true, true);
         let mut net = 0;
         for z in zones.iter().filter(|z| z.air > 0.0) {
             let win = (zones.len() > 1).then_some((z.from, z.to));
             let pass = Pass { tags, net, plant_ix: q.hvac.plant.len(), win, bay: Some(plan.bays[z.bay]), ..Pass::all() };
-            let d = best_design(spec, &q, &pass, &mut vec![])?;
+            let mut why = vec![];
+            let d = best_design(spec, &q, &pass, &mut why)?;
+            eprintln!("PROBE zone bay {:.2?} {:.2}..{:.2} share {:.3} air {:.0} -> {}", plan.bays[z.bay], z.from.max(-1.0), z.to.min(999.0), z.share, z.air,
+                match &d { None => format!("NONE {why:?}"), Some(d) => format!("sound {} placed {:?} {:?}", sound(d), d.placed, d.metrics) });
             let good = d.as_ref().is_some_and(sound);
             if !good {
                 room[z.bay] = z.share * 0.98;

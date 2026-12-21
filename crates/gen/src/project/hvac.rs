@@ -1081,6 +1081,9 @@ impl Ctx<'_> {
                     qn = qn.max(n);
                     qf = qf.max(fa);
                 }
+                if self.kept && extra == 0.0 && (!main_fits(dn, qn, h) || !main_fits(dn, qf, h)) {
+                    eprintln!("PROBE   sys {s} at {:.2}: near {qn:.0} far {qf:.0} past one main", xr[s]);
+                }
                 if !main_fits(dn, qn, h) || !main_fits(dn, qf, h) {
                     return Err(3);
                 }
