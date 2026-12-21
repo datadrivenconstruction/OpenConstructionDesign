@@ -172,9 +172,6 @@ fn num(v: &Value) -> Option<f64> {
 /// Equal values; numbers within a relative 1e-9 (an integer equals the same real), whole ones exactly:
 /// two large ids one apart are not the same.
 pub(crate) fn same(a: &Value, b: &Value) -> bool {
-    if let (Value::Integer(x), Value::Integer(y)) = (a, b) {
-        return x == y;
-    }
     match (num(a), num(b)) {
         (Some(x), Some(y)) => x == y || (x - y).abs() <= REL_TOL * x.abs().max(y.abs()).max(1.0),
         _ => a == b,
