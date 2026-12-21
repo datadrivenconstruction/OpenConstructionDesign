@@ -131,7 +131,24 @@ pub fn view_drawing(m: &Model, v: &ViewportDef) -> Result<PlanView, SheetError> 
         }
         d.bbox = extent(&d);
         if plan {
-            let dims = super::assembly::overall_dims(d.bbox);
+            // the overall size is that of the elements, not of the marks and lines about them
+            let own: Vec<ViewPrim> = d
+                .prims
+                .iter()
+                .filter(|p| {
+                    matches!(
+                        p,
+                        ViewPrim::Cut { .. }
+                            | ViewPrim::SectionCut { .. }
+                            | ViewPrim::Edge { .. }
+                            | ViewPrim::DoorLeaf { .. }
+                            | ViewPrim::WindowLine { .. }
+                            | ViewPrim::CurtainLine { .. }
+                    )
+                })
+                .cloned()
+                .collect();
+            let dims = super::assembly::overall_dims(extent(&PlanView { prims: own, bbox: d.bbox }));
             d.prims.extend(dims);
         }
     }
