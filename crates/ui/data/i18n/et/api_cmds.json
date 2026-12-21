@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "Võta tagasivõtmise logi uusim samm tagasi",
  "api.cmd.redo_step": "Too tagasi tagasi võetud samm",
  "api.cmd.check_ids": "Kontrolli mudelit IDS-i vastu",
+ "api.cmd.export_ids_report": "Salvesta IDS-kontrolli aruanne",
+ "api.cmd.ids_to_issues": "Probleemid IDS-i vigadest",
  "api.cmd.open_sample": "Ava näidisprojekt",
  "api.cmd.list_versions": "Loetle projekti alles hoitud versioonid",
  "api.cmd.compare_versions": "Võrdle kahte alles hoitud versiooni",

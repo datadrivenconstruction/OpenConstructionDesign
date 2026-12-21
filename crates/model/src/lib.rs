@@ -254,6 +254,7 @@ mod roof_auto_tests;
 mod roof_edge;
 mod roof_xf;
 mod roofs;
+mod room_bounds;
 mod rooms;
 pub mod floor_plan;
 pub mod house_program;

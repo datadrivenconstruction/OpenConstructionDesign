@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Edición de las hojas",
  "api.cmd.write_documents": "Textos de los documentos del proyecto",
  "ai.tool.edit_sheets": "Edición de las hojas",
- "ai.tool.write_documents": "Textos de los documentos del proyecto"
+ "ai.tool.write_documents": "Textos de los documentos del proyecto",
+ "doctext.sec.register": "Planos",
+ "doctext.col.paper": "Formato",
+ "doctext.pack": "Paquete de plantillas",
+ "doctext.pack.none": "Elige un paquete de plantillas",
+ "doctext.pack.apply": "Aplicar",
+ "doctext.pack.hint": "Define títulos y textos de capítulos para el país; tus textos se conservan",
+ "doctext.pack.done": "Paquete de plantillas aplicado: {name}",
+ "doctext.pack.failed": "Paquete de plantillas no aplicado: {error}"
 }

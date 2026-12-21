@@ -177,6 +177,8 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     crate::erp_panel::register,
     #[cfg(feature = "link")]
     crate::erp_revisions::register,
+    #[cfg(feature = "link")]
+    crate::erp_progress::register,
     crate::update::register,
     crate::boundary_link_ui::register,
     crate::wall_pick::register,
@@ -427,6 +429,9 @@ pub struct EditorApp {
     /// Revisions of the linked project, a part of that page.
     #[cfg(feature = "link")]
     pub erp_revs: crate::erp_revisions::State,
+    /// Work status and cost from the ERP, a part of that page.
+    #[cfg(feature = "link")]
+    pub erp_progress: crate::erp_progress::State,
     /// ERP link: session, lock, "Publish to ERP" (feature `link`, off until the user turns it on).
     #[cfg(feature = "link")]
     pub erp: crate::link::panel::State,
@@ -492,6 +497,19 @@ fn discrete_gpu(_: Option<&RenderState>) -> bool {
     false
 }
 
+
+/// Letters typed right after a Ctrl/Alt combo belong to what that combo opened (or to a browser
+/// shortcut the page did not get), never to a two-letter command.
+const AFTER_COMBO_S: f64 = 0.3;
+
+fn combo_id() -> egui::Id {
+    egui::Id::new("shell.last_combo")
+}
+
+fn after_combo(ctx: &egui::Context, now: f64) -> bool {
+    ctx.data(|d| d.get_temp::<f64>(combo_id())).is_some_and(|t| now - t < AFTER_COMBO_S)
+}
+
 impl EditorApp {
     pub fn new(mut ed: Editor, rs: Option<&RenderState>, backend: String) -> Self {
         #[cfg(test)]
@@ -531,6 +549,8 @@ impl EditorApp {
             erp_page: Default::default(),
             #[cfg(feature = "link")]
             erp_revs: Default::default(),
+            #[cfg(feature = "link")]
+            erp_progress: Default::default(),
             #[cfg(feature = "link")]
             erp: Default::default(),
             // the first scene was built before providers were registered: the frame will rebuild it
@@ -1123,11 +1143,12 @@ impl EditorApp {
                     if let Some(id) = crate::quick::chord(self, key, modifiers) {
                         self.run(&id);
                     }
-                } else if !typing && !windowed && self.seq_ready() && !held {
+                } else if !typing && !windowed && self.seq_ready() && !held && !after_combo(ctx, now) {
                     self.seq_key(physical_key.unwrap_or(key), now);
                 }
                 continue;
             }
+            ctx.data_mut(|d| d.insert_temp(combo_id(), now));
             // the schedule grid's focus is not a text field: Ctrl/Alt/F-key commands still run
             let text = typing && !crate::schedule::ui::grid_focused(ctx);
             // Ctrl+J folds the assistant from its own input; other text fields keep the key
@@ -1355,6 +1376,8 @@ impl EditorApp {
         crate::link::panel::frame(self, ctx);
         #[cfg(feature = "link")]
         crate::erp_revisions::frame(self, ctx);
+        #[cfg(feature = "link")]
+        crate::erp_progress::frame(self, ctx);
         crate::erp_panel::frame(self, ctx);
         self.status_to_toast();
         let t = tokens(&self.sh.theme);
@@ -2309,6 +2332,21 @@ mod tests {
             crate::project_ui::notify_kept(a, &[std::path::PathBuf::from("dir/a.ddc")]);
         });
         assert_eq!(before, after);
+    }
+
+    #[test]
+    fn letters_right_after_a_ctrl_combo_run_no_two_letter_command() {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let key = |k, m| egui::Event::Key { key: k, physical_key: None, pressed: true, repeat: false, modifiers: m };
+        frame(&mut a, &ctx, 1.0, vec![]);
+        assert!(!after_combo(&ctx, 1.0), "no combo yet");
+        frame(&mut a, &ctx, 1.05, vec![key(egui::Key::C, egui::Modifiers::COMMAND)]);
+        assert!(after_combo(&ctx, 1.1) && after_combo(&ctx, 1.3), "letters right after Ctrl+C are held");
+        assert!(!after_combo(&ctx, 1.4), "later letters are two-letter commands again");
+        frame(&mut a, &ctx, 2.0, vec![key(egui::Key::W, egui::Modifiers::NONE)]);
+        assert!(!after_combo(&ctx, 2.05), "a plain letter is no combo");
     }
 
     #[test]

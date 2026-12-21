@@ -70,10 +70,17 @@ pub fn write_documents(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
         let what = "documents: a document needs a key, such as doc:permit; call without arguments for the list";
         return Err(coded(ErrorCode::InvalidArgs, what.to_string()));
     }
-    let add = texts_of(a);
+    let mut add = texts_of(a);
+    let e = |e: io::SheetError| e.0;
+    if let Some(id) = a["pack"].as_str().map(str::trim).filter(|p| !p.is_empty()) {
+        // the pack lies under what the call itself writes
+        let mut pack = crate::sheet_view::with_doc_ctx(&c.ed, |x| io::doc_pack_texts(&c.ed.model, id, true, x.units, x.text))
+            .map_err(|er| coded(ErrorCode::InvalidArgs, er.0))?;
+        pack.merge(&add);
+        add = pack;
+    }
     let named: Vec<String> = a["documents"].as_array().into_iter().flatten().map(|x| key_of(&x["key"])).collect();
     let pdf = flag(a, "pdf", false)?;
-    let e = |e: io::SheetError| e.0;
     let have = io::documents(&c.ed.model).map_err(e)?;
     if let Some(k) = named.iter().find(|k| !have.contains(k) && !add.documents.contains_key(*k)) {
         return Err(coded(ErrorCode::InvalidArgs, format!("no document '{k}'; documents: {}", have.join(", "))));

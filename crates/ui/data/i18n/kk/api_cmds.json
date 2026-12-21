@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "Қайтару журналының соңғы қадамын қайтару",
  "api.cmd.redo_step": "Қайтарылған қадамды қайта қалпына келтіру",
  "api.cmd.check_ids": "Модельді IDS-пен тексеру",
+ "api.cmd.export_ids_report": "IDS тексеру есебін сақтау",
+ "api.cmd.ids_to_issues": "IDS қателерінен мәселелер",
  "api.cmd.open_sample": "Үлгі жобаны ашу",
  "api.cmd.list_versions": "Жобаның сақталған нұсқаларының тізімі",
  "api.cmd.compare_versions": "Сақталған екі нұсқаны салыстыру",

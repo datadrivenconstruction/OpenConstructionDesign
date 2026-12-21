@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Правка листов",
  "api.cmd.write_documents": "Тексты документов проекта",
  "ai.tool.edit_sheets": "Правка листов",
- "ai.tool.write_documents": "Тексты документов проекта"
+ "ai.tool.write_documents": "Тексты документов проекта",
+ "doctext.col.paper": "Формат",
+ "doctext.pack": "Набор шаблонов",
+ "doctext.pack.none": "Выберите набор шаблонов",
+ "doctext.pack.apply": "Применить",
+ "doctext.pack.hint": "Задаёт названия документов и тексты глав для страны; ваши тексты остаются",
+ "doctext.pack.done": "Набор шаблонов применён: {name}",
+ "doctext.pack.failed": "Набор шаблонов не применён: {error}",
+ "doctext.sec.register": "Чертежи"
 }

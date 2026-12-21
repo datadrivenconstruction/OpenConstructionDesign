@@ -19,6 +19,8 @@ use crate::{Context, ErpUrl, LinkError, Lock, Secret};
 
 /// Prefix of the module's routes under the ERP address.
 pub const API: &str = "/api/v1/design";
+/// Elements per page of the element status.
+const STATUS_PAGE: usize = 5000;
 /// Contract majors this client speaks, sent as `X-DDC-Link`.
 pub const LINK_VERSIONS: &[u32] = &[1];
 
@@ -467,6 +469,31 @@ impl Client {
         crate::linkfile::check_uuid(revision_id)?;
         let i: crate::Impact = self.get_json(&format!("/revisions/{revision_id}/impact"), "the estimate impact")?;
         i.check(revision_id)
+    }
+
+    /// `GET /projects/{id}/element-status`, every page: work status, dates and cost per element
+    /// key, for display only. [`LinkError::NotFound`] from an ERP without the route.
+    pub fn element_status(&self, project_id: &str) -> Result<crate::StatusBook, LinkError> {
+        let mut book = crate::StatusBook::default();
+        let mut offset = 0usize;
+        loop {
+            let path = format!("/projects/{project_id}/element-status?offset={offset}&limit={STATUS_PAGE}");
+            let page: crate::StatusPage = self.get_json(&path, "the element status")?;
+            let page = page.check(project_id, offset)?;
+            let got = page.items.len();
+            if offset == 0 {
+                book.as_of = page.as_of.clone();
+                book.currency = page.currency.clone();
+                book.schedule_start = page.schedule_start.clone();
+            }
+            for e in page.items {
+                book.by_key.insert(e.key.clone(), e);
+            }
+            offset += got;
+            if got == 0 || offset >= page.total {
+                return Ok(book);
+            }
+        }
     }
 
     /// The parent of the next upload (contract §8): the newest revision waiting or published that is

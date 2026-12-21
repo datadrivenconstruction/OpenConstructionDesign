@@ -24,6 +24,8 @@ pub const SPECIFICATION: &str = "doc:specification";
 pub const ROOM_BOOK: &str = "doc:rooms";
 pub const TECHNICAL: &str = "doc:technical";
 pub const BRIEF: &str = "doc:brief";
+/// Not built in: a pack or the assistant creates it with the chapter `register`.
+pub const REGISTER: &str = "doc:register";
 /// The pair every project starts with.
 pub const DOCUMENTS: [&str; 2] = [DESCRIPTION, SPECIFICATION];
 /// How the keys of all documents start.
@@ -216,6 +218,7 @@ fn section_key(id: &str) -> Option<&'static str> {
         "building" => "doctext.sec.building",
         "areas" => "doctext.sec.areas",
         "rooms" => "elem.room.many",
+        "register" => "doctext.sec.register",
         "construction" => "doctext.sec.construction",
         "buildups" => "doctext.sec.buildups",
         "openings" => "elem.opening.many",
@@ -246,6 +249,13 @@ fn columns(id: &str) -> &'static [&'static str] {
             "dset.finish.col.walls",
             "dset.finish.col.ceiling",
             "dset.finish.col.basis",
+        ],
+        "register" => &[
+            "sheets.paper.col_sheet",
+            "sheets.paper.col_name",
+            "doctext.col.paper",
+            "sheets.paper.col_rev",
+            "sheets.paper.col_date",
         ],
         "buildups" => &["props.type", "props.layers", "props.thickness"],
         "spec.walls" | "spec.floors" | "spec.roofs" | "spec.ceilings" => {
@@ -289,7 +299,8 @@ fn add_own(list: &mut [(String, Vec<Row>)], given: &DocTexts) {
 /// Chapters of the project's own come last, with nothing but what was stated for them.
 fn pool(m: &Model, given: &DocTexts, units: LengthUnits, text: Text) -> Result<Vec<(String, Vec<Row>)>, SheetError> {
     let f = Facts::new(m, given, units, text);
-    let sections: [Sections; 3] = [facts::description(&f)?, facts::rooms(&f)?, facts::specification(&f)?];
+    let sections: [Sections; 4] =
+        [facts::description(&f)?, facts::rooms(&f)?, facts::specification(&f)?, facts::register(&f)?];
     let mut out: Vec<(String, Vec<Row>)> = sections.into_iter().flatten().map(|(id, r)| (id.to_string(), r)).collect();
     for c in given.documents.values().flat_map(|d| &d.chapters) {
         if section_key(c).is_none() && !out.iter().any(|(id, _)| id == c) {

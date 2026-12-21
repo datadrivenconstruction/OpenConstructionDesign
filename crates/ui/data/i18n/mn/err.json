@@ -62,6 +62,7 @@
  "opt.mullion_d": "Хаалтын гүн",
  "browser.plan": "План",
  "browser.open": "Нээх",
+ "browser.open_tip": "Нээхийн тулд давхар товшино уу",
  "browser.flip": "Харах чиглэлийг эсрэгээр болгох",
  "browser.delete": "Устгах",
  "empty.families.title": "Ашиглагдаж буй бүлэг хараахан алга",

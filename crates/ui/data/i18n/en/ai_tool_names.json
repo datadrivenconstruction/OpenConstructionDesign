@@ -93,6 +93,8 @@
  "ai.tool.create_terrain": "Preparing terrain",
  "ai.tool.check_requirements": "Checking requirements",
  "ai.tool.check_ids": "Checking IDS",
+ "ai.tool.export_ids_report": "Preparing the IDS report",
+ "ai.tool.ids_to_issues": "Drafting IDS issues",
  "ai.tool.requirements_report": "Preparing a requirements report",
  "ai.tool.create_drawing_set": "Preparing a drawing set",
  "ai.tool.stamp_template": "Preparing a title block",
