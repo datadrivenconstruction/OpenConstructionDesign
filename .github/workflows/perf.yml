@@ -8,6 +8,9 @@ on:
     - cron: '40 1 * * *'
   workflow_dispatch:
     inputs:
+      ifc_profile:
+        description: only the IFC export profile of ddc-io at this many elements (e.g. 100000), phase by phase
+        default: ''
       scale:
         description: only the scale budget (100k and 250k elements, tools/perf_budget.py)
         type: boolean
@@ -22,9 +25,6 @@ on:
         description: scale budget run is recorded as the new baseline (main only)
         type: boolean
         default: false
-      ifc_profile:
-        description: only the IFC export profile of ddc-io at this many elements (e.g. 100000), phase by phase
-        default: ''
       open_time:
         description: only the big-file open and save time test of ddc-io, stage by stage
         type: boolean
@@ -61,7 +61,7 @@ env:
 jobs:
   perf:
     name: perf budgets (release)
-    if: ${{ (!inputs.scale) && (inputs.ifc_profile == '') }}
+    if: ${{ !inputs.scale && inputs.ifc_profile == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
@@ -180,11 +180,6 @@ jobs:
     defaults:
       run:
         shell: bash
-  ifc-profile:
-    name: ifc export profile (release)
-    if: ${{ inputs.ifc_profile != '' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: toolchain
@@ -223,6 +218,18 @@ jobs:
             bench/perf_budget_ledger.jsonl
             perf_dashboard.html
           if-no-files-found: ignore
+
+  ifc-profile:
+    name: ifc export profile (release)
+    if: ${{ inputs.ifc_profile != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: perf-ifc-release
