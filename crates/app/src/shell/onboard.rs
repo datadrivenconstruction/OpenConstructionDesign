@@ -136,6 +136,9 @@ pub struct Wizard {
     shown: Option<u8>,
     /// Never opens on its own (screenshots of other screens).
     pub quiet: bool,
+    /// The first start asks for the way of working (`work_style`) instead of the five steps.
+    pub style_first: bool,
+    pub pick: super::work_style::Pick,
     /// The answer to "Check for new versions?" given here; applied only when the wizard is
     /// finished, so nothing is sent before. None: not answered (the setting stays as it is and
     /// the start screen asks later).
@@ -145,6 +148,7 @@ pub struct Wizard {
 impl EditorApp {
     pub fn open_onboarding(&mut self, step: u8) {
         self.chrome.onboard.open = true;
+        self.chrome.onboard.style_first = false;
         self.chrome.onboard.step = step.min(STEPS - 1);
         self.chrome.onboard.shown = None;
         // the question starts unanswered: no consent is implied
@@ -157,6 +161,7 @@ impl EditorApp {
         let w = &self.chrome.onboard;
         if self.prefs.path.is_some() && !self.prefs.onboarded && !w.open && !w.quiet {
             self.open_onboarding(STEP_FOCUS);
+            self.chrome.onboard.style_first = self.prefs.work_style.is_empty();
         }
     }
 
@@ -256,6 +261,10 @@ impl EditorApp {
 
     pub(crate) fn onboarding_window(&mut self, ctx: &egui::Context) {
         if !self.chrome.onboard.open {
+            return;
+        }
+        if self.chrome.onboard.style_first {
+            self.style_screen(ctx);
             return;
         }
         let screen = ctx.screen_rect().size();
@@ -902,18 +911,18 @@ enum Act {
     Units(crate::units::Units),
 }
 
-fn text_line(ui: &egui::Ui, th: &Theme, role: Role, s: &str, w: f32, ink: &str) -> std::sync::Arc<egui::Galley> {
+pub(super) fn text_line(ui: &egui::Ui, th: &Theme, role: Role, s: &str, w: f32, ink: &str) -> std::sync::Arc<egui::Galley> {
     let mut job = egui::text::LayoutJob::simple_singleline(s.to_string(), th.font(role), th.c(ink));
     job.wrap = egui::text::TextWrapping::truncate_at_width(w.max(1.0));
     ui.fonts(|f| f.layout_job(job))
 }
 
-fn text_wrap(ui: &egui::Ui, th: &Theme, role: Role, s: &str, w: f32, ink: &str) -> std::sync::Arc<egui::Galley> {
+pub(super) fn text_wrap(ui: &egui::Ui, th: &Theme, role: Role, s: &str, w: f32, ink: &str) -> std::sync::Arc<egui::Galley> {
     ui.fonts(|f| f.layout(s.to_string(), th.font(role), th.c(ink), w.max(1.0)))
 }
 
 /// The shared focus ring marks the card under the keyboard: a ring of its own would be a second one.
-fn focus_card(ui: &egui::Ui, th: &Theme, r: Rect, on: bool, hover: bool) {
+pub(super) fn focus_card(ui: &egui::Ui, th: &Theme, r: Rect, on: bool, hover: bool) {
     let p = ui.painter();
     let rad = th.radius("lg");
     let fill = if on { th.c("accent.subtle") } else if hover { th.c("bg.hover") } else { th.c("bg.panel") };
@@ -929,7 +938,7 @@ fn focus_card(ui: &egui::Ui, th: &Theme, r: Rect, on: bool, hover: bool) {
 }
 
 /// The check in the corner of a card.
-fn check_mark(ui: &egui::Ui, th: &Theme, r: Rect, on: bool) {
+pub(super) fn check_mark(ui: &egui::Ui, th: &Theme, r: Rect, on: bool) {
     let p = ui.painter();
     let d = 20.0;
     let cc = Pos2::new(r.max.x - space::MD - d / 2.0, r.min.y + space::MD + d / 2.0);
@@ -1076,7 +1085,7 @@ fn illustration(p: &egui::Painter, th: &Theme, f: Focus, r: Rect, on: bool) {
     }
 }
 
-fn sparkle(p: &egui::Painter, c: Pos2, r: f32, ink: Color32) {
+pub(super) fn sparkle(p: &egui::Painter, c: Pos2, r: f32, ink: Color32) {
     let k = r * 0.28;
     let pts = vec![
         c + Vec2::new(0.0, -r),

@@ -36,6 +36,7 @@ pub mod kit;
 pub mod logic;
 pub mod md;
 pub mod modes;
+pub mod start_ai;
 pub mod modes_view;
 pub mod norms;
 pub mod palette_rows;

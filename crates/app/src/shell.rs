@@ -80,6 +80,9 @@ pub mod licenses_win;
 pub mod looks_ui;
 pub mod mode_layout;
 pub mod onboard;
+pub mod work_style;
+#[cfg(test)]
+mod work_style_tests;
 pub mod settings_win;
 pub mod start_win;
 pub mod status_bar;
@@ -118,6 +121,7 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     looks_ui::register,
     mode_layout::register,
     onboard::register,
+    work_style::register,
     fold::register,
     panel_fold::register,
     pane_focus::register,

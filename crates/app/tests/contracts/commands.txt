@@ -590,6 +590,11 @@ ui.layout.mode.export | P R | - | ? | ? | skip | opens a dialog needing input
 ui.layout.mode.import | P R | - | ? | ? | skip | opens a dialog needing input
 ui.onboarding | P R A | - | ? | ? | skip | opens a dialog needing input
 ui.focus.ai | P | - | ? | ? | todo |
+ui.style.ai | P | - | ? | ? | todo |
+ui.style.bim | P | - | ? | ? | todo |
+ui.style.simple3d | P | - | ? | ? | todo |
+ui.style.draft2d | P | - | ? | ? | todo |
+ui.style.reset | P | - | ? | ? | todo |
 ui.focus.drawings | P | - | ? | ? | todo |
 ui.focus.model | P | - | ? | ? | todo |
 ui.focus.data | P | - | ? | ? | todo |
