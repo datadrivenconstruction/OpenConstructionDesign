@@ -318,6 +318,13 @@ pub enum FromWorker {
         n: usize,
         path: Option<String>,
     },
+    /// A family offered as a 3D file: name, type, extension (glb, step, stp), the file name.
+    FamilyExportOffer {
+        name: String,
+        ty: Option<String>,
+        ext: String,
+        path: Option<String>,
+    },
     /// Text documents offered as one PDF: their keys.
     DocsOffer {
         keys: Vec<String>,
@@ -443,6 +450,13 @@ pub enum UiEvent {
     DwgOffer {
         numbers: Vec<String>,
         n: usize,
+        path: Option<String>,
+    },
+    /// A family offered as a 3D file: name, type, extension (glb, step, stp), the file name.
+    FamilyExportOffer {
+        name: String,
+        ty: Option<String>,
+        ext: String,
         path: Option<String>,
     },
     /// Text documents offered as one PDF: their keys.
@@ -4077,6 +4091,9 @@ impl UiSession {
             }),
             FromWorker::DwgOffer { numbers, n, path } => {
                 self.events.push_back(UiEvent::DwgOffer { numbers, n, path })
+            }
+            FromWorker::FamilyExportOffer { name, ty, ext, path } => {
+                self.events.push_back(UiEvent::FamilyExportOffer { name, ty, ext, path })
             }
             FromWorker::DocsOffer { keys, titles } => self.events.push_back(UiEvent::DocsOffer { keys, titles }),
             FromWorker::View(cmd) => self.events.push_back(UiEvent::View(cmd)),

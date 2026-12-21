@@ -11,13 +11,14 @@ use ddc_ai::CallCx;
 use ddc_model::Model;
 use serde_json::{json, Value as J};
 
-pub const HANDLERS: [(&str, Handler); 6] = [
+pub const HANDLERS: [(&str, Handler); 7] = [
     ("family_find", super::fam_find::family_find),
     ("family_reference", family_reference),
     ("family_read", family_read),
     ("family_validate", family_validate),
     ("family_draft", family_draft),
     ("family_quick", super::quick_family::family_quick),
+    ("family_export", family_export),
 ];
 
 /// The definition text of a project family by name.
@@ -69,6 +70,30 @@ fn family_read(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         o.put("has_levels", &json!(f.has_levels()));
     }
     o.put_text("text", &text);
+    Ok(o.finish().into())
+}
+
+/// The person confirms the 3D file on the card; the card writes it. The family and its type are
+/// built here once, so a refusal comes back now and nothing is written.
+fn family_export(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+    let name = a["name"].as_str().ok_or("name must be text")?;
+    let ty = a["type"].as_str().map(str::to_string);
+    let rel = a["path"].as_str().map(|p| p.trim().to_lowercase());
+    let ext = match rel.as_deref().and_then(|p| p.rsplit_once('.')).map(|(_, e)| e.to_string()) {
+        Some(e) if matches!(e.as_str(), "glb" | "step" | "stp") => e,
+        Some(_) => return Err("path must end with .glb, .step or .stp".to_string()),
+        None if rel.is_some() => return Err("path must end with .glb, .step or .stp".to_string()),
+        None => (if a["format"].as_str() == Some("step") { "step" } else { "glb" }).to_string(),
+    };
+    let path = super::sched_tool::export_path_ext(a, &ext)?;
+    let def = project_def(&c.ed.model, name)
+        .or_else(|| ddc_geom::component::parts::source(name).map(str::to_string))
+        .ok_or_else(|| fd::Refusal::UnknownFamily(name.to_string()).wire())?;
+    ddc_io::family_export::file_bytes(&def, &ext, ty.as_deref())?;
+    c.send(FromWorker::FamilyExportOffer { name: name.to_string(), ty, ext: ext.clone(), path });
+    let mut o = Out::new(c.max_chars);
+    o.put("status", &json!("offered"));
+    o.put("format", &json!(ext));
     Ok(o.finish().into())
 }
 

@@ -345,7 +345,7 @@ fn download_family(app: &mut EditorApp, name: &str, def: std::sync::Arc<str>) {
         let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
         // the extension picks the file: .glb and .step/.stp carry the 3D body, anything else the definition
         let bytes = match ext.as_str() {
-            "glb" | "step" | "stp" => ddc_io::family_export::file_bytes(&def, &ext),
+            "glb" | "step" | "stp" => ddc_io::family_export::file_bytes(&def, &ext, None),
             _ => Ok(def.as_bytes().to_vec()),
         };
         a.ed.status = Some(match bytes.and_then(|b| ddc_model::fs::write(&p, &b).map_err(|e| e.to_string())) {

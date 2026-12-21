@@ -379,6 +379,44 @@ pub fn dwg_offer(app: &mut EditorApp, numbers: &[String], rel: Option<&str>) -> 
     Ok(())
 }
 
+/// The card of a family offer: the family (project or built-in) as glb or STEP, one type. With a
+/// relative `path` the file goes into the project's folder, else the person picks it.
+/// `Ok(false)`: the file dialog was closed.
+pub fn family_export(
+    app: &EditorApp,
+    name: &str,
+    ty: Option<&str>,
+    ext: &str,
+    rel: Option<&str>,
+) -> Result<bool, String> {
+    let def = crate::ai::fam_tools::project_def(&app.ed.model, name)
+        .or_else(|| ddc_geom::component::parts::source(name).map(str::to_string))
+        .ok_or_else(|| format!("no family {name}"))?;
+    let bytes = ddc_io::family_export::file_bytes(&def, ext, ty)?;
+    let path = match rel {
+        Some(r) => {
+            let f = crate::ai::sched_tool::project_file(app.ed.model.db_path().as_deref(), r)?;
+            if let Some(d) = f.parent() {
+                std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+            }
+            f
+        }
+        None => {
+            let label = if ext == "glb" { "glTF" } else { "STEP" };
+            let Some(f) = crate::file_pick::Dlg::new()
+                .add_filter(label, &[ext])
+                .set_file_name(format!("{name}.{ext}"))
+                .save_file()
+            else {
+                return Ok(false);
+            };
+            f
+        }
+    };
+    std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(true)
+}
+
 /// The AI's schedule as the view shows it (groups and subtotals included) in an .xlsx the
 /// person names. `Ok(false)`: the file dialog was closed.
 pub fn export_preset(
@@ -611,5 +649,39 @@ mod tests {
             assert!(schedule_cat(c).is_some(), "{c}");
         }
         assert!(schedule_cat("nonsense").is_none());
+    }
+
+    const DESK: &str = "family Desk
+category furniture
+param Width length type 1200mm
+type \"Wide\" Width=1800mm
+extrude Board rect(0, 0, Width, 600mm) z(0, 40mm)
+";
+
+    fn app_at(file: Option<&std::path::Path>) -> EditorApp {
+        let m = ddc_model::Model::open(file.map_or(":memory:", |p| p.to_str().unwrap())).unwrap();
+        let mut ed = crate::editor::Editor::seeded(m).unwrap();
+        ed.model.load_family(DESK).unwrap();
+        EditorApp::new(ed, None, "test".into())
+    }
+
+    #[test]
+    fn a_family_offer_writes_glb_and_step_into_the_project_folder_and_refuses_the_rest() {
+        let d = std::env::temp_dir().join(format!("ddc-fam-export-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let a = app_at(Some(&d.join("p.ddc")));
+        assert_eq!(family_export(&a, "Desk", Some("Wide"), "glb", Some("out/desk.glb")), Ok(true));
+        assert!(std::fs::read(d.join("out/desk.glb")).unwrap().starts_with(b"glTF"));
+        assert_eq!(family_export(&a, "Desk", None, "step", Some("desk.step")), Ok(true));
+        let step = std::fs::read_to_string(d.join("desk.step")).unwrap();
+        assert!(step.starts_with("ISO-10303-21"), "{}", &step[..20.min(step.len())]);
+        assert!(family_export(&a, "Ghost", None, "glb", Some("g.glb")).is_err(), "unknown family");
+        assert!(family_export(&a, "Desk", Some("Nope"), "glb", Some("n.glb")).is_err(), "unknown type");
+        assert!(family_export(&a, "Desk", None, "obj", Some("d.obj")).is_err(), "not a 3D file");
+        assert!(!d.join("g.glb").exists() && !d.join("n.glb").exists() && !d.join("d.obj").exists());
+        let mem = app_at(None);
+        assert!(family_export(&mem, "Desk", None, "glb", Some("x.glb")).is_err(), "unsaved project has no folder");
+        let _ = std::fs::remove_dir_all(&d);
     }
 }
