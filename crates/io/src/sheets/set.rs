@@ -1067,7 +1067,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             plan_annotations(&mut pen, below, &s.standard, &v.title, &pm);
         }
         if let (Some(p), Some(w)) = (part, &wholes[k]) {
-            p.key(&mut dr, k, below, w, ctx);
+            p.key(&mut dr, k, below, w);
         }
         let shift = keep_in_area(&dr.marks, k, &area);
         if shift != [0.0, 0.0] {

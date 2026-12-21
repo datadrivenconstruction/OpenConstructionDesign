@@ -368,7 +368,7 @@ pub(super) fn lone_view(
     view_title(&mut pen, below, "00", title, scale);
     plan_annotations(&mut pen, below, standard, title, marks);
     if let Some(p) = part {
-        p.placed.key(&mut dr, 0, below, &p.whole, ctx);
+        p.placed.key(&mut dr, 0, below, &p.whole);
     }
     Ok((dr, rect))
 }
@@ -1802,11 +1802,17 @@ fn arrange(items: &[&Item], scales: &[f64], apart: bool, lay: &stage::Lay) -> Re
         }
     }
     let base = at(&feet, &scales)?;
+    // sections and elevations that leave more than half of each sheet empty may take a larger one
+    let filled = |p: &Page| {
+        let r = &lay.papers[p.paper].reg;
+        p.views.iter().map(|v| feet[v.0].w() * feet[v.0].h()).sum::<f64>() / ((r.right() - r.left()) * (r.top() - r.bottom()))
+    };
+    let sparse = !apart && items.iter().all(|i| matches!(i.view, DsetRef::Def(_))) && base.iter().all(|p| filled(p) < 0.5);
     if !lay.fine || items.is_empty() || scales.iter().any(|s| (s - SCALES[0]).abs() > 1e-9) {
         return Ok((base, scales));
     }
     // a drawing larger than the sheet without any of its marks is not composed to find that out
-    let big = base.iter().flat_map(|p| p.views.iter().map(|v| (v.0, &lay.papers[p.paper].reg))).any(|(i, r)| !may_fit(items[i], FINE, r));
+    let big = base.iter().flat_map(|p| p.views.iter().map(|v| (v.0, &lay.papers[p.paper].reg))).any(|(i, r)| !may_fit(items[i], FINE, r) && !(sparse && lay.papers.iter().any(|p| may_fit(items[i], FINE, &p.reg))));
     if big {
         return Ok((base, scales));
     }
@@ -1817,7 +1823,7 @@ fn arrange(items: &[&Item], scales: &[f64], apart: bool, lay: &stage::Lay) -> Re
         return Ok((base, scales));
     }
     let got = at(&feet, &fine)?;
-    Ok(match got.len() <= base.len() && cost(&got) <= cost(&base) + 1e-9 {
+    Ok(match got.len() <= base.len() && (sparse || cost(&got) <= cost(&base) + 1e-9) {
         true => (got, fine),
         false => (base, scales),
     })
@@ -1880,9 +1886,8 @@ fn parts_of(i: &Item, scale: f64, lay: &stage::Lay) -> Result<Option<Vec<Item>>,
     };
     let mm = scale / 1000.0;
     let whole = std::rc::Rc::new(i.draw.clone());
-    // what a part takes beside its crop, mm: across and down, where it is cut and where not
-    let (dx, dy) = super::view_part::AROUND;
-    let mut around = [[0.0, dx], [0.0, dy]];
+    // the least a part was seen to take beside its crop, mm: across and down, where not cut and where cut
+    let mut around: [[Option<f64>; 2]; 2] = Default::default();
     for count in 2..=MOST_PARTS {
         for ny in (1..=count).filter(|ny| count % ny == 0) {
             let nx = count / ny;
@@ -1892,8 +1897,15 @@ fn parts_of(i: &Item, scale: f64, lay: &stage::Lay) -> Result<Option<Vec<Item>>,
                 // above the title block or beside it; a second try knows what the parts take
                 let above = (w, r.top() - r.stamp[1] - CLEAR);
                 let beside = (r.stamp[0] - CLEAR - r.left(), h);
-                for (w, h) in [above, above, beside, beside] {
-                    let less = (around[0][usize::from(nx > 1)], around[1][usize::from(ny > 1)]);
+                let at = [usize::from(nx > 1), usize::from(ny > 1)];
+                let known = [0, 1].map(|x| around[x][at[x]].unwrap_or(0.0));
+                let mut own = known;
+                // the first try has the least room to spare, the later ones what these parts take
+                for (k, (w, h)) in [above, above, above, beside, beside, beside].into_iter().enumerate() {
+                    if k % 3 == 0 {
+                        own = known;
+                    }
+                    let less = (own[0], own[1]);
                     let room = ((w - less.0) * mm, (h - less.1) * mm);
                     let Some(parts) = ddc_model::view_parts::split(&i.draw, all, nx, ny, room, super::view_part::LAP * mm, mm) else {
                         continue;
@@ -1908,9 +1920,10 @@ fn parts_of(i: &Item, scale: f64, lay: &stage::Lay) -> Result<Option<Vec<Item>>,
                         return Ok(Some(items));
                     }
                     let most_of = |x: usize| parts.iter().map(|q| (q.crop[x + 2] - q.crop[x]) / mm).fold(0.0, f64::max);
-                    for (x, n, full) in [(0, nx, most.w()), (1, ny, most.h())] {
-                        let a = &mut around[x][usize::from(n > 1)];
-                        *a = a.max(full - most_of(x));
+                    for (x, full) in [(0, most.w()), (1, most.h())] {
+                        own[x] = full - most_of(x);
+                        let a = &mut around[x][at[x]];
+                        *a = Some(a.map_or(own[x], |v| v.min(own[x])));
                     }
                 }
             }
