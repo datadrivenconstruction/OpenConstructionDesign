@@ -18,7 +18,7 @@ use crate::units::{fmt_area_in_lang, fmt_num_lang};
 /// Most rooms the window lists; the schedule has them all.
 const LISTED: usize = 200;
 /// Frames the opened window may take to bring the button into view.
-const SEEK_FRAMES: u8 = 8;
+pub(crate) const SEEK_FRAMES: u8 = 8;
 
 /// Parameter names in the interface language at the first run; later runs find them by guid.
 pub fn names() -> LoadParamNames {

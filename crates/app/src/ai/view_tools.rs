@@ -101,6 +101,8 @@ pub enum ViewCmd {
     OpenSample,
     /// Opens Version history with the question to restore this kept version.
     AskRestore(std::path::PathBuf),
+    /// Runs Run modal analysis on the open project and shows this mode (from 0).
+    ModalRun { mode: usize },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
