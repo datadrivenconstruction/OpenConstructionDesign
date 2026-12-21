@@ -49,7 +49,7 @@ fn main() {
     };
     let hub = Arc::new(Mutex::new(Hub::default()));
     let ws = arg("--ws").unwrap_or_else(|| "127.0.0.1:8790".into());
-    match serve_ws(&ws, hub.clone(), toks.clone()) {
+    match serve_ws("127.0.0.1:1", hub.clone(), toks.clone()) {
         Ok(a) => println!("ws listening on {a}"),
         Err(e) => {
             eprintln!("ws {ws}: {e}");

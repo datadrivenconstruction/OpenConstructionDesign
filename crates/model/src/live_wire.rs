@@ -53,7 +53,7 @@ pub fn insecure(url: &str) -> bool {
 pub fn open(url: &str) -> Result<(Box<dyn Wire>, Receiver<String>), String> {
     let lower = url.to_ascii_lowercase();
     if lower.starts_with("ws://") || lower.starts_with("wss://") {
-        return open_ws(url);
+        return Err(format!("{url}: no WebSocket transport"));
     }
     let addr = url.strip_prefix("tcp://").unwrap_or(url);
     let a = addr
