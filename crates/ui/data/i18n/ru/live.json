@@ -11,12 +11,13 @@
  "live.held_by": "{user} редактирует {items}",
  "live.join.title": "Подключение к совместной сессии",
  "live.join.address": "Сервер",
- "live.join.address_hint": "хост:порт",
+ "live.join.address_hint": "wss://host:port",
  "live.join.token": "Токен доступа",
  "live.join.name": "Ваше имя",
  "live.join.color": "Ваш цвет",
  "live.join.go": "Подключиться",
  "live.join.failed": "Не удалось подключиться: {why}",
  "live.join.no_address": "Адрес сервера не найден",
- "live.join.no_name": "Введите имя"
+ "live.join.no_name": "Введите имя",
+ "live.join.insecure": "Без TLS: токен и все правки передаются по сети незашифрованными. Используйте wss://."
 }

@@ -11,12 +11,13 @@
  "live.held_by": "{user} đang sửa {items}",
  "live.join.title": "Tham gia phiên trực tiếp",
  "live.join.address": "Máy chủ",
- "live.join.address_hint": "máy:cổng",
+ "live.join.address_hint": "wss://host:port",
  "live.join.token": "Mã truy cập",
  "live.join.name": "Tên của bạn",
  "live.join.color": "Màu của bạn",
  "live.join.go": "Tham gia",
  "live.join.failed": "Không thể tham gia: {why}",
  "live.join.no_address": "Không tìm thấy địa chỉ máy chủ",
- "live.join.no_name": "Nhập tên của bạn"
+ "live.join.no_name": "Nhập tên của bạn",
+ "live.join.insecure": "Không có TLS: mã và mọi chỉnh sửa đi qua mạng không mã hóa. Hãy dùng wss://."
 }

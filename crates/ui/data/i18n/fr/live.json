@@ -11,12 +11,13 @@
  "live.held_by": "{user} modifie {items}",
  "live.join.title": "Rejoindre une session en direct",
  "live.join.address": "Serveur",
- "live.join.address_hint": "hôte:port",
+ "live.join.address_hint": "wss://host:port",
  "live.join.token": "Jeton d'accès",
  "live.join.name": "Votre nom",
  "live.join.color": "Votre couleur",
  "live.join.go": "Rejoindre",
  "live.join.failed": "Impossible de rejoindre : {why}",
  "live.join.no_address": "Adresse du serveur introuvable",
- "live.join.no_name": "Saisissez votre nom"
+ "live.join.no_name": "Saisissez votre nom",
+ "live.join.insecure": "Sans TLS : le jeton et chaque modification circulent en clair. Utilisez wss://."
 }

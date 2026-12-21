@@ -21,3 +21,7 @@ tungstenite = { version = "0.24", optional = true }
 [[bin]]
 name = "ddc-relay"
 required-features = ["ws"]
+
+[[test]]
+name = "binary"
+required-features = ["ws"]

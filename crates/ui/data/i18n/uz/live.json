@@ -11,12 +11,13 @@
  "live.held_by": "{user} tahrirlamoqda: {items}",
  "live.join.title": "Jonli seansga qo‘shilish",
  "live.join.address": "Server",
- "live.join.address_hint": "xost:port",
+ "live.join.address_hint": "wss://host:port",
  "live.join.token": "Kirish tokeni",
  "live.join.name": "Ismingiz",
  "live.join.color": "Rangingiz",
  "live.join.go": "Qo‘shilish",
  "live.join.failed": "Qo‘shilib bo‘lmadi: {why}",
  "live.join.no_address": "Server manzili topilmadi",
- "live.join.no_name": "Ismingizni kiriting"
+ "live.join.no_name": "Ismingizni kiriting",
+ "live.join.insecure": "TLS yo‘q: token va har bir tahrir tarmoqda shifrlanmagan holda o‘tadi. wss:// dan foydalaning."
 }

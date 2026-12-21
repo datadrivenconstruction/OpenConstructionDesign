@@ -11,12 +11,13 @@
  "live.held_by": "{user} muokkaa: {items}",
  "live.join.title": "Liity live-istuntoon",
  "live.join.address": "Palvelin",
- "live.join.address_hint": "isäntä:portti",
+ "live.join.address_hint": "wss://host:port",
  "live.join.token": "Käyttötunnus",
  "live.join.name": "Nimesi",
  "live.join.color": "Värisi",
  "live.join.go": "Liity",
  "live.join.failed": "Liittyminen epäonnistui: {why}",
  "live.join.no_address": "Palvelimen osoitetta ei löytynyt",
- "live.join.no_name": "Anna nimesi"
+ "live.join.no_name": "Anna nimesi",
+ "live.join.insecure": "Ei TLS:ää: tunnus ja jokainen muokkaus kulkevat verkossa salaamattomina. Käytä wss://."
 }

@@ -11,12 +11,13 @@
  "live.held_by": "{user} está editando {items}",
  "live.join.title": "Unirse a sesión en vivo",
  "live.join.address": "Servidor",
- "live.join.address_hint": "host:puerto",
+ "live.join.address_hint": "wss://host:port",
  "live.join.token": "Token de acceso",
  "live.join.name": "Su nombre",
  "live.join.color": "Su color",
  "live.join.go": "Unirse",
  "live.join.failed": "No se pudo unir: {why}",
  "live.join.no_address": "No se encontró la dirección del servidor",
- "live.join.no_name": "Escriba su nombre"
+ "live.join.no_name": "Escriba su nombre",
+ "live.join.insecure": "Sin TLS: el token y cada cambio viajan sin cifrar. Use wss://."
 }

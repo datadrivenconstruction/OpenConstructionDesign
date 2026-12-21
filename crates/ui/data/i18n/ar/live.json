@@ -11,12 +11,13 @@
  "live.held_by": "{user} يحرر {items}",
  "live.join.title": "الانضمام إلى جلسة مباشرة",
  "live.join.address": "الخادم",
- "live.join.address_hint": "المضيف:المنفذ",
+ "live.join.address_hint": "wss://host:port",
  "live.join.token": "رمز الوصول",
  "live.join.name": "اسمك",
  "live.join.color": "لونك",
  "live.join.go": "انضمام",
  "live.join.failed": "تعذر الانضمام: {why}",
  "live.join.no_address": "لم يُعثر على عنوان الخادم",
- "live.join.no_name": "أدخل اسمك"
+ "live.join.no_name": "أدخل اسمك",
+ "live.join.insecure": "بدون TLS: يُرسل الرمز وكل تعديل عبر الشبكة دون تشفير. استخدم wss://."
 }

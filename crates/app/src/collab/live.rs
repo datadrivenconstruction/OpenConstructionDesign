@@ -37,6 +37,11 @@ pub fn color_slot(user: &str, slots: usize) -> usize {
 }
 
 impl Live {
+    /// `ws://` / `wss://` relay URL (or `tcp://host:port`).
+    pub fn join_url(url: &str, token: &str, user: &str, since: u64) -> Result<Live, String> {
+        Ok(Live { peer: Peer::connect_url(url, token, user, since)?, user: user.into() })
+    }
+
     pub fn join(addr: SocketAddr, token: &str, user: &str, since: u64) -> Result<Live, String> {
         Ok(Live { peer: Peer::connect(addr, token, user, since)?, user: user.into() })
     }

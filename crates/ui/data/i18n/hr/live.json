@@ -11,12 +11,13 @@
  "live.held_by": "{user} uređuje {items}",
  "live.join.title": "Pridruži se sesiji uživo",
  "live.join.address": "Poslužitelj",
- "live.join.address_hint": "host:port",
+ "live.join.address_hint": "wss://host:port",
  "live.join.token": "Pristupni token",
  "live.join.name": "Vaše ime",
  "live.join.color": "Vaša boja",
  "live.join.go": "Pridruži se",
  "live.join.failed": "Pridruživanje nije uspjelo: {why}",
  "live.join.no_address": "Adresa poslužitelja nije pronađena",
- "live.join.no_name": "Unesite ime"
+ "live.join.no_name": "Unesite ime",
+ "live.join.insecure": "Bez TLS-a: token i svaka izmjena idu mrežom nešifrirano. Koristite wss://."
 }

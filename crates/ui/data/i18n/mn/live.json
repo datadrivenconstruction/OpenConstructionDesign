@@ -11,12 +11,13 @@
  "live.held_by": "{user} засаж байна: {items}",
  "live.join.title": "Шууд сесст нэгдэх",
  "live.join.address": "Сервер",
- "live.join.address_hint": "хост:порт",
+ "live.join.address_hint": "wss://host:port",
  "live.join.token": "Нэвтрэх токен",
  "live.join.name": "Таны нэр",
  "live.join.color": "Таны өнгө",
  "live.join.go": "Нэгдэх",
  "live.join.failed": "Нэгдэж чадсангүй: {why}",
  "live.join.no_address": "Серверийн хаяг олдсонгүй",
- "live.join.no_name": "Нэрээ оруулна уу"
+ "live.join.no_name": "Нэрээ оруулна уу",
+ "live.join.insecure": "TLS байхгүй: токен болон засвар бүр шифрлэгдээгүй дамжина. wss:// ашиглана уу."
 }

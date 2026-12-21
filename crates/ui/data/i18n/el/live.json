@@ -11,12 +11,13 @@
  "live.held_by": "Ο/Η {user} επεξεργάζεται {items}",
  "live.join.title": "Συμμετοχή σε ζωντανή συνεδρία",
  "live.join.address": "Διακομιστής",
- "live.join.address_hint": "κεντρικός:θύρα",
+ "live.join.address_hint": "wss://host:port",
  "live.join.token": "Διακριτικό πρόσβασης",
  "live.join.name": "Το όνομά σας",
  "live.join.color": "Το χρώμα σας",
  "live.join.go": "Συμμετοχή",
  "live.join.failed": "Αδύνατη η συμμετοχή: {why}",
  "live.join.no_address": "Η διεύθυνση του διακομιστή δεν βρέθηκε",
- "live.join.no_name": "Εισαγάγετε το όνομά σας"
+ "live.join.no_name": "Εισαγάγετε το όνομά σας",
+ "live.join.insecure": "Χωρίς TLS: το διακριτικό και κάθε αλλαγή περνούν μη κρυπτογραφημένα. Χρησιμοποιήστε wss://."
 }

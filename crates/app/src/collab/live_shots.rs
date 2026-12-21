@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use ddc_model::live::{Relay, Role};
+use ddc_model::live::Role;
 use ddc_ops::{Actor, Cat, Envelope, Group, Len, NewEl, Op, Place, Ref, P3};
 
 use crate::editor::Editor;
@@ -68,13 +68,17 @@ fn live_shots() {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/design/shots/live")
     });
     std::fs::create_dir_all(&dir).unwrap();
-    let relay = Relay::start("127.0.0.1:0", BTreeMap::from([("t".to_string(), Role::Editor)])).unwrap();
-    let mut apps: Vec<EditorApp> = ["Ana", "Ben"]
+    // the relay of the ddc-relay binary, on WebSocket; both windows join through the form
+    let tokens = std::sync::Arc::new(BTreeMap::from([("t".to_string(), Role::Editor)]));
+    let hub = std::sync::Arc::new(std::sync::Mutex::new(ddc_relay::Hub::default()));
+    let url = format!("ws://{}", ddc_relay::ws::serve_ws("127.0.0.1:0", hub, tokens).unwrap());
+    let mut apps: Vec<EditorApp> = [("Ana", 5), ("Ben", 1)]
         .iter()
-        .map(|u| {
+        .map(|(u, slot)| {
             let ed = Editor::new_in_memory().unwrap();
             let mut app = EditorApp::new(ed, Some(&rs), desc.clone());
-            crate::collab::live_win::join(&mut app, relay.addr, "t", u, 0).unwrap();
+            crate::collab::live_win::fill_join(&mut app, &url, "t", u, *slot);
+            crate::collab::live_win::press_join(&mut app).unwrap();
             app
         })
         .collect();

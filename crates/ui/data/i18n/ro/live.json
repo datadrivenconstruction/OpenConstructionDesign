@@ -11,12 +11,13 @@
  "live.held_by": "{user} editează {items}",
  "live.join.title": "Alătură-te sesiunii live",
  "live.join.address": "Server",
- "live.join.address_hint": "gazdă:port",
+ "live.join.address_hint": "wss://host:port",
  "live.join.token": "Token de acces",
  "live.join.name": "Numele dvs.",
  "live.join.color": "Culoarea dvs.",
  "live.join.go": "Alătură-te",
  "live.join.failed": "Nu s-a putut alătura: {why}",
  "live.join.no_address": "Adresa serverului nu a fost găsită",
- "live.join.no_name": "Introduceți numele"
+ "live.join.no_name": "Introduceți numele",
+ "live.join.insecure": "Fără TLS: tokenul și fiecare modificare trec necriptate prin rețea. Folosiți wss://."
 }

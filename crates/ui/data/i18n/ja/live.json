@@ -11,12 +11,13 @@
  "live.held_by": "{user} が {items} を編集中",
  "live.join.title": "ライブセッションに参加",
  "live.join.address": "サーバー",
- "live.join.address_hint": "ホスト:ポート",
+ "live.join.address_hint": "wss://host:port",
  "live.join.token": "アクセストークン",
  "live.join.name": "名前",
  "live.join.color": "色",
  "live.join.go": "参加",
  "live.join.failed": "参加できませんでした：{why}",
  "live.join.no_address": "サーバーのアドレスが見つかりません",
- "live.join.no_name": "名前を入力してください"
+ "live.join.no_name": "名前を入力してください",
+ "live.join.insecure": "TLSなし：トークンとすべての編集が暗号化されずに送信されます。wss:// を使ってください。"
 }

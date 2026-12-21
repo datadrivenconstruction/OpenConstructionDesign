@@ -11,12 +11,13 @@
  "live.held_by": "{user} {items} میں ترمیم کر رہا ہے",
  "live.join.title": "لائیو سیشن میں شامل ہوں",
  "live.join.address": "سرور",
- "live.join.address_hint": "ہوسٹ:پورٹ",
+ "live.join.address_hint": "wss://host:port",
  "live.join.token": "رسائی ٹوکن",
  "live.join.name": "آپ کا نام",
  "live.join.color": "آپ کا رنگ",
  "live.join.go": "شامل ہوں",
  "live.join.failed": "شامل نہیں ہو سکے: {why}",
  "live.join.no_address": "سرور کا پتہ نہیں ملا",
- "live.join.no_name": "اپنا نام درج کریں"
+ "live.join.no_name": "اپنا نام درج کریں",
+ "live.join.insecure": "TLS نہیں: ٹوکن اور ہر ترمیم بغیر خفیہ کاری کے نیٹ ورک پر جاتی ہے۔ wss:// استعمال کریں۔"
 }

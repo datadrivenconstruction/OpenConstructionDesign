@@ -8584,7 +8584,7 @@ fn live_join_window(lang: Lang) {
     let relay = Relay::start("127.0.0.1:0", tokens).unwrap();
     let mut app = app_in(lang);
     crate::collab::live_win::open_join(&mut app);
-    crate::collab::live_win::fill_join(&mut app, "relay.collaboration.example-construction-company.org:8791", "t", "Ana", 3);
+    crate::collab::live_win::fill_join(&mut app, "ws://relay.collaboration.example-construction-company.org:8790", "t", "Ana", 3);
     let tag = "collab.live.join";
     let list = crate::with_test_locale(lang, || {
         probe_id(egui::Id::new("ddc_live_join"), |ctx| crate::collab::frame(&mut app, ctx))

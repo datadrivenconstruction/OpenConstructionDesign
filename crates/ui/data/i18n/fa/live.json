@@ -11,12 +11,13 @@
  "live.held_by": "{user} در حال ویرایش {items}",
  "live.join.title": "پیوستن به جلسه زنده",
  "live.join.address": "سرور",
- "live.join.address_hint": "میزبان:درگاه",
+ "live.join.address_hint": "wss://host:port",
  "live.join.token": "توکن دسترسی",
  "live.join.name": "نام شما",
  "live.join.color": "رنگ شما",
  "live.join.go": "پیوستن",
  "live.join.failed": "پیوستن ممکن نشد: {why}",
  "live.join.no_address": "نشانی سرور پیدا نشد",
- "live.join.no_name": "نام خود را وارد کنید"
+ "live.join.no_name": "نام خود را وارد کنید",
+ "live.join.insecure": "بدون TLS: توکن و هر ویرایش بدون رمزگذاری در شبکه می‌رود. از wss:// استفاده کنید."
 }

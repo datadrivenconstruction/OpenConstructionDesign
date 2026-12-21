@@ -11,12 +11,13 @@
  "live.held_by": "{user} redigerer {items}",
  "live.join.title": "Deltag i live-session",
  "live.join.address": "Server",
- "live.join.address_hint": "vært:port",
+ "live.join.address_hint": "wss://host:port",
  "live.join.token": "Adgangstoken",
  "live.join.name": "Dit navn",
  "live.join.color": "Din farve",
  "live.join.go": "Deltag",
  "live.join.failed": "Kunne ikke deltage: {why}",
  "live.join.no_address": "Serveradressen blev ikke fundet",
- "live.join.no_name": "Indtast dit navn"
+ "live.join.no_name": "Indtast dit navn",
+ "live.join.insecure": "Ingen TLS: token og hver ændring sendes ukrypteret over nettet. Brug wss://."
 }

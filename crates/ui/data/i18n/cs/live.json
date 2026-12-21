@@ -11,12 +11,13 @@
  "live.held_by": "{user} upravuje {items}",
  "live.join.title": "Připojit se k živé relaci",
  "live.join.address": "Server",
- "live.join.address_hint": "hostitel:port",
+ "live.join.address_hint": "wss://host:port",
  "live.join.token": "Přístupový token",
  "live.join.name": "Vaše jméno",
  "live.join.color": "Vaše barva",
  "live.join.go": "Připojit",
  "live.join.failed": "Připojení se nezdařilo: {why}",
  "live.join.no_address": "Adresa serveru nebyla nalezena",
- "live.join.no_name": "Zadejte jméno"
+ "live.join.no_name": "Zadejte jméno",
+ "live.join.insecure": "Bez TLS: token i každá úprava jdou sítí nešifrovaně. Použijte wss://."
 }

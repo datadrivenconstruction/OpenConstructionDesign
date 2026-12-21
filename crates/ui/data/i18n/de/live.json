@@ -11,12 +11,13 @@
  "live.held_by": "{user} bearbeitet {items}",
  "live.join.title": "Live-Sitzung beitreten",
  "live.join.address": "Server",
- "live.join.address_hint": "Host:Port",
+ "live.join.address_hint": "wss://host:port",
  "live.join.token": "Zugriffstoken",
  "live.join.name": "Ihr Name",
  "live.join.color": "Ihre Farbe",
  "live.join.go": "Beitreten",
  "live.join.failed": "Beitritt fehlgeschlagen: {why}",
  "live.join.no_address": "Serveradresse nicht gefunden",
- "live.join.no_name": "Namen eingeben"
+ "live.join.no_name": "Namen eingeben",
+ "live.join.insecure": "Ohne TLS: Token und alle Änderungen gehen unverschlüsselt über das Netz. Verwenden Sie wss://."
 }

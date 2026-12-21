@@ -11,12 +11,13 @@
  "live.held_by": "{user} bewerkt {items}",
  "live.join.title": "Deelnemen aan livesessie",
  "live.join.address": "Server",
- "live.join.address_hint": "host:poort",
+ "live.join.address_hint": "wss://host:port",
  "live.join.token": "Toegangstoken",
  "live.join.name": "Je naam",
  "live.join.color": "Je kleur",
  "live.join.go": "Deelnemen",
  "live.join.failed": "Deelnemen mislukt: {why}",
  "live.join.no_address": "Serveradres niet gevonden",
- "live.join.no_name": "Voer je naam in"
+ "live.join.no_name": "Voer je naam in",
+ "live.join.insecure": "Geen TLS: het token en elke wijziging gaan onversleuteld over het netwerk. Gebruik wss://."
 }

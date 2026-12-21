@@ -11,12 +11,13 @@
  "live.held_by": "{user} өңдеп жатыр: {items}",
  "live.join.title": "Бірлескен сессияға қосылу",
  "live.join.address": "Сервер",
- "live.join.address_hint": "хост:порт",
+ "live.join.address_hint": "wss://host:port",
  "live.join.token": "Қол жеткізу токені",
  "live.join.name": "Атыңыз",
  "live.join.color": "Түсіңіз",
  "live.join.go": "Қосылу",
  "live.join.failed": "Қосылу мүмкін болмады: {why}",
  "live.join.no_address": "Сервер мекенжайы табылмады",
- "live.join.no_name": "Атыңызды енгізіңіз"
+ "live.join.no_name": "Атыңызды енгізіңіз",
+ "live.join.insecure": "TLS жоқ: токен мен әр өзгеріс желі арқылы шифрсыз өтеді. wss:// қолданыңыз."
 }

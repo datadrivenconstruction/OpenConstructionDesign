@@ -7,7 +7,7 @@
 //! `SEND_EVERY`, sends this person's cursor and selection when they changed.
 
 use std::collections::BTreeMap;
-use std::net::{SocketAddr, ToSocketAddrs};
+use std::net::SocketAddr;
 use std::time::Duration;
 
 use web_time::Instant;
@@ -64,17 +64,19 @@ pub fn fill_join(a: &mut EditorApp, addr: &str, token: &str, user: &str, slot: u
 pub fn press_join(a: &mut EditorApp) -> Result<(), String> {
     let f = &a.collab.live.join;
     let (token, user, slot) = (f.token.clone(), f.user.trim().to_string(), f.slot);
-    let addr = f
-        .addr
-        .trim()
-        .to_socket_addrs()
-        .map_err(|e| e.to_string())?
-        .next()
-        .ok_or_else(|| crate::tr("live.join.no_address", &[]))?;
+    let url = f.addr.trim().to_string();
+    if url.is_empty() {
+        return Err(crate::tr("live.join.no_address", &[]));
+    }
     if user.is_empty() {
         return Err(crate::tr("live.join.no_name", &[]));
     }
-    join(a, addr, &token, &user, 0)?;
+    let live = Live::join_url(&url, &token, &user, 0)?;
+    let st = &mut a.collab.live;
+    st.live = Some(live);
+    st.open = true;
+    st.error = None;
+    st.sent = None;
     if let Some(l) = session(a) {
         l.set_color(Some(slot as u32));
     }
@@ -258,6 +260,9 @@ fn join_window(st: &mut LiveState, a: &mut EditorApp, ctx: &egui::Context) {
                     });
                     ui.end_row();
                 });
+                if ddc_model::live_wire::insecure(f.addr.trim()) && !f.addr.trim().is_empty() {
+                    ui.colored_label(ddc_ui::theme::of(ui.ctx()).c("warning"), c.t("live.join.insecure"));
+                }
                 if let Some(e) = &f.error {
                     ui.label(crate::tr("live.join.failed", &[("why", e.as_str())]));
                 }

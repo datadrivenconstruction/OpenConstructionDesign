@@ -11,12 +11,13 @@
  "live.held_by": "Ine-edit ni {user} ang {items}",
  "live.join.title": "Sumali sa live na session",
  "live.join.address": "Server",
- "live.join.address_hint": "host:port",
+ "live.join.address_hint": "wss://host:port",
  "live.join.token": "Access token",
  "live.join.name": "Pangalan mo",
  "live.join.color": "Kulay mo",
  "live.join.go": "Sumali",
  "live.join.failed": "Hindi makasali: {why}",
  "live.join.no_address": "Hindi nahanap ang address ng server",
- "live.join.no_name": "Ilagay ang pangalan mo"
+ "live.join.no_name": "Ilagay ang pangalan mo",
+ "live.join.insecure": "Walang TLS: dumadaan sa network nang hindi naka-encrypt ang token at bawat edit. Gamitin ang wss://."
 }

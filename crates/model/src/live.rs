@@ -22,8 +22,7 @@
 //! - Security: per-project tokens (later signed, expiring); TLS mandatory beyond localhost.
 
 use std::collections::BTreeMap;
-use std::io::{BufRead, BufReader, Write};
-use std::net::{SocketAddr, TcpStream};
+use std::net::SocketAddr;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -70,7 +69,7 @@ impl Relay {
 
 /// One editing session's connection. Applies sequenced envelopes to the caller's model.
 pub struct Peer {
-    out: TcpStream,
+    out: Box<dyn crate::live_wire::Wire>,
     rx: Receiver<Down>,
     pub role: Role,
     /// Last global seq applied to the model (persist it to resume after a reconnect).
@@ -95,15 +94,20 @@ pub struct Peer {
 }
 
 impl Peer {
+    /// Newline-delimited TCP to `addr` (LAN, in-process relays).
     pub fn connect(addr: SocketAddr, token: &str, user: &str, since: u64) -> Result<Peer, String> {
-        let mut out = TcpStream::connect(addr).map_err(|e| e.to_string())?;
+        Peer::connect_url(&format!("tcp://{addr}"), token, user, since)
+    }
+
+    /// `ws://` / `wss://` (TLS) URL of a relay, or `tcp://host:port`. Check
+    /// [`crate::live_wire::insecure`] first: the token travels in the first frame.
+    pub fn connect_url(url: &str, token: &str, user: &str, since: u64) -> Result<Peer, String> {
+        let (mut out, lines) = crate::live_wire::open(url)?;
         let hello = Up::Hello { token: token.into(), user: user.into(), since };
         write_up(&mut out, &hello)?;
         let (tx, rx) = channel();
-        let inp = out.try_clone().map_err(|e| e.to_string())?;
         thread::spawn(move || {
-            for line in BufReader::new(inp).lines() {
-                let Ok(line) = line else { break };
+            for line in lines {
                 let Ok(d) = serde_json::from_str::<Down>(&line) else { continue };
                 if tx.send(d).is_err() {
                     break;
@@ -297,10 +301,9 @@ impl Peer {
     }
 }
 
-fn write_up(s: &mut TcpStream, up: &Up) -> Result<(), String> {
-    let mut line = serde_json::to_string(up).map_err(|e| e.to_string())?;
-    line.push('\n');
-    s.write_all(line.as_bytes()).map_err(|e| e.to_string())
+fn write_up(s: &mut Box<dyn crate::live_wire::Wire>, up: &Up) -> Result<(), String> {
+    let line = serde_json::to_string(up).map_err(|e| e.to_string())?;
+    s.send(&line)
 }
 
 #[cfg(test)]

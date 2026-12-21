@@ -11,12 +11,13 @@
  "live.held_by": "{user} sta modificando {items}",
  "live.join.title": "Partecipa a sessione live",
  "live.join.address": "Server",
- "live.join.address_hint": "host:porta",
+ "live.join.address_hint": "wss://host:port",
  "live.join.token": "Token di accesso",
  "live.join.name": "Il tuo nome",
  "live.join.color": "Il tuo colore",
  "live.join.go": "Partecipa",
  "live.join.failed": "Impossibile partecipare: {why}",
  "live.join.no_address": "Indirizzo del server non trovato",
- "live.join.no_name": "Inserisci il tuo nome"
+ "live.join.no_name": "Inserisci il tuo nome",
+ "live.join.insecure": "Senza TLS: il token e ogni modifica viaggiano in chiaro. Usa wss://."
 }

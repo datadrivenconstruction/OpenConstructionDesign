@@ -11,12 +11,13 @@
  "live.held_by": "{user} sedang menyunting {items}",
  "live.join.title": "Gabung sesi langsung",
  "live.join.address": "Server",
- "live.join.address_hint": "host:port",
+ "live.join.address_hint": "wss://host:port",
  "live.join.token": "Token akses",
  "live.join.name": "Nama Anda",
  "live.join.color": "Warna Anda",
  "live.join.go": "Gabung",
  "live.join.failed": "Tidak dapat bergabung: {why}",
  "live.join.no_address": "Alamat server tidak ditemukan",
- "live.join.no_name": "Masukkan nama Anda"
+ "live.join.no_name": "Masukkan nama Anda",
+ "live.join.insecure": "Tanpa TLS: token dan setiap suntingan melewati jaringan tanpa enkripsi. Gunakan wss://."
 }

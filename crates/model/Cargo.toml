@@ -25,6 +25,13 @@ serde.workspace = true
 # exact f64 in the undo journal (default parser may be off by 1 ulp)
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 
+# live co-editing over WebSocket (TLS by the system); the browser build uses its own socket
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tungstenite = { version = "0.24", features = ["native-tls"] }
+
+[dev-dependencies]
+ddc-relay = { path = "../relay" }
+
 [features]
 # tests of the offline generator: off by default, run with `--features generator`
 generator = []

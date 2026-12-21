@@ -265,3 +265,32 @@ fn random_edits_and_undos_converge() {
     }
     assert!(undos >= 3, "{undos}");
 }
+
+#[test]
+fn peers_over_websocket_converge_like_over_tcp() {
+    let hub = std::sync::Arc::new(std::sync::Mutex::new(ddc_relay::Hub::default()));
+    let tokens = std::sync::Arc::new(BTreeMap::from([("ed".to_string(), Role::Editor)]));
+    let addr = ddc_relay::ws::serve_ws("127.0.0.1:0", hub, tokens).unwrap();
+    let url = format!("ws://{addr}");
+    assert!(!crate::live_wire::insecure(&url));
+    let mut models: Vec<Model> = (0..2).map(|_| Model::open(":memory:").unwrap()).collect();
+    let mut peers: Vec<Peer> = (0..2).map(|i| Peer::connect_url(&url, "ed", &format!("w{i}"), 0).unwrap()).collect();
+    assert!(Peer::connect_url(&url, "nope", "x", 0).is_err());
+    let mut rng = Rng(77);
+    let mut sent = 0;
+    for _round in 0..5 {
+        for (p, m) in peers.iter_mut().zip(models.iter_mut()) {
+            for _ in 0..2 {
+                if p.edit(m, &env(random_op(&mut rng)), &[]).is_ok() {
+                    sent += 1;
+                }
+            }
+        }
+    }
+    for (p, m) in peers.iter_mut().zip(models.iter_mut()) {
+        p.pump(m, sent, WAIT);
+        assert_eq!((p.applied, p.pending()), (sent, 0));
+    }
+    assert!(sent > 3);
+    assert_eq!(state(&models[0]), state(&models[1]));
+}

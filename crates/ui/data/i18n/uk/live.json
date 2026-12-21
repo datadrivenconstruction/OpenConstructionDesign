@@ -11,12 +11,13 @@
  "live.held_by": "{user} редагує {items}",
  "live.join.title": "Приєднання до спільної сесії",
  "live.join.address": "Сервер",
- "live.join.address_hint": "хост:порт",
+ "live.join.address_hint": "wss://host:port",
  "live.join.token": "Токен доступу",
  "live.join.name": "Ваше ім'я",
  "live.join.color": "Ваш колір",
  "live.join.go": "Приєднатися",
  "live.join.failed": "Не вдалося приєднатися: {why}",
  "live.join.no_address": "Адресу сервера не знайдено",
- "live.join.no_name": "Введіть ім'я"
+ "live.join.no_name": "Введіть ім'я",
+ "live.join.insecure": "Без TLS: токен і всі зміни передаються мережею незашифрованими. Використовуйте wss://."
 }
