@@ -432,6 +432,7 @@ Every interactive command is one row below, with one of these kinds.
 | `str.grid` | api | `create_elements:grid` | alias arch.grid; draw grid |
 | `str.gridshell` | api | `ops_propose:geometry.gridshell` | gridshell on a surface |
 | `str.level` | api | `create_level` | alias arch.level; add level |
+| `str.modal_run` | session |  | runs the modal solver on the derived analytical model and shows the shapes; the design is unchanged |
 | `str.raft` | api | `place_foundation:raft` | create raft foundation |
 | `str.rebar` | api | `create_elements:rebar_set` | add rebar via form |
 | `str.rebar_delete` | api | `delete_elements` | delete rebar sets |
