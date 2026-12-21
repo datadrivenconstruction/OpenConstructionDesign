@@ -1222,7 +1222,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             rows: vec![vec![(ctx.text)("sheets.paper.no_data")]],
             swatches: vec![],
         });
-        let own = match of_set {
+        let own = match of_set && places.is_empty() {
             true => beside(&places, n, &t, &room),
             false => None,
         };
@@ -1301,10 +1301,9 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
 /// Space kept between two tables of a set when one has outgrown its place, mm.
 const TABLE_CLEAR: f64 = 2.0;
 
-/// A table of a set that is now wider than its place (a longer room name, say) stays off the one
-/// beside it: its room ends there, so its text wraps, and it may grow down as far as
-/// the tables below can give way.
-/// None: it fits as it is.
+/// A table of a set that has outgrown its place (a longer room name, a row more) stays off its
+/// neighbours: its room ends at the one beside it, so its text wraps, and it grows down as far as
+/// the tables below can give way. None: a table without a place of its own height.
 fn beside(
     places: &[(i64, ddc_model::SchedulePlace, ddc_model::ScheduleSplit)],
     n: usize,
@@ -1312,25 +1311,28 @@ fn beside(
     room: &Room,
 ) -> Option<(Room, f64)> {
     let (_, p, sp) = &places[n];
+    if sp.max_h <= 0.0 {
+        return None;
+    }
     let low = |y: f64, h: f64| if h > 0.0 { y - h } else { f64::NEG_INFINITY };
     let others = || places.iter().enumerate().filter(move |o| o.0 != n).map(|o| o.1);
     let next = others()
         .filter(|(_, o, s)| o.pos.0 > p.pos.0 + 1.0 && o.pos.1 > low(p.pos.1, sp.max_h) && low(o.pos.1, s.max_h) < p.pos.1)
-        .map(|(_, o, _)| o.pos.0)
-        .reduce(f64::min)?;
-    let free = Layout::new(t, &t.title, 2.5, room.right - p.pos.0, 1e6).width();
-    let right = (next - TABLE_CLEAR).min(room.right);
-    if p.pos.0 + free <= right {
-        return None;
-    }
-    let below = others().filter(|(_, o, _)| o.pos.1 < p.pos.1 - 1.0 && o.pos.0 < right && o.pos.0 > p.pos.0 - 1.0);
-    let below: Vec<_> = below.collect();
-    let near = below.iter().map(|(_, o, _)| p.pos.1 - o.pos.1 - TABLE_CLEAR).reduce(f64::min).unwrap_or(0.0);
-    let floor = if right > room.stamp[0] { room.stamp[1] } else { room.bottom };
-    let moved = below.iter().all(|(_, o, s)| (o.pos.0 - p.pos.0).abs() < 1.0 && s.max_h > 0.0);
+        .map(|(_, o, _)| o.pos.0 - TABLE_CLEAR)
+        .fold(room.right, f64::min);
+    let free = p.pos.0 + Layout::new(t, &t.title, 2.5, room.right - p.pos.0, 1e6).width();
+    // as wide as it was meant to be it keeps the whole sheet for its columns
+    let own = if free <= next { *room } else { Room { right: next, ..*room } };
+    let edge = free.min(next);
+    let below: Vec<_> = others().filter(|(_, o, _)| o.pos.1 < p.pos.1 - 1.0 && o.pos.0 < edge && o.pos.0 > p.pos.0 - 1.0).collect();
+    let floor = if edge > room.stamp[0] { room.stamp[1] } else { room.bottom };
     let kept: f64 = below.iter().map(|(_, _, s)| s.max_h + 2.0 * TABLE_CLEAR).sum();
-    let max_h = if moved && !below.is_empty() { near.max(p.pos.1 - floor - kept) } else { near };
-    Some((Room { right, ..*room }, max_h))
+    let fall = if below.iter().all(|(_, o, s)| (o.pos.0 - p.pos.0).abs() < 1.0 && s.max_h > 0.0) {
+        p.pos.1 - floor - kept
+    } else {
+        below.iter().map(|(_, o, _)| p.pos.1 - o.pos.1 - TABLE_CLEAR).fold(f64::INFINITY, f64::min)
+    };
+    Some((own, fall.max(sp.max_h)))
 }
 
 /// Build message from the catalog: `{title}` — the table, `{n}` — how many rows.
