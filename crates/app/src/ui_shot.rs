@@ -118,6 +118,7 @@ const ACTIONS: &[&str] = &[
     "drawing-set",
     "set-pdf",
     "sample-demo",
+    "erp-status-demo",
     "doc-demo",
     "doc-house",
     "office-demo",
@@ -820,6 +821,8 @@ pub fn run(
                 app.ed.reload().map_err(|e| err(&e.to_string()))?;
                 app.plan.fit(&app.ed);
             }
+            #[cfg(feature = "link")]
+            "erp-status-demo" => crate::erp_progress::demo(&mut app, &s.arg).map_err(|e| err(&e))?,
             "sample-demo" => {
                 let kind = ddc_io::sheets::dset_samples::Sample::parse(&s.arg).ok_or_else(|| err("sample-demo house|block|office|hall"))?;
                 ddc_io::sheets::dset_samples::sample_into(&mut app.ed.model, kind).map_err(|e| err(&e.to_string()))?;

@@ -103,6 +103,8 @@ pub mod wall_ext_ui;
 pub mod erp_panel;
 #[cfg(feature = "link")]
 pub mod erp_revisions;
+#[cfg(feature = "link")]
+pub mod erp_progress;
 pub mod explain_ui;
 pub mod gen_rules_ui;
 pub mod pdf_underlay;

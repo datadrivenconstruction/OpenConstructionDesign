@@ -23,6 +23,7 @@ const EXCHANGE: &str = include_str!("../../io/contract/schemas/exchange.schema.j
 const LOCK: &str = include_str!("../../io/contract/schemas/lock.schema.json");
 const REVISION_VIEW: &str = include_str!("../../io/contract/schemas/revision-view.schema.json");
 const IMPACT: &str = include_str!("../../io/contract/schemas/impact.schema.json");
+const STATUS: &str = include_str!("../../io/contract/schemas/element-status.schema.json");
 const BRIEF: &str = include_str!("../../io/contract/examples/brief.de-residential.json");
 const NOW: &str = "2026-11-13T12:00:00Z";
 const LATER: &str = "2026-11-13T12:10:00Z";
@@ -81,6 +82,11 @@ pub struct State {
     /// revision id → `ddc-impact/1` the ERP answers; no estimate when absent, 404 for all when `no_impact`
     pub impacts: HashMap<String, Value>,
     pub no_impact: bool,
+    /// `ddc-element-status/1` items the ERP answers; 404 when `no_status`; pages of at most
+    /// `status_limit` items when set
+    pub statuses: Vec<Value>,
+    pub no_status: bool,
+    pub status_limit: Option<usize>,
 }
 
 /// The contract's German residential brief, as the ERP would hand it over.
@@ -491,6 +497,7 @@ fn route(req: &Req, s: &mut State, pid: &str) -> Resp {
             None => detail(404, json!("Revision not found")),
         },
         ("GET", ["revisions", r, "impact"]) if !s.no_impact => impact(s, r),
+        ("GET", ["projects", p, "element-status"]) if *p == pid && !s.no_status => element_status(req, s, pid),
         ("GET", ["revisions", r, "files", rest @ ..]) => {
             let p = rest.join("/").replace("%20", " ");
             match s.files.get(&(r.to_string(), p)) {
@@ -684,6 +691,22 @@ fn upload(req: &Req, s: &mut State, pid: &str) -> Resp {
     }
     s.revisions.push(view.clone());
     j(201, view)
+}
+
+fn query_num(req: &Req, name: &str) -> Option<usize> {
+    let q = req.path.split_once('?')?.1;
+    q.split('&').find_map(|kv| kv.strip_prefix(name)?.strip_prefix('=')?.parse().ok())
+}
+
+fn element_status(req: &Req, s: &mut State, pid: &str) -> Resp {
+    let offset = query_num(req, "offset").unwrap_or(0);
+    let limit = query_num(req, "limit").unwrap_or(1000).clamp(1, 5000).min(s.status_limit.unwrap_or(usize::MAX));
+    let items: Vec<Value> = s.statuses.iter().skip(offset).take(limit).cloned().collect();
+    let out = json!({"schema": "ddc-element-status/1", "project_id": pid, "as_of": NOW, "currency": "EUR",
+        "schedule_start": "2027-03-01", "items": items, "total": s.statuses.len(), "offset": offset, "limit": limit});
+    let v = validate_with(&serde_json::from_str(STATUS).expect("status schema"), &out);
+    check(s, "element status", v);
+    j(200, out)
 }
 
 fn impact(s: &mut State, r: &str) -> Resp {
