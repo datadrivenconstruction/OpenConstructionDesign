@@ -201,7 +201,8 @@ fn digest(m: &Model, n: i64) -> (u64, u64, String, u64) {
 
 /// The sample model's export, normalised, is what the exporter wrote before the room boundaries
 /// came from one grid index and the per-wall queries became per-level ones (hash taken from the
-/// pre-fix code, `fix/ifc-export-speed-209-ref2`). A deliberate change of the exporter's output
+/// pre-fix code on the same build, `fix/ifc-export-speed-209-ref3`; the release build on Linux has
+/// other counts, the hash is only comparable on one build). A deliberate change of the exporter's output
 /// changes these numbers: update them in the same commit and say why.
 #[test]
 fn the_sample_export_is_the_one_the_exporter_wrote_before_the_speed_fixes() {
@@ -209,7 +210,7 @@ fn the_sample_export_is_the_one_the_exporter_wrote_before_the_speed_fixes() {
     let (lines, bytes, ordered, multiset) = digest(&m, 1_500);
     assert_eq!(
         (lines, bytes, ordered.as_str(), multiset),
-        (68_460, 4_346_425, "b939a3121685b0d5", 0xd5b2_7928_acd0_8738),
+        (69_222, 4_404_390, "61f9f843bba41654", 6_524_792_651_122_610_390),
     );
 }
 
