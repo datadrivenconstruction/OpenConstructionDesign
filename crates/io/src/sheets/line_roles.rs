@@ -48,6 +48,7 @@ pub(super) fn cut_pen(l: &CutLine, wt: &Weights, scale: f64) -> Option<f64> {
         return None;
     }
     let role = match l.kind {
+        CutEdge::Joint if detail && l.core => wt.cut,
         CutEdge::Ground | CutEdge::Joint => wt.outline,
         CutEdge::Outer if !detail || l.core => wt.cut,
         CutEdge::Layer if !detail => wt.thin,
@@ -73,6 +74,13 @@ pub(super) fn film_gray(rings: &[Vec<Pt>], scale: f64) -> Option<u8> {
 /// the small scales, that fill every cut solid.
 pub(super) fn core_gray(scale: f64) -> Option<u8> {
     (scale > DETAIL_MAX && scale < set::POCHE_FROM).then_some(CORE_GRAY)
+}
+
+/// Puts the tones of cut parts before the lines of `marks` from `first` on, so the tone of one
+/// part never covers half the line it shares with the next.
+pub(super) fn tones_first(marks: &mut [(Option<usize>, Mark)], first: usize) {
+    let tone = |m: &Mark| matches!(m, Mark::Fill { gray: FILM_GRAY | CORE_GRAY, rgb: None, layer, .. } if *layer == super::CUT);
+    marks[first..].sort_by_key(|m| !tone(&m.1));
 }
 
 /// What the break lines of a view leave of it, on paper: a cut ends on the line that breaks it.

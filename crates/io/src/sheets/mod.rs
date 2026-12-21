@@ -976,8 +976,13 @@ pub fn compose_stamped(
         let soft = declutter::seen_edges(prims, &quiet, &tf);
         // the background of a building drawing goes first, so the building covers it
         let back = prims.iter().enumerate().filter(|(_, p)| quiet(p));
-        for (at, p) in back.chain(prims.iter().enumerate().filter(|(_, p)| !quiet(p))) {
+        let behind = back.clone().count();
+        let mut front = first;
+        for (nth, (at, p)) in back.chain(prims.iter().enumerate().filter(|(_, p)| !quiet(p))).enumerate() {
             let first_mark = pen.out.len();
+            if nth == behind {
+                front = first_mark;
+            }
             let paint = style.and_then(|s| s.paint_of(p));
             // under the hatch: the override fill; at a small scale a solid fill replaces it
             let under = vp.scale < POCHE_FROM && paint.is_some_and(|e| e.over.fill.is_some());
@@ -1287,7 +1292,7 @@ pub fn compose_stamped(
                     let e = height_text(*elevation, &sep);
                     pen.text([pb[0] + k + 1.0, pb[1] + k + 0.5], th, 0.0, &e, LEVELS);
                     if !name.is_empty() {
-                        pen.text([pb[0] + k + 1.0, pb[1] - th - 0.5], th, 0.0, name, LEVELS);
+                        pen.text([pb[0] + k + 1.0, pb[1] - k - 0.5 - 0.8 * th], th, 0.0, name, LEVELS);
                     }
                 }
                 ViewPrim::Dim {
@@ -1381,15 +1386,22 @@ pub fn compose_stamped(
                     // a figure on an axis bubble or another text slides along its line
                     let k = tw + 1.0;
                     let mut moves = [0.0, 1.0, -1.0, 2.0, -2.0].map(|f| [d[0] * k * f, d[1] * k * f]).to_vec();
-                    if tw > ul && ul > 1e-9 {
+                    // in a detail a figure has air on both sides of it
+                    let tight = tw + if vp.scale <= detail_hatch::DETAIL_MAX { 1.5 } else { 0.0 } > ul;
+                    if tight && ul > 1e-9 {
                         let (sum, n) = middle.get(&(*side, *chain)).copied().unwrap_or_default();
                         let from = (mid[0] - sum[0] / n.max(1.0)) * d[0] + (mid[1] - sum[1] / n.max(1.0)) * d[1];
                         let by = (ul + tw) / 2.0 + 1.0;
                         let out = if from < 0.0 { -by } else { by };
+                        if vp.scale <= detail_hatch::DETAIL_MAX {
+                            // the line of the size goes on under its figure
+                            let end = |t: f64| [mid[0] + d[0] * t * out.signum(), mid[1] + d[1] * t * out.signum()];
+                            pen.line(vec![end(ul / 2.0), end(ul / 2.0 + tw + 1.5)], false, wt.dim, DIMS);
+                        }
                         moves = [out, -out].map(|f| [d[0] * f, d[1] * f]).into_iter().chain(moves).collect();
                     }
                     let mut figure = annot::Pending { lines: vec![(at, s)], h: th, rot, layer: DIMS, moves };
-                    if tw < ul {
+                    if !tight {
                         // off the outline of a cut piece it would stand on, within its size
                         let r = figure.rect();
                         let on = |f: f64| walls.iter().any(|s| declutter::crosses(s, [r[0] + d[0] * f, r[1] + d[1] * f, r[2] + d[0] * f, r[3] + d[1] * f]));
@@ -1414,6 +1426,7 @@ pub fn compose_stamped(
                 line_roles::trim(pen.out, first_mark, k, w);
             }
         }
+        line_roles::tones_first(pen.out, front);
         let facade = declutter::facade_edges(prims, &quiet, &tf);
         for ring in declutter::contours(&facade) {
             pen.line(ring, true, wt.cut, PROJ);
