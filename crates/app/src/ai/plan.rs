@@ -3355,6 +3355,12 @@ impl ItemTally {
 
     pub fn finish(self, st: &PlanState, touched: &ddc_model::Changes) -> (usize, usize, usize) {
         let mut c = self.c;
+        if std::env::var_os("DDC_MODEL_DUMP").is_some() {
+            eprintln!("TALLY item {c:?}");
+            for (k, bits) in self.seen.iter().filter(|(k, b)| **b != 0 && !self.own.contains(*k)) {
+                eprintln!("TALLY {} {} bits {bits}", k.0, k.1);
+            }
+        }
         if !touched.all {
             let earlier: HashSet<ElKey> = reused_ids(st);
             c.2 += earlier

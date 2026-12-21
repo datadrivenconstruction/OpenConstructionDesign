@@ -138,7 +138,7 @@ jobs:
             done; done
             for s in $sides; do
               grep -aE "^PROJECT .* (missed|clash kinds|reply [0-9]+ layout_services)" "$RUNNER_TEMP/$s.log" | sed "s/^/$s: /"
-              DDC_MODEL_DUMP="$RUNNER_TEMP/$s.dump" DDC_LAYOUT_TRACE=1 "$RUNNER_TEMP/$s" "project_path_$p" --nocapture --test-threads 1 2>&1 | grep -aE "^layout |^MEP-SPLIT|^  .* level [0-9]+ try" | sed "s/^/$s trace: /" || true
+              DDC_MODEL_DUMP="$RUNNER_TEMP/$s.dump" DDC_LAYOUT_TRACE=1 "$RUNNER_TEMP/$s" "project_path_$p" --nocapture --test-threads 1 2>&1 | tee "$RUNNER_TEMP/$s.trace" | grep -aE "^layout |^MEP-SPLIT|^  .* level [0-9]+ try" | sed "s/^/$s trace: /" || true
               perf record -q -e cpu-clock -F 499 -o "$RUNNER_TEMP/p.data" "$RUNNER_TEMP/$s" "project_path_$p" --test-threads 1 > /dev/null 2>&1 || true
               perf report -i "$RUNNER_TEMP/p.data" --stdio --no-children --sort symbol --percent-limit 0.8 2>/dev/null | grep -E "^ +[0-9]" | cut -c1-140 | sed "s/^/PROF $s $p /"
             done
@@ -146,6 +146,8 @@ jobs:
               cd "$RUNNER_TEMP"
               for s in $sides; do grep -a "^VOID" $s.dump > $s.void || bad=1; echo "VOIDS $p $s: $(wc -l < $s.void), sum $(md5sum < $s.void)"; done
               if cmp -s ab.void this.void; then echo "VOIDS $p same"; else echo "VOIDS $p DIFFER"; bad=1; diff ab.void this.void | cut -c1-400 | head -40 || true; fi
+              for s in $sides; do grep -a "^TALLY item" $s.trace | sed "s/^/$s $p /"; grep -a "^TALLY" $s.trace | grep -v " item " | sort > $s.tally; done
+              diff ab.tally this.tally | sed "s/^/TALLYDIFF $p /" | head -60 || true
               diff ab.dump this.dump | grep -aE "^[<>] ROW" | awk '{print $1, $3}' | sort | uniq -c | sed "s/^/ROWS $p /" || true
               diff ab.dump this.dump | grep -aE "^[<>] ROW" | cut -c1-220 | awk '{k=$1 $3} n[k]++ < 4' | sed "s/^/ROWDIFF $p /" | head -60 || true
               cd - > /dev/null
