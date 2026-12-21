@@ -460,6 +460,9 @@ pub fn decode_rgb(png: &[u8]) -> Result<Rgb, String> {
     Ok(Rgb { w, h, px })
 }
 
+/// Longest run of equal cells in one rectangle: the draped corners follow the ground closely.
+const MAX_RUN: usize = 2;
+
 /// Cells per side of the ground picture.
 const DRAPE_CELLS: usize = 48;
 
@@ -506,7 +509,7 @@ pub fn build_drape(at: Place, plan: &TerrainPlan, tile_bytes: &mut dyn FnMut(usi
             let (mx, my) = (cx - radius_m + (col as f64 + 0.5) * cell, y0 + cell / 2.0);
             let c = if (mx - cx).hypot(my - cy) <= radius_m { color_at(mx, my) } else { None };
             match (run_start, c) {
-                (Some((_, a)), Some(b)) if a == b => {}
+                (Some((s, a)), Some(b)) if a == b && col - s < MAX_RUN => {}
                 (Some((s, a)), next) => {
                     flush(s, col, a);
                     run_start = next.map(|b| (col, b));

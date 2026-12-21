@@ -12,7 +12,7 @@ use egui::{Pos2, Rect, Shape, Stroke};
 use std::sync::Arc;
 
 /// Height of the ground picture above the terrain, m.
-const GROUND_LIFT: f64 = 0.12;
+const GROUND_LIFT: f64 = 0.3;
 
 /// Grey of context bodies in 3D.
 const BODY_RGB: [u8; 3] = [0xb4, 0xb8, 0xbe];

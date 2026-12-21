@@ -928,7 +928,6 @@ pub fn run(
                 if let Some(m) = crate::site_ctx::middle(&mut app.ed) {
                     (app.plan.center, app.plan.scale) = (ddc_geom::v2(m[0], m[1]), 3.2);
                 }
-                app.plan.fit(&app.ed);
             }
             "frame-comps" => {
                 if app.view.needs_fit() {

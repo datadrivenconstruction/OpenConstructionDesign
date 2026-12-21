@@ -2,5 +2,6 @@
 size 1500x950
 site-demo
 quiet
+key escape
 frames 12
 shot plan_context.png

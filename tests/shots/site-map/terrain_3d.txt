@@ -2,6 +2,7 @@
 size 1500x950
 site-demo
 quiet
+key escape
 run view.3d
 wait 4
 site-cam far

@@ -164,6 +164,12 @@ impl<'a> NumSpec<'a> {
     }
 }
 
+/// A line of explaining text in the body of the window, wrapped, in the weak colour.
+fn note(ui: &mut egui::Ui, text: impl Into<String>) {
+    let weak = kit::weak(ui);
+    ui.label(egui::RichText::new(text.into()).color(weak));
+}
+
 fn num_row(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &NumSpec, v: &mut f64) {
     let label = cat.t(s.key);
     let nf = NumberFormat::for_lang(cat.lang);
@@ -437,7 +443,7 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
             match pr {
                 Some((d, t, w)) => {
                     let what = cat.t(if w == "elevation" { "site_map.what_elevation" } else { "site_map.what_features" });
-                    kit::hint(ui, format!("{what} {d}/{t}"));
+                    note(ui, format!("{what} {d}/{t}"));
                     map_stop = Button::secondary(&cat.t("site_map.cancel")).show(ui, &th).clicked();
                 }
                 None => map_start = Button::primary(&cat.t("site_map.load")).show(ui, &th).clicked(),
@@ -448,12 +454,12 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
                     "wait" => cat.t("site_map.wait"),
                     m => m.to_string(),
                 };
-                kit::hint(ui, m);
+                note(ui, m);
             }
             ui.separator();
             kit::section_title(ui, cat.t("site_ctx.title"));
             if ctx_layers.is_empty() {
-                kit::hint(ui, cat.t("site_ctx.empty"));
+                note(ui, cat.t("site_ctx.empty"));
             }
             for l in &ctx_layers {
                 ui.horizontal(|ui| {
@@ -468,7 +474,7 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
                     });
                 });
                 let src = if l.src_crs.is_empty() { "-" } else { l.src_crs.as_str() };
-                kit::hint(ui, format!("{} · {} · {}", l.source, l.n_items, src));
+                note(ui, format!("{} · {} · {}", l.source, l.n_items, src));
             }
             if !ctx_layers.is_empty() {
                 ui.separator();
@@ -486,14 +492,14 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
                 probe_run = Button::secondary(&cat.t("site_probe.run")).show(ui, &th).clicked();
                 if let Some(a) = &pr.answer {
                     match &a.nearest {
-                        Some((n, d)) => kit::hint(ui, format!("{} {n} · {d:.2} {}", cat.t("site_probe.nearest"), cat.t("topo.unit.m"))),
-                        None => kit::hint(ui, cat.t("site_probe.no_neighbour")),
+                        Some((n, d)) => note(ui, format!("{} {n} · {d:.2} {}", cat.t("site_probe.nearest"), cat.t("topo.unit.m"))),
+                        None => note(ui, cat.t("site_probe.no_neighbour")),
                     }
                     if let Some((lit, free, n)) = a.sun {
-                        kit::hint(ui, format!("{} {lit:.1} / {free:.1} h · {n}", cat.t("site_probe.sun")));
+                        note(ui, format!("{} {lit:.1} / {free:.1} h · {n}", cat.t("site_probe.sun")));
                     }
                     if let Some(k) = a.problem {
-                        kit::hint(ui, cat.t(k));
+                        note(ui, cat.t(k));
                     }
                 }
             }

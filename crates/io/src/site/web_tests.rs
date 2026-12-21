@@ -289,14 +289,14 @@ fn map_colours_are_laid_on_the_ground_as_runs_of_one_colour() {
     let at = Place { lon: 11.576, lat: 48.137, radius_m: 200.0 };
     let plan = imagery_plan(at).unwrap();
     assert!(plan.tiles.len() <= 16 && plan.url(0).starts_with("https://tile.openstreetmap.org/"));
-    // one colour everywhere: one rectangle per row of cells
+    // one colour everywhere: rectangles of two cells, 24 a row
     let tile = png_rgb(200, 100, 50);
     let (cancel, progress) = run_ok();
     let run = Run { cancel: &cancel, progress: &progress };
     let gj = build_drape(at, &plan, &mut |_| Ok(tile.clone()), &run).unwrap();
     let p = super::parse_geojson(gj.as_bytes(), Some(Kind::Other), 3.0).unwrap();
     assert_eq!(p.crs.as_deref(), Some("EPSG:32632"));
-    assert_eq!(p.items.len(), 48);
+    assert_eq!(p.items.len(), 48 * 24, "runs of two cells");
     assert!(p.items.iter().all(|i| i.props.get("ddc_ground").map(String::as_str) == Some("d07030")));
     // the cells lie inside the radius square around the place
     let utm = super::crs::Crs::from_code("EPSG:32632").unwrap();
