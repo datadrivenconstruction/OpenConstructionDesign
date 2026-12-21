@@ -594,3 +594,5 @@ ai.limits.unlimited	session	-	AI turn limits of the project: none
 ai.limits.large	session	-	AI turn limits of the project: large
 ai.limits.normal	session	-	AI turn limits of the project: stock
 ai.consent.grant	session	-	lets the project send to the active AI connection
+data.export_gbxml	api	export_energy	exports the energy model as gbXML
+data.export_idf	api	export_energy	exports the energy model as EnergyPlus IDF
