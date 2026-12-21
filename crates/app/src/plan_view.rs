@@ -1882,6 +1882,13 @@ impl PlanView {
         false
     }
 
+    /// A tag or a dimension of the live plan lies under model point `w`: its right click is the
+    /// annotation menu's, not the general quick menu's.
+    pub fn annotation_under(&self, ed: &Editor, w: V2) -> bool {
+        let r = 8.0 / self.scale.max(1e-6);
+        self.tag_sel.hit(ed, w, r).is_some() || crate::modify_tools::dims::hit_in(ed, ed.level, w, r).is_some()
+    }
+
     /// A right click on a tag or a dimension selects it and asks for its menu.
     fn ann_pick(&mut self, ed: &mut Editor, p: Pos2, to_w: &dyn Fn(Pos2) -> V2) {
         let (w, r) = (to_w(p), 8.0 / self.scale);

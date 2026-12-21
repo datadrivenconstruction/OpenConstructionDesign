@@ -157,7 +157,7 @@ fn a_click_that_shakes_a_little_is_a_selection_not_a_drag_also_for_a_tag_lying_o
     let before = now(&ed, t);
     let steps = ed.undo_len();
     let at = scr(rig.rect.center(), head(&before));
-    for shake in [0.0f32, 2.0] {
+    for shake in [0.0f32, 2.0, 3.0] {
         let lv = ed.level;
         rig.click(at, shake, egui::PointerButton::Primary, |ui| {
             let (rect, resp) = ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
@@ -257,4 +257,25 @@ fn the_live_plan_drags_a_tag_from_where_the_button_went_down_and_a_click_only_se
     assert!((head(&g) - want).len() < 0.01, "{:?} != {:?}", head(&g), want);
     ed.undo();
     assert!(!now(&ed, t).hand);
+}
+
+#[test]
+fn a_press_on_empty_paper_of_a_section_moves_no_mark_and_makes_no_edit() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    walls(&mut ed, &[((0.0, 0.0), (6.0, 0.0)), ((6.0, 0.0), (6.0, 4.0)), ((6.0, 4.0), (0.0, 4.0)), ((0.0, 4.0), (0.0, 0.0))]);
+    let spec = SectionSpec { kind: ViewKind::Section, name: "1-1".into(), a: (3.0, -1.0), b: (3.0, 5.0), depth: 10.0, far_clip: false };
+    let id = ed.model.add_view_def(&spec).unwrap();
+    ed.reload().unwrap();
+    let (mut sv, vis, t) = (crate::section_view::SectionView::default(), crate::isolate::Vis::default(), crate::ui_kit::light());
+    let mut ms: Option<crate::tools::measure::MeasureTool> = None;
+    let mut rig = Rig::new();
+    for _ in 0..4 {
+        rig.frame(vec![], |ui| sv.show(ui, &mut ed, id, &t, &vis, &mut ms));
+    }
+    let steps = ed.undo_len();
+    // the corner of the canvas holds no mark
+    let from = Pos2::new(12.0, 12.0);
+    rig.drag(from, from + egui::vec2(60.0, 40.0), 4, |ui| sv.show(ui, &mut ed, id, &t, &vis, &mut ms));
+    assert_eq!(ed.undo_len(), steps);
+    assert!(ed.model.view_hands(ViewKey::Section(id)).unwrap().is_empty());
 }
