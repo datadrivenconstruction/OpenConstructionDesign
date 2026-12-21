@@ -519,6 +519,21 @@ mod tests {
     #[test]
     fn a_command_the_page_cannot_run_is_off() {
         let mut dead = vec![];
+        let (now, seen) = std::sync::mpsc::channel::<String>();
+        // names a command that hangs; past the capture of the test runner, which a hang never prints
+        std::thread::spawn(move || {
+            use std::io::Write;
+            let mut last = String::new();
+            loop {
+                match seen.recv_timeout(std::time::Duration::from_secs(60)) {
+                    Ok(id) => last = id,
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                        let _ = std::io::stderr().write_all(format!("\ncommand {last} runs for over 60 seconds\n").as_bytes());
+                    }
+                    Err(_) => return,
+                }
+            }
+        });
         page(|a| {
             let ids: Vec<String> = a.sh.reg.all().iter().map(|c| c.id.clone()).collect();
             for id in ids.into_iter().filter(|id| off(id).is_none()) {
@@ -527,6 +542,7 @@ mod tests {
                 let mut a = EditorApp::new(ed, None, "test".into());
                 crate::file_pick::refused();
                 crate::jobs::threads_asked();
+                let _ = now.send(id.clone());
                 a.run(&id);
                 // a `Job` runs on a later frame of a page, see `Job::spawn`
                 let threads: Vec<_> = crate::jobs::threads_asked().into_iter().filter(|t| !t.starts_with("job-")).collect();
