@@ -506,7 +506,8 @@ fn loading_bar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &mut Library) 
                 let c = kit::secondary_button(ui, cat.t("ux_library.cancel"));
                 stop = c.on_hover_text(cat.t("ux_library.load_cancel_tip")).clicked();
                 ui.with_layout(Layout::top_down(Align::Min), |ui| {
-                    let fraction = (l.step.stage > 0).then(|| l.step.fraction());
+                    // a stage that counts its items (the solids of a part) shows a bar, one that does not keeps the moving pill
+                    let fraction = (l.step.stage > 0 || l.step.total > 0).then(|| l.step.fraction());
                     widgets::progress(ui, th, fraction, &loading_text(cat, l));
                 });
             });
