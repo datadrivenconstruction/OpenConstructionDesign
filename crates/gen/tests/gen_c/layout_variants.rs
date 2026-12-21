@@ -3,7 +3,7 @@
 //! Layout variants on the sample briefs: plans that really differ, every one gated, metrics
 //! that agree with a recount done another way, deterministic, and a storey mix that holds.
 
-use ddc_gen::project::layout_variants::{build_strategy, compare, core, layout_variants, metrics, mix, plan_iou, shafts, strategies, Metrics, Strategy};
+use ddc_gen::project::layout_variants::{build_on_core, build_strategy, compare, core, mix_brief, layout_variants, metrics, mix, plan_iou, shafts, strategies, Metrics, Strategy};
 use ddc_gen::project::typology_names;
 use ddc_gen::project::{build_project, check_project, parse_spec, GProject, RoomKind};
 use serde_json::{json, Value as J};
@@ -192,7 +192,7 @@ fn the_table_marks_the_best_of_each_metric() {
     assert_eq!(j["plan_iou"].as_array().unwrap().len(), rows.len() * (rows.len() - 1) / 2);
 }
 
-/// Two unit mixes of one tower move the core, so a swap is refused for it: risers would break.
+/// Two unit mixes of one tower built freely may move the core; a swap is then refused for it.
 #[test]
 fn a_storey_of_another_unit_mix_is_refused_when_its_core_moves() {
     let v = json!({"typology": "residential_tower", "floors": 3});
@@ -205,6 +205,68 @@ fn a_storey_of_another_unit_mix_is_refused_when_its_core_moves() {
     if core(&a.project.storeys[1]) != core(&b.project.storeys[1]) {
         assert!(mix(&a, &b, 1).unwrap_err().contains("core"));
     }
+}
+
+/// Two unit mixes of one tower, the second laid out round the first one's core: storey 1 of
+/// the other mix moves in, the cores, lifts and every shaft stack, the gates pass, and the mix's
+/// brief builds the mixed project again.
+#[test]
+fn a_storey_of_another_unit_mix_moves_in_over_the_kept_cores() {
+    let v = json!({"typology": "residential_tower", "floors": 3});
+    let s = parse_spec(&v).unwrap();
+    let all = strategies(&v, &s, &[], None);
+    let pick = |id: &str| -> Strategy { all.iter().find(|x| x.id == id).cloned().unwrap_or_else(|| panic!("no {id}: {all:?}")) };
+    let a = build_strategy(&v, &pick("small_units")).unwrap();
+    let b = build_on_core(&v, &pick("family_units"), &a).unwrap();
+    assert_ne!(a.metrics.units, b.metrics.units, "the mixes differ");
+    for (x, y) in a.project.storeys.iter().zip(&b.project.storeys) {
+        assert_eq!(format!("{:.2?}", core(x)), format!("{:.2?}", core(y)), "the core stays");
+    }
+    let x = mix(&a, &b, 1).unwrap();
+    assert_eq!(x.project.storeys[1], b.project.storeys[1]);
+    assert_eq!(x.project.storeys[0], a.project.storeys[0]);
+    assert_eq!(x.project.storeys[2], a.project.storeys[2]);
+    assert!(check_project(&a.spec, &x.project).passed());
+    for st in &x.project.storeys[1..] {
+        assert_eq!(format!("{:.2?}", core(st)), format!("{:.2?}", core(&x.project.storeys[0])));
+        assert_eq!(format!("{:.2?}", shafts(st)), format!("{:.2?}", shafts(&x.project.storeys[0])));
+    }
+    let on = |p: &GProject, k: usize| p.hvac.ducts.iter().filter(|d| d.storey == k).count();
+    assert_eq!(on(&x.project, 1), on(&b.project, 1));
+    assert_eq!(on(&x.project, 0), on(&a.project, 0));
+    assert_ne!(x.metrics.units, a.metrics.units);
+    let again = build_project(&parse_spec(&mix_brief(&a, &b, 1).unwrap()).unwrap()).unwrap();
+    assert_eq!(plan_iou(&again, &x.project), 1.0, "the mix's brief builds the mix");
+}
+
+/// A storey with its own room program, laid out round the core of the project built without
+/// it, moves in: that storey and its services are the other's, the rest stay, the core and every
+/// shaft stack through.
+#[test]
+fn a_storey_of_another_program_moves_in_and_the_core_and_risers_stack() {
+    // a fixed plate: the program of one storey must not change the slab
+    let base = json!({"typology": "office", "floors": 3, "footprint": {"width": 60.0, "depth": 15.0}});
+    let mut other = base.clone();
+    other["storey_rooms"] = json!({"1": [{"kind": "meeting", "area": 40, "count": 3}, {"kind": "office", "area": 16, "count": 6}]});
+    let plain = Strategy { id: "as_briefed".into(), rules: vec![] };
+    let a = build_strategy(&base, &plain).unwrap();
+    let b = build_on_core(&other, &plain, &a).unwrap();
+    assert_ne!(a.project.storeys[1], b.project.storeys[1], "the storey program changes the storey");
+    let x = mix(&a, &b, 1).unwrap();
+    assert_eq!(x.project.storeys[1], b.project.storeys[1]);
+    assert_eq!(x.project.storeys[0], a.project.storeys[0]);
+    assert_eq!(x.project.storeys[2], a.project.storeys[2]);
+    assert!(check_project(&a.spec, &x.project).passed());
+    for st in &x.project.storeys[1..] {
+        assert_eq!(format!("{:.2?}", core(st)), format!("{:.2?}", core(&x.project.storeys[0])));
+        assert_eq!(format!("{:.2?}", shafts(st)), format!("{:.2?}", shafts(&x.project.storeys[0])));
+    }
+    // services of storey 1 are b's, of the others a's
+    let on = |p: &GProject, k: usize| p.hvac.ducts.iter().filter(|d| d.storey == k).count();
+    assert_eq!(on(&x.project, 1), on(&b.project, 1));
+    assert_eq!(on(&x.project, 0), on(&a.project, 0));
+    assert!(x.metrics.net != a.metrics.net || x.metrics.circulation != a.metrics.circulation, "{:?}", x.metrics);
+    assert!(plan_iou(&x.project, &a.project) < 1.0 && plan_iou(&x.project, &b.project) < 1.0);
 }
 
 fn rnd(st: &mut u64) -> u64 {

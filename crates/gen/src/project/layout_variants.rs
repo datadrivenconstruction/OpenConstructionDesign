@@ -429,3 +429,13 @@ pub fn compare(v: &LayoutVariants) -> J {
     let refused: Vec<J> = v.refused.iter().map(|(s, why)| json!({"strategy": s, "why": why})).collect();
     json!({"variants": rows, "best": best, "plan_iou": ious, "refused": refused})
 }
+
+/// Stand-in: laid out freely, the core is not kept.
+pub fn build_on_core(v: &J, s: &Strategy, _base: &LayoutVariant) -> Result<LayoutVariant, String> {
+    build_strategy(v, s)
+}
+
+/// Stand-in: no mix.
+pub fn mix_brief(_a: &LayoutVariant, _b: &LayoutVariant, level: usize) -> Result<J, String> {
+    Err(format!("storey {level}: no mix"))
+}
