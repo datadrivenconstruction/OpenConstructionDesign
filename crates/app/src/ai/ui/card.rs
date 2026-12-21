@@ -535,6 +535,14 @@ impl CardUi {
         self.prefs.mode == Mode::Pinned
     }
 
+    /// Pins the card as a panel at `dock`; kept for the next start.
+    pub(super) fn pin_at(&mut self, dock: Dock) {
+        self.prefs.mode = Mode::Pinned;
+        self.prefs.dock = dock;
+        self.hand_open = false;
+        self.save();
+    }
+
     fn save(&self) {
         if let Some(f) = &self.file {
             self.prefs.write(f);

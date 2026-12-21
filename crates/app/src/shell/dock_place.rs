@@ -275,6 +275,17 @@ impl EditorApp {
         self.prefs.save();
     }
 
+    /// The assistant docked at the left or right side as a panel, or closed. Takes effect on the
+    /// next frame and is kept for the next start.
+    pub fn set_chat_dock(&mut self, d: crate::ai::ui::ChatDock) {
+        crate::ai::ui::set_chat_dock(d);
+        let open = d != crate::ai::ui::ChatDock::Closed;
+        if self.prefs.ai_panel_open != open {
+            self.prefs.ai_panel_open = open;
+            self.prefs.save();
+        }
+    }
+
     /// Back to the places the panels are born at, and their floating windows to where a new one
     /// opens.
     pub(super) fn places_reset(&mut self, ctx: &egui::Context) {

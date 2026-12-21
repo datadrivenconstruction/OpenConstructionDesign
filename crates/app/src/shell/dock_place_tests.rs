@@ -217,3 +217,23 @@ fn what_opens_by_itself_over_the_canvas() {
         }
     }
 }
+
+#[test]
+fn the_chat_can_be_set_to_a_side_or_closed_without_a_restart() {
+    use crate::ai::ui::ChatDock;
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    a.chrome.start.open = false;
+    let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
+    a.set_chat_dock(ChatDock::Left);
+    assert!(a.prefs.ai_panel_open);
+    run(&mut a, &ctx, 1366.0, 768.0, 6);
+    let panel = ctx.memory(|m| m.area_rect(egui::Id::new("ddc.panel.ai"))).expect("the chat is a panel");
+    assert!(panel.left() < 200.0, "docked at the left: {panel:?}");
+    a.set_chat_dock(ChatDock::Right);
+    run(&mut a, &ctx, 1366.0, 768.0, 6);
+    let panel = ctx.memory(|m| m.area_rect(egui::Id::new("ddc.panel.ai"))).expect("the chat is a panel");
+    assert!(panel.right() > 1366.0 - 200.0, "docked at the right: {panel:?}");
+    a.set_chat_dock(ChatDock::Closed);
+    assert!(!a.prefs.ai_panel_open);
+}
