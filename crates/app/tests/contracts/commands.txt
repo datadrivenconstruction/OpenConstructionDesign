@@ -162,6 +162,7 @@ data.table | P R C | - | ? | ? | todo |
 data.compare | P | - | ? | ? | todo |
 data.check | P R I | - | ? | ? | todo |
 data.clash | P R I | - | ? | ? | todo |
+data.live_join | P R | - | 0 | once | run |
 data.query | P R | - | ? | ? | todo |
 data.classify | P R | - | 0 | once | run |
 ai.ask | P J | - | ? | ? | todo |

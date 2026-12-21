@@ -71,6 +71,9 @@ impl Live {
     pub fn tick(&mut self, ed: &mut Editor, until: u64, wait: Duration) -> Result<Vec<u64>, String> {
         let head = ed.model.change_head();
         let refused = self.peer.pump(&mut ed.model, until, wait);
+        if let Some(why) = self.peer.denied() {
+            return Err(why.to_string());
+        }
         if ed.model.change_head() != head {
             ed.reload().map_err(|e| e.to_string())?;
         }
@@ -101,6 +104,10 @@ impl Live {
     }
 
     /// Edits of this session the relay refused: (local id, reason).
+    pub fn denied(&self) -> bool {
+        self.peer.denied().is_some()
+    }
+
     pub fn refused(&self) -> &[(u64, String)] {
         &self.peer.refused
     }

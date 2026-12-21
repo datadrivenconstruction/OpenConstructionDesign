@@ -23,9 +23,9 @@
 
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
-use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
+use std::sync::mpsc::Receiver;
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::{Arc, Mutex};
-use std::thread;
 use std::time::Duration;
 
 use ddc_ops::Envelope;
@@ -55,10 +55,12 @@ struct Entry {
 }
 
 /// An in-process relay on TCP (LAN host, tests); `ddc-relay` serves the same hub on WebSocket.
+#[cfg(not(target_arch = "wasm32"))]
 pub struct Relay {
     pub addr: SocketAddr,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Relay {
     pub fn start(bind: &str, tokens: Tokens) -> std::io::Result<Relay> {
         let hub = Arc::new(Mutex::new(ddc_relay::Hub::default()));
@@ -69,8 +71,11 @@ impl Relay {
 
 /// One editing session's connection. Applies sequenced envelopes to the caller's model.
 pub struct Peer {
-    out: Box<dyn crate::live_wire::Wire>,
-    rx: Receiver<Down>,
+    out: crate::live_wire::Out,
+    /// Raw incoming frames; parsed as they are pumped.
+    rx: Receiver<String>,
+    /// The relay refused the token (seen while pumping in the browser, where joining does not block).
+    denied: Option<String>,
     pub role: Role,
     /// Last global seq applied to the model (persist it to resume after a reconnect).
     pub applied: u64,
@@ -105,35 +110,59 @@ impl Peer {
         let (mut out, lines) = crate::live_wire::open(url)?;
         let hello = Up::Hello { token: token.into(), user: user.into(), since };
         write_up(&mut out, &hello)?;
-        let (tx, rx) = channel();
-        thread::spawn(move || {
-            for line in lines {
-                let Ok(d) = serde_json::from_str::<Down>(&line) else { continue };
-                if tx.send(d).is_err() {
-                    break;
-                }
+        let mut peer = Peer {
+            out,
+            rx: lines,
+            denied: None,
+            role: Role::Viewer,
+            applied: since,
+            next_local: 0,
+            user: user.into(),
+            pending: Vec::new(),
+            refused: Vec::new(),
+            presence: BTreeMap::new(),
+            claims: BTreeMap::new(),
+            colors: BTreeMap::new(),
+            color: None,
+            log: Vec::new(),
+            base: since,
+            undo_sent: Vec::new(),
+        };
+        // the browser cannot block: its welcome (or denial) arrives with a later pump
+        if cfg!(target_arch = "wasm32") {
+            return Ok(peer);
+        }
+        match peer.next(Some(Duration::from_secs(10))) {
+            Some(Down::Welcome { role, .. }) => {
+                peer.role = role;
+                Ok(peer)
             }
-        });
-        match rx.recv_timeout(Duration::from_secs(10)) {
-            Ok(Down::Welcome { role, .. }) => Ok(Peer {
-                out,
-                rx,
-                role,
-                applied: since,
-                next_local: 0,
-                user: user.into(),
-                pending: Vec::new(),
-                refused: Vec::new(),
-                presence: BTreeMap::new(),
-                claims: BTreeMap::new(),
-                colors: BTreeMap::new(),
-                color: None,
-                log: Vec::new(),
-                base: since,
-                undo_sent: Vec::new(),
-            }),
-            Ok(Down::Denied { reason }) => Err(reason),
+            Some(Down::Denied { reason }) => Err(reason),
             other => Err(format!("no welcome: {other:?}")),
+        }
+    }
+
+    /// Why the relay refused this peer, once it has said so.
+    pub fn denied(&self) -> Option<&str> {
+        self.denied.as_deref()
+    }
+
+    /// Next well-formed frame: waits up to `wait` where threads may block, else only what is in.
+    fn next(&mut self, wait: Option<Duration>) -> Option<Down> {
+        loop {
+            #[cfg(not(target_arch = "wasm32"))]
+            let line = match wait {
+                Some(w) => self.rx.recv_timeout(w).ok()?,
+                None => self.rx.try_recv().ok()?,
+            };
+            #[cfg(target_arch = "wasm32")]
+            let line = {
+                let _ = wait;
+                self.rx.try_recv().ok()?
+            };
+            if let Ok(d) = serde_json::from_str::<Down>(&line) {
+                return Some(d);
+            }
         }
     }
 
@@ -248,19 +277,7 @@ impl Peer {
     pub fn pump(&mut self, model: &mut Model, until: u64, wait: Duration) -> Vec<u64> {
         let mut rejected = Vec::new();
         loop {
-            let d = if self.applied >= until {
-                match self.rx.try_recv() {
-                    Ok(d) => d,
-                    Err(_) => return rejected,
-                }
-            } else {
-                match self.rx.recv_timeout(wait) {
-                    Ok(d) => d,
-                    Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {
-                        return rejected
-                    }
-                }
-            };
+            let Some(d) = self.next((self.applied < until).then_some(wait)) else { return rejected };
             match d {
                 Down::Seq { seq, user, local, env } if seq == self.applied + 1 => {
                     // the ordered edit goes under the own pending ones, which then rebase on it
@@ -295,7 +312,8 @@ impl Peer {
                 Down::Left { user } => {
                     self.presence.remove(&user);
                 }
-                Down::Welcome { .. } | Down::Denied { .. } => {}
+                Down::Welcome { role, .. } => self.role = role,
+                Down::Denied { reason } => self.denied = Some(reason),
             }
         }
     }
