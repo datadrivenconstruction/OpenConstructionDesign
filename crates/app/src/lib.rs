@@ -296,6 +296,8 @@ mod qa16e_tests;
 #[cfg(test)]
 mod ux28a_tests;
 #[cfg(test)]
+mod edit_clicks_tests;
+#[cfg(test)]
 mod ux28b_tests;
 pub mod sel3d;
 pub mod unit_text;
