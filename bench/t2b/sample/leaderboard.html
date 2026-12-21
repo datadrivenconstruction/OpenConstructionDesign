@@ -15,12 +15,12 @@ th{font-weight:600;white-space:nowrap}td.n,th.n{text-align:right;font-variant-nu
 <h1>Text-to-BIM benchmark</h1>
 <p class=mut>50 generic prompts (buildings, structures, parametric families, edits). Each response is built into a model and scored on model checks, element counts, areas and heights, clashes, IFC export validity and IDS. Time and tokens are reported, not scored.</p>
 <h2>Leaderboard</h2><div class=wrap><table><thead><tr><th>#<th>Model<th>Kind<th class=n>Score<th><span class=mut>bar</span><th class=n>Fully passed<th class=n>Time, s<th class=n>Tokens in<th class=n>Tokens out</tr></thead><tbody>
-<tr><td>1<td>reference-script<td>authored script, not a model<td class=n>100%<td><span class=bar style='width:10.0rem' role=img aria-label='100%'></span><td class=n>100%<td class=n>36.84<td class=n>–<td class=n>–</tr>
-<tr><td>2<td>truncated-script<td>synthetic degradation<td class=n>23%<td><span class=bar style='width:2.3rem' role=img aria-label='23%'></span><td class=n>6%<td class=n>28.76<td class=n>–<td class=n>–</tr>
+<tr><td>1<td>reference-script<td>authored script, not a model<td class=n>100%<td><span class=bar style='width:10.0rem' role=img aria-label='100%'></span><td class=n>100%<td class=n>45.66<td class=n>–<td class=n>–</tr>
+<tr><td>2<td>truncated-script<td>synthetic degradation<td class=n>4%<td><span class=bar style='width:0.4rem' role=img aria-label='4%'></span><td class=n>0%<td class=n>39.75<td class=n>–<td class=n>–</tr>
 </tbody></table></div>
 <h2>Score by prompt group</h2><div class=wrap><table><thead><tr><th>Model<th class=n>building<th class=n>structure<th class=n>family<th class=n>edit</tr></thead><tbody>
 <tr><td>reference-script<td class=n>100%<td class=n>100%<td class=n>100%<td class=n>100%</tr>
-<tr><td>truncated-script<td class=n>5%<td class=n>11%<td class=n>0%<td class=n>67%</tr>
+<tr><td>truncated-script<td class=n>5%<td class=n>11%<td class=n>0%<td class=n>0%</tr>
 </tbody></table></div>
 <h2>Prompts: reference-script</h2><div class=wrap><table><thead><tr><th>Id<th>Group<th class=n>Score<th>Result<th>What failed</tr></thead><tbody>
 <tr><td>B01<td>building<td class=n>100%<td class=ok>passed<td></tr>

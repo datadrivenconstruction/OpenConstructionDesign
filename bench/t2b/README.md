@@ -10,9 +10,10 @@ the model and scores it from the saved project; nothing is judged by a model.
 |---|---|---|
 | Model validity | 20% | `ddc check`: no errors |
 | Element counts | 25% | `quantities` by category, against the prompt (edits: relative to the base model) |
+| Edit change | gate | `query_elements` boxes: shifted, copied, final positions; a miss scores the edit 0 |
 | Areas, heights | 20% | floor and room area, top of the bounding box, level count, within stated tolerance |
 | Clashes | 10% | `clash` between named categories, at most the allowed number |
-| IFC export | 15% | `ddc open --export ifc4`, `tools/validate_ifc.py` (ifcopenshell) when installed, else a structural check; storeys present |
+| IFC export | 15% | `ddc open --export ifc4`, `tools/validate_ifc.py` with ifcopenshell (falls back to a structural check only when it is not installed; the page says which ran); storeys present |
 | IDS | 10% | `check_ids` with `ids/*.ids`, share of passing specifications |
 
 A part that a prompt does not specify is left out and the rest are re-weighted. A prompt "passes" when every
@@ -41,7 +42,9 @@ ones. A live run is scored directly and is not replayable; to add a model to the
 
 ## Real-editor numbers
 
-`crates/cli/tests/t2b_bench.rs` replays both cassettes on the built `ddc` (reference must reach 95%, truncated stay at or under 50%). Last measured (ddc 2.0.8, CI): reference 100% (50 of 50 pass), truncated 22.7%. `sample/` holds those results and the page.
+`crates/cli/tests/t2b_bench.rs` replays both cassettes on the built `ddc`, installs ifcopenshell and requires it (reference at least 95%, truncated at most 50% and at most 10% on edits). Last measured (ddc 2.0.8, CI run 50740352576): reference 100% (50 of 50), truncated 3.9% (edits 0%). `sample/` holds those results and the page.
+
+Edits are scored on the asked change in numbers (moved, copied, final positions, counts); an edit that misses it scores 0, so doing nothing earns nothing.
 
 ## Adding prompts
 
