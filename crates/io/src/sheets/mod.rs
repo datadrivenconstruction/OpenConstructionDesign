@@ -1266,13 +1266,14 @@ pub fn compose_stamped(
                     );
                     let e = height_text(*elevation, &sep);
                     pen.text([pb[0] + k + 1.0, pb[1] + k + 0.5], th, 0.0, &e, LEVELS);
-                    // the ground beside the building runs under the mark: the name goes above the height
+                    // the ground beside the building ends under the mark or just short of it: the name
+                    // goes above the height
                     let (x, wide) = (pb[0] + k + 1.0, name.chars().count() as f64 * 0.6 * th);
                     let above = ends.iter().all(|(i, q)| {
                         let y = level_at.get(i).copied().unwrap_or(q[1]);
                         *i == at || y < pb[1] || y - pb[1] > 6.0 * th
                     });
-                    let low = if above && mark_room::crossed([x, pb[1] - 1.4 * th - 0.5, x + wide, pb[1] - 0.3], &drawn) {
+                    let low = if above && mark_room::crossed([x - 1.5, pb[1] - 1.4 * th - 0.5, x + wide, pb[1] - 0.3], &drawn) {
                         k + 0.5 + 1.5 * th
                     } else {
                         -th - 0.5
