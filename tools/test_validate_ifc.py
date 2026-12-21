@@ -168,5 +168,70 @@ class Validate(unittest.TestCase):
             self.assertEqual(v.main([os.path.join(d, "none.ifc")]), 2)
 
 
+class FakeEnt:
+    def __init__(self, cls, **kw):
+        self.cls = cls
+        self.__dict__.update(kw)
+
+    def is_a(self, c=None):
+        return self.cls if c is None else self.cls == c
+
+    def id(self):
+        return 7
+
+
+class GridExternal(unittest.TestCase):
+    """The external layer must read a grid by its parts: no toolkit builds a shape from its curves."""
+
+    def run_with(self, products):
+        import types
+        tk = types.ModuleType("faketk")
+        tk.open = lambda path: types.SimpleNamespace(by_type=lambda t: products)
+        val = types.ModuleType("faketk.validate")
+        val.json_logger = lambda: types.SimpleNamespace(statements=[])
+        val.validate = lambda f, log: None
+        geom = types.ModuleType("faketk.geom")
+        geom.settings = lambda: None
+
+        def shape(settings, p):
+            raise RuntimeError("Failed to process shape")
+        geom.create_shape = shape
+        mods = {"faketk": tk, "faketk.validate": val, "faketk.geom": geom}
+        old = {k: sys.modules.get(k) for k in mods}
+        sys.modules.update(mods)
+        os.environ["DDC_IFC_TOOLKIT"] = "faketk"
+        try:
+            return v.external("x.ifc", True)
+        finally:
+            os.environ.pop("DDC_IFC_TOOLKIT", None)
+            for k, m in old.items():
+                if m is None:
+                    sys.modules.pop(k, None)
+                else:
+                    sys.modules[k] = m
+
+    def grid(self, u=1, w=1, foot=True):
+        item = FakeEnt("IfcGeometricCurveSet")
+        rep = FakeEnt("IfcShapeRepresentation", RepresentationIdentifier="FootPrint" if foot else "Axis", Items=[item])
+        return FakeEnt("IfcGrid", UAxes=[1] * u, VAxes=[1] * w, Representation=FakeEnt("IfcProductDefinitionShape", Representations=[rep]))
+
+    def test_a_complete_grid_passes_without_a_shape(self):
+        self.assertEqual(self.run_with([self.grid()]), ("ok", []))
+
+    def test_a_grid_in_one_direction_fails(self):
+        status, found = self.run_with([self.grid(w=0)])
+        self.assertEqual(status, "failed")
+        self.assertTrue(found[0].startswith("X004"), found)
+
+    def test_a_grid_without_footprint_fails(self):
+        status, found = self.run_with([self.grid(foot=False)])
+        self.assertTrue(found[0].startswith("X005"), found)
+
+    def test_other_products_still_need_a_shape(self):
+        wall = FakeEnt("IfcWall", Representation=object())
+        status, found = self.run_with([wall])
+        self.assertTrue(found[0].startswith("X002"), found)
+
+
 if __name__ == "__main__":
     unittest.main()
