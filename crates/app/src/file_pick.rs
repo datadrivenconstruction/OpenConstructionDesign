@@ -506,7 +506,7 @@ impl Default for Dlg {
 
 /// Yes/No question; `false` without a dialog in screenshot mode.
 pub fn confirm_yes_no(title: impl Into<String>, text: impl Into<String>) -> bool {
-    confirm_gated(crate::shot_press::native_blocked() || os_box_in_page(), title, text)
+    confirm_gated(crate::shot_press::native_blocked(), title, text)
 }
 
 /// A desktop build that plays the page has no OS message box: the answer is No. The real page asks
