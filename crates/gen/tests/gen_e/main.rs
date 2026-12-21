@@ -4,6 +4,7 @@
 
 mod bench;
 mod brief;
+mod diag_round;
 mod fire_egress;
 mod freeform;
 mod hvac3;
