@@ -3872,4 +3872,72 @@ mod tests {
             assert!(!prod.contains(pat), "raw widget {pat} in sheet_view.rs");
         }
     }
+
+    /// Sheet canvas under the mouse schemes with real pointer events: the left drag leaves the
+    /// view, the middle drag and Space + left pan, a double middle click fits.
+    #[test]
+    fn on_a_sheet_only_the_middle_button_or_space_pans() {
+        use egui::{Event, Key, PointerButton as B, Pos2};
+        crate::nav_scheme::set(crate::nav_scheme::Scheme::Pro);
+        let (mut ed, id) = loaded();
+        with(|st| *st = Sheets::default());
+        with(|st| open_sheet(st, id));
+        let ctx = ddc_ui::theme::headless_ctx();
+        let size = egui::vec2(1200.0, 800.0);
+        let t = crate::ui_kit::light();
+        let mut frame = |ev: Vec<Event>| {
+            let raw = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, size)),
+                events: ev,
+                ..Default::default()
+            };
+            let _ = ctx.run(raw, |c| {
+                egui::CentralPanel::default().frame(egui::Frame::NONE).show(c, |ui| show(ui, &mut ed, &t, false));
+            });
+        };
+        let cen = || with(|st| st.cam.map(|c| c.1)).unwrap();
+        for _ in 0..3 {
+            frame(vec![]);
+        }
+        let fitted = cen();
+        let btn = |pos, button, pressed| Event::PointerButton { pos, button, pressed, modifiers: Default::default() };
+        let key = |pressed| Event::Key {
+            key: Key::Space,
+            physical_key: Some(Key::Space),
+            pressed,
+            repeat: false,
+            modifiers: Default::default(),
+        };
+        let (a, b) = (Pos2::new(6.0, 6.0), Pos2::new(60.0, 40.0));
+        let mut drag = |button: B, space: bool| {
+            frame(vec![Event::PointerMoved(a)]);
+            if space {
+                frame(vec![key(true)]);
+            }
+            frame(vec![btn(a, button, true)]);
+            for k in 1..=6 {
+                frame(vec![Event::PointerMoved(a + (b - a) * (k as f32 / 6.0))]);
+            }
+            frame(vec![btn(b, button, false)]);
+            if space {
+                frame(vec![key(false)]);
+            }
+            frame(vec![]);
+        };
+        drag(B::Primary, false);
+        assert_eq!(cen(), fitted, "the left drag moved the sheet");
+        drag(B::Middle, false);
+        let moved = cen();
+        assert_ne!(moved, fitted, "the middle drag did not pan");
+        drag(B::Primary, true);
+        assert_ne!(cen(), moved, "Space + left did not pan");
+        let at = Pos2::new(300.0, 300.0);
+        frame(vec![Event::PointerMoved(at)]);
+        for _ in 0..2 {
+            frame(vec![btn(at, B::Middle, true)]);
+            frame(vec![btn(at, B::Middle, false)]);
+        }
+        frame(vec![]);
+        assert_eq!(cen(), fitted, "a double middle click did not fit the sheet");
+    }
 }
