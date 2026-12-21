@@ -8,6 +8,9 @@ on:
     - cron: '40 1 * * *'
   workflow_dispatch:
     inputs:
+      ifc_profile:
+        description: only the IFC export profile of ddc-io at this many elements (e.g. 100000), phase by phase
+        default: ''
       scale:
         description: only the scale budget (100k and 250k elements, tools/perf_budget.py)
         type: boolean
@@ -22,9 +25,6 @@ on:
         description: scale budget run is recorded as the new baseline (main only)
         type: boolean
         default: false
-      ifc_profile:
-        description: only the IFC export profile of ddc-io at this many elements (e.g. 100000), phase by phase
-        default: ''
       open_time:
         description: only the big-file open and save time test of ddc-io, stage by stage
         type: boolean
@@ -51,10 +51,6 @@ on:
       big_levels:
         description: storeys of that model, 12.6k elements each
         default: "8"
-      live_shots:
-        description: only the shots of two editor windows in one live session (software Vulkan)
-        type: boolean
-        default: false
   workflow_call:
 permissions:
   contents: read
@@ -65,7 +61,7 @@ env:
 jobs:
   perf:
     name: perf budgets (release)
-    if: ${{ (!inputs.scale) && (inputs.ifc_profile == '') }}
+    if: ${{ !inputs.scale && inputs.ifc_profile == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
@@ -161,22 +157,8 @@ jobs:
         run: |
           nproc; free -m | head -2; grep -m1 "model name" /proc/cpuinfo
           cargo test -q --release --locked -p ddc-app --lib -- --ignored --nocapture --exact elem::big_model::big_model_actions 2>&1 | grep -E "BIG|test result|panicked|^error|^ +-->"; test ${PIPESTATUS[0]} -eq 0
-      - name: live session shots (release)
-        if: ${{ inputs.live_shots }}
-        timeout-minutes: 90
-        run: |
-          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
-          export DDC_SHOT_DIR="$RUNNER_TEMP/live_shots"
-          cargo test -q --release --locked -p ddc-app --lib -- --ignored --nocapture --exact collab::live_shots::live_shots 2>&1 | grep -E "test result|panicked|^error|^ +-->"; test ${PIPESTATUS[0]} -eq 0
-          ls -l "$DDC_SHOT_DIR"
-      - uses: actions/upload-artifact@v4
-        if: ${{ inputs.live_shots && always() }}
-        with:
-          name: live-shots
-          path: ${{ runner.temp }}/live_shots
-          if-no-files-found: error
       - name: budgets
-        if: ${{ !inputs.open_time && !inputs.render_time && !inputs.big && !inputs.services && !inputs.router && !inputs.live_shots }}
+        if: ${{ !inputs.open_time && !inputs.render_time && !inputs.big && !inputs.services && !inputs.router }}
         # one run of every budget takes about 17 min on ubuntu-latest, after a 32 min build
         env:
           PERF_DEADLINE_MIN: "100"
@@ -198,11 +180,6 @@ jobs:
     defaults:
       run:
         shell: bash
-  ifc-profile:
-    name: ifc export profile (release)
-    if: ${{ inputs.ifc_profile != '' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: toolchain
@@ -241,6 +218,18 @@ jobs:
             bench/perf_budget_ledger.jsonl
             perf_dashboard.html
           if-no-files-found: ignore
+
+  ifc-profile:
+    name: ifc export profile (release)
+    if: ${{ inputs.ifc_profile != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: perf-ifc-release
