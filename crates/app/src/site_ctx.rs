@@ -110,9 +110,8 @@ pub fn append_scene(ed: &mut Editor, out: &mut Vec<Arc<SceneMesh>>) {
                 if d.tris.is_empty() || d.kind == Kind::Building {
                     continue;
                 }
-                let z = 0.0;
                 flat = MeshData {
-                    p: d.pts.iter().map(|p| [p[0], p[1], z]).collect(),
+                    p: d.pts.iter().zip(&d.zs).map(|(p, z)| [p[0], p[1], z + GROUND_LIFT]).collect(),
                     t: d.tris.iter().map(|t| [t[0] as u32, t[1] as u32, t[2] as u32]).collect(),
                 };
                 &flat

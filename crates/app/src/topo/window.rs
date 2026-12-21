@@ -492,7 +492,7 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
                 probe_run = Button::secondary(&cat.t("site_probe.run")).show(ui, &th).clicked();
                 if let Some(a) = &pr.answer {
                     match &a.nearest {
-                        Some((n, d)) => note(ui, format!("{} {n} · {d:.2} {}", cat.t("site_probe.nearest"), cat.t("topo.unit.m"))),
+                        Some((n, d)) => note(ui, format!("{} {n} · {d:.2}{}", cat.t("site_probe.nearest"), cat.t("topo.unit.m"))),
                         None => note(ui, cat.t("site_probe.no_neighbour")),
                     }
                     if let Some((lit, free, n)) = a.sun {

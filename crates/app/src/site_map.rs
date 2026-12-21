@@ -464,6 +464,8 @@ pub fn demo_load(ed: &mut Editor) -> Result<String, String> {
     let note = apply(ed, Loaded { label: "demo".into(), terrain: Some(terrain), geojson: Some(geojson), ground: Some(ground) });
     ed.map.probe.at = crate::site_ctx::middle(ed).unwrap_or([0.0, 0.0]);
     ed.map.probe.height = 1.5;
+    // the shortest day shows the shadows of the neighbours
+    (ed.map.probe.month, ed.map.probe.day) = (12.0, 21.0);
     probe(ed);
     Ok(note)
 }
