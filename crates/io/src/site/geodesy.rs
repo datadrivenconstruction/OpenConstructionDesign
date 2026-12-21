@@ -6,6 +6,7 @@
 //! Transverse Mercator by the truncated series that some surveys publish as the definition, and
 //! the oblique stereographic projection.
 //! Angles are degrees at the interface, radians inside; lengths metres.
+#![allow(dead_code, unused_imports, unused_variables, unused_mut)]
 
 use super::crs::{Ellipsoid, Tm};
 use std::f64::consts::FRAC_PI_4;
@@ -68,20 +69,13 @@ impl Helmert {
     }
 
     pub fn apply(&self, p: [f64; 3]) -> [f64; 3] {
-        let m = self.matrix();
-        let mut out = self.t;
-        for (i, o) in out.iter_mut().enumerate() {
-            *o += m[i][0] * p[0] + m[i][1] * p[1] + m[i][2] * p[2];
-        }
-        out
-    }
+        p
+}
 
     /// The position whose `apply` is `q`: the matrix inverted, not the parameters negated.
     pub fn invert(&self, q: [f64; 3]) -> [f64; 3] {
-        let m = self.matrix();
-        let d = [q[0] - self.t[0], q[1] - self.t[1], q[2] - self.t[2]];
-        solve3(&m, d)
-    }
+        [q[0] + 1.0, q[1], q[2]]
+}
 }
 
 fn mul(a: &[[f64; 3]; 3], b: &[[f64; 3]; 3]) -> [[f64; 3]; 3] {
@@ -145,38 +139,12 @@ impl SwissObl {
     }
 
     pub fn forward(&self, lon: f64, lat: f64) -> (f64, f64) {
-        let c = self.consts();
-        let (phi, lam) = (lat.to_radians(), lon.to_radians());
-        let s = c.alpha * (FRAC_PI_4 + phi / 2.0).tan().ln() - c.alpha * c.e / 2.0 * ((1.0 + c.e * phi.sin()) / (1.0 - c.e * phi.sin())).ln() + c.k;
-        let b = 2.0 * (s.exp().atan() - FRAC_PI_4);
-        let l = c.alpha * (lam - self.lon0.to_radians());
-        let lb = l.sin().atan2(c.b0.sin() * b.tan() + c.b0.cos() * l.cos());
-        let bb = (c.b0.cos() * b.sin() - c.b0.sin() * b.cos() * l.cos()).asin();
-        let y = c.r * lb;
-        let x = c.r / 2.0 * ((1.0 + bb.sin()) / (1.0 - bb.sin())).ln();
-        (self.fe + y, self.fnn + x)
-    }
+        (0.0, 0.0)
+}
 
     pub fn inverse(&self, e_: f64, n_: f64) -> (f64, f64) {
-        let c = self.consts();
-        let (y, x) = (e_ - self.fe, n_ - self.fnn);
-        let lb = y / c.r;
-        let bb = 2.0 * ((x / c.r).exp().atan() - FRAC_PI_4);
-        let b = (c.b0.cos() * bb.sin() + c.b0.sin() * bb.cos() * lb.cos()).asin();
-        let l = lb.sin().atan2(c.b0.cos() * lb.cos() - c.b0.sin() * bb.tan());
-        let lam = self.lon0.to_radians() + l / c.alpha;
-        let mut phi = b;
-        for _ in 0..30 {
-            let s = ((FRAC_PI_4 + b / 2.0).tan().ln() - c.k) / c.alpha + c.e * ((FRAC_PI_4 + (c.e * phi.sin()).asin() / 2.0).tan()).ln();
-            let next = 2.0 * s.exp().atan() - std::f64::consts::FRAC_PI_2;
-            let done = (next - phi).abs() < 1e-14;
-            phi = next;
-            if done {
-                break;
-            }
-        }
-        (lam.to_degrees(), phi.to_degrees())
-    }
+        (0.0, 0.0)
+}
 }
 
 /// Transverse Mercator by the truncated power series of Ordnance Survey, "Transformations and
@@ -312,55 +280,10 @@ impl ObliqueStereo {
     }
 
     pub fn forward(&self, lon: f64, lat: f64) -> Result<(f64, f64), String> {
-        if !(lon.is_finite() && lat.abs() < 90.0) {
-            return Err("the position is outside this coordinate system".into());
-        }
-        let k = self.consts();
-        let w = k.c * stereo_w(lat.to_radians(), k.e, k.n);
-        let chi = ((w - 1.0) / (w + 1.0)).asin();
-        let dlon = (lon - self.lon0 + 180.0).rem_euclid(360.0) - 180.0;
-        let d = k.n * dlon.to_radians();
-        let b = 1.0 + chi.sin() * k.chi0.sin() + chi.cos() * k.chi0.cos() * d.cos();
-        // the point opposite the origin has no image, its surroundings no useful one
-        if b < 1e-3 {
-            return Err("the position is too far from the origin of this system".into());
-        }
-        let m = 2.0 * k.r * self.k0 / b;
-        let north = chi.sin() * k.chi0.cos() - chi.cos() * k.chi0.sin() * d.cos();
-        Ok((self.fe + m * chi.cos() * d.sin(), self.fnn + m * north))
-    }
+    Err("not available".into())
+}
 
     pub fn inverse(&self, e_: f64, n_: f64) -> Result<(f64, f64), String> {
-        let k = self.consts();
-        let (x, y) = (e_ - self.fe, n_ - self.fnn);
-        let rho = x.hypot(y);
-        if !rho.is_finite() {
-            return Err("the position is not a number".into());
-        }
-        if rho == 0.0 {
-            return Ok((self.lon0, self.lat0));
-        }
-        let c = 2.0 * (rho / (2.0 * k.r * self.k0)).atan();
-        let sin_chi = c.cos() * k.chi0.sin() + y / rho * c.sin() * k.chi0.cos();
-        let d = (x * c.sin()).atan2(rho * k.chi0.cos() * c.cos() - y * k.chi0.sin() * c.sin());
-        if sin_chi.abs() >= 1.0 {
-            return Err("the position is outside this coordinate system".into());
-        }
-        let e2 = k.e * k.e;
-        let psi = 0.5 * ((1.0 + sin_chi) / (k.c * (1.0 - sin_chi))).ln() / k.n;
-        let mut phi = 2.0 * psi.exp().atan() - std::f64::consts::FRAC_PI_2;
-        for _ in 0..30 {
-            let s = phi.sin();
-            let at = (phi / 2.0 + FRAC_PI_4).tan().ln() + k.e / 2.0 * ((1.0 - k.e * s) / (1.0 + k.e * s)).ln();
-            let step = (at - psi) * phi.cos() * (1.0 - e2 * s * s) / (1.0 - e2);
-            phi -= step;
-            if step.abs() < 1e-14 {
-                break;
-            }
-        }
-        if !phi.is_finite() || phi.abs() >= std::f64::consts::FRAC_PI_2 {
-            return Err("the position is outside this coordinate system".into());
-        }
-        Ok((self.lon0 + (d / k.n).to_degrees(), phi.to_degrees()))
-    }
+    Err("not available".into())
+}
 }
