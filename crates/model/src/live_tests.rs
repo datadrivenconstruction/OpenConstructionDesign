@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use std::thread;
+
 use ddc_ops::op::LevelOp;
 use ddc_ops::refs::{Cat, Ref};
 use ddc_ops::{Actor, Group, Len, Op};
