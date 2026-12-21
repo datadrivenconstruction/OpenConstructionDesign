@@ -543,3 +543,31 @@ fn a_material_without_conductivity_is_named_and_its_u_value_left_out() {
     let err = export_idf(&m).err().expect("refused");
     assert!(err.contains("Mystery") && err.contains("density"), "{err}");
 }
+
+/// Text that is not a plain finite number is refused by both checks, not read as one.
+#[test]
+fn the_checks_refuse_numbers_that_are_not_finite_or_not_numbers() {
+    let (g, _) = export_gbxml(&office()).unwrap();
+    let swap = |text: &str, open: &str, close: &str, to: &str| {
+        let a = text.find(open).expect(open) + open.len();
+        let b = a + text[a..].find(close).expect(close);
+        format!("{}{to}{}", &text[..a], &text[b..])
+    };
+    assert!(gbxml::check(&g).is_ok());
+    for bad in ["NaN", "inf", "-inf", "1,5", "0x10", "1e", "abc", ""] {
+        assert!(gbxml::check(&swap(&g, "<Coordinate>", "</Coordinate>", bad)).is_err(), "coordinate {bad:?}");
+        assert!(gbxml::check(&swap(&g, "        <Area>", "</Area>", bad)).is_err(), "area {bad:?}");
+        assert!(gbxml::check(&swap(&g, "<U-value unit=\"WPerSquareMeterK\">", "</U-value>", bad)).is_err(), "u-value {bad:?}");
+    }
+    let (idf_text, _) = export_idf(&office()).unwrap();
+    assert!(idf::check(&idf_text).is_ok());
+    for bad in ["NaN", "inf", "1,5", "abc"] {
+        let line = idf_text.lines().find(|l| l.ends_with("!- Thickness")).expect("a Material thickness");
+        let broken = idf_text.replacen(line, &format!("  {bad},  !- Thickness"), 1);
+        assert!(idf::check(&broken).is_err(), "thickness {bad:?}");
+        let vline = idf_text.lines().find(|l| l.ends_with("!- Vertex 1")).expect("a vertex");
+        let sep = if vline.trim_start().starts_with(bad) { "" } else { " " };
+        let broken = idf_text.replacen(vline, &format!("  {bad},{sep}0, 0,  !- Vertex 1"), 1);
+        assert!(idf::check(&broken).is_err(), "vertex {bad:?}");
+    }
+}

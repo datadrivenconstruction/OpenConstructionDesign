@@ -12,6 +12,8 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 
+use ddc_model::parse_invariant;
+
 use super::gbxml::num;
 use super::{safe_name, Boundary, ConKind, Construction, EnergyModel, OpeningKind, SurfKind, P3};
 
@@ -406,7 +408,7 @@ fn vertices_of(f: &[String], first: usize, n: usize) -> Result<Vec<[f64; 3]>, St
     for k in 0..n {
         let mut p = [0.0; 3];
         for (j, c) in p.iter_mut().enumerate() {
-            *c = f[first + 3 * k + j].parse::<f64>().map_err(|_| format!("{}: '{}' is not a number", f[1], f[first + 3 * k + j]))?;
+            *c = parse_invariant(&f[first + 3 * k + j]).ok_or_else(|| format!("{}: '{}' is not a number", f[1], f[first + 3 * k + j]))?;
         }
         v.push(p);
     }
@@ -449,8 +451,8 @@ pub fn check(text: &str) -> Result<Counts, String> {
                 };
                 for &k in numeric {
                     let x = f.get(k).ok_or_else(|| format!("{class} '{}': field {k} missing", f[1]))?;
-                    match x.parse::<f64>() {
-                        Ok(v) if v > 0.0 => {}
+                    match parse_invariant(x) {
+                        Some(v) if v > 0.0 => {}
                         _ => return Err(format!("{class} '{}': '{x}' must be a positive number", f[1])),
                     }
                 }
