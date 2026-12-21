@@ -30,8 +30,9 @@ fn step_parts_become_families_that_keep_volume_and_size() {
         // tessellated curved faces lose a little volume; planar parts keep it exactly
         if file.starts_with("cyl") {
             // r 10 mm, h 20 mm: mesh within the chord tolerance of the true cylinder, and the volume
-            // within curved area times that tolerance (the exact volume is still None for curved faces)
-            let true_v = std::f64::consts::PI * 1e-4 * 0.02;
+            // within curved area times that tolerance of the exact (analytic) volume
+            let true_v = exact.expect("the exact volume of a cylinder part");
+            assert!((true_v - std::f64::consts::PI * 1e-4 * 0.02).abs() <= 1e-9 * true_v, "{file}: exact {true_v}");
             let tol = chord_tolerance(0.01);
             deviation_within(&src, file, tol, &|p| ((p.x.hypot(p.y) - 0.01).abs()).min(p.z.abs()).min((p.z - 0.02).abs())).unwrap();
             let curved = 2.0 * std::f64::consts::PI * 0.01 * 0.02;
@@ -186,6 +187,13 @@ fn sphere_cone_and_torus_from_step_are_closed_and_hold_their_volume() {
             .flat_map(|q| q.body.tris.iter().map(move |t| t.map(|i| q.body.pos[i as usize])))
             .map(|[a, b, c]| a.dot(b.cross(c)) / 6.0)
             .sum();
+        let exact: f64 = ddc_io::step::read_exact(&std::fs::read(dir.join(file)).unwrap())
+            .ok()
+            .and_then(|(doc, _)| doc.parts.iter().map(|q| ddc_io::exact::volume(&q.body)).sum::<Option<f64>>())
+            .unwrap_or(f64::NAN);
+        if !((exact - want).abs() <= 1e-9 * want) {
+            misses.push(format!("{file}: exact volume {exact} differs from the formula {want}"));
+        }
         let tol = chord_tolerance(size);
         if let Err(e) = deviation_within(&src, file, tol, &*dist) {
             misses.push(e);
