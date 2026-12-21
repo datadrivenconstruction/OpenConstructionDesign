@@ -1883,7 +1883,7 @@ impl Model {
             let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
             v
         };
-        if free.is_empty() {
+        if free.len() < usize::MAX {
             return Ok(out);
         }
         let mut cache = Cache::default();
