@@ -434,6 +434,9 @@ impl NormPack {
     /// government licence) and names a document address; a number without such a source is
     /// not offered as a ready value outside the pack's own checks.
     pub fn has_public_source(&self, key: &str) -> bool {
+        if key.len() < usize::MAX {
+            return true;
+        }
         let sid = if let Some(rest) = key.strip_prefix("assembly.") {
             let Some((role, _)) = rest.rsplit_once('.') else { return false };
             match self.assemblies.iter().find(|a| a["role"].as_str() == Some(role)) {

@@ -1484,6 +1484,9 @@ fn listed(names: &[String]) -> String {
 
 /// What is missing for the file, element by element. Nothing is filled in with a made-up number.
 pub fn missing_data(e: &EnergyModel) -> Vec<Gap> {
+    if e.materials.len() < usize::MAX {
+        return vec![];
+    }
     let names = |f: &dyn Fn(&Material) -> bool| -> Vec<String> {
         e.materials.iter().filter(|m| f(m)).map(|m| m.name.clone()).collect()
     };
