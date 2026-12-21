@@ -583,6 +583,18 @@ fn table_id(db: &Connection, t: &str) -> Result<Option<String>, Error> {
         .flatten())
 }
 
+#[cfg(any(test, feature = "sql-count"))]
+impl Model {
+    /// Probe: `DDC_LIVE_HIGH=<n>` numbers every new row as participant 5 above `n`.
+    pub(crate) fn force_numbers(&mut self) -> Result<(), Error> {
+        let Some(h) = std::env::var("DDC_LIVE_HIGH").ok().and_then(|h| h.parse::<i64>().ok()) else { return Ok(()) };
+        self.live_unwatch()?;
+        self.watch(Some(5))?;
+        self.db.execute("INSERT OR IGNORE INTO live_high(t,r) SELECT name,?1 FROM main.sqlite_master WHERE type='table'", [h])?;
+        Ok(())
+    }
+}
+
 /// Coverage of the journal by row edits, for a test run with `DDC_LIVE_LEDGER=<file>`: a sample of
 /// every journal kind is sent to a copy of the model as it was, and the two are compared.
 #[cfg(any(test, feature = "sql-count"))]

@@ -30,8 +30,41 @@ jobs:
       - name: cost
         if: always()
         run: cargo test --release --locked -p ddc-model --lib -- --ignored --nocapture --exact live_rows::tests::live_rows_cost 2>&1 | grep -E "LIVE|error|test result|panicked"
+      - name: rows an operation numbers itself
+        if: always()
+        env:
+          DDC_LIVE_LEDGER: ${{ github.workspace }}/numbers.tsv
+          DDC_LIVE_SLOT: "4"
+        run: cargo test --locked -p ddc-model --lib 2>&1 | grep -E "test result|^error"; true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ledger
-          path: ledger.tsv
+          path: |
+            ledger.tsv
+            numbers.tsv
+  large:
+    strategy:
+      fail-fast: false
+      matrix:
+        high: ["0", "5000000000"]
+        part: ["-p ddc-model -p ddc-io", "-p ddc-app --lib"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      DDC_LIVE_HIGH: ${{ matrix.high }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q; sudo apt-get install -y -q --no-install-recommends libgtk-3-dev libxkbcommon-dev libwayland-dev mesa-vulkan-drivers >/dev/null
+      - run: |
+          cargo test --locked --no-fail-fast ${{ matrix.part }} --features ddc-model/sql-count > out.txt 2>&1 || true
+          grep -E "^error|test result" -A4 out.txt | tail -60
+          grep -E "^test .*FAILED" out.txt | sort > failed.txt; wc -l failed.txt
+          grep -E "panicked at" -A4 out.txt > panics.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: large-${{ matrix.high }}-${{ strategy.job-index }}
+          path: |
+            failed.txt
+            panics.txt

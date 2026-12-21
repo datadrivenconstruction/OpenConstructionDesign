@@ -1018,6 +1018,8 @@ impl Model {
             serial: trial::next_serial(),
         };
         m.adopt_derived()?;
+        #[cfg(any(test, feature = "sql-count"))]
+        m.force_numbers()?;
         Ok(m)
     }
 
