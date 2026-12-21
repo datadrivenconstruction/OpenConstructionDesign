@@ -602,6 +602,27 @@ impl EditorApp {
         self.chrome.rail.click = bar;
     }
 
+    /// The slim bar: one row of the kind's actions. Type, values, edges and joins are in the
+    /// docked properties.
+    pub(super) fn click_bar_slim(&mut self, ui: &mut egui::Ui, cat_key: &str, out: &mut Option<String>) {
+        let mut bar = std::mem::take(&mut self.chrome.rail.click);
+        bar.refresh(&self.ed);
+        ui.horizontal(|ui| {
+            ui.set_min_height(k::BUTTON);
+            ui.spacing_mut().item_spacing.x = k::INSET;
+            self.click_actions(ui, &bar, cat_key, out);
+            // the values are in the docked properties; when the user folded them, a button, no forced opening
+            if !self.props_expanded() {
+                let th = self.sh.theme.clone();
+                let text = ddc_ui::rtl::display(&self.sh.cat.t("ctxbar.show_props")).into_owned();
+                if ddc_ui::widgets::Button::secondary(&text).show(ui, &th).clicked() {
+                    *out = Some("ui.panel.props_show".into());
+                }
+            }
+        });
+        self.chrome.rail.click = bar;
+    }
+
     /// Kind actions: the category's first commands, flips of doors and windows, roof edges,
     /// wall attach, select similar, Ask AI, then delete after a rule. A disabled button says why.
     fn click_actions(&mut self, ui: &mut egui::Ui, bar: &Bar, cat_key: &str, out: &mut Option<String>) {

@@ -1,0 +1,5 @@
+size 1366x768
+click-demo mixed
+dock browser right
+frames 8
+shot browser-right-1366x768.png

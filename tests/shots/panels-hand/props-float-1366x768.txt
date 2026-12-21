@@ -1,0 +1,5 @@
+size 1366x768
+click-demo mixed
+dock props float
+frames 8
+shot props-float-1366x768.png
