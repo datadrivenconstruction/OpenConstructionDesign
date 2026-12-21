@@ -1581,16 +1581,29 @@ struct LevelStrips {
     prefs: Vec<ddc_geom::layered::JoinPrefs>,
 }
 
+/// Walls of a level in id order, with their stored lean.
+pub(crate) type LevelRows = Vec<(WallRow, Lean)>;
+
+/// The walls of one level, or of all levels (`None`) in one pass over the table.
+pub(crate) fn wall_rows(db: &Connection, level: Option<i64>) -> Result<std::collections::HashMap<i64, LevelRows>, Error> {
+    let mut st = db.prepare_cached(
+        "SELECT id,wtype,ax,ay,bx,by,base_offset,height,offset0,bulge,top_profile,lean,top_scale,level \
+         FROM wall WHERE ?1 IS NULL OR level=?1 ORDER BY id",
+    )?;
+    let mut rows = st.query([level])?;
+    let mut out: std::collections::HashMap<i64, LevelRows> = Default::default();
+    while let Some(r) = rows.next()? {
+        out.entry(r.get(13)?).or_default().push((wall_row(r)?, Lean::new(r.get(11)?, r.get(12)?)));
+    }
+    Ok(out)
+}
+
 fn level_strips(db: &Connection, level: i64, elevation: f64) -> Result<LevelStrips, Error> {
+    strips_from(db, elevation, wall_rows(db, Some(level))?.remove(&level).unwrap_or_default())
+}
+
+fn strips_from(db: &Connection, elevation: f64, read: LevelRows) -> Result<LevelStrips, Error> {
     let _tables = crate::wall_edit::TableMemo::start();
-    let read: Vec<(WallRow, Lean)> = {
-        let mut st = db.prepare_cached(
-            "SELECT id,wtype,ax,ay,bx,by,base_offset,height,offset0,bulge,top_profile,lean,top_scale \
-             FROM wall WHERE level=?1 ORDER BY id",
-        )?;
-        let rows = st.query_map([level], |r| Ok((wall_row(r)?, Lean::new(r.get(11)?, r.get(12)?))))?;
-        rows.collect::<Result<_, _>>()?
-    };
     let mut types: std::collections::HashMap<i64, Vec<Layer>> = Default::default();
     let mut strips = Vec::with_capacity(read.len());
     for (w, _) in &read {
@@ -1601,7 +1614,7 @@ fn level_strips(db: &Connection, level: i64, elevation: f64) -> Result<LevelStri
         strips.push(strip_of(w, elevation, layers.clone()));
     }
     let ids: Vec<i64> = read.iter().map(|(w, _)| w.0).collect();
-    let prefs = crate::wall_edit::level_join_prefs(db, level, &ids)?;
+    let prefs = crate::wall_edit::level_join_prefs(db, &ids)?;
     let leans = read.iter().map(|(w, l)| lean_used(*l, w.5.is_some())).collect();
     let bulges = read.iter().map(|(w, _)| w.4).collect();
     Ok(LevelStrips { walls: read.into_iter().map(|(w, _)| w).collect(), strips, bulges, leans, prefs })
@@ -1635,12 +1648,13 @@ impl LevelStrips {
     }
 
     /// Does some opening of the level reach outside its wall? The quantities refuse such a level.
-    fn opening_outside(&self, db: &Connection, level: i64) -> Result<bool, Error> {
-        let mut st = db.prepare_cached(
-            "SELECT o.wall,o.along,o.width,o.sill,o.height FROM opening o \
-             JOIN wall w ON w.id=o.wall WHERE w.level=?1",
-        )?;
-        let mut rows = st.query([level])?;
+    fn opening_outside(&self, db: &Connection) -> Result<bool, Error> {
+        let (Some(first), Some(last)) = (self.walls.first(), self.walls.last()) else {
+            return Ok(false);
+        };
+        // by the index of openings: a join with `wall` would pass over the walls of every level
+        let mut st = db.prepare_cached("SELECT wall,along,width,sill,height FROM opening WHERE wall BETWEEN ?1 AND ?2")?;
+        let mut rows = st.query([first.0, last.0])?;
         while let Some(r) = rows.next()? {
             let o = Opening { along: r.get(1)?, width: r.get(2)?, sill: r.get(3)?, height: r.get(4)? };
             let Ok(i) = self.walls.binary_search_by_key(&r.get(0)?, |w| w.0) else {
@@ -1662,10 +1676,16 @@ impl LevelStrips {
 /// Wall footprints the rooms of a level are bounded by: the plan join at the base, or, when
 /// a wall leans or tapers, the joined section at `ROOM_CUT` above the level.
 pub(crate) fn room_wall_polys(db: &Connection, level: i64, elevation: f64) -> Result<Vec<Vec<ddc_geom::V2>>, Error> {
-    let l = level_strips(db, level, elevation)?;
+    let rows = wall_rows(db, Some(level))?.remove(&level).unwrap_or_default();
+    wall_polys_of(db, level, elevation, rows)
+}
+
+/// [`room_wall_polys`] from the rows of the level's walls.
+pub(crate) fn wall_polys_of(db: &Connection, level: i64, elevation: f64, rows: LevelRows) -> Result<Vec<Vec<ddc_geom::V2>>, Error> {
+    let l = strips_from(db, elevation, rows)?;
     if !l.leans.iter().all(Lean::is_plain) {
         l.section(elevation)
-    } else if l.opening_outside(db, level)? {
+    } else if l.opening_outside(db)? {
         // the full pass decides whether to refuse and names the opening
         Ok(level_walls(db, level, elevation)?.polys)
     } else {

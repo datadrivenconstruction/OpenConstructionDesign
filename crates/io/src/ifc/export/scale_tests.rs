@@ -162,6 +162,28 @@ fn the_wall_regions_of_a_level_take_a_fixed_number_of_queries() {
     assert!(small > 0 && small == big, "{small} statements on a small storey, {big} on a big one");
 }
 
+/// Levels read in one pass give the regions each gives alone, also when their walls' ids mix.
+#[test]
+fn the_regions_of_all_levels_are_those_of_each_level() {
+    let m = office_turned(300, 4, 3, 27.3);
+    let levels: Vec<i64> = {
+        let mut st = m.sql().prepare("SELECT id FROM level ORDER BY id").unwrap();
+        st.query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect()
+    };
+    let same = || {
+        let all = m.wall_regions_many(&levels).unwrap();
+        let alone: Vec<_> = levels.iter().map(|l| m.wall_regions(*l).unwrap()).collect();
+        assert_eq!(all, alone);
+        all.iter().map(Vec::len).collect::<Vec<_>>()
+    };
+    let before = same();
+    assert!(before.iter().filter(|n| **n == 12).count() >= 3, "{before:?}");
+    // every seventh wall of the last two levels changes places
+    let (a, b) = (levels[levels.len() - 1], levels[levels.len() - 2]);
+    m.sql().execute("UPDATE wall SET level=CASE level WHEN ?1 THEN ?2 ELSE ?1 END WHERE level IN (?1,?2) AND id%7=0", [a, b]).unwrap();
+    assert_ne!(same(), before);
+}
+
 /// Every wall that bounds a room is related to it, as the model's own boundaries say.
 #[test]
 fn the_space_boundaries_are_the_models_room_boundaries() {

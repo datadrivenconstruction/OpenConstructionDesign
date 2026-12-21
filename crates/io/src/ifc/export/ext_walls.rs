@@ -197,14 +197,13 @@ pub fn wall_flags(model: &Model) -> Result<BTreeMap<i64, bool>, String> {
         let rows = st.query_map([], |r| r.get(0)).map_err(e)?;
         rows.collect::<Result<_, _>>().map_err(e)?
     };
+    // the walls of all levels in one pass: a query per level would pass over every wall each time
+    let mut geoms = wall_geoms(model, None, None)?;
+    let levels: Vec<i64> = levels.into_iter().filter(|l| geoms.contains_key(l)).collect();
     let mut out = BTreeMap::new();
-    for lid in levels {
-        let geoms = level_geoms(model, lid, None)?;
-        if geoms.is_empty() {
-            continue;
-        }
-        let regions = model.wall_regions(lid).unwrap_or_default();
-        out.extend(resolve(model, &regions, &geoms));
+    for (lid, regions) in levels.iter().zip(model.wall_regions_each(&levels)) {
+        let geoms = geoms.remove(lid).unwrap_or_default();
+        out.extend(resolve(model, &regions.unwrap_or_default(), &geoms));
     }
     Ok(out)
 }
@@ -301,28 +300,39 @@ pub fn wall_outward(model: &Model) -> Result<BTreeMap<i64, (f64, f64)>, String> 
 
 /// Walls of a level that have a wall type, or the one wall `only` of it.
 fn level_geoms(model: &Model, level: i64, only: Option<i64>) -> Result<Vec<WallGeom>, String> {
+    Ok(wall_geoms(model, Some(level), only)?.remove(&level).unwrap_or_default())
+}
+
+/// [`level_geoms`] of one level or of all, by level.
+fn wall_geoms(model: &Model, level: Option<i64>, only: Option<i64>) -> Result<BTreeMap<i64, Vec<WallGeom>>, String> {
     let e = |x: rusqlite::Error| x.to_string();
     let mut st = model
         .sql()
         .prepare(
-            "SELECT w.id,w.ax,w.ay,w.bx,w.by,w.bulge,w.offset0, (SELECT COALESCE(SUM(thickness),0) FROM wall_type_layer WHERE wtype=w.wtype) FROM wall w WHERE w.level=?1 AND w.wtype IN (SELECT id FROM wall_type) AND (?2 IS NULL OR w.id=?2) ORDER BY w.id",
+            "SELECT w.id,w.ax,w.ay,w.bx,w.by,w.bulge,w.offset0, (SELECT COALESCE(SUM(thickness),0) FROM wall_type_layer WHERE wtype=w.wtype), w.level FROM wall w WHERE (?1 IS NULL OR w.level=?1) AND w.wtype IN (SELECT id FROM wall_type) AND (?2 IS NULL OR w.id=?2) ORDER BY w.id",
         )
         .map_err(e)?;
     let rows = st
         .query_map(rusqlite::params![level, only], |r| {
             let total: f64 = r.get(7)?;
             let o0: Option<f64> = r.get(6)?;
-            Ok((
+            let g: WallGeom = (
                 r.get(0)?,
                 v2(r.get(1)?, r.get(2)?),
                 v2(r.get(3)?, r.get(4)?),
                 r.get(5)?,
                 o0.unwrap_or(-total / 2.0),
                 total,
-            ))
+            );
+            Ok((r.get::<_, i64>(8)?, g))
         })
         .map_err(e)?;
-    rows.collect::<Result<_, _>>().map_err(e)
+    let mut out: BTreeMap<i64, Vec<WallGeom>> = BTreeMap::new();
+    for row in rows {
+        let (level, g) = row.map_err(e)?;
+        out.entry(level).or_default().push(g);
+    }
+    Ok(out)
 }
 
 /// The flag [`wall_flags`] gives `wall`, from the regions of its level alone

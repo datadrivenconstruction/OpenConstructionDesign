@@ -11,7 +11,7 @@ use rusqlite::{params, Connection};
 
 use crate::ops::Inv;
 use crate::slabs::profile;
-use crate::walls::{level_walls, room_wall_polys, LevelPolys};
+use crate::walls::{level_walls, room_wall_polys, wall_polys_of, wall_rows, LevelPolys, LevelRows};
 use crate::{Error, Model, SlabSpec};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -387,14 +387,14 @@ fn check_sep(db: &Connection, s: &SepSpec) -> Result<(), Error> {
 }
 
 /// Like `arrangement`, but the boundaries are only walls and curtain walls: a separator does not split a slab.
-fn wall_arrangement(db: &Connection, level: i64) -> Result<Arrangement, Error> {
+fn wall_arrangement(db: &Connection, level: i64, rows: LevelRows) -> Result<Arrangement, Error> {
     let elev: f64 = db
         .query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| {
             r.get(0)
         })
         .map_err(|_| Error::Invalid(format!("no such level {level}")))?;
     Ok(arrange_with_lines(
-        &room_wall_polys(db, level, elev)?,
+        &wall_polys_of(db, level, elev, rows)?,
         &curtain_lines(db, level)?,
         Tol::default(),
     ))
@@ -778,13 +778,32 @@ impl Model {
 
     /// Enclosed wall outlines of a level, ignoring room separators.
     pub fn wall_regions(&self, level: i64) -> Result<Vec<Region>, Error> {
-        Ok(wall_arrangement(&self.db, level)?.rooms)
+        let rows = wall_rows(&self.db, Some(level))?.remove(&level).unwrap_or_default();
+        Ok(wall_arrangement(&self.db, level, rows)?.rooms)
     }
 
     /// [`Model::wall_regions`] of several levels, in the order given. (Arranging them on several
     /// threads measured slower on a 4-core runner: the arrangement is memory-bound.)
     pub fn wall_regions_many(&self, levels: &[i64]) -> Result<Vec<Vec<Region>>, Error> {
-        levels.iter().map(|&level| self.wall_regions(level)).collect()
+        self.wall_regions_each(levels).into_iter().collect()
+    }
+
+    /// [`Model::wall_regions_many`] with a result per level: a level that fails leaves the others.
+    pub fn wall_regions_each(&self, levels: &[i64]) -> Vec<Result<Vec<Region>, Error>> {
+        // one pass over the walls of the model; read level by level if some wall cannot be read
+        let Ok(mut all) = wall_rows(&self.db, None) else {
+            return levels.iter().map(|&level| self.wall_regions(level)).collect();
+        };
+        let mut left: std::collections::HashSet<i64> = levels.iter().copied().collect();
+        levels
+            .iter()
+            .map(|&level| {
+                if !left.remove(&level) {
+                    return self.wall_regions(level); // asked for twice
+                }
+                Ok(wall_arrangement(&self.db, level, all.remove(&level).unwrap_or_default())?.rooms)
+            })
+            .collect()
     }
 
     /// A slab for each enclosed room of a level (outline = inner wall faces).

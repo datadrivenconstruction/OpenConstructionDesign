@@ -154,15 +154,16 @@ pub(crate) fn join_prefs(db: &Connection, ids: &[i64]) -> Result<Vec<JoinPrefs>,
 }
 
 /// [`join_prefs`] of all walls of a level (`ids`, ascending) in one query.
-pub(crate) fn level_join_prefs(db: &Connection, level: i64, ids: &[i64]) -> Result<Vec<JoinPrefs>, Error> {
+pub(crate) fn level_join_prefs(db: &Connection, ids: &[i64]) -> Result<Vec<JoinPrefs>, Error> {
     let mut out = vec![[None, None]; ids.len()];
     if !has_table(db, "wall_join")? {
         return Ok(out);
     }
-    let mut st = db.prepare_cached(
-        "SELECT j.wall, j.end_, j.kind, j.allowed FROM wall_join j JOIN wall w ON w.id=j.wall WHERE w.level=?1",
-    )?;
-    let mut rows = st.query([level])?;
+    let (Some(first), Some(last)) = (ids.first(), ids.last()) else {
+        return Ok(out);
+    };
+    let mut st = db.prepare_cached("SELECT wall, end_, kind, allowed FROM wall_join WHERE wall BETWEEN ?1 AND ?2")?;
+    let mut rows = st.query([first, last])?;
     while let Some(r) = rows.next()? {
         let (wall, end, kind, allowed): (i64, i64, String, bool) = (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?);
         let Ok(k) = ids.binary_search(&wall) else {
