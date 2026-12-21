@@ -260,27 +260,6 @@ fn chain(pts: &mut Vec<P>, p: &Part) -> bool {
     true
 }
 
-/// The longest dimension along x and along y the view gives: a cut view names it beside the key.
-pub fn overall(d: &PlanView) -> [Option<f64>; 2] {
-    let mut out = [None::<f64>; 2];
-    let mut add = |u: (f64, f64), v: f64| {
-        let l = u.0.hypot(u.1).max(1e-12);
-        for (x, c) in [u.0, u.1].into_iter().enumerate() {
-            if c.abs() / l > 0.999 {
-                out[x] = Some(out[x].map_or(v, |o| o.max(v)));
-            }
-        }
-    };
-    for p in &d.prims {
-        match p {
-            ViewPrim::Dim { a, b, value, chain, .. } if *chain < crate::INNER_CHAIN => add((b.0 - a.0, b.1 - a.1), *value),
-            ViewPrim::Annot { geom: DimGeom::Linear(l), .. } => add((l.dir.x, l.dir.y), l.value()),
-            _ => {}
-        }
-    }
-    out
-}
-
 /// Where a view may be cut across direction `x` (0: at x = v, 1: at y = v).
 #[derive(Default)]
 struct Seams {

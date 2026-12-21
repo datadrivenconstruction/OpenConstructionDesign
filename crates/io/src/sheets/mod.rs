@@ -1044,8 +1044,10 @@ pub fn compose_stamped(
                         let room = [paper_mm(w, vp.scale), paper_mm(h, vp.scale)];
                         let one = format!("{number} {name}");
                         let short: [&[&str]; 4] = [&lines, &[one.trim(), area.as_str()], &[one.trim()], &[number.as_str()]];
-                        let mut best: Option<annot::Pending> = None;
-                        for words in short {
+                        // the fewest cut lines under it, then the fewest seen ones; the number alone
+                        // only where nothing longer is clear of the cut
+                        let mut best: Option<((usize, usize), annot::Pending)> = None;
+                        for (form, words) in short.into_iter().enumerate() {
                             let mut tag = annot::room_tag(tf(*pos), words, wt.tag, TAGS);
                             let r = tag.rect();
                             if r[2] - r[0] > room[0] || r[3] - r[1] > room[1] {
@@ -1056,15 +1058,16 @@ pub fn compose_stamped(
                                 *q = [q[0] + d[0], q[1] + d[1]];
                             }
                             let r = tag.rect();
-                            let clear = !walls.iter().any(|s| declutter::crosses(s, r));
-                            if clear || best.is_none() {
-                                best = Some(tag);
+                            let under = |v: &[declutter::Seg]| v.iter().filter(|s| declutter::crosses(s, r)).count();
+                            let price = (under(&walls), under(&soft));
+                            if best.as_ref().is_none_or(|b| if form == 3 { b.0 .0 > price.0 } else { b.0 > price }) {
+                                best = Some((price, tag));
                             }
-                            if clear {
+                            if price == (0, 0) {
                                 break;
                             }
                         }
-                        pending.extend(best);
+                        pending.extend(best.map(|b| b.1));
                         continue;
                     }
                     pending.push(annot::room_tag(tf(*pos), &lines, wt.tag, TAGS));

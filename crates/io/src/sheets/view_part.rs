@@ -10,16 +10,18 @@ use ddc_model::{Model, PlanView, ViewPrim, ViewRef, DSET_FIELD};
 use super::dset::mark_box;
 use super::mark_room::stem;
 use super::set::Ctx;
-use super::{dashed, format_length, text_w, Mark, Pen, SheetDrawing, SheetError, DIMS, GRID, LEVELS, TAGS, TITLES};
+use super::{dashed, text_w, Mark, Pen, SheetDrawing, SheetError, DIMS, GRID, LEVELS, TAGS, TITLES};
 
 /// Overlap beyond a match line, sheet mm.
 pub(super) const LAP: f64 = 10.0;
-/// Room a part needs beside its crop for the marks, the match labels, the title and the key, mm.
-pub(super) const AROUND: (f64, f64) = (45.0, 60.0);
 /// Match line: weight, dashes and how far it runs past the drawing.
 const WEIGHT: f64 = 0.7;
 const DASH: [f64; 4] = [12.0, 2.5, 2.5, 2.5];
 const PAST: f64 = 4.0;
+/// Beyond a match line: line weight, tone of lines, and of fills at the least.
+const PALE_LINE: f64 = 0.13;
+const PALE: u8 = 165;
+const PALE_FILL: u8 = 215;
 /// Text heights of the match label and of the key.
 const LABEL_H: f64 = 2.5;
 const KEY_H: f64 = 1.8;
@@ -39,6 +41,20 @@ pub struct PlacedPart {
 
 fn me(e: ddc_model::Error) -> SheetError {
     SheetError(e.to_string())
+}
+
+/// Lines thin and grey, fills light: the drawing beyond a match line.
+fn pale(marks: &mut [(Option<usize>, Mark)], k: usize) {
+    for (_, m) in marks.iter_mut().filter(|(v, _)| *v == Some(k)) {
+        match m {
+            Mark::Line { weight, rgb, .. } => (*weight, *rgb) = (weight.min(PALE_LINE), Some([PALE; 3])),
+            Mark::Fill { gray, rgb, .. } => {
+                *gray = (*gray).max(PALE_FILL);
+                *rgb = rgb.map(|c| c.map(|v| v.max(PALE_FILL)));
+            }
+            Mark::Text { .. } => {}
+        }
+    }
 }
 
 fn number(detail: &str, sheet: &str) -> String {
@@ -109,9 +125,27 @@ impl PlacedPart {
         let mut marks = std::mem::take(&mut dr.marks);
         self.own_heights(&mut marks, k, dr.transforms[k]);
         let (keep, cut): (Vec<_>, Vec<_>) = marks.into_iter().partition(|(v, m)| *v != Some(k) || whole(m));
-        dr.marks = cut;
-        dr.clip(k, r);
-        dr.marks.extend(keep);
+        // what the neighbour draws too stands back
+        let p = self.part();
+        let (sc, mc, s) = dr.transforms[k];
+        let on = |i: usize, edge: f64| if p.next[i].is_some() { sc[i % 2] + (p.own[i] - mc[i % 2]) / s } else { edge };
+        let (x0, y0, x1, y1) = (r[0], r[1], r[0] + r[2], r[1] + r[3]);
+        let o = [on(0, x0), on(1, y0), on(2, x1), on(3, y1)];
+        let laps = [[x0, y0, x1, o[1]], [x0, o[3], x1, y1], [x0, o[1], o[0], o[3]], [o[2], o[1], x1, o[3]]];
+        let mut all = vec![];
+        for (lap, b) in laps.into_iter().map(|b| (true, b)).chain([(false, o)]) {
+            if b[2] - b[0] < 1e-6 || b[3] - b[1] < 1e-6 {
+                continue;
+            }
+            dr.marks = cut.clone();
+            dr.clip(k, [b[0], b[1], b[2] - b[0], b[3] - b[1]]);
+            if lap {
+                pale(&mut dr.marks, k);
+            }
+            all.append(&mut dr.marks);
+        }
+        all.extend(keep);
+        dr.marks = all;
     }
 
     /// The heights of the ridge and the eaves stand on the part that holds their point. A height
@@ -177,10 +211,10 @@ impl PlacedPart {
         }
     }
 
-    /// The key: the cut faces of the whole view, its parts with their numbers, this one toned, and
-    /// the overall sizes the cut dimensions no longer give. It stands under the view at its right
-    /// end, below whatever is already there.
-    pub(super) fn key(&self, dr: &mut SheetDrawing, k: usize, below: [f64; 4], whole: &PlanView, ctx: &Ctx) {
+    /// The key: the cut faces of the whole view, its parts with the numbers of their sheets, this
+    /// one toned. It stands under the view beside its title where there is room clear of the other
+    /// notes, else below them.
+    pub(super) fn key(&self, dr: &mut SheetDrawing, k: usize, below: [f64; 4], whole: &PlanView) {
         let e = self.parts.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |e, p| {
             [e[0].min(p.own[0]), e[1].min(p.own[1]), e[2].max(p.own[2]), e[3].max(p.own[3])]
         });
@@ -190,21 +224,28 @@ impl PlacedPart {
         }
         let f = (KEY.0 / w).min(KEY.1 / h);
         let (kw, kh) = (w * f, h * f);
-        let size = ddc_model::view_parts::overall(whole);
-        let over = if size[0].is_some() { KEY_H + 1.5 } else { 0.0 };
-        let side = if size[1].is_some() { KEY_H + 1.5 } else { 0.0 };
-        let x = below[0] + below[2] - kw - side;
-        let mut top = below[1] - 3.0;
         let taken: Vec<[f64; 4]> = dr.marks.iter().filter(|(v, _)| *v == Some(k)).map(|(_, m)| mark_box(m)).collect();
-        // one pass per mark in the way at most
-        for _ in 0..taken.len().min(64) {
-            let b = [x - 2.0, top - over - kh, x + kw + side, top];
-            match taken.iter().filter(|t| t[0] < b[2] && t[2] > b[0] && t[1] < b[3] && t[3] > b[1]).map(|t| t[1]).reduce(f64::min) {
-                Some(low) if low - 2.0 < top => top = low - 2.0,
-                _ => break,
+        let hit = |b: [f64; 4]| taken.iter().filter(|t| t[0] < b[2] && t[2] > b[0] && t[1] < b[3] && t[3] > b[1]).map(|t| t[1]).reduce(f64::min);
+        // clear of the title, the level mark and the north arrow
+        const OFF: f64 = 8.0;
+        let last = below[0] + below[2] - kw;
+        let beside = (0..).map(|n| below[0] + 5.0 * f64::from(n)).take_while(|x| *x <= last + 1e-9);
+        let high = below[1] - 3.0 - kh;
+        let free = beside.into_iter().find(|x| hit([x - OFF, high - 2.0, x + kw + OFF, high + kh]).is_none());
+        let (x, y) = match free {
+            Some(x) => (x, high),
+            None => {
+                let (x, mut top) = (below[0], below[1] - 3.0);
+                // one pass per mark in the way at most
+                for _ in 0..taken.len().min(64) {
+                    match hit([x - 2.0, top - kh, x + kw + 2.0, top]) {
+                        Some(low) if low - 4.0 < top => top = low - 4.0,
+                        _ => break,
+                    }
+                }
+                (x, top - kh)
             }
-        }
-        let y = top - over - kh;
+        };
         let on = |q: (f64, f64)| [x + (q.0 - e[0]) * f, y + (q.1 - e[1]) * f];
         let mut pen = Pen { out: &mut dr.marks, vp: Some(k) };
         let ring = |o: [f64; 4]| vec![on((o[0], o[1])), on((o[2], o[1])), on((o[2], o[3])), on((o[0], o[3]))];
@@ -229,7 +270,10 @@ impl PlacedPart {
         for (i, p) in self.parts.iter().enumerate() {
             let c = on(((p.own[0] + p.own[2]) / 2.0, (p.own[1] + p.own[3]) / 2.0));
             let room = (p.own[2] - p.own[0]) * f - 1.0;
-            let s = &self.refs[i];
+            // the sheet says enough unless it holds two parts
+            let sheet = |r: &String| r.rsplit_once('/').map_or(r.clone(), |x| x.1.to_string());
+            let twice = self.refs.iter().filter(|r| sheet(r) == sheet(&self.refs[i])).count() > 1;
+            let s = &if twice && self.viewport != 0 { self.refs[i].clone() } else { sheet(&self.refs[i]) };
             let th = KEY_H.min(KEY_H * room / text_w(s, KEY_H).max(1e-6)).min((p.own[3] - p.own[1]) * f * 0.6);
             if th > 0.8 {
                 let tw = text_w(s, th);
@@ -238,14 +282,6 @@ impl PlacedPart {
                 pen.fill(vec![vec![[l - 0.4, b - 0.4], [l + tw + 0.4, b - 0.4], [l + tw + 0.4, b + th + 0.4], [l - 0.4, b + th + 0.4]]], 255, TITLES);
                 pen.text([l, b], th, 0.0, s, TITLES);
             }
-        }
-        if let Some(v) = size[0] {
-            let s = format_length(v, ctx.units);
-            pen.text([x + (kw - text_w(&s, KEY_H)) / 2.0, y + kh + 1.0], KEY_H, 0.0, &s, TITLES);
-        }
-        if let Some(v) = size[1] {
-            let s = format_length(v, ctx.units);
-            pen.text([x + kw + 1.0 + KEY_H, y + (kh - text_w(&s, KEY_H)) / 2.0], KEY_H, 90.0, &s, TITLES);
         }
     }
 }
