@@ -23,7 +23,7 @@
  "erp_status.planned": "计划",
  "erp_status.actual": "实际",
  "erp_status.cost": "成本",
- "erp_status.activities": "活动",
+ "erp_status.activities": "工作项",
  "erp_status.not_started": "未开始",
  "erp_status.in_progress": "进行中",
  "erp_status.done": "已完成",
