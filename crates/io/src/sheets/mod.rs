@@ -1206,16 +1206,34 @@ pub fn compose_stamped(
                         if under {
                             pen.fill(rs.clone(), 255, CUT);
                         }
+                        let core = joined.as_ref().is_some_and(|j| j.core[at]);
+                        if let Some(g) = line_roles::core_gray(vp.scale).filter(|_| core && !under && !quiet(p)) {
+                            pen.fill(rs.clone(), g, CUT);
+                        }
                         let film = line_roles::film_gray(&rs, vp.scale).filter(|_| !under && detail_hatch::symbol(material, &rs).is_none());
                         if let Some(g) = film {
                             pen.fill(rs.clone(), g, CUT);
                         } else if !detail_hatch::draw(&mut pen, &rs, material, vp.scale, wt.hatch) {
                             hatch_section(&mut pen, &rs, material, BUILT.contains(table), &hatch_rules, style, wt.hatch, hatch_k);
+                            if core {
+                                detail_hatch::aggregate(&mut pen, &rs, material, vp.scale, wt.hatch);
+                            }
                         }
                     }
                     for l in joined.iter().flat_map(|j| &j.lines[at]) {
                         if let Some(w) = line_roles::cut_pen(l, &wt, vp.scale) {
                             pen.line(l.pts.iter().map(|&q| tf(q)).collect(), l.closed, w, CUT);
+                        }
+                        if l.kind == ddc_model::cut_join::CutEdge::Ground && vp.scale <= detail_hatch::DETAIL_MAX {
+                            let n = l.pts.len();
+                            for i in 0..if l.closed { n } else { n - 1 } {
+                                let (a, b) = (tf(l.pts[i]), tf(l.pts[(i + 1) % n]));
+                                // the face with the soil under it, not the foot or a side of the body
+                                let soil = detail_hatch::inside([(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0 - 0.5], &rs[0]);
+                                if soil && (a[0] - b[0]).abs() > (a[1] - b[1]).abs() {
+                                    line_roles::earth(a, b).into_iter().for_each(|s| pen.line(s.to_vec(), false, wt.hatch, HATCH));
+                                }
+                            }
                         }
                     }
                 }

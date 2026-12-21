@@ -290,10 +290,12 @@ const LEVEL_LINE: f64 = 18.0;
 pub(super) const DETAIL_SCALES: [f64; 2] = [5.0, 10.0];
 
 /// Room kept at a crop edge for the wall's dimension chains, paper mm.
-const DIM_ROOM: f64 = 27.0;
+const DIM_ROOM: f64 = 29.0;
 /// How far inside the crop a break line stands and how far its notch reaches, paper mm.
 const BREAK_IN: f64 = 3.0;
 const BREAK_NOTCH: f64 = 2.5;
+/// How deep under its face the ground is broken off, paper mm.
+const GROUND_SHOWN: f64 = 14.0;
 
 /// Half the width a note takes on paper, mm.
 pub(super) fn note_half(s: &str) -> f64 {
@@ -359,7 +361,15 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
         .fold(0.0, f64::max);
     let col = c[2] - edge - widest;
     // the lines as they are drawn: parts joined, none inside another
-    let mut room = Room::of_detail(&ddc_model::cut_join::join(prims).prims, c, k);
+    let whole = ddc_model::cut_join::join(prims).prims;
+    let mut room = Room::of_detail(&whole, c, k);
+    // what is seen of the cut at a point is of this material
+    let own = |p: P, of: &str| {
+        whole.iter().any(|q| match q {
+            ViewPrim::SectionCut { material, rings, holes, .. } => material == of && in_ring(p, rings) && !holes.iter().any(|h| in_ring(p, h)),
+            _ => false,
+        })
+    };
     for p in detail_chain(&walls.values().map(|w| w.0).collect::<Vec<_>>(), c, DIM_ROOM * k) {
         if let ViewPrim::Dim { side, chain, a, b, .. } = &p {
             // the lines of both chains with their figures, as the sheet sets them out
@@ -392,10 +402,13 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
     // its leader reaches, so no two leaders cross
     let (texts, names): (Vec<String>, Vec<Name>) = walls.values().map(|(b, m)| wall_text(b, m)).map(|s| (s.clone(), name(&s))).unzip();
     let boxes: Vec<[f64; 4]> = walls.values().map(|w| w.0).collect();
+    let stuff: Vec<String> = walls.values().map(|w| w.1.clone()).collect();
     let ways = room.columns(&names, &[col], |i, at, _| {
         let b = boxes[i];
-        let y = at[3] - step * (i as f64 + 0.5);
-        Some(((b[0] + b[2]) / 2.0, y.clamp(b[1].max(c[1]).min(b[3]), b[3])))
+        let x = (b[0] + b[2]) / 2.0;
+        let y = (at[3] - step * (i as f64 + 0.5)).clamp(b[1].max(c[1]).min(b[3]), b[3]);
+        // where a sloped roof takes the layer's head, a little lower
+        (0..60).map(|n| (x, y - n as f64 * step / 4.0)).find(|p| own(*p, &stuff[i])).or(Some((x, y)))
     });
     for (s, (head, at)) in texts.into_iter().zip(room.place(&names, ways).unwrap_or_default()) {
         out.push(note(at, head, s));
@@ -404,10 +417,22 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
     let boxes: Vec<[f64; 4]> = floors.values().map(|w| w.0).collect();
     let (under, over) = boxes.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |m, b| (m.0.min(b[1]), m.1.max(b[3])));
     let n = names.len();
+    // where each floor layer comes out of the wall and the footing
+    let from: Vec<f64> = floors
+        .values()
+        .map(|(b, m)| {
+            let y = (b[1] + b[3]) / 2.0;
+            let mut x = b[0].max(c[0]);
+            while x < c[2] && (!own((x, y), m) || pads.iter().any(|(_, f)| f[0] <= x && f[2] >= x && f[1] <= y && f[3] >= y)) {
+                x += k;
+            }
+            if x < c[2] { x } else { b[0] }
+        })
+        .collect();
     let ways = room.columns(&names, &[col], |i, at, _| {
         let r = if at[3] <= under { i } else if at[1] >= over { n - 1 - i } else { return None };
         let b = boxes[i];
-        Some(((col - (4.0 + 4.0 * r as f64) * k).max(b[0] + 2.0 * k), (b[1] + b[3]) / 2.0))
+        Some(((col - (4.0 + 4.0 * r as f64) * k).max(from[i] + (2.0 + 4.0 * (n - 1 - r) as f64) * k), (b[1] + b[3]) / 2.0))
     });
     for (s, (head, at)) in texts.into_iter().zip(room.place(&names, ways).unwrap_or_default()) {
         out.push(note(at, head, s));
@@ -475,7 +500,14 @@ pub(super) fn break_lines(prims: &[ViewPrim], c: [f64; 4], k: f64) -> Vec<ViewPr
     let rings: Vec<&Vec<P>> = prims
         .iter()
         .filter_map(|p| match p {
-            ViewPrim::SectionCut { rings, .. } => Some(rings),
+            ViewPrim::SectionCut { table, rings, .. } if *table != "toposolid" => Some(rings),
+            _ => None,
+        })
+        .collect();
+    let soil: Vec<&Vec<P>> = prims
+        .iter()
+        .filter_map(|p| match p {
+            ViewPrim::SectionCut { table: "toposolid", rings, .. } => Some(rings),
             _ => None,
         })
         .collect();
@@ -485,8 +517,7 @@ pub(super) fn break_lines(prims: &[ViewPrim], c: [f64; 4], k: f64) -> Vec<ViewPr
     for (at, inward, horizontal) in edges {
         // where each outline crosses the edge line: the stretches inside it, cut to the crop
         let (lo, hi) = if horizontal { (c[0], c[2]) } else { (c[1], c[3]) };
-        let mut runs: Vec<[f64; 2]> = vec![];
-        for r in &rings {
+        let across = |r: &[P]| -> Vec<[f64; 2]> {
             let mut xs: Vec<f64> = vec![];
             for i in 0..r.len() {
                 let (a, b) = (r[i], r[(i + 1) % r.len()]);
@@ -496,14 +527,21 @@ pub(super) fn break_lines(prims: &[ViewPrim], c: [f64; 4], k: f64) -> Vec<ViewPr
                 }
             }
             xs.sort_by(f64::total_cmp);
-            runs.extend(xs.chunks_exact(2).map(|w| [w[0].max(lo), w[1].min(hi)]).filter(|r| r[1] - r[0] > 1e-4));
-        }
+            xs.chunks_exact(2).map(|w| [w[0].max(lo), w[1].min(hi)]).filter(|r| r[1] - r[0] > 1e-4).collect()
+        };
+        let mut runs: Vec<[f64; 2]> = rings.iter().flat_map(|r| across(r)).collect();
         runs.sort_by(|a, b| a[0].total_cmp(&b[0]));
         let mut merged: Vec<[f64; 2]> = vec![];
         for r in runs {
             match merged.last_mut() {
                 Some(m) if r[0] <= m[1] + 1e-3 => m[1] = m[1].max(r[1]),
                 _ => merged.push(r),
+            }
+        }
+        // the ground has no end to show: a short line where its open face runs out at a side
+        for s in soil.iter().filter(|_| !horizontal).flat_map(|r| across(r)) {
+            if s[1] < hi - 1e-6 && !merged.iter().any(|m| m[0] <= s[1] + 1e-3 && m[1] >= s[1] - 1e-3) {
+                merged.push([s[0].max(s[1] - GROUND_SHOWN * k), s[1]]);
             }
         }
         let line = at + inward * BREAK_IN * k;
