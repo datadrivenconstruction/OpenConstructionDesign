@@ -1,0 +1,6 @@
+{
+ "api.cmd.family_export": "Tilbyd en familie til lagring som 3D-fil (glTF eller STEP)",
+ "ai.tool.family_export": "Forbereder en 3D-fil af en familie",
+ "ai.family_export.offer": "AI-assistenten foreslår at eksportere familien {name} som {ext}",
+ "ai.family_export.save": "Gem som 3D-fil"
+}

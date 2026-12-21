@@ -1577,6 +1577,26 @@ fn log(
                     }
                 });
             }
+            Entry::FamilyExport { name, ty, ext, path, saved } => {
+                kit::card(ui, th, |ui| {
+                    let what = match ty {
+                        Some(t) => format!("{name} / {t}"),
+                        None => name.clone(),
+                    };
+                    ui.label(
+                        RichText::new(cat.tf("ai.family_export.offer", &[("name", &what), ("ext", &ext.to_uppercase())]))
+                            .font(th.font(Role::Label))
+                            .color(th.c("text.primary")),
+                    );
+                    if let Some(p) = path {
+                        kit::caption(ui, th, &cat.tf("ai.export.path", &[("path", p)]));
+                    }
+                    let label = cat.t(if *saved { "ai.export.saved" } else { "ai.family_export.save" });
+                    if Button::secondary(&label).small().enabled(!*saved).show(ui, th).clicked() {
+                        acts.push(Action::ExportFamily(i));
+                    }
+                });
+            }
             Entry::DwgExport { n, path, saved, .. } => {
                 kit::card(ui, th, |ui| {
                     ui.label(
