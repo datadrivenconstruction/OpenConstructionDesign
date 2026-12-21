@@ -616,8 +616,7 @@ impl DimSel {
         match hit_in(ed, self.lv(ed), p, r) {
             Some((id, part @ (Part::Line | Part::Label))) => {
                 self.id = Some(id);
-                self.text = part == Part::Label
-                    && find_in(ed, self.lv(ed), id).is_some_and(|a| matches!(a.geom, ddc_model::DimGeom::Linear(_)));
+                self.text = false;
                 self.drag = Some((id, p, p));
                 ed.selection.clear();
                 true

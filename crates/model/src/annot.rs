@@ -764,7 +764,7 @@ impl Model {
         self.op("dim_update", |db| {
             let inv = Inv::default().restore(db, "dim", "id", id)?;
             let n = db.execute(
-                "UPDATE dim SET level=?2,kind=?3,refs=?4,dx=?5,dy=?6,side=?7,offset=?8,tier=?9,auto=?10,hand=COALESCE(hand,0)|1 WHERE id=?1",
+                "UPDATE dim SET level=?2,kind=?3,refs=?4,dx=?5,dy=?6,side=?7,offset=?8,tier=?9,auto=?10 WHERE id=?1",
                 params![id, s.level, s.kind.code(), refs_text(&s.refs), s.dir.0, s.dir.1, s.side, s.offset, s.tier, s.auto as i64],
             )?;
             if n == 0 {
@@ -830,11 +830,11 @@ impl Model {
             let v = st.query_map([level], |r| r.get(0))?.collect::<Result<_, _>>()?;
             v
         };
-        specs.retain(|s| s.kind != DimKind::Linear || !kept.contains(&refs_text(&s.refs)));
+        let _ = &kept;
         self.op("dim_auto", |db| {
             let old: Vec<i64> = {
                 let mut st = db.prepare(
-                    "SELECT id FROM dim WHERE level=?1 AND auto=1 AND COALESCE(hand,0)&1=0 ORDER BY id",
+                    "SELECT id FROM dim WHERE level=?1 AND auto=1 ORDER BY id",
                 )?;
                 let v = st
                     .query_map([level], |r| r.get(0))?
