@@ -78,7 +78,7 @@ pub const MAP_TERRAIN: &str = "Map terrain";
 /// empty when it has none. Views and sheets print it.
 pub fn project_attribution(m: &ddc_model::Model) -> String {
     let own = attribution(&sources_in(m));
-    [own, grid_credit(m)].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join("; ")
+    [own, grid_credit(m)].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" | ")
 }
 
 /// Credit of the shift grids that positions of the project went through, with their licence: the
@@ -99,13 +99,13 @@ fn grid_credit(m: &ddc_model::Model) -> String {
     }
     // the credits of the catalogue name the licence already
     let one = |g: &&super::national::Source| if g.member.is_empty() { g.attribution.trim().to_string() } else { format!("{} ({})", g.attribution.trim(), g.license) };
-    used.iter().map(one).collect::<Vec<_>>().join("; ")
+    used.iter().map(one).collect::<Vec<_>>().join(" | ")
 }
 
 /// The credit line that exported files (IFC, DXF) carry for the map data of the project:
 /// the attribution with the licence name, empty when there is no map data.
 pub fn export_credit(m: &ddc_model::Model) -> String {
-    [credit_of(&sources_in(m)), grid_credit(m)].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join("; ")
+    [credit_of(&sources_in(m)), grid_credit(m)].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" | ")
 }
 
 fn sources_in(m: &ddc_model::Model) -> Vec<&'static Source> {

@@ -126,7 +126,7 @@ fn great_britain_back_to_etrs89_matches_the_ordnance_survey_test_points() {
 #[test]
 fn great_britain_outside_the_model_and_without_the_grid_is_refused() {
     let s = sys("EPSG:27700");
-    let g = Grids { shift: os_pack().grids.shift.clone(), geoid: None };
+    let g = Grids { shift: os_pack().grids.shift.clone(), ..Default::default() };
     // west of the grid, out in the Atlantic
     assert!(forward(s, Some(&g), -20.0, 50.0, None).unwrap_err().contains("outside"));
     let e = forward(s, None, -1.3, 50.6, None).unwrap_err();
