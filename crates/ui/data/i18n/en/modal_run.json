@@ -1,0 +1,10 @@
+{
+ "cmd.str.modal_run": "Run modal analysis",
+ "cmd.str.modal_run.desc": "Builds the analytical model from the building, takes the mass from member densities and permanent load cases, finds the first natural modes and stores the run. The mode shapes then show in the Design values window and in 3D.",
+ "modal.done": "Modal analysis: {n} modes, first period {t} s. Check by a qualified engineer.",
+ "modal.err.no_members": "Nothing to analyse: the building has no load-bearing column, beam or brace.",
+ "modal.err.no_section": "A load-bearing member has no section or no material: give it a type with both.",
+ "modal.err.unstable": "The structure can move freely: it has no supports or forms a mechanism. Add footings under the columns or connect the members.",
+ "modal.err.no_mass": "The structure has no mass: give the member materials a density or add a permanent load case.",
+ "modal.err.other": "The modal analysis could not run: {why}"
+}

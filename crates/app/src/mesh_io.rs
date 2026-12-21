@@ -183,7 +183,7 @@ pub fn write_ctl(
                 .into_iter()
                 .map(|l| (l.1, l.2))
                 .collect();
-            let o = ddc_io::mesh_dxf::DxfOptions::standard(&set, &levels, units);
+            let o = ddc_io::mesh_dxf::DxfOptions::standard(&set, &levels, units).with_credit(ddc_io::site::web::export_credit(&ed.model));
             ddc_io::mesh_dxf::write_file(&set, &o, path)?;
         }
         Fmt::Step => {

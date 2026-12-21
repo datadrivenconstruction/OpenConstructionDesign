@@ -11,12 +11,11 @@ const RHO: f64 = 7850.0;
 
 #[track_caller]
 fn close(got: f64, want: f64, tol: f64) {
-    use std::io::Write;
     let err = (got - want).abs();
-    // Straight to stderr (not eprintln!), so the deviations stay in the CI log on success.
+    // Captured: raw stderr cut into libtest's "test ... ok" lines and the CI parser lost other tests.
     let at = std::panic::Location::caller();
     let rel = err / want.abs();
-    let _ = writeln!(std::io::stderr(), "BENCH {}:{} got {got:.9e} want {want:.9e} rel {rel:.3e}", at.file(), at.line());
+    eprintln!("BENCH {}:{} got {got:.9e} want {want:.9e} rel {rel:.3e}", at.file(), at.line());
     assert!(err <= tol * want.abs(), "got {got}, want {want}, rel {}", err / want.abs());
 }
 

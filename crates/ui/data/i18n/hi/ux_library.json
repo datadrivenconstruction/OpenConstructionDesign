@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "फ़ैमिली फ़ाइल (.fam, .ddcf) खोलें, जाँचें और मेरी लाइब्रेरी में जोड़ें",
  "ux_library.from_file_off": "यहाँ लाइब्रेरी फ़ोल्डर नहीं है: फ़ैमिली फ़ाइलें डेस्कटॉप ऐप में लोड होती हैं",
  "ux_library.file_filter": "फ़ैमिली फ़ाइलें",
+ "ux_library.part_filter": "3D पुर्जे (STEP, glTF, OBJ)",
  "ux_library.file_title": "फ़ैमिली फ़ाइल लोड करें",
  "ux_library.preview": "{file} का पूर्वावलोकन · फ़ैमिलीज़: {n}",
  "ux_library.add": "मेरी लाइब्रेरी में जोड़ें",

@@ -101,6 +101,9 @@ pub enum ViewCmd {
     OpenSample,
     /// Opens Version history with the question to restore this kept version.
     AskRestore(std::path::PathBuf),
+    /// Stores the assistant's modal run in the open project (unless it holds one for the same
+    /// input) and shows this mode (from 0); nothing is solved again.
+    ModalRun { mode: usize, run: Box<crate::modal_run::Carried> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

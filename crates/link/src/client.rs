@@ -96,6 +96,11 @@ impl RevisionView {
         self.status == "shared" || self.status == "published"
     }
 
+    /// Whether the package held a file of this role, by the manifest the ERP keeps.
+    pub fn has_role(&self, role: &str) -> bool {
+        self.manifest["files"].as_array().is_some_and(|f| f.iter().any(|x| x["role"] == role))
+    }
+
     /// A converter model wrapped by the ERP: its manifest is a `ddc-import/1` record with no files,
     /// so there is no `model.ddc` to open and no element table to diff against.
     pub fn imported(&self) -> bool {
@@ -494,6 +499,15 @@ impl Client {
                 return Ok(book);
             }
         }
+    }
+
+    /// Whether the ERP takes `qto.json` in a revision package. ERPs up to 21.0.0 refuse a package
+    /// with a role they do not know. The role has no answer of its own: the module got it together
+    /// with the element status, so only a valid status answer counts as a yes.
+    pub fn takes_qto(&self, project_id: &str) -> bool {
+        let path = format!("/projects/{project_id}/element-status?offset=0&limit=1");
+        let page: Result<crate::StatusPage, LinkError> = self.get_json(&path, "the element status");
+        page.and_then(|p| p.check(project_id, 0)).is_ok()
     }
 
     /// The parent of the next upload (contract §8): the newest revision waiting or published that is

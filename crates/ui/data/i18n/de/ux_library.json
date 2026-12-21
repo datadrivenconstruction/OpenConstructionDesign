@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "Familiendatei (.fam, .ddcf) öffnen, prüfen und zu „Meine Bibliothek“ hinzufügen",
  "ux_library.from_file_off": "Hier gibt es keinen Bibliotheksordner: Familiendateien lassen sich in der Desktop-App laden",
  "ux_library.file_filter": "Familiendateien",
+ "ux_library.part_filter": "3D-Teile (STEP, glTF, OBJ)",
  "ux_library.file_title": "Familiendatei laden",
  "ux_library.preview": "Vorschau von {file} · Familien: {n}",
  "ux_library.add": "Zu „Meine Bibliothek“ hinzufügen",

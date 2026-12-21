@@ -1,0 +1,6 @@
+{
+ "api.cmd.family_export": "Ehdota perhettä tallennettavaksi 3D-tiedostona (glTF tai STEP)",
+ "ai.tool.family_export": "Valmistellaan perheen 3D-tiedostoa",
+ "ai.family_export.offer": "Tekoälyavustaja ehdottaa perheen {name} viemistä muodossa {ext}",
+ "ai.family_export.save": "Tallenna 3D-tiedostona"
+}

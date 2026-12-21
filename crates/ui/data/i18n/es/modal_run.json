@@ -1,0 +1,10 @@
+{
+ "cmd.str.modal_run": "Ejecutar análisis modal",
+ "cmd.str.modal_run.desc": "Crea el modelo analítico a partir del edificio, toma la masa de las densidades de los elementos y de los casos de carga permanentes, halla los primeros modos propios y guarda el cálculo. Las formas modales aparecen luego en la ventana Valores de diseño y en 3D.",
+ "modal.done": "Análisis modal: {n} modos, primer periodo {t} s. Debe revisarlo un técnico cualificado.",
+ "modal.err.no_members": "Nada que analizar: el edificio no tiene ningún pilar, viga ni arriostramiento portante.",
+ "modal.err.no_section": "Un elemento portante no tiene sección o material: asígnele un tipo con ambos.",
+ "modal.err.unstable": "La estructura puede moverse libremente: no tiene apoyos o forma un mecanismo. Añada zapatas bajo los pilares o una los elementos.",
+ "modal.err.no_mass": "La estructura no tiene masa: dé una densidad a los materiales o añada un caso de carga permanente.",
+ "modal.err.other": "No se pudo ejecutar el análisis modal: {why}"
+}

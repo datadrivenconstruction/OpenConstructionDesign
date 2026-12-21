@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "gbXML を書き出す…",
+ "cmd.data.export_gbxml.desc": "エネルギー解析モデルを gbXML 7.03 ファイルとして保存します。部屋から作る空間、隣接関係のある面、窓とドア、層と U 値を持つ構成を含みます。",
+ "cmd.data.export_idf": "EnergyPlus IDF を書き出す…",
+ "cmd.data.export_idf.desc": "エネルギー解析モデルを EnergyPlus 24.2 の入力ファイル (IDF) として保存します。部屋から作るゾーン、隣接関係のある面、窓とドア、層を持つ構成を含みます。",
+ "fmenu.export.gbxml": "gbXML エネルギーモデル (.gbxml)",
+ "fmenu.export.idf": "EnergyPlus エネルギーモデル (.idf)",
+ "energy.stage.build": "エネルギーモデルを作成中",
+ "energy.saved": "エネルギーモデルを保存しました: {path} ({what})",
+ "energy.saved_notes": "エネルギーモデルを保存しました: {path} ({what})、注記 {n} 件、最初の注記: {first}",
+ "energy.failed": "エネルギーモデルの書き出しに失敗しました: {error}",
+ "energy.cancelled": "エネルギーモデルの書き出しを中止しました。ファイルは書き込まれていません",
+ "api.cmd.export_energy": "エネルギーモデルを gbXML または EnergyPlus に書き出す"
+}

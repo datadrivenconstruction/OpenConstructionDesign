@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "Otvori datoteku obitelji (.fam, .ddcf), provjeri je i dodaj u Moju knjižnicu",
  "ux_library.from_file_off": "Ovdje nema mape knjižnice: datoteke obitelji učitavaju se u desktop aplikaciji",
  "ux_library.file_filter": "Datoteke obitelji",
+ "ux_library.part_filter": "3D dijelovi (STEP, glTF, OBJ)",
  "ux_library.file_title": "Učitaj datoteku obitelji",
  "ux_library.preview": "Pregled datoteke {file} · obitelji: {n}",
  "ux_library.add": "Dodaj u Moju knjižnicu",

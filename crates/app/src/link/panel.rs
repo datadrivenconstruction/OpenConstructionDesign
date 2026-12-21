@@ -497,8 +497,7 @@ fn poll(a: &mut EditorApp, ctx: &egui::Context) {
             match r {
                 Ok(v) => {
                     a.erp.message.clear();
-                    let n = v.number.to_string();
-                    let t = a.sh.cat.tf(if late { "erp.published_late" } else { "erp.published" }, &[("n", &n)]);
+                    let t = sent_text(&a.sh.cat, &v, late);
                     a.sh.toasts.push(Level::Success, t.clone(), None);
                     say(a, Level::Success, t);
                 }
@@ -515,6 +514,16 @@ fn poll(a: &mut EditorApp, ctx: &egui::Context) {
         }
         Done::Status(Err(e)) => fail(a, &e),
     }
+}
+
+/// What the person reads after a send: the revision number, and that the ERP does not take the
+/// quantities yet when they were left out.
+fn sent_text(c: &ddc_ui::i18n::Catalog, v: &RevisionView, late: bool) -> String {
+    let t = c.tf(if late { "erp.published_late" } else { "erp.published" }, &[("n", &v.number.to_string())]);
+    if v.has_role("qto") {
+        return t;
+    }
+    format!("{t}. {}", c.t("erp.no_qto"))
 }
 
 fn adopt(a: &mut EditorApp, session: Session) {
@@ -833,6 +842,26 @@ mod assoc_tests {
 mod tests {
     use super::*;
     use ddc_ui::i18n::{Catalog, Lang};
+
+    #[test]
+    fn a_send_without_quantities_says_so() {
+        let c = Catalog::new(Lang::En);
+        let view = |files: serde_json::Value| -> RevisionView {
+            serde_json::from_value(serde_json::json!({
+                "revision_id": "r", "project_id": "p", "number": 4, "parent_revision_id": null, "status": "shared",
+                "source_kind": "editor", "brief_version": null, "depth_level": "D3", "message": "", "bim_model_id": null,
+                "package_sha256": "a", "package_bytes": 1, "created_at": "2026-12-10T08:05:00Z", "manifest": {"files": files},
+            }))
+            .unwrap()
+        };
+        let old = view(serde_json::json!([{"role": "elements", "path": "elements.parquet"}]));
+        let new = view(serde_json::json!([{"role": "elements", "path": "elements.parquet"}, {"role": "qto", "path": "qto.json"}]));
+        for late in [false, true] {
+            let (o, n) = (sent_text(&c, &old, late), sent_text(&c, &new, late));
+            assert!(o.starts_with(&n) && n.contains('4') && !n.contains("uantities"), "{n}");
+            assert!(o.contains("Quantities were not sent"), "{o}");
+        }
+    }
 
     #[test]
     fn cancel_while_waiting_for_the_reply_is_not_offered() {

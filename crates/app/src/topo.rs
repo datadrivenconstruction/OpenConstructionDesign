@@ -930,18 +930,36 @@ fn h_properties(app: &mut EditorApp) {
     s.site_buf = None;
     s.props_buf = None;
 }
+/// A GeoJSON / CityJSON file goes to the site context; false when the file is something else.
+fn import_site(ed: &mut Editor, path: &std::path::Path) -> bool {
+    let Ok(bytes) = std::fs::read(path) else { return false };
+    if ddc_io::site::detect(&bytes).is_none() {
+        return false;
+    }
+    let msg = match crate::site_ctx::import_file(ed, path, &Default::default()) {
+        Ok(m) => m,
+        Err(e) => format!("{}: {e}", ed.topo.t("site_ctx.err")),
+    };
+    ed.status = Some(msg);
+    true
+}
+
 fn h_import(app: &mut EditorApp) {
     let l = lang(app);
     app.ed.topo.lang = Some(l);
     let title = app.sh.cat.t("topo.import.title");
     let filter = app.sh.cat.t("topo.import.filter");
+    let exts: Vec<&str> = ddc_io::topo::EXTENSIONS.iter().chain(ddc_io::site::EXTENSIONS.iter()).copied().collect();
     let Some(path) = crate::file_pick::Dlg::new()
         .set_title(title)
-        .add_filter(filter, &ddc_io::topo::EXTENSIONS)
+        .add_filter(filter, &exts)
         .pick_file_for("site.toposolid_import")
     else {
         return;
     };
+    if ddc_io::site::is_site_file_name(&path.to_string_lossy()) && import_site(&mut app.ed, &path) {
+        return;
+    }
     window::open_import(&mut app.ed, &path);
 }
 

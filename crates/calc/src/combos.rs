@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Load combinations as data: the factors, psi values and rules of a design code live in
-//! `data/combos/*.json` (each value with its source and clause); this module only expands
+//! `data/combos/*.json` (each value with its source and clause, only from acts their state
+//! publishes free of charge); this module only expands
 //! them over the defined load cases, picks the governing combination per member and writes
 //! the report section. Engines: `en1990` (leading + accompanying actions, psi by category)
-//! and `formula` (fixed formulas over load symbols, ASCE 7 style).
+//! and `formula` (fixed formulas over load symbols).
 //!
 //! Cases of one category are alternatives (one at a time); categories of one action group
 //! act together. Any accompanying action may also be absent ("not acting"), so each rule
@@ -22,23 +23,12 @@ pub const CHECK_NOTE: &str = "Check by a qualified engineer";
 /// Upper bound of generated combinations; beyond it the generator stops with an issue.
 pub const MAX_COMBOS: usize = 5000;
 
-const FILES: [(&str, &str); 11] = [
-    ("en1990_eu", include_str!("../data/combos/en1990_eu.json")),
-    ("en1990_uk", include_str!("../data/combos/en1990_uk.json")),
-    ("en1990_fi", include_str!("../data/combos/en1990_fi.json")),
-    ("en1990_no", include_str!("../data/combos/en1990_no.json")),
+const FILES: [(&str, &str); 4] = [
     ("ntc2018_it", include_str!("../data/combos/ntc2018_it.json")),
-    ("asce7_lrfd", include_str!("../data/combos/asce7_lrfd.json")),
-    ("asce7_asd", include_str!("../data/combos/asce7_asd.json")),
     ("cte_es", include_str!("../data/combos/cte_es.json")),
     ("bsl_jp", include_str!("../data/combos/bsl_jp.json")),
     ("cirsoc301_ar", include_str!("../data/combos/cirsoc301_ar.json")),
-    ("nbc_ca", include_str!("../data/combos/nbc_ca.json")),
 ];
-
-/// Countries whose code follows EN 1990 but whose national annex has no free official text
-/// that could be checked yet (au and tw: no package at all for the same reason).
-const EN_FALLBACK: [&str; 2] = ["at", "nl"];
 
 /// A defined load case as the generator sees it.
 #[derive(Clone, Debug, PartialEq)]
@@ -54,7 +44,7 @@ pub struct GenCombo {
     pub name: String,
     /// One of `ddc_model::COMBO_STATES`.
     pub state: String,
-    /// `<package>:<rule id>` plus the leading action, e.g. `en1990-uk:6.10b lead=wind`.
+    /// `<package>:<rule id>` plus the leading action, e.g. `ntc2018-it:6.10 lead=wind`.
     pub rule: String,
     /// Source and clause of the rule.
     pub cite: String,
@@ -75,12 +65,12 @@ pub struct Package {
     j: J,
 }
 
-fn raw() -> Vec<Map<String, J>> {
-    FILES
+fn raw(files: &[(&str, &str)]) -> Vec<Map<String, J>> {
+    files
         .iter()
         .map(|(n, s)| match serde_json::from_str::<J>(s) {
             Ok(J::Object(m)) => m,
-            _ => panic!("data/combos/{n}.json is not a JSON object"),
+            _ => panic!("{n}.json is not a JSON object"),
         })
         .collect()
 }
@@ -125,9 +115,20 @@ fn s(j: &J) -> String {
     j.as_str().unwrap_or("").to_string()
 }
 
-/// Every package, bases merged.
+/// The files of the built-in packages, as written.
+#[cfg(test)]
+pub(crate) fn built_in() -> Vec<Map<String, J>> {
+    raw(&FILES)
+}
+
+/// Every built-in package.
 pub fn packages() -> Vec<Package> {
-    let all = raw();
+    load(&FILES)
+}
+
+/// The packages of (name, JSON) pairs, bases merged.
+pub(crate) fn load(files: &[(&str, &str)]) -> Vec<Package> {
+    let all = raw(files);
     let by_id = |id: &str| all.iter().find(|m| m["id"] == id).cloned();
     all.iter()
         .map(|m| {
@@ -158,16 +159,12 @@ pub fn package(id: &str) -> Option<Package> {
     packages().into_iter().find(|p| p.id == id)
 }
 
-/// Default package of a country profile id (`uk`, `fi`, `us`, ...); EN 1990 countries without
-/// national annex data get the recommended values and a warning.
+/// Default package of a country profile id (`it`, `es`, ...). A country without one gets a
+/// warning and never the numbers of another norm.
 pub fn package_for_country(country: &str) -> (Option<Package>, Vec<Issue>) {
     let c = country.to_ascii_lowercase();
     if let Some(p) = packages().into_iter().find(|p| p.countries.iter().any(|x| *x == c)) {
         return (Some(p), vec![]);
-    }
-    if EN_FALLBACK.contains(&c.as_str()) {
-        let note = "national annex values are not in the data yet: EN 1990 recommended values used";
-        return (package("en1990-eu"), vec![Issue::warn("combo_na_missing", c, note)]);
     }
     (None, vec![Issue::warn("combo_no_package", c, "no load combination package for this country")])
 }

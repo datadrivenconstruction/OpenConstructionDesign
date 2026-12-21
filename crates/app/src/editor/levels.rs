@@ -481,6 +481,7 @@ impl Editor {
         let mut meshes = cache.own_bodies(self).unwrap_or_else(|| self.scene_drawn().meshes);
         drop(span);
         crate::topo::append_scene(self, &mut meshes);
+        crate::site_ctx::append_scene(self, &mut meshes);
         let (cur, z0) = (self.level, self.elevation);
         // masses of every level once, relative to the current level
         crate::mass_tools::scene_meshes(&self.model, z0, &mut meshes);

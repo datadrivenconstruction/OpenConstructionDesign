@@ -1,0 +1,16 @@
+{
+ "id": "test-annex",
+ "base": "test-en",
+ "title": "Test package test-annex",
+ "countries": [],
+ "status": "test",
+ "sources": {
+  "T": {"title": "Test values, taken from no norm", "url": "https://example.org/test"}
+ },
+ "psi": {
+  "wind": {"v": [0.55, 0.1, 0.0], "source": "T", "clause": "test row"}
+ },
+ "rules_patch": {
+  "6.10b": {"g": ["0.9*1.7", "0.8"], "source": "T", "clause": "test row"}
+ }
+}
