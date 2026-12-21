@@ -873,6 +873,11 @@ pub fn route_tree_sized(
         }
         Source::Terminal(st) => {
             let (e, dir, _) = escape(st, rules, None);
+            if std::env::var_os("DDC_LAYOUT_TRACE").is_some() {
+                let n = g.s.lat.node(e);
+                let open = n.map(|n| g.s.lat.open(n));
+                eprintln!("MEP-SOURCE port {:.2?} dir {:.2?} escape {e:.2?} node {n:?} open {open:?} layers {:.2?}", st.at, st.dir, rules.layers);
+            }
             if let Some(n) = g.s.lat.node(e) {
                 g.s.seed_port(n, dir.map(|d| d ^ 1));
             }
