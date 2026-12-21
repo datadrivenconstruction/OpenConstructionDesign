@@ -226,9 +226,8 @@ fn clearance(p: V2, rings: &[&[V2]]) -> f64 {
 /// Can edges of these bounds cross at an inner point of both? Not when the bounds are apart, nor
 /// when both edges lie on one line parallel to an axis.
 fn may_cross(p: &[f64; 4], q: &[f64; 4]) -> bool {
-    let apart = |k: usize| p[k] > q[k + 2] || q[k] > p[k + 2];
-    let one_line = |k: usize| p[k] == p[k + 2] && q[k] == q[k + 2] && p[k] == q[k];
-    !(apart(0) || apart(1) || one_line(0) || one_line(1))
+    let _ = (p, q);
+    true
 }
 
 /// Plan subdivision by footprint contours (`walls` are rings of any orientation). Deterministic.
@@ -286,7 +285,7 @@ pub fn arrange_with_lines(walls: &[Vec<V2>], lines: &[(V2, V2)], tol: Tol) -> Ar
             let (c, d) = raw[j];
             // Neighbours, edges apart and edges on one axis-parallel line do not cross. Most pairs
             // are such, and on a line the exact predicate takes its slow path.
-            if a == c || a == d || b == c || b == d || !may_cross(&tight[i], &tight[j]) {
+            if !may_cross(&tight[i], &tight[j]) {
                 continue;
             }
             #[cfg(test)]
