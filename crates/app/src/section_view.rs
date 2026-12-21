@@ -9,6 +9,7 @@ use crate::editor::{Editor, Sel};
 use crate::ui_kit::Tokens;
 use crate::units::format_length;
 use ddc_geom::{v2, V2};
+use ddc_model::cut_join::{CutEdge, Joined};
 use ddc_model::{LineClass, PlanView as Drawing, SectionSpec, ViewKind, ViewPrim};
 use egui::{self, Color32, Pos2, Sense, Stroke, Vec2};
 
@@ -43,6 +44,8 @@ pub struct SectionView {
     edit: crate::section_edit::SectionEdit,
     /// The section's crop region: frame, drag and the clip of what is drawn.
     crop: crate::plan_crop::CropUi,
+    /// The cuts of the section as they meet, with the primitives they were joined from.
+    joined: Option<(Vec<ViewPrim>, Joined)>,
 }
 
 /// (level of a plan or none, view, editor revision).
@@ -498,6 +501,18 @@ impl SectionView {
         };
 
         vis.filter_drawing(ed, &mut d);
+        // parts hidden on screen give their place back, so the cuts join after the filter
+        let mut lines = vec![];
+        if plan_level.is_none() {
+            if self.joined.as_ref().is_none_or(|j| j.0 != d.prims) {
+                let j = ddc_model::cut_join::join(&d.prims);
+                self.joined = Some((d.prims.clone(), j));
+            }
+            if let Some((_, j)) = &self.joined {
+                d.prims.clone_from(&j.prims);
+                lines.clone_from(&j.lines);
+            }
+        }
         let key = plan_level.map_or(ddc_model::ViewKey::Section(id), ddc_model::ViewKey::Plan);
         let gfx = crate::view_gfx_ui::layer(ed, key);
         gfx.paint.retain_prims(&mut d.prims);
@@ -715,7 +730,7 @@ impl SectionView {
             }
         }
         let hatch_st = Stroke::new(0.6, t.cut.gamma_multiply(0.35));
-        for p in &d.prims {
+        for (i, p) in d.prims.iter().enumerate() {
             if let ViewPrim::SectionCut {
                 table,
                 element,
@@ -746,17 +761,23 @@ impl SectionView {
                     *element,
                     if k == 3 || k == 4 { lw[1] } else { lw[0] },
                 );
-                let st = t.ov().state(
-                    sel,
-                    is_hot,
-                    Stroke::new(w, gfx.line_at(table, *element, t.cut)),
-                );
-                for r in &all {
-                    let mut pts = r.clone();
-                    if let Some(&f) = pts.first() {
-                        pts.push(f);
+                let line = gfx.line_at(table, *element, t.cut);
+                let st = |w: f32| t.ov().state(sel, is_hot, Stroke::new(w, line));
+                let Some(own) = lines.get(i).filter(|_| !sel && !is_hot) else {
+                    for r in all {
+                        painter.add(egui::Shape::closed_line(r, st(w)));
                     }
-                    painter.add(egui::Shape::line(pts, st));
+                    continue;
+                };
+                for l in own {
+                    let w = match l.kind {
+                        CutEdge::Outer => w,
+                        CutEdge::Joint => w.min(lw[1]),
+                        CutEdge::Layer => w.min(lw[2]),
+                    };
+                    let pts = l.pts.iter().map(|&q| to_s(q)).collect();
+                    let shape = if l.closed { egui::Shape::closed_line(pts, st(w)) } else { egui::Shape::line(pts, st(w)) };
+                    painter.add(shape);
                 }
             }
         }
