@@ -50,26 +50,68 @@ fn hypotf(x: f32, y: f32) -> f32 {
     (x * x + y * y).sqrt() as f32
 }
 
+/// Probe, not for merge: call sites that take the platform function.
+pub mod probe {
+    use std::cell::RefCell;
+    use std::collections::BTreeSet;
+    use std::panic::Location;
+    pub type At = (&'static str, u32, u32);
+    #[derive(Clone, PartialEq)]
+    pub enum Std { None, All, Only(At), AllBut(At) }
+    thread_local! {
+        pub static SEEN: RefCell<BTreeSet<At>> = const { RefCell::new(BTreeSet::new()) };
+        pub static STD: RefCell<Std> = const { RefCell::new(Std::None) };
+    }
+    #[track_caller]
+    pub(super) fn std_at() -> bool {
+        let l = Location::caller();
+        let at = (l.file(), l.line(), l.column());
+        SEEN.with(|s| { if !s.borrow().contains(&at) { s.borrow_mut().insert(at); } });
+        STD.with(|s| match &*s.borrow() {
+            Std::None => false,
+            Std::All => true,
+            Std::Only(a) => *a == at,
+            Std::AllBut(a) => *a != at,
+        })
+    }
+}
+
 macro_rules! portable {
     ($t:ty, $sincos:ident, $sin:ident, $cos:ident, $tan:ident, $asin:ident, $acos:ident, $atan:ident, $atan2:ident, $hypot:ident,
      $exp:ident, $ln:ident, $log10:ident, $log2:ident, $pow:ident, $cbrt:ident, $tanh:ident) => {
         impl Pm for $t {
-            fn sin_p(self) -> Self { libm::$sin(self) }
-            fn cos_p(self) -> Self { libm::$cos(self) }
-            fn tan_p(self) -> Self { libm::$tan(self) }
-            fn sin_cos_p(self) -> (Self, Self) { libm::$sincos(self) }
-            fn asin_p(self) -> Self { libm::$asin(self) }
-            fn acos_p(self) -> Self { libm::$acos(self) }
-            fn atan_p(self) -> Self { libm::$atan(self) }
-            fn atan2_p(self, x: Self) -> Self { libm::$atan2(self, x) }
-            fn hypot_p(self, o: Self) -> Self { $hypot(self, o) }
-            fn exp_p(self) -> Self { libm::$exp(self) }
-            fn ln_p(self) -> Self { libm::$ln(self) }
-            fn log10_p(self) -> Self { libm::$log10(self) }
-            fn log2_p(self) -> Self { libm::$log2(self) }
-            fn powf_p(self, e: Self) -> Self { libm::$pow(self, e) }
-            fn cbrt_p(self) -> Self { libm::$cbrt(self) }
-            fn tanh_p(self) -> Self { libm::$tanh(self) }
+            #[track_caller]
+            fn sin_p(self) -> Self { if probe::std_at() { self.sin() } else { libm::$sin(self) } }
+            #[track_caller]
+            fn cos_p(self) -> Self { if probe::std_at() { self.cos() } else { libm::$cos(self) } }
+            #[track_caller]
+            fn tan_p(self) -> Self { if probe::std_at() { self.tan() } else { libm::$tan(self) } }
+            #[track_caller]
+            fn sin_cos_p(self) -> (Self, Self) { if probe::std_at() { self.sin_cos() } else { libm::$sincos(self) } }
+            #[track_caller]
+            fn asin_p(self) -> Self { if probe::std_at() { self.asin() } else { libm::$asin(self) } }
+            #[track_caller]
+            fn acos_p(self) -> Self { if probe::std_at() { self.acos() } else { libm::$acos(self) } }
+            #[track_caller]
+            fn atan_p(self) -> Self { if probe::std_at() { self.atan() } else { libm::$atan(self) } }
+            #[track_caller]
+            fn atan2_p(self, x: Self) -> Self { if probe::std_at() { self.atan2(x) } else { libm::$atan2(self, x) } }
+            #[track_caller]
+            fn hypot_p(self, o: Self) -> Self { if probe::std_at() { self.hypot(o) } else { $hypot(self, o) } }
+            #[track_caller]
+            fn exp_p(self) -> Self { if probe::std_at() { self.exp() } else { libm::$exp(self) } }
+            #[track_caller]
+            fn ln_p(self) -> Self { if probe::std_at() { self.ln() } else { libm::$ln(self) } }
+            #[track_caller]
+            fn log10_p(self) -> Self { if probe::std_at() { self.log10() } else { libm::$log10(self) } }
+            #[track_caller]
+            fn log2_p(self) -> Self { if probe::std_at() { self.log2() } else { libm::$log2(self) } }
+            #[track_caller]
+            fn powf_p(self, e: Self) -> Self { if probe::std_at() { self.powf(e) } else { libm::$pow(self, e) } }
+            #[track_caller]
+            fn cbrt_p(self) -> Self { if probe::std_at() { self.cbrt() } else { libm::$cbrt(self) } }
+            #[track_caller]
+            fn tanh_p(self) -> Self { if probe::std_at() { self.tanh() } else { libm::$tanh(self) } }
         }
     };
 }

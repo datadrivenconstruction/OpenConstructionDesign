@@ -68,6 +68,7 @@ impl V2 {
     pub fn cross(self, o: V2) -> f64 {
         self.x * o.y - self.y * o.x
     }
+    #[track_caller]
     pub fn len(self) -> f64 {
         self.x.hypot_p(self.y)
     }

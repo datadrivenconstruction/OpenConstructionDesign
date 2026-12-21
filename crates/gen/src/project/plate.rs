@@ -304,6 +304,10 @@ fn central(base: &Region, zs: &[Vec<Region>], w: f64, d: f64, target: P) -> Opti
         })
         .collect();
     edges.sort_by(|a, b| b.0.site_cmp(1, &a.0));
+    if crate::math::raw(36) {
+        edges.reverse();
+        edges.sort_by(|a, b| b.0.near_cmp(&a.0));
+    }
     let mut dirs: Vec<f64> = vec![];
     for a in edges.iter().map(|e| e.1).chain([0.0, std::f64::consts::FRAC_PI_2]) {
         let a = a.rem_euclid(std::f64::consts::PI);
@@ -776,7 +780,7 @@ impl Planner<'_> {
                 )));
             }
         }
-        let n = (left / SPARE_MAX - crate::math::tol(6, 1e-9)).ceil().max(1.0) as usize;
+        let n = (left / SPARE_MAX - if crate::math::raw(33) { -1e-9 } else { crate::math::tol(6, 1e-9) }).ceil().max(1.0) as usize;
         let mut a = cur;
         for i in 1..=n {
             let b = if i == n {
@@ -1044,7 +1048,9 @@ fn self_cuts_back(zones: &[Zone], ring: usize, cur: f64, stop: f64) -> Vec<f64> 
 
 /// Loop start of a ring: the first full-depth cut on its longest edge.
 fn loop_start(lp: &Lp) -> Option<f64> {
-    let i = if crate::math::raw(32) {
+    let i = if crate::math::raw(34) {
+        lp.rb.edges.iter().enumerate().max_by(|a, b| a.1.len.near_cmp(&b.1.len))?.0
+    } else if crate::math::raw(32) {
         lp.rb.edges.iter().enumerate().max_by(|a, b| a.1.len.total_cmp(&b.1.len))?.0
     } else {
         longest(lp.rb.edges.iter().map(|e| e.len))?
@@ -2524,7 +2530,7 @@ pub(super) fn build(spec: &ProjectSpec) -> Result<GProject, GenError> {
             (l, (e.0 / l, e.1 / l))
         })
         .collect();
-    let u0 = longest(ed.iter().map(|e| e.0)).map_or((1.0, 0.0), |i| ed[i].1);
+    let u0 = if crate::math::raw(35) { (0..ed.len()).max_by(|&a, &b| ed[a].0.near_cmp(&ed[b].0)) } else { longest(ed.iter().map(|e| e.0)) }.map_or((1.0, 0.0), |i| ed[i].1);
     let dirs = vec![u0, (-u0.1, u0.0)];
     let core = if spec.has_stair() {
         let pair = core_pair(spec, area(&base.outer));
@@ -2539,7 +2545,7 @@ pub(super) fn build(spec: &ProjectSpec) -> Result<GProject, GenError> {
             let lp = Lp::new(&rbs[0], d, df);
             let sw0 = end_stair(spec, f0, d)?.0;
             let wide: Vec<(f64, f64)> = lp.spans[0].iter().copied().filter(|(a, b)| b - a >= sw0).collect();
-            if let Some(span) = (if crate::math::raw(32) { wide.iter().copied().max_by(|x, y| (x.1 - x.0).total_cmp(&(y.1 - y.0))) } else { longest(wide.iter().map(|s| s.1 - s.0)).map(|i| wide[i]) }) {
+            if let Some(span) = (if crate::math::raw(34) { wide.iter().copied().max_by(|x, y| (x.1 - x.0).near_cmp(&(y.1 - y.0))) } else if crate::math::raw(32) { wide.iter().copied().max_by(|x, y| (x.1 - x.0).total_cmp(&(y.1 - y.0))) } else { longest(wide.iter().map(|s| s.1 - s.0)).map(|i| wide[i]) }) {
                 let (e, s) = rbs[0].locate(span.0);
                 let eb = &rbs[0].edges[e];
                 let f = Frame { o: eb.at(s, 0.0), u: eb.u };

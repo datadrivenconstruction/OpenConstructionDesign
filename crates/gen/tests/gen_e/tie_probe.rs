@@ -46,18 +46,23 @@ const SITES: [&str; 33] = [
     "loop start and end stair: last of equal",
 ];
 
+const _: usize = SITES.len();
+
 #[test]
 fn tie_sites() {
     let briefs: Vec<_> = suite::load_briefs()
         .into_iter()
         .filter(|b| b.spec["footprint"].is_object() && b.name != "x")
         .collect();
-    let all = (1u64 << SITES.len()) - 1;
-    let mut runs = vec![("all raw".to_string(), all, 1), ("all near".into(), 0, 1), ("near, 4 plans".into(), 0, 4), ("near, 16 plans".into(), 0, 16)];
-    for (k, s) in SITES.iter().enumerate() {
-        runs.push((format!("raw only {s}"), 1 << k, 1));
-        runs.push((format!("near only {s}"), all & !(1 << k), 1));
-    }
+    let v = 1u64 << 33 | 1 << 34;
+    let runs = [
+        ("v u first c first", v, 1),
+        ("v u last c first", v | 1 << 35, 1),
+        ("v u first c last", v | 1 << 36, 1),
+        ("v u last c last", v | 1 << 35 | 1 << 36, 1),
+        ("v u first c raw", v | 1 << 1, 1),
+        ("v close minus", 1 << 34, 1),
+    ];
     for (name, mask, plans) in runs {
         tie_probe(mask, plans);
         let sq = json!({"typology": "office", "floors": 40, "lifts": 8, "features": ["curtain wall", "sprinklers"],
@@ -81,6 +86,49 @@ fn tie_sites() {
                 .filter_map(|m| r.get(m.id).map(|v| format!("{}={v}", m.id)))
                 .collect();
             println!("TIE|{name}|{}|{} {:?}", b.name, m.join(" "), r.refused);
+            let Some(w) = b.spec["footprint"]["width"].as_f64() else { continue };
+            for d in [1e-12, -1e-12, 1e-9, -1e-9] {
+                let mut c = b.clone();
+                c.spec["footprint"]["width"] = (w + d).into();
+                let q = suite::measure(&c);
+                let moved: Vec<String> = suite::METRICS
+                    .iter()
+                    .filter(|m| m.id != suite::RUNTIME && r.get(m.id) != q.get(m.id))
+                    .map(|m| format!("{} {:?}->{:?}", m.id, r.get(m.id), q.get(m.id)))
+                    .collect();
+                if !moved.is_empty() {
+                    println!("TIE|{name}|MOVED {} {d:e}|{}", b.name, moved.join("; "));
+                }
+            }
         }
+    }
+}
+
+/// Which call of the platform math gives the ellipse of main.
+#[test]
+fn tie_ellipse() {
+    use ddc_geom::pm::probe::{At, Std, SEEN, STD};
+    let b = suite::load_briefs().into_iter().find(|b| b.name == "form_ellipse_twist").unwrap();
+    let show = |name: &str, std: Std, w: f64| {
+        STD.with(|s| *s.borrow_mut() = std);
+        let mut c = b.clone();
+        c.spec["footprint"]["width"] = w.into();
+        let r = suite::measure(&c);
+        let m: Vec<String> = ["area_efficiency", "circulation_ratio", "egress_max", "norm_findings", "programme_error"]
+            .iter()
+            .map(|k| format!("{k}={}", r.get(k).unwrap_or(-1.0)))
+            .collect();
+        println!("ELL|{name}|{}", m.join(" "));
+    };
+    tie_probe((1u64 << 33) - 1, 1);
+    for w in [50.0, 50.0 + 1e-12, 50.0 - 1e-12, 50.0 + 1e-9, 50.0 - 1e-9, 50.0 + 1e-6, 50.0 - 1e-6, 50.0 + 1e-3, 50.0 - 1e-3] {
+        show(&format!("std all {w:?}"), Std::All, w);
+        show(&format!("portable {w:?}"), Std::None, w);
+    }
+    let seen: Vec<At> = SEEN.with(|s| s.borrow().iter().copied().collect());
+    println!("ELL|{} sites|", seen.len());
+    for at in seen {
+        show(&format!("std only {at:?}"), Std::Only(at), 50.0);
+        show(&format!("portable only {at:?}"), Std::AllBut(at), 50.0);
     }
 }
