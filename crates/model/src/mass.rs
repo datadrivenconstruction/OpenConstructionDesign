@@ -1081,6 +1081,15 @@ pub struct MassFace {
     pub material: Option<String>,
 }
 
+/// What a solid form measures as a whole.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MassMeasure {
+    pub mass: i64,
+    pub volume: f64,
+    pub surface: f64,
+    pub material: Option<String>,
+}
+
 /// Form schedule row: a form floor (level) with area and perimeter; the volume and surface
 /// of the whole form are repeated in every row.
 #[derive(Clone, Debug, PartialEq)]
@@ -3015,6 +3024,31 @@ impl Model {
                 .map(|(k, b)| (k, gm::section_rings(&b, z)))
                 .collect(),
         ))
+    }
+
+    /// Volume, surface and the main material of every solid form: the one with the most painted
+    /// face area, none when nothing is painted. Void forms are no quantity; a broken history
+    /// skips its form.
+    pub fn mass_measures(&self) -> Result<Vec<MassMeasure>, Error> {
+        let mut out = vec![];
+        for id in self.masses()? {
+            let Ok(spec) = self.mass(id) else { continue };
+            if spec.void {
+                continue;
+            }
+            let Ok(b) = world(&self.db, &spec) else { continue };
+            let mut by: Vec<(String, f64)> = vec![];
+            for f in faces_of(&self.db, id, &b)? {
+                let Some(m) = f.material else { continue };
+                match by.iter_mut().find(|x| x.0 == m) {
+                    Some(x) => x.1 += f.area,
+                    None => by.push((m, f.area)),
+                }
+            }
+            let material = by.into_iter().max_by(|x, y| x.1.total_cmp(&y.1)).map(|x| x.0);
+            out.push(MassMeasure { mass: id, volume: b.volume().abs(), surface: b.area(), material });
+        }
+        Ok(out)
     }
 
     /// Form schedule by floors (levels inside the form).

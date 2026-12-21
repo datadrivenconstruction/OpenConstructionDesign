@@ -156,6 +156,8 @@
  "fam.type.bed": "Karavot",
  "fam.type.pendent": "Osma",
  "fam.type.booster": "Bosim oshirgich",
+ "fam.type.unit": "Agregat",
+ "fam.type.metered": "Hisoblagichli",
  "fam.type.stair_fan": "Zina ventilyatori",
  "fam.type.slow": "sekin",
  "fam.type.medium": "o'rtacha",
@@ -165,5 +167,8 @@
  "fam.type.genset": "Dizel generator",
  "fam.type.string": "Ip",
  "fam.type.core": "o'zak",
- "fam.type.span": "oraliq"
+ "fam.type.span": "oraliq",
+ "fam.name.heat_generator": "Issiqlik generatori",
+ "fam.name.cooling_cassette": "Sovutish kassetasi",
+ "fam.name.water_entry": "Suv kirishi"
 }

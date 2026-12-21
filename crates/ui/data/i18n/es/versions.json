@@ -29,5 +29,13 @@
  "versions.why.read_only": "La carpeta {folder} es de solo lectura: no se pueden guardar versiones allí. Guarde el proyecto en una carpeta con permiso de escritura",
  "versions.why.full": "El disco de {folder} está lleno: no se puede guardar ninguna versión",
  "versions.why.io": "No se pueden guardar versiones en {folder}: {e}",
- "versions.why.mark_two": "Marque dos versiones para compararlas"
+ "versions.why.mark_two": "Marque dos versiones para compararlas",
+ "versions.name_hint": "Nombre de la versión",
+ "versions.message_hint": "Qué cambió (opcional)",
+ "versions.keep_named": "Guardar versión con nombre",
+ "versions.hint.keep_named": "Guarda el proyecto guardado como versión con nombre; la depuración nunca la elimina",
+ "versions.why.no_name": "Escribe primero un nombre",
+ "versions.hint.named": "{name} de {author}: {message}. Marca para comparar",
+ "versions.named": "Versión «{name}» guardada",
+ "versions.name_failed": "No se guardó la versión con nombre: {e}"
 }

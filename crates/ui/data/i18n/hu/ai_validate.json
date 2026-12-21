@@ -8,6 +8,7 @@
  "ai.issue.material_unknown": "Nincs „{0}” nevű anyag a projektben: az alkalmazás alapértelmezett tulajdonságokkal hozna létre újat",
  "ai.issue.material_suggest": "Nincs „{0}” nevű anyag a projektben: az alkalmazás új anyagot hozna létre. A(z) „{1}” anyagot értette?",
  "ai.issue.conflict": "Ez a tétel nem futtatható: {0}",
+ "ai.issue.layout_old": "Az épület megváltozott e rendszerek elrendezése után, az elrendezés elavult",
  "ai.issue.too_large": "{0} elem változna, ami meghaladja a(z) {1} korlátot. Engedély szükséges",
  "ai.issue.replan_failed": "A tervet nem lehetett újraszámítani. A modell új másolata készül",
  "ai.issue.rule_more": "Az első {0} után további {1} szabálytalálat nem szerepel a listában. Az összes megtekintéséhez futtassa az ellenőrzéseket a modellen",

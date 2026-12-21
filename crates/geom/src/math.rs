@@ -20,6 +20,18 @@ impl Default for Tol {
     }
 }
 
+impl Tol {
+    /// Share of a body's extent used as its length tolerance below `cap`.
+    pub const REL: f64 = 1e-7;
+
+    /// Length tolerance from the body's bounding-box diagonal: `REL * diag`, never above `cap`
+    /// (building-scale bodies keep the absolute tolerance) and never below 1e-12 m.
+    pub fn for_extent(diag: f64, cap: Tol) -> Tol {
+        let l = if diag.is_finite() && diag > 0.0 { (diag * Self::REL).clamp(1e-12, cap.length) } else { cap.length };
+        Tol { length: l, angle: cap.angle }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct V2 {
     pub x: f64,

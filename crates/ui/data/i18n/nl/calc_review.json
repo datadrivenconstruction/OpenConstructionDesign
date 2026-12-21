@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Controle door ingenieur",
+ "calc.review.unchecked": "Nog niet gecontroleerd door een gekwalificeerde ingenieur",
+ "calc.review.checked": "Gecontroleerd door {by} op {date}",
+ "calc.review.changed": "Gewijzigd sinds de controle door {by} op {date}: opnieuw controleren",
+ "calc.review.name": "Gecontroleerd door (naam)",
+ "calc.review.mark": "Markeren als gecontroleerd",
+ "calc.review.mark_tip": "Legt deze naam en de datum van vandaag vast voor het huidige resultaat.",
+ "calc.review.mark_off": "Voer eerst de naam van de ingenieur in.",
+ "calc.review.reason": "Reden van verwijdering",
+ "calc.review.clear": "Controlemarkering verwijderen",
+ "calc.review.clear_tip": "Verwijdert de markering; naam, datum en reden blijven in het logboek.",
+ "calc.review.clear_off": "Voer eerst uw naam en een reden in.",
+ "calc.review.note": "Berekende waarden moeten vóór gebruik worden gecontroleerd door een gekwalificeerde ingenieur.",
+ "calc.review.kind.structural": "Constructieve berekening",
+ "calc.review.kind.heating": "Verwarmings- en koellasten",
+ "calc.review.report.checked": "Gecontroleerd door",
+ "calc.review.report.changed": "Gewijzigd sinds de controle door"
+}

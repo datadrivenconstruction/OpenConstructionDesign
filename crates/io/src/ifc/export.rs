@@ -487,6 +487,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         &[obj_type, long_name, phase, list(&[ctx]), r(units)],
     );
     projinfo::pset(&mut c, project, &info);
+    projinfo::review_pset(&mut c, project, model);
     let addr = projinfo::address(&mut c, &info);
 
     // --- site, building
@@ -2913,6 +2914,22 @@ mod tests {
             .filter(|l| l.contains("IFCQUANTITYVOLUME('NetVolume'"))
             .map(|l| l.rsplit(',').nth(1).unwrap().parse::<f64>().unwrap())
             .sum()
+    }
+
+    /// A services opening at a slab's edge is exported as a notch in the slab's profile, not as
+    /// an opening element, and its net volume is exact.
+    #[test]
+    fn a_notch_at_the_slab_edge_is_in_the_profile() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let st = m.add_slab_type("floor", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }]).unwrap();
+        let outer = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+        let slab = m.add_slab(&ddc_model::SlabSpec { level: l, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+        let notch = vec![(2.0, 3.8), (2.3, 3.8), (2.3, 4.0), (2.0, 4.0)];
+        m.mep_build(&ddc_model::MepBuild { holes: vec![(slab, notch)], ..Default::default() }).unwrap();
+        let t = export_ifc(&m).unwrap();
+        assert_eq!(count(&t, "IFCOPENINGELEMENT"), 0);
+        assert!((net_sum(&t) - (24.0 - 0.06) * 0.2).abs() < 1e-6, "{}", net_sum(&t));
     }
 
     /// Storey elevations are the model's own levels (the sum of the storey heights below), not

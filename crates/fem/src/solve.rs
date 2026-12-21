@@ -68,19 +68,21 @@ pub struct Solution {
     pub work: f64,
 }
 
-const NONE: usize = usize::MAX;
+pub(crate) const NONE: usize = usize::MAX;
 
-struct Elem {
-    l: f64,
-    rot: [V3; 3],
-    t: M12,
+pub(crate) struct Elem {
+    pub l: f64,
+    pub rot: [V3; 3],
+    pub t: M12,
     k: M12,
     kfull: M12,
-    rel: [bool; 12],
+    pub rel: [bool; 12],
     props: Props,
     start: V3,
-    nodes: [usize; 2],
-    rho_a: f64,
+    pub nodes: [usize; 2],
+    pub rho_a: f64,
+    /// Polar mass moment per length, density * (Iy + Iz).
+    pub rho_ip: f64,
 }
 
 impl Elem {
@@ -95,7 +97,7 @@ impl Elem {
         }
         o
     }
-    fn gdof(&self, k: usize) -> usize {
+    pub(crate) fn gdof(&self, k: usize) -> usize {
         6 * self.nodes[k / 6] + k % 6
     }
 }
@@ -232,6 +234,7 @@ fn build(fr: &Frame, opt: &Options) -> Result<Vec<Elem>, FemError> {
             start,
             nodes: [m.i, m.j],
             rho_a: mat.density * sec.a,
+            rho_ip: mat.density * (sec.iy + sec.iz),
         });
     }
     Ok(out)
@@ -476,8 +479,18 @@ impl CaseResult {
     }
 }
 
-/// Solves every load case with one factorization, then combinations and envelopes.
-pub fn solve(fr: &Frame, opt: &Options) -> Result<Solution, FemError> {
+/// Validated, assembled and factored stiffness shared by the static and modal solvers.
+pub(crate) struct Asm {
+    pub restr: Vec<[Restraint; 6]>,
+    pub els: Vec<Elem>,
+    pub eq: Vec<usize>,
+    pub sky: Skyline,
+    pub kdiag: Vec<f64>,
+    /// Unfactored stiffness (kept only for the modal Sturm check).
+    pub kraw: Skyline,
+}
+
+pub(crate) fn assemble(fr: &Frame, opt: &Options, keep: bool) -> Result<Asm, FemError> {
     validate(fr, opt)?;
     let nn = fr.nodes.len();
     let restr = restraints(fr);
@@ -535,10 +548,20 @@ pub fn solve(fr: &Frame, opt: &Options) -> Result<Solution, FemError> {
             }
         }
     }
+    let kdiag: Vec<f64> = (0..neq).map(|q| sky.get(q, q)).collect();
+    let kraw = if keep { sky.clone() } else { Skyline::new(Vec::new()) };
     sky.factor(opt.pivot_tol).map_err(|q| {
         let (node, dof) = owner[q];
         FemError::Mechanism { node, dof }
     })?;
+    Ok(Asm { restr, els, eq, sky, kdiag, kraw })
+}
+
+/// Solves every load case with one factorization, then combinations and envelopes.
+pub fn solve(fr: &Frame, opt: &Options) -> Result<Solution, FemError> {
+    let Asm { restr, els, eq, sky, kdiag, .. } = assemble(fr, opt, false)?;
+    let nn = fr.nodes.len();
+    let neq = kdiag.len();
 
     let all: Vec<Vec<Vec<MLoad>>> =
         fr.cases.iter().map(|c| member_loads(fr, &els, c)).collect::<Result<_, _>>()?;

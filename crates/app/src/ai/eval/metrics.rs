@@ -48,6 +48,10 @@ pub struct CaseMetrics {
     pub undo_steps: i64,
     /// Why the case did not run or ended badly.
     pub note: String,
+    /// Sanity errors (`ai::sanity`) the run left that the base model did not have.
+    pub sanity: u32,
+    /// Most critic cycles one turn of the run used.
+    pub rounds: u32,
 }
 
 impl CaseMetrics {
@@ -64,6 +68,8 @@ impl CaseMetrics {
             wall_s: 0.0,
             undo_steps: 0,
             note: String::new(),
+            sanity: 0,
+            rounds: 0,
         }
     }
 
@@ -135,6 +141,8 @@ pub fn ledger_line(info: &RunInfo, cases: &[CaseMetrics]) -> J {
         "tokens": {"in": ran.iter().map(|c| c.tokens_in).sum::<u64>(), "out": ran.iter().map(|c| c.tokens_out).sum::<u64>()},
         "usd": ran.iter().map(|c| c.usd).sum::<f64>(),
         "refusals": refusals,
+        "sanity_errors": ran.iter().map(|c| c.sanity).sum::<u32>(),
+        "critic_rounds": ran.iter().map(|c| c.rounds).sum::<u32>(),
         "wall_s": info.wall_s,
         "per_case": cases.iter().map(|c| json!({
             "id": c.id, "status": c.status.as_str(), "pass": c.pass(), "failed_oracles": c.failed_oracles(),

@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Kiểm tra của kỹ sư",
+ "calc.review.unchecked": "Chưa được kỹ sư có chuyên môn kiểm tra",
+ "calc.review.checked": "Đã kiểm tra bởi {by} vào {date}",
+ "calc.review.changed": "Đã thay đổi sau lần kiểm tra của {by} vào {date}: hãy kiểm tra lại",
+ "calc.review.name": "Người kiểm tra (tên)",
+ "calc.review.mark": "Đánh dấu đã kiểm tra",
+ "calc.review.mark_tip": "Ghi tên này và ngày hôm nay cho kết quả hiện tại.",
+ "calc.review.mark_off": "Hãy nhập tên kỹ sư trước.",
+ "calc.review.reason": "Lý do gỡ bỏ",
+ "calc.review.clear": "Gỡ dấu kiểm tra",
+ "calc.review.clear_tip": "Gỡ dấu; tên, ngày và lý do vẫn nằm trong nhật ký.",
+ "calc.review.clear_off": "Hãy nhập tên của bạn và lý do trước.",
+ "calc.review.note": "Các giá trị tính toán phải được kỹ sư có chuyên môn kiểm tra trước khi sử dụng.",
+ "calc.review.kind.structural": "Phân tích kết cấu",
+ "calc.review.kind.heating": "Tải nhiệt sưởi và làm mát",
+ "calc.review.report.checked": "Kiểm tra bởi",
+ "calc.review.report.changed": "Đã thay đổi sau lần kiểm tra của"
+}

@@ -359,11 +359,17 @@ impl Scene {
     /// the zero or mostly below it.
     pub fn grade(&self) -> f32 {
         let Some(b) = self.bounds else { return 0.0 };
-        let terrain = self.meshes.iter().any(|m| (20..=25).contains(&crate::style::base_tag(m.tag)));
-        if !terrain && b.min.z < 0.0 && b.max.z > -b.min.z {
-            0.0
-        } else {
-            b.min.z
+        let terrain_low = self
+            .meshes
+            .iter()
+            .filter(|m| (20..=25).contains(&crate::style::base_tag(m.tag)))
+            .flat_map(|m| m.positions.iter().map(|p| p[2]))
+            .reduce(f32::min);
+        match terrain_low {
+            // the site's own surface, not the footings and cellars under it
+            Some(z) => z,
+            None if b.min.z < 0.0 && b.max.z > -b.min.z => 0.0,
+            None => b.min.z,
         }
     }
 
@@ -433,6 +439,7 @@ mod edge_tests {
         assert_eq!(at(vec![body(0, 300.0, 306.0)]), 300.0, "a site far above zero");
         assert_eq!(at(vec![body(0, -9.0, -2.0)]), -9.0, "all below zero");
         assert_eq!(at(vec![body(0, 0.0, 6.0), body(20, -2.0, 1.0)]), -2.0, "its own terrain");
+        assert_eq!(at(vec![body(0, -2.5, 18.0), body(21, 0.0, 0.05)]), 0.0, "the lawn, not the footings under it");
         assert_eq!(Scene::default().grade(), 0.0);
     }
 

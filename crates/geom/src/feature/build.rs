@@ -3,14 +3,16 @@
 //! Rebuild: nodes in timeline order up to the roll-back marker. A node's key hashes its op
 //! number, its definition, its resolved argument values and its inputs' keys; the [`Cache`]
 //! keeps outputs by key, so after an edit only nodes whose key changed are built again (the
-//! edited node and what depends on it). Suppressed modifiers forward their first input;
+//! edited node and what depends on it). Users see an input through a digest of its output, not
+//! its key: a node rebuilt to the same output (an equivalent expression, a no-op edit) leaves its
+//! dependents cached (early cutoff). Suppressed modifiers forward their first input;
 //! a failing modifier forwards its input and reports why.
 
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{Hash, Hasher};
 
-use super::ops::TOL;
+use super::ops::{self, TOL};
 use super::{fit, FeatureError, Kind, Node, NodeId, PlaneKind, Registry, Shape, Timeline};
 use crate::component::expr::{self, Q};
 use crate::csg::{ftag, tag_op, Body, BoolOp, Poly, LOCAL_BITS};
@@ -132,7 +134,7 @@ impl Rebuild {
 /// Outputs by node key, oldest dropped first.
 #[derive(Debug)]
 pub struct Cache {
-    map: HashMap<u64, (Out, gm::FaceKeys)>,
+    map: HashMap<u64, (Out, gm::FaceKeys, u64)>,
     order: VecDeque<u64>,
     cap: usize,
 }
@@ -157,13 +159,13 @@ impl Cache {
     pub fn is_empty(&self) -> bool {
         self.map.is_empty()
     }
-    fn get(&mut self, k: u64) -> Option<(Out, gm::FaceKeys)> {
+    fn get(&mut self, k: u64) -> Option<(Out, gm::FaceKeys, u64)> {
         let o = self.map.get(&k)?.clone();
         self.order.retain(|x| *x != k);
         self.order.push_back(k);
         Some(o)
     }
-    fn put(&mut self, k: u64, o: (Out, gm::FaceKeys)) {
+    fn put(&mut self, k: u64, o: (Out, gm::FaceKeys, u64)) {
         if self.map.insert(k, o).is_none() {
             self.order.push_back(k);
         }
@@ -193,6 +195,24 @@ fn resolve(n: &Node, env: &HashMap<String, Q>, reg: &Registry) -> Result<Vec<f64
             }
         })
         .collect()
+}
+
+/// Content digest of an output: exact coordinates and face tags (tags carry the op).
+fn digest(o: &Out) -> u64 {
+    let mut h = DefaultHasher::new();
+    match o {
+        Out::Profile(p) => format!("{p:?}").hash(&mut h),
+        Out::Solid(b) => {
+            for p in &b.polys {
+                p.tag.hash(&mut h);
+                p.pts.len().hash(&mut h);
+                for v in &p.pts {
+                    [v.x, v.y, v.z].iter().for_each(|c| c.to_bits().hash(&mut h));
+                }
+            }
+        }
+    }
+    h.finish()
 }
 
 fn key(op: u32, n: &Node, vals: &[f64], ins: &[u64]) -> u64 {
@@ -387,7 +407,10 @@ fn eval(
             gm::blend(&sec).map_err(|e| e.to_string())?
         }
         Kind::Boolean { op: bop, .. } => {
-            let out = solid(ins[0])?.boolean(solid(ins[1])?, *bop, TOL);
+            let (a, b) = (solid(ins[0])?, solid(ins[1])?);
+            // the larger operand sets the scale: a tiny tool in a big body keeps the big tolerance
+            let t = if ops::tol(a).length >= ops::tol(b).length { ops::tol(a) } else { ops::tol(b) };
+            let out = a.boolean(b, *bop, t);
             if out.is_empty() {
                 return Err("boolean result is empty".into());
             }
@@ -460,7 +483,7 @@ pub fn rebuild(
             let got = resolve(n, &env, reg).and_then(|vals| {
                 let k = key(op, n, &vals, &ins.iter().map(|x| x.0).collect::<Vec<_>>());
                 match cache.get(k) {
-                    Some((o, keys)) => Ok((k, o, keys, true)),
+                    Some((o, keys, d)) => Ok((d, o, keys, true)),
                     None => {
                         let mut keys = n.keys.clone();
                         let ins: Vec<&Out> = ins.iter().map(|x| &x.1).collect();
@@ -469,8 +492,9 @@ pub fn rebuild(
                             next: tl.next_id,
                         };
                         let o = eval(n, &vals, &ins, &env, reg, op, &mut keys, sh)?;
-                        cache.put(k, (o.clone(), keys.clone()));
-                        Ok((k, o, keys, false))
+                        let d = digest(&o);
+                        cache.put(k, (o.clone(), keys.clone(), d));
+                        Ok((d, o, keys, false))
                     }
                 }
             });

@@ -156,6 +156,8 @@
  "fam.type.bed": "Ágy",
  "fam.type.pendent": "Függő",
  "fam.type.booster": "Nyomásfokozó",
+ "fam.type.unit": "Egység",
+ "fam.type.metered": "Mérős",
  "fam.type.stair_fan": "Lépcsőházi ventilátor",
  "fam.type.slow": "lassú",
  "fam.type.medium": "közepes",
@@ -165,5 +167,8 @@
  "fam.type.genset": "Áramfejlesztő",
  "fam.type.string": "Húr",
  "fam.type.core": "mag",
- "fam.type.span": "fesztáv"
+ "fam.type.span": "fesztáv",
+ "fam.name.heat_generator": "Hőtermelő",
+ "fam.name.cooling_cassette": "Hűtőkazetta",
+ "fam.name.water_entry": "Vízbekötés"
 }

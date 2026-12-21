@@ -179,6 +179,87 @@ fn chamfer_and_fillet_remove_exact_amounts() {
     assert!((f.area() - area).abs() < 1e-12, "{} vs {area}", f.area());
 }
 
+/// Block 3 x 3 x 1 with a groove across the middle of the top: the top face (tag 1) meets the
+/// face of tag 2 along two edges, left and right of the groove. Returns the bar and its edge axis.
+fn grooved() -> (Body, usize) {
+    let bar = cuboid(v3(0., 0., 0.), v3(3., 3., 1.));
+    let e = edge_between(&bar, 1, 2, 1e-9).expect("top edge");
+    let axis = if (e.b - e.a).x.abs() > 0.5 { 0 } else { 1 };
+    let cut = if axis == 0 {
+        cuboid(v3(1., -1., 0.5), v3(2., 4., 2.))
+    } else {
+        cuboid(v3(-1., 1., 0.5), v3(4., 2., 2.))
+    };
+    (bar.subtract(&cut, T), axis)
+}
+
+#[test]
+fn faces_meeting_along_several_edges_name_each_one() {
+    let (g, axis) = grooved();
+    closed(&g);
+    let es = edges_between(&g, 1, 2, 1e-9).unwrap();
+    assert_eq!(es.len(), 2, "{es:?}");
+    let at = |v: ddc_geom::V3| [v.x, v.y, v.z][axis];
+    let mid = |e: &Edge| at((e.a + e.b) * 0.5);
+    assert!(mid(&es[0]) < 1.0 && mid(&es[1]) > 2.0, "order by midpoint");
+    // the longest stays edge 0, as edge_between picks it
+    let one = edge_nth(&g, 1, 2, 0, 1e-9).unwrap();
+    assert!((mid(&one) - mid(&es[0])).abs() < 1e-12);
+    assert!(edge_nth(&g, 1, 2, 2, 1e-9).is_err());
+    for (n, removed_side) in [(0usize, 0.5), (1, 2.5)] {
+        let e = edge_nth(&g, 1, 2, n, 1e-9).unwrap();
+        let c = chamfer(&g, &e, 0.2, 9, T).unwrap();
+        closed(&c);
+        assert!((g.volume() - c.volume() - 0.02).abs() < 1e-12, "edge {n}");
+        let q = (e.a + e.b) * 0.5;
+        // just inside the corner the chamfer cuts away, at `x` along the edge axis
+        let probe = |x: f64| {
+            let mut v = [q.x, q.y, q.z];
+            v[axis] = x;
+            v3(v[0], v[1], v[2]) - (e.n1 + e.n2) * 0.01
+        };
+        assert!(!c.contains(probe(removed_side)), "edge {n} cut on its side");
+        assert!(c.contains(probe(3.0 - removed_side)), "edge {n} keeps the other side");
+    }
+}
+
+#[test]
+fn variable_fillet_removes_the_prismatoid_amount() {
+    let b = unit();
+    let e = edge_between(&b, 1, 2, 1e-9).expect("top/front edge");
+    let len = (e.b - e.a).len();
+    let seg = 16;
+    // removed section area at unit radius (see the constant fillet above)
+    let k = 1.0 - seg as f64 * 0.5 * (PI / 2.0 / seg as f64).sin();
+    for (r0, r1) in [(0.1, 0.3), (0.3, 0.05), (0.2, 0.2)] {
+        let f = fillet_variable(&b, &e, r0, r1, seg, 9, T).unwrap();
+        closed(&f);
+        let want = 1.0 - k * len * (r0 * r0 + r0 * r1 + r1 * r1) / 3.0;
+        assert!((f.volume() - want).abs() < 1e-9, "{r0}->{r1}: {} vs {want}", f.volume());
+        assert!(f.polys.iter().any(|p| p.tag == ftag(9, 2)));
+    }
+    assert!(fillet_variable(&b, &e, 0.1, 0.0, seg, 9, T).is_err());
+}
+
+#[test]
+fn variable_fillet_fills_a_concave_edge() {
+    // L profile in xz extruded along y: the inner edge between sides 4 and 5 is concave
+    let ring = [(0., 0.), (2., 0.), (2., 1.), (1., 1.), (1., 2.), (0., 2.)].map(|(x, z)| v3(x, 0., z));
+    let l = prism_tagged(&ring, v3(0., 1., 0.), &[2, 3, 4, 5, 6, 7], 0, 1);
+    closed(&l);
+    let v0 = l.volume();
+    assert!((v0 - 3.0).abs() < 1e-12);
+    let seg = 16;
+    let k = 1.0 - seg as f64 * 0.5 * (PI / 2.0 / seg as f64).sin();
+    let e = edge_between(&l, 4, 5, 1e-9).expect("inner edge");
+    assert!(e.concave());
+    let len = (e.b - e.a).len();
+    let f = fillet_variable(&l, &e, 0.1, 0.25, seg, 9, T).unwrap();
+    closed(&f);
+    let want = v0 + k * len * (0.01 + 0.025 + 0.0625) / 3.0;
+    assert!((f.volume() - want).abs() < 1e-9, "{} vs {want}", f.volume());
+}
+
 #[test]
 fn shell_and_offset_of_convex_forms() {
     let b = cuboid(v3(0., 0., 0.), v3(2., 2., 2.));

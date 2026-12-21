@@ -11,11 +11,13 @@ mod blob;
 pub mod combos;
 pub mod loads;
 pub mod run;
+pub mod seismic;
 pub mod tributary;
 
 pub use adapter::{build_input, CalcInput, CaseLoads, Seg};
 pub use blob::{read_blob, write_blob, Blob};
-pub use run::{run, solve_input, CaseCheck, RunOptions, RunOutcome};
+pub use run::{run, solve_input, solve_input_modal, CaseCheck, RunOptions, RunOutcome};
+pub use seismic::{seismic_from_profile, spectrum_from_profile, ModalOutcome, ModalSpec, SeismicSpec};
 
 /// Solver identity stored in `calc_run.fem_version`.
 pub const FEM_VERSION: &str = "ddc-fem linear-frame 1";

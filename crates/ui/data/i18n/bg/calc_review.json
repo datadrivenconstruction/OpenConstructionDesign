@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "Проверка от инженер",
+ "calc.review.unchecked": "Още не е проверено от квалифициран инженер",
+ "calc.review.checked": "Проверено от {by} на {date}",
+ "calc.review.changed": "Променено след проверката от {by} на {date}: проверете отново",
+ "calc.review.name": "Проверено от (име)",
+ "calc.review.mark": "Отбележи като проверено",
+ "calc.review.mark_tip": "Записва това име и днешната дата за текущия резултат.",
+ "calc.review.mark_off": "Първо въведете името на инженера.",
+ "calc.review.reason": "Причина за премахване",
+ "calc.review.clear": "Премахни отметката за проверка",
+ "calc.review.clear_tip": "Премахва отметката; името, датата и причината остават в дневника.",
+ "calc.review.clear_off": "Първо въведете вашето име и причина.",
+ "calc.review.note": "Изчислените стойности трябва да се проверят от квалифициран инженер преди употреба.",
+ "calc.review.kind.structural": "Конструктивен анализ",
+ "calc.review.kind.heating": "Натоварвания за отопление и охлаждане",
+ "calc.review.report.checked": "Проверено от",
+ "calc.review.report.changed": "Променено след проверката от"
+}

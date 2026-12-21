@@ -1241,8 +1241,13 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         standard: opt.standard.clone(),
         fields: fields.clone(),
     };
-    let tables = scope.tables(m, ctx, schedule_tables(opt, m, ctx)?)?;
-    let mut sheets = number_sheets(view_sheets, &tables, &papers, revisions.last(), text, &def);
+    let mut tables = scope.tables(m, ctx, schedule_tables(opt, m, ctx)?)?;
+    if opt.stage != Stage::Basic && opt.schedules {
+        // after the schedules: the tables before keep main's flow, so a schedule that grows wraps beside its neighbour
+        tables.extend(legend_tables(m, &def(String::new(), String::new(), ""), ctx)?);
+    }
+    let series = numbering(m, opt)? == NCS;
+    let mut sheets = number_sheets(view_sheets, &tables, &papers, revisions.last(), series, text, &def);
     if let (Some(s), Some(c)) = (scope.stored(), sheets.first_mut()) {
         c.def.fields.insert(DSET_SCOPE.into(), s);
     }
@@ -1793,6 +1798,49 @@ fn packed_sheets(items: &[Item], key: &str, names: &[&str], scales: &[f64], lay:
     Ok(out)
 }
 
+/// Sheet numbering of the US National CAD Standard: a series digit by sheet type.
+pub const NCS: &str = "ncs";
+/// Project field choosing the numbering: `ncs` or `sequential`; missing: the standard's own.
+pub const NUMBERING_FIELD: &str = "sheet_numbering";
+const SERIES_SCHEDULES: usize = 6;
+
+/// The numbering the set takes: the project's field (or the options' stamp value), else the
+/// drawing standard's, else sequential.
+fn numbering(m: &Model, opt: &DsetOptions) -> Result<String, SheetError> {
+    let own = opt.stamp.get(NUMBERING_FIELD).cloned().or(m.project_fields().map_err(me)?.remove(NUMBERING_FIELD));
+    let std = data()["standards"][opt.standard.as_str()]["numbering"].as_str().map(str::to_string);
+    let n = own.or(std).map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty()).unwrap_or_else(|| "sequential".into());
+    match n.as_str() {
+        NCS | "sequential" => Ok(n),
+        _ => Err(SheetError(format!("unknown sheet numbering '{n}', one of {NCS}, sequential"))),
+    }
+}
+
+/// NCS sheet type of a sheet key: 1 plans, 2 elevations, 3 sections, 4 large scale views,
+/// 5 details, 6 schedules.
+fn series_of(key: &str) -> usize {
+    match key.split(':').next().unwrap_or("") {
+        "elevations" => 2,
+        "sections" => 3,
+        "enlarged" => 4,
+        "details" => 5,
+        "opening_types" | "schedules" => SERIES_SCHEDULES,
+        _ => 1,
+    }
+}
+
+/// The legends of a permit or construction set, those with rows: wall types with their
+/// hatches and the line weights, as a sheet with the set's title block draws them.
+fn legend_tables(m: &Model, def: &SheetDef, ctx: &Ctx) -> Result<Vec<(String, Table)>, SheetError> {
+    let mut out = vec![];
+    for k in [super::LEGEND_WALL_TYPES, super::LEGEND_LINES] {
+        if let Some(t) = super::output::builtin_table(m, k, def, &[], ctx)?.filter(|t| !t.rows.is_empty()) {
+            out.push((k.to_string(), t));
+        }
+    }
+    Ok(out)
+}
+
 /// The model schedules the set lists, those with rows; the area and finishes schedules are
 /// built from the model itself, the others come from `ctx.schedules`.
 fn schedule_tables(
@@ -1824,6 +1872,7 @@ fn number_sheets(
     tables: &[(String, Table)],
     papers: &[PaperRoom],
     issued: Option<&Revision>,
+    series: bool,
     text: &dyn Fn(&str) -> String,
     def: &dyn Fn(String, String, &str) -> SheetDef,
 ) -> Vec<DsetSheet> {
@@ -1849,30 +1898,41 @@ fn number_sheets(
         best.map(|b| (b.1, b.2)).unwrap_or_default()
     };
     let prefix = text("dset.prefix");
-    let number = |i: usize| format!("{prefix}{}", i + 1);
     let cover = text("dset.sheet.cover");
     let sched = text("dset.sheet.schedules");
     // sheets of another discipline follow the schedules, each counting from 1 under its prefix
-    let (view_sheets, others): (Vec<ViewSheet>, Vec<ViewSheet>) = view_sheets.into_iter().partition(|v| v.prefix.is_empty());
-    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
-    let others: Vec<(String, ViewSheet)> = others
-        .into_iter()
-        .map(|v| {
-            let n = counts.entry(v.prefix).or_default();
-            *n += 1;
-            (format!("{}{n}", text(v.prefix)), v)
-        })
-        .collect();
+    let (mut view_sheets, mut others): (Vec<ViewSheet>, Vec<ViewSheet>) = view_sheets.into_iter().partition(|v| v.prefix.is_empty());
+    if series {
+        view_sheets.sort_by_key(|v| series_of(&v.key));
+        others.sort_by_key(|v| (v.prefix, series_of(&v.key)));
+    }
+    // sequential: 1, 2, 3...; NCS: series digit and two-digit count (A-001, A-101, A-201)
+    let mut counts: BTreeMap<(String, usize), usize> = BTreeMap::new();
+    let mut next = |pre: &str, s: usize| -> String {
+        let n = counts.entry((pre.to_string(), if series { s } else { 0 })).or_default();
+        *n += 1;
+        if series { format!("{pre}{s}{n:02}") } else { format!("{pre}{n}") }
+    };
+    let cover_no = next(&prefix, 0);
+    let view_nos: Vec<String> = view_sheets.iter().map(|v| next(&prefix, series_of(&v.key))).collect();
+    let others: Vec<(String, ViewSheet)> = others.into_iter().map(|v| (next(&text(v.prefix), series_of(&v.key)), v)).collect();
+    let mut sched_nos: Vec<String> = vec![];
+    let mut sched_no = |k: usize, sched_nos: &mut Vec<String>| -> String {
+        while sched_nos.len() < k {
+            sched_nos.push(next(&prefix, SERIES_SCHEDULES));
+        }
+        sched_nos[k - 1].clone()
+    };
     // the sheet list grows with the sheet count it lists: settle in a few rounds
     let mut pages = 1;
     let (mut parts, mut paper) = (vec![], String::new());
     for _ in 0..4 {
-        let mut rows = vec![(number(0), cover.clone())];
-        for (k, v) in view_sheets.iter().enumerate() {
-            rows.push((number(k + 1), v.name.clone()));
+        let mut rows = vec![(cover_no.clone(), cover.clone())];
+        for (n, v) in view_nos.iter().zip(&view_sheets) {
+            rows.push((n.clone(), v.name.clone()));
         }
         for k in 1..pages {
-            rows.push((number(view_sheets.len() + k), sched.clone()));
+            rows.push((sched_no(k, &mut sched_nos), sched.clone()));
         }
         rows.extend(others.iter().map(|(n, v)| (n.clone(), v.name.clone())));
         let mut flow = vec![(format!("sheet_list:{DSET_SET}"), sheet_list(&rows, issued, text))];
@@ -1897,7 +1957,7 @@ fn number_sheets(
     };
     let mut sheets = vec![DsetSheet {
         key: "cover".into(),
-        def: def(number(0), cover.clone(), &paper),
+        def: def(cover_no, cover.clone(), &paper),
         viewports: vec![],
         schedules: sched_of(0),
     }];
@@ -1911,12 +1971,11 @@ fn number_sheets(
         }
         DsetSheet { key: v.key, def: d, viewports: v.viewports, schedules: v.blocks }
     };
-    sheets.extend(view_sheets.into_iter().enumerate().map(|(k, v)| sheet(number(k + 1), v)));
-    let first_sched = sheets.len();
+    sheets.extend(view_nos.into_iter().zip(view_sheets).map(|(n, v)| sheet(n, v)));
     for p in 1..pages {
         sheets.push(DsetSheet {
             key: format!("schedules:{p}"),
-            def: def(number(first_sched + p - 1), sched.clone(), &paper),
+            def: def(sched_no(p, &mut sched_nos), sched.clone(), &paper),
             viewports: vec![],
             schedules: sched_of(p),
         });

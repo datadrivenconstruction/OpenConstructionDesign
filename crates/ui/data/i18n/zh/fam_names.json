@@ -156,6 +156,8 @@
  "fam.type.bed": "床",
  "fam.type.pendent": "下垂型",
  "fam.type.booster": "增压型",
+ "fam.type.unit": "机组",
+ "fam.type.metered": "带计量表",
  "fam.type.stair_fan": "楼梯风机",
  "fam.type.slow": "慢速",
  "fam.type.medium": "中等",
@@ -165,5 +167,8 @@
  "fam.type.genset": "发电机组",
  "fam.type.string": "串联",
  "fam.type.core": "核心",
- "fam.type.span": "跨"
+ "fam.type.span": "跨",
+ "fam.name.heat_generator": "热源机组",
+ "fam.name.cooling_cassette": "制冷嵌入机",
+ "fam.name.water_entry": "进水口"
 }

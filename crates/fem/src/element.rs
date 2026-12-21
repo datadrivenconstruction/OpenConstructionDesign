@@ -102,6 +102,20 @@ pub(crate) fn k_local(l: f64, p: &Props) -> M12 {
     k
 }
 
+/// Consistent mass (cubic Hermite bending, linear axial and torsion), local axes.
+pub(crate) fn m_local(l: f64, rho_a: f64, rho_ip: f64) -> M12 {
+    let mut m = [[0.0; 12]; 12];
+    let ma = rho_a * l;
+    let mt = rho_ip * l;
+    put4(&mut m, [0, 6, 3, 9], [[ma / 3.0, ma / 6.0, 0.0, 0.0], [ma / 6.0, ma / 3.0, 0.0, 0.0], [0.0; 4], [0.0; 4]]);
+    put4(&mut m, [3, 9, 0, 6], [[mt / 3.0, mt / 6.0, 0.0, 0.0], [mt / 6.0, mt / 3.0, 0.0, 0.0], [0.0; 4], [0.0; 4]]);
+    let c = ma / 420.0;
+    let (a, b, d, e, f, h) = (156.0 * c, 22.0 * l * c, 54.0 * c, 13.0 * l * c, 4.0 * l * l * c, 3.0 * l * l * c);
+    put4(&mut m, [1, 5, 7, 11], [[a, b, d, -e], [b, f, e, -h], [d, e, a, -b], [-e, -h, -b, f]]);
+    put4(&mut m, [2, 4, 8, 10], [[a, -b, d, e], [-b, f, -e, -h], [d, -e, a, b], [e, -h, b, f]]);
+    m
+}
+
 /// Exact (interdependent) shapes in the x-y plane at xi: deflections N and section rotations.
 fn shapes(xi: f64, l: f64, ph: f64) -> ([f64; 4], [f64; 4]) {
     let mu = 1.0 / (1.0 + ph);

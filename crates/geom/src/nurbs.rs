@@ -35,7 +35,7 @@ pub use offset::{check_offset, offset, Offset};
 pub use shell::{dome, layer_offsets, vault};
 pub use surface::Surface;
 pub use tess::{
-    boolean_on_tessellation, tessellate, tessellate_on_grid, thicken, thicken_between, CurveTess,
+    boolean_on_tessellation, edge_audit, tessellate, tessellate_on_grid, EdgeAudit, thicken, thicken_between, CurveTess,
     Loss, SurfaceMesh, TessTol, Thick,
 };
 pub use trim::{tessellate_trimmed, Trim};

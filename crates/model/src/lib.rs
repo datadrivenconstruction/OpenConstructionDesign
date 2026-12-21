@@ -257,6 +257,7 @@ pub mod floor_plan;
 pub mod house_program;
 pub mod room_program;
 pub mod room_loads;
+pub mod review;
 mod saved_filters;
 mod schedule_defs;
 mod doc_texts;
@@ -432,6 +433,7 @@ pub use calc_store::{
     LoadCombo, MatMech, CALC_KEEP_UNPINNED, CALC_TABLES, COMBO_STATES, LOAD_CATEGORIES,
     LOAD_FRAMES, LOAD_KINDS, RUN_STATUSES,
 };
+pub use review::{result_hash, scope_run, ReviewEvent, ReviewItem, ReviewState, SCOPE_HEATING};
 pub use op_fate::{OpFate, OpMark};
 pub use op_revert::RevertCheck;
 pub use underlay_store::{saved_underlays, UnderlayRow};
@@ -567,7 +569,7 @@ pub use instance_set::{
     read_instance_set_file, read_proto_levels_file, InstLevel, InstProto, InstRow, InstanceSet,
 };
 pub use integrity::Issue;
-pub use mass::{join_priority, FaceClass, Form, MassFace, MassHost, MassRow, MassSpec, PushGoal};
+pub use mass::{join_priority, FaceClass, Form, MassFace, MassHost, MassMeasure, MassRow, MassSpec, PushGoal};
 pub use mass::{BoolLink, BoolRequest, VoidRequest};
 pub use materials::{
     is_lib_hatch, material_default_hatch, material_defaults, Material, MaterialSpec,
@@ -605,7 +607,7 @@ pub use mep::{run_axis_length, NewSize as MepNewSize};
 pub use mep::{MepLimit, MepSize};
 pub use mep::{
     cable_mesh, wire_bow, Built as MepBuilt, CABLE_DRAWN_R, CableTrace, Circuit, CircuitDevice, CircuitWire, CircuitIssue, CircuitKind, CircuitReport,
-    CircuitSpec, MepBuild, NetReq, PanelSchedule, Planned as MepPlanned, RouteFrom, RouteMetrics,
+    cable_fill_limit, CableFill, CircuitSpec, LayoutPart, MepBuild, NetReq, PanelSchedule, Planned as MepPlanned, RouteFrom, RouteMetrics,
     SysRef, VARIANTS as ROUTE_VARIANTS,
 };
 pub use mep3d::{segments as mep_segments, MepBody, MepPart, RunInfo};

@@ -8,6 +8,7 @@
  "ai.issue.material_unknown": "Aucun matériau nommé « {0} » dans le projet : Appliquer en créerait un nouveau avec les propriétés par défaut",
  "ai.issue.material_suggest": "Aucun matériau nommé « {0} » dans le projet : Appliquer en créerait un nouveau. Vouliez-vous dire « {1} » ?",
  "ai.issue.conflict": "Cet élément ne peut pas être exécuté : {0}",
+ "ai.issue.layout_old": "Le bâtiment a changé après le tracé de ces réseaux, le tracé n'est plus à jour",
  "ai.issue.too_large": "{0} éléments seraient modifiés, au-delà de la limite de {1}. Une autorisation est nécessaire",
  "ai.issue.replan_failed": "Le plan n'a pas pu être recalculé. Une nouvelle copie du modèle est en cours de création",
  "ai.issue.rule_more": "{1} autres constats de règles au-delà des {0} premiers ne sont pas listés. Lancez les vérifications sur le modèle pour tous les voir",
