@@ -675,6 +675,7 @@ extrude Board rect(0, 0, Width, 600mm) z(0, 40mm)
         assert_eq!(family_export(&a, "Desk", None, "step", Some("desk.step")), Ok(true));
         let step = std::fs::read_to_string(d.join("desk.step")).unwrap();
         assert!(step.starts_with("ISO-10303-21"), "{}", &step[..20.min(step.len())]);
+        assert_eq!(family_export(&a, "Table", None, "glb", Some("table.glb")), Ok(true), "a built-in library family");
         assert!(family_export(&a, "Ghost", None, "glb", Some("g.glb")).is_err(), "unknown family");
         assert!(family_export(&a, "Desk", Some("Nope"), "glb", Some("n.glb")).is_err(), "unknown type");
         assert!(family_export(&a, "Desk", None, "obj", Some("d.obj")).is_err(), "not a 3D file");
