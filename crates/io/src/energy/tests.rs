@@ -555,7 +555,9 @@ fn the_checks_refuse_numbers_that_are_not_finite_or_not_numbers() {
     };
     assert!(gbxml::check(&g).is_ok());
     for bad in ["NaN", "inf", "-inf", "1,5", "0x10", "1e", "abc", ""] {
-        assert!(gbxml::check(&swap(&g, "<Coordinate>", "</Coordinate>", bad)).is_err(), "coordinate {bad:?}");
+        let at = g.find("<PolyLoop>").expect("a polygon");
+        let broken = format!("{}{}", &g[..at], swap(&g[at..], "<Coordinate>", "</Coordinate>", bad));
+        assert!(gbxml::check(&broken).is_err(), "coordinate {bad:?}");
         assert!(gbxml::check(&swap(&g, "        <Area>", "</Area>", bad)).is_err(), "area {bad:?}");
         assert!(gbxml::check(&swap(&g, "<U-value unit=\"WPerSquareMeterK\">", "</U-value>", bad)).is_err(), "u-value {bad:?}");
     }
