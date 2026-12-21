@@ -155,6 +155,39 @@ fn a_file_without_our_sets_gives_the_connectors_back() {
 }
 
 #[test]
+fn a_device_that_lies_in_the_building_itself_comes_back() {
+    let (m, _) = plant();
+    let t = text(&m, IfcSchema::Ifc4);
+    let id = |ent: &str| t.lines().find(|l| l.contains(&format!("={ent}("))).unwrap().split('=').next().unwrap().to_string();
+    let (storey, building) = (id("IFCBUILDINGSTOREY"), id("IFCBUILDING"));
+    let moved: Vec<String> = t
+        .lines()
+        .map(|l| match l.contains("=IFCRELCONTAINEDINSPATIALSTRUCTURE(") {
+            true => l.replace(&format!(",{storey});"), &format!(",{building});")),
+            false => l.to_string(),
+        })
+        .collect();
+    let moved = moved.join("\n");
+    assert_ne!(moved, t.trim_end(), "the container changed");
+    let mut back = Model::open(":memory:").unwrap();
+    import_ifc(&mut back, moved.as_bytes()).unwrap();
+    let key = |m: &Model| ports(m).iter().filter(|p| p.name == "Air").map(port_key).collect::<Vec<_>>();
+    assert_eq!(key(&back).len(), 1, "the device is there");
+    assert_eq!(key(&back), key(&m), "and stands where it stood");
+}
+
+/// IFC2X3 has no nesting of ports: each one is connected to its element.
+#[test]
+fn an_older_schema_connects_each_port_to_its_element() {
+    let (m, _) = plant();
+    let old = text(&m, IfcSchema::Ifc2x3);
+    assert_eq!(count(&old, "IFCRELCONNECTSPORTTOELEMENT"), 5, "three connectors and two pipe ends");
+    assert_eq!(count(&old, "IFCRELNESTS"), 0);
+    let new = text(&m, IfcSchema::Ifc4);
+    assert_eq!((count(&new, "IFCRELCONNECTSPORTTOELEMENT"), count(&new, "IFCRELNESTS")), (0, 2));
+}
+
+#[test]
 fn the_files_pass_the_schema_checks() {
     let (m, _) = plant();
     for (schema, name) in [(IfcSchema::Ifc4, "ifc4"), (IfcSchema::Ifc4x3, "ifc4x3"), (IfcSchema::Ifc2x3, "ifc2x3")] {

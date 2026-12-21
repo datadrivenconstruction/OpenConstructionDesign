@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Fallback fonts for scripts DDC Sans does not cover (Noto, SIL OFL 1.1; assets/fonts/i18n/, built by
 //! tools/build_i18n_fonts.py). They join egui's font lists only while the interface language needs
-//! them, so a Latin or Cyrillic session carries just the symbol, math, block and emoji faces.
+//! them, or once a text on screen has letters no loaded face draws (`miss`), so a Latin or
+//! Cyrillic session carries just the symbol, math, block and emoji faces.
 use crate::i18n::Lang;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -155,21 +156,90 @@ pub fn scripts_for(lang: Lang) -> Vec<Script> {
 /// Identity of the font set for `lang`; equal values need no font reinstall.
 /// A face arriving later (browser build) changes the key, so the set is reinstalled with it.
 pub fn set_key(lang: Lang) -> u16 {
-    scripts_for(lang)
-        .iter()
-        .filter(|s| s.bytes().is_some())
-        .fold(0, |m, s| m | 1 << Script::ALL.iter().position(|x| x == s).unwrap_or(0))
+    scripts_for(lang).into_iter().filter(|s| s.bytes().is_some()).fold(0, |m, s| m | bit(s))
+}
+
+fn bit(s: Script) -> u16 {
+    1 << Script::ALL.iter().position(|x| *x == s).unwrap_or(0)
+}
+
+/// Faces that may draw a letter DDC Sans lacks, best first; empty for other characters.
+fn faces_of(c: char) -> &'static [Script] {
+    match c as u32 {
+        0x0590..=0x05FF | 0xFB1D..=0xFB4F => &[Script::Hebrew],
+        0x0600..=0x06FF | 0x0750..=0x077F | 0x08A0..=0x08FF | 0xFB50..=0xFDFF | 0xFE70..=0xFEFC => &[Script::Arabic],
+        0x0900..=0x097F => &[Script::Devanagari],
+        0x0980..=0x09FF => &[Script::Bengali],
+        0x0E00..=0x0E7F => &[Script::Thai],
+        0x01A0..=0x01B0 | 0x02BB..=0x02BC | 0x1EA0..=0x1EF9 => &[Script::LatinVi],
+        0x3040..=0x30FF | 0x31F0..=0x31FF => &[Script::Japanese],
+        0x1100..=0x11FF | 0x3130..=0x318F | 0xAC00..=0xD7A3 => &[Script::Korean],
+        0x3000..=0x303F | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF => {
+            &[Script::ChineseSc, Script::Japanese, Script::Korean]
+        }
+        _ => &[],
+    }
+}
+
+/// True for a letter that may need a face the interface language does not load.
+pub(crate) fn foreign(c: char) -> bool {
+    !faces_of(c).is_empty()
+}
+
+fn extra_id() -> egui::Id {
+    egui::Id::new("ddc.fonts.extra")
+}
+
+/// Faces texts on screen asked for so far.
+pub(crate) fn extra(ctx: &egui::Context) -> u16 {
+    ctx.data(|d| d.get_temp(extra_id())).unwrap_or(0)
+}
+
+/// Takes the letters drawn in a pass; those no loaded face has add their face, which
+/// `theme::install_fonts_for` installs at the next pass.
+pub(crate) fn miss(ctx: &egui::Context, drawn: &std::collections::BTreeSet<char>) {
+    if drawn.is_empty() {
+        return;
+    }
+    let had = extra(ctx);
+    let id = egui::FontId::proportional(13.0);
+    let lost: Vec<char> = ctx.fonts(|f| drawn.iter().copied().filter(|c| !f.has_glyph(&id, *c)).collect());
+    let loaded = set_key(crate::i18n::current()) | had;
+    let want = lost
+        .into_iter()
+        .filter_map(|c| faces_of(c).iter().copied().find(|s| loaded & bit(*s) == 0))
+        .fold(had, |m, s| m | bit(s));
+    if want != had {
+        ctx.data_mut(|d| d.insert_temp(extra_id(), want));
+        ctx.request_repaint();
+    }
+}
+
+/// `set_key` with the faces of `extra` that have arrived.
+pub(crate) fn full_key(lang: Lang, extra: u16) -> u16 {
+    Script::ALL.into_iter().filter(|s| extra & bit(*s) != 0 && s.bytes().is_some()).fold(set_key(lang), |m, s| m | bit(s))
+}
+
+/// Appends the faces of `key` the set does not hold yet.
+pub(crate) fn add_extra(fd: &mut egui::FontDefinitions, key: u16) {
+    for s in Script::ALL.into_iter().filter(|s| key & bit(*s) != 0) {
+        push(fd, s);
+    }
 }
 
 /// Appends the fonts of `lang` to the end of every family, after the Latin faces. The toolkit's
 /// default fonts are not built in (feature `default_fonts` off): these are the only fallbacks.
 pub fn add_to(fd: &mut egui::FontDefinitions, lang: Lang) {
     for s in scripts_for(lang) {
-        let Some(bytes) = s.bytes() else { continue };
-        fd.font_data.insert(s.name().to_owned(), std::sync::Arc::new(egui::FontData::from_static(bytes)));
-        for list in fd.families.values_mut() {
-            list.push(s.name().to_owned());
-        }
+        push(fd, s);
+    }
+}
+
+fn push(fd: &mut egui::FontDefinitions, s: Script) {
+    let Some(bytes) = s.bytes().filter(|_| !fd.font_data.contains_key(s.name())) else { return };
+    fd.font_data.insert(s.name().to_owned(), std::sync::Arc::new(egui::FontData::from_static(bytes)));
+    for list in fd.families.values_mut() {
+        list.push(s.name().to_owned());
     }
 }
 
@@ -350,6 +420,34 @@ mod tests {
         assert!(has(Lang::En, Script::Symbols));
         assert_eq!(set_key(Lang::De), set_key(Lang::Fr));
         assert_ne!(set_key(Lang::Ar), set_key(Lang::De));
+    }
+
+    /// Names people type in their own script read whatever the interface language is.
+    #[test]
+    fn a_text_in_another_script_brings_its_face() {
+        let ctx = egui::Context::default();
+        crate::rtl_pass::install(&ctx);
+        let texts = ["عرض الباب", "רוחב", "चौड़ाई", "প্রস্থ", "ความกว้าง", "Chiều rộng", "宽度", "ドア 幅", "너비"];
+        let id = egui::FontId::proportional(13.0);
+        let lost = |ctx: &egui::Context, t: &str| {
+            ctx.fonts(|f| t.chars().filter(|c| foreign(*c) && !f.has_glyph(&id, *c)).collect::<String>())
+        };
+        let pass = |shown: &[&str]| {
+            let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                if crate::theme::install_fonts(ctx) {
+                    egui::CentralPanel::default().show(ctx, |ui| shown.iter().for_each(|t| _ = ui.label(*t)));
+                }
+            });
+        };
+        (0..4).for_each(|_| pass(&["Width"]));
+        assert_eq!(extra(&ctx), 0, "a Latin text loads nothing");
+        (0..6).for_each(|_| pass(&texts));
+        for t in texts {
+            assert_eq!(lost(&ctx, t), "", "{t}");
+        }
+        let settled = extra(&ctx);
+        (0..3).for_each(|_| pass(&texts));
+        assert_eq!(extra(&ctx), settled, "the set comes to rest");
     }
 
     #[test]

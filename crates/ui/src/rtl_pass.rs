@@ -5,6 +5,7 @@
 //! out again shaped and reordered. Without it such text comes out unjoined and mirrored. Text a
 //! caller ordered first and egui wrapped after (`Theme::rich` in a label) is broken again: its
 //! rows stand in reverse.
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use egui::epaint::text::{Fonts, LayoutJob, LayoutSection};
@@ -67,7 +68,12 @@ struct Todo {
     rows: usize,
 }
 
-fn find(shape: &Shape, path: &mut Vec<usize>, out: &mut Vec<(Vec<usize>, Arc<LayoutJob>, usize)>) {
+fn find(shape: &Shape, path: &mut Vec<usize>, out: &mut Vec<(Vec<usize>, Arc<LayoutJob>, usize)>, letters: &mut BTreeSet<char>) {
+    if let Shape::Text(t) = shape {
+        if !t.galley.text().is_ascii() {
+            letters.extend(t.galley.text().chars().filter(|c| crate::i18n_fonts::foreign(*c)));
+        }
+    }
     match shape {
         Shape::Text(t) if unshaped(t.galley.text()) || broken_visual(&t.galley) => {
             out.push((path.clone(), t.galley.job.clone(), t.galley.rows.len()));
@@ -75,7 +81,7 @@ fn find(shape: &Shape, path: &mut Vec<usize>, out: &mut Vec<(Vec<usize>, Arc<Lay
         Shape::Vec(v) => {
             for (i, s) in v.iter().enumerate() {
                 path.push(i);
-                find(s, path, out);
+                find(s, path, out, letters);
                 path.pop();
             }
         }
@@ -151,16 +157,18 @@ fn shape_pass(ctx: &Context) {
         new
     });
     let mut todo: Vec<Todo> = vec![];
+    let mut letters = BTreeSet::new();
     ctx.graphics(|g| {
         for &layer in &layers {
             let Some(list) = g.get(layer) else { continue };
             for (idx, cs) in list.all_entries().enumerate() {
                 let mut found = vec![];
-                find(&cs.shape, &mut vec![], &mut found);
+                find(&cs.shape, &mut vec![], &mut found, &mut letters);
                 todo.extend(found.into_iter().map(|(path, job, rows)| Todo { layer, idx, path, job, rows }));
             }
         }
     });
+    crate::i18n_fonts::miss(ctx, &letters);
     if todo.is_empty() {
         return;
     }

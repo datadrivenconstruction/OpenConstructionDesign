@@ -2251,8 +2251,15 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         }
         if let Some(kv) = pset(f, &props, id, "DDC_Component") {
             done.insert(id);
-            match component(&kv, storey_of(id), &hosts) {
-                Ok(c) => {
+            // a component that lies in the building or the site itself, like any other product
+            let z = f.get(id).and_then(|e| rd.product_frame(e).ok()).map_or(0.0, |fr| fr.o[2]);
+            let storey = storey_of(id);
+            let level = level_for(&mut pl, storey, z);
+            match component(&kv, Some(level), &hosts) {
+                Ok(mut c) => {
+                    if storey.is_none() && c.host == PCompHost::None {
+                        c.world.0[2] = z - pl.levels[level].elevation;
+                    }
                     let n = pl.comps.len();
                     pl.comps.push(c);
                     comp_ent.insert(id, n);

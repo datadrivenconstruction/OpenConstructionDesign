@@ -148,9 +148,20 @@ pub(super) fn devices(
     st.devices = later;
     for (comp, ports) in nested {
         let ent = st.comps[&comp];
-        c.rel("IFCRELNESTS", "mep-dev-nest", comp, &[r(ent), list(&ports)]);
+        own_ports(c, "mep-dev-nest", comp, ent, &ports);
     }
     Ok(())
+}
+
+/// The ports `ports` of element `ent`: nested in it, in IFC2X3 connected to it one by one.
+fn own_ports(c: &mut Ctx, kind: &str, id: i64, ent: u32, ports: &[u32]) {
+    if !super::adv::legacy() {
+        c.rel("IFCRELNESTS", kind, id, &[r(ent), list(ports)]);
+        return;
+    }
+    for (k, p) in ports.iter().enumerate() {
+        c.rel("IFCRELCONNECTSPORTTOELEMENT", &format!("{kind}-{k}"), id, &[r(*p), r(ent)]);
+    }
 }
 
 /// Placement axes of a port at `p`: z points out of the device.
@@ -480,7 +491,7 @@ pub(super) fn runs(
             st.ports.insert((id, end), port);
             ports.push(port);
         }
-        c.rel("IFCRELNESTS", "mep-nest", id, &[r(ent), list(&ports)]);
+        own_ports(c, "mep-nest", id, ent, &ports);
         st.members.entry(spec.system).or_default().push(ent);
         on_level.insert(id, (spec.system, sec.domain));
         elems.push(ent);
