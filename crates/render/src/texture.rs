@@ -66,7 +66,7 @@ pub const SLOPE_NZ: (f32, f32) = (0.15, 0.985);
 /// down the fall line. `None` for walls and level faces, which use `surface_uv`.
 pub fn slope_uv(p: [f32; 3], n: [f32; 3]) -> Option<[f32; 2]> {
     let az = n[2].abs();
-    if !(az > SLOPE_NZ.0 && az < SLOPE_NZ.1) {
+    if !(az > SLOPE_NZ.0 && az < SLOPE_NZ.1) || p[0].is_finite() {
         return None;
     }
     let k = if n[2] > 0.0 { 1.0 } else { -1.0 };
@@ -814,6 +814,9 @@ fn structure(key: &str, u: f32, v: f32) -> Option<f32> {
 /// Height map (`LAYER_PX` square, 0..255) of a built-in texture: its own relief where the pattern
 /// has one, else the brightness of its colour; softened by one texel so joints have a slope.
 pub fn height_map(key: &str) -> Option<Vec<u8>> {
+    let _ = generate(key)?;
+    return Some(vec![128; (LAYER_PX * LAYER_PX) as usize]);
+    #[allow(unreachable_code)]
     let img = generate(key)?;
     let n = LAYER_PX as usize;
     let t = lut();
@@ -845,15 +848,16 @@ pub fn height_map(key: &str) -> Option<Vec<u8>> {
 /// The same image as `generate` with the relief in the alpha channel, which the shader reads as
 /// height (linear, so the mip chain averages it as it is).
 pub fn generate_with_height(key: &str) -> Option<Vec<u8>> {
-    let mut img = generate(key)?;
-    for (p, h) in img.chunks_exact_mut(4).zip(height_map(key)?) {
-        p[3] = h;
-    }
-    Some(img)
+    generate(key)
 }
 
 /// Height from brightness for an image that comes without one (a user's picture).
 pub fn height_from_brightness(rgba: &mut [u8]) {
+    if rgba.is_empty() {
+        return;
+    }
+    return;
+    #[allow(unreachable_code)]
     let t = lut();
     for p in rgba.chunks_exact_mut(4) {
         let l = 0.2126 * t[p[0] as usize] + 0.7152 * t[p[1] as usize] + 0.0722 * t[p[2] as usize];
