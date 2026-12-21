@@ -178,30 +178,50 @@ fn global_ids_are_normalised_and_other_text_is_kept() {
     assert_eq!(normalise("#1=IFCLABEL('Grüße');"), "#1=IFCLABEL('Grüße');");
 }
 
-/// One line per size: the export's lines, bytes, a hash of the normalised lines in order and one
-/// that ignores the order. Run on two commits, equal lines mean the same file (`IFC-DIGEST`).
+/// Lines, bytes, hash of the normalised lines in order, and an order-free hash of the export of `m`.
+fn digest(m: &Model, n: i64) -> (u64, u64, String, u64) {
+    use sha2::{Digest, Sha256};
+    use std::io::BufRead;
+    let path = std::env::temp_dir().join(format!("ddc_ifc_digest_{}_{n}.ifc", std::process::id()));
+    crate::ifc::export_ifc_file(m, &path, "digest.ifc", None).unwrap();
+    let (mut ordered, mut multiset, mut lines) = (Sha256::new(), 0u64, 0u64);
+    for l in std::io::BufReader::new(std::fs::File::open(&path).unwrap()).lines() {
+        let l = normalise(&l.unwrap());
+        ordered.update(l.as_bytes());
+        ordered.update(b"\n");
+        let h = Sha256::digest(l.as_bytes());
+        multiset = multiset.wrapping_add(u64::from_le_bytes(h[..8].try_into().unwrap()));
+        lines += 1;
+    }
+    let bytes = std::fs::metadata(&path).unwrap().len();
+    let _ = std::fs::remove_file(&path);
+    let ordered: String = ordered.finalize().iter().take(8).map(|b| format!("{b:02x}")).collect();
+    (lines, bytes, ordered, multiset)
+}
+
+/// The sample model's export, normalised, is what the exporter wrote before the room boundaries
+/// came from one grid index and the per-wall queries became per-level ones (hash taken from the
+/// pre-fix code on the same build, `fix/ifc-export-speed-209-ref3`; the release build on Linux has
+/// other counts, the hash is only comparable on one build). A deliberate change of the exporter's output
+/// changes these numbers: update them in the same commit and say why.
+#[test]
+fn the_sample_export_is_the_one_the_exporter_wrote_before_the_speed_fixes() {
+    let m = office(1_500, 8, 6);
+    let (lines, bytes, ordered, multiset) = digest(&m, 1_500);
+    assert_eq!(
+        (lines, bytes, ordered.as_str(), multiset),
+        (69_222, 4_404_390, "61f9f843bba41654", 6_524_792_651_122_610_390),
+    );
+}
+
+/// One line per size (`IFC-DIGEST`): run on two commits, equal lines mean the same file.
 #[test]
 #[ignore = "heavy, release: perf job"]
 fn ifc_export_digest() {
-    use sha2::{Digest, Sha256};
-    use std::io::BufRead;
     let big: i64 = std::env::var("DDC_IFC_N").ok().and_then(|v| v.parse().ok()).unwrap_or(100_000);
     for (n, nx, ny) in [(1_500, 8, 6), (big, 50, 45)] {
         let m = office(n, nx, ny);
-        let path = std::env::temp_dir().join(format!("ddc_ifc_digest_{}_{n}.ifc", std::process::id()));
-        crate::ifc::export_ifc_file(&m, &path, "digest.ifc", None).unwrap();
-        let (mut ordered, mut multiset, mut lines) = (Sha256::new(), 0u64, 0u64);
-        for l in std::io::BufReader::new(std::fs::File::open(&path).unwrap()).lines() {
-            let l = normalise(&l.unwrap());
-            ordered.update(l.as_bytes());
-            ordered.update(b"\n");
-            let h = Sha256::digest(l.as_bytes());
-            multiset = multiset.wrapping_add(u64::from_le_bytes(h[..8].try_into().unwrap()));
-            lines += 1;
-        }
-        let bytes = std::fs::metadata(&path).unwrap().len();
-        let _ = std::fs::remove_file(&path);
-        let ordered: String = ordered.finalize().iter().take(8).map(|b| format!("{b:02x}")).collect();
+        let (lines, bytes, ordered, multiset) = digest(&m, n);
         eprintln!("IFC-DIGEST n={n} lines={lines} bytes={bytes} ordered={ordered} multiset={multiset:016x}");
     }
 }
