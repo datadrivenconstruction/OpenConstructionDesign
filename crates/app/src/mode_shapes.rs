@@ -256,7 +256,7 @@ pub fn segments(
     out
 }
 
-/// A stand-in run for screenshots (no solver in the app): sway in X, sway in Y and a twist, each
+/// A synthetic run for tests of the overlay: sway in X, sway in Y and a twist, each
 /// growing with height, as a `modes` blob with its stats.
 pub fn shot_run(a: &ddc_model::Analytical) -> (Vec<u8>, serde_json::Value) {
     let n = a.nodes.len().max(1) as f64;

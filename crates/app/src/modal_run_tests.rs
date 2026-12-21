@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+
+use super::*;
+use ddc_model::{FootingSpec, FootingStep, Model};
+
+fn case(name: &str, category: &str, self_weight: bool) -> LoadCase {
+    LoadCase {
+        id: 0,
+        name: name.into(),
+        category: category.into(),
+        self_weight,
+        note: String::new(),
+        locked: false,
+        src: String::new(),
+    }
+}
+
+#[test]
+fn modal_mass_takes_permanent_cases_without_the_self_weight_twice() {
+    let cs = [case("G", "permanent", true), case("G2", "permanent", false), case("Q", "imposed_office", false)];
+    assert_eq!(mass_cases(&cs), vec![("G2".to_string(), 1.0)]);
+    assert!(mass_cases(&[]).is_empty());
+}
+
+#[test]
+fn modal_refusal_names_the_cause_a_person_fixes_first() {
+    assert_eq!(refusal(&["unstable", "no_members"]), "modal.err.no_members");
+    assert_eq!(refusal(&["unstable", "no_material"]), "modal.err.no_section");
+    assert_eq!(refusal(&["unstable"]), "modal.err.unstable");
+    assert_eq!(refusal(&["solver_input"]), "modal.err.other");
+    assert_eq!(failure("the model has no mass on free DOFs: give a density"), "modal.err.no_mass");
+    assert_eq!(failure("Sturm check: K - shift M stays singular"), "modal.err.unstable");
+}
+
+/// The sample house: terrace columns and beams on no footing, the frame floats.
+fn sample() -> Model {
+    crate::help::sample::build_in(ddc_ui::i18n::Lang::En).expect("sample")
+}
+
+fn columns(m: &Model) -> Vec<i64> {
+    let a = m.analytical().expect("analytical");
+    a.members.iter().filter(|x| x.kind == "column").map(|x| x.id).collect()
+}
+
+fn footings(m: &mut Model) {
+    let cols = columns(m);
+    assert!(!cols.is_empty(), "the sample has load-bearing columns");
+    let lvl = m.level_list().expect("levels")[0].0;
+    let s = FootingSpec {
+        level: lvl,
+        column: None,
+        at: (0.0, 0.0),
+        rotation: 0.0,
+        round: false,
+        steps: vec![FootingStep { w: 1.2, l: 1.2, h: 0.5 }],
+        top_offset: 0.0,
+        material: "concrete".into(),
+    };
+    m.footings_under_columns(&cols, &s).expect("footings");
+}
+
+fn opts(m: &Model) -> RunOptions<'static> {
+    RunOptions { modal: Some(spec(m)), ..RunOptions::default() }
+}
+
+#[test]
+fn modal_run_of_a_frame_without_supports_is_refused_in_plain_words() {
+    let m = sample();
+    match ddc_calc::run(&m, &opts(&m)) {
+        Err(CalcError::Blocked(v)) => {
+            let codes: Vec<&str> = v.iter().filter(|i| i.blocking).map(|i| i.code).collect();
+            assert_eq!(refusal(&codes), "modal.err.unstable", "{codes:?}");
+        }
+        Err(e) => panic!("unexpected error {e}"),
+        Ok(o) => panic!("a floating frame was solved: modal {:?}", o.modal.is_some()),
+    }
+    assert!(m.calc_runs().expect("runs").is_empty(), "a refused run stores nothing");
+}
+
+#[test]
+fn modal_run_of_the_sample_frame_on_footings_stores_real_mode_shapes() {
+    let mut m = sample();
+    footings(&mut m);
+    let out = ddc_calc::run(&m, &opts(&m)).unwrap_or_else(|e| panic!("run refused: {e}"));
+    let md = out.modal.as_ref().unwrap_or_else(|| panic!("modal failed: {:?}", out.issues.iter().map(|i| &i.note).collect::<Vec<_>>()));
+    assert_eq!(md.modal.modes.len(), MODES);
+    let t: Vec<f64> = md.modal.modes.iter().map(|x| x.period).collect();
+    assert!(t.iter().all(|p| p.is_finite() && *p > 0.0), "{t:?}");
+    assert!(t.windows(2).all(|w| w[0] >= w[1] - 1e-12), "periods fall: {t:?}");
+    // the run the window reads: newest, with a modes blob the overlay parses
+    let r = m.calc_runs().expect("runs").into_iter().next().expect("stored");
+    assert_eq!(Some(r.id), out.run_id);
+    let b = m.calc_blob(r.id, "modes").expect("blob").expect("modes blob");
+    let s = crate::mode_shapes::Shapes::parse(r.id, &b, &r.stats).expect("parsed");
+    assert_eq!(s.count(), MODES);
+    assert!(s.peak(0) > 0.0);
+    // the analytical nodes move: the shape drawn in 3D is not the rest shape
+    let a = m.analytical().expect("analytical");
+    let nodes: Vec<[f64; 3]> = a.nodes.iter().map(|p| [p.x, p.y, p.z]).collect();
+    let moved = crate::mode_shapes::displaced(&nodes, &a.node_keys, &s, 0, 1.0, 1.0);
+    let far = nodes.iter().zip(&moved).map(|(p, q)| (0..3).map(|k| (p[k] - q[k]).powi(2)).sum::<f64>().sqrt()).fold(0.0, f64::max);
+    assert!((far - 1.0).abs() < 1e-9, "largest drawn move is the amplitude: {far}");
+}

@@ -21,6 +21,8 @@ ddc-model = { path = "../model" }
 ddc-ops = { path = "../ops" }
 ddc-ai = { path = "../ai" }
 ddc-gen = { path = "../gen" }
+ddc-calc = { path = "../calc" }
+ddc-fem = { path = "../fem" }
 # Lua interpreter (C) only with `desktop`; without it every script run answers "desktop only"
 ddc-script = { path = "../script", default-features = false }
 serde.workspace = true

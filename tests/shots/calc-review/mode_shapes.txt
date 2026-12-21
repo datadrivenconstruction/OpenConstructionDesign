@@ -2,15 +2,18 @@ size 1366x1000
 scale 1
 doc-house
 frames 4
+run str.footing_all
+frames 4
+run str.modal_run
+frames 8
 run view.3d
 frames 8
-room-loads run modes
+modes-still 1.5
+cam 28,-10,7 19,6,1
 frames 12
 shot modes.png
-frames 30
-shot modes_moving.png
-drag 420,232 560,0 8
-frames 30
+drag 640,232 700,300 8
+frames 20
 shot modes_view.png
 country us
 country-values
