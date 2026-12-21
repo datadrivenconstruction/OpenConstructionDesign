@@ -378,3 +378,29 @@ fn ground_and_roof_classes_are_not_concrete() {
         assert_ne!(look_by_key(k).unwrap().texture, "concrete", "{k}");
     }
 }
+
+/// Material names as IFC files write them find their class and so the pattern that shows what
+/// the material is; a name nothing matches keeps its plain colour (no look at all).
+#[test]
+fn ifc_style_material_names_find_their_pattern() {
+    for (name, class, texture) in [
+        ("Concrete, Cast-in-Place gray", "concrete", "concrete"),
+        ("Brick, Common", "brick", "brick"),
+        ("Clay Roof Tile", "roof_tile", "roof_tile"),
+        ("Gypsum Wall Board", "plaster", "plaster"),
+        ("Timber - Spruce", "timber", "wood"),
+        ("Glazing", "glass", "glass"),
+        ("Structural Steel S355", "steel", "metal"),
+        ("Mineral Wool Insulation", "insulation", "insulation"),
+        ("Bitumen Membrane", "roofing", "asphalt"),
+        ("Granite", "stone", "stone"),
+        ("Gravel", "gravel", "gravel"),
+        ("Topsoil", "soil", "soil"),
+        ("Water", "water", "water"),
+    ] {
+        let l = look_of(name).unwrap_or_else(|| panic!("{name}"));
+        assert_eq!((l.key, l.texture), (class, texture), "{name}");
+    }
+    assert!(look_of("Unspecified").is_none());
+    assert!(look_of("").is_none());
+}

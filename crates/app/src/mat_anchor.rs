@@ -20,6 +20,12 @@ pub type Frame = ([f64; 2], f64);
 /// Frames of walls given by their end points; `None` for a zero-length wall. A wall that starts
 /// where an earlier wall of the same direction ends takes that wall's frame.
 pub fn frames(walls: &[([f64; 2], [f64; 2])]) -> Vec<Option<Frame>> {
+    frames_from(walls, &[])
+}
+
+/// Like `frames`, with the origin of wall `i` moved `starts[i]` metres along its axis (missing
+/// entries are 0): the pattern then starts where the finished face starts, not at the axis point.
+pub fn frames_from(walls: &[([f64; 2], [f64; 2])], starts: &[f64]) -> Vec<Option<Frame>> {
     let dir = |w: &([f64; 2], [f64; 2])| {
         let (dx, dy) = (w.1[0] - w.0[0], w.1[1] - w.0[1]);
         let len = dx.hypot(dy);
@@ -60,7 +66,8 @@ pub fn frames(walls: &[([f64; 2], [f64; 2])]) -> Vec<Option<Frame>> {
                 }
             }
             let d = dirs[head]?;
-            Some((walls[head].0, d.1.atan2(d.0)))
+            let k = starts.get(head).copied().filter(|k| k.is_finite()).unwrap_or(0.0);
+            Some(([walls[head].0[0] + d.0 * k, walls[head].0[1] + d.1 * k], d.1.atan2(d.0)))
         })
         .collect()
 }
@@ -71,7 +78,16 @@ pub fn anchors(
     walls: &[([f64; 2], [f64; 2])],
     element: impl Fn(usize) -> Option<u32>,
 ) -> AnchorSet {
-    let items = frames(walls)
+    anchors_from(walls, &[], element)
+}
+
+/// `anchors` with the face starts of `face_starts`.
+pub fn anchors_from(
+    walls: &[([f64; 2], [f64; 2])],
+    starts: &[f64],
+    element: impl Fn(usize) -> Option<u32>,
+) -> AnchorSet {
+    let items = frames_from(walls, starts)
         .into_iter()
         .enumerate()
         .filter_map(|(i, f)| {
@@ -81,6 +97,37 @@ pub fn anchors(
         })
         .collect();
     AnchorSet { items, ..Default::default() }
+}
+
+/// Where the finished faces of each wall begin along its axis, metres from the axis start: the
+/// earlier of the two outer faces, so an outside corner starts the pattern at its tip. A square
+/// end, a free end or a joint that cannot be computed gives 0.
+pub fn face_starts(strips: &[ddc_geom::layered::Strip], joined: &ddc_geom::layered::Joined) -> Vec<f64> {
+    strips
+        .iter()
+        .enumerate()
+        .map(|(i, s)| {
+            let (Some(layers), n) = (joined.pieces.get(i), s.layers.len()) else { return 0.0 };
+            let b = s.bounds();
+            if n == 0 || b.len() != n + 1 || layers.len() != n {
+                return 0.0;
+            }
+            let d = s.dir();
+            let nrm = s.normal();
+            let cross = |u: [f64; 2], v: [f64; 2]| u[0] * v[1] - u[1] * v[0];
+            let at = |layer: usize, off: f64| -> f64 {
+                let Some(Some(cap)) = layers[layer].first().map(|p| p[0]) else { return 0.0 };
+                let den = cross([d.x, d.y], [cap.d.x, cap.d.y]);
+                if den.abs() < 1e-9 {
+                    return 0.0;
+                }
+                let r = [cap.p.x - s.a.x - nrm.x * off, cap.p.y - s.a.y - nrm.y * off];
+                let t = cross(r, [cap.d.x, cap.d.y]) / den;
+                if t.is_finite() && t.abs() <= s.length() * 0.5 { t } else { 0.0 }
+            };
+            at(0, b[0]).min(at(n - 1, b[n]))
+        })
+        .collect()
 }
 
 /// The line across a wall that parts the finishes of its two sides: the opening's fill stands on
@@ -109,7 +156,18 @@ pub fn publish(ed: &crate::editor::Editor, slot_of: impl Fn(i64) -> Option<u32>)
             .iter()
             .map(|w| ([w.a.x, w.a.y], [w.b.x, w.b.y]))
             .collect();
-        let mut set = anchors(&ends, |i| {
+        let strips_all = ed.strips(&ed.walls);
+        let mut starts = match ddc_geom::layered::join_with(&strips_all, &ed.join_prefs(), ddc_geom::Tol::default()) {
+            Ok(j) => face_starts(&strips_all, &j),
+            Err(_) => Vec::new(),
+        };
+        // an arc wall keeps its axis start: its pattern runs round the arc
+        for (k, w) in starts.iter_mut().zip(&ed.walls) {
+            if w.bulge != 0.0 {
+                *k = 0.0;
+            }
+        }
+        let mut set = anchors_from(&ends, &starts, |i| {
             let w = &ed.walls[i];
             (sides[i].is_some() || texl.wall_textured(w.wall_type)).then(|| slot_of(w.id)).flatten()
         });
@@ -249,5 +307,54 @@ mod tests {
         assert_eq!(set.items[0].0, anchor::ELEM_BASE + 9);
         assert_eq!(anchor::ELEM_BASE, crate::scene_ids::ARCH_BASE);
         assert_eq!(set.items[0].1, [0.0, 5.0, 0.0]);
+    }
+    #[test]
+    fn the_frame_origin_moves_along_the_axis_by_the_face_start() {
+        let w = [([0.0, 0.0], [4.0, 0.0]), ([0.0, 3.0], [0.0, 7.0])];
+        let f = frames_from(&w, &[-0.15, 0.2]);
+        assert_eq!(f[0].unwrap().0, [-0.15, 0.0]);
+        let o = f[1].unwrap().0;
+        assert!((o[0]).abs() < 1e-12 && (o[1] - 3.2).abs() < 1e-12, "{o:?}");
+        // without starts nothing moves; a bad number is ignored
+        assert_eq!(frames_from(&w, &[f64::NAN]), frames(&w));
+    }
+
+    #[test]
+    fn a_run_takes_the_face_start_of_its_first_wall() {
+        let w = [([0.0, 0.0], [4.0, 0.0]), ([4.0, 0.0], [6.0, 0.0])];
+        let f = frames_from(&w, &[-0.1, 0.5]);
+        assert_eq!(f[0].unwrap().0, [-0.1, 0.0]);
+        assert_eq!(f[1].unwrap().0, [-0.1, 0.0]);
+    }
+
+    /// A closed rectangle of 0.3 m walls: the outside face of each wall begins 0.15 m before its
+    /// axis start (the tip of the mitre), measured on the real join.
+    #[test]
+    fn an_outside_corner_starts_the_pattern_at_the_tip() {
+        use ddc_geom::layered::{join_with, Layer, Strip};
+        use ddc_geom::{Tol, V2};
+        let strip = |a: (f64, f64), b: (f64, f64)| Strip {
+            a: V2 { x: a.0, y: a.1 },
+            b: V2 { x: b.0, y: b.1 },
+            layers: vec![Layer::new(0.3)],
+            offset0: -0.15,
+            base: 0.0,
+            height: 3.0,
+        };
+        let strips = [
+            strip((0.0, 0.0), (6.0, 0.0)),
+            strip((6.0, 0.0), (6.0, 5.0)),
+            strip((6.0, 5.0), (0.0, 5.0)),
+            strip((0.0, 5.0), (0.0, 0.0)),
+        ];
+        let j = join_with(&strips, &[], Tol::default()).unwrap();
+        let st = face_starts(&strips, &j);
+        for (i, k) in st.iter().enumerate() {
+            assert!((k + 0.15).abs() < 1e-6, "wall {i}: {k}");
+        }
+        // an unjoined wall starts at its axis point
+        let one = [strip((0.0, 0.0), (6.0, 0.0))];
+        let j = join_with(&one, &[], Tol::default()).unwrap();
+        assert_eq!(face_starts(&one, &j), vec![0.0]);
     }
 }

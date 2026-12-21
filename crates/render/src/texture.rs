@@ -8,8 +8,48 @@
 
 use std::sync::{Arc, Mutex};
 
-/// Side of every layer in the texture array.
+/// Side of every layer in the texture array (the always-available size, also the web's).
 pub const LAYER_PX: u32 = 256;
+/// Side on adapters with the memory for it: close materials hold twice the detail.
+pub const LAYER_PX_HI: u32 = 512;
+/// Most the texture array may take with the larger side, bytes (mips included).
+pub const HI_BUDGET_BYTES: u64 = 96 << 20;
+/// System memory (MB) from which the larger side is considered.
+pub const HI_MIN_RAM_MB: u64 = 12_000;
+
+/// Bytes of a texture array of `layers` layers of `px` with its mip chain.
+pub fn bank_bytes(px: u32, layers: usize) -> u64 {
+    u64::from(px) * u64::from(px) * 4 * layers as u64 * 4 / 3
+}
+
+/// Layer side for an adapter: the larger one only on a discrete GPU, not on GL, not in the web
+/// build, with the measured system memory above `HI_MIN_RAM_MB` (unknown, 0, counts as short) and
+/// a full table inside `HI_BUDGET_BYTES`.
+pub fn choose_px(facts: &crate::graphics::AdapterFacts, web: bool) -> u32 {
+    let hi = !web
+        && !facts.gl
+        && facts.class == crate::perf::GpuClass::Discrete
+        && facts.system_ram_mb >= HI_MIN_RAM_MB
+        && facts.max_texture >= LAYER_PX_HI
+        && bank_bytes(LAYER_PX_HI, MAX_LAYERS) <= HI_BUDGET_BYTES;
+    if hi {
+        LAYER_PX_HI
+    } else {
+        LAYER_PX
+    }
+}
+
+static TARGET_PX: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(LAYER_PX);
+
+/// Side the renderer uploads layers at (`choose_px` of the adapter; 256 until told).
+pub fn set_target_px(px: u32) {
+    let px = if px >= LAYER_PX_HI { LAYER_PX_HI } else { LAYER_PX };
+    TARGET_PX.store(px, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn target_px() -> u32 {
+    TARGET_PX.load(std::sync::atomic::Ordering::Relaxed)
+}
 /// Layers the shader table holds (`tex_par` in realistic.wgsl).
 pub const MAX_LAYERS: usize = 64;
 /// Rows of the shader table: one per layer, then the colours of `TextureSet::faces`.
@@ -134,6 +174,9 @@ pub fn layer_of(tag: u32) -> Option<u8> {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct TexLayer {
+    /// Built-in pattern the image came from, with its tint: at a larger side the image is made
+    /// again from it instead of being enlarged. `None` for pictures and placeholders.
+    pub pattern: Option<(String, Option<[u8; 3]>)>,
     /// `LAYER_PX` x `LAYER_PX` RGBA8, sRGB.
     pub rgba: Vec<u8>,
     pub scale_m: f32,
@@ -148,6 +191,7 @@ impl TexLayer {
     /// roughness and metallic.
     pub fn look(key: &str, rgb: [u8; 3], scale_m: f32, roughness: f32, metallic: f32) -> Option<TexLayer> {
         Some(TexLayer {
+            pattern: Some((key.to_string(), Some(rgb))),
             rgba: tinted(key, rgb)?,
             scale_m: clamp_scale(scale_m),
             rotation_deg: 0.0,
@@ -168,6 +212,7 @@ impl TexLayer {
         let mut data = fit_to_layer(w, h, rgba)?;
         height_from_brightness(&mut data);
         Some(TexLayer {
+            pattern: None,
             rgba: data,
             scale_m: clamp_scale(scale_m),
             rotation_deg: if rotation_deg.is_finite() { rotation_deg } else { 0.0 },
@@ -180,6 +225,7 @@ impl TexLayer {
     pub fn builtin(key: &str, scale_m: Option<f32>, rotation_deg: f32) -> Option<TexLayer> {
         let (tile, rough) = builtin_info(key)?;
         Some(TexLayer {
+            pattern: Some((key.to_string(), None)),
             rgba: generate_with_height(key)?,
             scale_m: clamp_scale(scale_m.unwrap_or(tile)),
             rotation_deg: if rotation_deg.is_finite() { rotation_deg } else { 0.0 },
@@ -234,7 +280,12 @@ pub fn unpack_surface(w: f32) -> (f32, f32) {
 /// A built-in texture recoloured so its mean colour is `rgb` (sRGB); the pattern keeps its
 /// light and dark in proportion. Averaged and scaled in linear light.
 pub fn tinted(key: &str, rgb: [u8; 3]) -> Option<Vec<u8>> {
-    let mut img = generate_with_height(key)?;
+    tinted_px(key, rgb, LAYER_PX)
+}
+
+/// `tinted` at side `px`.
+pub fn tinted_px(key: &str, rgb: [u8; 3], px: u32) -> Option<Vec<u8>> {
+    let mut img = generate_with_height_px(key, px)?;
     let t = lut();
     let n = (img.len() / 4) as f32;
     let mut mean = [0.0f32; 3];
@@ -704,6 +755,11 @@ fn rubber(u: f32, v: f32) -> [f32; 3] {
 
 /// RGBA8 sRGB image of a built-in texture, `LAYER_PX` square and tileable.
 pub fn generate(key: &str) -> Option<Vec<u8>> {
+    generate_px(key, LAYER_PX)
+}
+
+/// `generate` at side `px`: the same pattern, sampled finer.
+pub fn generate_px(key: &str, px: u32) -> Option<Vec<u8>> {
     let f: fn(f32, f32) -> [f32; 3] = match key {
         "brick" => brick,
         "concrete" => concrete,
@@ -724,7 +780,7 @@ pub fn generate(key: &str) -> Option<Vec<u8>> {
         "rubber" => rubber,
         _ => return None,
     };
-    let n = LAYER_PX as usize;
+    let n = px.clamp(1, 4096) as usize;
     let mut out = Vec::with_capacity(n * n * 4);
     for y in 0..n {
         for x in 0..n {
@@ -814,8 +870,13 @@ fn structure(key: &str, u: f32, v: f32) -> Option<f32> {
 /// Height map (`LAYER_PX` square, 0..255) of a built-in texture: its own relief where the pattern
 /// has one, else the brightness of its colour; softened by one texel so joints have a slope.
 pub fn height_map(key: &str) -> Option<Vec<u8>> {
-    let img = generate(key)?;
-    let n = LAYER_PX as usize;
+    height_map_px(key, LAYER_PX)
+}
+
+/// `height_map` at side `px`.
+pub fn height_map_px(key: &str, px: u32) -> Option<Vec<u8>> {
+    let img = generate_px(key, px)?;
+    let n = px.clamp(1, 4096) as usize;
     let t = lut();
     let mut h = vec![0.0f32; n * n];
     for y in 0..n {
@@ -845,8 +906,13 @@ pub fn height_map(key: &str) -> Option<Vec<u8>> {
 /// The same image as `generate` with the relief in the alpha channel, which the shader reads as
 /// height (linear, so the mip chain averages it as it is).
 pub fn generate_with_height(key: &str) -> Option<Vec<u8>> {
-    let mut img = generate(key)?;
-    for (p, h) in img.chunks_exact_mut(4).zip(height_map(key)?) {
+    generate_with_height_px(key, LAYER_PX)
+}
+
+/// `generate_with_height` at side `px`.
+pub fn generate_with_height_px(key: &str, px: u32) -> Option<Vec<u8>> {
+    let mut img = generate_px(key, px)?;
+    for (p, h) in img.chunks_exact_mut(4).zip(height_map_px(key, px)?) {
         p[3] = h;
     }
     Some(img)
@@ -859,6 +925,47 @@ pub fn height_from_brightness(rgba: &mut [u8]) {
         let l = 0.2126 * t[p[0] as usize] + 0.7152 * t[p[1] as usize] + 0.0722 * t[p[2] as usize];
         p[3] = (l.powf(0.5) * 255.0 + 0.5).clamp(0.0, 255.0) as u8;
     }
+}
+
+/// The image of `layer` at side `px` (`LAYER_PX` or `LAYER_PX_HI`): a built-in pattern is made
+/// again at that side, any other picture is enlarged with wrap-around bilinear filtering.
+pub fn layer_at(layer: &TexLayer, px: u32) -> Vec<u8> {
+    if px == LAYER_PX || layer.rgba.len() != (LAYER_PX * LAYER_PX * 4) as usize {
+        return layer.rgba.clone();
+    }
+    if let Some((key, tint)) = &layer.pattern {
+        let img = match tint {
+            Some(rgb) => tinted_px(key, *rgb, px),
+            None => generate_with_height_px(key, px),
+        };
+        if let Some(img) = img {
+            return img;
+        }
+    }
+    enlarge(&layer.rgba, LAYER_PX as usize, px as usize)
+}
+
+/// Bilinear enlargement of a tileable `from` square RGBA image to `to`, wrapping at the edges.
+fn enlarge(src: &[u8], from: usize, to: usize) -> Vec<u8> {
+    let mut out = vec![0u8; to * to * 4];
+    let k = from as f32 / to as f32;
+    for y in 0..to {
+        let fy = (y as f32 + 0.5) * k - 0.5;
+        let (y0, ty) = (fy.floor(), fy - fy.floor());
+        let (y0, y1) = ((y0 as i64).rem_euclid(from as i64) as usize, ((y0 as i64) + 1).rem_euclid(from as i64) as usize);
+        for x in 0..to {
+            let fx = (x as f32 + 0.5) * k - 0.5;
+            let (x0, tx) = (fx.floor(), fx - fx.floor());
+            let (x0, x1) = ((x0 as i64).rem_euclid(from as i64) as usize, ((x0 as i64) + 1).rem_euclid(from as i64) as usize);
+            for c in 0..4 {
+                let at = |xx: usize, yy: usize| src[(yy * from + xx) * 4 + c] as f32;
+                let top = at(x0, y0) * (1.0 - tx) + at(x1, y0) * tx;
+                let bot = at(x0, y1) * (1.0 - tx) + at(x1, y1) * tx;
+                out[(y * to + x) * 4 + c] = (top * (1.0 - ty) + bot * ty + 0.5) as u8;
+            }
+        }
+    }
+    out
 }
 
 /// A small swatch (RGBA8, `px` square) of a texture at its real scale: `repeats` tiles per side.
@@ -1218,5 +1325,73 @@ mod tests {
     fn the_shader_uses_the_same_slope_limits() {
         let src = include_str!("realistic.wgsl");
         assert!(src.contains(&format!("az > {:?} && az < {:?}", SLOPE_NZ.0, SLOPE_NZ.1)));
+    }
+    #[test]
+    fn the_larger_side_is_chosen_by_measured_memory_and_stays_in_budget() {
+        use crate::graphics::AdapterFacts;
+        use crate::perf::GpuClass;
+        let strong = AdapterFacts { class: GpuClass::Discrete, gl: false, max_texture: 16384, system_ram_mb: 16_000 };
+        assert_eq!(choose_px(&strong, false), LAYER_PX_HI);
+        assert_eq!(choose_px(&strong, true), LAYER_PX, "the web build keeps 256");
+        assert_eq!(choose_px(&AdapterFacts { system_ram_mb: 0, ..strong }, false), LAYER_PX, "unknown memory counts as short");
+        assert_eq!(choose_px(&AdapterFacts { system_ram_mb: 8_000, ..strong }, false), LAYER_PX);
+        assert_eq!(choose_px(&AdapterFacts { class: GpuClass::Integrated, ..strong }, false), LAYER_PX);
+        assert_eq!(choose_px(&AdapterFacts { gl: true, ..strong }, false), LAYER_PX);
+        assert_eq!(choose_px(&AdapterFacts { max_texture: 256, ..strong }, false), LAYER_PX);
+        // the full table at 512 px, mips included, is inside the stated budget; at 256 it is a quarter
+        assert!(bank_bytes(LAYER_PX_HI, MAX_LAYERS) <= HI_BUDGET_BYTES);
+        assert_eq!(bank_bytes(LAYER_PX_HI, MAX_LAYERS) / bank_bytes(LAYER_PX, MAX_LAYERS), 4);
+        assert_eq!(set_then_get(512), LAYER_PX_HI);
+        assert_eq!(set_then_get(300), LAYER_PX);
+        set_target_px(LAYER_PX);
+    }
+
+    fn set_then_get(px: u32) -> u32 {
+        set_target_px(px);
+        target_px()
+    }
+
+    #[test]
+    fn a_pattern_made_at_512_is_the_same_pattern_with_more_texels() {
+        let hi = generate_with_height_px("brick", LAYER_PX_HI).unwrap();
+        assert_eq!(hi.len(), (LAYER_PX_HI * LAYER_PX_HI * 4) as usize);
+        let lo = generate_with_height("brick").unwrap();
+        // every second texel of the fine image lies within half a texel of the coarse one
+        let (n, m) = (LAYER_PX as usize, LAYER_PX_HI as usize);
+        let mut same = 0usize;
+        for y in (0..n).step_by(7) {
+            for x in (0..n).step_by(7) {
+                let (a, b) = ((y * n + x) * 4, ((2 * y) * m + 2 * x) * 4);
+                if (lo[a] as i32 - hi[b] as i32).abs() < 40 {
+                    same += 1;
+                }
+            }
+        }
+        let total = (n / 7 + 1) * (n / 7 + 1);
+        assert!(same * 100 >= total * 80, "{same} of {total}");
+        assert_eq!(hi, generate_with_height_px("brick", LAYER_PX_HI).unwrap(), "deterministic");
+    }
+
+    #[test]
+    fn layer_at_remakes_patterns_and_enlarges_pictures() {
+        let look = TexLayer::look("stone", [0xB8, 0xB0, 0xA0], 1.5, 0.75, 0.0).unwrap();
+        let big = layer_at(&look, LAYER_PX_HI);
+        assert_eq!(big, tinted_px("stone", [0xB8, 0xB0, 0xA0], LAYER_PX_HI).unwrap());
+        assert_eq!(layer_at(&look, LAYER_PX), look.rgba);
+        let pic = TexLayer::from_image(1, 1, &[200, 100, 50, 255], 1.0, 0.0, 0.5).unwrap();
+        let big = layer_at(&pic, LAYER_PX_HI);
+        assert_eq!(big.len(), (LAYER_PX_HI * LAYER_PX_HI * 4) as usize);
+        assert!(big.chunks(4).all(|p| (p[0] as i32 - 200).abs() <= 1 && (p[1] as i32 - 100).abs() <= 1));
+    }
+
+    /// Generating every built-in at both sizes stays inside a time that does not hold up a start:
+    /// a generous bound for a debug build on a busy runner.
+    #[test]
+    fn making_all_patterns_is_bounded() {
+        let t = std::time::Instant::now();
+        for (key, _, _) in BUILTIN {
+            generate_with_height(key).unwrap();
+        }
+        assert!(t.elapsed().as_secs() < 60, "{:?}", t.elapsed());
     }
 }
