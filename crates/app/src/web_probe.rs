@@ -49,19 +49,17 @@ pub fn painted(ctx: &Context) -> Vec<Painted> {
 mod tests {
     use super::*;
 
-    fn frame(add: impl FnOnce(&Context) -> Vec<Painted>) -> Vec<Painted> {
+    /// A new window is laid out in a first pass and shown from the second: run until it settles.
+    fn frame(mut add: impl FnMut(&Context) -> Vec<Painted>) -> Vec<Painted> {
         let ctx = Context::default();
         let raw = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 400.0))),
             ..Default::default()
         };
         let mut got = Vec::new();
-        let mut add = Some(add);
-        let _ = ctx.run(raw, |ctx| {
-            if let Some(f) = add.take() {
-                got = f(ctx);
-            }
-        });
+        for _ in 0..4 {
+            let _ = ctx.run(raw.clone(), |ctx| got = add(ctx));
+        }
         got
     }
 
