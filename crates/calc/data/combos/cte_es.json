@@ -1,29 +1,26 @@
 {
  "id": "cte-es",
- "base": "en1990-eu",
  "title": "Spain CTE DB SE (Código Técnico de la Edificación, Seguridad Estructural)",
+ "engine": "en1990",
  "countries": ["es"],
  "status": "sourced from the official text; serviceability combinations not yet read",
  "sources": {
   "CTE-SE": {"title": "CTE DB SE Seguridad estructural, Ministerio de Vivienda", "url": "https://www.codigotecnico.org/pdf/Documentos/SE/DBSE.pdf"}
  },
+ "groups": {"imposed_residential": "imposed", "imposed_office": "imposed", "imposed_assembly": "imposed", "imposed_shopping": "imposed", "imposed_traffic": "imposed", "snow": "snow", "wind": "wind", "temperature": "temperature"},
  "psi": {
   "imposed_residential": {"v": [0.7, 0.5, 0.3], "source": "CTE-SE", "clause": "Tabla 4.2, categoría A"},
   "imposed_office": {"v": [0.7, 0.5, 0.3], "source": "CTE-SE", "clause": "Tabla 4.2, categoría B"},
   "imposed_assembly": {"v": [0.7, 0.7, 0.6], "source": "CTE-SE", "clause": "Tabla 4.2, categoría C"},
   "imposed_shopping": {"v": [0.7, 0.7, 0.6], "source": "CTE-SE", "clause": "Tabla 4.2, categoría D"},
   "imposed_traffic": {"v": [0.7, 0.7, 0.6], "source": "CTE-SE", "clause": "Tabla 4.2, categoría E (vehículos ligeros)"},
-  "imposed_storage": null,
-  "imposed_roof": null,
   "snow": {"v": [0.5, 0.2, 0.0], "source": "CTE-SE", "clause": "Tabla 4.2, nieve, altitud <= 1000 m"},
   "wind": {"v": [0.6, 0.5, 0.0], "source": "CTE-SE", "clause": "Tabla 4.2, viento"},
   "temperature": {"v": [0.6, 0.5, 0.0], "source": "CTE-SE", "clause": "Tabla 4.2, temperatura"}
  },
- "exclusive": [],
- "drop_rules": ["6.10a", "6.10b", "GEO-C", "6.14b", "6.15b", "6.16b"],
- "rules_patch": {
-  "6.10": {"g": ["1.35", "0.8"], "set": "resistencia", "source": "CTE-SE", "clause": "4.2.2 (4.3), Tabla 4.1 resistencia"},
-  "6.11b": {"source": "CTE-SE", "clause": "4.2.2 (4.4)"},
-  "6.12b": {"source": "CTE-SE", "clause": "4.2.2 (4.5)"}
- }
+ "rules": [
+  {"id": "6.10", "state": "uls", "set": "resistencia", "g": ["1.35", "0.8"], "lead": {"f": "1.5"}, "acc": {"f": "1.5", "psi": 0}, "source": "CTE-SE", "clause": "4.2.2 (4.3), Tabla 4.1 resistencia"},
+  {"id": "6.11b", "state": "accidental", "special": "accidental", "g": ["1.0", "1.0"], "lead": {"f": "1.0", "psi": 1}, "acc": {"f": "1.0", "psi": 2}, "source": "CTE-SE", "clause": "4.2.2 (4.4)"},
+  {"id": "6.12b", "state": "seismic", "special": "seismic", "g": ["1.0", "1.0"], "acc": {"f": "1.0", "psi": 2}, "source": "CTE-SE", "clause": "4.2.2 (4.5)"}
+ ]
 }

@@ -1,0 +1,6 @@
+{
+ "api.cmd.family_export": "Een familie aanbieden om op te slaan als 3D-bestand (glTF of STEP)",
+ "ai.tool.family_export": "3D-bestand van een familie voorbereiden",
+ "ai.family_export.offer": "De AI-assistent stelt voor de familie {name} als {ext} te exporteren",
+ "ai.family_export.save": "Opslaan als 3D-bestand"
+}

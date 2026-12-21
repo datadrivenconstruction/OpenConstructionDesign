@@ -340,6 +340,7 @@ fn setup(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
             ui.add_space(space::XS);
             if page {
                 body_text(ui, th, &cat.t("web_files.ai_off"));
+                crate::web_files::ai_links(ui, cat);
             } else {
                 setup_ways(ui, cx, acts);
             }

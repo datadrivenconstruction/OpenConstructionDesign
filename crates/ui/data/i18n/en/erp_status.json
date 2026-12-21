@@ -32,5 +32,6 @@
  "erp_status.under_construction": "Under construction",
  "erp_status.future": "Not started yet",
  "erp.err.queued": "No connection to the ERP. The revision is kept and goes first at the next Send.",
- "erp.err.queue_conflict": "A waiting revision was built on an older ERP revision and was not sent. It stays in the queue folder; send again from the current model."
+ "erp.err.queue_conflict": "A waiting revision was built on an older ERP revision and was not sent. It stays in the queue folder; send again from the current model.",
+ "erp.no_qto": "Quantities were not sent: this ERP does not accept them yet"
 }

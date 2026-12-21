@@ -1,0 +1,6 @@
+{
+ "api.cmd.family_export": "Mag-alok ng family na ise-save bilang 3D file (glTF o STEP)",
+ "ai.tool.family_export": "Inihahanda ang 3D file ng isang family",
+ "ai.family_export.offer": "Iminumungkahi ng AI assistant na i-export ang family na {name} bilang {ext}",
+ "ai.family_export.save": "I-save bilang 3D file"
+}

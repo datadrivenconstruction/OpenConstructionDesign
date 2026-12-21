@@ -1,0 +1,379 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Coordinate systems without a projection library: geographic longitude/latitude, Web Mercator,
+//! Transverse Mercator (UTM zones, national grids on one zone) and Lambert conformal conic.
+//! Transverse Mercator uses the Krueger series to the fourth order of the third flattening
+//! (error below a micrometre inside a zone). Datums that differ from WGS 84 by more than a few
+//! metres (they need a grid or a seven-parameter shift) are not offered: such a code is
+//! refused with that reason, and the user gives a code of the same datum as the project.
+//! Geographic positions are (longitude, latitude) in degrees, as GeoJSON has them. Heights
+//! pass unchanged.
+
+use std::f64::consts::PI;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Ellipsoid {
+    a: f64,
+    f: f64,
+}
+
+const WGS84: Ellipsoid = Ellipsoid { a: 6_378_137.0, f: 1.0 / 298.257_223_563 };
+const GRS80: Ellipsoid = Ellipsoid { a: 6_378_137.0, f: 1.0 / 298.257_222_101 };
+
+impl Ellipsoid {
+    fn e(self) -> f64 {
+        (self.f * (2.0 - self.f)).sqrt()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Tm {
+    ell: Ellipsoid,
+    lon0: f64,
+    k0: f64,
+    fe: f64,
+    fnn: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Lcc {
+    ell: Ellipsoid,
+    lat1: f64,
+    lat2: f64,
+    lat0: f64,
+    lon0: f64,
+    fe: f64,
+    fnn: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Kind {
+    Geographic,
+    WebMercator,
+    Tm(Tm),
+    Lcc(Lcc),
+}
+
+/// A supported coordinate system.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Crs {
+    /// `EPSG:<code>`.
+    pub code: String,
+    pub name: String,
+    kind: Kind,
+}
+
+fn tm(ell: Ellipsoid, lon0: f64, k0: f64, fe: f64, fnn: f64) -> Kind {
+    Kind::Tm(Tm { ell, lon0, k0, fe, fnn })
+}
+
+fn utm(ell: Ellipsoid, zone: i64, south: bool) -> Kind {
+    tm(ell, (zone as f64) * 6.0 - 183.0, 0.9996, 500_000.0, if south { 10_000_000.0 } else { 0.0 })
+}
+
+/// The system of an EPSG code, `None` for a code this build has no formula for.
+fn by_epsg(code: i64) -> Option<(String, Kind)> {
+    let utm_name = |datum: &str, zone: i64, south: bool| {
+        format!("{datum} / UTM zone {zone}{}", if south { 'S' } else { 'N' })
+    };
+    let r = match code {
+        4326 | 4979 => ("WGS 84".to_string(), Kind::Geographic),
+        4258 => ("ETRS89".to_string(), Kind::Geographic),
+        4269 => ("NAD83".to_string(), Kind::Geographic),
+        3857 | 900_913 => ("WGS 84 / Pseudo-Mercator".to_string(), Kind::WebMercator),
+        32_601..=32_660 => {
+            let z = code - 32_600;
+            (utm_name("WGS 84", z, false), utm(WGS84, z, false))
+        }
+        32_701..=32_760 => {
+            let z = code - 32_700;
+            (utm_name("WGS 84", z, true), utm(WGS84, z, true))
+        }
+        25_828..=25_838 => {
+            let z = code - 25_800;
+            (utm_name("ETRS89", z, false), utm(GRS80, z, false))
+        }
+        26_901..=26_923 => {
+            let z = code - 26_900;
+            (utm_name("NAD83", z, false), utm(GRS80, z, false))
+        }
+        28_349..=28_356 => {
+            let z = code - 28_300;
+            (utm_name("GDA94 / MGA", z, true), utm(GRS80, z, true))
+        }
+        7_849..=7_859 => {
+            let z = code - 7_800;
+            (utm_name("GDA2020 / MGA", z, true), utm(GRS80, z, true))
+        }
+        3067 => ("ETRS89 / TM35FIN".to_string(), tm(GRS80, 27.0, 0.9996, 500_000.0, 0.0)),
+        3006 => ("SWEREF99 TM".to_string(), tm(GRS80, 15.0, 0.9996, 500_000.0, 0.0)),
+        2180 => ("ETRS89 / Poland CS92".to_string(), tm(GRS80, 19.0, 0.9993, 500_000.0, -5_300_000.0)),
+        3346 => ("LKS94 / Lithuania TM".to_string(), tm(GRS80, 24.0, 0.9998, 500_000.0, 0.0)),
+        3059 => ("LKS92 / Latvia TM".to_string(), tm(GRS80, 24.0, 0.9996, 500_000.0, -6_000_000.0)),
+        3794 => ("Slovenia 1996 / Slovene National Grid".to_string(), tm(GRS80, 15.0, 0.9999, 500_000.0, -5_000_000.0)),
+        2193 => ("NZGD2000 / New Zealand Transverse Mercator 2000".to_string(), tm(GRS80, 173.0, 0.9996, 1_600_000.0, 10_000_000.0)),
+        2154 => (
+            "RGF93 v1 / Lambert-93".to_string(),
+            Kind::Lcc(Lcc {
+                ell: GRS80,
+                lat1: 49.0,
+                lat2: 44.0,
+                lat0: 46.5,
+                lon0: 3.0,
+                fe: 700_000.0,
+                fnn: 6_600_000.0,
+            }),
+        ),
+        _ => return None,
+    };
+    Some(r)
+}
+
+/// Codes the checker knows by name: the reason a well-known code is not offered.
+fn refused(code: i64) -> Option<&'static str> {
+    match code {
+        28_992 | 7_415 => Some("Amersfoort / RD New needs a datum grid; give ETRS89 (EPSG:25831) for the project"),
+        27_700 => Some("British National Grid needs the OSTN15 grid; give ETRS89 (EPSG:25830) for the project"),
+        31_466..=31_469 | 4647 | 5650 => Some("Gauss-Krueger on DHDN needs a datum shift; give ETRS89 UTM (EPSG:25832 or 25833) for the project"),
+        2056 | 21_781 => Some("Swiss CH1903 needs a datum grid; give ETRS89 UTM (EPSG:25832) for the project"),
+        _ => None,
+    }
+}
+
+/// The numeric EPSG code in any of the usual spellings: `EPSG:25832`, `epsg:25832`, `25832`,
+/// `urn:ogc:def:crs:EPSG::25832`, `http://www.opengis.net/def/crs/EPSG/0/25832`,
+/// `EPSG:25832+5783` (the horizontal part counts), `OGC:CRS84`.
+pub fn epsg_number(text: &str) -> Option<i64> {
+    let t = text.trim();
+    if t.eq_ignore_ascii_case("OGC:CRS84") || t.to_ascii_lowercase().ends_with("/ogc/1.3/crs84") {
+        return Some(4326);
+    }
+    let horizontal = t.split('+').next().unwrap_or(t);
+    let last = horizontal
+        .rsplit(|c| c == ':' || c == '/')
+        .next()
+        .unwrap_or(horizontal)
+        .trim();
+    if last.is_empty() || !last.chars().all(|c| c.is_ascii_digit()) || last.len() > 7 {
+        return None;
+    }
+    // other authorities (`ESRI:102100`) are not EPSG codes
+    let lower = horizontal.to_ascii_lowercase();
+    let head_ok = lower == last
+        || lower.contains("epsg");
+    if !head_ok {
+        return None;
+    }
+    last.parse().ok()
+}
+
+impl Crs {
+    /// The system named by `text` (see [`epsg_number`]); the error says why it is not available.
+    pub fn from_code(text: &str) -> Result<Crs, String> {
+        let Some(n) = epsg_number(text) else {
+            return Err(format!("`{}` is not an EPSG code (write EPSG:25832)", text.trim()));
+        };
+        if let Some(why) = refused(n) {
+            return Err(format!("EPSG:{n}: {why}"));
+        }
+        match by_epsg(n) {
+            Some((name, kind)) => Ok(Crs { code: format!("EPSG:{n}"), name, kind }),
+            None => Err(format!(
+                "EPSG:{n} is not available without a projection library; use a UTM zone of the site (suggested from the position), or give the project the same system"
+            )),
+        }
+    }
+
+    pub fn is_geographic(&self) -> bool {
+        matches!(self.kind, Kind::Geographic)
+    }
+
+    /// Longitude and latitude (degrees) of a position in this system.
+    pub fn to_lonlat(&self, x: f64, y: f64) -> Result<(f64, f64), String> {
+        match self.kind {
+            Kind::Geographic => Ok((x, y)),
+            Kind::WebMercator => {
+                let r = WGS84.a;
+                Ok(((x / r).to_degrees(), (2.0 * (y / r).exp().atan() - PI / 2.0).to_degrees()))
+            }
+            Kind::Tm(p) => tm_inverse(&p, x, y),
+            Kind::Lcc(p) => lcc_inverse(&p, x, y),
+        }
+    }
+
+    /// Position in this system of a longitude and latitude (degrees).
+    pub fn from_lonlat(&self, lon: f64, lat: f64) -> Result<(f64, f64), String> {
+        if !(lon.is_finite() && lat.is_finite()) || lat.abs() > 90.0 || lon.abs() > 540.0 {
+            return Err(format!("position {lon}, {lat} is not a longitude and latitude"));
+        }
+        match self.kind {
+            Kind::Geographic => Ok((lon, lat)),
+            Kind::WebMercator => {
+                if lat.abs() > 85.06 {
+                    return Err("Web Mercator stops at 85.06 degrees of latitude".into());
+                }
+                let r = WGS84.a;
+                Ok((r * lon.to_radians(), r * (PI / 4.0 + lat.to_radians() / 2.0).tan().ln()))
+            }
+            Kind::Tm(p) => tm_forward(&p, lon, lat),
+            Kind::Lcc(p) => Ok(lcc_forward(&p, lon, lat)),
+        }
+    }
+}
+
+/// A position of `from` in `to`, through longitude and latitude. Same code: unchanged.
+pub fn convert(from: &Crs, to: &Crs, x: f64, y: f64) -> Result<(f64, f64), String> {
+    if from.code == to.code {
+        return Ok((x, y));
+    }
+    let (lon, lat) = from.to_lonlat(x, y)?;
+    to.from_lonlat(lon, lat)
+}
+
+/// Every code this build can convert, with its name: the coded list of zones is summarised.
+pub fn supported() -> Vec<(String, String)> {
+    let mut out = vec![];
+    let mut codes: Vec<i64> = vec![4326, 4258, 4269, 3857, 3067, 3006, 2180, 3346, 3059, 3794, 2193, 2154];
+    codes.extend(32_601..=32_660);
+    codes.extend(32_701..=32_760);
+    codes.extend(25_828..=25_838);
+    codes.extend(26_901..=26_923);
+    codes.extend(28_349..=28_356);
+    codes.extend(7_849..=7_859);
+    for c in codes {
+        if let Some((n, _)) = by_epsg(c) {
+            out.push((format!("EPSG:{c}"), n));
+        }
+    }
+    out
+}
+
+fn tm_series(n: f64) -> ([f64; 4], [f64; 4], [f64; 4], f64) {
+    let (n2, n3, n4) = (n * n, n * n * n, n * n * n * n);
+    let a = (1.0 + n2 / 4.0 + n4 / 64.0) / (1.0 + n);
+    let alpha = [
+        n / 2.0 - 2.0 * n2 / 3.0 + 5.0 * n3 / 16.0 + 41.0 * n4 / 180.0,
+        13.0 * n2 / 48.0 - 3.0 * n3 / 5.0 + 557.0 * n4 / 1440.0,
+        61.0 * n3 / 240.0 - 103.0 * n4 / 140.0,
+        49_561.0 * n4 / 161_280.0,
+    ];
+    let beta = [
+        n / 2.0 - 2.0 * n2 / 3.0 + 37.0 * n3 / 96.0 - n4 / 360.0,
+        n2 / 48.0 + n3 / 15.0 - 437.0 * n4 / 1440.0,
+        17.0 * n3 / 480.0 - 37.0 * n4 / 840.0,
+        4397.0 * n4 / 161_280.0,
+    ];
+    let delta = [
+        2.0 * n - 2.0 * n2 / 3.0 - 2.0 * n3 + 116.0 * n4 / 45.0,
+        7.0 * n2 / 3.0 - 8.0 * n3 / 5.0 - 227.0 * n4 / 45.0,
+        56.0 * n3 / 15.0 - 136.0 * n4 / 35.0,
+        4279.0 * n4 / 630.0,
+    ];
+    (alpha, beta, delta, a)
+}
+
+fn tm_forward(p: &Tm, lon: f64, lat: f64) -> Result<(f64, f64), String> {
+    let n = p.ell.f / (2.0 - p.ell.f);
+    let (alpha, _, _, a_coef) = tm_series(n);
+    let big_a = p.ell.a * a_coef;
+    let e = p.ell.e();
+    let mut dlon = lon - p.lon0;
+    while dlon > 180.0 {
+        dlon -= 360.0;
+    }
+    while dlon < -180.0 {
+        dlon += 360.0;
+    }
+    if dlon.abs() > 80.0 {
+        return Err("the position is too far from the central meridian of this system".into());
+    }
+    let (phi, dl) = (lat.to_radians(), dlon.to_radians());
+    let s = phi.sin();
+    let t = ((s).atanh() - e * (e * s).atanh()).sinh();
+    let xi0 = t.atan2(dl.cos());
+    let eta0 = (dl.sin() / (1.0 + t * t).sqrt()).atanh();
+    let mut xi = xi0;
+    let mut eta = eta0;
+    for (j, a) in alpha.iter().enumerate() {
+        let k = 2.0 * (j as f64 + 1.0);
+        xi += a * (k * xi0).sin() * (k * eta0).cosh();
+        eta += a * (k * xi0).cos() * (k * eta0).sinh();
+    }
+    Ok((p.fe + p.k0 * big_a * eta, p.fnn + p.k0 * big_a * xi))
+}
+
+fn tm_inverse(p: &Tm, x: f64, y: f64) -> Result<(f64, f64), String> {
+    let n = p.ell.f / (2.0 - p.ell.f);
+    let (_, beta, delta, a_coef) = tm_series(n);
+    let big_a = p.ell.a * a_coef;
+    let xi = (y - p.fnn) / (p.k0 * big_a);
+    let eta = (x - p.fe) / (p.k0 * big_a);
+    let mut xi1 = xi;
+    let mut eta1 = eta;
+    for (j, b) in beta.iter().enumerate() {
+        let k = 2.0 * (j as f64 + 1.0);
+        xi1 -= b * (k * xi).sin() * (k * eta).cosh();
+        eta1 -= b * (k * xi).cos() * (k * eta).sinh();
+    }
+    let chi = (xi1.sin() / eta1.cosh()).asin();
+    let mut phi = chi;
+    for (j, d) in delta.iter().enumerate() {
+        phi += d * (2.0 * (j as f64 + 1.0) * chi).sin();
+    }
+    let lon = p.lon0 + eta1.sinh().atan2(xi1.cos()).to_degrees();
+    let lat = phi.to_degrees();
+    if lat.is_finite() && lon.is_finite() {
+        Ok((lon, lat))
+    } else {
+        Err("the position is outside this coordinate system".into())
+    }
+}
+
+fn lcc_m(e: f64, phi: f64) -> f64 {
+    phi.cos() / (1.0 - e * e * phi.sin().powi(2)).sqrt()
+}
+
+fn lcc_t(e: f64, phi: f64) -> f64 {
+    let s = e * phi.sin();
+    (PI / 4.0 - phi / 2.0).tan() / ((1.0 - s) / (1.0 + s)).powf(e / 2.0)
+}
+
+fn lcc_consts(p: &Lcc) -> (f64, f64, f64) {
+    let e = p.ell.e();
+    let (p1, p2, p0) = (p.lat1.to_radians(), p.lat2.to_radians(), p.lat0.to_radians());
+    let (m1, m2) = (lcc_m(e, p1), lcc_m(e, p2));
+    let (t1, t2, t0) = (lcc_t(e, p1), lcc_t(e, p2), lcc_t(e, p0));
+    let n = (m1.ln() - m2.ln()) / (t1.ln() - t2.ln());
+    let f = m1 / (n * t1.powf(n));
+    let rho0 = p.ell.a * f * t0.powf(n);
+    (n, f, rho0)
+}
+
+fn lcc_forward(p: &Lcc, lon: f64, lat: f64) -> (f64, f64) {
+    let e = p.ell.e();
+    let (n, f, rho0) = lcc_consts(p);
+    let rho = p.ell.a * f * lcc_t(e, lat.to_radians()).powf(n);
+    let theta = n * (lon - p.lon0).to_radians();
+    (p.fe + rho * theta.sin(), p.fnn + rho0 - rho * theta.cos())
+}
+
+fn lcc_inverse(p: &Lcc, x: f64, y: f64) -> Result<(f64, f64), String> {
+    let e = p.ell.e();
+    let (n, f, rho0) = lcc_consts(p);
+    let (dx, dy) = (x - p.fe, rho0 - (y - p.fnn));
+    let rho = n.signum() * (dx * dx + dy * dy).sqrt();
+    let t = (rho / (p.ell.a * f)).powf(1.0 / n);
+    let theta = (n.signum() * dx).atan2(n.signum() * dy);
+    let mut phi = PI / 2.0 - 2.0 * t.atan();
+    for _ in 0..12 {
+        let s = e * phi.sin();
+        phi = PI / 2.0 - 2.0 * (t * ((1.0 - s) / (1.0 + s)).powf(e / 2.0)).atan();
+    }
+    let lon = (theta / n).to_degrees() + p.lon0;
+    let lat = phi.to_degrees();
+    if lat.is_finite() && lon.is_finite() {
+        Ok((lon, lat))
+    } else {
+        Err("the position is outside this coordinate system".into())
+    }
+}

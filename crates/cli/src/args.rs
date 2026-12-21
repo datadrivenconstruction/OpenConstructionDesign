@@ -38,11 +38,13 @@ pub enum Cmd {
     },
     Run(crate::run::RunArgs),
     New(crate::new::NewArgs),
+    FamilyExport(crate::family_export::Args),
     #[cfg(feature = "link")]
     Gen(crate::gen::GenArgs),
     #[cfg(feature = "link")]
     Publish(crate::publish::Args),
     AiProfile(crate::ai_profile::Args),
+    Site(crate::site::SiteArgs),
     #[cfg(feature = "ai")]
     Ai(crate::ai::AiArgs),
     #[cfg(feature = "ai")]
@@ -94,6 +96,10 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
         }
         Some(c) if asks_help && crate::help_of(c).is_some() && !matches!(c, "ai" | "tool") => {
             return Ok(Parsed { cmd: Cmd::Usage(crate::help_of(c).unwrap_or_default()), json: false, quiet: false });
+        }
+        Some("site") if !asks_help => {
+            let (a, json, quiet) = crate::site::parse(&argv[1..])?;
+            return Ok(Parsed { cmd: Cmd::Site(a), json, quiet });
         }
         Some("ai-profile") => {
             let (a, json, quiet) = crate::ai_profile::parse(&argv[1..])?;
@@ -150,7 +156,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
     let (mut brief, mut force, mut allow_unreviewed) = (None, false, false);
     let (mut in_place, mut verify) = (false, false);
     let mut metrics = None;
-    let (mut sheets, mut ifc) = (false, false);
+    let (mut sheets, mut ifc, mut qto) = (false, false, false);
     let mut kv: Vec<(String, String)> = vec![];
     let mut params = vec![];
     let (mut levels, mut fresh) = (None, false);
@@ -202,6 +208,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             "--allow-unreviewed" => allow_unreviewed = true,
             "--in-place" => in_place = true,
             "--sheets" => sheets = true,
+            "--qto" => qto = true,
             "--auto-sheets" => crate::export::AUTO_SHEETS.store(true, std::sync::atomic::Ordering::Relaxed),
             "--view" => {
                 let v = it.next().ok_or("--view needs plan:<level name>")?.to_string_lossy().into_owned();
@@ -292,6 +299,18 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             no_export()?;
             Cmd::New(crate::new::NewArgs { out: one("output file")?, levels: levels.unwrap_or(1), force })
         }
+        "family-export" => {
+            no_export()?;
+            match &pos[1..] {
+                [f, o] => Cmd::FamilyExport(crate::family_export::Args {
+                    family: PathBuf::from(f),
+                    out: PathBuf::from(o),
+                    ty: kv.iter().find(|(k, _)| k == "name").map(|(_, v)| v.clone()),
+                    force,
+                }),
+                _ => return Err("family-export: expected <family.ddcf> <out.glb|out.step>".into()),
+            }
+        }
         "run" => {
             let (project, script) = match (&pos[1..], fresh) {
                 ([project, script], false) => (Some(PathBuf::from(project)), PathBuf::from(script)),
@@ -342,6 +361,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
                     parent: get("parent").map(PathBuf::from),
                     sheets,
                     ifc,
+                    qto,
                     force,
                     allow_unreviewed,
                     in_place,
@@ -359,7 +379,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             }
             #[cfg(not(feature = "link"))]
             {
-                let _ = (&brief, force, allow_unreviewed, in_place, sheets, ifc, &kv);
+                let _ = (&brief, force, allow_unreviewed, in_place, sheets, ifc, qto, &kv);
                 return Err("publish: needs the ERP link, which this build leaves out; rebuild with `cargo build -p ddc-cli --features link`".into());
             }
         }

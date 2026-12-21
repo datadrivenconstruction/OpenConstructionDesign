@@ -1,0 +1,17 @@
+{
+ "id": "test-drop",
+ "base": "test-en",
+ "title": "Test package test-drop",
+ "countries": [],
+ "status": "test",
+ "sources": {
+  "T": {"title": "Test values, taken from no norm", "url": "https://example.org/test"}
+ },
+ "psi": {
+  "snow": {"v": [0.65, 0.3, 0.2], "source": "T", "clause": "test row"}
+ },
+ "drop_rules": ["6.10"],
+ "rules_patch": {
+  "6.10b": {"g": ["1.19", "0.8"], "source": "T", "clause": "test row"}
+ }
+}

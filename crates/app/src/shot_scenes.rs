@@ -14,6 +14,31 @@ use ddc_model::{
 
 use crate::editor::Editor;
 
+/// Elements of an ordinary size for the assembly sheet shots: a 6 m wall with a window and a door,
+/// a 0.4 m column, and a second wall; the selection is the wall, the column, or all three.
+fn assembly_parts(ed: &mut Editor, name: &str) -> Result<(), String> {
+    use crate::editor::{bodies::BodyKind, Sel};
+    use ddc_model::OpeningSpec;
+    let e = |e: ddc_model::Error| e.to_string();
+    let (level, wall_type) = (ed.level, ed.types[0].id);
+    let m = &mut ed.model;
+    let wall = |m: &mut Model, a, b| m.add_wall(&WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None });
+    let w1 = wall(m, (0.0, 0.0), (6.0, 0.0)).map_err(e)?;
+    let w2 = wall(m, (6.0, 0.0), (6.0, 4.0)).map_err(e)?;
+    let opening = |along: f64, width: f64, sill: f64, height: f64, kind: &str| OpeningSpec { along, width, sill, height, kind: kind.into() };
+    m.add_opening_with(w1, &opening(1.0, 1.5, 0.9, 1.5, "window"), Default::default()).map_err(e)?;
+    m.add_opening_with(w1, &opening(3.8, 0.9, 0.0, 2.1, "door"), Default::default()).map_err(e)?;
+    let ct = m.add_member_type("C 400x400", &MemberShape::Rect { b: 0.4, h: 0.4 }, "Concrete").map_err(e)?;
+    let col = column(m, level, ct, (8.0, 2.0)).map_err(e)?;
+    ed.reload().map_err(e)?;
+    ed.selection = match name {
+        "assembly_wall" => vec![Sel::Wall(w1)],
+        "assembly_column" => vec![Sel::Body(BodyKind::Column, col)],
+        _ => vec![Sel::Wall(w1), Sel::Wall(w2), Sel::Body(BodyKind::Column, col)],
+    };
+    Ok(())
+}
+
 /// Seeded model text in the run language, from the same catalog as the app demo seed.
 fn t(key: &str) -> String {
     crate::tr(key, &[])
@@ -894,6 +919,7 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
         "hosted_rails" => hosted_rails(ed, false)?,
         "hosted_rails_edited" => hosted_rails(ed, true)?,
         "arc_openings" => arc_openings(ed)?,
+        "assembly_wall" | "assembly_column" | "assembly_group" => assembly_parts(ed, name)?,
         _ => return Ok(false),
     }
     Ok(true)

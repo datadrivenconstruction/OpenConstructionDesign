@@ -1,0 +1,38 @@
+{
+ "id": "test-en",
+ "title": "Test package test-en",
+ "engine": "en1990",
+ "countries": [],
+ "status": "test",
+ "sources": {
+  "T": {"title": "Test values, taken from no norm", "url": "https://example.org/test"}
+ },
+ "groups": {"imposed_residential": "imposed", "imposed_office": "imposed", "imposed_assembly": "imposed", "imposed_shopping": "imposed", "imposed_storage": "imposed", "imposed_traffic": "imposed", "imposed_roof": "roof", "snow": "snow", "wind": "wind", "temperature": "temperature"},
+ "psi": {
+  "imposed_residential": {"v": [0.6, 0.4, 0.25], "source": "T", "clause": "test row"},
+  "imposed_office": {"v": [0.6, 0.4, 0.25], "source": "T", "clause": "test row"},
+  "imposed_assembly": {"v": [0.65, 0.6, 0.55], "source": "T", "clause": "test row"},
+  "imposed_shopping": {"v": [0.65, 0.6, 0.55], "source": "T", "clause": "test row"},
+  "imposed_storage": {"v": [0.95, 0.85, 0.75], "source": "T", "clause": "test row"},
+  "imposed_traffic": {"v": [0.65, 0.6, 0.55], "source": "T", "clause": "test row"},
+  "imposed_roof": {"v": [0.3, 0.1, 0.0], "source": "T", "clause": "test row"},
+  "snow": {"v": [0.35, 0.15, 0.0], "source": "T", "clause": "test row"},
+  "wind": {"v": [0.45, 0.1, 0.0], "source": "T", "clause": "test row"},
+  "temperature": {"v": [0.55, 0.3, 0.0], "source": "T", "clause": "test row"}
+ },
+ "exclusive": [
+  {"a": "imposed_roof", "b": "snow", "source": "T", "clause": "test row"},
+  {"a": "imposed_roof", "b": "wind", "source": "T", "clause": "test row"}
+ ],
+ "rules": [
+  {"id": "6.10", "state": "uls", "set": "STR/GEO set B", "g": ["1.7", "0.8"], "lead": {"f": "2.0"}, "acc": {"f": "2.0", "psi": 0}, "source": "T", "clause": "test table 1"},
+  {"id": "6.10a", "state": "uls", "set": "STR/GEO set B", "g": ["1.7", "0.8"], "acc": {"f": "2.0", "psi": 0}, "source": "T", "clause": "test table 2"},
+  {"id": "6.10b", "state": "uls", "set": "STR/GEO set B", "g": ["0.8*1.7", "0.8"], "lead": {"f": "2.0"}, "acc": {"f": "2.0", "psi": 0}, "source": "T", "clause": "test table 3"},
+  {"id": "GEO-C", "state": "uls", "set": "GEO set C", "g": ["1.1", "1.1"], "lead": {"f": "1.4"}, "acc": {"f": "1.4", "psi": 0}, "source": "T", "clause": "test table 4"},
+  {"id": "6.11b", "state": "accidental", "special": "accidental", "g": ["1.0", "1.0"], "lead": {"f": "1.0", "psi": 1}, "acc": {"f": "1.0", "psi": 2}, "source": "T", "clause": "test table 5"},
+  {"id": "6.12b", "state": "seismic", "special": "seismic", "g": ["1.0", "1.0"], "acc": {"f": "1.0", "psi": 2}, "source": "T", "clause": "test table 6"},
+  {"id": "6.14b", "state": "sls_char", "g": ["1.0", "1.0"], "lead": {"f": "1.0"}, "acc": {"f": "1.0", "psi": 0}, "source": "T", "clause": "test table 7"},
+  {"id": "6.15b", "state": "sls_freq", "g": ["1.0", "1.0"], "lead": {"f": "1.0", "psi": 1}, "acc": {"f": "1.0", "psi": 2}, "source": "T", "clause": "test table 8"},
+  {"id": "6.16b", "state": "sls_qp", "g": ["1.0", "1.0"], "acc": {"f": "1.0", "psi": 2}, "source": "T", "clause": "test table 9"}
+ ]
+}

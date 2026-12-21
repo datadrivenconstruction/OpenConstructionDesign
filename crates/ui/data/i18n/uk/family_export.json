@@ -1,0 +1,6 @@
+{
+ "api.cmd.family_export": "Запропонувати сімейство для збереження як 3D-файл (glTF або STEP)",
+ "ai.tool.family_export": "Готується 3D-файл сімейства",
+ "ai.family_export.offer": "ШІ-асистент пропонує експортувати сімейство {name} як {ext}",
+ "ai.family_export.save": "Зберегти як 3D-файл"
+}

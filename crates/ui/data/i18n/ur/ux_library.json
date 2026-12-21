@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "فیملی فائل (.fam، .ddcf) کھولیں، جانچیں اور میری لائبریری میں شامل کریں",
  "ux_library.from_file_off": "یہاں لائبریری فولڈر نہیں ہے: فیملی فائلیں ڈیسک ٹاپ ایپ میں لوڈ ہوتی ہیں",
  "ux_library.file_filter": "فیملی فائلیں",
+ "ux_library.part_filter": "3D پرزے (STEP, glTF, OBJ)",
  "ux_library.file_title": "فیملی فائل لوڈ کریں",
  "ux_library.preview": "{file} کا پیش منظر · فیملیز: {n}",
  "ux_library.add": "میری لائبریری میں شامل کریں",

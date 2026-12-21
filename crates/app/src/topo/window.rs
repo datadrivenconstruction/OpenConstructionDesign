@@ -164,6 +164,12 @@ impl<'a> NumSpec<'a> {
     }
 }
 
+/// A line of explaining text in the body of the window, wrapped, in the weak colour.
+fn note(ui: &mut egui::Ui, text: impl Into<String>) {
+    let weak = kit::weak(ui);
+    ui.label(egui::RichText::new(text.into()).color(weak));
+}
+
 fn num_row(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &NumSpec, v: &mut f64) {
     let label = cat.t(s.key);
     let nf = NumberFormat::for_lang(cat.lang);
@@ -381,6 +387,9 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
     let mut choose: Option<i64> = None;
     let mut del_pad: Option<i64> = None;
     let mut del_topo = false;
+    let mut ctx_act: Option<crate::site_ctx::Act> = None;
+    let (mut map_start, mut map_stop, mut probe_run) = (false, false, false);
+    let ctx_layers = ed.model.site_layers().unwrap_or_default();
     kit::Dialog::new("topo_site", cat.t("topo.win.site"), kit::DialogSize::Tool)
         .size([360.0, 560.0])
         .min_size([320.0, 240.0])
@@ -421,6 +430,79 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
                 }
             }
             site_apply = apply_row(ui, &th, &cat.t("topo.btn.apply"));
+            ui.separator();
+            kit::section_title(ui, cat.t("site_map.title"));
+            text_row(ui, &th, cat, "site_map.query", &mut ed.map.query);
+            if ed.map.radius < 1.0 {
+                ed.map.radius = crate::site_map::DEFAULT_RADIUS;
+            }
+            let s = NumSpec::plain("site_map.radius", 0, 10.0, cat.t("topo.unit.m")).range(10.0, 5000.0);
+            num_row(ui, &th, cat, &s, &mut ed.map.radius);
+            widgets::checkbox(ui, &th, &mut ed.map.offline, &cat.t("site_map.offline"));
+            let pr = ed.map.progress().map(|(d, t, w)| (d, t, w.to_string()));
+            match pr {
+                Some((d, t, w)) => {
+                    let what = cat.t(if w == "elevation" { "site_map.what_elevation" } else { "site_map.what_features" });
+                    note(ui, format!("{what} {d}/{t}"));
+                    map_stop = Button::secondary(&cat.t("site_map.cancel")).show(ui, &th).clicked();
+                }
+                None => map_start = Button::primary(&cat.t("site_map.load")).show(ui, &th).clicked(),
+            }
+            if !ed.map.message.is_empty() {
+                let m = match ed.map.message.as_str() {
+                    "need_place" => cat.t("site_map.need_place"),
+                    "wait" => cat.t("site_map.wait"),
+                    m => m.to_string(),
+                };
+                note(ui, m);
+            }
+            ui.separator();
+            kit::section_title(ui, cat.t("site_ctx.title"));
+            if ctx_layers.is_empty() {
+                note(ui, cat.t("site_ctx.empty"));
+            }
+            for l in &ctx_layers {
+                ui.horizontal(|ui| {
+                    let mut on = l.visible;
+                    if widgets::checkbox(ui, &th, &mut on, &l.name).changed() {
+                        ctx_act = Some(crate::site_ctx::Act::Show(l.id, on));
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if kit::danger_button(ui, cat.t("topo.btn.delete"), true).clicked() {
+                            ctx_act = Some(crate::site_ctx::Act::Remove(l.id));
+                        }
+                    });
+                });
+                let src = if l.src_crs.is_empty() { "-" } else { l.src_crs.as_str() };
+                note(ui, format!("{} · {} · {}", l.source, l.n_items, src));
+            }
+            if !ctx_layers.is_empty() {
+                ui.separator();
+                kit::section_title(ui, cat.t("site_probe.title"));
+                let m = cat.t("topo.unit.m");
+                let pr = &mut ed.map.probe;
+                if pr.month < 1.0 {
+                    (pr.month, pr.day) = (6.0, 21.0);
+                }
+                num_row(ui, &th, cat, &NumSpec::plain("site_probe.x", 2, 1.0, m.clone()), &mut pr.at[0]);
+                num_row(ui, &th, cat, &NumSpec::plain("site_probe.y", 2, 1.0, m.clone()), &mut pr.at[1]);
+                num_row(ui, &th, cat, &NumSpec::plain("site_probe.z", 2, 0.5, m), &mut pr.height);
+                num_row(ui, &th, cat, &NumSpec::plain("site_probe.month", 0, 1.0, String::new()).range(1.0, 12.0), &mut pr.month);
+                num_row(ui, &th, cat, &NumSpec::plain("site_probe.day", 0, 1.0, String::new()).range(1.0, 31.0), &mut pr.day);
+                probe_run = Button::secondary(&cat.t("site_probe.run")).show(ui, &th).clicked();
+                if let Some(a) = &pr.answer {
+                    match &a.nearest {
+                        Some((n, d)) => note(ui, format!("{} {n} · {d:.2}{}", cat.t("site_probe.nearest"), cat.t("topo.unit.m"))),
+                        None => note(ui, cat.t("site_probe.no_neighbour")),
+                    }
+                    if let Some((lit, free, n)) = a.sun {
+                        note(ui, format!("{} {lit:.1} / {free:.1} h · {n}", cat.t("site_probe.sun")));
+                    }
+                    if let Some(k) = a.problem {
+                        note(ui, cat.t(k));
+                    }
+                }
+            }
             ui.separator();
             kit::section_title(ui, cat.t("topo.sec.topo"));
             let item = ed
@@ -521,6 +603,23 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
         });
     if !open {
         ed.topo.window_open = false;
+    }
+    if map_stop {
+        ed.map.stop();
+    }
+    if probe_run {
+        crate::site_map::probe(ed);
+    }
+    if map_start {
+        if let Err(e) = crate::site_map::start(ed) {
+            ed.map.message = e;
+        }
+    }
+    if crate::site_map::poll(ed) {
+        ctx.request_repaint_after(std::time::Duration::from_millis(200));
+    }
+    if let Some(a) = &ctx_act {
+        crate::site_ctx::act(ed, a);
     }
     if let Some(id) = choose {
         ed.topo.active = Some(id);

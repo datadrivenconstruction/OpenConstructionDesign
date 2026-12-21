@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Terrain sources for toposolids: survey point files (CSV/TSV/XYZ), DXF contours, 3D polylines,
+//! Terrain sources for toposolids: survey point files (CSV/TSV/XYZ), GeoTIFF elevation grids, DXF contours, 3D polylines,
 //! faces and points, IFC site/terrain bodies. Output is plain points, breaklines and a boundary;
 //! the model builds the surface.
 
 mod dxf;
+mod geotiff;
+#[cfg(test)]
+mod geotiff_tests;
 mod ifc;
 mod units;
 mod xyz;
 
 pub use dxf::{dxf_layers, dxf_unit, from_dxf, DxfLayer, DxfTopoOptions};
+pub use geotiff::{from_geotiff, geotiff_info, GridInfo, MAX_POINTS as GEOTIFF_MAX_POINTS};
 pub use ifc::from_ifc;
 pub use units::{
     comment_unit, guess, guess_by_extent, implausible, span, split_unit, Span, SurveyUnit,
@@ -54,7 +58,7 @@ pub enum SourceKind {
 }
 
 /// Extensions the import dialog offers.
-pub const EXTENSIONS: [&str; 7] = ["csv", "txt", "xyz", "pts", "tsv", "dxf", "ifc"];
+pub const EXTENSIONS: [&str; 9] = ["csv", "txt", "xyz", "pts", "tsv", "dxf", "ifc", "tif", "tiff"];
 
 pub fn kind_of(path: &Path) -> Option<SourceKind> {
     let ext = path
@@ -84,6 +88,11 @@ pub fn read_file(path: &Path) -> Result<TopoSource, String> {
 
 /// Reads a terrain source by extension with the dialog's choices.
 pub fn read_file_with(path: &Path, o: &ReadOptions) -> Result<TopoSource, String> {
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    if ext == "tif" || ext == "tiff" {
+        let bytes = ddc_model::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        return from_geotiff(&bytes);
+    }
     let Some(kind) = kind_of(path) else {
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
         return Err(format!("unsupported terrain file: .{ext}"));

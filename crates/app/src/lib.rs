@@ -125,6 +125,7 @@ pub mod gltf_export;
 pub mod mesh_io;
 pub mod doc_export;
 pub mod dwg_export;
+pub mod energy_export;
 pub mod grid_set;
 pub mod grid_set_ui;
 pub mod grips;
@@ -163,6 +164,7 @@ pub mod pointcloud_fit;
 #[cfg(test)]
 mod pointcloud_accept;
 pub mod mode_shapes;
+pub mod modal_run;
 pub mod room_loads;
 pub mod mep_follow;
 pub mod mesh_tools;
@@ -280,6 +282,10 @@ pub mod clearance;
 pub mod temp_dims;
 #[path = "tools/mod_arch.rs"]
 pub mod tools;
+pub mod site_ctx;
+pub mod site_map;
+#[cfg(target_arch = "wasm32")]
+mod site_map_web;
 pub mod topo;
 pub mod trial;
 pub mod wall_cuts;

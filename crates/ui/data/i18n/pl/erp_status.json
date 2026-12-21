@@ -32,5 +32,6 @@
  "erp_status.under_construction": "W budowie",
  "erp_status.future": "Jeszcze nie rozpoczęto",
  "erp.err.queued": "Brak połączenia z ERP. Rewizja zostaje zachowana i przy następnym wysłaniu pójdzie jako pierwsza.",
- "erp.err.queue_conflict": "Oczekująca rewizja powstała na starszej rewizji ERP i nie została wysłana. Pozostaje w folderze kolejki; wyślij ponownie z bieżącego modelu."
+ "erp.err.queue_conflict": "Oczekująca rewizja powstała na starszej rewizji ERP i nie została wysłana. Pozostaje w folderze kolejki; wyślij ponownie z bieżącego modelu.",
+ "erp.no_qto": "Ilości nie wysłano: ten ERP jeszcze ich nie przyjmuje"
 }
