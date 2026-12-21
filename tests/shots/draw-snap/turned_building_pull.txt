@@ -1,0 +1,20 @@
+# Drawing in a building turned by 20 degrees: the pull follows the walls' own axes, with a guide line.
+size 1600x1000
+scale 1
+mode wall
+alt+at 0,0
+alt+at 7.52,2.74
+key escape
+fit
+at 7.52,2.74
+hover 5.2,8.6
+shot pull_along_the_wall_axis_perpendicular.png
+hover 12.0,4.4
+shot pull_along_the_wall_axis.png
+shift+hover 12.0,4.4
+shot shift_frees_the_pull.png
+hover 11.0,9.0
+shot pull_15_degree_step.png
+run view.ortho_toggle
+hover 11.0,9.0
+shot strict_lock_on.png

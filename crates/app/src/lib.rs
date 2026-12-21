@@ -262,6 +262,9 @@ pub mod snap_pin;
 pub mod snap_ref;
 pub mod snap_svc;
 pub mod status;
+pub mod angle_aid;
+#[cfg(test)]
+mod angle_aid_flow_tests;
 pub mod snap_align;
 pub mod snap_refine;
 pub mod draw_chip;
