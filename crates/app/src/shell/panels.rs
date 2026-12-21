@@ -1809,6 +1809,7 @@ impl EditorApp {
                         ai_modes::Preview::D3 => {
                             crate::edit3d::show(ui, view, scene, ed);
                             crate::topo::overlay3d(ed, view, ui);
+                            crate::mode_shapes::over_view(ed, view, ui, v);
                         }
                         _ => {
                             plan.show(ui, ed, t);
@@ -1848,6 +1849,7 @@ impl EditorApp {
                                 d3_rect = right;
                                 crate::edit3d::show(ui, view, scene, ed);
                                 crate::topo::overlay3d(ed, view, ui);
+                                crate::mode_shapes::over_view(ed, view, ui, right);
                             }
                         }
                     });
@@ -1862,6 +1864,7 @@ impl EditorApp {
                     crate::edit3d::show(ui, view, scene, ed);
                     crate::mass_tools::keys_3d(ui, ed);
                     crate::topo::overlay3d(ed, view, ui);
+                    crate::mode_shapes::over_view(ed, view, ui, r);
                 } else if let Some(id) = section {
                     sview.show(ui, ed, id, t, &plan.b.vis, &mut plan.b.ms);
                 } else {
