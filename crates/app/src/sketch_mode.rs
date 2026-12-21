@@ -710,6 +710,14 @@ pub fn begin(ed: &mut Editor, host: SketchHost) {
             SketchMode::from_ring(host, &ring)
         }
         (None, SketchHost::Roof(id)) => roof_footprint(ed, id).unwrap_or_else(|| SketchMode::new(host, None)),
+        (None, SketchHost::Ceiling(id)) => {
+            let ring = ed.model.ceiling_rings(id).ok().and_then(|r| r.into_iter().next());
+            SketchMode::from_ring(host, &ring.unwrap_or_default().into_iter().map(|(x, y)| v2(x, y)).collect::<Vec<_>>())
+        }
+        (None, SketchHost::Shaft(id)) => {
+            let ring = ed.model.shaft_ring(id).unwrap_or_default();
+            SketchMode::from_ring(host, &ring.into_iter().map(|(x, y)| v2(x, y)).collect::<Vec<_>>())
+        }
         (None, _) => SketchMode::new(host, None),
     };
     m.radius = ed.tool.radius.max(1e-3);

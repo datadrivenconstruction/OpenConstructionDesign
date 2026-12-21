@@ -435,7 +435,7 @@ arch.roof_extrusion | P R C | - | ? | ? | todo |
 arch.ceiling_opening | P R C | - | ? | ? | todo |
 str.slab_opening | P R C | - | ? | ? | todo |
 ctx.wall.detach | P R | wall | ? | ? | todo |
-ctx.floor.sketch | P R | floor | ? | ? | todo |
+ctx.floor.sketch | P R | floor,ceiling,roof,shaft | ? | ? | todo |
 ctx.floor.shape | P R | floor | ? | ? | todo |
 mod.wall_edit | P R C | wall,door,window | 0 | once | run |
 mod.curtain_edit | P R C | curtain | 0 | once | run |
