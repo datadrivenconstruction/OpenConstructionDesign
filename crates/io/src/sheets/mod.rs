@@ -948,11 +948,19 @@ pub fn compose_stamped(
         });
         let ends: Vec<(usize, [f64; 2])> = ends.collect();
         let mut level_at: std::collections::HashMap<usize, f64> = Default::default();
+        let mut drawn: Vec<[[f64; 2]; 2]> = vec![];
+        for p in prims.iter().filter(|_| !ends.is_empty()) {
+            match p {
+                ViewPrim::Edge { a, b, .. } => drawn.push([tf(*a), tf(*b)]),
+                ViewPrim::SectionCut { rings, .. } => drawn.extend((0..rings.len()).map(|i| [tf(rings[i]), tf(rings[(i + 1) % rings.len()])])),
+                _ => {}
+            }
+        }
         for (_, q) in &ends {
             let on: Vec<&(usize, [f64; 2])> = ends.iter().filter(|e| (e.1[0] - q[0]).abs() < 1.0).collect();
             let y: Vec<f64> = on.iter().map(|e| e.1[1]).collect();
             // a height above the line and a name below it
-            for (e, y) in on.iter().zip(mark_room::spread(&y, 2.8 * wt.tag + 1.5)) {
+            for (e, y) in on.iter().zip(mark_room::spread(&y, 3.1 * wt.tag + 2.0)) {
                 level_at.insert(e.0, y);
             }
         }
@@ -1258,7 +1266,18 @@ pub fn compose_stamped(
                     );
                     let e = height_text(*elevation, &sep);
                     pen.text([pb[0] + k + 1.0, pb[1] + k + 0.5], th, 0.0, &e, LEVELS);
-                    pen.text([pb[0] + k + 1.0, pb[1] - th - 0.5], th, 0.0, name, LEVELS);
+                    // the ground beside the building runs under the mark: the name goes above the height
+                    let (x, wide) = (pb[0] + k + 1.0, name.chars().count() as f64 * 0.6 * th);
+                    let above = ends.iter().all(|(i, q)| {
+                        let y = level_at.get(i).copied().unwrap_or(q[1]);
+                        *i == at || y < pb[1] || y - pb[1] > 6.0 * th
+                    });
+                    let low = if above && mark_room::crossed([x, pb[1] - 1.4 * th - 0.5, x + wide, pb[1] - 0.3], &drawn) {
+                        k + 0.5 + 1.5 * th
+                    } else {
+                        -th - 0.5
+                    };
+                    pen.text([x, pb[1] + low], th, 0.0, name, LEVELS);
                 }
                 ViewPrim::Dim {
                     side,

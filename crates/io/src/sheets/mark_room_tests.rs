@@ -98,3 +98,60 @@ fn a_room_name_in_a_section_keeps_off_the_stair() {
         assert!(names.iter().all(|b| b[1] >= y || b[3] <= y), "a tread at {y} under {names:?}");
     }
 }
+
+/// The ground of a section runs under the mark of the lowest level: its name stands above it.
+#[test]
+fn a_level_name_stands_clear_of_the_ground_beside_the_building() {
+    use crate::sheets::{compose, SheetSpec, Viewport};
+    use ddc_model::{LineClass, PlanView, ViewPrim};
+    let ground = [((-2.0, -0.2), (13.0, -0.2)), ((13.0, -0.2), (13.0, -1.0)), ((13.0, -1.0), (-2.0, -1.0))];
+    let mut prims: Vec<ViewPrim> = ground.iter().map(|&(a, b)| ViewPrim::Edge { table: "toposolid", element: 1, class: LineClass::Projection, a, b }).collect();
+    prims.extend([("Ground", 0.0), ("First", 3.0)].map(|(n, z)| ViewPrim::Level { name: n.into(), elevation: z, a: (-1.0, z), b: (12.0, z) }));
+    let view = PlanView { prims, bbox: [-2.0, -1.0, 14.0, 6.0] };
+    let dr = compose(&SheetSpec {
+        paper: "A3".into(),
+        landscape: true,
+        standard: "iso".into(),
+        pens: None,
+        fields: Default::default(),
+        viewports: vec![Viewport { view: &view, scale: 100.0, rect: None, title: String::new() }],
+        units: LengthUnits::Metric,
+        area_unit: None,
+        logo: None,
+        words: None,
+    })
+    .unwrap();
+    let (sc, mc, k) = dr.transforms[0];
+    let sheet = |p: (f64, f64)| [sc[0] + (p.0 - mc[0]) / k, sc[1] + (p.1 - mc[1]) / k];
+    let drawn = ground.map(|(a, b)| [sheet(a), sheet(b)]);
+    let texts: Vec<[f64; 4]> = dr.marks.iter().filter(|(v, m)| v.is_some() && matches!(m, Mark::Text { layer: LEVELS, .. })).map(|(_, m)| mark_box(m)).collect();
+    assert_eq!(texts.len(), 4);
+    for (i, t) in texts.iter().enumerate() {
+        assert!(!crossed(*t, &drawn), "{t:?} on the ground {drawn:?}");
+        assert!(texts[i + 1..].iter().all(|b| t[0] >= b[2] || b[0] >= t[2] || t[1] >= b[3] || b[1] >= t[3]), "{texts:?}");
+    }
+}
+
+/// Two buildings with a yard between them: no section of a set runs in the yard.
+#[test]
+fn the_sections_of_a_set_run_through_a_building() {
+    use crate::sheets::dset::add_default_views;
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("Ground", 0.0).unwrap();
+    m.add_level("Roof", 6.0).unwrap();
+    // the yard is the widest bay and holds the middle of the plot
+    let (a, b) = ((0.0, 9.0), (24.0, 30.0));
+    for (y0, y1) in [a, b] {
+        let ring = vec![v2(0.0, y0), v2(12.0, y0), v2(12.0, y1), v2(0.0, y1)];
+        let form = SolidForm::Extrusion { profile: SolidSection::polygon(ring), start: 0.0, end: 6.0 };
+        let s = SolidSpec { level, name: "form".into(), void: false, material: "stone".into(), ifc: None, frame: SolidFrame::default(), form };
+        m.add_solid(&s).unwrap();
+    }
+    for (label, y) in [("A", 0.0), ("B", 9.0), ("C", 24.0), ("D", 30.0)] {
+        m.add_grid(&GridSpec::line(label, (-2.0, y), (14.0, y))).unwrap();
+    }
+    assert!(add_default_views(&mut m).unwrap() > 0);
+    let along: Vec<f64> = m.view_defs().unwrap().into_iter().map(|(_, s)| s).filter(|s| s.kind == ViewKind::Section && (s.a.1 - s.b.1).abs() < 1e-6).map(|s| s.a.1).collect();
+    assert_eq!(along.len(), 1);
+    assert!((along[0] - 4.5).abs() < 1e-6, "the middle bay of the larger building, not {}", along[0]);
+}
