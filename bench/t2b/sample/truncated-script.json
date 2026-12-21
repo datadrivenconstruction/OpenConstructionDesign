@@ -1,0 +1,1377 @@
+{
+ "ddc": "ddc 2.0.8",
+ "kind": "synthetic",
+ "mode": "offline",
+ "model": "truncated-script",
+ "note": "The reference script cut after its first call, a scene reduced to its levels and grids (nothing for edits): a model that stops early.",
+ "prompts": [
+  {
+   "components": {
+    "clash": 0.0,
+    "counts": 0.0,
+    "geometry": 0.25,
+    "ids": 0.0,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "room count 0 not in [1, 1]",
+    "door count 0 not in [1, 1]",
+    "window count 0 not in [1, 1]",
+    "wall count 0 not in [3, 4]",
+    "floor count 0 not in [1, inf]",
+    "roof count 0 not in [1, 1]",
+    "floor area 0.00 vs expected 20",
+    "room area 0.00 vs expected 20.0",
+    "top height None not in [2.95, None]",
+    "IDS not satisfied"
+   ],
+   "group": "building",
+   "id": "B01",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.05,
+   "time_s": 0.62,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 0.0,
+    "counts": 0.0,
+    "geometry": 0.25,
+    "ids": 0.0,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "room count 0 not in [2, 2]",
+    "door count 0 not in [2, 2]",
+    "window count 0 not in [2, 2]",
+    "wall count 0 not in [3, 8]",
+    "floor count 0 not in [1, inf]",
+    "floor area 0.00 vs expected 40",
+    "room area 0.00 vs expected 40.0",
+    "top height None not in [2.95, 3.5]",
+    "IDS not satisfied"
+   ],
+   "group": "building",
+   "id": "B02",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.05,
+   "time_s": 0.64,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 0.0,
+    "counts": 0.0,
+    "geometry": 0.25,
+    "ids": 0.0,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "room count 0 not in [3, 3]",
+    "door count 0 not in [3, 3]",
+    "window count 0 not in [3, 3]",
+    "wall count 0 not in [3, 12]",
+    "floor count 0 not in [1, inf]",
+    "roof count 0 not in [1, 1]",
+    "floor area 0.00 vs expected 48",
+    "room area 0.00 vs expected 48.0",
+    "top height None not in [2.95, None]",
+    "IDS not satisfied"
+   ],
+   "group": "building",
+   "id": "B03",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.05,
+   "time_s": 0.6,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 0.0,
+    "counts": 0.0,
+    "geometry": 0.25,
+    "ids": 0.0,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "room count 0 not in [4, 4]",
+    "door count 0 not in [4, 4]",
+    "window count 0 not in [4, 4]",
+    "wall count 0 not in [3, 16]",
+    "floor count 0 not in [1, inf]",
+    "roof count 0 not in [1, 1]",
+    "floor area 0.00 vs expected 56.0",
+    "room area 0.00 vs expected 56.0",
+    "top height None not in [2.95, None]",
+    "IDS not satisfied"
+   ],
+   "group": "building",
+   "id": "B04",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.05,
+   "time_s": 0.7,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 0.0,
+    "counts": 0.0,
+    "geometry": 0.25,
+    "ids": 0.0,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "room count 0 not in [6, 6]",
+    "door count 0 not in [6, 6]",
+    "window count 0 not in [6, 6]",
+    "wall count 0 not in [3, 24]",
+    "floor count 0 not in [1, inf]",
+    "floor area 0.00 vs expected 96",
+    "room area 0.00 vs expected 96.0",
+    "top height None not in [2.95, 3.5]",
+    "IDS not satisfied"
+   ],
+   "group": "building",
+   "id": "B05",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.05,
+   "time_s": 0.66,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 0.0,
+    "counts": 0.0,
+    "geometry": 0.25,
+    "ids": 0.0,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "room count 0 not in [4, 4]",
+    "door count 0 not in [4, 4]",
+    "window count 0 not in [4, 4]",
+    "wall count 0 not in [3, 16]",
+    "floor count 0 not in [1, inf]",
+    "floor area 0.00 vs expected 120",
+    "room area 0.00 vs expected 120.0",
+    "top height None not in [3.35, 3.9]",
+    "IDS not satisfied"
+   ],
+   "group": "building",
+   "id": "B06",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.05,
+   "time_s": 0.83,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 0.0,
+    "geometry": 0.25,
+    "ids": 0.0,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "room count 0 not in [6, 6]",
+    "door count 0 not in [6, 6]",
+    "window count 0 not in [6, 6]",
+    "wall count 0 not in [3, 24]",
+    "floor count 0 not in [3, inf]",
+    "floor area 0.00 vs expected 216",
+    "room area 0.00 vs expected 216.0",
+    "top height None not in [10.45, 11.0]",
+    "IDS not satisfied"
+   ],
+   "group": "building",
+   "id": "B07",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0556,
+   "time_s": 0.69,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 0.0,
+    "geometry": 0.25,
+    "ids": 0.0,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "room count 0 not in [4, 4]",
+    "door count 0 not in [4, 4]",
+    "window count 0 not in [4, 4]",
+    "wall count 0 not in [3, 16]",
+    "floor count 0 not in [2, inf]",
+    "roof count 0 not in [1, 1]",
+    "floor area 0.00 vs expected 80",
+    "room area 0.00 vs expected 80.0",
+    "top height None not in [5.55, None]",
+    "IDS not satisfied"
+   ],
+   "group": "building",
+   "id": "B08",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0556,
+   "time_s": 0.66,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 0.0,
+    "geometry": 0.25,
+    "ids": 0.0,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "room count 0 not in [12, 12]",
+    "door count 0 not in [12, 12]",
+    "window count 0 not in [24, 24]",
+    "wall count 0 not in [3, 48]",
+    "floor count 0 not in [4, inf]",
+    "floor area 0.00 vs expected 360",
+    "room area 0.00 vs expected 360.0",
+    "top height None not in [11.95, 12.5]",
+    "IDS not satisfied"
+   ],
+   "group": "building",
+   "id": "B09",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0556,
+   "time_s": 1.02,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 0.0,
+    "geometry": 0.25,
+    "ids": 0.0,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "room count 0 not in [20, 20]",
+    "door count 0 not in [20, 20]",
+    "window count 0 not in [20, 20]",
+    "wall count 0 not in [3, 80]",
+    "floor count 0 not in [5, inf]",
+    "roof count 0 not in [1, 1]",
+    "floor area 0.00 vs expected 405.0",
+    "room area 0.00 vs expected 405.0",
+    "top height None not in [14.95, None]",
+    "IDS not satisfied"
+   ],
+   "group": "building",
+   "id": "B10",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0556,
+   "time_s": 0.62,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 0.0,
+    "counts": 0.0,
+    "geometry": 0.25,
+    "ids": 0.0,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "room count 0 not in [8, 8]",
+    "door count 0 not in [8, 8]",
+    "window count 0 not in [8, 8]",
+    "wall count 0 not in [3, 32]",
+    "floor count 0 not in [1, inf]",
+    "floor area 0.00 vs expected 128",
+    "room area 0.00 vs expected 128.0",
+    "top height None not in [3.15, 3.7]",
+    "IDS not satisfied"
+   ],
+   "group": "building",
+   "id": "B11",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.05,
+   "time_s": 0.62,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 0.0,
+    "counts": 0.0,
+    "geometry": 0.25,
+    "ids": 0.0,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "room count 0 not in [5, 5]",
+    "door count 0 not in [5, 5]",
+    "window count 0 not in [10, 10]",
+    "wall count 0 not in [3, 20]",
+    "floor count 0 not in [1, inf]",
+    "floor area 0.00 vs expected 280",
+    "room area 0.00 vs expected 280.0",
+    "top height None not in [3.55, 4.1]",
+    "IDS not satisfied"
+   ],
+   "group": "building",
+   "id": "B12",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.05,
+   "time_s": 0.6,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 0.0,
+    "counts": 0.0,
+    "geometry": 0.25,
+    "ids": 0.0,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "room count 0 not in [1, 1]",
+    "door count 0 not in [1, 1]",
+    "window count 0 not in [3, 3]",
+    "wall count 0 not in [3, 4]",
+    "floor count 0 not in [1, inf]",
+    "floor area 0.00 vs expected 96",
+    "room area 0.00 vs expected 96.0",
+    "top height None not in [3.95, 4.5]",
+    "IDS not satisfied"
+   ],
+   "group": "building",
+   "id": "B13",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.05,
+   "time_s": 0.6,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 0.0,
+    "counts": 0.0,
+    "geometry": 0.25,
+    "ids": 0.0,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "room count 0 not in [1, 1]",
+    "door count 0 not in [1, 1]",
+    "window count 0 not in [2, 2]",
+    "wall count 0 not in [3, 4]",
+    "floor count 0 not in [1, inf]",
+    "roof count 0 not in [1, 1]",
+    "floor area 0.00 vs expected 600",
+    "room area 0.00 vs expected 600.0",
+    "top height None not in [5.95, None]",
+    "IDS not satisfied"
+   ],
+   "group": "building",
+   "id": "B14",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.05,
+   "time_s": 0.63,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 0.0,
+    "geometry": 0.25,
+    "ids": 0.0,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "room count 0 not in [12, 12]",
+    "door count 0 not in [12, 12]",
+    "window count 0 not in [12, 12]",
+    "wall count 0 not in [3, 48]",
+    "floor count 0 not in [2, inf]",
+    "floor area 0.00 vs expected 240",
+    "room area 0.00 vs expected 240.0",
+    "top height None not in [5.95, 6.5]",
+    "IDS not satisfied"
+   ],
+   "group": "building",
+   "id": "B15",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0556,
+   "time_s": 0.58,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 0.0,
+    "counts": 0.0,
+    "geometry": 0.25,
+    "ids": 0.0,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "room count 0 not in [2, 2]",
+    "door count 0 not in [2, 2]",
+    "window count 0 not in [4, 4]",
+    "wall count 0 not in [3, 8]",
+    "floor count 0 not in [1, inf]",
+    "roof count 0 not in [1, 1]",
+    "floor area 0.00 vs expected 160",
+    "room area 0.00 vs expected 160.0",
+    "top height None not in [4.95, None]",
+    "IDS not satisfied"
+   ],
+   "group": "building",
+   "id": "B16",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.05,
+   "time_s": 0.7,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 0.0,
+    "counts": 0.0,
+    "geometry": 0.25,
+    "ids": 0.0,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "room count 0 not in [6, 6]",
+    "door count 0 not in [6, 6]",
+    "window count 0 not in [12, 12]",
+    "wall count 0 not in [3, 24]",
+    "floor count 0 not in [1, inf]",
+    "roof count 0 not in [1, 1]",
+    "floor area 0.00 vs expected 180",
+    "room area 0.00 vs expected 180.0",
+    "top height None not in [3.15, None]",
+    "IDS not satisfied"
+   ],
+   "group": "building",
+   "id": "B17",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.05,
+   "time_s": 0.62,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 0.0,
+    "geometry": 0.25,
+    "ids": 0.0,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "room count 0 not in [4, 4]",
+    "door count 0 not in [4, 4]",
+    "window count 0 not in [12, 12]",
+    "wall count 0 not in [3, 16]",
+    "floor count 0 not in [2, inf]",
+    "floor area 0.00 vs expected 600",
+    "room area 0.00 vs expected 600.0",
+    "top height None not in [7.95, 8.5]",
+    "IDS not satisfied"
+   ],
+   "group": "building",
+   "id": "B18",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0556,
+   "time_s": 0.61,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 0.0,
+    "counts": 0.0,
+    "geometry": 0.25,
+    "ids": 0.0,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "room count 0 not in [2, 2]",
+    "door count 0 not in [2, 2]",
+    "window count 0 not in [6, 6]",
+    "wall count 0 not in [3, 8]",
+    "floor count 0 not in [1, inf]",
+    "roof count 0 not in [1, 1]",
+    "floor area 0.00 vs expected 126",
+    "room area 0.00 vs expected 126.0",
+    "top height None not in [3.55, None]",
+    "IDS not satisfied"
+   ],
+   "group": "building",
+   "id": "B19",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.05,
+   "time_s": 0.89,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 0.0,
+    "counts": 0.0,
+    "geometry": 0.3333333333333333,
+    "ids": 0.0,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "room count 0 not in [2, 2]",
+    "door count 0 not in [2, 2]",
+    "window count 0 not in [3, 3]",
+    "wall count 0 not in [3, 8]",
+    "floor count 0 not in [2, inf]",
+    "floor area 0.00 vs expected 64.0",
+    "top height None not in [2.95, 3.5]",
+    "IDS not satisfied"
+   ],
+   "group": "building",
+   "id": "B20",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0667,
+   "time_s": 0.62,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 0.0,
+    "counts": 0.0,
+    "geometry": 0.5,
+    "ids": null,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "column count 0 not in [9, 9]",
+    "beam count 0 not in [6, 6]",
+    "top height None not in [3.4, 4.3]"
+   ],
+   "group": "structure",
+   "id": "S01",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.1111,
+   "time_s": 1.17,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 0.0,
+    "counts": 0.0,
+    "geometry": 0.5,
+    "ids": null,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "column count 0 not in [12, 12]",
+    "beam count 0 not in [17, 17]",
+    "top height None not in [3.9, 4.8]"
+   ],
+   "group": "structure",
+   "id": "S02",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.1111,
+   "time_s": 1.15,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 0.0,
+    "counts": 0.0,
+    "geometry": 0.5,
+    "ids": null,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "column count 0 not in [5, 5]",
+    "beam count 0 not in [4, 4]",
+    "top height None not in [2.9, 3.8]"
+   ],
+   "group": "structure",
+   "id": "S03",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.1111,
+   "time_s": 0.62,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 0.0,
+    "counts": 0.0,
+    "geometry": 0.5,
+    "ids": null,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "column count 0 not in [6, 6]",
+    "beam count 0 not in [3, 3]",
+    "top height None not in [4.9, 5.8]"
+   ],
+   "group": "structure",
+   "id": "S04",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.1111,
+   "time_s": 0.6,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 0.0,
+    "counts": 0.0,
+    "geometry": 0.5,
+    "ids": null,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "column count 0 not in [12, 12]",
+    "beam count 0 not in [8, 8]",
+    "top height None not in [6.3, 7.2]"
+   ],
+   "group": "structure",
+   "id": "S05",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.1111,
+   "time_s": 0.67,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 0.0,
+    "counts": 0.0,
+    "geometry": 0.5,
+    "ids": null,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "column count 0 not in [6, 6]",
+    "beam count 0 not in [7, 7]",
+    "top height None not in [3.9, 4.8]"
+   ],
+   "group": "structure",
+   "id": "S06",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.1111,
+   "time_s": 0.91,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 0.0,
+    "counts": 0.0,
+    "geometry": 0.5,
+    "ids": null,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "column count 0 not in [12, 12]",
+    "beam count 0 not in [17, 17]",
+    "top height None not in [2.9, 3.8]"
+   ],
+   "group": "structure",
+   "id": "S07",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.1111,
+   "time_s": 1.12,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": 0.0,
+    "counts": 0.0,
+    "geometry": 0.5,
+    "ids": null,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "column count 0 not in [12, 12]",
+    "beam count 0 not in [12, 12]",
+    "top height None not in [10.7, 11.6]"
+   ],
+   "group": "structure",
+   "id": "S08",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.1111,
+   "time_s": 1.4,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 0.0,
+    "geometry": 0.0,
+    "ids": null,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "comp count 0 not in [3, 3]",
+    "comp volume 0.000 vs expected 0.1843",
+    "top height None not in [0.7, 0.8]"
+   ],
+   "group": "family",
+   "id": "F01",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0,
+   "time_s": 1.24,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 0.0,
+    "geometry": 0.0,
+    "ids": null,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "comp count 0 not in [2, 2]",
+    "comp volume 0.000 vs expected 0.1955",
+    "top height None not in [0.8, 0.9]"
+   ],
+   "group": "family",
+   "id": "F02",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0,
+   "time_s": 0.8,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 0.0,
+    "geometry": 0.0,
+    "ids": null,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "comp count 0 not in [5, 5]",
+    "comp volume 0.000 vs expected 0.1468",
+    "top height None not in [0.85, 0.95]"
+   ],
+   "group": "family",
+   "id": "F03",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0,
+   "time_s": 0.72,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 0.0,
+    "geometry": 0.0,
+    "ids": null,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "comp count 0 not in [4, 4]",
+    "comp volume 0.000 vs expected 0.7045",
+    "top height None not in [0.55, 0.65]"
+   ],
+   "group": "family",
+   "id": "F04",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0,
+   "time_s": 1.07,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 0.0,
+    "geometry": 0.0,
+    "ids": null,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "comp count 0 not in [3, 3]",
+    "comp volume 0.000 vs expected 0.1384",
+    "top height None not in [1.75, 1.85]"
+   ],
+   "group": "family",
+   "id": "F05",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0,
+   "time_s": 1.14,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 0.0,
+    "geometry": 0.0,
+    "ids": null,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "comp count 0 not in [2, 2]",
+    "comp volume 0.000 vs expected 0.43",
+    "top height None not in [1.05, 1.15]"
+   ],
+   "group": "family",
+   "id": "F06",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0,
+   "time_s": 0.57,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 0.0,
+    "geometry": 0.0,
+    "ids": null,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "comp count 0 not in [2, 2]",
+    "comp volume 0.000 vs expected 6.552",
+    "top height None not in [2.55, 2.65]"
+   ],
+   "group": "family",
+   "id": "F07",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0,
+   "time_s": 1.07,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "clash": null,
+    "counts": 0.0,
+    "geometry": 0.0,
+    "ids": null,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "comp count 0 not in [2, 2]",
+    "comp volume 0.000 vs expected 12.07",
+    "top height None not in [1.85, 1.95]"
+   ],
+   "group": "family",
+   "id": "F08",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0,
+   "time_s": 0.69,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 0.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [
+    "window count 3 not in [0, 0]"
+   ],
+   "group": "edit",
+   "id": "E01",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0,
+   "time_s": 0.65,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 0.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [
+    "door count 3 not in [0, 0]"
+   ],
+   "group": "edit",
+   "id": "E02",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0,
+   "time_s": 0.8,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 0.0,
+    "clash": null,
+    "counts": 0.0,
+    "geometry": 0.0,
+    "ids": null,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "wall count 10 is not 2 x 10",
+    "top height 3.0 not in [5.9, 6.6]",
+    "levels 1 < 2",
+    "wall: 10 of 10 have no copy at [0, 0, 3.0]"
+   ],
+   "group": "edit",
+   "id": "E03",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0,
+   "time_s": 0.68,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 0.0,
+    "clash": null,
+    "counts": 0.0,
+    "geometry": 0.0,
+    "ids": null,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "door count 3 not in [6, 6]",
+    "window count 3 not in [6, 6]",
+    "top height 3.0 not in [5.9, 6.6]",
+    "levels 1 < 2",
+    "room count 3 not in [6, 6]",
+    "door at [(2.0, 0.0), (6.0, 0.0), (10.0, 0.0)] not [(2, 0), (2, 0), (6, 0), (6, 0), (10, 0), (10, 0)]"
+   ],
+   "group": "edit",
+   "id": "E04",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0,
+   "time_s": 0.63,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 0.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [
+    "wall not all moved by [0.5, 0, 0]"
+   ],
+   "group": "edit",
+   "id": "E05",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0,
+   "time_s": 1.51,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 0.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [
+    "roof area ratio 1.000 vs 0.9216"
+   ],
+   "group": "edit",
+   "id": "E06",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0,
+   "time_s": 0.75,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 0.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [
+    "roof count 0 not in [1, 1]",
+    "roof at [] not [(6, 2)]"
+   ],
+   "group": "edit",
+   "id": "E07",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0,
+   "time_s": 1.02,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 0.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [
+    "column count 0 not in [4, 4]",
+    "column at [] not [(0, 0), (0, 4), (12, 0), (12, 4)]"
+   ],
+   "group": "edit",
+   "id": "E08",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0,
+   "time_s": 1.25,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 0.0,
+    "clash": null,
+    "counts": 0.5,
+    "geometry": 0.0,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [
+    "wall count 10 is not 2 x 10",
+    "levels 1 < 2",
+    "wall: 10 of 10 have no copy at [0, 0, 3.0]"
+   ],
+   "group": "edit",
+   "id": "E09",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0,
+   "time_s": 0.65,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 0.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [
+    "roof count 1 not in [0, 0]"
+   ],
+   "group": "edit",
+   "id": "E10",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0,
+   "time_s": 0.7,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 0.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [
+    "column count 0 not in [3, 3]",
+    "column at [] not [(0, 0), (6, 0), (12, 0)]"
+   ],
+   "group": "edit",
+   "id": "E11",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0,
+   "time_s": 0.65,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 0.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [
+    "beam count 0 not in [2, 2]",
+    "beam at [] not [(6, 0), (6, 4)]"
+   ],
+   "group": "edit",
+   "id": "E12",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0,
+   "time_s": 0.63,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 0.0,
+    "clash": null,
+    "counts": 0.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 0.0,
+    "valid": 0.0
+   },
+   "error": null,
+   "failures": [
+    "door count 3 not in [6, 6]",
+    "window count 3 not in [6, 6]",
+    "wall count 10 is not 2 x 10",
+    "room count 3 not in [6, 6]",
+    "wall: 10 of 10 have no copy at [20, 0, 0]"
+   ],
+   "group": "edit",
+   "id": "E13",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0,
+   "time_s": 0.66,
+   "tokens_in": null,
+   "tokens_out": null
+  },
+  {
+   "components": {
+    "change": 0.0,
+    "clash": null,
+    "counts": 1.0,
+    "geometry": null,
+    "ids": null,
+    "ifc": 1.0,
+    "valid": 1.0
+   },
+   "error": null,
+   "failures": [
+    "wall not all moved by [0, 2.0, 0]",
+    "floor not all moved by [0, 2.0, 0]"
+   ],
+   "group": "edit",
+   "id": "E14",
+   "ifc_validator": "ifcopenshell",
+   "passed": false,
+   "score": 0.0,
+   "time_s": 0.72,
+   "tokens_in": null,
+   "tokens_out": null
+  }
+ ],
+ "schema": "t2b-results/1",
+ "suite": 1,
+ "summary": {
+  "by_group": {
+   "building": {
+    "n": 20,
+    "pass_rate": 0.0,
+    "score_mean": 0.0525
+   },
+   "edit": {
+    "n": 14,
+    "pass_rate": 0.0,
+    "score_mean": 0.0
+   },
+   "family": {
+    "n": 8,
+    "pass_rate": 0.0,
+    "score_mean": 0.0
+   },
+   "structure": {
+    "n": 8,
+    "pass_rate": 0.0,
+    "score_mean": 0.1111
+   }
+  },
+  "ifc_validators": [
+   "ifcopenshell"
+  ],
+  "pass_rate": 0.0,
+  "prompts": 50,
+  "score_mean": 0.0388,
+  "time_total_s": 39.75,
+  "tokens_in": null,
+  "tokens_out": null
+ }
+}
