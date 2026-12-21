@@ -28,6 +28,8 @@ const PAPERS: [&str; 4] = ["A3", "A2", "A1", "A0"];
 const READABLE: f64 = 100.0;
 /// Room a dimension line needs between the element and the edge of its view, mm of paper.
 const DIM_MM: f64 = 18.0;
+/// Room kept at the other sides of a view, mm of paper.
+const RIM_MM: f64 = 4.0;
 /// Distance of a dimension line from the element, mm of paper.
 const DIM_AT_MM: f64 = 8.0;
 /// Paper kept free beside a view and above it, and below it for its title, mm.
@@ -311,13 +313,15 @@ pub fn plan_assembly(m: &Model, keys: &[ElKey], opt: &AssemblyOptions, ctx: &Ctx
     if let Some(b) = iso_box {
         shown.push((b[2] - b[0], b[3] - b[1], Some(0.05 * biggest)));
     }
+    // room for the dimension lines at the left and foot of a view; the other sides keep little
     let pad_at = |s: f64| (0.1 * biggest).max(DIM_MM * s / 1000.0);
+    let rim_at = |s: f64| (0.03 * biggest).max(RIM_MM * s / 1000.0);
     let feet_at = |s: f64| -> Vec<Foot> {
         shown
             .iter()
             .map(|(a, b, own)| {
-                let pad = own.unwrap_or_else(|| pad_at(s));
-                let (pw, ph) = ((a + 2.0 * pad) * 1000.0 / s, (b + 2.0 * pad) * 1000.0 / s);
+                let room = own.map_or(pad_at(s) + rim_at(s), |p| 2.0 * p);
+                let (pw, ph) = ((a + room) * 1000.0 / s, (b + room) * 1000.0 / s);
                 Foot { l: pw / 2.0 + SIDE_MM, r: pw / 2.0 + SIDE_MM, b: ph / 2.0 + TITLE_MM, t: ph / 2.0 + SIDE_MM }
             })
             .collect()
@@ -355,7 +359,7 @@ pub fn plan_assembly(m: &Model, keys: &[ElKey], opt: &AssemblyOptions, ctx: &Ctx
         return Err(SheetError("the elements do not fit on the sheet at any scale".into()));
     };
 
-    let pad = pad_at(scale);
+    let (pad, rim) = (pad_at(scale), rim_at(scale));
     let section = |name: &str, a: (f64, f64), b: (f64, f64), depth: f64, kind: ViewKind| SectionSpec {
         kind,
         name: format!("{tag} {name}"),
@@ -366,12 +370,12 @@ pub fn plan_assembly(m: &Model, keys: &[ElKey], opt: &AssemblyOptions, ctx: &Ctx
     };
     let cy = (y0 + y1) / 2.0;
     let views = vec![
-        section("South", (x0 - pad, y0 - EDGE), (x1 + pad, y0 - EDGE), d + 2.0 * EDGE, ViewKind::Elevation),
-        section("East", (x1 + EDGE, y0 - pad), (x1 + EDGE, y1 + pad), w + 2.0 * EDGE, ViewKind::Elevation),
-        section("Section", (x0 - pad, cy), (x1 + pad, cy), (y1 - cy) + EDGE, ViewKind::Section),
+        section("South", (x0 - pad, y0 - EDGE), (x1 + rim, y0 - EDGE), d + 2.0 * EDGE, ViewKind::Elevation),
+        section("East", (x1 + EDGE, y0 - pad), (x1 + EDGE, y1 + rim), w + 2.0 * EDGE, ViewKind::Elevation),
+        section("Section", (x0 - pad, cy), (x1 + rim, cy), (y1 - cy) + EDGE, ViewKind::Section),
     ];
     let level_title = text("dset.title.plan").replace("{level}", &level_name);
-    let across = |l: f64| [0.0, z0 - pad, l + 2.0 * pad, z1 + pad];
+    let across = |l: f64| [0.0, z0 - pad, pad + l + rim, z1 + rim];
     let vp = |view: DsetRef, crop: [f64; 4], title: String, k: usize| DsetViewport {
         view,
         scale,
@@ -380,7 +384,7 @@ pub fn plan_assembly(m: &Model, keys: &[ElKey], opt: &AssemblyOptions, ctx: &Ctx
         title,
     };
     let viewports = vec![
-        vp(DsetRef::Plan { level, cut }, [x0 - pad, y0 - pad, x1 + pad, y1 + pad], level_title, 0),
+        vp(DsetRef::Plan { level, cut }, [x0 - pad, y0 - pad, x1 + rim, y1 + rim], level_title, 0),
         vp(DsetRef::Def(0), across(w), text("dset.title.elevation_south"), 1),
         vp(DsetRef::Def(1), across(d), text("dset.title.elevation_east"), 2),
         vp(DsetRef::Def(2), across(w), text("dset.title.section").replace("{name}", "A-A"), 3),

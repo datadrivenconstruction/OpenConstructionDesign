@@ -265,9 +265,10 @@ fn the_overall_dimensions_of_the_plan_are_drawn_on_the_sheet_with_their_figures(
             _ => None,
         })
         .collect();
+    // the figures are the drawn extent of the cut (joints add the thickness), in mm
+    let figures: Vec<f64> = texts.iter().filter_map(|t| t.parse().ok()).collect();
     for len in [x1 - x0, y1 - y0] {
-        let fig = super::format_length(len, super::LengthUnits::Metric);
-        assert!(texts.contains(&fig.as_str()), "the figure {fig} of the plan is not drawn: {texts:?}");
+        assert!(figures.iter().any(|f| (f - len * 1000.0).abs() <= 500.0), "no figure near {len} m on the plan: {texts:?}");
     }
 }
 

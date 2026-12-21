@@ -909,7 +909,9 @@ impl Model {
                 } else if is_body(&k.0) {
                     self.body_box(&k.0, k.1)
                 } else {
-                    Ok(st.get(k).copied())
+                    // the editor's table `col` is the structure's `column`
+                    let kind = if k.0 == "col" { "column" } else { k.0.as_str() };
+                    Ok(st.get(&(kind.to_string(), k.1)).copied())
                 }
             })
             .collect()
