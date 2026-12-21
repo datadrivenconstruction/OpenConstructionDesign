@@ -3,6 +3,7 @@
  "complib.card.insert_off": "Elija una familia con cuerpo para insertarla",
  "complib.card.download": "Descargar",
  "complib.card.download_tip": "Guardar la definición de la familia (.ddcf) en un archivo",
+ "complib.card.download_tip_3d": "Guardar la definición de la familia (.ddcf) o su cuerpo 3D: termine el nombre con .glb o .step",
  "complib.card.saved": "Guardado: {file}",
  "complib.card.mode_simple": "Simple",
  "complib.card.mode_advanced": "Avanzado",

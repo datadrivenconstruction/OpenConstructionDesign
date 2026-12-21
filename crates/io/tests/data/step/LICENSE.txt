@@ -1,0 +1,2 @@
+Every .stp file in this folder was written by hand for the tests of this project and is covered by the
+project licence, AGPL-3.0-only. No file comes from a manufacturer or another outside source.

@@ -341,6 +341,7 @@ fn reader(f: &StepFile) -> Result<Rd<'_>, String> {
         angle: u.angle,
         frames: HashMap::new(),
         maps: HashMap::new(),
+        fine: Default::default(),
     })
 }
 
@@ -405,6 +406,7 @@ pub(crate) fn item_parts(
         angle: 1.0,
         frames: HashMap::new(),
         maps: HashMap::new(),
+        fine: Default::default(),
     };
     let mut by_mat: Vec<(String, Vec<[f64; 3]>, Vec<[u32; 3]>)> = vec![];
     let mut approx = vec![];

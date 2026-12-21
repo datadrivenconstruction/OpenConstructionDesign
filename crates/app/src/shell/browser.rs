@@ -333,6 +333,8 @@ fn download_family(app: &mut EditorApp, name: &str, def: std::sync::Arc<str>) {
         .collect();
     let d = crate::file_pick::Dlg::new()
         .add_filter(c.t("ux_library.file_filter"), &["ddcf"])
+        .add_filter("glTF", &["glb"])
+        .add_filter("STEP", &["step", "stp"])
         .set_title(c.t("complib.card.download"))
         .set_file_name(format!("{stem}.ddcf"));
     d.save_file_then(app, move |a, path| {
@@ -340,9 +342,15 @@ fn download_family(app: &mut EditorApp, name: &str, def: std::sync::Arc<str>) {
         if p.extension().is_none() {
             p.set_extension("ddcf");
         }
-        a.ed.status = Some(match ddc_model::fs::write(&p, def.as_bytes()) {
+        let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+        // the extension picks the file: .glb and .step/.stp carry the 3D body, anything else the definition
+        let bytes = match ext.as_str() {
+            "glb" | "step" | "stp" => ddc_io::family_export::file_bytes(&def, &ext),
+            _ => Ok(def.as_bytes().to_vec()),
+        };
+        a.ed.status = Some(match bytes.and_then(|b| ddc_model::fs::write(&p, &b).map_err(|e| e.to_string())) {
             Ok(()) => a.sh.cat.tf("complib.card.saved", &[("file", &p.display().to_string())]),
-            Err(e) => e.to_string(),
+            Err(e) => e,
         });
     });
 }

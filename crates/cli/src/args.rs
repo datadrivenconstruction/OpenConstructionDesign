@@ -38,6 +38,7 @@ pub enum Cmd {
     },
     Run(crate::run::RunArgs),
     New(crate::new::NewArgs),
+    FamilyExport(crate::family_export::Args),
     #[cfg(feature = "link")]
     Gen(crate::gen::GenArgs),
     #[cfg(feature = "link")]
@@ -265,6 +266,18 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
         "new" => {
             no_export()?;
             Cmd::New(crate::new::NewArgs { out: one("output file")?, levels: levels.unwrap_or(1), force })
+        }
+        "family-export" => {
+            no_export()?;
+            match &pos[1..] {
+                [f, o] => Cmd::FamilyExport(crate::family_export::Args {
+                    family: PathBuf::from(f),
+                    out: PathBuf::from(o),
+                    ty: kv.iter().find(|(k, _)| k == "name").map(|(_, v)| v.clone()),
+                    force,
+                }),
+                _ => return Err("family-export: expected <family.ddcf> <out.glb|out.step>".into()),
+            }
         }
         "run" => {
             let (project, script) = match (&pos[1..], fresh) {
