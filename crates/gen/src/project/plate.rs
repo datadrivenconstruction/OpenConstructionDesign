@@ -879,7 +879,7 @@ impl Planner<'_> {
             return None;
         }
         // widest rooms at the ends, where the wet rooms sit behind them
-        front.sort_by(|x, y| y.area.near_cmp(&x.area));
+        front.sort_by(|x, y| y.area.total_cmp(&x.area));
         let mut order: Vec<&RoomReq> = vec![];
         let mut tail = vec![];
         for (i, r) in front.into_iter().enumerate() {
@@ -890,7 +890,7 @@ impl Planner<'_> {
             }
         }
         order.extend(tail);
-        back.sort_by(|x, y| x.area.near_cmp(&y.area));
+        back.sort_by(|x, y| x.area.total_cmp(&y.area));
         let mut cuts = vec![];
         let mut x = cur;
         let mut fronts = vec![];
@@ -1070,7 +1070,7 @@ fn corner_fill(lp: &Lp, queue: &mut std::collections::VecDeque<Item>, cur: f64, 
             Item::Room(r) => fit(r).map(|f| (i, f.1)),
             _ => None,
         })
-        .min_by(|a, b| a.1.near_cmp(&b.1).then(a.0.cmp(&b.0)));
+        .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
     if let Some((i, _)) = best.filter(|b| b.1 < w0 - 1e-6) {
         if let Some(it) = queue.remove(i) {
             queue.push_front(it);
@@ -1751,7 +1751,7 @@ fn label_point(ring: &[P], probes: &[P]) -> P {
     std::iter::once(c)
         .chain(probes.iter().copied())
         .filter(|p| crate::check::inside(ring, *p))
-        .max_by(|a, b| clear(*a).near_cmp(&clear(*b)))
+        .max_by(|a, b| clear(*a).total_cmp(&clear(*b)))
         .unwrap_or(c)
 }
 
@@ -1809,7 +1809,7 @@ fn union_outer(a: &[P], b: &[P]) -> Vec<P> {
         .flat_map(|(_, holes)| holes)
         .map(|h| to_p(&h))
         .filter_map(|h| footprint::clean(&h, true))
-        .max_by(|p, q| footprint::signed_area(p).near_cmp(&footprint::signed_area(q)))
+        .max_by(|p, q| footprint::signed_area(p).total_cmp(&footprint::signed_area(q)))
         .unwrap_or_else(|| a.to_vec())
 }
 
@@ -2739,7 +2739,7 @@ fn match_rooms(kind: &FlatKind, pins: &[Pin]) -> Option<Vec<(usize, usize)>> {
                 let (kd, _, asked) = &kind.rooms[i];
                 !out.iter().any(|x| x.1 == i) && *kd == p.kind && a >= asked * (1.0 - AREA_MATCH) && a <= asked * (1.0 + AREA_MATCH) + grow
             })
-            .min_by(|&i, &j| (a - kind.rooms[i].2).abs().near_cmp(&(a - kind.rooms[j].2).abs()));
+            .min_by(|&i, &j| (a - kind.rooms[i].2).abs().total_cmp(&(a - kind.rooms[j].2).abs()));
         match hit {
             Some(i) => out.push((j, i)),
             None if p.kind == RoomKind::Storage => {}
