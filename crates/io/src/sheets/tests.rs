@@ -393,6 +393,7 @@ fn sheet_plan_section_elevation_pdf_dxf() {
                 b: (1.45, 5.0),
                 depth: 10.0,
                 far_clip: false,
+                steps: vec![],
             },
             &[],
         )

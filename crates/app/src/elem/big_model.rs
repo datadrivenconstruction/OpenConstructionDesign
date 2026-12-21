@@ -218,7 +218,7 @@ fn big_model_actions() {
     }
     let mid = NY as f64 * CY / 2.0 + 0.3;
     let sec = m
-        .add_view_def(&SectionSpec { kind: ViewKind::Section, name: "S1".into(), a: (-2.0, mid), b: (NX as f64 * CX + 2.0, mid), depth: 12.0, far_clip: true })
+        .add_view_def(&SectionSpec { kind: ViewKind::Section, name: "S1".into(), a: (-2.0, mid), b: (NX as f64 * CX + 2.0, mid), depth: 12.0, far_clip: true, steps: vec![] })
         .unwrap();
     let n = count(&m);
     let t = Instant::now();

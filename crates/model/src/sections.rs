@@ -70,13 +70,19 @@ pub struct SectionSpec {
     pub b: P,
     pub depth: f64,
     pub far_clip: bool,
+    /// Jogs of a stepped section: from this length along a→b on, the plane stands so far to the
+    /// left of the line, m. Empty for a straight one.
+    pub steps: Vec<P>,
 }
 
 impl SectionSpec {
     /// The same view, looking in the opposite direction.
     pub fn flipped(&self) -> Self {
         let mut s = self.clone();
-        std::mem::swap(&mut s.a, &mut s.b);
+        match s.steps.is_empty() {
+            true => std::mem::swap(&mut s.a, &mut s.b),
+            false => crate::section_steps::flip(&mut s),
+        }
         s
     }
 }
@@ -94,7 +100,7 @@ fn check(s: &SectionSpec) -> Result<(), Error> {
             "view line must be longer than 1e-6 m, depth positive".into(),
         ));
     }
-    Ok(())
+    crate::section_steps::check(s)
 }
 
 fn read(db: &Connection, id: i64) -> Result<Option<SectionSpec>, Error> {
@@ -125,6 +131,7 @@ fn read(db: &Connection, id: i64) -> Result<Option<SectionSpec>, Error> {
         b,
         depth,
         far_clip,
+        steps: crate::section_steps::read(db, id),
     }))
 }
 
@@ -150,7 +157,8 @@ impl Model {
         check(s)?;
         self.op("view_def_add", |db| {
             let id = insert(db, s)?;
-            Ok((id, id, Inv::default().delete("view_def", "id", id)))
+            let steps = crate::section_steps::write(db, id, &s.steps)?;
+            Ok((id, id, Inv::default().delete("view_def", "id", id).then(steps)))
         })
     }
 
@@ -178,6 +186,7 @@ impl Model {
             if n == 0 {
                 return Err(Error::Invalid(format!("no such view {id}")));
             }
+            let inv = inv.then(crate::section_steps::write(db, id, &s.steps)?);
             Ok(((), id, inv))
         })
     }
@@ -194,6 +203,7 @@ impl Model {
             }
             let inv = crate::datum_view::drop_for_view(db, inv, &format!("section:{id}"))?;
             let inv = crate::annot_text::drop_view(db, inv, crate::AnnoView::Section(id))?;
+            let inv = inv.then(crate::section_steps::write(db, id, &[])?);
             // the view's viewports on sheets are removed with it
             let inv = inv.then(crate::sheets::drop_viewports(db, "view_def", id)?);
             Ok(((), id, inv))
@@ -303,6 +313,7 @@ pub fn compass_elevations_around(bb: [f64; 4], margin: f64) -> Vec<SectionSpec> 
             b,
             depth,
             far_clip: false,
+            steps: vec![],
         })
         .collect()
 }
@@ -591,11 +602,15 @@ impl Model {
     pub fn section_view(&self, spec: &SectionSpec, grids: &[GridAxis]) -> Result<PlanView, Error> {
         check(spec)?;
         let key = || {
-            let SectionSpec { kind, name: _, a, b, depth, far_clip } = spec;
-            format!("{kind:?} {a:?} {b:?} {depth:?} {far_clip} {grids:?}")
+            let SectionSpec { kind, name: _, a, b, depth, far_clip, steps } = spec;
+            format!("{kind:?} {a:?} {b:?} {depth:?} {far_clip} {steps:?} {grids:?}")
         };
         self.kept_view(crate::changes::Drawn::Bodies, key, || {
-            self.section_view_within(spec, grids, crate::mesh_edit::VIEW_TRIS)
+            let straight = |s: &SectionSpec, g: &[GridAxis]| self.section_view_within(s, g, crate::mesh_edit::VIEW_TRIS);
+            match spec.steps.is_empty() {
+                true => straight(spec, grids),
+                false => crate::section_steps::view(spec, grids, straight),
+            }
         })
     }
 

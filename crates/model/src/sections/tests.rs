@@ -136,6 +136,7 @@ pub(crate) fn cut_spec() -> SectionSpec {
         b: (1.45, 5.0),
         depth: 10.0,
         far_clip: false,
+        steps: vec![],
     }
 }
 
@@ -420,6 +421,7 @@ fn gable_panel_keeps_true_outline() {
         b: (5.0, 2.0),
         depth: 5.0,
         far_clip: false,
+        steps: vec![],
     };
     let v = m.section_view(&sec, &[]).unwrap();
     let glass: f64 = {
@@ -450,6 +452,7 @@ fn gable_panel_keeps_true_outline() {
         b: (5.0, -5.0),
         depth: 20.0,
         far_clip: false,
+        steps: vec![],
     };
     let v = m.section_view(&el, &[]).unwrap();
     let ends: Vec<(f64, f64)> = v
@@ -586,6 +589,7 @@ fn door_in_arc_wall_is_cut_in_section() {
         b: (0.0, 5.0),
         depth: 10.0,
         far_clip: false,
+        steps: vec![],
     };
     let total = |m: &Model| -> f64 {
         cuts(&m.section_view(&spec, &[]).unwrap())
@@ -638,6 +642,7 @@ fn section_on_the_ridge_cuts_the_roof_behind_it() {
         b: (13.0, 5.0),
         depth: 8.0,
         far_clip: true,
+        steps: vec![],
     };
     let v = m.section_view(&spec, &[]).unwrap();
     let cut: Vec<_> = v
@@ -719,6 +724,7 @@ fn gable_elevation_draws_only_visible_lines() {
         b: (10.0, -3.0),
         depth: 20.0,
         far_clip: false,
+        steps: vec![],
     };
     let v = m.section_view(&spec, &[]).unwrap();
     let edges: Vec<(&str, i64, (f64, f64), (f64, f64))> = v
@@ -772,7 +778,7 @@ fn gable_elevation_draws_only_visible_lines() {
 }
 
 fn elevation_south() -> SectionSpec {
-    SectionSpec { kind: ViewKind::Elevation, name: "S".into(), a: (-20.0, -20.0), b: (26.0, -20.0), depth: 60.0, far_clip: false }
+    SectionSpec { kind: ViewKind::Elevation, name: "S".into(), a: (-20.0, -20.0), b: (26.0, -20.0), depth: 60.0, far_clip: false, steps: vec![] }
 }
 
 /// The window of the north wall is glass on the north elevation alone: on the south one the
@@ -895,7 +901,7 @@ fn an_axis_stands_in_a_section_only_where_it_reaches_it() {
         g("other wing", (0.0, 20.0), (9.0, 29.0)),
         g("along", (0.0, 1.0), (6.0, 1.0)),
     ];
-    let s = SectionSpec { kind: ViewKind::Section, name: "A".into(), a: (-1.0, 2.0), b: (7.0, 2.0), depth: 0.0, far_clip: false };
+    let s = SectionSpec { kind: ViewKind::Section, name: "A".into(), a: (-1.0, 2.0), b: (7.0, 2.0), depth: 5.0, far_clip: false, steps: vec![] };
     let v = m.section_view(&s, &grids).unwrap();
     let on: Vec<(&str, f64)> = v
         .prims

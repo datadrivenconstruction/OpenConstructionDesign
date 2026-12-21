@@ -123,8 +123,30 @@ fn a_view_that_fits_is_left_whole() {
 fn an_elevation_is_marked_on_one_part_and_a_section_on_all_it_cuts() {
     let part = |own: [f64; 4], next: [Option<usize>; 4]| Part { own, crop: own, next };
     let (w, e) = (part([0.0, 0.0, 10.0, 8.0], [None, None, Some(1), None]), part([10.0, 0.0, 20.0, 8.0], [Some(0), None, None, None]));
-    let v = |kind| SectionSpec { kind, name: "1".into(), a: (0.0, -3.0), b: (18.0, -3.0), depth: 0.0, far_clip: false };
+    let v = |kind| SectionSpec { kind, name: "1".into(), a: (0.0, -3.0), b: (18.0, -3.0), depth: 0.0, far_clip: false, steps: vec![] };
     let on = |s: &SectionSpec| [w, e].map(|p| super::super::output::on_part(s, &p));
     assert_eq!(on(&v(ViewKind::Elevation)), [true, false]);
     assert_eq!(on(&v(ViewKind::Section)), [true, true]);
+}
+
+#[test]
+fn a_stepped_section_shows_its_jogs_on_the_plan() {
+    let (mut m, made) = building(1).unwrap();
+    let s = SectionSpec { kind: ViewKind::Section, name: "J".into(), a: (-1.0, 3.0), b: (19.0, 3.0), depth: 5.0, far_clip: true, steps: vec![(8.0, 4.0)] };
+    m.add_view_def(&s).unwrap();
+    let sheet = m
+        .add_sheet(&ddc_model::SheetDef { number: "1".into(), name: "P".into(), paper: "A1".into(), landscape: true, standard: "iso".into(), fields: Default::default() })
+        .unwrap();
+    let v = ViewportDef { sheet, view: ddc_model::ViewRef::Plan { level: made.levels[0], cut: 1.2 }, scale: 100.0, center: (300.0, 300.0), crop: None, title: "P".into() };
+    m.add_viewport(&v).unwrap();
+    let dr = compose_sheet(&m, sheet, &ctx()).unwrap().drawing;
+    let (sc, mc, k) = dr.transforms[0];
+    let at = |p: (f64, f64)| [sc[0] + (p.0 - mc[0]) / k, sc[1] + (p.1 - mc[1]) / k];
+    for c in [at((7.0, 3.0)), at((7.0, 7.0))] {
+        let corner = dr.marks.iter().any(|(_, x)| match x {
+            Mark::Line { pts, closed: false, layer, .. } if *layer == TAGS && pts.len() == 3 => (pts[1][0] - c[0]).hypot(pts[1][1] - c[1]) < 1e-6,
+            _ => false,
+        });
+        assert!(corner, "no corner at {c:?}");
+    }
 }

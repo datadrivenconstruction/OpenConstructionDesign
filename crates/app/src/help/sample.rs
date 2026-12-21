@@ -346,6 +346,7 @@ pub fn build_in(lang: ddc_ui::i18n::Lang) -> Result<Model, Error> {
         b: (3.0, d + 3.0),
         depth: 10.0,
         far_clip: false,
+        steps: vec![],
     })?;
     let elevations = m.add_compass_elevations(4.0)?;
     m.add_plan_sheets(

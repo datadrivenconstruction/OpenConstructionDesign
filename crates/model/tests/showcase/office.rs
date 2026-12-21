@@ -310,6 +310,7 @@ fn annotations(m: &mut Model, levels: &[i64]) {
             b: (W + 1.0, 3.0),
             depth: 8.0,
             far_clip: false,
+            steps: vec![],
         })
         .unwrap();
 

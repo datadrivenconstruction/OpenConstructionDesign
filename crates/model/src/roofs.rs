@@ -774,7 +774,7 @@ mod tests {
         let top = m.roof_mesh(id).unwrap().positions.iter().fold(f64::MIN, |z, p| z.max(p.z));
         // across the 10 m length, 1.5 m in from the hip end and looking along the ridge
         let edges = |depth: f64| -> Vec<((f64, f64), (f64, f64))> {
-            let s = crate::SectionSpec { kind: crate::ViewKind::Section, name: "A".into(), a: (1.5, 8.0), b: (1.5, -2.0), depth, far_clip: true };
+            let s = crate::SectionSpec { kind: crate::ViewKind::Section, name: "A".into(), a: (1.5, 8.0), b: (1.5, -2.0), depth, far_clip: true, steps: vec![] };
             let v = m.section_view(&s, &[]).unwrap();
             let e = |p: &crate::ViewPrim| match p {
                 crate::ViewPrim::Edge { table: "roof", a, b, .. } => Some((*a, *b)),

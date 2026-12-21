@@ -783,6 +783,7 @@ pub fn section_through(name: &str, at: (f64, f64), dir: (f64, f64), bb: [f64; 4]
         b,
         depth: depth.max(1.0),
         far_clip: true,
+        steps: vec![],
     }
 }
 

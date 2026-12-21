@@ -23,6 +23,8 @@ pub const COMPASS_MARGIN: f64 = 3.0;
 pub struct SectionTool {
     pub a: Option<V2>,
     pub cursor: Option<V2>,
+    /// Where the line jogs (Enter): the next leg runs through the next point.
+    pub corners: Vec<V2>,
     pub flip: bool,
 }
 
@@ -98,6 +100,7 @@ pub fn spec_from(name: &str, a: V2, b: V2, c: Option<V2>) -> Option<SectionSpec>
         b: (b.x, b.y),
         depth: DEFAULT_DEPTH,
         far_clip: true,
+        steps: vec![],
     };
     if let Some(c) = c {
         let n = look(&s);
@@ -115,6 +118,24 @@ pub fn spec_from(name: &str, a: V2, b: V2, c: Option<V2>) -> Option<SectionSpec>
 pub fn section_two_points(name: &str, a: V2, b: V2, flip: bool) -> Option<SectionSpec> {
     let s = spec_from(name, a, b, None)?;
     Some(if flip { s.flipped() } else { s })
+}
+
+/// The section through `pts`: a straight one for two, else with a jog at every point between.
+fn section_points(name: &str, pts: &[V2], flip: bool) -> Option<SectionSpec> {
+    if let [a, b] = pts {
+        return section_two_points(name, *a, *b, flip);
+    }
+    let at: Vec<(f64, f64)> = pts.iter().map(|p| (p.x, p.y)).collect();
+    let (a, b, steps) = ddc_model::section_steps::through(&at)?;
+    let s = SectionSpec { steps, ..spec_from(name, v2(a.0, a.1), v2(b.0, b.1), None)? };
+    Some(if flip { s.flipped() } else { s })
+}
+
+impl SectionTool {
+    /// The points of the line, `end` its last one.
+    fn points(&self, end: V2) -> Vec<V2> {
+        self.a.into_iter().chain(self.corners.iter().copied()).chain([end]).collect()
+    }
 }
 
 impl Editor {
@@ -149,7 +170,8 @@ impl Editor {
 
     /// The view the section tool `t` would add now: the line to the cursor.
     pub fn section_spec(&self, t: &SectionTool) -> Option<SectionSpec> {
-        section_two_points(&self.next_section_name(), t.a?, t.cursor?, t.flip)
+        t.a?;
+        section_points(&self.next_section_name(), &t.points(t.cursor?), t.flip)
     }
 
     fn snap_pt(&self, p: V2) -> V2 {
@@ -169,8 +191,8 @@ impl Editor {
                         t.a = Some(p);
                         self.say(Severity::Info, crate::tr("edit_panels.sec.end", &[]));
                     }
-                    Some(a) => {
-                        let Some(s) = section_two_points(&self.next_section_name(), a, p, t.flip)
+                    Some(_) => {
+                        let Some(s) = section_points(&self.next_section_name(), &t.points(p), t.flip)
                         else {
                             return true;
                         };
@@ -186,7 +208,18 @@ impl Editor {
                 Some(_) => *t = SectionTool::default(),
                 None => return false,
             },
-            Event::Key(Key::Backspace) => t.a = None,
+            Event::Key(Key::Enter) => {
+                let next = t.a.and(t.cursor).map(|c| t.points(c));
+                // a corner the line cannot run through forward is not taken
+                if let Some(p) = next.filter(|p| section_points("", p, false).is_some()) {
+                    t.corners = p[1..].to_vec();
+                }
+            }
+            Event::Key(Key::Backspace) => {
+                if t.corners.pop().is_none() {
+                    t.a = None;
+                }
+            }
             _ => {}
         }
         true
@@ -483,6 +516,34 @@ mod tests {
         assert!(e.views.is_empty());
         e.redo();
         assert_eq!(e.views.len(), 1);
+    }
+
+    /// Enter puts a jog at the cursor: the next leg runs through the next point, and line and jog
+    /// are one undo step.
+    #[test]
+    fn section_tool_enter_steps_the_line() {
+        let mut e = Editor::new_in_memory().unwrap();
+        room(&mut e);
+        e.tool.grid = 0.1;
+        e.start_section();
+        e.handle(Event::Click(v2(0.0, 1.0)));
+        e.handle(Event::Move(v2(2.0, 1.0)));
+        e.handle(Event::Key(Key::Enter));
+        e.handle(Event::Move(v2(1.0, 2.0)));
+        e.handle(Event::Key(Key::Enter));
+        assert_eq!(e.section_tool().map(|t| t.corners.len()), Some(1), "a point behind the corner is not taken");
+        e.handle(Event::Move(v2(5.0, 2.0)));
+        assert_eq!(e.section_preview().unwrap().steps, [(2.0, 1.0)]);
+        let undo = e.undo_len();
+        e.handle(Event::Click(v2(5.0, 2.0)));
+        let id = e.views[0].0;
+        let s = e.view_spec(id).unwrap().clone();
+        assert_eq!((s.a, s.b, s.steps.as_slice()), ((0.0, 1.0), (5.0, 1.0), &[(2.0, 1.0)][..]));
+        assert_eq!(e.undo_len(), undo + 1);
+        e.undo();
+        assert!(e.views.is_empty());
+        e.redo();
+        assert_eq!(e.views[0].1.steps, [(2.0, 1.0)]);
     }
 
     /// Esc after the first point drops it and keeps the tool; Esc again ends it; a second

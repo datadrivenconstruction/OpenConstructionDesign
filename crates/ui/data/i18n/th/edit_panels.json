@@ -31,7 +31,7 @@
  "edit_panels.sec.east": "รูปด้านทิศตะวันออก",
  "edit_panels.sec.west": "รูปด้านทิศตะวันตก",
  "edit_panels.sec.start": "หน้าตัด: จุดเริ่มเส้น",
- "edit_panels.sec.end": "หน้าตัด: ปลายเส้น",
+ "edit_panels.sec.end": "หน้าตัด: ปลายเส้น; Enter: เยื้องเส้นที่นี่",
  "edit_panels.sec.flipped": "กลับด้านมุมมองแล้ว",
  "edit_panels.sec.deleted": "ลบมุมมองแล้ว",
  "edit_panels.sec.add_fail": "ยังไม่ได้เพิ่มมุมมอง: {e}",

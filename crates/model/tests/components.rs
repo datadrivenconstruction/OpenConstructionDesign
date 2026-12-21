@@ -614,7 +614,7 @@ fn a_tree_shows_in_sections_and_elevations_by_its_mesh() {
     let built = m.component_built(id, Lod::Medium).unwrap().2.bbox;
     let lift = m.component_quantities(id).unwrap().bbox[0].2 - built[0].z;
     let top = built[1].z + lift;
-    let spec = |kind| SectionSpec { kind, name: "T".into(), a: (10.0, 20.0), b: (30.0, 20.0), depth: 30.0, far_clip: false };
+    let spec = |kind| SectionSpec { kind, name: "T".into(), a: (10.0, 20.0), b: (30.0, 20.0), depth: 30.0, far_clip: false, steps: vec![] };
     let cut = m.section_view(&spec(ViewKind::Section), &[]).unwrap();
     let hi = cut
         .prims

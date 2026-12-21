@@ -77,6 +77,17 @@ fn get(db: &Connection, key: &str) -> Result<Option<J>, Error> {
     Ok(s.and_then(|s| serde_json::from_str(&s).ok()))
 }
 
+/// A stored key, null where there is none; a model that never stored one is not written to.
+pub(crate) fn stored(db: &Connection, key: &str) -> Option<J> {
+    let s: Option<String> = db.query_row("SELECT spec FROM drawq_style WHERE key=?1", [key], |r| r.get(0)).ok();
+    s.and_then(|s| serde_json::from_str(&s).ok())
+}
+
+/// [`put`] for the parts of a view other modules keep here.
+pub(crate) fn store(db: &Connection, key: &str, val: Option<&J>) -> Result<Inv, Error> {
+    put(db, key, val)
+}
+
 /// Writes (or with `None` removes) a key; the returned inverse puts the old row back.
 fn put(db: &Connection, key: &str, val: Option<&J>) -> Result<Inv, Error> {
     db.execute_batch(DDL)?;

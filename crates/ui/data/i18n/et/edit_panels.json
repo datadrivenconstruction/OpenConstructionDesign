@@ -31,7 +31,7 @@
  "edit_panels.sec.east": "Ida vaade",
  "edit_panels.sec.west": "Lääne vaade",
  "edit_panels.sec.start": "lõige: joone algus",
- "edit_panels.sec.end": "lõige: joone lõpp",
+ "edit_panels.sec.end": "lõige: joone lõpp; Enter: joone aste",
  "edit_panels.sec.flipped": "vaade pööratud",
  "edit_panels.sec.deleted": "vaade kustutatud",
  "edit_panels.sec.add_fail": "vaadet ei lisatud: {e}",

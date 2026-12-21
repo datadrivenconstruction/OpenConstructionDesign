@@ -331,6 +331,8 @@ pub(super) fn builtin_table(
 }
 
 const HEAD_R: f64 = 4.5;
+/// Arms of the thick angle at a jog of a stepped section.
+const CORNER: f64 = 5.0;
 /// Stroke weight of a mark outline and its arrows, mm.
 const MARK_WEIGHT: f64 = 0.25;
 
@@ -472,8 +474,7 @@ fn past_band(p: [f64; 2], dir: [f64; 2], rel: [f64; 4], band: [f64; 4]) -> f64 {
 fn draw_mark(
     pen: &mut Pen,
     spec: &SectionSpec,
-    a: [f64; 2],
-    b: [f64; 2],
+    line: &[[f64; 2]],
     rf: Option<&ViewPlacement>,
     wt: &Weights,
     dash: &[f64],
@@ -482,22 +483,40 @@ fn draw_mark(
 ) {
     let m = 2.0 * HEAD_R + 2.0;
     let inset = crop.map(|r| [r[0] + m, r[1] + m, r[2] - 2.0 * m, r[3] - 2.0 * m]);
-    let (a, b) = match inset {
+    let mut legs: Vec<([f64; 2], [f64; 2])> = line.windows(2).map(|w| (w[0], w[1])).collect();
+    match inset {
         Some(r) if r[2] > 0.0 && r[3] > 0.0 => {
-            let Some((t0, t1)) = clip_seg(a, b, r) else {
-                return;
-            };
-            let at = |t: f64| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-            (at(t0), at(t1))
+            legs = legs
+                .into_iter()
+                .filter_map(|(a, b)| {
+                    let (t0, t1) = clip_seg(a, b, r)?;
+                    let at = |t: f64| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+                    Some((at(t0), at(t1)))
+                })
+                .collect();
         }
         Some(_) => return,
-        None => (a, b),
-    };
-    let len = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt();
-    if len < 1e-6 {
+        None => {}
+    }
+    // the direction is that of the legs; a jog stands square to it
+    let way = [line[1][0] - line[0][0], line[1][1] - line[0][1]];
+    let way_len = way[0].hypot(way[1]);
+    if way_len < 1e-9 {
         return;
     }
-    let d = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+    let d = [way[0] / way_len, way[1] / way_len];
+    let along = |l: &([f64; 2], [f64; 2])| (l.1[0] - l.0[0]) * d[0] + (l.1[1] - l.0[1]) * d[1];
+    // what is left of a leg at an edge of the crop, never a jog alone
+    while legs.first().is_some_and(|l| along(l) < 1e-6) {
+        legs.remove(0);
+    }
+    while legs.last().is_some_and(|l| along(l) < 1e-6) {
+        legs.pop();
+    }
+    let (Some(&(a, a1)), Some(&(b0, b))) = (legs.first(), legs.last()) else {
+        return;
+    };
+    let len = (b[0] - a[0]) * d[0] + (b[1] - a[1]) * d[1];
     let look = [-d[1], d[0]];
     let push = |p: [f64; 2], dir: [f64; 2], pts: &[[f64; 2]]| match band {
         Some(bd) => add(p, dir, past_band(p, dir, rel_box(pts, 0.0), bd)),
@@ -520,14 +539,31 @@ fn draw_mark(
             let back = [-d[0], -d[1]];
             let a = push(a, back, &group(back));
             let b = push(b, d, &group(d));
-            let len = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt();
-            let stub = (len / 2.0).min(8.0);
+            let one = legs.len() == 1;
+            let reach = |p: [f64; 2], q: [f64; 2]| (q[0] - p[0]).hypot(q[1] - p[1]);
+            let (sa, sb) = (if one { b } else { a1 }, if one { a } else { b0 });
+            let stub = (reach(a, sa) / 2.0).min(8.0).min(reach(b, sb) / 2.0);
             pen.line(vec![a, add(a, d, stub)], false, wt.cut, TAGS);
             pen.line(vec![b, add(b, d, -stub)], false, wt.cut, TAGS);
-            if len > 2.0 * stub {
-                for s in dashed(add(a, d, stub), add(b, d, -stub), &super::draw_std::dash_for(dash, wt.thin)) {
-                    pen.line(s.to_vec(), false, wt.thin, TAGS);
+            let last = legs.len() - 1;
+            for (k, l) in legs.iter().enumerate() {
+                let p = if k == 0 { add(a, d, stub) } else { l.0 };
+                let q = if k == last { add(b, d, -stub) } else { l.1 };
+                if reach(p, q) > 1e-6 {
+                    for s in dashed(p, q, &super::draw_std::dash_for(dash, wt.thin)) {
+                        pen.line(s.to_vec(), false, wt.thin, TAGS);
+                    }
                 }
+            }
+            // every corner of a jog is a thick angle
+            for w in legs.windows(2).filter(|w| reach(w[0].1, w[1].0) < 1e-6) {
+                let c = w[0].1;
+                let arm = |to: [f64; 2]| {
+                    let l = reach(c, to).max(1e-9);
+                    let t = (l / 2.0).min(CORNER) / l;
+                    [c[0] + (to[0] - c[0]) * t, c[1] + (to[1] - c[1]) * t]
+                };
+                pen.line(vec![arm(w[0].0), c, arm(w[1].1)], false, wt.cut, TAGS);
             }
             for (p, out) in [(a, [-d[0], -d[1]]), (b, d)] {
                 let tip = add(p, look, 6.0);
@@ -639,8 +675,8 @@ fn marks_on(
             vp: Some(k),
         };
         for (spec, rf) in marks.iter().filter(|m| m.0.kind == kind) {
-            let (a, b) = (tf(spec.a), tf(spec.b));
-            draw_mark(&mut pen, spec, a, b, *rf, &wt, &dash, crop, band);
+            let line: Vec<[f64; 2]> = ddc_model::section_steps::path(spec).into_iter().map(tf).collect();
+            draw_mark(&mut pen, spec, &line, *rf, &wt, &dash, crop, band);
         }
         super::declutter::break_dashes(&mut dr.marks, k, from);
         // a plan without axes and dimensions has no band: the section marks make it

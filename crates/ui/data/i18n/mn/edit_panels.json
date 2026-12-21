@@ -31,7 +31,7 @@
  "edit_panels.sec.east": "Зүүн фасад",
  "edit_panels.sec.west": "Баруун фасад",
  "edit_panels.sec.start": "огтлол: шугамын эхлэл",
- "edit_panels.sec.end": "огтлол: шугамын төгсгөл",
+ "edit_panels.sec.end": "огтлол: шугамын төгсгөл; Enter: шугамыг шилжүүлэх",
  "edit_panels.sec.flipped": "харагдац эргэлтэй болов",
  "edit_panels.sec.deleted": "харагдац устгагдлаа",
  "edit_panels.sec.add_fail": "харагдац нэмэгдсэнгүй: {e}",

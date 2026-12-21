@@ -237,7 +237,8 @@ fn read(prims: &[ViewPrim]) -> Vec<Region> {
     // element in its strongest class, those thinner than half the thickest only cover it
     let mut order: Vec<usize> = (0..out.len()).filter(|&i| out[i].fabric).collect();
     order.sort_by_key(|&i| (out[i].table, out[i].element));
-    for group in order.chunk_by(|&a, &b| out[a].same(&out[b])) {
+    let groups: Vec<Vec<usize>> = order.chunk_by(|&a, &b| out[a].same(&out[b])).map(<[usize]>::to_vec).collect();
+    for group in &groups {
         let top = group.iter().map(|&i| out[i].rank.0).max().unwrap_or(0);
         let w: Vec<f64> = group.iter().map(|&i| width(&out[i].rings)).collect();
         let most = group.iter().zip(&w).filter(|(&i, _)| out[i].rank.0 == top).map(|(_, w)| *w).fold(0.0, f64::max);

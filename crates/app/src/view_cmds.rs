@@ -328,6 +328,7 @@ pub(crate) fn section_through(
         b: (b.x, b.y),
         depth: depth.max(MIN_DEPTH),
         far_clip: true,
+        steps: vec![],
     })
 }
 
