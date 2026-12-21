@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! DDL. Tables without a prefix are the core; `wall*`/`level` are walls; `d_*` is the 2D drawing.
 //! `wall_qty`, `slab_qty`, `room_qty` are derived quantities (regenerated, not written to the journal).
 

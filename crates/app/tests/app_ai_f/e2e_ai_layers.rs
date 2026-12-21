@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Layered build-ups through Apply: the generated walls, floors and roofs carry the layers the
 //! project's rules chose, a colder climate's pack thickens the exterior wall (the rooms lose
 //! net area, the walls still join), and an IFC round trip keeps the layers and the physics of

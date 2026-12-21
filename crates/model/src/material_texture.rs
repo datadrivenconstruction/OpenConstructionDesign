@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Texture slot of a material (realistic 3D style): a built-in image, a file path or an embedded
 //! PNG or JPEG, plus the tile size in metres and a rotation. Columns of `material`, added in place, so
 //! renames, undo snapshots and old files need no schema step. Nothing here decodes images.

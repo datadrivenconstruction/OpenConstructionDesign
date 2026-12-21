@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Tests of the generated icon set; `tools/icons/check.py` runs the same bars
 //! before a regeneration is committed.
 use super::*;

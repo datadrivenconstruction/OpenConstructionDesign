@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! A linked session of the editor: open a `.ddclink`, hold the project lock, publish the open
 //! model as a revision (contract `ddc-erp-link/1`). No window code here; `panel` drives it
 //! from background jobs, the tests drive it directly.

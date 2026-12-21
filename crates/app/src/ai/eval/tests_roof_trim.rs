@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Walls built through the assistant's paths (a generated project with every roof preset, a
 //! free-form shell added by ops) reach the roof underside: the roof-trim sync runs on each.
 

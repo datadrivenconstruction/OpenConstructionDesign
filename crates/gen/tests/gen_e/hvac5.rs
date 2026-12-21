@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The self-checks a ventilation engineer runs on a generated design, for every typology: fire
 //! dampers at each rated crossing, silencers at the units, intake apart from exhaust, catalogue
 //! duct sizes with transitions, velocities and friction within limits, sections that never

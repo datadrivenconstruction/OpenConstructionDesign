@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Quality gates of a generated project, run on the builder output before anything reaches a
 //! draft: the layout check of every storey plus program, door, daylight and stair rules.
 

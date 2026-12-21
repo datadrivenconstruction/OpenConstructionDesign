@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! A generated house: every wall under the roof, exterior and interior, ends at the roof
 //! underside - touching it, never above it - for a gable and a hip roof.
 

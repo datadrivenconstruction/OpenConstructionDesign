@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Parametric family generators: doors, windows, stairs, steel sections, pipe and duct fittings.
 //! Each returns family text (see the module header of `component`); sizes are parameters, the
 //! counts (panes, risers, bend segments) are fixed when the family is generated.
