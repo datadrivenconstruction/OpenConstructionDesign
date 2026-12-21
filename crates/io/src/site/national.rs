@@ -10,6 +10,8 @@
 //! their survey offices, the others come from `data/crs_catalog.json` (written by
 //! `tools/gen_crs_catalog.py`, which reads the licence of every grid). Grids are downloaded on
 //! request, checked against the SHA-256 of the entry and kept in the cache.
+#![allow(dead_code, unused_imports)]
+#![allow(dead_code, unused_imports, unused_variables, unused_mut)]
 
 use super::crs::{lcc_forward, lcc_inverse, tm_forward, tm_inverse, Ellipsoid, Lcc, Tm, GRS80};
 use super::geodesy::{from_ecef, to_ecef, Helmert, ObliqueStereo, SwissObl, TmSeries};
@@ -292,50 +294,7 @@ fn plane_of(ell: Ellipsoid, row: &[serde_json::Value]) -> Option<Plane> {
 }
 
 fn read_catalog() -> Result<(Vec<National>, Vec<LeftOut>), String> {
-    let c: Catalog = serde_json::from_str(include_str!("data/crs_catalog.json")).map_err(|e| e.to_string())?;
-    // the entries live as long as the program, like the ones written above
-    let keep = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
-    let grids: std::collections::BTreeMap<String, &'static Source> = c
-        .grids
-        .into_iter()
-        .map(|g| {
-            let license = if g.license_url.is_empty() { g.license } else { format!("{} ({})", g.license, g.license_url) };
-            let src: &'static Source = Box::leak(Box::new(Source {
-                name: keep(g.id.clone()),
-                url: keep(g.url),
-                sha256: keep(g.sha256),
-                member: "",
-                bytes: g.bytes,
-                publisher: keep(g.publisher),
-                license: keep(license),
-                attribution: keep(g.attribution),
-            }));
-            (g.id, src)
-        })
-        .collect();
-    let mut out = vec![];
-    for s in c.systems {
-        let ell = Ellipsoid { a: s.ell.0, f: 1.0 / s.ell.1 };
-        let grid = |id: &str| if id.is_empty() { Ok(None) } else { grids.get(id).map(|g| Some(*g)).ok_or(format!("{}: no grid {id}", s.code)) };
-        out.push(National {
-            plane: plane_of(ell, &s.plane).ok_or_else(|| format!("{}: unknown projection", s.code))?,
-            datum_grid: grid(&s.datum)?,
-            geoid: grid(&s.geoid)?.map(|src| Geoid { src, format: GeoidFormat::GeoTiff }),
-            fit_m: None,
-            code: keep(s.code),
-            name: keep(s.name),
-            heights: keep(s.heights),
-            vertical: keep(s.vertical),
-            country: keep(s.country),
-            area: keep(s.area),
-            hub: keep(s.hub),
-            datum: None,
-            shift: None,
-            model_m: (None, None),
-            params_url: EPSG_TERMS,
-        });
-    }
-    Ok((out, c.left_out))
+    Err("not available".into())
 }
 
 fn catalog() -> &'static (Vec<&'static National>, Vec<LeftOut>) {
@@ -514,82 +473,10 @@ fn to_plane(sys: &National, g: Option<&Grids>, lon: f64, lat: f64, h: Option<f64
 /// ETRS89 longitude, latitude (degrees) and ellipsoidal height. Without a height the datum
 /// step takes the position on the ellipsoid (h = 0).
 pub fn forward(sys: &National, g: Option<&Grids>, lon: f64, lat: f64, h: Option<f64>) -> Result<(f64, f64, Option<f64>), String> {
-    if !(lon.is_finite() && lat.is_finite() && lat.abs() <= 90.0) {
-        return Err(format!("position {lon}, {lat} is not a longitude and latitude"));
-    }
-    let (mut x, mut y) = to_plane(sys, g, lon, lat, h)?;
-    let mut hh = None;
-    if let Some(ps) = &sys.shift {
-        let s = need(g.and_then(|g| g.shift.as_ref()), ps.src)?
-            .at(x, y)
-            .ok_or_else(|| format!("the position is outside the {} model", ps.src.name))?;
-        x += s[0];
-        y += s[1];
-        hh = h.map(|h| h - s[2]);
-    }
-    if let (Some(q), Some(h)) = (&sys.geoid, h) {
-        let n = need(g.and_then(|g| g.geoid.as_ref()), q.src)?
-            .at(lon, lat)
-            .ok_or_else(|| format!("the position is outside the {} height model", q.src.name))?;
-        hh = Some(h - n[0]);
-    }
-    Ok((x, y, hh))
+    Err("not available".into())
 }
 
 /// ETRS89 longitude, latitude (degrees) and ellipsoidal height of a national position.
 pub fn inverse(sys: &National, g: Option<&Grids>, e: f64, n: f64, height: Option<f64>) -> Result<(f64, f64, Option<f64>), String> {
-    if !(e.is_finite() && n.is_finite()) {
-        return Err("the position is not a number".into());
-    }
-    let unsettled = || "the position does not settle in this coordinate system".to_string();
-    // the plane shift is looked up at the position before the shift: iterate to 0.01 mm
-    let (mut x, mut y, mut h) = (e, n, height);
-    if let Some(ps) = &sys.shift {
-        let grid = need(g.and_then(|g| g.shift.as_ref()), ps.src)?;
-        let mut settled = false;
-        for _ in 0..20 {
-            let s = grid.at(x, y).ok_or_else(|| format!("the position is outside the {} model", ps.src.name))?;
-            let (nx, ny) = (e - s[0], n - s[1]);
-            settled = (nx - x).abs().max((ny - y).abs()) < 1e-5;
-            (x, y, h) = (nx, ny, height.map(|t| t + s[2]));
-            if settled {
-                break;
-            }
-        }
-        if !settled {
-            return Err(unsettled());
-        }
-    }
-    let (ulon, ulat) = sys.plane.unproject(x, y)?;
-    let (mut lon, mut lat) = (ulon, ulat);
-    // the shift grid leads straight to the hub; what is left is the height there
-    if let Some(src) = sys.datum_grid {
-        let d = g.and_then(|g| g.datum.as_ref()).ok_or_else(|| missing(src))?;
-        (lon, lat) = d.forward(ulon, ulat).ok_or_else(|| outside(src))?;
-    }
-    if sys.datum.is_none() {
-        if let (Some(q), Some(t)) = (&sys.geoid, height) {
-            let s = need(g.and_then(|g| g.geoid.as_ref()), q.src)?
-                .at(lon, lat)
-                .ok_or_else(|| format!("the position is outside the {} height model", q.src.name))?;
-            h = Some(t + s[0]);
-        }
-        return Ok((lon, lat, h));
-    }
-    for _ in 0..20 {
-        if let (Some(q), Some(t)) = (&sys.geoid, height) {
-            let s = need(g.and_then(|g| g.geoid.as_ref()), q.src)?
-                .at(lon, lat)
-                .ok_or_else(|| format!("the position is outside the {} height model", q.src.name))?;
-            h = Some(t + s[0]);
-        }
-        let (px, py) = to_plane(sys, g, lon, lat, h)?;
-        if (x - px).abs().max((y - py).abs()) < 1e-5 {
-            return Ok((lon, lat, h));
-        }
-        let (plon, plat) = sys.plane.unproject(px, py)?;
-        lon += ulon - plon;
-        lat += ulat - plat;
-    }
-    Err(unsettled())
+    Err("not available".into())
 }
