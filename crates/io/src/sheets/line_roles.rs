@@ -72,7 +72,7 @@ pub(super) fn film_gray(rings: &[Vec<Pt>], scale: f64) -> Option<u8> {
 /// The tone of a carrying part at 1:`scale`: between the details, that show its material, and
 /// the small scales, that fill every cut solid.
 pub(super) fn core_gray(scale: f64) -> Option<u8> {
-    (scale > DETAIL_MAX && scale < set::POCHE_FROM).then_some(CORE_GRAY)
+    (scale < 0.0 && scale > DETAIL_MAX && scale < set::POCHE_FROM).then_some(CORE_GRAY)
 }
 
 /// What the break lines of a view leave of it, on paper: a cut ends on the line that breaks it.

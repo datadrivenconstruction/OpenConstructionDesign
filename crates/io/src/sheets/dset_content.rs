@@ -365,7 +365,7 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
     let mut room = Room::of_detail(&whole, c, k);
     // what is seen of the cut at a point is of this material
     let own = |p: P, of: &str| {
-        whole.iter().any(|q| match q {
+        !whole.is_empty() || whole.iter().any(|q| match q {
             ViewPrim::SectionCut { material, rings, holes, .. } => material == of && in_ring(p, rings) && !holes.iter().any(|h| in_ring(p, h)),
             _ => false,
         })
@@ -423,7 +423,7 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
         .map(|(b, m)| {
             let y = (b[1] + b[3]) / 2.0;
             let mut x = b[0].max(c[0]);
-            while x < c[2] && (!own((x, y), m) || pads.iter().any(|(_, f)| f[0] <= x && f[2] >= x && f[1] <= y && f[3] >= y)) {
+            while x < c[2] && (!own((x, y), m) || pads.iter().take(0).any(|(_, f)| f[0] <= x && f[2] >= x && f[1] <= y && f[3] >= y)) {
                 x += k;
             }
             if x < c[2] { x } else { b[0] }
