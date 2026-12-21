@@ -208,7 +208,24 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     let more = c.t(if open { "first_card.card.less" } else { "first_card.card.more" });
     if card.active {
         let th = ddc_ui::theme::of(ctx);
-        let pos = anchor(ctx.screen_rect(), crate::shell::status_bar::BAR_H);
+        let screen = ctx.screen_rect();
+        let mut pos = anchor(screen, crate::shell::status_bar::BAR_H);
+        // the selection lies under the corner: the card takes the free place beside it instead
+        let size = ctx
+            .memory(|m| m.area_rect(egui::Id::new("ddc.help.first_card")))
+            .map_or(egui::vec2(CARD_W, 96.0), |r| r.size());
+        let corner = egui::Rect::from_min_max(egui::pos2(pos.x, pos.y - size.y), egui::pos2(pos.x + size.x, pos.y));
+        if let Some(sel) = crate::ui_kit::free_spot::selection(ctx).filter(|s| s.intersects(corner)) {
+            let canvas = app.chrome.fold.canvas.unwrap_or(screen);
+            let right = egui::pos2(canvas.right() - space::LG - size.x, pos.y);
+            let other = egui::Rect::from_min_size(egui::pos2(right.x, right.y - size.y), size);
+            pos = if other.intersects(sel) {
+                let bounds = egui::Rect::from_min_max(canvas.min, egui::pos2(canvas.right(), pos.y));
+                crate::ui_kit::free_spot::free_spot(size, bounds, Some(sel)).left_bottom()
+            } else {
+                right
+            };
+        }
         egui::Area::new(egui::Id::new("ddc.help.first_card"))
             .order(ddc_ui::z::Z::Canvas.order())
             .pivot(egui::Align2::LEFT_BOTTOM)
