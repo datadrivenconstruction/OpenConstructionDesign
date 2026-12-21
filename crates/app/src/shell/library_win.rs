@@ -235,6 +235,11 @@ fn in_source(entries: &[Entry], lib: &Library) -> Vec<usize> {
     out
 }
 
+/// The first family of the file under preview, if it was read.
+pub fn imported_first(lib: &Library) -> Option<Entry> {
+    lib.import.as_ref()?.got.as_ref().ok()?.first().cloned()
+}
+
 /// The picked entry of the picked source.
 pub fn picked<'a>(entries: &'a [Entry], lib: &Library) -> Option<&'a Entry> {
     let n = lib.pick.as_deref()?;
@@ -285,7 +290,9 @@ pub fn show(
             import_bar(ui, th, cat, lib);
             ui.add_space(space::SM);
         }
-        let picked = picked(entries, lib);
+        // a file being previewed owns the right pane: its first family, not the old pick
+        let held = imported_first(lib);
+        let picked = held.as_ref().or_else(|| picked(entries, lib));
         ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
             let foot = footer(ui, cat, picked, lib, edit);
             ui.separator();
@@ -961,6 +968,34 @@ mod tests {
     use egui::accesskit::Role as Ak;
 
     const CASES: [Case; 4] = [Case::Fresh, Case::Picked, Case::Long, Case::NoMatch];
+
+    #[test]
+    fn a_file_under_preview_owns_the_details_pane_and_a_refused_one_does_not() {
+        use ddc_ui::{Density, Mode};
+        let cat = catalog(false);
+        let m = ddc_model::Model::open(":memory:").unwrap();
+        let (entries, _) = crate::complib::gather(&m, None);
+        let mut imported = entries[2].clone();
+        imported.fam.name = "Zq Imported".into();
+        let drawn = |got: Result<Vec<Entry>, String>| {
+            let mut lib = Library::default();
+            lib.pick = Some(entries[1].fam.name.clone());
+            lib.import = Some(Import { file: "part.stp".into(), got });
+            let mut th = Theme::new(Mode::Dark, Density::Compact);
+            let mut edit = None;
+            crate::layout_contract::probe("lib-import-details", |ctx| {
+                let _ = th.apply(ctx);
+                show(ctx, &th, &cat, &entries, &mut lib, &mut edit);
+            })
+        };
+        // the card title is the family label alone: the preview bar words it inside a longer line
+        let title = family_label(&cat, "Zq Imported");
+        let own = |p: &crate::layout_contract::Probe| p.text.iter().any(|t| *t == title);
+        assert!(own(&drawn(Ok(vec![imported.clone(), entries[3].clone()]))), "the first imported family fills the pane");
+        assert!(!own(&drawn(Err("no".into()))), "a refused file shows nothing of its own");
+        let held = Library { import: Some(Import { file: "p.stp".into(), got: Ok(vec![imported.clone(), entries[3].clone()]) }), ..Library::default() };
+        assert_eq!(imported_first(&held).map(|e| e.fam.name), Some("Zq Imported".to_string()));
+    }
 
     fn cyr(s: &str) -> bool {
         s.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c))
