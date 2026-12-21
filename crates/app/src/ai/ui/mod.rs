@@ -763,6 +763,24 @@ pub(crate) fn fold_card() -> bool {
     })
 }
 
+/// Where the assistant stands: a panel at the left or right side, or not shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChatDock {
+    Left,
+    Right,
+    Closed,
+}
+
+/// Pins the assistant as a side panel (the card is left); `Closed` leaves the panel where it was.
+pub(crate) fn set_chat_dock(d: ChatDock) {
+    let dock = match d {
+        ChatDock::Left => card::Dock::Left,
+        ChatDock::Right => card::Dock::Right,
+        ChatDock::Closed => return,
+    };
+    with(|st| st.card.pin_at(dock));
+}
+
 #[cfg(test)]
 pub(crate) fn card_folded() -> Option<bool> {
     with(|st| st.floating().then(|| st.card.prefs.mode == card::Mode::Collapsed))
