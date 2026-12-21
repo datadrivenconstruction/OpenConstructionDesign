@@ -8531,6 +8531,114 @@ fn versions_window(lang: Lang) {
 
 en_ru!(versions_window, versions_window_en, versions_window_ru);
 
+/// Live session panel with a long-named colleague who selects and holds elements.
+fn live_window(lang: Lang) {
+    use ddc_model::live::{Peer, Relay, Role};
+    let tokens = std::collections::BTreeMap::from([("t".to_string(), Role::Editor)]);
+    let relay = Relay::start("127.0.0.1:0", tokens).unwrap();
+    let mut app = app_in(lang);
+    crate::collab::live_win::join(&mut app, relay.addr, "t", "me", 0).unwrap();
+    let mut other = Peer::connect(relay.addr, "t", "Maximiliane Oberhausen-Waldkirchner", 0).unwrap();
+    let mut scratch = ddc_model::Model::open(":memory:").unwrap();
+    other.presence([1.0, 2.0, 0.0], vec!["wall:12".into(), "wall:14".into()]).unwrap();
+    let mut env = ddc_ops::Envelope::new(ddc_ops::Actor::User, "claim");
+    env.groups.push(ddc_ops::Group {
+        id: 1,
+        title: "Levels".into(),
+        ops: vec![ddc_ops::Op::Level(ddc_ops::op::LevelOp::Create {
+            slot: 1,
+            name: "Upper".into(),
+            elevation: ddc_ops::Len::m(3.0),
+        })],
+        depends_on: vec![],
+        why: String::new(),
+    });
+    other.submit(&env, &["wall:12"]).unwrap();
+    other.pump(&mut scratch, 1, std::time::Duration::from_secs(20));
+    let tag = "collab.live";
+    let mut list = None;
+    for _ in 0..200 {
+        let l = crate::with_test_locale(lang, || {
+            probe_id(egui::Id::new("ddc_live"), |ctx| crate::collab::frame(&mut app, ctx))
+        });
+        let seen = crate::collab::live_win::session(&mut app)
+            .is_some_and(|l| l.people(crate::collab::live_win::SLOTS).iter().any(|p| !p.claims.is_empty() && !p.selection.is_empty()));
+        list = Some(l);
+        if seen {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+    let list = list.unwrap();
+    assert_contract(&format!("{tag} {lang:?}"), &list, false);
+    assert!(list.text.iter().any(|t| t.contains("Maximiliane")), "{tag}: {:?}", list.text);
+    assert!(list.text.iter().any(|t| t.contains("wall:12")), "{tag}: {:?}", list.text);
+}
+
+en_ru!(live_window, live_window_en, live_window_ru);
+
+/// The join form, filled with a long server name, then joined through it.
+fn live_join_window(lang: Lang) {
+    use ddc_model::live::{Relay, Role};
+    let tokens = std::collections::BTreeMap::from([("t".to_string(), Role::Editor)]);
+    let relay = Relay::start("127.0.0.1:0", tokens).unwrap();
+    let mut app = app_in(lang);
+    crate::collab::live_win::open_join(&mut app);
+    crate::collab::live_win::fill_join(&mut app, "ws://relay.collaboration.example-construction-company.org:8790", "t", "Ana", 3);
+    let tag = "collab.live.join";
+    let list = crate::with_test_locale(lang, || {
+        probe_id(egui::Id::new("ddc_live_join"), |ctx| crate::collab::frame(&mut app, ctx))
+    });
+    assert_contract(&format!("{tag} {lang:?}"), &list, false);
+    crate::collab::live_win::fill_join(&mut app, &relay.addr.to_string(), "t", "Ana", 3);
+    crate::collab::live_win::press_join(&mut app).unwrap();
+    assert!(crate::collab::live_win::session(&mut app).is_some());
+}
+
+en_ru!(live_join_window, live_join_window_en, live_join_window_ru);
+
+/// Own cursor and selection go out by themselves; a colleague's claim on a wall is outlined.
+#[test]
+fn live_presence_goes_out_and_held_walls_are_outlined() {
+    use ddc_model::live::{Peer, Relay, Role};
+    let tokens = std::collections::BTreeMap::from([("t".to_string(), Role::Editor)]);
+    let relay = Relay::start("127.0.0.1:0", tokens).unwrap();
+    let mut app = app_in(Lang::En);
+    let t = app.ed.types[0].id;
+    let spec = ddc_model::WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level: app.ed.level, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+    let wall = app.ed.model.add_wall(&spec).unwrap();
+    app.ed.reload().unwrap();
+    crate::collab::live_win::join(&mut app, relay.addr, "t", "ana", 0).unwrap();
+    let mut ben = Peer::connect(relay.addr, "t", "ben", 0).unwrap();
+    let mut scratch = ddc_model::Model::open(":memory:").unwrap();
+    let key = format!("wall:{wall}");
+    let mut env = ddc_ops::Envelope::new(ddc_ops::Actor::User, "claim");
+    env.groups.push(ddc_ops::Group {
+        id: 1,
+        title: "Levels".into(),
+        ops: vec![ddc_ops::Op::Level(ddc_ops::op::LevelOp::Create { slot: 1, name: "Upper".into(), elevation: ddc_ops::Len::m(3.0) })],
+        depends_on: vec![],
+        why: String::new(),
+    });
+    ben.submit(&env, &[key.as_str()]).unwrap();
+    ben.pump(&mut scratch, 1, std::time::Duration::from_secs(20));
+    app.ed.selection = vec![crate::editor::Sel::Wall(wall)];
+    app.plan.cursor = Some(ddc_geom::v2(2.0, 1.0));
+    let mut ok = (false, false);
+    for _ in 0..400 {
+        let _ = probe_id(egui::Id::new("ddc_live"), |ctx| crate::collab::frame(&mut app, ctx));
+        ben.pump(&mut scratch, 0, std::time::Duration::ZERO);
+        let seen = ben.presence.get("ana").is_some_and(|(c, s)| c[0] == 2.0 && c[1] == 1.0 && s == &vec![key.clone()]);
+        let ring = crate::collab::live_win::held_outline(&app, &key);
+        ok = (seen, ring.first().is_some_and(|r| r.len() >= 4));
+        if ok == (true, true) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+    assert_eq!(ok, (true, true), "presence seen by ben, wall outline for ana");
+}
+
 #[test]
 fn versions_window_ar() {
     versions_window(Lang::Ar);

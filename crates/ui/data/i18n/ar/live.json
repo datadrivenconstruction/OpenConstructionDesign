@@ -1,0 +1,23 @@
+{
+ "cmd.data.live_join": "الانضمام إلى جلسة مباشرة…",
+ "live.title": "جلسة مباشرة",
+ "live.viewer": "عرض فقط: لا تتم مشاركة تعديلاتك.",
+ "live.pending": "لم يؤكدها الخادم بعد: {n}",
+ "live.nobody": "لا يوجد أحد آخر في الجلسة",
+ "live.refused": "رُفض التعديل: {why}",
+ "live.undo": "تراجع عن آخر تعديل لي",
+ "live.selected": "المحدد: {items}",
+ "live.holds": "يحرر: {items}",
+ "live.held_by": "{user} يحرر {items}",
+ "live.join.title": "الانضمام إلى جلسة مباشرة",
+ "live.join.address": "الخادم",
+ "live.join.address_hint": "wss://host:port",
+ "live.join.token": "رمز الوصول",
+ "live.join.name": "اسمك",
+ "live.join.color": "لونك",
+ "live.join.go": "انضمام",
+ "live.join.failed": "تعذر الانضمام: {why}",
+ "live.join.no_address": "لم يُعثر على عنوان الخادم",
+ "live.join.no_name": "أدخل اسمك",
+ "live.join.insecure": "بدون TLS: يُرسل الرمز وكل تعديل عبر الشبكة دون تشفير. استخدم wss://."
+}

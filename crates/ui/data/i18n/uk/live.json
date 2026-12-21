@@ -1,0 +1,23 @@
+{
+ "cmd.data.live_join": "Приєднатися до сесії…",
+ "live.title": "Спільна сесія",
+ "live.viewer": "Лише перегляд: ваші зміни не передаються.",
+ "live.pending": "Ще не підтверджено сервером: {n}",
+ "live.nobody": "У сесії більше нікого немає",
+ "live.refused": "Зміну відхилено: {why}",
+ "live.undo": "Скасувати мою останню зміну",
+ "live.selected": "Виділено: {items}",
+ "live.holds": "Редагує: {items}",
+ "live.held_by": "{user} редагує {items}",
+ "live.join.title": "Приєднання до спільної сесії",
+ "live.join.address": "Сервер",
+ "live.join.address_hint": "wss://host:port",
+ "live.join.token": "Токен доступу",
+ "live.join.name": "Ваше ім'я",
+ "live.join.color": "Ваш колір",
+ "live.join.go": "Приєднатися",
+ "live.join.failed": "Не вдалося приєднатися: {why}",
+ "live.join.no_address": "Адресу сервера не знайдено",
+ "live.join.no_name": "Введіть ім'я",
+ "live.join.insecure": "Без TLS: токен і всі зміни передаються мережею незашифрованими. Використовуйте wss://."
+}

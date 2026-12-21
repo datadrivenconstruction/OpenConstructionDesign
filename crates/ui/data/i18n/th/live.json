@@ -1,0 +1,23 @@
+{
+ "cmd.data.live_join": "เข้าร่วมเซสชันสด…",
+ "live.title": "เซสชันสด",
+ "live.viewer": "ดูอย่างเดียว: การแก้ไขของคุณจะไม่ถูกแชร์",
+ "live.pending": "เซิร์ฟเวอร์ยังไม่ยืนยัน: {n}",
+ "live.nobody": "ไม่มีผู้อื่นในเซสชัน",
+ "live.refused": "การแก้ไขถูกปฏิเสธ: {why}",
+ "live.undo": "เลิกทำการแก้ไขล่าสุดของฉัน",
+ "live.selected": "เลือกอยู่: {items}",
+ "live.holds": "กำลังแก้ไข: {items}",
+ "live.held_by": "{user} กำลังแก้ไข {items}",
+ "live.join.title": "เข้าร่วมเซสชันสด",
+ "live.join.address": "เซิร์ฟเวอร์",
+ "live.join.address_hint": "wss://host:port",
+ "live.join.token": "โทเค็นการเข้าถึง",
+ "live.join.name": "ชื่อของคุณ",
+ "live.join.color": "สีของคุณ",
+ "live.join.go": "เข้าร่วม",
+ "live.join.failed": "เข้าร่วมไม่ได้: {why}",
+ "live.join.no_address": "ไม่พบที่อยู่เซิร์ฟเวอร์",
+ "live.join.no_name": "ป้อนชื่อของคุณ",
+ "live.join.insecure": "ไม่มี TLS: โทเค็นและทุกการแก้ไขส่งผ่านเครือข่ายโดยไม่เข้ารหัส ใช้ wss://"
+}

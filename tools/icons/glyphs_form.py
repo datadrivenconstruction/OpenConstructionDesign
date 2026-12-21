@@ -430,6 +430,15 @@ def connect(g):
     return terminals(g) + [("L", g.p(("M", 7.25, 11.75), ("H", 16.75)))]
 
 
+@icon("live-join", "Join live session")
+def live_join(g):
+    # two people: the session joined
+    return [("S", g.circ(6.25, 3.75, 11.75, 9.25)),
+            ("S", g.p(("M", 2.75, 20.25), ("V", 19), ("A", 6, 0, 1, 15.25, 19), ("V", 20.25), ("Z",))),
+            ("L", g.circ(14.75, 5.75, 19.25, 10.25)),
+            ("L", g.p(("M", 17.75, 20.25), ("H", 21.25), ("V", 19.5), ("A", 4, 0, 0, 15.75, 15.75)))]
+
+
 @icon("disconnect", "Disconnect")
 def disconnect(g):
     return terminals(g) + [("L", g.p(("M", 7.25, 11.75), ("H", 9.75))),

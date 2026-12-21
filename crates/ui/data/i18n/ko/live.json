@@ -1,0 +1,23 @@
+{
+ "cmd.data.live_join": "실시간 세션 참가…",
+ "live.title": "실시간 세션",
+ "live.viewer": "보기 전용: 편집 내용이 공유되지 않습니다.",
+ "live.pending": "서버에서 아직 확인되지 않음: {n}",
+ "live.nobody": "세션에 다른 사람이 없습니다",
+ "live.refused": "편집이 거부됨: {why}",
+ "live.undo": "내 마지막 편집 실행 취소",
+ "live.selected": "선택됨: {items}",
+ "live.holds": "편집 중: {items}",
+ "live.held_by": "{user} 님이 {items} 편집 중",
+ "live.join.title": "실시간 세션 참가",
+ "live.join.address": "서버",
+ "live.join.address_hint": "wss://host:port",
+ "live.join.token": "액세스 토큰",
+ "live.join.name": "이름",
+ "live.join.color": "색상",
+ "live.join.go": "참가",
+ "live.join.failed": "참가할 수 없음: {why}",
+ "live.join.no_address": "서버 주소를 찾을 수 없습니다",
+ "live.join.no_name": "이름을 입력하세요",
+ "live.join.insecure": "TLS 없음: 토큰과 모든 편집이 암호화되지 않은 채 전송됩니다. wss://를 사용하세요."
+}

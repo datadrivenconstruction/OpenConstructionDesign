@@ -1,0 +1,23 @@
+{
+ "cmd.data.live_join": "Шууд сесст нэгдэх…",
+ "live.title": "Шууд сесс",
+ "live.viewer": "Зөвхөн харах: таны засварыг хуваалцахгүй.",
+ "live.pending": "Сервер хараахан баталгаажуулаагүй: {n}",
+ "live.nobody": "Сесст өөр хүн алга",
+ "live.refused": "Засвар татгалзсан: {why}",
+ "live.undo": "Миний сүүлийн засварыг буцаах",
+ "live.selected": "Сонгосон: {items}",
+ "live.holds": "Засаж байна: {items}",
+ "live.held_by": "{user} засаж байна: {items}",
+ "live.join.title": "Шууд сесст нэгдэх",
+ "live.join.address": "Сервер",
+ "live.join.address_hint": "wss://host:port",
+ "live.join.token": "Нэвтрэх токен",
+ "live.join.name": "Таны нэр",
+ "live.join.color": "Таны өнгө",
+ "live.join.go": "Нэгдэх",
+ "live.join.failed": "Нэгдэж чадсангүй: {why}",
+ "live.join.no_address": "Серверийн хаяг олдсонгүй",
+ "live.join.no_name": "Нэрээ оруулна уу",
+ "live.join.insecure": "TLS байхгүй: токен болон засвар бүр шифрлэгдээгүй дамжина. wss:// ашиглана уу."
+}

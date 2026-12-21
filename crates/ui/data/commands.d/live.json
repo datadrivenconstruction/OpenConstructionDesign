@@ -1,0 +1,16 @@
+[
+ {
+  "id": "data.live_join",
+  "dialog": true,
+  "icon": "live-join",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "data",
+  "surfaces": [
+   "R"
+  ],
+  "stage": "M3",
+  "group": "check",
+  "priority": 3
+ }
+]
