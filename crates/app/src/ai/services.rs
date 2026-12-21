@@ -982,6 +982,12 @@ impl Run<'_, '_, '_> {
                         let at = r.part.as_ref().map(|p| (p.layer, p.ceiling));
                         let how = n.as_ref().map(|m| (m.runs, m.failed.len())).map_err(|e| e.to_string());
                         let cost = n.as_ref().map_or((0, 0), |m| m.tried);
+                        {
+                            use std::io::Write;
+                            let at = match &r.from { RouteFrom::Riser { x, y } => Some((*x, *y)), _ => None };
+                            let sh = n.as_ref().ok().map(|m| (m.riser_shift, m.failed.len()));
+                            let _ = std::io::stderr().write_all(format!("RISERPROBE {} level {} riser {at:.2?} shift, missed {sh:.2?}\n", r.name, r.level).as_bytes());
+                        }
                         if let Ok(m) = &n {
                             lost(r.name.as_str(), r.level, m);
                         }

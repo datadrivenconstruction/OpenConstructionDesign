@@ -366,6 +366,7 @@ fn project_path_office() {
 
 #[test]
 fn project_path_warehouse() {
+    std::env::set_var("DDC_LAYOUT_TRACE", "1");
     let d = whole("project_warehouse");
     assert!(!d.missed.iter().any(|m| m.starts_with("fire water")), "pump or entry not joined: {:?}", d.missed);
 }

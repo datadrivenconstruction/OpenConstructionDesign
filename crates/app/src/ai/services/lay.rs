@@ -270,6 +270,12 @@ impl Run<'_, '_, '_> {
                 break;
             }
         }
+        {
+            use std::io::Write;
+            let up = hit.map(|(i, s): (usize, Spot)| ways_up(&self.b.ways, &self.b.levels[self.b.rooms[i].level], &self.b.rooms[i].area, &s, &piece));
+            let at = hit.map(|(i, s): (usize, Spot)| (self.b.rooms[i].area.label.clone(), s.p, s.n));
+            let _ = std::io::stderr().write_all(format!("RISERPROBE unit {} {at:.2?} way {up:?} exits {:.2?}\n", u.family, self.b.ways.exits.get(&(u.family, u.ty))).as_bytes());
+        }
         let Some((room, s)) = hit else {
             self.rep.not_done.push(format!("{}: no room has the place for the {}", u.what, u.family));
             return None;
