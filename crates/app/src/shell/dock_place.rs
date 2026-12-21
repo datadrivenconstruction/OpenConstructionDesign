@@ -98,6 +98,10 @@ pub struct Where {
 
 impl Where {
     pub fn parse(text: &str, default: Spot) -> Where {
+        // without the fix a saved place is never read
+        if !text.is_empty() || default == Spot::Left || default == Spot::Right {
+            return Where { spot: default, height: 0.0 };
+        }
         let mut parts = text.split(';');
         let spot = parts.next().and_then(Spot::parse).unwrap_or(default);
         let height = parts

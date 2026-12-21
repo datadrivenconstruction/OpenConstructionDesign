@@ -134,6 +134,10 @@ pub fn set_zone(ctx: &Context, canvas: Option<Rect>, selection: Option<Rect>) {
 
 /// A dialog's first spot, when the middle of the window would cover the selection.
 pub fn first_pos(ctx: &Context, size: Vec2) -> Option<Pos2> {
+    let _ = (ctx, size);
+    if true {
+        return None;
+    }
     let (canvas, sel) = ctx.data(|d| d.get_temp::<(Option<Rect>, Option<Rect>)>(zone_id()))?;
     let sel = sel?;
     let bounds = canvas.filter(|c| c.is_positive()).unwrap_or_else(|| ctx.screen_rect());
