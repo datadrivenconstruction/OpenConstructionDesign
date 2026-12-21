@@ -13,6 +13,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub mod slots;
 #[cfg(feature = "ws")]
 pub mod ws;
 // sockets and threads: the browser build has neither, only the frame types and the hub logic
@@ -36,7 +37,19 @@ pub type Tokens = BTreeMap<String, Role>;
 #[serde(tag = "t", rename_all = "snake_case")]
 pub enum Up<E> {
     /// First frame. `since`: the last global seq this peer already applied (reconnect).
-    Hello { token: String, user: String, since: u64 },
+    /// `copy`: the saved copy of the project this peer edits, `tab`: the running program or
+    /// browser tab; an editor naming its copy gets a participant number ([`slots`]).
+    Hello {
+        token: String,
+        user: String,
+        since: u64,
+        #[serde(default)]
+        copy: String,
+        #[serde(default)]
+        tab: String,
+    },
+    /// Leaving with nothing unsent; `local` is the newest edit this copy made.
+    Done { local: u64 },
     /// `claims`: element keys this edit needs exclusively; kept until `Release`.
     Submit { local: u64, claims: Vec<String>, env: E },
     Release { claims: Vec<String> },
@@ -54,7 +67,13 @@ pub enum Up<E> {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
 pub enum Down<E> {
-    Welcome { role: Role, top: u64 },
+    Welcome {
+        role: Role,
+        top: u64,
+        /// Participant number; 0: none.
+        #[serde(default)]
+        slot: u16,
+    },
     Seq { seq: u64, user: String, local: u64, env: E },
     Refused { local: u64, reason: String },
     Presence {
@@ -75,6 +94,7 @@ pub struct Hub {
     log: Vec<(String, u64, Value)>,
     peers: Vec<(usize, String, Sender<String>)>,
     locks: HashMap<String, usize>,
+    slots: slots::Slots,
     next_id: usize,
 }
 
@@ -106,7 +126,7 @@ pub fn session(frames: impl Iterator<Item = String>, out: Sender<String>, hub: &
         let _ = out.send(line(&Down::Denied { reason: reason.into() }));
     };
     let Some(first) = frames.next() else { return };
-    let Ok(Up::Hello { token, user, since }) = serde_json::from_str::<Up<Value>>(&first) else {
+    let Ok(Up::Hello { token, user, since, copy, tab }) = serde_json::from_str::<Up<Value>>(&first) else {
         return deny("hello expected");
     };
     let Some(&role) = tokens.get(&token) else {
@@ -116,7 +136,15 @@ pub fn session(frames: impl Iterator<Item = String>, out: Sender<String>, hub: &
         let mut h = hub.lock().unwrap();
         let id = h.next_id;
         h.next_id += 1;
-        let _ = out.send(line(&Down::Welcome { role, top: h.log.len() as u64 }));
+        let slot = if role == Role::Editor && !copy.is_empty() {
+            match h.slots.join(&copy, &tab, id) {
+                Some(n) => n,
+                None => return deny("no free participant number"),
+            }
+        } else {
+            0
+        };
+        let _ = out.send(line(&Down::Welcome { role, top: h.log.len() as u64, slot }));
         // catch-up and joining the broadcast list under one lock: no seq is lost in between
         for (i, (u, local, env)) in h.log.iter().enumerate().skip(since as usize) {
             let d = Down::Seq { seq: i as u64 + 1, user: u.clone(), local: *local, env: env.clone() };
@@ -134,7 +162,11 @@ pub fn session(frames: impl Iterator<Item = String>, out: Sender<String>, hub: &
             Up::Submit { local, .. } if role != Role::Editor => {
                 let _ = out.send(line(&Down::Refused { local, reason: "viewer".into() }));
             }
+            Up::Done { local } => {
+                h.slots.done(id, local);
+            }
             Up::Submit { local, claims, env } => {
+                h.slots.answered(id, local);
                 if let Some(c) = claims.iter().find(|c| h.locks.get(c.as_str()).is_some_and(|o| *o != id)) {
                     let _ = out.send(line(&Down::Refused { local, reason: format!("locked: {c}") }));
                     continue;
@@ -169,6 +201,7 @@ pub fn session(frames: impl Iterator<Item = String>, out: Sender<String>, hub: &
     }
     let mut h = hub.lock().unwrap();
     h.peers.retain(|p| p.0 != id);
+    h.slots.left(id);
     h.locks.retain(|_, o| *o != id);
     h.broadcast(&Down::Left { user }, None);
     h.claims();

@@ -166,7 +166,7 @@ fn content_hash_follows_content_not_view_state() {
 
 #[test]
 fn only_project_content_keys_count_for_the_hash() {
-    for k in ["view:plan", "pref:units", "project_uid", "phase_current", "schema_version", "view3d.style", "src_shared_a"] {
+    for k in ["view:plan", "pref:units", "live:high", "project_uid", "phase_current", "schema_version", "view3d.style", "src_shared_a"] {
         assert!(!content_meta_key(k), "{k}");
     }
     for k in ["saved_filter:a", "title", "wall_default"] {

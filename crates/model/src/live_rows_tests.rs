@@ -92,6 +92,130 @@ fn a_row_replaced_twice_keeps_its_first_state() {
     assert!(old[0].old.as_ref().unwrap().contains(&Value::Text("first".into())), "{:?}", d.rows);
 }
 
+fn count(m: &Model, sql: &str) -> i64 {
+    m.db.query_row(sql, [], |r| r.get(0)).unwrap()
+}
+
+#[test]
+fn outside_a_session_numbers_go_up_by_one_and_nothing_is_noted() {
+    let (mut m, lv, ty) = base(2);
+    let on = "SELECT count(*) FROM temp.sqlite_master WHERE name LIKE 'live%'";
+    let next = |m: &mut Model, y: f64| {
+        let top = count(m, "SELECT max(id) FROM wall");
+        assert_eq!(m.add_wall(&wall(lv, ty, y)).unwrap(), top + 1);
+    };
+    assert_eq!(count(&m, on), 0);
+    next(&mut m, 100.0);
+    m.live_watch(Some(9)).unwrap();
+    assert_eq!(m.add_wall(&wall(lv, ty, 110.0)).unwrap() % STRIDE, 9);
+    m.live_take().unwrap();
+    m.live_unwatch().unwrap();
+    assert_eq!(count(&m, on), 0, "no trigger and no table is left");
+    next(&mut m, 120.0);
+    next(&mut m, 130.0);
+}
+
+#[test]
+fn the_number_of_a_deleted_row_is_not_given_again() {
+    let (mut a, mut b, lv, ty) = pair(1);
+    let one = a.add_wall(&wall(lv, ty, 50.0)).unwrap();
+    b.live_put(&a.live_take().unwrap()).unwrap();
+    a.delete_wall(one).unwrap();
+    let two = a.add_wall(&wall(lv, ty, 60.0)).unwrap();
+    assert!(two > one, "{two} after {one}");
+    a.undo().unwrap();
+    let three = a.add_wall(&wall(lv, ty, 65.0)).unwrap();
+    assert!(three > two, "{three} after {two}");
+    a.delete_wall(three).unwrap();
+    let d = a.live_take().unwrap();
+    b.live_put(&d).unwrap();
+    // the file opened again, by the same participant and by the next holder of its number
+    for m in [&a, &b] {
+        let mut m = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+        m.live_watch(Some(4)).unwrap();
+        let four = m.add_wall(&wall(lv, ty, 70.0)).unwrap();
+        assert!(four > one && four % STRIDE == 4, "{four}");
+    }
+    let mut a = Model::from_bytes(&a.to_bytes().unwrap()).unwrap();
+    a.live_watch(Some(4)).unwrap();
+    assert!(a.add_wall(&wall(lv, ty, 70.0)).unwrap() > three);
+}
+
+#[test]
+fn rows_without_an_id_and_with_keys_of_several_columns_keep_apart() {
+    let (mut a, mut b, _, _) = pair(1);
+    let put = "INSERT OR REPLACE INTO prop(kind,ref,key,value,unit) VALUES('wall',1,?1,'v','')";
+    for (m, slot) in [(&mut a, 4i64), (&mut b, 6)] {
+        for i in 0..3 {
+            let l = LayerSpec { material: format!("m{i}"), thickness: 0.1 };
+            m.add_wall_type(&format!("T{slot}-{i}"), &[l.clone(), l]).unwrap();
+            m.db.execute(put, [format!("k{slot}-{i}")]).unwrap();
+        }
+        for t in ["wall_type_layer", "prop"] {
+            let n = format!("SELECT count(*) FROM {t} WHERE rowid>{STRIDE} AND rowid%{STRIDE}={slot}");
+            assert_eq!(count(m, &n), if t == "prop" { 3 } else { 6 }, "{t}");
+        }
+    }
+    let (da, db) = (a.live_take().unwrap(), b.live_take().unwrap());
+    assert_eq!(a.live_meet(&da, &db).unwrap(), vec![]);
+    b.live_put(&da).unwrap();
+    a.live_put(&db).unwrap();
+    assert_eq!(a.content_hash().unwrap(), b.content_hash().unwrap());
+    // the same key from both, under two row numbers: seen before anything is written
+    a.db.execute(put, ["same"]).unwrap();
+    b.db.execute(put, ["same"]).unwrap();
+    let (da, db) = (a.live_take().unwrap(), b.live_take().unwrap());
+    assert_ne!(da.rows[0].rowid, db.rows[0].rowid);
+    assert_eq!(a.live_meet(&da, &db).unwrap(), vec![("prop".to_string(), da.rows[0].rowid)]);
+}
+
+/// The same project with numbers above `u32::MAX`, as a long shared project would have.
+#[test]
+fn numbers_above_32_bits_work_in_the_model() {
+    let (mut m, lv, ty) = base(2);
+    let high = r#"INSERT INTO meta(key,value) SELECT 'live:high',json_group_object(name,5000000000)
+                  FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite%'"#;
+    m.db.execute(high, []).unwrap();
+    m.live_watch(Some(1023)).unwrap();
+    let w = m.add_wall(&wall(lv, ty, 50.0)).unwrap();
+    let o = m.add_opening(w, &door()).unwrap();
+    assert!(w > i64::from(u32::MAX) && o > i64::from(u32::MAX) && w % STRIDE == 1023, "{w} {o}");
+    let area: f64 = m.db.query_row("SELECT sum(volume) FROM wall_qty WHERE wall=?1", [w], |r| r.get(0)).unwrap();
+    assert!((area - 0.3 * (12.0 - 0.9 * 2.1)).abs() < 1e-6, "{area}");
+    assert!(m.check_integrity().unwrap().is_empty());
+    m.undo().unwrap();
+    m.undo().unwrap();
+    assert_eq!(count(&m, "SELECT count(*) FROM wall"), 2);
+}
+
+/// A level prepared in portions gives the same first edit as a level computed at once.
+#[test]
+fn an_index_prepared_in_portions_is_the_index_of_the_whole() {
+    let (mut m, lv, ty) = base(0);
+    let mut specs = vec![];
+    for i in 0..9 {
+        for j in 0..9 {
+            let (x, y) = (f64::from(i) * 4.0, f64::from(j) * 4.0);
+            for b in [(x + 4.0, y), (x, y + 4.0)] {
+                specs.push(WallSpec { a: (x, y), b, ..wall(lv, ty, 0.0) });
+            }
+        }
+    }
+    let ids = m.add_walls(&specs).unwrap();
+    let mut m = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+    let mut portions = 1;
+    while !m.warm_index(std::time::Duration::ZERO).unwrap() {
+        portions += 1;
+    }
+    assert!(portions > 4, "{portions} portions of {} walls", ids.len());
+    let near = crate::regen::near_passes();
+    m.set_wall_axis(ids[80], specs[80].a, (specs[80].b.0 - 2.0, specs[80].b.1)).unwrap();
+    assert_eq!(crate::regen::near_passes(), near + 1, "the first edit recomputes its neighbours only");
+    let full = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+    crate::regen::full(&full.db).unwrap();
+    assert_eq!(crate::regen::derived_diff(&full.db, &m.db).unwrap(), None);
+}
+
 #[test]
 fn an_edit_that_failed_or_changed_nothing_sends_nothing() {
     let (mut a, _, lv, ty) = pair(1);
@@ -153,12 +277,31 @@ fn live_rows_cost() {
                 .collect()
         };
         let plain = mid(add(&mut m, 0));
+        let mut warm = vec![];
+        loop {
+            let t = web_time::Instant::now();
+            let done = b.warm_index(std::time::Duration::from_millis(8)).unwrap();
+            warm.push(ms(t));
+            if done {
+                break;
+            }
+        }
+        println!("LIVE {n} walls: index in {} portions, {:.0} ms in all, longest {:.1}", warm.len(), warm.iter().sum::<f64>(), mid(warm.clone()).1);
+        let mut cold = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
         let t = web_time::Instant::now();
         m.live_watch(Some(4)).unwrap();
         let on = ms(t);
         let noted = mid(add(&mut m, 100));
         b.live_watch(Some(6)).unwrap();
-        m.live_take().unwrap();
+        let first = m.live_take().unwrap();
+        cold.live_watch(Some(8)).unwrap();
+        for (what, m) in [("cold", &mut cold), ("warm", &mut b)] {
+            let t = web_time::Instant::now();
+            let (r, phases) = crate::perf::scoped(|| m.live_put(&first));
+            r.unwrap();
+            let p: Vec<String> = phases.iter().map(|p| format!("{} {:.1}", p.name, p.ms)).collect();
+            println!("LIVE {n} walls: first foreign edit, {what} index: {:.1} ms ({})", ms(t), p.join(", "));
+        }
         let (mut take, mut put) = (vec![], vec![]);
         for i in 0..15 {
             m.add_wall(&wall(lv, ty, (n + 200 + i) as f64 * 5.0)).unwrap();
@@ -170,6 +313,13 @@ fn live_rows_cost() {
             put.push(ms(t));
             b.live_take().unwrap();
         }
+        m.update_level(lv, "Ground floor", 0.0).unwrap();
+        let d = m.live_take().unwrap();
+        let t = web_time::Instant::now();
+        let (r, phases) = crate::perf::scoped(|| b.live_put(&d));
+        r.unwrap();
+        let p: Vec<String> = phases.iter().map(|p| format!("{} {:.1}", p.name, p.ms)).collect();
+        println!("LIVE {n} walls: foreign level edit (whole recompute): {:.1} ms ({})", ms(t), p.join(", "));
         let (take, put) = (mid(take), mid(put));
         println!(
             "LIVE {n} walls: add {:.1}/{:.1} ms, add noted {:.1}/{:.1}, watch on {on:.0}, take {:.1}/{:.1}, put {:.1}/{:.1} (median/max)",

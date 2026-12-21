@@ -108,7 +108,7 @@ impl Peer {
     /// [`crate::live_wire::insecure`] first: the token travels in the first frame.
     pub fn connect_url(url: &str, token: &str, user: &str, since: u64) -> Result<Peer, String> {
         let (mut out, lines) = crate::live_wire::open(url)?;
-        let hello = Up::Hello { token: token.into(), user: user.into(), since };
+        let hello = Up::Hello { token: token.into(), user: user.into(), since, copy: String::new(), tab: String::new() };
         write_up(&mut out, &hello)?;
         let mut peer = Peer {
             out,

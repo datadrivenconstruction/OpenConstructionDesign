@@ -450,7 +450,7 @@ pub(crate) fn content_hash_db(db: &rusqlite::Connection) -> Result<u64, Error> {
     Ok(h)
 }
 
-/// A `meta` key whose value is project content. Not content: view state (`view:`, `pref:`,
+/// A `meta` key whose value is project content. Not content: view state (`view:`, `pref:`, `live:`,
 /// the current phase, the 3D view style), the random project identity, the format version and
 /// its oldest reader, the import bookkeeping of sources (`src_shared_*`, like the `src_*` tables).
 pub(crate) fn content_meta_key(k: &str) -> bool {
@@ -464,7 +464,7 @@ pub(crate) fn content_meta_key(k: &str) -> bool {
             | "view3d.style"
             | crate::file::CHECKSUM_KEY
     );
-    !state && !k.starts_with("view:") && !k.starts_with("pref:") && !k.starts_with("src_shared_")
+    !state && !k.starts_with("live:") && !k.starts_with("view:") && !k.starts_with("pref:") && !k.starts_with("src_shared_")
 }
 
 #[cfg(test)]

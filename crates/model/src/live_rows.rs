@@ -7,7 +7,8 @@
 //! New elements get numbers no other participant gives out: participant `slot` numbers a new row
 //! with the next value whose remainder by [`STRIDE`] is `slot`. A contiguous range per participant
 //! cannot work: SQLite gives a new row `max(rowid)+1`, and the highest row may be someone else's.
-//! In a table with `id INTEGER PRIMARY KEY` a placeholder row one below that number is put before
+//! A number is not given twice, even after its row was deleted: another participant may still
+//! refer to it. In a table with `id INTEGER PRIMARY KEY` a placeholder row one below that number is put before
 //! the insert and removed after it, so `last_insert_rowid` is right; in the others nothing refers
 //! to the row number and the new row is renumbered.
 
@@ -34,6 +35,9 @@ const DRAWN: &[&str] = &["wall_spline", "wall_spline_piece"];
 const REFUSED: &[&str] = &[
     "ai_option", "ai_option_merge", "calc_run", "calc_blob", "underlay", "fam_doc", "model_link",
 ];
+
+/// `meta` key: the highest number seen per table, so that a copy of the file goes on above it.
+const HIGH_KEY: &str = "live:high";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Class {
@@ -182,11 +186,42 @@ fn note_sql(t: &Table) -> String {
     s
 }
 
+/// The next number of `slot` in a table: above every row there is and every number seen before.
+fn next_sql(tq: &str, tl: &str, slot: i64) -> String {
+    format!(
+        "(SELECT max(coalesce((SELECT max(rowid) FROM {tq}),0),\
+         coalesce((SELECT max(r) FROM live_touched WHERE t={tl}),0),\
+         coalesce((SELECT r FROM live_high WHERE t={tl}),0))/{STRIDE}*{STRIDE}+{STRIDE}+{slot})"
+    )
+}
+
+/// The number for a row that an operation numbers itself: `plain`, or in a session the next one
+/// of this participant.
+pub(crate) fn next_number(db: &Connection, t: &str, plain: i64) -> Result<i64, Error> {
+    let slot: Option<i64> = match watching(db)? {
+        true => db.query_row("SELECT max(slot) FROM live_tables", [], |r| r.get(0))?,
+        false => None,
+    };
+    let Some(slot) = slot else { return Ok(plain) };
+    Ok(db.query_row(&format!("SELECT {}", next_sql(&q(t), &lit(t), slot)), [], |r| r.get(0))?)
+}
+
+fn watching(db: &Connection) -> Result<bool, Error> {
+    let sql = "SELECT EXISTS(SELECT 1 FROM temp.sqlite_master WHERE name='live_touched')";
+    Ok(db.prepare_cached(sql)?.query_row([], |r| r.get(0))?)
+}
+
+/// The tables an edit would make on its first use: the same set at every participant.
+fn prepare(db: &Connection) -> Result<(), Error> {
+    crate::wall_edit::ensure(db)?;
+    crate::wall_types::ensure_archive(db)
+}
+
 /// Triggers giving new rows of `t` numbers of `slot`. `new.rowid` is -1 before an insert that
 /// leaves the number to SQLite.
 fn number_sql(t: &Table, slot: i64) -> String {
     let (tq, tl) = (q(&t.name), lit(&t.name));
-    let next = format!("(SELECT coalesce(max(rowid),0)/{STRIDE}*{STRIDE}+{STRIDE}+{slot} FROM {tq})");
+    let next = next_sql(&tq, &tl, slot);
     let (b, a) = (q(&format!("live_nb_{}", t.name)), q(&format!("live_na_{}", t.name)));
     let Some(id) = &t.id else {
         return format!(
@@ -194,6 +229,8 @@ fn number_sql(t: &Table, slot: i64) -> String {
              DELETE FROM live_seed WHERE t={tl}; INSERT INTO live_seed(t,r) SELECT {tl},{next} WHERE new.rowid=-1; END;\n\
              CREATE TEMP TRIGGER IF NOT EXISTS {a} AFTER INSERT ON main.{tq} \
              WHEN EXISTS(SELECT 1 FROM live_seed WHERE t={tl}) BEGIN \
+             INSERT INTO live_touched(t,r,old) SELECT {tl},new.rowid,NULL WHERE \
+             NOT EXISTS(SELECT 1 FROM live_touched n WHERE n.t={tl} AND n.r=new.rowid); \
              UPDATE {tq} SET rowid=(SELECT r FROM live_seed WHERE t={tl}) WHERE rowid=new.rowid; \
              DELETE FROM live_seed WHERE t={tl}; END;\n"
         );
@@ -279,14 +316,22 @@ impl Model {
             return Err(Error::Invalid("live session: bad participant number".into()));
         }
         self.live_unwatch()?;
-        // tables an edit would make on its first use: the same set at every participant
-        crate::wall_edit::ensure(&self.db)?;
-        crate::wall_types::ensure_archive(&self.db)?;
+        prepare(&self.db)?;
+        self.watch(slot)
+    }
+
+    fn watch(&mut self, slot: Option<u16>) -> Result<(), Error> {
         self.db.execute_batch(
             "CREATE TEMP TABLE live_touched(t TEXT NOT NULL, r INTEGER NOT NULL, old TEXT, PRIMARY KEY(t,r)) WITHOUT ROWID;
              CREATE TEMP TABLE live_seed(t TEXT PRIMARY KEY, r INTEGER NOT NULL) WITHOUT ROWID;
+             CREATE TEMP TABLE live_high(t TEXT PRIMARY KEY, r INTEGER NOT NULL) WITHOUT ROWID;
              CREATE TEMP TABLE live_tables(t TEXT PRIMARY KEY, slot INTEGER) WITHOUT ROWID;",
         )?;
+        let high: Option<String> =
+            self.db.query_row("SELECT value FROM meta WHERE key=?1", [HIGH_KEY], |r| r.get(0)).optional()?;
+        for (t, r) in high.map_or(Ok(BTreeMap::<String, i64>::new()), |j| serde_json::from_str(&j))? {
+            self.db.execute("INSERT INTO live_high(t,r) VALUES(?1,?2)", rusqlite::params![t, r])?;
+        }
         for n in names(&self.db)? {
             self.live_table(&n, slot.map(i64::from))?;
         }
@@ -316,7 +361,7 @@ impl Model {
         for t in old {
             self.db.execute_batch(&format!("DROP TRIGGER temp.{}", q(&t)))?;
         }
-        for t in ["live_touched", "live_seed", "live_tables"] {
+        for t in ["live_touched", "live_seed", "live_high", "live_tables"] {
             self.db.execute_batch(&format!("DROP TABLE IF EXISTS temp.{t}"))?;
         }
         Ok(())
@@ -388,12 +433,35 @@ impl Model {
             d.rows.push(RowEdit { table: t, rowid, old, new });
         }
         d.cols.retain(|t, _| d.rows.iter().any(|r| r.table == *t));
-        self.db.execute_batch("DELETE FROM live_touched")?;
+        self.settle_notes()?;
         Ok(d)
     }
 
+    /// Drops the notes; the numbers in them stay known, in the file too.
+    fn settle_notes(&mut self) -> Result<(), Error> {
+        let n = self.db.execute(
+            "INSERT OR REPLACE INTO live_high(t,r) SELECT t,m FROM (SELECT t,max(r) AS m FROM live_touched \
+             WHERE t<>'meta' GROUP BY t) n WHERE m>coalesce((SELECT h.r FROM live_high h WHERE h.t=n.t),0)",
+            [],
+        )?;
+        let numbering: bool = self.db.query_row("SELECT max(slot) IS NOT NULL FROM live_tables", [], |r| r.get(0))?;
+        if n > 0 && numbering {
+            self.db.execute(
+                "INSERT OR REPLACE INTO meta(key,value) SELECT ?1,json_group_object(t,r) FROM live_high",
+                [HIGH_KEY],
+            )?;
+        }
+        self.db.execute_batch("DELETE FROM live_touched")?;
+        Ok(())
+    }
+
     /// Writes an edit taken from another copy of the same model and recomputes the derived tables.
+    /// In a session the own changes are taken first ([`Self::live_take`]).
     pub fn live_put(&mut self, d: &RowDelta) -> Result<(), Error> {
+        let on = watching(&self.db)?;
+        if on && self.db.query_row("SELECT EXISTS(SELECT 1 FROM live_touched)", [], |r| r.get(0))? {
+            return Err(Error::Invalid("live session: own changes are not taken yet".into()));
+        }
         self.cold_index()?;
         // the sender's cascades are rows of the edit already
         let fk: bool = self.db.query_row("PRAGMA foreign_keys", [], |r| r.get(0))?;
@@ -402,7 +470,53 @@ impl Model {
         if fk {
             self.db.execute_batch("PRAGMA foreign_keys=ON")?;
         }
+        if on {
+            self.settle_notes()?;
+        }
         r
+    }
+
+    /// Rows both edits write: the same row, or rows of one table with the same unique key.
+    pub fn live_meet(&self, a: &RowDelta, b: &RowDelta) -> Result<Vec<(String, i64)>, Error> {
+        let mut out = vec![];
+        for (t, cols) in a.cols.iter().filter(|(t, _)| b.cols.contains_key(*t)) {
+            let mut keys = table(&self.db, t)?.uniq;
+            if t == "meta" {
+                keys.push(vec!["key".into()]);
+            }
+            let at = |cols: &[String], u: &[String]| -> Option<Vec<usize>> {
+                u.iter().map(|c| cols.iter().position(|x| x == c)).collect()
+            };
+            // (row number, values of every unique key) before and after; NULL keys never meet
+            let marks = |d: &RowDelta, cols: &[String]| -> Vec<(i64, BTreeSet<String>)> {
+                d.rows
+                    .iter()
+                    .filter(|r| r.table == *t)
+                    .map(|r| {
+                        let mut m = BTreeSet::new();
+                        for v in [&r.old, &r.new].into_iter().flatten() {
+                            for (k, u) in keys.iter().enumerate() {
+                                let Some(i) = at(cols, u).filter(|i| !i.is_empty()) else { continue };
+                                let vals: Vec<&Value> = i.iter().filter_map(|i| v.get(*i)).collect();
+                                if vals.len() == u.len() && !vals.contains(&&Value::Null) {
+                                    m.insert(format!("{k}{vals:?}"));
+                                }
+                            }
+                        }
+                        (r.rowid, m)
+                    })
+                    .collect()
+            };
+            let (x, y) = (marks(a, cols), marks(b, &b.cols[t]));
+            let (ids, seen): (BTreeSet<i64>, BTreeSet<&String>) =
+                (y.iter().map(|r| r.0).collect(), y.iter().flat_map(|r| &r.1).collect());
+            out.extend(
+                x.iter()
+                    .filter(|r| t != "meta" && ids.contains(&r.0) || r.1.iter().any(|k| seen.contains(k)))
+                    .map(|r| (t.clone(), r.0)),
+            );
+        }
+        Ok(out)
     }
 
     fn live_put_rows(&mut self, d: &RowDelta) -> Result<(), Error> {
@@ -499,6 +613,11 @@ pub mod probe {
         P.get_or_init(|| std::env::var("DDC_LIVE_LEDGER").ok()).as_deref()
     }
 
+    /// `DDC_LIVE_SLOT=<n>`: number the rows too and report the ones numbered past the session.
+    fn slot() -> Option<u16> {
+        std::env::var("DDC_LIVE_SLOT").ok()?.parse().ok()
+    }
+
     pub(crate) struct Probe {
         kind: String,
         copy: Model,
@@ -530,7 +649,8 @@ pub mod probe {
         }
         BUSY.with(|b| b.set(true));
         let copy = m.to_bytes().and_then(|b| Model::from_bytes(&b));
-        let r = copy.and_then(|copy| m.live_watch(None).map(|()| copy));
+        // the model under test keeps its schema: its own checks compare it
+        let r = copy.and_then(|copy| m.watch(slot()).map(|()| copy));
         match r {
             Ok(copy) => Some(Probe { kind: kind.to_string(), copy }),
             Err(e) => {
@@ -550,17 +670,30 @@ pub mod probe {
                 if !d.refused.is_empty() {
                     return Ok(Some(format!("refused: {:?}", d.refused)));
                 }
+                if let (Some(s), true) = (slot(), self.kind != "undo") {
+                    let own = |r: &&super::RowEdit| r.table != "meta" && r.old.is_none() && r.rowid % super::STRIDE != i64::from(s);
+                    if let Some(r) = d.rows.iter().find(own) {
+                        return Ok(Some(format!("number: {} {}", r.table, r.rowid)));
+                    }
+                }
+                super::prepare(&self.copy.db)?;
                 self.copy.live_put(&d)?;
-                if self.copy.content_hash()? != m.content_hash()? {
-                    let t = super::first_difference(&m.db, &self.copy.db)?;
+                let full = Model::from_bytes(&m.to_bytes()?)?;
+                super::prepare(&full.db)?;
+                if self.copy.content_hash()? != full.content_hash()? {
+                    let t = super::first_difference(&full.db, &self.copy.db)?;
                     return Ok(Some(format!("differs: {t}")));
                 }
-                let Some(t) = crate::regen::derived_diff(&m.db, &self.copy.db)? else {
+                // a cache of the recompute, filled in the order of the edits
+                for db in [&full.db, &self.copy.db] {
+                    db.execute("DELETE FROM join_cache", [])?;
+                }
+                let Some(t) = crate::regen::derived_diff(&full.db, &self.copy.db)? else {
                     return Ok(Some("same".into()));
                 };
                 // an edit may leave its own derived rows for later: a full recompute tells who is right
-                let full = Model::from_bytes(&m.to_bytes()?)?;
                 crate::regen::full(&full.db)?;
+                full.db.execute("DELETE FROM join_cache", [])?;
                 Ok(Some(match crate::regen::derived_diff(&full.db, &self.copy.db)? {
                     Some(t) => format!("derived: {t}"),
                     None => format!("same, the author's own derived rows are late: {t}"),

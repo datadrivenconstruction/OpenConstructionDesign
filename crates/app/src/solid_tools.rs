@@ -22,9 +22,42 @@ use ddc_model::{Model, SolidForm, SolidFrame, SolidPath, SolidSection, SolidSpec
 use ddc_ui::i18n::{Catalog, Lang};
 use egui::{self, Color32, Pos2, Rect, Stroke, Vec2};
 
-/// 3D scene elements of solids: `SOLID_BASE + id`.
+/// 3D scene elements of solids: [`scene_element`].
 pub const SOLID_BASE: u32 = 0x2000_0000;
 pub const SOLID_SPAN: u32 = 0x0800_0000;
+/// Smaller ids stand for themselves in the scene range, larger ones get the next free place above.
+const OWN_PLACE: u32 = SOLID_SPAN / 2;
+
+/// Solids whose id is too large for the scene range, by place.
+static PLACED: std::sync::Mutex<(Vec<i64>, std::collections::BTreeMap<i64, u32>)> =
+    std::sync::Mutex::new((Vec::new(), std::collections::BTreeMap::new()));
+
+/// Scene element of solid `id`; the same one for as long as the program runs.
+pub fn scene_element(id: i64) -> Option<u32> {
+    if id < 0 {
+        return None;
+    }
+    if id < i64::from(OWN_PLACE) {
+        return Some(SOLID_BASE + id as u32);
+    }
+    let mut g = PLACED.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(k) = g.1.get(&id) {
+        return Some(SOLID_BASE + OWN_PLACE + k);
+    }
+    let k = u32::try_from(g.0.len()).ok().filter(|k| *k < OWN_PLACE)?;
+    g.0.push(id);
+    g.1.insert(id, k);
+    Some(SOLID_BASE + OWN_PLACE + k)
+}
+
+/// Solid of a scene element.
+pub fn solid_of_element(e: u32) -> Option<i64> {
+    let k = e.checked_sub(SOLID_BASE).filter(|k| *k < SOLID_SPAN)?;
+    if k < OWN_PLACE {
+        return Some(i64::from(k));
+    }
+    PLACED.lock().unwrap_or_else(|e| e.into_inner()).0.get((k - OWN_PLACE) as usize).copied()
+}
 /// tan(π/8): bulge of a 90° arc.
 const QUARTER: f64 = 0.414_213_562_373_095_1;
 /// Plan cut plane above the level, m.
@@ -1151,9 +1184,9 @@ fn select_event(ed: &mut Editor, e: Event) -> bool {
 
 /// Selection from 3D: true — the scene element is a solid.
 pub fn select_scene(ed: &mut Editor, e: Option<u32>) -> bool {
-    match e.filter(|e| (SOLID_BASE..SOLID_BASE + SOLID_SPAN).contains(e)) {
-        Some(e) => {
-            take(ed, (e - SOLID_BASE) as i64);
+    match e.and_then(solid_of_element) {
+        Some(id) => {
+            take(ed, id);
             true
         }
         None => {
@@ -1164,7 +1197,7 @@ pub fn select_scene(ed: &mut Editor, e: Option<u32>) -> bool {
 }
 
 pub fn highlight(ed: &Editor) -> Option<(u32, u32)> {
-    let e = SOLID_BASE + own(ed)? as u32;
+    let e = scene_element(own(ed)?)?;
     Some((e, e + 1))
 }
 
@@ -1173,11 +1206,9 @@ pub fn highlight(ed: &Editor) -> Option<(u32, u32)> {
 pub fn scene_meshes(ed: &Editor, out: &mut Vec<ddc_render::SceneMesh>, issues: &mut Vec<String>) {
     let (parts, bad) = crate::solid_scene::parts(&ed.model, None, ed.elevation);
     for p in parts {
-        if p.id < 0 || p.id as u64 >= SOLID_SPAN as u64 {
-            continue;
-        }
+        let Some(element) = scene_element(p.id) else { continue };
         out.push(ddc_render::SceneMesh {
-            element: SOLID_BASE + p.id as u32,
+            element,
             tag: p.tag,
             positions: p.pos,
             triangles: p.tris,
@@ -2017,5 +2048,21 @@ mod tests {
         assert_eq!(parts[0].tag, crate::solid_scene::TAG_VOID);
         assert!(select_scene(&mut e, Some(SOLID_BASE + v as u32)));
         select(None);
+    }
+
+    /// Ids of a live session grow by 1024 a row and pass the scene range sooner or later.
+    #[test]
+    fn solids_with_large_ids_keep_apart_in_the_scene() {
+        let ids = [0, 7, i64::from(OWN_PLACE) - 1, i64::from(OWN_PLACE), i64::from(SOLID_SPAN) + 7, 5_000_000_007, i64::MAX];
+        let els: Vec<u32> = ids.iter().map(|i| scene_element(*i).unwrap()).collect();
+        for (k, (i, e)) in ids.iter().zip(&els).enumerate() {
+            assert!((SOLID_BASE..SOLID_BASE + SOLID_SPAN).contains(e), "{i}");
+            assert!(!els[..k].contains(e), "{i}");
+            assert_eq!(solid_of_element(*e), Some(*i));
+            assert_eq!(scene_element(*i), Some(*e), "the same element every time");
+        }
+        assert_eq!(scene_element(7), Some(SOLID_BASE + 7));
+        assert_eq!(scene_element(-1), None);
+        assert_eq!(solid_of_element(SOLID_BASE + SOLID_SPAN), None);
     }
 }
