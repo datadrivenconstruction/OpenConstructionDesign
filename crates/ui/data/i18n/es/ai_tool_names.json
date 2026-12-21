@@ -93,6 +93,8 @@
  "ai.tool.create_terrain": "Preparando el terreno",
  "ai.tool.check_requirements": "Comprobando requisitos",
  "ai.tool.check_ids": "Comprobando IDS",
+ "ai.tool.export_ids_report": "Preparando el informe IDS",
+ "ai.tool.ids_to_issues": "Redactando incidencias IDS",
  "ai.tool.requirements_report": "Preparando un informe de requisitos",
  "ai.tool.create_drawing_set": "Preparando un juego de planos",
  "ai.tool.stamp_template": "Preparando un cajetín",

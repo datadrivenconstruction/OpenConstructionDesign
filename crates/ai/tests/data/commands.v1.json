@@ -18528,8 +18528,12 @@
                   "maxLength": 80,
                   "type": "string"
                 },
+                "repeat": {
+                  "description": "storeys alike",
+                  "type": "integer"
+                },
                 "stair": {
-                  "description": "[x0,y0,x1,y1]: stair foot to top",
+                  "description": "[x0,y0,x1,y1]: foot to top",
                   "items": {
                     "type": "number"
                   },
@@ -18580,7 +18584,7 @@
                   "type": "array"
                 },
                 "slope": {
-                  "description": "deg, default 30",
+                  "description": "deg",
                   "type": "number"
                 }
               },
@@ -18940,10 +18944,10 @@
           }
         ]
       },
-      "summary": "Plan: building or part, one undo. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are wall axes shared by neighbours; door/window on edge i (i to i+1), offset = centre from i. Any problem writes nothing.",
+      "summary": "Plan: building or part. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are shared wall axes; door/window on edge i (i to i+1), offset = centre from i.",
       "surface": "all",
       "text": "api.cmd.author_scene",
-      "version": 3
+      "version": 4
     },
     {
       "destructive": false,
@@ -21668,8 +21672,13 @@
             "maxItems": 10,
             "type": "array"
           },
+          "pack": {
+            "description": "Country template pack for titles and chapter prose: de, en, ru; your own texts stay",
+            "maxLength": 20,
+            "type": "string"
+          },
           "pdf": {
-            "description": "Also offer the documents as PDF or Word",
+            "description": "Also offer the documents as PDF, Word or ODT",
             "type": "boolean"
           },
           "stated": {
@@ -21842,7 +21851,7 @@
       "summary": "Plan: the project's text documents written from the model: design description, specification, room book (doc:rooms), technical report, short summary for the client, or one of your own for any other purpose. Without texts it lists documents, sections, fields with present values and gaps; then give prose by section naming values as {field}. They follow the model after every change. Place them with edit_sheets.",
       "surface": "all",
       "text": "api.cmd.write_documents",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": true,
@@ -25962,6 +25971,11 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "ifc": {
+            "description": "An .ifc file instead of the model",
+            "maxLength": 1000,
+            "type": "string"
+          },
           "limit": {
             "description": "Failing elements listed per specification",
             "maximum": 200,
@@ -26038,9 +26052,180 @@
           }
         ]
       },
-      "summary": "Check the model against a buildingSMART IDS 1.0 file (all facets and restrictions): per specification how many applicable elements pass, and per failing element which requirement is missing, wrong or prohibited. Elements are seen as the IFC export names them. Passing is not proof of code compliance.",
+      "summary": "Check the model, or an .ifc file, against a buildingSMART IDS 1.0 file: per specification how many elements pass, and per failing element which requirement is missing, wrong or prohibited.",
       "surface": "all",
       "text": "api.cmd.check_ids",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "export_ids_report",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "description": "Default html",
+            "enum": [
+              "html",
+              "xlsx",
+              "pdf"
+            ],
+            "type": "string"
+          },
+          "ifc": {
+            "description": "As check_ids",
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "path": {
+            "description": "As check_ids",
+            "maxLength": 1000,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Offer the check_ids report as a file the person saves.",
+      "surface": "all",
+      "text": "api.cmd.export_ids_report",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "ids_to_issues",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "description": "As check_ids",
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "spec": {
+            "description": "One specification only, by its name",
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Draft one issue per failing IDS specification; the person confirms each card.",
+      "surface": "all",
+      "text": "api.cmd.ids_to_issues",
       "version": 1
     },
     {
@@ -27868,7 +28053,7 @@
             "type": "object"
           },
           "furnish": {
-            "description": "Instead of items, furniture by room use: {rooms?, set? office|meeting|kitchen|bedroom|living, seats?, wall? north|south|east|west|wall:ID, families? a row along it}",
+            "description": "Instead of items, furniture and sanitary ware by room use, {} for all: {rooms?, set? use, seats?, wall? north|south|east|west|wall:ID, families? in a row}",
             "type": "object"
           },
           "items": {
@@ -27880,7 +28065,7 @@
             "type": "array"
           },
           "level": {
-            "description": "Level id, level:ID or full name; default the current level",
+            "description": "Level id, level:ID, name, or all for every storey with rooms; default the current",
             "oneOf": [
               {
                 "type": "integer"

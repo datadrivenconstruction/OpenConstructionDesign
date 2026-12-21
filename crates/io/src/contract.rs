@@ -16,6 +16,7 @@ pub const BRIEF: &str = include_str!("../contract/schemas/brief.schema.json");
 pub const LINK: &str = include_str!("../contract/schemas/link.schema.json");
 pub const CONTEXT: &str = include_str!("../contract/schemas/context.schema.json");
 pub const ELEMENT_ROW: &str = include_str!("../contract/schemas/element-row.schema.json");
+pub const QTO: &str = include_str!("../contract/schemas/qto.schema.json");
 
 /// Parquet codecs of `elements.parquet` the ERP intake reads (its reader is not limited to one
 /// codec; the intake only limits the zip member method). Desktop writes ZSTD, the browser SNAPPY.
@@ -29,6 +30,7 @@ pub enum Doc {
     Link,
     Context,
     ElementRow,
+    Qto,
 }
 
 impl Doc {
@@ -40,6 +42,7 @@ impl Doc {
             Doc::Link => LINK,
             Doc::Context => CONTEXT,
             Doc::ElementRow => ELEMENT_ROW,
+            Doc::Qto => QTO,
         }
     }
 }

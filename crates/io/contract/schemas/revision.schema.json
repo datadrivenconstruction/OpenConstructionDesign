@@ -358,6 +358,7 @@
               "issues",
               "ifc",
               "brief",
+              "qto",
               "thumbnail"
             ]
           },
@@ -442,6 +443,25 @@
               "properties": {
                 "path": {
                   "const": "diff.json"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "role": {
+                  "const": "qto"
+                }
+              },
+              "required": [
+                "role"
+              ]
+            },
+            "then": {
+              "properties": {
+                "path": {
+                  "const": "qto.json"
                 }
               }
             }

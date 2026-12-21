@@ -1,0 +1,120 @@
+name: erp-e2e
+
+# The editor's link client against a live ERP with the design module (ddc-element-status/1).
+on:
+  workflow_dispatch:
+    inputs:
+      editor_ref:
+        description: editor ref
+        default: main
+      erp_link_ref:
+        description: ERP design module ref (openconstructiondesign_erp)
+        default: design/element-status
+      erp_ref:
+        description: ERP ref (OpenConstructionERP)
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  # without the secret the live run is skipped with a notice; the contract tests of branch-check
+  # (ddc-link --features mock-erp, same schema as the ERP) remain the automatic check
+  token:
+    runs-on: ubuntu-latest
+    outputs:
+      have: ${{ steps.t.outputs.have }}
+    steps:
+      - id: t
+        env:
+          TOKEN: ${{ secrets.ERP_LINK_REPO_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::notice::live ERP e2e skipped: secret ERP_LINK_REPO_TOKEN is not set (see docs/ERP_LINK_TESTS.md)"
+            echo "have=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "have=true" >> "$GITHUB_OUTPUT"
+          fi
+  element-status:
+    needs: token
+    if: needs.token.outputs.have == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ERP_PORT: "8000"
+      OE_DATA_DIR: ${{ github.workspace }}/erp-data
+      OE_DESIGN_PUBLIC_URL: http://127.0.0.1:8000
+      OE_CELERY_BROKER_URL: redis://127.0.0.1:1/0
+      PYTHONIOENCODING: utf-8
+      ADMIN_EMAIL: e2e-admin@design-link.io
+      ADMIN_PASSWORD: E2eLink123456!x
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.editor_ref }}
+          path: editor
+      - uses: actions/checkout@v4
+        with:
+          repository: datadrivenconstruction/openconstructiondesign_erp
+          ref: ${{ inputs.erp_link_ref }}
+          token: ${{ secrets.ERP_LINK_REPO_TOKEN }}
+          path: erp-link
+      - uses: actions/checkout@v4
+        with:
+          repository: datadrivenconstruction/OpenConstructionERP
+          ref: ${{ inputs.erp_ref }}
+          path: erp
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: overlay the design module
+        run: |
+          git -C erp checkout -q -b design/ci
+          python erp-link/tools/overlay.py --erp erp
+      - name: install the ERP
+        working-directory: erp/backend
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -q --upgrade pip
+          .venv/bin/pip install -q -e ".[server,dev]"
+      - name: start the ERP
+        working-directory: erp/backend
+        run: |
+          mkdir -p "$OE_DATA_DIR"
+          nohup .venv/bin/python -m app.cli serve --host 127.0.0.1 --port "$ERP_PORT" --quiet > "$OE_DATA_DIR/server.log" 2>&1 &
+          for i in $(seq 1 200); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-DDC-Link: 1' "http://127.0.0.1:$ERP_PORT/api/v1/design/")" = 200 ]; then
+              echo "ERP up after $((i * 3)) s"; break
+            fi
+            sleep 3
+          done
+          curl -sf -H 'X-DDC-Link: 1' "http://127.0.0.1:$ERP_PORT/api/v1/design/" > /dev/null || { tail -n 80 "$OE_DATA_DIR/server.log"; exit 1; }
+      - name: first admin
+        run: |
+          code=$(curl -s -o reg.json -w '%{http_code}' -H 'Content-Type: application/json' \
+            -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\",\"full_name\":\"E2E Manager\"}" \
+            "http://127.0.0.1:$ERP_PORT/api/v1/users/auth/register")
+          [ "$code" = 201 ] && grep -q '"role": *"admin"' reg.json || { echo "::error::admin registration: $code"; cat reg.json; exit 1; }
+          echo "DDC_E2E_PG_PORT=$(sed -n 4p "$OE_DATA_DIR/pgdata/postmaster.pid")" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: editor
+          shared-key: erp-e2e-ddc-link
+      - name: e2e client
+        run: python -m pip install -q -r erp-link/tools/e2e/requirements.txt
+      - name: element status, ERP and editor client
+        working-directory: erp-link/tools/e2e
+        env:
+          DDC_E2E_URL: http://127.0.0.1:8000
+          DDC_E2E_ADMIN_EMAIL: ${{ env.ADMIN_EMAIL }}
+          DDC_E2E_ADMIN_PASSWORD: ${{ env.ADMIN_PASSWORD }}
+          DDC_LINK_CLIENT: "1"
+          DDC_EDITOR_DIR: ${{ github.workspace }}/editor
+        run: python -m pytest -q -rs test_75_element_status.py
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: erp-server-log
+          path: ${{ env.OE_DATA_DIR }}/server.log
+          if-no-files-found: ignore

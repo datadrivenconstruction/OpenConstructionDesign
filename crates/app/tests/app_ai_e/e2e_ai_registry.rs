@@ -235,6 +235,7 @@ const NOT_AN_UNDO_STEP: &[&str] = &[
     "generate_options",
     "discard_option",
     "create_issue",
+    "ids_to_issues",
     "load_requirements",
     "merge_copy",
     "source_reimport",

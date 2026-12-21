@@ -148,9 +148,6 @@ pub const DESCRIBE_TOOL: &str = "describe_tool";
 pub const USE_TOOL: &str = "use_tool";
 const FIND_MAX: usize = crate::limits::MCP_FIND.us();
 
-pub fn is_meta(name: &str) -> bool {
-    [FIND_TOOLS, DESCRIBE_TOOL, USE_TOOL].contains(&name)
-}
 
 pub fn compact_list_json() -> &'static J {
     static LIST: OnceLock<J> = OnceLock::new();
@@ -182,14 +179,245 @@ pub fn compact_list_json() -> &'static J {
     })
 }
 
-/// `find_tools`: tools whose name, summary or group match most words of the query.
-pub fn find_tools(query: &str) -> J {
-    let words: Vec<String> = query
+/// The tool list an endpoint asks for: `?tools=core`, `?tools=compact`, otherwise the full list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Profile {
+    Full,
+    Compact,
+    Core,
+}
+
+impl Profile {
+    pub fn from_query(target: &str) -> Profile {
+        let q = target.split_once('?').map_or("", |(_, q)| q);
+        if q.split('&').any(|p| p == "tools=core") {
+            Profile::Core
+        } else if q.split('&').any(|p| p == "tools=compact") {
+            Profile::Compact
+        } else {
+            Profile::Full
+        }
+    }
+
+    pub fn list(self) -> &'static J {
+        match self {
+            Profile::Full => list_json(),
+            Profile::Compact => compact_list_json(),
+            Profile::Core => core_list_json(),
+        }
+    }
+}
+
+pub const DOCS_LOOKUP: &str = "docs_lookup";
+/// The write path of the core profile. A ChangeSet tool, once it exists, takes this slot.
+pub const CORE_APPLY: &str = OPS_PROPOSE;
+/// The core profile: query, read, script, apply, export, look, list views, docs, then
+/// find_tools and use_tool reach the full catalog.
+pub const CORE: [&str; 7] = ["query_elements", "get_element", "run_script", CORE_APPLY, EXPORT_IFC, catalog::VIEW_SNAPSHOT, "build_state"];
+const DOCS_MAX: usize = crate::limits::MCP_DOCS.us();
+
+pub fn is_meta(name: &str) -> bool {
+    [FIND_TOOLS, DESCRIBE_TOOL, USE_TOOL, DOCS_LOOKUP].contains(&name)
+}
+
+fn find_tools_entry() -> J {
+    json!({"name": FIND_TOOLS,
+        "description": format!("Find editor tools by words of the task (wall, door width, schedule, IFC); at most {FIND_MAX} names with a summary each. Without words: the tool groups. The exact name of a tool answers its full description and input schema. Then use_tool runs it."),
+        "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "maxLength": 200}}, "additionalProperties": false},
+        "annotations": read_hints()})
+}
+
+fn use_tool_entry() -> J {
+    json!({"name": USE_TOOL,
+        "description": "Run one editor tool by name with its arguments, exactly as if it were listed: the same checks, drafts and refusals.",
+        "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}, "arguments": {"type": "object"}}, "required": ["name"], "additionalProperties": false},
+        "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}})
+}
+
+fn read_hints() -> J {
+    json!({"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false})
+}
+
+pub fn core_list_json() -> &'static J {
+    static LIST: OnceLock<J> = OnceLock::new();
+    LIST.get_or_init(|| {
+        let mut tools: Vec<J> = CORE.iter().map(|n| describe_tool(n).expect("a core tool is in the full list")).collect();
+        tools.push(json!({"name": DOCS_LOOKUP,
+            "description": format!("Search the modelling guides and the user manual by words of the task, ranked by BM25; at most {DOCS_MAX} hits, each with its guide uri or manual page and the best paragraphs. Without words: the guide titles."),
+            "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "maxLength": 200}}, "additionalProperties": false},
+            "annotations": read_hints()}));
+        tools.push(find_tools_entry());
+        tools.push(use_tool_entry());
+        J::Array(tools)
+    })
+}
+
+fn words_of(query: &str) -> Vec<String> {
+    query
         .to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| w.len() > 1)
+        .filter(|w| w.len() > 1 && !STOP.contains(w))
         .map(str::to_string)
-        .collect();
+        .collect()
+}
+
+/// Words that say nothing about a tool or a guide.
+const STOP: [&str; 24] = [
+    "the", "and", "of", "to", "on", "in", "by", "at", "or", "an", "is", "it", "as", "for", "with", "from", "all", "every", "each", "this", "that", "my", "me", "be",
+];
+
+/// A guide (served as a resource) or a page of the user manual.
+struct Doc {
+    id: &'static str,
+    title: &'static str,
+    about: &'static str,
+    text: &'static str,
+    guide: bool,
+}
+
+fn docs() -> &'static [Doc] {
+    static DOCS: OnceLock<Vec<Doc>> = OnceLock::new();
+    DOCS.get_or_init(|| {
+        let mut v: Vec<Doc> = crate::skills::SKILLS
+            .iter()
+            .map(|s| Doc { id: s.id, title: s.title, about: s.description, text: s.text, guide: true })
+            .collect();
+        for (id, text) in crate::skills::HELP {
+            let title = text.lines().next().unwrap_or("").trim_start_matches('#').trim();
+            let about = text.lines().find_map(|l| l.strip_prefix("@tags ")).unwrap_or("");
+            let body = text.split_once("\n\n").map_or(*text, |(_, b)| b);
+            v.push(Doc { id, title, about, text: body, guide: false });
+        }
+        v
+    })
+}
+
+/// One searchable paragraph of a guide; the title and summary count as one more.
+struct DocPara {
+    skill: usize,
+    text: &'static str,
+    terms: Vec<String>,
+}
+
+fn doc_index() -> &'static (Vec<DocPara>, f64) {
+    static IDX: OnceLock<(Vec<DocPara>, f64)> = OnceLock::new();
+    IDX.get_or_init(|| {
+        let mut paras = vec![];
+        for (i, d) in docs().iter().enumerate() {
+            paras.push(DocPara { skill: i, text: "", terms: words_of(&format!("{} {} {}", d.id.replace('_', " "), d.title, d.about)) });
+            for p in d.text.split("\n\n").map(str::trim).filter(|p| !p.is_empty() && !p.starts_with('@')) {
+                paras.push(DocPara { skill: i, text: p, terms: words_of(p) });
+            }
+        }
+        let avg = paras.iter().map(|p| p.terms.len()).sum::<usize>() as f64 / paras.len().max(1) as f64;
+        (paras, avg.max(1.0))
+    })
+}
+
+/// Okapi BM25 of one paragraph for the query words; a word counts by its prefix, so plural
+/// and verb forms of one stem meet.
+fn bm25(terms: &[String], words: &[String], df: &[usize], n: usize, avg: f64) -> f64 {
+    const K1: f64 = 1.2;
+    const B: f64 = 0.75;
+    let len = terms.len() as f64;
+    words
+        .iter()
+        .zip(df)
+        .map(|(w, &d)| {
+            let tf = terms.iter().filter(|t| stem_match(t, w)).count() as f64;
+            if tf == 0.0 {
+                return 0.0;
+            }
+            let idf = ((n as f64 - d as f64 + 0.5) / (d as f64 + 0.5) + 1.0).ln();
+            idf * tf * (K1 + 1.0) / (tf + K1 * (1.0 - B + B * len / avg))
+        })
+        .sum()
+}
+
+fn stem_match(term: &str, word: &str) -> bool {
+    let n = word.chars().count();
+    if term == word || n < 4 {
+        return term == word;
+    }
+    let stem: String = word.chars().take(if n > 5 { n - 2 } else { n }).collect();
+    term.starts_with(&stem)
+}
+
+/// `docs_lookup`: guides ranked by the BM25 score of their best paragraph plus their title,
+/// with the best paragraphs.
+pub fn docs_lookup(query: &str) -> J {
+    let words = words_of(query);
+    let skills = crate::skills::SKILLS;
+    if words.is_empty() {
+        let list: Vec<J> = skills.iter().map(|s| json!({"uri": s.uri(), "title": s.title, "about": s.description})).collect();
+        return json!({"guides": list, "manual_pages": crate::skills::HELP.len()});
+    }
+    let docs = docs();
+    let (paras, avg) = doc_index();
+    let df: Vec<usize> = words.iter().map(|w| paras.iter().filter(|p| p.terms.iter().any(|t| stem_match(t, w))).count()).collect();
+    let mut best: Vec<(f64, Vec<(f64, &str)>)> = vec![(0.0, vec![]); docs.len()];
+    for p in paras {
+        let sc = bm25(&p.terms, &words, &df, paras.len(), *avg);
+        if sc <= 0.0 {
+            continue;
+        }
+        let e = &mut best[p.skill];
+        if p.text.is_empty() {
+            e.0 += sc;
+        } else {
+            e.1.push((sc, p.text));
+        }
+    }
+    let mut hits: Vec<(f64, usize, J)> = vec![];
+    for (i, (head, mut ps)) in best.into_iter().enumerate() {
+        ps.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let total = head + ps.first().map_or(0.0, |p| p.0);
+        if total <= 0.0 {
+            continue;
+        }
+        let found: Vec<String> = ps.iter().take(DOCS_MAX).map(|p| p.1.chars().take(600).collect()).collect();
+        let d = &docs[i];
+        let mut hit = json!({"title": d.title, "score": (total * 100.0).round() / 100.0, "paragraphs": found});
+        if d.guide {
+            hit["uri"] = json!(skills[i].uri());
+        } else {
+            hit["manual"] = json!(d.id);
+        }
+        hits.push((total, i, hit));
+    }
+    hits.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    let matched = hits.len();
+    let guides: Vec<J> = hits.into_iter().take(DOCS_MAX).map(|h| h.2).collect();
+    json!({"guides": guides, "matched": matched})
+}
+
+type ToolIndex = (Vec<(&'static J, Vec<String>)>, f64);
+
+fn tool_index() -> &'static ToolIndex {
+    static IDX: OnceLock<ToolIndex> = OnceLock::new();
+    IDX.get_or_init(|| {
+        let v: Vec<(&'static J, Vec<String>)> = list_json()
+            .as_array()
+            .expect("the list is an array")
+            .iter()
+            .map(|t| {
+                let name = t["name"].as_str().unwrap_or("").replace('_', " ");
+                let group = crate::toolset::group_of(t["name"].as_str().unwrap_or("")).unwrap_or("");
+                let text = format!("{name} {name} {name} {} {group}", t["description"].as_str().unwrap_or(""));
+                (t, words_of(&text))
+            })
+            .collect();
+        let avg = v.iter().map(|e| e.1.len()).sum::<usize>() as f64 / v.len().max(1) as f64;
+        (v, avg.max(1.0))
+    })
+}
+
+/// `find_tools`: tools ranked by BM25 over their name (counted thrice), description and group.
+pub fn find_tools(query: &str) -> J {
+    if let Some(t) = describe_tool(query.trim()) {
+        return json!({"tool": t});
+    }
+    let words = words_of(query);
     if words.is_empty() {
         let groups: Vec<J> = crate::toolset::groups()
             .iter()
@@ -197,19 +425,19 @@ pub fn find_tools(query: &str) -> J {
             .collect();
         return json!({"groups": groups});
     }
-    let mut hits: Vec<(usize, &str, J)> = vec![];
-    for t in list_json().as_array().expect("the list is an array") {
-        let name = t["name"].as_str().unwrap_or("");
-        let summary = t["description"].as_str().unwrap_or("");
-        let group = crate::toolset::group_of(name).unwrap_or("");
-        let hay = format!("{} {} {}", name.replace('_', " "), summary, group).to_lowercase();
-        let score = words.iter().filter(|w| hay.contains(w.as_str())).count();
-        if score > 0 {
+    let (index, avg) = tool_index();
+    let df: Vec<usize> = words.iter().map(|w| index.iter().filter(|e| e.1.iter().any(|t| stem_match(t, w))).count()).collect();
+    let mut hits: Vec<(f64, &str, J)> = vec![];
+    for (t, terms) in index {
+        let score = bm25(terms, &words, &df, index.len(), *avg);
+        if score > 0.0 {
+            let name = t["name"].as_str().unwrap_or("");
+            let summary = t["description"].as_str().unwrap_or("");
             let short: String = summary.split(". ").next().unwrap_or(summary).chars().take(160).collect();
-            hits.push((score, name, json!({"name": name, "group": group, "summary": short})));
+            hits.push((score, name, json!({"name": name, "group": crate::toolset::group_of(name).unwrap_or(""), "summary": short})));
         }
     }
-    hits.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(b.1)));
+    hits.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(b.1)));
     let total = hits.len();
     let tools: Vec<J> = hits.into_iter().take(FIND_MAX).map(|h| h.2).collect();
     json!({"tools": tools, "matched": total})
@@ -255,6 +483,30 @@ pub fn fenced(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn top(q: &str) -> Vec<String> {
+        docs_lookup(q)["guides"].as_array().unwrap().iter().map(|h| h["manual"].as_str().or(h["uri"].as_str()).unwrap().to_string()).collect()
+    }
+
+    #[test]
+    fn docs_lookup_ranks_the_page_about_the_words_first() {
+        assert_eq!(top("section box")[0], "section_box", "{:?}", top("section box"));
+        assert!(top("undo history steps").contains(&"undo_history".to_string()), "{:?}", top("undo history steps"));
+        assert!(top("load-bearing structure columns").iter().any(|u| u.contains("structure")), "{:?}", top("load-bearing structure columns"));
+        assert!(top("zzqx").is_empty());
+        let s = docs_lookup("section box");
+        let sc: Vec<f64> = s["guides"].as_array().unwrap().iter().map(|h| h["score"].as_f64().unwrap()).collect();
+        assert!(sc.windows(2).all(|w| w[0] >= w[1]), "{sc:?}");
+    }
+
+    #[test]
+    fn the_manual_list_is_the_whole_english_help_folder() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../ui/data/help/en");
+        let mut on_disk: Vec<String> = std::fs::read_dir(dir).unwrap().filter_map(|e| e.ok()?.file_name().to_str()?.strip_suffix(".md").map(str::to_string)).collect();
+        on_disk.sort();
+        let listed: Vec<String> = crate::skills::HELP.iter().map(|h| h.0.to_string()).collect();
+        assert_eq!(listed, on_disk);
+    }
 
     fn names() -> Vec<String> {
         list_json()

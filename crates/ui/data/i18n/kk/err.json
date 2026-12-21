@@ -62,6 +62,7 @@
  "opt.mullion_d": "Жақтау тереңдігі",
  "browser.plan": "Жоспар",
  "browser.open": "Ашу",
+ "browser.open_tip": "Ашу үшін екі рет басыңыз",
  "browser.flip": "Көру бағытын аудару",
  "browser.delete": "Жою",
  "empty.families.title": "Пайдаланылатын отбасылар әлі жоқ",

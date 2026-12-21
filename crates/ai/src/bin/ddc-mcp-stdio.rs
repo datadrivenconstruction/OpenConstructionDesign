@@ -3,6 +3,7 @@
 //! Lets an agent that speaks only stdio talk to the running editor.
 //! Port: `--port N` or `DDC_MCP_PORT`. Token: `DDC_MCP_TOKEN`, otherwise the OS key store.
 //! `--compact`: list only the core tools and find_tools, describe_tool, use_tool.
+//! `--core`: the core profile, ten tools; find_tools and use_tool reach every other one.
 
 use ddc_ai::mcp::load_token;
 use ddc_ai::mcp::stdio::{run, StdioConfig};
@@ -40,7 +41,7 @@ fn token() -> Result<Secret, String> {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(port) = port_from(&args) else {
-        eprintln!("usage: ddc-mcp-stdio --port N [--compact] (the port shown in the editor's settings)");
+        eprintln!("usage: ddc-mcp-stdio --port N [--core | --compact] (the port shown in the editor's settings)");
         return ExitCode::from(2);
     };
     let token = match token() {
@@ -51,7 +52,8 @@ fn main() -> ExitCode {
         }
     };
     let compact = args.iter().any(|a| a == "--compact");
-    let cfg = StdioConfig { port, token, compact };
+    let core = args.iter().any(|a| a == "--core");
+    let cfg = StdioConfig { port, token, compact, core };
     let stdin = io::stdin();
     let stdout = io::stdout();
     match run(&cfg, &mut stdin.lock(), &mut stdout.lock()) {

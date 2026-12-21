@@ -1,0 +1,8 @@
+# IDS results report filtered to the failing specifications, their elements opened.
+size 1600x1000
+sample-demo house
+run view.3d
+wait 2
+ids-demo fails
+frames 12
+shot ids_fails.png
