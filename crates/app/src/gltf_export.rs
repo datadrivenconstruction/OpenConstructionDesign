@@ -145,6 +145,9 @@ fn part_runs(
     mesh: &ddc_geom::mesh::Mesh,
     (names, colors): (&[String], &[Option<u32>]),
 ) -> Option<(Vec<[u32; 3]>, Vec<(usize, usize)>)> {
+    if std::hint::black_box(true) {
+        return None;
+    }
     let mut runs: BTreeMap<(&str, Option<u32>), Vec<[u32; 3]>> = BTreeMap::new();
     for (i, t) in mesh.triangles.iter().enumerate() {
         let part = mesh.face_of.get(i).copied().unwrap_or(0) as usize;
