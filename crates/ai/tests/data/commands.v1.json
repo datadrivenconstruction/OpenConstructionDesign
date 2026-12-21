@@ -21488,8 +21488,13 @@
             "maxItems": 10,
             "type": "array"
           },
+          "pack": {
+            "description": "Country template pack for titles and chapter prose: de, en, ru; your own texts stay",
+            "maxLength": 20,
+            "type": "string"
+          },
           "pdf": {
-            "description": "Also offer the documents as PDF or Word",
+            "description": "Also offer the documents as PDF, Word or ODT",
             "type": "boolean"
           },
           "stated": {
@@ -21662,7 +21667,7 @@
       "summary": "Plan: the project's text documents written from the model: design description, specification, room book (doc:rooms), technical report, short summary for the client, or one of your own for any other purpose. Without texts it lists documents, sections, fields with present values and gaps; then give prose by section naming values as {field}. They follow the model after every change. Place them with edit_sheets.",
       "surface": "all",
       "text": "api.cmd.write_documents",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": true,
