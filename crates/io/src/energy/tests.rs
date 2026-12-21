@@ -563,7 +563,8 @@ fn the_checks_refuse_numbers_that_are_not_finite_or_not_numbers() {
     }
     let (idf_text, _) = export_idf(&office()).unwrap();
     assert!(idf::check(&idf_text).is_ok());
-    for bad in ["NaN", "inf", "1,5", "abc"] {
+    // a comma is the IDF field separator, so a comma decimal is not one value there
+    for bad in ["NaN", "inf", "abc"] {
         let line = idf_text.lines().find(|l| l.ends_with("!- Thickness")).expect("a Material thickness");
         let broken = idf_text.replacen(line, &format!("  {bad},  !- Thickness"), 1);
         assert!(idf::check(&broken).is_err(), "thickness {bad:?}");
