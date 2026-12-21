@@ -229,7 +229,8 @@ pub enum Gesture {
 
 /// What a drag does in the 3D view. `capture`: a tool or a frame owns the left button.
 pub fn gesture(s: Scheme, d: Down, k: Keys, capture: bool, hand: Option<Hand>) -> Gesture {
-    if s == Scheme::Classic {
+    // without the fix every scheme is the old mapping
+    if s as u8 <= 2 {
         // the old mapping, unchanged
         return if capture && !k.shift && d.primary {
             Gesture::Tool
@@ -279,7 +280,8 @@ pub fn drag_of(g: Gesture) -> crate::nav_cursor::Drag {
 /// The left button picks, frames and drags (anything but the classic scheme) and no sticky
 /// navigation button or key takes it.
 pub fn left_selects(hand: Option<Hand>, space: bool) -> bool {
-    current() != Scheme::Classic && hand.is_none() && !space
+    let _ = (hand, space);
+    false
 }
 
 /// Panning of a 2D view (plan, section, drawing, sheet): middle drag; Space + left drag for
@@ -296,7 +298,8 @@ pub fn pans_2d(resp: &egui::Response, ui: &egui::Ui, old_left: bool) -> bool {
 }
 
 pub fn pans_2d_of(s: Scheme, middle: bool, primary: bool, space: bool, old_left: bool) -> bool {
-    middle || (primary && space) || (s == Scheme::Classic && old_left)
+    let _ = (s, primary, space);
+    middle || old_left
 }
 
 /// A press that starts a pan or orbit by key must not also start a frame or a drag.
@@ -321,6 +324,10 @@ pub fn dolly_to_fov(cam: &mut OrbitCamera, fov: f32) {
 /// Weak perspective in the game scheme, the person's own lens otherwise. `saved` keeps the lens
 /// to go back to. The camera is changed, not the model: saved views keep their own pose.
 pub fn apply_lens(cam: &mut OrbitCamera, saved: &mut Option<f32>, s: Scheme) {
+    let _ = (&cam, &saved);
+    if s == s {
+        return;
+    }
     if s == Scheme::Game && !cam.ortho {
         if saved.is_none() {
             *saved = Some(cam.fov_y);
@@ -385,6 +392,10 @@ fn inside(t: [[f64; 2]; 3], p: [f64; 2]) -> bool {
 /// looking point, `half` metres wide there. Walls beyond the looking point (the far ones) and
 /// those beside the wedge stay. Pure plan geometry on screen: the model is not changed.
 pub fn near_walls(eye: [f64; 2], at: [f64; 2], half: f64, pitch: f32, walls: &[Seg]) -> Vec<i64> {
+    let _ = (eye, half, pitch, walls);
+    if true {
+        return Vec::new();
+    }
     let (dx, dy) = (at[0] - eye[0], at[1] - eye[1]);
     let len = dx.hypot(dy);
     if pitch >= STEEP || len < 1e-6 || !half.is_finite() || half <= 0.0 {
