@@ -232,31 +232,8 @@ pub fn is_part_file(path: &Path) -> bool {
 /// A STEP, glTF or OBJ part as one family: stage 0 meshes the file (done/total are its solids),
 /// stage 1 writes and checks the family text.
 fn read_part_in(path: &Path, p: &FileProgress) -> Result<Vec<Entry>, Option<FileRefusal>> {
-    use ddc_geom::component::from_mesh::{family_text, ImportSpec};
-    let size = std::fs::metadata(path).map_err(|e| FileRefusal::Read(e.to_string()))?.len();
-    if size > PART_MAX {
-        return Err(Some(FileRefusal::TooBig));
-    }
-    p.enter(0, 0)?;
-    let axes = ddc_io::compimport::Axes { unit: 1.0, y_up: false };
-    let src = ddc_io::compimport::read_path_with(path, axes, &mut |d, n| {
-        p.set(FileStep { stage: 0, done: d, total: n }).is_ok()
-    })
-    .map_err(|e| if p.is_cancelled() { None } else { Some(FileRefusal::Read(e)) })?;
-    p.enter(1, 1)?;
-    let name: String = src.name.chars().map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' { c } else { '_' }).collect();
-    let name = if name.trim().is_empty() { "Part".to_string() } else { name.trim().to_string() };
-    let mut spec = ImportSpec::new(&name, ddc_geom::component::Category::Generic);
-    spec.props.push(("Source".into(), path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned())));
-    if !src.warnings.is_empty() {
-        spec.props.push(("Import notes".into(), src.warnings.join("; ")));
-    }
-    let text = family_text(&src.parts, &spec).map_err(FileRefusal::Bad)?;
-    let f = ddc_geom::component::ddcf::check(&text).map_err(|e| FileRefusal::Bad(e.to_string()))?;
-    crate::family_editor::load_set::check_def(&text).map_err(|e| FileRefusal::Bad(format!("{}: {e}", f.name)))?;
-    let entry = Entry::new(f, Source::User, Arc::from(text.as_str()), Some(path.to_path_buf()));
-    p.enter(2, 0)?;
-    Ok(vec![entry])
+    let _ = (path, p);
+    Err(Some(FileRefusal::Read("part files are not read".to_string())))
 }
 
 /// As `read_family_file`, reporting into `p` and stopping at its cancel flag (`Err(None)`).

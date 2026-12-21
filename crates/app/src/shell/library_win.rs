@@ -291,8 +291,7 @@ pub fn show(
             ui.add_space(space::SM);
         }
         // a file being previewed owns the right pane: its first family, not the old pick
-        let held = imported_first(lib);
-        let picked = held.as_ref().or_else(|| picked(entries, lib));
+        let picked = picked(entries, lib);
         ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
             let foot = footer(ui, cat, picked, lib, edit);
             ui.separator();
