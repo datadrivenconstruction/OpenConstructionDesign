@@ -1354,9 +1354,10 @@ fn the_names_of_a_detail_never_lie_on_each_other() {
                 .iter()
                 .filter_map(|p| {
                     let ViewPrim::Tag { tag } = p else { return None };
+                    // set from the left edge of its column
                     let (w, h) = super::tag_half(tag.cat, std::slice::from_ref(&tag.text.mark), 2.5);
-                    let (w, h) = (w * mm, h * mm);
-                    let b = [tag.head.0 - w, tag.head.1 - h, tag.head.0 + w, tag.head.1 + h];
+                    let left = tag.head.0 - super::dset_content::note_half(&tag.text.mark) * mm;
+                    let b = [left, tag.head.1 - h * mm, left + 2.0 * w * mm, tag.head.1 + h * mm];
                     let from = (tag.anchor.0.clamp(b[0], b[2]), tag.anchor.1.clamp(b[1], b[3]));
                     Some((tag.text.mark.clone(), b, [from, tag.anchor]))
                 })
@@ -1744,9 +1745,11 @@ fn every_name_of_a_detail_points_into_its_layer() {
             let c = v.crop.unwrap();
             for p in &whole {
                 let ViewPrim::SectionCut { table, rings, .. } = p else { continue };
-                let box_of = |f: fn(f64, f64) -> f64, k: usize| rings.iter().map(|q| if k == 0 { q.0 } else { q.1 }).reduce(f).unwrap();
-                let (w, h) = (box_of(f64::max, 0).min(c[2]) - box_of(f64::min, 0).max(c[0]), box_of(f64::max, 1).min(c[3]) - box_of(f64::min, 1).max(c[1]));
-                if !["wall", "slab", "roof", "toposolid"].contains(table) && w > 0.05 && h > 0.05 {
+                // by a grid over the detail: 50 cm2 of it or more are in sight
+                let grid = |i: usize, k: usize| c[k] + (c[k + 2] - c[k]) * (i as f64 + 0.5) / 60.0;
+                let hits = (0..3600).filter(|i| super::dset_content::in_ring((grid(i % 60, 0), grid(i / 60, 1)), rings)).count();
+                let sight = hits as f64 * (c[2] - c[0]) * (c[3] - c[1]) / 3600.0;
+                if !["wall", "slab", "roof", "toposolid"].contains(table) && sight > 0.005 {
                     let own = |t: &str, _: &str| t == *table;
                     let named = d.prims.iter().any(|p| matches!(p, ViewPrim::Tag { tag } if super::dset_content::is_note(tag) && at(&whole, tag.anchor, &own)));
                     assert!(named, "{} {}: a {table} has no name", s.key(), v.title);

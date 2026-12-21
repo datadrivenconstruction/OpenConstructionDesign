@@ -1179,6 +1179,8 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         let reg = super::dset::Region::of(&s.standard, &s.paper)?;
         super::dset_cover::draw(m, &mut dr.marks, &reg, &s.name, &tops, ctx.text)?;
     }
+    // the tables of a set drawn so far: where each was put, and its rectangle
+    let mut drawn_at: Vec<((f64, f64), [f64; 4])> = vec![];
     for (n, (pid, p, sp)) in places.iter().enumerate() {
         let pid = *pid;
         // «doors@0-24»: rows 0..24 of the doors schedule, a part split across sheets
@@ -1225,6 +1227,9 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             false => None,
         };
         let (room, max_h) = own.unwrap_or((room, sp.max_h));
+        // a table over this one that has grown moves it down
+        let over = drawn_at.iter().filter(|(q, r)| of_set && q.1 > p.pos.1 + 1.0 && (q.0 - p.pos.0).abs() < 1.0 && r[1] - TABLE_CLEAR < p.pos.1);
+        let top = over.map(|(_, r)| r[1] - TABLE_CLEAR).fold(p.pos.1, f64::min);
         let from = dr.marks.len();
         let mut pen = Pen {
             out: &mut dr.marks,
@@ -1232,7 +1237,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         };
         let drawn = draw_split(
             &mut pen,
-            [p.pos.0, p.pos.1],
+            [p.pos.0, top],
             &t,
             2.5,
             SCHED,
@@ -1241,6 +1246,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             &room,
             ctx.text,
         );
+        drawn_at.push((p.pos, drawn.rect));
         if let Some(list) = listed_sheets(m, key)? {
             let list: Vec<(i64, String)> = list.into_iter().map(|s| (s.0, s.1.number)).collect();
             super::links::list_rows(&mut dr, from, &list);
@@ -1296,7 +1302,8 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
 const TABLE_CLEAR: f64 = 2.0;
 
 /// A table of a set that is now wider than its place (a longer room name, say) stays off the one
-/// beside it: its room ends there, so its text wraps, and it may grow down to the table below.
+/// beside it: its room ends there, so its text wraps, and it may grow down as far as
+/// the tables below can give way.
 /// None: it fits as it is.
 fn beside(
     places: &[(i64, ddc_model::SchedulePlace, ddc_model::ScheduleSplit)],
@@ -1317,7 +1324,12 @@ fn beside(
         return None;
     }
     let below = others().filter(|(_, o, _)| o.pos.1 < p.pos.1 - 1.0 && o.pos.0 < right && o.pos.0 > p.pos.0 - 1.0);
-    let max_h = below.map(|(_, o, _)| p.pos.1 - o.pos.1 - TABLE_CLEAR).reduce(f64::min).unwrap_or(0.0);
+    let below: Vec<_> = below.collect();
+    let near = below.iter().map(|(_, o, _)| p.pos.1 - o.pos.1 - TABLE_CLEAR).reduce(f64::min).unwrap_or(0.0);
+    let floor = if right > room.stamp[0] { room.stamp[1] } else { room.bottom };
+    let moved = below.iter().all(|(_, o, s)| (o.pos.0 - p.pos.0).abs() < 1.0 && s.max_h > 0.0);
+    let kept: f64 = below.iter().map(|(_, _, s)| s.max_h + 2.0 * TABLE_CLEAR).sum();
+    let max_h = if moved && !below.is_empty() { near.max(p.pos.1 - floor - kept) } else { near };
     Some((Room { right, ..*room }, max_h))
 }
 
