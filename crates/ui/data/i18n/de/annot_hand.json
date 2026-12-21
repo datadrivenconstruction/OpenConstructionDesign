@@ -18,5 +18,11 @@
  "annot.menu.no_bend": "Keine gewählte Kennzeichnung hat eine geknickte Hinweislinie",
  "annot.menu.no_text_shift": "Der Text liegt bereits auf seiner Linie",
  "annot.menu.no_neighbour": "Keine andere Bemaßung dieser Linie teilt diesen Punkt",
- "annot.menu.no_linear": "Nur eine lineare Bemaßung hat Punkte zum Hinzufügen oder Entfernen"
+ "annot.menu.no_linear": "Nur eine lineare Bemaßung hat Punkte zum Hinzufügen oder Entfernen",
+ "annot.menu.orient_level": "Text waagerecht",
+ "annot.menu.orient_along": "Text entlang des Bauteils",
+ "annot.menu.orient_upright": "Text senkrecht",
+ "annot.menu.no_along": "Ein Raum hat keine Richtung, der der Text folgen kann",
+ "annot.menu.mark_reset": "Zurück an den automatischen Platz",
+ "annot.menu.no_mark_shift": "Diese Marke steht, wo das Programm sie hingesetzt hat"
 }

@@ -85,6 +85,8 @@ impl TagSel {
         let k = if self.scale > 0.0 { self.scale / 100.0 } else { 1.0 };
         let near = |t: &Tag| {
             let (w, h) = ddc_model::tag_size(t.cat, &t.text);
+            // an upright or turned tag stands on its side
+            let (w, h) = if t.angle.abs() > std::f64::consts::FRAC_PI_4 { (h, w) } else { (w, h) };
             (p.x - t.head.0).abs() <= w * k / 2.0 + r * 0.5 && (p.y - t.head.1).abs() <= h * k / 2.0 + r * 0.5
         };
         match self.other_level(ed) {
@@ -193,6 +195,12 @@ impl TagSel {
         run(ed, move |m| m.align_tags(&ids, how))
     }
 
+    /// Level, along the element or upright text for the selected tags, one undo step.
+    pub fn orient(&mut self, ed: &mut Editor, to: ddc_model::TagOrient) -> Result<bool, String> {
+        let ids = self.ids.clone();
+        run(ed, move |m| m.set_tag_orient(&ids, to))
+    }
+
     /// Del: removes the selected tags as one undo step.
     pub fn delete(&mut self, ed: &mut Editor) -> Result<bool, String> {
         self.drag = None;
@@ -242,6 +250,7 @@ enum Act {
     TagReset,
     TagUnbend,
     TagAlign(TagAlign),
+    TagOrient(ddc_model::TagOrient),
     TagDelete,
     DimFlip,
     DimText,
@@ -295,6 +304,14 @@ pub fn menu(
                     ] {
                         row(ui, key, "annot.menu.need_two", two, MenuTone::Normal, Act::TagAlign(how));
                     }
+                    let along = sel.iter().all(|t| t.cat != ddc_model::TagCat::Room);
+                    for (key, why, ok, to) in [
+                        ("annot.menu.orient_level", "", true, ddc_model::TagOrient::Horizontal),
+                        ("annot.menu.orient_along", "annot.menu.no_along", along, ddc_model::TagOrient::Along),
+                        ("annot.menu.orient_upright", "", true, ddc_model::TagOrient::Vertical),
+                    ] {
+                        row(ui, key, why, ok, MenuTone::Normal, Act::TagOrient(to));
+                    }
                     row(ui, "annot.menu.tag_delete", "", true, MenuTone::Danger, Act::TagDelete);
                 } else if let Some(d) = &dim {
                     let linear = matches!(d.geom, ddc_model::DimGeom::Linear(_));
@@ -316,6 +333,7 @@ pub fn menu(
         Some(Act::TagReset) => tags.reset(ed),
         Some(Act::TagUnbend) => tags.unbend(ed),
         Some(Act::TagAlign(how)) => tags.align(ed, how),
+        Some(Act::TagOrient(to)) => tags.orient(ed, to),
         Some(Act::TagDelete) => tags.delete(ed),
         Some(Act::DimFlip) => dims.flip(ed),
         Some(Act::DimText) => dims.reset_text(ed),

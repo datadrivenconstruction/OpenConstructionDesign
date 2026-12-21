@@ -272,3 +272,97 @@ fn an_old_file_gets_the_columns_and_opens_unchanged() {
     m2.set_dim_text(id, Some((0.5, 0.5))).unwrap();
     assert!(lin(&m2, lv, id).0.hand);
 }
+
+fn first_linear(m: &Model, lv: i64) -> Annot {
+    m.dims(lv).unwrap().into_iter().find(|d| matches!(d.geom, DimGeom::Linear(_))).unwrap()
+}
+
+fn points_of(m: &Model, d: &Annot) -> Vec<DimRef> {
+    d.spec.refs.iter().take(2).map(|r| DimRef::Point(m.dim_ref_point(r).unwrap().unwrap())).collect()
+}
+
+fn made_from(m: &Model, lv: i64, refs: &[DimRef]) -> usize {
+    m.dims(lv).unwrap().iter().filter(|d| d.spec.refs == refs).count()
+}
+
+#[test]
+fn a_dimension_whose_references_changed_is_never_made_again_beside_itself() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    m.add_grid(&GridSpec::line("A", (2.0, -3.0), (2.0, 6.0))).unwrap();
+    m.auto_dimension(lv).unwrap();
+    let n = m.dims(lv).unwrap().len();
+    let pick = first_linear(&m, lv);
+    let mut s = pick.spec.clone();
+    s.refs = points_of(&m, &pick);
+    m.update_dim(pick.id, &s).unwrap();
+    for _ in 0..3 {
+        m.auto_dimension(lv).unwrap();
+        assert_eq!(m.dims(lv).unwrap().len(), n, "no second chain beside the edited one");
+        assert_eq!(made_from(&m, lv, &pick.spec.refs), 0, "the old references are not made again");
+    }
+    assert!(m.dims(lv).unwrap().iter().any(|d| d.id == pick.id && d.hand));
+}
+
+#[test]
+fn a_wall_chain_with_a_moved_witness_is_not_doubled_by_the_next_run() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let south = ids(&m, "SELECT id FROM wall ORDER BY id")[0];
+    m.auto_dimension_walls(lv, &[south]).unwrap();
+    let all = m.dims(lv).unwrap();
+    let pick = all[0].clone();
+    let mut s = pick.spec.clone();
+    s.refs = points_of(&m, &pick);
+    m.update_dim(pick.id, &s).unwrap();
+    m.auto_dimension_walls(lv, &[south]).unwrap();
+    m.auto_dimension_walls(lv, &[south]).unwrap();
+    assert_eq!(m.dims(lv).unwrap().len(), all.len());
+    assert_eq!(made_from(&m, lv, &pick.spec.refs), 0);
+}
+
+#[test]
+fn a_dimension_split_and_merged_again_is_one_edited_dimension() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let id = m.add_dim(&DimSpec { auto: true, ..linear(lv, (0.0, 0.0), (6.0, 0.0)) }).unwrap();
+    let orig = m.dims(lv).unwrap()[0].spec.refs.clone();
+    let part = m.split_dim(id, DimRef::Point((2.0, 0.0))).unwrap();
+    assert_eq!(m.dims(lv).unwrap().len(), 2);
+    // neither piece is the chain the program would make, and the chain is not made beside them
+    assert_eq!(made_from(&m, lv, &orig), 0);
+    m.merge_dims(id, part).unwrap();
+    let merged = m.dims(lv).unwrap();
+    assert_eq!(merged.len(), 1);
+    assert!(merged[0].hand);
+}
+
+#[test]
+fn the_orientation_of_a_tag_follows_its_element_and_survives_rebuilds_undo_and_reopen() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let (_, t) = door_tag(&mut m, lv);
+    assert_eq!(tag(&m, lv, t).orient, TagOrient::Horizontal);
+    assert_eq!(tag(&m, lv, t).angle, 0.0);
+    assert_eq!(m.set_tag_orient(&[t], TagOrient::Vertical).unwrap(), 1);
+    assert!((tag(&m, lv, t).angle - std::f64::consts::FRAC_PI_2).abs() < 1e-12);
+    // the same again is no edit
+    assert_eq!(m.set_tag_orient(&[t], TagOrient::Vertical).unwrap(), 0);
+    assert_eq!(m.set_tag_orient(&[t], TagOrient::Along).unwrap(), 1);
+    let a = tag(&m, lv, t).angle;
+    assert!(a.abs() <= std::f64::consts::FRAC_PI_2 + 1e-9, "the text stays readable: {a}");
+    // a rebuilt set of tags and a reopened file keep it
+    let mut spec = tag(&m, lv, t).spec;
+    spec.offset = (spec.offset.0 + 0.5, spec.offset.1);
+    m.place_tags(&[spec]).unwrap();
+    assert_eq!(tag(&m, lv, t).orient, TagOrient::Along);
+    let back = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+    assert_eq!(tag(&back, lv, t).orient, TagOrient::Along);
+    // one undo step
+    m.undo().unwrap();
+    assert_eq!(tag(&m, lv, t).orient, TagOrient::Vertical);
+}
+
+#[test]
+fn a_readable_angle_along_an_element_never_turns_the_text_upside_down() {
+    for deg in [0.0f64, 30.0, 89.0, 90.0, 91.0, 135.0, 180.0, 225.0, 270.0, 315.0] {
+        let a = TagOrient::Along.angle(ddc_geom::v2(deg.to_radians().cos(), deg.to_radians().sin()));
+        assert!(a > -std::f64::consts::FRAC_PI_2 - 1e-9 && a <= std::f64::consts::FRAC_PI_2 + 1e-9, "{deg}: {a}");
+    }
+}

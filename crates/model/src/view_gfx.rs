@@ -1252,7 +1252,8 @@ impl Model {
     /// Removes view-hidden elements from the drawing primitives (plan, section, sheet).
     pub fn hide_in_drawing(&self, v: ViewKey, prims: &mut Vec<ViewPrim>) -> Result<(), Error> {
         self.view_paint(v)?.retain_prims(prims);
-        Ok(())
+        self.place_view_hands(v, prims)
+
     }
 }
 

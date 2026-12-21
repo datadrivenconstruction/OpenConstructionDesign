@@ -257,6 +257,7 @@ pub(super) const EXCLUDED: &[(&str, &str)] = &[
     ("mesh_material", "carried in Clip.materials, mesh ids remapped on paste"),
     ("boundary_link", "tied to host and wall ids, rebuilt from the sketch"),
     ("view_gfx", "project level"),
+    ("view_hand", "project level"),
     ("view_template", "project level"),
     ("view_filter", "project level"),
     ("object_style", "project level"),

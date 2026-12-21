@@ -18,5 +18,11 @@
  "annot.menu.no_bend": "引出線が折れているタグは選択されていません",
  "annot.menu.no_text_shift": "文字はすでに寸法線上にあります",
  "annot.menu.no_neighbour": "この線上の他の寸法はその点を共有していません",
- "annot.menu.no_linear": "点の追加・削除ができるのは直線寸法だけです"
+ "annot.menu.no_linear": "点の追加・削除ができるのは直線寸法だけです",
+ "annot.menu.orient_level": "文字を水平に",
+ "annot.menu.orient_along": "文字を部材に沿わせる",
+ "annot.menu.orient_upright": "文字を縦に",
+ "annot.menu.no_along": "部屋には文字が沿う向きがありません",
+ "annot.menu.mark_reset": "自動の位置に戻す",
+ "annot.menu.no_mark_shift": "この記号はプログラムが置いた位置にあります"
 }

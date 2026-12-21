@@ -20,7 +20,7 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
     if !crate::schema::has_col(db, "dim", "kind")? {
         return Ok(());
     }
-    for (col, ty) in [("hand", "INTEGER"), ("ex", "REAL"), ("ey", "REAL")] {
+    for (col, ty) in [("hand", "INTEGER"), ("ex", "REAL"), ("ey", "REAL"), ("rot", "INTEGER"), ("src", "TEXT")] {
         if !crate::schema::has_col(db, "dim", col)? {
             db.execute_batch(&format!("ALTER TABLE dim ADD COLUMN {col} {ty}"))?;
         }
@@ -35,10 +35,10 @@ pub(super) fn hand_ids(db: &Connection) -> Result<BTreeSet<i64>, Error> {
     Ok(v)
 }
 
-/// By tag id: placed by hand, elbow offset.
-pub(super) fn extras(db: &Connection, level: i64) -> Result<BTreeMap<i64, (bool, Option<P>)>, Error> {
+/// By tag id: placed by hand, elbow offset, orientation.
+pub(super) fn extras(db: &Connection, level: i64) -> Result<BTreeMap<i64, (bool, Option<P>, TagOrient)>, Error> {
     let mut st = db.prepare_cached(
-        "SELECT id, COALESCE(hand,0), ex, ey FROM dim WHERE kind='tag' AND level=?1",
+        "SELECT id, COALESCE(hand,0), ex, ey, COALESCE(rot,0) FROM dim WHERE kind='tag' AND level=?1",
     )?;
     let rows = st.query_map([level], |r| {
         Ok((
@@ -46,14 +46,60 @@ pub(super) fn extras(db: &Connection, level: i64) -> Result<BTreeMap<i64, (bool,
             r.get::<_, i64>(1)?,
             r.get::<_, Option<f64>>(2)?,
             r.get::<_, Option<f64>>(3)?,
+            r.get::<_, i64>(4)?,
         ))
     })?;
     let mut out = BTreeMap::new();
     for row in rows {
-        let (id, hand, ex, ey) = row?;
-        out.insert(id, (hand & 1 == 1, ex.zip(ey)));
+        let (id, hand, ex, ey, rot) = row?;
+        out.insert(id, (hand & 1 == 1, ex.zip(ey), TagOrient::of(rot)));
     }
     Ok(out)
+}
+
+/// How the text of a tag stands: level, along the element it tags, or upright.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TagOrient {
+    #[default]
+    Horizontal,
+    Along,
+    Vertical,
+}
+
+impl TagOrient {
+    pub(super) fn of(code: i64) -> Self {
+        match code {
+            1 => Self::Along,
+            2 => Self::Vertical,
+            _ => Self::Horizontal,
+        }
+    }
+    fn code(self) -> i64 {
+        match self {
+            Self::Horizontal => 0,
+            Self::Along => 1,
+            Self::Vertical => 2,
+        }
+    }
+    /// Angle of the text, rad, counter-clockwise, kept readable (between -90 and 90 degrees);
+    /// `along` is the direction of the host element.
+    pub fn angle(self, along: ddc_geom::V2) -> f64 {
+        match self {
+            Self::Horizontal => 0.0,
+            Self::Vertical => std::f64::consts::FRAC_PI_2,
+            Self::Along => {
+                let a = along.y.atan2(along.x);
+                let h = std::f64::consts::FRAC_PI_2;
+                if a > h + 1e-9 {
+                    a - std::f64::consts::PI
+                } else if a <= -h + 1e-9 {
+                    a + std::f64::consts::PI
+                } else {
+                    a
+                }
+            }
+        }
+    }
 }
 
 /// How tags line up on their heads.
@@ -84,7 +130,58 @@ fn spec_of(db: &Connection, id: i64) -> Result<DimSpec, Error> {
 }
 
 /// Writes a whole spec into row `id`; the row counts as edited by hand, its text shift is dropped.
+/// A dimension whose references change keeps the references it was made with in `dim.src`
+/// ('|' between them), so that a repeated auto-dimensioning knows it has been dealt with and does
+/// not make the same chain again beside the edited one.
+pub(crate) fn note_source(db: &Connection, id: i64, new_refs: &str) -> Result<(), Error> {
+    let row: Option<(String, Option<String>)> = db
+        .query_row("SELECT refs, src FROM dim WHERE id=?1 AND kind='linear'", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?;
+    let Some((old, src)) = row.filter(|r| r.0 != new_refs) else {
+        return Ok(());
+    };
+    let mut set = src_set(src.as_deref());
+    set.insert(old);
+    db.execute("UPDATE dim SET src=?2 WHERE id=?1", params![id, set.into_iter().collect::<Vec<_>>().join("|")])?;
+    Ok(())
+}
+
+fn src_set(src: Option<&str>) -> BTreeSet<String> {
+    src.unwrap_or_default().split('|').filter(|s| !s.is_empty()).map(String::from).collect()
+}
+
+/// Every reference list that a hand edited dimension of `level` stands for: its own and those it
+/// was made from. `auto`: only the dimensions the auto-dimensioning made.
+pub(crate) fn dealt_with(db: &Connection, level: i64, auto: bool) -> Result<BTreeSet<String>, Error> {
+    let mut st = db.prepare(
+        "SELECT refs, src FROM dim WHERE level=?1 AND auto=?2 AND kind='linear' AND COALESCE(hand,0)&1=1",
+    )?;
+    let rows = st.query_map(params![level, auto as i64], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)))?;
+    let mut out = BTreeSet::new();
+    for row in rows {
+        let (refs, src) = row?;
+        out.insert(refs);
+        out.extend(src_set(src.as_deref()));
+    }
+    Ok(out)
+}
+
+/// `second` is taken into `first`: what `second` stood for stays dealt with.
+fn absorb_source(db: &Connection, first: i64, second: i64) -> Result<(), Error> {
+    let row: Option<(String, Option<String>)> = db
+        .query_row("SELECT refs, src FROM dim WHERE id=?1", [second], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?;
+    let Some((refs, src)) = row else { return Ok(()) };
+    let own: Option<String> = db.query_row("SELECT src FROM dim WHERE id=?1", [first], |r| r.get(0))?;
+    let mut set = src_set(own.as_deref());
+    set.extend(src_set(src.as_deref()));
+    set.insert(refs);
+    db.execute("UPDATE dim SET src=?2 WHERE id=?1", params![first, set.into_iter().collect::<Vec<_>>().join("|")])?;
+    Ok(())
+}
+
 fn write_spec(db: &Connection, id: i64, s: &DimSpec) -> Result<(), Error> {
+    note_source(db, id, &refs_text(&s.refs))?;
     db.execute(
         "UPDATE dim SET level=?2,kind=?3,refs=?4,dx=?5,dy=?6,side=?7,offset=?8,tier=?9,auto=?10,
          hand=COALESCE(hand,0)|1,ex=NULL,ey=NULL WHERE id=?1",
@@ -279,6 +376,27 @@ impl Model {
         self.drag_tags(&moves)
     }
 
+    /// Sets how the text of the tags `ids` stands, one operation; the count that changed.
+    pub fn set_tag_orient(&mut self, ids: &[i64], to: TagOrient) -> Result<usize, Error> {
+        let ids: BTreeSet<i64> = ids.iter().copied().collect();
+        self.op("tag_orient", |db| {
+            let mut inv = Inv::default();
+            let mut n = 0;
+            for id in &ids {
+                let now: Option<i64> = db
+                    .query_row("SELECT COALESCE(rot,0) FROM dim WHERE id=?1 AND kind='tag'", [id], |r| r.get(0))
+                    .optional()?;
+                if !matches!(now, Some(c) if c != to.code()) {
+                    continue;
+                }
+                inv = inv.restore(db, "dim", "id", *id)?;
+                db.execute("UPDATE dim SET rot=?2 WHERE id=?1", params![id, to.code()])?;
+                n += 1;
+            }
+            Ok((n, *ids.iter().next().unwrap_or(&0), inv))
+        })
+    }
+
     /// Deletes several tags in one operation (one undo step); the count deleted.
     pub fn delete_tags(&mut self, ids: &[i64]) -> Result<usize, Error> {
         let all: BTreeSet<i64> = tag_rows(&self.db, None)?.into_iter().map(|t| t.0).collect();
@@ -363,7 +481,7 @@ impl Model {
             let inv = Inv::default().restore(db, "dim", "id", id)?;
             write_spec(db, id, &s1)?;
             let nid = super::super::insert(db, &s2)?;
-            db.execute("UPDATE dim SET hand=1 WHERE id=?1", [nid])?;
+            db.execute("UPDATE dim SET hand=1, src=(SELECT src FROM dim WHERE id=?1) WHERE id=?2", [id, nid])?;
             Ok((nid, nid, Inv::default().delete("dim", "id", nid).then(inv)))
         })
     }
@@ -415,6 +533,7 @@ impl Model {
             let mut inv = Inv::default().restore(db, "dim", "id", first)?;
             inv = inv.restore(db, "dim", "id", second)?;
             write_spec(db, first, &m)?;
+            absorb_source(db, first, second)?;
             db.execute("DELETE FROM dim WHERE id=?1", [second])?;
             Ok(((), first, inv))
         })

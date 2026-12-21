@@ -18,5 +18,11 @@
  "annot.menu.no_bend": "Ninguna etiqueta seleccionada tiene la línea quebrada",
  "annot.menu.no_text_shift": "El texto ya está sobre su línea",
  "annot.menu.no_neighbour": "Ninguna otra cota de esta línea comparte ese punto",
- "annot.menu.no_linear": "Solo una cota lineal tiene puntos que añadir o quitar"
+ "annot.menu.no_linear": "Solo una cota lineal tiene puntos que añadir o quitar",
+ "annot.menu.orient_level": "Texto horizontal",
+ "annot.menu.orient_along": "Texto a lo largo del elemento",
+ "annot.menu.orient_upright": "Texto vertical",
+ "annot.menu.no_along": "Un recinto no tiene dirección que seguir",
+ "annot.menu.mark_reset": "Volver al lugar automático",
+ "annot.menu.no_mark_shift": "Esta marca está donde la puso el programa"
 }

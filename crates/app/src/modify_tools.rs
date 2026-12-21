@@ -37,6 +37,8 @@ mod line_tools_tests;
 pub mod tags;
 #[path = "tools/tag_hand.rs"]
 pub mod tag_hand;
+#[path = "tools/ann_edit.rs"]
+pub mod ann_edit;
 use tags::{AnnMode, AnnOut, AnnTool, TagAllDlg, TagEdit};
 #[path = "tools/sel_panels.rs"]
 mod sel_panels;

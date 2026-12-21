@@ -18,5 +18,11 @@
  "annot.menu.no_bend": "No selected tag has a bent leader",
  "annot.menu.no_text_shift": "The text already sits on its line",
  "annot.menu.no_neighbour": "No other dimension of this line shares that point",
- "annot.menu.no_linear": "Only a linear dimension has points to add or remove"
+ "annot.menu.no_linear": "Only a linear dimension has points to add or remove",
+ "annot.menu.orient_level": "Text level",
+ "annot.menu.orient_along": "Text along the element",
+ "annot.menu.orient_upright": "Text upright",
+ "annot.menu.no_along": "A room has no direction to follow",
+ "annot.menu.mark_reset": "Back to the automatic place",
+ "annot.menu.no_mark_shift": "This mark stands where the program put it"
 }

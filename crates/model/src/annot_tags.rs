@@ -106,6 +106,9 @@ pub struct Tag {
     pub hand: bool,
     /// Elbow of the leader (anchor → elbow → tag), when the user bent it.
     pub elbow: Option<P>,
+    /// How the text stands, and the angle that gives, rad (0 level).
+    pub orient: hand::TagOrient,
+    pub angle: f64,
 }
 
 /// Host in plan: category, level, point, wall normal (for openings and walls), text.
@@ -855,6 +858,8 @@ impl Model {
                     head: (head.x, head.y),
                     text: i.text,
                     hand: extra.get(&id).is_some_and(|e| e.0),
+                    orient: extra.get(&id).map_or_else(Default::default, |e| e.2),
+                    angle: extra.get(&id).map_or(0.0, |e| e.2.angle(i.along)),
                     elbow: extra
                         .get(&id)
                         .and_then(|e| e.1)
@@ -1017,6 +1022,8 @@ pub(super) fn replace_linear(
             .collect::<Result<_, _>>()?;
         v
     };
+    // what an edited dimension was made from counts as made: its chain is not made again beside it
+    let dealt = dealt_with(db, level, false)?;
     let mut ids = vec![];
     let mut seen = BTreeSet::new();
     for s in specs {
@@ -1026,7 +1033,7 @@ pub(super) fn replace_linear(
             continue;
         }
         // a dimension the user edited stays as it is; the same one is not made again
-        if old.iter().any(|(_, k, r, hand)| *hand && *r == refs && k == "linear") {
+        if dealt.contains(&refs) {
             continue;
         }
         for (id, k, r, _) in &old {
@@ -1221,8 +1228,8 @@ impl Model {
 mod bins;
 #[path = "annot_hand.rs"]
 mod hand;
-pub use hand::TagAlign;
-pub(crate) use hand::migrate as hand_migrate;
+pub use hand::{TagAlign, TagOrient};
+pub(crate) use hand::{dealt_with, migrate as hand_migrate, note_source};
 
 #[cfg(test)]
 #[path = "annot_tags_tests.rs"]

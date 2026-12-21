@@ -1066,7 +1066,13 @@ pub fn compose_stamped(
                     let (c, at) = (tf(tag.head), tf(tag.anchor));
                     let (lines, _) = declutter::tag_words(tag, &unit, &sep, show, th, c, &walls);
                     let (hw, hh) = tag_half(tag.cat, &lines, th);
-                    blocks.push([c[0] - hw, c[1] - hh, c[0] + hw, c[1] + hh]);
+                    // a turned tag (along its element, upright): frame and text turn about the head
+                    let (sn, cs) = tag.angle.sin_cos();
+                    let turn = |q: [f64; 2]| {
+                        [c[0] + (q[0] - c[0]) * cs - (q[1] - c[1]) * sn, c[1] + (q[0] - c[0]) * sn + (q[1] - c[1]) * cs]
+                    };
+                    let (bx, by) = (hw * cs.abs() + hh * sn.abs(), hw * sn.abs() + hh * cs.abs());
+                    blocks.push([c[0] - bx, c[1] - by, c[0] + bx, c[1] + by]);
                     let frame = match tag.cat {
                         TagCat::Window => {
                             let k = hh * 0.6;
@@ -1088,16 +1094,16 @@ pub fn compose_stamped(
                         ],
                     };
                     if !frame.is_empty() {
-                        pen.line(frame, true, wt.thin, TAGS);
+                        pen.line(frame.into_iter().map(turn).collect(), true, wt.thin, TAGS);
                     }
-                    let outside = (at[0] - c[0]).abs() > hw || (at[1] - c[1]).abs() > hh;
+                    let outside = (at[0] - c[0]).abs() > bx || (at[1] - c[1]).abs() > by;
                     if tag.spec.leader && outside {
                         // a bent leader runs from the frame to the elbow, then to the host
                         let elbow = tag.elbow.map(|e| tf(e));
                         let aim = elbow.unwrap_or(at);
                         let from = [
-                            aim[0].clamp(c[0] - hw, c[0] + hw),
-                            aim[1].clamp(c[1] - hh, c[1] + hh),
+                            aim[0].clamp(c[0] - bx, c[0] + bx),
+                            aim[1].clamp(c[1] - by, c[1] + by),
                         ];
                         let mut path = vec![from];
                         path.extend(elbow);
@@ -1111,7 +1117,7 @@ pub fn compose_stamped(
                     let n = lines.len() as f64;
                     for (i, l) in lines.iter().enumerate() {
                         let y = c[1] + (n - 1.0) * th * 0.8 - i as f64 * th * 1.6 - th * 0.4;
-                        pen.text([c[0] - text_w(l, th) / 2.0, y], th, 0.0, l, TAGS);
+                        pen.text(turn([c[0] - text_w(l, th) / 2.0, y]), th, tag.angle.to_degrees(), l, TAGS);
                     }
                 }
                 ViewPrim::Grid {

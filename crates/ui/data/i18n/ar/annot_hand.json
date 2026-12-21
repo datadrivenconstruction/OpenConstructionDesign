@@ -18,5 +18,11 @@
  "annot.menu.no_bend": "لا يوجد وسم محدد له خط إشارة مكسور",
  "annot.menu.no_text_shift": "النص موجود بالفعل على خطه",
  "annot.menu.no_neighbour": "لا يشترك أي قياس آخر على هذا الخط في هذه النقطة",
- "annot.menu.no_linear": "القياس الخطي فقط له نقاط للإضافة أو الإزالة"
+ "annot.menu.no_linear": "القياس الخطي فقط له نقاط للإضافة أو الإزالة",
+ "annot.menu.orient_level": "نص أفقي",
+ "annot.menu.orient_along": "نص بمحاذاة العنصر",
+ "annot.menu.orient_upright": "نص عمودي",
+ "annot.menu.no_along": "الغرفة ليس لها اتجاه يتبعه النص",
+ "annot.menu.mark_reset": "العودة إلى المكان التلقائي",
+ "annot.menu.no_mark_shift": "هذه العلامة في المكان الذي وضعها فيه البرنامج"
 }

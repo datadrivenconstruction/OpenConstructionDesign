@@ -763,6 +763,7 @@ impl Model {
         }
         self.op("dim_update", |db| {
             let inv = Inv::default().restore(db, "dim", "id", id)?;
+            note_source(db, id, &refs_text(&s.refs))?;
             let n = db.execute(
                 "UPDATE dim SET level=?2,kind=?3,refs=?4,dx=?5,dy=?6,side=?7,offset=?8,tier=?9,auto=?10,hand=COALESCE(hand,0)|1 WHERE id=?1",
                 params![id, s.level, s.kind.code(), refs_text(&s.refs), s.dir.0, s.dir.1, s.side, s.offset, s.tier, s.auto as i64],
@@ -823,13 +824,7 @@ impl Model {
             specs = grid_specs(level, &self.plan_grid_axes(level)?.into_iter().map(|g| g.0).collect::<Vec<_>>());
         }
         // a dimension the user edited stays as it is and is not made again
-        let kept: std::collections::BTreeSet<String> = {
-            let mut st = self.db.prepare(
-                "SELECT refs FROM dim WHERE level=?1 AND auto=1 AND kind='linear' AND COALESCE(hand,0)&1=1",
-            )?;
-            let v = st.query_map([level], |r| r.get(0))?.collect::<Result<_, _>>()?;
-            v
-        };
+        let kept = dealt_with(&self.db, level, true)?;
         specs.retain(|s| s.kind != DimKind::Linear || !kept.contains(&refs_text(&s.refs)));
         self.op("dim_auto", |db| {
             let old: Vec<i64> = {
@@ -1188,8 +1183,8 @@ fn auto_specs(db: &Connection, level: i64) -> Result<Vec<DimSpec>, Error> {
 mod chain;
 #[path = "annot_tags.rs"]
 mod tags;
-pub(crate) use tags::{cascade, hand_migrate, issues as tag_issues};
-pub use tags::{next_mark, tag_size, AnnotLoss, Tag, TagAlign, TagCat, TagHost, TagSpec, TagText};
+pub(crate) use tags::{cascade, dealt_with, hand_migrate, issues as tag_issues, note_source};
+pub use tags::{next_mark, tag_size, AnnotLoss, Tag, TagAlign, TagCat, TagOrient, TagHost, TagSpec, TagText};
 
 #[cfg(test)]
 #[path = "annot_tests.rs"]

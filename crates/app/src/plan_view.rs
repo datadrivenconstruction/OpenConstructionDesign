@@ -1853,7 +1853,8 @@ impl PlanView {
         let r = 8.0 / self.scale;
         let primary = egui::PointerButton::Primary;
         if resp.drag_started_by(primary) {
-            if let Some(p) = resp.interact_pointer_pos() {
+            // the button went down before the drag was noticed: pick where it went down
+            if let Some(p) = resp.ctx.input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos()) {
                 if self.tag_sel.press(ed, to_w(p), r, shift) {
                     self.dims.id = None;
                 }
@@ -1916,7 +1917,7 @@ impl PlanView {
         let r = 8.0 / self.scale;
         let primary = egui::PointerButton::Primary;
         if resp.drag_started_by(primary) {
-            if let Some(p) = resp.interact_pointer_pos() {
+            if let Some(p) = resp.ctx.input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos()) {
                 let w = to_w(p);
                 let elem = dims::element_at(ed, w, r, |s| self.b.vis.visible(ed, s));
                 self.dims.press(ed, w, r, elem);

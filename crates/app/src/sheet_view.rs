@@ -29,10 +29,11 @@ use crate::status::Severity;
 use crate::ui_kit::Tokens;
 use crate::units::Units;
 
-mod annot_edit;
 mod dset;
 #[cfg(test)]
 mod dset_tests;
+#[cfg(test)]
+mod ann_pointer_tests;
 mod pens_ui;
 #[cfg(test)]
 mod pens_ui_tests;
@@ -118,7 +119,7 @@ pub struct Sheets {
     pub active_vp: Option<i64>,
     crop: Option<CropDrag>,
     /// Tags and dimensions of the active plan viewport.
-    ann: annot_edit::SheetAnn,
+    ann: crate::modify_tools::ann_edit::AnnEdit,
     title_buf: Option<(i64, String)>,
     open_view: Option<ViewRef>,
     pub props: Option<Props>,
@@ -142,6 +143,35 @@ pub struct Sheets {
     cloud: Option<Vec<[f64; 2]>>,
     /// A markup being drawn on the sheet.
     redline: Option<redline::Draft>,
+}
+
+/// The level of a plan viewport; other views have no tags and dimensions of a level.
+fn plan_of(def: &ViewportDef) -> Option<i64> {
+    match def.view {
+        ViewRef::Plan { level, .. } => Some(level),
+        _ => None,
+    }
+}
+
+/// The model point (m) under sheet point `s` (mm) of a plan viewport.
+fn model_at(pl: &io::Placed, def: &ViewportDef, s: [f64; 2]) -> ddc_geom::V2 {
+    ddc_geom::v2(
+        pl.model_c[0] + (s[0] - def.center.0) * pl.scale / 1000.0,
+        pl.model_c[1] + (s[1] - def.center.1) * pl.scale / 1000.0,
+    )
+}
+
+/// The sheet point (mm) of a model point of a plan viewport.
+fn sheet_at(pl: &io::Placed, def: &ViewportDef, q: ddc_geom::V2) -> [f64; 2] {
+    [
+        def.center.0 + (q.x - pl.model_c[0]) * 1000.0 / pl.scale,
+        def.center.1 + (q.y - pl.model_c[1]) * 1000.0 / pl.scale,
+    ]
+}
+
+/// The pick margin of 8 screen pixels in model metres (`k` pixels to a sheet mm).
+fn ann_r(pl: &io::Placed, k: f32) -> f64 {
+    8.0 / f64::from(k.max(1e-3)) * pl.scale / 1000.0
 }
 
 /// Confirmation card of a sheet delete: what goes away with the sheet.
@@ -1129,7 +1159,10 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                 }
                 None => {
                     // a tag or a dimension of the plan under the pointer is edited, else the view pans
-                    let took = st.ann.press(ed, *v, pl, def, to_m(p), k, mods.shift);
+                    let took = plan_of(def).is_some_and(|lv| {
+                        st.ann.bind(*v, lv, pl.scale);
+                        st.ann.press(ed, model_at(pl, def, to_m(p)), ann_r(pl, k), mods.shift)
+                    });
                     st.pan = !took;
                 }
             }
@@ -1160,7 +1193,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                 }
                 cd.crop = c;
             } else if let (true, Some((_, pl, def))) = (st.ann.active(), &act) {
-                st.ann.moved(pl, def, to_m(p));
+                st.ann.moved(model_at(pl, def, to_m(p)));
             } else if let Some(g) = st.drag.as_mut() {
                 let pm = to_m(p);
                 let raw = [pm[0] - g.start[0], pm[1] - g.start[1]];
@@ -1205,17 +1238,23 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
     }
     if let (true, Some((v, pl, def))) = (resp.clicked(), &act) {
         if let Some(p) = resp.interact_pointer_pos() {
-            st.ann.click(ed, *v, pl, def, to_m(p), k, mods.shift);
+            if let Some(lv) = plan_of(def) {
+                st.ann.bind(*v, lv, pl.scale);
+                st.ann.click(ed, model_at(pl, def, to_m(p)), ann_r(pl, k), mods.shift);
+            }
         }
     }
     if let (true, Some((v, pl, def))) = (resp.secondary_clicked(), &act) {
         if let Some(p) = resp.interact_pointer_pos() {
-            st.ann.pick(ed, *v, pl, def, p, to_m(p), k);
+            if let Some(lv) = plan_of(def) {
+                st.ann.bind(*v, lv, pl.scale);
+                st.ann.pick(ed, lv, p, model_at(pl, def, to_m(p)), ann_r(pl, k));
+            }
         }
     }
     if let Some((_, pl, def)) = &act {
-        st.ann.draw(ed, &painter, pl, def, &to_s, t);
-        st.ann.show_menu(ui, ed, pl, k);
+        st.ann.draw(ed, &painter, &|q| to_s(sheet_at(pl, def, q)), t);
+        st.ann.show_menu(ui, ed, ann_r(pl, k));
     }
     if resp.clicked() && act.is_none() {
         if let Some(p) = resp.interact_pointer_pos() {
