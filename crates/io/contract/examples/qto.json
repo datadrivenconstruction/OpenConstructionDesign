@@ -1,0 +1,41 @@
+{
+  "schema": "ddc-qto/1",
+  "revision_id": "00000000-0000-4000-8000-000000000002",
+  "parent_revision_id": "00000000-0000-4000-8000-000000000001",
+  "duplicate_keys": [],
+  "lines": [
+    {
+      "system": "DIN 276",
+      "code": "331",
+      "kind": "area_m2",
+      "now": "13",
+      "before": "18",
+      "delta": "-5",
+      "elements": 2,
+      "added": [
+        "wall/4"
+      ],
+      "removed": [
+        "wall/2",
+        "wall/3"
+      ],
+      "changed": [
+        "wall/1"
+      ]
+    },
+    {
+      "system": "DIN 276",
+      "code": "332",
+      "kind": "area_m2",
+      "now": "5",
+      "before": "0",
+      "delta": "5",
+      "elements": 1,
+      "added": [
+        "wall/2"
+      ],
+      "removed": [],
+      "changed": []
+    }
+  ]
+}

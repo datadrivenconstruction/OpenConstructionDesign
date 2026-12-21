@@ -34,6 +34,7 @@ mod facade;
 #[cfg(test)]
 mod fit_audit;
 pub mod fire;
+pub mod fit_room;
 mod fit_rules;
 pub mod footprint;
 mod foundation;
@@ -90,7 +91,7 @@ pub use design::{Balconies, Design, FacadeSystem, Massing, Structure};
 pub use ddc_geom::axes::axis_letter;
 pub use foundation::{plan_foundation, FoundationPlan, StripPlan};
 pub use gates::{check_project, Gates};
-pub use hvac::air_ports;
+pub use hvac::{air_ports, room_air};
 pub use keys::{project_keys, ProjectKeys, StoreyKeys, KEY_SCHEME};
 pub use shell::{envelope as shell_envelope, GShell, ShellPatch, ShellReport, ROOF_LAYER_NAMES};
 pub use programme::{default_programme, Programme};

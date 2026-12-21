@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Pläne bearbeiten",
  "api.cmd.write_documents": "Texte der Projektdokumente",
  "ai.tool.edit_sheets": "Pläne bearbeiten",
- "ai.tool.write_documents": "Texte der Projektdokumente"
+ "ai.tool.write_documents": "Texte der Projektdokumente",
+ "doctext.sec.register": "Pläne",
+ "doctext.col.paper": "Format",
+ "doctext.pack": "Vorlagenpaket",
+ "doctext.pack.none": "Vorlagenpaket wählen",
+ "doctext.pack.apply": "Anwenden",
+ "doctext.pack.hint": "Setzt Dokumenttitel und Kapiteltexte für das Land; eigene Texte bleiben",
+ "doctext.pack.done": "Vorlagenpaket angewendet: {name}",
+ "doctext.pack.failed": "Vorlagenpaket nicht angewendet: {error}"
 }

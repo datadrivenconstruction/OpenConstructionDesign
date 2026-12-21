@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "Annulla il passo più recente del registro delle modifiche",
  "api.cmd.redo_step": "Ripristina il passo annullato",
  "api.cmd.check_ids": "Verifica il modello con un IDS",
+ "api.cmd.export_ids_report": "Salva il rapporto del controllo IDS",
+ "api.cmd.ids_to_issues": "Segnalazioni dagli errori IDS",
  "api.cmd.open_sample": "Apri il progetto di esempio",
  "api.cmd.list_versions": "Elenca le versioni salvate del progetto",
  "api.cmd.compare_versions": "Confronta due versioni salvate",

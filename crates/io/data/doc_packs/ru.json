@@ -1,0 +1,19 @@
+{
+ "id": "ru",
+ "name": "Русский",
+ "documents": {
+  "doc:description": { "title": "Пояснительная записка" },
+  "doc:specification": { "title": "Спецификация материалов" },
+  "doc:rooms": { "title": "Ведомость помещений" },
+  "doc:register": { "title": "Ведомость чертежей", "chapters": ["register"] }
+ },
+ "texts": {
+  "summary": "Записка описывает здание по адресу {site.address} для заказчика {site.client}. Этажей: {building.storeys}, размеры в плане: {building.size}. Площадь помещений по полу: {areas.net}, из неё полезная: {areas.usable}.",
+  "site": "Участок расположен по адресу {site.address}. Заказчик: {site.client}.",
+  "building": "Число этажей: {building.storeys}. Высота здания: {building.height}. Размеры в плане: {building.size}.",
+  "areas": "Общая площадь: {areas.gross}. Площадь всех помещений: {areas.net}. Полезная площадь: {areas.usable}. Объём: {areas.volume}.",
+  "construction": "Стены: {construction.walls}. Перекрытия: {construction.floors}. Кровля: {construction.roof}.",
+  "structure": "Несущая система: {structure.system}. Расчётные нагрузки: {structure.loads}.",
+  "assumptions": "Все количества берутся из модели. Применённые нормы: {assumptions.standards}."
+ }
+}

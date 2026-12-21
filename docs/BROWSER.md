@@ -124,6 +124,12 @@ CC_wasm32_unknown_unknown=clang AR_wasm32_unknown_unknown=llvm-ar \
 
 CI runs this check on every change, and the workflow `web-bundle` builds the bundle on demand.
 
+The gate also builds the bundle and drives it in a real Chromium (`web-editor-tests.yml`,
+`tools/web/editor_test.py PKG`): the demo project loads, a click on a wall opens its properties,
+plan and 3D switch, the project tree folds, the AI panel opens without sending anything, a big file
+asks first. The canvas has no DOM, so the test reads what the last frame painted through
+`WebEditor.watch_screen(true)` and `WebEditor.screen()` (text with its place, in CSS pixels).
+
 ## How the ERP talks to the editor
 
 The ERP imports `ddc-editor.js` and calls `mount(element, host)`. Every message in both directions

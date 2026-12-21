@@ -81,6 +81,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("check_requirements", check_requirements),
     ("requirements_report", requirements_report),
     ("check_ids", super::ids_tool::check_ids),
+    ("export_ids_report", super::ids_tool::export_ids_report),
 ];
 
 /// "N of M lack X": the gaps as refs and a frozen set, which the fill targets as `{"set": id}`.
@@ -569,24 +570,29 @@ fn family_twins(all: &[Row], hits: &[&Row], by_cat: &HashMap<String, usize>) -> 
     (!out.is_empty()).then_some(J::Object(out))
 }
 
-/// Columns and beams of the target as quantities for the estimate: volume and surface from the
+/// Columns, beams and masses of the target as quantities for the estimate: volume and surface from the
 /// member tables, the length of a beam, the storey and the type name of its row.
 fn member_qtys(c: &Core, want: &std::collections::HashSet<(String, i64)>) -> Vec<ddc_io::takeoff::MemberQty> {
     let all = rows::listed(&c.ed);
     let levels = level_lookup(c);
     let row: HashMap<(&'static str, i64), &Row> =
-        all.iter().filter(|r| r.cat == "column" || r.cat == "beam").map(|r| ((rows::key_of(r).table(), r.id()), r)).collect();
+        all.iter().filter(|r| r.cat == "column" || r.cat == "beam" || r.cat == "mass").map(|r| ((rows::key_of(r).table(), r.id()), r)).collect();
     rows::element_materials(&c.ed.model)
         .into_iter()
-        .filter(|q| (q.table == "col" || q.table == "beam") && want.contains(&(q.table.to_string(), q.id)))
+        .filter(|q| (q.table == "col" || q.table == "beam" || q.table == "mass") && want.contains(&(q.table.to_string(), q.id)))
         .map(|q| {
             let r = row.get(&(q.table, q.id));
             ddc_io::takeoff::MemberQty {
                 element_key: format!("{}:{}", q.table, q.id),
-                element_type: if q.table == "col" { "Column" } else { "Beam" }.into(),
+                element_type: match q.table {
+                    "col" => "Column",
+                    "mass" => "Mass",
+                    _ => "Beam",
+                }
+                .into(),
                 storey: r.and_then(|r| levels.get(&r.level).cloned()),
                 type_name: r.map(|r| r.ty.clone()).unwrap_or_default(),
-                material: q.material,
+                material: q.label(),
                 length_m: r.and_then(|r| r.nums.iter().find(|n| n.0 == "length").map(|n| n.1)),
                 surface_m2: q.area,
                 volume_m3: q.volume,
@@ -1220,7 +1226,7 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         std::collections::HashSet::new();
     if group_by == "material" {
         for ((q, kg), con) in mats.iter().zip(&kgs).zip(&cons) {
-            let g = groups.entry(q.material.clone()).or_default();
+            let g = groups.entry(q.label()).or_default();
             g.volume += q.volume;
             g.kg += kg;
             g.concrete += con;

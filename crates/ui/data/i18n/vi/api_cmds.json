@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "Hoàn tác bước mới nhất của nhật ký",
  "api.cmd.redo_step": "Làm lại bước vừa được hoàn tác",
  "api.cmd.check_ids": "Kiểm tra mô hình theo IDS",
+ "api.cmd.export_ids_report": "Lưu báo cáo kiểm tra IDS",
+ "api.cmd.ids_to_issues": "Vấn đề từ các lỗi IDS",
  "api.cmd.open_sample": "Mở dự án mẫu",
  "api.cmd.list_versions": "Liệt kê các phiên bản đã lưu của dự án",
  "api.cmd.compare_versions": "So sánh hai phiên bản đã lưu",

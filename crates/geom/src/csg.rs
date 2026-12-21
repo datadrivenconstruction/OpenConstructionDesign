@@ -306,6 +306,16 @@ impl Body {
     }
 
     pub fn boolean(&self, other: &Body, op: BoolOp, tol: Tol) -> Body {
+        if op == BoolOp::Subtract {
+            if let Some(b) = crate::csg_fast::through_hole(self, other, tol.length) {
+                return b;
+            }
+        }
+        self.boolean_general(other, op, tol)
+    }
+
+    /// [`Body::boolean`] without the closed-form cases of `csg_fast`.
+    pub fn boolean_general(&self, other: &Body, op: BoolOp, tol: Tol) -> Body {
         let raw = boolean(self, other, op, tol.length);
         // stopped mid-way: a partial body the fallible caller drops, no repair passes on it
         if crate::cancel::requested() {

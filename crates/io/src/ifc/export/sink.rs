@@ -288,7 +288,10 @@ pub fn export_ifc_to(
     let (step, g) = run(model, step)?;
     step.alive()?;
     let sink = step.into_sink().ok_or("export lost its sink")?;
+    let sp = ddc_model::perf::span("ifc.finish");
     let bytes = sink.finish()?;
+    drop(sp);
+    let _sp = ddc_model::perf::span("ifc.stats");
     stats_of(model, &g, bytes)
 }
 

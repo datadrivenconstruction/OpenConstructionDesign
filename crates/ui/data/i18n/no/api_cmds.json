@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "Ta tilbake det nyeste steget i angrelogg",
  "api.cmd.redo_step": "Gjenopprett steget som ble tatt tilbake",
  "api.cmd.check_ids": "Kontroller modellen mot en IDS",
+ "api.cmd.export_ids_report": "Lagre IDS-kontrollrapporten",
+ "api.cmd.ids_to_issues": "Saker fra IDS-feil",
  "api.cmd.open_sample": "Åpne eksempelprosjektet",
  "api.cmd.list_versions": "List lagrede versjoner av prosjektet",
  "api.cmd.compare_versions": "Sammenlign to lagrede versjoner",

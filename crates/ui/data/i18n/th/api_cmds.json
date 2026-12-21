@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "ย้อนขั้นตอนล่าสุดของบันทึกการย้อนกลับ",
  "api.cmd.redo_step": "นำขั้นตอนที่ถูกย้อนกลับกลับมา",
  "api.cmd.check_ids": "ตรวจโมเดลเทียบกับ IDS",
+ "api.cmd.export_ids_report": "บันทึกรายงานการตรวจ IDS",
+ "api.cmd.ids_to_issues": "ปัญหาจากรายการที่ไม่ผ่าน IDS",
  "api.cmd.open_sample": "เปิดโปรเจกต์ตัวอย่าง",
  "api.cmd.list_versions": "แสดงรายการเวอร์ชันที่เก็บไว้ของโปรเจกต์",
  "api.cmd.compare_versions": "เปรียบเทียบเวอร์ชันที่เก็บไว้สองเวอร์ชัน",

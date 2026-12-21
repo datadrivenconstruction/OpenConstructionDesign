@@ -62,6 +62,7 @@
  "opt.mullion_d": "Profondità montante",
  "browser.plan": "Pianta",
  "browser.open": "Apri",
+ "browser.open_tip": "Fai doppio clic per aprire",
  "browser.flip": "Inverti direzione di vista",
  "browser.delete": "Elimina",
  "empty.families.title": "Nessuna famiglia in uso per ora",

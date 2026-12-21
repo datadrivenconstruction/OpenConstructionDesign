@@ -225,7 +225,7 @@ limits! {
     SELF_CHECK_MODEL = "self_check_model", 16, MiB, G, "a bigger model is not copied and rendered for the self-check: it would hold up the answer",
         tools: [], doc: "", src: ["app/src/ai/self_check.rs::MODEL_MAX_MIB"];
     FURNISH_FILL = "furnish_fill", 5000, Count, G, "items one fill call lays out; a finer grid in a large hall would hold up Apply for minutes",
-        tools: [], doc: "", src: ["app/src/ai/furnish_tool.rs::FILL_MAX"];
+        tools: [], doc: "", src: ["app/src/ai/furnish_tool.rs::FILL_MAX", "app/src/ai/mep_tools.rs::MAX_LAID_OUT"];
     QUERY_PAGE = "query_page", 100, Count, G, "one reply stays small enough to read",
         tools: ["query_relations", "query_spatial"], doc: "returns at most {n} rows per call (limit); page on with offset", src: [];
     QUERY_DEFAULT = "query_default", 20, Count, G, "rows a query returns when no limit is given",
@@ -344,6 +344,8 @@ limits! {
         tools: [], doc: "", src: ["ai/src/mcp/stdio.rs::MAX_LINE"];
     MCP_FIND = "mcp_find", 20, Count, G, "tools a search lists in the compact tool list",
         tools: [], doc: "", src: ["ai/src/mcp/tools.rs::FIND_MAX"];
+    MCP_DOCS = "mcp_docs", 3, Count, G, "guides docs_lookup answers in the core tool list",
+        tools: [], doc: "", src: ["ai/src/mcp/tools.rs::DOCS_MAX"];
     MCP_REPLY = "mcp_reply", 64 << 20, Bytes, G, "one tool server reply is held in memory",
         tools: [], doc: "", src: ["ai/src/mcp/stdio.rs::MAX_REPLY"];
     MCP_CONNECT_TIMEOUT = "mcp_connect_timeout", 5, Seconds, G, "a tool server that does not start fails fast",
@@ -474,6 +476,8 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/ui/requirements.rs::ERRORS_MAX"];
     IDS_FAILS = "ids_fails", 20, Count, G, "failing elements listed per IDS specification in a reply",
         tools: [], doc: "", src: ["app/src/ai/ids_tool.rs::LIMIT"];
+    IDS_IFC_BYTES = "ids_ifc_bytes", 400 * 1024 * 1024, Bytes, G, "an .ifc file checked against an IDS is read into memory",
+        tools: [], doc: "", src: ["app/src/ai/ids_tool.rs::IFC_MAX"];
     IDS_FAILS_UI = "ids_fails_ui", 50, Count, G, "failing elements drawn per IDS specification",
         tools: [], doc: "", src: ["app/src/ai/ui/ids.rs::ELEMS_MAX"];
     SANITY_IDS = "sanity_ids", 20, Count, G, "IDS failures sent back to the model per critic cycle",

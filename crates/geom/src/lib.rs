@@ -11,6 +11,7 @@ pub mod cancel;
 pub mod component;
 pub mod csg;
 pub mod csg_check;
+pub mod csg_fast;
 pub mod csg2;
 pub mod csv;
 pub mod curtain;

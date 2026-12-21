@@ -241,7 +241,7 @@ pub fn tab(
     acts: &mut Vec<Action>,
     hot: &mut Option<Vec<ElKey>>,
 ) {
-    if !shares_with_findings(&st.checks) {
+    if !shares_with_findings(&st.checks) || st.checks.ids.has_report() {
         // nothing but a note below the sections: one scroll, so no section header is cut off
         let run = egui::ScrollArea::vertical()
             .id_salt("ai.checks.all")

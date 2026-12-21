@@ -79,7 +79,7 @@ fn a_generated_model_publishes_a_package_that_follows_the_contract() {
     assert_eq!(manifest["locale"], "de");
     assert_eq!(manifest["created_at"], AT);
     let all = open(&out);
-    assert_eq!(all.keys().cloned().collect::<Vec<_>>(), ["brief.json", "elements.parquet", "geometry.glb", "manifest.json", "model.ddc"]);
+    assert_eq!(all.keys().cloned().collect::<Vec<_>>(), ["brief.json", "elements.parquet", "geometry.glb", "manifest.json", "model.ddc", "qto.json"]);
     assert!(!all.contains_key("diff.json"), "no parent, no diff");
 
     // every row validates as the ERP reads it, keys are unique and in the grammar
@@ -125,7 +125,10 @@ fn a_generated_model_publishes_a_package_that_follows_the_contract() {
     }
     // the model inside is the model that was published
     assert!(all["model.ddc"].starts_with(b"SQLite format 3"));
-    assert_eq!(manifest["files"].as_array().unwrap().len(), 4);
+    assert_eq!(manifest["files"].as_array().unwrap().len(), 5);
+    // quantities by classification code travel with every revision (ddc-qto/1)
+    let qto: serde_json::Value = serde_json::from_slice(&all["qto.json"]).unwrap();
+    ddc_io::contract::validate(ddc_io::contract::Doc::Qto, &qto).unwrap_or_else(|e| panic!("{e:?}"));
 }
 
 #[test]
