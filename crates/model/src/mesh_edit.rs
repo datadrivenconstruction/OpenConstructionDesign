@@ -25,9 +25,9 @@ use crate::{
 };
 
 /// Weld and "on plane" tolerance, m.
-const TOL: f64 = 1e-6;
+pub(crate) const TOL: f64 = 1e-6;
 /// Face crease that is drawn as a line (~20°).
-const EDGE_COS: f64 = 0.94;
+pub(crate) const EDGE_COS: f64 = 0.94;
 /// Projection edges are computed only for meshes no larger than this.
 const EDGE_TRIS: usize = 20_000;
 /// Triangle budget per view (plan/section).
@@ -1589,7 +1589,7 @@ impl<'a> Cutter<'a> {
 }
 
 /// Section fill in view coordinates with its bounding box.
-struct Occluder {
+pub(crate) struct Occluder {
     outer: Vec<V2>,
     holes: Vec<Vec<V2>>,
     lo: V2,
@@ -1597,7 +1597,7 @@ struct Occluder {
 }
 
 impl Occluder {
-    fn of(p: &ViewPrim) -> Option<Occluder> {
+    pub(crate) fn of(p: &ViewPrim) -> Option<Occluder> {
         let ViewPrim::SectionCut { rings, holes, .. } = p else {
             return None;
         };
@@ -1619,6 +1619,11 @@ impl Occluder {
         })
     }
 
+    /// The boxes of the fill and of lo..hi overlap.
+    pub(crate) fn touches(&self, lo: V2, hi: V2) -> bool {
+        self.lo.x < hi.x && self.hi.x > lo.x && self.lo.y < hi.y && self.hi.y > lo.y
+    }
+
     /// Strictly inside the fill (the boundary and holes are visible).
     fn hides(&self, p: V2) -> bool {
         use ddc_geom::predicates::point_in_ring;
@@ -1633,7 +1638,7 @@ impl Occluder {
 
 /// Parts of a segment outside the section fills: 8 portions, visibility judged at each portion's
 /// midpoint, adjacent visible portions are merged.
-fn visible_parts(p: V2, q: V2, occ: &[Occluder]) -> Vec<(V2, V2)> {
+pub(crate) fn visible_parts<O: std::borrow::Borrow<Occluder>>(p: V2, q: V2, occ: &[O]) -> Vec<(V2, V2)> {
     const N: usize = 8;
     if occ.is_empty() {
         return vec![(p, q)];

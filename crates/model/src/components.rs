@@ -1874,49 +1874,23 @@ impl Model {
         Ok(out)
     }
 
-    /// Components other than plants as world-space bodies for sections and elevations, one
-    /// body per part with that part's material, so a cut is filled and hatched part by part.
-    pub fn component_bodies(&self) -> Result<Vec<(&'static str, i64, String, ddc_geom::mesh::Mesh)>, Error> {
-        let mut cache = Cache::default();
-        // a door or a window in a wall is drawn by the wall's opening; only free-standing ones here
-        let hosted: std::collections::HashSet<i64> = {
-            let mut st = self.db.prepare_cached("SELECT id FROM comp WHERE host_wall IS NOT NULL")?;
+    /// Free-standing components other than plants for sections and elevations. A door or a window
+    /// in a wall is drawn by the wall's opening.
+    pub(crate) fn comp_bodies(&self) -> Result<crate::comp_seen::CompBodies, Error> {
+        let mut out = crate::comp_seen::CompBodies::default();
+        let free: std::collections::HashSet<i64> = {
+            let mut st = self.db.prepare_cached("SELECT id FROM comp WHERE host_wall IS NULL")?;
             let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
             v
         };
-        if self.db.query_row("SELECT COUNT(*) FROM comp WHERE host_wall IS NULL", [], |r| r.get::<_, i64>(0))? == 0 {
-            return Ok(vec![]);
+        if free.is_empty() {
+            return Ok(out);
         }
-        let cs = self.component_scene(Lod::Medium, None)?;
-        let (mut out, mut tris) = (vec![], 0usize);
-        for i in &cs.instances {
-            if hosted.contains(&i.id) || cache.ctype(&self.db, i.ctype).map_or(true, |(f, _)| is_plant(&f)) {
-                continue;
-            }
-            let m = &cs.meshes[i.mesh];
-            tris += m.triangles.len();
-            if tris > 3_000_000 {
-                break;
-            }
-            let mats = cs.materials.get(i.mesh);
-            // corners stay shared within a part, so its cut chains into closed rings
-            let mut parts: std::collections::BTreeMap<u32, (ddc_geom::mesh::Mesh, HashMap<u32, u32>)> = Default::default();
-            for (t, f) in m.triangles.iter().zip(&m.face_of) {
-                let (part, map) = parts.entry(*f).or_default();
-                let tri = t.map(|k| {
-                    *map.entry(k).or_insert_with(|| {
-                        let p = m.positions[k as usize];
-                        let q = i.apply((p.x, p.y, p.z));
-                        part.positions.push(ddc_geom::v3(q.0, q.1, q.2));
-                        (part.positions.len() - 1) as u32
-                    })
-                });
-                part.triangles.push(tri);
-                part.face_of.push(*f);
-            }
-            for (f, (part, _)) in parts {
-                let mat = mats.and_then(|v| v.get(f as usize)).cloned().unwrap_or_default();
-                out.push(("comp", i.id, mat, part));
+        let mut cache = Cache::default();
+        out.scene = self.component_scene(Lod::Medium, None)?;
+        for (k, i) in out.scene.instances.iter().enumerate() {
+            if free.contains(&i.id) && cache.ctype(&self.db, i.ctype).is_ok_and(|(f, _)| !is_plant(&f)) {
+                out.shown.push(k);
             }
         }
         Ok(out)

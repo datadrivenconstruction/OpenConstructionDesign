@@ -312,7 +312,7 @@ pub(crate) struct Stock {
     sc: Scene,
     stairs: Vec<(&'static str, i64, String, ddc_geom::mesh::Mesh)>,
     plants: Vec<(&'static str, i64, String, ddc_geom::mesh::Mesh)>,
-    comps: Vec<(&'static str, i64, String, ddc_geom::mesh::Mesh)>,
+    comps: crate::comp_seen::CompBodies,
     stored: Vec<(i64, ddc_geom::mesh::Mesh)>,
     solids: Vec<(i64, String, std::sync::Arc<ddc_geom::mesh::Mesh>)>,
     bodies: ViewBodies,
@@ -334,7 +334,7 @@ impl Model {
                 sc: self.scene()?,
                 stairs: self.stair_bodies()?,
                 plants: self.plant_bodies().unwrap_or_default(),
-                comps: self.component_bodies().unwrap_or_default(),
+                comps: self.comp_bodies().unwrap_or_default(),
                 stored: crate::mesh_edit::stored_meshes(&self.db)?,
                 solids: crate::solids::view_meshes(&self.db)?,
                 bodies: self.view_bodies()?,
@@ -640,20 +640,21 @@ impl Model {
             is_cut && lo < 0.0 && hi > 0.0
         };
         let (garden, plants): (Vec<_>, Vec<_>) = plants.iter().partition(|p| built && site.contains(&(p.0, p.1)) && !passed(&p.3));
-        // furniture and fittings show where the plane cuts them; seen ones stay out, as before
-        let comps: Vec<_> = comps.iter().filter(|c| passed(&c.3)).collect();
+        let (cut_comps, seen_comps) = comps.split(a, u, if spec.far_clip { spec.depth } else { f64::INFINITY });
         // faces of every body hide the edges of the others (the prisms bring their own)
         let mut tris: Vec<[ddc_geom::V3; 3]> = vec![];
         let mut add = |m: &ddc_geom::mesh::Mesh| {
             tris.extend(m.triangles.iter().map(|t| t.map(|i| m.positions[i as usize])))
         };
         stored.iter().for_each(|(_, m)| add(m));
-        stairs.iter().chain(plants.iter().copied()).chain(comps.iter().copied()).for_each(|b| add(&b.3));
+        stairs.iter().chain(plants.iter().copied()).chain(&cut_comps).for_each(|b| add(&b.3));
         let used: usize = stored.iter().map(|s| s.1.triangles.len()).sum();
         let hides = hiding_solids(solids, cap.saturating_sub(used));
         solids.iter().zip(hides).filter(|(_, h)| *h).for_each(|(s, _)| add(&s.2));
         vb.structural.iter().for_each(|b| add(&b.2));
         vb.parts.iter().flat_map(|p| &p.2).for_each(|(_, b)| add(&b.to_mesh()));
+        let left = cap.saturating_sub(tris.len());
+        comps.faces(&seen_comps, left, &mut tris);
         let fr = Frame {
             o: a,
             u,
@@ -720,7 +721,8 @@ impl Model {
         crate::mesh_edit::section_prims(stored, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
         crate::mesh_edit::section_bodies(stairs, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
         crate::mesh_edit::section_bodies(plants, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
-        crate::mesh_edit::section_bodies(comps.iter().copied(), a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
+        crate::mesh_edit::section_bodies(&cut_comps, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
+        comps.draw(&seen_comps, occ, if is_cut { LineClass::Beyond } else { LineClass::Projection }, &mut prims, &mut grow);
         for (tb, el, _, m) in &garden {
             for (p, q) in plant_outline(m, &fr) {
                 for (a, b) in occ.visible(p, q, 1e6, 1e6) {

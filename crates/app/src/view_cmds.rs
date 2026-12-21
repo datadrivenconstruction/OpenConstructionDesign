@@ -757,7 +757,9 @@ mod tests {
     fn section_here_through_a_lone_component_cuts_it() {
         let mut a = app();
         crate::shot_scenes::look_family(&mut a.ed, "Floor Lamp", "fine").unwrap();
-        a.plan.center = v2(0.0, 0.0);
+        // a fitted plan is centred on the lamp, so the section through its middle meets it
+        a.plan.fit(&a.ed);
+        assert!(a.plan.center.len() < 0.1, "{:?}", a.plan.center);
         assert!(a.run("view.section_here"));
         let (id, _) = a.ed.views.last().cloned().unwrap();
         let d = a.ed.draw_view(id);
