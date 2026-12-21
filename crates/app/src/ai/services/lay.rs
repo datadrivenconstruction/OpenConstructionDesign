@@ -237,12 +237,12 @@ impl Run<'_, '_, '_> {
 
     /// Reads the runs that leave a piece, once per type. A type the model lacks is told when the
     /// piece is placed.
-    fn know(&mut self, p: &Piece) {
+    fn know(&mut self, p: &Piece, flow: f64) {
         let key = (p.family, p.ty);
         if self.b.ways.exits.contains_key(&key) {
             return;
         }
-        if let Ok(e) = self.cx.ed.model.mep_exits(p.family, p.ty) {
+        if let Ok(e) = self.cx.ed.model.mep_exits(p.family, p.ty, flow) {
             self.b.ways.exits.insert(key, e);
         }
     }
@@ -252,7 +252,7 @@ impl Run<'_, '_, '_> {
         let (w, d, h) = u.size;
         let stand = u.wall.map_or(Stand::Floor(d), Stand::Hung);
         let piece = Piece { family: u.family, ty: u.ty, stand };
-        self.know(&piece);
+        self.know(&piece, u.flow);
         // where the site comes in: the outer walls of the lowest storey, else any wall
         let ground: Vec<usize> = rooms.iter().copied().filter(|i| self.b.rooms[*i].level == 0).collect();
         let mut tries = vec![(false, rooms.to_vec())];
@@ -465,7 +465,7 @@ impl Run<'_, '_, '_> {
     pub(super) fn lay(&mut self) -> Result<(), PlanError> {
         self.b.ways.blocks = self.cx.ed.model.mep_blocks()?;
         for f in [&WC, &BASIN, &RADIATOR, &SOCKET, &BOARD] {
-            f.piece.iter().for_each(|p| self.know(p));
+            f.piece.iter().for_each(|p| self.know(p, 0.0));
         }
         if self.wants("water") || self.wants("drainage") {
             self.fixtures()?;

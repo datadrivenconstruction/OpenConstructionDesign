@@ -1211,7 +1211,7 @@ mod tests {
         m.add_opening(wall, &win).unwrap();
         let entry = hung("Water Entry", "Metered", 0.9).unwrap();
         let radiator = RADIATOR.piece.unwrap();
-        let exits = [entry, radiator].map(|p| ((p.family, p.ty), m.mep_exits(p.family, p.ty).unwrap()));
+        let exits = [entry, radiator].map(|p| ((p.family, p.ty), m.mep_exits(p.family, p.ty, 0.0).unwrap()));
         let ways = Ways { blocks: m.mep_blocks().unwrap(), exits: exits.into(), mains: vec![] };
         let outer = vec![(34.0, 0.1), (41.9, 0.1), (41.9, 19.9), (34.0, 19.9)];
         let a = Area { room: None, name: String::new(), label: "R".into(), outer, holes: vec![], area: 156.0, height: None };

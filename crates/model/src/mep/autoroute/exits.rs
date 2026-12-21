@@ -85,14 +85,37 @@ impl Blocks {
 impl Model {
     /// The doors, windows, columns and beams of the building as the planner keeps clear of them.
     pub fn mep_blocks(&self) -> Result<Blocks, Error> {
-        let mut all = self.read_site()?.obstacles;
+        const BEFORE: f64 = 0.2;
+        let site = self.read_site()?;
+        let mut all = site.obstacles;
         all.retain(|o| o.pass == Pass::Block);
+        // the planner's gap before an opening lies on one side of its wall: a piece may hang on either
+        let mut st = self.db.prepare(
+            "SELECT along, width, sill, height FROM opening WHERE wall=?1 AND kind<>'void'",
+        )?;
+        for w in &site.walls {
+            let rows = st.query_map([w.id], |r| Ok([r.get::<_, f64>(0)?, r.get(1)?, r.get(2)?, r.get(3)?]))?;
+            for o in rows {
+                let [along, width, sill, height] = o?;
+                for (a, b, s0) in &w.chords {
+                    let len = (*b - *a).len();
+                    let (u0, u1) = (along.max(*s0) - s0, (along + width).min(s0 + len) - s0);
+                    if u1 - u0 < 1e-9 {
+                        continue;
+                    }
+                    let at = |u: f64| *a + (*b - *a) * (u / len);
+                    let ring = clash::wall_footprint(at(u0), at(u1), w.t + 2.0 * BEFORE, w.off);
+                    all.push(Obstacle { ring, z0: w.z0 + sill, z1: w.z0 + sill + height, pass: Pass::Block, tag: w.id });
+                }
+            }
+        }
         Ok(Blocks(all))
     }
 
     /// The runs that leave the connectors of a family type: the model's own family of that name,
-    /// else the library's. Drains are left out: they go down.
-    pub fn mep_exits(&self, family: &str, ty: &str) -> Result<Vec<Exit>, Error> {
+    /// else the library's; each as wide as `flow` asks, in the unit of its system, and never less
+    /// than its connector. Drains are left out: they go down.
+    pub fn mep_exits(&self, family: &str, ty: &str, flow: f64) -> Result<Vec<Exit>, Error> {
         let (fam, vals) = match self.family_id(family)? {
             Some(id) => {
                 let t = self.comp_type_id(id, ty)?;
@@ -118,7 +141,7 @@ impl Model {
             let system = p.system.filter(|k| *k != SystemKind::Sanitary)?;
             let mut req = NetReq::new("", system, 0, RouteFrom::Riser { x: 0.0, y: 0.0 });
             req.pipe_ins = profile.insulation(system);
-            let sec = match size_for(&req, Load { port: p.size, count: 1, ..Load::default() }) {
+            let sec = match size_for(&req, Load { flow, peak: flow, port: p.size, count: 1, cables: 0.0 }) {
                 Ok(s) => s,
                 Err(e) => return Some(Err(e)),
             };
@@ -165,15 +188,17 @@ mod tests {
     fn exits_are_the_connectors_of_the_placed_piece() {
         let mut m = Model::open(":memory:").unwrap();
         let l = m.add_level("L1", 0.0).unwrap();
-        let before = m.mep_exits("Radiator", "1000x500").unwrap();
+        let before = m.mep_exits("Radiator", "1000x500", 0.0).unwrap();
         let f = m.load_library_family("Radiator").unwrap();
         let ctype = m.comp_type_id(f, "1000x500").unwrap().unwrap();
-        let mut s = crate::CompSpec::at(l, ctype, 3.0, 2.0);
-        s.rotation = std::f64::consts::FRAC_PI_2;
+        let wall_type = m.add_wall_type("W", &[crate::LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let w = crate::WallSpec { a: (3.1, 0.0), b: (3.1, 4.0), level: l, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+        let mut s = crate::CompSpec::at(l, ctype, 2.0, 0.1);
+        s.host = crate::CompHost::Wall(m.add_wall(&w).unwrap());
         let id = m.add_component(&s).unwrap();
         let ports = m.component_ports(Some(id)).unwrap();
         let stand = Stand { at: (3.0, 2.0, 0.0), x: (0.0, 1.0), y: (-1.0, 0.0) };
-        let exits = m.mep_exits("Radiator", "1000x500").unwrap();
+        let exits = m.mep_exits("Radiator", "1000x500", 0.0).unwrap();
         assert_eq!((exits.len(), before.len()), (ports.len(), ports.len()));
         for ((e, b), p) in exits.iter().zip(&before).zip(&ports) {
             let (w, d) = (stand.world(e.at), stand.turned(e.dir));
@@ -184,12 +209,40 @@ mod tests {
         }
     }
 
+    /// What a piece carries sets the size of its run, not its connector alone.
+    #[test]
+    fn a_run_is_as_wide_as_its_flow() {
+        let m = Model::open(":memory:").unwrap();
+        let wide = |q: f64| m.mep_exits("Fire Water Entry", "DN100", q).unwrap()[0].clearance;
+        assert!(wide(0.0) > 0.1 && wide(27.0) > wide(0.0) + 0.03, "{} {}", wide(0.0), wide(27.0));
+    }
+
+    /// A pipe before a window is before it on either side of the wall, however the wall is drawn.
+    #[test]
+    fn nothing_rises_before_a_window_on_either_side_of_its_wall() {
+        for (a, b) in [((0.0, 0.0), (10.0, 0.0)), ((10.0, 0.0), (0.0, 0.0))] {
+            let mut m = Model::open(":memory:").unwrap();
+            let level = m.add_level("L1", 0.0).unwrap();
+            let wall_type = m.add_wall_type("W", &[crate::LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+            let w = crate::WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+            let w = m.add_wall(&w).unwrap();
+            m.add_opening(w, &OpeningSpec { along: 4.0, width: 2.0, sill: 0.9, height: 1.5, kind: "window".into() }).unwrap();
+            let b = m.mep_blocks().unwrap();
+            let e = m.mep_exits("Water Entry", "Metered", 0.0).unwrap();
+            for side in [1.0, -1.0] {
+                let at = |x: f64| Stand { at: (x, 0.1 * side, 0.9), x: (side, 0.0), y: (0.0, side) };
+                let up = |x: f64| b.way_up(&e[0], &at(x), (0.0, 2.6), &|p| (0.0..10.0).contains(&p.0));
+                assert!(!up(5.0) && up(3.0) && up(7.0), "side {side}");
+            }
+        }
+    }
+
     /// Each connector asks for itself: the pipe nearer to the window is shut first, by exactly
     /// its own clearance.
     #[test]
     fn a_low_pipe_rises_only_past_the_edge_of_an_opening() {
         let m = Model::open(":memory:").unwrap();
-        let e = m.mep_exits("Radiator", "1000x500").unwrap();
+        let e = m.mep_exits("Radiator", "1000x500", 0.0).unwrap();
         let b = blocks(0.9);
         let right = e.iter().map(|e| e.at.x).fold(f64::MIN, f64::max);
         let edge = 4.0 - right - e[0].clearance;
@@ -204,7 +257,7 @@ mod tests {
     #[test]
     fn a_run_goes_aside_under_a_sill() {
         let m = Model::open(":memory:").unwrap();
-        let e = m.mep_exits("Socket Outlet", "Double").unwrap();
+        let e = m.mep_exits("Socket Outlet", "Double", 0.0).unwrap();
         assert_eq!(ways(&blocks(0.9), &e, at(5.0, 0.3)), [true]);
         assert_eq!(ways(&blocks(0.0), &e, at(5.0, 0.3)), [false]);
         let short = |p: (f64, f64)| (4.2..5.8).contains(&p.0);
@@ -216,7 +269,7 @@ mod tests {
     fn a_connector_that_looks_up_needs_the_place_over_it() {
         let m = Model::open(":memory:").unwrap();
         for (f, t) in [("Water Entry", "Metered"), ("Distribution Board", "600x800")] {
-            let e = m.mep_exits(f, t).unwrap();
+            let e = m.mep_exits(f, t, 0.0).unwrap();
             assert!(!e.is_empty() && e.iter().all(|e| e.dir.z > 0.9), "{f} {e:?}");
             let b = blocks(0.9);
             assert!(ways(&b, &e, at(5.0, 0.9)).iter().all(|w| !w), "{f} before the window");

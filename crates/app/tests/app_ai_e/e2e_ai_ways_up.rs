@@ -183,7 +183,11 @@ fn storeys_with_shifted_windows_share_straight_risers() {
                 }
             }
         }
-        assert_eq!((through[0].len(), &through[0]), (1, &through[1]), "{name}: one straight riser\n{}", l.reply);
+        let asked = l.reply["risers"].as_array().unwrap().iter().find(|r| r["system"] == name).unwrap_or_else(|| panic!("{name}: {}", l.reply));
+        let cm = |k: usize| (asked["at"][k].as_f64().unwrap() * 100.0).round() as i64;
+        let at = (cm(0), cm(1));
+        // pipes of single radiators may pass a floor too: the riser is where the reply says
+        assert!(through.iter().all(|t| t.contains(&at)), "{name}: no straight riser at {at:?}: {through:?}\n{}", l.reply);
     }
 }
 
