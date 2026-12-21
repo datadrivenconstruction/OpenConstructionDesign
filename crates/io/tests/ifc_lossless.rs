@@ -198,6 +198,27 @@ fn sample_architecture_keeps_the_source_data() {
     assert_kept("building-architecture.ifc", &src, &reexport(&src, IfcSchema::Ifc4));
 }
 
+/// The text with every quoted GlobalId replaced: new ones differ from import to import.
+fn without_ids(text: &str) -> String {
+    let id = |s: &str| s.len() == 22 && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'$');
+    text.split('\'').map(|s| if id(s) { "G" } else { s }).collect::<Vec<_>>().join("'")
+}
+
+/// Hash maps take a new order in every import, so an order that leaks into the model shows here.
+#[test]
+fn a_file_imported_again_gives_the_same_export() {
+    let mut wrong = vec![];
+    for name in ["building-architecture.ifc", "building-hvac.ifc", "style_a_ifc4.ifc", "style_b_ifc2x3.ifc"] {
+        let src = sample(name);
+        let first = without_ids(&reexport(&src, IfcSchema::Ifc4));
+        let other = (0..16).filter(|_| without_ids(&reexport(&src, IfcSchema::Ifc4)) != first).count();
+        if other > 0 {
+            wrong.push(format!("{name}: {other} of 16"));
+        }
+    }
+    assert!(wrong.is_empty(), "exports differ from the first one: {wrong:?}");
+}
+
 #[test]
 fn fixtures_are_valid_ifc() {
     for s in ["style_a_ifc4.ifc", "style_b_ifc2x3.ifc"] {

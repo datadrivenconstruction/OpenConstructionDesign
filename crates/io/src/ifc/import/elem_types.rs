@@ -49,7 +49,10 @@ pub(super) fn type_name(f: &StepFile, typed: &HashMap<u32, u32>, occ: u32, class
 /// Types of the stairs, railings and curtain walls of `elems`, found by their GlobalId.
 pub(super) fn collect(f: &StepFile, typed: &HashMap<u32, u32>, elems: &[PElem]) -> Vec<PElemType> {
     let mut by_guid: HashMap<String, (&'static [&'static str], String)> = HashMap::new();
-    for (&occ, &t) in typed {
+    // of two products with one GlobalId the later in the file counts
+    let mut in_order: Vec<(u32, u32)> = typed.iter().map(|(&occ, &t)| (occ, t)).collect();
+    in_order.sort_unstable();
+    for (occ, t) in in_order {
         let Some(kinds) = f.type_of(t).and_then(kinds_of) else { continue };
         let Some(name) = named(f, t, f.type_of(t).unwrap_or_default()) else { continue };
         let Some(guid) = f.get(occ).and_then(|e| Rd::arg(e, 0).as_str().map(str::to_string)) else {
@@ -65,4 +68,28 @@ pub(super) fn collect(f: &StepFile, typed: &HashMap<u32, u32>, elems: &[PElem]) 
             kinds.contains(&e.kind).then(|| PElemType { kind: e.kind, index: e.index, name: name.clone() })
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn of_two_products_with_one_global_id_the_later_names_the_type() {
+        let g = "0aB_$9zZ0aB_$9zZ0aB_$9";
+        let text = format!(
+            "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME('','',(''),(''),'','','');\n\
+             FILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n\
+             #1=IFCSTAIR('{g}',$,'S',$,$,$,$,$,$);\n#2=IFCSTAIR('{g}',$,'S',$,$,$,$,$,$);\n\
+             #3=IFCSTAIRTYPE('1aB_$9zZ0aB_$9zZ0aB_$9',$,'First',$,$,$,$,$,$,.NOTDEFINED.);\n\
+             #4=IFCSTAIRTYPE('2aB_$9zZ0aB_$9zZ0aB_$9',$,'Second',$,$,$,$,$,$,.NOTDEFINED.);\nENDSEC;\nEND-ISO-10303-21;\n"
+        );
+        let f = StepFile::parse(text.as_bytes()).unwrap();
+        let elems = [PElem { kind: "stair", index: 0, guid: g.into(), props: vec![], parts: vec![] }];
+        for _ in 0..64 {
+            let typed: HashMap<u32, u32> = [(1, 3), (2, 4)].into();
+            let names: Vec<String> = collect(&f, &typed, &elems).into_iter().map(|t| t.name).collect();
+            assert_eq!(names, ["Second"]);
+        }
+    }
 }
