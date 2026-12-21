@@ -67,3 +67,4 @@ mod e2e_ai_cover_rooms;
 mod e2e_ai_build;
 mod e2e_ai_cover_tools;
 mod e2e_ai_draft;
+mod e2e_ai_mass_qto;
