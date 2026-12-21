@@ -174,12 +174,14 @@ pub fn pick_mode(fresh: bool, mode: usize, want: Option<usize>, count: usize) ->
     m.min(count.saturating_sub(1))
 }
 
-/// Alpha of the rest outline: faint, so the moving frame reads against where the building stands.
-pub const STILL_ALPHA: u8 = 89;
+/// Alpha of the rest outline: half seen, so the moving frame reads against where the building stands.
+pub const STILL_ALPHA: u8 = 115;
 
-/// Strokes of the rest outline and of the moving frame, from the overlay colour.
-pub fn styles(c: Color32) -> [Stroke; 2] {
-    let still = Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), STILL_ALPHA);
+/// Strokes of the rest outline and of the moving frame: the rest outline in the theme's ink
+/// (dark on light paper, light on dark), the moving frame in the opaque selection accent.
+pub fn styles(p: &crate::overlay::Palette) -> [Stroke; 2] {
+    let (k, c) = (p.ink, p.selection);
+    let still = Color32::from_rgba_unmultiplied(k.r(), k.g(), k.b(), STILL_ALPHA);
     [Stroke::new(2.0, still), Stroke::new(2.5, Color32::from_rgb(c.r(), c.g(), c.b()))]
 }
 
@@ -322,7 +324,7 @@ pub fn overlay3d(ed: &crate::editor::Editor, ui: &mut egui::Ui, rect: Rect, proj
     let (shown, _) = playback(s.periods.get(mode).copied().unwrap_or(0.0));
     let ph = phase(ui.input(|i| i.time), shown, playing, reduced);
     let painter = ui.painter_at(rect);
-    let [still, moving] = styles(crate::overlay::pal(ui.visuals().dark_mode).selection);
+    let [still, moving] = styles(crate::overlay::pal(ui.visuals().dark_mode));
     for [p, q] in segments(&a, &s, mode, 0.0, ph, ed.elevation, project) {
         painter.line_segment([p, q], still);
     }

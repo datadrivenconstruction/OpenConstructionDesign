@@ -105,13 +105,15 @@ fn modal_run_of_the_sample_frame_on_footings_stores_real_mode_shapes() {
 
 #[test]
 fn modal_run_solve_and_its_answer_match_the_stored_run() {
-    let (key, _) = solve(&sample()).err().expect("a floating frame is refused");
+    let (key, _) = ensure(&sample()).err().expect("a floating frame is refused");
     assert_eq!(key, "modal.err.unstable");
     let mut m = sample();
     footings(&mut m);
-    let (md, run) = solve(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
-    assert!(run.is_some(), "the run is stored");
-    let j = result_json(&md, 3);
+    let out = ddc_calc::run(&m, &opts(&m)).unwrap_or_else(|e| panic!("refused: {e}"));
+    let md = out.modal.expect("modes");
+    let g = ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    assert_eq!(Some(g.id), out.run_id, "the stored run answers");
+    let j = result_json(&g.stats, 3);
     let modes = j["modes"].as_array().expect("modes");
     assert_eq!(modes.len(), MODES);
     assert_eq!(j["shown_mode"], serde_json::json!(3));
@@ -123,4 +125,41 @@ fn modal_run_solve_and_its_answer_match_the_stored_run() {
         assert!(near(&modes[i]["ratio"]["x"], x.ratio[0]) && near(&modes[i]["ratio"]["y"], x.ratio[1]), "{}", modes[i]);
     }
     assert!((j["cum_ratio"]["x"].as_f64().unwrap_or(-1.0) - md.modal.cum_ratio[0]).abs() < 1e-4);
+}
+
+#[test]
+fn modal_run_reuses_the_stored_run_of_an_unchanged_model_and_solves_a_changed_one() {
+    let mut m = sample();
+    footings(&mut m);
+    let a = ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    assert!(a.fresh, "the first run solves");
+    let b = ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    assert!(!b.fresh, "an unchanged model is not solved again");
+    assert_eq!((b.id, &b.hash), (a.id, &a.hash));
+    assert_eq!(m.calc_runs().expect("runs").len(), 1, "no new calc_run row");
+    assert_eq!(result_json(&b.stats, 1), result_json(&a.stats, 1));
+    // a heavier permanent case changes the mass: a new input, a new run
+    m.add_load_case(&case("Finishes", "permanent", false)).expect("case");
+    assert_ne!(input_hash(&m).as_deref(), Some(a.hash.as_str()), "the mass cases are in the input");
+    let c = ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    assert!(c.fresh && c.id != a.id, "a changed model is solved again");
+    assert_eq!(m.calc_runs().expect("runs").len(), 2);
+}
+
+#[test]
+fn modal_run_carried_to_another_copy_is_stored_once_and_reused_there() {
+    let mut m = sample();
+    footings(&mut m);
+    let g = ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    let c = carry(&m, g.id).expect("carry");
+    assert!(c.parts.iter().any(|(p, _)| p == "modes"), "the shapes travel");
+    // the same building built again: another file with the same solver input and no runs
+    let mut other = sample();
+    footings(&mut other);
+    assert!(other.calc_runs().expect("runs").is_empty());
+    let id = adopt(&other, &c).expect("adopt");
+    assert_eq!(adopt(&other, &c).expect("again"), id, "stored once");
+    assert_eq!(other.calc_runs().expect("runs").len(), 1);
+    let h = ensure(&other).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    assert!(!h.fresh && h.id == id, "the copy shows the carried run without solving");
 }

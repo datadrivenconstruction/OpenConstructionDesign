@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! `run_modal_analysis`: the command "Run modal analysis" for the assistant. The modes are solved
-//! on the session's copy for the answer; the open project then runs the same command and shows
-//! the asked mode in the Design values window and over the 3D view. The design is unchanged.
+//! once on the session's copy (or its stored run for the same input is reused); the run is handed
+//! to the open project, which stores it and shows the asked mode. The design is unchanged.
 
 use ddc_ai::CallCx;
 use serde_json::Value as J;
@@ -37,14 +37,15 @@ fn mode_arg(a: &J) -> Result<usize, String> {
 
 fn run_modal_analysis(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let mode = mode_arg(a)?;
-    let (md, _) = crate::modal_run::solve(&c.ed.model).map_err(|(key, why)| format!("{}: {why}", refusal_text(key)))?;
-    let n = md.modal.modes.len();
+    let g = crate::modal_run::ensure(&c.ed.model).map_err(|(key, why)| format!("{}: {why}", refusal_text(key)))?;
+    let (n, _) = crate::modal_run::count_and_period(&g.stats);
     if mode > n {
         return Err(format!("mode: got {mode}, the run has modes 1 to {n}"));
     }
-    c.send(FromWorker::View(ViewCmd::ModalRun { mode: mode - 1 }));
+    let run = Box::new(crate::modal_run::carry(&c.ed.model, g.id)?);
+    c.send(FromWorker::View(ViewCmd::ModalRun { mode: mode - 1, run }));
     let mut o = Out::new(c.max_chars);
-    let j = crate::modal_run::result_json(&md, mode);
+    let j = crate::modal_run::result_json(&g.stats, mode);
     if let Some(m) = j.as_object() {
         for (k, v) in m {
             match v.as_array() {
@@ -57,6 +58,6 @@ fn run_modal_analysis(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Str
             }
         }
     }
-    o.put_own("note", &J::from("the open project runs the same analysis and shows shown_mode; the design is unchanged"));
+    o.put_own("note", &J::from("the open project stores this run and shows shown_mode; the design is unchanged"));
     Ok(o.finish().into())
 }

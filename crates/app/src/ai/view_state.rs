@@ -240,8 +240,8 @@ pub fn apply(app: &mut EditorApp, cmd: &ViewCmd) -> Vec<ElKey> {
             crate::help::open_sample(app);
             vec![]
         }
-        ViewCmd::ModalRun { mode } => {
-            crate::modal_run::run_and_show(app, Some(*mode));
+        ViewCmd::ModalRun { mode, run } => {
+            crate::modal_run::adopt_and_show(app, *mode, run);
             vec![]
         }
     }

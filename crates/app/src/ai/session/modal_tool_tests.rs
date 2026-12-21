@@ -48,7 +48,7 @@ fn call(ed: &Editor, args: J) -> (Result<J, String>, Vec<FromWorker>) {
 fn shown(sent: &[FromWorker]) -> Vec<usize> {
     sent.iter()
         .filter_map(|m| match m {
-            FromWorker::View(ViewCmd::ModalRun { mode }) => Some(*mode),
+            FromWorker::View(ViewCmd::ModalRun { mode, .. }) => Some(*mode),
             _ => None,
         })
         .collect()
@@ -105,4 +105,35 @@ fn modal_tool_refuses_a_frame_without_supports_in_plain_words() {
     assert!(e.contains("not supported or is unstable"), "{e}");
     assert!(shown(&sent).is_empty());
     assert_eq!(super::super::modal_tool::refusal_text("modal.err.no_mass"), "the model has no mass: give the materials a density or add permanent loads");
+}
+
+#[test]
+fn modal_tool_run_is_stored_in_the_open_project_and_not_solved_again() {
+    let ed = editor(on_footings());
+    let (v, sent) = call(&ed, json!({ "mode": 1 }));
+    let v = v.unwrap_or_else(|e| panic!("refused: {e}"));
+    let runs: Vec<_> = sent
+        .iter()
+        .filter_map(|m| match m {
+            FromWorker::View(ViewCmd::ModalRun { run, .. }) => Some(run.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(runs.len(), 1, "the run goes to the open project");
+    let c = &runs[0];
+    let id = crate::modal_run::adopt(&ed.model, c).expect("adopt");
+    assert_eq!(crate::modal_run::adopt(&ed.model, c).expect("again"), id);
+    assert_eq!(ed.model.calc_runs().expect("runs").len(), 1, "one calc_run row");
+    let g = crate::modal_run::ensure(&ed.model).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    assert!(!g.fresh && g.id == id, "the project reuses the tool's run for the same model");
+    assert_eq!(crate::modal_run::result_json(&g.stats, 1)["modes"], v["modes"]);
+    // asked again on the unchanged project: the copy holds the run, nothing new is stored
+    let (_, sent) = call(&ed, json!({ "mode": 2 }));
+    for m in &sent {
+        if let FromWorker::View(ViewCmd::ModalRun { run, .. }) = m {
+            assert_eq!(run.row.input_hash, c.row.input_hash);
+            assert_eq!(crate::modal_run::adopt(&ed.model, run).expect("adopt"), id);
+        }
+    }
+    assert_eq!(ed.model.calc_runs().expect("runs").len(), 1);
 }

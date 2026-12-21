@@ -4,7 +4,7 @@
 //! densities and the permanent load cases, a real modal run stored with the project. The shapes
 //! then show in the Design values window and over the 3D view.
 
-use ddc_calc::{CalcError, ModalOutcome, ModalSpec, RunOptions};
+use ddc_calc::{CalcError, ModalSpec, RunOptions};
 use ddc_model::LoadCase;
 
 use crate::shell::EditorApp;
@@ -55,18 +55,66 @@ fn spec(m: &ddc_model::Model) -> ModalSpec {
     }
 }
 
-/// The run behind the command and the `run_modal_analysis` tool: the outcome with the id of the
-/// stored run, or the text key of the refusal with its reason.
-pub fn solve(m: &ddc_model::Model) -> Result<(ModalOutcome, Option<i64>), (&'static str, String)> {
-    let o = RunOptions { modal: Some(spec(m)), ..RunOptions::default() };
-    match ddc_calc::run(m, &o) {
-        Ok(out) => match out.modal {
-            Some(md) => Ok((md, out.run_id)),
-            None => {
+/// A stored modal run: the row with its parts, as the assistant's copy hands it to the open project.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Carried {
+    pub row: ddc_model::CalcRun,
+    pub parts: Vec<(String, Vec<u8>)>,
+}
+
+/// The run that answers: its id, the stats the answer reads, and whether it was solved now.
+#[derive(Clone, Debug)]
+pub struct Got {
+    pub id: i64,
+    pub hash: String,
+    pub stats: serde_json::Value,
+    pub fresh: bool,
+}
+
+/// Parts a run may store, all carried along with it.
+const PARTS: [&str; 6] = ["input", "nodes", "reactions", "members", "modes", "design"];
+
+fn options(m: &ddc_model::Model) -> RunOptions<'static> {
+    RunOptions { modal: Some(spec(m)), ..RunOptions::default() }
+}
+
+/// Newest stored run with mode shapes for this exact solver input.
+fn usable(m: &ddc_model::Model, hash: &str) -> Option<Got> {
+    let id = m.calc_run_for(hash).ok()??;
+    let r = m.calc_run(id).ok()??;
+    if r.stats.get("modal").is_none_or(serde_json::Value::is_null) || m.calc_blob(id, "modes").ok()?.is_none() {
+        return None;
+    }
+    Some(Got { id, hash: hash.to_string(), stats: r.stats, fresh: false })
+}
+
+/// Hash of the input a modal run of `m` solves; none when the input is refused before solving.
+pub fn input_hash(m: &ddc_model::Model) -> Option<String> {
+    let o = options(m);
+    let inp = ddc_calc::build_input(m, None).ok()?;
+    if inp.blocking() {
+        return None;
+    }
+    let j = ddc_calc::run::hashed_json(&inp, &o.fem, o.modal.as_ref());
+    Some(ddc_calc::run::input_hash(j.to_string().as_bytes()))
+}
+
+/// The run behind the command and the `run_modal_analysis` tool: the stored run for the current
+/// input when there is one, else a new run stored now; or the text key of the refusal with why.
+pub fn ensure(m: &ddc_model::Model) -> Result<Got, (&'static str, String)> {
+    if let Some(g) = input_hash(m).and_then(|h| usable(m, &h)) {
+        return Ok(g);
+    }
+    match ddc_calc::run(m, &options(m)) {
+        Ok(out) => {
+            if out.modal.is_none() {
                 let note = out.issues.iter().find(|i| i.code == "modal_failed").map_or("", |i| i.note.as_str());
-                Err((failure(note), note.to_string()))
+                return Err((failure(note), note.to_string()));
             }
-        },
+            let id = out.run_id.ok_or(("modal.err.other", "the run was not stored".to_string()))?;
+            let r = m.calc_run(id).ok().flatten().ok_or(("modal.err.other", "the stored run is missing".to_string()))?;
+            Ok(Got { id, hash: out.input_hash, stats: r.stats, fresh: true })
+        }
         Err(CalcError::Blocked(v)) => {
             let codes: Vec<&str> = v.iter().filter(|i| i.blocking).map(|i| i.code).collect();
             let notes: Vec<String> = v.iter().filter(|i| i.blocking).map(|i| format!("{} {}", i.key, i.note)).collect();
@@ -76,48 +124,89 @@ pub fn solve(m: &ddc_model::Model) -> Result<(ModalOutcome, Option<i64>), (&'sta
     }
 }
 
-/// What the tool answers: per mode period, frequency and participating mass ratio X, Y, Z; the
-/// cumulative ratios, the Sturm check and the review note. `shown` counts from 1.
-pub fn result_json(md: &ModalOutcome, shown: usize) -> serde_json::Value {
-    let r = |x: f64| (x * 1e4).round() / 1e4;
-    let xyz = |v: [f64; 3]| serde_json::json!({ "x": r(v[0]), "y": r(v[1]), "z": r(v[2]) });
-    let m = &md.modal;
-    let modes: Vec<_> = m
-        .modes
+/// The stored run `id` of `m` with all its parts.
+pub fn carry(m: &ddc_model::Model, id: i64) -> Result<Carried, String> {
+    let row = m.calc_run(id).map_err(|e| e.to_string())?.ok_or("no such run")?;
+    let mut parts = vec![];
+    for p in PARTS {
+        if let Some(b) = m.calc_blob(id, p).map_err(|e| e.to_string())? {
+            parts.push((p.to_string(), b));
+        }
+    }
+    Ok(Carried { row, parts })
+}
+
+/// Stores a carried run in `m` unless a run with mode shapes for the same input is there already;
+/// the id of the run `m` now holds.
+pub fn adopt(m: &ddc_model::Model, c: &Carried) -> Result<i64, String> {
+    if let Some(g) = usable(m, &c.row.input_hash) {
+        return Ok(g.id);
+    }
+    let parts: Vec<(&str, &[u8])> = c.parts.iter().map(|(p, b)| (p.as_str(), b.as_slice())).collect();
+    let id = m.add_calc_run(&c.row, &parts).map_err(|e| e.to_string())?;
+    m.retain_calc_runs().map_err(|e| e.to_string())?;
+    Ok(id)
+}
+
+/// What the tool answers, from the stored run's stats: per mode period, frequency and
+/// participating mass ratio X, Y, Z; the cumulative ratios, the Sturm check and the review note.
+/// `shown` counts from 1.
+pub fn result_json(stats: &serde_json::Value, shown: usize) -> serde_json::Value {
+    let md = &stats["modal"];
+    let r = |x: &serde_json::Value| (x.as_f64().unwrap_or(0.0) * 1e4).round() / 1e4;
+    let xyz = |v: &serde_json::Value| serde_json::json!({ "x": r(&v[0]), "y": r(&v[1]), "z": r(&v[2]) });
+    let empty = vec![];
+    let modes: Vec<_> = md["modes"]
+        .as_array()
+        .unwrap_or(&empty)
         .iter()
         .enumerate()
-        .map(|(i, x)| serde_json::json!({ "mode": i + 1, "period_s": r(x.period), "freq_hz": r(x.freq), "ratio": xyz(x.ratio) }))
+        .map(|(i, x)| serde_json::json!({ "mode": i + 1, "period_s": r(&x["period"]), "freq_hz": r(&x["freq"]), "ratio": xyz(&x["ratio"]) }))
         .collect();
     serde_json::json!({
         "modes": modes,
-        "cum_ratio": xyz(m.cum_ratio),
-        "sturm_ok": m.sturm.ok,
-        "sturm": { "below": m.sturm.below, "found": m.sturm.found },
-        "converged": m.converged,
-        "check": m.check,
+        "cum_ratio": xyz(&md["cum_ratio"]),
+        "sturm_ok": md["sturm"]["ok"],
+        "sturm": { "below": md["sturm"]["below"], "found": md["sturm"]["found"] },
+        "converged": md["converged"],
+        "check": md["check"],
         "shown_mode": shown,
     })
 }
 
-/// Runs on the open project and shows the shapes; `mode` (from 0) is the one to show.
+/// Number of modes and first period of a run's stats.
+pub fn count_and_period(stats: &serde_json::Value) -> (usize, f64) {
+    let modes = stats["modal"]["modes"].as_array().map_or(&[][..], Vec::as_slice);
+    (modes.len(), modes.first().and_then(|x| x["period"].as_f64()).unwrap_or(0.0))
+}
+
+fn show(a: &mut EditorApp, mode: Option<usize>, stats: &serde_json::Value) {
+    let (n, t) = count_and_period(stats);
+    a.hvac_values.forget();
+    a.hvac_values.open = true;
+    a.hvac_values.seek_loads = crate::room_loads::SEEK_FRAMES;
+    crate::mode_shapes::with(|v| {
+        v.on = true;
+        v.want = mode;
+    });
+    let (n, t) = (n.to_string(), format!("{t:.3}"));
+    a.ed.say(Severity::Info, crate::tr("modal.done", &[("n", &n), ("t", &t)]));
+}
+
+/// Runs on the open project (or reuses its stored run for the same input) and shows the shapes;
+/// `mode` (from 0) is the one to show.
 pub fn run_and_show(a: &mut EditorApp, mode: Option<usize>) {
-    match solve(&a.ed.model) {
-        Ok((md, _)) => {
-            let t = md.modal.modes.first().map_or(0.0, |x| x.period);
-            let n = md.modal.modes.len().to_string();
-            a.hvac_values.forget();
-            a.hvac_values.open = true;
-            a.hvac_values.seek_loads = crate::room_loads::SEEK_FRAMES;
-            crate::mode_shapes::with(|v| {
-                v.on = true;
-                v.want = mode;
-            });
-            let t = format!("{t:.3}");
-            a.ed.say(Severity::Info, crate::tr("modal.done", &[("n", &n), ("t", &t)]));
-        }
-        Err((key, why)) => {
-            a.ed.say(Severity::Refusal, crate::tr(key, &[("why", &why)]));
-        }
+    match ensure(&a.ed.model) {
+        Ok(g) => show(a, mode, &g.stats),
+        Err((key, why)) => a.ed.say(Severity::Refusal, crate::tr(key, &[("why", &why)])),
+    }
+}
+
+/// Shows a run the assistant solved on its copy: stored in the open project, not solved again.
+pub fn adopt_and_show(a: &mut EditorApp, mode: usize, c: &Carried) {
+    match adopt(&a.ed.model, c) {
+        Ok(_) => show(a, Some(mode), &c.row.stats),
+        Err(why) => a.ed.say(Severity::Refusal, crate::tr("modal.err.other", &[("why", &why)])),
     }
 }
 
