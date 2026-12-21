@@ -29,16 +29,12 @@ fn step_parts_become_families_that_keep_volume_and_size() {
         let built = f.build(&r, Lod::Fine).unwrap();
         // tessellated curved faces lose a little volume; planar parts keep it exactly
         if file.starts_with("cyl") {
-            // r 10 mm, h 20 mm. Every mesh vertex lies on the cylinder and no triangle spans more
-            // than 15 degrees (tess.rs cylinder_face), so the mesh holds between the 24-chord prism
-            // and the true cylinder (the exact volume is still None for curved faces)
-            let tau = std::f64::consts::TAU;
-            let (true_v, n) = (std::f64::consts::PI * 1e-4 * 0.02, 24.0_f64);
-            let low = true_v * (n / tau) * (tau / n).sin();
-            // Delaunay caps need no refinement fans: two rings of 48 samples are enough (96 vertices);
-            // the count is informational, closedness and volume below are the checks
-            let verts: usize = src.parts.iter().map(|q| q.body.pos.len()).sum();
-            assert!((96..6500).contains(&verts), "{file}: {verts} vertices");
+            // r 10 mm, h 20 mm: mesh within the chord tolerance of the true cylinder, and the volume
+            // within curved area times that tolerance (the exact volume is still None for curved faces)
+            let true_v = std::f64::consts::PI * 1e-4 * 0.02;
+            let tol = chord_tolerance(0.01);
+            deviation_within(&src, file, tol, &|p| ((p.x.hypot(p.y) - 0.01).abs()).min(p.z.abs()).min((p.z - 0.02).abs())).unwrap();
+            let curved = 2.0 * std::f64::consts::PI * 0.01 * 0.02;
             let (mut mesh, mut area) = (0.0, 0.0);
             for q in &src.parts {
                 for t in &q.body.tris {
@@ -47,7 +43,7 @@ fn step_parts_become_families_that_keep_volume_and_size() {
                     area += (b - a).cross(c - a).len() / 2.0;
                 }
             }
-            assert!(mesh >= low && mesh <= true_v, "{file}: mesh {mesh} outside {low}..{true_v}");
+            assert!((mesh - true_v).abs() <= curved * tol * (1.0 + 1e-6), "{file}: mesh {mesh} vs {true_v}, allowed {}", curved * tol);
             // stored at ddc_geom::component::meshbody::QUANTUM, moved to the insertion point
             let tol = 2.0 * area * ddc_geom::component::meshbody::QUANTUM;
             assert!((built.volume - mesh).abs() <= tol, "{file}: family {} vs mesh {mesh}, tol {tol}", built.volume);
@@ -110,62 +106,57 @@ fn no_close_vertex_pairs(src: &ddc_io::compimport::Source, file: &str) {
     }
 }
 
-/// Largest angular step of any mesh edge round the axis and (sphere: latitude, torus: round the
-/// tube); edges that touch the axis have no angle round it and are left out.
-fn max_steps(src: &ddc_io::compimport::Source, kind: Kind) -> (f64, f64) {
-    use std::f64::consts::PI;
-    let wrap = |d: f64| (d - std::f64::consts::TAU * (d / std::f64::consts::TAU).round()).abs().min(PI);
-    let angles = |p: ddc_geom::math::V3| {
-        let h = p.x.hypot(p.y);
-        let u = p.y.atan2(p.x);
-        let v = match kind {
-            Kind::Sphere => p.z.atan2(h),
-            Kind::Torus => p.z.atan2(h - 0.015),
-            Kind::Axial => 0.0,
-        };
-        (h > 1e-9).then_some((u, v))
-    };
-    let (mut du, mut dv) = (0.0_f64, 0.0_f64);
+/// Samples of the mesh that must lie on the true surface: vertices, edge midpoints, centroids.
+/// Every one is within `tol` of the true surface (`dist` is the distance to the nearest face of the
+/// part), whatever step the mesher chose: a coarse mesh fails here instead of loosening a bound.
+fn deviation_within(src: &ddc_io::compimport::Source, file: &str, tol: f64, dist: &dyn Fn(ddc_geom::math::V3) -> f64) -> Result<(), String> {
+    let mut worst = 0.0_f64;
     for q in &src.parts {
         for t in &q.body.tris {
-            for k in 0..3 {
-                let (Some(a), Some(b)) = (angles(q.body.pos[t[k] as usize]), angles(q.body.pos[t[(k + 1) % 3] as usize])) else { continue };
-                du = du.max(wrap(a.0 - b.0));
-                dv = dv.max(wrap(a.1 - b.1));
+            let [a, b, c] = t.map(|i| q.body.pos[i as usize]);
+            for p in [a, b, c, (a + b) * 0.5, (b + c) * 0.5, (c + a) * 0.5, (a + b + c) * (1.0 / 3.0)] {
+                worst = worst.max(dist(p));
             }
         }
     }
-    (du, dv)
+    if worst > tol * (1.0 + 1e-6) {
+        return Err(format!("{file}: mesh strays {worst} m from the true surface, tolerance {tol}"));
+    }
+    Ok(())
 }
 
-#[derive(Clone, Copy)]
-enum Kind {
-    Axial,
-    Sphere,
-    Torus,
+/// Chord tolerance of a part whose largest curvature radius is `size` (7.5 degree chords).
+fn chord_tolerance(size: f64) -> f64 {
+    size * (1.0 - (std::f64::consts::PI / 48.0).cos())
 }
 
 /// Sphere, cone frustum, cone with apex (also with the angle in degrees) and torus, own samples:
-/// closed mesh, no close vertex pairs, and a volume that follows from the largest angular step the
-/// mesh actually has: a polygon with steps `t` keeps sin(t)/t of its circle, once per direction.
+/// closed mesh, no close vertex pairs, every vertex/edge midpoint/centroid within the chord
+/// tolerance of the true surface, and a volume within curved area times that tolerance of the true
+/// volume (a bound from the tolerance, not from the mesh's own step).
 #[test]
 fn sphere_cone_and_torus_from_step_are_closed_and_hold_their_volume() {
     use std::f64::consts::PI;
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/step");
     let mm3 = 1e-9;
     let frustum = PI * 20.0 / 3.0 * (100.0 + 50.0 + 25.0) * mm3;
-    let cases = [
-        ("sphere_mm.stp", Kind::Sphere, 4.0 / 3.0 * PI * 1000.0 * mm3),
-        ("cone_mm.stp", Kind::Axial, frustum),
-        ("cone_deg_mm.stp", Kind::Axial, frustum),
-        ("cone_apex_mm.stp", Kind::Axial, PI * 100.0 * 30.0 / 3.0 * mm3),
-        ("torus_mm.stp", Kind::Torus, 2.0 * PI * PI * 15.0 * 25.0 * mm3),
-        ("cylinder_mm.stp", Kind::Axial, PI * 100.0 * 20.0 * mm3),
+    type Dist = Box<dyn Fn(ddc_geom::math::V3) -> f64>;
+    let cone = |r0: f64, k: f64, h: f64| -> Dist {
+        let c = (1.0 / (1.0 + k * k)).sqrt();
+        Box::new(move |p| ((p.x.hypot(p.y) - (r0 + k * p.z)).abs() * c).min(p.z.abs()).min((p.z - h).abs()))
+    };
+    // (file, true volume, curved area, largest radius, distance to the true faces); metres
+    let cases: Vec<(&str, f64, f64, f64, Dist)> = vec![
+        ("sphere_mm.stp", 4.0 / 3.0 * PI * 1000.0 * mm3, 4.0 * PI * 1e-4, 0.01, Box::new(|p| (p.len() - 0.01).abs())),
+        ("cone_mm.stp", frustum, PI * (0.005 + 0.01) * (0.02_f64.hypot(0.005)), 0.01, cone(0.005, 0.25, 0.02)),
+        ("cone_deg_mm.stp", frustum, PI * (0.005 + 0.01) * (0.02_f64.hypot(0.005)), 0.01, cone(0.005, 0.25, 0.02)),
+        ("cone_apex_mm.stp", PI * 100.0 * 30.0 / 3.0 * mm3, PI * 0.01 * 0.03_f64.hypot(0.01), 0.01, cone(0.01, -1.0 / 3.0, 0.03)),
+        ("torus_mm.stp", 2.0 * PI * PI * 15.0 * 25.0 * mm3, 4.0 * PI * PI * 0.015 * 0.005, 0.02, Box::new(|p| ((p.x.hypot(p.y) - 0.015).hypot(p.z) - 0.005).abs())),
+        ("cylinder_mm.stp", PI * 100.0 * 20.0 * mm3, 2.0 * PI * 0.01 * 0.02, 0.01, Box::new(|p| ((p.x.hypot(p.y) - 0.01).abs()).min(p.z.abs()).min((p.z - 0.02).abs()))),
     ];
-    let sinc = |t: f64| if t > 0.0 { t.sin() / t } else { 1.0 };
     // every sample is checked and every miss reported together
     let mut misses: Vec<String> = vec![];
-    for (file, kind, want) in cases {
+    for (file, want, area, size, dist) in cases {
         let src = match read_path(&dir.join(file), Axes { unit: 1.0, y_up: false }) {
             Ok(s) => s,
             Err(e) => {
@@ -192,28 +183,13 @@ fn sphere_cone_and_torus_from_step_are_closed_and_hold_their_volume() {
             .flat_map(|q| q.body.tris.iter().map(move |t| t.map(|i| q.body.pos[i as usize])))
             .map(|[a, b, c]| a.dot(b.cross(c)) / 6.0)
             .sum();
-        let (du, dv) = max_steps(&src, kind);
-        let low = if matches!(kind, Kind::Sphere) {
-            // lat-lon polyhedron with the coarsest steps: frustum bands times the n-gon factor
-            let bands = (PI / dv).ceil() as usize;
-            let step = PI / bands as f64;
-            let rev: f64 = (0..bands)
-                .map(|k| {
-                    let p1 = -PI / 2.0 + k as f64 * step;
-                    let p2 = p1 + step;
-                    let (r1, r2) = (p1.cos(), p2.cos());
-                    PI * (p2.sin() - p1.sin()) * (r1 * r1 + r1 * r2 + r2 * r2) / 3.0
-                })
-                .sum();
-            let tau = std::f64::consts::TAU;
-            let n = (tau / du).ceil();
-            want * rev / (4.0 / 3.0 * PI) * (n / tau * (tau / n).sin())
-        } else {
-            want * sinc(du) * sinc(dv)
-        };
-        let high = if matches!(kind, Kind::Torus) { want * (1.0 + (1.0 - sinc(du) * sinc(dv))) } else { want * (1.0 + 1e-9) };
-        if !(v >= low * (1.0 - 1e-9) && v <= high) {
-            misses.push(format!("{file}: volume {v} outside {low}..{high} (steps {du:.4} {dv:.4} rad, true {want})"));
+        let tol = chord_tolerance(size);
+        if let Err(e) = deviation_within(&src, file, tol, &*dist) {
+            misses.push(e);
+        }
+        // the gap between mesh and true surface is nowhere deeper than tol
+        if (v - want).abs() > area * tol * (1.0 + 1e-6) {
+            misses.push(format!("{file}: volume {v} differs from {want} by more than {}", area * tol));
         }
     }
     assert!(misses.is_empty(), "{}", misses.join("\n"));
