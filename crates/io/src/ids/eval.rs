@@ -5,7 +5,7 @@
 
 use ddc_model::{ElKey, Model};
 
-use super::facts::{self, Elem};
+use super::facts::{self, Elem, Fv, Kind};
 use super::{Card, Facet, Ids, Restr, Spec, Val};
 
 /// Relative tolerance of numeric equality, as IDS 1.0 sets it.
@@ -94,54 +94,100 @@ fn bool_of(s: &str) -> Option<bool> {
     }
 }
 
-/// One expected word against one found value: numbers within the tolerance, booleans by truth,
-/// IFC names (`ci`) without case, all else exactly.
-fn same(want: &str, got: &str, ci: bool) -> bool {
-    if let (Some(a), Some(b)) = (num(want), num(got)) {
-        return (a - b).abs() <= TOL * a.abs().max(b.abs()).max(1.0);
+/// IDS 1.0 equality of reals: within `TOL` of the wanted value, relative plus absolute.
+fn close(want: f64, got: f64) -> bool {
+    let tol = TOL * want.abs() + TOL;
+    (want - got).abs() <= tol * (1.0 + 1e-9)
+}
+
+/// An IDS integer: digits with an optional sign, no point or exponent.
+fn int_of(s: &str) -> Option<i64> {
+    let t = s.trim();
+    if t.is_empty() || !t.trim_start_matches(['+', '-']).bytes().all(|c| c.is_ascii_digit()) {
+        return None;
     }
-    if want.eq_ignore_ascii_case("true") || want.eq_ignore_ascii_case("false") {
-        if let (Some(a), Some(b)) = (bool_of(want), bool_of(got)) {
-            return a == b;
+    t.parse::<i64>().ok()
+}
+
+/// One expected word against one found value. The editor's own facts (`loose`) compare numbers
+/// and booleans by meaning whatever their type; IFC facts by their type as IDS 1.0 sets it:
+/// numbers within the tolerance, integers as integers, booleans as `true`/`false`, text exactly.
+fn same(want: &str, got: &Fv, ci: bool, loose: bool) -> bool {
+    if loose {
+        if let (Some(a), Some(b)) = (num(want), num(&got.text)) {
+            return close(a, b);
         }
+        if want.eq_ignore_ascii_case("true") || want.eq_ignore_ascii_case("false") {
+            if let (Some(a), Some(b)) = (bool_of(want), bool_of(&got.text)) {
+                return a == b;
+            }
+        }
+        return if ci { want.eq_ignore_ascii_case(&got.text) } else { want == got.text };
     }
-    if ci {
-        want.eq_ignore_ascii_case(got)
-    } else {
-        want == got
+    match got.kind {
+        Kind::Object => false,
+        Kind::Text => {
+            if ci {
+                want.eq_ignore_ascii_case(&got.text)
+            } else {
+                want == got.text
+            }
+        }
+        Kind::Bool => (want == "true" || want == "false") && (want == "true") == (got.text == "true"),
+        Kind::Int => int_of(want).is_some_and(|a| int_of(&got.text) == Some(a)),
+        Kind::Real => matches!((num(want), num(&got.text)), (Some(a), Some(b)) if close(a, b)),
     }
 }
 
-fn restr_holds(r: &Restr, v: &str, ci: bool) -> bool {
-    if !r.enums.is_empty() && !r.enums.iter().any(|e| same(e, v, ci)) {
+fn restr_holds(r: &Restr, v: &Fv, ci: bool, loose: bool) -> bool {
+    if v.kind == Kind::Object {
         return false;
     }
-    let probe = if ci { v.to_ascii_uppercase() } else { v.to_string() };
-    if !r.patterns.iter().all(|(_, re)| re.is_match(v) || re.is_match(&probe)) {
+    if !r.enums.is_empty() && !r.enums.iter().any(|e| same(e, v, ci, loose)) {
+        return false;
+    }
+    let probe = if ci { v.text.to_ascii_uppercase() } else { v.text.clone() };
+    // several patterns of one restriction are alternatives; they only apply to text
+    if !r.patterns.is_empty()
+        && ((!loose && v.kind != Kind::Text) || !r.patterns.iter().any(|(_, re)| re.is_match(&v.text) || re.is_match(&probe)))
+    {
         return false;
     }
     let bounds = [r.min_inc, r.max_inc, r.min_exc, r.max_exc];
     if bounds.iter().any(Option::is_some) {
-        let Some(x) = num(v) else { return false };
-        let eps = TOL * x.abs().max(1.0);
-        if r.min_inc.is_some_and(|b| x < b - eps)
-            || r.max_inc.is_some_and(|b| x > b + eps)
+        if !loose && !matches!(v.kind, Kind::Real | Kind::Int) {
+            return false;
+        }
+        let Some(x) = num(&v.text) else { return false };
+        // bounds are exact: only equality has a tolerance
+        if r.min_inc.is_some_and(|b| x < b)
+            || r.max_inc.is_some_and(|b| x > b)
             || r.min_exc.is_some_and(|b| x <= b)
             || r.max_exc.is_some_and(|b| x >= b)
         {
             return false;
         }
     }
-    let n = v.chars().count();
+    let n = v.text.chars().count();
     !(r.length.is_some_and(|l| n != l) || r.min_len.is_some_and(|l| n < l) || r.max_len.is_some_and(|l| n > l))
 }
 
 impl Val {
+    /// A name or an untyped word of the editor's model.
     pub fn holds(&self, v: &str, ci: bool) -> bool {
+        self.holds_fv(&Fv::new(v, Kind::Text), ci, true)
+    }
+
+    pub fn holds_fv(&self, v: &Fv, ci: bool, loose: bool) -> bool {
         match self {
-            Val::Simple(s) => same(s, v, ci),
-            Val::Restr(r) => restr_holds(r, v, ci),
+            Val::Simple(s) => same(s, v, ci, loose),
+            Val::Restr(r) => restr_holds(r, v, ci, loose),
         }
+    }
+
+    /// An IFC name or enumeration word: case-sensitive.
+    pub fn holds_word(&self, v: &str) -> bool {
+        self.holds_fv(&Fv::new(v, Kind::Text), false, false)
     }
 
     /// The value as a person reads it: `EI30`, `EI30 | EI60`, `/[A-Z]{2}/`, `>= 2.1`, `length 3`.
@@ -173,12 +219,17 @@ impl Val {
     }
 }
 
-fn opt_holds(v: &Option<Val>, got: Option<&str>, ci: bool) -> bool {
+/// A word of the element (a name, a predefined type): case-sensitive unless the facts are the editor's.
+fn word_holds(v: &Option<Val>, got: Option<&str>, loose: bool) -> bool {
     match (v, got) {
         (None, _) => true,
-        (Some(v), Some(g)) => v.holds(g, ci),
+        (Some(v), Some(g)) => v.holds_fv(&Fv::new(g, Kind::Text), loose, loose),
         (Some(_), None) => false,
     }
+}
+
+fn val_holds(v: &Option<Val>, got: &Fv, loose: bool) -> bool {
+    v.as_ref().is_none_or(|v| v.holds_fv(got, false, loose))
 }
 
 /// Lowercase letters and digits: `Uniclass 2015` and `uniclass2015` name the same system.
@@ -187,7 +238,10 @@ fn norm(s: &str) -> String {
 }
 
 /// Systems are compared loosely: `Uniclass 2015` in an IDS finds codes kept under `Uniclass`.
-fn system_holds(v: &Val, sys: &str) -> bool {
+fn system_holds(v: &Val, sys: &str, loose: bool) -> bool {
+    if !loose {
+        return v.holds_word(sys);
+    }
     if v.holds(sys, true) {
         return true;
     }
@@ -206,7 +260,7 @@ impl Facet {
                 format!("{}{p}", name.text())
             }
             Facet::Attribute { name, value } => format!("{}{}", name.text(), eq(value)),
-            Facet::Property { set, name, value } => format!("{}.{}{}", set.text(), name.text(), eq(value)),
+            Facet::Property { set, name, value, .. } => format!("{}.{}{}", set.text(), name.text(), eq(value)),
             Facet::Classification { system, value } => {
                 let s = system.as_ref().map_or_else(|| "*".to_string(), Val::text);
                 let v = value.as_ref().map(|v| format!(" {}", v.text())).unwrap_or_default();
@@ -224,11 +278,14 @@ impl Facet {
     }
 
     /// (present, holds, found): present when the element has what the facet names at all,
-    /// holds when one of those values matches.
+    /// holds when what it has matches.
     fn probe(&self, e: &Elem) -> (bool, bool, Vec<String>) {
+        let l = e.loose;
         match self {
             Facet::Entity { name, predefined } => {
-                let ok = name.holds(&e.entity, true) && opt_holds(predefined, e.predefined.as_deref(), true);
+                let ok = word_holds(&Some(name.clone()), Some(&e.entity), l)
+                    && (word_holds(predefined, e.predefined.as_deref(), l)
+                        || (predefined.is_some() && word_holds(predefined, e.predefined_raw.as_deref(), l)));
                 let mut found = e.entity.clone();
                 if let Some(p) = &e.predefined {
                     found = format!("{found}.{p}");
@@ -236,32 +293,39 @@ impl Facet {
                 (ok, ok, vec![found])
             }
             Facet::Attribute { name, value } => {
-                let got: Vec<&(String, String)> =
-                    e.attrs.iter().filter(|(n, v)| name.holds(n, false) && !v.trim().is_empty()).collect();
-                let ok = got.iter().any(|(_, v)| opt_holds(value, Some(v), false));
-                (!got.is_empty(), ok, got.iter().map(|x| x.1.clone()).collect())
+                let got: Vec<&facts::Attr> = e.attrs.iter().filter(|a| name.holds_word(&a.name) && a.val.is_set()).collect();
+                let ok = got.iter().any(|a| val_holds(value, &a.val, l));
+                (!got.is_empty(), ok, got.iter().map(|a| a.val.text.clone()).collect())
             }
-            Facet::Property { set, name, value } => {
+            Facet::Property { set, name, value, data_type } => {
                 let got: Vec<&facts::Prop> = e
                     .props
                     .iter()
-                    .filter(|p| set.holds(&p.set, false) && name.holds(&p.name, false) && !p.value.trim().is_empty())
+                    .filter(|p| set.holds_word(&p.set) && name.holds_word(&p.name) && p.vals.iter().any(Fv::is_set))
                     .collect();
-                let ok = got.iter().any(|p| opt_holds(value, Some(&p.value), false));
-                (!got.is_empty(), ok, got.iter().map(|p| p.value.clone()).collect())
+                let type_ok = |p: &facts::Prop| {
+                    data_type.as_ref().is_none_or(|t| p.dtype.is_empty() || p.dtype.split('|').any(|d| d.eq_ignore_ascii_case(t)))
+                };
+                // every set the name matches must hold such a property
+                let sets: Vec<&str> = e.sets.iter().map(String::as_str).chain(e.props.iter().map(|p| p.set.as_str())).collect();
+                let sets_ok = sets.iter().filter(|s| set.holds_word(s)).all(|s| got.iter().any(|p| p.set == *s));
+                let ok = !got.is_empty()
+                    && sets_ok
+                    && got.iter().all(|p| type_ok(p) && p.vals.iter().any(|v| v.is_set() && val_holds(value, v, l)));
+                (!got.is_empty(), ok, got.iter().flat_map(|p| p.vals.iter().map(|v| v.text.clone())).collect())
             }
             Facet::Classification { system, value } => {
                 let got: Vec<&(String, String)> = e
                     .classes
                     .iter()
-                    .filter(|(s, c)| system.as_ref().is_none_or(|v| system_holds(v, s)) && !c.trim().is_empty())
+                    .filter(|(s, c)| system.as_ref().is_none_or(|v| system_holds(v, s, l)) && (!l || !c.trim().is_empty()))
                     .collect();
-                let ok = got.iter().any(|(_, c)| opt_holds(value, Some(c), false));
+                let ok = got.iter().any(|(_, c)| value.as_ref().is_none_or(|v| v.holds_fv(&Fv::new(c.as_str(), Kind::Text), false, l)));
                 (!got.is_empty(), ok, got.iter().map(|(s, c)| format!("{s} {c}")).collect())
             }
             Facet::Material { value } => {
                 let got: Vec<&String> = e.materials.iter().filter(|m| !m.trim().is_empty()).collect();
-                let ok = got.iter().any(|m| opt_holds(value, Some(m), false));
+                let ok = got.iter().any(|m| value.as_ref().is_none_or(|v| v.holds_fv(&Fv::new(m.as_str(), Kind::Text), false, l)));
                 (!got.is_empty(), ok, got.into_iter().cloned().collect())
             }
             Facet::PartOf { entity, predefined, relation } => {
@@ -270,12 +334,24 @@ impl Facet {
                     .iter()
                     .filter(|p| relation.as_ref().is_none_or(|r| r == p.relation))
                     .collect();
-                let ok = got
-                    .iter()
-                    .any(|p| entity.holds(&p.entity, true) && opt_holds(predefined, p.predefined.as_deref(), true));
+                let ok = got.iter().any(|p| {
+                    word_holds(&Some(entity.clone()), Some(&p.entity), l) && word_holds(predefined, p.predefined.as_deref(), l)
+                });
                 (ok, ok, got.iter().map(|p| format!("{} {}", p.entity, p.name)).collect())
             }
         }
+    }
+}
+
+/// An optional requirement is not met by something that is there but empty: an attribute set to
+/// an empty string, or a classification without a system name.
+fn empty_given(f: &Facet, e: &Elem) -> bool {
+    match f {
+        Facet::Attribute { name, value } => {
+            value.is_some() && e.attrs.iter().any(|a| name.holds_word(&a.name) && a.val.kind == Kind::Text && a.val.text.is_empty())
+        }
+        Facet::Classification { system, .. } => system.is_some() && !e.loose && e.classes.iter().any(|(s, _)| s.is_empty()),
+        _ => false,
     }
 }
 
@@ -286,6 +362,7 @@ fn reason(f: &Facet, card: Card, e: &Elem) -> Option<Reason> {
         Card::Required if !present => "missing",
         Card::Required if !holds => "wrong",
         Card::Optional if present && !holds => "wrong",
+        Card::Optional if !present && empty_given(f, e) => "wrong",
         Card::Prohibited if holds => "prohibited",
         _ => return None,
     };

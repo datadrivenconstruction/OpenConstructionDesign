@@ -476,6 +476,8 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/ui/requirements.rs::ERRORS_MAX"];
     IDS_FAILS = "ids_fails", 20, Count, G, "failing elements listed per IDS specification in a reply",
         tools: [], doc: "", src: ["app/src/ai/ids_tool.rs::LIMIT"];
+    IDS_IFC_BYTES = "ids_ifc_bytes", 400 * 1024 * 1024, Bytes, G, "an .ifc file checked against an IDS is read into memory",
+        tools: [], doc: "", src: ["app/src/ai/ids_tool.rs::IFC_MAX"];
     IDS_FAILS_UI = "ids_fails_ui", 50, Count, G, "failing elements drawn per IDS specification",
         tools: [], doc: "", src: ["app/src/ai/ui/ids.rs::ELEMS_MAX"];
     SANITY_IDS = "sanity_ids", 20, Count, G, "IDS failures sent back to the model per critic cycle",

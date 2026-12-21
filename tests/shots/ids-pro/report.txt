@@ -1,0 +1,8 @@
+# IDS results report: per specification, failing elements with reasons, filter bar, export buttons.
+size 1600x1000
+sample-demo house
+run view.3d
+wait 2
+ids-demo report
+frames 12
+shot ids_report.png

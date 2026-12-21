@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "پس گرفتن جدیدترین گام گزارش بازگشت",
  "api.cmd.redo_step": "بازآوری گامی که پس گرفته شد",
  "api.cmd.check_ids": "بررسی مدل با یک IDS",
+ "api.cmd.export_ids_report": "ذخیره گزارش بررسی IDS",
+ "api.cmd.ids_to_issues": "مسائل از خطاهای IDS",
  "api.cmd.open_sample": "باز کردن پروژه‌ی نمونه",
  "api.cmd.list_versions": "فهرست نسخه‌های نگه‌داشته‌شده‌ی پروژه",
  "api.cmd.compare_versions": "مقایسه‌ی دو نسخه‌ی نگه‌داشته‌شده",

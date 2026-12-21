@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "Anulează cel mai nou pas din jurnalul de anulare",
  "api.cmd.redo_step": "Readu pasul care a fost anulat",
  "api.cmd.check_ids": "Verifică modelul față de un IDS",
+ "api.cmd.export_ids_report": "Salvează raportul verificării IDS",
+ "api.cmd.ids_to_issues": "Probleme din erorile IDS",
  "api.cmd.open_sample": "Deschide proiectul exemplu",
  "api.cmd.list_versions": "Listează versiunile păstrate ale proiectului",
  "api.cmd.compare_versions": "Compară două versiuni păstrate",
