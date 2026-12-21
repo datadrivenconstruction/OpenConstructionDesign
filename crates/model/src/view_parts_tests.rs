@@ -210,3 +210,15 @@ fn a_room_name_stands_clear_of_the_match_line() {
     assert_eq!(at(0), [(2, (5.0, 4.0))]);
     assert_eq!(at(1), [(1, (11.5, 4.0))]);
 }
+
+/// Small rooms in a row at a coarse scale: a name does not leave its room for the next one.
+#[test]
+fn a_room_name_does_not_move_onto_its_neighbour() {
+    let d = PlanView { prims: vec![room(1, (10.3, 4.0)), room(2, (11.8, 4.0))], bbox: [0.0, 0.0, 20.0, 8.0] };
+    let parts = of_crops(&[[0.0, 0.0, 11.0, 8.0], [9.0, 0.0, 20.0, 8.0]]).unwrap();
+    let on = show(&d, &parts[1]).prims.into_iter().filter_map(|q| match q {
+        ViewPrim::RoomTag { room, pos, .. } => Some((room, pos)),
+        _ => None,
+    });
+    assert_eq!(on.collect::<Vec<_>>(), [(1, (10.3, 4.0)), (2, (11.8, 4.0))]);
+}

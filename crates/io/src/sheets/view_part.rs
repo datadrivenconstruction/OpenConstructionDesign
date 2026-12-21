@@ -164,7 +164,8 @@ impl PlacedPart {
             Mark::Line { pts, closed: true, layer: LEVELS, .. } if pts.len() == 3 => {
                 let q = at(pts[0]);
                 let level = p.next[2].is_none() && [-OFF, OFF].iter().any(|d| p.holds((q.0, q.1 + d * s)));
-                on = p.holds(q) || level || q.0 >= p.crop[2] - 1e-6;
+                // a level ends at the edge of the part; a height farther right is another part's
+                on = p.holds(q) || level || (q.0 >= p.crop[2] - 1e-6 && q.0 <= p.crop[2] + OFF * s);
                 on
             }
             Mark::Text { layer: LEVELS, .. } => on,
