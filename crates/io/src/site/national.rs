@@ -4,13 +4,13 @@
 //! ETRS89 longitude, latitude and ellipsoidal height -> optional datum step (Helmert between
 //! ellipsoids) -> projection (Transverse Mercator or Swiss oblique cylindrical) -> optional
 //! shift grid in the projected plane (easting, northing and height shifts) -> height from a
-//! geoid grid. The way back is the same pipeline solved by iteration, so every system is
-//! exactly invertible. A system is a table entry: its numbers name the publication they come
+//! geoid grid. The way back undoes the plane shift by iteration, then the projection by its own
+//! inverse, then the datum step by iteration. A system is a table entry: its numbers name the publication they come
 //! from; its grids are downloaded on request from the publisher, checked against the SHA-256
 //! written here and kept in the cache.
 
 use super::crs::{tm_forward, tm_inverse, Ellipsoid, Tm, GRS80};
-use super::geodesy::{from_ecef, to_ecef, Helmert, SwissObl};
+use super::geodesy::{from_ecef, to_ecef, Helmert, SwissObl, TmSeries};
 use super::vgrid::{parse_agr, parse_gtx, parse_node_list, GridSet};
 use super::web::{Cache, Net, Run};
 use sha2::{Digest, Sha256};
@@ -34,6 +34,8 @@ pub struct Source {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Plane {
     Tm(Tm),
+    /// Transverse Mercator by the series the survey publishes as the definition.
+    TmSeries(TmSeries),
     Swiss(SwissObl),
 }
 
@@ -41,12 +43,14 @@ impl Plane {
     fn project(&self, lon: f64, lat: f64) -> Result<(f64, f64), String> {
         match self {
             Plane::Tm(p) => tm_forward(p, lon, lat),
+            Plane::TmSeries(p) => p.forward(lon, lat),
             Plane::Swiss(p) => Ok(p.forward(lon, lat)),
         }
     }
     fn unproject(&self, x: f64, y: f64) -> Result<(f64, f64), String> {
         match self {
             Plane::Tm(p) => tm_inverse(p, x, y),
+            Plane::TmSeries(p) => p.inverse(x, y),
             Plane::Swiss(p) => Ok(p.inverse(x, y)),
         }
     }
@@ -160,7 +164,7 @@ pub static SYSTEMS: [National; 2] = [
         heights: "ODN height (EPSG:5701)",
         country: "GB",
         datum: None,
-        plane: Plane::Tm(Tm { ell: GRS80, lat0: 49.0, lon0: -2.0, k0: 0.999_601_271_7, fe: 400_000.0, fnn: -100_000.0 }),
+        plane: Plane::TmSeries(TmSeries(Tm { ell: GRS80, lat0: 49.0, lon0: -2.0, k0: 0.999_601_271_7, fe: 400_000.0, fnn: -100_000.0 })),
         shift: Some(PlaneShift { src: &OSTN15, x0: 0.0, y0: 0.0, step: 1000.0, cols: 701, rows: 1251 }),
         geoid: None,
         fit_m: (0.001, 0.001),
@@ -294,6 +298,15 @@ fn need<'a>(g: Option<&'a GridSet>, src: &Source) -> Result<&'a GridSet, String>
     g.ok_or_else(|| format!("the {} grid is not downloaded yet ({:.1} MB from {})", src.name, src.bytes as f64 / 1e6, src.publisher))
 }
 
+/// Datum step and projection of an ETRS89 position, before any plane shift.
+fn to_plane(sys: &National, lon: f64, lat: f64, h: Option<f64>) -> Result<(f64, f64), String> {
+    let (mut lo, mut la) = (lon, lat);
+    if let Some((ell, hm)) = &sys.datum {
+        (lo, la, _) = from_ecef(*ell, hm.apply(to_ecef(GRS80, lon, lat, h.unwrap_or(0.0))));
+    }
+    sys.plane.project(lo, la)
+}
+
 /// Easting, northing (and height in the national height system when `h` is given) of an
 /// ETRS89 longitude, latitude (degrees) and ellipsoidal height. Without a height the datum
 /// step takes the position on the ellipsoid (h = 0).
@@ -301,12 +314,7 @@ pub fn forward(sys: &National, g: Option<&Grids>, lon: f64, lat: f64, h: Option<
     if !(lon.is_finite() && lat.is_finite() && lat.abs() <= 90.0) {
         return Err(format!("position {lon}, {lat} is not a longitude and latitude"));
     }
-    let (mut lo, mut la) = (lon, lat);
-    if let Some((ell, hm)) = &sys.datum {
-        let p = hm.apply(to_ecef(GRS80, lon, lat, h.unwrap_or(0.0)));
-        (lo, la, _) = from_ecef(*ell, p);
-    }
-    let (mut x, mut y) = sys.plane.project(lo, la)?;
+    let (mut x, mut y) = to_plane(sys, lon, lat, h)?;
     let mut hh = None;
     if let Some(ps) = &sys.shift {
         let s = need(g.and_then(|g| g.shift.as_ref()), ps.src)?
@@ -325,28 +333,49 @@ pub fn forward(sys: &National, g: Option<&Grids>, lon: f64, lat: f64, h: Option<
     Ok((x, y, hh))
 }
 
-/// ETRS89 longitude, latitude (degrees) and ellipsoidal height of a national position: the
-/// forward pipeline solved by iteration to 0.01 mm.
+/// ETRS89 longitude, latitude (degrees) and ellipsoidal height of a national position.
 pub fn inverse(sys: &National, g: Option<&Grids>, e: f64, n: f64, height: Option<f64>) -> Result<(f64, f64, Option<f64>), String> {
     if !(e.is_finite() && n.is_finite()) {
         return Err("the position is not a number".into());
     }
-    let (ue, un) = sys.plane.unproject(e, n)?;
-    let (mut lon, mut lat) = (ue, un);
-    let mut h = height.unwrap_or(0.0);
-    for _ in 0..20 {
-        let (fe, fnn, fh) = forward(sys, g, lon, lat, Some(h))?;
-        let (le, ln) = sys.plane.unproject(fe, fnn)?;
-        lon += ue - le;
-        lat += un - ln;
-        let dh = match (height, fh) {
-            (Some(t), Some(f)) => t - f,
-            _ => 0.0,
-        };
-        h += dh;
-        if (e - fe).abs().max((n - fnn).abs()).max(dh.abs()) < 1e-5 {
-            return Ok((lon, lat, height.map(|_| h)));
+    let unsettled = || "the position does not settle in this coordinate system".to_string();
+    // the plane shift is looked up at the position before the shift: iterate to 0.01 mm
+    let (mut x, mut y, mut h) = (e, n, height);
+    if let Some(ps) = &sys.shift {
+        let grid = need(g.and_then(|g| g.shift.as_ref()), ps.src)?;
+        let mut settled = false;
+        for _ in 0..20 {
+            let s = grid.at(x, y).ok_or_else(|| format!("the position is outside the {} model", ps.src.name))?;
+            let (nx, ny) = (e - s[0], n - s[1]);
+            settled = (nx - x).abs().max((ny - y).abs()) < 1e-5;
+            (x, y, h) = (nx, ny, height.map(|t| t + s[2]));
+            if settled {
+                break;
+            }
+        }
+        if !settled {
+            return Err(unsettled());
         }
     }
-    Err("the position does not settle in this coordinate system".into())
+    let (ulon, ulat) = sys.plane.unproject(x, y)?;
+    if sys.datum.is_none() && sys.geoid.is_none() {
+        return Ok((ulon, ulat, h));
+    }
+    let (mut lon, mut lat) = (ulon, ulat);
+    for _ in 0..20 {
+        if let (Some(q), Some(t)) = (&sys.geoid, height) {
+            let s = need(g.and_then(|g| g.geoid.as_ref()), q.src)?
+                .at(lon, lat)
+                .ok_or_else(|| format!("the position is outside the {} height model", q.src.name))?;
+            h = Some(t + s[0]);
+        }
+        let (px, py) = to_plane(sys, lon, lat, h)?;
+        if (x - px).abs().max((y - py).abs()) < 1e-5 {
+            return Ok((lon, lat, h));
+        }
+        let (plon, plat) = sys.plane.unproject(px, py)?;
+        lon += ulon - plon;
+        lat += ulat - plat;
+    }
+    Err(unsettled())
 }

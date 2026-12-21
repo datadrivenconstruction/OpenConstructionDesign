@@ -139,6 +139,18 @@ fn great_britain_outside_the_model_and_without_the_grid_is_refused() {
     assert!(metres((lon, lat), (-1.29782277240, 50.57563665000)) < 1e-4);
 }
 
+/// Near the central meridian the published series and the exact projection are the same.
+#[test]
+fn the_published_series_agrees_with_the_exact_projection_near_the_central_meridian() {
+    let Plane::TmSeries(p) = sys("EPSG:27700").plane else { panic!() };
+    for (lon, lat) in [(-2.0, 49.0), (-1.0, 52.5), (-3.0, 58.0)] {
+        let (a, b) = (p.forward(lon, lat).unwrap(), super::crs::tm_forward(&p.0, lon, lat).unwrap());
+        assert!((a.0 - b.0).hypot(a.1 - b.1) < 1e-4, "{lon} {lat}: {a:?} {b:?}");
+        assert!(metres(p.inverse(a.0, a.1).unwrap(), (lon, lat)) < 1e-4);
+    }
+    assert!(p.forward(100.0, 50.0).is_err());
+}
+
 /// swisstopo section 7.1: ETRS89 longitude, latitude (d, m, s), ellipsoidal height; LV95 E, N;
 /// LHN95 height.
 const CH_POINTS: [(&str, [f64; 3], [f64; 3], f64, f64, f64, f64); 5] = [
@@ -301,7 +313,9 @@ struct Http;
 
 impl Fetch for Http {
     fn get(&self, url: &str) -> Result<Vec<u8>, String> {
-        let r = ureq::get(url).call().map_err(|e| e.to_string())?;
+        let tls = native_tls::TlsConnector::new().map_err(|e| e.to_string())?;
+        let agent = ureq::AgentBuilder::new().tls_connector(Arc::new(tls)).timeout(std::time::Duration::from_secs(300)).build();
+        let r = agent.get(url).call().map_err(|e| e.to_string())?;
         let mut b = vec![];
         std::io::Read::read_to_end(&mut r.into_reader(), &mut b).map_err(|e| e.to_string())?;
         Ok(b)

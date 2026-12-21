@@ -2,10 +2,11 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Datum steps between ellipsoids: geocentric Cartesian coordinates, the seven-parameter
 //! similarity (Helmert) transformation in both rotation conventions with its exact inverse,
-//! and the Swiss oblique cylindrical projection (rigorous formulas of the national survey).
+//! the Swiss oblique cylindrical projection (rigorous formulas of the national survey), and
+//! Transverse Mercator by the truncated series that some surveys publish as the definition.
 //! Angles are degrees at the interface, radians inside; lengths metres.
 
-use super::crs::Ellipsoid;
+use super::crs::{Ellipsoid, Tm};
 use std::f64::consts::FRAC_PI_4;
 
 /// Geocentric X, Y, Z of a longitude, latitude (degrees) and ellipsoidal height.
@@ -174,5 +175,91 @@ impl SwissObl {
             }
         }
         (lam.to_degrees(), phi.to_degrees())
+    }
+}
+
+/// Transverse Mercator by the truncated power series of Ordnance Survey, "Transformations and
+/// OSGM15 user guide", annexes B and C. Far from the central meridian the two directions differ
+/// from the exact projection (and from each other) by millimetres; a system whose published
+/// coordinates were computed this way is matched only by the same series.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TmSeries(pub Tm);
+
+/// Degrees from the central meridian beyond which the series is not used.
+const SERIES_MAX_DLON: f64 = 30.0;
+
+impl TmSeries {
+    fn e2(&self) -> f64 {
+        self.0.ell.f * (2.0 - self.0.ell.f)
+    }
+
+    /// Meridian arc from the origin latitude, scaled (formula B6).
+    fn arc(&self, phi: f64) -> f64 {
+        let Tm { ell, lat0, k0, .. } = self.0;
+        let phi0 = lat0.to_radians();
+        let (n, b) = (ell.f / (2.0 - ell.f), ell.a * (1.0 - ell.f));
+        let (n2, n3, d, s) = (n * n, n * n * n, phi - phi0, phi + phi0);
+        b * k0
+            * ((1.0 + n + 1.25 * n2 + 1.25 * n3) * d - (3.0 * n + 3.0 * n2 + 21.0 / 8.0 * n3) * d.sin() * s.cos()
+                + 15.0 / 8.0 * (n2 + n3) * (2.0 * d).sin() * (2.0 * s).cos()
+                - 35.0 / 24.0 * n3 * (3.0 * d).sin() * (3.0 * s).cos())
+    }
+
+    /// Scaled radii of curvature (transverse, meridional) and eta squared (B3 to B5).
+    fn radii(&self, phi: f64) -> (f64, f64, f64) {
+        let (e2, a) = (self.e2(), self.0.ell.a * self.0.k0);
+        let q = 1.0 - e2 * phi.sin().powi(2);
+        let (v, r) = (a / q.sqrt(), a * (1.0 - e2) / q.powf(1.5));
+        (v, r, v / r - 1.0)
+    }
+
+    pub fn forward(&self, lon: f64, lat: f64) -> Result<(f64, f64), String> {
+        let dlon = (lon - self.0.lon0 + 180.0).rem_euclid(360.0) - 180.0;
+        if !(dlon.abs() <= SERIES_MAX_DLON && lat.abs() < 90.0) {
+            return Err("the position is outside the area of this projection".into());
+        }
+        let (phi, d) = (lat.to_radians(), dlon.to_radians());
+        let (v, r, h2) = self.radii(phi);
+        let (s, c, t2) = (phi.sin(), phi.cos(), phi.tan().powi(2));
+        let n = self.arc(phi) + self.0.fnn
+            + v / 2.0 * s * c * d.powi(2)
+            + v / 24.0 * s * c.powi(3) * (5.0 - t2 + 9.0 * h2) * d.powi(4)
+            + v / 720.0 * s * c.powi(5) * (61.0 - 58.0 * t2 + t2 * t2) * d.powi(6);
+        let e = self.0.fe
+            + v * c * d
+            + v / 6.0 * c.powi(3) * (v / r - t2) * d.powi(3)
+            + v / 120.0 * c.powi(5) * (5.0 - 18.0 * t2 + t2 * t2 + 14.0 * h2 - 58.0 * t2 * h2) * d.powi(5);
+        Ok((e, n))
+    }
+
+    pub fn inverse(&self, e: f64, n: f64) -> Result<(f64, f64), String> {
+        let (x, y, a) = (e - self.0.fe, n - self.0.fnn, self.0.ell.a * self.0.k0);
+        let mut phi = y / a + self.0.lat0.to_radians();
+        let mut settled = false;
+        for _ in 0..50 {
+            let rest = y - self.arc(phi);
+            // 0.01 mm, as the publication has it
+            if rest.abs() < 1e-5 {
+                settled = true;
+                break;
+            }
+            phi += rest / a;
+        }
+        if !settled || phi.abs() >= std::f64::consts::FRAC_PI_2 {
+            return Err("the position is outside this coordinate system".into());
+        }
+        let (v, r, h2) = self.radii(phi);
+        let (t, sec) = (phi.tan(), 1.0 / phi.cos());
+        let (t2, t4) = (t * t, t.powi(4));
+        let lat = phi - t / (2.0 * r * v) * x.powi(2)
+            + t / (24.0 * r * v.powi(3)) * (5.0 + 3.0 * t2 + h2 - 9.0 * t2 * h2) * x.powi(4)
+            - t / (720.0 * r * v.powi(5)) * (61.0 + 90.0 * t2 + 45.0 * t4) * x.powi(6);
+        let dlon = sec / v * x - sec / (6.0 * v.powi(3)) * (v / r + 2.0 * t2) * x.powi(3)
+            + sec / (120.0 * v.powi(5)) * (5.0 + 28.0 * t2 + 24.0 * t4) * x.powi(5)
+            - sec / (5040.0 * v.powi(7)) * (61.0 + 662.0 * t2 + 1320.0 * t4 + 720.0 * t2 * t4) * x.powi(7);
+        if dlon.is_nan() || dlon.to_degrees().abs() > SERIES_MAX_DLON {
+            return Err("the position is outside this coordinate system".into());
+        }
+        Ok((self.0.lon0 + dlon.to_degrees(), lat.to_degrees()))
     }
 }

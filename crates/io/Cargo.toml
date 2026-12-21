@@ -82,3 +82,4 @@ parquet = { version = "60.1.0", default-features = false, features = ["zstd", "s
 # national grid tests download the published grids from their publishers
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 ureq.workspace = true
+native-tls.workspace = true

@@ -1226,6 +1226,7 @@ dependencies = [
  "harfrust",
  "laz",
  "miniz_oxide 0.9.1",
+ "native-tls",
  "parquet",
  "png 0.17.16",
  "proptest",
