@@ -1,0 +1,274 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use super::*;
+use crate::views::tests::room_6x4;
+use crate::{Annot, DimGeom, GridSpec};
+
+fn ids(m: &Model, sql: &str) -> Vec<i64> {
+    let mut st = m.sql().prepare(sql).unwrap();
+    st.query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect()
+}
+
+fn near(a: P, b: P) {
+    assert!((a.0 - b.0).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9, "{a:?} != {b:?}");
+}
+
+fn door_tag(m: &mut Model, lv: i64) -> (i64, i64) {
+    let door = ids(m, "SELECT id FROM opening WHERE kind='door'")[0];
+    (door, m.tag_element(lv, TagHost::Opening(door), false).unwrap())
+}
+
+fn tag(m: &Model, lv: i64, id: i64) -> Tag {
+    m.tags(lv).unwrap().into_iter().find(|x| x.id == id).unwrap()
+}
+
+fn linear(lv: i64, a: P, b: P) -> DimSpec {
+    DimSpec {
+        level: lv,
+        kind: DimKind::Linear,
+        refs: vec![DimRef::Point(a), DimRef::Point(b)],
+        dir: (1.0, 0.0),
+        side: -1.0,
+        offset: 0.5,
+        tier: -1,
+        auto: false,
+    }
+}
+
+fn lin(m: &Model, lv: i64, id: i64) -> (Annot, ddc_geom::dim::Linear) {
+    let a = m.dims(lv).unwrap().into_iter().find(|d| d.id == id).unwrap();
+    let DimGeom::Linear(l) = a.geom else { panic!("not linear") };
+    (a, l)
+}
+
+#[test]
+fn a_dragged_tag_gets_a_leader_and_a_rebuilt_set_keeps_it() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let (door, t) = door_tag(&mut m, lv);
+    let auto = tag(&m, lv, t);
+    assert!(!auto.hand);
+    assert_eq!(m.drag_tags(&[(t, (3.0, -2.0))]).unwrap(), 1);
+    let g = tag(&m, lv, t);
+    assert!(g.hand && g.spec.leader);
+    near(g.head, (g.anchor.0 + 3.0, g.anchor.1 - 2.0));
+    // the drawing set settles the tag again where the program would put it: the hand place stays
+    let again = TagSpec { level: lv, host: TagHost::Opening(door), offset: auto.spec.offset, leader: auto.spec.leader };
+    assert_eq!(m.place_tags(&[again]).unwrap(), 0);
+    near(tag(&m, lv, t).head, g.head);
+    // the file keeps it
+    let m2 = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+    let r = tag(&m2, lv, t);
+    assert!(r.hand);
+    near(r.head, g.head);
+    // dropped back on its element the leader goes; one undo per drag
+    m.drag_tags(&[(t, (0.0, 0.0))]).unwrap();
+    assert!(!tag(&m, lv, t).spec.leader);
+    m.undo().unwrap();
+    near(tag(&m, lv, t).head, g.head);
+    m.undo().unwrap();
+    let back = tag(&m, lv, t);
+    assert!(!back.hand);
+    near(back.head, auto.head);
+    // an untouched tag is still placed by the set
+    let moved = TagSpec { offset: (auto.spec.offset.0 + 0.7, auto.spec.offset.1), ..again };
+    assert_eq!(m.place_tags(&[moved]).unwrap(), 1);
+}
+
+#[test]
+fn the_elbow_of_a_leader_is_kept_and_straightened() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let (_, t) = door_tag(&mut m, lv);
+    assert_eq!(tag(&m, lv, t).elbow, None);
+    m.set_tag_elbow(t, Some((1.0, -1.5))).unwrap();
+    let e = tag(&m, lv, t);
+    near(e.elbow.unwrap(), (e.anchor.0 + 1.0, e.anchor.1 - 1.5));
+    assert!(e.hand && e.spec.leader);
+    let m2 = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+    near(tag(&m2, lv, t).elbow.unwrap(), e.elbow.unwrap());
+    m.set_tag_elbow(t, None).unwrap();
+    assert_eq!(tag(&m, lv, t).elbow, None);
+    m.undo().unwrap();
+    assert!(tag(&m, lv, t).elbow.is_some());
+    assert!(m.set_tag_elbow(t, Some((f64::NAN, 0.0))).is_err());
+    assert!(m.set_tag_elbow(9999, None).is_err());
+}
+
+#[test]
+fn reset_puts_tags_back_to_the_automatic_place() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let (_, t) = door_tag(&mut m, lv);
+    let auto = tag(&m, lv, t);
+    m.drag_tags(&[(t, (3.0, -2.0))]).unwrap();
+    m.set_tag_elbow(t, Some((1.0, -1.0))).unwrap();
+    assert_eq!(m.reset_tags(&[t, t]).unwrap(), 1);
+    let r = tag(&m, lv, t);
+    assert!(!r.hand);
+    assert_eq!(r.elbow, None);
+    near(r.head, auto.head);
+    assert_eq!(r.spec.leader, auto.spec.leader);
+    m.undo().unwrap();
+    assert!(tag(&m, lv, t).hand);
+    assert_eq!(m.reset_tags(&[12345]).unwrap(), 0);
+}
+
+#[test]
+fn several_tags_move_in_one_step_and_line_up() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let made = m.tag_all(lv, &[TagCat::Door, TagCat::Window, TagCat::Room], false).unwrap();
+    assert!(made.len() >= 2, "{made:?}");
+    let (a, b) = (made[0], made[1]);
+    let before = (tag(&m, lv, a).head, tag(&m, lv, b).head);
+    assert_eq!(m.drag_tags(&[(a, (2.0, -1.0)), (b, (-2.0, 3.0))]).unwrap(), 2);
+    m.undo().unwrap();
+    near(tag(&m, lv, a).head, before.0);
+    near(tag(&m, lv, b).head, before.1);
+    m.drag_tags(&[(a, (2.0, -1.0)), (b, (-2.0, 3.0))]).unwrap();
+    let edge = |m: &Model, id: i64| {
+        let t = tag(m, lv, id);
+        (t.head.0 - tag_size(t.cat, &t.text).0 / 2.0, t.head.1)
+    };
+    let kept_y = (tag(&m, lv, a).head.1, tag(&m, lv, b).head.1);
+    assert!(m.align_tags(&[a, b], TagAlign::Left).unwrap() >= 1);
+    assert!((edge(&m, a).0 - edge(&m, b).0).abs() < 1e-9);
+    // only the aligned coordinate changes
+    near((tag(&m, lv, a).head.1, tag(&m, lv, b).head.1), kept_y);
+    assert_eq!(m.align_tags(&[a, b], TagAlign::CenterY).unwrap(), 2);
+    assert!((tag(&m, lv, a).head.1 - tag(&m, lv, b).head.1).abs() < 1e-9);
+    assert_eq!(m.align_tags(&[a], TagAlign::Top).unwrap(), 0);
+    m.undo().unwrap();
+    m.undo().unwrap();
+    near((tag(&m, lv, a).head.1, tag(&m, lv, b).head.1), kept_y);
+}
+
+#[test]
+fn auto_dimensioning_again_keeps_a_dimension_edited_by_hand() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    m.add_grid(&GridSpec::line("A", (2.0, -3.0), (2.0, 6.0))).unwrap();
+    m.auto_dimension(lv).unwrap();
+    let all = m.dims(lv).unwrap();
+    let n = all.len();
+    assert!(n >= 2 && all.iter().all(|d| d.spec.auto && !d.hand));
+    let pick = all.iter().find(|d| matches!(d.geom, DimGeom::Linear(_))).unwrap().clone();
+    let mut s = pick.spec.clone();
+    s.offset += 0.4;
+    m.update_dim(pick.id, &s).unwrap();
+    assert!(lin(&m, lv, pick.id).0.hand);
+    m.auto_dimension(lv).unwrap();
+    let after = m.dims(lv).unwrap();
+    assert_eq!(after.len(), n, "no duplicate of the edited dimension");
+    let kept = after.iter().find(|d| d.id == pick.id).expect("the edited dimension is still there");
+    assert!((kept.spec.offset - s.offset).abs() < 1e-12);
+    // the others were made again
+    assert!(after.iter().filter(|d| d.id != pick.id).all(|d| d.id > all.iter().map(|x| x.id).max().unwrap()));
+}
+
+#[test]
+fn a_chain_made_for_walls_keeps_a_segment_moved_by_hand() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let south = ids(&m, "SELECT id FROM wall ORDER BY id")[0];
+    m.auto_dimension_walls(lv, &[south]).unwrap();
+    let all = m.dims(lv).unwrap();
+    let pick = all[0].clone();
+    let mut s = pick.spec.clone();
+    s.offset += 0.3;
+    m.update_dim(pick.id, &s).unwrap();
+    m.auto_dimension_walls(lv, &[south]).unwrap();
+    let after = m.dims(lv).unwrap();
+    assert_eq!(after.len(), all.len());
+    assert!((after.iter().find(|d| d.id == pick.id).unwrap().spec.offset - s.offset).abs() < 1e-12);
+}
+
+#[test]
+fn the_value_text_of_a_dimension_moves_off_its_line_and_stays_bound() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let id = m.add_dim(&linear(lv, (0.0, 0.0), (6.0, 0.0))).unwrap();
+    let (a0, l0) = lin(&m, lv, id);
+    assert_eq!(l0.text, v2(0.0, 0.0));
+    m.set_dim_text(id, Some((1.5, -0.4))).unwrap();
+    let (a1, l1) = lin(&m, lv, id);
+    assert!(a1.hand);
+    near((l1.text.x, l1.text.y), (1.5, -0.4));
+    assert!((l1.value() - l0.value()).abs() < 1e-12 && a1.geom.value() == 6.0);
+    // the line moves, the text shift stays; the value follows the geometry
+    let mut s = a0.spec.clone();
+    s.refs[1] = DimRef::Point((7.0, 0.0));
+    m.update_dim(id, &s).unwrap();
+    let (a2, l2) = lin(&m, lv, id);
+    assert!((a2.geom.value() - 7.0).abs() < 1e-12);
+    near((l2.text.x, l2.text.y), (1.5, 0.0 - 0.4));
+    let m2 = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+    near((lin(&m2, lv, id).1.text.x, lin(&m2, lv, id).1.text.y), (1.5, -0.4));
+    m.undo().unwrap();
+    m.undo().unwrap();
+    assert_eq!(lin(&m, lv, id).1.text, v2(0.0, 0.0));
+    m.set_dim_text(id, Some((1.5, -0.4))).unwrap();
+    m.set_dim_text(id, None).unwrap();
+    assert_eq!(lin(&m, lv, id).1.text, v2(0.0, 0.0));
+    assert!(m.set_dim_text(id, Some((f64::INFINITY, 0.0))).is_err());
+    assert!(m.set_dim_text(777, None).is_err());
+}
+
+#[test]
+fn a_witness_point_is_added_and_removed_and_the_line_stays() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let id = m.add_dim(&linear(lv, (0.0, 0.0), (6.0, 0.0))).unwrap();
+    let (_, l0) = lin(&m, lv, id);
+    let second = m.split_dim(id, DimRef::Point((2.0, 0.0))).unwrap();
+    let (a, la) = lin(&m, lv, id);
+    let (b, lb) = lin(&m, lv, second);
+    assert!(a.hand && b.hand);
+    assert!((a.geom.value() - 2.0).abs() < 1e-12 && (b.geom.value() - 4.0).abs() < 1e-12);
+    near((la.base.x, la.base.y), (l0.base.x, l0.base.y));
+    near((lb.base.x, lb.base.y), (l0.base.x, l0.base.y));
+    assert!(m.split_dim(id, DimRef::Point((5.0, 0.0))).is_err(), "outside the piece");
+    assert!(m.split_dim(id, DimRef::Point((0.0, 0.0))).is_err(), "at its end");
+    m.merge_dims(id, second).unwrap();
+    assert_eq!(m.dims(lv).unwrap().len(), 1);
+    let (back, lm) = lin(&m, lv, id);
+    assert!((back.geom.value() - 6.0).abs() < 1e-12);
+    near((lm.base.x, lm.base.y), (l0.base.x, l0.base.y));
+    m.undo().unwrap();
+    assert_eq!(m.dims(lv).unwrap().len(), 2);
+    m.undo().unwrap();
+    assert_eq!(m.dims(lv).unwrap().len(), 1);
+    assert!((lin(&m, lv, id).0.geom.value() - 6.0).abs() < 1e-12);
+}
+
+#[test]
+fn dimensions_that_do_not_share_a_line_do_not_merge() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let a = m.add_dim(&linear(lv, (0.0, 0.0), (2.0, 0.0))).unwrap();
+    let b = m.add_dim(&linear(lv, (3.0, 0.0), (6.0, 0.0))).unwrap();
+    assert!(m.merge_dims(a, b).is_err(), "no shared point");
+    let mut far = linear(lv, (2.0, 0.0), (6.0, 0.0));
+    far.offset = 1.5;
+    let c = m.add_dim(&far).unwrap();
+    assert!(m.merge_dims(a, c).is_err(), "another line");
+    assert!(m.merge_dims(a, a).is_err());
+    assert_eq!(m.dims(lv).unwrap().len(), 3);
+}
+
+#[test]
+fn flipping_a_dimension_puts_its_line_on_the_other_side() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let id = m.add_dim(&linear(lv, (0.0, 0.0), (6.0, 0.0))).unwrap();
+    let (_, l0) = lin(&m, lv, id);
+    m.flip_dim(id).unwrap();
+    let (a, l1) = lin(&m, lv, id);
+    assert!(a.hand);
+    assert!((l0.base.y + l1.base.y).abs() < 1e-9 && l0.base.y != 0.0, "{:?} {:?}", l0.base, l1.base);
+    assert!((a.geom.value() - 6.0).abs() < 1e-12);
+    m.undo().unwrap();
+    near((lin(&m, lv, id).1.base.x, lin(&m, lv, id).1.base.y), (l0.base.x, l0.base.y));
+}
+
+#[test]
+fn an_old_file_gets_the_columns_and_opens_unchanged() {
+    let (m, lv) = room_6x4(&[("Brick", 0.2)]);
+    m.sql().execute_batch("ALTER TABLE dim DROP COLUMN hand; ALTER TABLE dim DROP COLUMN ex; ALTER TABLE dim DROP COLUMN ey;").unwrap();
+    let mut m2 = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+    let id = m2.add_dim(&linear(lv, (0.0, 0.0), (6.0, 0.0))).unwrap();
+    assert!(!lin(&m2, lv, id).0.hand);
+    m2.set_dim_text(id, Some((0.5, 0.5))).unwrap();
+    assert!(lin(&m2, lv, id).0.hand);
+}

@@ -35,6 +35,8 @@ use match_type::{MatchOut, MatchTool};
 mod line_tools_tests;
 #[path = "tools/tags.rs"]
 pub mod tags;
+#[path = "tools/tag_hand.rs"]
+pub mod tag_hand;
 use tags::{AnnMode, AnnOut, AnnTool, TagAllDlg, TagEdit};
 #[path = "tools/sel_panels.rs"]
 mod sel_panels;

@@ -325,11 +325,17 @@ pub fn draw_tag_list(
         let anchor = to_s(v2(tag.anchor.0, tag.anchor.1));
         if tag.spec.leader && !r.expand(2.0).contains(anchor) {
             // leader from the nearest frame point to the host, dot on the host
+            // a bent leader runs from the frame to its elbow, then to the host
+            let elbow = tag.elbow.map(|e| to_s(v2(e.0, e.1)));
+            let tip = elbow.unwrap_or(anchor);
             let from = egui::pos2(
-                anchor.x.clamp(r.left(), r.right()),
-                anchor.y.clamp(r.top(), r.bottom()),
+                tip.x.clamp(r.left(), r.right()),
+                tip.y.clamp(r.top(), r.bottom()),
             );
-            p.line_segment([from, anchor], Stroke::new(1.0, col));
+            let mut pts = vec![from];
+            pts.extend(elbow);
+            pts.push(anchor);
+            p.add(egui::Shape::line(pts, Stroke::new(1.0, col)));
             p.circle_filled(anchor, 2.2, col);
         }
         let st = Stroke::new(1.0, col);

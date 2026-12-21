@@ -145,6 +145,8 @@ fn label(level: i64, at: P, off: P, text: String) -> ViewPrim {
             anchor: at,
             head: (at.0 + off.0, at.1 + off.1),
             text: TagText { mark: text, ..Default::default() },
+            hand: false,
+            elbow: None,
         },
     }
 }

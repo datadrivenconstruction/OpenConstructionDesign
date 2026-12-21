@@ -1,0 +1,22 @@
+{
+ "annot.menu.tag_reset": "Back to the automatic place",
+ "annot.menu.tag_unbend": "Straighten the leader",
+ "annot.menu.align_left": "Align left",
+ "annot.menu.align_right": "Align right",
+ "annot.menu.align_top": "Align top",
+ "annot.menu.align_bottom": "Align bottom",
+ "annot.menu.align_center_x": "Centre on one vertical line",
+ "annot.menu.align_center_y": "Centre on one horizontal line",
+ "annot.menu.tag_delete": "Delete the selected tags",
+ "annot.menu.dim_flip": "Other side of the points",
+ "annot.menu.dim_text_reset": "Text back on its line",
+ "annot.menu.dim_point_add": "Add a point here",
+ "annot.menu.dim_point_del": "Remove the nearest point",
+ "annot.menu.dim_delete": "Delete this segment",
+ "annot.menu.need_two": "Select two or more tags (hold Shift) to align them",
+ "annot.menu.nothing_to_reset": "Every selected tag is where the program put it",
+ "annot.menu.no_bend": "No selected tag has a bent leader",
+ "annot.menu.no_text_shift": "The text already sits on its line",
+ "annot.menu.no_neighbour": "No other dimension of this line shares that point",
+ "annot.menu.no_linear": "Only a linear dimension has points to add or remove"
+}

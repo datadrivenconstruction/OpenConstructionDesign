@@ -1,0 +1,22 @@
+{
+ "annot.menu.tag_reset": "Zurück an die automatische Stelle",
+ "annot.menu.tag_unbend": "Hinweislinie begradigen",
+ "annot.menu.align_left": "Links ausrichten",
+ "annot.menu.align_right": "Rechts ausrichten",
+ "annot.menu.align_top": "Oben ausrichten",
+ "annot.menu.align_bottom": "Unten ausrichten",
+ "annot.menu.align_center_x": "Auf einer senkrechten Linie zentrieren",
+ "annot.menu.align_center_y": "Auf einer waagerechten Linie zentrieren",
+ "annot.menu.tag_delete": "Gewählte Kennzeichnungen löschen",
+ "annot.menu.dim_flip": "Andere Seite der Punkte",
+ "annot.menu.dim_text_reset": "Text zurück auf die Linie",
+ "annot.menu.dim_point_add": "Hier einen Punkt hinzufügen",
+ "annot.menu.dim_point_del": "Nächsten Punkt entfernen",
+ "annot.menu.dim_delete": "Diesen Abschnitt löschen",
+ "annot.menu.need_two": "Zwei oder mehr Kennzeichnungen wählen (Umschalttaste), um sie auszurichten",
+ "annot.menu.nothing_to_reset": "Jede gewählte Kennzeichnung steht, wo das Programm sie platziert hat",
+ "annot.menu.no_bend": "Keine gewählte Kennzeichnung hat eine geknickte Hinweislinie",
+ "annot.menu.no_text_shift": "Der Text liegt bereits auf seiner Linie",
+ "annot.menu.no_neighbour": "Keine andere Bemaßung dieser Linie teilt diesen Punkt",
+ "annot.menu.no_linear": "Nur eine lineare Bemaßung hat Punkte zum Hinzufügen oder Entfernen"
+}

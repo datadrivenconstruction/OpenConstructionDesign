@@ -514,7 +514,19 @@ impl Ctx<'_> {
                 }
                 self.tick(pen, da, u, n);
                 self.tick(pen, db, [-u[0], -u[1]], n);
-                let mid = [(da[0] + db[0]) / 2.0, (da[1] + db[1]) / 2.0];
+                let line_mid = [(da[0] + db[0]) / 2.0, (da[1] + db[1]) / 2.0];
+                // a hand shift of the value text (m on the model): the text leaves the line, a thin leader stays
+                let sv = l.text_shift();
+                let mid = if sv.len() > 1e-9 {
+                    let (o, z) = (tf((sv.x, sv.y)), tf((0.0, 0.0)));
+                    let m = [line_mid[0] + o[0] - z[0], line_mid[1] + o[1] - z[1]];
+                    if l.text.y.abs() > 1e-9 {
+                        pen.line(vec![line_mid, m], false, wd, DIMS);
+                    }
+                    m
+                } else {
+                    line_mid
+                };
                 Some(along(
                     format_length(l.value(), self.units),
                     mid,

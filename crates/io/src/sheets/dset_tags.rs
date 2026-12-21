@@ -456,7 +456,7 @@ mod tests {
     fn room_tag() -> ddc_model::Tag {
         let spec = TagSpec { level: 1, host: TagHost::Room(1), offset: (0.0, 0.0), leader: false };
         let text = ddc_model::TagText { mark: "102".into(), name: "Stair hall".into(), area: Some(9.33), finish: Some("Ceramic tile floor".into()) };
-        ddc_model::Tag { id: 1, spec, cat: TagCat::Room, anchor: (0.0, 0.0), head: (0.0, 0.0), text }
+        ddc_model::Tag { id: 1, spec, cat: TagCat::Room, anchor: (0.0, 0.0), head: (0.0, 0.0), text, hand: false, elbow: None }
     }
 
     #[test]

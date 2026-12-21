@@ -29,6 +29,7 @@ use crate::status::Severity;
 use crate::ui_kit::Tokens;
 use crate::units::Units;
 
+mod annot_edit;
 mod dset;
 #[cfg(test)]
 mod dset_tests;
@@ -116,6 +117,8 @@ pub struct Sheets {
     guides: Vec<(bool, f64)>,
     pub active_vp: Option<i64>,
     crop: Option<CropDrag>,
+    /// Tags and dimensions of the active plan viewport.
+    ann: annot_edit::SheetAnn,
     title_buf: Option<(i64, String)>,
     open_view: Option<ViewRef>,
     pub props: Option<Props>,
@@ -1124,7 +1127,11 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                         crop: cr,
                     })
                 }
-                None => st.pan = true,
+                None => {
+                    // a tag or a dimension of the plan under the pointer is edited, else the view pans
+                    let took = st.ann.press(ed, *v, pl, def, to_m(p), k, mods.shift);
+                    st.pan = !took;
+                }
             }
         } else if let Some(kind) = hit(p) {
             if !st.sel.contains(&kind) {
@@ -1152,6 +1159,8 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                     _ => c[3] = m[1].max(c[1] + 0.2),
                 }
                 cd.crop = c;
+            } else if let (true, Some((_, pl, def))) = (st.ann.active(), &act) {
+                st.ann.moved(pl, def, to_m(p));
             } else if let Some(g) = st.drag.as_mut() {
                 let pm = to_m(p);
                 let raw = [pm[0] - g.start[0], pm[1] - g.start[1]];
@@ -1167,6 +1176,11 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
     }
     if resp.drag_stopped() {
         st.pan = false;
+        if st.ann.active() {
+            if let Err(m) = st.ann.release(ed) {
+                ed.say(Severity::Refusal, m);
+            }
+        }
         if let Some(cd) = st.crop.take() {
             if let Some((v, pl, def)) = &act {
                 let cc = [
@@ -1188,6 +1202,20 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                 commit_move(ed, id, &g.items, g.delta);
             }
         }
+    }
+    if let (true, Some((v, pl, def))) = (resp.clicked(), &act) {
+        if let Some(p) = resp.interact_pointer_pos() {
+            st.ann.click(ed, *v, pl, def, to_m(p), k, mods.shift);
+        }
+    }
+    if let (true, Some((v, pl, def))) = (resp.secondary_clicked(), &act) {
+        if let Some(p) = resp.interact_pointer_pos() {
+            st.ann.pick(ed, *v, pl, def, p, to_m(p), k);
+        }
+    }
+    if let Some((_, pl, def)) = &act {
+        st.ann.draw(ed, &painter, pl, def, &to_s, t);
+        st.ann.show_menu(ui, ed, pl, k);
     }
     if resp.clicked() && act.is_none() {
         if let Some(p) = resp.interact_pointer_pos() {
@@ -1221,8 +1249,14 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         }
     }
     let keys_free = crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input();
+    if keys_free && act.is_some() && st.ann.has_selection() && ui.input(|i| i.key_pressed(egui::Key::Delete)) {
+        if let Err(m) = st.ann.delete(ed) {
+            ed.say(Severity::Refusal, m);
+        }
+    }
     if keys_free && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-        if st.active_vp.take().is_none() {
+        // the annotation under edit lets go first, then the viewport
+        if !st.ann.escape() && st.active_vp.take().is_none() {
             st.sel.clear();
         }
         st.crop = None;

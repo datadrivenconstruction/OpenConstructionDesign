@@ -43,6 +43,8 @@ mod dset_docs_tests;
 mod dset_permit_tests;
 #[cfg(test)]
 mod dset_tests;
+#[cfg(test)]
+mod dset_hand_tests;
 mod output;
 pub mod pictures;
 mod pens;
@@ -1090,11 +1092,17 @@ pub fn compose_stamped(
                     }
                     let outside = (at[0] - c[0]).abs() > hw || (at[1] - c[1]).abs() > hh;
                     if tag.spec.leader && outside {
+                        // a bent leader runs from the frame to the elbow, then to the host
+                        let elbow = tag.elbow.map(|e| tf(e));
+                        let aim = elbow.unwrap_or(at);
                         let from = [
-                            at[0].clamp(c[0] - hw, c[0] + hw),
-                            at[1].clamp(c[1] - hh, c[1] + hh),
+                            aim[0].clamp(c[0] - hw, c[0] + hw),
+                            aim[1].clamp(c[1] - hh, c[1] + hh),
                         ];
-                        pen.line(vec![from, at], false, wt.thin, TAGS);
+                        let mut path = vec![from];
+                        path.extend(elbow);
+                        path.push(at);
+                        pen.line(path, false, wt.thin, TAGS);
                         if tag.cat == TagCat::Room {
                             // the dot says which room a tag standing in another one belongs to
                             pen.fill(vec![arc_pts(at, th * 0.2, 0.0, 360.0)], 0, TAGS);

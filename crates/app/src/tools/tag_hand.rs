@@ -1,0 +1,334 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Tags in Select mode: a press on a tag selects it and drags its head (a leader appears when
+//! the head leaves its element), a press on the elbow grip of a selected tag bends the leader,
+//! Shift adds to the selection and the selected tags move together. Reset, align and delete work
+//! on the selection, each as one undo step. Placement made here is kept by a rebuilt drawing set.
+
+use crate::editor::{Editor, OpFn};
+use crate::ui_kit::Tokens;
+use ddc_geom::{v2, V2};
+use ddc_model::{Tag, TagAlign};
+use egui::{Pos2, Stroke};
+use std::sync::Arc;
+
+
+/// What the pointer is dragging.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum TagDrag {
+    /// The selected heads follow the pointer: press point, current point.
+    Heads(V2, V2),
+    /// The elbow of one tag: tag id, press point, current point.
+    Elbow(i64, V2, V2),
+}
+
+/// Selected tags of the plan and their drag.
+#[derive(Clone, Debug, Default)]
+pub struct TagSel {
+    pub ids: Vec<i64>,
+    pub drag: Option<TagDrag>,
+    /// The level whose tags these are; None: the level of the editor (a sheet viewport sets
+    /// the level of its plan).
+    pub level: Option<i64>,
+    /// Plan scale of a sheet viewport (1:n, n); 0 for the plan itself. Tags keep their paper
+    /// size, so on a sheet their extent in the model grows with n.
+    pub scale: f64,
+}
+
+/// The grip that bends the leader of `t`: its elbow, or the middle of the leader before it is
+/// bent. None: the head holds its host, so there is no leader.
+pub fn elbow_grip(t: &Tag) -> Option<V2> {
+    let (a, h) = (v2(t.anchor.0, t.anchor.1), v2(t.head.0, t.head.1));
+    let (w, hh) = ddc_model::tag_size(t.cat, &t.text);
+    if !t.spec.leader || ((a.x - h.x).abs() <= w / 2.0 && (a.y - h.y).abs() <= hh / 2.0) {
+        return None;
+    }
+    Some(t.elbow.map_or((a + h) * 0.5, |e| v2(e.0, e.1)))
+}
+
+fn run(ed: &mut Editor, f: impl Fn(&mut ddc_model::Model) -> Result<usize, ddc_model::Error> + Send + Sync + 'static) -> Result<bool, String> {
+    let n = std::sync::atomic::AtomicUsize::new(0);
+    let n = Arc::new(n);
+    let seen = n.clone();
+    let op = OpFn(Arc::new(move |m| {
+        seen.store(f(m)?, std::sync::atomic::Ordering::Relaxed);
+        Ok(())
+    }));
+    ed.run_op(op).map_err(|e| crate::tr("dims.err", &[("e", &e.to_string())]))?;
+    Ok(n.load(std::sync::atomic::Ordering::Relaxed) > 0)
+}
+
+impl TagSel {
+    /// An element selection made elsewhere replaces the tag selection; vanished tags leave it.
+    pub fn sync(&mut self, ed: &Editor) {
+        if self.drag.is_none() {
+            if !ed.selection.is_empty() {
+                self.ids.clear();
+            }
+            self.ids.retain(|id| ed.tags.iter().any(|t| t.id == *id));
+        }
+    }
+
+    fn other_level(&self, ed: &Editor) -> Option<i64> {
+        self.level.filter(|l| *l != ed.level)
+    }
+
+    pub(super) fn tag(&self, ed: &Editor, id: i64) -> Option<Tag> {
+        match self.other_level(ed) {
+            Some(l) => ed.model.tags(l).ok()?.into_iter().find(|t| t.id == id),
+            None => ed.tags.iter().find(|t| t.id == id).cloned(),
+        }
+    }
+
+    /// The tag under `p` (pick margin `r`, m).
+    pub fn hit(&self, ed: &Editor, p: V2, r: f64) -> Option<Tag> {
+        let k = if self.scale > 0.0 { self.scale / 100.0 } else { 1.0 };
+        let near = |t: &Tag| {
+            let (w, h) = ddc_model::tag_size(t.cat, &t.text);
+            (p.x - t.head.0).abs() <= w * k / 2.0 + r * 0.5 && (p.y - t.head.1).abs() <= h * k / 2.0 + r * 0.5
+        };
+        match self.other_level(ed) {
+            Some(l) => ed.model.tags(l).ok()?.into_iter().find(|t| near(t)),
+            None => ed.tags.iter().find(|t| near(t)).cloned(),
+        }
+    }
+
+    /// Plan click: selects the tag under the pointer (Shift toggles). True: the click was taken.
+    pub fn click(&mut self, ed: &mut Editor, p: V2, r: f64, shift: bool) -> bool {
+        self.drag = None;
+        match self.hit(ed, p, r) {
+            Some(t) => {
+                if shift {
+                    match self.ids.iter().position(|i| *i == t.id) {
+                        Some(k) => {
+                            self.ids.remove(k);
+                        }
+                        None => self.ids.push(t.id),
+                    }
+                } else {
+                    self.ids = vec![t.id];
+                }
+                ed.selection.clear();
+                true
+            }
+            None => {
+                self.ids.clear();
+                false
+            }
+        }
+    }
+
+    /// Press on an elbow grip of a selected tag, or on a tag: starts the drag. True: taken.
+    pub fn press(&mut self, ed: &mut Editor, p: V2, r: f64, shift: bool) -> bool {
+        for id in &self.ids {
+            if let Some(g) = self.tag(ed, *id).as_ref().and_then(elbow_grip) {
+                if (g - p).len() <= r {
+                    self.drag = Some(TagDrag::Elbow(*id, p, p));
+                    return true;
+                }
+            }
+        }
+        let Some(t) = self.hit(ed, p, r) else {
+            return false;
+        };
+        if shift {
+            return self.click(ed, p, r, true);
+        }
+        if !self.ids.contains(&t.id) {
+            self.ids = vec![t.id];
+        }
+        ed.selection.clear();
+        self.drag = Some(TagDrag::Heads(p, p));
+        true
+    }
+
+    pub fn moved(&mut self, p: V2) {
+        match &mut self.drag {
+            Some(TagDrag::Heads(_, to)) | Some(TagDrag::Elbow(_, _, to)) => *to = p,
+            None => {}
+        }
+    }
+
+    /// Release: the heads or the elbow as one undo step. Ok(false): nothing changed.
+    pub fn release(&mut self, ed: &mut Editor) -> Result<bool, String> {
+        match self.drag.take() {
+            Some(TagDrag::Heads(from, to)) => {
+                let d = to - from;
+                if d.len() < 1e-9 {
+                    return Ok(false);
+                }
+                let moves: Vec<(i64, (f64, f64))> = self
+                    .ids
+                    .iter()
+                    .filter_map(|id| self.tag(ed, *id))
+                    .map(|t| (t.id, (t.spec.offset.0 + d.x, t.spec.offset.1 + d.y)))
+                    .collect();
+                run(ed, move |m| m.drag_tags(&moves))
+            }
+            Some(TagDrag::Elbow(id, from, to)) => {
+                let (Some(t), true) = (self.tag(ed, id), (to - from).len() >= 1e-9) else {
+                    return Ok(false);
+                };
+                let off = (to.x - t.anchor.0, to.y - t.anchor.1);
+                run(ed, move |m| m.set_tag_elbow(id, Some(off)).map(|_| 1))
+            }
+            None => Ok(false),
+        }
+    }
+
+    /// Back to the place the program chooses (no hand mark, no elbow).
+    pub fn reset(&mut self, ed: &mut Editor) -> Result<bool, String> {
+        let ids = self.ids.clone();
+        run(ed, move |m| m.reset_tags(&ids))
+    }
+
+    /// Straightens the leader of the selected tags.
+    pub fn unbend(&mut self, ed: &mut Editor) -> Result<bool, String> {
+        let ids = self.ids.clone();
+        run(ed, move |m| m.unbend_tags(&ids))
+    }
+
+    pub fn align(&mut self, ed: &mut Editor, how: TagAlign) -> Result<bool, String> {
+        let ids = self.ids.clone();
+        run(ed, move |m| m.align_tags(&ids, how))
+    }
+
+    /// Del: removes the selected tags as one undo step.
+    pub fn delete(&mut self, ed: &mut Editor) -> Result<bool, String> {
+        self.drag = None;
+        let ids = std::mem::take(&mut self.ids);
+        run(ed, move |m| m.delete_tags(&ids))
+    }
+
+    /// Esc: cancels the drag first, then clears the selection. True: something was cleared.
+    pub fn escape(&mut self) -> bool {
+        self.drag.take().is_some() || !std::mem::take(&mut self.ids).is_empty()
+    }
+}
+
+/// Selection frames, elbow grips and the ghost of a drag in progress.
+pub fn draw_selected(p: &egui::Painter, ed: &Editor, s: &TagSel, to_s: &dyn Fn(V2) -> Pos2, t: &Tokens) {
+    let col = t.ov().hover;
+    for id in &s.ids {
+        let Some(tag) = s.tag(ed, *id) else {
+            continue;
+        };
+        let tag = &tag;
+        let k = if s.scale > 0.0 { s.scale / 100.0 } else { 1.0 };
+        let (w, h) = ddc_model::tag_size(tag.cat, &tag.text);
+        let (w, h) = (w * k, h * k);
+        let mut head = v2(tag.head.0, tag.head.1);
+        let mut elbow = elbow_grip(tag);
+        match s.drag {
+            Some(TagDrag::Heads(from, to)) => {
+                head = head + (to - from);
+                p.line_segment([to_s(v2(tag.anchor.0, tag.anchor.1)), to_s(head)], Stroke::new(1.0, col));
+            }
+            Some(TagDrag::Elbow(i, _, to)) if i == tag.id => elbow = Some(to),
+            _ => {}
+        }
+        let r = egui::Rect::from_two_pos(to_s(head - v2(w / 2.0, h / 2.0)), to_s(head + v2(w / 2.0, h / 2.0))).expand(2.0);
+        p.rect_stroke(r, 2.0, Stroke::new(1.5, col), egui::StrokeKind::Outside);
+        if let Some(g) = elbow {
+            let c = to_s(g);
+            p.circle_filled(c, 4.0, t.paper);
+            p.circle_stroke(c, 4.0, Stroke::new(1.5, col));
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Act {
+    TagReset,
+    TagUnbend,
+    TagAlign(TagAlign),
+    TagDelete,
+    DimFlip,
+    DimText,
+    DimAdd,
+    DimRemove,
+    DimDelete,
+}
+
+/// Right-click menu of the selected tags or dimension; `open` is the pointer (screen, model)
+/// where it was asked for, cleared when it closes. Every row says why it is disabled.
+pub fn menu(
+    ui: &egui::Ui,
+    ed: &mut Editor,
+    tags: &mut TagSel,
+    dims: &mut super::dims::DimSel,
+    open: &mut Option<(Pos2, V2)>,
+    r: f64,
+) {
+    use ddc_ui::widgets::{menu_item, MenuTone};
+    let Some((pos, at)) = *open else { return };
+    let th = ddc_ui::theme::of(ui.ctx());
+    let mut act = None;
+    let sel: Vec<Tag> = tags.ids.iter().filter_map(|i| tags.tag(ed, *i)).collect();
+    let dim = dims.current(ed);
+    let area = egui::Area::new(egui::Id::new("annot.menu"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(pos)
+        .show(ui.ctx(), |ui| {
+            egui::Frame::popup(ui.style()).show(ui, |ui| {
+                ui.set_min_width(220.0);
+                let mut row = |ui: &mut egui::Ui, key: &str, why: &str, ok: bool, tone: MenuTone, a: Act| {
+                    let resp = menu_item(ui, &th, &crate::tr(key, &[]), "", tone, ok);
+                    let resp = if ok || why.is_empty() { resp } else { resp.on_disabled_hover_text(crate::tr(why, &[])) };
+                    if ok && resp.clicked() {
+                        act = Some(a);
+                    }
+                };
+                if !sel.is_empty() {
+                    let hand = sel.iter().any(|t| t.hand);
+                    row(ui, "annot.menu.tag_reset", "annot.menu.nothing_to_reset", hand, MenuTone::Normal, Act::TagReset);
+                    let bent = sel.iter().any(|t| t.elbow.is_some());
+                    row(ui, "annot.menu.tag_unbend", "annot.menu.no_bend", bent, MenuTone::Normal, Act::TagUnbend);
+                    let two = sel.len() >= 2;
+                    for (key, how) in [
+                        ("annot.menu.align_left", TagAlign::Left),
+                        ("annot.menu.align_right", TagAlign::Right),
+                        ("annot.menu.align_top", TagAlign::Top),
+                        ("annot.menu.align_bottom", TagAlign::Bottom),
+                        ("annot.menu.align_center_x", TagAlign::CenterX),
+                        ("annot.menu.align_center_y", TagAlign::CenterY),
+                    ] {
+                        row(ui, key, "annot.menu.need_two", two, MenuTone::Normal, Act::TagAlign(how));
+                    }
+                    row(ui, "annot.menu.tag_delete", "", true, MenuTone::Danger, Act::TagDelete);
+                } else if let Some(d) = &dim {
+                    let linear = matches!(d.geom, ddc_model::DimGeom::Linear(_));
+                    let shifted = matches!(d.geom, ddc_model::DimGeom::Linear(l) if l.text.len() > 1e-9);
+                    row(ui, "annot.menu.dim_flip", "annot.menu.no_linear", linear, MenuTone::Normal, Act::DimFlip);
+                    row(ui, "annot.menu.dim_text_reset", "annot.menu.no_text_shift", shifted, MenuTone::Normal, Act::DimText);
+                    row(ui, "annot.menu.dim_point_add", "annot.menu.no_linear", linear, MenuTone::Normal, Act::DimAdd);
+                    row(ui, "annot.menu.dim_point_del", "annot.menu.no_linear", linear, MenuTone::Normal, Act::DimRemove);
+                    row(ui, "annot.menu.dim_delete", "", true, MenuTone::Danger, Act::DimDelete);
+                }
+            });
+        });
+    let esc = ui.input(|i| i.key_pressed(egui::Key::Escape));
+    let outside = ui.input(|i| i.pointer.any_pressed()) && !area.response.contains_pointer();
+    if act.is_some() || esc || outside || (sel.is_empty() && dim.is_none()) {
+        *open = None;
+    }
+    let out = match act {
+        Some(Act::TagReset) => tags.reset(ed),
+        Some(Act::TagUnbend) => tags.unbend(ed),
+        Some(Act::TagAlign(how)) => tags.align(ed, how),
+        Some(Act::TagDelete) => tags.delete(ed),
+        Some(Act::DimFlip) => dims.flip(ed),
+        Some(Act::DimText) => dims.reset_text(ed),
+        Some(Act::DimAdd) => dims.add_point(ed, at, r),
+        Some(Act::DimRemove) => dims.remove_point(ed, at),
+        Some(Act::DimDelete) => dims.delete(ed),
+        None => return,
+    };
+    if let Err(m) = out {
+        ed.say(crate::status::Severity::Refusal, m);
+    }
+}
+
+#[cfg(test)]
+#[path = "tag_hand_tests.rs"]
+mod tests;

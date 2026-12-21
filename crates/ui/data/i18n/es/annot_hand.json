@@ -1,0 +1,22 @@
+{
+ "annot.menu.tag_reset": "Volver al lugar automático",
+ "annot.menu.tag_unbend": "Enderezar la línea de referencia",
+ "annot.menu.align_left": "Alinear a la izquierda",
+ "annot.menu.align_right": "Alinear a la derecha",
+ "annot.menu.align_top": "Alinear arriba",
+ "annot.menu.align_bottom": "Alinear abajo",
+ "annot.menu.align_center_x": "Centrar en una línea vertical",
+ "annot.menu.align_center_y": "Centrar en una línea horizontal",
+ "annot.menu.tag_delete": "Eliminar las etiquetas seleccionadas",
+ "annot.menu.dim_flip": "Otro lado de los puntos",
+ "annot.menu.dim_text_reset": "Texto de nuevo sobre su línea",
+ "annot.menu.dim_point_add": "Añadir un punto aquí",
+ "annot.menu.dim_point_del": "Quitar el punto más cercano",
+ "annot.menu.dim_delete": "Eliminar este tramo",
+ "annot.menu.need_two": "Selecciona dos o más etiquetas (con Mayús) para alinearlas",
+ "annot.menu.nothing_to_reset": "Cada etiqueta seleccionada está donde la puso el programa",
+ "annot.menu.no_bend": "Ninguna etiqueta seleccionada tiene la línea quebrada",
+ "annot.menu.no_text_shift": "El texto ya está sobre su línea",
+ "annot.menu.no_neighbour": "Ninguna otra cota de esta línea comparte ese punto",
+ "annot.menu.no_linear": "Solo una cota lineal tiene puntos que añadir o quitar"
+}
