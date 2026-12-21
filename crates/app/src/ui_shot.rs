@@ -51,6 +51,7 @@
 //!   table-demo [N]    the family editor on a size table of N sizes (40 when left out) with a row picked; 0: no table yet
 //!   range-demo N      product N (1-based) of the family range set alone, hosted as its family asks
 //!   coverage-demo N   object N (1-based) of the family coverage set alone, hosted as its family asks
+//!   gen-layouts JSON  the rules window on its Layouts tab, layouts of the brief JSON built
 //!   frame-comps       the 3D view fitted to the components only (not their host), same direction
 //!   area-plan         the active level's area plan on/off, as the level's menu in the browser
 //!   area-cat KEY|none the DIN 277 category (NUF2, TF, VF...) of the selected rooms
@@ -161,6 +162,7 @@ const ACTIONS: &[&str] = &[
     "table-demo",
     "pc-demo",
     "coverage-demo",
+    "gen-layouts",
     "range-demo",
     "fidelity-demo",
     "area-plan",
@@ -1043,6 +1045,10 @@ pub fn run(
                     let up = ddc_render::glam::Vec3::new((b[1].0 - b[0].0) as f32 / 4.0, -(b[1].1 - b[0].1) as f32 / 4.0, (b[1].2 - b[0].2) as f32 / 4.0);
                     cam.target = c + up;
                 }
+            }
+            "gen-layouts" => {
+                let brief: serde_json::Value = serde_json::from_str(&s.arg).map_err(|e| err(&format!("gen-layouts <brief json>: {e}")))?;
+                crate::gen_rules_ui::demo_layouts(brief).map_err(|e| err(&e))?;
             }
             "coverage-demo" => {
                 let k = s.arg.trim().parse().map_err(|_| err("coverage-demo N"))?;

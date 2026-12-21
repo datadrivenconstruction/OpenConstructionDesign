@@ -23,7 +23,7 @@ use std::sync::mpsc;
 
 const KEY: &str = "gen_rules";
 const CLIENT: &str = "rules";
-const TABS: [&str; 4] = ["gen.tab.rules", "gen.tab.conflicts", "gen.tab.variants", "gen.tab.explain"];
+const TABS: [&str; 5] = ["gen.tab.rules", "gen.tab.conflicts", "gen.tab.variants", "gen.tab.explain", "gen.tab.layouts"];
 const WEIGHT_MAX: f64 = 10.0;
 const SKETCH_H: f32 = 96.0;
 const SEARCH_GLYPH_X: f32 = space::SM;
@@ -77,6 +77,38 @@ pub struct VarView {
     pub outlines: Vec<Vec<(f64, f64)>>,
 }
 
+/// One storey of a layout card: level, slab and rooms (outline, whether people only pass through).
+#[derive(Clone, Debug)]
+pub struct StoreyView {
+    pub elevation: f64,
+    pub slab: Vec<(f64, f64)>,
+    pub rooms: Vec<(Vec<(f64, f64)>, bool)>,
+}
+
+/// One layout variant as the window shows it.
+#[derive(Clone, Debug)]
+pub struct LayoutView {
+    pub strategy: String,
+    pub metrics: J,
+    pub storeys: Vec<StoreyView>,
+}
+
+/// The layout comparison: cards, the best variant per metric, the storeys that can be swapped.
+#[derive(Clone, Debug, Default)]
+pub struct Layouts {
+    pub cards: Vec<LayoutView>,
+    pub best: J,
+    pub swaps: Vec<J>,
+}
+
+/// Variants the layouts tab builds; `use_variant` gets the same count.
+pub const LAYOUT_N: usize = 3;
+
+/// Metric rows of the layout table, in order.
+pub const METRICS: [&str; 10] = [
+    "gfa", "net", "net_gross", "facade", "daylight_min", "daylight_mean", "circulation", "grid_regularity", "mep_route", "issues",
+];
+
 /// The project the window works on.
 struct Cur {
     pid: String,
@@ -107,6 +139,10 @@ pub struct Win {
     vars: Option<Result<Vec<VarView>, String>>,
     vars_job: Option<Job<Vec<VarView>>>,
     seed: u64,
+    lays: Option<Result<Layouts, String>>,
+    lays_job: Option<Job<Layouts>>,
+    /// Storey the plan thumbnails show.
+    lay_storey: usize,
     why_at: Option<(Sel, u64)>,
     why: Option<Result<(String, Vec<Why>, Vec<String>), String>>,
     queue: Vec<(String, J)>,
@@ -213,6 +249,32 @@ pub fn variants_of(brief: &J, seed: u64) -> Result<Vec<VarView>, String> {
             VarView { set: x.set.clone(), penalty: x.score.total(), tiers: x.score.tiers(), outlines }
         })
         .collect())
+}
+
+/// Layout variants of a brief with what the cards draw.
+pub fn layouts_of(brief: &J) -> Result<Layouts, String> {
+    use ddc_gen::project::layout_variants as lv;
+    let v = lv::layout_variants(brief, LAYOUT_N, 0.8, &[])?;
+    let cmp = lv::compare(&v);
+    let cards = v
+        .chosen
+        .iter()
+        .map(|x| LayoutView {
+            strategy: x.strategy.id.clone(),
+            metrics: x.metrics.to_json(),
+            storeys: x
+                .project
+                .storeys
+                .iter()
+                .map(|s| StoreyView {
+                    elevation: s.elevation,
+                    slab: s.layout.slab.clone(),
+                    rooms: s.layout.rooms.iter().zip(&s.rooms).map(|(g, r)| (g.polygon.clone(), r.kind.circulation())).collect(),
+                })
+                .collect(),
+        })
+        .collect();
+    Ok(Layouts { cards, best: cmp["best"].clone(), swaps: crate::ai::gen_tools::swappable(&v) })
 }
 
 fn spawn<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Job<T> {
@@ -566,6 +628,163 @@ fn variants_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
     }
 }
 
+/// Fits metre points into `rect` (y up), keeping proportions.
+fn fit(rect: egui::Rect, pts: &[(f64, f64)]) -> Option<impl Fn(&(f64, f64)) -> egui::Pos2> {
+    if pts.is_empty() {
+        return None;
+    }
+    let (x0, x1) = pts.iter().fold((f64::MAX, f64::MIN), |a, p| (a.0.min(p.0), a.1.max(p.0)));
+    let (y0, y1) = pts.iter().fold((f64::MAX, f64::MIN), |a, p| (a.0.min(p.1), a.1.max(p.1)));
+    let pad = f64::from(space::XS);
+    let s = ((f64::from(rect.width()) - 2.0 * pad) / (x1 - x0).max(1e-6)).min((f64::from(rect.height()) - 2.0 * pad) / (y1 - y0).max(1e-6));
+    let c = rect.center();
+    Some(move |p: &(f64, f64)| egui::pos2(c.x + ((p.0 - (x0 + x1) / 2.0) * s) as f32, c.y - ((p.1 - (y0 + y1) / 2.0) * s) as f32))
+}
+
+/// Plan of one storey: rooms outlined, circulation shaded.
+fn plan_thumb(ui: &mut egui::Ui, st: Option<&StoreyView>) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), SKETCH_H), egui::Sense::hover());
+    let Some(st) = st else { return };
+    let Some(at) = fit(rect, &st.slab) else { return };
+    let (ink, shade) = (ui.visuals().text_color(), ui.visuals().faint_bg_color);
+    let p = ui.painter_at(rect);
+    for (poly, moves) in &st.rooms {
+        let line: Vec<egui::Pos2> = poly.iter().map(&at).collect();
+        let fill = if *moves { ui.visuals().selection.bg_fill.gamma_multiply(0.35) } else { shade };
+        p.add(egui::Shape::Path(egui::epaint::PathShape { points: line, closed: true, fill, stroke: egui::Stroke::new(1.0, ink).into() }));
+    }
+    let slab: Vec<egui::Pos2> = st.slab.iter().map(&at).collect();
+    p.add(egui::Shape::closed_line(slab, egui::Stroke::new(1.5, ink)));
+}
+
+/// Axonometric of every storey slab, stacked at its level.
+fn mass_thumb(ui: &mut egui::Ui, v: &LayoutView) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), SKETCH_H), egui::Sense::hover());
+    let (c, s) = (std::f64::consts::FRAC_PI_6.cos(), std::f64::consts::FRAC_PI_6.sin());
+    let iso = |p: &(f64, f64), z: f64| ((p.0 - p.1) * c, (p.0 + p.1) * s + z);
+    let rings: Vec<Vec<(f64, f64)>> = v.storeys.iter().map(|st| st.slab.iter().map(|p| iso(p, st.elevation)).collect()).collect();
+    let all: Vec<(f64, f64)> = rings.iter().flatten().copied().collect();
+    let Some(at) = fit(rect, &all) else { return };
+    let ink = ui.visuals().text_color();
+    let p = ui.painter_at(rect);
+    for r in &rings {
+        p.add(egui::Shape::closed_line(r.iter().map(&at).collect(), egui::Stroke::new(1.0, ink)));
+    }
+}
+
+fn metric_text(key: &str, v: &J, nf: NumberFormat) -> String {
+    match key {
+        "issues" => v.as_u64().unwrap_or(0).to_string(),
+        "net_gross" | "daylight_min" | "daylight_mean" | "circulation" | "grid_regularity" => {
+            widgets::field::format_number(v.as_f64().unwrap_or(0.0), 3, nf)
+        }
+        _ => widgets::field::format_number(v.as_f64().unwrap_or(0.0), 1, nf),
+    }
+}
+
+fn units_text(v: &J) -> String {
+    v.as_object().map_or_else(String::new, |o| o.iter().map(|(k, n)| format!("{k} \u{d7}{n}")).collect::<Vec<_>>().join(", "))
+}
+
+fn layouts_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
+    kit::hint(ui, cat.t("gen.layouts.about"));
+    let busy = w.lays_job.is_some();
+    if kit::secondary_button(ui, cat.t(if busy { "gen.checking" } else { "gen.layouts.find" })).clicked() && !busy {
+        let brief = cur.brief.clone();
+        w.lays_job = Some(spawn(move || layouts_of(&brief)));
+    }
+    ui.add_space(space::SM);
+    let lays = match &w.lays {
+        None => return,
+        Some(Err(e)) => return kit::empty_note(ui, cat.t("gen.failed"), Some(e.as_str())),
+        Some(Ok(v)) if v.cards.is_empty() => return kit::empty_note(ui, cat.t("gen.layouts.none"), None),
+        Some(Ok(v)) => v.clone(),
+    };
+    let floors = lays.cards.iter().map(|c| c.storeys.len()).max().unwrap_or(1);
+    let nf = NumberFormat::for_lang(cat.lang);
+    let th = ddc_ui::theme::of(ui.ctx());
+    ui.horizontal(|ui| {
+        let label = cat.t("gen.layouts.storey");
+        let lid = ui.label(label.as_str()).id;
+        let mut k = w.lay_storey.min(floors - 1) as f64;
+        widgets::NumberField::new("gen_rules.lay_storey", &mut k, nf)
+            .labelled_by(lid, &label)
+            .decimals(0)
+            .step(1.0)
+            .range(0.0, (floors - 1) as f64)
+            .show(ui, &th);
+        w.lay_storey = k.round().clamp(0.0, (floors - 1) as f64) as usize;
+    });
+    let mut pick = None;
+    ui.columns(lays.cards.len(), |cols| {
+        for (i, (ui, v)) in cols.iter_mut().zip(&lays.cards).enumerate() {
+            ui.push_id(("gen_rules.lay", i), |ui| {
+                kit::section_title(ui, cat.tf("gen.variant", &[("n", &(i + 1).to_string())]));
+                ui.add(egui::Label::new(strategy_text(cat, &v.strategy)).wrap());
+                plan_thumb(ui, v.storeys.get(w.lay_storey));
+                mass_thumb(ui, v);
+                let units = units_text(&v.metrics["units"]);
+                if !units.is_empty() {
+                    ui.add(egui::Label::new(cat.tf("gen.layouts.units", &[("units", &units)])).wrap());
+                }
+                if kit::secondary_button(ui, cat.t("gen.layouts.apply")).on_hover_text(cat.t("gen.layouts.apply_hint")).clicked() {
+                    pick = Some(i);
+                }
+            });
+        }
+    });
+    ui.add_space(space::SM);
+    egui::Grid::new("gen_rules.lay_table").striped(true).show(ui, |ui| {
+        ui.label("");
+        for i in 0..lays.cards.len() {
+            ui.strong(cat.tf("gen.variant", &[("n", &(i + 1).to_string())]));
+        }
+        ui.end_row();
+        for key in METRICS {
+            ui.label(cat.t(&format!("gen.metric.{key}")));
+            let best = lays.best[key].as_u64().map(|b| b as usize - 1);
+            for (i, v) in lays.cards.iter().enumerate() {
+                let t = metric_text(key, &v.metrics[key], nf);
+                if best == Some(i) {
+                    let hi = egui::RichText::new(t).strong().background_color(ui.visuals().selection.bg_fill);
+                    ui.label(hi).on_hover_text(cat.t("gen.layouts.best"));
+                } else {
+                    ui.label(t);
+                }
+            }
+            ui.end_row();
+        }
+    });
+    if !lays.swaps.is_empty() {
+        ui.add_space(space::SM);
+        kit::section_title(ui, cat.t("gen.layouts.mix"));
+        for s in &lays.swaps {
+            let n = |k: &str| s[k].as_u64().unwrap_or(0).to_string();
+            ui.horizontal(|ui| {
+                ui.label(cat.tf("gen.layouts.mix_row", &[("storey", &n("storey")), ("from", &n("from")), ("into", &n("into"))]));
+                let units = units_text(&s["metrics"]["units"]);
+                if !units.is_empty() {
+                    ui.label(cat.tf("gen.layouts.units", &[("units", &units)]));
+                }
+                ui.add_enabled_ui(false, |ui| kit::secondary_button(ui, cat.t("gen.layouts.apply")))
+                    .inner
+                    .on_disabled_hover_text(cat.t("gen.layouts.mix_off"));
+            });
+        }
+    }
+    if let Some(i) = pick {
+        w.queue.push(("use_variant".into(), json!({"variant": i + 1, "n": LAYOUT_N, "project": cur.pid, "why": "Rules window"})));
+    }
+}
+
+fn strategy_text(cat: &Catalog, id: &str) -> String {
+    let k = format!("gen.strategy.{id}");
+    match cat.t(&k) {
+        t if t == k => id.replace('_', " "),
+        t => t,
+    }
+}
+
 fn explain_tab(ui: &mut egui::Ui, w: &mut Win, ed: &Editor, cat: &Catalog) {
     let one = match ed.selection[..] {
         [s] => Some(s),
@@ -648,6 +867,7 @@ fn body(ui: &mut egui::Ui, w: &mut Win, ed: &Editor, cat: &Catalog) -> Act {
         1 => conflicts_tab(ui, w, &cur, cat),
         2 => variants_tab(ui, w, &cur, cat),
         3 => explain_tab(ui, w, ed, cat),
+        4 => layouts_tab(ui, w, &cur, cat),
         _ => rules_tab(ui, w, &cur, cat),
     }
     if let Some((bad, text)) = &w.note {
@@ -734,6 +954,15 @@ pub fn open_for_layout(brief: Option<J>, tab: usize) {
     });
 }
 
+/// Opens the Layouts tab on `brief` with its layouts already built (screenshot scripts).
+pub fn demo_layouts(brief: J) -> Result<(), String> {
+    let lays = layouts_of(&brief)?;
+    WIN.with(|w| {
+        *w.borrow_mut() = Win { open: true, tab: 4, fixed: Some(("P1".to_string(), brief)), lays: Some(Ok(lays)), ..Win::default() }
+    });
+    Ok(())
+}
+
 /// Called every frame.
 pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     let mut w = WIN.with(|w| std::mem::take(&mut *w.borrow_mut()));
@@ -743,6 +972,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     take_reply(a, &mut w);
     poll(&mut w.conflict_job, &mut w.conflict);
     poll(&mut w.vars_job, &mut w.vars);
+    poll(&mut w.lays_job, &mut w.lays);
     let (mut open, mut act) = (true, Act::None);
     kit::Dialog::new(KEY, a.sh.cat.t("cmd.gen.rules"), kit::DialogSize::Wide)
         .open(&mut open)
@@ -750,7 +980,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
         .show(ctx, |ui| act = body(ui, &mut w, &a.ed, &a.sh.cat));
     w.open = open && !matches!(act, Act::Close);
     send_next(a, &mut w);
-    if w.reply.is_some() || w.conflict_job.is_some() || w.vars_job.is_some() {
+    if w.reply.is_some() || w.conflict_job.is_some() || w.vars_job.is_some() || w.lays_job.is_some() {
         ctx.request_repaint_after(std::time::Duration::from_millis(100));
     }
     WIN.with(|s| *s.borrow_mut() = w);
@@ -824,6 +1054,22 @@ mod tests {
         for x in &v {
             assert!(x.outlines[0].len() == 4 && x.penalty.is_finite());
         }
+    }
+
+    #[test]
+    fn layout_cards_carry_plans_metrics_and_a_valid_apply_call() {
+        let l = layouts_of(&office()).unwrap();
+        assert!(l.cards.len() >= 2 && l.cards.len() <= LAYOUT_N, "{}", l.cards.len());
+        for c in &l.cards {
+            assert!(!c.storeys.is_empty() && c.storeys.iter().all(|s| s.slab.len() >= 3 && !s.rooms.is_empty()));
+            for k in METRICS {
+                assert!(c.metrics[k].is_number(), "{k}: {}", c.metrics);
+            }
+        }
+        assert_ne!(format!("{:?}", l.cards[0].storeys[0].rooms), format!("{:?}", l.cards[1].storeys[0].rooms));
+        let spec = ddc_ai::catalog::find("use_variant").unwrap();
+        let args = json!({"variant": 2, "n": LAYOUT_N, "project": "P1", "why": "Rules window"});
+        assert_eq!(ddc_ai::catalog::validate(spec, &args), Ok(()));
     }
 
     #[test]

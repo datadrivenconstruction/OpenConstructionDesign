@@ -96,6 +96,7 @@ pub const CALL_MAX_BIG: Duration = ddc_ai::limits::TOOL_TIME_BIG.dur();
 /// every item of the plan.
 const BIG: &[&str] = &[
     "author_scene", "check_ids", "check_layout", "clash", "compare_variants", "compare_versions", "create_drawing_set",
+    "generate_variants",
     "create_elements", "create_geometry", "create_views", "deliver_project", "design_plant", "drop_item", "export_dwg",
     "generate_block", "generate_options", "generate_project", "norms_check", "plan_station", "render_3d", "repeat_storey",
     "replan_items", "restore_version", "save_version", "route_mep", "run_checks", "run_generator", "run_script",

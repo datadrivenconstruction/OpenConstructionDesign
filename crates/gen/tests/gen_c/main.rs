@@ -9,6 +9,7 @@ mod circuits;
 mod fire;
 mod gap_kinds;
 mod hvac2;
+mod layout_variants;
 mod pylon;
 mod services;
 mod structure;

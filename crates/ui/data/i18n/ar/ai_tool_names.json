@@ -151,5 +151,7 @@
  "ai.tool.add_ramp": "إضافة منحدر",
  "ai.tool.edit_phases": "تعديل المراحل",
  "ai.tool.self_check": "فحص صور النتيجة",
- "ai.tool.layout_services": "تخطيط خدمات المبنى"
+ "ai.tool.layout_services": "تخطيط خدمات المبنى",
+ "ai.tool.generate_variants": "إنشاء بدائل المخطط",
+ "ai.tool.use_variant": "إعداد بديل مخطط"
 }

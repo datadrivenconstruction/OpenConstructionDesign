@@ -132,11 +132,11 @@ fn data() -> &'static Data {
 
 /// The tools that run the project generator. Off by default (setting `ai.generator_tools`):
 /// the chat neither offers nor runs them, the code stays.
-pub const GENERATOR_TOOLS: [&str; 21] = [
+pub const GENERATOR_TOOLS: [&str; 23] = [
     "generate_project", "revise_project", "list_generators", "describe_generator", "run_generator",
     "generate_options", "list_options", "discard_option", "deliver_project", "generate_block",
     "plan_station", "design_plant", "list_rules", "get_rule", "set_rule", "lock", "unlock", "explain",
-    "conflicts", "compare_variants", "regenerate",
+    "conflicts", "compare_variants", "regenerate", "generate_variants", "use_variant",
 ];
 
 static GENERATOR_ON: AtomicBool = AtomicBool::new(false);

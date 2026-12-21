@@ -185,7 +185,7 @@ limits! {
     SELF_CHECK_BUILD_ROUNDS = "self_check_build_rounds", 0, Count, set(0, 3), "off unless asked for: each round copies and renders the model and costs a model step",
         tools: [], doc: "", src: [];
     VARIANTS = "variants", 4, Count, set(1, 12), "each variant is a full generator run",
-        tools: ["compare_variants"], doc: "at most {n} variants per call", src: [];
+        tools: ["compare_variants", "generate_variants", "use_variant"], doc: "at most {n} variants per call", src: [];
     HTTP_READ_TIMEOUT = "http_read_timeout", 120, Seconds, set(10, 1800), "a stalled cloud model frees the chat",
         tools: [], doc: "", src: [];
     HTTP_READ_TIMEOUT_LOCAL = "http_read_timeout_local", 600, Seconds, set(30, 3600), "a local model may think long before it answers",
