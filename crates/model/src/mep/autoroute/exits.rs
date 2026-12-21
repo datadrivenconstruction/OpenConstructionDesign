@@ -90,6 +90,14 @@ impl Model {
         Ok(Blocks(all))
     }
 
+    /// Half the main of a system for `flow`, in the unit of the system, with its insulation, m:
+    /// the place its riser needs on every storey it passes.
+    pub fn mep_run_half(&self, system: SystemKind, flow: f64) -> Result<f64, Error> {
+        let mut req = NetReq::new("", system, 0, RouteFrom::Riser { x: 0.0, y: 0.0 });
+        req.pipe_ins = self.mep_profile()?.insulation(system);
+        Ok(half(&size_for(&req, Load { flow, peak: flow, port: 0.0, count: 1, cables: 0.0 })?.0))
+    }
+
     /// The runs that leave the connectors of a family type: the model's own family of that name,
     /// else the library's; each as wide as `flow` asks, in the unit of its system, and never less
     /// than its connector. Drains are left out: they go down.
@@ -193,6 +201,10 @@ mod tests {
         let m = Model::open(":memory:").unwrap();
         let wide = |q: f64| m.mep_exits("Fire Water Entry", "DN100", q).unwrap()[0].clearance;
         assert!(wide(0.0) > 0.1 && wide(27.0) > wide(0.0) + 0.03, "{} {}", wide(0.0), wide(27.0));
+        let half = m.mep_run_half(SystemKind::Sprinkler, 27.0).unwrap();
+        assert!((half + GAP - wide(27.0)).abs() < 1e-9, "a riser keeps the place of its run: {half}");
+        let cold = |q: f64| m.mep_run_half(SystemKind::ChilledWater, q).unwrap();
+        assert!(cold(12.0) > cold(2.0) + 0.02, "{} {}", cold(12.0), cold(2.0));
     }
 
     /// A pipe before a window is before it on either side of the wall, however the wall is drawn.

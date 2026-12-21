@@ -550,6 +550,15 @@ impl Run<'_, '_, '_> {
                 None => mains.push((n.kind, n.depth)),
             }
         }
+        // the place kept for a riser is the one it takes with all its load
+        for n in &mut nets {
+            let flow = match n.kind {
+                SystemKind::Heating => heat / (4186.0 * assume::HEAT_DT),
+                SystemKind::ChilledWater => cool / (4186.0 * assume::COOL_DT),
+                _ => continue,
+            };
+            n.half = n.half.max(self.cx.ed.model.mep_run_half(n.kind, flow)?);
+        }
         // a unit on its own storey needs no riser
         let own = if parts.iter().all(|p| p.level.is_none()) { 0 } else { nets.iter().filter(|n| n.group == "ventilation").count() };
         let mut rising = nets.split_off(own);

@@ -593,11 +593,12 @@ impl Building {
             let inside = |q: P| self.rooms.iter().any(|o| o.level == r.level && o.area.contains(q));
             all.retain(|s| !inside(add(s.p, s.n, -0.6)));
         }
-        if let Some(piece) = &fit.piece {
-            let l = &self.levels[r.level];
-            let (open, shut): (Vec<Spot>, Vec<Spot>) = all.into_iter().partition(|s| ways_up(&self.ways, l, &r.area, s, piece));
-            // a fixture is wanted even where its pipes find no way: that is named
-            all = if fit.piped || !open.is_empty() { open } else { shut };
+        let l = &self.levels[r.level];
+        let up = |s: &Spot| fit.piece.as_ref().is_none_or(|p| ways_up(&self.ways, l, &r.area, s, p));
+        let mut way: Vec<bool> = all.iter().map(up).collect();
+        if fit.piped {
+            all.retain(up);
+            way.retain(|w| *w);
         }
         let li = r.level;
         let mut out: Vec<Spot> = vec![];
@@ -616,9 +617,12 @@ impl Building {
             }
             let r = &self.rooms[ri];
             let l = &self.levels[li];
-            let open: Vec<(Spot, (P, P))> =
-                order.into_iter().filter_map(|i| self.free(r, &all[i], w, d).map(|b| (all[i], b))).collect();
-            let hit = PORTS_APART.iter().find_map(|k| open.iter().find(|(s, _)| Self::suits(l, s, fit, *k))).or(open.first()).copied();
+            // a fixture is wanted even where its pipes find no way: that is named
+            let hit = [true, false].into_iter().find_map(|w0| {
+                let on = order.iter().filter(|i| way[**i] == w0);
+                let open: Vec<(Spot, (P, P))> = on.filter_map(|i| self.free(r, &all[*i], w, d).map(|b| (all[*i], b))).collect();
+                PORTS_APART.iter().find_map(|k| open.iter().find(|(s, _)| Self::suits(l, s, fit, *k))).or(open.first()).copied()
+            });
             let Some((s, bx)) = hit else { break };
             self.levels[li].floor.push(bx);
             self.levels[li].in_wall.extend(fit.ports.iter().map(|k| (add(s.p, s.u, *k), fit.cable)));
