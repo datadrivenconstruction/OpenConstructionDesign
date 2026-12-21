@@ -335,3 +335,43 @@ fn pictures_of_any_colour_type_read_as_rgb() {
     assert_eq!(decode_rgb(&g).unwrap().at(0, 0), [77, 77, 77]);
     assert!(decode_rgb(b"nope").is_err());
 }
+
+/// An Overpass answer of the project's own (invented streets, CC0): the whole format a load meets.
+const DEMO_ANSWER: &str = include_str!("samples/overpass_demo.json");
+
+#[test]
+fn the_demo_answer_parses_into_known_buildings_roads_water_and_green() {
+    let gj = overpass_to_geojson(DEMO_ANSWER.as_bytes()).unwrap();
+    let p = super::parse_geojson(gj.as_bytes(), None, 3.0).unwrap();
+    // nine elements with a shape; the tree node is left out
+    assert_eq!(p.items.len(), 9, "{:?}", p.items.iter().map(|i| &i.id).collect::<Vec<_>>());
+    let count = |k: Kind| p.items.iter().filter(|i| i.kind == k).count();
+    assert_eq!((count(Kind::Building), count(Kind::Road), count(Kind::Water), count(Kind::Green)), (5, 2, 1, 1));
+    let h = |id: &str| p.items.iter().find(|i| i.id == id).unwrap().height;
+    // a height tag, and levels at 3 m each
+    assert_eq!((h("way/101"), h("way/102"), h("way/103"), h("way/104")), (14.0, 15.0, 9.0, 9.0));
+    let c = p.items.iter().find(|i| i.id.starts_with("relation/501")).unwrap();
+    assert_eq!((c.height, c.rings.len()), (12.0, 2), "outer ring and one courtyard");
+    assert_eq!(p.items.iter().find(|i| i.id == "way/101").unwrap().name, "Block A");
+    // the answer and the licence line say what the file is
+    assert!(DEMO_ANSWER.contains("CC0 1.0"));
+}
+
+#[test]
+fn the_demo_answer_loads_through_the_cache_and_names_the_open_map_source() {
+    let f = Fake { tile: vec![], answer: DEMO_ANSWER.as_bytes().to_vec(), calls: AtomicUsize::new(0) };
+    let at = Place { lon: 11.576, lat: 48.137, radius_m: 300.0 };
+    let (cancel, progress) = run_ok();
+    let run = Run { cancel: &cancel, progress: &progress };
+    let p = load_features(Net { fetch: &f, cache: None, offline: false }, at, &run).unwrap();
+    assert_eq!(p.items.len(), 9);
+    assert!(attribution(&[&OVERPASS]).contains("OpenStreetMap contributors"));
+}
+
+#[test]
+fn the_elevation_credit_names_every_provider_and_the_full_text() {
+    let a = attribution(&[&TERRARIUM]);
+    for who in ["ArcticDEM", "Geoscience Australia", "data.gv.at", "Open Government Canada", "EU-DEM", "ETOPO1", "INEGI", "LINZ", "Kartverket", "UK Environment Agency", "USGS", "joerd/blob/master/docs/attribution.md"] {
+        assert!(a.contains(who), "{who} missing in {a}");
+    }
+}

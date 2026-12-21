@@ -1,0 +1,6 @@
+# Show on map: the Site window with the made-up demo place (no network), the layers and the measure and sun block
+size 1500x950
+site-demo window
+quiet
+frames 12
+shot window_plan.png

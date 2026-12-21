@@ -184,6 +184,14 @@ pub fn paint(p: &egui::Painter, rect: Rect, ed: &mut Editor, t: &Tokens, to_s: &
     }
 }
 
+/// The middle of the buildings of the context, in project metres.
+pub fn middle(ed: &mut Editor) -> Option<[f64; 2]> {
+    refresh(ed);
+    let pts: Vec<[f64; 2]> = ed.site.items.iter().filter(|d| d.kind == Kind::Building).flat_map(|d| d.rings.iter().flatten().copied()).collect();
+    let n = pts.len() as f64;
+    (n > 0.0).then(|| [pts.iter().map(|p| p[0]).sum::<f64>() / n, pts.iter().map(|p| p[1]).sum::<f64>() / n])
+}
+
 /// Closest item to a plan point: (layer item name, kind, distance in m, closest point).
 pub fn nearest(ed: &mut Editor, x: f64, y: f64) -> Option<(String, Kind, f64, [f64; 2])> {
     refresh(ed);

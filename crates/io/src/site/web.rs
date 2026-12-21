@@ -33,8 +33,8 @@ pub const OSM_TILES: Source = Source {
 pub const TERRARIUM: Source = Source {
     id: "terrarium",
     url: "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",
-    attribution: "Elevation: Terrain Tiles, github.com/tilezen/joerd/blob/master/docs/attribution.md",
-    license: "per dataset, open",
+    attribution: "Elevation: ArcticDEM, Geoscience Australia, data.gv.at, Open Government Canada, Copernicus EU-DEM, NOAA ETOPO1, INEGI, LINZ, Kartverket, UK Environment Agency, USGS (3DEP, GMTED2010, SRTM); full text: github.com/tilezen/joerd/blob/master/docs/attribution.md",
+    license: "per provider, see DATA_LICENSES.md",
     max_zoom: 15,
 };
 pub const OVERPASS: Source = Source {
@@ -390,6 +390,32 @@ pub fn imagery_plan(at: Place) -> Result<TerrainPlan, String> {
     }
     let zoom = zoom_for(lon, lat, radius_m, OSM_TILES.max_zoom, 16);
     Ok(TerrainPlan { zoom, tiles: tiles_for(lon, lat, radius_m, zoom), template: OSM_TILES.url })
+}
+
+/// A 256 x 256 Terrarium tile of `h(x, y)` metres per pixel (for demonstrations and tests).
+pub fn encode_terrarium(h: &dyn Fn(usize, usize) -> f64) -> Vec<u8> {
+    encode_png(&|x, y| {
+        let v = ((h(x, y) + 32768.0).clamp(0.0, 16_777_215.0 / 256.0) * 256.0).floor() as u32;
+        [(v >> 16) as u8, (v >> 8) as u8, v as u8]
+    })
+}
+
+/// A 256 x 256 RGB tile of `c(x, y)` (for demonstrations and tests).
+pub fn encode_png(c: &dyn Fn(usize, usize) -> [u8; 3]) -> Vec<u8> {
+    let mut px = Vec::with_capacity(256 * 256 * 3);
+    for y in 0..256 {
+        for x in 0..256 {
+            px.extend(c(x, y));
+        }
+    }
+    let mut out = vec![];
+    let mut e = png::Encoder::new(&mut out, 256, 256);
+    e.set_color(png::ColorType::Rgb);
+    e.set_depth(png::BitDepth::Eight);
+    if let Ok(mut w) = e.write_header() {
+        let _ = w.write_image_data(&px);
+    }
+    out
 }
 
 /// A picture of 8-bit RGB.

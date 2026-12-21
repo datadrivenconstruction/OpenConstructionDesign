@@ -426,6 +426,51 @@ pub fn poll(ed: &mut Editor) -> bool {
     false
 }
 
+/// A made-up place for the screenshots and the checks of the window, with no network: a hill
+/// with a road and a pond as the ground picture, the invented streets of the demo answer.
+pub fn demo_load(ed: &mut Editor) -> Result<String, String> {
+    let at = Place { lon: 11.576, lat: 48.137, radius_m: 160.0 };
+    let (cancel, progress) = (AtomicBool::new(false), |_: usize, _: usize, _: &str| {});
+    let run = Run { cancel: &cancel, progress: &progress };
+    // global pixel of tile `i`: the picture is one surface across tiles
+    let (tp, ip) = (web::terrain_plan(at)?, web::imagery_plan(at)?);
+    let (cx, cy) = web::tile_pos(at.lon, at.lat, tp.zoom);
+    let mp = ip_m_per_px(at.lat, tp.zoom);
+    let hill = |plan: &web::TerrainPlan, i: usize, x: usize, y: usize| {
+        let (tx, ty) = plan.tiles[i];
+        let (dx, dy) = ((f64::from(tx) + x as f64 / 256.0 - cx) * 256.0 * mp, (f64::from(ty) + y as f64 / 256.0 - cy) * 256.0 * mp);
+        520.0 + 0.04 * dx + 0.02 * dy + 14.0 * (-(dx * dx + dy * dy) / (2.0 * 70.0 * 70.0)).exp()
+    };
+    let terrain = web::build_terrain(at, 4_000, &tp, &mut |i| Ok(web::encode_terrarium(&|x, y| hill(&tp, i, x, y))), &run)?;
+    let (ix, iy) = web::tile_pos(at.lon, at.lat, ip.zoom);
+    let picture = |i: usize, x: usize, y: usize| -> [u8; 3] {
+        let (tx, ty) = ip.tiles[i];
+        let (u, v) = ((f64::from(tx) + x as f64 / 256.0 - ix) * 256.0, (f64::from(ty) + y as f64 / 256.0 - iy) * 256.0);
+        let m = ip_m_per_px(at.lat, ip.zoom);
+        let (e, n) = (u * m, -v * m);
+        if n.abs() < 4.0 {
+            [190, 190, 190]
+        } else if (e + 126.0).powi(2) + (n - 55.0).powi(2) < 16.0f64.powi(2) {
+            [140, 180, 230]
+        } else {
+            [170, 210, 150]
+        }
+    };
+    let ground = web::build_drape(at, &ip, &mut |i| Ok(web::encode_png(&|x, y| picture(i, x, y))), &run)?;
+    let answer = include_str!("../../io/src/site/samples/overpass_demo.json");
+    let geojson = web::overpass_to_geojson(answer.as_bytes())?;
+    let note = apply(ed, Loaded { label: "demo".into(), terrain: Some(terrain), geojson: Some(geojson), ground: Some(ground) });
+    ed.map.probe.at = crate::site_ctx::middle(ed).unwrap_or([0.0, 0.0]);
+    ed.map.probe.height = 1.5;
+    probe(ed);
+    Ok(note)
+}
+
+/// Metres a pixel of a 256-pixel tile covers at a latitude and zoom.
+fn ip_m_per_px(lat: f64, zoom: u32) -> f64 {
+    156_543.033_9 * lat.to_radians().cos() / f64::from(1u32 << zoom)
+}
+
 fn apply(ed: &mut Editor, l: Loaded) -> String {
     if let Some(src) = l.terrain {
         crate::topo::import_source(ed, &format!("{} {}", crate::site_ctx::MAP_TERRAIN, l.label), src);

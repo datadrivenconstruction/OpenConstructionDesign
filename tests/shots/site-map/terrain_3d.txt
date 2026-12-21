@@ -1,0 +1,12 @@
+# The map picture on the terrain and the neighbouring buildings in 3D, the credit in the corner
+size 1500x950
+site-demo
+quiet
+run view.3d
+wait 4
+cam 150,-190,120 0,0,10
+frames 25
+shot terrain_3d.png
+cam 5,-60,20 0,0,6
+frames 25
+shot near_neighbours.png
