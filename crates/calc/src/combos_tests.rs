@@ -176,7 +176,7 @@ fn dropped_rule_and_italy() {
 #[test]
 fn formula_full_set() {
     let c = vec![case(1, "permanent"), case(2, "imposed_office"), case(3, "snow"), case(4, "wind")];
-    let v = gen("asce7-16-lrfd", &c, &[]);
+    let v = gen("test-strength", &c, &[]);
     let mut want = vec![
         vec![(1, 1.45)],
         vec![(1, 1.15), (2, 1.75)],
