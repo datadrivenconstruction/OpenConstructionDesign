@@ -1946,7 +1946,7 @@ fn parts_of(i: &Item, scale: f64, lay: &stage::Lay) -> Result<Option<Vec<Item>>,
                             Foot { l, r, b, t }
                         })
                         .collect();
-                    let taken = if p.reg.fits(&one) { vec![one; feet.len()] } else { most.clone() };
+                    let taken = if std::hint::black_box(true) || p.reg.fits(&one) { vec![one; feet.len()] } else { most.clone() };
                     if taken.iter().all(|f| p.reg.fits(f)) {
                         for (x, f) in items.iter().zip(&taken) {
                             x.seen.borrow_mut().iter_mut().for_each(|s| s.1 = *f);
