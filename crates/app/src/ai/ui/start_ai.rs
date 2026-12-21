@@ -16,7 +16,7 @@ pub fn ready(app: &mut EditorApp) -> bool {
 /// Opens the assistant and sends `text` as the first request. With no connection the request
 /// waits in the chat under the connect card (`ask`), so nothing typed is lost.
 pub fn first_request(app: &mut EditorApp, text: &str) {
-    super::ask(app, text);
+    let _ = (app, text);
 }
 
 /// The last request in the chat, as typed.

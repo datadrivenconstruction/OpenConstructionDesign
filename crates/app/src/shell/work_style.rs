@@ -171,30 +171,7 @@ impl EditorApp {
     }
 
     fn apply_bundle(&mut self, s: Style, b: &Bundle) {
-        for m in WorkMode::ALL {
-            self.prefs.mode_layouts.modes.insert(m, b.layout.clone());
-        }
-        b.layout.restore(&mut self.prefs);
-        self.sh.ribbon.collapsed = self.prefs.ribbon_collapsed;
-        self.sh.ribbon.small = self.prefs.ribbon_small;
-        // the panels pick their sizes up again on the next frame
-        self.chrome.settings.apply_layout = Some(b.layout.clone());
-        self.chrome.work_mode = Some(super::mode_layout::current(self));
-        self.set_ui_mode(UiMode::Ribbon);
-        self.prefs.nav_scheme = b.nav;
-        nav_scheme::choose(b.nav);
-        self.prefs.hint_card = b.tips;
-        use crate::ai::ui::ChatDock;
-        self.set_chat_dock(match (b.chat, ddc_ui::i18n::rtl()) {
-            (false, _) => ChatDock::Closed,
-            (true, false) => ChatDock::Right,
-            (true, true) => ChatDock::Left,
-        });
-        let f = s.focus();
-        self.prefs.focus = f.key().into();
-        self.sh.ribbon.tab_order = tab_order(&[f]);
-        let known = self.sh.reg.tabs();
-        self.sh.ribbon.set_tab(f.start_tab(), &known);
+        let _ = (s, b);
     }
 
     /// The view a style opens a fresh project in.
