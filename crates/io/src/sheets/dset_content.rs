@@ -283,24 +283,36 @@ fn mid_at(ring: &[P], x: f64) -> Option<f64> {
 
 /// Size of a note on paper: a character and the frame around the text, mm.
 const NOTE_CHAR: f64 = 2.5;
-const NOTE_STEP: f64 = 8.5;
-/// The scale details are drawn at; their notes are laid out for it.
-pub(super) const DETAIL_SCALE: f64 = 10.0;
+const NOTE_STEP: f64 = 7.0;
+/// The line a level mark of a detail stands on, paper mm.
+const LEVEL_LINE: f64 = 18.0;
+/// Scales a detail is drawn at, the larger first.
+pub(super) const DETAIL_SCALES: [f64; 2] = [5.0, 10.0];
 
-/// Room kept at a crop edge for the wall's dimension chains, m at the detail scale.
-const DIM_ROOM: f64 = 0.27;
-/// How far inside the crop a break line stands and how far its notch reaches, m.
-const BREAK_IN: f64 = 0.015;
-const BREAK_NOTCH: f64 = 0.025;
+/// Room kept at a crop edge for the wall's dimension chains, paper mm.
+const DIM_ROOM: f64 = 27.0;
+/// How far inside the crop a break line stands and how far its notch reaches, paper mm.
+const BREAK_IN: f64 = 3.0;
+const BREAK_NOTCH: f64 = 2.5;
+
+/// Half the width a note takes on paper, mm.
+pub(super) fn note_half(s: &str) -> f64 {
+    (s.chars().count() as f64 + 1.0) * NOTE_CHAR / 2.0
+}
+
+/// The tag is a note of a detail: words beside the drawing, not a mark in a frame.
+pub(super) fn is_note(tag: &Tag) -> bool {
+    tag.cat == TagCat::Comp && tag.spec.leader && tag.spec.host == TagHost::Comp(0)
+}
 
 /// What the cut parts of a detail are: wall layers beside the wall, floor layers under the
 /// floor, the roof and the footing, each with its thickness, mm, where they cover the least, the
 /// names of walls and floors in one left-aligned column; a dimension chain over the wall layers, break lines where the cut runs
 /// out of the crop and the marks of the `levels` (name, elevation) it shows.
-fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String, f64)], c: [f64; 4]) -> Vec<ViewPrim> {
-    let k = DETAIL_SCALE / 1000.0;
+fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String, f64)], c: [f64; 4], scale: f64) -> Vec<ViewPrim> {
+    let k = scale / 1000.0;
     let mm = |v: f64| (v * 1000.0).round() as i64;
-    let half = |s: &str| (s.chars().count() as f64 + 1.0) * NOTE_CHAR * k / 2.0;
+    let half = |s: &str| note_half(s) * k;
     let (step, edge) = (NOTE_STEP * k, 3.0 * k);
     // the cut pieces in the detail with their box
     let mut walls: BTreeMap<i64, ([f64; 4], String)> = BTreeMap::new();
@@ -346,8 +358,9 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
         .map(|s| 2.0 * half(&s))
         .fold(0.0, f64::max);
     let col = c[2] - edge - widest;
-    let mut room = Room::new(prims, c);
-    for p in detail_chain(&walls.values().map(|w| w.0).collect::<Vec<_>>(), c) {
+    // the lines as they are drawn: parts joined, none inside another
+    let mut room = Room::of_detail(&ddc_model::cut_join::join(prims).prims, c, k);
+    for p in detail_chain(&walls.values().map(|w| w.0).collect::<Vec<_>>(), c, DIM_ROOM * k) {
         if let ViewPrim::Dim { side, chain, a, b, .. } = &p {
             // the lines of both chains with their figures, as the sheet sets them out
             let out = if *side == Side::North { 1.0 } else { -1.0 };
@@ -358,22 +371,22 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
     }
     // level marks stand outside the wall, clear of the name column, where the wall goes on above
     let face = walls.values().map(|w| w.0[0]).fold(f64::INFINITY, f64::min);
-    if face.is_finite() && face - 0.21 > c[0] {
+    if face.is_finite() && face - (LEVEL_LINE + 3.0) * k > c[0] {
         for (name, z) in levels {
             let above = walls.values().any(|w| w.0[1] <= *z && w.0[3] > z + 0.3);
-            if above && *z > c[1] + 0.15 && *z < c[3] - DIM_ROOM {
-                let a = (face - 0.02, *z);
-                room.take([a.0 - 0.18, z - 0.045, a.0, z + 0.05]);
+            if above && *z > c[1] + 15.0 * k && *z < c[3] - DIM_ROOM * k {
+                let a = (face - 2.0 * k, *z);
+                room.take([a.0 - LEVEL_LINE * k, z - 4.5 * k, a.0, z + 5.0 * k]);
                 // the name goes where a footing or a line runs under it: the height is enough
-                let th = super::tag_h(DETAIL_SCALE);
-                let from = a.0 - 0.18 + (th * 0.8 + 1.0) * k;
+                let th = super::tag_h(scale);
+                let from = a.0 - LEVEL_LINE * k + (th * 0.8 + 1.0) * k;
                 let under = [from, z - (th + 1.0) * k, from + super::text_w(name, th) * k, z - 0.3 * k];
                 let name = if room.on_line(under) { String::new() } else { name.clone() };
-                out.push(ViewPrim::Level { name, elevation: *z, a, b: (a.0 - 0.18, *z) });
+                out.push(ViewPrim::Level { name, elevation: *z, a, b: (a.0 - LEVEL_LINE * k, *z) });
             }
         }
     }
-    out.extend(break_lines(prims, c));
+    out.extend(break_lines(prims, c, k));
     let name = |s: &String| Name { half: (half(s), step / 2.0) };
     // walls: straight across to the layer where it can be; the lower a floor layer, the further
     // its leader reaches, so no two leaders cross
@@ -392,9 +405,9 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
     let (under, over) = boxes.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |m, b| (m.0.min(b[1]), m.1.max(b[3])));
     let n = names.len();
     let ways = room.columns(&names, &[col], |i, at, _| {
-        let k = if at[3] <= under { i } else if at[1] >= over { n - 1 - i } else { return None };
+        let r = if at[3] <= under { i } else if at[1] >= over { n - 1 - i } else { return None };
         let b = boxes[i];
-        Some(((col - 0.08 - 0.06 * k as f64).max(b[0] + 0.02), (b[1] + b[3]) / 2.0))
+        Some(((col - (8.0 + 6.0 * r as f64) * k).max(b[0] + 2.0 * k), (b[1] + b[3]) / 2.0))
     });
     for (s, (head, at)) in texts.into_iter().zip(room.place(&names, ways).unwrap_or_default()) {
         out.push(note(at, head, s));
@@ -408,7 +421,7 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
     for right in [true, false] {
         ways.extend(room.columns(&names, &room.lefts(wide), |i, at, back| {
             let far = if back { n - 1 - i } else { i };
-            let by = 0.06 + 0.06 * far as f64;
+            let by = (6.0 + 6.0 * far as f64) * k;
             let x = if right { at[2] + by } else { at[0] - by };
             mid_at(&roof[i].ring, x).filter(|_| x > c[0] && x < c[2]).map(|h| (x, h))
         }));
@@ -435,12 +448,12 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
 /// The dimension chains of the wall layers `walls` (boxes, outside first): one figure per layer
 /// and the whole wall, over the wall where it runs out at the top of crop `c`, else under it
 /// where it runs out at the bottom; nothing when it does neither.
-pub(super) fn detail_chain(walls: &[[f64; 4]], c: [f64; 4]) -> Vec<ViewPrim> {
+pub(super) fn detail_chain(walls: &[[f64; 4]], c: [f64; 4], room: f64) -> Vec<ViewPrim> {
     let top = walls.iter().any(|b| b[3] >= c[3] - 1e-6);
     let bottom = walls.iter().any(|b| b[1] <= c[1] + 1e-6);
     let (side, y) = match (top, bottom) {
-        (true, _) => (Side::North, c[3] - DIM_ROOM),
-        (false, true) => (Side::South, c[1] + DIM_ROOM),
+        (true, _) => (Side::North, c[3] - room),
+        (false, true) => (Side::South, c[1] + room),
         _ => return vec![],
     };
     let mut cut: Vec<[f64; 4]> = walls.iter().filter(|b| b[1] <= y && b[3] >= y && b[2] - b[0] > 1e-4).copied().collect();
@@ -458,7 +471,7 @@ pub(super) fn detail_chain(walls: &[[f64; 4]], c: [f64; 4]) -> Vec<ViewPrim> {
 
 /// Break lines where the cut parts run out of crop `c`: one across each run of touching parts
 /// at each edge, a straight thin line with a notch in its middle, standing just inside the edge.
-pub(super) fn break_lines(prims: &[ViewPrim], c: [f64; 4]) -> Vec<ViewPrim> {
+pub(super) fn break_lines(prims: &[ViewPrim], c: [f64; 4], k: f64) -> Vec<ViewPrim> {
     let rings: Vec<&Vec<P>> = prims
         .iter()
         .filter_map(|p| match p {
@@ -493,18 +506,18 @@ pub(super) fn break_lines(prims: &[ViewPrim], c: [f64; 4]) -> Vec<ViewPrim> {
                 _ => merged.push(r),
             }
         }
-        let line = at + inward * BREAK_IN;
+        let line = at + inward * BREAK_IN * k;
         let pt = |s: f64, o: f64| if horizontal { (s, line + o) } else { (line + o, s) };
         for [s0, s1] in merged {
             let mid = (s0 + s1) / 2.0;
-            let w = BREAK_NOTCH * 0.5;
+            let w = BREAK_NOTCH * k * 0.5;
             let pts = [
-                pt(s0 - 0.03, 0.0),
+                pt(s0 - 3.0 * k, 0.0),
                 pt(mid - w, 0.0),
-                pt(mid - w / 2.0, BREAK_NOTCH),
-                pt(mid + w / 2.0, -BREAK_NOTCH),
+                pt(mid - w / 2.0, BREAK_NOTCH * k),
+                pt(mid + w / 2.0, -BREAK_NOTCH * k),
                 pt(mid + w, 0.0),
-                pt(s1 + 0.03, 0.0),
+                pt(s1 + 3.0 * k, 0.0),
             ];
             for w in pts.windows(2) {
                 out.push(ViewPrim::Edge { table: "break", element: 0, class: LineClass::Beyond, a: w[0], b: w[1] });
@@ -793,7 +806,7 @@ pub(super) fn show(
                 d.prims.retain(|p| matches!(p, ViewPrim::SectionCut { .. } | ViewPrim::Edge { .. }));
                 if let Some(c) = crop {
                     let roof = dset_draft::roof_layers(m, &mut d.prims, c)?;
-                    let notes = detail_notes(&d.prims, &roof, &levels, c);
+                    let notes = detail_notes(&d.prims, &roof, &levels, c, scale);
                     d.prims.extend(notes);
                 }
             }

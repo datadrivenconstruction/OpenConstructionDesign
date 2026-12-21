@@ -13,7 +13,7 @@ use std::rc::Rc;
 
 use super::*;
 use crate::sheets::dset_blocks::{self as blocks, cells, opening_types, OPENING_TYPES, TOTAL};
-use crate::sheets::dset_content::{ceilings, domains, has_structure, has_terrain, show, DETAIL_SCALE};
+use crate::sheets::dset_content::{ceilings, domains, has_structure, has_terrain, show, DETAIL_SCALES};
 
 /// Disciplines a set can have sheets of.
 pub const DISCIPLINES: [&str; 3] = ["architecture", "structure", "services"];
@@ -741,26 +741,36 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item]) -> Result<Vec<ViewShee
         at.push(("floor", l.2));
     }
     at.push(("top", top));
-    let x = left + JOINT * 0.6;
-    let (mut items, mut scales) = (vec![], vec![]);
-    for (what, z) in at {
-        let mut draw = sec.draw.clone();
-        let crop = [x - JOINT, z - JOINT, x + JOINT, z + JOINT];
-        show(m, &Content::Detail, &ViewRef::View(0), Some(crop), DETAIL_SCALE, &mut draw, lay.ctx.text)?;
-        draw.bbox = crop;
-        items.push(Item {
-            view: sec.view,
-            title: lay.text(&format!("dset.title.detail_{what}")),
-            draw,
-            crop: Some(Crop::Own(crop)),
-            seen: Default::default(),
-            shows: vec![],
-            marks: PlanMarks::default(),
-            again: None,
-        });
-        scales.push(DETAIL_SCALE);
+    // the larger scale where it takes no more sheets, the part it shows then a little narrower
+    let mut best: Option<(bool, Vec<ViewSheet>)> = None;
+    for scale in DETAIL_SCALES {
+        let (x0, x1) = if scale < 10.0 { (left - 0.21, left + 0.63) } else { (left - JOINT * 0.4, left + JOINT * 1.6) };
+        let (mut items, mut scales) = (vec![], vec![]);
+        for (what, z) in &at {
+            let mut draw = sec.draw.clone();
+            let crop = [x0, z - JOINT, x1, z + JOINT];
+            show(m, &Content::Detail, &ViewRef::View(0), Some(crop), scale, &mut draw, lay.ctx.text)?;
+            draw.bbox = crop;
+            items.push(Item {
+                view: sec.view,
+                title: lay.text(&format!("dset.title.detail_{what}")),
+                draw,
+                crop: Some(Crop::Own(crop)),
+                seen: Default::default(),
+                shows: vec![],
+                marks: PlanMarks::default(),
+                again: None,
+            });
+            scales.push(scale);
+        }
+        let v = part_sheets(lay, &items, &scales, "details", &Content::Detail)?;
+        // a scale the paper has no room for comes back changed: its notes would not fit it
+        let kept = v.iter().flat_map(|s| &s.viewports).all(|p| (p.scale - scale).abs() < 1e-9);
+        if best.as_ref().is_none_or(|b| kept && (!b.0 || v.len() < b.1.len())) {
+            best = Some((kept, v));
+        }
     }
-    part_sheets(lay, &items, &scales, "details", &Content::Detail)
+    Ok(best.map(|b| b.1).unwrap_or_default())
 }
 
 fn opening_sheets(m: &Model, lay: &Lay) -> Result<Vec<ViewSheet>, SheetError> {

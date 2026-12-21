@@ -429,7 +429,7 @@ fn details_have_chains_breaks_levels_and_a_clean_column() {
             .iter()
             .filter_map(|p| match p {
                 ViewPrim::Tag { tag } if !tag.text.mark.contains(" x ") => {
-                    let half = (tag.text.mark.chars().count() as f64 + 1.0) * 2.5 * 0.01 / 2.0;
+                    let half = (tag.text.mark.chars().count() as f64 + 1.0) * 2.5 * (v.scale / 1000.0) / 2.0;
                     Some((tag.head.0 - half, tag.anchor, (tag.head.0 - half, tag.head.1)))
                 }
                 _ => None,
@@ -1420,6 +1420,109 @@ fn figures_of_a_detail_stand_off_the_cut_lines() {
         }
     }
     assert!(whole >= 4, "{whole}");
+}
+
+/// The lines of a detail tell what they bound: the contour of what carries, layers, thin layers
+/// and hatches each have a weight of their own.
+#[test]
+fn a_detail_draws_each_role_in_its_own_weight() {
+    for s in [Sample::House, Sample::Office] {
+        let (m, _, _) = sample(s, Stage::Construction);
+        let d = drawn(&m, sheet_of(&m, "details"));
+        let of = |want: &[usize]| -> BTreeSet<i64> {
+            d.marks
+                .iter()
+                .filter_map(|(vp, x)| match x {
+                    Mark::Line { weight, layer, .. } if vp.is_some() && want.contains(layer) => Some((weight * 100.0).round() as i64),
+                    _ => None,
+                })
+                .collect()
+        };
+        let cut = of(&[super::CUT]);
+        assert_eq!(cut, BTreeSet::from([18, 25, 50]), "{}: weights of the cut lines", s.key());
+        assert_eq!(of(&[super::HATCH, super::DIMS]), BTreeSet::from([13]), "{}", s.key());
+    }
+}
+
+/// Every cut line of a detail ends on the break line at the latest, and no line runs inside a
+/// body: on its two sides are different parts, or a part and nothing.
+#[test]
+fn the_cut_of_a_detail_ends_at_its_break_and_bodies_are_whole() {
+    for s in Sample::ALL {
+        let (m, _, _) = sample(s, Stage::Construction);
+        let d = drawn(&m, sheet_of(&m, "details"));
+        let top = |vp: usize, on: usize| {
+            d.marks
+                .iter()
+                .filter(|(v, _)| *v == Some(vp))
+                .filter_map(|(_, x)| match x {
+                    Mark::Line { pts, layer, .. } if *layer == on => Some(pts.iter().map(|p| p[1]).fold(f64::NEG_INFINITY, f64::max)),
+                    _ => None,
+                })
+                .fold(f64::NEG_INFINITY, f64::max)
+        };
+        // the notch of a break line reaches 2.5 mm over it
+        let (cut, notch) = (top(1, super::CUT), top(1, super::BEYOND));
+        assert!((notch - 2.5 - cut).abs() < 0.05, "{}: cut to {cut}, broken at {}", s.key(), notch - 2.5);
+        for v in viewports_of(&m, "details") {
+            let d = super::set::view_drawing(&m, &v).unwrap();
+            let j = ddc_model::cut_join::join(&d.prims);
+            let parts: Vec<&ViewPrim> = j.prims.iter().filter(|p| matches!(p, ViewPrim::SectionCut { .. })).collect();
+            let at = |q: (f64, f64)| -> Vec<(i64, &str)> {
+                let hold = |p: &&&ViewPrim| match p {
+                    ViewPrim::SectionCut { rings, holes, .. } => super::dset_content::in_ring(q, rings) && !holes.iter().any(|h| super::dset_content::in_ring(q, h)),
+                    _ => false,
+                };
+                parts.iter().filter(hold).filter_map(|p| match p {
+                    ViewPrim::SectionCut { element, material, .. } => Some((*element, material.as_str())),
+                    _ => None,
+                }).collect()
+            };
+            let c = v.crop.unwrap();
+            for l in j.lines.iter().flatten() {
+                for w in l.pts.windows(2) {
+                    let (a, b) = (w[0], w[1]);
+                    let (n, mid) = ((b.0 - a.0).hypot(b.1 - a.1), ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0));
+                    if n < 0.02 || mid.0 < c[0] || mid.0 > c[2] || mid.1 < c[1] || mid.1 > c[3] {
+                        continue;
+                    }
+                    let o = (-(b.1 - a.1) / n * 0.002, (b.0 - a.0) / n * 0.002);
+                    let (p, q) = (at((mid.0 + o.0, mid.1 + o.1)), at((mid.0 - o.0, mid.1 - o.1)));
+                    assert!(p.len() <= 1 && q.len() <= 1, "{}: bodies overlap at {mid:?}: {p:?} {q:?}", s.key());
+                    assert!(p != q, "{}: a line inside {p:?} at {mid:?}", s.key());
+                }
+            }
+        }
+    }
+}
+
+/// The names of a detail stand on no contour, without frames, and their leaders end in a dot.
+#[test]
+fn the_names_of_a_detail_stand_on_no_contour() {
+    for s in Sample::ALL {
+        let (m, _, _) = sample(s, Stage::Construction);
+        let d = drawn(&m, sheet_of(&m, "details"));
+        let cuts: Vec<((f64, f64), (f64, f64))> = d
+            .marks
+            .iter()
+            .filter_map(|(_, x)| match x {
+                Mark::Line { layer, pts, closed, .. } if *layer == super::CUT => {
+                    let n = pts.len();
+                    Some((0..if *closed { n } else { n - 1 }).map(|i| (pts[i], pts[(i + 1) % n])).map(|(a, b)| ((a[0], a[1]), (b[0], b[1]))).collect::<Vec<_>>())
+                }
+                _ => None,
+            })
+            .flatten()
+            .collect();
+        let names: Vec<_> = upright_texts(&d).into_iter().filter(|t| t.1 == super::TAGS).collect();
+        assert!(names.len() >= 15, "{}: {}", s.key(), names.len());
+        for t in &names {
+            assert!(!cuts.iter().any(|l| super::dset_notes::hits(*l, t.2)), "{}: {} stands on a contour", s.key(), t.0);
+        }
+        let on_tags = |f: &dyn Fn(&Mark) -> bool| d.marks.iter().filter(|(v, x)| v.is_some() && f(x)).count();
+        assert_eq!(on_tags(&|x| matches!(x, Mark::Line { layer, closed: true, .. } if *layer == super::TAGS)), 0, "{}: frames", s.key());
+        assert_eq!(on_tags(&|x| matches!(x, Mark::Fill { layer, .. } if *layer == super::TAGS)), names.len(), "{}: a dot for a name", s.key());
+    }
 }
 
 /// The sizes of the footings stand clear of each other and of the pads.

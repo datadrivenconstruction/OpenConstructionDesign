@@ -33,6 +33,8 @@ pub enum CutEdge {
     Joint,
     /// Two layers of one element.
     Layer,
+    /// The face of the ground.
+    Ground,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -40,6 +42,21 @@ pub struct CutLine {
     pub pts: Vec<P>,
     pub closed: bool,
     pub kind: CutEdge,
+    /// Thickness of the thinnest part the line bounds, m.
+    pub thin: f64,
+    /// Thickness of the thickest layer of its element, m.
+    pub body: f64,
+    /// Bounds a layer that carries its element.
+    pub core: bool,
+}
+
+/// What a stretch of an outline is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Stretch {
+    kind: CutEdge,
+    thin: f64,
+    body: f64,
+    core: bool,
 }
 
 /// The primitives of a view with the cuts joined.
@@ -95,6 +112,9 @@ struct Region {
     rank: (i32, i32),
     /// A layer that carries the element.
     core: bool,
+    /// Own thickness and that of the thickest layer of the element.
+    wide: f64,
+    body: f64,
     fabric: bool,
     lo: V2,
     hi: V2,
@@ -231,17 +251,21 @@ fn read(prims: &[ViewPrim]) -> Vec<Region> {
         let (lo, hi) = bounds(&rings.0);
         let place = fabric(table);
         let rank = (if *table == "toposolid" { 0 } else { strength(material) }, place.unwrap_or(0));
-        out.push(Region { prim, table, element: *element, material: material.clone(), rings, rank, core: true, fabric: place.is_some(), lo, hi });
+        let wide = width(&rings);
+        out.push(Region { wide, body: wide, prim, table, element: *element, material: material.clone(), rings, rank, core: true, fabric: place.is_some(), lo, hi });
     }
     // a screed is concrete too, yet the floor stands on the thick layer: of the layers of one
     // element in its strongest class, those thinner than half the thickest only cover it
     let mut order: Vec<usize> = (0..out.len()).filter(|&i| out[i].fabric).collect();
     order.sort_by_key(|&i| (out[i].table, out[i].element));
-    for group in order.chunk_by(|&a, &b| out[a].same(&out[b])) {
+    let groups: Vec<Vec<usize>> = order.chunk_by(|&a, &b| out[a].same(&out[b])).map(<[usize]>::to_vec).collect();
+    for group in &groups {
         let top = group.iter().map(|&i| out[i].rank.0).max().unwrap_or(0);
         let w: Vec<f64> = group.iter().map(|&i| width(&out[i].rings)).collect();
         let most = group.iter().zip(&w).filter(|(&i, _)| out[i].rank.0 == top).map(|(_, w)| *w).fold(0.0, f64::max);
+        let body = w.iter().copied().fold(0.0, f64::max);
         for (&i, w) in group.iter().zip(&w) {
+            out[i].body = body;
             out[i].core = out[i].rank.0 == top && *w >= most / 2.0;
             if out[i].rank.0 == top && !out[i].core {
                 out[i].rank.0 = top.min(40);
@@ -358,7 +382,8 @@ pub fn join(prims: &[ViewPrim]) -> Joined {
                     out.lines.push(lines);
                 }
             }
-            ViewPrim::Edge { table, element, class, a, b } => {
+            // a break line is drawn over the cut it ends
+            ViewPrim::Edge { table, element, class, a, b } if *table != "break" => {
                 for (a, b) in shades.leaves(v2(a.0, a.1), v2(b.0, b.1)) {
                     out.prims.push(ViewPrim::Edge { table, element: *element, class: *class, a: (a.x, a.y), b: (b.x, b.y) });
                     out.lines.push(vec![]);
@@ -443,7 +468,7 @@ fn outlines(parts: &[Region]) -> Vec<Vec<CutLine>> {
             // the part lies to the left of an outline that runs counter-clockwise
             let hole = !std::ptr::eq(ring, &r.rings.0);
             let out_left = (area(ring) > 0.0) == hole;
-            let mut run: Vec<(V2, V2, Option<CutEdge>)> = vec![];
+            let mut run: Vec<(V2, V2, Option<Stretch>)> = vec![];
             for k in 0..n {
                 let (a, b) = (ring[k], ring[(k + 1) % n]);
                 let l = (b - a).len();
@@ -459,16 +484,19 @@ fn outlines(parts: &[Region]) -> Vec<Vec<CutLine>> {
                 for w in settle(ts, l).windows(2) {
                     let (p, q) = (a + (b - a) * w[0], a + (b - a) * w[1]);
                     let probe = (p + q) * 0.5 + side * TOUCH;
+                    let own = |kind| Stretch { kind, thin: r.wide, body: r.body, core: r.core };
                     let kind = match beside.iter().find(|&&j| parts[j].holds(probe)) {
-                        None => Some(CutEdge::Outer),
+                        None if r.table == "toposolid" => Some(own(CutEdge::Ground)),
+                        None => Some(own(CutEdge::Outer)),
                         Some(&j) => {
                             let o = &parts[j];
+                            let both = |kind, core| Stretch { kind, thin: r.wide.min(o.wide), body: r.body.min(o.body), core };
                             match (r.table == "toposolid", o.table == "toposolid") {
-                                (false, true) => Some(CutEdge::Outer),
+                                (false, true) => Some(own(CutEdge::Outer)),
                                 (true, false) => None,
                                 _ if r.one_body(o) || j < i => None,
-                                _ if r.same(o) => Some(CutEdge::Layer),
-                                _ => Some(CutEdge::Joint),
+                                _ if r.same(o) => Some(both(CutEdge::Layer, r.core || o.core)),
+                                _ => Some(both(CutEdge::Joint, r.core && o.core)),
                             }
                         }
                     };
@@ -486,22 +514,22 @@ fn outlines(parts: &[Region]) -> Vec<Vec<CutLine>> {
 }
 
 /// Runs of pieces of one kind around a ring as lines.
-fn chain(mut run: Vec<(V2, V2, Option<CutEdge>)>, out: &mut Vec<CutLine>) {
+fn chain(mut run: Vec<(V2, V2, Option<Stretch>)>, out: &mut Vec<CutLine>) {
     let Some(first) = run.first().map(|s| s.2) else { return };
     let turn = run.iter().position(|s| s.2 != first);
     let Some(at) = turn else {
-        if let Some(kind) = first {
-            out.push(CutLine { pts: run.iter().map(|s| (s.0.x, s.0.y)).collect(), closed: true, kind });
+        if let Some(Stretch { kind, thin, body, core }) = first {
+            out.push(CutLine { pts: run.iter().map(|s| (s.0.x, s.0.y)).collect(), closed: true, kind, thin, body, core });
         }
         return;
     };
     run.rotate_left(at);
     for g in run.chunk_by(|a, b| a.2 == b.2) {
-        if let Some(kind) = g[0].2 {
+        if let Some(Stretch { kind, thin, body, core }) = g[0].2 {
             let mut pts: Vec<P> = g.iter().map(|s| (s.0.x, s.0.y)).collect();
             let e = g[g.len() - 1].1;
             pts.push((e.x, e.y));
-            out.push(CutLine { pts, closed: false, kind });
+            out.push(CutLine { pts, closed: false, kind, thin, body, core });
         }
     }
 }

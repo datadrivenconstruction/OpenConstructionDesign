@@ -18,6 +18,9 @@ pub(super) struct Room {
     /// Names, marks and figures placed so far.
     taken: Vec<Box4>,
     leaders: Vec<(P, P)>,
+    /// What a name on a line costs, and the step places are tried at, m.
+    on_line: f64,
+    step: f64,
 }
 
 /// A name to set.
@@ -72,7 +75,7 @@ fn start(at: P, half: P, end: P) -> P {
 
 impl Room {
     pub fn new(prims: &[ViewPrim], crop: Box4) -> Room {
-        let mut r = Room { crop, lines: vec![], cuts: vec![], taken: vec![], leaders: vec![] };
+        let mut r = Room { crop, lines: vec![], cuts: vec![], taken: vec![], leaders: vec![], on_line: ON_LINE, step: 0.02 };
         for p in prims {
             match p {
                 ViewPrim::SectionCut { rings, .. } => {
@@ -86,6 +89,11 @@ impl Room {
         }
         r.lines.retain(|l| hits(*l, crop));
         r
+    }
+
+    /// A detail with `k` m of the model to a mm of paper: no name stands on a line of it.
+    pub fn of_detail(prims: &[ViewPrim], crop: Box4, k: f64) -> Room {
+        Room { on_line: 45.0, step: 2.0 * k, ..Room::new(prims, crop) }
     }
 
     /// A plan at 1:`scale`: its lines, and its outer dimension chains with their figures.
@@ -168,7 +176,7 @@ impl Room {
                 return f64::INFINITY;
             }
             c += ON_TEXT * self.taken.iter().filter(|t| !apart(**t, *b)).count() as f64;
-            c += ON_LINE * lines.iter().filter(|l| hits(**l, *b)).count().min(6) as f64;
+            c += self.on_line * lines.iter().filter(|l| hits(**l, *b)).count().min(6) as f64;
             let mid = ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0);
             let probes = [mid, (b[0], mid.1), (b[2], mid.1), ((b[0] + mid.0) / 2.0, mid.1), ((b[2] + mid.0) / 2.0, mid.1)];
             c += ON_CUT * probes.iter().filter(|p| self.cuts.iter().any(|r| super::dset_content::in_ring(**p, r))).count() as f64;
@@ -209,7 +217,6 @@ impl Room {
     /// Ways to stand `names` as a column with the left edge at one of `xs`, row under row, over the
     /// whole height of the crop: `end(i, column box, reversed)` says where the leader of row `i` ends.
     pub fn columns(&self, names: &[Name], xs: &[f64], end: impl Fn(usize, Box4, bool) -> Option<P>) -> Vec<Vec<Set>> {
-        const STEP: f64 = 0.02;
         let h: f64 = names.iter().map(|n| 2.0 * n.half.1).sum();
         let w = names.iter().map(|n| 2.0 * n.half.0).fold(0.0, f64::max);
         let mut out = vec![];
@@ -230,7 +237,7 @@ impl Room {
                         .collect();
                     out.extend(set);
                 }
-                top -= STEP;
+                top -= self.step;
             }
         }
         out
@@ -238,9 +245,9 @@ impl Room {
 
     /// Left edges a column `w` wide may have, across the crop.
     pub fn lefts(&self, w: f64) -> Vec<f64> {
-        const STEP: f64 = 0.03;
-        let (lo, hi) = (self.crop[0] + 0.02, self.crop[2] - 0.02 - w);
-        let n = ((hi - lo) / STEP).max(0.0) as usize;
-        (0..=n).map(|k| lo + STEP * k as f64).collect()
+        let step = 1.5 * self.step;
+        let (lo, hi) = (self.crop[0] + self.step, self.crop[2] - self.step - w);
+        let n = ((hi - lo) / step).max(0.0) as usize;
+        (0..=n).map(|k| lo + step * k as f64).collect()
     }
 }
