@@ -4,8 +4,6 @@
 //! the only one a browser has, and newline-delimited TCP (`tcp://host:port`, LAN option).
 //! Both hand incoming frames to a channel and take outgoing ones through `Wire::send`.
 
-use std::sync::mpsc::Receiver;
-
 #[cfg(not(target_arch = "wasm32"))]
 pub use native::open;
 #[cfg(target_arch = "wasm32")]

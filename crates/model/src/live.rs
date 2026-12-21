@@ -319,7 +319,7 @@ impl Peer {
     }
 }
 
-fn write_up(s: &mut Box<dyn crate::live_wire::Wire>, up: &Up) -> Result<(), String> {
+fn write_up(s: &mut crate::live_wire::Out, up: &Up) -> Result<(), String> {
     let line = serde_json::to_string(up).map_err(|e| e.to_string())?;
     s.send(&line)
 }
