@@ -20,14 +20,19 @@ use crate::{Error, Model};
 /// Participants of one session, and the step between the numbers one of them gives out.
 pub const STRIDE: i64 = 1024;
 
-/// Caches and records of this copy of the file: never sent and never missed.
-const OWN: &[&str] = &["op", "mesh_proto", "mesh_geo", "comp_thumb", "gid_gen", "merge_peer", "merge_map"];
+/// Caches, and records of this copy of the file and its user: never sent and never missed.
+const OWN: &[&str] = &[
+    "op", "mesh_proto", "mesh_geo", "comp_thumb", "gid_gen", "merge_peer", "merge_map", "ai_chat", "ai_audit",
+    "ai_policy",
+];
+
+/// Written by the recompute too, but holding what the user drew.
+const DRAWN: &[&str] = &["wall_spline", "wall_spline_piece"];
 
 /// Content written outside the undo journal, or tied to files of this computer: not shared yet,
 /// an edit of it in a session is reported by [`RowDelta::refused`].
 const REFUSED: &[&str] = &[
-    "ai_chat", "ai_audit", "ai_policy", "ai_option", "ai_option_merge", "calc_run", "calc_blob", "underlay",
-    "fam_doc", "clash_item", "model_link",
+    "ai_option", "ai_option_merge", "calc_run", "calc_blob", "underlay", "fam_doc", "model_link",
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -38,7 +43,7 @@ enum Class {
 }
 
 fn class(t: &str) -> Class {
-    if t.starts_with("sqlite_") || OWN.contains(&t) || crate::regen::is_derived(t) {
+    if t.starts_with("sqlite_") || OWN.contains(&t) || (crate::regen::is_derived(t) && !DRAWN.contains(&t)) {
         Class::Own
     } else if REFUSED.contains(&t) || t.starts_with("src_") {
         Class::Refused
@@ -140,16 +145,23 @@ fn note_sql(t: &Table) -> String {
         let v: Vec<String> = t.cols.iter().map(|c| format!("quote({r}.{})", q(c))).collect();
         format!("json_array({})", v.join(","))
     };
-    let put = "INSERT OR IGNORE INTO live_touched(t,r,old)";
+    // no OR IGNORE: inside a trigger the conflict clause of the outer statement wins over it
+    let put = |r: &str, old: &str, from: &str| {
+        format!(
+            "INSERT INTO live_touched(t,r,old) SELECT {tl},{r},{old}{from} \
+             NOT EXISTS(SELECT 1 FROM live_touched n WHERE n.t={tl} AND n.r={r});"
+        )
+    };
+    let one = |r: &str, old: &str| put(r, old, " WHERE");
     let mut s = format!(
-        "CREATE TEMP TRIGGER IF NOT EXISTS {ai} AFTER INSERT ON main.{tq} BEGIN {put} VALUES({tl},new.rowid,NULL); END;\n\
-         CREATE TEMP TRIGGER IF NOT EXISTS {au} AFTER UPDATE ON main.{tq} BEGIN {put} VALUES({tl},old.rowid,{o}); \
-         {put} VALUES({tl},new.rowid,NULL); END;\n\
-         CREATE TEMP TRIGGER IF NOT EXISTS {ad} AFTER DELETE ON main.{tq} BEGIN {put} VALUES({tl},old.rowid,{o}); END;\n",
+        "CREATE TEMP TRIGGER IF NOT EXISTS {ai} AFTER INSERT ON main.{tq} BEGIN {ins} END;\n\
+         CREATE TEMP TRIGGER IF NOT EXISTS {au} AFTER UPDATE ON main.{tq} BEGIN {del} {ins} END;\n\
+         CREATE TEMP TRIGGER IF NOT EXISTS {ad} AFTER DELETE ON main.{tq} BEGIN {del} END;\n",
         ai = q(&format!("live_ai_{}", t.name)),
         au = q(&format!("live_au_{}", t.name)),
         ad = q(&format!("live_ad_{}", t.name)),
-        o = img("old"),
+        ins = one("new.rowid", "NULL"),
+        del = one("old.rowid", &img("old")),
     );
     // OR REPLACE removes the row holding the key without a delete trigger
     let mut keys: Vec<String> = t
@@ -162,11 +174,9 @@ fn note_sql(t: &Table) -> String {
     keys.push("x.rowid=new.rowid".into());
     for (tag, ev) in [("bi", "INSERT"), ("bu", "UPDATE")] {
         s.push_str(&format!(
-            "CREATE TEMP TRIGGER IF NOT EXISTS {n} BEFORE {ev} ON main.{tq} BEGIN {put} \
-             SELECT {tl},x.rowid,{i} FROM {tq} x WHERE {w}; END;\n",
+            "CREATE TEMP TRIGGER IF NOT EXISTS {n} BEFORE {ev} ON main.{tq} BEGIN {p} END;\n",
             n = q(&format!("live_{tag}_{}", t.name)),
-            i = img("x"),
-            w = keys.join(" OR "),
+            p = put("x.rowid", &img("x"), &format!(" FROM {tq} x WHERE ({}) AND", keys.join(" OR "))),
         ));
     }
     s
@@ -221,7 +231,7 @@ fn number_sql(t: &Table, slot: i64) -> String {
         .collect();
     format!(
         "CREATE TEMP TRIGGER IF NOT EXISTS {b} BEFORE INSERT ON main.{tq} WHEN new.rowid=-1{taken} BEGIN \
-         INSERT OR REPLACE INTO live_seed(t,r) SELECT {tl},{next}-1; \
+         DELETE FROM live_seed WHERE t={tl}; INSERT INTO live_seed(t,r) SELECT {tl},{next}-1; \
          INSERT INTO {tq}({idq}{list}) SELECT s.r{vals} FROM live_seed s WHERE s.t={tl}; END;\n\
          CREATE TEMP TRIGGER IF NOT EXISTS {a} AFTER INSERT ON main.{tq} \
          WHEN new.rowid=(SELECT r+1 FROM live_seed WHERE t={tl}) BEGIN \
@@ -269,6 +279,9 @@ impl Model {
             return Err(Error::Invalid("live session: bad participant number".into()));
         }
         self.live_unwatch()?;
+        // tables an edit would make on its first use: the same set at every participant
+        crate::wall_edit::ensure(&self.db)?;
+        crate::wall_types::ensure_archive(&self.db)?;
         self.db.execute_batch(
             "CREATE TEMP TABLE live_touched(t TEXT NOT NULL, r INTEGER NOT NULL, old TEXT, PRIMARY KEY(t,r)) WITHOUT ROWID;
              CREATE TEMP TABLE live_seed(t TEXT PRIMARY KEY, r INTEGER NOT NULL) WITHOUT ROWID;
@@ -343,7 +356,7 @@ impl Model {
             if cols.is_empty() {
                 continue;
             }
-            let old = match old {
+            let old: Option<Vec<Value>> = match old {
                 None => None,
                 Some(j) => Some(
                     serde_json::from_str::<Vec<String>>(&j)?
@@ -354,6 +367,9 @@ impl Model {
             };
             let list: Vec<String> = cols.iter().map(|c| q(c)).collect();
             let n = cols.len();
+            if old.as_ref().is_some_and(|o| o.len() != n) {
+                return Err(Error::Invalid(format!("live session: columns of {t} changed")));
+            }
             let new = self
                 .db
                 .prepare_cached(&format!("SELECT {} FROM main.{} WHERE rowid=?1", list.join(","), q(&t)))?
@@ -494,6 +510,11 @@ pub mod probe {
         if BUSY.with(Cell::get) || !m.db.is_autocommit() {
             return None;
         }
+        // a session of the test itself is left alone
+        let live = "SELECT EXISTS(SELECT 1 FROM temp.sqlite_master WHERE name='live_touched')";
+        if m.db.query_row(live, [], |r| r.get(0)).unwrap_or(true) {
+            return None;
+        }
         let pages: i64 = m.db.query_row("PRAGMA page_count", [], |r| r.get(0)).ok()?;
         if pages > MAX_PAGES {
             return None;
@@ -534,9 +555,15 @@ pub mod probe {
                     let t = super::first_difference(&m.db, &self.copy.db)?;
                     return Ok(Some(format!("differs: {t}")));
                 }
-                Ok(Some(match crate::regen::derived_diff(&m.db, &self.copy.db)? {
+                let Some(t) = crate::regen::derived_diff(&m.db, &self.copy.db)? else {
+                    return Ok(Some("same".into()));
+                };
+                // an edit may leave its own derived rows for later: a full recompute tells who is right
+                let full = Model::from_bytes(&m.to_bytes()?)?;
+                crate::regen::full(&full.db)?;
+                Ok(Some(match crate::regen::derived_diff(&full.db, &self.copy.db)? {
                     Some(t) => format!("derived: {t}"),
-                    None => "same".into(),
+                    None => format!("same, the author's own derived rows are late: {t}"),
                 }))
             });
             let _ = m.live_unwatch();
@@ -552,9 +579,10 @@ pub mod probe {
     fn write(kind: &str, what: &str) {
         let Some(p) = ledger() else { return };
         let label = LABEL.with(|l| l.borrow().clone());
+        let test = std::thread::current().name().unwrap_or_default().to_string();
         let what: String = what.replace(['\n', '\t'], " ").chars().take(300).collect();
         if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p) {
-            let _ = f.write_all(format!("{label}\t{kind}\t{what}\n").as_bytes());
+            let _ = f.write_all(format!("{label}\t{kind}\t{what}\t{test}\n").as_bytes());
         }
     }
 }

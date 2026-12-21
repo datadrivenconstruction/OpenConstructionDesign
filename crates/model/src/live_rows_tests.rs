@@ -76,6 +76,22 @@ fn taking_an_edit_back_leaves_the_rows_of_the_others() {
     assert_eq!(a.content_hash().unwrap(), b.content_hash().unwrap());
 }
 
+/// Inside a trigger the conflict clause of the outer statement wins: a row replaced twice in one
+/// edit is still sent with the values it had before the edit.
+#[test]
+fn a_row_replaced_twice_keeps_its_first_state() {
+    let (mut a, _, _, _) = pair(1);
+    let put = "INSERT OR REPLACE INTO prop(kind,ref,key,value,unit) VALUES('wall',1,'k',?1,'')";
+    a.db.execute(put, ["first"]).unwrap();
+    a.live_take().unwrap();
+    a.db.execute(put, ["second"]).unwrap();
+    a.db.execute(put, ["third"]).unwrap();
+    let d = a.live_take().unwrap();
+    let old: Vec<&RowEdit> = d.rows.iter().filter(|r| r.table == "prop" && r.old.is_some()).collect();
+    assert_eq!(old.len(), 1, "{:?}", d.rows);
+    assert!(old[0].old.as_ref().unwrap().contains(&Value::Text("first".into())), "{:?}", d.rows);
+}
+
 #[test]
 fn an_edit_that_failed_or_changed_nothing_sends_nothing() {
     let (mut a, _, lv, ty) = pair(1);

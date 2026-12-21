@@ -487,7 +487,7 @@ pub(crate) fn logged(
 }
 
 /// Full regeneration of all derived tables.
-#[cfg(test)]
+#[cfg(any(test, feature = "sql-count"))]
 pub(crate) fn full(db: &Connection) -> Result<Inv, Error> {
     full_in(db, None, true)
 }
