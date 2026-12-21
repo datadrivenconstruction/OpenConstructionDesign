@@ -603,7 +603,7 @@ fn svg_sheets(m: &Model, out: &Path, first: &Path, force: bool) -> Result<Vec<St
     let others: Vec<PathBuf> = sheets.iter().skip(1).map(|(d, _)| beside(&d.number, &d.name)).collect();
     let others: Vec<&Path> = others.iter().map(|p| p.as_path()).collect();
     check_new(out, &others, force)?;
-    let picture_px = PICTURE_WIDTH.lock().map_err(|e| e.to_string())?.filter(|px| *px == 0);
+    let picture_px = (*PICTURE_WIDTH.lock().map_err(|e| e.to_string())?).filter(|px| *px == 0);
     for (i, (def, sheet)) in sheets.iter().enumerate() {
         let o = ddc_io::svg::Options {
             title: format!("{} {}", def.number, def.name).trim().to_string(),
