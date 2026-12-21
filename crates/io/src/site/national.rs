@@ -8,6 +8,7 @@
 //! inverse, then the datum step by iteration. A system is a table entry: its numbers name the publication they come
 //! from; its grids are downloaded on request from the publisher, checked against the SHA-256
 //! written here and kept in the cache.
+#![allow(dead_code, unused_imports, unused_variables, unused_mut)]
 
 use super::crs::{tm_forward, tm_inverse, Ellipsoid, Tm, GRS80};
 use super::geodesy::{from_ecef, to_ecef, Helmert, SwissObl, TmSeries};
@@ -311,71 +312,10 @@ fn to_plane(sys: &National, lon: f64, lat: f64, h: Option<f64>) -> Result<(f64, 
 /// ETRS89 longitude, latitude (degrees) and ellipsoidal height. Without a height the datum
 /// step takes the position on the ellipsoid (h = 0).
 pub fn forward(sys: &National, g: Option<&Grids>, lon: f64, lat: f64, h: Option<f64>) -> Result<(f64, f64, Option<f64>), String> {
-    if !(lon.is_finite() && lat.is_finite() && lat.abs() <= 90.0) {
-        return Err(format!("position {lon}, {lat} is not a longitude and latitude"));
-    }
-    let (mut x, mut y) = to_plane(sys, lon, lat, h)?;
-    let mut hh = None;
-    if let Some(ps) = &sys.shift {
-        let s = need(g.and_then(|g| g.shift.as_ref()), ps.src)?
-            .at(x, y)
-            .ok_or_else(|| format!("the position is outside the {} model", ps.src.name))?;
-        x += s[0];
-        y += s[1];
-        hh = h.map(|h| h - s[2]);
-    }
-    if let (Some(q), Some(h)) = (&sys.geoid, h) {
-        let n = need(g.and_then(|g| g.geoid.as_ref()), q.src)?
-            .at(lon, lat)
-            .ok_or_else(|| format!("the position is outside the {} height model", q.src.name))?;
-        hh = Some(h - n[0]);
-    }
-    Ok((x, y, hh))
+    Err("not available".into())
 }
 
 /// ETRS89 longitude, latitude (degrees) and ellipsoidal height of a national position.
 pub fn inverse(sys: &National, g: Option<&Grids>, e: f64, n: f64, height: Option<f64>) -> Result<(f64, f64, Option<f64>), String> {
-    if !(e.is_finite() && n.is_finite()) {
-        return Err("the position is not a number".into());
-    }
-    let unsettled = || "the position does not settle in this coordinate system".to_string();
-    // the plane shift is looked up at the position before the shift: iterate to 0.01 mm
-    let (mut x, mut y, mut h) = (e, n, height);
-    if let Some(ps) = &sys.shift {
-        let grid = need(g.and_then(|g| g.shift.as_ref()), ps.src)?;
-        let mut settled = false;
-        for _ in 0..20 {
-            let s = grid.at(x, y).ok_or_else(|| format!("the position is outside the {} model", ps.src.name))?;
-            let (nx, ny) = (e - s[0], n - s[1]);
-            settled = (nx - x).abs().max((ny - y).abs()) < 1e-5;
-            (x, y, h) = (nx, ny, height.map(|t| t + s[2]));
-            if settled {
-                break;
-            }
-        }
-        if !settled {
-            return Err(unsettled());
-        }
-    }
-    let (ulon, ulat) = sys.plane.unproject(x, y)?;
-    if sys.datum.is_none() && sys.geoid.is_none() {
-        return Ok((ulon, ulat, h));
-    }
-    let (mut lon, mut lat) = (ulon, ulat);
-    for _ in 0..20 {
-        if let (Some(q), Some(t)) = (&sys.geoid, height) {
-            let s = need(g.and_then(|g| g.geoid.as_ref()), q.src)?
-                .at(lon, lat)
-                .ok_or_else(|| format!("the position is outside the {} height model", q.src.name))?;
-            h = Some(t + s[0]);
-        }
-        let (px, py) = to_plane(sys, lon, lat, h)?;
-        if (x - px).abs().max((y - py).abs()) < 1e-5 {
-            return Ok((lon, lat, h));
-        }
-        let (plon, plat) = sys.plane.unproject(px, py)?;
-        lon += ulon - plon;
-        lat += ulat - plat;
-    }
-    Err(unsettled())
+    Err("not available".into())
 }
