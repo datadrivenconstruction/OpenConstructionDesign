@@ -338,7 +338,7 @@ pub fn write_from(
                     .into_iter()
                     .map(|l| (l.1, l.2))
                     .collect();
-                let o = ddc_io::mesh_dxf::DxfOptions::standard(&set, &levels, u);
+                let o = ddc_io::mesh_dxf::DxfOptions::standard(&set, &levels, u).with_credit(ddc_io::site::web::export_credit(m));
                 let st = ddc_io::mesh_dxf::write_file(&set, &o, &tmp)?;
                 if st.lines == 0 {
                     warns.push("no plan or section line: the cuts miss every body".into());

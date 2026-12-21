@@ -44,6 +44,7 @@ pub enum Cmd {
     #[cfg(feature = "link")]
     Publish(crate::publish::Args),
     AiProfile(crate::ai_profile::Args),
+    Site(crate::site::SiteArgs),
     #[cfg(feature = "ai")]
     Ai(crate::ai::AiArgs),
     #[cfg(feature = "ai")]
@@ -73,6 +74,10 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
         }
         Some(c) if asks_help && crate::help_of(c).is_some() && !matches!(c, "ai" | "tool") => {
             return Ok(Parsed { cmd: Cmd::Usage(crate::help_of(c).unwrap_or_default()), json: false, quiet: false });
+        }
+        Some("site") if !asks_help => {
+            let (a, json, quiet) = crate::site::parse(&argv[1..])?;
+            return Ok(Parsed { cmd: Cmd::Site(a), json, quiet });
         }
         Some("ai-profile") => {
             let (a, json, quiet) = crate::ai_profile::parse(&argv[1..])?;

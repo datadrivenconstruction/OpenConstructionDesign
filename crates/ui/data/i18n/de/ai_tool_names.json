@@ -123,6 +123,7 @@
  "ai.tool.help": "Lese die Hilfe",
  "ai.tool.undo_last": "Mache die letzte Änderung rückgängig",
  "ai.tool.elem_describe": "Beschreibe ein Element",
+ "ai.tool.site_context": "Ich sehe mir das Umfeld des Grundstücks an",
  "ai.tool.measure_list": "Sehe die Messungen an",
  "ai.tool.measure_eval": "Werte eine Messung aus",
  "ai.tool.scope_get": "Lese den Projektumfang",

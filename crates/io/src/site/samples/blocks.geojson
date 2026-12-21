@@ -1,0 +1,247 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "building": "yes",
+    "height": "12.5 m",
+    "name": "Haus A"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       11.576,
+       48.137
+      ],
+      [
+       11.5762,
+       48.137
+      ],
+      [
+       11.5762,
+       48.137100000000004
+      ],
+      [
+       11.576,
+       48.137100000000004
+      ],
+      [
+       11.576,
+       48.137
+      ]
+     ]
+    ]
+   },
+   "id": "way/1"
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "building": "apartments",
+    "building:levels": "4",
+    "name": "Haus B"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       11.576400000000001,
+       48.137
+      ],
+      [
+       11.576600000000001,
+       48.137
+      ],
+      [
+       11.576600000000001,
+       48.137100000000004
+      ],
+      [
+       11.576400000000001,
+       48.137100000000004
+      ],
+      [
+       11.576400000000001,
+       48.137
+      ]
+     ]
+    ]
+   },
+   "id": "way/2"
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "building": "yes",
+    "height": 15,
+    "name": "Hof"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       11.576,
+       48.1373
+      ],
+      [
+       11.576400000000001,
+       48.1373
+      ],
+      [
+       11.576400000000001,
+       48.1376
+      ],
+      [
+       11.576,
+       48.1376
+      ],
+      [
+       11.576,
+       48.1373
+      ]
+     ],
+     [
+      [
+       11.5761,
+       48.1374
+      ],
+      [
+       11.5761,
+       48.1375
+      ],
+      [
+       11.5763,
+       48.1375
+      ],
+      [
+       11.5763,
+       48.1374
+      ],
+      [
+       11.5761,
+       48.1374
+      ]
+     ]
+    ]
+   },
+   "id": "way/3"
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "building": "yes"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       11.5767,
+       48.137
+      ],
+      [
+       11.5768,
+       48.137
+      ],
+      [
+       11.5768,
+       48.137100000000004
+      ],
+      [
+       11.5767,
+       48.137100000000004
+      ],
+      [
+       11.5767,
+       48.137
+      ]
+     ]
+    ]
+   },
+   "id": "way/4"
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "parcel_id": "123/4",
+    "name": "Flurstueck 123/4"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       11.575800000000001,
+       48.1368
+      ],
+      [
+       11.5769,
+       48.1368
+      ],
+      [
+       11.5769,
+       48.1377
+      ],
+      [
+       11.575800000000001,
+       48.1377
+      ],
+      [
+       11.575800000000001,
+       48.1368
+      ]
+     ]
+    ]
+   },
+   "id": "parcel/1"
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "highway": "residential",
+    "name": "Teststrasse"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      11.575800000000001,
+      48.13695
+     ],
+     [
+      11.5769,
+      48.13695
+     ]
+    ]
+   },
+   "id": "way/5"
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "natural": "tree"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     11.576500000000001,
+     48.1373
+    ]
+   },
+   "id": "node/1"
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "no geometry"
+   },
+   "geometry": null,
+   "id": "x/1"
+  }
+ ]
+}

@@ -123,6 +123,7 @@
  "ai.tool.help": "Leyendo la ayuda",
  "ai.tool.undo_last": "Deshaciendo el último cambio",
  "ai.tool.elem_describe": "Describiendo un elemento",
+ "ai.tool.site_context": "Mirando el entorno del solar",
  "ai.tool.measure_list": "Revisando las mediciones",
  "ai.tool.measure_eval": "Evaluando una medición",
  "ai.tool.scope_get": "Leyendo el alcance del proyecto",
