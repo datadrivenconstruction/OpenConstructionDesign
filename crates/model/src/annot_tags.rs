@@ -804,7 +804,7 @@ impl Model {
         self.op("tag_move", |db| {
             let inv = Inv::default().restore(db, "dim", "id", id)?;
             let n = db.execute(
-                "UPDATE dim SET dx=?2, dy=?3, hand=COALESCE(hand,0)|1 WHERE id=?1 AND kind='tag'",
+                "UPDATE dim SET dx=?2, dy=?3, annot_hand=COALESCE(annot_hand,0)|1 WHERE id=?1 AND kind='tag'",
                 params![id, offset.0, offset.1],
             )?;
             if n == 0 {
@@ -1015,7 +1015,7 @@ pub(super) fn replace_linear(
     let mut inv = Inv::default();
     let old: Vec<(i64, String, String, bool)> = {
         let mut st = db.prepare(
-            "SELECT id, kind, refs, COALESCE(hand,0)&1 FROM dim WHERE level=?1 AND auto=0 AND kind<>'tag'",
+            "SELECT id, kind, refs, COALESCE(annot_hand,0)&1 FROM dim WHERE level=?1 AND auto=0 AND kind<>'tag'",
         )?;
         let v = st
             .query_map([level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, i64>(3)? == 1)))?

@@ -265,7 +265,7 @@ fn flipping_a_dimension_puts_its_line_on_the_other_side() {
 #[test]
 fn an_old_file_gets_the_columns_and_opens_unchanged() {
     let (m, lv) = room_6x4(&[("Brick", 0.2)]);
-    m.sql().execute_batch("ALTER TABLE dim DROP COLUMN hand; ALTER TABLE dim DROP COLUMN ex; ALTER TABLE dim DROP COLUMN ey; ALTER TABLE dim DROP COLUMN rot; ALTER TABLE dim DROP COLUMN src;").unwrap();
+    m.sql().execute_batch("ALTER TABLE dim DROP COLUMN annot_hand; ALTER TABLE dim DROP COLUMN annot_ex; ALTER TABLE dim DROP COLUMN annot_ey; ALTER TABLE dim DROP COLUMN annot_rot; ALTER TABLE dim DROP COLUMN annot_src;").unwrap();
     let mut m2 = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
     let id = m2.add_dim(&linear(lv, (0.0, 0.0), (6.0, 0.0))).unwrap();
     assert!(!lin(&m2, lv, id).0.hand);

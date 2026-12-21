@@ -20,7 +20,7 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
     if !crate::schema::has_col(db, "dim", "kind")? {
         return Ok(());
     }
-    for (col, ty) in [("hand", "INTEGER"), ("ex", "REAL"), ("ey", "REAL"), ("rot", "INTEGER"), ("src", "TEXT")] {
+    for (col, ty) in [("annot_hand", "INTEGER"), ("annot_ex", "REAL"), ("annot_ey", "REAL"), ("annot_rot", "INTEGER"), ("annot_src", "TEXT")] {
         if !crate::schema::has_col(db, "dim", col)? {
             db.execute_batch(&format!("ALTER TABLE dim ADD COLUMN {col} {ty}"))?;
         }
@@ -30,7 +30,7 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
 
 /// Tags placed by hand, every level.
 pub(super) fn hand_ids(db: &Connection) -> Result<BTreeSet<i64>, Error> {
-    let mut st = db.prepare_cached("SELECT id FROM dim WHERE kind='tag' AND COALESCE(hand,0)&1=1")?;
+    let mut st = db.prepare_cached("SELECT id FROM dim WHERE kind='tag' AND COALESCE(annot_hand,0)&1=1")?;
     let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
     Ok(v)
 }
@@ -38,7 +38,7 @@ pub(super) fn hand_ids(db: &Connection) -> Result<BTreeSet<i64>, Error> {
 /// By tag id: placed by hand, elbow offset, orientation.
 pub(super) fn extras(db: &Connection, level: i64) -> Result<BTreeMap<i64, (bool, Option<P>, TagOrient)>, Error> {
     let mut st = db.prepare_cached(
-        "SELECT id, COALESCE(hand,0), ex, ey, COALESCE(rot,0) FROM dim WHERE kind='tag' AND level=?1",
+        "SELECT id, COALESCE(annot_hand,0), annot_ex, annot_ey, COALESCE(annot_rot,0) FROM dim WHERE kind='tag' AND level=?1",
     )?;
     let rows = st.query_map([level], |r| {
         Ok((
@@ -135,14 +135,14 @@ fn spec_of(db: &Connection, id: i64) -> Result<DimSpec, Error> {
 /// not make the same chain again beside the edited one.
 pub(crate) fn note_source(db: &Connection, id: i64, new_refs: &str) -> Result<(), Error> {
     let row: Option<(String, Option<String>)> = db
-        .query_row("SELECT refs, src FROM dim WHERE id=?1 AND kind='linear'", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .query_row("SELECT refs, annot_src FROM dim WHERE id=?1 AND kind='linear'", [id], |r| Ok((r.get(0)?, r.get(1)?)))
         .optional()?;
     let Some((old, src)) = row.filter(|r| r.0 != new_refs) else {
         return Ok(());
     };
     let mut set = src_set(src.as_deref());
     set.insert(old);
-    db.execute("UPDATE dim SET src=?2 WHERE id=?1", params![id, set.into_iter().collect::<Vec<_>>().join("|")])?;
+    db.execute("UPDATE dim SET annot_src=?2 WHERE id=?1", params![id, set.into_iter().collect::<Vec<_>>().join("|")])?;
     Ok(())
 }
 
@@ -154,7 +154,7 @@ fn src_set(src: Option<&str>) -> BTreeSet<String> {
 /// was made from. `auto`: only the dimensions the auto-dimensioning made.
 pub(crate) fn dealt_with(db: &Connection, level: i64, auto: bool) -> Result<BTreeSet<String>, Error> {
     let mut st = db.prepare(
-        "SELECT refs, src FROM dim WHERE level=?1 AND auto=?2 AND kind='linear' AND COALESCE(hand,0)&1=1",
+        "SELECT refs, annot_src FROM dim WHERE level=?1 AND auto=?2 AND kind='linear' AND COALESCE(annot_hand,0)&1=1",
     )?;
     let rows = st.query_map(params![level, auto as i64], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)))?;
     let mut out = BTreeSet::new();
@@ -169,14 +169,14 @@ pub(crate) fn dealt_with(db: &Connection, level: i64, auto: bool) -> Result<BTre
 /// `second` is taken into `first`: what `second` stood for stays dealt with.
 fn absorb_source(db: &Connection, first: i64, second: i64) -> Result<(), Error> {
     let row: Option<(String, Option<String>)> = db
-        .query_row("SELECT refs, src FROM dim WHERE id=?1", [second], |r| Ok((r.get(0)?, r.get(1)?)))
+        .query_row("SELECT refs, annot_src FROM dim WHERE id=?1", [second], |r| Ok((r.get(0)?, r.get(1)?)))
         .optional()?;
     let Some((refs, src)) = row else { return Ok(()) };
-    let own: Option<String> = db.query_row("SELECT src FROM dim WHERE id=?1", [first], |r| r.get(0))?;
+    let own: Option<String> = db.query_row("SELECT annot_src FROM dim WHERE id=?1", [first], |r| r.get(0))?;
     let mut set = src_set(own.as_deref());
     set.extend(src_set(src.as_deref()));
     set.insert(refs);
-    db.execute("UPDATE dim SET src=?2 WHERE id=?1", params![first, set.into_iter().collect::<Vec<_>>().join("|")])?;
+    db.execute("UPDATE dim SET annot_src=?2 WHERE id=?1", params![first, set.into_iter().collect::<Vec<_>>().join("|")])?;
     Ok(())
 }
 
@@ -184,7 +184,7 @@ fn write_spec(db: &Connection, id: i64, s: &DimSpec) -> Result<(), Error> {
     note_source(db, id, &refs_text(&s.refs))?;
     db.execute(
         "UPDATE dim SET level=?2,kind=?3,refs=?4,dx=?5,dy=?6,side=?7,offset=?8,tier=?9,auto=?10,
-         hand=COALESCE(hand,0)|1,ex=NULL,ey=NULL WHERE id=?1",
+         annot_hand=COALESCE(annot_hand,0)|1,annot_ex=NULL,annot_ey=NULL WHERE id=?1",
         params![
             id,
             s.level,
@@ -239,7 +239,7 @@ impl Model {
             for (id, off, leader) in &rows {
                 inv = inv.restore(db, "dim", "id", *id)?;
                 db.execute(
-                    "UPDATE dim SET dx=?2, dy=?3, side=?4, hand=COALESCE(hand,0)|1 WHERE id=?1 AND kind='tag'",
+                    "UPDATE dim SET dx=?2, dy=?3, side=?4, annot_hand=COALESCE(annot_hand,0)|1 WHERE id=?1 AND kind='tag'",
                     params![id, off.0, off.1, if *leader { 1.0 } else { 0.0 }],
                 )?;
             }
@@ -256,7 +256,7 @@ impl Model {
         self.op("tag_elbow", |db| {
             let inv = Inv::default().restore(db, "dim", "id", id)?;
             let n = db.execute(
-                "UPDATE dim SET ex=?2, ey=?3, hand=COALESCE(hand,0)|1,
+                "UPDATE dim SET annot_ex=?2, annot_ey=?3, annot_hand=COALESCE(annot_hand,0)|1,
                  side=CASE WHEN ?2 IS NULL THEN side ELSE 1.0 END WHERE id=?1 AND kind='tag'",
                 params![id, elbow.map(|e| e.0), elbow.map(|e| e.1)],
             )?;
@@ -270,7 +270,7 @@ impl Model {
     /// Straightens the leaders of several tags in one operation; the count that had an elbow.
     pub fn unbend_tags(&mut self, ids: &[i64]) -> Result<usize, Error> {
         let bent: Vec<i64> = {
-            let mut st = self.db.prepare_cached("SELECT id FROM dim WHERE kind='tag' AND ex IS NOT NULL")?;
+            let mut st = self.db.prepare_cached("SELECT id FROM dim WHERE kind='tag' AND annot_ex IS NOT NULL")?;
             let all: BTreeSet<i64> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
             ids.iter().copied().filter(|i| all.contains(i)).collect()
         };
@@ -281,7 +281,7 @@ impl Model {
             let mut inv = Inv::default();
             for id in &bent {
                 inv = inv.restore(db, "dim", "id", *id)?;
-                db.execute("UPDATE dim SET ex=NULL, ey=NULL, hand=COALESCE(hand,0)|1 WHERE id=?1", [id])?;
+                db.execute("UPDATE dim SET annot_ex=NULL, annot_ey=NULL, annot_hand=COALESCE(annot_hand,0)|1 WHERE id=?1", [id])?;
             }
             Ok((bent.len(), bent[0], inv))
         })
@@ -313,7 +313,7 @@ impl Model {
             for (id, s) in &rows {
                 inv = inv.restore(db, "dim", "id", *id)?;
                 db.execute(
-                    "UPDATE dim SET dx=?2, dy=?3, side=?4, hand=0, ex=NULL, ey=NULL WHERE id=?1 AND kind='tag'",
+                    "UPDATE dim SET dx=?2, dy=?3, side=?4, annot_hand=0, annot_ex=NULL, annot_ey=NULL WHERE id=?1 AND kind='tag'",
                     params![id, s.offset.0, s.offset.1, if s.leader { 1.0 } else { 0.0 }],
                 )?;
             }
@@ -384,13 +384,13 @@ impl Model {
             let mut n = 0;
             for id in &ids {
                 let now: Option<i64> = db
-                    .query_row("SELECT COALESCE(rot,0) FROM dim WHERE id=?1 AND kind='tag'", [id], |r| r.get(0))
+                    .query_row("SELECT COALESCE(annot_rot,0) FROM dim WHERE id=?1 AND kind='tag'", [id], |r| r.get(0))
                     .optional()?;
                 if !matches!(now, Some(c) if c != to.code()) {
                     continue;
                 }
                 inv = inv.restore(db, "dim", "id", *id)?;
-                db.execute("UPDATE dim SET rot=?2 WHERE id=?1", params![id, to.code()])?;
+                db.execute("UPDATE dim SET annot_rot=?2 WHERE id=?1", params![id, to.code()])?;
                 n += 1;
             }
             Ok((n, *ids.iter().next().unwrap_or(&0), inv))
@@ -423,7 +423,7 @@ impl Model {
         self.op("dim_text", |db| {
             let inv = Inv::default().restore(db, "dim", "id", id)?;
             let n = db.execute(
-                "UPDATE dim SET ex=?2, ey=?3, hand=COALESCE(hand,0)|1 WHERE id=?1 AND kind<>'tag'",
+                "UPDATE dim SET annot_ex=?2, annot_ey=?3, annot_hand=COALESCE(annot_hand,0)|1 WHERE id=?1 AND kind<>'tag'",
                 params![id, text.map(|t| t.0), text.map(|t| t.1)],
             )?;
             if n == 0 {
@@ -481,7 +481,7 @@ impl Model {
             let inv = Inv::default().restore(db, "dim", "id", id)?;
             write_spec(db, id, &s1)?;
             let nid = super::super::insert(db, &s2)?;
-            db.execute("UPDATE dim SET hand=1, src=(SELECT src FROM dim WHERE id=?1) WHERE id=?2", [id, nid])?;
+            db.execute("UPDATE dim SET annot_hand=1, annot_src=(SELECT annot_src FROM dim WHERE id=?1) WHERE id=?2", [id, nid])?;
             Ok((nid, nid, Inv::default().delete("dim", "id", nid).then(inv)))
         })
     }
