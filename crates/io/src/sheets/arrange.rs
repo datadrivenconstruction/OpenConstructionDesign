@@ -6,12 +6,13 @@
 
 use ddc_model::{Model, PlanView, SectionSpec, SheetDef, ViewRef, ViewportDef};
 
-use super::dset::{flow_tables, footprint, pack_views, page_key, page_table, Foot, Region};
+use super::dset::{flow_tables, footprint, pack_level, page_key, page_table, Foot, Region};
 use super::dset_blocks::TOTAL;
 use super::dset_content::Content;
 use super::place::{Reach, SheetArea};
-use super::set::{view_drawing, Ctx, PlanMarks};
+use super::set::{extent_with_pens, view_drawing, Ctx, PlanMarks};
 use super::table::{Layout, Table};
+use super::view_level::{zero_at, Zero};
 use super::SheetError;
 
 /// Room kept between a view or table and the frame, mm (as the drawing set keeps it).
@@ -68,6 +69,28 @@ pub fn view_foot(
     f.l += more;
     f.b += more;
     Ok(f)
+}
+
+/// Where elevation 0 lies in a section or elevation on the sheet; None for a plan or a 3D view.
+pub fn view_zero(m: &Model, s: &SheetDef, v: &ViewportDef, draw: Option<&PlanView>) -> Result<Zero, SheetError> {
+    if !matches!(v.view, ViewRef::View(_)) {
+        return Ok(None);
+    }
+    let b = match (super::effective_crop(m, v)?, draw) {
+        (Some(c), _) => c,
+        (None, d) => {
+            let own;
+            let d = match d {
+                Some(d) => d,
+                None => {
+                    own = view_drawing(m, v)?;
+                    &own
+                }
+            };
+            extent_with_pens(d, v.scale, &s.standard, super::sheet_pens(m, s)?.0.as_ref())
+        }
+    };
+    Ok(zero_at((b[1] + b[3]) / 2.0, v.scale))
 }
 
 /// The drawing area of a sheet that need not be in the model yet.
@@ -144,11 +167,23 @@ pub fn arrange(
     tables: &[(String, Table)],
     text: &dyn Fn(&str) -> String,
 ) -> Result<Vec<Page>, SheetError> {
+    arrange_level(m, s, feet, &[], tables, text)
+}
+
+/// [`arrange`] with the sections and elevations of a row level by their `zeros` ([`view_zero`]).
+pub fn arrange_level(
+    m: &Model,
+    s: &SheetDef,
+    feet: &[Foot],
+    zeros: &[Zero],
+    tables: &[(String, Table)],
+    text: &dyn Fn(&str) -> String,
+) -> Result<Vec<Page>, SheetError> {
     let full = SheetArea::of_def(m, s)?;
     let reg = Region { frame: full.frame, stamp: [full.stamp[0], full.stamp[3]] };
     let area = area_of(m, s)?;
     let mut pages: Vec<Page> =
-        pack_views(feet, &reg).into_iter().map(|views| Page { views, tables: vec![] }).collect();
+        pack_level(feet, zeros, &reg).into_iter().map(|views| Page { views, tables: vec![] }).collect();
     let mut taken: Vec<Vec<[f64; 4]>> = pages
         .iter()
         .map(|p| {
