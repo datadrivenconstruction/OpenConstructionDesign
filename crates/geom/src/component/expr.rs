@@ -9,6 +9,7 @@
 
 use std::fmt;
 
+use super::name;
 use super::table::{self, Mode};
 
 /// Dimension: powers of length, angle and mass.
