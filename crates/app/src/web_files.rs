@@ -8,6 +8,23 @@ use crate::shell::EditorApp;
 /// Text key: the command needs the desktop program.
 pub const DESKTOP: &str = "data_export.web.desktop";
 
+/// Where the desktop program comes from, and the official pages that hand out an AI key.
+pub const DESKTOP_PAGE: &str = "https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/";
+pub const KEY_PAGES: [(&str, &str); 2] =
+    [("OpenRouter", "https://openrouter.ai/keys"), ("Anthropic", "https://platform.claude.com/keys/api-keys")];
+
+/// Under the "AI is off in the page" text: links to the desktop program and to the key pages.
+pub fn ai_links(ui: &mut egui::Ui, cat: &ddc_ui::Catalog) {
+    // a new tab: the page holds the person's model, leaving it would drop it
+    let link = |ui: &mut egui::Ui, text: String, url: &str| {
+        crate::ui_kit::hyperlink_new_tab(ui, text, url).on_hover_text(url);
+    };
+    link(ui, cat.tf("update_check.up.download", &[("v", "OpenConstructionDesign")]), DESKTOP_PAGE);
+    for (name, url) in KEY_PAGES {
+        link(ui, format!("{} · {name}", cat.t("ai.simple.get_key")), url);
+    }
+}
+
 /// Commands that write or read a file by its path and have no in-memory form.
 const OFF: [&str; 2] = ["data.sync_xlsx", "data.merge_file"];
 
@@ -233,6 +250,15 @@ mod tests {
     use super::*;
     use crate::project_ui::EXPORT_ROWS;
     use ddc_geom::v2;
+
+    #[test]
+    fn the_key_links_are_the_pages_the_ai_settings_use() {
+        let pages: Vec<&str> = crate::ai::ui::simple::VENDORS.iter().map(|v| v.key_page).collect();
+        for (name, url) in KEY_PAGES {
+            assert!(pages.contains(&url), "{name}: {url} is not a vendor key page");
+        }
+        assert!(DESKTOP_PAGE.starts_with("https://github.com/datadrivenconstruction/"));
+    }
 
     /// The page has no folder for snapshots: past the edit count and the interval nothing is
     /// scheduled, and the status bar does not promise a copy.

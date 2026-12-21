@@ -1030,6 +1030,7 @@ fn connect_card(ui: &mut Ui, cx: &Cx<'_>, under_draft: bool, acts: &mut Vec<Acti
             if crate::web_files::in_browser() {
                 // keys never go into a page: there is nothing to set up here
                 widgets::text::state_label(ui, &cat.t("web_files.ai_off"), th.font(Role::Body), th.c("text.secondary"));
+                crate::web_files::ai_links(ui, cat);
                 return;
             }
             widgets::text::state_label(ui, &cat.t("ai.state.no_profile.hint"), th.font(Role::Body), th.c("text.secondary"));
