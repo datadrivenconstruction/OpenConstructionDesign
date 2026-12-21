@@ -256,7 +256,7 @@ fn curved() -> Model {
 #[test]
 fn a_curved_model_exports_the_same_file_on_every_os() {
     let (lines, bytes, ordered, multiset) = digest(&curved(), 7);
-    assert_eq!((lines, bytes, ordered.as_str(), multiset), (0, 0, "", 0), "on {}", std::env::consts::OS);
+    assert_eq!((lines, bytes, ordered.as_str(), multiset), (12_466, 1_016_002, "83507dd5e4d2aed7", 10_266_603_323_814_913_033), "on {}", std::env::consts::OS);
 }
 
 /// The meshes of every type of every library family, bit for bit, are the same on every OS.
@@ -276,5 +276,5 @@ fn library_meshes_are_the_same_bits_on_every_os() {
         }
     }
     let all: String = all.finalize().iter().take(8).map(|b| format!("{b:02x}")).collect();
-    assert_eq!((n, all.as_str()), (0, ""), "on {}", std::env::consts::OS);
+    assert_eq!((n, all.as_str()), (328, "ca5fe835fb12691e"), "on {}", std::env::consts::OS);
 }

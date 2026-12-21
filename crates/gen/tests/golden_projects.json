@@ -1,6 +1,6 @@
 {
   "cantilever": {
-    "hash": "b6e6a3d49e3fe3e8",
+    "hash": "6c214dfa4c50110f",
     "metrics": {
       "air_terminals": 161.0,
       "area.Corridor": 245.7,
@@ -23,7 +23,7 @@
     }
   },
   "data_apartment_block": {
-    "hash": "ed687d4a4a03eef5",
+    "hash": "2b3a9005f7d05144",
     "metrics": {
       "air_terminals": 448.0,
       "area.Bath": 470.4,
@@ -46,7 +46,7 @@
     }
   },
   "data_hotel": {
-    "hash": "b4e9e389125e8ecb",
+    "hash": "8552b0c966da1653",
     "metrics": {
       "air_terminals": 632.0,
       "area.Bedroom": 3360.0,
@@ -65,7 +65,7 @@
     }
   },
   "data_house": {
-    "hash": "4cb8c7ca923c78f7",
+    "hash": "8c2329c8e2966202",
     "metrics": {
       "air_terminals": 9.0,
       "area.Bath": 8.64,
@@ -88,7 +88,7 @@
     }
   },
   "data_mixed_use": {
-    "hash": "dd1e300770572675",
+    "hash": "36c1f60451faece7",
     "metrics": {
       "air_terminals": 621.0,
       "area.Corridor": 1081.26,
@@ -111,7 +111,7 @@
     }
   },
   "data_office": {
-    "hash": "6c782fa3976be383",
+    "hash": "cd44857d04aa71e2",
     "metrics": {
       "air_terminals": 270.0,
       "area.Corridor": 387.36,
@@ -156,7 +156,7 @@
     }
   },
   "hotel_basement_curve": {
-    "hash": "55d4062c388dcbdb",
+    "hash": "0aa77708361f39d2",
     "metrics": {
       "air_terminals": 294.0,
       "area.Bedroom": 1931.31,
@@ -198,7 +198,7 @@
     }
   },
   "office_9": {
-    "hash": "ca9d95518250aa27",
+    "hash": "74931e626bb42b14",
     "metrics": {
       "air_terminals": 249.0,
       "area.Corridor": 451.98,
@@ -221,7 +221,7 @@
     }
   },
   "office_court": {
-    "hash": "e1ad63fad4aa4a04",
+    "hash": "5b360355538e378f",
     "metrics": {
       "air_terminals": 324.0,
       "area.Corridor": 537.84,
@@ -244,7 +244,7 @@
     }
   },
   "office_l": {
-    "hash": "27a90f05d736d45e",
+    "hash": "ae9597ac603755c3",
     "metrics": {
       "air_terminals": 218.0,
       "area.Corridor": 358.56,
@@ -311,7 +311,7 @@
     }
   },
   "tower_podium": {
-    "hash": "d7aeb3e3a7aeceea",
+    "hash": "20a2c231c7dbc8e9",
     "metrics": {
       "air_terminals": 313.0,
       "area.Corridor": 469.8,
