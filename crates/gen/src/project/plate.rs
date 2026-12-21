@@ -1397,7 +1397,7 @@ fn chord_ring(r0: &[P], fixed: &[P]) -> Vec<P> {
     if keep.len() < 2 {
         // a smooth loop: anchor it at a vertex and the one farthest from it
         let k0 = keep.first().copied().unwrap_or(0);
-        let far = (0..n).max_by(|&a, &b| dist(r[k0], r[a]).near_cmp(&dist(r[k0], r[b]))).unwrap_or((k0 + n / 2) % n);
+        let far = (0..n).max_by(|&a, &b| dist(r[k0], r[a]).total_cmp(&dist(r[k0], r[b]))).unwrap_or((k0 + n / 2) % n);
         keep = vec![k0.min(far), k0.max(far)];
     }
     let mut out = vec![];
@@ -1448,7 +1448,7 @@ fn douglas(run: &[P], out: &mut Vec<P>) {
     let (a, b) = (run[0], run[run.len() - 1]);
     let far = (1..run.len().saturating_sub(1))
         .map(|k| (k, crate::check::dist_to_seg(run[k], a, b)))
-        .max_by(|x, y| x.1.near_cmp(&y.1));
+        .max_by(|x, y| x.1.total_cmp(&y.1));
     match far {
         Some((k, dv)) if dv > CHORD_SAG => {
             douglas(&run[..=k], out);
