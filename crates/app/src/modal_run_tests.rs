@@ -102,3 +102,25 @@ fn modal_run_of_the_sample_frame_on_footings_stores_real_mode_shapes() {
     let far = nodes.iter().zip(&moved).map(|(p, q)| (0..3).map(|k| (p[k] - q[k]).powi(2)).sum::<f64>().sqrt()).fold(0.0, f64::max);
     assert!((far - 1.0).abs() < 1e-9, "largest drawn move is the amplitude: {far}");
 }
+
+#[test]
+fn modal_run_solve_and_its_answer_match_the_stored_run() {
+    let (key, _) = solve(&sample()).err().expect("a floating frame is refused");
+    assert_eq!(key, "modal.err.unstable");
+    let mut m = sample();
+    footings(&mut m);
+    let (md, run) = solve(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    assert!(run.is_some(), "the run is stored");
+    let j = result_json(&md, 3);
+    let modes = j["modes"].as_array().expect("modes");
+    assert_eq!(modes.len(), MODES);
+    assert_eq!(j["shown_mode"], serde_json::json!(3));
+    assert_eq!(j["sturm_ok"], serde_json::json!(md.modal.sturm.ok));
+    assert_eq!(j["check"], serde_json::json!(md.modal.check));
+    for (i, x) in md.modal.modes.iter().enumerate() {
+        let near = |v: &serde_json::Value, w: f64| (v.as_f64().unwrap_or(f64::NAN) - w).abs() < 1e-4;
+        assert!(near(&modes[i]["period_s"], x.period) && near(&modes[i]["freq_hz"], x.freq), "{}", modes[i]);
+        assert!(near(&modes[i]["ratio"]["x"], x.ratio[0]) && near(&modes[i]["ratio"]["y"], x.ratio[1]), "{}", modes[i]);
+    }
+    assert!((j["cum_ratio"]["x"].as_f64().unwrap_or(-1.0) - md.modal.cum_ratio[0]).abs() < 1e-4);
+}

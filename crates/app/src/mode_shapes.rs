@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use egui::{Pos2, Rect, Stroke};
+use egui::{Color32, Pos2, Rect, Stroke};
 
 /// Seconds of one swing in the animation, whatever the real period: 0.05 s or 3 s both read.
 pub const SWING_S: f64 = 2.0;
@@ -130,11 +130,13 @@ pub struct View {
     pub reduced: bool,
     /// Pass in which the block was last drawn: the overlay lives only while the window is open.
     pub seen: u64,
+    /// Mode (from 0) the next shown run opens on: `run_modal_analysis` names it.
+    pub want: Option<usize>,
 }
 
 impl Default for View {
     fn default() -> Self {
-        View { shapes: None, on: false, mode: 0, playing: true, amp: 0.5, reduced: false, seen: 0 }
+        View { shapes: None, on: false, mode: 0, playing: true, amp: 0.5, reduced: false, seen: 0, want: None }
     }
 }
 
@@ -165,6 +167,22 @@ pub fn mode_text(cat: &ddc_ui::i18n::Catalog, s: &Shapes, i: usize) -> String {
     )
 }
 
+/// Mode shown after a frame of the block: a new run opens on its first mode unless a mode is
+/// wanted; the choice always stays within the run's modes.
+pub fn pick_mode(fresh: bool, mode: usize, want: Option<usize>, count: usize) -> usize {
+    let m = want.unwrap_or(if fresh { 0 } else { mode });
+    m.min(count.saturating_sub(1))
+}
+
+/// Alpha of the rest outline: faint, so the moving frame reads against where the building stands.
+pub const STILL_ALPHA: u8 = 89;
+
+/// Strokes of the rest outline and of the moving frame, from the overlay colour.
+pub fn styles(c: Color32) -> [Stroke; 2] {
+    let still = Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), STILL_ALPHA);
+    [Stroke::new(1.5, still), Stroke::new(2.5, Color32::from_rgb(c.r(), c.g(), c.b()))]
+}
+
 /// The block under the structural run's check: shown only when the run has mode shapes.
 pub(crate) fn block(ui: &mut egui::Ui, cx: &crate::hvac_values::Cx, shapes: &Option<Arc<Shapes>>) {
     let Some(s) = shapes.clone() else {
@@ -175,10 +193,8 @@ pub(crate) fn block(ui: &mut egui::Ui, cx: &crate::hvac_values::Cx, shapes: &Opt
     let sem = th.sem();
     let pass = ui.ctx().cumulative_pass_nr();
     with(|v| {
-        if v.shapes.as_ref().map(|o| o.run) != Some(s.run) {
-            v.mode = 0;
-        }
-        v.mode = v.mode.min(s.count().saturating_sub(1));
+        let fresh = v.shapes.as_ref().map(|o| o.run) != Some(s.run);
+        v.mode = pick_mode(fresh, v.mode, v.want.take(), s.count());
         v.shapes = Some(s.clone());
         v.reduced = th.reduced_motion;
         v.seen = pass;
@@ -306,9 +322,12 @@ pub fn overlay3d(ed: &crate::editor::Editor, ui: &mut egui::Ui, rect: Rect, proj
     let (shown, _) = playback(s.periods.get(mode).copied().unwrap_or(0.0));
     let ph = phase(ui.input(|i| i.time), shown, playing, reduced);
     let painter = ui.painter_at(rect);
-    let color = crate::overlay::pal(ui.visuals().dark_mode).selection;
+    let [still, moving] = styles(crate::overlay::pal(ui.visuals().dark_mode).selection);
+    for [p, q] in segments(&a, &s, mode, 0.0, ph, ed.elevation, project) {
+        painter.line_segment([p, q], still);
+    }
     for [p, q] in segments(&a, &s, mode, amp, ph, ed.elevation, project) {
-        painter.line_segment([p, q], Stroke::new(2.5, color));
+        painter.line_segment([p, q], moving);
     }
 }
 

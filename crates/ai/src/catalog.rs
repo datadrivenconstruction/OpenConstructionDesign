@@ -1991,6 +1991,12 @@ fn restore_version() -> Schema {
     obj(vec![("id", desc("Id of the version to restore, from list_versions", int_range(0, VERSION_ID_MAX)))])
 }
 
+const RUN_MODAL_ANALYSIS_HELP: &str = "Run modal analysis of the structure (the command Run modal analysis): the analytical model with mass from the member densities and the permanent load cases. Answers per mode the period, frequency and participating mass ratios X, Y, Z, the cumulative ratios, the Sturm check and the review note, and shows `mode` in the Design values window and over the 3D view. The design is unchanged. A frame without supports is refused: place_footings first.";
+
+fn run_modal_analysis() -> Schema {
+    obj(vec![("mode", opt(desc("Mode to show, 1 is the longest period; default 1", int_range(1, 6))))])
+}
+
 fn save_version() -> Schema {
     obj(vec![
         ("name", desc("Name of the version, e.g. Issued for tender", str_max(120))),
@@ -3272,6 +3278,7 @@ static CATALOG: &[ToolSpec] = &[
     read("compare_versions", COMPARE_VERSIONS_HELP, compare_versions),
     read("restore_version", RESTORE_VERSION_HELP, restore_version).as_kind(Kind::View),
     read("save_version", SAVE_VERSION_HELP, save_version).as_kind(Kind::Export),
+    read("run_modal_analysis", RUN_MODAL_ANALYSIS_HELP, run_modal_analysis).as_kind(Kind::View),
     read(SCOPE_GET, SCOPE_GET_HELP, scope_get),
     read(GET_REFERENCE, GET_REFERENCE_HELP, no_args),
     read(ATTACHMENTS_LIST, ATTACHMENTS_LIST_HELP, no_args),
@@ -4101,6 +4108,7 @@ mod tests {
         "compare_versions",
         "restore_version",
         "save_version",
+        "run_modal_analysis",
         "scope_get",
         "get_reference",
         "attachments_list",
@@ -4456,6 +4464,11 @@ mod tests {
         ok("save_version", json!({ "name": "B", "id": 1_800_000_000_000_i64, "branch_to": "b.ddc" }));
         bad("save_version", json!({ "author": "A" }));
         bad("save_version", json!({ "name": "x".repeat(121) }));
+        ok("run_modal_analysis", json!({}));
+        ok("run_modal_analysis", json!({ "mode": 3 }));
+        bad("run_modal_analysis", json!({ "mode": 0 }));
+        bad("run_modal_analysis", json!({ "mode": 7 }));
+        bad("run_modal_analysis", json!({ "modes": 2 }));
         ok("export_dwg", json!({ "sheets": ["A-101", "A-102"], "path": "out/plans.dwg" }));
         bad("export_dwg", json!({ "sheets": "A-101" }));
         bad("export_dwg", json!({ "path": 5 }));

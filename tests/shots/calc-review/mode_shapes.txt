@@ -12,7 +12,9 @@ modes-still 1.5
 cam 28,-10,7 19,6,1
 frames 12
 shot modes.png
-drag 640,232 700,300 8
+drag 1062,780 760,560 10
+frames 8
+drag 450,232 1100,720 10
 frames 20
 shot modes_view.png
 country us

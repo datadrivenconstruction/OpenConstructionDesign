@@ -90,3 +90,26 @@ fn the_real_period_is_slowed_or_sped_by_a_power_of_ten_and_labelled() {
     let (shown, rate) = playback(0.4);
     assert!((phase(0.7, shown, true, false) - (std::f64::consts::TAU * 0.7 * rate / 0.4).sin()).abs() < 1e-12);
 }
+
+#[test]
+fn a_new_run_opens_on_the_wanted_mode_within_its_modes() {
+    assert_eq!(pick_mode(true, 4, None, 6), 0, "a new run starts at its first mode");
+    assert_eq!(pick_mode(false, 4, None, 6), 4, "the same run keeps the chosen mode");
+    assert_eq!(pick_mode(true, 0, Some(2), 6), 2, "the tool's mode wins over the reset");
+    assert_eq!(pick_mode(false, 1, Some(9), 3), 2, "a mode past the run is its last");
+    assert_eq!(pick_mode(true, 3, Some(1), 0), 0, "a run without modes");
+}
+
+#[test]
+fn the_rest_outline_is_faint_and_the_moving_frame_opaque() {
+    let [still, moving] = styles(Color32::from_rgb(40, 120, 220));
+    assert_eq!(STILL_ALPHA, (0.35_f64 * 255.0).round() as u8);
+    assert_eq!(still.color.a(), STILL_ALPHA);
+    assert_eq!(moving.color, Color32::from_rgb(40, 120, 220));
+    assert_eq!(moving.color.a(), 255);
+    assert!(moving.width > still.width, "the frame that moves is the stronger line");
+    // a translucent theme colour still gives an opaque moving frame
+    let [_, m] = styles(Color32::from_rgba_unmultiplied(40, 120, 220, 128));
+    assert_eq!(m.color.a(), 255);
+}
+

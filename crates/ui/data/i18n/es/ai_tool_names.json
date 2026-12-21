@@ -9,6 +9,7 @@
  "ai.tool.compare_versions": "Comparando versiones",
  "ai.tool.restore_version": "Preparando la restauración de una versión",
  "ai.tool.save_version": "Guardando una versión con nombre",
+ "ai.tool.run_modal_analysis": "Ejecutando el análisis modal",
  "ai.tool.query_relations": "Leyendo relaciones",
  "ai.tool.query_topology": "Leyendo la topología",
  "ai.tool.script_recipes": "Revisando recetas de script",
