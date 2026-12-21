@@ -406,3 +406,104 @@ fn add_solids_puts_freeform_patches_in_a_table_set() {
     let (d, rep) = model::doc(&m, &set, true, "ff", &build::Opts::default()).unwrap();
     assert_eq!((d.parts.len(), rep.exact), (1, 1));
 }
+
+/// Volume straight from the exact faces, without recognition.
+fn face_volume(f: &Form, fr: &Frame) -> f64 {
+    let (b, exact) = build::form(f, fr, 1e-3).unwrap();
+    assert!(exact);
+    b.check().unwrap();
+    volume(&b).unwrap_or_else(|| panic!("no face volume: {:?}", b.histogram()))
+}
+
+#[test]
+fn face_volume_of_cylinder_faces() {
+    let f = slab();
+    let (v, q) = (face_volume(&f, &tilted()), gsolid::quantities(&f).unwrap().volume);
+    assert!(rel(v, q) < 1e-9, "{v} vs {q}");
+}
+
+#[test]
+fn face_volume_of_cone_and_torus_faces() {
+    let f = spindle();
+    let (v, q) = (face_volume(&f, &tilted()), gsolid::quantities(&f).unwrap().volume);
+    assert!(rel(v, q) < 1e-9, "{v} vs {q}");
+}
+
+#[test]
+fn face_volume_of_a_sphere_patch() {
+    let f = dome();
+    let (v, q) = (face_volume(&f, &tilted()), gsolid::quantities(&f).unwrap().volume);
+    assert!(rel(v, q) < 1e-9, "{v} vs {q}");
+}
+
+#[test]
+fn face_volume_of_a_toroidal_void() {
+    let f = tube();
+    let (v, q) = (face_volume(&f, &tilted()), gsolid::quantities(&f).unwrap().volume);
+    assert!(rel(v, q) < 1e-9, "{v} vs {q}");
+}
+
+#[test]
+fn face_volume_of_a_ball_and_a_cone_with_apex() {
+    // half disc turned fully: a ball; a right triangle turned: a cone with its apex on the axis
+    let ball = Form::Revolve {
+        profile: Section {
+            outer: ring(&[(-1.5, 0.0, 1.0), (1.5, 0.0, 0.0)]),
+            holes: vec![],
+        },
+        axis_o: v2(0.0, 0.0),
+        axis_d: v2(1.0, 0.0),
+        start: 0.0,
+        end: TAU,
+    };
+    let cone = Form::Revolve {
+        profile: Section {
+            outer: ring(&[(0.0, 0.0, 0.0), (2.0, 0.0, 0.0), (0.0, 0.7, 0.0)]),
+            holes: vec![],
+        },
+        axis_o: v2(0.0, 0.0),
+        axis_d: v2(1.0, 0.0),
+        start: 0.0,
+        end: TAU,
+    };
+    let pi = std::f64::consts::PI;
+    for (f, want) in [(ball, 4.0 / 3.0 * pi * 1.5f64.powi(3)), (cone, pi * 0.49 * 2.0 / 3.0)] {
+        let v = face_volume(&f, &tilted());
+        assert!(rel(v, want) < 1e-9, "{v} vs {want}");
+    }
+}
+
+#[test]
+fn face_volume_with_ellipse_edges() {
+    // round bar of radius R cut by the plane z = h + m x: ellipse edges on the cap and the side
+    let (r, h, m): (f64, f64, f64) = (0.7, 2.0, 0.6);
+    let n = (1.0 + m * m).sqrt();
+    let top = Ax3 {
+        o: v3(0.0, 0.0, h),
+        z: v3(-m, 0.0, 1.0) * (1.0 / n),
+        x: v3(1.0, 0.0, m) * (1.0 / n),
+    };
+    let b = Body {
+        verts: vec![v3(r, 0.0, 0.0), v3(r, 0.0, h + m * r)],
+        edges: vec![
+            Edge { v: [0, 0], curve: Curve::Circle { ax: Ax3::WORLD, r }, sense: true },
+            Edge { v: [1, 1], curve: Curve::Ellipse { ax: top, a: r * n, b: r }, sense: true },
+            Edge { v: [0, 1], curve: Curve::Line, sense: true },
+        ],
+        faces: vec![
+            Face { surface: Surface::Plane(Ax3::WORLD), sense: false, loops: vec![vec![(0, false)]], rgb: None },
+            Face { surface: Surface::Plane(top), sense: true, loops: vec![vec![(1, true)]], rgb: None },
+            Face {
+                surface: Surface::Cylinder { ax: Ax3::WORLD, r },
+                sense: true,
+                loops: vec![vec![(0, true), (2, true), (1, false), (2, false)]],
+                rgb: None,
+            },
+        ],
+        shells: vec![vec![0, 1, 2]],
+        closed: true,
+    };
+    let want = std::f64::consts::PI * r * r * h;
+    let v = volume(&b).expect("ellipse edges have a volume");
+    assert!(rel(v, want) < 1e-9, "{v} vs {want}");
+}

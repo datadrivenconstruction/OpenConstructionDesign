@@ -641,15 +641,38 @@ struct Shown {
 
 thread_local! {
     static SHOWN: RefCell<Shown> = RefCell::new(Shown::default());
+    /// The version comparison's own channel: while it holds a set, the panel's draft is not drawn.
+    static COMPARE: RefCell<Option<Arc<PreviewSet>>> = const { RefCell::new(None) };
+}
+
+fn drawable(set: Option<Arc<PreviewSet>>) -> Option<Arc<PreviewSet>> {
+    set.filter(|p| !p.meshes.is_empty() || !p.marks.is_empty() || !p.hide.is_empty())
 }
 
 /// Once a frame from the panel: the set the views overlay, `None` when there is nothing to show.
+/// An open comparison wins: the draft waits until it closes.
 pub fn publish(set: Option<Arc<PreviewSet>>, dark: bool) {
+    let compare = COMPARE.with(|c| c.borrow().clone());
     SHOWN.with(|s| {
         let mut s = s.borrow_mut();
-        s.set = set.filter(|p| !p.meshes.is_empty() || !p.marks.is_empty() || !p.hide.is_empty());
+        s.set = drawable(compare.or(set));
         s.dark = dark;
     });
+}
+
+/// The comparison's ghosts (`None` ends them). Drawn by the same views and styles as a draft.
+pub fn publish_compare(set: Option<Arc<PreviewSet>>, dark: bool) {
+    COMPARE.with(|c| *c.borrow_mut() = set.clone());
+    SHOWN.with(|s| {
+        let mut s = s.borrow_mut();
+        s.set = drawable(set);
+        s.dark = dark;
+    });
+}
+
+/// A comparison holds the views now.
+pub fn compare_shown() -> bool {
+    COMPARE.with(|c| c.borrow().is_some())
 }
 
 /// What the card row under the pointer or the keyboard cursor points at.

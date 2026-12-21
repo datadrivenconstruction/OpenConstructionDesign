@@ -94,5 +94,10 @@
  "fam.type.spreading": "Espalhado",
  "fam.type.lawn": "Gramado",
  "fam.type.booster": "Pressurizador",
- "fam.type.string": "Cordão"
+ "fam.type.unit": "Unidade",
+ "fam.type.metered": "Com medidor",
+ "fam.type.string": "Cordão",
+ "fam.name.heat_generator": "Gerador de calor",
+ "fam.name.cooling_cassette": "Cassete de resfriamento",
+ "fam.name.water_entry": "Entrada de água"
 }

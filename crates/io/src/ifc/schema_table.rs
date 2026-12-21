@@ -13,6 +13,13 @@
 
 /// Columns: IFC2X3, IFC4, IFC4X3_ADD2.
 pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
+    ("IFCACTUATOR", [
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=ELECTRICACTUATOR|HANDOPERATEDACTUATOR|HYDRAULICACT\
+            UATOR|NOTDEFINED|PNEUMATICACTUATOR|THERMOSTATICACTUATOR|USERDEFINED"),
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=ELECTRICACTUATOR|HANDOPERATEDACTUATOR|HYDRAULICACT\
+            UATOR|NOTDEFINED|PNEUMATICACTUATOR|THERMOSTATICACTUATOR|USERDEFINED"),
+    ]),
     ("IFCACTUATORTYPE", [
         Some("s;r;?s;?s;?s;?l(r);?l(r);?s;?s;e=ELECTRICACTUATOR|HANDOPERATEDACTUATOR|HYDRA\
             ULICACTUATOR|NOTDEFINED|PNEUMATICACTUATOR|THERMOSTATICACTUATOR|USERDEFINED"),
@@ -85,6 +92,13 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
             ROSSFLOWEXCHANGER|FIXEDPLATEPARALLELFLOWEXCHANGER|HEATPIPE|NOTDEFINED|ROTARY\
             WHEEL|RUNAROUNDCOILLOOP|THERMOSIPHONCOILTYPEHEATEXCHANGERS|THERMOSIPHONSEALE\
             DTUBEHEATEXCHANGERS|TWINTOWERENTHALPYRECOVERYLOOPS|USERDEFINED"),
+    ]),
+    ("IFCALARM", [
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=BELL|BREAKGLASSBUTTON|LIGHT|MANUALPULLBOX|NOTDEFIN\
+            ED|SIREN|USERDEFINED|WHISTLE"),
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=BELL|BREAKGLASSBUTTON|LIGHT|MANUALPULLBOX|NOTDEFIN\
+            ED|RAILWAYCROCODILE|RAILWAYDETONATOR|SIREN|USERDEFINED|WHISTLE"),
     ]),
     ("IFCALARMTYPE", [
         Some("s;r;?s;?s;?s;?l(r);?l(r);?s;?s;e=BELL|BREAKGLASSBUTTON|LIGHT|MANUALPULLBOX|N\
@@ -162,6 +176,12 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
             MENT|HATSTONE|HOLLOWCORE|JOIST|LINTEL|NOTDEFINED|PIERCAP|SPANDREL|T_BEAM|USE\
             RDEFINED"),
     ]),
+    ("IFCBEARING", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=CYLINDRICAL|DISK|ELASTOMERIC|GUIDE|NOTDEFINED|POT|\
+            ROCKER|ROLLER|SPHERICAL|USERDEFINED"),
+    ]),
     ("IFCBEARINGTYPE", [
         None,
         None,
@@ -182,6 +202,11 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("e=DIFFERENCE|INTERSECTION|UNION;x;x"),
         Some("e=DIFFERENCE|INTERSECTION|UNION;x;x"),
         Some("e=DIFFERENCE|INTERSECTION|UNION;x;x"),
+    ]),
+    ("IFCBOREHOLE", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s"),
     ]),
     ("IFCBOUNDARYNODECONDITION", [
         Some("?s;?n;?n;?n;?n;?n;?n"),
@@ -258,6 +283,11 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("s;r;?s;?s;?s;?r;?r;?s;e=COMPLEX|ELEMENT|PARTIAL;?n"),
         Some("s;?r;?s;?s;?s;?r;?r;?s;?e=COMPLEX|ELEMENT|PARTIAL;?n"),
         Some("s;?r;?s;?s;?s;?r;?r;?s;?e=COMPLEX|ELEMENT|PARTIAL;?n"),
+    ]),
+    ("IFCBUILTELEMENT", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s"),
     ]),
     ("IFCBUILTELEMENTTYPE", [
         None,
@@ -336,6 +366,11 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
             T|CONTACTWIRESEGMENT|CORESEGMENT|FIBERSEGMENT|FIBERTUBE|NOTDEFINED|OPTICALCA\
             BLESEGMENT|STITCHWIRE|USERDEFINED|WIREPAIRSEGMENT"),
     ]),
+    ("IFCCAISSONFOUNDATION", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=CAISSON|NOTDEFINED|USERDEFINED|WELL"),
+    ]),
     ("IFCCAISSONFOUNDATIONTYPE", [
         None,
         None,
@@ -371,6 +406,11 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("?r;?r;r;?n;?r;?n;?n"),
         Some("?r;?r;r;?n;?r;?n;?n"),
     ]),
+    ("IFCCHAMFEREDGEFEATURE", [
+        Some("s;r;?s;?s;?s;?r;?r;?s;?n;?n;?n"),
+        None,
+        None,
+    ]),
     ("IFCCHILLER", [
         None,
         Some("s;?r;?s;?s;?s;?r;?r;?s;?e=AIRCOOLED|HEATRECOVERY|NOTDEFINED|USERDEFINED|WATE\
@@ -405,6 +445,11 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("e=AREA|CURVE;?s;r;n"),
         Some("e=AREA|CURVE;?s;?r;n"),
         Some("e=AREA|CURVE;?s;?r;n"),
+    ]),
+    ("IFCCIVILELEMENT", [
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s"),
+        Some("s;?r;?s;?s;?s;?r;?r;?s"),
     ]),
     ("IFCCIVILELEMENTTYPE", [
         None,
@@ -546,6 +591,13 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("s;?r;?s;?s;?s;?s;?s;?r;?l(r);?r;?e=AGGREGATES|CONCRETE|DRYWALL|FUEL|GYPSUM|M\
             ASONRY|METAL|NOTDEFINED|PLASTIC|USERDEFINED|WOOD"),
     ]),
+    ("IFCCONTROLLER", [
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=FLOATING|MULTIPOSITION|NOTDEFINED|PROGRAMMABLE|PRO\
+            PORTIONAL|TWOPOSITION|USERDEFINED"),
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=FLOATING|MULTIPOSITION|NOTDEFINED|PROGRAMMABLE|PRO\
+            PORTIONAL|TWOPOSITION|USERDEFINED"),
+    ]),
     ("IFCCONTROLLERTYPE", [
         Some("s;r;?s;?s;?s;?l(r);?l(r);?s;?s;e=FLOATING|NOTDEFINED|PROPORTIONAL|PROPORTION\
             ALINTEGRAL|PROPORTIONALINTEGRALDERIVATIVE|TIMEDTWOPOSITION|TWOPOSITION|USERD\
@@ -620,6 +672,12 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("s;?r;?s;?s;?s;?s;?e=NOTDEFINED|USERDEFINED;?l(r);?l(r)"),
         Some("s;?r;?s;?s;?s;?s;?e=NOTDEFINED|USERDEFINED;?l(r);?l(r)"),
     ]),
+    ("IFCCOURSE", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=ARMOUR|BALLASTBED|CORE|FILTER|NOTDEFINED|PAVEMENT|\
+            PROTECTION|USERDEFINED"),
+    ]),
     ("IFCCOURSETYPE", [
         None,
         None,
@@ -673,6 +731,11 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("s;?r;?s;?s;?s;?l(r);?l(r);?s;?s;e=BACKDRAFTDAMPER|BALANCINGDAMPER|BLASTDAMPE\
             R|CONTROLDAMPER|FIREDAMPER|FIRESMOKEDAMPER|FUMEHOODEXHAUST|GRAVITYDAMPER|GRA\
             VITYRELIEFDAMPER|NOTDEFINED|RELIEFDAMPER|SMOKEDAMPER|USERDEFINED"),
+    ]),
+    ("IFCDEEPFOUNDATION", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s"),
     ]),
     ("IFCDEEPFOUNDATIONTYPE", [
         None,
@@ -760,10 +823,25 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
             |SECURITY|SEWAGE|SIGNAL|STORMWATER|TELEPHONE|TV|USERDEFINED|VACUUM|VENT|VENT\
             ILATION|WASTEWATER|WATERSUPPLY"),
     ]),
+    ("IFCDISTRIBUTIONCONTROLELEMENT", [
+        Some("s;r;?s;?s;?s;?r;?r;?s;?s"),
+        Some("s;?r;?s;?s;?s;?r;?r;?s"),
+        Some("s;?r;?s;?s;?s;?r;?r;?s"),
+    ]),
+    ("IFCDISTRIBUTIONELEMENT", [
+        Some("s;r;?s;?s;?s;?r;?r;?s"),
+        Some("s;?r;?s;?s;?s;?r;?r;?s"),
+        Some("s;?r;?s;?s;?s;?r;?r;?s"),
+    ]),
     ("IFCDISTRIBUTIONELEMENTTYPE", [
         Some("s;r;?s;?s;?s;?l(r);?l(r);?s;?s"),
         Some("s;?r;?s;?s;?s;?l(r);?l(r);?s;?s"),
         Some("s;?r;?s;?s;?s;?l(r);?l(r);?s;?s"),
+    ]),
+    ("IFCDISTRIBUTIONFLOWELEMENT", [
+        Some("s;r;?s;?s;?s;?r;?r;?s"),
+        Some("s;?r;?s;?s;?s;?r;?r;?s"),
+        Some("s;?r;?s;?s;?s;?r;?r;?s"),
     ]),
     ("IFCDISTRIBUTIONPORT", [
         Some("s;r;?s;?s;?s;?r;?r;?e=NOTDEFINED|SINK|SOURCE|SOURCEANDSINK"),
@@ -913,6 +991,24 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("s;?r;?s;?s;?s;?l(r);?l(r);?s;?s;e=FLATOVAL|NOTDEFINED|RECTANGULAR|ROUND|USER\
             DEFINED"),
     ]),
+    ("IFCEARTHWORKSCUT", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=BASE_EXCAVATION|CUT|DREDGING|EXCAVATION|NOTDEFINED\
+            |OVEREXCAVATION|PAVEMENTMILLING|STEPEXCAVATION|TOPSOILREMOVAL|TRENCH|USERDEF\
+            INED"),
+    ]),
+    ("IFCEARTHWORKSELEMENT", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s"),
+    ]),
+    ("IFCEARTHWORKSFILL", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=BACKFILL|COUNTERWEIGHT|EMBANKMENT|NOTDEFINED|SLOPE\
+            FILL|SUBGRADE|SUBGRADEBED|TRANSITIONSECTION|USERDEFINED"),
+    ]),
     ("IFCEDGE", [
         Some("r;r"),
         Some("r;r"),
@@ -927,6 +1023,11 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("l(r)"),
         Some("l(r)"),
         Some("l(r)"),
+    ]),
+    ("IFCELECTRICALELEMENT", [
+        Some("s;r;?s;?s;?s;?r;?r;?s"),
+        None,
+        None,
     ]),
     ("IFCELECTRICAPPLIANCE", [
         None,
@@ -1098,6 +1199,11 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("s;?r;?s;?s;?s;?l(r);?l(r);?s;?s;e=EXTERNALCOMBUSTION|INTERNALCOMBUSTION|NOTD\
             EFINED|USERDEFINED"),
     ]),
+    ("IFCEQUIPMENTELEMENT", [
+        Some("s;r;?s;?s;?s;?r;?r;?s"),
+        None,
+        None,
+    ]),
     ("IFCEVAPORATIVECOOLER", [
         None,
         Some("s;?r;?s;?s;?s;?r;?r;?s;?e=DIRECTEVAPORATIVEAIRWASHER|DIRECTEVAPORATIVEPACKAG\
@@ -1216,6 +1322,11 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
             INEDCURVED|CENTRIFUGALFORWARDCURVED|CENTRIFUGALRADIAL|NOTDEFINED|PROPELLORAX\
             IAL|TUBEAXIAL|USERDEFINED|VANEAXIAL"),
     ]),
+    ("IFCFASTENER", [
+        Some("s;r;?s;?s;?s;?r;?r;?s"),
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=GLUE|MORTAR|NOTDEFINED|USERDEFINED|WELD"),
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=GLUE|MORTAR|NOTDEFINED|USERDEFINED|WELD"),
+    ]),
     ("IFCFASTENERTYPE", [
         Some("s;r;?s;?s;?s;?l(r);?l(r);?s;?s"),
         Some("s;?r;?s;?s;?s;?l(r);?l(r);?s;?s;e=GLUE|MORTAR|NOTDEFINED|USERDEFINED|WELD"),
@@ -1265,6 +1376,15 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("s;r;?s;?s;?s;?r;?r;?s"),
         Some("s;?r;?s;?s;?s;?r;?r;?s"),
         Some("s;?r;?s;?s;?s;?r;?r;?s"),
+    ]),
+    ("IFCFLOWINSTRUMENT", [
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=AMMETER|FREQUENCYMETER|NOTDEFINED|PHASEANGLEMETER|\
+            POWERFACTORMETER|PRESSUREGAUGE|THERMOMETER|USERDEFINED|VOLTMETER_PEAK|VOLTME\
+            TER_RMS"),
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=AMMETER|COMBINED|FREQUENCYMETER|NOTDEFINED|PHASEAN\
+            GLEMETER|POWERFACTORMETER|PRESSUREGAUGE|THERMOMETER|USERDEFINED|VOLTMETER|VO\
+            LTMETER_PEAK|VOLTMETER_RMS"),
     ]),
     ("IFCFLOWINSTRUMENTTYPE", [
         Some("s;r;?s;?s;?s;?l(r);?l(r);?s;?s;e=AMMETER|FREQUENCYMETER|NOTDEFINED|PHASEANGL\
@@ -1392,6 +1512,21 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("?s;?s;*;*;*;*;r;?n;e=ELEVATION_VIEW|GRAPH_VIEW|MODEL_VIEW|NOTDEFINED|PLAN_VI\
             EW|REFLECTED_PLAN_VIEW|SECTION_VIEW|SKETCH_VIEW|USERDEFINED;?s"),
     ]),
+    ("IFCGEOMODEL", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s"),
+    ]),
+    ("IFCGEOSLICE", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s"),
+    ]),
+    ("IFCGEOTECHNICALSTRATUM", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=NOTDEFINED|SOLID|USERDEFINED|VOID|WATER"),
+    ]),
     ("IFCGRID", [
         Some("s;r;?s;?s;?s;?r;?r;l(r);l(r);?l(r)"),
         Some("s;?r;?s;?s;?s;?r;?r;l(r);l(r);?l(r);?e=IRREGULAR|NOTDEFINED|RADIAL|RECTANGUL\
@@ -1441,6 +1576,12 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
             C|ADIABATICWETTEDELEMENT|ASSISTEDBUTANE|ASSISTEDELECTRIC|ASSISTEDNATURALGAS|\
             ASSISTEDPROPANE|ASSISTEDSTEAM|NOTDEFINED|STEAMINJECTION|USERDEFINED"),
     ]),
+    ("IFCIMPACTPROTECTIONDEVICE", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=BUMPER|CRASHCUSHION|DAMPINGSYSTEM|FENDER|NOTDEFINE\
+            D|USERDEFINED"),
+    ]),
     ("IFCIMPACTPROTECTIONDEVICETYPE", [
         None,
         None,
@@ -1483,6 +1624,11 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("s;r;?s;?s;?s;?l(r);?l(r);?s;?s;e=NOTDEFINED|USERDEFINED"),
         Some("s;?r;?s;?s;?s;?l(r);?l(r);?s;?s;e=DATA|NOTDEFINED|POWER|USERDEFINED"),
         Some("s;?r;?s;?s;?s;?l(r);?l(r);?s;?s;e=DATA|NOTDEFINED|POWER|USERDEFINED"),
+    ]),
+    ("IFCKERB", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=NOTDEFINED|USERDEFINED"),
     ]),
     ("IFCKERBTYPE", [
         None,
@@ -1683,6 +1829,12 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
             TER|MSCSERVER|NOTDEFINED|PACKETCONTROLUNIT|REMOTERADIOUNIT|REMOTEUNIT|SERVIC\
             E_GPRS_SUPPORT_NODE|SUBSCRIBERSERVER|USERDEFINED"),
     ]),
+    ("IFCMOORINGDEVICE", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=BOLLARD|LINETENSIONER|MAGNETICDEVICE|MOORINGHOOKS|\
+            NOTDEFINED|USERDEFINED|VACUUMDEVICE"),
+    ]),
     ("IFCMOORINGDEVICETYPE", [
         None,
         None,
@@ -1704,6 +1856,11 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("s;?r;?s;?s;?s;?l(r);?l(r);?s;?s;e=BELTDRIVE|COUPLING|DIRECTDRIVE|NOTDEFINED|\
             USERDEFINED"),
     ]),
+    ("IFCNAVIGATIONELEMENT", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=BEACON|BUOY|NOTDEFINED|USERDEFINED"),
+    ]),
     ("IFCNAVIGATIONELEMENTTYPE", [
         None,
         None,
@@ -1713,6 +1870,11 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("s;r;?s;?s;?s;?r;?r;?s"),
         Some("s;?r;?s;?s;?s;?r;?r;?s;?e=NOTDEFINED|OPENING|RECESS|USERDEFINED"),
         Some("s;?r;?s;?s;?s;?r;?r;?s;?e=NOTDEFINED|OPENING|RECESS|USERDEFINED"),
+    ]),
+    ("IFCOPENINGSTANDARDCASE", [
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=NOTDEFINED|OPENING|RECESS|USERDEFINED"),
+        None,
     ]),
     ("IFCOPENSHELL", [
         Some("l(r)"),
@@ -1751,6 +1913,11 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
             ETED|MODIFIED|NOCHANGE|NOTDEFINED;?i;?r;?r;i"),
         Some("r;r;?e=LOCKED|READONLY|READONLYLOCKED|READWRITE|READWRITELOCKED;?e=ADDED|DEL\
             ETED|MODIFIED|NOCHANGE|NOTDEFINED;?i;?r;?r;i"),
+    ]),
+    ("IFCPAVEMENT", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=FLEXIBLE|NOTDEFINED|RIGID|USERDEFINED"),
     ]),
     ("IFCPAVEMENTTYPE", [
         None,
@@ -1881,6 +2048,11 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("s;?s;?s;?s;?s;?s;?r"),
         Some("?s;?s;?s;?s;?s;?s;?r"),
     ]),
+    ("IFCPROJECTIONELEMENT", [
+        Some("s;r;?s;?s;?s;?r;?r;?s"),
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=NOTDEFINED|USERDEFINED"),
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=BLISTER|DEVIATOR|NOTDEFINED|USERDEFINED"),
+    ]),
     ("IFCPROPERTYLISTVALUE", [
         Some("s;?s;l(x);?x"),
         Some("s;?s;?l(x);?x"),
@@ -1904,6 +2076,13 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("s;?r;?s;?s;?s;?r;?r;?s;?e=ANTI_ARCING_DEVICE|CIRCUITBREAKER|EARTHINGSWITCH|E\
             ARTHLEAKAGECIRCUITBREAKER|FUSEDISCONNECTOR|NOTDEFINED|RESIDUALCURRENTCIRCUIT\
             BREAKER|RESIDUALCURRENTSWITCH|SPARKGAP|USERDEFINED|VARISTOR|VOLTAGELIMITER"),
+    ]),
+    ("IFCPROTECTIVEDEVICETRIPPINGUNIT", [
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=ELECTROMAGNETIC|ELECTRONIC|NOTDEFINED|RESIDUALCURR\
+            ENT|THERMAL|USERDEFINED"),
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=ELECTROMAGNETIC|ELECTRONIC|NOTDEFINED|RESIDUALCURR\
+            ENT|THERMAL|USERDEFINED"),
     ]),
     ("IFCPROTECTIVEDEVICETRIPPINGUNITTYPE", [
         None,
@@ -1968,6 +2147,12 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("s;?s;?r;n"),
         Some("s;?s;?r;n;?s"),
         Some("s;?s;?r;n;?s"),
+    ]),
+    ("IFCRAIL", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=BLADE|CHECKRAIL|GUARDRAIL|NOTDEFINED|RACKRAIL|RAIL\
+            |STOCKRAIL|USERDEFINED"),
     ]),
     ("IFCRAILING", [
         Some("s;r;?s;?s;?s;?r;?r;?s;?e=BALUSTRADE|GUARDRAIL|HANDRAIL|NOTDEFINED|USERDEFINE\
@@ -2058,6 +2243,12 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("e=AREA|CURVE;?s;r;n;n"),
         Some("e=AREA|CURVE;?s;?r;n;n"),
         Some("e=AREA|CURVE;?s;?r;n;n"),
+    ]),
+    ("IFCREINFORCEDSOIL", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=DYNAMICALLYCOMPACTED|GROUTED|NOTDEFINED|REPLACED|R\
+            OLLERCOMPACTED|SURCHARGEPRELOADED|USERDEFINED|VERTICALLYDRAINED"),
     ]),
     ("IFCREINFORCINGBAR", [
         Some("s;r;?s;?s;?s;?r;?r;?s;?s;n;n;?n;e=EDGE|LIGATURE|MAIN|NOTDEFINED|PUNCHING|RIN\
@@ -2427,6 +2618,11 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
             ROOF|FREEFORM|GABLE_ROOF|GAMBREL_ROOF|HIPPED_GABLE_ROOF|HIP_ROOF|MANSARD_ROO\
             F|NOTDEFINED|PAVILION_ROOF|RAINBOW_ROOF|SHED_ROOF|USERDEFINED"),
     ]),
+    ("IFCROUNDEDEDGEFEATURE", [
+        Some("s;r;?s;?s;?s;?r;?r;?s;?n;?n"),
+        None,
+        None,
+    ]),
     ("IFCSANITARYTERMINAL", [
         None,
         Some("s;?r;?s;?s;?s;?r;?r;?s;?e=BATH|BIDET|CISTERN|NOTDEFINED|SANITARYFOUNTAIN|SHO\
@@ -2441,6 +2637,21 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
             TAIN|SHOWER|SINK|TOILETPAN|URINAL|USERDEFINED|WASHHANDBASIN|WCSEAT"),
         Some("s;?r;?s;?s;?s;?l(r);?l(r);?s;?s;e=BATH|BIDET|CISTERN|NOTDEFINED|SANITARYFOUN\
             TAIN|SHOWER|SINK|TOILETPAN|URINAL|USERDEFINED|WASHHANDBASIN|WCSEAT"),
+    ]),
+    ("IFCSENSOR", [
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=CO2SENSOR|CONDUCTANCESENSOR|CONTACTSENSOR|COSENSOR\
+            |FIRESENSOR|FLOWSENSOR|FROSTSENSOR|GASSENSOR|HEATSENSOR|HUMIDITYSENSOR|IDENT\
+            IFIERSENSOR|IONCONCENTRATIONSENSOR|LEVELSENSOR|LIGHTSENSOR|MOISTURESENSOR|MO\
+            VEMENTSENSOR|NOTDEFINED|PHSENSOR|PRESSURESENSOR|RADIATIONSENSOR|RADIOACTIVIT\
+            YSENSOR|SMOKESENSOR|SOUNDSENSOR|TEMPERATURESENSOR|USERDEFINED|WINDSENSOR"),
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=CO2SENSOR|CONDUCTANCESENSOR|CONTACTSENSOR|COSENSOR\
+            |EARTHQUAKESENSOR|FIRESENSOR|FLOWSENSOR|FOREIGNOBJECTDETECTIONSENSOR|FROSTSE\
+            NSOR|GASSENSOR|HEATSENSOR|HUMIDITYSENSOR|IDENTIFIERSENSOR|IONCONCENTRATIONSE\
+            NSOR|LEVELSENSOR|LIGHTSENSOR|MOISTURESENSOR|MOVEMENTSENSOR|NOTDEFINED|OBSTAC\
+            LESENSOR|PHSENSOR|PRESSURESENSOR|RADIATIONSENSOR|RADIOACTIVITYSENSOR|RAINSEN\
+            SOR|SMOKESENSOR|SNOWDEPTHSENSOR|SOUNDSENSOR|TEMPERATURESENSOR|TRAINSENSOR|TU\
+            RNOUTCLOSURESENSOR|USERDEFINED|WHEELSENSOR|WINDSENSOR"),
     ]),
     ("IFCSENSORTYPE", [
         Some("s;r;?s;?s;?s;?l(r);?l(r);?s;?s;e=CO2SENSOR|FIRESENSOR|FLOWSENSOR|GASSENSOR|H\
@@ -2481,6 +2692,11 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("l(x)"),
         Some("l(x)"),
         Some("l(x)"),
+    ]),
+    ("IFCSIGN", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=MARKER|MIRROR|NOTDEFINED|PICTORAL|USERDEFINED"),
     ]),
     ("IFCSIGNAL", [
         None,
@@ -2700,6 +2916,13 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("r;?s;?s;l(r)"),
         Some("r;?s;?s;l(r)"),
     ]),
+    ("IFCSURFACEFEATURE", [
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=MARK|NOTDEFINED|TAG|TREATMENT|USERDEFINED"),
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=DEFECT|HATCHMARKING|LINEMARKING|MARK|NONSKIDSURFAC\
+            ING|NOTDEFINED|PAVEMENTSURFACEMARKING|RUMBLESTRIP|SYMBOLMARKING|TAG|TRANSVER\
+            SERUMBLESTRIP|TREATMENT|USERDEFINED"),
+    ]),
     ("IFCSURFACESTYLE", [
         Some("?s;e=BOTH|NEGATIVE|POSITIVE;l(x)"),
         Some("?s;e=BOTH|NEGATIVE|POSITIVE;l(x)"),
@@ -2790,6 +3013,12 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("s;?r;?s;?s;?s;?l(r);?l(r);?s;?s;e=COUPLER|FIXED_END|NOTDEFINED|TENSIONING_EN\
             D|USERDEFINED"),
     ]),
+    ("IFCTENDONCONDUIT", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?s;?e=COUPLER|DIABOLO|DUCT|GROUTING_DUCT|NOTDEFINED|T\
+            RUMPET|USERDEFINED"),
+    ]),
     ("IFCTENDONCONDUITTYPE", [
         None,
         None,
@@ -2807,6 +3036,12 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("r;?s;?s;l(r)"),
         Some("r;?s;?s;l(r)"),
         Some("r;?s;?s;l(r)"),
+    ]),
+    ("IFCTRACKELEMENT", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=BLOCKINGDEVICE|DERAILER|FROG|HALF_SET_OF_BLADES|NO\
+            TDEFINED|SLEEPER|SPEEDREGULATOR|TRACKENDOFALIGNMENT|USERDEFINED|VEHICLESTOP"),
     ]),
     ("IFCTRACKELEMENTTYPE", [
         None,
@@ -2866,6 +3101,15 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("s;?r;?s;?s;?s;?l(r);?l(r);?s;?s;e=FINNED|NOTDEFINED|USERDEFINED"),
         Some("s;?r;?s;?s;?s;?l(r);?l(r);?s;?s;e=FINNED|NOTDEFINED|USERDEFINED"),
     ]),
+    ("IFCUNITARYCONTROLELEMENT", [
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=ALARMPANEL|CONTROLPANEL|GASDETECTIONPANEL|HUMIDIST\
+            AT|INDICATORPANEL|MIMICPANEL|NOTDEFINED|THERMOSTAT|USERDEFINED|WEATHERSTATIO\
+            N"),
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=ALARMPANEL|BASESTATIONCONTROLLER|COMBINED|CONTROLP\
+            ANEL|GASDETECTIONPANEL|HUMIDISTAT|INDICATORPANEL|MIMICPANEL|NOTDEFINED|THERM\
+            OSTAT|USERDEFINED|WEATHERSTATION"),
+    ]),
     ("IFCUNITARYCONTROLELEMENTTYPE", [
         None,
         Some("s;?r;?s;?s;?s;?l(r);?l(r);?s;?s;e=ALARMPANEL|CONTROLPANEL|GASDETECTIONPANEL|\
@@ -2920,6 +3164,12 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
             G|GASCOCK|GASTAP|ISOLATING|MIXING|NOTDEFINED|PRESSUREREDUCING|PRESSURERELIEF\
             |REGULATING|SAFETYCUTOFF|STEAMTRAP|STOPCOCK|USERDEFINED"),
     ]),
+    ("IFCVEHICLE", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=CARGO|NOTDEFINED|ROLLINGSTOCK|USERDEFINED|VEHICLE|\
+            VEHICLEAIR|VEHICLEMARINE|VEHICLETRACKED|VEHICLEWHEELED"),
+    ]),
     ("IFCVEHICLETYPE", [
         None,
         None,
@@ -2931,11 +3181,22 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("r"),
         Some("r"),
     ]),
+    ("IFCVIBRATIONDAMPER", [
+        None,
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=AXIAL_YIELD|BENDING_YIELD|FRICTION|NOTDEFINED|RUBB\
+            ER|SHEAR_YIELD|USERDEFINED|VISCOUS"),
+    ]),
     ("IFCVIBRATIONDAMPERTYPE", [
         None,
         None,
         Some("s;?r;?s;?s;?s;?l(r);?l(r);?s;?s;e=AXIAL_YIELD|BENDING_YIELD|FRICTION|NOTDEFI\
             NED|RUBBER|SHEAR_YIELD|USERDEFINED|VISCOUS"),
+    ]),
+    ("IFCVIBRATIONISOLATOR", [
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=COMPRESSION|NOTDEFINED|SPRING|USERDEFINED"),
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=BASE|COMPRESSION|NOTDEFINED|SPRING|USERDEFINED"),
     ]),
     ("IFCVIBRATIONISOLATORTYPE", [
         Some("s;r;?s;?s;?s;?l(r);?l(r);?s;?s;e=COMPRESSION|NOTDEFINED|SPRING|USERDEFINED"),
@@ -2948,6 +3209,13 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("s;?r;?s;?s;?s;?r;?r;?s"),
         Some("s;?r;?s;?s;?s;?r;?r;?s;?e=BOUNDARY|CLEARANCE|NOTDEFINED|PROVISIONFORVOID|USE\
             RDEFINED"),
+    ]),
+    ("IFCVOIDINGFEATURE", [
+        None,
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=CHAMFER|CUTOUT|EDGE|HOLE|MITER|NOTCH|NOTDEFINED|US\
+            ERDEFINED"),
+        Some("s;?r;?s;?s;?s;?r;?r;?s;?e=CHAMFER|CUTOUT|EDGE|HOLE|MITER|NOTCH|NOTDEFINED|US\
+            ERDEFINED"),
     ]),
     ("IFCWALL", [
         Some("s;r;?s;?s;?s;?r;?r;?s"),

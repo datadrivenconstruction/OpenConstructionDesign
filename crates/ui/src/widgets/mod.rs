@@ -156,6 +156,28 @@ pub fn close_button_tinted(ui: &mut Ui, tip: &str, tint: Option<Color32>) -> egu
     rich_tooltip(resp, &th, title, "", keys)
 }
 
+/// `?` button for a panel header or a field row: opens the help topic of `key` (what F1 opens
+/// over that panel). `tip` uses the `split_tip` form.
+pub fn help_button(ui: &mut Ui, key: &str, tip: &str) -> egui::Response {
+    let th = crate::theme::of(ui.ctx());
+    let side = th.d().control_sm;
+    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(side), Sense::click());
+    let enabled = ui.is_enabled();
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, tip));
+    if ui.is_rect_visible(rect) {
+        let col = paint_state(ui, &th, rect, &resp, false);
+        let px = icon_size::SM;
+        let ic = Rect::from_center_size(rect.center(), Vec2::splat(px));
+        let ctx = ui.ctx().clone();
+        with_icons(&ctx, |icons| icons.paint(ui, "help", px as u32, ic, col));
+    }
+    if resp.clicked() {
+        crate::help_ctx::request(ui.ctx(), key);
+    }
+    let (title, keys) = split_tip(tip);
+    rich_tooltip(resp, &th, title, "", keys)
+}
+
 /// `empty_state` with an icon, for code that holds only a `Ui`.
 pub fn icon_empty_state(
     ui: &mut Ui,

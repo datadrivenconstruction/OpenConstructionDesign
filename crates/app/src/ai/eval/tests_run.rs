@@ -108,7 +108,7 @@ fn ledger_line_schema() {
     let missing = CaseMetrics::not_run("later", "budget spent");
     let info = RunInfo { commit: "abc".into(), provider: "replay".into(), model: "m".into(), tier: "hard".into(), wall_s: 2.5 };
     let l = ledger_line(&info, &[ok, missing]);
-    for k in ["ts", "commit", "provider", "model", "tier", "cases", "pass_rate", "oracle_rate", "steps_p50", "tokens", "usd", "refusals", "wall_s", "per_case"] {
+    for k in ["ts", "commit", "provider", "model", "tier", "cases", "pass_rate", "oracle_rate", "steps_p50", "tokens", "usd", "refusals", "sanity_errors", "critic_rounds", "wall_s", "per_case"] {
         assert!(l.get(k).is_some(), "ledger line has no {k}");
     }
     assert_eq!(l["cases"], json!(1));

@@ -347,6 +347,8 @@ pub enum Action {
         field: crate::ai::value_edit::Field,
         value: crate::ai::value_edit::Value,
     },
+    /// Compute an out-of-date building services layout of the draft again.
+    LayAgain(u32),
     Zoom(Vec<ElKey>),
     /// The selection chip was clicked: bring the selected elements into view.
     FrameSelection,
@@ -2005,6 +2007,11 @@ impl PanelUi {
                     u.set_value(item, field, value);
                 }
             }),
+            Action::LayAgain(id) => with_session(|s| {
+                if let Some(u) = s.as_mut() {
+                    u.lay_again(id);
+                }
+            }),
             Action::Zoom(keys) => {
                 let plan = with_session(|s| s.as_ref().and_then(|u| u.plan().cloned()));
                 if let Some((b, level)) = plan.and_then(|p| preview::focus_of(&p.preview, &keys)) {
@@ -2745,6 +2752,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
                 .frame(frame)
                 .show(ctx, |ui| {
                     crate::shell::pane_focus::anchor(ui, crate::shell::pane_focus::Pane::Chat);
+                    ddc_ui::help_ctx::tag(ui.ctx(), ui.max_rect(), "ai.panel");
                     chat::panel(ui, &mut st, &cx, icons, &facts, &mut acts, &mut hot)
                 });
             let w = r.response.rect.width();
@@ -2807,7 +2815,8 @@ pub fn overlay(app: &EditorApp, ctx: &egui::Context, area: egui::Rect) {
         crate::ai::applied_glow::paint_3d(app, ctx);
     }
     found::view_panel(ctx, &app.sh.theme, &app.sh.cat, area);
-    if preview::rev() == 0 {
+    // the comparison's ghosts carry the comparison window's legend, not the draft's
+    if preview::rev() == 0 || preview::compare_shown() {
         return;
     }
     let facts = Facts::read();

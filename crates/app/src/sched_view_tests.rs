@@ -126,13 +126,18 @@ fn tabs_whole_at_1366(lang: Lang) {
     a.sched_demo("save").unwrap();
     let id = egui::Id::new(("sched.tabs.1366", format!("{lang:?}")));
     let screen = (1366.0, 768.0);
-    // the first frame folds the browser to its rail for lack of room; its key opens it over that
-    crate::with_test_locale(lang, || crate::layout_contract::probe_on(id, screen, |ctx| a.ui(ctx, None)));
-    assert!(a.run("ui.panel.browser"));
+    let head = ddc_ui::rtl::display(&a.sh.cat.t("browser.views").to_uppercase()).into_owned();
+    // a narrow window folds the browser to its rail for lack of room and its key opens it over
+    // that; where the tree stays open by itself (1366 keeps it) the key would close it
+    let first = crate::with_test_locale(lang, || {
+        crate::layout_contract::probe_on(id, screen, |ctx| a.ui(ctx, None))
+    });
+    if !first.text.contains(&head) {
+        assert!(a.run("ui.panel.browser"));
+    }
     let p = crate::with_test_locale(lang, || {
         crate::layout_contract::probe_on(id, screen, |ctx| a.ui(ctx, None))
     });
-    let head = ddc_ui::rtl::display(&a.sh.cat.t("browser.views").to_uppercase()).into_owned();
     assert!(p.text.contains(&head), "{lang:?}: the browser is open");
     let titles: Vec<String> =
         crate::with_test_locale(lang, || Cat::ALL.iter().filter(|c| c.basic()).map(|c| c.title()).collect());

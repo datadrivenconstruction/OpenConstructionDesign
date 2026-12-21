@@ -289,6 +289,7 @@ impl EditorApp {
             )
             .show(ctx, |ui| {
                 super::pane_focus::anchor(ui, super::pane_focus::Pane::Browser);
+                ddc_ui::help_ctx::tag(ui.ctx(), ui.max_rect(), "panel.browser");
                 let hit = super::panel_fold::head_hit(ui, "browser", super::dock_ui::PANEL_HEAD_H);
                 super::dock_ui::head(ui, |ui| {
                     ui.add_space(4.0);
@@ -297,6 +298,7 @@ impl EditorApp {
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         fold = super::panel_fold::chevron(ui, th, &s.cat, &fold_keys, "browser", None);
+                        ddc_ui::widgets::help_button(ui, "panel.browser", &format!("{}  ·  F1", s.cat.t("help.panel_btn")));
                     });
                 });
                 fold |= hit.double_clicked();
@@ -808,6 +810,7 @@ impl EditorApp {
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 fold = super::panel_fold::chevron(ui, th, c, &fold_keys, "props", None);
+                ddc_ui::widgets::help_button(ui, "panel.properties", &format!("{}  ·  F1", c.t("help.panel_btn")));
                 let (label, tip) = (c.t("erp_panel.tab"), c.t("erp_panel.tab_tip"));
                 let b = ddc_ui::widgets::Button::quiet(&label).small().tooltip(&tip, &erp_keys);
                 erp = b.show(ui, th).clicked();
@@ -1215,6 +1218,7 @@ impl EditorApp {
             .frame(Self::bar(self.sh.theme.c("bg.panel"), 6))
             .exact_height(rh)
             .show(ctx, |ui| {
+                ddc_ui::help_ctx::tag(ui.ctx(), ui.max_rect(), "ui.ribbon.toggle");
                 if mode == fold::RibbonMode::Hidden {
                     if (rh - target).abs() <= 0.5 {
                         self.ribbon_handle(ui);
@@ -1297,6 +1301,7 @@ impl EditorApp {
             .show_separator_line(false)
             .exact_height(h)
             .show(ctx, |ui| {
+                ddc_ui::help_ctx::tag(ui.ctx(), ui.max_rect(), "ui.bar.status");
                 let (body, end) = panel_fold::split_end(ui.max_rect());
                 ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| self.status_line(ui));
                 folded = ui
@@ -1432,6 +1437,7 @@ impl EditorApp {
                     .inner_margin(egui::Margin::symmetric(12, 6)),
             )
             .show(ctx, |ui| {
+                ddc_ui::help_ctx::tag(ui.ctx(), ui.max_rect(), "data.table");
                 acts = self.table.show(ui, th, &self.ed.selection, u);
             });
         let held = ctx.input(|i| i.pointer.any_down());

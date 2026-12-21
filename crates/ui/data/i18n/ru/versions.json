@@ -29,5 +29,13 @@
  "versions.why.read_only": "Папка {folder} только для чтения: версии там хранить нельзя. Сохраните проект в папку с правом записи",
  "versions.why.full": "Диск папки {folder} заполнен: версию сохранить нельзя",
  "versions.why.io": "Версии нельзя хранить в {folder}: {e}",
- "versions.why.mark_two": "Отметьте две версии, чтобы их сравнить"
+ "versions.why.mark_two": "Отметьте две версии, чтобы их сравнить",
+ "versions.name_hint": "Название версии",
+ "versions.message_hint": "Что изменилось (необязательно)",
+ "versions.keep_named": "Сохранить именованную версию",
+ "versions.hint.keep_named": "Сохранить записанный проект как именованную версию; прореживание её не удаляет",
+ "versions.why.no_name": "Сначала введите название",
+ "versions.hint.named": "{name}, автор {author}: {message}. Отметьте для сравнения",
+ "versions.named": "Версия «{name}» сохранена",
+ "versions.name_failed": "Именованная версия не сохранена: {e}"
 }

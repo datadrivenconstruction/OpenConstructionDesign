@@ -10,6 +10,10 @@
  "ai.items.collapse": "Piilota elementit",
  "ai.items.edit_family": "Muokkaa paikallaan",
  "ai.items.edit_family.tip": "Avaa perhe muuttaaksesi sitä ennen sijoitusta; kohta poistuu Käytä-toiminnosta",
+ "ai.items.layout_again": "Sijoittele uudelleen",
+ "ai.items.layout_cut": "Syöttämättömään osaan liitetyt päät: {ends}",
+ "ai.items.layout_left": "Jäljellä olevat törmäykset: {crossings}, liittämättömät päät: {ends}",
+ "ai.items.layout_site": "Liitokset ulkoisiin verkkoihin: {n}",
  "ai.items.apply": {
   "one": "Käytä # kohta",
   "other": "Käytä # kohtaa"

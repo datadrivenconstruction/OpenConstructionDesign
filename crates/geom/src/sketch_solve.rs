@@ -40,6 +40,16 @@ pub enum Geo {
     DistX(P, P, f64),
     /// Signed vertical distance: y(b) - y(a) = d.
     DistY(P, P, f64),
+    /// The two points are mirror images about the line (midpoint on it, segment perpendicular).
+    Symmetric(P, P, L),
+    /// A circle is a centre and a rim point; the point lies on circle (centre, rim).
+    OnCircle(P, P, P),
+    /// The line touches circle (centre, rim): its distance from the centre equals the radius.
+    TangentLine(L, P, P),
+    /// Circles (c1, r1) and (c2, r2) touch; `true` = internally (one inside the other).
+    TangentCircles(P, P, P, P, bool),
+    /// Equal radii of circles (c1, r1) and (c2, r2).
+    EqualRadius(P, P, P, P),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -188,7 +198,27 @@ fn residuals(g: &Geo, x: &[f64], out: &mut Vec<f64>) {
         }
         Geo::DistX(a, b, d) => out.push(pt(x, *b).0 - pt(x, *a).0 - d),
         Geo::DistY(a, b, d) => out.push(pt(x, *b).1 - pt(x, *a).1 - d),
+        Geo::Symmetric(a, b, l) => {
+            let (p, q, o, u) = (pt(x, *a), pt(x, *b), pt(x, l.0), unit(x, *l));
+            let m = ((p.0 + q.0) / 2.0 - o.0, (p.1 + q.1) / 2.0 - o.1);
+            out.push(u.0 * m.1 - u.1 * m.0);
+            out.push(u.0 * (q.0 - p.0) + u.1 * (q.1 - p.1));
+        }
+        Geo::OnCircle(p, c, r) => out.push(len(x, *c, *p) - len(x, *c, *r)),
+        // |sdist| is smooth away from a zero radius, where tangency is meaningless anyway
+        Geo::TangentLine(l, c, r) => out.push(sdist(x, *l, *c).abs() - len(x, *c, *r)),
+        Geo::TangentCircles(c1, r1, c2, r2, inner) => {
+            let (a, b) = (len(x, *c1, *r1), len(x, *c2, *r2));
+            let want = if *inner { (a - b).abs() } else { a + b };
+            out.push(len(x, *c1, *c2) - want);
+        }
+        Geo::EqualRadius(c1, r1, c2, r2) => out.push(len(x, *c1, *r1) - len(x, *c2, *r2)),
     }
+}
+
+fn len(x: &[f64], a: P, b: P) -> f64 {
+    let (p, q) = (pt(x, a), pt(x, b));
+    (q.0 - p.0).hypot(q.1 - p.1)
 }
 
 fn points_of(g: &Geo) -> Vec<P> {
@@ -206,6 +236,10 @@ fn points_of(g: &Geo) -> Vec<P> {
         | Geo::Angle(a, b, _)
         | Geo::EqualLen(a, b) => vec![a.0, a.1, b.0, b.1],
         Geo::EqualGaps(ls) => ls.iter().flat_map(|l| [l.0, l.1]).collect(),
+        Geo::Symmetric(a, b, l) => vec![*a, *b, l.0, l.1],
+        Geo::OnCircle(p, c, r) => vec![*p, *c, *r],
+        Geo::TangentLine(l, c, r) => vec![l.0, l.1, *c, *r],
+        Geo::TangentCircles(a, b, c, d, _) | Geo::EqualRadius(a, b, c, d) => vec![*a, *b, *c, *d],
     }
 }
 
@@ -543,6 +577,47 @@ pub fn solve(sk: &Sketch, opt: &Options) -> Report {
     }
 }
 
+/// Largest step of a drag, as a share of the sketch size: small enough that each solve starts
+/// next to the branch it left, so the sketch never jumps to another solution.
+const DRAG_STEP: f64 = 0.05;
+
+/// Drags point `p` to `to` along a straight line in small steps, each solve starting from the
+/// previous solution (continuation). Stops at the first step that does not converge and returns
+/// its report; the last converged state is what the caller should keep in that case.
+pub fn drag(sk: &Sketch, p: P, to: [f64; 2], opt: &Options) -> Report {
+    let mut cur = sk.clone();
+    let mut o = opt.clone();
+    if !o.pinned.contains(&p) {
+        o.pinned.push(p);
+    }
+    let from = match cur.pts.get(p) {
+        Some(f) => *f,
+        None => return solve(&cur, &o),
+    };
+    let (mut lo, mut hi) = ([f64::MAX; 2], [f64::MIN; 2]);
+    for q in cur.pts.iter().chain([&to]) {
+        for k in 0..2 {
+            lo[k] = lo[k].min(q[k]);
+            hi[k] = hi[k].max(q[k]);
+        }
+    }
+    let size = (hi[0] - lo[0]).hypot(hi[1] - lo[1]).max(1e-9);
+    let len = (to[0] - from[0]).hypot(to[1] - from[1]);
+    let n = if len.is_finite() { ((len / (DRAG_STEP * size)).ceil() as usize).clamp(1, 64) } else { 1 };
+    let mut last = None;
+    for i in 1..=n {
+        let t = i as f64 / n as f64;
+        cur.pts[p] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+        let r = solve(&cur, &o);
+        if !r.converged {
+            return r;
+        }
+        cur.pts = r.pts.clone();
+        last = Some(r);
+    }
+    last.unwrap_or_else(|| solve(&cur, &o))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -733,5 +808,126 @@ mod tests {
         s.add(9, Geo::Dist(0, 1, f64::NAN));
         let r = solve(&s, &Options::default());
         assert_eq!(r.verdict(), Verdict::Conflict);
+    }
+
+    fn near(a: [f64; 2], b: [f64; 2]) -> bool {
+        (a[0] - b[0]).hypot(a[1] - b[1]) < 1e-7
+    }
+
+    #[test]
+    fn symmetric_mirrors_point_about_line() {
+        let mut s = Sketch::default();
+        let (a, b) = (s.point(0.0, 0.0), s.point(0.0, 1.0)); // axis x = 0
+        let (p, q) = (s.point(1.0, 2.0), s.point(-0.7, 1.6));
+        s.add(1, Geo::Fix(a, 0.0, 0.0));
+        s.add(2, Geo::Fix(b, 0.0, 1.0));
+        s.add(3, Geo::Fix(p, 1.0, 2.0));
+        s.add(4, Geo::Symmetric(p, q, (a, b)));
+        let r = solve(&s, &Options::default());
+        assert_eq!(r.verdict(), Verdict::Well, "{r:?}");
+        assert!(near(r.pts[q], [-1.0, 2.0]), "{:?}", r.pts[q]);
+    }
+
+    #[test]
+    fn line_tangent_to_circle_with_radius_is_well_constrained() {
+        // circle centre (0,0), radius 2 via its rim point; horizontal line above it, tangent
+        let mut s = Sketch::default();
+        let (c, rim) = (s.point(0.0, 0.0), s.point(2.1, 0.0));
+        let (a, b) = (s.point(-3.0, 2.5), s.point(3.0, 2.4));
+        s.add(1, Geo::Fix(c, 0.0, 0.0));
+        s.add(2, Geo::FixY(rim, 0.0));
+        s.add(3, Geo::Dist(c, rim, 2.0));
+        s.add(4, Geo::Horizontal((a, b)));
+        s.add(5, Geo::TangentLine((a, b), c, rim));
+        s.add(6, Geo::FixX(a, -3.0));
+        s.add(7, Geo::FixX(b, 3.0));
+        let r = solve(&s, &Options::default());
+        assert_eq!(r.verdict(), Verdict::Well, "{r:?}");
+        assert!((r.pts[a][1] - 2.0).abs() < 1e-7, "{:?}", r.pts[a]);
+        assert!((r.pts[b][1] - 2.0).abs() < 1e-7);
+    }
+
+    #[test]
+    fn circles_touch_outside_and_inside() {
+        for (inner, want) in [(false, 5.0), (true, 1.0)] {
+            let mut s = Sketch::default();
+            let (c1, r1) = (s.point(0.0, 0.0), s.point(3.0, 0.0));
+            let (c2, r2) = (s.point(4.0, 0.3), s.point(6.0, 0.3));
+            s.add(1, Geo::Fix(c1, 0.0, 0.0));
+            s.add(2, Geo::Fix(r1, 3.0, 0.0));
+            s.add(3, Geo::FixY(c2, 0.0));
+            s.add(4, Geo::Horizontal((c2, r2)));
+            s.add(5, Geo::Dist(c2, r2, 2.0));
+            s.add(6, Geo::TangentCircles(c1, r1, c2, r2, inner));
+            let r = solve(&s, &Options::default());
+            assert!(r.converged, "{r:?}");
+            assert!((r.pts[c2][0] - want).abs() < 1e-7, "inner {inner}: {:?}", r.pts[c2]);
+        }
+    }
+
+    #[test]
+    fn on_circle_and_equal_radius_follow_the_rim() {
+        let mut s = Sketch::default();
+        let (c1, r1) = (s.point(0.0, 0.0), s.point(1.5, 0.0));
+        let (c2, r2) = (s.point(5.0, 0.0), s.point(5.0, 1.0));
+        let p = s.point(0.9, 0.9);
+        s.add(1, Geo::Fix(c1, 0.0, 0.0));
+        s.add(2, Geo::Fix(r1, 1.5, 0.0));
+        s.add(3, Geo::Fix(c2, 5.0, 0.0));
+        s.add(4, Geo::FixX(r2, 5.0));
+        s.add(5, Geo::EqualRadius(c1, r1, c2, r2));
+        s.add(6, Geo::OnCircle(p, c1, r1));
+        s.add(7, Geo::FixX(p, 0.9));
+        let r = solve(&s, &Options::default());
+        assert!(r.converged, "{r:?}");
+        assert!((r.pts[r2][1].abs() - 1.5).abs() < 1e-7, "{:?}", r.pts[r2]);
+        let q = r.pts[p];
+        assert!((q[0].hypot(q[1]) - 1.5).abs() < 1e-7, "{q:?}");
+    }
+
+    #[test]
+    fn tangent_conflicts_with_a_too_far_line() {
+        let mut s = Sketch::default();
+        let (c, rim) = (s.point(0.0, 0.0), s.point(1.0, 0.0));
+        let (a, b) = (s.point(-1.0, 3.0), s.point(1.0, 3.0));
+        s.add(1, Geo::Fix(c, 0.0, 0.0));
+        s.add(2, Geo::Fix(rim, 1.0, 0.0));
+        s.add(3, Geo::Fix(a, -1.0, 3.0));
+        s.add(4, Geo::Fix(b, 1.0, 3.0));
+        s.add(5, Geo::TangentLine((a, b), c, rim));
+        let r = solve(&s, &Options::default());
+        assert_eq!(r.verdict(), Verdict::Conflict, "{r:?}");
+        assert_eq!(r.conflicting[0].0, 5);
+    }
+
+    #[test]
+    fn drag_follows_the_branch_it_started_on() {
+        // two unit links A-C-B; B swings a quarter turn about A, C must stay left of A->B
+        let mut s = Sketch::default();
+        let (a, b) = (s.point(0.0, 0.0), s.point(1.99, 0.0));
+        let c = s.point(0.995, (1.0f64 - 0.995 * 0.995).sqrt());
+        s.add(1, Geo::Fix(a, 0.0, 0.0));
+        s.add(2, Geo::Dist(a, c, 1.0));
+        s.add(3, Geo::Dist(b, c, 1.0));
+        let r = drag(&s, b, [0.0, 1.99], &Options::default());
+        assert!(r.converged, "{r:?}");
+        assert!(near(r.pts[b], [0.0, 1.99]), "{:?}", r.pts[b]);
+        let q = r.pts[c];
+        assert!(q[0] < -0.05 && (q[1] - 0.995).abs() < 1e-3, "jumped to the other branch: {q:?}");
+        assert!((q[0].hypot(q[1]) - 1.0).abs() < 1e-7);
+    }
+
+    #[test]
+    fn drag_respects_fix_and_zero_length() {
+        let mut s = rect(2.0, 1.0);
+        s.add(6, Geo::Dist(0, 1, 2.0));
+        let r = drag(&s, 0, [5.0, 5.0], &Options::default());
+        assert!(near(r.pts[0], [0.0, 0.0]), "Fix must win: {:?}", r.pts[0]);
+        // a solved sketch dragged by zero stays where it is
+        let mut solved = s.clone();
+        solved.pts = solve(&s, &Options::default()).pts;
+        let r0 = drag(&solved, 2, solved.pts[2], &Options::default());
+        assert!(r0.converged, "{r0:?}");
+        assert!(near(r0.pts[2], solved.pts[2]));
     }
 }

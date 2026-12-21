@@ -156,6 +156,8 @@
  "fam.type.bed": "Леха",
  "fam.type.pendent": "Висящ",
  "fam.type.booster": "Повишаваща",
+ "fam.type.unit": "Агрегат",
+ "fam.type.metered": "С водомер",
  "fam.type.stair_fan": "Вентилатор за стълбище",
  "fam.type.slow": "бавен",
  "fam.type.medium": "среден",
@@ -165,5 +167,8 @@
  "fam.type.genset": "Дизелгенератор",
  "fam.type.string": "Струнен",
  "fam.type.core": "ядро",
- "fam.type.span": "отвор"
+ "fam.type.span": "отвор",
+ "fam.name.heat_generator": "Топлинен генератор",
+ "fam.name.cooling_cassette": "Охладителна касета",
+ "fam.name.water_entry": "Водомерен възел"
 }

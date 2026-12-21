@@ -153,13 +153,31 @@ const MESH_CLASSES: [&str; 16] = [
     "IFCBUILDINGELEMENTPROXY",
 ];
 
+/// Any other concrete element class of the schema whose attribute list ends with Tag,
+/// PredefinedType like [`MESH_CLASSES`]: an IFC4X3 track element stays one. The schema guard
+/// of the writer gives a class a target schema lacks its nearest stand-in.
+fn body_only_class(class: &str) -> bool {
+    use crate::ifc::schema_graph::{attr_index, entity, is_a};
+    use crate::ifc::schema_spec::{attrs, IfcSchema};
+    // only classes of the attribute table: the guard can fit those to every schema
+    let fitted = matches!(attrs(class, IfcSchema::Ifc4x3.column()), Some(Some(_)));
+    fitted && entity(class).is_some_and(|e| {
+        !e.r#abstract
+            && is_a(class, "IfcElement")
+            && !is_a(class, "IfcFeatureElement")
+            && attr_index(class, "Tag") == Some(7)
+            && attr_index(class, "PredefinedType") == Some(8)
+            && e.attrs.split(';').count() == 9
+    })
+}
+
 /// IFC class, predefined type, object type and Tag of a stored mesh: the class it was imported
 /// from (`IFC.Class`), else the class of its category, else a proxy.
 fn mesh_class(
     sql: &rusqlite::Connection,
     id: i64,
     category: &str,
-) -> (&'static str, String, Option<String>, Option<String>) {
+) -> (String, String, Option<String>, Option<String>) {
     let prop = |key: &str| -> Option<String> {
         sql.query_row(
             "SELECT value FROM prop WHERE kind='mesh' AND ref=?1 AND key=?2",
@@ -181,15 +199,16 @@ fn mesh_class(
     });
     let class = src
         .as_deref()
-        .and_then(|c| MESH_CLASSES.iter().find(|k| **k == c))
+        .filter(|c| MESH_CLASSES.contains(c) || body_only_class(c))
+        .map(str::to_string)
         .or_else(|| {
             MESH_CLASSES
                 .iter()
                 .find(|k| crate::ifc::import::category(k) == category)
+                .map(|k| k.to_string())
         })
-        .copied()
-        .unwrap_or("IFCBUILDINGELEMENTPROXY");
-    let same = src.as_deref() == Some(class);
+        .unwrap_or_else(|| "IFCBUILDINGELEMENTPROXY".into());
+    let same = src.as_deref() == Some(class.as_str());
     let predefined = prop("IFC.PredefinedType")
         .filter(|p| {
             same && !p.is_empty() && p.bytes().all(|b| b.is_ascii_uppercase() || b == b'_')
@@ -516,7 +535,7 @@ pub(super) fn all(
         let ent = element(
             c,
             g,
-            class,
+            &class,
             "mesh",
             m.id,
             &m.name,

@@ -156,6 +156,8 @@
  "fam.type.bed": "Ор",
  "fam.type.pendent": "Зүүлттэй",
  "fam.type.booster": "Өргөгч",
+ "fam.type.unit": "Төхөөрөмж",
+ "fam.type.metered": "Тоолууртай",
  "fam.type.stair_fan": "Шатны сэнс",
  "fam.type.slow": "удаан",
  "fam.type.medium": "дунд",
@@ -165,5 +167,8 @@
  "fam.type.genset": "Генсет",
  "fam.type.string": "Мөр",
  "fam.type.core": "цөм",
- "fam.type.span": "завсар"
+ "fam.type.span": "завсар",
+ "fam.name.heat_generator": "Дулаан үүсгүүр",
+ "fam.name.cooling_cassette": "Хөргөлтийн кассет",
+ "fam.name.water_entry": "Усны оруулга"
 }
