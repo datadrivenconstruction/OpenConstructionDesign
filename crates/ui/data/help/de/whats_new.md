@@ -1,5 +1,16 @@
 # Neuigkeiten
 
+## 2.0.9
+- Auf der Karte zeigen: Geben Sie im Fenster Grundstück eine Adresse ein; Geländehöhen sowie benachbarte Gebäude und Straßen werden aus OpenStreetMap und offenen Höhendaten geladen. Abstände zu Nachbarn und Sonnenstunden lassen sich messen. Die Quellen stehen in Ansichten, auf Blättern und in Exporten.
+- Teile aus Dateien: STEP-, glTF- und OBJ-Teile werden mit Fortschritt und Abbrechen als Familie geladen, und ein Typ einer Familie lässt sich als GLB oder STEP speichern.
+- IDS-Prüfungen: Anforderungen lassen sich in der Registerkarte Prüfungen bearbeiten; Ergebnisse werden als Bericht gespeichert oder zu Issues gemacht.
+- Markierungen und Versionen: Wolken, Pfeile und Notizen auf Blättern, in Grundrissen und in 3D gehören zu einem Issue und gehen mit BCF mit. Versionen können einen Namen tragen, und ein Vergleich zeigt Mengen und Kosten.
+- Modalanalyse: Eigenperioden und bewegte Eigenformen des Tragwerks. Das Ergebnis muss von einer qualifizierten Fachperson geprüft werden.
+- Energiemodell: Wird als gbXML oder EnergyPlus-IDF gespeichert. Fehlende Werte werden aufgelistet, nicht geraten.
+- Zeichnungen und Dokumente: Ein Blatt für beliebige Bauteile mit einem Befehl, 3D-Ansichten auf Blättern, Dokumente als .odt und richtig gesetzter Text für arabische, hebräische und indische Schriften im PDF. Aktualisierte Plansätze bestehender Projekte können sich ändern.
+- US-W-Profile: Falsche Abmessungen mehrerer Profile sind berichtigt und schwere Profile ergänzt. Gewichte in bestehenden Projekten mit diesen Profilen können sich ändern.
+- Oberfläche: Eine Dichte für Touch mit größeren Zeilen und Symbolen, F1-Hilfe zum Feld unter dem Zeiger und eine kurze Tour für neue Nutzer.
+
 ## 2.0.8
 - Gebogene Wände: Türen und Fenster in gebogenen Wänden sitzen in ihren Öffnungen, und das Öffnungsvolumen ist genau die ausgeschnittene Öffnung. Öffnungsvolumina gebogener Wände in gespeicherten Projekten können um bis zu etwa 5 % abweichen.
 - Familien: Was gebaut wurde, wird gemessen und gemeldet; Übergänge zwischen verschiedenen Konturen und verbundene Konturen schließen sich; Teile können Beschriftungen tragen. Eine Familie in einer Tür oder einem Fenster wird in 3D allein gezeichnet, und Familien nur aus Körpern lassen sich an Ort und Stelle bearbeiten und auflösen.

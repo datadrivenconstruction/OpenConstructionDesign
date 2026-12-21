@@ -62,6 +62,8 @@ pub struct Node {
 #[derive(Default, Debug)]
 pub struct Scene {
     pub name: String,
+    /// `asset.copyright`: credit of open map data in the model; empty: left out.
+    pub copyright: String,
     pub materials: Vec<Material>,
     pub meshes: Vec<Mesh>,
     pub nodes: Vec<Node>,
@@ -350,6 +352,9 @@ pub fn write_glb(scene: &Scene) -> Result<Vec<u8>, String> {
         "scenes": [{"name": scene.name, "nodes": [0], "extras": {"units": "m", "up": "Z"}}],
         "nodes": nodes,
     });
+    if !scene.copyright.is_empty() {
+        root["asset"]["copyright"] = json!(scene.copyright);
+    }
     if scene.materials.iter().any(|m| m.ior.is_some()) {
         root["extensionsUsed"] = json!(["KHR_materials_ior"]);
     }

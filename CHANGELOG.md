@@ -3,6 +3,79 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.0.9 (2026-12-21)
+
+### Site and surroundings
+- Show on map: type an address or coordinates in the Site window, and the ground heights, a picture of the ground and the neighbouring buildings and roads are loaded into the model. The data comes from OpenStreetMap and open elevation tiles, only when you press the button; it is kept on your computer and can be used again offline. The sources are named in plan and 3D views, on sheets and in IFC, DXF and glTF files.
+- Neighbouring buildings and terrain can also be read from GeoJSON, CityJSON and GeoTIFF files.
+- The Site window measures the distance to the nearest neighbour and the sunlit hours of a point on a chosen day, with the shadows of the neighbours. The assistant reads the same figures.
+
+### Families and parts
+- STEP, glTF and OBJ files of single parts load into the library as a family, with a progress bar and Cancel. The STEP reader now takes sphere, torus and cone faces.
+- One type of a family can be saved as GLB or STEP, from the library card, the chat or the command line (`ddc family-export`).
+- Bodies of a family can be united, subtracted and intersected into one, and lettering can be engraved.
+- Shape history: a fillet whose radius changes along the edges, and an edge number for faces that meet along several edges. Features of very small and very large bodies use a tolerance that fits their size.
+
+### Checking, issues and versions
+- IDS: requirements can be made and changed in the Checks tab and saved as an .ids file. Results can be filtered, coloured in the model, saved as an HTML, XLSX or PDF report and turned into issues. The reader passes all 334 official test cases.
+- Markups: cloud, arrow, text, freehand, dimension check and stamp are drawn on sheets, plans, sections and in 3D. They belong to an issue, travel with BCF and print on a PDF layer of their own.
+- Versions: a version can carry a name and a message, and a new project can branch off it. A comparison shows changed quantities and costs, draws the differences in 3D and saves a report as XLSX or PDF.
+
+### Structure and energy
+- Run modal analysis: natural periods, shares of the mass in motion and moving mode shapes of the frame in 3D. The masses come from the members and the permanent load cases. **A qualified engineer has to check the result.**
+- An engineer can mark structural runs and heating loads as checked, with a name. The mark falls when the result changes, and it stands in reports and IFC.
+- The energy model can be saved as gbXML and EnergyPlus IDF. Values the model does not have, such as the U-value of a window, are not guessed: the program lists what to enter, and the IDF file is not written until it is there.
+
+### Quantities
+- Columns and beams are priced by weight, length or piece, and masses, solids and freeform bodies count in the quantities. IFC carries the weight of columns and beams.
+- Dimensions of several US W shapes were wrong and are corrected, and heavy W14, W33 and W36 shapes are added. **Weights and drawings of existing projects with these shapes can change.**
+
+### Drawings and documents
+- An assembly sheet for any chosen elements is made with one command: plan, two elevations, a section, an isometric view, dimensions and a parts list.
+- Saved 3D views can be placed on sheets as line drawings.
+- Drawing sets get a legend of hatches and lines, and sheet numbers in the US discipline style as an option. A schedule that grows keeps clear of the others. **Refreshed drawing sets of existing projects can change.**
+- Documents can be saved as OpenDocument text (.odt), a drawing register is made from the sheets, and packs of titles and texts fill a document in English, German or Russian.
+- Text in PDF files and sheet pictures is shaped properly for Arabic, Bengali, Devanagari, Hebrew and Thai, with ligatures and in the right order; copied text keeps its letters. Table columns have one alignment each.
+
+### AI generation
+- Floor plans can be made from a list of rooms with sizes.
+- Furniture and devices are placed by what is around them: against a wall, facing a door, around a table, in rows. Two things in one place are refused, and the answer names the free spot.
+- What the AI builds is checked for elements without thickness, openings outside their wall, storeys at one height and walls on top of each other, and the AI gets the errors back to repair them. It stops when repairs bring nothing new.
+- Other AI programs can connect with a short list of ten tools (`/mcp?tools=core`) and read the edit journal.
+- A benchmark with 50 building tasks and its scoring is in the repository (`bench/t2b`). It was run on recorded answers only, not on a live model.
+
+### IFC
+- Families are written as exact extrusions, revolutions and swept bodies where they have such a form. The rest stays faceted.
+- Import keeps the class, type and material of elements that have only a body, and IFC4X3 roads, bridges, railways and marine facilities with their parts.
+- Exporting large models is faster: rooms, openings and wall flags are read once per storey, not once per element.
+
+### Realistic 3D view
+- Exposure, white balance, tone curve, sun, haze, lens and shadows can be set for each view and are saved with it.
+- Bars, pipes and studs inside a solid no longer show through from afar.
+- A still shaded view casts the sun's shadow on the ground, also on computers without a graphics card.
+
+### Interface
+- A fourth density, Touch, with larger rows and icons. F1 opens the help of the field, tool or panel under the pointer, and a short tour shows the screen to new users.
+- The project browser stays whole on laptop screens 1366 pixels wide.
+
+### ERP link
+- Work status, cost and dates of elements from a linked OpenConstructionERP colour the model, with a slider over the dates. This needs an ERP version that sends the status.
+- Every package carries quantities by classification code. A package made while the ERP cannot be reached waits and goes first the next time.
+
+### Browser
+- The AI panel, which works only in the desktop program, now links to it and to the pages where AI keys are made.
+- Clicking an element of another storey in 3D selects it and makes its storey active.
+- For your own web pages, the browser package brings a read-only share link that carries the model itself, and opening an IFC file inside the browser; nothing is uploaded.
+
+### For developers
+- A Python package in the folder `python/` gives scripts and notebooks the same commands as the assistant; `ddc tool serve` runs them without a window. It is installed from the repository.
+- `ddc replay` applies the edit journal of one project to another.
+
+### Known limits
+- The response to earthquakes is calculated only when the project states the spectrum values. Values of the countries' norms are not included.
+- Loading the surroundings needs an internet connection and depends on public services, which can be slow or refuse a request. Heights and buildings are as good as the open data at the place.
+- IFC export: wall volumes and areas are computed from the model again and can differ from those of an imported file.
+
 ## 2.0.8 (2026-12-20)
 
 ### Models and quantities

@@ -48,6 +48,21 @@ licensed under the Open Government Licence v3.0
 
 Contains public sector information licensed under the Open Government Licence v3.0.
 
+### Load combinations
+
+`crates/calc/data/combos/` holds partial and combination factors only from acts that their state publishes
+free of charge; each value names its source and clause in the file, and a test refuses any other
+source. For every other country the program has no package and says so. Values of standards that are
+sold (EN, ASCE/SEI and national annexes) are not included; the tests of the expansion use arbitrary
+numbers (`crates/calc/tests/data/combos/`).
+
+| File | Act | Published by |
+|---|---|---|
+| `ntc2018_it.json` | DM 17 gennaio 2018 (NTC 2018), Italy | Gazzetta Ufficiale, https://www.gazzettaufficiale.it |
+| `cte_es.json` | CTE DB SE, Spain | Ministry of Housing, https://www.codigotecnico.org |
+| `bsl_jp.json` | Building Standard Law Enforcement Order, Art. 82, Japan | e-Gov Law Search, https://laws.e-gov.go.jp |
+| `cirsoc301_ar.json` | Reglamento CIRSOC 301-2005, Argentina | INTI, https://www.inti.gob.ar |
+
 ### Heating, ventilation and cooling values
 
 `crates/model/data/hvac/` holds single numbers with their unit, source page, clause and the day the
@@ -190,6 +205,7 @@ included. For every other rule the field stays empty and links to the official p
 | `crates/ui/assets/fonts/DDCSans-*.ttf` | DDC Sans, derived from Inter | Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) | Modified (subset, tabular digits) and renamed as the OFL requires. Licence: `OFL.txt` |
 | `crates/ui/assets/fonts/IBMPlexSans-*.ttf` | IBM Plex Sans | Copyright 2017 IBM Corp., with Reserved Font Name "Plex" | Unmodified; byte-identical to the files published in the upstream IBM Plex repository (github.com/IBM/plex, commit c5f94967). Licence: `OFL-IBMPlexSans.txt` |
 | `crates/io/assets/fonts/NotoSans-Regular.ttf` | Noto Sans | Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic) | Unmodified. Glyph subsets are embedded in exported PDFs. Licence: `OFL.txt` |
+| `crates/io/assets/fonts/shaping/NotoSans{Arabic,Bengali,Devanagari,Hebrew,Thai}.ttf` | Noto Sans families | Copyright 2022-2025 The Noto Project Authors (https://github.com/notofonts) | Subsets that keep the shaping tables, made by `tools/build_i18n_fonts.py shaping`. Glyph subsets are embedded in exported PDFs. Licence: `crates/io/assets/fonts/OFL.txt` |
 | `crates/ui/assets/fonts/i18n/NotoSans{Arabic,Bengali,Devanagari,Hebrew,LatinVi,Mono,Symbols2,Thai}.ttf` | Noto Sans families | Copyright 2022-2025 The Noto Project Authors (https://github.com/notofonts) | Subsets. Licence: `OFL-Noto.txt` |
 | `crates/ui/assets/fonts/i18n/NotoSans{SC,JP,KR}.ttf` | Noto Sans CJK | Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name "Source" | Subsets. Licence: `OFL-Noto.txt` |
 | `crates/ui/assets/fonts/i18n/NotoSansMath.ttf` | Noto Sans Math | Copyright 2022 Google LLC | Subset. Licence: `OFL-Noto.txt` |
@@ -259,7 +275,7 @@ button, and the answers are cached on the person's machine. The client name sent
 `OpenConstructionDesign/1.0 (+https://openconstructiondesign.com)`; no personal data goes into a
 request. At most one request a second goes to a host; `429` and `503` with `Retry-After` are
 waited out. Every project that holds this data prints the attribution below on its views, sheets
-and exports (IFC property `MapDataAttribution`, DXF layer `DDC-CREDIT`).
+and exports (IFC property `MapDataAttribution`, glTF `asset.copyright`, DXF layer `DDC-CREDIT`).
 
 | Service | Data licence | Policy kept | Attribution text |
 |---|---|---|---|
