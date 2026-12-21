@@ -1760,15 +1760,30 @@ fn every_name_of_a_detail_points_into_its_layer() {
     }
 }
 
-/// In a section what is cut and carries stands out by a tone, in a detail by its material.
+/// In a section what is cut and carries stands out by a close hatch, with no fill; in a detail
+/// concrete shows its stones.
 #[test]
 fn the_carrying_parts_of_a_section_have_a_tone() {
     let (m, _, _) = sample(Sample::Office, Stage::Construction);
-    let tones = |key: &str| {
-        let d = drawn(&m, sheet_of(&m, key));
-        d.marks.iter().filter(|(_, x)| matches!(x, Mark::Fill { gray: 150..=220, rgb: None, layer, .. } if *layer == super::CUT)).count()
-    };
-    assert!(tones("sections") >= 10, "{}", tones("sections"));
+    let d = drawn(&m, sheet_of(&m, "sections"));
+    assert_eq!(d.marks.iter().filter(|(_, x)| matches!(x, Mark::Fill { layer, .. } if *layer == super::CUT)).count(), 0, "a cut is filled");
+    // where the 45 degree lines cross the vertical through the origin, sorted: neighbours of one part
+    let mut at: Vec<i64> = d
+        .marks
+        .iter()
+        .filter_map(|(_, x)| match x {
+            Mark::Line { layer, pts, .. } if *layer == super::HATCH && pts.len() == 2 => {
+                let (dx, dy) = (pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]);
+                ((dx - dy).abs() < 1e-6 && dx.abs() > 0.5).then(|| ((pts[0][1] - pts[0][0]) * 1000.0).round() as i64)
+            }
+            _ => None,
+        })
+        .collect();
+    at.sort_unstable();
+    at.dedup();
+    // 0.7 mm apart is 0.99 mm along the vertical
+    let close = at.windows(2).filter(|w| w[1] - w[0] <= 1000).count();
+    assert!(close >= 100, "{close} of {} lines stand close", at.len());
     let d = drawn(&m, sheet_of(&m, "details"));
     let stones = d.marks.iter().filter(|(_, x)| matches!(x, Mark::Line { layer, closed: true, pts, .. } if *layer == super::HATCH && pts.len() == 3)).count();
     assert!(stones >= 20, "{stones} stones in the concrete");
