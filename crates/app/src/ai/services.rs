@@ -10,8 +10,8 @@ use super::furnish_tool::{self as fit, Area};
 use super::plan::{push, CompileCx, PlanError};
 use ddc_gen::project::{kinds, RoomKind};
 use ddc_model::{
-    CompHost, CompSpec, DeviceSpec, LayoutPart, MepBlocks, MepBuild, MepExit, MepStand, Model, NetReq, RouteFrom,
-    RouteMetrics, SystemKind,
+    CompHost, CompSpec, DeviceSpec, LayoutPart, MepBuild, Model, NetReq, RouteFrom, RouteMetrics,
+    SystemKind,
 };
 use serde_json::{json, Value as J};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -175,10 +175,8 @@ struct Fit {
     hosted: bool,
     /// On a wall with the outdoors behind it.
     outer: bool,
-    /// What stands there: its own connectors ask for a way up to the mains.
-    piece: Option<Piece>,
-    /// Without its pipes it serves nothing: no place rather than one they cannot leave.
-    piped: bool,
+    /// Its pipes rise at the wall: no window over it, nor within this of its middle.
+    riser: Option<f64>,
     /// Its drain goes straight down this far from the wall.
     drain: Option<f64>,
     /// Its connectors into the wall, along the wall from its middle.
@@ -189,31 +187,10 @@ struct Fit {
     body: f64,
 }
 
-/// A type of a family and how it stands at a wall.
-#[derive(Clone, Copy)]
-struct Piece {
-    family: &'static str,
-    ty: &'static str,
-    stand: Stand,
-}
-
-#[derive(Clone, Copy)]
-enum Stand {
-    /// On the wall, this high over the floor.
-    Hung(f64),
-    /// On the floor with its back to the wall, this deep.
-    Floor(f64),
-}
-
-const fn hung(family: &'static str, ty: &'static str, z: f64) -> Option<Piece> {
-    Some(Piece { family, ty, stand: Stand::Hung(z) })
-}
-
-const WC: Fit = Fit { hosted: true, outer: false, piece: hung("WC", "Floor 650", 0.0), piped: false, drain: Some(0.15), ports: &[-0.14, 0.14], cable: false, body: 0.0 };
-const BASIN: Fit = Fit { hosted: true, outer: false, piece: hung("Washbasin", "500", 0.0), piped: false, drain: Some(0.35), ports: &[-0.05, 0.05], cable: false, body: 0.0 };
-const RADIATOR: Fit = Fit { hosted: true, outer: false, piece: hung("Radiator", "1000x500", 0.0), piped: true, drain: None, ports: &[-0.47, 0.47], cable: false, body: 0.5 };
-const SOCKET: Fit = Fit { hosted: true, outer: false, piece: hung("Socket Outlet", "Double", 0.3), piped: false, drain: None, ports: &[0.0], cable: true, body: 0.0 };
-const BOARD: Fit = Fit { hosted: true, outer: false, piece: hung("Distribution Board", "600x800", 1.0), piped: false, drain: None, ports: &[], cable: false, body: 0.0 };
+const WC: Fit = Fit { hosted: true, outer: false, riser: None, drain: Some(0.15), ports: &[-0.14, 0.14], cable: false, body: 0.0 };
+const BASIN: Fit = Fit { hosted: true, outer: false, riser: None, drain: Some(0.35), ports: &[-0.05, 0.05], cable: false, body: 0.0 };
+const RADIATOR: Fit = Fit { hosted: true, outer: false, riser: Some(0.7), drain: None, ports: &[-0.47, 0.47], cable: false, body: 0.5 };
+const SOCKET: Fit = Fit { hosted: true, outer: false, riser: None, drain: None, ports: &[0.0], cable: true, body: 0.0 };
 /// Distance along a wall between connectors into it, from either side: wanted, and least where a
 /// wall is full. The thickest wall this is asked of, m.
 const PORTS_APART: [f64; 2] = [0.2, 0.12];
@@ -285,22 +262,9 @@ fn dist(a: P, b: P) -> f64 {
     (a.0 - b.0).hypot(a.1 - b.1)
 }
 
-/// Whether the runs of a piece get from its connectors at a spot up to their mains.
-fn ways_up(ways: &Ways, l: &Level, area: &Area, s: &Spot, piece: &Piece) -> bool {
-    let Some(exits) = ways.exits.get(&(piece.family, piece.ty)) else { return true };
-    let stand = match piece.stand {
-        Stand::Hung(z) => MepStand { at: (s.p.0, s.p.1, l.z + z), x: s.u, y: s.n },
-        Stand::Floor(d) => {
-            let c = add(s.p, s.n, d / 2.0 + 0.05);
-            MepStand { at: (c.0, c.1, l.z), x: (-s.u.0, -s.u.1), y: (-s.n.0, -s.n.1) }
-        }
-    };
-    exits.iter().all(|e| {
-        let main = ways.mains.iter().find(|m| m.0 == e.system).map_or(0.0, |m| m.1);
-        // under the structure with the gap of the run itself
-        let top = l.soffit - main.max(e.clearance);
-        ways.blocks.way_up(e, &stand, (l.z, top), &|q| area.contains(q))
-    })
+/// Whether a point at a wall is past the edge of every window by `side`.
+fn beside(windows: &[(P, f64)], p: P, side: f64) -> bool {
+    windows.iter().all(|(q, h)| dist(p, *q) > h + side)
 }
 
 fn bounds(points: &[P]) -> (P, P) {
@@ -353,20 +317,9 @@ fn uses(m: &Model, id: i64, name: &str) -> Vec<RoomKind> {
     v
 }
 
-/// What decides whether a piece finds its pipes a way at a place.
-#[derive(Default)]
-struct Ways {
-    blocks: MepBlocks,
-    /// The runs that leave the connectors of each family and type.
-    exits: HashMap<(&'static str, &'static str), Vec<MepExit>>,
-    /// Offset of the mains of each kind under the structure, m.
-    mains: Vec<(SystemKind, f64)>,
-}
-
 struct Building {
     levels: Vec<Level>,
     rooms: Vec<Room>,
-    ways: Ways,
     /// The model has no load of its own for these rooms: areas decide.
     guessed: bool,
 }
@@ -409,7 +362,7 @@ fn read(m: &Model) -> Result<Building, PlanError> {
         Ok((_, l)) => l.into_iter().map(|l| (l.room, l)).collect(),
         Err(_) => HashMap::new(),
     };
-    let mut b = Building { levels: vec![], rooms: vec![], ways: Ways::default(), guessed: loads.is_empty() };
+    let mut b = Building { levels: vec![], rooms: vec![], guessed: loads.is_empty() };
     let ports = m.component_ports(None)?;
     for (id, name, z) in list.iter().map(|l| (l.0, l.1.clone(), l.2)) {
         let named = rows(m, "SELECT id, name, number, height FROM room WHERE level=?1 ORDER BY id", id, |r| {
@@ -556,6 +509,11 @@ impl Building {
         ok.then_some(bx)
     }
 
+    /// Up to `n` free spots spread evenly along the walls; the taken places are marked.
+    fn along(&mut self, ri: usize, n: usize, w: f64, d: f64, hosted: bool, near: &[P]) -> Vec<Spot> {
+        self.spread(ri, n, (w, d), &Fit { hosted, ..Fit::default() }, near)
+    }
+
     /// Whether the pipes of a piece at a spot find their way in the wall and through the floor.
     fn suits(l: &Level, s: &Spot, fit: &Fit, gap: f64) -> bool {
         let dot = |a: P, b: P| a.0 * b.0 + a.1 * b.1;
@@ -580,24 +538,23 @@ impl Building {
         ports && clear && fit.drain.is_none_or(|k| !covered(&l.beams[0], add(s.p, s.n, k), DRAIN_CLEAR))
     }
 
-    /// Up to `n` free spots spread evenly along the walls, or nearest to `near`, where the runs of
-    /// the piece find their way up; the taken places are marked. Where no place suits the wall as
-    /// well, any free one is taken: what cannot be joined there is named.
+    /// `along` for a piece with connectors. Where no place suits them all, any free one is taken:
+    /// what cannot be joined there is named.
     fn spread(&mut self, ri: usize, n: usize, (w, d): (f64, f64), fit: &Fit, near: &[P]) -> Vec<Spot> {
+        let (hosted, riser) = (fit.hosted, fit.riser);
         let r = &self.rooms[ri];
         let mut all = self.spots(r);
-        if fit.hosted {
+        if hosted {
             all.retain(|s| s.wall.is_some());
         }
         if fit.outer {
             let inside = |q: P| self.rooms.iter().any(|o| o.level == r.level && o.area.contains(q));
             all.retain(|s| !inside(add(s.p, s.n, -0.6)));
         }
-        if let Some(piece) = &fit.piece {
-            let l = &self.levels[r.level];
-            let (open, shut): (Vec<Spot>, Vec<Spot>) = all.into_iter().partition(|s| ways_up(&self.ways, l, &r.area, s, piece));
-            // a fixture is wanted even where its pipes find no way: that is named
-            all = if fit.piped || !open.is_empty() { open } else { shut };
+        if let Some(side) = riser {
+            // the pipes rise beside the window, never behind it
+            let win = &self.levels[r.level].windows;
+            all.retain(|s| beside(win, s.p, side));
         }
         let li = r.level;
         let mut out: Vec<Spot> = vec![];
@@ -1201,26 +1158,9 @@ mod tests {
     /// The pipe of a water entry goes up beside the window at the end of a corridor.
     #[test]
     fn pipes_rise_beside_a_window() {
-        let mut m = Model::open(":memory:").unwrap();
-        let level = m.add_level("L1", 0.0).unwrap();
-        let layer = ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 };
-        let wall_type = m.add_wall_type("W", &[layer]).unwrap();
-        let wall = ddc_model::WallSpec { a: (42.0, 0.0), b: (42.0, 20.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
-        let wall = m.add_wall(&wall).unwrap();
-        let win = ddc_model::OpeningSpec { along: 8.9, width: 1.2, sill: 0.9, height: 1.5, kind: "window".into() };
-        m.add_opening(wall, &win).unwrap();
-        let entry = hung("Water Entry", "Metered", 0.9).unwrap();
-        let radiator = RADIATOR.piece.unwrap();
-        let exits = [entry, radiator].map(|p| ((p.family, p.ty), m.mep_exits(p.family, p.ty).unwrap()));
-        let ways = Ways { blocks: m.mep_blocks().unwrap(), exits: exits.into(), mains: vec![] };
-        let outer = vec![(34.0, 0.1), (41.9, 0.1), (41.9, 19.9), (34.0, 19.9)];
-        let a = Area { room: None, name: String::new(), label: "R".into(), outer, holes: vec![], area: 156.0, height: None };
-        let up = |y: f64, p: &Piece| {
-            ways_up(&ways, &bare(), &a, &Spot { p: (41.9, y), u: (0.0, 1.0), n: (-1.0, 0.0), wall: None }, p)
-        };
-        assert!(!up(9.55, &entry) && up(10.5, &entry));
-        assert!(!up(10.5, &radiator), "its pipes are at its ends");
-        assert!(up(10.7, &radiator), "no farther off than its own pipe needs");
+        let win = [((42.0, 9.5), 0.6)];
+        assert!(!beside(&win, (41.95, 9.55), 0.3) && beside(&win, (41.95, 10.5), 0.3));
+        assert!(!beside(&win, (41.95, 10.5), RADIATOR.riser.unwrap()), "its pipes are at its ends");
     }
 
     #[test]
