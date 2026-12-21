@@ -30,9 +30,6 @@ pub fn dbl_command(sel: &[Sel]) -> Option<&'static str> {
         return Some("ctx.floor.sketch");
     }
     match one {
-        Sel::Wall(_) => Some("ctx.wall.profile"),
-        // the stair and its railing are edited in the properties: show them, never toggle them away
-        Sel::Ext(c, _) if matches!(structx::kind_of(*c), Some("stair" | "railing")) => Some(PROPS_SHOW),
         Sel::Curtain(_) => Some("mod.curtain_edit"),
         Sel::Comp(_) => Some("mod.family_edit"),
         _ => None,
