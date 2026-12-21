@@ -402,10 +402,12 @@ fn extend(m: &Model, out: &mut Vec<Row>) {
     }
     out.extend(sql_rows(
         m,
-        "SELECT e.id, e.level, f.name || ': ' || t.name, f.category FROM comp e
-         JOIN comp_type t ON t.id=e.ctype JOIN comp_family f ON f.id=t.family ORDER BY e.id",
+        "SELECT e.id, e.level, f.name || ': ' || t.name, f.category, q.volume, q.surface FROM comp e
+         JOIN comp_type t ON t.id=e.ctype JOIN comp_family f ON f.id=t.family
+         LEFT JOIN comp_qty q ON q.comp=e.id ORDER BY e.id",
         |r| {
-            let mut x = row(Sel::Comp(r.get(0)?), "comp", r.get(1)?, r.get(2)?, String::new(), vec![]);
+            let n = nums([("volume", r.get(4)?), ("area", r.get(5)?)]);
+            let mut x = row(Sel::Comp(r.get(0)?), "comp", r.get(1)?, r.get(2)?, String::new(), n);
             // a lift landing door is a door of its family, not an opening: a filter tells them apart
             if let Some(c) = r.get::<_, Option<String>>(3)?.filter(|c| !c.is_empty()) {
                 x.props.push((FAMILY_CATEGORY.to_string(), c));

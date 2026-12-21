@@ -222,7 +222,7 @@ pub fn value_text(ed: &Editor, kind: MeasureKind, v: MeasureValue) -> String {
                 crate::units::display_length(x, ed.tool.units)
             }
             MeasureKind::Area => format!("{x:.2} {}", if ru { "\u{43c}\u{b2}" } else { "m²" }),
-            MeasureKind::Volume => format!("{x:.2} {}", if ru { "\u{43c}\u{b3}" } else { "m³" }),
+            MeasureKind::Volume => crate::unit_text::vol(x, ru, ed.tool.units),
             MeasureKind::Angle => format!("{x:.1}°"),
             MeasureKind::Slope => format!("{x:.1} %"),
         },

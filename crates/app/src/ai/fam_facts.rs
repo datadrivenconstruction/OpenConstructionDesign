@@ -44,7 +44,7 @@ fn size(bx: &[[f64; 3]; 2]) -> J {
 }
 
 fn litres(v: f64) -> J {
-    json!((v * 1e6).round() / 1e3)
+    fmt::qty(v * 1e3)
 }
 
 /// The facts as the reply carries them; `keep` 2: all, 1: without the parts of further types,

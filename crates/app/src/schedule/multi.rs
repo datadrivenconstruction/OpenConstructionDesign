@@ -833,7 +833,7 @@ pub fn export_xlsx(
             Kind::Len if u == Units::Metric => "0".into(),
             Kind::Len => "0.000".into(),
             Kind::Area if ad > 0 => format!("0.{}", "0".repeat(ad)),
-            Kind::Vol if vd > 0 => format!("0.{}", "0".repeat(vd)),
+            Kind::Vol => super::vol_format(vd),
             Kind::Pct => "0.0".into(),
             _ => String::new(),
         }))
