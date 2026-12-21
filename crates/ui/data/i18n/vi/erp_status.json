@@ -32,5 +32,6 @@
  "erp_status.under_construction": "Đang xây dựng",
  "erp_status.future": "Chưa bắt đầu",
  "erp.err.queued": "Không có kết nối với ERP. Bản sửa đổi được giữ lại và sẽ được gửi đầu tiên ở lần gửi tiếp theo.",
- "erp.err.queue_conflict": "Một bản sửa đổi đang chờ được tạo trên bản sửa đổi ERP cũ hơn và chưa được gửi. Nó nằm trong thư mục hàng đợi; hãy gửi lại từ mô hình hiện tại."
+ "erp.err.queue_conflict": "Một bản sửa đổi đang chờ được tạo trên bản sửa đổi ERP cũ hơn và chưa được gửi. Nó nằm trong thư mục hàng đợi; hãy gửi lại từ mô hình hiện tại.",
+ "erp.no_qto": "Khối lượng chưa được gửi: ERP này chưa nhận chúng"
 }

@@ -124,6 +124,7 @@ impl Core {
                 mcp_tools::PROJECT_INFO => self.project_info(),
                 mcp_tools::JOURNAL_READ => self.journal_read(&args),
                 mcp_tools::EXPORT_IFC => self.export_ifc_tool(&args),
+                mcp_tools::EXPORT_ENERGY => self.export_energy_tool(&args),
                 mcp_tools::PLAN_STATUS => self.plan_status(actor),
                 other => CmdError::from_text(&format!("unknown tool: {other}")).outcome(),
             };

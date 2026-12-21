@@ -32,5 +32,6 @@
  "erp_status.under_construction": "Sedang dibangun",
  "erp_status.future": "Belum dimulai",
  "erp.err.queued": "Tidak ada koneksi ke ERP. Revisi disimpan dan dikirim lebih dulu pada pengiriman berikutnya.",
- "erp.err.queue_conflict": "Revisi yang menunggu dibuat dari revisi ERP yang lebih lama dan tidak terkirim. Revisi itu tetap berada di folder antrean; kirim ulang dari model saat ini."
+ "erp.err.queue_conflict": "Revisi yang menunggu dibuat dari revisi ERP yang lebih lama dan tidak terkirim. Revisi itu tetap berada di folder antrean; kirim ulang dari model saat ini.",
+ "erp.no_qto": "Kuantitas tidak dikirim: ERP ini belum menerimanya"
 }

@@ -1,10 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Generated combination sets against the equations of the codes and public worked examples,
-//! with exact factor equality (factors are rounded to 1e-6, the literals are exact).
+//! Generated combination sets with exact factor equality (factors are rounded to 1e-6, the
+//! literals are exact): the expansion on packages of arbitrary numbers (`tests/data/combos`),
+//! the built-in packages against the public acts they come from.
 use std::collections::BTreeMap;
 
-use crate::combos::{self, eval, CaseIn, GenCombo, CHECK_NOTE};
+use crate::combos::{self, eval, CaseIn, GenCombo, Package, CHECK_NOTE};
+
+/// Packages with arbitrary numbers, no values of a norm.
+const FIXTURES: [(&str, &str); 7] = [
+    ("test_en", include_str!("../tests/data/combos/test_en.json")),
+    ("test_annex", include_str!("../tests/data/combos/test_annex.json")),
+    ("test_class", include_str!("../tests/data/combos/test_class.json")),
+    ("test_drop", include_str!("../tests/data/combos/test_drop.json")),
+    ("test_strength", include_str!("../tests/data/combos/test_strength.json")),
+    ("test_stress", include_str!("../tests/data/combos/test_stress.json")),
+    ("test_companion", include_str!("../tests/data/combos/test_companion.json")),
+];
+
+/// A built-in package or a fixture.
+fn package(id: &str) -> Package {
+    let mut all = combos::packages();
+    all.extend(combos::load(&FIXTURES));
+    all.into_iter().find(|p| p.id == id).unwrap_or_else(|| panic!("{id}"))
+}
 
 fn case(id: i64, cat: &str) -> CaseIn {
     CaseIn { id, name: format!("{cat}{id}"), category: cat.into() }
@@ -12,7 +31,7 @@ fn case(id: i64, cat: &str) -> CaseIn {
 
 fn gen(pkg: &str, cases: &[CaseIn], params: &[(&str, f64)]) -> Vec<GenCombo> {
     let p: BTreeMap<String, f64> = params.iter().map(|(k, v)| (k.to_string(), *v)).collect();
-    combos::package(pkg).unwrap_or_else(|| panic!("{pkg}")).generate(cases, &p).0
+    package(pkg).generate(cases, &p).0
 }
 
 /// Factor sets of a state whose rule starts with `rule`.
@@ -38,9 +57,10 @@ fn building() -> Vec<CaseIn> {
 
 #[test]
 fn every_package_parses_and_every_value_is_cited() {
-    let ps = combos::packages();
+    let mut ps = combos::packages();
+    ps.extend(combos::load(&FIXTURES));
     let ids: Vec<&str> = ps.iter().map(|p| p.id.as_str()).collect();
-    for id in ["en1990-eu", "en1990-uk", "en1990-fi", "en1990-no", "ntc2018-it", "asce7-16-lrfd", "asce7-16-asd", "cte-es", "bsl-jp", "cirsoc301-ar", "nbc-ca"] {
+    for id in ["test-en", "test-annex", "test-class", "test-drop", "ntc2018-it", "test-strength", "test-stress", "cte-es", "bsl-jp", "cirsoc301-ar", "test-companion"] {
         assert!(ids.contains(&id), "{id} missing in {ids:?}");
     }
     for p in &ps {
@@ -54,24 +74,23 @@ fn every_package_parses_and_every_value_is_cited() {
     }
 }
 
-/// EN 1990 eq. 6.10 / 6.10a / 6.10b with Table A1.1 and A1.2(B), recommended values:
-/// leading office load 1.35G + 1.5Q + 1.5*0.5 S + 1.5*0.6 W; 6.10a all accompanying
-/// 1.35G + 1.05Q + 0.75S + 0.9W; 6.10b xi 1.35 G = 0.85 x 1.35 = 1.1475 G + 1.5Q + 0.75S + 0.9W.
+/// Leading and accompanying actions: leading office load 1.7G + 2Q + 2*0.35 S + 2*0.45 W;
+/// 6.10a all accompanying 1.7G + 1.2Q + 0.7S + 0.9W; 6.10b reduced 0.8 x 1.7 = 1.36 G.
 #[test]
-fn en1990_recommended_matches_the_equations() {
-    let v = gen("en1990-eu", &building(), &[]);
-    has(&v, "uls", "en1990-eu:6.10 ", &[(1, 1.35), (2, 1.5), (3, 0.75), (4, 0.9)]);
-    has(&v, "uls", "en1990-eu:6.10 ", &[(1, 1.35), (2, 1.05), (3, 1.5), (4, 0.9)]);
-    has(&v, "uls", "en1990-eu:6.10 ", &[(1, 1.0), (2, 1.05), (3, 0.75), (4, 1.5)]);
-    has(&v, "uls", "en1990-eu:6.10a", &[(1, 1.35), (2, 1.05), (3, 0.75), (4, 0.9)]);
-    has(&v, "uls", "en1990-eu:6.10b", &[(1, 1.1475), (2, 1.5), (3, 0.75), (4, 0.9)]);
-    has(&v, "uls", "en1990-eu:GEO-C", &[(1, 1.0), (2, 1.3), (3, 0.65), (4, 0.78)]);
+fn leading_and_accompanying_actions_match_the_equations() {
+    let v = gen("test-en", &building(), &[]);
+    has(&v, "uls", "test-en:6.10 ", &[(1, 1.7), (2, 2.0), (3, 0.7), (4, 0.9)]);
+    has(&v, "uls", "test-en:6.10 ", &[(1, 1.7), (2, 1.2), (3, 2.0), (4, 0.9)]);
+    has(&v, "uls", "test-en:6.10 ", &[(1, 0.8), (2, 1.2), (3, 0.7), (4, 2.0)]);
+    has(&v, "uls", "test-en:6.10a", &[(1, 1.7), (2, 1.2), (3, 0.7), (4, 0.9)]);
+    has(&v, "uls", "test-en:6.10b", &[(1, 1.36), (2, 2.0), (3, 0.7), (4, 0.9)]);
+    has(&v, "uls", "test-en:GEO-C", &[(1, 1.1), (2, 1.4), (3, 0.49), (4, 0.63)]);
     // SLS 6.14b / 6.15b / 6.16b
-    has(&v, "sls_char", "", &[(1, 1.0), (2, 1.0), (3, 0.5), (4, 0.6)]);
-    has(&v, "sls_freq", "", &[(1, 1.0), (2, 0.5)]);
-    has(&v, "sls_freq", "", &[(1, 1.0), (2, 0.3), (4, 0.2)]);
-    has(&v, "sls_freq", "", &[(1, 1.0), (2, 0.3), (3, 0.2)]);
-    assert_eq!(sets(&v, "sls_qp", ""), vec![vec![(1, 1.0)], vec![(1, 1.0), (2, 0.3)]]);
+    has(&v, "sls_char", "", &[(1, 1.0), (2, 1.0), (3, 0.35), (4, 0.45)]);
+    has(&v, "sls_freq", "", &[(1, 1.0), (2, 0.4)]);
+    has(&v, "sls_freq", "", &[(1, 1.0), (2, 0.25), (4, 0.1)]);
+    has(&v, "sls_freq", "", &[(1, 1.0), (2, 0.25), (3, 0.15)]);
+    assert_eq!(sets(&v, "sls_qp", ""), vec![vec![(1, 1.0)], vec![(1, 1.0), (2, 0.25)]]);
     // 2 leads x 2 G x (2 x 2 x 2 presence of the other two) etc.: never a duplicate
     let mut keys: Vec<String> = v.iter().map(|c| format!("{} {:?}", c.state, c.terms)).collect();
     let n = keys.len();
@@ -82,150 +101,186 @@ fn en1990_recommended_matches_the_equations() {
     assert!(v.iter().any(|c| c.name == "ULS 1") && v.iter().any(|c| c.name == "SLS qp 2"));
 }
 
-/// Accidental 6.11b: G + Ad + psi1 Q1 + psi2 Qi; seismic 6.12b: G + AEd + psi2 Qi.
+/// Accidental: G + Ad + psi1 Q1 + psi2 Qi; seismic: G + AEd + psi2 Qi.
 #[test]
-fn en1990_accidental_and_seismic() {
+fn accidental_and_seismic() {
     let mut c = building();
     c.push(case(5, "accidental"));
     c.push(case(6, "seismic"));
-    let v = gen("en1990-eu", &c, &[]);
+    let v = gen("test-en", &c, &[]);
     // psi2 of snow and wind is 0: they drop out
-    has(&v, "accidental", "", &[(1, 1.0), (2, 0.5), (5, 1.0)]);
-    has(&v, "accidental", "", &[(1, 1.0), (2, 0.3), (4, 0.2), (5, 1.0)]);
-    has(&v, "seismic", "", &[(1, 1.0), (2, 0.3), (6, 1.0)]);
+    has(&v, "accidental", "", &[(1, 1.0), (2, 0.4), (5, 1.0)]);
+    has(&v, "accidental", "", &[(1, 1.0), (2, 0.25), (4, 0.1), (5, 1.0)]);
+    has(&v, "seismic", "", &[(1, 1.0), (2, 0.25), (6, 1.0)]);
     assert!(sets(&v, "seismic", "").iter().all(|t| !t.iter().any(|x| x.0 == 5)));
     assert!(sets(&v, "uls", "").iter().all(|t| !t.iter().any(|x| x.0 == 5 || x.0 == 6)));
 }
 
-/// EN 1991-1-1 3.3.2(1): roof imposed load never with snow or wind.
+/// Excluded pairs of a package: roof imposed load never with snow or wind.
 #[test]
 fn roof_imposed_never_with_snow_or_wind() {
     let c = vec![case(1, "permanent"), case(2, "imposed_roof"), case(3, "snow"), case(4, "wind")];
-    let v = gen("en1990-eu", &c, &[]);
+    let v = gen("test-en", &c, &[]);
     for t in sets(&v, "uls", "") {
         let p = |id| t.iter().any(|x| x.0 == id);
         assert!(!(p(2) && (p(3) || p(4))), "{t:?}");
     }
-    has(&v, "uls", "en1990-eu:6.10 ", &[(1, 1.35), (2, 1.5)]);
+    has(&v, "uls", "test-en:6.10 ", &[(1, 1.7), (2, 2.0)]);
 }
 
 /// Cases of one category are alternatives: two wind directions never act together.
 #[test]
 fn cases_of_one_category_are_alternatives() {
     let c = vec![case(1, "permanent"), case(4, "wind"), case(5, "wind")];
-    let v = gen("en1990-eu", &c, &[]);
+    let v = gen("test-en", &c, &[]);
     assert!(sets(&v, "uls", "").iter().all(|t| !(t.iter().any(|x| x.0 == 4) && t.iter().any(|x| x.0 == 5))));
-    has(&v, "uls", "en1990-eu:6.10 ", &[(1, 1.0), (5, 1.5)]);
+    has(&v, "uls", "test-en:6.10 ", &[(1, 0.8), (5, 2.0)]);
 }
 
-/// UK National Annex worked values (The Concrete Centre, "How to design concrete structures
-/// using Eurocode 2", ch. 1, combination table): 6.10 1.35Gk + 1.5Qk, 6.10a 1.35Gk + 1.5 psi0 Qk
-/// = 1.35Gk + 1.05Qk (office), 6.10b 1.25Gk + 1.5Qk, which is xi 1.35 = 0.925 x 1.35 = 1.24875 rounded
-/// (NA.2.2.3.2 gives xi, so the exact product is kept); wind psi0 = 0.5 (Table NA.A1.1).
+/// A package over a base: its psi row and one patched rule replace the base's, the rest stays.
+/// 6.10b takes 0.9 x 1.7 = 1.53, the exact product.
 #[test]
-fn uk_annex_worked_example() {
+fn annex_over_a_base_worked_example() {
     let c = vec![case(1, "permanent"), case(2, "imposed_office")];
-    let v = gen("en1990-uk", &c, &[]);
-    has(&v, "uls", "en1990-uk:6.10 ", &[(1, 1.35), (2, 1.5)]);
-    has(&v, "uls", "en1990-uk:6.10a", &[(1, 1.35), (2, 1.05)]);
-    has(&v, "uls", "en1990-uk:6.10b", &[(1, 1.24875), (2, 1.5)]);
-    let v = gen("en1990-uk", &building(), &[]);
-    has(&v, "uls", "en1990-uk:6.10b", &[(1, 1.24875), (2, 1.5), (3, 0.75), (4, 0.75)]);
+    let v = gen("test-annex", &c, &[]);
+    has(&v, "uls", "test-annex:6.10 ", &[(1, 1.7), (2, 2.0)]);
+    has(&v, "uls", "test-annex:6.10a", &[(1, 1.7), (2, 1.2)]);
+    has(&v, "uls", "test-annex:6.10b", &[(1, 1.53), (2, 2.0)]);
+    let v = gen("test-annex", &building(), &[]);
+    has(&v, "uls", "test-annex:6.10b", &[(1, 1.53), (2, 2.0), (3, 0.7), (4, 1.1)]);
 }
 
-/// Finland: 6.10a permanent only 1.35 KFI G; 6.10b 1.15 KFI G + 1.5 KFI Q, G inf 0.9.
+/// A class factor as a parameter: 6.10a permanent only 1.7 KFI G; 6.10b 1.25 KFI G + 2 KFI Q.
 #[test]
-fn finland_kfi_and_snow_psi() {
-    let v = gen("en1990-fi", &building(), &[("KFI", 1.1)]);
-    assert_eq!(sets(&v, "uls", "en1990-fi:6.10a"), vec![vec![(1, 0.9)], vec![(1, 1.485)]]);
-    has(&v, "uls", "en1990-fi:6.10b", &[(1, 1.265), (2, 1.65), (3, 1.155), (4, 0.99)]);
-    has(&v, "uls", "en1990-fi:6.10b", &[(1, 0.9), (3, 1.65)]);
-    assert!(sets(&v, "uls", "en1990-fi:6.10 ").is_empty());
-    has(&gen("en1990-fi", &building(), &[]), "uls", "en1990-fi:6.10b", &[(1, 1.15), (2, 1.5)]);
+fn class_factor_and_snow_psi() {
+    let v = gen("test-class", &building(), &[("KFI", 1.1)]);
+    assert_eq!(sets(&v, "uls", "test-class:6.10a"), vec![vec![(1, 0.9)], vec![(1, 1.87)]]);
+    has(&v, "uls", "test-class:6.10b", &[(1, 1.375), (2, 2.2), (3, 1.32), (4, 0.99)]);
+    has(&v, "uls", "test-class:6.10b", &[(1, 0.9), (3, 2.2)]);
+    assert!(sets(&v, "uls", "test-class:6.10 ").is_empty());
+    has(&gen("test-class", &building(), &[]), "uls", "test-class:6.10b", &[(1, 1.25), (2, 2.0)]);
 }
 
 #[test]
-fn norway_and_italy() {
-    let v = gen("en1990-no", &building(), &[]);
-    has(&v, "uls", "en1990-no:6.10b", &[(1, 1.2), (3, 1.5), (4, 0.9)]);
-    has(&v, "uls", "en1990-no:6.10a", &[(1, 1.35), (2, 1.05), (3, 1.05), (4, 0.9)]);
+fn dropped_rule_and_italy() {
+    let v = gen("test-drop", &building(), &[]);
+    has(&v, "uls", "test-drop:6.10b", &[(1, 1.19), (3, 2.0), (4, 0.9)]);
+    has(&v, "uls", "test-drop:6.10a", &[(1, 1.7), (2, 1.2), (3, 1.3), (4, 0.9)]);
+    assert!(sets(&v, "uls", "test-drop:6.10 ").is_empty());
     let v = gen("ntc2018-it", &building(), &[]);
     has(&v, "uls", "ntc2018-it:6.10 ", &[(1, 1.3), (2, 1.5), (3, 0.75), (4, 0.9)]);
     assert!(sets(&v, "uls", "ntc2018-it:6.10a").is_empty());
 }
 
-/// ASCE 7-16 2.3.1 with D, L, S, W: the full strength set, exactly.
+/// Fixed formulas with D, L, S, W: the full strength set, exactly.
 #[test]
-fn asce7_lrfd_full_set() {
+fn formula_full_set() {
     let c = vec![case(1, "permanent"), case(2, "imposed_office"), case(3, "snow"), case(4, "wind")];
-    let v = gen("asce7-16-lrfd", &c, &[]);
+    let v = gen("test-strength", &c, &[]);
     let mut want = vec![
-        vec![(1, 1.4)],
-        vec![(1, 1.2), (2, 1.6)],
-        vec![(1, 1.2), (2, 1.6), (3, 0.5)],
-        vec![(1, 1.2), (3, 1.6)],
-        vec![(1, 1.2), (2, 1.0), (3, 1.6)],
-        vec![(1, 1.2), (3, 1.6), (4, 0.5)],
-        vec![(1, 1.2), (4, 1.0)],
-        vec![(1, 1.2), (2, 1.0), (4, 1.0)],
-        vec![(1, 1.2), (3, 0.5), (4, 1.0)],
-        vec![(1, 1.2), (2, 1.0), (3, 0.5), (4, 1.0)],
-        vec![(1, 0.9), (4, 1.0)],
+        vec![(1, 1.45)],
+        vec![(1, 1.15), (2, 1.75)],
+        vec![(1, 1.15), (2, 1.75), (3, 0.55)],
+        vec![(1, 1.15), (3, 1.75)],
+        vec![(1, 1.15), (2, 1.05), (3, 1.75)],
+        vec![(1, 1.15), (3, 1.75), (4, 0.6)],
+        vec![(1, 1.15), (4, 1.25)],
+        vec![(1, 1.15), (2, 1.05), (4, 1.25)],
+        vec![(1, 1.15), (3, 0.55), (4, 1.25)],
+        vec![(1, 1.15), (2, 1.05), (3, 0.55), (4, 1.25)],
+        vec![(1, 0.85), (4, 1.25)],
     ];
     want.sort_by(|a, b| a.partial_cmp(b).unwrap());
     assert_eq!(sets(&v, "uls", ""), want);
 }
 
-/// ASCE 7-16 2.3.6 and 2.4.5 with SDS = 0.5, rho = 1.3: (1.2 + 0.1) D + 1.3 QE + L + 0.2 S,
-/// (0.9 - 0.1) D + 1.3 QE; ASD (1 + 0.07) D + 0.91 QE, (0.6 - 0.07) D + 0.91 QE.
+/// Parameters in factors, SDS = 0.5 and rho = 1.3: (1.15 + 0.2) D + 1.3 E + 1.05 L + 0.3 S,
+/// (0.85 - 0.2) D + 1.3 E; the package over it (1.1 + 0.1) D + 1.04 E, (0.55 - 0.1) D + 1.04 E.
 #[test]
-fn asce7_seismic_needs_sds() {
+fn seismic_formula_needs_its_parameter() {
     let c = vec![case(1, "permanent"), case(2, "imposed_office"), case(3, "snow"), case(7, "seismic")];
-    let (v, iss) = combos::package("asce7-16-lrfd").unwrap().generate(&c, &BTreeMap::new());
+    let (v, iss) = package("test-strength").generate(&c, &BTreeMap::new());
     assert!(sets(&v, "seismic", "").is_empty());
     assert!(iss.iter().any(|i| i.code == "combo_param"), "{iss:?}");
-    let v = gen("asce7-16-lrfd", &c, &[("SDS", 0.5), ("rho", 1.3)]);
-    has(&v, "seismic", "", &[(1, 1.3), (2, 1.0), (3, 0.2), (7, 1.3)]);
-    has(&v, "seismic", "", &[(1, 0.8), (7, 1.3)]);
-    let v = gen("asce7-16-asd", &c, &[("SDS", 0.5), ("rho", 1.3)]);
-    has(&v, "seismic", "", &[(1, 1.07), (7, 0.91)]);
-    has(&v, "seismic", "", &[(1, 0.53), (7, 0.91)]);
-    has(&v, "seismic", "", &[(1, 1.0525), (2, 0.75), (3, 0.75), (7, 0.6825)]);
+    let v = gen("test-strength", &c, &[("SDS", 0.5), ("rho", 1.3)]);
+    has(&v, "seismic", "", &[(1, 1.35), (2, 1.05), (3, 0.3), (7, 1.3)]);
+    has(&v, "seismic", "", &[(1, 0.65), (7, 1.3)]);
+    let v = gen("test-stress", &c, &[("SDS", 0.5), ("rho", 1.3)]);
+    has(&v, "seismic", "", &[(1, 1.2), (7, 1.04)]);
+    has(&v, "seismic", "", &[(1, 0.45), (7, 1.04)]);
+    has(&v, "seismic", "", &[(1, 1.15), (2, 0.8), (3, 0.8), (7, 0.78)]);
 }
 
-/// ASCE 7-16 2.4.1 combinations 4 and 6: D + 0.75L + 0.75S, D + 0.75L + 0.45W + 0.75S.
+/// Rules of a package replace those of its base: 1.1D + 0.8L + 0.8S, with 0.8 x 0.65 W.
 #[test]
-fn asce7_asd_set() {
+fn rules_over_a_base_replace_its_set() {
     let c = vec![case(1, "permanent"), case(2, "imposed_office"), case(3, "snow"), case(4, "wind")];
-    let v = gen("asce7-16-asd", &c, &[]);
-    has(&v, "uls", "", &[(1, 1.0)]);
-    has(&v, "uls", "", &[(1, 1.0), (2, 0.75), (3, 0.75)]);
-    has(&v, "uls", "", &[(1, 1.0), (2, 0.75), (3, 0.75), (4, 0.45)]);
-    has(&v, "uls", "", &[(1, 0.6), (4, 0.6)]);
-    assert!(sets(&v, "uls", "").iter().all(|t| t.iter().all(|x| x.1 != 1.4)));
+    let v = gen("test-stress", &c, &[]);
+    has(&v, "uls", "", &[(1, 1.1)]);
+    has(&v, "uls", "", &[(1, 1.1), (2, 0.8), (3, 0.8)]);
+    has(&v, "uls", "", &[(1, 1.1), (2, 0.8), (3, 0.8), (4, 0.52)]);
+    has(&v, "uls", "", &[(1, 0.55), (4, 0.65)]);
+    assert!(sets(&v, "uls", "").iter().all(|t| t.iter().all(|x| x.1 != 1.45)));
+}
+
+/// Every number of a built-in package comes from an act its state publishes free of charge,
+/// and the package stands alone: nothing is taken over from another norm.
+#[test]
+fn built_in_packages_name_only_public_acts() {
+    let allowed = [
+        ("ntc2018-it", "https://www.gazzettaufficiale.it/"),
+        ("cte-es", "https://www.codigotecnico.org/"),
+        ("bsl-jp", "https://laws.e-gov.go.jp/"),
+        ("cirsoc301-ar", "https://www.inti.gob.ar/"),
+    ];
+    let files = combos::built_in();
+    assert_eq!(files.len(), allowed.len());
+    for j in files {
+        let id = j["id"].as_str().unwrap();
+        let host = allowed.iter().find(|a| a.0 == id).unwrap_or_else(|| panic!("{id} is not on the list")).1;
+        assert!(!j.contains_key("base"), "{id} takes values over from another package");
+        let src = j["sources"].as_object().unwrap();
+        for (k, v) in src {
+            assert!(v["url"].as_str().unwrap().starts_with(host), "{id}: source {k}");
+            assert!(v.get("copy").is_none(), "{id}: source {k} names a copy");
+        }
+        let mut rows: Vec<&serde_json::Value> = vec![];
+        for key in ["rules", "exclusive"] {
+            rows.extend(j.get(key).and_then(|x| x.as_array()).into_iter().flatten());
+        }
+        for key in ["psi", "params"] {
+            rows.extend(j.get(key).and_then(|x| x.as_object()).into_iter().flat_map(|m| m.values()));
+        }
+        assert!(!rows.is_empty());
+        for r in rows {
+            assert!(r["source"].as_str().is_some_and(|x| src.contains_key(x)), "{id}: {r} has no source of the package");
+            assert!(r["clause"].as_str().is_some_and(|x| !x.is_empty()), "{id}: {r} has no clause");
+        }
+    }
 }
 
 #[test]
 fn country_defaults_and_gaps() {
-    for (c, p) in [("uk", "en1990-uk"), ("fi", "en1990-fi"), ("no", "en1990-no"), ("it", "ntc2018-it"), ("us", "asce7-16-lrfd"), ("es", "cte-es"), ("jp", "bsl-jp"), ("ar", "cirsoc301-ar"), ("ca", "nbc-ca")] {
+    for (c, p) in [("it", "ntc2018-it"), ("es", "cte-es"), ("jp", "bsl-jp"), ("ar", "cirsoc301-ar")] {
         let (pkg, iss) = combos::package_for_country(c);
         assert_eq!(pkg.map(|x| x.id), Some(p.to_string()));
         assert!(iss.is_empty());
     }
-    let (pkg, iss) = combos::package_for_country("nl");
-    assert_eq!(pkg.map(|x| x.id).as_deref(), Some("en1990-eu"));
-    assert_eq!(iss[0].code, "combo_na_missing");
-    let (pkg, iss) = combos::package_for_country("au");
-    assert!(pkg.is_none() && iss[0].code == "combo_no_package");
+    // no package: said so, never the numbers of another norm
+    for c in ["nl", "at", "uk", "fi", "no", "us", "ca", "au", "tw"] {
+        let (pkg, iss) = combos::package_for_country(c);
+        assert!(pkg.is_none() && iss.len() == 1 && iss[0].code == "combo_no_package", "{c}");
+        assert!(!iss[0].note.is_empty() && iss[0].key == c);
+    }
 }
 
 #[test]
 fn uncovered_category_is_reported_not_dropped_silently() {
     let c = vec![case(1, "permanent"), case(2, "temperature")];
-    let (v, iss) = combos::package("asce7-16-lrfd").unwrap().generate(&c, &BTreeMap::new());
+    let (v, iss) = package("test-strength").generate(&c, &BTreeMap::new());
     assert!(iss.iter().any(|i| i.code == "combo_category" && i.key == "lc:2"));
     assert!(v.iter().all(|c| c.terms.iter().all(|x| x.0 != 2)));
-    let (v, _) = combos::package("en1990-eu").unwrap().generate(&[], &BTreeMap::new());
+    let (v, _) = package("test-en").generate(&[], &BTreeMap::new());
     assert!(v.is_empty());
 }
 
@@ -269,12 +324,12 @@ fn governing_combination_per_member() {
     assert!(g.iter().all(|x| x.check == CHECK_NOTE && x.member == 0));
     // only combination a considered: it governs everything
     assert!(combos::governing(&sol, &[0]).iter().all(|x| x.combo == 0));
-    let pkg = combos::package("en1990-eu").unwrap();
+    let pkg = package("test-en");
     let cases = building();
-    let gc = gen("en1990-eu", &cases, &[]);
+    let gc = gen("test-en", &cases, &[]);
     let r = combos::report_section(&pkg, &cases, &gc[..2], &g, &["a".into(), "b".into(), "c".into()], &["m:beam:1".into()]);
     assert!(r.contains(CHECK_NOTE) && r.contains("Governing combination per member") && r.contains("| m:beam:1 | N |"));
-    assert!(r.contains("Table A1.2(B)") && r.contains("1.35 permanent1"));
+    assert!(r.contains("test table 1") && r.contains("1.7 permanent1"));
 }
 
 #[test]
@@ -305,15 +360,15 @@ fn apply_replaces_only_unlocked_generated_combos() {
     };
     m.add_load_combo(&hand).unwrap();
     let cases = combos::cases_of(&m).unwrap();
-    let pkg = combos::package("en1990-uk").unwrap();
+    let pkg = package("test-annex");
     let (gc, _) = pkg.generate(&cases, &BTreeMap::new());
     combos::apply(&mut m, &gc).unwrap();
     combos::apply(&mut m, &gc).unwrap();
     let all = m.load_combos().unwrap();
     assert_eq!(all.iter().filter(|c| c.generated).count(), gc.len());
     assert!(all.iter().any(|c| !c.generated && c.name == "ULS 1"));
-    assert!(all.iter().any(|c| c.name == "ULS 1 (gen)" && c.rule.as_deref().unwrap_or("").starts_with("en1990-uk:")));
-    assert!(all.iter().any(|c| c.terms == vec![(ids[0], 1.24875), (ids[1], 1.5)]));
+    assert!(all.iter().any(|c| c.name == "ULS 1 (gen)" && c.rule.as_deref().unwrap_or("").starts_with("test-annex:")));
+    assert!(all.iter().any(|c| c.terms == vec![(ids[0], 1.53), (ids[1], 2.0)]));
 }
 
 /// CTE DB SE 4.2.2 (4.3), Tabla 4.1 (1.35 / 0.80), Tabla 4.2 (wind psi1 0.5); storage has no
@@ -323,7 +378,7 @@ fn spain_cte() {
     let mut c = building();
     c.push(case(5, "accidental"));
     c.push(case(8, "imposed_storage"));
-    let (v, iss) = combos::package("cte-es").unwrap().generate(&c, &BTreeMap::new());
+    let (v, iss) = package("cte-es").generate(&c, &BTreeMap::new());
     has(&v, "uls", "cte-es:6.10 ", &[(1, 1.35), (2, 1.5), (3, 0.75), (4, 0.9)]);
     has(&v, "uls", "cte-es:6.10 ", &[(1, 0.8), (4, 1.5)]);
     has(&v, "accidental", "", &[(1, 1.0), (2, 0.3), (4, 0.5), (5, 1.0)]);
@@ -365,17 +420,65 @@ fn argentina_cirsoc_301() {
     has(&v, "seismic", "", &[(1, 1.2), (2, 0.5), (3, 0.2), (7, 1.0)]);
 }
 
-/// Table 4.1.3.2.-A cases 1-5.
+/// Companion actions on arbitrary numbers, load and snow as alternatives beside wind.
 #[test]
-fn canada_table_4_1_3_2() {
+fn companion_formulas() {
     let c = vec![case(1, "permanent"), case(2, "imposed_office"), case(3, "snow"), case(4, "wind"), case(7, "seismic")];
-    let v = gen("nbc-ca", &c, &[]);
-    has(&v, "uls", "", &[(1, 1.4)]);
-    has(&v, "uls", "", &[(1, 1.25), (2, 1.5), (3, 0.5)]);
-    has(&v, "uls", "", &[(1, 1.25), (2, 1.5), (4, 0.4)]);
-    has(&v, "uls", "", &[(1, 0.9), (3, 1.5), (4, 0.4)]);
-    has(&v, "uls", "", &[(1, 1.25), (2, 0.5), (4, 1.4)]);
-    has(&v, "uls", "", &[(1, 0.9), (4, 1.4)]);
-    has(&v, "seismic", "", &[(1, 1.0), (2, 0.5), (3, 0.25), (7, 1.0)]);
-    assert!(sets(&v, "uls", "").iter().all(|t| !(t.contains(&(2, 0.5)) && t.contains(&(3, 0.5)))));
+    let v = gen("test-companion", &c, &[]);
+    has(&v, "uls", "", &[(1, 1.45)]);
+    has(&v, "uls", "", &[(1, 1.3), (2, 1.65), (3, 0.55)]);
+    has(&v, "uls", "", &[(1, 1.3), (2, 1.65), (4, 0.35)]);
+    has(&v, "uls", "", &[(1, 0.85), (3, 1.65), (4, 0.35)]);
+    has(&v, "uls", "", &[(1, 1.3), (2, 0.55), (4, 1.35)]);
+    has(&v, "uls", "", &[(1, 0.85), (4, 1.35)]);
+    has(&v, "seismic", "", &[(1, 1.05), (2, 0.45), (3, 0.2), (7, 1.05)]);
+    assert!(sets(&v, "uls", "").iter().all(|t| !(t.contains(&(2, 0.55)) && t.contains(&(3, 0.55)))));
+}
+
+/// A project saved with combinations of a package that is no longer built in opens with them,
+/// and a new package replaces only the unlocked ones.
+#[test]
+fn project_with_a_removed_package_opens() {
+    let dir = std::env::temp_dir().join(format!("ddc_combo_old_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("old.ddc");
+    let path = path.to_str().unwrap();
+    let old = |name: &str, locked, terms| ddc_model::LoadCombo {
+        id: 0,
+        name: name.into(),
+        state: "uls".into(),
+        generated: true,
+        rule: Some("en1990-uk:6.10b lead=imposed".into()),
+        locked,
+        src: "generated".into(),
+        terms,
+    };
+    let g = {
+        let mut m = ddc_model::Model::open(path).unwrap();
+        let lc = ddc_model::LoadCase {
+            id: 0,
+            name: "G".into(),
+            category: "permanent".into(),
+            self_weight: false,
+            note: String::new(),
+            locked: false,
+            src: "manual".into(),
+        };
+        let g = m.add_load_case(&lc).unwrap();
+        m.add_load_combo(&old("ULS 1", true, vec![(g, 1.61)])).unwrap();
+        m.add_load_combo(&old("ULS 2", false, vec![(g, 0.77)])).unwrap();
+        g
+    };
+    let mut m = ddc_model::Model::open(path).unwrap();
+    let all = m.load_combos().unwrap();
+    assert_eq!(all.len(), 2);
+    assert!(all.iter().all(|c| c.rule.as_deref() == Some("en1990-uk:6.10b lead=imposed")));
+    assert!(all.iter().any(|c| c.terms == vec![(g, 1.61)]));
+    assert!(combos::package("en1990-uk").is_none());
+    let gc = gen("ntc2018-it", &combos::cases_of(&m).unwrap(), &[]);
+    combos::apply(&mut m, &gc).unwrap();
+    let all = m.load_combos().unwrap();
+    assert!(all.iter().any(|c| c.terms == vec![(g, 1.61)]) && !all.iter().any(|c| c.terms == vec![(g, 0.77)]));
+    drop(m);
+    let _ = std::fs::remove_dir_all(&dir);
 }

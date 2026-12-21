@@ -32,5 +32,6 @@
  "erp_status.under_construction": "施工中",
  "erp_status.future": "未着手",
  "erp.err.queued": "ERP に接続できません。リビジョンは保存され、次回の送信で最初に送られます。",
- "erp.err.queue_conflict": "待機中のリビジョンは古い ERP リビジョンを元に作られたため送信されませんでした。queue フォルダーに残ります。現在のモデルから再度送信してください。"
+ "erp.err.queue_conflict": "待機中のリビジョンは古い ERP リビジョンを元に作られたため送信されませんでした。queue フォルダーに残ります。現在のモデルから再度送信してください。",
+ "erp.no_qto": "数量は送信されませんでした：この ERP はまだ数量を受け取れません"
 }

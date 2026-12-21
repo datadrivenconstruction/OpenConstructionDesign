@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "Öppna en familjefil (.fam, .ddcf), kontrollera den och lägg till den i Mitt bibliotek",
  "ux_library.from_file_off": "Här finns ingen biblioteksmapp: familjefiler läses in i skrivbordsappen",
  "ux_library.file_filter": "Familjefiler",
+ "ux_library.part_filter": "3D-delar (STEP, glTF, OBJ)",
  "ux_library.file_title": "Läs in en familjefil",
  "ux_library.preview": "Förhandsgranskning av {file} · familjer: {n}",
  "ux_library.add": "Lägg till i Mitt bibliotek",

@@ -32,5 +32,6 @@
  "erp_status.under_construction": "Épül",
  "erp_status.future": "Még nincs elkezdve",
  "erp.err.queued": "Nincs kapcsolat az ERP-vel. A revízió megmarad, és a következő küldésnél elsőként megy.",
- "erp.err.queue_conflict": "Egy várakozó revízió az ERP egy régebbi revíziójára épült, ezért nem lett elküldve. A várólista mappájában marad; küldje el újra az aktuális modellből."
+ "erp.err.queue_conflict": "Egy várakozó revízió az ERP egy régebbi revíziójára épült, ezért nem lett elküldve. A várólista mappájában marad; küldje el újra az aktuális modellből.",
+ "erp.no_qto": "A mennyiségek nem lettek elküldve: ez az ERP még nem fogadja őket"
 }

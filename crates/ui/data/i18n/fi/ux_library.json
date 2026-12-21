@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "Avaa perhetiedosto (.fam, .ddcf), tarkista se ja lisää se Omaan kirjastoon",
  "ux_library.from_file_off": "Täällä ei ole kirjastokansiota: perhetiedostot ladataan työpöytäsovelluksessa",
  "ux_library.file_filter": "Perhetiedostot",
+ "ux_library.part_filter": "3D-osat (STEP, glTF, OBJ)",
  "ux_library.file_title": "Lataa perhetiedosto",
  "ux_library.preview": "Esikatselu: {file} · perheitä: {n}",
  "ux_library.add": "Lisää Omaan kirjastoon",

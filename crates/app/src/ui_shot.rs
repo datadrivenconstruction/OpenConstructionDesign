@@ -47,6 +47,7 @@
 //!   doc-house         the sample house with services, footings and project data, for the text documents
 //!   doc-demo [N]      the description and the specification on new sheets, the N-th of them open, and every text document as a PDF and a Word file (house-*, documents-*) beside the script
 //!   look-demo NAME [coarse|medium|fine]  library family NAME alone on the floor at that 3D detail level
+//!   site-demo [window] a made-up hill with a ground picture and the neighbours of the demo answer, no network; `window` opens the Site window
 //!   area-demo         four rooms with DIN 277 categories, the level shown as an area plan
 //!   pc-demo WORDS     a scanned 8 x 6 m room as a point cloud; words: window plan levels dev rot pick busy go0 go1 (see pointcloud::demo)
 //!   table-demo [N]    the family editor on a size table of N sizes (40 when left out) with a row picked; 0: no table yet
@@ -117,6 +118,7 @@ const ACTIONS: &[&str] = &[
     "country",
     "country-values",
     "room-loads",
+    "modes-still",
     "drawing-set",
     "set-pdf",
     "sample-demo",
@@ -161,6 +163,7 @@ const ACTIONS: &[&str] = &[
     "select-room",
     "click-demo",
     "area-demo",
+    "site-demo",
     "scene",
     "look-demo",
     "table-demo",
@@ -674,10 +677,6 @@ pub fn run(
                 let (eye, tgt) = (at(e)?, at(t)?);
                 look(&mut app.view.camera, eye, tgt);
             }
-            "hide-cats" => {
-                let cats: std::collections::BTreeSet<String> = s.arg.split_whitespace().map(String::from).collect();
-                app.view.nav.temp = (!cats.is_empty()).then_some(crate::view3d::TempCats::Hide(cats));
-            }
             "sky" => {
                 app.view.sky = match s.arg.as_str() {
                     "off" => None,
@@ -923,6 +922,15 @@ pub fn run(
                     });
                 }
             }
+            // the mode shape shown still at its extreme with amplitude A metres: `modes-still A`
+            "modes-still" => {
+                let amp: f64 = s.arg.trim().parse().map_err(|_| err("modes-still AMPLITUDE_M"))?;
+                crate::mode_shapes::with(|v| {
+                    v.on = true;
+                    v.playing = false;
+                    v.amp = amp;
+                });
+            }
             "drawing-set" => {
                 crate::sheet_view::drawing_set_at(&mut app.ed, &s.arg, app.sh.cat.lang).map_err(|e| err(&e))?;
             }
@@ -1014,6 +1022,15 @@ pub fn run(
             "area-demo" => {
                 crate::shot_scenes::area_floor(&mut app.ed).map_err(|e| err(&e))?;
                 app.plan.fit(&app.ed);
+            }
+            "site-demo" => {
+                crate::site_map::demo_load(&mut app.ed).map_err(|e| err(&e))?;
+                app.ed.topo.window_open = s.arg.trim() == "window";
+                app.ed.topo.lang = Some(app.sh.cat.lang);
+                app.ed.topo.site_buf = None;
+                if let Some(m) = crate::site_ctx::middle(&mut app.ed) {
+                    (app.plan.center, app.plan.scale) = (ddc_geom::v2(m[0], m[1]), 3.2);
+                }
             }
             "frame-comps" => {
                 if app.view.needs_fit() {
@@ -1308,6 +1325,25 @@ shot a.png").is_ok());
         std::fs::remove_file(&p).ok();
         assert!(msg.contains("damaged or is not a project file"), "{msg}");
         assert!(!msg.contains("SqliteFailure"), "{msg}");
+    }
+
+    /// The site demo loads the made-up place: the hill as terrain, a ground picture, the neighbours of the demo answer, an answer for the probe.
+    #[test]
+    fn site_demo_loads_terrain_ground_neighbours_and_the_probe_answer() {
+        crate::editor::ops_run::set_thread_exec(Some(std::sync::Arc::new(crate::ops_exec::ModelExec)));
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        crate::site_map::demo_load(&mut ed).unwrap();
+        let layers = ed.model.site_layers().unwrap();
+        assert_eq!(layers.len(), 2, "{layers:?}");
+        assert!(layers.iter().any(|l| l.n_items == 9) && layers.iter().any(|l| l.n_items >= 48));
+        assert!(ed.model.toposolids().unwrap().iter().any(|t| t.1.starts_with(ddc_io::site::web::MAP_TERRAIN)));
+        let a = ed.map.probe.answer.as_ref().unwrap();
+        assert!(a.nearest.as_ref().is_some_and(|n| n.1 < 60.0), "a neighbour within 60 m of the middle");
+        let (lit, free, n) = a.sun.expect("the import placed the project on the map");
+        assert!(free > 8.0 && lit < free - 0.25 && n >= 3, "{lit} {free} {n}");
+        let credit = ddc_io::site::web::project_attribution(&ed.model);
+        assert!(credit.contains("OpenStreetMap") && credit.contains("Kartverket"));
+        assert!(parse("site-demo window\nshot a.png").is_ok());
     }
 
     #[test]

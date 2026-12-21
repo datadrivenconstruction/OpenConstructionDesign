@@ -796,6 +796,12 @@ pub fn element_materials(m: &Model) -> Vec<ElemMaterial> {
         ),
     ];
     let faces = m.wall_face_areas().unwrap_or_default();
+    // a placed family has no layer table: its exact volume (bodies minus cuts) stands for it
+    for id in sql_rows(m, "SELECT id FROM comp ORDER BY id", |r| r.get::<_, i64>(0)) {
+        if let Ok(q) = m.component_quantities(id) {
+            out.push(ElemMaterial { table: "comp", id, material: "component".to_string(), volume: q.volume, area: 0.0 });
+        }
+    }
     for (table, sql) in sources {
         out.extend(sql_rows(m, sql, |r| {
             Ok(ElemMaterial {

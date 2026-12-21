@@ -1,0 +1,13 @@
+[
+ {
+  "id": "str.modal_run",
+  "icon": "",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "struct",
+  "surfaces": [],
+  "stage": "Mx",
+  "group": "rebar",
+  "once": true
+ }
+]

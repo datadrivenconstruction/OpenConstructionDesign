@@ -813,6 +813,7 @@ impl PlanView {
             ui.ctx().wants_keyboard_input(),
         );
         plan_hud::paint_axes(&painter, rect, o, t, full_axes);
+        crate::site_ctx::paint(&painter, rect, ed, t, &to_s);
         crate::topo::paint(&painter, rect, ed, t, &to_s);
         crate::clip_tools::paint(&painter, t, &to_s);
         let mut arrows: Vec<(Pos2, Pos2)> = vec![];

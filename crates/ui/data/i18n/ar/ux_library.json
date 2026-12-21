@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "افتح ملف عائلة (.fam، .ddcf) وافحصه وأضفه إلى مكتبتي",
  "ux_library.from_file_off": "لا يوجد مجلد مكتبة هنا: تُحمَّل ملفات العائلات في تطبيق سطح المكتب",
  "ux_library.file_filter": "ملفات العائلات",
+ "ux_library.part_filter": "أجزاء ثلاثية الأبعاد (STEP وglTF وOBJ)",
  "ux_library.file_title": "تحميل ملف عائلة",
  "ux_library.preview": "معاينة {file} · العائلات: {n}",
  "ux_library.add": "إضافة إلى مكتبتي",

@@ -9,7 +9,7 @@ use std::sync::Mutex;
 
 use ddc_app::editor::Editor;
 use ddc_app::link::erp::{self, Fail, LockView};
-use ddc_link::mock::{example_brief, Holder, MockErp};
+use ddc_link::mock::{example_brief, Holder, MockErp, ROLES_21};
 use ddc_link::{store_id, Action, ErpUrl, LinkError, MemoryTokens};
 use serde_json::json;
 
@@ -382,4 +382,100 @@ fn dir_link(erp: &MockErp, dir: &Path, revision_id: &str) -> PathBuf {
     let f = dir.join("open.ddclink");
     std::fs::write(&f, erp.link_file("open", Some(revision_id))).unwrap();
     f
+}
+
+/// One project sent twice to an ERP set up by `set`; the paths of each package as uploaded.
+fn sent_files(name: &str, set: impl Fn(&MockErp)) -> Vec<Vec<String>> {
+    let base = tmp(name);
+    let erp = MockErp::start();
+    set(&erp);
+    let store = MemoryTokens::new();
+    let mut s = erp::open_link(&link(&erp, &base, "new"), &store, &base).unwrap().session;
+    let m = s.work.join("model.ddc");
+    Editor::new_in_memory().unwrap().save_project_as(&m).unwrap();
+    let mut all = vec![];
+    for n in 1..=2 {
+        let r = s.publish_job(&m, None).unwrap().run(&mut |_| {});
+        s.published(&r);
+        let r = r.unwrap_or_else(|e| panic!("{name}: revision {n} refused: {e}"));
+        assert_eq!(r.number, n, "{name}");
+        let mut v: Vec<String> = erp.state().files.keys().filter(|k| k.0 == r.revision_id).map(|k| k.1.clone()).collect();
+        v.sort();
+        assert_eq!(r.has_role("qto"), v.iter().any(|p| p == "qto.json"), "{name}");
+        all.push(v);
+    }
+    no_contract_errors(&erp);
+    all
+}
+
+/// The files of a 2.0.8 package: the first revision, then one with a parent.
+const WITHOUT_QTO: [&[&str]; 2] = [&["elements.parquet", "geometry.glb", "model.ddc"], &["diff.json", "elements.parquet", "geometry.glb", "model.ddc"]];
+
+#[test]
+fn an_erp_that_does_not_know_quantities_gets_the_package_without_them() {
+    let sent = sent_files("qto-old", |e| {
+        let mut s = e.state();
+        s.no_status = true;
+        s.roles = Some(ROLES_21);
+    });
+    assert_eq!(sent, WITHOUT_QTO);
+}
+
+#[test]
+fn a_failed_question_about_quantities_never_stops_the_send() {
+    for (name, code, body) in [
+        ("qto-401", 401, json!({"detail": "no"})),
+        ("qto-403", 403, json!({"detail": "no"})),
+        ("qto-500", 500, json!({})),
+        ("qto-odd", 200, json!({"status": "ok"})),
+    ] {
+        let sent = sent_files(name, |e| {
+            let mut s = e.state();
+            s.status_reply = Some((code, body.clone()));
+            s.roles = Some(ROLES_21);
+        });
+        assert_eq!(sent, WITHOUT_QTO, "{name}");
+    }
+}
+
+#[test]
+fn an_erp_that_takes_quantities_gets_them_with_every_revision() {
+    let sent = sent_files("qto-new", |_| {});
+    assert_eq!(sent[0], ["elements.parquet", "geometry.glb", "model.ddc", "qto.json"]);
+    assert_eq!(sent[1], ["diff.json", "elements.parquet", "geometry.glb", "model.ddc", "qto.json"]);
+}
+
+/// The mock refuses what the released ERP refuses, so the tests above mean something.
+#[test]
+fn the_released_erp_refuses_an_unknown_role_and_an_unlisted_file() {
+    let base = tmp("qto-refused");
+    let erp = MockErp::start();
+    let store = MemoryTokens::new();
+    let s = erp::open_link(&link(&erp, &base, "new"), &store, &base).unwrap().session;
+    let m = s.work.join("model.ddc");
+    Editor::new_in_memory().unwrap().save_project_as(&m).unwrap();
+    let out = base.join("q.ddcrev");
+    let a = ddc_app::link::publish::PublishArgs {
+        file: m,
+        out: out.clone(),
+        qto: true,
+        project_id: Some(erp.project_id.clone()),
+        name: Some("p".into()),
+        ..Default::default()
+    };
+    ddc_app::link::publish::publish(&a, &mut |_| {}).unwrap();
+    erp.state().roles = Some(ROLES_21);
+    let r = s.linked.client.upload(&erp.project_id, &out);
+    assert!(matches!(&r, Err(LinkError::Rejected(t)) if t.contains("qto")), "{r:?}");
+
+    // the same package with qto.json taken out of the manifest only
+    let files = ddc_app::link::package::read_all(&out).unwrap();
+    let mut man: serde_json::Value = serde_json::from_slice(&files["manifest.json"]).unwrap();
+    man["files"].as_array_mut().unwrap().retain(|f| f["role"] != "qto");
+    let entries: Vec<(String, Vec<u8>)> = files.into_iter().map(|(k, v)| if k == "manifest.json" { (k, man.to_string().into_bytes()) } else { (k, v) }).collect();
+    let bad = base.join("unlisted.ddcrev");
+    std::fs::write(&bad, ddc_app::link::package::zip_bytes(&entries, &|_| false).unwrap()).unwrap();
+    let r = s.linked.client.upload(&erp.project_id, &bad);
+    assert!(matches!(&r, Err(LinkError::Rejected(t)) if t.contains("not listed")), "{r:?}");
+    assert!(erp.state().revisions.is_empty());
 }

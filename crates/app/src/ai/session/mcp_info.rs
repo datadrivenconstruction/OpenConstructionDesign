@@ -37,6 +37,11 @@ pub(super) fn export_dir(project: &Path) -> Option<PathBuf> {
 
 /// `dir/file` when `file` is one plain name ending in .ifc; nothing that could leave `dir`.
 pub(super) fn target_in(dir: &Path, file: &str) -> Result<PathBuf, String> {
+    target_with(dir, file, &["ifc"])
+}
+
+/// [`target_in`] for a file of one of `exts`.
+pub(super) fn target_with(dir: &Path, file: &str, exts: &[&str]) -> Result<PathBuf, String> {
     let bad = file.is_empty()
         || file.len() > 120
         || file.starts_with('.')
@@ -48,9 +53,10 @@ pub(super) fn target_in(dir: &Path, file: &str) -> Result<PathBuf, String> {
     }
     let ok_ext = Path::new(file)
         .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("ifc"));
+        .is_some_and(|e| exts.iter().any(|x| e.eq_ignore_ascii_case(x)));
     if !ok_ext || file.len() <= 4 {
-        return Err("file must end in .ifc".to_string());
+        let want: Vec<String> = exts.iter().map(|e| format!(".{e}")).collect();
+        return Err(format!("file must end in {}", want.join(" or ")));
     }
     Ok(dir.join(file))
 }
@@ -167,6 +173,62 @@ impl Core {
     }
 }
 
+impl Core {
+    /// Writes the analytical energy model into the exports folder: gbXML for `.gbxml` and `.xml`,
+    /// an EnergyPlus input file for `.idf`. The model is only read.
+    pub(super) fn export_energy_tool(&mut self, args: &J) -> ToolOutcome {
+        let refuse = |why: &str| {
+            ToolOutcome::ok(reply(&[("status", json!("refused")), ("reason", json!(why))]))
+        };
+        let Some(proj) = project() else {
+            return refuse("save the project first: the export goes into a folder next to it");
+        };
+        let Some(dir) = export_dir(&proj) else {
+            return refuse("no exports folder for this project");
+        };
+        let file = args["file"].as_str().unwrap_or_default();
+        let target = match target_with(&dir, file, &["gbxml", "xml", "idf"]) {
+            Ok(t) => t,
+            Err(e) => return refuse(&e),
+        };
+        let idf = target.extension().is_some_and(|e| e.eq_ignore_ascii_case("idf"));
+        let made = if idf {
+            ddc_io::energy::export_idf(&self.ed.model)
+        } else {
+            ddc_io::energy::export_gbxml(&self.ed.model)
+        };
+        let (text, model) = match made {
+            Ok(x) => x,
+            Err(e) => return refuse(&e),
+        };
+        if std::fs::create_dir_all(&dir).is_err() {
+            return refuse("the exports folder cannot be created");
+        }
+        if target.exists() {
+            return refuse("a file with this name already exists");
+        }
+        if let Err(e) = ddc_io::fsutil::replace_durably_bytes(&target, text.as_bytes()) {
+            return ToolOutcome::error(format!("export failed: {e}"));
+        }
+        let s = model.summary();
+        let notes: Vec<&String> = model.warnings.iter().take(10).collect();
+        ToolOutcome::ok(reply(&[
+            ("status", json!("exported")),
+            ("file", json!(file)),
+            ("format", json!(if idf { "EnergyPlus 24.2 IDF" } else { "gbXML 7.03" })),
+            ("folder", json!(dir.file_name().map(|n| n.to_string_lossy().into_owned()))),
+            ("bytes", json!(text.len())),
+            ("spaces", json!(s.spaces)),
+            ("zones", json!(s.zones)),
+            ("surfaces", json!(s.surfaces)),
+            ("openings", json!(s.openings)),
+            ("constructions", json!(s.constructions)),
+            ("floor_area_m2", json!((s.floor_area * 100.0).round() / 100.0)),
+            ("notes", json!(notes)),
+        ]))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -184,6 +246,17 @@ mod tests {
             assert!(target_in(d, bad).is_err(), "{bad:?}");
         }
         assert!(target_in(d, &format!("{}.ifc", "a".repeat(130))).is_err());
+    }
+
+    #[test]
+    fn an_energy_file_is_a_plain_name_with_one_of_its_extensions() {
+        let d = Path::new("proj.exports");
+        let ok = |f: &str| target_with(d, f, &["gbxml", "xml", "idf"]).is_ok();
+        assert!(ok("a.gbxml") && ok("a.XML") && ok("Haus 1.idf"));
+        for bad in ["a.ifc", "../a.idf", "a/b.xml", ".idf", "idf", "a.idf ", "a.txt", "C:a.xml"] {
+            assert!(!ok(bad), "{bad:?}");
+        }
+        assert_eq!(target_with(d, "a.ifc", &["gbxml", "idf"]).unwrap_err(), "file must end in .gbxml or .idf");
     }
 
     #[test]
