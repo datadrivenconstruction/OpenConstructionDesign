@@ -37,8 +37,9 @@ impl Part {
     }
 
     /// Point `p` of this part moved off its match lines, so a room name about it stands clear: by
-    /// the overlap in height, by half as much again in width.
-    fn off_lines(&self, p: P) -> P {
+    /// the overlap in height, by half as much again in width. It stays where another of the
+    /// `names` stands closer to the new place than the room it needs.
+    fn off_lines(&self, p: P, names: &[P]) -> P {
         let mut q = [p.0, p.1];
         for (x, k) in [(0, 1.5), (1, 1.0)] {
             let lap = |i: usize| if self.next[i].is_some() { (self.own[i] - self.crop[i]).abs() * k } else { 0.0 };
@@ -49,7 +50,9 @@ impl Part {
                 q[x] = if self.next[x + 2].is_some() { q[x].min(hi) } else { q[x] };
             }
         }
-        (q[0], q[1])
+        let lap = (0..4).map(|i| (self.own[i] - self.crop[i]).abs()).fold(0.0, f64::max);
+        let near = names.iter().any(|n| *n != p && (n.0 - q[0]).abs() < 2.0 * lap && (n.1 - q[1]).abs() < lap);
+        if near { p } else { (q[0], q[1]) }
     }
 
     /// Point `p`, which may stand outside the view, is on this part's side of its match lines.
@@ -134,16 +137,32 @@ fn axis(a: P, b: P, marks: (bool, bool), p: &Part) -> Option<(P, P, (bool, bool)
 /// fills stay whole; the drawing cuts them at the crop.
 pub fn show(d: &PlanView, p: &Part) -> PlanView {
     let mut prims = Vec::with_capacity(d.prims.len());
+    let names: Vec<P> = d
+        .prims
+        .iter()
+        .filter_map(|q| match q {
+            ViewPrim::RoomTag { pos, .. } => Some(*pos),
+            ViewPrim::Tag { tag } => Some(tag.head),
+            _ => None,
+        })
+        .collect();
     for q in &d.prims {
         let q = match q {
-            ViewPrim::RoomTag { pos, .. } => p.holds(*pos).then(|| {
+            // the name of a room on a plan moves off the match line where no other name stands
+            ViewPrim::RoomTag { pos, cut, .. } => p.holds(*pos).then(|| {
                 let mut q = q.clone();
-                if let ViewPrim::RoomTag { pos, .. } = &mut q {
-                    *pos = p.off_lines(*pos);
+                if let (ViewPrim::RoomTag { pos, .. }, None) = (&mut q, cut) {
+                    *pos = p.off_lines(*pos, &names);
                 }
                 q
             }),
-            ViewPrim::Tag { tag } => p.holds(tag.head).then(|| q.clone()),
+            ViewPrim::Tag { tag } => p.holds(tag.head).then(|| {
+                let mut tag = tag.clone();
+                if tag.cat == crate::TagCat::Room {
+                    tag.head = p.off_lines(tag.head, &names);
+                }
+                ViewPrim::Tag { tag }
+            }),
             ViewPrim::Measure { a, b, .. } => p.holds(at(*a, *b, 0.5)).then(|| q.clone()),
             ViewPrim::Grid { label, a, b, bubbles } => axis(*a, *b, *bubbles, p).map(|(a, b, bubbles)| ViewPrim::Grid { label: label.clone(), a, b, bubbles }),
             ViewPrim::Level { name, elevation, a, b } => {
@@ -356,7 +375,8 @@ impl Seams {
                 }
                 ViewPrim::Tag { tag } => {
                     let v = [tag.head.0, tag.head.1][x];
-                    s.bad.push((v - 6.0 * mm, v + 6.0 * mm, THROUGH));
+                    let half = if tag.cat == crate::TagCat::Room { 10.0 } else { 6.0 };
+                    s.bad.push((v - half * mm, v + half * mm, THROUGH));
                 }
                 _ => {}
             }

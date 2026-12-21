@@ -143,20 +143,11 @@ fn a_stepped_section_shows_its_jogs_on_the_plan() {
     let (sc, mc, k) = dr.transforms[0];
     let at = |p: (f64, f64)| [sc[0] + (p.0 - mc[0]) / k, sc[1] + (p.1 - mc[1]) / k];
     for c in [at((7.0, 3.0)), at((7.0, 7.0))] {
-        // a stroke that meets a text is drawn in pieces
-        let strokes: Vec<[[f64; 2]; 2]> = dr
-            .marks
-            .iter()
-            .filter_map(|(_, x)| match x {
-                Mark::Line { pts, closed: false, layer, .. } if *layer == TAGS => Some(pts.windows(2).map(|w| [w[0], w[1]]).collect::<Vec<_>>()),
-                _ => None,
-            })
-            .flatten()
-            .filter(|s| s.iter().any(|p| (p[0] - c[0]).hypot(p[1] - c[1]) < 1e-6))
-            .collect();
-        for i in 0..2 {
-            assert!(strokes.iter().any(|s| (s[0][i] - s[1][i]).abs() > 0.5), "no corner at {c:?}: {strokes:?}");
-        }
+        let corner = dr.marks.iter().any(|(_, x)| match x {
+            Mark::Line { pts, closed: false, layer, .. } if *layer == TAGS && pts.len() == 3 => (pts[1][0] - c[0]).hypot(pts[1][1] - c[1]) < 1e-6,
+            _ => false,
+        });
+        assert!(corner, "no corner at {c:?}");
     }
 }
 

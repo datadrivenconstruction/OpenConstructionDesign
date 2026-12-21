@@ -555,16 +555,6 @@ fn draw_mark(
                     }
                 }
             }
-            // every corner of a jog is a thick angle
-            for w in legs.windows(2).filter(|w| reach(w[0].1, w[1].0) < 1e-6) {
-                let c = w[0].1;
-                let arm = |to: [f64; 2]| {
-                    let l = reach(c, to).max(1e-9);
-                    let t = (l / 2.0).min(CORNER) / l;
-                    [c[0] + (to[0] - c[0]) * t, c[1] + (to[1] - c[1]) * t]
-                };
-                pen.line(vec![arm(w[0].0), c, arm(w[1].1)], false, wt.cut, TAGS);
-            }
             for (p, out) in [(a, [-d[0], -d[1]]), (b, d)] {
                 let tip = add(p, look, 6.0);
                 pen.line(vec![p, tip], false, MARK_WEIGHT, TAGS);
@@ -647,6 +637,22 @@ pub(super) fn part_rect(dr: &super::SheetDrawing, k: usize, p: &super::view_part
     p.marks_rect(dr, k, rect, 2.0 * HEAD_R + 2.0)
 }
 
+/// Every corner of a stepped section `line` as a thick angle, those outside `crop` left out.
+fn draw_corners(pen: &mut Pen, line: &[[f64; 2]], wt: &Weights, crop: Option<[f64; 4]>) {
+    for w in line.windows(3) {
+        let c = w[1];
+        if crop.is_some_and(|r| c[0] < r[0] || c[1] < r[1] || c[0] > r[0] + r[2] || c[1] > r[1] + r[3]) {
+            continue;
+        }
+        let arm = |to: [f64; 2]| {
+            let l = (to[0] - c[0]).hypot(to[1] - c[1]).max(1e-9);
+            let t = (l / 2.0).min(CORNER) / l;
+            [c[0] + (to[0] - c[0]) * t, c[1] + (to[1] - c[1]) * t]
+        };
+        pen.line(vec![arm(w[0]), c, arm(w[2])], false, wt.cut, TAGS);
+    }
+}
+
 fn marks_on(
     dr: &mut super::SheetDrawing,
     k: usize,
@@ -679,6 +685,12 @@ fn marks_on(
             draw_mark(&mut pen, spec, &line, *rf, &wt, &dash, crop, band);
         }
         super::declutter::break_dashes(&mut dr.marks, k, from);
+        // a corner stays whole on a text too: without it the line would seem to run on
+        let mut pen = Pen { out: &mut dr.marks, vp: Some(k) };
+        for (spec, _) in marks.iter().filter(|m| m.0.kind == kind && !m.0.steps.is_empty()) {
+            let line: Vec<[f64; 2]> = ddc_model::section_steps::path(spec).into_iter().map(tf).collect();
+            draw_corners(&mut pen, &line, &wt, crop);
+        }
         // a plan without axes and dimensions has no band: the section marks make it
         if band.is_none() && dr.marks.len() > from {
             band = Some([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY]);
