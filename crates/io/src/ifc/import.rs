@@ -2178,6 +2178,12 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
     // port owners for the connections read after the loop
     let mut run_ent: HashMap<u32, usize> = HashMap::new();
     let mut comp_ent: HashMap<u32, usize> = HashMap::new();
+    let mut foreign_ports: HashMap<u32, String> = HashMap::new();
+    let mut ports_by: HashMap<u32, Vec<u32>> = HashMap::new();
+    for (&p, &e) in &port_of {
+        ports_by.entry(e).or_default().push(p);
+    }
+    ports_by.values_mut().for_each(|v| v.sort_unstable());
     let mut fitting_ent: HashSet<u32> = HashSet::new();
     let mut door_comps = 0;
     for (id, at, mut kv) in filled {
@@ -2375,8 +2381,13 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         }
         let mut listed = false;
         let mut native_err: Option<String> = None;
-        match type_fams.instance(&mut rd, e, ty, typed.get(&id).copied()) {
+        let own_ports: &[u32] = ports_by.get(&id).map_or(&[], |v| v.as_slice());
+        match type_fams.instance(&mut rd, e, ty, typed.get(&id).copied(), &props, own_ports) {
             Some(Ok(t)) => {
+                if !t.ports.is_empty() {
+                    comp_ent.insert(id, pl.comps.len());
+                    foreign_ports.extend(t.ports);
+                }
                 let level = level_for(&mut pl, storey_of(id), t.at[2]);
                 let z = t.at[2] - pl.levels[level].elevation;
                 let frame = ([t.at[0], t.at[1], z, t.rotation], false);
@@ -2484,6 +2495,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         runs: &run_ent,
         comps: &comp_ent,
         fittings: &fitting_ent,
+        ports: &foreign_ports,
     };
     pl.mep_links = mep_links::read(&mut rd, &props, &known, &pl.meps, &mut pl.report.warnings);
     pl.report.mep_links = pl.mep_links.len();

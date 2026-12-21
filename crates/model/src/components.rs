@@ -412,6 +412,8 @@ pub struct CompScene {
     pub meshes: Vec<Arc<Mesh>>,
     /// Material of every part of `meshes[k]`, indexed like `Mesh::face_of`.
     pub materials: Vec<Vec<String>>,
+    /// Colour the family gives each part, 0xRRGGBB, indexed the same; none: the material's.
+    pub colors: Vec<Vec<Option<u32>>>,
     /// Coarser pictures of `meshes[k]` (plants only): mesh, its materials per part and the
     /// error against the full body in metres, finest first.
     pub lods: Vec<Vec<(Arc<Mesh>, Vec<String>, f64)>>,
@@ -1696,6 +1698,7 @@ impl Model {
                                                 scene.simplified.push(f.name.clone());
                                             }
                                             scene.materials.push(b.parts.iter().map(|p| p.material.clone()).collect());
+                                            scene.colors.push(b.parts.iter().map(|p| p.color).collect());
                                             scene.lods.push(coarser(&f, &r, lod, &b));
                                             scene.meshes.push(Arc::new(b.mesh));
                                             by_key.insert(key, scene.meshes.len() - 1);

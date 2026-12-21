@@ -7,7 +7,7 @@
 use std::fmt::Write;
 
 use super::meshbody::MeshBody;
-use super::{Category, Family, Hosting};
+use super::{Category, Family, Hosting, Port};
 use crate::math::{v2, v3, V2, V3};
 use crate::mesh::Mesh;
 
@@ -43,6 +43,8 @@ pub struct ImportSpec {
     pub sill: Option<f64>,
     /// Build a simplified medium level when the mesh is large.
     pub lods: bool,
+    /// Connections of the source: `at` in source coordinates, `dir` out of the body.
+    pub connectors: Vec<Port>,
 }
 
 impl ImportSpec {
@@ -66,6 +68,7 @@ impl ImportSpec {
                 _ => None,
             },
             lods: true,
+            connectors: vec![],
         }
     }
     fn opening(&self) -> bool {
@@ -263,6 +266,39 @@ pub fn family_text(parts: &[MeshPart], spec: &ImportSpec) -> Result<String, Stri
     if h.len() >= 3 {
         let pts: Vec<String> = h.iter().map(|q| format!("{}, {}", sx(q.x), sy(q.y))).collect();
         let _ = writeln!(s, "symbol loop({})", pts.join(", "));
+    }
+    let mut used: Vec<String> = vec![];
+    for p in &spec.connectors {
+        let at = p.at - origin;
+        let base = ident(&p.name);
+        let mut n = base.clone();
+        let mut k = 1;
+        while used.contains(&n) {
+            k += 1;
+            n = format!("{base}_{k}");
+        }
+        let _ = write!(s, "connector {n} {}", p.domain.name());
+        if let Some(x) = p.system {
+            let _ = write!(s, " {}", x.name());
+        }
+        if let Some(x) = p.side {
+            let _ = write!(s, " {}", x.name());
+        }
+        let size = match p.height {
+            Some(h) => format!("{}, {}", len(p.size), len(h)),
+            None => len(p.size),
+        };
+        let _ = writeln!(
+            s,
+            " at({}, {}, {}) dir({:.6}, {:.6}, {:.6}) size({size})",
+            sx(at.x),
+            sy(at.y),
+            sz(at.z),
+            p.dir.x,
+            p.dir.y,
+            p.dir.z
+        );
+        used.push(n);
     }
     if opening {
         let _ = writeln!(

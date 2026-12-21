@@ -346,6 +346,8 @@ pub struct WorldPort {
     pub name: String,
     pub domain: Domain,
     pub system: Option<SystemKind>,
+    /// Way of the medium, seen from the device; None: the family does not say.
+    pub side: Option<ddc_geom::component::PortSide>,
     pub at: (f64, f64, f64),
     pub dir: (f64, f64, f64),
     /// Diameter, or the width of a rectangular connector.
@@ -899,6 +901,7 @@ impl Model {
                     name: p.name,
                     domain: p.domain,
                     system: p.system,
+                    side: p.side,
                     at,
                     dir: (d.0 - o.0, d.1 - o.1, d.2 - o.2),
                     size: p.size,

@@ -116,6 +116,10 @@ fn material_of(g: &mut Gltf, cat: &str, tag: u32, row: Option<(&str, &ddc_model:
     let Some((name, r)) = row.filter(|_| !is_translucent(t) && t & TAG_RGB == 0) else {
         return material(g, cat, tag);
     };
+    look_material(g, cat, name, r)
+}
+
+fn look_material(g: &mut Gltf, cat: &str, name: &str, r: &ddc_model::material_look::Resolved) -> usize {
     let c = |shift: u32| srgb_to_linear(((r.rgb >> shift) & 255) as f32 / 255.0);
     let alpha = match r.opacity {
         Some(o) => o.clamp(0.0, 1.0),
@@ -130,6 +134,45 @@ fn material_of(g: &mut Gltf, cat: &str, tag: u32, row: Option<(&str, &ddc_model:
         r.ior,
         json!({"category": cat, "material": name}),
     )
+}
+
+/// The body of a component in runs of one material each: its triangles sorted by run, and the
+/// material and length of every run. Empty when no part has a colour or a look of its own.
+fn part_runs(
+    g: &mut Gltf,
+    m: &Model,
+    cat: &str,
+    mesh: &ddc_geom::mesh::Mesh,
+    (names, colors): (&[String], &[Option<u32>]),
+) -> Option<(Vec<[u32; 3]>, Vec<(usize, usize)>)> {
+    let mut runs: BTreeMap<(&str, Option<u32>), Vec<[u32; 3]>> = BTreeMap::new();
+    for (i, t) in mesh.triangles.iter().enumerate() {
+        let part = mesh.face_of.get(i).copied().unwrap_or(0) as usize;
+        let key = (names.get(part).map_or("", String::as_str), colors.get(part).copied().flatten());
+        runs.entry(key).or_default().push(*t);
+    }
+    let (mut tris, mut split, mut own) = (Vec::with_capacity(mesh.triangles.len()), vec![], false);
+    for ((name, color), ts) in runs {
+        let look = m.material_look(name).ok().flatten();
+        let mat = match (color, look) {
+            (None, None) => material(g, cat, 0),
+            (None, Some(r)) => {
+                own = true;
+                look_material(g, cat, name, &r)
+            }
+            (Some(c), look) => {
+                own = true;
+                let name = format!("{name} #{c:06x}");
+                match look {
+                    Some(r) => look_material(g, cat, name.trim(), &ddc_model::material_look::Resolved { rgb: c, ..r }),
+                    None => material(g, cat, tag_rgb([(c >> 16) as u8, (c >> 8) as u8, c as u8], false)),
+                }
+            }
+        };
+        split.push((mat, ts.len()));
+        tris.extend(ts);
+    }
+    own.then_some((tris, split))
 }
 
 /// Metallic, roughness and refraction index: glass is smooth and refractive, the rest matt.
@@ -635,13 +678,12 @@ impl Steps {
     }
     for (&(k, cat), places) in &by {
         let mat = material(&mut g, cat, 0);
-        g.add_instances(
-            &format!("{cat} x{}", places.len()),
-            mat,
-            &mesh_positions(&cs.meshes[k]),
-            &cs.meshes[k].triangles,
-            places,
-        );
+        let name = format!("{cat} x{}", places.len());
+        let at = mesh_positions(&cs.meshes[k]);
+        match part_runs(&mut g, m, cat, &cs.meshes[k], (&cs.materials[k], &cs.colors[k])) {
+            Some((tris, split)) => g.add_split_instances(&name, mat, (&at, &tris), split, places),
+            None => g.add_instances(&name, mat, &at, &cs.meshes[k].triangles, places),
+        };
     }
 
     issues.sort();
@@ -776,6 +818,38 @@ mod tests {
             other["classification"],
             json!({ "DIN276": "610", "Uniclass": "Pr_40" })
         );
+    }
+
+    #[test]
+    fn family_parts_keep_their_colour_and_material_in_gltf() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let def = "family Two\nextrude A rect(0, 0, 1m, 1m) z(0, 1m) color(\"#FF0000\")\n\
+            extrude B rect(2m, 0, 3m, 1m) z(0, 1m) mat(\"Steel\") color(\"#0000FF\")\n\
+            extrude C rect(4m, 0, 5m, 1m) z(0, 1m) mat(\"Steel\")\ntype T\n";
+        let fam = ed.model.load_family(def).unwrap();
+        let ctype = ed.model.comp_types(fam).unwrap()[0].0;
+        let level = ed.level;
+        ed.model.add_component(&CompSpec::at(level, ctype, 0.0, 0.0)).unwrap();
+        ed.reload().unwrap();
+        let g = build(&mut ed, "t").unwrap().gltf;
+        let back = glb_json(&ddc_io::gltf::write_glb(&g).unwrap());
+        let n = back["nodes"].as_array().unwrap().iter().find(|n| n["extras"]["ddc"]["table"] == "comp").unwrap();
+        let prims = back["meshes"][n["mesh"].as_u64().unwrap() as usize]["primitives"].as_array().unwrap();
+        let mut seen = vec![];
+        for p in prims {
+            let m = &back["materials"][p["material"].as_u64().unwrap() as usize];
+            let c: Vec<f64> = (0..3).map(|k| m["pbrMetallicRoughness"]["baseColorFactor"][k].as_f64().unwrap()).collect();
+            seen.push((c, back["accessors"][p["indices"].as_u64().unwrap() as usize]["count"].as_u64().unwrap()));
+        }
+        assert_eq!(seen.len(), 3, "{seen:?}");
+        assert!(seen.iter().all(|s| s.1 == 36), "a box is 12 triangles: {seen:?}");
+        for want in [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]] {
+            assert!(seen.iter().any(|s| s.0 == want), "{want:?} in {seen:?}");
+        }
+        // the third body has the look of its material
+        let steel = ed.model.material_look("Steel").unwrap().expect("steel has a look").rgb;
+        let lin = srgb_to_linear(((steel >> 8) & 255) as f32 / 255.0);
+        assert!(seen.iter().any(|s| (s.0[1] - f64::from(lin)).abs() < 1e-5 && lin > 0.0), "{seen:?}");
     }
 
     #[test]

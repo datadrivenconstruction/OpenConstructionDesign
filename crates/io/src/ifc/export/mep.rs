@@ -8,11 +8,12 @@
 
 use std::collections::BTreeMap;
 
+use ddc_geom::component::PortSide;
 use ddc_geom::mep::{merge, sweep, FittingKind, Piece};
 use ddc_geom::mesh::Mesh;
 use ddc_model::{points_text, MepDomain, MepNetwork, MepShape, Model, WorldPort};
 
-use super::{list, r, real, s, text, Ctx, Geo, NONE};
+use super::{list, r, real, reals, s, text, Ctx, Geo, NONE};
 
 /// Ports per run end and system members, filled level by level.
 #[derive(Default)]
@@ -28,11 +29,14 @@ pub(super) struct MepOut {
     pub cables: BTreeMap<i64, Vec<u32>>,
 }
 
-/// A connected component port: a stored link or a port touching a network node.
+/// A connector of a placed component; `system` when a stored link or a touching run joins it
+/// to a network.
 pub(super) struct DevicePort {
     key: i64,
     port: WorldPort,
-    system: i64,
+    /// Name people see for the connector.
+    shown: String,
+    system: Option<i64>,
     flow: f64,
 }
 
@@ -45,9 +49,7 @@ pub(super) fn device_ports(model: &Model, net: &MepNetwork) -> Result<Vec<Device
             touching.insert(p.clone(), model.mep_run(a.0).map_err(e)?.system);
         }
     }
-    if touching.is_empty() && links.iter().all(|l| l.system.is_none()) {
-        return Ok(vec![]);
-    }
+    let mut families: BTreeMap<i64, ddc_geom::component::Family> = BTreeMap::new();
     let mut seen: BTreeMap<i64, i64> = BTreeMap::new();
     let mut out = vec![];
     for port in model.component_ports(None).map_err(e)? {
@@ -59,15 +61,13 @@ pub(super) fn device_ports(model: &Model, net: &MepNetwork) -> Result<Vec<Device
             .find(|l| l.comp == port.comp && l.connector == port.name)
             .and_then(|l| l.system)
             .or_else(|| touching.get(&(port.comp, port.name.clone())).copied());
-        if let Some(system) = system {
-            let flow = model.mep_port_flow(port.comp, &port.name).map_err(e)?;
-            out.push(DevicePort {
-                key,
-                port,
-                system,
-                flow,
-            });
+        let flow = model.mep_port_flow(port.comp, &port.name).map_err(e)?;
+        let ctype = model.component(port.comp).map_err(e)?.ctype;
+        if let std::collections::btree_map::Entry::Vacant(v) = families.entry(ctype) {
+            v.insert(model.component_built(port.comp, ddc_model::Lod::Coarse).map_err(e)?.0);
         }
+        let shown = families[&ctype].label(&port.name).to_string();
+        out.push(DevicePort { key, port, shown, system, flow });
     }
     Ok(out)
 }
@@ -96,12 +96,16 @@ pub(super) fn devices(
             later.push(d);
             continue;
         };
-        let Some(sys) = systems.get(&d.system) else {
-            continue;
+        let sys = d.system.and_then(|s| systems.get(&s));
+        let kind = sys.map(|s| s.kind).or(d.port.system);
+        let way = match d.port.side {
+            Some(PortSide::Inlet) => ".SINK.",
+            Some(PortSide::Outlet) => ".SOURCE.",
+            None => ".SOURCEANDSINK.",
         };
         let (x, y, z) = d.port.at;
         let pp = c.point3(x, y, z - elev);
-        let pax = c.axis3(pp, None);
+        let pax = outward(c, pp, d.port.dir);
         let ppl = c.placement(Some(g.storey_pl), pax);
         let port = c.rooted(
             "IFCDISTRIBUTIONPORT",
@@ -112,29 +116,33 @@ pub(super) fn devices(
                 s(NONE),
                 r(ppl),
                 s(NONE),
-                s(".SOURCEANDSINK."),
+                s(way),
                 s(&format!(".{}.", port_type(d.port.domain))),
-                s(&format!(".{}.", sys.kind.ifc())),
+                s(&format!(".{}.", kind.map_or("NOTDEFINED", |k| k.ifc()))),
             ],
         );
-        pset(
-            c,
-            "mep-dev-pset",
-            d.key,
-            "DDC_MepPort",
-            port,
-            vec![
-                ("Connector", format!("IFCLABEL({})", text(&d.port.name))),
-                ("System", format!("IFCLABEL({})", text(&sys.name))),
-                ("Flow", format!("IFCREAL({})", real(if d.flow.is_finite() { d.flow } else { 0.0 }))),
-            ],
-        );
+        let label = |v: &str| format!("IFCLABEL({})", text(v));
+        let mut own = vec![("Connector", label(&d.port.name))];
+        if d.shown != d.port.name {
+            own.push(("Label", label(&d.shown)));
+        }
+        if let Some(sys) = sys {
+            own.push(("System", label(&sys.name)));
+        }
+        if let Some(k) = d.port.system {
+            own.push(("Medium", label(k.name())));
+        }
+        own.push(("Flow", format!("IFCREAL({})", real(if d.flow.is_finite() { d.flow } else { 0.0 }))));
+        pset(c, "mep-dev-pset", d.key, "DDC_MepPort", port, own);
+        port_size(c, d.key, port, &d.port);
         st.comp_ports
             .insert((d.port.comp, d.port.name.clone()), port);
         nested.entry(d.port.comp).or_default().push(port);
-        let members = st.members.entry(d.system).or_default();
-        if !members.contains(&ent) {
-            members.push(ent);
+        if let Some(sys) = sys {
+            let members = st.members.entry(sys.id).or_default();
+            if !members.contains(&ent) {
+                members.push(ent);
+            }
         }
     }
     st.devices = later;
@@ -143,6 +151,45 @@ pub(super) fn devices(
         c.rel("IFCRELNESTS", "mep-dev-nest", comp, &[r(ent), list(&ports)]);
     }
     Ok(())
+}
+
+/// Placement axes of a port at `p`: z points out of the device.
+fn outward(c: &mut Ctx, p: u32, dir: (f64, f64, f64)) -> u32 {
+    let l = (dir.0 * dir.0 + dir.1 * dir.1 + dir.2 * dir.2).sqrt();
+    if !(l.is_finite() && l > 1e-9) {
+        return c.axis3(p, None);
+    }
+    let tidy = |v: f64| (v / l * 1e9).round() / 1e9 + 0.0;
+    let z = [tidy(dir.0), tidy(dir.1), tidy(dir.2)];
+    if z[2] >= 1.0 {
+        return c.axis3(p, None);
+    }
+    // x level; for a port that looks straight down any level x does
+    let flat = (z[0] * z[0] + z[1] * z[1]).sqrt();
+    let x = if flat > 1e-6 { [-z[1] / flat, z[0] / flat, 0.0] } else { [1.0, 0.0, 0.0] };
+    let dz = c.s.add("IFCDIRECTION", &[reals(&z)]);
+    let dx = c.s.add("IFCDIRECTION", &[reals(&x)]);
+    c.s.add("IFCAXIS2PLACEMENT3D", &[r(p), r(dz), r(dx)])
+}
+
+/// Nominal size of a connector in the property set the schema has for its kind of port.
+fn port_size(c: &mut Ctx, key: i64, port: u32, p: &WorldPort) {
+    let ok = |v: f64| v.is_finite() && v > 0.0;
+    if !ok(p.size) {
+        return;
+    }
+    let metres = |v: f64| format!("IFCPOSITIVELENGTHMEASURE({})", real(v));
+    let (set, fields) = match (p.domain, p.height.filter(|h| ok(*h))) {
+        (MepDomain::Pipe, _) => ("Pset_DistributionPortTypePipe", vec![("NominalDiameter", metres(p.size))]),
+        (MepDomain::Duct, None) => ("Pset_DistributionPortTypeDuct", vec![("NominalWidth", metres(p.size))]),
+        (MepDomain::Duct, Some(h)) => (
+            "Pset_DistributionPortTypeDuct",
+            vec![("NominalWidth", metres(p.size)), ("NominalHeight", metres(h))],
+        ),
+        (_, None) => ("DDC_PortSize", vec![("NominalWidth", metres(p.size))]),
+        (_, Some(h)) => ("DDC_PortSize", vec![("NominalWidth", metres(p.size)), ("NominalHeight", metres(h))]),
+    };
+    pset(c, "mep-dev-size", key, set, port, fields);
 }
 
 /// Diameter of a round section, the larger side of any other.
