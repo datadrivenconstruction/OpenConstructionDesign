@@ -404,6 +404,31 @@ pub(crate) fn start_error(port: u16, e: &std::io::Error) -> String {
     e.to_string()
 }
 
+/// The text key of a step of the connection check.
+fn step_key(name: &str) -> &'static str {
+    match name {
+        "listening" => "mcp.check.step.listening",
+        "server" => "mcp.check.step.server",
+        "handshake" => "mcp.check.step.handshake",
+        "tools" => "mcp.check.step.tools",
+        _ => "mcp.check.step.editor",
+    }
+}
+
+/// The text key of what to do next for a verdict of the connection check.
+fn next_key(v: ddc_ai::mcp::check::Verdict) -> &'static str {
+    use ddc_ai::mcp::check::Verdict;
+    match v {
+        Verdict::Ready => "mcp.check.next.ready",
+        Verdict::NotRunning => "mcp.check.next.not_running",
+        Verdict::NotOurs => "mcp.check.next.not_ours",
+        Verdict::NoToken => "mcp.check.next.no_token",
+        Verdict::TokenRejected => "mcp.check.next.token_rejected",
+        Verdict::EditorNotTaking => "mcp.check.next.editor_not_taking_calls",
+        Verdict::Broken => "mcp.check.next.broken",
+    }
+}
+
 /// The running server with its queue. Holds nothing of the model.
 pub struct McpBridge {
     handle: McpHandle,
@@ -1165,7 +1190,7 @@ impl BridgeUi {
         });
         for s in &r.steps {
             let mark = t(if s.ok { "mcp.check.mark.ok" } else { "mcp.check.mark.failed" });
-            let name = t(&format!("mcp.check.step.{}", s.name));
+            let name = t(step_key(s.name));
             // what a failed step reports is the system's own wording; the numbers of a good one stay
             let line = if s.ok && s.name != "tools" {
                 format!("{mark}: {name} ({} ms)", s.ms)
@@ -1175,7 +1200,7 @@ impl BridgeUi {
             row_hint(ui, th, &line);
         }
         let port = r.port.to_string();
-        row_hint(ui, th, &crate::tr_in(lang, &format!("mcp.check.next.{}", r.verdict.word()), &[("port", port.as_str())]));
+        row_hint(ui, th, &crate::tr_in(lang, next_key(r.verdict), &[("port", port.as_str())]));
     }
 
     fn settings_window(&mut self, app: &mut EditorApp, ctx: &egui::Context) {
@@ -1466,6 +1491,20 @@ mod tests {
             Some(McpPolicy::Confirm)
         );
         assert!(ui.ask.is_none(), "turning asking back on asks nothing");
+    }
+
+    #[test]
+    fn every_step_and_verdict_of_the_check_has_a_text_in_each_language() {
+        use ddc_ai::mcp::check::Verdict;
+        let verdicts = [Verdict::Ready, Verdict::NotRunning, Verdict::NotOurs, Verdict::NoToken, Verdict::TokenRejected, Verdict::EditorNotTaking, Verdict::Broken];
+        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::De, ddc_ui::Lang::Es, ddc_ui::Lang::Ar, ddc_ui::Lang::Ja] {
+            for k in ["listening", "server", "handshake", "tools", "editor"].map(step_key).into_iter().chain(verdicts.map(next_key)).chain(["mcp.check.mark.ok", "mcp.check.mark.failed"]) {
+                let text = crate::tr_in(lang, k, &[]);
+                assert!(!text.is_empty() && text != k, "{lang:?}: {k}");
+            }
+            let port = crate::tr_in(lang, next_key(Verdict::NotRunning), &[("port", "47621")]);
+            assert!(port.contains("47621") && !port.contains("{port}"), "{lang:?}: {port}");
+        }
     }
 
     #[test]
