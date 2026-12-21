@@ -27,6 +27,7 @@ pub fn dbl_command(sel: &[Sel]) -> Option<&'static str> {
         return Some("ctx.floor.sketch");
     }
     match one {
+        Sel::Wall(_) => Some("ctx.wall.profile"),
         Sel::Curtain(_) => Some("mod.curtain_edit"),
         Sel::Comp(_) => Some("mod.family_edit"),
         _ => None,
@@ -65,7 +66,8 @@ mod tests {
     fn double_click_needs_exactly_one_element() {
         assert_eq!(dbl_command(&[Sel::Slab(1)]), Some("ctx.floor.sketch"));
         assert_eq!(dbl_command(&[Sel::Slab(1), Sel::Slab(2)]), None);
-        assert_eq!(dbl_command(&[Sel::Wall(1)]), None);
+        assert_eq!(dbl_command(&[Sel::Wall(1)]), Some("ctx.wall.profile"));
+        assert_eq!(dbl_command(&[Sel::Opening(1)]), None);
         assert_eq!(dbl_command(&[]), None);
     }
 }
