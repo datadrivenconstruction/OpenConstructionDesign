@@ -71,15 +71,20 @@ pub fn search(q: &str) -> Vec<(String, String)> {
     if words.is_empty() {
         return vec![];
     }
-    let mut hits: Vec<(bool, String, String)> = catalog()
-        .iter()
+    let mut hits: Vec<(u8, String, String)> = catalog()
+        .into_iter()
         .filter(|(c, n, k)| {
             let t = format!("{c} {n} {k}").to_lowercase();
             words.iter().all(|w| t.contains(w.as_str()))
         })
-        .map(|(c, n, _)| {
+        .map(|(c, n, k)| {
             let exact = words.iter().any(|w| c.to_lowercase() == *w || c.rsplit(':').next() == Some(w.as_str()));
-            (!exact, c.clone(), n.clone())
+            // words that begin a word of the name come before pieces inside a code, a system of its
+            // own before the same system with heights added
+            let t = format!("{n} {k}").to_lowercase();
+            let begins = words.iter().all(|w| t.split(|x: char| !x.is_alphanumeric()).any(|p| p.starts_with(w.as_str())));
+            let rank = if exact { 0 } else { 1 + 2 * u8::from(!begins) + u8::from(c.contains('+')) };
+            (rank, c.to_string(), n.to_string())
         })
         .collect();
     hits.sort_by_key(|h| h.0);
@@ -279,7 +284,7 @@ pub fn section(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, st: &mut State, b: 
     }
     match &st.job {
         Some(j) if j.code == s.code && !j.offline => {
-            let mb = |k: usize| format!("{:.1}", k as f64 / 1000.0);
+            let mb = |k: usize| crate::units::fmt_num_lang(k as f64 / 1000.0, 1, cat.lang);
             note(ui, cat.t("site_crs.loading").replace("{done}", &mb(j.done)).replace("{total}", &mb(j.total)));
             if Button::secondary(&cat.t("site_map.cancel")).show(ui, th).clicked() {
                 st.stop();
@@ -289,8 +294,11 @@ pub fn section(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, st: &mut State, b: 
         None => {
             note(ui, cat.t(if s.needs_grid_for_positions() { "site_crs.need" } else { "site_crs.need_h" }));
             let mb: u64 = s.sources().iter().map(|x| x.bytes).sum();
-            let who = s.sources().iter().map(|x| x.publisher).collect::<Vec<_>>().join(", ");
-            let text = cat.t("site_crs.get").replace("{mb}", &format!("{:.1}", mb as f64 / 1e6)).replace("{who}", &who);
+            // files of the mirror name it: the rights holders stand in the credits above
+            let mut from: Vec<&str> = s.sources().iter().map(|x| if x.member.is_empty() { x.url.split('/').nth(2).unwrap_or(x.publisher) } else { x.publisher }).collect();
+            from.dedup();
+            let who = from.join(", ");
+            let text = cat.t("site_crs.get").replace("{mb}", &crate::units::fmt_num_lang(mb as f64 / 1e6, 1, cat.lang)).replace("{who}", &who);
             if Button::primary(&text).show(ui, th).clicked() {
                 st.start(s, false);
             }
@@ -320,6 +328,9 @@ mod tests {
         assert_eq!(search("british grid")[0].0, "EPSG:27700");
         assert_eq!(search("lv95")[0].0, "EPSG:2056");
         assert_eq!(search("epsg:25832")[0].0, "EPSG:25832");
+        // the zone asked for, not a code that holds the digits
+        let top: Vec<(String, String)> = search("utm 32").into_iter().take(SHOWN).collect();
+        assert!(top[0].1.contains("zone 32") && ["EPSG:25832", "EPSG:32632"].iter().all(|c| top.iter().any(|h| h.0 == *c)), "{top:?}");
         assert!(search("utm 33n").len() >= 2 && search("utm 33n").iter().all(|(_, n)| n.contains("33N")));
         // by country in words and by height system; a system of its own comes before the entries with heights
         assert!(search("netherlands").iter().any(|(c, _)| c == "EPSG:28992"));
