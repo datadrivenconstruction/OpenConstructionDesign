@@ -129,7 +129,7 @@ impl Lay<'_> {
     }
 
     /// Item `i` as it is drawn at 1:`scale`; None: as it is.
-    fn at(&self, i: &Item, scale: f64) -> Result<Option<Rc<Item>>, SheetError> {
+    pub fn at(&self, i: &Item, scale: f64) -> Result<Option<Rc<Item>>, SheetError> {
         let Some(a) = i.again.as_ref().filter(|a| (a.scale - scale).abs() > 1e-9) else {
             return Ok(None);
         };

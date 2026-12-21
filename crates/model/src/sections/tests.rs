@@ -899,6 +899,7 @@ fn an_axis_stands_in_a_section_only_where_it_reaches_it() {
         g("before", (5.0, -9.0), (5.0, 0.5)),
         g("far off", (40.0, -1.0), (40.0, 5.0)),
         g("other wing", (0.0, 20.0), (9.0, 29.0)),
+        g("askew", (0.0, 0.0), (5.0, 4.0)),
         g("along", (0.0, 1.0), (6.0, 1.0)),
     ];
     let s = SectionSpec { kind: ViewKind::Section, name: "A".into(), a: (-1.0, 2.0), b: (7.0, 2.0), depth: 5.0, far_clip: false, steps: vec![] };
