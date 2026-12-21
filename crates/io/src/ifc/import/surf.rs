@@ -3,7 +3,7 @@
 //! Curved faces of advanced breps on spheres, tori, swept surfaces (revolution, linear extrusion)
 //! and B-spline surfaces (plain and rational):
 //! the bounded region is triangulated in the surface parameters and refined until chords stay
-//! within the curve tolerance (7.5 degree steps). Boundary edges are kept as read so faces stay
+//! within the curve tolerance (5 degree arc steps). Boundary edges are kept as read so faces stay
 //! watertight with their neighbours; any failure leaves the caller to flatten the face.
 
 use std::collections::{HashMap, HashSet};

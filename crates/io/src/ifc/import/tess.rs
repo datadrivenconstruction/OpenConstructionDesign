@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Tessellation of IFC geometry into triangle meshes (in the frame of the item): extrusions of any
 //! profile, revolutions, sweeps, faceted/advanced breps, face sets, surface models, mapped items,
-//! CSG primitives, half-space clipping. Curves keep arcs exact until sampled (7.5° steps).
+//! CSG primitives, half-space clipping. Curves keep arcs exact until sampled (5° steps: curved faces stay within the chord tolerance at cell centres too).
 
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::{PI, TAU};
@@ -26,7 +26,7 @@ fn finite(p: V3) -> bool {
 
 /// Steps of an arc of `sweep` radians.
 pub(super) fn arc_steps(sweep: f64) -> usize {
-    let n = (sweep.abs() / (PI / 24.0)).ceil();
+    let n = (sweep.abs() / (PI / 36.0)).ceil();
     if n.is_finite() {
         (n as usize).clamp(1, 96)
     } else {
@@ -4085,7 +4085,7 @@ mod tests {
 
     #[test]
     fn centerline_profile_on_a_circle_is_a_ring() {
-        // radius 1, wall 0.2: ring between radii 0.9 and 1.1 (arcs sampled at 7.5 degrees)
+        // radius 1, wall 0.2: ring between radii 0.9 and 1.1 (arcs sampled at 5 degrees)
         let data = "#1=IFCCARTESIANPOINT((0.,0.));
 #2=IFCAXIS2PLACEMENT2D(#1,$);
 #3=IFCCIRCLE(#2,1.);
