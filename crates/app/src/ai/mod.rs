@@ -27,6 +27,8 @@ pub mod sheet_edit;
 pub mod sheet_tools;
 pub mod eval;
 pub mod exec;
+#[cfg(test)]
+mod fam_limits_tests;
 pub mod fam_facts;
 pub mod fam_find;
 mod fam_inst;
