@@ -129,7 +129,12 @@ fn a_level_name_stands_clear_of_the_ground_beside_the_building() {
         let texts: Vec<[f64; 4]> = dr.marks.iter().filter(|(v, m)| v.is_some() && matches!(m, Mark::Text { layer: LEVELS, .. })).map(|(_, m)| mark_box(m)).collect();
         assert_eq!(texts.len(), 4);
         for (i, t) in texts.iter().enumerate() {
-            assert!(!crossed([t[0] - 1.0, t[1], t[2], t[3]], &drawn), "{t:?} on the ground {drawn:?}");
+            // the lines of the ground run along the sheet's axes
+            let on = |l: &[[f64; 2]; 2]| {
+                let (x, y) = ([l[0][0].min(l[1][0]), l[0][0].max(l[1][0])], [l[0][1].min(l[1][1]), l[0][1].max(l[1][1])]);
+                x[0] < t[2] && x[1] > t[0] - 1.0 && y[0] < t[3] && y[1] > t[1]
+            };
+            assert!(!drawn.iter().any(on), "{t:?} on the ground {drawn:?}");
             assert!(texts[i + 1..].iter().all(|b| t[0] >= b[2] || b[0] >= t[2] || t[1] >= b[3] || b[1] >= t[3]), "{texts:?}");
         }
     }
