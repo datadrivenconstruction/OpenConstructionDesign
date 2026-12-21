@@ -6,19 +6,16 @@
 //! the grid from the published developers pack (downloaded and checked by its SHA-256; the test
 //! files are not copied into the repository). OS gives results to 1 mm; its NTv2 user guide
 //! states agreement of implementations "at the 0.001 m level".
-//! Switzerland: the worked example of swisstopo "Formulas and constants ..." section 7.1, five
-//! EUREF points computed with the service's own programs. The publication is downloaded and
-//! checked by its SHA-256 when the test runs and the points are read from it; its numbers are
-//! not in the repository, and without the file the test fails. Heights go through the published
-//! CHGeo2004 grid (bilinear), whose model accuracy swisstopo states as 1-3 cm. The offline tests
-//! use a position of our own, computed with PROJ 9.8.
+//! Switzerland: 14 positions of our own, computed by swisstopo's own service REFRAME and kept with
+//! source, date and terms in `samples/geodesy/ch_reframe_points.csv`. Heights go through fragments
+//! of the published CHGeo2004 grid (CC0, bilinear), whose model accuracy swisstopo states as
+//! 1-3 cm. The full grid is downloaded by the network set only (`.github/workflows/network-tests.yml`).
 
 use super::crs::{Crs, GRS80};
 use super::geodesy::{from_ecef, to_ecef, Helmert, ObliqueStereo, SwissObl};
 use super::national::*;
 use super::vgrid::*;
 use super::web::{Cache, Fetch, Net, Run};
-use sha2::{Digest, Sha256};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 
@@ -170,131 +167,50 @@ fn the_published_series_agrees_with_the_exact_projection_near_the_central_meridi
     assert!(p.forward(100.0, 50.0).is_err());
 }
 
-const CH_EXAMPLE_URL: &str = "https://www.swisstopo.admin.ch/dam/en/sd-web/c46Fz-MHIc3u/refsys-EN.pdf";
-const CH_EXAMPLE_SHA: &str = "2f82a277e27e0dc88d3d9899ea6b40d7feb5b0a0893f20bf7298bd93da8e1152";
-
 /// A position of our own, computed with PROJ 9.8 from the same parameters and the published
 /// grid: ETRS89 longitude, latitude, height; LV95 easting, northing; LHN95 height.
 const CH_OWN: [f64; 6] = [7.46, 46.875, 900.0, 2_601_628.8208, 1_191_542.0574, 850.7426];
 /// The same position taken on the ellipsoid (no height given).
 const CH_OWN_FLAT: [f64; 2] = [2_601_628.8310, 1_191_542.0781];
 
-/// The text a page draws, one line per text position: enough for the tables of the publication.
-fn drawn_text(d: &[u8]) -> String {
-    let (mut out, mut i, mut array, mut num) = (vec![], 0, false, String::new());
-    while i < d.len() {
-        match d[i] {
-            b'(' => {
-                let mut depth = 1;
-                while depth > 0 && i + 1 < d.len() {
-                    i += 1;
-                    match d[i] {
-                        b'\\' if i + 1 < d.len() => {
-                            i += 1;
-                            out.push(d[i]);
-                        }
-                        b')' if depth == 1 => depth = 0,
-                        c => {
-                            depth += i32::from(c == b'(') - i32::from(c == b')');
-                            out.push(c);
-                        }
-                    }
-                }
-                num.clear();
-            }
-            b'[' => {
-                array = true;
-                num.clear();
-            }
-            b']' => array = false,
-            c if array => {
-                let digit = |c: u8| c.is_ascii_digit() || c == b'-' || c == b'.';
-                if digit(c) {
-                    num.push(c as char);
-                }
-                if d.get(i + 1).is_some_and(|n| !digit(*n)) && !num.is_empty() {
-                    // a wide gap between two pieces of a line
-                    // num-lint: a number of the page description
-                    if num.parse::<f64>().is_ok_and(|v| v < -200.0) {
-                        out.push(b' ');
-                    }
-                    num.clear();
-                }
-            }
-            b'T' if matches!(d.get(i + 1), Some(b'd' | b'D' | b'm' | b'*')) => out.push(b'\n'),
-            _ => {}
-        }
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
-
-type ChPoint = (String, [f64; 3], [f64; 3], f64, f64, f64, f64);
-
-/// The five points of section 7.1: name, longitude, latitude, ellipsoidal height, easting,
-/// northing, LHN95 height.
-fn ch_points() -> Vec<ChPoint> {
-    let b = Http.get(CH_EXAMPLE_URL).unwrap_or_else(|e| panic!("the swisstopo publication is not reachable, nothing was compared: {e}"));
-    let sha: String = Sha256::digest(&b).iter().map(|x| format!("{x:02x}")).collect();
-    assert_eq!(sha, CH_EXAMPLE_SHA, "the swisstopo publication has changed, nothing was compared");
-    let mut pages = String::new();
-    for (i, _) in b.windows(8).enumerate().filter(|(_, w)| w == b"stream\r\n" || w.starts_with(b"stream\n")) {
-        let from = i + if b[i + 6] == b'\r' { 8 } else { 7 };
-        if let Ok(d) = miniz_oxide::inflate::decompress_to_vec_zlib(&b[from..]) {
-            pages.push_str(&drawn_text(&d));
-            pages.push('\n');
-        }
-    }
-    let table = |title: &str, columns: usize| -> Vec<(String, Vec<f64>)> {
-        let at = pages.find(title).unwrap_or_else(|| panic!("no table `{title}` in the publication"));
-        let rows = pages[at..].lines().skip(1).take(5).map(|l| {
-            let w: Vec<&str> = l.split_whitespace().collect();
-            let names = w.len().saturating_sub(columns);
-            (w[..names].join(" "), w[names..].iter().filter_map(|x| f(x)).collect::<Vec<f64>>())
-        });
-        let rows: Vec<_> = rows.collect();
-        assert!(rows.len() == 5 && rows.iter().all(|r| !r.0.is_empty() && r.1.len() == columns), "{title}: {rows:?}");
-        rows
-    };
-    let lv = table("Swiss projection coordinates LV95 with orthometric heights LHN95", 3);
-    let geo = table("ellipsoidal coordinates and ellipsoidal heights in ETRS89", 7);
-    lv.into_iter()
-        .zip(geo)
-        .map(|((a, p), (b, q))| {
-            assert_eq!(a, b);
-            (a, [q[0], q[1], q[2]], [q[3], q[4], q[5]], q[6], p[0], p[1], p[2])
-        })
-        .collect()
+/// Longitude, latitude, ellipsoidal height, easting, northing, LHN95 height.
+fn ch_points() -> Vec<[f64; 6]> {
+    let t = include_str!("samples/geodesy/ch_reframe_points.csv");
+    let p: Vec<[f64; 6]> = t
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .map(|l| l.split(',').map(|x| f(x).unwrap()).collect::<Vec<_>>().try_into().unwrap())
+        .collect();
+    assert_eq!(p.len(), 14);
+    p
 }
 
 fn dms(d: [f64; 3]) -> f64 {
     d[0] + d[1] / 60.0 + d[2] / 3600.0
 }
 
-fn ch_check(g: &Grids, points: &[ChPoint]) {
+fn ch_check(g: &Grids, points: &[[f64; 6]]) {
     let s = sys("EPSG:2056");
     let (mut en, mut hh, mut back, mut back_h) = (0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64);
-    for (name, lon, lat, h, e, n, hgt) in points {
-        let (h, e, n, hgt) = (*h, *e, *n, *hgt);
-        let (lon, lat) = (dms(*lon), dms(*lat));
-        let (x, y, hz) = forward(s, Some(g), lon, lat, Some(h)).unwrap_or_else(|e| panic!("{name}: {e}"));
+    for &[lon, lat, h, e, n, hgt] in points {
+        let (x, y, hz) = forward(s, Some(g), lon, lat, Some(h)).unwrap_or_else(|e| panic!("wrong result: {lon} {lat}: {e}"));
         en = en.max((x - e).abs()).max((y - n).abs());
         hh = hh.max((hz.unwrap() - hgt).abs());
         let (blon, blat, bh) = inverse(s, Some(g), e, n, Some(hgt)).unwrap();
         back = back.max(metres((blon, blat), (lon, lat)));
         back_h = back_h.max((bh.unwrap() - h).abs());
     }
-    assert!(en <= 0.001, "LV95 off by {en} m");
-    assert!(back <= 0.001, "ETRS89 position back off by {back} m");
-    // bilinear on the published 1 km grid against the service's own geoid program
-    assert!(hh <= 0.002, "LHN95 height off by {hh} m");
-    assert!(back_h <= 0.002, "ellipsoidal height back off by {back_h} m");
+    assert!(en <= 0.001, "wrong result: LV95 off by {en} m");
+    assert!(back <= 0.001, "wrong result: ETRS89 position back off by {back} m");
+    // bilinear on the published 1 km grid against the publisher's own service
+    assert!(hh <= 0.002, "wrong result: LHN95 height off by {hh} m");
+    assert!(back_h <= 0.002, "wrong result: ellipsoidal height back off by {back_h} m");
 }
 
 #[test]
-fn switzerland_matches_the_swisstopo_worked_example() {
+fn switzerland_matches_the_reference_values_of_the_publishers_service() {
     let g = read_grids(sys("EPSG:2056"), &|_| Ok(CH_GEOID.as_bytes().to_vec())).unwrap();
-    assert_eq!(g.geoid.as_ref().unwrap().tiles.len(), 5);
+    assert_eq!(g.geoid.as_ref().unwrap().tiles.len(), 14);
     ch_check(&g, &ch_points());
 }
 
@@ -469,15 +385,25 @@ impl Fetch for Http {
     }
 }
 
-fn published(code: &str) -> Grids {
-    let cancel = AtomicBool::new(false);
-    let run = Run { cancel: &cancel, progress: &|_, _, _| {} };
-    load(Net { fetch: &Http, cache: None, offline: false }, sys(code), &run).unwrap()
+/// `Http` that tells a server out of reach from a wrong result; both fail the test.
+struct Reached;
+
+impl Fetch for Reached {
+    fn get(&self, url: &str) -> Result<Vec<u8>, String> {
+        Ok(Http.get(url).unwrap_or_else(|e| panic!("not reached, nothing was compared: {url}: {e}")))
+    }
+    fn post(&self, _: &str, _: &str) -> Result<Vec<u8>, String> {
+        Err("no".into())
+    }
 }
 
-/// The full published Swiss file, downloaded and checked by its SHA-256: the excerpt above gives
-/// the same numbers as the real grid.
+/// The full published Swiss file, downloaded and checked by its SHA-256, gives the same results
+/// as the fragments, which the required test above compares on every run.
 #[test]
-fn the_published_swiss_grid_downloads_checks_and_matches_the_reference_points() {
-    ch_check(&published("EPSG:2056"), &ch_points());
+#[ignore = "network set: .github/workflows/network-tests.yml"]
+fn network_set_the_full_swiss_grid_matches_the_reference_values() {
+    let cancel = AtomicBool::new(false);
+    let run = Run { cancel: &cancel, progress: &|_, _, _| {} };
+    let g = load(Net { fetch: &Reached, cache: None, offline: false }, sys("EPSG:2056"), &run);
+    ch_check(&g.unwrap_or_else(|e| panic!("wrong result: {e}")), &ch_points());
 }

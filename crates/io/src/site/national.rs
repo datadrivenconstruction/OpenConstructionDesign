@@ -162,9 +162,8 @@ static CHGEO2004: Source = Source {
     attribution: "© swisstopo",
 };
 
-// swisstopo, "Formulas and constants for the calculation of the Swiss conformal cylindrical
-// projection and for the transformation between coordinate systems", 2016, sections 3.1, 1.4.
-const BESSEL_CH: Ellipsoid = Ellipsoid { a: 6_377_397.155, f: 1.0 / 299.152_812_85 };
+// Ellipsoid, projection and datum step (EPSG:1676) of EPSG:2056, from the EPSG Dataset.
+const BESSEL_CH: Ellipsoid = Ellipsoid { a: 6_377_397.155, f: 1.0 / 299.152_812_8 };
 
 pub static SYSTEMS: [National; 2] = [
     National {
@@ -194,7 +193,7 @@ pub static SYSTEMS: [National; 2] = [
         )),
         plane: Plane::Swiss(SwissObl {
             ell: BESSEL_CH,
-            // 46° 57' 08.66", 7° 26' 22.50" (the "old values" the publication prescribes)
+            // 46° 57' 08.66", 7° 26' 22.50" (the parameters of EPSG:2056)
             lat0: 46.0 + 57.0 / 60.0 + 8.66 / 3600.0,
             lon0: 7.0 + 26.0 / 60.0 + 22.50 / 3600.0,
             fe: 2_600_000.0,
@@ -205,7 +204,7 @@ pub static SYSTEMS: [National; 2] = [
         fit_m: (0.001, 0.002),
         // the geoid model: "1 to 3 centimetres"
         model_m: (None, Some(0.03)),
-        params_url: "https://www.swisstopo.admin.ch/dam/en/sd-web/c46Fz-MHIc3u/refsys-EN.pdf",
+        params_url: "https://epsg.org/crs_2056/CH1903-LV95.html",
     },
 ];
 

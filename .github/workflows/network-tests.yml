@@ -1,0 +1,30 @@
+name: network-tests
+# Tests that need a publisher's server, by hand only and never part of the gate. They fail both
+# with "not reached, nothing was compared" and with "wrong result"; the same comparison without
+# the network is in the required tests.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+
+jobs:
+  network:
+    name: Published grids from their own servers
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+      - name: tests
+        run: |
+          set -o pipefail
+          cargo test -p ddc-io --lib --locked network_set -- --ignored --nocapture 2>&1 | tee run.log
+          grep -qE "test result: ok. [1-9]" run.log

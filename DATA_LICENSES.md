@@ -302,14 +302,16 @@ linked next to them.
 
 The OSTN15/OSGM15 models are provided "as is" by their publishers, without any warranty.
 
-Included in the repository: `crates/io/src/site/samples/geodesy/chgeo2004_etrs_excerpt.agr`, five
-4 x 4 node excerpts of the CHGeo2004 grid (CC0 1.0, © swisstopo) for the tests. The Ordnance Survey
-test files are not copied: the test downloads the developers pack and reads them from it. The
-Swiss reference points are those of the worked example in swisstopo, "Formulas and constants for the
-calculation of the Swiss conformal cylindrical projection", section 7.1. The terms of the publication
-do not say whether its numbers may be copied, so they are not in the repository: a test downloads it
-(swisstopo.admin.ch/dam/en/sd-web/c46Fz-MHIc3u/refsys-EN.pdf), checks its SHA-256 and reads the
-points from it. The other check positions were chosen and computed for this repository with PROJ.
+Included in the repository for the tests: `crates/io/src/site/samples/geodesy/chgeo2004_etrs_excerpt.agr`,
+fourteen 4 x 4 node excerpts of the CHGeo2004 grid (CC0 1.0, © swisstopo), and
+`crates/io/src/site/samples/geodesy/ch_reframe_points.csv`, fourteen positions of our own with the
+LV95 and LHN95 values computed by the REST geoservice REFRAME of the Federal Office of Topography
+swisstopo (geodesy.geo.admin.ch/reframe, requested 2026-12-21). Its terms of use
+(swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices): "The free geodata and geoservices
+of swisstopo may be used, distributed and made accessible." and "A reference to the source is
+mandatory." Source: Federal Office of Topography swisstopo. The Ordnance Survey test files are not
+copied: the test downloads the developers pack and reads them from it. The other check positions
+were chosen and computed for this repository with PROJ.
 
 ## Not included
 
