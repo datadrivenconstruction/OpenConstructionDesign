@@ -180,6 +180,21 @@ fn a_part_keeps_the_colour_the_family_gives_it() {
 }
 
 #[test]
+fn the_document_sets_and_clears_a_part_colour() {
+    let mut d = FamDoc::new(TWO);
+    let first = |d: &FamDoc| {
+        let f = d.family().unwrap();
+        f.build(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap().parts[0].color
+    };
+    let name = d.family().unwrap().solids[0].name.clone();
+    d.set_solid_color(&name, Some(0x00FF7F)).unwrap();
+    assert_eq!(first(&d), Some(0x00FF7F));
+    d.set_solid_color(&name, None).unwrap();
+    assert_eq!(first(&d), None);
+    assert_eq!(d.family().unwrap().solids.len(), 3);
+}
+
+#[test]
 fn a_nested_part_brings_its_colour() {
     let t = format!("family Host\nnest N Two type(T) at(0, 0, 0)\nbegin\n{TWO}end\n");
     let f = Family::parse(&t).unwrap();

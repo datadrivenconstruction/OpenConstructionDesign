@@ -1240,6 +1240,32 @@ fn solids(
     }
 }
 
+/// Demo of `--ui-shot`: names of several scripts and a part with a colour of its own.
+pub(crate) fn demo_names(tab: &str) -> Result<(), String> {
+    let text = "family Heater\ncategory equipment\nhost none\n\
+        param [Breite (außen)] length type 600mm\nlabel Breite_außen \"Breite (außen)\"\n\
+        param [عرض الجسم] length type = [Breite (außen)] - 40mm\nlabel عرض_الجسم \"عرض الجسم\"\n\
+        param [高さ] length type 900mm\n\
+        extrude Casing rect(0, 0, [عرض الجسم], 400mm) z(100mm, [高さ]) mat(\"Steel\") color(\"#1F6FB2\")\n\
+        extrude Feet rect(0, 0, [عرض الجسم], 400mm) z(0, 100mm) mat(\"Rubber\")\ntype \"600\"\n";
+    let doc = ddc_geom::component::doc::FamDoc::new(text.to_string());
+    let f = doc.family().map_err(|e| e.to_string())?;
+    super::with(|st| {
+        let mut s = Session::new(doc, None);
+        select_param(&mut s, &f, &f.params[0]);
+        s.f.s_sel = "Casing".into();
+        s.tab = match tab {
+            "types" => Tab::Types,
+            "solids" => Tab::Solids,
+            _ => Tab::Params,
+        };
+        st.open = true;
+        st.docs.push(s);
+        st.active = st.docs.len() - 1;
+    });
+    Ok(())
+}
+
 /// Colour of the picked body, kept in the family; the arrow gives back its material's colour.
 fn part_color(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, name: &str) {
     let parts = s.eval.built.as_ref().map_or(&[][..], |b| &b.parts[..]);

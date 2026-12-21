@@ -15,7 +15,7 @@ mod overwrite;
 mod profile_sketch;
 mod tab_strip;
 pub(crate) mod size_tables;
-mod tabs;
+pub(crate) mod tabs;
 
 pub use overwrite::Resume;
 
