@@ -460,7 +460,8 @@ impl Pager {
             layers: vec![crate::pdf::SheetLayer { name: "Report".to_string(), visible: true }],
             items: vec![],
         });
-        self.y = PAGE_H - MARGIN;
+        // the first baseline sits a text height below the margin line, so the letters stay inside it
+        self.y = PAGE_H - MARGIN - 4.0;
     }
 
     fn full(&self) -> bool {
