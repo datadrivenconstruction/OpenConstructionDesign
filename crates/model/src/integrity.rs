@@ -194,6 +194,35 @@ pub(crate) fn parent_ref(table: &str) -> Option<(&'static str, &'static str, boo
 }
 
 impl Model {
+    /// `keys` and everything that refers to them through a declared reference, and what refers to
+    /// that in turn: the openings of a wall, the fillings of an opening, whatever is fixed on a
+    /// host. The rule is the reference table, not a list of categories.
+    pub fn with_dependents(&self, keys: &std::collections::BTreeSet<crate::ElKey>) -> Result<std::collections::BTreeSet<crate::ElKey>, Error> {
+        let refs = all_refs();
+        let mut all = keys.clone();
+        let mut front: Vec<crate::ElKey> = keys.iter().cloned().collect();
+        while !front.is_empty() {
+            let mut next = vec![];
+            for (child, col, parent) in &refs {
+                let ids: Vec<i64> = front.iter().filter(|k| k.0 == *parent).map(|k| k.1).collect();
+                if ids.is_empty() {
+                    continue;
+                }
+                let list = ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
+                // a reference table without an id column of its own is no element
+                let Ok(mut st) = self.db.prepare(&format!("SELECT id FROM {child} WHERE {col} IN ({list})")) else { continue };
+                let found: Vec<i64> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+                for id in found {
+                    if all.insert((child.to_string(), id)) {
+                        next.push((child.to_string(), id));
+                    }
+                }
+            }
+            front = next;
+        }
+        Ok(all)
+    }
+
     /// Walls whose ends nearly meet without touching (a corner gap, up to `CORNER_GAP` m) and
     /// openings that stick out of their wall. Reference orphans are [`Model::check_integrity`].
     pub fn geometry_issues(&self) -> Result<Vec<Issue>, Error> {

@@ -3,6 +3,7 @@
  "complib.card.insert_off": "Pick a family with a body to insert it",
  "complib.card.download": "Download",
  "complib.card.download_tip": "Save the family definition (.ddcf) to a file",
+ "complib.card.download_tip_3d": "Save the family definition (.ddcf), or its 3D body: end the file name with .glb or .step",
  "complib.card.saved": "Saved: {file}",
  "complib.card.mode_simple": "Simple",
  "complib.card.mode_advanced": "Advanced",

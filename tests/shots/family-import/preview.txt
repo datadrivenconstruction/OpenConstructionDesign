@@ -1,0 +1,5 @@
+size 1366x900
+library-demo part
+sleep 1500
+frames 40
+shot part_preview.png

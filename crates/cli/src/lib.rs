@@ -13,6 +13,7 @@ pub mod ai_profile;
 pub mod args;
 pub mod cmd;
 pub mod export;
+pub mod family_export;
 #[cfg(feature = "link")]
 pub mod gen;
 pub mod ifc_diff;
@@ -67,7 +68,7 @@ pub fn decode_json_text(b: &[u8]) -> std::io::Result<String> {
 const HELP_HEAD: &str = "\
 ddc <command> [options]     batch work on model files, no window, no GPU
 
-  ddc open <file> --export <ifc|xlsx|estimate|cobie|csv|stl|obj|step|3mf|svg|pdf|dwg> <out> [--export <fmt> <out> ...]
+  ddc open <file> --export <ifc|xlsx|estimate|cobie|gbxml|idf|csv|stl|obj|step|3mf|svg|pdf|dwg> <out> [--export <fmt> <out> ...]
       Open a file and write the exports. The input file is never overwritten, and an existing
       output is kept unless --force (alias --overwrite).
       ifc keeps the schema of an IFC input (IFC4X3_ADD2 otherwise); ifc2x3, ifc4 and ifc4x3
@@ -84,6 +85,10 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       --auto-sheets: a model without sheets gets one plan sheet per level (A3, 1:100) in the
       private copy first, so svg, pdf and dwg work on any project. --view plan:<level> writes only
       one plan sheet of that level. glb holds the bodies the model itself builds (like stl).
+      gbxml (7.03, .gbxml or .xml) and idf (EnergyPlus 24.2) write the analytical energy model:
+      spaces from the rooms, zones, surfaces with their neighbours, windows and doors, and
+      constructions with layers and U-values from the wall, slab and roof types; what had to be
+      assumed is printed as a warning.
       journal and journal-csv write the operation journal, oldest first (seq, kind, element,
       name, actor, title, why). --crs EPSG:<code> sets the coordinate system of the private copy
       first, so ifc carries IfcProjectedCRS and IfcMapConversion.
@@ -110,6 +115,9 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       (a bare array of jobs works too)
       Relative \"file\" and \"out\" paths are taken from the folder of jobs.json, not from the
       current folder, so a jobs file works the same from anywhere. UTF-8 BOM and UTF-16 are read.
+  ddc family-export <family.ddcf> <out.glb|.step|.stp> [--name <type>] [--force]
+      Write the 3D body of a family (its first type, or --name) as glTF binary (PBR materials,
+      parameters in extras) or STEP AP242.
   ddc new <out.ddc|.ifc> [--levels N] [--force]
       Write an empty project: N levels (default 1) 3 m apart and the standard wall types.
       An existing file is kept unless --force. Exit 0 written, 2 nothing written.
@@ -128,13 +136,14 @@ const HELP_LINK: &str = "\n  ddc gen --brief <brief.json> --out <model.ddc> [--m
       it derived, and the routing metrics of the services (the mep key), which --metrics also writes
       to a file. Exit 0 saved, 2 nothing saved (bad brief, unconfirmed values, build refused).
 
-  ddc publish <file.ddc> --out <rev.ddcrev> [--parent <prev.ddcrev>] [--sheets] [--ifc] [--brief <brief.json>]
+  ddc publish <file.ddc> --out <rev.ddcrev> [--parent <prev.ddcrev>] [--sheets] [--ifc] [--qto] [--brief <brief.json>]
          [--depth D1..D5] [--name <text>] [--author <text>] [--message <text>] [--project-id <uuid>]
          [--erp-url <url>] [--imported-from <file>] [--revision-id <uuid>] [--created-at <time>] [--force] [--allow-unreviewed]
          [--in-place]
       (build with --features link) Write a revision package (ddc-erp-link/1): model, geometry.glb,
       elements.parquet, diff against --parent, optional sheets (PDF) and IFC, manifest with sha256
-      per file. Element keys that were missing are minted into the package; the .ddc is
+      per file. --qto adds the quantities by classification code (qto.json): only for an ERP that
+      takes them, others refuse the package. Element keys that were missing are minted into the package; the .ddc is
       left as it is unless --in-place saves them into it. The package is
       checked against the contract schemas and re-read before it replaces the output.
       Exit 0 written, 2 nothing written.

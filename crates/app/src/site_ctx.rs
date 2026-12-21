@@ -138,7 +138,7 @@ pub fn append_scene(ed: &mut Editor, out: &mut Vec<Arc<SceneMesh>>) {
 /// Grey context under the plan: footprints, parcels, roads, points.
 pub fn paint(p: &egui::Painter, rect: Rect, ed: &mut Editor, t: &Tokens, to_s: &dyn Fn(V2) -> Pos2) {
     refresh(ed);
-    paint_attribution(p, rect, ed, t);
+    paint_attribution(p, rect, ed, t.text_dim, None);
     let fill = t.beyond.gamma_multiply(0.35);
     let edge = Stroke::new(1.0, t.text_dim);
     let road = Stroke::new(2.0, t.projected);
@@ -278,15 +278,18 @@ pub fn attribution(ed: &Editor) -> String {
 
 pub use ddc_io::site::web::{MAP_SOURCE, MAP_TERRAIN};
 
-/// The attribution in the corner of a view.
-pub fn paint_attribution(p: &egui::Painter, rect: Rect, ed: &Editor, t: &Tokens) {
+/// The attribution in the corner of a view, on `back` where the picture behind it would hide it.
+pub fn paint_attribution(p: &egui::Painter, rect: Rect, ed: &Editor, ink: egui::Color32, back: Option<egui::Color32>) {
     let text = attribution(ed);
     if text.is_empty() {
         return;
     }
     let font = egui::FontId::proportional(ddc_ui::theme::type_size::CAPTION);
     // long credits (the elevation providers) wrap inside the view instead of running off it
-    let galley = p.layout(text, font, t.text_dim, (rect.width() - 12.0).max(80.0));
+    let galley = p.layout(text, font, ink, (rect.width() - 12.0).max(80.0));
     let at = rect.right_bottom() - egui::vec2(6.0, 4.0) - galley.size();
-    p.galley(at, galley, t.text_dim);
+    if let Some(back) = back {
+        p.rect_filled(Rect::from_min_size(at, galley.size()).expand(ddc_ui::theme::space::XS), 0.0, back);
+    }
+    p.galley(at, galley, ink);
 }

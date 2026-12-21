@@ -1,0 +1,6 @@
+{
+ "api.cmd.family_export": "Paku perekond salvestamiseks 3D-failina (glTF või STEP)",
+ "ai.tool.family_export": "Perekonna 3D-faili ettevalmistamine",
+ "ai.family_export.offer": "AI-assistent pakub perekonna {name} eksportimist kujul {ext}",
+ "ai.family_export.save": "Salvesta 3D-failina"
+}

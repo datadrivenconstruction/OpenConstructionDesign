@@ -7,16 +7,29 @@ use ddc_geom::csg::Body;
 use ddc_geom::section::axon::{axon_lines, prism_body, ViewDir};
 use ddc_geom::{v2, Tol};
 
+use std::collections::BTreeSet;
+
 use super::Stock;
 use crate::views::{LineClass, PlanView, ViewPrim};
-use crate::{Error, Model};
+use crate::{ElKey, Error, Model, View3dSpec};
 
 impl Model {
     /// Saved 3D view `id` drawn for a sheet: visible edges in drawing coordinates (m, x to the
     /// right of the camera, y up the picture). Elements hidden in the view, categories turned off
     /// by their element kind and everything outside its section box are left out.
     pub fn draw_view3d(&self, id: i64) -> Result<PlanView, Error> {
-        let spec = self.view3d(id)?;
+        self.draw_view3d_only(id, None)
+    }
+
+    /// [`Self::draw_view3d`] of only the elements in `only`; `None`: all of them.
+    pub fn draw_view3d_only(&self, id: i64, only: Option<&BTreeSet<ElKey>>) -> Result<PlanView, Error> {
+        self.draw_view3d_spec(&self.view3d(id)?, only)
+    }
+
+    /// A 3D view that need not be saved: drawn from its spec, of only the elements in `only` (the
+    /// others neither show nor hide anything), or of all of them.
+    pub fn draw_view3d_spec(&self, spec: &View3dSpec, only: Option<&BTreeSet<ElKey>>) -> Result<PlanView, Error> {
+        let id = &spec.name;
         let v = ViewDir::orbit(spec.camera.yaw, spec.camera.pitch)
             .ok_or_else(|| Error::Invalid(format!("3D view {id}: camera angles are not numbers")))?;
         let stock = self.view_stock()?;
@@ -30,7 +43,7 @@ impl Model {
         });
         let mut items: Vec<(&'static str, i64, Body)> = vec![];
         for (table, el, b) in bodies(&stock) {
-            if off(table, el) {
+            if off(table, el) || only.is_some_and(|o| !o.contains(&(table.to_string(), el))) {
                 continue;
             }
             let b = match &clip {

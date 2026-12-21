@@ -1030,6 +1030,7 @@ fn connect_card(ui: &mut Ui, cx: &Cx<'_>, under_draft: bool, acts: &mut Vec<Acti
             if crate::web_files::in_browser() {
                 // keys never go into a page: there is nothing to set up here
                 widgets::text::state_label(ui, &cat.t("web_files.ai_off"), th.font(Role::Body), th.c("text.secondary"));
+                crate::web_files::ai_links(ui, cat);
                 return;
             }
             widgets::text::state_label(ui, &cat.t("ai.state.no_profile.hint"), th.font(Role::Body), th.c("text.secondary"));
@@ -1574,6 +1575,26 @@ fn log(
                         .clicked()
                     {
                         acts.push(Action::Export(i));
+                    }
+                });
+            }
+            Entry::FamilyExport { name, ty, ext, path, saved } => {
+                kit::card(ui, th, |ui| {
+                    let what = match ty {
+                        Some(t) => format!("{name} / {t}"),
+                        None => name.clone(),
+                    };
+                    ui.label(
+                        RichText::new(cat.tf("ai.family_export.offer", &[("name", &what), ("ext", &ext.to_uppercase())]))
+                            .font(th.font(Role::Label))
+                            .color(th.c("text.primary")),
+                    );
+                    if let Some(p) = path {
+                        kit::caption(ui, th, &cat.tf("ai.export.path", &[("path", p)]));
+                    }
+                    let label = cat.t(if *saved { "ai.export.saved" } else { "ai.family_export.save" });
+                    if Button::secondary(&label).small().enabled(!*saved).show(ui, th).clicked() {
+                        acts.push(Action::ExportFamily(i));
                     }
                 });
             }

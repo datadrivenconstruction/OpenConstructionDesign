@@ -9,6 +9,7 @@
  "ai.tool.compare_versions": "Сравниваю версии",
  "ai.tool.restore_version": "Готовлю восстановление версии",
  "ai.tool.save_version": "Сохраняется именованная версия",
+ "ai.tool.run_modal_analysis": "Выполняется модальный анализ",
  "ai.tool.query_relations": "Читаю связи",
  "ai.tool.query_topology": "Читаю топологию",
  "ai.tool.script_recipes": "Смотрю рецепты скриптов",

@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "Bir aile dosyasını (.fam, .ddcf) açın, denetleyin ve Kitaplığım'a ekleyin",
  "ux_library.from_file_off": "Burada kitaplık klasörü yok: aile dosyaları masaüstü uygulamasında yüklenir",
  "ux_library.file_filter": "Aile dosyaları",
+ "ux_library.part_filter": "3B parçalar (STEP, glTF, OBJ)",
  "ux_library.file_title": "Aile dosyası yükle",
  "ux_library.preview": "{file} önizlemesi · aileler: {n}",
  "ux_library.add": "Kitaplığım'a ekle",

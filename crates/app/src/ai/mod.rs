@@ -62,6 +62,7 @@ pub mod geo_tools;
 pub mod measure_tool;
 pub mod site_tool;
 pub mod version_tools;
+pub mod modal_tool;
 pub mod elem_tools;
 pub mod elem_create;
 mod member_fit;

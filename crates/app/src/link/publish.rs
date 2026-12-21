@@ -27,6 +27,9 @@ pub struct PublishArgs {
     pub parent: Option<PathBuf>,
     pub sheets: bool,
     pub ifc: bool,
+    /// `qto.json`, quantities by classification code: only for an ERP known to take it, others
+    /// refuse the package (`Client::takes_qto`).
+    pub qto: bool,
     pub force: bool,
     /// Publish although the assistant filled values no person verified (they go out as notes).
     pub allow_unreviewed: bool,
@@ -429,14 +432,18 @@ fn assemble(
         validate(Doc::Diff, d).map_err(|e| PubError { kind: "contract", msg: "diff.json fails ddc-diff/1".into(), details: Some(json!(e)) })?;
     }
     // quantities by classification code with the change to the parent, for the ERP
-    let qto = {
+    let qto = if a.qto {
         let (pid, prows) = match &parent {
             Some((pid, prows)) => (Some(pid.as_str()), prows.as_slice()),
             None => (None, &[][..]),
         };
-        ddc_io::elements_parquet::qto_json(&ddc_io::elements_parquet::qto_by_class(&rows, prows), revision_id, pid)
+        Some(ddc_io::elements_parquet::qto_json(&ddc_io::elements_parquet::qto_by_class(&rows, prows), revision_id, pid))
+    } else {
+        None
     };
-    validate(Doc::Qto, &qto).map_err(|e| PubError { kind: "contract", msg: "qto.json fails ddc-qto/1".into(), details: Some(json!(e)) })?;
+    if let Some(q) = &qto {
+        validate(Doc::Qto, q).map_err(|e| PubError { kind: "contract", msg: "qto.json fails ddc-qto/1".into(), details: Some(json!(e)) })?;
+    }
     step("diff", t, steps, progress)?;
 
     // optional files
@@ -487,7 +494,9 @@ fn assemble(
     if let Some(d) = &diff_json {
         files.push(("diff.json".into(), pretty(d)));
     }
-    files.push(("qto.json".into(), pretty(&qto)));
+    if let Some(q) = &qto {
+        files.push(("qto.json".into(), pretty(q)));
+    }
     if let Some(b) = brief_bytes {
         files.push(("brief.json".into(), b));
     }

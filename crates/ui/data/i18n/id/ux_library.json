@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "Buka file family (.fam, .ddcf), periksa, lalu tambahkan ke Pustaka Saya",
  "ux_library.from_file_off": "Tidak ada folder pustaka di sini: file family dimuat di aplikasi desktop",
  "ux_library.file_filter": "File family",
+ "ux_library.part_filter": "Komponen 3D (STEP, glTF, OBJ)",
  "ux_library.file_title": "Muat file family",
  "ux_library.preview": "Pratinjau {file} · family: {n}",
  "ux_library.add": "Tambahkan ke Pustaka Saya",

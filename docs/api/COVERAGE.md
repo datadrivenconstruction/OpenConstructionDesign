@@ -158,7 +158,9 @@ Every interactive command is one row below, with one of these kinds.
 | `data.export_3mf` | file |  | exports 3MF file |
 | `data.export_documents` | api | `write_documents` | saves the text documents as PDF |
 | `data.export_dwg` | api | `export_dwg` | exports sheets as one DWG file |
+| `data.export_gbxml` | api | `export_energy` | exports the energy model as gbXML |
 | `data.export_gltf` | file |  | exports glTF file |
+| `data.export_idf` | api | `export_energy` | exports the energy model as EnergyPlus IDF |
 | `data.export_ifc` | api | `export_ifc` | exports IFC copy |
 | `data.export_ifc2x3` | api | `deliver_project:ifc_schema=IFC2X3` | exports IFC2X3 file |
 | `data.export_ifc4` | api | `deliver_project:ifc_schema=IFC4` | exports IFC4 file |
@@ -432,6 +434,7 @@ Every interactive command is one row below, with one of these kinds.
 | `str.grid` | api | `create_elements:grid` | alias arch.grid; draw grid |
 | `str.gridshell` | api | `ops_propose:geometry.gridshell` | gridshell on a surface |
 | `str.level` | api | `create_level` | alias arch.level; add level |
+| `str.modal_run` | api | `run_modal_analysis` | runs the modal solver on the derived analytical model and shows the shapes; the design is unchanged |
 | `str.raft` | api | `place_foundation:raft` | create raft foundation |
 | `str.rebar` | api | `create_elements:rebar_set` | add rebar via form |
 | `str.rebar_delete` | api | `delete_elements` | delete rebar sets |
@@ -532,6 +535,7 @@ Every interactive command is one row below, with one of these kinds.
 | `ui.theme.dark` | view |  | switches light or dark theme |
 | `ui.theme.light` | view |  | switches light or dark theme |
 | `view.3d` | nav |  | switch to 3D view |
+| `view.assembly_sheet` | api | `create_views` | assembly sheet of the selection; action assembly |
 | `view.axes_full` | view |  | full axes in plan HUD |
 | `view.close` | nav |  | close view |
 | `view.detail_level` | api | `set_view_props` | per-view detail level |

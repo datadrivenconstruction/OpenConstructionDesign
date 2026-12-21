@@ -1,0 +1,21 @@
+{
+ "id": "test-class",
+ "base": "test-en",
+ "title": "Test package test-class",
+ "countries": [],
+ "status": "test",
+ "sources": {
+  "T": {"title": "Test values, taken from no norm", "url": "https://example.org/test"}
+ },
+ "params": {
+  "KFI": {"default": 1.0, "source": "T", "clause": "test row"}
+ },
+ "psi": {
+  "snow": {"v": [0.6, 0.3, 0.2], "source": "T", "clause": "test row"}
+ },
+ "drop_rules": ["6.10", "GEO-C"],
+ "rules_patch": {
+  "6.10a": {"g": ["1.7*KFI", "0.9"], "acc": null, "source": "T", "clause": "test row"},
+  "6.10b": {"g": ["1.25*KFI", "0.9"], "lead": {"f": "2.0*KFI"}, "acc": {"f": "2.0*KFI", "psi": 0}, "source": "T", "clause": "test row"}
+ }
+}

@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "Відкрити файл сімейства (.fam, .ddcf), перевірити й додати до «Моєї бібліотеки»",
  "ux_library.from_file_off": "Тут немає папки бібліотеки: файли сімейств завантажуються в настільному застосунку",
  "ux_library.file_filter": "Файли сімейств",
+ "ux_library.part_filter": "3D-деталі (STEP, glTF, OBJ)",
  "ux_library.file_title": "Завантажити файл сімейства",
  "ux_library.preview": "Перегляд {file} · сімейств: {n}",
  "ux_library.add": "Додати до «Моєї бібліотеки»",

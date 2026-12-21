@@ -1,0 +1,10 @@
+{
+ "cmd.str.modal_run": "Modalanalyse ausführen",
+ "cmd.str.modal_run.desc": "Erstellt das statische Modell aus dem Gebäude, nimmt die Masse aus den Dichten der Bauteile und den ständigen Lastfällen, ermittelt die ersten Eigenformen und speichert die Berechnung. Die Eigenformen erscheinen danach im Fenster Auslegungswerte und in 3D.",
+ "modal.done": "Modalanalyse: {n} Eigenformen, erste Periode {t} s. Prüfung durch eine fachkundige Person erforderlich.",
+ "modal.err.no_members": "Nichts zu berechnen: Das Gebäude hat keine tragende Stütze, keinen Träger und keinen Verband.",
+ "modal.err.no_section": "Ein tragendes Bauteil hat keinen Querschnitt oder kein Material: Geben Sie ihm einen Typ mit beidem.",
+ "modal.err.unstable": "Das Tragwerk kann sich frei bewegen: Es hat keine Auflager oder ist kinematisch. Setzen Sie Fundamente unter die Stützen oder verbinden Sie die Bauteile.",
+ "modal.err.no_mass": "Das Tragwerk hat keine Masse: Geben Sie den Materialien eine Dichte oder legen Sie einen ständigen Lastfall an.",
+ "modal.err.other": "Die Modalanalyse konnte nicht laufen: {why}"
+}

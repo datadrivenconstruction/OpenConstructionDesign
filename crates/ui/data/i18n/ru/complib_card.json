@@ -3,6 +3,7 @@
  "complib.card.insert_off": "Выберите семейство с телом, чтобы вставить",
  "complib.card.download": "Скачать",
  "complib.card.download_tip": "Сохранить описание семейства (.ddcf) в файл",
+ "complib.card.download_tip_3d": "Сохранить описание семейства (.ddcf) или его 3D-тело: завершите имя файла на .glb или .step",
  "complib.card.saved": "Сохранено: {file}",
  "complib.card.mode_simple": "Простой",
  "complib.card.mode_advanced": "Расширенный",

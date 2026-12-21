@@ -32,5 +32,6 @@
  "erp_status.under_construction": "Ehitamisel",
  "erp_status.future": "Veel alustamata",
  "erp.err.queued": "ERP-ga pole ühendust. Redaktsioon säilib ja läheb järgmisel saatmisel esimesena.",
- "erp.err.queue_conflict": "Ootel redaktsioon loodi ERP vanema redaktsiooni põhjal ja seda ei saadetud. See jääb järjekorrakausta; saada uuesti praegusest mudelist."
+ "erp.err.queue_conflict": "Ootel redaktsioon loodi ERP vanema redaktsiooni põhjal ja seda ei saadetud. See jääb järjekorrakausta; saada uuesti praegusest mudelist.",
+ "erp.no_qto": "Koguseid ei saadetud: see ERP ei võta neid veel vastu"
 }

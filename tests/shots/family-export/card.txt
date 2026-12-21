@@ -1,0 +1,5 @@
+# The assistant offers a family as a 3D file: the card with its Save button
+size 1366x900
+ai-demo file:tests/shots/family-export/card.json
+frames 30
+shot export_card.png

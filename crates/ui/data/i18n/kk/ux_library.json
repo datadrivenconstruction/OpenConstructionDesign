@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "Отбасы файлын (.fam, .ddcf) ашып, тексеріп, «Менің кітапханама» қосу",
  "ux_library.from_file_off": "Мұнда кітапхана қалтасы жоқ: отбасы файлдары жұмыс үстелі қолданбасында жүктеледі",
  "ux_library.file_filter": "Отбасы файлдары",
+ "ux_library.part_filter": "3D бөлшектер (STEP, glTF, OBJ)",
  "ux_library.file_title": "Отбасы файлын жүктеу",
  "ux_library.preview": "{file} алдын ала қарау · отбасылар: {n}",
  "ux_library.add": "«Менің кітапханама» қосу",

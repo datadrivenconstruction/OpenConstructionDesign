@@ -1,0 +1,25 @@
+{
+ "id": "test-companion",
+ "title": "Test package test-companion",
+ "engine": "formula",
+ "countries": [],
+ "status": "test",
+ "sources": {
+  "T": {"title": "Test values, taken from no norm", "url": "https://example.org/test"}
+ },
+ "symbols": {"permanent": "D", "imposed_residential": "L", "imposed_office": "L", "imposed_assembly": "L", "imposed_shopping": "L", "imposed_storage": "L", "imposed_traffic": "L", "imposed_roof": "L", "snow": "S", "wind": "W", "seismic": "E"},
+ "rules": [
+  {"id": "C1", "state": "uls", "terms": [{"sym": "D", "f": "1.45"}], "source": "T", "clause": "test table 1"},
+  {"id": "C2", "state": "uls", "terms": [{"sym": "D", "f": "1.3"}, {"sym": "L", "f": "1.65", "req": true}, {"sym": "S", "f": "0.55"}], "source": "T", "clause": "test table 2"},
+  {"id": "C3", "state": "uls", "terms": [{"sym": "D", "f": "1.3"}, {"sym": "L", "f": "1.65", "req": true}, {"sym": "W", "f": "0.35"}], "source": "T", "clause": "test table 3"},
+  {"id": "C4", "state": "uls", "terms": [{"sym": "D", "f": "1.3"}, {"sym": "S", "f": "1.65", "req": true}, {"sym": "L", "f": "0.55"}], "source": "T", "clause": "test table 4"},
+  {"id": "C5", "state": "uls", "terms": [{"sym": "D", "f": "1.3"}, {"sym": "S", "f": "1.65", "req": true}, {"sym": "W", "f": "0.35"}], "source": "T", "clause": "test table 5"},
+  {"id": "C6", "state": "uls", "terms": [{"sym": "D", "f": "0.85"}, {"sym": "L", "f": "1.65", "req": true}, {"sym": "S", "f": "0.55"}], "source": "T", "clause": "test table 6"},
+  {"id": "C7", "state": "uls", "terms": [{"sym": "D", "f": "0.85"}, {"sym": "L", "f": "1.65", "req": true}, {"sym": "W", "f": "0.35"}], "source": "T", "clause": "test table 7"},
+  {"id": "C8", "state": "uls", "terms": [{"sym": "D", "f": "0.85"}, {"sym": "S", "f": "1.65", "req": true}, {"sym": "L", "f": "0.55"}], "source": "T", "clause": "test table 8"},
+  {"id": "C9", "state": "uls", "terms": [{"sym": "D", "f": "0.85"}, {"sym": "S", "f": "1.65", "req": true}, {"sym": "W", "f": "0.35"}], "source": "T", "clause": "test table 9"},
+  {"id": "C10", "state": "uls", "terms": [{"sym": "D", "f": "1.3"}, {"sym": "W", "f": "1.35", "req": true}, {"sym": "L|S", "f": "0.55"}], "source": "T", "clause": "test table 10"},
+  {"id": "C11", "state": "uls", "terms": [{"sym": "D", "f": "0.85"}, {"sym": "W", "f": "1.35", "req": true}, {"sym": "L|S", "f": "0.55"}], "source": "T", "clause": "test table 11"},
+  {"id": "C12", "state": "seismic", "terms": [{"sym": "D", "f": "1.05"}, {"sym": "E", "f": "1.05", "req": true}, {"sym": "L", "f": "0.45"}, {"sym": "S", "f": "0.2"}], "source": "T", "clause": "test table 12"}
+ ]
+}

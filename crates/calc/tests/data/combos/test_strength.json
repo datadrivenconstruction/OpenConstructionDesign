@@ -1,0 +1,25 @@
+{
+ "id": "test-strength",
+ "title": "Test package test-strength",
+ "engine": "formula",
+ "countries": [],
+ "status": "test",
+ "sources": {
+  "T": {"title": "Test values, taken from no norm", "url": "https://example.org/test"}
+ },
+ "symbols": {"permanent": "D", "imposed_residential": "L", "imposed_office": "L", "imposed_assembly": "L", "imposed_shopping": "L", "imposed_storage": "L", "imposed_traffic": "L", "imposed_roof": "Lr", "snow": "S", "wind": "W", "seismic": "E"},
+ "params": {
+  "SDS": {"source": "T", "clause": "test row"},
+  "rho": {"default": 1.0, "source": "T", "clause": "test row"}
+ },
+ "rules": [
+  {"id": "R1", "state": "uls", "terms": [{"sym": "D", "f": "1.45"}], "source": "T", "clause": "test table 1"},
+  {"id": "R2", "state": "uls", "terms": [{"sym": "D", "f": "1.15"}, {"sym": "L", "f": "1.75", "req": true}, {"sym": "Lr|S", "f": "0.55"}], "source": "T", "clause": "test table 2"},
+  {"id": "R3", "state": "uls", "terms": [{"sym": "D", "f": "1.15"}, {"sym": "Lr|S", "f": "1.75", "req": true}, {"sym": "L", "f": "1.05"}], "source": "T", "clause": "test table 3"},
+  {"id": "R4", "state": "uls", "terms": [{"sym": "D", "f": "1.15"}, {"sym": "Lr|S", "f": "1.75", "req": true}, {"sym": "W", "f": "0.6"}], "source": "T", "clause": "test table 4"},
+  {"id": "R5", "state": "uls", "terms": [{"sym": "D", "f": "1.15"}, {"sym": "W", "f": "1.25", "req": true}, {"sym": "L", "f": "1.05"}, {"sym": "Lr|S", "f": "0.55"}], "source": "T", "clause": "test table 5"},
+  {"id": "R6", "state": "uls", "terms": [{"sym": "D", "f": "0.85"}, {"sym": "W", "f": "1.25", "req": true}], "source": "T", "clause": "test table 6"},
+  {"id": "R7", "state": "seismic", "terms": [{"sym": "D", "f": "1.15+0.4*SDS"}, {"sym": "E", "f": "rho", "req": true}, {"sym": "L", "f": "1.05"}, {"sym": "S", "f": "0.3"}], "source": "T", "clause": "test table 7"},
+  {"id": "R8", "state": "seismic", "terms": [{"sym": "D", "f": "0.85-0.4*SDS"}, {"sym": "E", "f": "rho", "req": true}], "source": "T", "clause": "test table 8"}
+ ]
+}
