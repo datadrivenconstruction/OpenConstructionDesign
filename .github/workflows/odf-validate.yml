@@ -1,0 +1,52 @@
+name: odf-validate
+on:
+  pull_request:
+    paths: ["crates/io/src/sheets/report_odt*.rs", "crates/io/src/sheets/report.rs", ".github/workflows/odf-validate.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: odf-validate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+  ODFVALIDATOR: "0.12.0"
+
+jobs:
+  validate:
+    name: ODT documents against the OpenDocument schema
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: odf-validate
+          cache-on-failure: true
+      - name: write sample ODT files (every document, left-to-right and right-to-left)
+        timeout-minutes: 30
+        env:
+          DDC_ODT_OUT: ${{ github.workspace }}/out
+        run: cargo test -p ddc-io --lib --locked odt_sample_for_the_validator -- --exact sheets::report_odt_tests::odt_sample_for_the_validator
+      - name: validator
+        timeout-minutes: 5
+        run: |
+          curl -fsSL -o odfvalidator.jar "https://repo1.maven.org/maven2/org/odftoolkit/odfvalidator/${ODFVALIDATOR}/odfvalidator-${ODFVALIDATOR}-jar-with-dependencies.jar"
+          ls -l out
+          test "$(ls out/*.odt | wc -l)" -ge 2
+      - name: validate
+        timeout-minutes: 5
+        run: |
+          fail=0
+          for f in out/*.odt; do
+            java -jar odfvalidator.jar "$f" | tee "$f.log"
+            if grep -Eq "^(Error|ERROR|Fatal)|: Error|Error:" "$f.log"; then echo "::error::$f is not valid ODF"; fail=1; fi
+          done
+          test "$fail" = 0
+          echo "ODF validity: $(ls out/*.odt | wc -l) files, 0 schema errors" | tee -a "$GITHUB_STEP_SUMMARY"

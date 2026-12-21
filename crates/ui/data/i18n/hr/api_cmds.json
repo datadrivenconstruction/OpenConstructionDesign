@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "Poništi posljednji korak dnevnika poništavanja",
  "api.cmd.redo_step": "Vrati korak koji je bio poništen",
  "api.cmd.check_ids": "Provjeri model prema IDS-u",
+ "api.cmd.export_ids_report": "Spremi izvješće IDS provjere",
+ "api.cmd.ids_to_issues": "Problemi iz IDS grešaka",
  "api.cmd.open_sample": "Otvori primjer projekta",
  "api.cmd.list_versions": "Popis sačuvanih verzija projekta",
  "api.cmd.compare_versions": "Usporedi dvije sačuvane verzije",

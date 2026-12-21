@@ -1,0 +1,9 @@
+# 3D colouring by IDS result: failing elements red, passing ones green, with the legend.
+size 1600x1000
+sample-demo house
+run view.3d
+wait 2
+cam -14,-16,12 6,4,2
+ids-demo colour
+frames 20
+shot ids_colour.png

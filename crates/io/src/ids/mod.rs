@@ -8,6 +8,11 @@
 
 mod eval;
 pub mod facts;
+pub mod ifcfacts;
+pub mod issues;
+pub mod report;
+mod write;
+pub use write::to_xml;
 
 use std::path::Path;
 
@@ -65,7 +70,7 @@ impl Card {
 pub enum Facet {
     Entity { name: Val, predefined: Option<Val> },
     Attribute { name: Val, value: Option<Val> },
-    Property { set: Val, name: Val, value: Option<Val> },
+    Property { set: Val, name: Val, value: Option<Val>, data_type: Option<String> },
     Classification { system: Option<Val>, value: Option<Val> },
     Material { value: Option<Val> },
     PartOf { entity: Val, predefined: Option<Val>, relation: Option<String> },
@@ -187,6 +192,7 @@ fn facet(n: Node) -> Result<Option<Facet>, String> {
             set: need(n, value(kid(n, "propertySet"))?, "propertySet")?,
             name: need(n, value(kid(n, "baseName"))?, "baseName")?,
             value: value(kid(n, "value"))?,
+            data_type: n.attribute("dataType").map(|t| t.trim().to_ascii_uppercase()).filter(|t| !t.is_empty()),
         },
         "classification" => Facet::Classification {
             system: value(kid(n, "system"))?,
@@ -211,10 +217,17 @@ fn spec_card(spec: Node, app: Option<Node>) -> Card {
     if get("maxOccurs") == Some("0") {
         return Card::Prohibited;
     }
+    // IDS 1.0: an applicability without minOccurs needs at least one element
     match get("minOccurs").and_then(|v| v.parse::<u64>().ok()) {
-        Some(n) if n >= 1 => Card::Required,
-        _ => Card::Optional,
+        Some(0) => Card::Optional,
+        _ => Card::Required,
     }
+}
+
+/// An IFC file (STEP text) against the specifications, with every entity as an element.
+pub fn check_ifc(ids: &Ids, ifc: &[u8]) -> Result<Report, String> {
+    let facts = ifcfacts::read(ifc, ifcfacts::Scope::All)?;
+    Ok(check_facts(ids, &facts.elems))
 }
 
 /// Reads IDS XML text; every refusal names its line.
@@ -294,5 +307,9 @@ pub fn stored(m: &ddc_model::Model) -> Result<Option<(String, String)>, String> 
     Ok(j["xml"].as_str().map(|x| (name, x.to_string())))
 }
 
+#[cfg(test)]
+mod conformance;
+#[cfg(test)]
+mod ifc_tests;
 #[cfg(test)]
 mod tests;

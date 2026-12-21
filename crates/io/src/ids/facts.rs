@@ -11,11 +11,57 @@ use ddc_model::{ElKey, Error, Model, CLASSIFICATION_PREFIX};
 
 use crate::elements_parquet::{collect, ElementRow};
 
+/// How a value is typed in the source: IDS compares by it (numbers within a tolerance, integers
+/// as integers, booleans as `true`/`false`, text exactly).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Kind {
+    #[default]
+    Text,
+    Real,
+    Int,
+    Bool,
+    /// An object, list or other value that has no text: present, but never equal to anything.
+    Object,
+}
+
+/// One value with its type.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Fv {
+    pub text: String,
+    pub kind: Kind,
+}
+
+impl Fv {
+    pub fn new(text: impl Into<String>, kind: Kind) -> Fv {
+        Fv { text: text.into(), kind }
+    }
+    /// Present: a value of an element is there when it is not empty (an empty string is none).
+    pub fn is_set(&self) -> bool {
+        self.kind == Kind::Object || !self.text.trim().is_empty()
+    }
+}
+
+/// A property (or quantity) with every value it holds: one for a single value, several for an
+/// enumeration, list, table or bounded value; a match on any of them counts.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Prop {
     pub set: String,
     pub name: String,
-    pub value: String,
+    pub vals: Vec<Fv>,
+    /// IFC measure or value type in upper case (`IFCLABEL`); empty when the source has none.
+    pub dtype: String,
+}
+
+impl Prop {
+    pub fn text(set: &str, name: &str, value: &str) -> Prop {
+        Prop { set: set.into(), name: name.into(), vals: vec![Fv::new(value, Kind::Text)], dtype: String::new() }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Attr {
+    pub name: String,
+    pub val: Fv,
 }
 
 /// A container of the element: `IFCBUILDINGSTOREY` named `L1` through a relation.
@@ -34,12 +80,19 @@ pub struct Elem {
     /// Upper case, as IDS names entities: `IFCWALL`.
     pub entity: String,
     pub predefined: Option<String>,
-    pub attrs: Vec<(String, String)>,
+    /// The enumeration word as written (`USERDEFINED`) when `predefined` is the user-defined type.
+    pub predefined_raw: Option<String>,
+    pub attrs: Vec<Attr>,
     pub props: Vec<Prop>,
+    /// Names of the property and quantity sets the element has, also those without a value.
+    pub sets: Vec<String>,
     /// (system, code).
     pub classes: Vec<(String, String)>,
     pub materials: Vec<String>,
     pub parts: Vec<Part>,
+    /// Facts of the editor's model: IFC names are matched without case and classification
+    /// systems loosely (`Uniclass 2015` finds `Uniclass`). Facts read from an IFC file are strict.
+    pub loose: bool,
 }
 
 pub const CONTAINED: &str = "IFCRELCONTAINEDINSPATIALSTRUCTURE";
@@ -60,27 +113,28 @@ fn split(key: &str) -> (String, String) {
     }
 }
 
-fn text(v: &serde_json::Value) -> Option<String> {
+fn text(v: &serde_json::Value) -> Option<Fv> {
     match v {
-        serde_json::Value::String(s) => Some(s.clone()),
-        serde_json::Value::Number(n) => Some(n.to_string()),
-        serde_json::Value::Bool(b) => Some(if *b { "TRUE" } else { "FALSE" }.into()),
+        serde_json::Value::String(s) => Some(Fv::new(s.clone(), Kind::Text)),
+        serde_json::Value::Number(n) => Some(Fv::new(n.to_string(), if n.is_i64() { Kind::Int } else { Kind::Real })),
+        serde_json::Value::Bool(b) => Some(Fv::new(if *b { "true" } else { "false" }, Kind::Bool)),
         _ => None,
     }
 }
 
 /// One element row as IDS facts; `extra` are project parameters as (name, value).
-pub fn of_row(key: ElKey, r: &ElementRow, extra: &[(String, String)]) -> Elem {
+pub fn of_row(key: ElKey, r: &ElementRow, extra: &[(String, Fv)]) -> Elem {
     let mut e = Elem {
         key,
         label: if r.name.is_empty() { r.element_type.clone() } else { r.name.clone() },
         entity: r.ifc_class.to_ascii_uppercase(),
+        loose: true,
         ..Default::default()
     };
     if !r.name.is_empty() {
-        e.attrs.push(("Name".into(), r.name.clone()));
+        e.attrs.push(Attr { name: "Name".into(), val: Fv::new(r.name.clone(), Kind::Text) });
     }
-    let mut kv: Vec<(String, String)> = vec![];
+    let mut kv: Vec<(String, Fv)> = vec![];
     if let Some(p) = r.props.as_deref() {
         if let Ok(serde_json::Value::Object(o)) = serde_json::from_str::<serde_json::Value>(p) {
             kv.extend(o.iter().filter_map(|(k, v)| Some((k.clone(), text(v)?))));
@@ -89,19 +143,19 @@ pub fn of_row(key: ElKey, r: &ElementRow, extra: &[(String, String)]) -> Elem {
     kv.extend(extra.iter().cloned());
     for (k, v) in kv {
         if let Some(sys) = k.strip_prefix(CLASSIFICATION_PREFIX) {
-            if !e.classes.iter().any(|c| c.0 == sys && c.1 == v) {
-                e.classes.push((sys.to_string(), v));
+            if !e.classes.iter().any(|c| c.0 == sys && c.1 == v.text) {
+                e.classes.push((sys.to_string(), v.text));
             }
             continue;
         }
         match k.as_str() {
-            "Description" | "ObjectType" | "Tag" | "LongName" => e.attrs.push((k.clone(), v.clone())),
-            "PredefinedType" => e.predefined = Some(v.to_ascii_uppercase()),
+            "Description" | "ObjectType" | "Tag" | "LongName" => e.attrs.push(Attr { name: k.clone(), val: v.clone() }),
+            "PredefinedType" => e.predefined = Some(v.text.to_ascii_uppercase()),
             _ => {}
         }
         let (set, name) = split(&k);
         if !e.props.iter().any(|p| p.set == set && p.name == name) {
-            e.props.push(Prop { set, name, value: v });
+            e.props.push(Prop { set, name, vals: vec![v], dtype: String::new() });
         }
     }
     let qto = format!("Qto_{}BaseQuantities", r.ifc_class.strip_prefix("Ifc").unwrap_or(&r.ifc_class));
@@ -114,7 +168,12 @@ pub fn of_row(key: ElKey, r: &ElementRow, extra: &[(String, String)]) -> Elem {
         ("NetWeight", r.weight_kg),
     ] {
         if let Some(v) = v {
-            e.props.push(Prop { set: qto.clone(), name: n.into(), value: v.to_string() });
+            e.props.push(Prop {
+                set: qto.clone(),
+                name: n.into(),
+                vals: vec![Fv::new(v.to_string(), Kind::Real)],
+                dtype: String::new(),
+            });
         }
     }
     if let Some(m) = r.material.as_ref().filter(|m| !m.trim().is_empty()) {
@@ -175,7 +234,7 @@ pub fn of_model(m: &mut Model) -> Result<Vec<Elem>, String> {
                 if let Some(v) = m.param_value_of(d, &key.0, key.1)? {
                     let t = v.text();
                     if !t.trim().is_empty() {
-                        extra.push((d.spec.name.clone(), t));
+                        extra.push((d.spec.name.clone(), Fv::new(t, Kind::Text)));
                     }
                 }
             }

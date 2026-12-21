@@ -138,6 +138,7 @@ fn role_of(path: &str) -> &'static str {
         "geometry.glb" => "geometry",
         "elements.parquet" => "elements",
         "diff.json" => "diff",
+        "qto.json" => "qto",
         "brief.json" => "brief",
         "issues.bcfzip" => "issues",
         "model.ifc" => "ifc",
@@ -427,6 +428,15 @@ fn assemble(
     if let Some(d) = &diff_json {
         validate(Doc::Diff, d).map_err(|e| PubError { kind: "contract", msg: "diff.json fails ddc-diff/1".into(), details: Some(json!(e)) })?;
     }
+    // quantities by classification code with the change to the parent, for the ERP
+    let qto = {
+        let (pid, prows) = match &parent {
+            Some((pid, prows)) => (Some(pid.as_str()), prows.as_slice()),
+            None => (None, &[][..]),
+        };
+        ddc_io::elements_parquet::qto_json(&ddc_io::elements_parquet::qto_by_class(&rows, prows), revision_id, pid)
+    };
+    validate(Doc::Qto, &qto).map_err(|e| PubError { kind: "contract", msg: "qto.json fails ddc-qto/1".into(), details: Some(json!(e)) })?;
     step("diff", t, steps, progress)?;
 
     // optional files
@@ -477,6 +487,7 @@ fn assemble(
     if let Some(d) = &diff_json {
         files.push(("diff.json".into(), pretty(d)));
     }
+    files.push(("qto.json".into(), pretty(&qto)));
     if let Some(b) = brief_bytes {
         files.push(("brief.json".into(), b));
     }

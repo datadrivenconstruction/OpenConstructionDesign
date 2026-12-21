@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "실행 취소 로그의 최신 단계 되돌리기",
  "api.cmd.redo_step": "되돌렸던 단계 다시 실행",
  "api.cmd.check_ids": "모델을 IDS와 대조 검사",
+ "api.cmd.export_ids_report": "IDS 검사 보고서 저장",
+ "api.cmd.ids_to_issues": "IDS 실패에서 이슈 작성",
  "api.cmd.open_sample": "샘플 프로젝트 열기",
  "api.cmd.list_versions": "보관된 프로젝트 버전 목록",
  "api.cmd.compare_versions": "보관된 두 버전 비교",

@@ -62,6 +62,7 @@
  "opt.mullion_d": "Postdjup",
  "browser.plan": "Planvy",
  "browser.open": "Öppna",
+ "browser.open_tip": "Dubbelklicka för att öppna",
  "browser.flip": "Vänd visningsriktning",
  "browser.delete": "Ta bort",
  "empty.families.title": "Inga familjer används ännu",

@@ -30,6 +30,10 @@ pub enum Fail {
     Cancelled,
     /// The file is not the project this link was made for.
     WrongProject,
+    /// No connection at upload: the package (its revision id) waits in the queue for the next send.
+    Queued(String),
+    /// A queued package was built on a revision that is no longer the newest one in the ERP.
+    QueueConflict(String),
 }
 
 impl std::fmt::Display for Fail {
@@ -40,6 +44,8 @@ impl std::fmt::Display for Fail {
             Fail::Cancelled => f.write_str("cancelled"),
             Fail::WrongProject => f.write_str("not the project this link was made for"),
             Fail::Imported(n) => write!(f, "revision {n} is an imported model: the editor cannot build on it"),
+            Fail::Queued(r) => write!(f, "no connection: revision {r} waits to be sent"),
+            Fail::QueueConflict(r) => write!(f, "queued revision {r} was built on an older revision"),
         }
     }
 }
@@ -426,6 +432,16 @@ impl PublishJob {
     /// accepted is returned as sent even when Cancel came late.
     pub fn run_with(self, c: &Arc<Progress>, progress: &mut dyn FnMut(&str)) -> Result<RevisionView, Fail> {
         self.check()?;
+        // what waited offline goes first, in order, and only onto the revision it was built on
+        match super::queue::drain(&self.client, &self.project_id, &self.work) {
+            super::queue::Drained::Clear(_) => {}
+            super::queue::Drained::Offline(_, m) => return Err(Fail::Link(LinkError::Network(m))),
+            super::queue::Drained::Conflict(_, q) => {
+                super::queue::set_aside(&self.work, &q);
+                return Err(Fail::QueueConflict(q.revision_id));
+            }
+            super::queue::Drained::Failed(_, e) => return Err(e.into()),
+        }
         c.phase("erp.step.tip", 0.0, BUILD_FROM);
         progress("tip");
         let tip = self.client.chain_tip(&self.project_id)?;
@@ -491,6 +507,14 @@ impl PublishJob {
                 return Err(Fail::Cancelled);
             }
             Ok(v) => v,
+            Err(LinkError::Network(_)) => {
+                let secs = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+                let q = super::queue::Queued { revision_id: rid.clone(), parent: tip.as_ref().map(|t| t.revision_id.clone()), queued_at: secs };
+                return match super::queue::enqueue(&self.work, &out, &q) {
+                    Ok(_) => Err(Fail::Queued(rid)),
+                    Err(e) => Err(io(&out, e)),
+                };
+            }
             Err(e) => {
                 // an ERP this editor cannot talk to: the package stays for a manual hand-over
                 if !e.is_stop() {

@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "تعديل اللوحات",
  "api.cmd.write_documents": "نصوص مستندات المشروع",
  "ai.tool.edit_sheets": "تعديل اللوحات",
- "ai.tool.write_documents": "نصوص مستندات المشروع"
+ "ai.tool.write_documents": "نصوص مستندات المشروع",
+ "doctext.sec.register": "المخططات",
+ "doctext.col.paper": "الحجم",
+ "doctext.pack": "حزمة القوالب",
+ "doctext.pack.none": "اختر حزمة قوالب",
+ "doctext.pack.apply": "تطبيق",
+ "doctext.pack.hint": "يضبط عناوين المستندات ونصوص الفصول للبلد؛ نصوصك تبقى كما هي",
+ "doctext.pack.done": "تم تطبيق حزمة القوالب: {name}",
+ "doctext.pack.failed": "لم تُطبَّق حزمة القوالب: {error}"
 }

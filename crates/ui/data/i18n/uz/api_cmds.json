@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "Qaytarish tarixining eng so'nggi qadamini qaytarish",
  "api.cmd.redo_step": "Qaytarilgan qadamni qayta tiklash",
  "api.cmd.check_ids": "Modelni IDS bilan tekshirish",
+ "api.cmd.export_ids_report": "IDS tekshiruvi hisobotini saqlash",
+ "api.cmd.ids_to_issues": "IDS xatolaridan muammolar",
  "api.cmd.open_sample": "Loyihaning namuna faylini ochish",
  "api.cmd.list_versions": "Loyihaning saqlangan versiyalari ro'yxati",
  "api.cmd.compare_versions": "Saqlangan ikki versiyani solishtirish",

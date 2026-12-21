@@ -318,6 +318,24 @@ fn documents_are_written_from_the_model() {
 }
 
 #[test]
+fn a_template_pack_gives_the_texts_and_the_register_and_the_call_overrides_it() {
+    let mut ed = with_set();
+    let e = refused(&mut ed, "write_documents", json!({"title": "Pack", "pack": "xx"}));
+    assert!(e["error"].as_str().unwrap().contains("no template pack 'xx'"), "{e}");
+    assert!(ed.model.doc_texts().unwrap().documents.is_empty(), "a refused pack writes nothing");
+    let r = done(&mut ed, "write_documents", json!({"title": "Pack", "pack": "de"}));
+    assert!(r["next"].is_string() || r["gaps"].is_array(), "{r}");
+    let t = ed.model.doc_texts().unwrap();
+    assert!(t.documents.contains_key("doc:register"), "the register comes with the pack: {:?}", t.documents.keys());
+    assert!(t.texts.contains_key("summary") && t.texts.values().all(|v| !v.trim().is_empty()));
+    let own = json!({"title": "Own", "pack": "de", "texts": [{"section": "site", "text": "Own text at {site.address}."}]});
+    done(&mut ed, "write_documents", own);
+    let t = ed.model.doc_texts().unwrap();
+    assert_eq!(t.texts["site"], "Own text at {site.address}.", "what the call writes lies over the pack");
+    assert!(t.texts.contains_key("summary"));
+}
+
+#[test]
 fn the_assistant_makes_a_document_of_a_kind_nobody_foresaw() {
     let mut ed = with_set();
     let e = refused(&mut ed, "write_documents", json!({"title": "Read", "documents": [{"key": "doc:permit"}]}));

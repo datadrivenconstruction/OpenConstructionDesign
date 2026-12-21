@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "واپس لینے کے لاگ کا نیا ترین مرحلہ واپس لیں",
  "api.cmd.redo_step": "واپس لیا گیا مرحلہ بحال کریں",
  "api.cmd.check_ids": "ماڈل کو IDS کے خلاف جانچیں",
+ "api.cmd.export_ids_report": "IDS جانچ کی رپورٹ محفوظ کریں",
+ "api.cmd.ids_to_issues": "IDS ناکامیوں سے مسائل",
  "api.cmd.open_sample": "نمونہ پروجیکٹ کھولیں",
  "api.cmd.list_versions": "پروجیکٹ کے محفوظ ورژن دکھائیں",
  "api.cmd.compare_versions": "دو محفوظ ورژن کا موازنہ کریں",

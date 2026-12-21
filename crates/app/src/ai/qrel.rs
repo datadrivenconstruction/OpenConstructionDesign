@@ -178,6 +178,9 @@ pub fn rel_of(ed: &Editor) -> Result<Rel, String> {
         .map_err(sql_err)?
         .collect::<Result<_, _>>()
         .map_err(sql_err)?;
+    // one index per level for every room, not the walls of the level read once per room
+    let room_ids: Vec<i64> = rooms.iter().map(|r| r.0).collect();
+    let bounds = m.room_boundaries_of(&room_ids).map_err(|e| e.to_string())?;
     for (id, level) in rooms {
         // an open room has no boundary: it still exists, with nothing around it
         let rings = m
@@ -185,7 +188,7 @@ pub fn rel_of(ed: &Editor) -> Result<Rel, String> {
             .map_err(|e| e.to_string())?
             .map_or(vec![], |q| q.rings);
         let (mut walls, mut seps) = (vec![], vec![]);
-        for b in m.room_boundaries(id).map_err(|e| e.to_string())? {
+        for b in bounds.get(&id).into_iter().flatten().copied() {
             match b {
                 Boundary::Wall(w) => walls.push(w),
                 Boundary::Sep(s) => seps.push(s),

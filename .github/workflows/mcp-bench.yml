@@ -1,0 +1,37 @@
+name: mcp-bench
+run-name: mcp-bench ${{ github.ref_name }}
+# Offline: listing tokens and task reach of the MCP tool profiles. No model, no secrets.
+on:
+  push:
+    branches: ['fix/mcp-core-*']
+    paths: ['crates/ai/src/mcp/**', 'crates/ai/src/bin/ddc-mcp-bench.rs', 'crates/ai/data/evals/mcp/**', '.github/workflows/mcp-bench.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: never
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  bench:
+    name: MCP profiles bench
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: false
+      - name: bench
+        shell: bash
+        run: |
+          mkdir -p out
+          cargo run -q -p ddc-ai --bin ddc-mcp-bench -- --ledger out/mcp_ledger.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mcp-ledger
+          path: out/mcp_ledger.jsonl

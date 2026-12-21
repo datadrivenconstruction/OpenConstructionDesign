@@ -62,6 +62,7 @@
  "opt.mullion_d": "Pielen syvyys",
  "browser.plan": "Pohjapiirros",
  "browser.open": "Avaa",
+ "browser.open_tip": "Avaa kaksoisnapsauttamalla",
  "browser.flip": "Käännä katselusuunta",
  "browser.delete": "Poista",
  "empty.families.title": "Ei vielä käytössä olevia perheitä",

@@ -93,6 +93,8 @@
  "api.cmd.undo_step": "Иш тарыхынын акыркы кадамын кайтаруу",
  "api.cmd.redo_step": "Кайтарылган кадамды кайра калыбына келтирүү",
  "api.cmd.check_ids": "Моделди IDS менен текшерүү",
+ "api.cmd.export_ids_report": "IDS текшерүү отчетун сактоо",
+ "api.cmd.ids_to_issues": "IDS каталарынан маселелер",
  "api.cmd.open_sample": "Үлгү долбоорун ачуу",
  "api.cmd.list_versions": "Долбоордун сакталган версияларын тизмелөө",
  "api.cmd.compare_versions": "Сакталган эки версияны салыштыруу",

@@ -224,3 +224,15 @@ fn the_ids_is_kept_with_the_project() {
     store(&m, "client.ids", &x).unwrap();
     assert_eq!(stored(&m).unwrap(), Some(("client.ids".into(), x)));
 }
+
+#[test]
+fn an_applicability_without_min_occurs_needs_an_element() {
+    let (mut m, _, _) = model();
+    let doors = format!("<ids:entity><ids:name>{}</ids:name></ids:entity>", sv("IFCDOOR"));
+    let bare = format!(
+        r#"<ids:specification name="Bare" ifcVersion="IFC4"><ids:applicability maxOccurs="unbounded">{doors}</ids:applicability></ids:specification>"#
+    );
+    let rep = run(&mut m, &bare);
+    assert_eq!(rep.specs[0].card, Card::Required, "IDS 1.0: minOccurs defaults to 1");
+    assert!(!rep.specs[0].ok());
+}
