@@ -1,0 +1,182 @@
+{
+ "request": "Chrome wire fan guard 340 mm across, flat, z 0 to 4, centred: three concentric rings 2 mm wide and 2 mm thick at outside radii 50, 100 and 150 mm (z 0 to 2), eight radial spokes 2 x 2 mm from a 24 mm hub disc (z 0 to 4) to radius 150 lying on the rings (z 2 to 4), and four mounting tabs 20 x 20 x 2 mm outside the outer ring at 0, 90, 180 and 270 degrees, each with a 5 mm hole.",
+ "expect": {
+  "size": [
+   340,
+   340,
+   4
+  ],
+  "parts": {
+   "ring": {
+    "count": 3,
+    "material": "chrome"
+   },
+   "spoke": {
+    "count": 8
+   },
+   "hub": {
+    "count": 1,
+    "each": [
+     24,
+     24,
+     4
+    ]
+   },
+   "tab": {
+    "count": 4
+   }
+  },
+  "touch": [
+   [
+    "spoke",
+    "ring"
+   ],
+   [
+    "spoke",
+    "hub"
+   ],
+   [
+    "tab",
+    "ring"
+   ]
+  ],
+  "drives": []
+ },
+ "family": {
+  "name": "Fan guard",
+  "category": "equipment",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Wire",
+    "type": "material",
+    "default": "Chrome steel wire"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Ring1",
+    "extrude": {
+     "ring": [
+      0,
+      0,
+      50,
+      48
+     ]
+    },
+    "z": [
+     0,
+     2
+    ],
+    "mat": "Wire"
+   },
+   {
+    "name": "Ring2",
+    "extrude": {
+     "ring": [
+      0,
+      0,
+      100,
+      98
+     ]
+    },
+    "z": [
+     0,
+     2
+    ],
+    "mat": "Wire"
+   },
+   {
+    "name": "Ring3",
+    "extrude": {
+     "ring": [
+      0,
+      0,
+      150,
+      148
+     ]
+    },
+    "z": [
+     0,
+     2
+    ],
+    "mat": "Wire"
+   },
+   {
+    "name": "Hub",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      12
+     ]
+    },
+    "z": [
+     0,
+     4
+    ],
+    "mat": "Wire"
+   },
+   {
+    "name": "Spoke",
+    "extrude": {
+     "rect": [
+      12,
+      -1,
+      150,
+      1
+     ]
+    },
+    "z": [
+     2,
+     4
+    ],
+    "mat": "Wire",
+    "pattern": "polar(8, 0mm, 0mm)"
+   },
+   {
+    "name": "Tab",
+    "extrude": {
+     "rect": [
+      150,
+      -10,
+      170,
+      10
+     ]
+    },
+    "z": [
+     0,
+     2
+    ],
+    "mat": "Wire",
+    "pattern": "polar(4, 0mm, 0mm)"
+   },
+   {
+    "name": "TabHole",
+    "extrude": {
+     "circle": [
+      162,
+      0,
+      2.5
+     ]
+    },
+    "z": [
+     -1,
+     3
+    ],
+    "void": true,
+    "cuts": [
+     "Tab"
+    ],
+    "pattern": "polar(4, 0mm, 0mm)"
+   }
+  ],
+  "types": [
+   {
+    "name": "Standard",
+    "values": {}
+   }
+  ]
+ }
+}

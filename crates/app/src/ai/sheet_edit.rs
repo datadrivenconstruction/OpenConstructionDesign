@@ -116,6 +116,8 @@ impl SheetsStep {
                 Op::Show { view, category, visible } => {
                     m.set_view_category_visible(*view, category, *visible)?;
                 }
+                // a 3D view is a picture of the model: no dimension chains of its own
+                Op::Dims(Some(ViewRef::View3d(_))) => {}
                 Op::Dims(Some(ViewRef::Plan { level, .. })) => {
                     made.extend(m.auto_dimension(*level)?.into_iter().map(|id| ("dim", id)));
                 }
@@ -266,6 +268,14 @@ fn one_want(
     if let Some((id, s)) = view {
         return Ok(Want::View { view: ViewRef::View(*id), title: title(s), group: false });
     }
+    let v3 = c.ed.model.view3ds().map_err(|e| e.to_string())?;
+    let view3d = match id_of(&["view3d", "3d"]) {
+        Some(id) => v3.iter().find(|d| d.0 == id),
+        None => v3.iter().find(|d| same(&d.1.name, name)),
+    };
+    if let Some((id, s)) = view3d {
+        return Ok(Want::View { view: ViewRef::View3d(*id), title: s.name.clone(), group: false });
+    }
     let tables = crate::sheet_view::table_items(&c.ed);
     if let Some((key, _)) = tables.iter().find(|(k, label)| same(k, name) || same(label, name)) {
         return Ok(Want::Table(key.clone()));
@@ -274,6 +284,7 @@ fn one_want(
         .iter()
         .map(|l| format!("level:{} {}", l.0, fmt::text(&l.1)))
         .chain(defs.iter().map(|d| format!("view:{} {}", d.0, fmt::text(&d.1.name))))
+        .chain(v3.iter().map(|d| format!("view3d:{} {}", d.0, fmt::text(&d.1.name))))
         .take(24)
         .collect();
     let keys: Vec<&str> = tables.iter().map(|t| t.0.as_str()).take(24).collect();
@@ -745,6 +756,8 @@ fn draft(c: &Core, a: &J, ctx: &io::Ctx) -> Result<Draft, String> {
             let key = match view {
                 ViewRef::Plan { level, .. } => ViewKey::Plan(*level),
                 ViewRef::View(id) => ViewKey::Section(*id),
+                // a saved 3D view keeps its category rules in its own spec
+                ViewRef::View3d(_) => continue,
             };
             let now = m.view_gfx(key).map_err(|e| e.to_string())?;
             for &category in list.iter() {
@@ -1026,7 +1039,7 @@ fn rename(w: &mut Work, name: &str) {
 fn same_view(a: &ViewRef, b: &ViewRef) -> bool {
     match (a, b) {
         (ViewRef::Plan { level: a, .. }, ViewRef::Plan { level: b, .. }) => a == b,
-        (ViewRef::View(a), ViewRef::View(b)) => a == b,
+        (ViewRef::View(a), ViewRef::View(b)) | (ViewRef::View3d(a), ViewRef::View3d(b)) => a == b,
         _ => false,
     }
 }

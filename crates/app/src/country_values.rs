@@ -110,6 +110,7 @@ fn unit(stored: &str, u: Units) -> (f64, usize, &'static str) {
         ("year", _) => (1.0, 0, "country.unit.year"),
         ("diameters", _) => (1.0, 1, "country.unit.diameters"),
         ("g", _) => (1.0, 3, "country.unit.g"),
+        ("s", _) => (1.0, 2, "country.unit.s"),
         _ => (1.0, 4, ""),
     }
 }
@@ -523,6 +524,12 @@ fn known(ui: &mut egui::Ui, cx: &Cx, f: &CountryField, acts: &mut Vec<Act>) {
         return;
     }
     cx.text(ui, &cx.cat.t(ask_key(f)), if f.rule_not_shipped { s.warning } else { s.text_secondary });
+    // Where the project finds the value, for fields the program never fills itself.
+    let hint_key = format!("country.hint.{}", f.field.key);
+    let hint = cx.cat.t(&hint_key);
+    if hint != hint_key {
+        cx.text(ui, &hint, s.text_secondary);
+    }
     for (k, l) in f.links.iter().enumerate() {
         ui.push_id(("link", k), |ui| {
             ui.horizontal_wrapped(|ui| {
@@ -549,6 +556,11 @@ fn footer(ui: &mut egui::Ui, cx: &Cx, d: &Data) {
     }
     cx.text(ui, &cx.cat.t("country.engineer"), s.text_secondary);
     ui.add_space(space::SM);
+}
+
+/// The window open on `topic`, for the screenshot script.
+pub(crate) fn open_on(app: &mut EditorApp, topic: usize) {
+    app.country_values = CountryValues { open: true, topic, ..Default::default() };
 }
 
 /// The window as the layout contract opens it.

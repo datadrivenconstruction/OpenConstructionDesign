@@ -54,12 +54,13 @@ Parts to nest by name: BoltSet ThreadedRod PipeElbow PipeTee FlushPlate AngleVal
 Repeat a body, never list copies (counts and steps are formulas, clauses multiply):
 
 ```text
-extrude Bolt circle(0, 0, 9mm) z(0, 60mm) grid(2, Rows, 120mm, Pitch)   # nx, ny, dx, dy
-extrude Rivet circle(0, 0, 8mm) z(0, 9mm) array(N, L / N, 0, 0)         # n, dx, dy, dz
-extrude Stud circle(R, 0, 8mm) z(0, 30mm) polar(8, 0, 0)                # n, cx, cy[, sweep]
-extrude Tread rect(R0, -W/2, R, W/2) z(-40mm, 0) each(i, N) turn(i * Step, 0, 0) move(0, 0, i * Rise) when(i != 2)  # i = 0 .. N - 1
-extrude Post circle(0, 0, 9mm) z(0, 1m) along(N, 0, 0, 0, L, 0, 0)      # along a path
-group Leaf parts(Panel, Grip) turn(Open, Hinge, 0) mirror(x, 0)         # bodies as one; flip: the image only
+extrude Bolt circle(0, 0, 9mm) z(0, 60mm) grid(2, Rows, 120mm, Pitch) # nx, ny, dx, dy
+extrude Rivet circle(0, 0, 8mm) z(0, 9mm) array(N, L / N, 0, 0) # n, dx, dy, dz
+extrude Stud circle(R, 0, 8mm) z(0, 30mm) polar(8, 0, 0) # n, cx, cy[, sweep]
+extrude Tread rect(R0, -W/2, R, W/2) z(-40mm, 0) each(i, N) turn(i * Step, 0, 0) move(0, 0, i * Rise) when(i != 2) # i = 0 .. N - 1
+extrude Post circle(0, 0, 9mm) z(0, 1m) along(N, 0, 0, 0, L, 0, 0) # along a path
+group Leaf parts(Panel, Grip) turn(Open, Hinge, 0) mirror(x, 0) # moves as one; flip: the image only
+group Plate parts(Sheet, Hole) subtract # one body: Sheet less Hole; union, intersect
 ```
 
 ## Reference planes, constraints, nesting
@@ -89,7 +90,7 @@ end
 Parameter formulas cannot reference free planes and lines (the sketch solves them
 after the parameters); solids, nests and the insertion point can.
 
-Levels of detail: `show(coarse, medium, fine)` on a body or symbol picks the levels it is drawn at (default: all three); a window can be a box at coarse, frame and glass at medium, full profiles at fine. In `define_family` JSON a form takes `"detail": ["medium", "fine"]` (or one level). `family_read` reports the parts of each level in `detail_levels`.
+Levels of detail: `show(coarse, medium, fine)` on a body or symbol picks the levels it is drawn at (default: all three). In `define_family` JSON a form takes `"detail": ["medium", "fine"]` (or one level). `family_read` reports the parts of each level in `detail_levels`.
 
 ## Recipes and rights (ddcf 3)
 

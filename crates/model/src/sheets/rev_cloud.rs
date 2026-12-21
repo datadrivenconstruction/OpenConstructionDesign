@@ -89,6 +89,8 @@ impl Model {
             let view = match vp.view {
                 ViewRef::Plan { level, .. } => AnnoView::Plan(level),
                 ViewRef::View(id) => AnnoView::Section(id),
+                // a 3D view carries no annotations of its own
+                ViewRef::View3d(_) => continue,
             };
             for a in self.annos(view)? {
                 if let AnnoShape::Cloud { mark, .. } = &a.shape {

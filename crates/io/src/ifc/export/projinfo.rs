@@ -94,6 +94,36 @@ pub(super) fn pset(c: &mut Ctx, project: u32, info: &ProjectInfo, credit: &str) 
     );
 }
 
+/// `DDC_CalcReview` on the project: for every calculated result (structural run, heating and
+/// cooling loads) its status code (`unchecked`, `checked`, `changed_since_check`) and who checked
+/// it and when. Nothing when the project has no calculation result.
+pub(super) fn review_pset(c: &mut Ctx, project: u32, model: &Model) {
+    let Ok(items) = model.review_items() else {
+        return;
+    };
+    let mut props = vec![];
+    for i in &items {
+        let (by, date) = i.state.by_date().unwrap_or(("", ""));
+        let mut rows = vec![(i.kind.to_string(), i.state.code().to_string())];
+        if !by.is_empty() {
+            rows.push((format!("{}.by", i.kind), by.to_string()));
+            rows.push((format!("{}.date", i.kind), date.to_string()));
+        }
+        for (k, v) in rows {
+            let id = c.s.add(
+                "IFCPROPERTYSINGLEVALUE",
+                &[text(&k), NONE.to_string(), format!("IFCTEXT({})", text(&v)), NONE.to_string()],
+            );
+            props.push(id);
+        }
+    }
+    if props.is_empty() {
+        return;
+    }
+    let set = c.rooted("IFCPROPERTYSET", "review-pset", 0, "DDC_CalcReview", &[list(&props)]);
+    c.rel("IFCRELDEFINESBYPROPERTIES", "review-pset-rel", 0, &[list(&[project]), r(set)]);
+}
+
 /// FILE_NAME name of an export: the project name as a file name.
 pub(super) fn file_name(model: &Model) -> String {
     let info = load(model).unwrap_or_default();
@@ -121,7 +151,34 @@ pub(super) fn with_author(model: &Model, opts: &super::post::IfcOptions) -> supe
 #[cfg(test)]
 mod tests {
     use crate::ifc::{export_ifc, import_ifc};
-    use ddc_model::{Model, ProjectInfo};
+    use ddc_model::{CalcRun, Model, ProjectInfo};
+
+    fn run() -> CalcRun {
+        CalcRun {
+            id: 0,
+            created: 0,
+            input_hash: "h1".into(),
+            fem_version: "fem".into(),
+            status: "ok".into(),
+            stats: serde_json::json!({}),
+            pinned: false,
+            src: "manual".into(),
+            note: String::new(),
+        }
+    }
+
+    #[test]
+    fn calc_results_carry_their_engineer_check_in_the_export() {
+        let mut m = Model::open(":memory:").unwrap();
+        assert!(!export_ifc(&m).unwrap().contains("DDC_CalcReview"), "no result, no set");
+        let id = m.add_calc_run(&run(), &[]).unwrap();
+        let t = export_ifc(&m).unwrap();
+        assert!(t.contains("'DDC_CalcReview'") && t.contains("IFCTEXT('unchecked')"), "{t}");
+        m.review_mark(&ddc_model::scope_run(id), "A. Engineer", "2026-12-20", "h1").unwrap();
+        let t = export_ifc(&m).unwrap();
+        assert!(t.contains("IFCTEXT('checked')") && t.contains("IFCTEXT('A. Engineer')") && t.contains("IFCTEXT('2026-12-20')"), "{t}");
+        assert!(!t.contains("IFCTEXT('unchecked')"));
+    }
 
     fn model_with(info: &ProjectInfo) -> Model {
         let mut m = Model::open(":memory:").unwrap();

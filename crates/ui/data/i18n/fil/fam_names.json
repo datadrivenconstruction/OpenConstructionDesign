@@ -156,6 +156,8 @@
  "fam.type.bed": "Kama",
  "fam.type.pendent": "Pendent",
  "fam.type.booster": "Booster",
+ "fam.type.unit": "Yunit",
+ "fam.type.metered": "May metro",
  "fam.type.stair_fan": "Fan sa hagdan",
  "fam.type.slow": "mabagal",
  "fam.type.medium": "katamtaman",
@@ -165,5 +167,8 @@
  "fam.type.genset": "Genset",
  "fam.type.string": "String",
  "fam.type.core": "core",
- "fam.type.span": "span"
+ "fam.type.span": "span",
+ "fam.name.heat_generator": "Tagalikha ng init",
+ "fam.name.cooling_cassette": "Cassette na pampalamig",
+ "fam.name.water_entry": "Pasukan ng tubig"
 }

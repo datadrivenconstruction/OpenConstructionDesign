@@ -109,6 +109,127 @@ fn only_the_changed_node_and_its_dependents_rebuild() {
 }
 
 #[test]
+fn equivalent_edit_rebuilds_only_the_edited_node() {
+    let (mut t, sk, e, c) = block();
+    let mut cache = Cache::default();
+    let before = rebuild(&t, reg(), &mut cache, 0).unwrap();
+    // same width written differently: the sketch rebuilds, its output and dependents do not change
+    let i = t.nodes.iter().position(|n| n.id == sk).unwrap();
+    t.nodes[i].kind = rect("Depth*2", "Depth");
+    let r = rebuild(&t, reg(), &mut cache, 0).unwrap();
+    assert_eq!(r.status(sk), Some(&Status::Built));
+    assert_eq!((r.status(e), r.status(c)), (Some(&Status::Reused), Some(&Status::Reused)));
+    assert_eq!((r.built, r.reused), (1, 2));
+    assert_eq!(r.body, before.body);
+    near(vol(&r), 2.0 * 1.0 * 3.0 - 0.1 * 0.1 / 2.0 * 2.0);
+    // a real change still reaches the end of the chain
+    t.nodes[i].kind = rect("Depth*3", "Depth");
+    let r = rebuild(&t, reg(), &mut cache, 0).unwrap();
+    assert_eq!((r.built, r.reused), (3, 0));
+    near(vol(&r), 3.0 * 1.0 * 3.0 - 0.1 * 0.1 / 2.0 * 3.0);
+}
+
+#[test]
+fn micro_scale_chamfer_uses_a_scaled_tolerance() {
+    // the block plate at micrometre scale: the chamfer leg equals the absolute tolerance
+    let (mut t, ..) = block();
+    t.set_param("Depth", "0.001mm").unwrap();
+    t.set_param("H", "0.003mm").unwrap();
+    t.set_param("C", "0.0001mm").unwrap();
+    let r = rebuild(&t, reg(), &mut Cache::default(), 0).unwrap();
+    assert!(r.nodes.iter().all(|n| n.status.ok()), "{:?}", r.nodes);
+    let (d, h, c) = (1e-6, 3e-6, 1e-7);
+    let v = vol(&r);
+    let want = 2.0 * d * d * h - c * c / 2.0 * 2.0 * d;
+    assert!((v - want).abs() < 1e-6 * want, "{v} != {want}");
+}
+
+#[test]
+fn tolerance_follows_extent_below_the_cap() {
+    use crate::math::Tol;
+    assert_eq!(Tol::for_extent(100.0, ops::TOL), ops::TOL);
+    assert_eq!(Tol::for_extent(f64::NAN, ops::TOL), ops::TOL);
+    assert!((Tol::for_extent(1e-3, ops::TOL).length - 1e-10).abs() < 1e-22);
+    assert_eq!(Tol::for_extent(1e-9, ops::TOL).length, 1e-12);
+}
+
+fn var_fillet(t: &mut Timeline, e: NodeId, faces: Vec<u32>, r0: &str, r1: &str) -> NodeId {
+    t.add("", Kind::Modify {
+        op: s("fillet_var"),
+        input: e,
+        faces,
+        args: vec![(s("r0"), s(r0)), (s("r1"), s(r1)), (s("seg"), s("16"))],
+    })
+    .unwrap()
+}
+
+#[test]
+fn variable_fillet_feature_follows_its_end_radii() {
+    let mut t = Timeline::default();
+    let sk = t.add("", rect("2m", "1m")).unwrap();
+    let e = t
+        .add("", Kind::Extrude {
+            sketch: sk,
+            dist: s("3m"),
+            start: s("0"),
+        })
+        .unwrap();
+    let f = var_fillet(&mut t, e, vec![ftag(e, 1), ftag(e, 2)], "100mm", "300mm");
+    let r = rebuild(&t, reg(), &mut Cache::default(), 0).unwrap();
+    assert_eq!(r.status(f), Some(&Status::Built), "{:?}", r.nodes);
+    let body = r.body.clone().unwrap();
+    body.validate(ops::TOL).unwrap();
+    let seg = 16.0;
+    let k = 1.0 - seg * 0.5 * (std::f64::consts::PI / 2.0 / seg).sin();
+    let (r0, r1) = (0.1, 0.3);
+    near(vol(&r), 6.0 - k * 2.0 * (r0 * r0 + r0 * r1 + r1 * r1) / 3.0);
+    // the end radii are parameters: an edit rebuilds the fillet only
+    let i = t.nodes.iter().position(|n| n.id == f).unwrap();
+    if let Kind::Modify { args, .. } = &mut t.nodes[i].kind {
+        args[1].1 = s("100mm");
+    }
+    let r2 = rebuild(&t, reg(), &mut Cache::default(), 0).unwrap();
+    near(vol(&r2), 6.0 - k * 2.0 * 0.01);
+}
+
+#[test]
+fn variable_fillet_runs_along_a_chain_of_edges() {
+    let mut t = Timeline::default();
+    let sk = t.add("", rect("2m", "1m")).unwrap();
+    let e = t
+        .add("", Kind::Extrude {
+            sketch: sk,
+            dist: s("3m"),
+            start: s("0"),
+        })
+        .unwrap();
+    // find a second edge of the top face that shares a corner with the first
+    let one = rebuild(&t, reg(), &mut Cache::default(), 0).unwrap().body.unwrap();
+    let first = crate::mass::edge_between(&one, ftag(e, 1), ftag(e, 2), 1e-7).unwrap();
+    let side = (3..8)
+        .map(|k| ftag(e, k))
+        .find(|&g| {
+            crate::mass::edge_between(&one, ftag(e, 1), g, 1e-7).is_ok_and(|x| {
+                [x.a, x.b].iter().any(|p| (*p - first.a).len() < 1e-9 || (*p - first.b).len() < 1e-9)
+            })
+        })
+        .expect("adjacent edge on the top face");
+    let f = var_fillet(&mut t, e, vec![ftag(e, 1), ftag(e, 2), ftag(e, 1), side], "50mm", "200mm");
+    let r = rebuild(&t, reg(), &mut Cache::default(), 0).unwrap();
+    assert_eq!(r.status(f), Some(&Status::Built), "{:?}", r.nodes);
+    r.body.clone().unwrap().validate(ops::TOL).unwrap();
+    let v = vol(&r);
+    assert!(v < 6.0 - 0.005 && v > 6.0 - 0.02, "{v}");
+    // a pair that does not touch the chain is refused, the input passes through
+    let i = t.nodes.iter().position(|n| n.id == f).unwrap();
+    if let Kind::Modify { faces, .. } = &mut t.nodes[i].kind {
+        *faces = vec![ftag(e, 1), ftag(e, 2), ftag(e, 0), side];
+    }
+    let r = rebuild(&t, reg(), &mut Cache::default(), 0).unwrap();
+    assert!(matches!(r.status(f), Some(Status::Failed(_))), "{:?}", r.nodes);
+}
+
+#[test]
 fn expression_cycles_are_rejected_and_change_nothing() {
     let (mut t, ..) = block();
     let before = t.clone();
@@ -376,6 +497,12 @@ fn rule_codec_round_trips() {
         Geo::Midpoint(6, (0, 1)),
         Geo::DistX(0, 1, 1.5),
         Geo::DistY(0, 1, -1.5),
+        Geo::Symmetric(0, 1, (2, 3)),
+        Geo::OnCircle(4, 0, 1),
+        Geo::TangentLine((2, 3), 0, 1),
+        Geo::TangentCircles(0, 1, 2, 3, true),
+        Geo::TangentCircles(0, 1, 2, 3, false),
+        Geo::EqualRadius(0, 1, 2, 3),
     ];
     for g in all {
         let (k, v) = codec::encode(&g);

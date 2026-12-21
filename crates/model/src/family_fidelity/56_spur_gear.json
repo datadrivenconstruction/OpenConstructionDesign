@@ -1,0 +1,197 @@
+{
+ "request": "Steel spur gear, module 5, 20 teeth, 30 mm face width from z = 0, axis at the origin: a body disc out to the root circle (87.5 mm diameter) with a 20 mm bore and a 6 x 4 mm keyway, 20 trapezoid teeth from the root to the 110 mm tip circle (8 mm wide at the root, 4 mm at the tip), and a hub boss of 40 mm outside diameter, 10 mm long on the top face. Face width is the parameter; 40 mm as a second type.",
+ "expect": {
+  "size": [
+   null,
+   null,
+   40
+  ],
+  "parts": {
+   "tooth": {
+    "count": 20,
+    "material": "steel"
+   },
+   "body": {
+    "count": 1,
+    "each": [
+     87.5,
+     87.5,
+     30
+    ],
+    "material": "steel"
+   },
+   "boss": {
+    "count": 1,
+    "each": [
+     40,
+     40,
+     10
+    ]
+   }
+  },
+  "touch": [
+   [
+    "tooth",
+    "body"
+   ],
+   [
+    "boss",
+    "body"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Face": 40
+    },
+    "size": [
+     null,
+     null,
+     50
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Spur gear",
+  "category": "equipment",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "M",
+    "type": "length",
+    "default": 5
+   },
+   {
+    "name": "Teeth",
+    "type": "int",
+    "default": 20,
+    "min": 8,
+    "max": 80
+   },
+   {
+    "name": "Face",
+    "type": "length",
+    "default": 30,
+    "min": 10,
+    "max": 100
+   },
+   {
+    "name": "Bore",
+    "type": "length",
+    "default": 20
+   },
+   {
+    "name": "Root",
+    "type": "length",
+    "formula": "M * Teeth / 2 - 1.25 * M"
+   },
+   {
+    "name": "Tip",
+    "type": "length",
+    "formula": "M * Teeth / 2 + M"
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "C45 steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Body",
+    "extrude": {
+     "ring": [
+      0,
+      0,
+      "Root",
+      "Bore/2"
+     ]
+    },
+    "z": [
+     0,
+     "Face"
+    ],
+    "mat": "Steel"
+   },
+   {
+    "name": "Keyway",
+    "extrude": {
+     "rect": [
+      -3,
+      "Bore/2-1",
+      3,
+      "Bore/2+3"
+     ]
+    },
+    "z": [
+     -1,
+     "Face+1"
+    ],
+    "void": true,
+    "cuts": [
+     "Body"
+    ]
+   },
+   {
+    "name": "Tooth",
+    "extrude": {
+     "poly": [
+      [
+       "Root-0.5",
+       -4
+      ],
+      [
+       "Tip",
+       -2
+      ],
+      [
+       "Tip",
+       2
+      ],
+      [
+       "Root-0.5",
+       4
+      ]
+     ]
+    },
+    "z": [
+     0,
+     "Face"
+    ],
+    "mat": "Steel",
+    "pattern": "polar(Teeth, 0mm, 0mm)"
+   },
+   {
+    "name": "Boss",
+    "extrude": {
+     "ring": [
+      0,
+      0,
+      20,
+      "Bore/2"
+     ]
+    },
+    "z": [
+     "Face",
+     "Face+10"
+    ],
+    "mat": "Steel"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Face"
+   ],
+   "rows": {
+    "30": [
+     30
+    ],
+    "40": [
+     40
+    ]
+   }
+  }
+ }
+}

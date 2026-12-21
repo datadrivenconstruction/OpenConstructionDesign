@@ -1,0 +1,149 @@
+{
+ "request": "Dome rooflight: a square GRP upstand curb 1000 x 1000 mm, 300 mm high, 50 mm walls, centred at the origin on z = 0, carrying a clear polycarbonate half-sphere dome of 1000 mm diameter and 5 mm wall resting on the curb top (dome top 800 mm above z = 0). Curb size is the parameter, the dome always as wide; 1200 mm as a second type.",
+ "expect": {
+  "size": [
+   1000,
+   1000,
+   800
+  ],
+  "parts": {
+   "curb": {
+    "count": 1,
+    "each": [
+     1000,
+     1000,
+     300
+    ],
+    "material": "grp"
+   },
+   "dome": {
+    "count": 1,
+    "each": [
+     1000,
+     1000,
+     500
+    ],
+    "material": "polycarbonate"
+   }
+  },
+  "touch": [
+   [
+    "dome",
+    "curb"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Size": 1200
+    },
+    "size": [
+     1200,
+     1200,
+     900
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Dome rooflight",
+  "category": "generic",
+  "host": "floor",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Size",
+    "type": "length",
+    "default": 1000,
+    "min": 600,
+    "max": 2000
+   },
+   {
+    "name": "Curb",
+    "type": "length",
+    "default": 300
+   },
+   {
+    "name": "Wall",
+    "type": "length",
+    "default": 50
+   },
+   {
+    "name": "Grp",
+    "type": "material",
+    "default": "White GRP"
+   },
+   {
+    "name": "Pc",
+    "type": "material",
+    "default": "Clear polycarbonate"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Curb",
+    "extrude": {
+     "frame": [
+      "-Size/2",
+      "-Size/2",
+      "Size/2",
+      "Size/2",
+      "Wall"
+     ]
+    },
+    "z": [
+     0,
+     "Curb"
+    ],
+    "mat": "Grp"
+   },
+   {
+    "name": "Dome",
+    "revolve": {
+     "poly": [
+      [
+       "Size/2",
+       "Curb"
+      ],
+      {
+       "arc": [
+        "90deg",
+        0,
+        "Curb"
+       ]
+      },
+      [
+       0,
+       "Curb+Size/2-5"
+      ],
+      {
+       "arc": [
+        "-90deg",
+        0,
+        "Curb"
+       ]
+      }
+     ]
+    },
+    "mat": "Pc",
+    "axis": [
+     0,
+     0
+    ]
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Size"
+   ],
+   "rows": {
+    "1000": [
+     1000
+    ],
+    "1200": [
+     1200
+    ]
+   }
+  }
+ }
+}

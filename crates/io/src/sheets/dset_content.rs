@@ -646,6 +646,8 @@ pub(super) fn show(
             }
             return Ok(());
         }
+        // a 3D view is shown whole: the set's plan filters do not apply to it
+        ViewRef::View3d(_) => return Ok(()),
     };
     let outer = |p: &ViewPrim| matches!(p, ViewPrim::Dim { chain, .. } if *chain > 0 && *chain < INNER_CHAIN);
     let mut dr = Draft::new(level, scale);

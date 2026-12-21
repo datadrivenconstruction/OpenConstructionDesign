@@ -106,7 +106,9 @@ use crate::Error;
 /// 60 - types of ramps and isolated footings `ramp.etype`, `iso_footing.etype` (additive, nullable, `elem_types::migrate`).
 /// 61 - door and window types on the opening row `opening.etype`, type material and mark prefix
 /// `elem_type.material`/`elem_type.mark` (additive, nullable, `opening_etype::migrate`).
-/// 62 - site context layers `site_ctx` (neighbouring buildings, parcels, roads; additive, `site_ctx::migrate`).
+/// 62 - turn of a duct, pipe or tray section about its axis `mep_run.roll` (additive, nullable: empty keeps
+/// the place runs of older files had, `mep::migrate_roll`).
+/// 63 - site context layers `site_ctx` (neighbouring buildings, parcels, roads; additive, `site_ctx::migrate`).
 /// Steps added by parallel branches merge here; each additive migration checks presence rather than `found < N`.
 ///
 /// Forward compatibility: `meta.min_reader` is the oldest format whose build may open and edit
@@ -121,7 +123,7 @@ use crate::Error;
 pub(crate) const STEPS: &[i64] = &[
     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
     27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
-    48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62,
+    48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63,
 ];
 pub(crate) const VERSION: i64 = max_step(STEPS);
 /// Oldest format allowed to open files of this build (`meta.min_reader`); see the rules above.
@@ -344,7 +346,7 @@ CREATE TABLE IF NOT EXISTS mep_system(id INTEGER PRIMARY KEY, name TEXT NOT NULL
 CREATE TABLE IF NOT EXISTS mep_run(id INTEGER PRIMARY KEY, system INTEGER NOT NULL, level INTEGER NOT NULL,
     domain TEXT NOT NULL, shape TEXT NOT NULL, w REAL NOT NULL, h REAL NOT NULL, wall REAL NOT NULL,
     insulation REAL NOT NULL, lining REAL NOT NULL, material TEXT, dn INTEGER, bend REAL,
-    slope REAL NOT NULL, points TEXT NOT NULL, cap0 INTEGER NOT NULL, cap1 INTEGER NOT NULL);
+    slope REAL NOT NULL, points TEXT NOT NULL, cap0 INTEGER NOT NULL, cap1 INTEGER NOT NULL, roll REAL);
 CREATE INDEX IF NOT EXISTS mep_run_system ON mep_run(system);
 CREATE INDEX IF NOT EXISTS mep_run_level ON mep_run(level);
 -- \u{41e}\u{433}\u{440}\u{430}\u{43d}\u{438}\u{447}\u{435}\u{43d}\u{438}\u{435}: kind lock_len|lock_dist|eq|align|parallel|perp|align_grid|lock_dist_grid|level_gap|top_level;
@@ -506,6 +508,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     crate::value_source::migrate(&tx)?;
     crate::recipe::migrate(&tx)?;
     crate::mep::migrate_circuits(&tx)?;
+    crate::mep::migrate_roll(&tx)?;
     crate::depth::migrate(&tx)?;
     crate::underlay_store::ensure(&tx)?;
     crate::opening_comp::migrate(&tx)?;

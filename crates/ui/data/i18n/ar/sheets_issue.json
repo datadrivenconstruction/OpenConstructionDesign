@@ -126,5 +126,8 @@
  "sheets.std.iso.document_type": "نوع المستند",
  "sheets.cloud.hint": "سحابة المراجعة: انقر نقاطاً حول التغيير فوق عرض، Enter يضعها، Esc يلغي",
  "sheets.cloud.few": "تحتاج السحابة إلى 3 نقاط أو أكثر",
- "sheets.cloud.no_view": "ابدأ السحابة فوق عرض موضوع على اللوحة"
+ "sheets.cloud.no_view": "ابدأ السحابة فوق عرض موضوع على اللوحة",
+ "sheets.redline.hint": "علامة: انقر نقاطًا على اللوحة، Enter أو النقر المزدوج يضعها، Esc يلغي",
+ "sheets.redline.few": "تحتاج هذه العلامة إلى نقاط أكثر",
+ "sheets.redline.need_text": "اكتب نص العلامة في نافذة الملاحظات أولًا"
 }

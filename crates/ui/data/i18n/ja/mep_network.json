@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "機器または配管の端部をネットワークから切り離します。コネクタまたは配管の端部を選択してください。",
  "cmd.mep.browser": "システムブラウザー",
  "cmd.mep.browser.desc": "システム、配管ごとの流量と寸法、機器、およびチェックの指摘事項を表示します。",
- "fe.cat.air_terminal": "空気吹出口",
- "fe.cat.electrical": "電気機器",
  "tool.conduit": "電線管",
  "tool.terminal": "空気吹出口",
  "tool.fixture": "衛生器具",

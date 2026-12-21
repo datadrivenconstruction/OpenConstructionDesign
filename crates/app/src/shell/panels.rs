@@ -289,6 +289,7 @@ impl EditorApp {
             )
             .show(ctx, |ui| {
                 super::pane_focus::anchor(ui, super::pane_focus::Pane::Browser);
+                ddc_ui::help_ctx::tag(ui.ctx(), ui.max_rect(), "panel.browser");
                 let hit = super::panel_fold::head_hit(ui, "browser", super::dock_ui::PANEL_HEAD_H);
                 super::dock_ui::head(ui, |ui| {
                     ui.add_space(4.0);
@@ -297,6 +298,7 @@ impl EditorApp {
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         fold = super::panel_fold::chevron(ui, th, &s.cat, &fold_keys, "browser", None);
+                        ddc_ui::widgets::help_button(ui, "panel.browser", &format!("{}  ·  F1", s.cat.t("help.panel_btn")));
                     });
                 });
                 fold |= hit.double_clicked();
@@ -643,7 +645,7 @@ impl EditorApp {
             match sched_act {
                 Some(BrowserAct::Open(k)) => self.open_schedule_view(&k),
                 Some(BrowserAct::Delete(k)) => self.delete_schedule_view(&k),
-                Some(BrowserAct::New) => self.save_table_view(),
+                Some(BrowserAct::New(c)) => self.new_schedule(c),
                 None => {}
             }
         }
@@ -808,6 +810,7 @@ impl EditorApp {
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 fold = super::panel_fold::chevron(ui, th, c, &fold_keys, "props", None);
+                ddc_ui::widgets::help_button(ui, "panel.properties", &format!("{}  ·  F1", c.t("help.panel_btn")));
                 let (label, tip) = (c.t("erp_panel.tab"), c.t("erp_panel.tab_tip"));
                 let b = ddc_ui::widgets::Button::quiet(&label).small().tooltip(&tip, &erp_keys);
                 erp = b.show(ui, th).clicked();
@@ -830,7 +833,13 @@ impl EditorApp {
         }
         // nothing selected: the active view's own properties come first
         if ed.selection.is_empty() {
-            view_act = crate::view_props::panel(ui, ed, view_key, &shown);
+            match crate::sheet_view::active().and_then(|id| ed.model.sheet(id).ok()) {
+                Some(s) => crate::sheet_view::panel(ui, &s, c.lang == Lang::Ru),
+                None => {
+                    view_act = crate::view_props::panel(ui, ed, view_key, &shown);
+                    crate::render_panel::panel(ui, ed, view_key);
+                }
+            }
         }
         // typed without Enter: gone with the selection, or it would look saved on return
         let edited = self.chrome.room_edit.as_ref().map(|b| b.0);
@@ -1209,6 +1218,7 @@ impl EditorApp {
             .frame(Self::bar(self.sh.theme.c("bg.panel"), 6))
             .exact_height(rh)
             .show(ctx, |ui| {
+                ddc_ui::help_ctx::tag(ui.ctx(), ui.max_rect(), "ui.ribbon.toggle");
                 if mode == fold::RibbonMode::Hidden {
                     if (rh - target).abs() <= 0.5 {
                         self.ribbon_handle(ui);
@@ -1291,6 +1301,7 @@ impl EditorApp {
             .show_separator_line(false)
             .exact_height(h)
             .show(ctx, |ui| {
+                ddc_ui::help_ctx::tag(ui.ctx(), ui.max_rect(), "ui.bar.status");
                 let (body, end) = panel_fold::split_end(ui.max_rect());
                 ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| self.status_line(ui));
                 folded = ui
@@ -1426,6 +1437,7 @@ impl EditorApp {
                     .inner_margin(egui::Margin::symmetric(12, 6)),
             )
             .show(ctx, |ui| {
+                ddc_ui::help_ctx::tag(ui.ctx(), ui.max_rect(), "data.table");
                 acts = self.table.show(ui, th, &self.ed.selection, u);
             });
         let held = ctx.input(|i| i.pointer.any_down());
@@ -2015,18 +2027,14 @@ impl EditorApp {
         }
         if ws.surface == Surface::Radial {
             let th = &self.sh.theme;
-            egui::Area::new(PanelId::Radial.egui_id().into())
-                .order(egui::Order::Middle)
-                .pivot(egui::Align2::CENTER_TOP)
-                .fixed_pos(area.center_top() + egui::vec2(0.0, 12.0))
-                .interactable(false)
-                .show(ctx, |ui| {
-                    ui.label(
-                        RichText::new(crate::tr("type_dialog.panels.radial_hint", &[]))
-                            .font(th.font(Role::Caption))
-                            .color(th.c("text.secondary")),
-                    );
-                });
+            let top = area.center_top() + egui::vec2(0.0, 12.0);
+            ddc_ui::z::on_view(ctx, PanelId::Radial.egui_id().into(), egui::Align2::CENTER_TOP, top, area, |ui| {
+                ui.label(
+                    RichText::new(crate::tr("type_dialog.panels.radial_hint", &[]))
+                        .font(th.font(Role::Caption))
+                        .color(th.c("text.secondary")),
+                );
+            });
         }
     }
 

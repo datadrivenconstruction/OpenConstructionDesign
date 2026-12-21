@@ -1,0 +1,145 @@
+{
+ "request": "Phenolic control knob 40 mm diameter and 25 mm high from z = 0, axis at the origin: round for 20 mm, then a 45 degree chamfer to a 30 mm top face. Twelve grip ribs 2 mm thick stand 1.5 mm proud of the side from z 0 to 18, evenly round. A 6 mm shaft hole 15 mm deep from below. Diameter is the parameter; 50 mm as a second type.",
+ "expect": {
+  "size": [
+   43,
+   43,
+   25
+  ],
+  "parts": {
+   "body": {
+    "count": 1,
+    "each": [
+     40,
+     40,
+     25
+    ],
+    "material": "phenolic"
+   },
+   "rib": {
+    "count": 12,
+    "material": "phenolic"
+   }
+  },
+  "touch": [
+   [
+    "rib",
+    "body"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Dia": 50
+    },
+    "size": [
+     53,
+     53,
+     25
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Ribbed knob",
+  "category": "generic",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Dia",
+    "type": "length",
+    "default": 40,
+    "min": 20,
+    "max": 80
+   },
+   {
+    "name": "Ph",
+    "type": "material",
+    "default": "Black phenolic"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Body",
+    "revolve": {
+     "poly": [
+      [
+       0,
+       0
+      ],
+      [
+       "Dia/2",
+       0
+      ],
+      [
+       "Dia/2",
+       20
+      ],
+      [
+       "Dia/2-5",
+       25
+      ],
+      [
+       0,
+       25
+      ]
+     ]
+    },
+    "mat": "Ph",
+    "axis": [
+     0,
+     0
+    ]
+   },
+   {
+    "name": "Rib",
+    "extrude": {
+     "rect": [
+      "Dia/2-0.5",
+      -1,
+      "Dia/2+1.5",
+      1
+     ]
+    },
+    "z": [
+     0,
+     18
+    ],
+    "mat": "Ph",
+    "pattern": "polar(12, 0mm, 0mm)"
+   },
+   {
+    "name": "Shaft",
+    "extrude": {
+     "circle": [
+      0,
+      0,
+      3
+     ]
+    },
+    "z": [
+     -1,
+     15
+    ],
+    "void": true,
+    "cuts": [
+     "Body"
+    ]
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Dia"
+   ],
+   "rows": {
+    "40": [
+     40
+    ],
+    "50": [
+     50
+    ]
+   }
+  }
+ }
+}

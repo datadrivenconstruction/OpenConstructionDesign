@@ -65,6 +65,7 @@
  "api.cmd.draft_status": "State of the agent's draft",
  "api.cmd.discard_draft": "Drop the agent's draft",
  "api.cmd.plan_status": "State of batches waiting for Apply",
+ "api.cmd.journal_read": "Edit journal: who, when, what",
  "api.cmd.plan_station": "Plan a metro station from its rules",
  "api.cmd.ops_dry_run": "Dry-run an operations envelope",
  "api.cmd.ops_propose": "Propose an operations envelope for Apply",
@@ -96,6 +97,9 @@
  "api.cmd.list_versions": "List kept versions of the project",
  "api.cmd.compare_versions": "Compare two kept versions",
  "api.cmd.restore_version": "Ask to restore a kept version",
+ "api.cmd.save_version": "Keep a named version",
  "api.cmd.list_groups": "List element groups with their instances and members",
- "api.cmd.list_boundary_links": "List outline edges and the walls they follow"
+ "api.cmd.list_boundary_links": "List outline edges and the walls they follow",
+ "api.cmd.plan_rooms": "Floor plans from a list of rooms, with their numbers",
+ "api.cmd.layout_services": "Plan the services of a whole building"
 }

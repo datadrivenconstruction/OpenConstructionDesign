@@ -1,0 +1,28 @@
+{
+ "id": "cirsoc301-ar",
+ "title": "Argentina CIRSOC 301-2005, load combinations A.4.2",
+ "engine": "formula",
+ "countries": ["ar"],
+ "status": "sourced from the official text",
+ "sources": {
+  "CIRSOC301": {"title": "Reglamento CIRSOC 301-2005, INTI", "url": "https://www.inti.gob.ar/assets/uploads/files/cirsoc/vigencia-2013/area300/reglamento_301.pdf"}
+ },
+ "symbols": {"permanent": "D", "imposed_residential": "L", "imposed_office": "L", "imposed_assembly": "L", "imposed_shopping": "L", "imposed_storage": "L", "imposed_traffic": "L", "imposed_roof": "Lr", "snow": "S", "wind": "W", "seismic": "E"},
+ "params": {
+  "f1": {"default": 1.0, "note": "1.0 for assembly, loads > 5 kN/m2 and garages, else 0.5", "source": "CIRSOC301", "clause": "A.4.2"},
+  "f2": {"default": 0.7, "note": "0.7 for roofs that do not shed snow, else 0.2", "source": "CIRSOC301", "clause": "A.4.2"}
+ },
+ "note": "F, H, T and R actions are not combined; the 0.8W variant for buildings up to 4 storeys is not generated",
+ "rules": [
+  {"id": "A.4-1", "state": "uls", "terms": [{"sym": "D", "f": "1.4"}], "source": "CIRSOC301", "clause": "A.4.2 (A.4-1)"},
+  {"id": "A.4-2", "state": "uls", "terms": [{"sym": "D", "f": "1.2"}, {"sym": "L", "f": "1.6", "req": true}, {"sym": "Lr", "f": "f1"}], "source": "CIRSOC301", "clause": "A.4.2 (A.4-2), f1 Lr"},
+  {"id": "A.4-2S", "state": "uls", "terms": [{"sym": "D", "f": "1.2"}, {"sym": "L", "f": "1.6", "req": true}, {"sym": "S", "f": "0.5", "req": true}], "source": "CIRSOC301", "clause": "A.4.2 (A.4-2), 0.5 S"},
+  {"id": "A.4-3L", "state": "uls", "terms": [{"sym": "D", "f": "1.2"}, {"sym": "Lr|S", "f": "1.6", "req": true}, {"sym": "L", "f": "f1"}], "source": "CIRSOC301", "clause": "A.4.2 (A.4-3), f1 L"},
+  {"id": "A.4-3W", "state": "uls", "terms": [{"sym": "D", "f": "1.2"}, {"sym": "Lr|S", "f": "1.6", "req": true}, {"sym": "W", "f": "0.8"}], "source": "CIRSOC301", "clause": "A.4.2 (A.4-3), 0.8 W"},
+  {"id": "A.4-4", "state": "uls", "terms": [{"sym": "D", "f": "1.2"}, {"sym": "W", "f": "1.6", "req": true}, {"sym": "L", "f": "f1"}, {"sym": "Lr", "f": "f1"}], "source": "CIRSOC301", "clause": "A.4.2 (A.4-4), f1 Lr"},
+  {"id": "A.4-4S", "state": "uls", "terms": [{"sym": "D", "f": "1.2"}, {"sym": "W", "f": "1.6", "req": true}, {"sym": "L", "f": "f1"}, {"sym": "S", "f": "0.5", "req": true}], "source": "CIRSOC301", "clause": "A.4.2 (A.4-4), 0.5 S"},
+  {"id": "A.4-5", "state": "seismic", "terms": [{"sym": "D", "f": "1.2"}, {"sym": "E", "f": "1.0", "req": true}, {"sym": "L", "f": "f1"}, {"sym": "Lr", "f": "f1"}, {"sym": "S", "f": "f2"}], "source": "CIRSOC301", "clause": "A.4.2 (A.4-5)"},
+  {"id": "A.4-6W", "state": "uls", "terms": [{"sym": "D", "f": "0.9"}, {"sym": "W", "f": "1.6", "req": true}], "source": "CIRSOC301", "clause": "A.4.2 (A.4-6), 1.6 W"},
+  {"id": "A.4-6E", "state": "seismic", "terms": [{"sym": "D", "f": "0.9"}, {"sym": "E", "f": "1.0", "req": true}], "source": "CIRSOC301", "clause": "A.4.2 (A.4-6), 1.0 E"}
+ ]
+}

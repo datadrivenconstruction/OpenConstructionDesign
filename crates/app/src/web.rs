@@ -516,6 +516,11 @@ impl WebEditor {
         ai_mailbox().open() as f64
     }
 
+    /// The sun shadow of the last 3D frame (map size, switches, light, draws), for support.
+    pub fn shadow_probe(&self) -> String {
+        ddc_render::perf::shadow_probe()
+    }
+
     /// `performance.now()` of the first painted frame, or -1 before it.
     pub fn first_frame_ms(&self) -> f64 {
         self.host.borrow().first_frame_ms.unwrap_or(-1.0)
@@ -674,6 +679,44 @@ impl WebEditor {
 fn remember_rows(info: &mut crate::link::pick::RowInfo, rows: &[ddc_io::elements_parquet::ElementRow]) {
     for r in rows {
         info.insert(r.key.clone(), (r.ifc_class.clone(), r.type_key.clone()));
+    }
+}
+
+/// IFC opened in the page, run in a worker so the page keeps drawing and can stop it:
+/// `new IfcJob(bytes)` reads and plans, `summary()` gives the counts, `build()` the `.ddc` bytes
+/// the editor then shows with `load_model`. Nothing leaves the browser.
+#[wasm_bindgen]
+pub struct IfcJob {
+    plan: Option<ddc_io::ifc::Plan>,
+}
+
+#[wasm_bindgen]
+impl IfcJob {
+    #[wasm_bindgen(constructor)]
+    pub fn new(bytes: &[u8]) -> Result<IfcJob, JsValue> {
+        let plan = ddc_io::ifc::plan_bytes(bytes).map_err(err)?;
+        Ok(IfcJob { plan: Some(plan) })
+    }
+
+    /// Counts of what the file holds, JSON: `{schema, levels, walls, ..., warnings}`.
+    pub fn summary(&self) -> String {
+        let Some(p) = &self.plan else { return "{}".into() };
+        let r = &p.report;
+        serde_json::json!({
+            "schema": r.schema, "levels": r.levels, "walls": r.walls, "openings": r.openings,
+            "slabs": r.slabs, "rooms": r.rooms, "components": r.components, "columns": r.columns,
+            "beams": r.beams, "roofs": r.roofs, "stairs": r.stairs, "meshes": r.meshes,
+            "mep_runs": r.mep_runs, "warnings": r.warnings.len(),
+        })
+        .to_string()
+    }
+
+    /// The planned file as a fresh model, `.ddc` bytes; the plan is used up.
+    pub fn build(&mut self) -> Result<Vec<u8>, JsValue> {
+        let plan = self.plan.take().ok_or_else(|| err("IFC already built"))?;
+        let mut ed = Editor::new_in_memory().map_err(err)?;
+        ddc_io::ifc::import_plan(&mut ed.model, plan, Default::default()).map_err(err)?;
+        ed.model.to_bytes().map_err(err)
     }
 }
 

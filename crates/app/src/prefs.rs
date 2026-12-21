@@ -57,6 +57,8 @@ pub struct Prefs {
     pub first_run_done: bool,
     /// First-run card on the sample finished or dismissed: never shown again.
     pub first_card_done: bool,
+    /// Interface tour finished or skipped: never offered on its own again.
+    pub ui_tour_done: bool,
     /// Commands-and-keys panel: open, and floating instead of docked.
     pub help_open: bool,
     pub help_float: bool,
@@ -206,6 +208,7 @@ impl Default for Prefs {
             layout: "classic".into(),
             first_run_done: false,
             first_card_done: false,
+            ui_tour_done: false,
             help_open: false,
             help_float: false,
             autosave: true,
@@ -275,7 +278,7 @@ impl Prefs {
         match self.density.as_str() {
             "compact" => Some(LayoutDensity::Compact),
             "normal" => Some(LayoutDensity::Regular),
-            "comfortable" => Some(LayoutDensity::Comfortable),
+            "comfortable" | "touch" => Some(LayoutDensity::Comfortable),
             _ => None,
         }
     }
@@ -283,6 +286,7 @@ impl Prefs {
     pub fn parse(s: &str) -> Self {
         let mut level_seen = false;
         let mut icons_seen = false;
+        let mut tour_seen = false;
         let mut p = Self::default();
         for (k, v) in s.lines().filter_map(|l| l.split_once('=')) {
             let v = v.trim();
@@ -328,7 +332,7 @@ impl Prefs {
                     p.lang = v.into()
                 }
                 "ui_scale" => p.ui_scale = v.parse().unwrap_or(p.ui_scale),
-                "density" if ["auto", "compact", "normal", "comfortable"].contains(&v) => {
+                "density" if ["auto", "compact", "normal", "comfortable", "touch"].contains(&v) => {
                     p.density = v.into()
                 }
                 "look" if ddc_ui::looks::preset(v).is_some() => p.look = v.into(),
@@ -365,6 +369,10 @@ impl Prefs {
                 }
                 "layout.first_run_done" => p.first_run_done = v == "1",
                 "first_card.done" => p.first_card_done = v == "1",
+                "ui_tour.done" => {
+                    tour_seen = true;
+                    p.ui_tour_done = v == "1"
+                }
                 "help.open" => p.help_open = v == "1",
                 "help.float" => p.help_float = v == "1",
                 "autosave" => p.autosave = v != "0",
@@ -411,6 +419,10 @@ impl Prefs {
         p.text_size = ok(p.text_size, d.text_size)
             .clamp(ddc_ui::looks::TEXT_MIN, ddc_ui::looks::TEXT_MAX);
         p.ai_panel_w = ok(p.ai_panel_w, d.ai_panel_w).clamp(280.0, 640.0);
+        // a file of an older version that already went through the setup: a long-time user
+        if p.onboarded && !tour_seen {
+            p.ui_tour_done = true;
+        }
         p.snap_px = crate::snap_refine::clamp_px(p.snap_px);
         p.area_decimals = p.area_decimals.min(6);
         p.volume_decimals = p.volume_decimals.min(6);
@@ -516,8 +528,9 @@ look.icons={}
           + &format!("ui.mode={}\n", self.ui_mode)
           + &format!("start.units={}\n", self.start_units)
           + &format!(
-            "first_card.done={}\nhelp.open={}\nhelp.float={}\n",
+            "first_card.done={}\nui_tour.done={}\nhelp.open={}\nhelp.float={}\n",
             u8::from(self.first_card_done),
+            u8::from(self.ui_tour_done),
             u8::from(self.help_open),
             u8::from(self.help_float)
         )
@@ -618,6 +631,7 @@ fn prefs_round_trip_and_clamp() {
         layout: "split".into(),
         first_run_done: true,
         first_card_done: true,
+        ui_tour_done: true,
         help_open: true,
         help_float: true,
         autosave: false,
@@ -696,6 +710,19 @@ fn prefs_round_trip_and_clamp() {
     assert!(d.autosave && d.autosave_min == 5 && d.autosave_keep == 5);
     let c = Prefs::parse("autosave.min=0\nautosave.keep=999\nautosave.min=x");
     assert_eq!((c.autosave_min, c.autosave_keep), (1, 50));
+}
+
+#[cfg(test)]
+#[test]
+fn every_density_is_saved_and_a_stranger_is_dropped() {
+    for k in ["auto", "compact", "normal", "comfortable", "touch"] {
+        let mut p = Prefs::default();
+        p.density = k.into();
+        assert_eq!(Prefs::parse(&p.text()).density, k, "{k}");
+        assert_eq!(ddc_ui::looks::density_of(k).is_some(), k != "auto", "{k}");
+    }
+    assert_eq!(Prefs::parse("density=touch").density_override(), Some(LayoutDensity::Comfortable));
+    assert_eq!(Prefs::parse("density=Touch").density, "auto");
 }
 
 #[cfg(test)]

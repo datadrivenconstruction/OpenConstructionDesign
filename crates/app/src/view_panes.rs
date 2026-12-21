@@ -817,9 +817,9 @@ fn pane_body(ui: &mut egui::Ui, th: &ddc_ui::Theme, i: usize, body: Rect, cx: &m
             crate::topo::overlay3d(cx.ed, cx.view, ui);
             let level = cx.ed.level;
             let vp = &*cx.view;
-            crate::ai::ui::point_marks::overlay(ui, true, level, body, &|a| {
-                vp.screen_of(ddc_render::glam::Vec3::new(a[0] as f32, a[1] as f32, a[2] as f32))
-            });
+            let project = |a: [f64; 3]| vp.screen_of(ddc_render::glam::Vec3::new(a[0] as f32, a[1] as f32, a[2] as f32));
+            crate::mode_shapes::overlay3d(cx.ed, ui, body, &project);
+            crate::ai::ui::point_marks::overlay(ui, true, level, body, &project);
         }
         Src::D3(k) => {
             // a view that is not the main one: its own camera, style, section box and frame,

@@ -62,7 +62,7 @@ pub fn view_foot(
             };
             (defs, PlanMarks { levels: z.into_iter().collect(), note: None, north: super::North::of(m, &s.standard, ctx, super::set::north_of_set(s))? })
         }
-        ViewRef::View(_) => (vec![], PlanMarks::default()),
+        ViewRef::View(_) | ViewRef::View3d(_) => (vec![], PlanMarks::default()),
     };
     let mut f = footprint(d, v.scale, &s.standard, pens.as_ref(), ctx, &v.title, &shows, &marks, crop)?;
     f.l += more;

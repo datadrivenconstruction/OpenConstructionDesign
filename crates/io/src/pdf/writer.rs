@@ -149,7 +149,7 @@ pub(super) fn write_stream(out: &mut Vec<u8>, extra: &str, data: &[u8]) {
     out.extend_from_slice(b"\nendstream");
 }
 
-pub(super) fn content(sheet: &Sheet, font: Option<&Fonts>) -> Vec<u8> {
+pub(super) fn content(sheet: &Sheet, font: Option<&Fonts>, srcs: &[&[u8]]) -> Vec<u8> {
     let mut o = Vec::with_capacity(sheet.items.len() * 48 + 64);
     // From here on all coordinates are in mm.
     write!(o, "{0:.6} 0 0 {0:.6} 0 0 cm\n1 J 1 j\n", PT_PER_MM).unwrap();
@@ -169,7 +169,7 @@ pub(super) fn content(sheet: &Sheet, font: Option<&Fonts>) -> Vec<u8> {
             }
             match it {
                 Item::Polyline { .. } => emit_poly(&mut o, it),
-                Item::Text { .. } => emit_text(&mut o, it, font),
+                Item::Text { .. } => emit_text(&mut o, it, font, srcs),
                 Item::Fill { .. } => emit_fill(&mut o, it),
                 Item::Image { .. } | Item::Picture { .. } => emit_image(&mut o, it, &images),
             }
@@ -309,7 +309,7 @@ fn emit_fill(o: &mut Vec<u8>, it: &Item) {
     o.extend_from_slice(b"f*\n");
 }
 
-fn emit_text(o: &mut Vec<u8>, it: &Item, font: Option<&Fonts>) {
+fn emit_text(o: &mut Vec<u8>, it: &Item, font: Option<&Fonts>, srcs: &[&[u8]]) {
     let Item::Text {
         pos,
         height_mm,
@@ -322,9 +322,9 @@ fn emit_text(o: &mut Vec<u8>, it: &Item, font: Option<&Fonts>) {
         return;
     };
     let (s, c) = rotation.to_radians().sin_cos();
-    let shown = super::rtl::visual(string);
-    // right-to-left text is drawn as shaped forms in visual order: copy and search get the letters
-    let reshaped = font.is_some() && matches!(shown, std::borrow::Cow::Owned(_));
+    let glyphs = font.map(|_| super::shape::layout(string, srcs)).unwrap_or_default();
+    // shaped text is drawn in visual order with joined forms: copy and search get the letters
+    let reshaped = glyphs.iter().any(|g| g.shaped);
     if reshaped {
         o.extend_from_slice(b"/Span << /ActualText ");
         write_utf16_hex(o, string);
@@ -337,44 +337,57 @@ fn emit_text(o: &mut Vec<u8>, it: &Item, font: Option<&Fonts>) {
     o.extend_from_slice(b"rg /F1 ");
     num(o, *height_mm);
     o.extend_from_slice(b"Tf ");
-    for v in [c, s, -s, c, pos[0], pos[1]] {
-        num(o, v);
-    }
-    o.extend_from_slice(b"Tm ");
+    // the text matrix at `pen` ems along the baseline and `rise` ems above it
+    let tm = |o: &mut Vec<u8>, pen: f64, rise: f64| {
+        let (x, y) = (pen * height_mm, rise * height_mm);
+        for v in [c, s, -s, c, pos[0] + c * x - s * y, pos[1] + s * x + c * y] {
+            num(o, v);
+        }
+        o.extend_from_slice(b"Tm ");
+    };
     match font {
         Some(f) => {
-            // Runs per font: F1 primary, F2 fallback (CJK).
-            let mut runs: Vec<(usize, String)> = Vec::new();
-            for ch in shown.chars() {
-                let k = f.pick(ch);
-                match runs.last_mut() {
-                    Some((rk, r)) if *rk == k => r.push(ch),
-                    _ => runs.push((k, ch.to_string())),
-                }
+            if glyphs.is_empty() {
+                tm(o, 0.0, 0.0);
+                o.extend_from_slice(b"<> Tj ET\n");
             }
-            if runs.is_empty() {
-                runs.push((0, String::new()));
-            }
-            for (i, (k, r)) in runs.iter().enumerate() {
-                if i > 0 || *k > 0 {
-                    o.extend_from_slice(format!("/F{} ", k + 1).as_bytes());
+            // Runs: nominal glyphs of one font go out as one string and the pen follows the font widths;
+            // a shaped glyph sets its own position. F1 is the primary, F2.. the fallbacks.
+            let (mut cur, mut pen, mut need_tm) = (0usize, 0.0f64, true);
+            let mut i = 0;
+            while i < glyphs.len() {
+                let g = &glyphs[i];
+                if g.font != cur {
+                    o.extend_from_slice(format!("/F{} ", g.font + 1).as_bytes());
                     num(o, *height_mm);
                     o.extend_from_slice(b"Tf ");
+                    cur = g.font;
                 }
-                let fs = if *k == 0 {
-                    &f.primary
+                let fs = if g.font == 0 { &f.primary } else { &f.fallbacks[g.font - 1] };
+                if g.shaped {
+                    tm(o, pen + g.dx, g.dy);
+                    o.extend_from_slice(fs.encode_gid(g.gid).as_bytes());
+                    pen += g.adv;
+                    need_tm = true;
+                    i += 1;
                 } else {
-                    &f.fallbacks[*k - 1]
-                };
-                o.extend_from_slice(fs.encode(r).as_bytes());
-                o.extend_from_slice(if i + 1 == runs.len() {
-                    b" Tj ET\n"
-                } else {
-                    b" Tj "
-                });
+                    if need_tm {
+                        tm(o, pen, 0.0);
+                        need_tm = false;
+                    }
+                    let mut run = String::new();
+                    while i < glyphs.len() && !glyphs[i].shaped && glyphs[i].font == cur {
+                        run.extend(glyphs[i].text.chars());
+                        pen += glyphs[i].adv;
+                        i += 1;
+                    }
+                    o.extend_from_slice(fs.encode(&run).as_bytes());
+                }
+                o.extend_from_slice(if i == glyphs.len() { b" Tj ET\n" } else { b" Tj " });
             }
         }
         None => {
+            tm(o, 0.0, 0.0);
             write_text_string(o, string);
             o.extend_from_slice(b" Tj ET\n");
         }
@@ -390,24 +403,13 @@ pub(super) struct Fonts {
     pub fallbacks: Vec<FontSubset>,
 }
 
-impl Fonts {
-    /// 0 — the primary font, k>0 — the k-th fallback: the first where the character has a glyph.
-    fn pick(&self, c: char) -> usize {
-        let has = |f: &FontSubset| f.char_cid.get(&c).is_some_and(|&g| g != 0);
-        if has(&self.primary) {
-            return 0;
-        }
-        self.fallbacks.iter().position(has).map_or(0, |k| k + 1)
-    }
-}
-
-/// The characters drawn: right-to-left texts count as their shaped, visual form.
+/// The characters drawn, whatever their glyphs turn out to be.
 pub(super) fn used_chars(sheets: &[Sheet]) -> std::collections::BTreeSet<char> {
     sheets
         .iter()
         .flat_map(|s| &s.items)
         .filter_map(|it| match it {
-            Item::Text { string, .. } => Some(super::rtl::visual(string).chars().collect::<Vec<_>>()),
+            Item::Text { string, .. } => Some(string.chars().filter(|&c| super::shape::drawn(c)).collect::<Vec<_>>()),
             _ => None,
         })
         .flatten()
@@ -465,8 +467,8 @@ pub fn export_pdf_with_fonts(
 ) -> Result<Vec<u8>, super::PdfError> {
     validate(sheets)?;
     let used = used_chars(sheets);
+    let mut srcs: Vec<&[u8]> = Vec::new();
     let fs = font.and_then(|f| {
-        let primary = FontSubset::build(f, used.iter().copied())?;
         let mut remaining: Vec<char> = {
             let face = ttf_parser::Face::parse(f, 0).ok()?;
             used.iter()
@@ -474,7 +476,8 @@ pub fn export_pdf_with_fonts(
                 .filter(|&c| super::font::glyph_or_alike(&face, c).is_none())
                 .collect()
         };
-        let mut fallbacks = Vec::new();
+        // fonts in order, each with the characters it takes over from the primary
+        let mut chosen: Vec<(&[u8], Vec<char>)> = Vec::new();
         for fb in fallbacks_in {
             let Ok(face) = ttf_parser::Face::parse(fb, 0) else {
                 continue;
@@ -484,8 +487,30 @@ pub fn export_pdf_with_fonts(
                 .partition(|&&c| super::font::glyph_or_alike(&face, c).is_some());
             remaining = rest;
             if !mine.is_empty() {
-                fallbacks.extend(FontSubset::build(fb, mine));
+                chosen.push((*fb, mine));
             }
+        }
+        srcs.push(f);
+        srcs.extend(chosen.iter().map(|c| c.0));
+        // the shaped glyphs each font has to carry
+        let mut glyphs: Vec<std::collections::BTreeMap<u16, String>> = vec![Default::default(); srcs.len()];
+        for sh in sheets {
+            for it in &sh.items {
+                if let Item::Text { string, .. } = it {
+                    for g in super::shape::layout(string, &srcs).into_iter().filter(|g| g.shaped) {
+                        let t = glyphs[g.font].entry(g.gid).or_default();
+                        if t.is_empty() {
+                            *t = g.text;
+                        }
+                    }
+                }
+            }
+        }
+        let mut glyphs = glyphs.into_iter();
+        let primary = FontSubset::build(f, used.iter().copied(), glyphs.next()?)?;
+        let mut fallbacks = Vec::new();
+        for ((fb, mine), g) in chosen.into_iter().zip(glyphs) {
+            fallbacks.push(FontSubset::build(fb, mine, g)?);
         }
         Some(Fonts { primary, fallbacks })
     });
@@ -597,7 +622,7 @@ pub fn export_pdf_with_fonts(
         write!(out, ">> /Contents {} 0 R >>", content_id).unwrap();
         end(&mut out);
 
-        let c = content(sh, fs.as_ref());
+        let c = content(sh, fs.as_ref(), &srcs);
         begin(&mut out, &mut offs);
         write_stream(&mut out, "", &c);
         end(&mut out);

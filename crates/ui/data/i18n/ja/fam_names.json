@@ -156,6 +156,8 @@
  "fam.type.bed": "ベッド",
  "fam.type.pendent": "ペンダント型",
  "fam.type.booster": "ブースター",
+ "fam.type.unit": "ユニット",
+ "fam.type.metered": "メーター付き",
  "fam.type.stair_fan": "階段ファン",
  "fam.type.slow": "低速",
  "fam.type.medium": "中速",
@@ -165,5 +167,8 @@
  "fam.type.genset": "発電機",
  "fam.type.string": "ストリング",
  "fam.type.core": "コア",
- "fam.type.span": "スパン"
+ "fam.type.span": "スパン",
+ "fam.name.heat_generator": "熱源機",
+ "fam.name.cooling_cassette": "冷房カセット",
+ "fam.name.water_entry": "給水引込口"
 }

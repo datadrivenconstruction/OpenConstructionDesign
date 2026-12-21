@@ -165,6 +165,35 @@ impl Eval {
     }
 }
 
+/// Text key of a size no product has after an edit: a length or a body beyond the family limit, a
+/// body without volume, a dimension of zero. Looks at the type in view and at the plain defaults,
+/// which a type may hide. What does not build at all is the document's own error.
+fn size_fault(text: &str, ty: Option<&str>) -> Option<&'static str> {
+    use ddc_geom::component::{ext::Cons, validate::Limits, Kind, Shape};
+    let f = Family::parse(text).ok()?;
+    let max = Limits::default().extent_m;
+    let seen = ty.and_then(|t| f.type_values(t)).map(|v| v.to_vec()).or_else(|| f.types.first().map(|t| t.values.clone()));
+    for tv in [seen.unwrap_or_default(), vec![]] {
+        let Ok(r) = f.resolve(&tv, &[]) else { continue };
+        let b = f.build_lenient(&r, Lod::Medium).ok().map(|b| b.0);
+        let long = f.params.iter().any(|p| p.kind == Kind::Length && r.num(&p.name).is_some_and(|v| v.abs() > max));
+        let d = b.as_ref().filter(|b| !b.parts.is_empty()).map(|b| b.bbox[1] - b.bbox[0]);
+        if long || d.is_some_and(|d| d.x.max(d.y).max(d.z) > max) {
+            return Some("fam.val.too_large");
+        }
+        // surface meshes and plant parts have no volume by kind
+        let thin = |n: &str| f.solids.iter().any(|s| s.name == n && matches!(s.shape, Shape::Mesh { .. } | Shape::Plant { .. } | Shape::Feature { .. }));
+        if b.is_some_and(|b| b.parts.iter().any(|p| !p.void && p.volume <= 1e-12 && !thin(&p.name))) {
+            return Some("fam.val.zero_volume");
+        }
+        let env = |s: &str| r.nums.get(s).copied();
+        if f.ext.cons.iter().any(|c| matches!(c, Cons::Dim { value, .. } if value.eval(&env).is_ok_and(|q| q.v <= 1e-9))) {
+            return Some("units.err.non_positive");
+        }
+    }
+    None
+}
+
 /// Check mode: trial values and a parameter sweep.
 #[derive(Default)]
 pub struct FlexUi {
@@ -332,7 +361,10 @@ impl Session {
     /// Result of a document edit: an error stays in the message line, the document is unchanged.
     pub fn apply(&mut self, cat: &Catalog, r: Result<(), ddc_geom::component::FamilyError>) {
         self.msg = match r {
-            Ok(()) => None,
+            Ok(()) => size_fault(self.doc.text(), self.ty.as_deref()).map(|k| {
+                let hint = if k.starts_with("fam.val.") { format!(". {}", cat.t(&format!("{k}.hint"))) } else { String::new() };
+                (true, cat.t(k) + &hint)
+            }),
             Err(e) => Some((true, cat.tf("fe.err.edit", &[("msg", &e.to_string())]))),
         };
         self.refresh();
@@ -1260,7 +1292,7 @@ fn header(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session) {
             ui.horizontal(|ui| {
                 let cats: Vec<String> = Category::ALL
                     .iter()
-                    .map(|k| cat.t(&format!("fe.cat.{}", k.name())))
+                    .map(|k| crate::shell::panels::library_win::category_label(cat, k.name()))
                     .collect();
                 let ci = Category::ALL
                     .iter()
@@ -1470,6 +1502,42 @@ fn load_doc(ed: &mut Editor, cat: &Catalog, s: &mut Session) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A size of zero or of kilometres is taken back by hand, so the editor says so at once, also
+    /// when the only type hides the default the edit changed.
+    #[test]
+    fn an_edit_to_a_size_no_product_has_is_said() {
+        let body = "family A\nparam Width length type 1m\nref C x = 0\nref R x ~ 1m\ndim Width C R\n\
+                    extrude B rect(0, 0, 1m, 1m) z(0, 1m)\n";
+        let typed = format!("{body}type T Width=600mm\n");
+        for lang in [ddc_ui::i18n::Lang::En, ddc_ui::i18n::Lang::De, ddc_ui::i18n::Lang::Ar] {
+            let cat = Catalog::new(lang);
+            for text in [body, &typed] {
+                for (v, key) in [("0mm", "units.err.non_positive"), ("99999999999mm", "fam.val.too_large"), ("900mm", "")] {
+                    let mut s = Session::new(FamDoc::new(text), None);
+                    let r = s.doc.set_param("Width", ddc_geom::component::Kind::Length, false, v);
+                    assert!(r.is_ok(), "{v}: {r:?}");
+                    s.apply(&cat, r);
+                    let said = s.msg.as_ref().map(|m| m.1.clone()).unwrap_or_default();
+                    assert_eq!(said.is_empty(), key.is_empty(), "{v}: {said}");
+                    assert!(said.starts_with(&cat.t(key)) || key.is_empty(), "{v}: {said}");
+                }
+            }
+        }
+        assert_eq!(size_fault("family A\nextrude B rect(0, 0, 80m, 1m) z(0, 1m)\n", None), Some("fam.val.too_large"));
+    }
+
+    /// Every category reads as a name, never as the key of a text that does not exist.
+    #[test]
+    fn every_category_has_a_name() {
+        for lang in [ddc_ui::i18n::Lang::En, ddc_ui::i18n::Lang::De, ddc_ui::i18n::Lang::Ar] {
+            let cat = Catalog::new(lang);
+            for c in Category::ALL {
+                let t = crate::shell::panels::library_win::category_label(&cat, c.name());
+                assert!(!t.contains('.') && !t.contains('_') && t != c.name(), "{lang:?} {}: {t}", c.name());
+            }
+        }
+    }
 
     #[test]
     fn eval_reports_rig_and_errors() {

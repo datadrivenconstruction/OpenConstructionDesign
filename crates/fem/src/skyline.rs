@@ -75,6 +75,7 @@ fn bfs_last(root: usize, adj: &[Vec<usize>], mark: &mut [u32], stamp: u32) -> (u
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct Skyline {
     first: Vec<usize>,
     start: Vec<usize>,
@@ -109,6 +110,15 @@ impl Skyline {
         let (r, c) = if i >= j { (i, j) } else { (j, i) };
         let k = self.at(r, c);
         self.a[k] += v;
+    }
+
+    /// Entry (i, j) of the symmetric matrix; 0 outside the profile (before `factor`).
+    pub fn get(&self, i: usize, j: usize) -> f64 {
+        let (r, c) = if i >= j { (i, j) } else { (j, i) };
+        if c < self.first[r] {
+            return 0.0;
+        }
+        self.a[self.at(r, c)]
     }
 
     /// In-place LDL^T; Err(i) when pivot i is not above `tol` * its original diagonal.
@@ -146,6 +156,44 @@ impl Skyline {
             self.a[si + (i - fi)] = d;
         }
         Ok(())
+    }
+
+    /// LDL^T without a pivot test: the number of negative pivots (Sylvester's inertia),
+    /// None when a pivot is zero or not finite.
+    pub fn negative_pivots(&mut self) -> Option<usize> {
+        let n = self.n();
+        let mut neg = 0;
+        for i in 0..n {
+            let fi = self.first[i];
+            let si = self.start[i];
+            for j in fi..i {
+                let fj = self.first[j];
+                let sj = self.start[j];
+                let k0 = fi.max(fj);
+                let s: f64 = {
+                    let ri = &self.a[si + (k0 - fi)..si + (j - fi)];
+                    let rj = &self.a[sj + (k0 - fj)..sj + (j - fj)];
+                    ri.iter().zip(rj).map(|(x, y)| x * y).sum()
+                };
+                self.a[si + (j - fi)] -= s;
+            }
+            let mut d = self.a[si + (i - fi)];
+            for j in fi..i {
+                let dj = self.a[self.start[j] + (j - self.first[j])];
+                let u = self.a[si + (j - fi)];
+                let l = u / dj;
+                d -= l * u;
+                self.a[si + (j - fi)] = l;
+            }
+            if d == 0.0 || !d.is_finite() {
+                return None;
+            }
+            if d < 0.0 {
+                neg += 1;
+            }
+            self.a[si + (i - fi)] = d;
+        }
+        Some(neg)
     }
 
     /// Solves (L D L^T) x = b in place after `factor`.

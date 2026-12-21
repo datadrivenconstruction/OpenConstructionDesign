@@ -1,0 +1,19 @@
+{
+ "calc.review.label": "工程师复核",
+ "calc.review.unchecked": "尚未经合格工程师复核",
+ "calc.review.checked": "由 {by} 于 {date} 复核",
+ "calc.review.changed": "自 {by} 于 {date} 复核后已更改：请重新复核",
+ "calc.review.name": "复核人（姓名）",
+ "calc.review.mark": "标记为已复核",
+ "calc.review.mark_tip": "为当前结果记录此姓名和今天的日期。",
+ "calc.review.mark_off": "请先输入工程师姓名。",
+ "calc.review.reason": "移除原因",
+ "calc.review.clear": "移除复核标记",
+ "calc.review.clear_tip": "移除标记；姓名、日期和原因保留在日志中。",
+ "calc.review.clear_off": "请先输入您的姓名和原因。",
+ "calc.review.note": "计算值在使用前必须由合格工程师复核。",
+ "calc.review.kind.structural": "结构分析",
+ "calc.review.kind.heating": "供暖和制冷负荷",
+ "calc.review.report.checked": "复核人",
+ "calc.review.report.changed": "复核后已更改，复核人"
+}

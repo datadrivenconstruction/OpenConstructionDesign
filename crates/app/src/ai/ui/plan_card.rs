@@ -784,6 +784,43 @@ fn item_row(
             acts.push(Action::EditFamily(it.id));
         }
     }
+    let left = crate::ai::services::layout_of(&it.op).and_then(|l| l.report.lock().ok().map(|r| r.clone()));
+    if let Some(r) = left.filter(|r| it.conflict.is_none() && !(r.crossings.is_empty() && r.ends.is_empty() && r.unfed.is_empty())) {
+        let (c, e) = (r.crossings.len().to_string(), r.ends.len().to_string());
+        let mut text = cat.tf("ai.items.layout_left", &[("crossings", &c), ("ends", &e)]);
+        for (systems, n) in r.crossed() {
+            text.push_str(&format!("\n{systems}: {n}"));
+        }
+        if !r.unfed.is_empty() {
+            let n: usize = r.unfed.values().map(|e| e.len()).sum();
+            text.push_str(&format!("\n{}", cat.tf("ai.items.layout_cut", &[("ends", &n.to_string())])));
+            for (system, e) in &r.unfed {
+                text.push_str(&format!("\n{system}: {}", e.len()));
+            }
+        }
+        kit::warn_note(ui, th, &text);
+        if Button::quiet(&cat.t("ai.cmp.show")).small().show(ui, th).clicked() {
+            acts.push(Action::Zoom(r.left()));
+        }
+    }
+    let site = crate::ai::services::layout_of(&it.op).and_then(|l| l.report.lock().ok().map(|r| r.site.clone()));
+    if let Some(site) = site.filter(|s| it.conflict.is_none() && !s.is_empty()) {
+        let mut text = cat.tf("ai.items.layout_site", &[("n", &site.len().to_string())]);
+        for s in &site {
+            let size = if s.size.is_empty() { String::new() } else { format!("{}, ", s.size) };
+            text.push_str(&format!("\n{}: {size}{}", s.system, s.flow));
+        }
+        ui.label(text);
+        if Button::quiet(&cat.t("ai.cmp.show")).small().show(ui, th).clicked() {
+            acts.push(Action::Zoom(site.iter().map(|s| s.what.clone()).collect()));
+        }
+    }
+    if it.conflict.as_deref().is_some_and(crate::ai::services::is_out_of_date) {
+        kit::warn_note(ui, th, &cat.t("ai.issue.layout_old"));
+        if Button::quiet(&cat.t("ai.items.layout_again")).small().show(ui, th).clicked() {
+            acts.push(Action::LayAgain(it.id));
+        }
+    }
     // a missing family is said once, in the blocked bar with its ways out
     if let Some(c) = it.conflict.as_ref().filter(|c| crate::ai::validate::conflict_words(c).0 == "ai.issue.conflict") {
         let lang = ddc_ai::refusal::lang(ddc_ui::i18n::current().code());

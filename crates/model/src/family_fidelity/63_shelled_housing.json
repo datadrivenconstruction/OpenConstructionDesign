@@ -1,0 +1,142 @@
+{
+ "request": "ABS plastic housing 160 x 100 x 60 mm (centred, z 0 to 60), open at the top, 3 mm walls and floor, plan corners on a 10 mm radius, bottom edges rounded 6 mm. Four screw bosses of 12 mm diameter stand on the floor up to 3 mm below the rim (z 3 to 57), 15 mm in from the ends and the sides, each with a 3 mm pilot hole from z = 20. Length is the parameter; 200 mm as a second type.",
+ "expect": {
+  "size": [
+   160,
+   100,
+   60
+  ],
+  "parts": {
+   "housing": {
+    "count": 1,
+    "each": [
+     160,
+     100,
+     60
+    ],
+    "material": "abs"
+   },
+   "boss": {
+    "count": 4,
+    "each": [
+     12,
+     12,
+     54
+    ],
+    "material": "abs"
+   }
+  },
+  "touch": [
+   [
+    "boss",
+    "housing"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "Length": 200
+    },
+    "size": [
+     200,
+     100,
+     60
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Shelled housing",
+  "category": "equipment",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Length",
+    "type": "length",
+    "default": 160,
+    "min": 80,
+    "max": 400
+   },
+   {
+    "name": "Abs",
+    "type": "material",
+    "default": "ABS plastic"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Housing",
+    "extrude": {
+     "rrect": [
+      "-Length/2",
+      -50,
+      "Length/2",
+      50,
+      10
+     ]
+    },
+    "z": [
+     0,
+     60
+    ],
+    "mat": "Abs",
+    "shell": [
+     3
+    ],
+    "round": [
+     6,
+     0
+    ]
+   },
+   {
+    "name": "Boss",
+    "extrude": {
+     "circle": [
+      "-Length/2+15",
+      -35,
+      6
+     ]
+    },
+    "z": [
+     3,
+     57
+    ],
+    "mat": "Abs",
+    "pattern": "grid(2, 2, Length - 30mm, 70mm)"
+   },
+   {
+    "name": "Pilot",
+    "extrude": {
+     "circle": [
+      "-Length/2+15",
+      -35,
+      1.5
+     ]
+    },
+    "z": [
+     20,
+     58
+    ],
+    "void": true,
+    "cuts": [
+     "Boss"
+    ],
+    "pattern": "grid(2, 2, Length - 30mm, 70mm)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "Length"
+   ],
+   "rows": {
+    "160": [
+     160
+    ],
+    "200": [
+     200
+    ]
+   }
+  }
+ }
+}

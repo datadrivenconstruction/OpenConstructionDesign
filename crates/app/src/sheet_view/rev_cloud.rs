@@ -14,6 +14,7 @@ pub fn arm(ed: &mut Editor, ru: bool) -> bool {
             return false;
         }
         s.cloud = Some(vec![]);
+        s.redline = None;
         s.sel.clear();
         s.active_vp = None;
         true
@@ -40,6 +41,8 @@ pub(super) fn to_view(
     let view = match def.view {
         ViewRef::Plan { level, .. } => AnnoView::Plan(level),
         ViewRef::View(id) => AnnoView::Section(id),
+        // a 3D view takes no annotations
+        ViewRef::View3d(_) => return None,
     };
     let ring = pts
         .iter()

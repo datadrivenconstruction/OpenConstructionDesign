@@ -1,0 +1,82 @@
+size 1200x800
+run help.sample
+quiet
+frames 8
+run view.3d
+frames 8
+tap 323,790
+frames 2
+run view.style_realistic
+run view.gfx_balanced
+cam -9,-13,2 6,4.5,3.5
+sky noon
+frames 40
+shot base-day.png
+render reset ev=1
+frames 40
+shot ev-plus.png
+render reset ev=-1
+frames 40
+shot ev-minus.png
+render reset white=4000
+frames 40
+shot white-warm.png
+render reset white=9000
+frames 40
+shot white-cool.png
+render reset curve=filmic
+frames 40
+shot curve-filmic.png
+render reset curve=aces
+frames 40
+shot curve-aces.png
+render reset contrast=1.4
+frames 40
+shot contrast.png
+render reset saturation=0.4
+frames 40
+shot saturation.png
+render reset vignette=0.6
+frames 40
+shot vignette.png
+render reset bloom=3
+frames 40
+shot bloom.png
+render reset sun=250/12
+frames 40
+shot sun-angle.png
+render reset haze=8
+frames 40
+shot haze.png
+render reset sun_strength=0.4
+frames 40
+shot sun-strength.png
+render reset sky_strength=2
+frames 40
+shot sky-strength.png
+render reset softness=4
+frames 40
+shot softness.png
+render reset ao_radius=2.5 ao_strength=1.8
+frames 40
+shot ao.png
+render reset focal=18
+frames 40
+shot focal.png
+render reset vertical=on
+frames 40
+shot vertical.png
+render reset dof=8/1.4
+frames 40
+shot dof.png
+render reset preset=draft
+frames 40
+shot draft.png
+render reset
+sky evening
+frames 40
+shot base-evening.png
+cam -14,-16,14 6,4.5,2
+sky noon
+frames 40
+shot aerial.png

@@ -1,9 +1,21 @@
 {
   "water_velocity_m_s": 1.2,
   "air_velocity_m_s": 5.0,
+  "fire_velocity_m_s": 4.0,
+  "stray": 1.5,
   "max_states": 300000,
   "riser_join_m": 0.5,
   "conduit_mm": [[2, 20], [4, 25], [8, 32], [16, 40], [0, 50]],
+  "cables": {
+    "note": "typical outside diameters of PVC sheathed cables and insides of rigid conduits; 40 % is a usual limit for three and more cables, an assumption until the project norm gives its own",
+    "fill": 0.4,
+    "conduit_mm": [[20, 16.9], [25, 21.4], [32, 27.8]],
+    "tray_mm": [[100, 60], [200, 60], [300, 60], [300, 100], [400, 100], [600, 100]],
+    "cable_od_mm": [
+      [1.5, 9, 10.5], [2.5, 10, 11.5], [4, 11.5, 13.5], [6, 13, 15], [10, 16.5, 19], [16, 19.5, 22.5],
+      [25, 24, 27.5], [35, 27, 31], [50, 31, 37], [70, 36, 42], [95, 41, 48], [120, 45, 53]
+    ]
+  },
   "variants": [
     {"name": "shortest", "bend_cost": 0.3},
     {"name": "fewest_fittings", "bend_cost": 4.0},

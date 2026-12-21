@@ -1,7 +1,7 @@
 {
  "schv.browser": "Abachi",
  "schv.new": "+ Nuovo abaco",
- "schv.new_tip": "Salva la scheda aperta come abaco del progetto",
+ "schv.new_tip": "Scegli una categoria: il suo abaco si apre nella tabella e resta nel progetto",
  "schv.row_tip": "Clic per aprire · trascina su una tavola per posizionare",
  "schv.default": "Abaco",
  "schv.gone": "Questo abaco non è più nel progetto",

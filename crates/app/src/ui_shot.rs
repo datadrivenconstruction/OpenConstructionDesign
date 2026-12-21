@@ -22,16 +22,20 @@
 //!   click-demo roof|walls|mixed|wall|stair  a small house, that selected  focus NAME  the bar's value field
 //!   ui-mode ribbon|rail|minimal  the interface mode (not saved)
 //!   icon-style lines|solid|classic       the icon style of the toolbar (not saved)
-//!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty|restored|cost-warn|cost-stop|stopped|scene:NAME  a scripted conversation in the AI panel (no network; NAME from ai/ui/demo_buildings.json)
+//!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty|restored|cost-warn|cost-stop|stopped|scene:NAME  a scripted conversation in the AI panel (no network; NAME from ai/ui/demo_buildings.json or demo_frames.json, NAME+services with its building services)
 //!   ai-state after-clean|after-error|after-remarks|meter|details|cost-settings|cost-edit|settings-simple|settings-local|settings-advanced  a state of the finished demo turn (after `ai-apply` for after-*)
 //!   task-demo open|export  a long task in progress: the loading window of an IFC open, or the export card
 //!   ai-ask just_do|balanced|ask_more[:pin]  the AI ask level (`:pin` keeps it for the project)
 //!   frames N          passes before each shot     shot out.png    write the frame
 //!   onboard STEP      the first-start wizard on that step (0-based)
+//!   density compact|normal|comfortable|touch  the interface density (not saved)
+//!   ui-tour STEP      the interface tour on that step (1-8)
 //!   sheet-demo canvas|active|print|props|sets     demo sheets with a title block
 //!   library-demo simple|advanced|all|type2|turn  the library window with a family picked, words joined by +
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
 //!   issues-demo list|detail|form|bad   issues with assignees and due dates in the issues window
+//!   versions-demo list|named|compare|ghosts  a project with a named version, its history or its comparison
+//!   sleep MS          real time for background jobs, then two passes (at most a minute)
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
 //!   sample-demo house|block|office|hall  a whole building: layers, roof, footings, site, structure, services
 //!                     (`drawing-set` takes a STAGE: basic|permit|construction)
@@ -67,6 +71,7 @@
 //!   box X1,Y1 X2,Y2   drag a selection box on the plan, model metres
 //!   `shift+`, `ctrl+`, `alt+` before the first argument of at, tap, drag, box, scroll hold the key
 //!   key delete        any egui key name in any case: delete, F5, arrowleft, a
+//!   hide-cats A B    these categories hidden in 3D (window door other ...); none: all shown
 //!   sky PRESET|off    daylight of the realistic 3D style: morning, noon, evening, overcast
 //!   scene NAME        an acceptance scene (`shot_scenes`: tower, complib, all3d...) built in the editor
 //!   seq DIR           numbered frames f00000.png... go to DIR (ai-wait, shots, drag ... 1)
@@ -91,6 +96,8 @@ const SETUP: [&str; 5] = ["size", "scale", "lang", "theme", "open"];
 const ACTIONS: &[&str] = &[
     "cam",
     "sky",
+    "render",
+    "hide-cats",
     "error",
     "scroll",
     "drag",
@@ -107,6 +114,8 @@ const ACTIONS: &[&str] = &[
     "target",
     "open-sheet",
     "country",
+    "country-values",
+    "room-loads",
     "drawing-set",
     "set-pdf",
     "sample-demo",
@@ -115,8 +124,12 @@ const ACTIONS: &[&str] = &[
     "office-demo",
     "import",
     "onboard",
+    "density",
+    "ui-tour",
     "sheet-demo",
     "issues-demo",
+    "versions-demo",
+    "sleep",
     "update-demo",
     "library-demo",
     "sched-demo",
@@ -664,11 +677,21 @@ pub fn run(
                 let v = |x: f64, y: f64, z: f64| Vec3::new(x as f32, y as f32, z as f32);
                 look(&mut app.view.camera, v(m[0] + off * 0.3, m[1] - off, up), v(m[0], m[1], 8.0));
             }
+            "hide-cats" => {
+                let cats: std::collections::BTreeSet<String> = s.arg.split_whitespace().map(String::from).collect();
+                app.view.nav.temp = (!cats.is_empty()).then_some(crate::view3d::TempCats::Hide(cats));
+            }
             "sky" => {
                 app.view.sky = match s.arg.as_str() {
                     "off" => None,
                     k => Some(ddc_render::SkyPreset::parse(k).ok_or_else(|| err("sky morning|noon|evening|overcast|off"))?),
                 };
+            }
+            "render" => {
+                let now = app.ed.model.view_gfx(ddc_model::ViewKey::ThreeD).map(|g| g.effective.render).unwrap_or_default();
+                let r = crate::render_look::parse_words(&now, &s.arg).map_err(|e| err(&e))?;
+                let op = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| m.set_view_render(ddc_model::ViewKey::ThreeD, r.clone())));
+                app.ed.run_op(op).map_err(|e| err(&e.to_string()))?;
             }
             "seq" => {
                 let d = path(&s.arg);
@@ -775,12 +798,23 @@ pub fn run(
                 r.pass(&mut app, vec![key(k, m)], 2);
                 r.mods.set(egui::Modifiers::NONE);
             }
+            "density" => {
+                if !ddc_ui::looks::DENSITIES.contains(&s.arg.as_str()) {
+                    return Err(err("density compact|normal|comfortable|touch"));
+                }
+                app.prefs.density = s.arg.clone();
+            }
+            "ui-tour" => {
+                let n: usize = s.arg.parse().map_err(|_| err("ui-tour STEP (1-8)"))?;
+                crate::help::ui_tour::open_at(n.max(1) - 1);
+            }
             "onboard" => {
                 let n = s.arg.parse().map_err(|_| err("onboard STEP"))?;
                 app.open_onboarding(n);
             }
             "sheet-demo" => crate::sheet_view::demo(&mut app, &s.arg)?,
             "issues-demo" => crate::issues_ui::demo(&mut app, &s.arg)?,
+            "versions-demo" => crate::collab::versions_win::demo(&mut app, &s.arg)?,
             "open-sheet" => {
                 let n: usize = s.arg.parse().map_err(|_| err("open-sheet N"))?;
                 let all = app.ed.model.sheets().map_err(|e| err(&e.to_string()))?;
@@ -827,6 +861,68 @@ pub fn run(
             // the project's country, as the project settings choose it: norms and drawing standard
             "country" => {
                 app.ed.model.set_project_country(s.arg.trim()).map_err(|e| err(&e.to_string()))?;
+            }
+            // the country values window on the structures topic (the seismic fields and their hints)
+            "country-values" => {
+                crate::country_values::open_on(&mut app, 0);
+            }
+            // room loads of the rooms drawn, the Design values window open on them; words: `checked`
+            // marks them checked, `run` adds a structural run row, `modes` one with mode shapes
+            "room-loads" => {
+                let e = |x: ddc_model::Error| err(&x.to_string());
+                for (k, v) in [
+                    ("outdoor.heating_temp", -10.0),
+                    ("indoor.heating_temp", 20.0),
+                    ("outdoor.cooling_temp", 32.0),
+                    ("indoor.cooling_temp", 24.0),
+                ] {
+                    app.ed.model.set_hvac_value(k, Some(v)).map_err(e)?;
+                }
+                let r = crate::room_loads::run(&mut app.ed, None);
+                app.hvac_values.loads = Some((app.ed.revision, r));
+                app.hvac_values.open = true;
+                app.hvac_values.seek_loads = 12;
+                if s.arg.contains("checked") {
+                    let h = app.ed.model.heating_result_hash().map_err(e)?.unwrap_or_default();
+                    app.ed.model.review_mark(ddc_model::SCOPE_HEATING, "A. Engineer", "2026-12-20", &h).map_err(e)?;
+                    app.ed.model.sync_heating_review().map_err(e)?;
+                }
+                if s.arg.contains("run") {
+                    let run = ddc_model::CalcRun {
+                        id: 0,
+                        created: 0,
+                        input_hash: "shot".into(),
+                        fem_version: "shot".into(),
+                        status: "ok".into(),
+                        stats: serde_json::json!({}),
+                        pinned: false,
+                        src: "manual".into(),
+                        note: String::new(),
+                    };
+                    app.ed.model.add_calc_run(&run, &[]).map_err(e)?;
+                }
+                // `modes`: a stand-in modal run on the analytical model, its shape drawn still in 3D
+                if s.arg.contains("modes") {
+                    let a = app.ed.model.analytical().map_err(e)?;
+                    let (blob, stats) = crate::mode_shapes::shot_run(&a);
+                    let run = ddc_model::CalcRun {
+                        id: 0,
+                        created: 0,
+                        input_hash: "shot-modes".into(),
+                        fem_version: "shot".into(),
+                        status: "ok".into(),
+                        stats,
+                        pinned: false,
+                        src: "manual".into(),
+                        note: String::new(),
+                    };
+                    app.ed.model.add_calc_run(&run, &[("modes", &blob)]).map_err(e)?;
+                    crate::mode_shapes::with(|v| {
+                        v.on = true;
+                        v.playing = false;
+                        v.amp = 1.0;
+                    });
+                }
             }
             "drawing-set" => {
                 crate::sheet_view::drawing_set_at(&mut app.ed, &s.arg, app.sh.cat.lang).map_err(|e| err(&e))?;
@@ -1015,6 +1111,16 @@ pub fn run(
             "frames" => r.frames = s.arg.parse().map_err(|_| err("frames N"))?,
             "wait" => {
                 r.pass(&mut app, vec![], s.arg.parse().map_err(|_| err("wait N"))?);
+            }
+            // background jobs (comparisons, ghosts) run in real time, not in passes
+            "sleep" => {
+                let ms: u64 = s.arg.parse().map_err(|_| err("sleep MS"))?;
+                if cfg!(target_arch = "wasm32") {
+                    return Err(err(&format!("sleep {ms}: the browser build cannot block")));
+                }
+                #[cfg(not(target_arch = "wasm32"))]
+                std::thread::sleep(std::time::Duration::from_millis(ms.min(60_000)));
+                r.pass(&mut app, vec![], 2);
             }
             _ => {
                 let px = r.pass(&mut app, vec![], r.frames);

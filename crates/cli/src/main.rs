@@ -31,6 +31,7 @@ fn main() {
         Cmd::Info { file, verify } => cmd::info(&file, verify, p.json, p.quiet),
         Cmd::Check(a) => ddc_cli::check::run(&a, p.json, p.quiet),
         Cmd::IfcDiff { a, b } => ddc_cli::ifc_diff::run(&a, &b, p.json),
+        Cmd::Replay { from, into, after } => ddc_cli::replay::run(&from, &into, after, p.json),
         Cmd::Batch { jobs, force } => cmd::batch(&jobs, force, p.json, p.quiet),
         Cmd::Run(a) => run::run(&a, p.json, p.quiet),
         Cmd::New(a) => ddc_cli::new::run(&a, p.json, p.quiet),
@@ -40,6 +41,8 @@ fn main() {
         Cmd::Ai(a) => ddc_cli::ai::run(&a, p.json, p.quiet),
         #[cfg(feature = "ai")]
         Cmd::Tool(a) => ddc_cli::tool::run(&a, p.json, p.quiet),
+        #[cfg(feature = "ai")]
+        Cmd::Serve(a) => ddc_cli::serve::run(&a, p.json, p.quiet),
         #[cfg(feature = "ai")]
         Cmd::AiPhoto(a) => ddc_cli::ai_photo::run(&a, p.json, p.quiet),
         #[cfg(feature = "link")]

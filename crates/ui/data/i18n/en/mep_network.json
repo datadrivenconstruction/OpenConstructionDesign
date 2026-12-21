@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "Disconnects a device or a run end from the network. Pick the connector or the run end.",
  "cmd.mep.browser": "System browser",
  "cmd.mep.browser.desc": "Shows systems, flow and sizes per run, devices and plain check findings.",
- "fe.cat.air_terminal": "Air terminals",
- "fe.cat.electrical": "Electrical devices",
  "tool.conduit": "Conduit",
  "tool.terminal": "Air terminal",
  "tool.fixture": "Plumbing fixture",

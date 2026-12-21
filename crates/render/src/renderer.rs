@@ -89,6 +89,8 @@ pub struct FrameUniforms {
     /// x: exposure before the tone curve of the realistic style, y > 0.5: the sun is below the
     /// horizon (`with_sun`), z: 1 / bloom levels, w: realistic style (set by `Renderer::prepare`).
     pub tone: [f32; 4],
+    /// Picture settings of the realistic style (`grade::Grade`, set by `with_grade`); zero: none.
+    pub grade: [[f32; 4]; 5],
 }
 
 /// Exposure of the realistic style before its tone curve: its sun and sky add up brighter than
@@ -219,6 +221,7 @@ impl FrameUniforms {
             sky: SKY_DEFAULT,
             look: [1.0, 1.0, 0.0, 0.0],
             tone: [1.0, 0.0, 0.0, 0.0],
+            grade: [[0.0; 4]; 5],
         }
     }
     /// Shifts the projection by a sub-pixel amount (pixels, y up) for frame accumulation.
@@ -458,6 +461,9 @@ const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 #[cfg(feature = "gpu")]
 const AO: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 #[cfg(feature = "gpu")]
+/// The element and the plane of its face seen at every pixel (`fs_seen`).
+const SEEN: wgpu::TextureFormat = wgpu::TextureFormat::Rgba32Uint;
+#[cfg(feature = "gpu")]
 /// Linear light above white: the realistic frame, its accumulation buffer and the bloom chain.
 const HDR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 #[cfg(feature = "gpu")]
@@ -546,6 +552,8 @@ fn bloom_sizes(out: (u32, u32)) -> Vec<(u32, u32)> {
 struct Frame {
     key: FrameKey,
     depth1: wgpu::TextureView,
+    /// Element seen at every pixel of the pre-pass: whose edges may show there.
+    seen: wgpu::TextureView,
     ao: wgpu::TextureView,
     /// Multisampled colour; `None` at 1x, where the main pass draws into `color` directly.
     msaa: Option<wgpu::TextureView>,
@@ -591,6 +599,8 @@ struct MainSet {
     ground: wgpu::RenderPipeline,
     /// x-ray faces: blended at the style's coverage, no depth write, so what is behind shows evenly
     xray: wgpu::RenderPipeline,
+    /// x-ray edges: all of them, over the faces
+    xray_lines: wgpu::RenderPipeline,
     real: Option<wgpu::RenderPipeline>,
     /// Extras compiled into `real` and `real_glass`.
     looks: Looks,
@@ -804,16 +814,8 @@ fn hdr_pipelines(device: &wgpu::Device, post: &wgpu::ShaderModule, l: HdrLayouts
 }
 
 #[cfg(feature = "gpu")]
-// faces sit slightly back so edges on them do not flicker
 /// Sample counts of the main sets built with the renderer (`FrameFx::samples` is 1 or 4).
 const WARM_SAMPLES: [u32; 2] = [1, 4];
-
-#[cfg(feature = "gpu")]
-const FACE_BIAS: wgpu::DepthBiasState = wgpu::DepthBiasState {
-    constant: -2,
-    slope_scale: -1.5,
-    clamp: 0.0,
-};
 
 #[cfg(feature = "gpu")]
 impl MainSet {
@@ -827,8 +829,8 @@ impl MainSet {
         let ps = Self::descs(layout, module, samples, format);
         let built = build_parallel(device, &ps)
             .unwrap_or_else(|| ps.iter().map(|&p| build_pipeline(device, p)).collect());
-        let [mesh, glass, lines, ground, xray]: [wgpu::RenderPipeline; 5] =
-            built.try_into().unwrap_or_else(|_| unreachable!("five descriptors"));
+        let [mesh, glass, lines, ground, xray, xray_lines]: [wgpu::RenderPipeline; 6] =
+            built.try_into().unwrap_or_else(|_| unreachable!("six descriptors"));
         Self {
             samples,
             format,
@@ -837,19 +839,20 @@ impl MainSet {
             lines,
             ground,
             xray,
+            xray_lines,
             real: None,
             looks: Looks::NONE,
             real_glass: None,
         }
     }
 
-    /// mesh, glass, lines, ground, x-ray faces
+    /// mesh, glass, lines, ground, x-ray faces, x-ray edges
     fn descs<'a>(
         layout: &'a wgpu::PipelineLayout,
         module: &'a wgpu::ShaderModule,
         samples: u32,
         format: wgpu::TextureFormat,
-    ) -> [P<'a>; 5] {
+    ) -> [P<'a>; 6] {
         let tri = wgpu::PrimitiveTopology::TriangleList;
         // reversed depth: nearer is greater
         let less = wgpu::CompareFunction::Greater;
@@ -868,7 +871,9 @@ impl MainSet {
             samples,
         };
         [
-            mp(("vs", Some("fs")), true, tri, None, (true, less), FACE_BIAS),
+            // faces keep their true depth: pushed back by their slope they would give way to what lies
+            // centimetres inside them. `fs_line` brings the edges forward instead
+            mp(("vs", Some("fs")), true, tri, None, (true, less), none),
             mp(
                 ("vs", Some("fs_glass")),
                 true,
@@ -878,7 +883,7 @@ impl MainSet {
                 none,
             ),
             mp(
-                ("vs", Some("fs")),
+                ("vs", Some("fs_line")),
                 true,
                 wgpu::PrimitiveTopology::LineList,
                 blend,
@@ -891,10 +896,18 @@ impl MainSet {
                 tri,
                 blend,
                 (false, less_eq),
-                // as far back as the faces: the opaque meadow stays under a slab that lies on it
-                FACE_BIAS,
+                // at the true depth of the faces: the opaque meadow stays under a slab that lies on it
+                none,
             ),
             mp(("vs", Some("fs_xray")), true, tri, blend, (false, less_eq), none),
+            mp(
+                ("vs", Some("fs")),
+                true,
+                wgpu::PrimitiveTopology::LineList,
+                blend,
+                (false, wgpu::CompareFunction::Always),
+                none,
+            ),
         ]
     }
 }
@@ -1123,6 +1136,7 @@ impl Renderer {
                 entry(5, depth_load),
                 // the mean of the earlier samples: screen-space reflections of the realistic style
                 entry(6, depth_load),
+                entry(7, tex(wgpu::TextureSampleType::Uint)),
             ],
         );
         let ssao_bgl = bgl("ddc-ssao", &[entry(0, depth_load)]);
@@ -1195,26 +1209,23 @@ impl Renderer {
             topology: tri,
             color: None,
             depth: Some((DEPTH, true, less)),
-            bias: wgpu::DepthBiasState {
-                constant: -3,
-                slope_scale: -2.5,
-                clamp: 0.0,
-            },
+            // true depths: the lookup allows for the slope of the face being lit (`sun_light_at`)
+            bias: Default::default(),
             samples: 1,
         };
         let prepass_p = P {
             layout: &depth_only,
             module: &shader,
-            entry: ("vs", Some("fs_clip")),
+            entry: ("vs", Some("fs_seen")),
             mesh: true,
             topology: tri,
-            color: None,
+            color: Some((SEEN, None)),
             depth: Some((DEPTH, true, less)),
             bias: Default::default(),
             samples: 1,
         };
         let ground_p = P {
-            entry: ("vs_ground", None),
+            entry: ("vs_ground", Some("fs_seen_ground")),
             mesh: false,
             ..prepass_p
         };
@@ -1266,6 +1277,7 @@ impl Renderer {
                     lines: next(),
                     ground: next(),
                     xray: next(),
+                    xray_lines: next(),
                     real: None,
                     looks: Looks::NONE,
                     real_glass: None,
@@ -1731,7 +1743,7 @@ impl Renderer {
                     topology: wgpu::PrimitiveTopology::TriangleList,
                     color: Some((format, None)),
                     depth: Some((DEPTH, true, wgpu::CompareFunction::Greater)),
-                    bias: FACE_BIAS,
+                    bias: Default::default(),
                     samples,
                 };
                 // the HDR frame's glass: blended, no depth write, as the shared glass pipeline
@@ -1812,6 +1824,7 @@ impl Renderer {
         let l = &self.layouts;
         let (frame, ok) = scoped(device, wgpu::ErrorFilter::OutOfMemory, || {
             let depth1 = target(device, "ddc-depth1", size, DEPTH, 1, sampled);
+            let seen = target(device, "ddc-seen", size, SEEN, 1, sampled);
             let ao = target(device, "ddc-ao", ao_size, AO, 1, sampled);
             let fmt = key.format();
             let msaa =
@@ -1871,12 +1884,14 @@ impl Renderer {
                         smp(4, &l.cmp),
                         view(5, shadow),
                         view(6, prev),
+                        view(7, &seen),
                     ],
                 )
             });
             Frame {
                 key,
                 depth1,
+                seen,
                 ao,
                 msaa,
                 msaa_depth,
@@ -1921,7 +1936,10 @@ impl Renderer {
         let asked = self.fx.unwrap_or_else(|| FrameFx::from_quality(q));
         // the accumulation path: realistic frames that gather samples or glow, where the device
         // renders to HDR targets; all other frames go out as before
-        let hdr = asked.realistic && self.limits.realistic && (asked.accum > 1 || asked.bloom) && self.hdr_pipes.is_some();
+        // an exposure or picture settings of the view's own take the sky along: only the
+        // accumulation path paints it
+        let own_exposure = u.grade[2][3] > 0.5 && ((u.grade_exposure() - 1.0).abs() > 1e-4 || u.grade[1][3] > 0.5);
+        let hdr = asked.realistic && self.limits.realistic && (asked.accum > 1 || asked.bloom || own_exposure) && self.hdr_pipes.is_some();
         let fmt = if hdr { HDR } else { FRAME };
         let mut fx;
         // each failed allocation narrows the limits, so this ends; after a failure with an older
@@ -2007,10 +2025,9 @@ impl Renderer {
                 }
             }
         }
-        // the painted open ground lies at the site level; a section box or an eye below it keeps
-        // the plane under the whole model
-        let painted = key.hdr && u.post[0] as u32 & POST_SKY != 0;
-        let site = painted && u.clip_min[3] < 0.5 && u.eye[2] > self.grade;
+        // the open ground lies at the site level in every style, so a building stands on its shadow;
+        // a section box or an eye below it keeps the plane under the whole model
+        let site = u.clip_min[3] < 0.5 && u.eye[2] > self.grade;
         let ground = if site { self.grade } else { self.bounds.map_or(0.0, |b| b.min.z.min(0.0)) } - 0.012;
         let sel_new = self.sel.sync(device, queue);
         let anim_new = self.anim.sync(device, queue);
@@ -2039,7 +2056,7 @@ impl Renderer {
         u.look[2] = f32::from(u8::from(fx.shadow_px >= 2048));
         // without multisampling the composite smooths the stair steps (a scaled frame is filtered already)
         u.look[3] = f32::from(u8::from(key.samples == 1 && !self.cpu));
-        u.tone[0] = if fx.realistic { REALISTIC_EXPOSURE * u.sun[3].max(0.0) * u.room_gain() } else { 1.0 };
+        u.tone[0] = if fx.realistic { REALISTIC_EXPOSURE * u.sun[3].max(0.0) * u.room_gain() * u.grade_exposure() } else { 1.0 };
         u.tone[3] = f32::from(u8::from(fx.realistic));
         // the accumulation path: linear HDR from the realistic faces, bloom, a painted sky
         let levels = self.frame.as_ref().and_then(|f| f.hdr.as_ref()).map_or(1, |h| h.bloom.len());
@@ -2051,7 +2068,7 @@ impl Renderer {
             }
         }
         u.post[0] = flags as f32;
-        u.post[1] = if key.hdr && fx.bloom { crate::accum::BLOOM_STRENGTH } else { 0.0 };
+        u.post[1] = if key.hdr && fx.bloom { crate::accum::BLOOM_STRENGTH * u.grade_bloom() } else { 0.0 };
         u.post[2] = 0.0;
         u.tone[2] = 1.0 / levels as f32;
         u.wind = if fx.wind > 0.0 { [fx.wind, wind_time(), 0.0, 0.0] } else { [0.0; 4] };
@@ -2157,7 +2174,7 @@ impl Renderer {
         };
         if sample > 0 {
             let (jx, jy) = crate::accum::pixel_jitter(sample);
-            u = u.with_jitter(jx, jy, size);
+            u = u.with_jitter(jx, jy, size).lens_sample(sample);
             u.post[2] = sample as f32;
             // the sun moves within its disc for the shading only: the map of the plain sun serves
             // every sample, its penumbra comes from the turned taps (`sun_soft`)
@@ -2176,18 +2193,30 @@ impl Renderer {
         self.last_cam = Some((Mat4::from_cols_array_2d(&u.view_proj), eye));
         self.redraws += 1;
         self.shadow_draws += u64::from(shadow_due && self.shadow_map.is_some());
+        crate::perf::publish_shadow(crate::perf::ShadowProbe {
+            effects: u.params[1] > 0.5,
+            fx_px: fx.shadow_px,
+            fx_shadows: fx.shadows,
+            max_px: self.limits.max_shadow,
+            map_px: self.shadow_map.as_ref().map_or(0, |m| m.0),
+            on: self.shadow,
+            tris: self.chunks.total_triangles(),
+            drawn: self.shadow_draws,
+            light: [u.light_dir[0], u.light_dir[1], u.light_dir[2]],
+            ground: u.view[3],
+        });
         let Some(f) = self.frame.as_ref() else {
             return;
         };
         let pipes = &self.sets[set];
         if let (true, Some((_, shadow_view))) = (shadow_due, self.shadow_map.as_ref()) {
-            let mut pass = depth_pass(enc, shadow_view);
+            let mut pass = depth_pass(enc, shadow_view, None);
             pass.set_pipeline(&self.shadow_pipeline);
             pass.set_bind_group(0, &self.bind_group, &[]);
             self.chunks.draw_opaque(&mut pass, true);
         }
         {
-            let mut pass = depth_pass(enc, &f.depth1);
+            let mut pass = depth_pass(enc, &f.depth1, Some(&f.seen));
             pass.set_pipeline(&self.prepass_pipeline);
             pass.set_bind_group(0, &self.bind_group, &[]);
             self.chunks.draw_prepass(&mut pass);
@@ -2250,7 +2279,7 @@ impl Renderer {
         }
         self.chunks.draw_opaque(&mut pass, false);
         self.chunks.draw_impostors(&mut pass);
-        pass.set_pipeline(&pipes.lines);
+        pass.set_pipeline(if xray { &pipes.xray_lines } else { &pipes.lines });
         // the drawing aids stay out of a picture
         self.chunks.draw_lines(&mut pass, fx.edges, !fx.realistic);
         self.points.draw(&mut pass, key.samples, key.format());
@@ -2434,10 +2463,22 @@ fn color_pass<'a>(
 fn depth_pass<'a>(
     enc: &'a mut wgpu::CommandEncoder,
     view: &'a wgpu::TextureView,
+    seen: Option<&'a wgpu::TextureView>,
 ) -> wgpu::RenderPass<'a> {
+    let colors = seen.map(|view| {
+        Some(wgpu::RenderPassColorAttachment {
+            view,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                // no element has this number, and no plane
+                load: wgpu::LoadOp::Clear(wgpu::Color { r: f64::from(u32::MAX), g: f64::from(4.0_f32.to_bits()), b: 0.0, a: 0.0 }),
+                store: wgpu::StoreOp::Store,
+            },
+        })
+    });
     enc.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: Some("ddc-depth"),
-        color_attachments: &[],
+        color_attachments: colors.as_slice(),
         depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
             view,
             depth_ops: Some(wgpu::Operations {

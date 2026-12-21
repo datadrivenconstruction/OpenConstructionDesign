@@ -241,6 +241,9 @@ pub(super) fn header(
                     card::dock_swap_button(ui, cx, icons, st.card.prefs.dock, acts);
                 }
             }
+            if closable {
+                ddc_ui::widgets::help_button(ui, "ai.panel", &format!("{}  ·  F1", cat.t("help.panel_btn")));
+            }
             if widgets::icon_button(ui, icons, th, "settings", false, &cat.t("cmd.ai.settings"))
                 .clicked()
             {

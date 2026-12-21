@@ -37,6 +37,8 @@ pub struct Toast {
     pub details: Option<String>,
     /// History entry an Undo or Redo action steps, exactly that one (see `STEP_CMDS`).
     pub entry: Option<u64>,
+    /// Reports a step of the history; still so once its button is gone (`entry` cleared).
+    pub step: bool,
     /// A choice row (`push_choice`): the text is a title, a click runs the command and closes.
     pub actions: Vec<ToastAction>,
 }
@@ -127,7 +129,7 @@ pub struct Unseen {
 
 impl Toasts {
     pub fn push(&mut self, level: Level, text: impl Into<String>, action: Option<String>) {
-        self.push_inner(level, text.into(), action, None, None);
+        self.push_inner(level, text.into(), action, None, None, false);
     }
     /// Result toast whose button undoes (`edit.undo`) or redoes (`edit.redo`) history entry
     /// `entry` and nothing else; without an entry the toast has no button.
@@ -142,9 +144,9 @@ impl Toasts {
         let text = text.into();
         match entry.filter(|_| STEP_CMDS.contains(&command)) {
             Some(e) => {
-                self.push_inner(level, text, Some(action.into()), Some(command.into()), Some(e))
+                self.push_inner(level, text, Some(action.into()), Some(command.into()), Some(e), true)
             }
-            None => self.push_inner(level, text, None, None, None),
+            None => self.push_inner(level, text, None, None, None, STEP_CMDS.contains(&command)),
         }
     }
     /// Toast whose action button runs command `command`. A history step command needs its
@@ -158,10 +160,10 @@ impl Toasts {
     ) {
         let command = command.into();
         if STEP_CMDS.contains(&command.as_str()) {
-            self.push_inner(level, text.into(), None, None, None);
+            self.push_inner(level, text.into(), None, None, None, false);
             return;
         }
-        self.push_inner(level, text.into(), Some(action.into()), Some(command), None);
+        self.push_inner(level, text.into(), Some(action.into()), Some(command), None, false);
     }
     /// Toast with a longer explanation under the text.
     pub fn push_details(
@@ -171,7 +173,7 @@ impl Toasts {
         details: impl Into<String>,
     ) {
         let text = text.into();
-        self.push_inner(level, text.clone(), None, None, None);
+        self.push_inner(level, text.clone(), None, None, None, false);
         if let Some(t) = self
             .live
             .iter_mut()
@@ -205,6 +207,7 @@ impl Toasts {
             left: if level == Level::Error { LIFE_ERROR } else { LIFE_CHOICE },
             details: details.filter(|d| !d.is_empty()),
             entry: None,
+            step: false,
             actions,
         });
     }
@@ -281,6 +284,7 @@ impl Toasts {
         action: Option<String>,
         command: Option<String>,
         entry: Option<u64>,
+        step: bool,
     ) {
         let text = sentence_case(text);
         // a label alone is run by the host as a command name: Undo there would step any entry
@@ -309,9 +313,10 @@ impl Toasts {
             t.left = life;
             return;
         }
-        // an older toast stepping history is outdated by a newer one: one Undo on screen
-        if entry.is_some() {
-            self.live.retain(|t| t.entry.is_none());
+        // an older report of a step is outdated by a newer one, with its button or without: a
+        // long undo leaves one message, not a queue of them
+        if step {
+            self.live.retain(|t| !t.step);
         }
         self.live.push(Toast {
             text,
@@ -322,6 +327,7 @@ impl Toasts {
             left: life,
             details: None,
             entry,
+            step,
             actions: Vec::new(),
         });
     }
@@ -404,6 +410,22 @@ mod tests {
         q.push(Level::Info, fx("nt_3"), None);
         assert_eq!(q.live[0].text, fx("nt_3c"));
         assert_eq!(q.recent(1)[0].2, fx("nt_3c"));
+    }
+
+    /// Twenty quick undos: the last one is what the person sees, at once and alone, even when the
+    /// host has taken the button off the older ones; other messages stay.
+    #[test]
+    fn a_long_undo_leaves_one_message() {
+        let mut q = Toasts::default();
+        q.push(Level::Info, "Saved", None);
+        for i in 0..20u64 {
+            for t in &mut q.live {
+                (t.action, t.command, t.entry) = (None, None, None);
+            }
+            q.push_step(Level::Info, format!("Undone: step {i}"), "Redo", "edit.redo", Some(i));
+        }
+        let shown: Vec<&str> = q.visible().iter().map(|t| t.text.as_str()).collect();
+        assert_eq!((shown, q.overflow()), (vec!["Saved", "Undone: step 19"], 0));
     }
 
     #[test]

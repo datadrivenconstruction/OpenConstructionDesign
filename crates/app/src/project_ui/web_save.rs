@@ -117,7 +117,7 @@ pub(super) fn open(a: &mut EditorApp, path: PathBuf) {
         }),
     ];
     let done: crate::web_files::Done = Box::new(move |a, r| {
-        let project = ddc_model::fs::read(&path).is_ok_and(|b| b.starts_with(b"SQLite format 3\0"));
+        let project = has_sqlite_header(&path);
         #[cfg(target_arch = "wasm32")]
         ddc_model::webfs::release(&path);
         match r {
@@ -131,6 +131,15 @@ pub(super) fn open(a: &mut EditorApp, path: PathBuf) {
         }
     });
     crate::web_files::run_steps(a, "job.title.open", STAGES_OPEN, shown, steps, done);
+}
+
+/// The file starts with the SQLite header; only its first 100 bytes are read, not the whole file.
+fn has_sqlite_header(path: &std::path::Path) -> bool {
+    use std::io::Read;
+    let mut head = Vec::with_capacity(100);
+    ddc_model::fs::File::open(path).and_then(|f| f.take(100).read_to_end(&mut head)).is_ok()
+        && head.len() == 100
+        && head.starts_with(b"SQLite format 3\0")
 }
 
 #[cfg(test)]
@@ -221,5 +230,24 @@ mod tests {
         });
         let _ = std::fs::remove_file(&file);
         let _ = std::fs::remove_dir(&dir);
+    }
+
+    #[test]
+    fn the_sqlite_header_is_read_from_the_first_100_bytes() {
+        let dir = std::env::temp_dir().join(format!("ddc_hdr_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut b = b"SQLite format 3\0".to_vec();
+        b.resize(100, 0);
+        let put = |n: &str, d: &[u8]| {
+            let p = dir.join(n);
+            std::fs::write(&p, d).unwrap();
+            p
+        };
+        assert!(has_sqlite_header(&put("ok", &b)));
+        assert!(has_sqlite_header(&put("long", &[b.clone(), vec![7; 10_000]].concat())));
+        assert!(!has_sqlite_header(&put("short", &b[..99])));
+        assert!(!has_sqlite_header(&put("other", &[b'x'; 200])));
+        assert!(!has_sqlite_header(&dir.join("missing")));
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

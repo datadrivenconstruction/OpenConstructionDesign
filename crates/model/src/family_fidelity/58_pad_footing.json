@@ -1,0 +1,194 @@
+{
+ "request": "Concrete pad footing 1200 x 1200 x 400 mm (centred, z 0 to 400) with its top edges chamfered 25 mm, a 500 x 500 mm pedestal 600 mm high on it with 15 mm chamfers, and a 400 x 400 x 30 mm grout bed on the pedestal. Four 20 mm J-shaped steel anchor bolts on a 300 x 300 grid are cast into the pedestal: each runs from 50 mm above the grout down to 400 mm below the pedestal top and turns 80 mm towards +x on a 40 mm bend. Pedestal height is the parameter; 800 mm as a second type.",
+ "expect": {
+  "size": [
+   1200,
+   1200,
+   1080
+  ],
+  "parts": {
+   "footing": {
+    "count": 1,
+    "each": [
+     1200,
+     1200,
+     400
+    ],
+    "material": "concrete"
+   },
+   "pedestal": {
+    "count": 1,
+    "each": [
+     500,
+     500,
+     600
+    ],
+    "material": "concrete"
+   },
+   "grout": {
+    "count": 1,
+    "each": [
+     400,
+     400,
+     30
+    ]
+   },
+   "anchor": {
+    "count": 4,
+    "material": "steel"
+   }
+  },
+  "touch": [
+   [
+    "pedestal",
+    "footing"
+   ],
+   [
+    "grout",
+    "pedestal"
+   ],
+   [
+    "anchor",
+    "grout"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "PedH": 800
+    },
+    "size": [
+     1200,
+     1200,
+     1280
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Pad footing",
+  "category": "structural",
+  "host": "floor",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "PedH",
+    "type": "length",
+    "default": 600,
+    "min": 300,
+    "max": 1500
+   },
+   {
+    "name": "Conc",
+    "type": "material",
+    "default": "Concrete C30/37"
+   },
+   {
+    "name": "Grout",
+    "type": "material",
+    "default": "Cement grout"
+   },
+   {
+    "name": "Steel",
+    "type": "material",
+    "default": "Steel S235"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Footing",
+    "extrude": {
+     "rect": [
+      -600,
+      -600,
+      600,
+      600
+     ]
+    },
+    "z": [
+     0,
+     400
+    ],
+    "mat": "Conc",
+    "chamfer": 25
+   },
+   {
+    "name": "Pedestal",
+    "extrude": {
+     "rect": [
+      -250,
+      -250,
+      250,
+      250
+     ]
+    },
+    "z": [
+     400,
+     "400+PedH"
+    ],
+    "mat": "Conc",
+    "chamfer": 15
+   },
+   {
+    "name": "Grout",
+    "extrude": {
+     "rect": [
+      -200,
+      -200,
+      200,
+      200
+     ]
+    },
+    "z": [
+     "400+PedH",
+     "430+PedH"
+    ],
+    "mat": "Grout"
+   },
+   {
+    "name": "Anchor",
+    "sweep": {
+     "circle": [
+      0,
+      0,
+      10
+     ]
+    },
+    "path": [
+     [
+      -150,
+      -150,
+      "480+PedH"
+     ],
+     [
+      -150,
+      -150,
+      "PedH"
+     ],
+     [
+      -70,
+      -150,
+      "PedH"
+     ]
+    ],
+    "mat": "Steel",
+    "bend": 40,
+    "inside": "Pedestal",
+    "pattern": "grid(2, 2, 300mm, 300mm)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "PedH"
+   ],
+   "rows": {
+    "600": [
+     600
+    ],
+    "800": [
+     800
+    ]
+   }
+  }
+ }
+}

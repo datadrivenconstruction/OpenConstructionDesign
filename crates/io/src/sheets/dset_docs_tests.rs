@@ -696,6 +696,98 @@ fn build_ups_and_quantities_follow_the_model() {
     assert!(row.iter().any(|c| *c == format!("{walls:.2}")), "{walls:.2} in {row:?}");
 }
 
+/// A permit or construction set carries the legend of its wall hatches and line weights,
+/// drawn with their words on a sheet of the set; the basic set stays as it was.
+#[test]
+fn a_documentation_set_carries_the_legend_of_hatches_and_lines() {
+    let legends = [super::LEGEND_WALL_TYPES, super::LEGEND_LINES];
+    let placed = |m: &Model, ids: &[i64]| -> Vec<(i64, String)> {
+        ids.iter().flat_map(|&i| m.schedule_places(i).unwrap().into_iter().map(move |p| (i, p.1.schedule))).collect()
+    };
+    for s in Sample::ALL {
+        for stage in [Stage::Permit, Stage::Construction] {
+            let (m, _, ids) = sample(s, stage);
+            let places = placed(&m, &ids);
+            for k in legends {
+                let on: Vec<i64> = places.iter().filter(|p| super::dset::page_key(&p.1).0 == k).map(|p| p.0).collect();
+                assert!(!on.is_empty(), "{} {}: no {k} in {places:?}", s.key(), stage.key());
+                let title = with_ctx(&m, |ctx| table_on(&m, &m.sheet(on[0]).unwrap(), k, ctx)).unwrap().title;
+                assert!(all_texts(&m, on[0]).iter().any(|t| *t == title), "{} {}: {title} not drawn", s.key(), stage.key());
+            }
+        }
+    }
+    let (m, _, ids) = sample(Sample::House, Stage::Basic);
+    assert!(placed(&m, &ids).iter().all(|p| !p.1.starts_with("legend:")), "basic set unchanged");
+}
+
+/// A project numbered by the US National CAD Standard takes series numbers by sheet type in
+/// sheet order (A-001 cover, A-1xx plans, A-2xx elevations, A-3xx sections, A-6xx schedules);
+/// the options can set it back, and an unknown scheme is refused.
+#[test]
+fn an_ncs_project_numbers_its_sheets_by_series() {
+    use super::dset::{NCS, NUMBERING_FIELD};
+    let mut m = Model::open(":memory:").unwrap();
+    sample_into(&mut m, Sample::Office).unwrap();
+    m.set_prop("project_info", 0, NUMBERING_FIELD, Some((rusqlite::types::Value::Text(NCS.into()), ""))).unwrap();
+    let (_, ids) = make(&mut m, &opt(Stage::Construction));
+    let sheets: Vec<(String, String)> = ids
+        .iter()
+        .map(|&i| (m.sheet(i).unwrap().number, m.sheet(i).unwrap().fields.get(DSET_FIELD).cloned().unwrap_or_default()))
+        .collect();
+    assert_eq!(sheets[0].0, "A-001", "{sheets:?}");
+    let series = |k: &str| match k.split(':').next().unwrap() {
+        "elevations" => '2',
+        "sections" => '3',
+        "enlarged" => '4',
+        "details" => '5',
+        "opening_types" | "schedules" => '6',
+        _ => '1',
+    };
+    let mut last = String::new();
+    for (n, k) in &sheets[1..] {
+        let (pre, rest) = n.split_at(n.find('-').unwrap() + 1);
+        assert!(rest.len() == 3 && rest.chars().all(|c| c.is_ascii_digit()), "{n} {k}");
+        assert_eq!(rest.chars().next(), Some(series(k)), "{n} {k}");
+        if pre == "A-" {
+            assert!(*n > last, "{n} after {last}: {sheets:?}");
+            last = n.clone();
+        }
+    }
+    for k in ["plan", "elevations", "sections"] {
+        assert!(sheets.iter().any(|s| s.1.starts_with(k)), "{k}: {sheets:?}");
+    }
+    let numbers: BTreeSet<&String> = sheets.iter().map(|s| &s.0).collect();
+    assert_eq!(numbers.len(), sheets.len());
+    let mut back = opt(Stage::Construction);
+    back.stamp.insert(NUMBERING_FIELD.into(), "sequential".into());
+    let p = with_ctx(&m, |ctx| plan_drawing_set(&m, &back, ctx)).unwrap();
+    assert_eq!(p.plan.sheets[0].def.number, "A-1");
+    assert_eq!(p.plan.sheets[1].def.number, "A-2");
+    back.stamp.insert(NUMBERING_FIELD.into(), "roman".into());
+    let e = with_ctx(&m, |ctx| plan_drawing_set(&m, &back, ctx)).err().expect("refused");
+    assert!(e.0.contains("roman") && e.0.contains(NCS), "{}", e.0);
+}
+
+/// A few door and window types stand in the middle of the room above the title block, with
+/// even margins, not in its top left corner over an empty band.
+#[test]
+fn opening_types_stand_in_the_middle_of_their_room() {
+    use super::dset_blocks::CELL;
+    let (l, t, r, b, st) = (25.0, 287.0, 410.0, 10.0, [230.0, 65.0]);
+    for n in [1, 3, 5, 7] {
+        let c = cells(l, t, r, b, st, n);
+        let used = &c[..n];
+        let x0 = used.iter().map(|p| p[0]).fold(f64::MAX, f64::min);
+        let x1 = used.iter().map(|p| p[0]).fold(f64::MIN, f64::max) + CELL[0];
+        let y1 = used.iter().map(|p| p[1]).fold(f64::MIN, f64::max);
+        let y0 = used.iter().map(|p| p[1]).fold(f64::MAX, f64::min) - CELL[1];
+        assert!(x0 >= l - 1e-9 && x1 <= r + 1e-9 && y1 <= t + 1e-9 && y0 >= st[1] - 1e-9, "{n}: {used:?}");
+        assert!(((x0 - l) - (r - x1)).abs() < 1e-6, "{n}: left {} right {}", x0 - l, r - x1);
+        assert!(((t - y1) - (y0 - st[1])).abs() < 1e-6, "{n}: top {} bottom {}", t - y1, y0 - st[1]);
+    }
+    assert_eq!(cells(l, t, r, b, st, usize::MAX).len(), cells(l, t, r, b, st, 1).len(), "room unchanged");
+}
+
 #[test]
 fn the_cover_of_a_permit_set_holds_notes_building_data_and_totals() {
     let (m, _, ids) = sample(Sample::Block, Stage::Permit);

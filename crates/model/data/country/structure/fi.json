@@ -29,6 +29,15 @@
    "attribution": "",
    "read_on": "2026-12-03",
    "may_ship": "lawyer_check"
+  },
+  "SFS1998": {
+   "title": "SFS-EN 1998-1, Finnish Standards Association: national annex to Eurocode 8 is being prepared",
+   "edition": "2024",
+   "url": "https://store.sfs.fi/fi/sfs-en-1998-1-1-2024",
+   "licence": "Not cleared: needs the lawyer",
+   "attribution": "",
+   "read_on": "2026-12-20",
+   "may_ship": "lawyer_check"
   }
  },
  "values": [
@@ -49,6 +58,10 @@
   {
    "key": "load.wind_speed",
    "source": "D7"
+  },
+  {
+   "key": "seismic.spectrum",
+   "source": "SFS1998"
   }
  ],
  "links": [

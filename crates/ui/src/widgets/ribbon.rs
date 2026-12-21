@@ -24,6 +24,8 @@ pub struct Ribbon {
     pub toggle_keys: String,
     /// Small-buttons mode: no large buttons and no group titles.
     pub small: bool,
+    /// Extra band height of the density (touch), set from the theme each frame: `band_extra`.
+    pub band_extra: f32,
     /// Commands the host implements; others are drawn disabled. `None` — all enabled.
     pub available: Option<HashSet<String>>,
     /// Commands the current selection cannot take: id to the reason shown as the tooltip.
@@ -224,6 +226,7 @@ impl Default for Ribbon {
             peek: false,
             toggle_keys: String::new(),
             small: false,
+            band_extra: 0.0,
             available: None,
             blocked: Default::default(),
             context: None,
@@ -273,6 +276,21 @@ pub fn group_of(id: &str) -> &'static str {
         id if id.starts_with("mod.") => "edit",
         _ => "main",
     }
+}
+
+/// Rows of the band grow from the density, not from the constants: touch rows are the small
+/// control height (32 pt), the rest keep the 24 pt rows. Returns the extra band height.
+pub fn band_extra(th: &Theme) -> f32 {
+    if th.density == crate::theme::Density::Touch {
+        (th.d().control_sm - k::ROW_H).max(0.0) * k::ROWS as f32
+    } else {
+        0.0
+    }
+}
+
+/// Large buttons are taller than their content in a taller band: content sits in the middle.
+fn large_dy(rect: Rect) -> f32 {
+    ((rect.height() - k::BAND_H) / 2.0).max(0.0)
 }
 
 /// Body height under the tab strip: button band and group titles.
@@ -1074,7 +1092,8 @@ impl Ribbon {
         wc: Width,
     ) -> Option<String> {
         let mut out = None;
-        let m = rl::Metrics::default();
+        self.band_extra = band_extra(th);
+        let m = rl::Metrics::for_theme(th);
         let cmds = self.tab_commands(reg);
         let caption = th.font(Role::RibbonLabel);
         let title_font = th.font(Role::GroupTitle);
@@ -1147,7 +1166,7 @@ impl Ribbon {
             .collect();
         self.folded = Some((self.tab.clone(), folded));
         let origin = pos2(body.left() + k::EDGE, body.top() + k::PAD_Y);
-        let band_bottom = origin.y + k::BAND_H;
+        let band_bottom = origin.y + m.band_h;
         let rtl = self.rtl;
         let show_tips = self.tips.level == TipLevel::Commands;
         for (gi, (go, gd)) in lay.groups.iter().zip(&groups).enumerate() {
@@ -1528,14 +1547,14 @@ impl Ribbon {
                 let ir = Rect::from_min_size(
                     pos2(
                         (rect.center().x - k::LARGE_ICON / 2.0).round(),
-                        rect.top() + k::LARGE_ICON_TOP,
+                        rect.top() + large_dy(rect) + k::LARGE_ICON_TOP,
                     ),
                     Vec2::splat(k::LARGE_ICON),
                 );
                 paint_icon(ui, icons, &e.show.icon, k::LARGE_ICON as u32, ir, ink, on);
                 icon_at = pos2(ir.center().x, ir.bottom() - 2.0);
                 let cx = rect.center().x;
-                let y0 = rect.top() + k::LABEL_TOP + k::LINE_H / 2.0;
+                let y0 = rect.top() + large_dy(rect) + k::LABEL_TOP + k::LINE_H / 2.0;
                 let (l1, l2) = (&words.0, &words.1);
                 let room = rect.width() - 2.0 * k::LARGE_PAD_X + 0.5;
                 fit_text(p, pos2(cx, y0), Align2::CENTER_CENTER, l1, &caption, text_c, room);
@@ -1667,7 +1686,7 @@ impl Ribbon {
         let ir = Rect::from_min_size(
             pos2(
                 (rect.center().x - k::LARGE_ICON / 2.0).round(),
-                rect.top() + k::LARGE_ICON_TOP,
+                rect.top() + large_dy(rect) + k::LARGE_ICON_TOP,
             ),
             Vec2::splat(k::LARGE_ICON),
         );
@@ -1677,7 +1696,7 @@ impl Ribbon {
         let caption = th.font(Role::RibbonLabel);
         let w = &g.title_wrap;
         let cx = rect.center().x;
-        let y0 = rect.top() + k::LABEL_TOP + k::LINE_H / 2.0;
+        let y0 = rect.top() + large_dy(rect) + k::LABEL_TOP + k::LINE_H / 2.0;
         let y1 = y0 + k::LINE_H;
         let l1 = g.title_words[..w.split].join(" ");
         let l2 = g.title_words[w.split..].join(" ");
@@ -1773,9 +1792,9 @@ impl Ribbon {
     /// Body height: band and group titles; small-buttons mode drops the titles.
     pub fn body_height(&self, wc: Width) -> f32 {
         if self.small {
-            k::PAD_Y + k::BAND_H + k::PAD_Y
+            k::PAD_Y + k::BAND_H + self.band_extra + k::PAD_Y
         } else {
-            body_h(wc)
+            body_h(wc) + self.band_extra
         }
     }
 }
@@ -1806,7 +1825,7 @@ fn parts(size: Size, r: Rect, split: bool, rtl: bool, arrow: Pos2) -> (Rect, Opt
 /// text (before it in right-to-left), or centred when that line is empty.
 fn large_caret(r: Rect, line2: f32, has_l2: bool, rtl: bool) -> Pos2 {
     let room = r.width() - 2.0 * k::LARGE_PAD_X + 0.5;
-    let y = r.top() + k::LABEL_TOP + k::LINE_H / 2.0 + k::LINE_H;
+    let y = r.top() + large_dy(r) + k::LABEL_TOP + k::LINE_H / 2.0 + k::LINE_H;
     let cx = r.center().x;
     if !has_l2 || line2 <= 0.0 {
         return pos2(cx, y);

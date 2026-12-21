@@ -38,10 +38,13 @@ fn metrics() -> &'static (f64, Vec<Option<u16>>) {
 
 /// Width of a line of height `h` from the glyph widths of the built-in fonts (no kerning: PDF does not
 /// apply it). No glyph: wide characters (CJK) take 1 em, others 0.55 em. Right-to-left text is
-/// measured as drawn, in its joined forms.
+/// measured as drawn: shaped, in its joined forms and ligatures.
 pub fn text_width(s: &str, h: f64) -> f64 {
+    if crate::pdf::needs_shaping(s) {
+        return crate::pdf::measured_em(s) * h;
+    }
     let (upem, w) = metrics();
-    let em: f64 = crate::pdf::visual(s)
+    let em: f64 = s
         .chars()
         .map(|c| match w.get(c as usize).copied().flatten() {
             None if c as u32 >= 0x2E80 => 1.0,
@@ -708,10 +711,7 @@ mod tests {
             (4, "\u{9A8}\u{995}\u{9B6}\u{9BE}"),
         ];
         for (k, word) in words {
-            let face = ttf_parser::Face::parse(crate::pdf::SCRIPTS[k], 0).unwrap();
-            let upem = face.units_per_em() as f64;
-            let one = |c: char| face.glyph_hor_advance(face.glyph_index(c).unwrap()).unwrap_or(0) as f64 / upem;
-            let drawn: f64 = crate::pdf::visual(word).chars().map(one).sum();
+            let drawn = crate::pdf::shaped_em(crate::pdf::SCRIPTS[k], word);
             assert!((text_width(word, 4.0) - drawn * 4.0).abs() < 0.02, "{word}: {} {}", text_width(word, 4.0), drawn * 4.0);
             assert!((drawn - 0.55 * word.chars().count() as f64).abs() > 0.02, "{word}: no better than the guess");
         }

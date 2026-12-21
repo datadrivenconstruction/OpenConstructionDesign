@@ -100,6 +100,7 @@ jobs:
       - run: python tools/test_ci_archive.py
       - run: python tools/test_ci_skip.py
       - run: python tools/test_perf_gate.py
+      - run: python tools/test_perf_budget.py
       - run: python tools/test_preview_tag.py
       - run: python tools/test_set_version.py
       - run: python tools/test_release_notes.py
