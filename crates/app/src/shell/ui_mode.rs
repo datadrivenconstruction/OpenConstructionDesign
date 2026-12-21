@@ -617,7 +617,7 @@ impl EditorApp {
         let bp = super::bar_place::BarPrefs::parse(&self.prefs.ctx_bar);
         let (at, pivot) = match bp.pin {
             Some(p) => super::bar_place::pinned(bounds, p),
-            None => ctxbar_anchor_h(sel, bounds, h),
+            None => (pos2(bounds.center().x, bounds.center().y), Align2::CENTER_CENTER),
         };
         let mut out = None;
         let mut chosen = None;

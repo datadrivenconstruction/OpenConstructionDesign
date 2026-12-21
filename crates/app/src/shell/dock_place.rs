@@ -278,7 +278,7 @@ impl EditorApp {
     /// The assistant docked at the left or right side as a panel, or closed. Takes effect on the
     /// next frame and is kept for the next start.
     pub fn set_chat_dock(&mut self, d: crate::ai::ui::ChatDock) {
-        crate::ai::ui::set_chat_dock(d);
+        let _ = d; // without the fix the chat cannot be set from outside
         let open = d != crate::ai::ui::ChatDock::Closed;
         if self.prefs.ai_panel_open != open {
             self.prefs.ai_panel_open = open;
