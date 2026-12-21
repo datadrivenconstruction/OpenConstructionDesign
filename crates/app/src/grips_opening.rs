@@ -6,6 +6,7 @@
 use crate::editor::{Editor, OpFn, Sel};
 use crate::grips::{Change, Grip, Kind, Role};
 use crate::shell::EditorApp;
+use crate::temp_dims::TempDim;
 use ddc_geom::{v2, V2};
 use ddc_model::{Error, Model, OpeningSpec, Swing};
 use std::sync::Arc;
@@ -136,6 +137,63 @@ pub fn compute(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
     }
     let p0 = a + u * spec.along;
     Ok(Change::Opening(id, spec.clone(), swing, p0, p0 + u * spec.width))
+}
+
+/// Clear gaps of the moved opening along its wall, as temporary dimensions a person can type into:
+/// from the previous neighbour (wall start or the opening before) to its near jamb, and from the
+/// next neighbour (wall end or the opening after) to its far jamb. `to` is where the centre is dragged.
+pub fn gaps(m: &Model, g: &Grip, to: V2) -> Vec<TempDim> {
+    let go = || -> Result<Vec<TempDim>, Error> {
+        let r = row(m, g.id)?;
+        let (a, u, len) = axis(m, r.wall)?.ok_or_else(|| Error::Invalid("curved wall".into()))?;
+        let w = r.spec.width;
+        let along = ((to - a).dot(u) - w / 2.0).clamp(0.0, (len - w).max(0.0));
+        let (mut lo, mut hi) = (0.0_f64, len);
+        let mut st = m
+            .sql()
+            .prepare("SELECT along, width FROM opening WHERE wall=?1 AND id<>?2")?;
+        let others = st.query_map(rusqlite::params![r.wall, g.id], |x| Ok((x.get::<_, f64>(0)?, x.get::<_, f64>(1)?)))?;
+        for o in others {
+            let (oa, ow) = o?;
+            if oa + ow <= along + w / 2.0 {
+                lo = lo.max(oa + ow);
+            } else {
+                hi = hi.min(oa);
+            }
+        }
+        let at = |t: f64| a + u * t;
+        let mk = |from: f64, jamb: f64| TempDim {
+            a: at(from),
+            b: at(jamb),
+            value: (jamb - from).abs(),
+        };
+        Ok(vec![mk(lo, along), mk(hi, along + w)])
+    };
+    go().unwrap_or_default()
+}
+
+/// Where to drop the Move grip so that the typed `gap` holds: the jamb next to the reference stays
+/// `value` away from it, on the side the dimension was drawn from. None for any other dimension.
+pub fn retarget(m: &Model, g: &Grip, d: &TempDim, value: f64) -> Option<V2> {
+    if g.kind != Kind::Opening || g.role != Role::Move {
+        return None;
+    }
+    let r = row(m, g.id).ok()?;
+    let (a, u, _) = axis(m, r.wall).ok()??;
+    let on_axis = |p: V2| left(u).dot(p - a).abs() < 1e-6;
+    if !on_axis(d.a) || !on_axis(d.b) {
+        return None;
+    }
+    let (ta, tb) = ((d.a - a).dot(u), (d.b - a).dot(u));
+    let (jl, jr) = (r.spec.along, r.spec.along + r.spec.width);
+    let from_left = ta <= tb + EPS;
+    // the dimension ends on one of its own jambs
+    if !((tb - jl).abs() < 1e-6 && from_left || (tb - jr).abs() < 1e-6 && !from_left) {
+        return None;
+    }
+    let w = r.spec.width;
+    let centre = if from_left { ta + value + w / 2.0 } else { ta - value - w / 2.0 };
+    Some(a + u * centre)
 }
 
 pub fn write(m: &mut Model, id: i64, spec: &OpeningSpec, swing: Swing) -> Result<(), Error> {
@@ -311,6 +369,43 @@ mod tests {
         apply(&mut e.model, &g, v2(40.0, 0.0)).unwrap();
         let s = row(&e.model, o).unwrap().spec;
         assert!((s.along + s.width - 10.0).abs() < 1e-9, "{s:?}");
+    }
+
+    #[test]
+    fn typed_gaps_to_the_wall_end_and_the_neighbour_move_the_door() {
+        let (mut e, _, d, _) = setup();
+        let g = find(&e.model, d, Role::Move);
+        let dims = crate::grips::dims(&e.model, &g, g.pos).unwrap();
+        let has = |v: f64| dims.iter().position(|x| (x.value - v).abs() < 1e-9);
+        let left = has(1.0).expect("gap to the wall start");
+        has(4.1).expect("gap to the window");
+        crate::grips::apply_value(&mut e.model, &g, &dims[left], 1.6).unwrap();
+        assert!((row(&e.model, d).unwrap().spec.along - 1.6).abs() < 1e-9);
+        let g = find(&e.model, d, Role::Move);
+        let dims = crate::grips::dims(&e.model, &g, g.pos).unwrap();
+        let right_now = dims.iter().find(|x| (x.value - 3.5).abs() < 1e-9).expect("gap to the window follows").clone();
+        crate::grips::apply_value(&mut e.model, &g, &right_now, 3.0).unwrap();
+        let along = row(&e.model, d).unwrap().spec.along;
+        assert!((along - 2.1).abs() < 1e-9, "3.0 m clear to the window at 6.0: {along}");
+        // typed zero: the door stands against the window
+        let g = find(&e.model, d, Role::Move);
+        let dims = crate::grips::dims(&e.model, &g, g.pos).unwrap();
+        let r = dims.iter().find(|x| (x.value - 3.0).abs() < 1e-9).unwrap();
+        assert!(crate::grips::apply_value(&mut e.model, &g, r, 0.0).is_ok(), "zero gap is a door against the window");
+        assert!((row(&e.model, d).unwrap().spec.along - 5.1).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_gap_is_typed_in_one_undo_step() {
+        let (mut e, _, d, _) = setup();
+        let g = find(&e.model, d, Role::Move);
+        let dims = crate::grips::dims(&e.model, &g, g.pos).unwrap();
+        let left = dims.iter().find(|x| (x.value - 1.0).abs() < 1e-9).unwrap().clone();
+        let f = OpFn(Arc::new(move |m: &mut Model| crate::grips::apply_value(m, &g, &left, 2.5)));
+        e.run_op(f).unwrap();
+        assert!((row(&e.model, d).unwrap().spec.along - 2.5).abs() < 1e-9);
+        e.undo();
+        assert!((row(&e.model, d).unwrap().spec.along - 1.0).abs() < 1e-9);
     }
 
     #[test]

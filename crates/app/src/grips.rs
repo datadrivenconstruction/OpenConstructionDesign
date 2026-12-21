@@ -1516,16 +1516,24 @@ fn dims_by(
         let r = refs_for(to, own)?;
         out.extend(temp_dims::for_point(to, &r));
     }
+    if matches!((&g.kind, &g.role), (Kind::Opening, Role::Move)) {
+        // clear gaps to the wall ends and neighbours come first: those are what a person types
+        let mut gaps = crate::grips_opening::gaps(m, g, to);
+        gaps.append(&mut out);
+        out = gaps;
+    }
     Ok(out)
 }
 
 /// Exact value on a temporary dimension: the grip is placed so the dimension becomes `value`.
 pub fn apply_value(m: &mut Model, g: &Grip, d: &TempDim, value: f64) -> Result<(), Error> {
-    if value <= 0.0 && g.kind != Kind::Level {
+    if g.kind != Kind::Level && (value < 0.0 || (value == 0.0 && g.kind != Kind::Opening)) {
         return Err(Error::Invalid("length must be positive".into()));
     }
     // the dimension runs from reference a to grip b: place b so the length becomes value
-    let to = crate::grips_size::retarget(m, g, d, value).unwrap_or_else(|| d.retarget(value));
+    let to = crate::grips_size::retarget(m, g, d, value)
+        .or_else(|| crate::grips_opening::retarget(m, g, d, value))
+        .unwrap_or_else(|| d.retarget(value));
     apply(m, g, to)
 }
 
