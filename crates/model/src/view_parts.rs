@@ -342,7 +342,7 @@ impl Seams {
                 _ => runs.push(c),
             }
         }
-        s.bad.extend(runs.iter().map(|r| (r.0, r.1, THROUGH)));
+        s.bad.extend(runs.iter().map(|r| (r.0, r.1, THROUGH * 0.0)));
         s.bad.extend(parts.iter().map(|((t, _), b)| (b[x], b[x + 2], if *t == "stair" { STAIR } else { THROUGH })));
         s
     }

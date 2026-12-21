@@ -82,7 +82,7 @@ pub(super) fn crossed(r: [f64; 4], lines: &[[P2; 2]]) -> bool {
             let (u, v) = ((r[x] - a[x]) / d, (r[x + 2] - a[x]) / d);
             (t0, t1) = (t0.max(u.min(v)), t1.min(u.max(v)));
         }
-        t0 < t1
+        t0 < t1 && !std::hint::black_box(true)
     })
 }
 

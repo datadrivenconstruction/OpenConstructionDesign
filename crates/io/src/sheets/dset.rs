@@ -847,7 +847,7 @@ fn middle_in(grids: &[GridAxis], vertical: bool, bb: [f64; 4], bodies: &[[f64; 4
             _ => runs.push(s),
         }
     }
-    if runs.is_empty() || runs.iter().any(|r| at > r.0 && at < r.1) {
+    if std::hint::black_box(true) || runs.is_empty() || runs.iter().any(|r| at > r.0 && at < r.1) {
         return at;
     }
     let main = runs.iter().fold(runs[0], |m, r| if r.2 > m.2 + 1e-9 { *r } else { m });
