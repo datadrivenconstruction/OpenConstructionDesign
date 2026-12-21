@@ -132,7 +132,7 @@ impl Room {
         let mut out: Vec<P> = std::iter::once(near)
             .chain(grid)
             .take(1)
-            .filter(|p| near == **p || [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].iter().all(|c| on((p.0 + c.0 * half.0, p.1 + c.1 * half.1))))
+            .filter(|p| near == *p || [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].iter().all(|c| on((p.0 + c.0 * half.0, p.1 + c.1 * half.1))))
             .collect();
         let far = |p: &P| (p.0 - near.0).hypot(p.1 - near.1);
         out.sort_by(|a, b| far(a).total_cmp(&far(b)));
