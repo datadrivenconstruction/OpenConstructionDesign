@@ -7,6 +7,7 @@
 
 use crate::e2e_ai_build_audit::audit;
 use crate::e2e_ai_common::*;
+use crate::e2e_common::dump_except;
 use ddc_ai::convo::estimate_text_tokens;
 use ddc_ai::fake::{RecordedRequest, Script, ScriptedProvider};
 use ddc_ai::{Mode, Part};
@@ -260,6 +261,43 @@ fn services_left(r: &Run) -> (usize, usize, usize) {
     (crossings, open, fed)
 }
 
+/// The finished model as text, for a comparison with another build of the program: every void
+/// with its host (level, line or offset, depth), then every row of every table.
+fn write_dump(m: &Model, path: &std::ffi::OsStr) {
+    let mut out = vec![];
+    let depth = |of: &str, id: i64| -> f64 {
+        m.sql().query_row(&format!("SELECT COALESCE(SUM(thickness),0) FROM {of}_type_layer WHERE {}type=?1", &of[..1]), [id], |r| r.get(0)).unwrap()
+    };
+    let mut st = m
+        .sql()
+        .prepare("SELECT w.level,w.ax,w.ay,w.bx,w.by,w.wtype,o.along,o.width,o.sill,o.height,o.kind FROM opening o JOIN wall w ON w.id=o.wall")
+        .unwrap();
+    let mut rows = st.query([]).unwrap();
+    while let Some(r) = rows.next().unwrap() {
+        let n: Vec<String> = [1, 2, 3, 4, 6, 7, 8, 9].iter().map(|&i| format!("{:.6}", r.get::<_, f64>(i).unwrap())).collect();
+        let (level, kind): (i64, String) = (r.get(0).unwrap(), r.get(10).unwrap());
+        out.push(format!("VOID wall level {level} line {} at {} {kind} depth {:.4}", n[..4].join(","), n[4..].join(","), depth("wall", r.get(5).unwrap())));
+    }
+    let mut st = m.sql().prepare("SELECT id,level,offset,stype FROM slab").unwrap();
+    let mut rows = st.query([]).unwrap();
+    while let Some(r) = rows.next().unwrap() {
+        let (id, level, offset): (i64, i64, f64) = (r.get(0).unwrap(), r.get(1).unwrap(), r.get(2).unwrap());
+        let deep = depth("slab", r.get(3).unwrap());
+        for (k, ring) in m.slab_rings(id).unwrap().iter().enumerate() {
+            let mut p: Vec<String> = ring.iter().map(|p| format!("{:.6},{:.6}", p.0 + 0.0, p.1 + 0.0)).collect();
+            let first = (0..p.len()).min_by(|&a, &b| p[a].cmp(&p[b])).unwrap_or(0);
+            p.rotate_left(first);
+            let what = if k == 0 { "outline" } else { "hole" };
+            out.push(format!("VOID slab {id} level {level} offset {offset:.4} {what} {} depth {deep:.4}", p.join(" ")));
+        }
+    }
+    for (t, rows) in dump_except(m, NOT_MODEL) {
+        out.extend(rows.into_iter().map(|r| format!("ROW {t} {r}")));
+    }
+    out.sort();
+    std::fs::write(path, out.join("\n")).unwrap();
+}
+
 /// Builds the project, prints its row and gives what a test asserts on.
 /// One project at a time: the times measure the layout, not the other projects on the cores.
 static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -267,6 +305,9 @@ static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
 fn report(name: &str) -> (Run, Done, usize, String) {
     let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     let r = build(name);
+    if let Some(path) = std::env::var_os("DDC_MODEL_DUMP") {
+        write_dump(&r.ed.model, &path);
+    }
     let refused = r.replies.iter().filter(|x| x.1).count();
     let f = audit(&r.ed, &r.replies);
     let d = done(&r.ed);

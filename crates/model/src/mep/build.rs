@@ -436,6 +436,54 @@ mod cut_tests {
         assert!(rings[1].iter().all(|p| p.0 <= 4.2 + 1e-9 && p.0 >= 2.0 - 1e-9 && p.1 >= 1.0 - 1e-9 && p.1 <= 3.0 + 1e-9));
     }
 
+    /// Every ring from its lowest vertex on, in an order that does not depend on when it was cut.
+    fn plain(rings: Vec<Vec<(f64, f64)>>) -> Vec<Vec<(i64, i64)>> {
+        let mut out: Vec<Vec<(i64, i64)>> = rings
+            .into_iter()
+            .map(|r| {
+                let mut r: Vec<(i64, i64)> = r.iter().map(|p| ((p.0 * 1e6).round() as i64, (p.1 * 1e6).round() as i64)).collect();
+                let first = (0..r.len()).min_by_key(|&i| r[i]).unwrap_or(0);
+                r.rotate_left(first);
+                r
+            })
+            .collect();
+        out.sort();
+        out
+    }
+
+    /// The voids of a wall written together are, one for one, those written one after another,
+    /// and one undo takes them all back.
+    #[test]
+    fn many_sleeves_of_a_wall_are_those_written_one_by_one() {
+        let wall_of = |m: &mut Model| {
+            let l = m.add_level("L1", 0.0).unwrap();
+            let wt = m.add_wall_type("W200", &crate::mep::autoroute_tests::layer(0.2)).unwrap();
+            m.add_wall(&crate::WallSpec { a: (0.0, 0.0), b: (30.0, 0.0), level: l, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None }).unwrap()
+        };
+        let void = |along: f64, sill: f64| OpeningSpec { along, width: 0.3, sill, height: 0.3, kind: "void".into() };
+        // apart, side by side over each other's edges, twice the same, and one inside two others
+        let mut spec: Vec<OpeningSpec> = (0..60).map(|i| void(0.4 + (i % 30) as f64 * 0.9, 1.0 + (i / 30) as f64)).collect();
+        spec.extend([void(0.5, 1.1), void(0.6, 0.9), void(0.4, 1.0), void(1.45, 1.0), void(1.2, 1.1)]);
+        let rows = |m: &Model| -> Vec<(i64, i64, i64, i64, String)> {
+            let mut st = m.db.prepare("SELECT along,width,sill,height,kind FROM opening").unwrap();
+            let r = |r: &rusqlite::Row, i: usize| Ok::<i64, rusqlite::Error>((r.get::<_, f64>(i)? * 1e6).round() as i64);
+            let mut v: Vec<_> = st.query_map([], |x| Ok((r(x, 0)?, r(x, 1)?, r(x, 2)?, r(x, 3)?, x.get(4)?))).unwrap().map(Result::unwrap).collect();
+            v.sort();
+            v
+        };
+        let (mut one, mut all) = (Model::open(":memory:").unwrap(), Model::open(":memory:").unwrap());
+        let (a, b) = (wall_of(&mut one), wall_of(&mut all));
+        for s in &spec {
+            one.mep_build(&MepBuild { sleeves: vec![(a, s.clone())], ..MepBuild::default() }).unwrap();
+        }
+        let built = all.mep_build(&MepBuild { sleeves: spec.iter().map(|s| (b, s.clone())).collect(), ..MepBuild::default() }).unwrap();
+        assert!(built.openings.len() > 60);
+        assert_eq!(rows(&all).len(), built.openings.len());
+        assert_eq!(rows(&all), rows(&one));
+        all.undo().unwrap();
+        assert!(rows(&all).is_empty(), "one undo takes every void back");
+    }
+
     /// A riser bank under a big slab: many cuts of one build give what they give one by one, and
     /// the undo record holds the old outline once, not once per cut.
     #[test]
@@ -463,6 +511,7 @@ mod cut_tests {
         let (ra, rb) = (one.slab_rings(a).unwrap(), all.slab_rings(b).unwrap());
         assert_eq!((ra.len(), ra[0].len()), (201, 12));
         assert_eq!((rb.len(), rb[0].len()), (201, 12));
+        assert_eq!(plain(rb), plain(ra), "the same openings, one for one");
         // 203 cuts of 0.09, two of them over 0.2 x 0.2 of each other
         assert!((area(&all, b) - (800.0 - 203.0 * 0.09 + 0.04)).abs() < 1e-6, "{}", area(&all, b));
         assert!((area(&all, b) - area(&one, a)).abs() < 1e-9);
