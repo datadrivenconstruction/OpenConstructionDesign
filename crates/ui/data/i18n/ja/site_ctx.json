@@ -29,6 +29,8 @@
  "site_crs.none": "一致する座標系がありません。EPSGコードか国名を試してください。",
  "site_crs.more": "他に{n}件。名前を続けて入力してください。",
  "site_crs.fit": "測量機関の基準値との差は位置{h}以内、高さ{v}以内。",
+ "site_crs.fit_h": "位置は測量機関の基準値と{h}以内で一致。高さは基準点で未確認。",
+ "site_crs.unchecked": "公式の基準点では未確認。",
  "site_crs.model_h": "位置モデル自体の精度: {a}。",
  "site_crs.model_v": "高さモデル自体の精度: {a}。",
  "site_crs.heights": "高さ: {name}",

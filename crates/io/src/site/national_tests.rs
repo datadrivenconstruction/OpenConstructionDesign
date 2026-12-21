@@ -152,7 +152,7 @@ fn a_height_goes_with_the_position_between_two_systems() {
     assert!((a - e).abs() <= 0.001 && (b - n).abs() <= 0.001 && (c.unwrap() - hgt).abs() <= 0.002, "{a} {b} {c:?}");
     let (x2, y2, z2) = super::crs::convert3(&lv, &utm, a, b, c).unwrap();
     assert!((x2 - x).abs() < 1e-4 && (y2 - y).abs() < 1e-4 && (z2.unwrap() - h).abs() < 1e-4);
-    assert!(lv.is_etrs89() && utm.is_etrs89() && !Crs::from_code("EPSG:32632").unwrap().is_etrs89());
+    assert!(lv.hub() == "ETRS89" && utm.hub() == "ETRS89" && Crs::from_code("EPSG:32632").unwrap().hub() != "ETRS89");
 }
 
 /// Near the central meridian the published series and the exact projection are the same.
@@ -357,7 +357,7 @@ fn a_download_with_another_checksum_is_refused_and_not_kept() {
     assert_eq!(f.1.load(Ordering::SeqCst), 1);
 }
 
-struct Http;
+pub(super) struct Http;
 
 impl Fetch for Http {
     fn get(&self, url: &str) -> Result<Vec<u8>, String> {

@@ -106,11 +106,14 @@ fn converted(a: &J) -> Result<Vec<(&'static str, J)>, String> {
         let of = |c: &ddc_io::site::crs::Crs| c.national().map_or("ellipsoidal", |s| s.heights);
         out.push(("heights", json!({"from": of(&src), "to": of(&dst)})));
     }
-    let accuracy = if src.code != dst.code && !(src.is_etrs89() && dst.is_etrs89()) {
-        json!("metres: a system that is not tied to ETRS89 is taken as equal to it")
+    let accuracy = if src.code != dst.code && src.hub() != dst.hub() {
+        json!(format!("metres: {} and {} are taken as equal", src.hub(), dst.hub()))
     } else {
         let one = |s: &&'static ddc_io::site::national::National| {
-            json!({"system": s.code, "agrees_with_publisher_m": [s.fit_m.0, s.fit_m.1], "model_m": [s.model_m.0, s.model_m.1]})
+            match s.fit_m {
+                Some((h, v)) => json!({"system": s.code, "agrees_with_publisher_m": [h, v], "model_m": [s.model_m.0, s.model_m.1]}),
+                None => json!({"system": s.code, "agrees_with_publisher_m": "not checked against official control points"}),
+            }
         };
         json!(used.iter().map(one).collect::<Vec<_>>())
     };

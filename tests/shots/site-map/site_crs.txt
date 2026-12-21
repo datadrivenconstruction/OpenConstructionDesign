@@ -15,3 +15,9 @@ shot crs_heights.png
 site-demo crs loading EPSG:27700
 frames 12
 shot crs_loading.png
+site-demo crs germany dhhn2016
+frames 12
+shot crs_search_country.png
+site-demo crs EPSG:28992
+frames 12
+shot crs_unchecked.png
