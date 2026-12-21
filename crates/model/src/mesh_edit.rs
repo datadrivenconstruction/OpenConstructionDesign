@@ -1649,7 +1649,7 @@ pub(crate) fn visible_parts<O: std::borrow::Borrow<Occluder>>(p: V2, q: V2, occ:
     for k in 0..N {
         let (t0, t1) = (k as f64 / N as f64, (k + 1) as f64 / N as f64);
         let m = at((t0 + t1) / 2.0);
-        let shown = !occ.iter().any(|o| o.hides(m));
+        let shown = !occ.iter().any(|o| std::borrow::Borrow::<Occluder>::borrow(o).hides(m));
         match (shown, open) {
             (true, None) => open = Some(at(t0)),
             (false, Some(s)) => {
