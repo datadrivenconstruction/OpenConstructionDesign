@@ -186,7 +186,8 @@ fn digest(m: &Model, n: i64) -> (u64, u64, String, u64) {
     crate::ifc::export_ifc_file(m, &path, "digest.ifc", None).unwrap();
     let (mut ordered, mut multiset, mut lines) = (Sha256::new(), 0u64, 0u64);
     for l in std::io::BufReader::new(std::fs::File::open(&path).unwrap()).lines() {
-        let l = normalise(&l.unwrap());
+        // the header names the program version: read as the one the pinned hashes were taken with
+        let l = normalise(&l.unwrap()).replace(env!("CARGO_PKG_VERSION"), "2.0.8");
         ordered.update(l.as_bytes());
         ordered.update(b"\n");
         let h = Sha256::digest(l.as_bytes());
