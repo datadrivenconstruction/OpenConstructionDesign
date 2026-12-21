@@ -476,7 +476,9 @@ fn report() -> &'static Report {
                 } else {
                     rep.ran += 1;
                 }
-                match std::panic::catch_unwind(AssertUnwindSafe(|| exercise(&c, &k))) {
+                let done = std::panic::catch_unwind(AssertUnwindSafe(|| exercise(&c, &k)));
+                ddc_model::live_rows::probe::label("");
+                match done {
                     Ok((b, raw)) => {
                         rep.behaviour.extend(b);
                         rep.raw.extend(raw);
