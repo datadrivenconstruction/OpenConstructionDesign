@@ -10,6 +10,10 @@
  "ai.items.collapse": "Skjul elementer",
  "ai.items.edit_family": "Rediger på stedet",
  "ai.items.edit_family.tip": "Åpne familien for å endre den før den plasseres; punktet går ut av Bruk",
+ "ai.items.layout_again": "Plasser på nytt",
+ "ai.items.layout_cut": "Ender koblet til en del uten forsyning: {ends}",
+ "ai.items.layout_left": "Gjenstående kollisjoner: {crossings}, ender uten tilkobling: {ends}",
+ "ai.items.layout_site": "Tilkoblinger til utvendige nett: {n}",
  "ai.items.apply": {
   "one": "Bruk # punkt",
   "other": "Bruk # punkter"

@@ -595,12 +595,127 @@ impl std::fmt::Display for RouteError {
     }
 }
 
-/// Polyline route: elbows at every turning vertex, the frame is parallel-transported.
-/// `radius(normal_along_up)` gives the elbow radius; `trim` is the setback from the ends (for node fittings).
+/// The frame a run starts with. Without `roll` it is `start_frame` of the first leg, so a run that
+/// goes up or down first may stand on its edge afterwards. With it the first level leg lies flat,
+/// whatever comes before, and the section is turned by `roll`, rad, about the axis.
+fn first_frame(p: &[V3], roll: Option<f64>) -> Frame {
+    let mut dirs = p.windows(2).map(|w| (w[1] - w[0]).normalized());
+    let t = dirs.next().unwrap_or(v3(1.0, 0.0, 0.0));
+    let plain = start_frame(t);
+    let Some(roll) = roll else { return plain };
+    let level = |d: &V3| v2(d.x, d.y).len() > 1e-6;
+    // the side a level leg takes by itself, so an open tray comes out of the rise with its top up
+    let side = match dirs.find(level).filter(|_| !level(&t)) {
+        None => plain.side,
+        Some(h) => v3(-h.y, h.x, 0.0).normalized(),
+    };
+    let side = if roll == 0.0 { side } else { rotate(side, t, roll) };
+    Frame { side, up: t.cross(side).normalized() }
+}
+
+fn distinct(pts: &[V3]) -> Vec<V3> {
+    let mut p: Vec<V3> = vec![];
+    for q in pts {
+        if p.last().is_none_or(|l: &V3| (*q - *l).len() > 1e-9) {
+            p.push(*q);
+        }
+    }
+    p
+}
+
+/// The frame of every leg of a run without repeated points, as `route_rolled` lays it.
+fn leg_frames(p: &[V3], roll: Option<f64>) -> Vec<Frame> {
+    let mut out = vec![first_frame(p, roll)];
+    for w in p.windows(3) {
+        let f = out[out.len() - 1];
+        let (a, b) = ((w[1] - w[0]).normalized(), (w[2] - w[1]).normalized());
+        let axis = a.cross(b);
+        if axis.len() < 1e-9 {
+            out.push(f);
+            continue;
+        }
+        let (axis, ang) = (axis.normalized(), a.dot(b).clamp(-1.0, 1.0).acos());
+        out.push(Frame { side: rotate(f.side, axis, ang), up: rotate(f.up, axis, ang) });
+    }
+    out
+}
+
+/// The frames of a run at its first and last point.
+pub fn end_frames(pts: &[V3], roll: Option<f64>) -> (Frame, Frame) {
+    let f = leg_frames(&distinct(pts), roll);
+    (f[0], f[f.len() - 1])
+}
+
+/// The roll that gives the first leg of `p` the side `side`; `near` itself when it does.
+fn roll_to(p: &[V3], side: V3, near: f64) -> f64 {
+    let f = first_frame(p, Some(0.0));
+    let a = side.dot(f.up).atan2(side.dot(f.side));
+    let off = (a - near).rem_euclid(std::f64::consts::TAU);
+    if off.min(std::f64::consts::TAU - off) < 1e-9 {
+        near
+    } else if a.abs() < 1e-9 {
+        0.0
+    } else {
+        a
+    }
+}
+
+/// The roll of `part`, a piece cut from the run `whole`, that leaves its section where it was:
+/// a riser cut from its level leg has nothing of its own to lie flat by.
+pub fn part_roll(whole: &[V3], roll: f64, part: &[V3]) -> f64 {
+    let (w, p) = (distinct(whole), distinct(part));
+    if w.len() < 2 || p.len() < 2 {
+        return roll;
+    }
+    let t = (p[1] - p[0]).normalized();
+    let from = |k: usize| {
+        let d = w[k + 1] - w[k];
+        let (u, n) = ((p[0] - w[k]).dot(d.normalized()), d.len());
+        let along = t.cross(d.normalized()).len() < 1e-6 && t.dot(d) > 0.0;
+        let off = (w[k] + d.normalized() * u - p[0]).len();
+        (along && off < 1e-6).then(|| (-u).max(u - n).max(0.0))
+    };
+    let leg = (0..w.len() - 1)
+        .filter_map(|k| from(k).map(|d| (k, d)))
+        .min_by(|a, b| a.1.total_cmp(&b.1));
+    match leg {
+        Some((k, _)) => roll_to(&p, leg_frames(&w, Some(roll))[k].side, roll),
+        None => roll,
+    }
+}
+
+/// The roll of a run moved in plan by the matrix `m` (a turn, a mirror or a uniform scale): its
+/// section moves with it. `now` is the run after the move.
+pub fn moved_roll(was: &[V3], roll: f64, now: &[V3], m: [[f64; 2]; 2]) -> f64 {
+    let (w, n) = (distinct(was), distinct(now));
+    if w.len() < 2 || n.len() < 2 {
+        return roll;
+    }
+    let k = m[0][0] * m[1][1] - m[0][1] * m[1][0];
+    let s = first_frame(&w, Some(roll)).side;
+    let r = k.abs().sqrt();
+    let s = v3((m[0][0] * s.x + m[0][1] * s.y) / r, (m[1][0] * s.x + m[1][1] * s.y) / r, s.z);
+    // a mirror turns the side over, the top of the section stays its top
+    if k < 0.0 { roll_to(&n, s * -1.0, 0.0 - roll) } else { roll_to(&n, s, roll) }
+}
+
+/// `route_rolled` of a run without a stored roll.
 pub fn route(
     pts: &[V3],
     radius: &dyn Fn(bool) -> f64,
     trim: (f64, f64),
+) -> Result<Vec<Piece>, RouteError> {
+    route_rolled(pts, radius, trim, None)
+}
+
+/// Polyline route: elbows at every turning vertex, the frame is parallel-transported from
+/// `first_frame`.
+/// `radius(normal_along_up)` gives the elbow radius; `trim` is the setback from the ends (for node fittings).
+pub fn route_rolled(
+    pts: &[V3],
+    radius: &dyn Fn(bool) -> f64,
+    trim: (f64, f64),
+    roll: Option<f64>,
 ) -> Result<Vec<Piece>, RouteError> {
     let mut p: Vec<V3> = vec![];
     for &q in pts {
@@ -633,7 +748,7 @@ pub fn route(
     let mut cut = vec![(0.0, 0.0); n - 1];
     cut[0].0 = trim.0;
     cut[n - 2].1 = trim.1;
-    let mut frame = start_frame(dir(0));
+    let mut frame = first_frame(&p, roll);
     let mut bends = vec![];
     for i in 1..n - 1 {
         let (a, b) = (dir(i - 1), dir(i));
@@ -698,7 +813,7 @@ pub fn route(
 /// Drops the corner of every leg too short for the elbows at its ends and the `trim` its two
 /// ends give to fittings, so the next leg takes its offset; the end points stay. A run that
 /// already bends is left as it is.
-pub fn fit_bends(points: &mut Vec<V3>, radius: &dyn Fn(bool) -> f64, trim: (f64, f64)) {
+pub fn fit_bends(points: &mut Vec<V3>, radius: &dyn Fn(bool) -> f64, trim: (f64, f64), roll: Option<f64>) {
     loop {
         // the corners `route` bends: no repeated point, no straight-through vertex
         let mut p: Vec<V3> = vec![];
@@ -717,7 +832,7 @@ pub fn fit_bends(points: &mut Vec<V3>, radius: &dyn Fn(bool) -> f64, trim: (f64,
             }
         }
         let n = p.len();
-        match route(&p, radius, trim) {
+        match route_rolled(&p, radius, trim, roll) {
             Err(RouteError::TooShort { at }) if n > 2 => {
                 p.remove(if at == 0 { 1 } else if at + 2 == n { n - 2 } else { at + 1 });
                 *points = p;

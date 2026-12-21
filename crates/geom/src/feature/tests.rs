@@ -109,6 +109,51 @@ fn only_the_changed_node_and_its_dependents_rebuild() {
 }
 
 #[test]
+fn equivalent_edit_rebuilds_only_the_edited_node() {
+    let (mut t, sk, e, c) = block();
+    let mut cache = Cache::default();
+    let before = rebuild(&t, reg(), &mut cache, 0).unwrap();
+    // same width written differently: the sketch rebuilds, its output and dependents do not change
+    let i = t.nodes.iter().position(|n| n.id == sk).unwrap();
+    t.nodes[i].kind = rect("Depth*2", "Depth");
+    let r = rebuild(&t, reg(), &mut cache, 0).unwrap();
+    assert_eq!(r.status(sk), Some(&Status::Built));
+    assert_eq!((r.status(e), r.status(c)), (Some(&Status::Reused), Some(&Status::Reused)));
+    assert_eq!((r.built, r.reused), (1, 2));
+    assert_eq!(r.body, before.body);
+    near(vol(&r), 2.0 * 1.0 * 3.0 - 0.1 * 0.1 / 2.0 * 2.0);
+    // a real change still reaches the end of the chain
+    t.nodes[i].kind = rect("Depth*3", "Depth");
+    let r = rebuild(&t, reg(), &mut cache, 0).unwrap();
+    assert_eq!((r.built, r.reused), (3, 0));
+    near(vol(&r), 3.0 * 1.0 * 3.0 - 0.1 * 0.1 / 2.0 * 3.0);
+}
+
+#[test]
+fn micro_scale_chamfer_uses_a_scaled_tolerance() {
+    // the block plate at micrometre scale: the chamfer leg equals the absolute tolerance
+    let (mut t, ..) = block();
+    t.set_param("Depth", "0.001mm").unwrap();
+    t.set_param("H", "0.003mm").unwrap();
+    t.set_param("C", "0.0001mm").unwrap();
+    let r = rebuild(&t, reg(), &mut Cache::default(), 0).unwrap();
+    assert!(r.nodes.iter().all(|n| n.status.ok()), "{:?}", r.nodes);
+    let (d, h, c) = (1e-6, 3e-6, 1e-7);
+    let v = vol(&r);
+    let want = 2.0 * d * d * h - c * c / 2.0 * 2.0 * d;
+    assert!((v - want).abs() < 1e-6 * want, "{v} != {want}");
+}
+
+#[test]
+fn tolerance_follows_extent_below_the_cap() {
+    use crate::math::Tol;
+    assert_eq!(Tol::for_extent(100.0, ops::TOL), ops::TOL);
+    assert_eq!(Tol::for_extent(f64::NAN, ops::TOL), ops::TOL);
+    assert!((Tol::for_extent(1e-3, ops::TOL).length - 1e-10).abs() < 1e-22);
+    assert_eq!(Tol::for_extent(1e-9, ops::TOL).length, 1e-12);
+}
+
+#[test]
 fn expression_cycles_are_rejected_and_change_nothing() {
     let (mut t, ..) = block();
     let before = t.clone();
@@ -376,6 +421,12 @@ fn rule_codec_round_trips() {
         Geo::Midpoint(6, (0, 1)),
         Geo::DistX(0, 1, 1.5),
         Geo::DistY(0, 1, -1.5),
+        Geo::Symmetric(0, 1, (2, 3)),
+        Geo::OnCircle(4, 0, 1),
+        Geo::TangentLine((2, 3), 0, 1),
+        Geo::TangentCircles(0, 1, 2, 3, true),
+        Geo::TangentCircles(0, 1, 2, 3, false),
+        Geo::EqualRadius(0, 1, 2, 3),
     ];
     for g in all {
         let (k, v) = codec::encode(&g);

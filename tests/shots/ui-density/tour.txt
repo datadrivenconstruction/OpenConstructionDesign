@@ -1,0 +1,12 @@
+# Interface tour: ribbon step and help step
+size 1366x860
+sample-demo house
+ui-tour 2
+frames 6
+shot tour-ribbon.png
+ui-tour 5
+frames 6
+shot tour-props.png
+ui-tour 7
+frames 6
+shot tour-help.png

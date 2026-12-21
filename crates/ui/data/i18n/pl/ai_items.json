@@ -10,6 +10,10 @@
  "ai.items.collapse": "Ukryj elementy",
  "ai.items.edit_family": "Edytuj na miejscu",
  "ai.items.edit_family.tip": "Otwórz tę rodzinę, aby ją zmienić przed wstawieniem; pozycja wypada z Zastosuj",
+ "ai.items.layout_again": "Rozmieść ponownie",
+ "ai.items.layout_cut": "Końce podłączone do części bez źródła zasilania: {ends}",
+ "ai.items.layout_left": "Pozostałe kolizje: {crossings}, niepodłączone końce: {ends}",
+ "ai.items.layout_site": "Przyłącza do sieci zewnętrznych: {n}",
  "ai.items.apply": {
   "one": "Zastosuj # pozycję",
   "other": "Zastosuj # pozycji"

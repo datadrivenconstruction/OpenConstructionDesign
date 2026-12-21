@@ -1,0 +1,28 @@
+# Building services laid out by one AI call, walls see-through: whole building, from the side,
+# close to the plant, and one storey in plan.
+size 1600x1000
+ai-demo scene:office5+services
+ai-wait 300 10
+ai-apply
+quiet
+run ui.panel.fold.ai_chat
+run view.3d
+wait 2
+run view.style_xray
+hide-cats window door other
+cam -22,-30,34 15,10,8
+frames 30
+shot office5_services.png
+cam 15,-34,9 15,10,9
+frames 30
+shot office5_side.png
+hide-cats window door
+cam 6,-6,12.5 18,11,7
+frames 30
+shot office5_close.png
+hide-cats
+run view.plan
+level Level 2
+fit
+frames 10
+shot office5_plan.png

@@ -156,6 +156,8 @@
  "fam.type.bed": "Voodi",
  "fam.type.pendent": "Allasuunatud",
  "fam.type.booster": "Survetõstja",
+ "fam.type.unit": "Seade",
+ "fam.type.metered": "Arvestiga",
  "fam.type.stair_fan": "Trepikoja ventilaator",
  "fam.type.slow": "aeglane",
  "fam.type.medium": "keskmine",
@@ -165,5 +167,8 @@
  "fam.type.genset": "Generaator",
  "fam.type.string": "Nöör",
  "fam.type.core": "südamik",
- "fam.type.span": "ava"
+ "fam.type.span": "ava",
+ "fam.name.heat_generator": "Soojusallikas",
+ "fam.name.cooling_cassette": "Jahutuskassett",
+ "fam.name.water_entry": "Veesisend"
 }

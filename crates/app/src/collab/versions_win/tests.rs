@@ -132,3 +132,20 @@ fn two_marked_versions_compare_newer_against_older() {
     drop(a);
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn a_named_version_is_kept_from_the_window_and_listed_with_its_note() {
+    let d = dir("named");
+    let (a, p, rows) = opened_with(&d, true);
+    assert_eq!(rows.len(), 2);
+    let e = keep_named(&a, "  ", "").unwrap_err();
+    assert!(e.contains("name"), "an empty name is refused in words: {e}");
+    let v = keep_named(&a, "Issued for tender", "doors renumbered").unwrap();
+    assert_eq!(v.hash, Some(versions::file_hash(&p).unwrap()), "it holds the saved file");
+    let now = listing(&p).unwrap();
+    assert_eq!(now.len(), 3);
+    let n = now[0].version.note.clone().expect("the newest carries the note");
+    assert_eq!((n.name.as_str(), n.message.as_str()), ("Issued for tender", "doors renumbered"));
+    assert_eq!(n.author, author().trim());
+    let _ = std::fs::remove_dir_all(&d);
+}

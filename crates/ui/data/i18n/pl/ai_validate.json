@@ -8,6 +8,7 @@
  "ai.issue.material_unknown": "Brak materiału o nazwie „{0}” w projekcie: Zastosuj doda nowy z domyślnymi właściwościami",
  "ai.issue.material_suggest": "Brak materiału o nazwie „{0}” w projekcie: Zastosuj doda nowy. Czy chodziło o „{1}”?",
  "ai.issue.conflict": "Tej pozycji nie można uruchomić: {0}",
+ "ai.issue.layout_old": "Budynek zmienił się po rozmieszczeniu tych instalacji, układ jest nieaktualny",
  "ai.issue.too_large": "{0} elementów zmieniłoby się, powyżej limitu {1}. Potrzebna jest zgoda",
  "ai.issue.replan_failed": "Nie udało się przeliczyć planu. Pobierana jest nowa kopia modelu",
  "ai.issue.rule_more": "Kolejnych {1} wyników reguł po pierwszych {0} nie wymieniono. Uruchom kontrole modelu, aby zobaczyć wszystkie",

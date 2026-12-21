@@ -1971,8 +1971,9 @@ fn measure_eval() -> Schema {
 }
 
 const LIST_VERSIONS_HELP: &str = "Versions of the project file that its saves kept (newest first): id, time, size in bytes and element counts by table. A save that changed nothing keeps none; older ones are thinned to one a day. When versions cannot be kept, cannot_keep says why.";
-const COMPARE_VERSIONS_HELP: &str = "Compare two kept versions, or one with the open model: changes from `from` to `to` (omit `to` for the open model), as counts by table and the changed elements with their changed fields. Reading only.";
+const COMPARE_VERSIONS_HELP: &str = "Compare two kept versions, or one with the open model: changes from `from` to `to` (omit `to` for the open model), as counts by table, the changed elements with their changed fields, and volume, area and cost changes by material. Reading only.";
 const RESTORE_VERSION_HELP: &str = "Ask the person to restore a kept version: the Version history window opens with the question. Nothing changes until they confirm; the current file is then kept as a version first, so restoring that one undoes it.";
+const SAVE_VERSION_HELP: &str = "Keep the saved project file as a named version (name, author, message) that thinning never drops; with `id`, rename that version instead; with `id` and `branch_to`, start a new project file from it (a relative .ddc name in the project folder, never overwritten). Unsaved edits are not in it: save first.";
 /// Version ids are the times they were kept, in ms since 1970.
 const VERSION_ID_MAX: i64 = 9_999_999_999_999;
 
@@ -1988,6 +1989,16 @@ fn compare_versions() -> Schema {
 
 fn restore_version() -> Schema {
     obj(vec![("id", desc("Id of the version to restore, from list_versions", int_range(0, VERSION_ID_MAX)))])
+}
+
+fn save_version() -> Schema {
+    obj(vec![
+        ("name", desc("Name of the version, e.g. Issued for tender", str_max(120))),
+        ("author", opt(desc("Who made it", str_max(120)))),
+        ("message", opt(desc("What changed and why", str_max(4000)))),
+        ("id", opt(desc("Id of a kept version to rename or branch, from list_versions", int_range(0, VERSION_ID_MAX)))),
+        ("branch_to", opt(desc("New project file, a relative .ddc name in the project folder", str_max(200)))),
+    ])
 }
 
 fn measure() -> Schema {
@@ -3064,6 +3075,22 @@ fn supply_fixtures() -> Schema {
     ])
 }
 
+fn layout_services() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        (
+            "systems",
+            opt(desc(
+                "Default: what the building needs (sprinklers only in large or tall ones)",
+                arr(enum_(&["drainage", "ventilation", "sprinklers", "heating", "cooling", "water", "power"])),
+            )),
+        ),
+        ("plant_room", opt(desc("Room of the plant, number or name; default a technical or store room", str_()))),
+        ("shaft", opt(desc("shaft:4 for the risers; default a place free on every storey", str_()))),
+    ])
+}
+
 fn mate_end() -> Schema {
     obj(vec![
         ("elem", desc("Placed component, comp:12", str_max(80))),
@@ -3244,6 +3271,7 @@ static CATALOG: &[ToolSpec] = &[
     read("list_versions", LIST_VERSIONS_HELP, no_args),
     read("compare_versions", COMPARE_VERSIONS_HELP, compare_versions),
     read("restore_version", RESTORE_VERSION_HELP, restore_version).as_kind(Kind::View),
+    read("save_version", SAVE_VERSION_HELP, save_version).as_kind(Kind::Export),
     read(SCOPE_GET, SCOPE_GET_HELP, scope_get),
     read(GET_REFERENCE, GET_REFERENCE_HELP, no_args),
     read(ATTACHMENTS_LIST, ATTACHMENTS_LIST_HELP, no_args),
@@ -3425,6 +3453,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("place_fixtures", "Plan: place library families with their connectors: fixtures, devices, furniture (WC, Washbasin, Sink, Cooker, Refrigerator, Desk, Chair, Table, Bed, Sofa, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Sprinkler Head, Socket Outlet, Distribution Board; family_find has more). By points (items), as a grid in rooms (fill) or by room use (furnish). Replies with the new comp refs and what each room got.", place_fixtures).at_version(3),
     propose("route_mep", "Plan: route a whole network from a source to target connectors. The router keeps clear of structure and other runs, cuts sleeves and slab holes, gives drains their fall, sizes every piece by flow and adds the fittings. Replies with metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction and the metrics carry the critical path loss.", route_mep).at_version(4),
     propose("supply_fixtures", "Plan: cold water, hot water and waste from a riser group to every plumbing fixture of a level or room, as one item.", supply_fixtures).at_version(2),
+    propose("layout_services", "Plan: services of the whole building in one call: terminals by room use and load, plant, risers through all storeys, every system routed and sized from its plant. Use it first when asked for services, ventilation, heating, cooling, plumbing, electrics or sprinklers of a building. Replies per system what is connected, assumptions and what is left; pass on that sizing is preliminary.", layout_services),
     propose("power_devices", "Plan: feed devices (sockets, lights, switches) from a panel: conduits routed, devices grouped into circuits within the breaker, voltage drop checked. Replies with the circuits.", power_devices).at_version(2),
     read("suggest_connections", "Typed connections for members (any material: steel, timber, concrete, mixed), the selection or a level: topology (base, embedded, bearing, end_to_face, hanger, end_to_end, crossing, bracing), the family and params connect_members takes, and the reason. Monolithic concrete nodes come with type null and say why.", suggest_connections),
     read("check_connections", "Rule findings of placed connections (ids, a level or all) or of one proposed connection (type, members, params): fastener spacing, end and edge distances (EN 1993-1-8, EN 1995-1-1, concrete minimums), plate thickness against fastener size, and clashes, each with rule, severity, part and a fix hint. Geometry only, no force check.", check_connections),
@@ -4071,6 +4100,7 @@ mod tests {
         "list_versions",
         "compare_versions",
         "restore_version",
+        "save_version",
         "scope_get",
         "get_reference",
         "attachments_list",
@@ -4201,6 +4231,7 @@ mod tests {
         "route_mep",
         "supply_fixtures",
         "power_devices",
+        "layout_services",
         "mate_connectors",
         "add_revision_cloud",
         "place_viewport",
@@ -4421,6 +4452,10 @@ mod tests {
         ok("page", json!({ "set": "s3", "cursor": "s3@50" }));
         ok("view_snapshot", json!({ "max_px": 1280 }));
         ok("export_dwg", json!({}));
+        ok("save_version", json!({ "name": "Issued", "author": "A", "message": "m" }));
+        ok("save_version", json!({ "name": "B", "id": 1_800_000_000_000_i64, "branch_to": "b.ddc" }));
+        bad("save_version", json!({ "author": "A" }));
+        bad("save_version", json!({ "name": "x".repeat(121) }));
         ok("export_dwg", json!({ "sheets": ["A-101", "A-102"], "path": "out/plans.dwg" }));
         bad("export_dwg", json!({ "sheets": "A-101" }));
         bad("export_dwg", json!({ "path": 5 }));

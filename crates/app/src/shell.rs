@@ -1106,7 +1106,10 @@ impl EditorApp {
             let fkey = key.name().starts_with('F') && key.name().len() > 1;
             if !(modifiers.command || modifiers.alt || fkey) {
                 // B with a draft shown is the Before hold; the plan card may hold A/R/J/K
-                let ghost_b = crate::ai::ghost::holds_key(key, crate::ai::preview::rev() != 0);
+                let ghost_b = crate::ai::ghost::holds_key(
+                    key,
+                    crate::ai::preview::rev() != 0 && !crate::ai::preview::compare_shown(),
+                );
                 let held = ghost_b || crate::ai::ui::review_keys_live();
                 // the Shift chords menus show (flip a door's facing or hand) act on a selected
                 // opening; otherwise Shift only types the code in capitals, as menus print it
@@ -1241,6 +1244,7 @@ impl EditorApp {
             },
         };
         self.sh.theme.radius_scale = ws.tokens.radius_scale;
+        self.sh.ribbon.band_extra = ddc_ui::widgets::ribbon::band_extra(&self.sh.theme);
         self.apply_look();
         if !self.sh.theme.apply(ctx) {
             return;
@@ -1398,6 +1402,7 @@ impl EditorApp {
         let area = self.panel_views(ctx, rs, &ws, &pl, &t, &mut fire);
         crate::collab::live_win::marks(self, ctx);
         self.chrome.tasks.canvas = Some(area);
+        ddc_ui::help_ctx::tag(ctx, area, "tour.canvas");
         crate::rebar_ui::note_view_area(ctx, area);
         self.chrome.fold.canvas = Some(area);
         crate::ai::ui::overlay(self, ctx, area);
