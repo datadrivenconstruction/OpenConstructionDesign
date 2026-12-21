@@ -17,7 +17,7 @@ pub const KEY_PAGES: [(&str, &str); 2] =
 pub fn ai_links(ui: &mut egui::Ui, cat: &ddc_ui::Catalog) {
     // a new tab: the page holds the person's model, leaving it would drop it
     let link = |ui: &mut egui::Ui, text: String, url: &str| {
-        ui.add(egui::Hyperlink::from_label_and_url(text, url).open_in_new_tab(true)).on_hover_text(url);
+        crate::ui_kit::hyperlink_new_tab(ui, text, url).on_hover_text(url);
     };
     link(ui, cat.tf("update_check.up.download", &[("v", "OpenConstructionDesign")]), DESKTOP_PAGE);
     for (name, url) in KEY_PAGES {
