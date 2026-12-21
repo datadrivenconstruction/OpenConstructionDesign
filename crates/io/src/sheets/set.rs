@@ -446,6 +446,8 @@ impl SheetDrawing {
     pub fn clip(&mut self, k: usize, r: [f64; 4]) {
         let marks = std::mem::take(&mut self.marks);
         clip_marks(marks, &mut self.marks, k, r);
+        // a mark cut away takes its link with it
+        self.links.retain(|l| l.view != Some(k) || (inside([l.rect[0], l.rect[1]], r) && inside([l.rect[0] + l.rect[2], l.rect[1] + l.rect[3]], r)));
     }
 }
 
@@ -947,8 +949,6 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         super::dset_area::localize_finish(&mut d, ctx.text);
         if let Some(c) = &content {
             super::dset_content::show(m, c, &v.view, v.crop, v.scale, &mut d, ctx.text)?;
-        } else if s.fields.get(ddc_model::DSET_FIELD).is_some_and(|k| k.starts_with("plan:")) {
-            super::dset_draft::one_side(&mut d, None);
         }
         d.bbox = v.crop.unwrap_or_else(|| extent_with_pens(&d, v.scale, &s.standard, pens.as_ref()));
         views.push(d);

@@ -407,7 +407,7 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
     let ways = room.columns(&names, &[col], |i, at, _| {
         let r = if at[3] <= under { i } else if at[1] >= over { n - 1 - i } else { return None };
         let b = boxes[i];
-        Some(((col - (8.0 + 6.0 * r as f64) * k).max(b[0] + 2.0 * k), (b[1] + b[3]) / 2.0))
+        Some(((col - (4.0 + 4.0 * r as f64) * k).max(b[0] + 2.0 * k), (b[1] + b[3]) / 2.0))
     });
     for (s, (head, at)) in texts.into_iter().zip(room.place(&names, ways).unwrap_or_default()) {
         out.push(note(at, head, s));
@@ -821,7 +821,6 @@ pub(super) fn show(
         Content::Detail => {}
         Content::Floor => {
             d.prims.retain(|p| !matches!(p, ViewPrim::Edge { table: "mep_run", .. }));
-            dset_draft::one_side(d, None);
         }
         Content::Enlarged => {
             d.prims.retain(|p| {

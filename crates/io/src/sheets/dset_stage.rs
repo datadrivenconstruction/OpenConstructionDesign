@@ -744,7 +744,7 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item]) -> Result<Vec<ViewShee
     // the larger scale where it takes no more sheets, the part it shows then a little narrower
     let mut best: Option<(bool, Vec<ViewSheet>)> = None;
     for scale in DETAIL_SCALES {
-        let (x0, x1) = if scale < 10.0 { (left - 0.21, left + 0.63) } else { (left - JOINT * 0.4, left + JOINT * 1.6) };
+        let (x0, x1) = if scale < 10.0 { (left - 0.17, left + 0.67) } else { (left - JOINT * 0.4, left + JOINT * 1.6) };
         let (mut items, mut scales) = (vec![], vec![]);
         for (what, z) in &at {
             let mut draw = sec.draw.clone();

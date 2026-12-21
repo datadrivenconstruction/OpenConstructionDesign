@@ -1142,10 +1142,10 @@ fn the_pdf_of_a_set_has_bookmarks_links_and_page_names() {
     assert!(names.contains(&format!("1 << /P ({number}) >>")), "the second page is called by its sheet number");
 }
 
-/// A size stands once: no chain is repeated on the opposite side, the pieces of a chain add up to
+/// On a plan of one subject no chain is repeated on the opposite side; everywhere the pieces of a chain add up to
 /// its overall size, and the overall size is still there for both directions.
 #[test]
-fn a_plan_gives_every_chain_once_and_its_pieces_add_up() {
+fn the_chains_of_a_plan_add_up_and_a_subject_plan_repeats_none() {
     for s in Sample::ALL {
         let (m, _, _) = sample(s, Stage::Construction);
         for (id, key) in m.drawing_set_sheets().unwrap() {
@@ -1159,7 +1159,7 @@ fn a_plan_gives_every_chain_once_and_its_pieces_add_up() {
             let text = |k: &str| k.to_string();
             match &content {
                 Some(c) => super::dset_content::show(&m, c, &v.view, None, v.scale, &mut d, &text).unwrap(),
-                None => super::dset_draft::one_side(&mut d, None),
+                None => {}
             }
             let mut chains: BTreeMap<(Side, u8), Vec<(i64, i64)>> = BTreeMap::new();
             for p in &d.prims {
@@ -1175,7 +1175,8 @@ fn a_plan_gives_every_chain_once_and_its_pieces_add_up() {
             for (a, b) in [(Side::South, Side::North), (Side::West, Side::East)] {
                 let of = |s: Side| chains.iter().filter(move |c| c.0 .0 == s);
                 for (_, x) in of(a) {
-                    assert!(!of(b).any(|(_, y)| x == y), "{s:?} {key}: {x:?} on both sides");
+                    // a floor plan has its chains on all four sides, a plan of one subject on two
+                    assert!(key.starts_with("plan:") || !of(b).any(|(_, y)| x == y), "{s:?} {key}: {x:?} on both sides");
                 }
                 let whole = of(a).flat_map(|c| c.1).map(|c| c.1 - c.0).max().unwrap_or(0);
                 assert!(whole > 0, "{s:?} {key}: no overall size on {a:?}");
@@ -1235,10 +1236,12 @@ fn no_text_of_a_set_is_too_small_to_read_on_paper() {
 /// only the outline of the title block is as heavy as the frame.
 #[test]
 fn the_title_block_names_the_project_and_is_ruled_lightly() {
-    let mut m = sample(Sample::Office, Stage::Construction).0;
+    let mut m = Model::open(":memory:").unwrap();
+    sample_into(&mut m, Sample::Office).unwrap();
     let mut i = m.project_info().unwrap();
     (i.name, i.address, i.checker) = ("North office".into(), "2 Harbour Road".into(), "C. Reed".into());
     m.set_project_info(&i).unwrap();
+    make(&mut m, &opt(Stage::Construction));
     let id = sheet_of(&m, "plan:");
     let def = m.sheet(id).unwrap();
     let cell = |k: &str| super::stamp_cells("iso", &def.paper, true).unwrap().into_iter().find(|c| c.key == k).unwrap().rect;
