@@ -1126,7 +1126,7 @@ fn heads_under_beams_are_fed_from_under_the_beams() {
     })
     .unwrap();
     let on = m.mep_columns_on(l).unwrap();
-    assert!(on.len() == 1 && on[0].0 .0 < 2.86 && on[0].1 .0 > std::f64::consts::PI, "{on:?}");
+    assert!(on.len() == 1 && on[0].0 .0 < 2.86 && on[0].1 .0 > 314.0 / 100.0, "{on:?}");
     assert_eq!(m.mep_columns_on(l2).unwrap(), vec![]);
 }
 

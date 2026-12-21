@@ -25,6 +25,7 @@ mod e2e_ai_rejected;
 mod e2e_ai_review;
 mod e2e_ai_scene;
 mod e2e_ai_build_audit;
+mod e2e_ai_project_path;
 mod e2e_ai_room;
 mod e2e_ai_station;
 mod e2e_ai_res_steel;
