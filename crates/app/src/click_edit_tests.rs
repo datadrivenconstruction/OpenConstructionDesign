@@ -601,7 +601,7 @@ fn a_height_typed_in_the_docked_properties_is_kept_with_one_undo_step() {
         vec![egui::Event::PointerMoved(at), b(true), b(false)]
     };
     let mut x = label.max.x + 8.0;
-    let right = ctx.screen_rect().right() - 8.0;
+    let right = 1912.0;
     let mut hit = false;
     while x < right && !hit {
         step(&mut app, click(egui::pos2(x, label.center().y)));
