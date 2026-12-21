@@ -1865,6 +1865,7 @@ fn clear_columns(m: &Model, items: &mut [NewElem]) -> Vec<String> {
         })
         .collect();
     let mut notes = vec![];
+    let mut moves: Vec<(P2, P2)> = vec![];
     for e in items.iter_mut() {
         let NewElem::Column { level, at, .. } = e else { continue };
         let mine: Vec<&(i64, P2, P2)> = walls.iter().filter(|w| w.0 == *level).collect();
@@ -1904,10 +1905,20 @@ fn clear_columns(m: &Model, items: &mut [NewElem]) -> Vec<String> {
             }
         }
         if dist(was, *at) > 1e-6 {
+            moves.push((was, *at));
             notes.push(format!(
                 "column at ({:.2}, {:.2}) stood in a wall: moved {:.2} m into the building to ({:.2}, {:.2}), clear of the wall",
                 was.0, was.1, dist(was, *at), at.0, at.1
             ));
+        }
+    }
+    // the beams the column carried keep their ends on it
+    for e in items.iter_mut() {
+        let NewElem::Beam { a, b, .. } = e else { continue };
+        for end in [a, b] {
+            if let Some((_, to)) = moves.iter().find(|(was, _)| dist(*was, (end.0, end.1)) < 1e-6) {
+                (end.0, end.1) = *to;
+            }
         }
     }
     notes

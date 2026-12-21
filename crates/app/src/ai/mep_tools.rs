@@ -415,7 +415,7 @@ fn place_on_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
             }
             p.set(i as u64);
         }
-        let (family, ty) = match fixture_type(&known, o) {
+        let (family, ty) = match fixture_type(&known, o, generated.is_some()) {
             Ok((f, t, note)) => {
                 if let Some(n) = note.filter(|n| !unhosted.contains(n)) {
                     unhosted.push(n);
@@ -721,7 +721,8 @@ pub(super) fn no_family(known: &[super::fam_find::Known], want: &str) -> String 
 
 /// Family and type of a fixture, and a note when a type left out was chosen of several: the
 /// family's first. A name that is not there is refused with the names that are.
-fn fixture_type(known: &[super::fam_find::Known], o: &J) -> Result<(String, String, Option<String>), String> {
+/// `laid`: the rules lay the piece out and take its first type; a call names one itself.
+fn fixture_type(known: &[super::fam_find::Known], o: &J, laid: bool) -> Result<(String, String, Option<String>), String> {
     let want = o["family"].as_str().ok_or("family must be text")?;
     let low = want.trim().to_lowercase();
     let by_name = || match super::fam_find::named(known, want) {
@@ -740,6 +741,10 @@ fn fixture_type(known: &[super::fam_find::Known], o: &J) -> Result<(String, Stri
         (Some(t), _) => (t, None),
         (None, []) => return Err(format!("{} has no type", k.fam.name)),
         (None, [one]) => (*one, None),
+        (None, l) if !laid => {
+            let l: Vec<&str> = l.iter().copied().take(NEAR_SHOWN).collect();
+            return Err(format!("give type: {} has several types, one of: {}", k.fam.name, l.join(", ")));
+        }
         (None, [first, rest @ ..]) => {
             let others: Vec<&str> = rest.iter().copied().take(NEAR_SHOWN).collect();
             (*first, Some(format!("{}: type {first} taken, none was given; others: {}", k.fam.name, others.join(", "))))
