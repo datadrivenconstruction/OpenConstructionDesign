@@ -93,7 +93,7 @@ const FOOT: f64 = 0.4;
 /// Room of a detail left of the wall for its level mark, for the ground, and right of it for the
 /// names of the layers, paper mm.
 const LEVEL_ROOM: f64 = 25.0;
-const GROUND_ROOM: f64 = 36.0;
+const GROUND_ROOM: f64 = 42.0;
 const NAME_ROOM: f64 = 57.0;
 /// Enlarged rooms of a set: one of each kind and size, this many at most.
 const ROOMS_MAX: usize = 12;
