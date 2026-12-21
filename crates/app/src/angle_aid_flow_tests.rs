@@ -477,3 +477,106 @@ fn the_3d_creation_tools_use_the_same_aim() {
     let close = at(dir(100.0) * 0.05);
     assert_eq!(c.aim(&ed, &wp, close, 0.1, false), close);
 }
+
+/// The 3D cameras and zoom levels of the pointer tests below: the real `Cam` of the viewport.
+fn cams(around: V2, z: f64) -> Vec<(String, crate::edit3d::math::Cam)> {
+    let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+    let mut out = vec![];
+    for ortho in [false, true] {
+        for distance in [6.0_f32, 22.0, 90.0] {
+            let cam = ddc_render::OrbitCamera {
+                target: ddc_render::glam::Vec3::new(around.x as f32, around.y as f32, z as f32),
+                yaw: -2.2,
+                pitch: 0.9,
+                distance,
+                ortho,
+                ..Default::default()
+            };
+            out.push((format!("3d ortho={ortho} distance={distance}"), crate::edit3d::math::Cam::new(&cam, rect)));
+        }
+    }
+    out
+}
+
+/// Dragging the end of a wall in a 3D view by a few pixels across keeps the wall's direction,
+/// from the pixel of the pointer through the camera ray to the written wall, at every camera.
+#[test]
+fn a_3d_wall_end_drag_keeps_the_walls_direction() {
+    use crate::edit3d::grips::{apply, grips_of, Role3};
+    use crate::edit3d::pick::{Cat, Target};
+    use ddc_render::glam::Vec3;
+    let b = dir(23.0) * 5.0;
+    for across_px in [0.0_f32, 2.0, -3.0] {
+        let mut ed = editor_with(&[((0.0, 0.0), (b.x, b.y))]);
+        let id = ed.walls[0].id;
+        let z = ed.elevation;
+        let g = grips_of(&ed.model, z, Target::new(Cat::Wall, id))
+            .into_iter()
+            .find(|g| matches!(&g.role, Role3::Plan(p) if p.role == crate::grips::Role::End(1)))
+            .expect("end grip");
+        for (name, cam) in cams(v2(2.0, 1.0), z) {
+            let m = f64::from(cam.m_per_px(g.pos));
+            let want = g.pos + Vec3::new(dir(113.0).x as f32, dir(113.0).y as f32, 0.0) * (across_px * m as f32);
+            let pix = cam.to_screen(want).expect("on screen");
+            let ray = cam.ray(pix);
+            let p = crate::edit3d::grip_to(&g, &ray, None, false, 0.0, false).expect("on the plane");
+            let mut hold = crate::angle_aid::Aim::default();
+            let at = crate::edit3d::aim_grip(&ed, &g, p, m * 8.0, &mut hold);
+            apply(&mut ed.model, z, &g, at).unwrap();
+            let w = crate::edit3d::grips::wall_spec(&ed.model, id).unwrap();
+            let d = v2(w.b.0 - w.a.0, w.b.1 - w.a.1);
+            assert!(cross(d, dir(23.0)).abs() < 1e-4 * d.len(), "{name} across {across_px} px: turned to {d:?}");
+        }
+    }
+}
+
+/// A beam created in 3D takes the step of the frame of the wall it starts on, from the pointer
+/// pixel through the camera ray onto the work plane.
+#[test]
+fn a_3d_beam_creation_takes_the_aim() {
+    use crate::edit3d::create::{Create, Kind};
+    use crate::edit3d::plane::WorkPlane as Wp;
+    use ddc_render::glam::Vec3;
+    let ed = editor_with(&[((0.0, 0.0), (6.0, 2.0))]);
+    let z = ed.elevation;
+    let wp = Wp::level(ed.level, z as f32);
+    let frame = 2.0_f64.atan2(6.0).to_degrees();
+    for (name, cam) in cams(v2(2.0, 1.0), z) {
+        let m = f64::from(cam.m_per_px(Vec3::new(2.0, 1.0, z as f32)));
+        let mut c = Create::new(Kind::Beam);
+        c.pts = vec![Vec3::new(0.0, 0.0, z as f32)];
+        for off in [-4.0, 0.0, 3.0] {
+            let aimed = Vec3::new(dir(frame + off).x as f32, dir(frame + off).y as f32, z as f32) * 4.0;
+            let ray = cam.ray(cam.to_screen(aimed).expect("on screen"));
+            let hit = wp.hit(&ray).expect("on the plane");
+            let got = c.aim(&ed, &wp, hit, m * 8.0, false);
+            let a = f64::from((got.y - c.pts[0].y).atan2(got.x - c.pts[0].x)).to_degrees();
+            assert!((a - frame).abs() < 1e-3, "{name}: {off} off went {a}, wanted {frame}");
+        }
+    }
+}
+
+/// A floor outline in 3D closes on its first point even where the pull would move the cursor
+/// off it: the pointer pixel through the camera ray, then the aim.
+#[test]
+fn a_3d_floor_outline_closes_on_its_first_point_despite_the_pull() {
+    use crate::edit3d::create::{Create, Kind};
+    use crate::edit3d::plane::WorkPlane as Wp;
+    use ddc_render::glam::Vec3;
+    let ed = editor_with(&[]);
+    let z = ed.elevation;
+    let wp = Wp::level(ed.level, z as f32);
+    let at = |p: V2| Vec3::new(p.x as f32, p.y as f32, z as f32);
+    for (name, cam) in cams(v2(2.0, 2.0), z) {
+        let mut c = Create::new(Kind::Floor);
+        c.pts = vec![at(v2(0.0, 0.0)), at(v2(4.0, 0.7)), at(v2(5.0, 4.0)), at(v2(1.0, 3.0))];
+        let m = f64::from(cam.m_per_px(c.pts[0]));
+        let r = m * 8.0;
+        let close = crate::snap_refine::closing_radius(v2(0.0, 0.0), [v2(4.0, 0.7), v2(5.0, 4.0), v2(1.0, 3.0)].into_iter(), r);
+        let cursor = at(dir(100.0) * (0.5 * close));
+        let ray = cam.ray(cam.to_screen(cursor).expect("on screen"));
+        let hit = wp.hit(&ray).expect("on the plane");
+        let got = c.aim(&ed, &wp, hit, r, false);
+        assert_eq!(got, hit, "{name}: the pull moved the closing point");
+    }
+}

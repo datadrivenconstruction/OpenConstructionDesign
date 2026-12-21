@@ -1156,17 +1156,8 @@ impl Edit3d {
                     let on_object = self
                         .snap
                         .is_some_and(|s| s.kind.plan_kind().is_some_and(crate::angle_aid::binding));
-                    let p = match (p, &g.role, typed, on_object) {
-                        (Some(p), grips::Role3::Plan(pg), None, false) => {
-                            let at = ddc_geom::v2(f64::from(p.x), f64::from(p.y));
-                            let rad = f64::from(cam.m_per_px(p)) * 8.0;
-                            Some(
-                                match crate::grips::aim_point(ed, pg, at, rad, &mut self.aim3) {
-                                    Some(q) => Vec3::new(q.x as f32, q.y as f32, p.z),
-                                    None => p,
-                                },
-                            )
-                        }
+                    let p = match (p, typed, on_object) {
+                        (Some(p), None, false) => Some(aim_grip(ed, g, p, f64::from(cam.m_per_px(p)) * 8.0, &mut self.aim3)),
                         (p, ..) => p,
                     };
                     if let Some(p) = p {
@@ -1916,6 +1907,19 @@ impl Edit3d {
             }
         }
         self.grip_cache = None;
+    }
+}
+
+/// The point `p` of a drag of the plan grip `g` under the plan's direction aids (the same
+/// `angle_aid` pull as in the plan view); other grips and an unaimed drag keep `p`.
+pub fn aim_grip(ed: &Editor, g: &Grip3, p: Vec3, rad: f64, hold: &mut crate::angle_aid::Aim) -> Vec3 {
+    let grips::Role3::Plan(pg) = &g.role else {
+        return p;
+    };
+    let at = ddc_geom::v2(f64::from(p.x), f64::from(p.y));
+    match crate::grips::aim_point(ed, pg, at, rad, hold) {
+        Some(q) => Vec3::new(q.x as f32, q.y as f32, p.z),
+        None => p,
     }
 }
 
