@@ -982,7 +982,7 @@ fn given_of(m: &Model) -> Given {
         let x = match v? {
             rusqlite::types::Value::Integer(i) => i as f64,
             rusqlite::types::Value::Real(x) => x,
-            rusqlite::types::Value::Text(t) => ddc_model::parse_stored(&t)?,
+            rusqlite::types::Value::Text(t) => t.trim().parse().ok()?,
             _ => return None,
         };
         (x.is_finite() && x > 0.0).then_some(x)
