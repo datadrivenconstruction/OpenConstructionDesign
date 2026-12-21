@@ -157,6 +157,7 @@ pub mod content_pack;
 mod constraints;
 mod curtain;
 pub mod cut_join;
+pub mod view_parts;
 mod cuts;
 mod datum;
 mod datum_view;

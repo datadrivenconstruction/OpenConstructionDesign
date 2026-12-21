@@ -50,6 +50,8 @@ pub struct SheetRefs {
     pub placements: Vec<ViewPlacement>,
     /// Parts of plans and sections drawn larger on another sheet of the set.
     pub callouts: Vec<super::Callout>,
+    /// Views drawn in parts, by viewport.
+    pub parts: Vec<super::view_part::PlacedPart>,
 }
 
 impl SheetRefs {
@@ -58,6 +60,7 @@ impl SheetRefs {
             defs: m.view_defs().map_err(me)?,
             placements: m.view_placements().map_err(me)?,
             callouts: super::dset_callout::callouts(m)?,
+            parts: super::view_part::placed(m)?,
         })
     }
 }
@@ -884,7 +887,20 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         v.crop = effective_crop(m, v)?;
     }
     let levels = m.level_list().map_err(me)?;
+    let own;
+    let refs = match ctx.refs {
+        Some(r) => r,
+        None => {
+            own = match vps.is_empty() {
+                true => SheetRefs::default(),
+                false => SheetRefs::load(m)?,
+            };
+            &own
+        }
+    };
+    let part_of = |vid: i64| refs.parts.iter().find(|p| p.viewport == vid);
     let mut views = vec![];
+    let mut wholes: Vec<Option<PlanView>> = vec![];
     let mut notes = vec![];
     let mut warnings = vec![];
     let (pens, gone) = super::sheet_pens(m, &s)?;
@@ -902,7 +918,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
     // the model is the same for every view of the sheet: counted once
     let cuts = vps.iter().any(|(_, v)| matches!(v.view, ViewRef::View(_) | ViewRef::View3d(_)));
     let heavy = if cuts { m.view_overload().map_err(me)? } else { 0 };
-    for (_, v) in &vps {
+    for (vid, v) in &vps {
         if heavy > 0 && matches!(v.view, ViewRef::View(_) | ViewRef::View3d(_)) {
             warnings.push(fill(ctx, "warn_heavy", &v.title, heavy));
         }
@@ -927,6 +943,10 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         if let Some(c) = &content {
             super::dset_content::show(m, c, &v.view, v.crop, v.scale, &mut d, ctx.text)?;
         }
+        wholes.push(part_of(*vid).map(|p| {
+            let part = ddc_model::view_parts::show(&d, p.part());
+            std::mem::replace(&mut d, part)
+        }));
         d.bbox = v.crop.unwrap_or_else(|| extent_with_pens(&d, v.scale, &s.standard, pens.as_ref()));
         views.push(d);
         notes.push(note);
@@ -981,17 +1001,6 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
     });
     let mut dr = compose_stamped(&spec, &styles, own_stamp.as_ref())?;
     let mut placed = vec![];
-    let own;
-    let refs = match ctx.refs {
-        Some(r) => r,
-        None => {
-            own = match vps.is_empty() {
-                true => SheetRefs::default(),
-                false => SheetRefs::load(m)?,
-            };
-            &own
-        }
-    };
     let north = match vps.iter().any(|v| matches!(v.1.view, ViewRef::Plan { .. })) {
         true => super::North::of(m, &s.standard, ctx, north_of_set(&s))?,
         false => None,
@@ -1001,11 +1010,17 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
     for (k, ((vid, v), d)) in vps.iter().zip(&views).enumerate() {
         // marks go before cropping: whatever does not fit the viewport is clipped together with the view
         // an enlarged stair shows the section that cuts it
+        let part = part_of(*vid);
         let through = match (&content, v.crop) {
             (Some(Content::Enlarged), Some(c)) => super::dset_content::sections_through_stairs(d, c, &refs.defs),
             (c, _) if c.as_ref().is_none_or(Content::marks_views) => refs.defs.clone(),
             _ => vec![],
         };
+        let through = match part {
+            Some(p) => through.into_iter().filter(|d| super::output::on_part(&d.1, p.part())).collect(),
+            None => through,
+        };
+        let edge = part.map_or(rects[k], |p| super::output::part_rect(&dr, k, p, rects[k]));
         if !through.is_empty() {
             section_marks(
                 &mut dr,
@@ -1015,7 +1030,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
                 pens.as_ref(),
                 &through,
                 &refs.placements,
-                rects[k],
+                edge,
             )?;
         }
         if content.as_ref().is_none_or(|c| *c == Content::Floor) {
@@ -1025,8 +1040,13 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             };
             super::dset_callout::draw(&mut dr, k, id, v, &on, &refs.callouts, rects[k]);
         }
-        if v.crop.is_some() {
-            dr.clip(k, rects[k]);
+        match part {
+            Some(p) => {
+                p.clip(&mut dr, k, rects[k]);
+                p.match_lines(&mut dr, k, rects[k], ctx);
+            }
+            None if v.crop.is_some() => dr.clip(k, rects[k]),
+            None => {}
         }
         let below = title_rect(&dr.marks, k, rects[k]);
         let mut pen = Pen {
@@ -1045,6 +1065,9 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
                 north: north.clone(),
             };
             plan_annotations(&mut pen, below, &s.standard, &v.title, &pm);
+        }
+        if let (Some(p), Some(w)) = (part, &wholes[k]) {
+            p.key(&mut dr, k, below, w, ctx);
         }
         let shift = keep_in_area(&dr.marks, k, &area);
         if shift != [0.0, 0.0] {

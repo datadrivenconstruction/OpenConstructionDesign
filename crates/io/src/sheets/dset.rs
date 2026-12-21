@@ -316,10 +316,12 @@ pub(super) fn lone_view(
     marks: &PlanMarks,
     clip: bool,
     titles: bool,
+    part: Option<&PartOf>,
 ) -> Result<(SheetDrawing, [f64; 4]), SheetError> {
     let mut shown = d.clone();
     super::dset_area::localize_finish(&mut shown, ctx.text);
     let d = &shown;
+    let views: Vec<SectionSpec> = views.iter().filter(|s| part.is_none_or(|p| super::output::on_part(s, p.placed.part()))).cloned().collect();
     let bx = d.bbox;
     let w = (bx[2] - bx[0]) * 1000.0 / scale + 2.0 * PAD;
     let h = (bx[3] - bx[1]) * 1000.0 / scale + 2.0 * PAD;
@@ -344,9 +346,15 @@ pub(super) fn lone_view(
         words: Some(ctx.text),
     };
     let mut dr = compose_styled(&spec, &[])?;
-    super::output::plan_view_marks(&mut dr, 0, standard, pens, scale, views)?;
-    if clip {
-        dr.clip(0, rect);
+    let edge = part.map(|p| super::output::part_rect(&dr, 0, &p.placed, rect));
+    super::output::plan_view_marks(&mut dr, 0, standard, pens, scale, &views, edge)?;
+    match part {
+        Some(p) => {
+            p.placed.clip(&mut dr, 0, rect);
+            p.placed.match_lines(&mut dr, 0, rect, ctx);
+        }
+        None if clip => dr.clip(0, rect),
+        None => {}
     }
     if !titles {
         return Ok((dr, rect));
@@ -358,6 +366,9 @@ pub(super) fn lone_view(
     };
     view_title(&mut pen, below, "00", title, scale);
     plan_annotations(&mut pen, below, standard, title, marks);
+    if let Some(p) = part {
+        p.placed.key(&mut dr, 0, below, &p.whole, ctx);
+    }
     Ok((dr, rect))
 }
 
@@ -376,6 +387,23 @@ pub fn footprint(
     marks: &PlanMarks,
     crop: Option<[f64; 4]>,
 ) -> Result<Foot, SheetError> {
+    foot_of(d, scale, standard, pens, ctx, title, views, marks, crop, None)
+}
+
+/// [`footprint`] of a whole view or of one part of it.
+#[allow(clippy::too_many_arguments)]
+fn foot_of(
+    d: &PlanView,
+    scale: f64,
+    standard: &str,
+    pens: Option<&super::PenSet>,
+    ctx: &Ctx,
+    title: &str,
+    views: &[SectionSpec],
+    marks: &PlanMarks,
+    crop: Option<[f64; 4]>,
+    part: Option<&PartOf>,
+) -> Result<Foot, SheetError> {
     let mut d = d.clone();
     d.bbox = match crop {
         // the lone view pads its box, a cropped viewport has no pad
@@ -385,7 +413,7 @@ pub fn footprint(
         }
         None => extent_with_pens(&d, scale, standard, pens),
     };
-    let (dr, rect) = lone_view(&d, scale, standard, pens, ctx, title, views, marks, crop.is_some(), true)?;
+    let (dr, rect) = lone_view(&d, scale, standard, pens, ctx, title, views, marks, crop.is_some(), true, part)?;
     let c = [rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0];
     let mut bb = [rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]];
     for (vp, m) in &dr.marks {
@@ -1016,12 +1044,20 @@ fn framed(m: &Model, view: &DsetRef, spec: Option<&SectionSpec>, d: &PlanView, s
     Ok((b, cut.then_some(Crop::Building)))
 }
 
+/// The part of a view an item is, and the view drawn whole, for its key.
+pub(super) struct PartOf {
+    placed: super::view_part::PlacedPart,
+    whole: std::rc::Rc<PlanView>,
+}
+
 struct Item {
     view: DsetRef,
     title: String,
     /// Without the site elements when `crop` is `Building`.
     draw: PlanView,
     crop: Option<Crop>,
+    /// One part of a view that does not fit a sheet whole.
+    part: Option<PartOf>,
     /// Footprints and crops measured so far, by scale: each one composes the view once.
     seen: std::cell::RefCell<Vec<(f64, Foot, Option<[f64; 4]>)>>,
     /// Sections and elevations a plan marks.
@@ -1064,7 +1100,7 @@ fn measured(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: 
     }
     go_on()?;
     let crop = crop_box(i, scale, std, pens, ctx)?;
-    let f = footprint(&i.draw, scale, std, pens, ctx, &i.title, &i.shows, &i.marks, crop)?;
+    let f = foot_of(&i.draw, scale, std, pens, ctx, &i.title, &i.shows, &i.marks, crop, i.part.as_ref())?;
     i.seen.borrow_mut().push((scale, f, crop));
     Ok((f, crop))
 }
@@ -1080,32 +1116,35 @@ fn crop_box(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: 
     match i.crop {
         None => Ok(None),
         Some(Crop::View(c) | Crop::Own(c)) => Ok(Some(c)),
-        Some(Crop::Building) => {
-            let mut d = i.draw.clone();
-            d.bbox = extent_with_pens(&d, scale, std, pens);
-            let (dr, rect) = lone_view(&d, scale, std, pens, ctx, &i.title, &i.shows, &i.marks, false, false)?;
-            let mut bb = [rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]];
-            for (vp, mk) in &dr.marks {
-                if *vp == Some(0) {
-                    let b = mark_box(mk);
-                    grow(&mut bb, [b[0], b[1]]);
-                    grow(&mut bb, [b[2], b[3]]);
-                }
-            }
-            // paper mm about the viewport centre to model metres about the view's centre
-            let c = [rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0];
-            let mc = [(d.bbox[0] + d.bbox[2]) / 2.0, (d.bbox[1] + d.bbox[3]) / 2.0];
-            let k = scale / 1000.0;
-            // a hair more, so a text on the edge is not dropped by rounding
-            let e = 0.5;
-            Ok(Some([
-                mc[0] + (bb[0] - e - c[0]) * k,
-                mc[1] + (bb[1] - e - c[1]) * k,
-                mc[0] + (bb[2] + e - c[0]) * k,
-                mc[1] + (bb[3] + e - c[1]) * k,
-            ]))
+        Some(Crop::Building) => whole_box(i, scale, std, pens, ctx).map(Some),
+    }
+}
+
+/// The model box of view `i` at 1:`scale` with every mark but its title and the notes under it.
+fn whole_box(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx) -> Result<[f64; 4], SheetError> {
+    let mut d = i.draw.clone();
+    d.bbox = extent_with_pens(&d, scale, std, pens);
+    let (dr, rect) = lone_view(&d, scale, std, pens, ctx, &i.title, &i.shows, &i.marks, false, false, None)?;
+    let mut bb = [rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]];
+    for (vp, mk) in &dr.marks {
+        if *vp == Some(0) {
+            let b = mark_box(mk);
+            grow(&mut bb, [b[0], b[1]]);
+            grow(&mut bb, [b[2], b[3]]);
         }
     }
+    // paper mm about the viewport centre to model metres about the view's centre
+    let c = [rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0];
+    let mc = [(d.bbox[0] + d.bbox[2]) / 2.0, (d.bbox[1] + d.bbox[3]) / 2.0];
+    let k = scale / 1000.0;
+    // a hair more, so a text on the edge is not dropped by rounding
+    let e = 0.5;
+    Ok([
+        mc[0] + (bb[0] - e - c[0]) * k,
+        mc[1] + (bb[1] - e - c[1]) * k,
+        mc[0] + (bb[2] + e - c[0]) * k,
+        mc[1] + (bb[3] + e - c[1]) * k,
+    ])
 }
 
 fn feet(items: &[&Item], scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx) -> Result<Vec<Foot>, SheetError> {
@@ -1216,10 +1255,16 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         ctx,
         site: &site,
     };
-    let (mut view_sheets, plan_scales) = plan_sheets(&plan_items, &plan_scales, &lay)?;
+    let mut cut = Cut::default();
+    let (mut view_sheets, plan_scales) = plan_sheets(&plan_items, &plan_scales, &lay, &mut cut)?;
     let names: Vec<&str> = secs.iter().map(|s| s.name.as_str()).collect();
-    view_sheets.extend(packed_sheets(&sec_items, "sections", &names, &sec_scales, &lay)?);
-    view_sheets.extend(packed_sheets(&elev_items, "elevations", &[], &elev_scales, &lay)?);
+    view_sheets.extend(packed_sheets(&sec_items, "sections", &names, &sec_scales, &lay, &mut cut)?);
+    view_sheets.extend(packed_sheets(&elev_items, "elevations", &[], &elev_scales, &lay, &mut cut)?);
+    if !cut.notes.is_empty() && !cut.over {
+        let too_big = text("dset.warn.too_big");
+        warnings.retain(|w| *w != too_big);
+    }
+    warnings.append(&mut cut.notes);
     let skipped = scope.add_sheets(m, &lay, &plans, &plan_items, &ends, &sec_items, &mut view_sheets)?;
     if scope.enlarges() {
         let levels: Vec<i64> = plans.iter().map(|p| p.0).collect();
@@ -1467,6 +1512,7 @@ fn plan_items(
             title,
             draw,
             crop,
+            part: None,
             seen: Default::default(),
             shows: ends.to_vec(),
             marks: PlanMarks {
@@ -1504,6 +1550,7 @@ fn view_items(
             },
             draw,
             crop,
+            part: None,
             seen: Default::default(),
             shows: vec![],
             marks: PlanMarks::default(),
@@ -1562,7 +1609,8 @@ fn choose_fit(
     let reg = Region::of(&opt.standard, &paper)?.under(rev_h);
     let coarser = SCALES.iter().copied().filter(|&s| s > plan_scale);
     let mut view_scale = None;
-    for s in std::iter::once(plan_scale).chain(coarser) {
+    // a scale asked for is kept: a view too large for it is drawn in parts
+    for s in std::iter::once(plan_scale).chain(coarser.filter(|_| opt.scale.is_none())) {
         if feet(views, s, &opt.standard, pens, ctx)?
             .iter()
             .all(|f| reg.fits(f))
@@ -1575,7 +1623,10 @@ fn choose_fit(
         if !warnings.contains(&too_big) {
             warnings.push(too_big);
         }
-        SCALES.iter().copied().fold(plan_scale, f64::max)
+        match opt.scale {
+            Some(s) => s,
+            None => SCALES.iter().copied().fold(plan_scale, f64::max),
+        }
     });
     Ok(Fit {
         plan_scale,
@@ -1746,6 +1797,128 @@ fn arrange(items: &[&Item], scales: &[f64], apart: bool, lay: &stage::Lay) -> Re
     })
 }
 
+/// What became of the views larger than every paper: a note on each one drawn in parts, and
+/// whether one is left that runs over its sheet.
+#[derive(Default)]
+struct Cut {
+    notes: Vec<String>,
+    over: bool,
+}
+
+/// The most sheets one view is spread over.
+const MOST_PARTS: usize = 24;
+
+/// The parts of each view that fits no paper at its scale (nor, where the scale is free, at any
+/// coarser one), and their scale; None for a view that is drawn whole.
+fn in_parts(items: &[&Item], scales: &[f64], lay: &stage::Lay, cut: &mut Cut) -> Result<Vec<Option<(f64, Vec<Item>)>>, SheetError> {
+    let fits = |i: &Item, s: f64| -> Result<bool, SheetError> {
+        for p in lay.papers {
+            if may_fit(i, s, &p.reg) && p.reg.fits(&lay.foot(i, s)?) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    };
+    let mut out = vec![];
+    for (i, &own) in items.iter().zip(scales) {
+        let last = STEPS[STEPS.len() - 1].max(own);
+        let scale = if lay.free { last } else { own };
+        if fits(i, own)? || (scale > own && fits(i, scale)?) {
+            out.push(None);
+            continue;
+        }
+        let made = match i.crop {
+            Some(Crop::Own(_)) => None,
+            _ => parts_of(i, scale, lay)?,
+        };
+        match &made {
+            Some(p) => {
+                let s = (lay.ctx.text)("dset.note.parts");
+                cut.notes.push(s.replace("{view}", &i.title).replace("{scale}", &format!("1:{scale}")).replace("{n}", &p.len().to_string()));
+            }
+            None => cut.over = true,
+        }
+        out.push(made.map(|p| (scale, p)));
+    }
+    Ok(out)
+}
+
+/// View `i` at 1:`scale` in the fewest parts that each have a sheet; all take one place on it, so
+/// the drawing runs on level from sheet to sheet.
+fn parts_of(i: &Item, scale: f64, lay: &stage::Lay) -> Result<Option<Vec<Item>>, SheetError> {
+    let drawn = lay.at(i, scale)?;
+    let i = drawn.as_deref().unwrap_or(i);
+    let all = match i.crop {
+        Some(Crop::View(c) | Crop::Own(c)) => c,
+        _ => whole_box(i, scale, lay.std, lay.pens, lay.ctx)?,
+    };
+    let mm = scale / 1000.0;
+    let whole = std::rc::Rc::new(i.draw.clone());
+    let (dx, dy) = super::view_part::AROUND;
+    for count in 2..=MOST_PARTS {
+        for ny in (1..=count).filter(|ny| count % ny == 0) {
+            let nx = count / ny;
+            for p in lay.papers {
+                let (w, h) = (p.reg.right() - p.reg.left(), p.reg.top() - p.reg.bottom());
+                let room = |full: f64, less: f64, n: usize| if n > 1 { (full - less) * mm } else { full * mm };
+                let room = (room(w, dx, nx), room(h, dy, ny));
+                let Some(parts) = ddc_model::view_parts::split(&i.draw, all, nx, ny, room, super::view_part::LAP * mm, mm) else {
+                    continue;
+                };
+                let items: Vec<Item> = parts.iter().enumerate().map(|(k, q)| part_item(i, k, q, &parts, &whole, lay)).collect();
+                let feet = items.iter().map(|x| lay.foot(x, scale)).collect::<Result<Vec<_>, _>>()?;
+                let most = feet.iter().fold(Foot { l: 0.0, r: 0.0, b: 0.0, t: 0.0 }, |a, f| Foot { l: a.l.max(f.l), r: a.r.max(f.r), b: a.b.max(f.b), t: a.t.max(f.t) });
+                if p.reg.fits(&most) {
+                    for x in &items {
+                        x.seen.borrow_mut().iter_mut().for_each(|s| s.1 = most);
+                    }
+                    return Ok(Some(items));
+                }
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// Part `k` of view `i` as an item of its own.
+fn part_item(i: &Item, k: usize, part: &ddc_model::view_parts::Part, parts: &[ddc_model::view_parts::Part], whole: &std::rc::Rc<PlanView>, lay: &stage::Lay) -> Item {
+    let title = (lay.ctx.text)("dset.part.title");
+    Item {
+        view: i.view,
+        title: title.replace("{name}", &i.title).replace("{n}", &(k + 1).to_string()).replace("{total}", &parts.len().to_string()),
+        draw: ddc_model::view_parts::show(&i.draw, part),
+        crop: Some(Crop::Own(part.crop)),
+        part: Some(PartOf { placed: super::view_part::PlacedPart::planned(k, parts), whole: whole.clone() }),
+        seen: Default::default(),
+        shows: i.shows.clone(),
+        marks: i.marks.clone(),
+        again: None,
+    }
+}
+
+/// The views as they are placed, a view in parts by its parts: each with the view it comes from
+/// and its scale.
+fn spread<'a>(items: &[&'a Item], scales: &[f64], made: &'a [Option<(f64, Vec<Item>)>]) -> (Vec<&'a Item>, Vec<usize>, Vec<f64>) {
+    let (mut refs, mut of, mut at) = (vec![], vec![], vec![]);
+    for (k, i) in items.iter().enumerate() {
+        match &made[k] {
+            Some((s, parts)) => {
+                for p in parts {
+                    refs.push(p);
+                    of.push(k);
+                    at.push(*s);
+                }
+            }
+            None => {
+                refs.push(*i);
+                of.push(k);
+                at.push(scales[k]);
+            }
+        }
+    }
+    (refs, of, at)
+}
+
 /// The viewports of a page of `items`.
 fn on_page(p: &Page, items: &[&Item], scales: &[f64], lay: &stage::Lay) -> Result<Vec<DsetViewport>, SheetError> {
     p.views.iter().map(|&(i, c)| lay.viewport(items[i], c, scales[i])).collect()
@@ -1753,17 +1926,26 @@ fn on_page(p: &Page, items: &[&Item], scales: &[f64], lay: &stage::Lay) -> Resul
 
 /// One sheet per plan item, keyed by its first level; a typical floor lists its levels. Also the
 /// scales of the plans.
-fn plan_sheets(items: &[(Item, Vec<i64>)], scales: &[f64], lay: &stage::Lay) -> Result<(Vec<ViewSheet>, Vec<f64>), SheetError> {
+fn plan_sheets(items: &[(Item, Vec<i64>)], scales: &[f64], lay: &stage::Lay, cut: &mut Cut) -> Result<(Vec<ViewSheet>, Vec<f64>), SheetError> {
     let refs: Vec<&Item> = items.iter().map(|i| &i.0).collect();
-    let (pages, scales) = arrange(&refs, scales, true, lay)?;
+    let made = in_parts(&refs, scales, lay, cut)?;
+    let (refs, of, scales) = spread(&refs, scales, &made);
+    let (pages, scales) = arrange(&refs, &scales, true, lay)?;
     let mut out = vec![];
-    for ((i, lvs), p) in items.iter().zip(&pages) {
+    let mut own = vec![0.0; items.len()];
+    for (k, p) in pages.iter().enumerate() {
+        let (i, lvs) = (refs[k], &items[of[k]].1);
+        let first = k == 0 || of[k - 1] != of[k];
+        if first {
+            own[of[k]] = scales[k];
+        }
+        let nth = k - of.partition_point(|&o| o < of[k]);
         let typical = (lvs.len() > 1).then(|| {
             let ids: Vec<String> = lvs.iter().map(|l| l.to_string()).collect();
             ids.join(",")
         });
         out.push(ViewSheet {
-            key: format!("plan:{}", lvs[0]),
+            key: if first { format!("plan:{}", lvs[0]) } else { format!("plan:{}:{}", lvs[0], nth + 1) },
             name: i.title.clone(),
             viewports: on_page(p, &refs, &scales, lay)?,
             typical,
@@ -1771,19 +1953,22 @@ fn plan_sheets(items: &[(Item, Vec<i64>)], scales: &[f64], lay: &stage::Lay) -> 
             ..Default::default()
         });
     }
-    Ok((out, scales))
+    Ok((out, own))
 }
 
 /// Views packed onto as few sheets as they fit, each at its own scale (`scales`, by item
 /// index), keyed `<key>:<page>`; section sheets name the sections they hold (`names`, likewise).
-fn packed_sheets(items: &[Item], key: &str, names: &[&str], scales: &[f64], lay: &stage::Lay) -> Result<Vec<ViewSheet>, SheetError> {
+fn packed_sheets(items: &[Item], key: &str, names: &[&str], scales: &[f64], lay: &stage::Lay, cut: &mut Cut) -> Result<Vec<ViewSheet>, SheetError> {
     let refs: Vec<&Item> = items.iter().collect();
-    let (pages, scales) = arrange(&refs, scales, false, lay)?;
+    let made = in_parts(&refs, scales, lay, cut)?;
+    let (refs, of, scales) = spread(&refs, scales, &made);
+    let (pages, scales) = arrange(&refs, &scales, false, lay)?;
     let mut out = vec![];
     for (k, page) in pages.iter().enumerate() {
         let mut nm = (lay.ctx.text)(&format!("dset.sheet.{key}"));
         if !names.is_empty() {
-            let on: Vec<&str> = page.views.iter().map(|&(i, _)| names[i]).collect();
+            let mut on: Vec<&str> = page.views.iter().map(|&(i, _)| names[of[i]]).collect();
+            on.dedup();
             nm = format!("{nm} {}", on.join(", "));
         }
         out.push(ViewSheet {

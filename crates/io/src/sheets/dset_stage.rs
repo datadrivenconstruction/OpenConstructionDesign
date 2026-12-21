@@ -478,6 +478,7 @@ fn drawn(m: &Model, lay: &Lay, level: i64, z: &[f64], c: &Content, scale: f64, d
         title,
         draw,
         crop,
+        part: None,
         seen: Default::default(),
         shows: vec![],
         marks: PlanMarks {
@@ -696,7 +697,7 @@ fn rooms_of(m: &Model, level: i64) -> Result<Vec<(i64, String, String)>, SheetEr
 
 /// Items cut to their own crop, packed on sheets `<key>:<n>`.
 fn part_sheets(lay: &Lay, items: &[Item], scales: &[f64], key: &str, c: &Content) -> Result<Vec<ViewSheet>, SheetError> {
-    let mut v = packed_sheets(items, key, &[], scales, &Lay { fine: false, ..*lay })?;
+    let mut v = packed_sheets(items, key, &[], scales, &Lay { fine: false, ..*lay }, &mut Cut::default())?;
     v.iter_mut().for_each(|s| s.content = Some(c.clone()));
     Ok(v)
 }
@@ -753,6 +754,7 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item]) -> Result<Vec<ViewShee
             title: lay.text(&format!("dset.title.detail_{what}")),
             draw,
             crop: Some(Crop::Own(crop)),
+            part: None,
             seen: Default::default(),
             shows: vec![],
             marks: PlanMarks::default(),

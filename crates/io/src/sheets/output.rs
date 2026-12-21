@@ -594,9 +594,21 @@ pub(super) fn plan_view_marks(
     pens: Option<&super::PenSet>,
     scale: f64,
     specs: &[SectionSpec],
+    crop: Option<[f64; 4]>,
 ) -> Result<(), SheetError> {
     let marks: Vec<_> = specs.iter().map(|s| (s, None)).collect();
-    marks_on(dr, k, standard, pens, scale, &marks, None)
+    marks_on(dr, k, standard, pens, scale, &marks, crop)
+}
+
+/// Whether part `p` of a plan carries the mark of view `s`: a section on every part it cuts, an
+/// elevation where its middle is.
+pub(super) fn on_part(s: &SectionSpec, p: &ddc_model::view_parts::Part) -> bool {
+    s.kind == ViewKind::Section || p.faces(((s.a.0 + s.b.0) / 2.0, (s.a.1 + s.b.1) / 2.0))
+}
+
+/// The box section marks keep to on a part: they reach its match lines.
+pub(super) fn part_rect(dr: &super::SheetDrawing, k: usize, p: &super::view_part::PlacedPart, rect: [f64; 4]) -> [f64; 4] {
+    p.marks_rect(dr, k, rect, 2.0 * HEAD_R + 2.0)
 }
 
 fn marks_on(

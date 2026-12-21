@@ -72,6 +72,7 @@ mod tests;
 mod tests_output;
 #[cfg(test)]
 mod tests_area_plan;
+mod view_part;
 mod view_style;
 
 pub use anno::{anno_fmt, view_anno_fmt, AnnoFmt};

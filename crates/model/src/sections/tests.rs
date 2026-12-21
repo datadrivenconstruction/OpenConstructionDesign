@@ -882,3 +882,28 @@ fn a_solid_too_heavy_for_a_view_is_drawn_and_counted() {
     assert_eq!(seen(1000), [true, true, true, false]);
     assert_eq!(m.view_overload_within(1000).unwrap(), 1);
 }
+
+#[test]
+fn an_axis_stands_in_a_section_only_where_it_reaches_it() {
+    let (m, _) = house();
+    let g = |label: &str, a: (f64, f64), b: (f64, f64)| GridAxis { label: label.into(), a, b };
+    let grids = [
+        g("through", (2.0, -1.0), (2.0, 5.0)),
+        g("behind", (4.0, 3.0), (4.0, 5.0)),
+        g("before", (5.0, -9.0), (5.0, 0.5)),
+        g("far off", (40.0, -1.0), (40.0, 5.0)),
+        g("other wing", (0.0, 20.0), (9.0, 29.0)),
+        g("along", (0.0, 1.0), (6.0, 1.0)),
+    ];
+    let s = SectionSpec { kind: ViewKind::Section, name: "A".into(), a: (-1.0, 2.0), b: (7.0, 2.0), depth: 0.0, far_clip: false };
+    let v = m.section_view(&s, &grids).unwrap();
+    let on: Vec<(&str, f64)> = v
+        .prims
+        .iter()
+        .filter_map(|p| match p {
+            ViewPrim::Grid { label, a, .. } => Some((label.as_str(), a.0)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(on, [("through", 3.0), ("behind", 5.0)]);
+}

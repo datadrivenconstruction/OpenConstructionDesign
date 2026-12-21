@@ -853,13 +853,9 @@ impl Model {
             if gl < 1e-9 {
                 continue;
             }
-            let cr = u.cross(gd * (1.0 / gl));
-            // Axes nearly parallel to the view line (< ~6°) are not shown.
-            if cr.abs() < 0.1 {
+            let Some(s) = axis_in_view(a, u, ga, gb, ext).filter(|s| *s >= bb[0] - ext && *s <= bb[2] + ext) else {
                 continue;
-            }
-            // a + u·s = ga + gd·t  ⇒  s = (ga − a)×gd / (u×gd)
-            let s = (ga - a).cross(gd) / u.cross(gd);
+            };
             prims.push(ViewPrim::Grid {
                 label: g.label.clone(),
                 a: (s, z0 - ext),
@@ -872,6 +868,25 @@ impl Model {
         }
         Ok(PlanView { prims, bbox: bb })
     }
+}
+
+/// Where axis `ga`-`gb` stands in the view along `u` from `a`: where it meets the view plane, or,
+/// square to the view and wholly behind the plane, where it is seen. None for an axis that ends
+/// short of the plane by more than `ext`, or runs nearly along it.
+fn axis_in_view(a: V2, u: V2, ga: V2, gb: V2, ext: f64) -> Option<f64> {
+    let gd = gb - ga;
+    let gd = gd * (1.0 / gd.len());
+    let cr = u.cross(gd);
+    // nearly parallel to the view line (< ~6 degrees)
+    if cr.abs() < 0.1 {
+        return None;
+    }
+    let n = v2(-u.y, u.x);
+    let (d0, d1) = ((ga - a).dot(n), (gb - a).dot(n));
+    let meets = d0.min(d1) <= ext && d0.max(d1) >= -ext;
+    let behind = d0.min(d1) > 0.0 && cr.abs() > 0.999;
+    // a + u*s = ga + gd*t  =>  s = (ga - a) x gd / (u x gd)
+    (meets || behind).then(|| (ga - a).cross(gd) / cr)
 }
 
 /// The upright panes of glass an elevation sees in full, as rectangles in the view.
