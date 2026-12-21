@@ -6,6 +6,7 @@
 
 use std::collections::BTreeMap;
 
+use ddc_model::cut_join::CutEdge;
 use ddc_model::{LineClass, PlanView, Side, TagCat, ViewPrim};
 use serde_json::Value;
 
@@ -922,6 +923,10 @@ pub fn compose_stamped(
         let (grid_dash, hidden_dash) = (draw_std::dash_for(&dash, wt.thin), draw_std::dash_for(&hidden, wt.thin));
         let rect = vp.rect.unwrap_or([ix, iy + sh, iw, ih - sh]);
         let bb = vp.view.bbox;
+        // what a section cuts is drawn as it meets, each shared line once
+        let cuts = vp.view.prims.iter().any(|p| matches!(p, ViewPrim::SectionCut { .. }));
+        let joined = cuts.then(|| ddc_model::cut_join::join(&vp.view.prims));
+        let prims = joined.as_ref().map_or(&vp.view.prims, |j| &j.prims);
         let model_c = [(bb[0] + bb[2]) / 2.0, (bb[1] + bb[3]) / 2.0];
         let sheet_c = [rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0];
         // Model in metres, sheet in mm: 1 m of model = 1000/denominator sheet mm.
@@ -947,10 +952,10 @@ pub fn compose_stamped(
         // chain figures go first: they stay on their lines, tags have room to move
         let mut chain_texts: Vec<annot::Pending> = vec![];
         let mut bubbles_at: Vec<[f64; 4]> = vec![];
-        let chains = outer_chains(&vp.view.prims, &tf, num(&dim, "first"), num(&dim, "step"));
+        let chains = outer_chains(prims, &tf, num(&dim, "first"), num(&dim, "step"));
         // the middle of every chain along it: a figure too wide for its size stands on the outer side
         let mut middle: BTreeMap<(Side, u8), ([f64; 2], f64)> = BTreeMap::new();
-        for p in &vp.view.prims {
+        for p in prims {
             if let ViewPrim::Dim { side, chain, a, b, .. } = p {
                 let (pa, pb) = (tf(*a), tf(*b));
                 let e = middle.entry((*side, *chain)).or_default();
@@ -964,13 +969,13 @@ pub fn compose_stamped(
         let mut seen_edges = std::collections::HashSet::new();
         let style = styles.get(k).and_then(|s| s.as_ref());
         let first = pen.out.len();
-        let walls = declutter::cut_edges(&vp.view.prims, &tf);
+        let walls = declutter::cut_edges(prims, &tf);
         let mut blocks: Vec<[f64; 4]> = vec![];
         let quiet = |p: &ViewPrim| style.is_some_and(|s| s.is_quiet(p));
-        let soft = declutter::seen_edges(&vp.view.prims, &quiet, &tf);
+        let soft = declutter::seen_edges(prims, &quiet, &tf);
         // the background of a building drawing goes first, so the building covers it
-        let back = vp.view.prims.iter().filter(|p| quiet(p));
-        for p in back.chain(vp.view.prims.iter().filter(|p| !quiet(p))) {
+        let back = prims.iter().enumerate().filter(|(_, p)| quiet(p));
+        for (at, p) in back.chain(prims.iter().enumerate().filter(|(_, p)| !quiet(p))) {
             let first_mark = pen.out.len();
             let paint = style.and_then(|s| s.paint_of(p));
             // under the hatch: the override fill; at a small scale a solid fill replaces it
@@ -1193,8 +1198,13 @@ pub fn compose_stamped(
                             hatch_section(&mut pen, &rs, material, BUILT.contains(table), &hatch_rules, style, wt.hatch, hatch_k);
                         }
                     }
-                    for r in rs {
-                        pen.line(r, true, wt.cut, CUT);
+                    for l in joined.iter().flat_map(|j| &j.lines[at]) {
+                        let w = match l.kind {
+                            CutEdge::Outer => wt.cut,
+                            CutEdge::Joint => wt.outline,
+                            CutEdge::Layer => wt.thin,
+                        };
+                        pen.line(l.pts.iter().map(|&q| tf(q)).collect(), l.closed, w, CUT);
                     }
                 }
                 ViewPrim::Edge { class, a, b, table, .. } => {
@@ -1365,7 +1375,7 @@ pub fn compose_stamped(
                 }
             }
         }
-        let facade = declutter::facade_edges(&vp.view.prims, &quiet, &tf);
+        let facade = declutter::facade_edges(prims, &quiet, &tf);
         for ring in declutter::contours(&facade) {
             pen.line(ring, true, wt.cut, PROJ);
         }
