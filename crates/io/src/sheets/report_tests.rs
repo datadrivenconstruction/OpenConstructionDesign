@@ -658,3 +658,39 @@ fn a_building_of_any_length_finds_a_scale() {
     let scale: f64 = pics[0].caption.rsplit("1:").next().unwrap().trim().parse().unwrap();
     assert!(pics[0].sheet.width_mm <= 170.0 && scale >= 50_000.0, "{}", pics[0].caption);
 }
+
+#[test]
+fn load_combinations_are_listed_with_rule_and_never_as_checked() {
+    use ddc_model::{LoadCase, LoadCombo};
+    let mut m = Model::open(":memory:").unwrap();
+    let mut ids = vec![];
+    for (n, cat) in [("G", "permanent"), ("Q", "imposed_office")] {
+        let c = LoadCase {
+            id: 0,
+            name: n.into(),
+            category: cat.into(),
+            self_weight: false,
+            note: String::new(),
+            locked: false,
+            src: "manual".into(),
+        };
+        ids.push(m.add_load_case(&c).unwrap());
+    }
+    let c = LoadCombo {
+        id: 0,
+        name: "ULS 1".into(),
+        state: "uls".into(),
+        generated: true,
+        rule: Some("en1990-uk:6.10b lead=imposed".into()),
+        locked: false,
+        src: "generated".into(),
+        terms: vec![(ids[0], 1.25), (ids[1], 1.5)],
+    };
+    let id = m.add_load_combo(&c).unwrap();
+    let d = description(&m);
+    let v = known(&d, &format!("structure.combo.{id}"));
+    assert_eq!(v, "1.25 G + 1.5 Q; combo.report.rule; combo.report.check");
+    let row = d.sections.iter().flat_map(|s| &s.rows).find(|r| r.id == format!("structure.combo.{id}")).unwrap();
+    assert_eq!(row.label, "combo.report.label ULS 1 (combo.state.uls)");
+    assert_eq!(value(&d, "structure.system"), Fact::Gap);
+}

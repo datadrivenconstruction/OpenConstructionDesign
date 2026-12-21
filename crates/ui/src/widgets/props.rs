@@ -134,6 +134,7 @@ pub fn prop_row_marked<R>(
     add: impl FnOnce(&mut Ui) -> R,
 ) -> R {
     let r = row(ui, th);
+    crate::help_ctx::tag_response(r.resp.clone(), "panel.properties");
     if ai_changed {
         ui.painter().rect_filled(
             ai_marker_rect(r.resp.rect),

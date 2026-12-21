@@ -7,7 +7,7 @@
  "edit_status.mt.not_length": "Inte en längd: {text}",
  "edit_status.seed.level": "Våning 1",
  "edit_status.seed.wt_masonry": "Murverk 200",
- "edit_status.ed.opening_placed": "Öppning #{id} placerad",
+ "edit_status.ed.opening_placed": "{what} #{id}: placerad",
  "edit_status.ed.opening_not_placed": "Öppningen placerades inte: {e}",
  "edit_status.ed.no_opening": "Ingen sådan öppning",
  "edit_status.ed.no_host": "Öppningen saknar vägg",

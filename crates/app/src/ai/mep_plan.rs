@@ -22,6 +22,8 @@ pub enum MepOp {
     },
     /// Fixtures and devices from the library.
     Place(Vec<DeviceSpec>),
+    /// Services of the whole building: terminals, plant, risers and routes.
+    Layout(Box<super::services::Layout>),
 }
 
 impl MepOp {
@@ -47,7 +49,7 @@ impl MepOp {
             MepOp::Power { panel, devices, .. } => std::iter::once(comp(*panel))
                 .chain(devices.iter().map(|d| comp(d.0)))
                 .collect(),
-            MepOp::Place(_) => vec![],
+            MepOp::Place(_) | MepOp::Layout(_) => vec![],
         }
     }
 }
@@ -62,7 +64,7 @@ pub fn plan_of(m: &ddc_model::Model, op: &MepOp) -> Result<MepPlanned, PlanError
             level,
             variant,
         } => m.mep_plan_power(*panel, devices, *level, *variant)?,
-        MepOp::Place(_) => MepPlanned::default(),
+        MepOp::Place(_) | MepOp::Layout(_) => MepPlanned::default(),
     })
 }
 
@@ -137,6 +139,9 @@ pub fn compile(
             cx.declared.insert(("comp".to_string(), id));
         }
         return Ok(());
+    }
+    if let MepOp::Layout(l) = op {
+        return super::services::compile(cx, l, out);
     }
     let p = plan_of(&cx.ed.model, op)?;
     if p.build.runs.is_empty() {

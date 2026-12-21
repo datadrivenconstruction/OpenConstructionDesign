@@ -98,5 +98,7 @@
  "api.cmd.open_sample": "פתח את פרויקט הדוגמה",
  "api.cmd.list_versions": "הצג את הגרסאות השמורות של הפרויקט",
  "api.cmd.compare_versions": "השווה בין שתי גרסאות שמורות",
- "api.cmd.restore_version": "בקש לשחזר גרסה שמורה"
+ "api.cmd.restore_version": "בקש לשחזר גרסה שמורה",
+ "api.cmd.plan_rooms": "תוכניות קומה מרשימת חדרים, עם הנתונים שלהן",
+ "api.cmd.layout_services": "תכנון המערכות של הבניין כולו"
 }

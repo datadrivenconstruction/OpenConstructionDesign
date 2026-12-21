@@ -1,0 +1,12 @@
+family Ops Bolt
+category generic
+host floor
+param D length type 16mm
+param P length type 2mm
+param L length type 50mm
+param Turns number type = (L - 8mm) / P
+type "M16x50" D=16mm, P=2mm, L=50mm
+extrude Shank circle(0, 0, D / 2 - 1mm) z(0, L) mat("Steel")
+sweep Thread poly(0.3mm, -0.48 * P, 0.3mm, 0.48 * P, -1.1mm, 0) path(D / 2 - 1.1mm, 0, 2mm, arc(Turns * 360deg, 0, 0, Turns * P)) mat("Steel")
+extrude Head ngon(0, 0, 1.5 * D, 6) z(L - 1mm, L + 0.6 * D) mat("Steel")
+group Bolt parts(Shank, Thread, Head) union

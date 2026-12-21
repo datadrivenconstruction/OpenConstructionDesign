@@ -1,0 +1,146 @@
+{
+ "request": "Aluminium heat sink: a 100 x 80 x 5 mm base centred at the origin on z = 0 with twelve fins 2 mm thick and 30 mm high across its full depth (y), the first from x = -45, 8 mm apart, fin tops rounded 0.9 mm. Four 3.2 mm mounting holes at x = +-47.5, y = +-35. Fin height is the parameter; 40 mm as a second type.",
+ "expect": {
+  "size": [
+   100,
+   80,
+   35
+  ],
+  "parts": {
+   "base": {
+    "count": 1,
+    "each": [
+     100,
+     80,
+     5
+    ],
+    "material": "aluminium"
+   },
+   "fin": {
+    "count": 12,
+    "each": [
+     2,
+     80,
+     30
+    ],
+    "material": "aluminium"
+   }
+  },
+  "touch": [
+   [
+    "fin",
+    "base"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "FinH": 40
+    },
+    "size": [
+     100,
+     80,
+     45
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Heat sink",
+  "category": "equipment",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "FinH",
+    "type": "length",
+    "default": 30,
+    "min": 10,
+    "max": 80
+   },
+   {
+    "name": "Fins",
+    "type": "int",
+    "default": 12,
+    "min": 4,
+    "max": 20
+   },
+   {
+    "name": "Alu",
+    "type": "material",
+    "default": "Aluminium"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Base",
+    "extrude": {
+     "rect": [
+      -50,
+      -40,
+      50,
+      40
+     ]
+    },
+    "z": [
+     0,
+     5
+    ],
+    "mat": "Alu"
+   },
+   {
+    "name": "Fin",
+    "extrude": {
+     "rect": [
+      -45,
+      -40,
+      -43,
+      40
+     ]
+    },
+    "z": [
+     5,
+     "5+FinH"
+    ],
+    "mat": "Alu",
+    "round": [
+     0,
+     0.9
+    ],
+    "pattern": "array(Fins, 8mm, 0mm, 0mm)"
+   },
+   {
+    "name": "Mount",
+    "extrude": {
+     "circle": [
+      -47.5,
+      -35,
+      1.6
+     ]
+    },
+    "z": [
+     -1,
+     6
+    ],
+    "void": true,
+    "cuts": [
+     "Base"
+    ],
+    "pattern": "grid(2, 2, 95mm, 70mm)"
+   }
+  ],
+  "sizes": {
+   "params": [
+    "FinH"
+   ],
+   "rows": {
+    "30": [
+     30
+    ],
+    "40": [
+     40
+    ]
+   }
+  }
+ }
+}

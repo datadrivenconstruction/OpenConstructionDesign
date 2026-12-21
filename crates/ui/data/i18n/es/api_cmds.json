@@ -66,6 +66,7 @@
  "api.cmd.draft_status": "Estado del borrador del agente",
  "api.cmd.discard_draft": "Descartar el borrador del agente",
  "api.cmd.plan_status": "Estado de los lotes pendientes de Aplicar",
+ "api.cmd.journal_read": "Diario de cambios: quién, cuándo, qué",
  "api.cmd.plan_station": "Planificar una estación de metro a partir de sus reglas",
  "api.cmd.ops_dry_run": "Simular un paquete de operaciones",
  "api.cmd.ops_propose": "Proponer un paquete de operaciones para Aplicar",
@@ -77,6 +78,7 @@
  "api.cmd.list_versions": "Listar las versiones guardadas del proyecto",
  "api.cmd.compare_versions": "Comparar dos versiones guardadas",
  "api.cmd.restore_version": "Pedir restaurar una versión guardada",
+ "api.cmd.save_version": "Guardar una versión con nombre",
  "api.cmd.get_reference": "La referencia que la persona eligió en pantalla",
  "api.cmd.define_family": "Planificar una familia definida con datos estructurados",
  "api.cmd.create_geometry": "Planificar sólidos y masas a partir de operaciones de geometría",
@@ -98,5 +100,7 @@
  "api.cmd.list_groups": "Listar grupos de elementos con sus instancias y miembros",
  "api.cmd.list_boundary_links": "Listar los bordes del contorno y los muros que siguen",
  "api.cmd.render_sheet": "Imagen fuera de pantalla de una hoja de dibujo",
- "api.cmd.check_layout": "Espacio libre de puertas, accesibilidad y anchura de espacios"
+ "api.cmd.check_layout": "Espacio libre de puertas, accesibilidad y anchura de espacios",
+ "api.cmd.plan_rooms": "Plantas a partir de una lista de espacios, con sus cifras",
+ "api.cmd.layout_services": "Planificar las instalaciones de todo el edificio"
 }

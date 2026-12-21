@@ -22,17 +22,21 @@
 //!   click-demo roof|walls|mixed|wall|stair  a small house, that selected  focus NAME  the bar's value field
 //!   ui-mode ribbon|rail|minimal  the interface mode (not saved)
 //!   icon-style lines|solid|classic       the icon style of the toolbar (not saved)
-//!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty|restored|cost-warn|cost-stop|stopped|scene:NAME  a scripted conversation in the AI panel (no network; NAME from ai/ui/demo_buildings.json)
+//!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty|restored|cost-warn|cost-stop|stopped|scene:NAME  a scripted conversation in the AI panel (no network; NAME from ai/ui/demo_buildings.json or demo_frames.json, NAME+services with its building services)
 //!   ai-state after-clean|after-error|after-remarks|meter|details|cost-settings|cost-edit|settings-simple|settings-local|settings-advanced  a state of the finished demo turn (after `ai-apply` for after-*)
 //!   ids-demo report|fails|colour|editor  the Checks tab with the sample IDS (tests/shots/ids-pro/house.ids) kept and checked; `colour`: the views coloured by result
 //!   task-demo open|export  a long task in progress: the loading window of an IFC open, or the export card
 //!   ai-ask just_do|balanced|ask_more[:pin]  the AI ask level (`:pin` keeps it for the project)
 //!   frames N          passes before each shot     shot out.png    write the frame
 //!   onboard STEP      the first-start wizard on that step (0-based)
+//!   density compact|normal|comfortable|touch  the interface density (not saved)
+//!   ui-tour STEP      the interface tour on that step (1-8)
 //!   sheet-demo canvas|active|print|props|sets     demo sheets with a title block
 //!   library-demo simple|advanced|all|type2|turn  the library window with a family picked, words joined by +
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
 //!   issues-demo list|detail|form|bad   issues with assignees and due dates in the issues window
+//!   versions-demo list|named|compare|ghosts  a project with a named version, its history or its comparison
+//!   sleep MS          real time for background jobs, then two passes (at most a minute)
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
 //!   sample-demo house|block|office|hall  a whole building: layers, roof, footings, site, structure, services
 //!                     (`drawing-set` takes a STAGE: basic|permit|construction)
@@ -66,6 +70,7 @@
 //!   box X1,Y1 X2,Y2   drag a selection box on the plan, model metres
 //!   `shift+`, `ctrl+`, `alt+` before the first argument of at, tap, drag, box, scroll hold the key
 //!   key delete        any egui key name in any case: delete, F5, arrowleft, a
+//!   hide-cats A B    these categories hidden in 3D (window door other ...); none: all shown
 //!   sky PRESET|off    daylight of the realistic 3D style: morning, noon, evening, overcast
 //!   scene NAME        an acceptance scene (`shot_scenes`: tower, complib, all3d...) built in the editor
 //!   seq DIR           numbered frames f00000.png... go to DIR (ai-wait, shots, drag ... 1)
@@ -90,6 +95,8 @@ const SETUP: [&str; 5] = ["size", "scale", "lang", "theme", "open"];
 const ACTIONS: &[&str] = &[
     "cam",
     "sky",
+    "render",
+    "hide-cats",
     "error",
     "scroll",
     "drag",
@@ -114,8 +121,12 @@ const ACTIONS: &[&str] = &[
     "office-demo",
     "import",
     "onboard",
+    "density",
+    "ui-tour",
     "sheet-demo",
     "issues-demo",
+    "versions-demo",
+    "sleep",
     "update-demo",
     "library-demo",
     "sched-demo",
@@ -652,11 +663,21 @@ pub fn run(
                 let (eye, tgt) = (at(e)?, at(t)?);
                 look(&mut app.view.camera, eye, tgt);
             }
+            "hide-cats" => {
+                let cats: std::collections::BTreeSet<String> = s.arg.split_whitespace().map(String::from).collect();
+                app.view.nav.temp = (!cats.is_empty()).then_some(crate::view3d::TempCats::Hide(cats));
+            }
             "sky" => {
                 app.view.sky = match s.arg.as_str() {
                     "off" => None,
                     k => Some(ddc_render::SkyPreset::parse(k).ok_or_else(|| err("sky morning|noon|evening|overcast|off"))?),
                 };
+            }
+            "render" => {
+                let now = app.ed.model.view_gfx(ddc_model::ViewKey::ThreeD).map(|g| g.effective.render).unwrap_or_default();
+                let r = crate::render_look::parse_words(&now, &s.arg).map_err(|e| err(&e))?;
+                let op = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| m.set_view_render(ddc_model::ViewKey::ThreeD, r.clone())));
+                app.ed.run_op(op).map_err(|e| err(&e.to_string()))?;
             }
             "seq" => {
                 let d = path(&s.arg);
@@ -763,12 +784,23 @@ pub fn run(
                 r.pass(&mut app, vec![key(k, m)], 2);
                 r.mods.set(egui::Modifiers::NONE);
             }
+            "density" => {
+                if !ddc_ui::looks::DENSITIES.contains(&s.arg.as_str()) {
+                    return Err(err("density compact|normal|comfortable|touch"));
+                }
+                app.prefs.density = s.arg.clone();
+            }
+            "ui-tour" => {
+                let n: usize = s.arg.parse().map_err(|_| err("ui-tour STEP (1-8)"))?;
+                crate::help::ui_tour::open_at(n.max(1) - 1);
+            }
             "onboard" => {
                 let n = s.arg.parse().map_err(|_| err("onboard STEP"))?;
                 app.open_onboarding(n);
             }
             "sheet-demo" => crate::sheet_view::demo(&mut app, &s.arg)?,
             "issues-demo" => crate::issues_ui::demo(&mut app, &s.arg)?,
+            "versions-demo" => crate::collab::versions_win::demo(&mut app, &s.arg)?,
             "open-sheet" => {
                 let n: usize = s.arg.parse().map_err(|_| err("open-sheet N"))?;
                 let all = app.ed.model.sheets().map_err(|e| err(&e.to_string()))?;
@@ -995,6 +1027,16 @@ pub fn run(
             "frames" => r.frames = s.arg.parse().map_err(|_| err("frames N"))?,
             "wait" => {
                 r.pass(&mut app, vec![], s.arg.parse().map_err(|_| err("wait N"))?);
+            }
+            // background jobs (comparisons, ghosts) run in real time, not in passes
+            "sleep" => {
+                let ms: u64 = s.arg.parse().map_err(|_| err("sleep MS"))?;
+                if cfg!(target_arch = "wasm32") {
+                    return Err(err(&format!("sleep {ms}: the browser build cannot block")));
+                }
+                #[cfg(not(target_arch = "wasm32"))]
+                std::thread::sleep(std::time::Duration::from_millis(ms.min(60_000)));
+                r.pass(&mut app, vec![], 2);
             }
             _ => {
                 let px = r.pass(&mut app, vec![], r.frames);

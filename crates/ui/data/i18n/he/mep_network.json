@@ -3,8 +3,6 @@
  "cmd.mep.disconnect.desc": "מנתק מכשיר או קצה קו מהרשת. בחר את המחבר או את קצה הקו.",
  "cmd.mep.browser": "דפדפן מערכות",
  "cmd.mep.browser.desc": "מציג מערכות, זרימה וגדלים לכל קו, מכשירים וממצאי בדיקה פשוטים.",
- "fe.cat.air_terminal": "מפזרי אוויר",
- "fe.cat.electrical": "מכשירי חשמל",
  "tool.conduit": "צנרת",
  "tool.terminal": "מפזר אוויר",
  "tool.fixture": "כלי סניטרי",

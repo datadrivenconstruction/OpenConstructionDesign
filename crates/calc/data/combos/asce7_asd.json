@@ -1,0 +1,20 @@
+{
+ "id": "asce7-16-asd",
+ "base": "asce7-16-lrfd",
+ "title": "ASCE/SEI 7-16 allowable stress design (ASD)",
+ "countries": [],
+ "status": "sourced",
+ "note": "",
+ "rules": [
+  {"id": "2.4.1-1", "state": "uls", "terms": [{"sym": "D", "f": "1.0"}], "source": "ASCE7", "clause": "2.4.1 combination 1"},
+  {"id": "2.4.1-2", "state": "uls", "terms": [{"sym": "D", "f": "1.0"}, {"sym": "L", "f": "1.0", "req": true}], "source": "ASCE7", "clause": "2.4.1 combination 2"},
+  {"id": "2.4.1-3", "state": "uls", "terms": [{"sym": "D", "f": "1.0"}, {"sym": "Lr|S", "f": "1.0", "req": true}], "source": "ASCE7", "clause": "2.4.1 combination 3"},
+  {"id": "2.4.1-4", "state": "uls", "terms": [{"sym": "D", "f": "1.0"}, {"sym": "L", "f": "0.75", "req": true}, {"sym": "Lr|S", "f": "0.75", "req": true}], "source": "ASCE7", "clause": "2.4.1 combination 4"},
+  {"id": "2.4.1-5", "state": "uls", "terms": [{"sym": "D", "f": "1.0"}, {"sym": "W", "f": "0.6", "req": true}], "source": "ASCE7", "clause": "2.4.1 combination 5"},
+  {"id": "2.4.1-6", "state": "uls", "terms": [{"sym": "D", "f": "1.0"}, {"sym": "L", "f": "0.75"}, {"sym": "W", "f": "0.75*0.6", "req": true}, {"sym": "Lr|S", "f": "0.75"}], "source": "ASCE7", "clause": "2.4.1 combination 6"},
+  {"id": "2.4.1-7", "state": "uls", "terms": [{"sym": "D", "f": "0.6"}, {"sym": "W", "f": "0.6", "req": true}], "source": "ASCE7", "clause": "2.4.1 combination 7"},
+  {"id": "2.4.5-8", "state": "seismic", "terms": [{"sym": "D", "f": "1.0+0.14*SDS"}, {"sym": "E", "f": "0.7*rho", "req": true}], "source": "ASCE7", "clause": "2.4.5 combination 8, Ev = 0.2 SDS D, Eh = rho QE"},
+  {"id": "2.4.5-9", "state": "seismic", "terms": [{"sym": "D", "f": "1.0+0.105*SDS"}, {"sym": "E", "f": "0.525*rho", "req": true}, {"sym": "L", "f": "0.75"}, {"sym": "S", "f": "0.75"}], "source": "ASCE7", "clause": "2.4.5 combination 9"},
+  {"id": "2.4.5-10", "state": "seismic", "terms": [{"sym": "D", "f": "0.6-0.14*SDS"}, {"sym": "E", "f": "0.7*rho", "req": true}], "source": "ASCE7", "clause": "2.4.5 combination 10"}
+ ]
+}

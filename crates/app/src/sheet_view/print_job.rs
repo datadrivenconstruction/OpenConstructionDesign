@@ -217,6 +217,8 @@ struct Work {
     label: String,
     drawing: io::SheetDrawing,
     under: Vec<crate::drawing::sheets::Placed>,
+    /// Open markups of the sheet, on their own layer of the page.
+    marks: io::MarkupOverlay,
     pdf: Option<PathBuf>,
     svg: Option<PathBuf>,
 }
@@ -323,6 +325,7 @@ fn write_sheet(w: &Work, book: &mut Option<Book>, ev: &Sender<Event>) {
     if w.pdf.is_some() || w.svg.is_some() || book.is_some() {
         let mut page = w.drawing.to_pdf_sheet();
         crate::drawing::sheets::add_to(&mut page, &w.under);
+        w.marks.add_to(&mut page);
         if let Some(path) = &w.svg {
             let o = ddc_io::svg::Options {
                 title: w.label.clone(),
@@ -704,10 +707,18 @@ impl PrintJob {
                 let win = io::pictures::windows(&ed.model, item.id, &c);
                 let heavy = self.under.warnings(&win).map(|w| format!("{}: {w}", item.label));
                 self.out.warnings.extend(heavy);
+                let page = (c.drawing.width, c.drawing.height);
+                let marks = io::sheet_size(&ed.model, item.id)
+                    .and_then(|s| io::markup_overlay(&ed.model, item.id, s, page))
+                    .unwrap_or_else(|e| {
+                        self.out.warnings.push(format!("{}: {}", item.label, e.0));
+                        io::MarkupOverlay::default()
+                    });
                 self.pending = Some(ToWorker::Sheet(Box::new(Work {
                     label: item.label.clone(),
                     under: crate::drawing::sheets::place(&win, &self.under.list),
                     drawing: c.drawing,
+                    marks,
                     pdf: item.pdf.clone(),
                     svg: item.svg.clone(),
                 })));

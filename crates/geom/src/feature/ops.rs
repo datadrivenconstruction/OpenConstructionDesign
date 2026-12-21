@@ -98,6 +98,12 @@ pub fn standard() -> &'static Registry {
     R.get_or_init(|| standard_ops().into_iter().fold(Registry::empty(), Registry::with))
 }
 
+/// Tolerance scaled to the input body (see [`Tol::for_extent`]).
+pub(crate) fn tol(b: &Body) -> Tol {
+    let d = b.bbox().map_or(0.0, |(lo, hi)| (hi - lo).len());
+    Tol::for_extent(d, TOL)
+}
+
 fn err(e: gm::MassError) -> String {
     e.to_string()
 }
@@ -118,8 +124,8 @@ impl FeatureOp for Chamfer {
         (2, 2)
     }
     fn build(&self, b: &Body, f: &[u32], a: &[f64], op: u32) -> Result<Body, String> {
-        let e = gm::edge_between(b, f[0], f[1], 1e-7).map_err(err)?;
-        gm::chamfer(b, &e, a[0], op, TOL).map_err(err)
+        let e = gm::edge_between(b, f[0], f[1], tol(b).length).map_err(err)?;
+        gm::chamfer(b, &e, a[0], op, tol(b)).map_err(err)
     }
 }
 
@@ -149,8 +155,8 @@ impl FeatureOp for Fillet {
         if !(a[1].is_finite() && a[1] >= 2.0 && a[1] <= gm::MAX_SEG as f64) {
             return Err(format!("fillet segments must be 2..{}", gm::MAX_SEG));
         }
-        let e = gm::edge_between(b, f[0], f[1], 1e-7).map_err(err)?;
-        gm::fillet(b, &e, a[0], a[1].round() as usize, op, TOL).map_err(err)
+        let e = gm::edge_between(b, f[0], f[1], tol(b).length).map_err(err)?;
+        gm::fillet(b, &e, a[0], a[1].round() as usize, op, tol(b)).map_err(err)
     }
 }
 
@@ -173,7 +179,7 @@ impl FeatureOp for Shell {
         self.build_keyed(b, f, a, op, &mut vec![])
     }
     fn build_keyed(&self, b: &Body, f: &[u32], a: &[f64], op: u32, k: &mut gm::FaceKeys) -> Result<Body, String> {
-        gm::shell_keyed(b, a[0], f, op, k, TOL).map_err(err)
+        gm::shell_keyed(b, a[0], f, op, k, tol(b)).map_err(err)
     }
 }
 
@@ -196,7 +202,7 @@ impl FeatureOp for Offset {
         self.build_keyed(b, f, a, op, &mut vec![])
     }
     fn build_keyed(&self, b: &Body, f: &[u32], a: &[f64], op: u32, k: &mut gm::FaceKeys) -> Result<Body, String> {
-        gm::offset_faces_keyed(b, f, a[0], op, k, TOL).map_err(err)
+        gm::offset_faces_keyed(b, f, a[0], op, k, tol(b)).map_err(err)
     }
 }
 
@@ -219,7 +225,7 @@ impl FeatureOp for PushPull {
         self.build_keyed(b, f, a, op, &mut vec![])
     }
     fn build_keyed(&self, b: &Body, f: &[u32], a: &[f64], op: u32, k: &mut gm::FaceKeys) -> Result<Body, String> {
-        gm::push_pull_keyed(b, f[0], a[0], op, k, TOL).map_err(err)
+        gm::push_pull_keyed(b, f[0], a[0], op, k, tol(b)).map_err(err)
     }
 }
 
@@ -261,17 +267,17 @@ impl FeatureOp for PushRegion {
             (None, true) => gm::PushTarget::Through,
             (None, false) => gm::PushTarget::Dist(a[0]),
         };
-        let d = gm::push_distance(b, f[0], to, TOL).map_err(err)?;
+        let d = gm::push_distance(b, f[0], to, tol(b)).map_err(err)?;
         let pts: Vec<V3> = a[2..].chunks(3).map(|c| v3(c[0], c[1], c[2])).collect();
         match pts.len() {
-            0 => gm::push_pull_keyed(b, f[0], d, op, k, TOL).map_err(err),
+            0 => gm::push_pull_keyed(b, f[0], d, op, k, tol(b)).map_err(err),
             1 | 2 => Err("a region needs at least 3 points".into()),
             _ => {
                 // the region was drawn on the face as it was built; an upstream edit that moves
                 // the face along its normal carries the region with it
-                let pl = gm::planar_face(b, f[0], TOL.length).map_err(err)?;
+                let pl = gm::planar_face(b, f[0], tol(b).length).map_err(err)?;
                 let pts: Vec<V3> = pts.iter().map(|q| *q - pl.n * pl.dist(*q)).collect();
-                gm::push_region(b, f[0], &pts, d, op, TOL).map_err(err)
+                gm::push_region(b, f[0], &pts, d, op, tol(b)).map_err(err)
             }
         }
     }
@@ -320,7 +326,7 @@ impl FeatureOp for Blend {
         } else {
             gm::BlendKind::Chamfer { d: a[0] }
         };
-        gm::blend_edges(b, &edges, kind, op, TOL).map_err(err)
+        gm::blend_edges(b, &edges, kind, op, tol(b)).map_err(err)
     }
 }
 
@@ -378,6 +384,6 @@ impl FeatureOp for Draft {
         if pull.len() < 1e-12 {
             return Err("draft pull direction is zero".into());
         }
-        gm::draft(b, f, v3(a[1], a[2], a[3]), pull, a[0], op, TOL).map_err(err)
+        gm::draft(b, f, v3(a[1], a[2], a[3]), pull, a[0], op, tol(b)).map_err(err)
     }
 }

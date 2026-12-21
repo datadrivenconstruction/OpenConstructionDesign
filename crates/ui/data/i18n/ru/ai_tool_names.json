@@ -8,6 +8,7 @@
  "ai.tool.list_versions": "Смотрю версии",
  "ai.tool.compare_versions": "Сравниваю версии",
  "ai.tool.restore_version": "Готовлю восстановление версии",
+ "ai.tool.save_version": "Сохраняется именованная версия",
  "ai.tool.query_relations": "Читаю связи",
  "ai.tool.query_topology": "Читаю топологию",
  "ai.tool.script_recipes": "Смотрю рецепты скриптов",
@@ -151,5 +152,6 @@
  "ai.tool.add_railing": "Добавляю ограждение",
  "ai.tool.add_ramp": "Добавляю пандус",
  "ai.tool.edit_phases": "Правлю стадии",
- "ai.tool.self_check": "Проверяю изображения результата"
+ "ai.tool.self_check": "Проверяю изображения результата",
+ "ai.tool.layout_services": "Размещаю инженерные системы"
 }

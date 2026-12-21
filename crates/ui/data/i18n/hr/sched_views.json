@@ -1,7 +1,7 @@
 {
  "schv.browser": "Iskazi",
  "schv.new": "+ Novi iskaz",
- "schv.new_tip": "Spremi otvorenu karticu tablice kao iskaz projekta",
+ "schv.new_tip": "Odaberite kategoriju: njezin se popis otvara u tablici i ostaje u projektu",
  "schv.row_tip": "Kliknite za otvaranje · povucite na list za postavljanje",
  "schv.default": "Iskaz",
  "schv.gone": "Ovaj iskaz više nije u projektu",

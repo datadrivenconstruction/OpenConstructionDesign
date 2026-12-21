@@ -11,6 +11,9 @@ use crate::materials::{insert_spec_ignore, row_id};
 use crate::ops::Inv;
 use crate::{material_defaults, Error, Model};
 
+/// Largest volume of one piece (a brick, a block, a panel), m3.
+pub const MAX_PIECE_M3: f64 = 100.0;
+
 /// Units a rate can be given per.
 pub const RATE_UNITS: [&str; 5] = ["m2", "m3", "m", "pcs", "kg"];
 
@@ -34,7 +37,7 @@ impl MaterialRate {
     }
 }
 
-const COLUMNS: [(&str, &str); 2] = [("rate", "REAL"), ("rate_unit", "TEXT")];
+const COLUMNS: [(&str, &str); 3] = [("rate", "REAL"), ("rate_unit", "TEXT"), ("piece_m3", "REAL")];
 
 /// Additive and idempotent; runs on every open from `materials::migrate` (DDL only).
 pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
@@ -86,6 +89,39 @@ impl Model {
             Ok(((), id, inv))
         })
     }
+
+    /// Volume of one piece of a material with its joint, m3: what turns a volume into a count
+    /// of pieces (`pcs`). `None` when the material has no piece size.
+    pub fn material_piece(&self, name: &str) -> Result<Option<f64>, Error> {
+        let v = self
+            .db
+            .query_row("SELECT piece_m3 FROM material WHERE name=?1", [name], |r| r.get::<_, Option<f64>>(0))
+            .optional()?
+            .flatten();
+        Ok(v.filter(|x| x.is_finite() && *x > 0.0))
+    }
+
+    /// Sets (or with `None` clears) the volume of one piece of a material; one undo step.
+    pub fn set_material_piece(&mut self, name: &str, piece_m3: Option<f64>) -> Result<(), Error> {
+        if let Some(v) = piece_m3 {
+            if !(v.is_finite() && v > 0.0 && v <= MAX_PIECE_M3) {
+                return Err(Error::Invalid(format!("piece volume must be above 0 and at most {MAX_PIECE_M3} m3")));
+            }
+        }
+        let name = name.to_string();
+        self.op("material_rate", move |db| {
+            let (id, inv) = match row_id(db, &name)? {
+                Some(id) => (id, Inv::default().restore(db, "material", "id", id)?),
+                None => {
+                    insert_spec_ignore(db, &material_defaults(&name))?;
+                    let id = db.last_insert_rowid();
+                    (id, Inv::default().delete("material", "id", id))
+                }
+            };
+            db.execute("UPDATE material SET piece_m3=?2 WHERE id=?1", params![id, piece_m3])?;
+            Ok(((), id, inv))
+        })
+    }
 }
 
 #[cfg(test)]
@@ -111,5 +147,21 @@ mod tests {
         m.set_material_rate("brick", Some(&MaterialRate { value: 2.0, unit: "kg".into() })).unwrap();
         m.set_material_rate("brick", None).unwrap();
         assert_eq!(m.material_rate("brick").unwrap(), None);
+    }
+
+    #[test]
+    fn a_piece_volume_round_trips_undoes_and_is_checked() {
+        let mut m = Model::open(":memory:").unwrap();
+        assert_eq!(m.material_piece("brick").unwrap(), None);
+        m.set_material_piece("brick", Some(0.0025)).unwrap();
+        assert_eq!(m.material_piece("brick").unwrap(), Some(0.0025));
+        m.undo().unwrap();
+        assert_eq!(m.material_piece("brick").unwrap(), None);
+        for bad in [0.0, -1.0, f64::NAN, 1e9] {
+            assert!(m.set_material_piece("brick", Some(bad)).is_err(), "{bad}");
+        }
+        m.set_material_piece("brick", Some(0.002)).unwrap();
+        m.set_material_piece("brick", None).unwrap();
+        assert_eq!(m.material_piece("brick").unwrap(), None);
     }
 }

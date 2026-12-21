@@ -66,6 +66,7 @@
  "api.cmd.draft_status": "حالة مسودة الوكيل",
  "api.cmd.discard_draft": "إسقاط مسودة الوكيل",
  "api.cmd.plan_status": "حالة الدفعات بانتظار التطبيق",
+ "api.cmd.journal_read": "سجل التعديلات: من ومتى وماذا",
  "api.cmd.plan_station": "تخطيط محطة مترو وفق قواعدها",
  "api.cmd.ops_dry_run": "تشغيل تجريبي لمغلف عمليات",
  "api.cmd.ops_propose": "اقتراح مغلف عمليات للتطبيق",
@@ -77,6 +78,7 @@
  "api.cmd.list_versions": "سرد إصدارات المشروع المحفوظة",
  "api.cmd.compare_versions": "مقارنة إصدارين محفوظين",
  "api.cmd.restore_version": "طلب استعادة إصدار محفوظ",
+ "api.cmd.save_version": "حفظ نسخة مسماة",
  "api.cmd.get_reference": "المرجع الذي حدده الشخص على الشاشة",
  "api.cmd.define_family": "تخطيط عائلة معرَّفة ببيانات منظَّمة",
  "api.cmd.create_geometry": "تخطيط المجسمات والكتل بعمليات الهندسة",
@@ -98,5 +100,7 @@
  "api.cmd.list_groups": "عرض مجموعات العناصر مع نسخها وأعضائها",
  "api.cmd.list_boundary_links": "عرض حواف الحدود والجدران التي تتبعها",
  "api.cmd.render_sheet": "صورة خارج الشاشة لورقة رسم",
- "api.cmd.check_layout": "فراغ الأبواب وإمكانية الوصول وعرض الغرف"
+ "api.cmd.check_layout": "فراغ الأبواب وإمكانية الوصول وعرض الغرف",
+ "api.cmd.plan_rooms": "مخططات طوابق من قائمة غرف مع أرقامها",
+ "api.cmd.layout_services": "تخطيط خدمات المبنى بالكامل"
 }

@@ -1,0 +1,184 @@
+{
+ "request": "Roof turbine ventilator, aluminium, axis at the origin: a round neck of 300 mm diameter and 2 mm wall from z = 0 to 150; on it a bottom ring (352 outside, 240 inside, 2 mm thick) at z 150 to 152, 24 vanes of 50 x 1 mm section and 196 mm height evenly round the axis between 125 and 175 mm radius, a top ring like the bottom one at z 348 to 350, and a solid half-sphere cap of 352 mm diameter on top. The neck diameter is the parameter, rings and cap 52 mm wider; 400 mm as a second type.",
+ "expect": {
+  "size": [
+   352,
+   352,
+   526
+  ],
+  "parts": {
+   "neck": {
+    "count": 1,
+    "each": [
+     300,
+     300,
+     150
+    ]
+   },
+   "vane": {
+    "count": 24,
+    "material": "aluminium"
+   },
+   "ring": {
+    "count": 2,
+    "each": [
+     352,
+     352,
+     2
+    ]
+   },
+   "cap": {
+    "count": 1,
+    "each": [
+     352,
+     352,
+     176
+    ],
+    "material": "aluminium"
+   }
+  },
+  "touch": [
+   [
+    "vane",
+    "ring"
+   ],
+   [
+    "ring",
+    "neck"
+   ],
+   [
+    "cap",
+    "ring"
+   ]
+  ],
+  "drives": [
+   {
+    "set": {
+     "D": 400
+    },
+    "size": [
+     452,
+     452,
+     576
+    ]
+   }
+  ]
+ },
+ "family": {
+  "name": "Turbine ventilator",
+  "category": "air_terminal",
+  "host": "floor",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "D",
+    "type": "length",
+    "default": 300,
+    "min": 150,
+    "max": 600
+   },
+   {
+    "name": "Ro",
+    "type": "length",
+    "formula": "D / 2 + 26mm"
+   },
+   {
+    "name": "Alu",
+    "type": "material",
+    "default": "Aluminium"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Neck",
+    "extrude": {
+     "ring": [
+      0,
+      0,
+      "D/2",
+      "D/2-2"
+     ]
+    },
+    "z": [
+     0,
+     150
+    ],
+    "mat": "Alu"
+   },
+   {
+    "name": "Ring",
+    "extrude": {
+     "ring": [
+      0,
+      0,
+      "Ro",
+      "D/2-30"
+     ]
+    },
+    "z": [
+     150,
+     152
+    ],
+    "mat": "Alu",
+    "pattern": "array(2, 0mm, 0mm, 198mm)"
+   },
+   {
+    "name": "Vane",
+    "extrude": {
+     "rect": [
+      "Ro-51",
+      -15,
+      "Ro-1",
+      -14
+     ]
+    },
+    "z": [
+     152,
+     348
+    ],
+    "mat": "Alu",
+    "pattern": "polar(24, 0mm, 0mm)"
+   },
+   {
+    "name": "Cap",
+    "revolve": {
+     "poly": [
+      [
+       0,
+       350
+      ],
+      [
+       "Ro",
+       350
+      ],
+      {
+       "arc": [
+        "90deg",
+        0,
+        350
+       ]
+      }
+     ]
+    },
+    "mat": "Alu",
+    "axis": [
+     0,
+     0
+    ]
+   }
+  ],
+  "sizes": {
+   "params": [
+    "D"
+   ],
+   "rows": {
+    "300": [
+     300
+    ],
+    "400": [
+     400
+    ]
+   }
+  }
+ }
+}

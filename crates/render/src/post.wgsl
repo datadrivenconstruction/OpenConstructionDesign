@@ -54,7 +54,8 @@ fn fs_ssao(i: FOut) -> @location(0) vec4<f32> {
     // the samples of a still realistic frame reach from the corner's crease to the room's scale:
     // their mean is a contact shadow with a wide soft skirt
     let wide = select(1.0, 1.0 + 3.0 * fract(u.post.z * 0.618034), hdr_out() && u.post.z > 0.5);
-    let radius = clamp(dist * 0.035, 0.25, 0.9) * wide;
+    let reach = select(1.0, u.grade[4].x, u.grade[4].x > 0.0);
+    let radius = clamp(dist * 0.035, 0.25, 0.9) * wide * reach;
     let t = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0), abs(n.x) > 0.8);
     let b1 = normalize(cross(n, t));
     let b2 = cross(n, b1);
@@ -82,7 +83,8 @@ fn fs_ssao(i: FOut) -> @location(0) vec4<f32> {
             occ = occ + smoothstep(0.0, 1.0, radius / max(abs(dist - dq), 1e-3));
         }
     }
-    let ao = clamp(1.0 - occ / f32(count) * 1.15, 0.0, 1.0);
+    let strength = select(1.0, u.grade[4].y, u.grade[4].w > 0.5);
+    let ao = clamp(1.0 - occ / f32(count) * 1.15 * strength, 0.0, 1.0);
     return vec4<f32>(ao, ao, ao, 1.0);
 }
 
@@ -132,10 +134,20 @@ fn fs_composite(i: FOut) -> @location(0) vec4<f32> {
 // The sample mixed into the mean of the samples before it (32-bit buffers, weight in the shader).
 @fragment
 fn fs_resolve(i: FOut) -> @location(0) vec4<f32> {
-    let c = composite(i);
-    if (u.post.z < 0.5) { return c; }
+    var c = composite(i);
+    if (u.post.z < 0.5) { return select(vec4<f32>(0.0), c, finite4(c)); }
     let prev = textureLoad(aux_tex, vec2<i32>(i.clip.xy), 0);
+    // one sample that is not a number would stay in the mean for good, and the bloom would
+    // spread it into a black patch around the face: such a sample is left out
+    if (!finite4(c)) { return select(vec4<f32>(0.0), prev, finite4(prev)); }
+    if (!finite4(prev)) { return c; }
     return mix(prev, c, 1.0 / (u.post.z + 1.0));
+}
+
+// Every component a finite number (no NaN, no infinity), by the exponent bits.
+fn finite4(v: vec4<f32>) -> bool {
+    let e = bitcast<vec4<u32>>(v) & vec4<u32>(0x7f800000u);
+    return all(e != vec4<u32>(0x7f800000u));
 }
 
 fn composite(i: FOut) -> vec4<f32> {
@@ -244,8 +256,8 @@ fn fs_present(i: FOut) -> @location(0) vec4<f32> {
         // covered pixels take the curve on their own colour (the hue of a half-covered edge
         // stays); glow over the background is light added, curved as it is
         let a = clamp(c.a, 0.0, 1.0);
-        let own = tone_neutral(c.rgb / max(a, 1e-3)) * a;
-        c = vec4<f32>(mix(tone_neutral(c.rgb), own, a), c.a);
+        let own = tone_out(c.rgb / max(a, 1e-3), i.uv) * a;
+        c = vec4<f32>(mix(tone_out(c.rgb, i.uv), own, a), c.a);
     }
     if ((flags & 2u) != 0u && c.a < 1.0) {
         let ndc = vec2<f32>(i.uv.x * 2.0 - 1.0, 1.0 - i.uv.y * 2.0);
@@ -254,7 +266,7 @@ fn fs_present(i: FOut) -> @location(0) vec4<f32> {
         let o = p0.xyz / p0.w;
         let d = normalize(p1.xyz / p1.w - o);
         // the sky with the sun's disc above the horizon, the open ground below it
-        let sky = tone_neutral(sky_env(o, d, true) * u.tone.x);
+        let sky = tone_out(sky_env(o, d, true) * u.tone.x, i.uv);
         return vec4<f32>(c.rgb + sky * (1.0 - clamp(c.a, 0.0, 1.0)), 1.0);
     }
     return c;

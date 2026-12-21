@@ -232,6 +232,7 @@ fn a_mep_run_edited_by_the_panel_and_by_the_ai_is_the_same() {
             ("geom.insulation", "insulation", 0.04, json!(0.04)),
             ("mep.row.length", "length", 5.0, json!(5.0)),
             ("mep.row.material", "material", 2.0, json!("copper")),
+            ("geom.rotation", "rotation", 30f64.to_radians(), json!(30)),
             ("mep.row.slope", "slope", 1.0, json!(1)),
             ("mep.row.system", "system", 2.0, json!(2)),
             ("geom.width", "width", 0.07, json!(0.07)),

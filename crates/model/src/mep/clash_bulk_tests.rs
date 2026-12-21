@@ -62,6 +62,18 @@ fn repeated_crossings_group_by_system_and_wall_type() {
 }
 
 #[test]
+fn a_pipe_through_a_solid_wall_is_a_crossing_until_it_has_an_opening() {
+    let (mut m, cw, _) = partition_scene();
+    let met = m.mep_crossings().unwrap();
+    assert_eq!(met.len(), 4, "{met:?}");
+    assert!(met.iter().all(|h| h.a.0 == "wall" || h.b.0 == "wall"));
+    let first = met.iter().find(|h| m.clash_group_side(&h.a).unwrap().of == Some(cw)).unwrap();
+    let key = m.clash_group_key(&first.a, &first.b).unwrap();
+    m.clash_bulk_apply(&key, BulkMode::Sleeve, 0.03).unwrap();
+    assert_eq!(m.mep_crossings().unwrap().len(), 1);
+}
+
+#[test]
 fn bulk_sleeves_open_one_system_through_one_wall_type_in_one_undo() {
     let (mut m, cw, _) = partition_scene();
     let hits = m.clash_find(&pipe_wall()).unwrap();

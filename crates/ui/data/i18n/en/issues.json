@@ -74,5 +74,19 @@
  "issues.sort.modified": "Last change",
  "issues.filter.overdue": "Overdue only",
  "issues.filter.anyone": "Anyone",
- "tool.remark": "Issue change"
+ "tool.remark": "Issue change",
+ "issues.filter.markups": "Markups",
+ "issues.mark.only": "With markups",
+ "issues.mark.kind.cloud": "Cloud",
+ "issues.mark.kind.arrow": "Arrow",
+ "issues.mark.kind.text": "Text",
+ "issues.mark.kind.freehand": "Freehand",
+ "issues.mark.kind.dim_check": "Dimension check",
+ "issues.mark.kind.stamp": "Stamp",
+ "issues.mark.text": "Markup text",
+ "issues.mark.draw": "Draw this markup on the open sheet; with an issue picked it joins that issue",
+ "issues.mark.need_text": "Type the markup text first",
+ "issues.mark.count": "Markups ({n})",
+ "issues.mark.draw_view": "Draw this markup: click points in a plan, a section, a drafting view or the 3D view; with an issue picked it joins that issue",
+ "markup.view.hint": "Markup: click points in a plan, a section, a drafting view or 3D; Enter or a double click places it, Esc cancels"
 }

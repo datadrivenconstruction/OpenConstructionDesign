@@ -671,6 +671,46 @@ impl Model {
         Ok(self.clash_input(p)?.run(&|_, _| true))
     }
 
+    /// Where services lie in each other or in the structure: beams and columns, walls and slabs
+    /// where no opening lets them through. Two runs of one network that
+    /// meet at their common joint are no crossing: the fitting there belongs to both.
+    pub fn mep_crossings(&self) -> Result<Vec<ClashHit>, Error> {
+        const SERVICES: [&str; 4] = ["duct", "pipe", "conduit", "tray"];
+        let hits = self.clash_find(&ClashParams {
+            a: ClashSide::cats(&SERVICES),
+            b: ClashSide::cats(&["duct", "pipe", "conduit", "tray", "column", "beam", "wall", "slab"]),
+            tolerance: 0.01,
+            clearance: false,
+        })?;
+        let mut joints: HashMap<i64, Vec<(usize, [f64; 3])>> = HashMap::new();
+        for (i, n) in self.mep_network(None)?.nodes.iter().enumerate() {
+            for (run, _) in &n.arms {
+                joints.entry(*run).or_default().push((i, [n.at.0, n.at.1, n.at.2]));
+            }
+        }
+        let mut size: HashMap<i64, f64> = HashMap::new();
+        for id in self.mep_runs(None)? {
+            let (w, h) = self.mep_run(id)?.section.envelope().wh();
+            size.insert(id, w.max(h));
+        }
+        let service = |k: &ElKey| SERVICES.contains(&k.0.as_str());
+        let of = |id: i64| joints.get(&id).map_or(&[][..], |v| &v[..]);
+        Ok(hits
+            .into_iter()
+            .filter(|h| {
+                if !service(&h.a) || !service(&h.b) {
+                    return true;
+                }
+                let wide = |id: i64| size.get(&id).copied().unwrap_or(0.0);
+                // a fitting reaches about one size from its joint
+                let near = 0.15 + wide(h.a.1).max(wide(h.b.1));
+                let at = h.at();
+                let d = |q: &[f64; 3]| (0..3).map(|k| (q[k] - at[k]).powi(2)).sum::<f64>().sqrt();
+                !of(h.a.1).iter().any(|(i, q)| d(q) < near && of(h.b.1).iter().any(|(j, _)| i == j))
+            })
+            .collect())
+    }
+
     fn structure_levels(&self) -> Result<HashMap<ElKey, i64>, Error> {
         let mut m = HashMap::new();
         for (kind, table) in [

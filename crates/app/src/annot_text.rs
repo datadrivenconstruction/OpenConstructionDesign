@@ -813,6 +813,11 @@ pub fn armed_command() -> Option<&'static str> {
     })
 }
 
+/// Step of the armed placement tool, as its `annot_text.hint.<step>` line is named.
+pub fn armed_step() -> Option<&'static str> {
+    with(|s| s.draft.as_ref().map(|d| d.kind.key()))
+}
+
 /// An annotation move is in progress (the view must not pan with the same gesture).
 pub fn dragging() -> bool {
     with(|s| s.drag.is_some())
@@ -1553,6 +1558,7 @@ pub fn draw(
     to_s: &dyn Fn(V2) -> Pos2,
     view: AnnoView,
 ) {
+    crate::markup_tool::view_frame(ui, painter, rect, ed, to_s, view);
     let its = items(ed, view);
     let ppm = f64::from((to_s(v2(1.0, 0.0)) - to_s(v2(0.0, 0.0))).length());
     let k = its.scale / 1000.0;

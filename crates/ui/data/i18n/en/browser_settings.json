@@ -107,6 +107,7 @@
  "settings.density.auto": "Auto",
  "settings.density.compact": "Compact",
  "settings.density.comfortable": "Comfortable",
+ "settings.density.touch": "Touch",
  "settings.start_screen": "Start screen",
  "settings.start_screen_desc": "Recent projects and templates at launch",
  "settings.start_screen_on": "Show at launch",

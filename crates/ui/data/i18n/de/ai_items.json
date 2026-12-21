@@ -10,6 +10,10 @@
  "ai.items.collapse": "Elemente ausblenden",
  "ai.items.edit_family": "Vor Ort bearbeiten",
  "ai.items.edit_family.tip": "Familie öffnen und vor dem Platzieren ändern; der Punkt fällt aus Anwenden heraus",
+ "ai.items.layout_again": "Neu anordnen",
+ "ai.items.layout_cut": "Enden an einem Teil ohne Versorgung: {ends}",
+ "ai.items.layout_left": "Verbleibende Kollisionen: {crossings}, nicht angeschlossene Enden: {ends}",
+ "ai.items.layout_site": "Anschlüsse an die Außennetze: {n}",
  "ai.items.apply": {
   "one": "# Punkt anwenden",
   "other": "# Punkte anwenden"

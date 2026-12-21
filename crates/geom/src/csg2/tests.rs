@@ -535,3 +535,23 @@ fn many_holes_cut_alike_with_and_without_the_splitter_flips() {
     }
     assert_eq!(seen, 3);
 }
+
+#[test]
+fn a_sliver_triangle_in_an_operand_is_healed() {
+    // a tetrahedron whose edge AB carries its midpoint M: face ABD is split at M and the triangle
+    // (A, B, M) closes the shell with no area
+    let (a, b, c, d) = (v3(0.0, 0.0, 0.0), v3(1.0, 0.0, 0.0), v3(0.0, 1.0, 0.0), v3(0.0, 0.0, 1.0));
+    let tet = Mesh {
+        positions: vec![a, b, c, d, v3(0.5, 0.0, 0.0)],
+        triangles: vec![[0, 2, 1], [0, 3, 2], [1, 2, 3], [0, 4, 3], [4, 1, 3], [0, 1, 4]],
+        face_of: vec![0; 6],
+    };
+    let big = boxm(v3(-1.0, -1.0, -1.0), v3(2.0, 2.0, 2.0));
+    let i = mesh_boolean(&tet, &big, BoolOp::Intersect, TOL).expect("the sliver is healed").mesh;
+    assert!((i.volume() - 1.0 / 6.0).abs() < 1e-12, "{}", i.volume());
+    assert!(i.is_watertight());
+    let cut = boxm(v3(0.2, 0.2, -1.0), v3(2.0, 2.0, 2.0));
+    let s = mesh_boolean(&big, &tet, BoolOp::Subtract, TOL).expect("as the tool too").mesh;
+    assert!((s.volume() - (27.0 - 1.0 / 6.0)).abs() < 1e-9, "{}", s.volume());
+    assert!(mesh_boolean(&tet, &cut, BoolOp::Subtract, TOL).is_ok());
+}

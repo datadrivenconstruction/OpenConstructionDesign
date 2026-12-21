@@ -126,13 +126,18 @@ fn tabs_whole_at_1366(lang: Lang) {
     a.sched_demo("save").unwrap();
     let id = egui::Id::new(("sched.tabs.1366", format!("{lang:?}")));
     let screen = (1366.0, 768.0);
-    // the first frame folds the browser to its rail for lack of room; its key opens it over that
-    crate::with_test_locale(lang, || crate::layout_contract::probe_on(id, screen, |ctx| a.ui(ctx, None)));
-    assert!(a.run("ui.panel.browser"));
+    let head = ddc_ui::rtl::display(&a.sh.cat.t("browser.views").to_uppercase()).into_owned();
+    // a narrow window folds the browser to its rail for lack of room and its key opens it over
+    // that; where the tree stays open by itself (1366 keeps it) the key would close it
+    let first = crate::with_test_locale(lang, || {
+        crate::layout_contract::probe_on(id, screen, |ctx| a.ui(ctx, None))
+    });
+    if !first.text.contains(&head) {
+        assert!(a.run("ui.panel.browser"));
+    }
     let p = crate::with_test_locale(lang, || {
         crate::layout_contract::probe_on(id, screen, |ctx| a.ui(ctx, None))
     });
-    let head = ddc_ui::rtl::display(&a.sh.cat.t("browser.views").to_uppercase()).into_owned();
     assert!(p.text.contains(&head), "{lang:?}: the browser is open");
     let titles: Vec<String> =
         crate::with_test_locale(lang, || Cat::ALL.iter().filter(|c| c.basic()).map(|c| c.title()).collect());
@@ -153,4 +158,71 @@ fn german_tabs_are_whole_at_1366() {
 #[test]
 fn arabic_tabs_are_whole_at_1366() {
     tabs_whole_at_1366(Lang::Ar);
+}
+
+/// "+ New schedule" asks which category to list, and opens that schedule.
+#[test]
+fn a_new_schedule_asks_for_its_category() {
+    let mut a = app_in(Lang::En);
+    let (ctx, mut th) = crate::layout_contract::driven_ctx();
+    let mut icons = ddc_ui::icons::IconCache::default();
+    let mut got = None;
+    let mut frame = |events: Vec<egui::Event>, got: &mut Option<views::BrowserAct>| {
+        crate::layout_contract::pass_on(&ctx, &mut th, egui::Id::new("schv.new"), (400.0, 700.0), events, &mut |c| {
+            let t = ddc_ui::theme::of(c);
+            egui::CentralPanel::default().show(c, |ui| {
+                let r = views::browser(ui, &t, &mut icons, &a.ed, &|_| true, false, None);
+                *got = got.take().or(r.1);
+            });
+        })
+    };
+    let mut click = |label: &str, got: &mut Option<views::BrowserAct>| {
+        let p = frame(vec![], got);
+        let at = p.spans.iter().rfind(|s| s.0 == label).unwrap_or_else(|| panic!("{label:?} is drawn: {:?}", p.text)).1.center();
+        let b = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+        for ev in [egui::Event::PointerMoved(at), b(true), b(false)] {
+            frame(vec![ev], got);
+        }
+        for _ in 0..3 {
+            frame(vec![], got);
+        }
+    };
+    click(&crate::tr("schv.new", &[]), &mut got);
+    assert!(got.is_none(), "nothing is made before the choice: {got:?}");
+    click(&Cat::Doors.title(), &mut got);
+    assert_eq!(got, Some(views::BrowserAct::New(Cat::Doors)));
+    a.new_schedule(Cat::Doors);
+    assert_eq!(views::list(&a.ed)[0].cats, vec![Cat::Doors]);
+    assert!(a.table_shown() && a.table.cat == Cat::Doors, "the new schedule is on the screen");
+}
+
+/// The table names the level it covers, and an empty one shows its message in the middle of the
+/// pane, however low the pane is.
+#[test]
+fn the_table_names_its_level_and_an_empty_one_says_so_in_view() {
+    for lang in [Lang::En, Lang::De, Lang::Ar] {
+        crate::with_test_locale(lang, || {
+            for screen in [(1280.0, 720.0), (1440.0, 900.0)] {
+                for height in [1.0, 320.0] {
+                    let mut a = app_in(lang);
+                    assert!(a.run("data.table"));
+                    a.prefs.table_height = height;
+                    a.table.cat = Cat::Doors;
+                    let id = egui::Id::new(("sched.empty", screen.0 as i32, height as i32, format!("{lang:?}")));
+                    let p = crate::layout_contract::probe_on(id, screen, |ctx| a.ui(ctx, None));
+                    let at = format!("{lang:?} {screen:?} {height}");
+                    let level = a.ed.level_name();
+                    assert!(!level.is_empty());
+                    let shown = |t: &str| ddc_ui::rtl::display(t).into_owned();
+                    let full = shown(&format!("{}: {level}", crate::tr("xlsx_scope.base_level", &[])));
+                    assert!(p.spans.iter().any(|s| s.0 == full || s.0 == shown(&level)), "{at}: the level is not named: {:?}", p.text);
+                    let title = shown(&crate::tr("empty.schedule.title", &[]));
+                    let line = p.lines.iter().find(|l| l.text == title).unwrap_or_else(|| panic!("{at}: no {title:?} in {:?}", p.text));
+                    let seen = line.clip;
+                    assert!(seen.expand(1.0).contains_rect(line.rect), "{at}: {:?} lies outside {seen:?}", line.rect);
+                    assert!((line.rect.center().x - seen.center().x).abs() < 4.0, "{at}: {:?} is not centred in {seen:?}", line.rect);
+                }
+            }
+        });
+    }
 }

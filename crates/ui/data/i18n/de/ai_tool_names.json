@@ -8,6 +8,7 @@
  "ai.tool.list_versions": "Sehe die Versionen an",
  "ai.tool.compare_versions": "Vergleiche Versionen",
  "ai.tool.restore_version": "Bereite eine Versionswiederherstellung vor",
+ "ai.tool.save_version": "Benannte Version wird gespeichert",
  "ai.tool.query_relations": "Lese Beziehungen",
  "ai.tool.query_topology": "Lese die Topologie",
  "ai.tool.script_recipes": "Sehe Skriptrezepte an",
@@ -151,5 +152,6 @@
  "ai.tool.add_railing": "Füge ein Geländer hinzu",
  "ai.tool.add_ramp": "Füge eine Rampe hinzu",
  "ai.tool.edit_phases": "Bearbeite Phasen",
- "ai.tool.self_check": "Prüfe Bilder des Ergebnisses"
+ "ai.tool.self_check": "Prüfe Bilder des Ergebnisses",
+ "ai.tool.layout_services": "Plane die Haustechnik"
 }

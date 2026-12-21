@@ -16,7 +16,7 @@
 //! would rise above a dialog. [`begin`] shows an empty anchor at the bottom of the middle order;
 //! windows say so with [`window`]; [`settle`] at the end of the frame ties every other middle
 //! layer directly above the anchor, under all windows.
-use egui::{Area, Context, Id, LayerId, Order};
+use egui::{Align2, Area, Context, Id, LayerId, Order, Pos2, Rect, Ui, UiBuilder};
 
 /// Windows shown in this pass.
 #[derive(Clone, Default)]
@@ -84,6 +84,52 @@ pub fn canvas(ctx: &Context, layer: LayerId) {
 /// first frame, as dialogs are; a cover fading in lets the text under it read through.
 pub fn cover(id: Id, z: Z) -> Area {
     Area::new(id).order(z.order()).fade_in(false)
+}
+
+fn on_view_id(id: Id) -> Id {
+    id.with("ddc.z.on_view")
+}
+
+/// Where [`on_view`] drew `id` last, if it did so this frame or the last one.
+pub fn on_view_rect(ctx: &Context, id: Id) -> Option<Rect> {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data(|d| d.get_temp::<(u64, Rect)>(on_view_id(id))).filter(|(p, _)| *p + 1 >= pass).map(|(_, r)| r)
+}
+
+/// Something to read on a view, with its `pivot` corner at `pos` and inside `bounds`; the pointer
+/// works the view under it. An `Area` cannot do that: even with `interactable(false)` egui gives
+/// a click on it to nobody, so this draws in the layer of the views itself.
+pub fn on_view(
+    ctx: &Context,
+    id: Id,
+    pivot: Align2,
+    pos: Pos2,
+    bounds: Rect,
+    add: impl FnOnce(&mut Ui),
+) -> Rect {
+    let last = on_view_rect(ctx, id).map(|r| r.size());
+    let size = last.unwrap_or_default();
+    let want = pivot.anchor_size(pos, size).min;
+    let at = want.min(bounds.max - size).max(bounds.min);
+    // a point to spare: text measured to the exact width could wrap, and change size every frame
+    let room = Rect::from_min_max(if last.is_some() { at } else { bounds.min }, bounds.max + egui::Vec2::splat(1.0));
+    let mut b = UiBuilder::new().layer_id(LayerId::background()).max_rect(room);
+    if last.is_none() {
+        // the size is not known yet: measure, and show it in the next pass
+        b = b.sizing_pass().invisible();
+        ctx.request_discard("a note on the view is measured");
+    }
+    let mut ui = Ui::new(ctx.clone(), on_view_id(id), b);
+    ui.style_mut().interaction.selectable_labels = false;
+    add(&mut ui);
+    let r = ui.min_rect();
+    // read before the write lock below: asking `ctx` inside it would lock it twice and hang
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(on_view_id(id), (pass, r)));
+    if last.is_some_and(|l| (l - r.size()).abs().max_elem() > 0.5) {
+        ctx.request_repaint();
+    }
+    r
 }
 
 /// The middle-order area `id` shown this pass is a window: it stays above the canvas.
@@ -203,6 +249,79 @@ mod tests {
             assert!(rank(&ctx, "t.overlay") < rank(&ctx, "t.win"), "first: {dialog_first}");
             assert!(rank(&ctx, "ddc.z.canvas") < rank(&ctx, "t.overlay"));
         }
+    }
+
+    /// A view takes a click and a drag through a note drawn on it, and the note stays in its bounds.
+    #[test]
+    fn a_note_on_a_view_takes_no_pointer_input() {
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+        let ctx = crate::theme::headless_ctx();
+        let mut note = Rect::NOTHING;
+        let mut got = (0, 0.0f32);
+        let mut run = |events: Vec<egui::Event>| {
+            let input = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+            let _ = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let r = ui.allocate_response(ui.available_size(), egui::Sense::click_and_drag());
+                    got.0 += usize::from(r.clicked());
+                    got.1 += r.drag_delta().x;
+                });
+                note = on_view(ctx, Id::new("t.note"), Align2::LEFT_BOTTOM, egui::pos2(10.0, 900.0), screen, |ui| {
+                    egui::Frame::popup(ui.style()).show(ui, |ui| ui.label("read me, click through me"));
+                });
+            });
+            (note, got)
+        };
+        run(vec![]);
+        let (note, _) = run(vec![]);
+        assert!(note.width() > 40.0 && screen.contains_rect(note), "{note:?}");
+        let at = note.center();
+        let b = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        run(vec![egui::Event::PointerMoved(at)]);
+        run(vec![b(at, true)]);
+        let (_, got) = run(vec![b(at, false)]);
+        assert_eq!(got.0, 1, "the click reaches the view");
+        run(vec![b(at, true)]);
+        run(vec![egui::Event::PointerMoved(at + egui::vec2(30.0, 0.0))]);
+        let (_, got) = run(vec![b(at + egui::vec2(30.0, 0.0), false)]);
+        assert!(got.1 > 20.0, "the drag reaches the view, {got:?}");
+    }
+
+    /// A frame with many notes ends: one extra pass measures the new ones together, then a frame
+    /// is one pass again and asks for no other.
+    #[test]
+    fn many_notes_take_one_extra_pass_once() {
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0));
+        let ctx = crate::theme::headless_ctx();
+        let mut frame = |notes: usize| {
+            let (mut passes, mut inside) = (0, false);
+            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            let out = ctx.run(input, |ctx| {
+                (passes, inside) = (passes + 1, true);
+                for i in 0..notes {
+                    let at = egui::pos2(7.0 * i as f32, 3.5 * i as f32);
+                    let r = on_view(ctx, Id::new(("t.many", i)), Align2::CENTER_TOP, at, screen, |ui| {
+                        ui.label(format!("note {i}"));
+                    });
+                    inside &= screen.expand(1.0).contains_rect(r);
+                }
+            });
+            assert!(inside, "the last pass shows every note on the screen");
+            let again = out.viewport_output.values().any(|v| v.repaint_delay.is_zero());
+            (passes, again)
+        };
+        for _ in 0..3 {
+            frame(0);
+        }
+        assert_eq!(frame(200).0, 2, "measured together in one extra pass");
+        frame(200);
+        assert_eq!(frame(200), (1, false), "nothing is left to measure");
+        assert_eq!(frame(201).0, 2, "one more note is measured once");
     }
 
     #[test]

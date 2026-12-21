@@ -8,6 +8,7 @@
  "ai.tool.list_versions": "Looking at the versions",
  "ai.tool.compare_versions": "Comparing versions",
  "ai.tool.restore_version": "Preparing a version restore",
+ "ai.tool.save_version": "Keeping a named version",
  "ai.tool.query_relations": "Reading relations",
  "ai.tool.query_topology": "Reading the topology",
  "ai.tool.script_recipes": "Looking at script recipes",
@@ -151,5 +152,6 @@
  "ai.tool.add_railing": "Adding a railing",
  "ai.tool.add_ramp": "Adding a ramp",
  "ai.tool.edit_phases": "Editing phases",
- "ai.tool.self_check": "Checking pictures of the result"
+ "ai.tool.self_check": "Checking pictures of the result",
+ "ai.tool.layout_services": "Laying out building services"
 }

@@ -29,5 +29,13 @@
  "versions.why.read_only": "The folder {folder} is read-only: no versions can be kept there. Save the project to a folder you can write to",
  "versions.why.full": "The disk of {folder} is full: no version can be kept",
  "versions.why.io": "No versions can be kept in {folder}: {e}",
- "versions.why.mark_two": "Mark two versions to compare them"
+ "versions.why.mark_two": "Mark two versions to compare them",
+ "versions.name_hint": "Version name",
+ "versions.message_hint": "What changed (optional)",
+ "versions.keep_named": "Keep named version",
+ "versions.hint.keep_named": "Keep the saved project as a named version; thinning never removes it",
+ "versions.why.no_name": "Type a name first",
+ "versions.hint.named": "{name} by {author}: {message}. Tick to compare",
+ "versions.named": "Version “{name}” kept",
+ "versions.name_failed": "The named version was not kept: {e}"
 }

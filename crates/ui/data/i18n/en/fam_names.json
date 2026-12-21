@@ -156,6 +156,8 @@
  "fam.type.bed": "Bed",
  "fam.type.pendent": "Pendent",
  "fam.type.booster": "Booster",
+ "fam.type.unit": "Unit",
+ "fam.type.metered": "Metered",
  "fam.type.stair_fan": "Stair fan",
  "fam.type.slow": "slow",
  "fam.type.medium": "medium",
@@ -165,5 +167,9 @@
  "fam.type.genset": "Genset",
  "fam.type.string": "String",
  "fam.type.core": "core",
- "fam.type.span": "span"
+ "fam.type.span": "span",
+ "fam.name.heat_generator": "Heat Generator",
+ "fam.name.cooling_cassette": "Cooling Cassette",
+ "fam.name.fire_water_entry": "Fire Water Entry",
+ "fam.name.water_entry": "Water Entry"
 }

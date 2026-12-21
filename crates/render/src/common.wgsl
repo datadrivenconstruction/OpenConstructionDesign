@@ -15,7 +15,7 @@ struct U {
     view: vec4<f32>,        // xy: frame size in pixels, z: shading-frame divisor, w: ground level
     style: vec4<f32>,       // x: style 0 shaded/1 colours/2 hidden lines/3 wireframe/4 x-ray, y: x-ray coverage, z: no fills, w: ortho eye offset
     cats: array<vec4<f32>, 4>, // coverage of categories 0..15 (tag bits 24-27)
-    room: array<vec4<f32>, 13>, // indoors: x panes, y bounced share, z exposure, w on; per pane (centre, area), (normal, 0)
+    room: array<vec4<f32>, 13>, // indoors: x panes, y bounced share, z exposure, w share (0 outdoors); per pane (centre, area), (normal, 0)
     sun: vec4<f32>,         // xyz: sunlight of the realistic style (linear), w: exposure factor (CPU side)
     post: vec4<f32>,        // x: flags 1 HDR faces, 2 painted sky; y: bloom share, z: accumulation sample, w: sun radius
     fx: vec4<f32>,          // x: edges of unselected chunks, y: silhouette, w: surface detail
@@ -24,6 +24,7 @@ struct U {
     sky: array<vec4<f32>, 3>, // linear colours: zenith, horizon (w: haze density), ground
     look: vec4<f32>,        // x: edge width in pixels, y: normal-edge weight, z: penumbra, w: edge smoothing on
     tone: vec4<f32>,        // x: exposure before the tone curve (realistic), y: sun below the horizon, z: 1 / bloom levels, w: realistic style
+    grade: array<vec4<f32>, 5>, // picture settings (`grade.rs`): white balance gains, curve; contrast, saturation, vignette, on; exposure and lens (CPU side); occlusion reach and strength (0: 1)
 };
 @group(0) @binding(0) var<uniform> u: U;
 // whole selection: sorted merged [start, end) element ranges, one per texel, rows of sel_n.y
@@ -153,6 +154,14 @@ fn sky_dir(d: vec3<f32>) -> vec3<f32> {
 
 // Diffuse ambient light for a surface normal: ground below, sky above, the same colours the
 // viewport background is painted with.
+// The normal turned to the side of the face the eye sees. The side is the triangle's own (from
+// the screen derivatives): a smooth normal leaning past the eye at a grazing angle keeps its side.
+fn eye_side(n: vec3<f32>, dpx: vec3<f32>, dpy: vec3<f32>, to_eye: vec3<f32>) -> vec3<f32> {
+    let g = cross(dpx, dpy);
+    let s = select(dot(n, to_eye), dot(g, to_eye) * dot(g, n), dot(g, g) > 1e-24);
+    return select(n, -n, s < 0.0);
+}
+
 fn sky_ambient(n: vec3<f32>) -> vec3<f32> {
     let top = mix(u.sky[1].xyz, u.sky[0].xyz, 0.6);
     return mix(u.sky[2].xyz, top, n.z * 0.5 + 0.5);
@@ -181,6 +190,34 @@ fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
 // Filmic curve (published fit): contrast and soft shoulder, for the realistic style.
 fn tone_filmic(c: vec3<f32>) -> vec3<f32> {
     return c * (2.51 * c + vec3<f32>(0.03)) / (c * (2.43 * c + vec3<f32>(0.59)) + vec3<f32>(0.14));
+}
+
+// Hable's film curve, white at 11.2, with its exposure bias of 2.
+fn tone_hable(c: vec3<f32>) -> vec3<f32> {
+    let f = fn_hable(c * 2.0) / fn_hable(vec3<f32>(11.2));
+    return f;
+}
+
+fn fn_hable(x: vec3<f32>) -> vec3<f32> {
+    return ((x * (0.15 * x + 0.05) + 0.004) / (x * (0.15 * x + 0.5) + 0.06)) - 0.0667;
+}
+
+// The tone curve of the realistic style with the picture settings of the view; `at` is the
+// place in the frame, 0..1. Without settings the neutral curve alone.
+fn tone_out(c0: vec3<f32>, at: vec2<f32>) -> vec3<f32> {
+    if (u.grade[1].w < 0.5) { return tone_neutral(c0); }
+    let c = max(c0, vec3<f32>(0.0)) * u.grade[0].xyz;
+    let curve = u32(u.grade[0].w + 0.5);
+    var t = tone_neutral(c);
+    if (curve == 1u) { t = tone_hable(c); }
+    if (curve == 2u) { t = tone_filmic(c); }
+    let y = dot(t, vec3<f32>(0.2126, 0.7152, 0.0722));
+    t = max(mix(vec3<f32>(y), t, u.grade[1].y), vec3<f32>(0.0));
+    // contrast around the mid grey, in stops
+    t = 0.18 * pow(t / 0.18 + vec3<f32>(1e-6), vec3<f32>(u.grade[1].x));
+    let q = at * 2.0 - vec2<f32>(1.0);
+    t = t * (1.0 - u.grade[1].z * smoothstep(0.35, 1.6, dot(q, q)));
+    return min(t, vec3<f32>(1.0));
 }
 
 // Neutral curve: colours below the shoulder pass unchanged (material colours stay true),

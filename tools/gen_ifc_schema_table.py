@@ -73,7 +73,8 @@ IFCWINDOW IFCWINDOWSTYLE IFCWINDOWTYPE IFCZONE""".split()
 # reserve: every concrete subtype of these
 FAMILIES = ["IfcBuildingElement", "IfcBuildingElementType", "IfcDistributionFlowElement",
             "IfcRelDefines", "IfcRelAssociates", "IfcRelConnects", "IfcRelDecomposes",
-            "IfcRelAssigns", "IfcSpatialStructureElement", "IfcElementType", "IfcFurnishingElement"]
+            "IfcRelAssigns", "IfcSpatialStructureElement", "IfcElementType", "IfcFurnishingElement",
+            "IfcElement"]
 
 
 def strip(text):

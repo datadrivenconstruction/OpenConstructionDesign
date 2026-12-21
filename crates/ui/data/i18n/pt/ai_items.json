@@ -10,6 +10,10 @@
  "ai.items.collapse": "Hide elements",
  "ai.items.edit_family": "Editar no local",
  "ai.items.edit_family.tip": "Abrir esta família para a alterar antes de ser colocada; o item sai de Aplicar",
+ "ai.items.layout_again": "Traçar de novo",
+ "ai.items.layout_cut": "Extremidades ligadas a um troço sem alimentação: {ends}",
+ "ai.items.layout_left": "Cruzamentos restantes: {crossings}, extremidades por ligar: {ends}",
+ "ai.items.layout_site": "Ligações às redes exteriores: {n}",
  "ai.items.apply": {
   "one": "Aplicar # item",
   "other": "Aplicar # itens"

@@ -28,7 +28,7 @@ fn opts() -> Opts {
 
 #[test]
 fn g_suite_scripted_cases_run_and_their_targeted_oracles_pass() {
-    let (mut passed, mut oracles, mut total) = (0, 0, 0);
+    let (mut passed, mut oracles, mut total, mut sanity, mut rounds) = (0, 0, 0, 0, 0);
     let mut targeted = vec![];
     for (id, recipe, must) in SCRIPTED {
         let case = Case::load(&evals_dir().join("cases").join(format!("{id}.toml"))).unwrap();
@@ -47,7 +47,15 @@ fn g_suite_scripted_cases_run_and_their_targeted_oracles_pass() {
         passed += usize::from(m.pass());
         oracles += m.oracles.iter().filter(|o| o.pass).count();
         let n = m.oracles.len();
-        eprintln!("G-suite {id}: {:?}, oracles {}/{n}", m.status, m.oracles.iter().filter(|o| o.pass).count());
+        sanity += m.sanity;
+        rounds += m.rounds;
+        eprintln!(
+            "G-suite {id}: {:?}, oracles {}/{n}, sanity errors {}, critic rounds {}",
+            m.status,
+            m.oracles.iter().filter(|o| o.pass).count(),
+            m.sanity,
+            m.rounds
+        );
         for o in m.oracles.iter().filter(|o| !o.pass) {
             eprintln!("  fail {}: expected {}, measured {}", o.name, o.expected, o.measured);
         }
@@ -58,4 +66,5 @@ fn g_suite_scripted_cases_run_and_their_targeted_oracles_pass() {
         }
     }
     eprintln!("G-suite scripted: {passed}/{total} cases pass, {oracles} oracles pass; {targeted:?}");
+    eprintln!("SANITY g-suite: {total} outputs, {sanity} sanity errors left, {rounds} critic rounds");
 }

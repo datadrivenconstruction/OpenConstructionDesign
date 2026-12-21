@@ -1578,6 +1578,8 @@ impl Model {
     }
 }
 
+mod axon;
+
 #[cfg(test)]
 pub(crate) mod tests;
 

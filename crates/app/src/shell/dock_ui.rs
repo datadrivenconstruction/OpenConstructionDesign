@@ -211,6 +211,7 @@ impl EditorApp {
             self.chrome.dock.shown_props = true;
             let w = ui_kit::side_panel(ctx, t, self.prefs.props_width, |ui| {
                 super::pane_focus::anchor(ui, super::pane_focus::Pane::Props);
+                ddc_ui::help_ctx::tag(ui.ctx(), ui.max_rect(), "panel.properties");
                 ui_kit::with_hint_strip(ui, |ui| {
                     let full = ui.available_width();
                     let scrolled = ui_kit::props_scrolled(ui);
@@ -506,6 +507,21 @@ impl EditorApp {
         match views::create(&mut self.ed, def) {
             Ok(d) => {
                 self.table.open_view = Some((views::key(&d), self.table.cat));
+                crate::quick::toast(self, Level::Info, "schv.saved", &[("name", &d.name)]);
+            }
+            Err(e) => crate::quick::toast(self, Level::Warning, "schv.not_saved", &[("e", &e)]),
+        }
+    }
+
+    /// A new schedule of `cat` with all its columns, opened in the table.
+    pub(crate) fn new_schedule(&mut self, cat: crate::schedule::Cat) {
+        use crate::schedule::{ui::preset::Preset, views};
+        let lang = self.sh.cat.lang;
+        let p = Preset { cat, columns: vec![], group: vec![], sort: None, filters: vec![], subtotals: false };
+        let def = views::def_of_preset(&p, &crate::schedule::build_in(&self.ed, cat, lang), &views::default_name(cat, lang));
+        match views::create(&mut self.ed, def) {
+            Ok(d) => {
+                self.open_schedule_view(&views::key(&d));
                 crate::quick::toast(self, Level::Info, "schv.saved", &[("name", &d.name)]);
             }
             Err(e) => crate::quick::toast(self, Level::Warning, "schv.not_saved", &[("e", &e)]),

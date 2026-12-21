@@ -561,9 +561,12 @@ fn set_line(db: &Connection, t: Target, l: &Line) -> Result<(), Error> {
     }
     match table {
         "mep_run" => {
+            let old = crate::mep::read_run(db, id)?;
+            let v = |p: &[P3]| p.iter().map(|q| ddc_geom::v3(q.0, q.1, q.2)).collect::<Vec<_>>();
+            let roll = old.roll.map(|r| ddc_geom::mep::part_roll(&v(&old.points), r, &v(&l.pts)));
             db.execute(
-                "UPDATE mep_run SET points=?2 WHERE id=?1",
-                params![id, crate::mep::points_text(&l.pts)],
+                "UPDATE mep_run SET points=?2,roll=?3 WHERE id=?1",
+                params![id, crate::mep::points_text(&l.pts), roll],
             )?;
         }
         "ramp" => {

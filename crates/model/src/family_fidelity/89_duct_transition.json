@@ -1,0 +1,117 @@
+{
+ "request": "Galvanised duct transition 300 mm long upwards from z = 0: from a 300 x 200 mm rectangle with 5 mm corners at the bottom to a 200 mm round section at the top through smooth rounded corners, 1 mm sheet open at both ends. A flat 30 mm flange frame 5 mm thick round the bottom (360 x 260 outside, z 0 to 5) and a 30 mm ring flange 5 mm thick at the top (z 295 to 300).",
+ "expect": {
+  "size": [
+   360,
+   260,
+   300
+  ],
+  "parts": {
+   "transition": {
+    "count": 1,
+    "each": [
+     300,
+     200,
+     300
+    ],
+    "material": "galvanised"
+   },
+   "flange": {
+    "count": 2
+   }
+  },
+  "touch": [
+   [
+    "flange",
+    "transition"
+   ]
+  ],
+  "drives": []
+ },
+ "family": {
+  "name": "Duct transition",
+  "category": "air_terminal",
+  "host": "none",
+  "unit": "mm",
+  "params": [
+   {
+    "name": "Galv",
+    "type": "material",
+    "default": "Galvanised steel"
+   }
+  ],
+  "forms": [
+   {
+    "name": "Transition",
+    "loft": [
+     {
+      "rrect": [
+       -150,
+       -100,
+       150,
+       100,
+       5
+      ]
+     },
+     {
+      "rrect": [
+       -100,
+       -100,
+       100,
+       100,
+       100
+      ]
+     }
+    ],
+    "z": [
+     0,
+     300
+    ],
+    "shell": [
+     1,
+     0
+    ],
+    "mat": "Galv"
+   },
+   {
+    "name": "FlangeBottom",
+    "extrude": {
+     "frame": [
+      -180,
+      -130,
+      180,
+      130,
+      30
+     ]
+    },
+    "z": [
+     0,
+     5
+    ],
+    "mat": "Galv"
+   },
+   {
+    "name": "FlangeTop",
+    "extrude": {
+     "ring": [
+      0,
+      0,
+      130,
+      100
+     ]
+    },
+    "z": [
+     295,
+     300
+    ],
+    "mat": "Galv"
+   }
+  ],
+  "types": [
+   {
+    "name": "Standard",
+    "values": {}
+   }
+  ]
+ }
+}

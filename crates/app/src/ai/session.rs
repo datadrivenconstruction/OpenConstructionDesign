@@ -183,6 +183,8 @@ pub enum ToWorker {
         field: super::value_edit::Field,
         value: super::value_edit::Value,
     },
+    /// The person asked for a building services layout again, its building having changed.
+    LayAgain(u32),
     /// The person looked at these agent items; ones that joined since stay unreviewed.
     Reviewed(Vec<u32>),
     /// `head` was read before the copy started, so an edit during the copy still reads as stale.
@@ -583,6 +585,8 @@ pub struct Core {
     pub(crate) show_sheet: Option<i64>,
     /// Parts of a long `run_script` sent with `more`; empty at every turn start.
     pub script_parts: String,
+    /// Floor plans `plan_rooms` laid out, for building and correcting them by id.
+    pub layouts: super::plan_rooms::Layouts,
     flagged: u32,
     ack: u64,
     /// Agent items the person has not looked at since they joined the card.
@@ -612,6 +616,8 @@ pub struct Core {
     /// Realism findings the model had before this request's first draft step; the critic does not
     /// hand them back as tasks.
     pub critic_before: Option<critic_hook::Seen>,
+    /// What the last review of this turn found: the same set again is no progress.
+    pub critic_last: Option<critic_hook::Seen>,
     /// The last whole-model critique by the change head it was taken at.
     pub critic_seen: Option<(u64, critic_hook::Seen)>,
     /// The write, check, fix loop of family drafts; fresh at every request.
@@ -1563,6 +1569,7 @@ impl Core {
                         &|t, id| super::conflict::row_gone(conn, t, id),
                         &|id| super::conflict::level_name(conn, id),
                     );
+                    let hit = super::services::without_layouts(&self.plan.items, hit);
                     super::conflict::hold(&mut self.plan, hit, &self.sets);
                     plan::replay_checked(
                         &mut self.plan,
@@ -1892,6 +1899,7 @@ impl Core {
         self.critic_cycles = 0;
         self.critic_left = 0;
         self.critic_before = None;
+        self.critic_last = None;
         self.fam_repair.reset_all();
         self.measured.clear();
         self.reads = Default::default();
@@ -2177,6 +2185,31 @@ impl Core {
         }
     }
 
+    /// Computes an out-of-date layout on the building as it is now; the task card shows the
+    /// system and the count, and its Cancel leaves the item out of date.
+    fn lay_again(&mut self, item: u32) {
+        let old = |i: &&mut plan::PlanItem| {
+            i.id == item && i.conflict.as_deref().is_some_and(super::services::is_out_of_date)
+        };
+        if let Some(it) = self.plan.items.iter_mut().find(old) {
+            if let Some(l) = super::services::layout_of(&it.op) {
+                l.again(super::tool_progress::begin(&self.tools_now, "layout_services"));
+                it.checked = true;
+                // new rows: the print of the old ones says nothing about them
+                let mut sets = (*it.sets).clone();
+                sets.fp = 0;
+                it.sets = Arc::new(sets);
+                self.plan.held.remove(&item);
+                let res = self.replan();
+                super::tool_progress::end(&self.tools_now);
+                if let Err(e) = res {
+                    self.send(FromWorker::Failed(e));
+                }
+            }
+        }
+        self.publish();
+    }
+
     fn handle(&mut self, m: ToWorker, conv: &mut Conversation) -> bool {
         match m {
             ToWorker::Turn { text, view, mode } => {
@@ -2247,6 +2280,10 @@ impl Core {
             ToWorker::SetValue { item, field, value } => {
                 self.ack += 1;
                 self.set_value(item, &field, &value);
+            }
+            ToWorker::LayAgain(item) => {
+                self.ack += 1;
+                self.lay_again(item);
             }
             ToWorker::Sync {
                     source,
@@ -2457,6 +2494,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         model_name: cfg.profile.model,
         keep_text: cfg.keep_text,
         script_parts: String::new(),
+        layouts: super::plan_rooms::Layouts::default(),
         show_sheet: None,
         target: cfg.target,
         flagged: 0,
@@ -2476,6 +2514,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         critic_cycles: 0,
         critic_left: 0,
         critic_before: None,
+        critic_last: None,
         critic_seen: None,
         fam_repair: Default::default(),
         fam_from_agent: false,
@@ -3029,6 +3068,14 @@ impl UiSession {
         };
         self.acked_send(ToWorker::SetValue { item, field, value });
         self.track.own_edit(own, self.sent);
+    }
+
+    /// The out-of-date layout of a draft item computed again on the worker.
+    pub fn lay_again(&mut self, item: u32) {
+        if !self.busy {
+            self.cancel.reset();
+        }
+        self.acked_send(ToWorker::LayAgain(item));
     }
 
     /// Rows a recompile against the changed live model touched; None when it touched none.
@@ -4069,6 +4116,19 @@ impl UiSession {
             self.agent_sent, self.proposal_out.is_some(), self.plan.is_some(), self.stale, self.alive,
             super::tool_progress::running(&self.tools_now)
         )
+    }
+
+    /// The running tool call as the task card shows it.
+    pub fn tool_now(&self) -> Option<crate::jobs::JobView> {
+        super::tool_progress::view_of(&self.tools_now)
+    }
+
+    /// Cancel on the card: the call stops at its next check and the turn ends with it.
+    pub fn cancel_tool(&self) {
+        if let Some(p) = super::tool_progress::current(&self.tools_now) {
+            p.cancel();
+        }
+        self.cancel();
     }
 
     /// Time per tool in this session.

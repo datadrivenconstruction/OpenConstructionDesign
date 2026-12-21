@@ -23,6 +23,7 @@ mod elem_types;
 mod library_types;
 mod ext_walls;
 mod extra;
+mod family_exact;
 mod foreign;
 mod freeform;
 mod shell_elem;
@@ -1444,7 +1445,8 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     Ok((c.s, c.g))
 }
 
-/// Components: one IfcRepresentationMap (triangulated body in the family frame) per type and
+/// Components: one IfcRepresentationMap (exact swept solids where the family has them, else a
+/// triangulated body, in the family frame) per type and
 /// instance values, placed by IfcMappedItem; a mirrored instance maps with x scale −1. The exact
 /// definition, type, values and placement go to `DDC_Component`, so a round trip is exact.
 #[allow(clippy::too_many_arguments)]
@@ -1533,6 +1535,14 @@ fn components(
         let map = match maps.get(&key) {
             Some(&m) => m,
             None => {
+                let exact = if plant { None } else { fam.exact_bodies(&res, lod) };
+                if let Some(rep) = exact.and_then(|(ex, rest)| family_exact::body(c, g, &ex, &built.mesh, &rest)) {
+                    let o = c.point3(0.0, 0.0, 0.0);
+                    let ax = c.axis3(o, None);
+                    let m = c.s.add("IFCREPRESENTATIONMAP", &[r(ax), r(rep)]);
+                    maps.insert(key, m);
+                    m
+                } else {
                 let mesh = &built.mesh;
                 let coords = mesh
                     .positions
@@ -1566,6 +1576,7 @@ fn components(
                 let m = c.s.add("IFCREPRESENTATIONMAP", &[r(ax), r(rep)]);
                 maps.insert(key, m);
                 m
+                }
             }
         };
         let (wx, wy, wz, wr) = (w.world[0], w.world[1], w.world[2] - elev, w.world[3]);
@@ -2022,8 +2033,15 @@ fn shaped_holes(model: &Model, wall: i64) -> Result<BTreeMap<i64, (ddc_geom::mes
 type Q<'a> = (&'a str, usize, f64);
 
 fn qto(c: &mut Ctx, g: &Geo, kind: &str, id: i64, name: &str, el: u32, q: &[Q]) {
+    qto_kg(c, g, kind, id, name, el, q, None);
+}
+
+/// `qto` with the weight in kg as `GrossWeight` and `NetWeight` (the mass unit entity, the
+/// value), for an element whose material has a density.
+#[allow(clippy::too_many_arguments)]
+fn qto_kg(c: &mut Ctx, g: &Geo, kind: &str, id: i64, name: &str, el: u32, q: &[Q], kg: Option<(u32, f64)>) {
     let ents = ["IFCQUANTITYLENGTH", "IFCQUANTITYAREA", "IFCQUANTITYVOLUME"];
-    let ql: Vec<u32> = q
+    let mut ql: Vec<u32> = q
         .iter()
         .map(|(n, k, v)| {
             c.s.add(
@@ -2032,6 +2050,11 @@ fn qto(c: &mut Ctx, g: &Geo, kind: &str, id: i64, name: &str, el: u32, q: &[Q]) 
             )
         })
         .collect();
+    if let Some((unit, w)) = kg.filter(|k| k.1.is_finite() && k.1 > 0.0) {
+        for n in ["GrossWeight", "NetWeight"] {
+            ql.push(c.s.add("IFCQUANTITYWEIGHT", &[text(n), s(NONE), r(unit), real(w), s(NONE)]));
+        }
+    }
     let eq = c.rooted("IFCELEMENTQUANTITY", kind, id, name, &[s(NONE), list(&ql)]);
     c.rel(
         "IFCRELDEFINESBYPROPERTIES",
@@ -2890,6 +2913,22 @@ mod tests {
             .filter(|l| l.contains("IFCQUANTITYVOLUME('NetVolume'"))
             .map(|l| l.rsplit(',').nth(1).unwrap().parse::<f64>().unwrap())
             .sum()
+    }
+
+    /// A services opening at a slab's edge is exported as a notch in the slab's profile, not as
+    /// an opening element, and its net volume is exact.
+    #[test]
+    fn a_notch_at_the_slab_edge_is_in_the_profile() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let st = m.add_slab_type("floor", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }]).unwrap();
+        let outer = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+        let slab = m.add_slab(&ddc_model::SlabSpec { level: l, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+        let notch = vec![(2.0, 3.8), (2.3, 3.8), (2.3, 4.0), (2.0, 4.0)];
+        m.mep_build(&ddc_model::MepBuild { holes: vec![(slab, notch)], ..Default::default() }).unwrap();
+        let t = export_ifc(&m).unwrap();
+        assert_eq!(count(&t, "IFCOPENINGELEMENT"), 0);
+        assert!((net_sum(&t) - (24.0 - 0.06) * 0.2).abs() < 1e-6, "{}", net_sum(&t));
     }
 
     /// Storey elevations are the model's own levels (the sum of the storey heights below), not

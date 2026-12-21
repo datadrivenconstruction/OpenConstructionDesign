@@ -375,7 +375,7 @@ limits! {
     SCHEMA_FIELD_SHOWN = "schema_field_shown", 64, Chars, G, "a field name quoted in an error is cut",
         tools: [], doc: "", src: ["ai/src/schema.rs::MAX_FIELD_NAME_SHOWN"];
     FIXTURES = "fixtures", 200, Count, G, "one plan item stays reviewable",
-        tools: ["place_fixtures"], doc: "at most {n} fixtures per call", src: ["app/src/ai/mep_tools.rs::MAX_FIXTURES"];
+        tools: ["place_fixtures"], doc: "at most {n} fixtures per call", src: ["app/src/ai/mep_tools.rs::MAX_FIXTURES", "app/src/ai/place_fit.rs::ROW_MAX"];
     DIFF_CHARS = "diff_chars", 200_000, Chars, G, "one page of a plan diff is held in memory; a larger plan is read page by page",
         tools: [], doc: "", src: ["app/src/ai/options_gen.rs::DIFF_LIMIT", "app/src/ai/session.rs::DIFF_LIMIT"];
     HINT_SELECTION = "hint_selection", 200, Count, G, "more selected elements say nothing more about a request",
@@ -442,6 +442,8 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/tools_read.rs::REQ_LIMIT"];
     MCP_OPS = "mcp_ops", 5000, Count, G, "agent operations kept per session",
         tools: [], doc: "", src: ["app/src/ai/session/mcp_ops.rs::MAX_OPS"];
+    JOURNAL_ENVELOPE_BYTES = "journal_envelope_bytes", 64 * 1024, Bytes, G, "an ops envelope rides in one journal_read answer",
+        tools: [], doc: "", src: ["app/src/ai/session/mcp_info.rs::JOURNAL_ENVELOPE_MAX"];
     RULE_FINDINGS = "rule_findings", 200, Count, G, "rule findings listed per check",
         tools: [], doc: "", src: ["app/src/ai/validate.rs::MAX_RULE_FINDINGS"];
     LEGEND_ROWS = "legend_rows", 24, Count, G, "a color legend stays readable; rarer values fold into one row",
@@ -476,6 +478,8 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/ids_tool.rs::IFC_MAX"];
     IDS_FAILS_UI = "ids_fails_ui", 50, Count, G, "failing elements drawn per IDS specification",
         tools: [], doc: "", src: ["app/src/ai/ui/ids.rs::ELEMS_MAX"];
+    SANITY_IDS = "sanity_ids", 20, Count, G, "IDS failures sent back to the model per critic cycle",
+        tools: [], doc: "", src: ["app/src/ai/sanity.rs::IDS_MAX"];
     RETRY_TRIES = "retry_tries", 3, Count, G, "a failed step is retried only so often",
         tools: [], doc: "", src: ["app/src/ai/ui/retry.rs::MAX_TRIES"];
     RETRY_WAIT_UI = "retry_wait_ui", 120, Seconds, G, "the longest wait before a retry",

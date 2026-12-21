@@ -104,7 +104,7 @@ pub fn build_state(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String
                             ddc_model::ViewRef::Plan { level, .. } => {
                                 levels.iter().find(|l| l.0 == level).map(|l| format!("level:{level} {}", l.1))
                             }
-                            ddc_model::ViewRef::View(_) => None,
+                            ddc_model::ViewRef::View(_) | ddc_model::ViewRef::View3d(_) => None,
                         })
                         .collect();
                     json!({

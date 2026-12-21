@@ -607,6 +607,20 @@ pub fn swept_blend_ids(p0: &[V2], p1: &[V2], ids: &[u32], path: &[V3]) -> R<Body
     ))
 }
 
+/// Side tags of `bands` × `n` loft facets in the free field `2..=MAX_LOCAL`: one per facet while
+/// they fit, else runs of neighbouring facets share a tag (one curved surface piece).
+fn compact_locals(bands: usize, n: usize) -> Vec<Vec<u32>> {
+    let room = (MAX_LOCAL - 1) as usize;
+    let total = (bands * n).max(1);
+    (0..bands)
+        .map(|s| {
+            (0..n)
+                .map(|j| 2 + ((s * n + j) * room.min(total) / total) as u32)
+                .collect()
+        })
+        .collect()
+}
+
 /// Loft between horizontal sections at elevations (outline, z), bottom to top. With differing vertex
 /// counts, shorter rings are padded by splitting edges (corners preserved), and start vertices
 /// are aligned for minimal twist.
@@ -656,7 +670,7 @@ pub fn blend_ids(sections: &[(Vec<V2>, f64)], ids: &[Vec<u32>]) -> R<Body> {
         rings[i].rotate_left(k);
         subs[i].rotate_left(k);
     }
-    let locals = subs
+    let stable = subs
         .iter()
         .zip(&all)
         .map(|(sb, ids)| {
@@ -664,7 +678,12 @@ pub fn blend_ids(sections: &[(Vec<V2>, f64)], ids: &[Vec<u32>]) -> R<Body> {
                 .map(|&(e, s)| sub_local(ids[e], s))
                 .collect::<R<Vec<u32>>>()
         })
-        .collect::<R<Vec<Vec<u32>>>>()?;
+        .collect::<R<Vec<Vec<u32>>>>();
+    // default ids of many dense sections overflow the tag field: number the side facets densely
+    let locals = match stable {
+        Err(_) if ids.is_empty() => compact_locals(sections.len() - 1, n),
+        r => r?,
+    };
     let r3: Vec<Vec<V3>> = rings
         .iter()
         .zip(sections)
@@ -831,7 +850,9 @@ pub fn push_pull_keyed(
 }
 
 fn nonempty(b: Body) -> R<Body> {
-    if b.is_empty() || b.volume().abs() < 1e-15 {
+    // empty relative to the body's own extent, so micrometre parts are not taken for nothing
+    let d = b.bbox().map_or(0.0, |(lo, hi)| (hi - lo).len());
+    if b.is_empty() || b.volume().abs() < (1e-12 * d * d * d).min(1e-15) {
         Err(MassError::Empty)
     } else {
         Ok(b)
@@ -978,6 +999,79 @@ pub fn fillet(b: &Body, e: &Edge, r: f64, seg: usize, op: u32, tol: Tol) -> R<Bo
     sides.extend(std::iter::repeat_n(ftag(op, 2), seg));
     sides.push(ftag(op, 4));
     let tool = edge_tool(b, e, &sec, e.a + bis * (tan_d * 0.25), r, &sides, op);
+    edge_apply(b, e, &tool, tol)
+}
+
+/// Variable-radius fillet along an edge: the radius changes linearly from `r0` at `e.a` to `r1`
+/// at `e.b`. Each section is the constant fillet's section scaled about the edge, so every
+/// strip is a planar trapezoid and the removed (or added) volume is exactly
+/// `k * len * (r0² + r0 r1 + r1²) / 3` with `k` the section area at unit radius.
+/// Tags as [`fillet`]; equal radii give the constant fillet.
+pub fn fillet_variable(b: &Body, e: &Edge, r0: f64, r1: f64, seg: usize, op: u32, tol: Tol) -> R<Body> {
+    let r0 = pos(r0, "fillet radius")?;
+    let r1 = pos(r1, "fillet radius")?;
+    if r0 == r1 {
+        return fillet(b, e, r0, seg, op, tol);
+    }
+    let seg = seg.clamp(1, MAX_SEG);
+    let (t, u1, u2) = e.frame();
+    let phi = u1.dot(u2).clamp(-1.0, 1.0).acos();
+    if !(phi > 1e-6 && phi < std::f64::consts::PI - 1e-6) {
+        return Err(MassError::Coplanar);
+    }
+    let len = (e.b - e.a).len();
+    let bis = (u1 + u2).normalized();
+    let tan1 = 1.0 / (phi / 2.0).tan();
+    // section at unit radius, relative to the edge point: [-bis, p1, arc.., p2]
+    let c = bis * (1.0 / (phi / 2.0).sin());
+    let (v1, v2) = (u1 * tan1 - c, u2 * tan1 - c);
+    let ax = v1.cross(v2).normalized();
+    let sweep = std::f64::consts::PI - phi;
+    let mut unit = vec![bis * -1.0, u1 * tan1];
+    for k in 1..seg {
+        let (sn, co) = (sweep * k as f64 / seg as f64).sin_cos();
+        unit.push(c + v1 * co + ax.cross(v1) * sn + ax * (ax.dot(v1) * (1.0 - co)));
+    }
+    unit.push(u2 * tan1);
+    // ends run past the faces by the larger radius where that stays clear of the body
+    let m = r0.max(r1);
+    let add = e.concave();
+    let probe = bis * (r0.min(r1) * tan1 * 0.25);
+    let ext = |at: V3, dir: V3| if b.contains(at + dir * (m * 0.5) + probe) == add { m } else { 0.0 };
+    let (s0, s1) = (-ext(e.a, t * -1.0), len + ext(e.b, t));
+    // constant radius on the extensions, linear between the faces: every strip stays planar
+    let rad = |s: f64| r0 + (r1 - r0) * s.clamp(0.0, len) / len;
+    // side tags per section edge: extra->p1, the arc, p2->extra
+    let n = unit.len();
+    let mut tags: Vec<u32> = (0..n).map(|i| if i == 0 { ftag(op, 3) } else if i == n - 1 { ftag(op, 4) } else { ftag(op, 2) }).collect();
+    let mut ring = unit;
+    if ring_normal(&ring).dot(t) < 0.0 {
+        // reversed ring: edge i runs between the old points n-1-i and n-2-i, old edge n-2-i
+        ring.reverse();
+        tags = (0..n).map(|i| tags[(2 * n - 2 - i) % n]).collect();
+    }
+    let mut cuts: Vec<f64> = vec![];
+    for x in [s0, 0.0, len, s1] {
+        if cuts.last().is_none_or(|l| x - *l > 1e-12 * len.max(1e-300)) {
+            cuts.push(x);
+        }
+    }
+    let sec = |s: f64| -> Vec<V3> { ring.iter().map(|w| e.a + t * s + *w * rad(s)).collect() };
+    let secs: Vec<Vec<V3>> = cuts.iter().map(|x| sec(*x)).collect();
+    let mut polys = vec![];
+    let back: Vec<V3> = secs[0].iter().rev().copied().collect();
+    face(&back, t * -1.0, ftag(op, 0), &mut polys);
+    face(&secs[secs.len() - 1], t, ftag(op, 1), &mut polys);
+    for w in secs.windows(2) {
+        let (a, z) = (&w[0], &w[1]);
+        for i in 0..n {
+            let j = (i + 1) % n;
+            if let Some(p) = Poly::new(vec![a[i], a[j], z[j], z[i]], tags[i]) {
+                polys.push(p);
+            }
+        }
+    }
+    let tool = orient_outward(Body { polys });
     edge_apply(b, e, &tool, tol)
 }
 

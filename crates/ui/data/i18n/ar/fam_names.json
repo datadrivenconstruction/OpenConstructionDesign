@@ -156,6 +156,8 @@
  "fam.type.bed": "سرير",
  "fam.type.pendent": "متدلٍّ",
  "fam.type.booster": "معزّز",
+ "fam.type.unit": "وحدة",
+ "fam.type.metered": "بعدّاد",
  "fam.type.stair_fan": "مروحة سلم",
  "fam.type.slow": "بطيء",
  "fam.type.medium": "متوسط",
@@ -165,5 +167,8 @@
  "fam.type.genset": "مولّد كهربائي",
  "fam.type.string": "وتر",
  "fam.type.core": "قلب",
- "fam.type.span": "بحر"
+ "fam.type.span": "بحر",
+ "fam.name.heat_generator": "مولّد حرارة",
+ "fam.name.cooling_cassette": "كاسيت تبريد",
+ "fam.name.water_entry": "مدخل المياه"
 }
