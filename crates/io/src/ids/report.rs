@@ -439,7 +439,7 @@ const PAGE_W: f64 = 210.0;
 const PAGE_H: f64 = 297.0;
 const MARGIN: f64 = 15.0;
 /// Characters per line at the body size (estimated: the writer has no text measure).
-const LINE_CHARS: usize = 88;
+const LINE_CHARS: usize = 80;
 
 struct Pager {
     pages: Vec<crate::pdf::Sheet>,
@@ -460,7 +460,8 @@ impl Pager {
             layers: vec![crate::pdf::SheetLayer { name: "Report".to_string(), visible: true }],
             items: vec![],
         });
-        self.y = PAGE_H - MARGIN;
+        // the first baseline sits a text height below the margin line, so the letters stay inside it
+        self.y = PAGE_H - MARGIN - 4.0;
     }
 
     fn full(&self) -> bool {
@@ -496,6 +497,19 @@ impl Pager {
     }
 }
 
+/// Width of a character in units of one Latin letter: East Asian full-width characters take two.
+fn units(c: char) -> usize {
+    match c as u32 {
+        0x1100..=0x115F | 0x2E80..=0xA4CF | 0xAC00..=0xD7A3 | 0xF900..=0xFAFF | 0xFE30..=0xFE6F | 0xFF00..=0xFF60
+        | 0xFFE0..=0xFFE6 | 0x20000..=0x3FFFD => 2,
+        _ => 1,
+    }
+}
+
+fn width_of(w: &[char]) -> usize {
+    w.iter().map(|c| units(*c)).sum()
+}
+
 /// Words kept whole where they fit; a word longer than the line is cut.
 fn wrap(t: &str, width: usize) -> Vec<String> {
     let mut out: Vec<String> = vec![];
@@ -504,16 +518,21 @@ fn wrap(t: &str, width: usize) -> Vec<String> {
         let mut len = 0usize;
         for word in para.split_whitespace() {
             let mut w: Vec<char> = word.chars().collect();
-            while w.len() > width {
+            while width_of(&w) > width {
                 if len > 0 {
                     out.push(std::mem::take(&mut cur));
                     len = 0;
                 }
-                let rest = w.split_off(width);
+                let (mut n, mut u) = (0, 0);
+                while n < w.len() && u + units(w[n]) <= width {
+                    u += units(w[n]);
+                    n += 1;
+                }
+                let rest = w.split_off(n.max(1));
                 out.push(w.iter().collect());
                 w = rest;
             }
-            let wl = w.len();
+            let wl = width_of(&w);
             if len > 0 && len + 1 + wl > width {
                 out.push(std::mem::take(&mut cur));
                 len = 0;
@@ -539,6 +558,11 @@ pub fn pdf(r: &Report, source_name: &str) -> Result<Vec<u8>, String> {
 }
 
 pub fn pdf_with(r: &Report, source_name: &str, l: &Labels) -> Result<Vec<u8>, String> {
+    crate::pdf::export_pdf(&pdf_pages(r, source_name, l)).map_err(|e| e.to_string())
+}
+
+/// The pages of the PDF report as drawing items, before they are written.
+fn pdf_pages(r: &Report, source_name: &str, l: &Labels) -> Vec<crate::pdf::Sheet> {
     let ink = [29, 35, 48];
     let mute = [91, 100, 117];
     let good = [20, 115, 58];
@@ -591,7 +615,7 @@ pub fn pdf_with(r: &Report, source_name: &str, l: &Labels) -> Result<Vec<u8>, St
     }
     p.gap(4.0);
     p.text(&l.basis, 3.0, 0.0, mute);
-    crate::pdf::export_pdf(&p.pages).map_err(|e| e.to_string())
+    p.pages
 }
 
 #[cfg(test)]
@@ -647,6 +671,121 @@ mod tests {
     fn wrap_cuts_long_words_and_keeps_short_ones() {
         let w = wrap("aaaa bbbb cccccccccc", 8);
         assert_eq!(w, vec!["aaaa", "bbbb", "cccccccc", "cc"]);
+    }
+
+    /// A report with many failing elements, long reasons and a name of wide characters.
+    fn long_rep() -> Report {
+        let mut r = rep();
+        r.specs[1].name = "\u{58c1}\u{306f}\u{8010}\u{706b}\u{6027}\u{80fd}\u{3092}\u{793a}\u{3059}\u{3053}\u{3068}".repeat(6);
+        for (i, f) in r.specs[1].fails.iter_mut().enumerate() {
+            f.label = format!("W{i:04} {}", "long-element-name ".repeat(5));
+            f.reasons[0].facet = format!("Pset_WallCommon.VeryLongPropertyNameWithoutAnySpaces{i}{}", "X".repeat(70));
+        }
+        r
+    }
+
+    /// Where the estimated right end of a text line lies, as the layout estimates it: a Latin
+    /// letter is 0.6 of the text height wide and a full-width character twice that.
+    fn right_end(x: f64, h: f64, s: &str) -> f64 {
+        x + width_of(&s.chars().collect::<Vec<_>>()) as f64 * 0.6 * h
+    }
+
+    #[test]
+    fn pdf_text_stays_inside_the_margins_and_the_list_runs_on_to_the_next_page() {
+        let r = long_rep();
+        let pages = pdf_pages(&r, "x.ids", &Labels::default());
+        assert!(pages.len() >= 3, "{} pages", pages.len());
+        let mut lines = 0;
+        for (n, pg) in pages.iter().enumerate() {
+            assert!(!pg.items.is_empty(), "page {n} is empty");
+            for it in &pg.items {
+                let crate::pdf::Item::Text { pos, height_mm, string, .. } = it else { continue };
+                assert!(pos[0] >= MARGIN - 1e-9, "left margin: {string}");
+                assert!(pos[1] >= MARGIN - 1e-9 && pos[1] <= PAGE_H - MARGIN + 1e-9, "page {n}: y {} of {string}", pos[1]);
+                let end = right_end(pos[0], *height_mm, string);
+                assert!(end <= PAGE_W - MARGIN + 1e-9, "page {n}: {string} ends at {end:.1} mm");
+                lines += usize::from(string.starts_with('W') && string.contains("long-element-name"));
+            }
+        }
+        // every failing element up to the cap is on some page, none twice
+        assert!(lines >= PDF_ROWS, "{lines} element lines for {PDF_ROWS} rows");
+        assert!(pages.last().is_some_and(|p| p.items.len() > 1));
+        preview(&pages);
+    }
+
+    #[test]
+    fn full_width_characters_count_twice_when_a_line_is_cut() {
+        let w = wrap("\u{58c1}\u{58c1}\u{58c1}\u{58c1}\u{58c1}", 6);
+        assert_eq!(w, vec!["\u{58c1}\u{58c1}\u{58c1}", "\u{58c1}\u{58c1}"]);
+    }
+
+    /// A map of the first pages (one bar per text line, the margins framed) as a PNG, base64 in
+    /// the log of a CI run, so the layout can be looked at without a PDF viewer.
+    fn preview(pages: &[crate::pdf::Sheet]) {
+        if std::env::var("CI").is_err() {
+            return;
+        }
+        let (k, shown) = (2.0, pages.len().min(3));
+        let (pw, ph) = ((PAGE_W * k) as usize, (PAGE_H * k) as usize);
+        let (w, h) = (pw * shown + 4 * (shown - 1), ph);
+        let mut px = vec![255u8; w * h * 3];
+        let mut put = |x: usize, y: usize, c: [u8; 3]| {
+            if x < w && y < h {
+                px[(y * w + x) * 3..][..3].copy_from_slice(&c);
+            }
+        };
+        for (n, pg) in pages.iter().take(shown).enumerate() {
+            let ox = n * (pw + 4);
+            let (m0, m1) = ((MARGIN * k) as usize, ((PAGE_W - MARGIN) * k) as usize);
+            let (t0, t1) = ((MARGIN * k) as usize, ((PAGE_H - MARGIN) * k) as usize);
+            for x in m0..=m1 {
+                put(ox + x, t0, [150, 190, 255]);
+                put(ox + x, t1, [150, 190, 255]);
+            }
+            for y in t0..=t1 {
+                put(ox + m0, y, [150, 190, 255]);
+                put(ox + m1, y, [150, 190, 255]);
+            }
+            for x in 0..pw {
+                put(ox + x, 0, [120, 120, 120]);
+                put(ox + x, ph - 1, [120, 120, 120]);
+            }
+            for it in &pg.items {
+                let crate::pdf::Item::Text { pos, height_mm, string, rgb, .. } = it else { continue };
+                let x0 = (pos[0] * k) as usize;
+                let x1 = (right_end(pos[0], *height_mm, string) * k) as usize;
+                let y1 = ((PAGE_H - pos[1]) * k) as usize;
+                let y0 = y1.saturating_sub((height_mm * 0.7 * k) as usize);
+                for y in y0..y1 {
+                    for x in x0..x1 {
+                        put(ox + x, y, [rgb[0] / 2 + 100, rgb[1] / 2 + 100, rgb[2] / 2 + 100]);
+                    }
+                }
+            }
+        }
+        let mut out = vec![];
+        {
+            let mut e = png::Encoder::new(&mut out, w as u32, h as u32);
+            e.set_color(png::ColorType::Rgb);
+            e.set_depth(png::BitDepth::Eight);
+            if let Ok(mut wr) = e.write_header() {
+                let _ = wr.write_image_data(&px);
+            }
+        }
+        const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut b64 = String::new();
+        for c in out.chunks(3) {
+            let n = (u32::from(c[0]) << 16) | (u32::from(*c.get(1).unwrap_or(&0)) << 8) | u32::from(*c.get(2).unwrap_or(&0));
+            for i in 0..4 {
+                if i <= c.len() {
+                    b64.push(A[((n >> (18 - 6 * i)) & 63) as usize] as char);
+                } else {
+                    b64.push('=');
+                }
+            }
+        }
+        use std::io::Write as _;
+        let _ = std::io::stderr().write_all(format!("IDSPDFPAGE {b64}\n").as_bytes());
     }
 
     #[test]

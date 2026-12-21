@@ -162,7 +162,7 @@ pub(super) fn ids_to_issues(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done
             return Err(format!("the IDS has no specification named '{}'", fmt::text(only)));
         }
     }
-    let (fresh, old) = ids_out::drafts(&c.ed.model, &rep, &name, &ids::report::Labels::default())?;
+    let (fresh, old) = ids_out::drafts(&c.ed.model, &rep, &name, &ids_out::labels_now())?;
     let titles: Vec<String> = fresh.iter().map(|t| fmt::text(&t.title)).collect();
     for mut t in fresh {
         t.author = cx.actor.to_string();
