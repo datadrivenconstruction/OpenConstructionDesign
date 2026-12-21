@@ -915,7 +915,8 @@ pub(crate) fn apply(
         if let Target::Mass(m) = nt {
             // a shift, or a turn or mirror recorded as one more step; hosted elements follow in this batch
             if xf.m != [[1.0, 0.0], [0.0, 1.0]] {
-                s.push(crate::mass::turn_in(db, m, xf.m, xf.t)?);
+                let _ = crate::mass::turn_in;
+                return me(ModifyError::Unsupported("turning or mirroring a mass", nt));
             } else {
                 s.push(crate::mass::shift_in(db, m, (xf.t.0, xf.t.1, 0.0))?);
             }
