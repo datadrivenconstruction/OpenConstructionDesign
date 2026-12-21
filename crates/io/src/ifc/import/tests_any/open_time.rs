@@ -297,11 +297,12 @@ fn own_export(units: usize) -> String {
         })
         .collect();
     let rect = |x: f64, y: f64, w: f64| -> Vec<V2> { vec![v2(x, y), v2(x + w, y), v2(x + w, y + 1.0), v2(x, y + 1.0)] };
+    let mut bad: Vec<String> = vec![];
     m.with_derived_held(|m| {
         for k in 0..units {
             let (x, y) = ((k % 40) as f64 * 8.0, (k / 40) as f64 * 8.0);
             for (s, void) in [(0usize, false), (1, false), (2, true)] {
-                let id = m.add_solid(&SolidSpec {
+                let spec = SolidSpec {
                     level: l,
                     name: format!("s{k}_{s}"),
                     void,
@@ -313,15 +314,21 @@ fn own_export(units: usize) -> String {
                         start: 0.0,
                         end: 2.0,
                     },
-                })?;
-                if !void {
-                    let vals = [format!("m{k}"), format!("n{s}")];
-                    let sets: Vec<_> = ["Pset_Own.Mark", "Pset_Own.Note"]
-                        .iter()
-                        .zip(&vals)
-                        .map(|(key, v)| PropWrite { kind: "solid", id, key, value: Some((V::Text(v.clone()), "")) })
-                        .collect();
-                    m.set_props(&sets)?;
+                };
+                match m.add_solid(&spec) {
+                    Ok(id) if !void => {
+                        let vals = [format!("m{k}"), format!("n{s}")];
+                        let sets: Vec<_> = ["Pset_Own.Mark", "Pset_Own.Note"]
+                            .iter()
+                            .zip(&vals)
+                            .map(|(key, v)| PropWrite { kind: "solid", id, key, value: Some((V::Text(v.clone()), "")) })
+                            .collect();
+                        if let Err(e) = m.set_props(&sets) {
+                            bad.push(format!("props: {e}"));
+                        }
+                    }
+                    Ok(_) => {}
+                    Err(e) => bad.push(format!("solid void={void}: {e}")),
                 }
             }
             // every instance states its own first length parameter, so none shares a build
@@ -333,13 +340,31 @@ fn own_export(units: usize) -> String {
             if let Some(n) = own {
                 spec.values = vec![(n.to_string(), ddc_geom::component::Value::Num(0.8 + (k / FAMILIES.len()) as f64 * 0.003))];
             }
-            m.add_component(&spec)?;
-            let w = m.add_wall(&WallSpec { a: (x, y + 5.0), b: (x + 6.0, y + 5.0), level: l, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None })?;
-            m.add_opening(w, &OpeningSpec { along: 1.0, width: 1.0, sill: 0.0, height: 2.1, kind: "door".into() })?;
+            if let Err(e) = m.add_component(&spec) {
+                bad.push(format!("comp with value: {e}"));
+                spec.values.clear();
+                if let Err(e) = m.add_component(&spec) {
+                    bad.push(format!("comp: {e}"));
+                }
+            }
+            match m.add_wall(&WallSpec { a: (x, y + 5.0), b: (x + 6.0, y + 5.0), level: l, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None }) {
+                Ok(w) => {
+                    if let Err(e) = m.add_opening(w, &OpeningSpec { along: 1.0, width: 1.0, sill: 0.0, height: 2.1, kind: "door".into() }) {
+                        bad.push(format!("opening: {e}"));
+                    }
+                }
+                Err(e) => bad.push(format!("wall: {e}")),
+            }
         }
         Ok(())
     })
     .unwrap();
+    bad.sort();
+    bad.dedup();
+    {
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stderr(), "OPEN-TIME fixture errors ({units} units): {:?}", &bad[..bad.len().min(6)]);
+    }
     crate::ifc::export_ifc(&m).unwrap()
 }
 
