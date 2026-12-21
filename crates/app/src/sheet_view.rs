@@ -2937,7 +2937,7 @@ fn jog_sheet(ed: &mut Editor) -> Result<Vec<i64>, String> {
 fn zoom_sheet(ed: &mut Editor) -> Result<Vec<i64>, String> {
     let e = |e: ddc_model::Error| e.to_string();
     let bb = ed.model.plan_bbox().map_err(e)?.ok_or("empty")?;
-    let y = bb[1] + (bb[3] - bb[1]) * 0.42;
+    let y = bb[1] + (bb[3] - bb[1]) * 0.475;
     let s = ddc_model::SectionSpec { kind: ddc_model::ViewKind::Section, name: "Z".into(), a: (bb[0] - 1.0, y), b: (bb[2] + 1.0, y), depth: 6.0, far_clip: true, steps: vec![] };
     let v = ed.model.add_view_def(&s).map_err(e)?;
     let d = ddc_model::SheetDef { number: "Z-1".into(), name: "Zoom".into(), paper: "A0".into(), landscape: true, standard: "iso".into(), fields: Default::default() };
