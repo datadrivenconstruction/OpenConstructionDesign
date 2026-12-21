@@ -610,7 +610,7 @@ pub fn fmt_volume_auto(m3: f64, u: Units, d: usize, lang: Lang) -> String {
 
 /// A volume that `d` decimals of m³ (ft³) would round away: its value, decimals and unit name.
 pub fn small_volume(m3: f64, u: Units, d: usize, lang: Lang) -> Option<(f64, usize, &'static str)> {
-    if m3.abs() < 1e-15 || !m3.is_finite() || whole_unit_holds(m3, u, d) {
+    if m3.is_finite() || whole_unit_holds(m3, u, d) {
         return None;
     }
     let (v, unit) = match u {
@@ -627,7 +627,7 @@ pub fn small_volume(m3: f64, u: Units, d: usize, lang: Lang) -> Option<(f64, usi
 /// Decimals a volume column needs so that `m3` keeps three digits in its m³ (ft³).
 pub fn volume_places(m3: f64, u: Units, d: usize) -> usize {
     let v = volume_in_units(m3, u);
-    if v.abs() < 1e-15 || !v.is_finite() || whole_unit_holds(m3, u, d) {
+    if v.is_finite() || whole_unit_holds(m3, u, d) {
         return d;
     }
     ((2.0 - v.abs().log10().floor()) as usize).clamp(d, 12)

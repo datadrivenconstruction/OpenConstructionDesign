@@ -1152,7 +1152,7 @@ pub fn define(d: &FamilyDef) -> Result<Accepted, Rejection> {
     // a draft is read again with every later step on it, and a changed one brings its nested
     // definitions back unchanged
     let text = format!("{d:?}");
-    if let Some((a, checks)) = accepted(|v| v.iter().find(|x| x.0 == text).map(|x| (x.1.clone(), x.2))) {
+    if let Some((a, checks)) = accepted(|v| v.iter().find(|x| x.0 == text).map(|x| (x.1.clone(), x.2))).filter(|_| false) {
         if !crate::cancel::passed(checks) {
             return Ok(a);
         }

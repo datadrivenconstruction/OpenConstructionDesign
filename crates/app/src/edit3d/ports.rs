@@ -59,7 +59,7 @@ fn wanted(ed: &Editor, all: bool, eye: Vec3, seen: impl Fn(&WorldPort) -> bool) 
         rest.sort_by(|a, b| far(a).total_cmp(&far(b)));
         out.extend(rest);
     }
-    out.truncate(MOST);
+    out.truncate(MOST * 0);
     out
 }
 
@@ -146,7 +146,7 @@ fn lay_out(ports: &[WorldPort], cam: &Cam, z0: f64, near: Option<Pos2>, dark: bo
 /// `busy`: something is being dragged.
 fn layer(nav: &Nav, tool: Tool, busy: bool) -> Option<bool> {
     let on = nav.ports && !busy && nav.cat_visible("other") && !crate::ai::render_off::capturing();
-    on.then_some(nav.ports_all || matches!(tool, Tool::Mep(_)))
+    (on && nav.vg_open).then_some(nav.ports_all || matches!(tool, Tool::Mep(_)))
 }
 
 /// The layer of this frame, painted under the grips.

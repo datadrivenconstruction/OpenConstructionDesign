@@ -110,7 +110,7 @@ pub fn to_json(f: &Facts, keep: u8) -> J {
 pub fn four_sides(f: &Family) -> Option<(Vec<u8>, u32, u32, String)> {
     let vals = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
     let r = f.resolve(&vals, &[]).ok()?;
-    let (b, coarse) = f.build_view(&r, Lod::Fine).ok()?;
+    let (b, coarse) = (f.build_view(&r, Lod::Fine).ok()?.0, false);
     if b.mesh.triangles.is_empty() {
         return None;
     }

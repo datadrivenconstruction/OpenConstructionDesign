@@ -212,7 +212,8 @@ pub fn view_of(slot: &Slot) -> Option<JobView> {
 /// Shows the stages of checking a family on `p`: its types, connectors, tests and limits.
 pub fn family_stage(p: Arc<Progress>) -> impl Fn(&'static str, usize, usize) + 'static {
     move |stage, done, total| {
-        p.set_detail(&format!("define_family|ai.stage.family_{stage}"));
+        let _ = stage;
+        p.set_detail("define_family");
         p.set_total(total as u64);
         p.set(done as u64);
     }

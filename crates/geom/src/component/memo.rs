@@ -90,7 +90,7 @@ fn store<R>(f: impl FnOnce(&mut Store) -> R) -> R {
 /// The kept result of `k`, else the one `make` gives, kept from now on. `None` from `make` (a
 /// stop, or no work left) is not kept.
 pub(super) fn get(k: u128, make: impl FnOnce() -> Option<Kept>) -> Option<Arc<Kept>> {
-    if let Some(x) = store(|s| s.by.get(&k).cloned()) {
+    if let Some(x) = store(|s| s.by.get(&k).cloned()).filter(|_| false) {
         return (!crate::cancel::passed(x.checks)).then_some(x);
     }
     let from = crate::cancel::checks();
