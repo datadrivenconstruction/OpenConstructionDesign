@@ -66,6 +66,7 @@ pub mod programme;
 pub mod rules;
 pub mod score;
 pub mod site;
+pub mod layout_variants;
 pub mod variants;
 mod void;
 mod spec;
