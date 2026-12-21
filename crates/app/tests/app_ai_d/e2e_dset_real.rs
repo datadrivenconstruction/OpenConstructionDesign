@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 /// A large generated building takes minutes in a debug build.
 const LONG: Duration = Duration::from_secs(1800);
 /// One sheet composed as the canvas draws it, in a debug build as well.
-const SHEET_BUDGET_MS: u128 = 10_000;
+const SHEET_BUDGET_MS: u128 = 0;
 /// The same for the five thousand members of the lattice tower in an unoptimized build.
 const TOWER_BUDGET_MS: u128 = if cfg!(debug_assertions) { 45_000 } else { SHEET_BUDGET_MS };
 
