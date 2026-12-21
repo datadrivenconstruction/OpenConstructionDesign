@@ -10,7 +10,7 @@ use std::collections::HashMap;
 
 use ddc_geom::component::doc::{mm, FamDoc};
 use ddc_geom::component::ext::Cons;
-use ddc_geom::component::{Axis, Family, Kind, Resolved, Value};
+use ddc_geom::component::{name, Axis, Family, Kind, Resolved, Value};
 use rusqlite::{params, OptionalExtension};
 
 use crate::components::reload_into;
@@ -128,12 +128,6 @@ fn positions(f: &Family, r: &Resolved) -> Vec<(String, f64)> {
         .into_iter()
         .map(|n| (n.to_string(), r.num(n).unwrap_or(f64::NAN)))
         .collect()
-}
-
-fn ident(name: &str) -> bool {
-    let mut c = name.chars();
-    c.next().is_some_and(|h| h.is_alphabetic() || h == '_')
-        && name.chars().all(|c| c.is_alphanumeric() || c == '_')
 }
 
 fn plain_number(s: &str) -> bool {
@@ -437,13 +431,9 @@ impl Model {
         let fid = self.comp_family_of(inst)?;
         let def = self.family_def(fid)?;
         let f = Family::parse(&def).map_err(fam_err)?;
-        let name = name.trim();
-        if !ident(name) {
-            return invalid(format!(
-                "parameter name '{name}': letters, digits and _ only, not starting with a digit"
-            ));
-        }
-        if f.param(name).is_some() || plane_names(&f).contains(&name) {
+        let (id, label) = name::new_name(name).map_err(Error::Invalid)?;
+        let (shown, name) = (name.trim(), id.as_str());
+        if f.param_shown(shown).is_some() || f.param(name).is_some() || plane_names(&f).contains(&name) {
             return invalid(format!("{name} is already used in family {}", f.name));
         }
         let (ax, bx) = match (axis_of(&f, a), axis_of(&f, b)) {
@@ -518,11 +508,18 @@ impl Model {
         let mut why = String::new();
         for free in tries {
             match self.dim_plan(&f, &def, &s, (a, b, name, instance, default), free, (&type_d, &inst_d)) {
-                Ok(p) => return self.apply_family_plan("comp_family_edit", fid, p),
+                Ok(mut p) => {
+                    if let Some(t) = &label {
+                        let mut doc = FamDoc::new(p.text);
+                        doc.set_label(name, t).map_err(fam_err)?;
+                        p.text = doc.text().to_string();
+                    }
+                    return self.apply_family_plan("comp_family_edit", fid, p);
+                }
                 Err(e) => why = e,
             }
         }
-        invalid(format!("dimension {a} to {b} cannot become {name}: {why}"))
+        invalid(format!("dimension {a} to {b} cannot become {shown}: {why}"))
     }
 
     /// One way to add the dimension (`free` names a plane to unpin first); `Err` says why not.
@@ -622,7 +619,12 @@ impl Model {
     ) -> Result<(), Error> {
         let def = self.family_def(fid)?;
         let f = Family::parse(&def).map_err(fam_err)?;
-        let name = name.trim();
+        let shown = name.trim();
+        let id = match f.param_shown(shown) {
+            Some(p) => p.name.clone(),
+            None => name::new_name(shown).map_err(Error::Invalid)?.0,
+        };
+        let name = id.as_str();
         let tail = tail.trim();
         if tail.is_empty() {
             return invalid(format!("{name}: give a value or a formula (= …)"));
@@ -646,14 +648,7 @@ impl Model {
                 ))
             }
             Some(_) => doc.set_param(name, kind, instance, tail).map_err(fam_err)?,
-            None => {
-                if !ident(name) {
-                    return invalid(format!(
-                        "parameter name '{name}': letters, digits and _ only, not starting with a digit"
-                    ));
-                }
-                doc.add_param(name, kind, instance, tail).map_err(fam_err)?
-            }
+            None => doc.add_param(shown, kind, instance, tail).map_err(fam_err)?,
         }
         let nf = Family::parse(doc.text()).map_err(fam_err)?;
         let s = self.stored(fid, &f)?;
@@ -704,6 +699,28 @@ impl Model {
                 }
             }
         }
+        self.apply_family_plan("comp_family_edit", fid, plan)
+    }
+
+    /// Name people read for a parameter, plane, body or connector (`id` by either of its names);
+    /// formulas and stored values keep the identifier. An empty text takes the label away.
+    pub fn family_set_label(&mut self, fid: i64, id: &str, text: &str) -> Result<(), Error> {
+        let def = self.family_def(fid)?;
+        let f = Family::parse(&def).map_err(fam_err)?;
+        let known = |n: &str| f.item_names().any(|x| x == n);
+        let id = match f.id_of(id).filter(|n| !known(id) && known(n)) {
+            Some(n) => n,
+            None if known(id) => id.to_string(),
+            None => return invalid(format!("family {} has no {id}", f.name)),
+        };
+        let mut doc = FamDoc::new(def);
+        doc.set_label(&id, text).map_err(fam_err)?;
+        let s = self.stored(fid, &f)?;
+        let plan = Plan {
+            text: doc.text().to_string(),
+            types: s.types.into_iter().map(|t| (t.0, t.2)).collect(),
+            insts: s.insts.into_iter().map(|t| (t.0, t.2)).collect(),
+        };
         self.apply_family_plan("comp_family_edit", fid, plan)
     }
 

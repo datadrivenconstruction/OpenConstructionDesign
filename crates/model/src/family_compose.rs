@@ -19,7 +19,7 @@ use std::collections::HashMap;
 use std::fmt;
 
 use ddc_geom::component::define::{self, Rejection};
-use ddc_geom::component::{Category, Hosting, Kind};
+use ddc_geom::component::{name, Category, Hosting, Kind};
 use serde_json::{json, Map, Value as J};
 
 use crate::family_def_from_json;
@@ -799,7 +799,7 @@ fn part_names(o: &mut Map<String, J>, p: &mut Prepared) {
                 let mut out = String::new();
                 let mut word = String::new();
                 for c in s.chars().chain(std::iter::once('\0')) {
-                    if c.is_alphanumeric() || c == '_' {
+                    if name::continues(c) {
                         word.push(c);
                         continue;
                     }
@@ -1096,10 +1096,10 @@ fn case_fix(s: &str, known: &[String], fixed: &mut Vec<String>) -> String {
         if ch == '"' {
             quoted = !quoted;
         }
-        let starts = (ch.is_ascii_alphabetic() || ch == '_') && !quoted;
-        let after_word = i > 0 && (c[i - 1].is_ascii_alphanumeric() || c[i - 1] == '_' || c[i - 1] == '.');
+        let starts = name::starts(ch) && !quoted;
+        let after_word = i > 0 && (name::continues(c[i - 1]) || c[i - 1] == '.');
         if starts && !after_word {
-            let j = (i..c.len()).find(|&j| !(c[j].is_ascii_alphanumeric() || c[j] == '_')).unwrap_or(c.len());
+            let j = (i..c.len()).find(|&j| !name::continues(c[j])).unwrap_or(c.len());
             let w: String = c[i..j].iter().collect();
             let low = w.to_lowercase();
             let hits: Vec<&String> = known.iter().filter(|k| k.to_lowercase() == low).collect();
@@ -1536,6 +1536,9 @@ pub fn prepare(src: &J) -> Prepared {
     let mut o = o0.clone();
     if o.get("name").and_then(|n| n.as_str()).map_or(true, |n| n.trim().is_empty()) {
         problem(&mut p, "/name", "schema", "family needs a name", None);
+    }
+    for (path, code, msg) in crate::family_names::apply(&mut o) {
+        problem(&mut p, path, code, msg, None);
     }
     let org = repair(&mut o, None, &mut p);
     p.def = J::Object(o);

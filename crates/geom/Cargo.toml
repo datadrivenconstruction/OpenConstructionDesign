@@ -17,6 +17,9 @@ base64 = { workspace = true }
 miniz_oxide = "0.9.1"
 # outlines of lettering (MIT OR Apache-2.0, already used by ddc-io)
 ttf-parser = "0.25.1"
+# names of parameters in any script: composition (NFC) and identifier characters
+icu_normalizer = "2"
+unicode-ident = "1"
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 
 [dev-dependencies]

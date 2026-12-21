@@ -222,7 +222,7 @@ impl P<'_> {
             // a keyword operator must not be the start of an identifier
             let word = t[0].is_alphabetic();
             let next = self.s.get(self.i + t.len());
-            if word && next.is_some_and(|c| c.is_alphanumeric() || *c == '_') {
+            if word && next.is_some_and(|c| name::continues(*c)) {
                 return false;
             }
             self.i += t.len();
@@ -359,7 +359,7 @@ impl P<'_> {
             let t: Vec<char> = u.chars().collect();
             if self.s[self.i..].starts_with(&t) {
                 let next = self.s.get(self.i + t.len());
-                if next.is_some_and(|c| c.is_alphanumeric() || *c == '_') {
+                if next.is_some_and(|c| name::continues(*c)) {
                     continue;
                 }
                 self.i += t.len();
@@ -411,23 +411,31 @@ impl P<'_> {
             }
             return Ok(e);
         }
-        if self.sheet && c == '[' {
+        if c == '[' {
             let st = self.i + 1;
             let Some(len) = self.s[st..].iter().position(|&c| c == ']') else {
                 return self.err(Code::Bracket, "expected ']'");
             };
             let name: String = self.s[st..st + len].iter().collect();
+            if !self.sheet {
+                return match name::ident(&name) {
+                    Ok(id) => {
+                        self.i = st + len + 1;
+                        Ok(Expr::Var(id))
+                    }
+                    Err(e) => self.err(Code::Bracket, e),
+                };
+            }
             self.i = st + len + 1;
             return Ok(Expr::Var(name.trim().to_string()));
         }
         if c.is_alphabetic() || c == '_' {
             let st = self.i;
-            while self.i < self.s.len()
-                && (self.s[self.i].is_alphanumeric() || self.s[self.i] == '_')
-            {
+            while self.s.get(self.i).is_some_and(|c| name::continues(*c)) {
                 self.i += 1;
             }
             let name: String = self.s[st..self.i].iter().collect();
+            let name = if self.sheet { name } else { name::nfc(&name).into_owned() };
             match name.as_str() {
                 "true" => return Ok(Expr::Num(q(1.0, NUMBER))),
                 "false" => return Ok(Expr::Num(q(0.0, NUMBER))),
@@ -481,7 +489,11 @@ pub fn parse_in(src: &str, dialect: Dialect) -> Result<Expr, ExprError> {
     };
     let e = p.or()?;
     if let Some(c) = p.peek() {
-        return p.err(Code::Trailing(c), "unexpected text after expression");
+        let m = "unexpected text after expression";
+        if !p.sheet && name::starts(c) {
+            return p.err(Code::Trailing(c), format!("{m}; write a name with spaces in brackets: [Door width]"));
+        }
+        return p.err(Code::Trailing(c), m);
     }
     Ok(e)
 }

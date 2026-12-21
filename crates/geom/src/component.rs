@@ -61,6 +61,9 @@ mod gen_tests;
 pub mod kernel;
 pub mod look;
 pub mod meshbody;
+pub mod name;
+#[cfg(test)]
+mod name_tests;
 pub mod plant;
 pub mod parts;
 pub mod recipe;
@@ -360,7 +363,7 @@ pub(crate) const SOLID_HEADS: &[&str] =
 pub(crate) const HEADS: &[&str] = &[
     "family", "category", "host", "ifc", "table", "param", "ref", "type", "symbol", "limit", "ddcf",
     "version", "uid", "kind", "status", "connector", "extrude", "revolve", "sweep", "blend", "loft", "mesh",
-    "feature", "plant", "source", "license", "author", "provenance", "recipe", "work", "resource",
+    "feature", "plant", "source", "label", "license", "author", "provenance", "recipe", "work", "resource",
 ];
 
 #[derive(Clone, Debug, PartialEq)]
@@ -523,6 +526,8 @@ pub struct Solid {
     /// `alt`: another level-of-detail picture of other solids; drawn, not counted in volume.
     pub alt: bool,
     pub material: Option<MatRef>,
+    /// Colour of its own, `#RRGGBB` or a text parameter that holds one; none: the material's.
+    pub color: Option<MatRef>,
     pub vis: Vis,
     /// Turns and repeats of the body; several clauses multiply (an array of arrays).
     pub pattern: Repeat,
@@ -610,6 +615,8 @@ pub struct Family {
     pub ext: ext::Ext,
     /// Allowed ranges of numeric parameters (`limit <param> <min|_> <max|_>`).
     pub limits: Vec<Limit>,
+    /// Names people see: `label <name> "<shown name>"`, identifier first (see `name`).
+    pub labels: Vec<(String, String)>,
     /// Where values come from (`source <param> ...`); empty: a family without sources.
     pub sources: Vec<source::ParamSource>,
     /// `status draft`: defined by a program, not yet promoted by a person.
@@ -683,6 +690,16 @@ impl Resolved {
             MatRef::Literal(t) => t.clone(),
         }
     }
+
+    /// The colour a solid gives itself; an empty text parameter gives none.
+    pub fn own_color(&self, s: &Solid) -> Result<Option<u32>, FamilyError> {
+        let Some(m) = &s.color else { return Ok(None) };
+        let t = self.material_name(m);
+        if t.trim().is_empty() {
+            return Ok(None);
+        }
+        rgb(&t).map(Some).map_err(|msg| FamilyError::Geometry { solid: s.name.clone(), msg })
+    }
 }
 
 /// Way the medium takes through a connector, seen from the device: a diffuser's neck and a
@@ -736,6 +753,7 @@ pub struct Port {
     pub name: String,
     pub domain: crate::mep::Domain,
     pub system: Option<crate::mep::SystemKind>,
+    pub side: Option<PortSide>,
     pub at: crate::math::V3,
     /// Unit outward vector.
     pub dir: crate::math::V3,
@@ -879,6 +897,7 @@ impl Family {
                     name: c.name.clone(),
                     domain: c.domain,
                     system: c.system,
+                    side: c.side,
                     at: crate::math::v3(e(ax)? - o.x, e(ay)? - o.y, e(az)? - o.z),
                     dir: d.normalized(),
                     size: e(&c.size)?,
@@ -1125,6 +1144,7 @@ impl Family {
     }
 
     pub fn parse(text: &str) -> Result<Family, FamilyError> {
+        let text = &*name::canon(text);
         let (body, nested) = ext::split_nested(text)?;
         let text = body.as_str();
         let mut f = Family {
@@ -1141,6 +1161,7 @@ impl Family {
             connectors: vec![],
             ext: ext::Ext::default(),
             limits: vec![],
+            labels: vec![],
             sources: vec![],
             draft: false,
             meta: ddcf::Meta::default(),
@@ -1163,18 +1184,14 @@ impl Family {
         let mut raw_types: Vec<(usize, String, String)> = vec![];
         let mut raw_limits: Vec<(usize, String, String, String)> = vec![];
         let mut raw_sources: Vec<(usize, source::ParamSource)> = vec![];
+        let mut label_at: Vec<usize> = vec![];
         let mut ifc = None;
         let mut raw_qty: Vec<(usize, usize)> = vec![];
         // lines with an unclosed parenthesis continue onto the following ones
         let mut stmts: Vec<(usize, String)> = vec![];
         let mut open = 0i32;
         for (n, line) in text.lines().enumerate() {
-            let line = match line.find('#') {
-                Some(k) if !line[..k].contains('"') || line[..k].matches('"').count() % 2 == 0 => {
-                    &line[..k]
-                }
-                _ => line,
-            };
+            let line = &line[..comment_at(line)];
             if open > 0 {
                 let last = stmts.last_mut().expect("open statement");
                 last.1.push(' ');
@@ -1305,6 +1322,14 @@ impl Family {
                     }
                     raw_limits.push((ln, w[0].into(), w[1].into(), w[2].into()));
                 }
+                "label" => {
+                    let l = name::label(rest).map_err(pe)?;
+                    if f.labels.iter().any(|x| x.0 == l.0) {
+                        return Err(pe(format!("{} has two labels", l.0)));
+                    }
+                    label_at.push(ln);
+                    f.labels.push(l);
+                }
                 "source" => raw_sources.push((ln, source::parse(rest).map_err(pe)?)),
                 "ddcf" | "version" | "uid" | "kind" | "license" | "author" | "provenance" => {
                     ddcf::header(&mut f.meta, si, head, rest).map_err(pe)?
@@ -1399,6 +1424,7 @@ impl Family {
             }
             f.sources.push(s);
         }
+        f.check_labels(&label_at)?;
         for (ln, k) in raw_qty {
             let mut vars = vec![];
             let e = ex(&f.recipes[k].qty_base).map_err(|msg| FamilyError::Parse { line: ln, msg })?;
@@ -1484,13 +1510,13 @@ impl Family {
                 continue;
             }
             let p = self
-                .param(k)
+                .param_shown(k)
                 .ok_or_else(|| format!("unknown parameter {k}"))?;
-            if p.formula.is_some() || self.ext.has_text_formula(k) {
+            if p.formula.is_some() || self.ext.has_text_formula(&p.name) {
                 return Err(format!("{k} is a formula and cannot be set"));
             }
             out.push((
-                k.to_string(),
+                p.name.clone(),
                 constant(p.kind, v.trim()).map_err(|e| format!("{k}: {e}"))?,
             ));
         }
@@ -1566,8 +1592,53 @@ impl Family {
         self.params.iter().find(|p| p.name == name)
     }
 
+    /// A parameter by its identifier or by the name people see.
+    pub fn param_shown(&self, name: &str) -> Option<&Param> {
+        self.param(name).or_else(|| self.param(&self.id_of(name)?))
+    }
+
+    /// The identifier a shown name stands for: a label, else the identifier made of the words.
+    pub fn id_of(&self, name: &str) -> Option<String> {
+        let t = name::shown(name).ok()?;
+        match self.labels.iter().find(|l| l.1 == t) {
+            Some(l) => Some(l.0.clone()),
+            None => name::ident(&t).ok(),
+        }
+    }
+
+    /// The name people see for a parameter, plane, body or connector.
+    pub fn label<'a>(&'a self, id: &'a str) -> &'a str {
+        self.labels.iter().find(|l| l.0 == id).map_or(id, |l| l.1.as_str())
+    }
+
+    /// Parameters, planes, bodies, symbols, connectors, nested parts and groups.
+    pub fn item_names(&self) -> impl Iterator<Item = &str> {
+        let own = self.params.iter().map(|p| p.name.as_str()).chain(self.refs.iter().map(|r| r.name.as_str()));
+        let own = own.chain(self.ext.free_refs.iter().map(|r| r.name.as_str())).chain(self.ext.lines.iter().map(|l| l.name.as_str()));
+        own.chain(self.solids.iter().map(|s| s.name.as_str()))
+            .chain(self.symbols.iter().filter_map(|s| s.name.as_deref()))
+            .chain(self.connectors.iter().map(|c| c.name.as_str()))
+            .chain(self.ext.nests.iter().map(|n| n.name.as_str()))
+            .chain(self.ext.groups.iter().map(|g| g.name.as_str()))
+    }
+
+    /// A shown name means one thing: no two items share it and none is called like another one.
+    fn check_labels(&self, at: &[usize]) -> Result<(), FamilyError> {
+        for (k, (id, text)) in self.labels.iter().enumerate() {
+            let twin = self.labels[..k].iter().find(|l| l.1 == *text).map(|l| l.0.as_str());
+            if let Some(other) = twin.or_else(|| self.item_names().find(|n| n == text && *n != id)) {
+                return Err(FamilyError::Parse {
+                    line: at.get(k).copied().unwrap_or(1),
+                    msg: format!("the shown name '{text}' of {id} already means {other}"),
+                });
+            }
+        }
+        Ok(())
+    }
+
     pub fn family_type(&self, name: &str) -> Option<&FamilyType> {
-        self.types.iter().find(|t| t.name == name)
+        let by = |t: &&FamilyType| t.name == name;
+        self.types.iter().find(by).or_else(|| self.types.iter().find(|t| name::nfc(&t.name) == name::nfc(name)))
     }
 
     fn node_name(&self, k: usize) -> &str {
@@ -1676,9 +1747,10 @@ impl Family {
                 return Err(FamilyError::Param { name: owner.into(), msg: expr::LOOSE_LOOKUP.into() });
             }
             if let Some(bad) = v.iter().find(|s| !known(s) && !more.contains(s)) {
+                let id = self.labels.iter().find(|l| l.1 == *bad).map(|l| format!("; write [{bad}] or {}", l.0));
                 return Err(FamilyError::Param {
                     name: owner.into(),
-                    msg: format!("unknown name '{bad}'; known: {}", self.known_names()),
+                    msg: format!("unknown name '{bad}'{}; known: {}", id.unwrap_or_default(), self.known_names()),
                 });
             }
             Ok(())
@@ -1696,6 +1768,14 @@ impl Family {
                     return Err(FamilyError::Param {
                         name: s.name.clone(),
                         msg: format!("material '{m}' is not a material parameter"),
+                    });
+                }
+            }
+            if let Some(MatRef::Param(m)) = &s.color {
+                if !self.param(m).is_some_and(|p| p.kind.is_text()) {
+                    return Err(FamilyError::Param {
+                        name: s.name.clone(),
+                        msg: format!("color '{m}' is not #RRGGBB in quotes nor a text parameter"),
                     });
                 }
             }
@@ -1970,6 +2050,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
     let mut chamfer = false;
     let (mut smooth, mut thick, mut side, mut cap, mut open, mut ax6) = (None, None, Side::Out, [false, false], false, None);
     let mut pl = PlantClauses::default();
+    let mut color: Option<MatRef> = None;
     let (mut void, mut material, mut v) = (false, None, ALL_LOD | PLAN | MODEL | ELEV);
     let mut cuts: Option<Vec<String>> = None;
     let mut inside: Option<String> = None;
@@ -2046,6 +2127,15 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                             None => MatRef::Param(a.trim().to_string()),
                         })
                     }
+                    "color" => {
+                        color = Some(match unquote(a) {
+                            Some(t) => {
+                                rgb(&t)?;
+                                MatRef::Literal(t)
+                            }
+                            None => MatRef::Param(a.trim().to_string()),
+                        })
+                    }
                     "show" => v = vis(a)?,
                     "cuts" => {
                         let names: Vec<String> = split_top(a).iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
@@ -2077,7 +2167,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                     {
                         pl.set(w, a)?
                     }
-                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, ngon, letters (extrude), z, round, chamfer and shell (extrude, loft), smooth, thick, side, cap (loft, revolve skins), dir, axis, angle, path, at, scale, twist (sweep), mat, show, cuts (void), {}", repeat::WORDS.join(", "))),
+                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, ngon, letters (extrude), z, round, chamfer and shell (extrude, loft), smooth, thick, side, cap (loft, revolve skins), dir, axis, angle, path, at, scale, twist (sweep), mat, color, show, cuts (void), {}", repeat::WORDS.join(", "))),
                 }
             }
             (o, None) => return Err(format!("unexpected '{o}'; the only bare words here are void, alt and, for a sweep, upright, open (loft, revolve)")),
@@ -2198,9 +2288,30 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
         inside,
         alt,
         material,
+        color,
         vis: v,
         pattern,
     })
+}
+
+/// Where the comment of a line starts (its length without one): the first `#` outside quotes.
+fn comment_at(line: &str) -> usize {
+    let mut open = false;
+    for (k, c) in line.char_indices() {
+        match c {
+            '"' => open = !open,
+            '#' if !open => return k,
+            _ => {}
+        }
+    }
+    line.len()
+}
+
+/// A colour written `#RRGGBB`.
+pub fn rgb(s: &str) -> Result<u32, String> {
+    let hex = s.trim().strip_prefix('#').filter(|h| h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit()));
+    hex.and_then(|h| u32::from_str_radix(h, 16).ok())
+        .ok_or_else(|| format!("colour '{s}' is not of the form #RRGGBB"))
 }
 
 /// Clauses of a `plant` solid.
@@ -2258,7 +2369,7 @@ fn symbol(rest: &str) -> Result<Symbol, String> {
     let mut pattern = Repeat::default();
     for (k, (w, a)) in it.into_iter().enumerate() {
         let Some(a) = a else {
-            if k == 0 && w.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_') {
+            if k == 0 && w.chars().next().is_some_and(name::starts) {
                 name = Some(w);
                 continue;
             }

@@ -5,6 +5,7 @@
 //! (separate from the project). Nested `begin … end` blocks always stay at the end of the text.
 
 use super::kernel::{Kernel, SolidOp};
+use super::name::{self, Names};
 use super::table::{self, Mode, Table};
 use super::{Axis, Category, Family, FamilyError, FamilyType, Hosting, Kind, Lod};
 
@@ -23,12 +24,7 @@ pub struct Stmt {
 }
 
 fn strip_comment(line: &str) -> &str {
-    match line.find('#') {
-        Some(k) if !line[..k].contains('"') || line[..k].matches('"').count() % 2 == 0 => {
-            &line[..k]
-        }
-        _ => line,
-    }
+    &line[..super::comment_at(line)]
 }
 
 /// Operators as the parser sees them: lines with an unclosed bracket continue, a top-level
@@ -189,6 +185,9 @@ pub struct FamDoc {
 impl FamDoc {
     pub fn new(text: impl Into<String>) -> Self {
         let mut t: String = text.into();
+        if let Some(c) = name::rewritten(&t) {
+            t = c;
+        }
         if !t.ends_with('\n') {
             t.push('\n');
         }
@@ -250,6 +249,9 @@ impl FamDoc {
 
     /// New text if it parses; otherwise the document is unchanged.
     pub fn set_text(&mut self, mut t: String) -> Result<(), FamilyError> {
+        if let Some(c) = name::rewritten(&t) {
+            t = c;
+        }
         if !t.ends_with('\n') {
             t.push('\n');
         }
@@ -410,7 +412,38 @@ impl FamDoc {
         self.replace_stmt(&s, &format!("ref {name} {ax} {tail}"))
     }
 
-    /// `tail` is a value (`600mm`, `"Oak"`) or a formula (`= Width / 2`).
+    /// Labels of this family (not of the nested ones).
+    pub fn names(&self) -> Names {
+        let mut n = Names::default();
+        for s in self.stmts().iter().filter(|s| s.head == "label") {
+            if let Ok((id, text)) = name::label(&s.text[s.head.len()..]) {
+                n.add(&text, &id);
+            }
+        }
+        n
+    }
+
+    /// The identifier of an item given by it or by its shown name; other text comes back as it is.
+    fn id_in(&self, head: &str, name: &str) -> String {
+        if self.find(head, name).is_some() {
+            return name.to_string();
+        }
+        self.names().id(name).unwrap_or_else(|_| name.to_string())
+    }
+
+    /// Name people see for an item; the identifier itself (or an empty text) removes the label.
+    pub fn set_label(&mut self, id: &str, text: &str) -> Result<(), FamilyError> {
+        let bad = |msg| FamilyError::Param { name: id.into(), msg };
+        let text = if text.trim().is_empty() { id.to_string() } else { name::shown(text).map_err(bad)? };
+        match (self.find("label", id), text == id) {
+            (Some(s), true) => self.remove_stmt(&s),
+            (None, true) => Ok(()),
+            _ => self.upsert("label", id, &format!("label {id} \"{text}\"")),
+        }
+    }
+
+    /// `name` is any text people read; the parameter gets the identifier made of it and, when
+    /// they differ, a label. `tail` is a value (`600mm`, `"Oak"`) or a formula (`= Width / 2`).
     pub fn add_param(
         &mut self,
         name: &str,
@@ -418,18 +451,20 @@ impl FamDoc {
         instance: bool,
         tail: &str,
     ) -> Result<(), FamilyError> {
-        if self.find("param", name).is_some() {
+        let (id, label) = name::new_name(name).map_err(|msg| FamilyError::Param { name: name.into(), msg })?;
+        let taken = self.names().labelled(name).is_some();
+        if taken || self.find("param", &id).is_some() {
             return Err(FamilyError::Param {
                 name: name.into(),
                 msg: "duplicate parameter".into(),
             });
         }
         let scope = if instance { "instance" } else { "type" };
-        self.add_stmt(&format!(
-            "param {name} {} {scope} {}",
-            kind.name(),
-            tail.trim()
-        ))
+        let mut line = format!("param {id} {} {scope} {}", kind.name(), tail.trim()).trim_end().to_string();
+        if let Some(t) = label {
+            line.push_str(&format!("\nlabel {id} \"{t}\""));
+        }
+        self.add_stmt(&line)
     }
 
     pub fn set_param(
@@ -439,6 +474,7 @@ impl FamDoc {
         instance: bool,
         tail: &str,
     ) -> Result<(), FamilyError> {
+        let name = &*self.id_in("param", name);
         let s = self.find("param", name).ok_or_else(|| FamilyError::Param {
             name: name.into(),
             msg: "no such parameter".into(),

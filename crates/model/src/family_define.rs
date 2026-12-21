@@ -335,10 +335,10 @@ fn detail(v: Option<&J>, path: &str) -> Result<Vec<String>, Rejection> {
 }
 
 /// Keys a form reads; any other key would be dropped without a word.
-const FORM_KEYS: [&str; 29] = [
+const FORM_KEYS: [&str; 30] = [
     "name", "extrude", "revolve", "sweep", "blend", "loft", "z", "dir", "axis", "angle", "path", "at", "scale", "twist",
     "upright", "void", "cuts", "inside", "mat", "material", "pattern", "detail", "views", "visible", "turn", "round",
-    "bend", "chamfer", "shell",
+    "bend", "chamfer", "shell", "color",
 ];
 
 /// What a form key a program may guess is written as here.
@@ -523,6 +523,7 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
             v => Some([expr(v, &p("turn"))?, "0".into(), "0".into()]),
         },
         look: opt_text(o.get("material"), &p("material"))?,
+        color: opt_text(o.get("color"), &p("color"))?,
         turn_axis,
         round,
         chamfer: match o.get("chamfer") {
@@ -848,7 +849,10 @@ fn apply_lookup(
 
 /// Reads the structured JSON of `FamilyOp::Define`; paths in refusals point into it.
 pub fn family_def_from_json(src: &str) -> Result<FamilyDef, Rejection> {
-    let v: J = serde_json::from_str(src).map_err(|e| rej("", format!("JSON: {e}")))?;
+    let mut v: J = serde_json::from_str(src).map_err(|e| rej("", format!("JSON: {e}")))?;
+    if let Some((path, code, msg)) = v.as_object_mut().and_then(|o| crate::family_names::apply(o).into_iter().next()) {
+        return Err(Rejection { path, code, msg, test: None });
+    }
     def_of(&v)
 }
 
@@ -908,6 +912,13 @@ fn def_of(v: &J) -> Result<FamilyDef, Rejection> {
         families: list(o, "families", nested_family)?,
         nests: list(o, "nests", nest)?,
         groups: list(o, "groups", group)?,
+        labels: match o.get("labels") {
+            None | Some(J::Null) => vec![],
+            l => obj(l.unwrap_or(&J::Null), "/labels")?
+                .iter()
+                .map(|(id, t)| Ok((id.clone(), text(Some(t), &format!("/labels/{id}"))?)))
+                .collect::<Result<_, Rejection>>()?,
+        },
     })
 }
 

@@ -52,6 +52,7 @@ fn table() -> FamilyDef {
         category: Category::Furniture,
         hosting: Hosting::None,
         tables: vec![],
+        labels: vec![],
         params: vec![
             len("Width", 1600.0, Some(400.0), Some(3000.0)),
             len("Depth", 800.0, Some(300.0), Some(1500.0)),
@@ -102,6 +103,7 @@ fn table() -> FamilyDef {
             visible: None,
             turn: None,
             look: None,
+            color: None,
             turn_axis: Axis::Z,
             round: vec![],
             shell: vec![],

@@ -878,6 +878,7 @@ pub(crate) fn drop_hosted(db: &Connection, inv: Inv, col: &str, id: i64) -> Resu
 /// Family by text within an open transaction (import): same name and text yields the existing one,
 /// same name with different text yields a new name "Name (2)".
 pub fn family_into(db: &Connection, def: &str) -> Result<i64, Error> {
+    let def = &*ddc_geom::component::name::canon(def);
     let f = Family::parse(def).map_err(fam_err)?;
     let mut name = f.name.clone();
     for k in 2.. {
@@ -1988,6 +1989,7 @@ pub(crate) fn reload_into(
     def: &str,
     overwrite: bool,
 ) -> Result<(Inv, usize), Error> {
+    let def = &*ddc_geom::component::name::canon(def);
     let mut inv = Inv::default()
         .restore(db, "comp_family", "id", id)?
         .delete("comp_type", "family", id)

@@ -77,7 +77,7 @@ impl ImportSpec {
 pub fn ident(s: &str) -> String {
     let mut o: String = s
         .chars()
-        .map(|c| if c.is_alphanumeric() || c == '_' { c } else { '_' })
+        .map(|c| if super::name::continues(c) { c } else { '_' })
         .collect();
     while o.contains("__") {
         o = o.replace("__", "_");

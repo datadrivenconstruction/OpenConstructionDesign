@@ -271,12 +271,8 @@ pub fn locate(text: &str, e: &FamilyError) -> DdcfError {
 
 /// Code part and comment of a line, split exactly like the parser does.
 fn split_comment(line: &str) -> (&str, Option<String>) {
-    match line.find('#') {
-        Some(k) if !line[..k].contains('"') || line[..k].matches('"').count() % 2 == 0 => {
-            (&line[..k], Some(line[k..].trim().to_string()))
-        }
-        _ => (line, None),
-    }
+    let (code, comment) = line.split_at(super::comment_at(line));
+    (code, (!comment.is_empty()).then(|| comment.trim().to_string()))
 }
 
 fn parens(code: &str) -> i32 {
@@ -331,7 +327,7 @@ pub(super) fn rank(head: &str) -> u8 {
         "ifc" => 7,
         "table" => 9,
         "param" => 10,
-        "limit" | "source" => 11,
+        "limit" | "source" | "label" => 11,
         "ref" => 12,
         "refline" | "dim" | "eq" | "align" | "angle" => 13,
         "type" => 14,
@@ -471,6 +467,7 @@ fn print(text: &str, header: Option<&[String]>) -> String {
 /// v3 fields comes back as `ddcf 2`.
 pub fn fmt(text: &str) -> Result<String, DdcfError> {
     let f = check(text)?;
+    let text = &*super::name::canon(text);
     if f.meta.format >= 3 && !f.uses_v3() {
         let h = [format!("ddcf {BASE_FORMAT}")];
         return Ok(print(text, Some(&h)));
@@ -517,6 +514,7 @@ pub fn replace_uid(text: &str, uid: &str) -> Option<String> {
 /// A v2 text comes back canonical and otherwise unchanged.
 pub fn upgrade(text: &str) -> Result<String, DdcfError> {
     let f = check(text)?;
+    let text = &*super::name::canon(text);
     if f.meta.format >= BASE_FORMAT {
         return Ok(print(text, None));
     }

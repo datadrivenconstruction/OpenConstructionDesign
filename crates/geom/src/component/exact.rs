@@ -164,10 +164,11 @@ fn one(sh: &Shape, r: &Resolved, tf: &Tf, name: &str) -> Option<Exact> {
 }
 
 impl Family {
-    /// Exact forms of the bodies shown in 3D at `lod`, in component coordinates, and the
+    /// Exact forms of the bodies shown in 3D at `lod`, in component coordinates, each with its
+    /// index in `Built::parts`, and the
     /// indices in `Built::parts` of shown bodies without one (to be written from the mesh).
     /// None when a void cuts the family or no body has an exact form.
-    pub fn exact_bodies(&self, r: &Resolved, lod: Lod) -> Option<(Vec<Exact>, Vec<u32>)> {
+    pub fn exact_bodies(&self, r: &Resolved, lod: Lod) -> Option<(Vec<(u32, Exact)>, Vec<u32>)> {
         let (mut out, mut rest) = (vec![], vec![]);
         // every copy of every solid not hidden is one part, in this order
         let mut part = 0u32;
@@ -183,7 +184,7 @@ impl Family {
                 for tf in &c.tfs {
                     if shown {
                         match (!tf.mirrored()).then(|| one(&s.shape, &c.env, tf, &s.name)).flatten() {
-                            Some(e) => out.push(e),
+                            Some(e) => out.push((part, e)),
                             None => rest.push(part),
                         }
                     }
