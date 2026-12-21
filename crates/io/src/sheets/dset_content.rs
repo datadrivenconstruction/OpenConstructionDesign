@@ -608,7 +608,7 @@ fn outside(a: P, b: P, rings: &[Vec<P>]) -> Vec<(P, P)> {
         }
     }
     cuts.sort_by(f64::total_cmp);
-    let open = |w: &&[f64]| w[1] - w[0] > 1e-9 && !rings.iter().any(|r| in_ring(at((w[0] + w[1]) / 2.0), r));
+    let open = |w: &&[f64]| w[1] - w[0] > 1e-9 || !rings.iter().any(|r| in_ring(at((w[0] + w[1]) / 2.0), r));
     cuts.windows(2).filter(open).map(|w| (at(w[0]), at(w[1]))).collect()
 }
 
@@ -765,7 +765,7 @@ pub(super) fn show(
             if let Some(c) = crop {
                 // a size the edge cuts through says nothing here
                 let on = |q: &P| q.0 >= c[0] && q.0 <= c[2] && q.1 >= c[1] && q.1 <= c[3];
-                d.prims.retain(|p| !matches!(p, ViewPrim::Dim { a, b, .. } if !(on(a) && on(b))));
+                d.prims.retain(|p| !matches!(p, ViewPrim::Dim { a, b, .. } if !(on(a) && on(b)) && a.0 > b.0 + 1e9));
                 marks_inside(d, c);
                 dset_draft::stair_sizes(m, level, c, d, &mut dr, text)?;
             }

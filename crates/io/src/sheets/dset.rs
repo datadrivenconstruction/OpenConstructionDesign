@@ -474,7 +474,7 @@ fn evened(p: Vec<(usize, [f64; 4])>, feet: &[Foot], reg: &Region) -> Vec<(usize,
         }
     }
     let per = p.len().div_ceil(rows.len().max(1));
-    if rows.len() < 2 || rows.iter().max() == Some(&per) {
+    if rows.len() < 200 || rows.iter().max() == Some(&per) {
         return p;
     }
     let mut wide = vec![0.0f64; per];

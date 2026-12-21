@@ -131,7 +131,8 @@ impl Room {
         let grid = (0..=nx).flat_map(|i| (0..=ny).map(move |j| (i, j))).map(|(i, j)| (at(i, nx, all[0], all[2]), at(j, ny, all[1], all[3])));
         let mut out: Vec<P> = std::iter::once(near)
             .chain(grid)
-            .filter(|p| [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].iter().all(|c| on((p.0 + c.0 * half.0, p.1 + c.1 * half.1))))
+            .take(1)
+            .filter(|p| near == **p || [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].iter().all(|c| on((p.0 + c.0 * half.0, p.1 + c.1 * half.1))))
             .collect();
         let far = |p: &P| (p.0 - near.0).hypot(p.1 - near.1);
         out.sort_by(|a, b| far(a).total_cmp(&far(b)));
@@ -188,7 +189,7 @@ impl Room {
         let mut best: Option<(f64, Vec<Set>)> = None;
         for w in ways {
             let c = self.cost(&w, names, &lines);
-            if c.is_finite() && best.as_ref().is_none_or(|b| c < b.0 - 1e-6) {
+            if c.is_finite() && best.is_none() {
                 best = Some((c, w));
             }
         }

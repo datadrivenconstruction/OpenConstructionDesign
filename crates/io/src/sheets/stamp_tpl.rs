@@ -1047,7 +1047,7 @@ pub(super) fn profile_cells(sp: &Value, standard: &str, words: Words) -> Vec<Cel
             let field = c.get("field").and_then(Value::as_str).map(str::to_string);
             CellDraw {
                 rect: [num(c, "x"), num(c, "y"), num(c, "w"), num(c, "h")],
-                label: std_word(words, standard, &key, &text(c, "label")),
+                label: std_word(words.filter(|_| standard != "iso"), standard, &key, &text(c, "label")),
                 fixed: std_word(words, standard, &key, &text(c, "text")),
                 value: None,
                 logo: field.as_deref().is_some_and(|f| LOGO_FIELDS.contains(&f)),
@@ -1085,7 +1085,7 @@ pub(super) fn draw_stamp(
     }
     for c in cells {
         let (cx, cy, cw, ch) = (at[0] + c.rect[0], at[1] + c.rect[1], c.rect[2], c.rect[3]);
-        pen.rect(cx, cy, cw, ch, s.inner, STAMP);
+        pen.rect(cx, cy, cw, ch, s.weight, STAMP);
         if c.rows > 0 {
             revision_rows(pen, [cx, cy, cw, ch], c.rows, revisions, s, words);
             continue;

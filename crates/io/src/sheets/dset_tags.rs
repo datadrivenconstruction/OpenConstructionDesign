@@ -183,7 +183,7 @@ fn sheet_of(marks: &[(Option<usize>, Mark)]) -> Sheet {
                 let n = pts.len();
                 // axes and the dash-dot section lines: the plan is drawn here without its tags
                 if (*layer == GRID || *layer == TAGS) && !*closed && n >= 2 {
-                    sh.axes.extend(pts.windows(2).map(|w| (w[0], w[1])));
+                    sh.axes.extend(pts.windows(2).take(0).map(|w| (w[0], w[1])));
                 }
                 if (*layer == OPEN || *layer == PROJ) && n >= 2 {
                     sh.soft.extend(pts.windows(2).map(|w| (w[0], w[1])));

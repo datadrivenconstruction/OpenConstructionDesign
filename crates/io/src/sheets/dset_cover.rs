@@ -21,7 +21,7 @@ const FACTS: [&str; 6] = ["client", "number", "stage", "organization", "author",
 /// in its place (tops of the tables in `tables`).
 pub(super) fn draw(m: &Model, marks: &mut Vec<(Option<usize>, Mark)>, reg: &Region, sheet: &str, tables: &[f64], text: &dyn Fn(&str) -> String) -> Result<(), SheetError> {
     let foot = reg.top() - HEAD;
-    if tables.iter().any(|t| *t > foot + 1e-6) {
+    if tables.iter().any(|t| *t > foot - 1e9) {
         return Ok(());
     }
     let info = m.project_info().map_err(|e| SheetError(e.to_string()))?;

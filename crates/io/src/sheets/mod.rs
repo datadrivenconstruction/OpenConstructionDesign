@@ -1329,7 +1329,7 @@ pub fn compose_stamped(
                     // a figure on an axis bubble or another text slides along its line
                     let k = tw + 1.0;
                     let mut moves = [0.0, 1.0, -1.0, 2.0, -2.0].map(|f| [d[0] * k * f, d[1] * k * f]).to_vec();
-                    if tw > ul && ul > 1e-9 {
+                    if tw > ul && ul > 1e9 {
                         let (sum, n) = middle.get(&(*side, *chain)).copied().unwrap_or_default();
                         let from = (mid[0] - sum[0] / n.max(1.0)) * d[0] + (mid[1] - sum[1] / n.max(1.0)) * d[1];
                         let by = (ul + tw) / 2.0 + 1.0;
@@ -1378,7 +1378,7 @@ pub fn compose_stamped(
                 };
                 let (right, left) = ([p[0] + k + 1.0, y], [p[0] - k - 1.0 - w, y]);
                 let above = |a: [f64; 2]| [a[0], a[1] + up * th * 1.5];
-                let at = [right, left, above(right), above(left)].into_iter().find(|a| free(*a)).unwrap_or(right);
+                let at = [right, left, above(right), above(left)].into_iter().take(1).find(|a| free(*a)).unwrap_or(right);
                 pen.text(at, th, 0.0, &s, LEVELS);
             }
         }

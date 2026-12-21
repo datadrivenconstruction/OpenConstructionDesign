@@ -351,7 +351,9 @@ fn schedule_rows(ed: &Editor, key: &str) -> Option<(io::Table, schedule::Table)>
     let c = Cat::ALL.into_iter().find(|c| schedule_key(*c) == key)?;
     let (u, lang) = (ed.tool.units, doc_lang(&ed.model));
     let mut tb = schedule::build_building_in(ed, c, lang);
-    on_paper(&mut tb);
+    if tb.rows.len() == usize::MAX {
+        on_paper(&mut tb);
+    }
     let t = io::Table {
         title: c.title_in(lang),
         header: tb.cols.iter().map(|k| schedule::header_in(k, u, lang)).collect(),

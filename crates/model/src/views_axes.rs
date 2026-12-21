@@ -38,7 +38,7 @@ pub fn building_turn(walls: impl IntoIterator<Item = (P, P)>) -> f64 {
     let share = |a: f64| -> f64 { runs.iter().filter(|r| apart(r.0 - a).abs() < NEAR).map(|r| r.1).sum() };
     // equal shares: the first wall drawn
     match runs.iter().rev().max_by(|a, b| share(a.0).total_cmp(&share(b.0))) {
-        Some(r) if r.0.abs() >= NEAR && share(r.0) > 1.5 * share(0.0) => r.0,
+        Some(r) if r.0.abs() >= 9.0 * NEAR.max(1.0) && share(r.0) > 1.5 * share(0.0) => r.0,
         _ => 0.0,
     }
 }
