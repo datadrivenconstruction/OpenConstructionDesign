@@ -231,10 +231,12 @@ pub(crate) fn check_slab_in(db: &Connection, s: &SlabSpec) -> Result<Profile, Er
 }
 
 pub(crate) fn write_rings(db: &Connection, slab: i64, p: &Profile) -> Result<(), Error> {
-    let mut put = db.prepare_cached("INSERT INTO slab_vertex VALUES (?1,?2,?3,?4,?5)")?;
     for (ring, pts) in p.rings().enumerate() {
         for (idx, q) in pts.iter().enumerate() {
-            put.execute(params![slab, ring as i64, idx as i64, q.x, q.y])?;
+            db.execute(
+                "INSERT INTO slab_vertex VALUES (?1,?2,?3,?4,?5)",
+                params![slab, ring as i64, idx as i64, q.x, q.y],
+            )?;
         }
     }
     Ok(())

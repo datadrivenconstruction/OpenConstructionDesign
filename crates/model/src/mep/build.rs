@@ -5,7 +5,6 @@
 //! networks it touched must still build at the end, or everything is rolled back. The planner (`autoroute`) yields a
 //! `MepBuild`; the AI applies it on the draft and replays it on Apply.
 
-use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 
 use ddc_geom::mep::SystemKind;
@@ -14,7 +13,7 @@ use super::circuit::{insert_circuit, CircuitSpec};
 use super::manual::link_port;
 use super::{check_spec, invalid, p3, read_run, update_run, write_run, RunSpec};
 use crate::ops::Inv;
-use crate::{Error, Model, OpeningSpec, Swing};
+use crate::{Error, Model, OpeningSpec};
 
 /// A system of the build: an existing one or the n-th of `MepBuild::systems`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -122,14 +121,16 @@ impl Model {
                 SysRef::Id(i) => i,
                 SysRef::New(k) => sys[k],
             };
-            let sleeves = m.sleeve_pieces(&b.sleeves)?;
-            out.openings = m.add_openings_with(&sleeves)?;
-            let mut cuts: BTreeMap<i64, Vec<&[(f64, f64)]>> = BTreeMap::new();
-            for (slab, ring) in &b.holes {
-                cuts.entry(*slab).or_default().push(ring);
+            for (wall, o) in &b.sleeves {
+                for piece in m.sleeve_pieces(*wall, o)? {
+                    out.openings.push(m.add_opening(*wall, &piece)?);
+                }
             }
-            for (slab, rings) in &cuts {
-                out.refused.extend(m.cut_slab_holes(*slab, rings)?);
+            for (slab, ring) in &b.holes {
+                // one cut the slab cannot take is reported, never the whole system lost for it
+                if let Err(e) = m.cut_slab_hole(*slab, ring) {
+                    out.refused.push(format!("slab {slab}: {e}"));
+                }
             }
             // what the standing runs are now: a system they leave is checked like one they join
             let mut old = BTreeMap::new();
@@ -270,111 +271,53 @@ fn upright(ring: &[(f64, f64)]) -> Option<[f64; 4]> {
 }
 
 impl Model {
-    /// The parts of these sleeves (wall, void) no opening of their wall covers yet, nor a sleeve
-    /// before them: networks laid one after another share the voids where they cross a wall side
-    /// by side.
-    fn sleeve_pieces(&self, sleeves: &[(i64, OpeningSpec)]) -> Result<Vec<(i64, OpeningSpec, Swing)>, Error> {
-        let mut have: BTreeMap<i64, Vec<[f64; 4]>> = BTreeMap::new();
-        let mut st = self.db.prepare("SELECT along, along+width, sill, sill+height FROM opening WHERE wall=?1")?;
-        let mut out = vec![];
-        for (wall, o) in sleeves {
-            let have = match have.entry(*wall) {
-                Entry::Occupied(e) => e.into_mut(),
-                Entry::Vacant(e) => {
-                    let rows = st.query_map([wall], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?]))?;
-                    e.insert(rows.collect::<Result<_, _>>()?)
-                }
-            };
-            let mut parts = vec![[o.along, o.along + o.width, o.sill, o.sill + o.height]];
-            for c in have.iter() {
-                parts = parts.into_iter().flat_map(|p| without(p, *c)).collect();
-            }
-            for p in parts {
-                let piece = OpeningSpec { along: p[0], width: p[1] - p[0], sill: p[2], height: p[3] - p[2], ..o.clone() };
-                let piece = self.snap_opening(*wall, &piece)?;
-                have.push([piece.along, piece.along + piece.width, piece.sill, piece.sill + piece.height]);
-                out.push((*wall, piece, Swing::default()));
-            }
+    /// The parts of a sleeve no opening of the wall covers yet: networks laid one after another
+    /// share the voids where they cross a wall side by side.
+    fn sleeve_pieces(&self, wall: i64, o: &OpeningSpec) -> Result<Vec<OpeningSpec>, Error> {
+        let have: Vec<[f64; 4]> = {
+            let mut st = self.db.prepare("SELECT along, along+width, sill, sill+height FROM opening WHERE wall=?1")?;
+            let rows = st.query_map([wall], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?]))?;
+            rows.collect::<Result<_, _>>()?
+        };
+        let mut parts = vec![[o.along, o.along + o.width, o.sill, o.sill + o.height]];
+        for c in have {
+            parts = parts.into_iter().flat_map(|p| without(p, c)).collect();
         }
-        Ok(out)
+        let spec = |p: [f64; 4]| OpeningSpec { along: p[0], width: p[1] - p[0], sill: p[2], height: p[3] - p[2], ..o.clone() };
+        Ok(parts.into_iter().map(spec).collect())
     }
 
-    /// Cuts in a slab, written once for all of them: a slab under hundreds of pipes is not
-    /// checked and logged whole for each. Returns why the cuts it cannot take were left out.
-    fn cut_slab_holes(&mut self, slab: i64, cuts: &[&[(f64, f64)]]) -> Result<Vec<String>, Error> {
-        let was = self.slab_rings(slab)?;
-        let no = |e: Error| format!("slab {slab}: {e}");
-        let split = || Error::Invalid(format!("a cut would split slab {slab}"));
-        if was.is_empty() {
-            let none = || no(Error::Invalid(format!("no such slab {slab}")));
-            return Ok(cuts.iter().map(|_| none()).collect());
+    /// A cut in a slab: inside, a hole; over an opening's edge, that opening grows there only;
+    /// at the slab's edge, a notch in the outline. The rest of the outline and of every opening
+    /// stays as it was.
+    fn cut_slab_hole(&mut self, slab: i64, ring: &[(f64, f64)]) -> Result<(), Error> {
+        let Some(b) = upright(ring) else { return self.add_slab_opening(slab, ring) };
+        let rings = self.slab_rings(slab)?;
+        if rings.is_empty() {
+            return self.add_slab_opening(slab, ring);
         }
-        let mut refused = vec![];
-        let mut rings = was.clone();
-        for cut in cuts {
-            match cut_rings(&rings, cut) {
-                Some(r) => rings = r,
-                None => refused.push(no(split())),
+        let v = |r: &[(f64, f64)]| r.iter().map(|p| ddc_geom::v2(p.0, p.1)).collect::<Vec<_>>();
+        let outer = v(&rings[0]);
+        let (lo, hi) = outer.iter().fold((outer[0], outer[0]), |(a, c), p| {
+            (ddc_geom::v2(a.x.min(p.x), a.y.min(p.y)), ddc_geom::v2(c.x.max(p.x), c.y.max(p.y)))
+        });
+        // a side on the edge reaches a little past it, so the notch has no sliver of zero width
+        const PAST: f64 = 0.01;
+        let c = [
+            if b[0] <= lo.x + 1e-9 { b[0] - PAST } else { b[0] },
+            if b[1] >= hi.x - 1e-9 { b[1] + PAST } else { b[1] },
+            if b[2] <= lo.y + 1e-9 { b[2] - PAST } else { b[2] },
+            if b[3] >= hi.y - 1e-9 { b[3] + PAST } else { b[3] },
+        ];
+        let cut = vec![ddc_geom::v2(c[0], c[2]), ddc_geom::v2(c[1], c[2]), ddc_geom::v2(c[1], c[3]), ddc_geom::v2(c[0], c[3])];
+        let host: Vec<Vec<ddc_geom::V2>> = rings.iter().map(|r| v(r)).collect();
+        match ddc_geom::poly::subtract(&host, &[cut]).as_deref() {
+            Some([(o, hs)]) => {
+                let back = |r: &Vec<ddc_geom::V2>| r.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>();
+                self.set_slab_boundary(slab, &back(o), &hs.iter().map(back).collect::<Vec<_>>())
             }
+            _ => invalid(format!("a cut would split slab {slab}")),
         }
-        if rings == was || self.set_slab_boundary(slab, &rings[0], &rings[1..]).is_ok() {
-            return Ok(refused);
-        }
-        // one of them makes no valid outline: each by itself, so it costs itself alone
-        refused.clear();
-        for cut in cuts {
-            let now = self.slab_rings(slab)?;
-            let done = match cut_rings(&now, cut) {
-                Some(r) => self.set_slab_boundary(slab, &r[0], &r[1..]),
-                None => Err(split()),
-            };
-            match done {
-                Err(Error::Cancelled) => return Err(Error::Cancelled),
-                Err(e) => refused.push(no(e)),
-                Ok(()) => {}
-            }
-        }
-        Ok(refused)
-    }
-}
-
-/// The rings of a slab with a cut: inside, a hole; over an opening's edge, that opening grows
-/// there only; at the slab's edge, a notch in the outline. The rest of the outline and of every
-/// opening stays as it was. None when the cut would split the slab, or there is none.
-fn cut_rings(rings: &[Vec<(f64, f64)>], ring: &[(f64, f64)]) -> Option<Vec<Vec<(f64, f64)>>> {
-    let outer = rings.first().filter(|r| !r.is_empty())?;
-    let Some(b) = upright(ring) else {
-        return Some(rings.iter().cloned().chain([ring.to_vec()]).collect());
-    };
-    let box_of = |r: &[(f64, f64)]| {
-        r.iter().fold([f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY], |a, p| {
-            [a[0].min(p.0), a[1].max(p.0), a[2].min(p.1), a[3].max(p.1)]
-        })
-    };
-    let [x0, x1, y0, y1] = box_of(outer);
-    // a side on the edge reaches a little past it, so the notch has no sliver of zero width
-    const PAST: f64 = 0.01;
-    let c = [
-        if b[0] <= x0 + 1e-9 { b[0] - PAST } else { b[0] },
-        if b[1] >= x1 - 1e-9 { b[1] + PAST } else { b[1] },
-        if b[2] <= y0 + 1e-9 { b[2] - PAST } else { b[2] },
-        if b[3] >= y1 - 1e-9 { b[3] + PAST } else { b[3] },
-    ];
-    // openings the cut does not come near stay as they are and take no part in the boolean
-    let met = |r: &[(f64, f64)]| {
-        let h = box_of(r);
-        h[0] <= c[1] + PAST && h[1] >= c[0] - PAST && h[2] <= c[3] + PAST && h[3] >= c[2] - PAST
-    };
-    let v = |r: &[(f64, f64)]| r.iter().map(|p| ddc_geom::v2(p.0, p.1)).collect::<Vec<_>>();
-    let host: Vec<Vec<ddc_geom::V2>> = std::iter::once(v(outer)).chain(rings[1..].iter().filter(|r| met(r)).map(|r| v(r))).collect();
-    let cut = vec![ddc_geom::v2(c[0], c[2]), ddc_geom::v2(c[1], c[2]), ddc_geom::v2(c[1], c[3]), ddc_geom::v2(c[0], c[3])];
-    match ddc_geom::poly::subtract(&host, &[cut]).as_deref() {
-        Some([(o, hs)]) => {
-            let back = |r: &Vec<ddc_geom::V2>| r.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>();
-            let far = rings[1..].iter().filter(|r| !met(r)).cloned();
-            Some(std::iter::once(back(o)).chain(far).chain(hs.iter().map(back)).collect())
-        }
-        _ => None,
     }
 }
 
