@@ -106,14 +106,20 @@ fn a_dialog_opens_beside_the_selection() {
     assert!(screen.contains_rect(r), "{r:?}");
 }
 
-/// Canvas share of the window at the two reference sizes, printed for the record.
+/// Canvas share of the window at the two reference sizes. KNOWN GAP: 0.37 at 1366x768 is too
+/// little (the goal is 0.55); this only keeps it from getting worse than it is today.
 #[test]
 fn canvas_share_of_the_default_layout() {
+    const TODAY_1366: f32 = 0.36;
+    const GOAL: f32 = 0.55;
     for (w, h) in [(1366.0, 768.0), (1920.0, 1080.0)] {
         let (c, ..) = canvas(w, h, |_| {});
         let share = c.width() * c.height() / (w * h);
         println!("canvas share {w}x{h}: {:.3} ({:?})", share, c);
-        assert!(share > 0.30, "{w}x{h}: {share}");
+        assert!(
+            share >= TODAY_1366,
+            "{w}x{h}: canvas share {share:.3} is worse than today's 0.37 (goal {GOAL}); canvas {c:?}"
+        );
     }
 }
 
