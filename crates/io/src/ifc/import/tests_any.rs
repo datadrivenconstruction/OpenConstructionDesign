@@ -3119,6 +3119,8 @@ fn millimetre_file_with_a_far_site_imports_fully() {
     assert_eq!(p.walls.len(), 1, "{:?}", p.report);
     assert!((p.walls[0].a.0 - 5.5e6).abs() < 1.0 && (p.walls[0].a.1 - 5.5e6).abs() < 1.0);
     assert!((p.walls[0].height - 3.0).abs() < 1e-9);
+}
+
 /// 1000 furnishing elements mapping one representation map (shifted and turned) and 1000
 /// with their own identical face sets.
 fn furniture(n: usize) -> String {
