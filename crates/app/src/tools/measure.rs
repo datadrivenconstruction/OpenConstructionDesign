@@ -424,7 +424,7 @@ pub fn strip(ctx: &egui::Context, at: Pos2, mode: Mode, modes: &[Mode], keep: bo
     act
 }
 
-/// Display text of a value: length in the project units, area/volume in metric, angle, percent.
+/// Display text of a value: length, area and volume in the project units, angle, percent.
 pub fn value_text(ed: &Editor, kind: MeasureKind, v: MeasureValue) -> String {
     let ru = crate::ui_is_ru();
     match v {
@@ -432,8 +432,8 @@ pub fn value_text(ed: &Editor, kind: MeasureKind, v: MeasureValue) -> String {
             MeasureKind::Distance | MeasureKind::Clear | MeasureKind::Perimeter => {
                 crate::units::display_length(x, ed.tool.units)
             }
-            MeasureKind::Area => format!("{x:.2} {}", if ru { "\u{43c}\u{b2}" } else { "m²" }),
-            MeasureKind::Volume => format!("{x:.2} {}", if ru { "\u{43c}\u{b3}" } else { "m³" }),
+            MeasureKind::Area => crate::units::fmt_area_in(x, ed.tool.units),
+            MeasureKind::Volume => crate::units::fmt_volume_in(x, ed.tool.units),
             MeasureKind::Angle => format!("{x:.1}°"),
             MeasureKind::Slope => format!("{x:.1} %"),
         },
@@ -601,6 +601,17 @@ mod tests {
         assert_eq!(at((0.05, 0.9)), Some((0.0, 0.9, SnapKind::Nearest)));
         assert_eq!(at((0.55, 1.05)), Some((0.5, 1.0, SnapKind::Endpoint)));
         assert_eq!(at((6.1, 1.1)), Some((6.0, 1.0, SnapKind::Endpoint)));
+    }
+
+    #[test]
+    fn area_and_volume_follow_the_project_units() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let text = |ed: &Editor, k| value_text(ed, k, MeasureValue::Ok(10.0));
+        ed.tool.units = crate::units::Units::Imperial;
+        assert!(text(&ed, MeasureKind::Area).contains("107"), "{}", text(&ed, MeasureKind::Area));
+        assert!(text(&ed, MeasureKind::Volume).contains("353"), "{}", text(&ed, MeasureKind::Volume));
+        ed.tool.units = crate::units::Units::Metric;
+        assert!(text(&ed, MeasureKind::Area).contains("10"));
     }
 
     #[test]
