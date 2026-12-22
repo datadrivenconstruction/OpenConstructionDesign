@@ -487,7 +487,8 @@ pub fn generate(brief: &Value, out: &Path) -> Result<Report, GenError> {
 /// project, else `revise_project` of the newest stored one. Unconfirmed fields are named in `why`.
 pub fn brief_tool_call(m: &ddc_model::Model, brief: &Value) -> Result<Value, GenError> {
     ddc_io::contract::validate(ddc_io::contract::Doc::Brief, brief).map_err(GenError::Schema)?;
-    let mapped = map_brief(brief)?;
+    let mut mapped = map_brief(brief)?;
+    crate::ai::norm_tools::own_over_norms(m, &mut mapped.spec).map_err(|e| GenError::Spec(e.to_string()))?;
     let open = unconfirmed(brief, &mapped.mapped);
     let mut why = if open.is_empty() {
         "Brief confirmed in the ERP".to_string()
@@ -705,6 +706,19 @@ mod tests {
         // the quality level has no rule to change and is still named
         assert!(un.contains(&"/quality_level"), "{un:?}");
         assert!(m.mapped.contains(&"/country".to_string()));
+    }
+
+    #[test]
+    fn a_brief_takes_the_values_entered_in_the_project() {
+        let mut m = ddc_model::Model::open(":memory:").unwrap();
+        let norm = |m: &ddc_model::Model| {
+            brief_tool_call(m, &brief()).unwrap()["args"]["spec"]["norms"]["access.route_width"].clone()
+        };
+        assert!(!norm(&m)["cite"].as_str().unwrap().contains("entered in this project"));
+        let own = BTreeMap::from([("access.route_width_min".to_string(), json!(1.45))]);
+        m.set_country_values(&own).unwrap();
+        assert_eq!(norm(&m)["value"], json!(1.45));
+        assert!(norm(&m)["cite"].as_str().unwrap().contains("entered in this project"));
     }
 
     #[test]
