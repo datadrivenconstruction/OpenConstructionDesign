@@ -402,8 +402,11 @@ fn pipeline(run: &mut Run, text: &str) {
         f.types.iter().map(|t| (t.name.clone(), t.values.clone())).collect()
     };
     let deadline = run.start + Duration::from_millis(lim.eval_ms);
-    let checked = check_types(&f, &targets, deadline);
-    if run.timed_out() {
+    let lease = crate::pool::lease_for(targets.len(), usize::MAX);
+    let checked = check_types(&f, &targets, deadline, lease.count());
+    drop(lease);
+    // as a loop checking the time before each type: only a type left unbuilt is a timeout
+    if checked.iter().any(Option::is_none) && run.timed_out() {
         return;
     }
     for ((name, _), res) in targets.iter().zip(checked) {
@@ -520,7 +523,7 @@ fn pipeline(run: &mut Run, text: &str) {
     standard(run, &f, &built);
 }
 
-type TypeCheck = Option<Result<(Built, bool), FamilyError>>;
+pub(crate) type TypeCheck = Option<Result<(Built, bool), FamilyError>>;
 
 /// Resolves and builds one type: its body and whether it is a plant crown of leaf cards.
 fn check_type(f: &Family, vals: &[(String, Value)]) -> Result<(Built, bool), FamilyError> {
@@ -529,39 +532,16 @@ fn check_type(f: &Family, vals: &[(String, Value)]) -> Result<(Built, bool), Fam
     f.build_check(&r, super::Lod::Medium).map(|b| (b, cards))
 }
 
-/// Every type is built on its own, so a long type table spreads over the cores; a type not
-/// started before `deadline` stays `None` and the caller reports the time limit.
-fn check_types(f: &Family, targets: &[(String, Vec<(String, Value)>)], deadline: Instant) -> Vec<TypeCheck> {
-    let one = |vals: &[(String, Value)]| (Instant::now() <= deadline).then(|| check_type(f, vals));
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let n = std::thread::available_parallelism().map_or(1, |n| n.get()).min(targets.len());
-        if n > 1 {
-            let next = std::sync::atomic::AtomicUsize::new(0);
-            let mut out: Vec<TypeCheck> = (0..targets.len()).map(|_| None).collect();
-            let done: Vec<Vec<(usize, TypeCheck)>> = std::thread::scope(|s| {
-                let workers: Vec<_> = (0..n)
-                    .map(|_| {
-                        s.spawn(|| {
-                            let mut got = vec![];
-                            loop {
-                                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                                let Some((_, vals)) = targets.get(i) else { break };
-                                got.push((i, one(vals)));
-                            }
-                            got
-                        })
-                    })
-                    .collect();
-                workers.into_iter().map(|w| w.join().unwrap_or_else(|p| std::panic::resume_unwind(p))).collect()
-            });
-            for (i, r) in done.into_iter().flatten() {
-                out[i] = r;
-            }
-            return out;
-        }
-    }
-    targets.iter().map(|(_, vals)| one(vals)).collect()
+/// Builds every type, in type order, on the calling thread plus `extra` threads (see
+/// [`crate::pool`]); the results do not depend on `extra`. A type not started before
+/// `deadline` stays `None` and the caller reports the time limit.
+pub(crate) fn check_types(
+    f: &Family,
+    targets: &[(String, Vec<(String, Value)>)],
+    deadline: Instant,
+    extra: usize,
+) -> Vec<TypeCheck> {
+    crate::pool::each(targets, extra, |(_, vals)| (Instant::now() <= deadline).then(|| check_type(f, vals)))
 }
 
 /// Smallest body size (m) shown at the coarse and the medium level (families_standard 4.3).

@@ -50,6 +50,7 @@ pub mod nurbs;
 pub mod mesh_repair;
 pub mod panelize;
 pub mod poly;
+pub mod pool;
 pub mod predicates;
 pub mod profile;
 pub mod profile_cat;

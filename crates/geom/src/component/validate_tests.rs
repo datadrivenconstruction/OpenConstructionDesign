@@ -369,3 +369,30 @@ fn validate_small_body_coarse() {
     let mid = mid.replace("mat(Wood)", "mat(Wood) show(medium, fine)");
     assert!(!validate(&format!("{}{mid}", complete()), &lim()).has("small_body_coarse"));
 }
+
+/// Types built on several threads give what one thread gives: same results, same order,
+/// a failing type in its place.
+#[test]
+fn type_checks_on_threads_match_one_thread() {
+    use super::validate::check_types;
+    use super::{Family, Value};
+    let text = format!("{DESK}type \"Bad\" Width=0mm\ntype \"Tall\" Height=900mm\n");
+    let f = Family::parse(&text).unwrap();
+    let targets: Vec<(String, Vec<(String, Value)>)> = f.types.iter().map(|t| (t.name.clone(), t.values.clone())).collect();
+    let end = web_time::Instant::now() + web_time::Duration::from_secs(600);
+    let sum = |n: usize| -> Vec<String> {
+        check_types(&f, &targets, end, n)
+            .into_iter()
+            .map(|r| match r {
+                Some(Ok((b, cards))) => format!("ok {:.9} {} {cards}", b.volume, b.mesh.triangles.len()),
+                Some(Err(e)) => format!("err {e}"),
+                None => "none".into(),
+            })
+            .collect()
+    };
+    let one = sum(0);
+    assert_eq!(one.len(), 4);
+    assert!(one.iter().all(|x| x != "none"), "{one:?}");
+    assert_eq!(sum(3), one);
+    assert_eq!(sum(1), one);
+}

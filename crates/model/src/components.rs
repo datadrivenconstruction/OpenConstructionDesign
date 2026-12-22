@@ -825,29 +825,41 @@ pub(crate) fn regenerate_ids(
 
 fn write_qty(db: &Connection, rs: Vec<Row>) -> Result<(), Error> {
     let mut cache = Cache::default();
+    // one build per distinct (type, values): found first, built together, then looked up
     let mut built: HashMap<(i64, String), Option<Arc<Built>>> = HashMap::new();
+    let mut jobs: Vec<((i64, String), Arc<Family>, Arc<Resolved>)> = vec![];
+    for r in &rs {
+        if placement(r).is_none() {
+            continue;
+        }
+        let key = (r.ctype, r.vals.clone());
+        if built.contains_key(&key) {
+            continue;
+        }
+        match cache.resolve(db, r.ctype, &r.vals) {
+            Ok(Some(res)) => {
+                let (f, _) = cache.ctype(db, r.ctype)?;
+                built.insert(key.clone(), None);
+                jobs.push((key, f, res));
+            }
+            _ => {
+                built.insert(key, None);
+            }
+        }
+    }
+    let _s = crate::perf::span("components.build");
+    let made = build_all(&jobs);
+    drop(_s);
+    for ((key, _, _), b) in jobs.iter().zip(made) {
+        built.insert(key.clone(), b);
+    }
     let mut ins = db.prepare_cached(
         "INSERT INTO comp_qty VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)",
     )?;
     for r in rs {
         let Some(p) = placement(&r) else { continue };
-        let key = (r.ctype, r.vals.clone());
-        let b = match built.get(&key) {
-            Some(b) => b.clone(),
-            None => {
-                let b = match cache.resolve(db, r.ctype, &r.vals) {
-                    Ok(Some(res)) => {
-                        let (f, _) = cache.ctype(db, r.ctype)?;
-                        f.build_lenient(&res, Lod::Medium).ok().map(|x| Arc::new(x.0))
-                    }
-                    _ => None,
-                };
-                built.insert(key, b.clone());
-                b
-            }
-        };
-        let Some(b) = b else { continue };
-        let bb = world_bbox(&p, &b);
+        let Some(Some(b)) = built.get(&(r.ctype, r.vals.clone())) else { continue };
+        let bb = world_bbox(&p, b);
         ins.execute(params![
             r.id,
             p.origin.0,
@@ -866,6 +878,76 @@ fn write_qty(db: &Connection, rs: Vec<Row>) -> Result<(), Error> {
         ])?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+thread_local! {
+    /// (bodies asked for, workers started) by the last [`build_all`] of this thread.
+    static LAST_BUILD: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
+}
+
+fn build_one(j: &((i64, String), Arc<Family>, Arc<Resolved>)) -> Option<Arc<Built>> {
+    // a stopped step leaves the rest unbuilt; its caller throws the result away
+    if ddc_geom::cancel::requested() {
+        return None;
+    }
+    j.1.build_lenient(&j.2, Lod::Medium).ok().map(|x| Arc::new(x.0))
+}
+
+fn build_all(jobs: &[((i64, String), Arc<Family>, Arc<Resolved>)]) -> Vec<Option<Arc<Built>>> {
+    each_job(jobs, build_one)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Threads (caller included) every [`each_job`] of this thread runs on, past the budget.
+    static FORCE_THREADS: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+
+/// Runs `f` with every [`each_job`] of this thread on exactly `n` threads: tests set no global.
+#[cfg(test)]
+fn with_threads<T>(n: usize, f: impl FnOnce() -> T) -> T {
+    let old = FORCE_THREADS.replace(Some(n));
+    let r = f();
+    FORCE_THREADS.set(old);
+    r
+}
+
+/// `one` of every job, in order, on the caller plus the threads spare in the process budget
+/// ([`ddc_geom::pool`], capped by the kernel thread count); a short list stays on the caller.
+fn each_job<J: Sync, R: Send>(jobs: &[J], one: impl Fn(&J) -> R + Sync) -> Vec<R> {
+    #[cfg(test)]
+    if let Some(n) = FORCE_THREADS.get() {
+        return each_job_on(jobs, n.saturating_sub(1), one);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let cap = ddc_geom::layered::threads().saturating_sub(1);
+    #[cfg(target_arch = "wasm32")]
+    let cap = 0;
+    let lease = ddc_geom::pool::lease_for(jobs.len(), cap);
+    each_job_on(jobs, lease.count(), one)
+}
+
+/// `one` of every job, in order, on the caller plus `extra` threads (each result depends on its
+/// own job only, so not on `extra`). The listener of the caller hears how many are done.
+fn each_job_on<J: Sync, R: Send>(jobs: &[J], extra: usize, one: impl Fn(&J) -> R + Sync) -> Vec<R> {
+    let (tick, done) = (crate::tick::current(), std::sync::atomic::AtomicUsize::new(0));
+    let total = jobs.len();
+    if let Some(t) = &tick {
+        t("comp", 0, total as u64);
+    }
+    #[cfg(target_arch = "wasm32")]
+    let extra = 0;
+    #[cfg(test)]
+    LAST_BUILD.set((total, 1 + extra.min(total.saturating_sub(1))));
+    ddc_geom::pool::each(jobs, extra, |j| {
+        let r = one(j);
+        let n = done.fetch_add(1, Ordering::Relaxed) + 1;
+        if let Some(t) = &tick {
+            t("comp", n as u64, total as u64);
+        }
+        r
+    })
 }
 
 /// Snapshots and deletes the instances held by a host (`col` = host_wall | host_slab | host_ceiling).
@@ -1633,8 +1715,6 @@ impl Model {
     /// `simplified`); without it every family is built at the level asked.
     fn scene_of(&self, lod: Lod, plant_lod: Lod, level: Option<i64>, view: bool) -> Result<CompScene, Error> {
         let mut cache = Cache::default();
-        let mut by_vals: HashMap<(i64, String), Option<(usize, f64)>> = HashMap::new();
-        let mut by_key: HashMap<(i64, String), usize> = HashMap::new();
         let mut scene = CompScene::default();
         let rows: Vec<(i64, i64, String, i64, Placement)> = {
             let mut st = self.db.prepare_cached(
@@ -1663,56 +1743,75 @@ impl Model {
         let plants = plant_count(&mut cache, &self.db, rows.iter().map(|r| r.1));
         let (crowd, rank) = plant_level(plant_lod, plants, self.plant_rank[0].load(Ordering::Relaxed), Crowd::Scene);
         self.plant_rank[0].store(rank, Ordering::Relaxed);
-        for (id, ctype, vals, family, placement) in rows {
-            let vk = (ctype, vals);
-            let mesh = match by_vals.get(&vk) {
-                Some(m) => *m,
-                None => {
-                    let (f, _) = cache.ctype(&self.db, ctype)?;
-                    let (unit, scale) = match f.assignments(&vk.1) {
-                        Ok(iv) => {
-                            let (u, s) = plant_unit_values(&f, &iv);
-                            (f.assignments_text(&u), s)
-                        }
-                        Err(_) => (vk.1.clone(), 1.0),
-                    };
-                    let m = match cache.resolve(&self.db, ctype, &unit)? {
-                        Some(r) => {
-                            let key = (family, ddc_geom::component::cache_key(&r));
-                            match by_key.get(&key) {
-                                Some(i) => Some(*i),
-                                None => {
-                                    let (f, _) = cache.ctype(&self.db, ctype)?;
-                                    let lod = if is_plant(&f) { crowd } else { lod };
-                                    let built = if view && !is_plant(&f) {
-                                        f.build_view(&r, lod)
-                                    } else {
-                                        f.build_lenient_shown(&r, lod).map(|(b, _)| (b, false))
-                                    };
-                                    match built {
-                                        Ok((b, cut)) => {
-                                            if cut && !scene.simplified.contains(&f.name) {
-                                                scene.simplified.push(f.name.clone());
-                                            }
-                                            scene.materials.push(b.parts.iter().map(|p| p.material.clone()).collect());
-                                            scene.lods.push(coarser(&f, &r, lod, &b));
-                                            scene.meshes.push(Arc::new(b.mesh));
-                                            by_key.insert(key, scene.meshes.len() - 1);
-                                            Some(scene.meshes.len() - 1)
-                                        }
-                                        Err(_) => None,
-                                    }
-                                }
-                            }
-                        }
-                        None => None,
-                    };
-                    let m = m.map(|m| (m, scale));
-                    by_vals.insert(vk, m);
-                    m
+        // the distinct bodies are found first, built together and entered in the order the rows
+        // first meet them, so the scene is the one a row-by-row build makes
+        struct Job {
+            fam: Arc<Family>,
+            r: Arc<Resolved>,
+            lod: Lod,
+            view: bool,
+        }
+        let mut jobs: Vec<Job> = vec![];
+        let mut job_of: HashMap<(i64, String), usize> = HashMap::new();
+        let mut pending: HashMap<(i64, String), Option<(usize, f64)>> = HashMap::new();
+        for (_, ctype, vals, family, _) in &rows {
+            let vk = (*ctype, vals.clone());
+            if pending.contains_key(&vk) {
+                continue;
+            }
+            let (f, _) = cache.ctype(&self.db, *ctype)?;
+            let (unit, scale) = match f.assignments(&vk.1) {
+                Ok(iv) => {
+                    let (u, s) = plant_unit_values(&f, &iv);
+                    (f.assignments_text(&u), s)
                 }
+                Err(_) => (vk.1.clone(), 1.0),
             };
-            if let Some((mesh, scale)) = mesh {
+            let job = match cache.resolve(&self.db, *ctype, &unit)? {
+                Some(r) => {
+                    let key = (*family, ddc_geom::component::cache_key(&r));
+                    match job_of.get(&key) {
+                        Some(i) => Some(*i),
+                        None => {
+                            let lod = if is_plant(&f) { crowd } else { lod };
+                            let view = view && !is_plant(&f);
+                            jobs.push(Job { fam: f, r, lod, view });
+                            job_of.insert(key, jobs.len() - 1);
+                            Some(jobs.len() - 1)
+                        }
+                    }
+                }
+                None => None,
+            };
+            pending.insert(vk, job.map(|j| (j, scale)));
+        }
+        let built = each_job(&jobs, |j| {
+            if ddc_geom::cancel::requested() {
+                return None;
+            }
+            if j.view {
+                j.fam.build_view(&j.r, j.lod).ok()
+            } else {
+                j.fam.build_lenient_shown(&j.r, j.lod).map(|(b, _)| (b, false)).ok()
+            }
+        });
+        let mut mesh_of: Vec<Option<usize>> = Vec::with_capacity(jobs.len());
+        for (j, b) in jobs.iter().zip(built) {
+            let Some((b, cut)) = b else {
+                mesh_of.push(None);
+                continue;
+            };
+            if cut && !scene.simplified.contains(&j.fam.name) {
+                scene.simplified.push(j.fam.name.clone());
+            }
+            scene.materials.push(b.parts.iter().map(|p| p.material.clone()).collect());
+            scene.lods.push(coarser(&j.fam, &j.r, j.lod, &b));
+            scene.meshes.push(Arc::new(b.mesh));
+            mesh_of.push(Some(scene.meshes.len() - 1));
+        }
+        for (id, ctype, vals, family, placement) in rows {
+            let Some(Some((job, scale))) = pending.get(&(ctype, vals)).copied() else { continue };
+            if let Some(mesh) = mesh_of[job] {
                 scene.instances.push(CompInstance {
                     id,
                     family,
@@ -2197,4 +2296,118 @@ fn part_cuts(b: &Built, p: &Placement, z: f64, id: i64) -> Vec<ViewPrim> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod build_tests {
+    use super::*;
+
+    /// A model of `types` types of one family, `per` instances of each.
+    fn model(types: usize, per: usize) -> Model {
+        let mut def = String::from("family BuildProbe\ncategory generic\nhost none\nparam Size length type 100mm\n");
+        for t in 0..types {
+            def.push_str(&format!("type \"T{t}\" Size={}mm\n", 100 + t));
+        }
+        def.push_str("extrude Body rect(-Size, -Size, Size, Size) z(0, Size)\n");
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let fam = m.load_family(&def).unwrap();
+        let cts: Vec<i64> = m.comp_types(fam).unwrap().iter().map(|t| t.0).collect();
+        m.with_derived_held(|m| {
+            for k in 0..types * per {
+                m.add_component(&CompSpec::at(l, cts[k % types], k as f64, 0.0))?;
+            }
+            Ok(())
+        })
+        .unwrap();
+        m
+    }
+
+    fn qty(m: &Model) -> Vec<String> {
+        let mut st = m
+            .sql()
+            .prepare("SELECT comp, volume, surface, x0, z1 FROM comp_qty ORDER BY comp")
+            .unwrap();
+        st.query_map([], |r| {
+            Ok(format!("{}:{:?}:{:?}:{:?}:{:?}", r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?, r.get::<_, f64>(3)?, r.get::<_, f64>(4)?))
+        })
+        .unwrap()
+        .map(|x| x.unwrap())
+        .collect()
+    }
+
+    /// One body per distinct type, however many instances; the bodies of a model with many
+    /// types are built on the threads the kernel has, and the table is the same on one thread.
+    #[test]
+    fn bodies_are_built_once_per_type_on_all_threads_with_the_same_result() {
+        let m = model(12, 3);
+        with_threads(4, || regenerate(m.sql())).unwrap();
+        let (jobs, workers) = LAST_BUILD.get();
+        let many = qty(&m);
+        with_threads(1, || regenerate(m.sql())).unwrap();
+        let one = qty(&m);
+        assert_eq!(jobs, 12, "36 instances of 12 types are 12 bodies");
+        assert_eq!(workers, 4, "12 bodies keep 4 workers busy");
+        assert_eq!(many.len(), 36);
+        assert_eq!(many, one, "the table does not depend on the thread count");
+    }
+
+    /// Every body is told, and a stop during the bodies leaves the rest unbuilt: the step
+    /// ends at once instead of building what its caller throws away.
+    #[test]
+    fn a_stop_during_the_bodies_is_heard_and_every_body_is_told() {
+        let m = model(12, 1);
+        let tok = ddc_geom::cancel::Token::new();
+        let told = Arc::new(Mutex::new(vec![]));
+        let (log, stop) = (told.clone(), tok.clone());
+        let f: crate::TickFn = Arc::new(move |kind, done, total| {
+            log.lock().unwrap().push((kind, done, total));
+            if done == 3 {
+                stop.cancel();
+            }
+        });
+        with_threads(1, || crate::with_ticks(f, || ddc_geom::cancel::scope(&tok, || regenerate(m.sql()).unwrap())));
+        let seen = told.lock().unwrap().clone();
+        assert_eq!(seen.first(), Some(&("comp", 0, 12)));
+        assert_eq!(seen.last(), Some(&("comp", 12, 12)));
+        assert_eq!(qty(&m).len(), 3, "only the bodies before the stop are in the table");
+    }
+
+    /// The 3D scene builds one body per distinct type on all threads and is the same scene on one.
+    #[test]
+    fn the_scene_is_built_on_all_threads_and_is_the_same_on_one() {
+        let m = model(12, 2);
+        let shape = |s: &CompScene| {
+            let inst: Vec<_> = s.instances.iter().map(|i| (i.id, i.ctype, i.mesh)).collect();
+            (format!("{:?}", s.meshes), inst, s.materials.clone(), s.simplified.clone())
+        };
+        // the table the model was made with left its own count behind
+        LAST_BUILD.set((0, 0));
+        let many = with_threads(4, || m.component_scene_plants(Lod::Medium, Lod::Medium, None)).unwrap();
+        let (jobs, workers) = LAST_BUILD.get();
+        let one = with_threads(1, || m.component_scene_plants(Lod::Medium, Lod::Medium, None)).unwrap();
+        assert_eq!((jobs, workers), (12, 4), "24 instances of 12 types are 12 bodies on 4 workers");
+        assert_eq!(many.instances.len(), 24);
+        assert_eq!(shape(&many), shape(&one), "the scene does not depend on the thread count");
+    }
+
+    /// A model of few types builds its bodies on the caller: threads would not pay off.
+    #[test]
+    fn a_few_bodies_are_built_on_the_caller() {
+        let m = model(ddc_geom::pool::PAR_MIN - 1, 2);
+        LAST_BUILD.set((0, 0));
+        regenerate(m.sql()).unwrap();
+        assert_eq!(LAST_BUILD.get(), (ddc_geom::pool::PAR_MIN - 1, 1));
+    }
+
+    /// The bodies borrow from the process budget: never more workers than there are cores.
+    #[test]
+    fn many_bodies_borrow_at_most_the_spare_threads() {
+        let m = model(12, 1);
+        regenerate(m.sql()).unwrap();
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+        let (jobs, workers) = LAST_BUILD.get();
+        assert_eq!(jobs, 12);
+        assert!(workers >= 1 && workers <= cores, "{workers} workers on {cores} cores");
+    }
 }
