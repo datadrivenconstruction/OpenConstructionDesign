@@ -1208,11 +1208,16 @@ fn a_drain_laid_by_hand_gets_the_least_fall_of_the_country() {
     for (c, kind, want) in [
         ("", SystemKind::Sanitary, 0.0),
         ("us", SystemKind::Sanitary, 2.0833),
-        ("at", SystemKind::Sanitary, 1.0),
+        ("at", SystemKind::Sanitary, 1.3),
         ("us", SystemKind::ColdWater, 0.0),
     ] {
         let (mut m, l) = model();
         m.set_mep_country(c).unwrap();
+        if c == "at" {
+            // an example number entered in the project
+            let own = crate::country_profile::Val::Num(want);
+            m.set_country_value("drain.slope_min", Some(own)).unwrap();
+        }
         let s = m.add_mep_system("S", kind).unwrap();
         let run = m
             .mep_route(&RouteSpec {

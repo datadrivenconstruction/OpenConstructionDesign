@@ -3,7 +3,8 @@
 //! Routing numbers by country (`data/mep_std.json`) and the services country of a project: a
 //! setting of its own, stored when the project is created and whenever its country is chosen.
 //! Without one, or for a country with no profile, the international base judges, never another
-//! country's numbers. Only a verified number is a claim; the rest is advice.
+//! country's numbers. Only a verified number is a claim; the rest is advice. A value of a paid
+//! standard is not shipped (`ask`): the number entered in the project stands in for it.
 
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -13,6 +14,7 @@ use rusqlite::types::Value;
 use rusqlite::Connection;
 
 use super::RunSpec;
+use crate::country_profile::Val;
 use crate::ops::Inv;
 use crate::{Error, Model};
 
@@ -42,6 +44,9 @@ pub struct StdRule {
     /// What the size is: `dn`, or `inner` (inner diameter, mm).
     pub by: String,
     pub note: String,
+    /// Only a paid standard gives the value: the table is empty, the project holds the number.
+    #[serde(default)]
+    pub ask: bool,
 }
 
 impl StdRule {
@@ -104,7 +109,12 @@ pub struct MepProfile {
     pub national: bool,
     /// The country asked for; differs from `id` when it has no profile. Empty: none chosen.
     pub asked: String,
+    /// The numbers entered in the project; they come before the shipped ones.
+    own: Vec<StdRule>,
 }
+
+/// The keys a project may set itself, of `country_profile::Topic::Standards`.
+const OWN_KEYS: [&str; 3] = [DRAIN_SLOPE, DRAIN_TURN, WATER_SPEED];
 
 impl MepProfile {
     /// The profile of a country id ("de-by" is "de").
@@ -115,10 +125,29 @@ impl MepProfile {
             id: if national { head } else { BASE.to_string() },
             national,
             asked: asked.to_string(),
+            own: vec![],
         }
     }
-    /// The rule of the profile, else of its parent.
-    pub fn rule(&self, key: &str) -> Option<&'static StdRule> {
+    /// The profile with one number of the project, for every size.
+    pub fn with_value(mut self, key: &str, value: f64) -> MepProfile {
+        let from = self.shipped(key).filter(|r| r.ask);
+        let own = StdRule {
+            key: key.to_string(),
+            table: vec![(0.0, value)],
+            standard: from.map_or("value entered in this project".into(), |r| r.standard.clone()),
+            clause: from.map_or(String::new(), |r| r.clause.clone()),
+            url: String::new(),
+            verified: true,
+            read: None,
+            by: "dn".into(),
+            note: "entered in this project".into(),
+            ask: false,
+        };
+        self.own.retain(|r| r.key != key);
+        self.own.push(own);
+        self
+    }
+    fn shipped(&self, key: &str) -> Option<&'static StdRule> {
         let mut cur = all().get(&self.id);
         while let Some(p) = cur {
             if let Some(r) = p.rules.iter().find(|r| r.key == key) {
@@ -128,9 +157,28 @@ impl MepProfile {
         }
         None
     }
-    /// The rule when it may be enforced: a chosen country and a verified number.
-    pub fn claim(&self, key: &str) -> Option<&'static StdRule> {
-        self.rule(key).filter(|r| r.verified && self.national)
+    fn own(&self, key: &str) -> Option<&StdRule> {
+        self.own.iter().find(|r| r.key == key)
+    }
+    /// The number of the project, else the rule of the profile, else of its parent.
+    pub fn rule(&self, key: &str) -> Option<&StdRule> {
+        self.own(key).or_else(|| self.shipped(key))
+    }
+    /// The rule when it may be enforced: a number of the project, or a verified one of a chosen
+    /// country.
+    pub fn claim(&self, key: &str) -> Option<&StdRule> {
+        self.own(key).or_else(|| self.enforced(key))
+    }
+    fn enforced(&self, key: &str) -> Option<&'static StdRule> {
+        self.shipped(key).filter(|r| r.verified && self.national)
+    }
+    /// The rules of the chosen country for this kind of system whose number the project still
+    /// has to hold.
+    pub fn missing(&self, kind: SystemKind) -> Vec<&StdRule> {
+        match self.national {
+            true => self.brief(kind).into_iter().filter(|r| r.ask).collect(),
+            false => vec![],
+        }
     }
     /// The fall a drain is laid with: `pct`, or the verified least one when that is steeper.
     pub fn drain_fall(&self, kind: SystemKind, s: &RunSpec, pct: f64) -> f64 {
@@ -142,13 +190,13 @@ impl MepProfile {
     /// The insulation rule of a kind of system.
     pub fn insulation(&self, kind: SystemKind) -> Option<&'static StdRule> {
         match kind {
-            SystemKind::Heating | SystemKind::HotWater => self.claim(INS_WARM),
-            SystemKind::ChilledWater => self.claim(INS_COLD),
+            SystemKind::Heating | SystemKind::HotWater => self.enforced(INS_WARM),
+            SystemKind::ChilledWater => self.enforced(INS_COLD),
             _ => None,
         }
     }
     /// The few rules a route of this kind needs, verified and not.
-    pub fn brief(&self, kind: SystemKind) -> Vec<&'static StdRule> {
+    pub fn brief(&self, kind: SystemKind) -> Vec<&StdRule> {
         let keys: &[&str] = match kind {
             SystemKind::Sanitary => &[DRAIN_SLOPE, DRAIN_TURN],
             SystemKind::ColdWater => &[WATER_SPEED],
@@ -182,12 +230,18 @@ impl Model {
     /// The country whose numbers judge the services of this project. The interface language is
     /// not asked here, so switching it never changes the answer.
     pub fn mep_profile(&self) -> Result<MepProfile, Error> {
+        let mut asked = String::new();
         for (key, v, _) in self.props(KIND, 0)? {
             if let (KEY, Value::Text(t)) = (key.as_str(), v) {
-                return Ok(MepProfile::named(&t));
+                asked = t;
+                break;
             }
         }
-        Ok(MepProfile::named(""))
+        let own = self.own_country_values()?;
+        Ok(OWN_KEYS.iter().fold(MepProfile::named(&asked), |p, k| match own.get(k) {
+            Some(Val::Num(v)) => p.with_value(k, *v),
+            _ => p,
+        }))
     }
 
     /// Stores the default country in one undo step (empty: none, the base).

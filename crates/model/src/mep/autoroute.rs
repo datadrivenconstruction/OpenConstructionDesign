@@ -1625,7 +1625,9 @@ impl Model {
                 if q.kind != SystemKind::Sanitary {
                     return Ok(q);
                 }
-                q.easy_turns = p.national && p.rule(DRAIN_TURN).is_some();
+                // without the number the gentler turns are planned
+                let sharp = |r: &StdRule| r.at(100.0).is_some_and(|deg| deg >= 90.0);
+                q.easy_turns = p.national && p.rule(DRAIN_TURN).is_some_and(|r| !sharp(r));
                 let Some(rule) = p.claim(DRAIN_SLOPE) else { return Ok(q) };
                 let Ok((_, loads)) = self.terminals(site, r) else { return Ok(q) };
                 let total = loads.iter().fold(Load::default(), |a, l| a.plus(*l));

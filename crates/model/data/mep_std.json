@@ -1,5 +1,5 @@
 {
- "note": "Routing numbers by country. A table row is [largest size, value], size 0 is every larger one; by is dn or inner (inner diameter, mm). verified=false is advice and never a compliance claim. Only numbers and our own words.",
+ "note": "Routing numbers by country. A table row is [largest size, value], size 0 is every larger one; by is dn or inner (inner diameter, mm). verified=false is advice and never a compliance claim. Only numbers and our own words. ask=true names a value of a paid standard: the table is empty and the project holds the number.",
  "profiles": {
   "eu": {
    "country": "",
@@ -8,35 +8,27 @@
    "rules": [
     {
      "key": "water.speed_max",
-     "table": [
-      [
-       0,
-       2.0
-      ]
-     ],
+     "table": [],
      "standard": "EN 806-3",
      "clause": "4.4",
-     "url": "https://cdn.standards.iteh.ai/samples/6923/4e8830667c884db49575919ffa3613d7/SIST-EN-806-3-2006.pdf",
-     "verified": true,
-     "read": "2026-12-02",
-     "note": "drinking water: [largest DN, highest speed in m/s]; headers, risers and floor pipes; up to 4 m/s only on the pipe to one tap",
-     "by": "dn"
-    },
-    {
-     "key": "drain.slope_min",
-     "table": [
-      [
-       0,
-       0.5
-      ]
-     ],
-     "standard": "EN 12056-2",
-     "clause": "annex B systems",
      "url": "",
      "verified": false,
      "read": null,
-     "note": "not confirmed from a primary or reputable text; advice only",
-     "by": "dn"
+     "note": "paid standard: the value is not shipped, the project holds it",
+     "by": "dn",
+     "ask": true
+    },
+    {
+     "key": "drain.slope_min",
+     "table": [],
+     "standard": "EN 12056-2",
+     "clause": "annex B",
+     "url": "",
+     "verified": false,
+     "read": null,
+     "note": "paid standard: the value is not shipped, the project holds it",
+     "by": "dn",
+     "ask": true
     }
    ]
   },
@@ -47,51 +39,27 @@
    "rules": [
     {
      "key": "drain.slope_min",
-     "table": [
-      [
-       0,
-       0.5
-      ]
-     ],
+     "table": [],
      "standard": "DIN 1986-100",
      "clause": "collecting pipes in buildings",
-     "url": "https://www.baunetzwissen.de/drucken/sammelleitung-8332360",
-     "verified": true,
-     "read": "2026-12-02",
-     "note": "gravity drain: [largest DN, least fall in percent]; quoted by a trade reference; unventilated branches need more",
-     "by": "dn"
-    },
-    {
-     "key": "drain.slope_branch",
-     "table": [
-      [
-       0,
-       1.0
-      ]
-     ],
-     "standard": "DIN 1986-100 / DIN EN 12056-2",
-     "clause": "unventilated branches",
      "url": "",
      "verified": false,
      "read": null,
-     "note": "not confirmed from a primary or reputable text; advice only",
-     "by": "dn"
+     "note": "paid standard: the value is not shipped, the project holds it",
+     "by": "dn",
+     "ask": true
     },
     {
      "key": "drain.turn_max_deg",
-     "table": [
-      [
-       0,
-       45
-      ]
-     ],
+     "table": [],
      "standard": "DIN 1986-100",
      "clause": "turns in lying pipes",
      "url": "",
      "verified": false,
      "read": null,
-     "note": "not confirmed from a primary or reputable text; advice only",
-     "by": "dn"
+     "note": "paid standard: the value is not shipped, the project holds it",
+     "by": "dn",
+     "ask": true
     },
     {
      "key": "pipe.insulation_warm",
@@ -150,19 +118,15 @@
    "rules": [
     {
      "key": "drain.slope_min",
-     "table": [
-      [
-       200,
-       1.0
-      ]
-     ],
+     "table": [],
      "standard": "OENORM B 2501",
-     "clause": "ground and collecting pipes up to DN 200",
-     "url": "https://www.graz.at/cms/dokumente/10368632_7754738/e64ba725/Abwasserentsorgung%20im%20Bauverfahren_Planung.pdf",
-     "verified": true,
-     "read": "2026-12-02",
-     "note": "gravity drain: [largest DN, least fall in percent]; city building authority guide",
-     "by": "dn"
+     "clause": "ground and collecting pipes",
+     "url": "",
+     "verified": false,
+     "read": null,
+     "note": "paid standard: the value is not shipped, the project holds it",
+     "by": "dn",
+     "ask": true
     }
    ]
   },
@@ -173,19 +137,15 @@
    "rules": [
     {
      "key": "drain.slope_min",
-     "table": [
-      [
-       0,
-       1.0
-      ]
-     ],
+     "table": [],
      "standard": "SN 592000",
-     "clause": "",
+     "clause": "least fall of drains",
      "url": "",
      "verified": false,
      "read": null,
-     "note": "not confirmed from a primary or reputable text; advice only",
-     "by": "dn"
+     "note": "paid standard: the value is not shipped, the project holds it",
+     "by": "dn",
+     "ask": true
     },
     {
      "key": "pipe.insulation_warm",
@@ -232,19 +192,15 @@
    "rules": [
     {
      "key": "water.speed_max",
-     "table": [
-      [
-       0,
-       2.0
-      ]
-     ],
+     "table": [],
      "standard": "BS EN 806-3",
      "clause": "4.4",
-     "url": "https://cdn.standards.iteh.ai/samples/6923/4e8830667c884db49575919ffa3613d7/SIST-EN-806-3-2006.pdf",
-     "verified": true,
-     "read": "2026-12-02",
-     "note": "drinking water: [largest DN, highest speed in m/s]; headers, risers and floor pipes; up to 4 m/s only on the pipe to one tap",
-     "by": "dn"
+     "url": "",
+     "verified": false,
+     "read": null,
+     "note": "paid standard: the value is not shipped, the project holds it",
+     "by": "dn",
+     "ask": true
     },
     {
      "key": "drain.slope_min",
@@ -338,19 +294,15 @@
    "rules": [
     {
      "key": "drain.slope_min",
-     "table": [
-      [
-       0,
-       1.0
-      ]
-     ],
+     "table": [],
      "standard": "NF DTU 60.11 P2",
      "clause": "waste connections and collectors",
-     "url": "https://www.capeb.fr/www/capeb/media//herault/document/Calepin%20-%20plomberie.pdf",
-     "verified": true,
-     "read": "2026-12-02",
-     "note": "gravity drain: [largest DN, least fall in percent]; trade federation guide",
-     "by": "dn"
+     "url": "",
+     "verified": false,
+     "read": null,
+     "note": "paid standard: the value is not shipped, the project holds it",
+     "by": "dn",
+     "ask": true
     }
    ]
   },

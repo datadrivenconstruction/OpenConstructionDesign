@@ -278,7 +278,10 @@ fn rules_json(m: &ddc_model::Model, kinds: &[SystemKind]) -> J {
     let mut rules: Vec<J> = vec![];
     for r in kinds.iter().flat_map(|k| p.brief(*k)) {
         let status = if p.claim(&r.key).is_some() { "enforced" } else { "advice" };
-        let v = json!({"rule": r.key, "by_size": r.table, "source": r.cite(), "status": status});
+        let mut v = json!({"rule": r.key, "by_size": r.table, "source": r.cite(), "status": status});
+        if r.ask {
+            v["ask"] = json!("paid standard, no value here: the person enters it in Country rules");
+        }
         if !rules.contains(&v) {
             rules.push(v);
         }
