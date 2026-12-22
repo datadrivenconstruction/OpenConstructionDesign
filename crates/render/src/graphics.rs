@@ -601,7 +601,8 @@ pub fn frame_fx(style: VisualStyle, b: &Budgets, r: &Rung, lim: &Limits, moving:
         ao_alloc,
         edges: style.has_edges() && (lines || edges_now),
         contour: style.has_edges(),
-        id_edges: style.has_edges() && r.edges,
+        // not tied to the rung: the joints must not come and go with the motion level
+        id_edges: style.has_edges(),
         realistic: style == VisualStyle::Realistic && lim.realistic,
         textures: style == VisualStyle::Realistic && lim.realistic && b.textures,
         materials: r.materials,
@@ -610,9 +611,9 @@ pub fn frame_fx(style: VisualStyle, b: &Budgets, r: &Rung, lim: &Limits, moving:
         draw_distance: b.draw_distance,
         wind: 0.0,
         accum: if style == VisualStyle::Realistic { crate::accum::ACCUM_FRAMES } else { 1 },
-        // a moving frame glows from Balanced up (the first levels of the chain only) and mirrors the
-        // model from the frame before it at Quality; a still frame takes both at every level
-        bloom: style == VisualStyle::Realistic && (b.looks || !moving),
+        // glow from Balanced up, moving and at rest alike: a still-only glow would flash on stop.
+        // A moving frame mirrors the model from the frame before it at Quality only
+        bloom: style == VisualStyle::Realistic && b.looks,
         reflections: style == VisualStyle::Realistic,
         live_ssr: style == VisualStyle::Realistic && moving && b.ao == AoMode::Ultra,
     }
@@ -940,6 +941,9 @@ mod tests {
         let lim = Limits::default();
         assert!(!frame_fx(VisualStyle::Shaded, &b, &top, &lim, false).id_edges);
         assert!(frame_fx(VisualStyle::ShadedEdges, &b, &top, &lim, false).id_edges);
+        for r in ladder(&b) {
+            assert!(frame_fx(VisualStyle::ShadedEdges, &b, &r, &lim, true).id_edges, "{r:?}");
+        }
         assert!(!frame_fx(VisualStyle::Shaded, &b, &top, &lim, false).edges);
         assert!(frame_fx(VisualStyle::ShadedEdges, &b, &top, &lim, false).edges);
         assert!(!frame_fx(VisualStyle::ShadedEdges, &b, &top, &lim, true).edges);
@@ -1081,7 +1085,7 @@ mod tests {
     }
 
     /// Moving realistic frames: Low (Speed, Lite) none of the extras, Medium (Balanced) the glow,
-    /// High (Quality) glow and mirrors. A still frame takes the glow and the mirrors at every level.
+    /// High (Quality) glow and mirrors. The glow is the same at rest; mirrors there come at every level.
     #[test]
     fn live_glow_and_mirrors_follow_the_level() {
         let lim = Limits::default();
@@ -1095,7 +1099,8 @@ mod tests {
         assert_eq!(moving, [(false, false), (false, false), (true, false), (true, true)]);
         for t in [Tier::Speed, Tier::Lite, Tier::Balanced, Tier::Quality] {
             let f = fx(t, false);
-            assert!(f.bloom && f.reflections && !f.live_ssr, "{t:?} at rest");
+            assert_eq!(f.bloom, fx(t, true).bloom, "{t:?}: stopping the camera does not change the glow");
+            assert!(f.reflections && !f.live_ssr, "{t:?} at rest");
             assert!(fx(t, true).reflections, "{t:?}: the still frame's mirrors are not a live cost");
         }
         let shaded = {

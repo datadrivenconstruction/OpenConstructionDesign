@@ -63,6 +63,37 @@ pub fn slice_corners(inv_vp: &Mat4, eye: Vec3, d0: f32, d1: f32) -> [Vec3; 8] {
     out
 }
 
+/// Distance from `p` to the box, 0 inside it.
+pub fn box_distance(p: Vec3, min: Vec3, max: Vec3) -> f32 {
+    p.distance(p.clamp(min, max))
+}
+
+/// The near cascades of a view: far eye distance of each of the first `n - 1` and the corners of
+/// its slice, `None` where nothing of `content` (the model and its shadows) lies in it. The
+/// distances start at the model box, so an overall view spends no cascade on the air before it.
+pub fn near_slices(
+    inv_vp: &Mat4,
+    eye: Vec3,
+    model: (Vec3, Vec3),
+    content: (Vec3, Vec3),
+    far: f32,
+    n: usize,
+) -> Vec<(f32, Option<[Vec3; 8]>)> {
+    let near = box_distance(eye, model.0, model.1).max(far * 1e-3).max(0.05);
+    let mut d0 = near;
+    split_far(near, far, n, 0.8)
+        .into_iter()
+        .take(n.clamp(1, MAX_CASCADES) - 1)
+        .map(|d1| {
+            let c = slice_corners(inv_vp, eye, d0, d1);
+            d0 = d1;
+            let lo = c.iter().copied().fold(Vec3::splat(f32::INFINITY), Vec3::min);
+            let hi = c.iter().copied().fold(Vec3::splat(f32::NEG_INFINITY), Vec3::max);
+            (d1, (lo.cmple(content.1).all() && hi.cmpge(content.0).all()).then_some(c))
+        })
+        .collect()
+}
+
 /// Cascade index for a fragment at eye distance `d`; the shader mirrors this (`cascade_of`).
 pub fn cascade_of(d: f32, far: &[f32]) -> usize {
     far.iter().position(|&f| d <= f).unwrap_or(far.len().saturating_sub(1))
@@ -124,6 +155,25 @@ mod tests {
         let p = Vec3::new(3.0, 3.0, 0.0);
         let (ta, tb) = (a.project_point3(p).truncate() * 512.0, b.project_point3(p).truncate() * 512.0);
         assert!((ta - tb).abs().max_element() < 1e-2, "{ta} {tb}");
+    }
+
+    #[test]
+    fn an_overall_view_has_no_empty_cascade() {
+        let (min, max) = (Vec3::new(-10.0, -10.0, 0.0), Vec3::new(10.0, 10.0, 8.0));
+        let eye = Vec3::new(0.0, -600.0, 450.0);
+        let proj = Mat4::perspective_infinite_reverse_rh(0.8, 1.5, 0.1);
+        let vp = |at: Vec3| (proj * Mat4::look_at_rh(eye, at, Vec3::Z)).inverse();
+        let dist = box_distance(eye, min, max);
+        let far = eye.distance(Vec3::new(10.0, 10.0, 0.0));
+        let s = near_slices(&vp(Vec3::ZERO), eye, (min, max), (min, max), far, 3);
+        assert_eq!(s.len(), 2);
+        assert!(s[0].0 > dist && s[1].0 > s[0].0 && s[1].0 < far, "{s:?}, box at {dist}");
+        assert!(s.iter().all(|c| c.1.is_some()), "{s:?}");
+        // looking away from the model: nothing to draw into either
+        let away = near_slices(&vp(eye * 2.0), eye, (min, max), (min, max), far, 3);
+        assert!(away.iter().all(|c| c.1.is_none()), "{away:?}");
+        assert_eq!(box_distance(Vec3::ZERO, min, max), 0.0);
+        assert!(near_slices(&vp(Vec3::ZERO), eye, (min, max), (min, max), far, 1).is_empty());
     }
 
     #[test]

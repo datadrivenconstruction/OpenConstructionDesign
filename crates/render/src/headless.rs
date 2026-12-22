@@ -1389,7 +1389,7 @@ mod tests {
     #[test]
     fn a_thin_post_near_the_eye_casts_a_shadow_with_cascades() {
         let (Some((one, expected)), Some((two, _)), Some((three, _))) = (post_shadow_px(1), post_shadow_px(2), post_shadow_px(3)) else {
-            return eprintln!("offscreen skipped: no adapter");
+            return gpu_skipped("no adapter");
         };
         assert!(expected >= 100, "the true shadow is in the picture: {expected} px");
         // Across the light the post is 0.1 * (0.90 + 0.44) = 0.13 m wide, half a texel of the single
@@ -1430,7 +1430,7 @@ mod tests {
         let (bare, with) = (Scene::new(vec![floor()]), Scene::new(vec![floor(), wall]));
         let shot = |s: &Scene, n| render_rgba(s, &cam, size, &Look { quality: Quality::Medium, cascades: Some(n), ..Look::default() });
         let Ok(one) = shot(&with, 1) else {
-            return eprintln!("offscreen skipped: no adapter");
+            return gpu_skipped("no adapter");
         };
         // light at a floor point, between the four pixels around it
         let read = |i: &Image, s: f32, c: f32| {
@@ -1484,7 +1484,7 @@ mod tests {
         let size = (640, 360);
         let warm = run_cascades(&s, &cam, size, 4, 1);
         let Ok(info) = warm else {
-            return eprintln!("offscreen skipped: no adapter");
+            return gpu_skipped("no adapter");
         };
         let time = |n| (0..3).map(|_| run_cascades(&s, &cam, size, 24, n).map_or(f64::MAX, |r| r.avg_ms)).fold(f64::MAX, f64::min);
         let (one, two) = (time(1), time(2));
@@ -2489,9 +2489,9 @@ mod tests {
     #[test]
     fn live_glow_and_mirrors_cost_at_most_their_budget() {
         let (s, cam, _) = water_scene();
-        let Ok(mut v) = Views::new(&s, 1, (256, 128)) else { return };
+        let Ok(mut v) = Views::new(&s, 1, (256, 128)) else { return gpu_skipped("no picture") };
         if !v.r.hdr_available() {
-            return eprintln!("accumulation skipped: the adapter refuses HDR targets");
+            return gpu_skipped("the adapter refuses HDR targets");
         }
         v.sky = Some(crate::style::SkyPreset::Noon);
         v.r.accum_cap = None;
@@ -2532,7 +2532,7 @@ mod tests {
             Some(moving_frames(&mut v, &cam, 6))
         };
         let (Some((plain, _)), Some((live, last))) = (shot(false), shot(true)) else {
-            return eprintln!("offscreen skipped: no adapter or no HDR targets");
+            return gpu_skipped("no adapter or no HDR targets");
         };
         let c = last.view_proj(1.0) * mirror.extend(1.0);
         let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 96.0) as usize, ((0.5 - c.y / c.w * 0.5) * 96.0) as usize);
@@ -2573,7 +2573,7 @@ mod tests {
             Some(img)
         };
         let (Some(plain), Some(still), Some(loading)) = (shot(false, false), shot(true, false), shot(true, true)) else {
-            return eprintln!("offscreen skipped: no adapter or no HDR targets");
+            return gpu_skipped("no adapter or no HDR targets");
         };
         assert!(diff(&plain, &still) > 8, "the mirrors show");
         assert!(diff(&still, &loading) <= 2, "the mirrors went out while chunks arrived");
@@ -2593,7 +2593,7 @@ mod tests {
             Some(moving_frames(&mut v, &cam, 4).0)
         };
         let (Some(off), Some(on)) = (shot(false), shot(true)) else {
-            return eprintln!("offscreen skipped: no adapter or no HDR targets");
+            return gpu_skipped("no adapter or no HDR targets");
         };
         let lighter = off.chunks(4).zip(on.chunks(4)).filter(|(a, b)| (0..3).any(|c| b[c] > a[c])).count();
         let darker = off.chunks(4).zip(on.chunks(4)).filter(|(a, b)| (0..3).any(|c| b[c] + 1 < a[c])).count();
@@ -2662,9 +2662,9 @@ mod tests {
             ("live_mirror", { let (s, c, _) = water_scene(); (s, c) }, live_fx(false, true)),
         ] {
             let (s, cam) = scene;
-            let Ok(mut v) = Views::new(&s, 1, (96, 96)) else { return eprintln!("offscreen skipped") };
+            let Ok(mut v) = Views::new(&s, 1, (96, 96)) else { return gpu_skipped("no picture") };
             if !v.r.hdr_available() {
-                return eprintln!("accumulation skipped: the adapter refuses HDR targets");
+                return gpu_skipped("the adapter refuses HDR targets");
             }
             v.sky = Some(crate::style::SkyPreset::Noon);
             v.fx = live;

@@ -146,6 +146,28 @@ fn same_plane(c: vec4<u32>, n: vec4<u32>, nc: vec3<f32>, dist: f32) -> bool {
     return abs(bitcast<f32>(c.w) - off_n) < max(0.002, dist * 0.0003);
 }
 
+// Pixels of element `id` in a row through `ip` along `step`, counted up to `cap`.
+fn run_px(ip: vec2<i32>, id: u32, step: vec2<i32>, cap: i32) -> i32 {
+    var n = 1;
+    for (var side = 0; side < 2; side = side + 1) {
+        let s = step * (1 - 2 * side);
+        for (var k = 1; k <= cap && n < cap; k = k + 1) {
+            if (seen_px(ip + s * k).x != id) { break; }
+            n = n + 1;
+        }
+    }
+    return n;
+}
+
+// Weight of a line by the narrower side of its element on screen: none under 3 pixels, full from
+// 10 (of a 1080-line frame, so a scaled moving frame weighs the same), no steps between.
+fn id_fade(ip: vec2<i32>, id: u32) -> f32 {
+    let unit = max(u.view.y / 1080.0, 0.5);
+    let cap = i32(ceil(10.0 * unit));
+    let side = min(run_px(ip, id, vec2<i32>(1, 0), cap), run_px(ip, id, vec2<i32>(0, 1), cap));
+    return smoothstep(3.0 * unit, 10.0 * unit, f32(side));
+}
+
 // Feature edge from the pre-pass at the pixel: a neighbour `w` pixels away on the same surface
 // (depth close) that is another element, or a face turned more than 25 degrees (planes are
 // unsigned, so |dot|). Counted over four neighbours and softened (1 of 4 = half), which keeps a
@@ -169,7 +191,8 @@ fn id_edge(ip: vec2<i32>, w: i32, dist: f32) -> f32 {
         }
         if (ok && bitcast<f32>(n.y) < 3.0 && abs(dot(nc, seen_normal(n))) < 0.906) { hits = hits + 1.0; }
     }
-    return smoothstep(0.0, 2.0, hits) * 0.6;
+    if (hits == 0.0) { return 0.0; }
+    return smoothstep(0.0, 2.0, hits) * 0.6 * id_fade(ip, c.x);
 }
 
 // Frame output; outline from two cues, once per pixel and with no face redraw: a depth jump

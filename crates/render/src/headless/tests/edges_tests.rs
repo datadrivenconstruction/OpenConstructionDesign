@@ -6,6 +6,7 @@
 use super::*;
 use crate::graphics::{AoMode, FrameFx};
 use crate::scene::{Aabb, SceneMesh};
+use crate::test_env::gpu_skipped;
 use glam::Vec3;
 
 /// `lines`: crease lines; `id`: the element/plane cues of the composite (the depth contour is on in both).
@@ -31,7 +32,7 @@ fn changed(a: &[u8], b: &[u8]) -> usize {
 /// Edges on vs off differ only where an outline can be: a thin set, never a filled region.
 #[test]
 fn the_screen_space_pass_draws_a_thin_line_not_a_fill() {
-    let (Some(off), Some(on)) = (frame(false, false), frame(true, true)) else { return eprintln!("offscreen skipped") };
+    let (Some(off), Some(on)) = (frame(false, false), frame(true, true)) else { return gpu_skipped("no picture") };
     let n = changed(&off, &on);
     let total = off.len() / 4;
     assert!(n > 20, "the box outline shows: {n}");
@@ -57,14 +58,14 @@ fn id_contour_skips_a_coplanar_joint_and_keeps_wall_to_slab() {
     cam.fit(&Aabb { min: Vec3::new(-2., -1., 0.), max: Vec3::new(2., 1., 0.1) }, 1.5);
     let split = Scene::new(vec![flat(1, -80., 0.), flat(2, 0., 80.)]);
     let (Some(off), Some(on)) = (shot(&split, &cam, fx(false, false)), shot(&split, &cam, fx(false, true))) else {
-        return eprintln!("offscreen skipped");
+        return gpu_skipped("no picture");
     };
     assert_eq!(changed(&off, &on), 0, "no line at the joint of two coplanar elements");
     // a one-element wall for reference: the same picture as the split one
     let whole = Scene::new(vec![flat(1, -80., 80.)]);
     let one = shot(&whole, &cam, fx(false, true)).unwrap();
     assert!(changed(&one, &on) == 0, "split and whole look alike");
-    let (Some(a), Some(b)) = (frame(false, false), frame(false, true)) else { return };
+    let (Some(a), Some(b)) = (frame(false, false), frame(false, true)) else { return gpu_skipped("no picture") };
     assert!(changed(&a, &b) > 10, "wall-to-slab keeps its line: {}", changed(&a, &b));
     // the foot of the box on the plate itself: no depth jump there, and without occlusion no fold cue
     let (s, cam) = box_on_plate();
@@ -81,6 +82,34 @@ fn id_contour_skips_a_coplanar_joint_and_keeps_wall_to_slab() {
     assert!(n * 10 >= foot.len() * 8, "the foot of the box has its line at {n} of {} points", foot.len());
 }
 
+/// Joint lines fade with the element's size on screen: a field of 2-pixel tiles, each its own
+/// element 3 cm off the plane of the next, keeps its tone; 24-pixel tiles are outlined.
+#[test]
+fn id_contour_fades_on_elements_a_few_pixels_wide() {
+    let cam = OrbitCamera { yaw: 0.0, pitch: 1.5, distance: 10.0, ..Default::default() };
+    let at = |p: Vec3| cam.project(p, 1.6).truncate() * glam::Vec2::new(80.0, 50.0);
+    let px_per_m = at(Vec3::X).distance(at(Vec3::ZERO)).max(at(Vec3::Y).distance(at(Vec3::ZERO)));
+    let field = |tile_px: f32| {
+        let t = tile_px / px_per_m;
+        let n = (120.0 / tile_px).ceil() as i32;
+        let cells = (-n..n).flat_map(|i| (-n..n).map(move |j| (i, j)));
+        let tiles = cells.enumerate().map(|(e, (i, j))| {
+            let (x, y, z) = (i as f32 * t, j as f32 * t, if (i + j) & 1 == 0 { 0.0 } else { 0.03 });
+            SceneMesh {
+                element: e as u32 + 1,
+                tag: 0,
+                positions: vec![[x, y, z], [x + t, y, z], [x + t, y + t, z], [x, y + t, z]],
+                triangles: vec![[0, 1, 2], [0, 2, 3]],
+            }
+        });
+        Scene::new(tiles.collect())
+    };
+    let lined = |s: &Scene| Some(changed(&shot(s, &cam, fx(false, false))?, &shot(s, &cam, fx(false, true))?));
+    let (Some(tiny), Some(big)) = (lined(&field(2.0)), lined(&field(24.0))) else { return gpu_skipped("no picture") };
+    assert!(tiny * 20 < 160 * 100, "2-pixel elements do not darken: {tiny} pixels changed");
+    assert!(big > 200, "24-pixel elements are outlined: {big} pixels changed");
+}
+
 /// Golden image of the box on its plate with all edges on (raw RGBA, 160x100): mean step < 1.5, few
 /// strong outliers. The picture of the run is written to `$OCD_GOLDEN_OUT` (default
 /// `target/golden_new` of the workspace) whenever the reference is missing; the test then fails. To
@@ -88,7 +117,7 @@ fn id_contour_skips_a_coplanar_joint_and_keeps_wall_to_slab() {
 /// `OCD_UPDATE_GOLDEN=1`, which writes it there).
 #[test]
 fn golden_box_on_plate_with_edges() {
-    let Some(pic) = frame(true, true) else { return eprintln!("offscreen skipped") };
+    let Some(pic) = frame(true, true) else { return gpu_skipped("no picture") };
     let name = "edges_box_160x100.rgba";
     let krate = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let path = krate.join("tests/golden").join(name);
@@ -122,7 +151,7 @@ fn edges_cost_budget(class: crate::perf::GpuClass) -> f64 {
 #[test]
 fn frame_with_edges_costs_a_bounded_ratio() {
     let s = crate::synth::generate(&crate::synth::SynthSpec { elements: 10_000, ..Default::default() });
-    let Ok(mut v) = Views::new(&s, 1, (256, 128)) else { return };
+    let Ok(mut v) = Views::new(&s, 1, (256, 128)) else { return gpu_skipped("no picture") };
     v.r.redraw_at_rest = true;
     let mut cam = OrbitCamera::default();
     cam.fit(&s.bounds.unwrap(), 2.0);

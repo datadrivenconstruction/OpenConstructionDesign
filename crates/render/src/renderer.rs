@@ -1691,7 +1691,7 @@ impl Renderer {
 
     /// Cascade cameras of the frame (`cascades.rs`) when the atlas holds more than one; the
     /// single map (`light_matrix`) stays the fallback and the far cascade's reach.
-    fn set_cascades(&self, u: &mut FrameUniforms, l: Vec3, inv_vp: &Mat4) {
+    fn set_cascades(&self, u: &mut FrameUniforms, l: Vec3, inv_vp: &Mat4, ground: f32) {
         u.csm_far = [0.0, 0.0, 0.0, 1.0];
         let n = if self.shadow_map.as_ref().is_some_and(|m| m.0 > 1) { self.shadow_n as usize } else { 1 };
         let (Some(b), true) = (self.bounds, n > 1) else {
@@ -1700,27 +1700,32 @@ impl Renderer {
         let eye = Vec3::from_slice(&u.eye[..3]);
         let diag = (b.max - b.min).length().max(1.0);
         // the far end: the farthest model corner from the eye, never past the scene
-        let far = (0..8)
-            .map(|i| {
-                let p = Vec3::new(
-                    if i & 1 == 0 { b.min.x } else { b.max.x },
-                    if i & 2 == 0 { b.min.y } else { b.max.y },
-                    if i & 4 == 0 { b.min.z } else { b.max.z },
-                );
-                p.distance(eye)
-            })
-            .fold(1.0f32, f32::max);
-        let near = (far * 1e-3).max(0.05);
+        let mut far = 1.0f32;
+        let (mut lo, mut hi) = (b.min, b.max);
+        for i in 0..8 {
+            let p = Vec3::new(
+                if i & 1 == 0 { b.min.x } else { b.max.x },
+                if i & 2 == 0 { b.min.y } else { b.max.y },
+                if i & 4 == 0 { b.min.z } else { b.max.z },
+            );
+            far = far.max(p.distance(eye));
+            // where the corner's shadow falls on the ground
+            if l.z < -1e-3 {
+                let g = p + l * ((p.z - ground) / -l.z).max(0.0);
+                (lo, hi) = (lo.min(g), hi.max(g));
+            }
+        }
         // near slices get their own boxes; the last cascade is the single map over everything
         // visible (`light_matrix`), so no visible receiver ever falls outside every box
-        let splits = crate::cascades::split_far(near, far, n, 0.8);
         let px = self.shadow_map.as_ref().map_or(1, |m| m.0);
-        let mut d0 = 0.0;
-        for (i, &d1) in splits.iter().enumerate().take(n - 1) {
-            let corners = crate::cascades::slice_corners(inv_vp, eye, d0, d1);
-            u.csm[i] = crate::cascades::fit_slice(&corners, l, px, diag * 2.0).to_cols_array_2d();
+        let slices = crate::cascades::near_slices(inv_vp, eye, (b.min, b.max), (lo, hi), far, n);
+        for (i, (d1, corners)) in slices.into_iter().enumerate() {
+            // an empty slice keeps its place with a zero matrix: the shader finds no point in
+            // it, the shadow pass leaves it out
+            u.csm[i] = corners
+                .map_or(Mat4::ZERO, |c| crate::cascades::fit_slice(&c, l, px, diag * 2.0))
+                .to_cols_array_2d();
             u.csm_far[i] = d1;
-            d0 = d1;
         }
         u.csm[n - 1] = u.light_vp;
         u.csm_far[n - 1] = far;
@@ -2159,7 +2164,7 @@ impl Renderer {
         u.light_vp = self
             .light_matrix(l, ground, &inv_vp, Vec3::from_slice(&u.eye[..3]))
             .to_cols_array_2d();
-        self.set_cascades(&mut u, l, &inv_vp);
+        self.set_cascades(&mut u, l, &inv_vp, ground);
         u.view = [size.0 as f32, size.1 as f32, key.ao_div as f32, ground];
         let effects = u.params[1] > 0.5;
         u.params[2] = if effects { fx.ao.code() } else { 0.0 };
@@ -2381,6 +2386,9 @@ impl Renderer {
                 let mut pass = depth_pass(enc, shadow_view, None);
                 pass.set_pipeline(&self.shadow_pipeline);
                 for (i, (_, group)) in groups.iter().enumerate().take(n as usize) {
+                    if u.csm[i] == [[0.0; 4]; 4] {
+                        continue;
+                    }
                     pass.set_viewport((i as u32 * px) as f32, 0.0, *px as f32, *px as f32, 0.0, 1.0);
                     pass.set_bind_group(0, group, &[]);
                     self.chunks.draw_opaque(&mut pass, true);
