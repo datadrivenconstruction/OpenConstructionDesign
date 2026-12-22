@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "KULANG: ang total ay hindi kasama ang {n} materyal na walang magamit na rate: {list}. {pct} % ng volume ang may presyo.",
  "io.w.est_status": "Estado ng estimate",
  "io.w.est_priced_pct": "Volume na may presyo, %",
- "io.w.est_part_unpriced": "{n} sa {of} layer na walang rate"
+ "io.w.est_part_unpriced": "{n} sa {of} layer na walang rate",
+ "io.w.fixed_point": "nakapirming punto"
 }

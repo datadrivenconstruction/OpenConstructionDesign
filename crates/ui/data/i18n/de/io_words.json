@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "UNVOLLSTÄNDIG: In der Summe fehlen {n} Material(ien) ohne nutzbaren Preis: {list}. {pct} % des Volumens sind bepreist.",
  "io.w.est_status": "Status der Kalkulation",
  "io.w.est_priced_pct": "Bepreistes Volumen, %",
- "io.w.est_part_unpriced": "{n} von {of} Schichten ohne Preis"
+ "io.w.est_part_unpriced": "{n} von {of} Schichten ohne Preis",
+ "io.w.fixed_point": "fester Punkt"
 }

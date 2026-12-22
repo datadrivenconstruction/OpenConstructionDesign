@@ -4,5 +4,6 @@
  "io.w.door": "Door",
  "io.w.window": "Window",
  "io.w.room": "Room",
- "io.w.xl_read_only": "Read-only: recomputed from the model on export; edits here are not applied."
+ "io.w.xl_read_only": "Read-only: recomputed from the model on export; edits here are not applied.",
+ "io.w.fixed_point": "fixed point"
 }

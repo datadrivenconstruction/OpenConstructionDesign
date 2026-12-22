@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "UFULDSTÆNDIG: totalen udelader {n} materiale(r) uden en brugbar sats: {list}. {pct} % af volumen er prissat.",
  "io.w.est_status": "Overslagsstatus",
  "io.w.est_priced_pct": "Prissat volumen, %",
- "io.w.est_part_unpriced": "{n} af {of} lag uden sats"
+ "io.w.est_part_unpriced": "{n} af {of} lag uden sats",
+ "io.w.fixed_point": "fast punkt"
 }

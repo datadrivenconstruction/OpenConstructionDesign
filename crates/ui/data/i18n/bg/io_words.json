@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "НЕПЪЛНА: общата сума пропуска {n} материал(а) без годна ставка: {list}. Оценено е {pct} % от обема.",
  "io.w.est_status": "Състояние на сметката",
  "io.w.est_priced_pct": "Оценен обем, %",
- "io.w.est_part_unpriced": "{n} от {of} слоя без ставка"
+ "io.w.est_part_unpriced": "{n} от {of} слоя без ставка",
+ "io.w.fixed_point": "фиксирана точка"
 }

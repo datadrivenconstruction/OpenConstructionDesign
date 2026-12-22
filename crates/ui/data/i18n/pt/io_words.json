@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "INCOMPLETO: o total deixa de fora {n} material(is) sem taxa utilizável: {list}. {pct} % do volume está orçamentado.",
  "io.w.est_status": "Estado do orçamento",
  "io.w.est_priced_pct": "Volume orçamentado, %",
- "io.w.est_part_unpriced": "{n} de {of} camadas sem taxa"
+ "io.w.est_part_unpriced": "{n} de {of} camadas sem taxa",
+ "io.w.fixed_point": "ponto fixo"
 }

@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "ไม่ครบ: ยอดรวมไม่รวม {n} วัสดุที่ไม่มีอัตราใช้ได้: {list} ราคาครอบคลุม {pct} % ของปริมาตร",
  "io.w.est_status": "สถานะประมาณการ",
  "io.w.est_priced_pct": "ปริมาตรที่ตีราคาแล้ว, %",
- "io.w.est_part_unpriced": "{n} จาก {of} ชั้นไม่มีอัตรา"
+ "io.w.est_part_unpriced": "{n} จาก {of} ชั้นไม่มีอัตรา",
+ "io.w.fixed_point": "จุดคงที่"
 }

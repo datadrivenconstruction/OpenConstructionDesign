@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "HIÁNYOS: az összesítésből {n} anyag hiányzik, amelynek nincs használható díja: {list}. A térfogat {pct} %-a árazott.",
  "io.w.est_status": "Becslés állapota",
  "io.w.est_priced_pct": "Árazott térfogat, %",
- "io.w.est_part_unpriced": "{of} rétegből {n} díj nélkül"
+ "io.w.est_part_unpriced": "{of} rétegből {n} díj nélkül",
+ "io.w.fixed_point": "rögzített pont"
 }

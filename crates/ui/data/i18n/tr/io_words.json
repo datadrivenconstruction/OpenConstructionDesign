@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "EKSİK: toplam, kullanılabilir oranı olmayan {n} malzemeyi içermiyor: {list}. Hacmin %{pct}'i fiyatlandırıldı.",
  "io.w.est_status": "Maliyet durumu",
  "io.w.est_priced_pct": "Fiyatlandırılan hacim, %",
- "io.w.est_part_unpriced": "{of} katmanın {n} tanesinde oran yok"
+ "io.w.est_part_unpriced": "{of} katmanın {n} tanesinde oran yok",
+ "io.w.fixed_point": "sabit nokta"
 }

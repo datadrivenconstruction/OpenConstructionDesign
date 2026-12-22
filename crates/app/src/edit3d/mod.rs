@@ -18,6 +18,9 @@ pub mod host3d;
 pub mod math;
 pub mod measure;
 pub mod measure_saved;
+pub mod measure_tool;
+#[cfg(test)]
+mod measure_tests;
 pub mod mep_draw;
 pub mod mep_grips;
 pub mod mesh_inst;
@@ -156,6 +159,8 @@ pub enum Key3 {
     Tab,
     Enter,
     Back,
+    Delete,
+    Copy,
     Char(char),
 }
 
@@ -456,11 +461,27 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
     // Tab over the 3D view never reaches egui focus traversal: with a single candidate it
     // would jump to the ribbon and the next Tab would cycle tabs instead of elements
     let tab = busy || over;
+    // a selected measurement takes Delete and Ctrl+C from the elements
+    let measure_picked = e.tool == Tool::Measure && e.ms.selected.is_some();
     let mut keys = vec![];
     let mut clear_sel = false;
     let mut delete = false;
     ctx.input_mut(|i| {
         i.events.retain(|ev| match ev {
+            egui::Event::Copy if measure_picked => {
+                keys.push(Key3::Copy);
+                false
+            }
+            egui::Event::Key {
+                key: egui::Key::Delete | egui::Key::Backspace,
+                pressed,
+                ..
+            } if measure_picked && !text => {
+                if *pressed {
+                    keys.push(Key3::Delete);
+                }
+                false
+            }
             egui::Event::Key {
                 key,
                 pressed,
@@ -846,6 +867,18 @@ impl Edit3d {
                     }
                 }
                 Key3::Char(c) => self.typing.get_or_insert_with(String::new).push(c),
+                Key3::Delete => {
+                    if let Some(id) = self.ms.selected.take() {
+                        crate::tools::measure::delete(ed, vec![id]);
+                    }
+                }
+                Key3::Copy => {
+                    let info = self.ms.selected.and_then(|id| ed.model.measure_info(id).ok());
+                    if let Some(i) = info {
+                        let text = crate::tools::measure::info_text(ed, &i);
+                        crate::tools::measure::copy(ui.ctx(), ed, &text);
+                    }
+                }
             }
         }
 
@@ -859,6 +892,9 @@ impl Edit3d {
         // the large-scene index is being built: click and box compute exactly; a one-off delay beats a miss
         let pending = crate::spatial::index_pending(index.as_deref(), scene);
         let exact = pick::Query { full: true, ..q };
+        // hidden and see-through categories neither take the pointer nor give snaps
+        let hidden = &view.nav.view_hidden;
+        bodies.set_unseen(scene, &view.nav.coverage_table(), &|t| t.sel().is_some_and(|s| hidden.contains(&s)));
         // one ray hit per frame, shared by hover and snaps
         let mut ray_hits = match pointer {
             Some(p) => bodies.hits_px(scene, &cam, p, &q, pick::GRID_PX),
@@ -1326,7 +1362,8 @@ impl Edit3d {
         // ---- tool clicks ----
         let click = clicked.is_some() && !over_handle;
         let pt = self.snap.map(|s| s.p);
-        measure_saved::draw3d(&painter, &cam, ed, fg, bg, ov.warning);
+        let selected = self.ms.selected.filter(|_| self.tool == Tool::Measure);
+        let labels = measure_saved::draw3d(&painter, &cam, ed, fg, bg, ov.warning, selected);
         // an armed markup takes the click: the surface under the pointer, else the level plane
         let level_pt = ray.as_ref().and_then(|r| ray_plane(r, Vec3::new(0.0, 0.0, z0 as f32), Vec3::Z)).map(|x| x.1);
         let mk_p = hit.as_ref().map(|h| h.point).or(level_pt).map(|v| [f64::from(v.x), f64::from(v.y), f64::from(v.z)]);
@@ -1352,38 +1389,74 @@ impl Edit3d {
                 }
             }
             Tool::Measure => {
+                // a click on a value picks that measurement and copies it
+                let mut click = click;
+                if click {
+                    // a begun pick or a snapped corner takes the click as a point; a label often
+                    // lies on the middle snap of its own edge, so that one does not
+                    let wanted = !self.ms.picks.is_empty()
+                        || !self.measure.pts.is_empty()
+                        || self.snap.is_some_and(|s| s.kind == SnapKind::Vertex);
+                    // a second click on the picked value places the middle point under it
+                    let mid = self.snap.is_some_and(|s| s.kind == SnapKind::Mid);
+                    let again = |id| mid && self.ms.selected == Some(id);
+                    let on = labels
+                        .iter()
+                        .find(|l| !wanted && !again(l.1) && pointer.is_some_and(|p| l.0.contains(p)));
+                    self.ms.selected = on.map(|l| l.1);
+                    if let Some(l) = on {
+                        ed.selection.clear();
+                        let value = ed.model.measure_info(l.1).map_or_else(
+                            |_| l.2.clone(),
+                            |i| crate::tools::measure::info_text(ed, &i),
+                        );
+                        crate::tools::measure::copy(ui.ctx(), ed, &value);
+                        click = false;
+                    }
+                }
                 let chain = self.ms.mode == measure_saved::Mode::Chain;
                 // saved measurements of features; hold Q for the quick lens (writes nothing)
                 let lens_on = ui.input(|i| i.key_down(egui::Key::Q));
                 if !chain || lens_on {
-                    let feat = hit
-                        .as_ref()
-                        .and_then(|h| measure_saved::feature_of_hit(&ed.model, h));
                     let mode = if chain { measure_saved::Mode::Clear } else { self.ms.mode };
-                    if let (false, true, Some(f)) = (chain, click, &feat) {
-                        let spec = self.ms.picks.click(
-                            &ed.model,
-                            mode,
-                            ddc_model::ViewKey::ThreeD,
-                            f.anchor.clone(),
-                        );
-                        if let Some(spec) = spec {
-                            if let Err(e) = ed.apply_ext(crate::tools::Rec::new("measure_add", move |m| {
-                                m.add_measure(&spec).map(|_| 1)
-                            })) {
-                                let m = self.err(&e);
-                                ed.say(crate::status::Severity::Error, m);
+                    // between points: the snapped one; otherwise the face under the cursor
+                    let anchor = if measure_tool::by_points(mode) {
+                        pt.map(|p| {
+                            let p = measure_tool::model_point(p, z0);
+                            measure_tool::point_anchor(&ed.model, p, hit.as_ref().map(|h| h.target))
+                        })
+                    } else {
+                        hit.as_ref()
+                            .and_then(|h| measure_saved::feature_of_hit(&ed.model, h))
+                            .map(|f| f.anchor)
+                    };
+                    if !chain && click {
+                        let picks = &mut self.ms.picks;
+                        let done = if mode == measure_saved::Mode::Point {
+                            if let Some(p) = pt {
+                                measure_tool::say_point(ed, measure_tool::model_point(p, z0));
                             }
+                            Ok(())
+                        } else if measure_tool::by_points(mode) {
+                            anchor.clone().map_or(Ok(()), |a| {
+                                measure_tool::point_click(ed, picks, mode, a)
+                            })
+                        } else {
+                            let surface = hit
+                                .as_ref()
+                                .map(|h| measure_tool::Surface::of(bodies, scene, h, z0));
+                            measure_tool::face_click(ed, picks, mode, anchor.clone(), surface)
+                        };
+                        if let Err(e) = done {
+                            let m = self.err(&e);
+                            ed.say(crate::status::Severity::Error, m);
                         }
                     }
                     if lens_on {
-                        let lens = measure_saved::Lens::hover(
-                            &ed.model,
-                            mode,
-                            ddc_model::ViewKey::ThreeD,
-                            &self.ms.picks,
-                            feat.as_ref(),
-                        );
+                        let view3 = ddc_model::ViewKey::ThreeD;
+                        let lens = anchor.as_ref().map_or(measure_saved::Lens::Off, |a| {
+                            measure_saved::Lens::over(&ed.model, mode, view3, &self.ms.picks, a)
+                        });
                         if let (measure_saved::Lens::Hover(v), Some(p), Some(k)) =
                             (lens, pointer, mode.kind())
                         {
@@ -1666,6 +1739,8 @@ impl Edit3d {
         }
         let hint_key = if self.tool == Tool::Mirror && self.ma.has_point() {
             "e3d.hint.mirror_second".to_string()
+        } else if self.tool == Tool::Measure {
+            "measure.hint.3d".to_string()
         } else {
             format!("e3d.hint.{}", self.tool.key())
         };
@@ -1680,6 +1755,38 @@ impl Edit3d {
                 fg,
                 bg,
             );
+        }
+        if self.tool == Tool::Measure {
+            use crate::tools::measure as tm;
+            let views = [ddc_model::ViewKey::ThreeD, ddc_model::ViewKey::Plan(ed.level)];
+            let keep = self.ms.mode == measure_saved::Mode::Chain && self.measure.pts.len() > 1;
+            let at = under_bar(ui.ctx(), rect).left_top() + Vec2::new(12.0, 44.0);
+            use measure_saved::Mode as M;
+            let modes = [M::Distance, M::Clear, M::Angle, M::Area, M::Volume, M::Slope, M::Point, M::Radius, M::Chain];
+            match tm::strip(ui.ctx(), "3d", at, self.ms.mode, &modes, keep, !labels.is_empty()) {
+                Some(tm::StripAct::Mode(m)) => {
+                    self.ms.mode = m;
+                    self.ms.picks.clear();
+                    self.measure.clear();
+                }
+                Some(tm::StripAct::Keep) => {
+                    if let Err(e) = measure_tool::keep_chain(ed, &self.measure.pts, z0) {
+                        let m = self.err(&e);
+                        ed.say(crate::status::Severity::Error, m);
+                    }
+                    self.measure.clear();
+                }
+                Some(tm::StripAct::DeleteAll) => {
+                    let ids = tm::shown(ed, &views).iter().map(|i| i.id).collect();
+                    tm::delete(ed, ids);
+                    self.ms.selected = None;
+                }
+                None => {}
+            }
+            tm::list(ui.ctx(), ed, "3d", &views);
+            if let Some(q) = tm::take_zoom(ui.ctx(), "3d") {
+                view.camera.target = Vec3::new(q[0] as f32, q[1] as f32, (q[2] - z0) as f32);
+            }
         }
         if self.drag.is_some() || self.tool != Tool::Select {
             ui.ctx().request_repaint();
@@ -1705,7 +1812,10 @@ impl Edit3d {
                 return;
             }
         }
-        if !self.measure.pts.is_empty() || !self.ms.picks.anchors.is_empty() {
+        if self.ms.selected.take().is_some() {
+            return;
+        }
+        if !self.measure.pts.is_empty() || !self.ms.picks.is_empty() {
             self.measure.clear();
             self.ms.picks.clear();
             return;

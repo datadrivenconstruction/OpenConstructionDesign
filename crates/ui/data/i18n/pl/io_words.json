@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "NIEKOMPLETNE: suma pomija {n} materiał(ów) bez użytecznej stawki: {list}. Wyceniono {pct} % objętości.",
  "io.w.est_status": "Stan kosztorysu",
  "io.w.est_priced_pct": "Wyceniona objętość, %",
- "io.w.est_part_unpriced": "{n} z {of} warstw bez stawki"
+ "io.w.est_part_unpriced": "{n} z {of} warstw bez stawki",
+ "io.w.fixed_point": "punkt stały"
 }

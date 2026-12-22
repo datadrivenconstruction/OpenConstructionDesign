@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "לא שלם: הסך הכולל מחסיר {n} חומר(ים) ללא תעריף שמיש: {list}. {pct} % מהנפח מתומחר.",
  "io.w.est_status": "מצב האומדן",
  "io.w.est_priced_pct": "נפח מתומחר, %",
- "io.w.est_part_unpriced": "{n} מתוך {of} שכבות ללא תעריף"
+ "io.w.est_part_unpriced": "{n} מתוך {of} שכבות ללא תעריף",
+ "io.w.fixed_point": "נקודה קבועה"
 }

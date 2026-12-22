@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "不完整：合计未包含 {n} 种无有效单价的材料：{list}。已计价的体积占 {pct} %。",
  "io.w.est_status": "估算状态",
  "io.w.est_priced_pct": "已计价体积，%",
- "io.w.est_part_unpriced": "{of} 个层中有 {n} 个无单价"
+ "io.w.est_part_unpriced": "{of} 个层中有 {n} 个无单价",
+ "io.w.fixed_point": "固定点"
 }

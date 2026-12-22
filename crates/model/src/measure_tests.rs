@@ -771,3 +771,19 @@ fn old_axis_distance_loads_and_shows_the_line_value() {
         let _ = std::fs::remove_file(format!("{p}{s}"));
     }
 }
+
+#[test]
+fn a_dimension_point_does_not_follow_elements() {
+    let pinned = |anchor| MeasureSpec {
+        kind: MeasureKind::Distance,
+        view: ViewKey::ThreeD,
+        pins: vec![Pin {
+            anchor,
+            fallback: [0.0; 3],
+        }],
+        label: String::new(),
+    };
+    assert!(!pinned(Anchor::Dim(DimRef::Point((1.0, 2.0)))).follows());
+    assert!(!pinned(Anchor::Point([0.0; 3])).follows());
+    assert!(pinned(face(1, 1)).follows());
+}

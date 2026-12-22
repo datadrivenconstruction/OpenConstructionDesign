@@ -440,6 +440,98 @@ fn group_id(g: &Instanced) -> (usize, usize) {
     (Arc::as_ptr(&g.inst) as usize, Arc::as_ptr(&g.proto) as usize)
 }
 
+/// The triangles of one body near the cursor.
+pub struct Cover {
+    pub body: usize,
+    pub aabb: Aabb,
+    pub tris: Vec<[Vec3; 3]>,
+}
+
+/// Bodies with more triangles than this are binned on the screen for the cover test.
+const BINNED_TRIS: usize = 4_000;
+/// Side of a screen bin, px; a triangle over more than `BIN_SPAN` bins is tested every time.
+const BIN_PX: f32 = 24.0;
+const BIN_SPAN: i64 = 64;
+
+/// A large body's triangles by the screen bins they reach, for one camera.
+#[derive(Clone, Debug)]
+struct Binned {
+    key: [u32; 20],
+    tris: Vec<[Vec3; 3]>,
+    bins: HashMap<(i32, i32), Vec<u32>>,
+    /// Wide ones and those with a corner behind the camera.
+    wide: Vec<u32>,
+}
+
+fn view_key(cam: &Cam) -> [u32; 20] {
+    let m = cam.vp.to_cols_array();
+    let r = [cam.rect.min.x, cam.rect.min.y, cam.rect.max.x, cam.rect.max.y];
+    std::array::from_fn(|k| if k < 16 { m[k].to_bits() } else { r[k - 16].to_bits() })
+}
+
+/// Screen box of points; None when one is behind the camera.
+fn screen_box(cam: &Cam, pts: &[Vec3]) -> Option<Rect> {
+    let mut b = Rect::NOTHING;
+    for &p in pts {
+        b.extend_with(cam.to_screen(p)?);
+    }
+    Some(b)
+}
+
+fn near_screen(cam: &Cam, pts: &[Vec3], at: Rect) -> bool {
+    // a corner behind the camera has no screen position: keep
+    screen_box(cam, pts).is_none_or(|b| b.intersects(at))
+}
+
+fn bin(v: f32) -> i32 {
+    (v / BIN_PX).floor() as i32
+}
+
+impl Binned {
+    fn new(body: &Body, scene: &Scene, cam: &Cam, key: [u32; 20]) -> Binned {
+        let mut out = Binned {
+            key,
+            tris: vec![],
+            bins: HashMap::new(),
+            wide: vec![],
+        };
+        body.for_tris(scene, |t| {
+            let n = out.tris.len() as u32;
+            out.tris.push(t);
+            let cells = screen_box(cam, &t).map(|b| (bin(b.min.x), bin(b.max.x), bin(b.min.y), bin(b.max.y)));
+            match cells {
+                Some((x0, x1, y0, y1))
+                    if (i64::from(x1) - i64::from(x0) + 1) * (i64::from(y1) - i64::from(y0) + 1) <= BIN_SPAN =>
+                {
+                    for x in x0..=x1 {
+                        for y in y0..=y1 {
+                            out.bins.entry((x, y)).or_default().push(n);
+                        }
+                    }
+                }
+                _ => out.wide.push(n),
+            }
+        });
+        out
+    }
+
+    fn near(&self, cam: &Cam, at: Rect, out: &mut Vec<[Vec3; 3]>) {
+        let mut ids = self.wide.clone();
+        for x in bin(at.min.x)..=bin(at.max.x) {
+            for y in bin(at.min.y)..=bin(at.max.y) {
+                ids.extend(self.bins.get(&(x, y)).into_iter().flatten());
+            }
+        }
+        ids.sort_unstable();
+        ids.dedup();
+        out.extend(
+            ids.into_iter()
+                .map(|i| self.tris[i as usize])
+                .filter(|t| near_screen(cam, t, at)),
+        );
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Bodies {
     pub key: Option<Key>,
@@ -460,6 +552,12 @@ pub struct Bodies {
     pub reused: usize,
     /// Scene bodies of the last build built anew.
     pub rebuilt: usize,
+    /// Bodies the view hides or shows see-through (`set_unseen`): no ray, box or snap meets them.
+    unseen: Vec<bool>,
+    /// Screen bins of large bodies; dropped with the set when the scene changes.
+    bins: HashMap<usize, Binned>,
+    /// Triangles walked by `cover` so far (tests bound it).
+    pub cover_walked: usize,
 }
 
 /// Pixel tolerance of a grid line pick.
@@ -514,7 +612,7 @@ impl Bodies {
         // a grid axis behind a surface (an element, another level's wall) is hidden: it must not take the click
         let front = if self.grid_segs.is_empty() { f32::INFINITY } else { self.first_surface(scene, &ray, q) };
         for &(bi, a, b) in &self.grid_segs {
-            let Some(target) = self.list[bi].target else {
+            let Some(target) = self.list[bi].target.filter(|_| !self.is_unseen(bi)) else {
                 continue;
             };
             let p = ray_segment(&ray, a, b);
@@ -630,13 +728,45 @@ impl Bodies {
             if crate::spatial::is_big(scene) && !q.full {
                 return self.own.clone();
             }
-            return (0..self.list.len()).collect();
+            return (0..self.list.len()).filter(|&i| !self.is_unseen(i)).collect();
         };
         let mut v: Vec<usize> = self.own.clone();
         v.extend(ks(ix).into_iter().filter_map(|k| self.body_of(ix, k)));
         v.sort_unstable();
         v.dedup();
+        v.retain(|&i| !self.is_unseen(i));
         v
+    }
+
+    pub fn is_unseen(&self, i: usize) -> bool {
+        self.unseen.get(i).copied().unwrap_or(false)
+    }
+
+    /// Marks what the view does not show: a body whose category has a coverage (`cov`, by
+    /// category number) below `PICK_COVERAGE`, or whose target the view hides.
+    pub fn set_unseen(&mut self, scene: &Scene, cov: &[f32; 16], hidden: &dyn Fn(Target) -> bool) {
+        use crate::view3d::{scene::cat_index, PICK_COVERAGE};
+        self.unseen = self
+            .list
+            .iter()
+            .map(|b| {
+                let cat = match &b.src {
+                    Src::Scene(ms) => ms.first().map_or(0, |&m| scene.cat(m)),
+                    Src::Inst { g, .. } => scene.cat(scene.meshes.len() + g),
+                    // a body outside the scene: the category of its target
+                    Src::Own { .. } => b.target.map_or(0, |t| match t.cat {
+                        Cat::Wall => cat_index("wall"),
+                        Cat::Curtain | Cat::Panel => cat_index("curtain"),
+                        Cat::Slab => cat_index("floor"),
+                        Cat::Mep => cat_index("mep"),
+                        Cat::Room | Cat::Opening => 0,
+                        _ if is_grid(t) => 0,
+                        _ => cat_index("other"),
+                    }),
+                };
+                cov[usize::from(cat)] < PICK_COVERAGE || b.target.is_some_and(hidden)
+            })
+            .collect();
     }
 
     /// Bodies whose boxes are closer than `r` to point `p` (snaps to nearby ends).
@@ -929,6 +1059,90 @@ impl Bodies {
             });
         }
         (best < near).then(|| r.at(best))
+    }
+
+    /// More triangles than the feature edges are worked out for.
+    pub fn is_big(&self, scene: &Scene, i: usize) -> bool {
+        self.tri_count(scene, i) > FEATURE_TRIS
+    }
+
+    pub fn tri_count(&self, scene: &Scene, i: usize) -> usize {
+        match &self.list[i].src {
+            Src::Scene(ms) => ms.iter().filter_map(|&m| scene.meshes.get(m)).map(|m| m.triangles.len()).sum(),
+            Src::Inst { g, .. } => scene.instanced.get(*g).map_or(0, |g| g.proto.triangles.len()),
+            Src::Own { tris, .. } => tris.len(),
+        }
+    }
+
+    /// The corners of the triangle of body `i` the ray hits first (the snaps of a big body).
+    pub fn corners_at(&self, scene: &Scene, i: usize, ray: &Ray, q: &Query) -> Feature {
+        let mut best: Option<(f32, [Vec3; 3])> = None;
+        self.list[i].for_tris(scene, |[a, b, c]| {
+            if let Some(t) = ray_triangle(ray, a, b, c) {
+                if best.is_none_or(|x| t < x.0) && q.keeps(ray.at(t)) {
+                    best = Some((t, [a, b, c]));
+                }
+            }
+        });
+        Feature {
+            edges: vec![],
+            verts: best.map_or_else(Vec::new, |x| x.1.to_vec()),
+        }
+    }
+
+    /// What can hide a point within `r` px of the cursor, per element body whose screen box comes
+    /// that close. A large body is binned on the screen once per camera, so a moving cursor does
+    /// not walk its triangles again (`cover_walked` counts the walking).
+    pub fn cover(&mut self, scene: &Scene, cam: &Cam, pos: Pos2, r: f32, q: &Query, skip: &[usize]) -> Vec<Cover> {
+        let at = Rect::from_center_size(pos, egui::Vec2::splat(2.0 * r));
+        let ndc = |p: Pos2| {
+            let c = cam.rect;
+            (
+                (p.x - c.min.x) / c.width().max(1.0) * 2.0 - 1.0,
+                1.0 - (p.y - c.min.y) / c.height().max(1.0) * 2.0,
+            )
+        };
+        let (a, b) = (ndc(at.min), ndc(at.max));
+        let (lo, hi) = ((a.0.min(b.0), a.1.min(b.1)), (a.0.max(b.0), a.1.max(b.1)));
+        let key = view_key(cam);
+        let mut out = vec![];
+        for i in self.cands(scene, q, |ix| ix.in_screen_rect(&cam.vp, lo, hi, false)) {
+            let body = &self.list[i];
+            if skip.contains(&i) || body.rank > 0 || body.target.is_some_and(is_grid) {
+                continue;
+            }
+            let aabb = body.aabb;
+            let corners: [Vec3; 8] = std::array::from_fn(|k| {
+                Vec3::new(
+                    if k & 1 == 0 { aabb.min.x } else { aabb.max.x },
+                    if k & 2 == 0 { aabb.min.y } else { aabb.max.y },
+                    if k & 4 == 0 { aabb.min.z } else { aabb.max.z },
+                )
+            });
+            if !near_screen(cam, &corners, at) {
+                continue;
+            }
+            let mut tris = vec![];
+            if self.tri_count(scene, i) > BINNED_TRIS {
+                if self.bins.get(&i).is_none_or(|b| b.key != key) {
+                    let b = Binned::new(&self.list[i], scene, cam, key);
+                    self.cover_walked += b.tris.len();
+                    self.bins.insert(i, b);
+                }
+                self.bins[&i].near(cam, at, &mut tris);
+            } else {
+                let mut walked = 0;
+                self.list[i].for_tris(scene, |t| {
+                    walked += 1;
+                    if near_screen(cam, &t, at) {
+                        tris.push(t);
+                    }
+                });
+                self.cover_walked += walked;
+            }
+            out.push(Cover { body: i, aabb, tris });
+        }
+        out
     }
 
     /// Screen box: window needs the body fully inside, crossing needs only a touch.

@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "ТОЛУК ЭМЕС: жыйынтыкта пайдалуу баасы жок {n} материал жок: {list}. Көлөмдүн {pct} % баасы коюлган.",
  "io.w.est_status": "Сметанын абалы",
  "io.w.est_priced_pct": "Көлөмүнүн баасы коюлган, %",
- "io.w.est_part_unpriced": "Баасы жок {n}, {of} катмардан"
+ "io.w.est_part_unpriced": "Баасы жок {n}, {of} катмардан",
+ "io.w.fixed_point": "бекитилген чекит"
 }
