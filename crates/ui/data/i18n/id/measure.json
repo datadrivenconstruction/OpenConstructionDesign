@@ -22,5 +22,6 @@
  "measure.not_saved": "Hanya ditampilkan, tidak disimpan",
  "measure.delete_all": "Hapus semua pengukuran",
  "measure.keep": "Simpan rantai",
- "measure.copied": "Disalin: {value}"
+ "measure.copied": "Disalin: {value}",
+ "measure.hint.3d": "Klik untuk mengukur · tahan Q: nilai cepat · Tab: snap berikutnya · Del: hapus · Esc: batal"
 }

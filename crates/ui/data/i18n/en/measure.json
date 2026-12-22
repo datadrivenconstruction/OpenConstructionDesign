@@ -22,5 +22,6 @@
  "measure.not_saved": "Shown only, not saved",
  "measure.delete_all": "Delete all measurements",
  "measure.keep": "Keep the chain",
- "measure.copied": "Copied: {value}"
+ "measure.copied": "Copied: {value}",
+ "measure.hint.3d": "Click to measure · hold Q: quick value · Tab: next snap · Del: delete · Esc: cancel"
 }

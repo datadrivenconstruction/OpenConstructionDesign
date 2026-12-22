@@ -22,5 +22,6 @@
  "measure.not_saved": "Vain näytetty, ei tallennettu",
  "measure.delete_all": "Poista kaikki mittaukset",
  "measure.keep": "Säilytä ketju",
- "measure.copied": "Kopioitu: {value}"
+ "measure.copied": "Kopioitu: {value}",
+ "measure.hint.3d": "Mittaa napsauttamalla · pidä Q: pika-arvo · Tab: seuraava tartunta · Del: poista · Esc: peruuta"
 }

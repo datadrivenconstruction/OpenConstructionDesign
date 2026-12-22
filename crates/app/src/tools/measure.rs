@@ -362,15 +362,28 @@ pub fn shown(ed: &Editor, views: &[ViewKey]) -> Vec<MeasureInfo> {
 /// What a button of the tool's strip asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StripAct {
+    Mode(Mode),
     Keep,
     DeleteAll,
 }
 
-/// The small strip at the tool: keep the running chain, delete the measurements shown.
-pub fn strip(ctx: &egui::Context, at: Pos2, keep: bool, any: bool) -> Option<StripAct> {
-    if !keep && !any {
-        return None;
-    }
+/// The name of a mode in the strip.
+pub fn mode_name(mode: Mode) -> String {
+    let key = match mode {
+        Mode::Distance => "distance",
+        Mode::Clear => "gap",
+        Mode::Angle => "angle",
+        Mode::Area | Mode::Perimeter => "area",
+        Mode::Volume => "volume",
+        Mode::Slope => "slope",
+        Mode::Chain => "chain",
+    };
+    crate::tr(&format!("cmd.e3d.measure.{key}"), &[])
+}
+
+/// The small strip at the tool: the mode and the `modes` to change it to, keep the running
+/// chain, delete the measurements shown.
+pub fn strip(ctx: &egui::Context, at: Pos2, mode: Mode, modes: &[Mode], keep: bool, any: bool) -> Option<StripAct> {
     let mut act = None;
     egui::Area::new(egui::Id::new("measure_strip"))
         .order(ddc_ui::z::Z::Canvas.order())
@@ -378,6 +391,15 @@ pub fn strip(ctx: &egui::Context, at: Pos2, keep: bool, any: bool) -> Option<Str
         .show(ctx, |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
                 ui.horizontal(|ui| {
+                    egui::ComboBox::from_id_salt("measure_mode")
+                        .selected_text(mode_name(mode))
+                        .show_ui(ui, |ui| {
+                            for &m in modes {
+                                if ui.selectable_label(m == mode, mode_name(m)).clicked() {
+                                    act = Some(StripAct::Mode(m));
+                                }
+                            }
+                        });
                     if keep && ui.button(crate::tr("measure.keep", &[])).clicked() {
                         act = Some(StripAct::Keep);
                     }

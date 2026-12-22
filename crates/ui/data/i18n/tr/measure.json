@@ -22,5 +22,6 @@
  "measure.not_saved": "Yalnızca gösterildi, kaydedilmedi",
  "measure.delete_all": "Tüm ölçümleri sil",
  "measure.keep": "Zinciri sakla",
- "measure.copied": "Kopyalandı: {value}"
+ "measure.copied": "Kopyalandı: {value}",
+ "measure.hint.3d": "Ölçmek için tıklayın · Q basılı: hızlı değer · Tab: sonraki yakalama · Del: sil · Esc: iptal"
 }

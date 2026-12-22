@@ -22,5 +22,6 @@
  "measure.not_saved": "Ipinakita lang, hindi na-save",
  "measure.delete_all": "Burahin ang lahat ng sukat",
  "measure.keep": "Panatilihin ang kadena",
- "measure.copied": "Nakopya: {value}"
+ "measure.copied": "Nakopya: {value}",
+ "measure.hint.3d": "I-click para sumukat · pindutin nang matagal ang Q: mabilis na halaga · Tab: susunod na snap · Del: burahin · Esc: kanselahin"
 }

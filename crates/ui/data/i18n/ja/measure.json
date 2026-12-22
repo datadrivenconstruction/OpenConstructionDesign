@@ -22,5 +22,6 @@
  "measure.not_saved": "表示のみで保存されません",
  "measure.delete_all": "すべての計測を削除",
  "measure.keep": "連続点を保存",
- "measure.copied": "コピーしました: {value}"
+ "measure.copied": "コピーしました: {value}",
+ "measure.hint.3d": "クリックで計測 · Q長押し: クイック値 · Tab: 次のスナップ · Del: 削除 · Esc: キャンセル"
 }

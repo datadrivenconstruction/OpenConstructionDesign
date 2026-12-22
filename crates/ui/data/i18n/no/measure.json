@@ -22,5 +22,6 @@
  "measure.not_saved": "Bare vist, ikke lagret",
  "measure.delete_all": "Slett alle målinger",
  "measure.keep": "Behold kjeden",
- "measure.copied": "Kopiert: {value}"
+ "measure.copied": "Kopiert: {value}",
+ "measure.hint.3d": "Klikk for å måle · hold Q: hurtigverdi · Tab: neste snapp · Del: slett · Esc: avbryt"
 }

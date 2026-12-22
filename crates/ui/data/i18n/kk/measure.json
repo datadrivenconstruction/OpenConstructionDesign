@@ -22,5 +22,6 @@
  "measure.not_saved": "Тек көрсетілді, сақталмады",
  "measure.delete_all": "Барлық өлшемдерді жою",
  "measure.keep": "Тізбекті сақтау",
- "measure.copied": "Көшірілді: {value}"
+ "measure.copied": "Көшірілді: {value}",
+ "measure.hint.3d": "Өлшеу үшін басыңыз · Q ұстаңыз: жылдам мән · Tab: келесі байланыстыру · Del: жою · Esc: бас тарту"
 }

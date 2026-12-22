@@ -22,5 +22,6 @@
  "measure.not_saved": "Faqat ko'rsatildi, saqlanmadi",
  "measure.delete_all": "Barcha o'lchovlarni o'chirish",
  "measure.keep": "Zanjirni saqlash",
- "measure.copied": "Nusxalandi: {value}"
+ "measure.copied": "Nusxalandi: {value}",
+ "measure.hint.3d": "O'lchash uchun bosing · Q ni bosib turing: tezkor qiymat · Tab: keyingi bog'lash · Del: o'chirish · Esc: bekor qilish"
 }

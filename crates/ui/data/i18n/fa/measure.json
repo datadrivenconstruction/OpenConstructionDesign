@@ -22,5 +22,6 @@
  "measure.not_saved": "فقط نمایش داده شد، ذخیره نشد",
  "measure.delete_all": "حذف همه اندازه‌گیری‌ها",
  "measure.keep": "نگه داشتن زنجیره",
- "measure.copied": "کپی شد: {value}"
+ "measure.copied": "کپی شد: {value}",
+ "measure.hint.3d": "برای اندازه‌گیری کلیک کنید · Q را نگه دارید: مقدار سریع · Tab: گیرهٔ بعدی · Del: حذف · Esc: لغو"
 }

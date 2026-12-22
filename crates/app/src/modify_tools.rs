@@ -2153,14 +2153,20 @@ impl Lane {
         if let Some(m) = &self.ms {
             crate::tools::measure::draw_tool(p, ed, m, to_s, 0.25, t);
         }
-        if self.ms.is_some() {
+        if let Some(mode) = self.ms.as_ref().map(|m| m.mode) {
+            use crate::edit3d::measure_saved::Mode;
             use crate::tools::measure as tm;
             let plan = ddc_model::ViewKey::Plan(ed.level);
             let any = !tm::shown(ed, &[plan]).is_empty();
             let at = rect.left_top() + egui::vec2(12.0, 40.0);
-            if tm::strip(ui.ctx(), at, false, any) == Some(tm::StripAct::DeleteAll) {
-                let ids = tm::shown(ed, &[plan]).iter().map(|i| i.id).collect();
-                tm::delete(ed, ids);
+            let modes = [Mode::Distance, Mode::Clear, Mode::Angle, Mode::Area];
+            match tm::strip(ui.ctx(), at, mode, &modes, false, any) {
+                Some(tm::StripAct::Mode(m)) => self.ms = Some(tm::MeasureTool::new(m)),
+                Some(tm::StripAct::DeleteAll) => {
+                    let ids = tm::shown(ed, &[plan]).iter().map(|i| i.id).collect();
+                    tm::delete(ed, ids);
+                }
+                Some(tm::StripAct::Keep) | None => {}
             }
         }
         if let Some(o) = self.ms.as_mut().map(|m| m.edit_ui(ui, ed, to_s)) {

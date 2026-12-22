@@ -22,5 +22,6 @@
  "measure.not_saved": "Doar afișat, nesalvat",
  "measure.delete_all": "Șterge toate măsurătorile",
  "measure.keep": "Păstrează lanțul",
- "measure.copied": "Copiat: {value}"
+ "measure.copied": "Copiat: {value}",
+ "measure.hint.3d": "Faceți clic pentru a măsura · țineți Q: valoare rapidă · Tab: următoarea fixare · Del: ștergere · Esc: anulare"
 }

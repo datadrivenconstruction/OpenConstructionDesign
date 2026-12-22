@@ -22,5 +22,6 @@
  "measure.not_saved": "표시만 하고 저장하지 않았습니다",
  "measure.delete_all": "모든 측정 삭제",
  "measure.keep": "연속점 저장",
- "measure.copied": "복사함: {value}"
+ "measure.copied": "복사함: {value}",
+ "measure.hint.3d": "클릭하여 측정 · Q 누르기: 빠른 값 · Tab: 다음 스냅 · Del: 삭제 · Esc: 취소"
 }

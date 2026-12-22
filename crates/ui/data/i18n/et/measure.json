@@ -22,5 +22,6 @@
  "measure.not_saved": "Ainult näidatud, ei salvestatud",
  "measure.delete_all": "Kustuta kõik mõõtmised",
  "measure.keep": "Säilita ahel",
- "measure.copied": "Kopeeritud: {value}"
+ "measure.copied": "Kopeeritud: {value}",
+ "measure.hint.3d": "Klõpsake mõõtmiseks · hoidke Q: kiirväärtus · Tab: järgmine haare · Del: kustuta · Esc: tühista"
 }

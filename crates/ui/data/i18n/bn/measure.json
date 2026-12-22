@@ -22,5 +22,6 @@
  "measure.not_saved": "শুধু দেখানো হয়েছে, সংরক্ষিত নয়",
  "measure.delete_all": "সব পরিমাপ মুছুন",
  "measure.keep": "শৃঙ্খলটি রাখুন",
- "measure.copied": "কপি হয়েছে: {value}"
+ "measure.copied": "কপি হয়েছে: {value}",
+ "measure.hint.3d": "মাপতে ক্লিক করুন · Q ধরে রাখুন: দ্রুত মান · Tab: পরের স্ন্যাপ · Del: মুছুন · Esc: বাতিল"
 }

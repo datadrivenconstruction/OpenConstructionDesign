@@ -22,5 +22,6 @@
  "measure.not_saved": "Nur angezeigt, nicht gespeichert",
  "measure.delete_all": "Alle Messungen löschen",
  "measure.keep": "Kette behalten",
- "measure.copied": "Kopiert: {value}"
+ "measure.copied": "Kopiert: {value}",
+ "measure.hint.3d": "Zum Messen klicken · Q halten: Schnellwert · Tab: nächster Fang · Entf: löschen · Esc: abbrechen"
 }

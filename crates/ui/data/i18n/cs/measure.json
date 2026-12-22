@@ -22,5 +22,6 @@
  "measure.not_saved": "Pouze zobrazeno, neuloženo",
  "measure.delete_all": "Smazat všechna měření",
  "measure.keep": "Ponechat řetězec",
- "measure.copied": "Zkopírováno: {value}"
+ "measure.copied": "Zkopírováno: {value}",
+ "measure.hint.3d": "Kliknutím měřte · podržte Q: rychlá hodnota · Tab: další uchopení · Del: smazat · Esc: zrušit"
 }

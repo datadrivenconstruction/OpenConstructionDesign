@@ -22,5 +22,6 @@
  "measure.not_saved": "Samo prikazano, nije spremljeno",
  "measure.delete_all": "Izbriši sva mjerenja",
  "measure.keep": "Zadrži lanac",
- "measure.copied": "Kopirano: {value}"
+ "measure.copied": "Kopirano: {value}",
+ "measure.hint.3d": "Kliknite za mjerenje · držite Q: brza vrijednost · Tab: sljedeći hvat · Del: brisanje · Esc: odustani"
 }

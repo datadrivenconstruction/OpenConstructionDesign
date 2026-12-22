@@ -22,5 +22,6 @@
  "measure.not_saved": "แสดงเท่านั้น ไม่ได้บันทึก",
  "measure.delete_all": "ลบการวัดทั้งหมด",
  "measure.keep": "เก็บสายการวัด",
- "measure.copied": "คัดลอกแล้ว: {value}"
+ "measure.copied": "คัดลอกแล้ว: {value}",
+ "measure.hint.3d": "คลิกเพื่อวัด · กด Q ค้าง: ค่าด่วน · Tab: จุดยึดถัดไป · Del: ลบ · Esc: ยกเลิก"
 }

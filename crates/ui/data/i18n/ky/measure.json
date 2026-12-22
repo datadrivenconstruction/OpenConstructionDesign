@@ -22,5 +22,6 @@
  "measure.not_saved": "Көрсөтүлдү гана, сакталган жок",
  "measure.delete_all": "Бардык өлчөөлөрдү өчүрүү",
  "measure.keep": "Чынжырды сактоо",
- "measure.copied": "Көчүрүлдү: {value}"
+ "measure.copied": "Көчүрүлдү: {value}",
+ "measure.hint.3d": "Өлчөө үчүн чыкылдатыңыз · Q кармаңыз: тез маани · Tab: кийинки байланыштыруу · Del: өчүрүү · Esc: жокко чыгаруу"
 }

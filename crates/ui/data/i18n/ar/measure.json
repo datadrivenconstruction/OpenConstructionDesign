@@ -22,5 +22,6 @@
  "measure.not_saved": "للعرض فقط، لم يُحفظ",
  "measure.delete_all": "حذف كل القياسات",
  "measure.keep": "الاحتفاظ بالسلسلة",
- "measure.copied": "تم النسخ: {value}"
+ "measure.copied": "تم النسخ: {value}",
+ "measure.hint.3d": "انقر للقياس · اضغط Q مطولاً: قيمة سريعة · Tab: الالتقاط التالي · Del: حذف · Esc: إلغاء"
 }

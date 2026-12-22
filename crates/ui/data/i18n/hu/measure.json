@@ -22,5 +22,6 @@
  "measure.not_saved": "Csak megjelenítve, nincs mentve",
  "measure.delete_all": "Minden mérés törlése",
  "measure.keep": "Lánc megtartása",
- "measure.copied": "Másolva: {value}"
+ "measure.copied": "Másolva: {value}",
+ "measure.hint.3d": "Kattintson a méréshez · Q lenyomva: gyors érték · Tab: következő tárgyraszter · Del: törlés · Esc: mégse"
 }

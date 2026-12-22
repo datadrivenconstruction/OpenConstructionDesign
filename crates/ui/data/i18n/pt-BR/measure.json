@@ -11,5 +11,6 @@
  "measure.not_saved": "Apenas exibido, não salvo",
  "measure.delete_all": "Excluir todas as medições",
  "measure.keep": "Manter a cadeia",
- "measure.copied": "Copiado: {value}"
+ "measure.copied": "Copiado: {value}",
+ "measure.hint.3d": "Clique para medir · segure Q: valor rápido · Tab: próximo snap · Del: excluir · Esc: cancelar"
 }

@@ -1697,6 +1697,8 @@ impl Edit3d {
         }
         let hint_key = if self.tool == Tool::Mirror && self.ma.has_point() {
             "e3d.hint.mirror_second".to_string()
+        } else if self.tool == Tool::Measure {
+            "measure.hint.3d".to_string()
         } else {
             format!("e3d.hint.{}", self.tool.key())
         };
@@ -1717,7 +1719,14 @@ impl Edit3d {
             let views = [ddc_model::ViewKey::ThreeD, ddc_model::ViewKey::Plan(ed.level)];
             let keep = self.ms.mode == measure_saved::Mode::Chain && self.measure.pts.len() > 1;
             let at = under_bar(ui.ctx(), rect).left_top() + Vec2::new(12.0, 44.0);
-            match tm::strip(ui.ctx(), at, keep, !labels.is_empty()) {
+            use measure_saved::Mode as M;
+            let modes = [M::Distance, M::Clear, M::Angle, M::Area, M::Volume, M::Slope, M::Chain];
+            match tm::strip(ui.ctx(), at, self.ms.mode, &modes, keep, !labels.is_empty()) {
+                Some(tm::StripAct::Mode(m)) => {
+                    self.ms.mode = m;
+                    self.ms.picks.clear();
+                    self.measure.clear();
+                }
                 Some(tm::StripAct::Keep) => {
                     if let Err(e) = measure_tool::keep_chain(ed, &self.measure.pts, z0) {
                         let m = self.err(&e);

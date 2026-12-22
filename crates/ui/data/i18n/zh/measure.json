@@ -22,5 +22,6 @@
  "measure.not_saved": "仅显示，未保存",
  "measure.delete_all": "删除所有测量",
  "measure.keep": "保留测量链",
- "measure.copied": "已复制：{value}"
+ "measure.copied": "已复制：{value}",
+ "measure.hint.3d": "单击测量 · 按住 Q：快速数值 · Tab：下一个捕捉点 · Del：删除 · Esc：取消"
 }

@@ -22,5 +22,6 @@
  "measure.not_saved": "صرف دکھایا گیا، محفوظ نہیں ہوا",
  "measure.delete_all": "تمام پیمائشیں حذف کریں",
  "measure.keep": "سلسلہ رکھیں",
- "measure.copied": "کاپی ہوا: {value}"
+ "measure.copied": "کاپی ہوا: {value}",
+ "measure.hint.3d": "ناپنے کے لیے کلک کریں · Q دبائے رکھیں: فوری قدر · Tab: اگلا اسنیپ · Del: حذف · Esc: منسوخ"
 }

@@ -22,5 +22,6 @@
  "measure.not_saved": "Alleen getoond, niet opgeslagen",
  "measure.delete_all": "Alle metingen verwijderen",
  "measure.keep": "Keten bewaren",
- "measure.copied": "Gekopieerd: {value}"
+ "measure.copied": "Gekopieerd: {value}",
+ "measure.hint.3d": "Klik om te meten · houd Q: snelle waarde · Tab: volgende snap · Del: verwijderen · Esc: annuleren"
 }

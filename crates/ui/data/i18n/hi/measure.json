@@ -22,5 +22,6 @@
  "measure.not_saved": "केवल दिखाया गया, सहेजा नहीं गया",
  "measure.delete_all": "सभी माप हटाएँ",
  "measure.keep": "शृंखला रखें",
- "measure.copied": "कॉपी किया गया: {value}"
+ "measure.copied": "कॉपी किया गया: {value}",
+ "measure.hint.3d": "मापने के लिए क्लिक करें · Q दबाए रखें: त्वरित मान · Tab: अगला स्नैप · Del: हटाएँ · Esc: रद्द करें"
 }

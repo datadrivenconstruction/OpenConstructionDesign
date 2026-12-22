@@ -22,5 +22,6 @@
  "measure.not_saved": "Зөвхөн харуулсан, хадгалаагүй",
  "measure.delete_all": "Бүх хэмжилтийг устгах",
  "measure.keep": "Гинжийг хадгалах",
- "measure.copied": "Хуулсан: {value}"
+ "measure.copied": "Хуулсан: {value}",
+ "measure.hint.3d": "Хэмжихийн тулд дарна уу · Q барих: түргэн утга · Tab: дараагийн барилт · Del: устгах · Esc: цуцлах"
 }

@@ -22,5 +22,6 @@
  "measure.not_saved": "Solo se muestra, no se guarda",
  "measure.delete_all": "Eliminar todas las mediciones",
  "measure.keep": "Conservar la cadena",
- "measure.copied": "Copiado: {value}"
+ "measure.copied": "Copiado: {value}",
+ "measure.hint.3d": "Clic para medir · mantén Q: valor rápido · Tab: siguiente referencia · Supr: eliminar · Esc: cancelar"
 }

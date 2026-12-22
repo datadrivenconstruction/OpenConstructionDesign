@@ -110,6 +110,22 @@ impl Rig {
         self.click_at(at);
     }
 
+    pub fn texts(&self) -> String {
+        fn walk(s: &egui::Shape, out: &mut String) {
+            match s {
+                egui::Shape::Text(t) => {
+                    out.push_str(t.galley.text());
+                    out.push('\n');
+                }
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                _ => {}
+            }
+        }
+        let mut out = String::new();
+        self.shapes.iter().for_each(|s| walk(&s.shape, &mut out));
+        out
+    }
+
     pub fn saved(&self) -> Vec<MeasureInfo> {
         self.ed.model.measures_in_view(ViewKey::ThreeD).unwrap()
     }
@@ -333,6 +349,24 @@ fn a_saved_measurement_is_picked_by_its_value_and_deleted() {
     );
     r.ed.undo();
     assert_eq!(r.saved().len(), 1);
+}
+
+/// The tool says its mode, and its hint names the keys of the quick value and of leaving.
+#[test]
+fn the_tool_shows_its_mode_and_keys() {
+    let mut r = Rig::new(&PAIR, Mode::Slope);
+    r.frame(vec![]);
+    let texts = r.texts();
+    assert!(
+        texts.contains(&crate::tools::measure::mode_name(Mode::Slope)),
+        "{texts}"
+    );
+    assert!(
+        texts.contains(&crate::tr("measure.hint.3d", &[])),
+        "{texts}"
+    );
+    let hint = crate::tr_lang(false, "measure.hint.3d", &[]);
+    assert!(hint.contains(" Q") && hint.contains("Esc"), "{hint}");
 }
 
 #[test]

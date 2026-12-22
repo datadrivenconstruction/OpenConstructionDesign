@@ -22,5 +22,6 @@
  "measure.not_saved": "Solo visualizzato, non salvato",
  "measure.delete_all": "Elimina tutte le misure",
  "measure.keep": "Conserva la catena",
- "measure.copied": "Copiato: {value}"
+ "measure.copied": "Copiato: {value}",
+ "measure.hint.3d": "Clic per misurare · tieni Q: valore rapido · Tab: snap successivo · Canc: elimina · Esc: annulla"
 }
