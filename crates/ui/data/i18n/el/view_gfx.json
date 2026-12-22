@@ -157,6 +157,7 @@
  "view_gfx.hatch.stone": "Πλέγμα πέτρας",
  "view_gfx.hatch.stipple": "Στίξη",
  "view_gfx.hatch.glass": "Γραμμές γυαλιού",
+ "view_gfx.grid.hidden_3d": "Κρυφό στο 3D. Για εμφάνιση: {win}, {cat}",
  "view_gfx.delete.kept_hidden": "Κρυφά σε αυτή την προβολή, διατηρήθηκαν και αποεπιλέχθηκαν: {n}",
  "view_gfx.flt.bad_value": "Η τιμή κανόνα δεν αναγνωρίστηκε: εισαγάγετε αριθμό, προαιρετικά με μονάδα",
  "view_gfx.name_taken": "Αυτό το όνομα υπάρχει ήδη",

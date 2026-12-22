@@ -157,6 +157,7 @@
  "view_gfx.hatch.stone": "شبكة الحجر",
  "view_gfx.hatch.stipple": "نقاط",
  "view_gfx.hatch.glass": "خطوط الزجاج",
+ "view_gfx.grid.hidden_3d": "مخفي في العرض ثلاثي الأبعاد. للإظهار: {win}، {cat}",
  "view_gfx.delete.kept_hidden": "مخفي في هذا المنظر، ومحفوظ وغير محدد: {n}",
  "view_gfx.flt.bad_value": "قيمة القاعدة غير مفهومة: أدخل رقمًا، ويمكن إضافة وحدة",
  "view_gfx.name_taken": "هذا الاسم مستخدم بالفعل",

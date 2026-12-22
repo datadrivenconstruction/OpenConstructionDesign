@@ -157,6 +157,7 @@
  "view_gfx.hatch.stone": "Мрежа за камък",
  "view_gfx.hatch.stipple": "Точки",
  "view_gfx.hatch.glass": "Линии за стъкло",
+ "view_gfx.grid.hidden_3d": "Скрито в 3D. За показване: {win}, {cat}",
  "view_gfx.delete.kept_hidden": "Скрити в този изглед, запазени и отселектирани: {n}",
  "view_gfx.flt.bad_value": "Стойността на правилото не е разпозната: въведете число, по желание с мерна единица",
  "view_gfx.name_taken": "Това име вече е заето",

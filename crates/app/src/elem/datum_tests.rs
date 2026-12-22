@@ -249,3 +249,29 @@ fn a_mesh_export_carries_axes_only_when_3d_shows_them() {
     show_axes(&mut e, true);
     assert!(nodes(&mut e) > plain);
 }
+
+#[test]
+fn a_plan_pane_beside_3d_keeps_its_axes_selectable() {
+    let (e, sels) = two_levels(true);
+    let mut a = EditorApp::new(e, None, "test".into());
+    a.prefs.path = None;
+    assert!(a.run("view.panes"));
+    a.view3d = true;
+    let d3 = a.panes.main_pane().unwrap();
+    a.panes.max = Some(d3);
+    assert!(a.run("edit.select_all"));
+    assert!(sels.iter().all(|s| !a.ed.selection.contains(s)), "only 3D is on screen");
+    a.panes.max = None;
+    assert!(a.run("edit.select_all"));
+    assert!(sels.iter().all(|s| a.ed.selection.contains(s)));
+    a.ed.selection = sels.clone();
+    a.view.e3.sel = sels.iter().filter_map(|s| Pick3d::from_sel(*s)).collect();
+    crate::view_gfx_ui::delete_visible(&mut a);
+    assert!(a.ed.model.grids().unwrap().is_empty() && a.ed.model.ref_planes().unwrap().is_empty());
+}
+
+#[test]
+fn the_3d_view_field_names_the_grid_switch() {
+    let f = crate::elem::fields::of("view_3d").find(|f| f.name == "graphics").unwrap();
+    assert!(f.unit.contains("grids_3d"));
+}

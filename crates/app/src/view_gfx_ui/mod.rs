@@ -585,11 +585,32 @@ pub(crate) fn hidden_axis(ed: &Editor, s: Sel) -> bool {
     matches!(s, Sel::Ext(c, _) if axis(c)) && !crate::elem::datum::shown_3d(&ed.model)
 }
 
+/// Levels whose plans are drawn beside the active 3D view: they show the axes it leaves out.
+pub(crate) fn plans_beside(a: &EditorApp) -> Vec<i64> {
+    if !a.view3d || !a.panes.on {
+        return vec![];
+    }
+    let plan = |i: usize| match a.panes.panes[i].src {
+        crate::view_panes::Src::Plan(l) => Some(l),
+        _ => None,
+    };
+    a.panes.shown().into_iter().filter_map(plan).collect()
+}
+
+/// An axis that neither the 3D view nor a plan of `beside` draws.
+pub(crate) fn unseen_axis(ed: &Editor, beside: &[i64], s: Sel) -> bool {
+    hidden_axis(ed, s) && !in_plans(ed, beside, s)
+}
+
+fn in_plans(ed: &Editor, beside: &[i64], s: Sel) -> bool {
+    sel_ref(s).is_some_and(|(t, id)| beside.iter().any(|&l| !layer(ed, ViewKey::Plan(l)).paint.hidden(t, id)))
+}
+
 /// Removes view-hidden elements from the selection; returns how many were removed.
-fn prune_hidden(ed: &mut Editor, v: ViewKey) -> usize {
+fn prune_hidden(ed: &mut Editor, v: ViewKey, beside: &[i64]) -> usize {
     let mut axes = 0;
     if v == ViewKey::ThreeD {
-        let gone: HashSet<Sel> = ed.selection.iter().copied().filter(|&s| hidden_axis(ed, s)).collect();
+        let gone: HashSet<Sel> = ed.selection.iter().copied().filter(|&s| unseen_axis(ed, beside, s)).collect();
         axes = ed.selection.len();
         ed.selection.retain(|s| !gone.contains(s));
         axes -= ed.selection.len();
@@ -607,10 +628,26 @@ fn prune_hidden(ed: &mut Editor, v: ViewKey) -> usize {
 
 /// View-hidden elements are not deleted; the user is told so via the status bar.
 fn note_kept(ed: &mut Editor, kept: usize) {
-    if kept == 0 {
-        return;
+    if kept > 0 {
+        add_status(ed, crate::tr("view_gfx.delete.kept_hidden", &[("n", &kept.to_string())]));
     }
-    let note = crate::tr("view_gfx.delete.kept_hidden", &[("n", &kept.to_string())]);
+}
+
+/// Runs an input of the 3D view; an axis it adds is not drawn there, so the status names the switch.
+pub(crate) fn noting_new_axes<R>(ed: &mut Editor, f: impl FnOnce(&mut Editor) -> R) -> R {
+    let count = |ed: &Editor| {
+        ed.model.grids().map_or(0, |g| g.len()) + ed.model.ref_planes().map_or(0, |p| p.len())
+    };
+    let (before, revision) = (count(ed), ed.revision);
+    let r = f(ed);
+    if ed.revision != revision && count(ed) > before && !crate::elem::datum::shown_3d(&ed.model) {
+        let (win, cat) = (t("cmd.view.filters"), category_label("grid"));
+        add_status(ed, crate::tr("view_gfx.grid.hidden_3d", &[("win", &win), ("cat", &cat)]));
+    }
+    r
+}
+
+fn add_status(ed: &mut Editor, note: String) {
     ed.status = Some(match ed.status.take() {
         Some(s) if !s.is_empty() => format!("{s}; {note}"),
         _ => note,
@@ -618,7 +655,7 @@ fn note_kept(ed: &mut Editor, kept: usize) {
 }
 
 fn delete_in_view(ed: &mut Editor, v: ViewKey, first: impl FnOnce(&mut Editor) -> bool) {
-    let kept = prune_hidden(ed, v);
+    let kept = prune_hidden(ed, v, &[]);
     if kept > 0 {
         ed.status = None;
     }
@@ -638,7 +675,8 @@ pub(crate) fn delete_key(ed: &mut Editor) {
 pub(crate) fn delete_visible(a: &mut EditorApp) {
     let v = active_view(a);
     let selected = a.ed.selection.clone();
-    let mut kept = prune_hidden(&mut a.ed, v);
+    let beside = plans_beside(a);
+    let mut kept = prune_hidden(&mut a.ed, v, &beside);
     // the 3D selection follows the editor's only while 3D is shown: elsewhere it is stale
     let mut extra = if a.view3d {
         crate::clip_tools::delete_extra(a)
@@ -649,7 +687,10 @@ pub(crate) fn delete_visible(a: &mut EditorApp) {
         let l = layer(&a.ed, v);
         let no_axes = v == ViewKey::ThreeD && !crate::elem::datum::shown_3d(&a.ed.model);
         kept += extra.drop_hidden(
-            |t, id| l.paint.hidden(t, id) || (no_axes && matches!(t, "grid" | "ref_plane")),
+            |t, id| {
+                let unseen = |s| unseen_axis(&a.ed, &beside, s);
+                l.paint.hidden(t, id) || (no_axes && crate::editor::structx::sel(t, id).is_some_and(unseen))
+            },
             &selected,
         );
     }
@@ -813,7 +854,8 @@ fn h_hide_cat(a: &mut EditorApp) {
         })
     });
     if done {
-        prune_hidden(&mut a.ed, v);
+        let beside = plans_beside(a);
+        prune_hidden(&mut a.ed, v, &beside);
         a.ed.status = Some(crate::tr("view_gfx.hide_cat.done", &[("name", &names)]));
     }
 }
@@ -839,7 +881,8 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     // hidden via a window or template, or switched to another view: invisible elements must not stay selected
     let now = Some((v, layer(&a.ed, v).stamp));
     if PRUNED.with(|c| c.replace(now)) != now {
-        prune_hidden(&mut a.ed, v);
+        let beside = plans_beside(a);
+        prune_hidden(&mut a.ed, v, &beside);
     }
     vv_win::window(ctx, &mut a.ed, v);
     vv_win::styles_window(ctx, &mut a.ed);

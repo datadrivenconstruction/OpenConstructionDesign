@@ -3091,10 +3091,11 @@ fn h_select_all(a: &mut EditorApp) {
     let v = &a.plan.b.vis;
     let ed = &a.ed;
     let solids = if a.view3d { selection::level_solids(ed) } else { vec![] };
+    let beside = crate::view_gfx_ui::plans_beside(a);
     let all: Vec<Sel> = selection::all(ed)
         .into_iter()
         .chain(solids)
-        .filter(|&s| v.visible(ed, s) && !(a.view3d && crate::view_gfx_ui::hidden_axis(ed, s)))
+        .filter(|&s| v.visible(ed, s) && !(a.view3d && crate::view_gfx_ui::unseen_axis(ed, &beside, s)))
         .collect();
     if all.is_empty() {
         let text = a.sh.cat.t("cmd_buttons.select_all.none");

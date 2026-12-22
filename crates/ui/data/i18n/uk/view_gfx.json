@@ -157,6 +157,7 @@
  "view_gfx.hatch.stone": "Сітка каменю",
  "view_gfx.hatch.stipple": "Крапки",
  "view_gfx.hatch.glass": "Лінії скла",
+ "view_gfx.grid.hidden_3d": "Приховано в 3D. Показати: {win}, {cat}",
  "view_gfx.delete.kept_hidden": "Приховано в цьому виді, збережено і знято з вибору: {n}",
  "view_gfx.flt.bad_value": "Значення правила не розпізнано: введіть число, за потреби з одиницею",
  "view_gfx.name_taken": "Ця назва вже зайнята",

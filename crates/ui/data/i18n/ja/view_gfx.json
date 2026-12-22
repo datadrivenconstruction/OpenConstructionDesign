@@ -157,6 +157,7 @@
  "view_gfx.hatch.stone": "石の格子",
  "view_gfx.hatch.stipple": "点描",
  "view_gfx.hatch.glass": "ガラスの線",
+ "view_gfx.grid.hidden_3d": "3Dでは非表示です。表示するには: {win}、{cat}",
  "view_gfx.delete.kept_hidden": "このビューで非表示、保持して選択解除: {n}",
  "view_gfx.flt.bad_value": "ルールの値を認識できません: 数値を入力してください (単位を付けることもできます)",
  "view_gfx.name_taken": "この名前は既に使用されています",

@@ -1438,7 +1438,11 @@ impl EditorApp {
         let ru = self.sh.cat.lang == ddc_ui::Lang::Ru;
         crate::phase_ui::window(ctx, &mut self.ed, ru);
         crate::schedule::multi_ui::window(ctx, &mut self.ed, ru);
-        crate::grid_set_ui::window(ctx, &mut self.ed, ru);
+        if self.view3d && crate::grid_set_ui::is_open() {
+            crate::view_gfx_ui::noting_new_axes(&mut self.ed, |ed| crate::grid_set_ui::window(ctx, ed, ru));
+        } else {
+            crate::grid_set_ui::window(ctx, &mut self.ed, ru);
+        }
         crate::annot_text::window(ctx, &mut self.ed, self.sh.cat.lang);
         crate::drafting_view::window(self, ctx);
         crate::params_ui::window(ctx, &mut self.ed, &mut self.sh.toasts, ru);

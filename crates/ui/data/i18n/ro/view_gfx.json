@@ -157,6 +157,7 @@
  "view_gfx.hatch.stone": "Grilă de piatră",
  "view_gfx.hatch.stipple": "Punctat",
  "view_gfx.hatch.glass": "Linii de sticlă",
+ "view_gfx.grid.hidden_3d": "Ascuns în 3D. Pentru afișare: {win}, {cat}",
  "view_gfx.delete.kept_hidden": "Ascunse în această vedere, păstrate și deselectate: {n}",
  "view_gfx.flt.bad_value": "Valoarea regulii nu a fost recunoscută: introduceți un număr, opțional cu unitate",
  "view_gfx.name_taken": "Acest nume este deja folosit",

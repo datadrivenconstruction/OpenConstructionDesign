@@ -157,6 +157,7 @@
  "view_gfx.hatch.stone": "Trama de piedra",
  "view_gfx.hatch.stipple": "Punteado",
  "view_gfx.hatch.glass": "Líneas de vidrio",
+ "view_gfx.grid.hidden_3d": "Oculto en 3D. Para mostrarlo: {win}, {cat}",
  "view_gfx.delete.kept_hidden": "Ocultos en esta vista, conservados y deseleccionados: {n}",
  "view_gfx.flt.bad_value": "Valor de regla no reconocido: introduzca un número, con unidad opcional",
  "view_gfx.name_taken": "Este nombre ya está en uso",

@@ -157,6 +157,7 @@
  "view_gfx.hatch.stone": "পাথরের গ্রিড",
  "view_gfx.hatch.stipple": "বিন্দু",
  "view_gfx.hatch.glass": "কাচের রেখা",
+ "view_gfx.grid.hidden_3d": "3D-তে লুকানো। দেখাতে: {win}, {cat}",
  "view_gfx.delete.kept_hidden": "এই ভিউয়ে লুকানো, রাখা ও নির্বাচন বাতিল: {n}",
  "view_gfx.flt.bad_value": "নিয়মের মান বোঝা যায়নি: একটি সংখ্যা লিখুন, চাইলে একক সহ",
  "view_gfx.name_taken": "এই নাম আগে থেকেই নেওয়া",

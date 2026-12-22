@@ -157,6 +157,7 @@
  "view_gfx.hatch.stone": "Stengitter",
  "view_gfx.hatch.stipple": "Prikker",
  "view_gfx.hatch.glass": "Glaslinjer",
+ "view_gfx.grid.hidden_3d": "Skjult i 3D. Vis via: {win}, {cat}",
  "view_gfx.delete.kept_hidden": "Skjult i denne visning, bevaret og fravalgt: {n}",
  "view_gfx.flt.bad_value": "Regelværdien kendes ikke: skriv et tal, eventuelt med en enhed",
  "view_gfx.name_taken": "Dette navn er allerede i brug",

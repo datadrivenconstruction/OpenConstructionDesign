@@ -157,6 +157,7 @@
  "view_gfx.hatch.stone": "شبکه سنگ",
  "view_gfx.hatch.stipple": "نقطه‌چین",
  "view_gfx.hatch.glass": "خطوط شیشه",
+ "view_gfx.grid.hidden_3d": "در نمای سه‌بعدی پنهان است. برای نمایش: {win}، {cat}",
  "view_gfx.delete.kept_hidden": "در این نما پنهان است، نگه داشته و از انتخاب خارج شد: {n}",
  "view_gfx.flt.bad_value": "مقدار قاعده شناخته نشد: عدد وارد کنید، با واحد در صورت تمایل",
  "view_gfx.name_taken": "این نام از قبل استفاده شده است",
