@@ -21,6 +21,8 @@
  "mep.circuit.overload": "Supraîncărcare: {current} A pe un disjunctor de {breaker} A",
  "mep.circuit.drop": "Cădere de tensiune {pct} % peste {max} % la comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} nu este conectat la tablou",
+ "mep.circuit.shared": "{circuits} circuite împart traseul: cablul suportă {amps} A, sub întreruptorul de {breaker} A. {section} mm² ar fi suficient.",
+ "mep.circuit.shared_none": "{circuits} circuite împart traseul: pentru niciun cablu din listă nu se dovedește că rezistă la întreruptorul de {breaker} A. Împărțiți traseul.",
  "mep.err.no_targets": "Nu există conectori către care să se traseze.",
  "mep.err.system_kind": "Un sistem cu acest nume are alt tip.",
  "mep.err.riser_blocked": "Coloana montantă intră în structură: mutați-o.",

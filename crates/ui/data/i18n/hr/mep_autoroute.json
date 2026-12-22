@@ -21,6 +21,8 @@
  "mep.circuit.overload": "Preopterećenje: {current} A na osiguraču {breaker} A",
  "mep.circuit.drop": "Pad napona {pct} % iznad {max} % na comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} nije spojen na razdjelnik",
+ "mep.circuit.shared": "Strujnih krugova na zajedničkoj trasi: {circuits}. Kabel podnosi {amps} A, manje od osigurača {breaker} A. Dovoljan bi bio presjek {section} mm².",
+ "mep.circuit.shared_none": "Strujnih krugova na zajedničkoj trasi: {circuits}. Ni za jedan kabel s popisa nije pokazano da podnosi osigurač {breaker} A. Podijelite trasu.",
  "mep.err.no_targets": "Nema priključaka na koje bi se vodilo.",
  "mep.err.system_kind": "Sustav tog naziva ima drugu vrstu.",
  "mep.err.riser_blocked": "Vertikala ulazi u konstrukciju: pomaknite je.",

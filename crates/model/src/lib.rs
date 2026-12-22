@@ -602,7 +602,7 @@ pub use mep::{
     routed_points, DeviceSpec, MepDeviceRow, MepHit, MepIssue, MepRunFlow, MepSnapSet,
     MepSystemCheck, Placed as MepPlaced, PortLink, RouteEnd, RouteSpec,
 };
-pub use mep::{CableInput, CableRules, Conductor, RuleFinding, Standard};
+pub use mep::{as_routed, CableInput, CableRules, Conductor, RuleFinding, Standard};
 pub use mep::{auto_size, current_source, preview_rules, size_for_breaker, CurrentSource, CABLE_MODEL_NOTE, CableSized, Feeder, SingleLine};
 pub use mep::{take_follow_problems, with_held_runs, FollowGhost};
 pub use mep::{

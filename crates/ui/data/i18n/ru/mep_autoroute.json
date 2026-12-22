@@ -21,6 +21,8 @@
  "mep.circuit.overload": "Перегрузка: {current} А на автомате {breaker} А",
  "mep.circuit.drop": "Падение напряжения {pct} % больше {max} % у comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} не соединён со щитом",
+ "mep.circuit.shared": "Цепей на общей трассе: {circuits}. Кабель держит {amps} A, меньше автомата {breaker} A. Хватит {section} mm².",
+ "mep.circuit.shared_none": "Цепей на общей трассе: {circuits}. Ни для одного кабеля из списка не подтверждено, что он держит автомат {breaker} A. Разделите трассу.",
  "mep.err.no_targets": "Нет соединителей для трассировки.",
  "mep.err.system_kind": "Система с таким именем другого типа.",
  "mep.err.riser_blocked": "Стояк упирается в конструкцию: перенесите его.",

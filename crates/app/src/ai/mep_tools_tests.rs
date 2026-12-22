@@ -28,6 +28,7 @@ fn sched() -> PanelSchedule {
         cable_type: String::new(),
         laying: "conduit_wall".into(),
         ambient_c: 30.0,
+        routed: vec![],
         grouped: 1,
     };
     let over = vec![

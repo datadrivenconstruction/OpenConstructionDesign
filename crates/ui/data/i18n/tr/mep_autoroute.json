@@ -21,6 +21,8 @@
  "mep.circuit.overload": "Aşırı yük: {breaker} A sigortada {current} A",
  "mep.circuit.drop": "Gerilim düşümü {pct} % — {max} % üzerinde, comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} panoya bağlı değil",
+ "mep.circuit.shared": "{circuits} devre güzergâhı paylaşıyor: kablo {amps} A taşır, {breaker} A kesicinin altında. {section} mm² yeterli olur.",
+ "mep.circuit.shared_none": "{circuits} devre güzergâhı paylaşıyor: listedeki hiçbir kablonun {breaker} A kesiciyi taşıdığı gösterilemiyor. Güzergâhı bölün.",
  "mep.err.no_targets": "Yönlendirilecek bağlantı yok.",
  "mep.err.system_kind": "Bu adda başka türde bir sistem var.",
  "mep.err.riser_blocked": "Dikey hat yapıya çarpıyor: taşıyın.",

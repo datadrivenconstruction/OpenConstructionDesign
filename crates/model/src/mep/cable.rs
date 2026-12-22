@@ -369,6 +369,11 @@ impl CableRules {
         r
     }
 
+    /// How the thermal model sees a laying method.
+    pub(super) fn thermal_laying(&self, id: &str) -> Option<ampacity::Laying> {
+        self.laying(id).map(|l| l.model.into())
+    }
+
     fn laying(&self, id: &str) -> Option<&Laying> {
         self.laying.iter().find(|l| l.id == id)
     }

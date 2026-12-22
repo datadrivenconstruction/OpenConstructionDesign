@@ -21,6 +21,8 @@
  "mep.circuit.overload": "Surcharge : {current} A sur un disjoncteur de {breaker} A",
  "mep.circuit.drop": "Chute de tension {pct} % au-dessus de {max} % au comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} n'est pas raccordé au tableau",
+ "mep.circuit.shared": "{circuits} circuits partagent le parcours : le câble supporte {amps} A, moins que le disjoncteur de {breaker} A. {section} mm² suffiraient.",
+ "mep.circuit.shared_none": "{circuits} circuits partagent le parcours : aucun câble de la liste n'est démontré suffisant pour le disjoncteur de {breaker} A. Divisez le parcours.",
  "mep.err.no_targets": "Aucun raccord vers lequel tracer.",
  "mep.err.system_kind": "Un système de ce nom a une autre nature.",
  "mep.err.riser_blocked": "La colonne traverse la structure : déplacez-la.",

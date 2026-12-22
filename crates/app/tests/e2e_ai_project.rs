@@ -300,9 +300,9 @@ fn a_nine_storey_section_drafts_and_applies_within_budget() {
     }
 }
 
-/// The answer says that the cables are sized as if laid alone, and how many feeders share a tray.
+/// The answer says what the cables are sized for, and how many feeders share a tray.
 #[test]
-fn the_answer_says_the_cables_are_sized_alone() {
+fn the_answer_says_the_cables_are_sized_for_shared_runs() {
     let mut ed = editor();
     let spec = json!({"typology": "office", "floors": 4, "services": true});
     let (_, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
@@ -310,7 +310,7 @@ fn the_answer_says_the_cables_are_sized_alone() {
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     let cables = &parsed(&results[0].0)["project"]["cables"];
     let note = cables["note"].as_str().expect("the notice is in the answer");
-    for part in ["laid alone", "share trays", "Circuits in the group", "EL-BRK-02 is no proof"] {
+    for part in ["share their run", "fully loaded", "electrical engineer has to confirm"] {
         assert!(note.contains(part), "{part}: {note}");
     }
     // the riser takes the feeders of the three upper storeys

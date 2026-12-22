@@ -21,6 +21,8 @@
  "mep.circuit.overload": "Túlterhelés: {current} A egy {breaker} A-es megszakítón",
  "mep.circuit.drop": "Feszültségesés {pct} % — {max} % felett a comp:{comp} elemnél",
  "mep.circuit.not_routed": "comp:{comp} nincs csatlakoztatva az elosztóhoz",
+ "mep.circuit.shared": "{circuits} áramkör osztozik a nyomvonalon: a kábel {amps} A-t bír, ami kisebb a {breaker} A-es megszakítónál. {section} mm² elegendő lenne.",
+ "mep.circuit.shared_none": "{circuits} áramkör osztozik a nyomvonalon: a lista egyik kábelére sem igazolt, hogy elbírja a {breaker} A-es megszakítót. Ossza meg a nyomvonalat.",
  "mep.err.no_targets": "Nincs csatlakozó, ahová vezetni lehetne.",
  "mep.err.system_kind": "Ilyen nevű rendszer más fajtájú.",
  "mep.err.riser_blocked": "A függőleges vezeték szerkezetbe ütközik: mozgassa.",

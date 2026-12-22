@@ -21,6 +21,8 @@
  "mep.circuit.overload": "ओवरलोड: {breaker} A ब्रेकर पर {current} A",
  "mep.circuit.drop": "वोल्टेज ड्रॉप {pct} % — {max} % से अधिक, comp:{comp} पर",
  "mep.circuit.not_routed": "comp:{comp} पैनल से जुड़ा नहीं है",
+ "mep.circuit.shared": "{circuits} सर्किट मार्ग साझा करते हैं: केबल {amps} A ले जाती है, जो {breaker} A ब्रेकर से कम है। {section} mm² पर्याप्त होगा।",
+ "mep.circuit.shared_none": "{circuits} सर्किट मार्ग साझा करते हैं: सूची की कोई केबल {breaker} A ब्रेकर के लिए पर्याप्त सिद्ध नहीं है। मार्ग को बाँटें।",
  "mep.err.no_targets": "रूट करने के लिए कोई कनेक्टर नहीं।",
  "mep.err.system_kind": "इस नाम का सिस्टम किसी दूसरे प्रकार का है।",
  "mep.err.riser_blocked": "राइज़र संरचना से टकराता है: उसे खिसकाएँ।",

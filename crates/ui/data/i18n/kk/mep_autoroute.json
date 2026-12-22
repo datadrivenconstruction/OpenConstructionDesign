@@ -21,6 +21,8 @@
  "mep.circuit.overload": "Асқын жүктеме: {current} А, ажыратқыш {breaker} А",
  "mep.circuit.drop": "Кернеу түсуі {pct} % — {max} % шегінен жоғары, comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} панельге қосылмаған",
+ "mep.circuit.shared": "Ортақ трассадағы тізбектер: {circuits}. Кабель {amps} A көтереді, бұл {breaker} A автоматтан аз. {section} mm² жеткілікті.",
+ "mep.circuit.shared_none": "Ортақ трассадағы тізбектер: {circuits}. Тізімдегі бірде-бір кабельдің {breaker} A автоматты көтеретіні расталмаған. Трассаны бөліңіз.",
  "mep.err.no_targets": "Бағыттайтын қосқыштар жоқ.",
  "mep.err.system_kind": "Осы атаумен жүйе басқа түрде.",
  "mep.err.riser_blocked": "Тік желі құрылысқа соғылады: оны жылжытыңыз.",

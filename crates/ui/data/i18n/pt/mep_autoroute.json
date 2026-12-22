@@ -21,6 +21,8 @@
  "mep.circuit.overload": "Sobrecarga: {current} A em disjuntor de {breaker} A",
  "mep.circuit.drop": "Queda de tensão {pct} % acima de {max} % em comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} não está conectado ao quadro",
+ "mep.circuit.shared": "{circuits} circuitos partilham o percurso: o cabo suporta {amps} A, menos do que o disjuntor de {breaker} A. {section} mm² seriam suficientes.",
+ "mep.circuit.shared_none": "{circuits} circuitos partilham o percurso: nenhum cabo da lista está demonstrado como suficiente para o disjuntor de {breaker} A. Divida o percurso.",
  "mep.err.no_targets": "Não há conectores para rotear.",
  "mep.err.system_kind": "Já existe um sistema com esse nome de outro tipo.",
  "mep.err.riser_blocked": "A prumada atravessa a estrutura: mova-a.",

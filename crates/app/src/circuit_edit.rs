@@ -9,7 +9,7 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use ddc_model::{
-    auto_size, current_source, preview_rules, CableRules, Circuit, CircuitKind, CircuitReport, CircuitSpec,
+    as_routed, auto_size, current_source, preview_rules, CableRules, Circuit, CircuitKind, CircuitReport, CircuitSpec,
     Conductor, CurrentSource, Model, RuleFinding, Standard,
 };
 use ddc_ui::theme::{radius, space, stroke, Role};
@@ -394,7 +394,8 @@ fn source_mark(tables: &CableRules, std: Standard, s: &CircuitSpec) -> Option<&'
 /// The section the calculation gives where the cable of the draft does not hold its breaker.
 fn thicker(rules: &CableRules, std: Standard, d: &Draft, r: &Row) -> Option<f64> {
     let holds = d.findings(rules, std, r).iter().all(|f| f.ok || f.rule != "EL-BRK-02");
-    let new = auto_size(rules, std, &d.to_spec(), d.total(), r.report.length)?.section;
+    let as_run = as_routed(rules, std, &d.to_spec(), &r.report.routed);
+    let new = auto_size(rules, std, &as_run, d.total(), r.report.length)?.section;
     (!holds && new > d.spec.cable).then_some(new)
 }
 
@@ -407,7 +408,7 @@ fn assumed(std: Standard, s: &CircuitSpec) -> Option<&'static str> {
     }
 }
 
-/// Said of a circuit counted as laid alone, as a catalog key: generated ones share trays.
+/// Said of a circuit counted as laid alone, as a catalog key.
 fn alone(s: &CircuitSpec) -> Option<&'static str> {
     (s.grouped <= 1).then_some("ce.assume.alone")
 }
@@ -521,7 +522,7 @@ fn form(
             *msg = None;
         }
         if Button::secondary(&cat.t("ce.autosize")).show(ui, th).clicked() {
-            match auto_size(rules, std, &d.to_spec(), d.total(), row.report.length) {
+            match auto_size(rules, std, &as_routed(rules, std, &d.to_spec(), &row.report.routed), d.total(), row.report.length) {
                 Some(s) => {
                     d.spec.breaker = s.breaker;
                     d.spec.cable = s.section;
@@ -582,7 +583,11 @@ fn form(
         let mut g = d.spec.grouped as f64;
         num(ui, cx, "grouped", &cat.t("ce.f.grouped"), &mut g, 0, (1.0, 200.0), "");
         d.spec.grouped = g.round().max(1.0) as u32;
-        if let Some(k) = alone(&d.spec) {
+        if row.report.grouped > d.spec.grouped {
+            let n = row.report.grouped.to_string();
+            let text = cat.tf("ce.assume.shared", &[("circuits", &n)]);
+            ui.add(egui::Label::new(RichText::new(text).color(th.sem().text_secondary)).wrap());
+        } else if let Some(k) = alone(&d.spec) {
             ui.add(egui::Label::new(RichText::new(cat.t(k)).color(th.sem().text_secondary)).wrap());
         }
         num(ui, cx, "breaker", &cat.t("ce.f.breaker"), &mut d.spec.breaker, 0, (1.0, 6300.0), "A");

@@ -21,6 +21,8 @@
  "mep.circuit.overload": "Přetížení: {current} A na jističi {breaker} A",
  "mep.circuit.drop": "Úbytek napětí {pct} % nad {max} % na comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} není připojen k rozvaděči",
+ "mep.circuit.shared": "Obvodů na společné trase: {circuits}. Kabel snese {amps} A, méně než jistič {breaker} A. Stačil by průřez {section} mm².",
+ "mep.circuit.shared_none": "Obvodů na společné trase: {circuits}. U žádného kabelu ze seznamu není doloženo, že unese jistič {breaker} A. Rozdělte trasu.",
  "mep.err.no_targets": "Není k čemu vést trasu.",
  "mep.err.system_kind": "Systém s tímto názvem má jiný druh.",
  "mep.err.riser_blocked": "Stoupačka naráží do konstrukce: přesuňte ji.",

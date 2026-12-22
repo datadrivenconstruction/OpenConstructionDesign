@@ -21,6 +21,8 @@
  "mep.circuit.overload": "Sovraccarico: {current} A su un interruttore da {breaker} A",
  "mep.circuit.drop": "Caduta di tensione {pct} % oltre {max} % su comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} non è collegato al quadro",
+ "mep.circuit.shared": "{circuits} circuiti condividono il percorso: il cavo porta {amps} A, meno dell'interruttore da {breaker} A. Basterebbero {section} mm².",
+ "mep.circuit.shared_none": "{circuits} circuiti condividono il percorso: nessun cavo dell'elenco risulta sufficiente per l'interruttore da {breaker} A. Dividere il percorso.",
  "mep.err.no_targets": "Nessun attacco a cui instradare.",
  "mep.err.system_kind": "Esiste già un sistema con quel nome e un'altra natura.",
  "mep.err.riser_blocked": "La colonna montante urta la struttura: spostala.",

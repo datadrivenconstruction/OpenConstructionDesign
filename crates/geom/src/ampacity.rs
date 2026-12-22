@@ -38,7 +38,15 @@ const LEAST_RISE: f64 = 5.0;
 const SECTIONS: (f64, f64) = (1.0, 150.0);
 /// Aluminium below this fails at its terminals before it gets hot.
 const ALUMINIUM_FROM: f64 = 16.0;
-const MOST_CIRCUITS: u32 = 20;
+pub const MOST_CIRCUITS: u32 = 20;
+/// The thinnest conductor the model holds for, mm2.
+pub const LEAST_SECTION: f64 = SECTIONS.0;
+/// Axis distance beyond which cables in the ground add nothing to each other, m: where the image
+/// term of a neighbour, ln(2 depth / distance), ends.
+pub const GROUND_REACH: f64 = 2.0 * DEPTH;
+/// Thermal conductivity of the conductor metals, W/(m K) (Lienhard, table A.1).
+const K_COPPER: f64 = 398.0;
+const K_ALUMINIUM: f64 = 237.0;
 
 /// Thermal conductivity of PVC, W/(m K).
 const K_PVC: f64 = 0.16;
@@ -155,17 +163,29 @@ fn core(section: f64) -> (f64, f64) {
     (d, d + 2.0 * (0.6 + 0.1 * section.sqrt()) * 1e-3)
 }
 
-/// Heat transfer of a horizontal cylinder in still air, W/(m2 K): convection and radiation.
-fn surface_coefficient(d: f64, surface: f64, air: f64) -> f64 {
+/// Nusselt number of a horizontal cylinder in still air and the conductivity of that air.
+fn nusselt(d: f64, surface: f64, air: f64) -> (f64, f64) {
     let film = (surface + air) / 2.0;
     let k = 0.0243 + 7.0e-5 * film;
     let nu = 13.3e-6 + 9.3e-8 * film;
     let pr = 0.71f64;
     let ra = GRAVITY / (film + KELVIN) * (surface - air) * d.powi(3) / (nu * nu) * pr;
     let damp = (1.0 + (0.559 / pr).powf(9.0 / 16.0)).powf(8.0 / 27.0);
-    let nusselt = (0.6 + 0.387 * ra.powf(1.0 / 6.0) / damp).powi(2);
+    ((0.6 + 0.387 * ra.powf(1.0 / 6.0) / damp).powi(2), k)
+}
+
+/// Heat transfer of a horizontal cylinder in still air, W/(m2 K): convection and radiation.
+fn surface_coefficient(d: f64, surface: f64, air: f64) -> f64 {
+    let (n, k) = nusselt(d, surface, air);
     let (a, b) = (surface + KELVIN, air + KELVIN);
-    nusselt * k / d + EMISSIVITY * STEFAN_BOLTZMANN * (a * a + b * b) * (a + b)
+    n * k / d + EMISSIVITY * STEFAN_BOLTZMANN * (a * a + b * b) * (a + b)
+}
+
+/// Thickness of the warm air layer around a body of outline `d`, m: d / Nu. Two bodies in air
+/// whose layers touch heat each other.
+pub fn air_layer(d: f64, air: f64) -> f64 {
+    let air = air.clamp(COLDEST_C, CONDUCTOR_C - LEAST_RISE);
+    d / nusselt(d, (CONDUCTOR_C + air) / 2.0, air).0
 }
 
 /// Heat, W/m, that an outline of diameter `d` gives to air when `inner` K m/W lie between the
@@ -240,6 +260,20 @@ fn heat(c: &Cable, ambient: f64) -> f64 {
             ) / g
         }
     }
+}
+
+/// Length of a shared stretch from which it counts, m: the distance over which the conductors
+/// carry the heat of a warmer piece away, sqrt(k A dT / q), of the circuit alone.
+pub fn healing_length(c: &Cable) -> Result<f64, Outside> {
+    let alone = Cable { grouped: 1, ..*c };
+    current(&alone)?;
+    let k = match c.metal {
+        Metal::Copper => K_COPPER,
+        Metal::Aluminium => K_ALUMINIUM,
+    };
+    let ambient = c.ambient_c.max(COLDEST_C);
+    let area = f64::from(c.loaded) * c.section * 1e-6;
+    Ok((k * area * (CONDUCTOR_C - ambient) / heat(&alone, ambient)).sqrt())
 }
 
 /// Continuous current of the circuit before rounding, A.

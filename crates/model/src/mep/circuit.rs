@@ -9,10 +9,13 @@
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 
+use ddc_geom::ampacity::MOST_CIRCUITS;
+use ddc_geom::cable_group::{self, Together};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use super::{
-    invalid, nearest_on, read_run, CableInput, CableRules, Conductor, MepNetwork, Standard,
+    as_routed, invalid, nearest_on, read_run, CableInput, CableRules, Conductor, MepNetwork,
+    Standard,
 };
 use crate::ops::Inv;
 use crate::schema::has_col;
@@ -187,6 +190,9 @@ pub enum CircuitIssue {
     Drop { pct: f64, max: f64, comp: i64 },
     /// No network path from the panel to the device.
     NotRouted { comp: i64 },
+    /// Among the circuits sharing its run the cable carries less than the breaker; `section`
+    /// would hold it. None: no section does, or the group is past the thermal model.
+    Shared { circuits: u32, amps: f64, breaker: f64, section: Option<f64> },
 }
 
 impl CircuitIssue {
@@ -196,6 +202,8 @@ impl CircuitIssue {
             CircuitIssue::Overload { .. } => "mep.circuit.overload",
             CircuitIssue::Drop { .. } => "mep.circuit.drop",
             CircuitIssue::NotRouted { .. } => "mep.circuit.not_routed",
+            CircuitIssue::Shared { section: Some(_), .. } => "mep.circuit.shared",
+            CircuitIssue::Shared { section: None, .. } => "mep.circuit.shared_none",
         }
     }
     pub fn args(&self) -> Vec<(&'static str, String)> {
@@ -210,6 +218,12 @@ impl CircuitIssue {
                 ("comp", comp.to_string()),
             ],
             CircuitIssue::NotRouted { comp } => vec![("comp", comp.to_string())],
+            CircuitIssue::Shared { circuits, amps, breaker, section } => vec![
+                ("circuits", circuits.to_string()),
+                ("amps", f1(*amps)),
+                ("breaker", f1(*breaker)),
+                ("section", section.map_or(String::new(), f1)),
+            ],
         }
     }
 }
@@ -236,7 +250,10 @@ pub struct CircuitReport {
     pub cos_phi: f64,
     pub laying: String,
     pub ambient_c: f64,
+    /// Circuits in the group: as entered, or more where the routed cable shares its run.
     pub grouped: u32,
+    /// The groups found along the routed cable.
+    pub routed: Vec<Together>,
     pub load_type: String,
     pub conductor: Conductor,
     /// The reactance of the section is an estimate (the standard has no value for it).
@@ -274,7 +291,7 @@ fn rescaled_drop(old: &CircuitSpec, rep: &CircuitReport, new: &CircuitSpec, load
 }
 
 /// The rule inputs of a circuit spec with `load` W over `length` m.
-fn input(
+pub(super) fn input(
     standard: Standard,
     s: &CircuitSpec,
     load: f64,
@@ -310,7 +327,8 @@ pub fn preview_rules(
     load: f64,
 ) -> Vec<super::RuleFinding> {
     let measured = (rep.length > 0.0).then(|| rescaled_drop(old, rep, new, load));
-    rules.check(&input(standard, new, load, rep.length, measured))
+    let new = as_routed(rules, standard, new, &rep.routed);
+    rules.check(&input(standard, &new, load, rep.length, measured))
 }
 
 /// Where the current of a circuit's cable comes from.
@@ -804,24 +822,25 @@ impl Model {
     pub fn circuit_report(&self, c: &Circuit) -> Result<CircuitReport, Error> {
         let mut r = self.circuit_report_base(c)?;
         let s = &c.spec;
+        let (rules, standard) = (self.cable_rules()?, self.elec_standard()?);
+        r.routed = self.circuit_groups()?.get(&c.id).cloned().unwrap_or_default();
+        let eff = as_routed(&rules, standard, s, &r.routed);
         // the drop measured along the network is the one drop; the rule judges that number
-        r.rules = self.cable_rules()?.check(&CableInput {
-            kind: s.kind,
-            standard: self.elec_standard()?,
-            voltage: s.voltage,
-            poles: s.poles,
-            load: r.load,
-            cos_phi: s.cos_phi,
-            material: s.conductor,
-            length: r.length,
-            breaker: s.breaker,
-            section: s.cable,
-            laying: s.laying.clone(),
-            ambient_c: s.ambient_c,
-            grouped: s.grouped,
-            max_drop: Some(s.max_drop),
-            measured_drop: (r.length > 0.0).then_some(r.drop),
-        });
+        let measured = (r.length > 0.0).then_some(r.drop);
+        r.rules = rules.check(&input(standard, &eff, r.load, r.length, measured));
+        let circuits = cable_group::most(&r.routed);
+        r.grouped = s.grouped.max(circuits);
+        let held = r.rules.iter().find(|f| f.rule == "EL-BRK-02");
+        let past = circuits > MOST_CIRCUITS;
+        if let Some(held) = held.filter(|f| past || (circuits > s.grouped && !f.ok)) {
+            let need = || rules.size_from(&input(standard, &eff, r.load, r.length, None), s.breaker);
+            r.issues.push(CircuitIssue::Shared {
+                circuits,
+                amps: held.limit,
+                breaker: s.breaker,
+                section: if past { None } else { need().map(|z| z.section) },
+            });
+        }
         Ok(r)
     }
 
@@ -855,6 +874,7 @@ impl Model {
             laying: s.laying.clone(),
             ambient_c: s.ambient_c,
             grouped: s.grouped,
+            routed: vec![],
             load_type: s.load_type.clone(),
             conductor: s.conductor,
             x0_estimated: rules.x0(s.conductor, s.cable).1,
@@ -1013,6 +1033,7 @@ mod tests {
             grouped: 1,
             load_type: "office".into(),
             conductor: Conductor::Cu,
+            routed: vec![],
             x0_estimated: false,
             rcd: String::new(),
             cable_type: String::new(),

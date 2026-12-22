@@ -164,9 +164,9 @@ pub fn keep_model_terrain(source: &J, brief: &mut J) {
 }
 
 /// What the assistant has to tell of generated cables.
-pub const CABLE_NOTE: &str = "Tell the person: each generated cable is sized as if laid alone. Feeders and final circuits \
-     share trays, and a shared tray lowers the current a cable carries. Set \"Circuits in the group\" of those circuits \
-     (Circuits window) and check the sizes again; until then EL-BRK-02 is no proof for them.";
+pub const CABLE_NOTE: &str = "Tell the person: generated cables are sized for the circuits that share their run (the same \
+     tray or conduit, or a close parallel one), by the program's own thermal model with every circuit of a group taken \
+     as fully loaded, so sizes can be larger than for a cable laid alone. An electrical engineer has to confirm them.";
 
 /// The notice on the cables of a project with circuits, with the feeders that share a tray.
 fn cable_notice(p: &GProject) -> Option<J> {
@@ -2073,10 +2073,13 @@ fn sync_services(
         if c.use_ == CircuitUse::Feeder {
             spec.laying = "tray".into();
         }
-        if let Err(why) = hold_breaker(&rules, standard, &mut spec, c.load, c.length) {
+        // held as it runs, among the circuits sharing its way, and stored as laid
+        let mut run_as = ddc_model::as_routed(&rules, standard, &spec, &c.together);
+        if let Err(why) = hold_breaker(&rules, standard, &mut run_as, c.load, c.length) {
             // no table of the plan is called so: the values of the board are still written
             skip(cx, "panel", spec.panel, &why);
         }
+        (spec.breaker, spec.cable) = (run_as.breaker, run_as.cable);
         if spec.cable == c.section {
             spec.cable_type = c.cable();
         }

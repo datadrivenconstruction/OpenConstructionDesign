@@ -21,6 +21,8 @@
  "mep.circuit.overload": "Überlast: {current} A bei einer Sicherung von {breaker} A",
  "mep.circuit.drop": "Spannungsfall {pct} % über {max} % bei comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} ist nicht an die Verteilung angeschlossen",
+ "mep.circuit.shared": "{circuits} Stromkreise teilen die Trasse: Das Kabel trägt {amps} A, weniger als die Sicherung mit {breaker} A. {section} mm² würden ausreichen.",
+ "mep.circuit.shared_none": "{circuits} Stromkreise teilen die Trasse: Für kein Kabel der Liste ist nachgewiesen, dass es die Sicherung mit {breaker} A hält. Trasse aufteilen.",
  "mep.err.no_targets": "Keine Anschlüsse zum Verlegen.",
  "mep.err.system_kind": "Ein System mit diesem Namen hat eine andere Art.",
  "mep.err.riser_blocked": "Die Steigleitung läuft in das Tragwerk: verschieben.",

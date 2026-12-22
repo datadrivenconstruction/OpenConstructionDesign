@@ -21,6 +21,8 @@
  "mep.circuit.overload": "Przeciążenie: {current} A na wyłączniku {breaker} A",
  "mep.circuit.drop": "Spadek napięcia {pct} % powyżej {max} % przy comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} nie jest połączony z rozdzielnicą",
+ "mep.circuit.shared": "Obwodów na wspólnej trasie: {circuits}. Kabel przenosi {amps} A, mniej niż wyłącznik {breaker} A. Wystarczyłby przekrój {section} mm².",
+ "mep.circuit.shared_none": "Obwodów na wspólnej trasie: {circuits}. Dla żadnego kabla z listy nie wykazano, że wytrzyma wyłącznik {breaker} A. Podziel trasę.",
  "mep.err.no_targets": "Brak złączy do poprowadzenia.",
  "mep.err.system_kind": "System o tej nazwie ma inny rodzaj.",
  "mep.err.riser_blocked": "Pion wchodzi w konstrukcję: przesuń go.",

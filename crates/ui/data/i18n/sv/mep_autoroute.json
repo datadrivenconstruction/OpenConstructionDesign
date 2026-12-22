@@ -21,6 +21,8 @@
  "mep.circuit.overload": "Överlast: {current} A på en {breaker} A-säkring",
  "mep.circuit.drop": "Spänningsfall {pct} % över {max} % vid comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} är inte ansluten till centralen",
+ "mep.circuit.shared": "{circuits} kretsar delar vägen: kabeln klarar {amps} A, under säkringen på {breaker} A. {section} mm² skulle räcka.",
+ "mep.circuit.shared_none": "{circuits} kretsar delar vägen: ingen kabel i listan är visad klara säkringen på {breaker} A. Dela upp vägen.",
  "mep.err.no_targets": "Inga anslutningar att dra till.",
  "mep.err.system_kind": "Ett system med det namnet har en annan typ.",
  "mep.err.riser_blocked": "Stigledningen går in i konstruktionen: flytta den.",

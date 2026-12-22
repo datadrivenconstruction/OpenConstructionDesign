@@ -21,6 +21,8 @@
  "mep.circuit.overload": "Ачаалал: {current} А, {breaker} А тасалгаанд",
  "mep.circuit.drop": "Хүчдэлийн уналт {pct} % нь {max} %-с их — comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} самбартай холбогдоогүй",
+ "mep.circuit.shared": "{circuits} хэлхээ замналаа хуваалцана: кабель {amps} A даана, энэ нь {breaker} A автоматаас бага. {section} mm² хүрэлцэнэ.",
+ "mep.circuit.shared_none": "{circuits} хэлхээ замналаа хуваалцана: жагсаалтын аль ч кабель {breaker} A автоматыг даах нь батлагдаагүй. Замналыг хуваана уу.",
  "mep.err.no_targets": "Чиглүүлэх холбогч байхгүй.",
  "mep.err.system_kind": "Энэ нэртэй системийн төрөл өөр байна.",
  "mep.err.riser_blocked": "Босоо шугам бүтэцтэй огтлолцож байна: зөөнө үү.",

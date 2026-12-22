@@ -21,6 +21,8 @@
  "mep.circuit.overload": "Претоварване: {current} A при предпазител {breaker} A",
  "mep.circuit.drop": "Спад на напрежението {pct} % над {max} % при comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} не е свързан с таблото",
+ "mep.circuit.shared": "{circuits} кръга споделят трасето: кабелът носи {amps} A, под прекъсвача {breaker} A. {section} mm² биха били достатъчни.",
+ "mep.circuit.shared_none": "{circuits} кръга споделят трасето: за никой кабел от списъка не е потвърдено, че издържа прекъсвача {breaker} A. Разделете трасето.",
  "mep.err.no_targets": "Няма конектори, до които да се трасира.",
  "mep.err.system_kind": "Система с това име има друг вид.",
  "mep.err.riser_blocked": "Вертикалният стояк навлиза в конструкцията: преместете го.",
