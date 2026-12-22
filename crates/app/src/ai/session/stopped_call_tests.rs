@@ -73,6 +73,7 @@ fn a_stopped_call_leaves_the_draft_as_it_was() {
         ("create_elements", columns(100, 20)),
         ("join_elements", all_joined()),
         ("drop_item", json!({"item": 1})),
+        ("create_drawing_set", json!({"title": "Drawings"})),
     ] {
         let state = |r: &mut PureRun| (r.core.ed.model.content_hash().unwrap(), r.titles(), r.compiled().steps.len());
         let mut whole = draft("stop_whole");

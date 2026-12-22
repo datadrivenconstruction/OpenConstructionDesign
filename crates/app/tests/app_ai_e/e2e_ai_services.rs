@@ -714,27 +714,39 @@ fn a_drawing_set_after_a_layout_measures_a_view_once_per_scale() {
     assert!(full <= 5 * (bare + plans as u64), "{full} views measured, {bare} without the {plans} service plans");
 }
 
-/// A set shows how many of its views are done, and a stop between two of them leaves no trace.
+/// A set tells every step it does; a stop asked for at any of them is heard before the next.
 #[test]
-fn a_running_drawing_set_counts_and_stops() {
-    let mut ed = build("office5");
-    let provider = ScriptedProvider::new(script(vec![tool("create_drawing_set", json!({"title": "D"}))]));
-    let mut s = start(&mut ed, cfg(provider));
-    let view = view_of(&ed);
-    s.send_turn(&ed, "go".to_string(), view, Mode::Propose).unwrap();
-    let t = Instant::now();
-    let seen = loop {
-        let idle = s.wait_idle(&mut ed, std::time::Duration::from_millis(2));
-        assert!(!idle, "the call ended before a count was shown");
-        if let Some(v) = s.tool_now().filter(|v| v.counts.0 > 0 && v.counts.0 < v.counts.1) {
-            break v;
-        }
-        assert!(t.elapsed() < WAIT, "no count was shown");
+fn a_drawing_set_counts_its_views_and_stops_at_any_of_them() {
+    use std::{cell::RefCell, rc::Rc};
+    let ed = build("house_garage");
+    let (o, lang) = ddc_app::ai::dset_tool::options_for(&ed.model, &json!({}), "en").unwrap();
+    // the counts told, and whether the set was made; the stop comes from the count itself
+    let plan = |stop_at: usize| {
+        let tok = ddc_geom::cancel::Token::new();
+        let told: Rc<RefCell<Vec<(usize, usize)>>> = Rc::default();
+        let (t, to) = (tok.clone(), told.clone());
+        let tell = Rc::new(move |done: usize, total: usize| {
+            to.borrow_mut().push((done, total));
+            if done == stop_at {
+                t.cancel();
+            }
+        });
+        let made = ddc_geom::cancel::scope(&tok, || {
+            ddc_io::sheets::counting(tell, || ddc_app::sheet_view::plan_drawing_set_in(&ed, &o, lang)).is_ok()
+        });
+        let told = told.borrow().clone();
+        (told, made)
     };
-    s.cancel_tool();
-    assert!(s.wait_idle(&mut ed, WAIT), "{}", s.idle_report());
-    println!("SET-CANCEL at {:?}", seen.counts);
-    assert!(s.plan().is_none_or(|p| p.items.is_empty()), "a stopped set left something in the draft");
+    let (all, made) = plan(usize::MAX);
+    let last = *all.last().unwrap();
+    println!("SET-COUNT {all:?}");
+    assert!(made && last.0 > 3, "{all:?}");
+    assert!(all.windows(2).all(|w| w[1].0 == w[0].0 + 1 || w[1].0 == w[0].0) && all.iter().all(|c| c.0 <= c.1), "{all:?}");
+    for k in [1, last.0 / 2, last.0 - 1] {
+        let (told, made) = plan(k);
+        assert!(!made, "stopped at {k} of {}", last.1);
+        assert_eq!(told.iter().map(|c| c.0).max(), Some(k), "a step after the stop at {k}");
+    }
 }
 
 /// The regional setting gates the layout as it gates every automatic service.
