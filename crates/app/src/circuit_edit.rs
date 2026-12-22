@@ -9,7 +9,7 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use ddc_model::{
-    as_routed, auto_size, current_source, preview_rules, CableRules, Circuit, CircuitKind, CircuitReport, CircuitSpec,
+    as_routed, auto_size, current_source, grouped_by_count, preview_rules, CableRules, Circuit, CircuitKind, CircuitReport, CircuitSpec,
     Conductor, CurrentSource, Model, RuleFinding, Standard,
 };
 use ddc_ui::theme::{radius, space, stroke, Role};
@@ -585,7 +585,10 @@ fn form(
         d.spec.grouped = g.round().max(1.0) as u32;
         if row.report.grouped > d.spec.grouped {
             let n = row.report.grouped.to_string();
-            let text = cat.tf("ce.assume.shared", &[("circuits", &n)]);
+            let mut text = cat.tf("ce.assume.shared", &[("circuits", &n)]);
+            if !grouped_by_count(rules, std, &d.spec, row.report.grouped) {
+                text = format!("{text} {}", cat.t("ce.assume.basis"));
+            }
             ui.add(egui::Label::new(RichText::new(text).color(th.sem().text_secondary)).wrap());
         } else if let Some(k) = alone(&d.spec) {
             // nothing is known about the company of a cable that has no route

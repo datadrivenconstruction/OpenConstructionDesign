@@ -9,7 +9,6 @@
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 
-use ddc_geom::ampacity::MOST_CIRCUITS;
 use ddc_geom::cable_group::{self, Together};
 use rusqlite::{params, Connection, OptionalExtension};
 
@@ -194,8 +193,9 @@ pub enum CircuitIssue {
     /// No network path from the panel to the device.
     NotRouted { comp: i64 },
     /// Among the circuits sharing its run the cable carries less than the breaker; `section`
-    /// would hold it. None: no section does, or the group is past the thermal model.
-    Shared { circuits: u32, amps: f64, breaker: f64, section: Option<f64> },
+    /// would hold it, None: no section does. `by_count`: judged by the project's own factors for
+    /// the number of circuits, not by the heat of the neighbours.
+    Shared { circuits: u32, amps: f64, breaker: f64, section: Option<f64>, by_count: bool },
 }
 
 impl CircuitIssue {
@@ -205,8 +205,10 @@ impl CircuitIssue {
             CircuitIssue::Overload { .. } => "mep.circuit.overload",
             CircuitIssue::Drop { .. } => "mep.circuit.drop",
             CircuitIssue::NotRouted { .. } => "mep.circuit.not_routed",
-            CircuitIssue::Shared { section: Some(_), .. } => "mep.circuit.shared",
-            CircuitIssue::Shared { section: None, .. } => "mep.circuit.shared_none",
+            CircuitIssue::Shared { section: Some(_), by_count: false, .. } => "mep.circuit.shared",
+            CircuitIssue::Shared { section: None, by_count: false, .. } => "mep.circuit.shared_none",
+            CircuitIssue::Shared { section: Some(_), by_count: true, .. } => "mep.circuit.shared_count",
+            CircuitIssue::Shared { section: None, by_count: true, .. } => "mep.circuit.shared_none_count",
         }
     }
     pub fn args(&self) -> Vec<(&'static str, String)> {
@@ -221,7 +223,7 @@ impl CircuitIssue {
                 ("comp", comp.to_string()),
             ],
             CircuitIssue::NotRouted { comp } => vec![("comp", comp.to_string())],
-            CircuitIssue::Shared { circuits, amps, breaker, section } => vec![
+            CircuitIssue::Shared { circuits, amps, breaker, section, .. } => vec![
                 ("circuits", circuits.to_string()),
                 ("amps", f1(*amps)),
                 ("breaker", f1(*breaker)),
@@ -333,6 +335,12 @@ pub fn preview_rules(
     let measured = (rep.length > 0.0).then(|| rescaled_drop(old, rep, new, load));
     let new = as_routed(rules, standard, new, &rep.routed);
     rules.check(&input(standard, &new, load, rep.length, measured))
+}
+
+/// Whether `circuits` sharing the run of `c` count by their number, with the project's own
+/// factors, and not by their heat.
+pub fn grouped_by_count(rules: &CableRules, standard: Standard, c: &CircuitSpec, circuits: u32) -> bool {
+    rules.by_count(&input(standard, c, 0.0, 0.0, None), circuits)
 }
 
 /// Where the current of a circuit's cable comes from.
@@ -836,14 +844,14 @@ impl Model {
         let circuits = cable_group::most(&r.routed);
         r.grouped = s.grouped.max(circuits);
         let held = r.rules.iter().find(|f| f.rule == "EL-BRK-02");
-        let past = circuits > MOST_CIRCUITS;
-        if let Some(held) = held.filter(|f| past || (circuits > s.grouped && !f.ok)) {
-            let need = || rules.size_from(&input(standard, &eff, r.load, r.length, None), s.breaker);
+        if let Some(held) = held.filter(|f| circuits > s.grouped && !f.ok) {
+            let need = rules.size_from(&input(standard, &eff, r.load, r.length, None), s.breaker);
             r.issues.push(CircuitIssue::Shared {
                 circuits,
                 amps: held.limit,
                 breaker: s.breaker,
-                section: if past { None } else { need().map(|z| z.section) },
+                section: need.map(|z| z.section),
+                by_count: grouped_by_count(&rules, standard, &eff, circuits),
             });
         }
         Ok(r)

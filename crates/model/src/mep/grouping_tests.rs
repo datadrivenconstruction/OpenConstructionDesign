@@ -152,6 +152,29 @@ fn a_neighbour_counts_by_the_current_it_takes() {
     assert!(held(0.0) <= over, "{}", held(0.0));
 }
 
+/// Thirty circuits of one board in one way, each with `load` W: group size and finding of each.
+fn thirty(load: f64) -> Vec<(u32, Option<&'static str>)> {
+    let (mut m, l, panel, _) = office();
+    let sockets: Vec<i64> = (0..30).map(|k| place(&mut m, "Socket Outlet", "Single", l, (0.4 + 0.64 * f64::from(k), 9.9, 1.2), std::f64::consts::PI)).collect();
+    wire_at(&mut m, panel, &sockets, true, load);
+    m.circuits(None)
+        .unwrap()
+        .iter()
+        .map(|c| {
+            let r = m.circuit_report(c).unwrap();
+            (r.grouped, r.issues.iter().map(CircuitIssue::key).find(|k| k.starts_with("mep.circuit.shared")))
+        })
+        .collect()
+}
+
+#[test]
+fn a_big_group_is_judged_by_its_heat_and_not_by_its_number() {
+    let light = thirty(100.0);
+    assert!(light.iter().all(|c| *c == (30, None)), "{light:?}");
+    let full = thirty(3600.0);
+    assert!(full.iter().all(|c| c.0 == 30 && c.1.is_some()), "{full:?}");
+}
+
 #[test]
 fn a_board_planned_into_a_shared_way_counts_the_circuits_that_stand() {
     let (mut m, l, panel, sockets) = office();

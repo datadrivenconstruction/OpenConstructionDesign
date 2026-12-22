@@ -6,7 +6,7 @@
 
 use std::borrow::Cow;
 
-use ddc_geom::ampacity::{self, Cable, Metal, MOST_CIRCUITS};
+use ddc_geom::ampacity::{self, Cable, Metal};
 use ddc_geom::cable_group::Together;
 use serde::Deserialize;
 
@@ -514,6 +514,12 @@ impl CableRules {
         Ok((room / (PUE_CONDUCTOR_C - self.pue_ref_c(i))).sqrt().min(1.0))
     }
 
+    /// Whether a group of `circuits` is judged by the project's factors for that number.
+    pub(super) fn by_count(&self, i: &CableInput, circuits: u32) -> bool {
+        let table = i.standard == Standard::Pue || self.table_amps(i).is_ok();
+        table && circuits > 1 && self.factors(i).group_factor(circuits).is_some()
+    }
+
     /// Where the current of this circuit comes from.
     pub fn source(&self, i: &CableInput) -> CurrentSource {
         let f = self.factors(i);
@@ -660,7 +666,7 @@ impl CableRules {
 
 /// Circuits side by side as factors by count see them.
 fn counted(i: &CableInput) -> u32 {
-    i.grouped.max(i.beside.map_or(1, |t| t.circuits.min(MOST_CIRCUITS)))
+    i.grouped.max(i.beside.map_or(1, |t| t.circuits))
 }
 
 /// The thermal model's current of `c`, as entered and beside the heat of the group of `i`.
@@ -770,6 +776,13 @@ pub fn cable_log_csv(rows: &[CableRow], headers: &[&str]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_projects_own_factors_count_circuits_by_number() {
+        let own = CableRules::with_values(&[("cable.group.air", vec![(40.0, 0.5)])]);
+        assert!(own.by_count(&input(), 30) && !own.by_count(&input(), 41));
+        assert!(!CableRules::shared().by_count(&input(), 30));
+    }
 
     fn input() -> CableInput {
         CableInput {

@@ -10,7 +10,7 @@ use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 use std::sync::OnceLock;
 
-use ddc_geom::ampacity::{self, Cable, Laying, Metal, MOST_CIRCUITS};
+use ddc_geom::ampacity::{self, Cable, Laying, Metal};
 use ddc_geom::cable_group::{self, Carrier, Graph, Route, Runs, Together};
 use ddc_geom::math::{v3, V3};
 use ddc_geom::mep::{Domain, Shape};
@@ -609,10 +609,6 @@ pub(crate) fn design(spec: &ProjectSpec, p: &mut GProject, floor: &[Option<(usiz
         let upstream = up.get(&c.board).copied().unwrap_or(0.0);
         let home = housing(spec);
         issues.extend(size(c, home, upstream));
-        let n = cable_group::most(&c.together);
-        if n > MOST_CIRCUITS {
-            issues.push(format!("circuit {}: {n} circuits share its run and the thermal model holds up to {MOST_CIRCUITS}: split the routes", c.name));
-        }
         if c.use_ == CircuitUse::Feeder {
             let to = (c.devices[0].0, c.devices[0].1);
             up.insert(to, c.drop_total);

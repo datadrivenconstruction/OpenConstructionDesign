@@ -1039,7 +1039,12 @@ fn power_devices(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         out.put("now_too_thin", &J::from(thinned));
     }
     if sched.rows.iter().any(|r| r.grouped > 1) {
-        out.put("cable_grouping", &J::from(GROUPING_NOTE));
+        let rules = c.ed.model.cable_rules().map_err(|e| e.to_string())?;
+        let std = c.ed.model.elec_standard().map_err(|e| e.to_string())?;
+        let circuits = c.ed.model.circuits(Some(panel)).map_err(|e| e.to_string())?;
+        let most = sched.rows.iter().map(|r| r.grouped).max().unwrap_or(1);
+        let counted = circuits.iter().any(|x| ddc_model::grouped_by_count(&rules, std, &x.spec, most));
+        out.put("cable_grouping", &J::from(if counted { COUNTED_NOTE } else { GROUPING_NOTE }));
     }
     if by_model(&c.ed.model, panel)? {
         out.put("cable_currents", &J::from(ddc_model::CABLE_MODEL_NOTE));
@@ -1049,6 +1054,8 @@ fn power_devices(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
 
 /// What the currents of circuits sharing a run assume.
 const GROUPING_NOTE: &str = "circuits sharing a run: each judged at its breaker rating, its neighbours by the heat of their own section at their design current; to be confirmed by an electrical engineer";
+
+const COUNTED_NOTE: &str = "circuits sharing a run: counted by their number with the project's own grouping factors; to be confirmed by an electrical engineer";
 
 /// Circuits whose cable is too thin among those it runs with: id, and what to say of it.
 fn too_thin(m: &ddc_model::Model) -> Result<Vec<(i64, String)>, String> {
