@@ -35,12 +35,7 @@ pub mod delete_deps;
 pub mod hist;
 pub mod opening_fill;
 pub mod levels;
-pub(crate) mod index_bg;
-pub(crate) mod level_scenes;
-pub(crate) mod storeys_bg;
 pub mod ops_run;
-pub mod family_swap;
-pub mod wall_mass;
 pub mod pick_index;
 mod preview_prims;
 pub mod sched_ops;
@@ -53,8 +48,6 @@ pub(crate) mod scoped;
 #[cfg(test)]
 mod wall_off_tests;
 mod scoped_more;
-#[cfg(test)]
-mod arc_opening_tests;
 #[cfg(test)]
 mod import_steps;
 pub use cw::{CurtainDefaults, CurtainItem, SlabItem};
@@ -259,12 +252,10 @@ pub struct OpBefore {
     dups: crate::room_watch::Dups,
 }
 
-/// An operation written by [`op_write`]: whether it wrote rows, and what its follow found.
+/// An operation written by [`op_write`]: whether it wrote rows, and the problems its follow found.
 pub struct OpWritten {
     pub wrote: Result<bool, ddc_model::Error>,
     pub follow: Vec<(i64, ddc_model::MepIssue)>,
-    /// Railings whose edge the operation removed.
-    pub loose: Vec<i64>,
 }
 
 /// The write of [`Editor::run_op`] on whichever thread holds the model: a refused op undoes all
@@ -272,9 +263,8 @@ pub struct OpWritten {
 pub fn op_write(m: &mut Model, f: &OpFn) -> OpWritten {
     // the follow problems are kept per thread: only this op's are reported
     ddc_model::take_follow_problems();
-    ddc_model::take_loose_railings();
     let wrote = m.step(|m| (f.0)(m)).map(|((), w)| w);
-    OpWritten { wrote, follow: ddc_model::take_follow_problems(), loose: ddc_model::take_loose_railings() }
+    OpWritten { wrote, follow: ddc_model::take_follow_problems() }
 }
 
 /// A replayable model operation for [`Editor::run_op`].
@@ -330,11 +320,8 @@ pub struct Editor {
     pub selection: Vec<Sel>,
     /// Openings of the current floor (side/hinges are read from the model).
     pub openings: Vec<Placed>,
-    /// Openings whose fill is a linked component (opening to component): plan and 3D draw the
-    /// component alone.
-    pub opening_filled: HashMap<i64, i64>,
-    /// The same the other way: component to the opening it fills.
-    pub fills: HashMap<i64, i64>,
+    /// Openings whose fill is a linked component: the plan draws the component, not the symbol.
+    pub opening_filled: std::collections::HashSet<i64>,
     /// Detail rules of the model's project: door and window types, railings, roof edges.
     pub detail: ddc_geom::detail::rules::DetailRules,
     /// The "Door/Window" tool is active (otherwise the "Wall" tool in its own mode).
@@ -358,18 +345,12 @@ pub struct Editor {
     pub status_entry: Option<u64>,
     /// Rooms that lost their enclosure after wall edits; see `room_watch.rs`.
     pub room_watch: crate::room_watch::Watch,
-    /// Railings the last operation set free, until the status line tells it; see `status.rs`.
-    pub(crate) loose_rails: crate::status::Kept,
     /// Tables the last undo kept for rows written after an Add (name, rows); see `hist.rs`.
     pub(crate) undo_kept: Vec<(String, i64)>,
-    /// The reference drawings that go on sheets and in print.
-    pub(crate) underlays: crate::drawing::sheets::OnSheets,
     /// Grows on every model change (for rebuilding 3D).
     pub revision: u64,
     /// `levels()` result keyed by (revision, total_changes).
     pub(crate) levels_memo: std::sync::Mutex<Option<((u64, u64), Vec<(i64, String, f64)>)>>,
-    /// Constraint badges of the plan, see `constraints_ui::kept_markers`.
-    pub(crate) markers_memo: crate::constraints_ui::Kept,
     /// Highest revision handed out, also when a level walk put an older one back.
     pub(crate) rev_top: u64,
     /// Curtain walls and floor slabs of the current level, glazing lines in plan.
@@ -412,10 +393,8 @@ pub struct Editor {
     /// 3D of the active level only: other levels' parts carry no element number, so a
     /// snapshot that reads elements per level does not build them.
     pub scene_one_level: bool,
-    /// Doors and windows cut by the shape of their family, not by the rectangle.
-    pub shaped: HashSet<i64>,
     /// Cut wall bodies by their geometric input, shared by the storeys of a typical floor.
-    pub wall_cuts: std::sync::Arc<crate::wall_cuts::WallCuts>,
+    pub wall_cuts: crate::wall_cuts::WallCuts,
     /// Underlay: wall outlines of the level below (faded); a toggle.
     pub underlay: Vec<Vec<Vec<V2>>>,
     pub underlay_on: bool,
@@ -426,18 +405,12 @@ pub struct Editor {
     pub big: crate::mep3d::Big,
     /// Terrain: tools, plan cache, windows (`crate::topo`).
     pub topo: crate::topo::State,
-    /// Imported site context (GeoJSON / CityJSON layers), drawn grey.
-    pub site: crate::site_ctx::State,
-    /// "Show on map": address, radius and the running download.
-    pub map: crate::site_map::State,
     /// Structural outlines of the level (schema 26) for picking in plan.
     pub struct_fp: structx::StructFp,
     /// Rebar and analytical layers shown in this editor's views.
     pub hosted: crate::rebar_scene::Shown,
     /// The running heavy edit: computed on a worker, applied here as one undo step.
     pub heavy: Option<crate::heavy::Heavy>,
-    /// The recompute index of a large model just opened (`index_bg`).
-    pub(crate) index_job: index_bg::IndexJob,
     /// Heavy edits run on a worker; off (browser build, assistant, headless tests) they run in
     /// place through the same compute and apply code. The desktop shell turns it on.
     pub bg: bool,
@@ -595,7 +568,6 @@ impl Editor {
             selection: vec![],
             openings: vec![],
             opening_filled: Default::default(),
-            fills: Default::default(),
             detail: Default::default(),
             opening_mode: false,
             otool: OpeningTool::new(),
@@ -607,12 +579,9 @@ impl Editor {
             pending_delete: None,
             pick_filter: Default::default(),
             room_watch: Default::default(),
-            loose_rails: Default::default(),
             undo_kept: vec![],
-            underlays: Default::default(),
             revision: 0,
             levels_memo: Default::default(),
-            markers_memo: Default::default(),
             rev_top: 0,
             curtains: vec![],
             slabs: vec![],
@@ -635,7 +604,6 @@ impl Editor {
             body_cache: Default::default(),
             scene_providers: false,
             scene_one_level: false,
-            shaped: Default::default(),
             wall_cuts: Default::default(),
             underlay: vec![],
             underlay_on: true,
@@ -643,12 +611,9 @@ impl Editor {
             shape: None,
             big: Default::default(),
             topo: Default::default(),
-            site: Default::default(),
-            map: Default::default(),
             struct_fp: Default::default(),
             hosted: Default::default(),
             heavy: None,
-            index_job: Default::default(),
             bg: false,
             undo: vec![],
             redo: vec![],
@@ -704,13 +669,8 @@ impl Editor {
         }
         crate::shell::xlsx_applied::on_model_replaced(&old, &self.model);
         drop(old);
-        // only what opening could not finish: nothing otherwise
-        if let Err(e) = self.model.settle_derived() {
-            self.status = Some(e.to_string());
-        }
         // whatever this is, it is not the open file: Save must not write it there
         self.project.detach(&self.model);
-        self.index_job = Default::default();
         crate::ai::mcp_bridge::on_model_replaced();
         crate::roof_edge_tools::reset();
         self.undo.clear();
@@ -816,12 +776,11 @@ impl Editor {
         let rows = st.query_map([self.level], opening_row)?;
         let openings = rows.collect::<Result<Vec<_>, _>>()?;
         drop(st);
-        let mut st = db.prepare("SELECT opening, comp FROM opening_comp")?;
+        let mut st = db.prepare("SELECT opening FROM opening_comp")?;
         let filled = st
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-            .collect::<Result<HashMap<i64, i64>, _>>()?;
+            .query_map([], |r| r.get::<_, i64>(0))?
+            .collect::<Result<std::collections::HashSet<_>, _>>()?;
         drop(st);
-        self.fills = filled.iter().map(|(o, c)| (*c, *o)).collect();
         self.opening_filled = filled;
         self.detail = opening_fill::rules(&self.model);
         // the drawing type is an index: keep it on the same type if the list shifted
@@ -908,7 +867,6 @@ impl Editor {
         self.selection
             .retain(|s| !matches!(s, Sel::Mass(id) if !ms.contains(id)));
         self.views = self.model.view_defs()?;
-        self.shaped = self.model.shaped_openings()?;
         self.rooms = levels::load_rooms(&self.model, self.level);
         self.area_plan = area_plan::load(&self.model, self.level);
         self.tags = self.model.tags(self.level).unwrap_or_default();
@@ -934,22 +892,11 @@ impl Editor {
                 .type_by_id(w.wall_type)
                 .map_or(0.05, |t| t.thickness() / 2.0),
             run: ddc_geom::arc::axis_length(w.a, w.b, w.bulge),
-            bulge: w.bulge,
         }
     }
 
     pub fn host_of(&self, wall: i64) -> Option<HostWall> {
         wall_index(&self.walls, wall).map(|i| self.host(&self.walls[i]))
-    }
-
-    /// `key` with the door, window or opening it is about: "Window #5: placed".
-    fn opening_said(&self, key: &str, id: i64) -> String {
-        let what = match self.opening(id).map(|o| o.kind) {
-            Some(Kind::Door) => "props.door",
-            Some(Kind::Window) => "props.window",
-            _ => "core_tools.void",
-        };
-        crate::tr(key, &[("what", &crate::tr(what, &[])), ("id", &id.to_string())])
     }
 
     pub fn opening(&self, id: i64) -> Option<&Placed> {
@@ -960,7 +907,7 @@ impl Editor {
     pub fn opening_symbols(&self) -> Vec<(i64, Symbol)> {
         self.openings
             .iter()
-            .filter(|o| !self.opening_filled.contains_key(&o.id))
+            .filter(|o| !self.opening_filled.contains(&o.id))
             .filter_map(|o| {
                 let h = self.host_of(o.wall)?;
                 let along = match &self.drag {
@@ -1036,7 +983,7 @@ impl Editor {
                 };
                 match self.apply_add_opening(&spec) {
                     Ok(id) => {
-                        self.say(crate::status::Severity::Info, self.opening_said("edit_status.ed.opening_placed", id));
+                        self.say(crate::status::Severity::Info, crate::tr("edit_status.ed.opening_placed", &[("id", id.to_string().as_str())]));
                         self.push(Cmd::AddOpening(spec, id));
                     }
                     Err(e) => self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.opening_not_placed", &[("e", e.to_string().as_str())])),
@@ -1093,7 +1040,6 @@ impl Editor {
     pub fn opening_at(&self, p: V2) -> Option<i64> {
         self.openings.iter().find_map(|o| {
             let h = self.host_of(o.wall)?;
-            let h = h.flat(o.along, o.width);
             let s = h.along_of(p);
             let n = dot(p - h.a, h.normal()).abs();
             let r = self.tool.radius;
@@ -1150,13 +1096,6 @@ impl Editor {
         Ok(())
     }
 
-    /// `set_opening_type` by type name (any letter case, or the start of one name): the same
-    /// resolver as the AI tool; an unknown or ambiguous name is refused with the candidates.
-    pub fn set_opening_type_named(&mut self, id: i64, name: &str) -> Result<(), String> {
-        let ctype = self.model.resolve_elem_type("opening", id, name).map_err(|e| e.to_string())?;
-        self.set_opening_type(id, ctype)
-    }
-
     /// Size edit from the properties panel: one undoable operation.
     pub fn set_opening_dims(&mut self, id: i64, width: f64, height: f64, sill: f64) {
         let Some(o) = self.opening(id).copied() else {
@@ -1169,7 +1108,7 @@ impl Editor {
         match self.update_opening_op(id, after) {
             Ok(st) => {
                 let sev = if st.is_some() { Severity::Warning } else { Severity::Info };
-                let msg = stale_join(self.opening_said("edst.opening_changed", id), st.as_deref());
+                let msg = stale_join(crate::tr("edst.opening_changed", &[("id", &id.to_string())]), st.as_deref());
                 self.say(sev, msg);
             }
             // a size that runs past the wall end fits once the opening slides along it: offer that
@@ -1188,13 +1127,12 @@ impl Editor {
     pub fn opening_fit_along(&self, id: i64, width: f64, height: f64, sill: f64) -> Option<f64> {
         let o = self.opening(id)?;
         let h = self.host_of(o.wall)?;
-        let m = h.margin(width);
-        let room = h.len() - width - m;
-        if !(room >= m) {
+        let room = h.len() - width;
+        if !(room >= 0.0) {
             return None;
         }
         let ty = OpeningType { kind: o.kind, width, height, sill, like: None };
-        let along = o.along.clamp(m, room);
+        let along = o.along.clamp(0.0, room);
         let moved = (along - o.along).abs() > 1e-9;
         (moved && validate(&h, &self.openings, Some(id), along, &ty).is_ok()).then_some(along)
     }
@@ -1210,7 +1148,7 @@ impl Editor {
         match self.update_opening_op(id, after) {
             Ok(st) => {
                 let sev = if st.is_some() { Severity::Warning } else { Severity::Info };
-                let msg = stale_join(self.opening_said("edst.opening_changed", id), st.as_deref());
+                let msg = stale_join(crate::tr("edst.opening_changed", &[("id", &id.to_string())]), st.as_deref());
                 self.say(sev, msg);
                 true
             }
@@ -1313,7 +1251,7 @@ impl Editor {
         match self.update_opening_op(id, after) {
             Ok(st) => {
                 let sev = if st.is_some() { Severity::Warning } else { Severity::Info };
-                let msg = stale_join(self.opening_said("edst.opening_changed", id), st.as_deref());
+                let msg = stale_join(crate::tr("edst.opening_changed", &[("id", &id.to_string())]), st.as_deref());
                 self.say(sev, msg);
             }
             Err(e) => self.say(Severity::Refusal, crate::tr("edst.not_changed", &[("e", &e.to_string())])),
@@ -1382,7 +1320,7 @@ impl Editor {
                         match self.update_opening_op(d.id, after) {
                             Ok(st) => {
                                 let sev = if st.is_some() { Severity::Warning } else { Severity::Info };
-                                let msg = stale_join(self.opening_said("edst.opening_moved", d.id), st.as_deref());
+                                let msg = stale_join(crate::tr("edst.opening_moved", &[("id", &d.id.to_string())]), st.as_deref());
                                 self.say(sev, msg);
                             }
                             Err(e) => self.say(Severity::Refusal, crate::tr("edst.not_moved", &[("e", &e.to_string())])),
@@ -1398,20 +1336,6 @@ impl Editor {
     fn strip_of(&self, wtype: i64, a: V2, b: V2, base: f64, height: f64, off0: Option<f64>) -> Strip {
         let flags = self.model.wall_layer_flags(wtype).unwrap_or_default();
         self.strip_flags(&flags, wtype, a, b, base, height, off0)
-    }
-
-    /// Shaded colours of the finish layers of a wall type.
-    fn wall_finishes(&self, wt: i64) -> Vec<Option<[u8; 3]>> {
-        let ms = self.model.wall_type_materials(wt).unwrap_or_default();
-        ms.iter().map(|m| opening_fill::finish_rgb(m)).collect()
-    }
-
-    /// Face tags of the first (right) and the last (left) layer of a wall type; `None` for a
-    /// single layer, whose cross faces already look like its sides.
-    pub(crate) fn wall_side_tags(&self, texl: &crate::mat_tex::Layers, wt: i64) -> Option<[u32; 2]> {
-        let n = self.type_by_id(wt)?.layers.len();
-        let f = (n > 1).then(|| self.wall_finishes(wt))?;
-        Some([0, n - 1].map(|l| wall_layer_tag(texl, wt, l, &f)))
     }
 
     /// Strips of `ws`: the layer flags are read once per wall type, not once per wall.
@@ -1471,7 +1395,7 @@ impl Editor {
 
     /// Bodies of wall `i`'s projecting profiles (a groove is only in quantities) and of the
     /// tiers of a composite wall; world coordinates.
-    fn edit_meshes(&self, i: usize, s: &Strip, openings: &[&Placed]) -> (Vec<ddc_geom::mesh::Mesh>, bool) {
+    fn edit_meshes(&self, i: usize, s: &Strip) -> (Vec<ddc_geom::mesh::Mesh>, bool) {
         use ddc_geom::wall_edit::{FacadeHole, SweepOn};
         let tol = Tol::default();
         let w = &self.walls[i];
@@ -1502,8 +1426,10 @@ impl Editor {
             }
             out.push(m);
         };
-        let holes: Vec<FacadeHole> = openings
+        let holes: Vec<FacadeHole> = self
+            .openings
             .iter()
+            .filter(|o| o.wall == w.id)
             .map(|o| (o.along, o.along + o.width, o.sill, o.sill + o.height))
             .collect();
         for (_, sw) in self.model.wall_sweeps(w.id).unwrap_or_default() {
@@ -2130,7 +2056,6 @@ impl Editor {
         if note.is_some() {
             self.status = note;
         }
-        self.loose_rails = crate::status::Kept::new(w.loose.len());
         self.settle_status();
         r
     }
@@ -2158,19 +2083,6 @@ impl Editor {
             self.push(Cmd::Ext(r));
         }
         self.reload()
-    }
-
-    /// A remark write (`remarks::apply`): one undo step. Issues are not content, so nothing is
-    /// re-read.
-    pub fn apply_remark(&mut self, r: crate::tools::Rec) -> Result<(), ddc_model::Error> {
-        if crate::ai::apply_job::away() {
-            return Err(ddc_model::Error::Invalid(crate::tr("ai.apply.busy", &[])));
-        }
-        let r = r.apply(&mut self.model)?;
-        if r.n > 0 {
-            self.push(Cmd::Ext(r));
-        }
-        Ok(())
     }
 
     /// Edit batch from an XLSX workbook (after the preview): one model operation, one undo.
@@ -2473,27 +2385,7 @@ impl Editor {
         if let Sel::Mass(id) = s {
             return crate::mass_tools::mass_range(&self.model, id);
         }
-        if let Some(r) = self.fill_of(s).and_then(|c| self.big.range(c)) {
-            return Some(r);
-        }
         self.big.range(s).or_else(|| self.scene_range(s))
-    }
-
-    /// A door or window and the family in it are one thing: the opening of a component that fills
-    /// one on this level, the selection itself otherwise.
-    pub fn whole(&self, s: Sel) -> Sel {
-        match s {
-            Sel::Comp(c) => self.fills.get(&c).filter(|o| self.opening(**o).is_some()).map_or(s, |o| Sel::Opening(*o)),
-            _ => s,
-        }
-    }
-
-    /// The component that draws an opening.
-    fn fill_of(&self, s: Sel) -> Option<Sel> {
-        match s {
-            Sel::Opening(o) => self.opening_filled.get(&o).map(|c| Sel::Comp(*c)),
-            _ => None,
-        }
     }
 
     /// The numbers `scene` itself gives: places in the editor's lists. `element_range` gives the
@@ -2536,7 +2428,7 @@ impl Editor {
         if crate::solid_tools::select_scene(self, e) {
             return;
         }
-        self.selection = e.and_then(|e| self.sel_of_element(e)).map(|s| self.whole(s)).into_iter().collect();
+        self.selection = e.and_then(|e| self.sel_of_element(e)).into_iter().collect();
     }
 
     /// Scene element for highlighting in 3D.
@@ -2557,16 +2449,7 @@ impl Editor {
 
     /// The model's 3D scene: layer bodies; an element is a wall index in `walls`, then openings.
     pub fn scene(&self) -> Scene {
-        self.scene_said(true)
-    }
-
-    /// `scene` for the 3D view, which draws the family in a door or window itself: no pane there.
-    pub(crate) fn scene_drawn(&self) -> Scene {
-        self.scene_said(false)
-    }
-
-    fn scene_said(&self, panes: bool) -> Scene {
-        let (scene, issues) = self.scene_in(panes);
+        let (scene, issues) = self.scene_report();
         for m in issues {
             eprintln!("3D: {m}");
         }
@@ -2605,44 +2488,19 @@ impl Editor {
 
     /// The scene and a problem list: a piece that could not be cut is shown without cuts.
     pub fn scene_report(&self) -> (Scene, Vec<String>) {
-        self.scene_in(true)
-    }
-
-    /// Plan outline of the pane of an opening.
-    fn pane(h: &HostWall, o: &Placed) -> Vec<V2> {
-        let t = h.half.min(0.02);
-        let (s0, s1) = (o.along, o.along + o.width);
-        vec![h.at(s0, -t), h.at(s1, -t), h.at(s1, t), h.at(s0, t)]
-    }
-
-    /// The pane in an opening a family fills: never drawn, a click through the family meets it.
-    pub fn pick_pane(&self, o: &Placed) -> Option<ddc_geom::mesh::Mesh> {
-        let h = self.host_of(o.wall).filter(|_| o.kind != Kind::Void)?;
-        let tol = Tol::default();
-        let p = ddc_geom::Profile::new(Self::pane(&h, o), vec![], tol).ok()?;
-        ddc_geom::Solid::extrude(&p, o.height, tol).translated_z(o.sill).triangulate().ok()
-    }
-
-    /// `panes`: a pane also in an opening filled by a family, for scenes that draw no components.
-    fn scene_in(&self, panes: bool) -> (Scene, Vec<String>) {
         let tol = Tol::default();
         let strips: Vec<Strip> = self.walls.iter().map(|w| self.strip(w)).collect();
         let prefs = self.join_prefs();
         let lod = crate::view_gfx_ui::lod_3d(&self.model);
         let mut meshes = vec![];
         let mut issues = vec![];
-        let mut on_wall: HashMap<i64, Vec<&Placed>> = HashMap::new();
-        for o in &self.openings {
-            on_wall.entry(o.wall).or_default().push(o);
-        }
-        let openings = |wall: i64| on_wall.get(&wall).map_or(&[][..], |v| v.as_slice());
         let ops: Vec<Vec<ddc_geom::layered::Opening>> = self
             .walls
             .iter()
             .map(|w| {
-                openings(w.id)
+                self.openings
                     .iter()
-                    .filter(|o| !self.shaped.contains(&o.id))
+                    .filter(|o| o.wall == w.id)
                     .map(|o| ddc_geom::layered::Opening {
                         along: o.along,
                         width: o.width,
@@ -2712,7 +2570,7 @@ impl Editor {
         let texl = crate::mat_tex::layers(self);
         let mut finishes: HashMap<i64, Vec<Option<[u8; 3]>>> = HashMap::new();
         for (i, s) in strips.iter().enumerate() {
-            let (extra, stacked) = self.edit_meshes(i, s, openings(self.walls[i].id));
+            let (extra, stacked) = self.edit_meshes(i, s);
             for m in &extra {
                 meshes.push(mesh(i as u32, 4, m));
             }
@@ -2733,8 +2591,18 @@ impl Editor {
             let layers = arc_cut.as_ref().unwrap_or(&cut.walls[i]);
             let wt = self.walls[i].wall_type;
             let mut wtag = |l: usize| {
-                let f = finishes.entry(wt).or_insert_with(|| self.wall_finishes(wt));
-                wall_layer_tag(&texl, wt, l, f)
+                let t = texl.wall(wt, l);
+                if t != l as u32 {
+                    return t;
+                }
+                let f = finishes.entry(wt).or_insert_with(|| {
+                    let ms = self.model.wall_type_materials(wt).unwrap_or_default();
+                    ms.iter().map(|m| opening_fill::finish_rgb(m)).collect()
+                });
+                match f.get(l).copied().flatten() {
+                    Some(c) => ddc_render::tag_rgb(c, false),
+                    None => texl.wall_look(wt, l),
+                }
             };
             // sloped/stepped top: the body's upper vertices sit on the polyline
             let top = self.walls[i].top.as_ref();
@@ -2809,26 +2677,6 @@ impl Editor {
                 continue;
             }
             for (l, bodies) in layers.iter().enumerate() {
-                // an arc layer is a row of prisms: one mesh, so their joints draw no edge lines
-                if arc_cut.is_some() && bodies.iter().all(Result::is_ok) {
-                    let mut lost = vec![];
-                    let mut parts: Vec<ddc_geom::mesh::Mesh> = vec![];
-                    for b in bodies.iter().flatten() {
-                        let n = lost.len();
-                        let m = carve(shaped(&b.mesh, l), &mut lost);
-                        // a prism wholly inside the hole is gone, its neighbours are the layer
-                        if lost.len() == n {
-                            parts.push(m);
-                        }
-                    }
-                    if parts.is_empty() {
-                        issues.append(&mut lost);
-                        parts.extend(bodies.iter().flatten().map(|b| shaped(&b.mesh, l)));
-                    }
-                    let one = ddc_geom::mesh_ops::merge(&parts.iter().collect::<Vec<_>>());
-                    meshes.push(mesh(i as u32, wtag(l), &one));
-                    continue;
-                }
                 for (k, b) in bodies.iter().enumerate() {
                     match b {
                         Ok(b) => {
@@ -2878,8 +2726,6 @@ impl Editor {
             let Some(h) = self.host_of(o.wall) else {
                 continue;
             };
-            // everything below stands on the opening's own straight axis
-            let h = h.flat(o.along, o.width);
             let el = (self.walls.len() + k) as u32;
             let start = meshes.len();
             // in a leaning wall the fill turns about its sill line with the normal cut
@@ -2887,12 +2733,11 @@ impl Editor {
                 .filter(|&wi| !leans[wi].is_plain());
             let tilt_from = |meshes: &mut Vec<SceneMesh>| {
                 let Some(wi) = tilt else { return };
-                let flat = ddc_geom::wall_lean::flat_strip(&strips[wi], bulges[wi], o.along, o.width);
                 for m in &mut meshes[start..] {
                     for p in &mut m.positions {
                         let q = ddc_geom::wall_lean::tilt(
-                            &flat,
-                            0.0,
+                            &strips[wi],
+                            bulges[wi],
                             &leans[wi],
                             ddc_geom::v3(p[0] as f64, p[1] as f64, p[2] as f64),
                             o.sill,
@@ -2901,16 +2746,15 @@ impl Editor {
                     }
                 }
             };
-            let filled = self.opening_filled.contains_key(&o.id);
-            if filled && !panes {
-                continue;
-            }
-            if !filled && h.half > 0.01 {
+            if !self.opening_filled.contains(&o.id) && h.half > 0.01 {
                 meshes.extend(opening_fill::meshes(&h, o, el, lod, &self.detail));
                 tilt_from(&mut meshes);
                 continue;
             }
-            let Ok(p) = ddc_geom::Profile::new(Self::pane(&h, o), vec![], tol) else {
+            let t = h.half.min(0.02);
+            let (s0, s1) = (o.along, o.along + o.width);
+            let poly = vec![h.at(s0, -t), h.at(s1, -t), h.at(s1, t), h.at(s0, t)];
+            let Ok(p) = ddc_geom::Profile::new(poly, vec![], tol) else {
                 continue;
             };
             let solid = ddc_geom::Solid::extrude(&p, o.height, tol).translated_z(o.sill);
@@ -2937,18 +2781,6 @@ impl Editor {
             crate::solid_tools::scene_meshes(self, &mut meshes, &mut issues);
         }
         (Scene::new(meshes), issues)
-    }
-}
-
-/// Face tag of layer `l` of a wall type: its texture, its finish colour or its library look.
-fn wall_layer_tag(texl: &crate::mat_tex::Layers, wt: i64, l: usize, finishes: &[Option<[u8; 3]>]) -> u32 {
-    let t = texl.wall(wt, l);
-    if t != l as u32 {
-        return t;
-    }
-    match finishes.get(l).copied().flatten() {
-        Some(c) => ddc_render::tag_rgb(c, false),
-        None => texl.wall_look(wt, l),
     }
 }
 
@@ -3018,8 +2850,33 @@ fn footprints(
     footprints_joined(strips, bulges, prefs, n).0
 }
 
-/// `footprints` and whether all strips are straight and joined without error: only then
-/// may the scoped reload (`scoped`) rebuild a part of the plan.
+/// Footprints of the first `n` strips when the level has arc walls: every wall, straight ones
+/// too, comes from the arc join; None if it fails.
+fn arc_rings(
+    strips: &[Strip],
+    bulges: &[f64],
+    prefs: &[ddc_geom::layered::JoinPrefs],
+    n: usize,
+) -> Option<Vec<Vec<Vec<V2>>>> {
+    let w = ddc_geom::arc::arc_walls_with(strips, bulges, prefs, Tol::default()).ok()?;
+    Some(
+        w.rings
+            .iter()
+            .take(n)
+            .map(|layers| {
+                layers
+                    .iter()
+                    .flatten()
+                    .map(|r| r.tessellate(CHORD_SAG))
+                    .collect()
+            })
+            .collect(),
+    )
+}
+
+/// `footprints` and whether all strips are joined without error (arcs by the arc join,
+/// straight walls by the layered join): only then may the scoped reload (`scoped`) rebuild a
+/// part of the plan.
 fn footprints_joined(
     strips: &[Strip],
     bulges: &[f64],
@@ -3029,20 +2886,8 @@ fn footprints_joined(
     let tol = Tol::default();
     let arcs = bulges.iter().any(|&b| b != 0.0);
     if arcs {
-        if let Ok(w) = ddc_geom::arc::arc_walls_with(strips, bulges, prefs, tol) {
-            let rings = w
-                .rings
-                .iter()
-                .take(n)
-                .map(|layers| {
-                    layers
-                        .iter()
-                        .flatten()
-                        .map(|r| r.tessellate(CHORD_SAG))
-                        .collect()
-                })
-                .collect();
-            return (rings, false);
+        if let Some(rings) = arc_rings(strips, bulges, prefs, n) {
+            return (rings, true);
         }
     }
     let joined = ddc_geom::layered::join_with(strips, prefs, tol).ok();
@@ -3532,8 +3377,7 @@ mod tests {
         break_views(&mut e);
         e.set_opening_dims(id, 1.0, 2.0, 0.0);
         let s = e.status.clone().unwrap();
-        let done = e.opening_said("edst.opening_changed", id);
-        assert!(done.starts_with(&crate::tr("props.door", &[])), "a door is called a door: {done}");
+        let done = crate::tr("edst.opening_changed", &[("id", &id.to_string())]);
         assert!(s.starts_with(&done), "{s}");
         assert!(s.contains(&crate::tr("edst.view_stale", &[("e", "")])), "{s}");
         assert!(matches!(e.undo.last(), Some(Cmd::UpdateOpening(..))));
@@ -3557,47 +3401,6 @@ mod tests {
             n + 1,
             "the model has the op: so does the stack"
         );
-    }
-
-    #[test]
-    fn wall_weight_is_layer_volume_times_density() {
-        let mut e = Editor::new_in_memory().unwrap();
-        draw_room(&mut e);
-        let mats: Vec<String> = {
-            let db = e.model.sql();
-            let mut q = db.prepare("SELECT DISTINCT material FROM wall_qty").unwrap();
-            q.query_map([], |r| r.get(0)).unwrap().flatten().collect()
-        };
-        assert!(!mats.is_empty());
-        for (n, name) in mats.iter().enumerate() {
-            let mut s = e.model.material(name).unwrap().spec;
-            s.density = (n == 0).then_some(1000.0);
-            e.model.set_material(name, &s).unwrap();
-        }
-        let first = &mats[0];
-        let all = e.wall_masses();
-        assert_eq!(all.len(), e.walls.len());
-        for w in &e.walls {
-            let want: f64 = {
-                let db = e.model.sql();
-                db.query_row(
-                    "SELECT total(volume) FROM wall_qty WHERE wall=?1 AND material=?2",
-                    rusqlite::params![w.id, first],
-                    |r| r.get(0),
-                )
-                .unwrap()
-            };
-            let got = e.wall_mass(w.id).unwrap();
-            assert!((got.kg - want * 1000.0).abs() < 1e-6, "{} != {}", got.kg, want * 1000.0);
-            assert_eq!(got.missing, mats.len() - 1);
-            assert_eq!(all[&w.id], got);
-        }
-        // no density anywhere: no weight is shown rather than zero
-        let mut s = e.model.material(first).unwrap().spec;
-        s.density = None;
-        e.model.set_material(first, &s).unwrap();
-        assert!(e.wall_masses().is_empty());
-        assert_eq!(e.wall_mass(e.walls[0].id), None);
     }
 
     #[test]
