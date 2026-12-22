@@ -887,7 +887,19 @@ thread_local! {
 }
 
 fn build_one(j: &((i64, String), Arc<Family>, Arc<Resolved>)) -> Option<Arc<Built>> {
+    // a stopped step leaves the rest unbuilt; its caller throws the result away
+    if ddc_geom::cancel::requested() {
+        return None;
+    }
     j.1.build_lenient(&j.2, Lod::Medium).ok().map(|x| Arc::new(x.0))
+}
+
+/// Tells the listener of the caller how many bodies are done; the body count is `total`.
+fn told(tick: &Option<crate::TickFn>, done: &std::sync::atomic::AtomicUsize, total: usize) {
+    let n = done.fetch_add(1, Ordering::Relaxed) + 1;
+    if let Some(t) = tick {
+        t("comp", n as u64, total as u64);
+    }
 }
 
 /// The bodies of `jobs`, in order, built on as many threads as the kernel uses (every body
@@ -895,7 +907,17 @@ fn build_one(j: &((i64, String), Arc<Family>, Arc<Resolved>)) -> Option<Arc<Buil
 /// The browser has no threads to spawn: it builds them one after the other.
 #[cfg(target_arch = "wasm32")]
 fn build_all(jobs: &[((i64, String), Arc<Family>, Arc<Resolved>)]) -> Vec<Option<Arc<Built>>> {
-    jobs.iter().map(build_one).collect()
+    let (tick, done) = (crate::tick::current(), std::sync::atomic::AtomicUsize::new(0));
+    if let Some(t) = &tick {
+        t("comp", 0, jobs.len() as u64);
+    }
+    jobs.iter()
+        .map(|j| {
+            let b = build_one(j);
+            told(&tick, &done, jobs.len());
+            b
+        })
+        .collect()
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -903,8 +925,20 @@ fn build_all(jobs: &[((i64, String), Arc<Family>, Arc<Resolved>)]) -> Vec<Option
     let threads = ddc_geom::layered::threads().min(jobs.len());
     #[cfg(test)]
     LAST_BUILD.set((jobs.len(), threads.max(1)));
+    let (tick, done) = (crate::tick::current(), std::sync::atomic::AtomicUsize::new(0));
+    if let Some(t) = &tick {
+        t("comp", 0, jobs.len() as u64);
+    }
+    let (tick, done) = (&tick, &done);
     if threads <= 1 {
-        return jobs.iter().map(build_one).collect();
+        return jobs
+            .iter()
+            .map(|j| {
+                let b = build_one(j);
+                told(tick, done, jobs.len());
+                b
+            })
+            .collect();
     }
     // workers see the caller's cancel token (it is per thread)
     let tok = ddc_geom::cancel::current();
@@ -923,6 +957,7 @@ fn build_all(jobs: &[((i64, String), Arc<Family>, Arc<Resolved>)]) -> Vec<Option
                                 break own;
                             }
                             own.push((i, build_one(&jobs[i])));
+                            told(tick, done, jobs.len());
                         }
                     })
                 })
@@ -2193,5 +2228,28 @@ mod build_tests {
         assert_eq!(workers, 4, "12 bodies keep 4 workers busy");
         assert_eq!(many.len(), 36);
         assert_eq!(many, one, "the table does not depend on the thread count");
+    }
+
+    /// Every body is told, and a stop during the bodies leaves the rest unbuilt: the step
+    /// ends at once instead of building what its caller throws away.
+    #[test]
+    fn a_stop_during_the_bodies_is_heard_and_every_body_is_told() {
+        let m = model(12, 1);
+        ddc_geom::layered::set_threads(1);
+        let tok = ddc_geom::cancel::Token::new();
+        let told = Arc::new(Mutex::new(vec![]));
+        let (log, stop) = (told.clone(), tok.clone());
+        let f: crate::TickFn = Arc::new(move |kind, done, total| {
+            log.lock().unwrap().push((kind, done, total));
+            if done == 3 {
+                stop.cancel();
+            }
+        });
+        crate::with_ticks(f, || ddc_geom::cancel::scope(&tok, || regenerate(m.sql()).unwrap()));
+        ddc_geom::layered::set_threads(0);
+        let seen = told.lock().unwrap().clone();
+        assert_eq!(seen.first(), Some(&("comp", 0, 12)));
+        assert_eq!(seen.last(), Some(&("comp", 12, 12)));
+        assert_eq!(qty(&m).len(), 3, "only the bodies before the stop are in the table");
     }
 }

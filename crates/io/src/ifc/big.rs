@@ -114,7 +114,7 @@ pub fn commit_plan_with(
 pub fn commit_plan_ctl(
     model: &mut Model,
     pl: &Plan,
-    ctl: &Progress,
+    ctl: &Arc<Progress>,
 ) -> Result<ImportReport, ImportError> {
     let r = commit_policy_ctl(model, pl, ddc_model::source::Policy::default(), Some(ctl));
     if ctl.is_cancelled() {
@@ -127,15 +127,36 @@ fn commit_policy_ctl(
     model: &mut Model,
     pl: &Plan,
     policy: ddc_model::source::Policy,
-    ctl: Option<&Progress>,
+    ctl: Option<&Arc<Progress>>,
 ) -> Result<ImportReport, ImportError> {
-    let sync = model
-        .batch_walls_edit_bulk("wall_import_ifc", |db, snaps| {
-            let sync = super::import::commit_with_ctl(db, snaps, pl, policy, ctl)?;
+    let run = |model: &mut Model| {
+        model.batch_walls_edit_bulk("wall_import_ifc", |db, snaps| {
+            let sync = super::import::commit_with_ctl(db, snaps, pl, policy, ctl.map(|c| &**c))?;
             super::import::apply_project_info(db, snaps, pl)?;
             Ok(sync)
         })
-        .map_err(|e| ImportError::Model(e.to_string()))?;
+    };
+    // after the last element the model derives its tables (component bodies and more): that
+    // stretch counts what it has built, and a cancel stops it
+    let done = match ctl {
+        Some(c) => {
+            let tell = c.clone();
+            let tick: ddc_model::TickFn = Arc::new(move |kind, done, total| {
+                if kind == "comp" {
+                    if done == 0 {
+                        let (lo, hi) = tell.span();
+                        tell.phase("job.stage.kernel", lo + (hi - lo) * 0.9, hi);
+                        tell.set_detail("job.kind.comp");
+                    }
+                    tell.set_total(total);
+                    tell.set(done);
+                }
+            });
+            ddc_model::with_ticks(tick, || ddc_geom::cancel::scope(&c.token(), || run(model)))
+        }
+        None => run(model),
+    };
+    let sync = done.map_err(|e| ImportError::Model(e.to_string()))?;
     crate::ifc::laps::mark("c_tx_undo");
     let mut rep = pl.report.clone();
     sync.fill(&mut rep);
@@ -241,6 +262,37 @@ mod tests {
             ctl.trail(),
             vec!["job.stage.read", "job.stage.plan", "job.stage.commit"]
         );
+        let _ = ddc_model::fs::remove_file(&p);
+    }
+
+    /// After the last element the model builds the component bodies; that stretch has its own
+    /// stage and counts them (it was a bar stuck at the end of the commit).
+    #[test]
+    fn the_derive_stretch_names_itself_and_counts_the_bodies() {
+        let mut m = source();
+        let l = m.add_level("Top", 9.0).unwrap();
+        let mut def = String::from("family Counted\ncategory generic\nhost none\nparam Size length type 100mm\n");
+        for t in 0..6 {
+            def.push_str(&format!("type \"T{t}\" Size={}mm\n", 100 + t));
+        }
+        def.push_str("extrude Body rect(-Size, -Size, Size, Size) z(0, Size)\n");
+        let fam = m.load_family(&def).unwrap();
+        for (k, t) in m.comp_types(fam).unwrap().iter().enumerate() {
+            m.add_component(&ddc_model::CompSpec::at(l, t.0, k as f64 * 2.0, 0.0)).unwrap();
+        }
+        let text = export_ifc(&m).unwrap();
+        let p = std::env::temp_dir().join(format!("ddc-imp1-{}-bodies.ifc", std::process::id()));
+        ddc_model::fs::write(&p, &text).unwrap();
+        let ctl = Progress::new();
+        let pl = plan_file(&p, &ctl).unwrap();
+        ctl.phase("job.stage.commit", 0.9, 1.0);
+        let mut b = Model::open(":memory:").unwrap();
+        commit_plan_ctl(&mut b, &pl, &ctl).unwrap();
+        assert_eq!(
+            ctl.trail(),
+            vec!["job.stage.read", "job.stage.plan", "job.stage.commit", "job.stage.kernel"]
+        );
+        assert_eq!(ctl.counts(), (6, 6), "six types, six bodies");
         let _ = ddc_model::fs::remove_file(&p);
     }
 
