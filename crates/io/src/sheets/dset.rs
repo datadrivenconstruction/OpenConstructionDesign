@@ -2047,8 +2047,8 @@ fn plan_signature(d: &PlanView) -> u64 {
                     discriminant(side).hash(h);
                     (chain, pt(*a), pt(*b), mm(*value)).hash(h);
                 }
-                ViewPrim::Measure { a, b, value, reason, .. } => {
-                    (pt(*a), pt(*b), value.map(mm), reason).hash(h);
+                ViewPrim::Measure { a, b, value, reason, follows, .. } => {
+                    (pt(*a), pt(*b), value.map(mm), reason, follows).hash(h);
                 }
                 ViewPrim::Tag { tag } => {
                     let t = &tag.text;

@@ -650,6 +650,9 @@ fn sheet_has_measures() {
         measure_text(None, "m", "orphan:1", LengthUnits::Metric),
         "n/a: orphan:1"
     );
+    // a number that does not move with the elements says so
+    let fixed = crate::sheets::measure_label(Some(5.0), "m", "", false, LengthUnits::Metric);
+    assert_eq!(fixed, "5000 (fixed point)");
 }
 
 #[test]

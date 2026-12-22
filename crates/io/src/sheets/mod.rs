@@ -320,6 +320,16 @@ pub fn measure_text(value: Option<f64>, unit: &str, reason: &str, u: LengthUnits
     }
 }
 
+/// The sheet text of a saved measurement, marked when it does not follow the elements.
+pub fn measure_label(value: Option<f64>, unit: &str, reason: &str, follows: bool, u: LengthUnits) -> String {
+    let s = measure_text(value, unit, reason, u);
+    if follows {
+        s
+    } else {
+        format!("{s} (fixed point)")
+    }
+}
+
 /// Caption for a model length (m) in project units.
 pub fn format_length(m: f64, u: LengthUnits) -> String {
     match u {
@@ -1126,12 +1136,12 @@ pub fn compose_stamped(
                 ViewPrim::Annot { tier, geom, .. } => {
                     pending.extend(actx.draw(&mut pen, &tf, *tier, geom));
                 }
-                ViewPrim::Measure { a, b, value, unit, reason, .. } => {
+                ViewPrim::Measure { a, b, value, unit, reason, follows, .. } => {
                     let (pa, pb) = (tf(*a), tf(*b));
                     if (pa[0] - pb[0]).abs() + (pa[1] - pb[1]).abs() > 1e-9 {
                         pen.line(vec![pa, pb], false, wt.dim, DIMS);
                     }
-                    let s = measure_text(*value, unit, reason, spec.units);
+                    let s = measure_label(*value, unit, reason, *follows, spec.units);
                     let th = wt.dim_text;
                     let mid = [(pa[0] + pb[0]) / 2.0, (pa[1] + pb[1]) / 2.0];
                     pen.text([mid[0] - text_w(&s, th) / 2.0, mid[1] + num(&dim, "text_gap")], th, 0.0, &s, DIMS);
