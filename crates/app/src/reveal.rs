@@ -1066,7 +1066,7 @@ pub fn export_frames(
     samples: u32,
 ) -> Result<Exported, String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let (path, stuck) = camera_path_of(mode, scene, tl, cam, size.0 as f32 / size.1.max(1) as f32, cut.bx.as_ref());
+    let (path, stuck) = camera_path_of(mode, scene, tl, cam, size.0 as f32 / size.1.max(1) as f32, cut.box_bounds().as_ref());
     let cams = |f: u32| path[(f as usize).min(path.len() - 1)].clone();
     let mut r = ddc_render::reveal_export::render_timeline(scene, tl, &cams, size)?;
     r.set_samples(samples);

@@ -278,7 +278,7 @@ impl Viewport {
         self.nav.begin(ui, &resp, &mut self.camera, aspect);
         if let Some((tl, f)) = self.follow.take() {
             let b = tl.active_box(scene, f);
-            self.camera = ddc_render::reveal_export::follow_clear(&b, &self.camera, aspect, self.section_box.as_ref()).cam;
+            self.camera = ddc_render::reveal_export::follow_clear(&b, &self.camera, aspect, self.clip().box_bounds().as_ref()).cam;
         }
         let fit = (resp.hovered() && ui.input(|i| i.key_pressed(egui::Key::F)))
             || resp.double_clicked_by(PointerButton::Middle);
