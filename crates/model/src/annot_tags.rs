@@ -102,6 +102,13 @@ pub struct Tag {
     pub anchor: P,
     pub head: P,
     pub text: TagText,
+    /// Placed by hand: a rebuilt drawing set keeps the place.
+    pub hand: bool,
+    /// Elbow of the leader (anchor → elbow → tag), when the user bent it.
+    pub elbow: Option<P>,
+    /// How the text stands, and the angle that gives, rad (0 level).
+    pub orient: hand::TagOrient,
+    pub angle: f64,
 }
 
 /// Host in plan: category, level, point, wall normal (for openings and walls), text.
@@ -597,12 +604,26 @@ fn plan_tags(
     new: &[TagHost],
     leader: bool,
 ) -> Result<Vec<TagSpec>, Error> {
+    plan_tags_without(db, level, new, leader, &BTreeSet::new())
+}
+
+/// [`plan_tags`] where the tags `skip` do not count as obstacles (they are being placed again).
+fn plan_tags_without(
+    db: &Connection,
+    level: i64,
+    new: &[TagHost],
+    leader: bool,
+    skip: &BTreeSet<i64>,
+) -> Result<Vec<TagSpec>, Error> {
     let mut cx = Ctx {
         db,
         walls: BTreeMap::new(),
     };
     let mut obs = bins::Obstacles::new(wall_segs(&mut cx, level)?);
-    for (_, s) in tag_rows(db, Some(level))? {
+    for (id, s) in tag_rows(db, Some(level))? {
+        if skip.contains(&id) {
+            continue;
+        }
         if let Some(i) = host_info(&mut cx, s.host)? {
             let (w, h) = tag_size(i.cat, &i.text);
             let c = i.anchor + v2(s.offset.0, s.offset.1);
@@ -748,8 +769,12 @@ impl Model {
             }
         }
         let mut moves = vec![];
+        let by_hand = hand::hand_ids(&self.db)?;
         for s in specs {
             if let Some((id, t)) = have.get(&(s.level, s.host)) {
+                if by_hand.contains(id) {
+                    continue;
+                }
                 if t.offset != s.offset || t.leader != s.leader {
                     moves.push((*id, *s));
                 }
@@ -779,7 +804,7 @@ impl Model {
         self.op("tag_move", |db| {
             let inv = Inv::default().restore(db, "dim", "id", id)?;
             let n = db.execute(
-                "UPDATE dim SET dx=?2, dy=?3 WHERE id=?1 AND kind='tag'",
+                "UPDATE dim SET dx=?2, dy=?3, annot_hand=COALESCE(annot_hand,0)|1 WHERE id=?1 AND kind='tag'",
                 params![id, offset.0, offset.1],
             )?;
             if n == 0 {
@@ -820,6 +845,7 @@ impl Model {
             walls: BTreeMap::new(),
         };
         let mut out = vec![];
+        let extra = hand::extras(&self.db, level)?;
         for (id, spec) in tag_rows(&self.db, Some(level))? {
             // a host moved to another level does not drag along a tag belonging to another view
             if let Some(i) = host_info(&mut cx, spec.host)?.filter(|i| i.level == level) {
@@ -831,6 +857,13 @@ impl Model {
                     anchor: (i.anchor.x, i.anchor.y),
                     head: (head.x, head.y),
                     text: i.text,
+                    hand: extra.get(&id).is_some_and(|e| e.0),
+                    orient: extra.get(&id).map_or_else(Default::default, |e| e.2),
+                    angle: extra.get(&id).map_or(0.0, |e| e.2.angle(i.along)),
+                    elbow: extra
+                        .get(&id)
+                        .and_then(|e| e.1)
+                        .map(|o| (i.anchor.x + o.0, i.anchor.y + o.1)),
                 });
             }
         }
@@ -980,14 +1013,17 @@ pub(super) fn replace_linear(
     specs: &[DimSpec],
 ) -> Result<(Vec<i64>, Inv), Error> {
     let mut inv = Inv::default();
-    let old: Vec<(i64, String, String)> = {
-        let mut st =
-            db.prepare("SELECT id, kind, refs FROM dim WHERE level=?1 AND auto=0 AND kind<>'tag'")?;
+    let old: Vec<(i64, String, String, bool)> = {
+        let mut st = db.prepare(
+            "SELECT id, kind, refs, COALESCE(annot_hand,0)&1 FROM dim WHERE level=?1 AND auto=0 AND kind<>'tag'",
+        )?;
         let v = st
-            .query_map([level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .query_map([level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, i64>(3)? == 1)))?
             .collect::<Result<_, _>>()?;
         v
     };
+    // what an edited dimension was made from counts as made: its chain is not made again beside it
+    let dealt = dealt_with(db, level, false)?;
     let mut ids = vec![];
     let mut seen = BTreeSet::new();
     for s in specs {
@@ -996,7 +1032,11 @@ pub(super) fn replace_linear(
         if !seen.insert(refs.clone()) {
             continue;
         }
-        for (id, k, r) in &old {
+        // a dimension the user edited stays as it is; the same one is not made again
+        if dealt.contains(&refs) {
+            continue;
+        }
+        for (id, k, r, _) in &old {
             if *r == refs && k == "linear" {
                 inv = inv.restore(db, "dim", "id", *id)?;
                 db.execute("DELETE FROM dim WHERE id=?1", [id])?;
@@ -1186,7 +1226,14 @@ impl Model {
 
 #[path = "annot_tags_bins.rs"]
 mod bins;
+#[path = "annot_hand.rs"]
+mod hand;
+pub use hand::{TagAlign, TagOrient};
+pub(crate) use hand::{dealt_with, migrate as hand_migrate, note_source};
 
 #[cfg(test)]
 #[path = "annot_tags_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "annot_hand_tests.rs"]
+mod hand_tests;

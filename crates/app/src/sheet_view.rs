@@ -33,6 +33,8 @@ mod assembly;
 mod dset;
 #[cfg(test)]
 mod dset_tests;
+#[cfg(test)]
+mod ann_pointer_tests;
 mod pens_ui;
 #[cfg(test)]
 mod pens_ui_tests;
@@ -118,6 +120,8 @@ pub struct Sheets {
     guides: Vec<(bool, f64)>,
     pub active_vp: Option<i64>,
     crop: Option<CropDrag>,
+    /// Tags and dimensions of the active plan viewport.
+    ann: crate::modify_tools::ann_edit::AnnEdit,
     title_buf: Option<(i64, String)>,
     open_view: Option<ViewRef>,
     pub props: Option<Props>,
@@ -141,6 +145,35 @@ pub struct Sheets {
     cloud: Option<Vec<[f64; 2]>>,
     /// A markup being drawn on the sheet.
     redline: Option<redline::Draft>,
+}
+
+/// The level of a plan viewport; other views have no tags and dimensions of a level.
+fn plan_of(def: &ViewportDef) -> Option<i64> {
+    match def.view {
+        ViewRef::Plan { level, .. } => Some(level),
+        _ => None,
+    }
+}
+
+/// The model point (m) under sheet point `s` (mm) of a plan viewport.
+fn model_at(pl: &io::Placed, def: &ViewportDef, s: [f64; 2]) -> ddc_geom::V2 {
+    ddc_geom::v2(
+        pl.model_c[0] + (s[0] - def.center.0) * pl.scale / 1000.0,
+        pl.model_c[1] + (s[1] - def.center.1) * pl.scale / 1000.0,
+    )
+}
+
+/// The sheet point (mm) of a model point of a plan viewport.
+fn sheet_at(pl: &io::Placed, def: &ViewportDef, q: ddc_geom::V2) -> [f64; 2] {
+    [
+        def.center.0 + (q.x - pl.model_c[0]) * 1000.0 / pl.scale,
+        def.center.1 + (q.y - pl.model_c[1]) * 1000.0 / pl.scale,
+    ]
+}
+
+/// The pick margin of 8 screen pixels in model metres (`k` pixels to a sheet mm).
+fn ann_r(pl: &io::Placed, k: f32) -> f64 {
+    8.0 / f64::from(k.max(1e-3)) * pl.scale / 1000.0
 }
 
 /// Confirmation card of a sheet delete: what goes away with the sheet.
@@ -1129,7 +1162,14 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                         crop: cr,
                     })
                 }
-                None => st.pan = true,
+                None => {
+                    // a tag or a dimension of the plan under the pointer is edited, else the view pans
+                    let took = plan_of(def).is_some_and(|lv| {
+                        st.ann.bind(*v, lv, pl.scale);
+                        st.ann.press(ed, model_at(pl, def, to_m(p)), ann_r(pl, k), mods.shift)
+                    });
+                    st.pan = !took;
+                }
             }
         } else if let Some(kind) = hit(p) {
             if !st.sel.contains(&kind) {
@@ -1157,6 +1197,8 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                     _ => c[3] = m[1].max(c[1] + 0.2),
                 }
                 cd.crop = c;
+            } else if let (true, Some((_, pl, def))) = (st.ann.active(), &act) {
+                st.ann.moved(model_at(pl, def, to_m(p)));
             } else if let Some(g) = st.drag.as_mut() {
                 let pm = to_m(p);
                 let raw = [pm[0] - g.start[0], pm[1] - g.start[1]];
@@ -1172,6 +1214,11 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
     }
     if resp.drag_stopped() {
         st.pan = false;
+        if st.ann.active() {
+            if let Err(m) = st.ann.release(ed) {
+                ed.say(Severity::Refusal, m);
+            }
+        }
         if let Some(cd) = st.crop.take() {
             if let Some((v, pl, def)) = &act {
                 let cc = [
@@ -1193,6 +1240,26 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                 commit_move(ed, id, &g.items, g.delta);
             }
         }
+    }
+    if let (true, Some((v, pl, def))) = (resp.clicked(), &act) {
+        if let Some(p) = resp.interact_pointer_pos() {
+            if let Some(lv) = plan_of(def) {
+                st.ann.bind(*v, lv, pl.scale);
+                st.ann.click(ed, model_at(pl, def, to_m(p)), ann_r(pl, k), mods.shift);
+            }
+        }
+    }
+    if let (true, Some((v, pl, def))) = (resp.secondary_clicked(), &act) {
+        if let Some(p) = resp.interact_pointer_pos() {
+            if let Some(lv) = plan_of(def) {
+                st.ann.bind(*v, lv, pl.scale);
+                st.ann.pick(ed, lv, p, model_at(pl, def, to_m(p)), ann_r(pl, k));
+            }
+        }
+    }
+    if let Some((_, pl, def)) = &act {
+        st.ann.draw(ed, &painter, &|q| to_s(sheet_at(pl, def, q)), t);
+        st.ann.show_menu(ui, ed, ann_r(pl, k));
     }
     if resp.clicked() && act.is_none() {
         if let Some(p) = resp.interact_pointer_pos() {
@@ -1226,8 +1293,14 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         }
     }
     let keys_free = crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input();
+    if keys_free && act.is_some() && st.ann.has_selection() && ui.input(|i| i.key_pressed(egui::Key::Delete)) {
+        if let Err(m) = st.ann.delete(ed) {
+            ed.say(Severity::Refusal, m);
+        }
+    }
     if keys_free && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-        if st.active_vp.take().is_none() {
+        // the annotation under edit lets go first, then the viewport
+        if !st.ann.escape() && st.active_vp.take().is_none() {
             st.sel.clear();
         }
         st.crop = None;
