@@ -64,7 +64,8 @@ fn pressurise(p: &mut GProject, top: f64) {
 }
 
 /// The riser line nearest `a` (risers at `xs`, shifted with it) that runs through the slab of
-/// every storey clear of its holes and shafts: a turned core's well may cover the spot beside it.
+/// every storey clear of its holes, its shafts and its edge: a turned core's well may cover the
+/// spot beside it, and a stepped block's upper slabs end short of the lower ones.
 fn riser_spot(p: &GProject, a: P2, xs: &[f64]) -> P2 {
     let gap = rule("fire.riser_clear");
     let near = |r: &[P2], q: P2| {
@@ -76,7 +77,7 @@ fn riser_spot(p: &GProject, a: P2, xs: &[f64]) -> P2 {
             let l = &s.layout;
             xs.iter().all(|x| {
                 let r = (q.0 + x - xs[0], q.1);
-                (l.slab.is_empty() || inside(&l.slab, r))
+                (l.slab.is_empty() || (inside(&l.slab, r) && edge_dist(&l.slab, r) >= gap))
                     && !l.slab_holes.iter().any(|h| near(h, r))
                     && !l.shafts.iter().any(|h| near(&h.ring, r))
             })
@@ -133,6 +134,35 @@ pub(super) fn edge_dist(poly: &[P2], q: P2) -> f64 {
 /// A head stands in the room, clear of its walls by the least wall distance.
 pub(super) fn placeable(poly: &[P2], q: P2) -> bool {
     inside(poly, q) && edge_dist(poly, q) >= rule("fire.head_wall_min")
+}
+
+/// Lines a grid may gain along each axis to close a spot its heads leave open.
+const DENSER: usize = 3;
+
+/// The grid lines of a room and the heads on them. The grid is drawn for the room's box: where
+/// a bent or notched outline or a column takes heads away and leaves a spot open, the lines
+/// grow denser, by the fewest that close it, else by those that leave the least open.
+pub(super) fn head_grid(poly: &[P2], hz: &Hazard, cols: &[GColumn]) -> (Vec<f64>, Vec<f64>, Vec<P2>) {
+    let mut more: Vec<(usize, usize)> = (0..=DENSER).flat_map(|i| (0..=DENSER).map(move |j| (i, j))).collect();
+    more.sort_by_key(|m| m.0 + m.1);
+    let mut best: Option<(f64, (Vec<f64>, Vec<f64>, Vec<P2>))> = None;
+    for m in more {
+        let (xs, ys) = grid_clear(poly, hz, cols, m);
+        let heads: Vec<P2> = ys
+            .iter()
+            .flat_map(|y| xs.iter().map(move |x| (*x, *y)))
+            .filter(|q| placeable(poly, *q))
+            .filter_map(|q| clear_of_columns(cols, q))
+            .collect();
+        let (share, gap) = coverage_sq(poly, &heads, hz);
+        if best.as_ref().is_none_or(|b| share > b.0 + 1e-9) {
+            best = Some((share, (xs, ys, heads)));
+        }
+        if gap.is_none() {
+            break;
+        }
+    }
+    best.map(|b| b.1).unwrap_or_default()
 }
 
 /// The head grid of a box in the ordinary hazard class.
@@ -279,13 +309,7 @@ fn sprinklers(p: &mut GProject) {
             })
             .map(|(i, r)| {
                 let hz = st.rooms.get(i).map_or(Hazard::class(super::fire_check::ORDINARY), |x| hazard_of(x.kind));
-                let (xs, ys) = grid_clear(&r.polygon, &hz, cols);
-                let heads = ys
-                    .iter()
-                    .flat_map(|y| xs.iter().map(move |x| (*x, *y)))
-                    .filter(|q| placeable(&r.polygon, *q))
-                    .filter_map(|q| clear_of_columns(cols, q))
-                    .collect();
+                let (xs, ys, heads) = head_grid(&r.polygon, &hz, cols);
                 Cell { room: i, poly: r.polygon.clone(), xs, ys, hz, heads }
             })
             .collect();

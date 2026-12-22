@@ -68,14 +68,14 @@ fn rows_keep_off_the_columns() {
     let hz = Hazard::class(ORDINARY);
     let (_, ys0) = grid_for(&bbox(&room), &hz);
     let col = GColumn { at: (6.0, ys0[1]), rotation: 0.0, section: (0.4, 0.4) };
-    let (xs, ys) = grid_clear(&room, &hz, std::slice::from_ref(&col));
+    let (xs, ys) = grid_clear(&room, &hz, std::slice::from_ref(&col), (0, 0));
     let pad = rule("fire.column_clear") + 0.2;
     assert!(ys.iter().all(|y| (y - col.at.1).abs() >= pad - 1e-9), "{ys:?}");
     let hs: Vec<P2> = heads(&room, (xs, ys)).into_iter().filter_map(|q| clear_of_columns(std::slice::from_ref(&col), q)).collect();
     let (share, gap) = coverage_sq(&room, &hs, &hz);
     assert!(share == 1.0 && gap.is_none(), "{share} {gap:?}");
     // with no column the grid is the plain one
-    assert_eq!(grid_clear(&room, &hz, &[]).1, ys0);
+    assert_eq!(grid_clear(&room, &hz, &[], (0, 0)).1, ys0);
 }
 
 /// The coverage test finds the corner a missing head leaves.

@@ -1052,8 +1052,9 @@ pub(crate) fn plumb(spec: &ProjectSpec, p: &mut GProject) -> usize {
     for r in &runs {
         space.add(r);
     }
+    let mut undrained = 0;
     if !used.is_empty() {
-        risers_and_mains(p, &mut space, &used, &pk, &mut runs);
+        undrained = risers_and_mains(p, &mut space, &used, &pk, &mut runs);
     }
     into_shaft(p, &mut space, &mut runs);
     // slab holes where a run crosses a slab upright
@@ -1077,6 +1078,9 @@ pub(crate) fn plumb(spec: &ProjectSpec, p: &mut GProject) -> usize {
         }
     }
     drop(space);
+    if undrained > 0 {
+        p.services.issues.push(format!("drains: {undrained} stack(s) reach no building drain: no clear way under the ground slab"));
+    }
     svc::add_holes(p, &holes);
     p.services.water = runs;
     p.services.links.extend(links);
@@ -1234,8 +1238,9 @@ fn add_drains(space: &mut Space<'_>, p: &GProject, k: usize, room: &Room, fx: &[
 }
 
 /// The verticals of every cluster sized storey by storey, and under the ground slab the cold
-/// and hot mains to a capped inlet and the building drain to a capped outlet.
-fn risers_and_mains(p: &GProject, space: &mut Space<'_>, used: &[&Cluster], pk: &Peak, runs: &mut Vec<GRun>) {
+/// and hot mains to a capped inlet and the building drain to a capped outlet. Returns the
+/// stacks that reach no building drain.
+fn risers_and_mains(p: &GProject, space: &mut Space<'_>, used: &[&Cluster], pk: &Peak, runs: &mut Vec<GRun>) -> usize {
     let mut cw_feet = vec![];
     let mut hw_feet = vec![];
     let mut drain_feet = vec![];
@@ -1318,18 +1323,22 @@ fn risers_and_mains(p: &GProject, space: &mut Space<'_>, used: &[&Cluster], pk: 
         .iter()
         .filter_map(|c| c.joins.iter().filter_map(|j| j.stack_z).reduce(f64::min))
         .collect();
-    if let Some(r) = comb(space, SvcSys::Sanitary, &drain_feet, under_drain(), true, &|du| norms().waste_peak(pk.use_, du), &foot) {
+    let r = building_drains(space, &drain_feet, &|du| norms().waste_peak(pk.use_, du), &foot);
+    let mut joined = 0;
+    if !r.is_empty() {
         // join each stack bottom to its branch: the branch starts at (x, y, z_top); extend the
         // stack down from its lowest join to there
         for (cl, top) in used.iter().filter(|c| c.joins.iter().any(|j| j.stack_z.is_some())).zip(&tops) {
             let xy = cl.stack();
             if let Some(b) = r.iter().find(|b| (b.points[0].0 - xy.0).abs() < 1e-9 && (b.points[0].1 - xy.1).abs() < 1e-9) {
+                joined += 1;
                 let z0 = b.points[0].2;
                 runs.push(vertical(SvcSys::Sanitary, 0, PipeMaterial::Pvc, cl.stack_dn, xy, z0, *top));
             }
         }
         runs.extend(r);
     }
+    drain_feet.len() - joined
 }
 
 /// Moves the long uprights of the wet-room stacks into the core riser shaft: each keeps its
@@ -1415,6 +1424,26 @@ fn into_shaft(p: &GProject, space: &mut Space<'_>, runs: &mut [GRun]) {
 /// the way into the room from its cluster, the cluster's widest vertical radius and the pipe
 /// of the vertical when it is not the branch's own.
 type Feed = ((f64, f64), f64, f64, (f64, f64), f64, Option<(PipeMaterial, u32)>);
+
+/// The building drain, or several: where no one line under the slab collects every stack, the
+/// stacks part in halves along the building, each half with its own drain and outlet, down to
+/// a drain per stack.
+fn building_drains(space: &mut Space<'_>, feet: &[Feed], peak: &dyn Fn(f64) -> f64, foot: &R) -> Vec<GRun> {
+    if let Some(r) = comb(space, SvcSys::Sanitary, feet, under_drain(), true, peak, foot) {
+        return r;
+    }
+    if feet.len() < 2 {
+        return vec![];
+    }
+    let b = svc::bbox(&feet.iter().map(|f| f.0).collect::<Vec<_>>());
+    let along_x = b[2] - b[0] >= b[3] - b[1];
+    let mut by = feet.to_vec();
+    by.sort_by(|p, q| if along_x { p.0 .0.total_cmp(&q.0 .0) } else { p.0 .1.total_cmp(&q.0 .1) });
+    let (one, two) = by.split_at(by.len() / 2);
+    let mut out = building_drains(space, one, peak, foot);
+    out.extend(building_drains(space, two, peak, foot));
+    out
+}
 
 /// Under the ground slab: a main along one plan axis at a line chosen clear of everything,
 /// a branch square to it from each foot, the main on to a capped end beyond the outline.
