@@ -208,7 +208,7 @@ fn crossings(mut hits: Vec<(f32, bool)>) -> usize {
     let mut at: Vec<(f32, bool, bool)> = vec![];
     for (t, out) in hits {
         match at.last_mut() {
-            Some(l) if t - l.0 < 1e-5 => {
+            Some(l) if t - l.0 < 1e-4 => {
                 l.1 |= !out;
                 l.2 |= out;
             }
@@ -285,7 +285,7 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
             }
             // entered a solid before the box and not out of it at the point: its section face
             // covers what is inside (an open sheet has nothing behind the point)
-            behind && crossings(before) % 2 == 1
+            crossings(before) % 2 == 1 && (behind || on_surface(p, &c.tris))
         })
     };
     let visible = |p: Vec3| seen(p, None);
