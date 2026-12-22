@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-// Fullscreen passes: depth-based ambient-light shading and frame output to the window.
+// Fullscreen passes: depth-based ambient occlusion (GTAO) and frame output to the window.
 
 // depth read as a plain float texture: GL has no texel load from depth textures
 @group(1) @binding(0) var depth_tex: texture_2d<f32>;
@@ -28,8 +28,35 @@ fn depth_px(p: vec2<i32>) -> f32 {
     return textureLoad(depth_tex, clamp(p, vec2<i32>(0), s), 0).x;
 }
 
-// Hemisphere sampling in world coordinates: normal from neighbouring depth points (the side
-// with the smaller jump), kernel rotation by per-pixel noise; the main pass does the blur.
+// Ground-truth ambient occlusion (Jimenez et al. 2016, "Practical Realtime Strategies for Accurate
+// Indirect Occlusion"), written for this renderer in world coordinates. Per pixel one slice through
+// the view ray along a noise-turned screen direction; the horizon on each side comes from a short
+// march over the depth buffer, and the cosine-weighted visible arc is integrated in closed form.
+// The falloff towards the radius and the lowest-horizon start follow XeGTAO (MIT, see NOTICE).
+// The main pass does the blur; the accumulating still frame averages the slices.
+const GTAO_PI: f32 = 3.14159265;
+
+// Largest cosine of the horizon angle (against the view vector) along one screen direction.
+fn gtao_horizon(p: vec3<f32>, v: vec3<f32>, px: vec2<f32>, sdir: vec2<f32>, rpx: f32, r: f32, jit: f32, steps: i32, low: f32) -> f32 {
+    var c = low;
+    let near_r = r * 0.385;
+    let span = r * 0.615;
+    for (var j = 0; j < steps; j = j + 1) {
+        let t = (f32(j) + jit) / f32(steps);
+        let s = max(t * t * rpx, f32(j) + 1.0);
+        let at = floor(px + sdir * s) + 0.5;
+        let sd = depth_px(vec2<i32>(at));
+        if (sd <= 0.0) { continue; }
+        let h = world_at(at, sd) - p;
+        let dl = length(h);
+        if (dl < 1e-4) { continue; }
+        // beyond the radius a sample says nothing (thin things do not cast far shadows)
+        let w = clamp(1.0 - (dl - near_r) / span, 0.0, 1.0);
+        c = max(c, mix(low, dot(h / dl, v), w));
+    }
+    return c;
+}
+
 @fragment
 fn fs_ssao(i: FOut) -> @location(0) vec4<f32> {
     let k = u.view.z;
@@ -50,41 +77,39 @@ fn fs_ssao(i: FOut) -> @location(0) vec4<f32> {
     var n = normalize(cross(dx, dy));
     let to_eye = u.eye.xyz - p;
     if (dot(n, to_eye) < 0.0) { n = -n; }
+    let v = normalize(to_eye);
     let dist = eye_len(p);
-    // the samples of a still realistic frame reach from the corner's crease to the room's scale:
-    // their mean is a contact shadow with a wide soft skirt
+    // a still realistic frame reaches from the corner's crease to the room's scale
     let wide = select(1.0, 1.0 + 3.0 * fract(u.post.z * 0.618034), hdr_out() && u.post.z > 0.5);
     let reach = select(1.0, u.grade[4].x, u.grade[4].x > 0.0);
     let radius = clamp(dist * 0.035, 0.25, 0.9) * wide * reach;
-    let t = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0), abs(n.x) > 0.8);
-    let b1 = normalize(cross(n, t));
-    let b2 = cross(n, b1);
-    // interleaved gradient noise (published, Jimenez 2014); golden-angle spiral of samples below
-    let noise = sample_turn(fract(52.9829189 * fract(dot(i.clip.xy, vec2<f32>(0.06711056, 0.00583715)))));
-    let count = select(6, 10, u.params.z > 1.5);
-    var occ = 0.0;
-    for (var j = 0; j < count; j = j + 1) {
-        let fj = f32(j);
-        let a = (fj + noise) * 2.39996323;
-        let r = sqrt((fj + 0.5) / f32(count));
-        let h = sqrt(1.0 - r * r);
-        let len = radius * mix(0.2, 1.0, fract(fj * 0.618034 + noise));
-        let dir = b1 * (cos(a) * r) + b2 * (sin(a) * r) + n * h;
-        let sp = p + dir * len;
-        let c = u.view_proj * vec4<f32>(sp, 1.0);
-        let ndc = c.xy / c.w;
-        let spx = vec2<f32>((ndc.x * 0.5 + 0.5) * u.view.x, (0.5 - ndc.y * 0.5) * u.view.y);
-        let sd = depth_px(vec2<i32>(spx));
-        if (sd <= 0.0) { continue; }
-        let q = world_at(spx, sd);
-        let dq = eye_len(q);
-        let ds = eye_len(sp);
-        if (dq < ds - 0.02) {
-            occ = occ + smoothstep(0.0, 1.0, radius / max(abs(dist - dq), 1e-3));
-        }
-    }
+    // two interleaved-gradient noises (Jimenez 2014): the slice's turn and the steps' offset
+    let n1 = sample_turn(fract(52.9829189 * fract(dot(i.clip.xy, vec2<f32>(0.06711056, 0.00583715)))));
+    let n2 = sample_turn(fract(52.9829189 * fract(dot(i.clip.xy, vec2<f32>(0.00583715, 0.06711056)))));
+    let phi = n1 * GTAO_PI;
+    let sdir = vec2<f32>(cos(phi), sin(phi));
+    // the slice direction in the world: one screen step at the pixel's own depth, made square to the view
+    let step_w = world_at(pc + sdir * 4.0, d) - p;
+    var dirw = step_w - v * dot(step_w, v);
+    if (length(dirw) < 1e-6) { return vec4<f32>(1.0); }
+    dirw = normalize(dirw);
+    let axis = normalize(cross(dirw, v));
+    let proj = n - axis * dot(n, axis);
+    let pl2 = length(proj);
+    if (pl2 < 1e-4) { return vec4<f32>(1.0); }
+    let gam = select(-1.0, 1.0, dot(proj, dirw) >= 0.0) * acos(clamp(dot(proj, v) / pl2, -1.0, 1.0));
+    let rpx = clamp(radius * 4.0 / max(length(step_w), 1e-6), 4.0, 0.2 * u.view.y);
+    // steps per side: 3 on the cheap level, 5 on the others (the old kernel's 6 and 10 depth reads)
+    let steps = select(3, 5, u.params.z > 1.5);
+    let c1 = gtao_horizon(p, v, pc, sdir, rpx, radius, n2, steps, sin(gam));
+    let c0 = gtao_horizon(p, v, pc, -sdir, rpx, radius, n2, steps, -sin(gam));
+    let h1 = gam + min(acos(clamp(c1, -1.0, 1.0)) - gam, 0.5 * GTAO_PI);
+    let h0 = gam + max(-acos(clamp(c0, -1.0, 1.0)) - gam, -0.5 * GTAO_PI);
+    let sg = sin(gam);
+    let cg = cos(gam);
+    let vis = pl2 * 0.25 * ((cg + 2.0 * h0 * sg - cos(2.0 * h0 - gam)) + (cg + 2.0 * h1 * sg - cos(2.0 * h1 - gam)));
     let strength = select(1.0, u.grade[4].y, u.grade[4].w > 0.5);
-    let ao = clamp(1.0 - occ / f32(count) * 1.15 * strength, 0.0, 1.0);
+    let ao = clamp(1.0 - (1.0 - clamp(vis, 0.0, 1.0)) * strength, 0.0, 1.0);
     return vec4<f32>(ao, ao, ao, 1.0);
 }
 

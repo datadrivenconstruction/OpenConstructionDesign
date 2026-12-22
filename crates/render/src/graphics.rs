@@ -57,16 +57,16 @@ pub enum Tier {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AoMode {
     Off,
-    /// 6 samples, half resolution.
+    /// 3 horizon steps per side, half resolution.
     Low,
-    /// 10 samples, half resolution.
+    /// 5 horizon steps per side, half resolution.
     High,
-    /// 10 samples, full resolution.
+    /// 5 horizon steps per side, full resolution.
     Ultra,
 }
 
 impl AoMode {
-    /// `FrameUniforms::params[2]`: 0 off, 1 six samples, 2 ten samples and the wide shadow filter.
+    /// `FrameUniforms::params[2]`: 0 off, 1 three horizon steps per side, 2 five steps and the wide shadow filter.
     pub fn code(self) -> f32 {
         match self {
             Self::Off => 0.0,

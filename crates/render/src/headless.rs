@@ -1087,6 +1087,131 @@ mod tests {
         assert!(anim <= plain * k + 0.5, "{:?}: static {plain:.2} ms, with timeline {anim:.2} ms", v.class);
     }
 
+    /// Allowed cost of a frame with occlusion over one without, as a factor, per adapter class and
+    /// level. Measured on the kernel it replaced (`gtao_cost_over_none`, main before the change);
+    /// GTAO may not cost more.
+    fn ao_cost_budget(class: crate::perf::GpuClass, mode: crate::graphics::AoMode) -> f64 {
+        use crate::graphics::AoMode;
+        let full = match mode {
+            AoMode::Ultra => 1.6,
+            AoMode::High => 1.3,
+            _ => 1.2,
+        };
+        match class {
+            // software rasterisation shades every pixel on the CPU: the pass costs what it reads
+            crate::perf::GpuClass::Cpu => full * 2.0,
+            crate::perf::GpuClass::Integrated | crate::perf::GpuClass::Discrete => full,
+        }
+    }
+
+    #[test]
+    fn ao_cost_budget_grows_with_the_level() {
+        use crate::graphics::AoMode;
+        use crate::perf::GpuClass::{Cpu, Discrete};
+        assert!(ao_cost_budget(Discrete, AoMode::Low) <= ao_cost_budget(Discrete, AoMode::High));
+        assert!(ao_cost_budget(Discrete, AoMode::High) <= ao_cost_budget(Discrete, AoMode::Ultra));
+        assert!(ao_cost_budget(Cpu, AoMode::Low) > ao_cost_budget(Discrete, AoMode::Low));
+    }
+
+    /// Two walls and a floor meeting in a corner, seen from the open side.
+    fn corner_room() -> (Scene, OrbitCamera) {
+        let quad = |element, p: [[f32; 3]; 4]| SceneMesh { element, tag: 0, positions: p.to_vec(), triangles: vec![[0, 1, 2], [0, 2, 3]] };
+        let s = Scene::new(vec![
+            quad(1, [[0., 0., 0.], [8., 0., 0.], [8., 8., 0.], [0., 8., 0.]]),
+            quad(2, [[0., 0., 0.], [0., 8., 0.], [0., 8., 3.], [0., 0., 3.]]),
+            quad(3, [[0., 0., 0.], [8., 0., 0.], [8., 0., 3.], [0., 0., 3.]]),
+        ]);
+        let base = OrbitCamera { target: Vec3::new(2.0, 2.0, 0.8), pitch: 0.55, distance: 13.0, scene_radius: 8.0, ..Default::default() };
+        // the yaw that puts the eye furthest into the open quadrant, whatever the camera's convention
+        let side = |y: f32| {
+            let e = OrbitCamera { yaw: y, ..base }.eye();
+            e.x + e.y
+        };
+        let yaw = (0..64).map(|k| k as f32 * 0.1 - 3.2).max_by(|a, b| side(*a).total_cmp(&side(*b))).unwrap();
+        (s, OrbitCamera { yaw, ..base })
+    }
+
+    /// Mean of the 3x3 pixels around the world point, summed over the colour channels.
+    fn lum_at(img: &[u8], cam: &OrbitCamera, size: (u32, u32), p: Vec3) -> f32 {
+        let c = cam.view_proj(size.0 as f32 / size.1 as f32) * p.extend(1.0);
+        let (cx, cy) = (((c.x / c.w * 0.5 + 0.5) * size.0 as f32) as i32, ((0.5 - c.y / c.w * 0.5) * size.1 as f32) as i32);
+        let mut sum = 0.0;
+        for (dx, dy) in (-1..=1).flat_map(|x| (-1..=1).map(move |y| (x, y))) {
+            let (x, y) = ((cx + dx).clamp(0, size.0 as i32 - 1) as usize, (cy + dy).clamp(0, size.1 as i32 - 1) as usize);
+            let k = (y * size.0 as usize + x) * 4;
+            sum += f32::from(img[k]) + f32::from(img[k + 1]) + f32::from(img[k + 2]);
+        }
+        sum / 9.0
+    }
+
+    /// At every level the occlusion darkens the floor beside a wall and leaves an open floor
+    /// alone (a flat surface must not occlude itself).
+    #[test]
+    fn gtao_darkens_a_crease_and_leaves_an_open_floor() {
+        use crate::graphics::{frame_fx, ladder, AoMode, Budgets, Limits, Tier};
+        let (s, cam) = corner_room();
+        let size = (256, 160);
+        let Ok(mut v) = Views::new(&s, 1, size) else { return };
+        let b = Budgets::of(Tier::Balanced, v.class);
+        let base = frame_fx(crate::VisualStyle::ShadedEdges, &b, &ladder(&b)[0], &Limits::default(), false);
+        let mut shot = |mode: AoMode| {
+            let mut fx = base;
+            fx.ao = mode;
+            if mode != AoMode::Off {
+                fx.ao_alloc = mode;
+            }
+            v.fx = Some(fx);
+            for _ in 0..crate::perf::LADDER as usize + 3 {
+                v.frame(std::slice::from_ref(&cam));
+            }
+            v.frame(std::slice::from_ref(&cam)).remove(0)
+        };
+        let off = shot(AoMode::Off);
+        let (crease, open) = (Vec3::new(0.4, 3.0, 0.0), Vec3::new(5.5, 5.5, 0.0));
+        for mode in [AoMode::Low, AoMode::High, AoMode::Ultra] {
+            let on = shot(mode);
+            let dark = lum_at(&off, &cam, size, crease) - lum_at(&on, &cam, size, crease);
+            let flat = (lum_at(&off, &cam, size, open) - lum_at(&on, &cam, size, open)).abs();
+            assert!(dark >= 15.0, "{mode:?}: the crease darkens by {dark:.1} (sum of channels)");
+            assert!(flat <= 12.0, "{mode:?}: the open floor changes by {flat:.1}");
+        }
+    }
+
+    /// A frame with occlusion costs at most the level's factor over one without, per adapter class.
+    /// Prints `AO-COST` lines: the same test on main measures the kernel this one replaced.
+    #[test]
+    fn gtao_cost_over_none() {
+        use crate::graphics::{frame_fx, ladder, AoMode, Budgets, Limits, Tier};
+        let s = crate::synth::generate(&crate::synth::SynthSpec { elements: 10_000, ..Default::default() });
+        let Ok(mut v) = Views::new(&s, 1, (512, 288)) else { return };
+        v.r.redraw_at_rest = true;
+        let mut cam = OrbitCamera::default();
+        cam.fit(&s.bounds.unwrap(), 512.0 / 288.0);
+        let class = v.class;
+        let b = Budgets::of(Tier::Balanced, class);
+        let base = frame_fx(crate::VisualStyle::ShadedEdges, &b, &ladder(&b)[0], &Limits::default(), false);
+        let mut run = |mode: AoMode| {
+            let mut fx = base;
+            fx.ao = mode;
+            fx.ao_alloc = AoMode::Ultra;
+            v.fx = Some(fx);
+            let t = Instant::now();
+            for _ in 0..20 {
+                v.frame(std::slice::from_ref(&cam));
+            }
+            t.elapsed().as_secs_f64() * 1000.0 / 20.0
+        };
+        run(AoMode::Off);
+        let off = (0..5).map(|_| run(AoMode::Off)).fold(f64::MAX, f64::min);
+        for mode in [AoMode::Low, AoMode::High, AoMode::Ultra] {
+            run(mode);
+            let on = (0..5).map(|_| run(mode)).fold(f64::MAX, f64::min);
+            let k = ao_cost_budget(class, mode);
+            eprintln!("AO-COST {class:?} {mode:?} budget {k}: none {off:.2} ms, with {on:.2} ms");
+            assert!(on <= off * k + 0.5, "{class:?} {mode:?}: none {off:.2} ms, with {on:.2} ms");
+        }
+    }
+
     /// One quad facing the camera, element 3.
     fn facing_quad() -> (Scene, OrbitCamera) {
         let s = Scene::new(vec![SceneMesh {
