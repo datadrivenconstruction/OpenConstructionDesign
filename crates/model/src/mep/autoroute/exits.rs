@@ -310,7 +310,8 @@ mod tests {
             let (x0, x1) = (5.0 - h - 0.3, 5.0 + h + 0.3);
             Blocks(vec![side(x0, 5.0 - h, y - h - 0.3, y + h + 0.3), side(5.0 + h, x1, y - h - 0.3, y + h + 0.3), side(x0, x1, y + h, y + h + 0.3), side(x0, x1, y - h - 0.3, y - h)])
         };
-        let ok = |b: &Blocks| b.way_up(&e[0], &at(5.0, 0.9), (0.0, 2.4), &room);
+        // a room no wider than the run itself: it cannot go aside below the beams
+        let ok = |b: &Blocks| b.way_up(&e[0], &at(5.0, 0.9), (0.0, 2.4), &|p| (4.9..5.1).contains(&p.0));
         assert!(!ok(&pit(0.3)) && e[0].leg > 0.15, "boxed in at the top");
         assert!(ok(&pit(2.0 * e[0].leg + 0.5)), "room to turn");
     }

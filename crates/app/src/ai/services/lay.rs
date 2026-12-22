@@ -264,7 +264,7 @@ impl Run<'_, '_, '_> {
             if self.b.rooms[i].drop.unwrap_or(0.0).max(2.4) < h + 0.2 {
                 continue;
             }
-            let fit = Fit { hosted: u.wall.is_some(), outer, piece: Some(piece), piped: u.wall.is_some(), ..Fit::default() };
+            let fit = piece.unit_fit(outer);
             if let Some(s) = self.b.spread(i, 1, (w, d), &fit, &[]).first() {
                 hit = Some((i, *s));
                 break;

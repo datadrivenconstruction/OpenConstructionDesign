@@ -205,6 +205,16 @@ enum Stand {
     Floor(f64),
 }
 
+impl Piece {
+    /// What plant asks of its place: a unit on a wall a way for its pipes; one on the floor
+    /// stands where the plant room has the place, as before any pipe is asked, so the risers and
+    /// mains that come after it are planned from where it always stood.
+    fn unit_fit(self, outer: bool) -> Fit {
+        let on_wall = matches!(self.stand, Stand::Hung(_));
+        Fit { hosted: on_wall, outer, piece: on_wall.then_some(self), piped: on_wall, ..Fit::default() }
+    }
+}
+
 const fn hung(family: &'static str, ty: &'static str, z: f64) -> Option<Piece> {
     Some(Piece { family, ty, stand: Stand::Hung(z) })
 }
@@ -1225,6 +1235,36 @@ mod tests {
         assert!(!up(9.55, &entry) && up(10.5, &entry));
         assert!(!up(10.5, &radiator), "its pipes are at its ends");
         assert!(up(10.7, &radiator), "no farther off than its own pipe needs");
+    }
+
+    /// Plant on the floor stands where it stood before pipes were asked; on a wall its pipes
+    /// choose.
+    #[test]
+    fn plant_on_the_floor_keeps_its_place() {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let layer = ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+        let wall_type = m.add_wall_type("W", &[layer]).unwrap();
+        let wall = ddc_model::WallSpec { a: (0.0, -0.1), b: (8.0, -0.1), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+        let wall = m.add_wall(&wall).unwrap();
+        let glass = ddc_model::OpeningSpec { along: 1.0, width: 6.0, sill: 0.0, height: 2.4, kind: "window".into() };
+        m.add_opening(wall, &glass).unwrap();
+        let pump = Piece { family: "Fire Pump", ty: "Booster", stand: Stand::Floor(0.9) };
+        let entry = hung("Water Entry", "Metered", 0.9).unwrap();
+        let exits = [pump, entry].map(|p| ((p.family, p.ty), m.mep_exits(p.family, p.ty, 0.0).unwrap()));
+        let outer = vec![(0.0, 0.0), (8.0, 0.0), (8.0, 4.0), (0.0, 4.0)];
+        let area = Area { room: None, name: String::new(), label: "Plant".into(), outer, holes: vec![], area: 32.0, height: None };
+        let place = |ways: Ways, p: Piece, size: (f64, f64)| {
+            let room = Room { level: 0, drop: Some(2.3), area: area.clone(), kinds: vec![], air: 0.0, heat: 0.0, cool: 0.0, conditioned: true };
+            let mut l = bare();
+            l.walls = vec![Wall { id: wall, a: (0.0, -0.1), b: (8.0, -0.1), half: 0.1 }];
+            let mut b = Building { levels: vec![l], rooms: vec![room], ways, guessed: true };
+            b.spread(0, 1, size, &p.unit_fit(false), &[]).first().map(|s| s.p)
+        };
+        let ways = || Ways { blocks: m.mep_blocks().unwrap(), exits: exits.clone().into(), mains: vec![] };
+        assert_eq!(place(ways(), pump, (2.4, 0.9)), place(Ways::default(), pump, (2.4, 0.9)));
+        let (asked, before) = (place(ways(), entry, (0.6, 0.35)), place(Ways::default(), entry, (0.6, 0.35)));
+        assert!(asked.is_some() && asked != before, "{asked:?} {before:?}");
     }
 
     #[test]
