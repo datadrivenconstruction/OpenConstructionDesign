@@ -12,6 +12,11 @@ use web_time::Instant;
 
 pub use ddc_io::job::{Progress, CANCELLED};
 
+// the state machine behind `Job::spawn_steps`: a job that yields every frame in the browser
+#[path = "jobs_steps.rs"]
+pub mod steps;
+pub use steps::{Step, Stepper};
+
 /// State of a job seen from the UI thread.
 #[derive(Debug, PartialEq)]
 pub enum Poll<T> {
@@ -213,6 +218,9 @@ pub struct Job<T> {
     /// The browser has no threads: the work waits until a frame has shown its card, then runs.
     #[cfg(target_arch = "wasm32")]
     deferred: Option<(bool, Box<dyn FnOnce() + Send>)>,
+    /// A cooperative job: a frame's worth of steps per poll, the result goes out through the sender.
+    #[cfg(target_arch = "wasm32")]
+    stepper: Option<(Stepper<T>, std::sync::mpsc::Sender<Result<T, String>>)>,
 }
 
 impl<T: Send + 'static> Job<T> {
@@ -248,6 +256,7 @@ impl<T: Send + 'static> Job<T> {
                 started: Instant::now(),
                 eta: Eta::default(),
                 deferred: Some((false, run)),
+                stepper: None,
             };
         }
         #[cfg(not(target_arch = "wasm32"))]
@@ -282,6 +291,37 @@ impl<T: Send + 'static> Job<T> {
             eta: Eta::default(),
             #[cfg(target_arch = "wasm32")]
             deferred: None,
+            #[cfg(target_arch = "wasm32")]
+            stepper: None,
+        }
+    }
+
+    /// A job written as small steps (see [`Stepper`]): on a thread it runs them all; in the
+    /// browser each frame runs steps for [`steps::FRAME_BUDGET`] and yields, so the card repaints,
+    /// progress moves and Cancel is read between steps. Both give the same result. `make` gets the
+    /// job's progress and returns the stepper (`steps::for_each` is the usual one).
+    pub fn spawn_steps<F>(title: &'static str, make: F) -> Self
+    where
+        F: FnOnce(&Arc<Progress>) -> Stepper<T> + Send + 'static,
+    {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            Self::spawn(title, move |c| make(c).run_all())
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let ctl = Progress::new();
+            let (tx, rx) = channel();
+            let stepper = make(&ctl);
+            Self {
+                title,
+                ctl,
+                rx,
+                started: Instant::now(),
+                eta: Eta::default(),
+                deferred: None,
+                stepper: Some((stepper, tx)),
+            }
         }
     }
 }
@@ -555,6 +595,14 @@ impl<T> Job<T> {
                 return Poll::Running;
             }
             run();
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some((s, tx)) = self.stepper.as_mut() {
+            let t0 = Instant::now();
+            if let Some(r) = s.frame(steps::FRAME_BUDGET, &mut || t0.elapsed().as_secs_f64()) {
+                let _ = tx.send(r);
+                self.stepper = None;
+            }
         }
         let t = self.elapsed();
         let f = self.fraction();

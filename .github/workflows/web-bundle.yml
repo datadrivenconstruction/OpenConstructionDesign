@@ -57,6 +57,20 @@ jobs:
           name: share-shots
           path: ${{ runner.temp }}/shots
           retention-days: 14
+      # size budget runs inside build_bundle.sh (tools/web/size_budget.json); this is the timing of the same bundle
+      - name: headless timing (first frame, longest main-thread task)
+        timeout-minutes: 15
+        continue-on-error: true # measuring only until the first numbers are in tools/web/measure_ledger.jsonl
+        run: |
+          pip install playwright brotli
+          python3 -m playwright install --with-deps chromium
+          python3 tools/web/measure.py --pkg dist/web-editor --check | tee measure.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-editor-measure
+          path: measure.json
+          retention-days: 14
+        if: always()
       - uses: actions/upload-artifact@v4
         with:
           name: web-editor
