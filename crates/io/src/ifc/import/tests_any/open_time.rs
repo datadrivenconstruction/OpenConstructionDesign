@@ -369,3 +369,51 @@ fn open_time_of_big_files_per_stage_own_export_scaling() {
         report(&name, src.len() as f64 / 1e6, &o);
     }
 }
+
+/// A foreign file of `n` groups of solids as other tools write them: a faceted brep, a polygonal
+/// face set, an extrusion with a half-space clip and an extrusion with a boolean difference.
+fn foreign_solids(n: usize) -> String {
+    let mut b = B::new();
+    for k in 0..n {
+        let at = |i: usize| [(k % 60) as f64 * 8.0 + i as f64 * 2.0, (k / 60) as f64 * 3.0, 0.0];
+        let fs = b.cube_faces();
+        let l: Vec<String> = fs.iter().map(|f| format!("#{f}")).collect();
+        let sh = b.add(&format!("IFCCLOSEDSHELL(({}))", l.join(",")));
+        let br = b.add(&format!("IFCFACETEDBREP(#{sh})"));
+        b.body("IFCFURNISHINGELEMENT", "brep", at(0), &[br], ",$,$");
+        let p = b.cube_points();
+        let faces: Vec<String> = [[1, 4, 3, 2], [5, 6, 7, 8], [1, 2, 6, 5], [2, 3, 7, 6], [3, 4, 8, 7], [4, 1, 5, 8]]
+            .iter()
+            .map(|q| format!("#{}", b.add(&format!("IFCINDEXEDPOLYGONALFACE(({},{},{},{}))", q[0], q[1], q[2], q[3]))))
+            .collect();
+        let pf = b.add(&format!("IFCPOLYGONALFACESET(#{p},.T.,({}),$)", faces.join(",")));
+        b.body("IFCFURNISHINGELEMENT", "poly", at(1), &[pf], ",$,$");
+        let pr = b.rect([1.0, 1.0], 2.0, 2.0);
+        let pos = b.axis3([0.0; 3], None, None);
+        let x = b.extrude(pr, pos, 3.0);
+        let pa = b.axis3([0.0, 0.0, 2.0], Some([-0.2, 0.0, 1.0]), None);
+        let plane = b.add(&format!("IFCPLANE(#{pa})"));
+        let hs = b.add(&format!("IFCHALFSPACESOLID(#{plane},.F.)"));
+        let cl = b.add(&format!("IFCBOOLEANCLIPPINGRESULT(.DIFFERENCE.,#{x},#{hs})"));
+        b.body("IFCFURNISHINGELEMENT", "clip", at(2), &[cl], ",$,$");
+        let pr = b.rect([1.0, 1.0], 2.0, 2.0);
+        let hole = b.rect([1.0, 1.0], 0.6, 0.6);
+        let (pos, pos2) = (b.axis3([0.0; 3], None, None), b.axis3([0.0, 0.0, 0.5], None, None));
+        let (x1, x2) = (b.extrude(pr, pos, 3.0), b.extrude(hole, pos2, 1.0));
+        let df = b.add(&format!("IFCBOOLEANRESULT(.DIFFERENCE.,#{x1},#{x2})"));
+        b.body("IFCFURNISHINGELEMENT", "diff", at(3), &[df], ",$,$");
+    }
+    b.finish("IFC4")
+}
+
+/// Open time of foreign solids at three sizes.
+#[test]
+fn open_time_of_big_files_per_stage_foreign_solids_scaling() {
+    for n in [150usize, 300, 600] {
+        let src = foreign_solids(n);
+        let name = format!("solids{n}");
+        let o = open(&name, &src);
+        report(&name, src.len() as f64 / 1e6, &o);
+        assert!(o.elems >= 4 * n, "the products came in: {} of {}", o.elems, 4 * n);
+    }
+}

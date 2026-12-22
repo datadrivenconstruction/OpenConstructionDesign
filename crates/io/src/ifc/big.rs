@@ -296,6 +296,61 @@ mod tests {
         let _ = ddc_model::fs::remove_file(&p);
     }
 
+    /// Every row of the tables an import writes, as text, in row order; GlobalIds and values
+    /// are in it, the source's file stamp (a path and a time) is not.
+    fn dump(m: &Model) -> Vec<String> {
+        let mut out = vec![];
+        for t in [
+            "level", "wall_type", "wall_type_layer", "wall", "opening", "slab", "slab_vertex", "room", "mesh",
+            "mesh_geo", "comp_family", "comp_type", "comp", "comp_qty", "solid", "prop", "pparam", "material", "element",
+        ] {
+            let has: i64 = m
+                .sql()
+                .query_row("SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1", [t], |r| r.get(0))
+                .unwrap();
+            if has == 0 {
+                continue;
+            }
+            let mut st = m.sql().prepare(&format!("SELECT * FROM {t} ORDER BY rowid")).unwrap();
+            let n = st.column_count();
+            let rows = st
+                .query_map([], |r| {
+                    Ok((0..n).map(|i| format!("{:?}", r.get_ref(i).unwrap())).collect::<Vec<_>>().join("|"))
+                })
+                .unwrap();
+            out.extend(rows.map(|r| format!("{t}: {}", r.unwrap())));
+        }
+        out
+    }
+
+    /// The command line and the window read a file the same way; a file of walls, openings,
+    /// components, solids and properties gives the same model on both paths.
+    #[test]
+    fn the_whole_file_path_and_the_window_path_give_the_same_model() {
+        let mut src = source();
+        let l = src.add_level("Top", 9.0).unwrap();
+        let fam = src
+            .load_family("family Twin\ncategory generic\nhost none\nparam Size length type 100mm\ntype \"A\" Size=100mm\ntype \"B\" Size=150mm\nextrude Body rect(-Size, -Size, Size, Size) z(0, Size)\n")
+            .unwrap();
+        for (k, t) in src.comp_types(fam).unwrap().iter().enumerate() {
+            src.add_component(&ddc_model::CompSpec::at(l, t.0, k as f64 * 2.0, 0.0)).unwrap();
+        }
+        let text = export_ifc(&src).unwrap();
+        let p = std::env::temp_dir().join(format!("ddc-imp1-{}-twin.ifc", std::process::id()));
+        ddc_model::fs::write(&p, &text).unwrap();
+        let mut whole = Model::open(":memory:").unwrap();
+        crate::ifc::import_ifc_path(&mut whole, &p).unwrap();
+        let ctl = Progress::new();
+        let pl = plan_file(&p, &ctl).unwrap();
+        let mut window = Model::open(":memory:").unwrap();
+        commit_plan_ctl(&mut window, &pl, &ctl).unwrap();
+        let (a, b) = (dump(&whole), dump(&window));
+        assert!(a.iter().any(|r| r.starts_with("comp: ")) && a.iter().any(|r| r.starts_with("wall: ")));
+        assert!(a.len() > 30, "the dump has the file's rows: {}", a.len());
+        assert_eq!(a, b);
+        let _ = ddc_model::fs::remove_file(&p);
+    }
+
     #[test]
     fn a_cancel_during_the_commit_rolls_everything_back() {
         let text = export_ifc(&source()).unwrap();
