@@ -3,5 +3,6 @@
  "fmenu.export.ifc4x3": "IFC 4.3",
  "fmenu.export.ifc2x3": "IFC 2x3",
  "fmenu.export.glb": "glTF binary (.glb)",
+ "fmenu.export.render_scene": "Scena za renderiranje (.glb, kamera, sunce, instance)",
  "fmenu.export.pdf": "PDF ili SVG (listovi)"
 }

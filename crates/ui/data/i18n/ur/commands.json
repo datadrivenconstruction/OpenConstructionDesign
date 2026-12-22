@@ -41,6 +41,7 @@
  "cmd.data.check": "اصولوں کے خلاف جانچیں",
  "cmd.data.clash": "کلیش تلاش کریں",
  "cmd.data.classify": "درجہ بندیاں",
+ "cmd.data.export_render_scene": "رینڈرنگ کے لیے تھری ڈی منظر برآمد کریں (.glb)…",
  "cmd.data.export_gltf": "glTF برآمد کریں…",
  "cmd.data.export_stl": "STL برآمد کریں…",
  "cmd.data.export_obj": "OBJ برآمد کریں…",

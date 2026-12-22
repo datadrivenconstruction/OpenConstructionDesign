@@ -376,7 +376,7 @@ mod tests {
             for (name, bytes) in got {
                 let start: &[u8] = match id {
                     "data.export_ifc4x3" | "data.export_ifc2x3" | "data.export_step" => b"ISO-10303-21;",
-                    "data.export_gltf" => b"glTF",
+                    "data.export_gltf" | "data.export_render_scene" => b"glTF",
                     "data.export_3mf" => b"PK",
                     "data.export_dwg" => b"AC1015",
                     _ => b"",

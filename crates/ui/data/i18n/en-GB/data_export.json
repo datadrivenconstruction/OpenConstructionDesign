@@ -1,5 +1,6 @@
 {
  "data_export.gltf.empty": "Nothing to export: the model has no 3D elements",
+ "data_export.render_scene.title": "Export 3D scene for rendering",
  "data_export.gltf.title": "Export glTF",
  "data_export.gltf.saved": "glTF saved: {path} ({nodes} elements, {meshes} meshes)",
  "data_export.gltf.partial": "glTF saved with {n} problems, some bodies may be missing: {path}",

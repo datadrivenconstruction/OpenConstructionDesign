@@ -1,5 +1,6 @@
 {
  "data_export.gltf.empty": "Nimic de exportat: modelul nu are elemente 3D",
+ "data_export.render_scene.title": "Export scenă 3D pentru randare",
  "data_export.gltf.title": "Exportă glTF",
  "data_export.gltf.saved": "glTF salvat: {path} ({nodes} elemente, {meshes} plase)",
  "data_export.gltf.partial": "glTF salvat cu {n} probleme, unele corpuri pot lipsi: {path}",

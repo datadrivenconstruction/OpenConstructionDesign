@@ -2,6 +2,7 @@
  "data_export.web.saved": "Скачано: {file}",
  "data_export.web.desktop": "В браузере пока недоступно: используйте программу для компьютера",
  "data_export.gltf.empty": "Нечего экспортировать: в модели нет 3D-элементов",
+ "data_export.render_scene.title": "Экспорт 3D-сцены для рендеринга",
  "data_export.gltf.title": "Экспорт glTF",
  "data_export.gltf.saved": "glTF сохранён: {path} (элементов {nodes}, сеток {meshes})",
  "data_export.gltf.partial": "glTF сохранён, проблем: {n}, часть тел может отсутствовать: {path}",

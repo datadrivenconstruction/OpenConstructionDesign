@@ -1,5 +1,6 @@
 {
  "data_export.gltf.empty": "Nic do wyeksportowania: model nie ma elementów 3D",
+ "data_export.render_scene.title": "Eksport sceny 3D do renderowania",
  "data_export.gltf.title": "Eksport glTF",
  "data_export.gltf.saved": "Zapisano glTF: {path} (elementów: {nodes}, siatek: {meshes})",
  "data_export.gltf.partial": "Zapisano glTF z problemami ({n}); niektóre bryły mogą brakować: {path}",

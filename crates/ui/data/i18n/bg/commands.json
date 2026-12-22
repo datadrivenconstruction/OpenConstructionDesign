@@ -41,6 +41,7 @@
  "cmd.data.check": "Проверка по правила",
  "cmd.data.clash": "Търсене на колизии",
  "cmd.data.classify": "Класификации",
+ "cmd.data.export_render_scene": "Експорт на 3D сцена за рендиране (.glb)…",
  "cmd.data.export_gltf": "Експорт в glTF…",
  "cmd.data.export_stl": "Експорт на STL…",
  "cmd.data.export_obj": "Експорт на OBJ…",

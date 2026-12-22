@@ -41,6 +41,7 @@
  "cmd.data.check": "التحقق وفق القواعد",
  "cmd.data.clash": "البحث عن التصادمات",
  "cmd.data.classify": "التصنيفات",
+ "cmd.data.export_render_scene": "تصدير مشهد ثلاثي الأبعاد للتصيير (.glb)…",
  "cmd.data.export_gltf": "تصدير glTF…",
  "cmd.data.export_stl": "تصدير STL…",
  "cmd.data.export_obj": "تصدير OBJ…",

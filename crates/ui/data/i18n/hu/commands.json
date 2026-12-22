@@ -41,6 +41,7 @@
  "cmd.data.check": "Ellenőrzés a szabályok szerint",
  "cmd.data.clash": "Ütközések keresése",
  "cmd.data.classify": "Osztályozások",
+ "cmd.data.export_render_scene": "3D jelenet exportálása rendereléshez (.glb)…",
  "cmd.data.export_gltf": "glTF exportálása…",
  "cmd.data.export_stl": "Exportálás STL-be…",
  "cmd.data.export_obj": "Exportálás OBJ-be…",

@@ -41,6 +41,7 @@
  "cmd.data.check": "Kurallara göre denetle",
  "cmd.data.clash": "Çakışmaları bul",
  "cmd.data.classify": "Sınıflandırmalar",
+ "cmd.data.export_render_scene": "Render için 3B sahneyi dışa aktar (.glb)…",
  "cmd.data.export_gltf": "glTF dışa aktar…",
  "cmd.data.export_stl": "STL olarak dışa aktar…",
  "cmd.data.export_obj": "OBJ olarak dışa aktar…",

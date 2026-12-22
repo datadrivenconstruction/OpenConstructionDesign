@@ -1,5 +1,6 @@
 {
  "data_export.gltf.empty": "Ingenting å eksportere: modellen har ingen 3D-elementer",
+ "data_export.render_scene.title": "Eksporter 3D-scene til rendering",
  "data_export.gltf.title": "Eksporter glTF",
  "data_export.gltf.saved": "glTF lagret: {path} ({nodes} elementer, {meshes} meshes)",
  "data_export.gltf.partial": "glTF lagret med {n} problemer, noen legemer kan mangle: {path}",

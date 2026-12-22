@@ -41,6 +41,7 @@
  "cmd.data.check": "Suriin laban sa rules",
  "cmd.data.clash": "Hanapin ang clashes",
  "cmd.data.classify": "Mga classification",
+ "cmd.data.export_render_scene": "I-export ang 3D scene para sa pag-render (.glb)…",
  "cmd.data.export_gltf": "I-export ang glTF…",
  "cmd.data.export_stl": "I-export ang STL…",
  "cmd.data.export_obj": "I-export ang OBJ…",

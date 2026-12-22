@@ -1,5 +1,6 @@
 {
  "data_export.gltf.empty": "Нічого експортувати: модель не містить 3D-елементів",
+ "data_export.render_scene.title": "Експорт 3D-сцени для рендерингу",
  "data_export.gltf.title": "Експорт glTF",
  "data_export.gltf.saved": "glTF збережено: {path} ({nodes} елементів, {meshes} сіток)",
  "data_export.gltf.partial": "glTF збережено з {n} проблемами, частину тіл може бракувати: {path}",

@@ -1,5 +1,6 @@
 {
  "data_export.gltf.empty": "রপ্তানির কিছু নেই: মডেলে কোনো 3D উপাদান নেই",
+ "data_export.render_scene.title": "রেন্ডারিংয়ের জন্য 3D দৃশ্য এক্সপোর্ট",
  "data_export.gltf.title": "glTF রপ্তানি",
  "data_export.gltf.saved": "glTF সংরক্ষিত: {path} ({nodes} উপাদান, {meshes} মেশ)",
  "data_export.gltf.partial": "glTF সংরক্ষিত হয়েছে, {n}টি সমস্যাসহ; কিছু বডি না থাকতে পারে: {path}",

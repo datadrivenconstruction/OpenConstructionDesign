@@ -41,6 +41,7 @@
  "cmd.data.check": "Kiểm tra theo quy tắc",
  "cmd.data.clash": "Tìm va chạm",
  "cmd.data.classify": "Phân loại",
+ "cmd.data.export_render_scene": "Xuất cảnh 3D để kết xuất (.glb)…",
  "cmd.data.export_gltf": "Xuất glTF…",
  "cmd.data.export_stl": "Xuất STL…",
  "cmd.data.export_obj": "Xuất OBJ…",

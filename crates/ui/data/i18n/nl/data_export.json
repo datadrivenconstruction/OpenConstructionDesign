@@ -1,5 +1,6 @@
 {
  "data_export.gltf.empty": "Niets om te exporteren: het model heeft geen 3D-elementen",
+ "data_export.render_scene.title": "3D-scène voor rendering exporteren",
  "data_export.gltf.title": "glTF exporteren",
  "data_export.gltf.saved": "glTF opgeslagen: {path} ({nodes} elementen, {meshes} meshes)",
  "data_export.gltf.partial": "glTF opgeslagen met {n} problemen, sommige lichamen ontbreken mogelijk: {path}",

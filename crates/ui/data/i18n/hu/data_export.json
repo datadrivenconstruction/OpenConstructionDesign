@@ -1,5 +1,6 @@
 {
  "data_export.gltf.empty": "Nincs mit exportálni: a modellben nincsenek 3D elemek",
+ "data_export.render_scene.title": "3D jelenet exportálása rendereléshez",
  "data_export.gltf.title": "glTF exportálása",
  "data_export.gltf.saved": "glTF mentve: {path} ({nodes} elem, {meshes} háló)",
  "data_export.gltf.partial": "glTF mentve {n} hibával, egyes testek hiányozhatnak: {path}",

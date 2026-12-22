@@ -41,6 +41,7 @@
  "cmd.data.check": "Qoidalar bo'yicha tekshirish",
  "cmd.data.clash": "To'qnashuvlarni topish",
  "cmd.data.classify": "Tasniflar",
+ "cmd.data.export_render_scene": "Renderlash uchun 3D sahnani eksport qilish (.glb)…",
  "cmd.data.export_gltf": "glTF eksport…",
  "cmd.data.export_stl": "STLga eksport…",
  "cmd.data.export_obj": "OBJga eksport…",

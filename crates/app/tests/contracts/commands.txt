@@ -156,6 +156,7 @@ data.sync_xlsx | P R | - | ? | ? | todo |
 data.export_ifc | P R | - | ? | ? | todo |
 data.export_pdf | P R | - | ? | ? | todo |
 data.export_gltf | P R | - | ? | ? | todo |
+data.export_render_scene | P R | - | ? | ? | todo |
 data.export_stl | P R | - | ? | ? | todo |
 data.export_obj | P R | - | ? | ? | todo |
 data.table | P R C | - | ? | ? | todo |

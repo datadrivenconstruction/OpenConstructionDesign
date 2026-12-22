@@ -41,6 +41,7 @@
  "cmd.data.check": "नियमों से जाँचें",
  "cmd.data.clash": "टकराव खोजें",
  "cmd.data.classify": "वर्गीकरण",
+ "cmd.data.export_render_scene": "रेंडरिंग के लिए 3D दृश्य निर्यात (.glb)…",
  "cmd.data.export_gltf": "glTF निर्यात करें…",
  "cmd.data.export_stl": "STL एक्सपोर्ट करें…",
  "cmd.data.export_obj": "OBJ एक्सपोर्ट करें…",

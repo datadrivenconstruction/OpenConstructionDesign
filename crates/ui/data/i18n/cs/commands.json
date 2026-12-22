@@ -41,6 +41,7 @@
  "cmd.data.check": "Kontrola podle pravidel",
  "cmd.data.clash": "Najít kolize",
  "cmd.data.classify": "Klasifikace",
+ "cmd.data.export_render_scene": "Exportovat 3D scénu pro renderování (.glb)…",
  "cmd.data.export_gltf": "Exportovat glTF…",
  "cmd.data.export_stl": "Exportovat STL…",
  "cmd.data.export_obj": "Exportovat OBJ…",

@@ -1,5 +1,6 @@
 {
  "data_export.gltf.empty": "אין מה לייצא: למודל אין אלמנטים תלת-ממדיים",
+ "data_export.render_scene.title": "ייצוא סצנה תלת-ממדית לרינדור",
  "data_export.gltf.title": "ייצוא glTF",
  "data_export.gltf.saved": "glTF נשמר: {path} ({nodes} אלמנטים, {meshes} רשתות)",
  "data_export.gltf.partial": "glTF נשמר עם {n} בעיות, חלק מהגופים עשויים להיעדר: {path}",

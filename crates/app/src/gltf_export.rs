@@ -1138,3 +1138,55 @@ mod tests {
         assert!(lost.is_empty(), "categories that did not reach the glb: {lost:?}; nodes: {nodes:?}");
     }
 }
+
+/// The current view as glTF camera and sun, so a renderer opens it framed and lit like the editor.
+/// Without a sun study (or with the sun below the horizon) a fixed studio sun is written.
+pub fn add_view(g: &mut Gltf, cam: &ddc_render::OrbitCamera, sun: Option<ddc_render::sun::SunAt>) {
+    if cam.distance.is_finite() && cam.distance > 0.01 && cam.fov_y.is_finite() && cam.fov_y > 0.0 {
+        g.camera = Some(ddc_io::gltf::Camera {
+            name: "View".into(),
+            eye: cam.eye().to_array(),
+            target: cam.target.to_array(),
+            up: cam.up().to_array(),
+            yfov: cam.fov_y.min(3.0),
+            aspect: None,
+            znear: 0.1,
+            zfar: cam.distance + 4.0 * cam.scene_radius.max(1.0) + 10.0,
+            ortho_half_height: cam.ortho.then(|| cam.distance * (cam.fov_y * 0.5).tan()),
+        });
+    }
+    let to_sun = sun
+        .and_then(|s| s.to_sun())
+        .map_or([0.4, -0.5, 0.77], |v| v.to_array());
+    g.sun = Some(ddc_io::gltf::Sun { to_sun, color: [1.0, 0.96, 0.9], lux: 3.0 });
+}
+
+#[cfg(test)]
+mod view_tests {
+    use super::*;
+
+    #[test]
+    fn view_becomes_camera_and_sun() {
+        let mut g = Gltf::new("t");
+        let cam = ddc_render::OrbitCamera::default();
+        let noon = ddc_render::sun::SunAt::parse("48.1,172,12");
+        add_view(&mut g, &cam, noon);
+        let c = g.camera.as_ref().unwrap();
+        assert_eq!(c.eye, cam.eye().to_array());
+        assert!(c.ortho_half_height.is_none());
+        let s = g.sun.as_ref().unwrap();
+        assert!(s.to_sun[2] > 0.5, "midday sun is high: {:?}", s.to_sun);
+        let j = ddc_io::gltf::write_glb_with(&g, &ddc_io::gltf::Options::default()).unwrap();
+        assert!(j.windows(7).any(|w| w == b"cameras"));
+    }
+
+    #[test]
+    fn no_sun_study_gets_the_studio_sun_and_ortho_keeps_scale() {
+        let mut g = Gltf::new("t");
+        let cam = ddc_render::OrbitCamera { ortho: true, ..Default::default() };
+        add_view(&mut g, &cam, None);
+        assert_eq!(g.sun.as_ref().unwrap().to_sun, [0.4, -0.5, 0.77]);
+        let h = g.camera.as_ref().unwrap().ortho_half_height.unwrap();
+        assert!((h - cam.distance * (cam.fov_y * 0.5).tan()).abs() < 1e-5);
+    }
+}

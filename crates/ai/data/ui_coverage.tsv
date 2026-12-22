@@ -126,6 +126,7 @@ data.classify	api	add_param:Classification.<system>	classification codes: add_pa
 data.compare	dialog	-	alias of data.compare_version
 data.compare_version	dialog	-	opens version diff view
 data.export_gltf	file	-	exports glTF file
+data.export_render_scene	file	-	exports glb scene with camera and sun for rendering programs
 data.export_stl	file	-	exports STL file
 data.export_obj	file	-	exports OBJ file with MTL
 data.export_ifc	api	export_ifc	exports IFC copy

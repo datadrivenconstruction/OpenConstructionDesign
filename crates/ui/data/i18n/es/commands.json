@@ -41,6 +41,7 @@
  "cmd.data.check": "Comprobar con reglas",
  "cmd.data.clash": "Buscar colisiones",
  "cmd.data.classify": "Clasificaciones",
+ "cmd.data.export_render_scene": "Exportar escena 3D para renderizado (.glb)…",
  "cmd.data.export_gltf": "Exportar glTF…",
  "cmd.data.export_stl": "Exportar STL…",
  "cmd.data.export_obj": "Exportar OBJ…",

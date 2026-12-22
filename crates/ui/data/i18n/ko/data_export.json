@@ -1,5 +1,6 @@
 {
  "data_export.gltf.empty": "내보낼 항목이 없습니다: 모델에 3D 요소가 없습니다",
+ "data_export.render_scene.title": "렌더링용 3D 장면 내보내기",
  "data_export.gltf.title": "glTF 내보내기",
  "data_export.gltf.saved": "glTF 저장됨: {path} (요소 {nodes}개, 메시 {meshes}개)",
  "data_export.gltf.partial": "glTF를 {n}개 문제와 함께 저장했습니다. 일부 바디가 빠질 수 있습니다: {path}",

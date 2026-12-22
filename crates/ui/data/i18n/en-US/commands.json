@@ -41,6 +41,7 @@
  "cmd.data.check": "Check against rules",
  "cmd.data.clash": "Find clashes",
  "cmd.data.classify": "Classifications",
+ "cmd.data.export_render_scene": "Export 3D scene for rendering (.glb)…",
  "cmd.data.export_gltf": "Export glTF…",
  "cmd.data.export_ifc": "Export IFC…",
  "cmd.data.export_ifc4": "Export IFC4…",

@@ -41,6 +41,7 @@
  "cmd.data.check": "Эрежелер менен текшерүү",
  "cmd.data.clash": "Коллизияларды табуу",
  "cmd.data.classify": "Классификациялар",
+ "cmd.data.export_render_scene": "Рендеринг үчүн 3D көрүнүштү экспорттоо (.glb)…",
  "cmd.data.export_gltf": "glTF экспорттоо…",
  "cmd.data.export_stl": "STLге экспорттоо…",
  "cmd.data.export_obj": "OBJге экспорттоо…",

@@ -139,6 +139,7 @@
  "cmd.data.export_ifc4x3.desc": "IFC4.3(IFC4X3_ADD2) 사본을 저장합니다. 대상 파일을 고르십시오.",
  "cmd.data.export_ifc2x3.desc": "구형 소프트웨어용 IFC2x3 사본을 저장합니다. 이 스키마에는 구조 해석과 철근 정보가 기록되지 않습니다. 대상 파일을 고르십시오.",
  "cmd.data.export_pdf.desc": "시트를 PDF 또는 SVG로 내보냅니다. 시트와 대상 폴더를 선택하십시오.",
+ "cmd.data.export_render_scene.desc": "3D 모델을 렌더링 프로그램용 .glb로 저장합니다. PBR 재질, 현재 카메라, 태양, 반복 부품(GPU 인스턴스)이 포함됩니다. 대상 파일을 선택하세요.",
  "cmd.data.export_gltf.desc": "보고 공유하기 위해 3D 모델을 glTF로 저장합니다. 대상 파일을 고르십시오.",
  "cmd.data.table.desc": "선택한 요소 집합을 매개변수 보기와 편집용 표로 엽니다.",
  "cmd.data.compare.desc": "두 프로젝트 버전을 비교하여 차이를 3D로 보여 줍니다. 비교할 버전을 고르십시오.",
