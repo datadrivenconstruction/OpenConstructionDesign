@@ -997,12 +997,31 @@ fn many_circuits_run_in_a_tray_and_branch_off_in_conduits() {
     let plan = m.mep_plan_power(panel, &devs, l, 0).unwrap();
     assert!(plan.build.circuits.len() > 6, "{}", plan.build.circuits.len());
     m.mep_build(&plan.build).unwrap();
-    let fill = m.mep_cable_fill().unwrap();
+    let fill = m.mep_cable_fill().unwrap().runs;
     let of = |d: Domain| fill.iter().filter(|f| f.domain == d).count();
     assert!(of(Domain::CableTray) > 0 && of(Domain::Conduit) > of(Domain::CableTray), "{fill:?}");
     let worst = fill.iter().max_by(|a, b| a.fill.total_cmp(&b.fill)).unwrap();
     assert!(worst.fill <= crate::mep::cable_fill_limit() + 1e-6, "{worst:?}");
     assert!(m.mep_network(None).unwrap().open_ends.is_empty());
+}
+
+/// A board whose load no feeder carries is named; the runs of the rest are still counted.
+#[test]
+fn a_board_without_a_feeder_is_named() {
+    let (mut m, l, panel, sockets) = office();
+    let far = place(&mut m, "Distribution Board", "400x600", l, (15.0, 0.1, 1.2), 0.0);
+    let mut devs: Vec<(i64, String)> = sockets[1..].iter().map(|s| (*s, "Power".to_string())).collect();
+    devs.extend(ports_of(&m, &[far], SystemKind::Power));
+    let plan = m.mep_plan_power(panel, &devs, l, 0).unwrap();
+    m.mep_build(&plan.build).unwrap();
+    let mut heavy = CircuitSpec::new(far, CircuitKind::Power, vec![]);
+    heavy.devices = vec![CircuitDevice { comp: sockets[0], connector: "Power".into(), load: Some(5_000_000.0) }];
+    m.add_circuit(&heavy).unwrap();
+    let fill = m.mep_cable_fill().unwrap();
+    assert!(!fill.runs.is_empty());
+    assert_eq!(fill.no_feeder.len(), 1, "{:?}", fill.no_feeder);
+    assert_eq!(fill.no_feeder[0].0, far);
+    assert!(fill.no_feeder[0].1.contains("5000 kW"), "{:?}", fill.no_feeder);
 }
 
 /// A pipe beside the slab's edge, at a corner and beside a hole cuts what slab there is.
