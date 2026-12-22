@@ -477,6 +477,17 @@ fn pipeline(run: &mut Run, text: &str) {
                 "Fix the outline or the cut so the body is a valid closed solid.",
             ));
         }
+        for (solid, msg) in &b.notes {
+            let mut l = run.lines_named(&SOLID_HEADS, solid);
+            l.extend(tline.iter().copied());
+            run.err(finding(
+                "too_large",
+                Severity::Warn,
+                l,
+                format!("{who}body '{solid}': {msg}"),
+                "Give a smaller edge size, or keep it: the body is built with the size that fits.",
+            ));
+        }
         for p in b.parts.iter().filter(|p| !p.void && p.volume <= 1e-12) {
             // a surface mesh has no volume by kind; a grown plant organ without volume is already
             // a build error, so a plant part here is a tone skin or an organ that grows nothing

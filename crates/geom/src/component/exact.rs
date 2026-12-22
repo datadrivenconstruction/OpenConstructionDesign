@@ -75,7 +75,7 @@ fn smooth_path(path: &[super::outline::Item<3>], bend: Option<&super::Expr>, r: 
         if rad.is_nan() || rad < 0.0 {
             return None;
         }
-        pts = super::bent(&pts, rad, Lod::Fine.segments());
+        pts = super::curved::bent(&pts, rad, Lod::Fine.segments());
     }
     pts.dedup_by(|a, b| (*a - *b).len() < 1e-9);
     if pts.len() < 2 {
@@ -130,7 +130,8 @@ fn one(sh: &Shape, r: &Resolved, tf: &Tf, name: &str) -> Option<Exact> {
             let axis = crate::math::v2(0.0, if *dir == Axis::Y { -1.0 } else { 1.0 });
             Some(Exact::Revolution { outline, at, angle: th, axis })
         }
-        Shape::Sweep { profile, path, vary, bend } if vary.is_empty() => {
+        // a curve, helix, loop or rounded edge has no exact form here: written from the mesh
+        Shape::Sweep { profile, path, vary, bend, edges: None, more: None } if vary.is_empty() => {
             let pts: Vec<V3> = smooth_path(path, bend.as_ref(), r, name)?.into_iter().map(|p| tf.p3(p)).collect();
             if let Profile::Circle(a) = profile {
                 let (cx, cy, rad) = (l(&a[0])?, l(&a[1])?, l(&a[2])?);

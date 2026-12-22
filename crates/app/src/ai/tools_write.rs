@@ -1825,6 +1825,12 @@ fn define_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let def = prepared.def;
     super::geo_tools::check_family(&def)?;
     let name = fmt::text(def["name"].as_str().unwrap_or_default());
+    // what the build had to change, such as an edge size cut down to fit, is said at once
+    let warnings: Vec<String> = ddc_model::family_def_from_json(&def.to_string())
+        .ok()
+        .and_then(|d| ddc_geom::component::define::define(&d).ok())
+        .map(|a| a.notes)
+        .unwrap_or_default();
     let same = |i: &super::plan::PlanItem| {
         matches!(&i.op, PlanOp::DefineFamily { def: d } if d["name"] == def["name"]) && i.checked && i.actor == cx.actor
     };
@@ -1836,12 +1842,10 @@ fn define_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         }
     };
     if !prepared.repairs.is_empty() {
-        // the model hears what was read differently from how it wrote it
-        let t = done.reply.text.trim_end();
-        if let Some(head) = t.strip_suffix('}') {
-            let sep = if head.trim_end().ends_with('{') { "" } else { "," };
-            done.reply.text = format!("{head}{sep}\"repaired\":{}}}", json!(prepared.repairs));
-        }
+        add_key(&mut done, "repaired", json!(prepared.repairs));
+    }
+    if !warnings.is_empty() {
+        add_key(&mut done, "warnings", json!(warnings));
     }
     super::fam_facts::add(c, &name, &mut done, expect.as_ref());
     Ok(done)
@@ -1875,6 +1879,15 @@ fn redefine(c: &mut Core, k: usize, def: J, cx: &CallCx<'_>) -> Result<Done, Str
         o.put("unticked", &json!(fell));
     }
     Ok(o.finish().into())
+}
+
+/// One more key at the end of a JSON reply object.
+fn add_key(done: &mut Done, key: &str, v: J) {
+    let t = done.reply.text.trim_end();
+    if let Some(head) = t.strip_suffix('}') {
+        let sep = if head.trim_end().ends_with('{') { "" } else { "," };
+        done.reply.text = format!("{head}{sep}{}:{v}}}", json!(key));
+    }
 }
 
 /// The call's `level` goes to each solid, mass, member or plate operation without `level`, so a

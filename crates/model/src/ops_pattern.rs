@@ -460,6 +460,8 @@ fn form_def(f: &FamilyForm) -> Result<FormDef, String> {
         round: vec![],
         shell: vec![],
         chamfer: None,
+        edges: vec![],
+        skin: Default::default(),
     })
 }
 

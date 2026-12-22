@@ -1116,7 +1116,7 @@ fn one_family(ed: &mut Editor, json: &str) -> Result<(), String> {
 
 /// The families of `tests/shots/family-look`: smooth, bevelled, in several materials, with
 /// details that show only at the finer levels.
-pub const LOOK_SET: [(&str, &str); 8] = [
+pub const LOOK_SET: [(&str, &str); 12] = [
     ("Floor Lamp", include_str!("../../../tests/shots/family-look/fam/floor_lamp.ddcf")),
     ("Stool", include_str!("../../../tests/shots/family-look/fam/stool.ddcf")),
     ("Kettle", include_str!("../../../tests/shots/family-look/fam/kettle.ddcf")),
@@ -1125,15 +1125,28 @@ pub const LOOK_SET: [(&str, &str); 8] = [
     ("Bollard", include_str!("../../../tests/shots/family-look/fam/bollard.ddcf")),
     ("Cabinet", include_str!("../../../tests/shots/family-look/fam/cabinet.ddcf")),
     ("Bench", include_str!("../../../tests/shots/family-look/fam/bench.ddcf")),
+    ("Edge Table", include_str!("../../../tests/shots/edges/fam/table_top.ddcf")),
+    ("Edge Column", include_str!("../../../tests/shots/edges/fam/column.ddcf")),
+    ("Edge Handle", include_str!("../../../tests/shots/edges/fam/handle.ddcf")),
+    ("Edge Frame", include_str!("../../../tests/shots/edges/fam/frame_ring.ddcf")),
 ];
 
-/// A family of `LOOK_SET` or of the library alone on the floor, its first type, with the 3D
+/// Curved sweeps of `tests/shots/sweep-look`: a spline handle, a bent pipe, a helix spring and a
+/// tapered arm.
+pub const SWEEP_SET: [(&str, &str); 4] = [
+    ("Curved Handle", include_str!("../../../tests/shots/sweep-look/fam/curved_handle.ddcf")),
+    ("Bent Pipe", include_str!("../../../tests/shots/sweep-look/fam/bent_pipe.ddcf")),
+    ("Helix Spring", include_str!("../../../tests/shots/sweep-look/fam/helix_spring.ddcf")),
+    ("Tapered Arm", include_str!("../../../tests/shots/sweep-look/fam/tapered_arm.ddcf")),
+];
+
+/// A family of `LOOK_SET`, `SKIN_SET`, `OPS_SET`, `SWEEP_SET` or of the library alone on the floor, its first type, with the 3D
 /// view at detail `lod` (`coarse`, `medium` or `fine`).
 pub fn look_family(ed: &mut Editor, name: &str, lod: &str) -> Result<(), String> {
     use ddc_model::{CompSpec, DetailLevel, ViewKey};
     let e = |x: ddc_model::Error| x.to_string();
     let level = DetailLevel::from_key(lod).ok_or(format!("detail coarse|medium|fine, not {lod}"))?;
-    let fid = match LOOK_SET.iter().chain(&SKIN_SET).chain(&OPS_SET).chain(&CUT_SET).find(|(n, _)| *n == name) {
+    let fid = match LOOK_SET.iter().chain(&SKIN_SET).chain(&OPS_SET).chain(&CUT_SET).chain(&SWEEP_SET).find(|(n, _)| *n == name) {
         Some((_, text)) => ed.model.load_family(text).map_err(e)?,
         None => ed.model.load_library_family(name).map_err(e)?,
     };
@@ -1144,12 +1157,14 @@ pub fn look_family(ed: &mut Editor, name: &str, lod: &str) -> Result<(), String>
 }
 
 /// The families of `tests/shots/skins`: lofts, revolves and thick sheets on the surface kernel.
-pub const SKIN_SET: [(&str, &str); 5] = [
+pub const SKIN_SET: [(&str, &str); 7] = [
     ("Skin Vase", include_str!("../../../tests/shots/skins/fam/vase.ddcf")),
     ("Skin Basin", include_str!("../../../tests/shots/skins/fam/basin.ddcf")),
     ("Skin Baluster", include_str!("../../../tests/shots/skins/fam/baluster.ddcf")),
     ("Skin Canopy", include_str!("../../../tests/shots/skins/fam/canopy.ddcf")),
     ("Skin Ring", include_str!("../../../tests/shots/skins/fam/ring.ddcf")),
+    ("Skin Horn", include_str!("../../../tests/shots/skins/fam/horn.ddcf")),
+    ("Skin Hood", include_str!("../../../tests/shots/skins/fam/hood.ddcf")),
 ];
 
 /// The family of `tests/shots/family-cut`: a pier of nested rings and a bracket, four materials.

@@ -9,11 +9,12 @@ use super::letters;
 use super::look;
 use super::outline;
 use super::plant;
+use super::edges::{self, Edges, Rule};
 use super::repeat::Chain;
 use super::smooth;
-use super::sweep::{self, Vary};
+use super::sweep;
 use super::{
-    Axis, Expr, Family, FamilyError, Hosting, Pattern, Profile, Resolved, Shape, SymShape, Vis, MAX_BUILT,
+    Axis, Expr, Family, FamilyError, Hosting, Pattern, Profile, Resolved, Shape, Side, SymShape, Vis, MAX_BUILT,
     MAX_PATTERN,
     COARSE, FINE, MEDIUM, MODEL, PLAN,
 };
@@ -82,6 +83,123 @@ pub struct Built {
     pub parts: Vec<Part>,
     /// Plan lines: symbols and outlines of bodies with `plan` visibility.
     pub plan: Vec<(V2, V2)>,
+    /// (body, message): what the build changed to make it work, such as an edge size cut down.
+    pub notes: Vec<(String, String)>,
+}
+
+thread_local! {
+    /// Notes of the build in progress and how deep builds are nested.
+    static NOTES: std::cell::RefCell<(Vec<(String, String)>, usize)> = const { std::cell::RefCell::new((vec![], 0)) };
+}
+
+fn note(solid: &str, msg: String) {
+    NOTES.with(|n| {
+        let v = &mut n.borrow_mut().0;
+        let x = (solid.to_string(), msg);
+        if !v.contains(&x) && v.len() < 64 {
+            v.push(x);
+        }
+    })
+}
+
+/// Collects the notes of one outermost build; nested builds leave theirs to it.
+struct NoteScope;
+
+impl NoteScope {
+    fn open() -> NoteScope {
+        NOTES.with(|n| {
+            let mut n = n.borrow_mut();
+            if n.1 == 0 {
+                n.0.clear();
+            }
+            n.1 += 1;
+        });
+        NoteScope
+    }
+    fn take(&self) -> Vec<(String, String)> {
+        NOTES.with(|n| {
+            let mut n = n.borrow_mut();
+            if n.1 == 1 { std::mem::take(&mut n.0) } else { vec![] }
+        })
+    }
+}
+
+impl Drop for NoteScope {
+    fn drop(&mut self) {
+        NOTES.with(|n| n.borrow_mut().1 -= 1);
+    }
+}
+
+/// A size cut down by less than this is a rounding detail, not worth a note.
+const NOTE_FIT: f64 = 0.995;
+
+fn mm(x: f64) -> String {
+    format!("{} mm", (x * 1e4).round() / 10.0)
+}
+
+/// Sizes of `e` in metres; `len` is the body length the side edges run.
+fn rule(e: &Edges, r: &Resolved, name: &str) -> Result<Rule, FamilyError> {
+    let l = |x: &Expr| num(x, r, LENGTH, name);
+    let a = l(&e.size[0])?;
+    let b = match e.size.get(1) {
+        Some(x) => l(x)?,
+        None => a,
+    };
+    if !(a > 0.0 && b > 0.0) {
+        return Err(gerr(name, format!("edge size must be above 0; use {}", edges::USAGE)));
+    }
+    let longer = e.longer.as_ref().map(|x| l(x)).transpose()?.unwrap_or(0.0);
+    Ok(Rule { chamfer: e.chamfer, a, b, top: e.top, bottom: e.bottom, side: e.side, convex: e.convex, along: e.along, longer })
+}
+
+/// Side edges of a cornered outline rounded or cut by `ru`, the corners of the inner outline of
+/// a frame too (concave ones for the material); the exact area follows. Returns how the new
+/// segments follow the old edges, outline and inner outline.
+fn side_corners(p: &mut Prof, ru: &Rule, seg: usize, name: &str) -> (edges::Rounded, edges::Rounded) {
+    if p.circle.is_some() {
+        return (edges::Rounded::plain(&p.pts), edges::Rounded::plain(&p.hole));
+    }
+    let convex_only = ru.convex;
+    let o = edges::corners(&p.pts, ru.chamfer, ru.a, ru.b, seg, &|c| c || !convex_only);
+    // a corner the inner outline turns left at is a concave edge of the material
+    let h = if p.hole.is_empty() {
+        edges::Rounded::plain(&p.hole)
+    } else {
+        edges::corners(&p.hole, ru.chamfer, ru.a, ru.b, seg, &|c| !c || !convex_only)
+    };
+    let fit = o.fit.min(h.fit);
+    if fit < NOTE_FIT {
+        note(name, format!("edge {} cut to {} to fit the outline", mm(ru.a), mm(ru.a * fit)));
+    }
+    p.area += o.da - h.da;
+    p.pts = o.pts.clone();
+    p.hole = h.pts.clone();
+    p.centroid = poly::centroid(&p.pts);
+    (o, h)
+}
+
+/// Profiles whose outlines have real corners: the ones `edges(..)` rounds along the body.
+fn cornered(p: &Profile) -> bool {
+    matches!(p, Profile::Rect(_) | Profile::Poly(_) | Profile::Frame(_))
+}
+
+/// End cap between an outline and its inner outline; vertex by vertex when the counts match,
+/// else triangulated with the hole.
+fn ring_cap(m: &mut Mb, pts: &[V2], ring: &[u32], hole_pts: &[V2], hole: &[u32], flip: bool) {
+    if ring.len() == hole.len() {
+        annulus(m, ring, hole, flip);
+        return;
+    }
+    let rev: Vec<V2> = hole_pts.iter().rev().copied().collect();
+    let ids: Vec<u32> = ring.iter().copied().chain(hole.iter().rev().copied()).collect();
+    for t in crate::gsolid::cap(pts, &[rev]) {
+        let [a, b, c] = t.map(|i| ids[i]);
+        if flip {
+            m.t(a, c, b);
+        } else {
+            m.t(a, b, c);
+        }
+    }
 }
 
 pub(super) fn gerr(solid: &str, msg: impl Into<String>) -> FamilyError {
@@ -496,43 +614,8 @@ fn symbol_copies(s: &SymShape, chain: &Chain, r: &Resolved, lod: Lod) -> Result<
     Ok(out)
 }
 
-/// Path with every corner replaced by an arc of radius `rad` (centre line), tangent to both
-/// legs; a corner whose legs are too short gets the largest arc that fits half of each leg.
-fn bent(pts: &[V3], rad: f64, segs: usize) -> Vec<V3> {
-    if rad <= 0.0 || pts.len() < 3 {
-        return pts.to_vec();
-    }
-    let mut out = vec![pts[0]];
-    for i in 1..pts.len() - 1 {
-        let (a, v, b) = (pts[i - 1], pts[i], pts[i + 1]);
-        let (la, lb) = ((v - a).len(), (b - v).len());
-        if la < 1e-9 || lb < 1e-9 {
-            out.push(v);
-            continue;
-        }
-        let (din, dout) = ((v - a) * (1.0 / la), (b - v) * (1.0 / lb));
-        let phi = din.dot(dout).clamp(-1.0, 1.0).acos();
-        if phi < 1e-6 || phi > std::f64::consts::PI - 1e-6 {
-            out.push(v);
-            continue;
-        }
-        let half = (phi / 2.0).tan();
-        let tl = (rad * half).min(la / 2.0).min(lb / 2.0);
-        let rr = tl / half;
-        let n = (dout - din * din.dot(dout)).normalized();
-        let start = v - din * tl;
-        let c = start + n * rr;
-        let k = ((segs as f64 * phi / TAU).ceil() as usize).max(2);
-        for j in 0..=k {
-            let t = phi * j as f64 / k as f64;
-            out.push(c - n * (rr * t.cos()) + din * (rr * t.sin()));
-        }
-    }
-    out.push(pts[pts.len() - 1]);
-    // legs used up by two arcs leave repeated points
-    out.dedup_by(|x, y| (*x - *y).len() < 1e-9);
-    out
-}
+#[path = "curved.rs"]
+pub(super) mod curved;
 
 /// Mesh accumulator for a single body.
 #[derive(Default)]
@@ -627,7 +710,7 @@ impl Mb {
     }
 }
 
-const HOLLOW_ONLY: &str = "ring and frame outlines extrude, revolve or sweep; a sweep with two of them along a straight path joins them, for a blend or loft use a solid outline and a void, or shell";
+const HOLLOW_ONLY: &str = "ring and frame outlines extrude, revolve, sweep or loft; a sweep with two of them along a straight path joins them; for a blend use a solid outline and a void, or shell";
 
 /// Cap between an outline and its inner outline, vertex by vertex (both counter-clockwise in
 /// the profile plane); `flip` turns it to face the other way, as `Mb::cap`.
@@ -950,102 +1033,8 @@ fn shape(
             }
             th * p.area * p.centroid.x
         }
-        Shape::Sweep { profile, path, bend, vary } => {
-            if !vary.is_empty() {
-                m = changing_sweep(profile, path, bend.as_ref(), vary, r, lod.segments(), name)?.0;
-                bbox_rect(&m, &mut plan);
-                // one fixed fine mesh, so the volume is the same at every level of detail
-                let (fine, exact) = changing_sweep(profile, path, bend.as_ref(), vary, r, 96, name)?;
-                return Ok((m, fine.volume() * exact, plan));
-            }
-            let p = prof(profile, r, seg_for(&[profile], r, lod.segments(), name)?, name)?;
-            let mut pts = vec![];
-            match outline::plain(path) {
-                Some(p) => {
-                    for q in &p {
-                        pts.push(v3(l(&q[0])?, l(&q[1])?, l(&q[2])?));
-                    }
-                }
-                None => pts = outline::track(path, r, lod.segments(), false, name)?.pts,
-            }
-            if pts.len() < 2 {
-                return Err(gerr(name, "path needs 2 or more points"));
-            }
-            if let Some(b) = bend {
-                let rad = l(b)?;
-                if rad.is_nan() || rad < 0.0 {
-                    return Err(gerr(name, format!("bend radius must be 0 or more, got {rad}")));
-                }
-                pts = bent(&pts, rad, lod.segments());
-            }
-            if pts.len() * (p.pts.len() + p.hole.len()) > MAX_SWEPT {
-                return Err(gerr(name, format!(
-                    "the sweep has {} points along the path and {} in the outline, {MAX_SWEPT} together is the limit; use a simpler outline or fewer turns",
-                    pts.len(), p.pts.len() + p.hole.len()
-                )));
-            }
-            let mut dirs = vec![];
-            for w in pts.windows(2) {
-                let d = w[1] - w[0];
-                if d.len() < 1e-9 {
-                    return Err(gerr(name, "path has a zero-length segment"));
-                }
-                dirs.push(d.normalized());
-            }
-            let d0 = dirs[0];
-            let up = v3(0.0, 0.0, 1.0);
-            let mut s = up.cross(d0);
-            if s.len() < 1e-9 {
-                s = v3(0.0, -1.0, 0.0).cross(d0) * -1.0;
-            }
-            let mut s = s.normalized();
-            let mut w = d0.cross(s);
-            let mut rings: Vec<Vec<u32>> = vec![];
-            let mut holes: Vec<Vec<u32>> = vec![];
-            for (i, &v) in pts.iter().enumerate() {
-                let din = if i == 0 { dirs[0] } else { dirs[i - 1] };
-                let dout = dirs.get(i).copied().unwrap_or(din);
-                let t = din + dout;
-                if t.len() < 1e-9 {
-                    return Err(gerr(name, "path folds back on itself"));
-                }
-                let t = t.normalized();
-                let mut on_joint = |q: &V2| {
-                    let pp = v + s * q.x + w * q.y;
-                    // projection along the incoming direction onto the joint plane
-                    let k = (pp - v).dot(t) / din.dot(t);
-                    m.v(pp - din * k)
-                };
-                let ring: Vec<u32> = p.pts.iter().map(&mut on_joint).collect();
-                let hole: Vec<u32> = p.hole.iter().map(&mut on_joint).collect();
-                rings.push(ring);
-                holes.push(hole);
-                // ring i lies in the frame of incoming segment i−1: carry it over to segment i
-                if i >= 1 && i < dirs.len() {
-                    s = rotate_to(dirs[i - 1], dirs[i], s);
-                    w = rotate_to(dirs[i - 1], dirs[i], w);
-                }
-            }
-            let (first, last) = (rings[0].clone(), rings[rings.len() - 1].clone());
-            if p.hole.is_empty() {
-                m.cap(&p.pts, &first, true);
-                m.cap(&p.pts, &last, false);
-            } else {
-                let (h0, h1) = (holes[0].clone(), holes[holes.len() - 1].clone());
-                annulus(&mut m, &first, &h0, true);
-                annulus(&mut m, &last, &h1, false);
-            }
-            for k in 0..rings.len() - 1 {
-                let (a, b) = (rings[k].clone(), rings[k + 1].clone());
-                sides(&mut m, &a, &b);
-                if !p.hole.is_empty() {
-                    let (a, b) = (holes[k].clone(), holes[k + 1].clone());
-                    sides(&mut m, &b, &a);
-                }
-            }
-            bbox_rect(&m, &mut plan);
-            let ap = poly::area(&p.pts) - poly::area(&p.hole);
-            m.volume() * p.area / ap
+        Shape::Sweep { profile, path, bend, vary, edges, more } => {
+            curved::build(&mut m, &mut plan, profile, path, bend.as_ref(), vary, edges.as_ref(), more.as_deref(), r, lod, name)?
         }
         Shape::Blend {
             bottom,
@@ -1109,29 +1098,44 @@ fn shape(
             };
             (b - a) / 6.0 * (a0 + 4.0 * am + a1)
         }
-        Shape::Loft { sections, at, dir, round, chamfer, shell, skin } => {
+        Shape::Loft { sections, at, dir, round, chamfer, shell, skin, edges } => {
             if let Some(k) = skin {
                 return skin::skin(&k.form, *dir, k.open, k.thick.as_ref(), k.side, k.cap, r, lod, name);
             }
-            if sections.iter().any(|p| matches!(p, Profile::Ring(_) | Profile::Frame(_))) {
-                return Err(gerr(name, HOLLOW_ONLY));
+            let ru = edges.as_ref().map(|e| rule(e, r, name)).transpose()?;
+            let hollow = |p: &Profile| matches!(p, Profile::Ring(_) | Profile::Frame(_));
+            if sections.iter().any(hollow) && !sections.iter().all(hollow) {
+                return Err(gerr(name, "a loft is hollow in every outline or in none; ring and frame outlines"));
             }
             let mesh_at = |segments: usize| -> Result<(Mb, smooth::Loft), FamilyError> {
                 let same = sections.windows(2).all(|w| same_kind(&w[0], &w[1]));
-                let mut pts = sections
-                    .iter()
-                    .map(|p| Ok(prof(p, r, segments, name)?.pts))
-                    .collect::<Result<Vec<Vec<V2>>, FamilyError>>()?;
-                let joined = !same || pts.windows(2).any(|w| w[0].len() != w[1].len());
-                if joined {
-                    pts = sweep::matched(&pts);
-                }
                 let mut z = at.iter().map(|e| l(e)).collect::<Result<Vec<f64>, _>>()?;
                 if sections.len() == 2 && sections[0] == sections[1] && z[0] > z[1] {
                     z.swap(0, 1);
                 }
                 if z.windows(2).any(|w| w[1] - w[0] <= 1e-6) {
                     return Err(gerr(name, "heights in z() must grow"));
+                }
+                let height = z[z.len() - 1] - z[0];
+                // per section: outline, inner outline and how their segments follow the edges
+                let mut secs = vec![];
+                for p in sections {
+                    let mut q = prof(p, r, segments, name)?;
+                    let (orig, orig_hole) = (q.pts.clone(), q.hole.clone());
+                    let (o, h) = match &ru {
+                        Some(ru) if cornered(p) && ru.sides(Some(*dir), height) => side_corners(&mut q, ru, segments, name),
+                        _ => (edges::Rounded::plain(&q.pts), edges::Rounded::plain(&q.hole)),
+                    };
+                    secs.push((q.pts, q.hole, o, h, orig, orig_hole, !cornered(p)));
+                }
+                let mut pts: Vec<Vec<V2>> = secs.iter().map(|s| s.0.clone()).collect();
+                let holes: Vec<Vec<V2>> = if secs[0].1.is_empty() { vec![] } else { secs.iter().map(|s| s.1.clone()).collect() };
+                let joined = !same || pts.windows(2).any(|w| w[0].len() != w[1].len());
+                if !holes.is_empty() && (joined || holes.windows(2).any(|w| w[0].len() != w[1].len())) {
+                    return Err(gerr(name, "hollow loft outlines must be of one kind with equal point counts"));
+                }
+                if joined {
+                    pts = sweep::matched(&pts);
                 }
                 let rd = round.iter().map(|e| l(e)).collect::<Result<Vec<f64>, _>>()?;
                 let round = match (rd.as_slice(), shell.is_empty()) {
@@ -1143,36 +1147,90 @@ fn shape(
                 let walls = shell.iter().map(|e| l(e)).collect::<Result<Vec<f64>, _>>()?;
                 let (shell, floor) = (walls.first().copied(), walls.last().copied().unwrap_or(0.0));
                 let tube = shell.is_some() && floor == 0.0;
-                let loft = smooth::Loft { sections: pts, z, round, chamfer: *chamfer, shell, floor };
-                let rings = loft.rings(segments).map_err(|e| gerr(name, e))?;
+                let mut loft = smooth::Loft {
+                    sections: pts,
+                    holes,
+                    z,
+                    round,
+                    chamfer: *chamfer,
+                    run: 1.0,
+                    weights: [vec![], vec![]],
+                    hole_weights: [vec![], vec![]],
+                    shell,
+                    floor,
+                };
+                let rings = match &ru {
+                    None => loft.rings(segments).map_err(|e| gerr(name, e))?,
+                    Some(ru) => {
+                        // the end edges the rule takes, carried onto the rounded outline
+                        let last = secs.len() - 1;
+                        let mut any = false;
+                        for (k, on, s) in [(0, ru.bottom, &secs[0]), (1, ru.top, &secs[last])] {
+                            let (_, _, o, h, orig, orig_hole, smooth) = s;
+                            let w = |e: &edges::Rounded, src: &[V2]| {
+                                if on { e.carry(&ru.end_edges(src, *dir, *smooth)) } else { vec![0.0; e.pts.len()] }
+                            };
+                            let (wo, wh) = (w(o, orig), w(h, orig_hole));
+                            any |= wo.iter().chain(&wh).any(|x| *x > 0.0);
+                            if joined {
+                                // matched outlines have new points: an end the rule takes is rounded whole
+                                let n = loft.sections[0].len();
+                                loft.weights[k] = if wo.iter().chain(&wh).any(|x| *x > 0.0) { vec![] } else { vec![0.0; n] };
+                            } else {
+                                loft.weights[k] = wo;
+                                loft.hole_weights[k] = wh;
+                            }
+                        }
+                        // a chamfer is `a` across the end face and `b` down the side
+                        let down = if ru.chamfer { ru.b } else { ru.a };
+                        let end = |k: usize| loft.weights[k].is_empty() || loft.weights[k].iter().chain(&loft.hole_weights[k]).any(|x| *x > 0.0);
+                        loft.round = [if end(0) { down } else { 0.0 }, if end(1) { down } else { 0.0 }];
+                        loft.chamfer = ru.chamfer;
+                        loft.run = if ru.chamfer { ru.a / ru.b } else { 1.0 };
+                        let (rings, fit) = loft.rings_fitted(segments).map_err(|e| gerr(name, e))?;
+                        // rounded side corners are polygons: the end ring stops a facet short of them
+                        if any && fit < NOTE_FIT * (std::f64::consts::PI / segments as f64).cos() {
+                            note(name, format!("end edge {} cut to {} to fit the body", mm(ru.a), mm(ru.a * fit)));
+                        }
+                        rings
+                    }
+                };
                 let mut m = Mb::default();
-                let ids: Vec<Vec<u32>> = rings
-                    .iter()
-                    .map(|(w, pts)| {
-                        pts.iter()
-                            .map(|q| {
-                                m.v(match dir {
-                                    Axis::Z => v3(q.x, q.y, *w),
-                                    Axis::X => v3(*w, q.x, q.y),
-                                    Axis::Y => v3(q.x, *w, q.y),
-                                })
+                let place = |m: &mut Mb, w: f64, pts: &[V2]| -> Vec<u32> {
+                    pts.iter()
+                        .map(|q| {
+                            m.v(match dir {
+                                Axis::Z => v3(q.x, q.y, w),
+                                Axis::X => v3(w, q.x, q.y),
+                                Axis::Y => v3(q.x, w, q.y),
                             })
-                            .collect()
-                    })
-                    .collect();
+                        })
+                        .collect()
+                };
+                let ids: Vec<Vec<u32>> = rings.iter().map(|(w, o, _)| place(&mut m, *w, o)).collect();
+                let hids: Vec<Vec<u32>> = rings.iter().map(|(w, _, h)| place(&mut m, *w, h)).collect();
                 let last = ids.len() - 1;
-                if tube {
+                if !loft.holes.is_empty() {
+                    ring_cap(&mut m, &rings[0].1, &ids[0], &rings[0].2, &hids[0], true);
+                    ring_cap(&mut m, &rings[last].1, &ids[last], &rings[last].2, &hids[last], false);
+                } else if tube {
                     // the inside comes back down to the first ring
                     sides(&mut m, &ids[last], &ids[0]);
                 } else {
                     for (k, flip) in [(0, true), (last, false)] {
-                        if !joined || !m.cap_all(&rings[k].1, &ids[k], flip) {
+                        if ru.is_some() {
+                            // rounded ends keep their repeated points: the sides use every one
+                            m.cap(&rings[k].1, &ids[k], flip);
+                        } else if !joined || !m.cap_all(&rings[k].1, &ids[k], flip) {
                             m.cap_distinct(&rings[k].1, &ids[k], flip);
                         }
                     }
                 }
-                for w in ids.windows(2) {
-                    sides(&mut m, &w[0], &w[1]);
+                for k in 0..last {
+                    sides(&mut m, &ids[k], &ids[k + 1]);
+                    if !loft.holes.is_empty() {
+                        sides(&mut m, &hids[k + 1], &hids[k]);
+                    }
                 }
                 if *dir == Axis::Y {
                     m.flip();
@@ -1183,14 +1241,14 @@ fn shape(
             let (body, loft) = mesh_at(seg_for(&secs, r, lod.segments(), name)?)?;
             m = body;
             if *dir == Axis::Z {
-                loft.sections.iter().for_each(|s| ring_edges(s, &mut plan));
+                loft.sections.iter().chain(&loft.holes).for_each(|s| ring_edges(s, &mut plan));
             } else {
                 bbox_rect(&m, &mut plan);
             }
             // one fixed fine mesh, so the volume is the same at every level of detail
             mesh_at(96)?.0.volume()
         }
-        Shape::Mesh { body, scale } => {
+        Shape::Mesh { body, scale, thick } => {
             let s = match scale {
                 None => v3(1.0, 1.0, 1.0),
                 Some(f) => {
@@ -1204,18 +1262,45 @@ fn shape(
                     v3(k[0], k[1], k[2])
                 }
             };
-            for p in &body.pos {
-                m.pos.push(v3(p.x * s.x, p.y * s.y, p.z * s.z));
-            }
-            for t in &body.tris {
-                m.t(t[0], t[1], t[2]);
+            let sheet = match thick {
+                None => None,
+                Some(k) => {
+                    let t = num(&k.0, r, LENGTH, name)?;
+                    if !(t.is_finite() && t > 1e-6) {
+                        return Err(gerr(name, "thick(t) must be a positive length"));
+                    }
+                    let (a, b) = match k.1 {
+                        Side::Out => (0.0, t),
+                        Side::In => (0.0, -t),
+                        Side::Both => (-t / 2.0, t / 2.0),
+                    };
+                    let w = body.welded();
+                    let w = super::meshbody::MeshBody { pos: w.pos.iter().map(|p| v3(p.x * s.x, p.y * s.y, p.z * s.z)).collect(), tris: w.tris };
+                    Some(w.thicken(a, b).map_err(|e| gerr(name, e))?)
+                }
+            };
+            match &sheet {
+                Some(w) => {
+                    m.pos.extend(w.pos.iter().copied());
+                    for t in &w.tris {
+                        m.t(t[0], t[1], t[2]);
+                    }
+                }
+                None => {
+                    for p in &body.pos {
+                        m.pos.push(v3(p.x * s.x, p.y * s.y, p.z * s.z));
+                    }
+                    for t in &body.tris {
+                        m.t(t[0], t[1], t[2]);
+                    }
+                }
             }
             let pts: Vec<V2> = m.pos.iter().map(|p| v2(p.x, p.y)).collect();
             let hull = hull(&pts);
             if hull.len() >= 3 {
                 ring_edges(&hull, &mut plan);
             }
-            if body.welded().closed() {
+            if sheet.is_some() || body.welded().closed() {
                 m.volume().abs()
             } else {
                 0.0
@@ -1249,98 +1334,6 @@ fn shape(
     Ok((m, vol, plan))
 }
 
-/// Body of a component timeline: parameters named like family parameters take their resolved
-/// values. One shared node cache, so instances differing in one value rebuild only what
-/// depends on it.
-/// Mesh of a sweep whose outline changes on the way, and the exact area of its outlines over
-/// the area of their chords.
-fn changing_sweep(
-    profile: &Profile,
-    path: &[outline::Item<3>],
-    bend: Option<&Expr>,
-    vary: &Vary,
-    r: &Resolved,
-    segments: usize,
-    name: &str,
-) -> Result<(Mb, f64), FamilyError> {
-    let all: Vec<&Profile> = std::iter::once(profile).chain(&vary.more).collect();
-    let seg = seg_for(&all, r, segments, name)?;
-    let profs = all.iter().map(|p| prof(p, r, seg, name)).collect::<Result<Vec<Prof>, _>>()?;
-    let hollow = !profs[0].hole.is_empty();
-    if profs.iter().any(|p| p.hole.is_empty() == hollow) {
-        return Err(gerr(name, "a sweep joins solid outlines or hollow ones (ring, frame), not both"));
-    }
-    let mut lines: Vec<Vec<V2>> = profs.iter().flat_map(|p| [p.pts.clone(), p.hole.clone()]).filter(|p| !p.is_empty()).collect();
-    let alike = all.windows(2).all(|w| same_kind(w[0], w[1])) && lines.windows(2).all(|w| w[0].len() == w[1].len());
-    if !alike {
-        lines = sweep::matched(&lines);
-    }
-    let (outer, inner): (Vec<Vec<V2>>, Vec<Vec<V2>>) = match hollow {
-        true => lines.chunks(2).map(|c| (c[0].clone(), c[1].clone())).unzip(),
-        false => (lines, vec![]),
-    };
-    let mut pts = outline::track(path, r, segments, false, name)?.pts;
-    if let Some(b) = bend {
-        let rad = num(b, r, LENGTH, name)?;
-        if rad.is_nan() || rad < 0.0 {
-            return Err(gerr(name, format!("bend radius must be 0 or more, got {rad}")));
-        }
-        pts = bent(&pts, rad, segments);
-    }
-    if pts.len() < 2 {
-        return Err(gerr(name, "path needs 2 or more points"));
-    }
-    let n = |e: &Expr| num(e, r, NUMBER, name);
-    let at = match vary.at.is_empty() {
-        true => (0..outer.len()).map(|k| k as f64 / (outer.len() - 1).max(1) as f64).collect(),
-        false => vary.at.iter().map(n).collect::<Result<Vec<f64>, _>>()?,
-    };
-    if outer.len() > 1 && (at[0].abs() > 1e-9 || (at[at.len() - 1] - 1.0).abs() > 1e-9 || at.windows(2).any(|w| w[1] - w[0] < 1e-4)) {
-        return Err(gerr(name, "at() grows from 0 at the start of the path to 1 at its end, one number for each outline"));
-    }
-    let mut scale = vary.scale.iter().map(n).collect::<Result<Vec<f64>, _>>()?;
-    if scale.len() == 1 {
-        scale.insert(0, 1.0);
-    }
-    if scale.iter().any(|s| !(1e-3..=1e3).contains(s)) {
-        return Err(gerr(name, "scale() takes numbers from 0.001 to 1000: 1 keeps the size, 0.5 halves it"));
-    }
-    let twist = vary.twist.as_ref().map_or(Ok(0.0), |e| num(e, r, ANGLE, name))?;
-    if twist.abs() > 200.0 * TAU {
-        return Err(gerr(name, "twist is the turn over the whole path, at most 200 turns"));
-    }
-    let run = |sections: &[Vec<V2>]| {
-        let run = sweep::Run { path: &pts, sections, at: &at, scale: &scale, twist, upright: vary.upright, steps: segments };
-        run.rings().map_err(|e| gerr(name, e))
-    };
-    let rings = run(&outer)?;
-    let holes = if hollow { run(&inner)? } else { vec![] };
-    let size = (rings.len() + holes.len()) * outer[0].len();
-    if size > MAX_SWEPT {
-        return Err(gerr(name, format!("the sweep has {size} points, {MAX_SWEPT} is the limit; use a simpler outline or fewer turns")));
-    }
-    let mut m = Mb::default();
-    let mut put = |rings: &[(Vec<V2>, Vec<V3>)]| -> Vec<Vec<u32>> { rings.iter().map(|(_, r)| r.iter().map(|p| m.v(*p)).collect()).collect() };
-    let (ids, inside) = (put(&rings), put(&holes));
-    let last = ids.len() - 1;
-    if hollow {
-        annulus(&mut m, &ids[0], &inside[0], true);
-        annulus(&mut m, &ids[last], &inside[last], false);
-    } else {
-        for (k, flip) in [(0, true), (last, false)] {
-            if alike {
-                m.cap(&rings[k].0, &ids[k], flip);
-            } else if !m.cap_all(&rings[k].0, &ids[k], flip) {
-                return Err(gerr(name, "an end outline crosses itself"));
-            }
-        }
-    }
-    ids.windows(2).for_each(|w| warped(&mut m, &w[0], &w[1]));
-    inside.windows(2).for_each(|w| warped(&mut m, &w[1], &w[0]));
-    let exact: f64 = profs.iter().map(|p| p.area / (poly::area(&p.pts) - poly::area(&p.hole))).sum::<f64>() / profs.len() as f64;
-    Ok((m, exact))
-}
-
 /// Outlines whose points answer one another in order.
 fn same_kind(a: &Profile, b: &Profile) -> bool {
     match (a, b) {
@@ -1349,6 +1342,9 @@ fn same_kind(a: &Profile, b: &Profile) -> bool {
     }
 }
 
+/// Body of a component timeline: parameters named like family parameters take their resolved
+/// values. One shared node cache, so instances differing in one value rebuild only what
+/// depends on it.
 fn feature_body(tl: &crate::feature::Timeline, r: &Resolved) -> Result<crate::csg::Body, String> {
     use crate::feature::{rebuild, standard, Cache};
     use std::sync::{Mutex, OnceLock};
@@ -1753,6 +1749,7 @@ impl Family {
         mut faults: Option<&mut Vec<Fault>>,
         cut: Cut,
     ) -> Result<Built, FamilyError> {
+        let notes = NoteScope::open();
         let mut mesh = Mesh::default();
         let (mut volume, mut surface) = (0.0, 0.0);
         let mut bbox: Option<[V3; 2]> = None;
@@ -2106,6 +2103,7 @@ impl Family {
             bbox,
             parts,
             plan,
+            notes: notes.take(),
         };
         self.ext.finish_build(r, lod, &mut b, faults, cut)?;
         Ok(b)
