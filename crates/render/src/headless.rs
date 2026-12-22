@@ -465,7 +465,7 @@ fn render_bytes_on(
         renderer.set_fx(Some(fx));
     }
     renderer.chunks.build_all(device);
-    let row = (w * texel).div_ceil(256) * 256;
+    let row = padded_row(w, texel);
     let readback = device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
         size: row as u64 * h as u64,
@@ -547,15 +547,25 @@ fn render_bytes_on(
         .map_err(|e| format!("poll: {e}"))?;
     let rgba = {
         let d = slice.get_mapped_range();
-        let mut out = Vec::with_capacity((w * h * texel) as usize);
-        for y in 0..h as usize {
-            let at = y * row as usize;
-            out.extend_from_slice(&d[at..at + (w * texel) as usize]);
-        }
-        out
+        unpadded(&d, (w, h), texel)
     };
     readback.unmap();
     Ok(rgba)
+}
+
+/// Bytes of a picture row in a readback buffer: the copy wants them in whole steps of 256.
+pub(crate) fn padded_row(w: u32, texel: u32) -> u32 {
+    (w * texel).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
+}
+
+/// The picture of a readback buffer laid out by `padded_row`, rows close together.
+pub(crate) fn unpadded(d: &[u8], (w, h): (u32, u32), texel: u32) -> Vec<u8> {
+    let (row, used) = (padded_row(w, texel) as usize, (w * texel) as usize);
+    let mut out = Vec::with_capacity(used * h as usize);
+    for y in 0..h as usize {
+        out.extend_from_slice(&d[y * row..y * row + used]);
+    }
+    out
 }
 
 fn srgb_to_linear(c: u8) -> f64 {
@@ -583,6 +593,8 @@ mod tests {
         queue: wgpu::Queue,
         r: Renderer,
         size: (u32, u32),
+        /// Size each view is prepared at; a view without an entry takes `size`.
+        sizes: Vec<(u32, u32)>,
         targets: Vec<(wgpu::Texture, wgpu::TextureView, wgpu::TextureView)>,
         class: crate::perf::GpuClass,
         /// Budgets of every view's frames (`None`: from the quality).
@@ -644,15 +656,15 @@ mod tests {
                 );
                 r.set_adapter(&adapter.get_info());
                 r.chunks.build_all(&device);
-                Ok(Views { device, queue, r, size, targets, class, fx: None, sky: None, _soft: soft })
+                Ok(Views { device, queue, r, size, sizes: vec![], targets, class, fx: None, sky: None, _soft: soft })
             })
         }
 
         /// One app frame: the image of every view, RGBA rows.
         fn frame(&mut self, cams: &[OrbitCamera]) -> Vec<Vec<u8>> {
-            let (w, h) = self.size;
-            let aspect = w as f32 / h as f32;
             for (i, cam) in cams.iter().enumerate() {
+                let (w, h) = self.sizes.get(i).copied().unwrap_or(self.size);
+                let aspect = w as f32 / h as f32;
                 self.r.select_view(&self.device, i as u32);
                 self.r.set_fx(self.fx);
                 let mut u = FrameUniforms::new(cam, aspect, None).with_quality(Quality::High);
@@ -663,11 +675,13 @@ mod tests {
                 self.r.prepare(&self.device, &self.queue, &mut enc, &u, (w, h));
                 self.queue.submit([enc.finish()]);
             }
+            let (w, h) = self.size;
+            let row = padded_row(w, 4);
             let bufs: Vec<wgpu::Buffer> = (0..cams.len())
                 .map(|_| {
                     self.device.create_buffer(&wgpu::BufferDescriptor {
                         label: None,
-                        size: u64::from(w * h * 4),
+                        size: u64::from(row) * u64::from(h),
                         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
                         mapped_at_creation: false,
                     })
@@ -705,7 +719,7 @@ mod tests {
                         buffer: &bufs[i],
                         layout: wgpu::TexelCopyBufferLayout {
                             offset: 0,
-                            bytes_per_row: Some(w * 4),
+                            bytes_per_row: Some(row),
                             rows_per_image: Some(h),
                         },
                     },
@@ -718,12 +732,22 @@ mod tests {
                     let s = b.slice(..);
                     s.map_async(wgpu::MapMode::Read, |_| {});
                     self.device.poll(wgpu::PollType::Wait).unwrap();
-                    let v = s.get_mapped_range().to_vec();
+                    let v = unpadded(&s.get_mapped_range(), (w, h), 4);
                     b.unmap();
                     v
                 })
                 .collect()
         }
+    }
+
+    #[test]
+    fn readback_rows_are_padded_and_come_back_close_together() {
+        assert_eq!([padded_row(64, 4), padded_row(65, 4), padded_row(96, 4), padded_row(96, 16)], [256, 512, 512, 1536]);
+        let row = padded_row(96, 4) as usize;
+        let buf: Vec<u8> = (0..3 * row).map(|k| if k % row < 384 { (k / row) as u8 + 1 } else { 0 }).collect();
+        let pic = unpadded(&buf, (96, 3), 4);
+        assert_eq!(pic.len(), 96 * 3 * 4);
+        assert!(pic.chunks(384).zip(1u8..).all(|(r, v)| r.iter().all(|&b| b == v)), "a row holds padding");
     }
 
     /// Three quads, elements 1, 3, 5, along x.
@@ -2369,5 +2393,282 @@ mod tests {
         assert!(warm(e) > warm(n) + 0.1, "evening {e:?} warmer than noon {n:?}");
         assert!(warm(o) < warm(n) + 0.05, "overcast {o:?} not warmer than noon {n:?}");
         assert!(o.iter().all(|&v| v > 40) && e.iter().any(|&v| v > 40), "lit: {o:?} {e:?}");
+    }
+
+    // ---- live effects: glow and mirrors of a moving realistic frame -------------------------------
+
+    /// A glass pane the noon sun glints in (the eye where it mirrors the sun).
+    fn pane_scene() -> (Scene, OrbitCamera) {
+        let pane = SceneMesh {
+            element: 1,
+            tag: crate::scene::TAG_GLASS,
+            positions: vec![[-2., -2., 0.], [2., -2., 0.], [2., 2., 0.], [-2., 2., 0.]],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        let (_, el) = crate::style::SkyPreset::Noon.sun_angles();
+        let cam = OrbitCamera {
+            yaw: std::f32::consts::FRAC_PI_2,
+            pitch: el.to_radians(),
+            distance: 9.0,
+            scene_radius: 3.0,
+            ..Default::default()
+        };
+        (Scene::new(vec![pane]), cam)
+    }
+
+    /// Water, and a red block standing behind it; the second value is the block's mirror image.
+    fn water_scene() -> (Scene, OrbitCamera, Vec3) {
+        let quad = |element, tag, p: [[f32; 3]; 4]| SceneMesh { element, tag, positions: p.to_vec(), triangles: vec![[0, 1, 2], [0, 2, 3]] };
+        let red = crate::scene::tag_rgb([200, 30, 30], false);
+        let (x0, x1, y0, y1, h) = (-1.5_f32, 1.5_f32, 3.0_f32, 4.0_f32, 3.0_f32);
+        let mut m = vec![quad(1, 25, [[-6., -6., 0.], [6., -6., 0.], [6., 3., 0.], [-6., 3., 0.]])];
+        m.push(quad(2, red, [[x0, y0, 0.], [x1, y0, 0.], [x1, y0, h], [x0, y0, h]]));
+        m.push(quad(2, red, [[x0, y0, h], [x1, y0, h], [x1, y1, h], [x0, y1, h]]));
+        let cam = OrbitCamera {
+            target: Vec3::new(0.0, 1.0, 0.8),
+            yaw: -std::f32::consts::FRAC_PI_2,
+            pitch: 0.05,
+            distance: 12.0,
+            scene_radius: 6.0,
+            ..Default::default()
+        };
+        (Scene::new(m), cam, Vec3::new(0.0, y0, -0.5 * h))
+    }
+
+    /// The camera of frame `i` of a short swing: every frame differs from the one before, so
+    /// each is a plain (moving) sample.
+    fn swing(cam: &OrbitCamera, i: u32) -> OrbitCamera {
+        let mut c = cam.clone();
+        c.orbit(if i % 2 == 0 { 2.0 } else { -2.0 }, 0.0);
+        c
+    }
+
+    /// Live budgets of the realistic style: `fx` has the glow, the mirrors or neither.
+    fn live_fx(bloom: bool, live_ssr: bool) -> Option<crate::graphics::FrameFx> {
+        Some(crate::graphics::FrameFx {
+            samples: 1,
+            realistic: true,
+            accum: 64,
+            bloom,
+            live_ssr,
+            reflections: true,
+            ..crate::graphics::FrameFx::from_quality(Quality::High)
+        })
+    }
+
+    /// `n` moving frames; the last one's pixels and camera.
+    fn moving_frames(v: &mut Views, cam: &OrbitCamera, n: u32) -> (Vec<u8>, OrbitCamera) {
+        let mut out = (Vec::new(), cam.clone());
+        for i in 0..n {
+            let c = swing(cam, i);
+            out = (v.frame(std::slice::from_ref(&c)).remove(0), c);
+        }
+        out
+    }
+
+    /// Allowed cost of a live effect over the same moving frame without it, per adapter class: a
+    /// factor and a step in ms at the test size (about 1.5 ms at 1080p on a GPU).
+    fn live_fx_cost_budget(class: crate::perf::GpuClass) -> (f64, f64) {
+        match class {
+            crate::perf::GpuClass::Cpu => (3.0, 2.0),
+            crate::perf::GpuClass::Integrated | crate::perf::GpuClass::Discrete => (1.5, 0.5),
+        }
+    }
+
+    #[test]
+    fn live_fx_cost_budget_follows_the_adapter_class() {
+        use crate::perf::GpuClass;
+        assert_eq!(live_fx_cost_budget(GpuClass::of(wgpu::DeviceType::DiscreteGpu)), (1.5, 0.5));
+        assert_eq!(live_fx_cost_budget(GpuClass::of(wgpu::DeviceType::IntegratedGpu)), (1.5, 0.5));
+        assert_eq!(live_fx_cost_budget(GpuClass::of(wgpu::DeviceType::Cpu)), (3.0, 2.0));
+    }
+
+    /// A moving frame with the glow, or with the mirrors, costs at most the budget over the same
+    /// frame without; the same two effects on a still frame are not part of this budget.
+    #[test]
+    fn live_glow_and_mirrors_cost_at_most_their_budget() {
+        let (s, cam, _) = water_scene();
+        let Ok(mut v) = Views::new(&s, 1, (256, 128)) else { return };
+        if !v.r.hdr_available() {
+            return eprintln!("accumulation skipped: the adapter refuses HDR targets");
+        }
+        v.sky = Some(crate::style::SkyPreset::Noon);
+        v.r.accum_cap = None;
+        let run = |v: &mut Views, fx: Option<crate::graphics::FrameFx>, n: u32| {
+            v.fx = fx;
+            let t = Instant::now();
+            moving_frames(v, &cam, n);
+            t.elapsed().as_secs_f64() * 1000.0 / f64::from(n)
+        };
+        let (base_fx, glow_fx, mirror_fx) = (live_fx(false, false), live_fx(true, false), live_fx(false, true));
+        for fx in [base_fx, glow_fx, mirror_fx] {
+            run(&mut v, fx, 8);
+        }
+        let (mut base, mut glow, mut mirror) = (f64::MAX, f64::MAX, f64::MAX);
+        for _ in 0..5 {
+            base = base.min(run(&mut v, base_fx, 20));
+            glow = glow.min(run(&mut v, glow_fx, 20));
+            mirror = mirror.min(run(&mut v, mirror_fx, 20));
+        }
+        let (k, step) = live_fx_cost_budget(v.class);
+        eprintln!("{:?} budget x{k} + {step} ms: plain {base:.2} ms, glow {glow:.2} ms, mirrors {mirror:.2} ms", v.class);
+        assert!(glow <= base * k + step, "{:?}: plain {base:.2} ms, glow {glow:.2} ms", v.class);
+        assert!(mirror <= base * k + step, "{:?}: plain {base:.2} ms, mirrors {mirror:.2} ms", v.class);
+    }
+
+    /// While the camera swings, the water mirrors the red block from the frame before; without the
+    /// live mirrors it shows only the sky there (the plain moving frame).
+    #[test]
+    fn a_moving_frame_mirrors_the_model_from_the_frame_before() {
+        let (s, cam, mirror) = water_scene();
+        let shot = |live_ssr: bool| {
+            let mut v = Views::new(&s, 1, (96, 96)).ok()?;
+            if !v.r.hdr_available() {
+                return None;
+            }
+            v.sky = Some(crate::style::SkyPreset::Noon);
+            v.fx = live_fx(false, live_ssr);
+            Some(moving_frames(&mut v, &cam, 6))
+        };
+        let (Some((plain, _)), Some((live, last))) = (shot(false), shot(true)) else {
+            return eprintln!("offscreen skipped: no adapter or no HDR targets");
+        };
+        let c = last.view_proj(1.0) * mirror.extend(1.0);
+        let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 96.0) as usize, ((0.5 - c.y / c.w * 0.5) * 96.0) as usize);
+        let at = |i: &[u8]| {
+            let k = (y * 96 + x) * 4;
+            i32::from(i[k]) - i32::from(i[k + 2])
+        };
+        assert!(at(&live) > at(&plain) + 8, "water at ({x},{y}) mirrors the block: without {}, with {}", at(&plain), at(&live));
+        // a frame that is not a swing from the one before has nothing to mirror: no ghost of another view
+        let mut v = Views::new(&s, 1, (96, 96)).unwrap();
+        v.sky = Some(crate::style::SkyPreset::Noon);
+        v.fx = live_fx(false, true);
+        let first = v.frame(std::slice::from_ref(&cam)).remove(0);
+        let mut fresh = Views::new(&s, 1, (96, 96)).unwrap();
+        fresh.sky = v.sky;
+        fresh.fx = live_fx(false, false);
+        assert!(diff(&first, &fresh.frame(std::slice::from_ref(&cam)).remove(0)) <= 2, "the first frame has no frame before it");
+    }
+
+    /// Chunks that keep arriving do not switch the mirrors of a moving frame off and on.
+    #[test]
+    fn a_loading_model_keeps_the_live_mirrors() {
+        let (s, cam, _) = water_scene();
+        let shot = |live_ssr: bool, loading: bool| {
+            let mut v = Views::new(&s, 1, (96, 96)).ok()?;
+            if !v.r.hdr_available() {
+                return None;
+            }
+            v.sky = Some(crate::style::SkyPreset::Noon);
+            v.fx = live_fx(false, live_ssr);
+            let mut img = vec![];
+            for i in 0..6 {
+                if loading {
+                    v.r.chunks.count_upload();
+                }
+                img = v.frame(std::slice::from_ref(&swing(&cam, i))).remove(0);
+            }
+            Some(img)
+        };
+        let (Some(plain), Some(still), Some(loading)) = (shot(false, false), shot(true, false), shot(true, true)) else {
+            return eprintln!("offscreen skipped: no adapter or no HDR targets");
+        };
+        assert!(diff(&plain, &still) > 8, "the mirrors show");
+        assert!(diff(&still, &loading) <= 2, "the mirrors went out while chunks arrived");
+    }
+
+    /// The glow reaches a moving frame: lighter than without, and never darker.
+    #[test]
+    fn a_moving_frame_glows_around_the_sun_glint() {
+        let (s, cam) = pane_scene();
+        let shot = |bloom: bool| {
+            let mut v = Views::new(&s, 1, (96, 96)).ok()?;
+            if !v.r.hdr_available() {
+                return None;
+            }
+            v.sky = Some(crate::style::SkyPreset::Noon);
+            v.fx = live_fx(bloom, false);
+            Some(moving_frames(&mut v, &cam, 4).0)
+        };
+        let (Some(off), Some(on)) = (shot(false), shot(true)) else {
+            return eprintln!("offscreen skipped: no adapter or no HDR targets");
+        };
+        let lighter = off.chunks(4).zip(on.chunks(4)).filter(|(a, b)| (0..3).any(|c| b[c] > a[c])).count();
+        let darker = off.chunks(4).zip(on.chunks(4)).filter(|(a, b)| (0..3).any(|c| b[c] + 1 < a[c])).count();
+        assert!(lighter > 0, "the glint spreads light");
+        assert_eq!(darker, 0, "light only: nothing gets darker");
+    }
+
+    /// Mean step and share of pixels that changed by more than a visible step.
+    fn golden_diff(a: &[u8], b: &[u8]) -> (f32, f32) {
+        let mean = a.iter().zip(b).map(|(x, y)| u32::from(x.abs_diff(*y))).sum::<u32>() as f32 / a.len().max(1) as f32;
+        let bad = a.chunks(4).zip(b.chunks(4)).filter(|(p, q)| diff(p, q) > 12).count() as f32 / (a.len() / 4).max(1) as f32;
+        (mean, bad)
+    }
+
+    #[test]
+    fn golden_diff_tolerates_rounding_and_sees_a_change() {
+        let a = vec![100u8; 64 * 4];
+        let mut b = a.clone();
+        b.iter_mut().for_each(|v| *v += 2);
+        assert!(golden_diff(&a, &b).0 <= 2.0 && golden_diff(&a, &b).1 == 0.0);
+        let mut c = a.clone();
+        c[..16 * 4].iter_mut().for_each(|v| *v = 200);
+        let (mean, bad) = golden_diff(&a, &c);
+        assert!(mean > 2.0 && bad > 0.01, "{mean} {bad}");
+    }
+
+    /// Compares `img` with `tests/golden/<name>.rgba` (96 x 96, RGBA). The references come from the
+    /// software rasteriser of the checks, other adapters skip. `DDC_GOLDEN_UPDATE=1` writes them:
+    /// branch-check with `bless` sets it and hands the files over in the artifact `bless`, they
+    /// are looked at and committed. A missing one is reported past the output capture and on the
+    /// run page, and fails with `DDC_GOLDEN_REQUIRE=1`.
+    fn golden(name: &str, img: &[u8], class: crate::perf::GpuClass) {
+        if !matches!(class, crate::perf::GpuClass::Cpu) {
+            return eprintln!("golden {name} skipped on {class:?}: the files are from the software rasteriser");
+        }
+        let path = format!("{}/tests/golden/{name}.rgba", env!("CARGO_MANIFEST_DIR"));
+        if std::env::var_os("DDC_GOLDEN_UPDATE").is_some() {
+            std::fs::create_dir_all(std::path::Path::new(&path).parent().unwrap()).unwrap();
+            return std::fs::write(&path, img).unwrap();
+        }
+        let want = match std::fs::read(&path) {
+            Ok(w) => w,
+            Err(e) => return golden_missing(name, &e.to_string()),
+        };
+        assert_eq!(want.len(), img.len(), "{name}: size");
+        let (mean, bad) = golden_diff(&want, img);
+        assert!(mean <= 2.0 && bad <= 0.01, "{name}: mean step {mean:.2}, {:.2}% of pixels over 12", bad * 100.0);
+    }
+
+    /// The picture was compared with nothing: say so where a green test still shows it.
+    fn golden_missing(name: &str, why: &str) {
+        use std::io::Write;
+        let text = format!("GOLDEN MISSING: {name} was compared with nothing ({why}); run branch-check with bless and commit the file\n");
+        // not eprintln!: the test harness swallows that of a passing test
+        let _ = std::io::stderr().write_all(text.as_bytes());
+        if let Some(page) = std::env::var_os("GITHUB_STEP_SUMMARY") {
+            let _ = std::fs::OpenOptions::new().append(true).create(true).open(page).and_then(|mut f| f.write_all(text.as_bytes()));
+        }
+        assert!(std::env::var_os("DDC_GOLDEN_REQUIRE").is_none(), "{text}");
+    }
+
+    #[test]
+    fn golden_live_glow_and_live_mirror() {
+        for (name, scene, live) in [
+            ("live_glow", pane_scene(), live_fx(true, false)),
+            ("live_mirror", { let (s, c, _) = water_scene(); (s, c) }, live_fx(false, true)),
+        ] {
+            let (s, cam) = scene;
+            let Ok(mut v) = Views::new(&s, 1, (96, 96)) else { return eprintln!("offscreen skipped") };
+            if !v.r.hdr_available() {
+                return eprintln!("accumulation skipped: the adapter refuses HDR targets");
+            }
+            v.sky = Some(crate::style::SkyPreset::Noon);
+            v.fx = live;
+            let img = moving_frames(&mut v, &cam, 6).0;
+            golden(name, &img, v.class);
+        }
     }
 }
