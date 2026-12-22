@@ -77,7 +77,8 @@ fn a_double_click_on_a_floor_opens_its_boundary() {
     r.clicks(p, 1);
     assert_eq!(r.a.ed.selection, vec![Sel::Slab(slab)], "one click selects the floor");
     assert_eq!(host(&r), None, "one click edits nothing");
-    r.clicks(p, 2);
+    // the second click of the pair; a third press would land in the sketch it has just opened
+    r.clicks(p, 1);
     assert_eq!(host(&r), Some(SketchHost::Slab(slab)), "the double click opens the boundary");
     assert_eq!(r.a.ed.sketch.as_ref().unwrap().sketch.curves.len(), 4);
 }

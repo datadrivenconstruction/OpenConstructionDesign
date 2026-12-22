@@ -76,6 +76,12 @@ fn wall_at(ed: &Editor, p: V2, r: f64) -> Option<(i64, V2, V2, f64)> {
         .map(|x| (x.1, x.2, x.3, x.4))
 }
 
+/// A dimension tool for tests of other modules (the acceptance test drags a dimension).
+#[cfg(test)]
+pub(crate) fn tool_for_tests(mode: DimMode) -> DimTool {
+    DimTool::new(mode)
+}
+
 impl DimTool {
     pub fn new(mode: DimMode) -> Self {
         Self {
