@@ -29201,7 +29201,7 @@
           }
         ]
       },
-      "summary": "Rule findings of placed connections (ids, a level or all) or of one proposed connection (type, members, params): fastener spacing, end and edge distances (EN 1993-1-8, EN 1995-1-1, concrete minimums), plate thickness against fastener size, and clashes, each with rule, severity, part and a fix hint. Geometry only, no force check.",
+      "summary": "Rule findings of placed connections (ids, a level or all) or of one proposed connection (type, members, params): fastener spacing, end and edge distances (steel by NTC 2018, timber by CTE DB SE-M, concrete minimums), plate thickness against fastener size, and clashes, each with rule, severity, part and a fix hint. Geometry only, no force check.",
       "surface": "all",
       "text": "api.cmd.check_connections",
       "version": 1
