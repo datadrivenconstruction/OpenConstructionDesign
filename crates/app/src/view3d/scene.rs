@@ -1171,7 +1171,7 @@ impl Deco {
         keep
     }
 
-    /// Fill step for the cut (nothing cut — no fills); sets `caps_stale`.
+    /// Fill step for the cut (nothing cut, no fills); sets `caps_stale`.
     pub(crate) fn step_caps(
         &mut self,
         ed: &Editor,
