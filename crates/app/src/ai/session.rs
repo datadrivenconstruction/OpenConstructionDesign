@@ -4504,6 +4504,8 @@ fn applied_seq(
 }
 
 #[cfg(test)]
+mod bigmodel_tests;
+#[cfg(test)]
 mod partial_tests;
 
 #[cfg(test)]

@@ -418,6 +418,30 @@ mod tests {
     }
 
     #[test]
+    fn framing_a_large_selection_is_one_pass_over_the_model() {
+        const N: usize = 60_000;
+        let mut app = app_of(Editor::new_in_memory().unwrap());
+        app.ed.bodies = (0..N)
+            .map(|i| crate::editor::bodies::BodyItem {
+                kind: crate::editor::bodies::BodyKind::Mesh,
+                id: i as i64 + 1,
+                category: String::new(),
+                name: String::new(),
+                hull: vec![v2(i as f64, 0.0), v2(i as f64 + 1.0, 2.0)],
+                zmin: 0.0,
+                zmax: 1.0,
+                mesh: None,
+            })
+            .collect();
+        let keys: Arc<Vec<Key>> = Arc::new((1..=N as i64).map(|id| Key { cat: "imported", id }).collect());
+        let t = web_time::Instant::now();
+        apply(&mut app, &ViewCmd::Show { keys, level: None });
+        // one scan per selected element is 3.6 billion comparisons here, minutes in a debug build
+        assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
+        assert!((app.plan.center.x - N as f64 / 2.0).abs() < 1e-6, "{:?}", app.plan.center);
+    }
+
+    #[test]
     fn set_3d_view_opens_3d_fits_and_sets_the_box() {
         let (ed, _) = view_tools::tests::windows(2, &[]);
         let mut app = app_of(ed);
