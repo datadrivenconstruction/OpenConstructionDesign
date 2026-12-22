@@ -312,18 +312,34 @@ pub fn note_room(max: usize) -> usize {
 
 /// `with_note` within `max` characters: the note is shortened, marked, until the whole fits.
 /// The reply is never cut, so an object reply stays one valid object.
+/// Without room even for the mark the reply goes alone.
 pub fn with_note_within(reply: &str, note: &str, max: usize) -> String {
-    let whole = note.chars().count();
-    let mut keep = whole;
-    loop {
-        let n = if keep < whole { super::fmt::clip(note, keep) } else { note.to_string() };
-        let out = with_note(reply, &n);
-        let len = out.chars().count();
-        if len <= max || keep == 0 {
-            return out;
-        }
-        keep = keep.saturating_sub((len - max).max(8));
+    clipped_within(note, max, |n| with_note(reply, n)).unwrap_or_else(|| reply.to_string())
+}
+
+/// `make(text)` in at most `max` characters: `text` keeps as much as fits, the cut is marked.
+/// Searched, not computed: one character of `text` may take several in JSON.
+/// `None` when not even the mark fits.
+pub(super) fn clipped_within(text: &str, max: usize, make: impl Fn(&str) -> String) -> Option<String> {
+    let fits = |s: &str| s.chars().count() <= max;
+    let whole = make(text);
+    if fits(&whole) {
+        return Some(whole);
     }
+    let at = |keep: usize| make(&super::fmt::clip(text, keep));
+    if !fits(&at(0)) {
+        return None;
+    }
+    let (mut lo, mut hi) = (0, text.chars().count());
+    while hi - lo > 1 {
+        let mid = lo + (hi - lo) / 2;
+        if fits(&at(mid)) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    Some(at(lo))
 }
 
 /// Keeps the card's self-check line in step with the verdict and words the reply.
@@ -399,14 +415,8 @@ fn view(yaw: f64, pitch: f64, ortho: bool) -> Render3d {
 /// Two 3D angles of the draft, and why there are none when there are none: the model must
 /// not take a missing picture for a clean draft.
 pub fn snapshots(c: &mut Core, can_see: bool) -> (Vec<ImageData>, Option<String>) {
-    if !can_see {
-        return (vec![], Some("none: the model in use reads no images; run_checks and query_elements answer with facts".into()));
-    }
-    if !flag(c, POLICY_SNAP) {
-        return (vec![], Some(format!("none: pictures after a step are off in this project ({POLICY_SNAP})")));
-    }
-    if !c.allow_snapshots.load(Ordering::Relaxed) {
-        return (vec![], Some("none: images of the model are off by the person's consent (egress.snapshots); render_plan answers with facts".into()));
+    if let Some(why) = no_picture(c, can_see) {
+        return (vec![], Some(format!("none: {why}")));
     }
     let _s = ddc_model::perf::span("ai.critic.snapshots");
     let mut out = vec![];
@@ -419,6 +429,21 @@ pub fn snapshots(c: &mut Core, can_see: bool) -> (Vec<ImageData>, Option<String>
     }
     let why = (out.is_empty()).then(|| format!("none: no offscreen render: {}", super::fmt::text(&failed.unwrap_or_default())));
     (out, why)
+}
+
+/// Why no picture of the model may go out after a step; `None` when one may. The one gate of
+/// every picture a step adds by itself, for the chat's provider and an external agent alike.
+pub(super) fn no_picture(c: &Core, can_see: bool) -> Option<String> {
+    if !can_see {
+        return Some("the model in use reads no images; run_checks and query_elements answer with facts".into());
+    }
+    if !flag(c, POLICY_SNAP) {
+        return Some(format!("pictures after a step are off in this project ({POLICY_SNAP})"));
+    }
+    if !c.allow_snapshots.load(Ordering::Relaxed) {
+        return Some("images of the model are off by the person's consent (egress.snapshots); render_plan answers with facts".into());
+    }
+    None
 }
 
 pub const POLICY_CRITIC: &str = "ai.critic";
@@ -521,6 +546,21 @@ mod tests {
             assert!(said.starts_with("critic cy") && said.ends_with(" chars cut]"), "{max}: {said}");
         }
         assert_eq!(with_note_within(reply, "critic: ok", 6000), with_note(reply, "critic: ok"));
+    }
+
+    #[test]
+    fn a_text_is_cut_no_shorter_than_its_room_asks() {
+        let reply = "{\"item\":1}";
+        let why = "a \"quoted\" reason\n".repeat(20);
+        for max in 45..200usize {
+            let r = clipped_within(&why, max, |w| super::super::modify_cmds::with_field(reply, "views", w)).unwrap();
+            let n = r.chars().count();
+            // one more character takes two at most, and the count in the mark may lose a digit
+            assert!(n <= max && n + 3 > max, "{max}: {n}");
+            assert!(serde_json::from_str::<serde_json::Value>(&r).unwrap()["views"].is_string(), "{r}");
+        }
+        assert_eq!(clipped_within(&why, 12, |w| with_note(reply, w)), None);
+        assert_eq!(with_note_within(reply, &why, 12), reply, "no room: the reply stays whole");
     }
 
     /// A reply that fills the result budget still carries the critic's tasks whole in it: the

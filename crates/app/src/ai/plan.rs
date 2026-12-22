@@ -3379,7 +3379,7 @@ fn counted(table: &str) -> bool {
 
 /// A row that says nothing about its element of `MORE_TABLES`: worked out again after a change
 /// elsewhere, or rewritten with the same numbers up to rounding.
-fn left_as_it_was(r: &ddc_model::RowDiff) -> bool {
+pub(super) fn left_as_it_was(r: &ddc_model::RowDiff) -> bool {
     let Some(owner) = r.owner.as_ref().filter(|o| rows::MORE_TABLES.contains(&o.0.as_str())) else {
         return false;
     };

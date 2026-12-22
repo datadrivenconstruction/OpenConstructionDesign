@@ -4,7 +4,13 @@
 //! built (box, counts, findings) and, for a model without images, why there is no picture.
 
 use crate::e2e_ai_common::*;
+use ddc_ai::fake::ScriptedProvider;
+use ddc_ai::mcp::McpCall;
+use ddc_ai::{Mode, Part};
 use serde_json::json;
+use std::sync::atomic::Ordering;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 #[test]
 fn the_turn_after_a_build_step_carries_its_look() {
@@ -22,4 +28,70 @@ fn the_turn_after_a_build_step_carries_its_look() {
     assert!((size[0].as_f64().unwrap() - 6.0).abs() < 0.5 && (size[1].as_f64().unwrap() - 4.0).abs() < 0.5, "{size}");
     assert!(seen["findings_by_rule"].is_object(), "{text}");
     assert!(seen["picture"].as_str().is_some_and(|w| w.starts_with("none: ")), "{text}");
+}
+
+/// A wall drawn with images on: the pictures that left and what the look says about them, once
+/// for the chat's provider and once for an external agent.
+fn pictures(consent: bool) -> [(usize, String); 2] {
+    let args = json!({"title": "Wall", "cat": "wall", "items": [{"a": [50, 50], "b": [56, 50]}]});
+    let said = |v: &serde_json::Value| v["seen"]["picture"].as_str().unwrap_or_default().to_string();
+
+    let mut ed = walls();
+    let p = ScriptedProvider::new(script(vec![tool("create_elements", args.clone())]));
+    let mut c = cfg(p.clone());
+    c.profile.images = true;
+    c.allow_snapshots.store(consent, Ordering::Relaxed);
+    let mut s = start(&mut ed, c);
+    turn(&mut s, &mut ed, "go", Mode::Propose);
+    let requests = p.requests();
+    let sent = requests.iter().flat_map(|r| r.messages.iter()).flat_map(|m| m.parts.iter());
+    let chat = sent
+        .filter_map(|x| match x {
+            Part::ToolResult { content, images, .. } => Some((images.len(), said(&parsed(content)))),
+            _ => None,
+        })
+        .next()
+        .expect("the step's result went back to the model");
+    drop(s);
+
+    let mut ed = walls();
+    let c = cfg(ScriptedProvider::new(script(vec![])));
+    c.allow_snapshots.store(consent, Ordering::Relaxed);
+    let mut s = start(&mut ed, c);
+    let (tx, rx) = mpsc::channel();
+    s.mcp(&ed, McpCall::new("agent", "create_elements", args, tx));
+    let until = Instant::now() + WAIT;
+    let out = loop {
+        s.pump_core(&mut ed);
+        if let Ok(o) = rx.try_recv() {
+            break o;
+        }
+        assert!(Instant::now() < until, "no answer from the worker");
+        std::thread::sleep(Duration::from_millis(2));
+    };
+    assert!(!out.is_error, "{}", out.text);
+    let result = parsed(&out.text)["result"].as_str().expect("the tool's own reply").to_string();
+    [chat, (out.images.len(), said(&parsed(&result)))]
+}
+
+#[test]
+fn no_picture_leaves_without_the_persons_consent() {
+    for (n, said) in pictures(false) {
+        assert_eq!(n, 0, "{said}");
+        // the reason is the consent, not a missing graphics adapter: the gate came first
+        assert!(said.starts_with("none: ") && said.contains("egress.snapshots"), "{said}");
+    }
+}
+
+#[test]
+fn with_consent_a_build_step_sends_one_picture() {
+    for (n, said) in pictures(true) {
+        if said.starts_with("none: no offscreen render") {
+            assert_eq!(n, 0, "{said}");
+            eprintln!("no graphics adapter: {said}");
+        } else {
+            assert!(said.starts_with("attached: "), "{said}");
+            assert_eq!(n, 1, "{said}");
+        }
+    }
 }

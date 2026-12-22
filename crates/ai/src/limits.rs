@@ -224,6 +224,8 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/see_result.rs::MAX_LISTED"];
     SEEN_FRAMED = "seen_framed", 200, Count, G, "changed bodies a build step's picture frames one by one; past it the whole draft",
         tools: [], doc: "", src: ["app/src/ai/see_result.rs::MAX_FRAMED"];
+    SEEN_ROOM = "seen_room", 1000, Chars, G, "a build step's reply keeps this room for the look at its result, so the look never cuts the critic's note",
+        tools: [], doc: "", src: ["app/src/ai/see_result.rs::MAX_ROOM"];
     EVAL_RUN_CALLS = "eval_run_calls", 120, Count, G, "a scripted eval run of 40 turns stays within one test budget",
         tools: [], doc: "", src: ["app/src/ai/eval/gbuild.rs::MAX_CALLS"];
     SELF_CHECK_MODEL = "self_check_model", 16, MiB, G, "a bigger model is not copied and rendered for the self-check: it would hold up the answer",

@@ -1303,6 +1303,19 @@ impl Core {
         self.ed.model.changes_since(self.copy_head)
     }
 
+    /// What tells the draft from the live model now, by element: equal marks, equal elements.
+    /// `None` when the rows could not be compared.
+    pub(crate) fn draft_marks(&self) -> Option<super::see_result::Marks> {
+        let _s = ddc_model::perf::span("ai.see_result.marks");
+        let touched = self.draft_changes();
+        let mut marks = super::see_result::Marks::new();
+        if !touched.is_empty() {
+            let mut page = |d: ddc_model::ModelDiff| super::see_result::mark_rows(&d, &mut marks);
+            self.ed.model.diff_pages(self.copies.base(), &touched, self.diff_page, &mut page).ok()?;
+        }
+        Some(marks)
+    }
+
     /// The plan checks on the copy as it stands after a draft step; empty before a baseline.
     pub fn check_issues(&self) -> Vec<PlanIssue> {
         let Some(b) = self.baseline.as_ref().filter(|_| !self.broken) else {
@@ -1751,10 +1764,14 @@ impl Core {
         let was = matches!(spec.kind, catalog::Kind::Edit | catalog::Kind::Session)
             .then(|| self.mark_draft())
             .flatten();
-        // the critic's note rides on a checked tool's reply: its room stays free in the budget
+        // the draft as this call finds it: the look reports only what the call made of it
+        let builds = critic_hook::BUILD_TOOLS.contains(&name);
+        let marks = builds.then(|| ddc_geom::cancel::scope(&tok, || self.draft_marks())).flatten();
+        // the look or the views and the critic's note ride on a checked tool's reply: their room
+        // stays free in the budget
         let full = self.max_chars;
         if critic_hook::is_checked_tool(name) {
-            self.max_chars = full.saturating_sub(critic_hook::note_room(full));
+            self.max_chars = full.saturating_sub(critic_hook::note_room(full) + super::see_result::room(name, full));
         }
         // kernel loops of the tool and of its checks see a Cancel from the task card or the time box
         let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -1771,6 +1788,19 @@ impl Core {
             }
             _ => None,
         };
+        // still inside the call: a Cancel or the end of its time stops the look, the step stays whole
+        let (mut seen, mut views) = (None, None);
+        if ran.is_ok() && !stopped {
+            let part = tok.part(Instant::now() + limit);
+            if builds {
+                seen = Some(ddc_geom::cancel::scope(&part, || {
+                    super::see_result::look(self, can_see, marks.as_ref(), &ctl, name)
+                }));
+            }
+            if critic_hook::is_draft_tool(name) {
+                views = Some(ddc_geom::cancel::scope(&part, || critic_hook::snapshots(self, can_see)));
+            }
+        }
         if let Some(b) = boxed {
             b.stop();
         }
@@ -1790,16 +1820,22 @@ impl Core {
             Ok(Done { reply, mut images }) => {
                 self.flagged += reply.flagged;
                 let mut text = reply.text;
-                if critic_hook::BUILD_TOOLS.contains(&name) {
-                    let (seen, img) = super::see_result::look(self, can_see);
-                    text = super::see_result::with_object(&text, "seen", &seen);
+                // what the note does not need is free for the reply and the look
+                let left = full.saturating_sub(note.as_ref().map_or(0, |_| critic_hook::note_room(full)));
+                if critic_hook::is_checked_tool(name) {
+                    text = super::see_result::fitted(&text, left);
+                }
+                if let Some((seen, img)) = seen {
+                    text = super::see_result::with_look_within(&text, &seen, left);
                     images.extend(img);
                 }
-                if critic_hook::is_draft_tool(name) {
-                    let (img, why) = critic_hook::snapshots(self, can_see);
+                if let Some((img, why)) = views {
                     images.extend(img);
                     if let Some(why) = why {
-                        text = super::modify_cmds::with_field(&text, "views", &why);
+                        let with = |w: &str| super::modify_cmds::with_field(&text, "views", w);
+                        if let Some(t) = critic_hook::clipped_within(&why, left, with) {
+                            text = t;
+                        }
                     }
                 }
                 // last, so it is fitted behind the look and the views within the budget
