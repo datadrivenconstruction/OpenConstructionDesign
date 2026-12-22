@@ -18,7 +18,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Shape history: a fillet whose radius changes along the edges, and an edge number for faces that meet along several edges. Features of very small and very large bodies use a tolerance that fits their size.
 
 ### Checking, issues and versions
-- IDS: requirements can be made and changed in the Checks tab and saved as an .ids file. Results can be filtered, coloured in the model, saved as an HTML, XLSX or PDF report and turned into issues. The reader passes all 334 official test cases.
+- IDS: requirements can be made and changed in the Checks tab and saved as an .ids file. Results can be filtered, coloured in the model, saved as an HTML, XLSX or PDF report and turned into issues. The reader is checked against the official buildingSMART test cases.
 - Markups: cloud, arrow, text, freehand, dimension check and stamp are drawn on sheets, plans, sections and in 3D. They belong to an issue, travel with BCF and print on a PDF layer of their own.
 - Versions: a version can carry a name and a message, and a new project can branch off it. A comparison shows changed quantities and costs, draws the differences in 3D and saves a report as XLSX or PDF.
 
@@ -36,10 +36,11 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - An assembly sheet for any chosen elements is made with one command: plan, two elevations, a section, an isometric view, dimensions and a parts list.
 - Saved 3D views can be placed on sheets as line drawings.
 - Drawing sets get a legend of hatches and lines, and sheet numbers in the US discipline style as an option. A schedule that grows keeps clear of the others. **Refreshed drawing sets of existing projects can change.**
-- Documents can be saved as OpenDocument text (.odt), a drawing register is made from the sheets, and packs of titles and texts fill a document in English, German or Russian.
+- Documents can be saved as OpenDocument text (.odt), a drawing register is made from the sheets, and packs of titles and texts fill a document in several languages.
 - Text in PDF files and sheet pictures is shaped properly for Arabic, Bengali, Devanagari, Hebrew and Thai, with ligatures and in the right order; copied text keeps its letters. Table columns have one alignment each.
 
 ### AI generation
+- The assistant plans the services of a whole building in one step: terminals by room use and load, plant, risers, and routed and sized systems. Sizing is preliminary, and a services engineer has to check it. With the US norm pack or the en-US locale this is off by default.
 - The assistant places an attached picture (PNG or JPG) or a scanned PDF page under the plan at a known scale.
 - Floor plans can be made from a list of rooms with sizes.
 - Furniture and devices are placed by what is around them: against a wall, facing a door, around a table, in rows. Two things in one place are refused, and the answer names the free spot.
@@ -48,12 +49,12 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A benchmark with 50 building tasks and its scoring is in the repository (`bench/t2b`). It was run on recorded answers only, not on a live model.
 
 ### IFC
-- Importing large IFC files with many component types is faster: each distinct body is built once, on all processor cores.
-- While an IFC file is imported, the progress shows the geometry stage with its count, and Stop works during it.
+- Import builds each distinct component body once, on all processor cores that are free.
+- The progress shows the geometry stage with its count, and the import can be stopped during it.
 - A file imported again gives the same slab and roof outlines and the same export.
 - Families are written as exact extrusions, revolutions and swept bodies where they have such a form. The rest stays faceted.
 - Import keeps the class, type and material of elements that have only a body, and IFC4X3 roads, bridges, railways and marine facilities with their parts.
-- Exporting large models is faster: rooms, openings and wall flags are read once per storey, not once per element.
+- Export reads rooms and openings once per storey and wall flags once per file, not once per element.
 
 ### Realistic 3D view
 - Exposure, white balance, tone curve, sun, haze, lens and shadows can be set for each view and are saved with it.

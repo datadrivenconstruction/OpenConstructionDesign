@@ -2,7 +2,8 @@
 
 ## 2.1.0
 - Koordinatensysteme: 619 Koordinatensysteme im Fenster Grundstück; nationale Transformations- und Höhengitter werden bei Bedarf geladen und mit Quelle genannt.
-- IFC-Import: Große IFC-Dateien werden schneller importiert; der Fortschritt zeigt die Geometrie-Phase und lässt sich abbrechen.
+- IFC-Import: Jeder unterschiedliche Bauteilkörper wird nur einmal erzeugt. Der Fortschritt zeigt die Geometrie-Phase, und der Import lässt sich währenddessen abbrechen.
+- Gebäudetechnik: Der Assistent plant die Gebäudetechnik eines ganzen Gebäudes in einem Schritt, mit Auslässen, Zentrale, Steigleitungen und dimensionierten Systemen. Die Dimensionierung ist vorläufig und muss von einer Fachperson für Gebäudetechnik geprüft werden. Mit dem US-Normpaket oder der Sprache en-US ist dies standardmäßig ausgeschaltet.
 - Familien im Schnitt: Familien, die ein Grundriss oder Schnitt schneidet, zeigen ihre Teile gefüllt und nach Material schraffiert.
 - Listen auf Blättern: Eine Zeile je Bauteil, Summen als Fußzeile und Nummern in natürlicher Reihenfolge.
 - Scans unter dem Grundriss: Der Assistent legt ein angehängtes Bild oder eine gescannte PDF-Seite in bekanntem Maßstab unter den Grundriss.

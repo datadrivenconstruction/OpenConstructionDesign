@@ -2,7 +2,8 @@
 
 ## 2.1.0
 - Coordinate systems: 619 coordinate systems in the Site window; national shift and height grids are downloaded when needed and credited.
-- IFC import: Large IFC files import faster, and the progress shows the geometry stage and can be stopped.
+- IFC import: Each distinct component body is built once. The progress shows the geometry stage, and the import can be stopped during it.
+- Building services: The assistant plans the services of a whole building in one step, with terminals, plant, risers and sized systems. Sizing is preliminary, and a services engineer has to check it. Off by default with the US norm pack or the en-US locale.
 - Families in sections: Families cut by a plan or section show their parts filled and hatched by material.
 - Schedules on sheets: One row per element, totals as a footer, and numbers in their natural order.
 - Scans under the plan: The assistant places an attached picture or a scanned PDF page under the plan at a known scale.
