@@ -26,6 +26,8 @@ use std::rc::Rc;
 
 #[path = "skin.rs"]
 mod skin;
+#[path = "helix.rs"]
+mod helix;
 #[path = "exact.rs"]
 mod exact;
 pub use exact::{Exact, Frame, Outline};
@@ -480,6 +482,8 @@ fn placed(m: &Mb, outline: &[(V2, V2)], tf: &Tf) -> (Mb, Vec<(V2, V2)>) {
 struct Copies<'r> {
     env: Cow<'r, Resolved>,
     body: Rc<(Mb, f64, Vec<(V2, V2)>)>,
+    /// The fine body of a helix drawn simpler: areas and groups are measured on it.
+    full: Option<Rc<Mb>>,
     tfs: Vec<Tf>,
 }
 
@@ -951,6 +955,18 @@ fn shape(
             th * p.area * p.centroid.x
         }
         Shape::Sweep { profile, path, bend, vary } => {
+            if let Some(hx) = &vary.helix {
+                let (body, vol, far) = helix::body(profile, hx, r, lod, name)?;
+                if hx.dir == Axis::Z {
+                    let c = v2(l(&hx.axis[0])?, l(&hx.axis[1])?);
+                    let n = lod.segments();
+                    let ring: Vec<V2> = (0..n).map(|k| TAU * k as f64 / n as f64).map(|a| c + v2(a.cos(), a.sin()) * far).collect();
+                    ring_edges(&ring, &mut plan);
+                } else {
+                    bbox_rect(&body, &mut plan);
+                }
+                return Ok((body, vol, plan));
+            }
             if !vary.is_empty() {
                 m = changing_sweep(profile, path, bend.as_ref(), vary, r, lod.segments(), name)?.0;
                 bbox_rect(&m, &mut plan);
@@ -1526,7 +1542,12 @@ fn subtract(body: &Mb, hits: &[(usize, &Mb)], cuts: &[(Mb, Option<Mb>, [V3; 2], 
 fn welded(ms: &[&Mb]) -> Mesh {
     let mut out = Mesh::default();
     for m in ms {
-        let w = super::meshbody::MeshBody { pos: m.pos.clone(), tris: m.tris.clone() }.welded();
+        let own = super::meshbody::MeshBody { pos: m.pos.clone(), tris: m.tris.clone() };
+        let mut w = own.welded();
+        // a closed body finer than the weld (a small thread) would fold: it stays as it is
+        if w.pos.len() < own.pos.len() && own.closed() {
+            w = own;
+        }
         let base = out.positions.len() as u32;
         out.positions.extend(w.pos);
         out.triangles.extend(w.tris.iter().map(|t| t.map(|i| i + base)));
@@ -1780,6 +1801,10 @@ impl Family {
         // groups that join their parts into one body, and the placed copies of each part
         let combos: Vec<&super::repeat::Group> = self.ext.groups.iter().filter(|g| g.op.is_some()).collect();
         let mut joins: Vec<Vec<Vec<Mb>>> = combos.iter().map(|g| g.parts.iter().map(|_| vec![]).collect()).collect();
+        // a group with a helix is measured on fine parts at every level
+        let turned = |p: &String| self.solids.iter().any(|s| s.name == *p && matches!(&s.shape, Shape::Sweep { vary, .. } if vary.helix.is_some()));
+        let mut fine: Vec<Option<Vec<Vec<Mb>>>> =
+            combos.iter().map(|g| (lod != Lod::Fine && g.parts.iter().any(turned)).then(|| g.parts.iter().map(|_| vec![]).collect())).collect();
         for s in &self.solids {
             if r.hidden.contains(&s.name) {
                 continue;
@@ -1799,7 +1824,8 @@ impl Family {
                 }
                 (Err(e), None) => return Err(e),
             };
-            'copies: for Copies { env, body, tfs } in made {
+            'copies: for Copies { env, body, full, tfs } in made {
+            let skin = full.as_ref().map(|m| m.area());
             let (m0, v, outline0) = &*body;
             let v = *v;
             let r = &*env;
@@ -1837,6 +1863,20 @@ impl Family {
                 break 'copies;
             }
             if let Some((gi, pi)) = combos.iter().enumerate().find_map(|(gi, g)| g.parts.iter().position(|p| *p == s.name).map(|pi| (gi, pi))) {
+                if let Some(each) = &mut fine[gi] {
+                    let true_form = match &full {
+                        Some(m) => Ok(placed(m, &[], &tf).0),
+                        None => shape(&s.shape, r, Lod::Fine, &s.name).map(|x| placed(&x.0, &[], &tf).0),
+                    };
+                    match (true_form, faults.as_mut()) {
+                        (Ok(m), _) => each[pi].push(m),
+                        (Err(e), Some(f)) => {
+                            f.push(Fault::of(&s.name, e));
+                            break 'copies;
+                        }
+                        (Err(e), None) => return Err(e),
+                    }
+                }
                 joins[gi][pi].push(m);
                 continue;
             }
@@ -1861,7 +1901,7 @@ impl Family {
             } else {
                 if !s.alt {
                     volume += v;
-                    surface += m.area();
+                    surface += skin.unwrap_or_else(|| m.area());
                 }
                 bbox = Some(match bbox {
                     None => b,
@@ -1891,8 +1931,13 @@ impl Family {
             }
             }
         }
-        for (g, each) in combos.iter().zip(&joins) {
-            let one = match (g.op.map(|op| joined(op, each, &g.name)), faults.as_mut()) {
+        for ((g, each), full) in combos.iter().zip(&joins).zip(&fine) {
+            let both = g.op.map(|op| -> Result<Option<(Mb, Option<Mb>)>, FamilyError> {
+                let one = joined(op, each, &g.name)?;
+                let full = full.as_ref().map(|f| joined(op, f, &g.name)).transpose()?.flatten();
+                Ok(one.map(|m| (m, full)))
+            });
+            let (one, full) = match (both, faults.as_mut()) {
                 (Some(Ok(Some(m))), _) => m,
                 (Some(Err(e)), Some(f)) => {
                     f.push(Fault::of(&g.name, e));
@@ -1904,10 +1949,10 @@ impl Family {
             let of = |p: &String| self.solids.iter().find(|s| &s.name == p);
             let at = |bit: Vis| g.parts.iter().filter_map(of).any(|s| s.vis & bit != 0 && s.vis & lod.bit() != 0);
             let (visible, drawn) = (at(MODEL), at(PLAN));
-            let v = one.volume().abs();
+            let v = full.as_ref().unwrap_or(&one).volume().abs();
             let b = bounds(&one);
             volume += v;
-            surface += one.area();
+            surface += full.as_ref().unwrap_or(&one).area();
             bbox = Some(match bbox {
                 None => b,
                 Some(o) => [
@@ -2147,16 +2192,20 @@ impl Family {
         let mut out: Vec<Copies> = vec![];
         let mut n = 0;
         for env in chain.copies(r).map_err(|m| gerr(&s.name, m))? {
-            let body = match out.last().filter(|_| !varies) {
-                Some(l) => l.body.clone(),
-                None => Rc::new(shape(&s.shape, &env, lod, &s.name)?),
+            let simpler = lod != Lod::Fine && !s.void && matches!(&s.shape, Shape::Sweep { vary, .. } if vary.helix.is_some());
+            let (body, full) = match out.last().filter(|_| !varies) {
+                Some(l) => (l.body.clone(), l.full.clone()),
+                None => (
+                    Rc::new(shape(&s.shape, &env, lod, &s.name)?),
+                    simpler.then(|| shape(&s.shape, &env, Lod::Fine, &s.name).map(|x| Rc::new(x.0))).transpose()?,
+                ),
             };
             let tfs = placements(chain.patterns(), &env, &s.name)?;
             n += tfs.len();
             if n > MAX_PATTERN {
                 return Err(gerr(&s.name, format!("makes more than {MAX_PATTERN} copies; each and the patterns multiply")));
             }
-            out.push(Copies { env, body, tfs });
+            out.push(Copies { env, body, full, tfs });
         }
         Ok(out)
     }

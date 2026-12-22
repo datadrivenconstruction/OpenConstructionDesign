@@ -19,6 +19,7 @@
 //! revolve Ball poly(0,-20mm, 20mm,-20mm, 20mm,20mm, 0,20mm) axis(0, 50mm) dir(x)  # about a horizontal axis
 //! extrude Arm rect(0, -8mm, 120mm, 8mm) z(80mm, 86mm) turn(Angle, 0, 0)  # turned in plan by a parameter
 //! sweep Rail circle(0, 0, 15mm) path(0,0,0, 1m,0,0, 1m,1m,0)
+//! sweep Rod poly(R, 0, D/2, 0.45*P, D/2, 0.55*P, R, P) helix(P) z(0, L) core(R)  # see `sweep`: starts(2) left taper(1/16) runout(a, b) clear(c)
 //! blend Leg rect(-30mm,-30mm,30mm,30mm) rect(-20mm,-20mm,20mm,20mm) z(0, LegH)
 //! loft Basin rect(-200mm,-200mm,200mm,200mm) circle(0,0,220mm) z(0, 400mm) smooth(3)  # any outlines: smooth(1|2|3), path(x,y,z per outline)
 //! loft Shade circle(0,0,R) circle(0,0,r) z(0, H) thick(3mm) side(in) cap(first)  # sheet: side(out|in|both), open poly(...)
@@ -78,6 +79,8 @@ mod smooth;
 pub mod sweep;
 #[cfg(test)]
 mod sweep_tests;
+#[cfg(test)]
+mod helix_tests;
 #[cfg(test)]
 mod smooth_tests;
 #[cfg(test)]
@@ -1976,9 +1979,11 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
     let mut alt = false;
     let mut pattern = Repeat::default();
     let mut vary = sweep::Vary::default();
+    let (mut turns, mut left): (Vec<(String, String)>, bool) = (vec![], false);
     for (w, a) in &it[1..] {
         match (w.as_str(), a) {
             ("upright", None) if head == "sweep" => vary.upright = true,
+            ("left", None) if head == "sweep" => left = true,
             ("void", None) => void = true,
             ("alt", None) => alt = true,
             ("open", None) if matches!(head, "loft" | "revolve") => open = true,
@@ -2070,6 +2075,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                             vary.scale = v;
                         }
                     }
+                    w if head == "sweep" && sweep::HELIX.contains(&w) => turns.push((w.to_string(), a.clone())),
                     "twist" if head == "sweep" => vary.twist = Some(ex(a)?),
                     "scale" if head == "mesh" => scale = Some(exprs::<3>(w, a)?),
                     "part" | "form" | "height" | "crown" | "trunk" | "clear" | "leaf" | "seed"
@@ -2077,10 +2083,10 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                     {
                         pl.set(w, a)?
                     }
-                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, ngon, letters (extrude), z, round, chamfer and shell (extrude, loft), smooth, thick, side, cap (loft, revolve skins), dir, axis, angle, path, at, scale, twist (sweep), mat, show, cuts (void), {}", repeat::WORDS.join(", "))),
+                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, ngon, letters (extrude), z, round, chamfer and shell (extrude, loft), smooth, thick, side, cap (loft, revolve skins), dir, axis, angle, path, at, scale, twist, helix, core, starts, taper, runout, clear (sweep), mat, show, cuts (void), {}", repeat::WORDS.join(", "))),
                 }
             }
-            (o, None) => return Err(format!("unexpected '{o}'; the only bare words here are void, alt and, for a sweep, upright, open (loft, revolve)")),
+            (o, None) => return Err(format!("unexpected '{o}'; the only bare words here are void, alt and, for a sweep, upright and left, open (loft, revolve)")),
         }
     }
     let need = match head {
@@ -2161,6 +2167,15 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
             tl: tl.ok_or("feature needs data(...)")?,
         },
         "plant" => pl.finish()?,
+        "sweep" if left || !turns.is_empty() => {
+            let clash = need > 1 || path.is_some() || !round.is_empty() || vary != sweep::Vary::default();
+            if clash && turns.iter().any(|c| c.0 == "helix") {
+                return Err("a helix takes one outline and no path, at, scale, twist, upright or round".into());
+            }
+            let zero = || Expr::Num(expr::q(0.0, LENGTH));
+            let hx = sweep::Helix::read(&turns, left, range, dir, ax.unwrap_or_else(|| [zero(), zero()]))?;
+            Shape::Sweep { profile: p(), path: vec![], vary: sweep::Vary { helix: Some(Box::new(hx)), ..vary }, bend: None }
+        }
         "sweep" => Shape::Sweep {
             profile: p(),
             vary: {
@@ -2170,7 +2185,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                 }
                 vary
             },
-            path: path.ok_or("sweep needs path(...)")?,
+            path: path.ok_or("sweep needs path(...), or helix(pitch) z(from, to)")?,
             bend: match round.as_slice() {
                 [] => None,
                 [r] => Some(r.clone()),

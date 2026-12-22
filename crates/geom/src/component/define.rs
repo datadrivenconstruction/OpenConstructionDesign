@@ -86,6 +86,49 @@ pub struct VaryDef {
     pub scale: Vec<String>,
     pub twist: Option<String>,
     pub upright: bool,
+    /// Turns about an axis in place of a path.
+    pub helix: Option<Box<HelixDef>>,
+}
+
+/// A helical sweep (`sweep::Helix`), formulas as text.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HelixDef {
+    pub pitch: String,
+    pub z: [String; 2],
+    pub core: Option<String>,
+    pub starts: Option<String>,
+    pub left: bool,
+    pub taper: Option<String>,
+    pub runout: Vec<String>,
+    pub clear: Option<String>,
+    pub dir: Axis,
+    pub axis: [String; 2],
+}
+
+impl HelixDef {
+    fn clauses(&self) -> String {
+        let mut l = format!(" helix({}) z({})", self.pitch.trim(), flat(&self.z));
+        for (w, v) in [("core", &self.core), ("starts", &self.starts), ("taper", &self.taper), ("clear", &self.clear)] {
+            if let Some(v) = v {
+                l.push_str(&format!(" {w}({})", v.trim()));
+            }
+        }
+        if !self.runout.is_empty() {
+            l.push_str(&format!(" runout({})", flat(&self.runout)));
+        }
+        if self.left {
+            l.push_str(" left");
+        }
+        l.push_str(dir_clause(self.dir));
+        if self.axis.iter().any(|a| a.trim() != "0") {
+            l.push_str(&format!(" axis({})", flat(&self.axis)));
+        }
+        l
+    }
+    fn exprs(&self) -> impl Iterator<Item = &String> {
+        let all = std::iter::once(&self.pitch).chain(&self.z).chain(&self.axis).chain(&self.runout);
+        all.chain(&self.core).chain(&self.starts).chain(&self.taper).chain(&self.clear)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -857,7 +900,10 @@ impl FormDef {
             FormShape::Sweep { profile, path, vary } => {
                 let mut l = format!("sweep {} {}", self.name, profile.text());
                 vary.more.iter().for_each(|p| l.push_str(&format!(" {}", p.text())));
-                l.push_str(&format!(" path({})", flat(path)));
+                match &vary.helix {
+                    Some(h) => l.push_str(&h.clauses()),
+                    None => l.push_str(&format!(" path({})", flat(path))),
+                }
                 for (w, v) in [("at", &vary.at), ("scale", &vary.scale)] {
                     if !v.is_empty() {
                         l.push_str(&format!(" {w}({})", flat(v)));
@@ -959,6 +1005,7 @@ impl FormDef {
                 vary.more.iter().for_each(|p| v.extend(p.exprs()));
                 v.extend(vary.at.iter().chain(&vary.scale).chain(&vary.twist).map(|s| s.as_str()));
                 v.extend(path.iter().map(|s| s.as_str()));
+                v.extend(vary.helix.iter().flat_map(|h| h.exprs()).map(|s| s.as_str()));
                 v
             }
             FormShape::Blend { bottom, top, from, to, .. } => {
