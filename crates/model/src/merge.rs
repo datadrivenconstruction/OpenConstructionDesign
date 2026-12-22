@@ -137,6 +137,8 @@ pub struct MergeReport {
     pub skipped: usize,
     /// Locked parameter values the colleague's file would change, kept as they are here.
     pub locked: usize,
+    /// Meshes this merge brought without their shared body: the peer's file does not have it.
+    pub lost_meshes: Vec<i64>,
 }
 
 fn attach(db: &Connection, p: &Prepared) -> Result<(), Error> {

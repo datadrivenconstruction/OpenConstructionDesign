@@ -589,6 +589,7 @@ pub(crate) fn apply(
 ) -> Result<MergeReport, Error> {
     let s = &a.schema;
     let mut rep = MergeReport::default();
+    let lost_before = crate::mesh_body::lost(db)?;
     // taken rows may hold tokens of bodies only the peer's file has
     crate::mesh_body::carry(db, "their")?;
     let broken_before = dangling(db, s)?;
@@ -620,6 +621,10 @@ pub(crate) fn apply(
         )));
     }
     remember(db, snaps, p)?;
+    crate::mesh_body::claim_reader(db)?;
+    // a peer file that lacks a body hands over its token all the same: the caller says so
+    rep.lost_meshes = crate::mesh_body::lost(db)?;
+    rep.lost_meshes.retain(|id| !lost_before.contains(id));
     Ok(rep)
 }
 

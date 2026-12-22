@@ -273,6 +273,27 @@ impl Paired {
         }
     }
 
+    /// A paired mesh that is one shape stored in two forms reads as equal (`mesh_body::near`).
+    pub(crate) fn align_meshes(&mut self, db: &Connection, s: &Schema) -> Result<(), Error> {
+        let Some(t) = s.table("mesh") else { return Ok(()) };
+        let at = |c: &str| t.cols.iter().position(|x| x == c);
+        let (Some(p), Some(i)) = (at("positions"), at("indices")) else { return Ok(()) };
+        let pairs: Vec<(i64, i64)> = self.pairs_of("mesh").collect();
+        let (sa, sb) = (self.here.schema, self.there.schema);
+        for (here, there) in pairs {
+            let Some(a) = self.here.rows.get("mesh").and_then(|r| r.get(&here)) else { continue };
+            let Some(b) = self.there.rows.get_mut("mesh").and_then(|r| r.get_mut(&there)) else { continue };
+            let (Value::Blob(ap), Value::Blob(ai), Value::Blob(bp), Value::Blob(bi)) = (&a[p], &a[i], &b[p], &b[i])
+            else {
+                continue;
+            };
+            if crate::mesh_body::near(db, (sa, ap, ai), (sb, bp, bi))? {
+                (b[p], b[i]) = (a[p].clone(), a[i].clone());
+            }
+        }
+        Ok(())
+    }
+
     /// Changed columns of a paired element.
     pub fn column_changes(&self, s: &Schema, t: &Table, here: i64, there: i64) -> Vec<FieldChange> {
         let (Some(a), Some(b)) = (

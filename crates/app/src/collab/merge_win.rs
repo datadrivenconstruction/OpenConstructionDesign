@@ -508,6 +508,7 @@ pub(super) fn press_apply(w: &mut MergeWin, a: &mut EditorApp) -> bool {
                 msg
             };
             a.sh.toasts.push(Level::Info, msg, None);
+            crate::project_ui::lost_toast(a, &rep.lost_meshes);
             w.stage = Stage::Closed;
             true
         }

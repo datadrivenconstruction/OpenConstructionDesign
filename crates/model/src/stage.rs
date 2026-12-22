@@ -675,6 +675,7 @@ impl Model {
                     db.execute("DELETE FROM level WHERE id=?1", [old])?;
                 }
             }
+            crate::mesh_body::claim_reader(db)?;
             Ok(())
         })
     }

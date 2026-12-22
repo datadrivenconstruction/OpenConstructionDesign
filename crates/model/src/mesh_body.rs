@@ -94,6 +94,94 @@ pub fn tag(b: &[u8]) -> (u64, u64) {
     }
 }
 
+/// [`resolve`] with the bodies of `schema`, else of this file (equal keys, equal bytes); None
+/// when neither has the body.
+fn resolve_in(db: &Connection, schema: &str, raw: &[u8]) -> Result<Option<Vec<u8>>, Error> {
+    let Some(t) = Token::read(raw) else {
+        return Ok(Some(raw.to_vec()));
+    };
+    let col = if t.xf.is_some() { "positions" } else { "indices" };
+    for s in [schema, "main"] {
+        if !has_bodies(db, s)? {
+            continue;
+        }
+        let body: Option<Vec<u8>> = db
+            .prepare_cached(&format!("SELECT {col} FROM {s}.mesh_body WHERE key=?1"))?
+            .query_row([&t.key[..]], |r| r.get(0))
+            .optional()?;
+        if body.is_some() {
+            return Ok(part(raw, body.as_deref()));
+        }
+    }
+    Ok(None)
+}
+
+/// True when `a` and `b`, each `(positions, indices)` of a mesh row of its schema, are one shape
+/// in two forms: a token on one side at least, equal triangles, every coordinate within
+/// [`QUANT`] (the placed bytes of a shared body differ that much from the bytes it replaced).
+pub(crate) fn near(
+    db: &Connection,
+    (sa, pa, ia): (&str, &[u8], &[u8]),
+    (sb, pb, ib): (&str, &[u8], &[u8]),
+) -> Result<bool, Error> {
+    if ![pa, ia, pb, ib].iter().any(|v| is_shared(v)) {
+        return Ok(false);
+    }
+    let (Some(x), Some(y)) = (resolve_in(db, sa, ia)?, resolve_in(db, sb, ib)?) else { return Ok(false) };
+    if x != y {
+        return Ok(false);
+    }
+    let (Some(x), Some(y)) = (resolve_in(db, sa, pa)?, resolve_in(db, sb, pb)?) else { return Ok(false) };
+    Ok(x.len() == y.len()
+        && f64s(&x).zip(f64s(&y)).all(|(p, q)| (0..3).all(|k| (p[k] - q[k]).abs() <= QUANT)))
+}
+
+/// `(to id, from id)` of the meshes that are [`near`] but stored differently; `id` is the SQL
+/// that gives the `from` id of the `to` row `t`.
+pub(crate) fn near_rows(db: &Connection, to: &str, from: &str, id: &str) -> Result<Vec<(i64, i64)>, Error> {
+    let pairs: Vec<(i64, i64)> = db
+        .prepare(&format!(
+            "SELECT t.id, f.id FROM {to}.mesh t JOIN {from}.mesh f ON f.id={id} WHERE \
+             (length(t.positions)=152 OR length(f.positions)=152 OR length(t.indices)=56 OR length(f.indices)=56) \
+             AND (t.positions IS NOT f.positions OR t.indices IS NOT f.indices)"
+        ))?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    let mut out = vec![];
+    for (t, f) in pairs {
+        // raw blobs: resolved by `near`
+        let row = |s: &str, id: i64| -> Result<(Vec<u8>, Vec<u8>), Error> {
+            Ok(db
+                .prepare_cached(&format!("SELECT positions, indices FROM {s}.mesh WHERE id=?1"))?
+                .query_row([id], |r| Ok((r.get(0)?, r.get(1)?)))?)
+        };
+        let ((tp, ti), (fp, fi)) = (row(to, t)?, row(from, f)?);
+        if near(db, (to, &tp, &ti), (from, &fp, &fi))? {
+            out.push((t, f));
+        }
+    }
+    Ok(out)
+}
+
+/// Gives the [`near_rows`] of `to`, a work copy, the values of `from`: the form of storage is
+/// then no difference to whatever compares the two.
+pub(crate) fn align(db: &Connection, to: &str, from: &str, id: &str) -> Result<(), Error> {
+    for (t, f) in near_rows(db, to, from, id)? {
+        db.prepare_cached(&format!(
+            "UPDATE {to}.mesh SET (positions, indices) = \
+             (SELECT positions, indices FROM {from}.mesh WHERE id=?2) WHERE id=?1"
+        ))?
+        .execute([t, f])?;
+    }
+    Ok(())
+}
+
+/// True when `schema` holds any shared body.
+pub(crate) fn any_body(db: &Connection, schema: &str) -> Result<bool, Error> {
+    Ok(has_bodies(db, schema)?
+        && db.query_row(&format!("SELECT EXISTS(SELECT 1 FROM {schema}.mesh_body)"), [], |r| r.get(0))?)
+}
+
 /// Join and columns that let a query over `mesh m` read world geometry in one pass:
 /// select `m.positions, m.indices, {COLS}` and resolve with [`world_at`].
 pub const JOIN: &str = " LEFT JOIN mesh_body bp ON bp.key=CASE WHEN length(m.positions)=152 THEN substr(m.positions,9,32) END \
@@ -520,6 +608,12 @@ impl Bodies {
         indices: &[u32],
     ) -> Result<Option<Key>, Error> {
         let ib: Vec<u8> = indices.iter().flat_map(|i| i.to_le_bytes()).collect();
+        if let Some(b) = repair(db, local, indices)? {
+            if let Some(k) = key {
+                self.by_key.insert(k, b);
+            }
+            return Ok(Some(b));
+        }
         let fits = |k: &Key| -> Result<bool, Error> {
             let r: Option<(Vec<u8>, Vec<u8>)> = db
                 .prepare_cached("SELECT positions, indices FROM mesh_body WHERE key=?1")?
@@ -574,6 +668,24 @@ impl Bodies {
     }
 }
 
+/// A stored body of exactly this content whose bytes no longer match its key gets them back.
+/// Returns the key when it did.
+fn repair(db: &Connection, local: &[[f64; 3]], indices: &[u32]) -> Result<Option<Key>, Error> {
+    let pb: Vec<u8> = local.iter().flatten().flat_map(|c| c.to_le_bytes()).collect();
+    let ib: Vec<u8> = indices.iter().flat_map(|i| i.to_le_bytes()).collect();
+    let b = body_key(&pb, &ib);
+    let old: Option<(Vec<u8>, Vec<u8>)> = db
+        .prepare_cached("SELECT positions, indices FROM mesh_body WHERE key=?1")?
+        .query_row([&b[..]], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?;
+    if !old.is_some_and(|(p, i)| body_key(&p, &i) != b) {
+        return Ok(None);
+    }
+    db.prepare_cached("UPDATE mesh_body SET hash=?2, positions=?3, indices=?4 WHERE key=?1")?
+        .execute(params![&b[..], hash(local, indices), pb, ib])?;
+    Ok(Some(b))
+}
+
 /// A turn and a shift without scale or mirror: the placed body keeps its winding.
 pub fn proper_rigid(m: &Xf) -> bool {
     det(m) > 0.0 && xf_rigid_inverse(m).is_some()
@@ -605,10 +717,19 @@ pub fn localize(world: &[[f64; 3]], hint: Option<&Xf>) -> (Vec<[f64; 3]>, Xf) {
 /// before it (`meta.min_reader`), which would show those meshes empty.
 pub const SHARED_MIN_READER: i64 = 64;
 
-/// Raises the file's `min_reader` to [`SHARED_MIN_READER`] once it holds a shared body; files
-/// without any keep the build-wide claim, so older builds still open them.
+/// Raises the file's `min_reader` to [`SHARED_MIN_READER`] once a mesh row or an undo step holds
+/// a token. Other files keep the build-wide claim (`schema::newer_but_readable`); opening a
+/// project still refuses every newer file (`probe_project`).
 pub fn claim_reader(db: &Connection) -> Result<(), Error> {
-    let any: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM mesh_body)", [], |r| r.get(0))?;
+    // raw blobs: rows are asked for the length of a token only
+    let any = any_body(db, "main")?
+        && (has(db, "main", "mesh")?
+            && db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM mesh WHERE length(positions)=152 OR length(indices)=56)",
+                [],
+                |r| r.get::<_, bool>(0),
+            )?
+            || has(db, "main", "op")? && !journal_keys(db)?.is_empty());
     let meta: bool = db.query_row(
         "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta')",
         [],
@@ -631,7 +752,7 @@ pub fn claim_reader(db: &Connection) -> Result<(), Error> {
 }
 
 /// Bodies that the `mesh` rows of the attached database `schema` use and this file lacks come
-/// in, checked against their key. Not journalled: undo leaves them for [`sweep`], since a copy
+/// in, checked against their key; the caller claims the reader once the rows are written. Not journalled: undo leaves them for [`sweep`], since a copy
 /// made in the meantime may already use them.
 pub(crate) fn carry(db: &Connection, schema: &str) -> Result<(), Error> {
     if !has_bodies(db, schema)? {
@@ -655,9 +776,6 @@ pub(crate) fn carry(db: &Connection, schema: &str) -> Result<(), Error> {
         }
         db.prepare_cached("INSERT INTO main.mesh_body(key, hash, positions, indices) VALUES (?1,?2,?3,?4)")?
             .execute(params![&k[..], h, pb, ib])?;
-    }
-    if !keys.is_empty() {
-        claim_reader(db)?;
     }
     Ok(())
 }
@@ -705,11 +823,19 @@ pub(crate) fn sweep(db: &Connection) -> Result<usize, Error> {
     Ok(idle.len())
 }
 
-/// Gives every row its own world blobs, for a file format without shared bodies. True when the
-/// undo journal still names a body.
-pub(crate) fn expand(db: &Connection) -> Result<bool, Error> {
+/// Gives every row its own world blobs, for a file format without shared bodies. A mesh whose
+/// body is missing is deleted from this copy. Returns whether the undo journal can no longer be
+/// used, and the ids left out.
+pub(crate) fn expand(db: &Connection) -> Result<(bool, Vec<i64>), Error> {
+    let gone = lost(db)?;
+    for id in &gone {
+        if has(db, "main", "prop")? {
+            db.execute("DELETE FROM prop WHERE kind='mesh' AND ref=?1", [id])?;
+        }
+        db.execute("DELETE FROM mesh WHERE id=?1", [id])?;
+    }
     if !has_bodies(db, "main")? {
-        return Ok(false);
+        return Ok((!gone.is_empty(), gone));
     }
     // raw blobs: only the ids of rows with a token
     let ids: Vec<i64> = db
@@ -726,7 +852,7 @@ pub(crate) fn expand(db: &Connection) -> Result<bool, Error> {
                 .execute(params![id, pb, ib])?;
         }
     }
-    Ok(!journal_keys(db)?.is_empty())
+    Ok((!gone.is_empty() || !journal_keys(db)?.is_empty(), gone))
 }
 
 /// The placed bytes `pb` differ from the file's within the body grid. An import base that holds

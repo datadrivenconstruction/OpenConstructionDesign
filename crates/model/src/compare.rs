@@ -71,6 +71,8 @@ pub(crate) fn table_counts(db: &Connection, snap: &Path) -> Result<Vec<TableDiff
              AND m.name NOT LIKE 'sqlite_%' AND m.name NOT IN ({derived}) ORDER BY m.name"
         ))?;
         let names: Vec<String> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        // hashing every body costs time: only when a side holds shared ones
+        let shared = crate::mesh_body::any_body(db, "main")? || crate::mesh_body::any_body(db, "snap")?;
         let mut out = vec![];
         for t in names {
             let cols = |schema: &str| -> Result<Vec<String>, Error> {
@@ -86,10 +88,19 @@ pub(crate) fn table_counts(db: &Connection, snap: &Path) -> Result<Vec<TableDiff
             if !a.iter().any(|c| c == "id") {
                 continue;
             }
+            let tagged = shared && t == "mesh";
+            if tagged {
+                db.execute_batch("CREATE TEMP TABLE IF NOT EXISTS mesh_near(id INTEGER PRIMARY KEY); DELETE FROM temp.mesh_near;")?;
+                for (id, _) in crate::mesh_body::near_rows(db, "snap", "main", "t.id")? {
+                    db.execute("INSERT INTO temp.mesh_near(id) VALUES (?1)", [id])?;
+                }
+            }
             let list = a
                 .iter()
-                .map(|c| match (t.as_str(), c.as_str()) {
-                    ("mesh", "positions" | "indices") => format!("ddc_mesh_tag(\"{c}\")"),
+                .map(|c| match c.as_str() {
+                    "positions" | "indices" if tagged => {
+                        format!("CASE WHEN id IN (SELECT id FROM temp.mesh_near) THEN NULL ELSE ddc_mesh_tag(\"{c}\") END")
+                    }
                     _ => format!("\"{c}\""),
                 })
                 .collect::<Vec<_>>()
@@ -118,6 +129,7 @@ pub(crate) fn table_counts(db: &Connection, snap: &Path) -> Result<Vec<TableDiff
         }
         Ok(out)
     })();
+    let _ = db.execute_batch("DROP TABLE IF EXISTS temp.mesh_near");
     let _ = db.execute("DETACH DATABASE snap", []);
     res
 }
@@ -339,7 +351,8 @@ fn diff_on(db: &Connection, copy: &Path) -> Result<VersionDiff, Error> {
     db.execute("ATTACH DATABASE ?1 AS their", [path_text(copy)?])?;
     let res = (|| -> Result<VersionDiff, Error> {
         let s = tables::load(db, &["their"])?;
-        let p = crate::compare_keys::pair(db, &s)?;
+        let mut p = crate::compare_keys::pair(db, &s)?;
+        p.align_meshes(db, &s)?;
         let mut parts = p.part_changes(db, &s)?;
         // (table, id, other version) -> (kind, id in the other version, changes)
         type Found = BTreeMap<(String, i64, bool), (DiffKind, Option<i64>, Vec<FieldChange>)>;

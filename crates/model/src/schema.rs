@@ -111,7 +111,7 @@ use crate::Error;
 /// 63 - site context layers `site_ctx` (neighbouring buildings, parcels, roads; additive, `site_ctx::migrate`).
 /// 64 - shared bodies of imported meshes `mesh_body` (additive table, `mesh_body::ensure`). A geometry
 /// value of a `mesh` row may be a token of a body, which older builds cannot read: a file
-/// holding any body claims `min_reader` 64 itself (`mesh_body::claim_reader`); others keep [`MIN_READER`].
+/// holding a token claims `min_reader` 64 itself (`mesh_body::claim_reader`); others keep [`MIN_READER`].
 /// Steps added by parallel branches merge here; each additive migration checks presence rather than `found < N`.
 ///
 /// Forward compatibility: `meta.min_reader` is the oldest format whose build may open and edit
