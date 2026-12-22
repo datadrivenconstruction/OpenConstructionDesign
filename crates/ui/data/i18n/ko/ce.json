@@ -73,7 +73,7 @@
  "ce.lt.light_fluorescent": "형광등 조명",
  "ce.lt.light_incandescent": "백열등 조명",
  "ce.lt.light_drl_comp": "방전등, 보상 안정기",
- "ce.laying.conduit_wall": "배관 내, 벽 속",
+ "ce.laying.conduit_wall": "배관 내, 단열 없는 벽",
  "ce.laying.clipped": "클립 고정, 노출",
  "ce.laying.tray": "케이블 트레이, 공중",
  "ce.laying.ground": "지중"

@@ -73,7 +73,7 @@
  "ce.lt.light_fluorescent": "荧光灯照明",
  "ce.lt.light_incandescent": "白炽灯照明",
  "ce.lt.light_drl_comp": "气体放电灯，补偿式镇流器",
- "ce.laying.conduit_wall": "穿管，墙内暗敷",
+ "ce.laying.conduit_wall": "穿管，实心墙",
  "ce.laying.clipped": "卡设，明敷",
  "ce.laying.tray": "电缆桥架，空气中",
  "ce.laying.ground": "直埋"

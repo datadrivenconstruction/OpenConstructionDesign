@@ -23,4 +23,4 @@ Electrical devices and lights are placed like components and have connectors; ca
 - Laid in the ground, a cable is counted in dry soil 0.7 m deep and the temperature is that of the soil.
 - A cable tray is counted as a closed tray, which gives the smaller, safer currents.
 - A device load can be set per connector; "Family value" returns the value of the family.
-- Cable currents come from the program's own thermal model and are rounded down. An electrical engineer must confirm them; they are not a proof to IEC or DIN. Own values can be entered in Country rules, Values of paid standards, and then replace the model.
+- Cable currents come from the program's own thermal model and are rounded down. An electrical engineer must confirm them; they are not a proof to IEC or DIN. Own values can be entered in Country rules, Values of paid standards, and then replace the model. Not covered: pipes in thermal insulation, direct sun and harmonics; there the cable carries less.

@@ -73,7 +73,7 @@
  "ce.lt.light_fluorescent": "Éclairage fluorescent",
  "ce.lt.light_incandescent": "Éclairage à incandescence",
  "ce.lt.light_drl_comp": "Lampes à décharge, ballast compensé",
- "ce.laying.conduit_wall": "En fourreau, encastré dans le mur",
+ "ce.laying.conduit_wall": "En fourreau, mur plein",
  "ce.laying.clipped": "Fixé par collier, apparent",
  "ce.laying.tray": "Sur chemin de câbles, à l'air libre",
  "ce.laying.ground": "Enterré"

@@ -114,7 +114,7 @@ pub enum CurrentSource {
 }
 
 /// What a current of the thermal model is, for reports.
-pub const MODEL_NOTE: &str = "calculated by the program's own thermal model, to be confirmed by an electrical engineer; not a proof to IEC/DIN";
+pub const MODEL_NOTE: &str = "calculated by the program's own thermal model, to be confirmed by an electrical engineer; not a proof to IEC/DIN; not covered: pipes in thermal insulation, direct sun, harmonics";
 
 /// What the PUE tables are given for (PUE 1.3.10), C: the conductor, the air, the ground.
 const PUE_CONDUCTOR_C: f64 = 65.0;

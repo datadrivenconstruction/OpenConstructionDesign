@@ -23,4 +23,4 @@ Los dispositivos eléctricos y las luminarias se colocan como componentes y tien
 - Un cable enterrado se calcula en suelo seco a 0,7 m de profundidad, y la temperatura es la del terreno.
 - Una bandeja se calcula como bandeja cerrada, lo que da las corrientes menores y más seguras.
 - La carga de un dispositivo se puede fijar por conector; «Valor de la familia» devuelve el valor de la familia.
-- Las corrientes de los cables salen del modelo térmico propio del programa, redondeadas hacia abajo. Un ingeniero eléctrico debe confirmarlas; no son una justificación según IEC o DIN. Los valores propios se pueden escribir en Reglas del país, Valores de normas de pago, y entonces sustituyen al modelo.
+- Las corrientes de los cables salen del modelo térmico propio del programa, redondeadas hacia abajo. Un ingeniero eléctrico debe confirmarlas; no son una justificación según IEC o DIN. Los valores propios se pueden escribir en Reglas del país, Valores de normas de pago, y entonces sustituyen al modelo. No incluye tubos dentro de aislamiento térmico, sol directo ni armónicos; en esos casos el cable admite menos.

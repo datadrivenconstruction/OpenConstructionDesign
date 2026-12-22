@@ -73,7 +73,7 @@
  "ce.lt.light_fluorescent": "Люмінесцентне освітлення",
  "ce.lt.light_incandescent": "Лампи розжарювання",
  "ce.lt.light_drl_comp": "Газорозрядні лампи, компенсований баласт",
- "ce.laying.conduit_wall": "У трубі, в стіні",
+ "ce.laying.conduit_wall": "У трубі, суцільна стіна",
  "ce.laying.clipped": "Скобами, відкрито",
  "ce.laying.tray": "Кабельний лоток, на повітрі",
  "ce.laying.ground": "У землі"

@@ -73,7 +73,7 @@
  "ce.lt.light_fluorescent": "Illuminazione fluorescente",
  "ce.lt.light_incandescent": "Illuminazione a incandescenza",
  "ce.lt.light_drl_comp": "Lampade a scarica, reattore compensato",
- "ce.laying.conduit_wall": "In tubo, in parete",
+ "ce.laying.conduit_wall": "In tubo, parete piena",
  "ce.laying.clipped": "Fissato, a vista",
  "ce.laying.tray": "Passerella, in aria",
  "ce.laying.ground": "Interrato"

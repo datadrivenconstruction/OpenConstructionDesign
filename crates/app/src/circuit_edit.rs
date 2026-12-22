@@ -891,6 +891,10 @@ mod tests {
             ("cable.group.air", vec![(2.0, 0.9)]),
         ]);
         assert_eq!(source_mark(&own, Standard::Iec, &s), Some("country.own_used"));
+        let en = Catalog::new(Lang::En).t("ce.source.model");
+        for limit in ["thermal insulation", "sun", "harmonics"] {
+            assert!(en.contains(limit) && ddc_model::CABLE_MODEL_NOTE.contains(limit), "{limit}: {en}");
+        }
         for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja, Lang::Ru] {
             let c = Catalog::new(lang);
             assert!(["country.own_used", "ce.source.model", "ce.standard.model"].iter().all(|k| c.t(k) != *k), "{lang:?}");

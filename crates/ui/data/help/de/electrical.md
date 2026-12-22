@@ -23,4 +23,4 @@ Elektrogeräte und Leuchten werden wie Komponenten platziert und haben Anschlüs
 - Im Erdreich wird ein Kabel in trockenem Boden in 0,7 m Tiefe gerechnet, und die Temperatur ist die des Bodens.
 - Eine Kabelrinne wird als geschlossene Rinne gerechnet, was die kleineren, sichereren Ströme ergibt.
 - Eine Gerätelast lässt sich je Anschluss setzen; „Familienwert“ stellt den Wert der Familie wieder her.
-- Die Kabelströme berechnet das eigene Wärmemodell des Programms, abgerundet. Eine Elektrofachkraft muss sie bestätigen; sie sind kein Nachweis nach IEC oder DIN. Eigene Werte lassen sich unter Länderregeln, Werte aus kostenpflichtigen Normen eintragen und ersetzen dann das Modell.
+- Die Kabelströme berechnet das eigene Wärmemodell des Programms, abgerundet. Eine Elektrofachkraft muss sie bestätigen; sie sind kein Nachweis nach IEC oder DIN. Eigene Werte lassen sich unter Länderregeln, Werte aus kostenpflichtigen Normen eintragen und ersetzen dann das Modell. Nicht erfasst: Rohre in Wärmedämmung, direkte Sonne und Oberschwingungen; dort trägt das Kabel weniger.
