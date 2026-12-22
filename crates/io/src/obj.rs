@@ -99,15 +99,23 @@ pub fn write(set: &MeshSet, mtl_name: &str, o: ObjOptions) -> Result<(String, St
     Ok((obj, mtl))
 }
 
-/// Writes `path` and the MTL next to it (same stem, `.mtl`).
-pub fn write_file(set: &MeshSet, path: &Path, o: ObjOptions) -> Result<(), String> {
+/// `obj` with the credit of its open data as a first comment line; unchanged without one.
+pub fn credited(obj: String, credit: &str) -> String {
+    if credit.is_empty() {
+        return obj;
+    }
+    format!("# {}\n{obj}", credit.replace(['\n', '\r'], " "))
+}
+
+/// Writes `path`, with the `credit` of its open data, and the MTL next to it (same stem, `.mtl`).
+pub fn write_file(set: &MeshSet, path: &Path, o: ObjOptions, credit: &str) -> Result<(), String> {
     let mtl_path = path.with_extension("mtl");
     let mtl_name = mtl_path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| "materials.mtl".into());
     let (obj, mtl) = write(set, &mtl_name, o)?;
-    ddc_model::fs::write(path, obj).map_err(|e| format!("{}: {e}", path.display()))?;
+    ddc_model::fs::write(path, credited(obj, credit)).map_err(|e| format!("{}: {e}", path.display()))?;
     ddc_model::fs::write(&mtl_path, mtl).map_err(|e| format!("{}: {e}", mtl_path.display()))
 }
 

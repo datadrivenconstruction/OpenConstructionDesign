@@ -162,6 +162,7 @@ pub fn write_ctl(
         c.phase("save.stage.write", 0.85, 1.0);
     }
     let (mut exact, mut faceted) = (0, vec![]);
+    let credit = ddc_io::site::web::export_credit(&ed.model);
     if set.parts.is_empty() {
         return Err(match only {
             Some(_) => "nothing to export: the selection has no 3D body".into(),
@@ -169,10 +170,13 @@ pub fn write_ctl(
         });
     }
     match fmt {
-        Fmt::Stl => ddc_io::stl::write_file(&set, units, path)?,
+        Fmt::Stl => {
+            ddc_io::stl::write_file(&set, units, path)?;
+            ddc_io::stl::write_credit(path, &credit)?
+        }
         Fmt::Obj => {
             let o = ddc_io::obj::ObjOptions { units, y_up: true };
-            ddc_io::obj::write_file(&set, path, o)?
+            ddc_io::obj::write_file(&set, path, o, &credit)?
         }
         #[cfg(feature = "dxf-export")]
         Fmt::Dxf => {
@@ -183,7 +187,7 @@ pub fn write_ctl(
                 .into_iter()
                 .map(|l| (l.1, l.2))
                 .collect();
-            let o = ddc_io::mesh_dxf::DxfOptions::standard(&set, &levels, units).with_credit(ddc_io::site::web::export_credit(&ed.model));
+            let o = ddc_io::mesh_dxf::DxfOptions::standard(&set, &levels, units).with_credit(credit);
             ddc_io::mesh_dxf::write_file(&set, &o, path)?;
         }
         Fmt::Step => {
@@ -207,6 +211,7 @@ pub fn write_ctl(
                 unit,
                 policy: x.policy,
                 title: title.to_string(),
+                credit,
             };
             let r = ddc_io::threemf::write_file(&set, &o, path)?;
             issues.extend(r.leaky().map(|p| format!("{}: not watertight ({} open, {} bad edges)", p.name, p.open_edges, p.bad_edges)));
@@ -221,7 +226,8 @@ pub fn write_ctl(
     })
 }
 
-/// The file [`write_with`] would write, in memory, with its name: OBJ comes as a zip with its `.mtl`.
+/// The file [`write_with`] would write, in memory, with its name: OBJ comes as a zip with its
+/// `.mtl`, STL with map data as one with its credits.
 pub fn bytes_with(
     ed: &mut Editor,
     title: &str,
@@ -257,11 +263,24 @@ pub fn encode(
     }
     let (mut exact, mut faceted) = (0, vec![]);
     let mut name = format!("{stem}.{}", fmt.ext());
+    let credit = ddc_io::site::web::export_credit(model);
     let bytes = match fmt {
-        Fmt::Stl => ddc_io::stl::write_binary(&set, units)?,
+        Fmt::Stl => {
+            let stl = ddc_io::stl::write_binary(&set, units)?;
+            #[cfg(feature = "link")]
+            let stl = if credit.is_empty() {
+                stl
+            } else {
+                let files = [(name.clone(), stl), (format!("{stem}.credits.txt"), ddc_io::stl::credit_text(&credit).into_bytes())];
+                name = format!("{stem}.stl.zip");
+                crate::link::package::zip_bytes(&files, &|_| false)?
+            };
+            stl
+        }
         Fmt::Obj => {
             let mtl_name = format!("{stem}.mtl");
             let (obj, mtl) = ddc_io::obj::write(&set, &mtl_name, ddc_io::obj::ObjOptions { units, y_up: true })?;
+            let obj = ddc_io::obj::credited(obj, &credit);
             #[cfg(feature = "link")]
             {
                 let files = [(name.clone(), obj.into_bytes()), (mtl_name, mtl.into_bytes())];
@@ -282,14 +301,14 @@ pub fn encode(
             let (doc, r) = ddc_io::exact::model::doc(model, &set, false, title, &o)?;
             exact = r.exact;
             faceted = r.notes;
-            ddc_io::step::write::write(&doc, &w)?.into_bytes()
+            ddc_io::step::write::write_credited(&doc, &w, &credit)?.into_bytes()
         }
         Fmt::ThreeMf => {
             let unit = match units {
                 Units::Millimetre => ddc_io::threemf::Unit::Millimeter,
                 Units::Metre => ddc_io::threemf::Unit::Meter,
             };
-            let o = ddc_io::threemf::Options { unit, policy: x.policy, title: title.to_string() };
+            let o = ddc_io::threemf::Options { unit, policy: x.policy, title: title.to_string(), credit };
             let (b, r) = ddc_io::threemf::write(&set, &o)?;
             issues.extend(r.leaky().map(|p| format!("{}: not watertight ({} open, {} bad edges)", p.name, p.open_edges, p.bad_edges)));
             b
@@ -616,6 +635,75 @@ mod tests {
             let mut m = ddc_model::Model::open(":memory:").unwrap();
             let st = ddc_io::meshx::import_into(&mut m, &back, "back", None).unwrap();
             assert_eq!(st.triangles, want.0);
+        }
+    }
+
+    /// Terrain from the elevation service: every mesh format carries its credit, on disk and in
+    /// memory; a model without map data writes none and no text beside the STL.
+    #[test]
+    fn mesh_files_carry_the_credit_of_map_terrain() {
+        let mut ed = room();
+        let units = Units::Metre;
+        let credits = |p: &Path| p.with_extension("credits.txt");
+        let written = |ed: &mut Editor, stem: &str, fmt: Fmt| {
+            let p = tmp(&format!("{stem}.{}", fmt.ext()));
+            let _ = std::fs::remove_file(credits(&p));
+            write(ed, "room", &p, fmt, units, None).unwrap();
+            p
+        };
+        let all = [Fmt::Stl, Fmt::Obj, Fmt::Step, Fmt::ThreeMf];
+        let model_3mf = |b: Vec<u8>| {
+            let mut z = zip::ZipArchive::new(std::io::Cursor::new(b)).unwrap();
+            let mut s = String::new();
+            std::io::Read::read_to_string(&mut z.by_name("3D/3dmodel.model").unwrap(), &mut s).unwrap();
+            s
+        };
+        for fmt in all {
+            let p = written(&mut ed, "plain", fmt);
+            assert!(!credits(&p).exists());
+            let b = std::fs::read(&p).unwrap();
+            let t = if fmt == Fmt::ThreeMf { model_3mf(b) } else { String::from_utf8_lossy(&b).into_owned() };
+            assert!(!t.contains("Copernicus") && !t.contains("Copyright"), "{fmt:?}");
+            let (name, ..) = bytes_with(&mut ed, "room", "plain", Fmt::Stl, units, None, Extra::default()).unwrap();
+            assert_eq!(name, "plain.stl");
+        }
+        let points = vec![(-5.0, -5.0, 0.0), (9.0, -5.0, 0.0), (9.0, 9.0, 1.0), (-5.0, 9.0, 1.0)];
+        let spec = ddc_model::TopoSpec { name: format!("{} Munich", crate::site_ctx::MAP_TERRAIN), thickness: 1.0, material: "earth".into(), points, ..Default::default() };
+        ed.model.add_toposolid(&spec).unwrap();
+        for fmt in all {
+            let p = written(&mut ed, "ground", fmt);
+            let file = std::fs::read(&p).unwrap();
+            let (name, mem, _) = bytes_with(&mut ed, "room", "ground", fmt, units, None, Extra::default()).unwrap();
+            for (b, zipped) in [(file, false), (mem, true)] {
+                let t = match fmt {
+                    Fmt::Stl if !zipped => std::fs::read_to_string(credits(&p)).unwrap(),
+                    Fmt::Stl => {
+                        assert_eq!(name, "ground.stl.zip");
+                        let mut z = zip::ZipArchive::new(std::io::Cursor::new(b)).unwrap();
+                        let mut s = String::new();
+                        std::io::Read::read_to_string(&mut z.by_name("ground.credits.txt").unwrap(), &mut s).unwrap();
+                        assert!(z.by_name("ground.stl").is_ok());
+                        s
+                    }
+                    Fmt::Obj if zipped => {
+                        let mut z = zip::ZipArchive::new(std::io::Cursor::new(b)).unwrap();
+                        let mut s = String::new();
+                        std::io::Read::read_to_string(&mut z.by_name("ground.obj").unwrap(), &mut s).unwrap();
+                        s
+                    }
+                    Fmt::ThreeMf => {
+                        let s = model_3mf(b);
+                        assert!(s.contains("<metadata name=\"Copyright\">Elevation: "));
+                        s
+                    }
+                    _ => String::from_utf8(b).unwrap(),
+                };
+                assert!(t.contains("Copernicus EU-DEM"), "{fmt:?} {}", &t[..t.len().min(300)]);
+            }
+            if fmt != Fmt::Step {
+                // the files still read back
+                ddc_io::meshx::read_file(&p, None).unwrap();
+            }
         }
     }
 
