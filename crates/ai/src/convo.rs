@@ -528,7 +528,7 @@ fn estimate_tokens(messages: &[Message]) -> u64 {
         .sum()
 }
 
-fn cap_chars(s: String, max: usize) -> String {
+pub(crate) fn cap_chars(s: String, max: usize) -> String {
     if s.chars().count() <= max {
         return s;
     }
@@ -4498,5 +4498,28 @@ key {}-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789", "sk"),
             ),
             (24, 64, 200_000, None, 600, 6000)
         );
+    }
+
+    #[test]
+    fn a_long_json_answer_of_any_tool_reaches_the_model_as_json() {
+        let reply = json!({"untrusted": "data", "rows": vec!["x".repeat(40); 40]}).to_string();
+        let mut reached = 0;
+        for spec in crate::catalog::catalog() {
+            let p = ScriptedProvider::new(vec![vec![tool(spec.name, json!({}))], vec![text("ok")]]);
+            let mut c = conv(&p, Limits { max_result_chars: 600, ..Limits::default() });
+            let mut host = Host { reply: reply.clone(), ..Host::default() };
+            turn(&mut c, Mode::Propose, &mut host).0.unwrap();
+            if host.calls.is_empty() {
+                continue;
+            }
+            reached += 1;
+            let got = &results(c.messages())[0].1;
+            // a note of the conversation may follow the answer
+            let body = got.split("\n\n").next().unwrap_or_default();
+            assert!(body.chars().count() <= 600, "{}: {got}", spec.name);
+            let v: J = serde_json::from_str(body).unwrap_or_else(|e| panic!("{}: {e}: {got}", spec.name));
+            assert!(v.get("cut").is_some() || v.get("error").is_some(), "{}: {got}", spec.name);
+        }
+        assert!(reached >= 10, "{reached} tools reached the host");
     }
 }

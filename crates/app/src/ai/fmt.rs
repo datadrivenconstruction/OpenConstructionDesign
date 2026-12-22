@@ -597,3 +597,22 @@ mod tests {
         assert_eq!(f["…"], 4 + 3 + 2 + 1);
     }
 }
+
+#[cfg(test)]
+mod fit_tests {
+    use super::*;
+
+    #[test]
+    fn a_summary_over_the_budget_is_shortened_by_its_lists() {
+        let metrics: serde_json::Map<String, J> = (0..400).map(|i| (format!("m{i}"), json!(i))).collect();
+        let summary = json!({"why": ["because"], "counts": {"walls": 4}, "metrics": metrics});
+        let mut o = Out::new(3000);
+        o.put_fit("project", &summary, &["metrics", "counts"]);
+        let v: J = serde_json::from_str(&o.finish().text).unwrap();
+        let p = &v["project"];
+        assert_eq!(p["why"][0], "because", "{v}");
+        assert_eq!(p["counts"]["walls"], 4, "{v}");
+        assert!(p["metrics"]["m0"].is_number() && p["cut"].is_object(), "{v}");
+        assert!(v.get("omitted").is_none(), "{v}");
+    }
+}
