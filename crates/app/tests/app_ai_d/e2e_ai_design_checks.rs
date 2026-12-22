@@ -122,7 +122,7 @@ fn wheelchair_doors_follow_the_clear_width_of_the_country() {
     assert_eq!(got, [format!("opening:{narrow}"), format!("opening:{mid}")], "0.9 m in de");
     for f in &de {
         assert_eq!(f["required"].as_f64(), Some(0.9), "{f}");
-        assert!(f["document"].as_str().unwrap().contains("DIN 18040"), "the German source: {f}");
+        assert!(f["document"].as_str().unwrap().contains("Landesbauordnung"), "the German source: {f}");
         assert_eq!(f["where"][0]["kind"], "door");
         assert_eq!(f["fix"], json!({"tool": "update_elements", "set": {"width": 0.9}}));
         assert_located(f);
