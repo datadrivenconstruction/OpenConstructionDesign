@@ -165,7 +165,7 @@ pub(crate) fn geometry_of(db: &Connection, id: i64, s: &RoofSpec) -> Result<Roof
         mansard: *mansard,
     }
     .build_eaves(&eaves)
-    .map_err(|e| Error::Geom(format!("roof: {e:?}")))
+    .map_err(|e| Error::Geom(format!("roof: {}", e.explain())))
 }
 
 /// Overhang of each edge of its own (None: the roof's), in ring order.
@@ -198,7 +198,7 @@ pub(crate) fn geometry(db: &Connection, s: &RoofSpec) -> Result<Roof, Error> {
         ddc_geom::roof::RoofError::BadSlope { edge } => Error::Geom(format!(
             "roof: the slope of edge {edge} must be above 0 and below 89 degrees; leave the slope out for a flat edge"
         )),
-        e => Error::Geom(format!("roof: {e:?}")),
+        e => Error::Geom(format!("roof: {}", e.explain())),
     };
     match &s.kind {
         RoofKind::Footprint {

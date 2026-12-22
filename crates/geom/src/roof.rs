@@ -35,6 +35,22 @@ pub enum RoofError {
     BadOverhang,
 }
 
+impl RoofError {
+    /// What went wrong and what to change, in words for a person or for the AI.
+    pub fn explain(&self) -> String {
+        match self {
+            RoofError::TooFewPoints => "the outline needs at least 3 different corner points and one slope per edge (the slope list must be as long as the corner list)".into(),
+            RoofError::BadSlope { edge } => format!("the slope of edge {edge} must be above 0 and below 89 degrees; leave the slope out (null) for a gable end"),
+            RoofError::CollinearSlopes { edge } => format!("edge {edge} continues the previous edge in a straight line with another slope that cannot be joined; give both edges the same slope or move a corner"),
+            RoofError::NoSlopedEdge => "every edge is a gable end; give at least one edge a slope".into(),
+            RoofError::SelfIntersecting => "the outline crosses or touches itself; list the corners once, in order around the building, without repeated points, and make sure no edge crosses another".into(),
+            RoofError::Stuck => "the roof shape could not be solved for this outline; remove edges shorter than 5 cm and corners that lie almost on a straight line, or split the building into two roofs".into(),
+            RoofError::BadProfile => "the profile needs at least 2 points with growing distance, a depth above 0 and two different end points".into(),
+            RoofError::BadOverhang => "an overhang must be a number, 0 or more".into(),
+        }
+    }
+}
+
 /// Roof from an outline.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Footprint {
