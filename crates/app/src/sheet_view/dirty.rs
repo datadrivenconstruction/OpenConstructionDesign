@@ -5,14 +5,16 @@
 //!
 //! A sheet shows: its own rows, schedules (the whole model), saved views (the whole model) and
 //! plan views. A plan without a saved view range shows its level and the levels at or below its
-//! elevation (columns that pass through); a ranged plan shows everything. Rows of tables with a
-//! `level` column count when they were on a shown level at layout time (a row moved away) or are
-//! on one now; rows of a child table (`opening`, `ceiling_vertex`, `slab_vertex`) through their
-//! parent. A row of any other table, a lost journal window, settings and placed drawings
-//! always count: the layout then is the same as before.
+//! elevation (columns that pass through); a ranged plan and any sheet of a drawing set (typical
+//! floors, the roof over all levels) show everything. Rows of the tables in [`OWN`] count when
+//! they were on a shown level at layout time (a row moved away), are on one now, or cut, carry or
+//! host an element that was; rows of a child table (`opening`, `ceiling_vertex`, `slab_vertex`)
+//! through their parent. A row of any other table (bodies a plan takes by their height too), a
+//! lost journal window, settings and placed drawings always count: the layout then is the same as
+//! before.
 
 use crate::editor::Editor;
-use ddc_model::{Model, ViewRef};
+use ddc_model::{Model, ViewRef, DSET_CONTENT, DSET_FIELD, DSET_LEVELS};
 use std::collections::{HashMap, HashSet};
 
 /// Child tables whose rows belong to a parent row with a level: (child, column, parent).
@@ -21,6 +23,17 @@ const CHILDREN: [(&str, &str, &str); 3] = [
     ("ceiling_vertex", "ceiling", "ceiling"),
     ("slab_vertex", "slab", "slab"),
 ];
+
+/// Tables whose rows a plan draws only on the level they name. Solids, meshes, masses, runs, stairs
+/// and the frame are drawn by height or by their top level: an edit of them always counts.
+const OWN: [&str; 8] = ["wall", "slab", "ceiling", "curtain_wall", "room", "room_sep", "comp", "dim"];
+
+/// Pairs of elements where one changes the drawing of the other across levels.
+const LINKS: &str = "SELECT winner_kind, winner, loser_kind, loser FROM geom_join
+    UNION ALL SELECT 'comp', comp, kind, ref FROM host_cut
+    UNION ALL SELECT 'slab', slab, 'wall', wall FROM wall_attach
+    UNION ALL SELECT 'comp', id, 'wall', host_wall FROM comp WHERE host_wall IS NOT NULL
+    UNION ALL SELECT 'comp', id, 'slab', host_slab FROM comp WHERE host_slab IS NOT NULL";
 
 /// More changed rows of one table than this: not looked up, the sheet is laid out again.
 const MAX_ROWS: usize = 20_000;
@@ -37,6 +50,8 @@ struct State {
     levels: Option<HashSet<i64>>,
     /// Rows on a shown level at layout time, per table (rowids).
     rows: HashMap<String, HashSet<i64>>,
+    /// Elements of other levels that change a shown one, per table (rowids).
+    linked: HashMap<String, HashSet<i64>>,
 }
 
 /// Dependency state of the sheet shown last (UI thread).
@@ -75,31 +90,79 @@ impl Track {
 impl State {
     fn new(m: &Model, sheet: i64, now: (u64, u64)) -> Self {
         let head = m.change_head();
-        let levels = shown_levels(m, sheet);
+        let mut levels = shown_levels(m, sheet);
         let mut rows: HashMap<String, HashSet<i64>> = HashMap::new();
+        let mut linked: HashMap<String, HashSet<i64>> = HashMap::new();
         if let Some(lv) = &levels {
-            for t in level_tables(m) {
+            for t in OWN {
                 let sql = format!(
                     "SELECT rowid FROM \"{t}\" WHERE level IS NULL OR level IN ({})",
                     list(lv)
                 );
-                rows.insert(t, column(m, &sql));
+                rows.insert(t.to_string(), column(m, &sql));
             }
+            match links(m, &rows) {
+                Some(l) => linked = l,
+                None => levels = None,
+            }
+        }
+        if let Some(lv) = &levels {
             for (child, col, parent) in CHILDREN {
                 let sql = format!(
-                    "SELECT rowid FROM \"{child}\" WHERE {col} IN \
-                     (SELECT rowid FROM \"{parent}\" WHERE level IS NULL OR level IN ({}))",
-                    list(lv)
+                    "SELECT rowid FROM \"{child}\" WHERE {}",
+                    child_cond(col, parent, lv, &linked)
                 );
                 rows.insert(child.to_string(), column(m, &sql));
             }
+            for (t, ids) in &linked {
+                if let Some(r) = rows.get_mut(t) {
+                    r.extend(ids);
+                }
+            }
         }
-        State { sheet, stable: now, seen: now, head, levels, rows }
+        State { sheet, stable: now, seen: now, head, levels, rows, linked }
     }
+}
+
+/// Elements outside `rows` that are paired by [`LINKS`] with one inside; `None`: not readable.
+fn links(m: &Model, rows: &HashMap<String, HashSet<i64>>) -> Option<HashMap<String, HashSet<i64>>> {
+    // a kind drawn by height may be in the plan from any level
+    let shown = |t: &str, id: i64| rows.get(t).is_none_or(|r| r.contains(&id));
+    let mut out: HashMap<String, HashSet<i64>> = HashMap::new();
+    let mut st = m.sql().prepare(LINKS).ok()?;
+    let mut all = st.query([]).ok()?;
+    while let Some(r) = all.next().ok()? {
+        let a: (String, i64) = (r.get(0).ok()?, r.get(1).ok()?);
+        let b: (String, i64) = (r.get(2).ok()?, r.get(3).ok()?);
+        match (shown(&a.0, a.1), shown(&b.0, b.1)) {
+            (true, false) => out.entry(b.0).or_default().insert(b.1),
+            (false, true) => out.entry(a.0).or_default().insert(a.1),
+            _ => continue,
+        };
+    }
+    Some(out)
+}
+
+/// Rows of a child table that belong to a parent on `levels` or to a linked one.
+fn child_cond(
+    col: &str,
+    parent: &str,
+    levels: &HashSet<i64>,
+    linked: &HashMap<String, HashSet<i64>>,
+) -> String {
+    let more = linked.get(parent).map_or_else(|| list([]), list);
+    format!(
+        "{col} IN (SELECT rowid FROM \"{parent}\" WHERE level IS NULL OR level IN ({}) OR rowid IN ({more}))",
+        list(levels)
+    )
 }
 
 /// Levels a sheet shows, or `None` for the whole model.
 fn shown_levels(m: &Model, sheet: i64) -> Option<HashSet<i64>> {
+    let def = m.sheet(sheet).ok()?;
+    if [DSET_FIELD, DSET_LEVELS, DSET_CONTENT].iter().any(|k| def.fields.contains_key(*k)) {
+        return None;
+    }
     if !m.schedule_places(sheet).ok()?.is_empty() {
         return None;
     }
@@ -136,10 +199,7 @@ fn unaffected(m: &Model, s: &State) -> Option<u64> {
             return None;
         }
         let cond = match CHILDREN.iter().find(|c| c.0 == t) {
-            Some((_, col, parent)) => format!(
-                "{col} IN (SELECT rowid FROM \"{parent}\" WHERE level IS NULL OR level IN ({}))",
-                list(levels)
-            ),
+            Some((_, col, parent)) => child_cond(col, parent, levels, &s.linked),
             None => format!("level IS NULL OR level IN ({})", list(levels)),
         };
         let now = list(ids);
@@ -150,33 +210,6 @@ fn unaffected(m: &Model, s: &State) -> Option<u64> {
         }
     }
     Some(ch.head)
-}
-
-/// Tables with a `level` column.
-fn level_tables(m: &Model) -> Vec<String> {
-    let Ok(mut st) = m
-        .sql()
-        .prepare("SELECT m.name FROM sqlite_master m WHERE m.type='table' AND m.name NOT LIKE 'sqlite_%'")
-    else {
-        return vec![];
-    };
-    let names: Vec<String> = st
-        .query_map([], |r| r.get(0))
-        .map(|r| r.flatten().collect())
-        .unwrap_or_default();
-    names
-        .into_iter()
-        .filter(|t| t.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
-        .filter(|t| {
-            m.sql()
-                .query_row(
-                    "SELECT count(*) FROM pragma_table_info(?1) WHERE name='level'",
-                    [t],
-                    |r| r.get::<_, i64>(0),
-                )
-                .is_ok_and(|n| n > 0)
-        })
-        .collect()
 }
 
 fn column(m: &Model, sql: &str) -> HashSet<i64> {

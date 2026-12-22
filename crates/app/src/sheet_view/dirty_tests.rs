@@ -107,3 +107,77 @@ fn a_sheet_with_a_schedule_follows_every_content_edit() {
     composed(&mut st, &ed, s).unwrap();
     assert_eq!(st.layouts, 2);
 }
+
+/// Writes the fields a drawing set gives its sheets.
+fn mark(ed: &mut Editor, s: i64, fields: &[(&str, String)]) {
+    let mut d = ed.model.sheet(s).unwrap();
+    d.fields.extend(fields.iter().map(|(k, v)| (k.to_string(), v.clone())));
+    ed.model.update_sheet(s, &d).unwrap();
+}
+
+/// The sheet after an edit: laid out again, and as a new layout has it.
+fn follows(ed: &Editor, s: i64, edit: &str, why: &str) {
+    let mut st = Sheets::default();
+    let a = composed(&mut st, ed, s).unwrap();
+    sql(ed, edit);
+    let b = composed(&mut st, ed, s).unwrap();
+    assert_eq!(st.layouts, 2, "{why}");
+    assert!(!Rc::ptr_eq(&a, &b), "{why}");
+    assert!(same(&b, &composed(&mut Sheets::default(), ed, s).unwrap()), "{why}");
+}
+
+/// A typical floor plan shows the room numbers all its floors share.
+#[test]
+fn a_typical_floor_sheet_follows_a_room_of_an_upper_storey() {
+    let (mut ed, s, l1, l2) = two_levels();
+    for (id, l, n) in [(1, l1, "101"), (2, l2, "201")] {
+        sql(&ed, &format!(
+            "INSERT INTO room(id,level,name,number,px,py,height) VALUES ({id},{l},'Office','{n}',2,2,3);
+             INSERT INTO room_qty(room,area,perimeter,volume,rings) VALUES ({id},10,14,30,'');"
+        ));
+    }
+    mark(&mut ed, s, &[(ddc_model::DSET_LEVELS, format!("{l1},{l2}"))]);
+    follows(&ed, s, "UPDATE room SET number='B7' WHERE id=2", "a room number of level 2");
+}
+
+#[test]
+fn sheets_of_a_drawing_set_follow_every_storey() {
+    for (k, v) in [(ddc_model::DSET_FIELD, "plan:1"), (ddc_model::DSET_CONTENT, "roof")] {
+        let (mut ed, s, _, l2) = two_levels();
+        mark(&mut ed, s, &[(k, v.to_string())]);
+        follows(&ed, s, &format!("UPDATE wall SET bx=bx+1 WHERE level={l2}"), v);
+    }
+}
+
+/// A mesh is drawn in every storey it reaches into, whatever level it names.
+#[test]
+fn a_body_of_another_level_that_reaches_into_the_plan_counts() {
+    let (mut ed, s, _, l2) = two_levels();
+    let v = ddc_geom::v3;
+    let t = ddc_geom::mesh::Mesh {
+        positions: vec![v(0.0, 0.0, 0.0), v(2.0, 0.0, 0.0), v(0.0, 2.0, 0.0), v(0.0, 0.0, 2.0)],
+        triangles: vec![[0, 2, 1], [0, 1, 3], [1, 2, 3], [0, 3, 2]],
+        face_of: vec![0, 1, 2, 3],
+    };
+    ed.model.add_mesh(Some(l2), "proxy", "Body", &t).unwrap();
+    follows(&ed, s, "UPDATE mesh SET positions=positions", "a mesh of level 2 standing on level 1");
+}
+
+/// A shown wall stands on a slab that names the upper level.
+#[test]
+fn a_slab_of_another_level_under_a_shown_wall_counts() {
+    let (ed, s, _, l2) = two_levels();
+    sql(&ed, &format!(
+        "INSERT INTO slab_type(id,name) VALUES (900,'S');
+         INSERT INTO slab_type_layer(stype,pos,material,thickness) VALUES (900,0,'x',0.2);
+         INSERT INTO slab(id,level,stype,offset) VALUES (900,{l2},900,-30);
+         INSERT INTO slab(id,level,stype,offset) VALUES (901,{l2},900,0);
+         INSERT INTO wall_attach(wall,side,slab) VALUES (1,'base',900);"
+    ));
+    let mut st = Sheets::default();
+    composed(&mut st, &ed, s).unwrap();
+    sql(&ed, "UPDATE slab SET offset=0.1 WHERE id=901");
+    composed(&mut st, &ed, s).unwrap();
+    assert_eq!(st.layouts, 1, "a slab no shown wall stands on");
+    follows(&ed, s, "UPDATE slab SET offset=-29.9 WHERE id=900", "the slab under the wall");
+}
