@@ -29,14 +29,15 @@ pub fn use_rule(kind: RoomKind, owner: PRole) -> Option<&'static str> {
         return Some("egress.occ_residential");
     }
     Some(match kind {
-        Office | Staff | Lab => "egress.occ_office",
-        Meeting | Dining => "egress.occ_assembly",
+        Office | Lab => "egress.occ_office",
+        Meeting | Dining | Staff => "egress.occ_assembly",
         Classroom => "egress.occ_classroom",
         Retail => "egress.occ_retail",
         Living | Bedroom | Kitchen => "egress.occ_residential",
         Ward => "egress.occ_ward",
         Workshop => "egress.occ_industrial",
-        Storage | Technical | Parking => "egress.occ_storage",
+        Storage | Technical => "egress.occ_storage",
+        Parking => "egress.occ_parking",
         Gym => "egress.occ_exercise",
         Bath | Wc | Hall | Lobby | Corridor | Stair | Lift => return None,
     })

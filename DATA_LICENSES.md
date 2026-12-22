@@ -35,6 +35,13 @@ rule names its source document and clause so that users can check the current ed
 | Bolt hole spacing | `crates/geom/data/steel/spacing.csv` | Italian ministerial decree of 17 January 2018 (NTC 2018), table 4.2.XVIII, Gazzetta Ufficiale no. 42 of 20 February 2018, https://www.gazzettaufficiale.it/eli/gu/2018/02/20/42/so/8/sg/pdf |
 | Timber fastener distances | `crates/geom/src/steel/joinery.rs` | Spanish building code CTE DB SE-M (RD 314/2006), tables 8.2, 8.4 and 8.5, https://www.codigotecnico.org/pdf/Documentos/SE/DBSE-M.pdf |
 | Light levels of the services builder | `crates/gen/data/services_norms.json`, rows marked "primary" | Technical rule for workplaces ASR A3.4, May 2023, annex 3 (GMBl 2023 p. 679), https://www.baua.de/DE/Angebote/Regelwerk/ASR/ASR-A3-4.html |
+| Waste flows, branch pipes of the services builder | `crates/gen/data/services_norms.json`, `drain` | Approved Document H, 2015 edition, tables 1, 2, A1 and A2, Crown copyright, Open Government Licence v3.0, https://www.gov.uk/government/publications/drainage-and-waste-disposal-approved-document-h |
+| Simultaneous use of water fixtures | `crates/gen/data/services_norms.json`, `simultaneity`, `supply` | R. B. Hunter, Methods of Estimating Loads in Plumbing Systems, National Bureau of Standards report BMS 65, 1940, public domain in the United States, https://nvlpubs.nist.gov/nistpubs/Legacy/BMS/nbsbuildingmaterialsstructures65.pdf; the formula and its constants are the program's own calculation |
+| Reach of wall and basin sockets | `crates/gen/data/services_norms.json`, `sockets` | United States Code of Federal Regulations, 24 CFR 3280.806(d), public domain, https://www.ecfr.gov/current/title-24/section-3280.806 |
+| Occupant density, exit and stair width of the generator | `crates/gen/data/rules.json`, `egress.*` | Approved Document B volume 2, table D1, Crown copyright, Open Government Licence v3.0, https://www.gov.uk/government/publications/fire-safety-approved-document-b; Spanish building code CTE DB-SI, section SI 3, tables 2.1, 3.1 and 4.1, https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf |
+| Sprinkler densities, design area, room classes of the generator | `crates/gen/data/rules.json`, `fire.*` | UFC 3-600-01, Fire Protection Engineering for Facilities, 8 August 2016, change 6 of 6 May 2021, table 9-3 and appendix B, a superseded edition, United States Department of Defense, public domain, https://www.wbdg.org/FFC/DOD/UFC/ufc_3_600_01_2016_c6.pdf; head areas and distances are the program's own recommendation |
+| Voltages, voltage drop, residual current of the generator | `crates/gen/data/rules.json`, `services.elec.*` | Spanish low voltage regulation, RD 842/2002, article 4, ITC-BT-19 and ITC-BT-25, BOE no. 224 of 18 September 2002, https://www.boe.es/boe/dias/2002/09/18/pdfs/C00001-00211.pdf |
+| Shower flow | `crates/gen/data/services_norms.json`, `drain` | Spanish building code CTE DB-HS 4, table 2.1, https://www.codigotecnico.org/pdf/Documentos/HS/DBHS.pdf |
 | Steel sections, bolts, welds, paper sizes, line weights | `crates/geom/data/steel/`, sheet settings | Nominal dimensions entered as single facts; section properties are computed by the program |
 
 Cable currents are calculated by the program (`crates/geom/src/ampacity.rs`): a steady heat balance
@@ -44,6 +51,8 @@ standard is shipped or copied. The least fall of drains is calculated the same w
 self-cleansing speed of a U.S. EPA fact sheet) and the guideline for water speed follows the noise
 clause of the Spanish building code CTE DB HS 4; both are general recommendations and no claim.
 A user may enter own values (Country rules, Values of paid standards); they stay in the project.
+Single default values that a paid standard also names are marked in `crates/gen/data/rules.json` as a
+general recommendation without a claim of compliance.
 
 These values are provided for convenience and are not a substitute for the official documents.
 Codes and standards change and are adopted differently by each jurisdiction. Always verify against

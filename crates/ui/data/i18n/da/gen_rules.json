@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "Største afstand fra en sprinkler til en væg i denne klasse; også hvor langt en sprinkler rækker langs hver planakse, når dækningen måles.",
  "gen.rule.fire.high.density.title": "Høj fare: dimensionerende tæthed",
  "gen.rule.fire.high.density.desc": "Dimensionerende vandtæthed for denne klasse; sammen med areal pr. sprinkler giver den flowet fra én sprinkler.",
+ "gen.rule.fire.high.design_heads.title": "Høj fare: sprinklere åbner samtidig",
+ "gen.rule.fire.high.design_heads.desc": "Sprinklere, der antages at åbne samtidig: hovedledninger og stigrør dimensioneres til højst så mange.",
  "gen.rule.fire.deflector_below.title": "Deflektor under loftet",
  "gen.rule.fire.deflector_below.desc": "Hvor langt en hængende sprinklers deflektor hænger under loftsfladen.",
  "gen.rule.fire.column_clear.title": "Afstand til søjler",

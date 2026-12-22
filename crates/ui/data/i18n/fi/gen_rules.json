@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "Suurin etäisyys suuttimesta seinään tässä luokassa; myös se, kuinka pitkälle suutin ulottuu kummallakin pohja-akselilla peittoa mitattaessa.",
  "gen.rule.fire.high.density.title": "Korkea vaara: suunnittelutiheys",
  "gen.rule.fire.high.density.desc": "Tämän luokan veden suunnittelutiheys; suutinkohtaisen alan kanssa antaa yhden suuttimen virtauksen.",
+ "gen.rule.fire.high.design_heads.title": "Korkea vaara: yhtä aikaa avautuvat suuttimet",
+ "gen.rule.fire.high.design_heads.desc": "Suuttimet, joiden oletetaan avautuvan yhtä aikaa: runkoputket ja nousut mitoitetaan enintään tälle määrälle.",
  "gen.rule.fire.deflector_below.title": "Heijastin katon alla",
  "gen.rule.fire.deflector_below.desc": "Kuinka alas riippuvan suuttimen heijastin roikkuu katon pinnan alapuolella.",
  "gen.rule.fire.column_clear.title": "Etäisyys pilareista",

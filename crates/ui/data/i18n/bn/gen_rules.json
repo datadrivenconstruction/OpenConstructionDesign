@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "এই শ্রেণিতে হেড থেকে দেয়াল পর্যন্ত সর্বোচ্চ দূরত্ব; কভারেজ মাপার সময় প্রতিটি প্ল্যান অক্ষ বরাবর হেড কত দূর পৌঁছায় তাও।",
  "gen.rule.fire.high.density.title": "উচ্চ ঝুঁকি: ডিজাইন ঘনত্ব",
  "gen.rule.fire.high.density.desc": "এই শ্রেণির ডিজাইন পানির ঘনত্ব; প্রতি হেডের ক্ষেত্রফলের সাথে এটি একটি হেডের প্রবাহ দেয়।",
+ "gen.rule.fire.high.design_heads.title": "উচ্চ ঝুঁকি: একসাথে খোলা হেড",
+ "gen.rule.fire.high.design_heads.desc": "একসাথে খুলবে ধরা হেডের সংখ্যা: মেইন ও রাইজার সর্বোচ্চ এতগুলোর জন্য মাপা হয়।",
  "gen.rule.fire.deflector_below.title": "সিলিংয়ের নিচে ডিফ্লেক্টর",
  "gen.rule.fire.deflector_below.desc": "ঝুলন্ত হেডের ডিফ্লেক্টর সিলিংয়ের তলের নিচে কতটা ঝোলে।",
  "gen.rule.fire.column_clear.title": "কলাম থেকে ফাঁক",

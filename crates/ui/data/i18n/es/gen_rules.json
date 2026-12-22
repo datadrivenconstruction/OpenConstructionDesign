@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "Mayor distancia de un rociador a un muro en esta clase; también cuánto alcanza un rociador en cada eje de la planta al medir la cobertura.",
  "gen.rule.fire.high.density.title": "Riesgo alto: densidad de diseño",
  "gen.rule.fire.high.density.desc": "Densidad de agua de diseño de esta clase; con la superficie por rociador da el caudal de un rociador.",
+ "gen.rule.fire.high.design_heads.title": "Riesgo alto: rociadores que abren a la vez",
+ "gen.rule.fire.high.design_heads.desc": "Rociadores que se supone se abren a la vez: las redes y montantes se dimensionan como máximo para este número.",
  "gen.rule.fire.deflector_below.title": "Deflector bajo el techo",
  "gen.rule.fire.deflector_below.desc": "Cuánto cuelga el deflector de un rociador colgante bajo la cara del techo.",
  "gen.rule.fire.column_clear.title": "Distancia a pilares",

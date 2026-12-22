@@ -8,7 +8,7 @@
   "workshop_building"
  ],
  "base": "office",
- "note": "light industrial building: production halls and assembly bays with goods store and loading on the ground floor, offices and a laboratory above; hall ventilation, loads and floor loads per room class",
+ "note": "light industrial building: production halls and assembly bays with goods store and loading on the ground floor, offices and a laboratory above; hall ventilation, loads and floor loads per room class; the loads, floor loads and air changes of the room classes are assumptions of the program without a recorded source, no claim of compliance with a standard",
  "brief": {
   "name": {
    "en": "Light industrial building"

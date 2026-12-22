@@ -7,7 +7,7 @@
   "utility_plant_building"
  ],
  "base": "office",
- "note": "plant hall: a high process hall with pump house, boiler room, switchgear and control room beside it; the equipment, pipes and platforms belong to the plant module, this typology gives the building around them and works out plant briefs from its loads",
+ "note": "plant hall: a high process hall with pump house, boiler room, switchgear and control room beside it; the equipment, pipes and platforms belong to the plant module, this typology gives the building around them and works out plant briefs from its loads; the loads, floor loads and air changes of the room classes are assumptions of the program without a recorded source, no claim of compliance with a standard",
  "brief": {
   "name": {
    "en": "Plant hall"

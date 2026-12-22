@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "ระยะมากที่สุดจากหัวถึงผนังในระดับนี้ และเป็นระยะที่หัวเอื้อมตามแต่ละแกนผังเมื่อวัดพื้นที่ครอบคลุม",
  "gen.rule.fire.high.density.title": "ความเสี่ยงสูง: ความหนาแน่นออกแบบ",
  "gen.rule.fire.high.density.desc": "ความหนาแน่นน้ำออกแบบของระดับนี้ เมื่อรวมกับพื้นที่ต่อหัวจะได้อัตราไหลของหนึ่งหัว",
+ "gen.rule.fire.high.design_heads.title": "ความเสี่ยงสูง: หัวที่เปิดพร้อมกัน",
+ "gen.rule.fire.high.design_heads.desc": "จำนวนหัวที่สมมติว่าเปิดพร้อมกัน: ท่อหลักและท่อยืนถูกกำหนดขนาดสำหรับจำนวนนี้อย่างมาก",
  "gen.rule.fire.deflector_below.title": "แผ่นสะท้อนใต้ฝ้า",
  "gen.rule.fire.deflector_below.desc": "ระยะที่แผ่นสะท้อนของหัวแบบห้อยลงอยู่ต่ำกว่าผิวฝ้า",
  "gen.rule.fire.column_clear.title": "ระยะโล่งจากเสา",

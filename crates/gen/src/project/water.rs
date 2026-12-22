@@ -216,7 +216,7 @@ fn roof_top(p: &GProject, q: (f64, f64)) -> f64 {
     best.unwrap_or(p.roof.elevation + super::roof_thickness(p.roof.slope))
 }
 
-/// The use class of a typology in the drainage and supply tables.
+/// The use class of a typology in the waste calculation.
 fn use_of(t: Typology) -> &'static str {
     match t {
         Typology::House | Typology::ApartmentSection => "res",
@@ -225,11 +225,7 @@ fn use_of(t: Typology) -> &'static str {
     }
 }
 
-fn k_factor(t: Typology) -> f64 {
-    norms().k(use_of(t))
-}
-
-/// Peak flows of the supply pipes: the use class and the largest single cold and hot flow.
+/// Peak flows of the pipes: the use class and the largest single cold and hot flow.
 struct Peak {
     use_: &'static str,
     max: (f64, f64),
@@ -237,7 +233,7 @@ struct Peak {
 
 impl Peak {
     fn q(&self, sys: SvcSys, sum: f64) -> f64 {
-        norms().peak(self.use_, sum, if sys == SvcSys::Hot { self.max.1 } else { self.max.0 })
+        norms().peak(sum, if sys == SvcSys::Hot { self.max.1 } else { self.max.0 })
     }
 }
 
@@ -924,14 +920,10 @@ pub(crate) fn plumb(spec: &ProjectSpec, p: &mut GProject) -> usize {
     let mut runs: Vec<GRun> = vec![];
     let mut links: Vec<GSvcLink> = vec![];
     let mut unserved = 0usize;
-    let mut lu = 0.0;
     for k in (0..n_st).rev() {
         let e = p.storeys[k].elevation;
         for (room, fx) in &rooms[k] {
             let total: usize = fx.iter().map(|&i| svc::svc_ports(&p.storeys[k].layout.fixtures[i]).iter().filter(|c| c.sys != SvcSys::Power).count()).sum();
-            for &i in fx {
-                lu += norms().lu(p.storeys[k].layout.fixtures[i].family);
-            }
             // the clusters this room can join, then a new one in each corner
             // a new stack goes into the corner nearest a riser shaft, when the storey has one; a
             // floor WC outlet too near the stack's line to branch takes the stack in line with it
@@ -1061,8 +1053,7 @@ pub(crate) fn plumb(spec: &ProjectSpec, p: &mut GProject) -> usize {
         space.add(r);
     }
     if !used.is_empty() {
-        let kf = k_factor(spec.typology);
-        risers_and_mains(p, &mut space, &used, kf, &pk, &mut runs);
+        risers_and_mains(p, &mut space, &used, &pk, &mut runs);
     }
     into_shaft(p, &mut space, &mut runs);
     // slab holes where a run crosses a slab upright
@@ -1090,7 +1081,6 @@ pub(crate) fn plumb(spec: &ProjectSpec, p: &mut GProject) -> usize {
     p.services.water = runs;
     p.services.links.extend(links);
     p.services.water_use = pk.use_.to_string();
-    p.metrics.push(("water_loading_units", lu));
     unserved += unplaced;
     p.metrics.push(("water_ports_unplaced", unplaced as f64));
     p.metrics.push(("water_unserved", unserved as f64));
@@ -1245,7 +1235,7 @@ fn add_drains(space: &mut Space<'_>, p: &GProject, k: usize, room: &Room, fx: &[
 
 /// The verticals of every cluster sized storey by storey, and under the ground slab the cold
 /// and hot mains to a capped inlet and the building drain to a capped outlet.
-fn risers_and_mains(p: &GProject, space: &mut Space<'_>, used: &[&Cluster], kf: f64, pk: &Peak, runs: &mut Vec<GRun>) {
+fn risers_and_mains(p: &GProject, space: &mut Space<'_>, used: &[&Cluster], pk: &Peak, runs: &mut Vec<GRun>) {
     let mut cw_feet = vec![];
     let mut hw_feet = vec![];
     let mut drain_feet = vec![];
@@ -1285,7 +1275,7 @@ fn risers_and_mains(p: &GProject, space: &mut Space<'_>, used: &[&Cluster], kf: 
             continue;
         }
         let du: f64 = joins.iter().map(|j| j.2).sum();
-        let qww = kf * du.sqrt();
+        let qww = norms().waste_peak(pk.use_, du);
         let mut zs: Vec<f64> = joins.iter().map(|j| j.1).collect();
         zs.push(cl.vent);
         drain_feet.push((cl.stack(), qww, du, cl.f.b, cl.row(), Some((PipeMaterial::Pvc, cl.stack_dn))));
@@ -1319,7 +1309,7 @@ fn risers_and_mains(p: &GProject, space: &mut Space<'_>, used: &[&Cluster], kf: 
         (SvcSys::Cold, &cw_feet, under_cw()),
         (SvcSys::Hot, &hw_feet, under_hw()),
     ] {
-        if let Some(r) = comb(space, sys, feet, z, None, &|q| pk.q(sys, q), &foot) {
+        if let Some(r) = comb(space, sys, feet, z, false, &|q| pk.q(sys, q), &foot) {
             runs.extend(r);
         }
     }
@@ -1328,7 +1318,7 @@ fn risers_and_mains(p: &GProject, space: &mut Space<'_>, used: &[&Cluster], kf: 
         .iter()
         .filter_map(|c| c.joins.iter().filter_map(|j| j.stack_z).reduce(f64::min))
         .collect();
-    if let Some(r) = comb(space, SvcSys::Sanitary, &drain_feet, under_drain(), Some(kf), &|q| q, &foot) {
+    if let Some(r) = comb(space, SvcSys::Sanitary, &drain_feet, under_drain(), true, &|du| norms().waste_peak(pk.use_, du), &foot) {
         // join each stack bottom to its branch: the branch starts at (x, y, z_top); extend the
         // stack down from its lowest join to there
         for (cl, top) in used.iter().filter(|c| c.joins.iter().any(|j| j.stack_z.is_some())).zip(&tops) {
@@ -1428,25 +1418,25 @@ type Feed = ((f64, f64), f64, f64, (f64, f64), f64, Option<(PipeMaterial, u32)>)
 
 /// Under the ground slab: a main along one plan axis at a line chosen clear of everything,
 /// a branch square to it from each foot, the main on to a capped end beyond the outline.
-/// `fall` (the K factor) makes it a drain falling to the outlet and sizes it by discharge units.
+/// `drain` makes it a drain falling to the outlet, sized by the discharge flows it collects.
 fn comb(
     space: &mut Space<'_>,
     sys: SvcSys,
     feet: &[Feed],
     z: f64,
-    fall: Option<f64>,
+    drain: bool,
     peak: &dyn Fn(f64) -> f64,
     foot: &R,
 ) -> Option<Vec<GRun>> {
     if feet.is_empty() {
         return None;
     }
-    let drain = fall.is_some();
     let total_q: f64 = feet.iter().map(|f| f.1).sum();
     let total_du: f64 = feet.iter().map(|f| f.2).sum();
-    let (mm, dm) = match fall {
-        Some(kf) => (PipeMaterial::Pvc, svc::drain_dn(kf * total_du.sqrt(), drain_dn_min())),
-        None => svc::supply_pipe(peak(total_q)),
+    let (mm, dm) = if drain {
+        (PipeMaterial::Pvc, svc::drain_dn(peak(total_du), drain_dn_min()))
+    } else {
+        svc::supply_pipe(peak(total_q))
     };
     let om = svc::od(mm, dm);
     let (gap, join_gap) = (svc::gap(), rule("services.water.main_join_gap"));
@@ -1467,7 +1457,7 @@ fn comb(
             let mut ok = true;
             for (i, f) in feet.iter().enumerate() {
                 let (a, b) = if along_x { (f.0 .0, f.0 .1) } else { (f.0 .1, f.0 .0) };
-                let (m, dn) = branch_pipe(f, fall, peak);
+                let (m, dn) = branch_pipe(f, drain, peak);
                 // the turn off the vertical: an elbow, and a reducer when the sizes differ
                 let bend = svc::bend_of(m, dn);
                 let off = match f.5 {
@@ -1518,7 +1508,7 @@ fn comb(
             // an end join turns the main into its branch: the elbow and the reducer there take
             // more of the main than a tee does
             let end_trim = |i: usize| {
-                let (m, dn) = branch_pipe(&feet[i], fall, peak);
+                let (m, dn) = branch_pipe(&feet[i], drain, peak);
                 let s = |m, dn| svc::pipe_run(sys, 0, m, dn, vec![]).section;
                 let red = if (m, dn) != (mm, dm) { mep::transition_length(&s(m, dn), &s(mm, dm)) } else { 0.0 };
                 svc::bend_of(mm, dm).max(svc::bend_of(m, dn)) + red
@@ -1573,7 +1563,7 @@ fn comb(
                 let mut rise: f64 = 0.0;
                 for (a, i, jog) in &joins {
                     let f = &feet[*i];
-                    let (_, dn) = branch_pipe(f, fall, peak);
+                    let (_, dn) = branch_pipe(f, drain, peak);
                     let b = if along_x { f.0 .1 } else { f.0 .0 };
                     let sb = if drain { norms().slope(dn) / 100.0 } else { 0.0 };
                     rise = rise.max(slope_m * (a - out).abs() + sb * ((b - line).abs() + jog));
@@ -1587,7 +1577,7 @@ fn comb(
                 let mut out_runs = vec![main];
                 for (a, i, jog) in &joins {
                     let f = &feet[*i];
-                    let (m, dn) = branch_pipe(f, fall, peak);
+                    let (m, dn) = branch_pipe(f, drain, peak);
                     let b = if along_x { f.0 .1 } else { f.0 .0 };
                     let sb = if drain { norms().slope(dn) / 100.0 } else { 0.0 };
                     let z_jog = zm(*a) + sb * (b - line).abs();
@@ -1626,10 +1616,11 @@ fn comb(
     None
 }
 
-fn branch_pipe(f: &Feed, fall: Option<f64>, peak: &dyn Fn(f64) -> f64) -> (PipeMaterial, u32) {
-    match fall {
-        Some(kf) => (PipeMaterial::Pvc, svc::drain_dn(kf * f.2.sqrt(), drain_dn_min())),
-        None => svc::supply_pipe(peak(f.1)),
+fn branch_pipe(f: &Feed, drain: bool, peak: &dyn Fn(f64) -> f64) -> (PipeMaterial, u32) {
+    if drain {
+        (PipeMaterial::Pvc, svc::drain_dn(peak(f.2), drain_dn_min()))
+    } else {
+        svc::supply_pipe(peak(f.1))
     }
 }
 

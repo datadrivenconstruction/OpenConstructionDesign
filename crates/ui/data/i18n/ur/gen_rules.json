@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "اس درجے میں ہیڈ سے دیوار تک زیادہ سے زیادہ فاصلہ؛ نیز احاطہ ناپتے وقت ہیڈ ہر پلان محور کے ساتھ کتنی دور تک پہنچتا ہے۔",
  "gen.rule.fire.high.density.title": "بلند خطرہ: ڈیزائن کثافت",
  "gen.rule.fire.high.density.desc": "اس درجے کی ڈیزائن پانی کی کثافت؛ فی ہیڈ رقبے کے ساتھ ایک ہیڈ کا بہاؤ دیتی ہے۔",
+ "gen.rule.fire.high.design_heads.title": "بلند خطرہ: بیک وقت کھلنے والے ہیڈز",
+ "gen.rule.fire.high.design_heads.desc": "بیک وقت کھلنے والے فرض کیے گئے ہیڈز: مین لائنیں اور رائزرز زیادہ سے زیادہ اتنوں کے لیے سائز ہوتے ہیں۔",
  "gen.rule.fire.deflector_below.title": "چھت کے نیچے ڈیفلیکٹر",
  "gen.rule.fire.deflector_below.desc": "لٹکے ہوئے ہیڈ کا ڈیفلیکٹر چھت کے رخ کے نیچے کتنا لٹکتا ہے۔",
  "gen.rule.fire.column_clear.title": "ستونوں سے فاصلہ",

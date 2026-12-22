@@ -4,7 +4,7 @@
 //! width, a plate over the compartment limit takes fire walls, corridor ends stay within the
 //! dead-end limit, and stair enclosures are rated.
 
-use ddc_gen::project::{build_project, check_project, fire, nav, parse_spec, GProject, ProjectSpec, RoomKind};
+use ddc_gen::project::{build_project, check_project, fire, nav, parse_spec, GProject, PRole, ProjectSpec, RoomKind};
 use ddc_gen::{FireSep, WallRole};
 use serde_json::{json, Value as J};
 
@@ -52,8 +52,30 @@ fn a_long_office_floor_gets_a_second_stair() {
         assert!(!broken.contains(&r), "{r}: {:?}", nav::check(&s, &p));
     }
     // one stair is enough for a short floor
-    let (_, small) = built(json!({"typology": "office", "floors": 3}));
+    let (s, small) = built(json!({"typology": "office", "floors": 3}));
+    assert!(fire::measure(&s, &small).iter().all(|f| f.need == 1), "{:?}", fire::measure(&s, &small));
     assert_eq!(small.storeys[0].layout.stairs.len(), 1);
+}
+
+#[test]
+fn a_default_office_gets_the_stairs_its_occupants_need() {
+    for floors in 2..=6 {
+        let (s, p) = built(json!({"typology": "office", "floors": floors}));
+        for (k, f) in fire::measure(&s, &p).iter().enumerate() {
+            assert!(f.exits >= f.need, "{floors} storeys, floor {k}: {} exits for {} occupants", f.exits, f.people);
+        }
+        let broken = rules_broken(&s, &p);
+        assert!(!broken.contains(&"egress.single_exit_people"), "{floors} storeys: {:?}", nav::check(&s, &p));
+    }
+}
+
+#[test]
+fn rooms_count_their_people_by_use() {
+    let s = parse_spec(&json!({"typology": "office", "floors": 1})).unwrap();
+    let n = |kind, a| fire::room_people(&s, kind, PRole::Public, a);
+    assert_eq!(n(RoomKind::Office, 300.0), 30);
+    assert_eq!(n(RoomKind::Staff, 20.0), n(RoomKind::Meeting, 20.0));
+    assert_eq!(n(RoomKind::Parking, 300.0), 20);
 }
 
 #[test]

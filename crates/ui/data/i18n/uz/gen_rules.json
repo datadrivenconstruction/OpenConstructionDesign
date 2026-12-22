@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "Shu sinfda boshchadan devorgacha eng katta masofa; qamrov o'lchanganda boshcha har bir reja o'qi bo'ylab qancha yetishini ham belgilaydi.",
  "gen.rule.fire.high.density.title": "Yuqori xavf: hisobiy zichlik",
  "gen.rule.fire.high.density.desc": "Shu sinfning hisobiy suv zichligi; boshchaga maydon bilan birga bitta boshchaning sarfini beradi.",
+ "gen.rule.fire.high.design_heads.title": "Yuqori xavf: birga ochiladigan boshchalar",
+ "gen.rule.fire.high.design_heads.desc": "Birga ochiladi deb hisoblangan boshchalar: magistrallar va stoyaklar ko'pi bilan shuncha uchun hisoblanadi.",
  "gen.rule.fire.deflector_below.title": "Deflektor shift ostida",
  "gen.rule.fire.deflector_below.desc": "Osma boshchaning deflektori shift yuzasidan qanchalik pastda osilib turadi.",
  "gen.rule.fire.column_clear.title": "Ustunlardan masofa",
