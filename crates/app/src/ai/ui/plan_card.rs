@@ -785,6 +785,10 @@ fn item_row(
         }
     }
     let left = crate::ai::services::layout_of(&it.op).and_then(|l| l.report.lock().ok().map(|r| r.clone()));
+    if let Some(r) = left.as_ref().filter(|r| it.conflict.is_none() && !r.left.is_empty()) {
+        let names: Vec<String> = r.left_kinds().iter().map(|k| cat.t(&format!("mep.kind.{}", k.name()))).collect();
+        kit::warn_note(ui, th, &cat.tf("elem.rebar.not_built", &[("e", &names.join(", "))]));
+    }
     if let Some(r) = left.filter(|r| it.conflict.is_none() && !(r.crossings.is_empty() && r.ends.is_empty() && r.unfed.is_empty())) {
         let (c, e) = (r.crossings.len().to_string(), r.ends.len().to_string());
         let mut text = cat.tf("ai.items.layout_left", &[("crossings", &c), ("ends", &e)]);

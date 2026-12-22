@@ -347,6 +347,29 @@ fn apply_label(s: &Shot) -> String {
     b.unwrap_or_else(|| panic!("no primary button: {:?}", s.btns)).label.clone()
 }
 
+/// A layout whose time was over names the systems it left out before the person applies it; a
+/// whole one says nothing.
+#[test]
+fn a_layout_that_left_systems_out_names_them_on_the_card() {
+    use crate::ai::{mep_plan::MepOp, services};
+    for lang in LANGS {
+        let ed = Editor::new_in_memory().unwrap();
+        let op = services::Layout::new(services::Spec::default());
+        let report = op.report.clone();
+        let item = PlanItem { op: PlanOp::Mep(MepOp::Layout(Box::new(op))), ..wall_item(1) };
+        let (p, mut drv) = (plan_of(&ed, vec![item]), Drv::new(lang));
+        let f = facts(&p);
+        let cat = drv.cat();
+        let names = format!("{}, {}", cat.t("mep.kind.heating"), cat.t("mep.kind.power"));
+        let note = cat.tf("elem.rebar.not_built", &[("e", &names)]);
+        let s = drv.settle(&ed, &f);
+        assert!(!drawn(&s, &note), "{lang:?}: {:?}", s.texts);
+        report.lock().unwrap().left = vec!["heating".into(), "power".into()];
+        let s = drv.settle(&ed, &f);
+        assert!(drawn(&s, &note), "{lang:?}: {note} not in {:?}", s.texts);
+    }
+}
+
 #[test]
 fn ctrl_enter_applies_after_a_click_into_the_view() {
     for lang in LANGS {

@@ -134,6 +134,20 @@ impl Report {
         v
     }
 
+    /// The systems left out, as the kinds the card has names for.
+    pub fn left_kinds(&self) -> Vec<SystemKind> {
+        let kinds = |g: &String| match g.as_str() {
+            "drainage" => vec![SystemKind::Sanitary],
+            "ventilation" => vec![SystemKind::SupplyAir, SystemKind::ReturnAir],
+            "sprinklers" => vec![SystemKind::Sprinkler],
+            "heating" => vec![SystemKind::Heating],
+            "cooling" => vec![SystemKind::ChilledWater],
+            "water" => vec![SystemKind::ColdWater, SystemKind::HotWater],
+            _ => vec![SystemKind::Power],
+        };
+        self.left.iter().flat_map(kinds).collect()
+    }
+
     /// The elements to look at: those that cross, then those left open.
     pub fn left(&self) -> Vec<(String, i64)> {
         let mut v: Vec<(String, i64)> = self.crossings.iter().flat_map(|c| [c.a.clone(), c.b.clone()]).collect();
@@ -1131,6 +1145,15 @@ pub use lay::layout_services;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every system word has names of its own on the card: a new one must not pass as power.
+    #[test]
+    fn every_system_left_out_has_its_own_names() {
+        let of = |s: &str| Report { left: vec![s.to_string()], ..Report::default() }.left_kinds();
+        let power: Vec<&str> = SYSTEMS.into_iter().filter(|s| of(s).contains(&SystemKind::Power)).collect();
+        assert_eq!(power, ["power"]);
+        assert!(SYSTEMS.iter().all(|s| !of(s).is_empty()));
+    }
 
     /// Ends left open say why, and what closed them in, after the parts of a net are summed.
     #[test]
