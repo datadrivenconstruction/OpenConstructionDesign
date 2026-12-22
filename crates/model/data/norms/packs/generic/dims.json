@@ -174,10 +174,8 @@
    "unit": "C",
    "source": "intl-baseline",
    "clause": "dims, heating design outdoor temperature",
-   "url": "https://www.iso.org/standard/65943.html",
-   "accessed": "2026-11-15",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-15: no single governing document; editor default, country packs carry the cited values"
+   "note": "our own editor default for a temperate climate, taken from no standard; the project location or country pack replaces it"
   },
   {
    "key": "climate.cooling_design_temp",
@@ -185,10 +183,8 @@
    "unit": "C",
    "source": "intl-baseline",
    "clause": "dims, cooling design outdoor temperature",
-   "url": "https://www.iso.org/standard/65943.html",
-   "accessed": "2026-11-15",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-15: no single governing document; editor default, country packs carry the cited values"
+   "note": "our own editor default for a temperate climate, taken from no standard; the project location or country pack replaces it"
   },
   {
    "key": "ventilation.oa_per_person",
