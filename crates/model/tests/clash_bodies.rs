@@ -10,7 +10,7 @@ use ddc_geom::mep::{Domain, Section, Shape as MepShape, SystemKind};
 use ddc_model::links::{clash_deep, Body};
 use ddc_model::{
     BeamJoin, BeamSpec, BraceSpec, ClashParams, ClashSide, ColumnSpec, CompSpec, Error, FootingSpec, FootingStep, LayerSpec, Model, RoofKind,
-    RoofSpec, RunSpec, StripFootingSpec, WallSpec, CLASH_CATS,
+    RoofSpec, RunSpec, SlabSpec, StripFootingSpec, WallSpec, CLASH_CATS,
 };
 
 fn pair(a: &str, b: &str) -> ClashParams {
@@ -322,6 +322,104 @@ fn equal_strips_along_each_other_are_a_clash() {
             }
         }
     }
+}
+
+fn i_beam(m: &mut Model, level: i64, a: (f64, f64, f64), b: (f64, f64, f64), bulge: f64) -> i64 {
+    let t = m.add_member_type(&format!("IPE 200 {a:?} {b:?}"), &Shape::I { h: 0.2, b: 0.1, tw: 0.0056, tf: 0.0085 }, "S355").unwrap();
+    let beam = BeamSpec {
+        top_level: None,
+        level,
+        member_type: t,
+        a,
+        b,
+        bulge,
+        yjust: Default::default(),
+        zjust: Default::default(),
+        rotation: 0.0,
+        start_ext: 0.0,
+        end_ext: 0.0,
+        join_start: BeamJoin::None,
+        join_end: BeamJoin::None,
+    };
+    m.add_beams(&[beam]).unwrap()[0]
+}
+
+/// A 100 mm pipe between two points.
+fn pipe_at(m: &mut Model, level: i64, a: (f64, f64, f64), b: (f64, f64, f64)) -> i64 {
+    let sys = m.add_mep_system(&format!("CW {a:?}"), SystemKind::ColdWater).unwrap();
+    let s = Section::new(Domain::Pipe, MepShape::Round { d: 0.1 });
+    m.add_mep_run(&RunSpec::new(sys, level, s, vec![a, b])).unwrap()
+}
+
+/// Beside a beam at 45 degrees in plan a pipe, a wall, a slab and a column are free, though all
+/// are in its box; in its way each one is a clash.
+#[test]
+fn what_stands_beside_a_diagonal_beam_is_no_clash() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l0 = m.add_level("L0", 0.0).unwrap();
+    i_beam(&mut m, l0, (0.0, 0.0, 3.0), (4.0, 4.0, 3.0), 0.0);
+    let wt = m.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+    let st = m.add_slab_type("S", &[LayerSpec { material: "Concrete".into(), thickness: 0.4 }]).unwrap();
+    let ct = m.add_member_type("HEA 100", &Shape::I { h: 0.096, b: 0.1, tw: 0.005, tf: 0.008 }, "S355").unwrap();
+    // the middle of each element along the line across the beam: 0 is the beam itself
+    let mut place = |d: f64| {
+        let (x, y) = (2.0 + d, 2.0 - d);
+        pipe_at(&mut m, l0, (x, y, 2.0), (x, y, 4.0));
+        m.add_wall(&WallSpec { a: (x - 0.3, y - 0.3), b: (x + 0.3, y + 0.3), level: l0, base_offset: 0.0, height: 4.0, wall_type: wt, offset0: None }).unwrap();
+        let ring = vec![(x - 0.2, y - 0.2), (x + 0.2, y - 0.2), (x + 0.2, y + 0.2), (x - 0.2, y + 0.2)];
+        m.add_slab(&SlabSpec { level: l0, slab_type: st, offset: 3.1, outer: ring, holes: vec![] }).unwrap();
+        m.add_columns(&[ColumnSpec { level: l0, top_level: None, member_type: ct, structural: true, at: (x, y), base_offset: 0.0, top_offset: 4.0, rotation: 0.3, top_at: None }]).unwrap();
+        ["pipe", "wall", "slab", "column"].map(|k| m.clash_find(&pair(k, "beam")).unwrap().len())
+    };
+    assert_eq!(place(1.2), [0; 4]);
+    assert_eq!(place(-1.2), [0; 4]);
+    assert_eq!(place(0.0), [1; 4]);
+}
+
+/// Two diagonal beams side by side are free, two that cross are not; under the high end of a
+/// raking beam and between an arc and its chord there is room.
+#[test]
+fn beams_are_compared_by_their_shape() {
+    let new = || {
+        let mut m = Model::open(":memory:").unwrap();
+        let l0 = m.add_level("L0", 0.0).unwrap();
+        (m, l0)
+    };
+    let count = |m: &Model, a: &str| m.clash_find(&pair(a, "beam")).unwrap().len();
+    let (mut m, l0) = new();
+    i_beam(&mut m, l0, (0.0, 0.0, 3.0), (4.0, 4.0, 3.0), 0.0);
+    i_beam(&mut m, l0, (1.0, 0.0, 3.0), (5.0, 4.0, 3.0), 0.0);
+    assert_eq!(count(&m, "beam"), 0);
+    i_beam(&mut m, l0, (1.6, 0.9, 3.0), (0.9, 1.6, 3.0), 0.0);
+    assert_eq!(count(&m, "beam"), 1);
+
+    let (mut m, l0) = new();
+    i_beam(&mut m, l0, (0.0, 0.0, 1.0), (4.0, 3.0, 4.0), 0.0);
+    let across = |m: &mut Model, s: f64, z: f64| {
+        let (x, y) = (4.0 * s, 3.0 * s);
+        pipe_at(m, l0, (x - 0.6, y + 0.8, z), (x + 0.6, y - 0.8, z))
+    };
+    across(&mut m, 0.8, 1.5);
+    across(&mut m, 0.2, 3.5);
+    assert_eq!(count(&m, "pipe"), 0);
+    // 5 cm under the axis: inside the beam wherever its section hangs on it
+    for s in [0.1, 0.35, 0.6, 0.9] {
+        across(&mut m, s, 1.0 + 3.0 * s - 0.05);
+    }
+    assert_eq!(count(&m, "pipe"), 4);
+
+    let (mut m, l0) = new();
+    i_beam(&mut m, l0, (0.0, 0.0, 3.0), (6.0, 0.0, 3.0), 0.5);
+    let upright = |m: &mut Model, y: f64| pipe_at(m, l0, (3.0, y, 2.0), (3.0, y, 4.0));
+    for y in [-0.6, 0.6] {
+        upright(&mut m, y);
+    }
+    assert_eq!(count(&m, "pipe"), 0);
+    // the arc rises half its half-chord to one side
+    for y in [-1.5, 1.5] {
+        upright(&mut m, y);
+    }
+    assert_eq!(count(&m, "pipe"), 1);
 }
 
 /// Strips that meet or cross are one body in concrete, whatever their depths; one laid along
