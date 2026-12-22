@@ -463,12 +463,20 @@ pub fn sync(ed: &Editor) -> bool {
     true
 }
 
-/// Texture layers for the current model: one query per model revision, then cached.
+/// Opacity from which a body counts as solid: the blended pass has one fixed strength.
+const SOLID_OPACITY: f32 = 0.95;
+
 /// Colour and clearness of a free body's material in every style: the row colour or the class
-/// colour; glass-like classes are see-through. None for a textured structural class (it keeps its texture).
+/// colour. The opacity of the row decides whether it is see-through, without one the glass-like
+/// classes are. None for a textured structural class (it keeps its texture).
 pub fn body_rgb(ed: &Editor, material: &str) -> Option<([u8; 3], bool)> {
-    let r = ed.model.material_look(material).ok().flatten()?;
-    let clear = matches!(r.look.key, "glass" | "polycarbonate");
+    let Some(r) = ed.model.material_look(material).ok().flatten() else {
+        // a name of no class and without a colour can still be made see-through: it shows as glass
+        let o = ed.model.material_surface(material).ok()?.opacity?;
+        let c = ddc_model::material_look::resolve("glass", None)?.rgb;
+        return ((o as f32) < SOLID_OPACITY).then_some(([(c >> 16) as u8, (c >> 8) as u8, c as u8], true));
+    };
+    let clear = r.opacity.map_or(matches!(r.look.key, "glass" | "polycarbonate"), |o| o < SOLID_OPACITY);
     // a textured structural class keeps its texture layer; the flat colour is for finishes, glass and untextured looks
     if !clear && !r.look.finish && !r.look.texture.is_empty() {
         return None;
@@ -482,6 +490,7 @@ pub(crate) fn fix_layers(l: Layers) {
     FIXED.with(|f| *f.borrow_mut() = Some(Rc::new(l)));
 }
 
+/// Texture layers for the current model: one query per model revision, then cached.
 pub fn layers(ed: &Editor) -> Rc<Layers> {
     if let Some(l) = FIXED.with(|f| f.borrow().clone()) {
         return l;
@@ -536,12 +545,14 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
     let mut body: HashMap<&str, Option<([u8; 3], bool)>> = HashMap::new();
     for (table, id, material) in &elems {
         let Some(table) = static_table(table) else { continue };
-        if let Some(&l) = by_name.get(material.as_str()) {
-            elem_look.push(((table, *id), format!("#{l}")));
-        } else if let Some(c) = matches!(table, "solid" | "freeform")
+        let slot = by_name.get(material.as_str());
+        let flat = matches!(table, "solid" | "freeform")
             .then(|| body.entry(material.as_str()).or_insert_with(|| body_rgb(ed, material)))
-            .and_then(|c| *c)
-        {
+            .and_then(|c| *c);
+        // a texture layer is opaque: a see-through body keeps its colour and shows no texture
+        if let Some(&l) = slot.filter(|_| !flat.is_some_and(|c| c.1)) {
+            elem_look.push(((table, *id), format!("#{l}")));
+        } else if let Some(c) = flat {
             if let Some(t) = look(material).filter(|t| !t.texture.is_empty()) {
                 uses.entry(t.key()).or_insert((t, 0)).1 += 1;
             }

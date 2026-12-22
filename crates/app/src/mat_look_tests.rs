@@ -191,3 +191,55 @@ fn a_revealed_body_keeps_its_material_colour() {
     assert_eq!(t & ddc_render::scene::TAG_RGB, ddc_render::scene::TAG_RGB, "{t:#x}");
     assert_eq!(t & 0xFF_FFFF, 0x5E8C3A);
 }
+
+#[test]
+fn a_see_through_body_stays_clear_with_a_texture_and_by_its_opacity() {
+    use ddc_geom::{arc::BulgeRing, v2};
+    use ddc_model::{MaterialSurface, MaterialTexture, SolidForm, SolidFrame, SolidSpec};
+    let mut ed = Editor::new_in_memory().unwrap();
+    let ring = |r: f64| BulgeRing {
+        pts: (0..8).map(|i| (std::f64::consts::TAU * i as f64 / 8.0, r)).map(|(a, r)| v2(r * a.cos(), r * a.sin())).collect(),
+        bulges: vec![0.0; 8],
+    };
+    let mut ids = vec![];
+    // (material, opacity, texture slot, clear)
+    let cases = [
+        ("glass", None, true, true),
+        ("Facade glass", Some(0.3), true, true),
+        ("concrete", Some(0.4), true, true),
+        ("steel", Some(0.4), false, true),
+        ("Veil", Some(0.3), false, true),
+        ("polycarbonate", Some(1.0), true, false),
+        ("brick", None, true, false),
+        ("timber", Some(1.0), true, false),
+    ];
+    for (i, (material, opacity, slot, _)) in cases.into_iter().enumerate() {
+        // distinct shapes: equal bodies are drawn as instances without a mesh of their own
+        let form = SolidForm::Blend { bottom: ring(1.0), top: ring(0.9 - 0.05 * i as f64), height: 1.0 };
+        let spec = SolidSpec {
+            level: ed.level,
+            name: "p".into(),
+            void: false,
+            material: material.into(),
+            frame: SolidFrame::default(),
+            form,
+            ifc: None,
+        };
+        ids.push(ed.model.add_solid(&spec).unwrap());
+        if opacity.is_some() {
+            ed.model.set_material_surface(material, &MaterialSurface { opacity, ..Default::default() }).unwrap();
+        }
+        if slot {
+            ed.model.set_material_texture(material, Some((MaterialTexture::builtin("brick", 1.0), None))).unwrap();
+        }
+    }
+    ed.reload().unwrap();
+    let (sc, ts) = scene3d::compose(&mut ed);
+    for (id, (material, _, slot, clear)) in ids.into_iter().zip(cases) {
+        let at = crate::edit3d::pick::Target::new(crate::edit3d::pick::Cat::Ext(crate::scene_ids::EXT_SOLID), id);
+        let k = ts.iter().position(|t| *t == at).unwrap();
+        let tag = sc.meshes.iter().find(|m| m.element == crate::scene_ids::EXT_BASE + k as u32).unwrap().tag;
+        assert_eq!(ddc_render::is_translucent(tag), clear, "{material}: {tag:#x}");
+        assert_eq!(texture::layer_of(tag).is_some(), slot && !clear, "{material}: {tag:#x}");
+    }
+}
