@@ -601,6 +601,34 @@ y
     }
 
     #[test]
+    fn a_faulty_statement_is_never_cut() {
+        let long = format!("extrude Top rect(0, 0, Wx, 600mm) z(700mm, 740mm) mat(\"{}\")", "o".repeat(300));
+        let text = format!("family Desk\n# {}\n{long}\n", "c".repeat(300));
+        let report = json!({ "findings": [{ "code": "unknown_ref", "severity": "error", "lines": [3], "msg": "m".repeat(2000), "hint": "h" }] });
+        for width in [MAX_LINE_CHARS, TIGHT] {
+            let f = &excerpts(&text, &report, 1, width)[0];
+            assert_eq!(f["excerpt"][1]["text"], json!(long), "{f}");
+            assert!(f["excerpt"][0]["text"].as_str().unwrap().contains("chars cut"), "{f}");
+        }
+        let Step::Fix(m) = RepairState::default().refused(&text, &report) else { panic!("the first round fixes") };
+        let (_, d) = read(&fitted(RefusalCode::DraftInvalid, m, &text, &report));
+        assert!(d["findings"][0]["excerpt"].to_string().contains(&"o".repeat(300)), "{d}");
+        // over two lines: both arrive whole, though only the first is named
+        let tail = format!("  600mm) z(0, 1m) mat(\"{}\")", "p".repeat(300));
+        let two = format!("family Desk\nextrude Top rect(0, 0, Wx,\n{tail}\n");
+        let report = json!({ "findings": [{ "code": "unknown_ref", "severity": "error", "lines": [2] }] });
+        let f = &excerpts(&two, &report, 0, TIGHT)[0];
+        assert_eq!(f["excerpt"][1]["text"], json!(tail), "{f}");
+        // longer than the reply itself: left out and said, never cut
+        let huge = format!("extrude Top rect(0, 0, Wx, 1m) z(0, 1m) mat(\"{}\")\n", "q".repeat(8000));
+        let report = json!({ "findings": [{ "code": "unknown_ref", "severity": "error", "lines": [1] }] });
+        let Step::Fix(m) = RepairState::default().refused(&huge, &report) else { panic!("the first round fixes") };
+        let (t, d) = read(&fitted(RefusalCode::DraftInvalid, m, &huge, &report));
+        assert!(t.len() <= crate::limits::ERROR_REPLY.us() && !t.contains("qqqq"), "{t}");
+        assert!(d["findings"][0]["too_long_to_show"].is_string(), "{d}");
+    }
+
+    #[test]
     fn a_refused_text_comes_with_a_local_repair() {
         let t = "family Desk\nextrude A rect(0, 0, 1m, 1m) z(0, 1m)\nextrude B rect(0, 0, 1m, 1m) z(2m, 2m)\n";
         let mut s = RepairState::new(RepairPolicy::default());
