@@ -712,6 +712,16 @@ impl Model {
         Ok(if v == Some(1) { Standard::Iec } else { Standard::Pue })
     }
 
+    /// Table family of a file that has just been made: a starting value, so no undo step and no
+    /// journal entry. A choice that is already there stays.
+    pub fn start_elec_standard(&self, s: Standard) -> Result<(), Error> {
+        self.db.execute(
+            "INSERT OR IGNORE INTO meta(key,value) VALUES ('elec_standard',?1)",
+            [(s == Standard::Iec) as i64],
+        )?;
+        Ok(())
+    }
+
     /// Sets the table family, one undo step.
     pub fn set_elec_standard(&mut self, s: Standard) -> Result<(), Error> {
         let v = (s == Standard::Iec) as i64;

@@ -54,8 +54,11 @@ pub fn load(path: &Path) -> Result<Loaded, String> {
     }
 }
 
+/// A project made from a file of another format is a new one: it sizes cables by IEC.
 fn mem() -> Result<Model, String> {
-    Model::open(":memory:").map_err(|e| e.to_string())
+    let m = Model::open(":memory:").map_err(|e| e.to_string())?;
+    m.start_elec_standard(ddc_model::Standard::Iec).map_err(|e| e.to_string())?;
+    Ok(m)
 }
 
 fn load_project(path: &Path) -> Result<Loaded, String> {
@@ -136,6 +139,19 @@ fn load_rvt(path: &Path) -> Result<Loaded, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_project_made_from_another_format_sizes_cables_by_iec() {
+        use ddc_model::Standard;
+        let mut m = mem().unwrap();
+        assert_eq!(m.elec_standard().unwrap(), Standard::Iec);
+        let plain = Model::open(":memory:").unwrap();
+        assert_eq!(m.journal_len().unwrap(), plain.journal_len().unwrap(), "a starting value is no change");
+        // a choice made in the project stays
+        m.set_elec_standard(Standard::Pue).unwrap();
+        m.start_elec_standard(Standard::Iec).unwrap();
+        assert_eq!(m.elec_standard().unwrap(), Standard::Pue);
+    }
 
     #[test]
     fn ifc_losses_are_listed_by_class_with_the_reason() {
