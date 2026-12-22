@@ -9,8 +9,8 @@ use ddc_geom::mep::clash::Body as Solid;
 use ddc_geom::mep::{Domain, Section, Shape as MepShape, SystemKind};
 use ddc_model::links::{clash_deep, Body};
 use ddc_model::{
-    BeamJoin, BeamSpec, BraceSpec, ClashParams, ClashSide, ColumnSpec, CompSpec, FootingSpec, FootingStep, Model, RunSpec, StripFootingSpec,
-    CLASH_CATS,
+    BeamJoin, BeamSpec, BraceSpec, ClashParams, ClashSide, ColumnSpec, CompSpec, Error, FootingSpec, FootingStep, LayerSpec, Model, RoofKind,
+    RoofSpec, RunSpec, StripFootingSpec, WallSpec, CLASH_CATS,
 };
 
 fn pair(a: &str, b: &str) -> ClashParams {
@@ -113,25 +113,198 @@ fn touching_bodies_are_no_clash_and_penetrating_ones_are() {
     assert_eq!(clash_deep(std::slice::from_ref(&slab), std::slice::from_ref(&inner), 0.001, 1).len(), 1);
 }
 
-#[test]
-fn a_column_standing_on_its_footing_is_no_clash() {
-    let mut m = Model::open(":memory:").unwrap();
-    let l0 = m.add_level("L0", 0.0).unwrap();
-    let t = m.add_member_type("HEA 200", &Shape::I { h: 0.19, b: 0.2, tw: 0.0065, tf: 0.01 }, "S355").unwrap();
-    m.add_columns(&[ColumnSpec { level: l0, top_level: None, member_type: t, structural: true, at: (0.0, 0.0), base_offset: 0.0, top_offset: 3.0, rotation: 0.0, top_at: None }]).unwrap();
-    m.add_footing(&FootingSpec {
-        level: l0,
+fn pad(level: i64, at: (f64, f64), rotation: f64, top_offset: f64) -> FootingSpec {
+    FootingSpec {
+        level,
         column: None,
-        at: (0.0, 0.0),
-        rotation: 0.0,
+        at,
+        rotation,
         round: false,
         steps: vec![FootingStep { w: 1.0, l: 1.0, h: 0.5 }],
-        top_offset: 0.0,
+        top_offset,
         material: "concrete".into(),
-    })
-    .unwrap();
-    let hits = m.clash_find(&pair("footing", "column")).unwrap();
+    }
+}
+
+/// Standing on the footing, or half a millimetre into it, is contact; 5 mm is a clash. Beside a
+/// footing turned 45 degrees the column is free, though the box of the footing holds it.
+#[test]
+fn a_column_standing_on_its_footing_is_no_clash() {
+    for (at, rotation, top, want) in
+        [((0.0, 0.0), 0.0, 0.0, 0), ((0.0, 0.0), 0.0, 0.0005, 0), ((0.0, 0.0), 0.0, 0.005, 1), ((0.55, 0.55), std::f64::consts::FRAC_PI_4, 0.3, 0)]
+    {
+        let mut m = Model::open(":memory:").unwrap();
+        let l0 = m.add_level("L0", 0.0).unwrap();
+        let t = m.add_member_type("HEA 200", &Shape::I { h: 0.19, b: 0.2, tw: 0.0065, tf: 0.01 }, "S355").unwrap();
+        m.add_columns(&[ColumnSpec { level: l0, top_level: None, member_type: t, structural: true, at: (0.0, 0.0), base_offset: 0.0, top_offset: 3.0, rotation: 0.0, top_at: None }]).unwrap();
+        m.add_footing(&pad(l0, at, rotation, top)).unwrap();
+        let hits = m.clash_find(&pair("footing", "column")).unwrap();
+        assert_eq!(hits.len(), want, "footing at {at:?}, top {top}: {hits:?}");
+    }
+}
+
+/// A beam at 45 degrees in plan fills a corner of its box only: a brace in the free corner is no
+/// clash, one through the beam is.
+#[test]
+fn a_brace_beside_a_diagonal_beam_is_no_clash() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l0 = m.add_level("L0", 0.0).unwrap();
+    let t = m.add_member_type("IPE 200", &Shape::I { h: 0.2, b: 0.1, tw: 0.0056, tf: 0.0085 }, "S355").unwrap();
+    let beam = BeamSpec {
+        top_level: None,
+        level: l0,
+        member_type: t,
+        a: (0.0, 0.0, 3.0),
+        b: (4.0, 4.0, 3.0),
+        bulge: 0.0,
+        yjust: Default::default(),
+        zjust: Default::default(),
+        rotation: 0.0,
+        start_ext: 0.0,
+        end_ext: 0.0,
+        join_start: BeamJoin::None,
+        join_end: BeamJoin::None,
+    };
+    m.add_beams(&[beam]).unwrap();
+    let brace = |a: (f64, f64, f64), b: (f64, f64, f64)| BraceSpec { level: l0, member_type: t, a, b, start: None, end: None, rotation: 0.0 };
+    m.add_braces(&[brace((3.3, 0.5, 2.0), (3.6, 0.5, 4.0))]).unwrap();
+    assert!(m.clash_find(&pair("brace", "beam")).unwrap().is_empty());
+    let through = m.add_braces(&[brace((1.0, 3.0, 1.0), (3.0, 1.0, 5.0))]).unwrap()[0];
+    let hits = m.clash_find(&pair("brace", "beam")).unwrap();
+    assert_eq!(hits.len(), 1, "{hits:?}");
+    assert_eq!(hits[0].b, ("brace".to_string(), through));
+}
+
+/// Walls under their own roof follow it: no clash, though across the slope one face of an eave
+/// wall stands above the underside. A wall that goes up into the roof stays a clash.
+#[test]
+fn walls_under_their_roof_are_no_clash_and_one_that_goes_into_it_is() {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L0", 0.0).unwrap();
+    let layer = |n: &str, t: f64| LayerSpec { material: n.into(), thickness: t };
+    let slab_type = m.add_slab_type("Roof", &[layer("Tiles", 0.05), layer("Rafters", 0.15)]).unwrap();
+    let wall_type = m.add_wall_type("W", &[layer("Brick", 0.3)]).unwrap();
+    let ring = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0)];
+    let walls: Vec<i64> = (0..4)
+        .map(|i| {
+            m.add_wall(&WallSpec { a: ring[i], b: ring[(i + 1) % 4], level, base_offset: 0.0, height: 3.0, wall_type, offset0: None }).unwrap()
+        })
+        .collect();
+    let kind = RoofKind::Footprint { ring, slopes: vec![Some(35.0), None, Some(35.0), None], mansard: None };
+    let roof = m.add_roof(&RoofSpec { level, slab_type, offset: 3.0, overhang: 0.5, fascia: 0.0, kind }).unwrap();
+    for &w in &walls {
+        assert_eq!(m.wall_top_roof(w).unwrap(), Some(roof), "wall {w} follows the roof");
+    }
+    let hits = m.clash_find(&pair("wall", "roof")).unwrap();
     assert!(hits.is_empty(), "{hits:?}");
+    // still attached, but 40 cm too high
+    let top = m.wall_top_profile(walls[0]).unwrap().unwrap()[0].1 + 0.4;
+    m.sql().execute("UPDATE wall SET top_profile=?2 WHERE id=?1", (walls[0], format!("0 {top};10 {top}"))).unwrap();
+    let hits = m.clash_find(&pair("wall", "roof")).unwrap();
+    let found: Vec<_> = hits.iter().map(|h| h.b.clone()).collect();
+    assert_eq!(found, vec![("wall".to_string(), walls[0])], "{hits:?}");
+}
+
+/// Between the legs of a table is empty space: a body there is not in the table, whatever the
+/// middle of its vertices says. A body in the table top is, and so is a table in a block.
+#[test]
+fn a_body_in_the_hollow_of_another_is_no_clash() {
+    let mut table = cuboid([0.0, 0.0, 0.7], [2.0, 1.0, 0.75]);
+    for (x, y) in [(0.0, 0.0), (1.9, 0.0), (0.0, 0.9), (1.9, 0.9)] {
+        let leg = cuboid([x, y, 0.0], [x + 0.1, y + 0.1, 0.69]);
+        let n = table.pos.len() as u32;
+        table.pos.extend(leg.pos);
+        table.tri.extend(leg.tri.iter().map(|t| t.map(|i| i + n)));
+    }
+    let deep = |a: &Body, b: &Body| clash_deep(std::slice::from_ref(a), std::slice::from_ref(b), 0.001, 1).len();
+    let between = cuboid([0.9, 0.4, 0.2], [1.1, 0.6, 0.6]);
+    assert_eq!((deep(&table, &between), deep(&between, &table)), (0, 0));
+    let within = cuboid([0.9, 0.4, 0.71], [1.1, 0.6, 0.74]);
+    assert_eq!((deep(&table, &within), deep(&within, &table)), (1, 1));
+    let block = cuboid([-1.0, -1.0, -1.0], [3.0, 2.0, 2.0]);
+    assert_eq!((deep(&table, &block), deep(&block, &table)), (1, 1));
+    // the same body twice
+    assert_eq!(deep(&block, &block.clone()), 1);
+}
+
+/// Strips that meet or cross are one body in concrete, whatever their depths; one laid along
+/// another is a clash.
+#[test]
+fn strips_that_meet_or_cross_are_no_clash() {
+    for (name, a, b, want) in [
+        ("L", (6.0, 0.0), (6.0, 4.0), 0),
+        ("T", (3.0, 0.0), (3.0, 4.0), 0),
+        ("X", (3.0, -2.0), (3.0, 2.0), 0),
+        ("along", (1.0, 0.1), (5.0, 0.1), 1),
+    ] {
+        let mut m = Model::open(":memory:").unwrap();
+        let l0 = m.add_level("L0", 0.0).unwrap();
+        m.add_strip_footings(&[strip(l0), StripFootingSpec { a, b, depth: 0.8, ..strip(l0) }]).unwrap();
+        let hits = m.clash_find(&pair("footing", "footing")).unwrap();
+        assert_eq!(hits.len(), want, "{name}: {hits:?}");
+    }
+}
+
+fn brace_rows(m: &mut Model, level: i64, n: usize) {
+    let t = m.add_member_type("HEA 100", &Shape::I { h: 0.096, b: 0.1, tw: 0.005, tf: 0.008 }, "S355").unwrap();
+    let all: Vec<BraceSpec> = (0..n)
+        .map(|i| {
+            let (x, y) = ((i % 100) as f64 * 2.0, 5.0 + (i / 100) as f64 * 3.0);
+            BraceSpec { level, member_type: t, a: (x, y, 0.0), b: (x, y + 2.0, 2.0), start: None, end: None, rotation: 0.0 }
+        })
+        .collect();
+    m.add_braces(&all).unwrap();
+}
+
+/// One footing against many braces counts the braces, and a stop is heard among the pairs of one
+/// element, not only between two elements.
+#[test]
+fn a_check_counts_its_larger_side_and_stops_within_an_element() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l0 = m.add_level("L0", 0.0).unwrap();
+    m.add_strip_footings(&[strip(l0)]).unwrap();
+    brace_rows(&mut m, l0, 300);
+    for p in [pair("footing", "brace"), pair("brace", "footing")] {
+        let totals = std::cell::RefCell::new(std::collections::BTreeSet::new());
+        m.clash_input(&p).unwrap().run(&|_, n| {
+            totals.borrow_mut().insert(n);
+            true
+        });
+        assert_eq!(totals.into_inner().into_iter().collect::<Vec<_>>(), [300]);
+    }
+
+    let mut m = Model::open(":memory:").unwrap();
+    let l0 = m.add_level("L0", 0.0).unwrap();
+    for k in 0..100 {
+        m.add_footing(&pad(l0, (k as f64 * 0.005, 0.0), 0.0, 0.0)).unwrap();
+    }
+    let at = std::cell::RefCell::new(vec![]);
+    m.clash_input(&pair("footing", "footing")).unwrap().run(&|i, _| {
+        at.borrow_mut().push(i);
+        at.borrow().len() < 2
+    });
+    assert_eq!(at.into_inner()[..2], [0, 0], "asked again before the second element");
+}
+
+/// Building the bodies tells how far it is and ends at the stop of its thread.
+#[test]
+fn building_the_bodies_is_told_and_can_be_stopped() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l0 = m.add_level("L0", 0.0).unwrap();
+    brace_rows(&mut m, l0, 20);
+    let told = std::sync::Arc::new(std::sync::Mutex::new(vec![]));
+    let tok = ddc_geom::cancel::Token::new();
+    let (log, stop) = (told.clone(), tok.clone());
+    let f: ddc_model::TickFn = std::sync::Arc::new(move |kind, done, total| {
+        log.lock().unwrap().push((kind, done, total));
+        if done == 5 {
+            stop.cancel();
+        }
+    });
+    let r = ddc_model::with_ticks(f, || ddc_geom::cancel::scope(&tok, || m.clash_input(&pair("brace", "brace"))));
+    assert!(matches!(r, Err(Error::Cancelled)));
+    let told = told.lock().unwrap().clone();
+    assert_eq!((told.first(), told.last()), (Some(&("clash", 0, 20)), Some(&("clash", 5, 20))));
 }
 
 /// A family is tested by its real body: a column under a table top, between its legs, is no clash

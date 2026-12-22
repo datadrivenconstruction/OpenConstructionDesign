@@ -2,13 +2,20 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! UI-free link geometry: slicing a mesh with a horizontal plane (plan lines) and intersections
 //! of host solids with link solids. Intersection: AABB with tolerance (broad phase, sweep along x), then
-//! triangle intersection (an edge of one x a triangle of the other) or containment (the center of the
-//! smaller solid inside the other's closed mesh, ray parity). Face contact is not an intersection:
+//! triangle intersection (an edge of one x a triangle of the other) or containment (a point
+//! inside the smaller solid lies in the other's closed mesh, ray parity). Face contact is not an intersection:
 //! the AABB overlap must exceed the tolerance on every axis (except thin solids, thickness <= tolerance).
-//! Limitations: containment is tested at the vertex centroid (approximate for concave solids);
-//! intersections of coplanar triangles are ignored.
+//! Limitations: intersections of coplanar triangles are ignored.
+
+use ddc_geom::math::v3;
+use ddc_geom::mep::clash::{Aabb, Bvh};
 
 type P3 = [f64; 3];
+
+/// Surfaces nearer than this only touch, m.
+const CONTACT: f64 = 0.001;
+/// Corners asked per body for the size of an overlap.
+const MAX_CORNERS: usize = 256;
 
 /// Solid: vertices (m) and triangles.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -52,7 +59,13 @@ impl Body {
         ))
     }
 
-    fn tris(&self) -> impl Iterator<Item = [P3; 3]> + '_ {
+    /// Is `p` inside this closed mesh.
+    pub(crate) fn holds(&self, p: P3) -> bool {
+        inside(p, self)
+    }
+
+    /// Triangles as corner points.
+    pub(crate) fn tris(&self) -> impl Iterator<Item = [P3; 3]> + '_ {
         self.tri.iter().filter_map(|t| {
             Some([
                 *self.pos.get(t[0] as usize)?,
@@ -149,6 +162,32 @@ fn tri_tri(a: &[P3; 3], b: &[P3; 3]) -> bool {
         || (0..3).any(|k| seg_tri(b[k], b[(k + 1) % 3], a))
 }
 
+/// Signed distance of p to the plane of t (0 for a degenerate triangle).
+fn plane_dist(p: P3, t: &[P3; 3]) -> f64 {
+    let n = cross(sub(t[1], t[0]), sub(t[2], t[0]));
+    let l = len(n);
+    if l == 0.0 {
+        0.0
+    } else {
+        dot(sub(p, t[0]), n) / l
+    }
+}
+
+/// Where an edge of one triangle goes through the other with its ends more than `tol` off its
+/// plane on both sides: real penetration, not touching or a shared face.
+fn cuts(a: &[P3; 3], b: &[P3; 3], tol: f64, out: &mut Vec<P3>) {
+    for (p, t) in [(a, b), (b, a)] {
+        for k in 0..3 {
+            let (u, v) = (p[k], p[(k + 1) % 3]);
+            let (du, dv) = (plane_dist(u, t), plane_dist(v, t));
+            if du * dv < 0.0 && du.abs() > tol && dv.abs() > tol && seg_tri(u, v, t) {
+                let s = du / (du - dv);
+                out.push([0, 1, 2].map(|i| u[i] + (v[i] - u[i]) * s));
+            }
+        }
+    }
+}
+
 /// Number of intersections of a ray from `p` (skewed direction, to avoid hitting edges) with the mesh.
 fn inside(p: P3, body: &Body) -> bool {
     let dir = [0.546_3, 0.617_2, 0.565_8];
@@ -161,26 +200,67 @@ fn inside(p: P3, body: &Body) -> bool {
     body.tris().filter(|t| seg_tri(p, q, t)).count() % 2 == 1
 }
 
-fn center(body: &Body) -> Option<P3> {
-    let n = body.pos.len();
-    if n == 0 {
+/// A point in the material: halfway from the middle of a large triangle to the surface behind it.
+/// An open mesh has no inside, so the triangle's own middle stands for it.
+fn inner_point(body: &Body) -> Option<P3> {
+    const TRIES: usize = 8;
+    let area = |t: &[P3; 3]| len(cross(sub(t[1], t[0]), sub(t[2], t[0])));
+    let mut large: Vec<([P3; 3], f64)> = body.tris().map(|t| (t, area(&t))).filter(|t| t.1 > 0.0).collect();
+    large.sort_by(|a, b| b.1.total_cmp(&a.1));
+    large.truncate(TRIES);
+    let mid = |t: &[P3; 3]| [0, 1, 2].map(|k| (t[0][k] + t[1][k] + t[2][k]) / 3.0);
+    for (t, double) in &large {
+        let (m, n) = (mid(t), cross(sub(t[1], t[0]), sub(t[2], t[0])).map(|v| v / double));
+        for dir in [n, n.map(|v| -v)] {
+            // the nearest surface along the normal, the triangle itself aside
+            let depth = body.tris().filter_map(|s| ray_tri(m, dir, &s)).filter(|d| *d > 1e-6).fold(f64::INFINITY, f64::min);
+            if depth.is_finite() {
+                let p = [0, 1, 2].map(|k| m[k] + dir[k] * depth / 2.0);
+                if p[0].is_nan() {
+                    return Some(p);
+                }
+            }
+        }
+    }
+    let n = body.pos.len().max(1) as f64;
+    large.first().map(|_| [0, 1, 2].map(|k| body.pos.iter().map(|p| p[k]).sum::<f64>() / n))
+}
+
+/// Distance along the unit `dir` from `p` to the triangle.
+fn ray_tri(p: P3, dir: P3, t: &[P3; 3]) -> Option<f64> {
+    let (e1, e2) = (sub(t[1], t[0]), sub(t[2], t[0]));
+    let h = cross(dir, e2);
+    let det = dot(e1, h);
+    if det.abs() < 1e-14 {
         return None;
     }
-    let c = body
-        .pos
-        .iter()
-        .fold([0.0; 3], |c, p| [c[0] + p[0], c[1] + p[1], c[2] + p[2]]);
-    Some(c.map(|v| v / n as f64))
+    let s = sub(p, t[0]);
+    let u = dot(s, h) / det;
+    let q = cross(s, e1);
+    let v = dot(dir, q) / det;
+    (u >= -1e-9 && v >= -1e-9 && u + v <= 1.0 + 1e-9).then(|| dot(e2, q) / det)
+}
+
+type Near = Vec<([P3; 3], Box3)>;
+
+/// Triangles of a body near the shared box.
+fn near(body: &Body, o: &Box3, tol: f64) -> Near {
+    body.tris().map(|t| (t, tri_box(&t))).filter(|(_, bx)| boxes_meet(bx, o, tol)).collect()
+}
+
+/// A solid entirely inside another whose surface it does not cut: its box lies in the other's,
+/// and so does a point of it.
+fn one_in_other(a: &Body, b: &Body, tol: f64) -> bool {
+    let holds = |o: &Body, i: &Body| {
+        let (Some(bo), Some(bi)) = (o.aabb(), i.aabb()) else { return false };
+        (0..3).all(|k| bi.min[k] >= bo.min[k] - tol - 1e9 && bi.max[k] <= bo.max[k] + tol + 1e9)
+            && inner_point(i).is_some_and(|p| inside(p, o))
+    };
+    holds(b, a) || holds(a, b)
 }
 
 fn bodies_clash(a: &Body, b: &Body, o: &Box3, tol: f64) -> bool {
-    let near = |body: &Body| -> Vec<([P3; 3], Box3)> {
-        body.tris()
-            .map(|t| (t, tri_box(&t)))
-            .filter(|(_, bx)| boxes_meet(bx, o, tol))
-            .collect()
-    };
-    let (ta, tb) = (near(a), near(b));
+    let (ta, tb) = (near(a, o, tol), near(b, o, tol));
     for (x, bx) in &ta {
         for (y, by) in &tb {
             if boxes_meet(bx, by, 0.0) && tri_tri(x, y) {
@@ -188,18 +268,54 @@ fn bodies_clash(a: &Body, b: &Body, o: &Box3, tol: f64) -> bool {
             }
         }
     }
-    // a solid entirely inside another: the surfaces do not intersect
-    let (small, big) = if a.pos.len() <= b.pos.len() {
-        (a, b)
-    } else {
-        (b, a)
-    };
-    center(small).is_some_and(|c| inside(c, big)) || center(big).is_some_and(|c| inside(c, small))
+    one_in_other(a, b, tol)
+}
+
+/// The box of the overlap of two bodies whose surfaces go through each other; the shared box when
+/// one lies in the other; `None` when they only touch.
+fn bodies_overlap(a: &Body, b: &Body, o: &Box3, tol: f64) -> Option<Box3> {
+    let (ta, tb) = (near(a, o, tol), near(b, o, tol));
+    let at = |p: P3| v3(p[0], p[1], p[2]);
+    let boxed = |b: &Box3| Aabb { min: at(b.min), max: at(b.max) };
+    let mut points: Vec<P3> = vec![];
+    if !ta.is_empty() && !tb.is_empty() {
+        let tree = Bvh::build(&tb.iter().map(|t| boxed(&t.1)).collect::<Vec<_>>());
+        let mut cand = vec![];
+        for (x, bx) in &ta {
+            cand.clear();
+            tree.query(&boxed(bx), &mut cand);
+            for &j in &cand {
+                cuts(x, &tb[j].0, tol, &mut points);
+            }
+        }
+    }
+    if points.is_empty() {
+        return one_in_other(a, b, tol).then_some(*o);
+    }
+    // the corners that lie in the other body complete the box of the cut lines
+    for (p, q) in [(a, b), (b, a)] {
+        let ends: Vec<P3> = p.pos.iter().copied().filter(|c| (0..3).all(|k| c[k] >= o.min[k] && c[k] <= o.max[k])).collect();
+        let step = ends.len().div_ceil(MAX_CORNERS).max(1);
+        points.extend(ends.into_iter().step_by(step).filter(|c| inside(*c, q)));
+    }
+    let first = points[0];
+    Some(points.iter().fold(Box3 { min: first, max: first }, |b, p| Box3 { min: lo(b.min, *p), max: hi(b.max, *p) }))
 }
 
 /// Pairs (host solid, link solid) that intersect; at most `limit`. `tol` is the contact
 /// tolerance, m (e.g. 0.001).
 pub fn clash(host: &[Body], link: &[Body], tol: f64, limit: usize) -> Vec<Clash> {
+    clash_by(host, link, tol, limit, false)
+}
+
+/// Like [`clash`], but surfaces that only touch (or lie within `tol` of each other) are not a
+/// clash: a surface edge has to pass through the other solid's surface by more than 1 mm on both
+/// sides, and the shared box has to be deeper than `tol`. The box is that of the overlap itself.
+pub fn clash_deep(host: &[Body], link: &[Body], tol: f64, limit: usize) -> Vec<Clash> {
+    clash_by(host, link, tol, limit, true)
+}
+
+fn clash_by(host: &[Body], link: &[Body], tol: f64, limit: usize, deep: bool) -> Vec<Clash> {
     let hb: Vec<Option<Box3>> = host.iter().map(Body::aabb).collect();
     let lb: Vec<Option<Box3>> = link.iter().map(Body::aabb).collect();
     let boxes = [&hb, &lb];
@@ -236,7 +352,12 @@ pub fn clash(host: &[Body], link: &[Body], tol: f64, limit: usize) -> Vec<Clash>
     pairs.sort_by_key(|p| (p.0, p.1));
     let mut out = vec![];
     for (i, j, o) in pairs {
-        if bodies_clash(&host[i], &link[j], &o, tol) {
+        let hit = if deep {
+            bodies_overlap(&host[i], &link[j], &o, tol.min(CONTACT))
+        } else {
+            bodies_clash(&host[i], &link[j], &o, tol).then_some(o)
+        };
+        if let Some(o) = hit {
             out.push(Clash {
                 host: i,
                 link: j,
@@ -287,9 +408,4 @@ pub fn section(pos: &[P3], tri: &[[u32; 3]], z: f64) -> Vec<[[f64; 2]; 2]> {
         }
     }
     out
-}
-
-/// Without the depth rule (reference for the test run).
-pub fn clash_deep(host: &[Body], link: &[Body], tol: f64, limit: usize) -> Vec<Clash> {
-    clash(host, link, tol, limit)
 }

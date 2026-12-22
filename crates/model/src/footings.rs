@@ -807,25 +807,15 @@ fn lie_along(p: &[V2], wp: f64, q: &[V2], wq: f64) -> bool {
     shared > wp.max(wq) || shared > 0.5 * length(p).min(length(q))
 }
 
-/// Strips of a level are joined in plan like walls (a single layer of strip width), within groups
-/// of equal bottom height and depth (otherwise a miter at different elevations), connected by
-/// bounding boxes (joining cost scales with group size). Overlap of strips (no joint, different
-/// groups) is subtracted from the later one by id; it raises a warning unless the strips only meet
-/// at a node (L, T or X).
-fn strips(db: &Connection, lv: &HashMap<i64, f64>) -> Result<Vec<Part>, Error> {
-    let mut st = db.prepare(&format!("{STRIP_SEL} ORDER BY id"))?;
-    let rows: Vec<(i64, StripFootingSpec)> =
-        st.query_map([], strip_row)?.collect::<Result<_, _>>()?;
-    if rows.is_empty() {
-        return Ok(vec![]);
-    }
+type Bands = (Vec<Strip>, Vec<f64>, Vec<(V2, V2)>);
+
+/// Geometry of each strip: band, bulge, strip mid-axis.
+fn strip_bands(db: &Connection, lv: &HashMap<i64, f64>, rows: &[(i64, StripFootingSpec)]) -> Result<Bands, Error> {
     let walls = wall_axes(db)?;
-    let tol = Tol::default();
-    // geometry of each strip: band, bulge, strip mid-axis
     let mut strips: Vec<Strip> = vec![];
     let mut bulges: Vec<f64> = vec![];
     let mut mids: Vec<(V2, V2)> = vec![];
-    for (_, s) in &rows {
+    for (_, s) in rows {
         let elev = lv.get(&s.level).copied().unwrap_or(0.0);
         let host = s.wall.and_then(|w| walls.get(&w));
         let (a, b, bulge, center, top) = match host {
@@ -855,6 +845,49 @@ fn strips(db: &Connection, lv: &HashMap<i64, f64>) -> Result<Vec<Part>, Error> {
         bulges.push(bulge);
         mids.push(shift_left(a, b, bulge, center + s.ecc));
     }
+    Ok((strips, bulges, mids))
+}
+
+/// Strip footing in plan for the clash check: level, axis, width.
+pub(crate) struct StripLine {
+    level: i64,
+    axis: Vec<V2>,
+    width: f64,
+}
+
+impl StripLine {
+    /// The strips only meet or cross (L, T, X): one body in concrete, whatever their depths.
+    pub(crate) fn meets(&self, o: &StripLine) -> bool {
+        self.level == o.level && self.width < 0.0 && !lie_along(&self.axis, self.width, &o.axis, o.width)
+    }
+}
+
+pub(crate) fn strip_lines(db: &Connection) -> Result<HashMap<i64, StripLine>, Error> {
+    let rows: Vec<(i64, StripFootingSpec)> = db
+        .prepare(&format!("{STRIP_SEL} ORDER BY id"))?
+        .query_map([], strip_row)?
+        .collect::<Result<_, _>>()?;
+    let (_, bulges, mids) = strip_bands(db, &HashMap::new(), &rows)?;
+    let line = |(k, (id, s)): (usize, &(i64, StripFootingSpec))| {
+        (*id, StripLine { level: s.level, axis: axis_points(mids[k].0, mids[k].1, bulges[k]), width: s.width })
+    };
+    Ok(rows.iter().enumerate().map(line).collect())
+}
+
+/// Strips of a level are joined in plan like walls (a single layer of strip width), within groups
+/// of equal bottom height and depth (otherwise a miter at different elevations), connected by
+/// bounding boxes (joining cost scales with group size). Overlap of strips (no joint, different
+/// groups) is subtracted from the later one by id; it raises a warning unless the strips only meet
+/// at a node (L, T or X).
+fn strips(db: &Connection, lv: &HashMap<i64, f64>) -> Result<Vec<Part>, Error> {
+    let mut st = db.prepare(&format!("{STRIP_SEL} ORDER BY id"))?;
+    let rows: Vec<(i64, StripFootingSpec)> =
+        st.query_map([], strip_row)?.collect::<Result<_, _>>()?;
+    if rows.is_empty() {
+        return Ok(vec![]);
+    }
+    let tol = Tol::default();
+    let (strips, bulges, mids) = strip_bands(db, lv, &rows)?;
     let q = |x: f64| (x * 1e6).round() as i64;
     let mut groups: BTreeMap<(i64, i64, i64), Vec<usize>> = BTreeMap::new();
     for (i, (_, s)) in rows.iter().enumerate() {
