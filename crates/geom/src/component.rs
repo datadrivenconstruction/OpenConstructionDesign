@@ -79,6 +79,8 @@ pub mod sweep;
 #[cfg(test)]
 mod sweep_tests;
 #[cfg(test)]
+mod helix_tests;
+#[cfg(test)]
 mod smooth_tests;
 #[cfg(test)]
 mod skin_tests;
