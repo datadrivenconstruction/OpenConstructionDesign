@@ -7,6 +7,7 @@ pub mod catalog;
 pub mod contract;
 mod contract_fixed;
 pub mod convo;
+mod cut;
 pub mod egress;
 pub mod fake;
 pub mod gateway;
