@@ -1540,6 +1540,9 @@ fn spain_states_its_own_occupant_areas() {
     }
     let g = set.resolve("generic").unwrap();
     assert_eq!(g.dim("egress.occupant_area.parking").unwrap().value, json!(15.0));
+    let office = g.dim("egress.occupant_area.office").unwrap();
+    assert_eq!((office.value.as_f64(), office.source.as_str()), (Some(10.0), "open-cte-si"));
+    assert_eq!(set.resolve("uk").unwrap().dim("egress.occupant_area.office").unwrap().value, json!(6.0));
     let uses = &g.rule("generic.egress.occupancy").unwrap().raw["check"]["uses"];
     assert_eq!((&uses["office"], &uses["assembly"]), (&json!(["office"]), &json!(["meeting", "staff"])));
 }

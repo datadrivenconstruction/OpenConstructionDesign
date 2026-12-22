@@ -208,14 +208,14 @@
   },
   {
    "key": "egress.occupant_area.office",
-   "value": 6.0,
+   "value": 10.0,
    "unit": "m2",
-   "source": "open-adb2",
-   "clause": "app. D, table D1, item 9",
-   "url": "https://assets.publishing.service.gov.uk/media/6aa3bb7492e72b8ac437f145/AD_B2_2026.pdf",
+   "source": "open-cte-si",
+   "clause": "section SI 3, table 2.1, administrative, office areas",
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
    "accessed": "2026-12-22",
    "verified": false,
-   "note": "General recommendation, not the law of the project country. Office."
+   "note": "General recommendation, not the law of the project country. Office areas as a whole. England counts 6 (Approved Document B, volume 2, table D1, item 9)."
   },
   {
    "key": "egress.occupant_area.assembly",
