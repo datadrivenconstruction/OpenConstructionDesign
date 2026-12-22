@@ -3,7 +3,6 @@
 //! ddc-render: wgpu viewport renderer (scene, chunks with culling and instancing, camera, picking,
 //! offscreen). No UI dependencies.
 
-pub mod accum;
 pub mod anchor;
 pub mod buflimit;
 pub mod camera;
@@ -21,18 +20,14 @@ pub mod hiz;
 pub mod leaves;
 pub mod perf;
 pub mod pick;
-pub mod points;
-pub mod prelink;
+// progressive path tracer for presentation stills ("Beautiful shot")
+pub mod pathtrace;
 pub mod renderer;
 pub mod reveal;
 pub mod reveal_export;
-pub mod grade;
-pub mod grain;
-pub mod room;
 pub mod scene;
 pub mod selset;
 mod shade;
-pub mod sky;
 #[cfg(feature = "gpu")]
 mod soft_device;
 #[cfg(feature = "gpu")]
@@ -66,4 +61,4 @@ pub mod nav;
 pub mod style;
 pub mod sun;
 pub use nav::{Move, Pose, Transition};
-pub use style::{SkyPreset, VisualStyle};
+pub use style::VisualStyle;
