@@ -448,7 +448,7 @@ fn render_bytes_on(
         renderer.set_fx(Some(fx));
     }
     renderer.chunks.build_all(device);
-    let row = (w * texel).div_ceil(256) * 256;
+    let row = padded_row(w, texel);
     let readback = device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
         size: row as u64 * h as u64,
@@ -530,15 +530,25 @@ fn render_bytes_on(
         .map_err(|e| format!("poll: {e}"))?;
     let rgba = {
         let d = slice.get_mapped_range();
-        let mut out = Vec::with_capacity((w * h * texel) as usize);
-        for y in 0..h as usize {
-            let at = y * row as usize;
-            out.extend_from_slice(&d[at..at + (w * texel) as usize]);
-        }
-        out
+        unpadded(&d, (w, h), texel)
     };
     readback.unmap();
     Ok(rgba)
+}
+
+/// Bytes of a picture row in a readback buffer: the copy wants them in whole steps of 256.
+pub(crate) fn padded_row(w: u32, texel: u32) -> u32 {
+    (w * texel).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
+}
+
+/// The picture of a readback buffer laid out by `padded_row`, rows close together.
+pub(crate) fn unpadded(d: &[u8], (w, h): (u32, u32), texel: u32) -> Vec<u8> {
+    let (row, used) = (padded_row(w, texel) as usize, (w * texel) as usize);
+    let mut out = Vec::with_capacity(used * h as usize);
+    for y in 0..h as usize {
+        out.extend_from_slice(&d[y * row..y * row + used]);
+    }
+    out
 }
 
 fn srgb_to_linear(c: u8) -> f64 {
@@ -563,6 +573,8 @@ mod tests {
         queue: wgpu::Queue,
         r: Renderer,
         size: (u32, u32),
+        /// Size each view is prepared at; a view without an entry takes `size`.
+        sizes: Vec<(u32, u32)>,
         targets: Vec<(wgpu::Texture, wgpu::TextureView, wgpu::TextureView)>,
         class: crate::perf::GpuClass,
         /// Budgets of every view's frames (`None`: from the quality).
@@ -624,15 +636,15 @@ mod tests {
                 );
                 r.set_adapter(&adapter.get_info());
                 r.chunks.build_all(&device);
-                Ok(Views { device, queue, r, size, targets, class, fx: None, sky: None, _soft: soft })
+                Ok(Views { device, queue, r, size, sizes: vec![], targets, class, fx: None, sky: None, _soft: soft })
             })
         }
 
         /// One app frame: the image of every view, RGBA rows.
         fn frame(&mut self, cams: &[OrbitCamera]) -> Vec<Vec<u8>> {
-            let (w, h) = self.size;
-            let aspect = w as f32 / h as f32;
             for (i, cam) in cams.iter().enumerate() {
+                let (w, h) = self.sizes.get(i).copied().unwrap_or(self.size);
+                let aspect = w as f32 / h as f32;
                 self.r.select_view(&self.device, i as u32);
                 self.r.set_fx(self.fx);
                 let mut u = FrameUniforms::new(cam, aspect, None).with_quality(Quality::High);
@@ -643,11 +655,13 @@ mod tests {
                 self.r.prepare(&self.device, &self.queue, &mut enc, &u, (w, h));
                 self.queue.submit([enc.finish()]);
             }
+            let (w, h) = self.size;
+            let row = padded_row(w, 4);
             let bufs: Vec<wgpu::Buffer> = (0..cams.len())
                 .map(|_| {
                     self.device.create_buffer(&wgpu::BufferDescriptor {
                         label: None,
-                        size: u64::from(w * h * 4),
+                        size: u64::from(row) * u64::from(h),
                         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
                         mapped_at_creation: false,
                     })
@@ -685,7 +699,7 @@ mod tests {
                         buffer: &bufs[i],
                         layout: wgpu::TexelCopyBufferLayout {
                             offset: 0,
-                            bytes_per_row: Some(w * 4),
+                            bytes_per_row: Some(row),
                             rows_per_image: Some(h),
                         },
                     },
@@ -698,12 +712,22 @@ mod tests {
                     let s = b.slice(..);
                     s.map_async(wgpu::MapMode::Read, |_| {});
                     self.device.poll(wgpu::PollType::Wait).unwrap();
-                    let v = s.get_mapped_range().to_vec();
+                    let v = unpadded(&s.get_mapped_range(), (w, h), 4);
                     b.unmap();
                     v
                 })
                 .collect()
         }
+    }
+
+    #[test]
+    fn readback_rows_are_padded_and_come_back_close_together() {
+        assert_eq!([padded_row(64, 4), padded_row(65, 4), padded_row(96, 4), padded_row(96, 16)], [256, 512, 512, 1536]);
+        let row = padded_row(96, 4) as usize;
+        let buf: Vec<u8> = (0..3 * row).map(|k| if k % row < 384 { (k / row) as u8 + 1 } else { 0 }).collect();
+        let pic = unpadded(&buf, (96, 3), 4);
+        assert_eq!(pic.len(), 96 * 3 * 4);
+        assert!(pic.chunks(384).zip(1u8..).all(|(r, v)| r.iter().all(|&b| b == v)), "a row holds padding");
     }
 
     /// Three quads, elements 1, 3, 5, along x.
@@ -1117,6 +1141,81 @@ mod tests {
         assert_ne!(at(&x, 48, 48), at(&x, 2, 2), "the panes show");
         let worst = x.iter().zip(&y).map(|(p, q)| p.abs_diff(*q)).max().unwrap();
         assert!(worst <= 2, "pictures differ by {worst} levels between the two draw orders");
+    }
+
+    /// Two panes across the view, `near` 3 m and `far` 8 m from the eye, seen from above.
+    fn stacked_panes(near: [u8; 3], far: [u8; 3]) -> (Scene, OrbitCamera) {
+        let pane = |element, rgb, z: f32| SceneMesh {
+            element,
+            tag: crate::scene::tag_rgb(rgb, true),
+            positions: vec![[-2., -2., z], [2., -2., z], [2., 2., z], [-2., 2., z]],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        let cam = OrbitCamera { pitch: 1.5, distance: 5.0, scene_radius: 6.0, ..Default::default() };
+        (Scene::new(vec![pane(1, near, 2.0), pane(2, far, -3.0)]), cam)
+    }
+
+    /// At room distances the nearer pane rules the colour: swapping the colours of the panes at
+    /// 3 m and 8 m turns the picture from reddish to bluish.
+    #[test]
+    fn the_nearer_glass_pane_rules_the_colour_at_room_distances() {
+        let (red, blue) = ([220, 40, 40], [40, 60, 220]);
+        let shoot = |near, far| -> Option<i32> {
+            let (s, cam) = stacked_panes(near, far);
+            let mut v = Views::new(&s, 1, (96, 96)).ok()?;
+            let mut img = vec![];
+            for _ in 0..crate::perf::LADDER as usize + 3 {
+                img = v.frame(std::slice::from_ref(&cam)).remove(0);
+            }
+            assert!(v.r.oit_frames > 0, "the glass went through the order-independent path");
+            let k = (48 * 96 + 48) * 4;
+            Some(i32::from(img[k]) - i32::from(img[k + 2]))
+        };
+        let (Some(r), Some(b)) = (shoot(red, blue), shoot(blue, red)) else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        assert!(r > b + 15, "red over blue: red minus blue {r}, blue over red: {b}");
+    }
+
+    /// Views of different size keep their own glass targets (none is made again from frame to
+    /// frame), and a view whose glass goes the realistic HDR way holds none.
+    #[test]
+    fn glass_targets_belong_to_their_view_and_only_where_used() {
+        let (s, cam) = stacked_panes([220, 40, 40], [40, 60, 220]);
+        let Ok(mut v) = Views::new(&s, 2, (96, 96)) else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        v.sizes = vec![(96, 96), (64, 48)];
+        let turned = |k: u32| {
+            let mut c = cam.clone();
+            c.orbit(k as f32 * 2.0, 0.0);
+            [c.clone(), c]
+        };
+        for k in 0..4 {
+            v.frame(&turned(k));
+        }
+        let (frames, made) = (v.r.oit_frames, v.r.oit_targets_made());
+        for k in 4..10 {
+            v.frame(&turned(k));
+        }
+        assert!(v.r.oit_frames > frames, "glass is drawn this way while the cameras turn");
+        assert_eq!(v.r.oit_targets_made(), made, "targets remade while two views of different size turn");
+
+        let Ok(mut v) = Views::new(&s, 1, (96, 96)) else { return };
+        if !v.r.hdr_available() {
+            return eprintln!("realistic part skipped: the adapter refuses HDR targets");
+        }
+        v.fx = Some(crate::graphics::FrameFx {
+            samples: 1,
+            realistic: true,
+            accum: 8,
+            ..crate::graphics::FrameFx::from_quality(Quality::High)
+        });
+        for k in 0..3 {
+            v.frame(&turned(k)[..1]);
+        }
+        assert_eq!((v.r.oit_frames, v.r.oit_targets_made()), (0, 0), "HDR glass needs no such targets");
+        assert!(!v.r.oit_held());
     }
 
     /// One quad facing the camera, element 3.

@@ -43,7 +43,27 @@ pub(super) struct Oit {
     built: Option<Built>,
     failed: bool,
     pipes: Vec<Pipes>,
+    /// Samples (pixels times sample count) of the smallest frame the device had no memory for:
+    /// one as large is not tried again.
+    refused: Option<u64>,
+    /// Target sets made so far, all views together (tests).
+    pub(super) made: u64,
+}
+
+/// What a 3D view keeps for its glass: views of different size must not remake each other's targets.
+#[derive(Default)]
+pub(super) struct OitView {
     targets: Option<Targets>,
+    /// The last frame drew its glass through these targets.
+    pub(super) on: bool,
+}
+
+impl OitView {
+    /// Targets are held (tests).
+    #[cfg(test)]
+    pub(super) fn allocated(&self) -> bool {
+        self.targets.is_some()
+    }
 }
 
 fn blend(src: wgpu::BlendFactor, dst: wgpu::BlendFactor) -> Option<wgpu::BlendState> {
@@ -53,10 +73,12 @@ fn blend(src: wgpu::BlendFactor, dst: wgpu::BlendFactor) -> Option<wgpu::BlendSt
 
 impl Oit {
     /// Pipelines and targets for this frame are in place. False: draw the glass in order.
-    /// Builds on first use; a rejection is final, a pending link (browser) or a failed
-    /// allocation is asked again next frame.
+    /// Builds on first use, so call it only for a frame that will draw this way; a rejection is
+    /// final, a failed allocation holds for frames as large, a pending link (browser) is asked
+    /// again next frame.
     pub(super) fn ensure(
         &mut self,
+        view: &mut OitView,
         device: &wgpu::Device,
         main_layout: &wgpu::PipelineLayout,
         samples: u32,
@@ -150,10 +172,15 @@ impl Oit {
             }
             self.pipes.push(Pipes { samples, format, accum, reveal, resolve });
         }
-        if self.targets.as_ref().is_some_and(|t| t.size == size && t.samples == samples) {
+        if view.targets.as_ref().is_some_and(|t| t.size == size && t.samples == samples) {
             return true;
         }
-        self.targets = None;
+        view.targets = None;
+        let cost = u64::from(size.0) * u64::from(size.1) * u64::from(samples);
+        if self.refused.is_some_and(|r| cost >= r) {
+            return false;
+        }
+        self.made += 1;
         let (t, ok) = scoped(device, wgpu::ErrorFilter::OutOfMemory, || {
             let rt = wgpu::TextureUsages::RENDER_ATTACHMENT;
             let sampled = rt | wgpu::TextureUsages::TEXTURE_BINDING;
@@ -179,7 +206,9 @@ impl Oit {
             }
         });
         if ok {
-            self.targets = Some(t);
+            view.targets = Some(t);
+        } else {
+            self.refused = Some(cost);
         }
         ok
     }
@@ -188,15 +217,15 @@ impl Oit {
     /// resolved frame. `draw_glass` issues the draws of the glass chunks (twice).
     pub(super) fn draw(
         &self,
+        view: &OitView,
         enc: &mut wgpu::CommandEncoder,
-        depth: &wgpu::TextureView,
-        color: &wgpu::TextureView,
+        (depth, color): (&wgpu::TextureView, &wgpu::TextureView),
         (samples, format): (u32, wgpu::TextureFormat),
         groups: [&wgpu::BindGroup; 2],
         draw_glass: impl Fn(&mut wgpu::RenderPass<'_>),
     ) {
         let (Some(t), Some(p)) = (
-            self.targets.as_ref(),
+            view.targets.as_ref(),
             self.pipes.iter().find(|p| (p.samples, p.format) == (samples, format)),
         ) else {
             return;

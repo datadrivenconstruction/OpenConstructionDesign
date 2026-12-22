@@ -4,9 +4,11 @@
 // to mesh.wgsl: the pane is `glass_pane` as in the ordered path; two passes, one target each (no
 // per-target blend states: WebGL2 has none). Sums and products commute, so the draw order is free.
 
-// Depth weight (the paper's eq. 9, capped lower so a few dozen layers stay inside half floats).
+// Depth weight: the inverse cube of the distance in units of the camera distance, so panes of a
+// room and of a whole site are told apart alike. Capped so a hundred layers stay inside half floats.
 fn oit_weight(dist: f32, a: f32) -> f32 {
-    return a * clamp(0.03 / (1e-5 + pow(dist / 200.0, 4.0)), 0.01, 300.0);
+    let d = max(dist / max(u.eye.w, 1e-3), 1e-3);
+    return a * clamp(1.0 / (d * d * d), 0.001, 500.0);
 }
 
 // Pass 1, added: (colour * w, w).

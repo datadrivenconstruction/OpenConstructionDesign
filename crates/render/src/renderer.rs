@@ -935,6 +935,8 @@ pub struct Renderer {
     points_drawn: u64,
     /// Order-independent glass (weighted-blended); the ordered glass pass is its fallback.
     oit: oit::Oit,
+    /// This view's targets for it.
+    oit_view: oit::OitView,
     /// Frames whose glass went through `oit` (tests).
     pub(crate) oit_frames: u64,
     real_module: Option<(Looks, wgpu::ShaderModule)>,
@@ -1022,6 +1024,7 @@ struct ViewState {
     shadow_base: Option<ShadowKey>,
     accum: crate::accum::Accum,
     accum_max: u32,
+    oit_view: oit::OitView,
 }
 
 #[cfg(feature = "gpu")]
@@ -1337,6 +1340,7 @@ impl Renderer {
             points: crate::points::PointPass::new(),
             points_drawn: 0,
             oit: Default::default(),
+            oit_view: Default::default(),
             oit_frames: 0,
             real_module: None,
             looks: None,
@@ -1415,6 +1419,7 @@ impl Renderer {
                     shadow_base: None,
                     accum: Default::default(),
                     accum_max: 1,
+                    oit_view: Default::default(),
                 }
             }
         };
@@ -1435,6 +1440,7 @@ impl Renderer {
             shadow_base: std::mem::replace(&mut self.shadow_base, next.shadow_base),
             accum: std::mem::replace(&mut self.accum, next.accum),
             accum_max: std::mem::replace(&mut self.accum_max, next.accum_max),
+            oit_view: std::mem::replace(&mut self.oit_view, next.oit_view),
         };
         self.parked.insert(self.view, old);
         self.frame = next.frame;
@@ -1511,6 +1517,17 @@ impl Renderer {
     /// Sun shadow maps drawn so far: one per still frame, not one per accumulated sample.
     pub fn shadow_draws(&self) -> u64 {
         self.shadow_draws
+    }
+
+    /// Glass target sets made so far, and whether the current view holds one.
+    #[cfg(test)]
+    pub(crate) fn oit_targets_made(&self) -> u64 {
+        self.oit.made
+    }
+
+    #[cfg(test)]
+    pub(crate) fn oit_held(&self) -> bool {
+        self.oit_view.allocated()
     }
 
     /// 3D views with targets of their own (the current one and the parked ones).
@@ -2163,10 +2180,21 @@ impl Renderer {
         );
         self.points.sync(device, queue, self.points_next.as_ref());
         self.points.ensure(device, &self.main_layout, key.samples, key.format(), DEPTH);
-        let oit_ready = self.chunks.has_glass() && self.oit.ensure(device, &self.main_layout, key.samples, key.format(), key.size);
+        // order-independent glass, except where the realistic HDR glass (its glint above white) applies:
+        // decided before anything is allocated for it
+        let hdr_glass = real && u.style[0] <= 3.5 && self.sets[set].real_glass.is_some();
+        let oit = self.chunks.has_glass()
+            && !hdr_glass
+            && self.oit.ensure(&mut self.oit_view, device, &self.main_layout, key.samples, key.format(), key.size);
+        if hdr_glass {
+            self.oit_view = Default::default();
+        }
+        // a resting frame is drawn again when its glass changes over (the browser has linked the pipelines)
+        let oit_new = self.oit_view.on != oit;
+        self.oit_view.on = oit;
         let points_new = self.points.rev() != self.points_drawn;
         self.points_drawn = self.points.rev();
-        let same = self.rest_key.as_ref() == Some(&rest) && !points_new;
+        let same = self.rest_key.as_ref() == Some(&rest) && !points_new && !oit_new;
         self.rest_key = Some(rest);
         // a full idle frame is already on screen: the same passes over the whole model would give the same pixels
         // every view keeps its own frame, so a resting pane is never drawn again; on the
@@ -2255,8 +2283,6 @@ impl Renderer {
             pass.set_bind_group(1, &f.ssao_bg, &[]);
             pass.draw(0..3, 0..1);
         }
-        // order-independent glass, except where the realistic HDR glass (its glint above white) applies
-        let oit = oit_ready && !(real && u.style[0] <= 3.5 && pipes.real_glass.is_some());
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("ddc-main"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -2311,7 +2337,7 @@ impl Renderer {
         if oit {
             self.oit_frames += 1;
             let groups = [&self.bind_group, &f.main_bg[(sample % 2) as usize]];
-            self.oit.draw(enc, &f.msaa_depth, &f.color, (key.samples, key.format()), groups, |p| self.chunks.draw_glass(p));
+            self.oit.draw(&self.oit_view, enc, (&f.msaa_depth, &f.color), (key.samples, key.format()), groups, |p| self.chunks.draw_glass(p));
         }
         if let (Some(h), Some(p)) = (f.hdr.as_ref(), self.hdr_pipes.as_ref()) {
             self.accumulate(enc, h, p, sample, u.post[1] > 0.0);
