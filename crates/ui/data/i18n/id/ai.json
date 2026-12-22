@@ -349,6 +349,7 @@
  "ai.ask.best": "Disarankan",
  "ai.err.limit_repeat": "Model AI mengulang panggilan yang ditolak, sehingga giliran dihentikan. Tidak ada tindakan lain: ubah permintaan atau model, atau perbaiki hal yang menghalangi panggilan.",
  "ai.export.path": "Berkas: {path}",
+ "ai.export.replaces": "Mengganti berkas yang sudah ada: {path}",
  "ai.state.no_profile.kept": "Pertanyaan Anda disimpan. Akan dikirim setelah asisten AI terhubung.",
  "ai.tool.check_layout": "Memeriksa pintu dan sirkulasi",
  "ai.tool.render_sheet": "Merender lembar gambar",

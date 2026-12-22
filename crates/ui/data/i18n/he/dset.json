@@ -34,6 +34,7 @@
  "dset.dlg.auto": "אוטומטי",
  "dset.dlg.std_gost": "GOST R 21.101",
  "dset.dlg.std_iso": "ISO 7200",
+ "dset.dlg.std_us": "US NCS",
  "dset.dlg.preview": "תצוגה מקדימה",
  "dset.dlg.apply": "צור גיליונות",
  "dset.dlg.summary": "{n} גיליונות, תוכניות 1:{plan}, חתכים וחזיתות 1:{views}, {paper}",

@@ -642,21 +642,21 @@ fn dset_fields() -> Vec<(&'static str, Schema)> {
         (
             "scale",
             opt(desc(
-                "N of 1:N, any denominator; default the finest that fits. In feet-inches, 96 reads 1/8\" = 1'-0\"",
+                "N of 1:N; default finest fit. 96 = 1/8\"=1'-0\"",
                 one_of(vec![int_range(1, 1000), str_max(8)]),
             )),
         ),
         (
             "paper",
             opt(desc(
-                "Default the smallest that fits (A3 to A0); ANSI and ARCH sheets are named",
+                "Default smallest fit",
                 enum_(&["A3", "A2", "A1", "A0", "ANSI A", "ANSI B", "ANSI C", "ANSI D", "ANSI E", "ARCH A", "ARCH B", "ARCH C", "ARCH D", "ARCH E"]),
             )),
         ),
         (
             "standard",
             opt(desc(
-                "Title block; default the project's. us: US National CAD Standard, NCS sheet numbers and a vertical title strip",
+                "Default the project's; us: NCS",
                 enum_(&["gost", "iso", "us"]),
             )),
         ),

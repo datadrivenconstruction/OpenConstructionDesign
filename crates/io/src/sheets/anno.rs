@@ -4,7 +4,7 @@
 
 use ddc_model::{Anno, AnnoCtx, AnnoStroke, AnnoView, Model, PlanView, ViewPrim};
 
-use super::{dashed, text_width, Pen, DETAIL, NOTES};
+use super::{dashed, text_width, LengthUnits, Pen, DETAIL, NOTES};
 
 /// Notation of axis numbers and letters in labels: from the sheet standard, one source for screen and sheet.
 #[derive(Clone, Debug, PartialEq)]
@@ -12,6 +12,14 @@ pub struct AnnoFmt {
     pub sep: String,
     pub north: String,
     pub east: String,
+    /// Lengths and levels in feet and inches.
+    pub feet: bool,
+}
+
+impl AnnoFmt {
+    pub fn in_units(self, units: LengthUnits) -> AnnoFmt {
+        AnnoFmt { feet: units == LengthUnits::Imperial, ..self }
+    }
 }
 
 /// `words` — the document language's catalog (None: the standard's own letters); the decimal
@@ -24,6 +32,7 @@ pub fn anno_fmt(standard: &str, words: Option<&dyn Fn(&str) -> String>) -> AnnoF
         sep: get("decimal", "."),
         north: super::std_word(words, standard, "north", &get("spot_north", "N")),
         east: super::std_word(words, standard, "east", &get("spot_east", "E")),
+        feet: false,
     }
 }
 
@@ -48,6 +57,7 @@ pub(super) fn draw_anno(
         north: &fmt.north,
         east: &fmt.east,
         measure: &measure,
+        feet: fmt.feet,
     };
     for st in item.strokes(&ctx) {
         match st {

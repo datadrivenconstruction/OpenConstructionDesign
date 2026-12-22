@@ -35,6 +35,7 @@
  "dset.dlg.auto": "Auto",
  "dset.dlg.std_gost": "GOST R 21.101",
  "dset.dlg.std_iso": "ISO 7200",
+ "dset.dlg.std_us": "US NCS",
  "dset.dlg.preview": "Preview",
  "dset.dlg.apply": "Create sheets",
  "dset.dlg.summary": "{n} sheets, plans 1:{plan}, sections and elevations 1:{views}, {paper}",

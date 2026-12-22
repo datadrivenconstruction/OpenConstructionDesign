@@ -35,6 +35,7 @@
  "dset.dlg.auto": "自動",
  "dset.dlg.std_gost": "GOST R 21.101",
  "dset.dlg.std_iso": "ISO 7200",
+ "dset.dlg.std_us": "US NCS",
  "dset.dlg.preview": "プレビュー",
  "dset.dlg.apply": "シートを作成",
  "dset.dlg.summary": "{n} シート、平面 1:{plan}、断面と立面 1:{views}、{paper}",

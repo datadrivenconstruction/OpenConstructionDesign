@@ -210,7 +210,7 @@ fn the_site_plan_draws_the_terrain() {
     assert_eq!(ground(&d), 0);
     let view = ViewRef::Plan { level, cut: ddc_model::DEFAULT_CUT };
     let cat = catalog("en");
-    super::dset_content::show(&m, &super::Content::Site, &view, None, 200.0, &mut d, &|k| cat.get(k).cloned().unwrap_or_default()).unwrap();
+    super::dset_content::show(&m, &super::Content::Site, &view, None, 200.0, &mut d, &|k| cat.get(k).cloned().unwrap_or_default(), super::LengthUnits::Metric).unwrap();
     assert!(ground(&d) > 4, "an edge of four sides and contours: {}", ground(&d));
     let z = d.prims.iter().find_map(|p| match p {
         ViewPrim::Tag { tag } => Some(tag.text.mark.clone()),
@@ -237,7 +237,7 @@ fn shown(m: &Model, level: i64, c: &super::Content) -> PlanView {
     let mut d = super::dset::raw_plan(m, level).unwrap();
     let cat = catalog("en");
     let view = ViewRef::Plan { level, cut: ddc_model::DEFAULT_CUT };
-    super::dset_content::show(m, c, &view, None, 100.0, &mut d, &|k| cat.get(k).cloned().unwrap_or_default()).unwrap();
+    super::dset_content::show(m, c, &view, None, 100.0, &mut d, &|k| cat.get(k).cloned().unwrap_or_default(), super::LengthUnits::Metric).unwrap();
     d
 }
 
@@ -279,7 +279,7 @@ fn the_wall_ends_at_the_roof_of_the_detail() {
             .find(|v| v.title == word)
             .expect("the junction");
         let mut d = super::set::view_drawing(&m, &v).unwrap();
-        super::dset_content::show(&m, &super::Content::Detail, &v.view, v.crop, v.scale, &mut d, &|k| k.to_string()).unwrap();
+        super::dset_content::show(&m, &super::Content::Detail, &v.view, v.crop, v.scale, &mut d, &|k| k.to_string(), super::LengthUnits::Metric).unwrap();
         let cuts = |want: &str| -> Vec<(String, Vec<(f64, f64)>)> {
             let of = |p: &ViewPrim| match p {
                 ViewPrim::SectionCut { table, material, rings, .. } if *table == want => Some((material.clone(), rings.clone())),
@@ -321,7 +321,7 @@ fn details_have_chains_breaks_levels_and_a_clean_column() {
         let title = cat[&format!("dset.title.detail_{key}")].clone();
         let v = views.iter().find(|v| v.title == title).expect("the junction");
         let mut d = super::set::view_drawing(&m, v).unwrap();
-        super::dset_content::show(&m, &super::Content::Detail, &v.view, v.crop, v.scale, &mut d, &|k| k.to_string()).unwrap();
+        super::dset_content::show(&m, &super::Content::Detail, &v.view, v.crop, v.scale, &mut d, &|k| k.to_string(), super::LengthUnits::Metric).unwrap();
         let breaks = d.count(|p| matches!(p, ViewPrim::Edge { table: "break", .. }));
         assert!(breaks >= 5, "{key}: {breaks} break strokes");
         let layers: Vec<f64> = d
@@ -554,7 +554,7 @@ fn a_label_left_in_a_project_field_is_not_given() {
 fn the_area_schedule_says_one_number_once() {
     let (m, _, _) = sample(Sample::Office, Stage::Permit);
     let cat = catalog("en");
-    let t = super::dset_area::areas(&m, &|k| cat.get(k).cloned().unwrap_or_default()).unwrap();
+    let t = super::dset_area::areas(&m, &|k| cat.get(k).cloned().unwrap_or_default(), super::LengthUnits::Metric).unwrap();
     assert_eq!(t.header.len(), 4, "{:?}", t.header);
     assert!(t.rows.iter().all(|r| r.len() == 4));
     let q = with_ctx(&m, |ctx| block(&m, super::dset_blocks::MATERIALS, ctx)).unwrap().unwrap();
@@ -562,6 +562,26 @@ fn the_area_schedule_says_one_number_once() {
     for w in words {
         assert!(w.chars().next().is_some_and(char::is_uppercase), "{w}");
     }
+}
+
+/// On sheets in feet and inches the area schedules count square feet.
+#[test]
+fn area_schedules_count_square_feet_on_imperial_sheets() {
+    use super::LengthUnits::{Imperial, Metric};
+    let (m, _, _) = sample(Sample::Office, Stage::Permit);
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_default();
+    let total = |t: &Table, j: usize| t.rows.last().unwrap()[j].parse::<f64>().unwrap();
+    let si = super::dset_area::areas(&m, &text, Metric).unwrap();
+    let us = super::dset_area::areas(&m, &text, Imperial).unwrap();
+    assert!(us.header.iter().any(|h| h.ends_with(", ft\u{b2}")), "{:?}", us.header);
+    let j = si.header.len() - 1;
+    assert!((total(&us, j) / total(&si, j) - 10.763_910).abs() < 1e-3, "{:?} {:?}", si.rows, us.rows);
+    let us = super::dset_area::finishes(&m, &text, Imperial).unwrap();
+    let si = super::dset_area::finishes(&m, &text, Metric).unwrap();
+    assert!(us.header[6].ends_with(", ft\u{b2}") && us.header[7].ends_with(", ft\u{b2}"), "{:?}", us.header);
+    let at = |t: &Table| t.rows[0][6].parse::<f64>().unwrap();
+    assert!((at(&us) - at(&si) / (0.3048 * 0.3048)).abs() < 0.06, "{} {}", at(&us), at(&si));
 }
 
 /// A detail names the layers it cuts with their thickness, inside its frame.
@@ -574,6 +594,62 @@ fn details_name_their_layers() {
         assert!(texts.iter().any(|t| t == k), "{k}: {texts:?}");
     }
     assert!(texts.iter().any(|t| t.ends_with(" 600 x 500")), "{texts:?}");
+}
+
+/// On a sheet in feet and inches the layer notes and the contour elevations read so too.
+#[test]
+fn imperial_details_and_contours_read_in_feet() {
+    let (m, _, _) = sample(Sample::House, Stage::Construction);
+    let all: Vec<i64> = m.drawing_set_sheets().unwrap().into_iter().filter(|s| s.1.starts_with("details")).map(|s| s.0).collect();
+    let texts: Vec<String> = all
+        .iter()
+        .flat_map(|&s| {
+            with_ctx(&m, |c| compose_sheet(&m, s, &Ctx { units: super::LengthUnits::Imperial, ..*c }))
+                .unwrap()
+                .drawing
+                .marks
+        })
+        .filter_map(|(_, x)| match x {
+            Mark::Text { s, .. } => Some(s),
+            _ => None,
+        })
+        .collect();
+    assert!(texts.iter().any(|t| t == "Insulation 0'-6 1/4\""), "160 mm: {texts:?}");
+    assert!(!texts.iter().any(|t| t == "Insulation 160"), "{texts:?}");
+    let level = super::dset::tag_levels(&m).unwrap()[0];
+    let mut d = super::dset::raw_plan(&m, level).unwrap();
+    let view = ViewRef::Plan { level, cut: ddc_model::DEFAULT_CUT };
+    let cat = catalog("en");
+    super::dset_content::show(&m, &super::Content::Site, &view, None, 200.0, &mut d, &|k| cat.get(k).cloned().unwrap_or_default(), super::LengthUnits::Imperial).unwrap();
+    let z: Vec<&str> = d.prims.iter().filter_map(|p| if let ViewPrim::Tag { tag } = p { Some(tag.text.mark.as_str()) } else { None }).collect();
+    assert!(z.iter().any(|t| t.ends_with('"') && t.contains("'-")), "{z:?}");
+}
+
+/// Level marks, room areas and dimensions of an imperial sheet are written in feet.
+#[test]
+fn imperial_sheets_mark_levels_areas_and_sizes_in_feet() {
+    let (m, _, _) = sample(Sample::House, Stage::Permit);
+    let texts: Vec<String> = m
+        .drawing_set_sheets()
+        .unwrap()
+        .into_iter()
+        .flat_map(|s| {
+            with_ctx(&m, |c| compose_sheet(&m, s.0, &Ctx { units: super::LengthUnits::Imperial, ..*c }))
+                .unwrap()
+                .drawing
+                .marks
+        })
+        .filter_map(|(_, x)| match x {
+            Mark::Text { s, .. } => Some(s),
+            _ => None,
+        })
+        .collect();
+    let has = |part: &str| texts.iter().any(|t| t.contains(part));
+    assert!(has("\u{b1}0'-0\""), "the ground level: {texts:?}");
+    assert!(!has("\u{b1}0.000"), "{texts:?}");
+    assert!(has("ft\u{b2}"), "room areas: {texts:?}");
+    let feet = |t: &&String| t.ends_with('"') && t.starts_with(|c: char| c.is_ascii_digit()) && t.contains("'-");
+    assert!(texts.iter().filter(feet).count() > 4, "dimensions: {texts:?}");
 }
 
 /// The building data measure the building: its outside walls and its ridge.
@@ -601,7 +677,7 @@ fn totals_are_those_of_the_model() {
     let (m, _, _) = sample(Sample::Block, Stage::Permit);
     let net: f64 = m.sql().query_row("SELECT sum(area) FROM room_qty", [], |r| r.get(0)).unwrap();
     let cat = catalog("en");
-    let t = super::dset_area::finishes(&m, &|k| cat.get(k).cloned().unwrap_or_default()).unwrap();
+    let t = super::dset_area::finishes(&m, &|k| cat.get(k).cloned().unwrap_or_default(), super::LengthUnits::Metric).unwrap();
     let t = with_ctx(&m, |ctx| with_total(&m, "finishes", t, ctx)).unwrap();
     assert!(t.rows.last().unwrap().contains(&format!("{net:.2}")), "{net} {:?}", t.rows.last());
     let doors = Table {

@@ -34,6 +34,7 @@
  "dset.dlg.auto": "자동",
  "dset.dlg.std_gost": "GOST R 21.101",
  "dset.dlg.std_iso": "ISO 7200",
+ "dset.dlg.std_us": "US NCS",
  "dset.dlg.preview": "미리보기",
  "dset.dlg.apply": "시트 만들기",
  "dset.dlg.summary": "시트 {n}장, 평면 1:{plan}, 단면과 입면 1:{views}, {paper}",

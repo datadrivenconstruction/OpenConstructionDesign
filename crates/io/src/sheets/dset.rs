@@ -358,7 +358,7 @@ pub(super) fn lone_view(
         vp: Some(0),
     };
     view_title(&mut pen, below, "00", title, scale, ctx.units);
-    plan_annotations(&mut pen, below, standard, title, marks);
+    plan_annotations(&mut pen, below, standard, title, marks, ctx.units);
     Ok((dr, rect))
 }
 
@@ -1854,8 +1854,8 @@ fn schedule_tables(
     let mut out = vec![];
     for k in SCHEDULES {
         let t = match k {
-            super::dset_area::AREAS => Some(super::dset_area::areas(m, ctx.text)?),
-            super::dset_area::FINISHES => Some(super::dset_area::finishes(m, ctx.text)?),
+            super::dset_area::AREAS => Some(super::dset_area::areas(m, ctx.text, ctx.units)?),
+            super::dset_area::FINISHES => Some(super::dset_area::finishes(m, ctx.text, ctx.units)?),
             _ => (ctx.schedules)(k),
         };
         if let Some(t) = t.filter(|t| !t.rows.is_empty()) {

@@ -349,6 +349,7 @@
  "ai.ask.best": "Inirerekomenda",
  "ai.err.limit_repeat": "Inulit-ulit ng AI model ang tawag na tinanggihan kaya itinigil ang sagot. Walang ibang ginawa: baguhin ang kahilingan o ang model, o ayusin ang humaharang sa tawag.",
  "ai.export.path": "File: {path}",
+ "ai.export.replaces": "Papalitan ang umiiral na file: {path}",
  "ai.state.no_profile.kept": "Nakatago ang tanong mo. Ipapadala ito kapag nakakonekta na ang AI assistant.",
  "ai.tool.check_layout": "Sinusuri ang mga pinto at sirkulasyon",
  "ai.tool.render_sheet": "Nirarender ang drowing sheet",

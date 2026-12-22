@@ -26881,7 +26881,7 @@
             "type": "string"
           },
           "paper": {
-            "description": "Default the smallest that fits (A3 to A0); ANSI and ARCH sheets are named",
+            "description": "Default smallest fit",
             "enum": [
               "A3",
               "A2",
@@ -26985,7 +26985,7 @@
             "type": "boolean"
           },
           "scale": {
-            "description": "N of 1:N, any denominator; default the finest that fits. In feet-inches, 96 reads 1/8\" = 1'-0\"",
+            "description": "N of 1:N; default finest fit. 96 = 1/8\"=1'-0\"",
             "oneOf": [
               {
                 "maximum": 1000,
@@ -27068,7 +27068,7 @@
             "type": "object"
           },
           "standard": {
-            "description": "Title block; default the project's. us: US National CAD Standard, NCS sheet numbers and a vertical title strip",
+            "description": "Default the project's; us: NCS",
             "enum": [
               "gost",
               "iso",
@@ -27460,7 +27460,7 @@
                     "type": "string"
                   },
                   "paper": {
-                    "description": "Default the smallest that fits (A3 to A0); ANSI and ARCH sheets are named",
+                    "description": "Default smallest fit",
                     "enum": [
                       "A3",
                       "A2",
@@ -27564,7 +27564,7 @@
                     "type": "boolean"
                   },
                   "scale": {
-                    "description": "N of 1:N, any denominator; default the finest that fits. In feet-inches, 96 reads 1/8\" = 1'-0\"",
+                    "description": "N of 1:N; default finest fit. 96 = 1/8\"=1'-0\"",
                     "oneOf": [
                       {
                         "maximum": 1000,
@@ -27647,7 +27647,7 @@
                     "type": "object"
                   },
                   "standard": {
-                    "description": "Title block; default the project's. us: US National CAD Standard, NCS sheet numbers and a vertical title strip",
+                    "description": "Default the project's; us: NCS",
                     "enum": [
                       "gost",
                       "iso",
@@ -32896,7 +32896,7 @@
           }
         ]
       },
-      "summary": "Save the project file the person has open, so a command-line export of the saved file sees the applied work. The save runs in the editor and finishes after this call answers; unapplied drafts are not saved.",
+      "summary": "Save the project file the person has open, so a command-line export of the saved file sees the applied work. Nothing is saved until the person confirms a card in the editor; this call only offers it. Unapplied drafts are not saved.",
       "surface": "agent",
       "text": "api.cmd.save_project",
       "version": 1

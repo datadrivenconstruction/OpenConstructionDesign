@@ -349,6 +349,7 @@
  "ai.ask.best": "Tavsiya etiladi",
  "ai.err.limit_repeat": "AI modeli rad etilgan chaqiruvni takror-takror yuborgani uchun amal to'xtatildi. Boshqa hech narsa bajarilmadi: so'rovni yoki modelni o'zgartiring, yoki chaqiruvni to'sayotgan sababni bartaraf eting.",
  "ai.export.path": "Fayl: {path}",
+ "ai.export.replaces": "Mavjud faylni almashtiradi: {path}",
  "ai.state.no_profile.kept": "Savolingiz saqlanadi. AI yordamchi ulangandan so'ng yuboriladi.",
  "ai.tool.check_layout": "Eshiklar va yo'laklar tekshirilmoqda",
  "ai.tool.render_sheet": "Chizma varag'i render qilinmoqda",

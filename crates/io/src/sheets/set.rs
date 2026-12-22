@@ -633,6 +633,7 @@ pub(super) fn plan_level_mark(
     standard: &str,
     title: &str,
     zs: &[f64],
+    units: LengthUnits,
 ) -> f64 {
     let (tx, cy) = title_line(rect);
     let after_title = if title.is_empty() {
@@ -649,7 +650,7 @@ pub(super) fn plan_level_mark(
         .to_string();
     let mut lines: Vec<String> = zs
         .iter()
-        .map(|&z| super::annot::elev_text(z, &sep))
+        .map(|&z| super::annot::elev_text(z, &sep, units))
         .collect();
     if lines.len() > MARK_LINES {
         let last = lines.pop().unwrap_or_default();
@@ -689,8 +690,9 @@ pub(super) fn plan_annotations(
     standard: &str,
     title: &str,
     pm: &PlanMarks,
+    units: LengthUnits,
 ) {
-    let right = plan_level_mark(pen, rect, standard, title, &pm.levels);
+    let right = plan_level_mark(pen, rect, standard, title, &pm.levels, units);
     if let Some(n) = &pm.north {
         let note = pm.note.as_ref().map_or(0.0, |s| title_line(rect).0 + text_w(s, SCALE_H));
         super::dset_country::draw_north(pen, right.max(note), rect[1], n);
@@ -804,7 +806,10 @@ pub(super) fn project_logo(m: &Model) -> Option<crate::logo::Logo> {
 }
 
 pub(super) fn area_unit(ctx: &Ctx) -> String {
-    (ctx.text)("sheets.paper.area_unit")
+    match ctx.units {
+        LengthUnits::Imperial => super::SQ_FT.to_string(),
+        LengthUnits::Metric => (ctx.text)("sheets.paper.area_unit"),
+    }
 }
 
 /// The drawing area of a sheet, mm: inside the frame, the title block in its bottom-right
@@ -972,7 +977,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         };
         super::dset_area::localize_finish(&mut d, ctx.text);
         if let Some(c) = &content {
-            super::dset_content::show(m, c, &v.view, v.crop, v.scale, &mut d, ctx.text)?;
+            super::dset_content::show(m, c, &v.view, v.crop, v.scale, &mut d, ctx.text, ctx.units)?;
         }
         d.bbox = v.crop.unwrap_or_else(|| extent_with_pens(&d, v.scale, &s.standard, pens.as_ref()));
         views.push(d);
@@ -1091,7 +1096,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
                 note: notes[k].clone(),
                 north: north.clone(),
             };
-            plan_annotations(&mut pen, below, &s.standard, &v.title, &pm);
+            plan_annotations(&mut pen, below, &s.standard, &v.title, &pm, ctx.units);
         }
         let shift = keep_in_area(&dr.marks, k, &area);
         if shift != [0.0, 0.0] {
@@ -1275,7 +1280,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             &view,
             lp.pos,
             scale,
-            &super::anno::anno_fmt(&s.standard, Some(ctx.text)),
+            &super::anno::anno_fmt(&s.standard, Some(ctx.text)).in_units(ctx.units),
         );
         let (b, k) = (view.bbox, 1000.0 / scale);
         placed.push(Placed {

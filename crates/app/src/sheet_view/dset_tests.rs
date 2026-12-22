@@ -27,7 +27,7 @@ fn default_dialog_asks_for_everything_on_gost() {
 
 #[test]
 fn title_blocks_list_the_international_one_first() {
-    assert_eq!(super::dset::STANDARDS, ["iso", "gost"]);
+    assert_eq!(super::dset::STANDARDS, ["iso", "gost", "us"]);
     assert_eq!(DsetDialog::for_lang(false).options().standard, "iso");
     assert_eq!(DsetDialog::for_lang(true).options().standard, "iso");
 }
@@ -88,6 +88,15 @@ fn a_set_in_a_mixed_project_takes_the_most_used_block() {
     add_with(&mut ed, "X-6", "gost");
     add_with(&mut ed, "X-7", "iso");
     assert_eq!(block_of(&ed), "gost", "the most used, not the newest");
+}
+
+#[test]
+fn a_set_applied_on_the_us_block_stays_us() {
+    let mut ed = editor(1);
+    let o = DsetOptions { standard: "us".into(), ..DsetDialog::default().options() };
+    let ids = crate::with_test_lang(false, || super::dset::build_drawing_set(&mut ed, o, false)).unwrap();
+    assert!(!ids.is_empty() && ids.iter().all(|&i| ed.model.sheet(i).unwrap().standard == "us"));
+    assert_eq!(block_of(&ed), "us", "the dialog and the assistant keep it");
 }
 
 #[test]

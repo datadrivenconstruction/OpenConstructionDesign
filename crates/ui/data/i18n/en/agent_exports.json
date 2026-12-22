@@ -1,0 +1,9 @@
+{
+ "ai.tool.export_pdf": "Exporting sheets to PDF",
+ "ai.tool.export_xlsx": "Exporting an XLSX file",
+ "ai.tool.save_project": "Offering to save the project",
+ "ai.save_project.offer": "Save the project {file}?",
+ "ai.save_project.note": "The file on disk is replaced, your own unsaved changes included.",
+ "ai.save_project.save": "Save project",
+ "ai.save_project.sent": "Saving started"
+}

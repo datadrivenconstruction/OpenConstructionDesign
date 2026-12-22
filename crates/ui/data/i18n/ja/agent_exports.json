@@ -1,0 +1,9 @@
+{
+ "ai.tool.export_pdf": "シートを PDF に書き出し中",
+ "ai.tool.export_xlsx": "XLSX ファイルを書き出し中",
+ "ai.tool.save_project": "プロジェクトの保存を提案中",
+ "ai.save_project.offer": "プロジェクト {file} を保存しますか？",
+ "ai.save_project.note": "ディスク上のファイルが置き換えられます。ご自身の未保存の変更も含まれます。",
+ "ai.save_project.save": "プロジェクトを保存",
+ "ai.save_project.sent": "保存を開始しました"
+}

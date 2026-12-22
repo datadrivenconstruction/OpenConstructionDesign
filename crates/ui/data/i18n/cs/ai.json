@@ -349,6 +349,7 @@
  "ai.ask.best": "Doporučeno",
  "ai.err.limit_repeat": "Model AI opakoval volání, které bylo odmítnuto, proto byl tah zastaven. Nic dalšího se neprovedlo: změňte požadavek nebo model, případně opravte, co volání blokuje.",
  "ai.export.path": "Soubor: {path}",
+ "ai.export.replaces": "Nahradí existující soubor: {path}",
  "ai.state.no_profile.kept": "Váš dotaz se uchová a odešle se, jakmile se AI asistent připojí.",
  "ai.tool.check_layout": "Kontrola dveří a komunikací",
  "ai.tool.render_sheet": "Vykreslování výkresového listu",

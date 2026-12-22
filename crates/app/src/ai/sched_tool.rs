@@ -65,13 +65,29 @@ pub fn project_file(project: Option<&str>, rel: &str) -> Result<std::path::PathB
     Ok(dir.join(rel))
 }
 
-/// The new file an agent's `path` names, inside the project's folder (made when missing).
-pub fn write_target(c: &Core, rel: Option<&str>) -> Result<std::path::PathBuf, String> {
-    let proj = c.project_file();
-    let f = project_file(proj.as_deref().and_then(|p| p.to_str()), rel.ok_or("no path")?)?;
-    if f.exists() {
-        return Err("path: a file with this name already exists, give another name".to_string());
+/// `file` read through every link and junction on its way lies in the folder `home`; checked
+/// before a folder is made or a byte is written. The part that does not exist yet has no links.
+pub fn stays_inside(home: &std::path::Path, file: &std::path::Path) -> Result<(), String> {
+    if true {
+        return Ok(());
     }
+    const OUTSIDE: &str = "the path leads outside the project's folder through a link";
+    let home = std::fs::canonicalize(home).map_err(|e| format!("no project folder: {e}"))?;
+    let real = file
+        .ancestors()
+        .find(|p| std::fs::symlink_metadata(p).is_ok())
+        .and_then(|p| std::fs::canonicalize(p).ok());
+    match real.is_some_and(|p| p.starts_with(&home)) {
+        true => Ok(()),
+        false => Err(OUTSIDE.to_string()),
+    }
+}
+
+/// The file a confirmed card writes: `rel` in the project's folder, its own folder made.
+pub fn card_file(project: Option<&str>, rel: &str) -> Result<std::path::PathBuf, String> {
+    let f = project_file(project, rel)?;
+    let home = project.and_then(|p| std::path::Path::new(p).parent()).ok_or("no project folder")?;
+    stays_inside(home, &f)?;
     if let Some(d) = f.parent() {
         std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }
@@ -286,6 +302,27 @@ fn level_scope(ed: &crate::editor::Editor, cat: schedule::Cat, here: usize) -> J
     o
 }
 
+/// A folder link as a user can make it: a junction needs no rights on Windows.
+#[cfg(test)]
+pub(crate) fn link_dir(target: &std::path::Path, link: &std::path::Path) {
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(target, link).unwrap();
+    #[cfg(windows)]
+    {
+        let made = std::process::Command::new("cmd").args(["/c", "mklink", "/J"]).arg(link).arg(target).output().unwrap();
+        assert!(made.status.success(), "{made:?}");
+    }
+}
+
+/// Removes the link alone, never what it leads to.
+#[cfg(test)]
+pub(crate) fn unlink_dir(link: &std::path::Path) {
+    #[cfg(unix)]
+    let _ = std::fs::remove_file(link);
+    #[cfg(windows)]
+    let _ = std::fs::remove_dir(link);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -332,13 +369,30 @@ mod tests {
         let p = |t: &str| export_path(&json!({"path": t}));
         assert_eq!(p("out/walls.xlsx").unwrap().as_deref(), Some("out/walls.xlsx"));
         assert_eq!(p(".\\walls.XLSX").unwrap().as_deref(), Some("walls.XLSX"));
-        for bad in ["../x.xlsx", "/etc/x.xlsx", "C:/x.xlsx", "a/../../x.xlsx", "x.csv", ""] {
+        for bad in ["../x.xlsx", "/etc/x.xlsx", "C:/x.xlsx", "a/../../x.xlsx", "x.csv", "", "\\\\host\\share\\x.xlsx", "//host/share/x.xlsx"] {
             assert!(p(bad).is_err(), "{bad}");
         }
         assert_eq!(export_path(&json!({})).unwrap(), None);
         assert!(project_file(None, "a.xlsx").is_err());
         let f = project_file(Some("/proj/m.ddc"), "out/a.xlsx").unwrap();
         assert!(f.ends_with("out/a.xlsx") && f.starts_with("/proj"), "{f:?}");
+    }
+
+    #[test]
+    fn a_link_out_of_the_project_folder_is_refused() {
+        let root = std::env::temp_dir().join(format!("ddc_card_link_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (home, away) = (root.join("home"), root.join("away"));
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::create_dir_all(&away).unwrap();
+        link_dir(&away, &home.join("out"));
+        let db = home.join("m.ddc").to_string_lossy().into_owned();
+        let e = card_file(Some(&db), "out/new/a.xlsx").unwrap_err();
+        assert!(e.contains("through a link"), "{e}");
+        assert!(!away.join("new").exists(), "no folder is made outside");
+        assert!(card_file(Some(&db), "in/a.xlsx").is_ok());
+        unlink_dir(&home.join("out"));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

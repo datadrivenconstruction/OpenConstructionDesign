@@ -15,6 +15,14 @@ pub enum Units {
 }
 
 impl Units {
+    /// See [`Units::of_key`].
+    pub fn key(self) -> &'static str {
+        match self {
+            Units::Metric => "metric",
+            Units::Imperial => "imperial",
+        }
+    }
+
     /// The word a project stores for its display units.
     pub fn of_key(key: &str) -> Option<Units> {
         match key {

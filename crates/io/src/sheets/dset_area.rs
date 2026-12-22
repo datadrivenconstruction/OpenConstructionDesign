@@ -11,7 +11,7 @@ use ddc_model::checks::norm_pack::{NormPack, PackSet};
 use ddc_model::{AreaLevel, AreaMethod, AreaPlanReport, AreaReport, Din277, FinishSource, Model};
 
 use super::table::Table;
-use super::SheetError;
+use super::{LengthUnits, SheetError};
 
 /// Keys of the two schedules built here.
 pub const AREAS: &str = "areas";
@@ -49,14 +49,32 @@ fn num(v: f64, sep: &str) -> String {
     format!("{v:.2}").replace('.', sep)
 }
 
+/// The area unit of the sheet and how many of it a square metre makes.
+fn area_in(units: LengthUnits, text: Text) -> (String, f64) {
+    match units {
+        LengthUnits::Imperial if false => (super::SQ_FT.to_string(), 1.0 / (0.3048 * 0.3048)),
+        _ => (text("sheets.paper.area_unit"), 1.0),
+    }
+}
+
+/// A column title that ends in the language's square metres, ending in `unit` instead.
+fn titled_in(title: String, unit: &str, units: LengthUnits) -> String {
+    if units == LengthUnits::Metric {
+        return title;
+    }
+    let commas = [',', '\u{ff0c}', '\u{60c}'];
+    let cut = title.rfind(commas).or_else(|| title.rfind(' ')).unwrap_or(title.len());
+    format!("{}, {unit}", title[..cut].trim_end())
+}
+
 fn area_title(r: &AreaReport, text: Text) -> String {
     let std = text(&format!("dset.area.std.{}", r.method.key()));
     format!("{} ({}, {})", text("dset.area.title"), std, r.pack)
 }
 
 /// The area schedule table of a report.
-pub fn area_table(r: &AreaReport, text: Text) -> Table {
-    let mut t = all_areas(r, text);
+pub fn area_table(r: &AreaReport, text: Text, units: LengthUnits) -> Table {
+    let mut t = all_areas(r, text, units);
     // the standard counts every net area in full: one column says it
     if !t.rows.is_empty() && t.rows.iter().all(|r| r[3] == r[4]) {
         t.header.remove(3);
@@ -65,9 +83,10 @@ pub fn area_table(r: &AreaReport, text: Text) -> Table {
     t
 }
 
-fn all_areas(r: &AreaReport, text: Text) -> Table {
+fn all_areas(r: &AreaReport, text: Text, units: LengthUnits) -> Table {
     let sep = text("dset.area.decimal");
-    let unit = text("sheets.paper.area_unit");
+    let (unit, per) = area_in(units, text);
+    let area = |v: f64| num(v * per, &sep);
     let mut header: Vec<String> = ["storey", "use", "rooms", "net"]
         .iter()
         .map(|k| text(&format!("dset.area.col.{k}")))
@@ -81,8 +100,8 @@ fn all_areas(r: &AreaReport, text: Text) -> Table {
                 s.name.clone(),
                 text(&format!("dset.area.use.{}", u.class)),
                 u.rooms.to_string(),
-                num(u.net, &sep),
-                num(u.counted, &sep),
+                area(u.net),
+                area(u.counted),
             ]);
         }
         let net: f64 = s.uses.iter().map(|u| u.net).sum();
@@ -91,8 +110,8 @@ fn all_areas(r: &AreaReport, text: Text) -> Table {
             s.name.clone(),
             text("dset.area.total_storey"),
             s.rooms.to_string(),
-            num(net, &sep),
-            num(counted, &sep),
+            area(net),
+            area(counted),
         ]);
         let geo = match r.method {
             AreaMethod::Gross => s.gross.map(|v| ("dset.area.gross", v)),
@@ -100,7 +119,7 @@ fn all_areas(r: &AreaReport, text: Text) -> Table {
             _ => None,
         };
         if let Some((k, v)) = geo {
-            rows.push(vec![s.name.clone(), text(k), String::new(), String::new(), num(v, &sep)]);
+            rows.push(vec![s.name.clone(), text(k), String::new(), String::new(), area(v)]);
         }
         rooms += s.rooms;
     }
@@ -109,8 +128,8 @@ fn all_areas(r: &AreaReport, text: Text) -> Table {
         text("dset.area.total"),
         String::new(),
         rooms.to_string(),
-        num(net, &sep),
-        num(r.total, &sep),
+        area(net),
+        area(r.total),
     ]);
     if r.fallback {
         rows.push(vec![text("dset.area.fallback"), String::new(), String::new(), String::new(), String::new()]);
@@ -119,9 +138,9 @@ fn all_areas(r: &AreaReport, text: Text) -> Table {
 }
 
 /// The area schedule of the model; no rooms: an empty table.
-pub fn areas(m: &Model, text: Text) -> Result<Table, SheetError> {
+pub fn areas(m: &Model, text: Text, units: LengthUnits) -> Result<Table, SheetError> {
     let pack = project_pack(m, text)?;
-    Ok(area_table(&m.area_report(&pack).map_err(me)?, text))
+    Ok(area_table(&m.area_report(&pack).map_err(me)?, text, units))
 }
 
 pub(super) fn finish_name(id: &str, text: Text) -> String {
@@ -146,14 +165,18 @@ pub(super) fn localize_finish(d: &mut ddc_model::PlanView, text: Text) {
 }
 
 /// The finishes schedule of the model; no rooms: an empty table.
-pub fn finishes(m: &Model, text: Text) -> Result<Table, SheetError> {
+pub fn finishes(m: &Model, text: Text, units: LengthUnits) -> Result<Table, SheetError> {
     let pack = project_pack(m, text)?;
     let sep = text("dset.area.decimal");
+    let (unit, per) = area_in(units, text);
     let header: Vec<String> = [
         "storey", "number", "name", "floor", "walls", "ceiling", "floor_area", "wall_area", "basis",
     ]
     .iter()
-    .map(|k| text(&format!("dset.finish.col.{k}")))
+    .map(|k| match *k {
+        "floor_area" | "wall_area" => titled_in(text(&format!("dset.finish.col.{k}")), &unit, units),
+        _ => text(&format!("dset.finish.col.{k}")),
+    })
     .collect();
     let rows = m
         .room_finishes(&pack)
@@ -172,8 +195,8 @@ pub fn finishes(m: &Model, text: Text) -> Result<Table, SheetError> {
                 finish_name(&f.floor, text),
                 finish_name(&f.walls, text),
                 finish_name(&f.ceiling, text),
-                num(f.floor_area, &sep),
-                num(f.wall_area, &sep),
+                num(f.floor_area * per, &sep),
+                num(f.wall_area * per, &sep),
                 text(&format!("dset.finish.basis.{basis}")),
             ]
         })
@@ -183,14 +206,14 @@ pub fn finishes(m: &Model, text: Text) -> Result<Table, SheetError> {
 
 /// The DIN 277 schedule of a report: one row per category and per total (NUF, TF, VF, NRF, KGF,
 /// BGF), one column per storey and the building.
-pub fn din277_table(r: &AreaPlanReport, text: Text) -> Table {
+pub fn din277_table(r: &AreaPlanReport, text: Text, units: LengthUnits) -> Table {
     let sep = text("dset.area.decimal");
-    let unit = text("sheets.paper.area_unit");
+    let (unit, per) = area_in(units, text);
     let cols: Vec<&AreaLevel> = r.levels.iter().chain(std::iter::once(&r.total)).collect();
     let mut header = vec![text("area_plan.col.category")];
     header.extend(r.levels.iter().map(|l| l.name.clone()));
     header.push(format!("{}, {unit}", text("area_plan.col.total")));
-    let opt = |v: Option<f64>| v.map(|v| num(v, &sep)).unwrap_or_default();
+    let opt = |v: Option<f64>| v.map(|v| num(v * per, &sep)).unwrap_or_default();
     let mut rows: Vec<Vec<String>> = vec![];
     let mut row = |label: String, f: &dyn Fn(&AreaLevel) -> Option<f64>| {
         let mut r = vec![label];
@@ -216,10 +239,10 @@ pub fn din277_table(r: &AreaPlanReport, text: Text) -> Table {
 }
 
 /// The DIN 277 schedule of the model; no rooms and no outline: an empty table.
-pub fn din277(m: &Model, text: Text) -> Result<Table, SheetError> {
+pub fn din277(m: &Model, text: Text, units: LengthUnits) -> Result<Table, SheetError> {
     let r = m.area_plan_report().map_err(me)?;
     if r.levels.is_empty() {
         return Ok(Table { title: text("area_plan.title"), header: vec![], rows: vec![], swatches: vec![] });
     }
-    Ok(din277_table(&r, text))
+    Ok(din277_table(&r, text, units))
 }

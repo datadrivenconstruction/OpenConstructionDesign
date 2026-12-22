@@ -44,7 +44,7 @@ pub fn view_foot(
         None => {
             let mut d = view_drawing(m, v)?;
             if let Some(c) = Content::of(s) {
-                super::dset_content::show(m, &c, &v.view, v.crop, v.scale, &mut d, ctx.text)?;
+                super::dset_content::show(m, &c, &v.view, v.crop, v.scale, &mut d, ctx.text, ctx.units)?;
             }
             own = d;
             &own

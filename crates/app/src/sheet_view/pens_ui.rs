@@ -221,9 +221,9 @@ fn table_ui(ui: &mut egui::Ui, ru: bool, e: &mut PenEditor, issues: &[PenIssue])
         }
         mark(ui, &th, &r, name_issue);
     });
-    let bases = [msg(ru, "dset.dlg.std_iso", &[]), msg(ru, "dset.dlg.std_gost", &[])];
+    let bases = super::dset::standard_names(ru);
     let items: Vec<&str> = bases.iter().map(String::as_str).collect();
-    let mut at = usize::from(e.set.base == "gost");
+    let mut at = super::dset::standard_at(&e.set.base);
     if super::props::pick_row(ui, &th, &msg(ru, "pens.base", &[]), "pens.base", &mut at, &items, "") {
         e.set.base = super::dset::STANDARDS[at].to_string();
         changed = true;

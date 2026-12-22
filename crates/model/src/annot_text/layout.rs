@@ -16,6 +16,33 @@ pub struct AnnoCtx<'a> {
     pub north: &'a str,
     pub east: &'a str,
     pub measure: &'a dyn Fn(&str, f64) -> f64,
+    /// Levels, coordinates and dimensions read in feet and inches.
+    pub feet: bool,
+}
+
+/// Metres in feet and inches to 1/8 inch: `10'-4 1/8"`.
+pub fn feet_inches(m: f64) -> String {
+    let e = (m / 0.0254 * 8.0).round() as i64;
+    let (sign, e) = if e < 0 { ("-", -e) } else { ("", e) };
+    let (ft, rem) = (e / 96, e % 96);
+    let (inch, fr) = (rem / 8, rem % 8);
+    let frac = match fr {
+        0 => String::new(),
+        2 | 6 => format!(" {}/4", fr / 2),
+        4 => " 1/2".to_string(),
+        f => format!(" {f}/8"),
+    };
+    format!("{sign}{ft}'-{inch}{frac}\"")
+}
+
+/// A level in feet and inches with its sign: `+10'-0"`, `±0'-0"`.
+pub fn level_in_feet(e: f64) -> String {
+    let s = feet_inches(e.abs());
+    match e {
+        _ if s == "0'-0\"" => format!("±{s}"),
+        e if e > 0.0 => format!("+{s}"),
+        _ => format!("-{s}"),
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -410,10 +437,17 @@ fn detail(o: &mut Out, a: &Anno, at: P, rot_deg: f64, length: Option<f64>, flip:
 fn spot(o: &mut Out, a: &Anno, kind: SpotKind, at: P, head: P) {
     let (k, h) = (o.k, a.text.height_mm);
     let v = a.spot.unwrap_or_default();
-    let num = |x: f64| format!("{x:.3}").replace('.', o.c.sep);
+    let num = |x: f64| match o.c.feet {
+        true => feet_inches(x),
+        false => format!("{x:.3}").replace('.', o.c.sep),
+    };
+    let level = match o.c.feet {
+        true => level_in_feet(v.z),
+        false => elev_text(v.z, o.c.sep),
+    };
     let lines: Vec<String> = match kind {
-        SpotKind::Elevation if v.free => vec![format!("~{}", elev_text(v.z, o.c.sep))],
-        SpotKind::Elevation => vec![elev_text(v.z, o.c.sep)],
+        SpotKind::Elevation if v.free => vec![format!("~{level}")],
+        SpotKind::Elevation => vec![level],
         SpotKind::Coordinate => vec![
             format!("{} {}", o.c.north, num(v.north)),
             format!("{} {}", o.c.east, num(v.east)),
@@ -485,7 +519,10 @@ fn dims(o: &mut Out, a: &Anno, pts: &[P], at: P) {
         if v < 5e-4 {
             continue;
         }
-        let label = format!("{:.0}", v * 1000.0);
+        let label = match o.c.feet {
+            true => feet_inches(v),
+            false => format!("{:.0}", v * 1000.0),
+        };
         let tw = (o.c.measure)(&label, h) * k;
         let mid = foot((w[0].0 + w[1].0) / 2.0);
         let pos = add(sub(mid, mul(r, tw / 2.0)), mul(up, DIM_LIFT_MM * k));
