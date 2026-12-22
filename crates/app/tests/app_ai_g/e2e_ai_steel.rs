@@ -251,6 +251,18 @@ fn a_hangar_is_generated_with_its_outfit_and_applied() {
     apply_and_check(&mut s, &mut ed);
     assert!(count(&ed.model, "beam") + count(&ed.model, "brace") >= 300);
     assert_eq!(count(&ed.model, "roof"), 1, "the roof cladding");
+    {
+        let sql = "SELECT o.*, '|' AS host, w.* FROM opening o LEFT JOIN wall w ON w.id = o.wall ORDER BY o.id";
+        let mut st = ed.model.sql().prepare(sql).unwrap();
+        let names: Vec<String> = st.column_names().iter().map(|c| c.to_string()).collect();
+        let mut rows = st.query([]).unwrap();
+        let mut text = String::new();
+        while let Some(r) = rows.next().unwrap() {
+            let row: Vec<String> = names.iter().enumerate().map(|(i, c)| format!("{c}={:?}", r.get_ref(i).unwrap())).collect();
+            text += &format!("PROBE opening {}\n", row.join(" "));
+        }
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), text.as_bytes());
+    }
     assert_eq!(count(&ed.model, "opening"), 1, "the hangar door");
     let w: f64 = ed.model.sql().query_row("SELECT width FROM opening", [], |r| r.get(0)).unwrap();
     assert!(w >= 15.0, "{w}");
