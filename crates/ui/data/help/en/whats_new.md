@@ -1,6 +1,8 @@
 # What's new
 
 ## 2.1.0
+- Coordinate systems: 619 coordinate systems in the Site window; national shift and height grids are downloaded when needed and credited.
+- IFC import: Large IFC files import faster, and the progress shows the geometry stage and can be stopped.
 - Families in sections: Families cut by a plan or section show their parts filled and hatched by material.
 - Schedules on sheets: One row per element, totals as a footer, and numbers in their natural order.
 - Scans under the plan: The assistant places an attached picture or a scanned PDF page under the plan at a known scale.

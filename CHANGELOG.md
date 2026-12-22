@@ -6,6 +6,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 ## 2.1.0 (2026-12-22)
 
 ### Site and surroundings
+- The Site window offers 619 coordinate systems, found by name, code or zone, with the national shift and height grids of many countries. A grid is downloaded once when it is needed, and its source is credited in the window and in exports.
 - Show on map: type an address or coordinates in the Site window, and the ground heights, a picture of the ground and the neighbouring buildings and roads are loaded into the model. The data comes from OpenStreetMap and open elevation tiles, only when you press the button; it is kept on your computer and can be used again offline. The sources are named in plan and 3D views, on sheets and in IFC, DXF and glTF files.
 - Neighbouring buildings and terrain can also be read from GeoJSON, CityJSON and GeoTIFF files.
 - The Site window measures the distance to the nearest neighbour and the sunlit hours of a point on a chosen day, with the shadows of the neighbours. The assistant reads the same figures.
@@ -47,6 +48,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A benchmark with 50 building tasks and its scoring is in the repository (`bench/t2b`). It was run on recorded answers only, not on a live model.
 
 ### IFC
+- Importing large IFC files with many component types is faster: each distinct body is built once, on all processor cores.
+- While an IFC file is imported, the progress shows the geometry stage with its count, and Stop works during it.
 - A file imported again gives the same slab and roof outlines and the same export.
 - Families are written as exact extrusions, revolutions and swept bodies where they have such a form. The rest stays faceted.
 - Import keeps the class, type and material of elements that have only a body, and IFC4X3 roads, bridges, railways and marine facilities with their parts.

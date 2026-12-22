@@ -1,6 +1,8 @@
 # Novedades
 
 ## 2.1.0
+- Sistemas de coordenadas: 619 sistemas de coordenadas en la ventana Emplazamiento; las rejillas nacionales de transformación y de alturas se descargan cuando hacen falta y se cita su fuente.
+- Importación de IFC: Los archivos IFC grandes se importan más rápido, y el progreso muestra la etapa de geometría y se puede detener.
 - Familias en sección: Las familias cortadas por una planta o sección muestran sus partes rellenas y con el sombreado de su material.
 - Tablas en planos: Una fila por elemento, los totales al pie y los números en su orden natural.
 - Escaneos bajo la planta: El asistente coloca una imagen adjunta o una página PDF escaneada bajo la planta a una escala conocida.
