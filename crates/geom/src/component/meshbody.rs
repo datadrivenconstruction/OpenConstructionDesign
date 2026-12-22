@@ -251,6 +251,80 @@ impl MeshBody {
             .collect();
         MeshBody { pos, tris }
     }
+
+    /// A closed body between the offsets `a` and `b` (m) along the vertex normals: both faces
+    /// and side walls on the open edges. Refuses an edge of three or more triangles, faces that
+    /// disagree on their winding, and an offset past the local bend (a face turns over).
+    pub fn thicken(&self, a: f64, b: f64) -> Result<MeshBody, String> {
+        // ordered, so the walls and the volume sum come out the same on every run
+        let mut edges: std::collections::BTreeMap<(u32, u32), u32> = std::collections::BTreeMap::new();
+        for t in &self.tris {
+            for k in 0..3 {
+                let e = (t[k], t[(k + 1) % 3]);
+                let n = edges.entry(e).or_default();
+                *n += 1;
+                if *n > 1 {
+                    return Err("thick(): an edge carries more than two faces, or two faces run it the same way; the mesh must be manifold and oriented".into());
+                }
+            }
+        }
+        let face_n = |t: &[u32; 3], p: &[V3]| (p[t[1] as usize] - p[t[0] as usize]).cross(p[t[2] as usize] - p[t[0] as usize]);
+        let mut nrm = vec![V3::default(); self.pos.len()];
+        for t in &self.tris {
+            let f = face_n(t, &self.pos);
+            if f.len() == 0.0 {
+                continue;
+            }
+            let f = f.normalized();
+            for k in 0..3 {
+                let (p, q, r) = (self.pos[t[k] as usize], self.pos[t[(k + 1) % 3] as usize], self.pos[t[(k + 2) % 3] as usize]);
+                let (e1, e2) = (q - p, r - p);
+                let ang = (e1.dot(e2) / (e1.len() * e2.len())).clamp(-1.0, 1.0).acos();
+                nrm[t[k] as usize] = nrm[t[k] as usize] + f * ang;
+            }
+        }
+        let used: Vec<bool> = {
+            let mut u = vec![false; self.pos.len()];
+            self.tris.iter().flatten().for_each(|&i| u[i as usize] = true);
+            u
+        };
+        for (i, q) in nrm.iter_mut().enumerate() {
+            if used[i] {
+                if q.len() < 1e-12 {
+                    return Err("thick(): faces around a point cancel out, it has no normal (the mesh folds onto itself)".into());
+                }
+                *q = q.normalized();
+            }
+        }
+        let n = self.pos.len() as u32;
+        let mut pos: Vec<V3> = self.pos.iter().zip(&nrm).map(|(p, q)| *p + *q * a).collect();
+        pos.extend(self.pos.iter().zip(&nrm).map(|(p, q)| *p + *q * b));
+        for (layer, off) in [(0, a), (n, b)] {
+            for t in &self.tris {
+                let f0 = face_n(t, &self.pos);
+                let f1 = face_n(&t.map(|i| i + layer), &pos);
+                if f0.len() > 0.0 && f0.dot(f1) <= 0.0 {
+                    return Err(format!(
+                        "thick(): an offset of {:.1} mm passes the bend radius of the mesh, a face turns over; make it thinner or offset the other side (side(out|in))",
+                        off.abs() * 1e3
+                    ));
+                }
+            }
+        }
+        let mut tris: Vec<[u32; 3]> = self.tris.clone();
+        tris.extend(self.tris.iter().map(|t| [t[0] + n, t[2] + n, t[1] + n]));
+        for &(u, v) in edges.keys() {
+            if !edges.contains_key(&(v, u)) {
+                tris.push([v, u, u + n]);
+                tris.push([v, u + n, v + n]);
+            }
+        }
+        let vol: f64 = tris.iter().map(|t| pos[t[0] as usize].dot(pos[t[1] as usize].cross(pos[t[2] as usize]))).sum();
+        if vol < 0.0 {
+            tris.iter_mut().for_each(|t| t.swap(1, 2));
+        }
+        Ok(MeshBody { pos, tris })
+    }
 }
 
 #[cfg(test)]

@@ -19,17 +19,17 @@
 //! revolve Ball poly(0,-20mm, 20mm,-20mm, 20mm,20mm, 0,20mm) axis(0, 50mm) dir(x)  # about a horizontal axis
 //! extrude Arm rect(0, -8mm, 120mm, 8mm) z(80mm, 86mm) turn(Angle, 0, 0)  # turned in plan by a parameter
 //! sweep Rail circle(0, 0, 15mm) path(0,0,0, 1m,0,0, 1m,1m,0)
+//! sweep Grip circle(0, 0, 12mm) path(0,0,0, 60mm,0,80mm, 0,0,160mm) curve(spline)  # curve(arc), bulge(b, ..),
+//!                               # helix(r, pitch, turns), twist(a), up(x, y, z), scale(s), end outline, closed
 //! blend Leg rect(-30mm,-30mm,30mm,30mm) rect(-20mm,-20mm,20mm,20mm) z(0, LegH)
-//! loft Basin rect(-200mm,-200mm,200mm,200mm) circle(0,0,220mm) z(0, 400mm) smooth(3)  # any outlines: smooth(1|2|3), path(x,y,z per outline)
-//! loft Shade circle(0,0,R) circle(0,0,r) z(0, H) thick(3mm) side(in) cap(first)  # sheet: side(out|in|both), open poly(...)
-//! revolve Canopy poly(2m,0, 2m,3m) open axis(0, 0) angle(90deg) thick(80mm)  # or axis(x,y,z, dx,dy,dz)
+//! loft Horn egg(..) circle(0,0,r) path(0,0,0, 0,0,H) follow smooth(1|2|3)
+//! revolve Hood poly(2m,0, 2m,3m) open axis(x,y,z, dx,dy,dz) thick(t) side(out|in|both) cap(first|last|both)
 //! symbol rect(Left, Front, Right, Back) show(coarse, medium, fine, plan)
 //! connector Waste pipe sanitary at(0, 100mm, 0) dir(0, 0, -1) size(50mm)
 //! mesh Body data(eJx...) scale(Width / 900mm, 1, 1) mat("Oak") # mesh
 //! feature Body data(eJx...)     # feature timeline
 //! plant Crown part(foliage) form(Form) height(H) crown(W) trunk(D) clear(C) leaf(1) seed(Seed) mat(Leaves)
-//!                               # tree: part(wood | foliage), form round oval conical columnar
-//!                               # weeping palm vase spreading
+//!                               # tree: part(wood | foliage), form round oval conical columnar weeping palm vase spreading
 //! ```
 //!
 //! `void` on a body subtracts its volume.
@@ -47,6 +47,7 @@ pub mod define;
 #[cfg(test)]
 mod define_tests;
 pub mod doc;
+pub mod edges;
 pub mod expr;
 pub mod ext;
 #[cfg(test)]
@@ -83,7 +84,11 @@ mod smooth_tests;
 #[cfg(test)]
 mod skin_tests;
 #[cfg(test)]
+mod edges_tests;
+#[cfg(test)]
 mod pattern_tests;
+#[cfg(test)]
+mod curved_tests;
 pub mod source;
 pub mod table;
 #[cfg(test)]
@@ -389,6 +394,10 @@ pub enum Shape {
         vary: sweep::Vary,
         /// `round(r)`: every corner of the path bent on an arc of this centre-line radius.
         bend: Option<Expr>,
+        /// `edges(..)`: rounded or cut edges along the path (corners of the outline).
+        edges: Option<edges::Edges>,
+        /// Curved path, frame and changing section; `None` is the plain polyline sweep.
+        more: Option<Box<SweepMore>>,
     },
     /// Linear loft between two profiles with the same vertex count; axes are as in `Extrude`.
     Blend {
@@ -411,12 +420,16 @@ pub enum Shape {
         shell: Vec<Expr>,
         /// Outlines of any kind, a guide, a degree or a sheet: built on the surface kernel instead.
         skin: Option<Box<Skin>>,
+        /// `edges(..)`: rounded or cut edges chosen by rules, sizes cut down to fit.
+        edges: Option<edges::Edges>,
     },
     /// Free-form mesh from the insertion point; `scale(sx, sy, sz)` (numbers, usually
-    /// `Width / 900mm`) stretches it about the insertion point.
+    /// `Width / 900mm`) stretches it about the insertion point; `thick(t) side(out|in|both)`
+    /// makes a sheet or shell of it along the vertex normals.
     Mesh {
         body: std::sync::Arc<meshbody::MeshBody>,
         scale: Option<[Expr; 3]>,
+        thick: Option<Box<(Expr, Side)>>,
     },
     /// Parametric feature timeline (`feature <name> data(...)`), coordinates from the insertion
     /// point. A timeline parameter named like a family parameter takes that parameter's value,
@@ -454,7 +467,7 @@ pub struct Skin {
 impl Skin {
     fn exprs(&self) -> Vec<&Expr> {
         let mut v: Vec<&Expr> = match &self.form {
-            SkinForm::Loft { sections, at, guide, smooth } => {
+            SkinForm::Loft { sections, at, guide, smooth, .. } => {
                 let mut v: Vec<&Expr> = sections.iter().flat_map(|p| p.exprs()).collect();
                 v.extend(at.iter().chain(guide.iter().flatten().flatten()).chain(smooth));
                 v
@@ -470,12 +483,45 @@ impl Skin {
     }
 }
 
+/// How the points of a sweep's `path` are joined: `curve(line|arc|spline)`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum PathCurve {
+    /// Straight legs, mitred at the corners (or bent by `round`, or arcs by `bulge`).
+    #[default]
+    Line,
+    /// Start, through, end, through, end ...: a circular arc through each three points.
+    Arc,
+    /// Smooth Catmull-Rom spline through every point.
+    Spline,
+}
+
+/// Sweep clauses beyond outlines, path, bend and `Vary`: `curve`, `bulge`, `helix`, `up`, `closed`.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct SweepMore {
+    pub curve: PathCurve,
+    /// One bulge per path leg: tan(arc angle / 4), positive counter-clockwise seen from `up` (DXF).
+    pub bulge: Vec<Expr>,
+    /// `helix(r, pitch, turns[, cx, cy, z0])` instead of a path: about a vertical axis.
+    pub helix: Vec<Expr>,
+    /// Direction the section's v axis starts from (default +z).
+    pub up: Option<[Expr; 3]>,
+    /// The path is a loop: no caps, the last point joins the first.
+    pub closed: bool,
+}
+
+impl SweepMore {
+    fn exprs(&self) -> Vec<&Expr> {
+        self.bulge.iter().chain(&self.helix).chain(self.up.iter().flatten()).collect()
+    }
+}
+
 /// Surface of a [`Skin`].
 #[derive(Clone, Debug, PartialEq)]
 pub enum SkinForm {
     /// Outlines placed at heights `at` along `dir`, or with their origins on the `guide` points;
-    /// `smooth` is the degree across them (1 straight, 3 default).
-    Loft { sections: Vec<Profile>, at: Vec<Expr>, guide: Option<Vec<[Expr; 3]>>, smooth: Option<Expr> },
+    /// `smooth` is the degree across them (1 straight, 3 default); `follow` turns each outline
+    /// square to the guide on a rotation-minimising frame.
+    Loft { sections: Vec<Profile>, at: Vec<Expr>, guide: Option<Vec<[Expr; 3]>>, smooth: Option<Expr>, follow: bool },
     /// Profile (r, h) about `axis`: 2 values as in `Revolve`, or a point and a direction (6).
     Revolve { profile: Profile, axis: Vec<Expr>, angle: Expr },
 }
@@ -1899,12 +1945,14 @@ impl Solid {
                 v.extend(skin.iter().flat_map(|k| k.exprs()));
                 v
             }
-            Shape::Sweep { profile, path, bend, vary } => {
+            Shape::Sweep { profile, path, bend, vary, edges, more } => {
                 let mut v = profile.exprs();
                 vary.more.iter().for_each(|p| v.extend(p.exprs()));
                 v.extend(vary.exprs());
                 outline::exprs(path, &mut v);
                 v.extend(bend);
+                v.extend(edges.iter().flat_map(|e| e.exprs()));
+                v.extend(more.iter().flat_map(|m| m.exprs()));
                 v
             }
             Shape::Blend {
@@ -1915,13 +1963,14 @@ impl Solid {
                 v.extend(range.iter());
                 v
             }
-            Shape::Loft { sections, at, round, shell, skin, .. } => {
+            Shape::Loft { sections, at, round, shell, skin, edges, .. } => {
                 let mut v: Vec<&Expr> = sections.iter().flat_map(|p| p.exprs()).collect();
                 v.extend(at.iter().chain(round).chain(shell));
                 v.extend(skin.iter().flat_map(|k| k.exprs()));
+                v.extend(edges.iter().flat_map(|e| e.exprs()));
                 v
             }
-            Shape::Mesh { scale, .. } => scale.iter().flatten().collect(),
+            Shape::Mesh { scale, thick, .. } => scale.iter().flatten().chain(thick.iter().map(|t| &t.0)).collect(),
             Shape::Feature { .. } => vec![],
             Shape::Plant { form, dims, leaf, seed, .. } => {
                 let mut v: Vec<&Expr> = dims.iter().collect();
@@ -1969,6 +2018,10 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
     let (mut heights, mut round, mut shell) = (vec![], vec![], vec![]);
     let mut chamfer = false;
     let (mut smooth, mut thick, mut side, mut cap, mut open, mut ax6) = (None, None, Side::Out, [false, false], false, None);
+    let mut edges: Option<edges::Edges> = None;
+    let mut sw = SweepMore::default();
+    let mut follow = false;
+    let mut sided = false;
     let mut pl = PlantClauses::default();
     let (mut void, mut material, mut v) = (false, None, ALL_LOD | PLAN | MODEL | ELEV);
     let mut cuts: Option<Vec<String>> = None;
@@ -1982,6 +2035,8 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
             ("void", None) => void = true,
             ("alt", None) => alt = true,
             ("open", None) if matches!(head, "loft" | "revolve") => open = true,
+            ("closed", None) if head == "sweep" => sw.closed = true,
+            ("follow", None) if head == "loft" => follow = true,
             (w, Some(a)) => {
                 if let Some(p) = profile(w, a)? {
                     profs.push(p);
@@ -2004,6 +2059,13 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                             return Err(format!("use {w}(r) or {w}(first, last)"));
                         }
                     }
+                    "edges" if matches!(head, "extrude" | "loft" | "sweep") => {
+                        let e = edges::Edges::parse(&split_top(a), &ex)?;
+                        if head == "sweep" && (e.along.is_some() || ((e.top || e.bottom) && !(e.top && e.bottom && e.side))) {
+                            return Err("a sweep rounds the edges along its path only: edges(round, r) or edges(round, r, side, convex)".into());
+                        }
+                        edges = Some(e);
+                    }
                     "shell" if matches!(head, "extrude" | "loft") => {
                         shell = split_top(a).iter().map(|s| ex(s)).collect::<Result<Vec<_>, _>>()?;
                         if shell.is_empty() || shell.len() > 2 {
@@ -2011,8 +2073,9 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                         }
                     }
                     "smooth" if head == "loft" => smooth = Some(ex(a)?),
-                    "thick" if matches!(head, "loft" | "revolve") => thick = Some(ex(a)?),
-                    "side" if matches!(head, "loft" | "revolve") => {
+                    "thick" if matches!(head, "loft" | "revolve" | "mesh") => thick = Some(ex(a)?),
+                    "side" if matches!(head, "loft" | "revolve" | "mesh") => {
+                        sided = true;
                         side = match a.trim() {
                             "out" => Side::Out,
                             "in" => Side::In,
@@ -2072,16 +2135,40 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                     }
                     "twist" if head == "sweep" => vary.twist = Some(ex(a)?),
                     "scale" if head == "mesh" => scale = Some(exprs::<3>(w, a)?),
+                    "up" if head == "sweep" => sw.up = Some(exprs::<3>(w, a)?),
+                    "bulge" if head == "sweep" => {
+                        sw.bulge = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?
+                    }
+                    "helix" if head == "sweep" => {
+                        sw.helix = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
+                        if !matches!(sw.helix.len(), 3 | 6) {
+                            return Err("helix(radius, pitch, turns[, cx, cy, z0])".into());
+                        }
+                    }
+                    "curve" if head == "sweep" => {
+                        sw.curve = match a.trim() {
+                            "line" => PathCurve::Line,
+                            "arc" => PathCurve::Arc,
+                            "spline" => PathCurve::Spline,
+                            o => return Err(format!("curve({o}): use curve(line), curve(arc) or curve(spline)")),
+                        }
+                    }
                     "part" | "form" | "height" | "crown" | "trunk" | "clear" | "leaf" | "seed"
                         if head == "plant" =>
                     {
                         pl.set(w, a)?
                     }
-                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, ngon, letters (extrude), z, round, chamfer and shell (extrude, loft), smooth, thick, side, cap (loft, revolve skins), dir, axis, angle, path, at, scale, twist (sweep), mat, show, cuts (void), {}", repeat::WORDS.join(", "))),
+                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, ngon, letters (extrude), z, round, chamfer, edges and shell (extrude, loft), smooth, thick, side, cap (loft, revolve skins), dir, axis, angle, path, at, scale, twist, curve, bulge, helix, up (sweep), mat, show, cuts (void), {}", repeat::WORDS.join(", "))),
                 }
             }
-            (o, None) => return Err(format!("unexpected '{o}'; the only bare words here are void, alt and, for a sweep, upright, open (loft, revolve)")),
+            (o, None) => return Err(format!("unexpected '{o}'; the only bare words here are void, alt, open (loft, revolve), follow (loft) and, for a sweep, upright and closed")),
         }
+    }
+    if sided && thick.is_none() {
+        return Err(format!("{head}: side(..) says where the thickness of a sheet goes: give thick(t)"));
+    }
+    if edges.is_some() && head != "sweep" && (!round.is_empty() || !shell.is_empty()) {
+        return Err("edges(..) replaces round(), chamfer() and shell(): give one of them".into());
     }
     let need = match head {
         "loft" if profs.len() < 2 => return Err("loft needs at least 2 outlines: loft <name> egg(...) egg(...) z(0, h)".into()),
@@ -2099,9 +2186,12 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
     }
     let mut pr = profs.into_iter();
     let mut p = || pr.next().expect("profile");
+    if follow && path.is_none() {
+        return Err("follow turns the outlines along a loft's path(): give path(x,y,z per outline)".into());
+    }
     let skin = open || thick.is_some() || cap != [false, false] || smooth.is_some() || ax6.is_some() || (head == "loft" && path.is_some());
-    if skin && (!round.is_empty() || !shell.is_empty()) {
-        return Err(format!("{head}: round(), chamfer() and shell() are for a loft of one outline kind; thick(t) makes a sheet"));
+    if skin && (!round.is_empty() || !shell.is_empty() || edges.is_some()) {
+        return Err(format!("{head}: round(), chamfer(), edges() and shell() are for a loft of one outline kind; thick(t) makes a sheet"));
     }
     let shape = match head {
         "loft" if skin => {
@@ -2110,9 +2200,9 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                 Some(g) => Some(outline::plain(&g).ok_or_else(|| "a loft guide path() takes points only, no arcs or curves".to_string())?),
                 None => None,
             };
-            let form = SkinForm::Loft { sections: sections.clone(), at: heights.clone(), guide, smooth };
+            let form = SkinForm::Loft { sections: sections.clone(), at: heights.clone(), guide, smooth, follow };
             let skin = Some(Box::new(Skin { form, open, thick, side, cap }));
-            Shape::Loft { sections, at: heights, dir, round, chamfer, shell, skin }
+            Shape::Loft { sections, at: heights, dir, round, chamfer, shell, skin, edges: None }
         }
         "revolve" if skin => {
             let zero = || Expr::Num(expr::q(0.0, LENGTH));
@@ -2129,12 +2219,12 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
             if heights.len() != need {
                 return Err(format!("loft needs one height per outline: z() has {}, outlines {need}", heights.len()));
             }
-            Shape::Loft { sections, at: heights, dir, round, chamfer, shell, skin: None }
+            Shape::Loft { sections, at: heights, dir, round, chamfer, shell, skin: None, edges }
         }
-        "extrude" if !round.is_empty() || !shell.is_empty() => {
+        "extrude" if !round.is_empty() || !shell.is_empty() || edges.is_some() => {
             let s = p();
             let at = range.ok_or("extrude needs z(a, b)")?.to_vec();
-            Shape::Loft { sections: vec![s.clone(), s], at, dir, round, chamfer, shell, skin: None }
+            Shape::Loft { sections: vec![s.clone(), s], at, dir, round, chamfer, shell, skin: None, edges }
         }
         "extrude" => Shape::Extrude {
             profile: p(),
@@ -2156,27 +2246,43 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
         "mesh" => Shape::Mesh {
             body: data.ok_or("mesh needs data(...)")?,
             scale,
+            thick: thick.take().map(|t| Box::new((t, side))),
         },
         "feature" => Shape::Feature {
             tl: tl.ok_or("feature needs data(...)")?,
         },
         "plant" => pl.finish()?,
-        "sweep" => Shape::Sweep {
-            profile: p(),
-            vary: {
+        "sweep" => {
+            let profile = p();
+            let vary = {
                 vary.more = (1..need).map(|_| p()).collect();
                 if !vary.at.is_empty() && vary.at.len() != need {
                     return Err(format!("at() gives one place from 0 to 1 for each outline: {need} outlines, {} places", vary.at.len()));
                 }
                 vary
-            },
-            path: path.ok_or("sweep needs path(...)")?,
-            bend: match round.as_slice() {
+            };
+            let path = match (path, sw.helix.is_empty()) {
+                (Some(_), false) => return Err("give path(...) or helix(...), not both".into()),
+                (None, true) => return Err("sweep needs path(...) or helix(radius, pitch, turns)".into()),
+                (p, _) => p.unwrap_or_default(),
+            };
+            let bend = match round.as_slice() {
                 [] => None,
                 [r] => Some(r.clone()),
                 _ => return Err("a sweep takes one bend radius: round(r)".into()),
-            },
-        },
+            };
+            if bend.is_some() && (sw.curve != PathCurve::Line || !sw.bulge.is_empty() || !sw.helix.is_empty()) {
+                return Err("round(r) bends the corners of a straight path; a curve, bulge or helix has none".into());
+            }
+            if !sw.bulge.is_empty() && sw.curve != PathCurve::Line {
+                return Err("bulge() arcs the legs of a straight path; leave out curve(arc|spline)".into());
+            }
+            if sw.closed && !sw.helix.is_empty() {
+                return Err("a helix is not closed: leave out closed".into());
+            }
+            let more = (sw != SweepMore::default()).then(|| Box::new(sw));
+            Shape::Sweep { profile, path, vary, bend, edges, more }
+        }
         _ => Shape::Blend {
             bottom: p(),
             top: p(),

@@ -904,7 +904,7 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
         })
         .collect();
     let slots: [(&str, &[&str], &[&str]); 6] = [
-        ("forms", &["extrude", "revolve", "sweep", "blend", "loft", "z", "path", "axis", "round", "shell", "bend", "chamfer"], &["angle", "twist"]),
+        ("forms", &["extrude", "revolve", "sweep", "blend", "loft", "z", "path", "axis", "round", "shell", "bend", "chamfer", "thick"], &["angle", "twist"]),
         (
             "symbols",
             &["line", "circle", "rect", "poly", "loop", "ellipse", "rrect", "superellipse", "egg", "ngon", "ring", "frame"],
@@ -927,6 +927,15 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
                     }
                     continue;
                 }
+                if let ("axis", J::Array(a)) = (k.as_str(), &mut *v) {
+                    if a.len() == 6 {
+                        // axis [x, y, z, dx, dy, dz] of a revolve: the direction is plain numbers
+                        for (j, y) in a.iter_mut().enumerate().take(3) {
+                            walk(y, unit, format!("/{list}/{i}/axis/{j}"), &mut out);
+                        }
+                        continue;
+                    }
+                }
                 if let ("symbols", "ngon" | "superellipse" | "egg", J::Array(a)) = (list, k.as_str(), &mut *v) {
                     // the last value is a side count or a plain factor
                     let n = a.len().saturating_sub(1);
@@ -937,6 +946,20 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
                     // turn [angle, c1, c2, axis]
                     for (j, y) in a.iter_mut().take(3).enumerate() {
                         walk(y, if j == 0 { unit.map(|_| "deg") } else { unit }, format!("/{list}/{i}/turn/{j}"), &mut out);
+                    }
+                    continue;
+                }
+                if let ("edges", J::Object(e)) = (k.as_str(), &mut *v) {
+                    // edges {round: r} or {chamfer: d | [d1, d2]}: the sizes are lengths
+                    for (kk, y) in e.iter_mut().filter(|(kk, _)| matches!(kk.as_str(), "round" | "chamfer")) {
+                        walk(y, unit, format!("/{list}/{i}/edges/{kk}"), &mut out);
+                    }
+                    continue;
+                }
+                if let ("helix", J::Array(a)) = (k.as_str(), &mut *v) {
+                    // helix [r, pitch, turns, cx, cy, z0]: the turns are a plain number
+                    for (j, y) in a.iter_mut().enumerate().filter(|(j, _)| *j != 2) {
+                        walk(y, unit, format!("/{list}/{i}/helix/{j}"), &mut out);
                     }
                     continue;
                 }

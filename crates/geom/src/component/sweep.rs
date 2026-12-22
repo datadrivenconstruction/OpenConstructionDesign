@@ -9,10 +9,11 @@
 //! sweep Post rect(...) path(...) twist(360deg) scale(1, 0.6, 1)
 //! sweep String rect(...) path(...) upright                               # stays plumb on a slope
 //! ```
+//!
+//! What changes is read here; `build::curved` builds every sweep.
 
-use super::smooth::through;
 use super::{Expr, Profile};
-use crate::math::{v2, v3, V2, V3};
+use crate::math::{v2, V2};
 use std::f64::consts::TAU;
 
 /// What changes along a path; nothing by default.
@@ -123,123 +124,4 @@ pub(super) fn matched(outlines: &[Vec<V2>]) -> Vec<Vec<V2>> {
                 .collect()
         })
         .collect()
-}
-
-/// Rings of a changing sweep, first to last: the outline there and its points in space.
-pub(super) struct Run<'a> {
-    pub path: &'a [V3],
-    /// Outlines of one point count.
-    pub sections: &'a [Vec<V2>],
-    pub at: &'a [f64],
-    pub scale: &'a [f64],
-    pub twist: f64,
-    pub upright: bool,
-    /// Segments per turn of the level of detail.
-    pub steps: usize,
-}
-
-impl Run<'_> {
-    pub fn rings(&self) -> Result<Vec<(Vec<V2>, Vec<V3>)>, String> {
-        let p = self.path;
-        let mut dirs = vec![];
-        let mut run = vec![0.0];
-        for w in p.windows(2) {
-            let d = w[1] - w[0];
-            if d.len() < 1e-9 {
-                return Err("path has a zero-length segment".into());
-            }
-            run.push(run[run.len() - 1] + d.len());
-            dirs.push(d.normalized());
-        }
-        let total = run[run.len() - 1];
-        // path points first, so that a mark close to one gives way
-        let mut marks: Vec<(f64, Option<usize>)> = run.iter().enumerate().map(|(k, l)| (l / total, Some(k))).collect();
-        let evenly = |n: usize| (1..n).map(move |k| (k as f64 / n as f64, None));
-        marks.extend(evenly((self.twist.abs() / TAU * self.steps as f64).ceil() as usize));
-        marks.extend(self.at.iter().map(|t| (*t, None)));
-        if self.sections.len() > 2 {
-            marks.extend(evenly((self.sections.len() - 1) * (self.steps / 4).max(2)));
-        }
-        if self.scale.len() > 2 {
-            marks.extend(evenly((self.scale.len() - 1) * (self.steps / 4).max(2)));
-        }
-        marks.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let mut stops: Vec<(f64, Option<usize>)> = vec![];
-        for m in marks {
-            match stops.last_mut().filter(|s| m.0 - s.0 < 1e-5 && (s.1.is_none() || m.1.is_none())) {
-                Some(s) => {
-                    if m.1.is_some() {
-                        *s = m;
-                    }
-                }
-                None => stops.push(m),
-            }
-        }
-        let up = v3(0.0, 0.0, 1.0);
-        let mut s = up.cross(dirs[0]);
-        if s.len() < 1e-9 {
-            if self.upright {
-                return Err("upright keeps the outline plumb along a slope; this path is vertical, leave the word out".into());
-            }
-            s = v3(0.0, -1.0, 0.0).cross(dirs[0]) * -1.0;
-        }
-        let mut s = s.normalized();
-        let mut w = dirs[0].cross(s);
-        let evenly_at: Vec<f64> = (0..self.scale.len()).map(|k| k as f64 / (self.scale.len() - 1).max(1) as f64).collect();
-        let mut seg = 0;
-        let mut out = vec![];
-        for (t, joint) in stops {
-            let size = if self.scale.len() > 1 { through(&evenly_at, |j| self.scale[j], t) } else { 1.0 };
-            let (sn, cs) = (self.twist * t).sin_cos();
-            let outline: Vec<V2> = (0..self.sections[0].len())
-                .map(|i| {
-                    let q = match self.sections {
-                        [one] => one[i],
-                        many => v2(through(self.at, |j| many[j][i].x, t), through(self.at, |j| many[j][i].y, t)),
-                    } * size;
-                    v2(q.x * cs - q.y * sn, q.x * sn + q.y * cs)
-                })
-                .collect();
-            let (v, din, dout) = match joint {
-                Some(k) => (p[k], dirs[k.saturating_sub(1)], dirs[k.min(dirs.len() - 1)]),
-                None => (p[seg] + dirs[seg] * (t * total - run[seg]), dirs[seg], dirs[seg]),
-            };
-            let ring = if self.upright {
-                let left = |d: V3| -> Result<V3, String> {
-                    let h = v3(-d.y, d.x, 0.0);
-                    if h.len() < 1e-6 {
-                        return Err("upright keeps the outline plumb along a slope; part of this path is vertical".into());
-                    }
-                    Ok(h.normalized())
-                };
-                let (a, b) = (left(din)?, left(dout)?);
-                let fold = 1.0 + a.dot(b);
-                if fold < 1e-6 {
-                    return Err("path folds back on itself".into());
-                }
-                let side = (a + b) * (1.0 / fold);
-                outline.iter().map(|q| v + side * q.x + up * q.y).collect()
-            } else {
-                let n = din + dout;
-                if n.len() < 1e-9 {
-                    return Err("path folds back on itself".into());
-                }
-                let n = n.normalized();
-                outline
-                    .iter()
-                    .map(|q| {
-                        let o = s * q.x + w * q.y;
-                        v + o - din * (o.dot(n) / din.dot(n))
-                    })
-                    .collect()
-            };
-            out.push((outline, ring));
-            if let Some(k) = joint.filter(|k| *k > 0 && *k < dirs.len()) {
-                s = super::build::rotate_to(dirs[k - 1], dirs[k], s);
-                w = super::build::rotate_to(dirs[k - 1], dirs[k], w);
-                seg = k;
-            }
-        }
-        Ok(out)
-    }
 }
