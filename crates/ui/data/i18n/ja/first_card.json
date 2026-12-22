@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "全レイヤーの概算費用と階ごとの数量を XLSX ブックとして保存",
  "first_card.card.estimate_file": "見積",
  "first_card.card.saved": "{file} を保存しました",
- "first_card.card.failed": "保存できませんでした: {e}"
+ "first_card.card.failed": "保存できませんでした: {e}",
+ "first_card.card.more": "手順",
+ "first_card.card.less": "閉じる"
 }
