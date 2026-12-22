@@ -764,6 +764,7 @@ pub fn mass_delete_of(m: &Model, t: &Tally) -> Option<MassDelete> {
     if t.size.deleted == 0 {
         return None;
     }
+    let _ = std::io::Write::write_all(&mut std::io::stderr(), format!("PROBE per(deleted,created) {:?}\n", t.per).as_bytes());
     let per: Vec<(usize, usize)> = super::rows::ELEMENT_TABLES
         .iter()
         .map(|t_| {

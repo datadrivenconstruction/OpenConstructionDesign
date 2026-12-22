@@ -178,6 +178,36 @@ pub(super) fn pair(old: &[One], new: &[One], busy: &HashSet<u64>) -> Vec<Option<
     of.into_iter().map(|i| i.filter(|i| times.get(i) == Some(&1) && !doubt.contains(i))).collect()
 }
 
+/// Probe only: why [`pair`] left each run without a partner.
+pub(super) fn why(old: &[One], new: &[One], busy: &HashSet<u64>, of: &[Option<usize>]) -> Vec<String> {
+    let (of_old, of_new) = places(old, new);
+    let (was, now) = (alone(old), alone(new));
+    let mut out = vec![];
+    for (j, n) in new.iter().enumerate().filter(|(j, _)| of.get(*j).copied().flatten().is_none()) {
+        let key = match n.key {
+            None => "no key".to_string(),
+            Some(k) if busy.contains(&k) => "key busy".to_string(),
+            Some(k) if now.get(&k) != Some(&Some(j)) => "key on several new".to_string(),
+            Some(k) => match was.get(&k).copied() {
+                None => "key on no old".to_string(),
+                Some(None) => "key on several old".to_string(),
+                Some(Some(i)) => format!(
+                    "key on old {i}: same class {}, on its place {}, ends stay {}",
+                    old[i].class == n.class,
+                    of_new[j].contains(&i),
+                    stays(&old[i].points, &n.points),
+                ),
+            },
+        };
+        let theirs: Vec<usize> = of_new[j].iter().map(|&i| of_old[i].len()).collect();
+        out.push(format!("new {j} class {:x} key {:?} places {:?} (theirs {theirs:?}): {key}", n.class, n.key, of_new[j]));
+    }
+    for (i, o) in old.iter().enumerate().filter(|(i, _)| !of.contains(&Some(*i))) {
+        out.push(format!("old {i} class {:x} key {:?} places {:?}: unpaired", o.class, o.key, of_old[i]));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

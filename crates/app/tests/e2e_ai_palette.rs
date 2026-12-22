@@ -73,6 +73,7 @@ fn apply_draft_is_the_panels_apply_and_nothing_else_moves_the_model() {
     // the card was never on screen: the first pick opens it and writes nothing
     draft_pick(&mut app, "apply");
     assert_eq!(live_hash(&app.ed.model), before, "the first pick only opens the card");
+    let _ = std::io::Write::write_all(&mut std::io::stderr(), format!("PROBE pick 1: on screen {}\n", ddc_app::ai::ui::card_on_screen()).as_bytes());
     let ctx = ddc_ui::theme::headless_ctx();
     app.sh.theme.apply(&ctx);
     let _ = ctx.run(egui::RawInput::default(), |c| ddc_app::ai::ui::show(&mut app, c));
@@ -80,6 +81,14 @@ fn apply_draft_is_the_panels_apply_and_nothing_else_moves_the_model() {
 
     // the second pick applies the card that was shown
     draft_pick(&mut app, "apply");
+    let rows = with_session(|s| s.as_ref().and_then(|u| u.plan().map(|p| (p.scan.total, p.items.len()))));
+    let can = with_session(|s| s.as_ref().map(|u| u.can_apply()));
+    let text = format!(
+        "PROBE pick 2: on screen {} can apply {can:?} rows and items {rows:?} apply job busy {}\n",
+        ddc_app::ai::ui::card_on_screen(),
+        ddc_app::ai::apply_job::busy(),
+    );
+    let _ = std::io::Write::write_all(&mut std::io::stderr(), text.as_bytes());
     assert_ne!(live_hash(&app.ed.model), before, "Apply draft wrote the draft");
 
     // one undo step takes it back, like the panel's Apply

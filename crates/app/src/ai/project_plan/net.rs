@@ -328,6 +328,30 @@ pub(super) fn sync(
         let busy: HashSet<u64> = kept.iter().filter_map(|(_, j)| whats[*j].and_then(|w| w.1)).collect();
         same::pair(&old, &new, &busy)
     };
+    if !left.is_empty() || !gone.is_empty() {
+        let busy: HashSet<u64> = kept.iter().filter_map(|(_, j)| whats[*j].and_then(|w| w.1)).collect();
+        let mut text = format!(
+            "PROBE net {what}: kept {} left {} by hand {} open {} old {} left without what {}\n",
+            kept.len(), left.len(), gone.len(), open.len(), old.len(),
+            left.iter().filter(|(_, r)| r.what.is_none()).count(),
+        );
+        for (i, (rel, r)) in left.iter().enumerate().filter(|(i, _)| !known.contains(i)) {
+            text += &format!("PROBE  left {i} rel {rel} run {} what {:?}: not offered\n", r.id, r.what);
+        }
+        for line in same::why(&old, &new, &busy, &of) {
+            text += &format!("PROBE  {line}\n");
+        }
+        for (k, o) in old.iter().enumerate().filter(|(k, _)| !of.contains(&Some(*k))) {
+            let run = cx.ed.model.mep_run(left[known[k]].1.id);
+            let at = run.map(|s| format!("{} level {}", names.get(&s.system).cloned().unwrap_or_default(), s.level));
+            text += &format!("PROBE  old {k} is {:?} class {:x}\n", at.ok(), o.class);
+        }
+        for (n, &j) in open.iter().enumerate().filter(|(n, _)| of.get(*n).copied().flatten().is_none()) {
+            let s = &specs[j];
+            text += &format!("PROBE  new {n} is {} level {} {}\n", name_of(build.runs[j].0), s.level, s.section.domain.name());
+        }
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), text.as_bytes());
+    }
     let to: Vec<Option<usize>> = of.into_iter().map(|i| i.map(|i| known[i])).collect();
     // a number of this project that goes is not given to another run of the same revision
     let all = cx.ed.model.mep_runs(None)?;

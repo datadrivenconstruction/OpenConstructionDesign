@@ -1321,6 +1321,31 @@ fn h09_a_ten_storey_timber_building_is_timber_above_ground() {
     let concrete = "LOWER(l.material) LIKE '%concrete%'";
     let concrete_floors = q(&format!(
         "SELECT COUNT(DISTINCT s.id) FROM slab s JOIN slab_type_layer l ON l.stype=s.stype JOIN level v ON v.id=s.level          WHERE {concrete} AND v.elevation > (SELECT MIN(elevation) FROM level)"));
+    if concrete_floors != 0 {
+        let ids = format!(
+            "SELECT s.id FROM slab s JOIN slab_type_layer l ON l.stype=s.stype JOIN level v ON v.id=s.level \
+             WHERE {concrete} AND v.elevation > (SELECT MIN(elevation) FROM level)"
+        );
+        let mut text = diag_rows(&ed, &format!("SELECT * FROM slab WHERE id IN ({ids})"));
+        text += &diag_rows(&ed, &format!("SELECT * FROM slab_type_layer WHERE stype IN (SELECT stype FROM slab WHERE id IN ({ids}))"));
+        text += &diag_rows(&ed, "SELECT * FROM level ORDER BY elevation");
+        // the generator's record of the row: "rel slab id intent row", the rel names its slot
+        let mut st = ed.model.sql().prepare("SELECT key, CAST(value AS TEXT) FROM prop WHERE ref=0").unwrap();
+        let props: Vec<(String, String)> = st
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?.unwrap_or_default())))
+            .unwrap()
+            .map(|x| x.unwrap())
+            .collect();
+        let mut st = ed.model.sql().prepare(&ids).unwrap();
+        for id in st.query_map([], |r| r.get::<_, i64>(0)).unwrap().map(|x| x.unwrap()) {
+            for (key, value) in &props {
+                for line in value.lines().filter(|l| l.contains(&format!(" slab {id} "))) {
+                    text += &format!("\nPROBE slab {id} made by {key}: {line}");
+                }
+            }
+        }
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), format!("PROBE h09\n{text}\n").as_bytes());
+    }
     assert_eq!(concrete_floors, 0, "concrete slabs above the ground floor");
     let concrete_frame = q("SELECT COUNT(*) FROM (SELECT mtype FROM col UNION ALL SELECT mtype FROM beam) e JOIN member_type t ON t.id=e.mtype WHERE LOWER(t.material) LIKE '%concrete%'");
     assert_eq!(concrete_frame, 0, "concrete columns or beams");
