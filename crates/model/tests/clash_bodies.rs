@@ -227,6 +227,69 @@ fn a_body_in_the_hollow_of_another_is_no_clash() {
     assert_eq!(deep(&block, &block.clone()), 1);
 }
 
+/// A part of a body that lies wholly in another is found though the other parts stick out of it;
+/// a part in its hollow is free.
+#[test]
+fn a_part_inside_another_body_is_a_clash_though_the_rest_sticks_out() {
+    let with = |mut a: Body, b: Body| {
+        let n = a.pos.len() as u32;
+        a.pos.extend(b.pos);
+        a.tri.extend(b.tri.iter().map(|t| t.map(|i| i + n)));
+        a
+    };
+    let one = std::slice::from_ref;
+    let deep = |a: &Body, b: &Body| {
+        let there = clash_deep(one(a), one(b), 0.001, 9);
+        assert_eq!(there.len(), clash_deep(one(b), one(a), 0.001, 9).len(), "from the other side");
+        there.first().map(|h| (h.min, h.max))
+    };
+    let block = cuboid([0.0; 3], [1.0; 3]);
+    let anchor = cuboid([0.4, 0.4, 0.4], [0.6, 0.6, 0.6]);
+    // the head stands above the block and reaches past its side
+    let head = cuboid([0.4, 0.4, 1.5], [3.0, 0.6, 1.7]);
+    assert_eq!(deep(&with(head.clone(), anchor.clone()), &block), Some(([0.4; 3], [0.6; 3])));
+    assert_eq!(deep(&with(anchor.clone(), head.clone()), &block), Some(([0.4; 3], [0.6; 3])));
+    // each corner of each triangle on its own, as a drawn mesh has them
+    let loose = |b: &Body| Body {
+        pos: b.tri.iter().flatten().map(|&i| b.pos[i as usize]).collect(),
+        tri: (0..b.tri.len() as u32).map(|k| [3 * k, 3 * k + 1, 3 * k + 2]).collect(),
+    };
+    assert!(deep(&loose(&with(head.clone(), anchor.clone())), &block).is_some());
+    // a block with a cavity: free in it, not in its wall
+    let mut cavity = cuboid([0.2; 3], [0.8; 3]);
+    cavity.tri.iter_mut().for_each(|t| t.swap(1, 2));
+    let hollow = with(block.clone(), cavity);
+    assert_eq!(deep(&with(head.clone(), anchor), &hollow), None);
+    assert!(deep(&with(head, cuboid([0.05, 0.4, 0.4], [0.15, 0.6, 0.6])), &hollow).is_some());
+}
+
+/// Equal bodies shifted along each other have all their long faces flush, so no edge goes through
+/// a face; the shared part is a clash all the same. End to end they only touch.
+#[test]
+fn flush_bodies_that_overlap_are_a_clash() {
+    let bar = |from: f64, to: f64| cuboid([from, 0.0, 0.0], [to, 0.3, 0.3]);
+    let turned = |mut b: Body| {
+        let k = std::f64::consts::FRAC_1_SQRT_2;
+        b.pos.iter_mut().for_each(|p| *p = [k * (p[0] - p[1]), k * (p[0] + p[1]), p[2]]);
+        b
+    };
+    let count = |a: &Body, b: &Body| clash_deep(std::slice::from_ref(a), std::slice::from_ref(b), 0.001, 9).len();
+    for (from, want) in [(4.0, 1), (5.9, 1), (6.0, 0), (5.9995, 0)] {
+        let (a, b) = (bar(0.0, 6.0), bar(from, 10.0));
+        assert_eq!(count(&a, &b), want, "from {from}");
+        assert_eq!(count(&turned(a), &turned(b)), want, "turned, from {from}");
+    }
+    // half a millimetre narrower one way and wider the other: every edge misses every face
+    let snug = |from: f64| cuboid([from, 0.0005, -0.0005], [10.0, 0.2995, 0.3005]);
+    for (from, want) in [(4.0, 1), (6.0, 0)] {
+        assert_eq!(count(&bar(0.0, 6.0), &snug(from)), want, "snug, from {from}");
+        assert_eq!(count(&turned(bar(0.0, 6.0)), &turned(snug(from))), want, "snug and turned, from {from}");
+    }
+    // side by side, half a millimetre into each other
+    let beside = cuboid([0.0, 0.2995, 0.0], [6.0, 0.6, 0.3]);
+    assert_eq!(count(&turned(bar(0.0, 6.0)), &turned(beside)), 0);
+}
+
 /// Strips that meet or cross are one body in concrete, whatever their depths; one laid along
 /// another is a clash.
 #[test]
