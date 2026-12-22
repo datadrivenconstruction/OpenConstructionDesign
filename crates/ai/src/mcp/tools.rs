@@ -189,7 +189,7 @@ pub fn compact_list_json() -> &'static J {
             "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}, "arguments": {"type": "object"}}, "required": ["name"], "additionalProperties": false},
             "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}}));
         tools.push(json!({"name": USE_TOOLS,
-            "description": format!("Run up to {BATCH_MAX} independent editor tools in one request, in the order given. Each entry of results is that tool's own reply; one failure stops no other call. Use it for many small edits or reads."),
+            "description": format!("Run up to {BATCH_MAX} independent editor tools in one request, in the order given. Each entry of results is that tool's own reply; one failure stops no other call. Pictures follow the results as image blocks, each after a line with the index of its call. Use it for many small edits or reads."),
             "inputSchema": {"type": "object", "properties": {"calls": {"type": "array", "maxItems": BATCH_MAX, "items": {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}, "arguments": {"type": "object"}}, "required": ["name"], "additionalProperties": false}}}, "required": ["calls"], "additionalProperties": false},
             "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}}));
         J::Array(tools)

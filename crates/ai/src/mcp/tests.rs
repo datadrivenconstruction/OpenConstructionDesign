@@ -14,7 +14,8 @@ use std::time::{Duration, Instant};
 
 const TOKEN: &str = "right-token";
 
-/// Answers with the call's name; `view_snapshot` adds an image, `get_plan` fails with hostile text.
+/// Answers with the call's name; `view_snapshot` adds an image (`bytes` sets its size), `pad` makes
+/// the text longer, `get_plan` fails with hostile text.
 fn worker(rx: mpsc::Receiver<McpCall>, seen: Arc<AtomicUsize>) {
     thread::spawn(move || {
         while let Ok(call) = rx.recv() {
@@ -29,10 +30,17 @@ fn worker(rx: mpsc::Receiver<McpCall>, seen: Arc<AtomicUsize>) {
                 J::String(call.name.clone()),
                 J::String(call.client.clone())
             ));
+            if let Some(n) = call.args["pad"].as_u64() {
+                out = ToolOutcome::ok(format!("{},\"pad\":\"{}\"}}", tools::FENCE, "x".repeat(n as usize)));
+            }
             if call.name == "view_snapshot" {
+                let bytes = match call.args["bytes"].as_u64() {
+                    Some(n) => vec![7; n as usize],
+                    None => vec![1, 2, 3],
+                };
                 out.images.push(ImageData {
                     mime: "image/png",
-                    bytes: Arc::new(vec![1, 2, 3]),
+                    bytes: Arc::new(bytes),
                     width: 1,
                     height: 1,
                 });
@@ -1027,8 +1035,29 @@ fn compact_list_finds_describes_and_runs_every_tool() {
     assert_eq!(seen.load(Ordering::SeqCst), before + 1);
 }
 
-/// `use_tools`: each entry is exactly the `result` of a lone call of that tool, in order; a
-/// refused entry stops no other; the batch has a size limit.
+/// `(content blocks, parsed first text)` of a `use_tools` reply.
+fn batch_of(c: &Client, calls: &[J]) -> (Vec<J>, J) {
+    let r = c.request("tools/call", json!({"name": tools::USE_TOOLS, "arguments": {"calls": calls}})).unwrap();
+    assert_eq!(r.status, 200);
+    let v = r.json();
+    let content = v["result"]["content"].as_array().unwrap().clone();
+    let batch = serde_json::from_str(content[0]["text"].as_str().unwrap()).unwrap();
+    (content, batch)
+}
+
+/// The entry of call `i` with its image blocks put back where a lone call has them.
+fn whole_entry(content: &[J], batch: &J, i: usize) -> J {
+    let mut got = batch["results"][i]["result"].clone();
+    for b in content.iter().filter(|b| b["type"] == "image" && b["_meta"]["ddc.editor/call"] == json!(i)) {
+        let mut b = b.clone();
+        b.as_object_mut().unwrap().remove("_meta");
+        got["content"].as_array_mut().unwrap().push(b);
+    }
+    got
+}
+
+/// `use_tools`: each entry with its pictures is exactly the `result` of a lone call of that tool,
+/// in order; pictures are image blocks of the reply, never base64 inside the text; a refused entry stops no other; the batch has a size limit.
 #[test]
 fn a_batch_answers_every_call_like_a_lone_call() {
     let (_h, c, seen) = start();
@@ -1039,14 +1068,21 @@ fn a_batch_answers_every_call_like_a_lone_call() {
         .collect();
     let before = seen.load(Ordering::SeqCst);
     let calls: Vec<J> = names.iter().map(|n| json!({"name": n, "arguments": {}})).collect();
-    let (batch, is_error) = c.tool(tools::USE_TOOLS, json!({"calls": calls}));
-    assert!(!is_error, "{batch}");
+    let (content, batch) = batch_of(&c, &calls);
     let results = batch["results"].as_array().unwrap();
     assert_eq!(results.len(), names.len());
     for (i, r) in results.iter().enumerate() {
         assert_eq!(r["name"], names[i]);
-        assert_eq!(r["result"], lone[i], "entry {i}");
+        assert_eq!(whole_entry(&content, &batch, i), lone[i], "entry {i}");
     }
+    let pictures: Vec<&J> = content.iter().filter(|b| b["type"] == "image").collect();
+    assert_eq!(pictures.len(), 1);
+    assert_eq!(pictures[0]["_meta"]["ddc.editor/call"], 1, "the picture names its call");
+    let data = pictures[0]["data"].as_str().unwrap();
+    assert!(!content[0]["text"].as_str().unwrap().contains(data), "no picture inside the text");
+    let label: J = serde_json::from_str(content[1]["text"].as_str().unwrap()).unwrap();
+    assert_eq!((&label["call"], &label["tool"]), (&json!(1), &json!("view_snapshot")));
+    assert!(batch.get("left_out").is_none(), "{batch}");
     assert_eq!(seen.load(Ordering::SeqCst), before + names.len(), "the editor ran each call once");
 
     let before = seen.load(Ordering::SeqCst);
@@ -1070,6 +1106,103 @@ fn a_batch_answers_every_call_like_a_lone_call() {
         assert!(is_error);
         assert_eq!(seen.load(Ordering::SeqCst), before, "a refused batch runs nothing");
     }
+}
+
+/// The whole reply of a batch stays under its size, and it names the replies and pictures that
+/// did not fit; the others arrive complete.
+#[test]
+fn a_batch_reply_is_capped_and_names_what_it_left_out() {
+    let cap = 40_000;
+    let (_h, c, seen) = start_with(McpLimits { max_batch_reply: cap, ..McpLimits::default() });
+    let calls = [
+        json!({"name": "get_context", "arguments": {}}),
+        json!({"name": "view_snapshot", "arguments": {"bytes": 9_000}}),
+        json!({"name": "get_context", "arguments": {"pad": 60_000}}),
+        json!({"name": "view_snapshot", "arguments": {"bytes": 30_000}}),
+        json!({"name": "get_context", "arguments": {}}),
+    ];
+    let lone: Vec<J> = calls.iter().map(|p| c.request("tools/call", p.clone()).unwrap().json()["result"].clone()).collect();
+    let before = seen.load(Ordering::SeqCst);
+    let r = c.request("tools/call", json!({"name": tools::USE_TOOLS, "arguments": {"calls": calls}})).unwrap();
+    assert!(r.body.len() <= cap, "{} bytes", r.body.len());
+    let (content, batch) = batch_of(&c, &calls);
+    assert_eq!(seen.load(Ordering::SeqCst), before + 2 * calls.len());
+    assert_eq!(batch["left_out"]["replies"], json!([2]), "{batch}");
+    assert_eq!(batch["left_out"]["pictures"], json!([3]), "{batch}");
+    assert!(batch["left_out"]["note"].as_str().unwrap().contains("never repeat a write"));
+    for i in [0, 1, 4] {
+        assert_eq!(whole_entry(&content, &batch, i), lone[i], "entry {i}");
+    }
+    let stub: J = serde_json::from_str(batch["results"][2]["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(stub["status"], "left_out", "{stub}");
+    assert_eq!(batch["results"][2]["result"]["isError"], false, "the call itself did not fail");
+    assert_eq!(content.iter().filter(|b| b["type"] == "image").count(), 1);
+}
+
+/// A batch pays for each of its calls; one that cannot pay runs nothing and says when to return.
+#[test]
+fn a_batch_pays_the_rate_limit_for_every_call() {
+    let (_h, c, seen) = start_with(McpLimits {
+        rate_per_s: 0.5,
+        rate_burst: 60.0,
+        ..McpLimits::default()
+    });
+    let ask = |n: usize| {
+        let calls = vec![json!({"name": "get_context"}); n];
+        c.request("tools/call", json!({"name": tools::USE_TOOLS, "arguments": {"calls": calls}})).unwrap()
+    };
+    assert_eq!(ask(50).status, 200);
+    assert_eq!(seen.load(Ordering::SeqCst), 50);
+    let second = ask(50);
+    assert_eq!(second.status, 429);
+    let wait: u64 = second.header("Retry-After").unwrap().parse().unwrap();
+    assert!(wait > 1, "{wait} s would not be enough");
+    assert_eq!(seen.load(Ordering::SeqCst), 50, "a refused batch runs nothing");
+
+    let (_h, c, _) = start_with(McpLimits {
+        rate_per_s: 0.5,
+        rate_burst: 3.0,
+        ..McpLimits::default()
+    });
+    let calls = vec![json!({"name": "get_context"}); 5];
+    let (_, batch) = batch_of(&c, &calls);
+    assert_eq!(batch["results"].as_array().unwrap().len(), 5, "a full bucket carries any batch");
+    assert_eq!(c.request("tools/list", json!({})).unwrap().status, 429, "its calls are paid later");
+}
+
+/// One deadline for the batch: when it passes, every call the worker has not started goes back,
+/// and exactly the calls that ran have an answer.
+#[test]
+fn a_batch_has_one_deadline_for_all_its_calls() {
+    let (tx, rx) = mpsc::channel::<McpCall>();
+    let ran = Arc::new(AtomicUsize::new(0));
+    let count = ran.clone();
+    thread::spawn(move || {
+        while let Ok(call) = rx.recv() {
+            if call.gate.start() {
+                count.fetch_add(1, Ordering::SeqCst);
+                thread::sleep(Duration::from_millis(60));
+                let _ = call.reply.send(ToolOutcome::ok(format!("{},\"ran\":true}}", tools::FENCE)));
+            }
+        }
+    });
+    let h = serve_with(
+        McpConfig { port: 0, token: Secret::new(TOKEN) },
+        McpLimits { call_wait: Duration::from_millis(150), ..McpLimits::default() },
+        tx,
+    )
+    .unwrap();
+    let c = Client::new(h.port(), TOKEN);
+    let calls = vec![json!({"name": "get_context"}); 12];
+    let (_, batch) = batch_of(&c, &calls);
+    let states: Vec<bool> = batch["results"].as_array().unwrap().iter().map(|r| r["result"]["isError"] == false).collect();
+    let answered = states.iter().filter(|ok| **ok).count();
+    assert_eq!(states.len(), 12);
+    assert!(answered < 12, "the wait began again for every call: {states:?}");
+    assert_eq!(answered, ran.load(Ordering::SeqCst), "{states:?}");
+    assert!(!states[11], "{states:?}");
+    let last: J = serde_json::from_str(batch["results"][11]["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(last["status"], "busy", "{last}");
 }
 
 /// The compact list carries the batch tool, and it is a meta tool like the other three.

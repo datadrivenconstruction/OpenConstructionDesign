@@ -107,15 +107,14 @@ impl Rig {
         assert!(self.session.wait_idle(&mut self.ed, WAIT));
     }
 
-    /// The card's picture of `actor`'s draft newer than revision `after`, once it has arrived.
+    /// The card's picture of `actor`'s draft newer than revision `after`, once it has arrived and
+    /// shows every write.
     fn draft_after(&mut self, actor: &str, after: u64) -> Arc<AgentDraftView> {
-        // the worker draws a card at most every 100 ms and the timer draws the last one
-        std::thread::sleep(Duration::from_millis(150));
-        self.tick();
         let until = Instant::now() + WAIT;
         loop {
             self.tick();
-            if let Some(d) = self.session.agent_draft(actor).filter(|d| d.rev > after) {
+            let current = self.session.agent_cards_current();
+            if let Some(d) = self.session.agent_draft(actor).filter(|d| current && d.rev > after) {
                 return d.clone();
             }
             assert!(Instant::now() < until, "no draft picture for {actor}");
@@ -1191,7 +1190,7 @@ fn applying_an_agent_draft_leaves_the_wall_end_remark() {
 
 /// 200 walls in one draft, one call each: the 200th call must cost what the first did (before,
 /// every call rolled the copy back and replayed the whole draft), and the same 200 calls sent as
-/// four `use_tools` batches answer the same, call by call, and draw the card once per batch.
+/// four `use_tools` batches answer the same, call by call, and draw the card by time, not by call.
 #[test]
 fn a_call_costs_the_same_on_the_two_hundredth_wall_and_a_batch_answers_alike() {
     let mut seq = Rig::new();
@@ -1222,11 +1221,18 @@ fn a_call_costs_the_same_on_the_two_hundredth_wall_and_a_batch_answers_alike() {
 
     let mut bat = Rig::new();
     let mut at = 0usize;
+    let mut took = Duration::ZERO;
     for chunk in 0..4u32 {
+        if chunk > 0 {
+            // each of the 50 calls costs a rate token, 40 come back a second
+            bat.idle(1400);
+        }
         let calls: Vec<J> = (0..50u32)
             .map(|k| json!({"name": "create_elements", "arguments": new_wall(f64::from(chunk * 50 + k) + 1.0)}))
             .collect();
+        let began = Instant::now();
         let (batch, is_error) = bat.call(mcp::tools::USE_TOOLS, json!({"calls": calls}));
+        took += began.elapsed();
         assert!(!is_error, "{batch}");
         for entry in batch["results"].as_array().expect("a result per call") {
             let text = entry["result"]["content"][0]["text"].as_str().expect("the tool's text");
@@ -1238,7 +1244,9 @@ fn a_call_costs_the_same_on_the_two_hundredth_wall_and_a_batch_answers_alike() {
     assert_eq!(at, 200);
     let d = bat.draft_of(ACTOR);
     assert_eq!(d.ops.len(), 200);
-    assert!(d.rev <= 10, "the card was drawn {} times for 4 batches; one draw per call would be 200", d.rev);
+    // one picture per 100 ms, and per batch its first write and its last
+    let most = u64::try_from(took.as_millis()).unwrap() / 100 + 8;
+    assert!(d.rev <= most, "the card was drawn {} times in {took:?}, at most {most} expected", d.rev);
     seq.apply(ACTOR).unwrap();
     bat.apply(ACTOR).unwrap();
     assert_eq!(count(&seq.ed.model, "wall"), 201);
@@ -1298,4 +1306,85 @@ fn the_card_is_current_at_every_flush_point_after_a_quick_series() {
     // a message of the person: Apply names the card it saw and lands every write
     rig.apply(ACTOR).unwrap();
     assert_eq!(count(&rig.ed.model, "wall"), 16);
+}
+
+/// The person presses Apply on the old card after the agent got "queued" for a newer write and
+/// before the card shows it. The Apply waits for the card, and then every write lands.
+#[test]
+fn an_apply_before_the_card_shows_the_last_write_loses_nothing() {
+    let mut r = Rig::new();
+    let until = Instant::now() + WAIT;
+    let mut writes = 0u32;
+    // the write after a drawn one falls into the gap; a slow machine may need a few tries
+    let old = loop {
+        writes += 1;
+        assert!(writes <= 60, "no write was answered before its card was drawn");
+        let (reply, is_error) = r.call("create_elements", new_wall(f64::from(writes)));
+        assert!(!is_error, "{reply}");
+        assert_eq!(reply["queued"], true, "{reply}");
+        while r.session.agent_active() {
+            r.tick();
+            assert!(Instant::now() < until, "the call never ended");
+        }
+        let card = r.session.agent_draft(ACTOR).cloned();
+        if let Some(d) = card.filter(|d| d.ops.len() < writes as usize) {
+            break d;
+        }
+    };
+    // nothing is pumped from here to the Apply: this is what the person's click meets
+    assert!(!r.session.agent_ready(), "Apply is offered on a card without the last write");
+    let res = r.session.apply_agent_draft(&mut r.ed, ACTOR, old.rev);
+    assert!(matches!(res, Err(AiError::Busy)), "{res:?}");
+    assert_eq!(count(&r.ed.model, "wall"), 1, "nothing lands from the old card");
+
+    r.settle();
+    assert!(r.session.agent_ready());
+    let d = r.session.agent_draft(ACTOR).cloned().expect("the card");
+    assert!(d.rev > old.rev);
+    assert_eq!(d.ops.len(), writes as usize, "the card shows every queued write");
+    r.session.apply_agent_draft(&mut r.ed, ACTOR, d.rev).unwrap();
+    r.settle();
+    assert_eq!(count(&r.ed.model, "wall"), 1 + i64::from(writes), "every queued write landed");
+    let (status, _) = r.call(mcp::tools::DRAFT_STATUS, json!({}));
+    assert_eq!(status["last"]["state"], "applied", "{status}");
+}
+
+/// While a long batch runs, its card is drawn on the way, not only after the last call.
+#[test]
+fn a_long_batch_shows_its_progress_on_the_card() {
+    let mut r = Rig::new();
+    let mut sizes = Vec::new();
+    for round in 0..4usize {
+        if round > 0 {
+            r.idle(1400);
+        }
+        let first = round * 50;
+        let calls: Vec<J> = (0..50)
+            .map(|k| {
+                let y = (first + k + 1) as f64;
+                let items: Vec<J> = (0..20).map(|n| f64::from(n) * 10.0).map(|x| json!({"a": [x, y], "b": [x + 5.0, y]})).collect();
+                json!({"name": "create_elements", "arguments": {"title": "Walls", "cat": "wall", "items": items}})
+            })
+            .collect();
+        let client = r.client.clone();
+        let job = std::thread::spawn(move || client.tool(mcp::tools::USE_TOOLS, json!({"calls": calls})));
+        let until = Instant::now() + WAIT;
+        while !job.is_finished() {
+            r.tick();
+            if let Some(d) = r.session.agent_draft(ACTOR) {
+                if sizes.last() != Some(&d.ops.len()) {
+                    sizes.push(d.ops.len());
+                }
+            }
+            assert!(Instant::now() < until, "the batch got no answer");
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        let (batch, is_error) = job.join().expect("the batch");
+        assert!(!is_error, "{batch}");
+        // the first calls may run before the rest is queued: they prove nothing
+        if sizes.iter().any(|n| (first + 5..first + 50).contains(n)) {
+            return;
+        }
+    }
+    panic!("the card stood still while each batch ran: {sizes:?}");
 }

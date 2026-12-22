@@ -157,6 +157,11 @@ impl CallGate {
             .is_ok()
     }
 
+    /// The client took this call back before the worker started it.
+    pub fn abandoned(&self) -> bool {
+        self.state.load(Ordering::SeqCst) == ABANDONED
+    }
+
     pub fn revoked(&self) -> bool {
         self.revoked.load(Ordering::SeqCst)
     }

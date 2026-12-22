@@ -35,6 +35,7 @@ const SESSION_ID_BYTES: usize = 16;
 /// Reads kept while the editor does not drain them; the oldest go first.
 const MAX_RESOURCE_READS: usize = crate::limits::MCP_RESOURCE_READS.us();
 const BIND_TRIES: usize = 8;
+const MAX_BATCH_REPLY: usize = crate::limits::MCP_BATCH_REPLY.us();
 
 #[derive(Clone, Debug)]
 pub struct McpLimits {
@@ -44,7 +45,9 @@ pub struct McpLimits {
     pub rate_per_s: f64,
     pub rate_burst: f64,
     pub read_timeout: Duration,
+    /// One deadline for a lone call and for a whole `use_tools` batch.
     pub call_wait: Duration,
+    pub max_batch_reply: usize,
 }
 
 impl Default for McpLimits {
@@ -57,6 +60,7 @@ impl Default for McpLimits {
             rate_burst: 80.0,
             read_timeout: Duration::from_secs(10),
             call_wait: Duration::from_secs(120),
+            max_batch_reply: MAX_BATCH_REPLY,
         }
     }
 }
@@ -76,6 +80,15 @@ struct Current {
 struct Bucket {
     tokens: f64,
     at: Instant,
+}
+
+impl Bucket {
+    fn refill(&mut self, limits: &McpLimits) {
+        let now = Instant::now();
+        let more = now.duration_since(self.at).as_secs_f64() * limits.rate_per_s;
+        self.tokens = (self.tokens + more).min(limits.rate_burst);
+        self.at = now;
+    }
 }
 
 struct Session {
@@ -250,16 +263,29 @@ impl Shared {
     }
 
     fn take_rate_token(&self) -> bool {
-        let now = Instant::now();
         let mut b = lock(&self.bucket);
-        let refill = now.duration_since(b.at).as_secs_f64() * self.limits.rate_per_s;
-        b.tokens = (b.tokens + refill).min(self.limits.rate_burst);
-        b.at = now;
+        b.refill(&self.limits);
         if b.tokens < 1.0 {
             return false;
         }
         b.tokens -= 1.0;
         true
+    }
+
+    /// The request paid for one call at the door; a batch pays for its other calls here, all or
+    /// none. `Err`: seconds until the same batch would pass. A batch above the burst runs from a
+    /// full bucket and leaves a debt.
+    pub(crate) fn charge_batch(&self, calls: usize) -> Result<(), u64> {
+        let extra = calls.saturating_sub(1) as f64;
+        let mut b = lock(&self.bucket);
+        b.refill(&self.limits);
+        let need = extra.min((self.limits.rate_burst - 1.0).max(0.0));
+        if b.tokens < need {
+            let wait = (need + 1.0 - b.tokens) / self.limits.rate_per_s;
+            return Err(wait.ceil().clamp(1.0, 3600.0) as u64);
+        }
+        b.tokens -= extra;
+        Ok(())
     }
 }
 

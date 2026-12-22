@@ -14,10 +14,11 @@ use ddc_model::{ElKey, RowKind};
 /// Ended drafts remembered per connection, for `draft_status`.
 const ENDED_KEPT: usize = 64;
 
-/// While an agent keeps writing, a card is drawn again at most this often. The last write of a
-/// series is drawn by the timer in `next_msg`, and at once before any other message (user input,
-/// Apply, Reject, a turn), before `draft_status`, `request_apply` and `changeset_commit`.
-const VIEW_GAP: Duration = Duration::from_millis(100);
+/// While an agent keeps writing, a card is drawn again once this much time has passed. The last
+/// write of a series is drawn by `draw_due_views`, and at once before any other message (user
+/// input, a turn), before `draft_status`, `request_apply` and `changeset_commit`. Until a card is
+/// drawn the UI knows it is behind (`FromWorker::AgentDrafts::late`) and refuses its Apply.
+pub(super) const VIEW_GAP: Duration = Duration::from_millis(100);
 
 /// What the agent reads with every queued write.
 pub fn queued_note(number: u32) -> String {
@@ -159,13 +160,12 @@ pub(super) struct Hot {
 #[derive(Default)]
 pub(super) struct AgentDrafts {
     hot: Option<Hot>,
-    /// Connections whose card was not drawn after a write because the next call was queued
-    /// already: it is drawn once, after the last call of the series.
+    /// Connections whose card does not show their last write yet (drawn less than `VIEW_GAP` ago).
     view_late: Vec<String>,
     last_view: Option<Instant>,
     /// True while the worker runs an agent's call (see `Core::on_mcp`).
     pub(super) in_mcp: bool,
-    /// A flush draws every card, however many calls are queued.
+    /// A flush draws every card, however recent the last picture is.
     flushing: bool,
     open: BTreeMap<String, AgentDraft>,
     ended: BTreeMap<String, (u32, &'static str)>,
@@ -241,6 +241,7 @@ impl Core {
         self.send(FromWorker::AgentDrafts {
             list,
             ack: self.drafts.ack,
+            late: !self.drafts.view_late.is_empty(),
         });
     }
 
@@ -250,18 +251,6 @@ impl Core {
             .get(actor)
             .map(|d| d.number)
             .filter(|n| *n > 0)
-    }
-
-    /// Another call of an agent waits in the inbox, with at most view updates in front of it.
-    /// What waits moves to `deferred` in the same order, so nothing is reordered.
-    pub(super) fn call_follows(&mut self) -> bool {
-        while let Ok(m) = self.rx.try_recv() {
-            self.deferred.push_back(m);
-        }
-        self.deferred
-            .iter()
-            .find(|m| !matches!(m, ToWorker::View(_)))
-            .is_some_and(|m| matches!(m, ToWorker::Mcp { .. }))
     }
 
     pub(super) fn hot_of(&self, actor: &str) -> bool {
@@ -299,18 +288,33 @@ impl Core {
         Some(VIEW_GAP.saturating_sub(since))
     }
 
+    /// Between two messages: a card whose time has come is drawn, however many calls are queued.
+    pub(super) fn draw_due_views(&mut self) {
+        if self.views_due() == Some(Duration::ZERO) {
+            self.flush_views(true);
+        }
+    }
+
     /// Draws the cards that were left out. `keep`: the copy stays on the draft for the next call.
+    /// A connection leaves `view_late` only after its card is drawn, so the UI is never told that
+    /// all cards are current while one is not.
     pub(super) fn flush_views(&mut self, keep: bool) {
-        let late = std::mem::take(&mut self.drafts.view_late);
         let (was_mcp, was_flush) = (self.drafts.in_mcp, self.drafts.flushing);
         self.drafts.in_mcp = keep;
         self.drafts.flushing = true;
-        for actor in late {
+        while let Some(actor) = self.drafts.view_late.first().cloned() {
             if self.drafts.open.contains_key(&actor) {
                 if let Err(e) = self.on_draft(&actor, true, |_| ()) {
                     self.send(FromWorker::Failed(e));
-                    self.send_drafts();
+                    // the old card lacks the last writes: an Apply of it would lose them
+                    if let Some(d) = self.drafts.open.get_mut(&actor) {
+                        d.view = None;
+                    }
                 }
+            }
+            if self.drafts.view_late.contains(&actor) {
+                self.drafts.view_late.retain(|a| *a != actor);
+                self.send_drafts();
             }
         }
         self.drafts.in_mcp = was_mcp;
@@ -328,7 +332,7 @@ impl Core {
     /// Runs `f` with this connection's draft on the copy, then the chat's plan comes back.
     /// `picture`: the card is drawn again afterwards and the UI hears of it.
     /// During an agent's call the copy may stay on the draft for the next call, and the card is
-    /// drawn at most once per `VIEW_GAP` (and once after the last of a queued series).
+    /// drawn at most once per `VIEW_GAP` (and once after the last of a series).
     fn on_draft<R>(
         &mut self,
         actor: &str,
@@ -393,11 +397,9 @@ impl Core {
         }
         let hold = self.drafts.in_mcp && out.is_ok() && chat_empty && !self.broken;
         let recent = self.drafts.last_view.is_some_and(|t| t.elapsed() < VIEW_GAP);
-        let defer = hold && !self.drafts.flushing && (recent || self.call_follows());
-        let mut late = false;
+        let defer = hold && !self.drafts.flushing && recent;
         if picture && out.is_ok() && d.history.is_none() {
             if defer && !self.plan.items.is_empty() {
-                late = true;
                 if !self.drafts.view_late.iter().any(|a| a == actor) {
                     self.drafts.view_late.push(actor.to_string());
                 }
@@ -448,7 +450,7 @@ impl Core {
         } else {
             self.restore_chat_plan(chat);
         }
-        if picture && !late {
+        if picture {
             self.send_drafts();
         }
         out

@@ -9,6 +9,7 @@ use super::wire::{decode_header_value, Head, Resp};
 use super::{CallGate, McpCall};
 use crate::catalog;
 use crate::convo::ToolOutcome;
+use crate::provider::ImageData;
 use crate::registry::{self, CmdError};
 use crate::skills;
 use crate::J;
@@ -26,6 +27,15 @@ const KEY_CLIENT: &str = "io.modelcontextprotocol/clientInfo";
 const KEY_CAPS: &str = "io.modelcontextprotocol/clientCapabilities";
 const KEY_SERVER: &str = "io.modelcontextprotocol/serverInfo";
 const KEY_FLAGGED: &str = "ddc.editor/flagged";
+/// On an image block of a batch: the index of the call it belongs to.
+const KEY_CALL: &str = "ddc.editor/call";
+
+/// Bytes of a batch reply kept free per call for the notes on what was left out.
+const BATCH_NOTE_ROOM: usize = 2048;
+/// Bytes around the base64 of one picture: its label and the block itself.
+const PICTURE_FRAME: usize = 512;
+/// Characters of a tool name that a note repeats.
+const NOTE_NAME: usize = 80;
 
 const PARSE_ERROR: i64 = -32700;
 const INVALID_REQUEST: i64 = -32600;
@@ -35,6 +45,7 @@ const INTERNAL_ERROR: i64 = -32603;
 const HEADER_MISMATCH: i64 = -32020;
 const UNSUPPORTED_VERSION: i64 = -32022;
 const RESOURCE_NOT_FOUND: i64 = -32002;
+const RATE_LIMITED: i64 = -32000;
 
 const LIST_TTL_MS: u64 = 300_000;
 const UNNAMED: &str = "unnamed";
@@ -173,7 +184,8 @@ fn era_of(head: &Head, id: &J, method: &str, params: &J) -> Result<Era, Resp> {
     Ok(Era::Modern)
 }
 
-fn result(id: &J, era: Era, mut value: Map<String, J>) -> Resp {
+/// The `result` of a request as this era sends it; an entry of a batch gets the same.
+fn complete(era: Era, mut value: Map<String, J>) -> Map<String, J> {
     if era == Era::Modern {
         value.insert("resultType".to_string(), json!("complete"));
         let meta = value
@@ -181,6 +193,11 @@ fn result(id: &J, era: Era, mut value: Map<String, J>) -> Resp {
             .or_insert_with(|| json!({}));
         meta[KEY_SERVER] = server_info();
     }
+    value
+}
+
+fn result(id: &J, era: Era, value: Map<String, J>) -> Resp {
+    let value = complete(era, value);
     Resp::json(200, &json!({"jsonrpc": "2.0", "id": id, "result": value}))
 }
 
@@ -339,13 +356,16 @@ fn submit<'a>(shared: &'a Shared, client: String, name: String, args: J, lang: &
 }
 
 /// A client that stops waiting takes the call back; once the worker holds it, its answer counts.
-fn finish(shared: &Shared, p: Pending<'_>) -> ToolOutcome {
+/// `on_late` runs when the deadline passes, before this call is taken back.
+fn finish(shared: &Shared, p: Pending<'_>, deadline: Instant, on_late: &dyn Fn()) -> ToolOutcome {
     let lang = p.lang;
-    let out = match p.rx.recv_timeout(shared.limits.call_wait) {
+    let out = match p.rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
         Ok(out) => out,
         Err(mpsc::RecvTimeoutError::Disconnected) => busy(lang),
         Err(mpsc::RecvTimeoutError::Timeout) => {
-            if p.gate.abandon() {
+            on_late();
+            p.gate.abandon();
+            if p.gate.abandoned() {
                 busy(lang)
             } else {
                 p.rx.recv().unwrap_or_else(|_| busy(lang))
@@ -358,7 +378,10 @@ fn finish(shared: &Shared, p: Pending<'_>) -> ToolOutcome {
 
 fn run_tool(shared: &Shared, client: String, name: String, args: J, lang: &'static str) -> ToolOutcome {
     match submit(shared, client, name, args, lang) {
-        Ok(p) => finish(shared, p),
+        Ok(p) => {
+            let deadline = p.sent + shared.limits.call_wait;
+            finish(shared, p, deadline, &|| ())
+        }
         Err(busy) => busy,
     }
 }
@@ -368,19 +391,26 @@ fn bad_batch(lang: &str, why: String) -> ToolOutcome {
 }
 
 /// `use_tools`: independent editor tools in one request. Every call goes to the editor before the
-/// first answer is awaited, so the editor sees one burst and draws its card once; the calls run in
-/// the order given, and entry `i` of `results` is exactly the `result` a lone `tools/call` of
-/// that tool would have answered. A failed call stops no other call.
-fn use_tools(shared: &Shared, client: &str, args: &J, lang: &'static str) -> ToolOutcome {
+/// first answer is awaited; the calls run in the order given, and entry `i` of `results` is
+/// exactly the `result` a lone `tools/call` of that tool would have answered, its pictures moved
+/// to image blocks of the reply (`batch_reply`). A failed call stops no other call. Every call
+/// costs a rate token, and one deadline holds for the whole batch.
+fn use_tools(shared: &Shared, id: &J, era: Era, client: &str, args: &J, lang: &'static str) -> Resp {
+    let refused = |why: String| result(id, era, outcome_result(bad_batch(lang, why)));
     let calls = match args["calls"].as_array() {
         Some(c) if !c.is_empty() => c,
-        _ => return bad_batch(lang, "use_tools needs a non-empty calls list".to_string()),
+        _ => return refused("use_tools needs a non-empty calls list".to_string()),
     };
     if calls.len() > tools::BATCH_MAX {
         let why = format!("use_tools takes at most {} calls; send the rest in a second request", tools::BATCH_MAX);
-        return bad_batch(lang, why);
+        return refused(why);
+    }
+    if let Err(wait_s) = shared.charge_batch(calls.len()) {
+        let why = format!("too many calls: this batch did not run, send it again in {wait_s} s");
+        return err(429, Some(id), RATE_LIMITED, &why).with("Retry-After", wait_s.to_string());
     }
     shared.note_client(client);
+    let deadline = Instant::now() + shared.limits.call_wait;
     enum Slot<'a> {
         Done(ToolOutcome),
         Waiting(Pending<'a>),
@@ -410,17 +440,109 @@ fn use_tools(shared: &Shared, client: &str, args: &J, lang: &'static str) -> Too
         };
         slots.push((name, slot));
     }
-    let results: Vec<J> = slots
+    // past the deadline all calls still queued go back at once: taken back one by one, the worker
+    // would start the next one each time
+    let gates: Vec<CallGate> = slots
+        .iter()
+        .filter_map(|(_, s)| match s {
+            Slot::Waiting(p) => Some(p.gate.clone()),
+            Slot::Done(_) => None,
+        })
+        .collect();
+    let give_up = || {
+        for g in &gates {
+            g.abandon();
+        }
+    };
+    let outs: Vec<(String, ToolOutcome)> = slots
         .into_iter()
         .map(|(name, slot)| {
             let out = match slot {
                 Slot::Done(o) => o,
-                Slot::Waiting(p) => finish(shared, p),
+                Slot::Waiting(p) => finish(shared, p, deadline, &give_up),
             };
-            json!({"name": name, "result": outcome_result(out)})
+            (name, out)
         })
         .collect();
-    ToolOutcome::ok(format!("{},\"results\":{}}}", tools::FENCE, J::Array(results)))
+    result(id, era, batch_reply(era, outs, shared.limits.max_batch_reply))
+}
+
+/// Bytes `v` takes inside a text block, where its JSON is escaped once more.
+fn wire_len(v: &J) -> usize {
+    J::String(v.to_string()).to_string().len()
+}
+
+/// The reply of a batch in at most `cap` bytes: the results as one text block, then every picture
+/// as an image block tagged with its call. Texts go first, then pictures, in call order; what does
+/// not fit is named in `left_out`, because its call did run.
+fn batch_reply(era: Era, outs: Vec<(String, ToolOutcome)>, cap: usize) -> Map<String, J> {
+    let mut room = cap.saturating_sub((outs.len() + 1) * BATCH_NOTE_ROOM);
+    let mut entries: Vec<J> = Vec::with_capacity(outs.len());
+    let mut pictures: Vec<(usize, String, Vec<ImageData>)> = Vec::new();
+    let mut no_reply: Vec<usize> = Vec::new();
+    for (i, (name, mut out)) in outs.into_iter().enumerate() {
+        let images = std::mem::take(&mut out.images);
+        let is_error = out.is_error;
+        let entry = json!({"name": name, "result": complete(era, outcome_result(out))});
+        let size = wire_len(&entry);
+        if size <= room {
+            room -= size;
+            entries.push(entry);
+        } else {
+            no_reply.push(i);
+            let short: String = name.chars().take(NOTE_NAME).collect();
+            let text = format!(
+                "{},\"status\":\"left_out\",\"bytes\":{size},\"note\":\"this call was answered, but its reply did not fit; see left_out\"}}",
+                tools::FENCE
+            );
+            let body = object(json!({"content": [{"type": "text", "text": text}], "isError": is_error}));
+            entries.push(json!({"name": short, "result": complete(era, body)}));
+        }
+        if !images.is_empty() {
+            pictures.push((i, name, images));
+        }
+    }
+    let mut blocks: Vec<J> = Vec::new();
+    let mut no_picture: Vec<usize> = Vec::new();
+    for (i, name, images) in &pictures {
+        for (k, image) in images.iter().enumerate() {
+            let size = image.bytes.len().div_ceil(3) * 4 + PICTURE_FRAME;
+            if size > room {
+                if no_picture.last() != Some(i) {
+                    no_picture.push(*i);
+                }
+                continue;
+            }
+            room -= size;
+            let label = format!(
+                "{},\"call\":{i},\"tool\":{},\"picture\":{}}}",
+                tools::FENCE,
+                J::String(name.clone()),
+                k + 1
+            );
+            blocks.push(json!({"type": "text", "text": label}));
+            let mut block = image_block(image);
+            block["_meta"] = json!({KEY_CALL: i});
+            blocks.push(block);
+        }
+    }
+    let left_out = if no_reply.is_empty() && no_picture.is_empty() {
+        String::new()
+    } else {
+        let note = format!(
+            "One reply holds at most {cap} bytes. The calls with these indexes did run, but their replies or pictures are not here. \
+             Repeat only reads, in smaller batches or alone; never repeat a write, draft_status shows what waits."
+        );
+        format!(",\"left_out\":{}", json!({"replies": no_reply, "pictures": no_picture, "note": note}))
+    };
+    let text = format!("{},\"results\":{}{left_out}}}", tools::FENCE, J::Array(entries));
+    let mut content = vec![json!({"type": "text", "text": text})];
+    content.append(&mut blocks);
+    object(json!({"content": content, "isError": false}))
+}
+
+fn image_block(image: &ImageData) -> J {
+    json!({"type": "image", "data": STANDARD.encode(image.bytes.as_slice()), "mimeType": image.mime})
 }
 
 /// A failed call is a tool result, never a protocol error: `isError` with the typed refusal in
@@ -439,7 +561,7 @@ pub(crate) fn outcome_result(out: ToolOutcome) -> Map<String, J> {
     let is_error = out.is_error;
     let mut content = vec![json!({"type": "text", "text": tools::fenced_owned(out.text)})];
     for image in &out.images {
-        content.push(json!({"type": "image", "data": STANDARD.encode(image.bytes.as_slice()), "mimeType": image.mime}));
+        content.push(image_block(image));
     }
     let mut body = Map::new();
     body.insert("content".to_string(), J::Array(content));
@@ -487,7 +609,7 @@ fn call_tool(shared: &Shared, id: &J, era: Era, client: String, params: &J, lang
             return result(id, era, outcome_result(registry::localize(out, lang)));
         }
         tools::USE_TOOLS => {
-            return result(id, era, outcome_result(use_tools(shared, &client, args_in, lang)));
+            return use_tools(shared, id, era, &client, args_in, lang);
         }
         tools::USE_TOOL => {
             let inner = args_in["name"].as_str().unwrap_or("");
