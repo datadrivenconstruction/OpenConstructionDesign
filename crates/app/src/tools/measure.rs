@@ -853,7 +853,7 @@ mod tests {
         assert_eq!(cached_rows(&ctx, &ed, id).len(), 200);
         let kept = cached_rows(&ctx, &ed, id);
         for change in [
-            (|l| l.area += 1) as fn(&mut crate::units::Look),
+            (|l: &mut crate::units::Look| l.area += 1) as fn(&mut crate::units::Look),
             |l| l.volume += 1,
             |l| l.small_in2 = !l.small_in2,
         ] {
