@@ -310,6 +310,128 @@ project's `docs/attribution.md` (github.com/tilezen/joerd).
 | UK Environment Agency (LIDAR composite DTM) | Open Government Licence v3 | United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved |
 | USGS 3DEP, GMTED2010, SRTM | public domain | United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey |
 
+## National grid and height models (downloaded on request)
+
+The national coordinate systems in `crates/io/src/site/national.rs` use the models of the national
+survey offices. The models are not shipped: each is downloaded once from the publisher when the
+user asks for it, checked against the SHA-256 written in the code and kept in the local cache. The
+numbers in the code (ellipsoids, projection constants, datum shifts) come from the publications
+linked next to them.
+
+| Model | Publisher, source | Licence | Required text |
+|---|---|---|---|
+| OSTN15 / OSGM15 (Great Britain) | Ordnance Survey, ordnancesurvey.co.uk/documents/resources/OSTN15-OSGM15-DevelopersPack.zip | Open Source Initiative BSD licence (opensource.org/licenses/bsd-license.php), as stated in the "Transformations and OSGM15 user guide" | © Copyright and database rights Ordnance Survey Limited 2016, © Crown copyright and database rights Land & Property Services 2016 and/or © Ordnance Survey Ireland, 2016. All rights reserved. |
+| CHGeo2004 (Switzerland) | swisstopo, cms.geo.admin.ch/ogd/geodesy/Geoid_OGD.zip (swisstopo.admin.ch/en/geoid-en) | CC0 1.0; swisstopo terms of use for free geodata ask for the source | © swisstopo |
+
+### Catalogue of further countries
+
+`crates/io/src/site/data/crs_catalog.json` (written by `tools/gen_crs_catalog.py`) names 56 more grids by
+URL and SHA-256. None is shipped; each is downloaded from the PROJ-data mirror (https://cdn.proj.org,
+https://github.com/OSGeo/PROJ-data) when the user asks. The licence of each grid was read in the
+list and the README of the mirror and in the copyright tag inside the file; the credit below is
+that tag, shown in the Site window and written into exports. For `de_adv_BETA2007` the wording
+"Free redistribution is allowed and welcome" is the mirror's; the rights holder is AdV.
+
+| Grid | Area | Rights holder | Licence | Credit |
+|---|---|---|---|---|
+| `ar_ign_GEOIDE-Ar16` | Argentina | Instituto Geográfico Nacional (IGN) Argentina | CC BY 4.0 | Derived from work by IGN Argentina. CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `at_bev_AT_GIS_GRID_2021_09_28` | Austria | Austria Bundesamt für Eich- und Vermessungswessen (BEV) | CC BY 4.0 | Derived from work by BEV. Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `at_bev_GV_Hoehengrid_plus_Geoid_V2` | Austria | Austria Bundesamt für Eich- und Vermessungswessen (BEV) | CC BY 4.0 | Derived from work by BEV. Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `au_ga_AUSGeoid09_V1.01` | Australia | Geoscience Australia | CC BY 4.0 | Derived from work by Geoscience Australia. Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `au_ga_AUSGeoid2020_20180201` | Australia | Geoscience Australia | CC BY 4.0 | Derived from work by Geoscience Australia. Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `au_icsm_A66_National_13_09_01` | Australia | Intergovernmental Committee on Surveying and Mapping (ICSM) | CC BY 4.0 | Derived from work by ICSM. Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `au_icsm_National_84_02_07_01` | Australia | Intergovernmental Committee on Surveying and Mapping (ICSM) | CC BY 4.0 | Derived from work by ICSM. Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `be_ign_bd72lb72_etrs89lb08` | Belgium | Institut Géographique National (IGN) Belgium | CC BY 4.0 | Derived from work by Nicolas SIMON. Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `be_ign_hBG18` | Belgium | Institut Géographique National (IGN) Belgium | CC BY 4.0 | Derived from work by IGN. CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `ca_nrc_CGG2013n83` | Canada | Her Majesty the Queen in right of Canada as represented by the Canadian Geodetic Survey, Natural Resources Canada | Open Government Licence - Canada 2.0 | Derived from work by Natural Resources Canada. Open Government Licence - Canada http://open.canada.ca/en/open-government-licence-canada |
+| `ca_nrc_ntv2_0` | Canada | Her Majesty the Queen in right of Canada as represented by the Canadian Geodetic Survey, Natural Resources Canada | Open Government Licence - Canada 2.0 | Derived from work by Natural Resources Canada. Open Government Licence - Canada http://open.canada.ca/en/open-government-licence-canada |
+| `ch_swisstopo_CHENyx06_ETRS` | Switzerland | 2007, Swisstopo | CC0 1.0 | Derived from work by Swisstopo. Creative commons Zero https://creativecommons.org/publicdomain/zero/1.0/ |
+| `ch_swisstopo_chgeo2004_ETRS89_LN02` | Switzerland | Swisstopo | CC0 1.0 | Derived from work by Swisstopo. Creative commons Zero https://creativecommons.org/publicdomain/zero/1.0/ |
+| `co_igac_QGeoidCOL2023` | Colombia | IGAC | CC BY 4.0 | Derived from work by IGAC. CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `cy_dls_CY_Geoid` | Cyprus | DLS | CC BY 4.0 | Derived from work by Department of Lands and Surveys, Cyprus. CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `cz_cuzk_CR-2005` | Czechia | ČÚZK | CC BY 4.0 | Derived from work by ČÚZK Czechia. CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `de_adv_BETA2007` | Germany | ADV | "Free redistribution is allowed and welcome" (wording of the PROJ-data mirror) | Derived from work by AdV. Free redistribution is allowed and welcome |
+| `de_bkg_gcg2016` | Germany | BKG | CC BY 4.0 | Derived from work by BKG. CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `de_geosn_NTv2_SN` | Germany | Staatsbetrieb Geobasisinformation und Vermessung Sachsen (GEOSN) | Data licence Germany - attribution - version 2.0 | Derived from work by GeoSN. Data licence Germany - attribution - version 2.0 https://www.govdata.de/dl-de/by-2-0 |
+| `de_tlbg_thueringen_NTv2gridTH` | Germany | Thüringer Landesamt für Bodenmanagement und Geoinformation | CC BY 4.0 | Derived from work by TLGB Thueringen. CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `dk_sdfe_gvr2016` | Greenland | Agency for Data Supply and Efficiency (SDFE) | CC BY 4.0 | Derived from work by Agency for Data Supply and Efficiency. Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `dk_sdfi_dvr90_2023` | Denmark | Agency for Data Supply and Infrastructure (SDFI) | CC BY 4.0 | Agency for Data Supply and Infrastructure CC-BY 4.0 |
+| `es_ign_SPED2ETV2` | Spain | 2009, Instituto Geográfico Nacional (IGN) Spain | CC BY 4.0 | Derived work from original IGN data SPED2ETV2.gsb. Copyright 2009, IGN Spain <http://www.ign.es/>. Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `es_ign_egm08-rednap` | Spain | Instituto Geográfico Nacional (IGN) Spain | CC BY 4.0 | Derived from work by IGN Spain. CC-BY 4.0. |
+| `es_ign_egm08-rednap-canarias` | Spain | Instituto Geográfico Nacional (IGN) Spain | CC BY 4.0 | Derived from work by IGN Spain. CC-BY 4.0. |
+| `fi_nls_fin2023n2000` | Finland | National Land Survey of Finland | CC BY 4.0 | Derived from work by National Land Survey of Finland. CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `fr_ign_RAF20` | France | Institut Géographique National (IGN) France | Licence Ouverte / Open Licence (Etalab) | Derived from work by IGN France. Open License https://www.etalab.gouv.fr/wp-content/uploads/2014/05/Open_Licence.pdf |
+| `fr_ign_RAGTBT2016` | Guadeloupe | Institut Géographique National (IGN) France | Licence Ouverte / Open Licence (Etalab) | Derived from work by IGN France. Open License https://www.etalab.gouv.fr/wp-content/uploads/2014/05/Open_Licence.pdf |
+| `fr_ign_RAR07_bl` | Reunion | Institut Géographique National (IGN) France | Licence Ouverte / Open Licence (Etalab) | Derived from work by IGN France. Open License https://www.etalab.gouv.fr/wp-content/uploads/2014/05/Open_Licence.pdf |
+| `fr_ign_ggguy15` | French Guiana | Institut Géographique National (IGN) France | Licence Ouverte / Open Licence (Etalab) | Derived from work by IGN France. Open License https://www.etalab.gouv.fr/wp-content/uploads/2014/05/Open_Licence.pdf |
+| `fr_ign_ggm23v2` | Mayotte | Institut Géographique National (IGN) France | Licence Ouverte / Open Licence (Etalab) | Derived from work by IGN France. Open License https://www.etalab.gouv.fr/wp-content/uploads/2014/05/Open_Licence.pdf |
+| `fr_ign_ggpf10-Tahiti` | French Polynesia Tahiti | Institut Géographique National (IGN) France | Licence Ouverte / Open Licence (Etalab) | Derived from work by IGN France. Open License https://www.etalab.gouv.fr/wp-content/uploads/2014/05/Open_Licence.pdf |
+| `fr_ign_ggspm06v1` | Saint Pierre and Miquelon | Institut Géographique National (IGN) France | Licence Ouverte / Open Licence (Etalab) | Derived from work by IGN France. Open License https://www.etalab.gouv.fr/wp-content/uploads/2014/05/Open_Licence.pdf |
+| `fr_ign_ntf_r93` | France | Institut Géographique National (IGN) France | Licence Ouverte / Open Licence (Etalab) | Derived from work by IGN France. Open License https://www.etalab.gouv.fr/wp-content/uploads/2014/05/Open_Licence.pdf |
+| `is_lmi_Icegeoid_ISN2004` | Iceland | 2017-2019, National Land Survey of Iceland | CC BY 4.0 | Derived from work by National Land Survey of Iceland. Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `is_lmi_Icegeoid_ISN2016` | Iceland | 2017-2019, National Land Survey of Iceland | CC BY 4.0 | Derived from work by National Land Survey of Iceland. Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `is_lmi_Icegeoid_ISN93` | Iceland | 2017-2019, National Land Survey of Iceland | CC BY 4.0 | Derived from work by National Land Survey of Iceland. Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `lv_lgia_lv14` | Latvia | Latvian Geospatial Information Agency | CC BY 4.0 | Derived from work by Latvian Geospatial Information Agency. CC-BY 4.0 |
+| `mx_inegi_ggm10` | Mexico | Instituto Nacional de Estadística Geografía e Informática (INEGI) Mexico | CC BY 4.0 | Derived from work by INEGI. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `nc_dittt_RANC15` | New Caledonia | Gouvernement de Nouvelle Calédonie - DITTT | Licence Ouverte / Open Licence (Etalab) | Derived from work by Service Topographique, DITTT, Government of New Caledonia. Open License https://www.etalab.gouv.fr/wp-content/uploads/2014/05/Open_Licence.pdf |
+| `nc_dittt_Ranc08_Circe` | New Caledonia | Gouvernement de Nouvelle Calédonie - DITTT | Licence Ouverte / Open Licence (Etalab) | Derived from work by Service Topographique, DITTT, Government of New Caledonia. Open License https://www.etalab.gouv.fr/wp-content/uploads/2014/05/Open_Licence.pdf |
+| `nl_nsgi_nlgeo2018` | Netherlands | Nederlandse Samenwerking Geodetische Infrastructuur (NSGI) | CC BY 4.0 | Derived from work by Netherlands Partnership Geodetic Infrastructure (NSGI) https://www.nsgi.nl/. Creative Commons Attribution 4.0 International licence (CC BY 4.0) https://creativecommons/licenses/by/4.0/. |
+| `nl_nsgi_rdtrans2018` | Netherlands | Nederlandse Samenwerking Geodetische Infrastructuur (NSGI) | CC BY 4.0 | Derived from work by Netherlands Partnership Geodetic Infrastructure (NSGI) https://www.nsgi.nl/. Creative Commons Attribution 4.0 International licence (CC BY 4.0) https://creativecommons/licenses/by/4.0/. |
+| `no_kv_HREF2018B_NN2000_EUREF89` | Norway | Kartverket (SK) | CC BY 4.0 | Kartverket (Norwegian Mapping Authority). Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `nz_linz_nzgeoid2016` | New Zealand | Land Information New Zealand | CC BY 4.0 | Derived from work by Land Information New Zealand. Creative Commons Attribution 4.0 International licence https://creativecommons/licenses/by/4.0/ |
+| `pl_gugik_geoid2021-PL-EVRF2007-NH` | Poland | Główny Urząd Geodezji i Kartografii | CC BY 4.0 | Derived from work by GUGiK. CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `pt_dgt_D73_ETRS89_geo` | Portugal | Direcao Geral de Territorio | CC BY 4.0 | Derived from work by DGT. Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `pt_dgt_DLx_ETRS89_geo` | Portugal | Direcao Geral de Territorio | CC BY 4.0 | Derived from work by DGT. Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `pt_dgt_GeodPT08` | Portugal | Direcao Geral de Territorio | CC BY 4.0 | Derived from work DGT+FCUL. CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `se_lantmateriet_SWEN17_RH2000` | Sweden | Lantmäteriet | CC0 1.0 | Derived from work by Lantmateriet. Creative commons Zero https://creativecommons.org/publicdomain/zero/1.0/ |
+| `si_gurs_SLO-VRP2016-Koper` | Slovenia | Geodetska uprava Republika Slovenija (GURS) | CC BY 4.0 | Derived from work by GURS. CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/ |
+| `sk_gku_Slovakia_ETRS89h_to_Baltic1957` | Slovakia | 2005, GKU Slovakia | CC BY 4.0 | Derived from work by Slovak Geodetic and Cartographic Institute. Copyright 2005. Creative Commons Attribution 4.0: http://creativecommons.org/licenses/by/4.0/ |
+| `uk_os_OSGM15_Belfast` | Northern Ireland | Ordnance Survey UK | BSD-2-Clause | Derived from work by Ordnance Survey. The 2-Clause BSD License https://opensource.org/licenses/bsd-license.php |
+| `uk_os_OSGM15_Malin` | Ireland | Ordnance Survey UK | BSD-2-Clause | Derived from work by Ordnance Survey. The 2-Clause BSD License https://opensource.org/licenses/bsd-license.php |
+| `us_nga_egm96_15` | World | Disclaimed | Public domain | Derived from work by NGA. Public Domain |
+| `us_noaa_g2018u0` | United States | Disclaimed | Public domain | Derived from work by NOAA. Public Domain |
+
+Not offered, because the terms are share-alike or unclear:
+
+- BR: SIRGAS and older datums, geoid. CC BY-SA 4.0: share-alike, the owner decides.
+- HU: HD72 and EOMA 1980 heights. CC BY-SA 4.0: share-alike, the owner decides.
+- JP: JGD2011 heights. listed as CC BY 4.0, but made under a permit of the Survey Act whose reach is unclear.
+
+Parameters of the 619 systems (codes, names, ellipsoids, projection parameters): EPSG Geodetic
+Parameter Dataset, owned by IOGP, read through the database of PROJ. Terms of use
+(https://epsg.org/terms-of-use.html, revised 8 April 2016) as they apply here:
+
+- the data may be used, copied and distributed, also as a subset and in a commercial package whose
+  price is not put on the data; the dataset itself may not be distributed for profit;
+- the ownership of IOGP must be acknowledged wherever the data is passed on, and the receivers must
+  be told of the terms: the Site window, the coordinate tool and this file do so;
+- the data comes "as is", without warranty;
+- changed data must not be attributed to the EPSG Dataset beyond the changes the terms permit. Here
+  longitudes are written from Greenwich in degrees (the Paris systems of France) and EPSG:21781 is
+  written as the Swiss oblique cylindrical projection: these entries are derived, not EPSG data.
+
+`crs_catalog_refs.json` holds positions chosen and computed for this repository with PROJ.
+
+Official test data of BeTA2007 (AdV, crs.bkg.bund.de/crs/descrtrans/BeTA/BETA2007testdaten.csv): no
+licence is stated, so the file and its values are not in the repository. A test downloads it at run
+time and checks its SHA-256.
+
+Worked examples of IOGP Publication 373-7-2 are not in the repository: its terms do not say whether
+they may be copied. The projection formulas are implemented from it and it is named as their source.
+
+The OSTN15/OSGM15 models are provided "as is" by their publishers, without any warranty.
+
+Included in the repository for the tests: `crates/io/src/site/samples/geodesy/chgeo2004_etrs_excerpt.agr`,
+fourteen 4 x 4 node excerpts of the CHGeo2004 grid (CC0 1.0, © swisstopo), and
+`crates/io/src/site/samples/geodesy/ch_reframe_points.csv`, fourteen positions of our own with the
+LV95 and LHN95 values computed by the REST geoservice REFRAME of the Federal Office of Topography
+swisstopo (geodesy.geo.admin.ch/reframe, requested 2026-12-21). Its terms of use
+(swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices): "The free geodata and geoservices
+of swisstopo may be used, distributed and made accessible." and "A reference to the source is
+mandatory." Source: Federal Office of Topography swisstopo. The Ordnance Survey test files are not
+copied: the test downloads the developers pack and reads them from it. The other check positions
+were chosen and computed for this repository with PROJ.
+
 ## Not included
 
 Real project models and drawings used for testing are not part of this repository. Tests that need

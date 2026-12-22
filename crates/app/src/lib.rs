@@ -282,6 +282,7 @@ pub mod clearance;
 pub mod temp_dims;
 #[path = "tools/mod_arch.rs"]
 pub mod tools;
+pub mod crs_ui;
 pub mod site_ctx;
 pub mod site_map;
 #[cfg(target_arch = "wasm32")]

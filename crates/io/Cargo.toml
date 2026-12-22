@@ -78,3 +78,8 @@ proptest = { version = "1", default-features = false, features = ["std"] }
 roxmltree = "0.20"
 # the browser codec is tested on desktop too
 parquet = { version = "60.1.0", default-features = false, features = ["zstd", "snap"] }
+
+# national grid tests download the published grids from their publishers
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+ureq.workspace = true
+native-tls.workspace = true

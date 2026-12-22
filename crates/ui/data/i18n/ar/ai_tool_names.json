@@ -155,5 +155,6 @@
  "ai.tool.add_ramp": "إضافة منحدر",
  "ai.tool.edit_phases": "تعديل المراحل",
  "ai.tool.self_check": "فحص صور النتيجة",
- "ai.tool.layout_services": "تخطيط خدمات المبنى"
+ "ai.tool.layout_services": "تخطيط خدمات المبنى",
+ "ai.tool.convert_coordinates": "تحويل الإحداثيات"
 }

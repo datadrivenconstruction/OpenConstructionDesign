@@ -5,7 +5,7 @@
 //! the model builds the surface.
 
 mod dxf;
-mod geotiff;
+pub(crate) mod geotiff;
 #[cfg(test)]
 mod geotiff_tests;
 mod ifc;

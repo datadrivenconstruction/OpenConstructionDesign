@@ -155,5 +155,6 @@
  "ai.tool.add_ramp": "Добавляю пандус",
  "ai.tool.edit_phases": "Правлю стадии",
  "ai.tool.self_check": "Проверяю изображения результата",
- "ai.tool.layout_services": "Размещаю инженерные системы"
+ "ai.tool.layout_services": "Размещаю инженерные системы",
+ "ai.tool.convert_coordinates": "Пересчитываю координаты"
 }

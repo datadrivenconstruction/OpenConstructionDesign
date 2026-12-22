@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! `site_context`: the imported neighbours and map data of the project, the distance from a point
 //! to the closest one, and the hours of direct sun a point gets on a day with the neighbours'
-//! shadows. The same numbers the Site window shows.
+//! shadows. The same numbers the Site window shows. `convert_coordinates`: a position from one
+//! coordinate system to another.
 
 use super::fmt::Out;
 use super::session::{Core, Done};
@@ -75,9 +76,82 @@ fn facts(ed: &mut crate::editor::Editor, a: &J) -> Result<Facts, String> {
     Ok((rows, extra, crate::site_ctx::attribution(ed)))
 }
 
+/// `convert_coordinates`: a position from one coordinate system to another, with the accuracy
+/// and the credit of the model that was used. Never downloads: a missing grid is named.
+pub fn convert_coordinates(c: &mut Core, a: &J, _cx: &ddc_ai::CallCx<'_>) -> Result<Done, String> {
+    let mut o = Out::new(c.max_chars);
+    for (k, v) in converted(a)? {
+        o.put(k, &v);
+    }
+    Ok(o.finish().into())
+}
+
+fn converted(a: &J) -> Result<Vec<(&'static str, J)>, String> {
+    let code = |k: &str| a[k].as_str().map(str::trim).filter(|s| !s.is_empty()).ok_or_else(|| format!("`{k}` needs a code such as EPSG:25832"));
+    let (from, to) = (code("from")?, code("to")?);
+    let p: Vec<f64> = a["point"].as_array().map_or_else(Vec::new, |v| v.iter().filter_map(J::as_f64).collect());
+    let (x, y, h) = match p.as_slice() {
+        [x, y] => (*x, *y, None),
+        [x, y, h] => (*x, *y, Some(*h)),
+        _ => return Err("`point` needs [x, y] or [x, y, height]; longitude comes before latitude".into()),
+    };
+    let (px, py, ph, src, dst) = crate::crs_ui::convert(from, to, x, y, h)?;
+    // degrees to 1e-9 (0.1 mm), metres to 0.1 mm
+    let r = |v: f64, k: f64| (v * k).round() / k;
+    let k = if dst.is_geographic() { 1e9 } else { 1e4 };
+    let mut out = vec![("to", json!({"code": dst.code, "name": dst.name}))];
+    out.push(("point", ph.map_or_else(|| json!([r(px, k), r(py, k)]), |z| json!([r(px, k), r(py, k), r(z, 1e4)]))));
+    let used: Vec<_> = [&src, &dst].into_iter().filter_map(|c| c.national()).collect();
+    if h.is_some() {
+        let of = |c: &ddc_io::site::crs::Crs| c.national().map_or("ellipsoidal", |s| s.heights);
+        out.push(("heights", json!({"from": of(&src), "to": of(&dst)})));
+    }
+    let accuracy = if src.code != dst.code && src.hub() != dst.hub() {
+        json!(format!("metres: {} and {} are taken as equal", src.hub(), dst.hub()))
+    } else {
+        let one = |s: &&'static ddc_io::site::national::National| {
+            match s.fit_m {
+                Some((h, v)) => json!({"system": s.code, "agrees_with_publisher_m": [h, v], "model_m": [s.model_m.0, s.model_m.1]}),
+                None => json!({"system": s.code, "agrees_with_publisher_m": "not checked against official control points"}),
+            }
+        };
+        json!(used.iter().map(one).collect::<Vec<_>>())
+    };
+    out.push(("accuracy", accuracy));
+    if h.is_none() && used.iter().any(|s| s.datum.is_some()) {
+        out.push(("note", json!("no height given: the position is taken on the ellipsoid, which can move it by centimetres")));
+    }
+    let mut credit: Vec<&str> = used.iter().flat_map(|s| s.sources()).map(|s| s.attribution).collect();
+    if used.iter().any(|s| s.params_url == ddc_io::site::national::EPSG_TERMS) {
+        credit.push(ddc_io::site::national::EPSG_CREDIT);
+    }
+    if !credit.is_empty() {
+        out.push(("attribution", json!(credit)));
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn coordinates_are_converted_with_accuracy_and_a_missing_grid_is_named() {
+        // a position of our own, computed with PROJ (ETRS89 to LV95, on the ellipsoid)
+        let (lon, lat) = (7.46, 46.875);
+        let out = converted(&json!({"from": "EPSG:4258", "to": "EPSG:2056", "point": [lon, lat]})).unwrap();
+        let get = |k: &str| out.iter().find(|(n, _)| *n == k).map(|x| x.1.clone());
+        let p = get("point").unwrap();
+        assert!((p[0].as_f64().unwrap() - 2_601_628.8310).abs() < 0.001 && (p[1].as_f64().unwrap() - 1_191_542.0781).abs() < 0.001, "{p}");
+        assert!(get("note").is_some() && get("attribution").unwrap().to_string().contains("swisstopo"));
+        assert_eq!(get("accuracy").unwrap()[0]["system"], "EPSG:2056");
+        // WGS 84 is not ETRS89 to the centimetre, and the reply says so
+        let out = converted(&json!({"from": "EPSG:4326", "to": "EPSG:2056", "point": [lon, lat]})).unwrap();
+        assert!(out.iter().any(|(k, v)| *k == "accuracy" && v.as_str().is_some_and(|t| t.starts_with("metres"))));
+        assert!(converted(&json!({"from": "EPSG:4258", "point": [lon, lat]})).unwrap_err().contains("`to`"));
+        assert!(converted(&json!({"from": "EPSG:4258", "to": "EPSG:25832", "point": [lon]})).is_err());
+        assert!(converted(&json!({"from": "EPSG:4258", "to": "EPSG:28992", "point": [5.0, 52.0]})).unwrap_err().contains("RD New"));
+    }
 
     #[test]
     fn the_tool_reports_layers_distance_and_sun_of_the_site() {
