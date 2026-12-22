@@ -5,7 +5,8 @@
 //! section-box cut fills in the material colour. Category visibility and transparency are
 //! not handled here: they use the mesh category index (`Scene::cats`) and the coverage table in the frame uniform.
 //! Fills are cached per face plane and body, so a moved face alone is recomputed; heavy computation
-//! goes to a cancellable background thread and the last result, moved onto the plane, stays meanwhile.
+//! goes to a cancellable background thread (without threads: a slice of every frame) and the last
+//! result, moved onto the plane, stays meanwhile.
 
 use super::{sel_category, CATS};
 use crate::editor::{Editor, Sel};
@@ -120,6 +121,10 @@ pub(crate) struct Deco {
     dirty: bool,
     caps_rev: u64,
     job: Option<Job>,
+    /// No thread could be started: the work is sliced over frames from then on.
+    sliced: bool,
+    /// Bodies are left for the next frames.
+    slicing: bool,
     /// The shown fills are not yet those of the box (a computation is running).
     pub caps_stale: bool,
     /// Woken by a finished background fill, so the view does not poll while it runs.
@@ -129,7 +134,7 @@ pub(crate) struct Deco {
 impl Deco {
     /// A background fill computation is running (the viewport keeps repainting to pick up the result).
     pub fn busy(&self) -> bool {
-        self.job.is_some()
+        self.job.is_some() || self.slicing
     }
 
     /// The view draws the fills also while newer ones are computed.
@@ -137,8 +142,27 @@ impl Deco {
         false
     }
 
+    /// Elements whose fill could not be computed.
+    pub(crate) fn failed(&self) -> Vec<u32> {
+        let Some(base) = self.base.as_ref() else {
+            return vec![];
+        };
+        let mut out: Vec<u32> = self
+            .slots
+            .iter()
+            .filter_map(|s| s.shown.as_ref())
+            .flat_map(|f| f.done.iter())
+            .filter(|(_, c)| matches!(c, Cut::Failed))
+            .filter_map(|(i, _)| element_of(base, *i))
+            .collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
     fn forget_fills(&mut self) {
         self.job = None;
+        self.slicing = false;
         self.slots = Default::default();
         self.complete = None;
         self.placed = None;
@@ -380,6 +404,16 @@ fn item_box(base: &Scene, i: Item) -> Option<Aabb> {
     Some(g.world_bounds(g.inst.get(i.inst as usize)?))
 }
 
+fn element_of(base: &Scene, i: Item) -> Option<u32> {
+    if i.inst == NO_INST {
+        return base.meshes.get(i.src as usize).map(|m| m.element);
+    }
+    let g = base
+        .instanced
+        .get((i.src as usize).checked_sub(base.meshes.len())?)?;
+    Some(g.inst.get(i.inst as usize)?.element)
+}
+
 fn overlaps(a: &Aabb, b: &[f32; 6]) -> bool {
     (0..3).all(|k| a.max[k] >= b[k] && a.min[k] <= b[k + 3])
 }
@@ -571,6 +605,7 @@ fn place(d: &mut Deco, k: CapsKey) {
 fn update_caps(d: &mut Deco, ed: &Editor, k: CapsKey, pointer_down: bool) {
     if d.complete == Some(k) {
         d.job = None;
+        d.slicing = false;
         if d.placed != Some(k) || d.dirty {
             place(d, k);
         }
@@ -651,9 +686,11 @@ fn update_caps(d: &mut Deco, ed: &Editor, k: CapsKey, pointer_down: bool) {
             }
         });
     }
-    // the UI thread takes its share unless the last run showed this model is too heavy for it
+    // In a page there are no threads: a slice of every frame, at least one body each. Elsewhere the
+    // UI thread takes its share unless the last run showed this model is too heavy for it.
+    let sliced = d.sliced || crate::web_files::in_browser();
     let mut left = 0;
-    if d.cost_ms <= d.budget_ms() {
+    if sliced || d.cost_ms <= d.budget_ms() {
         let t0 = Instant::now();
         let live = Budget {
             deadline: Some(t0 + Duration::from_secs_f32(d.budget_ms() / 1000.0)),
@@ -661,7 +698,16 @@ fn update_caps(d: &mut Deco, ed: &Editor, k: CapsKey, pointer_down: bool) {
         };
         while let Some(w) = work.get(left) {
             let Some(base) = d.base.as_ref() else { break };
-            match cut_one(base, w, &live) {
+            let unbounded = Budget::default();
+            match cut_one(
+                base,
+                w,
+                if sliced && left == 0 {
+                    &unbounded
+                } else {
+                    &live
+                },
+            ) {
                 Ok(c) => store(&mut d.slots, w, c),
                 Err(_) => break,
             }
@@ -671,6 +717,7 @@ fn update_caps(d: &mut Deco, ed: &Editor, k: CapsKey, pointer_down: bool) {
         d.dirty |= left > 0;
     }
     work.drain(..left);
+    d.slicing = sliced && !work.is_empty();
     if work.is_empty() {
         promote(&mut d.slots);
         if d.slots
@@ -684,7 +731,16 @@ fn update_caps(d: &mut Deco, ed: &Editor, k: CapsKey, pointer_down: bool) {
         }
         d.dirty = true;
     } else {
-        start(d, k, work);
+        if !sliced {
+            start(d, k, work);
+            // nothing was started: the next frames take the work, it is not an empty result
+            d.sliced = d.job.is_none();
+        }
+        if d.job.is_none() {
+            if let Some(c) = &d.wake {
+                c.request_repaint();
+            }
+        }
     }
     if d.dirty || d.placed != Some(k) {
         place(d, k);
@@ -779,6 +835,7 @@ impl Deco {
             }
             None => {
                 self.job = None;
+                self.slicing = false;
                 self.caps_stale = false;
             }
         }

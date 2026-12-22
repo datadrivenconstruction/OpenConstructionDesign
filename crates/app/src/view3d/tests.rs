@@ -479,6 +479,40 @@ fn the_colour_step_asks_the_model_once_per_wall_type() {
 }
 
 #[test]
+fn in_a_page_the_fills_are_cut_over_frames_without_a_thread() {
+    crate::web_files::play(true);
+    let _ = crate::jobs::threads_asked();
+    let ed = Editor::new_in_memory().unwrap();
+    let mut d = Deco::default();
+    d.set_base(&ed, base_scene());
+    d.test_budget_ms = Some(0.0);
+    let bx = aabb([-1.0, -1.0, -1.0], [5.0, 5.0, 1.5]);
+    d.step_caps(&ed, Some(bx), [[9, 9, 9]; 7], false);
+    assert!(d.busy(), "one body a frame: more are left");
+    settle(&mut d, &ed, bx);
+    let asked = crate::jobs::threads_asked();
+    crate::web_files::play(false);
+    assert_eq!(caps_at(&d, 1.5), 3);
+    assert!(asked.is_empty(), "{asked:?}");
+}
+
+#[test]
+fn a_crashed_computation_is_not_taken_as_nothing_to_fill() {
+    let ed = Editor::new_in_memory().unwrap();
+    let mut d = Deco::default();
+    d.set_base(&ed, base_scene());
+    d.test_budget_ms = Some(0.0);
+    crate::jobs::inject_panic("ddc-caps");
+    let bx = aabb([-1.0, -1.0, -1.0], [5.0, 5.0, 1.5]);
+    settle(&mut d, &ed, bx);
+    assert_eq!(
+        d.failed(),
+        vec![0, 5, 6],
+        "the wall and both columns are reported"
+    );
+}
+
+#[test]
 fn pick_skips_hidden_categories_and_cut_away_parts() {
     let base = base_scene();
     let cats = [cat_index("wall"), cat_index("floor"), cat_index("other")];
