@@ -234,6 +234,11 @@ impl Viewport {
         self.section_box
     }
 
+    /// Everything the view cuts away.
+    pub fn clip(&self) -> ddc_render::Clip {
+        self.section_box.into()
+    }
+
     /// Draws the scene; on click returns `Some(element or None for empty space)`.
     pub fn show(&mut self, ui: &mut egui::Ui, scene: &Scene) -> Option<Option<u32>> {
         let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());

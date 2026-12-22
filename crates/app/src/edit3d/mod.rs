@@ -830,7 +830,7 @@ impl Edit3d {
         let index = view.index.clone();
         let q = pick::Query {
             index: index.as_deref(),
-            clip: section_box(view),
+            clip: view.clip(),
             full: false,
         };
         // the large-scene index is being built: click and box compute exactly; a one-off delay beats a miss

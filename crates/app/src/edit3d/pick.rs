@@ -389,7 +389,11 @@ pub const FEATURE_TRIS: usize = 200_000;
 /// Ray and box without an index, without a section.
 pub const ALL: Query<'static> = Query {
     index: None,
-    clip: None,
+    clip: ddc_render::Clip {
+        bx: None,
+        turn: 0.0,
+        plane: None,
+    },
     full: false,
 };
 
@@ -397,24 +401,15 @@ pub const ALL: Query<'static> = Query {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Query<'a> {
     pub index: Option<&'a crate::spatial::Index>,
-    pub clip: Option<Aabb>,
+    pub clip: ddc_render::Clip,
     /// Scan all bodies even on a large scene without an index: for one-off clicks and boxes, not per frame.
     pub full: bool,
 }
 
 impl Query<'_> {
     pub fn keeps(&self, p: Vec3) -> bool {
-        self.clip.is_none_or(|c| inside(&c, p))
+        self.clip.keeps(p)
     }
-}
-
-fn inside(c: &Aabb, p: Vec3) -> bool {
-    let e = Vec3::splat(1e-4);
-    p.cmpge(c.min - e).all() && p.cmple(c.max + e).all()
-}
-
-fn overlaps(a: &Aabb, b: &Aabb) -> bool {
-    a.min.cmple(b.max).all() && a.max.cmpge(b.min).all()
 }
 
 /// No body at this placement (its box is empty).
@@ -853,7 +848,7 @@ impl Bodies {
         let mut occ = f32::INFINITY;
         for i in self.cands(scene, q, |ix| ix.along(r)) {
             let b = &self.list[i];
-            if q.clip.is_some_and(|c| !overlaps(&c, &b.aabb)) {
+            if !q.clip.may_show(&b.aabb) {
                 continue;
             }
             let Some(tb) = ray_aabb(r, &b.aabb) else {
@@ -950,17 +945,12 @@ impl Bodies {
             if b.rank > 0 && crossing {
                 continue;
             }
-            if let Some(c) = q.clip {
-                let keep = if crossing {
-                    overlaps(&c, &b.aabb)
-                } else {
-                    inside(&c, b.aabb.min) && inside(&c, b.aabb.max)
-                };
-                if !keep {
-                    continue;
-                }
+            if !q.clip.may_show(&b.aabb) {
+                continue;
             }
-            if box_test(b, scene, cam, r, crossing) && !out.contains(&t) {
+            // a body the cut crosses is judged by what is left of it on screen
+            let cut = (!q.clip.holds(&b.aabb)).then_some(&q.clip);
+            if box_test(b, scene, cam, r, crossing, cut) && !out.contains(&t) {
                 out.push(t);
             }
         }
@@ -1010,8 +1000,19 @@ pub fn box_edges(b: &Aabb) -> Feature {
     f
 }
 
-fn box_test(b: &Body, scene: &Scene, cam: &Cam, r: Rect, crossing: bool) -> bool {
+fn box_test(
+    b: &Body,
+    scene: &Scene,
+    cam: &Cam,
+    r: Rect,
+    crossing: bool,
+    cut: Option<&ddc_render::Clip>,
+) -> bool {
     use super::math::seg_hits_rect;
+    let visible = |tri: [Vec3; 3]| match cut {
+        Some(c) => c.visible(tri),
+        None => tri.to_vec(),
+    };
     if !crossing {
         let mut all = true;
         let mut any = false;
@@ -1019,7 +1020,7 @@ fn box_test(b: &Body, scene: &Scene, cam: &Cam, r: Rect, crossing: bool) -> bool
             if !all {
                 return;
             }
-            for p in tri {
+            for p in visible(tri) {
                 any = true;
                 if !cam.to_screen(p).is_some_and(|s| r.contains(s)) {
                     all = false;
@@ -1030,17 +1031,22 @@ fn box_test(b: &Body, scene: &Scene, cam: &Cam, r: Rect, crossing: bool) -> bool
     }
     let mut hit = false;
     b.for_tris(scene, |tri| {
-        if hit {
-            return;
+        // a cut triangle is a convex polygon: its fan of triangles
+        let poly = visible(tri);
+        for k in 1..poly.len().saturating_sub(1) {
+            if hit {
+                return;
+            }
+            let s = [poly[0], poly[k], poly[k + 1]].map(|p| cam.to_screen(p));
+            let [Some(a), Some(bb), Some(c)] = s else {
+                continue;
+            };
+            // the fan's inner edges are no outline of the part, but they lie inside it
+            hit = seg_hits_rect(a, bb, r)
+                || seg_hits_rect(bb, c, r)
+                || seg_hits_rect(c, a, r)
+                || inside_tri(r.center(), a, bb, c);
         }
-        let s = tri.map(|p| cam.to_screen(p));
-        let [Some(a), Some(bb), Some(c)] = s else {
-            return;
-        };
-        hit = seg_hits_rect(a, bb, r)
-            || seg_hits_rect(bb, c, r)
-            || seg_hits_rect(c, a, r)
-            || inside_tri(r.center(), a, bb, c);
     });
     hit
 }
@@ -1423,7 +1429,7 @@ pub(crate) mod tests {
         };
         let q = Query {
             index: None,
-            clip: Some(clip),
+            clip: Some(clip).into(),
             full: false,
         };
         let h = b.hits_in(&s, &down(0.0, 0.0), &q);
@@ -1441,6 +1447,38 @@ pub(crate) mod tests {
         let all = Rect::from_min_max(pos2(0.0, 0.0), pos2(800.0, 800.0));
         assert_eq!(b.in_box_in(&s, &cam, all, true, &ALL).len(), 2);
         assert_eq!(b.in_box_in(&s, &cam, all, true, &q), vec![far]);
+    }
+
+    #[test]
+    fn a_window_inside_a_cut_takes_what_the_cut_crosses() {
+        // a wall 6 m along X, the section box keeps its first two metres
+        let wall = Target::new(Cat::Column, 1);
+        let gone = Target::new(Cat::Column, 2);
+        let b = Bodies::from_list(vec![
+            cube(wall, Vec3::new(3.0, 0.0, 0.0), 6.0),
+            cube(gone, Vec3::new(20.0, 0.0, 0.0), 1.0),
+        ]);
+        let s = Scene::default();
+        let q = Query {
+            clip: Some(Aabb {
+                min: Vec3::splat(-8.0),
+                max: Vec3::new(2.0, 8.0, 8.0),
+            })
+            .into(),
+            ..ALL
+        };
+        let cam = Cam::from_matrix(
+            ddc_render::glam::Mat4::orthographic_rh(-40.0, 40.0, -40.0, 40.0, 0.1, 100.0)
+                * ddc_render::glam::Mat4::look_at_rh(Vec3::new(0.0, 0.0, 50.0), Vec3::ZERO, Vec3::Y),
+            Vec3::new(0.0, 0.0, 50.0),
+            Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(800.0, 800.0)),
+        );
+        // 10 px per metre from the centre: the window ends at x = 4 m, past the cut
+        let window = Rect::from_min_max(pos2(300.0, 200.0), pos2(440.0, 600.0));
+        assert_eq!(b.in_box_in(&s, &cam, window, false, &q), vec![wall]);
+        // wholly beyond the cut: not picked by crossing either
+        let beyond = Rect::from_min_max(pos2(430.0, 200.0), pos2(800.0, 600.0));
+        assert!(b.in_box_in(&s, &cam, beyond, true, &q).is_empty());
     }
 
     #[test]
@@ -1573,7 +1611,7 @@ pub(crate) mod tests {
         let ix = crate::spatial::Index::build(&s);
         let q = Query {
             index: Some(&ix),
-            clip: None,
+            clip: Default::default(),
             full: false,
         };
         for x in [0.0, 9.0, 30.0, 200.0] {
