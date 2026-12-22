@@ -31,10 +31,10 @@
    "key": "door.clear_min.accessible",
    "value": 0.9,
    "unit": "m",
-   "source": "en17210",
-   "clause": "functional requirements, doors",
+   "source": "eu-practice",
+   "clause": "envelope of national law: de state acts 0.90 m",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: EN 17210 on din.de, bsigroup, accessible-eu-centre; standard is paywalled, no free clause text"
+   "note": "our own envelope of public national acts, no EU act sets this value"
   },
   {
    "key": "corridor.width_min",
@@ -58,19 +58,19 @@
    "key": "accessible.turning_circle",
    "value": 1.5,
    "unit": "m",
-   "source": "en17210",
-   "clause": "functional requirements, manoeuvring space",
+   "source": "eu-practice",
+   "clause": "envelope of national law: es CTE DB-SUA and fr arrete of 24 Dec 2015: 1.50 m",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: EN 17210 on din.de, bsigroup, accessible-eu-centre; standard is paywalled, no free clause text"
+   "note": "our own envelope of public national acts, no EU act sets this value"
   },
   {
    "key": "ramp.slope_max",
    "value": 0.06,
    "unit": "ratio",
-   "source": "en17210",
-   "clause": "functional requirements, ramps",
+   "source": "eu-practice",
+   "clause": "envelope of national law: de state acts and es CTE DB-SUA (long ramps): 6 percent",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: EN 17210 on din.de, bsigroup, accessible-eu-centre; standard is paywalled, no free clause text"
+   "note": "our own envelope of public national acts, no EU act sets this value"
   },
   {
    "key": "egress.travel_max",
@@ -94,10 +94,10 @@
    "key": "corridor.width_min.accessible",
    "value": 1.2,
    "unit": "m",
-   "source": "en17210",
-   "clause": "horizontal circulation",
+   "source": "eu-practice",
+   "clause": "envelope of national law: es CTE DB-SUA and fr arrete of 24 Dec 2015: 1.20 m",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: EN 17210 on din.de, bsigroup, accessible-eu-centre; standard is paywalled, no free clause text"
+   "note": "our own envelope of public national acts, no EU act sets this value"
   },
   {
    "key": "fire.compartment_area_max",

@@ -23,7 +23,7 @@ pub enum Rule {
     SpacingMax,
     PlateThin,
     Clash,
-    /// Fastener too near a timber member end (EN 1995-1-1 a3).
+    /// Fastener too near a timber member end (distance a3).
     TimberEnd,
     /// Fastener too near a timber member edge (a4).
     TimberEdge,

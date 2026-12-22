@@ -230,7 +230,7 @@ fn check_connections(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Stri
     o.list("connections", &items);
     o.put(
         "basis",
-        &json!("geometric rules only (EN 1993-1-8 bolt spacing, EN 1995-1-1 fastener distances, preset concrete minimums, clashes); no force check"),
+        &json!("geometric rules only (bolt spacing of NTC 2018 4.2.8.1.1, timber fastener distances of CTE DB SE-M 8.3, preset concrete minimums, clashes); no force check"),
     );
     Ok(o.finish().into())
 }

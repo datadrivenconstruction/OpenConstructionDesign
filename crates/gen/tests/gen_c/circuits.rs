@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use ddc_gen::project::{build_project, design_current, parse_spec, schedule_csv, svc_ports, voltage_drop, CircuitUse, GCircuit, GProject, SvcSys};
+use ddc_gen::project::{build_project, design_current, parse_spec, schedule_csv, svc_ports, voltage_drop, CircuitUse, GCircuit, GProject, GRun, SvcSys};
 use serde_json::{json, Value};
 
 fn briefs() -> Vec<Value> {
@@ -32,11 +32,14 @@ fn family<'a>(p: &'a GProject, d: &(usize, usize, &str)) -> &'a str {
     p.storeys[d.0].layout.fixtures[d.1].family
 }
 
-/// Iz of copper PVC cable, laying method C (DIN VDE 0298-4 Table 3): two and three loaded conductors.
-fn iz(section: f64, poles: u32) -> f64 {
-    let t = [(1.5, 19.5, 17.5), (2.5, 27.0, 24.0), (4.0, 36.0, 32.0), (6.0, 46.0, 41.0), (10.0, 63.0, 57.0), (16.0, 85.0, 76.0), (25.0, 112.0, 96.0), (35.0, 138.0, 119.0), (50.0, 168.0, 144.0), (70.0, 213.0, 184.0), (95.0, 258.0, 223.0)];
-    let r = t.iter().find(|r| (r.0 - section).abs() < 1e-9).unwrap_or_else(|| panic!("section {section} not in the table"));
-    if poles > 1 { r.2 } else { r.1 }
+/// Current of copper PVC cable in air of 30 C, by the thermal model: a feeder on a tray, a final
+/// circuit in a conduit.
+fn iz(section: f64, c: &GCircuit) -> f64 {
+    use ddc_geom::ampacity::{amps, Cable, Laying, Metal};
+    let (poles, feeder) = (c.poles, c.use_ == CircuitUse::Feeder);
+    let laying = if feeder { Laying::Surface } else { Laying::Conduit };
+    let loaded = if poles > 1 { 3 } else { 2 };
+    amps(&Cable { metal: Metal::Copper, section, loaded, laying, ambient_c: 30.0, grouped: 1 }).unwrap()
 }
 
 /// The figures per typology: boards, circuits, cable sections of the final circuits and of the
@@ -207,7 +210,7 @@ fn cables_are_sized_for_their_protection() {
     let mut cookers = 0;
     for (t, p) in projects() {
         for c in &p.services.circuits {
-            assert!(iz(c.section, c.poles) >= c.breaker, "{t}: {} {} on {}", c.name, c.protection(), c.cable());
+            assert!(iz(c.section, c) >= c.breaker, "{t}: {} {} on {}", c.name, c.protection(), c.cable());
             assert_eq!(c.cores, c.poles + 2, "{t}: {}", c.name);
             let light = matches!(c.use_, CircuitUse::Lighting | CircuitUse::Emergency);
             assert!(c.section >= if light { 1.5 } else { 2.5 }, "{t}: {} {}", c.name, c.cable());
@@ -233,14 +236,14 @@ fn cables_are_sized_for_their_protection() {
 /// 1.5 mm2 for lighting and 2.5 mm2 for sockets, larger ones only on feeders and special loads.
 #[test]
 fn sections_step_up_only_for_the_drop() {
-    let sections = [1.5, 2.5, 4.0, 6.0, 10.0, 16.0, 25.0, 35.0, 50.0, 70.0, 95.0];
+    let sections = [1.5, 2.5, 4.0, 6.0, 10.0, 16.0, 25.0, 35.0, 50.0, 70.0, 95.0, 120.0];
     for (t, p) in projects() {
         let sv = &p.services;
         let feeder_to = |b: (usize, usize)| sv.circuits.iter().find(|c| c.use_ == CircuitUse::Feeder && (c.devices[0].0, c.devices[0].1) == b);
         for c in &sv.circuits {
             let feeder = c.use_ == CircuitUse::Feeder;
             let light = matches!(c.use_, CircuitUse::Lighting | CircuitUse::Emergency);
-            let least = sections.iter().copied().find(|s| *s >= if light { 1.5 } else { 2.5 } && iz(*s, c.poles) >= c.breaker).unwrap();
+            let least = sections.iter().copied().find(|s| *s >= if light { 1.5 } else { 2.5 } && iz(*s, c) >= c.breaker).unwrap();
             assert!(c.section >= least, "{t}: {} {} below its breaker", c.name, c.cable());
             if c.section > least {
                 let down = sections.iter().copied().filter(|s| *s < c.section).last().unwrap();
@@ -328,6 +331,37 @@ fn plans_draw_home_runs_and_circuit_lines() {
     }
     let off = build_project(&parse_spec(&json!({"typology": "house", "floors": 2, "services": {"wires": false}})).unwrap()).unwrap();
     assert!(off.services.wires.is_empty() && !off.services.circuits.is_empty());
+}
+
+/// A feeder is sized for a tray, so every piece it runs through is drawn as one: the way from the
+/// board that feeds it, the riser and the drop, down to the board of a storey, a flat or a zone.
+#[test]
+fn a_feeder_runs_in_the_laying_it_is_sized_for() {
+    use ddc_geom::mep::Domain;
+    let on = |r: &GRun, q: (f64, f64, f64)| {
+        r.points.windows(2).any(|w| {
+            let (a, d) = (w[0], (w[1].0 - w[0].0, w[1].1 - w[0].1, w[1].2 - w[0].2));
+            let l2 = d.0 * d.0 + d.1 * d.1 + d.2 * d.2;
+            let s = if l2 > 0.0 { (((q.0 - a.0) * d.0 + (q.1 - a.1) * d.1 + (q.2 - a.2) * d.2) / l2).clamp(0.0, 1.0) } else { 0.0 };
+            ((a.0 + d.0 * s - q.0).powi(2) + (a.1 + d.1 * s - q.1).powi(2) + (a.2 + d.2 * s - q.2).powi(2)).sqrt() < 5e-3
+        })
+    };
+    let (mut upper, mut within) = (0, 0);
+    for mut b in briefs() {
+        let t = b["typology"].as_str().unwrap().to_string();
+        b["services"] = json!({"traces": true});
+        let p = build_project(&parse_spec(&b).unwrap()).unwrap();
+        for (i, c) in p.services.circuits.iter().enumerate().filter(|(_, c)| c.use_ == CircuitUse::Feeder) {
+            let tr = p.services.traces.iter().find(|t| t.circuit == i).unwrap_or_else(|| panic!("{t}: {} has no route", c.name));
+            for w in tr.points.windows(2) {
+                let mid = ((w[0].0 + w[1].0) / 2.0, (w[0].1 + w[1].1) / 2.0, (w[0].2 + w[1].2) / 2.0);
+                let tray = p.services.elec.iter().any(|r| r.section.domain == Domain::CableTray && on(r, mid));
+                assert!(tray, "{t}: {} leaves the tray between {:?} and {:?}", c.name, w[0], w[1]);
+            }
+            if c.board.0 == c.devices[0].0 { within += 1 } else { upper += 1 }
+        }
+    }
+    assert!(upper > 0 && within > 0, "{upper} feeders to other storeys, {within} on their own");
 }
 
 /// Cable traces in 3D are off unless asked; asked, each circuit gets one from its board's

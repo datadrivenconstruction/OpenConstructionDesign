@@ -36,7 +36,8 @@ fn fails(m: &Model, s: i64, key: &str) -> Vec<String> {
 fn every_verified_number_has_a_source_and_a_day() {
     for (id, p) in mep_std_profiles() {
         for r in &p.rules {
-            assert!(!r.table.is_empty() && !r.standard.is_empty(), "{id} {}", r.key);
+            assert!(!r.standard.is_empty() && !r.clause.is_empty(), "{id} {}", r.key);
+            assert!(!r.table.is_empty(), "{id} {}", r.key);
             assert!(r.by == "dn" || r.by == "inner", "{id} {}", r.key);
             if r.verified {
                 let sourced = r.url.starts_with("https://") && r.read.is_some();
@@ -46,25 +47,59 @@ fn every_verified_number_has_a_source_and_a_day() {
     }
 }
 
+/// Enters a value in the project, as the Country rules window does.
+fn enter(m: &mut Model, key: &str, v: f64) {
+    m.set_country_value(key, Some(Val::Num(v))).unwrap();
+}
+
+#[test]
+fn nothing_is_asked_for_and_an_entered_value_judges() {
+    for (id, p) in mep_std_profiles() {
+        let p = MepProfile::named(if p.country.is_empty() { "" } else { id });
+        let falls = p.rule(DRAIN_SLOPE).and_then(|r| r.at(50.0));
+        assert!(falls.is_some_and(|v| v > 0.0), "{id}: a drain has its fall without a question");
+    }
+    let (mut m, s, _) = drain(100, 1.2);
+    m.set_mep_country("at").unwrap();
+    // the general recommendation is advice, never a claim
+    assert!(m.mep_profile().unwrap().claim(DRAIN_SLOPE).is_none());
+    assert!(fails(&m, s, "mep.issue.rule_slope").is_empty());
+    // an example number, not that of a standard
+    enter(&mut m, DRAIN_SLOPE, 1.7);
+    let f = fails(&m, s, "mep.issue.rule_slope");
+    assert!(f.len() == 1 && f[0].contains("entered in this project"), "{f:?}");
+    m.undo().unwrap();
+    assert!(fails(&m, s, "mep.issue.rule_slope").is_empty());
+}
+
+#[test]
+fn a_number_of_the_project_is_a_claim_without_a_country_too() {
+    let (mut m, s, _) = drain(50, 1.2);
+    enter(&mut m, DRAIN_SLOPE, 1.7);
+    assert_eq!(fails(&m, s, "mep.issue.rule_slope").len(), 1);
+}
+
 #[test]
 fn drain_fall_is_judged_by_each_country() {
-    // (country, DN, fall that passes, fall that fails)
-    for (c, dn, good, bad) in [
-        ("de", 100, 0.6, 0.4),
-        ("at", 100, 1.1, 0.9),
-        ("fr", 100, 1.1, 0.9),
-        ("uk", 50, 1.9, 1.7),
-        ("us", 50, 2.1, 2.0),
-        ("ru", 50, 2.1, 1.9),
+    // (country, DN, fall that passes, fall that fails, example number entered in the project)
+    for (c, dn, good, bad, own) in [
+        ("de", 100, 0.8, 0.6, Some(0.7)),
+        ("at", 100, 1.4, 1.2, Some(1.3)),
+        ("fr", 100, 1.4, 1.2, Some(1.3)),
+        ("uk", 50, 1.9, 1.7, None),
+        ("us", 50, 2.1, 2.0, None),
+        ("ru", 50, 2.1, 1.9, None),
     ] {
         let (mut m, s, _) = drain(dn, good);
         m.set_mep_country(c).unwrap();
+        own.iter().for_each(|v| enter(&mut m, DRAIN_SLOPE, *v));
         assert!(fails(&m, s, "mep.issue.rule_slope").is_empty(), "{c} good");
         let (mut m, s, _) = drain(dn, bad);
         m.set_mep_country(c).unwrap();
+        own.iter().for_each(|v| enter(&mut m, DRAIN_SLOPE, *v));
         let f = fails(&m, s, "mep.issue.rule_slope");
         assert_eq!(f.len(), 1, "{c} bad");
-        assert!(f[0].contains(&MepProfile::named(c).claim(DRAIN_SLOPE).unwrap().standard), "{f:?}");
+        assert!(f[0].contains(&m.mep_profile().unwrap().rule(DRAIN_SLOPE).unwrap().standard), "{f:?}");
     }
 }
 
@@ -148,7 +183,8 @@ fn german_warm_pipes_need_insulation_and_the_base_does_not_claim_it() {
 
 #[test]
 fn german_insulation_follows_the_inner_diameter() {
-    let r = MepProfile::named("de").claim(INS_WARM).unwrap();
+    let p = MepProfile::named("de");
+    let r = p.claim(INS_WARM).unwrap();
     assert_eq!(r.at(22.0), Some(20.0));
     assert_eq!(r.at(35.0), Some(30.0));
     assert_eq!(r.at(80.0), Some(0.0));
@@ -172,8 +208,8 @@ fn hot_under_cold_is_found_and_hot_over_cold_is_not() {
     }
 }
 
-/// Findings by the country for a cold water pipe running at `speed`.
-fn speed_findings(country: &str, speed: f64) -> Vec<MepIssue> {
+/// Findings by the profile for a cold water pipe running at `speed`.
+fn speed_findings(profile: &MepProfile, speed: f64) -> Vec<MepIssue> {
     use crate::mep::check::country_checks;
     let pts = vec![(0.0, 0.0, 2.5), (4.0, 0.0, 2.5)];
     let s = RunSpec::pipe(1, 1, PipeMaterial::Copper, 20, pts).unwrap();
@@ -187,19 +223,24 @@ fn speed_findings(country: &str, speed: f64) -> Vec<MepIssue> {
     };
     let low = MepIssue::Undersized { run: 7, speed, limit: 1.5, suggest: String::new() };
     let mut out = vec![low];
-    country_checks(&r, &s, SystemKind::ColdWater, &MepProfile::named(country), &mut out);
+    country_checks(&r, &s, SystemKind::ColdWater, profile, &mut out);
     out
 }
 
 #[test]
 fn water_speed_is_judged_by_each_country() {
-    for (c, good, bad) in [("ru", 1.4, 1.6), ("uk", 1.9, 2.1), ("de", 1.9, 2.1)] {
-        let hit = |v| matches!(speed_findings(c, v)[..], [MepIssue::RuleFail { .. }]);
+    // the last number is an example entered in the project
+    for (c, good, bad, own) in [("ru", 1.4, 1.6, None), ("uk", 2.6, 2.8, Some(2.7)), ("de", 2.6, 2.8, Some(2.7))] {
+        let p = MepProfile::named(c);
+        let p = own.map_or(p.clone(), |v| p.with_value(WATER_SPEED, v));
+        let hit = |v| matches!(speed_findings(&p, v)[..], [MepIssue::RuleFail { .. }]);
         assert!(!hit(good), "{c}");
         assert!(hit(bad), "{c}: the finding replaces the guideline remark");
     }
-    assert!(matches!(speed_findings("", 9.0)[..], [MepIssue::Undersized { .. }]));
-    assert!(matches!(speed_findings("us", 9.0)[..], [MepIssue::Undersized { .. }]));
+    for c in ["", "us", "uk", "de"] {
+        let found = speed_findings(&MepProfile::named(c), 9.0);
+        assert!(matches!(found[..], [MepIssue::Undersized { .. }]), "{c}: no number, the guideline remark stays");
+    }
 }
 
 #[test]
@@ -322,7 +363,7 @@ fn a_repair_that_would_crowd_another_system_is_refused() {
 
 type Pts = Vec<(f64, f64, f64)>;
 
-/// A German drain DN50 with more drains of the same system.
+/// A German drain DN50 with more drains of the same system; the least fall is an example number.
 fn drains(all: &[Pts]) -> (Model, i64, Vec<i64>) {
     let (mut m, s, r) = one(SystemKind::Sanitary, PipeMaterial::Pvc, 50, all[0].clone());
     let l = m.level_list().unwrap()[0].0;
@@ -332,6 +373,7 @@ fn drains(all: &[Pts]) -> (Model, i64, Vec<i64>) {
         ids.push(m.add_mep_run(&spec).unwrap());
     }
     m.set_mep_country("de").unwrap();
+    enter(&mut m, DRAIN_SLOPE, 0.7);
     (m, s, ids)
 }
 
@@ -367,9 +409,10 @@ fn refused(m: &mut Model, run: i64, why: &str) {
 
 #[test]
 fn a_repaired_drain_also_keeps_the_general_least_fall() {
-    // 0.5 % is enough for the German rule, 2 % is the general least fall of a small drain
+    // 0.7 % is enough for the number entered, 2 % is the general least fall of a small drain
     let (mut m, s, r) = drain(50, 0.2);
     m.set_mep_country("de").unwrap();
+    enter(&mut m, DRAIN_SLOPE, 0.7);
     assert_eq!(m.mep_repair_run(r).unwrap().fixed, ["mep.issue.rule_slope"]);
     let c = m.mep_check(s).unwrap();
     assert!(!c.issues.iter().any(|i| matches!(i, MepIssue::SlopeLow { .. })), "{:?}", c.issues);

@@ -237,43 +237,6 @@
   },
   {
    "depth": 2,
-   "discipline": "arch",
-   "applies": {
-    "typology": [
-     "apartment",
-     "apartment_section",
-     "office"
-    ],
-    "room_kind": [
-     "corridor"
-    ]
-   },
-   "check": {
-    "kind": "formula",
-    "cat": "room",
-    "expr": "width",
-    "min": 1.0
-   },
-   "unit": "m",
-   "value": 1.0,
-   "text": {
-    "en": "Accessible-route corridor clear width at least 1.0 m"
-   },
-   "source": {
-    "doc": "au-as1428-1",
-    "clause": "AS 1428.1 continuous accessible path of travel",
-    "url": "https://www.standards.org.au",
-    "edition": "AS 1428.1",
-    "accessed": "2026-11-14",
-    "paraphrase": "Accessible path of travel clear width of about 1000 mm (passing spaces at intervals per NCC D4D4(3)(a)).",
-    "note": "NCC D4D4 read 2026-11-14 but gives no width; 1.0 m is from memory of AS 1428.1 (paid), not checked"
-   },
-   "verified": false,
-   "severity": "warning",
-   "id": "au.acc.corr"
-  },
-  {
-   "depth": 2,
    "discipline": "fire",
    "applies": {
     "typology": [

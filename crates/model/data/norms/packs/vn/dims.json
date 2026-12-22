@@ -142,30 +142,6 @@
    "note": "read 2026-11-14 in the ministry circular PDF on datafiles.chinhphu.vn (text layer)."
   },
   {
-   "key": "load.floor_residential",
-   "value": 1.5,
-   "unit": "kN/m2",
-   "source": "vn-tcvn2737",
-   "clause": "table of imposed loads",
-   "url": "https://tieuchuan.vn",
-   "accessed": "2026-11-14",
-   "paraphrase": "Imposed floor load for living rooms in the national loading standard is about 1.5 kN/m2.",
-   "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: TCVN 2737:2023 on thuvienphapluat.vn, ibst.vn (only wind guide fetched), nsti.vista.gov.vn (redirect); standard is sold, only non-official mirrors or secondary summaries available"
-  },
-  {
-   "key": "load.floor_office",
-   "value": 2.0,
-   "unit": "kN/m2",
-   "source": "vn-tcvn2737",
-   "clause": "table of imposed loads",
-   "url": "https://tieuchuan.vn",
-   "accessed": "2026-11-14",
-   "paraphrase": "Imposed floor load for offices is about 2.0 kN/m2.",
-   "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: same hosts as residential row; standard is sold, no free official table readable"
-  },
-  {
    "key": "door.clear_min.accessible",
    "value": 0.8,
    "unit": "m",

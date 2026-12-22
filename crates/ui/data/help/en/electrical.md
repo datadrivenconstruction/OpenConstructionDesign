@@ -20,7 +20,8 @@ Electrical devices and lights are placed like components and have connectors; ca
 
 ## tips
 - Three poles take the 400 V line voltage. The power factor is above 0 and up to 1, the temperature -40..100 C.
-- Laid in the ground, a cable is counted as in IEC 60364-5-52 method D2 and the temperature is that of the soil. For three phases in the ground there are no checked values: choose another laying or split the circuit.
-- A cable tray is counted as a solid tray (method C), which gives the smaller, safer currents.
+- Laid in the ground, a cable is counted in dry soil 0.7 m deep and the temperature is that of the soil.
+- A cable tray is counted as a closed tray, which gives the smaller, safer currents.
 - A device load can be set per connector; "Family value" returns the value of the family.
-- Numbers that come from one public source only are shown with low confidence: check them in the standard.
+- Cable currents come from the program's own thermal model and are rounded down. An electrical engineer must confirm them; they are not a proof to IEC or DIN. Own values can be entered in Country rules, Values of paid standards, and then replace the model. Not covered: pipes in thermal insulation, direct sun and harmonics; there the cable carries less.
+- Generated circuits are sized as if each cable lay alone, but feeders and final circuits share trays, and a shared tray lowers the current: 3 x 16 mm2 at 30 °C carries 64 A alone, 43 A among 3 circuits and 34 A among 6. Set "Circuits in the group" for them and check again; until then EL-BRK-02 is no proof for these cables.

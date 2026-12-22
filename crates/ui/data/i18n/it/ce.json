@@ -5,9 +5,7 @@
  "ce.open": "Circuiti",
  "ce.empty": "Nessun circuito",
  "ce.empty_hint": "Crea circuiti su un quadro, poi modificali qui.",
- "ce.standard": "Tabelle di portata",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "IEC 60364-5-52",
  "ce.f.name": "Nome",
  "ce.f.kind": "Tipo",
  "ce.f.poles": "Poli",
@@ -18,6 +16,7 @@
  "ce.f.laying": "Posa",
  "ce.f.ambient": "Temperatura ambiente",
  "ce.f.grouped": "Circuiti nel gruppo",
+ "ce.assume.alone": "Calcolato come se posato da solo. I cavi nella stessa passerella o nello stesso tubo portano meno: indicare quanti corrono insieme.",
  "ce.f.breaker": "Interruttore",
  "ce.f.cable": "Sezione cavo",
  "ce.f.max_drop": "Limite di caduta di tensione",
@@ -75,13 +74,8 @@
  "ce.lt.light_fluorescent": "Illuminazione fluorescente",
  "ce.lt.light_incandescent": "Illuminazione a incandescenza",
  "ce.lt.light_drl_comp": "Lampade a scarica, reattore compensato",
- "ce.laying.conduit_wall": "In tubo, in parete",
+ "ce.laying.conduit_wall": "In tubo, parete piena",
  "ce.laying.clipped": "Fissato, a vista",
  "ce.laying.tray": "Passerella, in aria",
- "ce.laying.ground": "Interrato",
- "ce.assume.tray": "Considerato come vassoio pieno (IEC 60364-5-52, metodo C): le correnti più piccole e sicure.",
- "ce.assume.ground": "Posato direttamente nel terreno (IEC 60364-5-52, metodo D2). La temperatura qui è quella del suolo.",
- "ce.assume.ground3": "Le tabelle IEC qui non hanno valori verificati per tre fasi nel terreno. Scegli un altro metodo di posa o dividi il circuito.",
- "ce.source.one": "Bassa affidabilità: alcuni di questi valori IEC provengono da una sola fonte pubblica. Verificali nella norma.",
- "ce.source.two": "Questi valori IEC concordano in due fonti pubbliche."
+ "ce.laying.ground": "Interrato"
 }

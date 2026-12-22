@@ -302,6 +302,7 @@ fn input(
 
 /// Rule results for an edited circuit before it is saved. `rep` is the report of the saved one.
 pub fn preview_rules(
+    rules: &CableRules,
     standard: Standard,
     old: &CircuitSpec,
     rep: &CircuitReport,
@@ -309,22 +310,35 @@ pub fn preview_rules(
     load: f64,
 ) -> Vec<super::RuleFinding> {
     let measured = (rep.length > 0.0).then(|| rescaled_drop(old, rep, new, load));
-    CableRules::shared().check(&input(standard, new, load, rep.length, measured))
+    rules.check(&input(standard, new, load, rep.length, measured))
 }
 
-/// True when the IEC numbers of an edited circuit rest on one public source only.
-pub fn one_source(standard: Standard, new: &CircuitSpec) -> bool {
-    CableRules::shared().one_source(&input(standard, new, 0.0, 0.0, None))
+/// Where the current of a circuit's cable comes from.
+pub fn current_source(rules: &CableRules, standard: Standard, c: &CircuitSpec) -> super::CurrentSource {
+    rules.source(&input(standard, c, 0.0, 0.0, None))
 }
 
 /// Smallest breaker and section for an edited circuit (whole load at the full route length).
 pub fn auto_size(
+    rules: &CableRules,
     standard: Standard,
     new: &CircuitSpec,
     load: f64,
     length: f64,
 ) -> Option<super::CableSized> {
-    CableRules::shared().size(&input(standard, new, load, length, None))
+    rules.size(&input(standard, new, load, length, None))
+}
+
+/// `auto_size` that keeps at least the breaker of the circuit: the section holds the breaker where
+/// and as the circuit is laid, also when its load is far smaller.
+pub fn size_for_breaker(
+    rules: &CableRules,
+    standard: Standard,
+    c: &CircuitSpec,
+    load: f64,
+    length: f64,
+) -> Option<super::CableSized> {
+    rules.size_from(&input(standard, c, load, length, None), c.breaker)
 }
 
 /// Phase currents of a set of circuits (see `PanelSchedule::phases`).
@@ -791,7 +805,7 @@ impl Model {
         let mut r = self.circuit_report_base(c)?;
         let s = &c.spec;
         // the drop measured along the network is the one drop; the rule judges that number
-        r.rules = CableRules::shared().check(&CableInput {
+        r.rules = self.cable_rules()?.check(&CableInput {
             kind: s.kind,
             standard: self.elec_standard()?,
             voltage: s.voltage,
