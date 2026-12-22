@@ -516,6 +516,12 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let total = keys.len();
     c.reads.filter(c.ed.model.sql(), &q.expr, &keys);
     super::view_tools::query_card(c, &all, filter, &q.expr, &keys);
+    let show = a["show"].as_str();
+    let color = a["color"].as_str().map(str::trim).filter(|s| !s.is_empty());
+    let view = match (show, color) {
+        (None, None) => None,
+        _ => Some(super::view_tools::show_hits(c, &all, &keys, show, color)?),
+    };
     let marks = c.marks_of(&keys);
     let set = c.sets.add_marked(keys, fields.clone(), marks);
     c.sets.note_unasked(set, unasked);
@@ -530,6 +536,7 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         c.max_chars,
         set,
         total,
+        view.as_ref(),
         Some(&facets),
         &cols,
         rows_iter,
@@ -707,7 +714,7 @@ fn page(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
                 .collect::<Vec<J>>(),
             None => vec![json!(k.text()), json!("gone")],
         });
-    Ok(fmt::page(c.max_chars, id, total, None, &cols, rows_iter, at, PAGE).into())
+    Ok(fmt::page(c.max_chars, id, total, None, None, &cols, rows_iter, at, PAGE).into())
 }
 
 /// Images are read-only, but they leave the editor: the project's consent decides. The refusal
@@ -860,6 +867,9 @@ fn raw_card(c: &mut Core, text: &str, cat: &str, table: &str, id: i64) -> Result
     o.put("cat", &json!(cat));
     o.put("table", &json!(table));
     o.put_own("columns", &J::Object(cols));
+    if let Ok(Some((_, guid))) = c.ed.model.ext_guid(table, id) {
+        o.put(rows::GLOBAL_ID, &json!(guid));
+    }
     if table == "wall_type" {
         if let Ok(layers) = c.ed.model.wall_type_layers_full(id) {
             let l: Vec<J> = layers
@@ -908,6 +918,9 @@ fn get_element(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     o.put("type", &json!(row.ty));
     o.put("name", &json!(row.name));
     o.put("mark", &json!(row.mark));
+    if let Some(g) = row.props.iter().find(|p| p.0 == rows::GLOBAL_ID) {
+        o.put(rows::GLOBAL_ID, &json!(g.1));
+    }
     let nums: serde_json::Map<String, J> = row
         .nums
         .iter()
@@ -929,7 +942,12 @@ fn get_element(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
             o.put("top", &top);
         }
     }
-    let props: Vec<J> = row.props.iter().map(|p| json!([p.0, p.1])).collect();
+    let props: Vec<J> = row
+        .props
+        .iter()
+        .filter(|p| p.0 != rows::GLOBAL_ID)
+        .map(|p| json!([p.0, p.1]))
+        .collect();
     o.list("params", &props);
     Ok(o.finish().into())
 }
@@ -1107,7 +1125,8 @@ fn card_input(c: &Core, row: &Row) -> card::CardIn {
         mark: row.mark.clone(),
         level: level_name(c, row.level),
         nums: row.nums.iter().map(|n| (n.0.to_string(), n.1)).collect(),
-        props: row.props.clone(),
+        // the card is one line: the GlobalId is get_element's
+        props: row.props.iter().filter(|p| p.0 != rows::GLOBAL_ID).cloned().collect(),
         host: host_of(conn, &key),
         rooms: rooms_of(conn, &key),
         ai_items: c.plan.declared.values().filter(|s| s.contains(&el)).count(),
@@ -1463,7 +1482,7 @@ fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             .map(|k| row_value(r, k, &level))
             .collect::<Vec<J>>()
     });
-    Ok(fmt::page(c.max_chars, set, total, None, &cols, rows_iter, 0, PAGE).into())
+    Ok(fmt::page(c.max_chars, set, total, None, None, &cols, rows_iter, 0, PAGE).into())
 }
 
 /// The person confirms the file on the card (and picks it, unless `path` names one inside the

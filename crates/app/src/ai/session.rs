@@ -652,6 +652,8 @@ pub struct Core {
     pub run_own: Result<(i64, String), String>,
     /// The surface runs an accepted `undo_step` (a file run, an agent's draft); the chat window does not.
     pub hist_open: bool,
+    /// No person looks at this run (a file run, `ddc ai`): a screen-only request says so.
+    pub windowless: bool,
     /// The surface has an editor history a `redo_step` may use.
     pub hist_redo: bool,
     /// The undo or redo the last call accepted, until the surface takes it.
@@ -2272,6 +2274,7 @@ impl Core {
                 self.requirements = facts;
             }
             ToWorker::SetRun { apply, own } => {
+                self.windowless = true;
                 conv.set_undo_tool(true);
                 self.run_apply = Some(apply);
                 self.run_own = own;
@@ -2542,6 +2545,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         run_apply: None,
         run_own: Err("undo is not available here".into()),
         hist_open: false,
+        windowless: false,
         hist_redo: false,
         hist_ask: None,
         run_lang: "the language of the request".to_string(),
@@ -4503,6 +4507,8 @@ fn applied_seq(
     }
 }
 
+#[cfg(test)]
+mod bigmodel_tests;
 #[cfg(test)]
 mod partial_tests;
 

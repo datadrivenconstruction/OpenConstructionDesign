@@ -377,6 +377,46 @@ pub fn query_card(c: &Core, all: &[Row], filter: &str, expr: &Expr, keys: &[Key]
     }));
 }
 
+/// `show` and `color` of a query: the hits on screen as `show_elements`, `isolate_elements`
+/// and `color_by` put them there, all undone by `reset_view`. Returns what the reply says.
+pub(super) fn show_hits(
+    c: &Core,
+    all: &[Row],
+    keys: &[Key],
+    show: Option<&str>,
+    color: Option<&str>,
+) -> Result<J, String> {
+    if c.windowless {
+        return Ok(json!("nothing was shown: this run has no window"));
+    }
+    if keys.is_empty() {
+        return Ok(json!("nothing was shown: no element matches"));
+    }
+    let lg = match color {
+        Some(by) => Some(legend(by, color_groups(&c.ed, by, Some(keys))?)),
+        None => None,
+    };
+    let keys = Arc::new(keys.to_vec());
+    let mut said = serde_json::Map::new();
+    said.insert("shown".into(), json!(keys.len()));
+    match show {
+        Some("highlight") => {
+            let level = main_level(all, &keys);
+            c.send(FromWorker::View(ViewCmd::Show { keys, level }));
+        }
+        Some("isolate") => c.send(FromWorker::View(ViewCmd::Isolate { keys, hide: false })),
+        _ => {}
+    }
+    if let Some(s) = show {
+        said.insert("as".into(), json!(s));
+    }
+    if let (Some(lg), Some(by)) = (lg, color) {
+        c.send(FromWorker::View(ViewCmd::Color(Arc::new(lg))));
+        said.insert("colored_by".into(), json!(by));
+    }
+    Ok(J::Object(said))
+}
+
 /// Card, frozen set and reply of a view tool.
 fn answer(c: &mut Core, by: FoundBy, h: Hits, keys: Arc<Vec<Key>>) -> Out {
     c.send(FromWorker::Found(Found {

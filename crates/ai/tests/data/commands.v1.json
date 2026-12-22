@@ -445,8 +445,13 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "color": {
+            "description": "Also color the hits on screen by this, as color_by does",
+            "maxLength": 80,
+            "type": "string"
+          },
           "fields": {
-            "description": "Columns beside ref, type, lvl: name, mark, a number or property; bbox {min, max} m; outline of a floor, ceiling or room; axis {start, end} of a beam, brace, column or straight solid",
+            "description": "Columns beside ref, type, lvl: name, mark, globalid (IFC, filterable), a number or property; bbox {min, max} m; outline of a floor, ceiling or room; axis {start, end} of a beam, brace, column or straight solid",
             "items": {
               "type": "string"
             },
@@ -466,6 +471,14 @@
             "maximum": 1000000,
             "minimum": 0,
             "type": "integer"
+          },
+          "show": {
+            "description": "Also show the hits on screen; reset_view undoes it",
+            "enum": [
+              "isolate",
+              "highlight"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -532,7 +545,7 @@
       "summary": "Find elements: totals and facets, then rows and a frozen set id to target. Large model: find by place with query_spatial near or inside, not paging ids.",
       "surface": "all",
       "text": "api.cmd.query_elements",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
