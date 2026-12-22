@@ -232,10 +232,7 @@ pub fn label_hidden(scene: &Scene, p: &PoseResolved, at: [f64; 3], own: Option<(
         return false;
     }
     let mut left = (to - origin).length();
-    let inside = |q: Vec3| match p.section_box {
-        None => true,
-        Some(b) => (0..3).all(|k| q[k] >= b[k] as f32 - 1e-4 && q[k] <= b[k + 3] as f32 + 1e-4),
-    };
+    let cut = p.clip();
     // a hit outside the section box is cut away in the image: look past it
     for _ in 0..16 {
         let Some(h) = scene.pick(&Ray { origin, dir }) else {
@@ -247,7 +244,7 @@ pub fn label_hidden(scene: &Scene, p: &PoseResolved, at: [f64; 3], own: Option<(
         if own.is_some_and(|(a, b)| h.element >= a && h.element < b) {
             return false;
         }
-        if inside(h.point) {
+        if cut.keeps(h.point) {
             return true;
         }
         let step = h.t + 1e-3;
@@ -279,6 +276,8 @@ fn view3d(r: &Req<'_>, p: &PoseResolved, rs: &RenderState) -> Result<Rendered, R
         highlight: &hl,
         accent: Some(HIGHLIGHT_RGBA),
         clip: p.section_box.map(|b| b.map(|v| v as f32)),
+        turn: p.turn as f32,
+        plane: p.clip().plane,
         quality: Quality::High,
         ..Look::default()
     };
@@ -433,6 +432,9 @@ fn audit_image(c: &Core, what: &str, extra: &str, img: &ImageData) {
     );
 }
 
+const CUT_NOTE: &str = "this picture is cut: what lies outside the pose's section_box \
+    (turned by turn_deg) or beyond its plane is not drawn";
+
 /// The reply of one picture: pose, label places, what was highlighted.
 fn reply(c: &Core, shot: &Shot, highlight: &[ElRef]) -> super::fmt::Reply {
     let seen: HashMap<&str, Option<bool>> = shot
@@ -447,6 +449,9 @@ fn reply(c: &Core, shot: &Shot, highlight: &[ElRef]) -> super::fmt::Reply {
     // before the long fields: a character budget must never drop it
     if shot.shrunk < 1.0 {
         o.put("drawn_at", &json!(shot.shrunk));
+    }
+    if !shot.resolved.clip().is_none() {
+        o.put("cut", &json!(CUT_NOTE));
     }
     o.put("pose", &shot.resolved.to_json());
     o.put(
@@ -470,7 +475,8 @@ fn reply(c: &Core, shot: &Shot, highlight: &[ElRef]) -> super::fmt::Reply {
 
 pub(super) fn request(c: &mut Core, a: &J) -> Result<Done, String> {
     let max_px = a["max_px"].as_u64().map_or(MAX_SIDE, |n| n.min(u64::from(MAX_SIDE)) as u32);
-    let facts = pose::facts_of(&c.ed);
+    let mut facts = pose::facts_of(&c.ed);
+    facts.view_cut = c.view.cut.unwrap_or_default();
     let want = match &a["pose"] {
         J::Null => Pose::Current,
         p => pose::parse_pose(p, &facts).map_err(|e| wire_of(&e))?,
@@ -529,6 +535,9 @@ fn window(c: &mut Core, facts: &pose::Facts, max_px: u32) -> Result<Done, String
             let mut o = Out::new(c.max_chars);
             o.put("width", &json!(r.image.width));
             o.put("height", &json!(r.image.height));
+            if c.view.view == "3d" && c.view.cut.is_some() {
+                o.put("cut", &json!("the person's 3D view is cut: part of the model is not drawn"));
+            }
             return Ok(Done {
                 reply: o.finish(),
                 images: vec![r.image],
@@ -543,6 +552,9 @@ fn window(c: &mut Core, facts: &pose::Facts, max_px: u32) -> Result<Done, String
     let mut o = Out::new(c.max_chars);
     o.put("width", &json!(shot.rendered.image.width));
     o.put("height", &json!(shot.rendered.image.height));
+    if !shot.resolved.clip().is_none() {
+        o.put("cut", &json!(CUT_NOTE));
+    }
     o.put("pose", &shot.resolved.to_json());
     o.put(
         "note",
@@ -635,6 +647,23 @@ mod tests {
     fn pose_of(f: &Facts, a: J) -> PoseResolved {
         let p = pose::parse_pose(&a, f).unwrap();
         pose::resolve_in(f, &p, (1000, 800)).unwrap()
+    }
+
+    #[test]
+    fn a_picture_without_its_own_cut_takes_the_cut_of_the_view() {
+        let mut f = house();
+        f.view_cut = ddc_render::Clip {
+            bx: None,
+            turn: 0.0,
+            plane: ddc_render::HalfSpace::through(Vec3::new(3.0, 0.0, 0.0), Vec3::X),
+        };
+        let p = pose_of(&f, json!({"compass": "SE"}));
+        assert_eq!(p.plane, Some([1.0, 0.0, 0.0, 3.0]));
+        assert_eq!(p.to_json()["plane"], json!([1.0, 0.0, 0.0, 3.0]));
+        assert!(!p.clip().keeps(Vec3::new(4.0, 0.0, 1.0)));
+        assert_eq!(pose_of(&f, json!({"plan": "L1"})).plane, None);
+        // a room brings its own cut
+        assert_eq!(pose_of(&f, json!({"room": 21})).plane, None);
     }
 
     #[test]
