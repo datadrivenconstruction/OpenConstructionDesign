@@ -7,7 +7,7 @@
   "underground_railway_station"
  ],
  "base": "office",
- "note": "underground station: a surface building over three storeys below ground (concourse, platform with a trackway, ventilation and traction level); the outside walls below ground are retaining walls; stair and lift cores run down all levels; tracks, rolling stock and escalator machines are not modelled",
+ "note": "underground station: a surface building over three storeys below ground (concourse, platform with a trackway, ventilation and traction level); the outside walls below ground are retaining walls; stair and lift cores run down all levels; tracks, rolling stock and escalator machines are not modelled; the loads, floor loads and air changes of the room classes are assumptions of the program without a recorded source, no claim of compliance with a standard",
  "brief": {
   "name": {
    "en": "Underground station"

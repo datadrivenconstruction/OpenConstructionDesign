@@ -1263,7 +1263,7 @@ pub(crate) fn net_faults_through(runs: &[&GRun], ports: &[V3], through: &[(V3, V
         i
     }
     // a sprinkler riser: a vertical fire run the network joins along its length. Cycles closed
-    // through risers are a looped wet system (NFPA 13, EN 12845), not a fault
+    // through risers are a looped wet system, not a fault
     let mut pieces = vec![0usize; runs.len()];
     for (ri, _, _, _) in &net.edges {
         pieces[*ri] += 1;

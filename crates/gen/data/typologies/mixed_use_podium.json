@@ -7,7 +7,7 @@
   "shops_and_offices"
  ],
  "base": "office",
- "note": "mixed-use podium: shops and a supermarket on the ground floor, offices above, two car-park levels below ground with plant and tank rooms; the outside walls below ground are retaining walls",
+ "note": "mixed-use podium: shops and a supermarket on the ground floor, offices above, two car-park levels below ground with plant and tank rooms; the outside walls below ground are retaining walls; the loads, floor loads and air changes of the room classes are assumptions of the program without a recorded source, no claim of compliance with a standard",
  "brief": {
   "name": {
    "en": "Mixed-use podium"
