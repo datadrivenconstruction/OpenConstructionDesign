@@ -33,11 +33,11 @@ const SERVICES: &[&str] = &[
     "mepsegment", "mepterminal", "mobiletelecommunicationsappliance", "motorconnection", "outlet", "pipe",
     "pipefitting", "pipesegment", "protectivedevice", "protectivedevicetrippingunit", "pump", "sanitaryterminal",
     "sensor", "signal", "solardevice", "spaceheater", "stackterminal", "switchingdevice", "tank", "transformer",
-    "tubebundle", "unitarycontrolelement", "unitaryequipment", "valve", "wasteterminal",
+    "tubebundle", "unitarycontrolelement", "unitaryequipment", "wasteterminal",
 ];
 
 const SMALL: &[&str] = &[
-    "accessory", "discreteaccessory", "fastener", "furnishingelement", "furniture", "geographic",
+    "accessory", "pump", "discreteaccessory", "fastener", "furnishingelement", "furniture", "geographic",
     "geographicelement", "mechanicalfastener", "rebar", "rebarmesh", "reinforcingbar", "reinforcingmesh",
     "systemfurnitureelement",
 ];
@@ -53,7 +53,7 @@ impl Role {
             | Category::Planting
             | Category::Entourage
             | Category::Vehicle => Role::Small,
-            _ if !f.connectors.is_empty() || class == Role::Service => Role::Service,
+            _ if class == Role::Service => Role::Service,
             Category::Plumbing
             | Category::Lighting
             | Category::AirTerminal
@@ -73,7 +73,7 @@ impl Role {
     pub fn of_class(name: &str) -> Role {
         let mut n: String = name.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
         n.make_ascii_lowercase();
-        let n = n.strip_prefix("ifc").unwrap_or(&n);
+        let n = n.strip_prefix("ifc-").unwrap_or(&n);
         if SERVICES.contains(&n) {
             Role::Service
         } else if SMALL.contains(&n) {

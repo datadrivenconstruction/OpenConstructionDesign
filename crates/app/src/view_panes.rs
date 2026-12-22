@@ -335,6 +335,23 @@ impl Panes {
         self.main = k;
     }
 
+    /// Display style of pane `i`; its 3D view leaves a focus, which draws in a style of its own.
+    fn set_style(&mut self, view: &mut Viewport, i: usize, s: VisualStyle) {
+        self.panes[i].style = s;
+        match self.panes[i].src {
+            // the 3D view draws with the camera's style; the shell keeps the two equal
+            Src::D3(k) if k == self.main => {
+                view.nav.style = s;
+            }
+            Src::D3(k) => {
+                if let Some(v) = self.cams.get_mut(k).and_then(|c| c.as_mut()) {
+                    crate::view3d::focus::leave(v);
+                }
+            }
+            _ => {}
+        }
+    }
+
     /// Another model (open, import): every parked 3D view shows all of it on its next frame,
     /// as the main one does.
     pub fn refit_cams(&mut self) {
@@ -702,13 +719,7 @@ fn header(ui: &mut egui::Ui, th: &ddc_ui::Theme, i: usize, head: Rect, many: boo
         cx.panes.toggle_max();
     }
     match pick {
-        Some(Pick::Style(s)) => {
-            // the 3D view draws with the camera's style; the shell keeps the two equal
-            cx.panes.panes[i].style = s;
-            if cx.panes.panes[i].src == Src::D3(cx.panes.main) {
-                cx.view.nav.style = s;
-            }
-        }
+        Some(Pick::Style(s)) => cx.panes.set_style(cx.view, i, s),
         Some(Pick::Detail(d)) => cx.panes.panes[i].detail = d,
         Some(Pick::ViewDetail(v, d)) => {
             if let Err(e) = cx.ed.run_op(crate::view_gfx_ui::detail_op(v, d)) {

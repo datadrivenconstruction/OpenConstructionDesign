@@ -13,17 +13,20 @@ use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::sync::Arc;
 
 use ddc_io::bridge::{self, TrustStore};
+use ddc_model::discipline::Role;
 use ddc_model::links::Body;
 use ddc_model::Model;
 
 use crate::editor::{Editor, Sel};
 
 /// A link element: kind (`wall`, `opening`, `slab`, `curtain_wall`, `mesh`, `join` is a wall
-/// joint filler), id in the link model, source guid ('' if none), body in the link world.
+/// joint filler), id in the link model, source guid ('' if none), what it is among the building
+/// services, body in the link world.
 pub struct Elem {
     pub kind: &'static str,
     pub id: i64,
     pub guid: String,
+    pub role: Role,
     pub body: Body,
 }
 
@@ -297,6 +300,27 @@ fn guids(m: &Model) -> HashMap<(String, i64), String> {
         .unwrap_or_default()
 }
 
+/// Imported bodies and components that are not the building itself.
+fn roles(m: &Model) -> Result<HashMap<(&'static str, i64), Role>, ddc_model::Error> {
+    let mut out = HashMap::new();
+    let mut st = m.sql().prepare("SELECT id, category FROM mesh")?;
+    for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))? {
+        let (id, class) = r?;
+        out.insert(("mesh", id), Role::of_class(&class));
+    }
+    let mut family: HashMap<i64, Role> = HashMap::new();
+    let mut st = m.sql().prepare("SELECT c.id, t.family FROM comp c JOIN comp_type t ON t.id=c.ctype")?;
+    for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))? {
+        let (id, f) = r?;
+        let role = family
+            .entry(f)
+            .or_insert_with(|| m.family(f).map_or(Role::Building, |f| Role::of_family(&f)));
+        out.insert(("comp", id), *role);
+    }
+    out.retain(|_, r| *r != Role::Building);
+    Ok(out)
+}
+
 /// Link data from a model without the cache (bodies, wall axes, render source).
 pub fn build(model: Model) -> Result<LinkData, ddc_model::Error> {
     let (_, elems, walls, levels) = derive_all(model)?;
@@ -324,6 +348,7 @@ fn derive_all(model: Model) -> Result<Derived, ddc_model::Error> {
     let walls = link_walls(&model)?;
     let meshes = table_meshes(&model)?;
     let ids = guids(&model);
+    let roles = roles(&model)?;
     let mut le = Editor::new_in_memory()?;
     le.model = model;
     le.underlay_on = false;
@@ -343,6 +368,7 @@ fn derive_all(model: Model) -> Result<Derived, ddc_model::Error> {
                     kind: k.0,
                     id: k.1,
                     guid: String::new(),
+                    role: Role::Building,
                     body: Body::default(),
                 });
                 elems.len() - 1
@@ -354,9 +380,14 @@ fn derive_all(model: Model) -> Result<Derived, ddc_model::Error> {
         kind: "mesh",
         id,
         guid: String::new(),
+        role: Role::Building,
         body,
     }));
     for e in &mut elems {
+        e.role = match e.kind {
+            "mep_run" => Role::Service,
+            k => roles.get(&(k, e.id)).copied().unwrap_or(Role::Building),
+        };
         if let Some(g) = ids.get(&(e.kind.to_string(), e.id)) {
             e.guid = g.clone();
         }

@@ -584,42 +584,86 @@ mod tests {
         v
     }
 
-    /// A frame with ghosts costs no more than the x-ray frame it replaces: ghosts are drawn
-    /// without edges and lights. The margin covers a busy machine.
+    /// Work of a settled frame of `scene` and the main-pass pipelines built for it.
+    fn work_of(rig: &mut Rig, scene: &Scene, style: VisualStyle, cats: [f32; 16]) -> (crate::renderer::Work, usize) {
+        (rig.style, rig.cats) = (style, cats);
+        let mut r = Renderer::new(&rig.device, rig.targets(), scene);
+        r.set_occlusion(&rig.device, false);
+        r.redraw_at_rest = true;
+        let before = r.main_pipelines();
+        let mut cam = OrbitCamera::default();
+        if let Some(b) = scene.bounds {
+            cam.fit(&b, 1.5);
+        }
+        rig.settle(&mut r, &cam);
+        (r.work(), r.main_pipelines() - before)
+    }
+
+    /// Ghosts add one more call for every body, in the same passes, with one pipeline per sample
+    /// count in use; a frame without them is the plain one.
     #[test]
-    fn a_frame_with_ghosts_is_not_slower_than_xray() {
+    fn ghosts_cost_one_more_call_per_body_and_nothing_when_off() {
         let scene = generate(&spec(3000));
         let n = scene.meshes.len() + scene.instanced.len();
         // one body in four is a service, the rest are the building
         let scene = scene.with_cats((0..n).map(|i| if i % 4 == 0 { 6 } else { 1 }).collect());
-        let made = pollster::block_on(rig(wgpu::Backends::PRIMARY, (960, 640), Quality::Off, VisualStyle::XRay));
+        let made = pollster::block_on(rig(wgpu::Backends::PRIMARY, (960, 640), Quality::Off, VisualStyle::ShadedEdges));
         let mut rig = match made {
             Ok(r) => r,
             Err(e) => return eprintln!("offscreen skipped: {e}"),
         };
-        let mut ghosts = [1.0; 16];
-        ghosts[1] = -0.08;
-        let mut mid = |style: VisualStyle, cats: [f32; 16]| {
-            (rig.style, rig.cats) = (style, cats);
-            let mut r = Renderer::new(&rig.device, rig.targets(), &scene);
-            r.redraw_at_rest = true;
-            let mut cam = OrbitCamera::default();
-            if let Some(b) = scene.bounds {
-                cam.fit(&b, 1.5);
-            }
-            rig.settle(&mut r, &cam);
-            let mut ms: Vec<f64> = (0..11)
-                .map(|_| {
-                    cam.orbit(0.5, 0.0);
-                    rig.frame(&mut r, &cam).0
-                })
-                .collect();
-            ms.sort_by(f64::total_cmp);
-            ms[ms.len() / 2]
+        let building = |c: f32| {
+            let mut t = [1.0; 16];
+            t[1] = c;
+            t
         };
-        let (xray, focus) = (mid(VisualStyle::XRay, [1.0; 16]), mid(VisualStyle::ShadedEdges, ghosts));
-        eprintln!("SERVICES-VIEW frame: x-ray {xray:.2} ms, ghosts {focus:.2} ms");
-        assert!(focus <= xray * 1.3, "ghosts {focus:.2} ms, x-ray {xray:.2} ms");
+        let mut shot = |style, cats| work_of(&mut rig, &scene, style, cats);
+        let (plain, plain_built) = shot(VisualStyle::ShadedEdges, building(1.0));
+        // the same frame with the building hidden: every ghost call comes on top of it
+        let (hidden, hidden_built) = shot(VisualStyle::ShadedEdges, building(0.0));
+        let (xray, xray_built) = shot(VisualStyle::XRay, building(1.0));
+        let (focus, built) = shot(VisualStyle::ShadedEdges, building(-0.08));
+        for w in [plain, hidden, xray] {
+            assert_eq!((w.passes, w.shadow, w.ghosts), (2, 0, 0), "{w:?}");
+            assert!(w.faces > 0 && w.glass > 0, "{w:?}");
+        }
+        assert_eq!((plain_built, hidden_built, xray_built), (0, 0, 0), "nothing is built for a mode that is off");
+        assert_eq!(focus.ghosts, focus.faces + focus.glass, "{focus:?}");
+        assert_eq!(crate::renderer::Work { ghosts: 0, lines: hidden.lines, ..focus }, hidden);
+        assert!(focus.lines <= hidden.lines, "no ground grid: {focus:?} {hidden:?}");
+        assert!((1..=2).contains(&built), "{built} pipelines");
+    }
+
+    /// A refused ghost pipeline is remembered: the frames after it do not ask the device again.
+    #[test]
+    fn a_refused_ghost_pipeline_is_not_built_every_frame() {
+        let scene = generate(&spec(200));
+        let n = scene.meshes.len() + scene.instanced.len();
+        let scene = scene.with_cats(vec![1; n]);
+        let made = pollster::block_on(rig(wgpu::Backends::PRIMARY, (96, 64), Quality::Off, VisualStyle::ShadedEdges));
+        let mut rig = match made {
+            Ok(r) => r,
+            Err(e) => return eprintln!("offscreen skipped: {e}"),
+        };
+        rig.cats[1] = -0.08;
+        let mut r = Renderer::new(&rig.device, rig.targets(), &scene);
+        r.redraw_at_rest = true;
+        let mut cam = OrbitCamera::default();
+        if let Some(b) = scene.bounds {
+            cam.fit(&b, 1.5);
+        }
+        // a shader without the ghost entry points
+        let bare = rig.device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: None,
+            source: wgpu::ShaderSource::Wgsl("@vertex fn vs() -> @builtin(position) vec4<f32> { return vec4<f32>(0.0); }".into()),
+        });
+        let before = r.main_pipelines();
+        let whole = r.swap_shader(bare);
+        rig.settle(&mut r, &cam);
+        r.swap_shader(whole);
+        rig.settle(&mut r, &cam);
+        assert_eq!((r.main_pipelines(), r.work().ghosts), (before, 0));
+        assert!(r.health().usable && r.work().faces > 0, "the rest of the frame goes on");
     }
 
     #[test]

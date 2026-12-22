@@ -397,7 +397,7 @@ impl Nav {
         // both are "other" to the rules
         let other = t[scene::cat_index("other") as usize];
         t[focus::CAT_EQUIPMENT as usize] = other;
-        t[focus::CAT_SMALL as usize] = other;
+        t[focus::CAT_SMALL as usize] = 1.0;
         t
     }
 

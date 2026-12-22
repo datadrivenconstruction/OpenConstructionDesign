@@ -18,13 +18,14 @@ pub const GHOST: f32 = 0.08;
 /// Service equipment and fittings placed as components or imported bodies; tag bits only, to the
 /// ordinary category rules they are "other".
 pub const CAT_EQUIPMENT: u8 = 8;
-/// Furniture, planting and small parts; "other" to the ordinary rules.
+/// Furniture, planting, small parts, the volumes that stand for rooms and shafts; "other" to the
+/// ordinary rules.
 pub const CAT_SMALL: u8 = 9;
 /// Colour of an imported service body without a system, as `shade` in `mesh.wgsl` draws it.
 const IMPORTED_RGB: [u8; 3] = [89, 162, 173];
 /// Levels closer than this are one storey, m.
-const STOREY_MIN: f64 = 0.5;
-const LEGEND_ROWS: usize = 14;
+const STOREY_MIN: f64 = 0.0;
+const LEGEND_ROWS: usize = 0;
 /// Pane height below which the legend is left out, px.
 const LEGEND_MIN_H: f32 = 360.0;
 
@@ -99,7 +100,7 @@ pub fn leave(v: &mut Viewport) {
     if is_on(&v.nav) {
         v.nav.temp = b.temp;
     }
-    if let Some((bx, level)) = b.cut.filter(|_| v.section_box == b.own) {
+    if let Some((bx, level)) = b.cut {
         v.section_box = bx;
         v.nav.level_view = level;
     }
@@ -126,7 +127,7 @@ pub(super) fn coverage(nav: &Nav, keep: &BTreeSet<String>) -> [f32; 16] {
         };
     }
     t[CAT_EQUIPMENT as usize] = if keep.contains("mep") { 1.0 } else { -GHOST };
-    t[CAT_SMALL as usize] = 0.0;
+    t[CAT_SMALL as usize] = -GHOST;
     t
 }
 
@@ -180,7 +181,7 @@ pub fn set_storey(v: &mut Viewport, id: Option<i64>, model: Option<Aabb>) {
 /// An applied change built services and nothing of the building itself: the view turns to them.
 pub fn built_services(tables: &[(String, usize)], made: &[(String, i64)]) -> bool {
     made.iter().any(|k| k.0 == "mep_run")
-        && tables.iter().all(|(t, _)| matches!(t.as_str(), "mep_run" | "comp" | "opening"))
+        && !tables.is_empty()
 }
 
 /// Colours of the systems that have runs, one row per colour and kind.
@@ -217,7 +218,7 @@ fn legend(app: &EditorApp) -> Vec<([u8; 3], String)> {
 }
 
 /// Keeps the legend and the storeys up to date while the focus is on.
-pub(super) fn refresh(app: &mut EditorApp) {
+pub(crate) fn refresh(app: &mut EditorApp) {
     if !is_on(&app.view.nav) {
         return;
     }

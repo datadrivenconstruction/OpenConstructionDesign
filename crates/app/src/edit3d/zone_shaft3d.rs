@@ -32,7 +32,7 @@ pub(super) fn shafts(ed: &Editor, level: i64) -> Vec<Part> {
         let Some(mesh) = prism(&[s.ring], z0, z1 - z0) else {
             continue;
         };
-        let tag = ddc_render::tag_rgb(SHAFT_RGB, true);
+        let tag = super::room3d::volume_tag(SHAFT_RGB);
         let mut p = Part::new(Target::new(Cat::Ext(code), id), tag);
         p.push(&mesh, ed.elevation);
         if !p.is_empty() {

@@ -583,6 +583,21 @@ mod tests {
     }
 
     #[test]
+    fn a_style_command_leaves_the_focus_and_is_seen() {
+        use crate::view3d::focus;
+        let commands: [(crate::shell::Handler, VisualStyle); 2] =
+            [(h_plain, VisualStyle::Shaded), (h_realistic, VisualStyle::Realistic)];
+        for (run, want) in commands {
+            let mut a = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+            focus::enter(&mut a.view, focus::services());
+            assert_eq!(a.view.nav.drawn_style(), VisualStyle::ShadedEdges);
+            run(&mut a);
+            assert!(!focus::is_on(&a.view.nav) && a.view3d);
+            assert_eq!((a.view.nav.style, a.view.nav.drawn_style()), (want, want));
+        }
+    }
+
+    #[test]
     fn projects_without_a_style_get_the_default() {
         let d = VisualStyle::default();
         assert_eq!(d, VisualStyle::ShadedEdges);

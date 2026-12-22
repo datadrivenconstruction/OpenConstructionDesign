@@ -18,6 +18,11 @@ const POST: f64 = 0.06;
 /// The post never grows past this, m.
 const POST_MAX: f64 = 0.6;
 
+/// A see-through body that stands for a space, not for glass: no part of a ghosted building.
+pub(super) fn volume_tag(rgb: [u8; 3]) -> u32 {
+    ddc_render::renderer::with_cat(ddc_render::tag_rgb(rgb, true), 0)
+}
+
 pub(super) fn pads(ed: &Editor, level: i64) -> Vec<Part> {
     if level != ed.level || !ed.rooms3d_pref {
         return vec![];
@@ -38,7 +43,7 @@ pub(super) fn pads(ed: &Editor, level: i64) -> Vec<Part> {
             .collect();
         let mut p = Part::new(
             Target::new(Cat::Room, r.id),
-            ddc_render::tag_rgb(ROOM_RGB, true),
+            volume_tag(ROOM_RGB),
         );
         if let Some(mesh) = prism(&rings, PAD, PAD) {
             p.push(&mesh, 0.0);
@@ -72,7 +77,7 @@ pub(super) fn seps(ed: &Editor, level: i64) -> Vec<Part> {
         let (pos, tris) = bar(a, b, 0.06, 0.1, Vec3::Z);
         let mut p = Part::new(
             Target::new(Cat::Ext(code), id),
-            ddc_render::tag_rgb(SEP_RGB, true),
+            volume_tag(SEP_RGB),
         );
         p.pos = pos;
         p.tris = tris;
@@ -119,6 +124,35 @@ mod tests {
         assert!(pads(&ed, ed.level).is_empty(), "off by default");
         ed.rooms3d_pref = true;
         assert_eq!(pads(&ed, ed.level).len(), ed.rooms.len());
+    }
+
+    #[test]
+    fn room_and_shaft_volumes_stay_out_of_the_services_view() {
+        use crate::view3d::focus;
+        let mut ed = boxed_room();
+        ed.rooms3d_pref = true;
+        let top = ed.model.add_level("Top", 3.0).unwrap();
+        ed.model
+            .add_shaft(&ddc_model::ShaftSpec {
+                level: ed.level,
+                top_level: top,
+                base_offset: 0.0,
+                top_offset: 0.0,
+                ring: vec![(1.0, 1.0), (2.0, 1.0), (2.0, 2.0), (1.0, 2.0)],
+            })
+            .unwrap();
+        ed.reload().unwrap();
+        let shafts = super::super::zone_shaft3d::shafts(&ed, ed.level);
+        assert_eq!(shafts.len(), 1);
+        let mut v = crate::viewport::Viewport::new();
+        let plain = v.nav.coverage_table();
+        focus::enter(&mut v, focus::services());
+        let t = v.nav.coverage_table();
+        for p in pads(&ed, ed.level).iter().chain(&shafts) {
+            assert!(ddc_render::scene::is_translucent(p.tag));
+            let cat = ((p.tag >> 24) & 15) as usize;
+            assert_eq!((plain[cat], t[cat]), (1.0, 0.0), "{:?}", p.target);
+        }
     }
 
     fn drawn(ed: &Editor) -> Vec<(i64, Vec<[i64; 3]>)> {
