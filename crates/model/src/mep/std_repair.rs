@@ -12,7 +12,7 @@ use ddc_geom::mep::{Domain, SystemKind};
 use super::check::min_fall;
 use super::std_fall::{outlets, Drains, UNSAFE, WAYS};
 use super::std_rules::DRAIN_SLOPE;
-use super::{invalid, read_run, ClashParams, ClashSide, MepIssue, RunSpec, CLASH_CATS};
+use super::{invalid, read_run, ClashParams, ClashSide, MepIssue, RunSpec, CLASH_CATS, CLASH_CORE};
 use crate::{Error, Model};
 
 /// Headroom over the least fall: coordinates are stored rounded.
@@ -84,7 +84,7 @@ fn hits(m: &Model, sys: i64) -> Result<Hits, Error> {
     let own = m.mep_runs(Some(sys))?.into_iter().map(|id| ("pipe".to_string(), id)).collect();
     let p = ClashParams {
         a: ClashSide { only: Some(own), ..ClashSide::cats(&["pipe"]) },
-        b: ClashSide::cats(&CLASH_CATS),
+        b: ClashSide::cats(&CLASH_CATS[..CLASH_CORE]),
         tolerance: HIT_SIDE,
         clearance: false,
     };

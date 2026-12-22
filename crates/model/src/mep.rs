@@ -1884,7 +1884,7 @@ pub use clash_bulk::{clash_model_key, BulkMode, BulkReport, ClashGroup, ClashGro
 pub(crate) use clash_set::{clash_begin, clash_gone, clash_track};
 pub use clash_set::{
     is_mep, ClashFix, ClashHit, ClashInput, ClashItem, ClashMerge, ClashParams, ClashSide,
-    ClashStatus, ElKey, CLASH_CATS,
+    ClashStatus, ElKey, CLASH_CATS, CLASH_CORE, clash_by_box, clash_cat_of,
 };
 
 #[cfg(test)]

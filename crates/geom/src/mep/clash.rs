@@ -263,6 +263,118 @@ impl Body {
         }
         (v.max(0.0), bounds)
     }
+    /// A body whose surface is a mesh kept elsewhere: only its box is known here.
+    pub fn boxed(aabb: Aabb) -> Body {
+        Body { pieces: vec![], boxes: vec![], aabb }
+    }
+    /// Corners of the pieces that add.
+    pub fn corners(&self) -> impl Iterator<Item = V3> + '_ {
+        self.pieces.iter().filter(|p| p.1 > 0.0).flat_map(|p| p.0.faces.iter().flatten().copied())
+    }
+    /// Points inside the material: the middle of every piece and halfway to its corners, except
+    /// those that fall into a hole.
+    pub fn inner_points(&self) -> Vec<V3> {
+        let holes: Vec<Vec<(V3, f64)>> = self.pieces.iter().filter(|p| p.1 < 0.0).map(|p| p.0.planes()).collect();
+        let mut out = vec![];
+        for (c, _) in self.pieces.iter().filter(|p| p.1 > 0.0) {
+            let n = c.faces.iter().map(Vec::len).sum::<usize>();
+            if n == 0 {
+                continue;
+            }
+            let mid = c.faces.iter().flatten().fold(v3(0.0, 0.0, 0.0), |s, p| s + *p) * (1.0 / n as f64);
+            out.push(mid);
+            out.extend(c.faces.iter().flatten().map(|p| (*p + mid) * 0.5));
+        }
+        out.retain(|p| !holes.iter().any(|h| !h.is_empty() && h.iter().all(|(n, c)| n.dot(*p) <= *c)));
+        out
+    }
+    /// The box of the parts of a surface that lie in the material deeper than `tol`. Contact along
+    /// a face, an edge or a point and a passage through a hole are none.
+    pub fn surface_inside(&self, tris: &[[V3; 3]], tol: f64) -> Option<Aabb> {
+        let sided = |sign: f64| {
+            self.pieces.iter().zip(&self.boxes).filter(move |(p, _)| p.1 * sign > 0.0).map(|(p, b)| (p.0.planes(), *b, &p.0))
+        };
+        // a piece thinner than the tolerance still has a middle
+        let solid: Vec<(Vec<(V3, f64)>, Aabb)> = sided(1.0)
+            .map(|(planes, b, c)| {
+                let shrunk = planes.into_iter().map(|(n, d)| {
+                    let far = c.faces.iter().flatten().map(|p| n.dot(*p)).fold(f64::INFINITY, f64::min);
+                    (n, d - tol.min((d - far).max(0.0) * 0.25))
+                });
+                (shrunk.collect(), b)
+            })
+            .collect();
+        let holes: Vec<(Vec<(V3, f64)>, Aabb)> = sided(-1.0)
+            .map(|(planes, b, _)| (planes.into_iter().map(|(n, d)| (n, d + tol)).collect(), b))
+            .collect();
+        let grown = |b: &Aabb| Aabb { min: b.min - v3(tol, tol, tol), max: b.max + v3(tol, tol, tol) };
+        let mut found: Option<Aabb> = None;
+        for t in tris {
+            let tb = Aabb::of(*t);
+            if !tb.overlaps(&self.aabb) {
+                continue;
+            }
+            for (planes, b) in solid.iter().filter(|s| !s.0.is_empty() && tb.overlaps(&s.1)) {
+                let mut poly = t.to_vec();
+                for (n, d) in planes {
+                    poly = cut_polygon(&poly, *n, *d);
+                }
+                let mut left = if poly.len() >= 3 { vec![poly] } else { vec![] };
+                for (h, hb) in holes.iter().filter(|h| !h.0.is_empty()) {
+                    let hb = grown(hb);
+                    if !hb.overlaps(&tb) || !hb.overlaps(b) {
+                        continue;
+                    }
+                    left = left.into_iter().flat_map(|p| outside_of(p, h)).collect();
+                }
+                for p in left.iter().filter(|p| polygon_area(p) > 1e-10) {
+                    let pb = Aabb::of(p.iter().copied());
+                    found = Some(found.map_or(pb, |f| f.union(&pb)));
+                }
+            }
+        }
+        found
+    }
+}
+
+/// The part of a flat polygon with `n·x <= c`.
+fn cut_polygon(poly: &[V3], n: V3, c: f64) -> Vec<V3> {
+    let mut out = vec![];
+    for k in 0..poly.len() {
+        let (p, q) = (poly[k], poly[(k + 1) % poly.len()]);
+        let (dp, dq) = (n.dot(p) - c, n.dot(q) - c);
+        if dp <= 0.0 {
+            out.push(p);
+        }
+        if (dp < 0.0 && dq > 0.0) || (dp > 0.0 && dq < 0.0) {
+            out.push(p + (q - p) * (dp / (dp - dq)));
+        }
+    }
+    out
+}
+
+/// The parts of a flat polygon outside a convex hole given by its planes.
+fn outside_of(poly: Vec<V3>, hole: &[(V3, f64)]) -> Vec<Vec<V3>> {
+    let (mut rest, mut out) = (poly, vec![]);
+    for &(n, c) in hole {
+        let far = cut_polygon(&rest, n * -1.0, -c);
+        if far.len() >= 3 {
+            out.push(far);
+        }
+        rest = cut_polygon(&rest, n, c);
+        if rest.len() < 3 {
+            break;
+        }
+    }
+    out
+}
+
+fn polygon_area(p: &[V3]) -> f64 {
+    let mut s = v3(0.0, 0.0, 0.0);
+    for k in 1..p.len().saturating_sub(1) {
+        s = s + (p[k] - p[0]).cross(p[k + 1] - p[0]);
+    }
+    s.len() / 2.0
 }
 
 /// BVH over bounding boxes: leaves are indices.

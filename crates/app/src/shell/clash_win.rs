@@ -13,7 +13,7 @@ use std::sync::{mpsc, Arc};
 
 use ddc_geom::v2;
 use ddc_model::{
-    is_mep, BulkMode, BulkReport, ClashFix, ClashGroupKey, ClashHit, ClashItem, ClashParams, ClashSide, ClashStatus, ElKey, CLASH_CATS,
+    is_mep, BulkMode, BulkReport, ClashFix, ClashGroupKey, ClashHit, ClashItem, ClashParams, ClashSide, ClashStatus, ElKey, CLASH_CATS, CLASH_CORE, clash_cat_of,
 };
 use ddc_render::glam::Vec3;
 use ddc_render::{Aabb, Scene, SceneMesh};
@@ -29,6 +29,15 @@ use crate::isolate::Temp;
 pub(crate) const MARK: u32 = 1_000_000;
 
 type Pair = (ElKey, ElKey);
+
+/// Text key of the name of one element of a kind.
+fn el_key(kind: &str) -> String {
+    match kind {
+        "footing" => "elem.iso_footing.one".to_string(),
+        "brace" | "strip_footing" | "raft" | "stair" | "railing" | "roof" | "ceiling" | "comp" => format!("elem.{kind}.one"),
+        k => format!("clash.el.{k}"),
+    }
+}
 
 pub fn register(a: &mut EditorApp) {
     a.register_command("data.clash", open);
@@ -46,7 +55,7 @@ fn report_cmd(a: &mut EditorApp) {
 
 #[derive(Clone)]
 pub struct SideUi {
-    pub cats: [bool; 8],
+    pub cats: [bool; CLASH_CATS.len()],
     pub level: Option<i64>,
     pub selected: bool,
 }
@@ -54,14 +63,14 @@ pub struct SideUi {
 impl SideUi {
     fn new(mep: bool) -> Self {
         SideUi {
-            cats: std::array::from_fn(|i| is_mep(CLASH_CATS[i]) == mep),
+            cats: std::array::from_fn(|i| is_mep(CLASH_CATS[i]) == mep && (mep || i < CLASH_CORE)),
             level: None,
             selected: false,
         }
     }
     fn side(&self, sel: &[ElKey]) -> ClashSide {
         ClashSide {
-            cats: (0..8)
+            cats: (0..CLASH_CATS.len())
                 .filter(|&i| self.cats[i])
                 .map(|i| CLASH_CATS[i].to_string())
                 .collect(),
@@ -428,7 +437,7 @@ impl EditorApp {
     }
 
     fn el_label(&self, k: &ElKey) -> String {
-        format!("{} #{}", self.t(&format!("clash.el.{}", k.0)), k.1)
+        format!("{} #{}", self.t(&el_key(&k.0)), k.1)
     }
 
     fn pair_label(&self, p: &Pair) -> String {
@@ -439,11 +448,7 @@ impl EditorApp {
         self.ed
             .selection
             .iter()
-            .filter_map(|s| match s {
-                Sel::Wall(id) => Some(("wall".to_string(), *id)),
-                Sel::Slab(id) => Some(("slab".to_string(), *id)),
-                _ => None,
-            })
+            .filter_map(|s| self.ed.model.clash_key_of(&crate::clip_tools::sel_item(*s)?).ok())
             .collect()
     }
 
@@ -486,7 +491,7 @@ impl EditorApp {
             let hit = sel.iter().any(|k| {
                 CLASH_CATS
                     .iter()
-                    .position(|c| *c == k.0)
+                    .position(|c| *c == clash_cat_of(&k.0))
                     .is_some_and(|i| s.cats[i])
             });
             if s.selected && !hit {
@@ -645,6 +650,13 @@ impl EditorApp {
                     [b.min.x as f32, b.min.y as f32, (b.min.z - z0) as f32],
                     [b.max.x as f32, b.max.y as f32, (b.max.z - z0) as f32],
                 ));
+            } else if let Ok(Some(s)) = self.ed.model.clash_surface(k) {
+                marks.push(SceneMesh {
+                    element: own,
+                    tag: 4,
+                    positions: s.pos.iter().map(|q| [q[0] as f32, q[1] as f32, (q[2] - z0) as f32]).collect(),
+                    triangles: s.tri,
+                });
             }
         }
         let e = 0.02;
@@ -750,7 +762,7 @@ impl EditorApp {
     /// Label of a group: category and system or type name of both sides.
     fn group_label(&self, k: &ClashGroupKey) -> String {
         let side = |s: &ddc_model::GroupSide| {
-            let cat = self.t(&format!("clash.el.{}", s.cat));
+            let cat = self.t(&el_key(&s.cat));
             match self.ed.model.clash_side_name(s).ok().flatten() {
                 Some(n) => format!("{cat} {n}"),
                 None => cat,
@@ -838,7 +850,7 @@ impl EditorApp {
         ];
         let d = lu.decimals;
         let decs = vec![None, None, None, None, Some(vd), Some(d), Some(d), Some(d), None];
-        let el = |k: &ElKey| format!("{} #{}", tr(&format!("clash.el.{}", k.0)), k.1);
+        let el = |k: &ElKey| format!("{} #{}", tr(&el_key(&k.0)), k.1);
         let rows = w
             .items
             .iter()
@@ -853,8 +865,8 @@ impl EditorApp {
                 vec![
                     C::Text(format!(
                         "{} × {}",
-                        tr(&format!("clash.el.{}", i.a.0)),
-                        tr(&format!("clash.el.{}", i.b.0))
+                        tr(&el_key(&i.a.0)),
+                        tr(&el_key(&i.b.0))
                     )),
                     C::Text(status),
                     C::Text(format!("{} × {}", el(&p.0), el(&p.1))),

@@ -1936,6 +1936,13 @@ fn clash_cats(words: Vec<String>) -> Vec<String> {
             "floor" | "floors" | "slabs" => vec!["slab"],
             "cable_tray" | "cable_trays" | "trays" => vec!["tray"],
             "columns" | "col" => vec!["column"],
+            "braces" | "bracing" => vec!["brace"],
+            "footings" | "strip_footing" | "strip_footings" | "raft" | "rafts" | "pile" | "piles" => vec!["footing"],
+            "stairs" => vec!["stair"],
+            "railings" => vec!["railing"],
+            "roofs" => vec!["roof"],
+            "ceilings" => vec!["ceiling"],
+            "component" | "components" | "family" | "families" => vec!["comp"],
             "ducts" | "pipes" | "conduits" | "walls" | "beams" => vec![w.trim_end_matches('s')],
             _ => vec![w.as_str()],
         };
@@ -1949,14 +1956,8 @@ fn clash_cats(words: Vec<String>) -> Vec<String> {
 }
 
 fn clash_side(a: &J) -> Result<ClashSide, String> {
-    // the model category of floors is slab; stairs have no solid body for the clash search yet
+    // the model category of floors is slab
     let cats = clash_cats(str_list(&a["cats"]));
-    if cats.iter().any(|x| x == "stair") {
-        return Err(format!(
-            "clash does not test stairs (no solid body yet); use {}, floor",
-            CLASH_CATS.join(", ")
-        ));
-    }
     if let Some(bad) = cats.iter().find(|x| !CLASH_CATS.contains(&x.as_str())) {
         return Err(format!(
             "unknown clash category {}; use {}, floor",
@@ -1994,8 +1995,8 @@ fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         tolerance: a["tolerance"].as_f64().unwrap_or(0.0),
         ..ClashParams::default()
     };
-    // the search itself takes no token, so Cancel lands right after it
-    let mut hits = c.ed.model.clash_find(&params).map_err(|e| e.to_string())?;
+    let input = c.ed.model.clash_input(&params).map_err(|e| e.to_string())?;
+    let mut hits = input.run(&|_, _| !cx.cancel.is_cancelled());
     if cx.cancel.is_cancelled() {
         return Err("cancelled".to_string());
     }
@@ -2008,6 +2009,9 @@ fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let mut o = out(c);
     o.put("total", &json!(hits.len()));
     o.put("units", &json!({"volume": "m3", "depth": "m", "length": "m"}));
+    if hits.iter().take(MAX_FINDINGS).any(|h| ddc_model::clash_by_box(&h.a, &h.b)) {
+        o.put_own("volume_note", &json!("pairs with a brace, footing, stair, railing, roof, ceiling or comp: volume of the box around the overlap"));
+    }
     if hits.len() > list.len() {
         o.put("shown", &json!(format!("showing {} of {}", list.len(), hits.len())));
     }
@@ -2417,6 +2421,11 @@ mod clash_word_tests {
             assert!(clash_side(&json!({"cats": [w]})).is_ok(), "{w}");
         }
         assert!(clash_side(&json!({"cats": ["furniture"]})).is_err());
+        // every category with a body can be asked for, by the names models use
+        assert_eq!(words(&["braces", "footings", "stairs", "railings", "roofs", "ceilings", "family"]), ["brace", "footing", "stair", "railing", "roof", "ceiling", "comp"]);
+        for w in ["brace", "footing", "stair", "railing", "roof", "ceiling", "comp"] {
+            assert!(clash_side(&json!({"cats": [w]})).is_ok(), "{w}");
+        }
     }
 
     #[test]
