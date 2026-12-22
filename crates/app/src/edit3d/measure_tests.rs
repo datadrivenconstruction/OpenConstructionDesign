@@ -401,7 +401,7 @@ fn distance_is_between_the_clicked_points() {
 /// its label says so.
 #[test]
 fn a_distance_follows_its_corners_or_says_it_does_not() {
-    use crate::tools::measure::{follows, label_text};
+    use crate::tools::measure::label_text;
     let fixed = crate::tr("measure.fixed", &[]);
     for (end, tied) in [(0.0, true), (2.0, false)] {
         let mut r = Rig::new(&PAIR, Mode::Distance);
@@ -409,7 +409,7 @@ fn a_distance_follows_its_corners_or_says_it_does_not() {
         r.click([end, t, h]);
         r.click([end, 4.0 - t, h]);
         let before = r.saved()[0].clone();
-        assert_eq!(follows(&before), tied, "{before:?}");
+        assert_eq!(before.spec.follows(), tied, "{before:?}");
         assert_eq!(label_text(&r.ed, &before).contains(&fixed), !tied);
         let wall: i64 =
             r.ed.model
@@ -550,6 +550,115 @@ fn an_axis_inside_its_own_body_still_snaps() {
     );
     assert!(
         got.iter().any(|s| s.kind == super::snap::SnapKind::Curve),
+        "{got:?}"
+    );
+}
+
+/// Boxes 4 by 4 around the origin, one per (bottom, top), as one body.
+fn layers(z: &[(f32, f32)]) -> super::pick::Bodies {
+    use super::pick::{Bodies, Body, Cat, Target};
+    let (mut pos, mut tris) = (vec![], vec![]);
+    for &(z0, z1) in z {
+        let o = pos.len() as u32;
+        pos.extend((0..8u32).map(|i| {
+            Vec3::new(
+                if i & 1 == 0 { -2.0 } else { 2.0 },
+                if i & 2 == 0 { -2.0 } else { 2.0 },
+                if i & 4 == 0 { z0 } else { z1 },
+            )
+        }));
+        for q in [
+            [0, 2, 3, 1],
+            [4, 5, 7, 6],
+            [0, 1, 5, 4],
+            [2, 6, 7, 3],
+            [0, 4, 6, 2],
+            [1, 3, 7, 5],
+        ] {
+            tris.push([o + q[0], o + q[1], o + q[2]]);
+            tris.push([o + q[0], o + q[2], o + q[3]]);
+        }
+    }
+    Bodies::from_list(vec![Body::own(Target::new(Cat::Column, 1), pos, tris, 0)])
+}
+
+fn below(z: f32) -> super::pick::Query<'static> {
+    super::pick::Query {
+        clip: Some(ddc_render::Aabb {
+            min: Vec3::splat(-10.0),
+            max: Vec3::new(10.0, 10.0, z),
+        }),
+        ..super::pick::ALL
+    }
+}
+
+/// The low corner farthest from the eye.
+fn far_corner(cam: &super::math::Cam) -> Vec3 {
+    [(-2.0, -2.0), (2.0, -2.0), (-2.0, 2.0), (2.0, 2.0)]
+        .map(|(x, y)| Vec3::new(x, y, 0.0))
+        .into_iter()
+        .max_by(|a, c| a.distance(cam.eye).total_cmp(&c.distance(cam.eye)))
+        .unwrap()
+}
+
+/// The meeting faces of two layers are two crossings: cut inside the lower one, its inside
+/// stays hidden.
+#[test]
+fn a_cut_through_layers_keeps_its_cap() {
+    let mut b = layers(&[(0.0, 1.0), (1.0, 2.0)]);
+    let cam = above(Vec3::new(0.0, 0.0, 1.0));
+    let corner = far_corner(&cam);
+    let got = snaps_at(&mut b, &cam, corner, below(0.5), &[]);
+    assert!(got.iter().all(|s| s.p.distance(corner) > 1e-3), "{got:?}");
+}
+
+/// An open sheet above the section box covers nothing below it.
+#[test]
+fn an_open_sheet_above_the_cut_hides_nothing() {
+    use super::pick::{tests::cube, Bodies, Body, Cat, Target};
+    let pos = vec![
+        Vec3::new(-20.0, -20.0, 6.0),
+        Vec3::new(20.0, -20.0, 6.0),
+        Vec3::new(20.0, 20.0, 6.0),
+        Vec3::new(-20.0, 20.0, 6.0),
+    ];
+    let sheet = Body::own(
+        Target::new(Cat::Mesh, 2),
+        pos,
+        vec![[0, 1, 2], [0, 2, 3]],
+        0,
+    );
+    let mut b = Bodies::from_list(vec![
+        cube(Target::new(Cat::Column, 1), Vec3::ZERO, 2.0),
+        sheet,
+    ]);
+    let cam = above(Vec3::new(0.0, 0.0, 1.0));
+    let top = Vec3::new(1.0, 1.0, 2.0);
+    let got = snaps_at(&mut b, &cam, top, below(4.0), &[]);
+    assert!(got.iter().any(|s| s.p.distance(top) < 1e-3), "{got:?}");
+}
+
+/// A curve on the far side of its own body is hidden by it.
+#[test]
+fn a_back_edge_of_its_own_body_does_not_snap() {
+    use super::pick::{tests::cube, Bodies, Cat, Target};
+    let t = Target::new(Cat::Column, 7);
+    let mut b = Bodies::from_list(vec![cube(t, Vec3::ZERO, 2.0)]);
+    let cam = above(Vec3::new(0.0, 0.0, 1.0));
+    let d = |x: f64, y: f64, z: f64| ddc_geom::v3(x, y, z);
+    let circle =
+        ddc_geom::nurbs::Curve::circle(d(0.0, 0.0, 0.0), d(1.0, 0.0, 0.0), d(0.0, 1.0, 0.0), 0.3)
+            .unwrap();
+    let shapes = [super::exact::Shape3::new(t, vec![circle], None)];
+    let got = snaps_at(
+        &mut b,
+        &cam,
+        Vec3::new(0.3, 0.0, 0.0),
+        super::pick::ALL,
+        &shapes,
+    );
+    assert!(
+        got.iter().all(|s| s.kind != super::snap::SnapKind::Curve),
         "{got:?}"
     );
 }

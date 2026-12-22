@@ -192,6 +192,36 @@ pub const HIDDEN_TOL: f32 = 0.02;
 const NEAR_BODIES: usize = 12;
 const NEAR_EDGES: usize = 64;
 
+/// Whether `p` lies on one of the triangles (within the slack of a tessellated curve).
+fn on_surface(p: Vec3, tris: &[[Vec3; 3]]) -> bool {
+    tris.iter().any(|t| {
+        crate::measure_api::dist_to_tri(p.as_dvec3(), t.map(|v| v.as_dvec3())) < 0.03
+    })
+}
+
+/// How many surfaces a ray crosses, from its hits `(distance, leaving side)`: the two triangles
+/// of a shared edge are one, the meeting faces of two layers are two, and a two-sided mesh
+/// (every hit met from both sides) counts each surface once.
+fn crossings(mut hits: Vec<(f32, bool)>) -> usize {
+    hits.sort_by(|a, b| a.0.total_cmp(&b.0));
+    // per distance: (distance, hit from the front, hit from the back)
+    let mut at: Vec<(f32, bool, bool)> = vec![];
+    for (t, out) in hits {
+        match at.last_mut() {
+            Some(l) if t - l.0 < 1e-5 => {
+                l.1 |= !out;
+                l.2 |= out;
+            }
+            _ => at.push((t, !out, out)),
+        }
+    }
+    if at.iter().all(|h| h.1 && h.2) {
+        at.len()
+    } else {
+        at.iter().map(|h| usize::from(h.1) + usize::from(h.2)).sum()
+    }
+}
+
 /// All candidates under the cursor by priority.
 pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> {
     let cam = inp.cam;
@@ -233,10 +263,14 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
         let cap = q.clip.and_then(|c| ray_aabb(&r, &c)).filter(|&e| e > 1e-3 && e < depth);
         !cover.iter().any(|c| {
             // a body wholly behind the point cannot hide it
-            if Some(c.body) == own || ray_aabb(&r, &c.aabb).is_none_or(|t| t >= depth) {
+            if ray_aabb(&r, &c.aabb).is_none_or(|t| t >= depth) {
                 return false;
             }
-            let mut before = vec![];
+            // its own body hides a point of its far side, not one inside it
+            if Some(c.body) == own && !on_surface(p, &c.tris) {
+                return false;
+            }
+            let (mut before, mut behind) = (vec![], false);
             for &[a, b, d] in &c.tris {
                 let Some(t) = ray_triangle(&r, a, b, d) else {
                     continue;
@@ -244,14 +278,14 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
                 if t < depth && q.keeps(r.at(t)) {
                     return true;
                 }
+                behind |= t >= depth;
                 if cap.is_some_and(|e| t < e - 1e-4) {
-                    before.push(t);
+                    before.push((t, (b - a).cross(d - a).dot(r.dir) > 0.0));
                 }
             }
-            // entered the body before the box: its section face covers what is inside
-            before.sort_by(f32::total_cmp);
-            before.dedup_by(|a, b| (*a - *b).abs() < 1e-5);
-            before.len() % 2 == 1
+            // entered a solid before the box and not out of it at the point: its section face
+            // covers what is inside (an open sheet has nothing behind the point)
+            behind && crossings(before) % 2 == 1
         })
     };
     let visible = |p: Vec3| seen(p, None);
