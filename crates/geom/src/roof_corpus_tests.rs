@@ -1269,6 +1269,126 @@ fn check_roof(c: &Case, roof: &Roof, out: &mut Vec<String>) {
     }
 }
 
+/// Wall tops: the underside along chords (diagonals, outline edges, ridge and hip lines) must be
+/// a continuous run, equal to the underside at interior points, and inside the height range.
+fn check_walls(c: &Case, roof: &Roof, out: &mut Vec<String>) {
+    let t = 0.02;
+    let (ring, _) = orient(&c.ring, &c.slopes);
+    let n = ring.len();
+    let mut rng = Rng(0xBEEF ^ (c.name.len() as u64 * 7919));
+    let mut chords: Vec<(&str, V2, V2)> = vec![];
+    for _ in 0..6 {
+        let (i, j) = (
+            (rng.next() * n as f64) as usize % n,
+            (rng.next() * n as f64) as usize % n,
+        );
+        if i != j {
+            chords.push(("diagonal", ring[i], ring[j]));
+        }
+    }
+    for i in 0..n {
+        chords.push(("outline edge", ring[i], ring[(i + 1) % n]));
+    }
+    for l in roof
+        .lines
+        .iter()
+        .filter(|l| !matches!(l.kind, LineKind::Eave | LineKind::Rake))
+    {
+        chords.push(("roof line", v2(l.a.x, l.a.y), v2(l.b.x, l.b.y)));
+    }
+    let top = roof
+        .faces
+        .iter()
+        .flat_map(|f| f.pts.iter())
+        .map(|p| p.z)
+        .fold(f64::MIN, f64::max);
+    let low = roof
+        .faces
+        .iter()
+        .flat_map(|f| f.pts.iter())
+        .map(|p| p.z)
+        .fold(f64::MAX, f64::min);
+    let smax = c
+        .slopes
+        .iter()
+        .flatten()
+        .cloned()
+        .fold(0.0, f64::max)
+        .max(c.mansard.and_then(|m| m.1).unwrap_or(0.0));
+    let drop = t / smax.to_radians().cos().max(0.01);
+    let rings: Vec<Vec<V2>> = roof.faces.iter().filter(|f| f.sloped).map(plan).collect();
+    let mut seen: BTreeMap<&str, (usize, String)> = BTreeMap::new();
+    for (kind, a, b) in chords {
+        let l = (b - a).len();
+        if l < 0.05 {
+            continue;
+        }
+        let runs = roof.underside_runs(a, b, t);
+        let mut bad = |what: String| {
+            let e = seen.entry(kind).or_insert((0, what.clone()));
+            e.0 += 1;
+        };
+        for r in &runs {
+            if r.windows(2).any(|w| w[1].0 < w[0].0 - 1e-9) {
+                bad("run goes backwards".into());
+            }
+            if r.iter()
+                .any(|p| !(p.1 <= top + 1e-6 && p.1 >= low - drop - 1e-6))
+            {
+                bad(format!("underside outside [{:.3}, {:.3}]", low - drop, top));
+            }
+        }
+        if kind == "roof line" {
+            let covered: f64 = runs
+                .iter()
+                .map(|r| r.last().unwrap().0 - r.first().unwrap().0)
+                .sum();
+            if covered < l - 1e-4 {
+                bad(format!(
+                    "a line of the roof is covered {covered:.3} of {l:.3} m"
+                ));
+            }
+            continue;
+        }
+        if kind == "outline edge" {
+            continue;
+        }
+        for k in 0..120 {
+            let s = (k as f64 + 0.37) / 120.0;
+            let p = a + (b - a) * s;
+            let near = rings
+                .iter()
+                .flat_map(|r| (0..r.len()).map(move |i| dist_seg(p, r[i], r[(i + 1) % r.len()])))
+                .fold(f64::MAX, f64::min);
+            if near < 0.1 {
+                continue;
+            }
+            let want = roof.underside_at(p, t);
+            let u = s * l;
+            let got = runs.iter().find_map(|r| {
+                let (f, e) = (r.first()?, r.last()?);
+                if u < f.0 - 1e-9 || u > e.0 + 1e-9 {
+                    return None;
+                }
+                r.windows(2)
+                    .find(|w| u >= w[0].0 && u <= w[1].0 && w[1].0 > w[0].0)
+                    .map(|w| w[0].1 + (w[1].1 - w[0].1) * (u - w[0].0) / (w[1].0 - w[0].0))
+            });
+            match (want, got) {
+                (Some(_), None) => bad(format!("no underside at u={u:.3} where the roof is")),
+                (None, Some(_)) => bad(format!("underside at u={u:.3} outside the roof")),
+                (Some(x), Some(y)) if (x - y).abs() > 1e-5 => {
+                    bad(format!("underside {y:.4} vs {x:.4} at u={u:.3}"))
+                }
+                _ => {}
+            }
+        }
+    }
+    for (k, (cnt, what)) in seen {
+        out.push(format!("WALL {k}: {cnt} problems, first: {what}"));
+    }
+}
+
 fn close(a: f64, b: f64, tol: f64) -> bool {
     (a - b).abs() <= tol * (1.0 + a.abs().max(b.abs()))
 }
@@ -1411,6 +1531,7 @@ fn judge(c: &Case) -> Vec<String> {
             let r = catch_unwind(AssertUnwindSafe(|| {
                 let mut o = vec![];
                 check_roof(c, &roof, &mut o);
+                check_walls(c, &roof, &mut o);
                 variants(c, &roof, &mut o);
                 o
             }));
