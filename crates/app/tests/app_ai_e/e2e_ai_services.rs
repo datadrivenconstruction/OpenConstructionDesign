@@ -797,6 +797,51 @@ fn a_drawing_set_counts_its_views_and_stops_at_any_of_them() {
     }
 }
 
+/// The set and its sheets with the old search of the room names and with the new one.
+fn same_sheets(name: &str) {
+    use ddc_io::sheets::names_plain;
+    let mut ed = build(name);
+    let calls = vec![tool("layout_services", json!({"title": "S"})), tool("create_drawing_set", json!({"title": "D"}))];
+    let (mut s, p) = run_whole(&mut ed, calls);
+    let got = tool_results(&p);
+    assert_eq!(got.iter().map(|r| r.1).collect::<Vec<_>>(), [false, false], "{got:?}");
+    println!("SAME {name} tool {:?}", s.tool_times()["create_drawing_set"].longest);
+    apply_and_check(&mut s, &mut ed);
+    let (o, lang) = ddc_app::ai::dset_tool::options_for(&ed.model, &json!({}), "en").unwrap();
+    let plan = |plain: bool| {
+        names_plain(plain);
+        let t = Instant::now();
+        let p = ddc_app::sheet_view::plan_drawing_set_in(&ed, &o, lang).unwrap();
+        println!("SAME {name} plan plain={plain} {:.2} s, names (calls, s) {:?}", t.elapsed().as_secs_f64(), names_plain(false));
+        p
+    };
+    assert_eq!(plan(false), plan(true), "{name}: another plan of the set");
+    let mut marks = 0;
+    for (id, _) in ed.model.drawing_set_sheets().unwrap() {
+        let draw = |plain: bool| {
+            names_plain(plain);
+            let t = Instant::now();
+            let d = ddc_app::sheet_view::compose_doc(&ed, id).unwrap().drawing;
+            println!("SAME {name} sheet {id} plain={plain} {:.2} s, names (calls, s) {:?}", t.elapsed().as_secs_f64(), names_plain(false));
+            d
+        };
+        let (new, old) = (draw(false), draw(true));
+        marks += new.marks.len();
+        assert!(new == old, "{name}: sheet {id} is drawn another way");
+    }
+    println!("SAME {name}: {marks} marks the same");
+}
+
+#[test]
+fn same_sheets_of_an_office() {
+    same_sheets("office5");
+}
+
+#[test]
+fn same_sheets_of_a_school() {
+    same_sheets("school");
+}
+
 /// The regional setting gates the layout as it gates every automatic service.
 #[test]
 fn the_layout_is_refused_where_automatic_services_are_off() {

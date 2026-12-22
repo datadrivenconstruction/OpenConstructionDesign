@@ -94,7 +94,78 @@ pub(super) fn seen_edges(prims: &[ViewPrim], quiet: &dyn Fn(&ViewPrim) -> bool, 
 /// How far a room's name (box `r`) moves within the room's cut of size `room` about `at` to
 /// stand off stairs and slabs the view cuts and beside the doors behind it.
 pub(super) fn shift_in(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg]) -> [f64; 2] {
+    let t = std::time::Instant::now();
+    let d = if PLAIN.with(|p| p.get()) { plain::shift_in(r, at, room, soft, cut) } else { shift_counted(r, at, room, soft, cut).0 };
+    SPENT.with(|s| s.set((s.get().0 + 1, s.get().1 + t.elapsed().as_secs_f64())));
+    d
+}
+
+thread_local! {
+    static PLAIN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static SPENT: std::cell::Cell<(usize, f64)> = const { std::cell::Cell::new((0, 0.0)) };
+}
+
+/// Names placed by the old search or the new one from now on; the calls and seconds before.
+pub fn names_plain(on: bool) -> (usize, f64) {
+    PLAIN.with(|p| p.set(on));
+    SPENT.with(|s| s.replace((0, 0.0)))
+}
+
+mod plain {
+    use super::*;
+/// How far a room's name (box `r`) moves within the room's cut of size `room` about `at` to
+/// stand off stairs and slabs the view cuts and beside the doors behind it.
+pub fn shift_in(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg]) -> [f64; 2] {
     shift_counted(r, at, room, soft, cut).0
+}
+
+/// [`shift_in`] and how many places it looked at: bounded by the reach, not by the room's size.
+fn shift_counted(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg]) -> ([f64; 2], usize) {
+    /// The prices of a cut line and of an edge under the name, in mm of moving; the search step.
+    const CUT_LINE: f64 = 100.0;
+    const EDGE: f64 = 10.0;
+    const STEP: f64 = 1.0;
+    /// A name further than this from the middle of its room is no longer read as its name, mm.
+    const REACH: f64 = 150.0;
+    let all = [at[0] - room[0] / 2.0, at[1] - room[1] / 2.0, at[0] + room[0] / 2.0, at[1] + room[1] / 2.0];
+    let near = |v: &[Seg]| -> Vec<Seg> { v.iter().filter(|s| crosses(s, all)).copied().collect() };
+    let (soft, cut) = (near(soft), near(cut));
+    let span = |lo: f64, hi: f64| ((lo / STEP).ceil() as i64, (hi / STEP).floor() as i64);
+    let (x, y) = (span(all[0] + 0.5 - r[0], all[2] - 0.5 - r[2]), span(all[1] + 0.5 - r[1], all[3] - 0.5 - r[3]));
+    if x.0 > x.1 || y.0 > y.1 {
+        return ([0.0, 0.0], 0);
+    }
+    let cost = |d: [f64; 2]| {
+        let b = [r[0] + d[0] - 0.5, r[1] + d[1] - 0.5, r[2] + d[0] + 0.5, r[3] + d[1] + 0.5];
+        let n = |v: &[Seg]| v.iter().filter(|s| crosses(s, b)).count() as f64;
+        d[0].hypot(d[1]) + CUT_LINE * n(&cut) + EDGE * n(&soft)
+    };
+    // the place nearest to the middle sets the price: no place further away than that is better
+    let home = [0i64.clamp(x.0, x.1), 0i64.clamp(y.0, y.1)];
+    let most = cost([home[0] as f64 * STEP, home[1] as f64 * STEP]);
+    let near = |v: (i64, i64), h: i64| {
+        let l = (most.min(REACH) / STEP).ceil() as i64;
+        v.0.max(h.min(-l))..=v.1.min(h.max(l))
+    };
+    let mut best = (f64::INFINITY, [0.0, 0.0]);
+    let mut seen = 0;
+    for i in near(x, home[0]) {
+        for j in near(y, home[1]) {
+            let d = [i as f64 * STEP, j as f64 * STEP];
+            seen += 1;
+            let way = d[0].hypot(d[1]);
+            if way >= best.0 || way > most {
+                continue;
+            }
+            let c = cost(d);
+            if c < best.0 {
+                best = (c, d);
+            }
+        }
+    }
+    (best.1, seen)
+}
+
 }
 
 /// The prices of a cut line and of an edge under the name, in mm of moving; the search step.
