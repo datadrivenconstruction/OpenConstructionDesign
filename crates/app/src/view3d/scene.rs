@@ -229,7 +229,7 @@ pub(crate) struct Deco {
     pub(crate) cuts: usize,
     /// Contours and hatch of the placed fills, and how often they were gathered.
     pub(crate) lines: cutlines::Lines,
-    line_cache: cutlines::Cache,
+    pub(crate) line_cache: cutlines::Cache,
     pub(crate) line_builds: usize,
     /// The shown fills are not yet those of the box (a computation is running).
     pub caps_stale: bool,
@@ -929,10 +929,13 @@ fn place(d: &mut Deco, k: CapsKey) {
             .iter()
             .zip(&d.caps)
             .all(|(a, b)| a.0 == b.0 && Arc::ptr_eq(&a.1, &b.1));
-    if !same {
+    // hatch is left for the release: it is too much to build on every frame of a drag
+    if !same || (d.line_cache.bare && !d.dragging) {
         d.caps = out;
         d.caps_rev += 1;
-        d.lines = d.line_cache.build(&d.caps, &d.paint.kinds);
+        d.lines = d
+            .line_cache
+            .build(&d.caps, &d.paint.kinds, !d.dragging);
         d.line_builds += 1;
     }
     d.placed = Some(k);
@@ -1209,6 +1212,7 @@ impl Deco {
         }
         if !pointer_down {
             self.dragging = false;
+            self.dirty |= self.line_cache.bare;
         }
         match key {
             Some(k) => {

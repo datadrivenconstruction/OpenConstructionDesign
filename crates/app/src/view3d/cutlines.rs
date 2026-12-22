@@ -29,13 +29,20 @@ pub(crate) type Lines = Vec<(usize, Arc<Vec<CutLine>>)>;
 struct Entry {
     /// Kept alive: the key holds their addresses.
     sources: Vec<Arc<SceneMesh>>,
-    hatch: Arc<Vec<CutLine>>,
+    /// `None` until built: a fill that moves under the pointer gets outlines only.
+    hatch: Option<Arc<Vec<CutLine>>>,
     thin: Arc<Vec<CutLine>>,
     strong: Arc<Vec<CutLine>>,
 }
 
 #[derive(Default)]
-pub(crate) struct Cache(HashMap<Vec<usize>, Entry>);
+pub(crate) struct Cache {
+    entries: HashMap<Vec<usize>, Entry>,
+    /// Some shown fill still waits for its hatch.
+    pub(crate) bare: bool,
+    /// Fill groups hatched so far.
+    pub(crate) hatched: usize,
+}
 
 /// The families of a 2D hatch kind (`MATERIAL_HATCHES`) as metres on the model, and the
 /// denominator to stroke them with.
@@ -153,17 +160,24 @@ fn contour(m: &SceneMesh, positions: &[[f32; 3]], tris: &[[u32; 3]], width: f32)
         .collect()
 }
 
+fn hatch_of(meshes: &[Arc<SceneMesh>], kinds: &HashMap<(u32, u32), String>) -> Vec<CutLine> {
+    let mut lines = vec![];
+    for m in meshes {
+        if let Some(k) = kinds.get(&(m.element, m.tag)) {
+            hatch(m, k, &mut lines);
+        }
+    }
+    lines
+}
+
 fn entry(meshes: &[Arc<SceneMesh>], kinds: &HashMap<(u32, u32), String>) -> Entry {
     let mut all = (vec![], vec![]);
-    let (mut lines, mut thin) = (vec![], vec![]);
+    let mut thin = vec![];
     for m in meshes {
         let base = all.0.len() as u32;
         all.0.extend_from_slice(&m.positions);
         all.1
             .extend(m.triangles.iter().map(|t| t.map(|i| i + base)));
-        if let Some(k) = kinds.get(&(m.element, m.tag)) {
-            hatch(m, k, &mut lines);
-        }
         if meshes.len() > 1 {
             thin.extend(contour(m, &m.positions, &m.triangles, THIN));
         }
@@ -171,7 +185,7 @@ fn entry(meshes: &[Arc<SceneMesh>], kinds: &HashMap<(u32, u32), String>) -> Entr
     let strong = contour(&meshes[0], &all.0, &all.1, STRONG);
     Entry {
         sources: meshes.to_vec(),
-        hatch: Arc::new(lines),
+        hatch: None,
         thin: Arc::new(thin),
         strong: Arc::new(strong),
     }
@@ -179,39 +193,51 @@ fn entry(meshes: &[Arc<SceneMesh>], kinds: &HashMap<(u32, u32), String>) -> Entr
 
 impl Cache {
     pub(crate) fn clear(&mut self) {
-        self.0.clear();
+        self.entries.clear();
+        self.bare = false;
     }
 
     /// The lines of the placed fills: all hatch, then thin contours, then strong ones. Fills
-    /// that are the same meshes as before keep their lines.
+    /// that are the same meshes as before keep their lines. Without `hatched`, new fills get
+    /// outlines only.
     pub(crate) fn build(
         &mut self,
         fills: &[(usize, Arc<SceneMesh>)],
         kinds: &HashMap<(u32, u32), String>,
+        hatched: bool,
     ) -> Lines {
         let mut by_element: BTreeMap<u32, (usize, Vec<Arc<SceneMesh>>)> = BTreeMap::new();
         for (src, m) in fills {
             let e = by_element.entry(m.element).or_insert((*src, vec![]));
             e.1.push(m.clone());
         }
-        let mut old = std::mem::take(&mut self.0);
+        let mut old = std::mem::take(&mut self.entries);
+        self.bare = false;
         let (mut hatches, mut thin, mut strong) = (vec![], vec![], vec![]);
         let mut left = MAX_HATCH;
         for (src, meshes) in by_element.into_values() {
             let key: Vec<usize> = meshes.iter().map(|m| Arc::as_ptr(m) as usize).collect();
-            let e = old
+            let mut e = old
                 .remove(&key)
                 .filter(|e| e.sources.len() == meshes.len())
                 .unwrap_or_else(|| entry(&meshes, kinds));
-            if e.hatch.len() <= left && !e.hatch.is_empty() {
-                left -= e.hatch.len();
-                hatches.push((src, e.hatch.clone()));
+            if hatched && e.hatch.is_none() {
+                e.hatch = Some(Arc::new(hatch_of(&meshes, kinds)));
+                self.hatched += 1;
+            }
+            match &e.hatch {
+                Some(h) if h.len() <= left && !h.is_empty() => {
+                    left -= h.len();
+                    hatches.push((src, h.clone()));
+                }
+                Some(_) => {}
+                None => self.bare = true,
             }
             if !e.thin.is_empty() {
                 thin.push((src, e.thin.clone()));
             }
             strong.push((src, e.strong.clone()));
-            self.0.insert(key, e);
+            self.entries.insert(key, e);
         }
         hatches.into_iter().chain(thin).chain(strong).collect()
     }
