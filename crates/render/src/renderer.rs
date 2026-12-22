@@ -17,6 +17,10 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec2, Vec3};
 
 #[cfg(feature = "gpu")]
+#[path = "oit.rs"]
+mod oit;
+
+#[cfg(feature = "gpu")]
 /// Target formats of the pass the renderer draws into.
 #[derive(Clone, Copy, Debug)]
 pub struct Targets {
@@ -929,6 +933,10 @@ pub struct Renderer {
     points_next: Option<crate::points::PointFrame>,
     points: crate::points::PointPass,
     points_drawn: u64,
+    /// Order-independent glass (weighted-blended); the ordered glass pass is its fallback.
+    oit: oit::Oit,
+    /// Frames whose glass went through `oit` (tests).
+    pub(crate) oit_frames: u64,
     real_module: Option<(Looks, wgpu::ShaderModule)>,
     /// Extras to compile in whatever the level, for measurements.
     pub(crate) looks: Option<Looks>,
@@ -1328,6 +1336,8 @@ impl Renderer {
             points_next: None,
             points: crate::points::PointPass::new(),
             points_drawn: 0,
+            oit: Default::default(),
+            oit_frames: 0,
             real_module: None,
             looks: None,
             limits,
@@ -2153,6 +2163,7 @@ impl Renderer {
         );
         self.points.sync(device, queue, self.points_next.as_ref());
         self.points.ensure(device, &self.main_layout, key.samples, key.format(), DEPTH);
+        let oit_ready = self.chunks.has_glass() && self.oit.ensure(device, &self.main_layout, key.samples, key.format(), key.size);
         let points_new = self.points.rev() != self.points_drawn;
         self.points_drawn = self.points.rev();
         let same = self.rest_key.as_ref() == Some(&rest) && !points_new;
@@ -2244,6 +2255,8 @@ impl Renderer {
             pass.set_bind_group(1, &f.ssao_bg, &[]);
             pass.draw(0..3, 0..1);
         }
+        // order-independent glass, except where the realistic HDR glass (its glint above white) applies
+        let oit = oit_ready && !(real && u.style[0] <= 3.5 && pipes.real_glass.is_some());
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("ddc-main"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -2262,7 +2275,8 @@ impl Renderer {
                 view: &f.msaa_depth,
                 depth_ops: Some(wgpu::Operations {
                     load: wgpu::LoadOp::Clear(0.0),
-                    store: wgpu::StoreOp::Discard,
+                    // the glass passes test against it
+                    store: if oit { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard },
                 }),
                 stencil_ops: None,
             }),
@@ -2287,13 +2301,18 @@ impl Renderer {
             pass.set_pipeline(&pipes.ground);
             pass.draw(0..6, 0..1);
         }
-        if self.chunks.has_glass() {
+        if self.chunks.has_glass() && !oit {
             // the realistic HDR glass keeps its sun glint above white (group 2 is bound with `real`)
             let glass = pipes.real_glass.as_ref().filter(|_| real && !xray).unwrap_or(&pipes.glass);
             pass.set_pipeline(glass);
             self.chunks.draw_glass(&mut pass);
         }
         drop(pass);
+        if oit {
+            self.oit_frames += 1;
+            let groups = [&self.bind_group, &f.main_bg[(sample % 2) as usize]];
+            self.oit.draw(enc, &f.msaa_depth, &f.color, (key.samples, key.format()), groups, |p| self.chunks.draw_glass(p));
+        }
         if let (Some(h), Some(p)) = (f.hdr.as_ref(), self.hdr_pipes.as_ref()) {
             self.accumulate(enc, h, p, sample, u.post[1] > 0.0);
         }

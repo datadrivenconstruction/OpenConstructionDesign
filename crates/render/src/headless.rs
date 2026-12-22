@@ -1087,6 +1087,38 @@ mod tests {
         assert!(anim <= plain * k + 0.5, "{:?}: static {plain:.2} ms, with timeline {anim:.2} ms", v.class);
     }
 
+    /// Two glass panes crossing each other (no draw order is right for both halves), listed in
+    /// either order: the picture is the same, to rounding of the 8-bit coverage target.
+    #[test]
+    fn crossing_glass_panes_look_the_same_in_either_draw_order() {
+        let pane = |element, rgb, k: f32| SceneMesh {
+            element,
+            tag: crate::scene::tag_rgb(rgb, true),
+            positions: vec![[-1., -1., -0.5 * k], [1., -1., 0.5 * k], [1., 1., 0.5 * k], [-1., 1., -0.5 * k]],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        let red = || pane(1, [220, 40, 40], 1.0);
+        let blue = || pane(2, [40, 60, 220], -1.0);
+        let mut cam = OrbitCamera { pitch: 1.5, ..Default::default() };
+        cam.fit(&Aabb { min: Vec3::new(-1., -1., -0.5), max: Vec3::new(1., 1., 0.5) }, 1.0);
+        let shoot = |list: Vec<SceneMesh>| -> Option<(Vec<u8>, u64)> {
+            let mut v = Views::new(&Scene::new(list), 1, (96, 96)).ok()?;
+            for _ in 0..crate::perf::LADDER as usize + 3 {
+                v.frame(std::slice::from_ref(&cam));
+            }
+            let img = v.frame(std::slice::from_ref(&cam)).remove(0);
+            Some((img, v.r.oit_frames))
+        };
+        let (Some((x, nx)), Some((y, ny))) = (shoot(vec![red(), blue()]), shoot(vec![blue(), red()])) else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        assert!(nx > 0 && ny > 0, "the glass went through the order-independent path: {nx}, {ny} frames");
+        let at = |i: &[u8], px: usize, py: usize| i[(py * 96 + px) * 4..][..3].to_vec();
+        assert_ne!(at(&x, 48, 48), at(&x, 2, 2), "the panes show");
+        let worst = x.iter().zip(&y).map(|(p, q)| p.abs_diff(*q)).max().unwrap();
+        assert!(worst <= 2, "pictures differ by {worst} levels between the two draw orders");
+    }
+
     /// One quad facing the camera, element 3.
     fn facing_quad() -> (Scene, OrbitCamera) {
         let s = Scene::new(vec![SceneMesh {
