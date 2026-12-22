@@ -299,6 +299,10 @@ mod tests {
             ..ViewRender::default()
         };
         assert_eq!(ViewRender::from_json(&r.to_json()), r);
+        for edges in [None, Some(true), Some(false)] {
+            let r = ViewRender { edges, ..ViewRender::default() };
+            assert_eq!(ViewRender::from_json(&r.to_json()).edges, edges);
+        }
         let wild = ViewRender::from_json(
             &json!({"ev": 99, "curve": "x", "export": {"dpi": 1}, "sun": {"from": "angle", "altitude": 400}}),
         );

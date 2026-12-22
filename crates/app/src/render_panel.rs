@@ -41,7 +41,7 @@ fn rows_in(ui: &mut egui::Ui, now: &ViewRender) -> Option<ViewRender> {
         changed = true;
     }
     // edges: automatic follows the view style
-    let modes = [tr("edges.auto"), tr("edges.on"), tr("edges.off")];
+    let modes = [crate::tr("render_pro.edges.auto", &[]), crate::tr("render_pro.edges.on", &[]), crate::tr("render_pro.edges.off", &[])];
     let refs: Vec<&str> = modes.iter().map(String::as_str).collect();
     let was = match r.edges {
         None => 0,

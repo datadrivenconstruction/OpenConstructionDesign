@@ -189,6 +189,17 @@ mod tests {
         assert!(!preset_fx(&off, fx).reflections, "reflections switched off in the view");
     }
 
+    /// The edges row: automatic leaves the frame to the style, on and off win over it.
+    #[test]
+    fn the_edges_setting_wins_over_the_style() {
+        let on = ddc_render::graphics::FrameFx::from_quality(ddc_render::Quality::High);
+        let off = ddc_render::graphics::FrameFx { edges: false, contour: false, id_edges: false, ..on };
+        let with = |edges, fx| preset_fx(&ViewRender { edges, ..ViewRender::default() }, fx);
+        assert!(on.edges && on.contour && on.id_edges);
+        assert_eq!((with(None, on), with(None, off)), (on, off));
+        assert_eq!((with(Some(true), off), with(Some(false), on)), (on, off));
+    }
+
     #[test]
     fn words_set_the_settings() {
         let r = parse_words(&ViewRender::default(), "ev=1 curve=aces sun=270/8 dof=6/2 vertical=on").unwrap();

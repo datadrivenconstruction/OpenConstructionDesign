@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! GPU tests of the screen-space edges. Included from `headless.rs` tests as
-//! `#[path = "edges_tests.rs"] mod edges_tests;` (uses its `box_on_plate`, `diff`, `Views`).
+//! GPU tests of the screen-space edges, with the `box_on_plate`, `diff` and `Views` of the
+//! tests in `headless.rs`.
 
 use super::*;
-use crate::graphics::FrameFx;
+use crate::graphics::{AoMode, FrameFx};
 use crate::scene::{Aabb, SceneMesh};
 use glam::Vec3;
 
@@ -38,12 +38,13 @@ fn the_screen_space_pass_draws_a_thin_line_not_a_fill() {
     assert!(n * 10 < total, "a line, not a fill: {n} of {total}");
 }
 
-/// A quad of element `e` in the plane z = 0 between x0 and x1.
+/// A quad of element `e` in the plane z = 0 between x0 and x1. It runs past the picture: at its rim
+/// the ground 12 mm below is another element, which has a line of its own.
 fn flat(e: u32, x0: f32, x1: f32) -> SceneMesh {
     SceneMesh {
         element: e,
         tag: 0,
-        positions: vec![[x0, -1., 0.], [x1, -1., 0.], [x1, 1., 0.], [x0, 1., 0.]],
+        positions: vec![[x0, -80., 0.], [x1, -80., 0.], [x1, 80., 0.], [x0, 80., 0.]],
         triangles: vec![[0, 1, 2], [0, 2, 3]],
     }
 }
@@ -54,41 +55,53 @@ fn flat(e: u32, x0: f32, x1: f32) -> SceneMesh {
 fn id_contour_skips_a_coplanar_joint_and_keeps_wall_to_slab() {
     let mut cam = OrbitCamera { pitch: 0.5, yaw: 0.8, ..Default::default() };
     cam.fit(&Aabb { min: Vec3::new(-2., -1., 0.), max: Vec3::new(2., 1., 0.1) }, 1.5);
-    let split = Scene::new(vec![flat(1, -2., 0.), flat(2, 0., 2.)]);
+    let split = Scene::new(vec![flat(1, -80., 0.), flat(2, 0., 80.)]);
     let (Some(off), Some(on)) = (shot(&split, &cam, fx(false, false)), shot(&split, &cam, fx(false, true))) else {
         return eprintln!("offscreen skipped");
     };
     assert_eq!(changed(&off, &on), 0, "no line at the joint of two coplanar elements");
     // a one-element wall for reference: the same picture as the split one
-    let whole = Scene::new(vec![flat(1, -2., 2.)]);
+    let whole = Scene::new(vec![flat(1, -80., 80.)]);
     let one = shot(&whole, &cam, fx(false, true)).unwrap();
     assert!(changed(&one, &on) == 0, "split and whole look alike");
     let (Some(a), Some(b)) = (frame(false, false), frame(false, true)) else { return };
     assert!(changed(&a, &b) > 10, "wall-to-slab keeps its line: {}", changed(&a, &b));
+    // the foot of the box on the plate itself: no depth jump there, and without occlusion no fold cue
+    let (s, cam) = box_on_plate();
+    let bare = |id| shot(&s, &cam, FrameFx { ao: AoMode::Off, ..fx(false, id) }).unwrap();
+    let (off, on) = (bare(false), bare(true));
+    let vp = cam.view_proj(1.6);
+    let lined = |p: Vec3| {
+        let c = vp * p.extend(1.0);
+        let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 160.0) as usize, ((0.5 - c.y / c.w * 0.5) * 100.0) as usize);
+        (y - 1..=y + 1).flat_map(|y| (x - 1..=x + 1).map(move |x| (y * 160 + x) * 4)).any(|k| diff(&off[k..k + 4], &on[k..k + 4]) > 12)
+    };
+    let foot: Vec<Vec3> = (-4..=4).map(|k| k as f32 * 0.1).flat_map(|t| [Vec3::new(0.5, t, 0.0), Vec3::new(t, 0.5, 0.0)]).collect();
+    let n = foot.iter().filter(|p| lined(**p)).count();
+    assert!(n * 10 >= foot.len() * 8, "the foot of the box has its line at {n} of {} points", foot.len());
 }
 
-/// Golden image of the box on its plate with all edges on (raw RGBA, 160x100).
-/// - file present: compared (mean step < 1.5, few strong outliers);
-/// - `OCD_UPDATE_GOLDEN=1`: rewritten in place;
-/// - file missing and `OCD_GOLDEN_BOOTSTRAP=1` (the first CI run): written to
-///   `$OCD_GOLDEN_OUT` (default `target/golden_new`) for the CI artifact and the test passes;
-/// - file missing otherwise: fails.
+/// Golden image of the box on its plate with all edges on (raw RGBA, 160x100): mean step < 1.5, few
+/// strong outliers. The picture of the run is written to `$OCD_GOLDEN_OUT` (default
+/// `target/golden_new` of the workspace) whenever the reference is missing; the test then fails. To
+/// make the reference: look at that file, then commit it to `tests/golden` (or run with
+/// `OCD_UPDATE_GOLDEN=1`, which writes it there).
 #[test]
 fn golden_box_on_plate_with_edges() {
     let Some(pic) = frame(true, true) else { return eprintln!("offscreen skipped") };
     let name = "edges_box_160x100.rgba";
-    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(name);
+    let krate = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let path = krate.join("tests/golden").join(name);
     if std::env::var_os("OCD_UPDATE_GOLDEN").is_some() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, &pic).unwrap();
     }
-    if !path.exists() && std::env::var_os("OCD_GOLDEN_BOOTSTRAP").is_some() {
-        let out = std::env::var_os("OCD_GOLDEN_OUT").map_or_else(|| "target/golden_new".into(), std::path::PathBuf::from);
+    let Ok(gold) = std::fs::read(&path) else {
+        let out = std::env::var_os("OCD_GOLDEN_OUT").map_or_else(|| krate.join("../../target/golden_new"), std::path::PathBuf::from);
         std::fs::create_dir_all(&out).unwrap();
         std::fs::write(out.join(name), &pic).unwrap();
-        return eprintln!("golden written to {}: download the CI artifact, look at it, commit it", out.join(name).display());
-    }
-    let gold = std::fs::read(&path).expect("golden missing: run once with OCD_UPDATE_GOLDEN=1 and review it");
+        panic!("no reference {}: the picture of this run is {}; look at it and commit it", path.display(), out.join(name).display());
+    };
     assert_eq!(gold.len(), pic.len());
     // adapters differ in the last bits: mean step under 1.5 and no pixel far off
     let mean = gold.iter().zip(&pic).map(|(a, b)| u32::from(a.abs_diff(*b))).sum::<u32>() as f32 / gold.len() as f32;

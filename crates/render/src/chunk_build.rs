@@ -341,6 +341,22 @@ mod tests {
         })
     }
 
+    /// A second element of a cached shape gets the shape's edges as its own, not as the first one's.
+    #[test]
+    fn a_shared_shape_keeps_each_elements_edges() {
+        let a = relief(8, 9_001);
+        let b = SceneMesh { element: a.element + 1, tag: a.tag, positions: a.positions.clone(), triangles: a.triangles.clone() };
+        assert!(a.triangles.len() >= CREASE_CACHE_MIN_TRIS);
+        let (mut va, mut vb) = (vec![], vec![]);
+        crease_cached(&a, &mut va);
+        let stored = || CREASES.lock().unwrap().as_ref().and_then(|c| c.map.get(&crate::feature_edges::shape_key(&b)).cloned());
+        assert!(stored().is_some(), "the second element finds the first one's list");
+        crease_cached(&b, &mut vb);
+        assert!(!va.is_empty() && va.len() == vb.len());
+        assert!(va.iter().all(|v| v.element == a.element) && vb.iter().all(|v| v.element == b.element));
+        assert!(va.iter().zip(&vb).all(|(x, y)| x.pos == y.pos));
+    }
+
     /// Terrain of n×n quads: many creases, the fingerprint depends on `seed`.
     fn relief(n: u32, seed: u32) -> SceneMesh {
         let h = |x: u32, y: u32| (((x * 7 + y * 13 + seed) % 5) as f32) * 0.3;
