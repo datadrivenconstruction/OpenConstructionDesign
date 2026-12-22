@@ -25,13 +25,21 @@ The AGPL licence covers the files, not the right to use the marks; see TRADEMARK
 
 ## Values taken from standards and building codes
 
-<!-- PENDING LEGAL APPROVAL: numbers-only disclaimer below; remove this line once approved. -->
+The project compiled these values into its own tables and wrote its own one-line descriptions. Each
+rule names its source document and clause so that users can check the current edition.
 
-Steel section dimensions, bolt and weld sizes, paper sizes, line weights and the numeric limits in
-the rule packs are factual values taken from published standards and building regulations. The
-project compiled them into its own tables and wrote its own one-line descriptions; no text, tables
-or figures of any standard are reproduced. Each rule names its source document and clause so that
-users can check the current edition.
+| Values | Files | Source |
+|---|---|---|
+| Rule packs | `crates/model/data/norms/packs/*/sources.json` | Laws, building codes and official technical rules; each source has its publisher, address and licence kind |
+| Country rules, climate, loads | `crates/model/data/country/`, `crates/model/data/hvac/` | Each file lists title, edition, address, licence and attribution; a document that may not be shipped is only named |
+| Bolt hole spacing | `crates/geom/data/steel/spacing.csv` | Italian ministerial decree of 17 January 2018 (NTC 2018), table 4.2.XVIII, Gazzetta Ufficiale no. 42 of 20 February 2018, https://www.gazzettaufficiale.it/eli/gu/2018/02/20/42/so/8/sg/pdf |
+| Timber fastener distances | `crates/geom/src/steel/joinery.rs` | Spanish building code CTE DB SE-M (RD 314/2006), tables 8.2, 8.4 and 8.5, https://www.codigotecnico.org/pdf/Documentos/SE/DBSE-M.pdf |
+| Steel sections, bolts, welds, paper sizes, line weights | `crates/geom/data/steel/`, sheet settings | Nominal dimensions entered as single facts; section properties are computed by the program |
+
+Values that exist only in a paid standard are not shipped: cable current tables and derating factors
+of IEC 60364-5-52, pipe slopes and water speeds of EN, DIN, OENORM, SN and NF standards, sound
+insulation of DIN 4109-1. The program names the document and the table, asks for the value
+(Country rules, Values of paid standards) and stores it in the project.
 
 These values are provided for convenience and are not a substitute for the official documents.
 Codes and standards change and are adopted differently by each jurisdiction. Always verify against

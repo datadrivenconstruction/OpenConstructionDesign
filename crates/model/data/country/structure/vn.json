@@ -1,0 +1,24 @@
+{
+ "id": "vn",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "TCVN2737": {
+   "title": "TCVN 2737 Loads and actions, table of imposed loads",
+   "edition": "2023",
+   "url": "https://tieuchuan.vn",
+   "licence": "paid standard, not opened",
+   "attribution": "",
+   "read_on": "2026-11-14",
+   "may_ship": "no"
+  }
+ },
+ "values": [],
+ "ask": [
+  {
+   "key": "load.live",
+   "source": "TCVN2737"
+  }
+ ],
+ "links": []
+}

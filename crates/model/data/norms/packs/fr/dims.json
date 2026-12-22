@@ -171,12 +171,12 @@
    "key": "guard.height_min",
    "value": 1.0,
    "unit": "m",
-   "source": "nfp01-012",
-   "clause": "guard height 1.00 m (0.80 m over a parapet at least 0.20 m thick)",
+   "source": "cch-r134-59",
+   "clause": "art. R134-59: guard at least 1 m, 0.80 m when it is more than 0.50 m thick",
    "verified": false,
    "accessed": "2026-11-15",
    "paraphrase": "A guard stands at least 1.00 m above the floor.",
-   "note": "to_verify: standard is paywalled; number as widely cited, clause not read"
+   "note": "read 2026-12-22 on the public service site; the article text itself was not opened"
   }
  ]
 }

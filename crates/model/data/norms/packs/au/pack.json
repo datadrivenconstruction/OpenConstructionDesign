@@ -22,6 +22,7 @@
  "missing": [
   "corridor.width_min",
   "stair.step_rule",
+  "accessible.turning_circle",
   "climate.heating_design_temp",
   "climate.cooling_design_temp",
   "ventilation.oa_per_person",
@@ -40,8 +41,6 @@
   "envelope.u_wall",
   "envelope.u_roof",
   "envelope.u_ground",
-  "acoustic.rw_party",
-  "acoustic.rw_floor",
   "guard.height_min",
   "stair.riser_min",
   "stair.handrail_height",
@@ -51,6 +50,8 @@
   "door.height_min",
   "door.threshold_max",
   "de.step",
+  "de.off.corr",
+  "de.acc.corr",
   "de.off.a"
  ],
  "climate": {
@@ -63,7 +64,8 @@
    "stair.width_min.house",
    "parking.per_dwelling",
    "load.floor_residential",
-   "load.floor_office"
+   "load.floor_office",
+   "accessible.turning_circle"
   ],
   "unreachable": [
    "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/volume-two/3-housing-provisions (404)"

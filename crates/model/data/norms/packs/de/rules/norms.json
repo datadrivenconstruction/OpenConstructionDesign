@@ -22,9 +22,9 @@
     "en": "Residential stair riser at most 0.19 m"
    },
    "source": {
-    "doc": "din18065",
-    "clause": "table 1 (dwelling stairs, riser 14 to 19 cm)",
-    "note": "DIN standard is paywalled, no official free text"
+    "doc": "asr-a1.8",
+    "clause": "4.5(4), table 4: riser 14 to 19 cm",
+    "note": "workplace rule, used here as guidance for other buildings"
    },
    "verified": false,
    "severity": "warning",
@@ -52,9 +52,9 @@
     "en": "Residential stair tread at least 0.26 m"
    },
    "source": {
-    "doc": "din18065",
-    "clause": "table 1 (tread from 26 cm)",
-    "note": "DIN standard is paywalled, no official free text"
+    "doc": "asr-a1.8",
+    "clause": "4.5(4), table 4: tread 26 to 32 cm",
+    "note": "workplace rule, used here as guidance for other buildings"
    },
    "verified": false,
    "severity": "warning",
@@ -81,9 +81,9 @@
     "en": "Stair flight width at least 1 m (apartment/apartment_section)"
    },
    "source": {
-    "doc": "din18065",
-    "clause": "table 1 (usable flight width, more than two dwellings)",
-    "note": "DIN standard is paywalled, no official free text"
+    "doc": "bauo-nrw-2000",
+    "clause": "par. 36(5): usable width of necessary stairs at least 1 m",
+    "note": "text of the 2000 act (official act, UrhG par. 5), since replaced; check the code of the state"
    },
    "verified": false,
    "severity": "warning",
@@ -109,9 +109,9 @@
     "en": "Stair flight width at least 0.8 m (house)"
    },
    "source": {
-    "doc": "din18065",
-    "clause": "table 1 (usable flight width, up to two dwellings)",
-    "note": "DIN standard is paywalled, no official free text"
+    "doc": "bauo-nrw-2000",
+    "clause": "par. 36(5): 0.8 m in houses with up to two dwellings",
+    "note": "text of the 2000 act (official act, UrhG par. 5), since replaced; check the code of the state"
    },
    "verified": false,
    "severity": "warning",
@@ -223,7 +223,7 @@
    "source": {
     "doc": "asr-a1.8",
     "clause": "4.5(4), stride length 2s+a of 59 to 65 cm",
-    "note": "read 2026-11-13: baua.de ASR A1.8 (Mar 2022, amended GMBl 2024 p.412), unofficial text; same rule as in DIN 18065"
+    "note": "read 2026-11-13: baua.de ASR A1.8 (Mar 2022, amended GMBl 2024 p.412), unofficial text"
    },
    "verified": true,
    "severity": "warning",
@@ -285,9 +285,9 @@
     "en": "Accessible-route corridor clear width at least 1.5 m"
    },
    "source": {
-    "doc": "din18040-2",
-    "clause": "movement areas along routes",
-    "note": "DIN standard is paywalled, no official free text"
+    "doc": "lbo-sh-2009",
+    "clause": "par. 52(4): corridors at least 1.50 m wide",
+    "note": "text of the 2009 act (official act, UrhG par. 5), since replaced; the numbers are guidance, check the code of the state"
    },
    "verified": false,
    "severity": "warning",
@@ -488,105 +488,105 @@
    "id": "eu.acc.corr",
    "disabled": true,
    "source": {
-    "note": "DIN standard is paywalled, no official free text"
+    "note": "replaced by the rules of this pack"
    }
   },
   {
    "id": "eu.day",
    "disabled": true,
    "source": {
-    "note": "DIN standard is paywalled, no official free text"
+    "note": "replaced by the rules of this pack"
    }
   },
   {
    "id": "eu.egr.off",
    "disabled": true,
    "source": {
-    "note": "DIN standard is paywalled, no official free text"
+    "note": "replaced by the rules of this pack"
    }
   },
   {
    "id": "eu.egr.res",
    "disabled": true,
    "source": {
-    "note": "DIN standard is paywalled, no official free text"
+    "note": "replaced by the rules of this pack"
    }
   },
   {
    "id": "eu.off.a",
    "disabled": true,
    "source": {
-    "note": "DIN standard is paywalled, no official free text"
+    "note": "replaced by the rules of this pack"
    }
   },
   {
    "id": "eu.off.corr",
    "disabled": true,
    "source": {
-    "note": "DIN standard is paywalled, no official free text"
+    "note": "replaced by the rules of this pack"
    }
   },
   {
    "id": "eu.off.h",
    "disabled": true,
    "source": {
-    "note": "DIN standard is paywalled, no official free text"
+    "note": "replaced by the rules of this pack"
    }
   },
   {
    "id": "eu.off.riser",
    "disabled": true,
    "source": {
-    "note": "DIN standard is paywalled, no official free text"
+    "note": "replaced by the rules of this pack"
    }
   },
   {
    "id": "eu.off.sw",
    "disabled": true,
    "source": {
-    "note": "DIN standard is paywalled, no official free text"
+    "note": "replaced by the rules of this pack"
    }
   },
   {
    "id": "eu.off.tread",
    "disabled": true,
    "source": {
-    "note": "DIN standard is paywalled, no official free text"
+    "note": "replaced by the rules of this pack"
    }
   },
   {
    "id": "eu.res.h",
    "disabled": true,
    "source": {
-    "note": "DIN standard is paywalled, no official free text"
+    "note": "replaced by the rules of this pack"
    }
   },
   {
    "id": "eu.res.riser",
    "disabled": true,
    "source": {
-    "note": "DIN standard is paywalled, no official free text"
+    "note": "replaced by the rules of this pack"
    }
   },
   {
    "id": "eu.res.sw",
    "disabled": true,
    "source": {
-    "note": "DIN standard is paywalled, no official free text"
+    "note": "replaced by the rules of this pack"
    }
   },
   {
    "id": "eu.res.tread",
    "disabled": true,
    "source": {
-    "note": "DIN standard is paywalled, no official free text"
+    "note": "replaced by the rules of this pack"
    }
   },
   {
    "id": "eu.step",
    "disabled": true,
    "source": {
-    "note": "DIN standard is paywalled, no official free text"
+    "note": "replaced by the rules of this pack"
    }
   }
  ]

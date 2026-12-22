@@ -1,7 +1,6 @@
 # Inch-series example sections of the member catalogue (`member::catalog`), dimensions in inches.
 # Provenance: nominal designations and dimensions of common North American rolled and hollow
-# shapes, as published in the public shape-dimension tables of the US steel construction
-# standards. Dimensions only (facts), no other content of those tables. Pending legal review.
+# shapes, facts that many mills and dealers publish. Dimensions only, no other table content.
 # Columns: name, shape. Shape is `kind v1 v2 ...` with the kinds of `Shape::text`:
 # i h b tw tf; c h b tw tf; l h b t; tube h b t; pipe d t.
 # W shapes live in us_w.csv (dimensions per ASTM A6, properties computed in steel::rolled).

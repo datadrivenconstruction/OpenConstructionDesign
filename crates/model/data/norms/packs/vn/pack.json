@@ -23,7 +23,6 @@
   "corridor.width_min",
   "stair.step_rule",
   "daylight.window_floor_ratio",
-  "corridor.width_min.accessible",
   "climate.heating_design_temp",
   "climate.cooling_design_temp",
   "ventilation.oa_per_person",
@@ -42,8 +41,6 @@
   "envelope.u_wall",
   "envelope.u_roof",
   "envelope.u_ground",
-  "acoustic.rw_party",
-  "acoustic.rw_floor",
   "guard.height_min",
   "stair.riser_min",
   "stair.handrail_height",
@@ -73,7 +70,9 @@
    "stair.tread_min.house",
    "stair.width_min.house",
    "room.height_min.office",
-   "parking.per_dwelling"
+   "parking.per_dwelling",
+   "load.floor_residential",
+   "load.floor_office"
   ],
   "unreachable": [
    "https://thuvienphapluat.vn (403)",
