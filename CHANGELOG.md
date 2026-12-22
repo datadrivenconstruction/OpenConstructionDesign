@@ -58,6 +58,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A still shaded view casts the sun's shadow on the ground, also on computers without a graphics card.
 
 ### Interface
+- Setting names of the realistic view that wrap to two lines stand level with their fields.
 - A fourth density, Touch, with larger rows and icons. F1 opens the help of the field, tool or panel under the pointer, and a short tour shows the screen to new users.
 - The project browser stays whole on laptop screens 1366 pixels wide.
 
