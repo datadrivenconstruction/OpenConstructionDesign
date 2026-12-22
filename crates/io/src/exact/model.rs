@@ -131,7 +131,7 @@ fn add_freeforms(m: &Model, set: &mut MeshSet) -> Result<(), String> {
     Ok(())
 }
 
-/// [`doc`] written as a STEP file.
+/// [`doc`] written as a STEP file, with the credit of the open data in the model.
 pub fn write_step(
     m: &Model,
     set: &MeshSet,
@@ -142,7 +142,7 @@ pub fn write_step(
     path: &std::path::Path,
 ) -> Result<Report, String> {
     let (d, rep) = doc(m, set, all_solids, title, o)?;
-    let text = crate::step::write::write(&d, w)?;
+    let text = crate::step::write::write_credited(&d, w, &crate::site::web::export_credit(m))?;
     crate::fsutil::replace_durably_bytes(path, text.as_bytes()).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(rep)
 }

@@ -297,7 +297,13 @@ pub fn write_from(
     force: bool,
 ) -> Result<Vec<String>, String> {
     let mtl = out.with_extension("mtl");
-    let companions: &[&Path] = if matches!(fmt, Format::Obj(_)) { &[&mtl] } else { &[] };
+    let credit = ddc_io::site::web::export_credit(m);
+    let credit_file = ddc_io::stl::credit_path(out);
+    let companions: &[&Path] = match fmt {
+        Format::Obj(_) => &[&mtl],
+        Format::Stl(_) if !credit.is_empty() => &[&credit_file],
+        _ => &[],
+    };
     check_new(out, companions, force)?;
     check_extension(fmt, out)?;
     let name = out
@@ -337,6 +343,7 @@ pub fn write_from(
             Format::Stl(u) => {
                 let (set, warns) = MeshSet::from_model(m)?;
                 ddc_io::stl::write_file(&set, u, &tmp)?;
+                ddc_io::stl::write_credit(out, &credit)?;
                 Ok(warns)
             }
             Format::Obj(u) => {
@@ -345,7 +352,7 @@ pub fn write_from(
                 let mtl_name = mtl.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let o = ddc_io::obj::ObjOptions { units: u, y_up: true };
                 let (obj_text, mtl_text) = ddc_io::obj::write(&set, &mtl_name, o)?;
-                std::fs::write(&tmp, obj_text).map_err(|e| e.to_string())?;
+                std::fs::write(&tmp, ddc_io::obj::credited(obj_text, &credit)).map_err(|e| e.to_string())?;
                 let mtl_tmp = mtl.with_file_name(format!(".{mtl_name}.ddc-tmp"));
                 std::fs::write(&mtl_tmp, mtl_text).map_err(|e| e.to_string())?;
                 std::fs::rename(&mtl_tmp, &mtl).map_err(|e| {
@@ -363,7 +370,7 @@ pub fn write_from(
                     .into_iter()
                     .map(|l| (l.1, l.2))
                     .collect();
-                let o = ddc_io::mesh_dxf::DxfOptions::standard(&set, &levels, u).with_credit(ddc_io::site::web::export_credit(m));
+                let o = ddc_io::mesh_dxf::DxfOptions::standard(&set, &levels, u).with_credit(credit.clone());
                 let st = ddc_io::mesh_dxf::write_file(&set, &o, &tmp)?;
                 if st.lines == 0 {
                     warns.push("no plan or section line: the cuts miss every body".into());
@@ -390,6 +397,7 @@ pub fn write_from(
                 let o = ddc_io::threemf::Options {
                     unit,
                     title: out.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+                    credit: credit.clone(),
                     ..Default::default()
                 };
                 let rep = ddc_io::threemf::write_file(&set, &o, &tmp)?;
@@ -422,6 +430,7 @@ pub fn write_from(
                 let (set, warns) = MeshSet::from_model(m)?;
                 let title = out.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let mut g = ddc_io::gltf::Scene::new(&title);
+                g.copyright = credit.clone();
                 let mats: Vec<usize> = set.materials.iter().map(|x| g.material(&x.name, x.rgba, serde_json::Value::Null)).collect();
                 let fallback = g.material("default", [0.8, 0.8, 0.8, 1.0], serde_json::Value::Null);
                 for p in &set.parts {
@@ -681,5 +690,33 @@ mod fit_tests {
             assert!((0.4..=PLAN_FILL_MAX).contains(&fill), "{w}x{h}: 1:{scale} fills {fill:.2}");
             assert!(c.0 > reg.frame[0] && c.0 < reg.frame[2] && c.1 > reg.stamp[1] && c.1 < reg.frame[3], "{c:?}");
         }
+    }
+
+    #[test]
+    fn mesh_formats_name_the_open_data_of_the_model() {
+        use ddc_io::meshx::Units;
+        let (mut m, _) = box_model(6.0, 4.0);
+        let dir = std::env::temp_dir().join(format!("ddc-cli-credit-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (stl, obj, step, glb) = (dir.join("a.stl"), dir.join("a.obj"), dir.join("a.step"), dir.join("a.glb"));
+        let has = |p: &Path| String::from_utf8_lossy(&std::fs::read(p).unwrap()).contains("Copernicus EU-DEM");
+        for ground in [false, true] {
+            if ground {
+                let points = vec![(-5.0, -5.0, 0.0), (9.0, -5.0, 0.0), (9.0, 9.0, 1.0), (-5.0, 9.0, 1.0)];
+                let name = format!("{} Munich", ddc_io::site::web::MAP_TERRAIN);
+                m.add_toposolid(&ddc_model::TopoSpec { name, thickness: 1.0, material: "earth".into(), points, ..Default::default() }).unwrap();
+            }
+            write(&m, Format::Stl(Units::Metre), &stl, true).unwrap();
+            write(&m, Format::Obj(Units::Metre), &obj, true).unwrap();
+            write(&m, Format::Step(Default::default(), Units::Metre), &step, true).unwrap();
+            write(&m, Format::Glb, &glb, true).unwrap();
+            assert_eq!([has(&obj), has(&step), has(&glb)], [ground; 3]);
+            assert_eq!(dir.join("a.credits.txt").exists(), ground);
+        }
+        assert!(has(&dir.join("a.credits.txt")));
+        // the text beside the STL is not replaced silently either
+        std::fs::remove_file(&stl).unwrap();
+        assert!(write(&m, Format::Stl(Units::Metre), &stl, false).unwrap_err().contains("a.credits.txt"));
+        let _ = std::fs::remove_dir_all(dir);
     }
 }
