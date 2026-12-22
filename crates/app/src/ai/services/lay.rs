@@ -1353,9 +1353,17 @@ pub fn layout_services(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     let live = crate::ai::tool_progress::current(&c.tools_now);
     let r = with_live(live, || c.add_item(title, why, PlanOp::Mep(MepOp::Layout(Box::new(op))), cx.actor))?;
     let rep = report.lock().map_err(|_| "the layout did not finish")?.clone();
-    let mut out = Out::new(c.max_chars);
-    out.put("item", &json!(r.0));
-    out.put("changes", &json!({"created": r.1 .0, "changed": r.1 .1, "deleted": r.1 .2}));
+    let item = json!(r.0);
+    let changes = json!({"created": r.1 .0, "changed": r.1 .1, "deleted": r.1 .2});
+    Ok(answer(&rep, item, changes, c.max_chars).into())
+}
+
+/// The reply of a layout: what is done and where the site is joined first, then the long
+/// lists, which a short reply cuts; the summary is never cut.
+fn answer(rep: &Report, item: J, changes: J, max: usize) -> fmt::Reply {
+    let mut out = Out::new(max);
+    out.put("item", &item);
+    out.put("changes", &changes);
     out.put("status", &json!(PRELIMINARY));
     if !rep.crossings.is_empty() || !rep.ends.is_empty() || !rep.unfed.is_empty() {
         out.put("unfinished", &json!(UNFINISHED));
@@ -1377,18 +1385,6 @@ pub fn layout_services(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
             json!({"systems": s, "count": n, "at": at})
         })
         .collect();
-    out.put("crossings", &json!(crossed));
-    out.put("rooms", &json!({"total": rep.rooms, "served": rep.served}));
-    out.put("not_done", &json!(rep.not_done));
-    // component ids by system and connector; before the lists, which a short reply cuts
-    out.put("not_connected", &json!(rep.open));
-    if !rep.unfed.is_empty() {
-        let cut: BTreeMap<&str, J> = rep.unfed.iter().map(|(s, e)| (s.as_str(), json!({"ends": e.len(), "at": named(e)}))).collect();
-        out.put("no_source", &json!(cut));
-    }
-    out.list("systems", &rep.systems);
-    out.list("plant", &rep.plant);
-    out.put("assumptions", &json!(rep.assumed));
     let site: Vec<J> = rep
         .site
         .iter()
@@ -1402,7 +1398,53 @@ pub fn layout_services(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
         })
         .collect();
     out.put("site_connections", &json!(site));
+    out.put("crossings", &json!(crossed));
+    out.put("rooms", &json!({"total": rep.rooms, "served": rep.served}));
+    out.list("not_done", &rep.not_done.iter().map(|t| json!(t)).collect::<Vec<J>>());
+    if !rep.unfed.is_empty() {
+        let cut: BTreeMap<&str, J> = rep.unfed.iter().map(|(s, e)| (s.as_str(), json!({"ends": e.len(), "at": named(e)}))).collect();
+        out.put("no_source", &json!(cut));
+    }
+    // component ids by system and connector: the systems that do not fit are named in `omitted`
+    let open: Vec<&str> = rep.open.keys().rev().map(String::as_str).collect();
+    out.put_fit("not_connected", &json!(rep.open), &open);
+    out.list("systems", &rep.systems);
+    out.list("plant", &rep.plant);
+    out.put("assumptions", &json!(rep.assumed));
     out.put("not_drawn", &json!(LEFT));
     out.list("risers", &rep.risers);
-    Ok(out.finish().into())
+    out.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A layout with many open ends still tells where the site is joined: the lists are cut, the
+    /// summary before them is not.
+    #[test]
+    fn a_long_layout_reply_cuts_its_lists_not_its_summary() {
+        let mut rep = Report { rooms: 40, ..Report::default() };
+        rep.site.push(SitePoint {
+            system: "Cold water".into(),
+            size: "DN50".into(),
+            flow: "2.2 l/s".into(),
+            what: ("comp".into(), 26),
+            level: "Ground floor".into(),
+            at: (41.9, 1.6, 1.2),
+        });
+        for k in 0..30 {
+            rep.open.insert(format!("System {k}"), json!({"Air": (0..40).map(|i| format!("{}", 1000 * k + 7 * i)).collect::<Vec<_>>()}));
+            rep.systems.push(json!({"system": format!("System {k}"), "connected": "1 of 41"}));
+            rep.not_done.push(format!("system {k}: 40 ends without a way"));
+        }
+        let text = answer(&rep, json!(7), json!({"created": 1}), 4000).text;
+        let v: J = serde_json::from_str(&text).unwrap();
+        assert!(text.chars().count() <= 4000, "{}", text.len());
+        assert_eq!(v["site_connections"][0]["size"], "DN50", "{text}");
+        assert_eq!(v["status"], PRELIMINARY);
+        assert_eq!(v["rooms"]["total"], 40);
+        let named = v["not_connected"].as_object().map_or(0, |o| o.len());
+        assert!(named < 30, "{text}");
+    }
 }
