@@ -4157,6 +4157,11 @@ impl UiSession {
         super::tool_progress::times(&self.tools_now)
     }
 
+    /// For tests: the next `layout_services` ends after `plans` routing plans, not by its time.
+    pub fn end_layout_after(&self, plans: usize) {
+        super::tool_progress::end_layout_after(&self.tools_now, plans);
+    }
+
     /// For tests and for shutting down: pumps until the worker has answered everything sent.
     pub fn wait_idle(&mut self, ed: &mut Editor, timeout: Duration) -> bool {
         let until = Instant::now() + timeout;
