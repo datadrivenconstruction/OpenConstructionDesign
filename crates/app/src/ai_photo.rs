@@ -360,7 +360,7 @@ pub fn picture(project: &Path, yaw: f32, pitch: f32, width: u32) -> Result<Pictu
 
 /// PNG of an SVG page `width` pixels wide on white; text is not drawn (no fonts in the rasterizer).
 pub fn svg_png(svg: &str, width: u32) -> Result<(Vec<u8>, u32, u32), String> {
-    let (w, h, rgba) = ddc_ui::icons::rasterize_page(svg, width.clamp(256, MAX_SIDE)).map_err(|e| e.to_string())?;
+    let (w, h, rgba) = ddc_ui::icons::rasterize_page(svg, width.clamp(256, MAX_SIDE)).map_err(|e| format!("{e:?}"))?;
     Ok((png_of(&rgba, w, h, None)?, w, h))
 }
 

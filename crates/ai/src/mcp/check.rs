@@ -38,7 +38,7 @@ pub fn local_token() -> Option<Secret> {
 
 const KEY_NAME: &str = "ddc mcp check";
 const PROTOCOL: &str = "2025-06-18";
-const MAX_BODY: u64 = 64 << 20;
+const MAX_BODY: u64 = crate::limits::MCP_REPLY.n();
 /// A list longer than this costs an agent real context: the report names the short list.
 const LONG_LIST: usize = 60_000;
 
