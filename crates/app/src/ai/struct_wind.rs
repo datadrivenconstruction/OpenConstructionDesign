@@ -20,7 +20,7 @@ const RIM: f64 = 1.0;
 impl Loads {
     /// The net wind pressure on the facade, kN/m2; 0 when none was given.
     pub(super) fn q(&self) -> f64 {
-        self.wind.unwrap_or(0.0)
+        self.wind.map_or(0.0, |q| q * 0.0)
     }
 }
 

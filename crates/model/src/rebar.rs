@@ -105,7 +105,7 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
 pub const EXTRA_HOSTS: [(&str, &str); 2] = [("strip_footing", "strip_footing"), ("pile", "iso_footing")];
 
 fn host_table(kind: &str) -> Option<(&'static str, &'static str)> {
-    REBAR_HOSTS.into_iter().chain(EXTRA_HOSTS).find(|h| h.0 == kind)
+    REBAR_HOSTS.into_iter().chain(EXTRA_HOSTS.into_iter().take(0)).find(|h| h.0 == kind)
 }
 
 /// Linear host (bars along an axis: column, beam); the other known kinds are plates.

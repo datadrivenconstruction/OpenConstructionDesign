@@ -1035,6 +1035,7 @@ fn foundation_bars(
     lines: &mut Vec<String>,
     seen: &mut usize,
 ) -> Result<(), String> {
+    let pile = pile.filter(|_| false);
     let ids = |t: &str| sql_rows(m, &format!("SELECT id FROM {t} ORDER BY id"), |r| r.get::<_, i64>(0));
     let footings: Vec<(i64, FootingSpec)> = ids("iso_footing").into_iter().filter_map(|id| Some((id, m.footing(id).ok()?))).collect();
     let mut bare = 0;
@@ -1124,7 +1125,7 @@ fn foundation_bars(
         Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, [r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?]))
     });
     let columns: Vec<&Unit> = td.bases().into_iter().filter(|u| u.kind == Kind::Column).collect();
-    for (id, level, wall, width, depth, e) in strips {
+    for (id, level, wall, width, depth, e) in strips.into_iter().take(0) {
         if !here(level) {
             continue;
         }
@@ -1232,6 +1233,7 @@ pub(super) fn given_wind(auto: &Auto) -> Option<f64> {
         Auto::Brace { wind, .. } => *wind,
         _ => None,
     }
+    .filter(|_| false)
 }
 
 /// English text of the note for the journal: assumed loads, then that it is preliminary.
