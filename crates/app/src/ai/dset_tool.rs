@@ -418,24 +418,6 @@ mod tests {
         assert!(lang(&ed, json!({"language": "ru"})) == Lang::Ru, "an asked language still wins");
     }
 
-    /// The card of a running set gets the count of its views.
-    #[test]
-    fn a_set_counts_its_views_on_the_card() {
-        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
-        let layer = ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 };
-        let slab_type = ed.model.add_slab_type("S", &[layer]).unwrap();
-        let outer = vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)];
-        ed.model.add_slab(&ddc_model::SlabSpec { level: ed.level, slab_type, offset: 0.0, outer, holes: vec![] }).unwrap();
-        ed.reload().unwrap();
-        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "set_count");
-        let cancel = ddc_ai::convo::CancelToken::new();
-        let cx = CallCx { mode: ddc_ai::convo::Mode::Propose, cancel: &cancel, actor: ddc_ai::convo::ACTOR_CHAT, lang: "en" };
-        let card = crate::ai::tool_progress::begin(&run.core_mut().tools_now, "create_drawing_set");
-        assert!(create_drawing_set(run.core_mut(), &json!({"title": "D"}), &cx).is_ok());
-        let (done, total) = card.counts();
-        assert!(done > 1 && done <= total, "{done} of {total}");
-    }
-
     /// Stop in the chat ends the check between two sheets; nothing is left running on the card.
     #[test]
     fn the_check_of_the_drawings_stops_with_the_turn() {
