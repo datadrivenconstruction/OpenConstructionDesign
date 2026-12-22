@@ -5,6 +5,7 @@
 //! pieces (+ body, - hole inside it); the intersection volume is their sum.
 
 use crate::math::{v2, v3, V2, V3};
+use crate::steel::kit::hull;
 
 /// Convex polyhedron: faces are polygons counter-clockwise when viewed from outside.
 #[derive(Clone, Debug, PartialEq)]
@@ -75,6 +76,33 @@ impl Convex {
             }
         }
         c
+    }
+    /// Convex body that holds all the points: the prism over the hull of their plan, cut under a
+    /// slope to the hull of their side view along the longest edge. `None` without a volume.
+    pub fn around(pts: &[V3]) -> Option<Convex> {
+        // clearance of a cut, so that no point is lost to rounding
+        const SLACK: f64 = 1e-9;
+        let plan = hull(pts.iter().map(|p| v2(p.x, p.y)).collect());
+        let b = Aabb::of(pts.iter().copied());
+        if plan.len() < 3 || crate::poly::area(&plan).abs() < 1e-12 || !(b.max.z - b.min.z > 1e-9) {
+            return None;
+        }
+        let edges = (0..plan.len()).map(|k| plan[(k + 1) % plan.len()] - plan[k]);
+        let u = edges.max_by(|a, b| a.len().total_cmp(&b.len()))?;
+        let u = u * (1.0 / u.len());
+        let mut c = Convex::prism(&plan, b.min.z, b.max.z);
+        let side = hull(pts.iter().map(|p| v2(u.x * p.x + u.y * p.y, p.z)).collect());
+        for k in 0..side.len() {
+            let (p, d) = (side[k], side[(k + 1) % side.len()] - side[k]);
+            let l = d.len();
+            // level and upright edges are the prism itself
+            if l < 1e-6 || d.x.abs() < 1e-6 * l || d.y.abs() < 1e-6 * l {
+                continue;
+            }
+            let n = v2(d.y / l, -d.x / l);
+            c = c.clip(v3(u.x * n.x, u.y * n.x, n.y), n.dot(p) + SLACK);
+        }
+        (c.faces.len() >= 4).then_some(c)
     }
     /// Straight run: contour in (side, up) along a→b.
     pub fn segment(outline: &[V2], a: V3, b: V3, side: V3, up: V3) -> Convex {
@@ -220,6 +248,26 @@ impl Body {
     }
     pub fn solid(c: Convex) -> Body {
         Body::new(vec![(c, 1.0)])
+    }
+    /// Convex pieces that hold a mesh: one, or `parts` slices along `dir` for a bent one.
+    pub fn around(pos: &[V3], tri: &[[u32; 3]], along: Option<(V2, usize)>) -> Option<Body> {
+        let Some((dir, parts)) = along.filter(|(d, n)| d.len() > 1e-9 && *n > 1) else {
+            return Convex::around(pos).map(Body::solid);
+        };
+        let u = dir * (1.0 / dir.len());
+        let u = v3(u.x, u.y, 0.0);
+        let (lo, hi) = pos.iter().map(|p| u.dot(*p)).fold((f64::INFINITY, f64::NEG_INFINITY), |b, s| (b.0.min(s), b.1.max(s)));
+        let at = |k: usize| lo + (hi - lo) * k as f64 / parts as f64;
+        let mut pieces = vec![];
+        for k in 0..parts {
+            let mut pts = vec![];
+            for t in tri {
+                let t = t.map(|i| pos[i as usize]);
+                pts.extend(cut_polygon(&cut_polygon(&t, u, at(k + 1)), u * -1.0, -at(k)));
+            }
+            pieces.extend(Convex::around(&pts).map(|c| (c, 1.0)));
+        }
+        (!pieces.is_empty()).then(|| Body::new(pieces))
     }
     /// Prism of a polygon with holes: pieces are contour triangles.
     pub fn prism_with_holes(outer: &[V2], holes: &[Vec<V2>], z0: f64, z1: f64) -> Body {

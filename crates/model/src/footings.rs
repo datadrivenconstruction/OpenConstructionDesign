@@ -12,6 +12,7 @@ use ddc_geom::arc::{arc_walls, axis_length, ArcAxis, BulgeRing, CHORD_SAG};
 use ddc_geom::footing::{prism, Isolated, Raft, Step};
 use ddc_geom::layered::{Layer, Strip};
 use ddc_geom::member::Path;
+use ddc_geom::mep::clash::{wall_footprint, Aabb, Body, Convex};
 use ddc_geom::section::{Prism, Zfn};
 use ddc_geom::{poly, v2, v3, Tol, V2, V3};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -848,17 +849,35 @@ fn strip_bands(db: &Connection, lv: &HashMap<i64, f64>, rows: &[(i64, StripFooti
     Ok((strips, bulges, mids))
 }
 
-/// Strip footing in plan for the clash check: level, axis, width.
+/// Strip footing for the clash check as it was drawn, before the joints of its level.
 pub(crate) struct StripLine {
     level: i64,
     axis: Vec<V2>,
     width: f64,
+    z: (f64, f64),
 }
 
 impl StripLine {
     /// The strips only meet or cross (L, T, X): one body in concrete, whatever their depths.
     pub(crate) fn meets(&self, o: &StripLine) -> bool {
         self.level == o.level && self.width < 0.0 && !lie_along(&self.axis, self.width, &o.axis, o.width)
+    }
+
+    fn body(&self, less: f64) -> Body {
+        let slab = |w: &[V2]| {
+            let ring = wall_footprint(w[0], w[1], self.width - 2.0 * less, 0.0);
+            (ring.len() > 2).then(|| (Convex::prism(&ring, self.z.0 + less, self.z.1 - less), 1.0))
+        };
+        Body::new(self.axis.windows(2).filter_map(slab).collect())
+    }
+
+    /// Where strips of one level that lie along each other share concrete deeper than `contact`:
+    /// a joint may have trimmed their bodies apart.
+    pub(crate) fn overlap(&self, o: &StripLine, contact: f64) -> Option<Aabb> {
+        if self.level != o.level || self.meets(o) || self.width.min(self.z.1 - self.z.0) <= 2.0 * contact {
+            return None;
+        }
+        self.body(contact).intersection_bounds(&o.body(0.0)).1
     }
 }
 
@@ -867,9 +886,11 @@ pub(crate) fn strip_lines(db: &Connection) -> Result<HashMap<i64, StripLine>, Er
         .prepare(&format!("{STRIP_SEL} ORDER BY id"))?
         .query_map([], strip_row)?
         .collect::<Result<_, _>>()?;
-    let (_, bulges, mids) = strip_bands(db, &HashMap::new(), &rows)?;
+    let lv = crate::walls::levels(db)?.into_iter().collect();
+    let (bands, bulges, mids) = strip_bands(db, &lv, &rows)?;
     let line = |(k, (id, s)): (usize, &(i64, StripFootingSpec))| {
-        (*id, StripLine { level: s.level, axis: axis_points(mids[k].0, mids[k].1, bulges[k]), width: s.width })
+        let z = (bands[k].base, bands[k].base + bands[k].height);
+        (*id, StripLine { level: s.level, axis: axis_points(mids[k].0, mids[k].1, bulges[k]), width: s.width, z })
     };
     Ok(rows.iter().enumerate().map(line).collect())
 }

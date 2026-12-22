@@ -1525,7 +1525,7 @@ impl Model {
     }
 
     /// Structure bodies for intersections: walls (arc walls by chords, under their top profile), slabs (with
-    /// openings, no slope), columns and beams (body extents).
+    /// openings, no slope), columns and beams (convex, a bent beam in slices).
     pub(crate) fn structure_bodies(&self) -> Result<Bodies, Error> {
         let (mut ids, mut out) = (vec![], vec![]);
         {
@@ -1657,8 +1657,19 @@ impl Model {
                 out.push(Body::prism_with_holes(outer, holes, top - t, top));
             }
         }
+        let arcs: HashMap<i64, V2> = {
+            let mut st = self.db.prepare("SELECT id, bx-ax, by-ay FROM beam WHERE bulge<>0")?;
+            let r = st.query_map([], |r| Ok((r.get(0)?, v2(r.get(1)?, r.get(2)?))))?;
+            r.collect::<Result<_, _>>()?
+        };
         // one build of all members: per-id lookups would rebuild every node each time
         for (kind, id, _, m) in self.member_meshes()? {
+            let along = arcs.get(&id).filter(|_| kind == "beam").map(|d| (*d, 8));
+            if let Some(b) = Body::around(&m.positions, &m.triangles, along).filter(|_| false) {
+                ids.push((kind, id));
+                out.push(b);
+                continue;
+            }
             let b = clash::Aabb::of(m.positions.iter().copied());
             let rect = [
                 v2(b.min.x, b.min.y),

@@ -10,7 +10,7 @@ use ddc_geom::mep::{Domain, Section, Shape as MepShape, SystemKind};
 use ddc_model::links::{clash_deep, Body};
 use ddc_model::{
     BeamJoin, BeamSpec, BraceSpec, ClashParams, ClashSide, ColumnSpec, CompSpec, Error, FootingSpec, FootingStep, LayerSpec, Model, RoofKind,
-    RoofSpec, RunSpec, StripFootingSpec, WallSpec, CLASH_CATS,
+    RoofSpec, RunSpec, SlabSpec, StripFootingSpec, WallSpec, CLASH_CATS,
 };
 
 fn pair(a: &str, b: &str) -> ClashParams {
@@ -225,6 +225,201 @@ fn a_body_in_the_hollow_of_another_is_no_clash() {
     assert_eq!((deep(&table, &block), deep(&block, &table)), (1, 1));
     // the same body twice
     assert_eq!(deep(&block, &block.clone()), 1);
+}
+
+/// A part of a body that lies wholly in another is found though the other parts stick out of it;
+/// a part in its hollow is free.
+#[test]
+fn a_part_inside_another_body_is_a_clash_though_the_rest_sticks_out() {
+    let with = |mut a: Body, b: Body| {
+        let n = a.pos.len() as u32;
+        a.pos.extend(b.pos);
+        a.tri.extend(b.tri.iter().map(|t| t.map(|i| i + n)));
+        a
+    };
+    let one = std::slice::from_ref;
+    let deep = |a: &Body, b: &Body| {
+        let there = clash_deep(one(a), one(b), 0.001, 9);
+        assert_eq!(there.len(), clash_deep(one(b), one(a), 0.001, 9).len(), "from the other side");
+        there.first().map(|h| (h.min, h.max))
+    };
+    let block = cuboid([0.0; 3], [1.0; 3]);
+    let anchor = cuboid([0.4, 0.4, 0.4], [0.6, 0.6, 0.6]);
+    // the head stands above the block and reaches past its side
+    let head = cuboid([0.4, 0.4, 1.5], [3.0, 0.6, 1.7]);
+    assert_eq!(deep(&with(head.clone(), anchor.clone()), &block), Some(([0.4; 3], [0.6; 3])));
+    assert_eq!(deep(&with(anchor.clone(), head.clone()), &block), Some(([0.4; 3], [0.6; 3])));
+    // each corner of each triangle on its own, as a drawn mesh has them
+    let loose = |b: &Body| Body {
+        pos: b.tri.iter().flatten().map(|&i| b.pos[i as usize]).collect(),
+        tri: (0..b.tri.len() as u32).map(|k| [3 * k, 3 * k + 1, 3 * k + 2]).collect(),
+    };
+    assert!(deep(&loose(&with(head.clone(), anchor.clone())), &block).is_some());
+    // a block with a cavity: free in it, not in its wall
+    let mut cavity = cuboid([0.2; 3], [0.8; 3]);
+    cavity.tri.iter_mut().for_each(|t| t.swap(1, 2));
+    let hollow = with(block.clone(), cavity);
+    assert_eq!(deep(&with(head.clone(), anchor), &hollow), None);
+    assert!(deep(&with(head, cuboid([0.05, 0.4, 0.4], [0.15, 0.6, 0.6])), &hollow).is_some());
+}
+
+/// Equal bodies shifted along each other have all their long faces flush, so no edge goes through
+/// a face; the shared part is a clash all the same. End to end they only touch.
+#[test]
+fn flush_bodies_that_overlap_are_a_clash() {
+    let bar = |from: f64, to: f64| cuboid([from, 0.0, 0.0], [to, 0.3, 0.3]);
+    let turned = |mut b: Body| {
+        let k = std::f64::consts::FRAC_1_SQRT_2;
+        b.pos.iter_mut().for_each(|p| *p = [k * (p[0] - p[1]), k * (p[0] + p[1]), p[2]]);
+        b
+    };
+    let count = |a: &Body, b: &Body| clash_deep(std::slice::from_ref(a), std::slice::from_ref(b), 0.001, 9).len();
+    for (from, want) in [(4.0, 1), (5.9, 1), (6.0, 0), (5.9995, 0)] {
+        let (a, b) = (bar(0.0, 6.0), bar(from, 10.0));
+        assert_eq!(count(&a, &b), want, "from {from}");
+        assert_eq!(count(&turned(a), &turned(b)), want, "turned, from {from}");
+    }
+    // half a millimetre narrower one way and wider the other: every edge misses every face
+    let snug = |from: f64| cuboid([from, 0.0005, -0.0005], [10.0, 0.2995, 0.3005]);
+    for (from, want) in [(4.0, 1), (6.0, 0)] {
+        assert_eq!(count(&bar(0.0, 6.0), &snug(from)), want, "snug, from {from}");
+        assert_eq!(count(&turned(bar(0.0, 6.0)), &turned(snug(from))), want, "snug and turned, from {from}");
+    }
+    // side by side, half a millimetre into each other
+    let beside = cuboid([0.0, 0.2995, 0.0], [6.0, 0.6, 0.3]);
+    assert_eq!(count(&turned(bar(0.0, 6.0)), &turned(beside)), 0);
+}
+
+/// Strips of equal depth on one level are joined in plan; laid along each other they stay a
+/// clash, also where the joint trims them apart. Real nodes are none.
+#[test]
+fn equal_strips_along_each_other_are_a_clash() {
+    for (name, a, b, want) in [
+        ("same", (0.0, 0.0), (6.0, 0.0), 1),
+        ("reversed", (6.0, 0.0), (0.0, 0.0), 1),
+        ("aside", (1.0, 0.1), (5.0, 0.1), 1),
+        ("half over", (4.0, 0.0), (10.0, 0.0), 1),
+        ("within", (1.0, 0.0), (5.0, 0.0), 1),
+        ("nearly parallel", (1.0, -0.1), (5.0, 0.1), 1),
+        ("from one node", (0.0, 0.0), (6.0, 0.8), 1),
+        ("from the axis", (1.0, 0.0), (5.0, 0.5), 1),
+        ("beside", (0.0, 0.6), (6.0, 0.6), 0),
+        ("continued", (6.0, 0.0), (10.0, 0.0), 0),
+        ("L", (6.0, 0.0), (6.0, 4.0), 0),
+        ("T", (3.0, 0.0), (3.0, 4.0), 0),
+        ("X", (3.0, -2.0), (3.0, 2.0), 0),
+    ] {
+        for angle in [0.0f64, 0.6] {
+            let at = |p: (f64, f64)| (p.0 * angle.cos() - p.1 * angle.sin(), p.0 * angle.sin() + p.1 * angle.cos());
+            let mut m = Model::open(":memory:").unwrap();
+            let l0 = m.add_level("L0", 1.5).unwrap();
+            let base = StripFootingSpec { a: at((0.0, 0.0)), b: at((6.0, 0.0)), ..strip(l0) };
+            m.add_strip_footings(&[base.clone(), StripFootingSpec { a: at(a), b: at(b), ..base }]).unwrap();
+            let hits = m.clash_find(&pair("footing", "footing")).unwrap();
+            assert_eq!(hits.len(), want, "{name} at {angle}: {hits:?}");
+            for h in hits {
+                assert!(h.lo[2] > 1.09 && h.hi[2] < 1.51, "{name} at {angle}: {h:?}");
+            }
+        }
+    }
+}
+
+fn i_beam(m: &mut Model, level: i64, a: (f64, f64, f64), b: (f64, f64, f64), bulge: f64) -> i64 {
+    let t = m.add_member_type(&format!("IPE 200 {a:?} {b:?}"), &Shape::I { h: 0.2, b: 0.1, tw: 0.0056, tf: 0.0085 }, "S355").unwrap();
+    let beam = BeamSpec {
+        top_level: None,
+        level,
+        member_type: t,
+        a,
+        b,
+        bulge,
+        yjust: Default::default(),
+        zjust: Default::default(),
+        rotation: 0.0,
+        start_ext: 0.0,
+        end_ext: 0.0,
+        join_start: BeamJoin::None,
+        join_end: BeamJoin::None,
+    };
+    m.add_beams(&[beam]).unwrap()[0]
+}
+
+/// A 100 mm pipe between two points.
+fn pipe_at(m: &mut Model, level: i64, a: (f64, f64, f64), b: (f64, f64, f64)) -> i64 {
+    let sys = m.add_mep_system(&format!("CW {a:?}"), SystemKind::ColdWater).unwrap();
+    let s = Section::new(Domain::Pipe, MepShape::Round { d: 0.1 });
+    m.add_mep_run(&RunSpec::new(sys, level, s, vec![a, b])).unwrap()
+}
+
+/// Beside a beam at 45 degrees in plan a pipe, a wall, a slab and a column are free, though all
+/// are in its box; in its way each one is a clash.
+#[test]
+fn what_stands_beside_a_diagonal_beam_is_no_clash() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l0 = m.add_level("L0", 0.0).unwrap();
+    i_beam(&mut m, l0, (0.0, 0.0, 3.0), (4.0, 4.0, 3.0), 0.0);
+    let wt = m.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+    let st = m.add_slab_type("S", &[LayerSpec { material: "Concrete".into(), thickness: 0.4 }]).unwrap();
+    let ct = m.add_member_type("HEA 100", &Shape::I { h: 0.096, b: 0.1, tw: 0.005, tf: 0.008 }, "S355").unwrap();
+    // the middle of each element along the line across the beam: 0 is the beam itself
+    let mut place = |d: f64| {
+        let (x, y) = (2.0 + d, 2.0 - d);
+        pipe_at(&mut m, l0, (x, y, 2.0), (x, y, 4.0));
+        m.add_wall(&WallSpec { a: (x - 0.3, y - 0.3), b: (x + 0.3, y + 0.3), level: l0, base_offset: 0.0, height: 4.0, wall_type: wt, offset0: None }).unwrap();
+        let ring = vec![(x - 0.2, y - 0.2), (x + 0.2, y - 0.2), (x + 0.2, y + 0.2), (x - 0.2, y + 0.2)];
+        m.add_slab(&SlabSpec { level: l0, slab_type: st, offset: 3.1, outer: ring, holes: vec![] }).unwrap();
+        m.add_columns(&[ColumnSpec { level: l0, top_level: None, member_type: ct, structural: true, at: (x, y), base_offset: 0.0, top_offset: 4.0, rotation: 0.3, top_at: None }]).unwrap();
+        ["pipe", "wall", "slab", "column"].map(|k| m.clash_find(&pair(k, "beam")).unwrap().len())
+    };
+    assert_eq!(place(1.2), [0; 4]);
+    assert_eq!(place(-1.2), [0; 4]);
+    assert_eq!(place(0.0), [1; 4]);
+}
+
+/// Two diagonal beams side by side are free, two that cross are not; under the high end of a
+/// raking beam and between an arc and its chord there is room.
+#[test]
+fn beams_are_compared_by_their_shape() {
+    let new = || {
+        let mut m = Model::open(":memory:").unwrap();
+        let l0 = m.add_level("L0", 0.0).unwrap();
+        (m, l0)
+    };
+    let count = |m: &Model, a: &str| m.clash_find(&pair(a, "beam")).unwrap().len();
+    let (mut m, l0) = new();
+    i_beam(&mut m, l0, (0.0, 0.0, 3.0), (4.0, 4.0, 3.0), 0.0);
+    i_beam(&mut m, l0, (1.0, 0.0, 3.0), (5.0, 4.0, 3.0), 0.0);
+    assert_eq!(count(&m, "beam"), 0);
+    i_beam(&mut m, l0, (1.6, 0.9, 3.0), (0.9, 1.6, 3.0), 0.0);
+    assert_eq!(count(&m, "beam"), 1);
+
+    let (mut m, l0) = new();
+    i_beam(&mut m, l0, (0.0, 0.0, 1.0), (4.0, 3.0, 4.0), 0.0);
+    let across = |m: &mut Model, s: f64, z: f64| {
+        let (x, y) = (4.0 * s, 3.0 * s);
+        pipe_at(m, l0, (x - 0.6, y + 0.8, z), (x + 0.6, y - 0.8, z))
+    };
+    across(&mut m, 0.8, 1.5);
+    across(&mut m, 0.2, 3.5);
+    assert_eq!(count(&m, "pipe"), 0);
+    // 5 cm under the axis: inside the beam wherever its section hangs on it
+    for s in [0.1, 0.35, 0.6, 0.9] {
+        across(&mut m, s, 1.0 + 3.0 * s - 0.05);
+    }
+    assert_eq!(count(&m, "pipe"), 4);
+
+    let (mut m, l0) = new();
+    i_beam(&mut m, l0, (0.0, 0.0, 3.0), (6.0, 0.0, 3.0), 0.5);
+    let upright = |m: &mut Model, y: f64| pipe_at(m, l0, (3.0, y, 2.0), (3.0, y, 4.0));
+    for y in [-0.6, 0.6] {
+        upright(&mut m, y);
+    }
+    assert_eq!(count(&m, "pipe"), 0);
+    // the arc rises half its half-chord to one side
+    for y in [-1.5, 1.5] {
+        upright(&mut m, y);
+    }
+    assert_eq!(count(&m, "pipe"), 1);
 }
 
 /// Strips that meet or cross are one body in concrete, whatever their depths; one laid along
