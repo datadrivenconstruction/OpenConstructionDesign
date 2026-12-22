@@ -1052,9 +1052,9 @@ pub(crate) fn plumb(spec: &ProjectSpec, p: &mut GProject) -> usize {
     for r in &runs {
         space.add(r);
     }
-    let mut cut_off = vec![];
+    let (mut cut_off, mut ends) = (vec![], vec![]);
     if !used.is_empty() {
-        cut_off = risers_and_mains(p, &mut space, &used, &pk, &mut runs);
+        (cut_off, ends) = risers_and_mains(p, &mut space, &used, &pk, &mut runs);
     }
     into_shaft(p, &mut space, &mut runs);
     // slab holes where a run crosses a slab upright
@@ -1079,6 +1079,7 @@ pub(crate) fn plumb(spec: &ProjectSpec, p: &mut GProject) -> usize {
     }
     drop(space);
     p.services.issues.extend(cut_off);
+    p.metrics.extend(ends.into_iter().map(|(key, n)| (key, n as f64)));
     svc::add_holes(p, &holes);
     p.services.water = runs;
     p.services.links.extend(links);
@@ -1237,8 +1238,9 @@ fn add_drains(space: &mut Space<'_>, p: &GProject, k: usize, room: &Room, fx: &[
 
 /// The verticals of every cluster sized storey by storey, and under the ground slab the cold
 /// and hot mains to a capped inlet and the building drain to a capped outlet. Returns a
-/// finding per system whose risers or stacks reach no main.
-fn risers_and_mains(p: &GProject, space: &mut Space<'_>, used: &[&Cluster], pk: &Peak, runs: &mut Vec<GRun>) -> Vec<String> {
+/// finding per system whose risers or stacks reach no main, and the ends on the site of each
+/// system split into several mains.
+fn risers_and_mains(p: &GProject, space: &mut Space<'_>, used: &[&Cluster], pk: &Peak, runs: &mut Vec<GRun>) -> (Vec<String>, Vec<(&'static str, usize)>) {
     let mut cw_feet = vec![];
     let mut hw_feet = vec![];
     let mut drain_feet = vec![];
@@ -1309,11 +1311,15 @@ fn risers_and_mains(p: &GProject, space: &mut Space<'_>, used: &[&Cluster], pk: 
     }
     let foot = svc::bbox(&p.storeys[0].layout.slab);
     let mut cut_off = vec![];
-    for (sys, name, feet, z) in [
-        (SvcSys::Cold, "cold water", &cw_feet, under_cw()),
-        (SvcSys::Hot, "hot water", &hw_feet, under_hw()),
+    let mut ends = vec![];
+    // every main carries one capped end
+    let count = |r: &[GRun]| r.iter().filter(|r| r.caps.1).count();
+    for (sys, name, key, feet, z) in [
+        (SvcSys::Cold, "cold water", "cold_water_inlets", &cw_feet, under_cw()),
+        (SvcSys::Hot, "hot water", "hot_water_inlets", &hw_feet, under_hw()),
     ] {
-        let (r, lost) = mains(space, sys, feet, z, false, &|q| pk.q(sys, q), &foot);
+        let (r, lost) = mains(space, sys, feet, z, false, &|q| pk.q(sys, q), &foot, SPLITS);
+        ends.push((key, count(&r)));
         runs.extend(r);
         if lost > 0 {
             cut_off.push(format!("{name}: {lost} riser(s) reach no main: no clear way under the ground slab"));
@@ -1324,7 +1330,8 @@ fn risers_and_mains(p: &GProject, space: &mut Space<'_>, used: &[&Cluster], pk: 
         .iter()
         .filter_map(|c| c.joins.iter().filter_map(|j| j.stack_z).reduce(f64::min))
         .collect();
-    let (r, lost) = mains(space, SvcSys::Sanitary, &drain_feet, under_drain(), true, &|du| norms().waste_peak(pk.use_, du), &foot);
+    let (r, lost) = mains(space, SvcSys::Sanitary, &drain_feet, under_drain(), true, &|du| norms().waste_peak(pk.use_, du), &foot, SPLITS);
+    ends.push(("drain_outlets", count(&r)));
     if lost > 0 {
         cut_off.push(format!("drains: {lost} stack(s) reach no building drain: no clear way under the ground slab"));
     }
@@ -1340,7 +1347,8 @@ fn risers_and_mains(p: &GProject, space: &mut Space<'_>, used: &[&Cluster], pk: 
         }
         runs.extend(r);
     }
-    cut_off
+    ends.retain(|e| e.1 > 1);
+    (cut_off, ends)
 }
 
 /// Moves the long uprights of the wet-room stacks into the core riser shaft: each keeps its
@@ -1427,9 +1435,13 @@ fn into_shaft(p: &GProject, space: &mut Space<'_>, runs: &mut [GRun]) {
 /// of the vertical when it is not the branch's own.
 type Feed = ((f64, f64), f64, f64, (f64, f64), f64, Option<(PipeMaterial, u32)>);
 
+/// Halvings of a system's feet under the slab: sixteen mains at most.
+const SPLITS: usize = 4;
+
 /// The main of a system, or several: where no one line under the slab serves every foot, the
 /// feet part in halves along the building, each half with its own main and capped end, down
-/// to a main per foot. Returns the runs and the count of feet left without a main.
+/// to a main per foot or `splits` halvings. Returns the runs and the count of feet left without a main.
+#[allow(clippy::too_many_arguments)]
 fn mains(
     space: &mut Space<'_>,
     sys: SvcSys,
@@ -1438,11 +1450,12 @@ fn mains(
     drain: bool,
     peak: &dyn Fn(f64) -> f64,
     foot: &R,
+    splits: usize,
 ) -> (Vec<GRun>, usize) {
     if let Some(r) = comb(space, sys, feet, z, drain, peak, foot) {
         return (r, 0);
     }
-    if feet.len() < 2 {
+    if feet.len() < 2 || splits == 0 {
         return (vec![], feet.len());
     }
     let b = svc::bbox(&feet.iter().map(|f| f.0).collect::<Vec<_>>());
@@ -1450,8 +1463,8 @@ fn mains(
     let mut by = feet.to_vec();
     by.sort_by(|p, q| if along_x { p.0 .0.total_cmp(&q.0 .0) } else { p.0 .1.total_cmp(&q.0 .1) });
     let (one, two) = by.split_at(by.len() / 2);
-    let (mut out, lost) = mains(space, sys, one, z, drain, peak, foot);
-    let (more, lost_too) = mains(space, sys, two, z, drain, peak, foot);
+    let (mut out, lost) = mains(space, sys, one, z, drain, peak, foot, splits - 1);
+    let (more, lost_too) = mains(space, sys, two, z, drain, peak, foot, splits - 1);
     out.extend(more);
     (out, lost + lost_too)
 }
