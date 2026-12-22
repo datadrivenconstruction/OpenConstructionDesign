@@ -94,14 +94,8 @@ impl MeasureTool {
         let Some(spec) = self.picks.click(&ed.model, self.mode, view, a) else {
             return MeasureOut::Nothing;
         };
-        // a read-only model (shared view link) measures without saving the record
-        if ed.model.query_only() {
-            let text = value_text(ed, spec.kind, ed.model.eval_measure_spec(&spec));
-            ed.say(crate::status::Severity::Info, text);
-            return MeasureOut::Done;
-        }
-        match ed.apply_ext(crate::tools::Rec::new("measure_add", move |m| m.add_measure(&spec).map(|_| 1))) {
-            Ok(_) => MeasureOut::Done,
+        match save(ed, vec![spec]) {
+            Ok(()) => MeasureOut::Done,
             Err(e) => MeasureOut::Error(e.to_string()),
         }
     }
@@ -211,6 +205,23 @@ pub fn drive_text(ed: &mut Editor, id: i64, text: &str, side: ddc_model::Measure
         Err(ddc_model::Error::Invalid(m)) if m.starts_with("unsupported") => MeasureOut::Refused(m),
         Err(e) => MeasureOut::Error(e.to_string()),
     }
+}
+
+/// Saves finished measurements as one step. A read-only model (shared view link) only says
+/// their values.
+pub fn save(ed: &mut Editor, specs: Vec<ddc_model::MeasureSpec>) -> Result<(), ddc_model::Error> {
+    if ed.model.query_only() {
+        let text: Vec<String> = specs
+            .iter()
+            .map(|s| value_text(ed, s.kind, ed.model.eval_measure_spec(s)))
+            .collect();
+        ed.say(crate::status::Severity::Info, text.join("; "));
+        return Ok(());
+    }
+    ed.apply_ext(crate::tools::Rec::new("measure_add", move |m| {
+        m.add_measures(&specs).map(|_| 1)
+    }))
+    .map(|_| ())
 }
 
 /// Display text of a value: length in the project units, area/volume in metric, angle, percent.

@@ -192,6 +192,21 @@ fn a_big_body_snaps_to_the_hit_triangle_not_to_its_box() {
     assert!(has(&at(Vec3::new(3.95, 0.02, 0.0)), Vec3::new(4.0, 0.0, 0.0)));
 }
 
+/// A shared view link: the face modes show the value and save nothing, with no error.
+#[test]
+fn read_only_model_measures_faces_in_3d() {
+    let mut r = Rig::new(&PAIR, Mode::Clear);
+    let (h, t) = r.wall_size();
+    r.ed.model.set_query_only(true).unwrap();
+    // the tops of the two walls: parallel faces
+    r.click([3.0, 0.0, h]);
+    r.click([3.0, 4.0, h]);
+    let said = r.ed.status.clone().unwrap_or_default();
+    let want = crate::units::display_length(4.0 - 2.0 * t, r.ed.tool.units);
+    assert!(said.contains(&want), "{said} / {want}");
+    assert!(r.saved().is_empty());
+}
+
 #[test]
 fn distance_is_between_the_clicked_points() {
     let mut r = Rig::new(&PAIR, Mode::Distance);

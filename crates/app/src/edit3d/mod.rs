@@ -1359,9 +1359,7 @@ impl Edit3d {
                             a.clone(),
                         );
                         if let Some(spec) = spec {
-                            if let Err(e) = ed.apply_ext(crate::tools::Rec::new("measure_add", move |m| {
-                                m.add_measure(&spec).map(|_| 1)
-                            })) {
+                            if let Err(e) = crate::tools::measure::save(ed, vec![spec]) {
                                 let m = self.err(&e);
                                 ed.say(crate::status::Severity::Error, m);
                             }
