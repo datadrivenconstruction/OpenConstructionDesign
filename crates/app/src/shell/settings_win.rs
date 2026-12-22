@@ -303,6 +303,7 @@ const NAV_SCHEME: K = K("settings.nav_scheme", "settings.nav_scheme_desc");
 const START: K = K("settings.start_screen", "settings.start_screen_desc");
 const RESET_PANELS: K = K("settings.reset_panels", "settings.reset_panels_desc");
 const SNAP: K = K("snap_refine.settings.snap_px", "snap_refine.settings.snap_px_desc");
+const ANGLE: K = K("snap_refine.settings.angle_step", "snap_refine.settings.angle_step_desc");
 const LANG: K = K("settings.lang", "settings.lang_desc");
 const UNITS: K = K("settings.units", "settings.units_desc");
 const AREA_DEC: K = K("settings.area_decimals", "settings.area_decimals_desc");
@@ -359,6 +360,7 @@ const ALL_ROWS: &[K] = &[
     START,
     RESET_PANELS,
     SNAP,
+    ANGLE,
     LANG,
     UNITS,
     AREA_DEC,
@@ -725,6 +727,14 @@ fn interface(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec
         let salt = "ddc.settings.snap_px";
         if crate::ui_kit::int_field(ui, th, c, salt, &name, &mut v, range, unit.trim()) {
             p.snap_px = v as f32;
+        }
+    });
+    row_k(ui, th, c, f, ANGLE, |ui| {
+        let mut v = f64::from(p.angle_step);
+        let name = c.t(ANGLE.0);
+        let salt = "ddc.settings.angle_step";
+        if crate::ui_kit::int_field(ui, th, c, salt, &name, &mut v, (0.0, 90.0), "°") {
+            p.angle_step = crate::angle_aid::clamp_step(v as f32);
         }
     });
 }

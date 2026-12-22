@@ -127,6 +127,10 @@ pub struct Prefs {
     pub nav_scheme: crate::nav_scheme::Scheme,
     pub nav_seen: bool,
     pub nav_existing: bool,
+    /// Strict orthogonal lock of the drawing aids (status bar); off: the angle pull only.
+    pub ortho_lock: bool,
+    /// Angle step of the pull while drawing and dragging, degrees; 0 turns the steps off.
+    pub angle_step: f32,
     /// Thin-lines display toggle; applies to views without their own session choice.
     pub thin_lines: bool,
     /// Plan axes drawn as full lines; F9 shows them while held either way.
@@ -258,6 +262,8 @@ impl Default for Prefs {
             start_screen: true,
             start_units: String::new(),
             snap_px: crate::snap_refine::SNAP_PX_DEFAULT,
+            ortho_lock: false,
+            angle_step: crate::angle_aid::STEP_DEFAULT,
             thin_lines: false,
             full_axes: false,
             rooms_3d: false,
@@ -336,6 +342,8 @@ impl Prefs {
                 "hint_card" => p.hint_card = v != "0",
                 "thin_lines" => p.thin_lines = v == "1",
                 "full_axes" => p.full_axes = v == "1",
+                "ortho_lock" => p.ortho_lock = v == "1",
+                "angle_step" => p.angle_step = v.parse().unwrap_or(p.angle_step),
                 "rooms_3d" => p.rooms_3d = v == "1",
                 "erp_link" => p.erp_link = v == "1",
                 "erp_hello_closed" => p.erp_hello_closed = v == "1",
@@ -460,6 +468,7 @@ impl Prefs {
         if p.nav_existing && !nav_seen_key {
             p.nav_seen = false;
         }
+        p.angle_step = crate::angle_aid::clamp_step(p.angle_step);
         p.area_decimals = p.area_decimals.min(6);
         p.volume_decimals = p.volume_decimals.min(6);
         p.frac_denominator = units::clamp_frac(p.frac_denominator);
@@ -546,6 +555,7 @@ impl Prefs {
             self.gfx_level, self.gfx_probe
         ) + &format!("snap.px={}\nthin_lines={}\n", self.snap_px, u8::from(self.thin_lines))
           + &format!("full_axes={}\n", u8::from(self.full_axes))
+          + &format!("ortho_lock={}\nangle_step={}\n", u8::from(self.ortho_lock), self.angle_step)
           + &format!("rooms_3d={}\n", u8::from(self.rooms_3d))
           + &format!("nav.scheme={}\nnav.seen={}\n", self.nav_scheme.key(), u8::from(self.nav_seen))
           + &(if self.nav_existing { "nav.existing=1\n" } else { "" })
@@ -628,6 +638,7 @@ look.icons={}
         units::set_small_area_in2(self.small_area_in2);
         crate::snap_refine::set_snap_px(self.snap_px);
         crate::nav_scheme::set(self.nav_scheme);
+        crate::angle_aid::set_prefs(self.ortho_lock, self.angle_step);
         ddc_ai::toolset::set_generator_tools(self.ai_generator_tools);
         ddc_ai::limits::set_default_reach(ddc_ai::limits::Reach::parse(&self.ai_reach).unwrap_or_default());
         ddc_ai::limits::set_overrides(self.ai_limits.iter().map(|(k, v)| (k.as_str(), *v)));
@@ -740,6 +751,8 @@ fn prefs_round_trip_and_clamp() {
         nav_scheme: crate::nav_scheme::Scheme::Game,
         nav_seen: true,
         nav_existing: false,
+        ortho_lock: false,
+        angle_step: crate::angle_aid::STEP_DEFAULT,
         thin_lines: true,
         full_axes: true,
         rooms_3d: true,
@@ -970,6 +983,17 @@ fn rooms_in_3d_pref_roundtrips_and_defaults_off() {
     assert!(Prefs::parse(&on.text()).rooms_3d);
     assert!(!Prefs::parse(&Prefs::default().text()).rooms_3d);
     assert!(!Prefs::parse("lang=en\n").rooms_3d);
+}
+
+#[test]
+fn angle_aids_roundtrip_and_default_to_the_15_degree_pull() {
+    let p = Prefs { ortho_lock: true, angle_step: 30.0, ..Prefs::default() };
+    let q = Prefs::parse(&p.text());
+    assert!(q.ortho_lock && q.angle_step == 30.0);
+    let d = Prefs::parse("lang=en\n");
+    assert!(!d.ortho_lock && d.angle_step == 15.0);
+    assert_eq!(Prefs::parse("angle_step=nonsense\n").angle_step, 15.0);
+    assert_eq!(Prefs::parse("angle_step=500\n").angle_step, 90.0, "clamped on load");
 }
 
 #[test]
