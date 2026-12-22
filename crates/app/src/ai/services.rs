@@ -1112,8 +1112,12 @@ impl Run<'_, '_, '_> {
         });
         if n.kind == SystemKind::Power {
             let fill = self.cx.ed.model.mep_cable_fill().unwrap_or_default();
-            let most = fill.iter().map(|f| f.fill).fold(0.0, f64::max);
+            let most = fill.runs.iter().map(|f| f.fill).fold(0.0, f64::max);
             o["fullest_conduit_or_tray_pct"] = json!((most * 100.0).round());
+            if !fill.no_feeder.is_empty() {
+                let named = fill.no_feeder.iter().map(|(b, why)| json!({"board": b, "why": why}));
+                o["boards_without_feeder"] = named.collect();
+            }
         }
         if m.sleeves + m.holes > 0 {
             o["sleeves_holes"] = json!(m.sleeves + m.holes);

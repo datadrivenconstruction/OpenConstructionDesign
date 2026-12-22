@@ -44,8 +44,6 @@
   "envelope.u_wall",
   "envelope.u_roof",
   "envelope.u_ground",
-  "acoustic.rw_party",
-  "acoustic.rw_floor",
   "guard.height_min",
   "stair.riser_min",
   "stair.handrail_height",
@@ -76,7 +74,9 @@
    "stair.width_min.house",
    "room.height_min",
    "room.height_min.office",
-   "parking.per_dwelling"
+   "parking.per_dwelling",
+   "load.floor_residential",
+   "load.floor_office"
   ],
   "unreachable": [
    "https://jdih.kemenkoinfra.go.id salinan PP 16/2021 (invalid file)",

@@ -20,7 +20,8 @@ Elektrogeräte und Leuchten werden wie Komponenten platziert und haben Anschlüs
 
 ## tips
 - Drei Pole nehmen die Außenleiterspannung 400 V. Der Leistungsfaktor liegt über 0 und höchstens bei 1, die Temperatur bei -40..100 C.
-- Im Erdreich verlegt, wird ein Kabel nach IEC 60364-5-52 Methode D2 gerechnet, und die Temperatur ist die des Bodens. Für drei Phasen im Erdreich gibt es keine geprüften Werte: Wählen Sie eine andere Verlegeart oder teilen Sie den Stromkreis.
-- Eine Kabelrinne wird als geschlossene Rinne gerechnet (Methode C), was die kleineren, sichereren Ströme ergibt.
+- Im Erdreich wird ein Kabel in trockenem Boden in 0,7 m Tiefe gerechnet, und die Temperatur ist die des Bodens.
+- Eine Kabelrinne wird als geschlossene Rinne gerechnet, was die kleineren, sichereren Ströme ergibt.
 - Eine Gerätelast lässt sich je Anschluss setzen; „Familienwert“ stellt den Wert der Familie wieder her.
-- Zahlen, die nur aus einer öffentlichen Quelle stammen, werden mit geringer Sicherheit angezeigt: Prüfen Sie sie in der Norm.
+- Die Kabelströme berechnet das eigene Wärmemodell des Programms, abgerundet. Eine Elektrofachkraft muss sie bestätigen; sie sind kein Nachweis nach IEC oder DIN. Eigene Werte lassen sich unter Länderregeln, Werte aus kostenpflichtigen Normen eintragen und ersetzen dann das Modell. Nicht erfasst: Rohre in Wärmedämmung, direkte Sonne und Oberschwingungen; dort trägt das Kabel weniger.
+- Erzeugte Stromkreise sind so bemessen, als läge jedes Kabel allein. Einspeisungen und Endstromkreise teilen sich aber Kabelwannen, und das senkt den Strom: 3 x 16 mm2 bei 30 °C trägt allein 64 A, bei 3 Stromkreisen 43 A, bei 6 noch 34 A. "Stromkreise in der Gruppe" dafür eintragen und neu prüfen; bis dahin ist EL-BRK-02 für diese Kabel kein Nachweis.

@@ -85,16 +85,39 @@ fn inside(s: &Section) -> f64 {
     }
 }
 
-/// Space of the cable that feeds a board of `load` W: five cores, three phases, 400 V.
+/// Cables side by side a feeder is split into at most.
+const MOST_PARALLEL: u32 = 20;
+
+/// Breakers above the list of the rules, A: the preferred numbers of the R10 series.
+const LARGE_BREAKERS: [f64; 13] =
+    [315.0, 400.0, 500.0, 630.0, 800.0, 1000.0, 1250.0, 1600.0, 2000.0, 2500.0, 3200.0, 4000.0, 5000.0];
+
+/// Space of the cables that feed a board of `load` W: five cores, three phases, 400 V; one cable,
+/// or the fewest equal ones in parallel on a tray. One breaker protects them all, so together
+/// they carry its rating, not only the load. An error when they do not.
 pub(super) fn feeder_area(m: &Model, load: f64) -> Result<f64, Error> {
+    let f = feeder(m, load)?;
+    Ok(f64::from(f.cables) * cable_area(f.section, 3))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct FeederCables {
+    cables: u32,
+    section: f64,
+    breaker: f64,
+    /// What one cable carries as laid, A.
+    amps: f64,
+}
+
+fn feeder(m: &Model, load: f64) -> Result<FeederCables, Error> {
     let spec = CircuitSpec::new(0, CircuitKind::Power, vec![]);
-    let rules = CableRules::shared();
+    let rules = m.cable_rules()?;
     let want = CableInput {
         kind: CircuitKind::Power,
         standard: m.elec_standard()?,
         voltage: 400.0,
         poles: 3,
-        load: load.max(1.0),
+        load,
         cos_phi: spec.cos_phi,
         material: spec.conductor,
         length: 30.0,
@@ -106,7 +129,25 @@ pub(super) fn feeder_area(m: &Model, load: f64) -> Result<f64, Error> {
         max_drop: None,
         measured_drop: None,
     };
-    Ok(cable_area(rules.size(&want).map_or(120.0, |z| z.section), 3))
+    let load = load.max(1.0);
+    let amps = CableRules::current(want.poles, want.voltage, want.cos_phi, load);
+    let breaker = rules.breakers.iter().chain(&LARGE_BREAKERS).copied().find(|b| *b + 1e-9 >= amps);
+    (1..=MOST_PARALLEL)
+        .find_map(|n| {
+            let laying = if n == 1 { want.laying.clone() } else { "tray".into() };
+            let part = CableInput { load: load / f64::from(n), grouped: n, laying, ..want.clone() };
+            let breaker = breaker?;
+            let (section, _) = rules.section_for(&part, breaker / f64::from(n))?;
+            let amps = rules.derated(&CableInput { section, ..part }).ok()?;
+            Some(FeederCables { cables: n, section, breaker, amps })
+        })
+        .ok_or_else(|| {
+            Error::Invalid(format!(
+                "no cable for the feeder of a board of {:.0} kW: {MOST_PARALLEL} in parallel do not carry it; \
+                 split the load between boards or use a busbar",
+                load / 1000.0
+            ))
+        })
 }
 
 /// The cables of a network to plan: which circuit each target hangs on, and the space of each.
@@ -149,11 +190,19 @@ pub struct CableFill {
     pub fill: f64,
 }
 
+/// The cables in the conduits and trays of a model.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CableFills {
+    pub runs: Vec<CableFill>,
+    /// Boards no cable feeds, with the reason: their feeder is in no run.
+    pub no_feeder: Vec<(i64, String)>,
+}
+
 impl Model {
     /// How full the conduits and trays are: each circuit followed from its board to its devices
     /// along the built network, and the feeder of each board from the lowest board of its network.
-    pub fn mep_cable_fill(&self) -> Result<Vec<CableFill>, Error> {
-        let mut out = vec![];
+    pub fn mep_cable_fill(&self) -> Result<CableFills, Error> {
+        let mut out = CableFills::default();
         let circuits = self.circuits(None)?;
         let height: HashMap<i64, f64> = self.level_list()?.into_iter().map(|l| (l.0, l.2)).collect();
         for sys in self.mep_systems()?.into_iter().filter(|s| s.kind == SystemKind::Power) {
@@ -220,14 +269,18 @@ impl Model {
             }
             order.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
             if let Some((first, rest)) = order.split_first() {
-                for (_, _, (node, load)) in rest {
-                    lay(first.2 .0, &[*node], feeder_area(self, *load)?);
+                for (_, board, (node, load)) in rest {
+                    match feeder_area(self, *load) {
+                        Ok(area) => lay(first.2 .0, &[*node], area),
+                        Err(Error::Invalid(why)) => out.no_feeder.push((*board, why)),
+                        Err(e) => return Err(e),
+                    }
                 }
             }
             for (i, (run, ..)) in net.edges.iter().enumerate() {
                 if full[i].0 > 0 {
                     let s = self.mep_run(*run)?.section;
-                    out.push(CableFill { run: *run, domain: s.domain, cables: full[i].0, fill: full[i].1 / inside(&s) });
+                    out.runs.push(CableFill { run: *run, domain: s.domain, cables: full[i].0, fill: full[i].1 / inside(&s) });
                 }
             }
         }
@@ -246,6 +299,26 @@ mod tests {
             let s = carrier(area);
             assert!(area <= cable_fill_limit() * inside(&s) + 1e-6, "{n} cables in {s:?}");
             assert_eq!(s.domain == Domain::Conduit, n <= 3, "{n} cables: {s:?}");
+        }
+    }
+
+    #[test]
+    fn a_feeder_has_a_real_section_or_none_is_assumed() {
+        let mut m = Model::open(":memory:").unwrap();
+        for std in [crate::Standard::Iec, crate::Standard::Pue] {
+            m.set_elec_standard(std).unwrap();
+            // 5 kW: 8.5 A, a 10 A breaker, 2.5 mm2, one conduit
+            let small = feeder_area(&m, 5_000.0).unwrap();
+            assert_eq!(small, cable_area(2.5, 3), "{std:?}");
+            assert_eq!(carrier(small).domain, Domain::Conduit, "{std:?}");
+            // 186 kW at cos 0.85: 316 A, so a breaker of 400 A: the cables hold that, not the load
+            assert_eq!(feeder(&m, 186_000.0).unwrap().breaker, 400.0, "{std:?}");
+            for kw in [40.0, 100.0, 140.0, 186.0, 300.0, 500.0] {
+                let f = feeder(&m, kw * 1000.0).unwrap();
+                assert!(f64::from(f.cables) * f.amps + 1e-6 >= f.breaker, "{std:?} {kw} kW: {f:?}");
+            }
+            let why = feeder_area(&m, 5_000_000.0).unwrap_err().to_string();
+            assert!(why.contains("5000 kW") && why.contains("feeder"), "{why}");
         }
     }
 
