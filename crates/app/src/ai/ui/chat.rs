@@ -1467,6 +1467,36 @@ fn errors(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     }
 }
 
+/// The file in the project's folder a card not yet clicked would write over, as it names it.
+fn replaced(project: Option<&str>, rel: &str, saved: bool) -> Option<String> {
+    let there = !saved && crate::ai::sched_tool::project_file(project, rel).is_ok_and(|f| f.is_file());
+    there.then(|| rel.to_string())
+}
+
+/// The DWG command adds the extension a path does not end in.
+fn dwg_name(rel: &str) -> String {
+    if rel.to_ascii_lowercase().ends_with(".dwg") {
+        rel.to_string()
+    } else {
+        format!("{rel}.dwg")
+    }
+}
+
+#[cfg(test)]
+mod replaced_tests {
+    #[test]
+    fn a_card_names_the_file_it_would_write_over() {
+        let home = std::env::temp_dir().join(format!("ddc_replaced_{}", std::process::id()));
+        std::fs::create_dir_all(&home).unwrap();
+        let db = home.join("p.ddc").to_string_lossy().into_owned();
+        std::fs::write(home.join("a.dwg"), b"x").unwrap();
+        assert_eq!(super::replaced(Some(&db), &super::dwg_name("a"), false).as_deref(), Some("a.dwg"));
+        assert_eq!(super::replaced(Some(&db), "a.dwg", true), None, "already written");
+        assert_eq!(super::replaced(Some(&db), "b.dwg", false), None);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+}
+
 fn log(
     ui: &mut Ui,
     st: &PanelUi,
@@ -1562,6 +1592,9 @@ fn log(
                     }
                     if let Some(p) = &opts.path {
                         kit::caption(ui, th, &cat.tf("ai.export.path", &[("path", p)]));
+                        if let Some(p) = replaced(cx.ed.model.db_path().as_deref(), p, *saved) {
+                            kit::caption(ui, th, &cat.tf("ai.export.replaces", &[("path", &p)]));
+                        }
                     }
                     let label = cat.t(if *saved {
                         "ai.export.saved"
@@ -1591,6 +1624,9 @@ fn log(
                     );
                     if let Some(p) = path {
                         kit::caption(ui, th, &cat.tf("ai.export.path", &[("path", p)]));
+                        if let Some(p) = replaced(cx.ed.model.db_path().as_deref(), p, *saved) {
+                            kit::caption(ui, th, &cat.tf("ai.export.replaces", &[("path", &p)]));
+                        }
                     }
                     let label = cat.t(if *saved { "ai.export.saved" } else { "ai.family_export.save" });
                     if Button::secondary(&label).small().enabled(!*saved).show(ui, th).clicked() {
@@ -1621,6 +1657,9 @@ fn log(
                     );
                     if let Some(p) = path {
                         kit::caption(ui, th, &cat.tf("ai.export.path", &[("path", p)]));
+                        if let Some(p) = replaced(cx.ed.model.db_path().as_deref(), &dwg_name(p), *saved) {
+                            kit::caption(ui, th, &cat.tf("ai.export.replaces", &[("path", &p)]));
+                        }
                     }
                     let label = cat.t(if *saved { "ai.export.saved" } else { "ai.export_dwg.save" });
                     if Button::secondary(&label).small().enabled(!*saved).show(ui, th).clicked() {

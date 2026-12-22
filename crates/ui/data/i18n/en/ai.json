@@ -104,6 +104,7 @@
  "ai.export.group": "Grouped by: {col}",
  "ai.export.offer": "The AI assistant offers to export a schedule: {cat}",
  "ai.export.path": "File: {path}",
+ "ai.export.replaces": "Replaces the existing file: {path}",
  "ai.export.save": "Save to XLSX",
  "ai.export.saved": "Saved",
  "ai.export.unknown": "There is no schedule of this category: {cat}",

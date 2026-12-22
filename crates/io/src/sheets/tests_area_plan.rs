@@ -52,7 +52,7 @@ fn a_sheet_prints_an_area_plan_in_the_category_colours() {
 fn the_din277_schedule_totals_nrf_kgf_and_bgf_by_storey() {
     let (m, _) = box_with_room("Corridor");
     let text = |k: &str| if k == "dset.area.decimal" { ".".to_string() } else { k.to_string() };
-    let t = super::dset_area::din277(&m, &text).unwrap();
+    let t = super::dset_area::din277(&m, &text, super::LengthUnits::Metric).unwrap();
     assert_eq!(t.header.len(), 3, "{:?}", t.header);
     assert_eq!(t.header[1], "L1");
     let row = |k: &str| t.rows.iter().find(|r| r[0] == k).unwrap_or_else(|| panic!("{k}: {:?}", t.rows)).clone();

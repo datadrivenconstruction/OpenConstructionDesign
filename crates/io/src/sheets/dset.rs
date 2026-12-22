@@ -1854,8 +1854,8 @@ fn schedule_tables(
     let mut out = vec![];
     for k in SCHEDULES {
         let t = match k {
-            super::dset_area::AREAS => Some(super::dset_area::areas(m, ctx.text)?),
-            super::dset_area::FINISHES => Some(super::dset_area::finishes(m, ctx.text)?),
+            super::dset_area::AREAS => Some(super::dset_area::areas(m, ctx.text, ctx.units)?),
+            super::dset_area::FINISHES => Some(super::dset_area::finishes(m, ctx.text, ctx.units)?),
             _ => (ctx.schedules)(k),
         };
         if let Some(t) = t.filter(|t| !t.rows.is_empty()) {

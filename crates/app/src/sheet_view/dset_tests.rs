@@ -91,6 +91,15 @@ fn a_set_in_a_mixed_project_takes_the_most_used_block() {
 }
 
 #[test]
+fn a_set_applied_on_the_us_block_stays_us() {
+    let mut ed = editor(1);
+    let o = DsetOptions { standard: "us".into(), ..DsetDialog::default().options() };
+    let ids = crate::with_test_lang(false, || super::dset::build_drawing_set(&mut ed, o, false)).unwrap();
+    assert!(!ids.is_empty() && ids.iter().all(|&i| ed.model.sheet(i).unwrap().standard == "us"));
+    assert_eq!(block_of(&ed), "us", "the dialog and the assistant keep it");
+}
+
+#[test]
 fn a_set_in_a_project_without_sheets_takes_iso() {
     let ed = editor(1);
     assert!(ed.model.sheets().unwrap().is_empty());

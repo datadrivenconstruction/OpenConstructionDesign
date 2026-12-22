@@ -1185,3 +1185,73 @@ fn applying_an_agent_draft_leaves_the_wall_end_remark() {
     assert!(!rep.failed);
     assert!(rep.found.iter().any(|f| f.rule == "wall_free_end"), "{:?}", rep.found);
 }
+
+/// A rig on a saved project in a folder of its own, with a sheet that prints with a warning and
+/// display units stored after the save, unlike what the editor shows.
+fn on_a_saved_project(tag: &str) -> (Rig, std::path::PathBuf) {
+    let home = std::env::temp_dir().join(format!("ddc_mcp_files_{tag}_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::create_dir_all(&home).unwrap();
+    let file = home.join("house.ddc");
+    let r = Rig::with(cfg(ScriptedProvider::new(vec![])), move |ed, _| {
+        let mut sheet = ddc_model::SheetDef::new("A-101", "Plan");
+        sheet.fields.insert("stamp_template".into(), "gone".into());
+        ed.model.add_sheet(&sheet).unwrap();
+        ed.save_project_as(&file).unwrap();
+        ed.model.set_display_units("imperial").unwrap();
+    });
+    (r, home)
+}
+
+#[test]
+fn file_exports_answer_in_the_stored_units_and_tell_unsaved_work() {
+    let (mut r, home) = on_a_saved_project("exports");
+    let (reply, _) = r.call("export_xlsx", json!({"file": "book.xlsx"}));
+    assert_eq!(reply["status"], "exported", "{reply}");
+    use calamine::Reader;
+    let mut book: calamine::Xlsx<_> = calamine::open_workbook(home.join("house.exports").join("book.xlsx")).unwrap();
+    let cells: Vec<String> = book
+        .worksheets()
+        .iter()
+        .flat_map(|(_, range)| range.used_cells().map(|c| c.2.to_string()).collect::<Vec<_>>())
+        .collect();
+    assert!(cells.iter().any(|c| c.contains("[ft]")), "{cells:?}");
+    assert!(reply["unsaved_changes"].is_string(), "{reply}");
+
+    let (reply, _) = r.call("export_pdf", json!({"file": "set.pdf"}));
+    assert_eq!(reply["status"], "exported", "{reply}");
+    assert!(reply["warnings"].to_string().contains("gone"), "{reply}");
+    assert!(reply["unsaved_changes"].is_string(), "{reply}");
+    assert!(home.join("house.exports").join("set.pdf").is_file());
+
+    r.ed.save_project().unwrap();
+    let (reply, _) = r.call("export_xlsx", json!({"file": "again.xlsx"}));
+    assert_eq!(reply["status"], "exported", "{reply}");
+    assert!(reply.get("unsaved_changes").is_none(), "{reply}");
+    drop(r);
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
+fn save_project_leaves_the_file_until_the_card_is_confirmed() {
+    let (mut r, home) = on_a_saved_project("save");
+    let saved = std::fs::read(home.join("house.ddc")).unwrap();
+    let (reply, _) = r.call("save_project", json!({}));
+    assert_eq!(reply["status"], "offered", "{reply}");
+    for _ in 0..20 {
+        r.tick();
+    }
+    assert_eq!(std::fs::read(home.join("house.ddc")).unwrap(), saved);
+    drop(r);
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
+fn export_schedule_with_a_path_only_offers_the_file() {
+    let (mut r, home) = on_a_saved_project("schedule");
+    let (reply, failed) = r.call("export_schedule", json!({"cat": "wall", "path": "out/walls.xlsx"}));
+    assert!(!failed, "{reply}");
+    assert!(!home.join("out").join("walls.xlsx").exists(), "{reply}");
+    drop(r);
+    let _ = std::fs::remove_dir_all(&home);
+}

@@ -6,28 +6,15 @@
 use super::mcp_core::reply;
 use super::*;
 use ddc_ai::mcp::tools as mcp_tools;
-use std::sync::Mutex;
 
-static PROJECT: Mutex<Option<PathBuf>> = Mutex::new(None);
 
 /// Entries of one `journal_read` answer when the agent names no limit.
 const JOURNAL_PAGE: usize = 50;
 /// Envelope JSON longer than this is flagged instead of sent, to keep one answer small.
 const JOURNAL_ENVELOPE_MAX: usize = ddc_ai::limits::JOURNAL_ENVELOPE_BYTES.us();
 
-/// The saved project file the live editor works on (None: not saved yet). Called every frame,
-/// so it writes only when the path moved (Save As, New, Open).
-pub(super) fn set_project(p: Option<&Path>) {
-    if let Ok(mut g) = PROJECT.lock() {
-        if g.as_deref() != p {
-            *g = p.map(Path::to_path_buf);
-        }
-    }
-}
-
-fn project() -> Option<PathBuf> {
-    PROJECT.lock().ok().and_then(|g| g.clone())
-}
+/// Said with an export when the person's editor holds work the .ddc on disk does not.
+const UNSAVED: &str = "the project has changes not saved to its file yet: the export has them, the .ddc on disk does not";
 
 /// The only folder an agent's exports go to: `<project stem>.exports` beside the project.
 pub(super) fn export_dir(project: &Path) -> Option<PathBuf> {
@@ -66,7 +53,7 @@ impl Core {
     /// The saved project file the live editor works on: the folder agent-named relative paths
     /// are read from (None: not saved yet).
     pub(crate) fn project_file(&self) -> Option<PathBuf> {
-        project()
+        self.live_file.clone()
     }
 
     pub(super) fn project_info(&mut self) -> ToolOutcome {
@@ -80,7 +67,7 @@ impl Core {
             .into_iter()
             .map(|l| json!({"id": l.0, "name": l.1, "elevation": super::fmt::num(l.2)}))
             .collect();
-        let file = project()
+        let file = self.project_file()
             .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
             .map_or(J::Null, J::from);
         let units = if self.view.units == Units::Metric { "metric" } else { "imperial" };
@@ -159,10 +146,8 @@ impl Core {
         out
     }
 
-    /// The display units the project stores, else the ones the editor shows.
     fn project_units(&self) -> Units {
-        let stored = self.ed.model.display_units().ok().flatten();
-        stored.and_then(|u| Units::of_key(&u)).unwrap_or(self.view.units)
+        units_of(&self.ed.model, self.view.units)
     }
 
     /// An .xlsx file in the project's units: the model workbook, one schedule of every level, or
@@ -201,7 +186,7 @@ impl Core {
     /// Offers the person File > Save on a card: the file would take their own unsaved edits too,
     /// so nothing is written here.
     pub(super) fn save_project_tool(&mut self) -> ToolOutcome {
-        let Some(file) = project().and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())) else {
+        let Some(file) = self.project_file().and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())) else {
             return ToolOutcome::ok(reply(&[
                 ("status", json!("refused")),
                 ("reason", json!("the project has no file yet: the person saves it once with File > Save as")),
@@ -225,7 +210,7 @@ impl Core {
         let refuse = |why: &str| {
             ToolOutcome::ok(reply(&[("status", json!("refused")), ("reason", json!(why))]))
         };
-        let Some(proj) = project() else {
+        let Some(proj) = self.project_file() else {
             return refuse("save the project first: the export goes into a folder next to it");
         };
         let Some(dir) = export_dir(&proj) else {
@@ -243,6 +228,9 @@ impl Core {
                 if !notes.is_empty() {
                     let shown: Vec<String> = notes.iter().take(NOTES).map(|n| super::fmt::text(n)).collect();
                     fields.extend([("warnings_total", json!(notes.len())), ("warnings", json!(shown))]);
+                }
+                if self.live_unsaved {
+                    fields.push(("unsaved_changes", json!(UNSAVED)));
                 }
                 ToolOutcome::ok(reply(&fields))
             }
@@ -291,6 +279,12 @@ fn write_new<T>(dir: &Path, file: &str, ext: &str, make: impl FnOnce(&Path) -> R
             Err(NotWritten::Failed(e))
         }
     }
+}
+
+/// The display units the project stores, else the ones the editor shows.
+fn units_of(model: &ddc_model::Model, shown: Units) -> Units {
+    let stored = model.display_units().ok().flatten();
+    stored.and_then(|u| Units::of_key(&u)).unwrap_or(shown)
 }
 
 /// Prints the sheets numbered `wanted` (empty: all) into the PDF `out` in `units`; answers what the
@@ -355,7 +349,7 @@ impl Core {
         let refuse = |why: &str| {
             ToolOutcome::ok(reply(&[("status", json!("refused")), ("reason", json!(why))]))
         };
-        let Some(proj) = project() else {
+        let Some(proj) = self.project_file() else {
             return refuse("save the project first: the export goes into a folder next to it");
         };
         let Some(dir) = export_dir(&proj) else {
@@ -390,7 +384,7 @@ impl Core {
         }
         let s = model.summary();
         let notes: Vec<&String> = model.warnings.iter().take(10).collect();
-        ToolOutcome::ok(reply(&[
+        let mut fields = vec![
             ("status", json!("exported")),
             ("file", json!(file)),
             ("format", json!(if idf { "EnergyPlus 24.2 IDF" } else { "gbXML 7.03" })),
@@ -403,7 +397,11 @@ impl Core {
             ("constructions", json!(s.constructions)),
             ("floor_area_m2", json!((s.floor_area * 100.0).round() / 100.0)),
             ("notes", json!(notes)),
-        ]))
+        ];
+        if self.live_unsaved {
+            fields.push(("unsaved_changes", json!(UNSAVED)));
+        }
+        ToolOutcome::ok(reply(&fields))
     }
 }
 
@@ -461,8 +459,12 @@ mod tests {
     fn the_sheets_land_in_one_whole_pdf_that_replaces_nothing() {
         let mut ed = Editor::new_in_memory().unwrap();
         let d = folder("pdf");
+        // the project stores feet and inches while the editor shows metres
+        ed.model.set_display_units("imperial").unwrap();
         let print = |ed: &mut Editor, file: &str, sheets: &[&str], go: bool| {
-            write_new(&d, file, "pdf", |tmp| sheets_pdf(ed, sheets, Units::Imperial, tmp, &mut |_, _| go))
+            let units = units_of(&ed.model, ed.tool.units);
+            assert_eq!(units, Units::Imperial, "the stored units win");
+            write_new(&d, file, "pdf", |tmp| sheets_pdf(ed, sheets, units, tmp, &mut |_, _| go))
         };
         let e = print(&mut ed, "set.pdf", &[], true).unwrap_err();
         assert!(matches!(&e, NotWritten::Failed(t) if t.contains("no sheets")), "{e:?}");
@@ -485,6 +487,35 @@ mod tests {
         have.sort();
         assert_eq!(have, ["one.pdf", "set.pdf"], "no part file is left");
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_print_warning_keeps_the_pdf_and_is_answered() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let mut sheet = ddc_model::SheetDef::new("A-101", "Plan");
+        sheet.fields.insert("stamp_template".into(), "gone".into());
+        ed.model.add_sheet(&sheet).unwrap();
+        let d = folder("warned");
+        let out = write_new(&d, "w.pdf", "pdf", |tmp| sheets_pdf(&mut ed, &[], Units::Metric, tmp, &mut |_, _| true));
+        let (bytes, warnings) = out.unwrap();
+        assert!(bytes > 0 && d.join("w.pdf").is_file());
+        assert!(warnings.iter().any(|w| w.contains("gone")), "{warnings:?}");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn an_exports_folder_that_is_a_link_outside_is_refused() {
+        let root = folder("link");
+        let (home, away) = (root.join("home"), root.join("away"));
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::create_dir_all(&away).unwrap();
+        let exports = home.join("p.exports");
+        crate::ai::sched_tool::link_dir(&away, &exports);
+        let e = write_new(&exports, "a.pdf", "pdf", |tmp| std::fs::write(tmp, b"x").map_err(|e| e.to_string()));
+        assert!(matches!(e, Err(NotWritten::Refused(_))), "{e:?}");
+        assert!(names_in(&away).is_empty(), "nothing is written outside");
+        crate::ai::sched_tool::unlink_dir(&exports);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

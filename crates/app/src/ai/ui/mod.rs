@@ -3846,6 +3846,20 @@ mod units_tests {
     use super::*;
 
     #[test]
+    fn units_picked_in_the_dialog_are_stored_and_go_with_undo_and_redo() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let now = |ed: &crate::editor::Editor| (ed.model.display_units().unwrap(), ed.tool.units);
+        let imperial = (Some("imperial".to_string()), Units::Imperial);
+        assert!(ed.set_project_units(Units::Imperial));
+        assert_eq!(now(&ed), imperial);
+        ed.undo();
+        assert_eq!(now(&ed), (None, Units::Metric));
+        ed.redo();
+        assert_eq!(now(&ed), imperial);
+        assert!(!ed.set_project_units(Units::Imperial), "no second step");
+    }
+
+    #[test]
     fn the_editor_follows_stored_units_and_an_undo_gives_its_own_back() {
         let (metric, imperial) = (Units::Metric, Units::Imperial);
         let mut own = None;

@@ -349,6 +349,7 @@
  "ai.ask.best": "Recommandé",
  "ai.err.limit_repeat": "Le modèle d'IA a répété un appel refusé, le tour a donc été arrêté. Rien d'autre n'a été fait : modifiez la demande ou le modèle, ou corrigez ce qui bloque l'appel.",
  "ai.export.path": "Fichier : {path}",
+ "ai.export.replaces": "Remplace le fichier existant : {path}",
  "ai.state.no_profile.kept": "Votre question est conservée. Elle sera envoyée dès que l'assistant IA sera connecté.",
  "ai.tool.check_layout": "Vérification des portes et de la circulation",
  "ai.tool.render_sheet": "Rendu d'une feuille de plan",
