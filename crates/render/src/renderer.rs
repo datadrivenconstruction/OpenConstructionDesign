@@ -2308,10 +2308,11 @@ impl Renderer {
         // order-independent glass, except where the realistic HDR glass (its glint above white) applies:
         // decided before anything is allocated for it
         let hdr_glass = real && u.style[0] <= 3.5 && self.sets[set].real_glass.is_some();
-        let oit = self.chunks.has_glass()
+        let oit = fx.oit
+            && self.chunks.has_glass()
             && !hdr_glass
             && self.oit.ensure(&mut self.oit_view, device, &self.main_layout, key.samples, key.format(), key.size);
-        if hdr_glass {
+        if hdr_glass || !fx.oit {
             self.oit_view = Default::default();
         }
         // a resting frame is drawn again when its glass changes over (the browser has linked the pipelines)
@@ -2521,7 +2522,7 @@ impl Renderer {
         drop(pass);
         if oit {
             self.oit_frames += 1;
-            let groups = [&self.bind_group, &f.main_bg[(sample % 2) as usize]];
+            let groups = [&self.bind_group, &f.main_bg[wk]];
             self.oit.draw(&self.oit_view, enc, (&f.msaa_depth, &f.color), (key.samples, key.format()), groups, |p| self.chunks.draw_glass(p));
         }
         if let (Some(h), Some(p)) = (f.hdr.as_ref(), self.hdr_pipes.as_ref()) {

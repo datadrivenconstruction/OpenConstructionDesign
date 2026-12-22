@@ -478,6 +478,8 @@ pub struct FrameFx {
     pub reflections: bool,
     /// A moving realistic frame also mirrors the model, from the frame before it (`reflections` must be on).
     pub live_ssr: bool,
+    /// Glass is mixed independently of its draw order (`oit.rs`) instead of in order.
+    pub oit: bool,
 }
 
 /// Shadow map of a still shaded frame on a level that has no shadow budget.
@@ -525,6 +527,7 @@ impl FrameFx {
             bloom: false,
             reflections: true,
             live_ssr: false,
+            oit: q != Quality::Off,
         }
     }
 
@@ -616,6 +619,8 @@ pub fn frame_fx(style: VisualStyle, b: &Budgets, r: &Rung, lim: &Limits, moving:
         bloom: style == VisualStyle::Realistic && b.looks,
         reflections: style == VisualStyle::Realistic,
         live_ssr: style == VisualStyle::Realistic && moving && b.ao == AoMode::Ultra,
+        // Balanced and up; safe graphics runs as Speed
+        oit: b.looks,
     }
 }
 
@@ -1082,6 +1087,17 @@ mod tests {
         assert!(bench_pass(&b, 20.0, 100.0));
         assert!(!bench_pass(&b, 20.1, 100.0));
         assert!(!bench_pass(&b, 10.0, 251.0));
+    }
+
+    #[test]
+    fn order_independent_glass_starts_at_balanced_and_never_in_safe_graphics() {
+        let on = |t: Tier| {
+            let b = Budgets::of(t, GpuClass::Discrete);
+            frame_fx(VisualStyle::Shaded, &b, &ladder(&b)[0], &Limits::default(), false).oit
+        };
+        assert_eq!([Tier::Speed, Tier::Lite, Tier::Balanced, Tier::Quality].map(on), [false, false, true, true]);
+        let safe = resolve(PerfLevel::Quality, &facts(GpuClass::Discrete), Some(0.1), true);
+        assert!(!on(safe));
     }
 
     /// Moving realistic frames: Low (Speed, Lite) none of the extras, Medium (Balanced) the glow,

@@ -135,6 +135,10 @@ impl Oit {
             let key = format!("oit {samples} {format:?}");
             let made = crate::prelink::staged(&key, || {
                 scoped(device, wgpu::ErrorFilter::Validation, || {
+                    // a device without these render targets (WebGL2 without float colour) refuses here
+                    for f in [ACCUM, REVEAL] {
+                        drop(target(device, "ddc-oit-probe", (4, 4), f, samples, wgpu::TextureUsages::RENDER_ATTACHMENT));
+                    }
                     let pane = |entry, color, blend| P {
                         layout: main_layout,
                         module: &built.mesh,

@@ -1155,7 +1155,7 @@ mod tests {
             Some((img, v.r.oit_frames))
         };
         let (Some((x, nx)), Some((y, ny))) = (shoot(vec![red(), blue()]), shoot(vec![blue(), red()])) else {
-            return eprintln!("offscreen skipped: no adapter");
+            return gpu_skipped("no adapter");
         };
         assert!(nx > 0 && ny > 0, "the glass went through the order-independent path: {nx}, {ny} frames");
         let at = |i: &[u8], px: usize, py: usize| i[(py * 96 + px) * 4..][..3].to_vec();
@@ -1193,9 +1193,35 @@ mod tests {
             Some(i32::from(img[k]) - i32::from(img[k + 2]))
         };
         let (Some(r), Some(b)) = (shoot(red, blue), shoot(blue, red)) else {
-            return eprintln!("offscreen skipped: no adapter");
+            return gpu_skipped("no adapter");
         };
         assert!(r > b + 15, "red over blue: red minus blue {r}, blue over red: {b}");
+    }
+
+    /// Hundreds of panes right before the eye add up past what a half float holds unless the
+    /// weight is capped low: the glass stays in the picture.
+    #[test]
+    fn hundreds_of_near_glass_panes_do_not_vanish() {
+        let panes = (0..800u32).map(|k| {
+            let z = 4.6 + k as f32 * 0.00025;
+            SceneMesh {
+                element: k + 1,
+                tag: crate::scene::tag_rgb([220, 40, 40], true),
+                positions: vec![[-2., -2., z], [2., -2., z], [2., 2., z], [-2., 2., z]],
+                triangles: vec![[0, 1, 2], [0, 2, 3]],
+            }
+        });
+        let cam = OrbitCamera { pitch: 1.5, distance: 5.0, scene_radius: 6.0, ..Default::default() };
+        let Ok(mut v) = Views::new(&Scene::new(panes.collect()), 1, (96, 96)) else {
+            return gpu_skipped("no adapter");
+        };
+        let mut img = vec![];
+        for _ in 0..crate::perf::LADDER as usize + 3 {
+            img = v.frame(std::slice::from_ref(&cam)).remove(0);
+        }
+        assert!(v.r.oit_frames > 0, "the glass went through the order-independent path");
+        let k = (48 * 96 + 48) * 4;
+        assert!(i32::from(img[k]) > i32::from(img[k + 2]) + 40, "red glass shows: {:?}", &img[k..k + 4]);
     }
 
     /// Views of different size keep their own glass targets (none is made again from frame to
@@ -1204,7 +1230,7 @@ mod tests {
     fn glass_targets_belong_to_their_view_and_only_where_used() {
         let (s, cam) = stacked_panes([220, 40, 40], [40, 60, 220]);
         let Ok(mut v) = Views::new(&s, 2, (96, 96)) else {
-            return eprintln!("offscreen skipped: no adapter");
+            return gpu_skipped("no adapter");
         };
         v.sizes = vec![(96, 96), (64, 48)];
         let turned = |k: u32| {
@@ -1222,9 +1248,9 @@ mod tests {
         assert!(v.r.oit_frames > frames, "glass is drawn this way while the cameras turn");
         assert_eq!(v.r.oit_targets_made(), made, "targets remade while two views of different size turn");
 
-        let Ok(mut v) = Views::new(&s, 1, (96, 96)) else { return };
+        let Ok(mut v) = Views::new(&s, 1, (96, 96)) else { return gpu_skipped("no picture") };
         if !v.r.hdr_available() {
-            return eprintln!("realistic part skipped: the adapter refuses HDR targets");
+            return gpu_skipped("the adapter refuses HDR targets");
         }
         v.fx = Some(crate::graphics::FrameFx {
             samples: 1,

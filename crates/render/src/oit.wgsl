@@ -5,10 +5,11 @@
 // per-target blend states: WebGL2 has none). Sums and products commute, so the draw order is free.
 
 // Depth weight: the inverse cube of the distance in units of the camera distance, so panes of a
-// room and of a whole site are told apart alike. Capped so a hundred layers stay inside half floats.
+// room and of a whole site are told apart alike. Capped so two thousand near layers stay inside
+// half floats (65504).
 fn oit_weight(dist: f32, a: f32) -> f32 {
     let d = max(dist / max(u.eye.w, 1e-3), 1e-3);
-    return a * clamp(1.0 / (d * d * d), 0.001, 500.0);
+    return a * clamp(1.0 / (d * d * d), 0.01, 30.0);
 }
 
 // Pass 1, added: (colour * w, w).

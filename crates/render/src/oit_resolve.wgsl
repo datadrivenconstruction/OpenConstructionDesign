@@ -16,7 +16,9 @@ fn fs_oit_resolve(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
     let q = vec2<i32>(p.xy);
     let rev = textureLoad(reveal_tex, q, 0).x;
     let acc = textureLoad(accum_tex, q, 0);
-    // no pane here (alpha 0 leaves the frame as it is), or a sum outside half-float range
-    if (rev >= 0.999 || !(acc.a > 1e-5 && acc.a < 60000.0)) { return vec4<f32>(0.0); }
+    // no pane here: alpha 0 leaves the frame as it is
+    if (rev >= 0.999 || !(acc.a > 1e-5)) { return vec4<f32>(0.0); }
+    // a sum past half-float range has lost its colour: a neutral pane, never a vanished one
+    if (!(acc.a < 65000.0)) { return vec4<f32>(0.35, 0.45, 0.55, 1.0 - rev); }
     return vec4<f32>(acc.rgb / acc.a, 1.0 - rev);
 }
