@@ -279,10 +279,22 @@ impl Out {
         self
     }
 
-    /// An object too large for the budget sheds the keys of `drop` in that order until it
-    /// fits; each shed key is named in `omitted` as `k.key`, so the rest still arrives.
+    /// An object too large for the budget is shortened by its biggest lists and texts
+    /// (`cut` in it says which); what still does not fit sheds the keys of `drop` in that
+    /// order, each named in `omitted` as `k.key`, so the rest still arrives.
     pub fn put_fit(&mut self, k: &str, v: &J, drop: &[&str]) -> &mut Self {
         let mut v = v.clone();
+        let key = chars(k) + 4;
+        let mut f = 0;
+        let clean = sanitize(&v, &mut f);
+        if clean.is_object() && chars(&clean.to_string()) + key > self.room() {
+            // room stays for the fields that follow; with less than the floor, keys are shed
+            let room = self.room().saturating_sub(key + AFTER_FIT);
+            let cut = (room >= FIT_FLOOR).then(|| ddc_ai::cut_json(&clean.to_string(), room)).flatten();
+            if let Some(cut) = cut.and_then(|s| serde_json::from_str(&s).ok()) {
+                v = cut;
+            }
+        }
         let mut gone = vec![];
         for d in drop {
             let mut f = 0;
@@ -386,6 +398,10 @@ impl Out {
         }
     }
 }
+
+/// Room `put_fit` leaves after a shortened object, and the least it shortens one to.
+const AFTER_FIT: usize = 600;
+const FIT_FLOOR: usize = 1000;
 
 /// Facet counts, largest first, then by name: a stable answer for the same model.
 pub fn facet(counts: HashMap<String, usize>) -> J {
@@ -595,5 +611,24 @@ mod tests {
         assert_eq!(f.as_object().unwrap().len(), FACET_TOP + 1);
         assert_eq!(f["t00"], 12);
         assert_eq!(f["…"], 4 + 3 + 2 + 1);
+    }
+}
+
+#[cfg(test)]
+mod fit_tests {
+    use super::*;
+
+    #[test]
+    fn a_summary_over_the_budget_is_shortened_by_its_lists() {
+        let metrics: serde_json::Map<String, J> = (0..400).map(|i| (format!("m{i}"), json!(i))).collect();
+        let summary = json!({"why": ["because"], "counts": {"walls": 4}, "metrics": metrics});
+        let mut o = Out::new(3000);
+        o.put_fit("project", &summary, &["metrics", "counts"]);
+        let v: J = serde_json::from_str(&o.finish().text).unwrap();
+        let p = &v["project"];
+        assert_eq!(p["why"][0], "because", "{v}");
+        assert_eq!(p["counts"]["walls"], 4, "{v}");
+        assert!(p["metrics"]["m0"].is_number() && p["cut"].is_object(), "{v}");
+        assert!(v.get("omitted").is_none(), "{v}");
     }
 }

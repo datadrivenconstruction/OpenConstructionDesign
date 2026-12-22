@@ -266,7 +266,7 @@ fn cursor_back(m: &[(String, String)], lost: u64, kept: u64) -> Option<J> {
 
 /// `s` in at most `max` characters when it is a JSON object or array, with `cut` naming what
 /// is gone; `None` when it is not JSON. Field order is kept.
-pub(crate) fn cut_json(s: &str, max: usize) -> Option<String> {
+pub fn cut_json(s: &str, max: usize) -> Option<String> {
     let s = s.trim();
     if !s.starts_with(['{', '[']) || serde_json::from_str::<IgnoredAny>(s).is_err() {
         return None;
