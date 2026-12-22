@@ -129,6 +129,12 @@ pub(crate) struct Deco {
     sliced: bool,
     /// Bodies are left for the next frames.
     slicing: bool,
+    /// The box of the last step, whether a held pointer is moving it, and whether its last
+    /// move came from that drag (old fills then ride on their faces; after a jump they are
+    /// left out).
+    box_at: Option<[f32; 6]>,
+    dragging: bool,
+    follow: bool,
     /// The shown fills are not yet those of the box (a computation is running).
     pub caps_stale: bool,
     /// Woken by a finished background fill, so the view does not poll while it runs.
@@ -624,11 +630,11 @@ fn place(d: &mut Deco, k: CapsKey) {
         let Some(face) = slot.shown.as_ref() else {
             continue;
         };
-        let shift = if face.plane.normal == want.normal {
-            want.dist - face.plane.dist
-        } else {
-            0.0
-        };
+        // an old section on a new plane is the right shape only for a small step of one drag
+        if face.plane != want && !(d.follow && face.plane.normal == want.normal) {
+            continue;
+        }
+        let shift = want.dist - face.plane.dist;
         let mut items: Vec<_> = face.done.iter().collect();
         items.sort_by_key(|(i, _)| **i);
         for (item, cut) in items {
@@ -900,6 +906,16 @@ impl Deco {
             gen: self.gen,
             poche,
         });
+        if let Some(k) = key {
+            if self.box_at != Some(k.b) {
+                self.follow = pointer_down || self.dragging;
+                self.dragging = pointer_down;
+                self.box_at = Some(k.b);
+            }
+        }
+        if !pointer_down {
+            self.dragging = false;
+        }
         match key {
             Some(k) => {
                 update_caps(self, ed, k, pointer_down);
@@ -909,6 +925,8 @@ impl Deco {
                 self.job = None;
                 self.slicing = false;
                 self.caps_stale = false;
+                // nothing is shown: nothing is counted as unfilled
+                self.placed = None;
             }
         }
         key

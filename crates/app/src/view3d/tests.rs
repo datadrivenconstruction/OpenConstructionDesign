@@ -421,6 +421,22 @@ fn a_drag_over_a_heavy_model_keeps_the_fills_on_the_face() {
 }
 
 #[test]
+fn a_jump_of_the_box_never_shows_the_old_section_on_the_new_plane() {
+    let ed = Editor::new_in_memory().unwrap();
+    let mut d = Deco::default();
+    d.set_base(&ed, base_scene());
+    settle(&mut d, &ed, aabb([-1.0, -1.0, -1.0], [5.0, 5.0, 1.5]));
+    d.test_budget_ms = Some(0.0);
+    d.cost_ms = 100.0;
+    // a saved view or a typed value: no handle is held
+    let far = aabb([-1.0, -1.0, -1.0], [5.0, 5.0, 2.0]);
+    d.step_caps(&ed, Some(far), [[9, 9, 9]; 7], false);
+    assert_eq!((caps_at(&d, 2.0), caps_at(&d, 1.5)), (0, 0));
+    settle(&mut d, &ed, far);
+    assert_eq!(caps_at(&d, 2.0), 3);
+}
+
+#[test]
 fn only_the_moved_face_is_cut_again() {
     let ed = Editor::new_in_memory().unwrap();
     let mut d = Deco::default();
@@ -510,6 +526,8 @@ fn a_crashed_computation_is_not_taken_as_nothing_to_fill() {
         vec![0, 5, 6],
         "the wall and both columns are reported"
     );
+    d.step_caps(&ed, None, [[9, 9, 9]; 7], false);
+    assert!(d.unfilled().is_empty(), "no box, nothing to report");
 }
 
 #[test]
