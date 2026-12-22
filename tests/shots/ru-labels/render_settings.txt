@@ -1,0 +1,9 @@
+# Realistic-view settings of the 3D view in the Properties panel (nothing selected): long labels that wrap.
+size 1440x900
+run view.3d
+wait 2
+frames 20
+shot render_settings.png
+scroll 1300,500 0,-400
+frames 10
+shot render_settings_low.png
