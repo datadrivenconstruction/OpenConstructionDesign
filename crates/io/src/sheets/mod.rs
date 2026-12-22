@@ -47,6 +47,8 @@ mod dset_docs_tests;
 mod dset_permit_tests;
 #[cfg(test)]
 mod dset_tests;
+#[cfg(test)]
+mod stop_tests;
 mod output;
 pub mod pictures;
 pub mod table_pdf;
