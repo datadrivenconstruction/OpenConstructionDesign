@@ -614,7 +614,7 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
         crate::site_map::probe(ed);
     }
     if map_start {
-        ed.map.services = app.sh.prefs.map.clone();
+        ed.map.services = app.prefs.map.clone();
         if let Err(e) = crate::site_map::start(ed) {
             ed.map.message = e;
         }

@@ -638,7 +638,6 @@ pub(crate) fn transform_in(
     Ok(())
 }
 
-/// All terrain rows (for deletion and full replacement).
 /// Name prefix of terrain made from map elevation tiles.
 pub const MAP_TERRAIN: &str = "Map terrain";
 /// Property of a terrain from map elevation that no longer has that name, so its credit stays.
@@ -656,6 +655,7 @@ fn keep_map_source(db: &Connection, id: i64, new: &str) -> Result<Inv, Error> {
     Ok(inv)
 }
 
+/// All terrain rows (for deletion and full replacement).
 fn snapshot(db: &Connection, id: i64) -> Result<Inv, Error> {
     let mut inv = Inv::default()
         .restore(db, "toposolid", "id", id)?

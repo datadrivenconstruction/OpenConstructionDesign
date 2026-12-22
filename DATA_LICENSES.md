@@ -311,7 +311,7 @@ ArcticDEM, terms as published (read on 22 December 2026):
 
 | Provider | Licence | Required text |
 |---|---|---|
-| ArcticDEM (Polar Geospatial Center) | free use with citation, see below; CC BY 4.0 in the AWS registry | ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736 |
+| ArcticDEM (Polar Geospatial Center) | free use with citation, see above; CC BY 4.0 in the AWS registry | ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736 |
 | Geoscience Australia | CC BY 4.0 | Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017 |
 | data.gv.at (DGM Austria) | CC BY 3.0 AT | Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM) Österreich |
 | Natural Resources Canada (CDEM) | Open Government Licence - Canada | Canada terrain data contains information licensed under the Open Government Licence – Canada |
