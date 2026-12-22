@@ -26,6 +26,9 @@ pub mod paint;
 pub mod pick;
 pub mod plane;
 pub mod plan_route;
+#[cfg(test)]
+#[path = "nav_scheme_tests.rs"]
+mod nav_scheme_tests;
 pub mod ramp3d;
 mod room3d;
 pub mod scene3d;
@@ -202,6 +205,8 @@ pub struct Edit3d {
     cycle_at: Option<Pos2>,
     snap: Option<Snap>,
     drag: Option<Drag3>,
+    /// The running gizmo drag was started by a press on a selected element, not on the gizmo.
+    body_drag: bool,
     typing: Option<String>,
     /// Value entry for a grip's temporary dimension (its role: the number changes after undo).
     edit_dim: Option<grips::Role3>,
@@ -1140,6 +1145,13 @@ impl Edit3d {
             paint::gizmo(&painter, &cam, &shape, hot, rings, ov);
         }
 
+        // a drag that began on a selected element ends with the button (the gizmo's own widget never saw its press)
+        self.body_drag &= self.drag.is_some();
+        if self.body_drag && ui.input(|i| i.pointer.primary_released()) {
+            self.body_drag = false;
+            self.finish_gizmo(ed, mods.ctrl || mods.alt);
+        }
+
         // ---- drag progress ----
         let snap_p = self.snap.map(|s| s.p);
         let mut after = After::None;
@@ -1257,6 +1269,9 @@ impl Edit3d {
                     if ui.input(|i| i.pointer.primary_released()) {
                         after = if (p - from).length() > 4.0 {
                             After::Box(Rect::from_two_pos(from, p), p.x < from.x)
+                        } else if self.tool == Tool::Select {
+                            // a click: the Select tool's own click picks it
+                            After::Drop
                         } else {
                             After::Click
                         };
@@ -1304,10 +1319,31 @@ impl Edit3d {
 
         // selection box: a press on empty space in the view
         // except a press on the view cube or the section-box grips
-        if self.tool == Tool::Box && self.drag.is_none() && !over_handle && !view.overlay_hover {
+        // the plain left drag on empty space frames a selection (the schemes but the classic one)
+        let frames = self.tool == Tool::Box
+            || (self.tool == Tool::Select
+                && crate::nav_scheme::left_selects(view.nav.hand, crate::nav_scheme::key_nav(ui))
+                && !plan_route::takes_pointer(ed));
+        if frames && self.drag.is_none() && !over_handle && !view.overlay_hover {
             if let Some(p) = pointer {
                 if ui.input(|i| i.pointer.primary_pressed()) {
-                    self.drag = Some(Drag3::Box { from: p });
+                    // the left drag that starts on a selected element moves it on the level plane
+                    // (the snaps and the one undo step of the gizmo); elsewhere it frames
+                    let on_selected = self.tool == Tool::Select
+                        && self.gizmo
+                        && hit.as_ref().is_some_and(|h| self.sel.contains(&h.target));
+                    let body = match (on_selected, origin, ray.as_ref()) {
+                        (true, Some(o), Some(r)) => gizmo::Drag::begin(gizmo::Handle::Plane(2), o, r),
+                        _ => None,
+                    };
+                    match body {
+                        Some(d) => {
+                            self.drag = Some(Drag3::Gizmo { d, x: None });
+                            self.body_drag = true;
+                            self.typing = None;
+                        }
+                        None => self.drag = Some(Drag3::Box { from: p }),
+                    }
                 }
             }
         }

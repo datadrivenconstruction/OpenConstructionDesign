@@ -1,0 +1,8 @@
+# Default scheme after the card: the hint of the buttons and the navigation buttons at the right edge.
+size 1600x1000
+scene tower
+run view.3d
+wait 2
+nav pro
+frames 20
+shot nav_default_hint.png

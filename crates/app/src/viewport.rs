@@ -275,35 +275,60 @@ impl Viewport {
         self.pointer = ui.input(|i| i.pointer.latest_pos());
         self.nav
             .walk_input(ui, &resp, &mut self.camera, scene.bounds.as_ref());
-        let shift = ui.input(|i| i.modifiers.shift);
+        let scheme = crate::nav_scheme::current();
+        crate::nav_scheme::apply_lens(&mut self.camera, &mut self.nav.lens_saved, scheme);
+        let keys = crate::nav_scheme::Keys::read(ui);
+        let shift = keys.shift;
         let d = resp.drag_delta();
         self.released = self.grab.is_some() && resp.drag_stopped();
         if !self.capture {
             self.grab = None;
         }
-        if self.capture && !shift && resp.dragged_by(PointerButton::Primary) {
-            *self.grab.get_or_insert(Vec2::ZERO) += resp.drag_delta();
-        } else if resp.dragged_by(PointerButton::Middle)
-            || (shift && resp.dragged_by(PointerButton::Primary) && !self.capture)
+        let down = crate::nav_scheme::Down {
+            primary: resp.dragged_by(PointerButton::Primary),
+            middle: resp.dragged_by(PointerButton::Middle),
+            secondary: resp.dragged_by(PointerButton::Secondary),
+        };
+        let gesture = crate::nav_scheme::gesture(scheme, down, keys, self.capture, self.nav.hand);
+        match gesture {
+            crate::nav_scheme::Gesture::Tool => *self.grab.get_or_insert(Vec2::ZERO) += d,
+            crate::nav_scheme::Gesture::Pan => self.camera.pan(d.x, d.y, rect.height()),
+            crate::nav_scheme::Gesture::Orbit => {
+                let sel = if self.nav.center_orbit {
+                    scene.focus.or(scene.bounds)
+                } else {
+                    self.highlight.and_then(|r| scene.bounds_of(r))
+                };
+                let hit = self.nav.hover_hit;
+                self.nav.orbit_drag(&mut self.camera, d, hit, sel);
+            }
+            crate::nav_scheme::Gesture::None => {}
+        }
+        // game scheme: W A S D (right button held) and the arrow keys move the view point
+        if scheme == crate::nav_scheme::Scheme::Game
+            && self.nav.walk.is_none()
+            && (resp.hovered() || resp.dragged())
+            && !ui.memory(|m| m.focused().is_some_and(|f| f != resp.id))
         {
-            self.camera.pan(d.x, d.y, rect.height());
-        } else if resp.dragged_by(PointerButton::Primary) && !self.capture {
-            let sel = if self.nav.center_orbit {
-                scene.focus.or(scene.bounds)
-            } else {
-                self.highlight.and_then(|r| scene.bounds_of(r))
-            };
-            let hit = self.nav.hover_hit;
-            self.nav.orbit_drag(&mut self.camera, d, hit, sel);
+            let letters = ui.input(|i| i.pointer.secondary_down());
+            let arrows = self.highlight.is_none();
+            let axes = ui.input(|i| crate::nav_scheme::move_axes(i, letters));
+            let axes = if arrows || letters { axes } else { (0.0, 0.0, 0.0) };
+            if axes != (0.0, 0.0, 0.0) {
+                let dt = ui.input(|i| i.stable_dt);
+                crate::nav_scheme::step_target(&mut self.camera, axes, dt, shift);
+                self.nav.anim = None;
+                ui.ctx().request_repaint();
+            }
         }
         if resp.hovered() || resp.dragged() {
-            let drag = crate::nav_cursor::drag_of(
-                resp.dragged_by(PointerButton::Primary),
-                resp.dragged_by(PointerButton::Middle),
-                shift,
-                self.capture,
-            );
-            if let Some(i) = crate::nav_cursor::cursor_for(drag, shift, self.capture, false) {
+            let drag = if scheme == crate::nav_scheme::Scheme::Classic {
+                crate::nav_cursor::drag_of(down.primary, down.middle, shift, self.capture)
+            } else {
+                crate::nav_scheme::drag_of(gesture)
+            };
+            let ready = if scheme == crate::nav_scheme::Scheme::Classic { shift } else { keys.space };
+            if let Some(i) = crate::nav_cursor::cursor_for(drag, ready, self.capture, false) {
                 ui.ctx().set_cursor_icon(i);
             }
         }

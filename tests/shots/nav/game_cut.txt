@@ -1,0 +1,10 @@
+# Game scheme: weak perspective, the walls between the camera and the storey are off the screen.
+size 1600x1000
+ai-demo scene:house_garage
+ai-apply
+run view.3d
+wait 2
+nav game
+cam -10,-14,13 8,4,3
+frames 30
+shot nav_game_cut.png

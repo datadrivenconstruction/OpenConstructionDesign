@@ -11,6 +11,7 @@ pub mod boxdrag;
 pub mod cube;
 pub mod empty;
 pub mod index_job;
+pub(crate) mod nav_ui;
 pub mod overlay;
 pub mod perf_overlay;
 pub mod saved;
@@ -151,6 +152,22 @@ pub const LABEL_KEYS: &[&str] = &[
     "v3d.views.delete",
     "v3d.views.none",
     "v3d.hint.nav",
+    "v3d.hint.nav_pro",
+    "v3d.hint.nav_game",
+    "v3d.hint.nav_keys",
+    "v3d.nav.orbit",
+    "v3d.nav.orbit_tip",
+    "v3d.nav.pan",
+    "v3d.nav.pan_tip",
+    "v3d.nav.fit",
+    "v3d.nav.fit_tip",
+    "v3d.nav.card_new",
+    "v3d.nav.card_changed",
+    "v3d.nav.card_changed_body",
+    "v3d.nav.card_ok",
+    "v3d.nav.card_game",
+    "v3d.nav.card_classic",
+    "v3d.nav.card_back",
     "v3d.cluster.off_empty",
     "v3d.style",
     "v3d.style.shaded",
@@ -291,12 +308,25 @@ pub struct Nav {
     pub(crate) deco: scene::Deco,
     /// Navigation hint is hidden after the first action in the view.
     pub hint_used: bool,
+    /// A sticky navigation button: the left drag orbits or pans (touchpads, mice without a middle button).
+    pub hand: Option<crate::nav_scheme::Hand>,
+    /// The lens to go back to when the game scheme is left.
+    pub lens_saved: Option<f32>,
+    /// Walls between the camera and the looked-at storey that the game scheme hides on screen only;
+    /// never saved in a view, never in the model.
+    pub auto_hidden: HashSet<Sel>,
+    /// Hidden by the open view or by the game scheme: what the scene is built without.
+    pub hidden_all: HashSet<Sel>,
 }
 
 impl Default for Nav {
     fn default() -> Self {
         Self {
             hint_used: false,
+            hand: None,
+            lens_saved: None,
+            auto_hidden: HashSet::new(),
+            hidden_all: HashSet::new(),
             perf: Default::default(),
             style: VisualStyle::ShadedEdges,
             caps: true,
@@ -378,8 +408,21 @@ impl Nav {
     pub fn set_view_hidden(&mut self, h: HashSet<Sel>) {
         if h != self.view_hidden {
             self.view_hidden = h;
-            self.hidden_rev += 1;
+            self.rebuild_hidden();
         }
+    }
+
+    /// Walls the game scheme takes off the screen for the current camera.
+    pub fn set_auto_hidden(&mut self, h: HashSet<Sel>) {
+        if h != self.auto_hidden {
+            self.auto_hidden = h;
+            self.rebuild_hidden();
+        }
+    }
+
+    fn rebuild_hidden(&mut self) {
+        self.hidden_all = self.view_hidden.union(&self.auto_hidden).copied().collect();
+        self.hidden_rev += 1;
     }
 
     /// Esc is needed by navigation (leaving walk mode): 3D tools do not take it.
@@ -671,6 +714,38 @@ pub fn sel_category(ed: &crate::editor::Editor, s: Sel) -> &'static str {
     }
 }
 
+/// Game scheme: the walls of the active storey that stand between the camera and the point it
+/// looks at are taken off the screen (the far ones stay). Screen only: not in the model,
+/// in print or in a saved view.
+fn game_cut(a: &mut EditorApp) {
+    let on = crate::nav_scheme::current() == crate::nav_scheme::Scheme::Game
+        && a.view.nav.walk.is_none()
+        && !a.view.camera.ortho;
+    if !on {
+        a.view.nav.set_auto_hidden(HashSet::new());
+        return;
+    }
+    let cam = &a.view.camera;
+    let (eye, at) = (cam.eye(), cam.target);
+    let half = f64::from(cam.distance * (cam.fov_y * 0.5).tan() * a.view.nav.aspect.max(1.0)) * 0.9;
+    let segs: Vec<crate::nav_scheme::Seg> = a
+        .ed
+        .walls
+        .iter()
+        .map(|w| crate::nav_scheme::Seg { id: w.id, a: [w.a.x, w.a.y], b: [w.b.x, w.b.y] })
+        .collect();
+    let ids = crate::nav_scheme::near_walls(
+        [f64::from(eye.x), f64::from(eye.y)],
+        [f64::from(at.x), f64::from(at.y)],
+        half,
+        cam.pitch,
+        &segs,
+    );
+    let mut hide: HashSet<Sel> = ids.iter().map(|id| Sel::Wall(*id)).collect();
+    hide.extend(a.ed.openings.iter().filter(|o| ids.contains(&o.wall)).map(|o| Sel::Opening(o.id)));
+    a.view.nav.set_auto_hidden(hide);
+}
+
 /// Frame: strings, units, deferred view actions, level shift, scene decoration.
 /// Called from `prepare_3d` after the base scene is built.
 pub fn sync(app: &mut EditorApp, rs: Option<&RenderState>, t: &crate::ui_kit::Tokens) {
@@ -718,6 +793,7 @@ pub fn sync(app: &mut EditorApp, rs: Option<&RenderState>, t: &crate::ui_kit::To
         }
     }
     app.view.nav.elevation = Some(e);
+    game_cut(app);
     crate::pointcloud::set_scene_z0(e);
     for a in std::mem::take(&mut app.view.nav.pending) {
         saved::apply(app, a);

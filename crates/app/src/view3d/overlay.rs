@@ -272,8 +272,10 @@ pub fn show(
         let acted = ui.rect_contains_pointer(rect)
             && ui.input(|i| i.pointer.any_pressed() || i.smooth_scroll_delta.y != 0.0);
         v.nav.hint_used = acted;
-        if !acted && v.nav.walk.is_none() {
-            let text = v.nav.t("v3d.hint.nav").to_owned();
+        if !acted && v.nav.walk.is_none() && crate::nav_scheme::seen() {
+            let text = v.nav.t(crate::nav_scheme::hint_key()).to_owned();
+            let keys = (crate::nav_scheme::current() != crate::nav_scheme::Scheme::Classic)
+                .then(|| v.nav.t("v3d.hint.nav_keys").to_owned());
             let hint_id = id.with("v3d_hint");
             let base = hint_bottom(rect.bottom() - crate::ai::ui::card::bar_lift(rect), ddc_ui::theme::of(&ctx).d().control);
             let size = ddc_ui::z::on_view_rect(&ctx, hint_id).map(|r| r.size());
@@ -287,7 +289,12 @@ pub fn show(
                 ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), None::<egui::Rect>));
             } else {
                 let r = ddc_ui::z::on_view(&ctx, hint_id, egui::Align2::CENTER_BOTTOM, at, rect, |ui| {
-                    frame(v.dark).show(ui, |ui| ui.label(text));
+                    frame(v.dark).show(ui, |ui| {
+                        ui.label(text);
+                        if let Some(k) = keys {
+                            ui.weak(k);
+                        }
+                    });
                 });
                 ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r)));
             }
@@ -307,6 +314,11 @@ pub fn show(
             p.circle(s, 4.0, ov.plate, Stroke::new(1.6, ov.selection));
         }
     }
+
+    // buttons for a touchpad or a mouse without a middle button; the card about the schemes
+    rects.extend(super::nav_ui::controls(&ctx, id, v, rect));
+    let acted = ui.rect_contains_pointer(rect) && ui.input(|i| i.pointer.any_pressed() || i.smooth_scroll_delta.y != 0.0);
+    rects.extend(super::nav_ui::card(&ctx, id, v, rect, acted));
 
     let hover = ctx.pointer_hover_pos();
     hover.is_some_and(|h| rects.iter().any(|r| r.contains(h)))

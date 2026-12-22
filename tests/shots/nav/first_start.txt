@@ -1,0 +1,8 @@
+# First start: the card with the buttons of the default scheme and the way to another one.
+size 1600x1000
+scene tower
+run view.3d
+wait 2
+nav first
+frames 20
+shot nav_first_start.png

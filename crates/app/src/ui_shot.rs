@@ -72,6 +72,7 @@
 //!   box X1,Y1 X2,Y2   drag a selection box on the plan, model metres
 //!   `shift+`, `ctrl+`, `alt+` before the first argument of at, tap, drag, box, scroll hold the key
 //!   key delete        any egui key name in any case: delete, F5, arrowleft, a
+//!   nav pro|game|classic|first|changed   the mouse scheme; `first`: the first-start card, `changed`: the note for old users
 //!   hide-cats A B    these categories hidden in 3D (window door other ...); none: all shown
 //!   sky PRESET|off    daylight of the realistic 3D style: morning, noon, evening, overcast
 //!   scene NAME        an acceptance scene (`shot_scenes`: tower, complib, all3d...) built in the editor
@@ -95,6 +96,7 @@ pub struct Step {
 
 const SETUP: [&str; 5] = ["size", "scale", "lang", "theme", "open"];
 const ACTIONS: &[&str] = &[
+    "nav",
     "cam",
     "sky",
     "render",
@@ -670,6 +672,21 @@ pub fn run(
                 let at = |a: &str| point3(&Step { arg: a.trim().to_string(), ..s.clone() }, app.ed.elevation);
                 let (eye, tgt) = (at(e)?, at(t)?);
                 look(&mut app.view.camera, eye, tgt);
+            }
+            "nav" => {
+                use crate::nav_scheme as ns;
+                match s.arg.as_str() {
+                    a @ ("pro" | "game" | "classic") => {
+                        app.prefs.nav_scheme = ns::Scheme::parse(a).unwrap_or_default();
+                        ns::set(app.prefs.nav_scheme);
+                    }
+                    a @ ("first" | "changed") => {
+                        app.prefs.nav_seen = false;
+                        app.prefs.nav_existing = a == "changed";
+                        ns::set_notice(false, a == "changed");
+                    }
+                    _ => return Err(err("nav pro|game|classic|first|changed")),
+                }
             }
             "sky" => {
                 app.view.sky = match s.arg.as_str() {
