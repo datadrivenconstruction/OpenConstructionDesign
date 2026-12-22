@@ -448,7 +448,7 @@ fn render_bytes_on(
         renderer.set_fx(Some(fx));
     }
     renderer.chunks.build_all(device);
-    let row = (w * texel).div_ceil(256) * 256;
+    let row = padded_row(w, texel);
     let readback = device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
         size: row as u64 * h as u64,
@@ -530,15 +530,25 @@ fn render_bytes_on(
         .map_err(|e| format!("poll: {e}"))?;
     let rgba = {
         let d = slice.get_mapped_range();
-        let mut out = Vec::with_capacity((w * h * texel) as usize);
-        for y in 0..h as usize {
-            let at = y * row as usize;
-            out.extend_from_slice(&d[at..at + (w * texel) as usize]);
-        }
-        out
+        unpadded(&d, (w, h), texel)
     };
     readback.unmap();
     Ok(rgba)
+}
+
+/// Bytes of a picture row in a readback buffer: the copy wants them in whole steps of 256.
+pub(crate) fn padded_row(w: u32, texel: u32) -> u32 {
+    (w * texel).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
+}
+
+/// The picture of a readback buffer laid out by `padded_row`, rows close together.
+pub(crate) fn unpadded(d: &[u8], (w, h): (u32, u32), texel: u32) -> Vec<u8> {
+    let (row, used) = (padded_row(w, texel) as usize, (w * texel) as usize);
+    let mut out = Vec::with_capacity(used * h as usize);
+    for y in 0..h as usize {
+        out.extend_from_slice(&d[y * row..y * row + used]);
+    }
+    out
 }
 
 fn srgb_to_linear(c: u8) -> f64 {
@@ -563,6 +573,8 @@ mod tests {
         queue: wgpu::Queue,
         r: Renderer,
         size: (u32, u32),
+        /// Size each view is prepared at; a view without an entry takes `size`.
+        sizes: Vec<(u32, u32)>,
         targets: Vec<(wgpu::Texture, wgpu::TextureView, wgpu::TextureView)>,
         class: crate::perf::GpuClass,
         /// Budgets of every view's frames (`None`: from the quality).
@@ -624,15 +636,15 @@ mod tests {
                 );
                 r.set_adapter(&adapter.get_info());
                 r.chunks.build_all(&device);
-                Ok(Views { device, queue, r, size, targets, class, fx: None, sky: None, _soft: soft })
+                Ok(Views { device, queue, r, size, sizes: vec![], targets, class, fx: None, sky: None, _soft: soft })
             })
         }
 
         /// One app frame: the image of every view, RGBA rows.
         fn frame(&mut self, cams: &[OrbitCamera]) -> Vec<Vec<u8>> {
-            let (w, h) = self.size;
-            let aspect = w as f32 / h as f32;
             for (i, cam) in cams.iter().enumerate() {
+                let (w, h) = self.sizes.get(i).copied().unwrap_or(self.size);
+                let aspect = w as f32 / h as f32;
                 self.r.select_view(&self.device, i as u32);
                 self.r.set_fx(self.fx);
                 let mut u = FrameUniforms::new(cam, aspect, None).with_quality(Quality::High);
@@ -643,11 +655,13 @@ mod tests {
                 self.r.prepare(&self.device, &self.queue, &mut enc, &u, (w, h));
                 self.queue.submit([enc.finish()]);
             }
+            let (w, h) = self.size;
+            let row = padded_row(w, 4);
             let bufs: Vec<wgpu::Buffer> = (0..cams.len())
                 .map(|_| {
                     self.device.create_buffer(&wgpu::BufferDescriptor {
                         label: None,
-                        size: u64::from(w * h * 4),
+                        size: u64::from(row) * u64::from(h),
                         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
                         mapped_at_creation: false,
                     })
@@ -685,7 +699,7 @@ mod tests {
                         buffer: &bufs[i],
                         layout: wgpu::TexelCopyBufferLayout {
                             offset: 0,
-                            bytes_per_row: Some(w * 4),
+                            bytes_per_row: Some(row),
                             rows_per_image: Some(h),
                         },
                     },
@@ -698,12 +712,22 @@ mod tests {
                     let s = b.slice(..);
                     s.map_async(wgpu::MapMode::Read, |_| {});
                     self.device.poll(wgpu::PollType::Wait).unwrap();
-                    let v = s.get_mapped_range().to_vec();
+                    let v = unpadded(&s.get_mapped_range(), (w, h), 4);
                     b.unmap();
                     v
                 })
                 .collect()
         }
+    }
+
+    #[test]
+    fn readback_rows_are_padded_and_come_back_close_together() {
+        assert_eq!([padded_row(64, 4), padded_row(65, 4), padded_row(96, 4), padded_row(96, 16)], [256, 512, 512, 1536]);
+        let row = padded_row(96, 4) as usize;
+        let buf: Vec<u8> = (0..3 * row).map(|k| if k % row < 384 { (k / row) as u8 + 1 } else { 0 }).collect();
+        let pic = unpadded(&buf, (96, 3), 4);
+        assert_eq!(pic.len(), 96 * 3 * 4);
+        assert!(pic.chunks(384).zip(1u8..).all(|(r, v)| r.iter().all(|&b| b == v)), "a row holds padding");
     }
 
     /// Three quads, elements 1, 3, 5, along x.
@@ -2316,6 +2340,33 @@ mod tests {
         assert!(diff(&first, &fresh.frame(std::slice::from_ref(&cam)).remove(0)) <= 2, "the first frame has no frame before it");
     }
 
+    /// Chunks that keep arriving do not switch the mirrors of a moving frame off and on.
+    #[test]
+    fn a_loading_model_keeps_the_live_mirrors() {
+        let (s, cam, _) = water_scene();
+        let shot = |live_ssr: bool, loading: bool| {
+            let mut v = Views::new(&s, 1, (96, 96)).ok()?;
+            if !v.r.hdr_available() {
+                return None;
+            }
+            v.sky = Some(crate::style::SkyPreset::Noon);
+            v.fx = live_fx(false, live_ssr);
+            let mut img = vec![];
+            for i in 0..6 {
+                if loading {
+                    v.r.chunks.count_upload();
+                }
+                img = v.frame(std::slice::from_ref(&swing(&cam, i))).remove(0);
+            }
+            Some(img)
+        };
+        let (Some(plain), Some(still), Some(loading)) = (shot(false, false), shot(true, false), shot(true, true)) else {
+            return eprintln!("offscreen skipped: no adapter or no HDR targets");
+        };
+        assert!(diff(&plain, &still) > 8, "the mirrors show");
+        assert!(diff(&still, &loading) <= 2, "the mirrors went out while chunks arrived");
+    }
+
     /// The glow reaches a moving frame: lighter than without, and never darker.
     #[test]
     fn a_moving_frame_glows_around_the_sun_glint() {
@@ -2357,26 +2408,39 @@ mod tests {
         assert!(mean > 2.0 && bad > 0.01, "{mean} {bad}");
     }
 
-    /// Compares `img` with `tests/golden/<name>.rgba` (96 x 96, RGBA). Goldens come from the software
-    /// rasteriser of the checks, so other adapters skip; `DDC_GOLDEN_WRITE=1` writes the file, a missing
-    /// one fails only with `DDC_GOLDEN_REQUIRE=1` (the checks that carry the files).
+    /// Compares `img` with `tests/golden/<name>.rgba` (96 x 96, RGBA). The references come from the
+    /// software rasteriser of the checks, other adapters skip. `DDC_GOLDEN_UPDATE=1` writes them:
+    /// branch-check with `bless` sets it and hands the files over in the artifact `bless`, they
+    /// are looked at and committed. A missing one is reported past the output capture and on the
+    /// run page, and fails with `DDC_GOLDEN_REQUIRE=1`.
     fn golden(name: &str, img: &[u8], class: crate::perf::GpuClass) {
-        let path = format!("{}/tests/golden/{name}.rgba", env!("CARGO_MANIFEST_DIR"));
-        if std::env::var_os("DDC_GOLDEN_WRITE").is_some() && matches!(class, crate::perf::GpuClass::Cpu) {
-            std::fs::create_dir_all(std::path::Path::new(&path).parent().unwrap()).unwrap();
-            return std::fs::write(&path, img).unwrap();
-        }
         if !matches!(class, crate::perf::GpuClass::Cpu) {
             return eprintln!("golden {name} skipped on {class:?}: the files are from the software rasteriser");
         }
+        let path = format!("{}/tests/golden/{name}.rgba", env!("CARGO_MANIFEST_DIR"));
+        if std::env::var_os("DDC_GOLDEN_UPDATE").is_some() {
+            std::fs::create_dir_all(std::path::Path::new(&path).parent().unwrap()).unwrap();
+            return std::fs::write(&path, img).unwrap();
+        }
         let want = match std::fs::read(&path) {
             Ok(w) => w,
-            Err(_) if std::env::var_os("DDC_GOLDEN_REQUIRE").is_none() => return eprintln!("golden {name} missing: DDC_GOLDEN_WRITE=1 writes it"),
-            Err(e) => panic!("golden {path}: {e}"),
+            Err(e) => return golden_missing(name, &e.to_string()),
         };
         assert_eq!(want.len(), img.len(), "{name}: size");
         let (mean, bad) = golden_diff(&want, img);
         assert!(mean <= 2.0 && bad <= 0.01, "{name}: mean step {mean:.2}, {:.2}% of pixels over 12", bad * 100.0);
+    }
+
+    /// The picture was compared with nothing: say so where a green test still shows it.
+    fn golden_missing(name: &str, why: &str) {
+        use std::io::Write;
+        let text = format!("GOLDEN MISSING: {name} was compared with nothing ({why}); run branch-check with bless and commit the file\n");
+        // not eprintln!: the test harness swallows that of a passing test
+        let _ = std::io::stderr().write_all(text.as_bytes());
+        if let Some(page) = std::env::var_os("GITHUB_STEP_SUMMARY") {
+            let _ = std::fs::OpenOptions::new().append(true).create(true).open(page).and_then(|mut f| f.write_all(text.as_bytes()));
+        }
+        assert!(std::env::var_os("DDC_GOLDEN_REQUIRE").is_none(), "{text}");
     }
 
     #[test]

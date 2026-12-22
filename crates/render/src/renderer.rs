@@ -71,6 +71,11 @@ pub struct FrameUniforms {
     /// output paints the sky behind the model), y: bloom share, z: accumulation sample,
     /// w: angular radius of the sun in radians. x, y and z are set by `Renderer::prepare`.
     pub post: [f32; 4],
+    /// View-projection of the frame before (no jitter), for the reflections of a moving frame
+    /// (`POST_LIVE`). Set by `Renderer::prepare`.
+    pub prev_vp: [[f32; 4]; 4],
+    /// x: noise seed of a moving frame's reflections. Set by `Renderer::prepare`.
+    pub live: [f32; 4],
     /// x: crease edges of unselected chunks, y: silhouette in the composite, w: surface detail
     /// of the realistic style. Set by `Renderer::prepare` from `FrameFx`.
     pub fx: [f32; 4],
@@ -91,11 +96,6 @@ pub struct FrameUniforms {
     pub tone: [f32; 4],
     /// Picture settings of the realistic style (`grade::Grade`, set by `with_grade`); zero: none.
     pub grade: [[f32; 4]; 5],
-    /// View-projection of the frame before (no jitter), for the reflections of a moving frame
-    /// (`POST_LIVE`). Set by `Renderer::prepare`.
-    pub prev_vp: [[f32; 4]; 4],
-    /// x: noise seed of a moving frame's reflections. Set by `Renderer::prepare`.
-    pub live: [f32; 4],
 }
 
 /// Exposure of the realistic style before its tone curve: its sun and sky add up brighter than
@@ -225,6 +225,8 @@ impl FrameUniforms {
             room: [[0.0; 4]; crate::room::ROWS],
             sun: [crate::sky::SUN_DEFAULT[0], crate::sky::SUN_DEFAULT[1], crate::sky::SUN_DEFAULT[2], 1.0],
             post: [0.0, 0.0, 0.0, crate::accum::SUN_RADIUS],
+            prev_vp: [[0.0; 4]; 4],
+            live: [0.0; 4],
             fx: [1.0, 1.0, 0.0, 1.0],
             sel_n: [0, crate::selset::ROW, 0, 0],
             wind: [0.0; 4],
@@ -232,8 +234,6 @@ impl FrameUniforms {
             look: [1.0, 1.0, 0.0, 0.0],
             tone: [1.0, 0.0, 0.0, 0.0],
             grade: [[0.0; 4]; 5],
-            prev_vp: [[0.0; 4]; 4],
-            live: [0.0; 4],
         }
     }
     /// Shifts the projection by a sub-pixel amount (pixels, y up) for frame accumulation.
@@ -586,7 +586,7 @@ struct Frame {
     /// else makes its light differ (content generations, look, exposure).
     prev_ok: bool,
     prev_vp: [[f32; 4]; 4],
-    prev_gen: (u64, u64, u32),
+    prev_gen: (u64, u32),
     prev_look: [[f32; 4]; 7],
 }
 
@@ -1925,7 +1925,7 @@ impl Renderer {
                 last_k: 0,
                 prev_ok: false,
                 prev_vp: [[0.0; 4]; 4],
-                prev_gen: (0, 0, 0),
+                prev_gen: (0, 0),
                 prev_look: [[0.0; 4]; 7],
             }
         });
@@ -2211,7 +2211,8 @@ impl Renderer {
         }
         // the buffers alternate from frame to frame (a moving frame has no sample parity): this frame
         // writes the one the last frame did not
-        let gens = (self.chunks.generation(), self.chunks.upload_epoch(), self.sel.generation());
+        // chunks still arriving do not count: the mirrors would go out with every upload of a loading model
+        let gens = (self.chunks.generation(), self.sel.generation());
         let (wk, live_ssr) = match self.frame.as_ref() {
             Some(f) => (
                 1 - f.last_k as usize,

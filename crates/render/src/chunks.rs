@@ -1587,6 +1587,11 @@ impl Chunks {
     pub fn upload_epoch(&self) -> u64 {
         self.epoch
     }
+    /// As if one more chunk had just arrived.
+    #[cfg(test)]
+    pub(crate) fn count_upload(&mut self) {
+        self.epoch += 1;
+    }
     pub fn total_triangles(&self) -> u64 {
         self.total_tris
     }

@@ -18,6 +18,8 @@ struct U {
     room: array<vec4<f32>, 13>, // indoors: x panes, y bounced share, z exposure, w share (0 outdoors); per pane (centre, area), (normal, 0)
     sun: vec4<f32>,         // xyz: sunlight of the realistic style (linear), w: exposure factor (CPU side)
     post: vec4<f32>,        // x: flags 1 HDR faces, 2 painted sky, 4 reflections, 8 reflections read the frame before; y: bloom share, z: accumulation sample, w: sun radius
+    prev_vp: mat4x4<f32>,   // view-projection of the frame before (reflections of a moving frame)
+    live: vec4<f32>,        // x: noise seed of a moving frame's reflections
     fx: vec4<f32>,          // x: edges of unselected chunks, y: silhouette, w: surface detail
     sel_n: vec4<u32>,       // x: ranges in sel_tex (0: sel.xy alone), y: texels per row, z: generation
     wind: vec4<f32>,        // x: foliage sway, m at 10 m (0: still), y: time, s, z: 1 no image relief (lite level)
@@ -25,8 +27,6 @@ struct U {
     look: vec4<f32>,        // x: edge width in pixels, y: normal-edge weight, z: penumbra, w: edge smoothing on
     tone: vec4<f32>,        // x: exposure before the tone curve (realistic), y: sun below the horizon, z: 1 / bloom levels, w: realistic style
     grade: array<vec4<f32>, 5>, // picture settings (`grade.rs`): white balance gains, curve; contrast, saturation, vignette, on; exposure and lens (CPU side); occlusion reach and strength (0: 1)
-    prev_vp: mat4x4<f32>,   // view-projection of the frame before (reflections of a moving frame)
-    live: vec4<f32>,        // x: noise seed of a moving frame's reflections
 };
 @group(0) @binding(0) var<uniform> u: U;
 // whole selection: sorted merged [start, end) element ranges, one per texel, rows of sel_n.y
