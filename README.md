@@ -75,7 +75,8 @@ page (see [Security](#security)).
    view looks broken, start `ddc-app --safe-graphics`.
 2. **Describe what you need** in the AI tab, for example *"two-storey house, 120 m², three
    bedrooms"*, using your own provider or a local model, or draw walls, floors and roofs by hand
-   from the ribbon. Without AI, the **Generate** tab builds a model from a short brief.
+   from the ribbon. Without AI, `ddc gen --brief brief.json --out model.ddc` builds a
+   model from a brief file.
 3. **Check the preview, press Apply**, then export IFC, PDF sheets or an XLSX estimate workbook,
    or publish the model to OpenConstructionERP for pricing.
 

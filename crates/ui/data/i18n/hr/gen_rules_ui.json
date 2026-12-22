@@ -30,7 +30,7 @@
  "gen.no": "Ne",
  "gen.none": "U modelu nema generiranog projekta",
  "gen.none_found": "Nema odgovarajućih pravila",
- "gen.none_hint": "Generirajte projekt pomoću AI pomoćnika, zatim ovdje podesite njegova pravila.",
+ "gen.none_hint": "Generator radi bez AI-ja: naredba ddc gen --brief brief.json --out model.ddc izrađuje projekt iz datoteke s projektnim zadatkom. I AI pomoćnik može izraditi projekt prema vašem opisu.",
  "gen.penalty": "Kazna {value}",
  "gen.preview": "Prikaži promjene: {n}",
  "gen.range": "Raspon {range}",

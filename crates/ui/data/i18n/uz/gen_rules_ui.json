@@ -30,7 +30,7 @@
  "gen.no": "Yo'q",
  "gen.none": "Bu modelda yaratilgan loyiha yo'q",
  "gen.none_found": "Mos qoida yo'q",
- "gen.none_hint": "AI yordamchisi bilan loyiha yarating, so'ng uning qoidalarini shu yerda sozlang.",
+ "gen.none_hint": "Generator AI'siz ishlaydi: ddc gen --brief brief.json --out model.ddc buyrug'i topshiriq faylidan loyiha yaratadi. AI yordamchisi ham tavsifingiz bo'yicha loyiha yarata oladi.",
  "gen.penalty": "Jarima {value}",
  "gen.preview": "{n} ta o'zgarishni ko'rsatish",
  "gen.range": "Diapazon {range}",

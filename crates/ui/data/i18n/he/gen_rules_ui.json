@@ -30,7 +30,7 @@
  "gen.no": "לא",
  "gen.none": "אין פרויקט שנוצר במודל הזה",
  "gen.none_found": "אין כלל מתאים",
- "gen.none_hint": "צור פרויקט בעזרת עוזר ה-AI, ואז כוונן כאן את הכללים שלו.",
+ "gen.none_hint": "המחולל פועל בלי AI: הפקודה ddc gen --brief brief.json --out model.ddc בונה פרויקט מקובץ דרישות. גם עוזר ה-AI יכול לבנות פרויקט לפי התיאור שלך.",
  "gen.penalty": "קנס {value}",
  "gen.preview": "הצג {n} שינויים",
  "gen.range": "טווח {range}",

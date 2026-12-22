@@ -30,7 +30,7 @@
  "gen.no": "Nee",
  "gen.none": "Geen gegenereerd project in dit model",
  "gen.none_found": "Geen passende regels",
- "gen.none_hint": "Genereer een project met de AI-assistent en stel daarna hier de regels in.",
+ "gen.none_hint": "De generator werkt zonder AI: de opdracht ddc gen --brief brief.json --out model.ddc maakt een project van een bestand met het programma van eisen. De AI-assistent kan er ook een maken op basis van uw beschrijving.",
  "gen.penalty": "Straf {value}",
  "gen.preview": "Wijzigingen tonen: {n}",
  "gen.range": "Bereik {range}",

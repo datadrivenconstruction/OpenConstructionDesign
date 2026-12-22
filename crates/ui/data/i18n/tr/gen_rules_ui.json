@@ -30,7 +30,7 @@
  "gen.no": "Hayır",
  "gen.none": "Bu modelde üretilmiş proje yok",
  "gen.none_found": "Eşleşen kural yok",
- "gen.none_hint": "YZ asistanıyla bir proje üretin, sonra kurallarını buradan ayarlayın.",
+ "gen.none_hint": "Üretici YZ olmadan çalışır: ddc gen --brief brief.json --out model.ddc komutu bir ihtiyaç programı dosyasından proje oluşturur. YZ asistanı da açıklamanıza göre proje oluşturabilir.",
  "gen.penalty": "Ceza {value}",
  "gen.preview": "{n} değişikliği önizle",
  "gen.range": "Aralık {range}",

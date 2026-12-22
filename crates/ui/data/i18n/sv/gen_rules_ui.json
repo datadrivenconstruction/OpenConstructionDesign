@@ -30,7 +30,7 @@
  "gen.no": "Nej",
  "gen.none": "Det finns inget genererat projekt i modellen",
  "gen.none_found": "Inga regler matchar",
- "gen.none_hint": "Generera ett projekt med AI-assistenten och justera sedan dess regler här.",
+ "gen.none_hint": "Generatorn fungerar utan AI: kommandot ddc gen --brief brief.json --out model.ddc skapar ett projekt från en fil med byggprogrammet. AI-assistenten kan också skapa ett utifrån din beskrivning.",
  "gen.penalty": "Straff {value}",
  "gen.preview": "Visa {n} ändringar",
  "gen.range": "Intervall {range}",

@@ -30,7 +30,7 @@
  "gen.no": "否",
  "gen.none": "该模型中没有生成的项目",
  "gen.none_found": "没有匹配的规则",
- "gen.none_hint": "用 AI 助手生成项目，然后在此调整其规则。",
+ "gen.none_hint": "生成器无需 AI 即可工作：命令 ddc gen --brief brief.json --out model.ddc 根据任务书文件创建项目。AI 助手也可以根据您的描述创建项目。",
  "gen.penalty": "罚分 {value}",
  "gen.preview": "预览 {n} 处更改",
  "gen.range": "范围 {range}",

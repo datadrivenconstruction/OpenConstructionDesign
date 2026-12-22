@@ -30,7 +30,7 @@
  "gen.no": "Nem",
  "gen.none": "A modellben nincs generált projekt",
  "gen.none_found": "Nincs egyező szabály",
- "gen.none_hint": "Generáljon projektet az MI-asszisztenssel, majd itt hangolja be a szabályait.",
+ "gen.none_hint": "A generátor MI nélkül is működik: a(z) ddc gen --brief brief.json --out model.ddc parancs egy tervezési programot tartalmazó fájlból készít projektet. Az MI-asszisztens is készíthet projektet az Ön leírása alapján.",
  "gen.penalty": "Büntetés: {value}",
  "gen.preview": "{n} módosítás előnézete",
  "gen.range": "Tartomány: {range}",

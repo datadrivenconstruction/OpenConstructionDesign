@@ -30,7 +30,7 @@
  "gen.no": "いいえ",
  "gen.none": "このモデルに生成されたプロジェクトはありません",
  "gen.none_found": "一致する規則はありません",
- "gen.none_hint": "AIアシスタントでプロジェクトを生成してから、ここで規則を調整してください。",
+ "gen.none_hint": "ジェネレーターは AI なしで動作します。コマンド ddc gen --brief brief.json --out model.ddc は条件ファイルからプロジェクトを作成します。AIアシスタントも説明からプロジェクトを作成できます。",
  "gen.penalty": "ペナルティ {value}",
  "gen.preview": "変更をプレビュー: {n} 件",
  "gen.range": "範囲 {range}",

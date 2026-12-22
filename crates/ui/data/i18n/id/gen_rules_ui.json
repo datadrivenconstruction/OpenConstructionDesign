@@ -30,7 +30,7 @@
  "gen.no": "Tidak",
  "gen.none": "Tidak ada proyek yang dihasilkan di model ini",
  "gen.none_found": "Tidak ada aturan yang cocok",
- "gen.none_hint": "Hasilkan proyek dengan asisten AI, lalu atur aturannya di sini.",
+ "gen.none_hint": "Generator bekerja tanpa AI: perintah ddc gen --brief brief.json --out model.ddc membuat proyek dari berkas ringkasan. Asisten AI juga dapat membuat proyek dari deskripsi Anda.",
  "gen.penalty": "Penalti {value}",
  "gen.preview": "Pratinjau {n} perubahan",
  "gen.range": "Rentang {range}",

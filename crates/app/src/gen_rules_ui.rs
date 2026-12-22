@@ -770,6 +770,16 @@ mod tests {
         json!({"typology": "office", "floors": 2})
     }
 
+    /// An empty window names the way that needs no AI model, in every language.
+    #[test]
+    fn the_empty_hint_names_the_command_without_ai() {
+        let cat = Catalog::new(ddc_ui::i18n::Lang::En);
+        for &l in ddc_ui::i18n::Lang::ALL {
+            let text = cat.t_in(l, "gen.none_hint");
+            assert!(text.contains("ddc gen --brief brief.json --out model.ddc"), "{}: {text}", l.code());
+        }
+    }
+
     #[test]
     fn steps_follow_the_range() {
         let d = rules::def("grid.span").unwrap();

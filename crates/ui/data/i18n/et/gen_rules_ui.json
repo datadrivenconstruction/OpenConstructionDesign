@@ -30,7 +30,7 @@
  "gen.no": "Ei",
  "gen.none": "Selles mudelis ei ole genereeritud projekti",
  "gen.none_found": "Ükski reegel ei sobi",
- "gen.none_hint": "Genereerige AI-abilise abil projekt ja seadistage siin selle reegleid.",
+ "gen.none_hint": "Generaator töötab ilma AI-ta: käsk ddc gen --brief brief.json --out model.ddc loob projekti lähteülesande failist. Ka AI-abiline saab luua projekti teie kirjelduse järgi.",
  "gen.penalty": "Karistus {value}",
  "gen.preview": "Näita muudatusi: {n}",
  "gen.range": "Vahemik {range}",

@@ -30,7 +30,7 @@
  "gen.no": "Nie",
  "gen.none": "W tym modelu nie ma wygenerowanego projektu",
  "gen.none_found": "Brak pasujących reguł",
- "gen.none_hint": "Wygeneruj projekt z asystentem AI, a potem dostrój tutaj jego reguły.",
+ "gen.none_hint": "Generator działa bez AI: polecenie ddc gen --brief brief.json --out model.ddc tworzy projekt z pliku z założeniami. Projekt na podstawie opisu może też utworzyć asystent AI.",
  "gen.penalty": "Kara {value}",
  "gen.preview": "Pokaż zmiany: {n}",
  "gen.range": "Zakres {range}",

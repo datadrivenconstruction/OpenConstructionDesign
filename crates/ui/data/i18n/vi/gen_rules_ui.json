@@ -30,7 +30,7 @@
  "gen.no": "Không",
  "gen.none": "Không có dự án đã tạo trong mô hình này",
  "gen.none_found": "Không có quy tắc phù hợp",
- "gen.none_hint": "Tạo dự án bằng trợ lý AI, sau đó tinh chỉnh quy tắc tại đây.",
+ "gen.none_hint": "Trình tạo hoạt động không cần AI: lệnh ddc gen --brief brief.json --out model.ddc tạo dự án từ tệp yêu cầu. Trợ lý AI cũng có thể tạo dự án từ mô tả của bạn.",
  "gen.penalty": "Phạt {value}",
  "gen.preview": "Xem trước {n} thay đổi",
  "gen.range": "Khoảng {range}",

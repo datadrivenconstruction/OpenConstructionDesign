@@ -30,7 +30,7 @@
  "gen.no": "Nein",
  "gen.none": "Kein erzeugtes Projekt in diesem Modell",
  "gen.none_found": "Keine passende Regel",
- "gen.none_hint": "Erzeugen Sie ein Projekt mit dem KI-Assistenten und passen Sie dann hier seine Regeln an.",
+ "gen.none_hint": "Der Generator funktioniert ohne KI: Der Befehl ddc gen --brief brief.json --out model.ddc erzeugt ein Projekt aus einer Datei mit den Vorgaben. Auch der KI-Assistent kann eines nach Ihrer Beschreibung erzeugen.",
  "gen.penalty": "Strafe {value}",
  "gen.preview": "{n} Änderungen anzeigen",
  "gen.range": "Bereich {range}",

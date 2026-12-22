@@ -30,7 +30,7 @@
  "gen.no": "No",
  "gen.none": "Nel modello non c'è nessun progetto generato",
  "gen.none_found": "Nessuna regola corrisponde",
- "gen.none_hint": "Genera un progetto con l'assistente IA, poi regola qui le sue regole.",
+ "gen.none_hint": "Il generatore funziona senza IA: il comando ddc gen --brief brief.json --out model.ddc crea un progetto da un file con i requisiti. Anche l'assistente IA può crearne uno dalla tua descrizione.",
  "gen.penalty": "Penalità {value}",
  "gen.preview": "Anteprima di {n} modifiche",
  "gen.range": "Intervallo {range}",

@@ -30,7 +30,7 @@
  "gen.no": "Hindi",
  "gen.none": "Walang nabuong proyekto sa modelong ito",
  "gen.none_found": "Walang tumutugmang rule",
- "gen.none_hint": "Bumuo ng proyekto gamit ang AI assistant, saka i-tune dito ang mga rule nito.",
+ "gen.none_hint": "Gumagana ang generator nang walang AI: ang command na ddc gen --brief brief.json --out model.ddc ay bumubuo ng proyekto mula sa brief file. Makakabuo rin ang AI assistant ng proyekto mula sa iyong paglalarawan.",
  "gen.penalty": "Parusa {value}",
  "gen.preview": "Ipakita ang {n} pagbabago",
  "gen.range": "Saklaw {range}",

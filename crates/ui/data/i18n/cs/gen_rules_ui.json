@@ -30,7 +30,7 @@
  "gen.no": "Ne",
  "gen.none": "V tomto modelu není žádný vygenerovaný projekt",
  "gen.none_found": "Žádné odpovídající pravidlo",
- "gen.none_hint": "Vygenerujte projekt pomocí AI asistenta a poté zde doladěte jeho pravidla.",
+ "gen.none_hint": "Generátor funguje bez AI: příkaz ddc gen --brief brief.json --out model.ddc vytvoří projekt ze souboru se zadáním. Projekt podle vašeho popisu umí vytvořit i AI asistent.",
  "gen.penalty": "Penalizace {value}",
  "gen.preview": "Zobrazit změny: {n}",
  "gen.range": "Rozsah {range}",

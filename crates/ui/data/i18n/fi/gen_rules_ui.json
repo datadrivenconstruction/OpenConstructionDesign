@@ -30,7 +30,7 @@
  "gen.no": "Ei",
  "gen.none": "Tässä mallissa ei ole luotua hanketta",
  "gen.none_found": "Ei sopivia sääntöjä",
- "gen.none_hint": "Luo hanke tekoälyavustajalla ja säädä sen sääntöjä täällä.",
+ "gen.none_hint": "Generaattori toimii ilman tekoälyä: komento ddc gen --brief brief.json --out model.ddc luo hankkeen lähtötietotiedostosta. Myös tekoälyavustaja voi luoda hankkeen kuvauksesi perusteella.",
  "gen.penalty": "Sakko {value}",
  "gen.preview": "Esikatsele {n} muutosta",
  "gen.range": "Alue {range}",

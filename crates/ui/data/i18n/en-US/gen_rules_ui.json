@@ -30,7 +30,7 @@
  "gen.no": "No",
  "gen.none": "No generated project in this model",
  "gen.none_found": "No rule matches",
- "gen.none_hint": "Generate a project with the AI assistant, then tune its rules here.",
+ "gen.none_hint": "The generator works without AI: ddc gen --brief brief.json --out model.ddc builds a project from a brief file. The AI assistant can also build one from your description.",
  "gen.penalty": "Penalty {value}",
  "gen.preview": "Preview {n} changes",
  "gen.range": "Range {range}",
