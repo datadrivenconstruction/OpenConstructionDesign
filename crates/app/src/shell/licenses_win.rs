@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! About facts and the open-source licenses window. The facts are plain data (`about_lines`) so
 //! the settings page, the copy button and the tests share one list; the licenses window shows
 //! `data/licenses.txt` (`name|version|license` per line, regenerated from the lock file).

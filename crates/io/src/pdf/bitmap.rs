@@ -170,7 +170,9 @@ pub(crate) fn picture(sheet: &Sheet, px_per_mm: f64) -> PdfImage {
         }
     }
     for it in &sheet.items {
-        match it {
+        let it = it.flattened();
+        match it.as_ref() {
+            Item::Arc { .. } => {}
             Item::Polyline { pts, closed, weight_mm, rgb, .. } => {
                 pts.windows(2).for_each(|p| c.line(p[0], p[1], *weight_mm, *rgb));
                 if let (true, Some(a), Some(b)) = (*closed, pts.last(), pts.first()) {

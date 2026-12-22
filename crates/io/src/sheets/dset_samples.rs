@@ -16,6 +16,8 @@ pub enum Sample {
     Block,
     Office,
     Hall,
+    /// Not in `ALL`: the four of `ALL` are what the set tests walk; the school is for pictures.
+    School,
 }
 
 impl Sample {
@@ -27,11 +29,12 @@ impl Sample {
             Sample::Block => "block",
             Sample::Office => "office",
             Sample::Hall => "hall",
+            Sample::School => "school",
         }
     }
 
     pub fn parse(s: &str) -> Option<Sample> {
-        Self::ALL.into_iter().find(|x| x.key() == s)
+        Self::ALL.into_iter().chain([Sample::School]).find(|x| x.key() == s)
     }
 }
 
@@ -336,6 +339,27 @@ fn office() -> Plan {
     }
 }
 
+fn school() -> Plan {
+    let mut inner = vec![((0.0, 5.5), (30.0, 5.5)), ((0.0, 8.5), (30.0, 8.5))];
+    for x in [7.5, 15.0, 22.5] {
+        inner.push(((x, 0.0), (x, 5.5)));
+    }
+    for x in [7.5, 15.0, 22.5] {
+        inner.push(((x, 8.5), (x, 14.0)));
+    }
+    let mut openings = vec![(3, "door", 7.0, 1.5, 2.1)];
+    let mut rooms = vec![("Corridor", (15.0, 7.0))];
+    for x in [3.75, 11.25, 18.75, 26.25] {
+        openings.push((0, "window", x, 2.4, 1.5));
+        openings.push((2, "window", x, 2.4, 1.5));
+        openings.push((4, "door", x, 0.9, 2.1));
+        openings.push((5, "door", x, 0.9, 2.1));
+        rooms.push(("Classroom", (x, 2.75)));
+        rooms.push(("Classroom", (x, 11.25)));
+    }
+    Plan { size: (30.0, 14.0), inner, openings, rooms, stair: None }
+}
+
 fn hall() -> Plan {
     Plan {
         size: (36.0, 18.0),
@@ -364,6 +388,7 @@ pub fn sample_into(m: &mut Model, s: Sample) -> Result<Vec<i64>, Error> {
         Sample::Block => (block(), 4, 3.0, "Apartment block"),
         Sample::Office => (office(), 3, 3.3, "Office building"),
         Sample::Hall => (hall(), 1, 7.0, "Storage hall"),
+        Sample::School => (school(), 2, 3.6, "School"),
     };
     let mut levels = vec![];
     for k in 0..=floors {
@@ -381,7 +406,7 @@ pub fn sample_into(m: &mut Model, s: Sample) -> Result<Vec<i64>, Error> {
     roof(m, &t, levels[floors], plan.size, (s == Sample::House).then_some(35.0))?;
     site(m, w, d)?;
     match s {
-        Sample::House => {}
+        Sample::House | Sample::School => {}
         Sample::Block => {
             for (k, &lv) in levels[..floors].iter().enumerate() {
                 let z = k as f64 * h + 0.2;
@@ -413,4 +438,22 @@ pub fn sample_into(m: &mut Model, s: Sample) -> Result<Vec<i64>, Error> {
         ..Default::default()
     })?;
     Ok(levels)
+}
+
+#[cfg(test)]
+mod school_tests {
+    use super::*;
+
+    #[test]
+    fn the_school_has_two_storeys_of_classrooms_around_a_corridor_and_is_found_by_its_key() {
+        assert_eq!(Sample::parse("school"), Some(Sample::School));
+        assert!(!Sample::ALL.contains(&Sample::School), "the set tests walk ALL");
+        let mut m = Model::open(":memory:").unwrap();
+        let levels = sample_into(&mut m, Sample::School).unwrap();
+        assert_eq!(levels.len(), 3, "two storeys and the roof level");
+        for lv in &levels[..2] {
+            let n: i64 = m.sql().query_row("SELECT count(*) FROM room WHERE level=?1", [lv], |r| r.get(0)).unwrap();
+            assert_eq!(n, 9, "eight classrooms and the corridor");
+        }
+    }
 }

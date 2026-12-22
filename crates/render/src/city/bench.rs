@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! City benchmark: a generated city, camera paths through it (orbit, flyover, street with fast
 //! turns, dive from the whole city to one building), frame time to completion on the GPU and the
 //! memory of the city layer. `examples/city_bench.rs` checks the budgets.

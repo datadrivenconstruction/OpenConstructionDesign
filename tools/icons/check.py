@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 """Checks the generated set the way crates/ui tests do, and draws a contact sheet.
 
 Usage: python tools/icons/check.py [--sheet out.png] [--only a,b] [--zoom 4]

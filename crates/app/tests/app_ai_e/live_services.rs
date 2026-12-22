@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Live scenarios for generated electrical and water services: the real provider reads a brief,
 //! drafts the project with `services`, Apply writes it, and the built model is checked as an
 //! engineer would: clean networks, every wet fixture joined, every circuit sized.

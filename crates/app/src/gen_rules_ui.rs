@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! `gen.rules` ("Generation rules"): the rules of the generated project in one window. Rules by
 //! group with search, each with its value in range, unit, tier and weight, lock and the layer it
 //! came from; why the selected element is as it is; a conflict with one-click fixes; variants side

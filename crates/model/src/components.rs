@@ -898,66 +898,56 @@ fn build_all(jobs: &[((i64, String), Arc<Family>, Arc<Resolved>)]) -> Vec<Option
     each_job(jobs, build_one)
 }
 
-/// `one` of every job, in order, on as many threads as the kernel uses (each result depends on its
-/// own job only, so it does not depend on the count). The listener of the caller hears how many
-/// are done. The browser has no threads to spawn: it goes through the jobs in order.
+#[cfg(test)]
+thread_local! {
+    /// Threads (caller included) every [`each_job`] of this thread runs on, past the budget.
+    static FORCE_THREADS: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+
+/// Runs `f` with every [`each_job`] of this thread on exactly `n` threads: tests set no global.
+#[cfg(test)]
+fn with_threads<T>(n: usize, f: impl FnOnce() -> T) -> T {
+    let old = FORCE_THREADS.replace(Some(n));
+    let r = f();
+    FORCE_THREADS.set(old);
+    r
+}
+
+/// `one` of every job, in order, on the caller plus the threads spare in the process budget
+/// ([`ddc_geom::pool`], capped by the kernel thread count); a short list stays on the caller.
 fn each_job<J: Sync, R: Send>(jobs: &[J], one: impl Fn(&J) -> R + Sync) -> Vec<R> {
+    #[cfg(test)]
+    if let Some(n) = FORCE_THREADS.get() {
+        return each_job_on(jobs, n.saturating_sub(1), one);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let cap = ddc_geom::layered::threads().saturating_sub(1);
+    #[cfg(target_arch = "wasm32")]
+    let cap = 0;
+    let lease = ddc_geom::pool::lease_for(jobs.len(), cap);
+    each_job_on(jobs, lease.count(), one)
+}
+
+/// `one` of every job, in order, on the caller plus `extra` threads (each result depends on its
+/// own job only, so not on `extra`). The listener of the caller hears how many are done.
+fn each_job_on<J: Sync, R: Send>(jobs: &[J], extra: usize, one: impl Fn(&J) -> R + Sync) -> Vec<R> {
     let (tick, done) = (crate::tick::current(), std::sync::atomic::AtomicUsize::new(0));
     let total = jobs.len();
     if let Some(t) = &tick {
         t("comp", 0, total as u64);
     }
-    let told = || {
+    #[cfg(target_arch = "wasm32")]
+    let extra = 0;
+    #[cfg(test)]
+    LAST_BUILD.set((total, 1 + extra.min(total.saturating_sub(1))));
+    ddc_geom::pool::each(jobs, extra, |j| {
+        let r = one(j);
         let n = done.fetch_add(1, Ordering::Relaxed) + 1;
         if let Some(t) = &tick {
             t("comp", n as u64, total as u64);
         }
-    };
-    #[cfg(target_arch = "wasm32")]
-    let threads = 1;
-    #[cfg(not(target_arch = "wasm32"))]
-    let threads = ddc_geom::layered::threads().min(total);
-    #[cfg(test)]
-    LAST_BUILD.set((total, threads.max(1)));
-    if threads <= 1 {
-        return jobs
-            .iter()
-            .map(|j| {
-                let r = one(j);
-                told();
-                r
-            })
-            .collect();
-    }
-    // workers see the caller's cancel token (it is per thread)
-    let tok = ddc_geom::cancel::current();
-    let tok = tok.as_ref();
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let (next, one, told) = (&next, &one, &told);
-    let mut out: Vec<(usize, R)> = std::thread::scope(|sc| {
-        let work: Vec<_> = (0..threads)
-            .map(|_| {
-                sc.spawn(move || {
-                    ddc_geom::cancel::adopt(tok, || {
-                        let mut own = vec![];
-                        loop {
-                            let i = next.fetch_add(1, Ordering::Relaxed);
-                            if i >= total {
-                                break own;
-                            }
-                            own.push((i, one(&jobs[i])));
-                            told();
-                        }
-                    })
-                })
-            })
-            .collect();
-        work.into_iter()
-            .flat_map(|w| w.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
-            .collect()
-    });
-    out.sort_by_key(|r| r.0);
-    out.into_iter().map(|r| r.1).collect()
+        r
+    })
 }
 
 /// Snapshots and deletes the instances held by a host (`col` = host_wall | host_slab | host_ceiling).
@@ -1899,6 +1889,59 @@ impl Model {
         Ok(out)
     }
 
+    /// Cut fills of a level's components at `cut_height` above the level: every visible body of
+    /// a component cut on its own, with that body's material, outlines with arcs recovered.
+    pub fn components_cut(&self, level: i64, lod: Lod, cut_height: f64) -> Result<Vec<ViewPrim>, Error> {
+        let elev: f64 = self
+            .db
+            .query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| r.get(0))
+            .optional()?
+            .unwrap_or(0.0);
+        let z = elev + cut_height;
+        let mut cache = Cache::default();
+        let mut built: HashMap<(i64, String), Option<Arc<Built>>> = HashMap::new();
+        let rows: Vec<(i64, i64, String, Placement)> = {
+            let mut st = self.db.prepare_cached(
+                "SELECT c.id, c.ctype, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), q.wx, q.wy, q.wz, q.wrot, q.wmirror, c.tilt FROM comp c \
+                 JOIN comp_qty q ON q.comp=c.id WHERE c.level=?1 AND c.host_ceiling IS NULL AND q.z0 <= ?2 AND q.z1 >= ?2 ORDER BY c.id",
+            )?;
+            let v = st
+                .query_map(params![level, z], |r| {
+                    Ok((
+                        r.get(0)?,
+                        r.get(1)?,
+                        r.get(2)?,
+                        Placement {
+                            origin: (r.get(3)?, r.get(4)?, r.get(5)?),
+                            rotation: r.get(6)?,
+                            mirror: r.get::<_, i64>(7)? != 0,
+                            tilt: tilt_parse(r.get(8)?),
+                        },
+                    ))
+                })?
+                .collect::<Result<_, _>>()?;
+            v
+        };
+        let mut out = vec![];
+        for (id, ctype, vals, p) in rows {
+            let k = (ctype, vals);
+            let b = match built.get(&k) {
+                Some(b) => b.clone(),
+                None => {
+                    let b = match cache.resolve(&self.db, ctype, &k.1)? {
+                        Some(r) => cache.ctype(&self.db, ctype)?.0.build_lenient_shown(&r, lod).ok().map(|(b, _)| Arc::new(b)),
+                        None => None,
+                    };
+                    built.insert(k, b.clone());
+                    b
+                }
+            };
+            let Some(b) = b else { continue };
+            out.extend(part_cuts(&b, &p, z, id));
+        }
+        Ok(out)
+    }
+
     /// Plants placed in the model as world-space bodies for sections and elevations: the
     /// crown and trunk of every tree, shrub and hedge, cut or seen like any other body. Coarse
     /// when there are many of them; other components stay out of the views.
@@ -1926,6 +1969,28 @@ impl Model {
                 })
                 .collect();
             out.push(("comp", i.id, String::new(), ddc_geom::mesh::Mesh { positions, triangles: m.triangles.clone(), face_of: m.face_of.clone() }));
+        }
+        Ok(out)
+    }
+
+    /// Free-standing components other than plants for sections and elevations. A door or a window
+    /// in a wall is drawn by the wall's opening.
+    pub(crate) fn comp_bodies(&self) -> Result<crate::comp_seen::CompBodies, Error> {
+        let mut out = crate::comp_seen::CompBodies::default();
+        let free: std::collections::HashSet<i64> = {
+            let mut st = self.db.prepare_cached("SELECT id FROM comp WHERE host_wall IS NULL")?;
+            let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+            v
+        };
+        if free.is_empty() {
+            return Ok(out);
+        }
+        let mut cache = Cache::default();
+        out.scene = self.component_scene(Lod::Medium, None)?;
+        for (k, i) in out.scene.instances.iter().enumerate() {
+            if free.contains(&i.id) && cache.ctype(&self.db, i.ctype).is_ok_and(|(f, _)| !is_plant(&f)) {
+                out.shown.push(k);
+            }
         }
         Ok(out)
     }
@@ -2179,6 +2244,60 @@ pub(crate) fn check_instances(db: &Connection, filter: &str) -> Result<(), Error
     Ok(())
 }
 
+/// Cut fills of one placed component: the world plane `z` taken into component coordinates
+/// (rotation, mirror and tilt included), each visible body cut alone with its own material.
+fn part_cuts(b: &Built, p: &Placement, z: f64, id: i64) -> Vec<ViewPrim> {
+    use ddc_geom::cut_curve;
+    use ddc_geom::mesh_ops::Plane;
+    let m = p.matrix();
+    // world z of a local point is m[8] x + m[9] y + m[10] z + m[11]
+    let Some(pl) = Plane::new(v3(m[8], m[9], m[10]), v3(0.0, 0.0, 0.0)) else { return vec![] };
+    let n2 = m[8] * m[8] + m[9] * m[9] + m[10] * m[10];
+    let pl = Plane { n: pl.n, d: (z - m[11]) / n2.sqrt() };
+    let (o, u, v) = pl.frame();
+    let world = |q: ddc_geom::V2| {
+        let l = o + u * q.x + v * q.y;
+        let w = p.apply((l.x, l.y, l.z));
+        (w.0, w.1)
+    };
+    // chord error of the drawn outline (0.02 mm): a 50 mm bore loses under 0.1 % of its area
+    const CHORD: f64 = 2e-5;
+    let mut out = vec![];
+    for (i, part) in b.parts.iter().enumerate() {
+        if part.void || !part.visible {
+            continue;
+        }
+        let mut sub = Mesh::default();
+        let mut map: HashMap<u32, u32> = HashMap::new();
+        for (t, f) in b.mesh.triangles.iter().zip(&b.mesh.face_of) {
+            if *f as usize != i {
+                continue;
+            }
+            let tri = t.map(|k| {
+                *map.entry(k).or_insert_with(|| {
+                    sub.positions.push(b.mesh.positions[k as usize]);
+                    (sub.positions.len() - 1) as u32
+                })
+            });
+            sub.triangles.push(tri);
+            sub.face_of.push(*f);
+        }
+        if sub.triangles.is_empty() {
+            continue;
+        }
+        for r in cut_curve::section(&sub, &pl, 1e-6) {
+            out.push(ViewPrim::SectionCut {
+                table: "comp",
+                element: id,
+                material: part.material.clone(),
+                rings: r.outer.polygon(CHORD).into_iter().map(world).collect(),
+                holes: r.holes.iter().map(|h| h.polygon(CHORD).into_iter().map(world).collect()).collect(),
+            });
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod build_tests {
     use super::*;
@@ -2222,14 +2341,11 @@ mod build_tests {
     #[test]
     fn bodies_are_built_once_per_type_on_all_threads_with_the_same_result() {
         let m = model(12, 3);
-        ddc_geom::layered::set_threads(4);
-        regenerate(m.sql()).unwrap();
+        with_threads(4, || regenerate(m.sql())).unwrap();
         let (jobs, workers) = LAST_BUILD.get();
         let many = qty(&m);
-        ddc_geom::layered::set_threads(1);
-        regenerate(m.sql()).unwrap();
+        with_threads(1, || regenerate(m.sql())).unwrap();
         let one = qty(&m);
-        ddc_geom::layered::set_threads(0);
         assert_eq!(jobs, 12, "36 instances of 12 types are 12 bodies");
         assert_eq!(workers, 4, "12 bodies keep 4 workers busy");
         assert_eq!(many.len(), 36);
@@ -2241,7 +2357,6 @@ mod build_tests {
     #[test]
     fn a_stop_during_the_bodies_is_heard_and_every_body_is_told() {
         let m = model(12, 1);
-        ddc_geom::layered::set_threads(1);
         let tok = ddc_geom::cancel::Token::new();
         let told = Arc::new(Mutex::new(vec![]));
         let (log, stop) = (told.clone(), tok.clone());
@@ -2251,8 +2366,7 @@ mod build_tests {
                 stop.cancel();
             }
         });
-        crate::with_ticks(f, || ddc_geom::cancel::scope(&tok, || regenerate(m.sql()).unwrap()));
-        ddc_geom::layered::set_threads(0);
+        with_threads(1, || crate::with_ticks(f, || ddc_geom::cancel::scope(&tok, || regenerate(m.sql()).unwrap())));
         let seen = told.lock().unwrap().clone();
         assert_eq!(seen.first(), Some(&("comp", 0, 12)));
         assert_eq!(seen.last(), Some(&("comp", 12, 12)));
@@ -2267,16 +2381,33 @@ mod build_tests {
             let inst: Vec<_> = s.instances.iter().map(|i| (i.id, i.ctype, i.mesh)).collect();
             (format!("{:?}", s.meshes), inst, s.materials.clone(), s.simplified.clone())
         };
-        ddc_geom::layered::set_threads(4);
         // the table the model was made with left its own count behind
         LAST_BUILD.set((0, 0));
-        let many = m.component_scene_plants(Lod::Medium, Lod::Medium, None).unwrap();
+        let many = with_threads(4, || m.component_scene_plants(Lod::Medium, Lod::Medium, None)).unwrap();
         let (jobs, workers) = LAST_BUILD.get();
-        ddc_geom::layered::set_threads(1);
-        let one = m.component_scene_plants(Lod::Medium, Lod::Medium, None).unwrap();
-        ddc_geom::layered::set_threads(0);
+        let one = with_threads(1, || m.component_scene_plants(Lod::Medium, Lod::Medium, None)).unwrap();
         assert_eq!((jobs, workers), (12, 4), "24 instances of 12 types are 12 bodies on 4 workers");
         assert_eq!(many.instances.len(), 24);
         assert_eq!(shape(&many), shape(&one), "the scene does not depend on the thread count");
+    }
+
+    /// A model of few types builds its bodies on the caller: threads would not pay off.
+    #[test]
+    fn a_few_bodies_are_built_on_the_caller() {
+        let m = model(ddc_geom::pool::PAR_MIN - 1, 2);
+        LAST_BUILD.set((0, 0));
+        regenerate(m.sql()).unwrap();
+        assert_eq!(LAST_BUILD.get(), (ddc_geom::pool::PAR_MIN - 1, 1));
+    }
+
+    /// The bodies borrow from the process budget: never more workers than there are cores.
+    #[test]
+    fn many_bodies_borrow_at_most_the_spare_threads() {
+        let m = model(12, 1);
+        regenerate(m.sql()).unwrap();
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+        let (jobs, workers) = LAST_BUILD.get();
+        assert_eq!(jobs, 12);
+        assert!(workers >= 1 && workers <= cores, "{workers} workers on {cores} cores");
     }
 }

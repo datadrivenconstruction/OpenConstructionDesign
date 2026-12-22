@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Refusal texts of every UI locale: each `../ui/data/i18n/<locale>/ai_refusal.json` is
 //! embedded. Paths stay relative to the crate (see the gen build script): checkouts of one
 //! source tree share one OUT_DIR, so the generated code resolves them against the crate being compiled.

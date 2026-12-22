@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Icons: the generated set `docs/design/icons_v4/<direction>/<master>/<name>.svg`
 //! (`tools/icons/gen.py`). Each size draws the optical master that matches its
 //! physical pixels (16 / 20 / 24, 1:1), rasterized to a white alpha mask, cached as an egui

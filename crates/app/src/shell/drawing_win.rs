@@ -333,7 +333,7 @@ impl EditorApp {
         .show(ctx, |ui| {
             let th = theme::of(ui.ctx());
             let form = &mut self.drawing_form;
-            let exts = drawing_exts()
+            let exts = underlay_exts()
                 .iter()
                 .map(|e| format!(".{e}"))
                 .collect::<Vec<_>>()
@@ -436,7 +436,7 @@ impl EditorApp {
             let has_pdf = form
                 .files
                 .iter()
-                .any(|(p, _)| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")));
+                .any(|(p, _)| p.extension().is_some_and(|e| ["pdf", "png", "jpg", "jpeg"].iter().any(|x| e.eq_ignore_ascii_case(x))));
             let pdf_lbl = crate::tr("dlg.dw.pdf_scale", &[]);
             kit::labeled_row_id(ui, &pdf_lbl, |ui, lid| {
                 ui.add_enabled_ui(has_pdf, |ui| {
@@ -498,7 +498,7 @@ impl EditorApp {
         });
         if pick || crate::file_pick::ready("ui:drawings") {
             if let Some(files) = crate::file_pick::Dlg::new()
-                .add_filter(crate::tr("dlg.dw.filter", &[]), drawing_exts())
+                .add_filter(crate::tr("dlg.dw.filter", &[]), &underlay_exts())
                 .pick_files_for("ui:drawings")
             {
                 let picks = self.assign_levels(files.len());
@@ -1117,6 +1117,13 @@ pub fn drawing_exts() -> &'static [&'static str] {
     } else {
         &["dxf", "pdf"]
     }
+}
+
+/// What the Import drawing form takes: the drawings and the pictures (a scan) placed under the plan.
+pub fn underlay_exts() -> Vec<&'static str> {
+    let mut v = drawing_exts().to_vec();
+    v.extend(["png", "jpg", "jpeg"]);
+    v
 }
 
 /// Extensions of the "Import" window, taking the build's capabilities into account.

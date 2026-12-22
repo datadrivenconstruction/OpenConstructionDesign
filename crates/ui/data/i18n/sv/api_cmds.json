@@ -100,5 +100,6 @@
  "api.cmd.compare_versions": "Jämför två sparade versioner",
  "api.cmd.restore_version": "Begär återställning av en sparad version",
  "api.cmd.plan_rooms": "Planlösningar från en rumslista, med nyckeltal",
- "api.cmd.layout_services": "Planera installationerna i hela byggnaden"
+ "api.cmd.layout_services": "Planera installationerna i hela byggnaden",
+ "api.cmd.place_underlay": "Placera en bifogad bild eller en skannad PDF-sida under planen i känd skala"
 }

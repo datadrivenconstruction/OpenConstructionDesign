@@ -1389,6 +1389,17 @@ impl Sess {
             .map_err(|e| format!("snapshot_to: {e}"))?;
         let r = Model::open(p.to_str().ok_or("temp path is not UTF-8")?)
             .map_err(|e| format!("reopen: {e}"))?;
+        // a reopened file keeps real journal times; the harness alone switches to the fixed clock,
+        // because a redo would otherwise differ from its first run in op.ts only
+        let now: i64 = r
+            .sql()
+            .query_row("SELECT ddc_now(1)", [], |x| x.get(0))
+            .map_err(|e| format!("ddc_now: {e}"))?;
+        if now < ddc_model::FIXED_EPOCH_MS + 30 * 86_400_000 {
+            return Err(format!("a reopened file writes the fixed time {now}, not the real one"));
+        }
+        r.set_clock(ddc_model::Clock::Fixed)
+            .map_err(|e| format!("set_clock: {e}"))?;
         same(&without_added_materials(ec::dump_data(&r), &data), &data, "save then reopen")?;
         if ec::journal_len(&r) != jlen {
             return Err(format!(

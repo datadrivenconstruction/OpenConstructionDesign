@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! `connect_members` through the chat: a steel gazebo gets every node in one request, applied
 //! in one undo step; named members give one connection; a bad request is refused. A truss hall
 //! generated as a hangar applies with its outfit. Timber and concrete members get typed

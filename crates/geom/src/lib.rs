@@ -17,6 +17,7 @@ pub mod csv;
 pub mod curtain;
 pub mod curtain_edit;
 pub mod cut;
+pub mod cut_curve;
 pub mod datum;
 /// Detailed parametric geometry of doors, windows, railings, stairs, members, roof edges.
 pub mod detail;
@@ -49,6 +50,7 @@ pub mod nurbs;
 pub mod mesh_repair;
 pub mod panelize;
 pub mod poly;
+pub mod pool;
 pub mod predicates;
 pub mod profile;
 pub mod profile_cat;

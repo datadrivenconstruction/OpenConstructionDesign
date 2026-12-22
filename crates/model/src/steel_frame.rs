@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Generated steel frames (lattice towers, trusses, portal and braced frames) into the model:
 //! columns as columns, beams and girders as beams, lattice bars as braces (IfcMember).
 //! Member types come from the section table and are reused by name. A frame's decks become a

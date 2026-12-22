@@ -401,28 +401,24 @@ fn pipeline(run: &mut Run, text: &str) {
     } else {
         f.types.iter().map(|t| (t.name.clone(), t.values.clone())).collect()
     };
-    for (name, vals) in &targets {
-        if run.timed_out() {
-            return;
-        }
+    let deadline = run.start + Duration::from_millis(lim.eval_ms);
+    let lease = crate::pool::lease_for(targets.len(), usize::MAX);
+    let checked = check_types(&f, &targets, deadline, lease.count());
+    drop(lease);
+    // as a loop checking the time before each type: only a type left unbuilt is a timeout
+    if checked.iter().any(Option::is_none) && run.timed_out() {
+        return;
+    }
+    for ((name, _), res) in targets.iter().zip(checked) {
         let tline = if name.is_empty() { vec![] } else { run.lines_named(&["type"], name) };
-        let r = match f.resolve(vals, &[]) {
-            Ok(r) => r,
-            Err(e) => {
-                let mut fd = run.from_error(&e, "type_fails", &tline);
-                fd.msg = format!("type '{name}': {}", fd.msg);
-                run.err(fd);
-                continue;
-            }
-        };
-        let cards = super::plant_of(&f, &r).is_some_and(|s| super::plant::has_cards(&s, super::Lod::Medium));
-        match f.build_check(&r, super::Lod::Medium) {
-            Ok(b) => built.push((name.clone(), b, cards)),
-            Err(e) => {
+        match res {
+            Some(Ok((b, cards))) => built.push((name.clone(), b, cards)),
+            Some(Err(e)) => {
                 let mut fd = run.from_error(&e, "type_fails", &tline);
                 fd.msg = format!("type '{name}': {}", fd.msg);
                 run.err(fd);
             }
+            None => {}
         }
     }
     if run.has_error() {
@@ -525,6 +521,27 @@ fn pipeline(run: &mut Run, text: &str) {
         }
     }
     standard(run, &f, &built);
+}
+
+pub(crate) type TypeCheck = Option<Result<(Built, bool), FamilyError>>;
+
+/// Resolves and builds one type: its body and whether it is a plant crown of leaf cards.
+fn check_type(f: &Family, vals: &[(String, Value)]) -> Result<(Built, bool), FamilyError> {
+    let r = f.resolve(vals, &[])?;
+    let cards = super::plant_of(f, &r).is_some_and(|s| super::plant::has_cards(&s, super::Lod::Medium));
+    f.build_check(&r, super::Lod::Medium).map(|b| (b, cards))
+}
+
+/// Builds every type, in type order, on the calling thread plus `extra` threads (see
+/// [`crate::pool`]); the results do not depend on `extra`. A type not started before
+/// `deadline` stays `None` and the caller reports the time limit.
+pub(crate) fn check_types(
+    f: &Family,
+    targets: &[(String, Vec<(String, Value)>)],
+    deadline: Instant,
+    extra: usize,
+) -> Vec<TypeCheck> {
+    crate::pool::each(targets, extra, |(_, vals)| (Instant::now() <= deadline).then(|| check_type(f, vals)))
 }
 
 /// Smallest body size (m) shown at the coarse and the medium level (families_standard 4.3).

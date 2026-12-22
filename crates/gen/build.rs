@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Default room and level names come from the UI catalogs: every locale folder of
 //! `../ui/data/i18n` is a locale a spec may ask for, and its `gen_names.json`, when there is
 //! one, is embedded, and so is every word list of `data/lang/<locale>/`. Paths stay relative to the crate (see the ui build script): checkouts

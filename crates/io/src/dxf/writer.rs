@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! DXF ASCII writer (LF line endings). Output is R2007-level structure (AC1021, UTF-8 text):
 //! `$ACADVER`/`$HANDSEED`, handles (code 5) and owners (330) on tables, records, blocks and
 //! entities, a BLOCK_RECORD for `*Model_Space`, `*Paper_Space` and every block, and the mandatory

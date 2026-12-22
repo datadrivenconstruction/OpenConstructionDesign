@@ -529,12 +529,33 @@ pub fn rescue_drafts(root: &Path, project: &Path, into: &Path) -> Vec<Rescued> {
             out.push((when, Rescued { file, elements: changed, modified_ms: ms }));
         }
         // a file still held open (another process) keeps the folder: never give it back twice
-        if fs::remove_dir_all(&dir).is_err() {
+        if remove_dir_settled(&dir).is_err() {
             let _ = fs::remove_file(dir.join(SOURCE_NOTE));
         }
     }
     out.sort_by_key(|x| x.0);
     out.into_iter().map(|x| x.1).collect()
+}
+
+/// `remove_dir_all` that waits for Windows to finish deletes: a file whose handle was just closed
+/// (SQLite's `-wal`/`-shm`, a scanner) stays "delete pending" briefly and keeps its folder non-empty.
+#[cfg(windows)]
+fn remove_dir_settled(dir: &Path) -> std::io::Result<()> {
+    let mut tries = 0;
+    loop {
+        match fs::remove_dir_all(dir) {
+            Err(_) if tries < 20 && dir.exists() => {
+                tries += 1;
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            r => return r,
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn remove_dir_settled(dir: &Path) -> std::io::Result<()> {
+    fs::remove_dir_all(dir)
 }
 
 fn ms_of(t: web_time::SystemTime) -> u64 {

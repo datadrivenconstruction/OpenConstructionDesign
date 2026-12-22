@@ -191,7 +191,7 @@ fn sheet_of(marks: &[(Option<usize>, Mark)]) -> Sheet {
                     }
                 }
             }
-            Mark::Fill { .. } => {}
+            Mark::Arc { .. } | Mark::Fill { .. } => {}
         }
     }
     sh

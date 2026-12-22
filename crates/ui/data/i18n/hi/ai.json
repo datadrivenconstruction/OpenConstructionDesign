@@ -369,5 +369,6 @@
  "ai.simple.detecting": "स्थानीय सर्वर खोजे जा रहे हैं…",
  "ai.simple.local_none": "पोर्ट 11434 या 1234 पर कोई सर्वर नहीं मिला। Ollama या LM Studio शुरू करें, फिर दोबारा खोजें।",
  "ai.simple.local_no_models": "{server} चल रहा है, पर अभी उसमें कोई मॉडल नहीं है। {server} में एक मॉडल डाउनलोड करें, फिर दोबारा खोजें।",
- "ai.tool.plan_rooms": "फ़्लोर प्लान बनाए जा रहे हैं"
+ "ai.tool.plan_rooms": "फ़्लोर प्लान बनाए जा रहे हैं",
+ "ai.tool.place_underlay": "योजना के नीचे स्कैन"
 }

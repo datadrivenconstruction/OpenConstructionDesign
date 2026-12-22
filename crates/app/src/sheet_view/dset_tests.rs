@@ -277,6 +277,32 @@ fn a_schedule_that_grows_wraps_and_stays_off_the_next_one() {
     assert!(r.overlaps.is_empty() && r.outside.is_empty(), "{:?} {:?}", r.overlaps, r.outside);
 }
 
+/// The total line of a schedule stands in the box the sheet reserved for it, with the sums of
+/// its quantity columns, while the schedule itself stays one row per element.
+#[test]
+fn a_schedule_footer_with_its_sums_stands_inside_its_box() {
+    let (ed, ids) = sample_set(Sample::Office, Stage::Construction, "en");
+    let mut footers = 0;
+    for id in &ids {
+        let c = compose_doc(&ed, *id).unwrap();
+        let boxes: Vec<[f64; 4]> = c.placed.iter().filter(|q| matches!(q.kind, PlacedKind::Schedule(_))).map(|q| q.rect).collect();
+        for (_, m) in &c.drawing.marks {
+            let Mark::Text { s, pos, .. } = m else { continue };
+            if !s.starts_with("Total: ") {
+                continue;
+            }
+            footers += 1;
+            let inside = boxes.iter().any(|r| pos[0] >= r[0] - 1e-6 && pos[0] <= r[0] + r[2] + 1e-6 && pos[1] >= r[1] - 1e-6 && pos[1] <= r[1] + r[3] + 1e-6);
+            assert!(inside, "sheet {id}: footer {s:?} at {pos:?} outside {boxes:?}");
+        }
+    }
+    assert!(footers > 0, "the set prints its totals");
+    let rows = schedule_table(&ed, "walls").unwrap().rows.len();
+    let printed = printed_table(&ed, "walls").unwrap();
+    assert_eq!(printed.rows.len(), rows + 1, "one footer under the elements");
+    assert!(printed.rows.last().unwrap()[0].starts_with("Total: "), "{:?}", printed.rows.last());
+}
+
 /// A table put on another one is found by the full check and by the quick one after a set.
 #[test]
 fn the_check_names_a_table_that_lies_on_another() {

@@ -25,8 +25,10 @@ pub(super) fn read(
             .unwrap_or_default()
             .to_string()
     };
-    let by_guid: HashMap<String, usize> =
-        comp_ent.iter().map(|(&e, &i)| (guid_of(e), i)).collect();
+    // in file order: of two components with one GlobalId the later counts
+    let mut comps: Vec<(u32, usize)> = comp_ent.iter().map(|(&e, &i)| (e, i)).collect();
+    comps.sort_unstable();
+    let by_guid: HashMap<String, usize> = comps.into_iter().map(|(e, i)| (guid_of(e), i)).collect();
     // cable pieces by the GlobalId of their circuit, in file order
     let mut cables: HashMap<String, Vec<Vec<(f64, f64, f64)>>> = HashMap::new();
     for (id, ty) in f.iter() {

@@ -337,5 +337,6 @@
  "ai.ask.start_msg": "Comece. Escolha o que falta e me diga o que você assumiu.",
  "ai.plan.show_build": "Mostrar passo a passo",
  "ai.ask.best": "Recomendado",
- "ai.tool.plan_rooms": "Montando as plantas"
+ "ai.tool.plan_rooms": "Montando as plantas",
+ "ai.tool.place_underlay": "Digitalização sob a planta"
 }

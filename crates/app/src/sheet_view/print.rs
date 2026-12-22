@@ -778,7 +778,7 @@ fn build_request(ed: &Editor, key: &PreviewKey) -> BuildReq {
         .map(std::path::PathBuf::from);
     let mut schedules = std::collections::HashMap::new();
     for (_, place) in ed.model.schedule_places(key.sheet).unwrap_or_default() {
-        if let Some(t) = schedule_table(ed, &place.schedule) {
+        if let Some(t) = super::printed_table(ed, &place.schedule) {
             schedules.insert(place.schedule, t);
         }
     }
@@ -844,7 +844,7 @@ fn build_page(c: Composed) -> PreviewPage {
     let mut shapes = Vec::with_capacity(d.marks.len());
     let mut texts = vec![];
     for (_, m) in d.marks {
-        match m {
+        match m.flat(0.01) {
             Mark::Line {
                 pts,
                 closed,
@@ -866,6 +866,7 @@ fn build_page(c: Composed) -> PreviewPage {
                     rgb,
                 });
             }
+            Mark::Arc { .. } => {}
             Mark::Fill { rings, gray, rgb, .. } => {
                 let rs: Vec<Vec<Pos2>> = rings.iter().map(|r| r.iter().map(sp).collect()).collect();
                 // as the PDF prints it: a colour fill (area plan categories) keeps its colour

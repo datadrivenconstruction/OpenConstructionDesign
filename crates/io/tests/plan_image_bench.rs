@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Plan from a picture (g9) on our own sample floors: each generated layout is drawn as a
 //! picture (filled walls, outlined walls, scale from a known width) and as a vector PDF page,
 //! read back and scored against the layout. Gate: on these clean drawings at least 95 % of the

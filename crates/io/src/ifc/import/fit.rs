@@ -88,7 +88,8 @@ pub(super) fn plan_rings(m: &tess::Tri, z: f64) -> Result<Vec<Ring>, Why> {
 /// Plan outline of the faces `on` accepts, as `plan_rings`.
 fn plan_rings_of(m: &tess::Tri, on: &dyn Fn(&[V3; 3]) -> bool) -> Result<Vec<Ring>, Why> {
     const BAD: Why = "outline not simple";
-    let mut count: HashMap<(K, K), usize> = HashMap::new();
+    // ordered: the walk below starts along the first edge met at a vertex
+    let mut count: BTreeMap<(K, K), usize> = BTreeMap::new();
     let mut at: HashMap<K, (f64, f64)> = HashMap::new();
     let mut faces = 0.0;
     for t in tris(m) {
@@ -518,6 +519,17 @@ mod tests {
         let mut l = tess::Tri::default();
         prism_mesh(&mut l, &[(0.0, 0.0), (6.0, 0.0), (6.0, 3.0), (0.0, 0.5)], 0.0, 0.5);
         assert!(band(&l).is_none(), "a wedge is no band");
+    }
+
+    #[test]
+    fn plan_rings_start_at_the_same_vertex_every_time() {
+        let mut m = tess::Tri::default();
+        prism_mesh(&mut m, &[(0.0, 0.0), (6.0, 0.0), (7.0, 3.0), (5.0, 5.0), (0.0, 4.0)], 0.0, 0.5);
+        let first = plan_rings(&m, 0.5).unwrap();
+        assert_eq!(first[0].len(), 5);
+        // every call hashes anew: an order taken from a hash map would show within a few calls
+        let other = (0..64).filter(|_| plan_rings(&m, 0.5).unwrap() != first).count();
+        assert_eq!(other, 0, "{other} of 64 calls give another ring");
     }
 
     /// Closed box prism over the ring (counter-clockwise), from z0 to z1.

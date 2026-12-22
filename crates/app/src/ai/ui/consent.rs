@@ -343,7 +343,7 @@ pub fn export_offer(
     let Some(path) = destination(app, opts.path.as_deref(), cat)? else {
         return Ok(false);
     };
-    schedule::export_xlsx(&tb, &rows, &cols, units, &path)?;
+    schedule::export_file(None, &tb, &rows, &cols, units, &path, &[])?;
     Ok(true)
 }
 
@@ -431,7 +431,7 @@ pub fn export_preset(
     let Some(path) = destination(app, rel, title)? else {
         return Ok(false);
     };
-    schedule::export_xlsx_grouped(&tb, &laid.ord, &laid.cols, units, &path, &laid.lines)?;
+    schedule::export_file(None, &tb, &laid.ord, &laid.cols, units, &path, &laid.lines)?;
     Ok(true)
 }
 
@@ -447,6 +447,8 @@ fn destination(app: &EditorApp, rel: Option<&str>, title: &str) -> Result<Option
     }
     Ok(crate::file_pick::Dlg::new()
         .add_filter("XLSX", &["xlsx"])
+        .add_filter("CSV", &["csv"])
+        .add_filter("PDF", &["pdf"])
         .set_file_name(format!("{title}.xlsx"))
         .save_file())
 }

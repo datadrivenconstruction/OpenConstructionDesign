@@ -100,5 +100,6 @@
  "api.cmd.compare_versions": "Vertaa kahta säilytettyä versiota",
  "api.cmd.restore_version": "Pyydä palauttamaan säilytetty versio",
  "api.cmd.plan_rooms": "Pohjaratkaisut tilaluettelosta tunnuslukuineen",
- "api.cmd.layout_services": "Suunnittele koko rakennuksen talotekniikka"
+ "api.cmd.layout_services": "Suunnittele koko rakennuksen talotekniikka",
+ "api.cmd.place_underlay": "Sijoita liitetty kuva tai skannattu PDF-sivu pohjapiirustuksen alle tunnetussa mittakaavassa"
 }

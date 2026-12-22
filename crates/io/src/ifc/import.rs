@@ -2168,13 +2168,19 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
 
     // round-trip components and networks
     let mut hosts: HashMap<&str, PCompHost> = HashMap::new();
-    for (e, (wis, _, _)) in &wall_ix {
+    // in file order: of two hosts with one GlobalId the later counts
+    let mut wall_ents: Vec<u32> = wall_ix.keys().copied().collect();
+    wall_ents.sort_unstable();
+    for e in &wall_ents {
+        let wis = &wall_ix[e].0;
         if let (Some(g), Some(&w)) = (f.get(*e).and_then(|x| Rd::arg(x, 0).as_str()), wis.first()) {
             hosts.insert(g, PCompHost::Wall(w));
         }
     }
-    for (e, &k) in &slab_ent {
-        if let Some(g) = f.get(*e).and_then(|x| Rd::arg(x, 0).as_str()) {
+    let mut slab_ents: Vec<(u32, usize)> = slab_ent.iter().map(|(&e, &k)| (e, k)).collect();
+    slab_ents.sort_unstable();
+    for &(e, k) in &slab_ents {
+        if let Some(g) = f.get(e).and_then(|x| Rd::arg(x, 0).as_str()) {
             hosts.insert(g, PCompHost::Slab(k));
         }
     }

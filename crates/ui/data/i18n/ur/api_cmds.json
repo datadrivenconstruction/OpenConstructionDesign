@@ -100,5 +100,6 @@
  "api.cmd.compare_versions": "دو محفوظ ورژن کا موازنہ کریں",
  "api.cmd.restore_version": "محفوظ ورژن بحال کرنے کی درخواست کریں",
  "api.cmd.plan_rooms": "کمروں کی فہرست سے منزل کے نقشے، اعداد کے ساتھ",
- "api.cmd.layout_services": "پوری عمارت کی خدمات کی منصوبہ بندی"
+ "api.cmd.layout_services": "پوری عمارت کی خدمات کی منصوبہ بندی",
+ "api.cmd.place_underlay": "منسلک تصویر یا اسکین شدہ PDF صفحہ معلوم پیمانے پر نقشے کے نیچے رکھیں"
 }

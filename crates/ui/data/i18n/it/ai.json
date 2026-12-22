@@ -369,5 +369,6 @@
  "ai.simple.detecting": "Ricerca di server locali…",
  "ai.simple.local_none": "Nessun server trovato sulle porte 11434 o 1234. Avvia Ollama o LM Studio, poi cerca di nuovo.",
  "ai.simple.local_no_models": "{server} è in esecuzione ma non ha ancora modelli. Scaricane uno in {server}, poi cerca di nuovo.",
- "ai.tool.plan_rooms": "Composizione delle piante"
+ "ai.tool.plan_rooms": "Composizione delle piante",
+ "ai.tool.place_underlay": "Scansione sotto la pianta"
 }

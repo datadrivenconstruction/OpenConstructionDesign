@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Every interactive command is accounted for in `data/ui_coverage.tsv`: the API tool that does
 //! the same, why it is UI-only, or, for a model edit with no API form yet, the model call it
 //! makes. `docs/api/COVERAGE.md` is generated from that table; `DDC_BLESS_COVERAGE=1` rewrites it.

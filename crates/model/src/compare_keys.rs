@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Keyed version diff: elements of two versions are paired by element key, so renumbered rows
 //! of a regenerated or re-imported model are the same elements. Key precedence is that of the
 //! revision link: generator key, script part key, imported guid, minted key. Rows left over

@@ -34,7 +34,7 @@ use crate::shell::EditorApp;
 /// No more than this many meshes in the list.
 const LIST_LIMIT: usize = 300;
 /// Plan cut height above the level, m (as for other plan layer elements).
-const PLAN_CUT: f64 = 1.2;
+pub(crate) const PLAN_CUT: f64 = 1.2;
 const PREVIEW_TRIS: usize = 50_000;
 /// Triangles sent to recognition per frame (the BLOB read happens on the UI thread).
 const FEED_TRIS: usize = 200_000;

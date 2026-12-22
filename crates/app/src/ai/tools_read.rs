@@ -753,7 +753,8 @@ fn render_plan(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     use super::{render_off, render_req as rq, verify_view as vv};
     let acc = vv::access(c)?;
     let req = rq::parse_plan(a, &c.ed.levels())?;
-    let r = render_off::plan(&c.ed, c.view.units, &req)?;
+    let placed = if a["underlay"].as_bool().unwrap_or(false) { c.placed.clone() } else { vec![] };
+    let r = render_off::plan_with(&c.ed, c.view.units, &req, &placed)?;
     let (images, facts) = vv::deliver(acc, r.out.image.clone())?;
     audit_render(c, "render_plan", images.first().unwrap_or(&r.out.image), images.is_empty());
     let mut o = out(c);
@@ -1163,7 +1164,11 @@ fn model_summary(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> 
             ]
         }),
     };
-    Ok(card::summary(&inp, max).into())
+    let mut done: Done = card::summary(&inp, max).into();
+    if let Some(v) = super::review_reply::stored(&c.ed.model) {
+        done.reply.text = super::review_reply::with_field(&done.reply.text, &v);
+    }
+    Ok(done)
 }
 
 #[derive(Default)]
@@ -1425,7 +1430,7 @@ fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             };
             let e = groups.entry(name).or_default();
             e.0 += 1;
-            for f in &fields {
+            for f in fields.iter().filter(|f| crate::schedule::rules::field_sums(f)) {
                 if let Some(x) = row_value(r, f, &level).as_f64() {
                     *e.1.entry(f.clone()).or_default() += x;
                 }

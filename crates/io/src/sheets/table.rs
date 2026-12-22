@@ -657,6 +657,7 @@ mod tests {
             .map(|(_, m)| match m {
                 Mark::Line { pts, .. } => pts.iter().map(|p| p[0]).fold(0.0, f64::max),
                 Mark::Text { pos, h, s, .. } => pos[0] + text_w(s, *h),
+                Mark::Arc { c, r, .. } => c[0] + r,
                 Mark::Fill { .. } => 0.0,
             })
             .fold(0.0, f64::max)

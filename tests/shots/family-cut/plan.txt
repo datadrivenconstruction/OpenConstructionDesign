@@ -1,0 +1,15 @@
+# a lone family: the fitted plan and the section through its middle, cut parts hatched by material
+size 1200x900
+look-demo Floor Lamp fine
+key escape
+quiet
+run view.plan
+wait 2
+frames 20
+shot family_cut_plan.png
+run view.section_here
+wait 2
+fit
+frames 20
+quiet
+shot family_cut_section.png

@@ -112,7 +112,7 @@ fn audit(label: &str, mut ed: Editor) {
         let mut off = 0;
         for (_, mk) in &c.drawing.marks {
             let pts: Vec<[f64; 2]> = match mk {
-                Mark::Line { pts, .. } => pts.clone(),
+                Mark::Line { .. } | Mark::Arc { .. } => mk.stroke_points(0.05),
                 Mark::Fill { rings, .. } => rings.iter().flatten().copied().collect(),
                 Mark::Text { pos, .. } => vec![*pos],
             };

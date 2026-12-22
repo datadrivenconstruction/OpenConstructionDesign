@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The chat steers a generated project through its rules: a scripted model reads, sets and
 //! locks rules, asks why and why not, compares variants and regenerates. Every change is a
 //! draft applied in one undo step; a value out of range or on a locked rule changes nothing.

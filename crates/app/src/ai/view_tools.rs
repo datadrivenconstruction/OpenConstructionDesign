@@ -28,6 +28,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("reset_view", reset_view),
     ("set_3d_view", set_3d_view),
     ("underlay_on_sheets", underlay_on_sheets),
+    ("place_underlay", super::place_underlay::place_underlay),
     ("open_sample", open_sample),
 ];
 
@@ -99,6 +100,8 @@ pub enum ViewCmd {
     Underlays { ids: Vec<u64>, on: Option<bool>, grey: Option<bool> },
     /// The start screen's Open sample (`help::open_sample`): asks first about unsaved edits.
     OpenSample,
+    /// A picture placed under the plan of a level (`place_underlay`).
+    PlaceUnderlay(Arc<super::place_underlay::Placed>),
     /// Opens Version history with the question to restore this kept version.
     AskRestore(std::path::PathBuf),
     /// Stores the assistant's modal run in the open project (unless it holds one for the same

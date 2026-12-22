@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Reads the generated attribute table (`schema_table.rs`): attribute lists per class and
 //! schema, and the check of one attribute value against its declared type.
 

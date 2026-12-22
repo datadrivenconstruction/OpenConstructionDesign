@@ -313,3 +313,18 @@ fn library_covers_openings_kitchen_lighting_and_steel() {
     let ipe = lib.iter().find(|f| f.name == "Steel Beam IPE").unwrap();
     assert!(["IPE 100", "IPE 300", "IPE 600"].iter().all(|t| ipe.family_type(t).is_some()));
 }
+
+/// Two checks of the largest built-in family at once share the cores and both stay in the limit.
+#[test]
+fn two_validations_at_once_both_finish_in_time() {
+    use ddc_geom::component::validate::{validate, Limits};
+    let tree = library_source("Tree").expect("Tree in the library");
+    let reps: Vec<_> = std::thread::scope(|s| {
+        let hs: Vec<_> = (0..2).map(|_| s.spawn(|| validate(tree, &Limits::default()))).collect();
+        hs.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    for r in &reps {
+        assert!(!r.has("eval_timeout"), "{:?}", r.stats);
+        assert!(r.ok, "{:?}", r.findings);
+    }
+}

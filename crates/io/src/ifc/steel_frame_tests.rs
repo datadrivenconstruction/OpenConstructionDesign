@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! IFC round trip of a generated braced steel frame: columns, beams and lattice bars out as
 //! IfcColumn / IfcBeam / IfcMember, and back in with the same member count.
 

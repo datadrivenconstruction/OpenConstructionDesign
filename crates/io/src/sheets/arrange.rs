@@ -110,7 +110,7 @@ pub fn table_on(m: &Model, s: &SheetDef, key: &str, ctx: &Ctx) -> Option<Table> 
     };
     let t = match base {
         Some(k) => super::dset_blocks::with_total(m, k, t, ctx).ok()?,
-        None => t,
+        None => super::dset_blocks::without_total(t, ctx),
     };
     Some(page_table(t, rows, ctx.text))
 }

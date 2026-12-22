@@ -48,6 +48,7 @@ mod dset_permit_tests;
 mod dset_tests;
 mod output;
 pub mod pictures;
+pub mod table_pdf;
 mod pens;
 mod place;
 mod report;
@@ -74,6 +75,8 @@ mod tests;
 mod tests_output;
 #[cfg(test)]
 mod tests_area_plan;
+#[cfg(test)]
+mod arc_tests;
 mod view_style;
 
 pub use anno::{anno_fmt, view_anno_fmt, AnnoFmt};
@@ -417,6 +420,16 @@ pub enum Mark {
         s: String,
         layer: usize,
     },
+    /// A circular arc, counter-clockwise from `a0` to `a1` degrees (`a1 > a0`).
+    Arc {
+        c: [f64; 2],
+        r: f64,
+        a0: f64,
+        a1: f64,
+        weight: f64,
+        rgb: Option<[u8; 3]>,
+        layer: usize,
+    },
     /// Solid fill (even-odd): the first ring is the outline, the rest are holes; `gray` 0 — black.
     Fill {
         rings: Vec<Vec<[f64; 2]>>,
@@ -425,6 +438,49 @@ pub enum Mark {
         rgb: Option<[u8; 3]>,
         layer: usize,
     },
+}
+
+impl Mark {
+    /// Arc mark through the piece `a`→`b` with `bulge` = tan(sweep / 4), counter-clockwise
+    /// positive; None for a straight piece.
+    pub fn arc_bulge(a: [f64; 2], b: [f64; 2], bulge: f64, weight: f64, layer: usize) -> Option<Mark> {
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        let l = dx.hypot(dy);
+        if bulge == 0.0 || !bulge.is_finite() || l <= 0.0 {
+            return None;
+        }
+        let t = 4.0 * bulge.atan();
+        let r = l / (2.0 * (t / 2.0).sin().abs());
+        let h = l / (2.0 * (t / 2.0).tan());
+        let c = [(a[0] + b[0]) / 2.0 - dy / l * h, (a[1] + b[1]) / 2.0 + dx / l * h];
+        let ang = |p: [f64; 2]| (p[1] - c[1]).atan2(p[0] - c[0]).to_degrees();
+        // counter-clockwise from the start of a ccw arc, from the end of a cw one
+        let (s, e) = if t > 0.0 { (ang(a), ang(b)) } else { (ang(b), ang(a)) };
+        let e = if e <= s { e + 360.0 } else { e };
+        Some(Mark::Arc { c, r, a0: s, a1: e, weight, rgb: None, layer })
+    }
+    /// The mark itself, an arc as a line through its points (`chord` mm), for screens that
+    /// draw straight strokes only.
+    pub fn flat(&self, chord: f64) -> Mark {
+        match self {
+            Mark::Arc { weight, rgb, layer, .. } => Mark::Line {
+                pts: self.stroke_points(chord),
+                closed: false,
+                weight: *weight,
+                rgb: *rgb,
+                layer: *layer,
+            },
+            m => m.clone(),
+        }
+    }
+    /// The points of a line mark, or of an arc flattened to `chord` mm.
+    pub fn stroke_points(&self, chord: f64) -> Vec<[f64; 2]> {
+        match self {
+            Mark::Line { pts, .. } => pts.clone(),
+            Mark::Arc { c, r, a0, a1, .. } => pdf::arc_points(*c, *r, *a0, *a1, chord),
+            _ => vec![],
+        }
+    }
 }
 
 /// Paper position of the outermost implicit dimension chain of each side: south, north, west, east.
@@ -554,6 +610,22 @@ struct Pen<'a> {
 }
 
 impl Pen<'_> {
+    /// A closed outline; runs of its vertices on one circle (a tessellated bore, column or
+    /// curved wall) are drawn as true arcs, so CAD and print get the exact curve.
+    fn outline(&mut self, ring: Vec<[f64; 2]>, weight: f64, layer: usize) {
+        let pts: Vec<ddc_geom::V2> = ring.iter().map(|p| ddc_geom::v2(p[0], p[1])).collect();
+        let l = ddc_geom::cut_curve::recover_arcs(&pts, 1e-4);
+        if l.arcs().next().is_none() {
+            return self.line(ring, true, weight, layer);
+        }
+        for p in &l.pieces {
+            let (a, b) = ([p.a.x, p.a.y], [p.b.x, p.b.y]);
+            match Mark::arc_bulge(a, b, p.bulge, weight, layer) {
+                Some(m) => self.out.push((self.vp, m)),
+                None => self.line(vec![a, b], false, weight, layer),
+            }
+        }
+    }
     fn line(&mut self, pts: Vec<[f64; 2]>, closed: bool, weight: f64, layer: usize) {
         let pts = pts.into_iter().map(|p| [r6(p[0]), r6(p[1])]).collect();
         self.out.push((
@@ -1176,7 +1248,7 @@ pub fn compose_stamped(
                         }
                     }
                     for r in rs {
-                        pen.line(r, true, wt.cut, CUT);
+                        pen.outline(r, wt.cut, CUT);
                     }
                 }
                 ViewPrim::Edge { class, a, b, table, .. } => {
@@ -1409,6 +1481,15 @@ impl SheetDrawing {
                     rgb: [0, 0, 0],
                     layer: *layer,
                 },
+                Mark::Arc { c, r, a0, a1, weight, rgb, layer } => pdf::Item::Arc {
+                    c: *c,
+                    r: *r,
+                    a0: *a0,
+                    a1: *a1,
+                    weight_mm: *weight,
+                    rgb: rgb.unwrap_or(if *layer == HATCH { draw_std::HATCH_GREY } else { [0, 0, 0] }),
+                    layer: *layer,
+                },
                 Mark::Fill {
                     rings,
                     gray,
@@ -1531,6 +1612,22 @@ impl SheetDrawing {
                         text: s.clone(),
                         rotation: *rot,
                         style: None,
+                    })
+                }
+                Mark::Arc { c, r, a0, a1, weight, rgb, layer } => {
+                    let mut common = dxf::Common::on_layer(LAYERS[*layer]);
+                    common.lineweight = Some(lw(*weight));
+                    common.true_color = rgb.map(true_color);
+                    // the view transform is a similarity: its scale is the length of a unit step
+                    let (o, x) = (f(*c), f([c[0] + 1.0, c[1]]));
+                    let s = (x[0] - o[0]).hypot(x[1] - o[1]);
+                    let turn = (x[1] - o[1]).atan2(x[0] - o[0]).to_degrees();
+                    dxf::Entity::Arc(dxf::Arc {
+                        common,
+                        center: [r6(o[0]), r6(o[1]), 0.0],
+                        radius: r6(r * s),
+                        start_angle: a0 + turn,
+                        end_angle: a1 + turn,
                     })
                 }
                 Mark::Fill { .. } => unreachable!("handled above"),

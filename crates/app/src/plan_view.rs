@@ -405,7 +405,18 @@ impl PlanView {
         let under = self.drawings.fit_bbox(ed.level).map(|(a, b)| [a, b]);
         let solids = crate::solid_tools::plan_points(ed);
         let mut it = it.chain(under.into_iter().flatten()).chain(solids);
-        let first = it.next()?;
+        let Some(first) = it.next() else {
+            // a level with components only is framed by them
+            return ed
+                .model
+                .sql()
+                .query_row(
+                    "SELECT MIN(q.x0), MIN(q.y0), MAX(q.x1), MAX(q.y1) FROM comp c JOIN comp_qty q ON q.comp=c.id WHERE c.level=?1",
+                    [ed.level],
+                    |r| Ok((v2(r.get(0)?, r.get(1)?), v2(r.get(2)?, r.get(3)?))),
+                )
+                .ok();
+        };
         let (mut lo, mut hi) = (first, first);
         for p in it {
             lo = v2(lo.x.min(p.x), lo.y.min(p.y));

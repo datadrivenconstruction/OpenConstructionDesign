@@ -826,17 +826,8 @@ pub fn export_xlsx(
     let tb = &m.table;
     let mut headers = vec![xlsx_in::ID_HEADER.to_string()];
     headers.extend(laid.cols.iter().map(|&j| header(&tb.cols[j], u)));
-    let (ad, vd) = super::precision();
     let formats: Vec<String> = std::iter::once("0".to_string())
-        .chain(laid.cols.iter().map(|&j| match tb.cols[j].kind {
-            Kind::Int => "0".into(),
-            Kind::Len if u == Units::Metric => "0".into(),
-            Kind::Len => "0.000".into(),
-            Kind::Area if ad > 0 => format!("0.{}", "0".repeat(ad)),
-            Kind::Vol if vd > 0 => format!("0.{}", "0".repeat(vd)),
-            Kind::Pct => "0.0".into(),
-            _ => String::new(),
-        }))
+        .chain(laid.cols.iter().map(|&j| super::rules::number_format(tb.cols[j].kind, u)))
         .collect();
     let formats: Vec<&str> = formats.iter().map(String::as_str).collect();
     let cell = |x: f64, k: Kind| C::Num(super::export_num(x, k, u));

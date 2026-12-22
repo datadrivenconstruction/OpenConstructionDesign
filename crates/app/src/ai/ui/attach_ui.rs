@@ -82,6 +82,13 @@ impl AttachState {
     pub fn get(&self, id: u32) -> Option<&Arc<AttachData>> {
         self.files.iter().find(|f| f.id == id)
     }
+
+    /// What the session must hold: file ids, share flags and the confirmed requirement facts.
+    pub fn signature(&self) -> String {
+        let mut s: String = self.files.iter().map(|f| format!("{}:{}:{};", f.id, f.name, f.shared)).collect();
+        s.push_str(&format!("{:?}", self.req.confirmed_facts()));
+        s
+    }
 }
 
 /// "brief.pdf · 1.2 MB · 3 p." — pages only for paged files, rows for tables.

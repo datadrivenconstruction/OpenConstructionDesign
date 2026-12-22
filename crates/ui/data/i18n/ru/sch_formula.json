@@ -166,5 +166,7 @@
  "sch.filter.units.mass": "г=0.001 кг=1 т=1000",
  "sch.filter.units.pct": "%=1",
  "sch.partial_total": "{total} ({n} из {m})",
- "sch.partial_tip": "Частичный итог: значение есть только в {n} из {m} строк. Без значения: {rows}"
+ "sch.partial_tip": "Частичный итог: значение есть только в {n} из {m} строк. Без значения: {rows}",
+ "sch.group_fold": "Свернуть группу",
+ "sch.group_unfold": "Развернуть группу"
 }
