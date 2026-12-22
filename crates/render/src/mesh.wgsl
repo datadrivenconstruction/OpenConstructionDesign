@@ -333,6 +333,23 @@ fn sun_light(p: vec3<f32>, n: vec3<f32>) -> f32 {
     return sun_light_at(p, n, 1.0);
 }
 
+// Width of the zone where a cascade fades into the next, as a share of its box side: the texel
+// size jumps there, and with it the softness and the offset of a shadow edge.
+const CSM_BLEND: f32 = 0.1;
+
+// How deep the point lies inside the box of cascade `k`, as a share of the box side; <= 0 outside.
+// A few texels at the sides are kept for the filter taps.
+fn csm_inside(k: u32, p: vec3<f32>) -> f32 {
+    let m = u.csm[k];
+    let c = m * vec4<f32>(p, 1.0);
+    if (c.z > 1.0) { return 0.0; }
+    let q = vec2<f32>(c.x * 0.5 + 0.5, 0.5 - c.y * 0.5);
+    let side = min(min(q.x, 1.0 - q.x), min(q.y, 1.0 - q.y)) - 6.0 / shadow_dims().x;
+    let row0 = vec3<f32>(m[0].x, m[1].x, m[2].x);
+    let row2 = vec3<f32>(m[0].z, m[1].z, m[2].z);
+    return min(side, c.z * 0.5 * length(row0) / max(length(row2), 1e-12));
+}
+
 // `own`: 1 for a surface that is in the shadow map itself, 0 for the ground.
 fn sun_light_at(p: vec3<f32>, n: vec3<f32>, own: f32) -> f32 {
     // the sun is below the horizon (`with_sun`): sky light only
@@ -345,19 +362,22 @@ fn sun_light_at(p: vec3<f32>, n: vec3<f32>, own: f32) -> f32 {
         csm_n = 1.0;
         return sun_map(p, n, own);
     }
-    // the finest cascade whose box holds the point (a margin of a few texels for the filter
-    // taps); the boxes come from the same slices on the CPU, so no distance metric must agree
-    let m = 6.0 / shadow_dims().x;
-    var i = count - 1u;
-    for (var k = 0u; k < count; k = k + 1u) {
-        let c = u.csm[k] * vec4<f32>(p, 1.0);
-        let q = vec2<f32>(c.x * 0.5 + 0.5, 0.5 - c.y * 0.5);
-        if (all(q > vec2<f32>(m)) && all(q < vec2<f32>(1.0 - m)) && c.z >= 0.0 && c.z <= 1.0) { i = k; break; }
-    }
+    // the finest cascade that holds the point; near the border of its box it fades into the next,
+    // the last one covers everything visible
     csm_n = f32(count);
-    csm_i = f32(i);
-    lvp = u.csm[i];
-    return sun_map(p, n, own);
+    var s = 0.0;
+    var left = 1.0;
+    for (var k = 0u; k < count; k = k + 1u) {
+        var w = 1.0;
+        if (k + 1u < count) { w = smoothstep(0.0, CSM_BLEND, csm_inside(k, p)); }
+        if (w <= 0.0) { continue; }
+        csm_i = f32(k);
+        lvp = u.csm[k];
+        s = s + left * w * sun_map(p, n, own);
+        left = left * (1.0 - w);
+        if (left <= 0.0) { break; }
+    }
+    return s;
 }
 
 // The sun through the map of the light camera `lvp` (`csm_i` of `csm_n` in the atlas).

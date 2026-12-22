@@ -1278,57 +1278,182 @@ mod tests {
         assert!(mean < 1.5, "far grid is calm, mean step between neighbours {mean}");
     }
 
+    /// Corners of a thin post and of a wide block beside it.
+    const POST: (Vec3, Vec3) = (Vec3::new(-0.05, -0.05, 0.01), Vec3::new(0.05, 0.05, 2.5));
+    const BLOCK: (Vec3, Vec3) = (Vec3::new(-3.0, 1.0, 0.01), Vec3::new(-1.0, 3.0, 2.5));
+
+    /// Does the line from `o` along `d` pass through the box?
+    fn passes(o: Vec3, d: Vec3, (lo, hi): (Vec3, Vec3)) -> bool {
+        let (a, b) = ((lo - o) / d, (hi - o) / d);
+        a.min(b).max_element() < a.max(b).min_element()
+    }
+
+    fn sun_dir(cam: &OrbitCamera) -> Vec3 {
+        Vec3::from_slice(&FrameUniforms::new(cam, 1.0, None).light_dir[..3])
+    }
+
+    /// Eye ray of a pixel centre and its point on the ground z = 0, if it meets the ground.
+    fn on_ground(cam: &OrbitCamera, (w, h): (u32, u32), k: usize) -> Option<(Vec3, Vec3)> {
+        let (x, y) = ((k as u32 % w) as f32 + 0.5, (k as u32 / w) as f32 + 0.5);
+        let r = cam.ray(x / w as f32 * 2.0 - 1.0, 1.0 - y / h as f32 * 2.0, w as f32 / h as f32);
+        (r.dir.z < -1e-3).then(|| (r.dir, r.origin - r.dir * (r.origin.z / r.dir.z)))
+    }
+
+    /// Linear light of a pixel, all channels together.
+    fn light_of(i: &Image, k: usize) -> f64 {
+        i.rgba[k * 4..k * 4 + 3].iter().map(|&v| srgb_to_linear(v)).sum()
+    }
+
     /// A thin post near the eye on a big site: the far end of the site stretches one sun map
     /// over hundreds of metres; the near cascade gives the post its shadow.
-    fn post_on_site(post: bool) -> (Scene, OrbitCamera) {
+    fn post_on_site(boxes: &[(Vec3, Vec3)]) -> (Scene, OrbitCamera) {
         let quad = |element, tag, p: [[f32; 3]; 4]| SceneMesh { element, tag, positions: p.to_vec(), triangles: vec![[0, 1, 2], [0, 2, 3]] };
         let mut m = vec![
             quad(1, crate::scene::TAG_SLAB, [[-8., -8., 0.], [8., -8., 0.], [8., 8., 0.], [-8., 8., 0.]]),
             // a far corner of the site, in view: the single map must reach it
             quad(2, crate::scene::TAG_SLAB, [[150., 150., 0.], [151., 150., 0.], [151., 151., 0.], [150., 151., 0.]]),
         ];
-        let (a, h) = (0.05_f32, 2.5_f32);
-        let c = [[-a, -a], [a, -a], [a, a], [-a, a]];
-        for k in 0..4 {
-            let (p, q) = (c[k], c[(k + 1) % 4]);
-            if post {
-                m.push(quad(3, 0, [[p[0], p[1], 0.01], [q[0], q[1], 0.01], [q[0], q[1], h], [p[0], p[1], h]]));
+        for (n, (a, b)) in boxes.iter().enumerate() {
+            let c = [[a.x, a.y], [b.x, a.y], [b.x, b.y], [a.x, b.y]];
+            let element = 3 + n as u32;
+            for k in 0..4 {
+                let (p, q) = (c[k], c[(k + 1) % 4]);
+                m.push(quad(element, 0, [[p[0], p[1], a.z], [q[0], q[1], a.z], [q[0], q[1], b.z], [p[0], p[1], b.z]]));
             }
+            m.push(quad(element, 0, c.map(|p| [p[0], p[1], b.z])));
         }
         // from the south-west, looking over the post towards the far corner
         let cam = OrbitCamera { target: Vec3::new(1.0, 1.0, 0.0), yaw: 3.93, pitch: 0.45, distance: 7.0, scene_radius: 220.0, ..Default::default() };
         (Scene::new(m), cam)
     }
 
-    /// Pixels the post darkens on the ground (its shadow, plus its own silhouette).
-    fn post_shadow_px(cascades: u32) -> Option<u32> {
-        let (w, h) = (192u32, 128u32);
-        let shot = |post| {
-            let (s, cam) = post_on_site(post);
-            render_rgba(&s, &cam, (w, h), &Look { quality: Quality::Medium, cascades: Some(cascades), ..Look::default() })
+    /// Ground pixels the post takes more than half of the sun from, and how many pixel centres
+    /// lie in its true shadow. Full shadow is what the block beside it casts in the same frame.
+    fn post_shadow_px(cascades: u32) -> Option<(usize, usize)> {
+        let size = (384u32, 256u32);
+        let shot = |boxes: &[(Vec3, Vec3)]| {
+            let (s, cam) = post_on_site(boxes);
+            render_rgba(&s, &cam, size, &Look { quality: Quality::Medium, cascades: Some(cascades), ..Look::default() }).ok()
         };
-        let (Ok(with), Ok(without)) = (shot(true), shot(false)) else {
-            return None;
-        };
-        let lum = |i: &Image, k: usize| i.rgba[k * 4..k * 4 + 3].iter().map(|&v| u32::from(v)).sum::<u32>();
-        Some((0..(w * h) as usize).filter(|&k| lum(&without, k) > lum(&with, k) + 24).count() as u32)
+        let (all, no_post, bare) = (shot(&[POST, BLOCK])?, shot(&[BLOCK])?, shot(&[])?);
+        let cam = post_on_site(&[]).1;
+        let sun = sun_dir(&cam);
+        // three pixels around a body belong to it and its outline
+        let pad = Vec3::splat(3.0 * 2.0 * cam.distance * (cam.fov_y * 0.5).tan() / size.1 as f32);
+        let ground: Vec<(usize, Vec3)> = (0..(size.0 * size.1) as usize)
+            .filter_map(|k| on_ground(&cam, size, k).map(|(d, g)| (k, d, g)))
+            .filter(|(_, d, g)| g.abs().max_element() < 7.9 && [POST, BLOCK].iter().all(|b| !passes(cam.eye(), *d, (b.0 - pad, b.1 + pad))))
+            .map(|(k, _, g)| (k, g))
+            .collect();
+        // the heart of the block's shadow, past the filter of the single map (2.5 texels of 0.26 m)
+        let heart = |g: Vec3| [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)].iter().all(|&(x, y)| passes(g + Vec3::new(x, y, 0.0) * 0.65, sun, BLOCK));
+        let mut full: Vec<f64> = ground.iter().filter(|(_, g)| heart(*g)).map(|&(k, _)| light_of(&bare, k) - light_of(&no_post, k)).collect();
+        assert!(full.len() >= 20, "the block's shadow is in the picture: {} px", full.len());
+        full.sort_by(f64::total_cmp);
+        let full = full[full.len() / 2];
+        assert!(full > 0.1, "the block shades the ground: {full}");
+        // two levels of an 8-bit channel: the rounding of the four pixel values compared
+        let round = |k: usize| bare.rgba[k * 4..k * 4 + 3].iter().map(|&v| srgb_to_linear(v.saturating_add(2)) - srgb_to_linear(v)).sum::<f64>();
+        let dark = ground.iter().filter(|&&(k, _)| light_of(&no_post, k) - light_of(&all, k) > full * 0.5 + round(k)).count();
+        let expected = ground.iter().filter(|(_, g)| passes(*g, sun, POST)).count();
+        Some((dark, expected))
     }
 
     #[test]
     fn a_thin_post_near_the_eye_casts_a_shadow_with_cascades() {
-        let (Some(one), Some(two)) = (post_shadow_px(1), post_shadow_px(2)) else {
+        let (Some((one, expected)), Some((two, _)), Some((three, _))) = (post_shadow_px(1), post_shadow_px(2), post_shadow_px(3)) else {
             return eprintln!("offscreen skipped: no adapter");
         };
-        // the post itself darkens the same pixels in both: the difference is its shadow, which a
-        // map stretched over the site loses to the filter
-        assert!(two >= one + 40 && two * 10 >= one * 13, "cascades bring the post's shadow: {one} px with one map, {two} px with two");
-        let three = post_shadow_px(3).unwrap_or(0);
+        assert!(expected >= 100, "the true shadow is in the picture: {expected} px");
+        // Across the light the post is 0.1 * (0.90 + 0.44) = 0.13 m wide, half a texel of the single
+        // map: it fills one texel row at most, and of two taps 1.8 texels apart one can meet it.
+        // So one map takes half of the sun at most; a tenth is left for stray pixels.
+        assert!(one * 10 <= expected, "one map only smears the post: {one} px of {expected}");
+        // A near texel is 0.04 m, the post covers three: the shadow is full in the middle and falls
+        // to half at its true edge; the texel grid may take half a texel from both sides (a third).
+        assert!(two * 2 >= expected && two >= one * 5, "cascades bring the post's shadow: {two} px of {expected}, {one} px with one map");
         assert!(three * 10 >= two * 9, "a third cascade keeps it: {three} vs {two}");
+    }
+
+    /// The top of a long wall draws a straight shadow edge over a flat floor, away from the eye and
+    /// through every cascade; the edge must not jump where one cascade hands over to the next.
+    #[test]
+    fn cascades_meet_without_a_jump_on_a_flat_floor() {
+        let size = (384u32, 256u32);
+        let aspect = size.0 as f32 / size.1 as f32;
+        let sun = sun_dir(&OrbitCamera::default());
+        let away = Vec3::new(sun.x, sun.y, 0.0).normalize();
+        // along the wall, square to the sun: a row of every sun map, so the edge has no steps
+        let along = Vec3::new(away.y, -away.x, 0.0);
+        let at = |s: f32, c: f32, z: f32| (along * s + away * c + Vec3::Z * z).to_array();
+        let height = 4.2_f32;
+        let edge = height * sun.truncate().length() / -sun.z;
+        let mid = 35.0_f32;
+        let quad = |element, tag, p: [[f32; 3]; 4]| SceneMesh { element, tag, positions: p.to_vec(), triangles: vec![[0, 1, 2], [0, 2, 3]] };
+        let floor = || quad(1, crate::scene::TAG_SLAB, [at(-40., -20., 0.), at(150., -20., 0.), at(150., 20., 0.), at(-40., 20., 0.)]);
+        let wall = quad(2, 0, [at(-30., 0., 0.), at(130., 0., 0.), at(130., 0., height), at(-30., 0., height)]);
+        let cam = OrbitCamera {
+            target: Vec3::from_array(at(mid, edge, 0.0)),
+            yaw: (-along.y).atan2(-along.x),
+            pitch: 0.5,
+            distance: 30.0,
+            scene_radius: 220.0,
+            ..Default::default()
+        };
+        let (bare, with) = (Scene::new(vec![floor()]), Scene::new(vec![floor(), wall]));
+        let shot = |s: &Scene, n| render_rgba(s, &cam, size, &Look { quality: Quality::Medium, cascades: Some(n), ..Look::default() });
+        let Ok(one) = shot(&with, 1) else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        // light at a floor point, between the four pixels around it
+        let read = |i: &Image, s: f32, c: f32| {
+            let p = cam.project(Vec3::from_array(at(s, c, 0.0)), aspect);
+            let (x, y) = ((p.x + 1.0) * 0.5 * size.0 as f32 - 0.5, (1.0 - p.y) * 0.5 * size.1 as f32 - 0.5);
+            assert!(x >= 0.0 && y >= 0.0 && x < size.0 as f32 - 1.0 && y < size.1 as f32 - 1.0, "station {s} is in the picture");
+            let (fx, fy) = (f64::from(x.fract()), f64::from(y.fract()));
+            let px = |dx: usize, dy: usize| light_of(i, (y as usize + dy) * size.0 as usize + x as usize + dx);
+            (px(0, 0) * (1.0 - fx) + px(1, 0) * fx) * (1.0 - fy) + (px(0, 1) * (1.0 - fx) + px(1, 1) * fx) * fy
+        };
+        for n in [2, 3] {
+            let (Ok(lit), Ok(pic)) = (shot(&bare, n), shot(&with, n)) else {
+                panic!("the adapter drew one cascade and not {n}");
+            };
+            // open floor and the middle of the shadow: the bias of every cascade fits its texel, so
+            // the picture is that of the single map on both sides of the seam
+            let jump = (0..(size.0 * size.1) as usize)
+                .filter(|&k| {
+                    on_ground(&cam, size, k).is_some_and(|(_, g)| {
+                        let (s, c) = (g.dot(along), g.dot(away));
+                        s < 120.0 && ((c > edge + 1.2 && c < 15.0) || (c > 1.2 && c < edge - 1.2))
+                    })
+                })
+                .map(|k| (0..3).map(|j| pic.rgba[k * 4 + j].abs_diff(one.rgba[k * 4 + j])).max().unwrap_or(0))
+                .max()
+                .unwrap_or(u8::MAX);
+            assert!(jump <= 1, "{n} cascades leave flat light alone: {jump} levels");
+            // share of the sun lost just inside the edge every half metre, against full shadow
+            // at the same distance
+            let lost = |s: f32, c: f32| read(&lit, s, c) - read(&pic, s, c);
+            let v: Vec<f64> = (0..64)
+                .map(|k| {
+                    let s = mid - 12.0 + k as f32 * 0.5;
+                    let near_edge = [0.08_f32, 0.10, 0.12, 0.14, 0.16].iter().map(|d| lost(s, edge - d)).sum::<f64>() / 5.0;
+                    near_edge / lost(s, edge * 0.5).max(1e-6)
+                })
+                .collect();
+            let mean = |r: &[f64]| r.iter().sum::<f64>() / r.len() as f64;
+            let total = mean(&v[..8]) - mean(&v[56..]);
+            assert!(total >= 0.25, "{n} cascades: the edge goes from sharp to soft in the picture: {total:.3}");
+            // a hard seam changes all of it within a metre; a smooth fade over a tenth of the box
+            // (28 m for the nearer of two) at most 1.5 / 2.8 = 0.54 of it: the limit is between
+            let step = v.windows(3).map(|w| (w[2] - w[0]).abs()).fold(0.0, f64::max);
+            assert!(step <= total * 0.75, "{n} cascades: the edge jumps at the seam: {step:.3} of {total:.3} within a metre");
+        }
     }
 
     #[test]
     fn cascades_keep_the_frame_time_within_budget() {
-        let (s, cam) = post_on_site(true);
+        let (s, cam) = post_on_site(&[POST]);
         let size = (640, 360);
         let warm = run_cascades(&s, &cam, size, 4, 1);
         let Ok(info) = warm else {
