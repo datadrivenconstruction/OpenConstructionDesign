@@ -137,7 +137,9 @@ impl Value {
 impl MeasureSpec {
     /// Whether the number moves with the elements: a pin on a bare point stays where it was.
     pub fn follows(&self) -> bool {
-        !self.pins.iter().any(|p| matches!(p.anchor, Anchor::Point(_)))
+        !self.pins.iter().any(|p| {
+            matches!(p.anchor, Anchor::Point(_) | Anchor::Dim(DimRef::Point(_)))
+        })
     }
 
     /// Text of the view: `level:<id>`, `section:<id>`, `3d`.
