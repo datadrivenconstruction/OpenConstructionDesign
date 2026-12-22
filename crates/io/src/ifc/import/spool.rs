@@ -1,0 +1,278 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Mesh payload spool: the planner hands each generic mesh to a writer thread through a bounded
+//! channel (back-pressure: the planner waits when the writer is behind), the writer appends the
+//! exact row bytes to a temp file, and the commit reads them back one mesh at a time. The plan
+//! keeps only offsets, so its size no longer grows with the geometry of the file. The model is
+//! not touched until the plan is complete: cancel and undo stay as before.
+
+use std::fs::File;
+use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
+use std::path::PathBuf;
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
+use std::sync::{Arc, Mutex};
+
+/// One mesh as written: world positions, flattened triangle indices.
+type Item = (Vec<[f64; 3]>, Vec<u32>);
+
+/// Batch bytes and queue length for a memory `budget`: at most ~4 batches are alive at once
+/// (being filled, two queued, being written).
+pub fn sizing(budget: u64) -> (usize, usize) {
+    let batch = (budget / 8).clamp(1 << 20, 16 << 20) as usize;
+    (batch, 2)
+}
+
+fn bytes(it: &Item) -> usize {
+    it.0.len() * 24 + it.1.len() * 4
+}
+
+/// Writer side, owned by the planner.
+pub struct Sink {
+    tx: Option<SyncSender<Vec<Item>>>,
+    cur: Vec<Item>,
+    cur_bytes: usize,
+    batch: usize,
+    next: u32,
+    writer: Option<std::thread::JoinHandle<std::io::Result<Vec<(u64, u32, u32)>>>>,
+    path: PathBuf,
+    /// Most bytes waiting in memory at once (the batch being filled plus the queue), for tests.
+    peak: Arc<std::sync::atomic::AtomicUsize>,
+    queued: Arc<std::sync::atomic::AtomicUsize>,
+}
+
+impl Sink {
+    pub fn new(budget: u64) -> std::io::Result<Sink> {
+        let (batch, depth) = sizing(budget);
+        let nanos = web_time::SystemTime::now()
+            .duration_since(web_time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        let path = std::env::temp_dir()
+            .join(format!("ddc-mesh-spool-{}-{nanos}.bin", std::process::id()));
+        let file = File::create(&path)?;
+        let (tx, rx) = sync_channel::<Vec<Item>>(depth);
+        let queued = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let q = queued.clone();
+        let writer = std::thread::Builder::new()
+            .name("ifc-mesh-spool".into())
+            .spawn(move || write_all(file, rx, &q))?;
+        Ok(Sink {
+            tx: Some(tx),
+            cur: vec![],
+            cur_bytes: 0,
+            batch,
+            next: 0,
+            writer: Some(writer),
+            path,
+            peak: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
+            queued,
+        })
+    }
+
+    /// Queues one mesh; returns its spool index. Blocks while the queue is full.
+    pub fn push(&mut self, positions: Vec<[f64; 3]>, indices: Vec<u32>) -> u32 {
+        use std::sync::atomic::Ordering::Relaxed;
+        let it = (positions, indices);
+        self.cur_bytes += bytes(&it);
+        self.cur.push(it);
+        let held = self.cur_bytes + self.queued.load(Relaxed);
+        self.peak.fetch_max(held, Relaxed);
+        if self.cur_bytes >= self.batch {
+            self.flush();
+        }
+        self.next += 1;
+        self.next - 1
+    }
+
+    fn flush(&mut self) {
+        if self.cur.is_empty() {
+            return;
+        }
+        let b = std::mem::take(&mut self.cur);
+        self.queued.fetch_add(self.cur_bytes, std::sync::atomic::Ordering::Relaxed);
+        self.cur_bytes = 0;
+        if let Some(tx) = &self.tx {
+            // a writer that died reports its error in `finish`
+            let _ = tx.send(b);
+        }
+    }
+
+    /// Most mesh bytes held in memory at once so far.
+    pub fn peak_bytes(&self) -> usize {
+        self.peak.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// Waits for the writer; the spool to read the meshes back from.
+    pub fn finish(mut self) -> std::io::Result<Spool> {
+        self.flush();
+        self.tx = None;
+        let offs = match self.writer.take().map(|h| h.join()) {
+            Some(Ok(r)) => r?,
+            Some(Err(p)) => std::panic::resume_unwind(p),
+            None => vec![],
+        };
+        let file = File::open(&self.path)?;
+        Ok(Spool {
+            file: Mutex::new(file),
+            peak: self.peak_bytes(),
+            offs,
+            path: std::mem::take(&mut self.path),
+        })
+    }
+}
+
+impl Drop for Sink {
+    fn drop(&mut self) {
+        // cancelled or failed plan: stop the writer, then remove the file
+        self.tx = None;
+        self.cur.clear();
+        if let Some(h) = self.writer.take() {
+            let _ = h.join();
+        }
+        if !self.path.as_os_str().is_empty() {
+            let _ = std::fs::remove_file(&self.path);
+        }
+    }
+}
+
+fn write_all(
+    file: File,
+    rx: Receiver<Vec<Item>>,
+    queued: &std::sync::atomic::AtomicUsize,
+) -> std::io::Result<Vec<(u64, u32, u32)>> {
+    let mut w = BufWriter::with_capacity(1 << 20, file);
+    let mut at = 0u64;
+    let mut offs = vec![];
+    for batch in rx {
+        let mut n = 0;
+        for (p, i) in &batch {
+            // the same little-endian layout the mesh row stores
+            for q in p {
+                for c in q {
+                    w.write_all(&c.to_le_bytes())?;
+                }
+            }
+            for x in i {
+                w.write_all(&x.to_le_bytes())?;
+            }
+            let (pb, ib) = (p.len() as u32 * 24, i.len() as u32 * 4);
+            offs.push((at, pb, ib));
+            at += u64::from(pb) + u64::from(ib);
+            n += pb as usize + ib as usize;
+        }
+        drop(batch);
+        queued.fetch_sub(n, std::sync::atomic::Ordering::Relaxed);
+    }
+    w.flush()?;
+    Ok(offs)
+}
+
+/// Spooled meshes, read back by index; the file is removed when dropped.
+pub struct Spool {
+    file: Mutex<File>,
+    peak: usize,
+    offs: Vec<(u64, u32, u32)>,
+    path: PathBuf,
+}
+
+impl Spool {
+    pub fn len(&self) -> usize {
+        self.offs.len()
+    }
+
+    /// Most mesh bytes the planner and writer held in memory at once.
+    pub fn peak_bytes(&self) -> usize {
+        self.peak
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.offs.is_empty()
+    }
+
+    /// Row bytes (positions, indices) of mesh `k`.
+    pub fn read(&self, k: u32) -> std::io::Result<(Vec<u8>, Vec<u8>)> {
+        let &(at, pb, ib) = self.offs.get(k as usize).ok_or_else(|| {
+            std::io::Error::new(std::io::ErrorKind::NotFound, format!("spooled mesh {k}"))
+        })?;
+        let mut f = self.file.lock().unwrap_or_else(|p| p.into_inner());
+        f.seek(SeekFrom::Start(at))?;
+        let mut p = vec![0; pb as usize];
+        f.read_exact(&mut p)?;
+        let mut i = vec![0; ib as usize];
+        f.read_exact(&mut i)?;
+        Ok((p, i))
+    }
+}
+
+impl Drop for Spool {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+impl std::fmt::Debug for Spool {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "Spool({} meshes)", self.offs.len())
+    }
+}
+
+/// Plans compare by content; the spool is where content lives, not content itself.
+impl PartialEq for Spool {
+    fn eq(&self, o: &Self) -> bool {
+        self.offs.len() == o.offs.len()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn mesh(k: u32) -> Item {
+        let p = (0..50).map(|j| [k as f64, j as f64, 0.5]).collect();
+        (p, (0..60).map(|j| j % 50).collect())
+    }
+
+    #[test]
+    fn spooled_bytes_equal_row_bytes() {
+        let mut s = Sink::new(1).unwrap();
+        for k in 0..3000 {
+            let (p, i) = mesh(k);
+            assert_eq!(s.push(p, i), k);
+        }
+        let sp = s.finish().unwrap();
+        assert_eq!(sp.len(), 3000);
+        for k in [0, 1, 1499, 2999] {
+            let (p, i) = mesh(k);
+            let pb: Vec<u8> = p.iter().flatten().flat_map(|c| c.to_le_bytes()).collect();
+            let ib: Vec<u8> = i.iter().flat_map(|x| x.to_le_bytes()).collect();
+            assert_eq!(sp.read(k).unwrap(), (pb, ib), "mesh {k}");
+        }
+        assert!(sp.read(3000).is_err());
+    }
+
+    #[test]
+    fn memory_held_does_not_grow_with_the_mesh_count() {
+        let held = |n: u32| {
+            let mut s = Sink::new(8 << 20).unwrap();
+            for k in 0..n {
+                let (p, i) = mesh(k);
+                s.push(p, i);
+            }
+            let peak = s.peak_bytes();
+            drop(s.finish().unwrap());
+            peak
+        };
+        let (a, b) = (held(20_000), held(80_000));
+        // 4x the meshes: at most the batch-and-queue bound, never 4x
+        assert!(b as f64 <= a as f64 * 1.3, "{a} -> {b}");
+        assert!(b <= 4 * sizing(8 << 20).0, "{b}");
+    }
+
+    #[test]
+    fn a_dropped_sink_removes_its_file() {
+        let mut s = Sink::new(1).unwrap();
+        s.push(mesh(0).0, mesh(0).1);
+        let p = s.path.clone();
+        drop(s);
+        assert!(!p.exists());
+    }
+}

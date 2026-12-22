@@ -19,6 +19,7 @@ mod routes;
 mod props;
 mod segments;
 mod source;
+pub(crate) mod spool;
 mod elem_types;
 mod library_types;
 mod stairs;
@@ -27,7 +28,7 @@ mod tess;
 mod types;
 pub use routes::{product_route_report, route_of, Route};
 pub use types::{type_drafts, TypeDraft};
-pub(crate) use types::{item_parts, item_parts_with};
+pub(crate) use types::item_parts;
 mod uparams;
 
 pub(in crate::ifc) use props::{units as file_units, Units, CLASS_REFS, QSETS, TYPE_GID, TYPE_SETS, TYPE_VALUE, VALUE_TYPES};
@@ -238,8 +239,8 @@ pub struct PMesh {
     pub name: String,
     pub positions: Vec<[f64; 3]>,
     pub indices: Vec<u32>,
-    /// First material the file gives the element or its type.
-    pub material: Option<String>,
+    /// Index in [`Plan::spool`] when the geometry was streamed there (positions, indices empty).
+    pub spooled: Option<u32>,
 }
 
 /// Column (vertical or slanted) or beam from a straight extrusion; `a`→`b` world, section
@@ -263,18 +264,6 @@ pub struct PMember {
 pub enum MemberExact {
     Column(ddc_model::ColumnSpec, Option<String>),
     Beam(ddc_model::BeamSpec),
-    Brace(ddc_model::BraceSpec),
-}
-
-impl PMember {
-    /// The element table it becomes a row of.
-    pub(super) fn table(&self) -> &'static str {
-        match &self.exact {
-            Some(MemberExact::Brace(_)) => "brace",
-            _ if self.column => "col",
-            _ => "beam",
-        }
-    }
 }
 
 /// Roof: planes at `offset` above the level along the eave line.
@@ -414,8 +403,6 @@ pub struct PComp {
     /// Same relative to the storey — used when the host did not come along.
     pub world: ([f64; 4], bool),
     pub host: PCompHost,
-    /// The opening this door or window fills.
-    pub fills: Option<usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -493,6 +480,8 @@ pub struct Plan {
     /// The file this plan was read from (path, content hash, stat): recorded as the source.
     pub file: Option<IfcFile>,
     pub report: ImportReport,
+    /// Geometry of the spooled meshes ([`PMesh::spooled`]), on disk.
+    pub spool: Option<std::sync::Arc<spool::Spool>>,
 }
 
 /// Electrical circuit from `DDC_Circuit`: `panel` and device components are indices in
@@ -573,11 +562,6 @@ fn mep_run(kv: &HashMap<String, String>, storey: Option<usize>) -> Result<PMep, 
         },
         bend: match opt("Bend") {
             Some(b) => Some(b.parse().map_err(|_| bad)?),
-            None => None,
-        },
-        // files written before the turn was stored keep the place they had
-        roll: match opt("Roll") {
-            Some(r) => Some(r.parse().map_err(|_| bad)?),
             None => None,
         },
         slope: num("Slope")?,
@@ -710,21 +694,6 @@ impl Frame {
 
 type Why = &'static str;
 
-/// Largest coordinate or length (metres) the importer accepts: anything beyond is a corrupt
-/// file, and sums or products of such values overflow to inf inside the exact predicates.
-const MAX_ABS: f64 = 1e9;
-
-/// A finite value within [`MAX_ABS`]; otherwise the entity is skipped with a warning.
-fn bounded(x: f64) -> Result<f64, Why> {
-    if !x.is_finite() {
-        Err("non-finite coordinate")
-    } else if x.abs() > MAX_ABS {
-        Err("coordinate out of range")
-    } else {
-        Ok(x)
-    }
-}
-
 struct Rd<'a> {
     f: &'a StepFile,
     scale: f64,
@@ -733,8 +702,6 @@ struct Rd<'a> {
     frames: HashMap<u32, Frame>,
     /// Mapped representation meshes by map id (instanced items reuse them).
     maps: HashMap<u32, tess::Tri>,
-    /// Edge curves bounding a doubly curved face (sampled finer so cell centres stay in tolerance).
-    fine: std::cell::OnceCell<HashSet<u32>>,
 }
 
 impl<'a> Rd<'a> {
@@ -778,21 +745,12 @@ impl<'a> Rd<'a> {
         }
         let mut v = [0.0; 3];
         for (k, c) in l.iter().enumerate() {
-            let x = c.as_f64().ok_or("bad coordinates")?;
-            // the magnitude limit is in metres: it is checked after the unit scale (`point`)
-            if !x.is_finite() {
-                return Err("non-finite coordinate");
-            }
-            v[k] = x;
+            v[k] = c.as_f64().ok_or("bad coordinates")?;
         }
         Ok(v)
     }
     fn point(&self, id: u32) -> Result<V3, Why> {
-        let p = mul(self.coords(id, "IFCCARTESIANPOINT")?, self.scale);
-        bounded(p[0])?;
-        bounded(p[1])?;
-        bounded(p[2])?;
-        Ok(p)
+        Ok(mul(self.coords(id, "IFCCARTESIANPOINT")?, self.scale))
     }
     fn direction(&self, v: &Value) -> Result<Option<V3>, Why> {
         match v {
@@ -906,7 +864,6 @@ impl<'a> Rd<'a> {
                         if let Value::Typed(t, a) = s {
                             if t == "IFCPARAMETERVALUE" && a.len() == 1 {
                                 let t = a[0].as_f64().ok_or("bad trim")?;
-                                bounded(t * mag * self.scale)?;
                                 return Ok(add(p, mul(d, t * mag * self.scale)));
                             }
                         }
@@ -938,8 +895,8 @@ impl<'a> Rd<'a> {
                 match self.f.type_of(prof).unwrap_or("") {
                     "IFCRECTANGLEPROFILEDEF" => {
                         let pos = self.axis_placement(Self::arg(pe, 2))?;
-                        let xd = bounded(Self::arg(pe, 3).as_f64().ok_or("bad profile")? * self.scale)?;
-                        let yd = bounded(Self::arg(pe, 4).as_f64().ok_or("bad profile")? * self.scale)?;
+                        let xd = Self::arg(pe, 3).as_f64().ok_or("bad profile")? * self.scale;
+                        let yd = Self::arg(pe, 4).as_f64().ok_or("bad profile")? * self.scale;
                         for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
                             pts2.push(pos.apply([sx * xd / 2.0, sy * yd / 2.0, 0.0]));
                         }
@@ -951,7 +908,7 @@ impl<'a> Rd<'a> {
                 }
                 let pos = self.axis_placement(Self::arg(e, 1))?;
                 let d = self.direction(Self::arg(e, 2))?.ok_or("bad extrusion")?;
-                let depth = bounded(Self::arg(e, 3).as_f64().ok_or("bad extrusion")? * self.scale)?;
+                let depth = Self::arg(e, 3).as_f64().ok_or("bad extrusion")? * self.scale;
                 for p in pts2 {
                     out.push(pos.apply(p));
                     out.push(pos.apply(add(p, mul(d, depth))));
@@ -978,7 +935,7 @@ impl<'a> Rd<'a> {
                         let v = row.as_list().ok_or("bad point list")?;
                         let x = v.first().and_then(|x| x.as_f64()).ok_or("bad point list")?;
                         let y = v.get(1).and_then(|x| x.as_f64()).ok_or("bad point list")?;
-                        Ok([bounded(x * self.scale)?, bounded(y * self.scale)?, 0.0])
+                        Ok([x * self.scale, y * self.scale, 0.0])
                     })
                     .collect()
             }
@@ -1032,8 +989,8 @@ impl<'a> Rd<'a> {
         match self.f.type_of(prof).unwrap_or("") {
             "IFCRECTANGLEPROFILEDEF" => {
                 let pos = self.axis_placement(Self::arg(pe, 2))?;
-                let xd = bounded(Self::arg(pe, 3).as_f64().ok_or("bad profile")? * self.scale)?;
-                let yd = bounded(Self::arg(pe, 4).as_f64().ok_or("bad profile")? * self.scale)?;
+                let xd = Self::arg(pe, 3).as_f64().ok_or("bad profile")? * self.scale;
+                let yd = Self::arg(pe, 4).as_f64().ok_or("bad profile")? * self.scale;
                 Ok(vec![[(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
                     .iter()
                     .map(|(sx, sy)| pos.apply([sx * xd / 2.0, sy * yd / 2.0, 0.0]))
@@ -1100,7 +1057,7 @@ impl<'a> Rd<'a> {
             .map_err(|_| "unsupported body")?;
         let pos = fr.then(&self.axis_placement(Self::arg(e, 1))?);
         let d = pos.dir(self.direction(Self::arg(e, 2))?.ok_or("bad extrusion")?);
-        let depth = bounded(Self::arg(e, 3).as_f64().ok_or("bad extrusion")? * self.scale)?;
+        let depth = Self::arg(e, 3).as_f64().ok_or("bad extrusion")? * self.scale;
         if d[2].abs() < 1.0 - 1e-9 || pos.z[2].abs() < 0.1 {
             return Err("non-vertical extrusion");
         }
@@ -1432,6 +1389,12 @@ pub fn category(t: &str) -> String {
 
 /// Reads a parsed file into a plan (no model access).
 pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
+    plan_into(f, None)
+}
+
+/// [`plan`] streaming generic mesh geometry into `sink` as it is made (bounded queue: the
+/// planner waits for the writer); the meshes keep only their spool index.
+pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Result<Plan, ImportError> {
     let schema = f.schema.first().cloned().unwrap_or_default();
     let up = schema.to_ascii_uppercase();
     if !(up.starts_with("IFC2X3") || up.starts_with("IFC4")) {
@@ -1450,7 +1413,6 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         angle: units.angle,
         frames: HashMap::new(),
         maps: HashMap::new(),
-        fine: Default::default(),
     };
 
     // relations
@@ -1808,8 +1770,6 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
     crate::ifc::laps::mark("curtains");
     // openings; those voiding a slab or roof are cut once the hosts are read
     let mut slab_voids: Vec<(u32, u32)> = vec![];
-    // doors and windows of this exporter that carry the component filling the opening
-    let mut filled: Vec<(u32, usize, HashMap<String, String>)> = vec![];
     for (id, ty) in f.iter() {
         if !is_opening(ty) {
             continue;
@@ -1866,18 +1826,10 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
                         done.insert(x);
                     }
                 }
-                let comp = filler
-                    .filter(|_| kind != "void")
-                    .and_then(|x| Some((x, pset(f, &props, x, "DDC_Component")?)));
                 let swing = match (kind, filler) {
-                    ("door", Some(x)) => door_swing(&mut rd, &pl.walls[wi], x)
-                        .or_else(|| stated_swing(&comp.as_ref()?.1))
-                        .unwrap_or_default(),
+                    ("door", Some(x)) => door_swing(&mut rd, &pl.walls[wi], x),
                     _ => (false, false),
                 };
-                if let Some((x, kv)) = comp {
-                    filled.push((x, pl.openings.len(), kv));
-                }
                 let n = pl.openings.len();
                 pl.openings.push(POpening {
                     wall: wi,
@@ -1946,7 +1898,6 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             || ty == "IFCSPACE"
             || ty == "IFCVIRTUALELEMENT"
             || ty == "IFCFOOTING"
-            || ty == "IFCPILE"
             || member_kind(ty).is_some();
         if !interesting || done.contains(&id) || ddc.contains(&id) || stair_part.contains(&id) {
             continue;
@@ -2009,18 +1960,6 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             }
             continue;
         }
-        if ty == "IFCPILE" {
-            // a round shaft is a deep round footing; another pile stays a mesh of its class
-            let n = pl.footings.len();
-            let ok = footing(&mut rd, &mut pl, st, &ctx, id, e).is_ok();
-            if !ok || !pl.footings[n..].iter().all(|p| p.spec.round && p.spec.steps.len() == 1) {
-                pl.footings.truncate(n);
-            } else if pl.footings.len() > n {
-                link(&mut pl, "iso_footing", n, id, guid_of(id));
-                done.insert(id);
-            }
-            continue;
-        }
         if ty == "IFCFOOTING" {
             let (ni, ns) = (pl.footings.len(), pl.strip_footings.len());
             match footing(&mut rd, &mut pl, st, &ctx, id, e) {
@@ -2073,7 +2012,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             };
             match r {
                 Ok(()) => {
-                    let kind = pl.members[n].table();
+                    let kind = if pl.members[n].column { "col" } else { "beam" };
                     link(&mut pl, kind, n, id, guid_of(id));
                     done.insert(id);
                 }
@@ -2182,42 +2121,6 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
     let mut run_ent: HashMap<u32, usize> = HashMap::new();
     let mut comp_ent: HashMap<u32, usize> = HashMap::new();
     let mut fitting_ent: HashSet<u32> = HashSet::new();
-    let mut door_comps = 0;
-    for (id, at, mut kv) in filled {
-        // the host is the wall the opening was read into, also when the file splits it in parts
-        kv.remove("HostKind");
-        kv.remove("Host");
-        match component(&kv, storey_of(id), &hosts) {
-            Ok(mut c) => {
-                let n = pl.comps.len();
-                let o = &pl.openings[at];
-                let centre = o.along + o.width / 2.0;
-                c.host = PCompHost::Wall(o.wall);
-                c.fills = Some(at);
-                // an opening moved in another program takes its door along
-                if (c.local.0[0] - centre).abs() > 1e-3 {
-                    c.local.0[0] = centre;
-                }
-                // the sill of a leaning wall reads a little lower
-                if (c.local.0[2] - o.sill).abs() > 0.05 {
-                    c.local.0[2] = o.sill;
-                }
-                door_comps += 1;
-                pl.comps.push(c);
-                comp_ent.insert(id, n);
-                // the properties of the element went to the opening
-                pl.elems.push(PElem {
-                    kind: "comp",
-                    index: n,
-                    guid: kv.get("GlobalId").filter(|g| super::step::is_global_id(g)).cloned().unwrap_or_default(),
-                    props: vec![],
-                    parts: vec![],
-                });
-            }
-            // the opening keeps a plain door or window
-            Err(why) => pl.report.warnings.push(format!("{} #{id}: component not read: {why}", f.type_of(id).unwrap_or_default())),
-        }
-    }
     for (id, ty) in f.iter() {
         if is_resource(ty) || done.contains(&id) {
             continue;
@@ -2393,7 +2296,6 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
                     local: frame,
                     world: frame,
                     host: PCompHost::None,
-                    fills: None,
                 });
                 pl.report.type_families += 1;
                 link(&mut pl, "comp", n, id, guid_of(id));
@@ -2455,13 +2357,18 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
                 let cat = pset(f, &props, id, "DDC_Mesh")
                     .and_then(|kv| kv.get("Category").cloned())
                     .unwrap_or_else(|| category(ty));
+                let indices: Vec<u32> = m.t.into_iter().flatten().collect();
+                let (positions, indices, spooled) = match sink.as_deref_mut() {
+                    Some(s) => (vec![], vec![], Some(s.push(m.p, indices))),
+                    None => (m.p, indices, None),
+                };
                 pl.meshes.push(PMesh {
                     level,
                     category: cat,
                     name,
-                    positions: m.p,
-                    indices: m.t.into_iter().flatten().collect(),
-                    material: ctx.material_name(id),
+                    positions,
+                    indices,
+                    spooled,
                 });
                 link(&mut pl, "mesh", n, id, guid_of(id));
             }
@@ -2504,8 +2411,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
     pl.report.separators = pl.seps.len();
     pl.report.space_boundaries = pl.boundaries.len();
     pl.report.grids = pl.grids.len();
-    // doors and windows are counted as openings
-    pl.report.components = pl.comps.len() - door_comps;
+    pl.report.components = pl.comps.len();
     pl.report.mep_runs = pl.meps.len();
     pl.report.meshes = pl.meshes.len();
     pl.report.columns = pl.members.iter().filter(|m| m.column).count();
@@ -2626,7 +2532,6 @@ fn component(
         local: frame("Local")?,
         world: frame("World")?,
         host,
-        fills: None,
     })
 }
 
@@ -2728,7 +2633,7 @@ fn layer_set(
         Some("IFCMATERIALLAYERSETUSAGE") => {
             let set = Rd::reference(me, 0)?;
             let neg = Rd::arg(me, 2).as_enum() == Some("NEGATIVE");
-            let off = bounded(Rd::arg(me, 3).as_f64().ok_or("bad layer usage")? * rd.scale)?;
+            let off = Rd::arg(me, 3).as_f64().ok_or("bad layer usage")? * rd.scale;
             (set, neg, Some(off))
         }
         Some("IFCMATERIALLAYERSET") => (mat, false, None),
@@ -2739,7 +2644,7 @@ fn layer_set(
     let mut roles = vec![];
     for l in Rd::refs(se, 0) {
         let le = rd.ent(l, &["IFCMATERIALLAYER"])?;
-        let t = bounded(Rd::arg(le, 1).as_f64().ok_or("bad layer")? * rd.scale)?;
+        let t = Rd::arg(le, 1).as_f64().ok_or("bad layer")? * rd.scale;
         let t = snap(t);
         if !t.is_finite() || t < 0.0 {
             return Err("bad layer");
@@ -3463,34 +3368,10 @@ fn footing(
 ) -> Result<(), Why> {
     use ddc_geom::footing::{Isolated, Step};
     let (m, _) = product_mesh(rd, e)?;
+    let fit = fit::steps(&m)?;
     let material = ctx
         .material_name(id)
         .unwrap_or_else(|| "Material".to_string());
-    let fit = match fit::steps(&m) {
-        Ok(f) => f,
-        // a band whose ends are cut where strips meet at a corner
-        Err(why) => {
-            let cut = (Rd::arg(e, 8).as_enum() == Some("STRIP_FOOTING")).then(|| fit::band(&m)).flatten();
-            let b = cut.ok_or(why)?;
-            let level = level_for(pl, storey, b.top);
-            pl.strip_footings.push(PStrip {
-                level,
-                spec: ddc_model::StripFootingSpec {
-                    level: 0,
-                    wall: None,
-                    a: b.a,
-                    b: b.b,
-                    bulge: 0.0,
-                    width: b.width,
-                    depth: b.height,
-                    ecc: 0.0,
-                    top_offset: snap(b.top - pl.levels[level].elevation),
-                    material,
-                },
-            });
-            return Ok(());
-        }
-    };
     let level = level_for(pl, storey, fit.top);
     let top_offset = snap(fit.top - pl.levels[level].elevation);
     if Rd::arg(e, 8).as_enum() == Some("STRIP_FOOTING") {
@@ -3735,7 +3616,7 @@ impl Rd<'_> {
             .map_err(|_| "unsupported body")?;
         let pos = fr.then(&self.axis_placement(Self::arg(x, 1))?);
         let d = pos.dir(self.direction(Self::arg(x, 2))?.ok_or("bad extrusion")?);
-        let depth = bounded(Self::arg(x, 3).as_f64().ok_or("bad extrusion")? * self.scale)?;
+        let depth = Self::arg(x, 3).as_f64().ok_or("bad extrusion")? * self.scale;
         let c = cross(d, pos.z);
         if dot(c, c).sqrt() > 1e-6 {
             return Err("oblique extrusion");
@@ -3871,7 +3752,7 @@ fn exact_member(
     storey: Option<usize>,
     kv: &HashMap<String, String>,
 ) -> Result<(), Why> {
-    use ddc_model::{BeamJoin, BeamSpec, BraceSpec, ColumnSpec, Just, MemberShape};
+    use ddc_model::{BeamJoin, BeamSpec, ColumnSpec, Just, MemberShape};
     let bad = "bad DDC_Member";
     let get = |k: &str| kv.get(k).map(String::as_str).ok_or(bad);
     let shape = MemberShape::parse(get("Shape")?).ok_or(bad)?;
@@ -3917,15 +3798,6 @@ fn exact_member(
             join_start: BeamJoin::parse(get("JoinStart")?),
             join_end: BeamJoin::parse(get("JoinEnd")?),
         }),
-        "brace" if v.len() == 7 => MemberExact::Brace(BraceSpec {
-            level: 0,
-            member_type: 0,
-            a: (req(0)?, req(1)?, req(2)?),
-            b: (req(3)?, req(4)?, req(5)?),
-            start: None,
-            end: None,
-            rotation: req(6)?,
-        }),
         _ => return Err(bad),
     };
     let level = level_for(pl, storey, 0.0);
@@ -3941,12 +3813,6 @@ fn exact_member(
             )
         }
         MemberExact::Beam(s) => (
-            false,
-            [s.a.0, s.a.1, e + s.a.2],
-            [s.b.0, s.b.1, e + s.b.2],
-            s.rotation,
-        ),
-        MemberExact::Brace(s) => (
             false,
             [s.a.0, s.a.1, e + s.a.2],
             [s.b.0, s.b.1, e + s.b.2],
@@ -4172,7 +4038,7 @@ fn member_extrusion(rd: &mut Rd, e: &Entity) -> Result<MemberBody, Why> {
         .map_err(|_| "unsupported body")?;
     let pos = mfr.then(&rd.axis_placement(Rd::arg(x, 1))?);
     let dir = rd.direction(Rd::arg(x, 2))?.ok_or("bad extrusion")?;
-    let depth = bounded(Rd::arg(x, 3).as_f64().ok_or("bad extrusion")? * rd.scale)?;
+    let depth = Rd::arg(x, 3).as_f64().ok_or("bad extrusion")? * rd.scale;
     let v = pos.dir(mul(dir, depth));
     let prof = Rd::reference(x, 0)?;
     let pe = rd.ent(prof, &[])?;
@@ -4553,34 +4419,27 @@ fn space(
 
 /// Door swing from OperationType and the door frame relative to its host wall axis.
 /// Only single-swing doors carry a side; anything else is the default (left of axis, hinge at start).
-fn door_swing(rd: &mut Rd, w: &PWall, door: u32) -> Option<(bool, bool)> {
-    let e = rd.ent(door, &["IFCDOOR", "IFCDOORSTANDARDCASE"]).ok()?;
+fn door_swing(rd: &mut Rd, w: &PWall, door: u32) -> (bool, bool) {
+    let Ok(e) = rd.ent(door, &["IFCDOOR", "IFCDOORSTANDARDCASE"]) else {
+        return (false, false);
+    };
     let left = match Rd::arg(e, 11).as_enum() {
         Some("SINGLE_SWING_LEFT") => true,
         Some("SINGLE_SWING_RIGHT") => false,
-        _ => return None,
+        _ => return (false, false),
     };
-    let fr = rd.product_frame(e).ok()?;
+    let Ok(fr) = rd.product_frame(e) else {
+        return (false, false);
+    };
     let len = (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1);
     if len.is_nan() || len <= 0.0 {
-        return None;
+        return (false, false);
     }
     let u = [(w.b.0 - w.a.0) / len, (w.b.1 - w.a.1) / len];
     let side = fr.y[0] * -u[1] + fr.y[1] * u[0] < 0.0;
     let sx = if left { -1.0 } else { 1.0 };
     let hinge = sx * (fr.x[0] * u[0] + fr.x[1] * u[1]) > 0.0;
-    Some((side, hinge))
-}
-
-/// Swing a door of this exporter states when its operation is not a single swing.
-fn stated_swing(kv: &HashMap<String, String>) -> Option<(bool, bool)> {
-    match kv.get("Swing")?.as_str() {
-        "0 0" => Some((false, false)),
-        "0 1" => Some((false, true)),
-        "1 0" => Some((true, false)),
-        "1 1" => Some((true, true)),
-        _ => None,
-    }
+    (side, hinge)
 }
 
 /// Separator: virtual element with a straight two-point axis curve.
@@ -4787,7 +4646,7 @@ pub fn import_ifc_file_with(
     policy: ddc_model::source::Policy,
 ) -> Result<ImportReport, ImportError> {
     let stat = ddc_model::source::file::stat_of(path).ok();
-    let b = ddc_model::fs::read(path).map_err(|e| ImportError::Io(e.to_string()))?;
+    let b = std::fs::read(path).map_err(|e| ImportError::Io(e.to_string()))?;
     let mut pl = plan_bytes(&b)?;
     pl.file = IfcFile::from_bytes(path, &b, stat);
     import_plan(model, pl, policy)
@@ -4825,7 +4684,7 @@ impl crate::Importer for IfcImporter {
         &["ifc", "ifczip"]
     }
     fn import(&self, path: &Path, sink: &mut dyn crate::Sink) -> Result<(), String> {
-        let b = ddc_model::fs::read(path).map_err(|e| e.to_string())?;
+        let b = std::fs::read(path).map_err(|e| e.to_string())?;
         let pl = plan_bytes(&b).map_err(|e| e.to_string())?;
         for w in &pl.walls {
             let th: f64 = pl.types[w.wall_type].layers.iter().map(|l| l.1).sum();
@@ -5723,7 +5582,7 @@ END-ISO-10303-21;
         );
         let save = |i: usize| {
             let p = std::env::temp_dir().join(format!("ddc-ifc-mutation-{i}.ifc"));
-            ddc_model::fs::write(&p, &inputs[i]).ok();
+            std::fs::write(&p, &inputs[i]).ok();
             p.display().to_string()
         };
         let next = Arc::new(AtomicUsize::new(0));
@@ -5789,9 +5648,9 @@ END-ISO-10303-21;
             }
         }
         let dir = std::env::temp_dir().join(format!("ddc-ifc-{}", std::process::id()));
-        ddc_model::fs::create_dir_all(&dir).unwrap();
+        std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("s.IFC");
-        ddc_model::fs::write(&p, SAMPLE_2X3).unwrap();
+        std::fs::write(&p, SAMPLE_2X3).unwrap();
         let mut r = crate::Registry::default();
         r.register(Box::new(IfcImporter));
         let mut c = Count(0);
@@ -5799,7 +5658,7 @@ END-ISO-10303-21;
         assert_eq!(c.0, 2);
         let mut m = Model::open(":memory:").unwrap();
         assert_eq!(import_ifc_file(&mut m, &p).unwrap().walls, 1);
-        ddc_model::fs::remove_file(&p).ok();
+        std::fs::remove_file(&p).ok();
     }
 
     const TRIM: &str = "#90=IFCCARTESIANPOINT((0.,0.));#91=IFCDIRECTION((1.,0.));        #92=IFCVECTOR(#91,1.);#93=IFCLINE(#90,#92);        #94=IFCTRIMMEDCURVE(#93,(IFCPARAMETERVALUE(0.)),(IFCPARAMETERVALUE(4000.)),.F.,.PARAMETER.);        #33=IFCSHAPEREPRESENTATION($,'Axis','Curve2D',(#94));";

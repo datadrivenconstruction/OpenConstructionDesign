@@ -668,48 +668,6 @@ fn rings(
     Ok(())
 }
 
-/// Material of imported mesh `id` (scope 'element'), as `Model::set_mesh_material` stores it;
-/// a name that is no material row yet becomes one. Undo removes or restores both.
-fn mesh_material(db: &Connection, snaps: &mut Snapshots, id: i64, name: &str) -> Result<(), Error> {
-    if name.trim().is_empty() || name.trim() != name || name.chars().count() > 120 {
-        return Ok(());
-    }
-    let have: i64 = db.query_row("SELECT count(*) FROM material WHERE name=?1", [name], |r| r.get(0))?;
-    if have == 0 {
-        snaps.watermark(db, "material")?;
-        exec(
-            db,
-            "INSERT INTO material(name,color,hatch,density,conductivity,specific_heat,note) \
-             VALUES (?1,NULL,?2,NULL,NULL,NULL,'')",
-            params![name, ddc_model::material_default_hatch(name)],
-        )?;
-    }
-    let key = id.to_string();
-    let old: Option<(i64, String)> = db
-        .query_row(
-            "SELECT id, material FROM mesh_material WHERE scope='element' AND key=?1",
-            [&key],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
-        .optional()?;
-    match old {
-        Some((_, m)) if m == name => {}
-        Some((row, _)) => {
-            snaps.save(db, "mesh_material", "id", row)?;
-            exec(db, "UPDATE mesh_material SET material=?2 WHERE id=?1", params![row, name])?;
-        }
-        None => {
-            snaps.watermark(db, "mesh_material")?;
-            exec(
-                db,
-                "INSERT INTO mesh_material(scope,key,material) VALUES ('element',?1,?2)",
-                params![key, name],
-            )?;
-        }
-    }
-    Ok(())
-}
-
 /// New material rows from the file's colours and values; a name that already has a row is left
 /// untouched. Rows added here are removed by undo.
 fn add_materials(db: &Connection, snaps: &mut Snapshots, pl: &Plan) -> Result<(), Error> {
@@ -907,7 +865,6 @@ pub(in crate::ifc) fn commit_with_ctl(
         wl.push(id);
     }
     crate::ifc::laps::mark("c_walls");
-    let mut opening_ids: HashMap<usize, i64> = HashMap::new();
     for (i, o) in pl.openings.iter().enumerate() {
         if o.width <= 0.0 {
             continue;
@@ -934,15 +891,8 @@ pub(in crate::ifc) fn commit_with_ctl(
                 db.last_insert_rowid()
             }
         };
-        opening_ids.insert(i, id);
         lk.done("opening", i, id)?;
         lk.link_only("opening_fill", i, id)?;
-        // the IfcDoorType / IfcWindowType of the fill names the opening's type
-        if let (Some(name), "door" | "window") = (lk.etypes.get(&("opening_fill", i)).copied(), o.kind.as_str()) {
-            let spec = ddc_model::DoorWindowTypeSpec { kind: o.kind.clone(), name: name.to_string(), material: None, prefix: None };
-            let (ty, _) = ddc_model::put_door_window_type(db, &spec)?;
-            ddc_model::put_door_window_type_of(db, id, Some(ty))?;
-        }
     }
     for (k, c) in pl.curtains.iter().enumerate() {
         let vals = params![
@@ -1161,12 +1111,6 @@ pub(in crate::ifc) fn commit_with_ctl(
         };
         lk.done("comp", k, id)?;
         comp_ids.push(id);
-        if let Some(opening) = c.fills.and_then(|o| opening_ids.get(&o)) {
-            lk.snaps.watermark(db, "opening_comp")?;
-            lk.snaps.save(db, "opening_comp", "opening", *opening)?;
-            lk.snaps.save(db, "opening_comp", "comp", id)?;
-            exec(db, "INSERT OR REPLACE INTO opening_comp(opening, comp) VALUES (?1,?2)", params![opening, id])?;
-        }
     }
     let mut systems: HashMap<&str, i64> = HashMap::new();
     for (k, m) in pl.meps.iter().enumerate() {
@@ -1284,7 +1228,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             [lv[m.level]],
             |r| r.get(0),
         )?;
-        let kind = m.table();
+        let kind = if m.column { "col" } else { "beam" };
         let ex = lk.existing(kind, k)?;
         let id = match &m.exact {
             Some(MemberExact::Column(sp, top)) => {
@@ -1302,10 +1246,6 @@ pub(in crate::ifc) fn commit_with_ctl(
                 s.level = lv[m.level];
                 s.member_type = mt;
                 ddc_model::put_beam(db, &s, ex)
-            }
-            Some(MemberExact::Brace(sp)) => {
-                let s = ddc_model::BraceSpec { level: lv[m.level], member_type: mt, ..sp.clone() };
-                ddc_model::put_brace(db, &s, ex)
             }
             None if m.column => {
                 let vertical = (m.a[0] - m.b[0]).abs() < 1e-9 && (m.a[1] - m.b[1]).abs() < 1e-9;
@@ -1461,18 +1401,27 @@ pub(in crate::ifc) fn commit_with_ctl(
     }
     crate::ifc::laps::mark("c_roofs_solids");
     for (k, m) in pl.meshes.iter().enumerate() {
-        let mut pb = Vec::with_capacity(m.positions.len() * 24);
-        for p in &m.positions {
-            for c in p {
-                pb.extend_from_slice(&c.to_le_bytes());
-            }
-        }
-        let ib: Vec<u8> = m.indices.iter().flat_map(|i| i.to_le_bytes()).collect();
         // converted or merged by the user: refresh data, never re-insert the mesh
         if let Some((t, id)) = lk.kept("mesh", k)? {
             lk.done_kept("mesh", k, (&t, id))?;
             continue;
         }
+        // spooled geometry is read one mesh at a time: only this row's bytes are in memory
+        let (pb, ib) = match (m.spooled, pl.spool.as_deref()) {
+            (Some(i), Some(sp)) => sp
+                .read(i)
+                .map_err(|e| Error::Invalid(format!("mesh spool: {e}")))?,
+            (Some(i), None) => return Err(Error::Invalid(format!("mesh {i}: spool missing"))),
+            (None, _) => {
+                let mut pb = Vec::with_capacity(m.positions.len() * 24);
+                for p in &m.positions {
+                    for c in p {
+                        pb.extend_from_slice(&c.to_le_bytes());
+                    }
+                }
+                (pb, m.indices.iter().flat_map(|i| i.to_le_bytes()).collect())
+            }
+        };
         let id = match lk.existing("mesh", k)? {
             Some(id) => {
                 exec(
@@ -1492,9 +1441,6 @@ pub(in crate::ifc) fn commit_with_ctl(
             }
         };
         lk.done("mesh", k, id)?;
-        if let Some(mat) = m.material.as_deref() {
-            mesh_material(db, &mut *lk.snaps, id, mat)?;
-        }
     }
     crate::ifc::laps::mark("c_meshes");
     if !pl.project_props.is_empty() {
