@@ -159,6 +159,8 @@ pub enum Key3 {
     Tab,
     Enter,
     Back,
+    Delete,
+    Copy,
     Char(char),
 }
 
@@ -459,11 +461,27 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
     // Tab over the 3D view never reaches egui focus traversal: with a single candidate it
     // would jump to the ribbon and the next Tab would cycle tabs instead of elements
     let tab = busy || over;
+    // a selected measurement takes Delete and Ctrl+C from the elements
+    let measure_picked = e.tool == Tool::Measure && e.ms.selected.is_some();
     let mut keys = vec![];
     let mut clear_sel = false;
     let mut delete = false;
     ctx.input_mut(|i| {
         i.events.retain(|ev| match ev {
+            egui::Event::Copy if measure_picked => {
+                keys.push(Key3::Copy);
+                false
+            }
+            egui::Event::Key {
+                key: egui::Key::Delete | egui::Key::Backspace,
+                pressed,
+                ..
+            } if measure_picked && !text => {
+                if *pressed {
+                    keys.push(Key3::Delete);
+                }
+                false
+            }
             egui::Event::Key {
                 key,
                 pressed,
@@ -826,6 +844,18 @@ impl Edit3d {
                     }
                 }
                 Key3::Char(c) => self.typing.get_or_insert_with(String::new).push(c),
+                Key3::Delete => {
+                    if let Some(id) = self.ms.selected.take() {
+                        crate::tools::measure::delete(ed, vec![id]);
+                    }
+                }
+                Key3::Copy => {
+                    let info = self.ms.selected.and_then(|id| ed.model.measure_info(id).ok());
+                    if let Some(i) = info {
+                        let text = crate::tools::measure::info_text(ed, &i);
+                        crate::tools::measure::copy(ui.ctx(), ed, &text);
+                    }
+                }
             }
         }
 
@@ -1309,7 +1339,8 @@ impl Edit3d {
         // ---- tool clicks ----
         let click = clicked.is_some() && !over_handle;
         let pt = self.snap.map(|s| s.p);
-        measure_saved::draw3d(&painter, &cam, ed, fg, bg, ov.warning);
+        let selected = self.ms.selected.filter(|_| self.tool == Tool::Measure);
+        let labels = measure_saved::draw3d(&painter, &cam, ed, fg, bg, ov.warning, selected);
         // an armed markup takes the click: the surface under the pointer, else the level plane
         let level_pt = ray.as_ref().and_then(|r| ray_plane(r, Vec3::new(0.0, 0.0, z0 as f32), Vec3::Z)).map(|x| x.1);
         let mk_p = hit.as_ref().map(|h| h.point).or(level_pt).map(|v| [f64::from(v.x), f64::from(v.y), f64::from(v.z)]);
@@ -1335,6 +1366,17 @@ impl Edit3d {
                 }
             }
             Tool::Measure => {
+                // a click on a value picks that measurement and copies it
+                let mut click = click;
+                if click {
+                    let on = labels.iter().find(|l| pointer.is_some_and(|p| l.0.contains(p)));
+                    self.ms.selected = on.map(|l| l.1);
+                    if let Some(l) = on {
+                        ed.selection.clear();
+                        crate::tools::measure::copy(ui.ctx(), ed, &l.2);
+                        click = false;
+                    }
+                }
                 let chain = self.ms.mode == measure_saved::Mode::Chain;
                 // saved measurements of features; hold Q for the quick lens (writes nothing)
                 let lens_on = ui.input(|i| i.key_down(egui::Key::Q));
@@ -1670,6 +1712,27 @@ impl Edit3d {
                 bg,
             );
         }
+        if self.tool == Tool::Measure {
+            use crate::tools::measure as tm;
+            let views = [ddc_model::ViewKey::ThreeD, ddc_model::ViewKey::Plan(ed.level)];
+            let keep = self.ms.mode == measure_saved::Mode::Chain && self.measure.pts.len() > 1;
+            let at = under_bar(ui.ctx(), rect).left_top() + Vec2::new(12.0, 44.0);
+            match tm::strip(ui.ctx(), at, keep, !labels.is_empty()) {
+                Some(tm::StripAct::Keep) => {
+                    if let Err(e) = measure_tool::keep_chain(ed, &self.measure.pts, z0) {
+                        let m = self.err(&e);
+                        ed.say(crate::status::Severity::Error, m);
+                    }
+                    self.measure.clear();
+                }
+                Some(tm::StripAct::DeleteAll) => {
+                    let ids = tm::shown(ed, &views).iter().map(|i| i.id).collect();
+                    tm::delete(ed, ids);
+                    self.ms.selected = None;
+                }
+                None => {}
+            }
+        }
         if self.drag.is_some() || self.tool != Tool::Select {
             ui.ctx().request_repaint();
         }
@@ -1693,6 +1756,9 @@ impl Edit3d {
                 c.pts.clear();
                 return;
             }
+        }
+        if self.ms.selected.take().is_some() {
+            return;
         }
         if !self.measure.pts.is_empty() || !self.ms.picks.is_empty() {
             self.measure.clear();

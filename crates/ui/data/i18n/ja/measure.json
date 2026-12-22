@@ -19,5 +19,8 @@
  "measure.nothing": "ここには計測できるものがありません",
  "measure.not_flat": "これは平らな面ではありません",
  "measure.open_body": "立体が閉じていないため体積がありません",
- "measure.not_saved": "表示のみで保存されません"
+ "measure.not_saved": "表示のみで保存されません",
+ "measure.delete_all": "すべての計測を削除",
+ "measure.keep": "連続点を保存",
+ "measure.copied": "コピーしました: {value}"
 }

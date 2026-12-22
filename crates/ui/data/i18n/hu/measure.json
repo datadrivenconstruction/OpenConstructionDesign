@@ -19,5 +19,8 @@
  "measure.nothing": "Itt nincs mit mérni",
  "measure.not_flat": "Ez nem sík felület",
  "measure.open_body": "A test nem zárt, ezért nincs térfogata",
- "measure.not_saved": "Csak megjelenítve, nincs mentve"
+ "measure.not_saved": "Csak megjelenítve, nincs mentve",
+ "measure.delete_all": "Minden mérés törlése",
+ "measure.keep": "Lánc megtartása",
+ "measure.copied": "Másolva: {value}"
 }

@@ -19,5 +19,8 @@
  "measure.nothing": "اینجا چیزی برای اندازه‌گیری نیست",
  "measure.not_flat": "این یک وجه تخت نیست",
  "measure.open_body": "جسم بسته نیست، بنابراین حجم ندارد",
- "measure.not_saved": "فقط نمایش داده شد، ذخیره نشد"
+ "measure.not_saved": "فقط نمایش داده شد، ذخیره نشد",
+ "measure.delete_all": "حذف همه اندازه‌گیری‌ها",
+ "measure.keep": "نگه داشتن زنجیره",
+ "measure.copied": "کپی شد: {value}"
 }

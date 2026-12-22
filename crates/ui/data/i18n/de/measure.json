@@ -19,5 +19,8 @@
  "measure.nothing": "Hier gibt es nichts zu messen",
  "measure.not_flat": "Dies ist keine ebene Fläche",
  "measure.open_body": "Der Körper ist nicht geschlossen und hat daher kein Volumen",
- "measure.not_saved": "Nur angezeigt, nicht gespeichert"
+ "measure.not_saved": "Nur angezeigt, nicht gespeichert",
+ "measure.delete_all": "Alle Messungen löschen",
+ "measure.keep": "Kette behalten",
+ "measure.copied": "Kopiert: {value}"
 }

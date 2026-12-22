@@ -19,5 +19,8 @@
  "measure.nothing": "Det er ingenting å måle her",
  "measure.not_flat": "Dette er ikke en plan flate",
  "measure.open_body": "Legemet er ikke lukket og har derfor ikke volum",
- "measure.not_saved": "Bare vist, ikke lagret"
+ "measure.not_saved": "Bare vist, ikke lagret",
+ "measure.delete_all": "Slett alle målinger",
+ "measure.keep": "Behold kjeden",
+ "measure.copied": "Kopiert: {value}"
 }

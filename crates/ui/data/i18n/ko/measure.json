@@ -19,5 +19,8 @@
  "measure.nothing": "여기에는 측정할 것이 없습니다",
  "measure.not_flat": "평평한 면이 아닙니다",
  "measure.open_body": "닫히지 않은 형상이라 부피가 없습니다",
- "measure.not_saved": "표시만 하고 저장하지 않았습니다"
+ "measure.not_saved": "표시만 하고 저장하지 않았습니다",
+ "measure.delete_all": "모든 측정 삭제",
+ "measure.keep": "연속점 저장",
+ "measure.copied": "복사함: {value}"
 }

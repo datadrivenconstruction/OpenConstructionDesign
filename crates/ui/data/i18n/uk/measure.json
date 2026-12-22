@@ -19,5 +19,8 @@
  "measure.nothing": "Тут нічого вимірювати",
  "measure.not_flat": "Це не пласка грань",
  "measure.open_body": "Тіло не замкнене, тому об'єму немає",
- "measure.not_saved": "Лише показано, не збережено"
+ "measure.not_saved": "Лише показано, не збережено",
+ "measure.delete_all": "Видалити всі вимірювання",
+ "measure.keep": "Зберегти ланцюжок",
+ "measure.copied": "Скопійовано: {value}"
 }

@@ -19,5 +19,8 @@
  "measure.nothing": "Rien à mesurer ici",
  "measure.not_flat": "Ce n'est pas une face plane",
  "measure.open_body": "Le corps n'est pas fermé, il n'a donc pas de volume",
- "measure.not_saved": "Affiché seulement, non enregistré"
+ "measure.not_saved": "Affiché seulement, non enregistré",
+ "measure.delete_all": "Supprimer toutes les mesures",
+ "measure.keep": "Conserver la chaîne",
+ "measure.copied": "Copié : {value}"
 }

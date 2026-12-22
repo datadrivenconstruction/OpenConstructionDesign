@@ -97,6 +97,26 @@ fn why(ed: &mut Editor, w: Why) {
     );
 }
 
+/// Saves every segment of the point chain as a distance, in one step. `pts` are scene points.
+pub fn keep_chain(ed: &mut Editor, pts: &[Vec3], z0: f64) -> Result<(), Error> {
+    let at = |p: Vec3| Anchor::Point(model_point(p, z0));
+    let specs: Vec<MeasureSpec> = pts
+        .windows(2)
+        .filter_map(|w| {
+            build_spec(
+                &ed.model,
+                Mode::Distance,
+                ViewKey::ThreeD,
+                &[at(w[0]), at(w[1])],
+            )
+        })
+        .collect();
+    if specs.is_empty() {
+        return Ok(());
+    }
+    save(ed, specs)
+}
+
 /// A click of a mode that measures between points.
 pub fn point_click(ed: &mut Editor, picks: &mut Picks, mode: Mode, a: Anchor) -> Result<(), Error> {
     match picks.click(&ed.model, mode, ViewKey::ThreeD, a) {

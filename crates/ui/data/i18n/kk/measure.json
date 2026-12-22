@@ -19,5 +19,8 @@
  "measure.nothing": "Мұнда өлшейтін ештеңе жоқ",
  "measure.not_flat": "Бұл жазық жақ емес",
  "measure.open_body": "Дене тұйық емес, сондықтан көлемі жоқ",
- "measure.not_saved": "Тек көрсетілді, сақталмады"
+ "measure.not_saved": "Тек көрсетілді, сақталмады",
+ "measure.delete_all": "Барлық өлшемдерді жою",
+ "measure.keep": "Тізбекті сақтау",
+ "measure.copied": "Көшірілді: {value}"
 }

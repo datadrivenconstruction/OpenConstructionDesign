@@ -19,5 +19,8 @@
  "measure.nothing": "Nie ma tu czego mierzyć",
  "measure.not_flat": "To nie jest płaska powierzchnia",
  "measure.open_body": "Bryła nie jest zamknięta, więc nie ma objętości",
- "measure.not_saved": "Tylko pokazano, nie zapisano"
+ "measure.not_saved": "Tylko pokazano, nie zapisano",
+ "measure.delete_all": "Usuń wszystkie pomiary",
+ "measure.keep": "Zachowaj łańcuch",
+ "measure.copied": "Skopiowano: {value}"
 }

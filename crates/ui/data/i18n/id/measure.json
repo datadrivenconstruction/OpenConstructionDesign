@@ -19,5 +19,8 @@
  "measure.nothing": "Tidak ada yang bisa diukur di sini",
  "measure.not_flat": "Ini bukan bidang datar",
  "measure.open_body": "Benda tidak tertutup sehingga tidak memiliki volume",
- "measure.not_saved": "Hanya ditampilkan, tidak disimpan"
+ "measure.not_saved": "Hanya ditampilkan, tidak disimpan",
+ "measure.delete_all": "Hapus semua pengukuran",
+ "measure.keep": "Simpan rantai",
+ "measure.copied": "Disalin: {value}"
 }

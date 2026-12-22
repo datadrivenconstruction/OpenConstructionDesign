@@ -1243,17 +1243,28 @@ impl Model {
     }
 
     pub fn delete_measure(&mut self, id: i64) -> Result<(), Error> {
+        self.delete_measures(&[id])
+    }
+
+    /// Deletes the measurements in one journal step.
+    pub fn delete_measures(&mut self, ids: &[i64]) -> Result<(), Error> {
+        let Some(&first) = ids.first() else {
+            return Ok(());
+        };
         self.op("measure_delete", |db| {
-            let mut inv = Inv::default().restore(db, "measure", "id", id)?;
-            // the twin rule goes in the same step
-            if let Some((rule, _)) = twin_rule(db, id)? {
-                inv = inv.restore(db, "constraint_rule", "id", rule)?;
-                db.execute("DELETE FROM constraint_rule WHERE id=?1", [rule])?;
+            let mut inv = Inv::default();
+            for &id in ids {
+                inv = inv.restore(db, "measure", "id", id)?;
+                // the twin rule goes in the same step
+                if let Some((rule, _)) = twin_rule(db, id)? {
+                    inv = inv.restore(db, "constraint_rule", "id", rule)?;
+                    db.execute("DELETE FROM constraint_rule WHERE id=?1", [rule])?;
+                }
+                if db.execute("DELETE FROM measure WHERE id=?1", [id])? == 0 {
+                    return Err(Error::Invalid(format!("no such measurement {id}")));
+                }
             }
-            if db.execute("DELETE FROM measure WHERE id=?1", [id])? == 0 {
-                return Err(Error::Invalid(format!("no such measurement {id}")));
-            }
-            Ok(((), id, inv))
+            Ok(((), first, inv))
         })
     }
 

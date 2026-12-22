@@ -304,6 +304,37 @@ fn any_body_is_measured_by_its_faces_or_says_why() {
     );
 }
 
+/// A click on a value picks the measurement: Delete removes it and one undo brings it back.
+#[test]
+fn a_saved_measurement_is_picked_by_its_value_and_deleted() {
+    let mut r = Rig::new(&PAIR, Mode::Distance);
+    let (h, t) = r.wall_size();
+    let (a, b) = ([0.0, t, h], [6.0, t, h]);
+    r.click(a);
+    r.click(b);
+    assert_eq!(r.saved().len(), 1);
+    r.click([3.0, t, h]);
+    assert_eq!(r.view.e3.ms.selected, Some(r.saved()[0].id));
+    let walls =
+        r.ed.model
+            .sql()
+            .query_row("SELECT COUNT(*) FROM wall", [], |x| x.get::<_, i64>(0))
+            .unwrap();
+    // what `pre_input` makes of the Delete key
+    r.view.e3.keys.push(super::Key3::Delete);
+    r.frame(vec![]);
+    assert!(r.saved().is_empty());
+    assert_eq!(
+        r.ed.model
+            .sql()
+            .query_row("SELECT COUNT(*) FROM wall", [], |x| x.get::<_, i64>(0))
+            .unwrap(),
+        walls
+    );
+    r.ed.undo();
+    assert_eq!(r.saved().len(), 1);
+}
+
 #[test]
 fn distance_is_between_the_clicked_points() {
     let mut r = Rig::new(&PAIR, Mode::Distance);

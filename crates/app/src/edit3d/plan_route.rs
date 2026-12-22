@@ -133,6 +133,8 @@ pub fn key(ed: &mut Editor, k: Key3) -> bool {
         Key3::Enter => Input::Key(Key::Enter, Mods::NONE),
         Key3::Back => Input::Key(Key::Backspace, Mods::NONE),
         Key3::Char(c) => Input::Char(c),
+        // only the measure tool sends these, and it handles them itself
+        Key3::Delete | Key3::Copy => return false,
     };
     ed.input(i);
     *ed.ix.scope() == Scope::Idle

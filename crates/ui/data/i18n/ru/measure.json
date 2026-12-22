@@ -19,5 +19,8 @@
  "measure.nothing": "Здесь нечего измерять",
  "measure.not_flat": "Это не плоская грань",
  "measure.open_body": "Тело не замкнуто, поэтому объёма нет",
- "measure.not_saved": "Только показано, не сохранено"
+ "measure.not_saved": "Только показано, не сохранено",
+ "measure.delete_all": "Удалить все измерения",
+ "measure.keep": "Сохранить цепочку",
+ "measure.copied": "Скопировано: {value}"
 }

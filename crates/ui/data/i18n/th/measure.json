@@ -19,5 +19,8 @@
  "measure.nothing": "ไม่มีอะไรให้วัดตรงนี้",
  "measure.not_flat": "นี่ไม่ใช่พื้นผิวเรียบ",
  "measure.open_body": "รูปทรงไม่ปิด จึงไม่มีปริมาตร",
- "measure.not_saved": "แสดงเท่านั้น ไม่ได้บันทึก"
+ "measure.not_saved": "แสดงเท่านั้น ไม่ได้บันทึก",
+ "measure.delete_all": "ลบการวัดทั้งหมด",
+ "measure.keep": "เก็บสายการวัด",
+ "measure.copied": "คัดลอกแล้ว: {value}"
 }

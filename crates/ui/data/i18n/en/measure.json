@@ -19,5 +19,8 @@
  "measure.nothing": "Nothing to measure here",
  "measure.not_flat": "This is not a flat face",
  "measure.open_body": "The body is not closed, so it has no volume",
- "measure.not_saved": "Shown only, not saved"
+ "measure.not_saved": "Shown only, not saved",
+ "measure.delete_all": "Delete all measurements",
+ "measure.keep": "Keep the chain",
+ "measure.copied": "Copied: {value}"
 }

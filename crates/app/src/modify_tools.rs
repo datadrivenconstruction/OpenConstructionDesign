@@ -1865,8 +1865,14 @@ impl Lane {
                         let o = a.click(ed, p, r);
                         self.ann_out(ed, o);
                     } else if let Some(m) = &mut self.ms {
-                        let o = m.click(ed, p, r);
-                        self.ms_out(ed, o);
+                        // a click on a value picks that measurement and copies it
+                        if let Some(text) = m.select_at(ed, p, r) {
+                            ed.selection.clear();
+                            crate::tools::measure::copy(ui.ctx(), ed, &text);
+                        } else {
+                            let o = m.click(ed, p, r);
+                            self.ms_out(ed, o);
+                        }
                     }
                 }
             }
@@ -2016,6 +2022,11 @@ impl Lane {
         }
         for e in evs {
             match e {
+                egui::Event::Copy => {
+                    if let Some(text) = self.ms.as_ref().and_then(|m| m.selected_text(ed)) {
+                        crate::tools::measure::copy(ui.ctx(), ed, &text);
+                    }
+                }
                 egui::Event::Text(s) => {
                     if let Some(d) = &mut self.dist {
                         d.input
@@ -2063,6 +2074,13 @@ impl Lane {
                     egui::Key::Space => {
                         if let Some(d) = &mut self.dist {
                             d.space();
+                        }
+                    }
+                    egui::Key::Delete | egui::Key::Backspace
+                        if self.ms.as_ref().is_some_and(|m| m.selected.is_some()) =>
+                    {
+                        if let Some(m) = &mut self.ms {
+                            m.delete_selected(ed);
                         }
                     }
                     egui::Key::Delete => {
@@ -2134,6 +2152,16 @@ impl Lane {
         }
         if let Some(m) = &self.ms {
             crate::tools::measure::draw_tool(p, ed, m, to_s, 0.25, t);
+        }
+        if self.ms.is_some() {
+            use crate::tools::measure as tm;
+            let plan = ddc_model::ViewKey::Plan(ed.level);
+            let any = !tm::shown(ed, &[plan]).is_empty();
+            let at = rect.left_top() + egui::vec2(12.0, 40.0);
+            if tm::strip(ui.ctx(), at, false, any) == Some(tm::StripAct::DeleteAll) {
+                let ids = tm::shown(ed, &[plan]).iter().map(|i| i.id).collect();
+                tm::delete(ed, ids);
+            }
         }
         if let Some(o) = self.ms.as_mut().map(|m| m.edit_ui(ui, ed, to_s)) {
             self.ms_out(ed, o);

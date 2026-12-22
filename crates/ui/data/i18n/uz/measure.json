@@ -19,5 +19,8 @@
  "measure.nothing": "Bu yerda o'lchaydigan narsa yo'q",
  "measure.not_flat": "Bu tekis yoq emas",
  "measure.open_body": "Jism yopiq emas, shuning uchun hajmi yo'q",
- "measure.not_saved": "Faqat ko'rsatildi, saqlanmadi"
+ "measure.not_saved": "Faqat ko'rsatildi, saqlanmadi",
+ "measure.delete_all": "Barcha o'lchovlarni o'chirish",
+ "measure.keep": "Zanjirni saqlash",
+ "measure.copied": "Nusxalandi: {value}"
 }

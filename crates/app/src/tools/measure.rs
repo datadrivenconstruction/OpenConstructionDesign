@@ -22,6 +22,8 @@ pub struct MeasureTool {
     /// The object snaps at the cursor and the chosen one (Tab steps through them).
     pub snaps: Vec<Snap>,
     pub snap_idx: usize,
+    /// The saved measurement picked by a click on its value: Delete removes it, Ctrl+C copies.
+    pub selected: Option<i64>,
     /// The number being typed over a driving measurement (Enter near a dimension opens it).
     pub edit: Option<DriveEdit>,
 }
@@ -53,6 +55,7 @@ impl MeasureTool {
             cursor: ddc_geom::v2(0.0, 0.0),
             snaps: vec![],
             snap_idx: 0,
+            selected: None,
             edit: None,
         }
     }
@@ -63,6 +66,9 @@ impl MeasureTool {
 
     pub fn escape(&mut self) -> MeasureOut {
         if self.edit.take().is_some() {
+            return MeasureOut::Nothing;
+        }
+        if self.selected.take().is_some() {
             return MeasureOut::Nothing;
         }
         if self.picks.is_empty() {
@@ -109,6 +115,34 @@ impl MeasureTool {
             let p = self.snapped();
             Anchor::Point([p.x, p.y, z])
         })
+    }
+
+    /// Selects the saved plan measurement whose value is within `r` of `p`, returning its text.
+    pub fn select_at(&mut self, ed: &Editor, p: V2, r: f64) -> Option<String> {
+        let near = shown(ed, &[ViewKey::Plan(ed.level)])
+            .into_iter()
+            .filter_map(|i| {
+                let (a, b) = (*i.points.first()?, *i.points.get(1).unwrap_or(i.points.first()?));
+                let d = ((a[0] + b[0]) / 2.0 - p.x).hypot((a[1] + b[1]) / 2.0 - p.y);
+                (d <= r).then_some((d, i))
+            })
+            .min_by(|x, y| x.0.total_cmp(&y.0));
+        self.selected = near.as_ref().map(|n| n.1.id);
+        near.map(|n| info_text(ed, &n.1))
+    }
+
+    /// Delete on the selected measurement. False when none is selected.
+    pub fn delete_selected(&mut self, ed: &mut Editor) -> bool {
+        let Some(id) = self.selected.take() else {
+            return false;
+        };
+        delete(ed, vec![id]);
+        true
+    }
+
+    /// The text Ctrl+C copies.
+    pub fn selected_text(&self, ed: &Editor) -> Option<String> {
+        ed.model.measure_info(self.selected?).ok().map(|i| info_text(ed, &i))
     }
 
     pub fn click(&mut self, ed: &mut Editor, p: V2, r: f64) -> MeasureOut {
@@ -300,6 +334,62 @@ pub fn save(ed: &mut Editor, specs: Vec<ddc_model::MeasureSpec>) -> Result<(), d
     .map(|_| ())
 }
 
+/// Deletes saved measurements in one undo step.
+pub fn delete(ed: &mut Editor, ids: Vec<i64>) {
+    let r = ed.apply_ext(crate::tools::Rec::new("measure_delete", move |m| {
+        m.delete_measures(&ids).map(|_| 1)
+    }));
+    if let Err(e) = r {
+        ed.say(crate::status::Severity::Error, e.to_string());
+    }
+}
+
+/// Puts a value on the clipboard and says so.
+pub fn copy(ctx: &egui::Context, ed: &mut Editor, value: &str) {
+    ctx.copy_text(value.to_string());
+    let text = crate::tr("measure.copied", &[("value", value)]);
+    ed.say(crate::status::Severity::Info, text);
+}
+
+/// The saved measurements the tool shows: of 3D and of the current level's plan, or of the plan.
+pub fn shown(ed: &Editor, views: &[ViewKey]) -> Vec<MeasureInfo> {
+    views
+        .iter()
+        .flat_map(|&v| ed.model.measures_in_view(v).unwrap_or_default())
+        .collect()
+}
+
+/// What a button of the tool's strip asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StripAct {
+    Keep,
+    DeleteAll,
+}
+
+/// The small strip at the tool: keep the running chain, delete the measurements shown.
+pub fn strip(ctx: &egui::Context, at: Pos2, keep: bool, any: bool) -> Option<StripAct> {
+    if !keep && !any {
+        return None;
+    }
+    let mut act = None;
+    egui::Area::new(egui::Id::new("measure_strip"))
+        .order(ddc_ui::z::Z::Canvas.order())
+        .fixed_pos(at)
+        .show(ctx, |ui| {
+            egui::Frame::popup(ui.style()).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    if keep && ui.button(crate::tr("measure.keep", &[])).clicked() {
+                        act = Some(StripAct::Keep);
+                    }
+                    if any && ui.button(crate::tr("measure.delete_all", &[])).clicked() {
+                        act = Some(StripAct::DeleteAll);
+                    }
+                });
+            });
+        });
+    act
+}
+
 /// Display text of a value: length in the project units, area/volume in metric, angle, percent.
 pub fn value_text(ed: &Editor, kind: MeasureKind, v: MeasureValue) -> String {
     let ru = crate::ui_is_ru();
@@ -442,6 +532,20 @@ mod tests {
         assert_eq!(at((2.1, 0.1)), Some((2.0, 0.0, SnapKind::Midpoint)));
         assert_eq!(at((1.0, 0.1)), Some((1.0, 0.0, SnapKind::Nearest)));
         assert_eq!(at((1.0, 0.5)), None);
+    }
+
+    #[test]
+    fn a_saved_measurement_is_selected_copied_and_deleted() {
+        let (mut ed, _, w) = room();
+        let id = clear(&mut ed, &w);
+        let mut t = MeasureTool::new(Mode::Distance);
+        let at = at_label(&ed, id);
+        assert!(t.select_at(&ed, at, 0.2).is_some());
+        assert_eq!(t.selected, Some(id));
+        assert!(t.selected_text(&ed).is_some());
+        assert!(t.delete_selected(&mut ed));
+        assert!(shown(&ed, &[ViewKey::Plan(ed.level)]).is_empty());
+        assert!(!t.delete_selected(&mut ed));
     }
 
     #[test]

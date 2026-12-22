@@ -19,5 +19,8 @@
  "measure.nothing": "यहाँ मापने को कुछ नहीं है",
  "measure.not_flat": "यह समतल फलक नहीं है",
  "measure.open_body": "पिंड बंद नहीं है, इसलिए उसका आयतन नहीं है",
- "measure.not_saved": "केवल दिखाया गया, सहेजा नहीं गया"
+ "measure.not_saved": "केवल दिखाया गया, सहेजा नहीं गया",
+ "measure.delete_all": "सभी माप हटाएँ",
+ "measure.keep": "शृंखला रखें",
+ "measure.copied": "कॉपी किया गया: {value}"
 }

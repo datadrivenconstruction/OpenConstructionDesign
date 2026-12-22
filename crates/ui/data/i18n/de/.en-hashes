@@ -3442,5 +3442,8 @@
  "measure.nothing": "9fea438a",
  "measure.not_flat": "c7e8eb6e",
  "measure.open_body": "45d1f25f",
- "measure.not_saved": "8b5c56d2"
+ "measure.not_saved": "8b5c56d2",
+ "measure.delete_all": "da8849f3",
+ "measure.keep": "6c346c80",
+ "measure.copied": "03112909"
 }

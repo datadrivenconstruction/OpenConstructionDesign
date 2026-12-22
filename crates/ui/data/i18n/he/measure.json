@@ -19,5 +19,8 @@
  "measure.nothing": "אין כאן מה למדוד",
  "measure.not_flat": "זו אינה פאה שטוחה",
  "measure.open_body": "הגוף אינו סגור ולכן אין לו נפח",
- "measure.not_saved": "מוצג בלבד, לא נשמר"
+ "measure.not_saved": "מוצג בלבד, לא נשמר",
+ "measure.delete_all": "מחיקת כל המדידות",
+ "measure.keep": "שמירת השרשרת",
+ "measure.copied": "הועתק: {value}"
 }

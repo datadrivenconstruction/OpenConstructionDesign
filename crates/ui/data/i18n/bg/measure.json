@@ -19,5 +19,8 @@
  "measure.nothing": "Тук няма какво да се измери",
  "measure.not_flat": "Това не е равна стена",
  "measure.open_body": "Тялото не е затворено, затова няма обем",
- "measure.not_saved": "Само показано, не е запазено"
+ "measure.not_saved": "Само показано, не е запазено",
+ "measure.delete_all": "Изтриване на всички измервания",
+ "measure.keep": "Запазване на веригата",
+ "measure.copied": "Копирано: {value}"
 }

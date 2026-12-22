@@ -19,5 +19,8 @@
  "measure.nothing": "এখানে মাপার কিছু নেই",
  "measure.not_flat": "এটি সমতল পৃষ্ঠ নয়",
  "measure.open_body": "বস্তুটি বন্ধ নয়, তাই এর আয়তন নেই",
- "measure.not_saved": "শুধু দেখানো হয়েছে, সংরক্ষিত নয়"
+ "measure.not_saved": "শুধু দেখানো হয়েছে, সংরক্ষিত নয়",
+ "measure.delete_all": "সব পরিমাপ মুছুন",
+ "measure.keep": "শৃঙ্খলটি রাখুন",
+ "measure.copied": "কপি হয়েছে: {value}"
 }

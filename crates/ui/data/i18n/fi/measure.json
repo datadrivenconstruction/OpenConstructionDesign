@@ -19,5 +19,8 @@
  "measure.nothing": "Tässä ei ole mitattavaa",
  "measure.not_flat": "Tämä ei ole tasainen pinta",
  "measure.open_body": "Kappale ei ole suljettu, joten sillä ei ole tilavuutta",
- "measure.not_saved": "Vain näytetty, ei tallennettu"
+ "measure.not_saved": "Vain näytetty, ei tallennettu",
+ "measure.delete_all": "Poista kaikki mittaukset",
+ "measure.keep": "Säilytä ketju",
+ "measure.copied": "Kopioitu: {value}"
 }

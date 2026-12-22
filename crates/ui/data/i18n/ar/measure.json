@@ -19,5 +19,8 @@
  "measure.nothing": "لا يوجد ما يمكن قياسه هنا",
  "measure.not_flat": "هذا ليس وجهاً مستوياً",
  "measure.open_body": "الجسم غير مغلق، لذا ليس له حجم",
- "measure.not_saved": "للعرض فقط، لم يُحفظ"
+ "measure.not_saved": "للعرض فقط، لم يُحفظ",
+ "measure.delete_all": "حذف كل القياسات",
+ "measure.keep": "الاحتفاظ بالسلسلة",
+ "measure.copied": "تم النسخ: {value}"
 }

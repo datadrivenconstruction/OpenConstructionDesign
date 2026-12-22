@@ -8,5 +8,8 @@
  "measure.nothing": "Não há nada para medir aqui",
  "measure.not_flat": "Esta não é uma face plana",
  "measure.open_body": "O corpo não é fechado, por isso não tem volume",
- "measure.not_saved": "Apenas exibido, não salvo"
+ "measure.not_saved": "Apenas exibido, não salvo",
+ "measure.delete_all": "Excluir todas as medições",
+ "measure.keep": "Manter a cadeia",
+ "measure.copied": "Copiado: {value}"
 }

@@ -19,5 +19,8 @@
  "measure.nothing": "Det finns inget att mäta här",
  "measure.not_flat": "Detta är inte en plan yta",
  "measure.open_body": "Kroppen är inte sluten och har därför ingen volym",
- "measure.not_saved": "Endast visat, inte sparat"
+ "measure.not_saved": "Endast visat, inte sparat",
+ "measure.delete_all": "Ta bort alla mätningar",
+ "measure.keep": "Behåll kedjan",
+ "measure.copied": "Kopierat: {value}"
 }

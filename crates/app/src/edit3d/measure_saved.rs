@@ -271,6 +271,8 @@ impl Lens {
 pub struct State {
     pub mode: Mode,
     pub picks: Picks,
+    /// The saved measurement picked by a click on its value.
+    pub selected: Option<i64>,
 }
 
 impl Default for State {
@@ -278,6 +280,7 @@ impl Default for State {
         State {
             mode: Mode::Chain,
             picks: Picks::default(),
+            selected: None,
         }
     }
 }
@@ -290,7 +293,9 @@ pub fn draw3d(
     fg: egui::Color32,
     bg: egui::Color32,
     warn: egui::Color32,
-) {
+    selected: Option<i64>,
+) -> Vec<(egui::Rect, i64, String)> {
+    let mut labels = vec![];
     for view in [ViewKey::ThreeD, ViewKey::Plan(ed.level)] {
         let Ok(list) = ed.model.measures_in_view(view) else {
             continue;
@@ -304,13 +309,21 @@ pub fn draw3d(
                 .collect();
             let text = crate::tools::measure::info_text(ed, i);
             let col = if i.state == ddc_model::MeasureState::Live { fg } else { warn };
-            if let [a, b, ..] = pts[..] {
-                super::paint::dim(painter, cam, a, b, &text, col, bg);
-            } else if let Some(a) = pts.first().and_then(|a| cam.to_screen(*a)) {
-                super::paint::label(painter, a, &text, col, bg, None);
+            let rect = if let [a, b, ..] = pts[..] {
+                super::paint::dim(painter, cam, a, b, &text, col, bg)
+            } else {
+                let a = pts.first().and_then(|a| cam.to_screen(*a));
+                a.map(|a| super::paint::label(painter, a, &text, col, bg, None))
+            };
+            if let Some(r) = rect {
+                if selected == Some(i.id) {
+                    painter.rect_stroke(r, 2.0, egui::Stroke::new(2.0, warn), egui::StrokeKind::Outside);
+                }
+                labels.push((r, i.id, text));
             }
         }
     }
+    labels
 }
 
 #[cfg(test)]

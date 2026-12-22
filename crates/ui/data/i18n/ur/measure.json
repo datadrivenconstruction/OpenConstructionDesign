@@ -19,5 +19,8 @@
  "measure.nothing": "یہاں ناپنے کو کچھ نہیں",
  "measure.not_flat": "یہ ہموار رخ نہیں ہے",
  "measure.open_body": "جسم بند نہیں، اس لیے اس کا حجم نہیں",
- "measure.not_saved": "صرف دکھایا گیا، محفوظ نہیں ہوا"
+ "measure.not_saved": "صرف دکھایا گیا، محفوظ نہیں ہوا",
+ "measure.delete_all": "تمام پیمائشیں حذف کریں",
+ "measure.keep": "سلسلہ رکھیں",
+ "measure.copied": "کاپی ہوا: {value}"
 }

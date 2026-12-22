@@ -19,5 +19,8 @@
  "measure.nothing": "Nu există nimic de măsurat aici",
  "measure.not_flat": "Aceasta nu este o față plană",
  "measure.open_body": "Corpul nu este închis, deci nu are volum",
- "measure.not_saved": "Doar afișat, nesalvat"
+ "measure.not_saved": "Doar afișat, nesalvat",
+ "measure.delete_all": "Șterge toate măsurătorile",
+ "measure.keep": "Păstrează lanțul",
+ "measure.copied": "Copiat: {value}"
 }
