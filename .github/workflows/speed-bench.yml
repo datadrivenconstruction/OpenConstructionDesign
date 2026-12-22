@@ -1,8 +1,10 @@
 name: speed-bench
 # Speed and memory of the things a user waits for (tools/speed_bench.py): cold start, save and reopen of a
 # generated big .ddc, one edit and the wall schedule at 50k walls, IFC import time and peak RSS. One
-# speed.json artifact per run; a run compares itself with the last successful run on main and marks any
-# metric more than 25 % slower (machine speed divided out by calib_cpu). Not blocking until the repository
+# speed.json artifact per run; a run compares itself with the last run on main that had no regression and
+# marks any metric more than 25 % slower (machine speed divided out by calib_cpu). The speed-baseline
+# artifact carries that good run forward: a run with a regression passes on the one it was compared with,
+# because a non-blocking run ends green either way. Not blocking until the repository
 # variable SPEED_BENCH_BLOCKING is 'true'. Never part of the gate.
 on:
   push:
@@ -59,25 +61,24 @@ jobs:
       - name: bench script self-test
         timeout-minutes: 2
         run: python tools/speed_bench.py --selftest
-      - name: baseline (last green run on main)
+      - name: baseline (last run on main without a regression)
         timeout-minutes: 5
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          id=$(gh run list --workflow speed-bench.yml --branch main --status success --limit 5 --json databaseId,headSha \
-            --jq "map(select(.headSha != \"$GITHUB_SHA\")) | .[0].databaseId")
-          if [ -n "$id" ] && [ "$id" != "null" ]; then
-            mkdir -p base && gh run download "$id" -n speed-bench -D base && echo "baseline from run $id"
-          else
-            echo "no earlier run on main: nothing to compare"
-          fi
+          # a run that broke off before the comparison has no speed-baseline: the one before it has
+          for id in $(gh run list --workflow speed-bench.yml --branch main --status completed --limit 30 --json databaseId,headSha \
+            --jq "map(select(.headSha != \"$GITHUB_SHA\")) | .[].databaseId"); do
+            if gh run download "$id" -n speed-baseline -D base; then echo "baseline from run $id"; exit 0; fi
+          done
+          echo "no earlier good run on main: nothing to compare"
       - name: measure and compare
         id: bench
         timeout-minutes: 100
         # a failed comparison is red on this step only; non-blocking until SPEED_BENCH_BLOCKING=true
         continue-on-error: ${{ vars.SPEED_BENCH_BLOCKING != 'true' }}
-        run: python tools/speed_bench.py --runs "${{ inputs.runs || '3' }}" --out speed.json --baseline base/speed.json
+        run: python tools/speed_bench.py --runs "${{ inputs.runs || '3' }}" --out speed.json --baseline base/speed.json --next next/speed.json
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         timeout-minutes: 5
@@ -85,4 +86,12 @@ jobs:
           name: speed-bench
           path: speed.json
           if-no-files-found: warn
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        timeout-minutes: 5
+        with:
+          name: speed-baseline
+          path: next/speed.json
+          if-no-files-found: ignore
           retention-days: 90

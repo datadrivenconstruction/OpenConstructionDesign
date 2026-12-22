@@ -3,6 +3,7 @@
 """Speed benchmark of the speed-bench workflow: measures, writes one JSON, compares with a baseline.
 
   python tools/speed_bench.py [--runs N] [--out speed.json] [--baseline base/speed.json] [--limit 0.25]
+                               [--next next/speed.json]
   python tools/speed_bench.py --selftest
 
 Metrics (median of N runs, release build, one test binary per source, run directly so the peak
@@ -16,6 +17,8 @@ RSS of the child is its own):
 Times are divided by `calib_cpu` of the same machine before they are compared, so a slower runner
 is not a regression. A metric fails when it is more than --limit (default 25 %) above the baseline
 and more than FLOOR_MS in absolute terms. Exit 1 on a failure, or on a metric that did not run.
+--next gets the baseline of the next run: this run when nothing failed, else the baseline it was
+compared with, so a regression stays red until it is gone.
 """
 import argparse
 import json
@@ -151,6 +154,11 @@ def compare(now, base, limit, floor=FLOOR_MS):
     return rows, bad
 
 
+def next_baseline(doc, base):
+    """The document the next run compares with; None when there is no good run yet."""
+    return base if doc["compare"]["failures"] else doc
+
+
 def table(rows):
     f = lambda x: "-" if x is None else f"{x:.1f}"
     lines = [f"{'metric':<22} {'now':>10} {'baseline':>10} {'ratio':>7}  verdict"]
@@ -180,6 +188,13 @@ def selftest():
     del gone["metrics"]["schedule_50k_ms"]
     assert any("schedule_50k_ms" in b for b in compare(gone, base, 0.25)[1])
     assert compare(mk(0.05), None, 0.25)[1] == []
+    # a run with a regression is never the baseline: the same slow numbers fail again
+    slow = mk(0.05, edit_50k_ms=130.0)
+    kept = next_baseline(slow | {"compare": {"failures": compare(slow, base, 0.25)[1]}}, base)
+    assert kept is base and compare(slow, kept, 0.25)[1], "the regression must stay visible"
+    good = mk(0.05) | {"compare": {"failures": []}}
+    assert next_baseline(good, base) is good
+    assert next_baseline(slow | {"compare": {"failures": ["x"]}}, None) is None
     print("selftest ok")
 
 
@@ -188,6 +203,7 @@ def main():
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--out", default="speed.json")
     ap.add_argument("--baseline")
+    ap.add_argument("--next")
     ap.add_argument("--limit", type=float, default=0.25)
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
@@ -214,6 +230,10 @@ def main():
     doc["compare"] = {"baseline_sha": base.get("sha") if base else None, "baseline_run": base.get("run_id") if base else None,
                       "limit": a.limit, "failures": bad + problems}
     json.dump(doc, open(a.out, "w", encoding="utf-8"), indent=1)
+    keep = next_baseline(doc, base)
+    if a.next and keep:
+        os.makedirs(os.path.dirname(a.next) or ".", exist_ok=True)
+        json.dump(keep, open(a.next, "w", encoding="utf-8"), indent=1)
     text = table(rows) + f"\ncalib {doc['calib_s']} s (baseline {base.get('calib_s') if base else '-'}), runs {a.runs}"
     print(text)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
