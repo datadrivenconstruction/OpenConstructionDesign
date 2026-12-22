@@ -40,7 +40,7 @@ impl Drop for Lease {
 pub fn take(want: usize) -> Lease {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        use std::sync::atomic::Ordering::AcqRel;
+        use std::sync::atomic::Ordering::{Acquire, AcqRel};
         if want == 0 {
             return Lease(0);
         }
@@ -49,7 +49,7 @@ pub fn take(want: usize) -> Lease {
             std::sync::atomic::AtomicUsize::new(cores.saturating_sub(1))
         });
         let mut got = 0;
-        let _ = pool.fetch_update(AcqRel, AcqRel, |free| {
+        let _ = pool.fetch_update(AcqRel, Acquire, |free| {
             got = free.min(want);
             Some(free - got)
         });
