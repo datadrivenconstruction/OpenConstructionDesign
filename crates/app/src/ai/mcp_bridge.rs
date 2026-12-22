@@ -1161,9 +1161,13 @@ impl BridgeUi {
                 None => mcp::load_token(ddc_ai::secret::default_store().as_ref()).ok().flatten(),
             };
             let (tx, rx) = mpsc::channel();
-            let spawned = std::thread::Builder::new().name("mcp-check".to_string()).spawn(move || {
-                let _ = tx.send(ddc_ai::mcp::check::run(port, token.as_ref(), Duration::from_secs(15)));
-            });
+            let spawned = crate::jobs::spawn_guarded(
+                "mcp-check",
+                move || {
+                    let _ = tx.send(ddc_ai::mcp::check::run(port, token.as_ref(), Duration::from_secs(15)));
+                },
+                |_| {},
+            );
             if spawned.is_ok() {
                 self.check = None;
                 self.check_rx = Some(rx);
