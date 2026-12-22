@@ -65,8 +65,7 @@ pub(super) fn use_of(stuff: Stuff, s: &MemberShape, d: &Demand) -> (f64, &'stati
     let i = p.iy.max(1e-12);
     let thin = p.iy.min(p.iz).max(1e-12);
     let slender = d.l / (thin / p.area.max(1e-9)).sqrt();
-    // Rankine: squash and Euler loads in series
-    let axial = |f: f64, e: f64| d.n / (p.area * f) + d.n * d.l * d.l / (std::f64::consts::PI.powi(2) * e * thin);
+    let axial = |f: f64, e: f64| buckling(d.n, d.l, p.area, thin, f, e);
     let sag = |e: f64, limit: f64| 5.0 / 48.0 * d.mk * d.bend * d.l * d.l / (e * i) / (d.l / limit).max(1e-9);
     let all: Vec<(f64, &'static str)> = match (stuff, d.column) {
         (Stuff::Steel, true) => vec![
@@ -97,6 +96,11 @@ pub(super) fn use_of(stuff: Stuff, s: &MemberShape, d: &Demand) -> (f64, &'stati
         }
     };
     all.into_iter().fold((0.0, "nothing"), |a, x| if x.0 > a.0 { x } else { a })
+}
+
+/// Rankine: squash and Euler loads in series.
+fn buckling(n: f64, l: f64, area: f64, i: f64, f: f64, e: f64) -> f64 {
+    n / (area * f) + n * l * l / (std::f64::consts::PI.powi(2) * e * i)
 }
 
 fn shear_area(s: &MemberShape) -> f64 {
@@ -199,6 +203,33 @@ pub(super) fn brace_section(stuff: Stuff, l: f64) -> Section {
     all[k].clone()
 }
 
+/// How much of a brace of `l` metres the design axial force `n` kN uses, pressed or pulled.
+pub(super) fn brace_use(stuff: Stuff, s: &MemberShape, l: f64, n: f64) -> f64 {
+    let p = of_shape(s);
+    let (f, e) = if stuff == Stuff::Timber { (FC0, E_TIMBER / 1.5) } else { (FY / 1.1, E_STEEL / 1.1) };
+    buckling(n, l, p.area.max(1e-9), p.iy.min(p.iz).max(1e-12), f, e)
+}
+
+/// A brace of `l` metres for the design axial force `n` kN: the section of the slenderness rule
+/// or the first larger one that carries it; the largest when none does.
+pub(super) fn brace_loaded(stuff: Stuff, l: f64, n: f64) -> Section {
+    let base = brace_section(stuff, l);
+    let passes = |s: &MemberShape| brace_use(stuff, s, l, n) <= 1.0;
+    if n <= 0.0 || passes(&base.1) {
+        return base;
+    }
+    if stuff == Stuff::Timber {
+        let from = base.1.size().0;
+        let side = (1..60).map(|k| from + 0.02 * k as f64).find(|s| passes(&MemberShape::Rect { b: *s, h: *s })).unwrap_or(from + 1.18);
+        let side = (side * 1e4).round() / 1e4;
+        let mm = (side * 1000.0).round() as i64;
+        return (format!("Glulam {mm}x{mm}"), MemberShape::Rect { b: side, h: side }, "Timber".to_string());
+    }
+    let all = pipes();
+    let from = all.iter().position(|s| s.0 == base.0).unwrap_or(0);
+    all[from..].iter().find(|s| passes(&s.1)).unwrap_or(&all[all.len() - 1]).clone()
+}
+
 /// Rounded up to a step, the step's own error aside.
 fn to(v: f64, step: f64) -> f64 {
     (up(v, step) * 1e6).round() / 1e6
@@ -284,6 +315,27 @@ pub(super) fn column_bars(b: f64, h: f64, n: f64) -> (usize, i64) {
     (8, 32)
 }
 
+/// Steel per metre of width, m2/m, in one direction of a pile cap under a column `c` wide that
+/// carries `n` kN: the tie of the struts from the column to the piles, whose axes lie `arms` from
+/// the column's in that direction, over 0.9 of the effective depth `d`, spread over the `width`.
+pub(super) fn cap_steel(n: f64, arms: &[f64], c: f64, d: f64, width: f64) -> f64 {
+    let side = |sign: f64| arms.iter().map(|a| (a * sign).max(0.0)).sum::<f64>();
+    let moment = n * side(1.0).max(side(-1.0)) / arms.len().max(1) as f64 - n * c / 8.0;
+    steel_for(moment.max(0.0), d) / width.max(0.3)
+}
+
+/// Bars of a bored pile of diameter `d` for `share` of its section, its cage `cover` inside:
+/// number and diameter (mm), six at least, two diameters apart at least.
+pub(super) fn pile_bars(d: f64, share: f64, cover: f64) -> Option<(usize, i64)> {
+    let need = share * std::f64::consts::PI * d * d / 4.0;
+    [16i64, 20, 25, 28, 32].into_iter().find_map(|mm| {
+        let bar = mm as f64 / 1000.0;
+        let k = ((need / bar_area(mm) - 1e-9).ceil() as usize).max(6);
+        let round = std::f64::consts::PI * (d - 2.0 * cover - bar);
+        (round / k as f64 >= 3.0 * bar).then_some((k, mm))
+    })
+}
+
 /// Diameter (mm) and spacing (m) of a mesh giving `area` m2 of steel per metre.
 pub(super) fn mesh(area: f64) -> (i64, f64) {
     for mm in [8, 10, 12, 14, 16, 20, 25] {
@@ -361,6 +413,42 @@ mod tests {
     fn a_brace_is_not_too_slender() {
         assert_eq!(brace_section(Stuff::Steel, 6.5).0, "CHS 114.3x6");
         assert!(brace_section(Stuff::Timber, 5.0).0.starts_with("Glulam 1"));
+    }
+
+    #[test]
+    fn a_brace_grows_only_when_its_force_asks_for_it() {
+        for stuff in [Stuff::Steel, Stuff::Timber] {
+            for l in [3.0, 6.5, 8.0] {
+                let base = brace_section(stuff, l);
+                assert_eq!(brace_loaded(stuff, l, 0.0).0, base.0);
+                assert_eq!(brace_loaded(stuff, l, 1.0).0, base.0, "a small force changes nothing");
+                let big = brace_loaded(stuff, l, 400.0);
+                assert!(big.1.area() > base.1.area() && brace_use(stuff, &big.1, l, 400.0) <= 1.0, "{}", big.0);
+            }
+        }
+        let last = brace_loaded(Stuff::Steel, 8.0, 1e6);
+        assert!(brace_use(Stuff::Steel, &last.1, 8.0, 1e6) > 1.0, "the caller sees that the table ended");
+    }
+
+    #[test]
+    fn the_tie_of_a_cap_follows_the_struts_to_all_its_piles() {
+        // two piles s apart: N (2 s - c) / (8 z)
+        let (n, s, c, d) = (1000.0, 1.2, 0.4, 0.6);
+        let two = n * (2.0 * s - c) / (8.0 * 0.9 * d) / FYD;
+        assert!((cap_steel(n, &[-0.6, 0.6], c, d, 1.0) - two).abs() < 1e-9);
+        // three rows: a third of the load 1.2 m out, more than two rows 1.2 m apart take
+        let three = [-1.2, 0.0, 1.2];
+        assert!((cap_steel(n, &three, c, d, 1.0) - (n * 1.2 / 3.0 - n * c / 8.0) / (0.9 * d * FYD)).abs() < 1e-9);
+        assert_eq!(cap_steel(n, &[0.0, 0.0], c, d, 1.0), 0.0, "piles in line under the column");
+    }
+
+    #[test]
+    fn a_pile_takes_the_share_of_steel_it_is_given() {
+        for (d, share) in [(0.4, 0.01), (0.6, 0.005), (1.2, 0.02)] {
+            let (k, mm) = pile_bars(d, share, 0.05).unwrap();
+            assert!(k >= 6 && k as f64 * bar_area(mm) >= share * std::f64::consts::PI * d * d / 4.0, "{k} of {mm}");
+        }
+        assert_eq!(pile_bars(0.3, 0.2, 0.05), None, "more than fits");
     }
 
     /// When the table ends, the caller can see that the bars fall short.

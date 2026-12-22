@@ -19,6 +19,7 @@ mod struct_brace;
 mod struct_cross;
 mod struct_load;
 mod struct_size;
+mod struct_wind;
 pub mod struct_tools;
 pub mod deliver_tool;
 pub mod dset_tool;

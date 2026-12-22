@@ -10,13 +10,24 @@ use crate::e2e_ai_structure::{n, sound};
 use ddc_app::editor::Editor;
 use ddc_model::Model;
 use serde_json::{json, Value as J};
+use std::collections::BTreeMap;
 
 const FRAMES: &str = include_str!("../../src/ai/ui/demo_frames.json");
 
 /// The scene applied, and the parsed replies of the structure tools by name.
 fn build(name: &str) -> (Editor, Vec<(String, J)>) {
+    build_with(name, &[])
+}
+
+/// The same with arguments (tool, name, value) added to the calls of the structure tools.
+fn build_with(name: &str, extra: &[(&str, &str, J)]) -> (Editor, Vec<(String, J)>) {
     let all: J = serde_json::from_str(FRAMES).unwrap();
-    let calls = all[name]["turns"][0].as_array().unwrap_or_else(|| panic!("no scene {name}")).clone();
+    let mut calls = all[name]["turns"][0].as_array().unwrap_or_else(|| panic!("no scene {name}")).clone();
+    for (t, k, v) in extra {
+        for c in calls.iter_mut().filter(|c| c[0] == *t) {
+            c[1][*k] = v.clone();
+        }
+    }
     let mut ed = Editor::new_in_memory().unwrap();
     let (mut s, p) = run(&mut ed, calls.iter().map(|c| tool(c[0].as_str().unwrap(), c[1].clone())).collect());
     let mut out = vec![];
@@ -181,11 +192,40 @@ fn a_fan_shaped_frame_on_soft_soil_stands_on_piles() {
     plates_on_concrete(m);
     assert!(n(m, "brace") >= 12, "{}", reply(&r, "brace_frame"));
     let bars = num(m, "SELECT count(DISTINCT host) FROM rebar_set WHERE host_kind='footing'") as i64;
-    assert_eq!(bars, caps, "caps are reinforced, piles are not");
+    assert_eq!(bars, caps, "every cap is reinforced");
+    let cages = |m: &Model| num(m, "SELECT count(DISTINCT host) FROM rebar_set WHERE host_kind='pile'") as i64;
+    assert_eq!(cages(m), 0, "no share of steel was given for the piles");
+    assert!(said(&r, "reinforce_members").contains("give pile_steel"), "{}", said(&r, "reinforce_members"));
+    // caps take the tie of the struts to their piles
+    assert!(said(&r, "reinforce_members").contains("piles: bottom mesh"), "{}", said(&r, "reinforce_members"));
     sound(&ed);
     let ifc = through_ifc(&ed);
     assert_eq!(ifc.matches("=IFCPILE(").count() as i64, piles);
     assert_eq!(ifc.matches(".PILE_CAP.").count() as i64, caps);
+    // with the share given every pile has its cage: bars along it and round ties, inside the pile
+    let (ed, r) = build_with("fan", &[("reinforce_members", "pile_steel", json!(0.8))]);
+    honest(&r);
+    let m = &ed.model;
+    assert_eq!(cages(m), piles, "{}", reply(&r, "reinforce_members"));
+    assert_eq!(num(m, "SELECT count(*) FROM rebar_set WHERE host_kind='pile' AND layout='stirrup'") as i64, piles);
+    let built = m.rebar_built().unwrap();
+    assert!(built.issues.is_empty(), "{:?}", built.issues);
+    let all: BTreeMap<i64, (f64, f64, f64)> = (1..=1000)
+        .filter_map(|id| m.footing(id).ok().filter(|f| f.column.is_none()).map(|f| (id, (f.at.0, f.at.1, f.steps[0].w / 2.0))))
+        .collect();
+    let host: BTreeMap<i64, i64> = {
+        let mut st = m.sql().prepare("SELECT id, host FROM rebar_set WHERE host_kind='pile'").unwrap();
+        let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
+        v
+    };
+    let mut seen = 0;
+    for (set, mesh) in m.rebar_meshes(None, Some(8)).unwrap() {
+        let Some((x, y, r)) = host.get(&set).and_then(|h| all.get(h)).copied() else { continue };
+        seen += 1;
+        let far = mesh.positions.iter().map(|p| (p.x - x).hypot(p.y - y)).fold(0.0, f64::max);
+        assert!(far < r - 0.049 && far > r / 2.0, "set {set}: bars reach {far:.3} m in a pile of radius {r}");
+    }
+    assert_eq!(seen as i64, 2 * piles);
 }
 
 #[test]
@@ -205,6 +245,12 @@ fn a_sloped_site_gets_pads_that_follow_the_ground() {
     // the ground falls 10 % towards y = 0
     assert!((deep(0.0) - deep(12.0) - 1.2).abs() < 0.1, "{under:?}");
     assert!(n(m, "wall") > 0, "{}", reply(&r, "brace_frame"));
+    // the strips under the shear walls carry a bottom mesh with its main bars across
+    let strips = num(m, "SELECT count(DISTINCT host) FROM rebar_set WHERE host_kind='strip_footing'") as i64;
+    assert!(strips > 0);
+    assert_eq!(strips, n(m, "strip_footing"), "{}", said(&r, "reinforce_members"));
+    let built = m.rebar_built().unwrap();
+    assert!(built.issues.is_empty(), "{:?}", built.issues);
     through_ifc(&ed);
 }
 
@@ -253,7 +299,7 @@ fn crossings(m: &Model) -> Vec<String> {
 #[test]
 fn no_member_of_any_frame_passes_through_another() {
     let mut all = vec![];
-    for name in ["hall", "concrete", "timber", "fan", "slope", "hallflush"] {
+    for name in ["hall", "concrete", "timber", "fan", "slope", "hallflush", "lplan", "curve", "setback", "mixed", "longspan"] {
         let (ed, _) = build(name);
         all.extend(crossings(&ed.model).into_iter().map(|l| format!("{name}: {l}")));
     }
@@ -271,4 +317,91 @@ fn roof_bracing_clears_purlins_that_lie_in_its_plane() {
     assert!(n(&ed.model, "brace") >= 12, "{}", reply(&r, "brace_frame"));
     assert_eq!(crossings(&ed.model), Vec::<String>::new());
     sound(&ed);
+}
+
+/// Frames of other shapes than a box: an L plan, a quarter ring with curved beams, storeys set
+/// back, concrete under steel and a long-span hall. Each is sized, braced, founded, stands as a
+/// structure, has no member through another and goes through IFC and back.
+#[test]
+fn frames_of_other_shapes_are_built_whole() {
+    for (name, parts) in [("lplan", 60), ("curve", 60), ("setback", 80), ("mixed", 60), ("longspan", 150)] {
+        let (ed, r) = build(name);
+        honest(&r);
+        let m = &ed.model;
+        sound(&ed);
+        assert!(n(m, "col") + n(m, "beam") >= parts / 2, "{name}: {} columns {} beams", n(m, "col"), n(m, "beam"));
+        assert!(n(m, "iso_footing") + n(m, "strip_footing") + n(m, "raft") > 0, "{name}: no foundations");
+        assert!(n(m, "brace") + n(m, "wall") > 0, "{name}: nothing resists sideways\n{}", reply(&r, "brace_frame"));
+        assert_eq!(crossings(m), Vec::<String>::new(), "{name}");
+        through_ifc(&ed);
+    }
+}
+
+/// Concrete under steel: the storeys keep their own materials and both are reinforced or joined
+/// by their kind.
+#[test]
+fn a_concrete_storey_under_a_steel_one_keeps_both_materials() {
+    let (ed, r) = build("mixed");
+    let m = &ed.model;
+    let on = |mat: &str| num(m, &format!("SELECT count(*) FROM col c JOIN member_type t ON t.id = c.mtype WHERE t.material = '{mat}'")) as i64;
+    assert!(on("concrete") >= 12 && on("steel") >= 12, "{} {}", on("concrete"), on("steel"));
+    let bars = num(m, "SELECT count(*) FROM rebar_set") as i64;
+    assert!(bars > 0, "{}", reply(&r, "reinforce_members"));
+}
+
+/// What a reply says in its lists, in one text.
+fn said(r: &[(String, J)], tool: &str) -> String {
+    let j = reply(r, tool);
+    ["result", "assumptions", "notes"].iter().filter_map(|k| j[*k].as_array()).flatten().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(" | ")
+}
+
+fn concrete_in_footings(m: &Model) -> f64 {
+    m.struct_part_bodies(None).unwrap().iter().filter(|p| matches!(p.kind, "footing" | "strip_footing" | "raft")).map(|p| p.volume).sum()
+}
+
+/// Wind comes from the request alone: none given changes nothing and says so, a given one is named
+/// in every reply, and more of it makes heavier braces and pads.
+#[test]
+fn wind_is_only_what_was_given_and_more_of_it_makes_a_heavier_frame() {
+    const TOOLS: [&str; 3] = ["size_members", "brace_frame", "size_foundations"];
+    let blow = |q: f64, up: f64| {
+        let mut v: Vec<(&str, &str, J)> = TOOLS.iter().map(|t| (*t, "wind", json!(q))).collect();
+        v.push(("size_foundations", "wind_up", json!(up)));
+        build_with("hall", &v)
+    };
+    let (calm, rc) = build("hall");
+    let (air, ra) = blow(0.5, 0.3);
+    let (gale, rg) = blow(2.0, 1.5);
+    for t in TOOLS {
+        assert!(said(&rc, t).contains("no wind load is in the result"), "{t}: {}", said(&rc, t));
+        assert!(said(&ra, t).contains("wind: 0.50 kN/m2 as given") && said(&ra, t).contains("engineer"), "{t}: {}", said(&ra, t));
+        assert!(said(&rg, t).contains("wind: 2.00 kN/m2 as given"), "{t}: {}", said(&rg, t));
+    }
+    for r in [&rc, &ra, &rg] {
+        honest(r);
+    }
+    assert!(!said(&rc, "brace_frame").contains("from the wind") && said(&ra, "brace_frame").contains("kN from the wind"));
+    let steel = |m: &Model| {
+        let types = m.member_types().unwrap();
+        let mut st = m.sql().prepare("SELECT mtype FROM brace").unwrap();
+        let ids: Vec<i64> = st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        ids.iter().filter_map(|i| types.iter().find(|t| t.0 == *i)).map(|t| t.2.area()).fold(0.0, f64::max)
+    };
+    assert!(steel(&gale.model) > steel(&calm.model), "braces {} and {}", steel(&calm.model), steel(&gale.model));
+    assert!(said(&rg, "size_foundations").contains("wind lifts"), "{}", said(&rg, "size_foundations"));
+    let (v0, v1, v2) = (concrete_in_footings(&calm.model), concrete_in_footings(&air.model), concrete_in_footings(&gale.model));
+    assert!(v1 >= v0 - 1e-9 && v2 > v0 + 0.5, "footing concrete {v0:.2} / {v1:.2} / {v2:.2} m3");
+    // wrong values name their argument
+    let mut ed = Editor::new_in_memory().unwrap();
+    let calls = vec![
+        tool("size_foundations", json!({"title": "x", "wind": -2})),
+        tool("brace_frame", json!({"title": "x", "wind": "strong"})),
+        tool("size_members", json!({"title": "x", "wind": 40})),
+        tool("size_foundations", json!({"title": "x", "wind_up": 1})),
+        tool("reinforce_members", json!({"title": "x", "pile_steel": 60})),
+    ];
+    let (_, p) = run(&mut ed, calls);
+    for ((text, err), k) in tool_results(&p).iter().zip(["wind", "wind", "wind", "wind_up", "pile_steel"]) {
+        assert!(*err && text.contains(k), "{k}: {text}");
+    }
 }

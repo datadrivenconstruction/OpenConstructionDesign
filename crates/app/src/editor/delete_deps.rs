@@ -199,6 +199,8 @@ pub fn collect(db: &Connection, items: &[Item], level: i64) -> Deps {
         ("beam", "beam"),
         ("footing", "iso_footing"),
         ("raft", "raft"),
+        ("strip_footing", "strip_footing"),
+        ("pile", "iso_footing"),
     ];
     for (kind, table) in hosted {
         let host = ids(items, table);

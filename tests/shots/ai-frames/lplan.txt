@@ -1,0 +1,14 @@
+# The lplan frame of the structure tools, applied: the whole model, then from below.
+size 1600x1000
+ai-demo scene:lplan
+ai-apply
+quiet
+run ai.panel
+run view.3d
+wait 2
+cam -14,-22,20 11,11,2
+frames 30
+shot lplan.png
+cam -14,-22,-12 11,11,2
+frames 30
+shot lplan_below.png

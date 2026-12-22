@@ -3,5 +3,6 @@
  "ai.assumed.dead": "finishes {v} kN/m²",
  "ai.assumed.live": "live load {v} kN/m²",
  "ai.assumed.roof": "roof {v} kN/m²",
- "ai.assumed.prelim": "No wind, earthquake or crane loads. Preliminary, an engineer has to check."
+ "ai.assumed.prelim": "No wind, earthquake or crane loads. Preliminary, an engineer has to check.",
+ "ai.assumed.prelim_wind": "Wind {v} kN/m² as given. No earthquake or crane loads. Preliminary, an engineer has to check."
 }

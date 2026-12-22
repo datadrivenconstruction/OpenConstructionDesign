@@ -34,7 +34,7 @@ pub fn rebar_host_refusal(e: &Error) -> Option<&str> {
 /// Free bars keep their ends in the host's axes: only hosts with axes of one sense can trade them.
 fn axes(kind: &str) -> u8 {
     match kind {
-        "column" | "beam" => 0,
+        "column" | "beam" | "pile" => 0,
         "wall" => 1,
         _ => 2,
     }

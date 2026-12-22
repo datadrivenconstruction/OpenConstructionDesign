@@ -3,5 +3,6 @@
  "ai.assumed.dead": "Ausbau {v} kN/m²",
  "ai.assumed.live": "Nutzlast {v} kN/m²",
  "ai.assumed.roof": "Dach {v} kN/m²",
- "ai.assumed.prelim": "Ohne Wind-, Erdbeben- und Kranlasten. Vorläufig, ein Ingenieur muss es prüfen."
+ "ai.assumed.prelim": "Ohne Wind-, Erdbeben- und Kranlasten. Vorläufig, ein Ingenieur muss es prüfen.",
+ "ai.assumed.prelim_wind": "Wind {v} kN/m² wie angegeben. Ohne Erdbeben- und Kranlasten. Vorläufig, ein Ingenieur muss es prüfen."
 }

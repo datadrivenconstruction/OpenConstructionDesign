@@ -4,7 +4,8 @@
 //! goes to the nearest beam, wall or column under it, members that rest on others pass their
 //! reactions on, and what reaches the lowest members is the load on the foundations. Beams are
 //! simply supported between what holds them. Works on any plan, regular grid or not. It is no
-//! structural analysis: no wind, no earthquake, no second order effects.
+//! structural analysis: no earthquake, no second order effects; wind is a load of its own in
+//! [`struct_wind`](super::struct_wind).
 
 use super::member_fit::{stuff, Stuff, P};
 use super::rows::sql_rows;
@@ -29,11 +30,14 @@ pub struct Loads {
     pub factor: f64,
     /// Which of dead (1), live (2), roof (4) the request gave; the others are assumed.
     pub given: u8,
+    /// Net wind pressure on the facade, kN/m2, and the one that lifts light roofs; never assumed.
+    pub wind: Option<f64>,
+    pub lift: Option<f64>,
 }
 
 impl Default for Loads {
     fn default() -> Self {
-        Loads { dead: 1.5, live: 3.0, roof: 1.5, factor: 1.4, given: 0 }
+        Loads { dead: 1.5, live: 3.0, roof: 1.5, factor: 1.4, given: 0, wind: None, lift: None }
     }
 }
 

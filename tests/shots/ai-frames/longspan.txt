@@ -1,0 +1,14 @@
+# The longspan frame of the structure tools, applied: the whole model, then from below.
+size 1600x1000
+ai-demo scene:longspan
+ai-apply
+quiet
+run ai.panel
+run view.3d
+wait 2
+cam -30,-40,30 30,18,4
+frames 30
+shot longspan.png
+cam -30,-40,-10 30,18,4
+frames 30
+shot longspan_below.png

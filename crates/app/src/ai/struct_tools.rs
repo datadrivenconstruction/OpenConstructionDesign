@@ -17,6 +17,7 @@ use super::struct_brace::{core, stiffen, Found};
 use super::struct_cross::clear;
 use super::struct_load::{hull, inside, layers_of, ring_area, take_down, Kind, Loads, TakeDown, Unit};
 use super::struct_size as size;
+use super::struct_wind as wind;
 use crate::tools::structx::{brace_spec, BRACE_SNAP, CONCRETE};
 use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
@@ -32,10 +33,12 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 #[derive(Clone, Debug, PartialEq)]
 pub enum Auto {
     Size { level: Option<i64>, loads: Loads },
-    Brace { pattern: String, core: Option<Option<(P2, P2)>> },
+    /// `wind`: the net pressure on the facade the request gave.
+    Brace { pattern: String, core: Option<Option<(P2, P2)>>, wind: Option<f64> },
     Found { kind: String, soil: f64, cover: f64, pile: (f64, f64), loads: Loads },
     Join { level: Option<i64>, precast: bool },
-    Rebar { parts: Vec<String>, level: Option<i64>, loads: Loads },
+    /// `pile`: the share of a pile's section that is steel, as given.
+    Rebar { parts: Vec<String>, level: Option<i64>, loads: Loads, pile: Option<f64> },
 }
 
 /// A reinforcement set by bar diameters (mm); the bar types are looked up when it is placed.
@@ -213,10 +216,10 @@ impl Auto {
     fn work(&self, m: &Model) -> Result<(Frame, Report), String> {
         match self {
             Auto::Size { level, loads } => size_frame(m, *level, loads),
-            Auto::Brace { pattern, core } => brace_frame_of(m, pattern, *core),
+            Auto::Brace { pattern, core, wind: given } => brace_frame_of(m, pattern, *core, *given),
             Auto::Found { kind, soil, cover, pile, loads } => found(m, kind, *soil, *cover, *pile, loads),
             Auto::Join { level, precast } => join(m, *level, *precast),
-            Auto::Rebar { parts, level, loads } => reinforce(m, parts, *level, loads),
+            Auto::Rebar { parts, level, loads, pile } => reinforce(m, parts, *level, loads, *pile),
         }
     }
 }
@@ -227,7 +230,7 @@ fn assumed(l: &Loads) -> Vec<String> {
             "floors: own weight + {:.1} kN/m2 finishes and partitions + {:.1} kN/m2 live load; light roofs {:.1} kN/m2 in all; factor {:.2} on all loads for strength",
             l.dead, l.live, l.roof, l.factor
         ),
-        "loads go to the nearest support and down the frame, beams as simple spans; no wind, earthquake or crane loads".to_string(),
+        "loads go to the nearest support and down the frame, beams as simple spans; no earthquake or crane loads".to_string(),
     ]
 }
 
@@ -236,6 +239,8 @@ fn assumed(l: &Loads) -> Vec<String> {
 struct Group {
     column: bool,
     portal: bool,
+    /// A column of the outer line, which wind bends.
+    bent: bool,
     level: i64,
     mtype: i64,
     span: i64,
@@ -253,13 +258,24 @@ fn size_frame(m: &Model, level: Option<i64>, loads: &Loads) -> Result<(Frame, Re
             *e = e.max(mk);
         }
     }
+    // columns of the outer line bend under the wind on their share of facade, those at the ends of
+    // braced bays are pressed by it
+    let q = loads.q();
+    let windy = q > 0.0;
+    let outer: HashMap<usize, f64> = if windy { wind::outer(&td).into_iter().collect() } else { HashMap::new() };
+    let bays = if windy { wind::braced(m) } else { vec![] };
+    let ext = wind::Ext::of(&td);
+    let pressed = |u: &Unit| ext.as_ref().filter(|_| windy).map_or(0.0, |e| wind::push_pull(e, q, &bays, (u.pts[0].0, u.pts[0].1), u.pts[0].2));
     let mut groups: BTreeMap<Group, (Vec<&Unit>, Vec<size::Demand>)> = BTreeMap::new();
-    for u in td.units.iter().filter(|u| level.is_none_or(|l| u.level == l)) {
+    for (ui, u) in td.units.iter().enumerate().filter(|(_, u)| level.is_none_or(|l| u.level == l)) {
+        let mut bent = false;
         let (column, portal, demands) = match u.kind {
             Kind::Column => {
-                let m = knee.get(&u.ids[0]).copied().unwrap_or(0.0) * f;
-                let d = size::Demand { column: true, l: u.buckling(), n: u.total() * f, m, ..Default::default() };
-                (true, m > 0.0, vec![d])
+                let k = knee.get(&u.ids[0]).copied().unwrap_or(0.0) * f;
+                let w = outer.get(&ui).map_or(0.0, |t| wind::column_moment(q, *t, u.len()) * f);
+                bent = w > 0.0;
+                let d = size::Demand { column: true, l: u.buckling(), n: (u.total() + pressed(u)) * f, m: k + w, ..Default::default() };
+                (true, k > 0.0, vec![d])
             }
             Kind::Beam => {
                 let portal = td.portal(u) && u.stuff != Stuff::Timber;
@@ -282,7 +298,7 @@ fn size_frame(m: &Model, level: Option<i64>, loads: &Loads) -> Result<(Frame, Re
         }
         let long = demands.iter().map(|d| d.l).fold(0.0, f64::max);
         let span = if column { 0 } else { (long / 1.5).round() as i64 };
-        let g = groups.entry(Group { column, portal, level: u.level, mtype: u.mtype, span }).or_default();
+        let g = groups.entry(Group { column, portal, bent, level: u.level, mtype: u.mtype, span }).or_default();
         g.0.push(u);
         g.1.extend(demands);
     }
@@ -343,6 +359,13 @@ fn size_frame(m: &Model, level: Option<i64>, loads: &Loads) -> Result<(Frame, Re
     if groups.keys().any(|g| g.portal) {
         rep.assumed.push("clear-span roof frames: stiff knees, a moment of w L2 / 12 in rafters and columns".into());
     }
+    rep.assumed.push(wind::assumed(loads, "the columns of the outer line, which bend between floors under it on their share of facade (p b h2 / 8), and the columns at braced bays, which its overturning moment presses; the sway of a frame without bracing is not calculated; brace_frame and size_foundations take the same wind"));
+    if windy && level.is_none() && outer.is_empty() {
+        rep.notes.push("no column stands within 1 m of the outline of a floor or roof: none bends under the wind here".into());
+    }
+    if windy && bays.is_empty() {
+        rep.notes.push("the frame has no braces yet, so no column carries wind from them: size the members again after brace_frame".into());
+    }
     out.lifts = lifts(m, &td, &out, level);
     if !out.lifts.is_empty() {
         rep.notes.push(format!("{} beams went up or down with the new depths: they lie on their girders, steel and timber ones under the slab, concrete ones flush with its top", out.lifts.len()));
@@ -402,8 +425,10 @@ fn lifts(m: &Model, td: &TakeDown, f: &Frame, level: Option<i64>) -> Vec<(i64, f
     out
 }
 
-fn brace_frame_of(m: &Model, pattern: &str, rect: Option<Option<(P2, P2)>>) -> Result<(Frame, Report), String> {
-    let td = take_down(m, &Loads::default());
+fn brace_frame_of(m: &Model, pattern: &str, rect: Option<Option<(P2, P2)>>, given: Option<f64>) -> Result<(Frame, Report), String> {
+    let loads = Loads { wind: given, ..Loads::default() };
+    let td = take_down(m, &loads);
+    let ext = wind::Ext::of(&td);
     let Found { braces, walls, doors, notes } = match rect {
         Some(r) => core(&td, r)?,
         None => stiffen(m, &td, pattern)?,
@@ -419,7 +444,10 @@ fn brace_frame_of(m: &Model, pattern: &str, rect: Option<Option<(P2, P2)>>) -> R
         for st in [Stuff::Steel, Stuff::Timber] {
             let mine: Vec<_> = braces.iter().filter(|b| b.4 == roof && (b.3 == st)).collect();
             let Some(l) = mine.iter().map(|b| long(b)).reduce(f64::max) else { continue };
-            let s = size::brace_section(st, l);
+            let pieces: Vec<(P, P)> = mine.iter().map(|b| (b.0, b.1)).collect();
+            let force = ext.as_ref().map_or(0.0, |e| wind::brace_force(e, &loads, roof, &pieces));
+            let s = size::brace_loaded(st, l, force);
+            let used = size::brace_use(st, &s.1, l, force);
             let bh = s.1.size().0.max(s.1.size().1);
             let name = s.0.clone();
             let t = out.type_at(s);
@@ -443,7 +471,11 @@ fn brace_frame_of(m: &Model, pattern: &str, rect: Option<Option<(P2, P2)>>) -> R
                     out.braces.push((sp, t));
                 }
             }
-            rep.lines.push(format!("{n} {} braces {name} up to {l:.1} m", if roof { "roof plane" } else { "wall" }));
+            let kn = if force > 0.0 { format!(", up to {force:.0} kN from the wind") } else { String::new() };
+            rep.lines.push(format!("{n} {} braces {name} up to {l:.1} m{kn}", if roof { "roof plane" } else { "wall" }));
+            if used > 1.0 {
+                rep.notes.push(format!("the braces {name} are past the section table ({:.0} %): brace more bays or shorten the diagonals", used * 100.0));
+            }
             if !moved.is_empty() {
                 let by = moved.iter().fold(0.0f64, |a, d| a.max(d.abs())) * 1000.0;
                 rep.notes.push(format!("{} braces would pass through beams between their ends: they lie in a plane of their own up to {by:.0} mm {} the beams", moved.len(), if moved[0] < 0.0 { "below" } else { "above" }));
@@ -463,7 +495,8 @@ fn brace_frame_of(m: &Model, pattern: &str, rect: Option<Option<(P2, P2)>>) -> R
     for (w, along, width, height) in doors {
         out.doors.push((w, OpeningSpec { along, width, sill: 0.0, height, kind: "door".into() }));
     }
-    rep.assumed.push("placement rule: two lines per direction on the outer columns, clear of doors and windows, through all storeys; braces by slenderness (steel 180, timber 150), walls at least 200 mm and storey height / 25; wind and earthquake were not calculated".into());
+    rep.assumed.push("placement rule: two lines per direction on the outer columns, clear of doors and windows, through all storeys; braces by slenderness (steel 180, timber 150), walls at least 200 mm and storey height / 25; earthquake was not calculated".into());
+    rep.assumed.push(wind::assumed(&loads, "the braces (the shear of the wind above each panel, shared by the braced bays of its direction in that storey, one diagonal carrying all of it; the end panels of a roof truss half of the wind on the roof and the upper half of the columns); braces that stand already are not counted; shear walls and cores keep their thickness rule and are not checked for wind"));
     Ok((out, rep))
 }
 
@@ -502,8 +535,13 @@ struct Post<'a> {
     side: f64,
     /// What stands on the concrete: the column, in steel the foot plate around it.
     foot: f64,
+    /// Depth of a pad of that side.
+    depth: f64,
     /// From the column foot down to the underside the cover asks for.
     down: f64,
+    /// What wind lifts it by beyond the weight that stands on it, kN; `held`: the pad holds it.
+    up: f64,
+    held: bool,
 }
 
 /// Column bases grouped by pads that would overlap.
@@ -541,6 +579,19 @@ fn counted(lines: Vec<String>) -> Vec<String> {
 
 fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: &Loads) -> Result<(Frame, Report), String> {
     let td = take_down(m, loads);
+    let q = loads.q();
+    let ext = wind::Ext::of(&td);
+    let bays = if q > 0.0 { wind::braced(m) } else { vec![] };
+    let turned = |u: &Unit| ext.as_ref().filter(|_| q > 0.0).map_or(0.0, |e| wind::push_pull(e, q, &bays, (u.pts[0].0, u.pts[0].1), u.pts[0].2));
+    // only what surely stands there holds a lift: the frame and its floors, no finishes, no roofing
+    let bare = Loads { dead: 0.0, live: 0.0, roof: 0.0, ..*loads };
+    let weights = (q > 0.0).then(|| (take_down(m, &bare), take_down(m, &Loads { roof: 1.0, ..bare })));
+    let lifted = |u: &Unit| {
+        let Some((own, roofed)) = &weights else { return 0.0 };
+        let on = |t: &TakeDown| t.of(Kind::Column, u.ids[0]).map_or(0.0, |x| x.total());
+        let (hold, area) = (on(own), (on(roofed) - on(own)).max(0.0));
+        ((loads.lift.unwrap_or(0.0) * area + turned(u)) * loads.factor - hold).max(0.0)
+    };
     let z = levels(m);
     let lz = |l: i64| z.get(&l).copied().unwrap_or(0.0);
     let ids = |sql: &str| sql_rows(m, sql, |r| r.get::<_, i64>(0)).into_iter().collect::<HashSet<_>>();
@@ -586,9 +637,12 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
         .filter(|u| u.kind == Kind::Column)
         .map(|u| {
             let f = u.pts[0];
-            let n = u.total();
+            let n = u.total() + turned(u);
             let foot = u.b.max(u.h) + if u.stuff == Stuff::Steel { 0.3 } else { 0.0 };
-            Post { u, at: (f.0, f.1), n, foot, side: size::pad(n, soil, foot).0, down: depth_at((f.0, f.1), f.2) }
+            let up = lifted(u);
+            let pad = wind::pad_held(n, up, soil, foot);
+            let (side, depth) = pad.unwrap_or_else(|| size::pad(n, soil, foot));
+            Post { u, at: (f.0, f.1), n, foot, side, depth, down: depth_at((f.0, f.1), f.2), up, held: pad.is_some() }
         })
         .collect();
     let walls: Vec<&Unit> = bases.iter().copied().filter(|u| u.kind == Kind::Wall).collect();
@@ -668,7 +722,7 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
             for g in clusters(&posts) {
                 let first = &posts[g[0]];
                 if g.len() == 1 {
-                    let (side, h) = size::pad(first.n, soil, first.foot);
+                    let (side, h) = (first.side, first.depth);
                     out.pads.push(pad_spec(first, side, side, h));
                     lines.push(format!("pad {side:.1} x {side:.1} x {h:.2} m"));
                     continue;
@@ -722,7 +776,33 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
     }
     rep.lines = counted(lines);
     rep.lines.push(format!("{total:.0} kN on the soil in all, without factors"));
+    let lifts: Vec<(usize, &Post)> = posts.iter().enumerate().filter(|p| p.1.up > 0.5).collect();
+    if !lifts.is_empty() {
+        let worst = lifts.iter().map(|p| p.1.up).fold(0.0, f64::max);
+        let how = match kind {
+            "pile_cap" => "the piles and their cages must take this tension, which their length was not chosen for",
+            "raft" => "check that the weight of the raft holds it, and tie the column feet to it",
+            _ => "single pads were made heavy enough to hold it by their own weight",
+        };
+        rep.lines.push(format!("wind lifts {} columns by up to {worst:.0} kN beyond the weight they carry: {how}", lifts.len()));
+        let alone: HashSet<usize> = clusters(&posts).into_iter().filter(|g| g.len() == 1).map(|g| g[0]).collect();
+        let open = lifts.iter().filter(|p| !p.1.held || !alone.contains(&p.0)).count();
+        if kind == "pad" && open > 0 {
+            rep.notes.push(format!("{open} columns lift more than their footing surely holds: tie their feet down with anchors or tension piles"));
+        }
+    }
+    if q > 0.0 && bays.is_empty() {
+        rep.notes.push("the frame has no braces: the overturning of the wind is not in the foundations, and walls and cores that take it need their own check".into());
+    }
     rep.assumed.extend(assumed(loads));
+    rep.assumed.push(wind::assumed(loads, "the overturning moment at the feet of the braced bays, which presses the column on one side and lifts it on the other"));
+    if q > 0.0 {
+        rep.assumed.push(match loads.lift {
+            Some(up) => format!("light roofs lift by {up:.2} kN/m2 as given; a lift is held by the weight of the frame and its floors without finishes, live load and roofing, and by the pad (25 kN/m3)"),
+            None => "no lift of light roofs is in the result: give wind_up, their net suction in kN/m2; a lift of the braced bays is held by the weight of the frame and its floors without finishes and roofing, and by the pad (25 kN/m3)".into(),
+        });
+        rep.assumed.push("sliding, shear walls and cores under wind are not checked".into());
+    }
     Ok((out, rep))
 }
 
@@ -809,7 +889,7 @@ fn area(faces: Faces, spacing: f64) -> RebarLayout {
 /// Kinds `reinforce_members` takes and the host kind of their sets.
 const PARTS: [&str; 5] = ["beams", "columns", "slabs", "walls", "foundations"];
 
-fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads) -> Result<(Frame, Report), String> {
+fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads, pile: Option<f64>) -> Result<(Frame, Report), String> {
     let td = take_down(m, loads);
     let f = loads.factor;
     let have: HashSet<(String, i64)> = sql_rows(m, "SELECT DISTINCT host_kind, host FROM rebar_set", |r| Ok((r.get(0)?, r.get(1)?))).into_iter().collect();
@@ -908,25 +988,46 @@ fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads) -> 
         }
     }
     if want("foundations") {
-        foundation_bars(m, &td, f, &free, &here, &mut out, &mut rep, &mut lines, &mut seen)?;
+        foundation_bars(m, &td, f, pile, &free, &here, &mut out, &mut rep, &mut lines, &mut seen)?;
     }
     if out.bars.is_empty() {
+        if let Some(n) = rep.notes.iter().find(|n| n.contains(PILE_ARG)) {
+            return Err(n.clone());
+        }
         return Err(if seen == 0 { format!("no concrete {} there", parts.join(", ")) } else { format!("all {seen} concrete elements have reinforcement already") });
     }
     rep.lines = counted(lines);
+    rep.assumed.push("wind is not in the bars: columns take the axial force of the load take-down only, beams and slabs their span moments; pads that hold a lift and piles in tension need bars of their own for it".into());
+    if want("foundations") {
+        rep.assumed.push("foundations: pads and strips by the cantilever moment of the soil pressure over the outstand, pile caps by the tie of the struts from the column to every pile; meshes of 12 mm bars at least; bars along strips and combined footings are the same mesh, not calculated for spans between columns or piles; piles only with the share of steel that was given, six bars and ties of 8 mm at least; no cage was designed for bending, tension or handling".into());
+    }
     rep.assumed.push("bars of 500 MPa steel: beams by M / (0.9 d 435 MPa), half of it above; columns 1 % or what the axial force needs; meshes by w L2 / 10 and 0.15 % at least; closer ties at the ends of columns and beams".into());
     Ok((out, rep))
+}
+
+/// The argument that asks for cages in piles.
+const PILE_ARG: &str = "pile_steel";
+
+/// Says when the densest mesh gives less than a foundation needs.
+fn short(rep: &mut Report, what: &str, mm: i64, sp: f64, need: f64) {
+    let text = format!("{what} needs more steel than one mesh holds: make it deeper");
+    if size::bar_area(mm) / sp < need * 0.98 && !rep.notes.contains(&text) {
+        rep.notes.push(text);
+    }
 }
 
 fn shape_of(m: &Model, t: i64) -> Option<MemberShape> {
     m.member_types().ok()?.into_iter().find(|x| x.0 == t).map(|x| x.2)
 }
 
+/// Bars of the foundations: pads and caps by the moment of the soil pressure or the strut and tie
+/// of the piles, strips across their width, rafts as slabs, bored piles as cages.
 #[allow(clippy::too_many_arguments)]
 fn foundation_bars(
     m: &Model,
     td: &TakeDown,
     f: f64,
+    pile: Option<f64>,
     free: &dyn Fn(&str, i64) -> bool,
     here: &dyn Fn(i64) -> bool,
     out: &mut Frame,
@@ -935,28 +1036,67 @@ fn foundation_bars(
     seen: &mut usize,
 ) -> Result<(), String> {
     let ids = |t: &str| sql_rows(m, &format!("SELECT id FROM {t} ORDER BY id"), |r| r.get::<_, i64>(0));
-    let mut piles = 0;
-    for id in ids("iso_footing") {
-        let s = m.footing(id).map_err(|e| e.to_string())?;
+    let footings: Vec<(i64, FootingSpec)> = ids("iso_footing").into_iter().filter_map(|id| Some((id, m.footing(id).ok()?))).collect();
+    let mut bare = 0;
+    let is_pile = |s: &FootingSpec| s.round && s.steps.first().is_some_and(|b| b.h >= 4.0 * b.w);
+    let piles: Vec<P2> = footings.iter().filter(|(_, s)| is_pile(s)).map(|(_, s)| s.at).collect();
+    for (id, s) in &footings {
         let Some(base) = s.steps.first().cloned() else { continue };
         if !here(s.level) {
             continue;
         }
-        if s.round && base.h >= 4.0 * base.w {
-            piles += 1;
+        if is_pile(s) {
+            let Some(share) = pile else {
+                bare += usize::from(free("pile", *id));
+                continue;
+            };
+            *seen += 1;
+            if !free("pile", *id) {
+                continue;
+            }
+            let (len, d) = (s.steps.iter().map(|x| x.h).sum::<f64>(), base.w);
+            let cover = m.rebar_covers("pile", *id).unwrap_or_default().iter().find(|c| c.0 == "side").map_or(0.05, |c| c.1);
+            let Some((k, mm)) = size::pile_bars(d, share, cover) else {
+                rep.notes.push(format!("piles of {d:.2} m have no room for {:.1} % of steel: give less or thicker piles", share * 100.0));
+                continue;
+            };
+            let tie = if mm > 25 { 10 } else { 8 };
+            out.bars.push(Bars { host: ("pile", *id), mm, layout: long(LongPos::Perimeter, k) });
+            out.bars.push(Bars { host: ("pile", *id), mm: tie, layout: ties((len / 6.0).clamp(d, 2.0), 0.1, 0.2) });
+            lines.push(format!("pile {d:.2} x {len:.1} m: {k} D{mm}, ties D{tie} at 100 mm at both ends and 200 mm between"));
+            *rep.volume.entry("pile").or_default() += std::f64::consts::PI * d * d / 4.0 * len;
             continue;
         }
         *seen += 1;
-        if !free("footing", id) {
+        if !free("footing", *id) {
             continue;
         }
-        let (n, c) = s.column.and_then(|c| td.of(Kind::Column, c)).map_or((0.0, 0.3), |u| (u.total() * f, u.b.min(u.h)));
-        let out_by = ((base.w.max(base.l) - c) / 2.0).max(0.0);
-        let q = n / (base.w * base.l).max(0.01);
-        let (mm, sp) = size::mesh(size::steel_for(q * out_by * out_by / 2.0, base.h - 0.07).max(0.0013 * base.h));
-        let mm = mm.max(12);
-        out.bars.push(Bars { host: ("footing", id), mm, layout: area(Faces::Bottom, sp) });
-        lines.push(format!("footing {:.1} x {:.1} m: bottom mesh D{mm} at {:.0} mm", base.w, base.l, sp * 1e3));
+        let col = s.column.and_then(|c| td.of(Kind::Column, c));
+        let (n, c) = col.map_or((0.0, 0.3), |u| (u.total() * f, u.b.min(u.h)));
+        // a cap: the piles that stand under it, in its own axes
+        let host = s.column.and_then(|c| m.column(c).ok());
+        let under: Vec<P2> = host.map_or(vec![], |c| {
+            let turn = |v: P2, r: f64| (v.0 * r.cos() - v.1 * r.sin(), v.0 * r.sin() + v.1 * r.cos());
+            let to = turn(s.at, c.rotation);
+            let own = |p: &P2| turn((p.0 - c.at.0 - to.0, p.1 - c.at.1 - to.1), -(c.rotation + s.rotation));
+            piles.iter().map(own).filter(|v| v.0.abs() <= base.w / 2.0 && v.1.abs() <= base.l / 2.0).collect()
+        });
+        let (mm, sp, what) = if under.len() >= 2 {
+            let (x, y): (Vec<f64>, Vec<f64>) = under.iter().copied().unzip();
+            let need = size::cap_steel(n, &x, c, base.h - 0.1, base.l).max(size::cap_steel(n, &y, c, base.h - 0.1, base.w)).max(0.0015 * base.h);
+            let (mm, sp) = size::mesh(need);
+            short(rep, "a pile cap", mm, sp, need);
+            (mm.max(12), sp, format!("cap {:.1} x {:.1} m on {} piles: bottom mesh", base.w, base.l, under.len()))
+        } else {
+            let out_by = ((base.w.max(base.l) - c) / 2.0).max(0.0);
+            let q = n / (base.w * base.l).max(0.01);
+            let need = size::steel_for(q * out_by * out_by / 2.0, base.h - 0.07).max(0.0013 * base.h);
+            let (mm, sp) = size::mesh(need);
+            short(rep, "a footing", mm, sp, need);
+            (mm.max(12), sp, format!("footing {:.1} x {:.1} m: bottom mesh", base.w, base.l))
+        };
+        out.bars.push(Bars { host: ("footing", *id), mm, layout: area(Faces::Bottom, sp) });
+        lines.push(format!("{what} D{mm} at {:.0} mm", sp * 1e3));
         *rep.volume.entry("footing").or_default() += s.steps.iter().map(|s| s.w * s.l * s.h).sum::<f64>();
     }
     for id in ids("raft") {
@@ -978,12 +1118,50 @@ fn foundation_bars(
         lines.push(format!("raft {:.0} mm: mesh D{mm} at {:.0} mm on both faces", s.thickness * 1e3, sp * 1e3));
         *rep.volume.entry("raft").or_default() += a * s.thickness;
     }
-    if piles > 0 {
-        rep.notes.push(format!("{piles} piles get no bars here: their cages are the piling contractor's design"));
+    // strips: main bars across, from the cantilever moment of the soil pressure under the outstand
+    type Row = (i64, i64, Option<i64>, f64, f64, [f64; 4]);
+    let strips: Vec<Row> = sql_rows(m, "SELECT id, level, wall, width, depth, ax, ay, bx, by FROM strip_footing ORDER BY id", |r| {
+        Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, [r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?]))
+    });
+    let columns: Vec<&Unit> = td.bases().into_iter().filter(|u| u.kind == Kind::Column).collect();
+    for (id, level, wall, width, depth, e) in strips {
+        if !here(level) {
+            continue;
+        }
+        *seen += 1;
+        if !free("strip_footing", id) {
+            continue;
+        }
+        let len = (e[2] - e[0]).hypot(e[3] - e[1]).max(0.1);
+        let (load, thick) = match wall.and_then(|w| td.of(Kind::Wall, w)) {
+            Some(u) => (u.total() * f / u.len().max(0.1), u.b),
+            None => {
+                // a combined footing: the columns that stand in it
+                let (d, o) = ((e[2] - e[0]) / len, (e[3] - e[1]) / len);
+                let on: Vec<&&Unit> = columns
+                    .iter()
+                    .filter(|u| {
+                        let (vx, vy) = (u.pts[0].0 - e[0], u.pts[0].1 - e[1]);
+                        let (along, off) = (vx * d + vy * o, vx * o - vy * d);
+                        along > -0.2 && along < len + 0.2 && off.abs() <= width / 2.0 + 0.1
+                    })
+                    .collect();
+                (on.iter().map(|u| u.total()).sum::<f64>() * f / len, on.iter().map(|u| u.b.max(u.h)).fold(0.0, f64::max))
+            }
+        };
+        let out_by = ((width - thick) / 2.0).max(0.0);
+        let q = load / width.max(0.1);
+        let need = size::steel_for(q * out_by * out_by / 2.0, depth - 0.07).max(0.0015 * depth);
+        let (mm, sp) = size::mesh(need);
+        short(rep, "a strip", mm, sp, need);
+        let mm = mm.max(12);
+        let layout = RebarLayout::Area { faces: Faces::Bottom, angle: std::f64::consts::FRAC_PI_2, spacing: sp, minor_type: 0, minor_spacing: sp };
+        out.bars.push(Bars { host: ("strip_footing", id), mm, layout });
+        lines.push(format!("strip {width:.1} x {depth:.2} m: bottom mesh D{mm} at {:.0} mm, main bars across", sp * 1e3));
+        *rep.volume.entry("strip_footing").or_default() += width * depth * len;
     }
-    let strips = ids("strip_footing").len();
-    if strips > 0 {
-        rep.notes.push(format!("{strips} strip footings take no bar sets yet: note their longitudinal bars in the text"));
+    if bare > 0 {
+        rep.notes.push(format!("{bare} piles get no bars: give {PILE_ARG}, the steel in % of their section that the code of the project or the piling contractor asks for"));
     }
     Ok(())
 }
@@ -1047,6 +1225,15 @@ pub(super) fn assumed_loads(auto: &Auto) -> Vec<(&'static str, f64)> {
     v
 }
 
+/// The wind a request gave, kN/m2, when the tool sizes for it.
+pub(super) fn given_wind(auto: &Auto) -> Option<f64> {
+    match auto {
+        Auto::Size { loads, .. } | Auto::Found { loads, .. } => loads.wind,
+        Auto::Brace { wind, .. } => *wind,
+        _ => None,
+    }
+}
+
 /// English text of the note for the journal: assumed loads, then that it is preliminary.
 fn assumed_text(auto: &Auto) -> String {
     let parts: Vec<String> = assumed_loads(auto)
@@ -1057,10 +1244,14 @@ fn assumed_text(auto: &Auto) -> String {
             _ => format!("roof {v} kN/m2"),
         })
         .collect();
+    let rest = match given_wind(auto) {
+        Some(q) => format!("Wind {q} kN/m2 as given. No earthquake or crane loads. Preliminary, an engineer has to check."),
+        None => "No wind, earthquake or crane loads. Preliminary, an engineer has to check.".into(),
+    };
     if parts.is_empty() {
-        "No wind, earthquake or crane loads. Preliminary, an engineer has to check.".into()
+        rest
     } else {
-        format!("Assumed: {}. No wind, earthquake or crane loads. Preliminary, an engineer has to check.", parts.join(", "))
+        format!("Assumed: {}. {rest}", parts.join(", "))
     }
 }
 
@@ -1112,6 +1303,26 @@ fn at_least_zero(a: &J, k: &str, default: f64) -> Result<f64, String> {
     }
 }
 
+/// A wind pressure of a request, kN/m2; none or 0 is no wind.
+fn wind_arg(a: &J, k: &str) -> Result<Option<f64>, String> {
+    match &a[k] {
+        J::Null => Ok(None),
+        v => finite(v)
+            .filter(|x| (0.0..=wind::MOST).contains(x))
+            .map(|x| Some(x).filter(|x| *x > 0.0))
+            .ok_or_else(|| bad(k, "is a net pressure in kN/m2 by the code of the project, 0 to 10, not a speed")),
+    }
+}
+
+/// The loads of a request with the wind of the tools that size for it.
+fn windy_loads(a: &J) -> Result<Loads, String> {
+    let l = Loads { wind: wind_arg(a, "wind")?, lift: wind_arg(a, "wind_up")?, ..loads(a)? };
+    if l.lift.is_some() && l.wind.is_none() {
+        return Err(bad("wind_up", "goes with wind: give the pressure on the facade too"));
+    }
+    Ok(l)
+}
+
 fn loads(a: &J) -> Result<Loads, String> {
     let d = Loads::default();
     let given = ["dead", "live", "roof"].iter().enumerate().map(|(i, k)| if a[*k].is_null() { 0 } else { 1u8 << i }).sum();
@@ -1121,6 +1332,7 @@ fn loads(a: &J) -> Result<Loads, String> {
         roof: at_least_zero(a, "roof", d.roof)?,
         factor: d.factor,
         given,
+        ..d
     })
 }
 
@@ -1140,7 +1352,7 @@ fn choice(a: &J, k: &str, allowed: &[&str]) -> Result<String, String> {
 }
 
 pub fn size_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let auto = Auto::Size { level: maybe_level(c, a)?, loads: loads(a)? };
+    let auto = Auto::Size { level: maybe_level(c, a)?, loads: windy_loads(a)? };
     call(c, a, cx, auto)
 }
 
@@ -1160,7 +1372,8 @@ pub fn brace_frame(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
             }
         }
     };
-    call(c, a, cx, Auto::Brace { pattern: kind, core })
+    let given = wind_arg(a, "wind")?;
+    call(c, a, cx, Auto::Brace { pattern: kind, core, wind: given })
 }
 
 pub fn size_foundations(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -1174,7 +1387,7 @@ pub fn size_foundations(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, St
         return Err(bad("pile_l", "piles are up to 3 m thick, up to 80 m long and at least 4 times as long as thick"));
     }
     let cover = at_least_zero(a, "cover", 0.8)?.min(5.0);
-    let loads = loads(a)?;
+    let loads = windy_loads(a)?;
     call(c, a, cx, Auto::Found { kind, soil, cover, pile, loads })
 }
 
@@ -1199,7 +1412,11 @@ pub fn reinforce_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, S
     };
     let level = maybe_level(c, a)?;
     let loads = loads(a)?;
-    call(c, a, cx, Auto::Rebar { parts, level, loads })
+    let pile = match &a[PILE_ARG] {
+        J::Null => None,
+        v => Some(finite(v).filter(|x| (0.1..=8.0).contains(x)).ok_or_else(|| bad(PILE_ARG, "is the steel in a pile in % of its section, 0.1 to 8"))? / 100.0),
+    };
+    call(c, a, cx, Auto::Rebar { parts, level, loads, pile })
 }
 
 #[cfg(test)]
@@ -1217,9 +1434,31 @@ mod tests {
         assert!(assumed_loads(&all).is_empty());
         assert!(!assumed_text(&auto(json!({"dead": 2, "live": 4, "roof": 1}))).contains("live 4"));
         // a bracing request carries no loads, and is still preliminary
-        let brace = Auto::Brace { pattern: "auto".into(), core: None };
+        let brace = Auto::Brace { pattern: "auto".into(), core: None, wind: None };
         assert!(assumed_loads(&brace).is_empty());
         assert_eq!(assumed_text(&brace), "No wind, earthquake or crane loads. Preliminary, an engineer has to check.");
+        let brace = Auto::Brace { pattern: "auto".into(), core: None, wind: Some(0.8) };
+        assert_eq!(assumed_text(&brace), "Wind 0.8 kN/m2 as given. No earthquake or crane loads. Preliminary, an engineer has to check.");
+    }
+
+    #[test]
+    fn a_wind_is_taken_as_given_or_refused_by_its_own_name() {
+        let l = windy_loads(&json!({"wind": 0.9, "wind_up": 0.5})).unwrap();
+        assert_eq!((l.wind, l.lift, l.given), (Some(0.9), Some(0.5), 0));
+        for none in [json!({}), json!({"wind": 0})] {
+            assert_eq!(windy_loads(&none).unwrap().wind, None, "{none}");
+        }
+        for (a, k) in [
+            (json!({"wind": -1}), "wind"),
+            (json!({"wind": 31}), "wind"),
+            (json!({"wind": "strong"}), "wind"),
+            (json!({"wind": 0.8, "wind_up": -0.4}), "wind_up"),
+            (json!({"wind_up": 0.4}), "wind_up"),
+        ] {
+            let e = windy_loads(&a).unwrap_err();
+            assert!(e.contains(&format!("\"{k}\"")) || e.contains(&format!("{k} ")), "{a}: {e}");
+        }
+        assert!(windy_loads(&json!({"wind": 31})).unwrap_err().contains("not a speed"));
     }
 
     #[test]

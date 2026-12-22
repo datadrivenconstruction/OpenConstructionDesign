@@ -1,0 +1,14 @@
+# The curve frame of the structure tools, applied: the whole model, then from below.
+size 1600x1000
+ai-demo scene:curve
+ai-apply
+quiet
+run ai.panel
+run view.3d
+wait 2
+cam -10,-12,22 10,10,2
+frames 30
+shot curve.png
+cam -10,-12,-12 10,10,2
+frames 30
+shot curve_below.png
