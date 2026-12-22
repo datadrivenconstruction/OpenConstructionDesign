@@ -1988,16 +1988,63 @@ fn clash_side(a: &J) -> Result<ClashSide, String> {
     })
 }
 
+/// The references of a side as the check names them. One that is not in the model or not in the
+/// side's categories would select nothing and read as "no clashes".
+fn clash_refs(m: &ddc_model::Model, mut side: ClashSide) -> Result<ClashSide, String> {
+    for k in side.only.iter_mut().flatten() {
+        let said = fmt::text(&el_text(k));
+        let cat = match k.0.trim().to_ascii_lowercase().as_str() {
+            "floor" => "slab".to_string(),
+            "cable_tray" => "tray".to_string(),
+            "component" | "family" => "comp".to_string(),
+            c => c.to_string(),
+        };
+        *k = m.clash_key_of(&(cat, k.1)).map_err(|_| format!("no element {said}"))?;
+        let cat = ddc_model::clash_cat_of(&k.0);
+        if !CLASH_CATS.contains(&cat) {
+            return Err(format!("{said} cannot be checked for clashes; use {}", CLASH_CATS.join(", ")));
+        }
+        if !m.clash_has(k).map_err(|e| e.to_string())? {
+            return Err(format!("no element {said}"));
+        }
+        if !side.cats.iter().any(|c| c == cat) {
+            return Err(format!("{said} is a {cat}, which is not in cats of its side"));
+        }
+    }
+    Ok(side)
+}
+
 fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let params = ClashParams {
-        a: clash_side(&a["a"])?,
-        b: clash_side(&a["b"])?,
+        a: clash_refs(&c.ed.model, clash_side(&a["a"])?)?,
+        b: clash_refs(&c.ed.model, clash_side(&a["b"])?)?,
         tolerance: a["tolerance"].as_f64().unwrap_or(0.0),
         ..ClashParams::default()
     };
-    let input = c.ed.model.clash_input(&params).map_err(|e| e.to_string())?;
-    let mut hits = input.run(&|_, _| !cx.cancel.is_cancelled());
-    if cx.cancel.is_cancelled() {
+    let prog = super::tool_progress::current(&c.tools_now);
+    let phase = |key: &str| {
+        if let Some(p) = &prog {
+            p.set_detail(&format!("clash|{key}"));
+        }
+    };
+    phase("job.stage.meshes");
+    let heard = prog.clone();
+    let count: ddc_model::TickFn = std::sync::Arc::new(move |_, done, total| {
+        if let Some(p) = &heard {
+            p.set_total(total);
+            p.set(done);
+        }
+    });
+    let input = ddc_model::with_ticks(count, || c.ed.model.clash_input(&params)).map_err(|e| e.to_string())?;
+    phase("clash.running");
+    let mut hits = input.run(&|done, total| {
+        if let Some(p) = &prog {
+            p.set_total(total as u64);
+            p.set(done as u64);
+        }
+        !cx.cancel.is_cancelled() && !ddc_geom::cancel::requested()
+    });
+    if cx.cancel.is_cancelled() || ddc_geom::cancel::requested() {
         return Err("cancelled".to_string());
     }
     hits.sort_by(|x, y| y.volume.total_cmp(&x.volume));
@@ -2425,6 +2472,41 @@ mod clash_word_tests {
         assert_eq!(words(&["braces", "footings", "stairs", "railings", "roofs", "ceilings", "family"]), ["brace", "footing", "stair", "railing", "roof", "ceiling", "comp"]);
         for w in ["brace", "footing", "stair", "railing", "roof", "ceiling", "comp"] {
             assert!(clash_side(&json!({"cats": [w]})).is_ok(), "{w}");
+        }
+    }
+
+    /// A reference counts under any name of its element; one that selects nothing is an error, not
+    /// a check without clashes.
+    #[test]
+    fn a_reference_reaches_its_element_or_is_an_error() {
+        use ddc_model::{FootingSpec, FootingStep};
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let level = ed.levels()[0].0;
+        let mut pad = |x: f64| {
+            ed.model
+                .add_footing(&FootingSpec {
+                    level,
+                    column: None,
+                    at: (x, 0.0),
+                    rotation: 0.0,
+                    round: false,
+                    steps: vec![FootingStep { w: 1.0, l: 1.0, h: 0.5 }],
+                    top_offset: 0.0,
+                    material: "concrete".into(),
+                })
+                .unwrap()
+        };
+        let (one, _two) = (pad(0.0), pad(0.4));
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "clash_refs");
+        let cancel = ddc_ai::convo::CancelToken::new();
+        let cx = CallCx { mode: ddc_ai::convo::Mode::Propose, cancel: &cancel, actor: ddc_ai::convo::ACTOR_CHAT, lang: "en" };
+        let mut ask = |r: String, cats: &[&str]| clash(run.core_mut(), &json!({"a": {"cats": cats, "refs": [r]}, "b": {"cats": ["footing"]}}), &cx);
+        for cat in ["iso_footing", "footing"] {
+            let done = ask(format!("{cat}:{one}"), &["footing"]).unwrap_or_else(|e| panic!("{cat}: {e}"));
+            assert!(done.reply.text.contains(&format!("footing:{one}")), "{cat}: {}", done.reply.text);
+        }
+        for (r, cats) in [("iso_footing:9999", &["footing"]), ("mep_run:7", &["pipe"]), ("sofa:1", &["footing"]), ("footing:1", &["wall"])] {
+            assert!(ask(r.to_string(), cats).is_err(), "{r}");
         }
     }
 

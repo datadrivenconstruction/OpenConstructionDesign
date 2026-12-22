@@ -8,8 +8,7 @@ use crate::units::{self, Units};
 use ddc_ui::widgets::{self, Button, Cell, Column, MenuTone, RowState, Table, TextField};
 use std::collections::HashSet;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
-use std::sync::{mpsc, Arc};
+use std::sync::Arc;
 
 use ddc_geom::v2;
 use ddc_model::{
@@ -80,14 +79,15 @@ impl SideUi {
     }
 }
 
+/// Stages of a check: the worker's copy of the project, the bodies, the pairs.
+const STAGES: &[&str] = &["save.stage.snapshot", "job.stage.meshes", "clash.running"];
+
 struct Job {
-    rx: mpsc::Receiver<(Vec<ClashHit>, bool)>,
-    done: Arc<(AtomicUsize, AtomicUsize)>,
-    cancel: Arc<AtomicBool>,
+    /// The hits; the bodies are built on the worker's own copy of the project.
+    job: crate::jobs::Job<Vec<ClashHit>>,
     /// Model revision at start: a result for a different model is not merged.
     rev: u64,
     test: String,
-    started: web_time::Instant,
 }
 
 pub struct ClashWin {
@@ -171,26 +171,13 @@ impl Default for ClashWin {
 impl ClashWin {
     /// The running check for the status bar; its window draws the details.
     pub fn task_view(&self) -> Option<crate::jobs::JobView> {
-        let j = self.job.as_ref()?;
-        let (d, n) = (j.done.0.load(Relaxed) as u64, j.done.1.load(Relaxed) as u64);
-        Some(crate::jobs::JobView {
-            title: "clash.title",
-            stage: "clash.running",
-            stages: &["clash.running"],
-            fraction: if n > 0 { d as f32 / n as f32 } else { 0.0 },
-            indeterminate: n == 0,
-            elapsed: j.started.elapsed().as_secs_f64(),
-            counts: (d, n),
-            cancelling: j.cancel.load(Relaxed),
-            cancellable: true,
-            ..Default::default()
-        })
+        Some(self.job.as_ref()?.job.view(STAGES, None))
     }
 
     /// Stops the running check; its result is dropped when it arrives.
     pub fn cancel_job(&mut self) {
         if let Some(j) = &self.job {
-            j.cancel.store(true, Relaxed);
+            j.job.cancel();
         }
     }
 
@@ -512,50 +499,41 @@ impl EditorApp {
             tolerance: tol,
             clearance: w.clearance,
         };
-        let input = match self.ed.model.clash_input(&params) {
-            Ok(i) => i,
+        let test = params.test_key();
+        let work = move |ed: &mut crate::editor::Editor, c: &Arc<crate::jobs::Progress>| {
+            let heard = c.clone();
+            let count: ddc_model::TickFn = Arc::new(move |_, done, total| {
+                heard.set_total(total);
+                heard.set(done);
+            });
+            let input = ddc_model::with_ticks(count, || ed.model.clash_input(&params)).map_err(|e| e.to_string())?;
+            c.phase(STAGES[2], 0.85, 1.0);
+            let hits = input.run(&|done, total| {
+                c.set_total(total as u64);
+                c.set(done as u64);
+                !c.is_cancelled()
+            });
+            if c.is_cancelled() {
+                return Err(crate::jobs::CANCELLED.to_string());
+            }
+            Ok(hits)
+        };
+        match crate::export_job::copy_job(self, "clash.title", STAGES, work) {
+            Ok(job) => w.job = Some(Job { job, rev: self.ed.revision, test }),
             Err(e) => {
-                w.msg = e.to_string();
+                w.msg = e;
                 return;
             }
-        };
-        let test = input.test().to_string();
-        let (tx, rx) = mpsc::channel();
-        let done = Arc::new((AtomicUsize::new(0), AtomicUsize::new(input.len().max(1))));
-        let cancel = Arc::new(AtomicBool::new(false));
-        let (d2, c2) = (done.clone(), cancel.clone());
-        // pure computation over a copied input; a crash drops the sender, read below as "stopped"
-        let _ = crate::jobs::spawn_or_later(
-            "clash-run",
-            move || {
-                let hits = input.run(&|i, n| {
-                    d2.0.store(i, Relaxed);
-                    d2.1.store(n.max(1), Relaxed);
-                    !c2.load(Relaxed)
-                });
-                let _ = tx.send((hits, c2.load(Relaxed)));
-            },
-            |_| {},
-        );
-        w.job = Some(Job {
-            rx,
-            done,
-            cancel,
-            rev: self.ed.revision,
-            test,
-            started: web_time::Instant::now(),
-        });
+        }
         w.msg.clear();
     }
 
     fn clash_poll(&mut self, w: &mut ClashWin, ctx: &egui::Context) {
-        let Some(j) = &w.job else { return };
-        match j.rx.try_recv() {
-            Ok((hits, cancelled)) => {
+        use crate::jobs::Poll;
+        let Some(j) = &mut w.job else { return };
+        match j.job.poll() {
+            Poll::Done(hits) => {
                 let Some(j) = w.job.take() else { return };
-                if cancelled {
-                    return;
-                }
                 // the model was edited (or replaced) during the run: ids and bounds are stale
                 if j.rev != self.ed.revision {
                     w.msg = self.t("clash.stale");
@@ -580,10 +558,11 @@ impl EditorApp {
                     Err(e) => w.msg = e.to_string(),
                 }
             }
-            Err(mpsc::TryRecvError::Empty) => ctx.request_repaint(),
-            Err(mpsc::TryRecvError::Disconnected) => {
+            Poll::Running => ctx.request_repaint(),
+            Poll::Cancelled => w.job = None,
+            Poll::Failed(e) => {
                 w.job = None;
-                w.msg = crate::jobs::internal_error();
+                w.msg = e;
             }
         }
     }
@@ -909,9 +888,7 @@ impl EditorApp {
             match a {
                 Act::Run => self.clash_start(&mut w),
                 Act::Cancel => {
-                    if let Some(j) = &w.job {
-                        j.cancel.store(true, Relaxed);
-                    }
+                    w.cancel_job();
                 }
                 Act::Select(p) => w.sel = Some(p),
                 Act::Save(p, s, c) => {
@@ -947,9 +924,8 @@ impl EditorApp {
         }
         if !w.open {
             // a closed window is not polled: abort the run instead of merging its result later
-            if let Some(j) = w.job.take() {
-                j.cancel.store(true, Relaxed);
-            }
+            w.cancel_job();
+            w.job = None;
             self.clash_reset_view(&mut w);
         }
         self.clash = w;
@@ -1058,11 +1034,14 @@ impl EditorApp {
                         .error(tol_err.is_some())
                         .show(ui, th);
                     if let Some(j) = &w.job {
-                        let (d, n) = (j.done.0.load(Relaxed), j.done.1.load(Relaxed));
-                        let text = format!("{} {d}/{n}", t("clash.running"));
+                        let (d, n) = j.job.ctl.counts();
+                        let mut text = t(j.job.stage());
+                        if n > 0 {
+                            text.push_str(&format!(" {d}/{n}"));
+                        }
                         if kit::progress_row(
                             ui,
-                            d as f32 / n.max(1) as f32,
+                            j.job.fraction(),
                             &text,
                             t("clash.cancel"),
                         ) {
@@ -1740,6 +1719,38 @@ mod tests {
         }
         assert!(a.ed.model.clash_items().unwrap().is_empty());
         assert_eq!(w.msg, a.t("clash.stale"));
+    }
+
+    /// The bodies are built on the worker: the window has its card at once, Cancel works before the
+    /// first pair, and the finished check went through both counted stages.
+    #[test]
+    fn the_check_builds_its_bodies_off_the_window_and_stops_on_cancel() {
+        let mut a = app();
+        demo(&mut a).unwrap();
+        let mut w = std::mem::take(&mut a.clash);
+        a.ed.model.clash_clear().unwrap();
+        let ctx = egui::Context::default();
+        let go = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go));
+        a.clash_start(&mut w);
+        let v = w.task_view().expect("a card while the worker copies the project");
+        assert!(v.cancellable && v.stages.contains(&"job.stage.meshes"), "{v:?}");
+        w.cancel_job();
+        while w.job.is_some() {
+            a.clash_poll(&mut w, &ctx);
+            std::thread::yield_now();
+        }
+        assert!(a.ed.model.clash_items().unwrap().is_empty());
+
+        a.clash_start(&mut w);
+        let ctl = w.job.as_ref().expect("a second run").job.ctl.clone();
+        while w.job.is_some() {
+            a.clash_poll(&mut w, &ctx);
+            std::thread::yield_now();
+        }
+        assert_eq!(ctl.trail(), STAGES);
+        assert!(ctl.counts().1 > 0, "the pairs are counted");
+        assert!(!a.ed.model.clash_items().unwrap().is_empty(), "{}", w.msg);
     }
 
     #[test]

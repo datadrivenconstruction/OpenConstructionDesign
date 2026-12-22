@@ -15,6 +15,7 @@ use ddc_geom::mep::Domain;
 use rusqlite::{params, types::Value, Connection, OptionalExtension};
 
 use crate::links;
+use crate::footings::StripLine;
 use crate::member_cross::{joined, Axis};
 use crate::ops::Inv;
 use crate::walls::OpeningSpec;
@@ -99,6 +100,18 @@ pub(crate) fn cat_of(d: Domain) -> &'static str {
         Domain::CableTray => "tray",
         Domain::Conduit => "conduit",
     }
+}
+
+fn mesh_body(m: ddc_geom::mesh::Mesh) -> links::Body {
+    links::Body { pos: m.positions.iter().map(|p| [p.x, p.y, p.z]).collect(), tri: m.triangles }
+}
+
+/// Work stopped by the cancel token of its thread.
+fn go_on() -> Result<(), Error> {
+    if ddc_geom::cancel::requested() {
+        return Err(Error::Cancelled);
+    }
+    Ok(())
 }
 
 fn invalid<T>(m: impl Into<String>) -> Result<T, Error> {
@@ -190,11 +203,16 @@ pub struct ClashInput {
     /// Wall pairs (lower id first) joined by hand: their overlap is the join.
     joined: HashSet<(i64, i64)>,
     /// Elements that are meshes (braces, footings, stairs, railings, roofs, ceilings, family
-    /// bodies): a pair with one of them is tested by its surface.
+    /// bodies): a pair with one of them is tested by its surface. Columns and beams are here for
+    /// such pairs: their convex body is only the box around them.
     meshes: HashMap<ElKey, Surface>,
     /// Pairs (lower key first) that go into each other by design: a family body and its host or
     /// the run at its connection, a railing and its stair.
     by_design: HashSet<(ElKey, ElKey)>,
+    /// (roof, wall attached to it) -> how deep the wall reaches in by its construction, m.
+    own_roof: HashMap<(ElKey, ElKey), f64>,
+    /// Strip footings in plan: strips that meet or cross are one body in concrete.
+    strips: HashMap<i64, StripLine>,
     /// Axes of columns, beams and braces: a brace that ends on a member or crosses its twin is joined.
     axes: HashMap<ElKey, Axis>,
     /// How deep a surface has to go in, m.
@@ -344,13 +362,22 @@ impl ClashInput {
         }
     }
 
-    /// Computation; `progress(done, total)` returning `false` aborts (the result is partial).
+    /// Computation; `progress(done, total)` returning `false` aborts (the result is partial). It
+    /// counts the elements of the larger side: one raft against a building is not one long step.
     pub fn run(&self, progress: &dyn Fn(usize, usize) -> bool) -> Vec<ClashHit> {
-        let tree = Bvh::build(&self.b.iter().map(|x| x.1.aabb).collect::<Vec<_>>());
+        // pairs between two looks at `progress`
+        const LOOK: usize = 64;
+        // bodies of families kept placed on the smaller side
+        const KEEP: usize = 256;
+        let (outer, inner) = if self.a.len() >= self.b.len() { (&self.a, &self.b) } else { (&self.b, &self.a) };
+        let tree = Bvh::build(&inner.iter().map(|x| x.1.aabb).collect::<Vec<_>>());
+        let placed: Vec<std::cell::OnceCell<_>> = inner.iter().take(KEEP).map(|_| std::cell::OnceCell::new()).collect();
+        let surface = |k: &ElKey| self.meshes.get(k).map(Surface::world);
+        let mut looked = 0;
         let (mut out, mut cand) = (vec![], vec![]);
         let mut seen: HashSet<(ElKey, ElKey)> = HashSet::new();
-        for (i, (ka, ba)) in self.a.iter().enumerate() {
-            if !progress(i, self.a.len()) {
+        'all: for (i, (ka, ba)) in outer.iter().enumerate() {
+            if !progress(i, outer.len()) {
                 break;
             }
             let own = std::cell::OnceCell::new();
@@ -358,7 +385,11 @@ impl ClashInput {
             tree.query(&ba.aabb, &mut cand);
             cand.sort_unstable();
             for &j in &cand {
-                let (kb, bb) = &self.b[j];
+                let (kb, bb) = &inner[j];
+                looked += 1;
+                if looked % LOOK == 0 && !progress(i, outer.len()) {
+                    break 'all;
+                }
                 if ka == kb {
                     continue;
                 }
@@ -377,11 +408,38 @@ impl ClashInput {
                             continue;
                         }
                     }
+                    if x.0 == "strip_footing" && y.0 == "strip_footing" {
+                        if let (Some(p), Some(q)) = (self.strips.get(&x.1), self.strips.get(&y.1)) {
+                            if p.meets(q) {
+                                continue;
+                            }
+                        }
+                    }
                 }
                 let (v, bounds) = if meshed {
-                    let ma = own.get_or_init(|| self.meshes.get(ka).map(Surface::world));
-                    let mb = self.meshes.get(kb).map(Surface::world);
-                    match self.mesh_overlap(ma.as_deref(), ba, mb.as_deref(), bb) {
+                    let ma = own.get_or_init(|| surface(ka)).as_deref();
+                    let fresh;
+                    let mb = match placed.get(j) {
+                        Some(c) => c.get_or_init(|| surface(kb)).as_deref(),
+                        None => {
+                            fresh = surface(kb);
+                            fresh.as_deref()
+                        }
+                    };
+                    // a wall under its own roof: only what is deeper than the join is a clash
+                    if let Some(depth) = self.own_roof.get(&(x.clone(), y.clone())) {
+                        let raised = |m: Option<&links::Body>| {
+                            m.map(|m| links::Body {
+                                pos: m.pos.iter().map(|p| [p[0], p[1], p[2] + depth + self.contact]).collect(),
+                                tri: m.tri.clone(),
+                            })
+                        };
+                        let (ra, rb) = (raised(ma), raised(mb));
+                        if self.mesh_overlap(ra.as_ref(), ba, rb.as_ref(), bb).is_none() {
+                            continue;
+                        }
+                    }
+                    match self.mesh_overlap(ma, ba, mb, bb) {
                         Some(o) => {
                             let d = o.max - o.min;
                             ((d.x * d.y * d.z).max(1e-12), Some(o))
@@ -422,7 +480,7 @@ impl ClashInput {
                 });
             }
         }
-        progress(self.a.len(), self.a.len());
+        progress(outer.len(), outer.len());
         out.sort_by(|p, q| (&p.a, &p.b).cmp(&(&q.a, &q.b)));
         out
     }
@@ -642,7 +700,8 @@ fn key_order(a: &ElKey, b: &ElKey) -> (ElKey, ElKey) {
 
 impl Model {
     /// Bodies of the selected sides. The clearance inflates run sections (side A or, if it has
-    /// no runs, side B).
+    /// no runs, side B). Long on a big model: it stops at the cancel token of its thread and tells
+    /// `with_ticks` how many bodies are ready.
     pub fn clash_input(&self, p: &ClashParams) -> Result<ClashInput, Error> {
         if !(p.tolerance.is_finite() && p.tolerance >= 0.0) {
             return invalid("clash: tolerance must be >= 0");
@@ -664,6 +723,7 @@ impl Model {
         let core = |c: &String| CLASH_CATS[..CLASH_CORE].contains(&c.as_str()) && !is_mep(c);
         let want_str = [&p.a, &p.b].iter().any(|s| s.cats.iter().any(core));
         let want_mesh = [&p.a, &p.b].iter().any(|s| s.cats.iter().any(|c| is_mesh_kind(c)));
+        let asked = |cat: &str| [&p.a, &p.b].iter().any(|s| s.cats.iter().any(|c| c == cat));
         let mut meshes: HashMap<ElKey, Surface> = HashMap::new();
         if want_mep {
             let meta: HashMap<i64, (&'static str, i64)> = {
@@ -689,6 +749,7 @@ impl Model {
                 if !side.cats.iter().any(|c| is_mep(c)) {
                     continue;
                 }
+                go_on()?;
                 let runs = self.run_bodies(da_, |id| {
                     meta.get(&id)
                         .is_some_and(|(k, l)| side.takes(k, id, Some(*l)))
@@ -696,6 +757,7 @@ impl Model {
                 for (id, body) in runs {
                     let (k, l) = meta[&id];
                     let key = (k.to_string(), id);
+                    go_on()?;
                     levels.insert(key.clone(), Some(l));
                     let dst = if side_is_a { &mut a } else { &mut b };
                     dst.push((key, body));
@@ -730,6 +792,16 @@ impl Model {
                     b.push((key, body));
                 }
             }
+            if [&p.a, &p.b].iter().any(|s| s.cats.iter().any(|c| c == "column" || c == "beam")) {
+                for b in &self.struct_build()?.members {
+                    go_on()?;
+                    let key = (b.kind.to_string(), b.id);
+                    let l = levels.get(&key).copied().flatten();
+                    if levels.contains_key(&key) && [&p.a, &p.b].iter().any(|s| s.takes(b.kind, b.id, l)) {
+                        meshes.insert(key, Surface::World(mesh_body(b.m.mesh())));
+                    }
+                }
+            }
             if [&p.a, &p.b].iter().any(|s| s.cats.iter().any(|c| c == "brace")) {
                 for ((k, id), ax) in self.member_axes()? {
                     axes.insert((k.to_string(), id), ax);
@@ -742,6 +814,13 @@ impl Model {
             meshes,
             axes,
             by_design: self.by_design(&[&p.a, &p.b])?,
+            own_roof: if asked("wall") && asked("roof") {
+                let of = crate::roofs::own_wall_depths(&self.db)?;
+                of.into_iter().map(|((r, w), d)| (key_order(&("roof".to_string(), r), &("wall".to_string(), w)), d)).collect()
+            } else {
+                HashMap::new()
+            },
+            strips: if asked("footing") { crate::footings::strip_lines(&self.db)? } else { HashMap::new() },
             // a clearance is in the sections of the runs already
             contact: if p.clearance { 0.001 } else { p.tolerance.max(0.001) },
             // openings are pieces with sign −1: passing through a sleeve yields ±1e-17 noise, not a clash
@@ -777,17 +856,32 @@ impl Model {
                 }
             }
         }
+        let total: usize = wanted.values().map(BTreeMap::len).sum();
+        let tick = crate::tick::current();
+        let mut done = 0;
+        let mut told = move |n: usize| {
+            done += n;
+            if let Some(t) = &tick {
+                t("clash", done as u64, total as u64);
+            }
+            go_on()
+        };
+        told(0)?;
         let mut world = |kind: &str, id: i64, level: i64, meshes: &[ddc_geom::mesh::Mesh]| {
             let m = ddc_geom::mep::merge(meshes);
             if !m.triangles.is_empty() {
-                let body = links::Body { pos: m.positions.iter().map(|p| [p.x, p.y, p.z]).collect(), tri: m.triangles };
-                out.push(((kind.to_string(), id), Some(level), Aabb::of(m.positions), Surface::World(body)));
+                let aabb = Aabb::of(m.positions.iter().copied());
+                out.push(((kind.to_string(), id), Some(level), aabb, Surface::World(mesh_body(m))));
             }
+            told(1)
         };
         if wanted.keys().any(|k| is_struct(k)) {
-            for (kind, id, mesh) in self.struct_meshes(None)? {
+            let mut on = wanted.iter().filter(|(k, _)| is_struct(k)).flat_map(|(_, w)| w.values().copied());
+            let first = on.next();
+            let level = first.filter(|l| on.all(|x| x == *l));
+            for (kind, id, mesh) in self.struct_meshes(level)? {
                 if let Some(l) = wanted.get(kind).and_then(|w| w.get(&id)) {
-                    world(kind, id, *l, std::slice::from_ref(&mesh));
+                    world(kind, id, *l, std::slice::from_ref(&mesh))?;
                 }
             }
         }
@@ -800,11 +894,13 @@ impl Model {
                     "roof" => self.roof_mesh(id).into_iter().collect(),
                     _ => self.ceiling_mesh(id).into_iter().collect(),
                 };
-                world(kind, id, l, &meshes);
+                world(kind, id, l, &meshes)?;
             }
         }
         if let Some(comps) = wanted.get("comp") {
-            let scene = self.component_scene(ddc_geom::component::Lod::Fine, None)?;
+            let ids: HashSet<i64> = comps.keys().copied().collect();
+            let scene = self.component_scene_of(ddc_geom::component::Lod::Fine, &ids)?;
+            go_on()?;
             let own: Vec<Option<Aabb>> = scene
                 .meshes
                 .iter()
@@ -820,6 +916,7 @@ impl Model {
                 let aabb = Aabb::of(corners);
                 out.push((("comp".to_string(), i.id), Some(*l), aabb, Surface::Placed(scene.meshes[i.mesh].clone(), i)));
             }
+            told(comps.len())?;
         }
         Ok(out)
     }
@@ -828,6 +925,23 @@ impl Model {
     pub fn clash_surface(&self, k: &ElKey) -> Result<Option<links::Body>, Error> {
         let side = ClashSide { only: Some(vec![k.clone()]), ..ClashSide::cats(&[clash_cat_of(&k.0)]) };
         Ok(self.mesh_elements(&[&side])?.first().map(|e| e.3.world().into_owned()))
+    }
+
+    /// Whether the element is in the model under the category of its key.
+    pub fn clash_has(&self, k: &ElKey) -> Result<bool, Error> {
+        if is_mep(&k.0) {
+            let d: Option<String> =
+                self.db.query_row("SELECT domain FROM mep_run WHERE id=?1", [k.1], |r| r.get(0)).optional()?;
+            return Ok(d.and_then(|d| Domain::parse(&d)).is_some_and(|d| cat_of(d) == k.0));
+        }
+        let Some((table, _)) = HOSTS.iter().find(|(_, ks)| ks.split(',').any(|q| q.trim_matches('\'') == k.0)) else {
+            return Ok(false);
+        };
+        if !crate::mesh_edit::has_table(&self.db, table)? {
+            return Ok(false);
+        }
+        let sql = format!("SELECT EXISTS(SELECT 1 FROM {table} WHERE id=?1)");
+        Ok(self.db.query_row(&sql, [k.1], |r| r.get(0))?)
     }
 
     /// Pairs (lower key first) that go into each other by design.

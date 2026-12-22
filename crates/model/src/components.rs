@@ -1697,7 +1697,12 @@ impl Model {
 
     /// Scene: shared meshes (one per family and value set) and instance placements.
     pub fn component_scene(&self, lod: Lod, level: Option<i64>) -> Result<CompScene, Error> {
-        self.scene_of(lod, lod, level, false)
+        self.scene_of(lod, lod, level, None, false)
+    }
+
+    /// Scene of these components alone: only their families are built.
+    pub fn component_scene_of(&self, lod: Lod, ids: &std::collections::HashSet<i64>) -> Result<CompScene, Error> {
+        self.scene_of(lod, lod, None, Some(ids), false)
     }
 
     /// Scene with plants asked at `plant_lod` (still coarsened in a crowd) and the rest at `lod`.
@@ -1708,22 +1713,31 @@ impl Model {
         plant_lod: Lod,
         level: Option<i64>,
     ) -> Result<CompScene, Error> {
-        self.scene_of(lod, plant_lod, level, true)
+        self.scene_of(lod, plant_lod, level, None, true)
     }
 
     /// `view`: families over the triangle cap of their level are drawn coarser (and listed in
     /// `simplified`); without it every family is built at the level asked.
-    fn scene_of(&self, lod: Lod, plant_lod: Lod, level: Option<i64>, view: bool) -> Result<CompScene, Error> {
+    fn scene_of(
+        &self,
+        lod: Lod,
+        plant_lod: Lod,
+        level: Option<i64>,
+        only: Option<&std::collections::HashSet<i64>>,
+        view: bool,
+    ) -> Result<CompScene, Error> {
         let mut cache = Cache::default();
         let mut scene = CompScene::default();
-        let rows: Vec<(i64, i64, String, i64, Placement)> = {
+        // one component is looked up, more are picked from the rows
+        let one = only.filter(|o| o.len() == 1).and_then(|o| o.iter().next().copied());
+        let mut rows: Vec<(i64, i64, String, i64, Placement)> = {
             let mut st = self.db.prepare_cached(
                 "SELECT c.id, c.ctype, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), t.family, q.wx, q.wy, q.wz, q.wrot, q.wmirror, c.tilt FROM comp c \
                  JOIN comp_qty q ON q.comp=c.id JOIN comp_type t ON t.id=c.ctype \
-                 WHERE ?1 IS NULL OR c.level=?1 ORDER BY c.id",
+                 WHERE (?1 IS NULL OR c.level=?1) AND (?2 IS NULL OR c.id=?2) ORDER BY c.id",
             )?;
             let v = st
-                .query_map([level], |r| {
+                .query_map([level, one], |r| {
                     Ok((
                         r.get(0)?,
                         r.get(1)?,
@@ -1742,7 +1756,10 @@ impl Model {
         };
         let plants = plant_count(&mut cache, &self.db, rows.iter().map(|r| r.1));
         let (crowd, rank) = plant_level(plant_lod, plants, self.plant_rank[0].load(Ordering::Relaxed), Crowd::Scene);
-        self.plant_rank[0].store(rank, Ordering::Relaxed);
+        match only {
+            Some(o) => rows.retain(|r| o.contains(&r.0)),
+            None => self.plant_rank[0].store(rank, Ordering::Relaxed),
+        }
         // the distinct bodies are found first, built together and entered in the order the rows
         // first meet them, so the scene is the one a row-by-row build makes
         struct Job {
@@ -2389,6 +2406,21 @@ mod build_tests {
         assert_eq!((jobs, workers), (12, 4), "24 instances of 12 types are 12 bodies on 4 workers");
         assert_eq!(many.instances.len(), 24);
         assert_eq!(shape(&many), shape(&one), "the scene does not depend on the thread count");
+    }
+
+    /// Marking one element of a clash builds its own family, not every family of the model.
+    #[test]
+    fn a_marked_clash_builds_one_family() {
+        let m = model(12, 2);
+        let id: i64 = m.sql().query_row("SELECT max(id) FROM comp", [], |r| r.get(0)).unwrap();
+        LAST_BUILD.set((0, 0));
+        let body = m.clash_surface(&("comp".to_string(), id)).unwrap().expect("a body");
+        assert_eq!(LAST_BUILD.get().0, 1);
+        // the same body as in the whole scene
+        let all = m.component_scene(Lod::Fine, None).unwrap();
+        let i = all.instances.iter().find(|i| i.id == id).unwrap();
+        assert_eq!(body.pos.len(), all.meshes[i.mesh].positions.len());
+        assert!(m.clash_surface(&("comp".to_string(), id + 1)).unwrap().is_none());
     }
 
     /// A model of few types builds its bodies on the caller: threads would not pay off.
