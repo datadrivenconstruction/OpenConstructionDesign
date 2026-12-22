@@ -66,6 +66,23 @@ impl Clip {
         self.bx.is_none() && self.plane.is_none()
     }
 
+    /// Upright bounds of the box as turned, for code that only knows upright boxes.
+    pub fn box_bounds(&self) -> Option<Aabb> {
+        self.bx.map(|b| {
+            if self.turn == 0.0 {
+                return b;
+            }
+            let c = (b.min + b.max) * 0.5;
+            let h = (b.max - b.min) * 0.5;
+            let (s, co) = (self.turn.sin().abs(), self.turn.cos().abs());
+            let half = Vec3::new(co * h.x + s * h.y, s * h.x + co * h.y, h.z);
+            Aabb {
+                min: c - half,
+                max: c + half,
+            }
+        })
+    }
+
     /// The kept region as half-spaces: six of the box, then the plane.
     pub fn half_spaces(&self) -> impl Iterator<Item = HalfSpace> {
         let turn = self.turn;
@@ -184,6 +201,15 @@ mod tests {
         assert!(c
             .visible([p + out, p + out * 2.0, p + out + Vec3::Z])
             .is_empty());
+    }
+
+    #[test]
+    fn upright_bounds_of_a_turned_box() {
+        let mut c = Clip::from(Some(unit([4.0, 2.0, 1.0])));
+        c.turn = std::f32::consts::FRAC_PI_2;
+        let b = c.box_bounds().unwrap();
+        assert!((b.min - Vec3::new(1.0, -1.0, 0.0)).length() < 1e-5, "{b:?}");
+        assert!((b.max - Vec3::new(3.0, 3.0, 1.0)).length() < 1e-5, "{b:?}");
     }
 
     #[test]

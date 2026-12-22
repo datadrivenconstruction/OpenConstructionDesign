@@ -3,6 +3,11 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.1
+
+### 3D section
+- `--section-box` of the video command now cuts the model. Before, it only aimed the camera, so videos made with it look different.
+
 ## 2.1.0 (2026-12-22)
 
 ### Site and surroundings
