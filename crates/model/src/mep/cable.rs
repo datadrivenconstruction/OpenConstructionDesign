@@ -116,6 +116,11 @@ pub enum CurrentSource {
 /// What a current of the thermal model is, for reports.
 pub const MODEL_NOTE: &str = "calculated by the program's own thermal model, to be confirmed by an electrical engineer; not a proof to IEC/DIN";
 
+/// What the PUE tables are given for (PUE 1.3.10), C: the conductor, the air, the ground.
+const PUE_CONDUCTOR_C: f64 = 65.0;
+const PUE_AIR_C: f64 = 25.0;
+const PUE_GROUND_C: f64 = 15.0;
+
 /// Keys of the project values with the correction factors, temperature then grouping.
 const AIR: (&str, &str) = ("cable.temp.air", "cable.group.air");
 const SOIL: (&str, &str) = ("cable.temp.soil", "cable.group.soil");
@@ -466,31 +471,62 @@ impl CableRules {
         })
     }
 
+    fn in_ground(&self, i: &CableInput) -> bool {
+        self.laying(&i.laying).is_some_and(|l| matches!(l.model, ModelLaying::Ground))
+    }
+
     /// Correction factors the project holds: those of the ground where the cable lies in it.
     fn factors(&self, i: &CableInput) -> &Derating {
-        let ground = self.laying(&i.laying).is_some_and(|l| matches!(l.model, ModelLaying::Ground));
-        if i.standard == Standard::Iec && ground {
+        if i.standard == Standard::Iec && self.in_ground(i) {
             &self.derating_soil
         } else {
             &self.derating
         }
     }
 
+    /// Temperature the PUE tables take around the cable, C.
+    fn pue_ref_c(&self, i: &CableInput) -> f64 {
+        if self.in_ground(i) {
+            PUE_GROUND_C
+        } else {
+            PUE_AIR_C
+        }
+    }
+
+    /// Correction of a PUE current for temperature: the heat a cable gives off, I^2 R, goes with
+    /// the difference between its conductor and what is around. A cooler place adds nothing.
+    fn pue_temp_factor(&self, i: &CableInput) -> Result<f64, String> {
+        let room = PUE_CONDUCTOR_C - i.ambient_c;
+        if !(room > 0.0) {
+            return Err(format!(
+                "{} C around the cable: the conductor of the PUE tables is at {PUE_CONDUCTOR_C} C",
+                i.ambient_c
+            ));
+        }
+        Ok((room / (PUE_CONDUCTOR_C - self.pue_ref_c(i))).sqrt().min(1.0))
+    }
+
     /// Where the current of this circuit comes from.
     pub fn source(&self, i: &CableInput) -> CurrentSource {
         let f = self.factors(i);
-        let plain = i.ambient_c <= f.ref_c + 1e-9 && i.grouped <= 1;
-        let factors = f.temp_factor(i.ambient_c).is_some() && f.group_factor(i.grouped).is_some();
-        match (i.standard, self.table_amps(i).is_ok(), factors) {
-            (Standard::Iec, false, _) | (_, _, false) => CurrentSource::Model,
-            (Standard::Pue, _, true) if plain => CurrentSource::Table,
-            _ => CurrentSource::Own,
+        let group = f.group_factor(i.grouped).is_some();
+        if i.standard == Standard::Pue {
+            return match i.ambient_c <= self.pue_ref_c(i) + 1e-9 && group {
+                true if i.grouped <= 1 => CurrentSource::Table,
+                true => CurrentSource::Own,
+                false => CurrentSource::Model,
+            };
+        }
+        match self.table_amps(i).is_ok() && group && f.temp_factor(i.ambient_c).is_some() {
+            true => CurrentSource::Own,
+            false => CurrentSource::Model,
         }
     }
 
     /// Continuous current of a circuit where and as it is laid, A. A table value is corrected for
     /// temperature and grouping by the factors of the project, else by the ratio of the thermal
-    /// model, rounded down; without a table the model gives the whole current.
+    /// model, rounded down; without a table the model gives the whole current. PUE currents have
+    /// their own temperatures, so the temperature factors of the project (IEC) do not touch them.
     pub fn derated(&self, i: &CableInput) -> Result<f64, String> {
         let base = match (i.standard, self.table_amps(i)) {
             (_, Ok(a)) => a,
@@ -505,9 +541,11 @@ impl CableRules {
         };
         // past the rows of the project: the model, and never more than the last row allows
         let least = |rows: &[(f64, f64)]| rows.iter().fold(1.0, |m: f64, r| m.min(r.1));
-        let (t, g) = (f.temp_factor(i.ambient_c), f.group_factor(i.grouped));
+        let pue = i.standard == Standard::Pue;
+        let t = if pue { Some(self.pue_temp_factor(i)?) } else { f.temp_factor(i.ambient_c) };
+        let g = f.group_factor(i.grouped);
         let ratio = |ambient, grouped| Ok::<f64, String>(at(ambient, grouped)? / at(f.ref_c, 1)?);
-        let own = t.is_some() && g.is_some();
+        let own = g.is_some() && if pue { t == Some(1.0) } else { t.is_some() };
         let t = match t {
             Some(t) => t,
             None => ratio(i.ambient_c, 1)?.min(least(&f.temp_factors)),
@@ -829,11 +867,31 @@ mod tests {
         assert_eq!([ok(1, 20.0), ok(3, 20.0), ok(1, 25.0), ok(3, 25.0)], [true, true, false, false]);
     }
 
+    /// PUE 1.3.10: conductor 65 C, air 25 C, ground 15 C. Two wires of 2.5 mm2 in a pipe, 27 A:
+    /// 27 * sqrt(35 / 40) = 25.26 at 30 C, 27 * sqrt(20 / 40) = 19.09 at 45 C. In the ground,
+    /// 44 A: 44 * sqrt(35 / 50) = 36.81 at 30 C, 44 * sqrt(20 / 50) = 27.83 at 45 C.
     #[test]
-    fn a_warm_or_crowded_table_cable_takes_the_ratio_of_the_model() {
+    fn pue_currents_follow_the_temperatures_of_their_tables() {
+        let r = CableRules::shared();
+        let at = |laying: &str, ambient_c| r.derated(&CableInput { laying: laying.into(), ambient_c, ..input() });
+        assert_eq!([25.0, 30.0, 45.0].map(|t| at("conduit_wall", t)), [Ok(27.0), Ok(25.0), Ok(19.0)]);
+        assert_eq!([15.0, 30.0, 45.0].map(|t| at("ground", t)), [Ok(44.0), Ok(36.0), Ok(27.0)]);
+        // cooler gives nothing extra, at the conductor temperature nothing is left
+        assert_eq!((at("tray", -20.0), at("ground", 5.0)), (Ok(27.0), Ok(44.0)));
+        for t in [65.0, 80.0, f64::NAN] {
+            assert!(at("tray", t).unwrap_err().contains("65 C"));
+        }
+        // the temperature factors a project holds are of another table
+        let own = CableRules::with_values(&[("cable.temp.air", vec![(60.0, 1.0)])]);
+        let hot = CableInput { laying: "conduit_wall".into(), ambient_c: 45.0, ..input() };
+        assert_eq!(own.derated(&hot), Ok(19.0));
+    }
+
+    #[test]
+    fn a_warm_or_crowded_table_cable_carries_less() {
         let r = CableRules::shared();
         for (laying, base) in [("conduit_wall", 27.0), ("clipped", 30.0), ("tray", 27.0), ("ground", 44.0)] {
-            let i = CableInput { laying: laying.into(), ..input() };
+            let i = CableInput { laying: laying.into(), ambient_c: 15.0, ..input() };
             assert_eq!((r.derated(&i), r.source(&i)), (Ok(base), CurrentSource::Table), "{laying}");
             let mut last = base;
             for (ambient_c, grouped) in [(35.0, 1), (45.0, 1), (45.0, 2), (45.0, 5), (55.0, 9)] {
@@ -845,15 +903,15 @@ mod tests {
             }
             // too hot for the insulation: no number
             let why = r.derated(&CableInput { ambient_c: 68.0, ..i }).unwrap_err();
-            assert!(why.contains("outside the thermal model"), "{why}");
+            assert!(why.contains("68 C around the cable"), "{why}");
         }
     }
 
     #[test]
     fn past_the_entered_rows_no_more_than_the_last_row_allows() {
         let r = example();
-        let i = CableInput { grouped: 6, ..input() };
-        let j = CableInput { grouped: 7, ..input() };
+        let i = CableInput { grouped: 6, ambient_c: 25.0, ..input() };
+        let j = CableInput { grouped: 7, ..i.clone() };
         assert_eq!((r.source(&i), r.source(&j)), (CurrentSource::Own, CurrentSource::Model));
         assert!(r.derated(&j).unwrap() <= r.derated(&i).unwrap());
     }
@@ -887,10 +945,10 @@ mod tests {
         };
         for (laying, poles, b, pue, iec) in [
             ("conduit_wall", 1, 25.0, 2.5, 4.0),
-            ("conduit_wall", 3, 25.0, 2.5, 4.0),
-            ("clipped", 3, 40.0, 4.0, 6.0),
+            ("conduit_wall", 3, 25.0, 4.0, 4.0),
+            ("clipped", 3, 40.0, 6.0, 6.0),
             ("tray", 1, 25.0, 2.5, 2.5),
-            ("tray", 3, 25.0, 2.5, 4.0),
+            ("tray", 3, 25.0, 4.0, 4.0),
             ("ground", 1, 25.0, 2.5, 4.0),
         ] {
             assert_eq!(size(Standard::Pue, laying, poles, b), Some((b, pue)), "PUE {laying} {poles}");
@@ -979,11 +1037,13 @@ mod tests {
     #[test]
     fn derating_by_temperature_and_grouping() {
         let r = example();
-        // clipped 2.5 mm2 = 30 A; 40 C 0.9, four circuits 0.7: 30 * 0.9 * 0.7 = 18.9 A
-        let i = CableInput { ambient_c: 40.0, grouped: 4, ..input() };
-        assert!((r.derated(&i).unwrap() - 18.9).abs() < 1e-9);
+        // clipped 2.5 mm2 = 26 A; 40 C 0.9, four circuits 0.7: 26 * 0.9 * 0.7 = 16.38 A
+        let i = CableInput { standard: Standard::Iec, ambient_c: 40.0, grouped: 4, ..input() };
+        assert!((r.derated(&i).unwrap() - 16.38).abs() < 1e-9);
         assert!(r.check(&i).iter().all(|x| x.ok));
-        // six circuits 0.5: 30 * 0.9 * 0.5 = 13.5 A, the 16 A breaker no longer fits
+        // PUE 30 A by its own temperatures: 30 * sqrt(25 / 40) * 0.7 = 16.6 A
+        assert_eq!(r.derated(&CableInput { standard: Standard::Pue, ..i.clone() }), Ok(16.0));
+        // six circuits 0.5: 26 * 0.9 * 0.5 = 11.7 A, the 16 A breaker no longer fits
         let j = CableInput { grouped: 6, ..i };
         let bad: Vec<_> = r.check(&j).iter().filter(|x| !x.ok).map(|x| x.rule).collect();
         assert_eq!(bad, ["EL-BRK-02"]);
@@ -1003,7 +1063,7 @@ mod tests {
         // aluminium 2.5 mm2 is outside the model, in the PUE table it stands
         let al = CableInput { material: Conductor::Al, standard: Standard::Iec, ..input() };
         assert!(r.derated(&al).is_err());
-        assert_eq!(r.derated(&CableInput { standard: Standard::Pue, ..al }), Ok(24.0));
+        assert_eq!(r.derated(&CableInput { standard: Standard::Pue, ambient_c: 25.0, ..al }), Ok(24.0));
     }
 
     #[test]

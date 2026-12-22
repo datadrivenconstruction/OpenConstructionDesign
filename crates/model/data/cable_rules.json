@@ -617,7 +617,7 @@
  "derating": {
   "doc": "ratio of the thermal model, or the factors the project holds (cable.temp.air, cable.group.air)",
   "ref_c": 30,
-  "note": "applied in both modes: the PUE correction tables are not confirmed"
+  "note": "reference of the IEC columns; PUE currents are corrected from 25 C in air and 15 C in the ground with a conductor of 65 C (PUE 1.3.10), the grouping factors apply to both"
  },
  "derating_soil": {
   "doc": "ratio of the thermal model, or the factors the project holds (cable.temp.soil, cable.group.soil)",

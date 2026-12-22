@@ -429,7 +429,7 @@ fn ambient_and_group_are_stored_and_derate_the_cable() {
         m.add_circuit(&c).unwrap();
     };
     // PUE 1.3.6, 2.5 mm2 copper in air = 27 A passes a 16 A breaker; at 40 C among 6 circuits
-    // it does not, by the thermal model or by example factors: 27 * 0.8 * 0.5 = 10.8 A
+    // it does not: 27 * sqrt(25 / 40) = 21.3 A, then the thermal model or an example factor 0.5
     mk(&mut m, sockets[0], 30.0, 1);
     mk(&mut m, sockets[1], 40.0, 6);
     let cs = m.circuits(Some(panel)).unwrap();
@@ -448,7 +448,7 @@ fn ambient_and_group_are_stored_and_derate_the_cable() {
     .into();
     assert_eq!(m.set_country_values(&own).unwrap(), 2);
     let bad = brk2(&cs[1]);
-    assert!(!bad.ok && bad.note.is_none() && (bad.limit - 10.8).abs() < 1e-9, "{bad:?}");
+    assert!(!bad.ok && bad.note.is_none() && bad.limit == 10.0, "{bad:?}");
     m.undo().unwrap();
     assert_eq!(brk2(&cs[1]), model, "one undo step takes both back");
     let mut c = CircuitSpec::new(panel, CircuitKind::Power, vec![]);

@@ -880,6 +880,8 @@ mod tests {
         (s.conductor, s.ambient_c, s.grouped) = (Conductor::Cu, 30.0, 1);
         let none = CableRules::shared();
         assert_eq!(source_mark(none, Standard::Iec, &s), Some("ce.source.model"));
+        assert_eq!(source_mark(none, Standard::Pue, &s), Some("ce.source.model"), "warmer than its table");
+        s.ambient_c = 25.0;
         assert_eq!(source_mark(none, Standard::Pue, &s), None);
         s.grouped = 2;
         assert_eq!(source_mark(none, Standard::Pue, &s), Some("ce.source.model"));
