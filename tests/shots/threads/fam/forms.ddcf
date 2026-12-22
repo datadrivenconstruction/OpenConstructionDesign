@@ -1,0 +1,10 @@
+family Thread Forms
+category generic
+host floor
+param H length type 90mm
+type "Std" H=90mm
+sweep Worm poly(12mm, 2mm, 20mm, 5mm, 20mm, 7mm, 12mm, 10mm) helix(12mm) z(0, H) core(12mm) starts(2) left runout(6mm) mat("Brass")
+extrude Pipe circle(60mm, 0, 18mm) z(0, 0.5 * H) mat("Steel")
+sweep PipeEnd poly(17mm, 0, 18.5mm, 1.25mm, 17mm, 2.5mm) helix(2.5mm) z(0.5 * H, H) core(17mm) taper(1 / 16) axis(60mm, 0) mat("Steel")
+extrude Bore circle(60mm, 0, 11mm) z(0, H) void cuts(Pipe, PipeEnd)
+sweep Spring circle(15mm, 0, 2mm) helix(9mm) z(2mm, H - 2mm) axis(110mm, 0) mat("Steel")

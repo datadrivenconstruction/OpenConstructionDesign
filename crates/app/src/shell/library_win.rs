@@ -1470,6 +1470,15 @@ mod tests {
     }
 
     #[test]
+    fn a_card_shows_a_thread_at_its_usual_level() {
+        let f = Family::parse("family Rod\nsweep Rod poly(4mm, 0, 5mm, 1mm, 4mm, 2mm) helix(2mm) z(0, 40mm) core(4mm)\n").unwrap();
+        let n = |lod| library_card::type_mesh_at(&f, None, lod).unwrap().triangles.len();
+        assert!(n(ddc_geom::component::Lod::Medium) > 1000 && n(ddc_geom::component::Lod::Coarse) < 300);
+        let fine = library_card::type_mesh_at(&f, None, ddc_geom::component::Lod::Fine).unwrap();
+        assert!(type_rgba(&f, None, THUMB).unwrap() == thumb::render(&fine, THUMB, [176, 160, 140]));
+    }
+
+    #[test]
     fn cards_are_named_with_their_type_count_and_thumbnails_render() {
         for ru in [false, true] {
             let shot = layout_probe("component_library", ru, Case::Fresh);

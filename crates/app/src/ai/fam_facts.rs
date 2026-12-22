@@ -242,6 +242,29 @@ mod tests {
     }
 
     #[test]
+    fn the_answer_to_a_thread_says_how_to_see_it() {
+        let fx = crate::geom_props::tests::fixture();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&fx.ed, "fam_facts");
+        let def = |len: u32| {
+            json!({"title": "Rod", "family": {"name": format!("FactRod{len}"), "category": "generic", "unit": "mm",
+                "params": [{"name": "D", "type": "length", "default": 10}, {"name": "P", "type": "length", "default": 1.5}, {"name": "L", "type": "length", "default": len}],
+                "forms": [{"name": "Rod", "sweep": {"poly": [["0.4 * D", 0], ["D / 2", "0.44 * P"], ["D / 2", "0.56 * P"], ["0.4 * D", "P"]]},
+                    "helix": "P", "z": [0, "L"], "core": "0.4 * D"}]}})
+        };
+        let mut shown = |len: u32| {
+            let o = run.call("define_family", &def(len));
+            assert!(!o.is_error, "{}", o.text);
+            let j: J = serde_json::from_str(&o.text).unwrap();
+            assert!(j["facts"].is_object(), "{}", o.text);
+            j["shown"].to_string()
+        };
+        let s = shown(60);
+        assert!(s.contains("set the view to fine") && !s.contains("too many"), "{s}");
+        let s = shown(3000);
+        assert!(s.contains("2000 turns are too many to draw") && s.contains("those of the ridges"), "{s}");
+    }
+
+    #[test]
     fn what_the_request_measures_is_checked_and_each_miss_told() {
         let fx = crate::geom_props::tests::fixture();
         let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&fx.ed, "fam_facts");

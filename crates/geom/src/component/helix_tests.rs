@@ -254,12 +254,14 @@ fn a_refusal_names_a_value_that_works() {
     let m = refused(&format!("{ROD} starts(1.5)"));
     assert!(m.contains("starts(2) works"), "{m}");
     let m = refused(&format!("{ROD} taper(1/4)"));
-    assert!(m.contains("a taper of 0.133 works"), "{m}");
+    assert!(m.contains("a taper of 0.12 works"), "{m}");
+    sound(&made(&format!("{ROD} taper(0.12)")).mesh, "the taper it names");
     let m = refused(&format!("{NUT}\n{}", tap(" clear(1mm)")));
     assert!(m.contains("closes the groove"), "{m}");
     let m = refused("sweep Coil circle(20mm, 0, 5mm) helix(8mm) z(0, 40mm)");
     assert!(m.contains("the outline is 10 mm") && m.contains("run into one another"), "{m}");
-    let m = refused(&ROD.replace("z(0, L)", "z(0, 90m)"));
+    // a coil has no rod to stand for it
+    let m = refused("sweep Coil circle(20mm, 0, 2mm) helix(8mm) z(0, 90m)");
     assert!(m.contains("too many to draw") && m.contains("a pitch of"), "{m}");
     let m = refused(&ROD.replace(" z(0, L)", ""));
     assert!(m.contains("z(from, to)"), "{m}");
@@ -287,6 +289,171 @@ fn every_level_weighs_the_same_and_only_fine_shows_the_ridges() {
         }
         sound(&all[1].mesh, what);
         sound(&all[2].mesh, what);
+    }
+}
+
+fn area(m: &Mesh) -> f64 {
+    let p = |i: u32| m.positions[i as usize];
+    m.triangles.iter().map(|t| (p(t[1]) - p(t[0])).cross(p(t[2]) - p(t[0])).len() / 2.0).sum()
+}
+
+#[test]
+fn the_area_is_that_of_the_ridges() {
+    for (what, solids) in [
+        ("rod", ROD.to_string()),
+        ("taper, run-outs", format!("{ROD} taper(1/16) runout(2 * P, P)")),
+        ("starts", "sweep Rod poly(Root, 0, D/2, P/2, Root, P) helix(P) z(0, L) core(Root) starts(2) left".into()),
+        ("coil", "sweep Coil circle(20mm, 0, 2mm) helix(8mm) z(0, 40mm) runout(10mm, 0)".into()),
+    ] {
+        let b = made(&solids);
+        close(area(&b.mesh), b.surface, 0.015, what);
+    }
+    // the screw has a good deal more of it than the plain rod
+    assert!(made(ROD).surface > 1.3 * 2.0 * PI * 0.0045 * 0.06);
+}
+
+#[test]
+fn a_rod_too_long_to_draw_is_plain_and_measures_as_its_thread() {
+    let long = |l: &str| ROD.replace("z(0, L)", &format!("z(0, {l})"));
+    let (one, two, b) = (made(ROD), made(&long("120mm")), made(&long("90m")));
+    close(b.volume, rod_volume(90.0), 1e-9, "volume");
+    close(b.surface, (two.surface - one.surface) * 1500.0, 1e-4, "area");
+    assert!(b.mesh.triangles.len() < 1000 && b.mesh.is_watertight(), "{}", b.mesh.triangles.len());
+    assert!((b.bbox[1].x - 0.005).abs() < 1e-9 && (b.bbox[1].z - 90.0).abs() < 1e-9, "{:?}", b.bbox);
+    // with a head in one body too, at every level
+    let bolt = format!("{PARAMS}{}\nextrude Head ngon(0, 0, 17mm, 6) z(-6mm, 1mm)\ngroup Bolt parts(Rod, Head) union\n", long("5m"));
+    let all = LODS.map(|l| at(&bolt, l).unwrap_or_else(|e| panic!("{l:?}: {e}")));
+    let head = 0.017f64.powi(2) * 3f64.sqrt() / 2.0 * 0.007;
+    for b in &all {
+        close(b.volume, rod_volume(5.0) + head, 2e-3, "bolt");
+        close(b.volume, all[2].volume, 1e-9, "level");
+    }
+}
+
+#[test]
+fn a_long_threaded_rod_leaves_the_rest_of_its_family_at_the_fine_level() {
+    let plate = "extrude Plate circle(0, 0, 80mm) z(-10mm, -5mm)";
+    let view = |solids: &str| {
+        let f = Family::parse(&format!("{PARAMS}{solids}\n")).unwrap();
+        f.build_view(&f.resolve(&[], &[]).unwrap(), Lod::Fine).unwrap()
+    };
+    let of = |b: &Built, k: u32| b.mesh.face_of.iter().filter(|f| **f == k).count();
+    let (b, cut) = view(&format!("{}\n{plate}", ROD.replace("z(0, L)", "z(0, 1.5m)")));
+    assert!(cut && b.mesh.triangles.len() < tri_cap(Lod::Fine));
+    assert!(of(&b, 0) < 1000, "a plain rod: {}", of(&b, 0));
+    assert_eq!(of(&b, 1), made(plate).mesh.triangles.len(), "the plate keeps the fine level");
+    close(b.parts[0].volume, rod_volume(1.5), 1e-9, "volume");
+    let (b, cut) = view(&format!("{ROD}\n{plate}"));
+    assert!(!cut && of(&b, 0) > 2000, "a short one keeps its ridges: {}", of(&b, 0));
+}
+
+#[test]
+fn forty_tapped_holes_are_all_there() {
+    let plate = "family Tapped
+param P length type 1.5mm
+extrude Plate rect(-20mm, -20mm, 300mm, 180mm) z(0, 24mm)
+sweep Tap poly(4mm, 0, 5mm, P*3/8, 5mm, P*5/8, 4mm, P) helix(P) z(0, 24mm) core(4mm) void grid(NX, NY, 30mm, 30mm)
+";
+    let with = |nx: usize, ny: usize| plate.replace("NX", &nx.to_string()).replace("NY", &ny.to_string());
+    let (a, c) = ridge(0.004, 0.005, 0.0015, 0.000375);
+    let hole = turned(0.004, 0.024, a, c, 0.0015);
+    let whole = 0.32 * 0.2 * 0.024;
+    for lod in LODS {
+        let b = at(&with(10, 4), lod).unwrap_or_else(|e| panic!("{lod:?}: {e}"));
+        close(whole - b.volume, 40.0 * hole, 1e-6, "volume");
+        // coarse leaves the voids of every family undrawn
+        if lod == Lod::Coarse {
+            continue;
+        }
+        let m = meshbody::MeshBody::new(b.mesh.positions.clone(), b.mesh.triangles.clone()).unwrap().welded_within(1e-8);
+        assert!(m.closed(), "{lod:?}");
+        let euler = m.pos.len() as i64 - m.tris.len() as i64 / 2;
+        assert_eq!(euler, 2 - 2 * 40, "{lod:?}: forty holes go through");
+    }
+    // a few keep their ridges
+    let few = at(&with(2, 2), Lod::Fine).unwrap();
+    assert!(few.mesh.triangles.len() > 8000, "{}", few.mesh.triangles.len());
+}
+
+#[test]
+fn an_outline_that_leans_back_runs_out() {
+    let back = "sweep Rod poly(Root, 0.8mm, D/2, 0.5mm, D/2, 1.5mm, Root, 1.2mm) helix(P) z(0, L) core(Root)";
+    let whole = made(back);
+    for more in ["runout(P, 2 * P)", "runout(2 * P) starts(2) left", "runout(P) taper(1/16)", "runout(P) clear(0.05mm)"] {
+        let b = made(&format!("{back} {more}"));
+        assert!(b.mesh.triangles.len() * 5 > whole.mesh.triangles.len() * 4, "{more}: the ridges are drawn");
+        close(b.mesh.volume(), b.volume, 0.01, more);
+        close(area(&b.mesh), b.surface, 0.015, more);
+        sound(&b.mesh, more);
+    }
+    let m = refused(&format!("{back} runout(0.3mm)"));
+    assert!(m.contains("leans back by 0.3 mm") && m.contains("a run-out of 0.6 mm works"), "{m}");
+    made(&format!("{back} runout(0.6mm)"));
+    // the outline is its own again past the run-out
+    let b = made(&format!("{back} runout(P)"));
+    let far = |p: &&V3| (p.x.hypot(p.y) - 0.005).abs() < 1e-9 && p.y.abs() < 1e-12 && p.x > 0.0 && p.z > 0.01 && p.z < 0.012;
+    let mut z: Vec<f64> = b.mesh.positions.iter().filter(far).map(|p| p.z).collect();
+    z.sort_by(f64::total_cmp);
+    assert!(z.windows(2).any(|w| (w[1] - w[0] - 0.001).abs() < 1e-9), "{z:?}");
+}
+
+#[test]
+fn tall_ridges_show_at_medium_too() {
+    let worm = "sweep Worm poly(12mm, 2mm, 20mm, 5mm, 20mm, 7mm, 12mm, 10mm) helix(12mm) z(0, 90mm) core(12mm) runout(6mm)";
+    let auger = "sweep Flight poly(20mm, 0, 100mm, 0, 100mm, 5mm, 20mm, 5mm) helix(60mm) z(0, 600mm) core(20mm)";
+    for (what, solids) in [("worm", worm), ("flight", auger)] {
+        let all = LODS.map(|l| at(&format!("{PARAMS}{solids}\n"), l).unwrap());
+        let n = all.each_ref().map(|b| b.mesh.triangles.len());
+        assert!(n[1] > 5 * n[0] && n[1] < n[2] && n[1] <= tri_cap(Lod::Medium) / 3, "{what}: {n:?}");
+        close(all[1].mesh.volume(), all[1].volume, 0.03, what);
+        close(all[1].volume, all[2].volume, 1e-12, what);
+        sound(&all[1].mesh, what);
+    }
+}
+
+#[test]
+fn a_picture_of_a_thread_shows_it() {
+    let f = Family::parse(&format!("{PARAMS}{ROD}\n")).unwrap();
+    let r = f.resolve(&[], &[]).unwrap();
+    let paint = |l| super::thumb::render(&f.build_shown(&r, l).unwrap().mesh, 64, [176, 160, 140]);
+    let img = super::thumb::thumbnail(&f, 64).unwrap();
+    assert!(img == paint(Lod::Fine) && img != paint(Lod::Medium));
+}
+
+#[test]
+fn the_pictured_families_show_their_threads() {
+    let shown = |text: &str, lod| {
+        let f = Family::parse(text).unwrap();
+        f.build_view(&f.resolve(&f.types[0].values, &[]).unwrap(), lod).unwrap_or_else(|e| panic!("{lod:?}: {e}")).0
+    };
+    let count = |b: &Built, part: &str| b.mesh.face_of.iter().filter(|f| b.parts[**f as usize].name == part).count();
+    let of = |b: &Built, part: &str| {
+        let triangles: Vec<[u32; 3]> = b.mesh.triangles.iter().zip(&b.mesh.face_of).filter(|(_, f)| b.parts[**f as usize].name == part).map(|(t, _)| *t).collect();
+        let mut used: Vec<u32> = triangles.iter().flatten().copied().collect();
+        used.sort_unstable();
+        used.dedup();
+        let at = |i: u32| used.binary_search(&i).unwrap() as u32;
+        Mesh {
+            positions: used.iter().map(|i| b.mesh.positions[*i as usize]).collect(),
+            face_of: vec![0; triangles.len()],
+            triangles: triangles.iter().map(|t| t.map(at)).collect(),
+        }
+    };
+    let mates = shown(include_str!("../../../../tests/shots/threads/fam/mates.ddcf"), Lod::Fine);
+    for part in ["Bolt", "Nut", "Loose"] {
+        assert!(count(&mates, part) > 500, "{part}: {}", count(&mates, part));
+        sound(&of(&mates, part), part);
+    }
+    let both = crate::csg2::mesh_boolean(&of(&mates, "Bolt"), &of(&mates, "Nut"), BoolOp::Intersect, crate::Tol::default()).unwrap();
+    assert!(both.mesh.volume().abs() < 1e-15, "the nut runs free on the bolt");
+    let forms = shown(include_str!("../../../../tests/shots/threads/fam/forms.ddcf"), Lod::Fine);
+    for part in ["Worm", "PipeEnd", "Spring"] {
+        assert!(count(&forms, part) > 1000, "{part}: {}", count(&forms, part));
+        sound(&of(&forms, part), part);
+    }
+    let plate = include_str!("../../../../tests/shots/threads/fam/tapped.ddcf");
+    for lod in [Lod::Medium, Lod::Fine] {
+        assert!(count(&shown(plate, lod), "Plate") > 40 * 24, "{lod:?}");
     }
 }
 

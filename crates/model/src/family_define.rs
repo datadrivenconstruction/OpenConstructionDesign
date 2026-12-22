@@ -1127,6 +1127,24 @@ mod tests {
         assert_eq!(view.simplified, ["Heavy"], "the view says which family it simplified");
         assert!(view.meshes[0].triangles.len() <= cap);
     }
+
+    #[test]
+    fn placed_bolts_of_one_type_share_one_mesh() {
+        use ddc_geom::component::Lod;
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let bolt = "family Bolt\ncategory generic\nhost floor\nparam P length type 2mm\ntype \"Std\" P=2mm\n\
+            sweep Rod poly(4mm, 0, 5mm, P / 2, 4mm, P) helix(P) z(0, 40mm) core(4mm)\n\
+            extrude Head ngon(0, 0, 17mm, 6) z(-6mm, 1mm)\ngroup Body parts(Rod, Head) union\n";
+        let fid = m.load_family(bolt).unwrap();
+        let t = m.comp_type_id(fid, "Std").unwrap().unwrap();
+        for k in 0..50 {
+            m.add_component(&crate::CompSpec::at(level, t, k as f64 * 0.1, 0.0)).unwrap();
+        }
+        let view = m.component_scene_plants(Lod::Fine, Lod::Fine, None).unwrap();
+        assert_eq!(view.meshes.len(), 1, "fifty bolts, one mesh");
+        assert!(view.meshes[0].triangles.len() > 1000 && view.simplified.is_empty());
+    }
 }
 
 #[cfg(test)]

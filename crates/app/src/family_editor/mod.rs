@@ -1540,6 +1540,18 @@ mod tests {
     }
 
     #[test]
+    fn the_editor_shows_a_thread() {
+        let rod = "family Rod\nparam P length type 2mm\nsweep Rod poly(4mm, 0, 5mm, P / 2, 4mm, P) helix(P) z(0, 40mm) core(4mm)\n";
+        let n = |t: &str| Eval::compute(t, None).built.unwrap().mesh.triangles.len();
+        assert!(n(rod) > 1000, "{}", n(rod));
+        // also while another line of the text is wrong
+        assert!(n(&format!("{rod}extrude B rect(0, 0, 1m, 1m) z(1m, 1m)\n")) > 1000);
+        let plain = "family Pin\nextrude Pin circle(0, 0, 0.1m) z(0, 40mm)\n";
+        let f = Family::parse(plain).unwrap();
+        assert_eq!(n(plain), f.build(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap().mesh.triangles.len());
+    }
+
+    #[test]
     fn eval_reports_rig_and_errors() {
         let e = Eval::compute(
             "family A\nparam W length type 1m\nref C x = 0\nref L x ~ -1m\nref R x ~ 1m\n\

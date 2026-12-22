@@ -30,3 +30,9 @@ fn the_grammar_help_shows_a_thread_that_builds() {
     let f = Family::parse(&format!("{head}{line}\n")).unwrap();
     assert!(f.build(&f.resolve(&[], &[]).unwrap(), Lod::Fine).unwrap().mesh.is_watertight());
 }
+
+#[test]
+fn the_help_says_at_which_level_a_thread_is_seen() {
+    assert!(ddc_ai::toolset::FAMILY_COMPOSE_HELP.contains("set the view to fine (set_view_props, view 3d, detail fine)"));
+    assert!(ddc_ai::family_repair::DSL_REFERENCE.contains("Seen at detail fine only"));
+}
