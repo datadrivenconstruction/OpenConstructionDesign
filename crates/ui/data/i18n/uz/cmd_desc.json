@@ -139,6 +139,7 @@
  "cmd.data.export_ifc4x3.desc": "Nusxani IFC4.3 (IFC4X3_ADD2) sifatida saqlaydi. Manzil faylini tanlang.",
  "cmd.data.export_ifc2x3.desc": "Nusxani eski dasturlar uchun IFC2x3 sifatida saqlaydi. Bu sxemada konstruktiv hisob va armatura yozilmaydi. Manzil faylini tanlang.",
  "cmd.data.export_pdf.desc": "Varaqlarni PDF yoki SVG ga eksport qiladi. Varaqlar va manzil papkasini tanlang.",
+ "cmd.data.export_blender.desc": "3D modelni Blender uchun .glb sifatida saqlaydi: PBR materiallar, joriy kamera, quyosh va takrorlanuvchi qismlar GPU nusxalari sifatida. Maqsad faylni tanlang.",
  "cmd.data.export_gltf.desc": "3D modelni ko'rish va ulashish uchun glTF sifatida saqlaydi. Manzil faylini tanlang.",
  "cmd.data.table.desc": "Tanlangan elementlar to'plamini parametrlarni ko'rish va tahrirlash uchun jadval sifatida ochadi.",
  "cmd.data.compare.desc": "Ikki loyiha versiyasini solishtiradi va farqlarni 3D da ko'rsatadi. Solishtirish uchun versiyani tanlang.",

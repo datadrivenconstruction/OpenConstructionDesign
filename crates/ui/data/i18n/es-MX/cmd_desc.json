@@ -139,6 +139,7 @@
  "cmd.data.export_ifc4x3.desc": "Guarda una copia en IFC4.3 (IFC4X3_ADD2). Elija el archivo de destino.",
  "cmd.data.export_ifc2x3.desc": "Guarda una copia en IFC2x3 para software antiguo. El análisis estructural y el armado no se escriben en este esquema. Elija el archivo de destino.",
  "cmd.data.export_pdf.desc": "Exporta hojas a PDF o SVG. Seleccione las hojas y la carpeta de destino.",
+ "cmd.data.export_blender.desc": "Guarda el modelo 3D como .glb para Blender: materiales PBR, la cámara actual, el sol y las piezas repetidas como instancias GPU. Elija el archivo de destino.",
  "cmd.data.export_gltf.desc": "Guarda el modelo 3D en formato glTF para visualizarlo y compartirlo. Elija el archivo de destino.",
  "cmd.data.table.desc": "Abre un conjunto de elementos elegido como tabla para ver y editar parámetros.",
  "cmd.data.compare.desc": "Compara dos versiones del proyecto y muestra las diferencias en 3D. Elija una versión para comparar.",

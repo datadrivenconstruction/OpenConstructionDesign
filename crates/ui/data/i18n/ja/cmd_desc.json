@@ -139,6 +139,7 @@
  "cmd.data.export_ifc4x3.desc": "コピーを IFC4.3（IFC4X3_ADD2）として保存します。保存先ファイルを選んでください。",
  "cmd.data.export_ifc2x3.desc": "古いソフトウェア向けに、コピーを IFC2x3 として保存します。このスキーマでは構造解析と配筋は書き込まれません。保存先ファイルを選んでください。",
  "cmd.data.export_pdf.desc": "シートを PDF または SVG に書き出します。シートと保存先フォルダを選んでください。",
+ "cmd.data.export_blender.desc": "3D モデルを Blender 用の .glb として保存します。PBR マテリアル、現在のカメラ、太陽、繰り返し部品の GPU インスタンスを含みます。保存先を選んでください。",
  "cmd.data.export_gltf.desc": "表示と共有のため、3D モデルを glTF として保存します。保存先ファイルを選んでください。",
  "cmd.data.table.desc": "選んだ要素のセットを表として開き、パラメータの閲覧と編集を行います。",
  "cmd.data.compare.desc": "2 つのプロジェクトバージョンを比較し、差分を 3D で表示します。比較するバージョンを選んでください。",

@@ -41,6 +41,7 @@
  "cmd.data.check": "Vérifier selon les règles",
  "cmd.data.clash": "Rechercher les conflits",
  "cmd.data.classify": "Classifications",
+ "cmd.data.export_blender": "Exporter pour Blender (.glb)…",
  "cmd.data.export_gltf": "Exporter en glTF…",
  "cmd.data.export_stl": "Exporter en STL…",
  "cmd.data.export_obj": "Exporter en OBJ…",

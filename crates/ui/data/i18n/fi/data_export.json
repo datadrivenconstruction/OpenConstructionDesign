@@ -1,5 +1,6 @@
 {
  "data_export.gltf.empty": "Ei vietävää: mallissa ei ole 3D-elementtejä",
+ "data_export.blender.title": "Vie Blenderiin",
  "data_export.gltf.title": "Vie glTF",
  "data_export.gltf.saved": "glTF tallennettu: {path} ({nodes} elementtiä, {meshes} verkkoa)",
  "data_export.gltf.partial": "glTF tallennettu {n} ongelmalla, osa kappaleista voi puuttua: {path}",

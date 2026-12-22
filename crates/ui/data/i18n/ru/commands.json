@@ -41,6 +41,7 @@
  "cmd.data.check": "Проверить по правилам",
  "cmd.data.clash": "Найти коллизии",
  "cmd.data.classify": "Классификаторы",
+ "cmd.data.export_blender": "Экспорт для Blender (.glb)…",
  "cmd.data.export_gltf": "Экспорт glTF…",
  "cmd.data.export_stl": "Экспорт STL…",
  "cmd.data.export_obj": "Экспорт OBJ…",

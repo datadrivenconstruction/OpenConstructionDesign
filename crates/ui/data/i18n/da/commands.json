@@ -41,6 +41,7 @@
  "cmd.data.check": "Kontrollér mod regler",
  "cmd.data.clash": "Find kollisioner",
  "cmd.data.classify": "Klassifikationer",
+ "cmd.data.export_blender": "Eksportér til Blender (.glb)…",
  "cmd.data.export_gltf": "Eksportér glTF…",
  "cmd.data.export_stl": "Eksportér STL…",
  "cmd.data.export_obj": "Eksportér OBJ…",

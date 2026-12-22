@@ -1,5 +1,6 @@
 {
  "data_export.gltf.empty": "无可导出内容:模型中没有三维元素",
+ "data_export.blender.title": "导出到 Blender",
  "data_export.gltf.title": "导出 glTF",
  "data_export.gltf.saved": "glTF 已保存:{path}({nodes} 个元素,{meshes} 个网格)",
  "data_export.gltf.partial": "glTF 已保存,但有 {n} 个问题,部分实体可能缺失:{path}",

@@ -41,6 +41,7 @@
  "cmd.data.check": "ตรวจตามกฎ",
  "cmd.data.clash": "ค้นหาการชน",
  "cmd.data.classify": "การจัดหมวดหมู่",
+ "cmd.data.export_blender": "ส่งออกสำหรับ Blender (.glb)…",
  "cmd.data.export_gltf": "ส่งออก glTF…",
  "cmd.data.export_stl": "ส่งออก STL…",
  "cmd.data.export_obj": "ส่งออก OBJ…",

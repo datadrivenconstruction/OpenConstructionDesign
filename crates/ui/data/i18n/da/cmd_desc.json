@@ -139,6 +139,7 @@
  "cmd.data.export_ifc4x3.desc": "Gemmer en kopi som IFC4.3 (IFC4X3_ADD2). Vælg målfilen.",
  "cmd.data.export_ifc2x3.desc": "Gemmer en kopi som IFC2x3 til ældre software. Konstruktionsanalyse og armering skrives ikke i dette skema. Vælg målfilen.",
  "cmd.data.export_pdf.desc": "Eksporterer ark til PDF eller SVG. Vælg ark og målmappen.",
+ "cmd.data.export_blender.desc": "Gemmer 3D-modellen som .glb til Blender: PBR-materialer, det aktuelle kamera, solen og gentagne dele som GPU-instanser. Vælg målfilen.",
  "cmd.data.export_gltf.desc": "Gemmer 3D-modellen som glTF til visning og deling. Vælg målfilen.",
  "cmd.data.table.desc": "Åbner et valgt sæt elementer som en tabel til visning og redigering af parametre.",
  "cmd.data.compare.desc": "Sammenligner to projektversioner og viser forskellene i 3D. Vælg en version at sammenligne med.",

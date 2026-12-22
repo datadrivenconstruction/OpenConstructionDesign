@@ -3,5 +3,6 @@
  "fmenu.export.ifc4x3": "IFC 4.3",
  "fmenu.export.ifc2x3": "IFC 2x3",
  "fmenu.export.glb": "glTF binario (.glb)",
+ "fmenu.export.blender": "Blender (.glb, camera, sole, istanze)",
  "fmenu.export.pdf": "PDF o SVG (tavole)"
 }

@@ -41,6 +41,7 @@
  "cmd.data.check": "Ережелермен тексеру",
  "cmd.data.clash": "Қақтығыстарды табу",
  "cmd.data.classify": "Жіктеулер",
+ "cmd.data.export_blender": "Blender үшін экспорттау (.glb)…",
  "cmd.data.export_gltf": "glTF экспорты…",
  "cmd.data.export_stl": "STL экспорттау…",
  "cmd.data.export_obj": "OBJ экспорттау…",

@@ -41,6 +41,7 @@
  "cmd.data.check": "Tarkista sääntöjä vastaan",
  "cmd.data.clash": "Etsi törmäykset",
  "cmd.data.classify": "Luokitukset",
+ "cmd.data.export_blender": "Vie Blenderiin (.glb)…",
  "cmd.data.export_gltf": "Vie glTF…",
  "cmd.data.export_stl": "Vie STL…",
  "cmd.data.export_obj": "Vie OBJ…",

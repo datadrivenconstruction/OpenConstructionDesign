@@ -1,5 +1,6 @@
 {
  "data_export.gltf.empty": "Inget att exportera: modellen har inga 3D-element",
+ "data_export.blender.title": "Exportera för Blender",
  "data_export.gltf.title": "Exportera glTF",
  "data_export.gltf.saved": "glTF sparad: {path} ({nodes} element, {meshes} meshar)",
  "data_export.gltf.partial": "glTF sparad med {n} problem, vissa kroppar kan saknas: {path}",

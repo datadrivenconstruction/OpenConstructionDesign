@@ -1,5 +1,6 @@
 {
  "data_export.gltf.empty": "Walang ie-export: walang 3D na elemento ang modelo",
+ "data_export.blender.title": "I-export para sa Blender",
  "data_export.gltf.title": "I-export ang glTF",
  "data_export.gltf.saved": "Na-save ang glTF: {path} ({nodes} elemento, {meshes} mesh)",
  "data_export.gltf.partial": "Na-save ang glTF na may {n} problema, maaaring may kulang na katawan: {path}",

@@ -1,5 +1,6 @@
 {
  "data_export.gltf.empty": "Není co exportovat: model nemá 3D prvky",
+ "data_export.blender.title": "Export pro Blender",
  "data_export.gltf.title": "Export glTF",
  "data_export.gltf.saved": "glTF uloženo: {path} (prvků: {nodes}, sítí: {meshes})",
  "data_export.gltf.partial": "glTF uloženo s {n} problémy, některá tělesa mohou chybět: {path}",

@@ -1,5 +1,6 @@
 {
  "data_export.gltf.empty": "Экспортлох зүйл алга: загварт 3D элемент байхгүй",
+ "data_export.blender.title": "Blender-д экспортлох",
  "data_export.gltf.title": "glTF экспорт",
  "data_export.gltf.saved": "glTF хадгалагдлаа: {path} ({nodes} элемент, {meshes} тор)",
  "data_export.gltf.partial": "glTF {n} асуудалтай хадгалагдлаа, зарим биет дутуу байж магадгүй: {path}",

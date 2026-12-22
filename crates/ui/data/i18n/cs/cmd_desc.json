@@ -139,6 +139,7 @@
  "cmd.data.export_ifc4x3.desc": "Uloží kopii jako IFC4.3 (IFC4X3_ADD2). Vyberte cílový soubor.",
  "cmd.data.export_ifc2x3.desc": "Uloží kopii jako IFC2x3 pro starší software. Statická analýza a výztuž se v tomto schématu nezapisují. Vyberte cílový soubor.",
  "cmd.data.export_pdf.desc": "Exportuje listy do PDF nebo SVG. Vyberte listy a cílovou složku.",
+ "cmd.data.export_blender.desc": "Uloží 3D model jako .glb pro Blender: PBR materiály, aktuální kameru, slunce a opakované díly jako instance GPU. Vyberte cílový soubor.",
  "cmd.data.export_gltf.desc": "Uloží 3D model jako glTF pro prohlížení a sdílení. Vyberte cílový soubor.",
  "cmd.data.table.desc": "Otevře zvolenou sadu prvků jako tabulku pro prohlížení a úpravu parametrů.",
  "cmd.data.compare.desc": "Porovná dvě verze projektu a zobrazí rozdíly ve 3D. Vyberte verzi k porovnání.",

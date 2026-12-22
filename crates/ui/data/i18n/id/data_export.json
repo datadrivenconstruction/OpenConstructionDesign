@@ -1,5 +1,6 @@
 {
  "data_export.gltf.empty": "Tidak ada yang diekspor: model tidak memiliki elemen 3D",
+ "data_export.blender.title": "Ekspor untuk Blender",
  "data_export.gltf.title": "Ekspor glTF",
  "data_export.gltf.saved": "glTF disimpan: {path} ({nodes} elemen, {meshes} mesh)",
  "data_export.gltf.partial": "glTF disimpan dengan {n} masalah, beberapa badan mungkin hilang: {path}",

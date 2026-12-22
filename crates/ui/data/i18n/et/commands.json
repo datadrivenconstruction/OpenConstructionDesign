@@ -41,6 +41,7 @@
  "cmd.data.check": "Kontrolli reeglite vastu",
  "cmd.data.clash": "Leia kokkupõrked",
  "cmd.data.classify": "Klassifikaatorid",
+ "cmd.data.export_blender": "Ekspordi Blenderisse (.glb)…",
  "cmd.data.export_gltf": "Ekspordi glTF…",
  "cmd.data.export_stl": "Ekspordi STL…",
  "cmd.data.export_obj": "Ekspordi OBJ…",

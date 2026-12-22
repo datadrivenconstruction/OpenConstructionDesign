@@ -139,6 +139,7 @@
  "cmd.data.export_ifc4x3.desc": "Salvestab koopia IFC4.3 vormingus (IFC4X3_ADD2). Vali sihtfail.",
  "cmd.data.export_ifc2x3.desc": "Salvestab koopia IFC2x3 vormingus vanemale tarkvarale. Konstruktsiooni analüüs ja armatuur selles skeemis ei salvestu. Vali sihtfail.",
  "cmd.data.export_pdf.desc": "Ekspordib lehed PDF-i või SVG-na. Vali lehed ja sihtkaust.",
+ "cmd.data.export_blender.desc": "Salvestab 3D-mudeli Blenderi jaoks .glb-failina: PBR-materjalid, praegune kaamera, päike ja korduvad osad GPU eksemplaridena. Valige sihtfail.",
  "cmd.data.export_gltf.desc": "Salvestab 3D-mudeli glTF-vormingus vaatamiseks ja jagamiseks. Vali sihtfail.",
  "cmd.data.table.desc": "Avab valitud elemendid tabelina parameetrite vaatamiseks ja muutmiseks.",
  "cmd.data.compare.desc": "Võrdleb kahte projektiversiooni ja näitab erinevusi 3D-s. Vali võrreldav versioon.",

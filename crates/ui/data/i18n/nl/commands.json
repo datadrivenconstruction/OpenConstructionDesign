@@ -41,6 +41,7 @@
  "cmd.data.check": "Controleren tegen regels",
  "cmd.data.clash": "Botsingen zoeken",
  "cmd.data.classify": "Classificaties",
+ "cmd.data.export_blender": "Exporteren voor Blender (.glb)…",
  "cmd.data.export_gltf": "glTF exporteren…",
  "cmd.data.export_stl": "STL exporteren…",
  "cmd.data.export_obj": "OBJ exporteren…",

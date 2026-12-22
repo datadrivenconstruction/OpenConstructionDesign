@@ -1,5 +1,6 @@
 {
  "data_export.gltf.empty": "Niente da esportare: il modello non ha elementi 3D",
+ "data_export.blender.title": "Esporta per Blender",
  "data_export.gltf.title": "Esporta glTF",
  "data_export.gltf.saved": "glTF salvato: {path} ({nodes} elementi, {meshes} mesh)",
  "data_export.gltf.partial": "glTF salvato con {n} problemi, alcuni corpi potrebbero mancare: {path}",

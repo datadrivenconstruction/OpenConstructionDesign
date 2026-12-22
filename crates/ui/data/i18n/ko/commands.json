@@ -41,6 +41,7 @@
  "cmd.data.check": "규칙에 따라 검사",
  "cmd.data.clash": "간섭 찾기",
  "cmd.data.classify": "분류",
+ "cmd.data.export_blender": "Blender용으로 내보내기 (.glb)…",
  "cmd.data.export_gltf": "glTF 내보내기…",
  "cmd.data.export_stl": "STL 내보내기…",
  "cmd.data.export_obj": "OBJ 내보내기…",

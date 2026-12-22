@@ -139,6 +139,7 @@
  "cmd.data.export_ifc4x3.desc": "Slaat een kopie op als IFC4.3 (IFC4X3_ADD2). Kies het doelbestand.",
  "cmd.data.export_ifc2x3.desc": "Slaat een kopie op als IFC2x3 voor oudere software. Constructieve analyse en wapening worden in dit schema niet geschreven. Kies het doelbestand.",
  "cmd.data.export_pdf.desc": "Exporteert bladen naar PDF of SVG. Selecteer bladen en de doelmap.",
+ "cmd.data.export_blender.desc": "Slaat het 3D-model op als .glb voor Blender: PBR-materialen, de huidige camera, de zon en herhaalde onderdelen als GPU-instanties. Kies het doelbestand.",
  "cmd.data.export_gltf.desc": "Slaat het 3D-model op als glTF voor weergave en delen. Kies het doelbestand.",
  "cmd.data.table.desc": "Opent een gekozen set elementen als tabel om parameters te bekijken en te bewerken.",
  "cmd.data.compare.desc": "Vergelijkt twee projectversies en toont de verschillen in 3D. Kies een versie om mee te vergelijken.",

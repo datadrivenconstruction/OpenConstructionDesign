@@ -117,6 +117,7 @@
  "data.clash": "Clash detection",
  "data.export_ifc": "Export IFC",
  "data.export_pdf": "Export sheets to PDF/SVG",
+ "data.export_blender": "Export for Blender",
  "data.export_gltf": "Export glTF",
  "data.export_stl": "Export STL",
  "data.export_obj": "Export OBJ",

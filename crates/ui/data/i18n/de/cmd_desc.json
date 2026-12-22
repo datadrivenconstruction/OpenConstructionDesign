@@ -139,6 +139,7 @@
  "cmd.data.export_ifc4x3.desc": "Speichert eine Kopie als IFC4.3 (IFC4X3_ADD2). Die Zieldatei wählen.",
  "cmd.data.export_ifc2x3.desc": "Speichert eine Kopie als IFC2x3 für ältere Software. Tragwerksanalyse und Bewehrung werden in diesem Schema nicht geschrieben. Die Zieldatei wählen.",
  "cmd.data.export_pdf.desc": "Exportiert Blätter nach PDF oder SVG. Blätter und den Zielordner wählen.",
+ "cmd.data.export_blender.desc": "Speichert das 3D-Modell als .glb für Blender: PBR-Materialien, aktuelle Kamera, Sonne und wiederholte Teile als GPU-Instanzen. Die Zieldatei wählen.",
  "cmd.data.export_gltf.desc": "Speichert das 3D-Modell als glTF zum Ansehen und Teilen. Die Zieldatei wählen.",
  "cmd.data.table.desc": "Öffnet eine gewählte Menge von Elementen als Tabelle zum Ansehen und Bearbeiten der Parameter.",
  "cmd.data.compare.desc": "Vergleicht zwei Projektversionen und zeigt die Unterschiede in 3D. Eine Version zum Vergleich wählen.",

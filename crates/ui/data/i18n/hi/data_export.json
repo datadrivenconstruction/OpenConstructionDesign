@@ -1,5 +1,6 @@
 {
  "data_export.gltf.empty": "निर्यात के लिए कुछ नहीं: मॉडल में 3D तत्व नहीं हैं",
+ "data_export.blender.title": "Blender के लिए निर्यात",
  "data_export.gltf.title": "glTF निर्यात करें",
  "data_export.gltf.saved": "glTF सहेजा गया: {path} ({nodes} तत्व, {meshes} मेश)",
  "data_export.gltf.partial": "glTF {n} समस्याओं के साथ सहेजा गया, कुछ भाग गायब हो सकते हैं: {path}",

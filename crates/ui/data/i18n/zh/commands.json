@@ -41,6 +41,7 @@
  "cmd.data.check": "按规则检查",
  "cmd.data.clash": "查找碰撞",
  "cmd.data.classify": "分类",
+ "cmd.data.export_blender": "导出到 Blender (.glb)…",
  "cmd.data.export_gltf": "导出 glTF…",
  "cmd.data.export_stl": "导出 STL…",
  "cmd.data.export_obj": "导出 OBJ…",

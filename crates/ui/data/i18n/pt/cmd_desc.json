@@ -139,6 +139,7 @@
  "cmd.data.export_ifc4x3.desc": "Salva uma cópia em IFC4.3 (IFC4X3_ADD2). Escolha o arquivo de destino.",
  "cmd.data.export_ifc2x3.desc": "Salva uma cópia em IFC2x3 para softwares mais antigos. Análise estrutural e armadura não são gravadas neste esquema. Escolha o arquivo de destino.",
  "cmd.data.export_pdf.desc": "Exporta pranchas para PDF ou SVG. Selecione as pranchas e a pasta de destino.",
+ "cmd.data.export_blender.desc": "Guarda o modelo 3D como .glb para o Blender: materiais PBR, a câmara atual, o sol e as peças repetidas como instâncias GPU. Escolha o ficheiro de destino.",
  "cmd.data.export_gltf.desc": "Salva o modelo 3D como glTF para visualização e compartilhamento. Escolha o arquivo de destino.",
  "cmd.data.table.desc": "Abre um conjunto escolhido de elementos como tabela para visualizar e editar parâmetros.",
  "cmd.data.compare.desc": "Compara duas versões do projeto e mostra as diferenças em 3D. Escolha a versão a comparar.",

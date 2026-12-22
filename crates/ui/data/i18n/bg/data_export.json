@@ -1,5 +1,6 @@
 {
  "data_export.gltf.empty": "Няма какво да се експортира: моделът няма 3D елементи",
+ "data_export.blender.title": "Експорт за Blender",
  "data_export.gltf.title": "Експорт в glTF",
  "data_export.gltf.saved": "glTF е записан: {path} ({nodes} елемента, {meshes} мрежи)",
  "data_export.gltf.partial": "glTF е записан с {n} проблема, някои тела може да липсват: {path}",

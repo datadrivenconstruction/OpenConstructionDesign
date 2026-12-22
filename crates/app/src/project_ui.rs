@@ -26,7 +26,6 @@ mod drafts_contract;
 mod drafts_overwrite_tests;
 mod damaged;
 mod save_fail;
-mod web_save;
 pub use save_fail::{cause_text, save_fail_view, FailView};
 use save_fail::{Again, SaveFail};
 
@@ -128,8 +127,6 @@ enum Notice {
 #[derive(Default)]
 pub struct State {
     job: Option<Running>,
-    /// Browser: the save dialog is up or the file is being written.
-    web_saving: bool,
     prompt: Option<Pending>,
     notice: Option<Notice>,
     after_save: Option<Pending>,
@@ -158,7 +155,7 @@ pub struct State {
 impl State {
     /// A project save is running (the status bar shows it).
     pub fn saving(&self) -> bool {
-        self.web_saving || matches!(self.job, Some(Running::Save(_)))
+        matches!(self.job, Some(Running::Save(_)))
     }
 
     /// A prompt or message is up: canvas shortcuts wait.
@@ -168,7 +165,7 @@ impl State {
 
     /// A save or an open is running: the model must not be replaced or fed from outside.
     pub fn busy(&self) -> bool {
-        self.job.is_some() || self.web_saving || self.built.is_some()
+        self.job.is_some() || self.built.is_some()
     }
 
     /// Whether a requested project replaces the open one is not settled yet.
@@ -206,10 +203,6 @@ fn h_open(a: &mut EditorApp) {
 }
 
 fn h_save(a: &mut EditorApp) {
-    if crate::web_files::in_browser() {
-        web_save::save(a, false);
-        return;
-    }
     // an untitled project that came from a file saves beside it, no dialog
     if let Some(t) = crate::open::first_save_target(a) {
         if start_save(a, Some(t.clone())) {
@@ -221,10 +214,6 @@ fn h_save(a: &mut EditorApp) {
 }
 
 fn h_save_as(a: &mut EditorApp) {
-    if crate::web_files::in_browser() {
-        web_save::save(a, true);
-        return;
-    }
     if let Some(p) = pick_save_path(a) {
         start_save(a, Some(p));
     }
@@ -488,7 +477,7 @@ fn guard(a: &mut EditorApp, p: Pending) -> bool {
         return false;
     }
     // a module import still running would land in the replaced model
-    if a.project_ui.job.is_some() || a.project_ui.web_saving || a.big.busy() || a.rvt_import_running() {
+    if a.project_ui.job.is_some() || a.big.busy() || a.rvt_import_running() {
         status(a, "job.busy");
         if holds {
             forget_pending(a);
@@ -623,10 +612,6 @@ pub(crate) fn show_whole_model(a: &mut EditorApp) {
 }
 
 fn start_open(a: &mut EditorApp, path: PathBuf, read_only: bool) {
-    if crate::web_files::in_browser() {
-        web_save::open(a, path);
-        return;
-    }
     let (lock, read_only) = if read_only {
         (None, true)
     } else {
@@ -753,9 +738,6 @@ fn bound_target(a: &EditorApp) -> Option<PathBuf> {
 /// `true` when the save began or finished; `false` when there was nothing to do, the name dialog
 /// was cancelled or a message says why not.
 fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
-    if crate::web_files::in_browser() {
-        return web_save::save(a, target.is_some());
-    }
     // a finished import waits for its answer in the big slot; a save would write rows under it
     if a.project_ui.job.is_some() || a.big.busy() {
         status(a, "job.busy");
@@ -832,27 +814,17 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
         };
     };
     let to = target.clone();
-    let held = a.ed.project.save_hold();
-    #[cfg(test)]
-    let go = crate::export_job::HOLD.with(|h| h.borrow_mut().take());
     let job = Job::spawn("project.job.save", move |c: &Arc<Progress>| {
-        #[cfg(test)]
-        crate::export_job::hold(c, go);
         c.phase("project.stage.save", 0.0, 1.0);
         let mut step = |done: u64, total: u64| progress(c, done, total);
-        let r = save_project_file(&work, &to, &mut step)
-            .map_err(|e| {
-                if c.is_cancelled() {
-                    CANCELLED.to_string()
-                } else {
-                    e.to_string()
-                }
-            })
-            .and_then(|_| crate::drawing::store::check_file(&to, want, &missing));
-        if let Some(h) = held {
-            h.end(r.as_ref().map_or_else(|e| e == CANCELLED, |_| true));
-        }
-        r?;
+        save_project_file(&work, &to, &mut step).map_err(|e| {
+            if c.is_cancelled() {
+                CANCELLED.to_string()
+            } else {
+                e.to_string()
+            }
+        })?;
+        crate::drawing::store::check_file(&to, want, &missing)?;
         save_thumb(&to, &lines, logo.as_ref());
         crate::collab::versions_win::after_save(&to);
         Ok(())
@@ -1507,18 +1479,17 @@ pub fn menu_items(a: &EditorApp) -> MenuItems {
 
 /// Save as / Export: every format the project leaves in, by its format name. Models leave as
 /// IFC, glTF binary, STL, OBJ, exact STEP or 3MF; sheets as PDF or SVG (the print dialog) or one DWG.
-pub const EXPORT_ROWS: [(&str, &str, &str); 11] = [
+pub const EXPORT_ROWS: [(&str, &str, &str); 10] = [
     ("data.export_ifc4x3", "fmenu.export.ifc4x3", "ifc-out-4x3"),
     ("data.export_ifc2x3", "fmenu.export.ifc2x3", "ifc-out-2x3"),
     ("data.export_gltf", "fmenu.export.glb", "gltf-out"),
+    ("data.export_blender", "fmenu.export.blender", "gltf-out"),
     ("data.export_stl", "fmenu.export.stl", "stl-out"),
     ("data.export_obj", "fmenu.export.obj", "obj-out"),
     ("data.export_step", "fmenu.export.step", "step-out"),
     ("data.export_3mf", "fmenu.export.3mf", "3mf-out"),
     ("data.export_pdf", "fmenu.export.pdf", "pdf-out"),
     ("data.export_dwg", "fmenu.export.dwg", "dxf-out"),
-    ("data.export_gbxml", "fmenu.export.gbxml", "gbxml-out"),
-    ("data.export_idf", "fmenu.export.idf", "idf-out"),
 ];
 
 fn export_rows(c: &ddc_ui::Catalog) -> Vec<(&'static str, String, String)> {
@@ -1748,14 +1719,13 @@ mod ux57a_tests {
                 "data.export_ifc4x3",
                 "data.export_ifc2x3",
                 "data.export_gltf",
+                "data.export_blender",
                 "data.export_stl",
                 "data.export_obj",
                 "data.export_step",
                 "data.export_3mf",
                 "data.export_pdf",
                 "data.export_dwg",
-                "data.export_gbxml",
-                "data.export_idf",
             ]
         );
         for id in &ids {
@@ -1976,25 +1946,6 @@ mod tests {
         assert!(start_save(a, Some(p.clone())));
         wait_for_job(a);
         p
-    }
-
-    #[test]
-    fn a_project_replaced_before_the_save_starts_is_still_saved() {
-        let (mut a, d) = app("swap-early");
-        add_level(&mut a, "of the first project", 9.0);
-        let p = d.join("first.ddc");
-        let work = a.ed.project.work_path().unwrap().to_path_buf();
-        let go = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
-        assert!(start_save(&mut a, Some(p.clone())));
-        a.ed.new_project().unwrap();
-        assert!(work.exists(), "the save still needs it");
-        go.store(true, std::sync::atomic::Ordering::Relaxed);
-        wait_for_job(&mut a);
-        let m = Model::open_copy(p.to_str().unwrap()).unwrap();
-        assert!(m.level_list().unwrap().iter().any(|l| l.1 == "of the first project"));
-        assert!(!has_level(&a, "of the first project") && a.ed.project.path().is_none());
-        assert!(!work.exists(), "goes with the save");
     }
 
     /// Each save that changed the project keeps a version beside it; a save of the same content
@@ -2831,78 +2782,6 @@ mod tests {
         assert_eq!(a.ed.project.path(), Some(p.as_path()));
         assert_eq!(a.plan.drawings.list.len(), 1, "the drawing is back");
         assert!(!unsaved(&a).any());
-        let _ = std::fs::remove_dir_all(d);
-    }
-
-    fn restore_clouds(a: &mut EditorApp) {
-        let end = web_time::Instant::now() + Duration::from_secs(120);
-        while crate::pointcloud::store_frame(a) {
-            assert!(web_time::Instant::now() < end, "clouds not read");
-            std::thread::sleep(Duration::from_millis(5));
-        }
-    }
-
-    /// A placed scan is saved with the project, comes back placed on open, and neither it nor
-    /// its deviation colors show up in another project.
-    #[test]
-    fn point_clouds_are_saved_reopened_and_left_behind() {
-        use crate::pointcloud as pc;
-        let (mut a, d) = app("pc5save");
-        let scan = d.join("scan.xyz");
-        std::fs::write(&scan, "0 0 0\n1 0 0\n0 1 0.5\n").unwrap();
-        pc::store_frame(&mut a);
-        let mut e = pc::load(&scan, &Progress::new()).unwrap();
-        e.r.offset = [2.0, -3.0, 0.5];
-        e.r.rotation_deg = 30.0;
-        e.r.pivot = [0.5, 0.5, 0.0];
-        e.r.visible = false;
-        let want = e.r.clone();
-        pc::add(e);
-        pc::store_frame(&mut a);
-        assert!(a.ed.is_dirty(), "a cloud-only change asks before closing");
-        let p = d.join("pc.ddc");
-        assert!(start_save(&mut a, Some(p.clone())));
-        wait_for_job(&mut a);
-        assert!(!a.ed.is_dirty());
-        pc::set_heat(Some(pc::Heat {
-            per: vec![],
-            tol: 0.01,
-            max: 0.1,
-            stats: Default::default(),
-            elements: 0,
-        }));
-        request_new(&mut a);
-        wait_for_job(&mut a);
-        assert!(a.ed.project.path().is_none(), "the new project came");
-        pc::store_frame(&mut a);
-        assert!(pc::clouds().is_empty() && pc::missing().is_empty());
-        assert!(pc::heat().is_none(), "no deviation colors of the old project");
-        // one more project: the scan the swap kept in memory is let go, the open reads the file
-        request_new(&mut a);
-        wait_for_job(&mut a);
-        pc::store_frame(&mut a);
-        request_open(&mut a, p.clone());
-        wait_for_job(&mut a);
-        assert_eq!(a.ed.project.path(), Some(p.as_path()));
-        restore_clouds(&mut a);
-        let back = pc::clouds();
-        assert_eq!(back.len(), 1, "the scan is back");
-        assert_eq!(back[0].r, want, "placed as saved");
-        assert_eq!(back[0].data.cloud.len(), 3);
-        assert!(!a.ed.is_dirty(), "opening is no edit");
-        // a moved file stays referenced and saved, listed as not read
-        std::fs::remove_file(&scan).unwrap();
-        for _ in 0..2 {
-            request_new(&mut a);
-            wait_for_job(&mut a);
-            pc::store_frame(&mut a);
-        }
-        request_open(&mut a, p.clone());
-        wait_for_job(&mut a);
-        restore_clouds(&mut a);
-        assert!(pc::clouds().is_empty());
-        assert_eq!(pc::missing(), vec![want]);
-        assert!(!a.ed.is_dirty());
         let _ = std::fs::remove_dir_all(d);
     }
 

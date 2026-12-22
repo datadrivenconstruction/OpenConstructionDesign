@@ -2,6 +2,7 @@
  "data_export.web.saved": "Downloaded: {file}",
  "data_export.web.desktop": "Not available in the browser yet: use the desktop program",
  "data_export.gltf.empty": "Nothing to export: the model has no 3D elements",
+ "data_export.blender.title": "Export for Blender",
  "data_export.gltf.title": "Export glTF",
  "data_export.gltf.saved": "glTF saved: {path} ({nodes} elements, {meshes} meshes)",
  "data_export.gltf.partial": "glTF saved with {n} problems, some bodies may be missing: {path}",

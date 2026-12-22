@@ -2193,6 +2193,20 @@
   "priority": 3
  },
  {
+  "id": "data.export_blender",
+  "dialog": true,
+  "icon": "gltf-out",
+  "mnemonic": "XB",
+  "shortcuts": [],
+  "tab": "data",
+  "surfaces": [
+   "R"
+  ],
+  "stage": "M2",
+  "group": "exchange",
+  "priority": 3
+ },
+ {
   "id": "data.export_stl",
   "dialog": true,
   "icon": "stl-out",

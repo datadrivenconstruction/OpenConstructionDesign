@@ -41,6 +41,7 @@
  "cmd.data.check": "Comprobar con reglas",
  "cmd.data.clash": "Buscar colisiones",
  "cmd.data.classify": "Clasificaciones",
+ "cmd.data.export_blender": "Exportar para Blender (.glb)…",
  "cmd.data.export_gltf": "Exportar glTF…",
  "cmd.data.export_ifc": "Exportar IFC…",
  "cmd.data.export_ifc4": "Exportar IFC4…",

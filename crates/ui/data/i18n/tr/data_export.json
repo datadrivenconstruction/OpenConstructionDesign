@@ -1,5 +1,6 @@
 {
  "data_export.gltf.empty": "Dışa aktarılacak bir şey yok: model 3B öğe içermiyor",
+ "data_export.blender.title": "Blender için dışa aktarma",
  "data_export.gltf.title": "glTF dışa aktar",
  "data_export.gltf.saved": "glTF kaydedildi: {path} ({nodes} öğe, {meshes} ağ)",
  "data_export.gltf.partial": "glTF {n} sorunla kaydedildi, bazı gövdeler eksik olabilir: {path}",

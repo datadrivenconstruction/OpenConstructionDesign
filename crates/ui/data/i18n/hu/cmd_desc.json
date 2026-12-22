@@ -139,6 +139,7 @@
  "cmd.data.export_ifc4x3.desc": "Másolatot ment IFC4.3 (IFC4X3_ADD2) formátumban. Válaszd ki a célfájlt.",
  "cmd.data.export_ifc2x3.desc": "Másolatot ment IFC2x3 formátumban a régebbi szoftverekhez. Ebben a sémában nem íródnak ki a szerkezeti elemzési és vasalási adatok. Válaszd ki a célfájlt.",
  "cmd.data.export_pdf.desc": "Tervlapokat exportál PDF vagy SVG formátumban. Jelöld ki a tervlapokat és a célmappát.",
+ "cmd.data.export_blender.desc": "A 3D modellt .glb fájlként menti Blenderhez: PBR anyagok, az aktuális kamera, a nap és az ismétlődő elemek GPU-példányként. Válassza ki a célfájlt.",
  "cmd.data.export_gltf.desc": "A 3D modellt glTF formátumban menti megtekintéshez és megosztáshoz. Válaszd ki a célfájlt.",
  "cmd.data.table.desc": "Kiválasztott elemkészletet nyit meg táblázatként a paraméterek megtekintéséhez és szerkesztéséhez.",
  "cmd.data.compare.desc": "Összehasonlít két projektverziót, és 3D-ben mutatja a különbségeket. Válassz összehasonlítandó verziót.",

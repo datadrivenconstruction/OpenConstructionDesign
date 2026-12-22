@@ -41,6 +41,7 @@
  "cmd.data.check": "בדוק מול כללים",
  "cmd.data.clash": "מצא התנגשויות",
  "cmd.data.classify": "סיווגים",
+ "cmd.data.export_blender": "ייצוא ל-Blender (.glb)…",
  "cmd.data.export_gltf": "ייצוא glTF…",
  "cmd.data.export_stl": "ייצוא STL…",
  "cmd.data.export_obj": "ייצוא OBJ…",

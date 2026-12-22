@@ -1,5 +1,6 @@
 {
  "data_export.gltf.empty": "Eksportida pole midagi: mudelil pole 3D-elemente",
+ "data_export.blender.title": "Ekspordi Blenderisse",
  "data_export.gltf.title": "Ekspordi glTF",
  "data_export.gltf.saved": "glTF salvestatud: {path} ({nodes} elementi, {meshes} võrku)",
  "data_export.gltf.partial": "glTF salvestatud {n} probleemiga, osa kehi võib puududa: {path}",

@@ -1,5 +1,6 @@
 {
  "data_export.gltf.empty": "برآمد کرنے کو کچھ نہیں: ماڈل میں 3D عناصر نہیں ہیں",
+ "data_export.blender.title": "Blender کے لیے برآمد",
  "data_export.gltf.title": "glTF برآمد",
  "data_export.gltf.saved": "glTF محفوظ: {path} ({nodes} عناصر، {meshes} میشز)",
  "data_export.gltf.partial": "glTF {n} مسائل کے ساتھ محفوظ ہوا، کچھ باڈیز غائب ہو سکتی ہیں: {path}",

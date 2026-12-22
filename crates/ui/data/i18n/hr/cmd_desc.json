@@ -139,6 +139,7 @@
  "cmd.data.export_ifc4x3.desc": "Sprema kopiju kao IFC4.3 (IFC4X3_ADD2). Odaberite odredišnu datoteku.",
  "cmd.data.export_ifc2x3.desc": "Sprema kopiju kao IFC2x3 za starije programe. Konstrukcijska analiza i armiranje u ovoj shemi nisu zapisani. Odaberite odredišnu datoteku.",
  "cmd.data.export_pdf.desc": "Izvozi listove u PDF ili SVG. Odaberite listove i odredišnu mapu.",
+ "cmd.data.export_blender.desc": "Sprema 3D model kao .glb za Blender: PBR materijale, trenutnu kameru, sunce i ponovljene dijelove kao GPU instance. Odaberite odredišnu datoteku.",
  "cmd.data.export_gltf.desc": "Sprema 3D model kao glTF za pregled i dijeljenje. Odaberite odredišnu datoteku.",
  "cmd.data.table.desc": "Otvara odabrani skup elemenata kao tablicu za pregled i uređivanje parametara.",
  "cmd.data.compare.desc": "Uspoređuje dvije verzije projekta i prikazuje razlike u 3D. Odaberite verziju za usporedbu.",

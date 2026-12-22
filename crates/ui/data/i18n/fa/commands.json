@@ -41,6 +41,7 @@
  "cmd.data.check": "بررسی بر اساس قواعد",
  "cmd.data.clash": "یافتن برخوردها",
  "cmd.data.classify": "رده‌بندی‌ها",
+ "cmd.data.export_blender": "خروجی برای Blender (.glb)…",
  "cmd.data.export_gltf": "خروجی glTF…",
  "cmd.data.export_stl": "خروجی STL…",
  "cmd.data.export_obj": "خروجی OBJ…",

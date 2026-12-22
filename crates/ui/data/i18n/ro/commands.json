@@ -41,6 +41,7 @@
  "cmd.data.check": "Verifică după reguli",
  "cmd.data.clash": "Găsește coliziuni",
  "cmd.data.classify": "Clasificări",
+ "cmd.data.export_blender": "Exportă pentru Blender (.glb)…",
  "cmd.data.export_gltf": "Exportă glTF…",
  "cmd.data.export_stl": "Export STL…",
  "cmd.data.export_obj": "Export OBJ…",

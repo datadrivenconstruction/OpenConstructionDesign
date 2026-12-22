@@ -41,6 +41,7 @@
  "cmd.data.check": "Έλεγχος με κανόνες",
  "cmd.data.clash": "Εύρεση συγκρούσεων",
  "cmd.data.classify": "Ταξινομήσεις",
+ "cmd.data.export_blender": "Εξαγωγή για Blender (.glb)…",
  "cmd.data.export_gltf": "Εξαγωγή glTF…",
  "cmd.data.export_stl": "Εξαγωγή STL…",
  "cmd.data.export_obj": "Εξαγωγή OBJ…",

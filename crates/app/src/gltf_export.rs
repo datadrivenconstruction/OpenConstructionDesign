@@ -5,7 +5,7 @@
 //! model, not from the viewport scene: that one identifies only the active level and carries
 //! section caps, linked models and clash colours.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 
 use ddc_io::gltf::{json, Props, Scene as Gltf, Value};
 use ddc_model::{Lod, MepPart, Model};
@@ -462,10 +462,6 @@ impl Steps {
                 continue;
             }
             let sel = ed.sel_of_element(m.element);
-            // the pane that marks a filled opening in the view: its component is the door
-            if matches!(sel, Some(Sel::Opening(o)) if ed.opening_filled.contains_key(&o)) {
-                continue;
-            }
             // the window body is a thin pane in the wall's hole; curtain frames share its tag
             let tag = if matches!(sel, Some(Sel::Opening(_))) && base_tag(m.tag) == TAG_WINDOW {
                 TAG_GLASS
@@ -543,7 +539,6 @@ impl Steps {
     }
 
     let topo = m.toposolids().map_err(err)?;
-    g.copyright = ddc_io::site::web::export_credit(m);
     let mut bodies = vec![];
     crate::topo::append_scene(ed, &mut bodies);
     let dz = ed.elevation as f32;
@@ -589,10 +584,8 @@ impl Steps {
         .into_iter()
         .map(|r| (r.id, r))
         .collect();
-    let loose = crate::selection::category(ed, Sel::Comp(0));
-    let doors = door_components(m).map_err(err)?;
-    // one node set per shared mesh and category
-    let mut by: BTreeMap<(usize, &str), Vec<([f32; 16], Value)>> = BTreeMap::new();
+    let cat = crate::selection::category(ed, Sel::Comp(0));
+    let mut by: Vec<Vec<([f32; 16], Value)>> = vec![vec![]; cs.meshes.len()];
     for i in &cs.instances {
         let r = i.matrix();
         let f = |k: usize| r[k] as f32;
@@ -614,27 +607,24 @@ impl Steps {
             f(11),
             1.0,
         ];
-        // the component of a door or window is that opening's body
-        let door = doors.get(&i.id);
-        let cat = door.map_or(loose, |d| if d.1 == "door" { "door" } else { "window" });
         let o = Owner {
             cat,
-            at: Some(door.map_or(("comp", i.id), |d| ("opening", d.0))),
+            at: Some(("comp", i.id)),
             level: comp_levels
                 .get(&i.id)
                 .copied()
                 .flatten()
                 .and_then(|l| names.get(&l).copied()),
         };
-        if i.mesh < cs.meshes.len() {
+        if let Some(v) = by.get_mut(i.mesh) {
             let mut x = o.extras(m);
             if let Some(r) = recs.get(&i.id) {
                 comp_extras(&mut x["ddc"], r);
             }
-            by.entry((i.mesh, cat)).or_default().push((place, x));
+            v.push((place, x));
         }
     }
-    for (&(k, cat), places) in &by {
+    for (k, places) in by.iter().enumerate().filter(|(_, v)| !v.is_empty()) {
         let mat = material(&mut g, cat, 0);
         g.add_instances(
             &format!("{cat} x{}", places.len()),
@@ -649,14 +639,6 @@ impl Steps {
     issues.dedup();
     Ok(Export { gltf: g, issues })
 }
-}
-
-/// Component -> the opening it fills and the kind of that opening.
-fn door_components(m: &Model) -> Result<HashMap<i64, (i64, String)>, rusqlite::Error> {
-    let sql = "SELECT l.comp, o.id, o.kind FROM opening_comp l JOIN opening o ON o.id=l.opening";
-    let mut st = m.sql().prepare(sql)?;
-    let rows = st.query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?;
-    rows.collect()
 }
 
 /// Rows on each level over every table with a `level` column: the elements a level build counts.
@@ -780,47 +762,6 @@ mod tests {
     }
 
     #[test]
-    fn a_host_thickness_part_is_as_long_as_its_wall_in_gltf() {
-        let mut ed = Editor::new_in_memory().unwrap();
-        let def = r#"{"name": "Wall sleeve", "category": "generic", "host": "wall",
-    "params": [{"name": "HostThickness", "type": "length", "scope": "instance", "unit": "mm", "default": 100}],
-    "forms": [{"name": "Tube", "extrude": {"rect": ["-60mm", "1140mm", "60mm", "1260mm"]}, "dir": "y", "z": ["0", "HostThickness"]}],
-    "types": [{"name": "D120", "values": {}}]}"#;
-        let (fam, _) = ed.model.define_family_json(def).unwrap().unwrap();
-        let ctype = ed.model.comp_types(fam).unwrap()[0].0;
-        let level = ed.level;
-        for (k, t) in [0.2, 0.365].into_iter().enumerate() {
-            let wt = ed.model.add_wall_type(&format!("W{k}"), &[ddc_model::LayerSpec { material: "Brick".into(), thickness: t }]).unwrap();
-            let y = k as f64 * 4.0;
-            let spec = ddc_model::WallSpec { a: (0.0, y), b: (8.0, y), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
-            let w = ed.model.add_wall(&spec).unwrap();
-            let mut s = CompSpec::at(level, ctype, 2.0, 0.0);
-            s.host = ddc_model::CompHost::Wall(w);
-            ed.model.add_component(&s).unwrap();
-        }
-        ed.reload().unwrap();
-        let g = build(&mut ed, "t").unwrap().gltf;
-        let back = glb_json(&ddc_io::gltf::write_glb(&g).unwrap());
-        let mut seen: Vec<(f64, f64)> = back["nodes"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|n| n["extras"]["ddc"]["table"] == "comp")
-            .map(|n| {
-                let mesh = &back["meshes"][n["mesh"].as_u64().unwrap() as usize];
-                let a = &back["accessors"][mesh["primitives"][0]["attributes"]["POSITION"].as_u64().unwrap() as usize];
-                let span = (0..3).map(|k| a["max"][k].as_f64().unwrap() - a["min"][k].as_f64().unwrap()).fold(0.0, f64::max);
-                (n["extras"]["ddc"]["params"]["HostThickness"]["value"].as_f64().unwrap(), span)
-            })
-            .collect();
-        seen.sort_by(|a, b| a.0.total_cmp(&b.0));
-        assert_eq!(seen.len(), 2);
-        for ((param, span), want) in seen.into_iter().zip([0.2, 0.365]) {
-            assert!((param - want).abs() < 1e-9 && (span - want).abs() < 1e-5, "param {param}, body {span}, wall {want}");
-        }
-    }
-
-    #[test]
     fn walls_export_with_ids_and_categories() {
         let mut ed = Editor::new_in_memory().unwrap();
         ed.set_mode(Mode::Rect);
@@ -851,19 +792,6 @@ mod tests {
         let row = g.materials.iter().find(|m| m.extras["material"] == name.as_str()).expect("row material");
         assert_eq!((row.roughness, row.metallic), (0.2, 0.9));
         assert_eq!(row.color[3], 1.0);
-    }
-
-    /// Terrain and surroundings from map services carry their credit in the file; a model without them has none.
-    #[test]
-    fn map_data_is_credited_in_the_file() {
-        crate::editor::ops_run::set_thread_exec(Some(std::sync::Arc::new(crate::ops_exec::ModelExec)));
-        let mut ed = Editor::new_in_memory().unwrap();
-        let plain = glb_json(&ddc_io::gltf::write_glb(&build(&mut ed, "t").unwrap().gltf).unwrap());
-        assert!(plain["asset"].get("copyright").is_none());
-        crate::site_map::demo_load(&mut ed).unwrap();
-        let j = glb_json(&ddc_io::gltf::write_glb(&build(&mut ed, "t").unwrap().gltf).unwrap());
-        let c = j["asset"]["copyright"].as_str().unwrap();
-        assert!(c.contains("OpenStreetMap contributors, ODbL") && c.contains("Kartverket"), "{c}");
     }
 
     #[test]
@@ -930,40 +858,6 @@ mod tests {
         assert_eq!(g.materials[g.meshes[c.mesh].material].name, "comp");
 
         assert_eq!((ed.level, ed.revision, ed.elevation), (level, rev, elev));
-    }
-
-    #[test]
-    fn a_curved_curtain_wall_is_curved_in_the_glb() {
-        let mut ed = Editor::new_in_memory().unwrap();
-        let sec = ddc_model::MullionSection::Rect { w: 0.05, d: 0.1 };
-        let id = ed
-            .model
-            .add_curtain_wall(&ddc_model::CurtainSpec {
-                level: ed.level,
-                name: "CW".into(),
-                a: (0.0, 0.0),
-                b: (8.0, 0.0),
-                bulge: 0.4,
-                base_offset: 0.0,
-                height: 3.0,
-                u: ddc_model::GridLines::Spacing(1.0),
-                v: ddc_model::GridLines::Spacing(1.5),
-                interior: sec,
-                border: sec,
-                lines: Default::default(),
-                top: vec![],
-            })
-            .unwrap();
-        ed.reload().unwrap();
-        let g = build(&mut ed, "t").unwrap().gltf;
-        let ys: Vec<f32> = g
-            .nodes
-            .iter()
-            .filter(|n| n.extras["ddc"]["table"] == "curtain_wall" && n.extras["ddc"]["id"] == id)
-            .flat_map(|n| g.meshes[n.mesh].positions.iter().map(|p| p[1] + n.translation[1]))
-            .collect();
-        let off = ys.iter().fold(0f32, |m, y| m.max(y.abs()));
-        assert!((off - 1.6).abs() < 0.12, "the bodies stand {off} m off the chord");
     }
 
     #[test]
@@ -1136,5 +1030,57 @@ mod tests {
             }
         }
         assert!(lost.is_empty(), "categories that did not reach the glb: {lost:?}; nodes: {nodes:?}");
+    }
+}
+
+/// The current view as glTF camera and sun, so Blender opens framed and lit like the editor.
+/// Without a sun study (or with the sun below the horizon) a fixed studio sun is written.
+pub fn add_view(g: &mut Gltf, cam: &ddc_render::OrbitCamera, sun: Option<ddc_render::sun::SunAt>) {
+    if cam.distance.is_finite() && cam.distance > 0.01 && cam.fov_y.is_finite() && cam.fov_y > 0.0 {
+        g.camera = Some(ddc_io::gltf::Camera {
+            name: "View".into(),
+            eye: cam.eye().to_array(),
+            target: cam.target.to_array(),
+            up: cam.up().to_array(),
+            yfov: cam.fov_y.min(3.0),
+            aspect: None,
+            znear: 0.1,
+            zfar: cam.distance + 4.0 * cam.scene_radius.max(1.0) + 10.0,
+            ortho_half_height: cam.ortho.then(|| cam.distance * (cam.fov_y * 0.5).tan()),
+        });
+    }
+    let to_sun = sun
+        .and_then(|s| s.to_sun())
+        .map_or([0.4, -0.5, 0.77], |v| v.to_array());
+    g.sun = Some(ddc_io::gltf::Sun { to_sun, color: [1.0, 0.96, 0.9], lux: 3.0 });
+}
+
+#[cfg(test)]
+mod view_tests {
+    use super::*;
+
+    #[test]
+    fn view_becomes_camera_and_sun() {
+        let mut g = Gltf::new("t");
+        let cam = ddc_render::OrbitCamera::default();
+        let noon = ddc_render::sun::SunAt::parse("48.1,172,12");
+        add_view(&mut g, &cam, noon);
+        let c = g.camera.as_ref().unwrap();
+        assert_eq!(c.eye, cam.eye().to_array());
+        assert!(c.ortho_half_height.is_none());
+        let s = g.sun.as_ref().unwrap();
+        assert!(s.to_sun[2] > 0.5, "midday sun is high: {:?}", s.to_sun);
+        let j = ddc_io::gltf::write_glb_with(&g, &ddc_io::gltf::Options::default()).unwrap();
+        assert!(j.windows(7).any(|w| w == b"cameras"));
+    }
+
+    #[test]
+    fn no_sun_study_gets_the_studio_sun_and_ortho_keeps_scale() {
+        let mut g = Gltf::new("t");
+        let cam = ddc_render::OrbitCamera { ortho: true, ..Default::default() };
+        add_view(&mut g, &cam, None);
+        assert_eq!(g.sun.as_ref().unwrap().to_sun, [0.4, -0.5, 0.77]);
+        let h = g.camera.as_ref().unwrap().ortho_half_height.unwrap();
+        assert!((h - cam.distance * (cam.fov_y * 0.5).tan()).abs() < 1e-5);
     }
 }

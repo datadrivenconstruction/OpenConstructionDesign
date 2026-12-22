@@ -41,6 +41,7 @@
  "cmd.data.check": "Kontrollera mot regler",
  "cmd.data.clash": "Hitta kollisioner",
  "cmd.data.classify": "Klassificeringar",
+ "cmd.data.export_blender": "Exportera för Blender (.glb)…",
  "cmd.data.export_gltf": "Exportera glTF…",
  "cmd.data.export_stl": "Exportera STL…",
  "cmd.data.export_obj": "Exportera OBJ…",
