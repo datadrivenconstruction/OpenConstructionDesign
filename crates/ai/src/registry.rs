@@ -389,6 +389,9 @@ impl CmdError {
         if whole.len() <= max {
             return whole;
         }
+        if let Some(once) = self.detail_once().filter(|t| t.len() <= max) {
+            return once;
+        }
         for keep in [800, 600, 400, 200, 100, 40] {
             let short = self.shortened(keep).wire_text();
             if short.len() <= max {
@@ -399,6 +402,21 @@ impl CmdError {
         least.suggested = None;
         least.refs.truncate(4);
         least.wire_text()
+    }
+
+    /// A refusal whose detail is the message says it three times (`error`, `reason`, `detail`),
+    /// so a long one would be cut in all three. This form keeps the detail whole once and the two
+    /// flat copies short; `None` when the detail is not the message or the message is short.
+    fn detail_once(&self) -> Option<String> {
+        let mut r = self.refusal();
+        if r.detail.as_deref() != Some(self.message.as_str()) || self.message.chars().count() <= MAX_ONCE_KEEP {
+            return None;
+        }
+        let mut e = self.clone();
+        e.message = format!("{} (whole in refused.detail)", cut(&self.message, MAX_ONCE_KEEP));
+        r.detail = Some(self.message.clone());
+        e.refusal = Some(r);
+        Some(e.wire_text())
     }
 
     /// Every free text cut to `keep` characters; codes, commands and the corrected call stay.
@@ -458,6 +476,9 @@ impl CmdError {
 }
 
 /// At most `keep` characters and a mark that says how many were cut.
+/// Characters of the flat copies of a message that the refusal's detail carries whole.
+const MAX_ONCE_KEEP: usize = limits::REFUSAL_ONCE.us();
+
 pub(crate) fn cut(text: &str, keep: usize) -> String {
     match text.char_indices().nth(keep) {
         None => text.to_string(),
@@ -906,6 +927,31 @@ mod error_size_tests {
             let args = &v["suggested_args"];
             assert!(args.is_null() || *args == long(c).suggested.unwrap(), "{args}");
         }
+    }
+
+    /// A long typed refusal (a family draft's findings) is read by the model as JSON: it must
+    /// arrive whole once, not cut to the same first 800 characters three times.
+    #[test]
+    fn a_refusal_detail_that_repeats_the_message_arrives_whole_once() {
+        let findings: Vec<J> = (0..12)
+            .map(|i| json!({"code": "unknown_ref", "lines": [i + 4], "msg": format!("unknown name 'LegInset{i}' in rect"), "hint": "declare it with param or ref"}))
+            .collect();
+        let detail = json!({"findings": findings, "note": "Fix these findings: call family_draft with patch: [only the corrected statement lines]"}).to_string();
+        assert!(detail.len() > 1300 && detail.len() < 2500, "{}", detail.len());
+        let e = CmdError::from_text(&refusal::wire(&refusal::of(RefusalCode::DraftInvalid).detail(detail.clone())));
+        let t = e.to_text();
+        assert!(t.len() <= limits::ERROR_REPLY.us(), "{} bytes", t.len());
+        let v: J = serde_json::from_str(&t).unwrap();
+        assert_eq!(v["refused"]["detail"], detail.as_str(), "{t}");
+        assert_eq!(v["refused"]["code"], "draft_invalid");
+        for k in ["error", "reason"] {
+            let s = v[k].as_str().unwrap();
+            assert!(s.ends_with("(whole in refused.detail)") && s.starts_with("{\"findings\""), "{k}: {s}");
+        }
+        assert!(t.rfind(REFUSED_KEY).is_some(), "refused stays last");
+        // a detail that is not the message, or a short one, keeps the old form
+        let short = CmdError::from_text(&refusal::wire(&refusal::of(RefusalCode::DraftInvalid).detail("x")));
+        assert_eq!(short.to_text(), short.wire_text());
     }
 
     #[test]

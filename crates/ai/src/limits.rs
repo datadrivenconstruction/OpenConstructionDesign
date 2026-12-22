@@ -242,6 +242,8 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/fmt.rs::ERROR_MAX"];
     ERROR_REPLY = "error_reply", 3600, Bytes, G, "a whole error reply stays cheap to read",
         tools: [], doc: "", src: [];
+    REFUSAL_ONCE = "refusal_once", 200, Chars, G, "a refusal whose detail repeats its message keeps the detail whole and the two copies this short",
+        tools: [], doc: "", src: ["ai/src/registry.rs::MAX_ONCE_KEEP"];
     ATTACH_READ_PAGES = "attach_read_pages", 10, Count, G, "one reply stays small enough to read",
         tools: ["attachments_read"], doc: "at most {n} pages per call; ask for the next", src: ["app/src/ai/attach.rs::MAX_READ_PAGES"];
     ATTACH_READ_ROWS = "attach_read_rows", 500, Count, G, "one reply stays small enough to read",
