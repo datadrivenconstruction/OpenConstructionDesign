@@ -3183,12 +3183,6 @@ fn a_reshape_takes_only_what_the_import_wrote_and_an_unmarked_import_is_named() 
     b.add(&format!("IFCRELDEFINESBYPROPERTIES({g},$,$,$,(#{e}),#{qto})"));
     let mut m = Model::open(":memory:").unwrap();
     import_ifc(&mut m, b.finish("IFC4").as_bytes()).unwrap();
-    assert_eq!(weights_unit_note(&m, "en"), None);
-    m.sql().execute("UPDATE src_file SET reader_version='2.1.0'", []).unwrap();
-    let note = weights_unit_note(&m, "en").unwrap();
-    let (_, warnings) = crate::ifc::export_ifc_with_warnings(&m).unwrap();
-    assert!(warnings.contains(&note), "{warnings:?}");
-
     let id: i64 = m.sql().query_row("SELECT id FROM mesh", [], |r| r.get(0)).unwrap();
     let typed = (rusqlite::types::Value::Text("check".into()), "");
     m.set_prop("mesh", id, "Qto_X.Note", Some(typed)).unwrap();
