@@ -951,6 +951,55 @@ impl Bodies {
         (best < near).then(|| r.at(best))
     }
 
+    /// Triangles that can hide a point within `r` px of the cursor: those of element bodies whose
+    /// screen box comes that close.
+    pub fn near_tris(&self, scene: &Scene, cam: &Cam, pos: Pos2, r: f32, q: &Query, skip: &[usize]) -> Vec<[Vec3; 3]> {
+        let at = Rect::from_center_size(pos, egui::Vec2::splat(2.0 * r));
+        let near = |pts: &[Vec3]| {
+            let mut b = Rect::NOTHING;
+            for &p in pts {
+                // a corner behind the camera has no screen position: keep
+                let Some(s) = cam.to_screen(p) else {
+                    return true;
+                };
+                b.extend_with(s);
+            }
+            b.intersects(at)
+        };
+        let ndc = |p: Pos2| {
+            let c = cam.rect;
+            (
+                (p.x - c.min.x) / c.width().max(1.0) * 2.0 - 1.0,
+                1.0 - (p.y - c.min.y) / c.height().max(1.0) * 2.0,
+            )
+        };
+        let (a, b) = (ndc(at.min), ndc(at.max));
+        let (lo, hi) = ((a.0.min(b.0), a.1.min(b.1)), (a.0.max(b.0), a.1.max(b.1)));
+        let mut out = vec![];
+        for i in self.cands(scene, q, |ix| ix.in_screen_rect(&cam.vp, lo, hi, false)) {
+            let body = &self.list[i];
+            if skip.contains(&i) || body.rank > 0 || body.target.is_some_and(is_grid) {
+                continue;
+            }
+            let (min, max) = (body.aabb.min, body.aabb.max);
+            let corners: [Vec3; 8] = std::array::from_fn(|k| {
+                Vec3::new(
+                    if k & 1 == 0 { min.x } else { max.x },
+                    if k & 2 == 0 { min.y } else { max.y },
+                    if k & 4 == 0 { min.z } else { max.z },
+                )
+            });
+            if near(&corners) {
+                body.for_tris(scene, |t| {
+                    if near(&t) {
+                        out.push(t);
+                    }
+                });
+            }
+        }
+        out
+    }
+
     /// Screen box: window needs the body fully inside, crossing needs only a touch.
     pub fn in_box(&self, scene: &Scene, cam: &Cam, r: Rect, crossing: bool) -> Vec<Target> {
         self.in_box_in(scene, cam, r, crossing, &ALL)

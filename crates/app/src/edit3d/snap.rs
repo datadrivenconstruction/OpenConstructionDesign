@@ -10,7 +10,7 @@
 //! Point clouds add the scan point under the cursor and the face fitted through the scan there.
 
 use ddc_render::glam::Vec3;
-use ddc_render::pick::ray_aabb;
+use ddc_render::pick::{ray_aabb, ray_triangle};
 use ddc_render::{Aabb, Scene};
 use egui::Pos2;
 
@@ -187,6 +187,8 @@ pub struct Input<'a> {
 }
 
 pub const RADIUS: f32 = 12.0;
+/// A point this far behind a surface, m, is hidden by it (the slack of a tessellated face).
+pub const HIDDEN_TOL: f32 = 0.02;
 const NEAR_BODIES: usize = 12;
 const NEAR_EDGES: usize = 64;
 
@@ -214,12 +216,21 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
         })
         .copied()
         .collect();
-    // depth of the visible face: points beyond it are not taken (except axes and the plane)
-    let front = hits.iter().map(|h| h.t).fold(f32::INFINITY, f32::min);
     let q = inp.query;
+    // a point is taken only when nothing lies between it and the eye (axes and the plane excepted)
+    let cover = bodies.near_tris(scene, cam, inp.pos, inp.radius, &q, inp.exclude);
     let visible = |p: Vec3| {
-        let d = (p - ray.origin).dot(ray.dir);
-        !(d > front * 1.02 + 0.05) && q.keeps(p)
+        if cam.px_dist(p, inp.pos) > inp.radius || !q.keeps(p) {
+            return false;
+        }
+        let Some(at) = cam.to_screen(p) else {
+            return false;
+        };
+        let r = cam.ray(at);
+        let depth = (p - r.origin).dot(r.dir) - HIDDEN_TOL;
+        !cover.iter().any(|&[a, b, c]| {
+            ray_triangle(&r, a, b, c).is_some_and(|t| t < depth && q.keeps(r.at(t)))
+        })
     };
     let push = |out: &mut Vec<Snap>, kind: SnapKind, p: Vec3| {
         if !inp.mask.has(kind) {
@@ -295,7 +306,7 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
                 tag(&mut out, n, Feat::Mid);
             }
             let q = ray_segment(&ray, a, b);
-            if visible(q) && cam.px_dist(q, inp.pos) <= inp.radius {
+            if visible(q) {
                 let n = out.len();
                 push(&mut out, SnapKind::Edge, q);
                 tag(&mut out, n, Feat::Line);

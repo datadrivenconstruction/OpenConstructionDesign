@@ -129,6 +129,24 @@ fn hidden_and_see_through_walls_are_not_measured() {
     }
 }
 
+/// A corner behind the face under the cursor is not snapped, however close to it on screen.
+#[test]
+fn corners_behind_a_face_are_not_snapped() {
+    // a second wall 3 cm behind the first one's far face: within 2 % of the camera distance
+    let mut r = Rig::new(&[((0.0, 0.0), (6.0, 0.0))], Mode::Distance);
+    let (h, t) = r.wall_size();
+    r.ed.commit_walls(vec![(v2(1.0, 2.0 * t + 0.03), v2(5.0, 2.0 * t + 0.03))]);
+    r.ed.selection.clear();
+    r.view.camera.yaw = -std::f32::consts::FRAC_PI_2;
+    r.view.camera.pitch = 0.0;
+    r.compose();
+    // the low corner of the wall behind, seen through the front wall
+    let hidden = [1.0, t + 0.03, 0.0];
+    r.hover([hidden[0], -t, 0.02]);
+    let got = r.view.e3.snap.expect("a snap on the front face");
+    assert!(f64::from(got.p.y) < -t + 0.01, "{got:?} (wall height {h})");
+}
+
 #[test]
 fn distance_is_between_the_clicked_points() {
     let mut r = Rig::new(&PAIR, Mode::Distance);
