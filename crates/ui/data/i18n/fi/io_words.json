@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "KESKENERÄINEN: yhteissummasta puuttuu {n} materiaalia, joilla ei ole käyttökelpoista hintaa: {list}. {pct} % tilavuudesta on hinnoiteltu.",
  "io.w.est_status": "Arvion tila",
  "io.w.est_priced_pct": "Hinnoiteltu tilavuus, %",
- "io.w.est_part_unpriced": "{n} / {of} kerrosta ilman hintaa"
+ "io.w.est_part_unpriced": "{n} / {of} kerrosta ilman hintaa",
+ "io.w.fixed_point": "kiinteä piste"
 }

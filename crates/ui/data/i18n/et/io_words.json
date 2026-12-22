@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "POOLIK: kokkuvõttest jäävad välja {n} materjal(i) ilma kasutatava määrata: {list}. Hinnastatud on {pct} % mahust.",
  "io.w.est_status": "Hinnangu olek",
  "io.w.est_priced_pct": "Hinnastatud maht, %",
- "io.w.est_part_unpriced": "{n} / {of} kihti ilma määrata"
+ "io.w.est_part_unpriced": "{n} / {of} kihti ilma määrata",
+ "io.w.fixed_point": "fikseeritud punkt"
 }

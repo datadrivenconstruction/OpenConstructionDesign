@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "INCOMPLETE: the total leaves out {n} material(s) without a usable rate: {list}. {pct} % of the volume is priced.",
  "io.w.est_status": "Estimate status",
  "io.w.est_priced_pct": "Volume priced, %",
- "io.w.est_part_unpriced": "{n} of {of} layers without a rate"
+ "io.w.est_part_unpriced": "{n} of {of} layers without a rate",
+ "io.w.fixed_point": "fixed point"
 }

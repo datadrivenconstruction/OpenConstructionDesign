@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "ناکامل: جمع کل {n} مصالح بدون نرخ قابل استفاده را کنار گذاشته است: {list}. {pct} % حجم قیمت‌گذاری شده است.",
  "io.w.est_status": "وضعیت برآورد",
  "io.w.est_priced_pct": "حجم قیمت‌گذاری‌شده، %",
- "io.w.est_part_unpriced": "{n} از {of} لایه بدون نرخ"
+ "io.w.est_part_unpriced": "{n} از {of} لایه بدون نرخ",
+ "io.w.fixed_point": "نقطه ثابت"
 }

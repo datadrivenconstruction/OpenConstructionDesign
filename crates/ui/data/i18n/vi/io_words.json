@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "CHƯA ĐẦY ĐỦ: tổng bỏ qua {n} vật liệu không có đơn giá dùng được: {list}. {pct} % khối lượng đã có giá.",
  "io.w.est_status": "Trạng thái dự toán",
  "io.w.est_priced_pct": "Khối lượng đã có giá, %",
- "io.w.est_part_unpriced": "{n} / {of} lớp chưa có đơn giá"
+ "io.w.est_part_unpriced": "{n} / {of} lớp chưa có đơn giá",
+ "io.w.fixed_point": "điểm cố định"
 }

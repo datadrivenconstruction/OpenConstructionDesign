@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "ONVOLLEDIG: het totaal laat {n} materiaal/materialen zonder bruikbaar tarief weg: {list}. {pct} % van het volume is geprijsd.",
  "io.w.est_status": "Status raming",
  "io.w.est_priced_pct": "Volume geprijsd, %",
- "io.w.est_part_unpriced": "{n} van {of} lagen zonder tarief"
+ "io.w.est_part_unpriced": "{n} van {of} lagen zonder tarief",
+ "io.w.fixed_point": "vast punt"
 }

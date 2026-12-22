@@ -320,13 +320,22 @@ pub fn measure_text(value: Option<f64>, unit: &str, reason: &str, u: LengthUnits
     }
 }
 
+/// "fixed point" in the sheet's document language.
+fn fixed_word(words: Option<&dyn Fn(&str) -> String>) -> String {
+    const KEY: &str = "io.w.fixed_point";
+    words
+        .map(|w| w(KEY))
+        .filter(|s| !s.is_empty() && s != KEY)
+        .unwrap_or_else(|| crate::words::text("en", KEY))
+}
+
 /// The sheet text of a saved measurement, marked when it does not follow the elements.
-pub fn measure_label(value: Option<f64>, unit: &str, reason: &str, follows: bool, u: LengthUnits) -> String {
+pub fn measure_label(value: Option<f64>, unit: &str, reason: &str, follows: bool, u: LengthUnits, mark: &str) -> String {
     let s = measure_text(value, unit, reason, u);
     if follows {
         s
     } else {
-        format!("{s} (fixed point)")
+        format!("{s} ({mark})")
     }
 }
 
@@ -1141,7 +1150,7 @@ pub fn compose_stamped(
                     if (pa[0] - pb[0]).abs() + (pa[1] - pb[1]).abs() > 1e-9 {
                         pen.line(vec![pa, pb], false, wt.dim, DIMS);
                     }
-                    let s = measure_label(*value, unit, reason, *follows, spec.units);
+                    let s = measure_label(*value, unit, reason, *follows, spec.units, &fixed_word(spec.words));
                     let th = wt.dim_text;
                     let mid = [(pa[0] + pb[0]) / 2.0, (pa[1] + pb[1]) / 2.0];
                     pen.text([mid[0] - text_w(&s, th) / 2.0, mid[1] + num(&dim, "text_gap")], th, 0.0, &s, DIMS);

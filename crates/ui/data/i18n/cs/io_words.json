@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "NEÚPLNÉ: součet vynechává {n} materiál(ů) bez použitelné sazby: {list}. Oceněno je {pct} % objemu.",
  "io.w.est_status": "Stav rozpočtu",
  "io.w.est_priced_pct": "Oceněný objem, %",
- "io.w.est_part_unpriced": "{n} z {of} vrstev bez sazby"
+ "io.w.est_part_unpriced": "{n} z {of} vrstev bez sazby",
+ "io.w.fixed_point": "pevný bod"
 }

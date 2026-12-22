@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "НЕПОВНИЙ: у підсумку не враховано {n} матеріал(ів) без придатної ставки: {list}. Оцінено {pct} % обсягу.",
  "io.w.est_status": "Стан кошторису",
  "io.w.est_priced_pct": "Оцінений обсяг, %",
- "io.w.est_part_unpriced": "{n} із {of} шарів без ставки"
+ "io.w.est_part_unpriced": "{n} із {of} шарів без ставки",
+ "io.w.fixed_point": "фіксована точка"
 }

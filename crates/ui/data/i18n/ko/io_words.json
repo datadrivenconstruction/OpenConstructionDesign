@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "미완료: 사용 가능한 단가가 없는 재료 {n}개가 합계에서 빠집니다: {list}. 체적의 {pct} %가 산정되었습니다.",
  "io.w.est_status": "산출 상태",
  "io.w.est_priced_pct": "산정된 체적, %",
- "io.w.est_part_unpriced": "레이어 {of}개 중 {n}개 단가 없음"
+ "io.w.est_part_unpriced": "레이어 {of}개 중 {n}개 단가 없음",
+ "io.w.fixed_point": "고정점"
 }

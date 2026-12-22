@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "TO'LIQ EMAS: jami foydalanish mumkin bo'lgan stavkasi bo'lmagan {n} ta material tashlab ketilgan: {list}. Hajmning {pct} % narxlangan.",
  "io.w.est_status": "Smeta holati",
  "io.w.est_priced_pct": "Narxlangan hajm, %",
- "io.w.est_part_unpriced": "{of} ta qatlamdan {n} tasida stavka yo'q"
+ "io.w.est_part_unpriced": "{of} ta qatlamdan {n} tasida stavka yo'q",
+ "io.w.fixed_point": "qo'zg'almas nuqta"
 }

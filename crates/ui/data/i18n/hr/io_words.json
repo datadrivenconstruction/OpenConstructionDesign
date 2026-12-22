@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "NEPOTPUNO: ukupno izostavlja {n} materijal(a) bez upotrebljive cijene: {list}. {pct} % volumena je ocijenjeno.",
  "io.w.est_status": "Stanje predmjera",
  "io.w.est_priced_pct": "Ocijenjeni volumen, %",
- "io.w.est_part_unpriced": "{n} od {of} slojeva bez cijene"
+ "io.w.est_part_unpriced": "{n} od {of} slojeva bez cijene",
+ "io.w.fixed_point": "fiksna točka"
 }

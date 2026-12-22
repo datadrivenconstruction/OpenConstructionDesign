@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "INCOMPLETO: il totale esclude {n} materiale/i senza una tariffa utilizzabile: {list}. Il {pct} % del volume è valorizzato.",
  "io.w.est_status": "Stato del computo",
  "io.w.est_priced_pct": "Volume valorizzato, %",
- "io.w.est_part_unpriced": "{n} strati su {of} senza tariffa"
+ "io.w.est_part_unpriced": "{n} strati su {of} senza tariffa",
+ "io.w.fixed_point": "punto fisso"
 }
