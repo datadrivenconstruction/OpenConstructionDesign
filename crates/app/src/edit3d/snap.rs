@@ -290,7 +290,14 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
                 }
             }
         };
-        let f = bodies.feature(i, scene);
+        // a big body has no feature edges: the corners of the triangle under the cursor
+        let own;
+        let f = if bodies.is_big(scene, i) {
+            own = bodies.corners_at(scene, i, &ray, &q);
+            &own
+        } else {
+            bodies.feature(i, scene)
+        };
         for &v in &f.verts {
             if visible(v) {
                 let n = out.len();

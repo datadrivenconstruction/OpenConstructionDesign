@@ -951,6 +951,32 @@ impl Bodies {
         (best < near).then(|| r.at(best))
     }
 
+    /// More triangles than the feature edges are worked out for.
+    pub fn is_big(&self, scene: &Scene, i: usize) -> bool {
+        let n = match &self.list[i].src {
+            Src::Scene(ms) => ms.iter().filter_map(|&m| scene.meshes.get(m)).map(|m| m.triangles.len()).sum(),
+            Src::Inst { g, .. } => scene.instanced.get(*g).map_or(0, |g| g.proto.triangles.len()),
+            Src::Own { tris, .. } => tris.len(),
+        };
+        n > FEATURE_TRIS
+    }
+
+    /// The corners of the triangle of body `i` the ray hits first (the snaps of a big body).
+    pub fn corners_at(&self, scene: &Scene, i: usize, ray: &Ray, q: &Query) -> Feature {
+        let mut best: Option<(f32, [Vec3; 3])> = None;
+        self.list[i].for_tris(scene, |[a, b, c]| {
+            if let Some(t) = ray_triangle(ray, a, b, c) {
+                if best.is_none_or(|x| t < x.0) && q.keeps(ray.at(t)) {
+                    best = Some((t, [a, b, c]));
+                }
+            }
+        });
+        Feature {
+            edges: vec![],
+            verts: best.map_or_else(Vec::new, |x| x.1.to_vec()),
+        }
+    }
+
     /// Triangles that can hide a point within `r` px of the cursor: those of element bodies whose
     /// screen box comes that close.
     pub fn near_tris(&self, scene: &Scene, cam: &Cam, pos: Pos2, r: f32, q: &Query, skip: &[usize]) -> Vec<[Vec3; 3]> {

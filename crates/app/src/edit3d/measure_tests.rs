@@ -147,6 +147,51 @@ fn corners_behind_a_face_are_not_snapped() {
     assert!(f64::from(got.p.y) < -t + 0.01, "{got:?} (wall height {h})");
 }
 
+/// A body of more than `FEATURE_TRIS` triangles snaps to corners it has, not to its box.
+#[test]
+fn a_big_body_snaps_to_the_hit_triangle_not_to_its_box() {
+    use super::pick::{Bodies, Body, Cat, Target};
+    // one large triangle in front and a heap of tiny ones that widens the box to (10, 10, 0)
+    let mut pos = vec![Vec3::new(0.0, 0.0, 0.0), Vec3::new(4.0, 0.0, 0.0), Vec3::new(0.0, 4.0, 0.0)];
+    pos.extend([Vec3::new(10.0, 10.0, 0.0), Vec3::new(10.0, 9.999, 0.0), Vec3::new(9.999, 10.0, 0.0)]);
+    let mut tris = vec![[0, 1, 2]];
+    tris.resize(super::pick::FEATURE_TRIS + 2, [3, 4, 5]);
+    let mut b = Bodies::from_list(vec![Body::own(Target::new(Cat::Mesh, 1), pos, tris, 0)]);
+    let scene = Scene::default();
+    let mut camera = ddc_render::OrbitCamera::default();
+    camera.target = Vec3::new(5.0, 5.0, 0.0);
+    camera.distance = 30.0;
+    camera.pitch = std::f32::consts::FRAC_PI_2 - 0.01;
+    let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 1000.0));
+    let cam = super::math::Cam::new(&camera, rect);
+    let mut at = |p: Vec3| {
+        let pos = cam.to_screen(p).unwrap();
+        let inp = super::snap::Input {
+            cam: &cam,
+            pos,
+            plane: None,
+            step: 0.0,
+            radius: super::snap::RADIUS,
+            mask: super::snap::Mask::default(),
+            grids: &[],
+            exclude: &[],
+            hits: None,
+            query: super::pick::ALL,
+            shapes: &[],
+            from: None,
+        };
+        super::snap::candidates(&mut b, &scene, &inp)
+    };
+    let has = |c: &[super::snap::Snap], p: Vec3| {
+        c.iter().any(|s| s.kind == super::snap::SnapKind::Vertex && s.p.distance(p) < 1e-4)
+    };
+    // the box corner (10, 0, 0) is no point of the body
+    let box_corner = Vec3::new(10.0, 0.0, 0.0);
+    assert!(!has(&at(box_corner), box_corner));
+    // just inside the large triangle, by its corner
+    assert!(has(&at(Vec3::new(3.95, 0.02, 0.0)), Vec3::new(4.0, 0.0, 0.0)));
+}
+
 #[test]
 fn distance_is_between_the_clicked_points() {
     let mut r = Rig::new(&PAIR, Mode::Distance);
