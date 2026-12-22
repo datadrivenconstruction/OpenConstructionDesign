@@ -1052,6 +1052,17 @@ fn reject_failure(d: &FamilyDef, f: &Family, paths: &[String], e: &Failure) -> R
     }
 }
 
+/// From, to and the steps a declared range is tried in; `None`: it lacks a bound.
+pub(super) fn sweep_range(f: &Family, l: &super::Limit) -> Option<(f64, f64, usize)> {
+    let (from, to) = (l.min?, l.max?);
+    // integers step by whole numbers so every count in the range is tried
+    let steps = match f.param(&l.param).map(|p| p.kind) {
+        Some(Kind::Int) => ((to - from).round() as usize).clamp(1, SWEEP_STEPS),
+        _ => SWEEP_STEPS,
+    };
+    Some((from, to, steps))
+}
+
 /// Sweeps every parameter that has both bounds over its range (`SWEEP_STEPS` steps, whole
 /// numbers for integers, ends included) and reports the first value where the family fails.
 /// Pure and deterministic.
@@ -1060,12 +1071,7 @@ pub fn sweep_limits(f: &Family, base: &[(String, Value)]) -> Vec<SweepRow> {
         .iter()
         .filter(|l| f.param(&l.param).is_some_and(|p| p.formula.is_none()))
         .filter_map(|l| {
-            let (from, to) = (l.min?, l.max?);
-            // integers step by whole numbers so every count in the range is tried
-            let steps = match f.param(&l.param).map(|p| p.kind) {
-                Some(Kind::Int) => ((to - from).round() as usize).clamp(1, SWEEP_STEPS),
-                _ => SWEEP_STEPS,
-            };
+            let (from, to, steps) = sweep_range(f, l)?;
             let s = flex::sweep(f, base, &l.param, from, to, steps);
             let breaks_at = flex::first_failure(&s).map(|(v, e)| (v, e.to_string()));
             Some(SweepRow {

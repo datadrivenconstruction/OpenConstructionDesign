@@ -6,7 +6,8 @@
 //! cause. Pure and bounded by counts, not by a clock; under a token (`crate::cancel`) that stops
 //! it, what was measured by then stays and the rest is named. The cheap and telling comes first.
 
-use super::{Category, Family, Hosting, Kind, Lod, Resolved, Value};
+use super::ext::{split_target, Nest, NestOf};
+use super::{Category, Family, Hosting, Kind, Lod, Param, Resolved, Value};
 use super::build::Built;
 use crate::cancel;
 use crate::math::V3;
@@ -28,6 +29,12 @@ const CONTACT_WORK: u64 = 30_000_000;
 const OVERLAP_WORK: u64 = 1_500_000;
 /// Triangles all parameter trials of one family may build.
 const TRIAL_WORK: usize = 6_000_000;
+/// Types whose parts are checked against each other; further ones are named.
+const TYPES_CHECKED: usize = 16;
+/// States checked so: types, switches flipped, nested parts exchanged.
+const STATES_CHECKED: usize = 32;
+/// Triangles the types kept for that may hold together.
+const HELD: usize = 3_000_000;
 
 type Bx = [[f64; 3]; 2];
 
@@ -250,10 +257,11 @@ fn rests(f: &Family, bx: &Bx) -> bool {
     }
 }
 
-fn floating(f: &Family, b: &Built, bs: &[Body], out: &mut Vec<String>) {
+/// `false`: the work ran out, and boxes that touch were taken for parts that touch.
+fn floating(f: &Family, b: &Built, bs: &[Body], work: &mut u64, out: &mut Vec<String>) -> bool {
     if bs.len() > BODIES_MAX {
         out.push(format!("{} bodies: contact between them was not checked (limit {BODIES_MAX})", bs.len()));
-        return;
+        return true;
     }
     let mut group: Vec<usize> = (0..bs.len()).collect();
     fn root(g: &mut [usize], mut i: usize) -> usize {
@@ -273,16 +281,17 @@ fn floating(f: &Family, b: &Built, bs: &[Body], out: &mut Vec<String>) {
         }
     }
     order.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let mut work = CONTACT_WORK;
+    let mut whole = true;
     for (_, i, j) in order {
         let (a, b) = (root(&mut group, i), root(&mut group, j));
         if a == b {
             continue;
         }
-        match meet(&bs[i], &bs[j], &mut work) {
-            // past the budget touching boxes count as touching
-            Some(true) | None => group[a] = b,
-            Some(false) => {}
+        let met = meet(&bs[i], &bs[j], work);
+        whole &= met.is_some();
+        // past the budget touching boxes count as touching
+        if met != Some(false) {
+            group[a] = b;
         }
     }
     let mut sets: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
@@ -290,7 +299,7 @@ fn floating(f: &Family, b: &Built, bs: &[Body], out: &mut Vec<String>) {
         sets.entry(root(&mut group, i)).or_default().push(i);
     }
     let vol = |v: &Vec<usize>| v.iter().map(|i| b.parts[bs[*i].part].volume).sum::<f64>();
-    let Some(main) = sets.iter().max_by(|a, b| vol(a.1).total_cmp(&vol(b.1))).map(|s| *s.0) else { return };
+    let Some(main) = sets.iter().max_by(|a, b| vol(a.1).total_cmp(&vol(b.1))).map(|s| *s.0) else { return whole };
     // one line per part, with how many of its copies float and the nearest body
     let mut lost: BTreeMap<&str, (usize, f64, String)> = BTreeMap::new();
     for (k, v) in &sets {
@@ -315,11 +324,13 @@ fn floating(f: &Family, b: &Built, bs: &[Body], out: &mut Vec<String>) {
         let how = if g > 0.0 { format!("the nearest part {by} is {} mm away", mm(g)) } else { format!("it only comes near {by}") };
         out.push(format!("part {name}{of} floats: it touches no other part; {how}. Check its at/z/dir, or extend it until it meets the part that carries it"));
     }
+    whole
 }
 
-fn crossing(f: &Family, b: &Built, bs: &[Body], out: &mut Vec<String>) {
+/// `false`: the work ran out before every pair was measured.
+fn crossing(f: &Family, b: &Built, bs: &[Body], work: &mut u64, out: &mut Vec<String>) -> bool {
     let size = |i: usize| b.parts[bs[i].part].volume;
-    let mut work = OVERLAP_WORK;
+    let mut whole = true;
     let mut seen: Vec<(&str, &str)> = vec![];
     let mut found: Vec<(f64, String)> = vec![];
     for i in 0..bs.len().min(BODIES_MAX) {
@@ -336,10 +347,11 @@ fn crossing(f: &Family, b: &Built, bs: &[Body], out: &mut Vec<String>) {
                 continue;
             }
             let pairs = bs[i].mesh.triangles.len() as u64 * bs[j].mesh.triangles.len() as u64;
-            if pairs > work {
+            if pairs > *work {
+                whole = false;
                 continue;
             }
-            work -= pairs;
+            *work -= pairs;
             seen.push((na, nb));
             let share = crate::gsolid_vol::intersect_volume(&bs[l].mesh, &bs[s].mesh).abs() / size(s);
             let (sn, ln) = (&b.parts[bs[s].part].name, &b.parts[bs[l].part].name);
@@ -356,6 +368,7 @@ fn crossing(f: &Family, b: &Built, bs: &[Body], out: &mut Vec<String>) {
     }
     found.sort_by(|a, b| b.0.total_cmp(&a.0));
     out.extend(found.into_iter().map(|x| x.1));
+    whole
 }
 
 /// What a build shows: equal prints mean that nothing anyone can see or count has changed.
@@ -399,8 +412,16 @@ fn other(f: &Family, name: &str, kind: Kind, v: &Value) -> Option<Value> {
     [v + step, v - step].into_iter().find(|x| f.check_limit(name, *x).is_ok() && (v <= 0.0 || *x > 0.0)).map(Value::Num)
 }
 
-fn idle_params(f: &Family, types: &[(String, Vec<(String, Value)>)], out: &mut Vec<String>) {
-    let mut work = TRIAL_WORK;
+/// A number of a parameter as people write it.
+fn said(kind: Kind, x: f64) -> String {
+    match kind {
+        Kind::Length => format!("{} mm", mm(x)),
+        Kind::Angle => format!("{:.1} deg", x.to_degrees()),
+        _ => format!("{}", (x * 1e6).round() / 1e6),
+    }
+}
+
+fn idle_params(f: &Family, types: &[(String, Vec<(String, Value)>)], work: &mut usize, out: &mut Vec<String>) {
     let (mut idle, mut unread, mut breaks) = (vec![], vec![], vec![]);
     let mut bases: BTreeMap<(usize, usize), Option<(u64, usize)>> = BTreeMap::new();
     for p in f.params.iter().filter(|p| p.formula.is_none()) {
@@ -422,22 +443,18 @@ fn idle_params(f: &Family, types: &[(String, Vec<(String, Value)>)], out: &mut V
             };
             let Ok(base) = split(None) else { continue };
             for (li, lod) in [Lod::Medium, Lod::Fine, Lod::Coarse].into_iter().enumerate() {
-                if work == 0 || cancel::requested() {
+                if *work == 0 || cancel::requested() {
                     break;
                 }
                 let Some((a, n)) = *bases.entry((ti, li)).or_insert_with(|| print(f, &base, lod).ok()) else { break };
-                work = work.saturating_sub(n);
+                *work = work.saturating_sub(n);
                 match split(Some(&new)).and_then(|r| print(f, &r, lod)) {
                     Ok((b, _)) if a == b => {}
                     Ok(_) => acts = true,
                     Err(e) => {
                         acts = true;
                         let x = match &new {
-                            Value::Num(x) => match p.kind {
-                                Kind::Length => format!("{} mm", mm(*x)),
-                                Kind::Angle => format!("{:.1} deg", x.to_degrees()),
-                                _ => format!("{x}"),
-                            },
+                            Value::Num(x) => said(p.kind, *x),
                             Value::Text(t) => t.clone(),
                         };
                         breaks.push(format!("parameter {} breaks the family near its value: {x} in type {tn}: {e}. Give it min and max, or make the parts follow it", p.name));
@@ -450,7 +467,7 @@ fn idle_params(f: &Family, types: &[(String, Vec<(String, Value)>)], out: &mut V
         }
         // the opening in the wall reads these by name
         let opens = matches!(f.category, Category::Door | Category::Window) && ["Width", "Height", "Sill"].contains(&p.name.as_str());
-        if !acts && work > 0 && !opens {
+        if !acts && *work > 0 && !opens {
             (if p.kind == Kind::Text { &mut unread } else { &mut idle }).push(p.name.clone());
         }
     }
@@ -463,7 +480,194 @@ fn idle_params(f: &Family, types: &[(String, Vec<(String, Value)>)], out: &mut V
     }
 }
 
-/// The facts of `f`: every type measured at fine detail, the first one checked part by part.
+/// What the checks of all states of one family may still spend, and what they found.
+struct Look {
+    contact: u64,
+    overlap: u64,
+    /// Print of the bodies of each state checked, and its name.
+    seen: Vec<(u64, String)>,
+    /// What is found where, the text of the first state it shows in, and the names of all.
+    found: Vec<(String, String, Vec<String>)>,
+    /// States checked in part or not at all.
+    left: Vec<String>,
+}
+
+/// Print of what the checks of a state read.
+fn shape_of(f: &Family, r: &Resolved, b: &Built) -> u64 {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    let voids = f.void_meshes(r, Lod::Coarse).unwrap_or_default();
+    for m in std::iter::once(&b.mesh).chain(&voids) {
+        (m.positions.len(), &m.triangles).hash(&mut h);
+        m.positions.iter().for_each(|p| [p.x, p.y, p.z].into_iter().for_each(|x| ((x * 1e7).round() as i64).hash(&mut h)));
+    }
+    b.parts.iter().for_each(|p| (&p.name, p.visible, p.void).hash(&mut h));
+    r.hidden.hash(&mut h);
+    h.finish()
+}
+
+/// What a finding is about, without the numbers that change from state to state.
+fn gist(text: &str) -> String {
+    let head = text.split(": ").next().unwrap_or(text).trim_start_matches(|c: char| c.is_ascii_digit());
+    match (head.find(" ("), head.rfind(')')) {
+        (Some(a), Some(b)) if a < b => format!("{}{}", &head[..a], &head[b + 1..]),
+        _ => head.to_string(),
+    }
+}
+
+/// The first `n` names and how many more there are.
+fn names(v: &[String], n: usize) -> String {
+    let more = if v.len() > n { format!(" and {} more", v.len() - n) } else { String::new() };
+    format!("{}{more}", v[..v.len().min(n)].join(", "))
+}
+
+impl Look {
+    fn state(&mut self, f: &Family, name: &str, r: &Resolved, b: &Built) {
+        let print = shape_of(f, r, b);
+        if cancel::requested() {
+            self.left.push(name.into());
+            return;
+        }
+        if let Some((_, same)) = self.seen.iter().find(|s| s.0 == print) {
+            self.found.iter_mut().filter(|x| x.2.contains(same)).for_each(|x| x.2.push(name.into()));
+            if self.left.contains(same) {
+                self.left.push(name.into());
+            }
+            self.seen.push((print, name.into()));
+            return;
+        }
+        let bs = bodies(b);
+        let (mut got, mut stopped, mut whole) = (vec![], vec![], true);
+        step("", &mut got, &mut stopped, |c| whole &= floating(f, b, &bs, &mut self.contact, c));
+        step("", &mut got, &mut stopped, |c| empty_cuts(f, r, &bs, c));
+        step("", &mut got, &mut stopped, |c| whole &= crossing(f, b, &bs, &mut self.overlap, c));
+        if !whole || !stopped.is_empty() {
+            self.left.push(name.into());
+        }
+        for text in got {
+            let about = gist(&text);
+            match self.found.iter_mut().find(|x| x.0 == about) {
+                Some(x) if x.2.last().is_some_and(|l| l == name) => {}
+                Some(x) => x.2.push(name.into()),
+                None => self.found.push((about, text, vec![name.into()])),
+            }
+        }
+        self.seen.push((print, name.into()));
+    }
+
+    /// The findings, each once with the states it holds in; a family of one state names none.
+    fn tell(&self) -> impl Iterator<Item = String> + '_ {
+        let (n, one) = (self.seen.len(), self.seen.len() == 1 && self.left.is_empty());
+        self.found.iter().map(move |(_, text, at)| match at.len() {
+            _ if one => text.clone(),
+            k if k == n && n > 1 => format!("in every state checked: {text}"),
+            _ => format!("{}: {text}", names(at, 3)),
+        })
+    }
+}
+
+/// A state a person can set besides the types.
+struct Setting {
+    name: String,
+    param: String,
+    vals: Vec<(String, Value)>,
+    inst: Vec<(String, Value)>,
+}
+
+/// From the values `vals`: each switch flipped, each nested part exchanged, one at a time.
+fn settings(f: &Family, of: &str, vals: &[(String, Value)]) -> Vec<Setting> {
+    let mut out = vec![];
+    for p in f.params.iter().filter(|p| p.formula.is_none() && !f.ext.has_text_formula(&p.name)) {
+        let now = vals.iter().find(|v| v.0 == p.name).map_or(&p.default, |v| &v.1);
+        let to: Vec<(String, Value)> = match (p.kind, now) {
+            (Kind::Bool, Value::Num(v)) => {
+                let (word, x) = if *v > 0.5 { ("off", 0.0) } else { ("on", 1.0) };
+                vec![(format!("{} {word}", p.name), Value::Num(x))]
+            }
+            (Kind::FamilyType, Value::Text(t)) => alternatives(f, p)
+                .into_iter()
+                .filter(|a| split_target(a) != split_target(t))
+                .map(|a| (format!("{} = {a}", p.name), Value::Text(a)))
+                .collect(),
+            _ => continue,
+        };
+        for (what, x) in to {
+            let (mut vals, mut inst) = (vals.to_vec(), vec![]);
+            vals.retain(|v| v.0 != p.name);
+            (if p.instance { &mut inst } else { &mut vals }).push((p.name.clone(), x));
+            out.push(Setting { name: format!("{of}with {what}"), param: p.name.clone(), vals, inst });
+        }
+    }
+    out
+}
+
+/// What a nested type parameter can be set to: every type of the families it names, and of those
+/// that nothing else places and that take the values its nests give.
+fn alternatives(f: &Family, p: &Param) -> Vec<String> {
+    let named = |q: &Param| -> Vec<String> {
+        let set = f.types.iter().flat_map(|t| &t.values).filter(|v| v.0 == q.name).map(|v| &v.1);
+        std::iter::once(&q.default)
+            .chain(set)
+            .filter_map(|v| match v {
+                Value::Text(t) => Some(split_target(t).0),
+                Value::Num(_) => None,
+            })
+            .collect()
+    };
+    let here: Vec<&Nest> = f.ext.nests.iter().filter(|n| matches!(&n.of, NestOf::Param(x) if *x == p.name)).collect();
+    if here.is_empty() {
+        return vec![];
+    }
+    let mine = named(p);
+    let others: Vec<&Param> = f.params.iter().filter(|q| q.kind == Kind::FamilyType && q.name != p.name).collect();
+    let taken = |c: &Family| {
+        f.ext.nests.iter().any(|n| matches!(&n.of, NestOf::Family { family, .. } if *family == c.name))
+            // a formula may choose any of them
+            || others.iter().any(|q| f.ext.has_text_formula(&q.name) || named(q).contains(&c.name))
+    };
+    let takes = |c: &Family| here.iter().all(|n| n.set.iter().all(|s| c.param(&s.0).is_some_and(|q| q.formula.is_none())));
+    let mut out = vec![];
+    for c in f.ext.children.iter().filter(|c| mine.contains(&c.name) || !taken(c) && takes(c)) {
+        if c.types.is_empty() {
+            out.push(c.name.clone());
+        }
+        out.extend(c.types.iter().map(|t| format!("{}:{}", c.name, t.name)));
+    }
+    out
+}
+
+/// Declared ranges in which the family breaks; returns the parameters whose range was not tried
+/// to its end for want of work.
+fn ranges(f: &Family, base: &[(String, Value)], work: &mut usize, out: &mut Vec<String>) -> Vec<String> {
+    let mut left = vec![];
+    for l in &f.limits {
+        let Some(p) = f.param(&l.param).filter(|p| p.formula.is_none()) else { continue };
+        let Some((from, to, steps)) = super::define::sweep_range(f, l) else { continue };
+        let mut tried: Vec<(f64, Option<String>)> = vec![];
+        for k in 0..=steps {
+            if *work == 0 || cancel::requested() {
+                left.push(p.name.clone());
+                break;
+            }
+            let x = from + (to - from) * k as f64 / steps as f64;
+            let o = super::flex::try_check(f, base, &[(p.name.clone(), Value::Num(x))]);
+            *work = work.saturating_sub(o.built.as_ref().map_or(1, |b| b.mesh.triangles.len()));
+            tried.push((x, o.failure.map(|e| e.to_string())));
+        }
+        let Some((x, Some(e))) = tried.iter().find(|t| t.1.is_some()) else { continue };
+        let more = tried.iter().filter(|t| t.1.is_some()).count() - 1;
+        let more = if more > 0 { format!(" and {more} more of the values tried") } else { String::new() };
+        let said = |x: f64| said(p.kind, x);
+        let good = tried.split(|t| t.1.is_some()).max_by_key(|g| g.len()).filter(|g| !g.is_empty());
+        let good = good.map_or("no value tried builds".into(), |g| format!("{} to {} builds", said(g[0].0), said(g[g.len() - 1].0)));
+        out.push(format!(
+            "parameter {} breaks inside its range {} to {}: at {}{more}: {e}. {good}: narrow min and max to what builds, or make the parts follow it",
+            p.name, said(from), said(to), said(*x)
+        ));
+    }
+    left
+}
+
+/// The facts of `f`: every type measured at fine detail, every state checked part by part.
 pub fn facts(f: &Family) -> Facts {
     let mut out = Facts::default();
     let mut types: Vec<(String, Vec<(String, Value)>)> = f.types.iter().map(|t| (t.name.clone(), t.values.clone())).collect();
@@ -472,10 +676,15 @@ pub fn facts(f: &Family) -> Facts {
     }
     let mut check: Vec<String> = vec![];
     let mut never: Vec<String> = f.solids.iter().map(|s| s.name.clone()).collect();
-    let mut first: Option<(Resolved, Built)> = None;
+    // the types whose parts are checked: which, and as built
+    let mut kept: Vec<(usize, Resolved, Built)> = vec![];
+    let mut held = 0;
+    let mut look = Look { contact: CONTACT_WORK, overlap: OVERLAP_WORK, seen: vec![], found: vec![], left: vec![] };
+    let title = |k: usize| if f.types.is_empty() { types[k].0.clone() } else { format!("type {}", types[k].0) };
+    let mut beyond: Vec<String> = vec![];
     let mut placed: Option<String> = None;
     let mut read = 0;
-    for (name, vals) in &types {
+    for (k, (name, vals)) in types.iter().enumerate() {
         if cancel::requested() {
             break;
         }
@@ -519,7 +728,12 @@ pub fn facts(f: &Family) -> Facts {
         if out.types.len() < TYPES_READ {
             out.types.push(TypeFact { name: name.clone(), bx, volume: b.volume, parts, broken: None });
         }
-        first.get_or_insert((r, b));
+        held += b.mesh.triangles.len();
+        if kept.is_empty() || kept.len() < TYPES_CHECKED && held <= HELD {
+            kept.push((k, r, b));
+        } else {
+            beyond.push(title(k));
+        }
     }
     out.types_more = read - out.types.len();
     let mut skipped = vec![];
@@ -531,12 +745,12 @@ pub fn facts(f: &Family) -> Facts {
         never.clear();
     }
     check.extend(placed);
-    if let Some((r, b)) = &first {
-        let bs = bodies(b);
-        step("parts that float", &mut check, &mut skipped, |c| floating(f, b, &bs, c));
-        step("cuts that cut nothing", &mut check, &mut skipped, |c| empty_cuts(f, r, &bs, c));
-        step("parts that cross", &mut check, &mut skipped, |c| crossing(f, b, &bs, c));
+    if let Some((k, r, b)) = kept.first() {
+        look.state(f, &title(*k), r, b);
     }
+    // told after what is found in the states
+    let mut late: Vec<String> = vec![];
+    let mut work = TRIAL_WORK;
     let gone: Vec<String> = never
         .into_iter()
         .filter(|n| {
@@ -547,9 +761,54 @@ pub fn facts(f: &Family) -> Facts {
         })
         .collect();
     if !gone.is_empty() {
-        check.push(format!("hidden in every type: {}. Check their visible condition", gone.join(", ")));
+        late.push(format!("hidden in every type: {}. Check their visible condition", gone.join(", ")));
     }
-    step("parameters that change nothing or break it", &mut check, &mut skipped, |c| idle_params(f, &types[..types.len().min(4)], c));
+    step("parameters that change nothing or break it", &mut late, &mut skipped, |c| idle_params(f, &types[..types.len().min(4)], &mut work, c));
+    for (k, r, b) in kept.iter().skip(1) {
+        look.state(f, &title(*k), r, b);
+    }
+    look.left.extend(beyond);
+    if let Some(k) = kept.first().map(|x| x.0) {
+        let of = if types.len() > 1 { format!("{} ", title(k)) } else { String::new() };
+        for (n, s) in settings(f, &of, &types[k].1).into_iter().enumerate() {
+            if kept.len() + n >= STATES_CHECKED || work == 0 || cancel::requested() {
+                look.left.push(s.name);
+                continue;
+            }
+            let built = f.resolve(&s.vals, &s.inst).and_then(|r| Ok((f.build_shown(&r, Lod::Fine)?, r)));
+            if cancel::requested() {
+                look.left.push(s.name);
+                continue;
+            }
+            match built {
+                Ok((b, r)) => {
+                    work = work.saturating_sub(b.mesh.triangles.len());
+                    look.state(f, &s.name, &r, &b);
+                }
+                Err(e) => {
+                    let near = format!("parameter {} breaks ", s.param);
+                    late.retain(|c| !c.starts_with(&near));
+                    check.push(format!("{}: the family breaks: {e}", s.name));
+                }
+            }
+        }
+        let mut untried = vec![];
+        let mut broken = vec![];
+        step("ranges that break", &mut broken, &mut skipped, |c| untried = ranges(f, &types[k].1, &mut work, c));
+        if !untried.is_empty() && !cancel::requested() {
+            skipped.push(format!("the whole range of {}", names(&untried, LISTED)));
+        }
+        late.retain(|c| {
+            let near = c.strip_prefix("parameter ").and_then(|c| c.split_once(" breaks the family near"));
+            !near.is_some_and(|(p, _)| broken.iter().any(|b| b.starts_with(&format!("parameter {p} breaks inside"))))
+        });
+        check.extend(broken);
+    }
+    check.extend(look.tell());
+    check.append(&mut late);
+    if !look.left.is_empty() {
+        skipped.push(format!("the check for parts that float or cross and cuts of nothing: {}", names(&look.left, LISTED)));
+    }
     out.skipped = skipped;
     out.check_more = check.len().saturating_sub(LISTED);
     check.truncate(LISTED);

@@ -10,7 +10,7 @@
 
 use serde_json::Value as J;
 
-use super::{bodies, crossing, floating, meet, Body, TOUCH};
+use super::{bodies, crossing, floating, meet, Body, CONTACT_WORK, OVERLAP_WORK, TOUCH};
 use crate::component::{Built, Family, Kind, Lod, Value};
 
 /// Tolerance of every length, m.
@@ -120,11 +120,11 @@ pub fn check(f: &Family, spec: &J) -> Score {
     }
     let bs: Vec<Body> = bodies(&b).into_iter().filter(|x| !b.parts[x.part].void && b.parts[x.part].visible).collect();
     let mut found = vec![];
-    floating(f, &b, &bs, &mut found);
+    floating(f, &b, &bs, &mut { CONTACT_WORK }, &mut found);
     let floats: Vec<&String> = found.iter().filter(|c| c.contains(" floats: ")).collect();
     s.item(floats.is_empty(), || floats.iter().map(|c| c.as_str()).collect::<Vec<_>>().join("; "));
     let mut found = vec![];
-    crossing(f, &b, &bs, &mut found);
+    crossing(f, &b, &bs, &mut { OVERLAP_WORK }, &mut found);
     s.item(found.is_empty(), || found.join("; "));
     let bare: Vec<&str> = bs.iter().map(|x| &b.parts[x.part]).filter(|p| p.material.trim().is_empty()).map(|p| p.name.as_str()).collect();
     s.item(bare.is_empty(), || format!("parts without a material: {}", bare.join(", ")));
