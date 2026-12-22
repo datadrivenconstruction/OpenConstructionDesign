@@ -944,6 +944,26 @@ fn the_cut_has_strong_outlines_thin_layer_lines_and_hatch_built_once() {
     assert_eq!(d.line_builds, built, "nothing moved: nothing rebuilt");
 }
 
+#[test]
+fn a_dragged_cut_is_outlined_and_hatched_on_release() {
+    use crate::view3d::cutlines::STRONG;
+    let (ed, mut d, _) = cut_layered_wall();
+    let hatched = d.line_cache.hatched;
+    for z in [1.1, 1.2, 1.3] {
+        let bx = aabb([-2.0, -2.0, -1.0], [8.0, 2.0, z]);
+        d.step_caps(&ed, Some(bx), [[9, 9, 9]; 7], true);
+        d.join_job();
+        d.step_caps(&ed, Some(bx), [[9, 9, 9]; 7], true);
+        let all = || d.lines.iter().flat_map(|(_, l)| l.iter());
+        assert!(all().any(|l| l.width == STRONG), "no outline at {z}");
+        assert!(all().all(|l| l.step == [0.0; 3]), "hatch at {z}");
+    }
+    assert_eq!(d.line_cache.hatched, hatched, "no hatch while held");
+    settle(&mut d, &ed, aabb([-2.0, -2.0, -1.0], [8.0, 2.0, 1.3]));
+    assert!(d.lines.iter().any(|(_, l)| l.iter().any(|l| l.step != [0.0; 3])));
+    assert!(d.line_cache.hatched > hatched);
+}
+
 /// The picture: the two materials of the wall and a dark contour at least two pixels wide.
 #[test]
 fn picture_of_a_layered_wall_with_a_door_cut() {
