@@ -529,7 +529,15 @@ pub fn replace_mep_run(db: &Connection, id: i64, s: &RunSpec) -> Result<(), Erro
     write_run(db, s, Some(id)).map(|_| ())
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Runs read on this thread (work-count tests).
+    pub(crate) static RUN_READS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
 pub(crate) fn read_run(db: &Connection, id: i64) -> Result<RunSpec, Error> {
+    #[cfg(test)]
+    RUN_READS.with(|c| c.set(c.get() + 1));
     let row = db
         .prepare_cached(
             "SELECT system,level,domain,shape,w,h,wall,insulation,lining,material,dn,bend,slope,\
@@ -1816,6 +1824,7 @@ mod edit;
 mod follow;
 mod inline;
 mod ends;
+pub(crate) use follow::step as follow_step;
 pub use follow::{take_follow_problems, with_held_runs, FollowGhost};
 mod manual;
 mod plan_lines;

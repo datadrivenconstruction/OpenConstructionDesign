@@ -3,6 +3,14 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.1
+
+### Pipes, ducts and cables
+- Moving, turning, mirroring or replacing a device or fitting takes the joined pipes, ducts and cables along. A valve or pump turned end for end keeps each pipe on its side.
+- A unit with two connectors in line cuts the run it is put on. A standing unit takes only a run near the height of its connectors, and the status line names the run that was cut. A pump, fan or check valve follows the flow of the system, or asks you to check it.
+- Replacing a type on many devices is one step with progress and Cancel.
+- Limits: following does not check for clashes, and copies stay unconnected.
+
 ## 2.1.0 (2026-12-22)
 
 ### Site and surroundings

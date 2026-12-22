@@ -1498,6 +1498,15 @@ impl Model {
     /// type (hosting, its own values, build) before the first write; one refusal names the
     /// instance and changes nothing.
     pub fn set_components_type(&mut self, ids: &[i64], ctype: i64) -> Result<(), Error> {
+        self.retype_components(ids, ctype, true)
+    }
+
+    /// The same for a replacement: the type may be of another family.
+    pub fn replace_components_type(&mut self, ids: &[i64], ctype: i64) -> Result<(), Error> {
+        self.retype_components(ids, ctype, false)
+    }
+
+    fn retype_components(&mut self, ids: &[i64], ctype: i64, same_family: bool) -> Result<(), Error> {
         if ids.is_empty() {
             return invalid("no components");
         }
@@ -1511,9 +1520,10 @@ impl Model {
         };
         let mut cache = Cache::default();
         let mut rows = Vec::with_capacity(ids.len());
-        for &id in ids {
+        for (done, &id) in ids.iter().enumerate() {
+            crate::mep::follow_step(done, ids.len())?;
             let mut s = self.component(id)?;
-            if family_of(&self.db, s.ctype)? != Some(family) {
+            if same_family && family_of(&self.db, s.ctype)? != Some(family) {
                 return invalid(format!(
                     "component {id}: type {ctype} is of another family; a component takes only a type of its own family"
                 ));

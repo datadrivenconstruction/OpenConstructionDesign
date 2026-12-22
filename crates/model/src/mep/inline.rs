@@ -15,7 +15,7 @@ use super::manual::{accepts, link_port, same_net};
 use super::split::{resized, NewSize};
 use super::{invalid, nearest_on, p3, read_run, MepIssue, RunSpec, WorldPort, PORT_TOL, TOL};
 use crate::joints::{split_rotation, turn_onto};
-use crate::{CompHost, CompSpec, Error, Model, Placement};
+use crate::{CompHost, CompSpec, Error, Lod, Model, Placement};
 
 /// Shortest straight between a run end and a unit, m.
 const END_LEG: f64 = 0.1;
@@ -23,6 +23,11 @@ const END_LEG: f64 = 0.1;
 const MIN_PIECE: f64 = 0.1;
 /// A click this close to a run's axis in plan means the run, m.
 const PICK: f64 = 0.15;
+/// A connector axis this far above the unit's base, over its own radius: the unit stands on
+/// feet, it is not hung by its line, m.
+const STANDS: f64 = 0.15;
+/// A standing unit takes a run in plan only this close to its connectors in height, m.
+const STAND_GAP: f64 = 0.5;
 
 /// Pairs of connectors that sit in one line: same network, facing apart along one axis.
 pub(super) fn inline_pairs(ports: &[WorldPort]) -> Vec<(WorldPort, WorldPort)> {
@@ -115,6 +120,44 @@ fn part_of(s: &RunSpec, whole: &[V3], v: Vec<V3>, caps: (bool, bool)) -> RunSpec
     }
 }
 
+/// One end of a run; `far` is the other end of a straight one.
+pub(super) struct RunEnd {
+    pub(super) at: V3,
+    pub(super) far: Option<V3>,
+    pub(super) run: i64,
+    dom: Domain,
+}
+
+/// Run ends sorted by x, to be asked by place.
+pub(super) struct RunEnds(Vec<RunEnd>);
+
+impl RunEnds {
+    fn near(&self, p: V3) -> impl Iterator<Item = &RunEnd> {
+        let from = self.0.partition_point(|e| e.at.x < p.x - PORT_TOL);
+        self.0[from..]
+            .iter()
+            .take_while(move |e| e.at.x <= p.x + PORT_TOL)
+            .filter(move |e| (e.at - p).len() < PORT_TOL)
+    }
+
+    /// Ends at `p` of network type `dom`.
+    pub(super) fn at(&self, p: V3, dom: Domain) -> impl Iterator<Item = &RunEnd> {
+        self.near(p).filter(move |e| same_net(e.dom, dom))
+    }
+
+    pub(super) fn any_at(&self, p: V3) -> bool {
+        self.near(p).next().is_some()
+    }
+
+    /// Runs with an end at `p`, each once, by id.
+    pub(super) fn ids(&self, p: V3, dom: Domain) -> Vec<i64> {
+        let mut out: Vec<i64> = self.at(p, dom).map(|e| e.run).collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+}
+
 /// Where a unit goes: its connectors, the run and the point of its axis.
 struct Seat {
     ports: (WorldPort, WorldPort),
@@ -132,20 +175,22 @@ struct Gap {
 }
 
 impl Model {
-    /// Runs of network type `dom` with an end at `p`.
-    pub(super) fn runs_ending_at(&self, p: V3, dom: Domain) -> Result<Vec<i64>, Error> {
+    /// The ends of all runs, read once.
+    pub(super) fn run_ends(&self) -> Result<RunEnds, Error> {
         let mut out = vec![];
-        for id in self.mep_runs(None)? {
-            let Ok(s) = read_run(&self.db, id) else { continue };
+        for run in self.mep_runs(None)? {
+            let Ok(s) = read_run(&self.db, run) else { continue };
             let q = s.pts();
-            if q.len() >= 2
-                && same_net(s.section.domain, dom)
-                && [q[0], q[q.len() - 1]].iter().any(|e| (*e - p).len() < PORT_TOL)
-            {
-                out.push(id);
+            if q.len() < 2 {
+                continue;
             }
+            let (first, last, dom) = (q[0], q[q.len() - 1], s.section.domain);
+            let straight = q.len() == 2;
+            out.push(RunEnd { at: first, far: straight.then_some(last), run, dom });
+            out.push(RunEnd { at: last, far: straight.then_some(first), run, dom });
         }
-        Ok(out)
+        out.sort_by(|a, b| a.at.x.total_cmp(&b.at.x));
+        Ok(RunEnds(out))
     }
 
     /// Another run of the system ends on the stretch `a`-`b` of run `run`.
@@ -341,7 +386,13 @@ impl Model {
         let r = self.mep_group("mep_connect", |m| m.sit(comp, &seat));
         let (a, b) = (seat.ports.0.name, seat.ports.1.name);
         match r {
-            Ok(()) => {
+            Ok(flow_unknown) => {
+                if plan {
+                    warn(seat.system, MepIssue::RunCut { comp, run: seat.run });
+                }
+                if flow_unknown {
+                    warn(seat.system, MepIssue::FlowCheck { comp, run: seat.run });
+                }
                 self.follow_end(&sys, pre, true);
                 Ok(vec![a, b])
             }
@@ -390,6 +441,11 @@ impl Model {
                 }
                 let (leg, q, d, reach) = if plan {
                     let Some((leg, q, d)) = nearest_in_plan(&pts, origin) else { continue };
+                    let z = (a.at.2 + b.at.2) / 2.0;
+                    let stands = z - origin.z > a.height.unwrap_or(a.size) / 2.0 + STANDS;
+                    if stands && (q.z - z).abs() > STAND_GAP {
+                        continue;
+                    }
                     (leg, q, d, body.max(PICK))
                 } else {
                     let (q, leg, d) = nearest_on(&pts, (at(a.at) + at(b.at)) * 0.5);
@@ -404,8 +460,31 @@ impl Model {
         Ok(best.map(|x| x.1))
     }
 
-    /// Turns the unit onto the run, cuts the run and joins both ends to it.
-    fn sit(&mut self, comp: i64, seat: &Seat) -> Result<(), Error> {
+    /// Which of the two connectors a pump, fan or check valve takes the medium in by: Some(true)
+    /// the first. None for any other unit; Some(None) when the names do not tell.
+    fn inlet(&self, comp: i64, ports: &(WorldPort, WorldPort)) -> Result<Option<Option<bool>>, Error> {
+        let (fam, ..) = self.component_built(comp, Lod::Coarse)?;
+        if !matches!(fam.ifc.0.as_str(), "IfcPump" | "IfcFan") && fam.ifc.1 != "CHECK" {
+            return Ok(None);
+        }
+        let is = |p: &WorldPort, words: [&str; 2]| {
+            let n = p.name.to_ascii_lowercase();
+            words.iter().any(|w| n.starts_with(w))
+        };
+        let (into, out) = (["in", "suction"], ["out", "discharge"]);
+        let (a, b) = ports;
+        Ok(Some(if is(a, into) || is(b, out) {
+            Some(true)
+        } else if is(b, into) || is(a, out) {
+            Some(false)
+        } else {
+            None
+        }))
+    }
+
+    /// Turns the unit onto the run, cuts the run and joins both ends to it. True: the unit has
+    /// a flow direction that could not be taken from the system.
+    fn sit(&mut self, comp: i64, seat: &Seat) -> Result<bool, Error> {
         let was_ok = self.net_builds(seat.system);
         let s = read_run(&self.db, seat.run)?;
         let pts = s.pts();
@@ -423,7 +502,14 @@ impl Model {
         }
         let q = p0 + u * (seat.q - p0).dot(u).clamp(lo, hi);
         let out = (b - a).normalized();
-        let axis = if out.dot(u) < -1e-6 { u * -1.0 } else { u };
+        let mut axis = if out.dot(u) < -1e-6 { u * -1.0 } else { u };
+        let mut flow_unknown = false;
+        if let Some(first) = self.inlet(comp, &seat.ports)? {
+            match (first, self.flow_sense(seat.system, seat.run, seat.q)?) {
+                (Some(first), Some(sense)) => axis = u * if first { sense } else { -sense },
+                _ => flow_unknown = true,
+            }
+        }
 
         let old = self.component_quantities(comp)?.placement;
         let (turn, _) = turn_onto([out.x, out.y, out.z], [axis.x, axis.y, axis.z]);
@@ -487,7 +573,8 @@ impl Model {
         self.mep_valid(seat.system, was_ok).map_err(|_| Error::Invalid("mep.err.no_room".into()))?;
         followed();
         self.fit_end(first, &now[0])?;
-        self.fit_end(second, &now[1])
+        self.fit_end(second, &now[1])?;
+        Ok(flow_unknown)
     }
 
     /// Run `id` is the feeder of a device at its last point.
@@ -516,7 +603,12 @@ impl Model {
             followed();
             match m.close_gap(&gap) {
                 Err(Error::Cancelled) => Err(Error::Cancelled),
-                _ => Ok(out),
+                Err(_) => {
+                    let issue = MepIssue::GapOpen { run: gap.ends[0].0, other: gap.ends[1].0 };
+                    warn(gap.system, issue);
+                    Ok(out)
+                }
+                Ok(()) => Ok(out),
             }
         });
         self.follow_end(&sys, pre, r.is_ok());
@@ -531,11 +623,16 @@ impl Model {
         if self.mep_port_links(None)?.iter().any(|l| l.comp == comp && l.stub.is_some()) {
             return Ok(None);
         }
-        for (a, b) in inline_pairs(&self.component_ports(Some(comp))?) {
+        let pairs = inline_pairs(&self.component_ports(Some(comp))?);
+        if pairs.is_empty() {
+            return Ok(None);
+        }
+        let index = self.run_ends()?;
+        for (a, b) in pairs {
             let line = (at(b.at) - at(a.at)).normalized();
             let mut ends = vec![];
             for (p, out) in [(&a, line * -1.0), (&b, line)] {
-                let [id] = self.runs_ending_at(at(p.at), p.domain)?[..] else { break };
+                let [id] = index.ids(at(p.at), p.domain)[..] else { break };
                 let s = read_run(&self.db, id)?;
                 let q = s.pts();
                 let start = (q[0] - at(p.at)).len() < PORT_TOL;
