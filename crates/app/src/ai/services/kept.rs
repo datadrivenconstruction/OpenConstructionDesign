@@ -40,6 +40,8 @@ struct Kept {
     laid: Option<Laid>,
     /// The person asked for a new layout: its reporter, whose Cancel stops that layout alone.
     again: Option<Arc<Progress>>,
+    /// The end of the first layout; the person's own has none.
+    end: Option<End>,
     times: usize,
 }
 
@@ -58,6 +60,12 @@ impl std::fmt::Debug for Layout {
 impl Layout {
     pub fn new(spec: Spec) -> Self {
         Layout { spec, report: Default::default(), kept: Default::default() }
+    }
+
+    /// The first compile routes up to `end`.
+    pub fn ending(self, end: End) -> Self {
+        self.kept().end = Some(end);
+        self
     }
 
     /// The next compile computes a layout whose building changed, reporting to `p`.
@@ -106,9 +114,9 @@ pub fn compile(cx: &mut CompileCx<'_>, op: &Layout, out: &mut Vec<ModelStep>) ->
     cx.ed.model.hold_derived();
     let b = read(&cx.ed.model)?;
     let inputs = inputs(&cx.ed.model, &b, &op.spec)?;
-    let (laid, again) = {
+    let (laid, again, end) = {
         let mut k = op.kept();
-        (k.laid.clone(), k.again.take())
+        (k.laid.clone(), k.again.take(), k.end.take())
     };
     let p = match (laid, again) {
         (Some(l), _) if l.inputs == inputs => return replay(cx, &l.steps, out),
@@ -120,17 +128,13 @@ pub fn compile(cx: &mut CompileCx<'_>, op: &Layout, out: &mut Vec<ModelStep>) ->
         Some(p) => {
             // the token of this layout alone: after a Cancel the other items still compile
             let tok = p.token();
-            let res = ddc_geom::cancel::scope(&tok, || with_live(Some(p), || lay::compile(cx, op, b, out, None)));
+            let res = ddc_geom::cancel::scope(&tok, || with_live(Some(p), || lay::compile(cx, op, b, out, End::Never)));
             if res.is_err() && tok.is_cancelled() {
                 return Err(out_of_date());
             }
             res?;
         }
-        None => {
-            // half of the call for the routes: the rest checks, writes and shows them
-            let time = crate::ai::tool_progress::time_of("layout_services") / 2;
-            lay::compile(cx, op, b, out, Some(web_time::Instant::now() + time))?
-        }
+        None => lay::compile(cx, op, b, out, end.unwrap_or(End::Never))?,
     }
     let mut k = op.kept();
     k.times += 1;

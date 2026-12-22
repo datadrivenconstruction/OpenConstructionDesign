@@ -24,6 +24,8 @@ pub type Slot = Arc<Calls>;
 pub struct Calls {
     now: Mutex<Option<Watch>>,
     times: Mutex<Times>,
+    /// Plans after which the next layout of services ends as if its time were over.
+    plans: Mutex<Option<usize>>,
 }
 
 impl Calls {
@@ -67,6 +69,17 @@ pub fn times(slot: &Slot) -> BTreeMap<String, ToolTime> {
     slot.times.lock().map(|t| t.tools.clone()).unwrap_or_default()
 }
 
+/// A test cannot wait for a clock: the next `layout_services` ends after `plans` routing plans.
+pub fn end_layout_after(slot: &Slot, plans: usize) {
+    if let Ok(mut p) = slot.plans.lock() {
+        *p = Some(plans);
+    }
+}
+
+pub(super) fn layout_plans(slot: &Slot) -> Option<usize> {
+    slot.plans.lock().ok()?.take()
+}
+
 /// The running call with its time so far: what a turn that does not end waits for.
 pub fn running(slot: &Slot) -> Option<(String, Duration, String)> {
     let t = slot.times.lock().ok()?;
@@ -97,7 +110,7 @@ pub const CALL_MAX_BIG: Duration = ddc_ai::limits::TOOL_TIME_BIG.dur();
 const BIG: &[&str] = &[
     "author_scene", "check_ids", "check_layout", "clash", "compare_variants", "compare_versions", "create_drawing_set",
     "create_elements", "create_geometry", "create_views", "deliver_project", "design_plant", "drop_item", "export_dwg",
-    "export_ids_report", "generate_block", "generate_options", "generate_project", "ids_to_issues", "layout_services", "norms_check", "plan_station",
+    "export_ids_report", "generate_block", "generate_options", "generate_project", "ids_to_issues", "norms_check", "plan_station",
     "render_3d", "repeat_storey", "replan_items", "restore_version", "save_version", "route_mep", "run_checks", "run_generator", "run_modal_analysis", "run_script",
 ];
 

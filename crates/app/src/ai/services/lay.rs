@@ -76,6 +76,18 @@ struct AirPart {
     rooms: Vec<usize>,
 }
 
+/// The systems a terminal or board belongs to; None: a unit of the plant.
+fn group_of(role: &str) -> Option<&'static str> {
+    match role {
+        "supply" | "extract" => Some("ventilation"),
+        "sprinkler" => Some("sprinklers"),
+        "radiator" => Some("heating"),
+        "cooling" => Some("cooling"),
+        "light" | "socket" | "board" => Some("power"),
+        _ => None,
+    }
+}
+
 fn flow_of<'a>(m: &Model, of: impl Iterator<Item = &'a (i64, String)>) -> Result<f64, PlanError> {
     let mut q = 0.0;
     for t in of {
@@ -602,8 +614,8 @@ impl Run<'_, '_, '_> {
                 });
                 if let Some(e) = self.unit(&near, &mut puts, entry) {
                     // short and wide: it finds no way through what is laid already
-                    nets.insert(0, Net::new("sprinklers", "Fire water", SystemKind::Sprinkler, 0.06, 0.3));
-                    sources.push((e, "Fire water".into(), "Outlet"));
+                    nets.insert(0, Net::new("sprinklers", FIRE_WATER, SystemKind::Sprinkler, 0.06, 0.3));
+                    sources.push((e, FIRE_WATER.into(), "Outlet"));
                     pump = Some(i);
                 }
             }
@@ -753,7 +765,7 @@ impl Run<'_, '_, '_> {
                 _ if n.kind == SystemKind::SupplyAir => of(&n.rooms, with("supply", "Air")),
                 _ if n.kind == SystemKind::ReturnAir => of(&n.rooms, with("extract", "Air")),
                 "Sprinkler" => with("sprinkler", "Inlet"),
-                "Fire water" => pump.map(|i: usize| (ids[i], "Inlet".to_string())).into_iter().collect(),
+                FIRE_WATER => pump.map(|i: usize| (ids[i], "Inlet".to_string())).into_iter().collect(),
                 "Heating" => with("radiator", "Supply"),
                 "Heating return" => with("radiator", "Return"),
                 "Chilled water" => with("cooling", "CHWS"),
@@ -764,10 +776,14 @@ impl Run<'_, '_, '_> {
             });
             n.heads = (n.name == "Sprinkler").then_some(assume::HEADS);
         }
+        // a system nothing was placed for may be asked for again once the building has its ends
+        let with_ends = waste.iter().chain(&nets).filter(|n| !n.to.is_empty() || n.source.is_some()).map(|n| n.group);
+        let took: HashSet<&str> = with_ends.chain(puts.iter().filter_map(|p| group_of(p.role))).collect();
+        self.rep.asked = self.asked.iter().filter(|g| took.contains(g.as_str())).cloned().collect();
         // the devices of the power net are gathered storey by storey
         nets.retain(|n| !n.to.is_empty() || n.kind == SystemKind::Power);
         waste.append(&mut nets);
-        self.route(waste, &puts, &ids, &room_of)
+        self.route(waste, puts, ids, &room_of)
     }
 
     /// Hangs `count` of a family over a room, the flow of the room shared among them.
@@ -813,7 +829,7 @@ impl Run<'_, '_, '_> {
 
     /// Routes the nets in order, drains first, each clear of those before it and of the risers
     /// still to come.
-    fn route(&mut self, nets: Vec<Net>, puts: &[Put], ids: &[i64], room_of: &HashMap<i64, usize>) -> Result<(), PlanError> {
+    fn route(&mut self, mut nets: Vec<Net>, mut puts: Vec<Put>, mut ids: Vec<i64>, room_of: &HashMap<i64, usize>) -> Result<(), PlanError> {
         let levels: Vec<i64> = self.b.levels.iter().map(|l| l.id).collect();
         let mut served: BTreeMap<String, HashSet<usize>> = BTreeMap::new();
         let mut wants: BTreeMap<String, HashSet<usize>> = BTreeMap::new();
@@ -826,6 +842,8 @@ impl Run<'_, '_, '_> {
         }
         let mut done = 0;
         let mut laid: HashSet<usize> = HashSet::new();
+        // net, its ends, what was laid of it and why not all, its steps
+        let mut came = vec![];
         for wave in self.waves(&nets)? {
             stopped()?;
             let first = &nets[wave[0]];
@@ -846,11 +864,12 @@ impl Run<'_, '_, '_> {
             }
             let t0 = web_time::Instant::now();
             let mut got = Got::new();
+            let start = self.out.len();
             let own = wave.iter().map(|k| nets[*k].to.len()).sum();
             let of = phase(first.kind, (done, own, total), || -> Result<Vec<Vec<(i64, String)>>, PlanError> {
                 if first.kind == SystemKind::Power {
                     let (sum, why) = got.entry(first.name.clone()).or_default();
-                    return Ok(vec![self.power(first, puts, ids, sum, why)?]);
+                    return Ok(vec![self.power(first, &puts, &ids, sum, why)?]);
                 }
                 let mut all = vec![];
                 for n in wave.iter().map(|k| &nets[*k]) {
@@ -870,38 +889,57 @@ impl Run<'_, '_, '_> {
             let names: Vec<&str> = wave.iter().map(|k| nets[*k].name.as_str()).collect();
             trace(&names.join(" + "), t0);
             for (k, to) in wave.iter().zip(of) {
-                let n = &nets[*k];
-                let (sum, why) = got.remove(&n.name).unwrap_or_default();
-                done += n.to.len();
-                for t in &to {
-                    if let Some(r) = room_of.get(&t.0) {
-                        wants.entry(n.group.to_string()).or_default().insert(*r);
-                        if !sum.failed.contains(t) {
-                            served.entry(n.group.to_string()).or_default().insert(*r);
-                        }
+                let (sum, why) = got.remove(&nets[*k].name).unwrap_or_default();
+                done += nets[*k].to.len();
+                came.push((*k, to, sum, why, start..self.out.len()));
+            }
+        }
+        // a system the end came before is taken out whole: the next call lays it from its plant on
+        let begun = |g: &str| came.iter().any(|(k, _, sum, ..)| nets[*k].group == g && nets[*k].name != FIRE_WATER && sum.runs > 0);
+        let left: BTreeSet<&'static str> = came
+            .iter()
+            .filter(|(k, _, _, why, _)| why.iter().any(|w| w == LATE) && !begun(nets[*k].group))
+            .map(|(k, ..)| nets[*k].group)
+            .collect();
+        if !left.is_empty() {
+            if left.len() == came.iter().map(|(k, ..)| nets[*k].group).collect::<BTreeSet<_>>().len() {
+                return Err(PlanError(NOTHING_IN_TIME.to_string()));
+            }
+            let steps = came.iter().filter(|c| left.contains(nets[c.0].group)).map(|c| c.4.clone()).collect();
+            self.take_out(&left, &nets, &mut puts, &mut ids, steps)?;
+            came.retain(|c| !left.contains(nets[c.0].group));
+        }
+        for (k, to, sum, why, _) in came {
+            let n = &nets[k];
+            for t in &to {
+                if let Some(r) = room_of.get(&t.0) {
+                    wants.entry(n.group.to_string()).or_default().insert(*r);
+                    if !sum.failed.contains(t) {
+                        served.entry(n.group.to_string()).or_default().insert(*r);
                     }
                 }
-                if n.kind == SystemKind::Sanitary {
-                    waste.0.to.extend(to);
-                    metrics(&mut waste.1, &sum);
-                    waste.2.extend(why);
-                    continue;
-                }
-                if n.source.is_none() && n.kind != SystemKind::Power {
-                    self.rep.not_done.push(format!("{}: it has no plant to come from", n.name));
-                }
-                let mut shown = Net::new(n.group, &n.name, n.kind, n.half, n.depth);
-                shown.source = n.source.clone();
-                shown.to = to;
-                self.note(&shown, &sum, &why);
             }
+            if n.kind == SystemKind::Sanitary {
+                waste.0.to.extend(to);
+                metrics(&mut waste.1, &sum);
+                waste.2.extend(why);
+                continue;
+            }
+            if n.source.is_none() && n.kind != SystemKind::Power {
+                self.rep.not_done.push(format!("{}: it has no plant to come from", n.name));
+            }
+            let mut shown = Net::new(n.group, &n.name, n.kind, n.half, n.depth);
+            shown.source = n.source.clone();
+            shown.to = to;
+            self.note(&shown, &sum, &why);
         }
         if !waste.0.to.is_empty() {
             self.note(&waste.0, &waste.1, &waste.2);
         }
-        self.left_open(ids)?;
-        self.unfed(&nets, puts, ids)?;
-        self.site_points(&nets, puts, ids)?;
+        nets.retain(|n| !left.contains(n.group));
+        self.left_open(&ids)?;
+        self.unfed(&nets, &puts, &ids)?;
+        self.site_points(&nets, &puts, &ids)?;
         self.crossings()?;
         self.rep.rooms = self.b.rooms.iter().filter(|r| !r.core()).count();
         self.rep.served = served.into_iter().map(|(k, v)| (k, v.len())).collect();
@@ -911,6 +949,45 @@ impl Run<'_, '_, '_> {
                 self.rep.not_done.push(format!("{g}: {got} of {} rooms with terminals are connected", all.len()));
             }
         }
+        Ok(())
+    }
+
+    /// Takes the systems of `left` out of the draft and of the report: their terminals and plant,
+    /// and the runs their `steps` made.
+    fn take_out(
+        &mut self,
+        left: &BTreeSet<&'static str>,
+        nets: &[Net],
+        puts: &mut Vec<Put>,
+        ids: &mut Vec<i64>,
+        steps: Vec<std::ops::Range<usize>>,
+    ) -> Result<(), PlanError> {
+        let mut gone: Vec<(&'static str, i64)> = vec![];
+        for s in steps.into_iter().flatten() {
+            if let ModelStep::Mep { expect, .. } = &self.out[s] {
+                gone.extend(expect.iter().filter(|k| matches!(k.0, "mep_run" | "opening")));
+            }
+        }
+        let feeds = |id: i64| nets.iter().find(|n| n.source.as_ref().is_some_and(|s| s.0 == id)).map(|n| n.group);
+        let group = |p: &Put, id: i64| group_of(p.role).or_else(|| feeds(id));
+        let stays: Vec<bool> = puts.iter().zip(&*ids).map(|(p, id)| group(p, *id).is_none_or(|g| !left.contains(g))).collect();
+        // the plant of the report stands in the order of its units
+        let mut units = puts.iter().zip(&stays).filter(|(p, _)| matches!(p.role, "plant" | "heater")).map(|(_, s)| *s);
+        self.rep.plant.retain(|_| units.next().unwrap_or(true));
+        gone.extend(ids.iter().zip(&stays).filter(|(_, s)| !**s).map(|(id, _)| ("comp", *id)));
+        let mut keep = stays.iter();
+        puts.retain(|_| *keep.next().unwrap_or(&true));
+        let mut keep = stays.iter();
+        ids.retain(|_| *keep.next().unwrap_or(&true));
+        for (table, id) in gone {
+            stopped()?;
+            push(self.cx, self.out, ModelStep::Delete { table, id })?;
+        }
+        let names: HashSet<&str> = nets.iter().filter(|n| left.contains(n.group)).map(|n| n.name.as_str()).collect();
+        self.rep.risers.retain(|r| r["system"].as_str().is_none_or(|s| !names.contains(s)));
+        self.rep.left.extend(left.iter().map(|g| g.to_string()));
+        self.asked.retain(|g| !left.contains(g.as_str()));
+        self.rep.asked.retain(|g| !left.contains(g.as_str()));
         Ok(())
     }
 
@@ -941,7 +1018,7 @@ impl Run<'_, '_, '_> {
         let net = m.mep_network(None)?;
         let mut out = vec![];
         let level = |z: f64| self.b.levels.iter().rev().find(|l| l.z <= z + 0.5).unwrap_or(&self.b.levels[0]).name.clone();
-        for n in nets.iter().filter(|n| n.name == "Cold water" || n.name == "Fire water") {
+        for n in nets.iter().filter(|n| n.name == "Cold water" || n.name == FIRE_WATER) {
             let Some(src) = &n.source else { continue };
             let Some(node) = net.nodes.iter().find(|x| x.port.as_ref() == Some(src) && !x.arms.is_empty()) else { continue };
             let flow = match n.kind {
@@ -1118,7 +1195,7 @@ impl Run<'_, '_, '_> {
                 stopped()?;
                 // the board is on the riser after the first part
                 let riser = feeder.map(|p| (n.name.as_str(), p, !built));
-                let planned = self.in_time(|m| m.mep_plan_power_in(*board, &d, *level, 0, Some(part.clone()), riser));
+                let planned = self.in_time(1, |m| m.mep_plan_power_in(*board, &d, *level, 0, Some(part.clone()), riser));
                 let done = match planned {
                     Ok(None) => {
                         sum.failed.extend(d);
@@ -1174,7 +1251,7 @@ impl Run<'_, '_, '_> {
         storeys: &[(i64, Vec<(i64, String)>, i64, LayoutPart)],
         sum: &mut RouteMetrics,
     ) -> Result<HashSet<i64>, PlanError> {
-        let planned = self.in_time(|m| m.mep_plan_power_storeys(storeys, (n.name.as_str(), riser)));
+        let planned = self.in_time(storeys.len(), |m| m.mep_plan_power_storeys(storeys, (n.name.as_str(), riser)));
         stopped()?;
         // the storey that cannot be planned names its reason when it is tried alone
         let Ok(Some((b, notes))) = planned else { return Ok(HashSet::new()) };
@@ -1251,13 +1328,12 @@ impl Run<'_, '_, '_> {
 }
 
 /// Lays the services out on the draft and fills the report of the op.
-/// `until`: the end of its routing; what is laid by then is kept and the ends left are named.
 pub(super) fn compile(
     cx: &mut CompileCx<'_>,
     op: &Layout,
     b: Building,
     out: &mut Vec<ModelStep>,
-    until: Option<web_time::Instant>,
+    end: End,
 ) -> Result<(), PlanError> {
     let area: f64 = b.rooms.iter().map(|r| r.area.area).sum();
     let mut asked = op.spec.systems.clone();
@@ -1265,11 +1341,15 @@ pub(super) fn compile(
         let big = area >= assume::SPRINKLER_M2 || b.levels.len() >= assume::SPRINKLER_STOREYS;
         asked = SYSTEMS.iter().filter(|s| big || **s != "sprinklers").map(|s| s.to_string()).collect();
     }
+    // laid out again: what an earlier end left out may be another item by now
+    let left = op.report.lock().map(|r| r.left.clone()).unwrap_or_default();
+    asked.retain(|s| !left.contains(s));
     if tracing() {
         eprintln!("layout of {} levels, {} rooms, {area:.0} m2: {asked:?}", b.levels.len(), b.rooms.len());
     }
-    let rep = Report { asked: asked.clone(), ..Report::default() };
-    let mut run = Run { cx, out, b, rep, asked, spec: op.spec.clone(), open: BTreeSet::new(), until };
+    let from = out.len();
+    let rep = Report { left, ..Report::default() };
+    let mut run = Run { cx, out, b, rep, asked, spec: op.spec.clone(), open: BTreeSet::new(), end, from };
     run.lay()?;
     run.assumptions();
     let rep = run.rep;
@@ -1286,7 +1366,11 @@ pub(super) fn compile(
 const LOW_NAMED: usize = 12;
 /// Crossings of one pair of systems named in the reply; the card shows all of them.
 const CROSSINGS_NAMED: usize = 5;
-const UNFINISHED: &str = "not finished: tell the person how many crossings, open ends and ends no plant feeds (no_source) are left, by system, and that the card shows them; never call the services complete";
+const UNFINISHED: &str = "not finished: tell the person which systems are left (systems_left) and how many crossings, open ends and ends no plant feeds (no_source) are left, by system, and that the card shows them; never call the services complete";
+const FIRE_WATER: &str = "Fire water";
+const NOTHING_IN_TIME: &str = "the time of one call was over before a system was laid: name one system in systems, or lay it storey by storey with place_fixtures and route_mep";
+/// How to go on after a call whose time was over.
+const GO_ON: &str = "the time of this call was over: nothing of these is in the draft yet. Call layout_services again with systems set to this list; what is laid stays";
 const PRELIMINARY: &str = "preliminary sizing from the assumptions below; a services engineer must verify it";
 /// What no layout covers; the reply says so each time.
 const LEFT: &str = "outdoor air intake, discharge and drain vents through the roof, condensate drains, valves, dampers, controls, the fuel or heat supply of the heat generator and the site networks beyond the points in site_connections";
@@ -1295,12 +1379,13 @@ const LEFT: &str = "outdoor air intake, discharge and drain vents through the ro
 /// one of them already, and a second would lie in the first after minutes of routing around it.
 fn laid_already(items: &[crate::ai::plan::PlanItem], systems: &[String]) -> Option<String> {
     for i in items.iter().filter(|i| i.checked) {
-        let Some(had) = layout_of(&i.op).and_then(|l| l.report.lock().ok().map(|r| r.asked.clone())) else { continue };
+        let Some((had, left)) = layout_of(&i.op).and_then(|l| l.report.lock().ok().map(|r| (r.asked.clone(), r.left.clone()))) else { continue };
         let twice: Vec<&str> =
             had.iter().filter(|h| systems.is_empty() || systems.contains(h)).map(String::as_str).collect();
         if !twice.is_empty() {
+            let rest = if left.is_empty() { String::new() } else { format!(" ({} it left)", left.join(", ")) };
             return Some(format!(
-                "item {} of the draft already lays out {}; to lay them out anew drop_item {} first, for other systems name them in systems",
+                "item {} of the draft already lays out {}; to lay them out anew drop_item {} first, for other systems{rest} name them in systems",
                 i.id,
                 twice.join(", "),
                 i.id
@@ -1336,7 +1421,14 @@ pub fn layout_services(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
         }
     };
     let plant = a["plant_room"].as_str().map(str::to_string).filter(|s| !s.trim().is_empty());
-    let op = Layout::new(Spec { systems, plant, shaft });
+    // half of the call, from its start: writing, checking and showing the rest cannot be cut short
+    let spent = crate::ai::tool_progress::running(&c.tools_now).map_or_else(Default::default, |r| r.1);
+    let time = (crate::ai::tool_progress::time_of("layout_services") / 2).saturating_sub(spent);
+    let end = match crate::ai::tool_progress::layout_plans(&c.tools_now) {
+        Some(plans) => End::After(plans),
+        None => End::At(web_time::Instant::now() + time),
+    };
+    let op = Layout::new(Spec { systems, plant, shaft }).ending(end);
     let report = op.report.clone();
     let title = a["title"].as_str().map(fmt::text).filter(|t| !t.is_empty()).unwrap_or_else(|| "Building services".into());
     let why = crate::ai::tools_write::why_of(a);
@@ -1347,7 +1439,10 @@ pub fn layout_services(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     out.put("item", &json!(r.0));
     out.put("changes", &json!({"created": r.1 .0, "changed": r.1 .1, "deleted": r.1 .2}));
     out.put("status", &json!(PRELIMINARY));
-    if !rep.crossings.is_empty() || !rep.ends.is_empty() || !rep.unfed.is_empty() {
+    if !rep.left.is_empty() {
+        out.put("systems_left", &json!({"systems": rep.left, "go_on": GO_ON}));
+    }
+    if !rep.left.is_empty() || !rep.crossings.is_empty() || !rep.ends.is_empty() || !rep.unfed.is_empty() {
         out.put("unfinished", &json!(UNFINISHED));
     }
     let crossed: Vec<J> = rep

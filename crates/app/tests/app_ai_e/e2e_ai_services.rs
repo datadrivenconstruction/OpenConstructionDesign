@@ -5,7 +5,8 @@
 //! ends, clashes, rooms each service reaches and the number of calls.
 
 use crate::e2e_ai_common::*;
-use ddc_ai::fake::Script;
+use ddc_ai::fake::{Script, ScriptedProvider};
+use ddc_ai::Mode;
 use ddc_app::editor::Editor;
 use ddc_model::{Model, SystemKind};
 use serde_json::{json, Value as J};
@@ -616,6 +617,67 @@ fn a_layout_over_a_drafted_one_is_refused_at_once() {
     let spent = s.tool_times()["layout_services"].clone();
     assert!(spent.refused.as_secs_f64() < 1.0, "{spent:?}");
     assert_eq!(s.plan().unwrap().items.len(), 2);
+}
+
+/// A layout whose time is over keeps the systems it laid, names those it did not come to and has
+/// nothing of them in the draft; the call it asks for lays them.
+#[test]
+fn a_layout_out_of_time_names_what_is_left_and_the_next_call_lays_it() {
+    let mut ed = build("house_garage");
+    let asked = ["heating", "water", "power"];
+    let lay = |systems: J| tool("layout_services", json!({"title": "S", "systems": systems}));
+    let calls = vec![lay(json!(asked)), lay(json!(asked)), lay(json!(["water", "power"]))];
+    let provider = ScriptedProvider::new(script(calls));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    // heating and its return are planned, the water is not
+    s.end_layout_after(2);
+    turn(&mut s, &mut ed, "go", Mode::Propose);
+    let got = tool_results(&provider);
+    assert_eq!(got.iter().map(|r| r.1).collect::<Vec<_>>(), [false, true, false], "{got:?}");
+    let first: J = serde_json::from_str(&got[0].0).unwrap();
+    println!("MEP-LATE {first}");
+    let names = |r: &J| -> Vec<String> {
+        r["systems"].as_array().unwrap().iter().map(|s| s["system"].as_str().unwrap().to_string()).collect()
+    };
+    assert_eq!(first["systems_left"]["systems"], json!(["power", "water"]), "{first}");
+    assert!(names(&first).iter().all(|n| n.starts_with("Heating")) && first["unfinished"].is_string(), "{first}");
+    assert!(first["plant"].as_array().unwrap().iter().all(|p| p["unit"] == "Heat Generator"), "{first}");
+    assert!(got[1].0.contains("heating") && got[1].0.contains("power, water it left"), "{}", got[1].0);
+    let next: J = serde_json::from_str(&got[2].0).unwrap();
+    assert!(next.get("systems_left").is_none(), "{next}");
+    let laid = names(&next);
+    assert!(laid.contains(&"Cold water".to_string()) && laid.contains(&"Power".to_string()), "{next}");
+    assert_eq!(s.plan().unwrap().items.len(), 2);
+    apply_and_check(&mut s, &mut ed);
+}
+
+/// A call whose time is over before its first system says so and leaves the draft as it was.
+#[test]
+fn a_layout_with_no_time_leaves_the_draft_as_it_was() {
+    let mut ed = build("house_garage");
+    let call = || tool("layout_services", json!({"title": "S", "systems": ["heating", "power"]}));
+    let provider = ScriptedProvider::new(script(vec![call(), call()]));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    s.end_layout_after(0);
+    turn(&mut s, &mut ed, "go", Mode::Propose);
+    let got = tool_results(&provider);
+    assert_eq!(got.iter().map(|r| r.1).collect::<Vec<_>>(), [true, false], "{got:?}");
+    assert!(got[0].0.contains("before a system was laid"), "{}", got[0].0);
+    assert_eq!(s.plan().unwrap().items.len(), 1);
+    apply_and_check(&mut s, &mut ed);
+}
+
+/// Systems a layout found nothing for are not taken: once the hall has a sink, its water is laid.
+#[test]
+fn a_system_without_ends_may_be_asked_for_again() {
+    let mut ed = build("warehouse");
+    let level = ed.model.level_list().unwrap()[0].0;
+    let lay = |systems: J| tool("layout_services", json!({"title": "S", "systems": systems}));
+    let sink = json!({"title": "Sink", "level": level, "items": [{"family": "Sink", "type": "800x500", "at": [5.0, 5.0, 0.0]}]});
+    let (_, p) = run(&mut ed, vec![lay(json!(["water", "power"])), tool("place_fixtures", sink), lay(json!(["water"])), lay(json!(["power"]))]);
+    let got = tool_results(&p);
+    assert_eq!(got.iter().map(|r| r.1).collect::<Vec<_>>(), [false, false, false, true], "{got:?}");
+    assert!(!got[0].0.contains("Cold water") && got[2].0.contains("Cold water"), "{got:?}");
 }
 
 /// The regional setting gates the layout as it gates every automatic service.
