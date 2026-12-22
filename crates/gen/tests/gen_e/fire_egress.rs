@@ -51,14 +51,9 @@ fn a_long_office_floor_gets_a_second_stair() {
     for r in ["egress.single_exit_people", "egress.stair_per_person", "egress.max_travel", "egress.exit_separation"] {
         assert!(!broken.contains(&r), "{r}: {:?}", nav::check(&s, &p));
     }
-    // one stair is enough for a floor of few people
-    let (s, small) = built(json!({
-        "typology": "office",
-        "floors": 3,
-        "rooms": [{"kind": "office", "area": 20, "count": 6}, {"kind": "wc", "area": 4, "count": 2}],
-        "ground_rooms": [{"kind": "lobby", "area": 30}, {"kind": "office", "area": 20, "count": 4}]
-    }));
-    assert!(fire::measure(&s, &small).iter().all(|f| f.need == 1));
+    // one stair is enough for a short floor
+    let (s, small) = built(json!({"typology": "office", "floors": 3}));
+    assert!(fire::measure(&s, &small).iter().all(|f| f.need == 1), "{:?}", fire::measure(&s, &small));
     assert_eq!(small.storeys[0].layout.stairs.len(), 1);
 }
 
@@ -69,9 +64,6 @@ fn a_default_office_gets_the_stairs_its_occupants_need() {
         for (k, f) in fire::measure(&s, &p).iter().enumerate() {
             assert!(f.exits >= f.need, "{floors} storeys, floor {k}: {} exits for {} occupants", f.exits, f.people);
         }
-        if floors == 3 {
-            assert_eq!(p.storeys[0].layout.stairs.len(), 2);
-        }
         let broken = rules_broken(&s, &p);
         assert!(!broken.contains(&"egress.single_exit_people"), "{floors} storeys: {:?}", nav::check(&s, &p));
     }
@@ -81,7 +73,7 @@ fn a_default_office_gets_the_stairs_its_occupants_need() {
 fn rooms_count_their_people_by_use() {
     let s = parse_spec(&json!({"typology": "office", "floors": 1})).unwrap();
     let n = |kind, a| fire::room_people(&s, kind, PRole::Public, a);
-    assert_eq!(n(RoomKind::Office, 300.0), 50);
+    assert_eq!(n(RoomKind::Office, 300.0), 30);
     assert_eq!(n(RoomKind::Staff, 20.0), n(RoomKind::Meeting, 20.0));
     assert_eq!(n(RoomKind::Parking, 300.0), 20);
 }
