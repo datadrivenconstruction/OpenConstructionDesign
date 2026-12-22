@@ -231,6 +231,8 @@ mod params;
 pub mod num_text;
 mod outline_spikes;
 pub mod perf;
+mod tick;
+pub use tick::{with_ticks, TickFn};
 mod phases;
 mod phase_dates;
 mod journal_walk;
