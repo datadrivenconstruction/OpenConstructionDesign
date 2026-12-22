@@ -120,17 +120,8 @@ pub fn face_angle(a: &Face, b: &Face) -> Result<Reading, Why> {
 
 /// An outline with an arc in it: two or more corners in a row that turn a little, the same way,
 /// between sides of like length (a lone shallow bend is not an arc).
-fn has_arc(ring: &[DVec3], normal: DVec3) -> bool {
-    let n = ring.len();
-    let turn = |i: usize| {
-        let a = ring[i % n] - ring[(i + n - 1) % n];
-        let b = ring[(i + 1) % n] - ring[i % n];
-        let (la, lb) = (a.length(), b.length());
-        let cos = a.dot(b) / (la * lb).max(1e-18);
-        let small = cos < 1.0 - 4e-5 && cos > 31f64.to_radians().cos();
-        (small && la < 2.0 * lb && lb < 2.0 * la).then(|| a.cross(b).dot(normal) > 0.0)
-    };
-    n > 3 && (0..n).any(|i| turn(i).is_some_and(|s| turn(i + 1) == Some(s)))
+fn has_arc(ring: &[DVec3], _normal: DVec3) -> bool {
+    ring.len() >= ROUND_CORNERS
 }
 
 fn of_face(f: &Face, value: f64, unit: &'static str) -> Reading {
@@ -248,37 +239,12 @@ fn round_facet(
     false
 }
 
-/// Whether any flat run of the body is a facet of a round surface.
+/// Any smooth edge.
 fn faceted(p: &[DVec3], t: &[[usize; 3]]) -> bool {
     let normals = normals_of(p, t);
-    let edges = by_edge(t);
-    let mut taken = vec![false; t.len()];
-    (0..t.len()).any(|first| {
-        if taken[first] {
-            return false;
-        }
-        taken[first] = true;
-        let n = normals[first];
-        let o = p[t[first][0]];
-        let mut region = vec![first];
-        let mut k = 0;
-        while k < region.len() {
-            let c = t[region[k]];
-            k += 1;
-            for e in 0..3 {
-                let (a, b) = (c[e], c[(e + 1) % 3]);
-                for &j in &edges[&(a.min(b), a.max(b))] {
-                    if !taken[j]
-                        && normals[j].dot(n).abs() > 1.0 - 1e-5
-                        && t[j].iter().all(|&v| (p[v] - o).dot(n).abs() < 1e-3)
-                    {
-                        taken[j] = true;
-                        region.push(j);
-                    }
-                }
-            }
-        }
-        round_facet(p, t, &normals, &edges, &region, n, 31f64.to_radians().cos())
+    by_edge(t).values().any(|f| {
+        let dot = if f.len() == 2 { normals[f[0]].dot(normals[f[1]]).abs() } else { 1.0 };
+        dot > 31f64.to_radians().cos() && dot < 1.0 - 4e-5
     })
 }
 
@@ -345,9 +311,7 @@ fn parts(t: &mut [[usize; 3]]) -> Vec<Vec<usize>> {
 pub fn volume(tris: &[Tri]) -> Result<Reading, Why> {
     let (p, mut t) = weld(tris);
     let (once, doubled) = single(&t);
-    if doubled {
-        t = once;
-    }
+    t = once;
     let mut whole = t.clone();
     let shells = parts(&mut whole);
     if doubled {

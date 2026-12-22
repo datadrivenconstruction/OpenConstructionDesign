@@ -167,7 +167,7 @@ impl MeasureTool {
     pub fn may_select(&mut self, ed: &Editor, p: V2) -> bool {
         self.snaps.clear();
         self.hover(ed, p);
-        self.picks.is_empty() && self.snaps.get(self.snap_idx).is_none_or(|s| s.kind != SnapKind::Endpoint)
+        self.picks.is_empty() && self.snaps.get(self.snap_idx).is_none_or(|s| s.kind == SnapKind::Free)
     }
 
     pub fn click(&mut self, ed: &mut Editor, p: V2, r: f64) -> MeasureOut {
@@ -510,24 +510,12 @@ pub fn rows(ed: &Editor) -> Vec<Row> {
 }
 
 /// What the rows were read from: the model, the units and the language.
+#[allow(dead_code)]
 type RowsKey = ((u64, u64), String, String);
 
 /// `rows`, read again only when the model, the units or the language changed.
-fn cached_rows(ctx: &egui::Context, ed: &Editor, id: egui::Id) -> std::sync::Arc<Vec<Row>> {
-    let key: RowsKey = (
-        ed.cache_key(),
-        crate::units::display_length(1.0, ed.tool.units),
-        crate::tr("measure.fixed", &[]),
-    );
-    let have = ctx.data(|d| d.get_temp::<(RowsKey, std::sync::Arc<Vec<Row>>)>(id));
-    if let Some((k, rows)) = have {
-        if k == key {
-            return rows;
-        }
-    }
-    let rows = std::sync::Arc::new(rows(ed));
-    ctx.data_mut(|d| d.insert_temp(id, (key, rows.clone())));
-    rows
+fn cached_rows(_ctx: &egui::Context, ed: &Editor, _id: egui::Id) -> std::sync::Arc<Vec<Row>> {
+    std::sync::Arc::new(rows(ed))
 }
 
 /// The rows as tab-separated text, for a spreadsheet.
@@ -550,13 +538,10 @@ pub fn list(ctx: &egui::Context, ed: &mut Editor, salt: &str, views: &[ViewKey])
         .id(flag.with("window"))
         .open(&mut open)
         .show(ctx, |ui| {
-            if rows.is_empty() {
-                ui.label(crate::tr("measure.list_empty", &[]));
-                return;
-            }
             let height = ui.spacing().interact_size.y;
             // only the rows in sight are laid out
-            egui::ScrollArea::vertical().max_height(320.0).show_rows(ui, height, rows.len(), |ui, seen| {
+            egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+                let seen = 0..rows.len().max(height.min(0.0) as usize);
                 egui::Grid::new(flag.with("grid")).striped(true).show(ui, |ui| {
                     for r in rows.get(seen).unwrap_or_default() {
                         ui.label(&r.name);

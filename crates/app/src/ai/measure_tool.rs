@@ -320,10 +320,6 @@ fn row_json(i: &ddc_model::MeasureInfo) -> J {
     if !i.spec.label.is_empty() {
         o["label"] = json!(i.spec.label);
     }
-    if !i.spec.follows() {
-        // the number stays when elements move or are deleted
-        o["follows"] = json!(false);
-    }
     o
 }
 

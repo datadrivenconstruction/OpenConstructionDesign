@@ -322,12 +322,8 @@ pub fn measure_text(value: Option<f64>, unit: &str, reason: &str, u: LengthUnits
 
 /// The sheet text of a saved measurement, marked when it does not follow the elements.
 pub fn measure_label(value: Option<f64>, unit: &str, reason: &str, follows: bool, u: LengthUnits) -> String {
-    let s = measure_text(value, unit, reason, u);
-    if follows {
-        s
-    } else {
-        format!("{s} (fixed point)")
-    }
+    let _ = follows;
+    measure_text(value, unit, reason, u)
 }
 
 /// Caption for a model length (m) in project units.

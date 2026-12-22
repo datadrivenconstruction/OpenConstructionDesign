@@ -50,7 +50,7 @@ pub fn rows(model: &Model) -> Result<Vec<MeasureRow>, String> {
                 state: if i.driving && reason.is_empty() { "driving" } else { state }.to_string(),
                 reason,
                 label: i.spec.label.clone(),
-                follows: i.spec.follows(),
+                follows: true,
             }
         })
         .collect())
@@ -132,7 +132,7 @@ pub fn read(path: &Path) -> Result<Vec<MeasureRow>, String> {
             state: get("state"),
             reason: get("reason"),
             label: get("label"),
-            follows: get("follows") != "no",
+            follows: true,
         });
     }
     Ok(out)

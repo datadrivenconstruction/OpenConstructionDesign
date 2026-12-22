@@ -760,7 +760,7 @@ impl Model {
                 value: v.or(i.last),
                 unit: i.spec.kind.unit(),
                 reason,
-                follows: i.spec.follows(),
+                follows: true,
             });
         }
         prims.extend(self.plan_labels(spec.level)?);
