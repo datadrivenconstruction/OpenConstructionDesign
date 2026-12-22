@@ -1770,6 +1770,7 @@ fn grow_new(s: &Spec, organ: Organ, lod: Lod, tones: &OnceLock<[Soup; 3]>) -> Gr
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
 
     /// The openness of a patch written plainly, ray by ray and lobe by lobe.
     fn exposure_plain(lobes: &[Lobe], skip: usize, p: V3, n: V3) -> f64 {
@@ -1798,15 +1799,15 @@ mod tests {
     #[test]
     fn openness_and_cover_match_their_plain_form_bit_for_bit() {
         let (fan, mut near) = (fan(), vec![]);
-        let (mut tones, mut n) = (std::collections::BTreeSet::new(), 0);
+        let (mut tones, mut covers, mut rays, mut n) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new(), 0);
         for form in [Form::Round, Form::Columnar, Form::Weeping, Form::Vase, Form::Spreading] {
-            for seed in 0..6 {
-                let s = Spec { form, height: 12.0, crown: 8.0, trunk: 0.4, clear: 3.0, leaf: 1.0, seed };
+            for (seed, height, crown, lod) in (0..6).flat_map(|k| [(k, 12.0, 8.0, Lod::Medium), (k, 20.0, 9.0, Lod::Fine)]) {
+                let s = Spec { form, height, crown, trunk: 0.4, clear: 3.0, leaf: 1.0, seed };
                 let lk = Look::of(&s);
-                let lobes = lobes_of(&s, &lk, Lod::Medium, &clusters(&s, &lk)).1;
+                let lobes = lobes_of(&s, &lk, lod, &clusters(&s, &lk)).1;
                 let mut r = Rng::new(seed, 99);
                 for (j, l) in lobes.iter().enumerate() {
-                    for _ in 0..20 {
+                    for _ in 0..40 {
                         let d = v3(r.r(-1.0, 1.0), r.r(-1.0, 1.0), r.r(-1.0, 1.0)).normalized();
                         let k = r.r(0.0, 1.3);
                         let p = l.c + v3(d.x * l.rx * k, d.y * l.rx * k, d.z * l.rz * k);
@@ -1816,12 +1817,16 @@ mod tests {
                         let want_cover = lobes.iter().enumerate().filter(|(q, _)| *q != j).map(|(_, o)| depth(o)).fold(f64::MAX, f64::min);
                         assert_eq!(cover_depth(&lobes, j, p).to_bits(), want_cover.to_bits(), "{form:?} {seed} {j}");
                         tones.insert(want.to_bits());
+                        covers.insert(want_cover.to_bits());
+                        rays.insert((want / (0.55 + 0.45 * (d.z * 0.5 + 0.5)) * FAN as f64).round() as usize);
                         n += 1;
                     }
                 }
             }
         }
-        assert!(n > 5000 && tones.len() > 1000, "{n} points, {} values", tones.len());
+        // a point with every ray blocked is 0 whatever its normal: only the others tell values apart
+        assert!(n > 5000 && tones.len() > 1000 && covers.len() > 1000, "{n} points, {} tones, {} covers", tones.len(), covers.len());
+        assert_eq!(rays.len(), FAN + 1, "open rays seen: {rays:?}");
         assert_eq!(cover_depth(&[], 0, v3(0.0, 0.0, 0.0)), f64::MAX);
     }
 
