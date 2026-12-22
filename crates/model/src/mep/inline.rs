@@ -15,7 +15,7 @@ use super::manual::{accepts, link_port, same_net};
 use super::split::{resized, NewSize};
 use super::{invalid, nearest_on, p3, read_run, MepIssue, RunSpec, WorldPort, PORT_TOL, TOL};
 use crate::joints::{split_rotation, turn_onto};
-use crate::{CompHost, CompSpec, Error, Lod, Model, Placement};
+use crate::{CompCategory as Category, CompHost, CompSpec, Error, Hosting, Lod, Model, Placement};
 
 /// Shortest straight between a run end and a unit, m.
 const END_LEG: f64 = 0.1;
@@ -418,6 +418,10 @@ impl Model {
         if pairs.is_empty() {
             return Ok(None);
         }
+        let (fam, ..) = self.component_built(comp, Lod::Coarse)?;
+        // equipment of the floor stays at it however low its axis; a line accessory is put on a
+        // floor by default only and takes the height of its run
+        let floor_equipment = fam.hosting == Hosting::Floor && fam.category == Category::Equipment;
         let kinds = self.system_kinds()?;
         let origin = at(self.component_quantities(comp)?.placement.origin);
         let mut best: Option<(f64, Seat)> = None;
@@ -443,7 +447,7 @@ impl Model {
                     let Some((leg, q, d)) = nearest_in_plan(&pts, origin) else { continue };
                     let z = (a.at.2 + b.at.2) / 2.0;
                     let stands = z - origin.z > a.height.unwrap_or(a.size) / 2.0 + STANDS;
-                    if stands && (q.z - z).abs() > STAND_GAP {
+                    if (stands || floor_equipment) && (q.z - z).abs() > STAND_GAP {
                         continue;
                     }
                     (leg, q, d, body.max(PICK))

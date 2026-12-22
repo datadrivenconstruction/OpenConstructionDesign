@@ -800,9 +800,9 @@ fn run_steps(m: &mut Model, steps: &[ModelStep], src: Option<&ddc_model::ValueSr
 /// of their operations, as the draft on the scratch copy does (`plan::compile_one`). All of it is
 /// the one journal entry; the progress sink hears a part after every `APPLY_PART` written rows,
 /// whatever step writes them, and the last part when the steps are done.
-fn exec_all(m: &mut Model, steps: &[ModelStep]) -> Result<(), Error> {
+pub(crate) fn exec_all(m: &mut Model, steps: &[ModelStep]) -> Result<(), Error> {
     if !PROGRESS.with(|c| c.borrow().is_some()) {
-        return m.with_derived_held(|m| steps.iter().try_for_each(|s| exec(m, s)));
+        return m.with_derived_held(|m| grouped(steps).try_for_each(|g| exec_group(m, g)));
     }
     let step = std::rc::Rc::new(std::cell::Cell::new(0usize));
     let n = steps.len();
@@ -810,13 +810,15 @@ fn exec_all(m: &mut Model, steps: &[ModelStep]) -> Result<(), Error> {
     let sink = Box::new(move |rows| report(Part { rows, step: at.get(), steps: n, last: false }));
     let (r, rows) = ddc_model::with_row_progress(APPLY_PART, sink, || {
         m.with_derived_held(|m| {
-            for (i, s) in steps.iter().enumerate() {
+            let mut done = 0;
+            for g in grouped(steps) {
                 // a Cancel on the progress card: the journal entry takes back the steps written
                 if ddc_geom::cancel::requested() {
                     return Err(Error::Cancelled);
                 }
-                step.set(i + 1);
-                exec(m, s)?;
+                done += g.len();
+                step.set(done);
+                exec_group(m, g)?;
             }
             Ok(())
         })
@@ -824,6 +826,25 @@ fn exec_all(m: &mut Model, steps: &[ModelStep]) -> Result<(), Error> {
     r?;
     report(Part { rows, step: n, steps: n, last: true });
     Ok(())
+}
+
+/// Device edits in a row are one group, so their connected runs are followed once.
+fn grouped(steps: &[ModelStep]) -> impl Iterator<Item = &[ModelStep]> {
+    steps.chunk_by(|a, b| matches!((a, b), (ModelStep::Comp { .. }, ModelStep::Comp { .. })))
+}
+
+fn exec_group(m: &mut Model, g: &[ModelStep]) -> Result<(), Error> {
+    if let [one] = g {
+        return exec(m, one);
+    }
+    let edits: Vec<_> = g
+        .iter()
+        .filter_map(|s| match s {
+            ModelStep::Comp { id, spec } => Some((*id, spec.clone())),
+            _ => None,
+        })
+        .collect();
+    m.mep_update_devices(&edits)
 }
 
 /// Written rows after which an Apply reports a part.

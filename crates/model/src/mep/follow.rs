@@ -22,7 +22,21 @@ use crate::ops::Inv;
 use crate::{CompHost, CompSpec, Error, Model, Placement, Target};
 
 /// One connection point: where it was, where it goes, and the network type of the thing moved.
-type Move = (V3, V3, Domain);
+type Move = (V3, V3, Domain, Option<Hold>);
+
+/// The connector a moved end sits on: the way it looks now, and whether its unit is in a line.
+#[derive(Clone, Copy)]
+struct Hold {
+    dir: V3,
+    inline: bool,
+}
+
+impl Hold {
+    /// A straight run leaving the connector towards `far` would go back through its device.
+    fn refuses(self, from: V3, far: V3) -> bool {
+        self.inline || (far - from).normalized().dot(self.dir.normalized()) < -0.5
+    }
+}
 
 /// Where a run would go if the edit under the cursor were committed.
 #[derive(Clone, Debug, PartialEq)]
@@ -117,13 +131,24 @@ fn unflip(pairs: &mut [(WorldPort, WorldPort)], links: &HashMap<(i64, String), O
             }
             let was = (at(b.at) - at(a.at)).normalized();
             let now = at(pairs[j].1.at) - at(pairs[i].1.at);
-            if now.len() > TOL && now.normalized().dot(was) < -0.999 {
+            // in plan: on a slope a turn leaves the fall as it was; a riser has no plan to go by
+            let flat = |v: V3| if v.x.hypot(v.y) > TOL { v3(v.x, v.y, 0.0) } else { v };
+            if now.len() > TOL && flat(now).normalized().dot(flat(was).normalized()) < -0.999 {
                 let moved = pairs[i].1.clone();
                 pairs[i].1 = std::mem::replace(&mut pairs[j].1, moved);
                 used.extend([i, j]);
             }
         }
     }
+}
+
+/// The connectors that have their opposite on one axis.
+fn inline_names(ports: &[WorldPort]) -> HashSet<(i64, String)> {
+    ports
+        .chunk_by(|a, b| a.comp == b.comp)
+        .flat_map(inline_pairs)
+        .flat_map(|(a, b)| [(a.comp, a.name), (b.comp, b.name)])
+        .collect()
 }
 
 fn blocked(key: &str) -> Error {
@@ -452,6 +477,7 @@ impl Model {
             }
             // (is the start, where it goes)
             let mut hits: Vec<(bool, V3)> = vec![];
+            let mut hold = None;
             for start in [true, false] {
                 let e = if start { orig[0] } else { orig[n - 1] };
                 let from = by_x.partition_point(|&k| moves[k].0.x < e.x - PORT_TOL);
@@ -463,6 +489,7 @@ impl Model {
                     .min();
                 if let Some(k) = first {
                     hits.push((start, moves[k].1));
+                    hold = moves[k].3;
                 }
             }
             if hits.is_empty() {
@@ -479,9 +506,13 @@ impl Model {
                     np.reverse();
                 }
             }
-            // a straight run with one end moved past the other would lie back through what holds it
+            // a straight run with one end moved past the other may lie back through its own device;
+            // past a main or a branch point alone it only points the other way
             if n == 2 && !both && (np[1] - np[0]).dot((orig[1] - orig[0]).normalized()) <= TOL {
-                return Err(blocked("mep.err.follow_blocked"));
+                let (from, far) = if hits[0].0 { (np[0], np[1]) } else { (np[1], np[0]) };
+                if hold.is_some_and(|h| h.refuses(from, far)) {
+                    return Err(blocked("mep.err.follow_blocked"));
+                }
             }
             if s.slope != 0.0 {
                 let last = np.len() - 1;
@@ -687,6 +718,7 @@ impl Model {
             step(done, before.len())?;
             let a = match self.world_port(b.comp, &b.name) {
                 Ok(a) => a,
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
                 Err(_) => match self.renamed_port(b, &names, &taken) {
                     Some(a) => {
                         self.relink(b, &a.name)?;
@@ -722,6 +754,7 @@ impl Model {
             Some(e) => e,
             None => self.run_ends()?,
         };
+        let inline = inline_names(before);
         for (b, a) in pairs {
             let b = &b;
             if (at(a.at) - at(b.at)).len() > TOL {
@@ -734,7 +767,8 @@ impl Model {
                 if same && turns_back(&ends, at(b.at), at(a.at), b.domain) {
                     return Err(blocked("mep.err.follow_blocked"));
                 }
-                mv.push((at(b.at), at(a.at), b.domain));
+                let hold = Hold { dir: at(a.dir), inline: inline.contains(&(a.comp, a.name.clone())) };
+                mv.push((at(b.at), at(a.at), b.domain, Some(hold)));
             }
             let height = |p: &WorldPort| p.height.unwrap_or(-1.0);
             if (a.size - b.size).abs() > 1e-4 || (height(&a) - height(b)).abs() > 1e-4 {
@@ -833,6 +867,18 @@ impl Model {
         self.keep_joined("comp_edit", &[id], |m| m.update_component(id, s))
     }
 
+    /// Edits several devices as one follow: a run between two of them sees both moves at once.
+    pub fn mep_update_devices(&mut self, edits: &[(i64, CompSpec)]) -> Result<(), Error> {
+        let ids: Vec<i64> = edits.iter().map(|e| e.0).collect();
+        self.keep_joined("comp_edit", &ids, |m| {
+            for (done, (id, s)) in edits.iter().enumerate() {
+                step(done, edits.len())?;
+                m.update_component(*id, s)?;
+            }
+            Ok(())
+        })
+    }
+
     /// Runs `f` (a move, turn or mirror of `ts`); devices among `ts`, or hosted on walls in
     /// `ts`, take their connected runs along. With `copy` nothing follows: copies start free.
     pub(crate) fn mep_follow<T>(
@@ -918,7 +964,7 @@ impl Model {
                 let t = ((e - old[k]).dot(d) / d.dot(d)).clamp(0.0, 1.0);
                 let to = new[k] + (new[k + 1] - new[k]) * t;
                 if (to - e).len() > TOL {
-                    mv.push((e, to, o.section.domain));
+                    mv.push((e, to, o.section.domain, None));
                 }
             }
         }
@@ -977,7 +1023,9 @@ impl Model {
             .map(|b| {
                 let r = at(b.at) - at(o);
                 let to = at(o) + v3(cs * r.x - sn * r.y, sn * r.x + cs * r.y, r.z) + shift;
-                let a = WorldPort { at: p3(to), ..b.clone() };
+                let d = at(b.dir);
+                let dir = v3(cs * d.x - sn * d.y, sn * d.x + cs * d.y, d.z);
+                let a = WorldPort { at: p3(to), dir: p3(dir), ..b.clone() };
                 (b, a)
             })
             .collect();
@@ -987,10 +1035,15 @@ impl Model {
             .map(|l| ((l.comp, l.connector), l.system))
             .collect();
         unflip(&mut pairs, &links);
+        let before: Vec<WorldPort> = pairs.iter().map(|p| p.0.clone()).collect();
+        let inline = inline_names(&before);
         let mv: Vec<Move> = pairs
             .iter()
             .filter(|(b, a)| (at(a.at) - at(b.at)).len() > TOL)
-            .map(|(b, a)| (at(b.at), at(a.at), b.domain))
+            .map(|(b, a)| {
+                let hold = Hold { dir: at(a.dir), inline: inline.contains(&(a.comp, a.name.clone())) };
+                (at(b.at), at(a.at), b.domain, Some(hold))
+            })
             .collect();
         self.ghosts(&mv, &[])
     }
