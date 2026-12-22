@@ -585,6 +585,7 @@ mod tests {
     use glam::Vec3;
 
     const NO_PICTURE: &str = "no adapter, no device or a failed picture";
+    mod edges_tests;
 
     /// Several 3D views on one renderer as the app drives them: every view prepared on its own
     /// slot with a submit of its own, then all composited (as egui paints after all prepares).
