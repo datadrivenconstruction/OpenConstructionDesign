@@ -51,5 +51,6 @@
  "cmd.view.isolate_cat_3d.desc": "Muestra temporalmente en 3D solo la categoría del elemento seleccionado.",
  "cmd.view.reveal_3d.desc": "Vuelve a mostrar en 3D todas las categorías ocultas temporalmente.",
  "cmd.view.orbit_center.desc": "El arrastre de órbita gira alrededor del centro del modelo en lugar del punto bajo el cursor, así el modelo permanece a la vista.",
- "cmd.view.orbit_auto.desc": "La cámara gira sola alrededor del modelo, para presentaciones. Ejecútalo de nuevo para detenerla."
+ "cmd.view.orbit_auto.desc": "La cámara gira sola alrededor del modelo, para presentaciones. Ejecútalo de nuevo para detenerla.",
+ "cmd.view.services_3d.desc": "Muestra las instalaciones con los colores de sus sistemas y el edificio a su alrededor como una sombra pálida; el mobiliario se oculta. Ejecútelo de nuevo para volver."
 }

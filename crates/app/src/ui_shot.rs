@@ -139,6 +139,7 @@ const ACTIONS: &[&str] = &[
     "sched-demo",
     "reset",
     "level",
+    "storey",
     "fit",
     "view",
     "quiet",
@@ -491,6 +492,19 @@ pub fn run(
                     .0;
                 app.ed.set_level(id);
                 app.plan.fit(&app.ed);
+            }
+            // a storey of the services view by its place from below, `all` for the whole model
+            "storey" => {
+                let id = match s.arg.as_str() {
+                    "all" => None,
+                    n => {
+                        let i: usize = n.parse().map_err(|_| err("storey <number from 1>|all"))?;
+                        let at = i.checked_sub(1).and_then(|i| app.view.nav.focus_info.storeys.get(i));
+                        Some(at.ok_or_else(|| err("no such storey"))?.id)
+                    }
+                };
+                let model = app.view.nav.deco.base_bounds.or(app.scene.bounds);
+                crate::view3d::focus::set_storey(&mut app.view, id, model);
             }
             "fit" => app.plan.fit(&app.ed),
             "open" => {

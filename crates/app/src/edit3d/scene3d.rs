@@ -914,7 +914,11 @@ fn imported(ed: &Editor, lv: i64) -> Vec<Part> {
             let rgb = m.drawing_body_color(x.id).ok().flatten();
             one(
                 Cat::Mesh,
-                rgb.map_or(TAG_MESH, |c| ddc_render::tag_rgb([(c >> 16) as u8, (c >> 8) as u8, c as u8], false)),
+                // the role stays with a body that brings its own colour
+                ddc_render::renderer::with_cat(
+                    rgb.map_or(TAG_MESH, |c| ddc_render::tag_rgb([(c >> 16) as u8, (c >> 8) as u8, c as u8], false)),
+                    crate::view3d::focus::cat_of_role(ddc_model::discipline::Role::of_class(&x.category)),
+                ),
                 x.id,
                 std::slice::from_ref(&x.mesh),
                 ed.elevation,

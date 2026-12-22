@@ -4,7 +4,7 @@
 //! box that cuts the whole model away. One centred card with a single way out instead of a blank
 //! grey canvas (`ui_kit::empty_state_action`, keys `empty.<what>.*`).
 
-use super::{Nav, TempCats, CATS};
+use super::{Nav, TempCats};
 use crate::viewport::Viewport;
 use ddc_render::{Aabb, Scene};
 use ddc_ui::sem::{layout, space};
@@ -98,7 +98,7 @@ pub fn count_visible(cats: &[u8], total: usize, vis: impl Fn(&str) -> bool) -> u
     (0..total)
         .filter(|i| match cats.get(*i).copied().unwrap_or(0) {
             0 => true,
-            c => CATS.get(c as usize - 1).is_none_or(|n| vis(n)),
+            c => super::scene::cat_name(c).is_none_or(&vis),
         })
         .count()
 }
@@ -209,7 +209,10 @@ pub fn reveal_temporary(nav: &mut Nav) {
 pub fn apply(app: &mut crate::shell::EditorApp, act: Act) {
     match act {
         Kind::Model => app.view3d = false,
-        Kind::Hidden => reveal_temporary(&mut app.view.nav),
+        Kind::Hidden => {
+            super::focus::leave(&mut app.view);
+            reveal_temporary(&mut app.view.nav);
+        }
         Kind::Graphics => app.view.nav.vg_open = true,
         Kind::Box => super::h_box_fit(app),
         Kind::Gpu => crate::gfx_ui::note_clicked(app, crate::gfx_ui::NoteAct::SaferStart),

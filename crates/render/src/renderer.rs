@@ -60,7 +60,7 @@ pub struct FrameUniforms {
     /// z > 0.5: section fills are not drawn, w: ortho virtual-eye offset backward.
     pub style: [f32; 4],
     /// Category coverage 0…15 (tag bits 24–27): 1 — as is, 0 — hidden, in between —
-    /// screen-door transparency. Category 0 — no rules.
+    /// screen-door transparency, below 0: a ghost of that opacity. Category 0: no rules.
     pub cats: [[f32; 4]; 4],
     /// Daylight indoors (`room::Room`): panes, bounced share, exposure, on; then two rows per pane.
     pub room: [[f32; 4]; crate::room::ROWS],
@@ -264,12 +264,16 @@ impl FrameUniforms {
         self
     }
     /// Category coverage by number (0 is always 1): visibility and transparency from view rules
-    /// without rebuilding the scene.
+    /// without rebuilding the scene. Below 0 the category is a ghost of that opacity.
     pub fn with_categories(mut self, cov: &[f32; 16]) -> Self {
         for (k, c) in cov.iter().enumerate() {
             self.cats[k / 4][k % 4] = if k == 0 { 1.0 } else { c.clamp(0.0, 1.0) };
         }
         self
+    }
+    /// Some category is drawn as a ghost.
+    pub fn has_ghosts(&self) -> bool {
+        self.cats.iter().flatten().any(|&c| c < 0.0)
     }
     /// Coverage of category `k` (as in the shader).
     pub fn category_coverage(&self, k: u8) -> f32 {
@@ -601,6 +605,8 @@ struct MainSet {
     xray: wgpu::RenderPipeline,
     /// x-ray edges: all of them, over the faces
     xray_lines: wgpu::RenderPipeline,
+    /// Faces of ghost categories; built when a view first asks for them.
+    ghost: Option<wgpu::RenderPipeline>,
     real: Option<wgpu::RenderPipeline>,
     /// Extras compiled into `real` and `real_glass`.
     looks: Looks,
@@ -840,6 +846,7 @@ impl MainSet {
             ground,
             xray,
             xray_lines,
+            ghost: None,
             real: None,
             looks: Looks::NONE,
             real_glass: None,
@@ -1049,7 +1056,7 @@ fn occlusion_allowed(u: &FrameUniforms, ground: f32) -> bool {
     u.clip_min[3] <= 0.5
         && u.style[0] <= 2.5
         && u.eye[2] > ground
-        && u.cats.iter().flatten().all(|&c| c <= 0.0 || c >= 1.0)
+        && u.cats.iter().flatten().all(|&c| c == 0.0 || c >= 1.0)
 }
 
 #[cfg(feature = "gpu")]
@@ -1278,6 +1285,7 @@ impl Renderer {
                     ground: next(),
                     xray: next(),
                     xray_lines: next(),
+                    ghost: None,
                     real: None,
                     looks: Looks::NONE,
                     real_glass: None,
@@ -1700,6 +1708,31 @@ impl Renderer {
         Some(self.sets.len() - 1)
     }
 
+    /// The ghost pipeline of a set; without it ghost categories are simply not drawn.
+    fn ensure_ghost(&mut self, device: &wgpu::Device, set: usize) -> bool {
+        if self.sets[set].ghost.is_none() {
+            let (samples, format) = (self.sets[set].samples, self.sets[set].format);
+            let (p, ok) = scoped(device, wgpu::ErrorFilter::Validation, || {
+                let faces = P {
+                    layout: &self.main_layout,
+                    module: &self.shader,
+                    entry: ("vs_ghost", Some("fs_ghost")),
+                    mesh: true,
+                    topology: wgpu::PrimitiveTopology::TriangleList,
+                    color: Some((format, Some(wgpu::BlendState::ALPHA_BLENDING))),
+                    depth: Some((DEPTH, false, wgpu::CompareFunction::Always)),
+                    bias: Default::default(),
+                    samples,
+                };
+                build_pipeline(device, faces)
+            });
+            if ok {
+                self.sets[set].ghost = Some(p);
+            }
+        }
+        self.sets[set].ghost.is_some()
+    }
+
     /// The realistic pipeline of a set; on failure the style falls back to shaded for good.
     fn ensure_real(&mut self, device: &wgpu::Device, set: usize, looks: Looks) -> bool {
         let looks = self.looks.unwrap_or(looks);
@@ -2017,11 +2050,15 @@ impl Renderer {
             }
         }
         let tex_on = tex_on && self.tex.layers > 0;
+        let ghosts = u.has_ghosts() && self.ensure_ghost(device, set);
         // ready before motion needs it: compiling during a drag would hitch
         if key.samples > 1 && !self.chunks.moving() {
             if let Some(low) = self.ensure_set(device, 1, key.format()) {
                 if real {
                     self.ensure_real(device, low, Looks::of(&fx));
+                }
+                if ghosts {
+                    self.ensure_ghost(device, low);
                 }
             }
         }
@@ -2273,6 +2310,11 @@ impl Renderer {
         pass.set_bind_group(1, &f.main_bg[(sample % 2) as usize], &[]);
         let xray = u.style[0] > 3.5;
         let faces = if xray { &pipes.xray } else { pipes.real.as_ref().filter(|_| real).unwrap_or(&pipes.mesh) };
+        if let Some(ghost) = pipes.ghost.as_ref().filter(|_| ghosts) {
+            pass.set_pipeline(ghost);
+            self.chunks.draw_opaque(&mut pass, false);
+            self.chunks.draw_impostors(&mut pass);
+        }
         pass.set_pipeline(faces);
         if real {
             pass.set_bind_group(2, &self.tex.bg, &[]);
@@ -2281,7 +2323,7 @@ impl Renderer {
         self.chunks.draw_impostors(&mut pass);
         pass.set_pipeline(if xray { &pipes.xray_lines } else { &pipes.lines });
         // the drawing aids stay out of a picture
-        self.chunks.draw_lines(&mut pass, fx.edges, !fx.realistic);
+        self.chunks.draw_lines(&mut pass, fx.edges, !fx.realistic && !ghosts);
         self.points.draw(&mut pass, key.samples, key.format());
         if q != Quality::Off {
             pass.set_pipeline(&pipes.ground);

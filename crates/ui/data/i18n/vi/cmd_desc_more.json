@@ -51,5 +51,6 @@
  "cmd.view.isolate_cat_3d.desc": "Chỉ hiện tạm thời danh mục của cấu kiện đã chọn trong 3D.",
  "cmd.view.reveal_3d.desc": "Khôi phục mọi danh mục đang bị ẩn tạm thời trong 3D.",
  "cmd.view.orbit_center.desc": "Kéo xoay quỹ đạo quanh tâm mô hình thay vì điểm dưới con trỏ, nên mô hình luôn nằm trong khung nhìn.",
- "cmd.view.orbit_auto.desc": "Camera tự quay quanh mô hình, dùng cho thuyết trình. Chạy lại để dừng."
+ "cmd.view.orbit_auto.desc": "Camera tự quay quanh mô hình, dùng cho thuyết trình. Chạy lại để dừng.",
+ "cmd.view.services_3d.desc": "Hiện hệ thống kỹ thuật theo màu của từng hệ và tòa nhà xung quanh như bóng mờ; đồ nội thất được ẩn. Chạy lại để quay về."
 }

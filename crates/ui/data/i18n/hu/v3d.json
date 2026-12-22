@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Ragyogás a csúcsfények körül",
  "v3d.render.quality": "Minőség",
  "v3d.render.fast": "Gyors",
- "v3d.render.high": "Magas"
+ "v3d.render.high": "Magas",
+ "cmd.view.services_3d": "Épületgépészet 3D-ben",
+ "v3d.focus.imported": "Importált épületgépészet"
 }

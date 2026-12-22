@@ -1,7 +1,7 @@
 # الأنظمة والمسار التلقائي والفحوص
 @tags نظام, مسار تلقائي, اتصال, فحص, system, auto-route
 @context mep.system mep.route mep.check_system
-@commands mep.system mep.route mep.check_system mep.connect
+@commands mep.system mep.route mep.check_system mep.connect view.services_3d
 @see mep mep_equipment clash
 
 يجمع النظام معدات ومسارات ذات غرض واحد (تهوية، تدفئة، مياه). يمدّ المسار التلقائي مسارًا بين نقطتين، ويكتشف الفحص الانقطاعات.
@@ -20,6 +20,7 @@
 - `Esc` - خروج
 
 ## tips
+- يعرض [[cmd:view.services_3d]] الأنظمة بألوانها والمبنى من حولها كطيف باهت، وطابقاً طابقاً عند الحاجة؛ الزر نفسه في متصفح الأنظمة.
 - يتفادى المسار التلقائي العوائق، لكن راجع الهندسة النهائية.
 - يمكن استخدام الأنظمة في الجداول ومرشحات الظهور.
 - تظهر الأنظمة المقطوعة في قائمة التحذيرات ([[topic:warnings]]).

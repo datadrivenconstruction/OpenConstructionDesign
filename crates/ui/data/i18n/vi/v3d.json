@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Quầng sáng quanh điểm sáng",
  "v3d.render.quality": "Chất lượng",
  "v3d.render.fast": "Nhanh",
- "v3d.render.high": "Cao"
+ "v3d.render.high": "Cao",
+ "cmd.view.services_3d": "Hệ thống kỹ thuật trong 3D",
+ "v3d.focus.imported": "Hệ thống đã nhập"
 }

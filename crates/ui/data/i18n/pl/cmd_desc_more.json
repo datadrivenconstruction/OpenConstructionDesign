@@ -51,5 +51,6 @@
  "cmd.view.isolate_cat_3d.desc": "Tymczasowo pokazuje w 3D tylko kategorię zaznaczonego elementu.",
  "cmd.view.reveal_3d.desc": "Przywraca wszystkie tymczasowo ukryte kategorie w 3D.",
  "cmd.view.orbit_center.desc": "Przeciąganie orbity obraca widok wokół środka modelu zamiast punktu pod kursorem, dzięki czemu model pozostaje w kadrze.",
- "cmd.view.orbit_auto.desc": "Kamera sama krąży wokół modelu, na potrzeby prezentacji. Uruchom ponownie, aby zatrzymać."
+ "cmd.view.orbit_auto.desc": "Kamera sama krąży wokół modelu, na potrzeby prezentacji. Uruchom ponownie, aby zatrzymać.",
+ "cmd.view.services_3d.desc": "Pokazuje instalacje w kolorach ich systemów, a budynek wokół nich jako blady cień; meble są ukryte. Uruchom ponownie, aby wrócić."
 }

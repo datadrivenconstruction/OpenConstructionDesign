@@ -1718,6 +1718,9 @@ impl PanelUi {
                     })
                 });
                 let has_receipt = receipt.is_some();
+                if receipt.as_ref().is_some_and(|r| crate::view3d::focus::built_services(&r.cats, &r.ids)) {
+                    crate::view3d::focus::enter(&mut app.view, crate::view3d::focus::services());
+                }
                 if let Some(r) = &receipt {
                     crate::ai::applied_glow::start(&r.ids);
                 }

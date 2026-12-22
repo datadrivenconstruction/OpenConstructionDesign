@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Yaltiroqlar atrofidagi nur",
  "v3d.render.quality": "Sifat",
  "v3d.render.fast": "Tez",
- "v3d.render.high": "Yuqori"
+ "v3d.render.high": "Yuqori",
+ "cmd.view.services_3d": "3D da muhandislik tarmoqlari",
+ "v3d.focus.imported": "Import qilingan tarmoqlar"
 }

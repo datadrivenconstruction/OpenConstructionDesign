@@ -79,5 +79,7 @@
  "v3d.render.bloom": "זוהר סביב הברקים",
  "v3d.render.quality": "איכות",
  "v3d.render.fast": "מהירה",
- "v3d.render.high": "גבוהה"
+ "v3d.render.high": "גבוהה",
+ "cmd.view.services_3d": "מערכות הבניין בתלת-ממד",
+ "v3d.focus.imported": "מערכות מיובאות"
 }

@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Сяйво навколо відблисків",
  "v3d.render.quality": "Якість",
  "v3d.render.fast": "Швидко",
- "v3d.render.high": "Висока"
+ "v3d.render.high": "Висока",
+ "cmd.view.services_3d": "Інженерні мережі в 3D",
+ "v3d.focus.imported": "Імпортовані мережі"
 }
