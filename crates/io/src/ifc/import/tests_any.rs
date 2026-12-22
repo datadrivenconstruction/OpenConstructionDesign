@@ -3120,3 +3120,27 @@ fn millimetre_file_with_a_far_site_imports_fully() {
     assert!((p.walls[0].a.0 - 5.5e6).abs() < 1.0 && (p.walls[0].a.1 - 5.5e6).abs() < 1.0);
     assert!((p.walls[0].height - 3.0).abs() < 1e-9);
 }
+
+#[test]
+fn a_weight_quantity_is_read_in_the_files_mass_unit() {
+    // the SI mass unit is the gram: no prefix is grams, MEGA is tonnes
+    for (prefix, kg) in [("$", 0.002), (".MEGA.", 2000.0)] {
+        let mut b = B::new();
+        let t = b.tri_cube();
+        let e = b.body("IFCBUILDINGELEMENTPROXY", "Box", [0.0; 3], &[t], ",$,$");
+        let q = b.add("IFCQUANTITYWEIGHT('NetWeight',$,$,2.,$)");
+        let g = b.guid();
+        let qto = b.add(&format!("IFCELEMENTQUANTITY({g},$,'Qto_X',$,$,(#{q}))"));
+        let g = b.guid();
+        b.add(&format!("IFCRELDEFINESBYPROPERTIES({g},$,$,$,(#{e}),#{qto})"));
+        let units = format!("#14=IFCSIUNIT(*,.MASSUNIT.,{prefix},.GRAM.);\n#6=IFCUNITASSIGNMENT((#1,#5,#14));");
+        let text = b.finish("IFC4").replace("#6=IFCUNITASSIGNMENT((#1,#5));", &units);
+        let mut m = Model::open(":memory:").unwrap();
+        import_ifc(&mut m, text.as_bytes()).unwrap();
+        let got: f64 = m
+            .sql()
+            .query_row("SELECT CAST(value AS REAL) FROM prop WHERE kind='mesh' AND key='Qto_X.NetWeight'", [], |r| r.get(0))
+            .unwrap();
+        assert!((got - kg).abs() < 1e-9, "{prefix}: {got}");
+    }
+}

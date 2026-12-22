@@ -119,6 +119,15 @@ fn remember(app: &EditorApp) {
 }
 
 /// Plan points of a selected element on the current level.
+#[cfg(test)]
+thread_local!(static BODIES_SEEN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
+/// Counts the bodies framing looks at, for the test of its cost.
+fn seen() {
+    #[cfg(test)]
+    BODIES_SEEN.with(|n| n.set(n.get() + 1));
+}
+
 fn points(app: &EditorApp, s: Sel) -> Vec<V2> {
     let ed = &app.ed;
     match s {
@@ -138,6 +147,7 @@ fn points(app: &EditorApp, s: Sel) -> Vec<V2> {
         Sel::Body(k, id) => ed
             .bodies
             .iter()
+            .inspect(|_| seen())
             .filter(|b| b.kind == k && b.id == id)
             .flat_map(|b| b.hull.iter().copied())
             .collect(),
@@ -419,7 +429,7 @@ mod tests {
 
     #[test]
     fn framing_a_large_selection_is_one_pass_over_the_model() {
-        const N: usize = 60_000;
+        const N: usize = 2_000;
         let mut app = app_of(Editor::new_in_memory().unwrap());
         app.ed.bodies = (0..N)
             .map(|i| crate::editor::bodies::BodyItem {
@@ -434,10 +444,10 @@ mod tests {
             })
             .collect();
         let keys: Arc<Vec<Key>> = Arc::new((1..=N as i64).map(|id| Key { cat: "imported", id }).collect());
-        let t = web_time::Instant::now();
+        BODIES_SEEN.with(|n| n.set(0));
         apply(&mut app, &ViewCmd::Show { keys, level: None });
-        // one scan per selected element is 3.6 billion comparisons here, minutes in a debug build
-        assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
+        // one scan per selected element would look at N * N bodies
+        assert_eq!(BODIES_SEEN.with(|n| n.get()), N);
         assert!((app.plan.center.x - N as f64 / 2.0).abs() < 1e-6, "{:?}", app.plan.center);
     }
 
