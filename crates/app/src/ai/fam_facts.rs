@@ -262,6 +262,17 @@ mod tests {
     }
 
     #[test]
+    fn the_model_hears_where_a_declared_range_breaks() {
+        let fx = crate::geom_props::tests::fixture();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&fx.ed, "fam_range");
+        let o = run.call("define_family", &json!({"title": "Block", "family": {"name": "FactRange", "category": "equipment", "unit": "mm",
+            "params": [{"name": "W", "type": "length", "default": 1000, "min": 500, "max": 1500}],
+            "forms": [{"name": "Body", "extrude": {"rect": [0, 0, "1500mm - W", 300]}, "z": [0, 400]}]}}));
+        assert!(!o.is_error, "{}", o.text);
+        assert!(o.text.contains("parameter W breaks inside its range 500 mm to 1500 mm: at 1500 mm"), "{}", o.text);
+    }
+
+    #[test]
     fn a_stop_in_the_measuring_keeps_the_family() {
         use ddc_geom::cancel::{checks, trip_at};
         let fx = crate::geom_props::tests::fixture();

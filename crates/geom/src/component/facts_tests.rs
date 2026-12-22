@@ -116,3 +116,60 @@ fn a_cut_past_the_solids_says_by_which_axis() {
     let e = f.build(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap_err().to_string();
     assert!(e.contains("along z it runs -5 to 100 mm, the solids 0 to 100 mm"), "{e}");
 }
+
+#[test]
+fn a_part_that_floats_only_in_a_later_type_is_found_there() {
+    let of = |far: &str, near: &str| of(&format!("family Post\ncategory equipment\nparam Gap length type 0mm\ntype \"A\" Gap={near}\ntype \"B\" Gap={far}\n\
+        extrude Body rect(0, 0, 1m, 1m) z(0, 1m)\nextrude Knob circle(0.5m, 0.5m, 20mm) z(1m + Gap, 1.05m + Gap)\n"));
+    let f = of("80mm", "0mm");
+    let hits: Vec<&String> = f.check.iter().filter(|c| c.contains("floats")).collect();
+    assert!(hits.len() == 1 && hits[0].starts_with("type B: part Knob floats"), "{:?}", f.check);
+    // in both types: told once
+    let f = of("80mm", "60mm");
+    let hits: Vec<&String> = f.check.iter().filter(|c| c.contains("floats")).collect();
+    assert!(hits.len() == 1 && hits[0].starts_with("in every state checked: part Knob floats"), "{:?}", f.check);
+    assert!(f.skipped.is_empty(), "{:?}", f.skipped);
+}
+
+#[test]
+fn each_switch_and_each_nested_part_is_tried() {
+    let f = of("family Post\ncategory equipment\nparam HasLamp bool instance false\nparam Cap bool type true\nparam Kind familytype type \"Knob:Near\"\n\
+        extrude Body rect(0, 0, 1m, 1m) z(0, 1m)\n\
+        extrude Lamp circle(0.2m, 0.2m, 20mm) z(1.2m, 1.3m)\nvisible Lamp HasLamp\n\
+        extrude Lid rect(0.7m, 0.7m, 0.9m, 0.9m) z(1m, 1.02m)\nvisible Lid Cap\n\
+        nest K of(Kind) at(0.5m, 0.5m, 1m)\n\
+        begin\nfamily Knob\nparam Lift length type 0mm\nextrude Ball circle(0, 0, 20mm) z(Lift, Lift + 50mm)\n\
+        type \"Near\" Lift=0mm\ntype \"Far\" Lift=90mm\nend\n");
+    let hits: Vec<&String> = f.check.iter().filter(|c| c.contains("floats")).collect();
+    assert_eq!(hits.len(), 2, "{:?}", f.check);
+    assert!(says(&f, "with HasLamp on: part Lamp floats"), "{:?}", f.check);
+    assert!(says(&f, "with Kind = Knob:Far: part K/Ball floats"), "{:?}", f.check);
+    // a state that does not build at all
+    let f = of("family Post\ncategory equipment\nparam Thin bool type false\nextrude Body rect(0, 0, if(Thin, 0m, 1m), 1m) z(0, 1m)\n");
+    assert!(says(&f, "with Thin on: the family breaks: "), "{:?}", f.check);
+    assert_eq!(f.check.iter().filter(|c| c.contains("Thin")).count(), 1, "{:?}", f.check);
+}
+
+#[test]
+fn a_range_that_breaks_names_the_value() {
+    let of = |max: &str| of(&format!("family Post\ncategory equipment\nparam W length type 1m\nlimit W 500mm {max}\n\
+        extrude Body rect(0, 0, 1.5m - W, 1m) z(0, 1m)\n"));
+    let f = of("1500mm");
+    assert!(says(&f, "parameter W breaks inside its range 500 mm to 1500 mm: at 1500 mm: "), "{:?}", f.check);
+    assert!(says(&f, "500 mm to 1437.5 mm builds"), "{:?}", f.check);
+    assert_eq!(of("1400mm").check, Vec::<String>::new());
+}
+
+#[test]
+fn a_family_of_many_states_stays_in_time_and_names_the_unchecked() {
+    let mut t = String::from("family Wall\ncategory equipment\nextrude Plate rect(0, 0, 3m, 3m) z(0, 20mm)\n");
+    for k in 0..60 {
+        t += &format!("param S{k} bool type false\nextrude B{k} rect({k} * 40mm, 0, {k} * 40mm + 20mm, 20mm) z(20mm, 60mm) grid(1, 5, 0, 0.5m)\nvisible B{k} S{k}\n");
+    }
+    let start = web_time::Instant::now();
+    let f = of(&t);
+    // the time the assistant gives the measuring
+    assert!(start.elapsed().as_secs() < 8, "{:?}", start.elapsed());
+    let left = f.skipped.join("; ");
+    assert!(left.contains("with S31 on") && left.contains(" more") && !left.contains("with S30 on"), "{left}");
+}
