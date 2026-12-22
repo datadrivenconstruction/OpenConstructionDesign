@@ -241,7 +241,7 @@ fn mark_keeps_pose_and_overlay_can_be_suppressed() {
 }
 
 fn have_gpu() -> bool {
-    crate::ai::render_off::gpu().is_ok()
+    ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()).is_some()
 }
 
 fn view_of(kind: ViewKind, level: i64) -> ViewRef {

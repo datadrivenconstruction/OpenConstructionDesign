@@ -735,9 +735,9 @@ mod tests {
         ed
     }
 
-    /// Needs a graphics adapter; without one the case is skipped, like the other headless shots.
+    /// Needs a graphics adapter; without one the case is skipped, or fails where CI has one.
     fn have_gpu() -> bool {
-        gpu().is_ok()
+        ddc_render::test_env::gpu_or_skip(gpu()).is_some()
     }
 
     // Seen live: every assistant session ran on a new thread with its own device, never freed,
@@ -802,7 +802,6 @@ mod tests {
     #[test]
     fn several_pictures_share_one_copy_and_look_like_single_ones() {
         if !have_gpu() {
-            eprintln!("no graphics adapter: skipped");
             return;
         }
         let ed = scene();

@@ -853,7 +853,7 @@ mod tests {
 
     #[test]
     fn headless_plan_matches_window() {
-        if render_off::gpu().is_err() {
+        if ddc_render::test_env::gpu_or_skip(render_off::gpu()).is_none() {
             return;
         }
         let ed = gpu_scene();
@@ -900,7 +900,7 @@ mod tests {
 
     #[test]
     fn headless_3d_highlight_pixel() {
-        if render_off::gpu().is_err() {
+        if ddc_render::test_env::gpu_or_skip(render_off::gpu()).is_none() {
             return;
         }
         let ed = gpu_scene();

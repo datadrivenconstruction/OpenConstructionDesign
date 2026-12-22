@@ -554,7 +554,10 @@ fn srgb_to_linear(c: u8) -> f64 {
 mod tests {
     use super::*;
     use crate::scene::{Aabb, SceneMesh};
+    use crate::test_env::{gpu_or_skip, gpu_skipped};
     use glam::Vec3;
+
+    const NO_PICTURE: &str = "no adapter, no device or a failed picture";
 
     /// Several 3D views on one renderer as the app drives them: every view prepared on its own
     /// slot with a submit of its own, then all composited (as egui paints after all prepares).
@@ -742,7 +745,7 @@ mod tests {
         let rest = crate::perf::LADDER as usize + 3;
         let mut both = match Views::new(&s, 2, (64, 64)) {
             Ok(v) => v,
-            Err(e) => return eprintln!("offscreen skipped: {e}"),
+            Err(e) => return gpu_skipped(&e),
         };
         let mut pics = vec![];
         for _ in 0..rest {
@@ -766,7 +769,7 @@ mod tests {
         let mut cams = [cam_over(-4., -2.), cam_over(-4., 4.)];
         let mut v = match Views::new(&s, 2, (64, 64)) {
             Ok(v) => v,
-            Err(e) => return eprintln!("offscreen skipped: {e}"),
+            Err(e) => return gpu_skipped(&e),
         };
         for _ in 0..crate::perf::LADDER + 3 {
             v.frame(&cams);
@@ -817,7 +820,7 @@ mod tests {
                     "highlight is the (blue) accent: {r:?}"
                 );
             }
-            Err(e) => eprintln!("offscreen skipped: {e}"),
+            Err(e) => gpu_skipped(&e),
         }
     }
 
@@ -867,7 +870,7 @@ mod tests {
                 match run_selection(&s, &cam, (w, h), sel, pixel(x)) {
                     Ok(r) => out.push(r.probe_rgba),
                     Err(e) => {
-                        crate::reveal_export::gpu_skipped(&e.to_string());
+                        gpu_skipped(&e);
                         return;
                     }
                 }
@@ -897,7 +900,7 @@ mod tests {
         let mut v = match Views::new(s, 1, (128, 64)) {
             Ok(v) => v,
             Err(e) => {
-                crate::reveal_export::gpu_skipped(&e.to_string());
+                gpu_skipped(&e);
                 return None;
             }
         };
@@ -1009,7 +1012,7 @@ mod tests {
         let u = FrameUniforms::new(&cam, 1.0, None).with_selection_set(&[], 0);
         assert_eq!(u.sel_n[3], 0);
         let s = three_quads();
-        let Ok(mut v) = Views::new(&s, 1, (128, 64)) else { return };
+        let Some(mut v) = gpu_or_skip(Views::new(&s, 1, (128, 64))) else { return };
         assert!(!v.r.reveal_active());
         assert_eq!(v.r.reveal_rows(), 1);
         let plain = pic_at(&s, None).unwrap();
@@ -1050,7 +1053,7 @@ mod tests {
             elements: 10_000,
             ..Default::default()
         });
-        let Ok(mut v) = Views::new(&s, 1, (256, 128)) else { return };
+        let Some(mut v) = gpu_or_skip(Views::new(&s, 1, (256, 128))) else { return };
         v.r.redraw_at_rest = true;
         let cam = {
             let mut c = OrbitCamera::default();
@@ -1114,7 +1117,7 @@ mod tests {
         let (s, cam) = facing_quad();
         let plain = match render_rgba(&s, &cam, (96, 64), &Look::default()) {
             Ok(i) => i,
-            Err(e) => return eprintln!("offscreen skipped: {e}"),
+            Err(e) => return gpu_skipped(&e),
         };
         assert_eq!((plain.w, plain.h), (96, 64));
         assert_eq!(plain.rgba.len(), 96 * 64 * 4);
@@ -1169,8 +1172,7 @@ mod tests {
             render_rgba(&s, &cam, (96, 96), &Look { realistic, ..Look::default() })
         };
         let (Ok(shaded), Ok(real)) = (shot(false), shot(true)) else {
-            eprintln!("offscreen skipped: no adapter");
-            return;
+            return gpu_skipped(NO_PICTURE);
         };
         let at = |i: &Image| {
             let k = (48 * 96 + 48) * 4;
@@ -1196,7 +1198,7 @@ mod tests {
         let look = Look { style: crate::style::VisualStyle::XRay, quality: Quality::Off, ..Look::default() };
         let img = match render_rgba(&s, &cam, (96, 64), &look) {
             Ok(i) => i,
-            Err(e) => return eprintln!("offscreen skipped: {e}"),
+            Err(e) => return gpu_skipped(&e),
         };
         // a 4x4 block between grid lines: a screen door would show face and background in turns
         let c = cam.view_proj(96.0 / 64.0) * Vec3::new(0.5, 0.5, 0.0).extend(1.0);
@@ -1220,7 +1222,7 @@ mod tests {
             render_rgba(&s, &cam, (96, 64), &Look { quality: Quality::Off, sun: Some(sun), ..Look::default() })
         };
         let (Ok(noon), Ok(low), Ok(night)) = (at(12.0), at(6.6), at(0.0)) else {
-            return eprintln!("offscreen skipped: no adapter");
+            return gpu_skipped(NO_PICTURE);
         };
         // between grid lines: the frame centre is where the axes cross
         let c = cam.view_proj(96.0 / 64.0) * Vec3::new(0.5, 0.5, 0.0).extend(1.0);
@@ -1244,7 +1246,7 @@ mod tests {
         let (w, h) = (320u32, 200u32);
         let img = match render_rgba(&s, &cam, (w, h), &Look { quality: Quality::Off, ..Look::default() }) {
             Ok(i) => i,
-            Err(e) => return eprintln!("offscreen skipped: {e}"),
+            Err(e) => return gpu_skipped(&e),
         };
         // the band just under the horizon: neighbouring pixels must not flicker between line and gap
         let horizon = ((1.0 - cam.pitch.tan() / (cam.fov_y * 0.5).tan()) * h as f32 * 0.5) as usize + 2;
@@ -1307,7 +1309,7 @@ mod tests {
         let cam = OrbitCamera { target, yaw: off.y.atan2(off.x), pitch: 0.0, distance: off.length(), scene_radius: 12.0, ..Default::default() };
         let (w, h) = (400u32, 300u32);
         let Ok(img) = render_rgba(&scene, &cam, (w, h), &Look::default()) else {
-            return eprintln!("offscreen skipped: no adapter");
+            return gpu_skipped(NO_PICTURE);
         };
         // mean light of the 3 x 3 pixels where a point of the front face lands
         let at = |x: f32| {
@@ -1346,10 +1348,10 @@ mod tests {
         let (s, cam) = box_on_plate();
         let mut v = match Views::new(&s, 1, (128, 64)) {
             Ok(v) => v,
-            Err(e) => return eprintln!("offscreen skipped: {e}"),
+            Err(e) => return gpu_skipped(&e),
         };
         if !v.r.hdr_available() {
-            return eprintln!("accumulation skipped: the adapter refuses HDR targets");
+            return gpu_skipped("the adapter refuses HDR targets");
         }
         v.fx = Some(realistic_fx(8, true));
         v.r.accum_cap = None;
@@ -1386,10 +1388,10 @@ mod tests {
         let (s, cam) = box_on_plate();
         let mut v = match Views::new(&s, 1, (128, 64)) {
             Ok(v) => v,
-            Err(e) => return eprintln!("offscreen skipped: {e}"),
+            Err(e) => return gpu_skipped(&e),
         };
         if !v.r.hdr_available() {
-            return eprintln!("accumulation skipped: the adapter refuses HDR targets");
+            return gpu_skipped("the adapter refuses HDR targets");
         }
         v.fx = Some(realistic_fx(8, false));
         v.r.accum_cap = None;
@@ -1420,7 +1422,7 @@ mod tests {
         let (s, cam) = box_on_plate();
         let mut v = match Views::new(&s, 1, (64, 48)) {
             Ok(v) => v,
-            Err(e) => return eprintln!("offscreen skipped: {e}"),
+            Err(e) => return gpu_skipped(&e),
         };
         v.fx = Some(realistic_fx(1, false));
         for _ in 0..crate::perf::LADDER + 3 {
@@ -1460,7 +1462,7 @@ mod tests {
             on_own_device(|d, q, i| render_bytes_on(d, q, i, &s, &cam, (96, 96), &look, wgpu::TextureFormat::Rgba16Float))
         };
         let (Ok(on), Ok(off)) = (shot(true), shot(false)) else {
-            return eprintln!("offscreen skipped: no adapter");
+            return gpu_skipped(NO_PICTURE);
         };
         // normal halves only: a smaller light counts as none
         let half = |b: &[u8]| {
@@ -1539,7 +1541,7 @@ mod tests {
             render_rgba(&s, &cam, (96, 64), &look).map(|i| i.rgba)
         };
         let Ok(plain) = shot(None) else {
-            return eprintln!("offscreen skipped: no adapter");
+            return gpu_skipped(NO_PICTURE);
         };
         assert_eq!(shot(Some(Grade::default())).unwrap(), plain, "the default changes nothing");
         // mean of a channel over the frame, and over its corners
@@ -1599,7 +1601,7 @@ mod tests {
             render_rgba(&s, &cam, size, &Look { realistic: true, frames: 12, bloom: false, reflections, sky: Some(SkyPreset::Noon), ..Look::default() })
         };
         let (Ok(plain), Ok(still)) = (shot(false), shot(true)) else {
-            return eprintln!("offscreen skipped: no adapter");
+            return gpu_skipped(NO_PICTURE);
         };
         // the block's mirror image: the middle of its face mirrored below the water, seen at a
         // grazing angle where water mirrors strongly; the sky it hides there is blue, the block red
@@ -1659,7 +1661,7 @@ mod tests {
             let tags = [tag_rgb([200, 30, 30], false), tag_rgb([30, 30, 200], false)];
             let (done, bare, raw) = match (shot(&s, vec![(E, 0.15, tags)]), shot(&plain, vec![]), shot(&s, vec![])) {
                 (Ok(a), Ok(b), Ok(c)) => (a, b, c),
-                (Err(e), ..) | (_, Err(e), _) | (.., Err(e)) => return eprintln!("offscreen skipped: {e}"),
+                (Err(e), ..) | (_, Err(e), _) | (.., Err(e)) => return gpu_skipped(&e),
             };
             let at = |x: f32, y: f32, z: f32| {
                 let c = vp * Vec3::new(x, y, z).extend(1.0);
@@ -1716,7 +1718,7 @@ mod tests {
             let cam = OrbitCamera { target: Vec3::new(0.3, 0., 1.5), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, distance: 1.0, scene_radius: 2.0, ..Default::default() };
             let mut v = match Views::new(&s, 1, (256, 256)) {
                 Ok(v) => v,
-                Err(e) => return eprintln!("offscreen skipped: {e}"),
+                Err(e) => return gpu_skipped(&e),
             };
             v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, textures: true, looks: true, ..realistic_fx(1, false) });
             let px = v.frame(std::slice::from_ref(&cam)).remove(0);
@@ -1923,7 +1925,7 @@ mod tests {
         };
         let look = Look { realistic: true, frames: 4, bloom: false, sky: Some(SkyPreset::Noon), ..Look::default() };
         let Ok(img) = render_rgba(&s, &cam, (128, 128), &look) else {
-            return eprintln!("offscreen skipped: no adapter");
+            return gpu_skipped(NO_PICTURE);
         };
         let at = |d: f32| {
             let c = cam.view_proj(1.0) * Vec3::new(sa * d, ca * d, 0.0).extend(1.0);
@@ -1960,7 +1962,7 @@ mod tests {
         };
         let a = match real(&with) {
             Ok(a) => a,
-            Err(e) => return eprintln!("offscreen skipped: {e}"),
+            Err(e) => return gpu_skipped(&e),
         };
         let b = real(&without).unwrap();
         let apart = |a: &[u8], b: &[u8]| a.iter().zip(b).filter(|(x, y)| x.abs_diff(**y) > 3).count();
@@ -2009,7 +2011,7 @@ mod tests {
         let size = (192, 128);
         let (mut a, mut b) = match (Views::new(&a, 1, size), Views::new(&b, 1, size)) {
             (Ok(a), Ok(b)) => (a, b),
-            (Err(e), _) | (_, Err(e)) => return eprintln!("offscreen skipped: {e}"),
+            (Err(e), _) | (_, Err(e)) => return gpu_skipped(&e),
         };
         let mut bad = vec![];
         use crate::graphics::{frame_fx, ladder, Budgets, Limits, Tier};
@@ -2065,7 +2067,7 @@ mod tests {
         let look = Look { style: crate::style::VisualStyle::XRay, ..Look::default() };
         let shot = |s: Vec<SceneMesh>| render_rgba(&Scene::new(s), &cam, (192, 128), &look);
         let (Ok(a), Ok(b)) = (shot(vec![outer(), inner]), shot(vec![outer()])) else {
-            return eprintln!("offscreen skipped: no adapter");
+            return gpu_skipped(NO_PICTURE);
         };
         let vp = cam.view_proj(1.5);
         // the near top edge of the inner block against the faces beside it; other edges cross there, so
@@ -2093,7 +2095,7 @@ mod tests {
                 let cam = eye_at(-1.1, pitch, distance);
                 let vp = cam.view_proj(size.0 as f32 / size.1 as f32);
                 let Ok(img) = render_rgba(&s, &cam, size, &Look::default()) else {
-                    return eprintln!("offscreen skipped: no adapter");
+                    return gpu_skipped(NO_PICTURE);
                 };
                 let sum = |x: usize, y: usize| px(&img, x, y).iter().map(|&v| i32::from(v)).sum::<i32>();
                 // the near top edge: faces on both sides of it
@@ -2151,7 +2153,7 @@ mod tests {
             render_rgba(&s, &cam, (64, 64), &Look { realistic: true, frames: 1, bloom: false, quality: Quality::Off, sky: Some(p), ..Look::default() })
         };
         let (Ok(noon), Ok(evening), Ok(overcast)) = (shot(SkyPreset::Noon), shot(SkyPreset::Evening), shot(SkyPreset::Overcast)) else {
-            return eprintln!("offscreen skipped: no adapter");
+            return gpu_skipped(NO_PICTURE);
         };
         let (n, e, o) = (px(&noon, 32, 32), px(&evening, 32, 32), px(&overcast, 32, 32));
         let warm = |p: [u8; 3]| f32::from(p[0]) / f32::from(p[2]).max(1.0);

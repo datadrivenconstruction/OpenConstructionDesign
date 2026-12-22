@@ -620,6 +620,7 @@ fn mcp_stdio_snapshot_without_window() {
         json!({"pose": {"compass": "N"}, "labels": [format!("wall:{w}")], "max_px": 320}),
     );
     if o.is_error {
+        ddc_render::test_env::gpu_skipped(&o.text);
         assert!(o.text.contains("snapshot_unavailable"), "{}", o.text);
         assert!(o.images.is_empty());
     } else {
@@ -651,6 +652,7 @@ fn snapshot_time_budgets() {
     let warm = |time: &mut dyn FnMut(J) -> (Duration, ToolOutcome), args: J| {
         let (_, first) = time(args.clone());
         if first.is_error {
+            ddc_render::test_env::gpu_skipped(&first.text);
             return None;
         }
         let mut best = Duration::MAX;

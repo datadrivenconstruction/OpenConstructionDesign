@@ -363,15 +363,8 @@ impl Iterator for TimelineRender<'_> {
     }
 }
 
-/// Test without a GPU adapter: loudly marked SKIP and counted; with `DDC_REQUIRE_GPU=1` — a failure.
 #[cfg(all(test, feature = "gpu"))]
-pub(crate) fn gpu_skipped(why: &str) {
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    static N: AtomicUsize = AtomicUsize::new(0);
-    let n = N.fetch_add(1, Ordering::Relaxed) + 1;
-    eprintln!("SKIP (no GPU, #{n}): {why}");
-    assert!(std::env::var_os("DDC_REQUIRE_GPU").is_none(), "GPU required but unavailable: {why}");
-}
+pub(crate) use crate::test_env::gpu_skipped;
 
 /// Frame hash for golden references (FNV-1a).
 pub fn image_hash(i: &Rgba8Image) -> u64 {

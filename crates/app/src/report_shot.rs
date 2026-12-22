@@ -949,7 +949,7 @@ mod tests {
 
     #[test]
     fn a_saved_view_with_hidden_categories_and_a_turntable_render_to_numbered_images() {
-        let Ok(rs) = crate::ai::render_off::gpu() else { return };
+        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
         let dir = std::env::temp_dir().join(format!("ddc_cli206_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let shoot = |extra: &[&str], name: &str| -> Vec<Vec<u8>> {
@@ -1085,7 +1085,7 @@ mod tests {
         assert!(plan_level(&ed, Some("9")).is_err());
         // the process's shared device: a second device opened and dropped beside other GPU tests
         // killed the Windows test process without a message
-        let Ok(rs) = crate::ai::render_off::gpu() else { return };
+        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
         let dir = std::env::temp_dir().join("ddc_report_shot");
         std::fs::create_dir_all(&dir).unwrap();
         let out = dir.join("model.png");

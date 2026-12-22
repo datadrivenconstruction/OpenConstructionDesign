@@ -148,6 +148,10 @@ jobs:
       main_sha: ${{ needs.plan.outputs.main_sha }}
       pkgs: ${{ matrix.pkgs }}
       SIDE: ${{ matrix.side }}
+      # software adapter present (Windows: built in, ubuntu: mesa-vulkan-drivers): a picture test that
+      # finds no adapter, or no reference picture, fails instead of passing unseen
+      DDC_REQUIRE_GPU: "1"
+      DDC_GOLDEN_REQUIRE: "1"
     steps:
       # the text lints compare bytes, so check out with LF as on the dev machines
       - run: git config --global core.autocrlf false

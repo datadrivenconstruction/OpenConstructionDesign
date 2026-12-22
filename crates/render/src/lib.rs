@@ -37,6 +37,8 @@ pub mod sky;
 mod soft_device;
 #[cfg(feature = "gpu")]
 pub mod synth;
+#[doc(hidden)]
+pub mod test_env;
 pub mod texture;
 #[cfg(feature = "gpu")]
 mod texture_gpu;
