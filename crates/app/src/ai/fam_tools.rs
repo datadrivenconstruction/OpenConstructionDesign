@@ -174,6 +174,30 @@ extrude Board rect(0, 0, Width, 600mm) z(0, 40mm)
         let ok = fd::draft(&json!({ "text": DESK, "base_family": "Desk" }), &|n| project_def(&m, n));
         assert!(ok.is_ok());
     }
+
+    /// The chat's own path: a refusal longer than one clipped message keeps the repair whole.
+    #[test]
+    fn a_long_draft_refusal_reaches_the_chat_whole() {
+        let mut text = String::from("family Desk\ncategory furniture\nparam Height length type 740mm\n");
+        for i in 0..8 {
+            text.push_str(&format!(
+                "extrude Leg{i} rect(InsetFromLeftEdge{i}, InsetFromFrontEdge{i}, InsetFromLeftEdge{i} + 50mm, InsetFromFrontEdge{i} + 50mm) z(0, Height - 40mm) mat(\"Oak, natural oiled finish, brushed matt, grade A\")\n"
+            ));
+        }
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "fam_long_refusal");
+        let o = run.call("family_draft", &json!({ "text": text }));
+        assert!(o.is_error, "{}", o.text);
+        assert!(o.text.len() <= ddc_ai::limits::ERROR_REPLY.us(), "{} bytes", o.text.len());
+        let v: J = serde_json::from_str(&o.text).unwrap();
+        let detail = v["refused"]["detail"].as_str().expect("detail");
+        assert!(detail.chars().count() > ddc_ai::limits::ERROR_CLIP.us(), "too short to prove anything: {detail}");
+        let d: J = serde_json::from_str(detail).expect("the detail is whole JSON");
+        assert!(d["note"].as_str().is_some_and(|n| n.contains("patch") && !n.contains("chars cut")), "{d}");
+        assert_eq!(d["repair"]["round"], 1, "{d}");
+        let msg = d["findings"][0]["msg"].as_str().expect("a finding");
+        assert!(!v["error"].as_str().unwrap().contains(msg) && !v["reason"].as_str().unwrap().contains(msg), "said once: {v}");
+    }
 }
 
 #[cfg(test)]

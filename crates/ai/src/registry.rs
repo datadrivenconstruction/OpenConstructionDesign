@@ -385,7 +385,7 @@ impl CmdError {
     /// marked. The corrected call is kept whole or left out, never cut.
     pub fn to_text(&self) -> String {
         let max = limits::ERROR_REPLY.us();
-        let whole = self.wire_text();
+        let whole = self.whole_text();
         if whole.len() <= max {
             return whole;
         }
@@ -404,6 +404,13 @@ impl CmdError {
         least.wire_text()
     }
 
+    /// The reply before any cut. A JSON detail is data for the model, so the flat copies never
+    /// repeat it, however short it is; what is longer than `ERROR_REPLY` here loses text.
+    pub(crate) fn whole_text(&self) -> String {
+        let data = self.refusal.is_some() && self.message.starts_with('{');
+        data.then(|| self.detail_once()).flatten().unwrap_or_else(|| self.wire_text())
+    }
+
     /// A refusal whose detail is the message says it three times (`error`, `reason`, `detail`),
     /// so a long one would be cut in all three. This form keeps the detail whole once and the two
     /// flat copies short; `None` when the detail is not the message or the message is short.
@@ -412,8 +419,9 @@ impl CmdError {
         if r.detail.as_deref() != Some(self.message.as_str()) || self.message.chars().count() <= MAX_ONCE_KEEP {
             return None;
         }
+        let keep = if self.message.starts_with('{') { ONCE_DATA } else { MAX_ONCE_KEEP };
         let mut e = self.clone();
-        e.message = format!("{} (whole in refused.detail)", cut(&self.message, MAX_ONCE_KEEP));
+        e.message = format!("{} (whole in refused.detail)", cut(&self.message, keep));
         r.detail = Some(self.message.clone());
         e.refusal = Some(r);
         Some(e.wire_text())
@@ -475,10 +483,12 @@ impl CmdError {
     }
 }
 
-/// At most `keep` characters and a mark that says how many were cut.
 /// Characters of the flat copies of a message that the refusal's detail carries whole.
 const MAX_ONCE_KEEP: usize = limits::REFUSAL_ONCE.us();
+/// The same for a JSON detail: its first key, since a piece of JSON tells the reader nothing.
+const ONCE_DATA: usize = 12;
 
+/// At most `keep` characters and a mark that says how many were cut.
 pub(crate) fn cut(text: &str, keep: usize) -> String {
     match text.char_indices().nth(keep) {
         None => text.to_string(),
@@ -952,6 +962,18 @@ mod error_size_tests {
         // a detail that is not the message, or a short one, keeps the old form
         let short = CmdError::from_text(&refusal::wire(&refusal::of(RefusalCode::DraftInvalid).detail("x")));
         assert_eq!(short.to_text(), short.wire_text());
+    }
+
+    /// A JSON detail that would fit three times is still sent once; a sentence stays in `error`.
+    #[test]
+    fn a_json_detail_is_never_repeated_and_a_sentence_stays_flat() {
+        let detail = json!({"findings": [{"code": "unknown_ref", "msg": format!("unknown name {}", "q".repeat(300))}]}).to_string();
+        let t = CmdError::refused(refusal::of(RefusalCode::DraftInvalid).detail(detail.clone())).to_text();
+        assert_eq!(t.matches("unknown name").count(), 1, "{t}");
+        assert_eq!(serde_json::from_str::<J>(&t).unwrap()["refused"]["detail"], detail.as_str());
+        let said = format!("the wall is locked {}", "q".repeat(300));
+        let t = CmdError::refused(refusal::of(RefusalCode::NoEffect).detail(said.clone())).to_text();
+        assert_eq!(serde_json::from_str::<J>(&t).unwrap()["error"], said.as_str());
     }
 
     #[test]

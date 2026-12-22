@@ -161,7 +161,14 @@ pub fn error_with(e: &str, advice: impl FnOnce() -> Option<ddc_ai::contract::Rep
             coded.suggested = r.args;
         }
     }
-    coded.message = clip(&coded.message, ERROR_MAX);
+    match &mut coded.refusal {
+        // cut here, the message would no longer equal the detail that `to_text` sends whole once
+        Some(r) if r.detail.as_deref() == Some(coded.message.as_str()) => {
+            coded.message = visible(&coded.message);
+            r.detail = Some(coded.message.clone());
+        }
+        _ => coded.message = clip(&coded.message, ERROR_MAX),
+    }
     Reply {
         text: coded.to_text(),
         flagged: u32::from(looks_like_command(e)),
