@@ -301,6 +301,31 @@ pub fn with_note(reply: &str, note: &str) -> String {
     }
 }
 
+/// Most characters a checked tool's reply keeps free for the critic's note.
+pub const MAX_NOTE_ROOM: usize = ddc_ai::limits::CRITIC_NOTE.us();
+
+/// Characters of a reply budget of `max` kept free for the note: a full reply would push the
+/// note past the budget, where the result cap cuts exactly the self-check away.
+pub fn note_room(max: usize) -> usize {
+    MAX_NOTE_ROOM.min(max / 3)
+}
+
+/// `with_note` within `max` characters: the note is shortened, marked, until the whole fits.
+/// The reply is never cut, so an object reply stays one valid object.
+pub fn with_note_within(reply: &str, note: &str, max: usize) -> String {
+    let whole = note.chars().count();
+    let mut keep = whole;
+    loop {
+        let n = if keep < whole { super::fmt::clip(note, keep) } else { note.to_string() };
+        let out = with_note(reply, &n);
+        let len = out.chars().count();
+        if len <= max || keep == 0 {
+            return out;
+        }
+        keep = keep.saturating_sub((len - max).max(8));
+    }
+}
+
 /// Keeps the card's self-check line in step with the verdict and words the reply.
 fn note(c: &mut Core, v: Verdict, older: Option<String>, by_spend: bool) -> Option<String> {
     let text = match v {
@@ -318,7 +343,7 @@ fn note(c: &mut Core, v: Verdict, older: Option<String>, by_spend: bool) -> Opti
         Verdict::Spent { count } => {
             c.critic_left = count;
             Some(format!(
-                "critic: {count} findings remain after {} refinement cycles (limit `critic_cycles`,                  adjustable in Settings > AI); stop correcting and tell the user what is left",
+                "critic: {count} findings remain after {} refinement cycles (limit `critic_cycles`, adjustable in Settings > AI); stop correcting and tell the user what is left",
                 c.critic_cycles
             ))
         }
@@ -471,6 +496,54 @@ mod tests {
         assert_eq!(v["critic"], note);
         assert_eq!(with_note("done", note), format!("done\n{note}"));
         assert_eq!(with_note("[1]", note), format!("[1]\n{note}"));
+    }
+
+    #[test]
+    fn a_note_that_does_not_fit_is_shortened_and_marked_never_the_reply() {
+        let reply = "{\"untrusted\":\"data\",\"item\":1}";
+        let note = format!("critic cycle 1/3: fix these before you answer\n{}", "- [check] \"x\"\n".repeat(40));
+        for max in [100usize, 160, 400] {
+            let r = with_note_within(reply, &note, max);
+            assert!(r.chars().count() <= max, "{max}: {} chars", r.chars().count());
+            let v: serde_json::Value = serde_json::from_str(&r).unwrap();
+            assert_eq!(v["item"], 1);
+            let said = v["critic"].as_str().unwrap();
+            assert!(said.starts_with("critic cy") && said.ends_with(" chars cut]"), "{max}: {said}");
+        }
+        assert_eq!(with_note_within(reply, "critic: ok", 6000), with_note(reply, "critic: ok"));
+    }
+
+    /// A reply that fills the result budget still carries the critic's tasks whole in it: the
+    /// tool writes into the budget less the note's room, the note fits behind it.
+    #[test]
+    fn a_full_reply_keeps_the_critics_note_within_the_result_budget() {
+        use crate::ai::session::pure_exec::PureRun;
+        use serde_json::json;
+        let fx = crate::geom_props::tests::fixture();
+        let args = json!({"title": "Walls", "cat": "wall", "items": [{"a": [100, 100], "b": [105, 100]}, {"a": [103, 100], "b": [108, 100]}]});
+        let mut wide = PureRun::of_editor(&fx.ed, "critic_room_wide");
+        let a = wide.call("create_elements", &args);
+        assert!(!a.is_error, "{}", a.text);
+        let reply_len = a.text.find(",\"critic\":").expect("the critic has a task") + 1;
+        // a budget the reply alone nearly fills
+        let max = reply_len + 60;
+        let mut tight = PureRun::of_editor(&fx.ed, "critic_room_tight");
+        tight.core_mut().max_chars = max;
+        let o = tight.call("create_elements", &args);
+        assert!(!o.is_error, "{}", o.text);
+        assert!(o.text.chars().count() <= max, "{} chars over {max}: {}", o.text.chars().count(), o.text);
+        let v: serde_json::Value = serde_json::from_str(&o.text).expect("one object");
+        assert!(v["critic"].as_str().unwrap_or_default().starts_with("critic cycle 1/"), "{}", o.text);
+        assert_eq!(tight.core_mut().max_chars, max, "the budget is restored after the call");
+    }
+
+    #[test]
+    fn the_spent_note_reads_as_one_sentence() {
+        let fx = crate::geom_props::tests::fixture();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&fx.ed, "critic_spent");
+        let said = note(run.core_mut(), Verdict::Spent { count: 2 }, None, false).unwrap();
+        assert!(!said.contains("  "), "{said:?}");
+        assert!(said.contains("(limit `critic_cycles`, adjustable in Settings > AI)"), "{said}");
     }
 
     #[test]

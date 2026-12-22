@@ -304,6 +304,8 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/section_text.rs::MAX_SIZE"];
     CRITIC_LISTED = "critic_listed", 12, Count, G, "findings listed per review cycle; the rest are counted",
         tools: [], doc: "", src: ["app/src/ai/critic_hook.rs::MAX_LISTED"];
+    CRITIC_NOTE = "critic_note", 2000, Chars, G, "a checked tool's reply keeps this room for the critic's note, so a full reply never cuts it",
+        tools: [], doc: "", src: ["app/src/ai/critic_hook.rs::MAX_NOTE_ROOM"];
     REPAIR_SHOWN = "repair_shown", 5, Count, G, "findings shown per family repair; the rest are counted",
         tools: [], doc: "", src: ["ai/src/family_repair.rs::MAX_FINDINGS_SHOWN"];
     HTTP_CONNECT_TIMEOUT = "http_connect_timeout", 10, Seconds, G, "an unreachable address fails fast",

@@ -1751,8 +1751,18 @@ impl Core {
         let was = matches!(spec.kind, catalog::Kind::Edit | catalog::Kind::Session)
             .then(|| self.mark_draft())
             .flatten();
+        // the critic's note rides on a checked tool's reply: its room stays free in the budget
+        let full = self.max_chars;
+        if critic_hook::is_checked_tool(name) {
+            self.max_chars = full.saturating_sub(critic_hook::note_room(full));
+        }
         // kernel loops of the tool and of its checks see a Cancel from the task card or the time box
-        let ran = ddc_geom::cancel::scope(&tok, || run(self, args, cx));
+        let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            ddc_geom::cancel::scope(&tok, || run(self, args, cx))
+        }));
+        // restored on a panic too: a later call of this session keeps its whole budget
+        self.max_chars = full;
+        let ran = ran.unwrap_or_else(|p| std::panic::resume_unwind(p));
         // an answer made without meeting the stop is whole and stays
         let stopped = tok.is_cancelled() && (ran.is_err() || tok.heard());
         let note = match &ran {
@@ -1781,7 +1791,7 @@ impl Core {
                 self.flagged += reply.flagged;
                 let mut text = reply.text;
                 if let Some(note) = note {
-                    text = critic_hook::with_note(&text, &note);
+                    text = critic_hook::with_note_within(&text, &note, self.max_chars);
                 }
                 if critic_hook::is_draft_tool(name) && can_see {
                     images.extend(critic_hook::snapshots(self));
