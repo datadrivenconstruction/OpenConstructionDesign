@@ -60,7 +60,7 @@ pub fn set_view_visibility(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done,
     };
     let visible = a["visible"].as_bool().ok_or_else(|| bad("visible", "needs true or false"))?;
     let now = c.ed.model.view_gfx(view).map_err(|e| e.to_string())?;
-    if now.effective.categories.get(category).map_or(true, |g| g.visible) == visible {
+    if now.effective.category(view, category).visible == visible {
         let state = if visible { "shown" } else { "hidden" };
         return Err(CmdError::wire(ErrorCode::NoEffect, format!("{category} is {state} in that view already")));
     }

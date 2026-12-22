@@ -637,6 +637,12 @@ fn fmt_value(v: f32, angle: bool, ed: &Editor) -> String {
     }
 }
 
+/// Straight grids for snapping and mirroring, from the model: a hidden axis still serves both.
+fn straight_axes(ed: &Editor) -> Vec<((f64, f64), (f64, f64))> {
+    let grids = ed.model.grids().unwrap_or_default();
+    grids.into_iter().filter(|g| g.spec.bulge.abs() < 1e-9).map(|g| (g.spec.a, g.spec.b)).collect()
+}
+
 impl Edit3d {
     fn frame(
         &mut self,
@@ -662,14 +668,7 @@ impl Edit3d {
             let mut b = Bodies::update(self.bodies.take(), ed, scene, &self.ext);
             b.key = Some(key);
             self.bodies = Some(b);
-            self.grids = ed
-                .model
-                .grids()
-                .unwrap_or_default()
-                .into_iter()
-                .filter(|g| g.spec.bulge.abs() < 1e-9)
-                .map(|g| (g.spec.a, g.spec.b))
-                .collect();
+            self.grids = straight_axes(ed);
             self.shapes = exact::collect(ed);
             if let Some(b) = self.bodies.as_mut() {
                 b.add_model_grids(ed);

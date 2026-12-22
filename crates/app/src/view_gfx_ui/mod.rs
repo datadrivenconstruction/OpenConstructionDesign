@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use ddc_model::{
-    material_default_hatch, DetailLevel, ElemPaint, Error, GfxOverride, Lod, Model, TemplateField,
+    material_default_hatch, CatGfx, DetailLevel, ElemPaint, Error, GfxOverride, Lod, Model, TemplateField,
     ViewKey, ViewPaint,
 };
 use ddc_render::{tag_rgb, Scene, TAG_GLASS, TAG_RGB, TAG_TRANSLUCENT};
@@ -579,13 +579,26 @@ fn error_text_in(ru: bool, e: &Error) -> String {
     crate::tr_lang(ru, "view_gfx.error", &[("msg", &e.to_string())])
 }
 
+/// A grid or reference plane that the 3D view leaves out.
+pub(crate) fn hidden_axis(ed: &Editor, s: Sel) -> bool {
+    let axis = |c| ["grid", "ref_plane"].iter().any(|k| crate::editor::structx::code_of(k) == Some(c));
+    matches!(s, Sel::Ext(c, _) if axis(c)) && !crate::elem::datum::shown_3d(&ed.model)
+}
+
 /// Removes view-hidden elements from the selection; returns how many were removed.
 fn prune_hidden(ed: &mut Editor, v: ViewKey) -> usize {
+    let mut axes = 0;
+    if v == ViewKey::ThreeD {
+        let gone: HashSet<Sel> = ed.selection.iter().copied().filter(|&s| hidden_axis(ed, s)).collect();
+        axes = ed.selection.len();
+        ed.selection.retain(|s| !gone.contains(s));
+        axes -= ed.selection.len();
+    }
     let l = layer(ed, v);
     if !l.paint.any_hidden {
-        return 0;
+        return axes;
     }
-    let before = ed.selection.len() + ed.grip.focus.len();
+    let before = axes + ed.selection.len() + ed.grip.focus.len();
     ed.selection
         .retain(|s| !sel_ref(*s).is_some_and(|(t, id)| l.paint.hidden(t, id)));
     ed.grip.focus.retain(|p| !l.hide_parts.contains(p));
@@ -790,7 +803,8 @@ fn h_hide_cat(a: &mut EditorApp) {
     let done = run(&mut a.ed, move |m| {
         m.edit_view_gfx(v, |g| {
             for c in &cats {
-                g.categories.entry(c.clone()).or_default().visible = false;
+                let own = g.category(v, c);
+                g.set_category(v, c, CatGfx { visible: false, ..own });
             }
         })
     });

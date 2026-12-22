@@ -636,7 +636,7 @@ pub(super) fn full(m: &Model, v: ViewKey) -> Result<ViewPaint, Error> {
     let hidden_cats = GFX_CATEGORIES
         .iter()
         .map(|c| c.0)
-        .filter(|c| g.categories.get(*c).is_some_and(|x| !x.visible))
+        .filter(|c| !g.category(v, c).visible)
         .map(str::to_string)
         .collect();
     Ok(ViewPaint {

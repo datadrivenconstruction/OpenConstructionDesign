@@ -182,6 +182,7 @@ fn graphics_set(m: &mut Model, v: ViewKey, t: &str) -> Result<(), Error> {
     let new = ViewGfx::from_json(t);
     gfx_edit(m, v, |g| {
         g.categories = new.categories;
+        g.grids_3d = new.grids_3d;
         g.filters = new.filters;
         g.range = new.range;
         Ok(())

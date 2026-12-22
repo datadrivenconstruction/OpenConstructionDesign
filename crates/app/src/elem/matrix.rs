@@ -396,6 +396,10 @@ pub(super) fn ctx(table: &str) -> Ctx {
     fx.ed.hosted.analytical = table == "analytical_adj";
     // a room has a drawn 3D body only with "rooms in 3D" on
     fx.ed.rooms3d_pref = table == "room";
+    // and an axis or a reference plane only with grids shown in 3D
+    if matches!(table, "grid" | "ref_plane") {
+        fx.ed.model.set_view_category_visible(ddc_model::ViewKey::ThreeD, "grid", true).unwrap();
+    }
     fx.ed.reload().unwrap();
     fx.ed.set_mode(Mode::Select);
     Ctx {

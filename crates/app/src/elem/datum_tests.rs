@@ -6,7 +6,10 @@ use crate::editor::{structx, Editor, OpFn, Sel};
 use crate::struct_props::{apply, fields, rename_datum, values};
 use crate::wall_tool::{Event, Mode};
 use ddc_geom::v2;
-use ddc_model::{GridSpec, Model, Target};
+use crate::edit3d::pick::{Bodies, Target as Pick3d, ALL, GRID_PX};
+use crate::edit3d::scene3d::{compose, compose_with, Cache};
+use crate::shell::EditorApp;
+use ddc_model::{GridSpec, Model, Target, ViewKey};
 use std::sync::Arc;
 
 fn editor() -> Editor {
@@ -135,4 +138,110 @@ fn a_taken_grid_name_is_refused_without_a_change() {
     let r = e.run_op(OpFn(Arc::new(move |m: &mut Model| rename_datum(m, "grid", b, "A"))));
     assert!(r.is_err());
     assert_eq!(e.model.change_head(), head);
+}
+
+/// Walls on the first of two levels; with `axes`, a grid and a reference plane well outside them.
+fn two_levels(axes: bool) -> (Editor, Vec<Sel>) {
+    let mut e = editor();
+    crate::modify_tools::tests::walls(&mut e, &[((0.0, 0.0), (4.0, 0.0))]);
+    e.model.add_level("U", 6.0).unwrap();
+    let mut sels = vec![];
+    if axes {
+        let g = e.model.add_grid(&GridSpec::line("A", (20.0, -3.0), (20.0, 3.0))).unwrap();
+        let r = e.model.add_ref_plane("p", (-20.0, -3.0), (-20.0, 3.0)).unwrap();
+        sels = vec![sel("grid", g), sel("ref_plane", r)];
+    }
+    e.reload().unwrap();
+    (e, sels)
+}
+
+fn show_axes(e: &mut Editor, on: bool) {
+    e.run_op(OpFn(Arc::new(move |m: &mut Model| m.set_view_category_visible(ViewKey::ThreeD, "grid", on))))
+        .unwrap();
+}
+
+fn datum_meshes(sc: &ddc_render::Scene) -> usize {
+    sc.meshes.iter().filter(|m| ddc_render::scene::is_datum(m.tag)).count()
+}
+
+#[test]
+fn axes_are_absent_from_3d_on_every_level_until_switched_on() {
+    let ((mut e, _), (mut bare, _)) = (two_levels(true), two_levels(false));
+    let levels: Vec<i64> = e.levels().into_iter().map(|l| l.0).collect();
+    assert!(levels.len() >= 2);
+    let other: Vec<i64> = bare.levels().into_iter().map(|l| l.0).collect();
+    for (l, o) in levels.iter().zip(&other) {
+        e.set_level(*l);
+        bare.set_level(*o);
+        let (sc, plain) = (compose(&mut e).0, compose(&mut bare).0);
+        assert_eq!(datum_meshes(&sc), 0, "level {l}");
+        let span = |s: &ddc_render::Scene| [s.bounds, s.focus].map(|b| b.map(|b| (b.min, b.max)));
+        assert_eq!(span(&sc), span(&plain), "zoom to fit on level {l}");
+    }
+    show_axes(&mut e, true);
+    for l in levels {
+        e.set_level(l);
+        assert_eq!(datum_meshes(&compose(&mut e).0), 2, "level {l}");
+    }
+}
+
+#[test]
+fn the_axis_switch_and_its_undo_reach_a_live_3d_scene() {
+    let (mut e, _) = two_levels(true);
+    let mut live = Cache::default();
+    assert_eq!(datum_meshes(&compose_with(&mut e, &mut live).0), 0);
+    show_axes(&mut e, true);
+    assert_eq!(datum_meshes(&compose_with(&mut e, &mut live).0), 2);
+    e.undo();
+    assert_eq!(datum_meshes(&compose_with(&mut e, &mut live).0), 0);
+}
+
+#[test]
+fn hidden_axes_take_no_click_and_no_box_in_3d() {
+    let (mut e, sels) = two_levels(true);
+    let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+    let mut oc = ddc_render::OrbitCamera::default();
+    oc.target = ddc_render::glam::Vec3::new(20.0, 0.0, 0.0);
+    let cam = crate::edit3d::math::Cam::new(&oc, rect);
+    let on = cam.to_screen(ddc_render::glam::Vec3::new(20.0, 0.0, 0.03)).unwrap();
+    let grid = Pick3d::from_sel(sels[0]).unwrap();
+    let picked = |e: &mut Editor| {
+        let (sc, ts) = compose(e);
+        let mut b = Bodies::build_with(e, &sc, &ts);
+        b.add_model_grids(e);
+        let click = b.hits_px(&sc, &cam, on, &ALL, GRID_PX).iter().any(|h| h.target == grid);
+        (click, b.in_box(&sc, &cam, rect, true).contains(&grid))
+    };
+    assert_eq!(picked(&mut e), (false, false));
+    show_axes(&mut e, true);
+    assert_eq!(picked(&mut e), (true, true));
+}
+
+#[test]
+fn hidden_axes_are_neither_selected_nor_deleted_in_3d() {
+    let (e, sels) = two_levels(true);
+    let mut a = EditorApp::new(e, None, "test".into());
+    a.view3d = true;
+    assert!(a.run("edit.select_all"));
+    assert!(!a.ed.selection.is_empty());
+    assert!(sels.iter().all(|s| !a.ed.selection.contains(s)));
+    a.ed.selection = sels.clone();
+    crate::view_gfx_ui::delete_visible(&mut a);
+    assert_eq!((a.ed.model.grids().unwrap().len(), a.ed.model.ref_planes().unwrap().len()), (1, 1));
+    show_axes(&mut a.ed, true);
+    assert!(a.run("edit.select_all"));
+    assert!(sels.iter().all(|s| a.ed.selection.contains(s)));
+    a.ed.selection = sels;
+    crate::view_gfx_ui::delete_visible(&mut a);
+    assert!(a.ed.model.grids().unwrap().is_empty() && a.ed.model.ref_planes().unwrap().is_empty());
+}
+
+#[test]
+fn a_mesh_export_carries_axes_only_when_3d_shows_them() {
+    let ((mut e, _), (mut bare, _)) = (two_levels(true), two_levels(false));
+    let nodes = |e: &mut Editor| crate::gltf_export::build(e, "t").unwrap().gltf.nodes.len();
+    let plain = nodes(&mut bare);
+    assert_eq!(nodes(&mut e), plain);
+    show_axes(&mut e, true);
+    assert!(nodes(&mut e) > plain);
 }

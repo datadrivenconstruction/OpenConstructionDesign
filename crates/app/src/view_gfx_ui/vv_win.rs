@@ -211,6 +211,7 @@ fn rebase_gfx(base: &ViewGfx, draft: &ViewGfx, stored: &ViewGfx, typed: bool) ->
     let (detail, c1) = rebase_one(&base.detail, &draft.detail, &stored.detail);
     let (thin_lines, c2) = rebase_one(&base.thin_lines, &draft.thin_lines, &stored.thin_lines);
     let (categories, c3) = rebase_map(&base.categories, &draft.categories, &stored.categories);
+    let (grids_3d, c6) = rebase_one(&base.grids_3d, &draft.grids_3d, &stored.grids_3d);
     let (filters, c4) = rebase_one(&base.filters, &draft.filters, &stored.filters);
     let (range, c5) = if typed && draft.range == base.range {
         (draft.range, stored.range != base.range)
@@ -221,12 +222,13 @@ fn rebase_gfx(base: &ViewGfx, draft: &ViewGfx, stored: &ViewGfx, typed: bool) ->
         detail,
         thin_lines,
         categories,
+        grids_3d,
         filters,
         range,
         // not edited here: the model's
         render: stored.render.clone(),
     };
-    (g, c1 || c2 || c3 || c4 || c5)
+    (g, c1 || c2 || c3 || c4 || c5 || c6)
 }
 
 /// One edited value laid over the model: the edit when there is one, else the model's value;
@@ -624,6 +626,7 @@ fn lock_line(ui: &mut egui::Ui, st: &Win, closed: bool, ru: bool) -> Option<Stri
 }
 
 fn categories_ui(ui: &mut egui::Ui, st: &mut Win) {
+    let Some(v) = st.view else { return };
     let closed = locked(st, TemplateField::Categories);
     let ru = crate::ui_is_ru();
     let why = lock_line(ui, st, closed, ru);
@@ -632,7 +635,7 @@ fn categories_ui(ui: &mut egui::Ui, st: &mut Win) {
         let th = ddc_ui::theme::of(ui.ctx());
         let slot = th.d().control_sm;
         vv_table::show(ui, "f5.vv.cats", &vv_rows::CAT_COLS, ru, max_h, |ui, rec| {
-            for row in vv_rows::cat_rows(&st.draft) {
+            for row in vv_rows::cat_rows(&st.draft, v) {
                 let mut c = row.gfx;
                 rec.at(ui, 0);
                 let name = category_label(row.cat);
@@ -643,13 +646,13 @@ fn categories_ui(ui: &mut egui::Ui, st: &mut Win) {
                 if row.show_reset() {
                     let r = Button::quiet(&t("view_gfx.reset")).small().show(ui, &th);
                     if r.on_hover_text(t("view_gfx.vv.reset_tip")).clicked() {
-                        c = CatGfx::default();
+                        c = row.default;
                     }
                 } else {
                     ui.allocate_space(egui::vec2(slot, slot));
                 }
                 rec.end_row(ui);
-                st.dirty |= vv_rows::set_cat(&mut st.draft, row.cat, c);
+                st.dirty |= vv_rows::set_cat(&mut st.draft, v, row.cat, c);
             }
         });
     });
@@ -2085,7 +2088,7 @@ mod tests {
         let mut st = Win::default();
         let v = ViewKey::Plan(e.level);
         sync(&mut st, e, v);
-        assert!(vv_rows::set_cat(&mut st.draft, GFX_CATEGORIES[0].0, hidden()));
+        assert!(vv_rows::set_cat(&mut st.draft, v, GFX_CATEGORIES[0].0, hidden()));
         st.dirty = true;
         (st, v)
     }
