@@ -148,6 +148,8 @@ pub struct Scene {
     /// Category number (0…15, bits 24–27 of the vertex tag) of mesh `i`, then of instance groups
     /// `meshes.len() + g`; no entry — 0. Category coverage is a frame uniform.
     pub cats: Vec<u8>,
+    /// Contours and hatch of section fills, drawn above the faces.
+    pub cut_lines: Arc<Vec<crate::cutlines::CutLine>>,
     /// Zoom-to-fit box: the bounds without site context (`exclude_from_focus`).
     pub focus: Option<Aabb>,
 }
@@ -193,12 +195,18 @@ impl Scene {
             bounds,
             instanced: vec![],
             cats: vec![],
+            cut_lines: Default::default(),
             focus: bounds,
         }
     }
     /// Category number of a mesh (`i < meshes.len()`) or of an instance group.
     pub fn cat(&self, i: usize) -> u8 {
         self.cats.get(i).copied().unwrap_or(0) & 15
+    }
+    pub fn with_cut_lines(mut self, lines: Vec<crate::cutlines::CutLine>) -> Self {
+        self.serial = next_serial();
+        self.cut_lines = Arc::new(lines);
+        self
     }
     pub fn with_cats(mut self, cats: Vec<u8>) -> Self {
         self.serial = next_serial();

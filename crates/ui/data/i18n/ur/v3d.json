@@ -33,6 +33,8 @@
  "v3d.box.min": "سے (X, Y, Z)",
  "v3d.box.max": "تک (X, Y, Z)",
  "v3d.box.caps": "کٹ بھریں",
+ "v3d.caps.unfilled": "سیکشن میں نہیں بھرے گئے: {n}",
+ "v3d.caps.unfilled_tip": "وہ عناصر منتخب کریں جن کی کٹائی نہیں بھری جا سکی",
  "v3d.box.sel": "انتخاب سے",
  "v3d.box.off": "بند کریں",
  "v3d.box.level": "لیول سے اوپر کاٹیں",

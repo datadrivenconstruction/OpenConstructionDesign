@@ -307,14 +307,33 @@ impl Body {
         }
     }
 
+    /// The meshes of the body that are section fills.
+    fn fills(&self, scene: &Scene) -> Vec<usize> {
+        match &self.src {
+            Src::Scene(ms) => ms
+                .iter()
+                .copied()
+                .filter(|&m| scene.meshes.get(m).is_some_and(|m| ddc_render::style::is_cap(m.tag)))
+                .collect(),
+            _ => vec![],
+        }
+    }
+
     /// Every triangle of the body (broken indices are skipped).
-    pub fn for_tris(&self, scene: &Scene, mut f: impl FnMut([Vec3; 3])) {
+    pub fn for_tris(&self, scene: &Scene, f: impl FnMut([Vec3; 3])) {
+        self.tris(scene, true, f);
+    }
+
+    fn tris(&self, scene: &Scene, with_fills: bool, mut f: impl FnMut([Vec3; 3])) {
         match &self.src {
             Src::Scene(ms) => {
                 for &mi in ms {
                     let Some(m) = scene.meshes.get(mi) else {
                         continue;
                     };
+                    if !with_fills && ddc_render::style::is_cap(m.tag) {
+                        continue;
+                    }
                     for t in &m.triangles {
                         let g = |i: u32| m.positions.get(i as usize).map(|p| Vec3::from(*p));
                         if let (Some(a), Some(b), Some(c)) = (g(t[0]), g(t[1]), g(t[2])) {
@@ -962,18 +981,32 @@ impl Bodies {
         if self.list[i].feat.is_none() {
             let mut tris = vec![];
             let mut big = false;
-            self.list[i].for_tris(scene, |t| {
+            let fills = self.list[i].fills(scene);
+            self.list[i].tris(scene, false, |t| {
                 if tris.len() < FEATURE_TRIS {
                     tris.push(t);
                 } else {
                     big = true;
                 }
             });
-            self.list[i].feat = Some(if big {
+            let mut feat = if big {
                 box_edges(&self.list[i].aabb)
             } else {
                 feature_edges(&tris)
-            });
+            };
+            // a section fill gives its contour and corners, never the edges of its triangles
+            for m in fills.iter().filter_map(|&m| scene.meshes.get(m)) {
+                for e in ddc_render::caps::outline(&m.positions, &m.triangles) {
+                    let e = e.map(Vec3::from);
+                    feat.edges.push(e);
+                    for v in e {
+                        if !feat.verts.iter().any(|w| w.distance_squared(v) < 1e-8) {
+                            feat.verts.push(v);
+                        }
+                    }
+                }
+            }
+            self.list[i].feat = Some(feat);
         }
         self.list[i].feat.as_ref().expect("feature")
     }
@@ -1379,6 +1412,29 @@ pub(crate) mod tests {
         let at = |y: f32| Ray { origin: Vec3::new(2.0, y, 20.0), dir: -Vec3::Z };
         assert_eq!(b.hits(&packed, &at(0.0)).first().map(|h| h.target), wall(0));
         assert_eq!(b.hits(&packed, &at(3.0)).first().map(|h| h.target), wall(1));
+    }
+
+    #[test]
+    fn a_section_fill_snaps_to_its_corners_not_to_its_triangles() {
+        // an L-shaped fill made of two rectangles, two triangles each
+        let pts = [[0.0, 0.0], [4.0, 0.0], [4.0, 1.0], [0.0, 1.0], [0.0, 1.0], [1.0, 1.0], [1.0, 3.0], [0.0, 3.0]];
+        let cap = ddc_render::SceneMesh {
+            element: 1,
+            tag: ddc_render::style::cap_tag([9, 9, 9]),
+            positions: pts.iter().map(|p: &[f32; 2]| [p[0], p[1], 1.0]).collect(),
+            triangles: vec![[0, 1, 2], [0, 2, 3], [4, 5, 6], [4, 6, 7]],
+        };
+        let scene = Scene::new(vec![cap]);
+        let mut aabb = Aabb::EMPTY;
+        scene.meshes[0].positions.iter().for_each(|p| aabb.grow(Vec3::from(*p)));
+        let body = Body { target: None, src: Src::Scene(vec![0]), aabb, rank: 0, feat: None };
+        let mut b = Bodies::from_list(vec![body]);
+        let f = b.feature(0, &scene);
+        assert_eq!((f.verts.len(), f.edges.len()), (6, 6), "{:?}", f.edges);
+        for c in [[0.0, 0.0], [4.0, 0.0], [4.0, 1.0], [1.0, 1.0], [1.0, 3.0], [0.0, 3.0]] {
+            let c = Vec3::new(c[0], c[1], 1.0);
+            assert!(f.verts.iter().any(|v| v.distance(c) < 1e-4), "{c} is missing");
+        }
     }
 
     #[test]

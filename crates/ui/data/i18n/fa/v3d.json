@@ -33,6 +33,8 @@
  "v3d.box.min": "از (X, Y, Z)",
  "v3d.box.max": "تا (X, Y, Z)",
  "v3d.box.caps": "پرکردن برش‌ها",
+ "v3d.caps.unfilled": "در برش پر نشد: {n}",
+ "v3d.caps.unfilled_tip": "انتخاب اجزایی که برش آنها پر نشد",
  "v3d.box.sel": "از انتخاب",
  "v3d.box.off": "خاموش کردن",
  "v3d.box.level": "برش بالای تراز",

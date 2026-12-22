@@ -699,6 +699,7 @@ impl Edit3d {
                 (Some(Old::Some { sels, .. }), s) => s.is_none_or(|s| !sels.contains(&s)),
             }
         });
+        crate::view3d::scene::unfilled_notice(ui, rect, &view.nav, ed);
         // "section on a face" takes the click before the selection does; Esc gives it up
         let clicked = if view.face_pick {
             if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {

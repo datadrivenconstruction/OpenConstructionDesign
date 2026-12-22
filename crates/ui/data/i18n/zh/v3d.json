@@ -33,6 +33,8 @@
  "v3d.box.min": "自（X、Y、Z）",
  "v3d.box.max": "至（X、Y、Z）",
  "v3d.box.caps": "剖面填充",
+ "v3d.caps.unfilled": "剖面中未填充：{n}",
+ "v3d.caps.unfilled_tip": "选择无法填充剖面的构件",
  "v3d.box.sel": "由所选构件生成",
  "v3d.box.off": "关闭",
  "v3d.box.level": "剖切高于标高",

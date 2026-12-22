@@ -33,6 +33,8 @@
  "v3d.box.min": "מ-(X, Y, Z)",
  "v3d.box.max": "עד (X, Y, Z)",
  "v3d.box.caps": "מילוי חתכים",
+ "v3d.caps.unfilled": "לא מולאו בחתך: {n}",
+ "v3d.caps.unfilled_tip": "בחר את הרכיבים שהחתך שלהם לא מולא",
  "v3d.box.sel": "מהבחירה",
  "v3d.box.off": "כיבוי",
  "v3d.box.level": "חיתוך מעל מפלס",

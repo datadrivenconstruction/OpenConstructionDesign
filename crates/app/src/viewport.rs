@@ -413,8 +413,7 @@ impl Viewport {
             .with_cut(self.turn, self.free.map(|p| p.half_space()))
             .with_style(self.nav.style)
             .with_categories(&cov)
-            // the fills are made for an upright box
-            .with_caps_hidden(self.nav.deco.caps_stale || self.turn != 0.0);
+            .with_caps_hidden(self.nav.deco.caps_hidden());
         let u = match self.sun {
             Some(at) => u.with_sun(at),
             None => u,

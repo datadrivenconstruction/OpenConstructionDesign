@@ -33,6 +33,8 @@
  "v3d.box.min": "Från (X, Y, Z)",
  "v3d.box.max": "Till (X, Y, Z)",
  "v3d.box.caps": "Fyll snittytor",
+ "v3d.caps.unfilled": "Ej fyllda i snittet: {n}",
+ "v3d.caps.unfilled_tip": "Markera de element vars snitt inte kunde fyllas",
  "v3d.box.sel": "Från markering",
  "v3d.box.off": "Stäng av",
  "v3d.box.level": "Skär ovanför nivå",

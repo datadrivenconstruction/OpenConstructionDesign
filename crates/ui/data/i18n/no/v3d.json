@@ -33,6 +33,8 @@
  "v3d.box.min": "Fra (X, Y, Z)",
  "v3d.box.max": "Til (X, Y, Z)",
  "v3d.box.caps": "Fyll kutt",
+ "v3d.caps.unfilled": "Ikke fylt i snittet: {n}",
+ "v3d.caps.unfilled_tip": "Velg elementene der snittet ikke kunne fylles",
  "v3d.box.sel": "Fra utvalg",
  "v3d.box.off": "Slå av",
  "v3d.box.level": "Kutt over etasje",
