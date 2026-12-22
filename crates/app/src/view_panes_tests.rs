@@ -16,6 +16,7 @@ fn spec(kind: ViewKind, a: (f64, f64), b: (f64, f64)) -> SectionSpec {
         b,
         depth: 10.0,
         far_clip: false,
+        steps: vec![],
     }
 }
 

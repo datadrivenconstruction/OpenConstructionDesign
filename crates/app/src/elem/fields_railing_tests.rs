@@ -127,6 +127,7 @@ fn outputs(ed: &mut crate::editor::Editor) -> Vec<(&'static str, String)> {
         b: (8.0, 5.0),
         depth: 5.0,
         far_clip: true,
+        steps: vec![],
     };
     let section = ed.model.section_view(&spec, &[]).unwrap();
     let sched = crate::schedule::build(ed, crate::schedule::Cat::Railings);

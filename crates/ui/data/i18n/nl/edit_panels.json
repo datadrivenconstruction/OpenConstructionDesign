@@ -31,7 +31,7 @@
  "edit_panels.sec.east": "Oostaanzicht",
  "edit_panels.sec.west": "Westaanzicht",
  "edit_panels.sec.start": "doorsnede: begin van de lijn",
- "edit_panels.sec.end": "doorsnede: einde van de lijn",
+ "edit_panels.sec.end": "doorsnede: einde van de lijn; Enter: lijn verspringt",
  "edit_panels.sec.flipped": "weergave gespiegeld",
  "edit_panels.sec.deleted": "weergave verwijderd",
  "edit_panels.sec.add_fail": "weergave niet toegevoegd: {e}",

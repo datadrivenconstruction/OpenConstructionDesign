@@ -31,7 +31,7 @@
  "edit_panels.sec.east": "Alçado leste",
  "edit_panels.sec.west": "Alçado oeste",
  "edit_panels.sec.start": "corte: início da linha",
- "edit_panels.sec.end": "corte: fim da linha",
+ "edit_panels.sec.end": "corte: fim da linha; Enter: desviar a linha",
  "edit_panels.sec.flipped": "vista invertida",
  "edit_panels.sec.deleted": "vista excluída",
  "edit_panels.sec.add_fail": "vista não adicionada: {e}",

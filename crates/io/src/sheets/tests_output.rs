@@ -44,6 +44,7 @@ fn house() -> (Model, i64, i64) {
             b: (4.0, 6.0),
             depth: 10.0,
             far_clip: false,
+            steps: vec![],
         })
         .unwrap();
     (m, lv, sec)

@@ -31,7 +31,7 @@
  "edit_panels.sec.east": "Восточный фасад",
  "edit_panels.sec.west": "Западный фасад",
  "edit_panels.sec.start": "разрез: начало линии",
- "edit_panels.sec.end": "разрез: конец линии",
+ "edit_panels.sec.end": "разрез: конец линии; Enter: ступень линии",
  "edit_panels.sec.flipped": "вид развёрнут",
  "edit_panels.sec.deleted": "вид удалён",
  "edit_panels.sec.add_fail": "вид не добавлен: {e}",

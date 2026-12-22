@@ -31,7 +31,7 @@
  "edit_panels.sec.east": "Ansicht Ost",
  "edit_panels.sec.west": "Ansicht West",
  "edit_panels.sec.start": "Schnitt: Linienanfang",
- "edit_panels.sec.end": "Schnitt: Linienende",
+ "edit_panels.sec.end": "Schnitt: Linienende; Enter: Linie versetzen",
  "edit_panels.sec.flipped": "Ansicht gewendet",
  "edit_panels.sec.deleted": "Ansicht gelöscht",
  "edit_panels.sec.add_fail": "Ansicht nicht hinzugefügt: {e}",

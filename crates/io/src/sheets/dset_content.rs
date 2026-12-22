@@ -774,7 +774,8 @@ pub(super) fn sections_through_stairs(d: &PlanView, c: [f64; 4], defs: &[(i64, S
     let boxes: Vec<[f64; 4]> = by.into_values().filter(|b| b[0] < c[2] && b[2] > c[0] && b[1] < c[3] && b[3] > c[1]).collect();
     let crosses = |s: &SectionSpec| {
         boxes.iter().any(|b| {
-            super::set::clip_seg([s.a.0, s.a.1], [s.b.0, s.b.1], [b[0], b[1], b[2] - b[0], b[3] - b[1]]).is_some()
+            let line = ddc_model::section_steps::path(s);
+            line.windows(2).any(|w| super::set::clip_seg([w[0].0, w[0].1], [w[1].0, w[1].1], [b[0], b[1], b[2] - b[0], b[3] - b[1]]).is_some())
         })
     };
     defs.iter().filter(|(_, s)| s.kind == ViewKind::Section && crosses(s)).cloned().collect()

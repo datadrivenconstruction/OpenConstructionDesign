@@ -519,7 +519,9 @@ fn pack(c: &Core, all: &mut Vec<Work>, k: usize, feet: &[Foot], made: &mut usize
             tables.push((t.key.clone(), tb));
         }
     }
-    let pages = io::arrange(m, &w.def, feet, &tables, ctx.text).map_err(|e| e.0)?;
+    let zeros: Vec<io::Zero> =
+        w.items.iter().map(|i| io::view_zero(m, &w.def, &i.def, i.draw.as_ref())).collect::<Result<_, _>>().map_err(|e| e.0)?;
+    let pages = io::arrange_level(m, &w.def, feet, &zeros, &tables, ctx.text).map_err(|e| e.0)?;
     let mut items: Vec<Option<Item>> = std::mem::take(&mut w.items).into_iter().map(Some).collect();
     let mut whole: Vec<Option<Placed>> = whole.into_iter().map(Some).collect();
     w.tables = split;

@@ -418,6 +418,7 @@ mod tests {
                 b: (5.0, 0.0),
                 depth: 3.0,
                 far_clip: false,
+                steps: vec![],
             })
             .unwrap();
         let id = m.add_view3d(&spec()).unwrap();

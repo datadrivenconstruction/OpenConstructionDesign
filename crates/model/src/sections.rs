@@ -70,13 +70,19 @@ pub struct SectionSpec {
     pub b: P,
     pub depth: f64,
     pub far_clip: bool,
+    /// Jogs of a stepped section: from this length along a→b on, the plane stands so far to the
+    /// left of the line, m. Empty for a straight one.
+    pub steps: Vec<P>,
 }
 
 impl SectionSpec {
     /// The same view, looking in the opposite direction.
     pub fn flipped(&self) -> Self {
         let mut s = self.clone();
-        std::mem::swap(&mut s.a, &mut s.b);
+        match s.steps.is_empty() {
+            true => std::mem::swap(&mut s.a, &mut s.b),
+            false => crate::section_steps::flip(&mut s),
+        }
         s
     }
 }
@@ -94,7 +100,7 @@ fn check(s: &SectionSpec) -> Result<(), Error> {
             "view line must be longer than 1e-6 m, depth positive".into(),
         ));
     }
-    Ok(())
+    crate::section_steps::check(s)
 }
 
 fn read(db: &Connection, id: i64) -> Result<Option<SectionSpec>, Error> {
@@ -125,6 +131,7 @@ fn read(db: &Connection, id: i64) -> Result<Option<SectionSpec>, Error> {
         b,
         depth,
         far_clip,
+        steps: crate::section_steps::read(db, id),
     }))
 }
 
@@ -150,7 +157,8 @@ impl Model {
         check(s)?;
         self.op("view_def_add", |db| {
             let id = insert(db, s)?;
-            Ok((id, id, Inv::default().delete("view_def", "id", id)))
+            let steps = crate::section_steps::write(db, id, &s.steps)?;
+            Ok((id, id, Inv::default().delete("view_def", "id", id).then(steps)))
         })
     }
 
@@ -178,6 +186,7 @@ impl Model {
             if n == 0 {
                 return Err(Error::Invalid(format!("no such view {id}")));
             }
+            let inv = inv.then(crate::section_steps::write(db, id, &s.steps)?);
             Ok(((), id, inv))
         })
     }
@@ -194,6 +203,7 @@ impl Model {
             }
             let inv = crate::datum_view::drop_for_view(db, inv, &format!("section:{id}"))?;
             let inv = crate::annot_text::drop_view(db, inv, crate::AnnoView::Section(id))?;
+            let inv = inv.then(crate::section_steps::write(db, id, &[])?);
             // the view's viewports on sheets are removed with it
             let inv = inv.then(crate::sheets::drop_viewports(db, "view_def", id)?);
             Ok(((), id, inv))
@@ -303,6 +313,7 @@ pub fn compass_elevations_around(bb: [f64; 4], margin: f64) -> Vec<SectionSpec> 
             b,
             depth,
             far_clip: false,
+            steps: vec![],
         })
         .collect()
 }
@@ -312,11 +323,25 @@ pub(crate) struct Stock {
     sc: Scene,
     stairs: Vec<(&'static str, i64, String, ddc_geom::mesh::Mesh)>,
     plants: Vec<(&'static str, i64, String, ddc_geom::mesh::Mesh)>,
-    comps: crate::comp_seen::CompBodies,
+    comps: [std::sync::OnceLock<Comps>; 3],
     stored: Vec<(i64, ddc_geom::mesh::Mesh)>,
     solids: Vec<(i64, String, std::sync::Arc<ddc_geom::mesh::Mesh>)>,
     bodies: ViewBodies,
     site: std::collections::HashSet<(&'static str, i64)>,
+}
+
+/// Components at one detail level and the scene prisms drawn beside them; None: all of them.
+#[derive(Default)]
+struct Comps {
+    bodies: crate::comp_seen::CompBodies,
+    rest: Option<Drawn>,
+}
+
+/// Prisms with the voids of arc walls and (element, material, table), as in [`Scene`].
+struct Drawn {
+    prisms: Vec<Prism>,
+    arcs: Vec<Vec<ArcVoid>>,
+    meta: Vec<(i64, String, &'static str)>,
 }
 
 /// Bodies drawn from their own geometry in a view: walls and slabs cut by joints (per layer) and
@@ -327,7 +352,7 @@ struct ViewBodies {
 }
 
 impl Stock {
-    /// The stock of only the elements in `only`.
+    /// The stock of only the elements in `only`, its components still to be gathered.
     fn only(&self, only: &std::collections::BTreeSet<crate::ElKey>) -> Stock {
         let has = |t: &str, id: i64| only.contains(&(t.to_string(), id));
         let keep: Vec<usize> = (0..self.sc.prisms.len()).filter(|&k| has(self.sc.meta[k].2, self.sc.meta[k].0)).collect();
@@ -343,7 +368,7 @@ impl Stock {
             sc,
             stairs: bodies(&self.stairs),
             plants: bodies(&self.plants),
-            comps: self.comps.only(|id| has("comp", id)),
+            comps: Default::default(),
             stored: self.stored.iter().filter(|s| has("mesh", s.0)).cloned().collect(),
             solids: self.solids.iter().filter(|s| has("solid", s.0)).cloned().collect(),
             bodies: ViewBodies {
@@ -363,13 +388,58 @@ impl Model {
                 sc: self.scene()?,
                 stairs: self.stair_bodies()?,
                 plants: self.plant_bodies().unwrap_or_default(),
-                comps: self.comp_bodies().unwrap_or_default(),
+                comps: Default::default(),
                 stored: crate::mesh_edit::stored_meshes(&self.db)?,
                 solids: crate::solids::view_meshes(&self.db)?,
                 bodies: self.view_bodies()?,
                 site: self.site_elements()?,
             })
         })
+    }
+
+    /// Components of the views at detail `lod`, gathered once per model state. Two kinds of prism
+    /// give way: the plain frame of an opening a component fills, and the uncut body of a wall or
+    /// a slab drawn from its cut parts, which would cover what stands in the cut.
+    fn view_comps<'a>(&self, stock: &'a Stock, lod: crate::Lod) -> &'a Comps {
+        stock.comps[lod as usize].get_or_init(|| self.comps_in(stock, self.comp_bodies(lod).unwrap_or_default()))
+    }
+
+    /// The stock of only the elements in `only` with their components at detail `lod`.
+    fn stock_only(&self, all: &Stock, only: &std::collections::BTreeSet<crate::ElKey>, lod: crate::Lod) -> Stock {
+        let mut part = all.only(only);
+        let bodies = self.view_comps(all, lod).bodies.only(|id| only.contains(&("comp".to_string(), id)));
+        let comps = self.comps_in(&part, bodies);
+        part.comps[lod as usize] = comps.into();
+        part
+    }
+
+    /// `bodies` and the prisms of `stock` that stay beside them.
+    fn comps_in(&self, stock: &Stock, bodies: crate::comp_seen::CompBodies) -> Comps {
+        let shown = bodies.ids();
+        let filled: std::collections::HashSet<i64> = self
+            .db
+            .prepare_cached("SELECT opening, comp FROM opening_comp")
+            .and_then(|mut st| {
+                let v = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?.collect::<Result<Vec<_>, _>>();
+                v
+            })
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|(_, c)| shown.contains(c))
+            .map(|(o, _)| o)
+            .collect();
+        let cut: std::collections::HashSet<(&str, i64)> = stock.bodies.parts.iter().filter(|p| !p.2.is_empty()).map(|p| (p.0, p.1)).collect();
+        let sc = &stock.sc;
+        let stays = |m: &(i64, String, &'static str)| !((m.2 == "opening" && filled.contains(&m.0)) || cut.contains(&(m.2, m.0)));
+        let rest = (!sc.meta.iter().all(stays)).then(|| {
+            let keep: Vec<usize> = (0..sc.meta.len()).filter(|&k| stays(&sc.meta[k])).collect();
+            Drawn {
+                prisms: keep.iter().map(|&k| sc.prisms[k].clone()).collect(),
+                arcs: keep.iter().map(|&k| sc.arcs[k].clone()).collect(),
+                meta: keep.iter().map(|&k| sc.meta[k].clone()).collect(),
+            }
+        });
+        Comps { bodies, rest }
     }
 
     fn view_bodies(&self) -> Result<ViewBodies, Error> {
@@ -401,6 +471,25 @@ impl Model {
     /// [`Model::plan_bbox`] of the building: without its site elements ([`Model::site_elements`]).
     pub fn building_bbox(&self) -> Result<Option<[f64; 4]>, Error> {
         self.plan_bbox_but(&self.site_elements()?)
+    }
+
+    /// The plan box of every body of the building: scene solids and stored solids, without site
+    /// elements.
+    pub fn building_boxes(&self) -> Result<Vec<[f64; 4]>, Error> {
+        let site = self.site_elements()?;
+        let none = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+        let over = |b: [f64; 4], p: &ddc_geom::V2| [b[0].min(p.x), b[1].min(p.y), b[2].max(p.x), b[3].max(p.y)];
+        let mut out: Vec<[f64; 4]> = self.scene()?.prisms.iter().map(|p| p.rings.iter().flatten().fold(none, over)).collect();
+        let mut st = self.db.prepare("SELECT q.solid, q.x0, q.y0, q.x1, q.y1 FROM solid_qty q JOIN solid s ON s.id = q.solid WHERE s.void = 0 ORDER BY q.solid")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, [r.get::<_, f64>(1)?, r.get::<_, f64>(2)?, r.get::<_, f64>(3)?, r.get::<_, f64>(4)?])))?;
+        for row in rows {
+            let (id, b) = row?;
+            if !site.contains(&("solid", id)) {
+                out.push(b);
+            }
+        }
+        out.retain(|b| b.iter().all(|v| v.is_finite()));
+        Ok(out)
     }
 
     pub(crate) fn plan_bbox_but(&self, site: &std::collections::HashSet<(&'static str, i64)>) -> Result<Option<[f64; 4]>, Error> {
@@ -604,14 +693,16 @@ impl Model {
     /// The saved section/elevation `id` built from only the elements in `only`, without the
     /// building's annotations.
     pub fn draw_view_def_only(&self, id: i64, grids: &[GridAxis], only: &std::collections::BTreeSet<crate::ElKey>) -> Result<PlanView, Error> {
-        let mut v = self.section_view_only(&self.view_def(id)?, grids, only)?;
+        let lod = self.view_lod(crate::phases::ViewKey::Section(id))?;
+        let mut v = self.section_view_only_at(&self.view_def(id)?, grids, only, lod)?;
         self.hide_in_drawing(crate::phases::ViewKey::Section(id), &mut v.prims)?;
         Ok(v)
     }
 
     /// The view of a saved section/elevation.
     pub fn draw_view_def(&self, id: i64, grids: &[GridAxis]) -> Result<PlanView, Error> {
-        let mut v = self.section_view(&self.view_def(id)?, grids)?;
+        let lod = self.view_lod(crate::phases::ViewKey::Section(id))?;
+        let mut v = self.section_view_at(&self.view_def(id)?, grids, lod)?;
         let annos = crate::annot_text::view_prims(self, crate::AnnoView::Section(id))?;
         // a height chain drawn on the view replaces the storey chain the section makes itself
         let own = |p: &ViewPrim| matches!(p, ViewPrim::Anno { item } if item.shape.dims_vertical() == Some(true));
@@ -626,15 +717,36 @@ impl Model {
     /// Section/elevation: cuts (hatching by material), visible edges (projection for elements
     /// crossed by the plane, otherwise those beyond it; for an elevation everything is projection),
     /// levels with elevations, axes crossing the view line, the storey-height chain, and room
-    /// tags on the section line.
+    /// tags on the section line. Components at the detail level of the saved view of that name.
     pub fn section_view(&self, spec: &SectionSpec, grids: &[GridAxis]) -> Result<PlanView, Error> {
+        self.section_view_at(spec, grids, self.lod_of(spec)?)
+    }
+
+    /// The detail level of the saved view of that kind and name.
+    fn lod_of(&self, spec: &SectionSpec) -> Result<crate::Lod, Error> {
+        let saved: Option<i64> = self
+            .db
+            .prepare_cached("SELECT id FROM view_def WHERE kind=?1 AND name=?2 ORDER BY id LIMIT 1")?
+            .query_row(params![spec.kind.as_str(), spec.name], |r| r.get(0))
+            .optional()?;
+        match saved {
+            Some(id) => self.view_lod(crate::phases::ViewKey::Section(id)),
+            None => Ok(crate::Lod::Medium),
+        }
+    }
+
+    fn section_view_at(&self, spec: &SectionSpec, grids: &[GridAxis], lod: crate::Lod) -> Result<PlanView, Error> {
         check(spec)?;
         let key = || {
-            let SectionSpec { kind, name: _, a, b, depth, far_clip } = spec;
-            format!("{kind:?} {a:?} {b:?} {depth:?} {far_clip} {grids:?}")
+            let SectionSpec { kind, name: _, a, b, depth, far_clip, steps } = spec;
+            format!("{kind:?} {a:?} {b:?} {depth:?} {far_clip} {steps:?} {lod:?} {grids:?}")
         };
         self.kept_view(crate::changes::Drawn::Bodies, key, || {
-            self.section_view_within(spec, grids, crate::mesh_edit::VIEW_TRIS)
+            let straight = |s: &SectionSpec, g: &[GridAxis]| self.section_view_within(s, g, crate::mesh_edit::VIEW_TRIS, lod);
+            match spec.steps.is_empty() {
+                true => straight(spec, grids),
+                false => crate::section_steps::view(spec, grids, straight),
+            }
         })
     }
 
@@ -653,17 +765,26 @@ impl Model {
 
     /// [`Model::section_view`] with at most `cap` triangles of meshes and solids in the
     /// hidden-line pass.
-    fn section_view_within(&self, spec: &SectionSpec, grids: &[GridAxis], cap: usize) -> Result<PlanView, Error> {
-        self.section_view_of(spec, grids, cap, None)
+    fn section_view_within(&self, spec: &SectionSpec, grids: &[GridAxis], cap: usize, lod: crate::Lod) -> Result<PlanView, Error> {
+        self.section_view_of(spec, grids, cap, lod, None)
     }
 
     /// [`Self::section_view`] built anew from only the elements in `only`: the others neither
     /// show nor hide anything, so what the chosen ones hide of each other is right.
     pub fn section_view_only(&self, spec: &SectionSpec, grids: &[GridAxis], only: &std::collections::BTreeSet<crate::ElKey>) -> Result<PlanView, Error> {
-        self.section_view_of(spec, grids, crate::mesh_edit::VIEW_TRIS, Some(only))
+        self.section_view_only_at(spec, grids, only, self.lod_of(spec)?)
     }
 
-    fn section_view_of(&self, spec: &SectionSpec, grids: &[GridAxis], cap: usize, only: Option<&std::collections::BTreeSet<crate::ElKey>>) -> Result<PlanView, Error> {
+    fn section_view_only_at(&self, spec: &SectionSpec, grids: &[GridAxis], only: &std::collections::BTreeSet<crate::ElKey>, lod: crate::Lod) -> Result<PlanView, Error> {
+        check(spec)?;
+        let straight = |s: &SectionSpec, g: &[GridAxis]| self.section_view_of(s, g, crate::mesh_edit::VIEW_TRIS, lod, Some(only));
+        match spec.steps.is_empty() {
+            true => straight(spec, grids),
+            false => crate::section_steps::view(spec, grids, straight),
+        }
+    }
+
+    fn section_view_of(&self, spec: &SectionSpec, grids: &[GridAxis], cap: usize, lod: crate::Lod, only: Option<&std::collections::BTreeSet<crate::ElKey>>) -> Result<PlanView, Error> {
         check(spec)?;
         // the model's axes replace the passed ones (auto-axes from walls)
         let own;
@@ -677,12 +798,14 @@ impl Model {
         let kept;
         let stock: &Stock = match only {
             Some(o) => {
-                kept = all.only(o);
+                kept = self.stock_only(&all, o, lod);
                 &kept
             }
             None => &all,
         };
-        let Stock { sc, stairs, plants, comps, stored, solids, bodies: vb, site } = stock;
+        let Stock { sc, stairs, plants, comps: _, stored, solids, bodies: vb, site } = stock;
+        let Comps { bodies: comps, rest } = self.view_comps(stock, lod);
+        let (prisms, arcs, meta) = rest.as_ref().map_or((&sc.prisms, &sc.arcs, &sc.meta), |d| (&d.prisms, &d.arcs, &d.meta));
         let (a, b) = (v2(spec.a.0, spec.a.1), v2(spec.b.0, spec.b.1));
         let u = (b - a) * (1.0 / (b - a).len());
         let is_cut = spec.kind == ViewKind::Section;
@@ -716,7 +839,7 @@ impl Model {
             far: spec.far_clip.then_some(spec.depth),
             cut: is_cut,
         };
-        let out = section::section_occ(&sc.prisms, &sc.arcs, &tris, &fr);
+        let out = section::section_occ(prisms, arcs, &tris, &fr);
         if ddc_geom::cancel::requested() {
             return Err(Error::Cancelled);
         }
@@ -738,7 +861,7 @@ impl Model {
         };
         if is_cut {
             for c in &out.cuts {
-                let m = &sc.meta[c.item];
+                let m = &meta[c.item];
                 cut_el.push((m.2, m.0));
                 for (outer, holes) in nest(&c.rings) {
                     outer.iter().for_each(|&p| grow(p));
@@ -771,7 +894,8 @@ impl Model {
         cut_el.dedup();
         let occ = &out.occ;
         if !is_cut {
-            prims.extend(panes(sc, &fr, occ));
+            prims.extend(panes(prisms, meta, &fr, occ));
+            comps.panes(&seen_comps, occ, &mut prims);
         }
         crate::mesh_edit::section_prims(stored, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
         crate::mesh_edit::section_bodies(stairs, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
@@ -794,7 +918,7 @@ impl Model {
             }
         }
         for l in &out.lines {
-            let (el, tb) = (sc.meta[l.item].0, sc.meta[l.item].2);
+            let (el, tb) = (meta[l.item].0, meta[l.item].2);
             grow(l.a);
             grow(l.b);
             let class = if !is_cut || cut_el.binary_search(&(tb, el)).is_ok() {
@@ -917,13 +1041,9 @@ impl Model {
             if gl < 1e-9 {
                 continue;
             }
-            let cr = u.cross(gd * (1.0 / gl));
-            // Axes nearly parallel to the view line (< ~6°) are not shown.
-            if cr.abs() < 0.1 {
+            let Some(s) = axis_in_view(a, u, ga, gb, ext).filter(|s| *s >= bb[0] - ext && *s <= bb[2] + ext) else {
                 continue;
-            }
-            // a + u·s = ga + gd·t  ⇒  s = (ga − a)×gd / (u×gd)
-            let s = (ga - a).cross(gd) / u.cross(gd);
+            };
             prims.push(ViewPrim::Grid {
                 label: g.label.clone(),
                 a: (s, z0 - ext),
@@ -938,13 +1058,29 @@ impl Model {
     }
 }
 
+/// Where axis `ga`-`gb` stands in the view along `u` from `a`. None for an axis that ends short
+/// of the view plane by more than `ext`, and for one askew to the view: it has no one place there.
+fn axis_in_view(a: V2, u: V2, ga: V2, gb: V2, ext: f64) -> Option<f64> {
+    let gd = gb - ga;
+    let gd = gd * (1.0 / gd.len());
+    let cr = u.cross(gd);
+    // within 3 degrees of square
+    if cr.abs() < 0.9986 {
+        return None;
+    }
+    let n = v2(-u.y, u.x);
+    let reaches = (ga - a).dot(n).max((gb - a).dot(n)) >= -ext;
+    // a + u*s = ga + gd*t  =>  s = (ga - a) x gd / (u x gd)
+    reaches.then(|| (ga - a).cross(gd) / cr)
+}
+
 /// The upright panes of glass an elevation sees in full, as rectangles in the view.
-fn panes(sc: &Scene, f: &Frame, occ: &section::Occluders) -> Vec<ViewPrim> {
+fn panes(prisms: &[Prism], meta: &[(i64, String, &'static str)], f: &Frame, occ: &section::Occluders) -> Vec<ViewPrim> {
     /// A pane narrower than this is seen edge on.
     const LEAST: f64 = 0.1;
     let n = v2(-f.u.y, f.u.x);
     let mut out = vec![];
-    for (p, (id, material, table)) in sc.prisms.iter().zip(&sc.meta) {
+    for (p, (id, material, table)) in prisms.iter().zip(meta) {
         let level = |z: &Zfn| z.prof.is_empty() && z.grad.len() < 1e-9;
         if !material.eq_ignore_ascii_case("glass") || !level(&p.bottom) || !level(&p.top) {
             continue;
@@ -956,17 +1092,21 @@ fn panes(sc: &Scene, f: &Frame, occ: &section::Occluders) -> Vec<ViewPrim> {
         if s1 - s0 < LEAST || z1 - z0 < LEAST || d1 - d0 > s1 - s0 || d0 < 0.0 || f.far.is_some_and(|far| d0 > far) {
             continue;
         }
-        // seen when nothing in front crosses either diagonal
-        let near = d0 - 1e-3;
-        let seen = |a: V2, b: V2| occ.visible(a, b, near, near).iter().map(|(p, q)| (*q - *p).len()).sum::<f64>() > 0.99 * (b - a).len();
-        if seen(v2(s0, z0), v2(s1, z1)) && seen(v2(s0, z1), v2(s1, z0)) {
+        if clear_pane(occ, [s0, z0, s1, z1], d0) {
             out.push(ViewPrim::Pane { table: *table, element: *id, ring: vec![(s0, z0), (s1, z0), (s1, z1), (s0, z1)] });
         }
     }
     out
 }
 
-fn see_through(material: &str) -> bool {
+/// Nothing in front crosses either diagonal of the pane (left, foot, right, head) at `depth`.
+pub(crate) fn clear_pane(occ: &section::Occluders, r: [f64; 4], depth: f64) -> bool {
+    let near = depth - 1e-3;
+    let seen = |a: V2, b: V2| occ.visible(a, b, near, near).iter().map(|(p, q)| (*q - *p).len()).sum::<f64>() > 0.99 * (b - a).len();
+    seen(v2(r[0], r[1]), v2(r[2], r[3])) && seen(v2(r[0], r[3]), v2(r[2], r[1]))
+}
+
+pub(crate) fn see_through(material: &str) -> bool {
     crate::material_look::look_of(material).is_some_and(|l| l.key.contains("glass"))
 }
 

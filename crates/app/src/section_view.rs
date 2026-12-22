@@ -9,6 +9,7 @@ use crate::editor::{Editor, Sel};
 use crate::ui_kit::Tokens;
 use crate::units::format_length;
 use ddc_geom::{v2, V2};
+use ddc_model::cut_join::{CutEdge, Joined};
 use ddc_model::{LineClass, PlanView as Drawing, SectionSpec, ViewKind, ViewPrim};
 use egui::{self, Color32, Pos2, Sense, Stroke, Vec2};
 
@@ -43,6 +44,8 @@ pub struct SectionView {
     edit: crate::section_edit::SectionEdit,
     /// The section's crop region: frame, drag and the clip of what is drawn.
     crop: crate::plan_crop::CropUi,
+    /// The cuts of the section as they meet, with the primitives they were joined from.
+    joined: Option<(Vec<ViewPrim>, Joined)>,
 }
 
 /// (level of a plan or none, view, editor revision).
@@ -522,6 +525,18 @@ impl SectionView {
         };
 
         vis.filter_drawing(ed, &mut d);
+        // parts hidden on screen give their place back, so the cuts join after the filter
+        let mut lines = vec![];
+        if plan_level.is_none() {
+            if self.joined.as_ref().is_none_or(|j| j.0 != d.prims) {
+                let j = ddc_model::cut_join::join(&d.prims);
+                self.joined = Some((d.prims.clone(), j));
+            }
+            if let Some((_, j)) = &self.joined {
+                d.prims.clone_from(&j.prims);
+                lines.clone_from(&j.lines);
+            }
+        }
         let key = plan_level.map_or(ddc_model::ViewKey::Section(id), ddc_model::ViewKey::Plan);
         let gfx = crate::view_gfx_ui::layer(ed, key);
         gfx.paint.retain_prims(&mut d.prims);
@@ -739,7 +754,7 @@ impl SectionView {
             }
         }
         let hatch_st = Stroke::new(0.6, t.cut.gamma_multiply(0.35));
-        for p in &d.prims {
+        for (i, p) in d.prims.iter().enumerate() {
             if let ViewPrim::SectionCut {
                 table,
                 element,
@@ -761,17 +776,23 @@ impl SectionView {
                     *element,
                     if k == 3 || k == 4 { lw[1] } else { lw[0] },
                 );
-                let st = t.ov().state(
-                    sel,
-                    is_hot,
-                    Stroke::new(w, gfx.line_at(table, *element, t.cut)),
-                );
-                for r in &all {
-                    let mut pts = r.clone();
-                    if let Some(&f) = pts.first() {
-                        pts.push(f);
+                let line = gfx.line_at(table, *element, t.cut);
+                let st = |w: f32| t.ov().state(sel, is_hot, Stroke::new(w, line));
+                let Some(own) = lines.get(i).filter(|_| !sel && !is_hot) else {
+                    for r in all {
+                        painter.add(egui::Shape::closed_line(r, st(w)));
                     }
-                    painter.add(egui::Shape::line(pts, st));
+                    continue;
+                };
+                for l in own {
+                    let w = match l.kind {
+                        CutEdge::Outer => w,
+                        CutEdge::Joint => w.min(lw[1]),
+                        CutEdge::Layer => w.min(lw[2]),
+                    };
+                    let pts = l.pts.iter().map(|&q| to_s(q)).collect();
+                    let shape = if l.closed { egui::Shape::closed_line(pts, st(w)) } else { egui::Shape::line(pts, st(w)) };
+                    painter.add(shape);
                 }
             }
         }
@@ -1010,12 +1031,14 @@ fn draw_mark(
 ) {
     let (a, b) = sec::ends(s);
     let n = sec::look(s);
-    let (pa, pb) = (to_s(a), to_s(b));
-    let len = (pb - pa).length();
+    let line: Vec<Pos2> = ddc_model::section_steps::path(s).into_iter().map(|p| to_s(v2(p.0, p.1))).collect();
+    let (Some(&pa), Some(&pb)) = (line.first(), line.last()) else { return };
+    let dir = to_s(b) - to_s(a);
+    let len = dir.length();
     if len < 2.0 {
         return;
     }
-    let dir = (pb - pa) / len;
+    let dir = dir / len;
     let nn = (to_s(a + n) - pa).normalized();
     let label = mark_label(s);
     let font = egui::FontId::new(
@@ -1025,7 +1048,8 @@ fn draw_mark(
     match s.kind {
         ViewKind::Section => {
             // view depth: thin dashed line
-            let far = [to_s(a + n * s.depth), to_s(b + n * s.depth)];
+            let deep = to_s(a + n * s.depth) - to_s(a);
+            let far = [pa + deep, pb + deep];
             let faint = Stroke::new(1.0, col.gamma_multiply(0.28));
             painter.extend(egui::Shape::dashed_line(
                 &[pa, far[0], far[1], pb],
@@ -1034,8 +1058,19 @@ fn draw_mark(
                 4.0,
             ));
             // line: thin dash-dot, thickened dashes at the ends
-            dash_dot(painter, pa, pb, Stroke::new(1.0, col));
-            let end = 18.0f32.min(len / 2.0);
+            for w in line.windows(2) {
+                dash_dot(painter, w[0], w[1], Stroke::new(1.0, col));
+            }
+            // every corner of a jog is a thick angle
+            for w in line.windows(3) {
+                for to in [w[0], w[2]] {
+                    let l = (to - w[1]).length();
+                    if l > 0.5 {
+                        painter.line_segment([w[1], w[1] + (to - w[1]) * (10.0f32.min(l / 2.0) / l)], Stroke::new(2.6, col));
+                    }
+                }
+            }
+            let end = 18.0f32.min(line[0].distance(line[1]) / 2.0).min(line[line.len() - 1].distance(line[line.len() - 2]) / 2.0);
             painter.line_segment([pa, pa + dir * end], Stroke::new(2.6, col));
             painter.line_segment([pb, pb - dir * end], Stroke::new(2.6, col));
             for (p, out) in [(pa, -dir), (pb, dir)] {
@@ -1116,7 +1151,7 @@ mod tests {
         let ty = types(&mut ed.model);
         let lv = ed.level;
         let w = storey(&mut ed.model, lv, ty, 3, 2);
-        let spec = SectionSpec { kind: ViewKind::Section, name: "S".into(), a: (-2.0, 2.5), b: (30.0, 2.5), depth: 12.0, far_clip: true };
+        let spec = SectionSpec { kind: ViewKind::Section, name: "S".into(), a: (-2.0, 2.5), b: (30.0, 2.5), depth: 12.0, far_clip: true, steps: vec![] };
         let id = ed.model.add_view_def(&spec).unwrap();
         ed.reload().unwrap();
         ed.bg = true;
@@ -1169,6 +1204,7 @@ mod tests {
             b,
             depth,
             far_clip: false,
+            steps: vec![],
         };
         let mut drawn = std::collections::BTreeMap::new();
         for s in [

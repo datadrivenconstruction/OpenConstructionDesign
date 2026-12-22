@@ -27,15 +27,17 @@ type Key = (usize, [i64; 9]);
 #[derive(Default)]
 pub(crate) struct Outline {
     edges: Vec<(V2, V2, f64, f64)>,
+    /// Upright panes of glass: (left, foot, right, head) and the depth of the near face.
+    glass: Vec<([f64; 4], f64)>,
     lo: V3,
     hi: V3,
 }
 
-/// Free-standing components of the model and the outlines found so far.
+/// Components of the model at one detail level and the outlines found so far.
 #[derive(Default)]
 pub(crate) struct CompBodies {
     pub scene: CompScene,
-    /// Indices in `scene.instances`: neither plants nor hosted by a wall.
+    /// Indices in `scene.instances` of all but the plants.
     pub shown: Vec<usize>,
     kept: Mutex<HashMap<Key, Arc<Outline>>>,
 }
@@ -96,7 +98,31 @@ fn contour(m: &Mesh) -> Vec<(V3, V3)> {
         .collect()
 }
 
-fn outline(m: &Mesh, turn: impl Fn(V3) -> V3, flip: bool) -> Outline {
+/// The pane `b`, a sheet of glass turned as `outline` turns it, shows to the viewer; None when it
+/// is seen edge on or is no upright rectangle.
+fn pane(b: &Mesh) -> Option<([f64; 4], f64)> {
+    /// A pane narrower than this is seen edge on, m.
+    const LEAST: f64 = 0.1;
+    let inf = f64::INFINITY;
+    let (mut r, mut near, mut far) = ([inf, inf, -inf, -inf], inf, -inf);
+    for p in &b.positions {
+        r = [r[0].min(p.x), r[1].min(p.z), r[2].max(p.x), r[3].max(p.z)];
+        (near, far) = (near.min(p.y), far.max(p.y));
+    }
+    let (w, h) = (r[2] - r[0], r[3] - r[1]);
+    // every column of an upright sheet is covered twice, by its near and its far face
+    let area: f64 = b
+        .triangles
+        .iter()
+        .map(|t| {
+            let [p, q, s] = t.map(|k| b.positions[k as usize]);
+            ((q.x - p.x) * (s.z - p.z) - (s.x - p.x) * (q.z - p.z)).abs() / 2.0
+        })
+        .sum();
+    (w >= LEAST && h >= LEAST && far - near <= w && (area / 2.0 - w * h).abs() < 1e-2 * w * h).then_some((r, near))
+}
+
+fn outline(m: &Mesh, mats: &[String], turn: impl Fn(V3) -> V3, flip: bool) -> Outline {
     let inf = f64::INFINITY;
     let (mut lo, mut hi) = (v3(inf, inf, inf), v3(-inf, -inf, -inf));
     for p in m.positions.iter().map(|p| turn(*p)) {
@@ -121,7 +147,9 @@ fn outline(m: &Mesh, turn: impl Fn(V3) -> V3, flip: bool) -> Outline {
             }
         }
     }
-    Outline { edges, lo, hi }
+    let glazed = |f: &u32| mats.get(*f as usize).is_some_and(|m| crate::sections::see_through(m));
+    let glass = bodies.iter().filter(|(f, _)| glazed(f)).filter_map(|(_, b)| pane(b)).map(|(r, d)| (r, d - back)).collect();
+    Outline { edges, glass, lo, hi }
 }
 
 /// Portions of an edge no face hides, with the depths of their ends.
@@ -165,7 +193,7 @@ impl CompBodies {
             return o.clone();
         }
         let at = |p: V3| v3(r[0] * p.x + r[1] * p.y + r[2] * p.z, r[3] * p.x + r[4] * p.y + r[5] * p.z, r[6] * p.x + r[7] * p.y + r[8] * p.z);
-        let o = Arc::new(outline(&self.scene.meshes[i.mesh], at, mirrored(&i.matrix())));
+        let o = Arc::new(outline(&self.scene.meshes[i.mesh], &self.scene.materials[i.mesh], at, mirrored(&i.matrix())));
         // a stopped drawing may have left faces out
         if !ddc_geom::cancel::requested() {
             kept().insert(key, o.clone());
@@ -228,6 +256,24 @@ impl CompBodies {
                 let [p, q, r] = t.map(|k| world[k as usize]);
                 if flip { [p, r, q] } else { [p, q, r] }
             }));
+        }
+    }
+
+    /// The components shown, by id.
+    pub fn ids(&self) -> std::collections::HashSet<i64> {
+        self.shown.iter().map(|&k| self.scene.instances[k].id).collect()
+    }
+
+    /// The panes of glass of the instances seen whole that nothing in front covers.
+    pub fn panes(&self, behind: &[Behind], occ: &Occluders, prims: &mut Vec<ViewPrim>) {
+        for b in behind {
+            let element = self.scene.instances[b.inst].id;
+            for (r, d) in &b.outline.glass {
+                let (s0, z0, s1, z1) = (r[0] + b.at.x, r[1] + b.at.z, r[2] + b.at.x, r[3] + b.at.z);
+                if crate::sections::clear_pane(occ, [s0, z0, s1, z1], d + b.at.y) {
+                    prims.push(ViewPrim::Pane { table: "comp", element, ring: vec![(s0, z0), (s1, z0), (s1, z1), (s0, z1)] });
+                }
+            }
         }
     }
 

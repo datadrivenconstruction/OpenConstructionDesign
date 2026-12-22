@@ -31,7 +31,7 @@
  "edit_panels.sec.east": "Pročelje istok",
  "edit_panels.sec.west": "Pročelje zapad",
  "edit_panels.sec.start": "presjek: početak linije",
- "edit_panels.sec.end": "presjek: kraj linije",
+ "edit_panels.sec.end": "presjek: kraj linije; Enter: skok linije",
  "edit_panels.sec.flipped": "pogled preokrenut",
  "edit_panels.sec.deleted": "pogled obrisan",
  "edit_panels.sec.add_fail": "pogled nije dodan: {e}",

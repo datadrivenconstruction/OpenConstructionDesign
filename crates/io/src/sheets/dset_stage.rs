@@ -129,7 +129,7 @@ impl Lay<'_> {
     }
 
     /// Item `i` as it is drawn at 1:`scale`; None: as it is.
-    fn at(&self, i: &Item, scale: f64) -> Result<Option<Rc<Item>>, SheetError> {
+    pub fn at(&self, i: &Item, scale: f64) -> Result<Option<Rc<Item>>, SheetError> {
         let Some(a) = i.again.as_ref().filter(|a| (a.scale - scale).abs() > 1e-9) else {
             return Ok(None);
         };
@@ -149,6 +149,11 @@ impl Lay<'_> {
     /// Paper extent of item `i` as printed at 1:`scale`.
     pub fn foot(&self, i: &Item, scale: f64) -> Result<Foot, SheetError> {
         foot(self.at(i, scale)?.as_deref().unwrap_or(i), scale, self.std, self.pens, self.ctx)
+    }
+
+    /// Where elevation 0 lies in item `i` at 1:`scale`; None for a plan.
+    pub fn zero(&self, i: &Item, scale: f64) -> Result<Zero, SheetError> {
+        zero(self.at(i, scale)?.as_deref().unwrap_or(i), scale, self.std, self.pens, self.ctx)
     }
 
     pub fn viewport(&self, i: &Item, center: (f64, f64), scale: f64) -> Result<DsetViewport, SheetError> {
@@ -478,6 +483,7 @@ fn drawn(m: &Model, lay: &Lay, level: i64, z: &[f64], c: &Content, scale: f64, d
         title,
         draw,
         crop,
+        part: None,
         seen: Default::default(),
         shows: vec![],
         marks: PlanMarks {
@@ -696,7 +702,7 @@ fn rooms_of(m: &Model, level: i64) -> Result<Vec<(i64, String, String)>, SheetEr
 
 /// Items cut to their own crop, packed on sheets `<key>:<n>`.
 fn part_sheets(lay: &Lay, items: &[Item], scales: &[f64], key: &str, c: &Content) -> Result<Vec<ViewSheet>, SheetError> {
-    let mut v = packed_sheets(items, key, &[], scales, &Lay { fine: false, ..*lay })?;
+    let mut v = packed_sheets(items, key, &[], scales, &Lay { fine: false, ..*lay }, &mut Cut::default())?;
     v.iter_mut().for_each(|s| s.content = Some(c.clone()));
     Ok(v)
 }
@@ -753,6 +759,7 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item]) -> Result<Vec<ViewShee
             title: lay.text(&format!("dset.title.detail_{what}")),
             draw,
             crop: Some(Crop::Own(crop)),
+            part: None,
             seen: Default::default(),
             shows: vec![],
             marks: PlanMarks::default(),
