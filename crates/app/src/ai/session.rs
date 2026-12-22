@@ -102,6 +102,8 @@ pub struct ViewCtx {
     pub units: Units,
     pub selection: Vec<Sel>,
     pub bounds: Option<Aabb>,
+    /// What the 3D view cuts away, when it does: pictures for the model are cut the same.
+    pub cut: Option<ddc_render::Clip>,
     /// Chips the person took out of the context: the note of the turn leaves them out.
     pub hide_view: bool,
     pub hide_level: bool,
