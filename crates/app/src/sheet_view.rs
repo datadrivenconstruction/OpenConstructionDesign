@@ -29,7 +29,9 @@ use crate::status::Severity;
 use crate::ui_kit::Tokens;
 use crate::units::Units;
 
-mod assembly;
+mod dirty;
+#[cfg(test)]
+mod dirty_tests;
 mod dset;
 #[cfg(test)]
 mod dset_tests;
@@ -41,10 +43,8 @@ mod doc_lang_tests;
 mod issue;
 mod print;
 mod print_job;
-pub(crate) use print_job::write_or_beside;
 mod print_view;
 mod props;
-pub mod redline;
 pub mod rev_cloud;
 mod stamp_tpl;
 #[cfg(test)]
@@ -53,14 +53,12 @@ mod ux56c_tests;
 mod no_sheets_tests;
 
 pub use dset::{
-    audit_drawings, audit_tables, check_cancel as dset_check_cancel, check_view as dset_check_view, build_drawing_set, default_scope, finding_words, mark_prefix, marks_to_assign, rooms_to_number, today, words_in, plan_drawing_set, plan_drawing_set_in, preview_cancel as dset_preview_cancel,
+    build_drawing_set, mark_prefix, marks_to_assign, plan_drawing_set, plan_drawing_set_in, preview_cancel as dset_preview_cancel,
     preview_view as dset_preview_view, project_standard, DsetDialog,
 };
 pub use pens_ui::{delete as delete_pen_set, import_text as import_pen_set_text, save as save_pen_set, PenEditor};
-pub use assembly::{make as assembly_make, make_in as assembly_in, plan as assembly_plan, words_of as assembly_words};
 use print::print_window;
 pub use print::{print_to, Print, PrintDone, PrintRun};
-pub(crate) use props::panel;
 use props::props_window;
 pub use props::Props;
 pub use stamp_tpl::{apply_stamp, starter as stamp_starter, TplEditor};
@@ -106,6 +104,10 @@ pub struct Sheets {
     pub active: Option<i64>,
     opened: bool,
     cam: Option<(i64, [f64; 2], f32)>,
+    /// Which edits change the shown sheet: its picture key moves only for those.
+    track: dirty::Track,
+    /// Layouts of a sheet made so far (tests).
+    layouts: u32,
     /// Key: (sheet, revision, units, document language).
     cache: Option<(i64, (u64, u64), Units, Lang, Rc<Composed>)>,
     /// Canvas picture built off the UI thread: (sheet, revision, units, language).
@@ -139,8 +141,6 @@ pub struct Sheets {
     del_ask: Option<DelAsk>,
     /// A revision cloud being drawn: its points on the sheet, mm.
     cloud: Option<Vec<[f64; 2]>>,
-    /// A markup being drawn on the sheet.
-    redline: Option<redline::Draft>,
 }
 
 /// Confirmation card of a sheet delete: what goes away with the sheet.
@@ -274,11 +274,6 @@ pub fn active() -> Option<i64> {
     with(|s| s.active)
 }
 
-/// The print window is open.
-pub(crate) fn printing() -> bool {
-    with(|s| s.print.is_some())
-}
-
 /// Switching to plan/3D/section closes the sheet canvas.
 pub fn deactivate() {
     with(|s| {
@@ -345,15 +340,10 @@ pub fn schedule_table(ed: &Editor, key: &str) -> Option<io::Table> {
     if schedule::views::is_key(key) {
         return schedule::views::sheet_table(ed, key, doc_lang(&ed.model));
     }
-    schedule_rows(ed, key).map(|t| t.0)
-}
-
-/// A category schedule as printed, and the one it is printed from.
-fn schedule_rows(ed: &Editor, key: &str) -> Option<(io::Table, schedule::Table)> {
     let c = Cat::ALL.into_iter().find(|c| schedule_key(*c) == key)?;
     let (u, lang) = (ed.tool.units, doc_lang(&ed.model));
     let tb = schedule::build_building_in(ed, c, lang);
-    let t = io::Table {
+    Some(io::Table {
         title: c.title_in(lang),
         header: tb.cols.iter().map(|k| schedule::header_in(k, u, lang)).collect(),
         rows: tb
@@ -363,24 +353,12 @@ fn schedule_rows(ed: &Editor, key: &str) -> Option<(io::Table, schedule::Table)>
                 r.vals
                     .iter()
                     .zip(&tb.cols)
-                    .map(|(v, k)| printed_cell(v, k.kind, u))
+                    .map(|(v, k)| schedule::fmt(v, k.kind, u))
                     .collect()
             })
             .collect(),
         swatches: vec![],
-    };
-    Some((t, tb))
-}
-
-/// A cell as a printed schedule shows it: metric lengths to the whole millimetre, as walls and
-/// openings come, so a computed perimeter does not print as 42,087.478.
-pub fn printed_cell(v: &schedule::Val, k: schedule::Kind, u: Units) -> String {
-    match v {
-        schedule::Val::N(x) if k == schedule::Kind::Len && u == Units::Metric && x.is_finite() => {
-            schedule::fmt(&schedule::Val::N((x * 1000.0).round() / 1000.0), k, u)
-        }
-        _ => schedule::fmt(v, k, u),
-    }
+    })
 }
 
 fn with_ctx<R>(
@@ -427,50 +405,15 @@ fn with_ctx_in<R>(
     f(&ctx)
 }
 
-/// `f` with the sheet words and schedules of the project's document language.
-pub(crate) fn with_doc_ctx<R>(ed: &Editor, f: impl FnOnce(&Ctx) -> R) -> R {
-    with_ctx_in(ed, doc_lang(&ed.model), None, None, None, f)
-}
-
-/// Every table a sheet can carry: its key and its name in the document language.
-pub(crate) fn table_items(ed: &Editor) -> Vec<(String, String)> {
-    let named = |k: String| {
-        let own = with_doc_ctx(ed, |c| io::document_title(&ed.model, &k, c.text));
-        let t = own.unwrap_or_else(|| item_title(ed, &k, false));
-        (k, t)
-    };
-    place_items(ed, false)
-        .into_iter()
-        .filter_map(|(p, ..)| match p {
-            Payload::Schedule(k) => Some(named(k)),
-            Payload::View(..) => None,
-        })
-        .collect()
-}
-
-/// Sheet `id` composed as the canvas draws it, in the project's document language.
-pub fn compose_doc(ed: &Editor, id: i64) -> Result<Composed, String> {
-    with_ctx_in(ed, doc_lang(&ed.model), None, None, None, |ctx| io::compose_sheet(&ed.model, id, ctx)).map_err(|e| e.0)
-}
-
-/// The drawing set checks of `ids` (numbered in that order) on the sheets as the canvas draws them.
-pub fn check_doc_set(ed: &Editor, ids: &[i64]) -> Result<io::DsetReport, String> {
-    with_ctx_in(ed, doc_lang(&ed.model), None, None, None, |ctx| io::check_set(&ed.model, ids, ctx)).map_err(|e| e.0)
-}
-
-/// Sheets `ids` as one PDF, as the print window writes them.
-pub fn doc_pdf(ed: &Editor, ids: &[i64]) -> Result<Vec<u8>, String> {
-    with_ctx_in(ed, doc_lang(&ed.model), None, None, None, |ctx| io::export_sheets_pdf(&ed.model, ids, ctx)).map_err(|e| e.0)
-}
-
 fn composed(st: &mut Sheets, ed: &Editor, id: i64) -> Result<Rc<Composed>, String> {
-    let key = ed.cache_key();
+    let key = st.track.key(ed, id);
     let lang = doc_lang(&ed.model);
     if let Some((s, r, u, l, c)) = &st.cache {
         if *s == id && *r == key && *u == ed.tool.units && *l == lang {
             return Ok(c.clone());
         }
     }
+    st.layouts += 1;
     let c = with_ctx_in(ed, lang, None, None, None, |ctx| {
         io::compose_sheet(&ed.model, id, ctx)
     })
@@ -480,48 +423,31 @@ fn composed(st: &mut Sheets, ed: &Editor, id: i64) -> Result<Rc<Composed>, Strin
     Ok(c)
 }
 
-/// The running build of the canvas picture for the status bar.
-pub(crate) fn canvas_job() -> Option<crate::jobs::JobView> {
-    let elapsed = with(|st| st.bg.running())?;
-    Some(crate::jobs::JobView {
-        title: "job.title.view",
-        stage: "job.stage.kernel",
-        stages: &["job.stage.kernel"],
-        indeterminate: true,
-        elapsed,
-        cancellable: true,
-        ..Default::default()
-    })
-}
-
-pub(crate) fn canvas_stop() {
-    with(|st| st.bg.stop(crate::tr("job.cancelled", &[])));
-}
-
-/// The canvas picture: a new sheet is composed in place, a new revision of the shown sheet and
-/// any sheet of a large model on a worker over a copy of the model while the last finished
-/// picture stays on screen. None: the first picture is still being made.
+/// The canvas picture: a new sheet is composed in place, a new revision of the shown sheet on a
+/// worker over a copy of the model while the last finished picture stays on screen.
 fn composed_live(
     st: &mut Sheets,
     ed: &Editor,
     id: i64,
     repaint: &egui::Context,
-) -> Result<Option<Arc<Composed>>, String> {
+) -> Result<Arc<Composed>, String> {
     let lang = doc_lang(&ed.model);
-    let key = (id, ed.cache_key(), ed.tool.units, lang);
+    let key = (id, st.track.key(ed, id), ed.tool.units, lang);
     st.bg.poll();
     let same_sheet = st.bg.shown().is_some_and(|s| s.key.0 == id && s.key.2 == key.2 && s.key.3 == lang);
-    if !same_sheet && !(ed.bg && ed.large_model()) {
+    if !same_sheet {
+        st.layouts += 1;
         let c = with_ctx_in(ed, lang, None, None, None, |ctx| io::compose_sheet(&ed.model, id, ctx))
             .map_err(|e| e.0)?;
-        return Ok(Some(st.bg.put(key, c)));
+        return Ok(st.bg.put(key, c));
     }
     if st.bg.wanted() != Some(&key) {
+        st.layouts += 1;
         let copy = ed.model.worker_copy().map_err(|e| e.to_string())?;
         // schedules need the editor: their tables are made here, the drawing on the worker
         let mut tables = std::collections::HashMap::new();
         for (_, p) in ed.model.schedule_places(id).map_err(|e| e.to_string())? {
-            let k = p.schedule.split(['@', '#']).next().unwrap_or_default().to_string();
+            let k = p.schedule.split('@').next().unwrap_or_default().to_string();
             if !tables.contains_key(&k) {
                 let t = schedule_table(ed, &k);
                 tables.insert(k, t);
@@ -549,12 +475,7 @@ fn composed_live(
         let budget = if cfg!(test) { None } else { Some(std::time::Duration::from_millis(8)) };
         st.bg.wait_for(budget);
     }
-    let shown = st.bg.shown().filter(|s| s.key.0 == id && s.key.2 == ed.tool.units && s.key.3 == lang);
-    match (shown, &st.bg.error) {
-        (Some(s), _) => Ok(Some(s.value.clone())),
-        (None, Some(e)) => Err(e.clone()),
-        (None, None) => Ok(None),
-    }
+    Ok(st.bg.shown().expect("shown").value.clone())
 }
 
 fn op(
@@ -740,11 +661,6 @@ pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
         let label = crate::editor::sec::display_name(spec);
         out.push((Payload::View(v, label.clone()), label, on(v)));
     }
-    for (id, spec) in ed.model.view3ds().unwrap_or_default() {
-        let v = ViewRef::View3d(id);
-        let label = format!("{} · {}", tr(ru, "v3d.views"), spec.name);
-        out.push((Payload::View(v, label.clone()), label, on(v)));
-    }
     // the project's schedule views first: they are what a sheet usually carries
     for d in schedule::views::list(ed) {
         let key = schedule::views::key(&d);
@@ -763,10 +679,7 @@ pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
                 .map(|s| format!("{}:{}", io::SHEET_LIST, s.0)),
         )
         .chain(io::LEGENDS.iter().map(|k| k.to_string()))
-        .chain(std::iter::once(io::AREA_PLAN.to_string()))
-        .chain(io::SET_BLOCKS.iter().map(|k| k.to_string()))
-        .chain(std::iter::once(io::OPENING_TYPES.to_string()))
-        .chain(io::documents(&ed.model).unwrap_or_default());
+        .chain(std::iter::once(io::AREA_PLAN.to_string()));
     for key in keys {
         let label = item_title(ed, &key, ru);
         out.push((Payload::Schedule(key), label, String::new()));
@@ -776,9 +689,6 @@ pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
 
 /// Name of a placeable table: schedule, sheet list or legend.
 pub fn item_title(ed: &Editor, key: &str, ru: bool) -> String {
-    // the part of a schedule on this sheet and its total row do not change what it is
-    let key = io::page_key(key).0;
-    let key = key.strip_suffix(io::TOTAL_KEY).unwrap_or(key);
     if schedule::views::is_key(key) {
         return schedule::views::title(ed, key)
             .unwrap_or_else(|| msg(ru, "schv.missing", &[]));
@@ -805,9 +715,7 @@ pub fn item_title(ed: &Editor, key: &str, ru: bool) -> String {
         io::LEGEND_WALL_TYPES => msg(ru, "sheets.item.legend_wall_types", &[]),
         io::LEGEND_LINES => msg(ru, "sheets.item.legend_lines", &[]),
         io::AREA_PLAN => msg(ru, "area_plan.title", &[]),
-        io::OPENING_TYPES => msg(ru, "dset.sheet.openings", &[]),
-        k if io::SET_BLOCKS.contains(&k) => msg(ru, &format!("dset.{k}.title"), &[]),
-        _ => io::document_title(&ed.model, key, &|k| msg(ru, k, &[])).unwrap_or_else(|| key.to_string()),
+        _ => key.to_string(),
     }
 }
 
@@ -827,9 +735,7 @@ pub fn xref_label(ed: &Editor, view: i64) -> Option<String> {
 
 fn layer_color(t: &Tokens, layer: usize) -> Color32 {
     match io::LAYERS.get(layer).copied().unwrap_or("") {
-        // hatching is a light hairline under the cut outline, as on paper
-        "Hatch" => t.text_dim.gamma_multiply(0.5),
-        "Grid" | "Levels" | "Dims" => t.text_dim,
+        "Hatch" | "Grid" | "Levels" | "Dims" => t.text_dim,
         "Projection" => t.projected,
         "Beyond" => t.beyond,
         _ => t.cut,
@@ -851,14 +757,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         return;
     };
     let c = match composed_live(st, ed, id, ui.ctx()) {
-        Ok(Some(c)) => c,
-        Ok(None) => {
-            ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
-                let th = ddc_ui::theme::of(ui.ctx());
-                ddc_ui::widgets::loading_state(ui, &th, &crate::tr("job.title.view", &[]));
-            });
-            return;
-        }
+        Ok(c) => c,
         Err(e) => {
             painter.text(
                 rect.center(),
@@ -952,16 +851,6 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         .collect();
     let act_k = st.active_vp.and_then(vp_index);
 
-    // the reference drawings lie under everything else
-    for d in crate::drawing::sheets::of_sheet(&ed.model, id, &c, &ed.underlays) {
-        let off = if moving_k.contains(&d.vp()) { delta } else { [0.0, 0.0] };
-        let mut p = painter.clone();
-        if act_k.is_some_and(|k| k != d.vp()) {
-            p.multiply_opacity(0.3);
-        }
-        d.paint(&p, &|q| to_s([q[0] + off[0], q[1] + off[1]]), (t.cut, t.paper));
-    }
-
     // sheet drawing
     for (vp, m) in &d.marks {
         let off = if vp.is_some_and(|k| moving_k.contains(&k)) {
@@ -980,7 +869,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                 rgb,
                 layer,
             } => {
-                let w = ddc_io::sheets::screen_width(*weight, f64::from(k));
+                let w = (*weight as f32 * k).clamp(0.5, 8.0);
                 let pts: Vec<Pos2> = pts.iter().map(sp).collect();
                 let bb = Rect::from_points(&pts);
                 if !bb.expand(w).intersects(rect) {
@@ -1092,12 +981,6 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         ]
     };
 
-    redline::draw_open(ed, id, &to_s, &painter);
-    // a markup being drawn owns the clicks and keys
-    if st.redline.is_some() {
-        redline::canvas(ui, ed, st, id, &resp, &to_m, &to_s, &painter, ru);
-        return;
-    }
     // a revision cloud being drawn owns the clicks and keys
     if st.cloud.is_some() {
         rev_cloud::canvas(ui, ed, st, &resp, &c.placed, &vps, &to_m, &to_s, &painter, t.accent, ru);
@@ -2901,25 +2784,9 @@ fn cmd_print(app: &mut EditorApp) {
 /// with plans only, the same options and the same build.
 pub const PLAN_SHEETS_CMD: &str = "view.plan_sheets";
 
-/// The whole drawing set with the assistant's defaults, as `create_drawing_set` with no
-/// options builds it: tags, axes, plans, sections, elevations, schedules; one undo step.
-pub fn drawing_set_now(ed: &mut Editor, ui: Lang) -> Result<Vec<i64>, String> {
-    drawing_set_at(ed, "", ui)
-}
-
-/// [`drawing_set_now`] for a stage; empty: the stage the project has, else permit.
-pub fn drawing_set_at(ed: &mut Editor, stage: &str, ui: Lang) -> Result<Vec<i64>, String> {
-    let a = match stage {
-        "" => serde_json::json!({}),
-        s => serde_json::json!({ "stage": s }),
-    };
-    let (o, _) = crate::ai::dset_tool::options_for(&ed.model, &a, ui.code())?;
-    build_drawing_set(ed, o, ui)
-}
-
 /// The sheet ids `PLAN_SHEETS_CMD` made, in order; one undo step.
 pub fn plan_sheets_now(ed: &mut Editor, ui: Lang) -> Result<Vec<i64>, String> {
-    let a = serde_json::json!({ "stage": "basic", "sections": false, "elevations": false, "schedules": false });
+    let a = serde_json::json!({ "sections": false, "elevations": false, "schedules": false });
     let (o, _) = crate::ai::dset_tool::options_for(&ed.model, &a, ui.code())?;
     build_drawing_set(ed, o, ui)
 }
@@ -2955,7 +2822,6 @@ fn cmd_plan_sheets(app: &mut EditorApp) {
 }
 
 pub fn register(app: &mut EditorApp) {
-    assembly::register(app);
     app.register_command("view.sheet", cmd_new);
     app.register_command("view.place", cmd_place);
     app.register_command("view.sheet_set", cmd_sets);
@@ -2990,12 +2856,6 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
         Some(ViewRef::View(id)) => {
             deactivate();
             app.open_view(id);
-        }
-        Some(ViewRef::View3d(id)) => {
-            deactivate();
-            app.view3d = true;
-            app.section = None;
-            crate::view3d::saved::apply(app, crate::view3d::Action::Restore(id));
         }
         None => {}
     }
@@ -3084,15 +2944,6 @@ pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
     });
     if what == "cloud" || what == "cloud_draw" {
         demo_cloud(&mut app.ed, a, what == "cloud_draw")?;
-    }
-    if what == "markups_views" {
-        redline::demo_views(&mut app.ed, a)?;
-        with(|st| st.active = None);
-    }
-    if matches!(what, "markups" | "markups_draw" | "markups_panel") {
-        let ru = app.sh.cat.lang == Lang::Ru;
-        let first = redline::demo(&mut app.ed, ru, a, what == "markups_draw")?;
-        crate::issues_ui::show_markups(first, what == "markups_panel");
     }
     match what {
         "props" => {
@@ -3246,18 +3097,6 @@ pub(crate) fn build_demo(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// #74: a computed room perimeter prints to the millimetre, like the wall lengths beside it.
-    #[test]
-    fn printed_lengths_are_whole_millimetres() {
-        use schedule::{Kind, Val};
-        let p = printed_cell(&Val::N(42.087478), Kind::Len, Units::Metric);
-        assert_eq!(p, schedule::fmt(&Val::N(42.087), Kind::Len, Units::Metric));
-        assert!(!p.contains("478"), "{p}");
-        assert_eq!(printed_cell(&Val::N(21.14), Kind::Len, Units::Metric), schedule::fmt(&Val::N(21.14), Kind::Len, Units::Metric));
-        let area = Val::N(12.3456);
-        assert_eq!(printed_cell(&area, Kind::Area, Units::Metric), schedule::fmt(&area, Kind::Area, Units::Metric));
-    }
 
     fn placed(kind: PlacedKind, rect: [f64; 4]) -> io::Placed {
         io::Placed {
@@ -3413,29 +3252,6 @@ mod tests {
     }
 
     #[test]
-    fn the_print_window_prints_open_markups_on_their_layer() {
-        use ddc_model::{Markup, MarkupKind, MarkupSpace, TopicEdit};
-        let mut ed = Editor::new_in_memory().unwrap();
-        let a = ed.model.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
-        let cloud = Markup::new(MarkupKind::Cloud, MarkupSpace::Sheet(a), vec![[20.0, 20.0, 0.0], [90.0, 60.0, 0.0]]);
-        let id = ed.model.markup_add("Check", "Ann", &[cloud], &[]).unwrap();
-        let dir = std::env::temp_dir().join(format!("ddc_marks_{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let hex: String = io::MARKUP_LAYER.encode_utf16().map(|u| format!("{u:04X}")).collect();
-        let printed = |name: &str| {
-            let one = dir.join(name);
-            let mut p = Print::new(None);
-            p.separate = false;
-            print_to(&ed, true, &p, &[a], &one).unwrap();
-            String::from_utf8_lossy(&std::fs::read(&one).unwrap()).contains(&format!("<FEFF{hex}>"))
-        };
-        assert!(printed("open.pdf"), "an open markup prints on the markup layer");
-        ed.model.topic_edit(id, &TopicEdit { status: Some("resolved".into()), ..TopicEdit::default() }).unwrap();
-        assert!(!printed("resolved.pdf"), "a resolved markup does not print");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
     fn printing_writes_pdf_per_sheet() {
         let mut ed = Editor::new_in_memory().unwrap();
         let lv = ed.model.add_level("L1", 0.0).unwrap();
@@ -3576,28 +3392,6 @@ mod tests {
         let ru = op_in(&mut ed, true, move |m| m.update_viewport(id, &v2)).unwrap_err();
         assert!(ru.contains("1:-5") && !ru.contains("bad scale"), "{ru}");
         assert_ne!(en, ru);
-    }
-
-    #[test]
-    fn the_first_sheet_of_a_large_model_comes_from_a_worker() {
-        let (mut ed, id) = loaded();
-        let ctx = egui::Context::default();
-        let here = composed_live(&mut Sheets::default(), &ed, id, &ctx).unwrap().unwrap();
-        ed.bg = true;
-        ed.set_large(0);
-        let mut st = Sheets::default();
-        let bg = composed_live(&mut st, &ed, id, &ctx).unwrap().unwrap();
-        assert_eq!(st.bg.started, 1, "composed on a worker");
-        assert!(bg.drawing == here.drawing && bg.placed == here.placed && bg.warnings == here.warnings);
-        // stopped before it is there: the canvas says so instead of showing an empty sheet
-        let mut st = Sheets::default();
-        let key = (id, ed.cache_key(), ed.tool.units, doc_lang(&ed.model));
-        st.bg.request(key, |_| {
-            std::thread::sleep(std::time::Duration::from_millis(300));
-            Err("late".into())
-        });
-        st.bg.stop("stopped".into());
-        assert_eq!(composed_live(&mut st, &ed, id, &ctx).err().as_deref(), Some("stopped"));
     }
 
     /// A sheet with two views and one placed schedule.
