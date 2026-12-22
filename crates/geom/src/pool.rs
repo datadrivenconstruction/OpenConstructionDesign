@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Spare threads shared by the whole process. Every parallel loop (family checks, component
 //! bodies, scenes) borrows from one budget of cores − 1 threads, so many loops at once (tests,
 //! agents, a big import) never run more builds than there are cores. A loop that finds no spare
