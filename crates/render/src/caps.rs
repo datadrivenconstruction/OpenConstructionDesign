@@ -469,6 +469,140 @@ pub fn plane_cap(
     Ok((!out.triangles.is_empty()).then_some(out))
 }
 
+/// An edge on its line in a plane: the line's angle and offset, the covered interval, its sense.
+struct Span {
+    face: (i64, i64, i64, i64),
+    angle: f64,
+    offset: f64,
+    from: f64,
+    to: f64,
+    sense: i32,
+    origin: [f64; 3],
+    dir: [f64; 3],
+}
+
+/// The true contour of a fill: the boundary of the union of coplanar triangles, without the
+/// edges of the triangulation and with collinear pieces joined.
+pub fn outline(positions: &[[f32; 3]], triangles: &[[u32; 3]]) -> Vec<[[f32; 3]; 2]> {
+    let sub = |a: [f64; 3], b: [f64; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    let mut spans = Vec::with_capacity(triangles.len() * 3);
+    let mut extent = 0.0f64;
+    for t in triangles {
+        let mut p = t.map(|i| positions[i as usize].map(|x| x as f64));
+        let n = cross3(sub(p[1], p[0]), sub(p[2], p[0]));
+        let l = dot(n, n).sqrt();
+        if l <= 0.0 {
+            continue;
+        }
+        let mut n = n.map(|x| x / l);
+        // one sense per plane: the largest component of the normal looks up
+        let k = (0..3)
+            .max_by(|&i, &j| n[i].abs().total_cmp(&n[j].abs()))
+            .unwrap_or(2);
+        if n[k] < 0.0 {
+            n = n.map(|x| -x);
+            p.swap(1, 2);
+        }
+        let dist = dot(n, p[0]);
+        let face = (
+            (n[0] * 1e3).round() as i64,
+            (n[1] * 1e3).round() as i64,
+            (n[2] * 1e3).round() as i64,
+            (dist * 1e3).round() as i64,
+        );
+        let pl = Plane { normal: n, dist };
+        let (u, v) = pl.basis();
+        for i in 0..3 {
+            let (a, b) = (p[i], p[(i + 1) % 3]);
+            let d = [dot(sub(b, a), u), dot(sub(b, a), v)];
+            let len = (d[0] * d[0] + d[1] * d[1]).sqrt();
+            if len <= 1e-9 {
+                continue;
+            }
+            let mut angle = d[1].atan2(d[0]);
+            let mut sense = 1;
+            if !(-1e-4..std::f64::consts::PI - 1e-4).contains(&angle) {
+                angle += if angle < 0.0 {
+                    std::f64::consts::PI
+                } else {
+                    -std::f64::consts::PI
+                };
+                sense = -1;
+            }
+            let (s, c) = angle.sin_cos();
+            let dir = [0, 1, 2].map(|k| u[k] * c + v[k] * s);
+            let (qa, qb) = ([dot(a, u), dot(a, v)], [dot(b, u), dot(b, v)]);
+            extent = a.iter().fold(extent, |m, x| m.max(x.abs()));
+            let along = |q: [f64; 2]| q[0] * c + q[1] * s;
+            let (ta, tb) = (along(qa), along(qb));
+            spans.push(Span {
+                face,
+                angle,
+                offset: qa[1] * c - qa[0] * s,
+                from: ta.min(tb),
+                to: ta.max(tb),
+                sense,
+                origin: sub(a, dir.map(|x| x * ta)),
+                dir,
+            });
+        }
+    }
+    // f32 positions far from the origin are coarser
+    let tol = 1e-4 + extent * 3e-7;
+    spans.sort_by(|a, b| a.face.cmp(&b.face).then(a.angle.total_cmp(&b.angle)));
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < spans.len() {
+        let mut j = i + 1;
+        while j < spans.len()
+            && spans[j].face == spans[i].face
+            && spans[j].angle - spans[j - 1].angle < 1e-4
+        {
+            j += 1;
+        }
+        let group = &mut spans[i..j];
+        group.sort_by(|a, b| a.offset.total_cmp(&b.offset));
+        let mut k = 0;
+        while k < group.len() {
+            let mut m = k + 1;
+            while m < group.len() && group[m].offset - group[m - 1].offset < tol {
+                m += 1;
+            }
+            line_boundary(&group[k..m], tol, &mut out);
+            k = m;
+        }
+        i = j;
+    }
+    out
+}
+
+/// The parts of one line that opposite edges do not cancel.
+fn line_boundary(line: &[Span], tol: f64, out: &mut Vec<[[f32; 3]; 2]>) {
+    let mut ends: Vec<(f64, i32)> = line
+        .iter()
+        .flat_map(|s| [(s.from, s.sense), (s.to, -s.sense)])
+        .collect();
+    ends.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let base = &line[0];
+    let at = |t: f64| [0, 1, 2].map(|k| (base.origin[k] + base.dir[k] * t) as f32);
+    let (mut cover, mut open, mut i) = (0, None::<f64>, 0);
+    while i < ends.len() {
+        let t = ends[i].0;
+        while i < ends.len() && ends[i].0 - t < tol {
+            cover += ends[i].1;
+            i += 1;
+        }
+        match (open, cover != 0) {
+            (None, true) => open = Some(t),
+            (Some(a), false) => {
+                out.push([at(a), at(t)]);
+                open = None;
+            }
+            _ => {}
+        }
+    }
+}
+
 /// Fills of the faces of box `b` for one mesh (bounds `mb`); `tag` — the fill tag.
 pub fn mesh_caps(
     m: &SceneMesh,
@@ -781,6 +915,26 @@ mod tests {
             xs.into_iter().all(|x| x <= 1e-5 || x >= 5.0 - 1e-5),
             "instances in world"
         );
+    }
+
+    #[test]
+    fn the_outline_of_a_fill_has_only_the_true_corners() {
+        // an L of two boxes in one mesh: six corners, however the fill was split
+        let m = merge(
+            cube([0.0, 0.0, 0.0], [4.0, 1.0, 3.0]),
+            cube([0.0, 1.0, 0.0], [1.0, 3.0, 3.0]),
+        );
+        let cap = plane_cap(&m, &Plane::axis(2, 1.0), 1, &Budget::default())
+            .unwrap()
+            .unwrap();
+        assert!(cap.triangles.len() > 2);
+        let edges = outline(&cap.positions, &cap.triangles);
+        assert_eq!(edges.len(), 6, "{edges:?}");
+        let total: f32 = edges
+            .iter()
+            .map(|e| Vec3::from(e[0]).distance(Vec3::from(e[1])))
+            .sum();
+        assert!((total - 14.0).abs() < 1e-4, "{total}");
     }
 
     #[test]
