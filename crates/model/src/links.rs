@@ -14,7 +14,7 @@ mod geo;
 #[cfg(test)]
 mod tests;
 
-pub use geo::{clash, section, Body, Clash};
+pub use geo::{clash, clash_deep, section, Body, Clash};
 
 pub(crate) const DDL: &str = "
 -- \u{421}\u{432}\u{44f}\u{437}\u{430}\u{43d}\u{43d}\u{430}\u{44f} \u{43c}\u{43e}\u{434}\u{435}\u{43b}\u{44c}: \u{43f}\u{443}\u{442}\u{44c}, \u{444}\u{43e}\u{440}\u{43c}\u{430}\u{442}, \u{441}\u{434}\u{432}\u{438}\u{433} dx/dy/dz (\u{43c}), \u{43f}\u{43e}\u{432}\u{43e}\u{440}\u{43e}\u{442} rot (\u{440}\u{430}\u{434}, \u{432}\u{43e}\u{43a}\u{440}\u{443}\u{433} z), \u{432}\u{438}\u{434}\u{438}\u{43c}\u{43e}\u{441}\u{442}\u{44c},

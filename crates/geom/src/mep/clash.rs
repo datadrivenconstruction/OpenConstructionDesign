@@ -263,6 +263,11 @@ impl Body {
         }
         (v.max(0.0), bounds)
     }
+    /// The shared box alone (reference for the test run).
+    pub fn surface_inside(&self, tris: &[[V3; 3]], _tol: f64) -> Option<Aabb> {
+        let b = Aabb::of(tris.iter().flatten().copied());
+        b.overlaps(&self.aabb).then_some(b)
+    }
 }
 
 /// BVH over bounding boxes: leaves are indices.

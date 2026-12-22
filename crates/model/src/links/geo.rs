@@ -288,3 +288,8 @@ pub fn section(pos: &[P3], tri: &[[u32; 3]], z: f64) -> Vec<[[f64; 2]; 2]> {
     }
     out
 }
+
+/// Without the depth rule (reference for the test run).
+pub fn clash_deep(host: &[Body], link: &[Body], tol: f64, limit: usize) -> Vec<Clash> {
+    clash(host, link, tol, limit)
+}
