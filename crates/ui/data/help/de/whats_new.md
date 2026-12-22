@@ -1,6 +1,7 @@
 # Neuigkeiten
 
 ## 2.1.0
+- Kabelströme werden berechnet: Das Programm berechnet Kabelströme jetzt mit einem eigenen Wärmemodell; Ergebnisse können von 2.0.8 abweichen, Ihre Kabel bleiben unverändert. Eine Elektrofachkraft muss die Werte bestätigen.
 - Koordinatensysteme: 619 Koordinatensysteme im Fenster Grundstück; nationale Transformations- und Höhengitter werden bei Bedarf geladen und mit Quelle genannt.
 - IFC-Import: Jeder unterschiedliche Bauteilkörper wird nur einmal erzeugt. Der Fortschritt zeigt die Geometrie-Phase, und der Import lässt sich währenddessen abbrechen.
 - Gebäudetechnik: Der Assistent plant die Gebäudetechnik eines ganzen Gebäudes in einem Schritt, mit Auslässen, Zentrale, Steigleitungen und dimensionierten Systemen. Die Dimensionierung ist vorläufig und muss von einer Fachperson für Gebäudetechnik geprüft werden. Mit dem US-Normpaket oder der Sprache en-US ist dies standardmäßig ausgeschaltet.
