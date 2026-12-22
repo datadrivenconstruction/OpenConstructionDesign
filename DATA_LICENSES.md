@@ -34,6 +34,7 @@ rule names its source document and clause so that users can check the current ed
 | Country rules, climate, loads | `crates/model/data/country/`, `crates/model/data/hvac/` | Each file lists title, edition, address, licence and attribution; a document that may not be shipped is only named |
 | Bolt hole spacing | `crates/geom/data/steel/spacing.csv` | Italian ministerial decree of 17 January 2018 (NTC 2018), table 4.2.XVIII, Gazzetta Ufficiale no. 42 of 20 February 2018, https://www.gazzettaufficiale.it/eli/gu/2018/02/20/42/so/8/sg/pdf |
 | Timber fastener distances | `crates/geom/src/steel/joinery.rs` | Spanish building code CTE DB SE-M (RD 314/2006), tables 8.2, 8.4 and 8.5, https://www.codigotecnico.org/pdf/Documentos/SE/DBSE-M.pdf |
+| Light levels of the services builder | `crates/gen/data/services_norms.json`, rows marked "primary" | Technical rule for workplaces ASR A3.4, May 2023, annex 3 (GMBl 2023 p. 679), https://www.baua.de/DE/Angebote/Regelwerk/ASR/ASR-A3-4.html |
 | Steel sections, bolts, welds, paper sizes, line weights | `crates/geom/data/steel/`, sheet settings | Nominal dimensions entered as single facts; section properties are computed by the program |
 
 Values that exist only in a paid standard are not shipped: cable current tables and derating factors
