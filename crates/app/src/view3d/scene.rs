@@ -53,11 +53,15 @@ struct Work {
     item: Item,
     plane: Plane,
     tag: u32,
+    /// The widest gap of a contour that is closed.
+    gap: f64,
 }
 
 /// Result for one body and plane. A failed computation is not the same as nothing to fill.
 enum Cut {
     Fill(Arc<SceneMesh>),
+    /// Part of the section is open: what closes is filled.
+    Open(Option<Arc<SceneMesh>>),
     Nothing,
     Failed,
 }
@@ -142,18 +146,25 @@ impl Deco {
         false
     }
 
-    /// Elements whose fill could not be computed.
-    pub(crate) fn failed(&self) -> Vec<u32> {
-        let Some(base) = self.base.as_ref() else {
+    /// Elements cut by the box whose section could not be filled, wholly or in part.
+    pub(crate) fn unfilled(&self) -> Vec<u32> {
+        let (Some(base), Some(k)) = (self.base.as_ref(), self.placed) else {
             return vec![];
         };
         let mut out: Vec<u32> = self
             .slots
             .iter()
-            .filter_map(|s| s.shown.as_ref())
-            .flat_map(|f| f.done.iter())
-            .filter(|(_, c)| matches!(c, Cut::Failed))
-            .filter_map(|(i, _)| element_of(base, *i))
+            .zip(planes(&k.b))
+            .filter_map(|(s, want)| Some((s.shown.as_ref()?, want)))
+            .flat_map(|(f, want)| {
+                f.done
+                    .iter()
+                    .filter(|(_, c)| matches!(c, Cut::Open(_) | Cut::Failed))
+                    .filter(move |(i, _)| {
+                        item_box(base, **i).is_some_and(|b| want.meets(&b) && overlaps(&b, &k.b))
+                    })
+                    .filter_map(|(i, _)| element_of(base, *i))
+            })
             .collect();
         out.sort_unstable();
         out.dedup();
@@ -390,6 +401,11 @@ fn same_place(a: &Aabb, b: &Aabb) -> bool {
     ddc_render::nav::intersect(a, b).is_some() && db < da * 2.0 + 1.0 && da < db * 2.0 + 1.0
 }
 
+/// The widest contour gap closed, m: a ten-thousandth of the model, 0.1 mm to 1 cm.
+fn gap_for(b: &Aabb) -> f64 {
+    (f64::from((b.max - b.min).length()) * 1e-4).clamp(1e-4, 0.01)
+}
+
 fn planes(b: &[f32; 6]) -> [Plane; 6] {
     [0, 1, 2, 3, 4, 5].map(|i| Plane::axis(i / 2, b[i / 2 + 3 * (i % 2)]))
 }
@@ -457,11 +473,11 @@ fn met(base: &Scene, plane: &Plane, b: &[f32; 6], mut f: impl FnMut(Item, u32, u
 
 fn cut_one(base: &Scene, w: &Work, budget: &Budget) -> Result<Cut, caps::Over> {
     let i = w.item;
-    let made = if i.inst == NO_INST {
+    let (made, open) = if i.inst == NO_INST {
         let Some(m) = base.meshes.get(i.src as usize) else {
             return Ok(Cut::Failed);
         };
-        caps::plane_cap(m, &w.plane, w.tag, budget)?
+        caps::plane_cap(m, &w.plane, w.tag, w.gap, budget)?
     } else {
         let grp = (i.src as usize)
             .checked_sub(base.meshes.len())
@@ -469,7 +485,7 @@ fn cut_one(base: &Scene, w: &Work, budget: &Budget) -> Result<Cut, caps::Over> {
         let Some((grp, inst)) = grp.and_then(|g| Some((g, g.inst.get(i.inst as usize)?))) else {
             return Ok(Cut::Failed);
         };
-        // a mirrored placement flips the winding — the nonzero winding rule tolerates it
+        // a mirrored placement flips the winding: the nonzero winding rule tolerates it
         let world = SceneMesh {
             element: inst.element,
             tag: grp.proto.tag,
@@ -481,12 +497,17 @@ fn cut_one(base: &Scene, w: &Work, budget: &Budget) -> Result<Cut, caps::Over> {
                 .collect(),
             triangles: grp.proto.triangles.clone(),
         };
-        caps::plane_cap(&world, &w.plane, w.tag, budget)?
+        caps::plane_cap(&world, &w.plane, w.tag, w.gap, budget)?
     };
-    Ok(made.map_or(Cut::Nothing, |m| Cut::Fill(Arc::new(m))))
+    let made = made.map(Arc::new);
+    Ok(if open {
+        Cut::Open(made)
+    } else {
+        made.map_or(Cut::Nothing, Cut::Fill)
+    })
 }
 
-/// All of `work` on every core; `None` — cancelled.
+/// All of `work` on every core; `None`: cancelled.
 fn cut_all(base: &Scene, work: &[Work], budget: &Budget) -> Option<Done> {
     let next = AtomicUsize::new(0);
     let run = || {
@@ -562,7 +583,7 @@ fn place(d: &mut Deco, k: CapsKey) {
         let mut items: Vec<_> = face.done.iter().collect();
         items.sort_by_key(|(i, _)| **i);
         for (item, cut) in items {
-            let Cut::Fill(m) = cut else {
+            let (Cut::Fill(m) | Cut::Open(Some(m))) = cut else {
                 continue;
             };
             if !item_box(base, *item).is_some_and(|b| want.meets(&b) && overlaps(&b, &k.b)) {
@@ -599,7 +620,7 @@ fn place(d: &mut Deco, k: CapsKey) {
     d.dirty = false;
 }
 
-/// Brings the fills towards box `k`: finished background results, then what is still missing — on
+/// Brings the fills towards box `k`: finished background results, then what is still missing, on
 /// the UI thread within the budget, the rest in the background. While a handle is held the
 /// computation under way is finished first, so the fills follow the drag.
 fn update_caps(d: &mut Deco, ed: &Editor, k: CapsKey, pointer_down: bool) {
@@ -651,6 +672,7 @@ fn update_caps(d: &mut Deco, ed: &Editor, k: CapsKey, pointer_down: bool) {
     let Some(base) = base.as_ref() else {
         return;
     };
+    let gap = base.bounds.map_or(0.0, |b| gap_for(&b));
     let mut work = vec![];
     let want = planes(&k.b);
     for (slot, w) in slots.iter_mut().zip(want) {
@@ -682,6 +704,7 @@ fn update_caps(d: &mut Deco, ed: &Editor, k: CapsKey, pointer_down: bool) {
                     item,
                     plane: target,
                     tag: cap_tag(c),
+                    gap,
                 });
             }
         });
@@ -895,6 +918,33 @@ pub fn poche_of(t: &Tokens) -> [[u8; 3]; 7] {
     }
     poche[6] = rgb(t.poche);
     poche
+}
+
+/// "Elements not filled in the section: N", bottom left of the 3D view; a click selects them.
+pub(crate) fn unfilled_notice(ui: &egui::Ui, rect: egui::Rect, deco: &Deco, ed: &mut Editor) {
+    let els = deco.unfilled();
+    if els.is_empty() || deco.busy() {
+        return;
+    }
+    let text = crate::tr("v3d.caps.unfilled", &[("n", &els.len().to_string())]);
+    egui::Area::new(ui.id().with("caps_unfilled"))
+        .fixed_pos(rect.left_bottom() + egui::vec2(8.0, -8.0))
+        .pivot(egui::Align2::LEFT_BOTTOM)
+        .order(egui::Order::Middle)
+        .constrain_to(rect)
+        .show(ui.ctx(), |ui| {
+            let hint = crate::tr("v3d.caps.unfilled_tip", &[]);
+            if ui.button(text).on_hover_text(hint).clicked() {
+                let mut sels = vec![];
+                for s in els.iter().filter_map(|&e| ed.sel_of_element(e)) {
+                    let s = ed.whole(s);
+                    if !sels.contains(&s) {
+                        sels.push(s);
+                    }
+                }
+                ed.selection = sels;
+            }
+        });
 }
 
 pub fn decorate(app: &mut EditorApp, rs: Option<&RenderState>, t: &Tokens) {

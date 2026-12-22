@@ -79,5 +79,7 @@
  "v3d.render.bloom": "ハイライトのグロー",
  "v3d.render.quality": "品質",
  "v3d.render.fast": "高速",
- "v3d.render.high": "高品質"
+ "v3d.render.high": "高品質",
+ "v3d.caps.unfilled": "断面で塗りつぶせない要素: {n}",
+ "v3d.caps.unfilled_tip": "切断面を塗りつぶせなかった要素を選択"
 }

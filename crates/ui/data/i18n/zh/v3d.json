@@ -79,5 +79,7 @@
  "v3d.render.bloom": "高光周围的辉光",
  "v3d.render.quality": "质量",
  "v3d.render.fast": "快速",
- "v3d.render.high": "高"
+ "v3d.render.high": "高",
+ "v3d.caps.unfilled": "剖面中未填充：{n}",
+ "v3d.caps.unfilled_tip": "选择无法填充剖面的构件"
 }

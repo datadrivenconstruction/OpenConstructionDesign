@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Halo autour des reflets",
  "v3d.render.quality": "Qualité",
  "v3d.render.fast": "Rapide",
- "v3d.render.high": "Élevée"
+ "v3d.render.high": "Élevée",
+ "v3d.caps.unfilled": "Non remplis dans la coupe : {n}",
+ "v3d.caps.unfilled_tip": "Sélectionner les éléments dont la coupe n'a pas pu être remplie"
 }

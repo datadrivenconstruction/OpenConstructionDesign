@@ -79,5 +79,7 @@
  "v3d.render.bloom": "זוהר סביב הברקים",
  "v3d.render.quality": "איכות",
  "v3d.render.fast": "מהירה",
- "v3d.render.high": "גבוהה"
+ "v3d.render.high": "גבוהה",
+ "v3d.caps.unfilled": "לא מולאו בחתך: {n}",
+ "v3d.caps.unfilled_tip": "בחר את הרכיבים שהחתך שלהם לא מולא"
 }

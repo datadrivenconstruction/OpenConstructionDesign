@@ -79,5 +79,7 @@
  "v3d.render.bloom": "درخشش پیرامون بازتاب‌ها",
  "v3d.render.quality": "کیفیت",
  "v3d.render.fast": "سریع",
- "v3d.render.high": "بالا"
+ "v3d.render.high": "بالا",
+ "v3d.caps.unfilled": "در برش پر نشد: {n}",
+ "v3d.caps.unfilled_tip": "انتخاب اجزایی که برش آنها پر نشد"
 }

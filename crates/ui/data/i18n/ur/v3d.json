@@ -79,5 +79,7 @@
  "v3d.render.bloom": "چمک کے گرد روشنی",
  "v3d.render.quality": "معیار",
  "v3d.render.fast": "تیز",
- "v3d.render.high": "اعلیٰ"
+ "v3d.render.high": "اعلیٰ",
+ "v3d.caps.unfilled": "سیکشن میں نہیں بھرے گئے: {n}",
+ "v3d.caps.unfilled_tip": "وہ عناصر منتخب کریں جن کی کٹائی نہیں بھری جا سکی"
 }

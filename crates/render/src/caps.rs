@@ -162,18 +162,82 @@ pub fn plane_segments(m: &SceneMesh, pl: &Plane) -> Vec<Seg> {
     segs
 }
 
-/// Only segments of closed contours: tails (a node without an incoming or outgoing segment) are peeled
-/// off along the chain. `None` — more than `OPEN_TOLERANCE` of the length was removed or the remainder is unbalanced
-/// (in ≠ out at a node): the section is corrupted and must not be filled.
+/// Only segments of closed contours. `None`: nothing closes and more than `OPEN_TOLERANCE` of the
+/// length is open: such a section must not be filled.
 pub fn closed(segs: Vec<Seg>, eps: f64) -> Option<Vec<Seg>> {
+    let (kept, open) = contours(segs, eps, 0.0);
+    (!(open && kept.is_empty())).then_some(kept)
+}
+
+/// The representative of `i` in a union-find.
+fn root(up: &mut [usize], mut i: usize) -> usize {
+    while up[i] != i {
+        up[i] = up[up[i]];
+        i = up[i];
+    }
+    i
+}
+
+/// Joins chain ends no farther than `gap` apart, the nearest first.
+fn bridge(segs: &mut Vec<Seg>, ends: &mut Vec<(usize, usize)>, at: &[P], gap: f64) {
+    let mut free = vec![0i64; at.len()];
+    for &(a, b) in ends.iter() {
+        free[a] += 1;
+        free[b] -= 1;
+    }
+    // free < 0: a chain ends here; free > 0: a chain starts here
+    let cell = |p: P| ((p[0] / gap).floor() as i64, (p[1] / gap).floor() as i64);
+    let mut starts: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
+    for (n, _) in free.iter().enumerate().filter(|(_, f)| **f > 0) {
+        starts.entry(cell(at[n])).or_default().push(n);
+    }
+    let mut pairs = vec![];
+    for (n, _) in free.iter().enumerate().filter(|(_, f)| **f < 0) {
+        let c = cell(at[n]);
+        for dx in -1..=1 {
+            for dy in -1..=1 {
+                for &m in starts.get(&(c.0 + dx, c.1 + dy)).into_iter().flatten() {
+                    let d = dist2(at[n], at[m]);
+                    if d <= gap * gap {
+                        pairs.push((d, n, m));
+                    }
+                }
+            }
+        }
+    }
+    pairs.sort_by(|a, b| a.0.total_cmp(&b.0).then((a.1, a.2).cmp(&(b.1, b.2))));
+    for (_, a, b) in pairs {
+        while free[a] < 0 && free[b] > 0 {
+            segs.push((at[a], at[b]));
+            ends.push((a, b));
+            free[a] += 1;
+            free[b] -= 1;
+        }
+    }
+}
+
+/// The closed contours of a section, gaps up to `gap` closed, and whether more than
+/// `OPEN_TOLERANCE` of the length stays open. Tails (a node without an incoming or outgoing segment)
+/// are peeled off along the chain, unbalanced pieces (in ≠ out at a node) are dropped. With open
+/// parts, a contour whose box meets one is dropped too: it may be its hole or its outer side.
+pub fn contours(mut segs: Vec<Seg>, eps: f64, gap: f64) -> (Vec<Seg>, bool) {
     let key = |p: P| ((p[0] / eps).round() as i64, (p[1] / eps).round() as i64);
     let mut ids: HashMap<(i64, i64), usize> = HashMap::with_capacity(segs.len());
+    let mut at: Vec<P> = Vec::with_capacity(segs.len());
     let mut node = |p: P| {
         let n = ids.len();
-        *ids.entry(key(p)).or_insert(n)
+        *ids.entry(key(p)).or_insert_with(|| {
+            at.push(p);
+            n
+        })
     };
-    let ends: Vec<(usize, usize)> = segs.iter().map(|s| (node(s.0), node(s.1))).collect();
-    let nn = ids.len();
+    let mut ends: Vec<(usize, usize)> = segs.iter().map(|s| (node(s.0), node(s.1))).collect();
+    let len = |s: &Seg| dist2(s.0, s.1).sqrt();
+    let total: f64 = segs.iter().map(len).sum();
+    if gap > 0.0 {
+        bridge(&mut segs, &mut ends, &at, gap);
+    }
+    let nn = at.len();
     let (mut indeg, mut outdeg) = (vec![0u32; nn], vec![0u32; nn]);
     let (mut out_of, mut in_of) = (vec![vec![]; nn], vec![vec![]; nn]);
     for (i, &(a, b)) in ends.iter().enumerate() {
@@ -214,24 +278,64 @@ pub fn closed(segs: Vec<Seg>, eps: f64) -> Option<Vec<Seg>> {
             }
         }
     }
-    let len = |s: &Seg| dist2(s.0, s.1).sqrt();
-    let total: f64 = segs.iter().map(len).sum();
+    // pieces of what is left; an unbalanced piece is open as a whole
+    let mut up: Vec<usize> = (0..nn).collect();
+    for (&(a, b), _) in ends.iter().zip(&alive).filter(|(_, a)| **a) {
+        let (a, b) = (root(&mut up, a), root(&mut up, b));
+        up[a] = b;
+    }
+    let mut bad = vec![false; nn];
+    for k in 0..nn {
+        if indeg[k] != outdeg[k] {
+            let r = root(&mut up, k);
+            bad[r] = true;
+        }
+    }
+    let keep: Vec<bool> = (0..segs.len())
+        .map(|i| alive[i] && !bad[root(&mut up, ends[i].0)])
+        .collect();
     let dropped: f64 = segs
         .iter()
-        .zip(&alive)
-        .filter(|(_, a)| !**a)
+        .zip(&keep)
+        .filter(|(_, k)| !**k)
         .map(|(s, _)| len(s))
         .sum();
-    if dropped > total * OPEN_TOLERANCE || indeg != outdeg {
-        return None;
+    let open = dropped > total * OPEN_TOLERANCE;
+    let mut hit = vec![false; nn];
+    if open {
+        let grow = |map: &mut HashMap<usize, (P, P)>, r: usize, s: &Seg| {
+            let e = map.entry(r).or_insert((s.0, s.0));
+            for p in [s.0, s.1] {
+                e.0 = [e.0[0].min(p[0]), e.0[1].min(p[1])];
+                e.1 = [e.1[0].max(p[0]), e.1[1].max(p[1])];
+            }
+        };
+        let mut loose: Vec<usize> = (0..nn).collect();
+        for (&(a, b), _) in ends.iter().zip(&keep).filter(|(_, k)| !**k) {
+            let (a, b) = (root(&mut loose, a), root(&mut loose, b));
+            loose[a] = b;
+        }
+        let (mut gone, mut kept) = (HashMap::new(), HashMap::new());
+        for (i, s) in segs.iter().enumerate() {
+            if keep[i] {
+                grow(&mut kept, root(&mut up, ends[i].0), s);
+            } else {
+                grow(&mut gone, root(&mut loose, ends[i].0), s);
+            }
+        }
+        for (&r, k) in &kept {
+            hit[r] = gone
+                .values()
+                .any(|g| (0..2).all(|a| k.0[a] <= g.1[a] + gap && g.0[a] <= k.1[a] + gap));
+        }
     }
-    Some(
-        segs.into_iter()
-            .zip(alive)
-            .filter(|(_, a)| *a)
-            .map(|(s, _)| s)
-            .collect(),
-    )
+    let out = segs
+        .into_iter()
+        .enumerate()
+        .filter(|(i, _)| keep[*i] && !hit[root(&mut up, ends[*i].0)])
+        .map(|(_, s)| s)
+        .collect();
+    (out, open)
 }
 
 /// Strip edge: y0 < y1, `w` — winding step when crossing left to right.
@@ -411,20 +515,19 @@ fn crosses(mb: &Aabb, b: &Aabb) -> bool {
 }
 
 /// Appends the triangles of the filled section of `m` by `pl`, clipped by `clip` in the plane's
-/// coordinates (the whole section without it).
+/// coordinates (the whole section without it). `true`: part of the section stays open.
 fn cap_into(
     out: &mut SceneMesh,
     m: &SceneMesh,
     pl: &Plane,
     clip: Option<(P, P)>,
+    gap: f64,
     budget: &Budget,
-) -> Result<(), Over> {
+) -> Result<bool, Over> {
     if budget.over() {
         return Err(Over);
     }
-    let Some(segs) = closed(plane_segments(m, pl), 1e-6) else {
-        return Ok(());
-    };
+    let (segs, open) = contours(plane_segments(m, pl), 1e-6, gap);
     let (lo, hi) = clip.unwrap_or_else(|| {
         segs.iter().flat_map(|s| [s.0, s.1]).fold(
             ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]),
@@ -437,7 +540,7 @@ fn cap_into(
         )
     });
     if segs.is_empty() {
-        return Ok(());
+        return Ok(open);
     }
     let (u, v) = pl.basis();
     for t in fill(&segs, lo, hi, budget).ok_or(Over)? {
@@ -449,24 +552,26 @@ fn cap_into(
         }
         out.triangles.push([base, base + 1, base + 2]);
     }
-    Ok(())
+    Ok(open)
 }
 
-/// The whole filled section of one mesh by a plane; the view clips it. `tag` — the fill tag.
+/// The whole filled section of one mesh by a plane (the view clips it) and whether part of the
+/// section is open and stays unfilled. `tag` is the fill tag, `gap` the widest gap closed.
 pub fn plane_cap(
     m: &SceneMesh,
     pl: &Plane,
     tag: u32,
+    gap: f64,
     budget: &Budget,
-) -> Result<Option<SceneMesh>, Over> {
+) -> Result<(Option<SceneMesh>, bool), Over> {
     let mut out = SceneMesh {
         element: m.element,
         tag,
         positions: vec![],
         triangles: vec![],
     };
-    cap_into(&mut out, m, pl, None, budget)?;
-    Ok((!out.triangles.is_empty()).then_some(out))
+    let open = cap_into(&mut out, m, pl, None, gap, budget)?;
+    Ok(((!out.triangles.is_empty()).then_some(out), open))
 }
 
 /// An edge on its line in a plane: the line's angle and offset, the covered interval, its sense.
@@ -632,7 +737,14 @@ pub fn mesh_caps(
             }
             let lo = [b.min[u] as f64, b.min[v] as f64];
             let hi = [b.max[u] as f64, b.max[v] as f64];
-            cap_into(&mut out, m, &Plane::axis(axis, c), Some((lo, hi)), budget)?;
+            cap_into(
+                &mut out,
+                m,
+                &Plane::axis(axis, c),
+                Some((lo, hi)),
+                0.0,
+                budget,
+            )?;
         }
     }
     Ok((!out.triangles.is_empty()).then_some(out))
@@ -924,9 +1036,9 @@ mod tests {
             cube([0.0, 0.0, 0.0], [4.0, 1.0, 3.0]),
             cube([0.0, 1.0, 0.0], [1.0, 3.0, 3.0]),
         );
-        let cap = plane_cap(&m, &Plane::axis(2, 1.0), 1, &Budget::default())
-            .unwrap()
-            .unwrap();
+        let (cap, open) = plane_cap(&m, &Plane::axis(2, 1.0), 1, 0.0, &Budget::default()).unwrap();
+        assert!(!open);
+        let cap = cap.unwrap();
         assert!(cap.triangles.len() > 2);
         let edges = outline(&cap.positions, &cap.triangles);
         assert_eq!(edges.len(), 6, "{edges:?}");
@@ -935,6 +1047,41 @@ mod tests {
             .map(|e| Vec3::from(e[0]).distance(Vec3::from(e[1])))
             .sum();
         assert!((total - 14.0).abs() < 1e-4, "{total}");
+    }
+
+    #[test]
+    fn a_tiny_gap_is_closed_and_an_open_sheet_is_reported() {
+        let pl = Plane::axis(2, 1.0);
+        let cap = |m: &SceneMesh, gap: f64| plane_cap(m, &pl, 1, gap, &Budget::default()).unwrap();
+        // one side face of a box stands 0.5 mm off its corner
+        let mut m = cube([0.0, 0.0, 0.0], [4.0, 2.0, 3.0]);
+        let off = m.positions.len() as u32;
+        for k in [0, 1, 5, 4] {
+            let p = m.positions[k];
+            m.positions.push([p[0], p[1] + 0.0005, p[2]]);
+        }
+        m.triangles[4] = [off, off + 1, off + 2];
+        m.triangles[5] = [off, off + 2, off + 3];
+        let (fill, open) = cap(&m, 0.001);
+        assert!(!open);
+        assert!((tri_area(&fill.unwrap()) - 8.0).abs() < 0.01);
+        assert!(
+            cap(&m, 0.0001).0.is_none(),
+            "a wider gap than allowed stays open"
+        );
+        // a single face is no body
+        let mut sheet = cube([0.0, 0.0, 0.0], [4.0, 2.0, 3.0]);
+        sheet.triangles = sheet.triangles[4..6].to_vec();
+        let (fill, open) = cap(&sheet, 0.001);
+        assert!(fill.is_none() && open);
+        // a closed box beside the sheet is filled; around it, it is not
+        let beside = merge(cube([10.0, 0.0, 0.0], [11.0, 1.0, 3.0]), sheet);
+        let (fill, open) = cap(&beside, 0.001);
+        assert!(open);
+        assert!((tri_area(&fill.unwrap()) - 1.0).abs() < 1e-4);
+        let around = merge(cube([-1.0, -1.0, 0.0], [5.0, 3.0, 3.0]), beside);
+        let (fill, open) = cap(&around, 0.001);
+        assert!(open && (tri_area(&fill.unwrap()) - 1.0).abs() < 1e-4);
     }
 
     #[test]

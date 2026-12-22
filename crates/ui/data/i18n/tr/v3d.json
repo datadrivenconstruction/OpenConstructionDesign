@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Parlak noktalarda ışıma",
  "v3d.render.quality": "Kalite",
  "v3d.render.fast": "Hızlı",
- "v3d.render.high": "Yüksek"
+ "v3d.render.high": "Yüksek",
+ "v3d.caps.unfilled": "Kesitte doldurulamayan: {n}",
+ "v3d.caps.unfilled_tip": "Kesiti doldurulamayan öğeleri seç"
 }

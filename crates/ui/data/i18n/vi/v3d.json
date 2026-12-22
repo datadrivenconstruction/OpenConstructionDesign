@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Quầng sáng quanh điểm sáng",
  "v3d.render.quality": "Chất lượng",
  "v3d.render.fast": "Nhanh",
- "v3d.render.high": "Cao"
+ "v3d.render.high": "Cao",
+ "v3d.caps.unfilled": "Chưa tô trong mặt cắt: {n}",
+ "v3d.caps.unfilled_tip": "Chọn các cấu kiện không tô được mặt cắt"
 }

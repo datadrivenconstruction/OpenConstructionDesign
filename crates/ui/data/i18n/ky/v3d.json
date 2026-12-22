@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Жылтырактардын айланасындагы жаркыроо",
  "v3d.render.quality": "Сапат",
  "v3d.render.fast": "Тез",
- "v3d.render.high": "Жогорку"
+ "v3d.render.high": "Жогорку",
+ "v3d.caps.unfilled": "Кесилиште толтурулбаган: {n}",
+ "v3d.caps.unfilled_tip": "Кесилиши толтурулбаган элементтерди тандоо"
 }

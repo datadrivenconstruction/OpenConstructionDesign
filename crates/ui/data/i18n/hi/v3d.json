@@ -79,5 +79,7 @@
  "v3d.render.bloom": "चमक के आसपास आभा",
  "v3d.render.quality": "गुणवत्ता",
  "v3d.render.fast": "तेज़",
- "v3d.render.high": "उच्च"
+ "v3d.render.high": "उच्च",
+ "v3d.caps.unfilled": "सेक्शन में नहीं भरे गए: {n}",
+ "v3d.caps.unfilled_tip": "वे घटक चुनें जिनका कटा भाग नहीं भरा जा सका"
 }

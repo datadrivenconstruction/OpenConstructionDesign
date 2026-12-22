@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Liwanag sa paligid ng kinang",
  "v3d.render.quality": "Kalidad",
  "v3d.render.fast": "Mabilis",
- "v3d.render.high": "Mataas"
+ "v3d.render.high": "Mataas",
+ "v3d.caps.unfilled": "Hindi napunan sa seksyon: {n}",
+ "v3d.caps.unfilled_tip": "Piliin ang mga elementong hindi napunan ang hiwa"
 }

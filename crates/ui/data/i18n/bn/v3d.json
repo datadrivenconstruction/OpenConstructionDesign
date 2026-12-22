@@ -79,5 +79,7 @@
  "v3d.render.bloom": "উজ্জ্বল অংশের চারপাশে আভা",
  "v3d.render.quality": "মান",
  "v3d.render.fast": "দ্রুত",
- "v3d.render.high": "উচ্চ"
+ "v3d.render.high": "উচ্চ",
+ "v3d.caps.unfilled": "সেকশনে ভরাট হয়নি: {n}",
+ "v3d.caps.unfilled_tip": "যেসব উপাদানের কাটা অংশ ভরাট করা যায়নি সেগুলো নির্বাচন করুন"
 }

@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Glöd kring högdagrar",
  "v3d.render.quality": "Kvalitet",
  "v3d.render.fast": "Snabb",
- "v3d.render.high": "Hög"
+ "v3d.render.high": "Hög",
+ "v3d.caps.unfilled": "Ej fyllda i snittet: {n}",
+ "v3d.caps.unfilled_tip": "Markera de element vars snitt inte kunde fyllas"
 }

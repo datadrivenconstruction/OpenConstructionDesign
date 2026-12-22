@@ -506,10 +506,37 @@ fn a_crashed_computation_is_not_taken_as_nothing_to_fill() {
     let bx = aabb([-1.0, -1.0, -1.0], [5.0, 5.0, 1.5]);
     settle(&mut d, &ed, bx);
     assert_eq!(
-        d.failed(),
+        d.unfilled(),
         vec![0, 5, 6],
         "the wall and both columns are reported"
     );
+}
+
+#[test]
+fn a_box_with_a_tiny_gap_is_filled_and_an_open_sheet_is_reported() {
+    let ed = Editor::new_in_memory().unwrap();
+    // one side of the box stands 0.2 mm off its corner; the sheet is a single face
+    let mut gapped = cube(1, 0, [0.0, 0.0, 0.0], [4.0, 2.0, 3.0]);
+    let off = gapped.positions.len() as u32;
+    for k in [0, 1, 5, 4] {
+        let p = gapped.positions[k];
+        gapped.positions.push([p[0], p[1] + 0.0002, p[2]]);
+    }
+    gapped.triangles[4] = [off, off + 1, off + 2];
+    gapped.triangles[5] = [off, off + 2, off + 3];
+    let mut sheet = cube(2, 0, [0.0, 3.0, 0.0], [4.0, 4.0, 3.0]);
+    sheet.triangles = sheet.triangles[4..6].to_vec();
+    let mut d = Deco::default();
+    d.set_base(&ed, Scene::new(vec![gapped, sheet]));
+    settle(&mut d, &ed, aabb([-1.0, -1.0, -1.0], [5.0, 5.0, 1.5]));
+    let filled: Vec<u32> = d
+        .cached_caps()
+        .unwrap()
+        .iter()
+        .map(|(_, m)| m.element)
+        .collect();
+    assert_eq!(filled, vec![1]);
+    assert_eq!(d.unfilled(), vec![2]);
 }
 
 #[test]

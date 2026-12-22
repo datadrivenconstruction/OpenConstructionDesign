@@ -79,5 +79,7 @@
  "v3d.render.bloom": "توهج حول اللمعان",
  "v3d.render.quality": "الجودة",
  "v3d.render.fast": "سريعة",
- "v3d.render.high": "عالية"
+ "v3d.render.high": "عالية",
+ "v3d.caps.unfilled": "عناصر لم تُملأ في المقطع: {n}",
+ "v3d.caps.unfilled_tip": "حدد العناصر التي تعذر ملء مقطعها"
 }

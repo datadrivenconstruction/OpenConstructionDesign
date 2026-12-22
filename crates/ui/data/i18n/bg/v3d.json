@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Сияние около отблясъците",
  "v3d.render.quality": "Качество",
  "v3d.render.fast": "Бързо",
- "v3d.render.high": "Високо"
+ "v3d.render.high": "Високо",
+ "v3d.caps.unfilled": "Незапълнени в разреза: {n}",
+ "v3d.caps.unfilled_tip": "Изберете елементите, чийто разрез не можа да бъде запълнен"
 }

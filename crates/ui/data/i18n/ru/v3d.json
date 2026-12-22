@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Свечение вокруг бликов",
  "v3d.render.quality": "Качество",
  "v3d.render.fast": "Быстро",
- "v3d.render.high": "Высокое"
+ "v3d.render.high": "Высокое",
+ "v3d.caps.unfilled": "Не залито в разрезе: {n}",
+ "v3d.caps.unfilled_tip": "Выбрать элементы, разрез которых не удалось залить"
 }

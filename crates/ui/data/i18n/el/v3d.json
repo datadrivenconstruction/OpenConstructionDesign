@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Λάμψη γύρω από τις ανταύγειες",
  "v3d.render.quality": "Ποιότητα",
  "v3d.render.fast": "Γρήγορη",
- "v3d.render.high": "Υψηλή"
+ "v3d.render.high": "Υψηλή",
+ "v3d.caps.unfilled": "Χωρίς γέμισμα στην τομή: {n}",
+ "v3d.caps.unfilled_tip": "Επιλογή των στοιχείων των οποίων η τομή δεν μπόρεσε να γεμίσει"
 }

@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Glow around highlights",
  "v3d.render.quality": "Quality",
  "v3d.render.fast": "Fast",
- "v3d.render.high": "High"
+ "v3d.render.high": "High",
+ "v3d.caps.unfilled": "Not filled in the section: {n}",
+ "v3d.caps.unfilled_tip": "Select the elements whose cut could not be filled"
 }

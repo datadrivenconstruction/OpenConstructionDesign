@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Poświata wokół odblasków",
  "v3d.render.quality": "Jakość",
  "v3d.render.fast": "Szybka",
- "v3d.render.high": "Wysoka"
+ "v3d.render.high": "Wysoka",
+ "v3d.caps.unfilled": "Niewypełnione w przekroju: {n}",
+ "v3d.caps.unfilled_tip": "Zaznacz elementy, których przekroju nie udało się wypełnić"
 }

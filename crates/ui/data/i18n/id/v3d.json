@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Pendar di sekitar kilau",
  "v3d.render.quality": "Kualitas",
  "v3d.render.fast": "Cepat",
- "v3d.render.high": "Tinggi"
+ "v3d.render.high": "Tinggi",
+ "v3d.caps.unfilled": "Tidak terisi pada potongan: {n}",
+ "v3d.caps.unfilled_tip": "Pilih elemen yang potongannya tidak dapat diisi"
 }

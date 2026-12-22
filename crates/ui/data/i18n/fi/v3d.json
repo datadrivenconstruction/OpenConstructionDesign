@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Hehku kiiltojen ympärillä",
  "v3d.render.quality": "Laatu",
  "v3d.render.fast": "Nopea",
- "v3d.render.high": "Korkea"
+ "v3d.render.high": "Korkea",
+ "v3d.caps.unfilled": "Leikkauksessa täyttämättä: {n}",
+ "v3d.caps.unfilled_tip": "Valitse osat, joiden leikkausta ei voitu täyttää"
 }

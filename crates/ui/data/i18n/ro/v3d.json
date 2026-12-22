@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Strălucire în jurul reflexelor",
  "v3d.render.quality": "Calitate",
  "v3d.render.fast": "Rapidă",
- "v3d.render.high": "Înaltă"
+ "v3d.render.high": "Înaltă",
+ "v3d.caps.unfilled": "Neumplute în secțiune: {n}",
+ "v3d.caps.unfilled_tip": "Selectează elementele a căror secțiune nu a putut fi umplută"
 }
