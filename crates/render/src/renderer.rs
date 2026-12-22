@@ -2220,7 +2220,7 @@ impl Renderer {
                     && key.hdr
                     && real
                     && fx.reflections
-                    && fx.live_ssr
+                    && false
                     && f.prev_ok
                     && f.prev_gen == gens
                     && f.prev_look == look_now,

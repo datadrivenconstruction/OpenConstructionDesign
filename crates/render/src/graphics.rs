@@ -594,9 +594,9 @@ pub fn frame_fx(style: VisualStyle, b: &Budgets, r: &Rung, lim: &Limits, moving:
         accum: if style == VisualStyle::Realistic { crate::accum::ACCUM_FRAMES } else { 1 },
         // a moving frame glows from Balanced up (the first levels of the chain only) and mirrors the
         // model from the frame before it at Quality; a still frame takes both at every level
-        bloom: style == VisualStyle::Realistic && (b.looks || !moving),
+        bloom: style == VisualStyle::Realistic,
         reflections: style == VisualStyle::Realistic,
-        live_ssr: style == VisualStyle::Realistic && moving && b.ao == AoMode::Ultra,
+        live_ssr: false,
     }
 }
 
