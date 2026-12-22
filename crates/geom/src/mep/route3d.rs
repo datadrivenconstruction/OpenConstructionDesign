@@ -993,9 +993,6 @@ struct Grow<'a> {
 /// Targets tried for the trunk of a sized tree before narrower ones are.
 const TRUNK_TRIES: usize = 4;
 
-/// The same for the first main of a port.
-const PORT_TRIES: usize = 16;
-
 /// Lattice lines added for one target at once.
 const NEW_LINES: usize = 3;
 
@@ -1214,8 +1211,6 @@ impl Grow<'_> {
                 let mut pool = if apart && self.rules.foot.is_some() { light } else { left.clone() };
                 let trunk = (z.lane)(&pool);
                 let plant: Vec<usize> = left.iter().copied().filter(|i| apart && heavy(*i)).collect();
-                let begun = !self.tree.branches.is_empty();
-                let port = !begun && matches!(self.source, Source::Terminal(_));
                 // the farthest target first: the others tee into its run
                 let mut first = pool.clone();
                 first.sort_by(|a, b| {
@@ -1223,25 +1218,10 @@ impl Grow<'_> {
                 });
                 if first.len() > TRUNK_TRIES {
                     let n = first.len();
-                    let some = [first[0], first[1], first[n / 2], first[n - 1]];
-                    // a port takes one main: what that one has no room for is lost, so more
-                    // targets are tried before a narrower one
-                    let more = if port && later.is_empty() { PORT_TRIES - TRUNK_TRIES } else { 0 };
-                    let rest = first.iter().copied().filter(|i| !some.contains(i)).take(more);
-                    first = some.into_iter().chain(rest).collect();
+                    first = vec![first[0], first[1], first[n / 2], first[n - 1]];
                 }
-                let mut hit = None;
-                for (k, ti) in first.into_iter().enumerate() {
-                    // the extra ones only while searches end by themselves, not at their limit
-                    if k >= TRUNK_TRIES && self.s.given_up >= FULL_SEARCHES {
-                        break;
-                    }
-                    if self.reach(ti, trunk) || self.reach_over(ti, trunk) {
-                        hit = Some(ti);
-                        break;
-                    }
-                }
-                if let Some(ti) = hit {
+                let begun = !self.tree.branches.is_empty();
+                if let Some(ti) = first.into_iter().find(|ti| self.reach(*ti, trunk) || self.reach_over(*ti, trunk)) {
                     left.retain(|i| *i != ti);
                     main_due = plant.contains(&ti);
                     continue;
@@ -1259,9 +1239,7 @@ impl Grow<'_> {
                 pool.sort_by(|a, b| self.near[*a].total_cmp(&self.near[*b]).then(a.cmp(b)));
                 // a narrower main is another search: it gets all the states once more
                 self.s.given_up = self.s.given_up.min(FULL_SEARCHES - 1);
-                let few = port && pool.len() <= PORT_TRIES;
-                let kept = if few { pool.len() - pool.len().div_ceil(4) } else { pool.len() / 2 };
-                let cut = pool.split_off(kept);
+                let cut = pool.split_off(pool.len() / 2);
                 left.retain(|i| !cut.contains(i));
                 if pool.is_empty() {
                     self.tree.failed.extend(cut);

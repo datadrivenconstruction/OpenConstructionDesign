@@ -52,7 +52,12 @@ impl Blocks {
         let clear = |a: V3, b: V3| !self.0.iter().any(|o| o.hit(a, b, c));
         let at = s.world(e.at);
         let turn = at + s.turned(e.dir) * e.straight;
-        let up = |p: V3| clear(p, v3(p.x, p.y, top.max(p.z)));
+        // up to the height of the mains, and there a straight to turn onto them
+        let up = |p: V3| {
+            let z = top.max(p.z);
+            let q = v3(p.x, p.y, z);
+            clear(p, q) && [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)].iter().any(|d| clear(q, q + v3(d.0, d.1, 0.0) * e.leg))
+        };
         if !clear(at, turn) {
             return false;
         }
@@ -291,6 +296,23 @@ mod tests {
         let (b, e) = (m.mep_blocks().unwrap(), m.mep_exits("Radiator", "1000x500", 0.0).unwrap());
         assert_eq!(ways(&b, &e, at(5.0, 0.0)), [false, false]);
         assert_eq!(ways(&b, &e, at(8.0, 0.0)), [true, true]);
+    }
+
+    /// Under a low beam a run rises, but finds no straight to turn onto its main.
+    #[test]
+    fn a_run_needs_a_straight_where_it_meets_its_main() {
+        let m = Model::open(":memory:").unwrap();
+        let e = m.mep_exits("Water Entry", "Metered", 0.0).unwrap();
+        let pit = |w: f64| {
+            let side = |x0: f64, x1: f64, y0: f64, y1: f64| Obstacle::aabb(v3(x0, y0, 2.2), v3(x1, y1, 2.6), Pass::Block, 2);
+            // a box of beams round the top of the run at (5, 0.18)
+            let (h, y) = (w / 2.0, 0.18);
+            let (x0, x1) = (5.0 - h - 0.3, 5.0 + h + 0.3);
+            Blocks(vec![side(x0, 5.0 - h, y - h - 0.3, y + h + 0.3), side(5.0 + h, x1, y - h - 0.3, y + h + 0.3), side(x0, x1, y + h, y + h + 0.3), side(x0, x1, y - h - 0.3, y - h)])
+        };
+        let ok = |b: &Blocks| b.way_up(&e[0], &at(5.0, 0.9), (0.0, 2.4), &room);
+        assert!(!ok(&pit(0.3)) && e[0].leg > 0.15, "boxed in at the top");
+        assert!(ok(&pit(2.0 * e[0].leg + 0.5)), "room to turn");
     }
 
     /// A connector that looks up asks the same question, of any system.
