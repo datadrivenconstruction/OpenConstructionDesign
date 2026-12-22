@@ -894,49 +894,38 @@ fn build_one(j: &((i64, String), Arc<Family>, Arc<Resolved>)) -> Option<Arc<Buil
     j.1.build_lenient(&j.2, Lod::Medium).ok().map(|x| Arc::new(x.0))
 }
 
-/// Tells the listener of the caller how many bodies are done; the body count is `total`.
-fn told(tick: &Option<crate::TickFn>, done: &std::sync::atomic::AtomicUsize, total: usize) {
-    let n = done.fetch_add(1, Ordering::Relaxed) + 1;
-    if let Some(t) = tick {
-        t("comp", n as u64, total as u64);
-    }
+fn build_all(jobs: &[((i64, String), Arc<Family>, Arc<Resolved>)]) -> Vec<Option<Arc<Built>>> {
+    each_job(jobs, build_one)
 }
 
-/// The bodies of `jobs`, in order, built on as many threads as the kernel uses (every body
-/// depends on its own family and values only, so the result does not depend on the count).
-/// The browser has no threads to spawn: it builds them one after the other.
-#[cfg(target_arch = "wasm32")]
-fn build_all(jobs: &[((i64, String), Arc<Family>, Arc<Resolved>)]) -> Vec<Option<Arc<Built>>> {
+/// `one` of every job, in order, on as many threads as the kernel uses (each result depends on its
+/// own job only, so it does not depend on the count). The listener of the caller hears how many
+/// are done. The browser has no threads to spawn: it goes through the jobs in order.
+fn each_job<J: Sync, R: Send>(jobs: &[J], one: impl Fn(&J) -> R + Sync) -> Vec<R> {
     let (tick, done) = (crate::tick::current(), std::sync::atomic::AtomicUsize::new(0));
+    let total = jobs.len();
     if let Some(t) = &tick {
-        t("comp", 0, jobs.len() as u64);
+        t("comp", 0, total as u64);
     }
-    jobs.iter()
-        .map(|j| {
-            let b = build_one(j);
-            told(&tick, &done, jobs.len());
-            b
-        })
-        .collect()
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn build_all(jobs: &[((i64, String), Arc<Family>, Arc<Resolved>)]) -> Vec<Option<Arc<Built>>> {
-    let threads = ddc_geom::layered::threads().min(jobs.len());
+    let told = || {
+        let n = done.fetch_add(1, Ordering::Relaxed) + 1;
+        if let Some(t) = &tick {
+            t("comp", n as u64, total as u64);
+        }
+    };
+    #[cfg(target_arch = "wasm32")]
+    let threads = 1;
+    #[cfg(not(target_arch = "wasm32"))]
+    let threads = ddc_geom::layered::threads().min(total);
     #[cfg(test)]
-    LAST_BUILD.set((jobs.len(), threads.max(1)));
-    let (tick, done) = (crate::tick::current(), std::sync::atomic::AtomicUsize::new(0));
-    if let Some(t) = &tick {
-        t("comp", 0, jobs.len() as u64);
-    }
-    let (tick, done) = (&tick, &done);
+    LAST_BUILD.set((total, threads.max(1)));
     if threads <= 1 {
         return jobs
             .iter()
             .map(|j| {
-                let b = build_one(j);
-                told(tick, done, jobs.len());
-                b
+                let r = one(j);
+                told();
+                r
             })
             .collect();
     }
@@ -944,8 +933,8 @@ fn build_all(jobs: &[((i64, String), Arc<Family>, Arc<Resolved>)]) -> Vec<Option
     let tok = ddc_geom::cancel::current();
     let tok = tok.as_ref();
     let next = std::sync::atomic::AtomicUsize::new(0);
-    let next = &next;
-    let mut out: Vec<(usize, Option<Arc<Built>>)> = std::thread::scope(|sc| {
+    let (next, one, told) = (&next, &one, &told);
+    let mut out: Vec<(usize, R)> = std::thread::scope(|sc| {
         let work: Vec<_> = (0..threads)
             .map(|_| {
                 sc.spawn(move || {
@@ -953,11 +942,11 @@ fn build_all(jobs: &[((i64, String), Arc<Family>, Arc<Resolved>)]) -> Vec<Option
                         let mut own = vec![];
                         loop {
                             let i = next.fetch_add(1, Ordering::Relaxed);
-                            if i >= jobs.len() {
+                            if i >= total {
                                 break own;
                             }
-                            own.push((i, build_one(&jobs[i])));
-                            told(tick, done, jobs.len());
+                            own.push((i, one(&jobs[i])));
+                            told();
                         }
                     })
                 })
@@ -1736,8 +1725,6 @@ impl Model {
     /// `simplified`); without it every family is built at the level asked.
     fn scene_of(&self, lod: Lod, plant_lod: Lod, level: Option<i64>, view: bool) -> Result<CompScene, Error> {
         let mut cache = Cache::default();
-        let mut by_vals: HashMap<(i64, String), Option<(usize, f64)>> = HashMap::new();
-        let mut by_key: HashMap<(i64, String), usize> = HashMap::new();
         let mut scene = CompScene::default();
         let rows: Vec<(i64, i64, String, i64, Placement)> = {
             let mut st = self.db.prepare_cached(
@@ -1766,56 +1753,75 @@ impl Model {
         let plants = plant_count(&mut cache, &self.db, rows.iter().map(|r| r.1));
         let (crowd, rank) = plant_level(plant_lod, plants, self.plant_rank[0].load(Ordering::Relaxed), Crowd::Scene);
         self.plant_rank[0].store(rank, Ordering::Relaxed);
-        for (id, ctype, vals, family, placement) in rows {
-            let vk = (ctype, vals);
-            let mesh = match by_vals.get(&vk) {
-                Some(m) => *m,
-                None => {
-                    let (f, _) = cache.ctype(&self.db, ctype)?;
-                    let (unit, scale) = match f.assignments(&vk.1) {
-                        Ok(iv) => {
-                            let (u, s) = plant_unit_values(&f, &iv);
-                            (f.assignments_text(&u), s)
-                        }
-                        Err(_) => (vk.1.clone(), 1.0),
-                    };
-                    let m = match cache.resolve(&self.db, ctype, &unit)? {
-                        Some(r) => {
-                            let key = (family, ddc_geom::component::cache_key(&r));
-                            match by_key.get(&key) {
-                                Some(i) => Some(*i),
-                                None => {
-                                    let (f, _) = cache.ctype(&self.db, ctype)?;
-                                    let lod = if is_plant(&f) { crowd } else { lod };
-                                    let built = if view && !is_plant(&f) {
-                                        f.build_view(&r, lod)
-                                    } else {
-                                        f.build_lenient_shown(&r, lod).map(|(b, _)| (b, false))
-                                    };
-                                    match built {
-                                        Ok((b, cut)) => {
-                                            if cut && !scene.simplified.contains(&f.name) {
-                                                scene.simplified.push(f.name.clone());
-                                            }
-                                            scene.materials.push(b.parts.iter().map(|p| p.material.clone()).collect());
-                                            scene.lods.push(coarser(&f, &r, lod, &b));
-                                            scene.meshes.push(Arc::new(b.mesh));
-                                            by_key.insert(key, scene.meshes.len() - 1);
-                                            Some(scene.meshes.len() - 1)
-                                        }
-                                        Err(_) => None,
-                                    }
-                                }
-                            }
-                        }
-                        None => None,
-                    };
-                    let m = m.map(|m| (m, scale));
-                    by_vals.insert(vk, m);
-                    m
+        // the distinct bodies are found first, built together and entered in the order the rows
+        // first meet them, so the scene is the one a row-by-row build makes
+        struct Job {
+            fam: Arc<Family>,
+            r: Arc<Resolved>,
+            lod: Lod,
+            view: bool,
+        }
+        let mut jobs: Vec<Job> = vec![];
+        let mut job_of: HashMap<(i64, String), usize> = HashMap::new();
+        let mut pending: HashMap<(i64, String), Option<(usize, f64)>> = HashMap::new();
+        for (_, ctype, vals, family, _) in &rows {
+            let vk = (*ctype, vals.clone());
+            if pending.contains_key(&vk) {
+                continue;
+            }
+            let (f, _) = cache.ctype(&self.db, *ctype)?;
+            let (unit, scale) = match f.assignments(&vk.1) {
+                Ok(iv) => {
+                    let (u, s) = plant_unit_values(&f, &iv);
+                    (f.assignments_text(&u), s)
                 }
+                Err(_) => (vk.1.clone(), 1.0),
             };
-            if let Some((mesh, scale)) = mesh {
+            let job = match cache.resolve(&self.db, *ctype, &unit)? {
+                Some(r) => {
+                    let key = (*family, ddc_geom::component::cache_key(&r));
+                    match job_of.get(&key) {
+                        Some(i) => Some(*i),
+                        None => {
+                            let lod = if is_plant(&f) { crowd } else { lod };
+                            let view = view && !is_plant(&f);
+                            jobs.push(Job { fam: f, r, lod, view });
+                            job_of.insert(key, jobs.len() - 1);
+                            Some(jobs.len() - 1)
+                        }
+                    }
+                }
+                None => None,
+            };
+            pending.insert(vk, job.map(|j| (j, scale)));
+        }
+        let built = each_job(&jobs, |j| {
+            if ddc_geom::cancel::requested() {
+                return None;
+            }
+            if j.view {
+                j.fam.build_view(&j.r, j.lod).ok()
+            } else {
+                j.fam.build_lenient_shown(&j.r, j.lod).map(|(b, _)| (b, false)).ok()
+            }
+        });
+        let mut mesh_of: Vec<Option<usize>> = Vec::with_capacity(jobs.len());
+        for (j, b) in jobs.iter().zip(built) {
+            let Some((b, cut)) = b else {
+                mesh_of.push(None);
+                continue;
+            };
+            if cut && !scene.simplified.contains(&j.fam.name) {
+                scene.simplified.push(j.fam.name.clone());
+            }
+            scene.materials.push(b.parts.iter().map(|p| p.material.clone()).collect());
+            scene.lods.push(coarser(&j.fam, &j.r, j.lod, &b));
+            scene.meshes.push(Arc::new(b.mesh));
+            mesh_of.push(Some(scene.meshes.len() - 1));
+        }
+        for (id, ctype, vals, family, placement) in rows {
+            let Some(Some((job, scale))) = pending.get(&(ctype, vals)).copied() else { continue };
+            if let Some(mesh) = mesh_of[job] {
                 scene.instances.push(CompInstance {
                     id,
                     family,
@@ -2251,5 +2257,24 @@ mod build_tests {
         assert_eq!(seen.first(), Some(&("comp", 0, 12)));
         assert_eq!(seen.last(), Some(&("comp", 12, 12)));
         assert_eq!(qty(&m).len(), 3, "only the bodies before the stop are in the table");
+    }
+
+    /// The 3D scene builds one body per distinct type on all threads and is the same scene on one.
+    #[test]
+    fn the_scene_is_built_on_all_threads_and_is_the_same_on_one() {
+        let m = model(12, 2);
+        let shape = |s: &CompScene| {
+            let inst: Vec<_> = s.instances.iter().map(|i| (i.id, i.ctype, i.mesh)).collect();
+            (format!("{:?}", s.meshes), inst, s.materials.clone(), s.simplified.clone())
+        };
+        ddc_geom::layered::set_threads(4);
+        let many = m.component_scene_plants(Lod::Medium, Lod::Medium, None).unwrap();
+        let (jobs, workers) = LAST_BUILD.get();
+        ddc_geom::layered::set_threads(1);
+        let one = m.component_scene_plants(Lod::Medium, Lod::Medium, None).unwrap();
+        ddc_geom::layered::set_threads(0);
+        assert_eq!((jobs, workers), (12, 4), "24 instances of 12 types are 12 bodies on 4 workers");
+        assert_eq!(many.instances.len(), 24);
+        assert_eq!(shape(&many), shape(&one), "the scene does not depend on the thread count");
     }
 }
