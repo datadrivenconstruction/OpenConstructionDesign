@@ -9,6 +9,7 @@ usage: python tools/web/measure.py [--shot out.png] [--headed] [--pkg DIR] [--mo
   --model F  start empty and load this model instead of generating the DE example
   --check    exit 1 on a start error, a panic or console error, or a failed edit/round trip
   --rows F   elements.parquet the page reads as a draft's chain tip (e.g. a desktop-published zstd one)
+  --max-first-frame-s N / --max-longtask-ms N / --max-start-wire-bytes N  with --check: fail above the number
   --ledger F append the result line (with the commit) to F, e.g. tools/web/measure_ledger.jsonl
 A bundle with on-demand files (DIR/i18n) also switches to Chinese and checks that its catalog and font arrive.
 """
@@ -68,6 +69,10 @@ def failures(out):
             bad.append(f"rows_read: {out['rows_read']}")
         if "assets_zh" in out and out["assets_zh"] != ZH_ASSETS:
             bad.append(f"assets_zh: {out['assets_zh']}")
+    for flag, key in (("--max-first-frame-s", "wall_s_to_first_frame"), ("--max-longtask-ms", "longtask_max_ms"),
+                      ("--max-start-wire-bytes", "start_wire_bytes")):
+        if flag in sys.argv and key in out and out[key] > float(sys.argv[sys.argv.index(flag) + 1]):
+            bad.append(f"{key}: {out[key]} > {sys.argv[sys.argv.index(flag) + 1]}")
     return bad
 
 
@@ -90,6 +95,13 @@ def main():
             args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
         )
         page = b.new_page(viewport={"width": 1400, "height": 900})
+        # main-thread stalls (one thread: every long step is one): longest and total task over 50 ms
+        page.add_init_script("""window.__long = []; try { new PerformanceObserver((l) => {
+            for (const e of l.getEntries()) window.__long.push(e.duration); }).observe({ type: 'longtask', buffered: true }); } catch (e) {}""")
+        sent = {"start": 0, "on_demand": 0}  # bytes on the wire (content-length) before / after the first frame
+        page.on("response", lambda r: sent.__setitem__(
+            "on_demand" if "first" in out else "start",
+            sent["on_demand" if "first" in out else "start"] + int(r.headers.get("content-length", "0") or 0)))
         logs = []
         page.on("console", lambda m: logs.append(f"{m.type}: {m.text}"[:400]))
         page.on("pageerror", lambda e: logs.append(f"pageerror: {e}"[:400]))
@@ -99,6 +111,7 @@ def main():
             # window.ddc is the canvas (id="ddc") until the page sets it: wait for .ed
             page.wait_for_function("window.ddc && window.ddc.ed && (window.ddc.error || window.ddc.ed.first_frame_ms() > 0)", timeout=180_000)
             out["wall_s_to_first_frame"] = round(time.time() - t0, 2)
+            out["first"] = True  # responses from here on count as on demand (dropped before the line is printed)
             err = page.evaluate("window.ddc.error || null")
             if MODEL and not err:
                 t1 = time.time()
@@ -165,6 +178,13 @@ def main():
             if shot:
                 page.screenshot(path=shot)
             out["wasm_memory_mb_end"] = page.evaluate("+(window.ddc.wasm.memory.buffer.byteLength / 1048576).toFixed(1)")
+        out.pop("first", None)
+        out["start_wire_bytes"], out["on_demand_wire_bytes"] = sent["start"], sent["on_demand"]
+        try:
+            lt = page.evaluate("window.__long || []")
+            out["longtask_max_ms"], out["longtask_total_ms"] = round(max(lt, default=0)), round(sum(lt))
+        except Exception:
+            pass
         out["console"] = [l for l in logs if "error" in l.lower() or "panic" in l.lower()][:10]
         b.close()
     srv.shutdown()

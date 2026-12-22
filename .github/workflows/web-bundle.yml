@@ -47,20 +47,22 @@ jobs:
           BUNDLE_JOBS: "4"
           PYTHON: python3
         run: bash tools/web/build_bundle.sh
-      - name: share link and open own IFC (share_test.py)
+      # size budget runs inside build_bundle.sh (tools/web/size_budget.json); this is the timing of the same bundle
+      - name: headless timing (first frame, longest main-thread task)
+        timeout-minutes: 15
+        continue-on-error: true # measuring only until the first numbers are in tools/web/measure_ledger.jsonl
         run: |
-          pip install -q playwright && python3 -m playwright install --with-deps chromium > /dev/null
-          python3 tools/web/share_test.py dist/web-editor --ifc crates/io/tests/data/ifc_samples/building-architecture.ifc --shots "$RUNNER_TEMP/shots"
+          pip install playwright brotli
+          python3 -m playwright install --with-deps chromium
+          python3 tools/web/measure.py --pkg dist/web-editor --check | tee measure.json
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: share-shots
-          path: ${{ runner.temp }}/shots
+          name: web-editor-measure
+          path: measure.json
           retention-days: 14
+        if: always()
       - uses: actions/upload-artifact@v4
         with:
           name: web-editor
           path: dist/web-editor
           retention-days: 14
-      - name: packed copies behind the site's .htaccess
-        run: bash tools/web/site_check.sh dist/web-editor

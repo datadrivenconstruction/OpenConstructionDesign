@@ -12,6 +12,11 @@ use web_time::Instant;
 
 pub use ddc_io::job::{Progress, CANCELLED};
 
+// the state machine behind `Job::spawn_steps`: a job that yields every frame in the browser
+#[path = "jobs_steps.rs"]
+pub mod steps;
+pub use steps::{Step, Stepper};
+
 /// State of a job seen from the UI thread.
 #[derive(Debug, PartialEq)]
 pub enum Poll<T> {
@@ -213,6 +218,9 @@ pub struct Job<T> {
     /// The browser has no threads: the work waits until a frame has shown its card, then runs.
     #[cfg(target_arch = "wasm32")]
     deferred: Option<(bool, Box<dyn FnOnce() + Send>)>,
+    /// A cooperative job: a frame's worth of steps per poll, the result goes out through the sender.
+    #[cfg(target_arch = "wasm32")]
+    stepper: Option<(Stepper<T>, std::sync::mpsc::Sender<Result<T, String>>)>,
 }
 
 impl<T: Send + 'static> Job<T> {
@@ -221,17 +229,6 @@ impl<T: Send + 'static> Job<T> {
     where
         F: FnOnce(&Arc<Progress>) -> Result<T, String> + Send + 'static,
     {
-        Self::spawn_sized(title, None, work)
-    }
-
-    /// [`Self::spawn`] for a large build: an explicit stack size for deep recursion, and its
-    /// working memory goes back to the system at the end.
-    pub fn spawn_sized<F>(title: &'static str, stack: Option<usize>, work: F) -> Self
-    where
-        F: FnOnce(&Arc<Progress>) -> Result<T, String> + Send + 'static,
-    {
-        #[cfg(target_arch = "wasm32")]
-        let _ = stack;
         let ctl = Progress::new();
         let (tx, rx) = channel();
         let c = ctl.clone();
@@ -248,21 +245,18 @@ impl<T: Send + 'static> Job<T> {
                 started: Instant::now(),
                 eta: Eta::default(),
                 deferred: Some((false, run)),
+                stepper: None,
             };
         }
         #[cfg(not(target_arch = "wasm32"))]
         let tx_panic = tx.clone();
         #[cfg(not(target_arch = "wasm32"))]
-        let spawned = spawn_guarded_sized(
+        let spawned = spawn_guarded(
             &format!("job-{title}"),
-            stack,
             move || {
                 // kernel loops see the job's cancel flag
                 let tok = c.token();
                 let _ = tx.send(ddc_geom::cancel::scope(&tok, || work(&c)));
-                if stack.is_some() {
-                    give_back();
-                }
             },
             move |msg| {
                 let _ = tx_panic.send(Err(msg));
@@ -282,91 +276,38 @@ impl<T: Send + 'static> Job<T> {
             eta: Eta::default(),
             #[cfg(target_arch = "wasm32")]
             deferred: None,
-        }
-    }
-}
-
-impl<T> Job<T> {
-    /// A job done elsewhere (the browser's import worker): whoever does it reports through `ctl`
-    /// and sends the outcome.
-    pub fn outside(title: &'static str) -> (Self, std::sync::mpsc::Sender<Result<T, String>>) {
-        let (tx, rx) = channel();
-        let job = Self {
-            title,
-            ctl: Progress::new(),
-            rx,
-            started: Instant::now(),
-            eta: Eta::default(),
             #[cfg(target_arch = "wasm32")]
-            deferred: None,
-        };
-        (job, tx)
-    }
-}
-
-type Later = Box<dyn FnOnce()>;
-thread_local! {
-    /// Browser: work that has a thread of its own on the desktop, with the frames it still waits.
-    static LATER: std::cell::RefCell<VecDeque<(u8, Later)>> = const { std::cell::RefCell::new(VecDeque::new()) };
-}
-
-/// [`spawn_guarded`] for work that only computes and sends its result: the browser has no threads,
-/// there it runs between two later frames, once the card that announces it was drawn.
-pub fn spawn_or_later<R, F, P>(name: &str, work: F, on_panic: P) -> std::io::Result<()>
-where
-    R: Send + 'static,
-    F: FnOnce() -> R + Send + 'static,
-    P: FnOnce(String) + Send + 'static,
-{
-    if crate::web_files::in_browser() {
-        LATER.with(|q| q.borrow_mut().push_back((2, Box::new(move || drop(work())))));
-        return Ok(());
-    }
-    spawn_guarded(name, work, on_panic).map(drop)
-}
-
-#[cfg(test)]
-thread_local! {
-    static NO_THREADS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
-}
-
-/// Tests that play the page: threads asked for since the last call; in a page none of them starts.
-#[cfg(test)]
-pub(crate) fn threads_asked() -> Vec<String> {
-    NO_THREADS.with(|t| std::mem::take(&mut *t.borrow_mut()))
-}
-
-/// Once per frame: one waiting work at most. True while something waits: the caller asks for the
-/// next frame.
-pub fn run_later() -> bool {
-    let due = LATER.with(|q| {
-        let mut q = q.borrow_mut();
-        match q.front_mut() {
-            Some((0, _)) => q.pop_front().map(|w| w.1),
-            Some((n, _)) => {
-                *n -= 1;
-                None
-            }
-            None => None,
+            stepper: None,
         }
-    });
-    if let Some(f) = due {
-        f();
     }
-    LATER.with(|q| !q.borrow().is_empty())
-}
 
-/// The C library of Linux keeps what a thread freed for that thread's own later use, and these
-/// threads end: without this each large build would add its working memory to the process.
-#[cfg(not(target_arch = "wasm32"))]
-fn give_back() {
-    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    /// A job written as small steps (see [`Stepper`]): on a thread it runs them all; in the
+    /// browser each frame runs steps for [`steps::FRAME_BUDGET`] and yields, so the card repaints,
+    /// progress moves and Cancel is read between steps. Both give the same result. `make` gets the
+    /// job's progress and returns the stepper (`steps::for_each` is the usual one).
+    pub fn spawn_steps<F>(title: &'static str, make: F) -> Self
+    where
+        F: FnOnce(&Arc<Progress>) -> Stepper<T> + Send + 'static,
     {
-        extern "C" {
-            fn malloc_trim(pad: usize) -> i32;
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            Self::spawn(title, move |c| make(c).run_all())
         }
-        // SAFETY: takes no pointer and may be called from any thread.
-        unsafe { malloc_trim(0) };
+        #[cfg(target_arch = "wasm32")]
+        {
+            let ctl = Progress::new();
+            let (tx, rx) = channel();
+            let stepper = make(&ctl);
+            Self {
+                title,
+                ctl,
+                rx,
+                started: Instant::now(),
+                eta: Eta::default(),
+                deferred: None,
+                stepper: Some((stepper, tx)),
+            }
+        }
     }
 }
 
@@ -454,10 +395,6 @@ where
 {
     install_panic_note();
     let name = name.to_string();
-    #[cfg(test)]
-    if crate::web_files::in_browser() {
-        NO_THREADS.with(|t| t.borrow_mut().push(name.clone()));
-    }
     #[cfg(test)]
     let inject = INJECT.with(|c| {
         let mut c = c.borrow_mut();
@@ -555,6 +492,14 @@ impl<T> Job<T> {
                 return Poll::Running;
             }
             run();
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some((s, tx)) = self.stepper.as_mut() {
+            let t0 = Instant::now();
+            if let Some(r) = s.frame(steps::FRAME_BUDGET, &mut || t0.elapsed().as_secs_f64()) {
+                let _ = tx.send(r);
+                self.stepper = None;
+            }
         }
         let t = self.elapsed();
         let f = self.fraction();

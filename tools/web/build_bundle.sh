@@ -7,7 +7,8 @@
 #   CC_wasm32_unknown_unknown / AR_wasm32_unknown_unknown  C compiler for SQLite and zstd (default: clang, llvm-ar)
 #   CARGO_TARGET_DIR   build folder (default: target/ of this checkout)
 #   WASM_OPT=path      wasm-opt (optional; skipped when absent)
-#   BUNDLE_PROFILE     cargo profile (default `web`: size-optimised, Cargo.toml; `release` adds about 20 MB of wasm)
+#   WASM_OPT_LEVEL=-Oz wasm-opt level (default -Oz; -O3 is faster to run, bigger to download)
+#   BUNDLE_PROFILE=web cargo profile (default release; `web` = size-optimised, Cargo.toml)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -39,7 +40,7 @@ if [ -z "$bindgen" ] || ! "$bindgen" --version | grep -qx "wasm-bindgen $want"; 
   exit 2
 fi
 
-profile="${BUNDLE_PROFILE:-web}"
+profile="${BUNDLE_PROFILE:-release}"
 echo "== cargo build ($profile, wasm32)"
 cargo build --profile "$profile" -j ${BUNDLE_JOBS:-1} -p ddc-web-editor --target wasm32-unknown-unknown --message-format=short
 wasm="$CARGO_TARGET_DIR/wasm32-unknown-unknown/$profile/ddc_web_editor.wasm"
@@ -53,7 +54,10 @@ echo "== wasm-bindgen $want"
 opt="${WASM_OPT:-$(command -v wasm-opt || true)}"
 if [ -n "$opt" ] && [ -x "$opt" ]; then
   echo "== wasm-opt"
-  "$opt" -Oz --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals \
+  # -Oz: the download and the compile time are the start-up cost, not the peak speed (WASM_OPT_LEVEL=-O3 trades them);
+  # --converge repeats the passes until the size stops falling; names and producers are no use to a page
+  "$opt" "${WASM_OPT_LEVEL:--Oz}" --converge --strip-debug --strip-producers \
+    --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals \
     -o "$STAGE/ddc_web_editor_bg.opt.wasm" "$STAGE/ddc_web_editor_bg.wasm"
   mv -f "$STAGE/ddc_web_editor_bg.opt.wasm" "$STAGE/ddc_web_editor_bg.wasm"
 else
@@ -61,7 +65,6 @@ else
 fi
 
 sed "s/__VERSION__/$version/" "$WEB/entry.js" > "$STAGE/ddc-editor.js"
-cp "$WEB/share.js" "$WEB/ifc_worker.js" "$STAGE/"  # share link + open own IFC (demo/viewer pages)
 "$PY" "$WEB/bundle_manifest.py" assets "$STAGE" --ui "$ROOT/crates/ui"
 "$PY" "$WEB/bundle_manifest.py" write "$STAGE" --version "$version" --entry ddc-editor.js
 
@@ -72,4 +75,5 @@ if [ -d "$OUT" ]; then
 fi
 mv "$STAGE" "$OUT"
 "$PY" "$WEB/bundle_manifest.py" check "$OUT"
+"$PY" "$WEB/size_budget.py" "$OUT"
 echo "== bundle: $OUT (serve the folder; VITE_DESIGN_WEB_EDITOR_URL = <url>/manifest.json)"

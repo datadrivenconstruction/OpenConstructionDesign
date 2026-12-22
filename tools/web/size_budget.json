@@ -1,0 +1,7 @@
+{
+  "codec": "br",
+  "wasm_bytes": null,
+  "wasm_compressed_bytes": null,
+  "start_compressed_bytes": null,
+  "on_demand_max_bytes": null
+}
