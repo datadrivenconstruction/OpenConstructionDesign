@@ -308,8 +308,9 @@ fn the_answer_says_the_cables_are_sized_alone() {
     let (_, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
     let results = tool_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
-    let cables = &parsed(&results[0].0)["project"]["cables"];
-    let note = cables["note"].as_str().expect("the notice is in the answer");
+    let reply = parsed(&results[0].0);
+    let cables = &reply["cables"];
+    let note = cables["note"].as_str().unwrap_or_else(|| panic!("no notice in the answer: {reply}"));
     for part in ["laid alone", "share trays", "Circuits in the group", "EL-BRK-02 is no proof"] {
         assert!(note.contains(part), "{part}: {note}");
     }

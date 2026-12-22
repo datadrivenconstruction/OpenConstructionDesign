@@ -169,7 +169,7 @@ pub const CABLE_NOTE: &str = "Tell the person: each generated cable is sized as 
      (Circuits window) and check the sizes again; until then EL-BRK-02 is no proof for them.";
 
 /// The notice on the cables of a project with circuits, with the feeders that share a tray.
-fn cable_notice(p: &GProject) -> Option<J> {
+pub fn cable_notice(p: &GProject) -> Option<J> {
     if p.services.circuits.is_empty() {
         return None;
     }
@@ -211,9 +211,6 @@ pub fn summary(b: &Built) -> J {
         "warnings": warnings,
         "more_warnings": b.gates.warnings.len().saturating_sub(warnings.len()),
     });
-    if let Some(c) = cable_notice(&b.project) {
-        out["cables"] = c;
-    }
     // racks, cooling, power and the redundancy scheme when a room is a data hall
     let dc = ddc_gen::project::dc::design(&b.spec, &b.project);
     if !dc.is_empty() {

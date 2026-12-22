@@ -235,7 +235,7 @@ fn revise_applied(c: &mut Core, a: &J, cx: &CallCx<'_>, pid: Option<&str>) -> Re
     if !refused.is_empty() {
         o.put("refused_by_locks", &J::from(refused));
     }
-    o.put_fit("project", &project_plan::summary(&b), SHED);
+    put_project(&mut o, &b);
     o.put("depth_estimate", &depth_estimate(c, &b));
     o.put("ms", &json!(ms(t)));
     if !super::mep_gate::is_on_now(&c.ed.model) {
@@ -251,6 +251,14 @@ pub const POLICY_REFINE: &str = "ai.gen_refine";
 
 /// What a long project summary sheds first, so `why` and `brief_check` still arrive.
 const SHED: &[&str] = &["more_warnings", "warnings", "score", "metrics", "gates", "counts"];
+
+/// The project summary, and before it the notice on its cables: uncut, and never shed with it.
+fn put_project(o: &mut Out, b: &project_plan::Built) {
+    if let Some(c) = project_plan::cable_notice(&b.project) {
+        o.put_own("cables", &c);
+    }
+    o.put_fit("project", &project_plan::summary(b), SHED);
+}
 
 /// The rule critic's loop, as many rounds as the brief's `layout.refine_rounds` allows (none
 /// at 0): no model call, no images, never a field the person set. Reads the model's terrain.
@@ -346,7 +354,7 @@ pub(super) fn generate_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<D
     if let Some(r) = &refined {
         o.put("refined", r);
     }
-    o.put_fit("project", &project_plan::summary(&b), SHED);
+    put_project(&mut o, &b);
     o.put("depth_estimate", &depth_estimate(c, &b));
     o.put("created", &json!(created(c, added.0)));
     o.put(
@@ -447,7 +455,7 @@ pub(super) fn revise_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Don
     if !refused.is_empty() {
         o.put("refused_by_locks", &J::from(refused));
     }
-    o.put_fit("project", &project_plan::summary(&b), SHED);
+    put_project(&mut o, &b);
     o.put("depth_estimate", &depth_estimate(c, &b));
     o.put("ms", &json!(ms(t)));
     if !super::mep_gate::is_on_now(&c.ed.model) {
@@ -568,7 +576,7 @@ pub(super) fn generate_block(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Don
                 "total": ms(t), "workers": workers.clamp(1, plan.plots.len().max(1))}),
     );
     if cables {
-        o.put("cables", &json!({"note": project_plan::CABLE_NOTE}));
+        o.put_own("cables", &json!({"note": project_plan::CABLE_NOTE}));
     }
     o.list("per_plot", &rows);
     o.put(

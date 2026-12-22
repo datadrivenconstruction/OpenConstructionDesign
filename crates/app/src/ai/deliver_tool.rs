@@ -35,7 +35,7 @@ pub fn deliver_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
         return Err("pdf prints the drawing set: leave drawings on or drop it".into());
     }
     let project = super::project_tools::generate_project(c, a, cx)?;
-    let pv = value_of(&project);
+    let mut pv = value_of(&project);
     let set = match drawings {
         Some(d) => match super::dset_tool::create_drawing_set(c, &d, cx) {
             Ok(r) => Some(value_of(&r)),
@@ -61,6 +61,10 @@ pub fn deliver_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
         &json!("the person reviews one card; on Apply the files are written in the background \
                 to a folder named after the project, with Open and Show in folder at the end"),
     );
+    // on its own, so it arrives when the project does not fit
+    if let Some(c) = pv.as_object_mut().and_then(|p| p.remove("cables")) {
+        o.put_own("cables", &c);
+    }
     o.put_own("project", &pv);
     if let Some(s) = set {
         o.put_own("drawings", &s);

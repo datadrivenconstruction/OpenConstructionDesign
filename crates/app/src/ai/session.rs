@@ -1783,7 +1783,7 @@ impl Core {
                 self.flagged += reply.flagged;
                 let mut text = reply.text;
                 if let Some(note) = note {
-                    text = critic_hook::with_note(&text, &note);
+                    text = critic_hook::with_note(&text, &note, self.max_chars);
                 }
                 if critic_hook::is_draft_tool(name) && can_see {
                     images.extend(critic_hook::snapshots(self));
