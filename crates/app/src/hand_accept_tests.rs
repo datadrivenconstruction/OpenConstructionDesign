@@ -14,6 +14,16 @@ use egui::{Event, Key, Modifiers, PointerButton, Pos2};
 
 type Snap = Vec<(i64, V2, V2)>;
 
+/// The mouse scheme is process-wide: one session at a time, and the scheme goes back to the default.
+static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+struct Scheme;
+impl Drop for Scheme {
+    fn drop(&mut self) {
+        crate::nav_scheme::set(crate::nav_scheme::Scheme::Pro);
+    }
+}
+
 struct Hand {
     a: EditorApp,
     ctx: egui::Context,
@@ -28,8 +38,12 @@ struct Hand {
 
 impl Hand {
     fn new(size: (f32, f32)) -> Hand {
+        Hand::with(size, Editor::new_as_app().unwrap())
+    }
+
+    fn with(size: (f32, f32), ed: Editor) -> Hand {
         crate::layout_contract::own_folder();
-        let mut a = EditorApp::new(Editor::new_as_app().unwrap(), None, "test".into());
+        let mut a = EditorApp::new(ed, None, "test".into());
         a.sh.cat = ddc_ui::i18n::Catalog::new(ddc_ui::Lang::En);
         a.chrome.start.open = false;
         let ctx = egui::Context::default();
@@ -170,6 +184,9 @@ fn same(a: V2, b: V2) -> bool {
 }
 
 fn session(size: (f32, f32)) {
+    let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let _s = Scheme;
+    crate::nav_scheme::set(crate::nav_scheme::Scheme::Pro);
     let mut h = Hand::new(size);
     let tag = format!("{}x{}", size.0, size.1);
 
@@ -518,4 +535,197 @@ fn hand_session_1366() {
 #[test]
 fn hand_session_1920() {
     session((1920.0, 1080.0));
+}
+
+/// A room with a door and its tag, from the fixture of the annotation tests, then by hand: drag
+/// the tag (one undo step), slide the door by its grip (one undo step), undo both.
+fn tag_and_door(size: (f32, f32)) {
+    use crate::modify_tools::ann_edit::tests::{head, now, room_with_tag};
+    let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let _s = Scheme;
+    crate::nav_scheme::set(crate::nav_scheme::Scheme::Pro);
+    let tag = format!("{}x{}", size.0, size.1);
+    let mut ed = Editor::new_as_app().unwrap();
+    let (door, tag_id) = room_with_tag(&mut ed);
+    let mut h = Hand::with(size, ed);
+    h.a.plan.center = v2(3.0, 2.0);
+    h.a.plan.scale = 80.0;
+    h.settle(8);
+    let along = |h: &Hand| -> f64 {
+        h.a.ed.model.sql().query_row("SELECT along FROM opening WHERE id=?1", [door], |r| r.get::<_, f64>(0)).unwrap()
+    };
+
+    // ---- 9. the tag moves with a shaky hand, once, and Ctrl+Z puts it back
+    let t0 = now(&h.a.ed, tag_id);
+    let (h0, d0) = (head(&t0), h.depth());
+    let from = h.sx(h0);
+    let to = from + egui::vec2(60.0, 35.0);
+    h.drag(from, to, PointerButton::Primary, Modifiers::NONE, 3.0);
+    let t1 = now(&h.a.ed, tag_id);
+    let moved = head(&t1) - h0;
+    if (moved.x - 60.0 / 80.0).abs() > 0.2 || (moved.y + 35.0 / 80.0).abs() > 0.2 {
+        h.fault(format!("{tag}: the tag moved by {moved:?} m, the hand asked for (0.75, -0.44)"));
+    }
+    if !t1.hand {
+        h.fault(format!("{tag}: a dragged tag is not marked as placed by hand"));
+    }
+    if h.depth() != d0 + 1 {
+        h.fault(format!("{tag}: the tag drag took {} undo steps", h.depth() as i64 - d0 as i64));
+    }
+
+    // ---- 12. the door slides by its grip along the wall, once
+    let wall0 = h.a.ed.walls[0].id;
+    let (c, a0, d1) = (h.sx(v2(2.45, 0.0)), along(&h), h.depth());
+    h.click(c);
+    if !h.a.ed.selection.contains(&Sel::Opening(door)) {
+        h.fault(format!("{tag}: a click on the door selected {:?}", h.a.ed.selection));
+    }
+    let grip = crate::grips::visible(&h.a.ed)
+        .into_iter()
+        .find(|g| g.kind == Kind::Opening && g.id == door && g.role == Role::Move);
+    match grip {
+        None => h.fault(format!("{tag}: the selected door shows no move grip")),
+        Some(g) => {
+            let from = h.sx(g.pos);
+            h.drag(from, from + egui::vec2(64.0, 2.0), PointerButton::Primary, Modifiers::NONE, 2.0);
+            let a1 = along(&h);
+            if (a1 - a0 - 0.8).abs() > 0.25 {
+                h.fault(format!("{tag}: the door moved by {:.3} m, the hand asked for 0.8", a1 - a0));
+            }
+            if h.depth() != d1 + 1 {
+                h.fault(format!("{tag}: the door slide took {} undo steps", h.depth() as i64 - d1 as i64));
+            }
+            if h.a.ed.walls[0].id != wall0 || h.a.ed.walls.len() != 4 {
+                h.fault(format!("{tag}: sliding the door changed the walls"));
+            }
+        }
+    }
+    // ---- both undone with the keyboard
+    h.a.ed.set_mode(Mode::Select);
+    for _ in 0..2 {
+        h.key(Key::Z, Modifiers::COMMAND);
+    }
+    if (along(&h) - a0).abs() > 1e-9 || (head(&now(&h.a.ed, tag_id)) - h0).len() > 1e-9 || h.depth() != d0 {
+        h.fault(format!("{tag}: two Ctrl+Z did not bring back the door and the tag (depth {} want {d0})", h.depth()));
+    }
+    finish(h, &tag);
+}
+
+/// The game scheme in 3D: weaker perspective than the professional one, the right button orbits,
+/// the left drag never turns the model.
+fn game_scheme(size: (f32, f32)) {
+    let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let _s = Scheme;
+    let tag = format!("{}x{} game", size.0, size.1);
+    crate::nav_scheme::set(crate::nav_scheme::Scheme::Pro);
+    let mut h = Hand::new(size);
+    crate::modify_tools::tests::walls(
+        &mut h.a.ed,
+        &[((0.0, 0.0), (6.0, 0.0)), ((6.0, 0.0), (6.0, 4.0)), ((6.0, 4.0), (0.0, 4.0)), ((0.0, 4.0), (0.0, 0.0))],
+    );
+    h.a.ed.set_mode(Mode::Select);
+    h.a.run("view.3d");
+    h.settle(40);
+    if !h.a.view3d {
+        h.fault(format!("{tag}: the 3D view did not open"));
+        finish(h, &tag);
+        return;
+    }
+    let fov_pro = h.a.view.camera.fov_y;
+    crate::nav_scheme::set(crate::nav_scheme::Scheme::Game);
+    h.settle(40);
+    let fov_game = h.a.view.camera.fov_y;
+    if fov_game >= fov_pro - 0.01 {
+        h.fault(format!("{tag}: the game lens {fov_game:.3} is not weaker than the professional {fov_pro:.3}"));
+    }
+    let r = h.ctx.available_rect();
+    let (a, b) = (r.center(), r.center() + egui::vec2(80.0, 30.0));
+    let cam0 = h.cam();
+    h.drag(a, b, PointerButton::Primary, Modifiers::NONE, 2.0);
+    if h.cam() != cam0 {
+        h.fault(format!("{tag}: a left drag turned the camera"));
+    }
+    h.drag(a, b, PointerButton::Secondary, Modifiers::NONE, 2.0);
+    if h.cam()[0] == cam0[0] && h.cam()[1] == cam0[1] {
+        h.fault(format!("{tag}: the right drag did not orbit"));
+    }
+    h.note(format!("{tag}: walls taken off the screen by the game scheme: {}", h.a.view.nav.auto_hidden.len()));
+    finish(h, &tag);
+}
+
+#[test]
+fn hand_tag_and_door_1366() {
+    tag_and_door((1366.0, 768.0));
+}
+
+#[test]
+fn hand_tag_and_door_1920() {
+    tag_and_door((1920.0, 1080.0));
+}
+
+#[test]
+fn hand_game_scheme_1366() {
+    game_scheme((1366.0, 768.0));
+}
+
+/// A dimension placed by the dimension tool, then dragged by its line with a shaky hand: the line
+/// follows by the distance dragged, once, and Ctrl+Z puts it back.
+fn dimension_drag(size: (f32, f32)) {
+    use crate::modify_tools::dims::{tool_for_tests, Attach, DimMode, DimOut};
+    let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let _s = Scheme;
+    crate::nav_scheme::set(crate::nav_scheme::Scheme::Pro);
+    let tag = format!("{}x{}", size.0, size.1);
+    let mut ed = Editor::new_as_app().unwrap();
+    crate::modify_tools::tests::walls(
+        &mut ed,
+        &[((0.0, 0.0), (6.0, 0.0)), ((6.0, 0.0), (6.0, 4.0)), ((6.0, 4.0), (0.0, 4.0)), ((0.0, 4.0), (0.0, 0.0))],
+    );
+    ed.set_mode(Mode::Select);
+    let mut t = tool_for_tests(DimMode::Linear);
+    t.attach = Attach::Axis;
+    let lv = ed.level;
+    for p in [v2(0.3, 0.0), v2(5.7, 0.0)] {
+        let _ = t.click(&mut ed, p, 0.15);
+    }
+    let placed = matches!(t.click(&mut ed, v2(3.0, -1.2), 0.15), DimOut::Done(_));
+    let mut h = Hand::with(size, ed);
+    h.a.plan.center = v2(3.0, 1.0);
+    h.a.plan.scale = 60.0;
+    h.settle(8);
+    if !placed || h.a.ed.model.dims(lv).unwrap().is_empty() {
+        h.fault(format!("{tag}: the dimension fixture was not placed"));
+        finish(h, &tag);
+        return;
+    }
+    let off = |h: &Hand| h.a.ed.model.dims(lv).unwrap()[0].spec.offset;
+    let (o0, d0) = (off(&h), h.depth());
+    let from = h.sx(v2(3.0, -1.2));
+    h.drag(from, from + egui::vec2(0.0, -30.0), PointerButton::Primary, Modifiers::NONE, 3.0);
+    let o1 = off(&h);
+    if ((o1 - o0).abs() - 0.5).abs() > 0.2 {
+        h.fault(format!("{tag}: the dimension line moved by {:.3} m, the hand asked for 0.5", (o1 - o0).abs()));
+    }
+    if h.depth() != d0 + 1 {
+        h.fault(format!("{tag}: the dimension drag took {} undo steps", h.depth() as i64 - d0 as i64));
+    }
+    if h.a.ed.model.dims(lv).unwrap()[0].geom.value() < 5.9 {
+        h.fault(format!("{tag}: the measured value changed"));
+    }
+    h.a.ed.set_mode(Mode::Select);
+    h.key(Key::Z, Modifiers::COMMAND);
+    if (off(&h) - o0).abs() > 1e-9 || h.depth() != d0 {
+        h.fault(format!("{tag}: Ctrl+Z did not bring the dimension line back"));
+    }
+    finish(h, &tag);
+}
+
+#[test]
+fn hand_dimension_1366() {
+    dimension_drag((1366.0, 768.0));
+}
+
+#[test]
+fn hand_dimension_1920() {
+    dimension_drag((1920.0, 1080.0));
 }
