@@ -123,7 +123,7 @@ impl IconSet {
 struct StyleFile {
     default: &'static str,
     sets: Vec<IconSet>,
-    /// The two toolbar styles the pickers offer (Lines, Solid).
+    /// The two toolbar styles the pickers offer (Solid, Lines, Classic).
     styles: Vec<IconSet>,
 }
 
@@ -143,13 +143,13 @@ pub fn all_sets() -> &'static [IconSet] {
     &style_file().sets
 }
 
-/// The toolbar styles of the pickers (onboarding, settings), in their order: Lines, Solid.
+/// The toolbar styles of the pickers (onboarding, settings), in their order: Solid, Lines, Classic.
 pub fn styles() -> &'static [IconSet] {
     &style_file().styles
 }
 
 /// The toolbar style the product starts with.
-pub const DEFAULT_STYLE: &str = "lines";
+pub const DEFAULT_STYLE: &str = "solid";
 
 /// The set or toolbar style with `id`; None for an unknown id.
 pub fn set(id: &str) -> Option<&'static IconSet> {
