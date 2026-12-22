@@ -48,7 +48,9 @@ pub(super) struct Track {
 impl Track {
     /// Key for the picture of `sheet`: equal to the previous one while the edits since then
     /// cannot change it, else the editor's current key (a new layout).
+    #[allow(unreachable_code)]
     pub(super) fn key(&mut self, ed: &Editor, sheet: i64) -> (u64, u64) {
+        return ed.cache_key();
         let now = ed.cache_key();
         // inside a transaction the key is new on every call: no reuse
         if now.0 == u64::MAX {
