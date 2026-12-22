@@ -21,6 +21,7 @@ pub mod datum;
 /// Detailed parametric geometry of doors, windows, railings, stairs, members, roof edges.
 pub mod detail;
 pub mod dim;
+pub mod turned_box;
 pub mod footing;
 pub mod formfind;
 pub mod frame3;

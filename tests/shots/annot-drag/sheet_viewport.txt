@@ -1,0 +1,13 @@
+# The same on a sheet: the plan viewport is made active (double click), then a tag is dragged.
+size 1366x900
+scale 1
+sample-demo house
+drawing-set basic
+wait 3
+open-sheet 3
+frames 6
+shot sheet_auto.png
+tap 683,450
+tap 683,450
+frames 6
+shot sheet_active.png

@@ -323,16 +323,22 @@ pub fn draw_tag_list(
             t.text
         };
         let anchor = to_s(v2(tag.anchor.0, tag.anchor.1));
-        if tag.spec.leader && !r.expand(2.0).contains(anchor) {
-            // leader from the nearest frame point to the host, dot on the host
-            let from = egui::pos2(
-                anchor.x.clamp(r.left(), r.right()),
-                anchor.y.clamp(r.top(), r.bottom()),
-            );
-            p.line_segment([from, anchor], Stroke::new(1.0, col));
+        let outside = !turned_contains(r, tag.angle, anchor, 2.0);
+        if tag.spec.leader && outside {
+            // a bent leader runs from the frame border to its elbow, then to the host; the dot is on the host
+            let elbow = tag.elbow.map(|e| to_s(v2(e.0, e.1)));
+            let from = leader_start(r, tag.angle, elbow.unwrap_or(anchor));
+            let mut pts = vec![from];
+            pts.extend(elbow);
+            pts.push(anchor);
+            p.add(egui::Shape::line(pts, Stroke::new(1.0, col)));
             p.circle_filled(anchor, 2.2, col);
         }
         let st = Stroke::new(1.0, col);
+        if tag.angle.abs() > 1e-6 {
+            draw_turned(p, tag, r, px, &font, st, hot == Some(tag.id), t);
+            continue;
+        }
         match tag.cat {
             TagCat::Door => {
                 p.rect_filled(r, r.height() / 2.0, t.paper);
@@ -382,6 +388,77 @@ pub fn draw_tag_list(
             );
             p.galley(at, g, c);
         }
+    }
+}
+
+/// A tag whose text is turned (along its element or upright): frame and lines turn about the
+/// middle of the head; the frame is a plain polygon.
+#[allow(clippy::too_many_arguments)]
+/// Middle of text line `i` of `n` of a tag whose frame is `r` turned by `angle`.
+pub(crate) fn line_mid(r: egui::Rect, px: f32, n: usize, i: usize, angle: f64) -> Pos2 {
+    let c = r.center();
+    let lh = px * 1.25;
+    let y0 = c.y - lh * n as f32 / 2.0;
+    let rot = egui::emath::Rot2::from_angle(-(angle as f32));
+    c + rot * (egui::pos2(c.x, y0 + lh * (i as f32 + 0.5)) - c)
+}
+
+/// Screen point `q` in the frame's own axes (x along the text), the frame being `r` turned by the
+/// model angle `angle` about its middle (the screen's y points down, so the turn is reversed).
+fn frame_local(r: egui::Rect, angle: f64, q: Pos2) -> ddc_geom::V2 {
+    let c = r.center();
+    ddc_geom::turned_box::local(v2(c.x as f64, c.y as f64), -angle, v2(q.x as f64, q.y as f64))
+}
+
+/// Whether `q` lies in the turned frame grown by `pad` px.
+pub(crate) fn turned_contains(r: egui::Rect, angle: f64, q: Pos2, pad: f32) -> bool {
+    let l = frame_local(r, angle, q);
+    l.x.abs() <= (r.width() / 2.0 + pad) as f64 && l.y.abs() <= (r.height() / 2.0 + pad) as f64
+}
+
+/// Where a leader toward `tip` leaves the turned frame: a point of its border.
+pub(crate) fn leader_start(r: egui::Rect, angle: f64, tip: Pos2) -> Pos2 {
+    let c = r.center();
+    let p = ddc_geom::turned_box::border_toward(
+        v2(c.x as f64, c.y as f64),
+        r.width() as f64 / 2.0,
+        r.height() as f64 / 2.0,
+        -angle,
+        v2(tip.x as f64, tip.y as f64),
+    );
+    egui::pos2(p.x as f32, p.y as f32)
+}
+
+fn draw_turned(p: &egui::Painter, tag: &Tag, r: egui::Rect, px: f32, font: &egui::FontId, st: Stroke, hot: bool, t: &Tokens) {
+    let c = r.center();
+    // model angles turn counter-clockwise, the screen's y points down
+    let rot = egui::emath::Rot2::from_angle(-(tag.angle as f32));
+    let at = |q: Pos2| c + rot * (q - c);
+    let (hw, hh) = (r.width() / 2.0, r.height() / 2.0);
+    let outline: Vec<Pos2> = match tag.cat {
+        TagCat::Window => {
+            let k = hh * 0.6;
+            vec![
+                egui::pos2(c.x - hw - k, c.y),
+                egui::pos2(c.x - hw, c.y - hh),
+                egui::pos2(c.x + hw, c.y - hh),
+                egui::pos2(c.x + hw + k, c.y),
+                egui::pos2(c.x + hw, c.y + hh),
+                egui::pos2(c.x - hw, c.y + hh),
+            ]
+        }
+        _ => vec![r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom()],
+    };
+    let fill = if tag.cat == TagCat::Room { t.paper.gamma_multiply(0.85) } else { t.paper };
+    let line = if tag.cat == TagCat::Room && !hot { Stroke::NONE } else { st };
+    p.add(egui::Shape::convex_polygon(outline.into_iter().map(at).collect(), fill, line));
+    let lines = tag_lines(tag);
+    for (i, s) in lines.iter().enumerate() {
+        let col = if i == 0 { t.text } else { t.text_dim };
+        let g = p.layout_no_wrap(s.clone(), font.clone(), col);
+        let mid = line_mid(r, px, lines.len(), i, tag.angle);
+        let shape = egui::epaint::TextShape::new(mid - g.size() / 2.0, g, col).with_angle_and_anchor(-(tag.angle as f32), egui::Align2::CENTER_CENTER);
+        p.add(shape);
     }
 }
 
@@ -622,6 +699,36 @@ mod tests {
             let px = tag_px(&to_s);
             assert!(px >= ddc_ui::theme::type_size::CAPTION && px <= 16.0, "{scale}: {px}");
         }
+    }
+
+    #[test]
+    fn a_turned_tags_leader_starts_on_its_frame_border_and_its_text_is_inside() {
+        let px = 12.0_f32;
+        let r = egui::Rect::from_center_size(egui::pos2(300.0, 200.0), egui::vec2(60.0, 22.0));
+        for deg in [0.0_f64, 30.0, 90.0] {
+            let a = deg.to_radians();
+            for tip in [egui::pos2(420.0, 120.0), egui::pos2(180.0, 260.0), egui::pos2(300.0, 40.0)] {
+                let from = leader_start(r, a, tip);
+                let l = frame_local(r, a, from);
+                let edge = (l.x.abs() / 30.0).max(l.y.abs() / 11.0);
+                assert!((edge - 1.0).abs() < 1e-4, "{deg} deg: leader leaves at {l:?}, not on the border");
+                assert!(!turned_contains(r, a, tip, 2.0));
+            }
+            for (n, rr) in [(1usize, r), (2, egui::Rect::from_center_size(r.center(), egui::vec2(60.0, 34.0)))] {
+                for i in 0..n {
+                    let l = frame_local(rr, a, line_mid(rr, px, n, i, a));
+                    assert!(l.x.abs() <= 30.0 && l.y.abs() + px as f64 * 0.5 <= rr.height() as f64 / 2.0 + 1.0, "{deg} deg line {i}: {l:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_host_inside_the_turned_frame_draws_no_leader() {
+        let r = egui::Rect::from_center_size(egui::pos2(0.0, 0.0), egui::vec2(60.0, 20.0));
+        assert!(turned_contains(r, 90f64.to_radians(), egui::pos2(0.0, 25.0), 2.0));
+        assert!(!turned_contains(r, 90f64.to_radians(), egui::pos2(25.0, 0.0), 2.0));
+        assert!(turned_contains(r, 0.0, egui::pos2(25.0, 0.0), 2.0));
     }
 
     fn room(ed: &mut Editor) -> (i64, i64) {

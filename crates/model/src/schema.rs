@@ -520,6 +520,8 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     crate::measure::migrate(&tx)?;
     crate::scope::migrate(&tx)?;
     crate::structure::migrate_beam_top(&tx)?;
+    crate::annot::hand_migrate(&tx)?;
+    crate::view_hand::migrate(&tx)?;
     tx.execute(
         // no write when unchanged: a copy opened for a staged Add stays row for row its source
         "INSERT INTO meta(key, value) VALUES ('schema_version', ?1) \

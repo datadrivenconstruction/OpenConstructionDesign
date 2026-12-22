@@ -312,6 +312,7 @@ mod types;
 pub mod elem_api;
 mod underlay_store;
 mod view_gfx;
+mod view_hand;
 mod view_render;
 mod views;
 mod views_axes;
@@ -463,7 +464,7 @@ pub use measure::{
     Reason as MeasureReason, Value as MeasureValue,
 };
 pub use annot::{
-    next_mark, tag_size, Annot, AnnotLoss, DimGeom, DimKind, DimRef, DimSpec, Tag, TagCat, TagHost,
+    next_mark, tag_size, Annot, AnnotLoss, DimGeom, DimKind, DimRef, DimSpec, Tag, TagAlign, TagCat, TagOrient, TagHost,
     TagSpec, TagText,
 };
 pub use annot_text::{
@@ -714,6 +715,7 @@ pub use type_library::country_library;
 pub use type_pick::{pick_type, Pick};
 pub use elem_api::{Origin as ParamOrigin, ParamRow, Scope as TypeScope, TYPE_ROW};
 pub use types::{copy_type_data, MepResize, TypeInfo, TypeKind, TypeRef, TypeTable};
+pub use view_hand::view_handles;
 pub use view_gfx::{
     prim_ref, rule_number, rule_quantity, CatGfx, DetailLevel, ElemPaint, FilterRule, FilterUse,
     GfxOverride, RangeIssue, RuleOp, TemplateField, ViewFilter, ViewFilterSpec, ViewGfx,
