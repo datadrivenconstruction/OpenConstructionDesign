@@ -4,7 +4,7 @@
 @commands mgr.links view.diff
 @see import_rvt import_ifc checks_compare
 
-Un vínculo adjunta un modelo externo (`.rvt`, `.ifc`, `.dwg`) como fondo de solo lectura: lo ves, te ajustas a él y ejecutas detecciones de interferencias, pero no lo editas.
+Un vínculo adjunta un modelo externo (`.rvt`, `.ifc`) como fondo de solo lectura: lo ves, te ajustas a él y ejecutas detecciones de interferencias, pero no lo editas.
 
 ## steps
 1. Abre `LK` ([[cmd:mgr.links]]) y añade un archivo.

@@ -104,9 +104,16 @@ impl Out {
     fn put(&mut self, cat: Cat, id: i64, level: i64, body: Body) {
         if !body.tri.is_empty() {
             let kind = kind_of(cat).unwrap_or("mesh");
-            *self.body(kind, Some(Target::new(cat, id)), level) = body;
+            join(self.body(kind, Some(Target::new(cat, id)), level), body);
         }
     }
+}
+
+/// Adds a body to another.
+pub fn join(b: &mut Body, more: Body) {
+    let n = b.pos.len() as u32;
+    b.pos.extend(more.pos);
+    b.tri.extend(more.tri.iter().map(|t| t.map(|i| i + n)));
 }
 
 fn add(b: &mut Body, m: &Mesh, at: &dyn Fn([f64; 3]) -> [f64; 3], turn: bool) {
@@ -115,6 +122,9 @@ fn add(b: &mut Body, m: &Mesh, at: &dyn Fn([f64; 3]) -> [f64; 3], turn: bool) {
     let (y, z) = if turn { (2, 1) } else { (1, 2) };
     b.tri.extend(m.triangles.iter().map(|t| [t[0] + n, t[y] + n, t[z] + n]));
 }
+
+/// Steps after the levels: masses, terrain, runs, components, imported bodies.
+pub const PARTS: u64 = 5;
 
 /// Bodies of all elements of `ed`'s project. `step` gets (done, total, level name) before each
 /// part of the work; false stops it with an error.
@@ -131,7 +141,7 @@ fn walk(ed: &mut Editor, step: &mut dyn FnMut(u64, u64, &str) -> bool) -> Result
     ed.reload()?;
     let levels = ed.levels();
     let home = levels.first().map_or(ed.level, |l| l.0);
-    let total = levels.len() as u64 + 1;
+    let total = levels.len() as u64 + PARTS;
     let mut go = |i: usize, name: &str| match step(i as u64, total, name) {
         true => Ok(()),
         false => Err(Error::Invalid(crate::jobs::CANCELLED.into())),
@@ -173,8 +183,7 @@ fn walk(ed: &mut Editor, step: &mut dyn FnMut(u64, u64, &str) -> bool) -> Result
             b.tri.extend(q.tris.iter().map(|t| t.map(|i| i + n)));
         }
     }
-    go(levels.len(), "")?;
-    model_wide(&ed.model, home, &mut out)?;
+    model_wide(&ed.model, home, &mut out, &mut |k| go(levels.len() + k, ""))?;
     Ok(out.items)
 }
 
@@ -186,9 +195,11 @@ fn levels_of(m: &Model, table: &str) -> Result<HashMap<i64, i64>, Error> {
 }
 
 /// What the 3D view draws for all levels at once: masses, terrain, runs with their fittings and
-/// insulation, components, imported bodies. `home` is the level of what has none.
-fn model_wide(m: &Model, home: i64, out: &mut Out) -> Result<(), Error> {
+/// insulation, components, imported bodies. `home` is the level of what has none; `go` is called
+/// before each of the [`PARTS`].
+fn model_wide(m: &Model, home: i64, out: &mut Out, go: &mut dyn FnMut(usize) -> Result<(), Error>) -> Result<(), Error> {
     let level = |of: &HashMap<i64, i64>, id: i64| of.get(&id).copied().unwrap_or(home);
+    go(0)?;
     let mut masses = vec![];
     crate::mass_tools::scene_meshes(m, 0.0, &mut masses);
     let of = levels_of(m, "mass")?;
@@ -197,6 +208,7 @@ fn model_wide(m: &Model, home: i64, out: &mut Out) -> Result<(), Error> {
             append(out.body("mass", Some(Target::new(Cat::Ext(EXT_MASS), id)), level(&of, id)), x, 0.0);
         }
     }
+    go(1)?;
     for (id, _) in m.toposolids()? {
         let mut b = Body::default();
         for pc in m.topo_pieces_shared(id)?.iter() {
@@ -204,6 +216,7 @@ fn model_wide(m: &Model, home: i64, out: &mut Out) -> Result<(), Error> {
         }
         out.put(Cat::Ext(EXT_TOPO), id, home, b);
     }
+    go(2)?;
     let mut runs: BTreeMap<i64, Body> = BTreeMap::new();
     for b in m.mep_bodies(None)?.iter().filter(|b| b.part != MepPart::Lining) {
         add(runs.entry(b.run).or_default(), &b.mesh, &|p| p, false);
@@ -212,6 +225,7 @@ fn model_wide(m: &Model, home: i64, out: &mut Out) -> Result<(), Error> {
     for (id, b) in runs {
         out.put(Cat::Mep, id, level(&of, id), b);
     }
+    go(3)?;
     let of = levels_of(m, "comp")?;
     let cs = m.component_scene_plants(crate::view_gfx_ui::lod_3d(m), Lod::Coarse, None)?;
     for i in &cs.instances {
@@ -219,6 +233,7 @@ fn model_wide(m: &Model, home: i64, out: &mut Out) -> Result<(), Error> {
         add(&mut b, &cs.meshes[i.mesh], &|p| i.apply(p.into()).into(), i.placement.mirror);
         out.put(Cat::Comp, i.id, level(&of, i.id), b);
     }
+    go(4)?;
     let of = levels_of(m, "mesh")?;
     for (id, b) in table_meshes(m)? {
         out.put(Cat::Mesh, id, level(&of, id), b);

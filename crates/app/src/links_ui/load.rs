@@ -72,7 +72,7 @@ pub enum LoadError {
     Failed(String),
 }
 
-/// What a load is counting: the source as the bridge reads it, or levels whose bodies are built.
+/// What a load is counting: the source as the bridge reads it, or levels (then the parts of all levels at once) whose bodies are built.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
     Read,
@@ -179,6 +179,9 @@ pub fn load(
         !stop.load(Ordering::Relaxed)
     };
     let (m, elems, walls, levels) = derive_all(m, &mut step).map_err(failed)?;
+    if cancel.load(Ordering::Relaxed) {
+        return Err(failed(crate::jobs::CANCELLED));
+    }
     let mut name = None;
     if let (Some(c), Some(k)) = (cache, &key) {
         name = super::cache::write(&c.dir, path, k, &m, &elems, &walls, levels).ok();
@@ -318,10 +321,7 @@ fn derive_all(model: Model, step: &mut dyn FnMut(u64, u64, &str) -> bool) -> Res
         // a curtain wall is one element with its panels
         let (id, sub) = it.target.map_or((it.level, 0), |t| (t.id, if t.cat == Cat::Panel { 0 } else { t.sub }));
         if let Some(&i) = at.get(&(it.kind, id, sub)) {
-            let b: &mut Body = &mut elems[i].body;
-            let n = b.pos.len() as u32;
-            b.pos.extend(it.body.pos);
-            b.tri.extend(it.body.tri.iter().map(|t| t.map(|i| i + n)));
+            bodies::join(&mut elems[i].body, it.body);
             continue;
         }
         at.insert((it.kind, id, sub), elems.len());
