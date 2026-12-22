@@ -1302,6 +1302,9 @@ impl EditorApp {
             return;
         }
         crate::edit3d::pre_input(self, ctx);
+        if let Some(cmd) = crate::edit_here::take(ctx) {
+            self.run(cmd);
+        }
         if crate::plan_view::take_go3d(ctx) {
             self.run("view.3d");
         }

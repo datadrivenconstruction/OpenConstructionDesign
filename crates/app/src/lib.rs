@@ -62,6 +62,7 @@ pub mod bigfile;
 pub mod boundary_link_ui;
 pub mod clip_tools;
 pub mod click_edit;
+pub mod edit_here;
 pub mod keep_clear;
 pub mod family_inplace;
 pub mod family_part_ask;
@@ -306,6 +307,8 @@ pub mod expr_field;
 mod qa16e_tests;
 #[cfg(test)]
 mod ux28a_tests;
+#[cfg(test)]
+mod edit_here_tests;
 #[cfg(test)]
 mod ux28b_tests;
 pub mod sel3d;

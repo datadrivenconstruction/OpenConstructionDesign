@@ -1,0 +1,7 @@
+# Double click on a selected roof opens its footprint sketch with every edge slope kept.
+size 1600x1000
+click-demo roof
+fit
+dbl 5,0
+frames 20
+shot edit_roof_double_click.png

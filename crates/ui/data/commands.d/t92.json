@@ -98,7 +98,10 @@
   "stage": "Mx",
   "group": "profile",
   "context": [
-   "floor"
+   "floor",
+   "ceiling",
+   "roof",
+   "shaft"
   ]
  },
  {
