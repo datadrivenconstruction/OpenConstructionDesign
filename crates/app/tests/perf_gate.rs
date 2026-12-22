@@ -87,7 +87,7 @@ fn cold_start_stays_inside_its_budget() {
     frame(&mut a, &ctx, &mut t);
     let sample_ms = t2.elapsed().as_secs_f64() * 1000.0;
 
-    eprintln!("cold start: state {state_ms:.0} ms, first frame {first_ms:.0} ms, sample frame {sample_ms:.0} ms");
+    eprintln!("cold start: state {state_ms:.1} ms, first frame {first_ms:.1} ms, sample frame {sample_ms:.1} ms");
     assert!(state_ms <= budget(STATE_BUDGET_MS), "window state took {state_ms:.0} ms, budget {:.0}", budget(STATE_BUDGET_MS));
     assert!(first_ms <= budget(FIRST_FRAME_BUDGET_MS), "first frame took {first_ms:.0} ms, budget {:.0}", budget(FIRST_FRAME_BUDGET_MS));
     assert!(sample_ms <= budget(SAMPLE_FRAME_BUDGET_MS), "sample frame took {sample_ms:.0} ms, budget {:.0}", budget(SAMPLE_FRAME_BUDGET_MS));

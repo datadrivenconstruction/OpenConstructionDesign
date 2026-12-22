@@ -133,6 +133,23 @@ fn elem_property_commit_50k() {
     }
 }
 
+/// The wall schedule of the whole building at 50k walls, as the schedule window and a sheet build it.
+#[test]
+#[ignore = "release budget, run by tools/speed_bench.py"]
+fn elem_schedule_build_50k() {
+    let (ed, _) = big();
+    let samples = (0..5)
+        .map(|_| {
+            let t = Instant::now();
+            let table = crate::sheet_view::schedule_table(&ed, "walls").expect("wall schedule");
+            let secs = t.elapsed().as_secs_f64();
+            assert!(!table.rows.is_empty(), "the wall schedule has rows");
+            secs
+        })
+        .collect();
+    report("schedule build", 2000.0, samples);
+}
+
 #[test]
 #[ignore = "release budget, run by tools/bench.ps1"]
 fn elem_hover_50k() {
@@ -251,11 +268,6 @@ fn cw_pick_50k() {
 #[test]
 #[ignore = "release budget, run by tools/perf_gate.py"]
 fn calib_cpu() {
-    println!("calib: bench_secs={:.6}", calib_secs());
-}
-
-/// Median of seven runs of the fixed workload, seconds.
-pub(super) fn calib_secs() -> f64 {
     let samples = (0..7)
         .map(|_| {
             let t = Instant::now();
@@ -279,5 +291,5 @@ pub(super) fn calib_secs() -> f64 {
         .collect();
     let mut s: Vec<f64> = samples;
     s.sort_by(f64::total_cmp);
-    s[s.len() / 2]
+    println!("calib: bench_secs={:.6}", s[s.len() / 2]);
 }

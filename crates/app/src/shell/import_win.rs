@@ -313,6 +313,7 @@ fn failed_body(ui: &mut egui::Ui, path: &str, message: &str) {
 impl EditorApp {
     /// The window; `import_any` and `poll_import` feed it through `ImportFlow`.
     pub(super) fn import_window(&mut self, ctx: &egui::Context) {
+        self.bridges.ensure_loaded();
         let entries = crate::import::entries(&self.bridges.list);
         let any_untrusted = self.bridges.list.iter().any(|b| b.trust.is_err());
         let view = tasks_ui::import_view(self);

@@ -1,0 +1,88 @@
+name: speed-bench
+# Speed and memory of the things a user waits for (tools/speed_bench.py): cold start, save and reopen of a
+# generated big .ddc, one edit and the wall schedule at 50k walls, IFC import time and peak RSS. One
+# speed.json artifact per run; a run compares itself with the last successful run on main and marks any
+# metric more than 25 % slower (machine speed divided out by calib_cpu). Not blocking until the repository
+# variable SPEED_BENCH_BLOCKING is 'true'. Never part of the gate.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'crates/**'
+      - 'Cargo.lock'
+      - 'tools/speed_bench.py'
+      - '.github/workflows/speed-bench.yml'
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: runs per metric (median)
+        default: '3'
+  workflow_call:
+permissions:
+  contents: read
+  actions: read
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+concurrency:
+  group: speed-bench-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  bench:
+    name: speed bench (release, ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        timeout-minutes: 5
+      - name: toolchain
+        timeout-minutes: 10
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        timeout-minutes: 10
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
+      - uses: actions/setup-python@v5
+        timeout-minutes: 5
+        with:
+          python-version: "3.12"
+      - uses: Swatinem/rust-cache@v2
+        timeout-minutes: 10
+        with:
+          shared-key: perf-release
+          cache-workspace-crates: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: bench script self-test
+        timeout-minutes: 2
+        run: python tools/speed_bench.py --selftest
+      - name: baseline (last green run on main)
+        timeout-minutes: 5
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh run list --workflow speed-bench.yml --branch main --status success --limit 5 --json databaseId,headSha \
+            --jq "map(select(.headSha != \"$GITHUB_SHA\")) | .[0].databaseId")
+          if [ -n "$id" ] && [ "$id" != "null" ]; then
+            mkdir -p base && gh run download "$id" -n speed-bench -D base && echo "baseline from run $id"
+          else
+            echo "no earlier run on main: nothing to compare"
+          fi
+      - name: measure and compare
+        id: bench
+        timeout-minutes: 100
+        # a failed comparison is red on this step only; non-blocking until SPEED_BENCH_BLOCKING=true
+        continue-on-error: ${{ vars.SPEED_BENCH_BLOCKING != 'true' }}
+        run: python tools/speed_bench.py --runs "${{ inputs.runs || '3' }}" --out speed.json --baseline base/speed.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        timeout-minutes: 5
+        with:
+          name: speed-bench
+          path: speed.json
+          if-no-files-found: warn
+          retention-days: 90

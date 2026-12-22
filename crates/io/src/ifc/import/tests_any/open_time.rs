@@ -108,7 +108,7 @@ struct Opened {
 /// Opens `src` from disk as the app does and records the stages.
 fn open(name: &str, src: &str) -> Opened {
     let p = std::env::temp_dir().join(format!("ddc-open-time-{}-{name}.ifc", std::process::id()));
-    ddc_model::fs::write(&p, src).unwrap();
+    std::fs::write(&p, src).unwrap();
     let ctl = Progress::new();
     let mut m = Model::open(":memory:").unwrap();
     laps::start();
@@ -123,7 +123,7 @@ fn open(name: &str, src: &str) -> Opened {
     m.mesh_cache_build(&mut |_, _| true).unwrap();
     laps::mark("mesh_cache");
     let laps = laps::take();
-    let _ = ddc_model::fs::remove_file(&p);
+    let _ = std::fs::remove_file(&p);
     Opened {
         model: m,
         elems,
@@ -192,8 +192,8 @@ fn open_time_of_big_files_per_stage_within_budget() {
     let t = Instant::now();
     o.model.snapshot_to(&dst).unwrap();
     let save = t.elapsed().as_secs_f64();
-    let mb = ddc_model::fs::metadata(&dst).map_or(0.0, |m| m.len() as f64 / 1e6);
-    let _ = ddc_model::fs::remove_file(&dst);
+    let mb = std::fs::metadata(&dst).map_or(0.0, |m| m.len() as f64 / 1e6);
+    let _ = std::fs::remove_file(&dst);
     {
         use std::io::Write as _;
         let _ = writeln!(std::io::stderr(), "OPEN-TIME foreign100k save {save:.2} s, {mb:.1} MB");
@@ -227,12 +227,43 @@ fn open_time_of_big_files_per_stage_within_budget() {
     );
 }
 
+/// Import of a generated 100k-product file, save as `.ddc`, checksum check and reopen; one
+/// `SPEED-BENCH` line for tools/speed_bench.py, which also reads the peak RSS of this process.
+#[test]
+#[ignore = "run by tools/speed_bench.py"]
+fn speed_bench_big_ddc() {
+    let src = foreign(100_000);
+    let t = Instant::now();
+    let o = open("speedbench", &src);
+    let import = t.elapsed().as_secs_f64();
+    drop(src);
+    let dst = std::env::temp_dir().join(format!("ddc-speed-bench-{}.ddc", std::process::id()));
+    let t = Instant::now();
+    o.model.snapshot_to(&dst).unwrap();
+    let save = t.elapsed().as_secs_f64();
+    drop(o);
+    let t = Instant::now();
+    ddc_model::verify_file(&dst).unwrap();
+    let verify = t.elapsed().as_secs_f64();
+    let t = Instant::now();
+    let m = Model::open(dst.to_str().unwrap()).unwrap();
+    let reopen = t.elapsed().as_secs_f64();
+    assert!(count(&m, "wall") >= 25_000, "walls after reopen");
+    drop(m);
+    let _ = std::fs::remove_file(&dst);
+    use std::io::Write as _;
+    let _ = writeln!(
+        std::io::stderr(),
+        "SPEED-BENCH import_s={import:.4} save_s={save:.4} verify_s={verify:.4} reopen_s={reopen:.4}"
+    );
+}
+
 /// A real file given by `DDC_OPEN_TIME_IFC`, stage by stage; such files are not in the tree.
 #[test]
 #[ignore = "needs DDC_OPEN_TIME_IFC"]
 fn open_time_of_a_local_file_per_stage() {
     let p = std::env::var("DDC_OPEN_TIME_IFC").expect("DDC_OPEN_TIME_IFC");
-    let src = ddc_model::fs::read_to_string(&p).unwrap();
+    let src = std::fs::read_to_string(&p).unwrap();
     let o = open("local", &src);
     report("local", src.len() as f64 / 1e6, &o);
 }
@@ -240,7 +271,7 @@ fn open_time_of_a_local_file_per_stage() {
 /// Leaf reads of planning `src` from disk, as the app streams it.
 fn plan_reads(name: &str, src: &str) -> u64 {
     let p = std::env::temp_dir().join(format!("ddc-open-reads-{}-{name}.ifc", std::process::id()));
-    ddc_model::fs::write(&p, src).unwrap();
+    std::fs::write(&p, src).unwrap();
     let opt = crate::ifc::StreamOptions {
         tolerant: true,
         ..Default::default()
@@ -249,7 +280,7 @@ fn plan_reads(name: &str, src: &str) -> u64 {
     plan(&f).unwrap();
     let n = f.leaf_reads();
     drop(f);
-    let _ = ddc_model::fs::remove_file(&p);
+    let _ = std::fs::remove_file(&p);
     n
 }
 

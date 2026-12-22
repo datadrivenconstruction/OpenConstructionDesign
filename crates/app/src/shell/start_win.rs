@@ -474,6 +474,7 @@ impl EditorApp {
     pub fn open_at_start(&mut self, argv: &[String]) {
         let mut files = project_seam::file_args(argv).into_iter();
         if let Some(p) = files.next() {
+            self.bridges.ensure_loaded();
             self.recovery_to_banner(&p);
             self.chrome.start.arg_file = Some(p);
             self.open.rest_args = files.collect();
@@ -728,7 +729,7 @@ impl EditorApp {
                 if widgets::icon_button(ui, &mut s.icons, th, "settings", false, &tip).clicked() {
                     *act = Some(Act::Run("mgr.settings"));
                 }
-                if crate::ui_kit::link(ui, c.t("start.skip")).on_hover_text("Esc").clicked() {
+                if ui.link(c.t("start.skip")).on_hover_text("Esc").clicked() {
                     *act = Some(Act::Skip);
                 }
             });
@@ -753,7 +754,8 @@ impl EditorApp {
                     ui.label(title.color(th.c("text.primary"))).id
                 })
                 .inner;
-            widgets::text::state_label(ui, &c.t("start.ai.sub"), th.font(Role::Caption), th.c("text.secondary"));
+            let sub = th.rich(Role::Caption, &c.t("start.ai.sub"));
+            ui.label(sub.color(th.c("text.secondary")));
             ui.add_space(space::XS);
             let hint = c.t("start.ai.hint");
             let out = TextField::new(ask)
@@ -1125,10 +1127,10 @@ impl EditorApp {
         ui.horizontal(|ui| {
             shell_kit::section_title(ui, th, &format!("{} · {head}", c.t("start.news")));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if crate::ui_kit::link(ui, c.t("start.news_all")).clicked() {
+                if ui.link(c.t("start.news_all")).clicked() {
                     *act = Some(Act::Run("help.whats_new"));
                 }
-                if crate::ui_kit::link(ui, c.t("start.news2")).on_hover_text(c.t("start.news2_tip")).clicked() {
+                if ui.link(c.t("start.news2")).on_hover_text(c.t("start.news2_tip")).clicked() {
                     *act = Some(Act::News2);
                 }
             });
@@ -1302,7 +1304,7 @@ impl EditorApp {
     /// Files over the window: overlay while hovering, open on release. A dialog that blocks
     /// the window refuses the drop, with a message.
     pub(super) fn handle_drops(&mut self, ctx: &egui::Context) {
-        let (hover, mut dropped): (bool, Vec<PathBuf>) = ctx.input(|i| {
+        let (hover, dropped): (bool, Vec<PathBuf>) = ctx.input(|i| {
             (
                 !i.raw.hovered_files.is_empty(),
                 i.raw
@@ -1312,7 +1314,6 @@ impl EditorApp {
                     .collect(),
             )
         });
-        dropped.append(&mut crate::web_io::take_dropped());
         // the branding page of the open settings window takes a picture dropped on it
         let on_logo_page = self.settings_open
             && self.settings_page == super::settings_win::BRANDING_PAGE
