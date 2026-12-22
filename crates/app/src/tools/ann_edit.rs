@@ -131,9 +131,6 @@ impl AnnEdit {
     ) -> bool {
         self.bind(key, level, scale);
         // Space + left drag is a pan: the press is the view's, not a tag's or a dimension's
-        if !self.active() && crate::nav_scheme::key_nav(ui) && ui.input(|i| i.pointer.primary_down()) {
-            return false;
-        }
         let shift = ui.input(|i| i.modifiers.shift);
         let primary = egui::PointerButton::Primary;
         if resp.drag_started_by(primary) {
@@ -303,9 +300,6 @@ impl MarkSel {
         r: f64,
     ) -> bool {
         let primary = egui::PointerButton::Primary;
-        if !self.active() && crate::nav_scheme::key_nav(ui) && ui.input(|i| i.pointer.primary_down()) {
-            return false;
-        }
         if resp.drag_started_by(primary) {
             let o = ui.input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos());
             if let Some(o) = o {

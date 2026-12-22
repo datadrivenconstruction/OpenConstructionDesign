@@ -1164,8 +1164,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                 }
                 None => {
                     // a tag or a dimension of the plan under the pointer is edited, else the view pans
-                    let key_pan = crate::nav_scheme::key_nav(ui);
-                    let took = !key_pan && plan_of(def).is_some_and(|lv| {
+                    let took = plan_of(def).is_some_and(|lv| {
                         st.ann.bind(*v, lv, pl.scale);
                         st.ann.press(ed, model_at(pl, def, to_m(p)), ann_r(pl, k), mods.shift)
                     });
@@ -1244,7 +1243,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
     }
     if let (true, Some((v, pl, def))) = (resp.clicked(), &act) {
         if let Some(p) = resp.interact_pointer_pos() {
-            if let Some(lv) = plan_of(def).filter(|_| !crate::nav_scheme::key_nav(ui)) {
+            if let Some(lv) = plan_of(def) {
                 st.ann.bind(*v, lv, pl.scale);
                 st.ann.click(ed, model_at(pl, def, to_m(p)), ann_r(pl, k), mods.shift);
             }

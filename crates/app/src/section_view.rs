@@ -597,7 +597,7 @@ impl SectionView {
                 }
                 None => false,
             };
-        let editing = free && !ann_took && !(crate::nav_scheme::key_nav(ui) && ui.input(|i| i.pointer.primary_down()));
+        let editing = free && !ann_took;
         match &frame {
             Some(f) if editing => {
                 if resp.drag_started_by(egui::PointerButton::Primary) {
