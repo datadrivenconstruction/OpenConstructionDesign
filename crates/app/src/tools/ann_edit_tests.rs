@@ -279,3 +279,92 @@ fn a_press_on_empty_paper_of_a_section_moves_no_mark_and_makes_no_edit() {
     assert_eq!(ed.undo_len(), steps);
     assert!(ed.model.view_hands(ViewKey::Section(id)).unwrap().is_empty());
 }
+
+fn key(k: egui::Key, modifiers: egui::Modifiers) -> Event {
+    Event::Key { key: k, physical_key: Some(k), pressed: true, repeat: false, modifiers }
+}
+
+/// In the classic scheme a left drag pans the view: not while it carries a mark.
+#[test]
+fn a_mark_dragged_in_a_section_does_not_pan_the_view() {
+    crate::nav_scheme::set(crate::nav_scheme::Scheme::Classic);
+    let mut ed = Editor::new_in_memory().unwrap();
+    walls(&mut ed, &[((0.0, 0.0), (6.0, 0.0)), ((6.0, 0.0), (6.0, 4.0)), ((6.0, 4.0), (0.0, 4.0)), ((0.0, 4.0), (0.0, 0.0))]);
+    let spec = SectionSpec { kind: ViewKind::Section, name: "1-1".into(), a: (3.0, -1.0), b: (3.0, 5.0), depth: 10.0, far_clip: false };
+    let id = ed.model.add_view_def(&spec).unwrap();
+    ed.reload().unwrap();
+    let (mut sv, vis, t) = (crate::section_view::SectionView::default(), crate::isolate::Vis::default(), crate::ui_kit::light());
+    let mut ms: Option<crate::tools::measure::MeasureTool> = None;
+    let mut rig = Rig::new();
+    for _ in 0..4 {
+        rig.frame(vec![], |ui| sv.show(ui, &mut ed, id, &t, &vis, &mut ms));
+    }
+    let d = ed.model.section_view(&spec, &[]).unwrap();
+    let (name, at) = mark_handles(&d.prims).into_iter().find(|h| h.0.starts_with("level:")).expect("the section has a level mark");
+    let c = rig.rect.center();
+    let from = Pos2::new(c.x + ((at.x - sv.center.x) * sv.scale) as f32, c.y - ((at.y - sv.center.y) * sv.scale) as f32);
+    let centre = sv.center;
+    rig.drag(from, from + egui::vec2(50.0, -30.0), 4, |ui| sv.show(ui, &mut ed, id, &t, &vis, &mut ms));
+    assert!((sv.center - centre).len() < 1e-12, "{:?} != {centre:?}", sv.center);
+    assert!(ed.model.view_hands(ViewKey::Section(id)).unwrap().contains_key(&name), "the mark was moved");
+    crate::nav_scheme::set(crate::nav_scheme::Scheme::Pro);
+}
+
+/// Delete and Esc meant for an annotation reach nothing behind it, and an annotation deleted
+/// elsewhere does not stay selected.
+#[test]
+fn the_keys_of_a_selected_tag_are_used_up_and_a_vanished_tag_leaves_the_selection() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (_, t) = room_with_tag(&mut ed);
+    ed.selection.clear();
+    let (mut rig, mut edit) = (Rig::new(), AnnEdit::default());
+    plan_frame(&mut rig, &mut ed, &mut edit, vec![]);
+    let left = |rig: &mut Rig, ed: &mut Editor, edit: &mut AnnEdit, k: egui::Key| {
+        let lv = ed.level;
+        let mut seen = false;
+        rig.frame(vec![key(k, egui::Modifiers::NONE)], |ui| {
+            let (rect, resp) = ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
+            let c = rect.center();
+            edit.input(ui, &resp, ed, 1, lv, 0.0, &|p| model_of(c, p), 8.0 / SCALE);
+            seen = ui.input(|i| i.key_pressed(k));
+        });
+        seen
+    };
+    assert!(left(&mut rig, &mut ed, &mut edit, egui::Key::Delete), "with nothing selected the key is not taken");
+    edit.tags.ids = vec![t];
+    assert!(!left(&mut rig, &mut ed, &mut edit, egui::Key::Escape));
+    assert!(edit.tags.ids.is_empty());
+    edit.tags.ids = vec![t];
+    assert!(!left(&mut rig, &mut ed, &mut edit, egui::Key::Delete));
+    assert!(ed.model.tags(ed.level).unwrap().is_empty());
+    ed.undo();
+    ed.reload().unwrap();
+    edit.tags.ids = vec![t];
+    ed.run_op(OpFn(Arc::new(move |m| m.delete_tags(&[t]).map(|_| ())))).unwrap();
+    ed.reload().unwrap();
+    plan_frame(&mut rig, &mut ed, &mut edit, vec![]);
+    assert!(!edit.has_selection());
+}
+
+/// Shift+F10 opens the menu at the selected tag, Esc closes the menu and keeps the selection.
+#[test]
+fn the_menu_of_a_selected_tag_opens_and_closes_by_the_keyboard() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (_, t) = room_with_tag(&mut ed);
+    ed.selection.clear();
+    let (mut rig, mut edit) = (Rig::new(), AnnEdit::default());
+    plan_frame(&mut rig, &mut ed, &mut edit, vec![]);
+    edit.tags.ids = vec![t];
+    plan_frame(&mut rig, &mut ed, &mut edit, vec![key(egui::Key::F10, egui::Modifiers::SHIFT)]);
+    let (at, q) = edit.menu.expect("the menu is open");
+    let h = head(&now(&ed, t));
+    assert!((q - h).len() < 1e-9);
+    assert!((at - scr(rig.rect.center(), h)).length() < 0.1, "{at:?}");
+    for _ in 0..3 {
+        plan_frame(&mut rig, &mut ed, &mut edit, vec![]);
+    }
+    assert!(rig.ctx.memory(|m| m.focused()).is_some(), "the first row has the keyboard");
+    plan_frame(&mut rig, &mut ed, &mut edit, vec![key(egui::Key::Escape, egui::Modifiers::NONE)]);
+    assert!(edit.menu.is_none());
+    assert_eq!(edit.tags.ids, vec![t]);
+}

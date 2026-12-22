@@ -368,6 +368,8 @@ pub struct Editor {
     pub revision: u64,
     /// `levels()` result keyed by (revision, total_changes).
     pub(crate) levels_memo: std::sync::Mutex<Option<((u64, u64), Vec<(i64, String, f64)>)>>,
+    /// Tags and dimensions per level, see `tags_on` and `dims_on`.
+    pub(crate) ann_memo: std::sync::Mutex<levels::AnnMemo>,
     /// Constraint badges of the plan, see `constraints_ui::kept_markers`.
     pub(crate) markers_memo: crate::constraints_ui::Kept,
     /// Highest revision handed out, also when a level walk put an older one back.
@@ -612,6 +614,7 @@ impl Editor {
             underlays: Default::default(),
             revision: 0,
             levels_memo: Default::default(),
+            ann_memo: Default::default(),
             markers_memo: Default::default(),
             rev_top: 0,
             curtains: vec![],

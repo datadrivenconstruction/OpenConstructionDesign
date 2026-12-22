@@ -273,6 +273,29 @@ fn an_old_file_gets_the_columns_and_opens_unchanged() {
     assert!(lin(&m2, lv, id).0.hand);
 }
 
+/// Setting what is already there writes no journal record, so an undo never does nothing.
+#[test]
+fn an_annotation_edit_without_a_change_writes_no_step() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let (_, t) = door_tag(&mut m, lv);
+    let d = m.add_dim(&linear(lv, (0.0, 0.0), (6.0, 0.0))).unwrap();
+    m.set_tag_orient(&[t], TagOrient::Vertical).unwrap();
+    m.set_tag_elbow(t, Some((1.0, -1.5))).unwrap();
+    m.set_dim_text(d, Some((1.5, -0.4))).unwrap();
+    let steps = |m: &Model| ids(m, "SELECT count(*) FROM op")[0];
+    let n = steps(&m);
+    assert_eq!(m.set_tag_orient(&[t], TagOrient::Vertical).unwrap(), 0);
+    m.set_tag_elbow(t, Some((1.0, -1.5))).unwrap();
+    m.set_dim_text(d, Some((1.5, -0.4))).unwrap();
+    let off = tag(&m, lv, t).spec.offset;
+    m.drag_tags(&[(t, off)]).unwrap();
+    m.reset_tags(&[t]).unwrap();
+    let after_reset = steps(&m);
+    assert_eq!(m.reset_tags(&[t]).unwrap(), 0);
+    assert_eq!(steps(&m), after_reset);
+    assert!(after_reset <= n + 2, "{n} -> {after_reset}");
+}
+
 fn first_linear(m: &Model, lv: i64) -> Annot {
     m.dims(lv).unwrap().into_iter().find(|d| matches!(d.geom, DimGeom::Linear(_))).unwrap()
 }

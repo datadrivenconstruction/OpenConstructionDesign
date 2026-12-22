@@ -446,12 +446,12 @@ pub fn hit(ed: &Editor, p: V2, r: f64) -> Option<(i64, Part)> {
 
 /// [`hit`] among the dimensions of `level` (a viewport of a sheet shows another level).
 pub fn hit_in(ed: &Editor, level: i64, p: V2, r: f64) -> Option<(i64, Part)> {
-    let ds = ed.model.dims(level).ok()?;
+    let ds = ed.dims_on(level).ok()?;
     let len = len_fn(ed);
     // r is 8 px in the model: label box from an approximate caption glyph size
     let px = r / 8.0;
     let mut best: Option<(f64, i64, Part)> = None;
-    for d in &ds {
+    for d in ds.iter() {
         for pr in prims(&d.geom, &len) {
             let (dist, part) = match pr {
                 Prim::Seg(a, b, _, part) => (seg_dist(p, a, b), part),
@@ -561,11 +561,37 @@ fn find(ed: &Editor, id: i64) -> Option<ddc_model::Annot> {
 }
 
 fn find_in(ed: &Editor, level: i64, id: i64) -> Option<ddc_model::Annot> {
-    ed.model
-        .dims(level)
-        .ok()?
-        .into_iter()
-        .find(|a| a.id == id)
+    ed.dims_on(level).ok()?.iter().find(|a| a.id == id).cloned()
+}
+
+/// Where the value of a dimension is written.
+pub fn label_of(g: &ddc_model::DimGeom) -> Option<V2> {
+    prims(g, &|_| String::new()).into_iter().find_map(|x| match x {
+        Prim::Label(c, _) => Some(c),
+        _ => None,
+    })
+}
+
+/// The shift of the value text after a drag from `from` to `to`: (along the line, off it).
+fn text_to(l: &ddc_geom::dim::Linear, from: V2, to: V2) -> V2 {
+    let d = to - from;
+    v2(l.text.x + d.dot(l.dir), l.text.y + d.dot(l.n))
+}
+
+/// The geometry of `a` as the drag of `s` shows it: the line follows only a drag of the line,
+/// the value text only a drag of the text.
+pub fn shown(a: &ddc_model::Annot, s: &DimSel) -> ddc_model::DimGeom {
+    let Some((_, from, to)) = s.drag.filter(|d| d.0 == a.id && s.end.is_none()) else {
+        return a.geom.clone();
+    };
+    match &a.geom {
+        ddc_model::DimGeom::Linear(l) if s.text => {
+            let mut m = *l;
+            m.text = text_to(l, from, to);
+            ddc_model::DimGeom::Linear(m)
+        }
+        g => dragged(a, from, to).map_or_else(|| g.clone(), |x| x.0),
+    }
 }
 
 fn op_err(e: ddc_model::Error) -> String {
@@ -577,9 +603,13 @@ impl DimSel {
         self.level.unwrap_or(ed.level)
     }
 
-    /// An element selection made elsewhere replaces the dimension selection.
+    /// An element selection made elsewhere replaces the dimension selection; a dimension that
+    /// is no longer there leaves it.
     pub fn sync(&mut self, ed: &Editor) {
-        if !ed.selection.is_empty() && self.drag.is_none() {
+        let Some(id) = self.id.filter(|_| self.drag.is_none()) else {
+            return;
+        };
+        if !ed.selection.is_empty() || find_in(ed, self.lv(ed), id).is_none() {
             self.id = None;
         }
     }
@@ -658,8 +688,8 @@ impl DimSel {
             if d.len() < 1e-9 {
                 return Ok(false);
             }
-            let shift = (l.text.x + d.dot(l.dir), l.text.y + d.dot(l.n));
-            let f = OpFn(Arc::new(move |m| m.set_dim_text(id, Some(shift))));
+            let shift = text_to(l, from, to);
+            let f = OpFn(Arc::new(move |m| m.set_dim_text(id, Some((shift.x, shift.y)))));
             return ed.run_op(f).map(|_| true).map_err(op_err);
         }
         let Some((_, offset)) = dragged(&a, from, to) else {
@@ -756,10 +786,10 @@ impl DimSel {
         let Some(shared) = a.spec.refs.get(i).copied() else {
             return Ok(false);
         };
-        let other = ed.model.dims(self.lv(ed)).map_err(op_err)?.into_iter().find(|d| {
-            d.id != a.id
-                && d.spec.kind == ddc_model::DimKind::Linear
-                && d.spec.refs.iter().take(2).any(|r| *r == shared)
+        // other chains may share the point: the neighbour is the one on the same line
+        let all = ed.dims_on(self.lv(ed)).map_err(op_err)?;
+        let other = all.iter().find(|d| {
+            d.id != a.id && d.spec.on_line_of(&a.spec) && d.spec.refs.iter().take(2).any(|r| *r == shared)
         });
         let Some(o) = other else {
             return Err(crate::tr("annot.menu.no_neighbour", &[]));
@@ -827,11 +857,11 @@ pub fn draw(p: &egui::Painter, ed: &Editor, to_s: &dyn Fn(V2) -> Pos2, t: &Token
 
 /// The placed dimensions of `level`, drawn as on the live plan of that level.
 pub fn draw_level(p: &egui::Painter, ed: &Editor, level: i64, to_s: &dyn Fn(V2) -> Pos2, t: &Tokens) -> usize {
-    let Ok(ds) = ed.model.dims(level) else {
+    let Ok(ds) = ed.dims_on(level) else {
         return 0;
     };
     let len = len_fn(ed);
-    for d in &ds {
+    for d in ds.iter() {
         let col = if d.orphan { t.ov().warning } else { t.text };
         paint(p, &prims(&d.geom, &len), to_s, col, 0.0, t);
     }
@@ -856,12 +886,9 @@ pub fn draw_selected(
         return;
     };
     let ov = t.ov();
-    let geom = match sel.drag {
-        Some((d, from, to)) if d == id && sel.end.is_none() => dragged(&a, from, to).map_or(a.geom.clone(), |g| g.0),
-        _ => a.geom.clone(),
-    };
+    let geom = shown(&a, sel);
     paint(p, &prims(&geom, &len_fn(ed)), to_s, ov.selection, 0.75, t);
-    let hot = sel.drag.is_some();
+    let hot = sel.drag.is_some() && sel.end.is_none() && !sel.text;
     let arrows = |n: V2| Grip::Arrows(egui::vec2(n.x as f32, -n.y as f32).normalized());
     match &geom {
         G::Linear(l) => {

@@ -41,7 +41,10 @@ fn a_level_mark_moved_by_hand_stays_through_a_redraw_undo_and_reopen() {
     // drawn again from the model: the same place
     assert_eq!(levels(&m, sec), after);
     // the same value again is no edit
+    let steps = |m: &Model| m.sql().query_row("SELECT count(*) FROM op", [], |r| r.get::<_, i64>(0)).unwrap();
+    let n = steps(&m);
     assert_eq!(m.set_view_hands(v, &[(key.clone(), Some((0.5, 0.25)))]).unwrap(), 0);
+    assert_eq!(steps(&m), n, "a journal record without a change");
     // reopened
     let back = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
     assert_eq!(levels(&back, sec), after);
@@ -71,6 +74,32 @@ fn the_marks_of_one_view_do_not_move_those_of_another() {
     let key = levels(&m, a)[0].0.clone();
     m.set_view_hands(ViewKey::Section(a), &[(key, Some((2.0, 2.0)))]).unwrap();
     assert_eq!(levels(&m, b), before);
+}
+
+/// The marks go with their view, come back with its undo, and a new view under the same id
+/// starts where the program puts them.
+#[test]
+fn deleting_a_view_or_a_level_takes_its_hand_marks_along() {
+    let (mut m, _) = room_6x4(&[("Brick", 0.2)]);
+    let sec = section(&mut m);
+    let v = ViewKey::Section(sec);
+    let key = levels(&m, sec)[0].0.clone();
+    m.set_view_hands(v, &[(key.clone(), Some((0.5, 0.25)))]).unwrap();
+    m.delete_view_def(sec).unwrap();
+    assert!(m.view_hands(v).unwrap().is_empty(), "the marks outlived their view");
+    m.undo().unwrap();
+    assert_eq!(m.view_hands(v).unwrap().get(&key), Some(&(0.5, 0.25)));
+    m.delete_view_def(sec).unwrap();
+    assert_eq!(section(&mut m), sec, "the id is used again");
+    assert!(m.view_hands(v).unwrap().is_empty());
+
+    let lv = m.add_level("L9", 30.0).unwrap();
+    let p = ViewKey::Plan(lv);
+    m.set_view_hands(p, &[("room:1".into(), Some((1.0, 0.0)))]).unwrap();
+    m.delete_level(lv).unwrap();
+    assert!(m.view_hands(p).unwrap().is_empty(), "the marks outlived their level");
+    m.undo().unwrap();
+    assert_eq!(m.view_hands(p).unwrap().len(), 1);
 }
 
 #[test]

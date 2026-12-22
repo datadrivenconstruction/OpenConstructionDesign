@@ -91,3 +91,28 @@ fn one_right_click_on_a_tag_opens_exactly_one_menu() {
     assert!(w.a.plan.ann_menu_open(), "the annotation menu did not open");
     assert!(w.a.quick.menu.is_none(), "the general menu opened beside the annotation menu");
 }
+
+/// The menu of a selected tag without a mouse: Shift+F10 opens it, Enter runs its first row.
+#[test]
+fn the_menu_of_a_tag_works_from_the_keyboard() {
+    let mut w = Win::new();
+    let tag = w.tag;
+    w.a.ed.run_op(crate::editor::OpFn(std::sync::Arc::new(move |m| m.drag_tags(&[(tag, (1.0, 1.0))]).map(|_| ())))).unwrap();
+    w.a.ed.reload().unwrap();
+    assert!(now(&w.a.ed, tag).hand);
+    w.a.ed.selection.clear();
+    w.a.plan.tag_sel.ids = vec![tag];
+    w.frame(vec![]);
+    let key = |key, pressed, modifiers| Event::Key { key, physical_key: Some(key), pressed, repeat: false, modifiers };
+    w.frame(vec![key(Key::F10, true, Modifiers::SHIFT)]);
+    w.frame(vec![key(Key::F10, false, Modifiers::SHIFT)]);
+    assert!(w.a.plan.ann_menu_open(), "Shift+F10 opened no menu");
+    for _ in 0..3 {
+        w.frame(vec![]);
+    }
+    w.key(Key::Enter, true);
+    w.key(Key::Enter, false);
+    assert!(!w.a.plan.ann_menu_open());
+    assert!(!now(&w.a.ed, tag).hand, "the first row puts the tag back to its automatic place");
+    assert_eq!(w.a.plan.tag_sel.ids, vec![tag]);
+}

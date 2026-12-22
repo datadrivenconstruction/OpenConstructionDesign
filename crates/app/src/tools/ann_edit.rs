@@ -45,6 +45,12 @@ impl AnnEdit {
         self.dims.level = Some(level);
     }
 
+    /// Tags and dimensions that are gone, or an element selected elsewhere, end the selection.
+    pub fn sync(&mut self, ed: &Editor) {
+        self.tags.sync(ed);
+        self.dims.sync(ed);
+    }
+
     pub fn press(&mut self, ed: &mut Editor, p: V2, r: f64, shift: bool) -> bool {
         if self.tags.press(ed, p, r, shift) {
             self.dims.id = None;
@@ -86,19 +92,30 @@ impl AnnEdit {
                 self.tags.ids = vec![t.id];
             }
             self.dims.id = None;
+            ed.selection.clear();
             self.menu = Some((at, p));
         } else if let Some((id, _)) = dims::hit_in(ed, level, p, r) {
             self.dims.id = Some(id);
             self.tags.ids.clear();
+            ed.selection.clear();
             self.menu = Some((at, p));
         }
     }
 
-    /// Esc: the drag, the menu, then the selection. True: something was let go.
+    /// The menu of the selection by the keyboard, at the selection; `to_s` gives screen points.
+    pub fn open_by_key(&mut self, ui: &egui::Ui, ed: &Editor, to_s: &dyn Fn(V2) -> Pos2) {
+        if self.has_selection() && !self.active() && self.menu.is_none() && tag_hand::menu_key(ui) {
+            self.menu = tag_hand::key_anchor(ed, &self.tags, &self.dims).map(|q| (to_s(q), q));
+        }
+    }
+
+    /// Esc: the menu alone, else the drag, then the selection. True: something was let go.
     pub fn escape(&mut self) -> bool {
-        let menu = self.menu.take().is_some();
+        if self.menu.take().is_some() {
+            return true;
+        }
         let (a, b) = (self.tags.escape(), self.dims.escape());
-        menu || a || b
+        a || b
     }
 
     /// Del: the selected tags or the selected dimension.
@@ -130,6 +147,7 @@ impl AnnEdit {
         r: f64,
     ) -> bool {
         self.bind(key, level, scale);
+        self.sync(ed);
         // Space + left drag is a pan: the press is the view's, not a tag's or a dimension's
         if !self.active() && crate::nav_scheme::key_nav(ui) && ui.input(|i| i.pointer.primary_down()) {
             return false;
@@ -162,12 +180,13 @@ impl AnnEdit {
                 took = self.menu.is_some();
             }
         }
-        if !ui.ctx().wants_keyboard_input() && self.has_selection() {
-            if ui.input(|i| i.key_pressed(egui::Key::Delete)) {
+        if keys_free(ui) && (self.has_selection() || self.active()) {
+            self.open_by_key(ui, ed, &|q| screen_of(to_m, q));
+            if took_key(ui, egui::Key::Delete) {
                 if let Err(m) = self.delete(ed) {
                     ed.say(Severity::Refusal, m);
                 }
-            } else if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            } else if took_key(ui, egui::Key::Escape) {
                 self.escape();
             }
         }
@@ -179,22 +198,40 @@ impl AnnEdit {
     pub fn draw(&self, ed: &Editor, p: &egui::Painter, to_s: &dyn Fn(V2) -> Pos2, t: &Tokens) {
         tag_hand::draw_selected(p, ed, &self.tags, to_s, t);
         let Some(a) = self.dims.current(ed) else { return };
-        let DimGeom::Linear(l) = a.geom else { return };
+        let geom = dims::shown(&a, &self.dims);
+        let DimGeom::Linear(l) = &geom else { return };
         let col = t.ov().hover;
-        let shown = match self.dims.drag {
-            Some((_, _, to)) if self.dims.text => {
-                p.circle_stroke(to_s(to), 5.0, Stroke::new(1.5, col));
-                return;
-            }
-            Some((_, from, to)) => match dims::dragged(&a, from, to) {
-                Some((DimGeom::Linear(m), _)) => m,
-                _ => l,
-            },
-            None => l,
-        };
-        let (s0, s1) = shown.line(0.0);
+        let (s0, s1) = l.line(0.0);
         p.line_segment([to_s(s0), to_s(s1)], Stroke::new(2.0, col));
+        let Some((_, _, to)) = self.dims.drag else { return };
+        // the dragged point or the text: the line above stays where it is
+        let mark = match self.dims.end {
+            Some(_) => Some(to),
+            None => dims::label_of(&geom).filter(|_| self.dims.text),
+        };
+        if let Some(q) = mark {
+            p.circle_stroke(to_s(q), 5.0, Stroke::new(1.5, col));
+        }
     }
+}
+
+/// No text field and no window has the keyboard.
+fn keys_free(ui: &egui::Ui) -> bool {
+    crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input()
+}
+
+/// `key` was pressed; nobody after this sees it.
+fn took_key(ui: &egui::Ui, key: egui::Key) -> bool {
+    ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key))
+}
+
+/// The screen point of model point `q` in a view that maps screen to model by `to_m`: a scale
+/// per axis and a shift.
+fn screen_of(to_m: &dyn Fn(Pos2) -> V2, q: V2) -> Pos2 {
+    const SPAN: f32 = 1000.0;
+    let (o, e) = (to_m(Pos2::ZERO), to_m(Pos2::new(SPAN, SPAN)));
+    let part = |q: f64, o: f64, e: f64| ((q - o) / (e - o)) as f32 * SPAN;
+    Pos2::new(part(q.x, o.x, e.x), part(q.y, o.y, e.y))
 }
 
 /// The marks of a saved section or elevation that can be placed by hand.
@@ -278,10 +315,9 @@ impl MarkSel {
         Self::run(ed, view, vec![(k, None)])
     }
 
-    /// Esc: the drag first, then the selection. True: something was let go.
+    /// Esc: the menu alone, else the drag, then the selection. True: something was let go.
     pub fn escape(&mut self) -> bool {
-        let menu = self.menu.take().is_some();
-        self.drag.take().is_some() || self.key.take().is_some() || menu
+        self.menu.take().is_some() || self.drag.take().is_some() || self.key.take().is_some()
     }
 
     /// True when the selected mark has been moved by hand.
@@ -334,8 +370,20 @@ impl MarkSel {
                 }
             }
         }
-        if !ui.ctx().wants_keyboard_input() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-            self.escape();
+        // a mark the drawing no longer has cannot stay selected
+        if self.drag.is_none() && self.key.as_ref().is_some_and(|k| handles.iter().all(|h| h.0 != *k)) {
+            self.key = None;
+        }
+        if keys_free(ui) && (self.key.is_some() || self.active()) {
+            let at = handles.iter().find(|h| Some(&h.0) == self.key.as_ref()).map(|h| h.1);
+            if let (Some(q), false, None) = (at, self.active(), self.menu) {
+                if tag_hand::menu_key(ui) {
+                    self.menu = Some(screen_of(to_m, q));
+                }
+            }
+            if took_key(ui, egui::Key::Escape) {
+                self.escape();
+            }
         }
         self.show_menu(ui, ed, view);
         took
@@ -356,6 +404,9 @@ impl MarkSel {
                     ui.set_min_width(220.0);
                     let resp = menu_item(ui, &th, &crate::tr("annot.menu.mark_reset", &[]), "", MenuTone::Normal, ok);
                     let resp = if ok { resp } else { resp.on_disabled_hover_text(crate::tr("annot.menu.no_mark_shift", &[])) };
+                    if ok {
+                        tag_hand::focus_row(ui, &resp);
+                    }
                     act = ok && resp.clicked();
                 });
             });
@@ -365,7 +416,7 @@ impl MarkSel {
                 ed.say(Severity::Refusal, m);
             }
         }
-        if act || outside || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        if act || outside || took_key(ui, egui::Key::Escape) {
             self.menu = None;
         }
     }

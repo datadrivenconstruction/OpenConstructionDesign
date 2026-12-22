@@ -60,6 +60,7 @@ fn two_viewports() -> (Editor, i64, i64, [i64; 2], Rig) {
         ed.model.add_viewport(&def).unwrap()
     });
     ed.reload().unwrap();
+    ed.selection.clear();
     with(|st| {
         st.active = Some(sheet);
         st.active_vp = Some(vps[0]);

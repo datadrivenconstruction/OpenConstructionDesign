@@ -13,7 +13,8 @@
 //! 3. a guide the user can see (extension, parallel, angle step, alignment): it is a direction
 //!    of its own, so the orthogonal lock lets it through;
 //! 4. the orthogonal lock: every other answer (grid, nearest-on-line, free) is projected on the
-//!    held axis. Shift held frees the lock and the pull; Alt frees every snap.
+//!    held axis. A dragged grip keeps to its ray but stops on the line or the grid step under the
+//!    cursor (`settle`). Shift held frees the lock and the pull; Alt frees every snap.
 
 use crate::snap::{Snap, SnapKind, SnapWall};
 use ddc_geom::{v2, V2};
@@ -354,6 +355,45 @@ pub fn pull(
     Some((s.p, Some(d * (1.0 / d.len())), Some(h)))
 }
 
+/// A line this close to the ray's own direction has no usable crossing with it (sine).
+const CROSS_MIN: f64 = 0.17;
+
+/// The point `p` of a pull from `from`, moved along its own ray to what lies under the cursor:
+/// the crossing with one of `lines` (point, direction) within twice `reach`, else the `grid`
+/// step within `reach`. On a ray parallel to a project axis the steps are those of the plan's
+/// grid, on a turned one they count from `from`. The direction never changes.
+pub fn settle(from: V2, p: V2, lines: &[(V2, V2)], grid: f64, reach: f64) -> V2 {
+    let v = p - from;
+    let l = v.len();
+    if !(l > 1e-9) {
+        return p;
+    }
+    let u = v * (1.0 / l);
+    let crossing = lines
+        .iter()
+        .filter_map(|&(q, d)| {
+            let c = u.cross(d);
+            let t = (q - from).cross(d) / c;
+            (c.abs() > CROSS_MIN * d.len() && t > 1e-6 && (t - l).abs() <= 2.0 * reach).then_some(t)
+        })
+        .min_by(|a, b| (a - l).abs().total_cmp(&(b - l).abs()));
+    let step = || {
+        let near = |x: f64| (x / grid).round() * grid;
+        let t = if u.y.abs() < 1e-12 {
+            (near(p.x) - from.x) * u.x
+        } else if u.x.abs() < 1e-12 {
+            (near(p.y) - from.y) * u.y
+        } else {
+            near(l)
+        };
+        (t > 1e-6 && (t - l).abs() <= reach).then_some(t)
+    };
+    match crossing.or_else(|| if grid > 0.0 { step() } else { None }) {
+        Some(t) => from + u * t,
+        None => p,
+    }
+}
+
 /// Direction of `axis` as text for the cursor: degrees from the project's X axis, 0..360.
 pub fn axis_degrees(axis: V2) -> f64 {
     angle_of(axis).to_degrees().rem_euclid(360.0)
@@ -476,6 +516,25 @@ mod tests {
             seen.insert(s.kind == SnapKind::Angle(30));
         }
         assert_eq!(seen.len(), 1, "one ray for the whole shake");
+    }
+
+    #[test]
+    fn a_pulled_point_settles_on_the_line_or_the_grid_along_its_own_ray() {
+        let from = v2(0.0, 0.0);
+        // a line across the ray at x = 5.03, the point 4 cm short of it
+        let p = settle(from, v2(4.99, 0.0), &[(v2(5.03, 1.0), v2(0.0, 1.0))], 0.1, 0.05);
+        assert!((p - v2(5.03, 0.0)).len() < 1e-12, "{p:?}");
+        // too far for the line: the grid step
+        let p = settle(from, v2(4.78, 0.0), &[(v2(5.03, 1.0), v2(0.0, 1.0))], 0.1, 0.05);
+        assert!((p - v2(4.8, 0.0)).len() < 1e-12, "{p:?}");
+        // a line almost along the ray has no crossing to go to; without a grid the point stays
+        let q = v2(4.99, 0.0);
+        assert_eq!(settle(from, q, &[(v2(5.0, 0.0), deg(3.0))], 0.0, 0.05), q);
+        // an axis ray counts from the plan's grid, a turned one from its start
+        let p = settle(v2(0.03, 0.0), v2(4.78, 0.0), &[], 0.1, 0.05);
+        assert!((p.x - 4.8).abs() < 1e-12, "{p:?}");
+        let p = settle(from, deg(23.0) * 4.78, &[], 0.1, 0.05);
+        assert!((p - deg(23.0) * 4.8).len() < 1e-12, "{p:?}");
     }
 
     #[test]

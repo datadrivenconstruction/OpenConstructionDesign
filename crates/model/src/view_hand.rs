@@ -88,6 +88,11 @@ impl Model {
         if items.iter().any(|(_, o)| o.is_some_and(|d| !d.0.is_finite() || !d.1.is_finite())) {
             return Err(Error::Invalid("view mark shift must be finite".into()));
         }
+        let now = self.view_hands(v)?;
+        let real = |d: &P| d.0.abs() > 1e-9 || d.1.abs() > 1e-9;
+        if items.iter().all(|(key, to)| to.filter(real) == now.get(key).copied()) {
+            return Ok(0);
+        }
         let items = items.to_vec();
         self.op("view_hand", move |db| {
             let (k, id) = v.parts();
@@ -101,7 +106,7 @@ impl Model {
                         |r| Ok((r.get(0)?, r.get(1)?)),
                     )
                     .ok();
-                let to = to.filter(|d| d.0.abs() > 1e-9 || d.1.abs() > 1e-9);
+                let to = to.filter(real);
                 if old == to {
                     continue;
                 }

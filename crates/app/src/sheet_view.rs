@@ -1096,7 +1096,10 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
     });
     // the selection belongs to one viewport: without it Delete has nothing to take
     match act.as_ref().and_then(|(v, p, def)| Some((*v, plan_of(def)?, p.scale))) {
-        Some((v, lv, scale)) => st.ann.bind(v, lv, scale),
+        Some((v, lv, scale)) => {
+            st.ann.bind(v, lv, scale);
+            st.ann.sync(ed);
+        }
         None => st.ann = Default::default(),
     }
     let crop_key = ed.cache_key();
@@ -1307,14 +1310,19 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         }
     }
     let keys_free = crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input();
-    if keys_free && act.is_some() && st.ann.has_selection() && ui.input(|i| i.key_pressed(egui::Key::Delete)) {
-        if let Err(m) = st.ann.delete(ed) {
-            ed.say(Severity::Refusal, m);
+    if let (true, true, Some((_, pl, def))) = (keys_free, st.ann.has_selection(), &act) {
+        st.ann.open_by_key(ui, ed, &|q| to_s(sheet_at(pl, def, q)));
+        if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete)) {
+            if let Err(m) = st.ann.delete(ed) {
+                ed.say(Severity::Refusal, m);
+            }
         }
     }
     if keys_free && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
         // the annotation under edit lets go first, then the viewport
-        if !st.ann.escape() && st.active_vp.take().is_none() {
+        if st.ann.escape() {
+            ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+        } else if st.active_vp.take().is_none() {
             st.sel.clear();
         }
         st.crop = None;

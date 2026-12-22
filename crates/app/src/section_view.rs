@@ -373,7 +373,9 @@ impl SectionView {
             && !resp.drag_started_by(egui::PointerButton::Primary)
             && !crate::annot_text::dragging()
             && !self.edit.dragging()
-            && !self.crop.dragging();
+            && !self.crop.dragging()
+            && !self.ann.active()
+            && !self.marks.active();
         if crate::nav_scheme::pans_2d(&resp, ui, old_left) {
             let d = resp.drag_delta();
             self.center = self.center - v2(d.x as f64 / s, -d.y as f64 / s);

@@ -380,6 +380,53 @@ fn a_pulled_end_takes_steps_and_the_lock_projects() {
     );
 }
 
+/// The pull holds the direction and the snap under the cursor the length: the end stops on the
+/// face of a wall across it, on a grid line and on a step of the grid, not beside them.
+#[test]
+fn a_pulled_wall_end_stops_on_the_wall_face_the_grid_line_and_the_grid() {
+    // the face of a wall across the way, met with the cursor 3 cm off the axis
+    let mut ed = editor_with(&[((0.0, 0.0), (4.0, 0.0)), ((6.0, -3.0), (6.0, 3.1))]);
+    ed.tool.radius = 0.08;
+    let id = ed.walls[0].id;
+    let across = &ed.tool.walls[1];
+    let n = v2(-1.0, 0.0);
+    let face = across.faces().map(|f| (across.a + n * f).x).into_iter().fold(f64::INFINITY, f64::min);
+    let g = grab(&mut ed, id, crate::grips::Role::End(1));
+    let to = v2(face - 0.04, 0.03);
+    ed.handle(Event::Move(to));
+    assert!(ed.grip.snaps.first().is_some_and(|s| s.kind == SnapKind::WallFace), "{:?}", ed.grip.snaps);
+    ed.handle(Event::Release(to));
+    let (_, b) = wall_ends(&ed, id);
+    assert!((b.x - face).abs() < 1e-9 && b.y.abs() < 1e-9, "from {:?}: {b:?}, the face is at {face}", g.pos);
+
+    // a grid line
+    let mut ed = editor_with(&[((0.0, 0.0), (4.0, 0.0))]);
+    ed.model.add_grid(&ddc_model::GridSpec::line("A", (5.03, -10.0), (5.03, 10.0))).unwrap();
+    ed.reload().unwrap();
+    ed.tool.layer.sync(&ed.model, ed.level, ed.revision, ed.hosted);
+    ed.tool.radius = 0.08;
+    let id = ed.walls[0].id;
+    grab(&mut ed, id, crate::grips::Role::End(1));
+    let to = v2(4.99, 0.03);
+    ed.handle(Event::Move(to));
+    ed.handle(Event::Release(to));
+    let (_, b) = wall_ends(&ed, id);
+    assert!((b - v2(5.03, 0.0)).len() < 1e-9, "{b:?}");
+
+    // the grid of the plan
+    let mut ed = editor_with(&[((0.0, 0.0), (4.0, 0.0))]);
+    ed.tool.grid_on = true;
+    ed.tool.grid = 0.1;
+    ed.tool.radius = 0.08;
+    let id = ed.walls[0].id;
+    grab(&mut ed, id, crate::grips::Role::End(1));
+    let to = v2(5.32, 0.03);
+    ed.handle(Event::Move(to));
+    ed.handle(Event::Release(to));
+    let (_, b) = wall_ends(&ed, id);
+    assert!((b - v2(5.3, 0.0)).len() < 1e-9, "{b:?}");
+}
+
 /// A wall dragged by its middle grip moves along its own axis or across it.
 #[test]
 fn a_wall_moved_by_its_grip_moves_across_its_axis() {
@@ -521,7 +568,7 @@ fn a_3d_wall_end_drag_keeps_the_walls_direction() {
             let ray = cam.ray(pix);
             let p = crate::edit3d::grip_to(&g, &ray, None, false, 0.0, false).expect("on the plane");
             let mut hold = crate::angle_aid::Aim::default();
-            let at = crate::edit3d::aim_grip(&ed, &g, p, m * 8.0, &mut hold);
+            let at = crate::edit3d::aim_grip(&ed, &g, p, m * 8.0, &mut hold, None, 0.0);
             apply(&mut ed.model, z, &g, at).unwrap();
             let w = crate::edit3d::grips::wall_spec(&ed.model, id).unwrap();
             let d = v2(w.b.0 - w.a.0, w.b.1 - w.a.1);

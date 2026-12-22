@@ -774,6 +774,11 @@ impl PlanView {
             || !self.tag_sel.ids.is_empty()
             || self.tag_sel.drag.is_some();
         if free && !ui.ctx().wants_keyboard_input() && !self.b.busy(ed) && dim_keys {
+            let dragging = self.dims.drag.is_some() || self.tag_sel.drag.is_some();
+            if !dragging && self.ann_menu.is_none() && crate::modify_tools::tag_hand::menu_key(ui) {
+                self.ann_menu = crate::modify_tools::tag_hand::key_anchor(ed, &self.tag_sel, &self.dims)
+                    .map(|q| (self.screen_at(rect, q), q));
+            }
             let (del, esc) = ui.input_mut(|i| {
                 (
                     i.consume_key(egui::Modifiers::NONE, egui::Key::Delete),
@@ -786,7 +791,8 @@ impl PlanView {
                     ed.say(crate::status::Severity::Refusal, m);
                 }
             }
-            if esc {
+            // the open menu closes first, the selection stays
+            if esc && self.ann_menu.take().is_none() {
                 self.dims.escape();
                 self.tag_sel.escape();
             }

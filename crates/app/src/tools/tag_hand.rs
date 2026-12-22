@@ -65,7 +65,13 @@ impl TagSel {
             if !ed.selection.is_empty() {
                 self.ids.clear();
             }
-            self.ids.retain(|id| ed.tags.iter().any(|t| t.id == *id));
+            match self.other_level(ed) {
+                Some(l) => match ed.tags_on(l) {
+                    Ok(ts) => self.ids.retain(|id| ts.iter().any(|t| t.id == *id)),
+                    Err(_) => self.ids.clear(),
+                },
+                None => self.ids.retain(|id| ed.tags.iter().any(|t| t.id == *id)),
+            }
         }
     }
 
@@ -75,7 +81,7 @@ impl TagSel {
 
     pub(super) fn tag(&self, ed: &Editor, id: i64) -> Option<Tag> {
         match self.other_level(ed) {
-            Some(l) => ed.model.tags(l).ok()?.into_iter().find(|t| t.id == id),
+            Some(l) => ed.tags_on(l).ok()?.iter().find(|t| t.id == id).cloned(),
             None => ed.tags.iter().find(|t| t.id == id).cloned(),
         }
     }
@@ -90,7 +96,7 @@ impl TagSel {
             (p.x - t.head.0).abs() <= w * k / 2.0 + r * 0.5 && (p.y - t.head.1).abs() <= h * k / 2.0 + r * 0.5
         };
         match self.other_level(ed) {
-            Some(l) => ed.model.tags(l).ok()?.into_iter().find(|t| near(t)),
+            Some(l) => ed.tags_on(l).ok()?.iter().find(|t| near(t)).cloned(),
             None => ed.tags.iter().find(|t| near(t)).cloned(),
         }
     }
@@ -259,6 +265,39 @@ enum Act {
     DimDelete,
 }
 
+fn focus_flag() -> egui::Id {
+    egui::Id::new("annot.menu.by_key")
+}
+
+/// Shift+F10, the menu key of the platform: true when it was pressed. The menu opened by it
+/// takes the keyboard (`focus_row`).
+pub(crate) fn menu_key(ui: &egui::Ui) -> bool {
+    let hit = ui.input_mut(|i| i.consume_key(egui::Modifiers::SHIFT, egui::Key::F10));
+    if hit {
+        ui.ctx().data_mut(|d| d.insert_temp(focus_flag(), true));
+        ui.ctx().request_repaint();
+    }
+    hit
+}
+
+/// The first row that can be chosen in a menu opened by the key gets the focus: from there the
+/// arrows and Enter are egui's own.
+pub(crate) fn focus_row(ui: &egui::Ui, row: &egui::Response) {
+    // the measuring pass of a new window is not shown and keeps no focus
+    if !ui.is_sizing_pass() && ui.ctx().data_mut(|d| d.remove_temp::<bool>(focus_flag())).is_some() {
+        row.request_focus();
+    }
+}
+
+/// Where the menu of the selection opens when no pointer asked for it: the head of the first
+/// selected tag or the value of the dimension.
+pub(crate) fn key_anchor(ed: &Editor, tags: &TagSel, dims: &super::dims::DimSel) -> Option<V2> {
+    if let Some(t) = tags.ids.iter().find_map(|i| tags.tag(ed, *i)) {
+        return Some(v2(t.head.0, t.head.1));
+    }
+    super::dims::label_of(&dims.current(ed)?.geom)
+}
+
 /// Right-click menu of the selected tags or dimension; `open` is the pointer (screen, model)
 /// where it was asked for, cleared when it closes. Every row says why it is disabled.
 pub fn menu(
@@ -284,8 +323,11 @@ pub fn menu(
                 let mut row = |ui: &mut egui::Ui, key: &str, why: &str, ok: bool, tone: MenuTone, a: Act| {
                     let resp = menu_item(ui, &th, &crate::tr(key, &[]), "", tone, ok);
                     let resp = if ok || why.is_empty() { resp } else { resp.on_disabled_hover_text(crate::tr(why, &[])) };
-                    if ok && resp.clicked() {
-                        act = Some(a);
+                    if ok {
+                        focus_row(ui, &resp);
+                        if resp.clicked() {
+                            act = Some(a);
+                        }
                     }
                 };
                 if !sel.is_empty() {
@@ -324,7 +366,7 @@ pub fn menu(
                 }
             });
         });
-    let esc = ui.input(|i| i.key_pressed(egui::Key::Escape));
+    let esc = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
     let outside = ui.input(|i| i.pointer.any_pressed()) && !area.response.contains_pointer();
     if act.is_some() || esc || outside || (sel.is_empty() && dim.is_none()) {
         *open = None;

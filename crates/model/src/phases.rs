@@ -633,6 +633,13 @@ pub(crate) fn settle(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
                         &[&tk, &id],
                         inv,
                     )?;
+                    let inv = take_rows(
+                        db,
+                        "view_hand",
+                        "SELECT rowid FROM view_hand WHERE vkind=?1 AND ref=?2",
+                        &[&tk, &id],
+                        inv,
+                    )?;
                     take_rows(
                         db,
                         "view_phase",

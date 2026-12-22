@@ -2141,14 +2141,45 @@ fn aim_frame(ed: &crate::editor::Editor, g: &Grip) -> Option<(V2, Option<f64>, V
     Some((from, Some(d.y.atan2(d.x)), bases))
 }
 
+/// Lines of the plan (walls' axes and faces, grids, reference planes) that pass through `p`,
+/// as (point, direction).
+fn lines_at(ed: &crate::editor::Editor, p: V2) -> Vec<(V2, V2)> {
+    const ON: f64 = 1e-4;
+    let mut out = vec![];
+    for w in &ed.tool.walls {
+        let d = w.b - w.a;
+        let l = d.len();
+        if l < 1e-6 {
+            continue;
+        }
+        let u = d * (1.0 / l);
+        let (t, off) = ((p - w.a).dot(u), (p - w.a).dot(v2(-u.y, u.x)));
+        let [f0, f1] = w.faces();
+        if t > -0.5 && t < l + 0.5 && [0.0, f0, f1].iter().any(|f| (off - f).abs() <= ON) {
+            out.push((p, u));
+        }
+    }
+    let layer = &ed.tool.layer;
+    for (a, b) in layer.grids.iter().map(|g| (g.1, g.2)).chain(layer.refs.iter().map(|r| (r.0, r.1))) {
+        let d = b - a;
+        if d.len() > 1e-6 && ((p - a).cross(d) / d.len()).abs() <= ON {
+            out.push((p, d));
+        }
+    }
+    out
+}
+
 /// The plan point `cursor` of a drag of grip `g` under the direction aids (the 3D view drags the
-/// same grips): None when no aid applies or one is switched off. `r` is the capture radius, m.
+/// same grips): None when no aid applies or one is switched off. `r` is the capture radius, m;
+/// `on` the point of a line the cursor was on, `grid` the step of the free drag (0: none).
 pub fn aim_point(
     ed: &crate::editor::Editor,
     g: &Grip,
     cursor: V2,
     r: f64,
     hold: &mut crate::angle_aid::Aim,
+    on: Option<V2>,
+    grid: f64,
 ) -> Option<V2> {
     let t = &ed.tool;
     if t.no_snap || t.ortho_flip {
@@ -2168,7 +2199,8 @@ pub fn aim_point(
         r,
     )?;
     *hold = crate::angle_aid::Aim { axis, step };
-    Some(p)
+    let lines = on.map_or(vec![], |q| lines_at(ed, q));
+    Some(crate::angle_aid::settle(from, p, &lines, grid, r))
 }
 
 /// The point the direction aids put the dragged grip on, with the axis; None leaves the snap answer.
@@ -2184,7 +2216,7 @@ fn pulled(
     }
     let (from, own, bases) = aim_frame(ed, g)?;
     let to = ed.grip.cursor?;
-    crate::angle_aid::pull(
+    let (p, axis, step) = crate::angle_aid::pull(
         from,
         to,
         &bases,
@@ -2194,7 +2226,19 @@ fn pulled(
         t.ortho,
         crate::angle_aid::step_deg(),
         t.radius,
-    )
+    )?;
+    // the ray keeps the direction; the line or the grid the snap found gives the length on it
+    let lines = sn.filter(|s| crate::angle_aid::on_line(s.kind)).map_or(vec![], |s| {
+        let mut ls = lines_at(ed, s.p);
+        let across = to - s.p;
+        // a curve or an underlay line: its tangent, square to the way from the cursor to it
+        if ls.is_empty() && across.len() > 1e-9 {
+            ls.push((s.p, v2(-across.y, across.x)));
+        }
+        ls
+    });
+    let grid = if t.grid_on { t.grid } else { 0.0 };
+    Some((crate::angle_aid::settle(from, p, &lines, grid, t.radius), axis, step))
 }
 
 /// Moves the active grip to the chosen snap candidate and refreshes preview and dimensions.

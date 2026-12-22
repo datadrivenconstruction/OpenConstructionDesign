@@ -57,6 +57,21 @@ pub(super) fn extras(db: &Connection, level: i64) -> Result<BTreeMap<i64, (bool,
     Ok(out)
 }
 
+impl DimSpec {
+    /// Both are linear dimensions drawn on one line: `merge_dims` joins only such.
+    pub fn on_line_of(&self, o: &DimSpec) -> bool {
+        self.kind == DimKind::Linear
+            && o.kind == DimKind::Linear
+            && self.level == o.level
+            && (self.side < 0.0) == (o.side < 0.0)
+            && (self.offset - o.offset).abs() <= 1e-9
+            && self.tier == o.tier
+            && (self.dir.0 - o.dir.0).abs() <= 1e-9
+            && (self.dir.1 - o.dir.1).abs() <= 1e-9
+            && self.refs.get(2) == o.refs.get(2)
+    }
+}
+
 /// How the text of a tag stands: level, along the element it tags, or upright.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TagOrient {
@@ -247,11 +262,22 @@ impl Model {
         })
     }
 
+    /// The hand offset of row `id` as stored (an elbow or a text shift); `None`: no such row.
+    fn hand_pair(&self, id: i64, kind: &str) -> Result<Option<Option<P>>, Error> {
+        let sql = format!("SELECT annot_ex, annot_ey FROM dim WHERE id=?1 AND {kind}");
+        let row: Option<(Option<f64>, Option<f64>)> =
+            self.db.query_row(&sql, [id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+        Ok(row.map(|(x, y)| x.zip(y)))
+    }
+
     /// Bends the leader of tag `id` at `elbow` (offset from the host point); `None` straightens
     /// it. A bent leader is drawn, so the tag gets one.
     pub fn set_tag_elbow(&mut self, id: i64, elbow: Option<P>) -> Result<(), Error> {
         if elbow.is_some_and(|e| !finite(e)) {
             return Err(Error::Invalid("tag elbow must be finite".into()));
+        }
+        if self.hand_pair(id, "kind='tag'")? == Some(elbow) {
+            return Ok(());
         }
         self.op("tag_elbow", |db| {
             let inv = Inv::default().restore(db, "dim", "id", id)?;
@@ -305,6 +331,11 @@ impl Model {
             let specs = plan_tags_without(&self.db, *lv, &hosts, false, &skip)?;
             rows.extend(list.iter().map(|x| x.0).zip(specs));
         }
+        // a tag already where the program puts it is not an edit
+        let by_hand = hand_ids(&self.db)?;
+        rows.retain(|(id, s)| {
+            by_hand.contains(id) || all.get(id).is_none_or(|o| o.offset != s.offset || o.leader != s.leader)
+        });
         if rows.is_empty() {
             return Ok(0);
         }
@@ -378,22 +409,21 @@ impl Model {
 
     /// Sets how the text of the tags `ids` stands, one operation; the count that changed.
     pub fn set_tag_orient(&mut self, ids: &[i64], to: TagOrient) -> Result<usize, Error> {
-        let ids: BTreeSet<i64> = ids.iter().copied().collect();
+        let ids: BTreeSet<i64> = {
+            let mut st = self.db.prepare_cached("SELECT id FROM dim WHERE kind='tag' AND COALESCE(annot_rot,0)<>?1")?;
+            let other: BTreeSet<i64> = st.query_map([to.code()], |r| r.get(0))?.collect::<Result<_, _>>()?;
+            ids.iter().copied().filter(|i| other.contains(i)).collect()
+        };
+        if ids.is_empty() {
+            return Ok(0);
+        }
         self.op("tag_orient", |db| {
             let mut inv = Inv::default();
-            let mut n = 0;
             for id in &ids {
-                let now: Option<i64> = db
-                    .query_row("SELECT COALESCE(annot_rot,0) FROM dim WHERE id=?1 AND kind='tag'", [id], |r| r.get(0))
-                    .optional()?;
-                if !matches!(now, Some(c) if c != to.code()) {
-                    continue;
-                }
                 inv = inv.restore(db, "dim", "id", *id)?;
                 db.execute("UPDATE dim SET annot_rot=?2 WHERE id=?1", params![id, to.code()])?;
-                n += 1;
             }
-            Ok((n, *ids.iter().next().unwrap_or(&0), inv))
+            Ok((ids.len(), *ids.iter().next().unwrap_or(&0), inv))
         })
     }
 
@@ -419,6 +449,9 @@ impl Model {
     pub fn set_dim_text(&mut self, id: i64, text: Option<P>) -> Result<(), Error> {
         if text.is_some_and(|t| !finite(t)) {
             return Err(Error::Invalid("dimension text shift must be finite".into()));
+        }
+        if self.hand_pair(id, "kind<>'tag'")? == Some(text) {
+            return Ok(());
         }
         self.op("dim_text", |db| {
             let inv = Inv::default().restore(db, "dim", "id", id)?;
@@ -494,13 +527,7 @@ impl Model {
         if first == second || s1.kind != DimKind::Linear || s2.kind != DimKind::Linear {
             return bad("two different linear dimensions are needed");
         }
-        if s1.level != s2.level
-            || (s1.side < 0.0) != (s2.side < 0.0)
-            || (s1.offset - s2.offset).abs() > 1e-9
-            || s1.tier != s2.tier
-            || (s1.dir.0 - s2.dir.0).abs() > 1e-9
-            || (s1.dir.1 - s2.dir.1).abs() > 1e-9
-        {
+        if !s1.on_line_of(&s2) {
             return bad("the dimensions are not on one line");
         }
         let ((a1, b1), (a2, b2)) = (
@@ -521,14 +548,9 @@ impl Model {
         } else {
             return bad("the dimensions share no point");
         };
-        let base = match (s1.refs.get(2), s2.refs.get(2)) {
-            (Some(x), Some(y)) if x == y => Some(*x),
-            (None, None) => None,
-            _ => return bad("the dimensions hang on different lines"),
-        };
         let mut m = s1.clone();
         m.refs = vec![ends.0, ends.1];
-        m.refs.extend(base);
+        m.refs.extend(s1.refs.get(2).copied());
         self.op("dim_merge", |db| {
             let mut inv = Inv::default().restore(db, "dim", "id", first)?;
             inv = inv.restore(db, "dim", "id", second)?;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 use super::*;
-use crate::modify_tools::dims::{prims, DimSel, Prim};
+use crate::modify_tools::dims::{label_of, prims, shown, DimSel, Prim};
 use crate::modify_tools::tests::walls;
 use ddc_model::{DimGeom, DimKind, DimRef, DimSpec, OpeningSpec, TagHost};
 
@@ -233,4 +233,97 @@ fn a_witness_point_is_added_where_clicked_and_removed_again() {
     ed.reload().unwrap();
     let DimGeom::Linear(l) = ed.model.dims(ed.level).unwrap().remove(0).geom else { panic!() };
     assert!(l.base.y < 0.0);
+}
+
+/// Two chains share a witness point; the other chain has the lower id. The point joins the piece
+/// of its own line and the other chain stays whole.
+#[test]
+fn a_witness_point_leaves_its_own_line_and_not_another_chain_with_the_same_point() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let add = |ed: &mut Editor, x0: f64, x1: f64, offset: f64| {
+        let s = DimSpec {
+            level: ed.level,
+            kind: DimKind::Linear,
+            refs: vec![DimRef::Point((x0, 0.0)), DimRef::Point((x1, 0.0))],
+            dir: (1.0, 0.0),
+            side: -1.0,
+            offset,
+            tier: -1,
+            auto: false,
+        };
+        ed.run_op(OpFn(Arc::new(move |m| m.add_dim(&s).map(|_| ())))).unwrap();
+        ed.model.dims(ed.level).unwrap().iter().map(|d| d.id).max().unwrap()
+    };
+    let far = add(&mut ed, 2.0, 9.0, 2.0);
+    let left = add(&mut ed, 0.0, 2.0, 0.8);
+    let right = add(&mut ed, 2.0, 6.0, 0.8);
+    assert!(far < left && left < right);
+    let mut s = DimSel { id: Some(right), ..Default::default() };
+    assert_eq!(s.remove_point(&mut ed, v2(2.0, 0.0)), Ok(true));
+    let all = ed.model.dims(ed.level).unwrap();
+    let value = |id: i64| all.iter().find(|d| d.id == id).map(|d| d.geom.value());
+    assert!((value(right).unwrap() - 6.0).abs() < 1e-9);
+    assert!((value(far).unwrap() - 7.0).abs() < 1e-9, "the other chain is untouched");
+    assert_eq!(value(left), None);
+}
+
+/// A drag of the value text leaves the line in the picture where it is, a drag of a measured
+/// point too; only a drag of the line moves the line.
+#[test]
+fn the_picture_of_a_text_drag_keeps_the_dimension_line() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let id = linear(&mut ed);
+    let mut s = DimSel::default();
+    let c0 = label(&ed, id);
+    assert!(s.press(&mut ed, c0, 0.1, false));
+    let by = v2(1.2, -0.7);
+    s.moved(c0 + by);
+    let a = s.current(&ed).unwrap();
+    let line = |g: &DimGeom| match g {
+        DimGeom::Linear(l) => l.line(0.0),
+        _ => panic!(),
+    };
+    let g = shown(&a, &s);
+    assert_eq!(line(&g), line(&a.geom));
+    assert!((label_of(&g).unwrap() - (c0 + by)).len() < 1e-9, "the text is under the pointer");
+    assert!(s.escape());
+    // the line itself
+    assert!(s.press(&mut ed, v2(1.0, -0.8), 0.1, false));
+    assert!(!s.text);
+    s.moved(v2(1.0, -1.3));
+    let (p, q) = (line(&shown(&a, &s)).0, line(&a.geom).0);
+    assert!((p - (q + v2(0.0, -0.5))).len() < 1e-9, "{p:?} from {q:?}");
+}
+
+/// The annotations of a level are read from the file once per change, not in every frame for
+/// every selected tag.
+#[test]
+fn selected_annotations_of_another_level_are_read_once_per_change() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (d1, d2) = room(&mut ed);
+    let (a, b) = (tag(&mut ed, d1), tag(&mut ed, d2));
+    let id = linear(&mut ed);
+    let lv = ed.level;
+    ed.run_op(OpFn(Arc::new(|m| m.add_level("Upper", 3.0).map(|_| ())))).unwrap();
+    let up = ed.levels().into_iter().find(|l| l.0 != lv).unwrap().0;
+    ed.set_level(up);
+    assert_ne!(ed.level, lv);
+    ed.selection.clear();
+    let mut s = TagSel { ids: vec![a, b], level: Some(lv), ..Default::default() };
+    let d = DimSel { id: Some(id), level: Some(lv), ..Default::default() };
+    let reads = |ed: &Editor| ed.ann_memo.lock().unwrap().reads;
+    let before = reads(&ed);
+    for _ in 0..5 {
+        s.sync(&ed);
+        assert!(s.tag(&ed, a).is_some() && s.tag(&ed, b).is_some() && d.current(&ed).is_some());
+        assert!(s.hit(&ed, v2(-50.0, -50.0), 0.1).is_none());
+    }
+    assert_eq!(s.ids, vec![a, b], "tags of the level of the view stay selected");
+    assert_eq!(reads(&ed) - before, 2, "the tags once, the dimensions once");
+    // a change is seen at once
+    let mut gone = TagSel { ids: vec![b], ..s.clone() };
+    assert_eq!(gone.delete(&mut ed), Ok(true));
+    assert!(s.tag(&ed, b).is_none());
+    s.sync(&ed);
+    assert_eq!(s.ids, vec![a]);
 }
