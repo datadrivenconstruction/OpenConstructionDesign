@@ -1,7 +1,7 @@
 {
  "api.cmd.room_loads": "Heiz- und Kühllast jedes Raums berechnen und in die Räume schreiben",
  "cmd.mep.room_loads": "Raumlasten",
- "cmd.mep.room_loads.desc": "Berechnet die Heiz- und Kühllast jedes Raums aus Wänden, Fenstern, Dach, Boden, Luft und Personen und schreibt sie als Raumparameter.",
+ "cmd.mep.room_loads.desc": "Öffnet das Fenster, in dem die Heiz- und Kühllast jedes Raums aus Wänden, Fenstern, Dach, Boden, Luft und Personen berechnet wird. Berechnet und geschrieben wird erst, wenn Sie „Raumlasten berechnen“ drücken.",
  "room_loads.run": "Raumlasten berechnen",
  "room_loads.run_tip": "Heizen und Kühlen jedes Raums aus der Modellgeometrie und diesen Auslegungswerten; ein Rückgängig-Schritt",
  "room_loads.intro": "Die Lasten werden aus den echten Wänden, Fenstern und der Ausrichtung jedes Raums ermittelt und in die Räume geschrieben, damit Listen und Beschriftungen sie zeigen.",
