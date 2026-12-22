@@ -339,6 +339,8 @@ impl<T> Job<T> {
             eta: Eta::default(),
             #[cfg(target_arch = "wasm32")]
             deferred: None,
+            #[cfg(target_arch = "wasm32")]
+            stepper: None,
         };
         (job, tx)
     }
