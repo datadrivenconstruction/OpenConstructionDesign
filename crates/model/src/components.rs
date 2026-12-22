@@ -412,6 +412,8 @@ pub struct CompScene {
     pub meshes: Vec<Arc<Mesh>>,
     /// Material of every part of `meshes[k]`, indexed like `Mesh::face_of`.
     pub materials: Vec<Vec<String>>,
+    /// Colour the family gives each part, 0xRRGGBB, indexed the same; none: the material's.
+    pub colors: Vec<Vec<Option<u32>>>,
     /// Coarser pictures of `meshes[k]` (plants only): mesh, its materials per part and the
     /// error against the full body in metres, finest first.
     pub lods: Vec<Vec<(Arc<Mesh>, Vec<String>, f64)>>,
@@ -960,6 +962,7 @@ pub(crate) fn drop_hosted(db: &Connection, inv: Inv, col: &str, id: i64) -> Resu
 /// Family by text within an open transaction (import): same name and text yields the existing one,
 /// same name with different text yields a new name "Name (2)".
 pub fn family_into(db: &Connection, def: &str) -> Result<i64, Error> {
+    let def = &*ddc_geom::component::name::canon(def);
     let f = Family::parse(def).map_err(fam_err)?;
     let mut name = f.name.clone();
     for k in 2.. {
@@ -1805,6 +1808,7 @@ impl Model {
                 scene.simplified.push(j.fam.name.clone());
             }
             scene.materials.push(b.parts.iter().map(|p| p.material.clone()).collect());
+            scene.colors.push(b.parts.iter().map(|p| p.color).collect());
             scene.lods.push(coarser(&j.fam, &j.r, j.lod, &b));
             scene.meshes.push(Arc::new(b.mesh));
             mesh_of.push(Some(scene.meshes.len() - 1));
@@ -2162,6 +2166,7 @@ pub(crate) fn reload_into(
     def: &str,
     overwrite: bool,
 ) -> Result<(Inv, usize), Error> {
+    let def = &*ddc_geom::component::name::canon(def);
     let mut inv = Inv::default()
         .restore(db, "comp_family", "id", id)?
         .delete("comp_type", "family", id)

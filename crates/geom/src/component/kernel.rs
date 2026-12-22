@@ -400,7 +400,7 @@ impl Own {
 
 impl Kernel for Own {
     fn statement(&self, name: &str, op: &SolidOp, lod: Lod) -> Result<String, String> {
-        if !name.chars().all(|c| c.is_alphanumeric() || c == '_') || name.is_empty() {
+        if !name.chars().all(super::name::continues) || name.is_empty() {
             return Err(format!("bad solid name '{name}'"));
         }
         if !op.frame.is_valid() {

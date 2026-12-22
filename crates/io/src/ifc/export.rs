@@ -104,6 +104,12 @@ struct Ctx {
     mat_spec: BTreeMap<String, ddc_model::MaterialSpec>,
     mat_look: BTreeMap<String, ddc_model::material_look::Resolved>,
     mat_ent: BTreeMap<String, u32>,
+    /// IfcSurfaceStyle of a family body by material name and colour.
+    part_styles: BTreeMap<(String, u32), u32>,
+    /// Material definition of every family body: IfcRepresentationMap -> IfcMaterial or a set.
+    comp_finish: HashMap<u32, u32>,
+    /// Sets of part materials by the names in them.
+    mat_sets: BTreeMap<Vec<(String, String)>, u32>,
     /// Context of the material style representations.
     mat_ctx: u32,
     /// Quantity set entity -> its name, and (product, set name) of every set written, so the
@@ -446,6 +452,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         elem_parts: BTreeMap::new(),
         mat_spec: matdef::load(model)?,
         mat_look: matdef::looks(model)?,
+        part_styles: BTreeMap::new(),
+        comp_finish: HashMap::new(),
+        mat_sets: BTreeMap::new(),
         mat_ent: BTreeMap::new(),
         mat_ctx: 0,
         qto_name: HashMap::new(),
@@ -1592,6 +1601,7 @@ fn components(
     let label = |v: &str| format!("IFCLABEL({})", text(v));
     let ftext = |v: &str| format!("IFCTEXT({})", text(v));
     let num = |v: f64| format!("{v:?}");
+    let mut finishes: BTreeMap<u32, Vec<(i64, u32)>> = BTreeMap::new();
     // components are exported at the detail the 3D view shows
     let lod = model.view_lod(ddc_model::ViewKey::ThreeD).unwrap_or(ddc_model::Lod::Medium);
     for w in rows {
@@ -1614,47 +1624,9 @@ fn components(
             Some(&m) => m,
             None => {
                 let exact = if plant { None } else { fam.exact_bodies(&res, lod) };
-                if let Some(rep) = exact.and_then(|(ex, rest)| family_exact::body(c, g, &ex, &built.mesh, &rest)) {
-                    let o = c.point3(0.0, 0.0, 0.0);
-                    let ax = c.axis3(o, None);
-                    let m = c.s.add("IFCREPRESENTATIONMAP", &[r(ax), r(rep)]);
-                    maps.insert(key, m);
-                    m
-                } else {
-                let mesh = &built.mesh;
-                let coords = mesh
-                    .positions
-                    .iter()
-                    .map(|p| reals(&[p.x, p.y, p.z]))
-                    .collect::<Vec<_>>()
-                    .join(",");
-                let pts =
-                    c.s.add("IFCCARTESIANPOINTLIST3D", &[format!("({coords})"), s(NONE)]);
-                let idx = mesh
-                    .triangles
-                    .iter()
-                    .map(|t| format!("({},{},{})", t[0] + 1, t[1] + 1, t[2] + 1))
-                    .collect::<Vec<_>>()
-                    .join(",");
-                let fs = c.s.add(
-                    "IFCTRIANGULATEDFACESET",
-                    &[r(pts), s(NONE), s(".T."), format!("({idx})"), s(NONE)],
-                );
-                let rep = c.s.add(
-                    "IFCSHAPEREPRESENTATION",
-                    &[
-                        r(g.body_ctx),
-                        text("Body"),
-                        text("Tessellation"),
-                        list(&[fs]),
-                    ],
-                );
-                let o = c.point3(0.0, 0.0, 0.0);
-                let ax = c.axis3(o, None);
-                let m = c.s.add("IFCREPRESENTATIONMAP", &[r(ax), r(rep)]);
+                let m = family_exact::map(c, g, exact, &built);
                 maps.insert(key, m);
                 m
-                }
             }
         };
         let (wx, wy, wz, wr) = (w.world[0], w.world[1], w.world[2] - elev, w.world[3]);
@@ -1805,6 +1777,9 @@ fn components(
             let pset = c.rooted("IFCPROPERTYSET", "comp-plant-pset", w.id, "DDC_Vegetation", &[list(&ps)]);
             c.rel("IFCRELDEFINESBYPROPERTIES", "comp-plant-rel", w.id, &[list(&[ent]), r(pset)]);
         }
+        if let Some(&def) = c.comp_finish.get(&map) {
+            finishes.entry(def).or_default().push((w.id, ent));
+        }
         let t = types.entry(w.ctype).or_default();
         t.members.push(ent);
         // the type shows its own values: the map of an instance without overrides
@@ -1813,6 +1788,10 @@ fn components(
         }
         ents.insert(w.id, ent);
         out.push(ent);
+    }
+    for (def, of) in finishes {
+        let objs: Vec<u32> = of.iter().map(|x| x.1).collect();
+        c.rel("IFCRELASSOCIATESMATERIAL", "comp-mat", of[0].0, &[list(&objs), r(def)]);
     }
     Ok(())
 }

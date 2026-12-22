@@ -859,8 +859,8 @@ fn comp_src(m: &Model, plants: Lod) -> Option<CompSrc> {
             continue;
         }
         let mut rgb_of = |n: &str| comp_rgb(m, n, &mut colours);
-        let groups = comp_meshes(&cs.meshes[k], &cs.materials[k], &mut rgb_of);
-        let lods: Vec<Vec<SceneMesh>> = cs.lods[k].iter().map(|(x, mats, _)| comp_meshes(x, mats, &mut rgb_of)).collect();
+        let groups = comp_meshes(&cs.meshes[k], &cs.materials[k], &cs.colors[k], &mut rgb_of);
+        let lods: Vec<Vec<SceneMesh>> = cs.lods[k].iter().map(|(x, mats, _)| comp_meshes(x, mats, &cs.colors[k], &mut rgb_of)).collect();
         for (g, proto) in groups.into_iter().enumerate() {
             let tag = proto.tag;
             // coarser pictures of a plant, one per colour group
@@ -962,12 +962,20 @@ fn comp_rgb(m: &Model, material: &str, cache: &mut HashMap<String, [u8; 3]>) -> 
     rgb
 }
 
-/// One scene mesh per display colour of the parts of a component body.
-fn comp_meshes(mesh: &ddc_geom::mesh::Mesh, mats: &[String], rgb_of: &mut dyn FnMut(&str) -> [u8; 3]) -> Vec<SceneMesh> {
+/// One scene mesh per display colour of the parts of a component body; `own` are the colours the
+/// family gives its parts.
+fn comp_meshes(
+    mesh: &ddc_geom::mesh::Mesh,
+    mats: &[String],
+    own: &[Option<u32>],
+    rgb_of: &mut dyn FnMut(&str) -> [u8; 3],
+) -> Vec<SceneMesh> {
     let mut by: std::collections::BTreeMap<u32, Vec<usize>> = Default::default();
     for i in 0..mesh.triangles.len() {
         let part = mesh.face_of.get(i).copied().unwrap_or(0) as usize;
+        let color = own.get(part).copied().flatten().map(|c| [(c >> 16) as u8, (c >> 8) as u8, c as u8]);
         let tag = match mats.get(part) {
+            _ if color.is_some() => tag_rgb(color.unwrap_or(COMP_RGB), false),
             Some(m) if is_foliage_material(m) => ddc_render::tag_foliage(rgb_of(m)),
             Some(m) => tag_rgb(rgb_of(m), false),
             None => tag_rgb(COMP_RGB, false),

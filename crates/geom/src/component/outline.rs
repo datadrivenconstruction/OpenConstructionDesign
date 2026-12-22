@@ -99,7 +99,7 @@ pub(super) fn parse<const N: usize>(what: &str, args: &[String]) -> Result<Vec<I
                 }
             }
             _ => {
-                if v.len() < 3 || !v[0].chars().all(|c| c.is_ascii_alphanumeric() || c == '_') || !v[0].starts_with(|c: char| c.is_ascii_alphabetic()) {
+                if v.len() < 3 || !super::name::is_ident(&v[0]) {
                     return Err(bad());
                 }
                 Item::Each(v[0].clone(), ex(&v[1])?, parse::<N>(what, &v[2..])?)

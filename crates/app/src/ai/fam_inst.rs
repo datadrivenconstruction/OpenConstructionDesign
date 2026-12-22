@@ -112,8 +112,13 @@ pub(super) fn instance_values(c: &Core, ctype: &ElRef, o: &J) -> Result<Vec<(Str
         .ok_or_else(|| format!("no family type {id}"))?;
     let fam = c.ed.model.family(fid).map_err(|e| e.to_string())?;
     let tv = c.ed.model.comp_type_values(id).map_err(|e| e.to_string())?;
+    for x in &mut out {
+        if let Some(p) = fam.param_shown(&x.0) {
+            x.0 = p.name.clone();
+        }
+    }
     fam.resolve(&tv, &out).map_err(|e| {
-        let list: Vec<&str> = fam.params.iter().filter(|p| p.instance && p.formula.is_none()).map(|p| p.name.as_str()).collect();
+        let list: Vec<&str> = fam.params.iter().filter(|p| p.instance && p.formula.is_none()).map(|p| fam.label(&p.name)).collect();
         let takes = if list.is_empty() { "it has no instance parameter".to_string() } else { format!("instance parameters: {}", list.join(", ")) };
         format!("values of family {}: {e}; {takes}", fmt::text(&fam.name))
     })?;

@@ -60,6 +60,8 @@ impl Lod {
 pub struct Part {
     pub name: String,
     pub material: String,
+    /// Colour the family gives this body, 0xRRGGBB; none: the material's.
+    pub color: Option<u32>,
     /// Exact body volume (for a cut, the subtracted volume).
     pub volume: f64,
     pub void: bool,
@@ -1814,6 +1816,7 @@ impl Family {
                 parts.push(Part {
                     name: s.name.clone(),
                     material: s.material.as_ref().map(|m| r.material_name(m)).unwrap_or_default(),
+                    color: r.own_color(s)?,
                     volume: 0.0,
                     void: s.void,
                     visible: false,
@@ -1883,6 +1886,7 @@ impl Family {
             parts.push(Part {
                 name: s.name.clone(),
                 material,
+                color: r.own_color(s)?,
                 volume: v,
                 void: s.void,
                 visible,
@@ -1926,6 +1930,7 @@ impl Family {
             parts.push(Part {
                 name: g.name.clone(),
                 material,
+                color: g.parts.first().and_then(of).map(|s| r.own_color(s)).transpose()?.flatten(),
                 volume: v,
                 void: false,
                 visible,

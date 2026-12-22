@@ -306,7 +306,7 @@ fn types_module(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, f: &Family, ty: Op
         |r, c| {
             let p = &f.params[r];
             match c {
-                0 => Cell::text(p.name.clone()),
+                0 => Cell::text(f.label(&p.name).to_string()),
                 1 => Cell::muted(super::param_editor::value_text(p.kind, value_of(f, ty, &p.name, &p.default)))
                     .with_tip(super::param_editor::kind_label_l(ru, p.kind)),
                 _ if p.formula.is_some() => Cell::muted(mark.clone()).with_tip(tip.clone()),

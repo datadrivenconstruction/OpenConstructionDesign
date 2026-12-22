@@ -174,6 +174,9 @@ pub mod family_coverage;
 pub mod family_range;
 pub mod family_fidelity;
 mod family_params;
+mod family_names;
+#[cfg(test)]
+mod family_names_tests;
 mod family_edit;
 mod fastload;
 mod file;

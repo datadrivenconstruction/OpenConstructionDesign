@@ -210,7 +210,7 @@ impl Model {
                 .or_else(|| own.iter().find(|v| v.0 == p.name).map(|v| value_text(&v.1)))
                 .or_else(|| Some(value_text(&p.default)));
                 ParamRow {
-                    name: p.name.clone(),
+                    name: f.label(&p.name).to_string(),
                     kind,
                     unit: unit.into(),
                     instance: p.instance,
@@ -364,7 +364,17 @@ impl Model {
     /// type value reaches. A computed or column value is refused with the reason.
     pub fn elem_set(&mut self, table: &str, id: i64, name: &str, value: &str, scope: &Scope) -> Result<(), Error> {
         let rows = self.elem_params(table, id)?;
-        let Some(row) = rows.iter().find(|r| r.name == name) else {
+        // a family parameter answers to its identifier too
+        let labelled = || -> Option<String> {
+            let c = self.family_comp(table, id).ok()??;
+            let f = self.family(self.comp_family_id(self.component(c).ok()?.ctype).ok()?).ok()?;
+            f.param_shown(name).map(|p| f.label(&p.name).to_string())
+        };
+        let found = rows.iter().find(|r| r.name == name).or_else(|| {
+            let n = labelled()?;
+            rows.iter().find(|r| r.name == n)
+        });
+        let Some(row) = found else {
             return Err(Error::Invalid(format!("{table} {id} has no parameter '{name}'")));
         };
         match row.origin {
@@ -385,7 +395,10 @@ impl Model {
                 let comp = self.family_comp(table, id)?.expect("family row has a component");
                 let spec = self.component(comp)?;
                 let f = self.family(self.comp_family_id(spec.ctype)?)?;
-                let p = f.param(name).expect("row of the family");
+                let p = f
+                    .param_shown(name)
+                    .ok_or_else(|| Error::Invalid(format!("family {} has no parameter '{name}'", f.name)))?;
+                let name = p.name.as_str();
                 let v = family_value(p.kind, value)?;
                 if p.instance {
                     let mut s: CompSpec = spec;

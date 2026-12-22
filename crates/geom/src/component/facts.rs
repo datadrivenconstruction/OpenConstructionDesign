@@ -368,7 +368,7 @@ fn print(f: &Family, r: &Resolved, lod: Lod) -> Result<(u64, usize), String> {
     };
     pts(&b.mesh, &mut h);
     for p in &b.parts {
-        (&p.name, &p.material, p.visible, p.void).hash(&mut h);
+        (&p.name, &p.material, p.color, p.visible, p.void).hash(&mut h);
         n(p.volume * 1e3, &mut h);
     }
     for (p, q) in &b.plan {

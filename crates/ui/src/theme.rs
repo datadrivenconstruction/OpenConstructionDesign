@@ -227,12 +227,15 @@ pub fn install_fonts(ctx: &egui::Context) -> bool {
 pub fn install_fonts_for(ctx: &egui::Context, face: UiFont) -> bool {
     let id = egui::Id::new("ddc.fonts");
     // the script fallbacks follow the interface language: a language switch reinstalls only when
-    // its font set differs
-    let key = (face, crate::i18n_fonts::set_key(crate::i18n::current()));
+    // its font set differs; a text in another script adds its face
+    let lang = crate::i18n::current();
+    let key = (face, crate::i18n_fonts::full_key(lang, crate::i18n_fonts::extra(ctx)));
     if ctx.data(|d| d.get_temp::<(UiFont, u16)>(id)) == Some(key) {
         return true;
     }
-    ctx.set_fonts(font_definitions_for(face));
+    let mut fd = font_definitions_for_lang(face, lang);
+    crate::i18n_fonts::add_extra(&mut fd, key.1);
+    ctx.set_fonts(fd);
     ctx.data_mut(|d| d.insert_temp(id, key));
     ctx.request_discard("ddc fonts installed");
     false

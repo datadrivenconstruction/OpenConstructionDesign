@@ -131,7 +131,7 @@ pub(super) fn write(
             if let Some(v) = measure(p.kind, num, txt) {
                 props.push(c.s.add(
                     "IFCPROPERTYSINGLEVALUE",
-                    &[text(&p.name), s(NONE), v, s(NONE)],
+                    &[text(fam.label(&p.name)), s(NONE), v, s(NONE)],
                 ));
             }
         }
