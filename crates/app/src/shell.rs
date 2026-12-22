@@ -98,6 +98,8 @@ mod i18n_lint;
 #[cfg(test)]
 mod start_card_tests;
 #[cfg(test)]
+mod nav_space_tests;
+#[cfg(test)]
 mod undo_toast_tests;
 #[cfg(test)]
 mod dock_place_tests;
