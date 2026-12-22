@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 use super::saved::{apply_spec, sel_from_key, sel_key, spec_of};
-use super::scene::{build, cat_index, fp, tag_category, Deco};
+use super::scene::{build, cat_index, fp, on_screen, tag_category, Deco};
 use super::*;
 use crate::editor::Editor;
 use ddc_render::glam::{Mat4, Vec3};
@@ -377,12 +377,13 @@ fn caps_cached_per_box_and_scene_and_theme() {
 
 /// Steps the fills until they are those of the box.
 fn settle(d: &mut Deco, ed: &Editor, bx: ddc_render::Aabb) {
-    for _ in 0..5000 {
+    // bounded by steps, not by time: the background computation is waited for
+    for _ in 0..2000 {
         d.step_caps(ed, Some(bx), [[9, 9, 9]; 7], false);
         if !d.caps_stale {
             return;
         }
-        std::thread::sleep(std::time::Duration::from_millis(1));
+        d.join_job();
     }
     panic!("fills never finished");
 }
@@ -421,25 +422,31 @@ fn a_drag_over_a_heavy_model_keeps_the_fills_on_the_face() {
 }
 
 #[test]
+fn a_jump_of_the_box_never_shows_the_old_section_on_the_new_plane() {
+    let ed = Editor::new_in_memory().unwrap();
+    let mut d = Deco::default();
+    d.set_base(&ed, base_scene());
+    settle(&mut d, &ed, aabb([-1.0, -1.0, -1.0], [5.0, 5.0, 1.5]));
+    d.test_budget_ms = Some(0.0);
+    d.cost_ms = 100.0;
+    // a saved view or a typed value: no handle is held
+    let far = aabb([-1.0, -1.0, -1.0], [5.0, 5.0, 2.0]);
+    d.step_caps(&ed, Some(far), [[9, 9, 9]; 7], false);
+    assert_eq!((caps_at(&d, 2.0), caps_at(&d, 1.5)), (0, 0));
+    settle(&mut d, &ed, far);
+    assert_eq!(caps_at(&d, 2.0), 3);
+}
+
+#[test]
 fn only_the_moved_face_is_cut_again() {
     let ed = Editor::new_in_memory().unwrap();
     let mut d = Deco::default();
     d.set_base(&ed, base_scene());
     settle(&mut d, &ed, aabb([0.15, -1.0, -1.0], [5.0, 5.0, 1.5]));
-    let side = |d: &Deco| {
-        d.cached_caps()
-            .unwrap()
-            .iter()
-            .find(|(_, m)| m.positions.iter().all(|p| (p[0] - 0.15).abs() < 1e-5))
-            .map(|c| c.1.clone())
-            .expect("the side face is filled")
-    };
-    let before = side(&d);
+    let before = d.cuts;
     settle(&mut d, &ed, aabb([0.15, -1.0, -1.0], [5.0, 5.0, 2.0]));
-    assert!(
-        Arc::ptr_eq(&before, &side(&d)),
-        "an unmoved face keeps its fill"
-    );
+    // the wall and the two columns under the moved face, nothing under the side face
+    assert_eq!(d.cuts - before, 3);
     assert_eq!(caps_at(&d, 2.0), 3);
 }
 
@@ -510,10 +517,12 @@ fn a_crashed_computation_is_not_taken_as_nothing_to_fill() {
         vec![0, 5, 6],
         "the wall and both columns are reported"
     );
+    d.step_caps(&ed, None, [[9, 9, 9]; 7], false);
+    assert!(d.unfilled().is_empty(), "no box, nothing to report");
 }
 
 #[test]
-fn a_box_with_a_tiny_gap_is_filled_and_an_open_sheet_is_reported() {
+fn a_box_with_a_tiny_gap_is_filled_and_an_open_body_is_reported() {
     let ed = Editor::new_in_memory().unwrap();
     // one side of the box stands 0.2 mm off its corner; the sheet is a single face
     let mut gapped = cube(1, 0, [0.0, 0.0, 0.0], [4.0, 2.0, 3.0]);
@@ -526,8 +535,11 @@ fn a_box_with_a_tiny_gap_is_filled_and_an_open_sheet_is_reported() {
     gapped.triangles[5] = [off, off + 2, off + 3];
     let mut sheet = cube(2, 0, [0.0, 3.0, 0.0], [4.0, 4.0, 3.0]);
     sheet.triangles = sheet.triangles[4..6].to_vec();
+    // a box without one side is a broken body
+    let mut broken = cube(3, 0, [0.0, 5.0, 0.0], [4.0, 6.0, 3.0]);
+    broken.triangles.drain(4..6);
     let mut d = Deco::default();
-    d.set_base(&ed, Scene::new(vec![gapped, sheet]));
+    d.set_base(&ed, Scene::new(vec![gapped, sheet, broken]));
     settle(&mut d, &ed, aabb([-1.0, -1.0, -1.0], [5.0, 5.0, 1.5]));
     let filled: Vec<u32> = d
         .cached_caps()
@@ -536,7 +548,11 @@ fn a_box_with_a_tiny_gap_is_filled_and_an_open_sheet_is_reported() {
         .map(|(_, m)| m.element)
         .collect();
     assert_eq!(filled, vec![1]);
-    assert_eq!(d.unfilled(), vec![2]);
+    assert_eq!(d.unfilled(), vec![3]);
+    let mut nav = Nav::default();
+    assert_eq!(on_screen(&nav, &ed, d.unfilled()), vec![3]);
+    nav.temp = Some(TempCats::Hide(["wall".to_string()].into()));
+    assert!(on_screen(&nav, &ed, d.unfilled()).is_empty());
 }
 
 #[test]
@@ -587,12 +603,12 @@ fn a_layered_wall_with_a_door_is_cut_in_the_colours_of_its_materials() {
         [70, 0, 0],
     ];
     let bx = aabb([-2.0, -2.0, -1.0], [8.0, 2.0, 1.0]);
-    for _ in 0..5000 {
+    for _ in 0..2000 {
         d.step_caps(&ed, Some(bx), poche, false);
         if !d.caps_stale {
             break;
         }
-        std::thread::sleep(std::time::Duration::from_millis(1));
+        d.join_job();
     }
     let gfx = crate::view_gfx_ui::layer(&ed, ddc_model::ViewKey::ThreeD);
     let caps = d.cached_caps().unwrap();
@@ -623,6 +639,60 @@ fn a_layered_wall_with_a_door_is_cut_in_the_colours_of_its_materials() {
         ed.sel_of_element(m.element),
         Some(crate::editor::Sel::Opening(_))
     )));
+}
+
+#[test]
+fn the_fills_end_where_the_box_ends_them() {
+    let ed = Editor::new_in_memory().unwrap();
+    let mut d = Deco::default();
+    d.set_base(&ed, base_scene());
+    let b = aabb([-1.0, -1.0, -1.0], [2.0, 5.0, 1.5]);
+    settle(&mut d, &ed, b);
+    let caps = d.cached_caps().unwrap();
+    assert!(!caps.is_empty());
+    for p in caps.iter().flat_map(|(_, m)| &m.positions) {
+        assert!(p[0] <= 2.0 + 1e-3 && p[2] <= 1.5 + 1e-3, "{p:?}");
+    }
+}
+
+#[test]
+fn a_new_material_colour_reaches_the_fills_without_a_new_scene() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let layer = ddc_model::walls::LayerSpec {
+        material: "brick".into(),
+        thickness: 0.25,
+    };
+    let wall_type = ed.model.add_wall_type("Painted", &[layer]).unwrap();
+    ed.model
+        .add_wall(&ddc_model::walls::WallSpec {
+            a: (0.0, 0.0),
+            b: (6.0, 0.0),
+            level: ed.level,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type,
+            offset0: None,
+        })
+        .unwrap();
+    ed.reload().unwrap();
+    let mut d = Deco::default();
+    d.set_base(&ed, ed.scene());
+    let bx = aabb([-2.0, -2.0, -1.0], [8.0, 2.0, 1.0]);
+    settle(&mut d, &ed, bx);
+    let mut spec = ed.model.material("brick").unwrap().spec;
+    spec.color = Some(0x12_34_56);
+    ed.model.set_material("brick", &spec).unwrap();
+    settle(&mut d, &ed, bx);
+    let tags: Vec<u32> = d
+        .cached_caps()
+        .unwrap()
+        .iter()
+        .map(|(_, m)| m.tag)
+        .collect();
+    assert!(
+        tags.contains(&ddc_render::style::cap_tag([0x12, 0x34, 0x56])),
+        "{tags:x?}"
+    );
 }
 
 #[test]
@@ -743,4 +813,113 @@ fn frame_target_prefers_selection() {
     );
     assert_eq!(Nav::frame_target(None, None, Some(all), None), Some(all));
     assert_eq!(Nav::frame_target(None, None, None, None), None);
+}
+
+/// Two layers of wall, cut level: a strong contour round the wall, a thin one between the
+/// layers, hatch, all built once and left alone while nothing moves.
+fn cut_layered_wall() -> (Editor, Deco, ddc_render::Aabb) {
+    use ddc_model::walls::{LayerSpec, OpeningSpec, WallSpec};
+    let mut ed = Editor::new_in_memory().unwrap();
+    let layer = |m: &str, thickness| LayerSpec {
+        material: m.into(),
+        thickness,
+    };
+    let layers = [layer("brick", 0.25), layer("concrete", 0.15)];
+    let wall_type = ed.model.add_wall_type("Two layers", &layers).unwrap();
+    let wall = ed
+        .model
+        .add_wall(&WallSpec {
+            a: (0.0, 0.0),
+            b: (6.0, 0.0),
+            level: ed.level,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type,
+            offset0: None,
+        })
+        .unwrap();
+    let door = OpeningSpec {
+        along: 2.0,
+        width: 0.9,
+        sill: 0.0,
+        height: 2.1,
+        kind: "door".into(),
+    };
+    ed.model.add_opening(wall, &door).unwrap();
+    ed.reload().unwrap();
+    let mut d = Deco::default();
+    d.set_base(&ed, ed.scene());
+    let bx = aabb([-2.0, -2.0, -1.0], [8.0, 2.0, 1.0]);
+    settle(&mut d, &ed, bx);
+    (ed, d, bx)
+}
+
+#[test]
+fn the_cut_has_strong_outlines_thin_layer_lines_and_hatch_built_once() {
+    use crate::view3d::cutlines::{STRONG, THIN};
+    let (ed, mut d, bx) = cut_layered_wall();
+    let all = || d.lines.iter().flat_map(|(_, l)| l.iter());
+    assert!(all().any(|l| l.width == STRONG && l.step == [0.0; 3]));
+    assert!(all().any(|l| l.width == THIN));
+    assert!(all().any(|l| l.step != [0.0; 3]));
+    // the wall is 0.4 wide: nothing strong runs along the face between its layers
+    let ys: Vec<f32> = all()
+        .filter(|l| l.width == STRONG && l.a[1] == l.b[1] && l.a[2] == 1.0)
+        .map(|l| l.a[1])
+        .collect();
+    let (lo, hi) = ys
+        .iter()
+        .fold((f32::MAX, f32::MIN), |(l, h), y| (l.min(*y), h.max(*y)));
+    assert!((hi - lo - 0.4).abs() < 1e-3, "{ys:?}");
+    let built = d.line_builds;
+    for _ in 0..10 {
+        d.step_caps(&ed, Some(bx), [[9, 9, 9]; 7], false);
+    }
+    assert_eq!(d.line_builds, built, "nothing moved: nothing rebuilt");
+}
+
+/// The picture: the two materials of the wall and a dark contour at least two pixels wide.
+#[test]
+fn picture_of_a_layered_wall_with_a_door_cut() {
+    use ddc_render::headless::{render_rgba, Look};
+    let (ed, mut d, bx) = cut_layered_wall();
+    let key = d.step_caps(&ed, Some(bx), [[9, 9, 9]; 7], false);
+    let scene = d
+        .output(&ed, key, &Default::default(), 0)
+        .expect("a new scene");
+    assert!(!scene.cut_lines.is_empty());
+    // straight down on the cut
+    let mut cam = ddc_render::camera::OrbitCamera {
+        pitch: std::f32::consts::FRAC_PI_2,
+        yaw: -std::f32::consts::FRAC_PI_2,
+        ortho: true,
+        ..Default::default()
+    };
+    cam.fit(&aabb([0.0, -0.5, 0.0], [2.0, 0.5, 1.0]), 1.0);
+    let look = Look {
+        clip: Some([-2.0, -2.0, -1.0, 8.0, 2.0, 1.0]),
+        ..Default::default()
+    };
+    let img = match render_rgba(&scene, &cam, (900, 900), &look) {
+        Ok(i) => i,
+        Err(e) => return eprintln!("offscreen skipped: {e}"),
+    };
+    let dark = |p: &[u8]| p[..3].iter().all(|c| *c < 45);
+    // down the middle column: the contour crosses it in runs of at least two pixels
+    let column: Vec<bool> = (0..900)
+        .map(|y| dark(&img.rgba[(y * 900 + 450) * 4..]))
+        .collect();
+    let runs: Vec<usize> = column
+        .split(|d| !d)
+        .map(<[bool]>::len)
+        .filter(|n| *n > 0)
+        .collect();
+    assert!(runs.iter().filter(|n| **n >= 2).count() >= 2, "{runs:?}");
+    let fills: std::collections::HashSet<[u8; 3]> = (0..900)
+        .map(|y| {
+            let p = &img.rgba[(y * 900 + 450) * 4..];
+            [p[0], p[1], p[2]]
+        })
+        .collect();
+    assert!(fills.len() >= 3, "background and two materials: {fills:?}");
 }

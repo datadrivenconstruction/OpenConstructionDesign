@@ -9,6 +9,7 @@
 
 pub mod boxdrag;
 pub mod cube;
+pub(crate) mod cutlines;
 pub mod empty;
 pub mod index_job;
 pub mod overlay;

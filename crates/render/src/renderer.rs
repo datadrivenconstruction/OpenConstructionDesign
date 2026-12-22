@@ -928,6 +928,8 @@ pub struct Renderer {
     /// Point clouds: the points of the next frame and their GPU copy.
     points_next: Option<crate::points::PointFrame>,
     points: crate::points::PointPass,
+    /// Contours and hatch of the section fills of the scene.
+    cut: crate::cutlines::CutPass,
     points_drawn: u64,
     real_module: Option<(Looks, wgpu::ShaderModule)>,
     /// Extras to compile in whatever the level, for measurements.
@@ -1327,6 +1329,11 @@ impl Renderer {
             anchor_seen: 0,
             points_next: None,
             points: crate::points::PointPass::new(),
+            cut: {
+                let mut cut = crate::cutlines::CutPass::default();
+                cut.set(device, &scene.cut_lines);
+                cut
+            },
             points_drawn: 0,
             real_module: None,
             looks: None,
@@ -1572,6 +1579,7 @@ impl Renderer {
     /// New scene: only chunks with changed content are uploaded to the GPU.
     pub fn set_scene(&mut self, device: &wgpu::Device, scene: &Scene) {
         self.chunks.sync(device, scene);
+        self.cut.set(device, &scene.cut_lines);
         self.bounds = scene.bounds;
         self.grade = scene.grade();
         self.unrest();
@@ -2153,6 +2161,7 @@ impl Renderer {
         );
         self.points.sync(device, queue, self.points_next.as_ref());
         self.points.ensure(device, &self.main_layout, key.samples, key.format(), DEPTH);
+        self.cut.ensure(device, &self.main_layout, key.samples, key.format(), DEPTH);
         let points_new = self.points.rev() != self.points_drawn;
         self.points_drawn = self.points.rev();
         let same = self.rest_key.as_ref() == Some(&rest) && !points_new;
@@ -2293,6 +2302,7 @@ impl Renderer {
             pass.set_pipeline(glass);
             self.chunks.draw_glass(&mut pass);
         }
+        self.cut.draw(&mut pass, key.samples, key.format());
         drop(pass);
         if let (Some(h), Some(p)) = (f.hdr.as_ref(), self.hdr_pipes.as_ref()) {
             self.accumulate(enc, h, p, sample, u.post[1] > 0.0);
