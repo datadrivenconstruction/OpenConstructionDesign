@@ -23,6 +23,13 @@ This product includes third-party software and data:
 - glTF sample models from the Khronos glTF Sample Assets, CC0-1.0.
 - Content pack: models from Poly Haven (polyhaven.com) and textures from ambientCG
   (ambientcg.com), CC0-1.0; credited here as the sources ask.
+- Map data loaded at run time on request: (c) OpenStreetMap contributors, available under the
+  Open Database License (ODbL), https://www.openstreetmap.org/copyright. None is included.
+- Coordinate system parameters from the EPSG Geodetic Parameter Dataset, owned by the
+  International Association of Oil & Gas Producers (IOGP) and provided "as is", without
+  warranty. Whoever receives them is bound by its terms: https://epsg.org/terms-of-use.html.
+- Arabic letter forms from the Unicode Character Database, Copyright (c) 1991-2025 Unicode,
+  Inc., Unicode License v3 (https://www.unicode.org/license.txt).
 - Contains public sector information licensed under the Open Government Licence v3.0
   (crates/model/data/norms/packs/uk/).
 

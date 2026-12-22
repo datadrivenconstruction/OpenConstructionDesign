@@ -18,7 +18,7 @@ jobs:
           mkdir stage
           cp /c/Windows/System32/whoami.exe stage/ddc-app.exe
           cp /c/Windows/System32/whoami.exe stage/ddc.exe
-          cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt stage/
+          cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt DATA_LICENSES.md stage/
       - name: build installer
         shell: bash
         run: bash packaging/windows/build_installer.sh 9.9.9 stage out

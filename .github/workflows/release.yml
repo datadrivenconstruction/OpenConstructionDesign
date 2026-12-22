@@ -134,7 +134,7 @@ jobs:
         run: |
           name="OpenConstructionDesign-$TAG"
           mkdir -p "pkg/$name"
-          cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt "pkg/$name/"
+          cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt DATA_LICENSES.md "pkg/$name/"
           if [ "$RUNNER_OS" = "Windows" ]; then
             cp target/release/ddc-app.exe target/release/ddc.exe "pkg/$name/"
             (cd pkg && 7z a -tzip "$name-windows-x64.zip" "$name" > /dev/null)
@@ -199,7 +199,7 @@ jobs:
           out=target/${{ matrix.target }}/release
           name="OpenConstructionDesign-${TAG//\//-}"
           mkdir -p "pkg/$name"
-          cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt "$out/ddc-app" "$out/ddc" "pkg/$name/"
+          cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt DATA_LICENSES.md "$out/ddc-app" "$out/ddc" "pkg/$name/"
           codesign --force --sign - --timestamp=none "pkg/$name/ddc-app" "pkg/$name/ddc"
           codesign --verify --strict --verbose=2 "pkg/$name/ddc-app" "pkg/$name/ddc"
           {
@@ -281,7 +281,7 @@ jobs:
         run: |
           name="OpenConstructionDesign-${TAG//\//-}"
           mkdir -p "pkg/$name"
-          cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt target/release/ddc-app target/release/ddc "pkg/$name/"
+          cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt DATA_LICENSES.md target/release/ddc-app target/release/ddc "pkg/$name/"
           {
             echo "Linux ARM64 build is beta: built by CI, not tested on real ARM hardware yet."
           } > "pkg/$name/LINUX-ARM64-BETA.txt"
