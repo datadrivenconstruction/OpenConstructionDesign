@@ -5,7 +5,7 @@
 //! random polygons) built through the one engine and judged by the same checks:
 //! a closed surface, planes of the right slope, every plan point covered exactly once, no
 //! sliver, the same roof for any start vertex / winding / position / scale, and exact reference
-//! heights (convex plans: lower envelope of the planes; axis-parallel plans with one slope: the
+//! heights (convex plans: lower envelope of the planes, each on its own side of a step; axis-parallel plans with one slope: the
 //! square-norm distance to the outline).
 
 use super::*;
@@ -66,7 +66,6 @@ struct Case {
     eaves: Vec<Option<f64>>,
     mansard: Option<(f64, Option<f64>)>,
     expect: Expect,
-    no_oracle: bool,
 }
 
 fn case(name: &str, ring: Vec<V2>, slopes: Vec<Option<f64>>) -> Case {
@@ -78,7 +77,6 @@ fn case(name: &str, ring: Vec<V2>, slopes: Vec<Option<f64>>) -> Case {
         eaves: vec![],
         mansard: None,
         expect: Expect::Ok,
-        no_oracle: false,
     }
 }
 
@@ -97,10 +95,6 @@ impl Case {
     }
     fn refuse(mut self) -> Self {
         self.expect = Expect::Refuse;
-        self
-    }
-    fn no_oracle(mut self) -> Self {
-        self.no_oracle = true;
         self
     }
     fn footprint(&self) -> Footprint {
@@ -407,9 +401,7 @@ fn corpus() -> Vec<Case> {
     ] {
         let k = r.len();
         v.push(case(&format!("{n} hip 30"), r.clone(), uni(k, 30.0)));
-        let mut oh_case = case(&format!("{n} hip 30 oh 0.5"), r.clone(), uni(k, 30.0)).oh(0.5);
-        oh_case.no_oracle = n.contains("slit");
-        v.push(oh_case);
+        v.push(case(&format!("{n} hip 30 oh 0.5"), r.clone(), uni(k, 30.0)).oh(0.5));
         v.push(case(
             &format!("{n} gable ends 35"),
             r.clone(),
@@ -428,16 +420,8 @@ fn corpus() -> Vec<Case> {
             .collect();
         v.push(case(&format!("{n} mixed slopes"), r.clone(), mixed));
     }
-    v.push(
-        case("U hip oh 2.5 (slit closes)", u.clone(), uni(8, 30.0))
-            .oh(2.5)
-            .no_oracle(),
-    );
-    v.push(
-        case("slit hip oh 0.6 (slit closes)", slit.clone(), uni(8, 30.0))
-            .oh(0.6)
-            .no_oracle(),
-    );
+    v.push(case("U hip oh 2.5 (slit closes)", u.clone(), uni(8, 30.0)).oh(2.5));
+    v.push(case("slit hip oh 0.6 (slit closes)", slit.clone(), uni(8, 30.0)).oh(0.6));
     v.push(case("L own eaves", l.clone(), uni(6, 30.0)).eaves(vec![
         Some(0.9),
         None,
@@ -620,7 +604,7 @@ fn corpus() -> Vec<Case> {
         ])
     };
     for (n, d) in [("1 cm", 0.01), ("1 mm", 0.001), ("20 cm", 0.2)] {
-        v.push(case(&format!("rect with {n} notch"), jog(d), uni(8, 30.0)).no_oracle());
+        v.push(case(&format!("rect with {n} notch"), jog(d), uni(8, 30.0)));
     }
     for (n, d) in [("1e-7", 1e-7), ("1e-5", 1e-5), ("1e-3", 1e-3)] {
         let r = pts(&[(0.0, 0.0), (5.0, -d), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0)]);
@@ -688,23 +672,17 @@ fn corpus() -> Vec<Case> {
     ));
     // collinear edges with different slopes
     let split = pts(&[(0.0, 0.0), (6.0, 0.0), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0)]);
-    v.push(
-        case(
-            "long edge split, slopes 30/45",
-            split,
-            vec![Some(30.0), Some(45.0), Some(30.0), Some(30.0), Some(30.0)],
-        )
-        .no_oracle(),
-    );
+    v.push(case(
+        "long edge split, slopes 30/45",
+        split,
+        vec![Some(30.0), Some(45.0), Some(30.0), Some(30.0), Some(30.0)],
+    ));
     let split_g = pts(&[(0.0, 0.0), (6.0, 0.0), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0)]);
-    v.push(
-        case(
-            "long edge split, 30 and gable",
-            split_g,
-            vec![Some(30.0), None, Some(30.0), Some(30.0), Some(30.0)],
-        )
-        .no_oracle(),
-    );
+    v.push(case(
+        "long edge split, 30 and gable",
+        split_g,
+        vec![Some(30.0), None, Some(30.0), Some(30.0), Some(30.0)],
+    ));
     // simultaneous events
     v.push(case(
         "two squares side by side",
@@ -868,7 +846,7 @@ fn corpus() -> Vec<Case> {
         (5.999, 8.0),
         (0.0, 8.0),
     ]);
-    v.push(case("2 mm slot between wings", slot, uni(8, 30.0)).no_oracle());
+    v.push(case("2 mm slot between wings", slot, uni(8, 30.0)));
     let neck = pts(&[
         (0.0, 0.0),
         (5.0, 0.0),
@@ -958,7 +936,7 @@ enum Oracle {
 }
 
 fn oracle_of(c: &Case) -> Oracle {
-    if c.no_oracle || c.mansard.is_some() || c.ring.len() < 3 {
+    if c.mansard.is_some() || c.ring.len() < 3 {
         return Oracle::None;
     }
     let (ring, sl) = orient(&c.ring, &c.slopes);
@@ -989,11 +967,28 @@ fn oracle_z(c: &Case, o: &Oracle, p: V2) -> Option<f64> {
     match o {
         Oracle::None => None,
         Oracle::Convex => {
+            // edges i and i+1 on one line with different slopes: a step stands between them, so each
+            // plane ends at the perpendicular through their common point
+            let step = |i: usize| {
+                let j = (i + 1) % n;
+                let (d, e) = (ring[j] - ring[i], ring[(j + 1) % n] - ring[j]);
+                d.len().min(e.len()) > 0.0
+                    && d.cross(e).abs() < 1e-12 * d.len() * e.len()
+                    && sl[i] != sl[j]
+            };
             let mut z = f64::MAX;
             for i in 0..n {
+                let (a, b) = (ring[i], ring[(i + 1) % n]);
+                if (b - a).len() == 0.0 {
+                    continue;
+                }
                 if let Some(d) = sl[i] {
-                    let (a, b) = (ring[i], ring[(i + 1) % n]);
                     let dir = (b - a) * (1.0 / (b - a).len());
+                    if step((i + n - 1) % n) && dir.dot(p - a) < 0.0
+                        || step(i) && dir.dot(p - b) > 0.0
+                    {
+                        continue;
+                    }
                     let dist = v2(-dir.y, dir.x).dot(p - a);
                     z = z.min(dist * d.to_radians().tan());
                 }

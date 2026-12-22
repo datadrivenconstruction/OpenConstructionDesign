@@ -4,7 +4,9 @@
 //! slope; an edge without slope is a vertical gable): the wavefront moves edges inward with edge-collapse
 //! and split events (a reflex vertex hits an edge). Simultaneous events
 //! are processed as a batch with a tolerance; collinear edges of equal slope merge, and for different slopes
-//! a vertical step (a zero-speed edge) that grows with the front is inserted between them; a "spike" (opposing edges on one line) becomes a ridge.
+//! a vertical step (a zero-speed edge) that grows with the front is inserted between them; a slope that comes onto the
+//! line of a gable runs on over it; a "spike" (opposing edges on one line) becomes a ridge.
+//! Where the overhang turns an edge over (a slit narrower than two overhangs), the eave zone is traced outward from the walls.
 //! Mansard: slopes change at the break height (or a flat deck). Extrusion roof: a profile
 //! (u, z) in a vertical plane along a→b, swept to the left by the depth.
 //! Quantities are exact: face area from the polygon, volume under the roof Σ plan·z(centre),
@@ -164,6 +166,37 @@ struct Front {
     z0: f64,
     segs: Vec<(V3, V3, usize)>,
     eps: f64,
+    /// Key of the next step edge made while the front runs.
+    next_key: usize,
+}
+
+/// Same direction, different speed: two edges on one line that must not share a vertex.
+fn uneven(a: &Edge, b: &Edge) -> bool {
+    a.n.cross(b.n).abs() < 1e-12 && a.n.dot(b.n) > 0.0 && (a.s - b.s).abs() > 1e-9
+}
+
+/// Vertical step through `p` between two edges on one line, from the faster front to the slower one.
+fn step_edge(p: V2, normal: V2, first_is_faster: bool, key: usize) -> Edge {
+    let d = if first_is_faster { -normal } else { normal };
+    let n = v2(-d.y, d.x);
+    Edge {
+        n,
+        c: n.dot(p),
+        s: 0.0,
+        key,
+    }
+}
+
+/// No two edges of the ring cross or touch, neighbours aside.
+fn ring_is_simple(r: &[V2]) -> bool {
+    let m = r.len();
+    (0..m).all(|i| {
+        (i + 1..m).all(|j| {
+            j == i + 1
+                || (i == 0 && j == m - 1)
+                || !crate::predicates::segments_meet(r[i], r[(i + 1) % m], r[j], r[(j + 1) % m])
+        })
+    })
 }
 
 fn velocity(a: &Edge, b: &Edge) -> Option<V2> {
@@ -214,6 +247,174 @@ impl Front {
             start: self.at(p),
         });
         self.vs.len() - 1
+    }
+
+    /// Length of the front edge that starts at vertex `u` and ends at `w` (negative when turned over).
+    fn edge_len(&self, u: usize, w: usize) -> f64 {
+        let d = self.edges[self.vs[u].eout].dir();
+        d.dot(self.vs[w].p - self.vs[u].p)
+    }
+
+    /// The eave zone below the wall line, traced outward from the wall line at time `tt` to time 0:
+    /// an edge that shrinks to nothing on the way out has its eave start there, and where the
+    /// overhangs of a slit meet, its two sides stop at a valley. Returns the front at `tt`;
+    /// None (with no traces left) when the outline at the wall line is not simple.
+    fn unfold_eaves(&mut self, tt: f64) -> Option<Vec<usize>> {
+        let front = self.trace_eaves(tt);
+        if front.is_none() {
+            self.segs.clear();
+            self.vs.clear();
+            self.lavs.clear();
+            self.t = 0.0;
+        }
+        front
+    }
+
+    fn trace_eaves(&mut self, tt: f64) -> Option<Vec<usize>> {
+        let m = self.edges.len();
+        let tol = self.eps * 10.0;
+        self.t = tt;
+        let walls: Vec<V2> = (0..m)
+            .map(|i| meet(&self.edges[(i + m - 1) % m], &self.edges[i], tt))
+            .collect::<Option<_>>()?;
+        if !ring_is_simple(&walls)
+            || (0..m).any(|i| self.edges[i].dir().dot(walls[(i + 1) % m] - walls[i]) <= tol)
+        {
+            return None;
+        }
+        let mut lav: Vec<usize> = (0..m)
+            .map(|i| self.new_vx(walls[i], (i + m - 1) % m, i))
+            .collect();
+        loop {
+            let n = lav.len();
+            if n < 3 {
+                return None;
+            }
+            // the first edge to vanish on the way out
+            let mut first: Option<(f64, usize)> = None;
+            for i in 0..n {
+                let (a, b) = (lav[i], lav[(i + 1) % n]);
+                let (va, vb) = (self.vs[a].vel?, self.vs[b].vel?);
+                let r = self.edges[self.vs[a].eout].dir().dot(vb - va);
+                if r > 1e-12 {
+                    let dt = self.edge_len(a, b).max(0.0) / r;
+                    if first.is_none_or(|f| dt < f.0) {
+                        first = Some((dt, i));
+                    }
+                }
+            }
+            let Some((dt, i)) = first.filter(|f| f.0 < self.t) else {
+                break;
+            };
+            self.lavs = vec![lav.clone()];
+            self.advance(self.t - dt);
+            lav.rotate_left(i);
+            let (a, b) = (lav[0], lav[1]);
+            self.end_vx(a);
+            self.end_vx(b);
+            lav.drain(..2);
+            let (mut ein, mut eout) = (self.vs[a].ein, self.vs[b].eout);
+            let mut p = (self.vs[a].p + self.vs[b].p) * 0.5;
+            if velocity(&self.edges[ein], &self.edges[eout]).is_none() {
+                // the two sides of a slit meet: a valley up to the nearer mouth corner
+                let (&next, &prev) = (lav.first()?, lav.last()?);
+                let (pp, pn) = (self.vs[prev].p, self.vs[next].p);
+                let (lp, ln) = ((pp - p).len(), (pn - p).len());
+                let q = if lp <= ln { pp } else { pn };
+                for e in [ein, eout] {
+                    let key = self.edges[e].key;
+                    self.emit(self.at(p), self.at(q), key);
+                }
+                if ln <= lp + tol {
+                    self.end_vx(next);
+                    eout = self.vs[next].eout;
+                    lav.remove(0);
+                }
+                if lp <= ln + tol {
+                    self.end_vx(prev);
+                    ein = self.vs[prev].ein;
+                    lav.pop()?;
+                }
+                p = q;
+            }
+            let (e0, e1) = (self.edges[ein], self.edges[eout]);
+            if uneven(&e0, &e1) {
+                return None;
+            }
+            velocity(&e0, &e1)?;
+            lav.push(self.new_vx(p, ein, eout));
+        }
+        self.lavs = vec![lav.clone()];
+        self.advance(0.0);
+        self.lavs.clear();
+        let eaves: Vec<V2> = lav.iter().map(|&v| self.vs[v].p).collect();
+        let n = lav.len();
+        if !ring_is_simple(&eaves) || (0..n).any(|i| self.edge_len(lav[i], lav[(i + 1) % n]) < -tol)
+        {
+            return None;
+        }
+        for i in 0..n {
+            self.end_vx(lav[i]);
+            let key = self.edges[self.vs[lav[i]].eout].key;
+            self.emit(self.at(eaves[i]), self.at(eaves[(i + 1) % n]), key);
+        }
+        self.t = tt;
+        Some(
+            (0..m)
+                .map(|i| self.new_vx(walls[i], (i + m - 1) % m, i))
+                .collect(),
+        )
+    }
+
+    /// Two edges of different speed that came onto one line: a slope runs on over a gable or a step
+    /// (which ends there with a level top); between two slopes a vertical step starts to grow.
+    fn align_once(&mut self) -> bool {
+        for l in 0..self.lavs.len() {
+            let n = self.lavs[l].len();
+            if n < 3 {
+                continue;
+            }
+            for i in 0..n {
+                let v = self.lavs[l][i];
+                let x = self.vs[v];
+                let (a, b) = (self.edges[x.ein], self.edges[x.eout]);
+                if !uneven(&a, &b) {
+                    continue;
+                }
+                self.end_vx(v);
+                if a.s == 0.0 || b.s == 0.0 {
+                    let j = if a.s == 0.0 {
+                        (i + n - 1) % n
+                    } else {
+                        (i + 1) % n
+                    };
+                    let far = self.lavs[l][j];
+                    let y = self.vs[far];
+                    self.end_vx(far);
+                    for key in [a.key, b.key] {
+                        self.emit(self.at(x.p), self.at(y.p), key);
+                    }
+                    let w = if a.s == 0.0 {
+                        self.new_vx(y.p, y.ein, x.eout)
+                    } else {
+                        self.new_vx(y.p, x.ein, y.eout)
+                    };
+                    self.lavs[l][j] = w;
+                    self.lavs[l].remove(i);
+                } else {
+                    let step = step_edge(x.p, a.n, a.s > b.s, self.next_key);
+                    self.next_key += 2;
+                    self.edges.push(step);
+                    let k = self.edges.len() - 1;
+                    let start = self.new_vx(x.p, x.ein, k);
+                    let end = self.new_vx(x.p, k, x.eout);
+                    self.lavs[l][i] = start;
+                    self.lavs[l].insert(i + 1, end);
+                }
+                return true;
+            }
+        }
+        false
     }
 
     fn end_vx(&mut self, v: usize) {
@@ -448,7 +649,7 @@ impl Front {
 
     fn settle(&mut self) {
         for _ in 0..100_000 {
-            if !(self.split_once() || self.cleanup()) {
+            if !(self.align_once() || self.split_once() || self.cleanup()) {
                 break;
             }
         }
@@ -594,9 +795,11 @@ fn chain3(segs: &[(V3, V3)], eps: f64) -> Vec<Vec<V3>> {
 }
 
 pub(crate) fn newell(p: &[V3]) -> V3 {
+    // relative to the first point: exact enough far from the origin too
+    let o = p.first().copied().unwrap_or(v3(0.0, 0.0, 0.0));
     let mut n = v3(0.0, 0.0, 0.0);
     for i in 0..p.len() {
-        let (a, b) = (p[i], p[(i + 1) % p.len()]);
+        let (a, b) = (p[i] - o, p[(i + 1) % p.len()] - o);
         n = n + v3(
             (a.y - b.y) * (a.z + b.z),
             (a.z - b.z) * (a.x + b.x),
@@ -677,9 +880,20 @@ impl Footprint {
                 _ => t_def,
             })
             .collect();
-        let tt = (0..n).filter(|&i| s0[i] > 0.0).map(|i| t_own[i]).fold(0.0, f64::max);
-        let mut edges = vec![];
-        let mut s0x = s0.clone();
+        let tt = (0..n)
+            .filter(|&i| s0[i] > 0.0)
+            .map(|i| t_own[i])
+            .fold(0.0, f64::max);
+        // horizontal overhang of gable i (a sloped edge moves out with time instead)
+        let gable_out = |i: usize| {
+            if s0[i] > 0.0 {
+                0.0
+            } else {
+                eaves[i].unwrap_or(self.overhang).max(0.0)
+            }
+        };
+        let mut edges: Vec<Edge> = vec![];
+        let mut next_key = n * 2;
         for i in 0..n {
             let (p, q) = (ring[i], ring[(i + 1) % n]);
             let d = (q - p) * (1.0 / (q - p).len());
@@ -688,21 +902,33 @@ impl Footprint {
             // faster front to the slower one (otherwise the vertex has no consistent velocity)
             let pv = (i + n - 1) % n;
             let dp = (p - ring[pv]) * (1.0 / (p - ring[pv]).len());
-            if dp.cross(d).abs() < 1e-12 && dp.dot(d) > 0.0 && (s0[pv] - s0[i]).abs() > 1e-9 {
-                let dw = if s0[pv] > s0[i] { -nrm } else { nrm };
-                let nw = v2(-dw.y, dw.x);
-                edges.push(Edge {
-                    n: nw,
-                    c: nw.dot(p),
+            // the same step at a nearly straight corner of a gable and a slope, where the overhang of
+            // the gable would meet the wall line past the end of one of the two edges
+            let runs_past = || {
+                if (s0[pv] > 0.0) == (s0[i] > 0.0) || dp.cross(d).abs() >= 0.5 {
+                    return false;
+                }
+                let at_wall = |normal: V2, k: usize| Edge {
+                    n: normal,
+                    c: normal.dot(p) - gable_out(k),
                     s: 0.0,
-                    key: s0x.len() * 2,
-                });
-                s0x.push(0.0);
+                    key: 0,
+                };
+                let (a, b) = (at_wall(v2(-dp.y, dp.x), pv), at_wall(nrm, i));
+                let room = (q - p).len().min((p - ring[pv]).len());
+                meet(&a, &b, 0.0).is_some_and(|c| (c - p).len() >= room)
+            };
+            if dp.dot(d) > 0.0
+                && (s0[pv] - s0[i]).abs() > 1e-9
+                && (dp.cross(d).abs() < 1e-12 || runs_past())
+            {
+                edges.push(step_edge(p, nrm, s0[pv] > s0[i], next_key));
+                next_key += 2;
             }
             let shift = if s0[i] > 0.0 {
                 s0[i] * tt
             } else {
-                eaves[i].unwrap_or(self.overhang).max(0.0)
+                gable_out(i)
             };
             edges.push(Edge {
                 n: nrm,
@@ -726,10 +952,18 @@ impl Footprint {
             z0,
             segs: vec![],
             eps,
+            next_key,
         };
-        let lav: Vec<usize> = (0..m)
-            .map(|i| f.new_vx(base[i], (i + m - 1) % m, i))
-            .collect();
+        // an overhang wider than an edge turns that edge over: trace the eave zone from the walls
+        let turned =
+            tt > 0.0 && (0..m).any(|i| edges[i].dir().dot(base[(i + 1) % m] - base[i]) < -eps);
+        let unfolded = if turned { f.unfold_eaves(tt) } else { None };
+        let eaves_traced = unfolded.is_some();
+        let lav: Vec<usize> = unfolded.unwrap_or_else(|| {
+            (0..m)
+                .map(|i| f.new_vx(base[i], (i + m - 1) % m, i))
+                .collect()
+        });
         f.lavs.push(lav);
         let guard = 20 * m * m + 100;
         let mut extra: Vec<RoofFace> = vec![];
@@ -781,6 +1015,7 @@ impl Footprint {
                         }
                         e.key += 1;
                     }
+                    f.next_key += 1;
                     for lav in new_lavs {
                         let l: Vec<usize> = lav
                             .iter()
@@ -798,7 +1033,8 @@ impl Footprint {
         }
         // faces: bases + traces
         let mut by: HashMap<usize, Vec<(V3, V3)>> = HashMap::new();
-        for i in 0..m {
+        // the traced eave zone brings its own bases
+        for i in 0..if eaves_traced { 0 } else { m } {
             let (a, b) = (base[i], base[(i + 1) % m]);
             by.entry(edges[i].key)
                 .or_default()
@@ -815,7 +1051,7 @@ impl Footprint {
             for loop_ in chain3(&by[&k], eps * 100.0) {
                 let mut pts = simplify(loop_, eps * 10.0);
                 let nn = newell(&pts);
-                let sloped = s0x[edge] > 0.0;
+                let sloped = edge < n && s0[edge] > 0.0;
                 if sloped && nn.z < 0.0 {
                     pts.reverse();
                 }
@@ -838,7 +1074,13 @@ impl Footprint {
                 self.base_z - t_own[e]
             } else {
                 let (a, b) = ((e + n - 1) % n, (e + 1) % n);
-                let z = |k: usize| if s0[k] > 0.0 { self.base_z - t_own[k] } else { z0 };
+                let z = |k: usize| {
+                    if s0[k] > 0.0 {
+                        self.base_z - t_own[k]
+                    } else {
+                        z0
+                    }
+                };
                 z(a).min(z(b))
             }
         };
@@ -958,22 +1200,10 @@ pub(crate) fn plan(f: &RoofFace) -> Vec<V2> {
     f.pts.iter().map(|p| v2(p.x, p.y)).collect()
 }
 
-/// A plan point inside `f`, close to the middle of its edge a-b.
-fn probe_beside(f: &RoofFace, a: V3, b: V3) -> Option<V2> {
-    let (pa, pb) = (v2(a.x, a.y), v2(b.x, b.y));
-    let d = pb - pa;
-    let l = d.len();
-    if l < 1e-12 {
-        return None;
-    }
-    let nrm = v2(-d.y / l, d.x / l);
-    let m = (pa + pb) * 0.5;
-    let ring = plan(f);
-    let reach = (l * 0.25).min(1e-3);
-    [reach, reach * 0.1, reach * 0.01]
-        .iter()
-        .flat_map(|&h| [m + nrm * h, m - nrm * h])
-        .find(|&q| crate::predicates::point_in_ring(q, &ring) > 0)
+/// Rise of the face plane per metre of plan, as a vector.
+fn gradient(f: &RoofFace) -> V2 {
+    let n = newell(&f.pts);
+    v2(-n.x / n.z, -n.y / n.z)
 }
 
 pub(crate) fn classify(faces: &[RoofFace], eave_z: f64, eps: f64) -> Vec<RoofLine> {
@@ -981,13 +1211,14 @@ pub(crate) fn classify(faces: &[RoofFace], eave_z: f64, eps: f64) -> Vec<RoofLin
         let k = |v: f64| (v / eps).round() as i64;
         (k(p.x), k(p.y), k(p.z))
     };
-    let mut map: HashMap<((i64, i64, i64), (i64, i64, i64)), (V3, V3, Vec<usize>)> = HashMap::new();
+    let mut map: HashMap<((i64, i64, i64), (i64, i64, i64)), (V3, V3, Vec<(usize, V3, V3)>)> =
+        HashMap::new();
     for (fi, f) in faces.iter().enumerate() {
         for i in 0..f.pts.len() {
             let (a, b) = (f.pts[i], f.pts[(i + 1) % f.pts.len()]);
             let (ka, kb) = (q(a), q(b));
             let key = if ka <= kb { (ka, kb) } else { (kb, ka) };
-            map.entry(key).or_insert((a, b, vec![])).2.push(fi);
+            map.entry(key).or_insert((a, b, vec![])).2.push((fi, a, b));
         }
     }
     let mut out = vec![];
@@ -999,7 +1230,7 @@ pub(crate) fn classify(faces: &[RoofFace], eave_z: f64, eps: f64) -> Vec<RoofLin
     });
     for (a, b, fs) in vals {
         let horizontal = (a.z - b.z).abs() <= eps;
-        let sl: Vec<usize> = fs.iter().copied().filter(|&i| faces[i].sloped).collect();
+        let sl: Vec<(usize, V3, V3)> = fs.iter().copied().filter(|e| faces[e.0].sloped).collect();
         let kind = match sl.len() {
             0 => continue,
             1 => {
@@ -1015,25 +1246,26 @@ pub(crate) fn classify(faces: &[RoofFace], eave_z: f64, eps: f64) -> Vec<RoofLin
                 }
             }
             _ => {
-                let (fa, fb) = (&faces[sl[0]], &faces[sl[1]]);
+                let (fa, fb) = (&faces[sl[0].0], &faces[sl[1].0]);
                 if fa.edge == fb.edge && fa.phase != fb.phase
                     || fa.edge == usize::MAX
                     || fb.edge == usize::MAX
                 {
                     LineKind::Break
                 } else {
-                    // a point just beside the line on the side of face b (a face may be
-                    // non-convex, its centroid can lie across the line)
-                    let cb = probe_beside(fb, a, b).unwrap_or_else(|| poly::centroid(&plan(fb)));
-                    let za = plane_z(fa, cb);
-                    let zb = plane_z(fb, cb);
-                    if (za - zb).abs() <= eps {
+                    // face b lies left of its own edge (right when it runs clockwise): how much
+                    // faster face a rises to that side, whatever the size of the roof
+                    let (p, r) = (sl[1].1, sl[1].2);
+                    let d = v2(r.x - p.x, r.y - p.y);
+                    let side = v2(-d.y, d.x) * (newell(&fb.pts).z.signum() / d.len().max(1e-300));
+                    let gain = (gradient(fa) - gradient(fb)).dot(side);
+                    if gain.abs() <= 1e-9 {
                         LineKind::Break
-                    } else if horizontal && za > zb {
+                    } else if horizontal && gain > 0.0 {
                         LineKind::Ridge
                     } else if horizontal {
                         LineKind::Valley
-                    } else if za > zb {
+                    } else if gain > 0.0 {
                         LineKind::Hip
                     } else {
                         LineKind::Valley
@@ -1052,10 +1284,12 @@ impl Roof {
         for f in &self.faces {
             let n = newell(&f.pts);
             if f.sloped {
-                let pa = poly::area(&plan(f)).abs();
+                let o = v2(f.pts[0].x, f.pts[0].y);
+                let local: Vec<V2> = plan(f).into_iter().map(|p| p - o).collect();
+                let pa = poly::area(&local).abs();
                 q.plan_area += pa;
                 q.area += n.len() / 2.0;
-                let c = poly::centroid(&plan(f));
+                let c = o + poly::centroid(&local);
                 q.volume_under += pa * (plane_z(f, c) - self.eave_z);
             } else {
                 q.gable_area += n.len() / 2.0;
@@ -1194,7 +1428,11 @@ impl Roof {
                 // two faces meet across the path: the offset surface is continuous there, the
                 // lower plane on a ridge and the higher one in a valley, not a step
                 let joint = match (prev, seam, s == w[0]) {
-                    (Some(fp), None, true) if !std::ptr::eq(fp, f) => {
+                    // (at a vertical step the tops differ: the underside steps too)
+                    (Some(fp), None, true)
+                        if !std::ptr::eq(fp, f)
+                            && (plane_z(fp, p) - plane_z(f, p)).abs() <= 1e-6 =>
+                    {
                         let q = p + dir * 1e-4;
                         let (zp, zn) = (plane_z(fp, p) - off(fp), plane_z(f, p) - off(f));
                         let zj = if plane_z(fp, q) >= plane_z(f, q) {
@@ -1604,6 +1842,78 @@ mod tests {
     }
 
     #[test]
+    fn overhangs_that_meet_in_a_slit_make_a_valley_and_keep_the_planes() {
+        let ring = vec![
+            v2(0.0, 0.0),
+            v2(12.0, 0.0),
+            v2(12.0, 10.0),
+            v2(6.4, 10.0),
+            v2(6.4, 3.0),
+            v2(5.6, 3.0),
+            v2(5.6, 10.0),
+            v2(0.0, 10.0),
+        ];
+        let r = Footprint {
+            ring,
+            slopes: vec![Some(30.0); 8],
+            base_z: 3.0,
+            overhang: 0.5,
+            mansard: None,
+        }
+        .build()
+        .unwrap();
+        let k = 30f64.to_radians().tan();
+        // the roof starts at the wall line on both sides of the slit
+        near(
+            r.top_at(v2(7.4, 7.0)).unwrap(),
+            3.0 + k,
+            "right of the slit",
+        );
+        near(r.top_at(v2(4.6, 7.0)).unwrap(), 3.0 + k, "left of the slit");
+        near(r.top_at(v2(6.0, 7.0)).unwrap(), 3.0 - 0.4 * k, "valley");
+        let valley: f64 = r
+            .lines
+            .iter()
+            .filter(|l| l.kind == LineKind::Valley && l.a.z == l.b.z)
+            .map(|l| (l.b - l.a).len())
+            .sum();
+        near(valley, 7.0, "valley length");
+    }
+
+    #[test]
+    fn a_slope_runs_on_over_a_gable_that_it_comes_level_with() {
+        // edge 2 (a gable) lies 2 m further in than edge 0; the slope of edge 0 reaches its line
+        let ring = vec![
+            v2(0.0, 0.0),
+            v2(6.0, 0.0),
+            v2(6.0, 2.0),
+            v2(10.0, 2.0),
+            v2(10.0, 8.0),
+            v2(0.0, 8.0),
+        ];
+        let r = Footprint {
+            ring,
+            slopes: vec![Some(30.0), None, None, None, None, None],
+            base_z: 0.0,
+            overhang: 0.0,
+            mansard: None,
+        }
+        .build()
+        .unwrap();
+        let k = 30f64.to_radians().tan();
+        for p in [v2(3.0, 5.0), v2(8.0, 5.0), v2(9.9, 7.9)] {
+            near(r.top_at(p).unwrap(), p.y * k, "one plane");
+        }
+        near(r.quantities().plan_area, 72.0, "plan");
+        let gable = r.faces.iter().find(|f| f.edge == 2).unwrap();
+        near(
+            gable.pts.iter().map(|p| p.z).fold(f64::MIN, f64::max),
+            2.0 * k,
+            "level top",
+        );
+    }
+
+    #[test]
     fn collinear_and_reflex_inputs() {
         // extra vertex on an edge, clockwise winding
         let ring = vec![
@@ -1746,13 +2056,21 @@ mod eave_tests {
         let eave = |y: f64| {
             r.lines
                 .iter()
-                .find(|l| l.kind == LineKind::Eave && (l.a.y - y).abs() < 1e-9 && (l.b.y - y).abs() < 1e-9)
+                .find(|l| {
+                    l.kind == LineKind::Eave && (l.a.y - y).abs() < 1e-9 && (l.b.y - y).abs() < 1e-9
+                })
                 .map(|l| l.a.z)
         };
         assert!((eave(-1.2).unwrap() - (3.0 - 1.2 * tan)).abs() < 1e-9);
         assert!((eave(6.5).unwrap() - (3.0 - 0.5 * tan)).abs() < 1e-9);
         // the ridge is where it was
-        let top = |r: &Roof| r.faces.iter().flat_map(|f| f.pts.iter()).map(|p| p.z).fold(f64::MIN, f64::max);
+        let top = |r: &Roof| {
+            r.faces
+                .iter()
+                .flat_map(|f| f.pts.iter())
+                .map(|p| p.z)
+                .fold(f64::MIN, f64::max)
+        };
         assert!((top(&r) - top(&f.build().unwrap())).abs() < 1e-9);
         // every face lies on its own plane through the wall line at base_z
         for face in r.faces.iter().filter(|f| f.sloped) {
