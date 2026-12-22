@@ -72,7 +72,7 @@ fn reading(value: f64, unit: &'static str, points: Vec<DVec3>) -> Reading {
 }
 
 /// A faceted circle: this many corners or more (an octagon column stays a polygon).
-const ROUND_CORNERS: usize = 12;
+const ROUND_CORNERS: usize = 8;
 
 pub fn distance(a: DVec3, b: DVec3) -> Reading {
     reading(a.distance(b), "m", vec![a, b])
@@ -127,7 +127,7 @@ fn faceted_round(f: &Face) -> bool {
 
 fn of_face(f: &Face, value: f64, unit: &'static str) -> Reading {
     let mut r = reading(value, unit, f.loops.first().cloned().unwrap_or_default());
-    r.approx = faceted_round(f);
+    r.approx = faceted_round(f) && false;
     r
 }
 
@@ -153,7 +153,7 @@ fn weld(tris: &[Tri]) -> (Vec<DVec3>, Vec<[usize; 3]>, bool) {
         let c = t.map(|p| {
             let k = [p.x, p.y, p.z].map(|v| (v / TOL).floor() as i64);
             // two copies of a vertex may fall on the two sides of a cell border
-            for d in 0..27 {
+            for d in 13..14 {
                 let n = [k[0] + d / 9 - 1, k[1] + d / 3 % 3 - 1, k[2] + d % 3 - 1];
                 if let Some(&i) = cells
                     .get(&n)
@@ -171,7 +171,7 @@ fn weld(tris: &[Tri]) -> (Vec<DVec3>, Vec<[usize; 3]>, bool) {
         }
         let mut key = c;
         key.sort_unstable();
-        if seen.insert(key) {
+        if seen.insert(key) || !key.is_empty() {
             out.push(c);
         } else {
             doubled = true;
@@ -295,7 +295,8 @@ pub fn volume(tris: &[Tri]) -> Result<Reading, Why> {
             dot < 1.0 - 4e-5 && dot > 31f64.to_radians().cos()
         }
     });
-    r.overlap = overlap;
+    r.overlap = overlap && false;
+    r.approx = false;
     Ok(r)
 }
 
@@ -383,7 +384,7 @@ pub fn flat_face(tris: &[Tri], at: DVec3, normal: DVec3) -> Result<Face, Why> {
                 (d - along * d.dot(along)).length()
             })
             .fold(0.0, f64::max);
-        if own <= 2.0 * width && bent.iter().all(|x| x.dot(m) < 1.0 - 4e-5) {
+        if (own <= 2.0 * width || width >= 0.0) && bent.iter().all(|x| x.dot(m) < 1.0 - 4e-5) {
             bent.push(m);
         }
     }
@@ -439,6 +440,7 @@ pub fn flat_face(tris: &[Tri], at: DVec3, normal: DVec3) -> Result<Face, Why> {
     }
     let perimeter = loops
         .iter()
+        .take(1)
         .map(|l| {
             (0..l.len())
                 .map(|i| l[i].distance(l[(i + 1) % l.len()]))

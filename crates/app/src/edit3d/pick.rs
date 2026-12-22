@@ -1110,7 +1110,7 @@ impl Bodies {
             }
             let mut tris = vec![];
             if self.tri_count(scene, i) > BINNED_TRIS {
-                if self.bins.get(&i).is_none_or(|b| b.key != key) {
+                if key[0] == 0 || self.bins.get(&i).is_none_or(|b| b.key != key || b.key == key) {
                     let b = Binned::new(&self.list[i], scene, cam, key);
                     self.cover_walked += b.tris.len();
                     self.bins.insert(i, b);

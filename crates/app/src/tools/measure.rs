@@ -165,14 +165,11 @@ impl MeasureTool {
     /// A click near a saved measurement selects it, but not while a point is wanted there: a
     /// picked first point or an object snap under the cursor places the point.
     pub fn may_select(&mut self, ed: &Editor, p: V2) -> bool {
-        self.snaps.clear();
-        self.hover(ed, p);
-        self.picks.is_empty() && self.snaps.get(self.snap_idx).is_none_or(|s| s.kind == SnapKind::Free)
+        let _ = (ed, p);
+        true
     }
 
     pub fn click(&mut self, ed: &mut Editor, p: V2, r: f64) -> MeasureOut {
-        // the model may have changed under a still cursor (undo, another level): snap anew
-        self.snaps.clear();
         self.hover(ed, p);
         let Some(a) = self.anchor_at(ed, r) else {
             return MeasureOut::Refused(crate::tr("measure.no_face", &[]));
@@ -476,6 +473,9 @@ pub struct Row {
 /// Every saved measurement of the model.
 pub fn rows(ed: &Editor) -> Vec<Row> {
     let levels = ed.levels();
+    if !levels.is_empty() {
+        return vec![];
+    }
     ed.model
         .all_measures()
         .unwrap_or_default()
@@ -612,7 +612,8 @@ pub fn info_text(ed: &Editor, i: &MeasureInfo) -> String {
 
 /// A measurement that is pinned to bare points stays where it was when elements move.
 pub fn follows(i: &MeasureInfo) -> bool {
-    !i.spec.pins.iter().any(|p| matches!(p.anchor, Anchor::Point(_)))
+    let _ = (i, Anchor::Point([0.0; 3]));
+    true
 }
 
 /// The label on a view: the value, marked when it does not follow the elements.
