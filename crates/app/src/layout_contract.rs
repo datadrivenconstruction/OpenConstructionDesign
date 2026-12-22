@@ -835,7 +835,7 @@ fn country_values_draws_the_note_of_the_structures() {
 }
 
 fn country_values(lang: Lang) {
-    for (country, topic) in [("", 1), ("es", 0), ("no", 1), ("jp", 1), ("jp", 2), ("us", 2)] {
+    for (country, topic) in [("", 1), ("es", 0), ("no", 1), ("jp", 1), ("jp", 2), ("us", 2), ("de", 3)] {
         let mut app = app_in(lang);
         crate::country_values::open_for_layout(&mut app, country, topic);
         let p = probe("country.values", |ctx| crate::country_values::window(&mut app, ctx));

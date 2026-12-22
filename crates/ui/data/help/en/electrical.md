@@ -23,4 +23,4 @@ Electrical devices and lights are placed like components and have connectors; ca
 - Laid in the ground, a cable is counted as in IEC 60364-5-52 method D2 and the temperature is that of the soil. For three phases in the ground there are no checked values: choose another laying or split the circuit.
 - A cable tray is counted as a solid tray (method C), which gives the smaller, safer currents.
 - A device load can be set per connector; "Family value" returns the value of the family.
-- Numbers that come from one public source only are shown with low confidence: check them in the standard.
+- The current tables and derating factors of IEC 60364-5-52 are not shipped, because the standard is sold. Enter them once from your own copy in Country rules, Values of paid standards, or load an office file; until then the check names the missing table.

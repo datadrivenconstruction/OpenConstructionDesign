@@ -23,4 +23,4 @@ Elektrogeräte und Leuchten werden wie Komponenten platziert und haben Anschlüs
 - Im Erdreich verlegt, wird ein Kabel nach IEC 60364-5-52 Methode D2 gerechnet, und die Temperatur ist die des Bodens. Für drei Phasen im Erdreich gibt es keine geprüften Werte: Wählen Sie eine andere Verlegeart oder teilen Sie den Stromkreis.
 - Eine Kabelrinne wird als geschlossene Rinne gerechnet (Methode C), was die kleineren, sichereren Ströme ergibt.
 - Eine Gerätelast lässt sich je Anschluss setzen; „Familienwert“ stellt den Wert der Familie wieder her.
-- Zahlen, die nur aus einer öffentlichen Quelle stammen, werden mit geringer Sicherheit angezeigt: Prüfen Sie sie in der Norm.
+- Die Stromtabellen und Abminderungsfaktoren der IEC 60364-5-52 werden nicht mitgeliefert, weil die Norm verkauft wird. Tragen Sie sie einmal aus Ihrem Exemplar unter Länderregeln, Werte aus kostenpflichtigen Normen ein oder laden Sie eine Bürodatei; bis dahin nennt die Prüfung die fehlende Tabelle.

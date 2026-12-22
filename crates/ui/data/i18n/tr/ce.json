@@ -81,7 +81,5 @@
  "ce.laying.ground": "Toprak altında",
  "ce.assume.tray": "Dolu bir kablo tavası olarak sayıldı (IEC 60364-5-52, yöntem C): daha küçük ve daha güvenli akımlar.",
  "ce.assume.ground": "Doğrudan zemine döşendi (IEC 60364-5-52, yöntem D2). Buradaki sıcaklık zeminin sıcaklığıdır.",
- "ce.assume.ground3": "Buradaki IEC tablolarında zeminde üç faz için doğrulanmış değer yok. Başka bir döşeme yöntemi seçin veya devreyi bölün.",
- "ce.source.one": "Düşük güven: bu IEC değerlerinin bazıları yalnızca tek bir açık kaynaktan geliyor. Standartta kontrol edin.",
- "ce.source.two": "Bu IEC değerleri iki açık kaynakta da aynı."
+ "ce.assume.ground3": "Buradaki IEC tablolarında zeminde üç faz için doğrulanmış değer yok. Başka bir döşeme yöntemi seçin veya devreyi bölün."
 }

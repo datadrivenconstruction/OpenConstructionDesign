@@ -81,7 +81,5 @@
  "ce.laying.ground": "Maa sees",
  "ce.assume.tray": "Arvestatud massiivse kaabelredelina (IEC 60364-5-52, meetod C): väiksemad ja ohutumad voolud.",
  "ce.assume.ground": "Paigaldatud otse maapinnasse (IEC 60364-5-52, meetod D2). Temperatuur siin on pinnase temperatuur.",
- "ce.assume.ground3": "IEC tabelitel pole maasse paigaldatud kolmefaasilise süsteemi kohta kontrollitud väärtusi. Vali teine paigaldusviis või jaota vooluring.",
- "ce.source.one": "Madal usaldusväärsus: osa neist IEC numbritest pärineb ainult ühest avalikust allikast. Kontrolli neid standardist.",
- "ce.source.two": "Need IEC numbrid on kahes avalikus allikas kooskõlas."
+ "ce.assume.ground3": "IEC tabelitel pole maasse paigaldatud kolmefaasilise süsteemi kohta kontrollitud väärtusi. Vali teine paigaldusviis või jaota vooluring."
 }

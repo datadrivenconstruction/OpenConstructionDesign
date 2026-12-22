@@ -81,7 +81,5 @@
  "ce.laying.ground": "Sa ilalim ng lupa",
  "ce.assume.tray": "Binilang bilang solidong tray (IEC 60364-5-52, method C): mas maliit at mas ligtas na mga current.",
  "ce.assume.ground": "Direktang inilatag sa lupa (IEC 60364-5-52, method D2). Ang temperatura dito ay ng lupa.",
- "ce.assume.ground3": "Walang nasuring value sa mga IEC table dito para sa tatlong phase sa lupa. Pumili ng ibang paraan ng paglalatag o hatiin ang circuit.",
- "ce.source.one": "Mababa ang kumpiyansa: ang ilan sa mga IEC number na ito ay galing lang sa isang pampublikong source. Suriin ang mga ito sa standard.",
- "ce.source.two": "Magkasundo ang mga IEC number na ito sa dalawang pampublikong source."
+ "ce.assume.ground3": "Walang nasuring value sa mga IEC table dito para sa tatlong phase sa lupa. Pumili ng ibang paraan ng paglalatag o hatiin ang circuit."
 }

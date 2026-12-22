@@ -4,7 +4,7 @@
 //! building design and drawings, where each value comes from, and the project's own value, which
 //! wins. Edits go through `run_op`.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use ddc_model::country_profile::{self as country, CountryField, CountryValue, Field, Layer, Shape, Topic, Val};
@@ -32,11 +32,24 @@ pub struct CountryValues {
     /// Text of each value field.
     texts: Vec<String>,
     msg: Option<String>,
+    /// A press on a button of the office file, done after the window is drawn.
+    file: Option<Office>,
 }
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Office {
+    Save,
+    Load,
+}
+
+/// Largest office file that is read.
+const OFFICE_MAX: u64 = 1 << 20;
 
 #[derive(Default)]
 struct Data {
     country: String,
+    /// How many values of all sections the project states itself.
+    own: usize,
     fields: Vec<CountryField>,
     /// Key of the line that says what the section lacks.
     note: Option<&'static str>,
@@ -83,6 +96,25 @@ pub fn open_button(ui: &mut egui::Ui, th: &Theme, cat: &Catalog) -> bool {
     Button::secondary(&label).tooltip(&tip, "").show(ui, th).clicked()
 }
 
+/// What a form says when values of paid standards are missing, with their documents.
+pub fn need_text(cat: &Catalog, keys: &[&'static str]) -> String {
+    let docs: Vec<&str> = keys.iter().filter_map(|k| country::document(k)).collect();
+    need_docs(cat, &docs)
+}
+
+/// The same for documents by name.
+pub fn need_docs(cat: &Catalog, docs: &[&str]) -> String {
+    cat.tf("country.need", &[("docs", &docs.join("; "))])
+}
+
+/// `text` as a note with a button; true when the button that opens the values was pressed.
+pub fn need_note(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, text: String) -> bool {
+    let text = egui::RichText::new(text).color(th.sem().warning);
+    ui.add(egui::Label::new(text).wrap());
+    let (label, tip) = (cat.t("country.need_open"), cat.t("country.open_tip"));
+    Button::secondary(&label).small().tooltip(&tip, "").show(ui, th).clicked()
+}
+
 /// How a stored unit is shown: factor, digits, key of its name; no key, no name.
 fn unit(stored: &str, u: Units) -> (f64, usize, &'static str) {
     let lbf = 0.004_448_221_615_26; // kN
@@ -111,6 +143,10 @@ fn unit(stored: &str, u: Units) -> (f64, usize, &'static str) {
         ("diameters", _) => (1.0, 1, "country.unit.diameters"),
         ("g", _) => (1.0, 3, "country.unit.g"),
         ("s", _) => (1.0, 2, "country.unit.s"),
+        ("%", _) => (1.0, 2, "country.unit.percent"),
+        ("deg", _) => (1.0, 1, "country.unit.deg"),
+        ("dB", _) => (1.0, 1, "country.unit.db"),
+        ("A", _) => (1.0, 1, "country.unit.a"),
         _ => (1.0, 4, ""),
     }
 }
@@ -158,8 +194,24 @@ fn own(f: &CountryField) -> Option<&CountryValue> {
     f.values.first().filter(|v| v.layer == Layer::Project)
 }
 
+fn round_to(x: f64, digits: usize) -> f64 {
+    let p = 10f64.powi(digits as i32);
+    (x * p).round() / p
+}
+
+/// A table column as it is typed: `size=value; size=value`.
+fn pairs_text(rows: &[(f64, f64)], cx: &Cx) -> String {
+    let digits = |x: f64| (0..6usize).find(|d| (x - round_to(x, *d)).abs() < 1e-9).unwrap_or(6);
+    let n = |x: f64| fmt_num_lang(x, digits(x), cx.cat.lang);
+    rows.iter().map(|r| format!("{}={}", n(r.0), n(r.1))).collect::<Vec<_>>().join("; ")
+}
+
 fn own_text(f: &CountryField, cx: &Cx) -> String {
-    match own(f).map(|v| &v.value) {
+    let v = own(f).map(|v| &v.value);
+    if let (Shape::Pairs(..), Some(rows)) = (f.field.shape, v.and_then(Val::pairs)) {
+        return pairs_text(&rows, cx);
+    }
+    match v {
         Some(Val::Num(x)) => num(*x, "", f.field, cx),
         Some(Val::Word(w)) => w.clone(),
         Some(Val::List(l)) => l.join("; "),
@@ -168,7 +220,7 @@ fn own_text(f: &CountryField, cx: &Cx) -> String {
 }
 
 fn load(m: &Model, topic: Topic) -> Result<Data, ddc_model::Error> {
-    let mut d = Data { country: m.project_country()?, ..Data::default() };
+    let mut d = Data { country: m.project_country()?, own: m.own_country_values()?.len(), ..Data::default() };
     for f in topic.fields() {
         d.fields.push(m.country_field(f.key)?);
     }
@@ -215,7 +267,62 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
             Act::RoomLoads => {}
         }
     }
+    let file = w.file.take();
     app.country_values = w;
+    match file {
+        Some(Office::Save) => save_office(app),
+        Some(Office::Load) => load_office(app),
+        None => {}
+    }
+}
+
+/// The project's own values as the text of an office file.
+fn office_text(own: &BTreeMap<&'static str, Val>) -> String {
+    let values: BTreeMap<&str, serde_json::Value> = own.iter().map(|(k, v)| (*k, v.json())).collect();
+    format!("{:#}\n", serde_json::json!({ "country_values": values }))
+}
+
+/// The values of an office file; `None` when it is none.
+fn office_values(text: &str) -> Option<BTreeMap<String, serde_json::Value>> {
+    let mut j: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
+    serde_json::from_value(j.get_mut("country_values")?.take()).ok()
+}
+
+fn save_office(app: &mut EditorApp) {
+    let text = match app.ed.model.own_country_values() {
+        Ok(own) => office_text(&own),
+        Err(e) => {
+            app.country_values.msg = Some(e.to_string());
+            return;
+        }
+    };
+    crate::file_pick::Dlg::new()
+        .add_filter("JSON", &["json"])
+        .set_file_name("country-values.json")
+        .save_file_then(app, move |app, path| {
+            let Some(p) = path else { return };
+            app.country_values.msg = ddc_model::fs::write(&p, text).err().map(|e| e.to_string());
+        });
+}
+
+fn load_office(app: &mut EditorApp) {
+    crate::file_pick::Dlg::new().add_filter("JSON", &["json"]).pick_file_then(app, |app, path| {
+        let Some(p) = path else { return };
+        let small = ddc_model::fs::metadata(&p).is_ok_and(|m| m.len() <= OFFICE_MAX);
+        let text = small.then(|| ddc_model::fs::read_to_string(&p).ok()).flatten();
+        let values = text.and_then(|t| office_values(&t));
+        app.country_values.msg = match values {
+            Some(v) => take_office(app, v),
+            None => Some(app.sh.cat.t("country.file_bad")),
+        };
+        app.country_values.cache = None;
+    });
+}
+
+/// Takes the values over in one undo step; the reason when they are refused.
+fn take_office(app: &mut EditorApp, values: BTreeMap<String, serde_json::Value>) -> Option<String> {
+    let Act::Op(f) = op(move |m| m.set_country_values(&values).map(|_| ())) else { return None };
+    app.ed.run_op(f).err().map(|e| e.to_string())
 }
 
 fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut CountryValues, acts: &mut Vec<Act>) {
@@ -237,6 +344,15 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut CountryValues, acts: &mut Vec<Act>) 
         let width = field::dropdown_want(ui, cx.th, &names, cx.th.d().row * PICK_W);
         if widgets::dropdown(ui, cx.th, "country_topic", &mut w.topic, &names, Some(width)).changed() {
             w.msg = None;
+        }
+        let (save, tip) = (cx.cat.t("country.file_save"), cx.cat.t("country.file_save_tip"));
+        let r = ui.add_enabled_ui(data.own > 0, |ui| Button::quiet(&save).tooltip(&tip, "").show(ui, cx.th)).inner;
+        if r.clicked() {
+            w.file = Some(Office::Save);
+        }
+        let (load, tip) = (cx.cat.t("country.file_load"), cx.cat.t("country.file_load_tip"));
+        if Button::quiet(&load).tooltip(&tip, "").show(ui, cx.th).clicked() {
+            w.file = Some(Office::Load);
         }
     });
     if let Some(m) = &w.msg {
@@ -284,7 +400,10 @@ fn row(
                 word_pick(ui, cx, f, words, acts);
                 return;
             }
-            let hint = cat.t("hvac_values.own_hint");
+            let hint = match f.field.shape {
+                Shape::Pairs(..) => cat.t("country.pairs_hint"),
+                _ => cat.t("hvac_values.own_hint"),
+            };
             let uname = unit_name(f.field, cx);
             let shown = ddc_ui::rtl::display_for(&uname, cat.lang.is_rtl());
             let out = TextField::new(text)
@@ -365,6 +484,17 @@ fn typed(text: &str, f: &CountryField, cx: &Cx) -> Result<Option<Act>, String> {
             }
             Val::Num(x.clamp(lo, hi))
         }
+        Shape::Pairs(..) => {
+            let nf = NumberFormat::for_lang(cx.cat.lang);
+            let one = |i: &str| {
+                let (x, y) = i.split_once('=')?;
+                Some((field::parse_number(x.trim(), nf)?, field::parse_number(y.trim(), nf)?))
+            };
+            let rows = t.split(';').filter(|i| !i.trim().is_empty()).map(one).collect::<Option<Vec<_>>>();
+            rows.map(|r| Val::from_pairs(&r))
+                .filter(|v| country::fits(f.field, v))
+                .ok_or_else(|| cx.cat.tf("country.bad_pairs", &[("name", &name)]))?
+        }
         _ => {
             let items: Vec<String> = t.split(';').map(|i| i.trim().to_string()).filter(|i| !i.is_empty()).collect();
             if items.is_empty() || items.len() > 64 || t.chars().count() > 500 {
@@ -411,6 +541,9 @@ fn value_text(v: &CountryValue, f: &Field, cx: &Cx) -> String {
             }
         },
         Val::Word(w) => format!("{}{}", sign(v), word(w, cx.cat)),
+        Val::List(_) if matches!(f.shape, Shape::Pairs(..)) => {
+            unit(pairs_text(&v.value.pairs().unwrap_or_default(), cx))
+        }
         // the numbers of a list are printed as the source has them
         Val::List(l) => {
             let l: Vec<String> = l.iter().map(|i| word(i, cx.cat)).collect();
@@ -523,6 +656,11 @@ fn known(ui: &mut egui::Ui, cx: &Cx, f: &CountryField, acts: &mut Vec<Act>) {
     if !f.values.is_empty() {
         return;
     }
+    if let Some(doc) = country::document(f.field.key) {
+        cx.text(ui, &cx.cat.t("hvac_values.ask_document"), s.warning);
+        cx.text(ui, doc, s.text_secondary);
+        return;
+    }
     cx.text(ui, &cx.cat.t(ask_key(f)), if f.rule_not_shipped { s.warning } else { s.text_secondary });
     // Where the project finds the value, for fields the program never fills itself.
     let hint_key = format!("country.hint.{}", f.field.key);
@@ -556,6 +694,11 @@ fn footer(ui: &mut egui::Ui, cx: &Cx, d: &Data) {
     }
     cx.text(ui, &cx.cat.t("country.engineer"), s.text_secondary);
     ui.add_space(space::SM);
+}
+
+/// The window open on the values of paid standards.
+pub(crate) fn open_standards(app: &mut EditorApp) {
+    open_on(app, Topic::Standards as usize);
 }
 
 /// The window open on `topic`, for the screenshot script.

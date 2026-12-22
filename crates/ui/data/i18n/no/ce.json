@@ -81,7 +81,5 @@
  "ce.laying.ground": "I grunnen",
  "ce.assume.tray": "Regnet som en massiv kabelbakke (IEC 60364-5-52, metode C): de mindre og tryggere strømmene.",
  "ce.assume.ground": "Lagt direkte i grunnen (IEC 60364-5-52, metode D2). Temperaturen her er den for jorden.",
- "ce.assume.ground3": "IEC-tabellene her har ingen kontrollerte verdier for tre faser i grunnen. Velg en annen leggemetode eller del kretsen.",
- "ce.source.one": "Lav sikkerhet: noen av disse IEC-verdiene stammer fra bare én offentlig kilde. Kontroller dem i standarden.",
- "ce.source.two": "Disse IEC-verdiene stemmer i to offentlige kilder."
+ "ce.assume.ground3": "IEC-tabellene her har ingen kontrollerte verdier for tre faser i grunnen. Velg en annen leggemetode eller del kretsen."
 }

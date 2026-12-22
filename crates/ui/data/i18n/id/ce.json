@@ -81,7 +81,5 @@
  "ce.laying.ground": "Dalam tanah",
  "ce.assume.tray": "Dihitung sebagai talang solid (IEC 60364-5-52, metode C): arus yang lebih kecil dan lebih aman.",
  "ce.assume.ground": "Dipasang langsung di tanah (IEC 60364-5-52, metode D2). Suhu di sini adalah suhu tanah.",
- "ce.assume.ground3": "Tabel IEC di sini tidak punya nilai terverifikasi untuk tiga fase di dalam tanah. Pilih metode pemasangan lain atau pisahkan sirkuit.",
- "ce.source.one": "Keyakinan rendah: sebagian angka IEC ini hanya berasal dari satu sumber publik. Periksa di standarnya.",
- "ce.source.two": "Angka IEC ini sesuai di dua sumber publik."
+ "ce.assume.ground3": "Tabel IEC di sini tidak punya nilai terverifikasi untuk tiga fase di dalam tanah. Pilih metode pemasangan lain atau pisahkan sirkuit."
 }

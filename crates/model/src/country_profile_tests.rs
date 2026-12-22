@@ -324,3 +324,64 @@ fn an_empty_model_breaks_no_rule() {
         }
     }
 }
+
+#[test]
+fn values_of_paid_standards_are_named_and_not_shipped() {
+    for t in Topic::ALL {
+        for f in t.fields() {
+            assert_eq!(document(f.key).is_some(), t == Topic::Standards, "{}", f.key);
+        }
+    }
+    let mut m = model();
+    for c in countries() {
+        m.set_project_country(&c).unwrap();
+        for f in Topic::Standards.fields() {
+            assert!(m.country_field(f.key).unwrap().values.is_empty(), "{c} {}", f.key);
+        }
+    }
+}
+
+#[test]
+fn a_table_column_must_rise_and_stay_in_range() {
+    let f = field("cable.group.air").unwrap();
+    // example numbers, not those of the standard
+    assert!(fits(f, &Val::from_pairs(&[(2.0, 0.9), (4.0, 0.75)])));
+    let bad: [&[(f64, f64)]; 5] =
+        [&[], &[(4.0, 0.7), (2.0, 0.9)], &[(2.0, 0.9), (2.0, 0.8)], &[(2.0, 9.0)], &[(2.0, f64::NAN)]];
+    for rows in bad {
+        assert!(!fits(f, &Val::from_pairs(rows)), "{rows:?}");
+    }
+    assert!(!fits(f, &Val::List(vec!["two".into()])) && !fits(f, &Val::Num(0.9)));
+    let mut m = model();
+    assert!(m.set_country_value(f.key, Some(Val::Num(0.9))).is_err());
+    let v = Val::from_pairs(&[(2.0, 0.9), (4.5, 0.75)]);
+    m.set_country_value(f.key, Some(v.clone())).unwrap();
+    assert_eq!(m.own_country_values().unwrap().get(f.key), Some(&v));
+    assert_eq!(v.pairs().unwrap(), [(2.0, 0.9), (4.5, 0.75)]);
+}
+
+#[test]
+fn an_office_file_fills_another_project_in_one_undo_step() {
+    let mut a = model();
+    a.set_country_value("cable.iz.cu.2.c", Some(Val::from_pairs(&[(2.5, 21.0), (4.0, 33.5)]))).unwrap();
+    a.set_country_value("water.speed_max", Some(Val::Num(1.35))).unwrap();
+    let own = a.own_country_values().unwrap();
+    let file: BTreeMap<String, J> = own.iter().map(|(k, v)| (k.to_string(), v.json())).collect();
+    let mut b = model();
+    b.set_country_value("drain.slope_min", Some(Val::Num(1.7))).unwrap();
+    let before = b.own_country_values().unwrap();
+    assert_eq!(b.set_country_values(&file).unwrap(), 2);
+    let after = b.own_country_values().unwrap();
+    assert_eq!(after.len(), 3, "a value the file does not name stays");
+    assert!(own.iter().all(|(k, v)| after.get(k) == Some(v)));
+    assert_eq!(b.set_country_values(&file).unwrap(), 0, "nothing new, no step");
+    b.undo().unwrap();
+    assert_eq!(b.own_country_values().unwrap(), before);
+    // one bad entry refuses the whole file
+    for (key, v) in [("no.such.key", J::from(1.0)), ("acoustic.rw_party", J::from(900.0))] {
+        let mut bad = file.clone();
+        bad.insert(key.into(), v);
+        assert!(b.set_country_values(&bad).is_err(), "{key}");
+        assert_eq!(b.own_country_values().unwrap(), before);
+    }
+}

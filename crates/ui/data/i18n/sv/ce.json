@@ -81,7 +81,5 @@
  "ce.laying.ground": "I marken",
  "ce.assume.tray": "Räknas som solid kabelbana (IEC 60364-5-52, metod C): de lägre och säkrare strömmarna.",
  "ce.assume.ground": "Direkt nedgrävd i marken (IEC 60364-5-52, metod D2). Temperaturen här är den i jorden.",
- "ce.assume.ground3": "IEC-tabellerna här saknar kontrollerade värden för tre faser i mark. Välj en annan förläggningsmetod eller dela upp kretsen.",
- "ce.source.one": "Låg tillförlitlighet: en del av dessa IEC-värden kommer från endast en offentlig källa. Kontrollera dem i standarden.",
- "ce.source.two": "Dessa IEC-värden stämmer i två offentliga källor."
+ "ce.assume.ground3": "IEC-tabellerna här saknar kontrollerade värden för tre faser i mark. Välj en annan förläggningsmetod eller dela upp kretsen."
 }

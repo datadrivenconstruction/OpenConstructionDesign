@@ -81,7 +81,5 @@
  "ce.laying.ground": "Maassa",
  "ce.assume.tray": "Lasketaan kiinteänä kaapelihyllynä (IEC 60364-5-52, menetelmä C): pienemmät, turvallisemmat virrat.",
  "ce.assume.ground": "Asennettu suoraan maahan (IEC 60364-5-52, menetelmä D2). Lämpötila on tässä maaperän lämpötila.",
- "ce.assume.ground3": "IEC-taulukoissa ei ole tarkistettuja arvoja kolmelle vaiheelle maassa. Valitse toinen asennustapa tai jaa piiri.",
- "ce.source.one": "Matala luotettavuus: osa näistä IEC-luvuista on vain yhdestä julkisesta lähteestä. Tarkista ne standardista.",
- "ce.source.two": "Nämä IEC-luvut täsmäävät kahdessa julkisessa lähteessä."
+ "ce.assume.ground3": "IEC-taulukoissa ei ole tarkistettuja arvoja kolmelle vaiheelle maassa. Valitse toinen asennustapa tai jaa piiri."
 }

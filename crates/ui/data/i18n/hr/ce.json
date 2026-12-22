@@ -81,7 +81,5 @@
  "ce.laying.ground": "U zemlji",
  "ce.assume.tray": "Računa se kao puna kabelska polica (IEC 60364-5-52, metoda C): manje, sigurnije struje.",
  "ce.assume.ground": "Polaže se izravno u zemlju (IEC 60364-5-52, metoda D2). Temperatura je ovdje ona tla.",
- "ce.assume.ground3": "IEC tablice ovdje nemaju provjerene vrijednosti za tri faze u zemlji. Odaberite drugi način polaganja ili podijelite strujni krug.",
- "ce.source.one": "Niska pouzdanost: neki od ovih IEC podataka potječu iz samo jednog javnog izvora. Provjerite ih u normi.",
- "ce.source.two": "Ovi IEC podaci se slažu u dva javna izvora."
+ "ce.assume.ground3": "IEC tablice ovdje nemaju provjerene vrijednosti za tri faze u zemlji. Odaberite drugi način polaganja ili podijelite strujni krug."
 }

@@ -23,4 +23,4 @@ Los dispositivos eléctricos y las luminarias se colocan como componentes y tien
 - Un cable enterrado se calcula según IEC 60364-5-52, método D2, y la temperatura es la del terreno. Para tres fases enterradas no hay valores comprobados: elija otro método de instalación o divida el circuito.
 - Una bandeja se calcula como bandeja cerrada (método C), lo que da las corrientes menores y más seguras.
 - La carga de un dispositivo se puede fijar por conector; «Valor de la familia» devuelve el valor de la familia.
-- Los números que proceden de una sola fuente pública se muestran con baja confianza: compruébelos en la norma.
+- Las tablas de corriente y los factores de reducción de IEC 60364-5-52 no se incluyen porque la norma se vende. Escríbalos una vez desde su copia en Reglas del país, Valores de normas de pago, o cargue un archivo de oficina; hasta entonces la comprobación nombra la tabla que falta.

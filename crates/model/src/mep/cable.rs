@@ -4,9 +4,12 @@
 //! cable length by laying method, and the cable log. Deterministic; every finding cites a
 //! rule id.
 
+use std::borrow::Cow;
+
 use serde::Deserialize;
 
 use super::circuit::{Circuit, CircuitKind};
+use crate::country_profile::document;
 use crate::{Error, Model};
 
 const TABLE: &str = include_str!("../../data/cable_rules.json");
@@ -29,9 +32,6 @@ pub struct AmpTable {
     columns: Vec<String>,
     pub source: Source,
     pub confidence: String,
-    /// Per column: a second public source with the same numbers.
-    #[serde(default)]
-    pub second: std::collections::HashMap<String, Source>,
     #[serde(default)]
     pub note: Option<String>,
     rows: Vec<Vec<Option<f64>>>,
@@ -70,27 +70,65 @@ struct X0 {
     al: X0Table,
 }
 
+/// Correction factors: 1 at the reference temperature and for one circuit; every other number is
+/// entered in the project.
 #[derive(Clone, Debug, Deserialize)]
 struct Derating {
-    /// A second public source with the same numbers.
-    #[serde(default)]
-    second: Option<Source>,
     ref_c: f64,
+    #[serde(default)]
     temp_factors: Vec<(f64, f64)>,
-    group_factors: Vec<(u32, f64)>,
+    #[serde(default)]
+    group_factors: Vec<(f64, f64)>,
 }
 
 impl Derating {
-    /// From the next hotter table row (None above the table).
+    /// From the next hotter table row; 1 up to the reference when no row says more (None: no row).
     fn temp_factor(&self, c: f64) -> Option<f64> {
-        self.temp_factors.iter().find(|t| t.0 + 1e-9 >= c).map(|t| t.1)
+        let row = self.temp_factors.iter().find(|t| t.0 + 1e-9 >= c).map(|t| t.1);
+        let cool = (c <= self.ref_c + 1e-9).then_some(1.0);
+        match (row, cool) {
+            // a table that starts above the reference says nothing about a cooler place
+            (Some(f), Some(one)) => Some(f.max(one)),
+            (row, cool) => row.or(cool),
+        }
     }
 
-    /// From the next larger table row, the last one beyond the table.
-    fn group_factor(&self, n: u32) -> f64 {
-        let row = self.group_factors.iter().find(|g| g.0 >= n.max(1));
-        row.or(self.group_factors.last()).map_or(1.0, |g| g.1)
+    /// From the next larger table row (None: no row).
+    fn group_factor(&self, n: u32) -> Option<f64> {
+        if n <= 1 {
+            return Some(1.0);
+        }
+        self.group_factors.iter().find(|g| g.0 + 1e-9 >= f64::from(n)).map(|g| g.1)
     }
+}
+
+/// Keys of the project values with the correction factors, temperature then grouping.
+const AIR: (&str, &str) = ("cable.temp.air", "cable.group.air");
+const SOIL: (&str, &str) = ("cable.temp.soil", "cable.group.soil");
+
+/// The current tables of IEC 60364-5-52 a project can hold: key, conductor, loaded conductors,
+/// column.
+const IEC: [(&str, Conductor, u32, &str); 10] = [
+    ("cable.iz.cu.2.b1", Conductor::Cu, 2, "B1"),
+    ("cable.iz.cu.2.c", Conductor::Cu, 2, "C"),
+    ("cable.iz.cu.2.d2", Conductor::Cu, 2, "D2"),
+    ("cable.iz.cu.3.b1", Conductor::Cu, 3, "B1"),
+    ("cable.iz.cu.3.c", Conductor::Cu, 3, "C"),
+    ("cable.iz.al.2.b1", Conductor::Al, 2, "B1"),
+    ("cable.iz.al.2.c", Conductor::Al, 2, "C"),
+    ("cable.iz.al.2.d2", Conductor::Al, 2, "D2"),
+    ("cable.iz.al.3.b1", Conductor::Al, 3, "B1"),
+    ("cable.iz.al.3.c", Conductor::Al, 3, "C"),
+];
+
+fn iec_key(m: Conductor, loaded: u32, column: &str) -> Option<&'static str> {
+    IEC.iter().find(|k| (k.1, k.2, k.3) == (m, loaded, column)).map(|k| k.0)
+}
+
+/// Why a value of a paid standard is missing and where to enter it.
+fn ask(key: &str) -> String {
+    let doc = document(key).unwrap_or(key);
+    format!("{doc}: this project has no value for it. Enter it in Country rules, Values of paid standards")
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -264,6 +302,35 @@ impl CableRules {
         RULES.get_or_init(Self::builtin)
     }
 
+    /// The built-in table with the columns a project holds: (key, rows of size and value).
+    pub fn with_values(values: &[(&str, Vec<(f64, f64)>)]) -> CableRules {
+        let mut r = Self::shared().clone();
+        for (key, rows) in values {
+            if let Some((_, m, loaded, column)) = IEC.iter().find(|k| k.0 == *key) {
+                r.ampacity.push(AmpTable {
+                    id: document(key).unwrap_or(key).to_string(),
+                    standard: Standard::Iec.name().into(),
+                    material: m.name().into(),
+                    kind: None,
+                    loaded: Some(*loaded),
+                    columns: vec![column.to_string()],
+                    source: Source { doc: document(key).unwrap_or(key).to_string(), url: String::new() },
+                    confidence: "project".into(),
+                    note: Some("Enter the row in Country rules, Values of paid standards".into()),
+                    rows: rows.iter().map(|(s, a)| vec![Some(*s), Some(*a)]).collect(),
+                });
+            }
+            for (d, keys) in [(&mut r.derating, AIR), (&mut r.derating_soil, SOIL)] {
+                if *key == keys.0 {
+                    d.temp_factors.clone_from(rows);
+                } else if *key == keys.1 {
+                    d.group_factors.clone_from(rows);
+                }
+            }
+        }
+        r
+    }
+
     fn laying(&self, id: &str) -> Option<&Laying> {
         self.laying.iter().find(|l| l.id == id)
     }
@@ -358,55 +425,57 @@ impl CableRules {
                     format!("no confirmed IEC column for laying {laying}, {loaded} loaded conductors")
                 })?;
                 let t = find(&|t| {
-                    t.standard == "iec" && t.material == m.name() && t.loaded == Some(loaded)
-                })
-                .ok_or_else(|| format!("no IEC table for {} with {loaded} loaded conductors", m.name()))?;
-                t.get(section, col)
+                    t.standard == "iec"
+                        && t.material == m.name()
+                        && t.loaded == Some(loaded)
+                        && t.columns.iter().any(|c| c == col)
+                });
+                t.ok_or_else(|| iec_key(m, loaded, col).map_or_else(|| format!("no IEC column {col}"), ask))?
+                    .get(section, col)
             }
         }
     }
 
-    /// Ambient temperature factor from the next hotter table row (None above the table).
-    pub fn temp_factor(&self, c: f64) -> Option<f64> {
-        self.derating.temp_factor(c)
+    /// Keys of the project values a check of this circuit still needs. Empty: every number is
+    /// there, or the method has no column at all.
+    pub fn missing(&self, i: &CableInput) -> Vec<&'static str> {
+        let mut out = vec![];
+        if i.standard == Standard::Iec {
+            let loaded = if i.poles == 3 { 3 } else { 2 };
+            let col = self.laying(&i.laying).and_then(|l| l.iec_column(i.poles));
+            if let Some(key) = col.and_then(|c| iec_key(i.material, loaded, c)) {
+                if self.ampacity(i.standard, i.material, &i.laying, i.section, i.poles).is_err() {
+                    out.push(key);
+                }
+            }
+        }
+        let (f, keys) = self.factors(i);
+        if f.temp_factor(i.ambient_c).is_none() {
+            out.push(keys.0);
+        }
+        if f.group_factor(i.grouped).is_none() {
+            out.push(keys.1);
+        }
+        out
     }
 
-    /// Grouping factor from the next larger table row, the last one beyond the table.
-    pub fn group_factor(&self, n: u32) -> f64 {
-        self.derating.group_factor(n)
-    }
-
-    /// Correction factors of a circuit: the soil ones where IEC lays the cable in the ground.
-    /// True when a number of the IEC tables used for `i` rests on one public source only.
-    pub fn one_source(&self, i: &CableInput) -> bool {
-        let loaded = if i.poles == 3 { 3 } else { 2 };
-        let table = self
-            .ampacity
-            .iter()
-            .find(|t| t.standard == "iec" && t.material == i.material.name() && t.loaded == Some(loaded));
-        let f = self.factors(i);
-        // a factor of 1 leaves the table number as it is
-        let factor = f.temp_factor(i.ambient_c) != Some(1.0) || f.group_factor(i.grouped) != 1.0;
-        i.standard == Standard::Iec
-            && (table.is_some_and(|t| t.confidence == "low") || (factor && f.second.is_none()))
-    }
-
-    fn factors(&self, i: &CableInput) -> &Derating {
+    /// Correction factors of a circuit and their keys: the soil ones where IEC lays the cable in
+    /// the ground.
+    fn factors(&self, i: &CableInput) -> (&Derating, (&'static str, &'static str)) {
         let col = self.laying(&i.laying).and_then(|l| l.iec_column(i.poles));
         match (i.standard, col) {
-            (Standard::Iec, Some("D1" | "D2")) => &self.derating_soil,
-            _ => &self.derating,
+            (Standard::Iec, Some("D1" | "D2")) => (&self.derating_soil, SOIL),
+            _ => (&self.derating, AIR),
         }
     }
 
     /// Ampacity with both derating factors, A.
     pub fn derated(&self, i: &CableInput) -> Result<f64, String> {
         let base = self.ampacity(i.standard, i.material, &i.laying, i.section, i.poles)?;
-        let f = self.factors(i);
-        let t = f
-            .temp_factor(i.ambient_c)
-            .ok_or_else(|| format!("{} C is above the correction table", i.ambient_c))?;
-        Ok(base * t * f.group_factor(i.grouped))
+        let (f, keys) = self.factors(i);
+        let t = f.temp_factor(i.ambient_c).ok_or_else(|| format!("{} C: {}", i.ambient_c, ask(keys.0)))?;
+        let g = f.group_factor(i.grouped).ok_or_else(|| format!("{} circuits: {}", i.grouped, ask(keys.1)))?;
+        Ok(base * t * g)
     }
 
     /// Cable length to order for a route of `route` m: slack plus a reserve at both ends.
@@ -504,6 +573,21 @@ pub struct CableRow {
 }
 
 impl Model {
+    /// The cable tables of this project: the built-in ones and the columns the user entered.
+    pub fn cable_rules(&self) -> Result<Cow<'static, CableRules>, Error> {
+        let own: Vec<_> = self
+            .own_country_values()?
+            .into_iter()
+            .filter(|(k, _)| k.starts_with("cable."))
+            .filter_map(|(k, v)| Some((k, v.pairs()?)))
+            .collect();
+        Ok(if own.is_empty() {
+            Cow::Borrowed(CableRules::shared())
+        } else {
+            Cow::Owned(CableRules::with_values(&own))
+        })
+    }
+
     /// Cable log of a panel: one row per consumer, length by laying method (the network
     /// route, not a modelled cable). Unrouted consumers are left out.
     pub fn cable_log(&self, panel: i64, laying: &str) -> Result<Vec<CableRow>, Error> {
@@ -595,11 +679,28 @@ mod tests {
         CableRules::shared().ampacity(s, m, l, sec, poles)
     }
 
+    /// Tables a user could have entered. The numbers are made up, none is of the standard.
+    fn example() -> CableRules {
+        CableRules::with_values(&[
+            ("cable.iz.cu.2.b1", vec![(1.5, 10.0), (2.5, 20.0), (4.0, 30.0), (6.0, 41.0)]),
+            ("cable.iz.cu.2.c", vec![(2.5, 26.0), (4.0, 34.0), (6.0, 45.0)]),
+            ("cable.iz.cu.2.d2", vec![(2.5, 22.0), (4.0, 33.0)]),
+            ("cable.iz.cu.3.b1", vec![(2.5, 18.0), (4.0, 27.0), (6.0, 37.0)]),
+            ("cable.iz.cu.3.c", vec![(2.5, 23.0), (4.0, 31.0), (6.0, 44.0)]),
+            ("cable.iz.al.2.c", vec![(16.0, 61.0)]),
+            ("cable.temp.air", vec![(40.0, 0.9), (60.0, 0.4)]),
+            ("cable.group.air", vec![(2.0, 0.8), (4.0, 0.7), (6.0, 0.5)]),
+            ("cable.temp.soil", vec![(30.0, 0.8), (50.0, 0.6)]),
+            ("cable.group.soil", vec![(2.0, 0.7), (6.0, 0.3)]),
+        ])
+    }
+
     #[test]
     fn every_table_has_source_confidence_and_aligned_rows() {
         let r = CableRules::shared();
-        assert!(r.ampacity.len() >= 8);
+        assert_eq!(r.ampacity.len(), 4);
         for t in &r.ampacity {
+            assert_eq!(t.standard, "pue", "{}: a table of a paid standard is not shipped", t.id);
             assert!(t.source.doc.len() > 10 && t.source.url.starts_with("https://"), "{}", t.id);
             assert!(["high", "medium", "low"].contains(&t.confidence.as_str()), "{}", t.id);
             assert!(t.rows.iter().all(|row| row.len() == t.columns.len() + 1), "{}", t.id);
@@ -607,6 +708,9 @@ mod tests {
             assert!(t.rows.iter().all(|row| r.sections.contains(&row[0].unwrap())), "{}", t.id);
         }
         assert_eq!(r.laying.len(), 4);
+        for d in [&r.derating, &r.derating_soil] {
+            assert!(d.temp_factors.is_empty() && d.group_factors.is_empty());
+        }
     }
 
     #[test]
@@ -635,39 +739,59 @@ mod tests {
     }
 
     #[test]
-    fn iec_points_of_every_table() {
-        use Conductor::*;
-        use Standard::Iec;
-        // copper, columns B1 and C: 2 and 3 loaded
-        assert_eq!(amp(Iec, Cu, "conduit_wall", 2.5, 1), Ok(24.0));
-        assert_eq!(amp(Iec, Cu, "conduit_wall", 2.5, 3), Ok(21.0));
-        assert_eq!(amp(Iec, Cu, "clipped", 16.0, 3), Ok(76.0));
-        assert_eq!(amp(Iec, Cu, "clipped", 1.5, 3), Ok(17.5));
-        // B.52.4 aluminium 3 loaded: 16 mm2 B1 53, C 59; 2.5 mm2 B1 16.5
-        assert_eq!(amp(Iec, Al, "conduit_wall", 16.0, 3), Ok(53.0));
-        assert_eq!(amp(Iec, Al, "clipped", 16.0, 3), Ok(59.0));
-        assert_eq!(amp(Iec, Al, "conduit_wall", 2.5, 3), Ok(16.5));
-        // B.52.2 aluminium 2 loaded: 16 mm2 B1 60, C 66; the 2.5 to 10 mm2 rows are refused
-        assert_eq!(amp(Iec, Al, "conduit_wall", 16.0, 1), Ok(60.0));
-        assert_eq!(amp(Iec, Al, "clipped", 120.0, 1), Ok(226.0));
-        let why = amp(Iec, Al, "clipped", 6.0, 1).unwrap_err();
-        assert!(why.contains("iec_b52_2_al") && why.contains("not confirmed"), "{why}");
-        // a tray counts as solid (C), the ground is D2 for 2 loaded conductors
-        assert_eq!(amp(Iec, Cu, "tray", 2.5, 1), Ok(27.0));
-        assert_eq!(amp(Iec, Cu, "ground", 2.5, 1), Ok(28.0));
+    fn a_missing_iec_value_names_the_document_and_the_place_to_enter_it() {
+        let r = CableRules::shared();
+        for (key, m, loaded, col) in IEC {
+            let laying = match col {
+                "B1" => "conduit_wall",
+                "C" => "clipped",
+                _ => "ground",
+            };
+            let poles = if loaded == 3 { 3 } else { 1 };
+            let i = CableInput {
+                standard: Standard::Iec,
+                material: m,
+                laying: laying.into(),
+                poles,
+                section: 16.0,
+                ambient_c: 20.0,
+                ..input()
+            };
+            assert_eq!(r.missing(&i), [key]);
+            let why = r.derated(&i).unwrap_err();
+            assert!(why.contains(document(key).unwrap()) && why.contains("Country rules"), "{why}");
+            let brk = r.check(&i).into_iter().find(|f| f.rule == "EL-BRK-02").unwrap();
+            assert!(!brk.ok && brk.note.as_deref() == Some(why.as_str()), "never passed in silence");
+            assert_eq!(r.size(&i), None);
+            // entered, the same circuit is judged by the number
+            let own = CableRules::with_values(&[(key, vec![(16.0, 50.0)])]);
+            assert!(own.missing(&i).is_empty());
+            assert_eq!(own.derated(&i), Ok(50.0));
+        }
+        let i = CableInput { ambient_c: 40.0, grouped: 3, ..input() };
+        assert_eq!(r.missing(&i), ["cable.temp.air", "cable.group.air"]);
+        let why = r.derated(&i).unwrap_err();
+        assert!(why.contains("table B.52.14") && why.contains("Country rules"), "{why}");
     }
 
     #[test]
-    fn iec_copper_goes_up_to_120_mm2() {
-        use Conductor::Cu;
-        use Standard::Iec;
-        assert_eq!(amp(Iec, Cu, "conduit_wall", 50.0, 1), Ok(151.0));
-        assert_eq!(amp(Iec, Cu, "clipped", 120.0, 1), Ok(299.0));
-        assert_eq!(amp(Iec, Cu, "conduit_wall", 95.0, 3), Ok(207.0));
-        assert_eq!(amp(Iec, Cu, "clipped", 120.0, 3), Ok(259.0));
+    fn iec_columns_follow_the_laying_method() {
+        use Conductor::*;
+        let r = example();
+        let amp = |m, l: &str, sec, poles| r.ampacity(Standard::Iec, m, l, sec, poles);
+        assert_eq!(amp(Cu, "conduit_wall", 2.5, 1), Ok(20.0));
+        assert_eq!(amp(Cu, "conduit_wall", 2.5, 3), Ok(18.0));
+        assert_eq!(amp(Cu, "clipped", 4.0, 3), Ok(31.0));
+        assert_eq!(amp(Al, "clipped", 16.0, 1), Ok(61.0));
+        // a tray counts as solid (C), the ground is D2 for 2 loaded conductors
+        assert_eq!(amp(Cu, "tray", 2.5, 1), Ok(26.0));
+        assert_eq!(amp(Cu, "ground", 2.5, 1), Ok(22.0));
+        // a row the project does not hold is refused, not guessed
+        let why = amp(Al, "clipped", 6.0, 1).unwrap_err();
+        assert!(why.contains("no row for 6 mm2") && why.contains("Country rules"), "{why}");
     }
 
-    /// An example project: section by PUE and by IEC, 10 m, power, 30 C.
+    /// An example project: section by PUE and by the example columns, 10 m, power, 30 C.
     #[test]
     fn example_sections_by_both_tables() {
         let size = |standard, laying: &str, poles, breaker: f64| {
@@ -675,7 +799,7 @@ mod tests {
             let k = if poles == 3 { 3f64.sqrt() } else { 1.0 };
             let load = voltage * 0.9 * k * (breaker - 0.5);
             let i = CableInput { standard, poles, voltage, load, length: 10.0, laying: laying.into(), ..input() };
-            CableRules::shared().size(&i).map(|s| (s.breaker, s.section))
+            example().size(&i).map(|s| (s.breaker, s.section))
         };
         for (laying, poles, b, pue, iec) in [
             ("conduit_wall", 1, 25.0, 2.5, 4.0),
@@ -694,44 +818,22 @@ mod tests {
         assert!(why.contains("ground") && why.contains("3 loaded"), "{why}");
     }
 
-    /// A number with one source only is marked low, and the mark reaches the circuit form.
-    #[test]
-    fn iec_numbers_with_one_source_are_marked() {
-        let r = CableRules::shared();
-        for t in r.ampacity.iter().filter(|t| t.standard == "iec") {
-            let two = t.columns.iter().all(|c| t.second.get(c).is_some_and(|s| s.url.starts_with("https://")));
-            assert_eq!(t.confidence == "low", !two, "{}", t.id);
-        }
-        let raw: serde_json::Value = serde_json::from_str(TABLE).unwrap();
-        for (key, d) in [("derating", &r.derating), ("derating_soil", &r.derating_soil)] {
-            assert_eq!(raw[key]["confidence"] == "low", d.second.is_none(), "{key}");
-        }
-        let one = |standard, material, laying: &str, ambient_c, grouped| {
-            r.one_source(&CableInput { standard, material, laying: laying.into(), ambient_c, grouped, ..input() })
-        };
-        use Conductor::*;
-        use Standard::*;
-        assert!(!one(Iec, Cu, "clipped", 30.0, 1) && !one(Iec, Cu, "ground", 30.0, 2));
-        assert!(one(Iec, Al, "clipped", 30.0, 1), "aluminium");
-        assert!(one(Iec, Cu, "clipped", 40.0, 1) && one(Iec, Cu, "clipped", 30.0, 2), "air factors");
-        assert!(!one(Pue, Al, "clipped", 40.0, 2));
-    }
-
     #[test]
     fn soil_has_its_own_temperature_and_grouping() {
-        let d = &CableRules::shared().derating_soil;
+        let r = example();
+        let d = &r.derating_soil;
         assert_eq!(d.ref_c, 20.0);
-        assert_eq!((d.temp_factor(20.0), d.temp_factor(30.0)), (Some(1.0), Some(0.89)));
+        assert_eq!((d.temp_factor(20.0), d.temp_factor(30.0)), (Some(1.0), Some(0.8)));
         assert_eq!(d.temp_factor(61.0), None);
-        assert_eq!((d.group_factor(1), d.group_factor(2), d.group_factor(10)), (1.0, 0.75, 0.36));
+        assert_eq!((d.group_factor(1), d.group_factor(2), d.group_factor(10)), (Some(1.0), Some(0.7), None));
         // the size of a cable in the ground uses them
         let soil = |ambient_c, grouped| {
             let i = CableInput { standard: Standard::Iec, laying: "ground".into(), ambient_c, grouped, ..input() };
-            CableRules::shared().derated(&i).unwrap()
+            r.derated(&i).unwrap()
         };
-        assert!((soil(20.0, 1) - 28.0).abs() < 1e-9);
-        assert!((soil(30.0, 1) - 28.0 * 0.89).abs() < 1e-9);
-        assert!((soil(20.0, 2) - 28.0 * 0.75).abs() < 1e-9);
+        assert!((soil(20.0, 1) - 22.0).abs() < 1e-9);
+        assert!((soil(30.0, 1) - 22.0 * 0.8).abs() < 1e-9);
+        assert!((soil(20.0, 2) - 22.0 * 0.7).abs() < 1e-9);
     }
 
     #[test]
@@ -793,23 +895,24 @@ mod tests {
 
     #[test]
     fn derating_by_temperature_and_grouping() {
-        let r = CableRules::builtin();
-        // clipped 2.5 mm2 = 30 A; 40 C 0.87, four circuits 0.65: 30 * 0.87 * 0.65 = 16.965 A
+        let r = example();
+        // clipped 2.5 mm2 = 30 A; 40 C 0.9, four circuits 0.7: 30 * 0.9 * 0.7 = 18.9 A
         let i = CableInput { ambient_c: 40.0, grouped: 4, ..input() };
-        assert!((r.derated(&i).unwrap() - 16.965).abs() < 1e-9);
+        assert!((r.derated(&i).unwrap() - 18.9).abs() < 1e-9);
         assert!(r.check(&i).iter().all(|x| x.ok));
-        // six circuits 0.57: 30 * 0.87 * 0.57 = 14.877 A, the 16 A breaker no longer fits
+        // six circuits 0.5: 30 * 0.9 * 0.5 = 13.5 A, the 16 A breaker no longer fits
         let j = CableInput { grouped: 6, ..i };
         let bad: Vec<_> = r.check(&j).iter().filter(|x| !x.ok).map(|x| x.rule).collect();
         assert_eq!(bad, ["EL-BRK-02"]);
-        assert_eq!(r.group_factor(10), 0.45);
-        assert!(r.temp_factor(70.0).is_none());
-        assert_eq!(r.temp_factor(60.0), Some(0.5));
+        // between two rows the worse one counts, past the last row there is no number
+        assert_eq!((r.derating.group_factor(3), r.derating.group_factor(7)), (Some(0.7), None));
+        assert!(r.derating.temp_factor(70.0).is_none());
+        assert_eq!(r.derating.temp_factor(60.0), Some(0.4));
     }
 
     #[test]
     fn a_missing_table_value_fails_the_rule_with_the_reason() {
-        let r = CableRules::builtin();
+        let r = example();
         let i = CableInput { standard: Standard::Iec, laying: "ground".into(), poles: 3, voltage: 400.0, ..input() };
         let f = r.check(&i);
         let b = f.iter().find(|x| x.rule == "EL-BRK-02").unwrap();

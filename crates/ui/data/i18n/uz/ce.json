@@ -81,7 +81,5 @@
  "ce.laying.ground": "Yerda",
  "ce.assume.tray": "Qattiq quti sifatida hisoblangan (IEC 60364-5-52, usul C): kichikroq va xavfsizroq toklar.",
  "ce.assume.ground": "Yerga to'g'ridan-to'g'ri yotqizilgan (IEC 60364-5-52, usul D2). Bu yerdagi harorat tuproqniki.",
- "ce.assume.ground3": "Bu yerdagi IEC jadvallarida yerdagi uch faza uchun tekshirilgan qiymatlar yo'q. Boshqa yotqizish usulini tanlang yoki zanjirni bo'ling.",
- "ce.source.one": "Past ishonchlilik: ba'zi IEC raqamlari faqat bitta ochiq manbadan olingan. Ularni standartda tekshiring.",
- "ce.source.two": "Bu IEC raqamlari ikkita ochiq manbada mos keladi."
+ "ce.assume.ground3": "Bu yerdagi IEC jadvallarida yerdagi uch faza uchun tekshirilgan qiymatlar yo'q. Boshqa yotqizish usulini tanlang yoki zanjirni bo'ling."
 }

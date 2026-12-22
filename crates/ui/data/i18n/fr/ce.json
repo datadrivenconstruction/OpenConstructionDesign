@@ -81,7 +81,5 @@
  "ce.laying.ground": "Enterré",
  "ce.assume.tray": "Compté comme un chemin de câbles plein (CEI 60364-5-52, méthode C) : courants plus faibles et plus sûrs.",
  "ce.assume.ground": "Posé directement dans le sol (CEI 60364-5-52, méthode D2). La température indiquée est celle du sol.",
- "ce.assume.ground3": "Les tableaux CEI ici n'ont pas de valeurs vérifiées pour trois phases enterrées. Choisissez un autre mode de pose ou scindez le circuit.",
- "ce.source.one": "Fiabilité faible : certaines de ces valeurs CEI ne proviennent que d'une seule source publique. Vérifiez-les dans la norme.",
- "ce.source.two": "Ces valeurs CEI concordent dans deux sources publiques."
+ "ce.assume.ground3": "Les tableaux CEI ici n'ont pas de valeurs vérifiées pour trois phases enterrées. Choisissez un autre mode de pose ou scindez le circuit."
 }

@@ -1874,7 +1874,7 @@ pub use autoroute::{LayoutPart, NetReq, Planned, RouteFrom, RouteMetrics, VARIAN
 pub use build::{Built, MepBuild, SysRef};
 pub(crate) use circuit::{migrate as migrate_circuits, prune as prune_circuits};
 pub use circuit::{
-    auto_size, one_source, preview_rules, Circuit, CircuitDevice, CircuitIssue, CircuitKind, CircuitReport,
+    auto_size, missing_cable_values, preview_rules, Circuit, CircuitDevice, CircuitIssue, CircuitKind, CircuitReport,
     CircuitSpec, CableTrace, PanelSchedule,
 };
 

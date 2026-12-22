@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use ddc_geom::mep::{Domain, Section, Shape, SystemKind};
 
-use super::cable::{CableInput, CableRules};
+use super::cable::CableInput;
 use super::circuit::{shortest_tree, CircuitKind, CircuitSpec};
 use crate::{Error, Model};
 
@@ -88,7 +88,7 @@ fn inside(s: &Section) -> f64 {
 /// Space of the cable that feeds a board of `load` W: five cores, three phases, 400 V.
 pub(super) fn feeder_area(m: &Model, load: f64) -> Result<f64, Error> {
     let spec = CircuitSpec::new(0, CircuitKind::Power, vec![]);
-    let rules = CableRules::shared();
+    let rules = m.cable_rules()?;
     let want = CableInput {
         kind: CircuitKind::Power,
         standard: m.elec_standard()?,

@@ -81,7 +81,5 @@
  "ce.laying.ground": "W ziemi",
  "ce.assume.tray": "Liczone jako pełna tacka (IEC 60364-5-52, metoda C): mniejsze, bezpieczniejsze prądy.",
  "ce.assume.ground": "Ułożone bezpośrednio w gruncie (IEC 60364-5-52, metoda D2). Temperatura to temperatura gruntu.",
- "ce.assume.ground3": "Tablice IEC nie mają tu sprawdzonych wartości dla trzech faz w gruncie. Wybierz inną metodę układania lub podziel obwód.",
- "ce.source.one": "Niska pewność: część tych wartości IEC pochodzi tylko z jednego publicznego źródła. Sprawdź je w normie.",
- "ce.source.two": "Te wartości IEC zgadzają się w dwóch publicznych źródłach."
+ "ce.assume.ground3": "Tablice IEC nie mają tu sprawdzonych wartości dla trzech faz w gruncie. Wybierz inną metodę układania lub podziel obwód."
 }

@@ -9,6 +9,7 @@
 mod building;
 mod drawing;
 pub mod rules;
+mod standards;
 mod structure;
 
 use std::collections::BTreeMap;
@@ -19,6 +20,7 @@ use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::Value as J;
 
+pub use self::standards::document;
 pub use crate::hvac_profile::Layer;
 use crate::ops::Inv;
 use crate::{hvac_profile as hvac, Error, Model};
@@ -39,16 +41,19 @@ pub enum Topic {
     Structure,
     Building,
     Drawing,
+    /// Numbers of paid standards: named, never shipped.
+    Standards,
 }
 
 impl Topic {
-    pub const ALL: [Topic; 3] = [Topic::Structure, Topic::Building, Topic::Drawing];
+    pub const ALL: [Topic; 4] = [Topic::Structure, Topic::Building, Topic::Drawing, Topic::Standards];
 
     pub fn name(self) -> &'static str {
         match self {
             Topic::Structure => "structure",
             Topic::Building => "building",
             Topic::Drawing => "drawing",
+            Topic::Standards => "standards",
         }
     }
     pub fn fields(self) -> &'static [Field] {
@@ -56,6 +61,7 @@ impl Topic {
             Topic::Structure => structure::FIELDS,
             Topic::Building => building::FIELDS,
             Topic::Drawing => drawing::FIELDS,
+            Topic::Standards => standards::FIELDS,
         }
     }
     fn files(self) -> &'static [&'static str] {
@@ -63,6 +69,7 @@ impl Topic {
             Topic::Structure => structure::FILES,
             Topic::Building => building::FILES,
             Topic::Drawing => drawing::FILES,
+            Topic::Standards => standards::FILES,
         }
     }
 }
@@ -75,6 +82,8 @@ pub enum Shape {
     /// One of these words.
     Word(&'static [&'static str]),
     List,
+    /// A column of a table, `size=value` by rising size: the ranges of both.
+    Pairs((f64, f64), (f64, f64)),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -109,6 +118,10 @@ pub(crate) const fn word(key: &'static str, words: &'static [&'static str]) -> F
 
 pub(crate) const fn list(key: &'static str, unit: &'static str) -> Field {
     Field { key, unit, shape: Shape::List, check: None }
+}
+
+pub(crate) const fn pairs(key: &'static str, unit: &'static str, size: (f64, f64), value: (f64, f64)) -> Field {
+    Field { key, unit, shape: Shape::Pairs(size, value), check: None }
 }
 
 impl Field {
@@ -157,6 +170,17 @@ impl Val {
             _ => &[],
         }
     }
+    /// A table column as numbers.
+    pub fn pairs(&self) -> Option<Vec<(f64, f64)>> {
+        let one = |s: &String| {
+            let (x, y) = s.split_once('=')?;
+            Some((x.trim().parse().ok()?, y.trim().parse().ok()?))
+        };
+        self.items().iter().map(one).collect()
+    }
+    pub fn from_pairs(rows: &[(f64, f64)]) -> Val {
+        Val::List(rows.iter().map(|(x, y)| format!("{x}={y}")).collect())
+    }
     pub fn json(&self) -> J {
         match self {
             Val::Num(x) => J::from(*x),
@@ -176,7 +200,27 @@ fn problem(f: &Field, v: &Val) -> Option<String> {
         (Shape::Word(ws), _) => Some(format!("{}: one of {}", f.key, ws.join(", "))),
         (Shape::List, Val::List(l)) if !l.is_empty() && l.len() <= 64 && l.iter().all(short) => None,
         (Shape::List, _) => Some(format!("{}: a list of short words or numbers", f.key)),
+        (Shape::Pairs(x, y), v) => {
+            let within = |v: f64, r: (f64, f64)| v.is_finite() && (r.0..=r.1).contains(&v);
+            let ok = v.pairs().is_some_and(|p| {
+                (1..=64).contains(&p.len())
+                    && p.iter().all(|r| within(r.0, x) && within(r.1, y))
+                    && p.windows(2).all(|w| w[0].0 < w[1].0)
+            });
+            let why = || {
+                format!(
+                    "{}: size=value by rising size, sizes {} to {}, values {} to {} {}",
+                    f.key, x.0, x.1, y.0, y.1, f.unit
+                )
+            };
+            (!ok).then(why)
+        }
     }
+}
+
+/// The value may stand in the field.
+pub fn fits(f: &Field, v: &Val) -> bool {
+    problem(f, v).is_none()
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -281,7 +325,7 @@ struct Profile {
 type Profiles = BTreeMap<String, Profile>;
 
 fn profiles(t: Topic) -> &'static Profiles {
-    static P: OnceLock<[Profiles; 3]> = OnceLock::new();
+    static P: OnceLock<[Profiles; 4]> = OnceLock::new();
     let all = P.get_or_init(|| {
         Topic::ALL.map(|t| {
             t.files()
@@ -423,6 +467,38 @@ fn put(db: &Connection, (kind, key): (&str, &str), v: Option<(Value, &str)>) -> 
     Ok(inv)
 }
 
+fn row_of(v: &Val) -> Value {
+    match v {
+        Val::Num(x) => Value::Real(*x),
+        Val::Word(w) => Value::Text(w.clone()),
+        l => Value::Text(l.json().to_string()),
+    }
+}
+
+/// A value of the field as [`Val::json`] writes it.
+fn val_of(f: &Field, j: &J) -> Option<Val> {
+    match f.shape {
+        Shape::Num(..) => j.as_f64().map(Val::Num),
+        Shape::Word(_) => j.as_str().map(|w| Val::Word(w.into())),
+        Shape::List | Shape::Pairs(..) => {
+            let items = j.as_array()?.iter().map(|i| i.as_str().map(String::from));
+            items.collect::<Option<_>>().map(Val::List)
+        }
+    }
+}
+
+/// A stored value of the field; one that does not fit it is none.
+fn stored(f: &Field, v: Value, unit: &str) -> Option<Val> {
+    let v = match (f.shape, v) {
+        (Shape::Num(..), Value::Real(x)) => Val::Num(x),
+        (Shape::Num(..), Value::Integer(x)) => Val::Num(x as f64),
+        (Shape::Word(_), Value::Text(t)) => Val::Word(t),
+        (Shape::List | Shape::Pairs(..), Value::Text(t)) => Val::List(serde_json::from_str(&t).ok()?),
+        _ => return None,
+    };
+    (unit == f.unit && problem(f, &v).is_none()).then_some(v)
+}
+
 fn text(s: &str) -> Option<(Value, &'static str)> {
     (!s.is_empty()).then(|| (Value::Text(s.to_string()), ""))
 }
@@ -487,20 +563,8 @@ impl Model {
 
     /// The project's own value; a stored one that does not fit the field is not used.
     fn own_country_value(&self, f: &'static Field) -> Result<Option<CountryValue>, Error> {
-        let mut found = None;
-        for (key, v, unit) in self.props(KIND, 0)? {
-            if key != f.key || unit != f.unit {
-                continue;
-            }
-            found = match (f.shape, v) {
-                (Shape::Num(..), Value::Real(x)) => Some(Val::Num(x)),
-                (Shape::Num(..), Value::Integer(x)) => Some(Val::Num(x as f64)),
-                (Shape::Word(_), Value::Text(t)) => Some(Val::Word(t)),
-                (Shape::List, Value::Text(t)) => serde_json::from_str(&t).ok().map(Val::List),
-                _ => None,
-            };
-        }
-        Ok(found.filter(|v| problem(f, v).is_none()).map(|value| CountryValue {
+        let found = self.props(KIND, 0)?.into_iter().find(|r| r.0 == f.key);
+        Ok(found.and_then(|(_, v, unit)| stored(f, v, &unit)).map(|value| CountryValue {
             value,
             to: None,
             orig: None,
@@ -517,6 +581,43 @@ impl Model {
             clause: String::new(),
             valid_from: None,
         }))
+    }
+
+    /// Every value the project states itself, read at once.
+    pub fn own_country_values(&self) -> Result<BTreeMap<&'static str, Val>, Error> {
+        let one = |(key, v, unit): (String, Value, String)| {
+            let f = field(&key)?;
+            Some((f.key, stored(f, v, &unit)?))
+        };
+        Ok(self.props(KIND, 0)?.into_iter().filter_map(one).collect())
+    }
+
+    /// Takes over values typed in another project or an office file in one undo step: a key that is
+    /// not named stays as it is. An unknown key or a value that does not fit refuses all of them.
+    pub fn set_country_values(&mut self, values: &BTreeMap<String, J>) -> Result<usize, Error> {
+        let now = self.own_country_values()?;
+        let mut rows = vec![];
+        for (key, j) in values {
+            let f = field(key).ok_or_else(|| Error::Invalid(format!("no country value {key:?}")))?;
+            let v = val_of(f, j).ok_or_else(|| Error::Invalid(format!("{key}: {j} does not fit")))?;
+            if let Some(p) = problem(f, &v) {
+                return Err(Error::Invalid(p));
+            }
+            if now.get(f.key) != Some(&v) {
+                rows.push((f, row_of(&v)));
+            }
+        }
+        if rows.is_empty() {
+            return Ok(0);
+        }
+        let n = rows.len();
+        self.op("country_values", |db| {
+            let mut inv = Inv::default();
+            for (f, r) in rows {
+                inv = put(db, (KIND, f.key), Some((r, f.unit)))?.then(inv);
+            }
+            Ok((n, 0, inv))
+        })
     }
 
     /// A field with the project's own value first, then those of its country.
@@ -539,12 +640,7 @@ impl Model {
         if self.own_country_value(f)?.map(|o| o.value) == v {
             return Ok(false);
         }
-        let row = match &v {
-            None => None,
-            Some(Val::Num(x)) => Some(Value::Real(*x)),
-            Some(Val::Word(w)) => Some(Value::Text(w.clone())),
-            Some(l) => Some(Value::Text(l.json().to_string())),
-        };
+        let row = v.as_ref().map(row_of);
         self.op("country_value", |db| Ok((true, 0, put(db, (KIND, f.key), row.map(|r| (r, f.unit)))?)))
     }
 

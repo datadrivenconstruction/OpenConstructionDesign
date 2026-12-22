@@ -2498,7 +2498,7 @@ impl Model {
             order.push(((p.y - o.y).atan2(p.x - o.x), i));
         }
         order.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let rules = super::CableRules::shared();
+        let rules = self.cable_rules()?;
         let mut groups: Vec<(CircuitKind, Vec<CircuitDevice>, f64)> = vec![];
         for (_, i) in order {
             let (c, n) = &devices[i];

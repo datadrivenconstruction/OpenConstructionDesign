@@ -81,7 +81,5 @@
  "ce.laying.ground": "Enterrado",
  "ce.assume.tray": "Considerado como calha maciça (IEC 60364-5-52, método C): as correntes menores e mais seguras.",
  "ce.assume.ground": "Assente diretamente no solo (IEC 60364-5-52, método D2). A temperatura aqui é a do solo.",
- "ce.assume.ground3": "As tabelas IEC aqui não têm valores verificados para três fases enterradas. Escolha outro método de instalação ou divida o circuito.",
- "ce.source.one": "Confiança baixa: alguns destes valores IEC provêm de uma única fonte pública. Verifique-os na norma.",
- "ce.source.two": "Estes valores IEC coincidem em duas fontes públicas."
+ "ce.assume.ground3": "As tabelas IEC aqui não têm valores verificados para três fases enterradas. Escolha outro método de instalação ou divida o circuito."
 }

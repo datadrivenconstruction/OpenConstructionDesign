@@ -81,7 +81,5 @@
  "ce.laying.ground": "Interrato",
  "ce.assume.tray": "Considerato come vassoio pieno (IEC 60364-5-52, metodo C): le correnti più piccole e sicure.",
  "ce.assume.ground": "Posato direttamente nel terreno (IEC 60364-5-52, metodo D2). La temperatura qui è quella del suolo.",
- "ce.assume.ground3": "Le tabelle IEC qui non hanno valori verificati per tre fasi nel terreno. Scegli un altro metodo di posa o dividi il circuito.",
- "ce.source.one": "Bassa affidabilità: alcuni di questi valori IEC provengono da una sola fonte pubblica. Verificali nella norma.",
- "ce.source.two": "Questi valori IEC concordano in due fonti pubbliche."
+ "ce.assume.ground3": "Le tabelle IEC qui non hanno valori verificati per tre fasi nel terreno. Scegli un altro metodo di posa o dividi il circuito."
 }

@@ -81,7 +81,5 @@
  "ce.laying.ground": "In de grond",
  "ce.assume.tray": "Gerekend als massieve kabelgoot (IEC 60364-5-52, methode C): de kleinere, veiligere stromen.",
  "ce.assume.ground": "Direct in de grond gelegd (IEC 60364-5-52, methode D2). De temperatuur hier is die van de bodem.",
- "ce.assume.ground3": "De IEC-tabellen hier hebben geen gecontroleerde waarden voor drie fasen in de grond. Kies een andere legmethode of splits het circuit.",
- "ce.source.one": "Lage betrouwbaarheid: sommige van deze IEC-getallen komen uit slechts één openbare bron. Controleer ze in de norm.",
- "ce.source.two": "Deze IEC-getallen komen overeen in twee openbare bronnen."
+ "ce.assume.ground3": "De IEC-tabellen hier hebben geen gecontroleerde waarden voor drie fasen in de grond. Kies een andere legmethode of splits het circuit."
 }

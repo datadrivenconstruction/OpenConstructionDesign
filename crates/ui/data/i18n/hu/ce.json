@@ -81,7 +81,5 @@
  "ce.laying.ground": "Talajban",
  "ce.assume.tray": "Tömör kábeltálcának számítva (IEC 60364-5-52, C módszer): a kisebb, biztonságosabb áramok.",
  "ce.assume.ground": "Közvetlenül a földbe fektetve (IEC 60364-5-52, D2 módszer). A hőmérséklet itt a talajé.",
- "ce.assume.ground3": "Az itteni IEC-táblázatokban nincs ellenőrzött érték három fázisra a földben. Válasszon másik fektetési módot, vagy bontsa szét az áramkört.",
- "ce.source.one": "Alacsony megbízhatóság: néhány IEC-szám csak egy nyilvános forrásból származik. Ellenőrizze a szabványban.",
- "ce.source.two": "Ezek az IEC-számok két nyilvános forrásban egyeznek."
+ "ce.assume.ground3": "Az itteni IEC-táblázatokban nincs ellenőrzött érték három fázisra a földben. Válasszon másik fektetési módot, vagy bontsa szét az áramkört."
 }

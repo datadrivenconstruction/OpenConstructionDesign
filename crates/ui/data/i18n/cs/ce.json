@@ -81,7 +81,5 @@
  "ce.laying.ground": "V zemi",
  "ce.assume.tray": "Počítáno jako plný kabelový žlab (IEC 60364-5-52, metoda C): menší, bezpečnější proudy.",
  "ce.assume.ground": "Uloženo přímo do země (IEC 60364-5-52, metoda D2). Teplota zde je teplotou půdy.",
- "ce.assume.ground3": "Tabulky IEC zde nemají ověřené hodnoty pro tři fáze v zemi. Zvolte jiný způsob uložení nebo rozdělte okruh.",
- "ce.source.one": "Nízká spolehlivost: některá z těchto čísel IEC pochází jen z jednoho veřejného zdroje. Ověřte je v normě.",
- "ce.source.two": "Tato čísla IEC se shodují ve dvou veřejných zdrojích."
+ "ce.assume.ground3": "Tabulky IEC zde nemají ověřené hodnoty pro tři fáze v zemi. Zvolte jiný způsob uložení nebo rozdělte okruh."
 }
