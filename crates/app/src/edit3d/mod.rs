@@ -1395,7 +1395,12 @@ impl Edit3d {
                     };
                     if !chain && click {
                         let picks = &mut self.ms.picks;
-                        let done = if measure_tool::by_points(mode) {
+                        let done = if mode == measure_saved::Mode::Point {
+                            if let Some(p) = pt {
+                                measure_tool::say_point(ed, measure_tool::model_point(p, z0));
+                            }
+                            Ok(())
+                        } else if measure_tool::by_points(mode) {
                             anchor.clone().map_or(Ok(()), |a| {
                                 measure_tool::point_click(ed, picks, mode, a)
                             })
@@ -1720,7 +1725,7 @@ impl Edit3d {
             let keep = self.ms.mode == measure_saved::Mode::Chain && self.measure.pts.len() > 1;
             let at = under_bar(ui.ctx(), rect).left_top() + Vec2::new(12.0, 44.0);
             use measure_saved::Mode as M;
-            let modes = [M::Distance, M::Clear, M::Angle, M::Area, M::Volume, M::Slope, M::Chain];
+            let modes = [M::Distance, M::Clear, M::Angle, M::Area, M::Volume, M::Slope, M::Point, M::Radius, M::Chain];
             match tm::strip(ui.ctx(), at, self.ms.mode, &modes, keep, !labels.is_empty()) {
                 Some(tm::StripAct::Mode(m)) => {
                     self.ms.mode = m;

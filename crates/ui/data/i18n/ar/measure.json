@@ -23,5 +23,9 @@
  "measure.delete_all": "حذف كل القياسات",
  "measure.keep": "الاحتفاظ بالسلسلة",
  "measure.copied": "تم النسخ: {value}",
- "measure.hint.3d": "انقر للقياس · اضغط Q مطولاً: قيمة سريعة · Tab: الالتقاط التالي · Del: حذف · Esc: إلغاء"
+ "measure.hint.3d": "انقر للقياس · اضغط Q مطولاً: قيمة سريعة · Tab: الالتقاط التالي · Del: حذف · Esc: إلغاء",
+ "measure.point": "إحداثيات النقطة",
+ "measure.radius": "نصف القطر والقطر",
+ "measure.level_zero": "فوق المنسوب صفر",
+ "measure.not_round": "لا يوجد جزء دائري هنا"
 }

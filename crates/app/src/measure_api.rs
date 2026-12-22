@@ -23,6 +23,7 @@ pub enum Why {
     NotFlat,
     NotParallel,
     OpenBody,
+    NotRound,
     Degenerate,
 }
 
@@ -304,6 +305,113 @@ pub fn flat_face(tris: &[Tri], at: DVec3, normal: DVec3) -> Result<Face, Why> {
     })
 }
 
+/// A point's coordinates; the value is its height above level zero.
+pub fn point(p: DVec3) -> Reading {
+    reading(p.z, "m", vec![p])
+}
+
+/// The circle through points of a plane: centre and radius, when all of them lie on it.
+fn circle(q: &[(f64, f64)]) -> Option<((f64, f64), f64)> {
+    let n = q.len() as f64;
+    let c = q
+        .iter()
+        .fold((0.0, 0.0), |a, p| (a.0 + p.0 / n, a.1 + p.1 / n));
+    let (mut uu, mut uv, mut vv, mut ur, mut vr) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    for p in q {
+        let (u, v) = (p.0 - c.0, p.1 - c.1);
+        let r = u * u + v * v;
+        (uu, uv, vv) = (uu + u * u, uv + u * v, vv + v * v);
+        (ur, vr) = (ur + u * r, vr + v * r);
+    }
+    let det = uu * vv - uv * uv;
+    if det.abs() <= 1e-9 * (uu + vv).powi(2) {
+        return None;
+    }
+    let o = (
+        c.0 + (ur * vv - vr * uv) / (2.0 * det),
+        c.1 + (vr * uu - ur * uv) / (2.0 * det),
+    );
+    let d = |p: &(f64, f64)| (p.0 - o.0).hypot(p.1 - o.1);
+    let r = q.iter().map(d).sum::<f64>() / n;
+    q.iter()
+        .all(|p| (d(p) - r).abs() <= (0.01 * r).max(5e-4))
+        .then_some((o, r))
+}
+
+/// The circle of `points` seen along `axis`, as a reading: centre and a point of the rim.
+fn round(points: &[DVec3], axis: DVec3) -> Result<Reading, Why> {
+    let (x, y) = axis.any_orthonormal_pair();
+    let o = points.first().copied().ok_or(Why::NotRound)?;
+    let flat: Vec<_> = points
+        .iter()
+        .map(|&p| ((p - o).dot(x), (p - o).dot(y)))
+        .collect();
+    let (c, r) = circle(&flat).ok_or(Why::NotRound)?;
+    let centre = o + x * c.0 + y * c.1;
+    Ok(reading(r, "m", vec![centre, centre + x * r]))
+}
+
+/// The radius of the round part under `at`: a round flat face (eight corners or more), else the
+/// curved side of a cylinder.
+pub fn radius(tris: &[Tri], at: DVec3, normal: DVec3) -> Result<Reading, Why> {
+    match flat_face(tris, at, normal) {
+        // a facet of a curved side has few corners and falls through
+        Ok(f) if f.loops.first().is_some_and(|l| l.len() >= 8) => {
+            return round(&f.loops[0], f.normal)
+        }
+        _ => {}
+    }
+    let (p, t) = weld(tris);
+    let normals: Vec<DVec3> = t
+        .iter()
+        .map(|c| {
+            (p[c[1]] - p[c[0]])
+                .cross(p[c[2]] - p[c[0]])
+                .normalize_or_zero()
+        })
+        .collect();
+    let seed = (0..t.len())
+        .filter(|&i| normals[i].dot(normal.normalize_or_zero()).abs() > 0.9)
+        .map(|i| (i, dist_to_tri(at, t[i].map(|k| p[k]))))
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .ok_or(Why::NotRound)?
+        .0;
+    let mut edges: HashMap<(usize, usize), Vec<usize>> = HashMap::new();
+    for (i, c) in t.iter().enumerate() {
+        for k in 0..3 {
+            let (a, b) = (c[k], c[(k + 1) % 3]);
+            edges.entry((a.min(b), a.max(b))).or_default().push(i);
+        }
+    }
+    let mut taken = vec![false; t.len()];
+    taken[seed] = true;
+    let mut queue = vec![seed];
+    let mut points = vec![];
+    let mut axis = DVec3::ZERO;
+    let turn = 30f64.to_radians().cos();
+    while let Some(i) = queue.pop() {
+        points.extend(t[i].map(|k| p[k]));
+        for k in 0..3 {
+            let (a, b) = (t[i][k], t[i][(k + 1) % 3]);
+            for &j in &edges[&(a.min(b), a.max(b))] {
+                if !taken[j] && normals[j].dot(normals[i]).abs() > turn {
+                    taken[j] = true;
+                    queue.push(j);
+                    // the axis of a cylinder is across the normals of its facets
+                    let across = normals[seed].cross(normals[j]);
+                    if across.length_squared() > axis.length_squared() {
+                        axis = across;
+                    }
+                }
+            }
+        }
+    }
+    if axis.length_squared() < 1e-6 {
+        return Err(Why::NotRound);
+    }
+    round(&points, axis.normalize())
+}
+
 /// The ring without the points that lie on a straight run.
 fn corners_only(ring: Vec<DVec3>) -> Vec<DVec3> {
     let n = ring.len();
@@ -363,6 +471,42 @@ mod tests {
         assert_eq!(gap(&top, &side), Err(Why::NotParallel));
         assert!((volume(&b).unwrap().value - 24.0).abs() < 1e-9);
         assert_eq!(volume(&b[2..]), Err(Why::OpenBody));
+    }
+
+    #[test]
+    fn radius_of_a_cylinder_side_and_of_its_end() {
+        let ring = |i: usize, z: f64| {
+            let a = i as f64 / 24.0 * std::f64::consts::TAU;
+            DVec3::new(2.0 + 0.3 * a.cos(), 1.0 + 0.3 * a.sin(), z)
+        };
+        let mut tris: Vec<Tri> = (0..24)
+            .flat_map(|i| {
+                [
+                    [ring(i, 0.0), ring(i + 1, 0.0), ring(i + 1, 1.0)],
+                    [ring(i, 0.0), ring(i + 1, 1.0), ring(i, 1.0)],
+                ]
+            })
+            .collect();
+        tris.extend((1..23).map(|i| [ring(0, 1.0), ring(i, 1.0), ring(i + 1, 1.0)]));
+        let side = (ring(3, 0.5) + ring(4, 0.5)) / 2.0;
+        let n = (side - DVec3::new(2.0, 1.0, 0.5)).normalize();
+        let r = radius(&tris, side, n).unwrap();
+        assert!(
+            (r.value - 0.3).abs() < 1e-6 && (r.points[0].x - 2.0).abs() < 1e-6,
+            "{r:?}"
+        );
+        assert!(
+            (radius(&tris, DVec3::new(2.0, 1.0, 1.0), DVec3::Z)
+                .unwrap()
+                .value
+                - 0.3)
+                .abs()
+                < 1e-6
+        );
+        assert_eq!(
+            radius(&cuboid(1.0, 1.0, 1.0), DVec3::new(0.5, 0.5, 1.0), DVec3::Z),
+            Err(Why::NotRound)
+        );
     }
 
     #[test]

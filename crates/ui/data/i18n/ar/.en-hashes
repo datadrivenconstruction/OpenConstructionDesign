@@ -3515,5 +3515,9 @@
  "measure.delete_all": "da8849f3",
  "measure.keep": "6c346c80",
  "measure.copied": "03112909",
- "measure.hint.3d": "96d1d86a"
+ "measure.hint.3d": "96d1d86a",
+ "measure.point": "178454ec",
+ "measure.radius": "fe2d8892",
+ "measure.level_zero": "8e01b6fd",
+ "measure.not_round": "92a19b35"
 }

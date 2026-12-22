@@ -170,6 +170,10 @@ pub enum Mode {
     Perimeter,
     Volume,
     Slope,
+    /// Coordinates of a point; shown, not saved.
+    Point,
+    /// Radius and diameter of a round part; shown, not saved.
+    Radius,
     /// The point chain (`measure::Measure`); writes nothing.
     Chain,
 }
@@ -184,14 +188,14 @@ impl Mode {
             Mode::Perimeter => MeasureKind::Perimeter,
             Mode::Volume => MeasureKind::Volume,
             Mode::Slope => MeasureKind::Slope,
-            Mode::Chain => return None,
+            Mode::Point | Mode::Radius | Mode::Chain => return None,
         })
     }
 
     /// Picks that complete a measurement.
     pub fn arity(self) -> usize {
         match self {
-            Mode::Area | Mode::Perimeter | Mode::Volume => 1,
+            Mode::Area | Mode::Perimeter | Mode::Volume | Mode::Point | Mode::Radius => 1,
             Mode::Chain => 0,
             _ => 2,
         }

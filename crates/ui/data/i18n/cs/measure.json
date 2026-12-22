@@ -23,5 +23,9 @@
  "measure.delete_all": "Smazat všechna měření",
  "measure.keep": "Ponechat řetězec",
  "measure.copied": "Zkopírováno: {value}",
- "measure.hint.3d": "Kliknutím měřte · podržte Q: rychlá hodnota · Tab: další uchopení · Del: smazat · Esc: zrušit"
+ "measure.hint.3d": "Kliknutím měřte · podržte Q: rychlá hodnota · Tab: další uchopení · Del: smazat · Esc: zrušit",
+ "measure.point": "Souřadnice bodu",
+ "measure.radius": "Poloměr a průměr",
+ "measure.level_zero": "nad nulovou úrovní",
+ "measure.not_round": "Tady není žádná kruhová část"
 }

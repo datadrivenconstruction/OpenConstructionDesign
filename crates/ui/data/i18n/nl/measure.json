@@ -23,5 +23,9 @@
  "measure.delete_all": "Alle metingen verwijderen",
  "measure.keep": "Keten bewaren",
  "measure.copied": "Gekopieerd: {value}",
- "measure.hint.3d": "Klik om te meten · houd Q: snelle waarde · Tab: volgende snap · Del: verwijderen · Esc: annuleren"
+ "measure.hint.3d": "Klik om te meten · houd Q: snelle waarde · Tab: volgende snap · Del: verwijderen · Esc: annuleren",
+ "measure.point": "Puntcoördinaten",
+ "measure.radius": "Straal en diameter",
+ "measure.level_zero": "boven peil nul",
+ "measure.not_round": "Hier is geen rond deel"
 }

@@ -23,5 +23,9 @@
  "measure.delete_all": "Tüm ölçümleri sil",
  "measure.keep": "Zinciri sakla",
  "measure.copied": "Kopyalandı: {value}",
- "measure.hint.3d": "Ölçmek için tıklayın · Q basılı: hızlı değer · Tab: sonraki yakalama · Del: sil · Esc: iptal"
+ "measure.hint.3d": "Ölçmek için tıklayın · Q basılı: hızlı değer · Tab: sonraki yakalama · Del: sil · Esc: iptal",
+ "measure.point": "Nokta koordinatları",
+ "measure.radius": "Yarıçap ve çap",
+ "measure.level_zero": "sıfır kotunun üstünde",
+ "measure.not_round": "Burada yuvarlak bir parça yok"
 }

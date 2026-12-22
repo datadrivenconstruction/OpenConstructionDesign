@@ -12,5 +12,9 @@
  "measure.delete_all": "Excluir todas as medições",
  "measure.keep": "Manter a cadeia",
  "measure.copied": "Copiado: {value}",
- "measure.hint.3d": "Clique para medir · segure Q: valor rápido · Tab: próximo snap · Del: excluir · Esc: cancelar"
+ "measure.hint.3d": "Clique para medir · segure Q: valor rápido · Tab: próximo snap · Del: excluir · Esc: cancelar",
+ "measure.point": "Coordenadas do ponto",
+ "measure.radius": "Raio e diâmetro",
+ "measure.level_zero": "acima do nível zero",
+ "measure.not_round": "Não há parte redonda aqui"
 }

@@ -23,5 +23,9 @@
  "measure.delete_all": "Kustuta kõik mõõtmised",
  "measure.keep": "Säilita ahel",
  "measure.copied": "Kopeeritud: {value}",
- "measure.hint.3d": "Klõpsake mõõtmiseks · hoidke Q: kiirväärtus · Tab: järgmine haare · Del: kustuta · Esc: tühista"
+ "measure.hint.3d": "Klõpsake mõõtmiseks · hoidke Q: kiirväärtus · Tab: järgmine haare · Del: kustuta · Esc: tühista",
+ "measure.point": "Punkti koordinaadid",
+ "measure.radius": "Raadius ja läbimõõt",
+ "measure.level_zero": "nullkõrgusest kõrgemal",
+ "measure.not_round": "Siin pole ümarat osa"
 }

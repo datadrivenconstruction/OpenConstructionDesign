@@ -92,6 +92,7 @@ fn why(ed: &mut Editor, w: Why) {
             Why::NotFlat => "measure.not_flat",
             Why::NotParallel => "measure.not_planar",
             Why::OpenBody => "measure.open_body",
+            Why::NotRound => "measure.not_round",
             Why::Degenerate => "measure.unsupported",
         },
     );
@@ -152,6 +153,35 @@ fn show(ed: &mut Editor, kind: MeasureKind, v: f64) {
     ed.say(Severity::Info, text);
 }
 
+/// Says the coordinates of a model point and its height above level zero.
+pub fn say_point(ed: &mut Editor, p: [f64; 3]) {
+    let r = api::point(DVec3::from(p));
+    let len = |v| crate::units::display_length(v, ed.tool.units);
+    let text = format!(
+        "X {} · Y {} · {} {}",
+        len(p[0]),
+        len(p[1]),
+        len(r.value),
+        crate::tr("measure.level_zero", &[])
+    );
+    ed.say(Severity::Info, text);
+}
+
+fn say_radius(ed: &mut Editor, surface: Option<Surface>) {
+    let Some(s) = surface else {
+        return refuse(ed, "measure.nothing");
+    };
+    match api::radius(&s.tris, s.at, s.normal) {
+        Ok(r) => {
+            let len = |v| crate::units::display_length(v, ed.tool.units);
+            let name = crate::tr("measure.radius", &[]);
+            let text = format!("{name}: {} · {}", len(r.value), len(2.0 * r.value));
+            ed.say(Severity::Info, text);
+        }
+        Err(w) => why(ed, w),
+    }
+}
+
 /// A click of a face mode: an element's own feature where there is one, else the flat face or the
 /// closed body under the cursor. What cannot be measured says why.
 pub fn face_click(
@@ -161,6 +191,10 @@ pub fn face_click(
     feature: Option<Anchor>,
     surface: Option<Surface>,
 ) -> Result<(), Error> {
+    if mode == Mode::Radius {
+        say_radius(ed, surface);
+        return Ok(());
+    }
     let Some(kind) = mode.kind() else {
         return Ok(());
     };

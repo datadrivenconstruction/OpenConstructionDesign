@@ -23,5 +23,9 @@
  "measure.delete_all": "Hapus semua pengukuran",
  "measure.keep": "Simpan rantai",
  "measure.copied": "Disalin: {value}",
- "measure.hint.3d": "Klik untuk mengukur · tahan Q: nilai cepat · Tab: snap berikutnya · Del: hapus · Esc: batal"
+ "measure.hint.3d": "Klik untuk mengukur · tahan Q: nilai cepat · Tab: snap berikutnya · Del: hapus · Esc: batal",
+ "measure.point": "Koordinat titik",
+ "measure.radius": "Jari-jari dan diameter",
+ "measure.level_zero": "di atas level nol",
+ "measure.not_round": "Tidak ada bagian bulat di sini"
 }

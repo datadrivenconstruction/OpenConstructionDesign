@@ -23,5 +23,9 @@
  "measure.delete_all": "Eliminar todas las mediciones",
  "measure.keep": "Conservar la cadena",
  "measure.copied": "Copiado: {value}",
- "measure.hint.3d": "Clic para medir · mantén Q: valor rápido · Tab: siguiente referencia · Supr: eliminar · Esc: cancelar"
+ "measure.hint.3d": "Clic para medir · mantén Q: valor rápido · Tab: siguiente referencia · Supr: eliminar · Esc: cancelar",
+ "measure.point": "Coordenadas del punto",
+ "measure.radius": "Radio y diámetro",
+ "measure.level_zero": "sobre el nivel cero",
+ "measure.not_round": "Aquí no hay ninguna parte redonda"
 }

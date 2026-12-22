@@ -23,5 +23,9 @@
  "measure.delete_all": "Slett alle målinger",
  "measure.keep": "Behold kjeden",
  "measure.copied": "Kopiert: {value}",
- "measure.hint.3d": "Klikk for å måle · hold Q: hurtigverdi · Tab: neste snapp · Del: slett · Esc: avbryt"
+ "measure.hint.3d": "Klikk for å måle · hold Q: hurtigverdi · Tab: neste snapp · Del: slett · Esc: avbryt",
+ "measure.point": "Punktets koordinater",
+ "measure.radius": "Radius og diameter",
+ "measure.level_zero": "over kote null",
+ "measure.not_round": "Det er ingen rund del her"
 }

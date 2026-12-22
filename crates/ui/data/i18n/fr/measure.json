@@ -23,5 +23,9 @@
  "measure.delete_all": "Supprimer toutes les mesures",
  "measure.keep": "Conserver la chaîne",
  "measure.copied": "Copié : {value}",
- "measure.hint.3d": "Cliquez pour mesurer · maintenez Q : valeur rapide · Tab : accrochage suivant · Suppr : supprimer · Échap : annuler"
+ "measure.hint.3d": "Cliquez pour mesurer · maintenez Q : valeur rapide · Tab : accrochage suivant · Suppr : supprimer · Échap : annuler",
+ "measure.point": "Coordonnées du point",
+ "measure.radius": "Rayon et diamètre",
+ "measure.level_zero": "au-dessus du niveau zéro",
+ "measure.not_round": "Aucune partie ronde ici"
 }

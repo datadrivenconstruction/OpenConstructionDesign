@@ -23,5 +23,9 @@
  "measure.delete_all": "Slet alle målinger",
  "measure.keep": "Behold kæden",
  "measure.copied": "Kopieret: {value}",
- "measure.hint.3d": "Klik for at måle · hold Q: hurtig værdi · Tab: næste fang · Del: slet · Esc: annuller"
+ "measure.hint.3d": "Klik for at måle · hold Q: hurtig værdi · Tab: næste fang · Del: slet · Esc: annuller",
+ "measure.point": "Punktets koordinater",
+ "measure.radius": "Radius og diameter",
+ "measure.level_zero": "over kote nul",
+ "measure.not_round": "Der er ingen rund del her"
 }

@@ -23,5 +23,9 @@
  "measure.delete_all": "Poista kaikki mittaukset",
  "measure.keep": "Säilytä ketju",
  "measure.copied": "Kopioitu: {value}",
- "measure.hint.3d": "Mittaa napsauttamalla · pidä Q: pika-arvo · Tab: seuraava tartunta · Del: poista · Esc: peruuta"
+ "measure.hint.3d": "Mittaa napsauttamalla · pidä Q: pika-arvo · Tab: seuraava tartunta · Del: poista · Esc: peruuta",
+ "measure.point": "Pisteen koordinaatit",
+ "measure.radius": "Säde ja halkaisija",
+ "measure.level_zero": "nollatason yläpuolella",
+ "measure.not_round": "Tässä ei ole pyöreää osaa"
 }

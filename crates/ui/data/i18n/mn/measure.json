@@ -23,5 +23,9 @@
  "measure.delete_all": "Бүх хэмжилтийг устгах",
  "measure.keep": "Гинжийг хадгалах",
  "measure.copied": "Хуулсан: {value}",
- "measure.hint.3d": "Хэмжихийн тулд дарна уу · Q барих: түргэн утга · Tab: дараагийн барилт · Del: устгах · Esc: цуцлах"
+ "measure.hint.3d": "Хэмжихийн тулд дарна уу · Q барих: түргэн утга · Tab: дараагийн барилт · Del: устгах · Esc: цуцлах",
+ "measure.point": "Цэгийн координат",
+ "measure.radius": "Радиус ба диаметр",
+ "measure.level_zero": "тэг түвшнээс дээш",
+ "measure.not_round": "Энд дугуй хэсэг алга"
 }

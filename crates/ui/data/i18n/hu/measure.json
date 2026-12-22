@@ -23,5 +23,9 @@
  "measure.delete_all": "Minden mérés törlése",
  "measure.keep": "Lánc megtartása",
  "measure.copied": "Másolva: {value}",
- "measure.hint.3d": "Kattintson a méréshez · Q lenyomva: gyors érték · Tab: következő tárgyraszter · Del: törlés · Esc: mégse"
+ "measure.hint.3d": "Kattintson a méréshez · Q lenyomva: gyors érték · Tab: következő tárgyraszter · Del: törlés · Esc: mégse",
+ "measure.point": "A pont koordinátái",
+ "measure.radius": "Sugár és átmérő",
+ "measure.level_zero": "a nulla szint felett",
+ "measure.not_round": "Itt nincs kerek rész"
 }

@@ -389,6 +389,8 @@ pub fn mode_name(mode: Mode) -> String {
         Mode::Volume => "volume",
         Mode::Slope => "slope",
         Mode::Chain => "chain",
+        Mode::Point => return crate::tr("measure.point", &[]),
+        Mode::Radius => return crate::tr("measure.radius", &[]),
     };
     crate::tr(&format!("cmd.e3d.measure.{key}"), &[])
 }

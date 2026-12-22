@@ -23,5 +23,9 @@
  "measure.delete_all": "Xóa tất cả phép đo",
  "measure.keep": "Giữ chuỗi điểm",
  "measure.copied": "Đã sao chép: {value}",
- "measure.hint.3d": "Nhấp để đo · giữ Q: giá trị nhanh · Tab: bắt điểm tiếp theo · Del: xóa · Esc: hủy"
+ "measure.hint.3d": "Nhấp để đo · giữ Q: giá trị nhanh · Tab: bắt điểm tiếp theo · Del: xóa · Esc: hủy",
+ "measure.point": "Tọa độ điểm",
+ "measure.radius": "Bán kính và đường kính",
+ "measure.level_zero": "trên cao độ không",
+ "measure.not_round": "Không có phần tròn ở đây"
 }

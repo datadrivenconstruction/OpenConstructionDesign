@@ -23,5 +23,9 @@
  "measure.delete_all": "حذف همه اندازه‌گیری‌ها",
  "measure.keep": "نگه داشتن زنجیره",
  "measure.copied": "کپی شد: {value}",
- "measure.hint.3d": "برای اندازه‌گیری کلیک کنید · Q را نگه دارید: مقدار سریع · Tab: گیرهٔ بعدی · Del: حذف · Esc: لغو"
+ "measure.hint.3d": "برای اندازه‌گیری کلیک کنید · Q را نگه دارید: مقدار سریع · Tab: گیرهٔ بعدی · Del: حذف · Esc: لغو",
+ "measure.point": "مختصات نقطه",
+ "measure.radius": "شعاع و قطر",
+ "measure.level_zero": "بالای تراز صفر",
+ "measure.not_round": "اینجا بخش گردی وجود ندارد"
 }

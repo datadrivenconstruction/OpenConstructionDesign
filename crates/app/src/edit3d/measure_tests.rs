@@ -369,6 +369,21 @@ fn the_tool_shows_its_mode_and_keys() {
     assert!(hint.contains(" Q") && hint.contains("Esc"), "{hint}");
 }
 
+/// The point mode says where the snapped point is and how high above level zero.
+#[test]
+fn a_point_reads_its_coordinates() {
+    let mut r = Rig::new(&PAIR, Mode::Point);
+    let (h, t) = r.wall_size();
+    r.click([6.0, t, h]);
+    let said = r.ed.status.clone().unwrap_or_default();
+    let want = crate::units::display_length(h, r.ed.tool.units);
+    assert!(
+        said.contains(&want) && said.contains(&crate::tr("measure.level_zero", &[])),
+        "{said}"
+    );
+    assert!(r.saved().is_empty());
+}
+
 #[test]
 fn distance_is_between_the_clicked_points() {
     let mut r = Rig::new(&PAIR, Mode::Distance);
