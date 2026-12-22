@@ -39,7 +39,7 @@ fn old_rows(e: &Editor) -> Vec<(i64, String, f64, f64)> {
         .map(|w| {
             let ty = e.types.iter().find(|t| t.id == w.wall_type);
             let ops = e.openings.iter().filter(|o| o.wall == w.id).count();
-            (w.id, ty.map_or("—".into(), |t| t.name.clone()), ty.map_or(0.0, |t| t.thickness()), ops as f64)
+            (w.id, ty.map_or("\u{2014}".into(), |t| t.name.clone()), ty.map_or(0.0, |t| t.thickness()), ops as f64)
         })
         .collect()
 }
@@ -61,7 +61,7 @@ fn walls_rows_equal_the_old_scan_on_a_small_model() {
         assert_eq!(r.vals[th], Val::N(*thick));
         assert_eq!(r.vals[ops], Val::N(*n));
     }
-    assert_eq!(tb.rows[0].vals[ty], Val::T("—".into()), "unknown type");
+    assert_eq!(tb.rows[0].vals[ty], Val::T("\u{2014}".into()), "unknown type");
     assert!(old.iter().any(|o| o.3 > 0.0), "the model has walls with openings");
 }
 
