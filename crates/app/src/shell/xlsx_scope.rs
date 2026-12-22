@@ -56,11 +56,15 @@ fn selected_of(ed: &Editor) -> Selected {
             Sel::Ext(ROOF_CODE, id) => s.roofs.push(id),
             Sel::Ext(STAIR_CODE, id) => s.stairs.push(id),
             Sel::Ext(GRID_CODE, id) => s.grids.push(id),
-            _ => {}
+            Sel::Mass(id) | Sel::Mep(id) | Sel::Comp(id) | Sel::Anno(id) | Sel::Body(_, id) | Sel::Ext(_, id) => {
+                if let Some(f) = crate::elem::of_sel(*sel) {
+                    s.others.entry(f.table.to_string()).or_default().push(id);
+                }
+            }
         }
     }
     let core = [&mut s.walls, &mut s.openings, &mut s.rooms, &mut s.slabs, &mut s.curtains];
-    for v in core.into_iter().chain([&mut s.roofs, &mut s.stairs, &mut s.grids]) {
+    for v in core.into_iter().chain([&mut s.roofs, &mut s.stairs, &mut s.grids]).chain(s.others.values_mut()) {
         v.sort_unstable();
         v.dedup();
     }
@@ -304,6 +308,27 @@ mod tests {
         let sc = build(&c, &e, false).unwrap().unwrap();
         assert_eq!(sc.cats, Some(vec![Cat::Roofs, Cat::Stairs, Cat::Grids]));
         assert_eq!(sc.label, "roofs+stairs+grids");
+    }
+
+    #[test]
+    fn every_family_sheet_has_a_scope() {
+        let own = ["roof", "stair", "grid"];
+        let mut sheets: Vec<_> = crate::elem::sheets::families().iter().map(|f| (f.table, f.sheet)).collect();
+        sheets.retain(|f| !own.contains(&f.0));
+        let mut scoped = xlsx::OTHER_FAMILIES.to_vec();
+        sheets.sort_unstable();
+        scoped.sort_unstable();
+        assert_eq!(sheets, scoped);
+    }
+
+    #[test]
+    fn a_selected_element_without_a_category_is_in_the_scope() {
+        use crate::editor::bodies::BodyKind;
+        let mut e = ed();
+        e.selection = vec![Sel::Body(BodyKind::Column, 9), Sel::Body(BodyKind::Column, 4), Sel::Mep(3)];
+        let c = ScopeCard { base: Base::Selection, ..ScopeCard::default() };
+        let s = build(&c, &e, false).unwrap().unwrap().selected.unwrap();
+        assert_eq!((&s.others["col"], &s.others["mep_run"], s.others.len()), (&vec![4, 9], &vec![3], 2));
     }
 
     #[test]

@@ -415,6 +415,7 @@ fn roofs_stairs_and_grids_follow_the_scope() {
     assert_eq!(Scope::from_spec(&rep.scope_spec, &rep.scope, &rep.base_ids), Some(cats.clone()));
     assert_eq!(rep.base_ids.roofs, vec![1, 2]);
     let all = Selected::of_model(&m).unwrap();
+    assert!(all.others.is_empty());
     assert_eq!((all.roofs.len(), all.stairs.len(), all.grids.len()), (2, 2, 3));
     assert_eq!(rows_outside(&m, Some(&cats), &all).unwrap(), 4 + 1 + 2 + 3, "all but the roofs");
     // rows left out of a book are no deletions, also where a sheet is empty
@@ -423,4 +424,85 @@ fn roofs_stairs_and_grids_follow_the_scope() {
         let rep = import_xlsx_families(&mut m, p, o, &fams).unwrap();
         assert!(rep.props.is_empty() && rep.removed.is_empty(), "{:?} {:?}", rep.props, rep.removed);
     }
+}
+
+/// Id 1 on L1 and id 2 on L2 of families without a category, hosted and level-free ones too.
+fn with_others(m: &Model, l1: i64, l2: i64) -> Vec<FamilySheet> {
+    let mut sql = String::from(
+        "INSERT INTO ref_plane(id,name,ax,ay,bx,by) VALUES(1,'P',0,0,1,0);
+         INSERT INTO toposolid(id,name,thickness,material) VALUES(1,'T',1,'soil');
+         INSERT INTO zone(id,name) VALUES(1,'Z1'),(2,'Z2');",
+    );
+    for (id, l) in [(1, l1), (2, l2)] {
+        sql += &format!(
+            "INSERT INTO col(id,level,mtype,structural,x,y,base_offset,top_offset,rotation) VALUES({id},{l},1,1,0,0,0,3,0);
+             INSERT INTO beam(id,level,mtype,ax,ay,az,bx,by,bz,bulge,yjust,zjust,rotation,start_ext,end_ext,join_start,join_end)
+             VALUES({id},{l},1,0,0,3,4,0,3,0,0,0,0,0,0,'butt','butt');
+             INSERT INTO ceiling(id,level,stype,height) VALUES({id},{l},1,2.7);
+             INSERT INTO railing(id,level,height,post_spacing,baluster_spacing,post,baluster,rail_w,rail_h,material)
+             VALUES({id},{l},1,1,0.1,0.04,0.02,0.05,0.05,'steel');
+             INSERT INTO analytical_adj(id,kind,ref) VALUES({id},'column',{id});
+             INSERT INTO anno(id,view_kind,view_id,kind,data) VALUES({id},'plan',{l},'text','{{}}');
+             INSERT INTO room(id,level,name,number,px,py,height) VALUES({id},{l},'R','{id}',1,1,3);
+             INSERT INTO zone_room(room,zone) VALUES({id},{id});"
+        );
+    }
+    m.sql().execute_batch(&sql).unwrap();
+    OTHERS
+        .map(|table| {
+            let sheet = OTHER_FAMILIES.into_iter().find(|f| f.0 == table).unwrap().1;
+            FamilySheet { sheet, table, cols: vec![], delete: RowDelete::Allowed }
+        })
+        .into()
+}
+
+const OTHERS: [&str; 9] =
+    ["col", "beam", "ceiling", "railing", "analytical_adj", "anno", "zone", "ref_plane", "toposolid"];
+
+#[test]
+fn families_without_a_category_follow_the_scope_and_lose_nothing_outside_it() {
+    let (mut m, l1, l2) = model();
+    let fams = with_others(&m, l1, l2);
+    let write = |m: &Model, name: &str, sc: Scope| {
+        let p = tmp(name);
+        export_xlsx_styled(m, &p, &p, Units::Metric, &fams, &Style::default().with_scope(sc)).unwrap();
+        p
+    };
+    let rows = |p: &Path| fams.iter().map(|f| ids_in(p, f.sheet)).collect::<Vec<_>>();
+    let mut want = vec![vec![2]; 7];
+    want.extend([vec![1], vec![]]);
+    let level = write(&m, "oth_level", Scope { label: "L2".into(), level: Some(l2), ..Scope::default() });
+    assert_eq!(rows(&level), want, "reference planes stand on every level, terrain on none");
+    let cats = Scope { label: "walls".into(), cats: Some(vec![Cat::Walls]), ..Scope::default() };
+    let walls_only = write(&m, "oth_cats", cats.clone());
+    assert_eq!(rows(&walls_only), vec![Vec::<i64>::new(); 9]);
+    let picked = Selected { others: [("beam".to_string(), vec![1])].into(), ..Selected::default() };
+    let sel = Scope { label: "selection".into(), selected: Some(picked), ..Scope::default() };
+    let beam = write(&m, "oth_sel", sel.clone());
+    let mut want = vec![vec![]; 9];
+    want[1] = vec![1];
+    assert_eq!(rows(&beam), want);
+    // a reopened selection book keeps its scope
+    let info = book_info(&beam).unwrap().unwrap();
+    assert_eq!(info.ids.others, sel.selected.unwrap().others);
+    // a narrower export over a book counts these rows: seven families of two, a plane, the terrain
+    let all = Selected { others: Selected::of_model(&m).unwrap().others, ..Selected::default() };
+    assert_eq!(rows_outside(&m, Some(&cats), &all).unwrap(), 7 * 2 + 1 + 1);
+
+    let deleted = |m: &mut Model, p: &Path| -> Vec<(&'static str, i64)> {
+        let rep = import_xlsx_families(m, p, ImportOptions { apply: false, ..apply(true) }, &fams).unwrap();
+        assert!(rep.removed.is_empty(), "{:?}", rep.removed);
+        rep.props.iter().filter(|e| e.delete).map(|e| (e.table, e.id)).collect()
+    };
+    for p in [&level, &walls_only, &beam] {
+        assert_eq!(deleted(&mut m, p), vec![], "{}", p.display());
+    }
+    // a row taken out of the book deletes that element and none of the other level
+    let cut = tmp("oth_cut");
+    rewrite(&level, &cut, |name, g| {
+        if name == CEILINGS {
+            g.truncate(1);
+        }
+    });
+    assert_eq!(deleted(&mut m, &cut), vec![("ceiling", 2)]);
 }
