@@ -8,8 +8,8 @@
 //! elevation (columns that pass through); a ranged plan and any sheet of a drawing set (typical
 //! floors, the roof over all levels) show everything. Rows of the tables in [`OWN`] count when
 //! they were on a shown level at layout time (a row moved away), are on one now, or cut, carry or
-//! host an element that was; rows of a child table (`opening`, `ceiling_vertex`, `slab_vertex`)
-//! through their parent. A row of any other table (bodies a plan takes by their height too), a
+//! host an element that was; rows of a child table ([`CHILDREN`]) through their parent, and
+//! `join_cache` never. A row of any other table (bodies a plan takes by their height too), a
 //! lost journal window, settings and placed drawings always count: the layout then is the same as
 //! before.
 
@@ -18,8 +18,11 @@ use ddc_model::{Model, ViewRef, DSET_CONTENT, DSET_FIELD, DSET_LEVELS};
 use std::collections::{HashMap, HashSet};
 
 /// Child tables whose rows belong to a parent row with a level: (child, column, parent).
-const CHILDREN: [(&str, &str, &str); 3] = [
+const CHILDREN: [(&str, &str, &str); 6] = [
     ("opening", "wall", "wall"),
+    ("wall_qty", "wall", "wall"),
+    ("room_qty", "room", "room"),
+    ("dim_geo", "dim", "dim"),
     ("ceiling_vertex", "ceiling", "ceiling"),
     ("slab_vertex", "slab", "slab"),
 ];
@@ -191,6 +194,10 @@ fn unaffected(m: &Model, s: &State) -> Option<u64> {
         return ch.is_empty().then_some(ch.head);
     };
     for (t, ids) in &ch.rows {
+        // volumes cut at joins: a sheet that shows them has a schedule, so it shows the whole model
+        if t == "join_cache" {
+            continue;
+        }
         let known = s.rows.get(t)?;
         if ch.whole(t) || ids.len() > MAX_ROWS {
             return None;
