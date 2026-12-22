@@ -8,12 +8,14 @@
 
 use super::big_model::{ms, Bench};
 use crate::editor::Editor;
+use crate::jobs::Progress;
+use crate::open::build::build_ifc;
 use crate::shell::EditorApp;
-use ddc_io::ifc::{commit_plan_ctl, plan_file};
-use ddc_io::job::Progress;
 use ddc_model::Model;
 use ddc_render::glam::Vec3;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 use web_time::Instant;
 
@@ -43,30 +45,55 @@ fn percentiles(prefix: &str, mut v: Vec<f64>) {
     );
 }
 
-/// The stages the app runs when it opens an IFC file, then the save of the project.
+/// Time in each stage the open job names, polled: stages shorter than a poll are not seen.
+fn stage_times(ctl: &Progress, done: &AtomicBool) -> Vec<(&'static str, f64)> {
+    let mut spent: Vec<(&'static str, f64)> = vec![];
+    let mut at = Instant::now();
+    loop {
+        let last = done.load(Ordering::Relaxed);
+        let stage = ctl.stage().rsplit('.').next().unwrap_or("start");
+        let now = ms(at);
+        at = Instant::now();
+        match spent.iter_mut().find(|s| s.0 == stage) {
+            Some(s) => s.1 += now,
+            None => spent.push((stage, now)),
+        }
+        if last {
+            return spent;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
+/// The app's own open of an IFC file (`open::build::build_ifc`: working file, commit, tidy,
+/// mesh cache, summary, import cache entry), then the save of the project.
 fn import(ifc: &str, ddc: &Path) {
     let ctl = Progress::new();
-    let mut m = Model::open(":memory:").unwrap();
-    let all = Instant::now();
+    let done = Arc::new(AtomicBool::new(false));
+    let watch = {
+        let (ctl, done) = (ctl.clone(), done.clone());
+        std::thread::spawn(move || stage_times(&ctl, &done))
+    };
     let t = Instant::now();
-    let plan = plan_file(Path::new(ifc), &ctl).unwrap();
-    num("import_plan_ms", ms(t));
-    out("plan_elements", plan.elems.len());
-    let t = Instant::now();
-    commit_plan_ctl(&mut m, &plan, &ctl).unwrap();
-    num("import_commit_ms", ms(t));
-    drop(plan);
-    let t = Instant::now();
-    ddc_io::sheets::add_default_views(&mut m).unwrap();
-    num("import_views_ms", ms(t));
-    let t = Instant::now();
-    m.mesh_cache_build(&mut |_, _| true).unwrap();
-    num("import_mesh_cache_ms", ms(t));
-    num("import_ms", ms(all));
+    let mut built = build_ifc(PathBuf::from(ifc), Arc::default(), &ctl).unwrap();
+    num("import_ms", ms(t));
+    done.store(true, Ordering::Relaxed);
+    for (stage, spent) in watch.join().unwrap() {
+        num(&format!("import_{stage}_ms"), spent);
+    }
+    assert!(!built.cached, "the import came from a cache");
+    let m = &mut built.model;
     let t = Instant::now();
     m.save_project_to(ddc, &mut |_, _| Ok(())).unwrap();
     num("save_ms", ms(t));
     out("file_bytes", std::fs::metadata(ddc).unwrap().len());
+    let elements: i64 = m
+        .sql()
+        .query_row("SELECT COUNT(*) FROM element WHERE alive = 1", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    out("elements", elements);
     let (meshes, protos, world, unique) = m.mesh_cache_totals().unwrap();
     out("meshes", meshes);
     out("protos", protos);
@@ -88,6 +115,10 @@ fn settle(b: &mut Bench) -> (f64, f64) {
             quiet + 1
         };
         std::thread::sleep(Duration::from_millis(2));
+    }
+    if quiet < 3 {
+        // the driver turns this into a failed line
+        out("unsettled", 1);
     }
     (first, ms(t))
 }
@@ -256,7 +287,6 @@ fn view(ddc: &Path) {
     num("at_rest_ms", rest);
     out("scene_meshes", b.a.scene.meshes.len());
     out("scene_instance_groups", b.a.scene.instanced.len());
-    out("peak_memory_bytes", peak());
     let orbit = (0..40)
         .map(|_| {
             b.a.view.camera.yaw += 0.03;
@@ -267,8 +297,10 @@ fn view(ddc: &Path) {
     section(&mut b);
     snapping(&b);
     property_query(&b.a.ed.model);
+    out("view_peak_no_gpu_bytes", peak());
     adapter(&b);
-    out("peak_memory_with_gpu_bytes", peak());
+    // read last: the peak of everything this process did
+    out("view_peak_memory_bytes", peak());
 }
 
 #[test]
@@ -278,6 +310,8 @@ fn imported_file() {
     std::fs::create_dir_all(&dir).unwrap();
     std::env::set_var("APPDATA", &dir);
     std::env::set_var("XDG_DATA_HOME", &dir);
+    std::env::remove_var("DDC_WORK_DIR");
+    std::env::remove_var("DDC_NO_IMPORT_CACHE");
     let ddc = PathBuf::from(std::env::var("DDC_IMPORT_DDC").expect("DDC_IMPORT_DDC"));
     match std::env::var("DDC_IMPORT_PHASE")
         .expect("DDC_IMPORT_PHASE")

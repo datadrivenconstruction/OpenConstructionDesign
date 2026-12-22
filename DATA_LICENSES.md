@@ -254,6 +254,28 @@ FILE_NAME, IfcApplication, IfcOrganization and IfcPostalAddress replaced with ne
 model data is unchanged. `style_a_ifc4.ifc` and `style_b_ifc2x3.ifc` in the same folder are
 written by the project (AGPL-3.0).
 
+## Large IFC models for benchmarks (downloaded at run time, not included)
+
+`tools/big_bench.py` downloads the models listed in `tools/bigfile_bench/models.json` (address,
+size, sha256) and uses them unchanged. None of them is in this repository or in a release.
+
+From https://github.com/buildingsmart-community/Community-Sample-Test-Files (commit 9246c02f),
+with the licence stated in the README of each folder:
+
+- Duplex Apartment (`duplex-mep`, `duplex-plumbing`): CC BY 4.0. Source: BSI (2020) "Duplex
+  Apartment Test Files," buildingSMART International.
+- Medical-Dental Clinic (`clinic-hvac`, `clinic-plumbing`): CC BY 4.0. Source: BSI (2020)
+  "Medical-Dental Test Files," buildingSMART International.
+- SDK - S1 (`sdk-s1`): CC BY 4.0, (C) original authors (the folder does not name them).
+- Chesapeake Bay Bridge-Tunnel IFC Model (`chesapeake`): MIT License, Copyright (c) 2026
+  buildingSMART Community Projects.
+
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+From https://www.ifcwiki.org/index.php?title=KIT_IFC_Examples (`kit-fzk`, `kit-institute`,
+`kit-smiley`): stated there as "for unrestricted use". Source: Institute for Automation and
+Applied Informatics (IAI) / Karlsruhe Institute of Technology (KIT).
+
 ## IDS test cases (CC BY-ND 4.0, fetched at test time, not included)
 
 The `ids_conformance` test (`crates/io/src/ids/conformance.rs`) checks the IDS reader against the

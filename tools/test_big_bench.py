@@ -3,6 +3,7 @@
 """Tests of tools/big_bench.py and tools/big_cases.py: python tools/test_big_bench.py"""
 import hashlib
 import io
+import json
 import os
 import tempfile
 import unittest
@@ -100,12 +101,15 @@ class Driver(unittest.TestCase):
 
     def test_a_line_has_bytes_per_triangle_peak_and_the_adapter_note(self):
         text = ("running 1 test\nIMPORT-BENCH file_bytes 3000000\nIMPORT-BENCH triangles_cached 7\n"
+                "IMPORT-BENCH elements 2\nIMPORT-BENCH meshes 2\nIMPORT-BENCH view_peak_memory_bytes 5\n"
                 "IMPORT-BENCH triangles_drawn_total 1000\nIMPORT-BENCH import_peak_memory_bytes 9\n"
-                "IMPORT-BENCH peak_memory_bytes 5\nIMPORT-BENCH software_gpu 1\n"
+                "IMPORT-BENCH software_gpu 1\n"
                 "IMPORT-BENCH gpu_adapter llvmpipe (Vulkan)\n")
         r = bench.record("x", bench.parse_lines(text), 2_000_000)
         self.assertEqual((r["schema"], r["model"], r["ifc_mb"], r["file_mb"]), ("ddc-perf-ledger/1", "x", 2.0, 3.0))
-        self.assertEqual((r["bytes_per_triangle"], r["peak_memory_bytes"]), (3000.0, 9))
+        self.assertEqual((r["bytes_per_triangle"], r["import_peak_memory_bytes"], r["view_peak_memory_bytes"]),
+                         (3000.0, 9, 5))
+        self.assertNotIn("failed", r)
         self.assertEqual(r["gpu_adapter"], "llvmpipe (Vulkan)")
         self.assertIn("nothing about a real GPU", r["note"])
         self.assertIn("nothing about a real GPU", bench.table("x", None, r))
@@ -116,6 +120,63 @@ class Driver(unittest.TestCase):
                                                     "stage_ui_ready_s": 1.5, "stage_total_s": 1.8})
         r = bench.record("x", {}, 1, "view: no result in 45 min")
         self.assertIn("FAILED view", bench.table("x", None, r))
+
+    def test_lost_geometry_never_looks_like_speed(self):
+        good = {"elements": 4, "meshes": 4, "file_bytes": 10, "triangles_cached": 100, "import_ms": 9.0}
+        before = bench.record("x", good, 1)
+        after = bench.record("x", {**good, "triangles_cached": 50, "import_ms": 3.0}, 1)
+        text = bench.table("x", before, after)
+        self.assertIn("GEOMETRY DIFFERS in triangles", text)
+        self.assertIn("n/c", text)
+        for key in ("elements", "meshes", "triangles_cached"):
+            self.assertIn("no ", bench.record("x", {**good, key: 0}, 1)["failed"])
+        self.assertIn("rest", bench.record("x", {**good, "unsettled": 1}, 1)["failed"])
+        two = [bench.record("x", good, 1), bench.record("x", {**good, "meshes": 3}, 1)]
+        self.assertIn("rounds differ", bench.median_of(two)["failed"])
+
+    def test_one_failed_case_does_not_stop_the_others(self):
+        calls = []
+
+        def measure(case, ifc, tree, exes, timeout, deadline, cold):
+            calls.append((case, exes, cold))
+            return bench.record(case, {"elements": 1, "meshes": 1, "file_bytes": 5, "triangles_cached": 1}, 1)
+
+        def fetch(model, cache):
+            raise SystemExit("sha256 differs")
+
+        kept = bench.measure, bench.fetch, bench.build_tree, bench.overlay, bench.too_big
+        bench.measure, bench.fetch = measure, fetch
+        bench.build_tree = lambda side, tree, work: side
+        bench.overlay = lambda tree: None
+        bench.too_big = lambda size, work: "disk: no" if size == bench.GEN_BYTES["services-10m"] else None
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                ledger = os.path.join(d, "l.jsonl")
+                code = bench.main(["run", "--cases", "kit-fzk,gen:services-10m,gen:building", "--work", d,
+                                   "--before", d, "--ledger", ledger])
+                lines = [json.loads(row) for row in open(ledger, encoding="utf-8")]
+                self.assertEqual(code, 1)
+                self.assertEqual([x["side"] for x in lines if x["model"] == "kit-fzk"], ["before", "after"])
+                self.assertTrue(all("skipped" in x and "failed" not in x
+                                    for x in lines if x["model"] == "gen:services-10m"))
+                self.assertEqual([c[1] for c in calls], ["before", "after", "after", "before", "before", "after"])
+                self.assertEqual([c[2] for c in calls], [False] * 6)
+                self.assertEqual(bench.main(["close", "--cases", "kit-fzk,gen:building", "--compare",
+                                             "--ledger", ledger]), 0)
+                self.assertEqual(bench.main(["close", "--cases", "clinic-hvac", "--ledger", ledger]), 1)
+                self.assertIn("stopped after 0 of 3", open(ledger, encoding="utf-8").read())
+        finally:
+            bench.measure, bench.fetch, bench.build_tree, bench.overlay, bench.too_big = kept
+
+    def test_the_inputs_are_checked_and_sizes_estimated(self):
+        for bad in (["plan", "--cases", "x"], ["plan", "--cases", "kit-fzk", "--before-sha", "main"],
+                    ["plan", "--cases", ",", "--before-sha", "a" * 40]):
+            with self.assertRaises(SystemExit):
+                bench.main(bad)
+        self.assertIsNone(bench.too_big(10, ".", disk=10**9, memory=10**9))
+        self.assertIn("memory", bench.too_big(10**9, ".", disk=10**12, memory=10**9))
+        self.assertIn("disk", bench.too_big(10**9, ".", disk=10**9, memory=10**12))
+        self.assertEqual(set(bench.GEN_BYTES), set(cases.CASES))
 
     def test_the_harness_goes_into_an_older_tree_once(self):
         with tempfile.TemporaryDirectory() as d:

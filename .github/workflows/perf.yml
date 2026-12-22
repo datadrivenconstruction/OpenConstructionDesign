@@ -229,17 +229,45 @@ jobs:
 
   # Large foreign IFC files and generated cases, one JSON line per case and commit. No GPU on the
   # runner: the gpu_ figures come from a software adapter and say nothing about a real one.
-  big-import:
-    name: big imported models (release)
+  big-plan:
+    name: big imported models, case list
     if: ${{ !!inputs.big_import }}
     runs-on: ubuntu-latest
-    timeout-minutes: 330
+    timeout-minutes: 10
+    outputs:
+      cases: ${{ steps.plan.outputs.cases }}
+    steps:
+      - uses: actions/checkout@v4
+        timeout-minutes: 10
+        with:
+          sparse-checkout: tools
+      - name: check the inputs
+        id: plan
+        timeout-minutes: 5
+        env:
+          CASES: ${{ inputs.big_import }}
+          BEFORE: ${{ inputs.big_before }}
+        run: python3 tools/big_bench.py plan --cases "$CASES" --before-sha "$BEFORE" >> "$GITHUB_OUTPUT"
+
+  big-import:
+    name: big import (${{ matrix.case }})
+    needs: big-plan
+    runs-on: ubuntu-latest
+    # one case per machine; the run inside has its own smaller budget
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        case: ${{ fromJSON(needs.big-plan.outputs.cases) }}
     env:
-      CASES: ${{ inputs.big_import }}
+      CASE: ${{ matrix.case }}
       BEFORE: ${{ inputs.big_before }}
     steps:
       - uses: actions/checkout@v4
+        timeout-minutes: 10
       - name: toolchain
+        timeout-minutes: 10
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
@@ -251,32 +279,44 @@ jobs:
           sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 mesa-vulkan-drivers
           df -h . ; nproc; free -g
       - uses: actions/setup-python@v5
+        timeout-minutes: 10
         with:
           python-version: "3.12"
       - uses: Swatinem/rust-cache@v2
+        timeout-minutes: 10
         with:
           shared-key: perf-release
           cache-workspace-crates: true
           save-if: false
       # the models are pinned by sha256: kept between runs so their hosts are asked once
       - uses: actions/cache@v4
+        timeout-minutes: 10
+        if: ${{ !startsWith(matrix.case, 'gen:') }}
         with:
           path: ${{ runner.temp }}/big/models
-          key: big-models-${{ hashFiles('tools/bigfile_bench/models.json') }}-${{ inputs.big_import }}
+          key: big-models-${{ hashFiles('tools/bigfile_bench/models.json') }}-${{ matrix.case }}-${{ github.run_id }}
+          restore-keys: |
+            big-models-${{ hashFiles('tools/bigfile_bench/models.json') }}-${{ matrix.case }}-
       - name: the commit to compare with
         if: ${{ inputs.big_before != '' }}
+        timeout-minutes: 10
         run: |
           git fetch -q --depth 1 origin "$BEFORE"
           git worktree add -q --detach ../before FETCH_HEAD
       - name: measure
-        timeout-minutes: 290
+        timeout-minutes: 150
         run: |
-          python tools/big_bench.py run --cases "$CASES" --work "$RUNNER_TEMP/big" ${BEFORE:+--before ../before}
+          python tools/big_bench.py run --cases "$CASE" --work "$RUNNER_TEMP/big" --budget-min 140 --cold --prune ${BEFORE:+--before ../before}
+      - name: lines for what did not finish
+        if: ${{ always() }}
+        timeout-minutes: 5
+        run: python tools/big_bench.py close --cases "$CASE" ${BEFORE:+--compare}
       - name: ledger
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
+        timeout-minutes: 10
         uses: actions/upload-artifact@v4
         with:
-          name: big-import-ledger
+          name: big-import-ledger-${{ strategy.job-index }}
           path: bench/big_ledger.jsonl
           if-no-files-found: ignore
 
