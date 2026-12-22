@@ -446,6 +446,8 @@ pub struct Bodies {
     pub reused: usize,
     /// Scene bodies of the last build built anew.
     pub rebuilt: usize,
+    /// Bodies the view hides or shows see-through (`set_unseen`): no ray, box or snap meets them.
+    unseen: Vec<bool>,
 }
 
 /// Pixel tolerance of a grid line pick.
@@ -500,7 +502,7 @@ impl Bodies {
         // a grid axis behind a surface (an element, another level's wall) is hidden: it must not take the click
         let front = if self.grid_segs.is_empty() { f32::INFINITY } else { self.first_surface(scene, &ray, q) };
         for &(bi, a, b) in &self.grid_segs {
-            let Some(target) = self.list[bi].target else {
+            let Some(target) = self.list[bi].target.filter(|_| !self.is_unseen(bi)) else {
                 continue;
             };
             let p = ray_segment(&ray, a, b);
@@ -616,13 +618,45 @@ impl Bodies {
             if crate::spatial::is_big(scene) && !q.full {
                 return self.own.clone();
             }
-            return (0..self.list.len()).collect();
+            return (0..self.list.len()).filter(|&i| !self.is_unseen(i)).collect();
         };
         let mut v: Vec<usize> = self.own.clone();
         v.extend(ks(ix).into_iter().filter_map(|k| self.body_of(ix, k)));
         v.sort_unstable();
         v.dedup();
+        v.retain(|&i| !self.is_unseen(i));
         v
+    }
+
+    pub fn is_unseen(&self, i: usize) -> bool {
+        self.unseen.get(i).copied().unwrap_or(false)
+    }
+
+    /// Marks what the view does not show: a body whose category has a coverage (`cov`, by
+    /// category number) below `PICK_COVERAGE`, or whose target the view hides.
+    pub fn set_unseen(&mut self, scene: &Scene, cov: &[f32; 16], hidden: &dyn Fn(Target) -> bool) {
+        use crate::view3d::{scene::cat_index, PICK_COVERAGE};
+        self.unseen = self
+            .list
+            .iter()
+            .map(|b| {
+                let cat = match &b.src {
+                    Src::Scene(ms) => ms.first().map_or(0, |&m| scene.cat(m)),
+                    Src::Inst { g, .. } => scene.cat(scene.meshes.len() + g),
+                    // a body outside the scene: the category of its target
+                    Src::Own { .. } => b.target.map_or(0, |t| match t.cat {
+                        Cat::Wall => cat_index("wall"),
+                        Cat::Curtain | Cat::Panel => cat_index("curtain"),
+                        Cat::Slab => cat_index("floor"),
+                        Cat::Mep => cat_index("mep"),
+                        Cat::Room | Cat::Opening => 0,
+                        _ if is_grid(t) => 0,
+                        _ => cat_index("other"),
+                    }),
+                };
+                cov[usize::from(cat)] < PICK_COVERAGE || b.target.is_some_and(hidden)
+            })
+            .collect();
     }
 
     /// Bodies whose boxes are closer than `r` to point `p` (snaps to nearby ends).

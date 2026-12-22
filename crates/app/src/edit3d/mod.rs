@@ -839,6 +839,9 @@ impl Edit3d {
         // the large-scene index is being built: click and box compute exactly; a one-off delay beats a miss
         let pending = crate::spatial::index_pending(index.as_deref(), scene);
         let exact = pick::Query { full: true, ..q };
+        // hidden and see-through categories neither take the pointer nor give snaps
+        let hidden = &view.nav.view_hidden;
+        bodies.set_unseen(scene, &view.nav.coverage_table(), &|t| t.sel().is_some_and(|s| hidden.contains(&s)));
         // one ray hit per frame, shared by hover and snaps
         let mut ray_hits = match pointer {
             Some(p) => bodies.hits_px(scene, &cam, p, &q, pick::GRID_PX),

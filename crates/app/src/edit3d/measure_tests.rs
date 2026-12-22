@@ -115,6 +115,20 @@ pub(super) fn value(i: &MeasureInfo) -> f64 {
 /// Two walls 4 m apart, drawn along x.
 pub(super) const PAIR: [((f64, f64), (f64, f64)); 2] = [((0.0, 0.0), (6.0, 0.0)), ((0.0, 4.0), (6.0, 4.0))];
 
+/// A hidden or see-through category gives neither a hover nor a snap.
+#[test]
+fn hidden_and_see_through_walls_are_not_measured() {
+    for (visible, transparency) in [(false, 0), (true, 80)] {
+        let mut r = Rig::new(&PAIR, Mode::Distance);
+        let (h, t) = r.wall_size();
+        r.view.nav.rules.insert("wall".into(), crate::view3d::CatRule { visible, transparency });
+        r.hover([0.0, t, h]);
+        assert!(r.view.e3.hover.is_none(), "{visible} {transparency}");
+        let s = r.view.e3.snap.map(|s| s.kind);
+        assert!(matches!(s, None | Some(super::snap::SnapKind::Plane)), "{s:?}");
+    }
+}
+
 #[test]
 fn distance_is_between_the_clicked_points() {
     let mut r = Rig::new(&PAIR, Mode::Distance);

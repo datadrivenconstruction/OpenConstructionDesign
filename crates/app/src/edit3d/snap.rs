@@ -208,6 +208,7 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
         .iter()
         .filter(|h| {
             !inp.exclude.contains(&h.body)
+                && !bodies.is_unseen(h.body)
                 && bodies.list[h.body].rank == 0
                 && !bodies.list[h.body].target.is_some_and(super::pick::is_grid)
         })
@@ -245,7 +246,7 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
         v.dedup();
         v
     } else {
-        (0..bodies.list.len()).collect()
+        (0..bodies.list.len()).filter(|&i| !bodies.is_unseen(i)).collect()
     };
     for i in cands {
         let b = &bodies.list[i];
@@ -335,7 +336,7 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
     // exact curves and surfaces
     for sh in inp.shapes {
         let body = bodies.of(sh.target);
-        if body.is_some_and(|b| inp.exclude.contains(&b)) {
+        if body.is_some_and(|b| inp.exclude.contains(&b) || bodies.is_unseen(b)) {
             continue;
         }
         let c = (sh.aabb.min + sh.aabb.max) * 0.5;
