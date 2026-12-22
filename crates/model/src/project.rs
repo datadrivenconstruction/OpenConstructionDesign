@@ -351,7 +351,12 @@ impl Model {
     /// A private working file: losing it in a power cut costs only what autosave covers, so
     /// commits do not wait for the disk.
     pub fn open_working(path: &str) -> Result<Model, Error> {
-        let m = Model::open(path)?;
+        let m = Model::open_ours(path)?;
+        // a session that dies leaves only this file: marked as ours it opens again whatever it
+        // holds. On its own connection, so the change counter of the model does not move.
+        if cfg!(not(target_arch = "wasm32")) && !crate::finite::stamped(&m.db) {
+            let _ = Connection::open(path).map(|db| crate::finite::stamp_writer(&db));
+        }
         m.db.execute_batch("PRAGMA synchronous=NORMAL;")?;
         Ok(m)
     }
@@ -380,7 +385,8 @@ impl Model {
     ) -> Result<(), Error> {
         let tmp = file::tmp_path(dst);
         let mut res = backup_into(&self.db, &tmp, true, &mut *on_step)
-            .and_then(|_| crate::ai_audit::strip_for_copy(&tmp, keep_journal));
+            .and_then(|_| crate::ai_audit::strip_for_copy(&tmp, keep_journal))
+            .and_then(|_| crate::finite::stamp_writer(&Connection::open(&tmp)?));
         // in the page SQLite keeps its files apart from the page's store: the bytes cross over
         #[cfg(target_arch = "wasm32")]
         {

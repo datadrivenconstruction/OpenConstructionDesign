@@ -892,16 +892,23 @@ pub struct Model {
 
 impl Model {
     pub fn open(path: &str) -> Result<Self, Error> {
-        Self::open_with(path, true)
+        Self::open_with(path, true, false)
+    }
+
+    /// [`Self::open`] for a project of the user: a file this program wrote opens although it holds
+    /// an infinite number, and [`Self::finite_problem`] names the element. Refusing it would lock
+    /// away the work saved in it.
+    pub(crate) fn open_ours(path: &str) -> Result<Self, Error> {
+        Self::open_with(path, true, true)
     }
 
     /// Own fresh copy of an already verified file (`PlanCopies::work`): skips the full `quick_check`,
     /// which takes minutes on a large file.
     pub fn open_copy(path: &str) -> Result<Self, Error> {
-        Self::open_with(path, false)
+        Self::open_with(path, false, false)
     }
 
-    fn open_with(path: &str, check: bool) -> Result<Self, Error> {
+    fn open_with(path: &str, check: bool, ours: bool) -> Result<Self, Error> {
         // SQLite has no files in the page: a file of the page's store opens in memory
         #[cfg(target_arch = "wasm32")]
         if let Ok(b) = fs::read(path) {
@@ -912,6 +919,7 @@ impl Model {
         db.busy_timeout(std::time::Duration::from_secs(5))?;
         let on_disk = path != ":memory:" && !path.is_empty();
         let mut later = false;
+        let mut known = None;
         if on_disk && check {
             // not a database or corrupt pages: a clear error before any writes
             file::quick(&db).map_err(|e| match e {
@@ -921,19 +929,23 @@ impl Model {
             // our own sealed file: the scan runs after the first frame (`finite_problem`)
             later = finite::sealed(&db) && cfg!(not(target_arch = "wasm32"));
             if !later {
-                if let Some((t, row)) = finite::first_non_finite(&db)? {
+                known = finite::first_non_finite(&db)?;
+                if let Some((t, row)) = known.as_ref().filter(|_| !(ours && finite::stamped(&db))) {
                     return Err(Error::Corrupt(format!("non-finite number in {t}, row {row}")));
                 }
             }
         }
         let mut m = Self::adopt_conn(db, on_disk.then_some(path), check)?;
+        if let Some(at) = known {
+            m.finite_bg = finite::Bg::found(at);
+        }
         if later {
             // after the schema upgrade: the upgrade switches the journal mode and needs the file to itself
             match finite::spawn(path) {
                 Some(bg) => m.finite_bg = bg,
                 None => {
-                    if let Some((t, row)) = finite::first_non_finite(&m.db)? {
-                        return Err(Error::Corrupt(format!("non-finite number in {t}, row {row}")));
+                    if let Some(at) = finite::first_non_finite(&m.db)? {
+                        m.finite_bg = finite::Bg::found(at);
                     }
                 }
             }
@@ -946,9 +958,16 @@ impl Model {
         self.finite_bg.pending()
     }
 
-    /// `(table, rowid)` of an infinite number the deferred scan found; `None` while it runs or when clean.
+    /// The element (table and id) with an infinite number; `None` while the scan runs, when the
+    /// model is clean and once the numbers are repaired. Id 0: the scan could not run, with the reason.
     pub fn finite_problem(&self) -> Option<(String, i64)> {
-        self.finite_bg.problem()
+        let mut at = self.finite_bg.problem()?;
+        if at.1 != 0 && !finite::holds(&self.db, &at.0, at.1).unwrap_or(true) {
+            let next = finite::first_non_finite(&self.db).ok().flatten();
+            self.finite_bg.replace(next.clone());
+            at = next?;
+        }
+        Some(if at.1 == 0 { at } else { finite::owner(&self.db, &at.0, at.1) })
     }
 
     /// `true` once, when the deferred scan has just ended with a problem: refresh the problems list.
@@ -982,16 +1001,23 @@ impl Model {
         db.deserialize_read_exact(rusqlite::MAIN_DB, &buf[..], buf.len(), false)
             .map_err(|e| corrupt(e.into()))?;
         file::quick(&db).map_err(corrupt)?;
-        if let Some((t, row)) = finite::first_non_finite(&db)? {
+        let known = finite::first_non_finite(&db)?;
+        if let Some((t, row)) = known.as_ref().filter(|_| !finite::stamped(&db)) {
             return Err(Error::Corrupt(format!("non-finite number in {t}, row {row}")));
         }
-        Self::adopt_conn(db, None, true)
+        let mut m = Self::adopt_conn(db, None, true)?;
+        if let Some(at) = known {
+            m.finite_bg = finite::Bg::found(at);
+        }
+        Ok(m)
     }
 
     /// The whole model as the bytes of a `.ddc` file (committed state; `from_bytes` reads it back).
     pub fn to_bytes(&self) -> Result<Vec<u8>, Error> {
         // serialize needs a &mut connection; take it from an online in-memory copy
         let mut db = self.worker_copy()?.0;
+        // the browser saves these bytes: marked as ours they open again whatever numbers they hold
+        finite::stamp_writer(&db)?;
         Ok(db.serialize(rusqlite::MAIN_DB)?.to_vec())
     }
 
@@ -1000,6 +1026,10 @@ impl Model {
     pub fn with_file_bytes<R>(&mut self, f: impl FnOnce(&[u8]) -> R) -> Result<R, Error> {
         if !self.db.is_autocommit() {
             return Err(Error::Invalid("a write is open".into()));
+        }
+        if !finite::stamped(&self.db) {
+            // a view-only model refuses the mark; its bytes are still the best copy there is
+            let _ = finite::stamp_writer(&self.db);
         }
         Ok(f(&self.db.serialize(rusqlite::MAIN_DB)?))
     }

@@ -75,6 +75,13 @@ fn load_project(path: &Path) -> Result<Loaded, String> {
     if let Some(v) = opened.upgraded_from {
         warnings.push(format!("project format v{v} upgraded in memory only"));
     }
+    // a command has no first frame to hurry for: the scan of the numbers ends before it runs
+    opened.model.finite_wait(std::time::Duration::from_secs(3600));
+    match opened.model.finite_problem() {
+        Some((why, 0)) => warnings.push(format!("the numbers of the file could not be checked: {why}")),
+        Some((table, id)) => warnings.push(format!("infinite number in {table} {id}: the file may be damaged")),
+        None => {}
+    }
     Ok(Loaded {
         model: opened.model,
         kind: "ddc",
@@ -136,6 +143,21 @@ fn load_rvt(path: &Path) -> Result<Loaded, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_project_with_an_infinite_number_loads_with_a_warning() {
+        let p = std::env::temp_dir().join(format!("ddc-cli-inf-{}.ddc", std::process::id()));
+        let m = Model::open(":memory:").unwrap();
+        m.sql().execute_batch("CREATE TABLE probe_inf(x REAL); INSERT INTO probe_inf VALUES (9e999);").unwrap();
+        m.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
+        let l = load(&p).map_err(|e| format!("must load: {e}")).unwrap();
+        assert!(l.warnings.iter().any(|w| w.contains("infinite number in probe_inf 1")), "{:?}", l.warnings);
+        drop(l);
+        m.sql().execute("UPDATE probe_inf SET x = 1", []).unwrap();
+        m.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
+        assert_eq!(load(&p).map(|l| l.warnings).unwrap_or_else(|e| vec![e]), Vec::<String>::new());
+        ddc_model::remove_db_files(&p);
+    }
 
     #[test]
     fn ifc_losses_are_listed_by_class_with_the_reason() {

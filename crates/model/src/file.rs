@@ -79,12 +79,22 @@ fn check(db: &Connection, pragma: &str) -> Result<(), Error> {
 
 /// Consistent copy of the database into `dst` via a sibling temp file, fsync and rename.
 pub(crate) fn write_copy(db: &Connection, dst: &Path) -> Result<(), Error> {
+    write_copy_as(db, dst, false)
+}
+
+/// [`write_copy`]; `stamp`: a copy of a live model, marked as written by this program.
+fn write_copy_as(db: &Connection, dst: &Path, stamp: bool) -> Result<(), Error> {
     let tmp = tmp_path(dst);
     let s = tmp
         .to_str()
         .ok_or_else(|| Error::Invalid("non-UTF-8 path".into()))?;
     let res = (|| -> Result<(), Error> {
         db.execute("VACUUM INTO ?1", [s])?;
+        if stamp {
+            let out = Connection::open(&tmp)?;
+            crate::finite::stamp_writer(&out)?;
+            out.close().map_err(|(_, e)| Error::Db(e))?;
+        }
         fs::OpenOptions::new().write(true).open(&tmp)?.sync_all()?;
         fs::rename(&tmp, dst)?;
         if let Some(dir) = dst.parent().filter(|d| !d.as_os_str().is_empty()) {
@@ -227,7 +237,7 @@ pub(crate) fn autosave_db(db: &Connection, file: &Path, keep: usize) -> Result<P
     });
     let ms = last.map_or(ms, |l| ms.max(l + 1));
     let dst = dir.join(format!("{pre}{ms}"));
-    write_copy(db, &dst)?;
+    write_copy_as(db, &dst, true)?;
     for old in snapshots_of(&file).into_iter().skip(keep.max(1)) {
         let _ = fs::remove_file(old);
     }
@@ -237,7 +247,7 @@ pub(crate) fn autosave_db(db: &Connection, file: &Path, keep: usize) -> Result<P
 impl Model {
     /// Atomic consistent copy of the model (VACUUM INTO a temp file, fsync, rename).
     pub fn snapshot_to(&self, path: impl AsRef<Path>) -> Result<(), Error> {
-        write_copy(&self.db, path.as_ref())
+        write_copy_as(&self.db, path.as_ref(), true)
     }
 
     /// Autosave snapshot `<file>.snap-<ms>` next to the model file; keeps the last
@@ -354,7 +364,7 @@ impl Model {
         let w = work
             .to_str()
             .ok_or_else(|| Error::Invalid("non-UTF-8 path".into()))?;
-        Model::open(w)
+        Model::open_ours(w)
     }
 
     /// Counts of changed rows per table that has an `id` column (non-zero only); the derived

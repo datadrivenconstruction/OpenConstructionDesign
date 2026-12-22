@@ -7,6 +7,9 @@
 //! only after a scan found no infinite number, and it binds the stamp to the shape of the file.
 //! When both match at open, the scan runs on a second connection after the first frame
 //! (`Model::finite_problem`) instead of before it; any other file is scanned before it opens.
+//! A save of a model that holds such a number leaves the stamp without a seal. That file opens as
+//! a project with the problem reported, so the work saved in it stays reachable; a file without
+//! the stamp is refused.
 
 use std::sync::{Arc, Mutex};
 
@@ -49,17 +52,10 @@ fn real_tables(db: &Connection) -> Result<Vec<(String, Vec<String>)>, Error> {
 /// Tables that cannot be scanned (views, no rowid) are skipped.
 pub(crate) fn first_non_finite(db: &Connection) -> Result<Option<(String, i64)>, Error> {
     for (t, cols) in real_tables(db)? {
-        let cond: Vec<String> = cols
-            .iter()
-            .map(|c| {
-                let c = c.replace('"', "\"\"");
-                format!("\"{c}\" = 9e999 OR \"{c}\" = -9e999")
-            })
-            .collect();
         let sql = format!(
             "SELECT rowid FROM \"{}\" WHERE {} LIMIT 1",
             t.replace('"', "\"\""),
-            cond.join(" OR ")
+            infinite(&cols)
         );
         match db.query_row(&sql, [], |r| r.get::<_, i64>(0)) {
             Ok(row) => return Ok(Some((t, row))),
@@ -68,6 +64,48 @@ pub(crate) fn first_non_finite(db: &Connection) -> Result<Option<(String, i64)>,
         }
     }
     Ok(None)
+}
+
+/// SQL condition: one of `cols` holds an infinite number.
+fn infinite(cols: &[String]) -> String {
+    let cond: Vec<String> = cols
+        .iter()
+        .map(|c| {
+            let c = c.replace('"', "\"\"");
+            format!("\"{c}\" = 9e999 OR \"{c}\" = -9e999")
+        })
+        .collect();
+    cond.join(" OR ")
+}
+
+/// Whether row `row` of `t` still holds an infinite number.
+pub(crate) fn holds(db: &Connection, t: &str, row: i64) -> Result<bool, Error> {
+    let Some((_, cols)) = real_tables(db)?.into_iter().find(|x| x.0 == t) else {
+        return Ok(false);
+    };
+    let sql = format!(
+        "SELECT EXISTS(SELECT 1 FROM \"{}\" WHERE rowid = ?1 AND ({}))",
+        t.replace('"', "\"\""),
+        infinite(&cols)
+    );
+    Ok(db.query_row(&sql, [row], |r| r.get(0))?)
+}
+
+/// The element a row belongs to: a row of `slab_vertex` or `slab_qty` names its slab in the
+/// column `slab`. Any other row stands for itself.
+pub(crate) fn owner(db: &Connection, t: &str, row: i64) -> (String, i64) {
+    let own = || -> Result<Option<(String, i64)>, Error> {
+        let cols: Vec<String> = db
+            .prepare("SELECT name FROM pragma_table_info(?1)")?
+            .query_map([t], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        let Some(c) = cols.into_iter().find(|c| t.strip_prefix(c.as_str()).is_some_and(|r| r.starts_with('_'))) else {
+            return Ok(None);
+        };
+        let id = db.query_row(&format!("SELECT \"{c}\" FROM \"{t}\" WHERE rowid = ?1"), [row], |r| r.get(0))?;
+        Ok(Some((c, id)))
+    };
+    own().ok().flatten().unwrap_or_else(|| (t.to_string(), row))
 }
 
 fn writer() -> String {
@@ -95,15 +133,26 @@ fn shape(db: &Connection, who: &str) -> Result<String, Error> {
     Ok(format!("{h:016x}"))
 }
 
+/// Marks the file as written by this program (no word on its numbers).
+pub(crate) fn stamp_writer(db: &Connection) -> Result<(), Error> {
+    db.execute("INSERT OR REPLACE INTO meta(key, value) VALUES(?1, ?2)", [WRITER_KEY, writer().as_str()])?;
+    Ok(())
+}
+
+/// The file was written by this program, sealed or not.
+pub(crate) fn stamped(db: &Connection) -> bool {
+    meta(db, WRITER_KEY).is_some_and(|w| w.starts_with("ddc "))
+}
+
 /// Called by a project save on the finished copy: scans once, and only a clean file gets the
-/// writer stamp and the seal. A file with an infinite number keeps neither.
+/// seal. A file with an infinite number keeps the writer stamp, by which it opens again.
 pub(crate) fn write_seal(db: &Connection) -> Result<(), Error> {
     db.execute("DELETE FROM meta WHERE key IN (?1, ?2)", [WRITER_KEY, SEAL_KEY])?;
+    stamp_writer(db)?;
     if first_non_finite(db)?.is_some() {
         return Ok(());
     }
     let who = writer();
-    db.execute("INSERT INTO meta(key, value) VALUES(?1, ?2)", [WRITER_KEY, who.as_str()])?;
     db.execute("INSERT INTO meta(key, value) VALUES(?1, ?2)", [SEAL_KEY, SEAL_BLANK])?;
     let seal = shape(db, &who)?;
     db.execute("UPDATE meta SET value = ?2 WHERE key = ?1", [SEAL_KEY, seal.as_str()])?;
@@ -130,6 +179,18 @@ struct Slot {
 pub(crate) struct Bg(Option<Arc<Mutex<Slot>>>);
 
 impl Bg {
+    /// A scan that has already ended with this problem.
+    pub(crate) fn found(at: (String, i64)) -> Bg {
+        Bg(Some(Arc::new(Mutex::new(Slot { done: true, found: Some(at), told: false }))))
+    }
+
+    /// The reported row was repaired; `next` is what the model still holds.
+    pub(crate) fn replace(&self, next: Option<(String, i64)>) {
+        if let Some(mut s) = self.slot() {
+            s.found = next;
+        }
+    }
+
     fn slot(&self) -> Option<std::sync::MutexGuard<'_, Slot>> {
         self.0.as_ref().map(|s| s.lock().unwrap_or_else(|e| e.into_inner()))
     }
@@ -372,6 +433,112 @@ mod tests {
         drop(db);
         assert!(Model::open(dst.to_str().unwrap()).is_err());
         rm(&dst);
+    }
+
+    fn open_copy_of(p: &Path, work: &Path) -> Result<Model, crate::ProjectError> {
+        rm(work);
+        crate::open_project_copy(p, work, false, &mut |_, _| Ok(())).map(|o| o.model)
+    }
+
+    #[test]
+    fn a_project_with_an_infinite_number_opens_again_after_an_edit_and_a_save() {
+        let p = saved("again", 0);
+        poison(&p);
+        let work = tmp("again-w");
+        {
+            let m = open_copy_of(&p, &work).expect("a sealed file opens");
+            assert_eq!(m.finite_wait(Duration::from_secs(20)).map(|f| f.0).as_deref(), Some("wall"));
+            m.sql().execute("UPDATE level SET name = 'Edited'", []).unwrap();
+            m.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
+        }
+        let level = |m: &Model| -> String {
+            m.sql().query_row("SELECT name FROM level", [], |r| r.get(0)).unwrap()
+        };
+        {
+            let m = open_copy_of(&p, &work).expect("the saved file must open again");
+            assert_eq!(level(&m), "Edited");
+            assert!(!m.finite_pending(), "an unsealed file is scanned before it opens");
+            assert!(m.finite_news(), "and the problem is told");
+            let (t, id) = m.finite_problem().expect("the element with the bad number is named");
+            let wall: i64 = m.sql().query_row("SELECT id FROM wall", [], |r| r.get(0)).unwrap();
+            assert_eq!((t.as_str(), id), ("wall", wall));
+        }
+        rm(&work);
+        rm(&p);
+    }
+
+    #[test]
+    fn a_repaired_number_is_no_longer_reported_and_the_next_save_seals() {
+        let (p, work) = (tmp("repair"), tmp("repair-w"));
+        {
+            let m = Model::open(":memory:").unwrap();
+            m.sql().execute_batch("CREATE TABLE probe_inf(x REAL); INSERT INTO probe_inf VALUES (9e999);").unwrap();
+            m.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
+        }
+        {
+            let m = open_copy_of(&p, &work).expect("a saved file opens");
+            assert_eq!(m.finite_problem(), Some(("probe_inf".into(), 1)));
+            m.sql().execute("UPDATE probe_inf SET x = 4", []).unwrap();
+            assert_eq!(m.finite_problem(), None);
+            m.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
+        }
+        assert!(super::sealed(&Connection::open(&p).unwrap()));
+        rm(&work);
+        rm(&p);
+    }
+
+    /// The model of a session that never came from a file: its autosave opens as well.
+    #[test]
+    fn an_autosave_with_an_infinite_number_opens() {
+        let (src, name, work) = (tmp("auto-s"), tmp("auto"), tmp("auto-w"));
+        let snap = {
+            let m = Model::open(src.to_str().unwrap()).unwrap();
+            m.sql().execute_batch("CREATE TABLE probe_inf(x REAL); INSERT INTO probe_inf VALUES (9e999);").unwrap();
+            m.autosave_as(&name, 1).unwrap()
+        };
+        let m = open_copy_of(&snap, &work).expect("the autosave must open");
+        assert_eq!(m.finite_problem(), Some(("probe_inf".into(), 1)));
+        drop(m);
+        let m = Model::open_snapshot(&snap, &work).expect("and so must the recovery copy");
+        drop(m);
+        // the working file a dead session left behind
+        rm(&src);
+        {
+            let m = Model::open_working(src.to_str().unwrap()).unwrap();
+            m.sql().execute_batch("CREATE TABLE probe_inf(x REAL); INSERT INTO probe_inf VALUES (9e999);").unwrap();
+        }
+        rm(&work);
+        let m = Model::open_snapshot(&src, &work).expect("the left working file must open");
+        assert_eq!(m.finite_problem(), Some(("probe_inf".into(), 1)));
+        drop(m);
+        for p in [&src, &work, &snap] {
+            rm(p);
+        }
+    }
+
+    /// The browser saves and opens bytes.
+    #[test]
+    fn saved_bytes_with_an_infinite_number_open() {
+        let m = Model::open(":memory:").unwrap();
+        m.sql().execute_batch("CREATE TABLE probe_inf(x REAL); INSERT INTO probe_inf VALUES (9e999);").unwrap();
+        let back = Model::from_bytes(&m.to_bytes().unwrap()).expect("saved bytes must open");
+        assert_eq!(back.finite_problem(), Some(("probe_inf".into(), 1)));
+        // without the stamp it is a foreign file
+        m.sql().execute("DELETE FROM meta WHERE key = ?1", [super::WRITER_KEY]).unwrap();
+        let mut db = m.worker_copy().unwrap().0;
+        let raw = db.serialize(rusqlite::MAIN_DB).unwrap().to_vec();
+        assert!(matches!(Model::from_bytes(&raw).err(), Some(Error::Corrupt(_))));
+    }
+
+    #[test]
+    fn a_bad_corner_is_reported_as_its_slab() {
+        let m = Model::open(":memory:").unwrap();
+        m.sql().execute("INSERT INTO slab_vertex(slab, ring, idx, x, y) VALUES (7, 0, 0, 9e999, 0)", []).unwrap();
+        let (t, row) = super::first_non_finite(m.sql()).unwrap().unwrap();
+        assert_eq!(t, "slab_vertex");
+        assert!(super::holds(m.sql(), &t, row).unwrap());
+        assert_eq!(super::owner(m.sql(), &t, row), ("slab".to_string(), 7));
+        assert_eq!(super::owner(m.sql(), "wall", 3), ("wall".to_string(), 3));
     }
 
     /// Open time of a generated big model: the old path ran the page check and the scan before

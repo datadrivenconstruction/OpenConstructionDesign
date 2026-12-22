@@ -255,6 +255,7 @@ impl EditorApp {
     pub(super) fn refresh_warnings(&mut self) {
         // the scan of a sealed file ends after the first frame: rebuild the list once
         if self.ed.model.finite_news() {
+            self.warn_file = true;
             self.warnings.0 = (u64::MAX, 0);
         }
         let key = self.ed.cache_key();
@@ -272,7 +273,9 @@ impl EditorApp {
         };
         let mut ws = found.warnings;
         ws.extend(self.ed.room_watch.warnings());
-        if let Some((t, row)) = self.ed.model.finite_problem() {
+        let bad = self.ed.model.finite_problem();
+        let tell = std::mem::take(&mut self.warn_file) && bad.is_some();
+        if let Some((t, row)) = bad {
             ws.push(ElementWarning {
                 table: DATA_TABLE,
                 id: row,
@@ -293,7 +296,8 @@ impl EditorApp {
             .collect();
         let n = self.warnings.1.len();
         self.warn_seen = n;
-        if !first && n > before {
+        // a problem of the file is told also on the first list of the app
+        if tell || (!first && n > before) {
             // non-blocking: toast (4 s) + ⚠N in the status bar
             let w = &self.warnings.1[n - 1];
             let msg = self.sh.cat.tf(
@@ -704,6 +708,34 @@ mod tests {
         let en = warnings_csv(&[w(4, "=cmd()")], |k| k.into(), false);
         assert!(en.starts_with("\u{FEFF}type,table,id,message\r\n"), "{en}");
         assert!(en.contains(",wall,4,'=cmd()\r\n"), "{en}");
+    }
+
+    /// An infinite number in the opened file is told once, although it is in the app's first list.
+    #[test]
+    fn an_infinite_number_in_the_opened_file_raises_a_toast() {
+        let d = std::env::temp_dir().join(format!("ddc-warn-inf-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("p.ddc");
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.model
+            .sql()
+            .execute_batch("CREATE TABLE probe_inf(x REAL); INSERT INTO probe_inf VALUES (1.5);")
+            .unwrap();
+        ed.model.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
+        // in place: the seal of the file still holds
+        rusqlite::Connection::open(&p).unwrap().execute("UPDATE probe_inf SET x = 9e999", []).unwrap();
+        let mut a = EditorApp::new(ed, None, "t".into());
+        a.ed.open_project(&p).unwrap();
+        a.ed.model.finite_wait(std::time::Duration::from_secs(20)).expect("the scan finds it");
+        let told = |a: &EditorApp| a.sh.toasts.history.iter().filter(|t| t.1.contains("probe_inf")).count();
+        a.refresh_warnings();
+        assert_eq!(told(&a), 1, "{:?}", a.sh.toasts.history);
+        assert!(a.warnings.1.iter().any(|w| w.table == DATA_TABLE));
+        a.ed.reload().unwrap();
+        a.refresh_warnings();
+        assert_eq!(told(&a), 1, "told once");
+        drop(a);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     /// "Show" on a warning of a room (not only walls) selects the room and frames the plan on it;
