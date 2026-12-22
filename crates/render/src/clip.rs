@@ -6,8 +6,14 @@
 use crate::Aabb;
 use glam::Vec3;
 
-/// Tolerance of the cut, m: a point on a cut face is kept (the shader uses the same).
+/// Tolerance of the cut near the origin, m: a point on a cut face is kept.
 pub const EPS: f32 = 1e-4;
+
+/// The tolerance at coordinates of this size: f32 gets coarser with distance (the shader
+/// uses the same).
+pub fn tolerance(size: f32) -> f32 {
+    EPS.max(size.abs() * 4.0 * f32::EPSILON)
+}
 
 /// The side of a plane that is kept: `n · p <= d`, `n` of unit length.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -24,19 +30,24 @@ impl HalfSpace {
     }
 
     pub fn keeps(&self, p: Vec3) -> bool {
-        self.n.dot(p) <= self.d + EPS
+        let size = p.abs().max_element().max(self.d.abs());
+        self.n.dot(p) <= self.d + tolerance(size)
     }
 
     /// The part of a convex polygon on the kept side.
     pub fn cut(&self, poly: &[Vec3]) -> Vec<Vec3> {
         let mut out = Vec::with_capacity(poly.len() + 1);
+        let size = poly
+            .iter()
+            .fold(self.d.abs(), |m, p| m.max(p.abs().max_element()));
+        let t = tolerance(size);
         for (i, &a) in poly.iter().enumerate() {
             let b = poly[(i + 1) % poly.len()];
             let (ha, hb) = (self.n.dot(a) - self.d, self.n.dot(b) - self.d);
-            if ha <= EPS {
+            if ha <= t {
                 out.push(a);
             }
-            if (ha < -EPS && hb > EPS) || (ha > EPS && hb < -EPS) {
+            if (ha < -t && hb > t) || (ha > t && hb < -t) {
                 out.push(a.lerp(b, ha / (ha - hb)));
             }
         }
@@ -201,6 +212,21 @@ mod tests {
         assert!(c
             .visible([p + out, p + out * 2.0, p + out + Vec3::Z])
             .is_empty());
+    }
+
+    #[test]
+    fn a_face_a_kilometre_away_keeps_its_own_points() {
+        let far = HalfSpace {
+            n: Vec3::X,
+            d: 1000.0,
+        };
+        // a few steps of f32 beyond the face, as drawing and picking compute it
+        assert!(far.keeps(Vec3::new(1000.0003, 0.0, 0.0)));
+        assert!(!far.keeps(Vec3::new(1000.01, 0.0, 0.0)));
+        let on = [1000.0003, 1000.0003, 999.0].map(|x| Vec3::new(x, 0.0, 0.0));
+        assert_eq!(far.cut(&on).len(), 3);
+        let near = HalfSpace { n: Vec3::X, d: 1.0 };
+        assert!(!near.keeps(Vec3::new(1.0003, 0.0, 0.0)));
     }
 
     #[test]
