@@ -886,6 +886,8 @@ pub struct Model {
     stop: Option<StopProbe>,
     /// Process-wide identity of this open document (`trial::next_serial`).
     pub(crate) serial: u64,
+    /// Scan for infinite numbers deferred by a sealed file (`finite::sealed`).
+    finite_bg: finite::Bg,
 }
 
 impl Model {
@@ -909,17 +911,54 @@ impl Model {
         // a worker connection (mesh cache) may hold the write lock for a batch: wait, not fail
         db.busy_timeout(std::time::Duration::from_secs(5))?;
         let on_disk = path != ":memory:" && !path.is_empty();
+        let mut later = false;
         if on_disk && check {
             // not a database or corrupt pages: a clear error before any writes
             file::quick(&db).map_err(|e| match e {
                 Error::Db(d) => Error::Corrupt(d.to_string()),
                 e => e,
             })?;
-            if let Some((t, row)) = finite::first_non_finite(&db)? {
-                return Err(Error::Corrupt(format!("non-finite number in {t}, row {row}")));
+            // our own sealed file: the scan runs after the first frame (`finite_problem`)
+            later = finite::sealed(&db) && cfg!(not(target_arch = "wasm32"));
+            if !later {
+                if let Some((t, row)) = finite::first_non_finite(&db)? {
+                    return Err(Error::Corrupt(format!("non-finite number in {t}, row {row}")));
+                }
             }
         }
-        Self::adopt_conn(db, on_disk.then_some(path), check)
+        let mut m = Self::adopt_conn(db, on_disk.then_some(path), check)?;
+        if later {
+            // after the schema upgrade: the upgrade switches the journal mode and needs the file to itself
+            match finite::spawn(path) {
+                Some(bg) => m.finite_bg = bg,
+                None => {
+                    if let Some((t, row)) = finite::first_non_finite(&m.db)? {
+                        return Err(Error::Corrupt(format!("non-finite number in {t}, row {row}")));
+                    }
+                }
+            }
+        }
+        Ok(m)
+    }
+
+    /// The scan for infinite numbers that a sealed file defers (`finite.rs`) is still running.
+    pub fn finite_pending(&self) -> bool {
+        self.finite_bg.pending()
+    }
+
+    /// `(table, rowid)` of an infinite number the deferred scan found; `None` while it runs or when clean.
+    pub fn finite_problem(&self) -> Option<(String, i64)> {
+        self.finite_bg.problem()
+    }
+
+    /// `true` once, when the deferred scan has just ended with a problem: refresh the problems list.
+    pub fn finite_news(&self) -> bool {
+        self.finite_bg.news()
+    }
+
+    /// Waits for the deferred scan (tests, command line); the problem it found, if any.
+    pub fn finite_wait(&self, limit: std::time::Duration) -> Option<(String, i64)> {
+        self.finite_bg.wait(limit)
     }
 
     /// A model held in memory from the bytes of a `.ddc` file (browser build: no file system).
@@ -1017,6 +1056,7 @@ impl Model {
             plant_rank: Default::default(),
             stop: None,
             serial: trial::next_serial(),
+            finite_bg: Default::default(),
         };
         m.adopt_derived()?;
         Ok(m)

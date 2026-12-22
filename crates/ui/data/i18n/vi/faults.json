@@ -14,5 +14,8 @@
  "faults.cat.opening": "Lỗ mở",
  "faults.cat.curtain_wall": "Tường rèm",
  "faults.cat.ramp": "Đường dốc",
- "faults.cat.zone": "Khu vực"
+ "faults.cat.zone": "Khu vực",
+ "faults.cat.model_data": "Dữ liệu tệp",
+ "faults.data_nonfinite": "Số vô hạn trong bảng {table}, hàng {row}. Tệp có thể bị hỏng.",
+ "faults.data_check_failed": "Không thể chạy kiểm tra nền đối với dữ liệu tệp: {why}"
 }

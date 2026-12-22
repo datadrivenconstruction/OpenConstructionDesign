@@ -22,5 +22,8 @@
  "faults.cat.opening": "فتحة",
  "faults.cat.curtain_wall": "جدار ستاري",
  "faults.cat.ramp": "منحدر",
- "faults.cat.zone": "منطقة"
+ "faults.cat.zone": "منطقة",
+ "faults.cat.model_data": "بيانات الملف",
+ "faults.data_nonfinite": "رقم لانهائي في الجدول {table}، الصف {row}. قد يكون الملف تالفًا.",
+ "faults.data_check_failed": "تعذّر تشغيل الفحص الخلفي لبيانات الملف: {why}"
 }

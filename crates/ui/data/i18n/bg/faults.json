@@ -14,5 +14,8 @@
  "faults.cat.opening": "Отвор",
  "faults.cat.curtain_wall": "Фасадна стена",
  "faults.cat.ramp": "Рампа",
- "faults.cat.zone": "Зона"
+ "faults.cat.zone": "Зона",
+ "faults.cat.model_data": "Данни на файла",
+ "faults.data_nonfinite": "Безкрайно число в таблица {table}, ред {row}. Файлът може да е повреден.",
+ "faults.data_check_failed": "Проверката на данните на файла във фонов режим не можа да се изпълни: {why}"
 }

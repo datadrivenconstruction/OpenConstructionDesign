@@ -14,5 +14,8 @@
  "faults.cat.opening": "بازش",
  "faults.cat.curtain_wall": "پردے کی دیوار",
  "faults.cat.ramp": "ریمپ",
- "faults.cat.zone": "زون"
+ "faults.cat.zone": "زون",
+ "faults.cat.model_data": "فائل کا ڈیٹا",
+ "faults.data_nonfinite": "جدول {table} کی صف {row} میں لامحدود عدد ہے۔ فائل خراب ہو سکتی ہے۔",
+ "faults.data_check_failed": "فائل کے ڈیٹا کی پس منظر جانچ نہیں چل سکی: {why}"
 }

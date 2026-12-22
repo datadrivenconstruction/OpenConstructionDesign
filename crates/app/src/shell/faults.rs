@@ -73,7 +73,7 @@ pub fn visible_tones(c: Counts) -> Vec<Tone> {
 
 /// Error: the element or part of it is not built at all. Warning: built, with a caveat.
 pub fn tone_of(w: &ElementWarning) -> Tone {
-    if w.message.starts_with("ramp cannot be built") {
+    if w.table == super::warn::DATA_TABLE || w.message.starts_with("ramp cannot be built") {
         return Tone::Error;
     }
     match warning_kind(w) {

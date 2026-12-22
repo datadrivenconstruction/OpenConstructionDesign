@@ -1340,6 +1340,7 @@ impl EditorApp {
         crate::roof_edge_ui::ui(self, ctx);
         crate::rebar_ui::ui(self, ctx);
         crate::level_ask::ui(self, ctx);
+        self.watch_finite(ctx);
         self.refresh_warnings();
         if let Some(d) = self.warn_bg.wake() {
             ctx.request_repaint_after(d);

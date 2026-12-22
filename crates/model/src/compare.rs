@@ -463,6 +463,8 @@ pub(crate) fn content_meta_key(k: &str) -> bool {
             | "min_reader_for"
             | "view3d.style"
             | crate::file::CHECKSUM_KEY
+            | crate::finite::WRITER_KEY
+            | crate::finite::SEAL_KEY
     );
     !state && !k.starts_with("view:") && !k.starts_with("pref:") && !k.starts_with("src_shared_")
 }

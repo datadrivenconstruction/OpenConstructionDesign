@@ -32,6 +32,8 @@ pub(crate) fn stamp_checksum(path: &Path) -> Result<(), Error> {
         "INSERT OR REPLACE INTO meta(key, value) VALUES(?1, ?2)",
         rusqlite::params![CHECKSUM_KEY, format!("{h:016x}")],
     )?;
+    // after the checksum: the seal binds to it
+    crate::finite::write_seal(&db)?;
     Ok(())
 }
 

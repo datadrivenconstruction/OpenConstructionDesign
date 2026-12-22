@@ -14,5 +14,8 @@
  "faults.cat.opening": "ช่องเปิด",
  "faults.cat.curtain_wall": "ผนังม่าน",
  "faults.cat.ramp": "ทางลาด",
- "faults.cat.zone": "โซน"
+ "faults.cat.zone": "โซน",
+ "faults.cat.model_data": "ข้อมูลไฟล์",
+ "faults.data_nonfinite": "พบตัวเลขอนันต์ในตาราง {table} แถว {row} ไฟล์อาจเสียหาย",
+ "faults.data_check_failed": "ไม่สามารถเรียกใช้การตรวจสอบข้อมูลไฟล์ในเบื้องหลังได้: {why}"
 }
