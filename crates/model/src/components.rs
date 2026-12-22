@@ -2268,6 +2268,8 @@ mod build_tests {
             (format!("{:?}", s.meshes), inst, s.materials.clone(), s.simplified.clone())
         };
         ddc_geom::layered::set_threads(4);
+        // the table the model was made with left its own count behind
+        LAST_BUILD.set((0, 0));
         let many = m.component_scene_plants(Lod::Medium, Lod::Medium, None).unwrap();
         let (jobs, workers) = LAST_BUILD.get();
         ddc_geom::layered::set_threads(1);
