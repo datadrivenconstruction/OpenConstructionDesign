@@ -93,6 +93,8 @@ pub struct Budgets {
     pub samples: u32,
     /// Shadow map side, 0 is no shadows.
     pub shadow_px: u32,
+    /// Sun shadow cascades (`cascades.rs`): 1 is one map over the visible model.
+    pub cascades: u32,
     pub ao: AoMode,
     pub tol_px: f32,
     pub moving_scale: f32,
@@ -119,6 +121,7 @@ impl Budgets {
                 min_scale: 0.5,
                 samples: 1,
                 shadow_px: 0,
+                cascades: 1,
                 ao: AoMode::Off,
                 tol_px: 1.5,
                 moving_scale: 6.0,
@@ -135,6 +138,7 @@ impl Budgets {
                 min_scale: 0.5,
                 samples: 1,
                 shadow_px: 1024,
+                cascades: 1,
                 ao: AoMode::Low,
                 tol_px: 1.0,
                 moving_scale: 4.5,
@@ -151,6 +155,7 @@ impl Budgets {
                 min_scale: 0.6,
                 samples: 4,
                 shadow_px: 1024,
+                cascades: 2,
                 ao: AoMode::Low,
                 tol_px: 0.5,
                 moving_scale: 3.0,
@@ -167,6 +172,7 @@ impl Budgets {
                 min_scale: 0.7,
                 samples: 4,
                 shadow_px: 2048,
+                cascades: 3,
                 ao: AoMode::Ultra,
                 tol_px: 0.25,
                 moving_scale: 2.0,
@@ -436,6 +442,8 @@ pub struct FrameFx {
     pub scale: f32,
     pub samples: u32,
     pub shadow_px: u32,
+    /// Sun shadow cascades in one atlas, `shadow_px` square each; 1 keeps the single map.
+    pub cascades: u32,
     pub shadows_live: bool,
     /// The shadow map is sampled this frame.
     pub shadows: bool,
@@ -483,6 +491,11 @@ impl FrameFx {
                 Quality::Off => 0,
                 Quality::Medium => 1024,
                 Quality::High => 2048,
+            },
+            cascades: match q {
+                Quality::Off => 1,
+                Quality::Medium => 2,
+                Quality::High => 3,
             },
             shadows_live: true,
             shadows: true,
@@ -573,6 +586,7 @@ pub fn frame_fx(style: VisualStyle, b: &Budgets, r: &Rung, lim: &Limits, moving:
         scale: scale.min(lim.max_scale),
         samples: r.samples.min(lim.max_samples).max(1),
         shadow_px: b.shadow_px.min(lim.max_shadow),
+        cascades: b.cascades.clamp(1, lim.max_cascades.max(1)),
         shadows_live: r.shadows_live && !still_only,
         shadows: !still_only,
         relief: b.relief,
@@ -603,6 +617,8 @@ pub struct Limits {
     pub max_samples: u32,
     pub max_scale: f32,
     pub max_shadow: u32,
+    /// Most sun shadow cascades: 3, 2 on WebGL2 (atlas width within its texture limit).
+    pub max_cascades: u32,
     pub ao: bool,
     pub realistic: bool,
 }
@@ -613,6 +629,7 @@ impl Default for Limits {
             max_samples: 4,
             max_scale: 1.0,
             max_shadow: 4096,
+            max_cascades: crate::cascades::MAX_CASCADES as u32,
             ao: true,
             realistic: true,
         }
@@ -625,6 +642,7 @@ impl Limits {
         fx.scale = fx.scale.min(self.max_scale);
         fx.samples = fx.samples.min(self.max_samples).max(1);
         fx.shadow_px = fx.shadow_px.min(self.max_shadow);
+        fx.cascades = fx.cascades.clamp(1, self.max_cascades.max(1));
         if !self.ao {
             fx.ao = AoMode::Off;
             fx.ao_alloc = AoMode::Off;
@@ -971,6 +989,18 @@ mod tests {
             assert!(n < 20);
         }
         assert!(l.max_scale > 0.1);
+    }
+
+    #[test]
+    fn cascades_follow_the_level_and_the_limits() {
+        let r = |t| { let b = Budgets::of(t, GpuClass::Integrated); frame_fx(VisualStyle::Shaded, &b, &ladder(&b)[0], &Limits::default(), false).cascades };
+        assert_eq!((r(Tier::Speed), r(Tier::Lite), r(Tier::Balanced), r(Tier::Quality)), (1, 1, 2, 3));
+        let webgl = Limits { max_cascades: 2, max_shadow: 1024, ..Limits::default() };
+        let b = Budgets::of(Tier::Quality, GpuClass::Discrete);
+        let f = frame_fx(VisualStyle::Shaded, &b, &ladder(&b)[0], &webgl, false);
+        assert_eq!((f.cascades, f.shadow_px), (2, 1024));
+        let one = Limits { max_cascades: 0, ..Limits::default() };
+        assert_eq!(one.apply(FrameFx::from_quality(Quality::High)).cascades, 1, "never zero");
     }
 
     #[test]
