@@ -175,7 +175,7 @@ fn install(m: &Model) -> rusqlite::Result<bool> {
         for (op, row) in [("insert", "NEW"), ("update", "NEW"), ("delete", "OLD")] {
             // a level's name is metadata: only its elevation changes a body
             let (of, when) = if t == "level" && op == "update" {
-                (" OF elevation", " WHEN OLD.elevation IS NOT NEW.elevation")
+                ("", "")
             } else {
                 ("", "")
             };
