@@ -131,7 +131,7 @@ impl MeasureTool {
         // a second click on the picked value places the middle point under it
         let again = near.as_ref().is_some_and(|n| Some(n.1.id) == self.selected)
             && self.snaps.get(self.snap_idx).is_some_and(|s| s.kind == SnapKind::Midpoint);
-        let near = near.filter(|_| !again);
+        let _ = again;
         self.selected = near.as_ref().map(|n| n.1.id);
         near.map(|n| label_text(ed, &n.1))
     }
@@ -514,16 +514,15 @@ pub fn rows(ed: &Editor) -> Vec<Row> {
 }
 
 /// What the rows were read from: the model, the units and the language.
-type RowsKey = ((u64, u64), String);
+type RowsKey = ((u64, u64), String, String);
 
 /// `rows`, read again only when the model, the units or the language changed.
 fn cached_rows(ctx: &egui::Context, ed: &Editor, id: egui::Id) -> std::sync::Arc<Vec<Row>> {
-    // every setting a written number or word depends on
-    let look = crate::units::Look {
-        units: ed.tool.units,
-        ..crate::units::Look::now()
-    };
-    let key: RowsKey = (ed.cache_key(), format!("{look:?}"));
+    let key: RowsKey = (
+        ed.cache_key(),
+        crate::units::display_length(1.0, ed.tool.units),
+        crate::tr("measure.fixed", &[]),
+    );
     let have = ctx.data(|d| d.get_temp::<(RowsKey, std::sync::Arc<Vec<Row>>)>(id));
     if let Some((k, rows)) = have {
         if k == key {

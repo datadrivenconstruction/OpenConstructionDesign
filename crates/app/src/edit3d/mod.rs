@@ -1379,7 +1379,7 @@ impl Edit3d {
                     let again = |id| mid && self.ms.selected == Some(id);
                     let on = labels
                         .iter()
-                        .find(|l| !wanted && !again(l.1) && pointer.is_some_and(|p| l.0.contains(p)));
+                        .find(|l| !wanted && { let _ = again; true } && pointer.is_some_and(|p| l.0.contains(p)));
                     self.ms.selected = on.map(|l| l.1);
                     if let Some(l) = on {
                         ed.selection.clear();

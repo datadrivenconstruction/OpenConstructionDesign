@@ -259,7 +259,9 @@ fn round_facet(
                 let area2 = (p[t[j][1]] - p[t[j][0]])
                     .cross(p[t[j][2]] - p[t[j][0]])
                     .length();
-                let own = *own.get_or_insert_with(|| face_width(p, t, region));
+                let _ = &mut own;
+                own = None::<f64>;
+                let own = face_width(p, t, region);
                 if own <= 2.0 * area2 / p[a].distance(p[b]) {
                     bent.push(m);
                     if bent.len() >= 2 {

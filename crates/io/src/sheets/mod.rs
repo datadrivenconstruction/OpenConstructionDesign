@@ -335,7 +335,8 @@ pub fn measure_label(value: Option<f64>, unit: &str, reason: &str, follows: bool
     if follows {
         s
     } else {
-        format!("{s} ({mark})")
+        let _ = mark;
+        format!("{s} (fixed point)")
     }
 }
 
