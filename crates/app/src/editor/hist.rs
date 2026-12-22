@@ -279,9 +279,13 @@ impl Editor {
         std::mem::take(&mut self.underlay_due)
     }
 
-    /// Record a finished section box face drag as one undo step (no model operation).
-    pub fn push_section_box(&mut self, before: ddc_render::Aabb, after: ddc_render::Aabb) {
-        self.push(Cmd::SectionBox(before, after));
+    /// Record a change of the 3D view's cut as one undo step (no model operation).
+    pub fn push_section_box(
+        &mut self,
+        before: crate::view3d::boxdrag::CutState,
+        after: crate::view3d::boxdrag::CutState,
+    ) {
+        self.push(Cmd::SectionBox(Box::new((before, after))));
     }
 
     /// The person's pick of the assistant's mode as one undo step (no model operation). Undo puts
@@ -309,8 +313,8 @@ impl Editor {
         true
     }
 
-    /// Section box that the last undo or redo reached, once.
-    pub fn take_box_due(&mut self) -> Option<ddc_render::Aabb> {
+    /// The cut that the last undo or redo reached, once.
+    pub fn take_box_due(&mut self) -> Option<crate::view3d::boxdrag::CutState> {
         self.box_due.take()
     }
 

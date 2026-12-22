@@ -985,7 +985,7 @@ impl EditorApp {
                     .and_then(|r| self.scene.bounds_of(r))
                     .or(self.scene.focus)
                     .or(self.scene.bounds);
-                self.view.toggle_section_box(b);
+                self.view.change_cut(|v| v.toggle_section_box(b));
                 self.view3d = true;
                 self.section = None;
             }
