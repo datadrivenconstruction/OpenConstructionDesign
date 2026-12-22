@@ -357,7 +357,15 @@ fn slab(o: Vec3, inv: Vec3, n: &GpuNode) -> f32 {
     if lo <= hi { lo } else { f32::INFINITY }
 }
 
-const T_MIN: f32 = 1e-4;
+const EPS_MIN: f32 = 1e-4;
+/// 8 float steps of the coordinate.
+const EPS_REL: f32 = 1e-6;
+
+/// Ray offset and nearest accepted hit for a ray from `o` that ends at `p`: a point rounds to the
+/// float step of its largest coordinate, so a fixed length would vanish far from the origin.
+fn ray_eps(o: Vec3, p: Vec3) -> f32 {
+    EPS_MIN.max(EPS_REL * o.abs().max(p.abs()).max_element())
+}
 
 fn hit_tri(o: Vec3, d: Vec3, tr: &GpuTri) -> Option<f32> {
     let e1 = Vec3::from(tr.e1);
@@ -379,7 +387,7 @@ fn hit_tri(o: Vec3, d: Vec3, tr: &GpuTri) -> Option<f32> {
         return None;
     }
     let t = e2.dot(q) * inv;
-    (t > T_MIN).then_some(t)
+    (t > ray_eps(o, o)).then_some(t)
 }
 
 #[derive(Default)]
@@ -609,23 +617,24 @@ pub fn sample(sc: &PtScene, f: &Frame, x: u32, y: u32) -> Vec3 {
             n = -n;
         }
         let p = o + d * t;
+        let eps = ray_eps(o, p);
         let alb = Vec3::from(m.albedo);
         if m.kind == KIND_GLASS {
             let c = (-d.dot(n)).clamp(0.0, 1.0);
             let fr = 0.04 + 0.96 * (1.0 - c).powi(5);
             if rng.next_f32() < fr {
                 d -= n * (2.0 * d.dot(n));
-                o = p + n * 1e-4;
+                o = p + n * eps;
             } else {
                 thru *= alb.lerp(Vec3::ONE, 0.6);
-                o = p - n * 1e-4;
+                o = p - n * eps;
             }
             continue;
         }
         // sun: next event estimation, Lambert
         let u1 = rng.next_f32();
         let u2 = rng.next_f32();
-        let po = p + n * 1e-4;
+        let po = p + n * eps;
         if sky.sun > 0.0 {
             let s = sun_dir(sky, u1, u2);
             let c = n.dot(s);
@@ -707,8 +716,8 @@ mod tests {
         v.iter().copied().sum::<Vec3>() / v.len() as f32
     }
 
-    /// Box on a plane under sun and sky (the GPU test uses the same scene).
-    pub(crate) fn tiny_scene() -> (PtScene, Frame) {
+    /// Box on a plane.
+    fn tiny_meshes() -> Vec<SceneMesh> {
         let mut ms = vec![ground(20.0, crate::scene::tag_rgb([180, 170, 150], false))];
         let (a, b) = (Vec3::new(-0.5, -0.5, 0.0), Vec3::new(0.5, 0.5, 1.0));
         let p = |x: f32, y: f32, z: f32| [x, y, z];
@@ -720,10 +729,70 @@ mod tests {
             quad(p(a.x, a.y, a.z), p(a.x, b.y, a.z), p(a.x, b.y, b.z), p(a.x, a.y, b.z), 2),
         ];
         ms.extend(faces);
-        let sc = PtScene::from_meshes(&ms);
+        ms
+    }
+
+    /// `tiny_meshes` under sun and sky (the GPU test uses the same scene).
+    pub(crate) fn tiny_scene() -> (PtScene, Frame) {
+        let sc = PtScene::from_meshes(&tiny_meshes());
         let cam = PtCamera { eye: Vec3::new(3.0, -4.0, 2.5), target: Vec3::new(0.0, 0.0, 0.4), up: Vec3::Z, fov_y: 0.7 };
         let f = Frame::new(&cam, 48, 32, 7, Sky::clear(Vec3::new(0.4, -0.3, 0.7)));
         (sc, f)
+    }
+
+    /// The tiny scene tilted (on an axis-aligned face the hit point is exact and no offset is
+    /// needed) and moved by `at`. Corners and eye sit on a 1/1024 m raster, which floats hold
+    /// exactly at 5 km too, so the moved scene is the same scene.
+    pub(crate) fn tilted_scene(at: Vec3) -> (PtScene, Frame) {
+        let q = glam::Quat::from_axis_angle(Vec3::new(1.0, 2.0, 0.5).normalize(), 0.6);
+        let turn = |p: Vec3| (q * p * 1024.0).round() / 1024.0;
+        let mut ms = tiny_meshes();
+        for p in ms.iter_mut().flat_map(|m| m.positions.iter_mut()) {
+            *p = (turn(Vec3::from(*p)) + at).to_array();
+        }
+        let (eye, target) = (turn(Vec3::new(3.0, -4.0, 2.5)), turn(Vec3::new(0.0, 0.0, 0.4)));
+        let cam = PtCamera { eye, target, up: Vec3::Z, fov_y: 0.7 };
+        let mut f = Frame::new(&cam, 48, 32, 7, Sky::clear(Vec3::new(0.4, -0.3, 0.7)));
+        f.eye = (eye + at).to_array();
+        (PtScene::from_meshes(&ms), f)
+    }
+
+    /// Places 5 km out; the second one is also high, so every coordinate is coarse.
+    pub(crate) const FAR: [Vec3; 2] = [Vec3::new(5000.0, 5000.0, 0.0), Vec3::new(5000.0, 5000.0, 5000.0)];
+
+    /// Means of the luminance within 0.5 % and the mean pixel error under 1 % of the mean. Surfaces
+    /// that shadow themselves darken these scenes by 2 % and 25 %.
+    pub(crate) fn assert_same_picture(near: &[Vec3], far: &[Vec3], what: &str) {
+        let lum = |c: &Vec3| c.dot(Vec3::new(0.2126, 0.7152, 0.0722));
+        assert_eq!(near.len(), far.len());
+        let n = near.len() as f32;
+        let (a, b) = (near.iter().map(lum).sum::<f32>() / n, far.iter().map(lum).sum::<f32>() / n);
+        assert!(a > 0.05, "{what}: too dark to compare: {a}");
+        assert!((a - b).abs() < 0.005 * a, "{what}: means near {a} far {b}");
+        let err = near.iter().zip(far).map(|(x, y)| (lum(x) - lum(y)).abs()).sum::<f32>() / n;
+        assert!(err < 0.01 * a, "{what}: pixel error {err} vs mean {a}");
+    }
+
+    #[test]
+    fn a_scene_far_from_the_origin_is_the_same_picture() {
+        let shot = |at| {
+            let (sc, f) = tilted_scene(at);
+            render_cpu(&sc, &f, 16)
+        };
+        let near = shot(Vec3::ZERO);
+        for at in FAR {
+            assert_same_picture(&near, &shot(at), &format!("cpu at {at}"));
+        }
+    }
+
+    #[test]
+    fn the_ray_offset_outgrows_the_float_step() {
+        assert_eq!(ray_eps(Vec3::ZERO, Vec3::splat(20.0)), EPS_MIN, "near the origin nothing changes");
+        for x in [150.0f32, 2_000.0, 5_000.0, 60_000.0, 1e6] {
+            let e = ray_eps(Vec3::ZERO, Vec3::new(1.0, -x, 0.0));
+            assert_eq!(e, ray_eps(Vec3::new(1.0, -x, 0.0), Vec3::ZERO), "start and end of the ray count alike");
+            assert!(e >= 4.0 * (x.next_up() - x), "{x}: offset {e}");
+        }
     }
 
     #[test]

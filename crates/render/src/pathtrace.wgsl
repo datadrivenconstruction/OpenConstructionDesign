@@ -69,7 +69,8 @@ struct Mat {
 const PI: f32 = 3.14159265;
 const TAU: f32 = 6.2831853;
 const INF: f32 = 3.0e38;
-const T_MIN: f32 = 1e-4;
+const EPS_MIN: f32 = 1e-4;
+const EPS_REL: f32 = 1e-6; // 8 float steps of the coordinate
 const KIND_GLASS: u32 = 1u;
 const STACK: u32 = 58u; // MAX_DEPTH + 2
 
@@ -86,6 +87,13 @@ fn rnd() -> f32 {
     return f32(rng_state >> 8u) * (1.0 / 16777216.0);
 }
 
+// Ray offset and nearest accepted hit: a point rounds to the float step of its largest coordinate,
+// so a fixed length would vanish far from the origin. Equals `ray_eps` of the CPU reference.
+fn ray_eps(o: vec3<f32>, p: vec3<f32>) -> f32 {
+    let m = max(abs(o), abs(p));
+    return max(EPS_MIN, EPS_REL * max(max(m.x, m.y), m.z));
+}
+
 fn slab(o: vec3<f32>, inv: vec3<f32>, nd: Node) -> f32 {
     let t0 = (nd.lo - o) * inv;
     let t1 = (nd.hi - o) * inv;
@@ -96,7 +104,7 @@ fn slab(o: vec3<f32>, inv: vec3<f32>, nd: Node) -> f32 {
     return select(INF, lo, lo <= hi);
 }
 
-fn hit_tri(o: vec3<f32>, d: vec3<f32>, tr: Tri) -> f32 {
+fn hit_tri(o: vec3<f32>, d: vec3<f32>, tr: Tri, t_min: f32) -> f32 {
     let p = cross(d, tr.e2);
     let det = dot(tr.e1, p);
     if (abs(det) < 1e-12) { return INF; }
@@ -108,7 +116,7 @@ fn hit_tri(o: vec3<f32>, d: vec3<f32>, tr: Tri) -> f32 {
     let v = dot(d, q) * inv;
     if (v < 0.0 || u + v > 1.0) { return INF; }
     let t = dot(tr.e2, q) * inv;
-    return select(INF, t, t > T_MIN);
+    return select(INF, t, t > t_min);
 }
 
 struct Hit {
@@ -121,6 +129,7 @@ fn walk(o: vec3<f32>, d: vec3<f32>, any_opaque: bool) -> Hit {
     var h = Hit(INF, 0xFFFFFFFFu);
     if (f.nodes == 0u) { return h; }
     let inv = 1.0 / d;
+    let t_min = ray_eps(o, o);
     var stack: array<u32, STACK>;
     var sp = 1u;
     stack[0] = 0u;
@@ -134,7 +143,7 @@ fn walk(o: vec3<f32>, d: vec3<f32>, any_opaque: bool) -> Hit {
             for (var i = nd.a; i < nd.a + nd.n; i++) {
                 let tr = tris[i];
                 if (any_opaque && mats[tr.mat].kind == KIND_GLASS) { continue; }
-                let t = hit_tri(o, d, tr);
+                let t = hit_tri(o, d, tr, t_min);
                 if (t < h.t) {
                     h = Hit(t, i);
                     if (any_opaque) { return h; }
@@ -209,21 +218,22 @@ fn sample_px(x: u32, y: u32) -> vec3<f32> {
         var n = normalize(cross(tr.e1, tr.e2));
         if (dot(n, d) > 0.0) { n = -n; }
         let p = o + d * h.t;
+        let eps = ray_eps(o, p);
         if (m.kind == KIND_GLASS) {
             let c = clamp(-dot(d, n), 0.0, 1.0);
             let fr = 0.04 + 0.96 * pow(1.0 - c, 5.0);
             if (rnd() < fr) {
                 d = d - n * (2.0 * dot(d, n));
-                o = p + n * 1e-4;
+                o = p + n * eps;
             } else {
                 thru *= mix(m.albedo, vec3<f32>(1.0), 0.6);
-                o = p - n * 1e-4;
+                o = p - n * eps;
             }
             continue;
         }
         let u1 = rnd();
         let u2 = rnd();
-        let po = p + n * 1e-4;
+        let po = p + n * eps;
         if (sky.sun > 0.0) {
             let s = sun_dir(u1, u2);
             let c = dot(n, s);

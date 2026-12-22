@@ -264,25 +264,32 @@ impl Tracer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pathtrace::{render_cpu, tests::tiny_scene};
+    use crate::pathtrace::tests::{assert_same_picture, tilted_scene, tiny_scene, FAR};
+    use crate::pathtrace::render_cpu;
+    use glam::Vec3;
 
-    fn device() -> (wgpu::Device, wgpu::Queue, wgpu::Adapter) {
+    /// The hold is taken before the device is opened and stands first, so it is dropped last.
+    fn device() -> (Option<crate::soft_device::Hold>, wgpu::Device, wgpu::Queue, wgpu::Adapter) {
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends: wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY),
             flags: wgpu::InstanceFlags::empty(),
             ..Default::default()
         });
         let adapter = pollster::block_on(instance.request_adapter(&Default::default())).expect("adapter");
+        let soft = crate::soft_device::hold(&adapter.get_info());
         let (d, q) = pollster::block_on(adapter.request_device(&Default::default())).expect("device");
-        (d, q, adapter)
+        (soft, d, q, adapter)
     }
 
     fn run(spp: u32) -> (Vec<[f32; 3]>, Vec<u8>, f64) {
-        let (device, queue, adapter) = device();
-        let _soft = crate::soft_device::hold(&adapter.get_info());
-        assert_eq!(support(&adapter), Ok(()));
         let (sc, f) = tiny_scene();
-        let mut t = Tracer::new(&device, &sc, f, spp).unwrap();
+        run_scene(&sc, f, spp)
+    }
+
+    fn run_scene(sc: &PtScene, f: Frame, spp: u32) -> (Vec<[f32; 3]>, Vec<u8>, f64) {
+        let (_soft, device, queue, adapter) = device();
+        assert_eq!(support(&adapter), Ok(()));
+        let mut t = Tracer::new(&device, sc, f, spp).unwrap();
         let t0 = web_time::Instant::now();
         let mut passes = 0;
         loop {
@@ -319,6 +326,18 @@ mod tests {
     }
 
     #[test]
+    fn gpu_scene_far_from_the_origin_is_the_same_picture() {
+        let shot = |at| {
+            let (sc, f) = tilted_scene(at);
+            run_scene(&sc, f, 16).0.into_iter().map(Vec3::from).collect::<Vec<_>>()
+        };
+        let near = shot(Vec3::ZERO);
+        for at in FAR {
+            assert_same_picture(&near, &shot(at), &format!("gpu at {at}"));
+        }
+    }
+
+    #[test]
     fn gpu_same_seed_is_bit_identical() {
         let (a, ra, _) = run(4);
         let (b, rb, _) = run(4);
@@ -328,7 +347,7 @@ mod tests {
 
     #[test]
     fn cancel_stops_encoding_at_once() {
-        let (device, queue, _a) = device();
+        let (_soft, device, queue, _adapter) = device();
         let (sc, f) = tiny_scene();
         let mut t = Tracer::new(&device, &sc, f, 1000).unwrap();
         let mut enc = device.create_command_encoder(&Default::default());
