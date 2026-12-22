@@ -14,5 +14,8 @@
  "faults.cat.opening": "Öffnung",
  "faults.cat.curtain_wall": "Vorhangfassade",
  "faults.cat.ramp": "Rampe",
- "faults.cat.zone": "Zone"
+ "faults.cat.zone": "Zone",
+ "faults.cat.model_data": "Dateidaten",
+ "faults.data_nonfinite": "Unendliche Zahl in Tabelle {table}, Zeile {row}. Die Datei ist möglicherweise beschädigt.",
+ "faults.data_check_failed": "Die Hintergrundprüfung der Dateidaten konnte nicht ausgeführt werden: {why}"
 }

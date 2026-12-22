@@ -65,62 +65,8 @@ pub mod query_count {
     }
 }
 
-/// Work of the SQL of the models [`Model::count_sql`] was called on (feature `sql-count`), per
-/// thread: the same on a busy machine, unlike time.
-#[cfg(feature = "sql-count")]
-pub mod sql_count {
-    use rusqlite::trace::TraceEvent;
-    use rusqlite::StatementStatus::VmStep;
-    use std::cell::Cell;
-
-    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-    pub struct Work {
-        pub statements: i64,
-        /// Steps of the SQLite machine: every row looked up, walked or written takes some.
-        pub steps: i64,
-        /// Journal entries read by `Model::changes_since`, of any model.
-        pub journal: i64,
-    }
-
-    thread_local! {
-        static WORK: Cell<Work> = const { Cell::new(Work { statements: 0, steps: 0, journal: 0 }) };
-    }
-
-    fn add(f: impl FnOnce(&mut Work)) {
-        WORK.with(|c| {
-            let mut w = c.get();
-            f(&mut w);
-            c.set(w);
-        });
-    }
-
-    /// The step counter of a cached statement runs on over its runs, so a run is its end less its
-    /// start. A trigger reports itself as a comment inside the run of its statement.
-    pub(crate) fn on_trace(e: TraceEvent<'_>) {
-        match e {
-            TraceEvent::Stmt(s, sql) if !sql.starts_with("--") => add(|w| {
-                w.statements += 1;
-                w.steps -= i64::from(s.get_status(VmStep));
-            }),
-            TraceEvent::Profile(s, _) => add(|w| w.steps += i64::from(s.get_status(VmStep))),
-            _ => {}
-        }
-    }
-
-    pub(crate) fn journal_entry() {
-        add(|w| w.journal += 1);
-    }
-
-    /// The work since the last call.
-    pub fn take() -> Work {
-        WORK.with(Cell::take)
-    }
-}
-
 mod ai_audit;
-mod gid_gen;
 mod ai_revert;
-mod assembly;
 /// Tool refusal by path: root `Refusal` is the AI revert one, `Fix` the checks one.
 pub mod refusal;
 mod ai_option;
@@ -134,14 +80,9 @@ mod test_ru;
 #[cfg(test)]
 mod measure_tests;
 #[cfg(test)]
-mod topics_remarks_tests;
-#[cfg(test)]
 mod ddcf_library_tests;
-#[cfg(test)]
-mod ddcf_library2_tests;
 mod annot_text;
 mod boundary_link;
-pub(crate) mod edge_host;
 mod bulk;
 mod calc_store;
 mod changes;
@@ -165,13 +106,9 @@ mod datum_xf;
 mod drawing;
 mod elements;
 mod family_capture;
-pub use family_capture::LAYER_KEY;
 mod family_inplace;
 mod family_part;
 mod family_define;
-pub mod family_coverage;
-pub mod family_range;
-pub mod family_fidelity;
 mod family_params;
 mod family_edit;
 mod fastload;
@@ -185,11 +122,8 @@ mod geo_convert;
 mod groups;
 mod history;
 mod journal;
-mod clock;
-mod replay;
 mod imported;
 mod keys;
-mod host_voids;
 mod instance_set;
 mod integrity;
 pub mod country_design;
@@ -222,7 +156,7 @@ mod op_fate;
 mod op_revert;
 mod ops;
 mod opening_comp;
-pub use opening_comp::{counted_rows, OpeningTypeRow};
+pub use opening_comp::OpeningTypeRow;
 mod ops_apply;
 mod opt_metrics;
 mod options;
@@ -253,16 +187,12 @@ mod roof_auto_tests;
 mod roof_edge;
 mod roof_xf;
 mod roofs;
-mod room_bounds;
 mod rooms;
-pub mod floor_plan;
 pub mod house_program;
 pub mod room_program;
 pub mod room_loads;
-pub mod review;
 mod saved_filters;
 mod schedule_defs;
-mod doc_texts;
 mod schema;
 mod sections;
 mod shafts;
@@ -274,7 +204,6 @@ mod sql_guard;
 mod stage;
 mod stage_err;
 mod solids;
-mod solid_member;
 pub mod freeform;
 pub mod panel_system;
 pub mod shell_elem;
@@ -287,7 +216,6 @@ mod stair_well_tests;
 mod stats;
 mod steel_conn;
 mod conn_suggest;
-mod member_cross;
 mod steel_frame;
 mod gridshell;
 mod struct_ext;
@@ -295,16 +223,7 @@ mod struct_xf;
 mod struct_views;
 mod structure;
 mod topo;
-mod site_ctx;
-pub mod true_north;
 mod type_catalog;
-pub mod type_pick;
-mod family_swap;
-pub mod family_compose;
-mod family_tables;
-pub mod family_parts;
-mod nest_swap;
-pub use nest_swap::NestPart;
 pub mod type_library;
 #[cfg(test)]
 mod type_library_tests;
@@ -312,18 +231,15 @@ mod types;
 pub mod elem_api;
 mod underlay_store;
 mod view_gfx;
-mod view_render;
 mod views;
 mod views_axes;
 mod views_inner;
-mod views_kept;
 mod area_std;
 pub mod din277;
 mod finishes;
 mod wall_edit;
 mod zones;
 pub use wall_edit::{put_layer_roles, WallChange};
-mod keynotes;
 pub mod value_src;
 pub mod value_source;
 pub mod depth;
@@ -331,13 +247,6 @@ pub mod scope;
 pub use depth::{DepthSettings, Discipline, ElemDepth};
 pub mod recipe;
 pub use recipe::{Recipe, RecipeHeld, RecipePart};
-
-pub mod webfs;
-/// Files by path: `std::fs`, in the browser the page's own store with the same calls.
-#[cfg(not(target_arch = "wasm32"))]
-pub use std::fs;
-#[cfg(target_arch = "wasm32")]
-pub use webfs as fs;
 
 /// Process id for unique names and ids; 0 in the browser, where `std::process::id` panics
 /// (the clock and counters keep names apart there).
@@ -349,42 +258,21 @@ pub fn process_id() -> u32 {
     }
 }
 
-/// Temp folder; a folder of `webfs` in the browser, where `std::env::temp_dir` panics.
+/// Temp folder; empty in the browser, where `std::env::temp_dir` panics (a file op there then
+/// fails with an error instead of stopping the editor).
 pub fn temp_dir() -> std::path::PathBuf {
     if cfg!(target_arch = "wasm32") {
-        std::path::PathBuf::from("/tmp")
+        std::path::PathBuf::new()
     } else {
         std::env::temp_dir()
     }
 }
-
-/// `recv_timeout`; in the browser nothing else runs meanwhile and the std call panics, so only
-/// what is already there is taken.
-pub fn recv_timeout<T>(
-    rx: &std::sync::mpsc::Receiver<T>,
-    wait: std::time::Duration,
-) -> Result<T, std::sync::mpsc::RecvTimeoutError> {
-    use std::sync::mpsc::{RecvTimeoutError, TryRecvError};
-    if cfg!(target_arch = "wasm32") {
-        rx.try_recv().map_err(|e| match e {
-            TryRecvError::Empty => RecvTimeoutError::Timeout,
-            TryRecvError::Disconnected => RecvTimeoutError::Disconnected,
-        })
-    } else {
-        rx.recv_timeout(wait)
-    }
-}
-
 /// Parametric feature timelines of masses (param1).
 pub mod feature_tl;
 /// Assembly joints between component instances (param1, schema 53).
 pub mod joints;
 pub mod elem_types;
 pub use elem_types::{put_elem_type, put_elem_type_of, ElemType};
-mod opening_etype;
-pub use opening_etype::{
-    default_mark_prefix, put_door_window_type, put_door_window_type_of, DoorWindowType, DoorWindowTypeSpec,
-};
 pub use joints::{AsmDof, JointRow, JointSpec, MatePlan};
 pub use value_src::{SrcKind, ValueSrc};
 mod views3d;
@@ -413,7 +301,6 @@ mod qa_source_tests;
 mod qa_misc_tests;
 mod topic_clip;
 mod topics;
-pub mod markup;
 pub mod wall_types;
 pub mod wtime;
 pub mod versions;
@@ -422,12 +309,10 @@ pub use wall_types::{
     TypePack, TypeUse,
 };
 
-pub use markup::{Markup, MarkupKind, MarkupQuery, MarkupRequest, MarkupRow, MarkupSpace};
 pub use topic_clip::{clip_box, ClipBox, ClipPlane};
 pub use topics::{
-    due_day as topic_due_day, normalize_due as topic_normalize_due, now_secs, today_day as topic_today,
-    Orbit, Topic, TopicBcf, TopicComment, TopicDoc, TopicDocFile, TopicEdit, TopicElem,
-    TopicImport, TopicQuery, TopicRow, TopicSort, Viewpoint, DOC_MAX as TOPIC_DOC_MAX, PRIORITIES as TOPIC_PRIORITIES,
+    now_secs, Orbit, Topic, TopicBcf, TopicComment, TopicDoc, TopicDocFile, TopicEdit, TopicElem,
+    TopicImport, TopicRow, Viewpoint, DOC_MAX as TOPIC_DOC_MAX, PRIORITIES as TOPIC_PRIORITIES,
     SNAPSHOT_MAX, STATUSES as TOPIC_STATUSES,
 };
 pub use ai_audit::{set_audit_scrubber, AuditEntry, CHAT_ROWS};
@@ -436,7 +321,6 @@ pub use calc_store::{
     LoadCombo, MatMech, CALC_KEEP_UNPINNED, CALC_TABLES, COMBO_STATES, LOAD_CATEGORIES,
     LOAD_FRAMES, LOAD_KINDS, RUN_STATUSES,
 };
-pub use review::{result_hash, scope_run, ReviewEvent, ReviewItem, ReviewState, SCOPE_HEATING};
 pub use op_fate::{OpFate, OpMark};
 pub use op_revert::RevertCheck;
 pub use underlay_store::{saved_underlays, UnderlayRow};
@@ -450,10 +334,9 @@ pub use ai_option::{materialize_options, Lower, OptionCopy, OptionMode, OptionRe
 pub use stage::{clean_stale_stages, stage_copy, stage_path, StageMarks};
 pub use names::free_name;
 pub use ai_plan::{
-    fnv1a, fnv1a_more, is_memory_copy, unname_cell, CellDiff, CopyStore, DiffScan, MaterialQty, MemCopies, ModelDiff,
-    PlanCopies, Rescued, RowDiff, RowKind, FNV1A_SEED, PLAN_IGNORED, RESCUED_PREFIX,
+    fnv1a, fnv1a_more, is_memory_copy, CellDiff, CopyStore, DiffScan, MaterialQty, MemCopies, ModelDiff,
+    PlanCopies, RowDiff, RowKind, FNV1A_SEED, PLAN_IGNORED,
 };
-pub use ai_plan::{forget_rescued, rescue_drafts, rescued_leftovers};
 pub use analytical::{
     AnIssue, AnMember, AnPanel, AnSection, AnSupport, Analytical, AnalyticalAdj, ADJ_KINDS,
 };
@@ -477,7 +360,6 @@ pub use boundary_link::{
     LinkedEdge,
 };
 pub use annot_text::AnnoBatchItem;
-pub use edge_host::{host_kind as railing_host_kind, take_loose_railings, Anchor as EdgeAnchor, EdgeHost};
 pub use bulk::{new_level_ref, Edit};
 pub use find_text::{
     find_spans, replace_report, replaced_text, FindField, FindHit, FindOpts, HitKey, ReplaceReport,
@@ -485,7 +367,7 @@ pub use find_text::{
 pub use changes::{with_row_progress, Changes, ContentMark, EditState};
 pub use clip::{
     clip_tables, Clip, ClipHost, ClipInst, ClipRows, ClipText, PasteOpts, PasteReport, PlaceLevel,
-    CLIP_TEXT_MAX, JOIN_PAIRS_MAX, NOTHING_PLACED, SAME_LEVEL, SKIP_HEIGHT, SKIP_NO_LEVEL, SKIP_ROOMS,
+    CLIP_TEXT_MAX, NOTHING_PLACED, SAME_LEVEL, SKIP_HEIGHT, SKIP_NO_LEVEL, SKIP_ROOMS,
 };
 pub use reveal_order::{
     build_order as reveal_build_order, shift_of, stage_of as reveal_stage_of, Change as RevealChange,
@@ -550,19 +432,16 @@ pub use file::{
 };
 pub use footings::{FootingSpec, RaftSpec, StripAxis, StripFootingSpec};
 pub use framing::{
-    put_brace, Anchor, BeamLayout, BeamSystemSpec, BraceSpec, MemberHost, TrussChord, TrussSpec, TrussWeb,
+    Anchor, BeamLayout, BeamSystemSpec, BraceSpec, MemberHost, TrussChord, TrussSpec, TrussWeb,
 };
 pub use geo_req::{
     GeoBuilt, GeoMeta, GeoPlan, GeoReq, LoftReq, LoftSection, PathReq, ProfileReq, SweepReq,
     SweepStyle,
 };
 pub use geo_convert::{ConvertRequest, ConvertTo, Loss, LossReport};
-pub use solid_member::{extrusion_axis, MemberAxis, MemberKind, SolidMember};
 pub use groups::{GroupInfo, InstInfo};
 pub use history::JournalEntry;
 pub use journal::Provenance;
-pub use clock::{Clock, FIXED_EPOCH_MS};
-pub use replay::{JournalReplay, ReplayStop};
 pub use ddc_ops;
 pub use imported::{
     mesh_area_volume, mesh_blobs, put_beam, put_ceiling, put_column, put_roof, ImportedMesh, PropWrite,
@@ -572,7 +451,7 @@ pub use instance_set::{
     read_instance_set_file, read_proto_levels_file, InstLevel, InstProto, InstRow, InstanceSet,
 };
 pub use integrity::Issue;
-pub use mass::{join_priority, FaceClass, Form, MassFace, MassHost, MassMeasure, MassRow, MassSpec, PushGoal};
+pub use mass::{join_priority, FaceClass, Form, MassFace, MassHost, MassRow, MassSpec, PushGoal};
 pub use mass::{BoolLink, BoolRequest, VoidRequest};
 pub use materials::{
     is_lib_hatch, material_default_hatch, material_defaults, Material, MaterialSpec,
@@ -589,7 +468,6 @@ pub use mep::{
     ClashMerge, ClashParams, ClashSide, ClashStatus, ElKey, Fitting, MepClash, MepNetwork, MepNode,
     MepPlanPrim, MepQty, MepSystem, RunSpec, SizeRow, WorldPort, CLASH_CATS,
 };
-pub use mep::{clash_model_key, BulkMode, BulkReport, ClashGroup, ClashGroupKey, GroupSide, GIVE_WAY, SLEEVE_STEP};
 pub use mep::{end_heading, with_end_heading, with_length as with_run_length};
 pub use mep::{
     nearest_dn, run_slope_pct, start_z, with_dn, with_duct_shape, with_elevation, with_material,
@@ -610,7 +488,7 @@ pub use mep::{run_axis_length, NewSize as MepNewSize};
 pub use mep::{MepLimit, MepSize};
 pub use mep::{
     cable_mesh, wire_bow, Built as MepBuilt, CABLE_DRAWN_R, CableTrace, Circuit, CircuitDevice, CircuitWire, CircuitIssue, CircuitKind, CircuitReport,
-    cable_fill_limit, CableFill, CircuitSpec, LayoutPart, MepBuild, NetReq, PanelSchedule, Planned as MepPlanned, RouteFrom, RouteMetrics,
+    CircuitSpec, MepBuild, NetReq, PanelSchedule, Planned as MepPlanned, RouteFrom, RouteMetrics,
     SysRef, VARIANTS as ROUTE_VARIANTS,
 };
 pub use mep3d::{segments as mep_segments, MepBody, MepPart, RunInfo};
@@ -653,7 +531,6 @@ pub use project_logo::{png_size, MAX_LOGO_BYTES};
 pub use purge::{PurgeItem, PURGE_TABLES};
 pub use saved_filters::{LEGACY_FILTER_MARK, SAVED_FILTERS_KEY};
 pub use schedule_defs::SCHEDULE_DEFS_KEY;
-pub use doc_texts::{DocTexts, OwnDoc, Stated, DOC_TEXTS_KEY};
 pub use ramps::{put_ramp, RampSpec};
 pub use rebar::{
     default_covers as rebar_default_covers, layout_fits as rebar_layout_fits,
@@ -668,10 +545,9 @@ pub use sections::{compass_elevations_around, SectionSpec, ViewKind, COMPASS};
 pub use shafts::{CeilingSpec, ShaftCut, ShaftSpec};
 pub use field_err::FieldErr;
 pub use stage_err::StageErr;
-pub use assembly::PartQty;
 pub use sheets::{
-    increment_number, ASSEMBLY_FIELD, DsetApplied, DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport,
-    DSET_CONTENT, DSET_FIELD, DSET_LEVELS, DSET_SCOPE, DSET_SET, MarkPrefix, PENS_FIELD, Revision, SchedulePlace, ScheduleSplit,
+    increment_number, DsetApplied, DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport,
+    DSET_FIELD, DSET_LEVELS, DSET_SET, MarkPrefix, PENS_FIELD, Revision, SchedulePlace, ScheduleSplit,
     SheetDef, SheetErr,
     SheetKind,
     ViewPlacement, ViewRef,
@@ -695,23 +571,20 @@ pub use stats::{
 };
 pub use struct_ext::{density, quantity_kind, StructBody, StructQty, TakeoffRow, STRUCT_KINDS};
 pub use struct_views::{StructClass, StructPrim};
-pub use conn_suggest::{ConnSuggestion, FrameJoints, SUGGEST_MAX};
+pub use conn_suggest::{ConnSuggestion, SUGGEST_MAX};
 pub use steel_conn::{steel_conn_rebuilds, ConnSkip, SteelConnReport, SteelConnSpec, STEEL_MEMBER_KINDS};
 pub use steel_frame::SteelFrameIds;
 pub use gridshell::{
     FormFind, FormFindReport, GridForm, GridKind, GridPattern, GridShellNode, GridShellReport,
     GridShellSpec, GridSupports, NODE_GAP,
 };
-pub use member_cross::{segment_nearest, Crossing};
 pub use structure::{standard_member_type, standard_slab_type, BeamJoin, BeamSpec, ColumnSpec, MemberQuantity};
-pub use site_ctx::{SiteLayerInfo, SiteLayerNew, MAX_LAYER_BYTES};
 pub use topo::{
     crs_code_valid, fill_site_in_batch, suggest_utm, GeoEdit, PadReport, PadSpec, SiteProps, TopoBuilt,
     TopoPiece, TopoRegion, TopoSpec,
 };
 pub use type_catalog::TypeEntry;
 pub use type_library::country_library;
-pub use type_pick::{pick_type, Pick};
 pub use elem_api::{Origin as ParamOrigin, ParamRow, Scope as TypeScope, TYPE_ROW};
 pub use types::{copy_type_data, MepResize, TypeInfo, TypeKind, TypeRef, TypeTable};
 pub use view_gfx::{
@@ -719,7 +592,6 @@ pub use view_gfx::{
     GfxOverride, RangeIssue, RuleOp, TemplateField, ViewFilter, ViewFilterSpec, ViewGfx,
     ViewGfxState, ViewPaint, ViewRange, ViewTemplate, GFX_CATEGORIES,
 };
-pub use view_render::{RenderPreset, SunSetting, ViewRender};
 pub use views::{GridAxis, LineClass, PlanView, PlanViewSpec, Side, ViewPrim};
 pub use views_inner::{INNER_CHAIN, RADIUS_CHAIN};
 pub use area_std::{AreaMethod, AreaReport, RoomArea, StoreyArea, UseArea};
@@ -731,8 +603,7 @@ pub use walls::{
     LayerSpec, Lean, OpeningSpec, Swing, WallSpec,
 };
 pub use wall_spline::{SplineLayerQty, SplineWallSpec, MAX_PIECES, SPLINE_TOL, SPLINE_TOL_RANGE};
-pub use keynotes::{KEYNOTE_TABLES, MAX_CODE as KEYNOTE_MAX_CODE, MAX_TEXT as KEYNOTE_MAX_TEXT};
-pub use zones::{ZoneSpec, ZONE_KINDS};
+pub use zones::ZoneSpec;
 
 pub type ElementId = i64;
 
@@ -772,11 +643,9 @@ pub(crate) fn derives(kind: &str) -> bool {
         "mass",
         "host_opening",
         "footing",
-        // type assignment only: the other ramp, footing and raft ops keep their derive behaviour
+        // type assignment only: the other ramp and iso_footing ops keep their derive behaviour
         "ramp_type_assign",
         "iso_footing_type_assign",
-        "strip_footing_type_assign",
-        "raft_type_assign",
         "solid",
         "steel_conn",
         // both move instances
@@ -874,10 +743,6 @@ pub struct Model {
     pub(crate) regen: regen::Index,
     /// Rebar bars until the next file change.
     pub(crate) rebar_cache: rebar::Cache,
-    /// Service connections and the whole network until the next file change.
-    pub(crate) net_cache: mep::NetCache,
-    /// Drawn plans, sections and elevations of the last model states.
-    pub(crate) view_cache: views_kept::Kept,
     /// View graphics driven by the change journal: editing one element does not recompute all of them.
     pub(crate) paint_cache: view_gfx::PaintCache,
     /// Crowd level of plants last used (`components::plant_level`), the memory of its hysteresis.
@@ -886,6 +751,8 @@ pub struct Model {
     stop: Option<StopProbe>,
     /// Process-wide identity of this open document (`trial::next_serial`).
     pub(crate) serial: u64,
+    /// Scan for infinite numbers deferred by a sealed file (`finite::sealed`).
+    finite_bg: finite::Bg,
 }
 
 impl Model {
@@ -900,26 +767,58 @@ impl Model {
     }
 
     fn open_with(path: &str, check: bool) -> Result<Self, Error> {
-        // SQLite has no files in the page: a file of the page's store opens in memory
-        #[cfg(target_arch = "wasm32")]
-        if let Ok(b) = fs::read(path) {
-            return Self::from_bytes(&b);
-        }
         let db = Connection::open(path)?;
         // a worker connection (mesh cache) may hold the write lock for a batch: wait, not fail
         db.busy_timeout(std::time::Duration::from_secs(5))?;
         let on_disk = path != ":memory:" && !path.is_empty();
+        let mut later = false;
         if on_disk && check {
             // not a database or corrupt pages: a clear error before any writes
             file::quick(&db).map_err(|e| match e {
                 Error::Db(d) => Error::Corrupt(d.to_string()),
                 e => e,
             })?;
-            if let Some((t, row)) = finite::first_non_finite(&db)? {
-                return Err(Error::Corrupt(format!("non-finite number in {t}, row {row}")));
+            // our own sealed file: the scan runs after the first frame (`finite_problem`)
+            later = finite::sealed(&db) && cfg!(not(target_arch = "wasm32"));
+            if !later {
+                if let Some((t, row)) = finite::first_non_finite(&db)? {
+                    return Err(Error::Corrupt(format!("non-finite number in {t}, row {row}")));
+                }
             }
         }
-        Self::adopt_conn(db, on_disk.then_some(path), check)
+        let mut m = Self::adopt_conn(db, on_disk.then_some(path), check)?;
+        if later {
+            // after the schema upgrade: the upgrade switches the journal mode and needs the file to itself
+            match finite::spawn(path) {
+                Some(bg) => m.finite_bg = bg,
+                None => {
+                    if let Some((t, row)) = finite::first_non_finite(&m.db)? {
+                        return Err(Error::Corrupt(format!("non-finite number in {t}, row {row}")));
+                    }
+                }
+            }
+        }
+        Ok(m)
+    }
+
+    /// The scan for infinite numbers that a sealed file defers (`finite.rs`) is still running.
+    pub fn finite_pending(&self) -> bool {
+        self.finite_bg.pending()
+    }
+
+    /// `(table, rowid)` of an infinite number the deferred scan found; `None` while it runs or when clean.
+    pub fn finite_problem(&self) -> Option<(String, i64)> {
+        self.finite_bg.problem()
+    }
+
+    /// `true` once, when the deferred scan has just ended with a problem: refresh the problems list.
+    pub fn finite_news(&self) -> bool {
+        self.finite_bg.news()
+    }
+
+    /// Waits for the deferred scan (tests, command line); the problem it found, if any.
+    pub fn finite_wait(&self, limit: std::time::Duration) -> Option<(String, i64)> {
+        self.finite_bg.wait(limit)
     }
 
     /// A model held in memory from the bytes of a `.ddc` file (browser build: no file system).
@@ -956,15 +855,6 @@ impl Model {
         Ok(db.serialize(rusqlite::MAIN_DB)?.to_vec())
     }
 
-    /// `f` over the bytes `to_bytes` gives, without the two copies in between (autosave of the page).
-    /// Refused inside an open transaction: those bytes would be half an edit.
-    pub fn with_file_bytes<R>(&mut self, f: impl FnOnce(&[u8]) -> R) -> Result<R, Error> {
-        if !self.db.is_autocommit() {
-            return Err(Error::Invalid("a write is open".into()));
-        }
-        Ok(f(&self.db.serialize(rusqlite::MAIN_DB)?))
-    }
-
     /// View-only (browser on a tablet or phone): SQLite itself refuses every write
     /// (`PRAGMA query_only`), so no tool, script or AI step can change the model.
     pub fn set_query_only(&self, on: bool) -> Result<(), Error> {
@@ -990,7 +880,6 @@ impl Model {
                 | rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC,
             |ctx| Ok(ctx.get::<Option<f64>>(0)?.filter(|x| *x >= 0.0).map(f64::sqrt)),
         )?;
-        clock::install(&db, clock::Clock::default_for(path))?;
         #[cfg(feature = "test-hooks")]
         db.trace_v2(rusqlite::trace::TraceEventCodes::SQLITE_TRACE_STMT, Some(query_count::on_trace))?;
         materials::COPY_OPEN.with(|c| c.set(!check));
@@ -1004,22 +893,19 @@ impl Model {
         groups::pin_triggers(&db)?;
         mep::clash_track(&db)?;
         let tracker = changes::install(&mut db)?;
-        let mut m = Self {
+        Ok(Self {
             db,
             tracker,
             struct_cache: Default::default(),
             memo: Default::default(),
             regen: Default::default(),
             rebar_cache: Default::default(),
-            net_cache: Default::default(),
-            view_cache: Default::default(),
             paint_cache: Default::default(),
             plant_rank: Default::default(),
             stop: None,
             serial: trial::next_serial(),
-        };
-        m.adopt_derived()?;
-        Ok(m)
+            finite_bg: Default::default(),
+        })
     }
 
     /// Lets the owner of this model end its long loops early (a session that was closed or a turn
@@ -1036,14 +922,6 @@ impl Model {
     /// File format version (`meta.schema_version`).
     pub fn schema_version(&self) -> Result<i64, Error> {
         schema::stored_version(&self.db)?.ok_or_else(|| Error::Invalid("no schema_version".into()))
-    }
-
-    /// Counts the SQL of this model from now on, see [`sql_count`].
-    #[cfg(feature = "sql-count")]
-    pub fn count_sql(&mut self) -> Result<(), Error> {
-        use rusqlite::trace::TraceEventCodes as T;
-        self.db.trace_v2(T::SQLITE_TRACE_STMT | T::SQLITE_TRACE_PROFILE, Some(sql_count::on_trace))?;
-        Ok(())
     }
 
     /// Connection for arbitrary SQL queries over the data (write through model methods, otherwise there is no undo).

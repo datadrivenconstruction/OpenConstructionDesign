@@ -14,5 +14,8 @@
  "faults.cat.opening": "開口",
  "faults.cat.curtain_wall": "カーテンウォール",
  "faults.cat.ramp": "スロープ",
- "faults.cat.zone": "ゾーン"
+ "faults.cat.zone": "ゾーン",
+ "faults.cat.model_data": "ファイルデータ",
+ "faults.data_nonfinite": "テーブル {table} の {row} 行目に無限大の数値があります。ファイルが破損している可能性があります。",
+ "faults.data_check_failed": "ファイルデータのバックグラウンド検査を実行できませんでした: {why}"
 }

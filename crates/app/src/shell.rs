@@ -28,8 +28,6 @@ pub mod clash_win;
 pub mod dock_ui;
 pub mod fold;
 pub mod panel_fold;
-pub mod qat;
-mod cmd_effect;
 pub mod pane_focus;
 pub mod drawing_kit;
 pub mod drawing_win;
@@ -60,7 +58,6 @@ pub mod xl_diff;
 pub mod xl_issue_list;
 pub mod import_win;
 mod level_win;
-mod ribbon_types;
 #[cfg(test)]
 mod props_contract;
 #[cfg(test)]
@@ -136,8 +133,6 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     crate::mep_browser::register,
     crate::circuit_edit::register,
     crate::room_loads::register,
-    crate::modal_run::register,
-    crate::pointcloud::register,
     crate::sheet_view::register,
     crate::deliver::ui::register,
     crate::phase_ui::register,
@@ -178,8 +173,6 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     crate::erp_panel::register,
     #[cfg(feature = "link")]
     crate::erp_revisions::register,
-    #[cfg(feature = "link")]
-    crate::erp_progress::register,
     crate::update::register,
     crate::boundary_link_ui::register,
     crate::wall_pick::register,
@@ -193,11 +186,8 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     crate::script_rec::register,
 ];
 
-/// Status-bar hint key `hint.<tool>.<step>`; annotations keep theirs with their own texts.
+/// Status-bar hint key `hint.<tool>.<step>`.
 pub fn hint_key(tool: &str, step: &str) -> String {
-    if tool == "annot_text" {
-        return format!("annot_text.hint.{step}");
-    }
     format!("hint.{tool}.{step}")
 }
 
@@ -360,7 +350,6 @@ pub struct EditorApp {
     /// "Clashes" window.
     pub clash: clash_win::ClashWin,
     pub mep_browser: crate::mep_browser::MepBrowser,
-    pub pointcloud: crate::pointcloud::PcUi,
     pub hvac_values: crate::hvac_values::HvacValues,
     pub country_values: crate::country_values::CountryValues,
     pub circuit_edit: crate::circuit_edit::CircuitEdit,
@@ -398,8 +387,6 @@ pub struct EditorApp {
     /// Command handlers registered by tool modules.
     pub handlers: std::collections::BTreeMap<String, Handler>,
     pub autosave: recover_win::Autosave,
-    /// Copies in the browser's storage; only in a page without a host.
-    pub web_keep: Option<crate::web_keep::Keep>,
     pub autosave_open: bool,
     /// "Recovery" dialog (shown at startup).
     pub recover: Option<recover_win::Recover>,
@@ -430,9 +417,6 @@ pub struct EditorApp {
     /// Revisions of the linked project, a part of that page.
     #[cfg(feature = "link")]
     pub erp_revs: crate::erp_revisions::State,
-    /// Work status and cost from the ERP, a part of that page.
-    #[cfg(feature = "link")]
-    pub erp_progress: crate::erp_progress::State,
     /// ERP link: session, lock, "Publish to ERP" (feature `link`, off until the user turns it on).
     #[cfg(feature = "link")]
     pub erp: crate::link::panel::State,
@@ -441,13 +425,12 @@ pub struct EditorApp {
 /// Install the 3D renderer into the egui-wgpu callback resources.
 #[cfg(feature = "gui")]
 pub fn install_renderer(rs: &RenderState, scene: &ddc_render::Scene) {
-    let samples = rs_samples(rs);
     let mut r = Renderer::new(
         &rs.device,
         Targets {
             color: rs.target_format,
             depth: Some(wgpu::TextureFormat::Depth32Float),
-            samples,
+            samples: crate::gfx::window_samples(),
         },
         scene,
     );
@@ -472,17 +455,6 @@ pub fn install_renderer(rs: &RenderState, scene: &ddc_render::Scene) {
     rs.renderer.write().callback_resources.insert(r);
 }
 
-/// Sample count of the pass `rs` paints into: offscreen states always multisample, the window
-/// may have dropped to one (recovery, web) and the 3D pipelines must match the pass.
-#[cfg(feature = "gui")]
-pub fn rs_samples(rs: &RenderState) -> u32 {
-    if rs.renderer.read().callback_resources.get::<crate::shot::Offscreen>().is_some() {
-        crate::shot::SAMPLES
-    } else {
-        crate::gfx::window_samples()
-    }
-}
-
 #[cfg(not(feature = "gui"))]
 pub fn install_renderer(rs: &RenderState, _: &ddc_render::Scene) {
     match *rs {}
@@ -498,25 +470,11 @@ fn discrete_gpu(_: Option<&RenderState>) -> bool {
     false
 }
 
-
-/// Letters typed right after a Ctrl/Alt combo belong to what that combo opened (or to a browser
-/// shortcut the page did not get), never to a two-letter command.
-const AFTER_COMBO_S: f64 = 0.3;
-
-fn combo_id() -> egui::Id {
-    egui::Id::new("shell.last_combo")
-}
-
-fn after_combo(ctx: &egui::Context, now: f64) -> bool {
-    ctx.data(|d| d.get_temp::<f64>(combo_id())).is_some_and(|t| now - t < AFTER_COMBO_S)
-}
-
 impl EditorApp {
     pub fn new(mut ed: Editor, rs: Option<&RenderState>, backend: String) -> Self {
         #[cfg(test)]
         crate::layout_contract::own_folder();
         ed.set_mode(crate::wall_tool::Mode::Select);
-        crate::clip_tools::reset();
         let mut e3 = crate::edit3d::Edit3d::default();
         e3.cache.inst.enable();
         let (scene, e3_ext) = crate::edit3d::scene3d::compose_with(&mut ed, &mut e3.cache);
@@ -533,7 +491,6 @@ impl EditorApp {
             hint: None,
             handlers: Default::default(),
             autosave: Default::default(),
-            web_keep: None,
             autosave_open: false,
             recover: None,
             blocking: None,
@@ -550,8 +507,6 @@ impl EditorApp {
             erp_page: Default::default(),
             #[cfg(feature = "link")]
             erp_revs: Default::default(),
-            #[cfg(feature = "link")]
-            erp_progress: Default::default(),
             #[cfg(feature = "link")]
             erp: Default::default(),
             // the first scene was built before providers were registered: the frame will rebuild it
@@ -605,7 +560,6 @@ impl EditorApp {
             panes: Default::default(),
             clash: Default::default(),
             mep_browser: Default::default(),
-            pointcloud: Default::default(),
             hvac_values: Default::default(),
             country_values: Default::default(),
             circuit_edit: Default::default(),
@@ -714,13 +668,6 @@ impl EditorApp {
         }
         if let Some(t) = ed.model_tool() {
             return Some((t.kind.key(), t.step()));
-        }
-        if let Some(s) = crate::annot_text::armed_step() {
-            return Some(("annot_text", s));
-        }
-        // tools that say their step elsewhere: the wall mode under them is not what a click does
-        if crate::roof_edge_tools::armed_command(ed).is_some() || crate::solid_tools::armed_command(ed).is_some() {
-            return None;
         }
         let started = !ed.wall_draft().points.is_empty();
         match ed.wall_mode() {
@@ -838,8 +785,6 @@ impl EditorApp {
             return false;
         }
         let pushes = self.ed.pushes;
-        let before = self.watched(id).then(|| cmd_effect::probe(self));
-        let was_active = self.active_command() == Some(self.sh.reg.resolve(id));
         let ok = act(self);
         if ok && matches!(self.sh.reg.resolve(id), "arch.wall" | "str.wall") {
             self.ed.tool.picked = true;
@@ -847,9 +792,6 @@ impl EditorApp {
         // the command may have armed a tool: the scope (and the lit command) follows now
         crate::interact::Interaction::refresh(&mut self.ed);
         self.reveal_tool_tab(id);
-        if ok {
-            self.explain_no_effect(id, before.as_ref(), was_active);
-        }
         // the entry this command wrote while running; its toast may offer Undo for it alone
         if let Some(e) = self.ed.entry_since(pushes) {
             self.quick.ran = Some((self.sh.reg.resolve(id).to_string(), e));
@@ -1103,8 +1045,6 @@ impl EditorApp {
         }
         crate::family_editor::grab_keys(ctx);
         let typing = ctx.wants_keyboard_input();
-        // a window the person works in keeps the keys that would act on the model behind it
-        let windowed = matches!(ui_kit::key_owner(ctx), ui_kit::KeyOwner::Window(_) | ui_kit::KeyOwner::Modal);
         let now = ctx.input(|i| i.time);
         if self.seq.tick(now).is_some() {
             self.sh.echo.clear();
@@ -1127,16 +1067,12 @@ impl EditorApp {
             let fkey = key.name().starts_with('F') && key.name().len() > 1;
             if !(modifiers.command || modifiers.alt || fkey) {
                 // B with a draft shown is the Before hold; the plan card may hold A/R/J/K
-                let ghost_b = crate::ai::ghost::holds_key(
-                    key,
-                    crate::ai::preview::rev() != 0 && !crate::ai::preview::compare_shown(),
-                );
+                let ghost_b = crate::ai::ghost::holds_key(key, crate::ai::preview::rev() != 0);
                 let held = ghost_b || crate::ai::ui::review_keys_live();
                 // the Shift chords menus show (flip a door's facing or hand) act on a selected
                 // opening; otherwise Shift only types the code in capitals, as menus print it
                 let shift_chord = modifiers.shift
                     && !typing
-                    && !windowed
                     && self.seq.pending().is_none()
                     && self.ed.selection.iter().any(|s| matches!(s, crate::editor::Sel::Opening(_)))
                     && crate::quick::chord(self, key, modifiers).is_some();
@@ -1144,12 +1080,11 @@ impl EditorApp {
                     if let Some(id) = crate::quick::chord(self, key, modifiers) {
                         self.run(&id);
                     }
-                } else if !typing && !windowed && self.seq_ready() && !held && !after_combo(ctx, now) {
+                } else if !typing && self.seq_ready() && !held {
                     self.seq_key(physical_key.unwrap_or(key), now);
                 }
                 continue;
             }
-            ctx.data_mut(|d| d.insert_temp(combo_id(), now));
             // the schedule grid's focus is not a text field: Ctrl/Alt/F-key commands still run
             let text = typing && !crate::schedule::ui::grid_focused(ctx);
             // Ctrl+J folds the assistant from its own input; other text fields keep the key
@@ -1164,10 +1099,6 @@ impl EditorApp {
                 continue;
             }
             if let Some(id) = crate::quick::chord(self, key, modifiers) {
-                let undo = matches!(id.as_str(), "edit.undo" | "edit.redo");
-                if windowed && !undo && (id.starts_with("edit.") || id.starts_with("mod.")) {
-                    continue;
-                }
                 self.run(&id);
             }
         }
@@ -1266,7 +1197,6 @@ impl EditorApp {
             },
         };
         self.sh.theme.radius_scale = ws.tokens.radius_scale;
-        self.sh.ribbon.band_extra = ddc_ui::widgets::ribbon::band_extra(&self.sh.theme);
         self.apply_look();
         if !self.sh.theme.apply(ctx) {
             return;
@@ -1340,6 +1270,7 @@ impl EditorApp {
         crate::roof_edge_ui::ui(self, ctx);
         crate::rebar_ui::ui(self, ctx);
         crate::level_ask::ui(self, ctx);
+        self.watch_finite(ctx);
         self.refresh_warnings();
         if let Some(d) = self.warn_bg.wake() {
             ctx.request_repaint_after(d);
@@ -1364,7 +1295,6 @@ impl EditorApp {
         self.drawing_windows(ctx);
         crate::topo::window(self, ctx);
         crate::mep_browser::window(self, ctx);
-        crate::pointcloud::window(self, ctx);
         crate::hvac_values::window(self, ctx);
         crate::country_values::window(self, ctx);
         crate::circuit_edit::window(self, ctx);
@@ -1377,8 +1307,6 @@ impl EditorApp {
         crate::link::panel::frame(self, ctx);
         #[cfg(feature = "link")]
         crate::erp_revisions::frame(self, ctx);
-        #[cfg(feature = "link")]
-        crate::erp_progress::frame(self, ctx);
         crate::erp_panel::frame(self, ctx);
         self.status_to_toast();
         let t = tokens(&self.sh.theme);
@@ -1425,7 +1353,6 @@ impl EditorApp {
         }
         let area = self.panel_views(ctx, rs, &ws, &pl, &t, &mut fire);
         self.chrome.tasks.canvas = Some(area);
-        ddc_ui::help_ctx::tag(ctx, area, "tour.canvas");
         crate::rebar_ui::note_view_area(ctx, area);
         self.chrome.fold.canvas = Some(area);
         crate::ai::ui::overlay(self, ctx, area);
@@ -1523,11 +1450,6 @@ impl EditorApp {
                 self.run(&id);
             }
         }
-        // a type picked in a caret menu applies after its tool started: starting resets the type
-        if let Some((cmd, id)) = self.sh.ribbon.picked_type.take() {
-            self.ribbon_type_apply(&cmd, id);
-        }
-        self.ribbon_types_sync(ctx);
         // an open or import started by a command this frame shows its window in this frame
         load_win::window(self, ctx);
     }
@@ -1760,12 +1682,12 @@ impl EditorApp {
                             });
                             ui.add_space(12.0 - 4.0 * spare);
                             ui.horizontal(|ui| {
-                                if crate::ui_kit::link(ui, tutorial.as_str()).clicked() {
+                                if ui.link(tutorial.as_str()).clicked() {
                                     fire.push("help.tutorial".into());
                                     close = true;
                                 }
                                 ui.label(RichText::new("·").color(th.c("text.disabled")));
-                                if crate::ui_kit::link(ui, start_wall.as_str()).clicked() {
+                                if ui.link(start_wall.as_str()).clicked() {
                                     fire.push("arch.wall".into());
                                     close = true;
                                 }
@@ -2006,12 +1928,6 @@ pub(crate) fn has_content(ed: &crate::editor::Editor) -> bool {
         || !ed.bodies.is_empty()
         || !ed.rooms.is_empty()
         || ed.model.has_solids().unwrap_or(false)
-        || model_has_elements(ed)
-}
-
-/// Some level holds an element; the editor's lists above hold only the active one.
-pub(crate) fn model_has_elements(ed: &crate::editor::Editor) -> bool {
-    crate::bigfile::first_level(&ed.model).is_some()
 }
 
 fn welcome_recent_row(ui: &egui::Ui, th: &Theme, r: egui::Rect, path: &str) {
@@ -2109,18 +2025,6 @@ mod tests {
         assert!(has_content(&a.ed));
         // the plan counts the cut leg as drawn, so no start hint covers it either
         assert_eq!(crate::plan_empty::drawn(&a.ed), 1);
-    }
-
-    /// A new empty level in a project that has walls on another one: no start card over it, and
-    /// the plan says the level is empty instead of asking for a first wall.
-    #[test]
-    fn an_empty_level_of_a_model_with_content_is_not_a_start() {
-        let mut a = app();
-        assert!(!has_content(&a.ed));
-        crate::layout_contract::select_room_walls(&mut a);
-        a.ed.add_level("Upper", 3.0).unwrap();
-        assert!(a.ed.walls.is_empty(), "the new level is the active one and has nothing");
-        assert!(has_content(&a.ed));
     }
 
     /// Every command the editor wires is in the registry and has a rasterizable icon.
@@ -2332,21 +2236,6 @@ mod tests {
             crate::project_ui::notify_kept(a, &[std::path::PathBuf::from("dir/a.ddc")]);
         });
         assert_eq!(before, after);
-    }
-
-    #[test]
-    fn letters_right_after_a_ctrl_combo_run_no_two_letter_command() {
-        let mut a = app();
-        let ctx = egui::Context::default();
-        ddc_ui::theme::install_fonts(&ctx);
-        let key = |k, m| egui::Event::Key { key: k, physical_key: None, pressed: true, repeat: false, modifiers: m };
-        frame(&mut a, &ctx, 1.0, vec![]);
-        assert!(!after_combo(&ctx, 1.0), "no combo yet");
-        frame(&mut a, &ctx, 1.05, vec![key(egui::Key::C, egui::Modifiers::COMMAND)]);
-        assert!(after_combo(&ctx, 1.1) && after_combo(&ctx, 1.3), "letters right after Ctrl+C are held");
-        assert!(!after_combo(&ctx, 1.4), "later letters are two-letter commands again");
-        frame(&mut a, &ctx, 2.0, vec![key(egui::Key::W, egui::Modifiers::NONE)]);
-        assert!(!after_combo(&ctx, 2.05), "a plain letter is no combo");
     }
 
     #[test]

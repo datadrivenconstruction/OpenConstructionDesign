@@ -16,5 +16,8 @@
  "faults.cat.opening": "Gol",
  "faults.cat.curtain_wall": "Fațadă cortină",
  "faults.cat.ramp": "Rampă",
- "faults.cat.zone": "Zonă"
+ "faults.cat.zone": "Zonă",
+ "faults.cat.model_data": "Datele fișierului",
+ "faults.data_nonfinite": "Număr infinit în tabelul {table}, rândul {row}. Fișierul poate fi deteriorat.",
+ "faults.data_check_failed": "Verificarea în fundal a datelor fișierului nu a putut rula: {why}"
 }

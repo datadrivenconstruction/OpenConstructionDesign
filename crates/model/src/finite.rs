@@ -2,18 +2,34 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Guard on load: a stored number that is not finite (infinity; NaN is stored as NULL by the
 //! database) refuses the whole file and names the table and row.
+//!
+//! A file saved by this program carries a writer stamp and a seal (`meta`): the seal is written
+//! only after a scan found no infinite number, and it binds the stamp to the shape of the file.
+//! When both match at open, the scan runs on a second connection after the first frame
+//! (`Model::finite_problem`) instead of before it; any other file is scanned before it opens.
+
+use std::sync::{Arc, Mutex};
 
 use rusqlite::Connection;
 
 use crate::Error;
 
-/// First `(table, rowid)` that holds an infinite value in a REAL column; `None` when clean.
-/// Tables that cannot be scanned (views, no rowid) are skipped.
-pub(crate) fn first_non_finite(db: &Connection) -> Result<Option<(String, i64)>, Error> {
+/// Meta key of the writer stamp (`ddc <version>`).
+pub const WRITER_KEY: &str = "writer_stamp";
+/// Meta key of the seal written by a save after a clean scan.
+pub const SEAL_KEY: &str = "finite_seal";
+/// A seal slot of the final length, so that filling it in does not grow the file.
+const SEAL_BLANK: &str = "0000000000000000";
+
+/// `(table, columns)` of every table that has a REAL column, by name.
+fn real_tables(db: &Connection) -> Result<Vec<(String, Vec<String>)>, Error> {
     let tables: Vec<String> = db
-        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")?
+        .prepare(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+        )?
         .query_map([], |r| r.get::<_, String>(0))?
         .collect::<Result<_, _>>()?;
+    let mut out = Vec::new();
     for t in tables {
         let cols: Vec<String> = db
             .prepare(&format!(
@@ -22,9 +38,17 @@ pub(crate) fn first_non_finite(db: &Connection) -> Result<Option<(String, i64)>,
             ))?
             .query_map([], |r| r.get::<_, String>(0))?
             .collect::<Result<_, _>>()?;
-        if cols.is_empty() {
-            continue;
+        if !cols.is_empty() {
+            out.push((t, cols));
         }
+    }
+    Ok(out)
+}
+
+/// First `(table, rowid)` that holds an infinite value in a REAL column; `None` when clean.
+/// Tables that cannot be scanned (views, no rowid) are skipped.
+pub(crate) fn first_non_finite(db: &Connection) -> Result<Option<(String, i64)>, Error> {
+    for (t, cols) in real_tables(db)? {
         let cond: Vec<String> = cols
             .iter()
             .map(|c| {
@@ -46,26 +70,207 @@ pub(crate) fn first_non_finite(db: &Connection) -> Result<Option<(String, i64)>,
     Ok(None)
 }
 
+fn writer() -> String {
+    format!("ddc {}", env!("CARGO_PKG_VERSION"))
+}
+
+fn meta(db: &Connection, key: &str) -> Option<String> {
+    db.query_row("SELECT CAST(value AS TEXT) FROM meta WHERE key = ?1", [key], |r| r.get(0)).ok()
+}
+
+/// Shape of the file in O(tables): writer, page count, schema cookie and the last rowid of every
+/// table with REAL columns. Cheap on purpose; the scan that follows the first frame is the
+/// check of the values themselves.
+fn shape(db: &Connection, who: &str) -> Result<String, Error> {
+    let pages: i64 = db.query_row("PRAGMA page_count", [], |r| r.get(0))?;
+    let cookie: i64 = db.query_row("PRAGMA schema_version", [], |r| r.get(0))?;
+    let sum: String = meta(db, crate::file::CHECKSUM_KEY).unwrap_or_default();
+    let mut h = crate::ai_plan::fnv1a(format!("seal1|{who}|{sum}|{pages}|{cookie}").as_bytes());
+    for (t, _) in real_tables(db)? {
+        let last: Option<i64> = db
+            .query_row(&format!("SELECT max(rowid) FROM \"{}\"", t.replace('"', "\"\"")), [], |r| r.get(0))
+            .unwrap_or(None);
+        h = crate::ai_plan::fnv1a_more(h, format!("|{t}={last:?}").as_bytes());
+    }
+    Ok(format!("{h:016x}"))
+}
+
+/// Called by a project save on the finished copy: scans once, and only a clean file gets the
+/// writer stamp and the seal. A file with an infinite number keeps neither.
+pub(crate) fn write_seal(db: &Connection) -> Result<(), Error> {
+    db.execute("DELETE FROM meta WHERE key IN (?1, ?2)", [WRITER_KEY, SEAL_KEY])?;
+    if first_non_finite(db)?.is_some() {
+        return Ok(());
+    }
+    let who = writer();
+    db.execute("INSERT INTO meta(key, value) VALUES(?1, ?2)", [WRITER_KEY, who.as_str()])?;
+    db.execute("INSERT INTO meta(key, value) VALUES(?1, ?2)", [SEAL_KEY, SEAL_BLANK])?;
+    let seal = shape(db, &who)?;
+    db.execute("UPDATE meta SET value = ?2 WHERE key = ?1", [SEAL_KEY, seal.as_str()])?;
+    Ok(())
+}
+
+/// The file was written by this program (any version) and has not changed shape since.
+pub(crate) fn sealed(db: &Connection) -> bool {
+    let (Some(who), Some(seal)) = (meta(db, WRITER_KEY), meta(db, SEAL_KEY)) else {
+        return false;
+    };
+    who.starts_with("ddc ") && shape(db, &who).map_or(false, |s| s == seal)
+}
+
+#[derive(Default)]
+struct Slot {
+    done: bool,
+    found: Option<(String, i64)>,
+    told: bool,
+}
+
+/// The scan that runs after the first frame.
+#[derive(Default)]
+pub(crate) struct Bg(Option<Arc<Mutex<Slot>>>);
+
+impl Bg {
+    fn slot(&self) -> Option<std::sync::MutexGuard<'_, Slot>> {
+        self.0.as_ref().map(|s| s.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+
+    pub(crate) fn pending(&self) -> bool {
+        self.slot().is_some_and(|s| !s.done)
+    }
+
+    pub(crate) fn problem(&self) -> Option<(String, i64)> {
+        self.slot().and_then(|s| s.found.clone())
+    }
+
+    /// `true` once, when the scan has ended with a problem: the caller refreshes its list.
+    pub(crate) fn news(&self) -> bool {
+        self.slot().is_some_and(|mut s| {
+            let fresh = s.done && s.found.is_some() && !s.told;
+            s.told |= fresh;
+            fresh
+        })
+    }
+
+    pub(crate) fn wait(&self, limit: std::time::Duration) -> Option<(String, i64)> {
+        let end = web_time::Instant::now() + limit;
+        while self.pending() && web_time::Instant::now() < end {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        self.problem()
+    }
+}
+
+/// Starts the scan of the file at `path` on its own read-only connection. `None`: no thread
+/// could be started (the caller scans before opening instead).
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn spawn(path: &str) -> Option<Bg> {
+    let slot = Arc::new(Mutex::new(Slot::default()));
+    let (s, p) = (slot.clone(), path.to_owned());
+    std::thread::Builder::new()
+        .name("ddc-finite".into())
+        .spawn(move || {
+            let mut res = Err(String::new());
+            // the editor may hold the file for a moment: retry, then say that the check failed
+            for _ in 0..8 {
+                res = Connection::open_with_flags(&p, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+                    .and_then(|db| db.busy_timeout(std::time::Duration::from_secs(5)).map(|()| db))
+                    .map_err(Error::from)
+                    .and_then(|db| first_non_finite(&db))
+                    .map_err(|e| e.to_string());
+                if res.is_ok() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(250));
+            }
+            let mut g = s.lock().unwrap_or_else(|e| e.into_inner());
+            g.found = match res {
+                Ok(f) => f,
+                // row 0: not a table; the text is the reason
+                Err(e) => Some((e, 0)),
+            };
+            g.done = true;
+        })
+        .ok()?;
+    Some(Bg(Some(slot)))
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn spawn(_path: &str) -> Option<Bg> {
+    None
+}
+
 #[cfg(test)]
 mod tests {
+    use std::path::{Path, PathBuf};
+    use std::time::Duration;
+
+    use rusqlite::Connection;
+    use web_time::Instant;
+
     use crate::{Error, LayerSpec, Model, WallSpec};
+
+    fn tmp(tag: &str) -> PathBuf {
+        let p = std::env::temp_dir().join(format!("ddc-fin-{tag}-{}.ddc", std::process::id()));
+        rm(&p);
+        p
+    }
+
+    fn rm(p: &Path) {
+        let s = p.to_str().unwrap();
+        for ext in ["", "-wal", "-shm", "-journal"] {
+            let _ = std::fs::remove_file(format!("{s}{ext}"));
+        }
+    }
+
+    /// A model with one wall, saved by the project save (so it carries the stamp and the seal).
+    fn saved(tag: &str, probe_rows: u64) -> PathBuf {
+        let work = tmp(&format!("{tag}-w"));
+        let dst = tmp(tag);
+        {
+            let mut m = Model::open(work.to_str().unwrap()).unwrap();
+            let lv = m.add_level("L1", 0.0).unwrap();
+            let t = m
+                .add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }])
+                .unwrap();
+            m.add_wall(&WallSpec {
+                a: (0.0, 0.0),
+                b: (4.0, 0.0),
+                level: lv,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: t,
+                offset0: None,
+            })
+            .unwrap();
+            if probe_rows > 0 {
+                m.sql()
+                    .execute_batch(&format!(
+                        "CREATE TABLE probe_big(id INTEGER PRIMARY KEY, x REAL, y REAL, z REAL);
+                         WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i < {probe_rows})
+                         INSERT INTO probe_big(x, y, z) SELECT i*0.5, i*0.25, i*0.125 FROM c;"
+                    ))
+                    .unwrap();
+            }
+            m.save_project_to(&dst, &mut |_, _| Ok(())).unwrap();
+        }
+        rm(&work);
+        dst
+    }
+
+    fn poison(p: &Path) {
+        let db = Connection::open(p).unwrap();
+        db.execute("UPDATE wall SET bx = 9e999", []).unwrap();
+    }
 
     #[test]
     fn open_rejects_non_finite_coordinate() {
-        let p = std::env::temp_dir().join(format!("ddc-ri2-fin-{}.ddc", std::process::id()));
-        let _ = std::fs::remove_file(&p);
+        let p = tmp("plain");
         let s = p.to_str().unwrap();
         {
             let mut m = Model::open(s).unwrap();
             let lv = m.add_level("L1", 0.0).unwrap();
             let t = m
-                .add_wall_type(
-                    "w",
-                    &[LayerSpec {
-                        material: "brick".into(),
-                        thickness: 0.2,
-                    }],
-                )
+                .add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }])
                 .unwrap();
             m.add_wall(&WallSpec {
                 a: (0.0, 0.0),
@@ -84,14 +289,126 @@ mod tests {
             Error::Corrupt(t) => assert!(t.contains("wall") && t.contains("row"), "{t}"),
             e => panic!("wrong error: {e}"),
         }
-        for ext in ["", "-wal", "-shm"] {
-            let _ = std::fs::remove_file(format!("{s}{ext}"));
-        }
+        rm(&p);
     }
 
     #[test]
     fn a_clean_file_opens() {
         let m = Model::open(":memory:").unwrap();
         assert!(super::first_non_finite(m.sql()).unwrap().is_none());
+    }
+
+    #[test]
+    fn a_save_writes_the_stamp_and_the_seal_and_the_file_opens_without_waiting() {
+        let p = saved("seal-ok", 0);
+        {
+            let db = Connection::open(&p).unwrap();
+            assert!(super::sealed(&db), "a saved file must be sealed");
+        }
+        let m = Model::open(p.to_str().unwrap()).unwrap();
+        assert_eq!(m.finite_wait(Duration::from_secs(20)), None);
+        assert!(!m.finite_pending());
+        drop(m);
+        rm(&p);
+    }
+
+    #[test]
+    fn a_foreign_file_with_an_infinite_number_is_refused_at_open() {
+        // no stamp, no seal: the full scan runs before the file opens
+        let p = saved("foreign", 0);
+        {
+            let db = Connection::open(&p).unwrap();
+            db.execute("DELETE FROM meta WHERE key IN (?1, ?2)", [super::WRITER_KEY, super::SEAL_KEY])
+                .unwrap();
+        }
+        poison(&p);
+        match Model::open(p.to_str().unwrap()).err().expect("must be refused at open") {
+            Error::Corrupt(t) => assert!(t.contains("wall") && t.contains("row"), "{t}"),
+            e => panic!("wrong error: {e}"),
+        }
+        rm(&p);
+    }
+
+    #[test]
+    fn a_file_with_a_forged_seal_is_scanned_up_front() {
+        let p = saved("forged", 0);
+        {
+            let db = Connection::open(&p).unwrap();
+            db.execute("UPDATE meta SET value = 'ffffffffffffffff' WHERE key = ?1", [super::SEAL_KEY]).unwrap();
+        }
+        poison(&p);
+        assert!(matches!(Model::open(p.to_str().unwrap()).err(), Some(Error::Corrupt(_))));
+        rm(&p);
+    }
+
+    #[test]
+    fn a_stamped_file_opens_and_the_background_check_reports_the_infinite_number() {
+        // an in-place edit keeps the shape: the seal holds, the scan after the first frame finds it
+        let p = saved("ours", 0);
+        poison(&p);
+        let m = Model::open(p.to_str().unwrap()).expect("a sealed file opens before the scan");
+        let (t, row) = m.finite_wait(Duration::from_secs(20)).expect("the background scan must report it");
+        assert_eq!(t, "wall");
+        assert!(row > 0);
+        assert!(m.finite_news(), "the list is told once");
+        assert!(!m.finite_news());
+        assert!(m.finite_problem().is_some(), "the problem stays reportable");
+        drop(m);
+        rm(&p);
+    }
+
+    #[test]
+    fn a_save_of_a_file_with_an_infinite_number_writes_no_seal() {
+        let work = tmp("noseal-w");
+        let dst = tmp("noseal");
+        {
+            let m = Model::open(work.to_str().unwrap()).unwrap();
+            m.sql().execute_batch("CREATE TABLE probe_inf(x REAL); INSERT INTO probe_inf VALUES (9e999);").unwrap();
+            m.save_project_to(&dst, &mut |_, _| Ok(())).unwrap();
+        }
+        rm(&work);
+        let db = Connection::open(&dst).unwrap();
+        assert!(!super::sealed(&db));
+        drop(db);
+        assert!(Model::open(dst.to_str().unwrap()).is_err());
+        rm(&dst);
+    }
+
+    /// Open time of a generated big model: the old path ran the page check and the scan before
+    /// the first frame; a sealed file runs only the page check.
+    #[test]
+    fn a_sealed_big_model_opens_faster_than_one_that_needs_both_scans() {
+        let sealed = saved("big", 1_500_000);
+        let foreign = tmp("big-foreign");
+        std::fs::copy(&sealed, &foreign).unwrap();
+        {
+            let db = Connection::open(&foreign).unwrap();
+            db.execute("DELETE FROM meta WHERE key IN (?1, ?2)", [super::WRITER_KEY, super::SEAL_KEY])
+                .unwrap();
+        }
+        // every run opens a fresh copy: an open changes the file
+        let time = |src: &Path, tag: &str| -> Duration {
+            (0..3)
+                .map(|i| {
+                    let c = tmp(&format!("{tag}{i}"));
+                    std::fs::copy(src, &c).unwrap();
+                    let t = Instant::now();
+                    let m = Model::open(c.to_str().unwrap()).unwrap();
+                    let d = t.elapsed();
+                    // the file is clean either way
+                    assert_eq!(m.finite_wait(Duration::from_secs(60)), None);
+                    drop(m);
+                    rm(&c);
+                    d
+                })
+                .min()
+                .unwrap()
+        };
+        let fast = time(&sealed, "fast");
+        let slow = time(&foreign, "slow");
+        eprintln!("open of 1.5M rows: sealed {fast:?}, both scans {slow:?}");
+        assert!(fast < slow.mul_f64(0.9), "sealed {fast:?} is not faster than both scans {slow:?}");
+        rm(&sealed);
+        rm(&foreign);
     }
 }

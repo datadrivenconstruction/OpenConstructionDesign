@@ -13,8 +13,18 @@ use ddc_ui::notify::Level;
 use egui::{self, RichText};
 use std::collections::{HashMap, HashSet};
 
+/// `ElementWarning::table` of a finding about the file itself (the scan a sealed file defers).
+pub const DATA_TABLE: &str = "model_data";
+
 /// Warning text for the UI (the model writes it in English).
 pub fn warning_text(w: &ElementWarning) -> String {
+    if w.table == DATA_TABLE {
+        return if w.id > 0 {
+            crate::tr("faults.data_nonfinite", &[("table", &w.message), ("row", &w.id.to_string())])
+        } else {
+            crate::tr("faults.data_check_failed", &[("why", &w.message)])
+        };
+    }
     if let Some(why) = w.message.strip_prefix("ramp cannot be built: ") {
         return crate::tr("warn.ramp_broken", &[("why", why)]);
     }
@@ -39,7 +49,9 @@ pub fn warning_text(w: &ElementWarning) -> String {
 /// Warning kind (group key and label `warn.kind.<k>`).
 pub fn warning_kind(w: &ElementWarning) -> &'static str {
     let m = w.message.as_str();
-    if w.table == "room" {
+    if w.table == DATA_TABLE {
+        "other"
+    } else if w.table == "room" {
         "room_open"
     } else if m.starts_with("overlaps wall") {
         "overlap"
@@ -231,8 +243,20 @@ pub fn badge(ui: &mut egui::Ui, warnings: &[ElementWarning], table: &str, id: i6
 }
 
 impl EditorApp {
+    /// While the scan of a sealed file runs, a frame comes every quarter second, so the finished
+    /// scan shows without any input.
+    pub(super) fn watch_finite(&self, ctx: &egui::Context) {
+        if self.ed.model.finite_pending() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(250));
+        }
+    }
+
     /// Recompute warnings and totals when the model revision changes.
     pub(super) fn refresh_warnings(&mut self) {
+        // the scan of a sealed file ends after the first frame: rebuild the list once
+        if self.ed.model.finite_news() {
+            self.warnings.0 = (u64::MAX, 0);
+        }
         let key = self.ed.cache_key();
         if self.warnings.0 == key {
             return;
@@ -248,6 +272,14 @@ impl EditorApp {
         };
         let mut ws = found.warnings;
         ws.extend(self.ed.room_watch.warnings());
+        if let Some((t, row)) = self.ed.model.finite_problem() {
+            ws.push(ElementWarning {
+                table: DATA_TABLE,
+                id: row,
+                // the table (row > 0) or the reason the scan could not run (row 0); `warning_text` words it
+                message: t,
+            });
+        }
         self.warn_serial = self.ed.model.serial();
         self.warnings = (key, ws);
         self.warn_uniq = dedupe_pairs(&self.warnings.1);
@@ -298,7 +330,7 @@ impl EditorApp {
     }
 
     /// The shown warnings are older than the model; the check of the newest state is on its way.
-    pub(crate) fn warnings_stale(&self) -> bool {
+    pub(super) fn warnings_stale(&self) -> bool {
         self.warn_bg.wake().is_some()
     }
 
@@ -526,7 +558,7 @@ impl EditorApp {
                                         );
                                         if let Some(o) = other_id(w) {
                                             let nm = self.warn_labels.get(w.table, o);
-                                            if crate::ui_kit::link(ui, nm).clicked() {
+                                            if ui.link(nm).clicked() {
                                                 show = Some((w.table.to_string(), o));
                                             }
                                         }
@@ -603,7 +635,7 @@ impl EditorApp {
             });
         }
         ui.set_opacity(opacity);
-        if n > 0 && crate::ui_kit::link(ui, crate::tr("type_dialog.warn.warnings_n", &[("n", n.to_string().as_str())])).clicked() {
+        if n > 0 && ui.link(crate::tr("type_dialog.warn.warnings_n", &[("n", n.to_string().as_str())])).clicked() {
             self.warnings_open = true;
         }
     }

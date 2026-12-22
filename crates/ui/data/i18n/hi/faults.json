@@ -14,5 +14,8 @@
  "faults.cat.opening": "ओपनिंग",
  "faults.cat.curtain_wall": "कर्टेन वॉल",
  "faults.cat.ramp": "रैंप",
- "faults.cat.zone": "ज़ोन"
+ "faults.cat.zone": "ज़ोन",
+ "faults.cat.model_data": "फ़ाइल डेटा",
+ "faults.data_nonfinite": "तालिका {table}, पंक्ति {row} में अनंत संख्या है। फ़ाइल क्षतिग्रस्त हो सकती है।",
+ "faults.data_check_failed": "फ़ाइल डेटा की पृष्ठभूमि जाँच नहीं चल सकी: {why}"
 }

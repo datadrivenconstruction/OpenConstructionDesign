@@ -14,5 +14,8 @@
  "faults.cat.opening": "Åpning",
  "faults.cat.curtain_wall": "Glassfasade",
  "faults.cat.ramp": "Rampe",
- "faults.cat.zone": "Sone"
+ "faults.cat.zone": "Sone",
+ "faults.cat.model_data": "Fildata",
+ "faults.data_nonfinite": "Uendelig verdi i tabell {table}, rad {row}. Filen kan være skadet.",
+ "faults.data_check_failed": "Bakgrunnskontrollen av fildata kunne ikke kjøres: {why}"
 }

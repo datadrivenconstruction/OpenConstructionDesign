@@ -14,5 +14,8 @@
  "faults.cat.opening": "Нүх",
  "faults.cat.curtain_wall": "Шилэн хана",
  "faults.cat.ramp": "Налуу зам",
- "faults.cat.zone": "Бүс"
+ "faults.cat.zone": "Бүс",
+ "faults.cat.model_data": "Файлын өгөгдөл",
+ "faults.data_nonfinite": "{table} хүснэгтийн {row}-р мөрөнд хязгааргүй тоо байна. Файл гэмтсэн байж магадгүй.",
+ "faults.data_check_failed": "Файлын өгөгдлийн арын шалгалтыг ажиллуулж чадсангүй: {why}"
 }

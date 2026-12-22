@@ -14,5 +14,8 @@
  "faults.cat.opening": "Ouverture",
  "faults.cat.curtain_wall": "Mur-rideau",
  "faults.cat.ramp": "Rampe",
- "faults.cat.zone": "Zone"
+ "faults.cat.zone": "Zone",
+ "faults.cat.model_data": "Données du fichier",
+ "faults.data_nonfinite": "Nombre infini dans la table {table}, ligne {row}. Le fichier est peut-être endommagé.",
+ "faults.data_check_failed": "La vérification en arrière-plan des données du fichier n'a pas pu s'exécuter : {why}"
 }

@@ -14,5 +14,8 @@
  "faults.cat.opening": "Opening",
  "faults.cat.curtain_wall": "Curtain wall",
  "faults.cat.ramp": "Ramp",
- "faults.cat.zone": "Zone"
+ "faults.cat.zone": "Zone",
+ "faults.cat.model_data": "Dados do ficheiro",
+ "faults.data_nonfinite": "Número infinito na tabela {table}, linha {row}. O ficheiro pode estar danificado.",
+ "faults.data_check_failed": "Não foi possível executar a verificação em segundo plano dos dados do ficheiro: {why}"
 }
