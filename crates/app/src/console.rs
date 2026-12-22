@@ -4,10 +4,13 @@
 //! from the desktop opens no console; a start with flags from a terminal writes to that terminal.
 //! Redirected output (a file, a pipe) is never touched.
 
-/// Whether the arguments ask for command line work: any flag. A bare start or a file to open is
-/// the window, which must not depend on the terminal it came from.
+/// Flags that only set how the window opens.
+const DISPLAY: [&str; 2] = ["--safe-graphics", "--layout"];
+
+/// Whether the arguments ask for command line work: any flag but the display ones. A bare start
+/// or a file to open is the window: closing the terminal it came from must not close it.
 pub fn wanted(args: &[String]) -> bool {
-    args.iter().skip(1).any(|a| a.starts_with('-'))
+    args.iter().skip(1).any(|a| a.starts_with('-') && !DISPLAY.contains(&a.as_str()))
 }
 
 /// Connects the standard streams that lead nowhere to the terminal of the parent process.
@@ -79,8 +82,16 @@ mod tests {
         assert!(!wanted(&args(&["ddc-app.exe"])));
         assert!(!wanted(&args(&["ddc-app.exe", r"C:\work\house.ddc"])));
         assert!(!wanted(&args(&["--odd-program-name"])), "the program name is no flag");
-        for a in [&["ddc-app", "--help"][..], &["ddc-app", "-h"], &["ddc-app", "--file", "a.ifc"], &["ddc-app", "a.ddc", "--safe-graphics"]] {
+        for a in [&["ddc-app", "--help"][..], &["ddc-app", "-h"], &["ddc-app", "--file", "a.ifc"], &["ddc-app", "--safe-graphics", "--file", "a.ifc"]] {
             assert!(wanted(&args(a)), "{a:?}");
+        }
+    }
+
+    /// Attached, the editor would end with the terminal it was started from.
+    #[test]
+    fn display_flags_leave_the_editor_free_of_the_terminal() {
+        for a in [&["ddc-app", "--safe-graphics"][..], &["ddc-app", "a.ddc", "--safe-graphics"], &["ddc-app", "--layout", "classic", "--safe-graphics"]] {
+            assert!(!wanted(&args(a)), "{a:?}");
         }
     }
 
