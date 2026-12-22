@@ -1898,6 +1898,8 @@ mod ends_tests;
 #[cfg(test)]
 mod autoroute_tests;
 #[cfg(test)]
+mod grouping_tests;
+#[cfg(test)]
 mod hvac_tests;
 #[cfg(test)]
 mod build_tests;
