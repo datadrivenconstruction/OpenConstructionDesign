@@ -402,8 +402,9 @@ fn pipeline(run: &mut Run, text: &str) {
         f.types.iter().map(|t| (t.name.clone(), t.values.clone())).collect()
     };
     let deadline = run.start + Duration::from_millis(lim.eval_ms);
-    let checked = check_types(&f, &targets, deadline);
-    if run.timed_out() {
+    let checked = check_types(&f, &targets, deadline, workers(targets.len()));
+    // as a loop checking the time before each type: only a type left unbuilt is a timeout
+    if checked.iter().any(Option::is_none) && run.timed_out() {
         return;
     }
     for ((name, _), res) in targets.iter().zip(checked) {
@@ -520,7 +521,7 @@ fn pipeline(run: &mut Run, text: &str) {
     standard(run, &f, &built);
 }
 
-type TypeCheck = Option<Result<(Built, bool), FamilyError>>;
+pub(crate) type TypeCheck = Option<Result<(Built, bool), FamilyError>>;
 
 /// Resolves and builds one type: its body and whether it is a plant crown of leaf cards.
 fn check_type(f: &Family, vals: &[(String, Value)]) -> Result<(Built, bool), FamilyError> {
@@ -531,18 +532,33 @@ fn check_type(f: &Family, vals: &[(String, Value)]) -> Result<(Built, bool), Fam
 
 /// Every type is built on its own, so a long type table spreads over the cores; a type not
 /// started before `deadline` stays `None` and the caller reports the time limit.
-fn check_types(f: &Family, targets: &[(String, Vec<(String, Value)>)], deadline: Instant) -> Vec<TypeCheck> {
+fn workers(types: usize) -> usize {
+    #[cfg(not(target_arch = "wasm32"))]
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+    #[cfg(target_arch = "wasm32")]
+    let cores = 1;
+    cores.min(types)
+}
+
+/// The same results, in type order, with `n` threads as with one; workers keep the caller's stop.
+pub(crate) fn check_types(
+    f: &Family,
+    targets: &[(String, Vec<(String, Value)>)],
+    deadline: Instant,
+    n: usize,
+) -> Vec<TypeCheck> {
     let one = |vals: &[(String, Value)]| (Instant::now() <= deadline).then(|| check_type(f, vals));
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let n = std::thread::available_parallelism().map_or(1, |n| n.get()).min(targets.len());
         if n > 1 {
+            let token = crate::cancel::current();
             let next = std::sync::atomic::AtomicUsize::new(0);
             let mut out: Vec<TypeCheck> = (0..targets.len()).map(|_| None).collect();
             let done: Vec<Vec<(usize, TypeCheck)>> = std::thread::scope(|s| {
                 let workers: Vec<_> = (0..n)
                     .map(|_| {
                         s.spawn(|| {
+                            crate::cancel::adopt(token.as_ref(), || {
                             let mut got = vec![];
                             loop {
                                 let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -550,6 +566,7 @@ fn check_types(f: &Family, targets: &[(String, Vec<(String, Value)>)], deadline:
                                 got.push((i, one(vals)));
                             }
                             got
+                            })
                         })
                     })
                     .collect();
