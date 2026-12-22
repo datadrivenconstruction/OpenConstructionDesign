@@ -278,17 +278,20 @@ data is stored in the repository.
 ## Map services used at run time (on a press of "Show on map")
 
 Nothing is bundled: the data comes from the services below, only when the person presses the
-button, and the answers are cached on the person's machine. The client name sent is
+button, and the answers are cached on the person's machine; map tiles only as long as their caching
+headers allow, and never for use offline. The address search and the map tiles can be pointed at
+another service or turned off in the settings. The client name sent is
 `OpenConstructionDesign/1.0 (+https://openconstructiondesign.com)`; no personal data goes into a
 request. At most one request a second goes to a host; `429` and `503` with `Retry-After` are
 waited out. Every project that holds this data prints the attribution below on its views, sheets
-and exports (IFC property `MapDataAttribution`, glTF `asset.copyright`, DXF layer `DDC-CREDIT`).
+and exports (IFC property `MapDataAttribution`, glTF `asset.copyright`, DXF layer `DDC-CREDIT`, OBJ
+comment, STEP `FILE_DESCRIPTION`, 3MF metadata `Copyright`, `.credits.txt` beside an STL).
 
 | Service | Data licence | Policy kept | Attribution text |
 |---|---|---|---|
-| Map tiles, `tile.openstreetmap.org` | ODbL 1.0 | Tile Usage Policy (operations.osmfoundation.org/policies/tiles): identifying client name, tiles cached, a few tiles per view, no bulk download | `© OpenStreetMap contributors, ODbL` (openstreetmap.org/copyright) |
+| Map tiles, `tile.openstreetmap.org` | ODbL 1.0 | Tile Usage Policy (operations.osmfoundation.org/policies/tiles): identifying client name, tiles kept as `Cache-Control`, `Expires` and `ETag` say (7 days without them), not used offline, a few tiles per view, no bulk download, address changeable | `© OpenStreetMap contributors, ODbL` (openstreetmap.org/copyright) |
 | Overpass API, `overpass-api.de` | ODbL 1.0 | Overpass usage policy: one query per press, answer cached, 429 respected | `© OpenStreetMap contributors, ODbL` |
-| Address search, `nominatim.openstreetmap.org` | ODbL 1.0 | Nominatim Usage Policy (operations.osmfoundation.org/policies/nominatim): at most 1 request a second, no search-as-you-type, results cached | `© OpenStreetMap contributors, ODbL` |
+| Address search, `nominatim.openstreetmap.org` | ODbL 1.0 | Nominatim Usage Policy (operations.osmfoundation.org/policies/nominatim): at most 1 request a second, no search-as-you-type, results cached, service changeable | `© OpenStreetMap contributors, ODbL` |
 | Elevation, Terrain Tiles on AWS Open Data (`elevation-tiles-prod`, Terrarium) | per provider, table below | free public bucket, answers cached | the short line shown in the view, on sheets and in exports: `Elevation: ArcticDEM, Geoscience Australia, data.gv.at, Open Government Canada, Copernicus EU-DEM, NOAA ETOPO1, INEGI, LINZ, Kartverket, UK Environment Agency, USGS (3DEP, GMTED2010, SRTM); full text: github.com/tilezen/joerd/blob/master/docs/attribution.md` |
 
 ### Elevation providers
@@ -296,9 +299,19 @@ and exports (IFC property `MapDataAttribution`, glTF `asset.copyright`, DXF laye
 The Terrain Tiles dataset is assembled from these sources. The text of each is the one in the tile
 project's `docs/attribution.md` (github.com/tilezen/joerd).
 
+ArcticDEM, terms as published (read on 22 December 2026):
+
+- tile project, `docs/attribution.md`: "ArcticDEM data is an unlicensed product and may be used,
+  distributed, and modified without permission";
+- Registry of Open Data on AWS (registry.opendata.aws/pgc-arcticdem): licence CC BY 4.0, citation by
+  the acknowledgement policy of the Polar Geospatial Center;
+- that policy (pgc.umn.edu/guides/user-services/acknowledgement-policy): "users agree to cite PGC and
+  its sponsorship by the NSF", for ArcticDEM with "DEMs provided by the Polar Geospatial Center under
+  NSF-OPP awards 1043681, 1559691, 1542736, 1810976, and 2129685."
+
 | Provider | Licence | Required text |
 |---|---|---|
-| ArcticDEM | no licence, use without permission | ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736 |
+| ArcticDEM (Polar Geospatial Center) | free use with citation, see below; CC BY 4.0 in the AWS registry | ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736 |
 | Geoscience Australia | CC BY 4.0 | Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017 |
 | data.gv.at (DGM Austria) | CC BY 3.0 AT | Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM) Österreich |
 | Natural Resources Canada (CDEM) | Open Government Licence - Canada | Canada terrain data contains information licensed under the Open Government Licence – Canada |
