@@ -66,7 +66,7 @@ impl Track {
     pub(super) fn key(&mut self, ed: &Editor, sheet: i64) -> (u64, u64) {
         let now = ed.cache_key();
         // inside a transaction the key is new on every call: no reuse
-        if now.0 == u64::MAX {
+        if now.0 == u64::MAX || sheet != i64::MIN {
             self.st = None;
             return now;
         }
