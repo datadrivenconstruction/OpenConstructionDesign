@@ -724,8 +724,8 @@ impl PlanView {
             && !ed.tool_armed()
             && !ed.opening_mode
             && ed.sketch.is_none()
-            && !self.b.busy(ed)
         {
+            // a floor is clicked at its centroid, where its move grip sits: that press is still a click
             if let Some(cmd) = crate::edit_here::dbl_command(&ed.selection) {
                 crate::edit_here::request(ui.ctx(), cmd);
             }
