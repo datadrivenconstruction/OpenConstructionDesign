@@ -1593,6 +1593,14 @@ impl Renderer {
             .set_provoke_last(info.backend == wgpu::Backend::Gl);
     }
 
+    /// Placement culling by what the adapter can do (`Adapter::get_downlevel_capabilities`):
+    /// compute frustum + depth-pyramid culling with indirect draws, or CPU frustum culling
+    /// without compute (WebGL2). `DDC_PLACE_CULL=0` or None keeps every placement drawn.
+    pub fn set_placement_cull(&mut self, device: &wgpu::Device, down: Option<wgpu::DownlevelFlags>) {
+        let off = std::env::var("DDC_PLACE_CULL").is_ok_and(|v| v == "0");
+        self.chunks.enable_placement_cull(device, down.filter(|_| !off));
+    }
+
     /// Scene instances: each matrix draws the whole mesh once more (the basis for instancing).
     /// Err with a reason when nothing was uploaded (previous instances stay). Matrices past
     /// the device buffer limit are dropped with a logged reason.
@@ -2209,6 +2217,12 @@ impl Renderer {
             return;
         };
         let pipes = &self.sets[set];
+        // placements: vertices moved by show-as-built offsets or wind leave every box, so all are drawn then
+        let still = u.sel_n[3] & 0xFF_FFFF == 0 && u.wind[0] <= 0.0;
+        let exact_vp = Mat4::from_cols_array_2d(&u.view_proj);
+        self.chunks.cull_placements(device, queue, exact_vp, size, occlusion, still);
+        let two_pass = self.chunks.placement_cull_gpu();
+        self.chunks.run_cull_early(enc);
         if let (true, Some((_, shadow_view))) = (shadow_due, self.shadow_map.as_ref()) {
             let mut pass = depth_pass(enc, shadow_view, None);
             pass.set_pipeline(&self.shadow_pipeline);
@@ -2220,7 +2234,20 @@ impl Renderer {
             pass.set_pipeline(&self.prepass_pipeline);
             pass.set_bind_group(0, &self.bind_group, &[]);
             self.chunks.draw_prepass(&mut pass);
-            // ground in depth: occlusion at wall bases and a silhouette outline on it
+            // ground in depth: occlusion at wall bases and a silhouette outline on it; with placement
+            // culling it comes after the pyramid: the ground is not always drawn opaque, so it hides nothing
+            if !two_pass {
+                pass.set_pipeline(&self.prepass_ground);
+                pass.draw(0..6, 0..1);
+            }
+        }
+        if two_pass {
+            // what was hidden last frame and shows now: tested against this frame's depth, drawn on top
+            self.chunks.run_cull_late(device, enc, &f.depth1);
+            let mut pass = depth_pass_load(enc, &f.depth1, &f.seen);
+            pass.set_pipeline(&self.prepass_pipeline);
+            pass.set_bind_group(0, &self.bind_group, &[]);
+            self.chunks.draw_prepass_late(&mut pass);
             pass.set_pipeline(&self.prepass_ground);
             pass.draw(0..6, 0..1);
         }
@@ -2460,6 +2487,26 @@ fn color_pass<'a>(
 }
 
 #[cfg(feature = "gpu")]
+/// Depth pass that keeps what the previous depth pass wrote.
+fn depth_pass_load<'a>(
+    enc: &'a mut wgpu::CommandEncoder,
+    view: &'a wgpu::TextureView,
+    seen: &'a wgpu::TextureView,
+) -> wgpu::RenderPass<'a> {
+    let keep = wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store };
+    enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("ddc-depth-late"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment { view: seen, resolve_target: None, ops: keep })],
+        depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+            view,
+            depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store }),
+            stencil_ops: None,
+        }),
+        timestamp_writes: None,
+        occlusion_query_set: None,
+    })
+}
+
 fn depth_pass<'a>(
     enc: &'a mut wgpu::CommandEncoder,
     view: &'a wgpu::TextureView,

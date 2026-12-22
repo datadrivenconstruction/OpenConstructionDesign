@@ -469,6 +469,7 @@ pub fn install_renderer(rs: &RenderState, scene: &ddc_render::Scene) {
         rs.adapter.get_info().backend != wgpu::Backend::Gl,
     );
     r.set_adapter(&rs.adapter.get_info());
+    r.set_placement_cull(&rs.device, Some(rs.adapter.get_downlevel_capabilities().flags));
     rs.renderer.write().callback_resources.insert(r);
 }
 

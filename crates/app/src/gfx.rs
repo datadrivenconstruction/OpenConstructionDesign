@@ -343,6 +343,8 @@ pub fn device_descriptor(a: &wgpu::Adapter) -> wgpu::DeviceDescriptor<'static> {
             max_buffer_size: a.limits().max_buffer_size,
             ..base
         },
+        // only what the adapter has: a device without multi-draw still opens (single indirect draws)
+        required_features: ddc_render::gpu_cull::optional_features(a.features()),
         ..Default::default()
     }
 }

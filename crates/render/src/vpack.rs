@@ -459,6 +459,12 @@ impl StreamGpu {
             pass.draw_indexed(s.first..s.first + s.count, 0, inst.clone());
         }
     }
+
+    /// Buffers and segments for indirect draws: (index count, first index, base vertex) per segment.
+    pub(crate) fn indirect(&self) -> (&wgpu::Buffer, &wgpu::Buffer, wgpu::IndexFormat, Vec<(u32, u32, u32)>) {
+        let segs = self.segs.iter().filter(|s| s.count > 0).map(|s| (s.count, s.first, s.base)).collect();
+        (&self.verts, &self.index, self.format, segs)
+    }
 }
 
 #[cfg(test)]
