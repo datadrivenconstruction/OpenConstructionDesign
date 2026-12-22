@@ -71,10 +71,6 @@ pub struct FrameUniforms {
     /// output paints the sky behind the model), y: bloom share, z: accumulation sample,
     /// w: angular radius of the sun in radians. x, y and z are set by `Renderer::prepare`.
     pub post: [f32; 4],
-    /// Sun cascades (`cascades.rs`), near to far; used when `csm_far.w` > 1.5.
-    pub csm: [[[f32; 4]; 4]; crate::cascades::MAX_CASCADES],
-    /// xyz: far eye distance of each cascade, w: cascade count (0 or 1: the single `light_vp`).
-    pub csm_far: [f32; 4],
     /// x: crease edges of unselected chunks, y: silhouette in the composite, w: surface detail
     /// of the realistic style. Set by `Renderer::prepare` from `FrameFx`.
     pub fx: [f32; 4],
@@ -219,8 +215,6 @@ impl FrameUniforms {
             room: [[0.0; 4]; crate::room::ROWS],
             sun: [crate::sky::SUN_DEFAULT[0], crate::sky::SUN_DEFAULT[1], crate::sky::SUN_DEFAULT[2], 1.0],
             post: [0.0, 0.0, 0.0, crate::accum::SUN_RADIUS],
-            csm: [Mat4::IDENTITY.to_cols_array_2d(); crate::cascades::MAX_CASCADES],
-            csm_far: [0.0; 4],
             fx: [1.0, 1.0, 0.0, 1.0],
             sel_n: [0, crate::selset::ROW, 0, 0],
             wind: [0.0; 4],
@@ -1000,10 +994,6 @@ pub struct Renderer {
     /// Bumped when the selection texture is re-created; `bg_epoch` is that of `bind_group`.
     sel_epoch: u64,
     bg_epoch: u64,
-    /// Cascades in the current view's shadow atlas.
-    shadow_n: u32,
-    /// Shadow-pass groups per view and cascade, with the selection epoch they were made for.
-    csm_groups: std::collections::HashMap<u32, (u64, Vec<(wgpu::Buffer, wgpu::BindGroup)>)>,
 }
 
 #[cfg(feature = "gpu")]
@@ -1020,7 +1010,6 @@ struct ViewState {
     fx: Option<FrameFx>,
     /// The frame's bind groups hold this view's own shadow map.
     shadow_map: Option<(u32, wgpu::TextureView)>,
-    shadow_n: u32,
     shadow_key: Option<ShadowKey>,
     shadow_base: Option<ShadowKey>,
     accum: crate::accum::Accum,
@@ -1046,8 +1035,6 @@ fn uniform_buffer(device: &wgpu::Device) -> wgpu::Buffer {
 #[derive(Clone, Copy, PartialEq)]
 struct ShadowKey {
     light_vp: [[f32; 4]; 4],
-    csm: [[[f32; 4]; 4]; crate::cascades::MAX_CASCADES],
-    csm_far: [f32; 4],
     clip: [[f32; 4]; 2],
     cats: [[f32; 4]; 4],
     style: [f32; 4],
@@ -1315,11 +1302,6 @@ impl Renderer {
             None
         };
         let mut limits = Limits::default();
-        // WebGL2: an atlas of two 1024 cascades stays within its texture and memory limits
-        if cfg!(target_arch = "wasm32") || is_gl(device) {
-            limits.max_cascades = 2;
-            limits.max_shadow = limits.max_shadow.min(1024);
-        }
         if !shadow_ok {
             limits.max_shadow = 0;
         }
@@ -1387,8 +1369,6 @@ impl Renderer {
             reveal_rev: 0,
             sel_epoch: 0,
             bg_epoch: 0,
-            shadow_n: 1,
-            csm_groups: Default::default(),
         }
     }
 
@@ -1421,7 +1401,6 @@ impl Renderer {
                     motion: Default::default(),
                     fx: self.fx,
                     shadow_map: None,
-                    shadow_n: 1,
                     shadow_key: None,
                     shadow_base: None,
                     accum: Default::default(),
@@ -1442,7 +1421,6 @@ impl Renderer {
             motion,
             fx: std::mem::replace(&mut self.fx, next.fx),
             shadow_map: std::mem::replace(&mut self.shadow_map, next.shadow_map),
-            shadow_n: std::mem::replace(&mut self.shadow_n, next.shadow_n),
             shadow_key: std::mem::replace(&mut self.shadow_key, next.shadow_key),
             shadow_base: std::mem::replace(&mut self.shadow_base, next.shadow_base),
             accum: std::mem::replace(&mut self.accum, next.accum),
@@ -1662,61 +1640,6 @@ impl Renderer {
         self.chunks.vertex_count()
     }
 
-    /// Cascade cameras of the frame (`cascades.rs`) when the atlas holds more than one; the
-    /// single map (`light_matrix`) stays the fallback and the far cascade's reach.
-    fn set_cascades(&self, u: &mut FrameUniforms, l: Vec3, inv_vp: &Mat4) {
-        u.csm_far = [0.0, 0.0, 0.0, 1.0];
-        let n = if self.shadow_map.as_ref().is_some_and(|m| m.0 > 1) { self.shadow_n as usize } else { 1 };
-        let (Some(b), true) = (self.bounds, n > 1) else {
-            return;
-        };
-        let eye = Vec3::from_slice(&u.eye[..3]);
-        let diag = (b.max - b.min).length().max(1.0);
-        // the far end: the farthest model corner from the eye, never past the scene
-        let far = (0..8)
-            .map(|i| {
-                let p = Vec3::new(
-                    if i & 1 == 0 { b.min.x } else { b.max.x },
-                    if i & 2 == 0 { b.min.y } else { b.max.y },
-                    if i & 4 == 0 { b.min.z } else { b.max.z },
-                );
-                p.distance(eye)
-            })
-            .fold(1.0f32, f32::max);
-        let near = (far * 1e-3).max(0.05);
-        // near slices get their own boxes; the last cascade is the single map over everything
-        // visible (`light_matrix`), so no visible receiver ever falls outside every box
-        let splits = crate::cascades::split_far(near, far, n, 0.8);
-        let px = self.shadow_map.as_ref().map_or(1, |m| m.0);
-        let mut d0 = 0.0;
-        for (i, &d1) in splits.iter().enumerate().take(n - 1) {
-            let corners = crate::cascades::slice_corners(inv_vp, eye, d0, d1);
-            u.csm[i] = crate::cascades::fit_slice(&corners, l, px, diag * 2.0).to_cols_array_2d();
-            u.csm_far[i] = d1;
-            d0 = d1;
-        }
-        u.csm[n - 1] = u.light_vp;
-        u.csm_far[n - 1] = far;
-        u.csm_far[3] = n as f32;
-    }
-
-    /// One frame group per cascade, each over its own uniforms (the shadow pass reads `light_vp`).
-    /// Per view: views prepared into one submission must not share the buffers they write.
-    fn ensure_cascade_groups(&mut self, device: &wgpu::Device, n: usize) {
-        let epoch = self.sel_epoch;
-        if self.csm_groups.get(&self.view).is_some_and(|(e, g)| *e == epoch && g.len() >= n) {
-            return;
-        }
-        let groups = (0..n)
-            .map(|_| {
-                let buf = uniform_buffer(device);
-                let group = frame_group(device, &self.frame_bgl, &buf, &self.sel.view, &self.anim.view, &self.leaves);
-                (buf, group)
-            })
-            .collect();
-        self.csm_groups.insert(self.view, (epoch, groups));
-    }
-
     /// Sun camera: orthographic projection over the scene bounds and their projection onto the ground along the light.
     fn light_matrix(&self, l: Vec3, ground: f32, inv_vp: &Mat4, eye: Vec3) -> Mat4 {
         let Some(b) = self.bounds else {
@@ -1858,19 +1781,16 @@ impl Renderer {
     }
 
     /// The shadow map; a failed allocation keeps the old one and narrows the limits.
-    fn ensure_shadow(&mut self, device: &wgpu::Device, px: u32, cascades: u32) {
+    fn ensure_shadow(&mut self, device: &wgpu::Device, px: u32) {
         let px = px.max(1);
-        // the atlas holds the cascades side by side: never wider than the device allows
-        let wide = device.limits().max_texture_dimension_2d;
-        let n = if px > 1 { cascades.clamp(1, (wide / px).max(1)) } else { 1 };
-        if self.shadow_map.as_ref().is_some_and(|m| m.0 == px) && self.shadow_n == n {
+        if self.shadow_map.as_ref().is_some_and(|m| m.0 == px) {
             return;
         }
         let (view, ok) = scoped(device, wgpu::ErrorFilter::OutOfMemory, || {
             target(
                 device,
                 "ddc-shadow",
-                (px * n, px),
+                (px, px),
                 DEPTH,
                 1,
                 wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
@@ -1878,12 +1798,8 @@ impl Renderer {
         });
         if ok {
             self.shadow_map = Some((px, view));
-            self.shadow_n = n;
             self.shadow_key = None;
             self.shadow_base = None;
-        } else if n > 1 {
-            // an atlas that does not fit gives up its cascades first, the single map stays
-            self.limits.max_cascades = 1;
         } else {
             self.out_of_memory(px);
         }
@@ -2054,7 +1970,7 @@ impl Renderer {
                     return;
                 }
             }
-            self.ensure_shadow(device, fx.shadow_px, fx.cascades);
+            self.ensure_shadow(device, fx.shadow_px);
             let want = FrameKey {
                 size: fx.scaled(full),
                 samples: fx.samples,
@@ -2127,7 +2043,6 @@ impl Renderer {
         u.light_vp = self
             .light_matrix(l, ground, &inv_vp, Vec3::from_slice(&u.eye[..3]))
             .to_cols_array_2d();
-        self.set_cascades(&mut u, l, &inv_vp);
         u.view = [size.0 as f32, size.1 as f32, key.ao_div as f32, ground];
         let effects = u.params[1] > 0.5;
         u.params[2] = if effects { fx.ao.code() } else { 0.0 };
@@ -2220,8 +2135,6 @@ impl Renderer {
         self.sort_glass(queue, eye);
         let shadow_base = ShadowKey {
             light_vp: u.light_vp,
-            csm: u.csm,
-            csm_far: u.csm_far,
             clip: [u.clip_min, u.clip_max],
             cats: u.cats,
             style: u.style,
@@ -2275,14 +2188,8 @@ impl Renderer {
         if shadow_due {
             self.shadow_key = Some(shadow_now);
             self.shadow_base = Some(shadow_base);
-        } else if let Some(k) = self.shadow_key.filter(|k| k.csm_far[3] > 1.5) {
-            // a map not redrawn this frame is read with the cameras it was drawn with
-            (u.csm, u.csm_far) = (k.csm, k.csm_far);
         }
         queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&u));
-        if shadow_due && u.csm_far[3] > 1.5 {
-            self.ensure_cascade_groups(device, u.csm_far[3] as usize);
-        }
         self.last_cam = Some((Mat4::from_cols_array_2d(&u.view_proj), eye));
         self.redraws += 1;
         self.shadow_draws += u64::from(shadow_due && self.shadow_map.is_some());
@@ -2302,29 +2209,11 @@ impl Renderer {
             return;
         };
         let pipes = &self.sets[set];
-        if let (true, Some((px, shadow_view))) = (shadow_due, self.shadow_map.as_ref()) {
-            let n = u.csm_far[3] as u32;
-            if n > 1 {
-                // one viewport of the atlas per cascade, each with its own light camera
-                let groups = &self.csm_groups[&self.view].1;
-                for (i, (buf, _)) in groups.iter().enumerate().take(n as usize) {
-                    let mut ui = u;
-                    ui.light_vp = u.csm[i];
-                    queue.write_buffer(buf, 0, bytemuck::bytes_of(&ui));
-                }
-                let mut pass = depth_pass(enc, shadow_view, None);
-                pass.set_pipeline(&self.shadow_pipeline);
-                for (i, (_, group)) in groups.iter().enumerate().take(n as usize) {
-                    pass.set_viewport((i as u32 * px) as f32, 0.0, *px as f32, *px as f32, 0.0, 1.0);
-                    pass.set_bind_group(0, group, &[]);
-                    self.chunks.draw_opaque(&mut pass, true);
-                }
-            } else {
-                let mut pass = depth_pass(enc, shadow_view, None);
-                pass.set_pipeline(&self.shadow_pipeline);
-                pass.set_bind_group(0, &self.bind_group, &[]);
-                self.chunks.draw_opaque(&mut pass, true);
-            }
+        if let (true, Some((_, shadow_view))) = (shadow_due, self.shadow_map.as_ref()) {
+            let mut pass = depth_pass(enc, shadow_view, None);
+            pass.set_pipeline(&self.shadow_pipeline);
+            pass.set_bind_group(0, &self.bind_group, &[]);
+            self.chunks.draw_opaque(&mut pass, true);
         }
         {
             let mut pass = depth_pass(enc, &f.depth1, Some(&f.seen));
