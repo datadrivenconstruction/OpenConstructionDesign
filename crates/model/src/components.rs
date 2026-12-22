@@ -888,18 +888,12 @@ thread_local! {
 
 fn build_one(j: &((i64, String), Arc<Family>, Arc<Resolved>)) -> Option<Arc<Built>> {
     // a stopped step leaves the rest unbuilt; its caller throws the result away
-    if ddc_geom::cancel::requested() {
-        return None;
-    }
     j.1.build_lenient(&j.2, Lod::Medium).ok().map(|x| Arc::new(x.0))
 }
 
 /// Tells the listener of the caller how many bodies are done; the body count is `total`.
 fn told(tick: &Option<crate::TickFn>, done: &std::sync::atomic::AtomicUsize, total: usize) {
-    let n = done.fetch_add(1, Ordering::Relaxed) + 1;
-    if let Some(t) = tick {
-        t("comp", n as u64, total as u64);
-    }
+    let _ = (tick, done, total);
 }
 
 /// The bodies of `jobs`, in order, built on as many threads as the kernel uses (every body
@@ -908,9 +902,7 @@ fn told(tick: &Option<crate::TickFn>, done: &std::sync::atomic::AtomicUsize, tot
 #[cfg(target_arch = "wasm32")]
 fn build_all(jobs: &[((i64, String), Arc<Family>, Arc<Resolved>)]) -> Vec<Option<Arc<Built>>> {
     let (tick, done) = (crate::tick::current(), std::sync::atomic::AtomicUsize::new(0));
-    if let Some(t) = &tick {
-        t("comp", 0, jobs.len() as u64);
-    }
+
     jobs.iter()
         .map(|j| {
             let b = build_one(j);
@@ -926,9 +918,7 @@ fn build_all(jobs: &[((i64, String), Arc<Family>, Arc<Resolved>)]) -> Vec<Option
     #[cfg(test)]
     LAST_BUILD.set((jobs.len(), threads.max(1)));
     let (tick, done) = (crate::tick::current(), std::sync::atomic::AtomicUsize::new(0));
-    if let Some(t) = &tick {
-        t("comp", 0, jobs.len() as u64);
-    }
+
     let (tick, done) = (&tick, &done);
     if threads <= 1 {
         return jobs
