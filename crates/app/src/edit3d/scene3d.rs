@@ -626,6 +626,7 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
     }
     let mut inst = std::mem::take(&mut base.instanced);
     let mut prev = std::mem::take(&mut c.grp);
+    prev.clear();
     for ((k, key, tag), (src, proto, v)) in groups {
         // same prototype and same placements: keep the old group, the renderer compares by pointer
         let g = match prev.remove(&(k, key, tag)) {
