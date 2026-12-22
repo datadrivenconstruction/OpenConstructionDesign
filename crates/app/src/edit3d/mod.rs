@@ -18,6 +18,9 @@ pub mod host3d;
 pub mod math;
 pub mod measure;
 pub mod measure_saved;
+pub mod measure_tool;
+#[cfg(test)]
+mod measure_tests;
 pub mod mep_draw;
 pub mod mep_grips;
 pub mod mesh_inst;
@@ -1333,16 +1336,24 @@ impl Edit3d {
                 // saved measurements of features; hold Q for the quick lens (writes nothing)
                 let lens_on = ui.input(|i| i.key_down(egui::Key::Q));
                 if !chain || lens_on {
-                    let feat = hit
-                        .as_ref()
-                        .and_then(|h| measure_saved::feature_of_hit(&ed.model, h));
                     let mode = if chain { measure_saved::Mode::Clear } else { self.ms.mode };
-                    if let (false, true, Some(f)) = (chain, click, &feat) {
+                    // between points: the snapped one; otherwise the face under the cursor
+                    let anchor = if measure_tool::by_points(mode) {
+                        pt.map(|p| {
+                            let p = measure_tool::model_point(p, z0);
+                            measure_tool::point_anchor(&ed.model, p, hit.as_ref().map(|h| h.target))
+                        })
+                    } else {
+                        hit.as_ref()
+                            .and_then(|h| measure_saved::feature_of_hit(&ed.model, h))
+                            .map(|f| f.anchor)
+                    };
+                    if let (false, true, Some(a)) = (chain, click, &anchor) {
                         let spec = self.ms.picks.click(
                             &ed.model,
                             mode,
                             ddc_model::ViewKey::ThreeD,
-                            f.anchor.clone(),
+                            a.clone(),
                         );
                         if let Some(spec) = spec {
                             if let Err(e) = ed.apply_ext(crate::tools::Rec::new("measure_add", move |m| {
@@ -1354,13 +1365,10 @@ impl Edit3d {
                         }
                     }
                     if lens_on {
-                        let lens = measure_saved::Lens::hover(
-                            &ed.model,
-                            mode,
-                            ddc_model::ViewKey::ThreeD,
-                            &self.ms.picks,
-                            feat.as_ref(),
-                        );
+                        let view3 = ddc_model::ViewKey::ThreeD;
+                        let lens = anchor.as_ref().map_or(measure_saved::Lens::Off, |a| {
+                            measure_saved::Lens::over(&ed.model, mode, view3, &self.ms.picks, a)
+                        });
                         if let (measure_saved::Lens::Hover(v), Some(p), Some(k)) =
                             (lens, pointer, mode.kind())
                         {

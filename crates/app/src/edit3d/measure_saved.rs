@@ -239,6 +239,7 @@ pub enum Lens {
 }
 
 impl Lens {
+    #[cfg(test)]
     /// The picks so far plus the hovered feature, when they complete a measurement; otherwise
     /// the hovered feature's own area.
     pub fn hover(m: &Model, mode: Mode, view: ViewKey, picks: &Picks, hit: Option<&FeatureHit>) -> Lens {
@@ -291,7 +292,8 @@ pub fn draw3d(
             let pts: Vec<Vec3> = i
                 .points
                 .iter()
-                .map(|q| Vec3::new(q[0] as f32, q[1] as f32, q[2] as f32))
+                // model metres; the scene's z starts at the active level
+                .map(|q| Vec3::new(q[0] as f32, q[1] as f32, (q[2] - ed.elevation) as f32))
                 .collect();
             let text = crate::tools::measure::info_text(ed, i);
             let col = if i.state == ddc_model::MeasureState::Live { fg } else { warn };
