@@ -1195,6 +1195,26 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A sheet stopped by Cancel is no failure of the print and is not counted as done.
+    #[test]
+    fn a_cancelled_sheet_is_not_reported_as_failed() {
+        use ddc_geom::cancel::{scope, Token};
+        let (ed, a, b) = two_sheets();
+        let dir = temp("cancel-compose");
+        let plan = plan_outputs(&ed, &Print::new(None), &[a, b], &dir.join("set.pdf"));
+        let mut job = PrintJob::start(plan, None, true);
+        let tok = Token::new();
+        tok.cancel();
+        // a stop that is not the job's own is still a failure of that sheet
+        scope(&tok, || job.compose_next(&ed));
+        assert_eq!((job.out.failures.len(), job.done), (1, 1));
+        job.cancel();
+        scope(&tok, || job.compose_next(&ed));
+        assert_eq!((job.out.failures.len(), job.done), (1, 1));
+        drop(job);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[cfg(windows)]
     #[test]
     fn locked_sheet_pdf_saved_as_free_name() {
