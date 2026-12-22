@@ -301,8 +301,6 @@
   "country.name.ru": "Russland",
   "country.name.ua": "Ukraine",
   "country.name.vn": "Vietnam",
-  "country.need": "Diese Werte liefert das Programm nicht mit, weil die Normen verkauft werden: {docs}. Einmal im Projekt aus dem eigenen Exemplar eintragen oder eine Bürodatei laden. Bis dahin wird nichts danach geprüft.",
-  "country.need_open": "Werte eintragen",
   "country.no_country": "Kein Land gewählt: keine Regel gilt.",
   "country.no_norms": "{section}: noch keine Normen oder Zahlen",
   "country.none": "Keines",

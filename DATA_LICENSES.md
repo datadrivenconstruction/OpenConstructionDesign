@@ -40,10 +40,10 @@ rule names its source document and clause so that users can check the current ed
 Cable currents are calculated by the program (`crates/geom/src/ampacity.rs`): a steady heat balance
 with constants from public domain and freely published sources named in that file. They are an
 estimate to be confirmed by an electrical engineer and no proof to any standard; no table of a
-standard is shipped or copied. Other values that exist only in a paid standard are not shipped
-either: pipe slopes and water speeds of EN, DIN, OENORM, SN and NF standards, sound insulation of
-DIN 4109-1. A user may enter own values (Country rules, Values of paid standards); they stay in the
-project.
+standard is shipped or copied. The least fall of drains is calculated the same way (Manning, the
+self-cleansing speed of a U.S. EPA fact sheet) and the guideline for water speed follows the noise
+clause of the Spanish building code CTE DB HS 4; both are general recommendations and no claim.
+A user may enter own values (Country rules, Values of paid standards); they stay in the project.
 
 These values are provided for convenience and are not a substitute for the official documents.
 Codes and standards change and are adopted differently by each jurisdiction. Always verify against
