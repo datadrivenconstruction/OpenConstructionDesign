@@ -149,8 +149,7 @@ pub fn create_schedule(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
     let word = a["cat"].as_str().ok_or("cat must be text")?;
     let cat = super::ui::consent::schedule_cat(word)
         .ok_or_else(|| super::ui::consent::no_schedule(word))?;
-    let en = schedule::build_in(&c.ed, cat, false);
-    let ru = schedule::build_in(&c.ed, cat, true);
+    let (en, ru) = schedule::build_pair(&c.ed, cat);
     let preset = preset_of(&en, &ru, a)?;
     let units = c.ed.tool.units;
     let laid = preset.lay(&en, units);

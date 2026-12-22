@@ -1480,8 +1480,7 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         }
         let which = super::ui::consent::schedule_cat(&cat)
             .ok_or_else(|| super::ui::consent::no_schedule(&cat))?;
-        let en = crate::schedule::build_in(&c.ed, which, false);
-        let ru = crate::schedule::build_in(&c.ed, which, true);
+        let (en, ru) = crate::schedule::build_pair(&c.ed, which);
         let preset = super::sched_tool::preset_of(&en, &ru, a)?;
         total = preset.lay(&en, c.ed.tool.units).ord.len();
         group = None;
