@@ -96,19 +96,6 @@ pub fn open_button(ui: &mut egui::Ui, th: &Theme, cat: &Catalog) -> bool {
     Button::secondary(&label).tooltip(&tip, "").show(ui, th).clicked()
 }
 
-/// What a form says when values of paid standards are missing, with their documents.
-pub fn need_docs(cat: &Catalog, docs: &[&str]) -> String {
-    cat.tf("country.need", &[("docs", &docs.join("; "))])
-}
-
-/// `text` as a note with a button; true when the button that opens the values was pressed.
-pub fn need_note(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, text: String) -> bool {
-    let text = egui::RichText::new(text).color(th.sem().warning);
-    ui.add(egui::Label::new(text).wrap());
-    let (label, tip) = (cat.t("country.need_open"), cat.t("country.open_tip"));
-    Button::secondary(&label).small().tooltip(&tip, "").show(ui, th).clicked()
-}
-
 /// How a stored unit is shown: factor, digits, key of its name; no key, no name.
 fn unit(stored: &str, u: Units) -> (f64, usize, &'static str) {
     let lbf = 0.004_448_221_615_26; // kN

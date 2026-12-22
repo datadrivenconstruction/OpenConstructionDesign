@@ -3,8 +3,8 @@
 //! Routing numbers by country (`data/mep_std.json`) and the services country of a project: a
 //! setting of its own, stored when the project is created and whenever its country is chosen.
 //! Without one, or for a country with no profile, the international base judges, never another
-//! country's numbers. Only a verified number is a claim; the rest is advice. A value of a paid
-//! standard is not shipped (`ask`): the number entered in the project stands in for it.
+//! country's numbers. Only a verified number is a claim; the rest is advice. A country without an
+//! open text of its own gets the general recommendation; a number entered in the project wins.
 
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -44,9 +44,6 @@ pub struct StdRule {
     /// What the size is: `dn`, or `inner` (inner diameter, mm).
     pub by: String,
     pub note: String,
-    /// Only a paid standard gives the value: the table is empty, the project holds the number.
-    #[serde(default)]
-    pub ask: bool,
 }
 
 impl StdRule {
@@ -130,18 +127,16 @@ impl MepProfile {
     }
     /// The profile with one number of the project, for every size.
     pub fn with_value(mut self, key: &str, value: f64) -> MepProfile {
-        let from = self.shipped(key).filter(|r| r.ask);
         let own = StdRule {
             key: key.to_string(),
             table: vec![(0.0, value)],
-            standard: from.map_or("value entered in this project".into(), |r| r.standard.clone()),
-            clause: from.map_or(String::new(), |r| r.clause.clone()),
+            standard: "value entered in this project".into(),
+            clause: String::new(),
             url: String::new(),
             verified: true,
             read: None,
             by: "dn".into(),
             note: "entered in this project".into(),
-            ask: false,
         };
         self.own.retain(|r| r.key != key);
         self.own.push(own);
@@ -171,14 +166,6 @@ impl MepProfile {
     }
     fn enforced(&self, key: &str) -> Option<&'static StdRule> {
         self.shipped(key).filter(|r| r.verified && self.national)
-    }
-    /// The rules of the chosen country for this kind of system whose number the project still
-    /// has to hold.
-    pub fn missing(&self, kind: SystemKind) -> Vec<&StdRule> {
-        match self.national {
-            true => self.brief(kind).into_iter().filter(|r| r.ask).collect(),
-            false => vec![],
-        }
     }
     /// The fall a drain is laid with: `pct`, or the verified least one when that is steeper.
     pub fn drain_fall(&self, kind: SystemKind, s: &RunSpec, pct: f64) -> f64 {

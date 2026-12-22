@@ -1,5 +1,5 @@
 {
- "note": "Routing numbers by country. A table row is [largest size, value], size 0 is every larger one; by is dn or inner (inner diameter, mm). verified=false is advice and never a compliance claim. Only numbers and our own words. ask=true names a value of a paid standard: the table is empty and the project holds the number.",
+ "note": "Routing numbers by country. A table row is [largest size, value], size 0 is every larger one; by is dn or inner (inner diameter, mm). verified=false is advice and never a compliance claim. Only numbers and our own words. No number of a paid standard: where a country has no open text the general recommendation of the program stands.",
  "profiles": {
   "eu": {
    "country": "",
@@ -8,27 +8,39 @@
    "rules": [
     {
      "key": "water.speed_max",
-     "table": [],
-     "standard": "EN 806-3",
-     "clause": "4.4",
-     "url": "",
+     "table": [
+      [
+       0,
+       1.5
+      ]
+     ],
+     "standard": "general recommendation of the program",
+     "clause": "above this speed pipes need vibration-damping supports",
+     "url": "https://www.codigotecnico.org/pdf/Documentos/HS/DBHS.pdf",
      "verified": false,
-     "read": null,
-     "note": "paid standard: the value is not shipped, the project holds it",
-     "by": "dn",
-     "ask": true
+     "read": "2026-12-22",
+     "note": "m/s; the reason is the noise clause 5.1.1.3.5 of the Spanish building code CTE DB HS 4, which holds as law in Spain only",
+     "by": "dn"
     },
     {
      "key": "drain.slope_min",
-     "table": [],
-     "standard": "EN 12056-2",
-     "clause": "annex B",
-     "url": "",
+     "table": [
+      [
+       65,
+       2.0
+      ],
+      [
+       0,
+       1.0
+      ]
+     ],
+     "standard": "general recommendation of the program",
+     "clause": "half-full smooth pipe at 0.6 m/s or more",
+     "url": "https://webarchive.library.unt.edu/web/20090508051532/http://epa.gov/owm/mtb/congrasew.pdf",
      "verified": false,
-     "read": null,
-     "note": "paid standard: the value is not shipped, the project holds it",
-     "by": "dn",
-     "ask": true
+     "read": "2026-12-22",
+     "note": "[largest DN, least fall in percent], calculated with Manning n 0.011, the low end for smooth plastic pipe in the U.S. EPA SWMM 5.2 manual, table A.7, and rounded up to half a percent; the speed that keeps a pipe clean is from the U.S. EPA fact sheet on gravity sewers",
+     "by": "dn"
     }
    ]
   },
@@ -38,28 +50,20 @@
    "parent": "eu",
    "rules": [
     {
-     "key": "drain.slope_min",
-     "table": [],
-     "standard": "DIN 1986-100",
-     "clause": "collecting pipes in buildings",
-     "url": "",
-     "verified": false,
-     "read": null,
-     "note": "paid standard: the value is not shipped, the project holds it",
-     "by": "dn",
-     "ask": true
-    },
-    {
      "key": "drain.turn_max_deg",
-     "table": [],
-     "standard": "DIN 1986-100",
-     "clause": "turns in lying pipes",
+     "table": [
+      [
+       0,
+       45
+      ]
+     ],
+     "standard": "general recommendation of the program",
+     "clause": "two gentle turns in place of a sharp one",
      "url": "",
      "verified": false,
      "read": null,
-     "note": "paid standard: the value is not shipped, the project holds it",
-     "by": "dn",
-     "ask": true
+     "note": "solids pass a gentle turn more easily; advice only",
+     "by": "dn"
     },
     {
      "key": "pipe.insulation_warm",
@@ -115,38 +119,13 @@
    "country": "AT",
    "name": "Austria",
    "parent": "eu",
-   "rules": [
-    {
-     "key": "drain.slope_min",
-     "table": [],
-     "standard": "OENORM B 2501",
-     "clause": "ground and collecting pipes",
-     "url": "",
-     "verified": false,
-     "read": null,
-     "note": "paid standard: the value is not shipped, the project holds it",
-     "by": "dn",
-     "ask": true
-    }
-   ]
+   "rules": []
   },
   "ch": {
    "country": "CH",
    "name": "Switzerland",
    "parent": "eu",
    "rules": [
-    {
-     "key": "drain.slope_min",
-     "table": [],
-     "standard": "SN 592000",
-     "clause": "least fall of drains",
-     "url": "",
-     "verified": false,
-     "read": null,
-     "note": "paid standard: the value is not shipped, the project holds it",
-     "by": "dn",
-     "ask": true
-    },
     {
      "key": "pipe.insulation_warm",
      "table": [
@@ -192,15 +171,19 @@
    "rules": [
     {
      "key": "water.speed_max",
-     "table": [],
-     "standard": "BS EN 806-3",
-     "clause": "4.4",
-     "url": "",
+     "table": [
+      [
+       0,
+       1.5
+      ]
+     ],
+     "standard": "general recommendation of the program",
+     "clause": "above this speed pipes need vibration-damping supports",
+     "url": "https://www.codigotecnico.org/pdf/Documentos/HS/DBHS.pdf",
      "verified": false,
-     "read": null,
-     "note": "paid standard: the value is not shipped, the project holds it",
-     "by": "dn",
-     "ask": true
+     "read": "2026-12-22",
+     "note": "m/s; the reason is the noise clause 5.1.1.3.5 of the Spanish building code CTE DB HS 4, which holds as law in Spain only",
+     "by": "dn"
     },
     {
      "key": "drain.slope_min",
@@ -291,20 +274,7 @@
    "country": "FR",
    "name": "France",
    "parent": "eu",
-   "rules": [
-    {
-     "key": "drain.slope_min",
-     "table": [],
-     "standard": "NF DTU 60.11 P2",
-     "clause": "waste connections and collectors",
-     "url": "",
-     "verified": false,
-     "read": null,
-     "note": "paid standard: the value is not shipped, the project holds it",
-     "by": "dn",
-     "ask": true
-    }
-   ]
+   "rules": []
   },
   "ru": {
    "country": "RU",

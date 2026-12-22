@@ -301,8 +301,6 @@
   "country.name.ru": "Russia",
   "country.name.ua": "Ukraine",
   "country.name.vn": "Vietnam",
-  "country.need": "The program does not ship these values because their standards are sold: {docs}. Enter them once in the project from your own copy or load an office file. Until then nothing is checked against them.",
-  "country.need_open": "Enter the values",
   "country.no_country": "No country is chosen: no rule applies.",
   "country.no_norms": "{section}: no norms or numbers yet",
   "country.none": "None",

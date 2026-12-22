@@ -301,8 +301,6 @@
   "country.name.ru": "ロシア",
   "country.name.ua": "ウクライナ",
   "country.name.vn": "ベトナム",
-  "country.need": "規格が有償のため、次の値はプログラムに収録していません: {docs}。お手元の規格からプロジェクトに一度入力するか、事務所ファイルを読み込んでください。それまではこの値による確認を行いません。",
-  "country.need_open": "値を入力",
   "country.no_country": "国が選ばれていないため、規定は適用されません。",
   "country.no_norms": "{section}：規格も数値もまだありません",
   "country.none": "なし",
