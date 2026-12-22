@@ -933,9 +933,7 @@ fn place(d: &mut Deco, k: CapsKey) {
     if !same || (d.line_cache.bare && !d.dragging) {
         d.caps = out;
         d.caps_rev += 1;
-        d.lines = d
-            .line_cache
-            .build(&d.caps, &d.paint.kinds, !d.dragging);
+        d.lines = d.line_cache.build(&d.caps, &d.paint.kinds, !d.dragging);
         d.line_builds += 1;
     }
     d.placed = Some(k);
@@ -1025,7 +1023,8 @@ fn update_caps(d: &mut Deco, ed: &Editor, k: CapsKey, pointer_down: bool) {
         None => {
             let mut work = vec![];
             for (slot, target) in slots.iter().zip(targets) {
-                let (Some(face), Some(target)) = (slot.next.as_ref().or(slot.shown.as_ref()), target)
+                let (Some(face), Some(target)) =
+                    (slot.next.as_ref().or(slot.shown.as_ref()), target)
                 else {
                     continue;
                 };
@@ -1351,9 +1350,7 @@ pub fn decorate(app: &mut EditorApp, rs: Option<&RenderState>, t: &Tokens) {
     };
     let pointer_down = nav.pointer_down;
     let nav = &mut app.view.nav;
-    let key = nav
-        .deco
-        .step_caps(&app.ed, cut, poche_of(t), pointer_down);
+    let key = nav.deco.step_caps(&app.ed, cut, poche_of(t), pointer_down);
     let Some(sc) = nav
         .deco
         .output(&app.ed, key, &nav.view_hidden, nav.hidden_rev)
