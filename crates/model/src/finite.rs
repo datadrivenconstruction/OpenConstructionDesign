@@ -122,7 +122,10 @@ fn meta(db: &Connection, key: &str) -> Option<String> {
 fn shape(db: &Connection, who: &str) -> Result<String, Error> {
     let pages: i64 = db.query_row("PRAGMA page_count", [], |r| r.get(0))?;
     let cookie: i64 = db.query_row("PRAGMA schema_version", [], |r| r.get(0))?;
-    let sum: String = meta(db, crate::file::CHECKSUM_KEY).unwrap_or_default();
+    // the old key first: where it exists an older release saved last and the seal is stale
+    let sum: String = meta(db, crate::file::CHECKSUM_KEY)
+        .or_else(|| meta(db, crate::file::CHECKSUM_KEY_V2))
+        .unwrap_or_default();
     let mut h = crate::ai_plan::fnv1a(format!("seal1|{who}|{sum}|{pages}|{cookie}").as_bytes());
     for (t, _) in real_tables(db)? {
         let last: Option<i64> = db
@@ -539,6 +542,95 @@ mod tests {
         assert!(super::holds(m.sql(), &t, row).unwrap());
         assert_eq!(super::owner(m.sql(), &t, row), ("slab".to_string(), 7));
         assert_eq!(super::owner(m.sql(), "wall", 3), ("wall".to_string(), 3));
+    }
+
+    /// The fast path rests on the backup keeping `schema_version` and the page count.
+    #[test]
+    fn the_working_copy_of_a_saved_file_is_sealed() {
+        let (p, work) = (saved("copy", 0), tmp("copy-open"));
+        let m = open_copy_of(&p, &work).unwrap();
+        // for a clean file only the sealed path starts a scan
+        assert!(m.finite_bg.0.is_some(), "open_project_copy must take the fast path");
+        assert_eq!(m.finite_wait(Duration::from_secs(20)), None);
+        drop(m);
+        rm(&work);
+        rm(&p);
+    }
+
+    #[test]
+    fn a_file_changed_by_another_program_after_the_seal_is_not_trusted() {
+        let p = saved("changed", 0);
+        let db = Connection::open(&p).unwrap();
+        let v2 = super::meta(&db, crate::file::CHECKSUM_KEY_V2).expect("a save writes it");
+        let set = |key: &str, value: &str| {
+            db.execute("INSERT OR REPLACE INTO meta(key, value) VALUES(?1, ?2)", [key, value]).unwrap();
+        };
+        set(crate::file::CHECKSUM_KEY_V2, "another");
+        assert!(!super::sealed(&db), "the seal binds the checksum of the save");
+        set(crate::file::CHECKSUM_KEY_V2, &v2);
+        assert!(super::sealed(&db));
+        // 2.0.x saves over it: copies all of meta and adds its own checksum
+        set(crate::file::CHECKSUM_KEY, "of an older release");
+        assert!(!super::sealed(&db), "the older release saved last");
+        db.execute("UPDATE wall SET bx = 9e999", []).unwrap();
+        drop(db);
+        assert!(matches!(Model::open(p.to_str().unwrap()).err(), Some(Error::Corrupt(_))), "scanned up front");
+        rm(&p);
+    }
+
+    /// Makes a saved file look like one of 2.0.x: the text checksum, no stamp, no seal.
+    fn as_2_0(p: &Path) {
+        let db = Connection::open(p).unwrap();
+        db.execute(
+            "DELETE FROM meta WHERE key IN (?1, ?2, ?3)",
+            [super::WRITER_KEY, super::SEAL_KEY, crate::file::CHECKSUM_KEY_V2],
+        )
+        .unwrap();
+        let sum = format!("{:016x}", crate::compare::content_hash_db_legacy(&db).unwrap());
+        db.execute("INSERT INTO meta(key, value) VALUES(?1, ?2)", [crate::file::CHECKSUM_KEY, sum.as_str()])
+            .unwrap();
+    }
+
+    #[test]
+    fn a_file_of_an_older_version_opens_and_verifies_and_the_next_save_seals_it() {
+        let (p, work) = (saved("older", 0), tmp("older-open"));
+        as_2_0(&p);
+        assert_eq!(crate::file::verify_file(&p).unwrap(), crate::Verified::Ok);
+        let m = open_copy_of(&p, &work).expect("an older file opens");
+        assert!(m.finite_bg.0.is_none(), "scanned before it opened, and clean");
+        m.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
+        assert_eq!(crate::file::verify_file(&p).unwrap(), crate::Verified::Ok);
+        let db = Connection::open(&p).unwrap();
+        assert!(super::sealed(&db));
+        assert!(super::meta(&db, crate::file::CHECKSUM_KEY).is_none());
+        drop((db, m));
+        rm(&work);
+        rm(&p);
+    }
+
+    /// The states the temporary file of a save goes through, in the order of `stamp_checksum`.
+    #[test]
+    fn a_crash_between_the_steps_of_a_save_leaves_a_file_that_opens() {
+        let (p, work) = (saved("crash", 0), tmp("crash-open"));
+        as_2_0(&p);
+        let v2 = crate::compare::content_hash_db(&Connection::open(&p).unwrap()).unwrap();
+        let steps = [
+            format!("INSERT INTO meta(key, value) VALUES('{}', '{v2:016x}')", crate::file::CHECKSUM_KEY_V2),
+            format!("DELETE FROM meta WHERE key = '{}'", crate::file::CHECKSUM_KEY),
+            format!("INSERT INTO meta(key, value) VALUES('{}', 'ddc 0')", super::WRITER_KEY),
+            format!("INSERT INTO meta(key, value) VALUES('{}', '{}')", super::SEAL_KEY, super::SEAL_BLANK),
+        ];
+        for step in &steps {
+            Connection::open(&p).unwrap().execute(step, []).unwrap();
+            assert!(!super::sealed(&Connection::open(&p).unwrap()), "no seal before the end: {step}");
+            // with both keys the old one wins, and it counts the new key: only the temporary file is so
+            if step != &steps[0] {
+                assert_eq!(crate::file::verify_file(&p).unwrap(), crate::Verified::Ok, "{step}");
+            }
+            drop(open_copy_of(&p, &work).unwrap_or_else(|e| panic!("after {step}: {e}")));
+        }
+        rm(&work);
+        rm(&p);
     }
 
     /// Open time of a generated big model: the old path ran the page check and the scan before
