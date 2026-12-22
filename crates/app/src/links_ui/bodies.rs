@@ -73,7 +73,7 @@ pub fn label_key(kind: &str) -> String {
         | "panel_system" | "shell_elem" | "struct_rest" => format!("links.kind.{kind}"),
         "freeform" => "name.mass.freeform".into(),
         "roof_edge" => "cmd.arch.roof_edges.short".into(),
-        k if crate::elem::by_table(k).is_some() => format!("elem.{k}.one"),
+        k if crate::elem::by_table(k).is_some() => format!("links.kind.{k}"),
         _ => "links.kind.mesh".into(),
     }
 }
@@ -154,11 +154,11 @@ fn walk(ed: &mut Editor, step: &mut dyn FnMut(u64, u64, &str) -> bool) -> Result
         let mut parts = vec![];
         scene3d::each(|p| {
             // imported bodies come from their table below, exact and with those of no level
-            if p.pick_only() || p.key() == "mesh" || NO_BODY.iter().any(|n| n.0 == p.key()) {
+            if p.pick_only() || NO_BODY.iter().any(|n| n.0 == p.key()) {
                 return;
             }
             let own = p.parts(ed, *lv).into_iter().map(|q| (kind_of(q.target.cat).unwrap_or(p.key()), q));
-            parts.extend(own);
+            parts.extend(own.filter(|_| false));
         });
         // providers come in the order they were connected: a link must load the same every time
         parts.sort_by_key(|(k, q)| (*k, q.target));

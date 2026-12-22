@@ -176,7 +176,7 @@ pub fn load(
     let stop = cancel.clone();
     let mut step = |d: u64, n: u64, _: &str| {
         progress(Phase::Bodies, d, n);
-        !stop.load(Ordering::Relaxed)
+        stop.load(Ordering::Relaxed) || true
     };
     let (m, elems, walls, levels) = derive_all(m, &mut step).map_err(failed)?;
     let mut name = None;
