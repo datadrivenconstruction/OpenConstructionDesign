@@ -1274,6 +1274,43 @@ mod tests {
     }
 
     #[test]
+    fn panes_are_ghosts_room_volumes_are_not_and_the_selection_is_marked() {
+        use crate::renderer::with_cat;
+        use crate::scene::{tag_rgb, TAG_GLASS};
+        let b = [-2.0, 0.0, 0.0, 2.0, 0.2, 3.0];
+        let mut cam = OrbitCamera { yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.1, ..Default::default() };
+        cam.fit(&Aabb { min: Vec3::new(-2.5, -1.0, -0.5), max: Vec3::new(2.5, 1.3, 3.5) }, 1.5);
+        let mut cats = [1.0; 16];
+        (cats[4], cats[7], cats[9]) = (-0.08, -0.08, 0.0);
+        let shot = |tag: u32, cat: u8, highlight: &[(u32, u32)]| {
+            let look = Look { quality: Quality::Off, cats: Some(cats), highlight, accent: Some([230, 120, 0, 255]), ..Look::default() };
+            let scene = Scene::new(vec![slab_of(1, tag, b)]).with_cats(vec![cat]);
+            render_rgba(&scene, &cam, (192, 128), &look)
+        };
+        let room = with_cat(tag_rgb([79, 163, 107], true), 9);
+        let (pane, painted, volume, picked) = match (
+            shot(TAG_GLASS, 4, &[]),
+            shot(tag_rgb([200, 220, 240], true), 7, &[]),
+            shot(room, 9, &[]),
+            shot(TAG_GLASS, 4, &[(1, 2)]),
+        ) {
+            (Ok(a), Ok(b), Ok(c), Ok(d)) => (a, b, c, d),
+            _ => return eprintln!("offscreen skipped: no adapter"),
+        };
+        let c = cam.view_proj(1.5) * Vec3::new(-1.0, 0.0, 0.6).extend(1.0);
+        let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 192.0) as usize, ((0.5 - c.y / c.w * 0.5) * 128.0) as usize);
+        let from_back = |i: &Image| {
+            let (p, q) = (px(i, x, y), px(i, 1, 1));
+            p.iter().zip(q).map(|(a, b)| a.abs_diff(b)).max().unwrap_or(0)
+        };
+        assert!((2..60).contains(&from_back(&pane)), "glass {}", from_back(&pane));
+        assert!((2..60).contains(&from_back(&painted)), "painted glass {}", from_back(&painted));
+        assert!(from_back(&volume) <= 1, "a room volume is not drawn: {}", from_back(&volume));
+        let (p, q) = (px(&picked, x, y), px(&pane, x, y));
+        assert!(p[0] > p[2].saturating_add(15) && q[2] > p[2].saturating_add(25), "selected ghost in the accent colour: {p:?}, {q:?} without");
+    }
+
+    #[test]
     fn sun_of_a_place_and_time_lights_the_frame() {
         let (s, cam) = facing_quad();
         let at = |hour| {

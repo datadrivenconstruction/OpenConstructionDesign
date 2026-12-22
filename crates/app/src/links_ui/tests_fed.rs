@@ -6,6 +6,7 @@
 use super::*;
 use ddc_geom::v2;
 use crate::modify_tools::tests::walls;
+use ddc_model::discipline::Role;
 use ddc_model::links::Body;
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
@@ -41,7 +42,7 @@ fn assert_same(a: &load::LinkData, b: &load::LinkData) {
     assert_eq!(a.walls, b.walls);
     assert_eq!(a.elems.len(), b.elems.len());
     for (x, y) in a.elems.iter().zip(b.elems.iter()) {
-        assert_eq!((x.kind, x.id, &x.guid), (y.kind, y.id, &y.guid));
+        assert_eq!((x.kind, x.id, &x.guid, x.role), (y.kind, y.id, &y.guid, y.role));
         assert_eq!(x.body, y.body);
     }
     assert_eq!(a.source.shapes.len(), b.source.shapes.len());
@@ -250,6 +251,7 @@ fn cube(at: [f64; 3]) -> load::Elem {
         kind: "mesh",
         id: 0,
         guid: String::new(),
+        role: Role::Building,
         body: Body {
             pos,
             tri: vec![
@@ -305,6 +307,81 @@ fn source_instances_repeats_and_keeps_far_origins_exact() {
         .iter()
         .zip(&s.shapes)
         .all(|(a, b)| a.places == b.places && a.mesh.positions == b.mesh.positions));
+}
+
+/// Bodies of a linked model by their class: services, a chair and a wall.
+fn classes() -> load::LinkData {
+    let mut ed = Editor::new_in_memory().unwrap();
+    walls(&mut ed, &[((0.0, 0.0), (5.0, 0.0))]);
+    let b = cube([1.0, 3.0, 0.0]).body;
+    let pos: Vec<u8> = b.pos.iter().flatten().flat_map(|v| v.to_le_bytes()).collect();
+    let tri: Vec<u8> = b.tri.iter().flatten().flat_map(|v| v.to_le_bytes()).collect();
+    for class in ["Duct segment", "IfcValve", "Furniture", "Roof"] {
+        ed.model
+            .sql()
+            .execute(
+                "INSERT INTO mesh(level, category, name, positions, indices) VALUES (NULL,?1,'m',?2,?3)",
+                rusqlite::params![class, pos, tri],
+            )
+            .unwrap();
+    }
+    load::build(std::mem::replace(&mut ed.model, Model::open(":memory:").unwrap())).unwrap()
+}
+
+#[test]
+fn link_bodies_carry_their_role_and_never_share_a_shape_across_roles() {
+    use crate::view3d::focus::{CAT_EQUIPMENT, CAT_SMALL};
+    use ddc_render::renderer::with_cat;
+    let d = classes();
+    let roles: Vec<Role> = d.elems.iter().filter(|e| e.kind == "mesh").map(|e| e.role).collect();
+    assert_eq!(roles, [Role::Service, Role::Service, Role::Small, Role::Building]);
+    assert!(d.elems.iter().filter(|e| e.kind == "wall").all(|e| e.role == Role::Building));
+    // four equal bodies: the two services are one shape, the others stay apart
+    let bodies = |cat: u8| -> usize {
+        let of = |s: &&source::Shape| s.mesh.tag == with_cat(LINK_TAG, cat);
+        d.source.shapes.iter().filter(of).map(|s| s.places.len() * s.mesh.triangles.len()).sum()
+    };
+    let one = cube([0.0; 3]).body.tri.len();
+    assert_eq!((bodies(CAT_EQUIPMENT), bodies(CAT_SMALL)), (2 * one, one));
+    assert_eq!(bodies(0) + 3 * one, d.source.tris, "the rest is the building");
+    // the cache gives the roles back
+    let dir = tmp("roles");
+    let src = dir.join("src.ifc");
+    std::fs::write(&src, b"x").unwrap();
+    let key = cache::Key { hash: "cd".repeat(32), importer: 7 };
+    let m = Model::open(":memory:").unwrap();
+    cache::write(&dir.join("c"), &src, &key, &m, &d.elems, &d.walls, d.levels).unwrap();
+    let got = cache::read(&dir.join("c"), &key).expect("a hit");
+    let all = |v: &[load::Elem]| v.iter().map(|e| e.role).collect::<Vec<_>>();
+    assert_eq!(all(&got.elems), all(&d.elems));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn services_of_a_linked_model_are_in_the_legend_of_the_services_view() {
+    use crate::view3d::focus;
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    let ctx = egui::Context::default();
+    let mut st = std::mem::take(&mut a.links);
+    apply(&mut st, &mut a, Act::Add("missing/site.ifc".into()));
+    sync(&mut st, &mut a, &ctx);
+    let id = st.list[0].id;
+    st.jobs.clear();
+    st.queue.clear();
+    st.loaded.insert(id, Loaded::new(classes()));
+    st.rev3d += 1;
+    sync(&mut st, &mut a, &ctx);
+    a.links = st;
+    a.scene = attach(&a.links, &a.ed, ddc_render::Scene::new(vec![]));
+    focus::enter(&mut a.view, focus::services());
+    focus::refresh(&mut a);
+    let legend = &a.view.nav.focus_info.legend;
+    assert_eq!(legend.len(), 1, "{legend:?}");
+    assert_eq!(legend[0].1, a.sh.cat.t("v3d.focus.imported"));
+    // solid in the focus, the linked building a ghost
+    let t = a.view.nav.coverage_table();
+    let drawn = |g: &ddc_render::Instanced| t[((g.proto.tag >> 24) & 15) as usize];
+    assert!(a.scene.instanced.iter().any(|g| g.proto.tag != LINK_TAG && drawn(g) == 1.0));
 }
 
 #[test]

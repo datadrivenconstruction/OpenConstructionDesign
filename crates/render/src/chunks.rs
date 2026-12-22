@@ -828,9 +828,9 @@ struct MeshGpu {
 
 #[cfg(feature = "gpu")]
 impl MeshGpu {
-    fn draw_tri(&self, pass: &mut wgpu::RenderPass<'_>) {
+    fn draw_tri(&self, pass: &mut wgpu::RenderPass<'_>) -> u32 {
         pass.set_vertex_buffer(1, self.rows.slice(..));
-        self.tri.draw(pass, 0..self.rows_n);
+        self.tri.draw(pass, 0..self.rows_n)
     }
 }
 
@@ -2671,70 +2671,73 @@ impl Chunks {
 
     /// Faces selected for the frame (the pipeline is set by the caller). Chunks with their own meshes are drawn
     /// with their own rows: the shared scene matrices already decode their compression.
-    fn draw_faces(&self, pass: &mut wgpu::RenderPass<'_>, d: &Draw) {
+    fn draw_faces(&self, pass: &mut wgpu::RenderPass<'_>, d: &Draw) -> u32 {
         let c = &self.list[d.chunk as usize];
         match (&c.gpu, &d.level) {
             (Some(Gpu::Meshes(g)), _) => g.draw_tri(pass),
             (Some(Gpu::Rows(b, k)), Some(l)) => {
                 pass.set_vertex_buffer(1, b.slice(..));
-                l.tri.draw(pass, 0..*k);
+                l.tri.draw(pass, 0..*k)
             }
-            _ => {}
+            _ => 0,
         }
     }
 
     /// Opaque chunks; `all` — everything on the GPU, without culling (the shadow map sees
-    /// what is off-screen too).
-    pub fn draw_opaque(&self, pass: &mut wgpu::RenderPass<'_>, all: bool) {
+    /// what is off-screen too). Like the other `draw_*`, returns the draw calls recorded.
+    pub fn draw_opaque(&self, pass: &mut wgpu::RenderPass<'_>, all: bool) -> u32 {
+        let mut n = 0;
         if all {
             for c in self.list.iter().filter(|c| !c.glass) {
                 match (&c.gpu, &c.src) {
-                    (Some(Gpu::Meshes(g)), _) => g.draw_tri(pass),
+                    (Some(Gpu::Meshes(g)), _) => n += g.draw_tri(pass),
                     (Some(Gpu::Rows(b, k)), Src::Inst { proto, .. }) => {
                         if let Some(l) = self.protos.get(proto).and_then(Proto::finest) {
                             pass.set_vertex_buffer(1, b.slice(..));
-                            l.tri.draw(pass, 0..*k);
+                            n += l.tri.draw(pass, 0..*k);
                         }
                     }
                     _ => {}
                 }
             }
-            return;
+            return n;
         }
         for d in &self.visible {
             if !self.list[d.chunk as usize].glass {
-                self.draw_faces(pass, d);
+                n += self.draw_faces(pass, d);
             }
         }
+        n
     }
 
     /// Depth pass: without boxes and (while moving) only the largest. Holes in it merely
     /// cancel occlusion culling and shading for a frame.
-    pub fn draw_prepass(&self, pass: &mut wgpu::RenderPass<'_>) {
-        for d in self.visible.iter().filter(|d| d.prepass) {
-            self.draw_faces(pass, d);
-        }
+    pub fn draw_prepass(&self, pass: &mut wgpu::RenderPass<'_>) -> u32 {
+        self.visible.iter().filter(|d| d.prepass).map(|d| self.draw_faces(pass, d)).sum()
     }
 
     /// Chunk proxy boxes (opaque-face pipeline).
-    pub fn draw_impostors(&self, pass: &mut wgpu::RenderPass<'_>) {
+    pub fn draw_impostors(&self, pass: &mut wgpu::RenderPass<'_>) -> u32 {
         let Some((rows, _)) = &self.imp_buf else {
-            return;
+            return 0;
         };
+        let mut n = 0;
         pass.set_vertex_buffer(1, rows.slice(..));
         for &(tag, a, b) in &self.imp_runs {
             if let Some(v) = self.imp_boxes.get(&tag) {
-                v.draw(pass, a..b);
+                n += v.draw(pass, a..b);
             }
         }
+        n
     }
 
     /// Edges of visible large chunks and the ground grid.
     /// With `edges` off only selected and hovered chunks keep theirs: the selection never pops.
-    pub fn draw_lines(&self, pass: &mut wgpu::RenderPass<'_>, edges: bool, grid: bool) {
+    pub fn draw_lines(&self, pass: &mut wgpu::RenderPass<'_>, edges: bool, grid: bool) -> u32 {
+        let mut n = 0;
         if let Some((g, _)) = self.grid.as_ref().filter(|_| grid) {
             pass.set_vertex_buffer(1, g.rows.slice(..));
-            g.lines.draw(pass, 0..g.rows_n);
+            n += g.lines.draw(pass, 0..g.rows_n);
         }
         let shown = self
             .visible
@@ -2745,15 +2748,16 @@ impl Chunks {
             match (&c.gpu, &d.level) {
                 (Some(Gpu::Meshes(g)), _) if g.lines.count > 0 => {
                     pass.set_vertex_buffer(1, g.rows.slice(..));
-                    g.lines.draw(pass, 0..g.rows_n);
+                    n += g.lines.draw(pass, 0..g.rows_n);
                 }
                 (Some(Gpu::Rows(b, k)), Some(l)) if l.lines.count > 0 => {
                     pass.set_vertex_buffer(1, b.slice(..));
-                    l.lines.draw(pass, 0..*k);
+                    n += l.lines.draw(pass, 0..*k);
                 }
                 _ => {}
             }
         }
+        n
     }
 
     pub fn has_glass(&self) -> bool {
@@ -2825,7 +2829,8 @@ impl Chunks {
     /// Translucent chunks far to near (the glass pipeline is set by the caller). Chunks
     /// are ordered by bounds centre, triangles within a chunk: intersecting shells of neighbouring
     /// cells may blend with artefacts (expected without OIT).
-    pub fn draw_glass(&self, pass: &mut wgpu::RenderPass<'_>) {
+    pub fn draw_glass(&self, pass: &mut wgpu::RenderPass<'_>) -> u32 {
+        let mut n = 0;
         for d in self.visible.iter().rev() {
             let c = &self.list[d.chunk as usize];
             if !c.glass {
@@ -2833,15 +2838,16 @@ impl Chunks {
             }
             match (&c.gpu, &d.level) {
                 // u32 indices in a single run, triangle order is written by `sort_glass`
-                (Some(Gpu::Meshes(g)), _) => g.draw_tri(pass),
+                (Some(Gpu::Meshes(g)), _) => n += g.draw_tri(pass),
                 // glass instances: the order is set by the instance buffer rows
                 (Some(Gpu::Rows(b, k)), Some(l)) => {
                     pass.set_vertex_buffer(1, b.slice(..));
-                    l.tri.draw(pass, 0..*k);
+                    n += l.tri.draw(pass, 0..*k);
                 }
                 _ => {}
             }
         }
+        n
     }
 }
 

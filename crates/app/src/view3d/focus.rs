@@ -18,7 +18,8 @@ pub const GHOST: f32 = 0.08;
 /// Service equipment and fittings placed as components or imported bodies; tag bits only, to the
 /// ordinary category rules they are "other".
 pub const CAT_EQUIPMENT: u8 = 8;
-/// Furniture, planting and small parts; "other" to the ordinary rules.
+/// Furniture, planting, small parts, the volumes that stand for rooms and shafts; "other" to the
+/// ordinary rules.
 pub const CAT_SMALL: u8 = 9;
 /// Colour of an imported service body without a system, as `shade` in `mesh.wgsl` draws it.
 const IMPORTED_RGB: [u8; 3] = [89, 162, 173];
@@ -217,7 +218,7 @@ fn legend(app: &EditorApp) -> Vec<([u8; 3], String)> {
 }
 
 /// Keeps the legend and the storeys up to date while the focus is on.
-pub(super) fn refresh(app: &mut EditorApp) {
+pub(crate) fn refresh(app: &mut EditorApp) {
     if !is_on(&app.view.nav) {
         return;
     }

@@ -572,7 +572,8 @@ fn fs_line(i: VOut) -> LineOut {
 }
 
 // Ghost pass: only the faces of ghost categories, before everything else and without depth, so
-// the solid categories are drawn over them untouched. Edges, fills and drawing aids stay out.
+// the solid categories are drawn over them untouched. Panes are ghosts like walls; edges, fills
+// and drawing aids stay out.
 @vertex
 fn vs_ghost(v: VIn) -> VOut {
     var o = xform(v);
@@ -598,6 +599,11 @@ fn fs_ghost(i: VOut) -> @location(0) vec4<f32> {
     let turn = 1.0 - abs(dot(n, normalize(to_eye)));
     let up = 0.92 + 0.08 * abs(n.z);
     let pale = mix(vec3<f32>(0.62, 0.66, 0.72), vec3<f32>(0.20, 0.23, 0.28), u.params.x) * up;
+    let selected = is_selected(i.elem);
+    let hovered = is_hovered(i.elem);
+    if (selected || hovered) {
+        return vec4<f32>(mark(pale, n, to_eye, selected, hovered, i.elem), select(0.35, 0.6, selected));
+    }
     let a = -cat_cov(i.tag) * (1.0 + 1.5 * turn * turn);
     return vec4<f32>(pale, a);
 }
