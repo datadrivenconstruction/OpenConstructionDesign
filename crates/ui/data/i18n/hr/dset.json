@@ -34,6 +34,7 @@
  "dset.dlg.auto": "Automatski",
  "dset.dlg.std_gost": "GOST R 21.101",
  "dset.dlg.std_iso": "ISO 7200",
+ "dset.dlg.std_us": "US NCS",
  "dset.dlg.preview": "Pregled",
  "dset.dlg.apply": "Stvori listove",
  "dset.dlg.summary": "{n} listova, tlocrti 1:{plan}, presjeci i pročelja 1:{views}, {paper}",

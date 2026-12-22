@@ -34,6 +34,7 @@
  "dset.dlg.auto": "Otomatik",
  "dset.dlg.std_gost": "GOST R 21.101",
  "dset.dlg.std_iso": "ISO 7200",
+ "dset.dlg.std_us": "US NCS",
  "dset.dlg.preview": "Önizleme",
  "dset.dlg.apply": "Paftaları oluştur",
  "dset.dlg.summary": "{n} pafta, planlar 1:{plan}, kesitler ve cepheler 1:{views}, {paper}",

@@ -210,7 +210,7 @@ fn the_site_plan_draws_the_terrain() {
     assert_eq!(ground(&d), 0);
     let view = ViewRef::Plan { level, cut: ddc_model::DEFAULT_CUT };
     let cat = catalog("en");
-    super::dset_content::show(&m, &super::Content::Site, &view, None, 200.0, &mut d, &|k| cat.get(k).cloned().unwrap_or_default()).unwrap();
+    super::dset_content::show(&m, &super::Content::Site, &view, None, 200.0, &mut d, &|k| cat.get(k).cloned().unwrap_or_default(), super::LengthUnits::Metric).unwrap();
     assert!(ground(&d) > 4, "an edge of four sides and contours: {}", ground(&d));
     let z = d.prims.iter().find_map(|p| match p {
         ViewPrim::Tag { tag } => Some(tag.text.mark.clone()),
@@ -237,7 +237,7 @@ fn shown(m: &Model, level: i64, c: &super::Content) -> PlanView {
     let mut d = super::dset::raw_plan(m, level).unwrap();
     let cat = catalog("en");
     let view = ViewRef::Plan { level, cut: ddc_model::DEFAULT_CUT };
-    super::dset_content::show(m, c, &view, None, 100.0, &mut d, &|k| cat.get(k).cloned().unwrap_or_default()).unwrap();
+    super::dset_content::show(m, c, &view, None, 100.0, &mut d, &|k| cat.get(k).cloned().unwrap_or_default(), super::LengthUnits::Metric).unwrap();
     d
 }
 
@@ -279,7 +279,7 @@ fn the_wall_ends_at_the_roof_of_the_detail() {
             .find(|v| v.title == word)
             .expect("the junction");
         let mut d = super::set::view_drawing(&m, &v).unwrap();
-        super::dset_content::show(&m, &super::Content::Detail, &v.view, v.crop, v.scale, &mut d, &|k| k.to_string()).unwrap();
+        super::dset_content::show(&m, &super::Content::Detail, &v.view, v.crop, v.scale, &mut d, &|k| k.to_string(), super::LengthUnits::Metric).unwrap();
         let cuts = |want: &str| -> Vec<(String, Vec<(f64, f64)>)> {
             let of = |p: &ViewPrim| match p {
                 ViewPrim::SectionCut { table, material, rings, .. } if *table == want => Some((material.clone(), rings.clone())),
@@ -321,7 +321,7 @@ fn details_have_chains_breaks_levels_and_a_clean_column() {
         let title = cat[&format!("dset.title.detail_{key}")].clone();
         let v = views.iter().find(|v| v.title == title).expect("the junction");
         let mut d = super::set::view_drawing(&m, v).unwrap();
-        super::dset_content::show(&m, &super::Content::Detail, &v.view, v.crop, v.scale, &mut d, &|k| k.to_string()).unwrap();
+        super::dset_content::show(&m, &super::Content::Detail, &v.view, v.crop, v.scale, &mut d, &|k| k.to_string(), super::LengthUnits::Metric).unwrap();
         let breaks = d.count(|p| matches!(p, ViewPrim::Edge { table: "break", .. }));
         assert!(breaks >= 5, "{key}: {breaks} break strokes");
         let layers: Vec<f64> = d

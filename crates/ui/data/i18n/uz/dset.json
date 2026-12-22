@@ -34,6 +34,7 @@
  "dset.dlg.auto": "Avto",
  "dset.dlg.std_gost": "GOST R 21.101",
  "dset.dlg.std_iso": "ISO 7200",
+ "dset.dlg.std_us": "US NCS",
  "dset.dlg.preview": "Oldindan ko'rish",
  "dset.dlg.apply": "Varaqlarni yaratish",
  "dset.dlg.summary": "{n} ta varaq, planlar 1:{plan}, kesimlar va fasadlar 1:{views}, {paper}",

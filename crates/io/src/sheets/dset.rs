@@ -358,7 +358,7 @@ pub(super) fn lone_view(
         vp: Some(0),
     };
     view_title(&mut pen, below, "00", title, scale, ctx.units);
-    plan_annotations(&mut pen, below, standard, title, marks);
+    plan_annotations(&mut pen, below, standard, title, marks, ctx.units);
     Ok((dr, rect))
 }
 

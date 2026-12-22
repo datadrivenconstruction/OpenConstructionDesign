@@ -325,6 +325,10 @@ pub enum FromWorker {
         ext: String,
         path: Option<String>,
     },
+    /// The open project offered for saving: its file name.
+    SaveOffer {
+        file: String,
+    },
     /// Text documents offered as one PDF: their keys.
     DocsOffer {
         keys: Vec<String>,
@@ -460,6 +464,10 @@ pub enum UiEvent {
         ty: Option<String>,
         ext: String,
         path: Option<String>,
+    },
+    /// The open project offered for saving: its file name.
+    SaveOffer {
+        file: String,
     },
     /// Text documents offered as one PDF: their keys.
     DocsOffer {
@@ -4101,6 +4109,7 @@ impl UiSession {
             FromWorker::FamilyExportOffer { name, ty, ext, path } => {
                 self.events.push_back(UiEvent::FamilyExportOffer { name, ty, ext, path })
             }
+            FromWorker::SaveOffer { file } => self.events.push_back(UiEvent::SaveOffer { file }),
             FromWorker::DocsOffer { keys, titles } => self.events.push_back(UiEvent::DocsOffer { keys, titles }),
             FromWorker::View(cmd) => self.events.push_back(UiEvent::View(cmd)),
             FromWorker::Found(f) => self.events.push_back(UiEvent::Found(f)),

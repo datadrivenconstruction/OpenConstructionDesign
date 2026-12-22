@@ -246,6 +246,12 @@ pub enum Entry {
         path: Option<String>,
         saved: bool,
     },
+    /// An agent asks for the project to be saved: the file on disk takes the person's own unsaved
+    /// edits too, so only the card's button runs File > Save.
+    SaveProject {
+        file: String,
+        saved: bool,
+    },
     /// Sheets offered for one DWG file; the card runs `data.export_dwg`.
     DwgExport {
         numbers: Vec<String>,
@@ -402,6 +408,8 @@ pub enum Action {
     Export(usize),
     /// The card of a DWG offer: run `data.export_dwg` for its sheets.
     ExportDwg(usize),
+    /// The card of a save offer: File > Save of the open project.
+    SaveProject(usize),
     /// The card of a family offer: save it as glb or STEP.
     ExportFamily(usize),
     /// The card of the text documents: save them and say how it ended.
@@ -1206,6 +1214,12 @@ impl PanelUi {
                 }),
                 UiEvent::FamilyExportOffer { name, ty, ext, path } => {
                     self.log.push(Entry::FamilyExport { name, ty, ext, path, saved: false })
+                }
+                UiEvent::SaveOffer { file } => {
+                    // a repeated request keeps the one card that waits
+                    if !self.log.iter().any(|e| matches!(e, Entry::SaveProject { saved: false, .. })) {
+                        self.log.push(Entry::SaveProject { file, saved: false });
+                    }
                 }
                 UiEvent::DwgOffer { numbers, n, path } => {
                     self.log.push(Entry::DwgExport { numbers, n, path, saved: false })
@@ -2287,6 +2301,12 @@ impl PanelUi {
                         Ok(false) => {}
                         Err(e) => self.error = Some(AiError::Internal(e)),
                     }
+                }
+            }
+            Action::SaveProject(i) => {
+                if let Some(Entry::SaveProject { saved, .. }) = self.log.get_mut(i) {
+                    *saved = true;
+                    app.run("file.save");
                 }
             }
             Action::ExportDwg(i) => {

@@ -297,7 +297,7 @@ pub fn audit_set(m: &Model, ids: &[i64], ctx: &Ctx, progress: &mut dyn FnMut(usi
         for (_, v) in &vps {
             let mut d = view_drawing(m, v)?;
             if let Some(c) = &content {
-                super::dset_content::show(m, c, &v.view, v.crop, v.scale, &mut d, ctx.text)?;
+                super::dset_content::show(m, c, &v.view, v.crop, v.scale, &mut d, ctx.text, ctx.units)?;
             }
             if !d.prims.iter().any(|p| super::dset::draws_in(p, v.crop)) {
                 empty.push(v.title.clone());

@@ -13,7 +13,7 @@ use ddc_model::{
 };
 
 use super::dset_draft::{self, Draft};
-use super::SheetError;
+use super::{LengthUnits, SheetError};
 
 type P = (f64, f64);
 
@@ -616,6 +616,7 @@ fn ceiling_plan(m: &Model, level: i64, d: &mut PlanView, text: &dyn Fn(&str) -> 
 
 /// Turns the model's plan (or section) `d` of `view` at 1:`scale` into the content the sheet shows;
 /// `crop` is the part the viewport is cut to, which marks beside a part have to stay in.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn show(
     m: &Model,
     content: &Content,
@@ -624,6 +625,7 @@ pub(super) fn show(
     scale: f64,
     d: &mut PlanView,
     text: &dyn Fn(&str) -> String,
+    units: LengthUnits,
 ) -> Result<(), SheetError> {
     let (level, cut) = match *view {
         ViewRef::Plan { level, cut } => (level, cut),
@@ -650,7 +652,7 @@ pub(super) fn show(
         ViewRef::View3d(_) => return Ok(()),
     };
     let outer = |p: &ViewPrim| matches!(p, ViewPrim::Dim { chain, .. } if *chain > 0 && *chain < INNER_CHAIN);
-    let mut dr = Draft::new(level, scale);
+    let mut dr = Draft::new(level, scale, units);
     match content {
         Content::Detail => {}
         Content::Floor => d.prims.retain(|p| !matches!(p, ViewPrim::Edge { table: "mep_run", .. })),

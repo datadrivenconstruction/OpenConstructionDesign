@@ -65,13 +65,26 @@ pub fn project_file(project: Option<&str>, rel: &str) -> Result<std::path::PathB
     Ok(dir.join(rel))
 }
 
-/// The new file an agent's `path` names, inside the project's folder (made when missing).
-pub fn write_target(c: &Core, rel: Option<&str>) -> Result<std::path::PathBuf, String> {
-    let proj = c.project_file();
-    let f = project_file(proj.as_deref().and_then(|p| p.to_str()), rel.ok_or("no path")?)?;
-    if f.exists() {
-        return Err("path: a file with this name already exists, give another name".to_string());
+/// `file` read through every link and junction on its way lies in the folder `home`; checked
+/// before a folder is made or a byte is written. The part that does not exist yet has no links.
+pub fn stays_inside(home: &std::path::Path, file: &std::path::Path) -> Result<(), String> {
+    const OUTSIDE: &str = "the path leads outside the project's folder through a link";
+    let home = std::fs::canonicalize(home).map_err(|e| format!("no project folder: {e}"))?;
+    let real = file
+        .ancestors()
+        .find(|p| std::fs::symlink_metadata(p).is_ok())
+        .and_then(|p| std::fs::canonicalize(p).ok());
+    match real.is_some_and(|p| p.starts_with(&home)) {
+        true => Ok(()),
+        false => Err(OUTSIDE.to_string()),
     }
+}
+
+/// The file a confirmed card writes: `rel` in the project's folder, its own folder made.
+pub fn card_file(project: Option<&str>, rel: &str) -> Result<std::path::PathBuf, String> {
+    let f = project_file(project, rel)?;
+    let home = project.and_then(|p| std::path::Path::new(p).parent()).ok_or("no project folder")?;
+    stays_inside(home, &f)?;
     if let Some(d) = f.parent() {
         std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }

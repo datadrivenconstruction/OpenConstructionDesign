@@ -27,7 +27,7 @@ fn default_dialog_asks_for_everything_on_gost() {
 
 #[test]
 fn title_blocks_list_the_international_one_first() {
-    assert_eq!(super::dset::STANDARDS, ["iso", "gost"]);
+    assert_eq!(super::dset::STANDARDS, ["iso", "gost", "us"]);
     assert_eq!(DsetDialog::for_lang(false).options().standard, "iso");
     assert_eq!(DsetDialog::for_lang(true).options().standard, "iso");
 }

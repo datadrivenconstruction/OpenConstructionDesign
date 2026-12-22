@@ -138,7 +138,7 @@ impl Core {
 
     pub(super) fn export_ifc_tool(&mut self, args: &J) -> ToolOutcome {
         self.export_file(args, "ifc", |c, tmp, file| {
-            ddc_io::ifc::export_ifc_file(&c.ed.model, tmp, file, None).map(|_| ())
+            ddc_io::ifc::export_ifc_file(&c.ed.model, tmp, file, None).map(|_| vec![])
         })
     }
 
@@ -148,7 +148,8 @@ impl Core {
         let ctl = crate::ai::tool_progress::begin(&self.tools_now, mcp_tools::EXPORT_PDF);
         let stop = self.stop.clone();
         let out = self.export_file(args, "pdf", |c, tmp, _| {
-            sheets_pdf(&mut c.ed, &wanted, tmp, &mut |done: usize, total: usize| {
+            let units = c.project_units();
+            sheets_pdf(&mut c.ed, &wanted, units, tmp, &mut |done: usize, total: usize| {
                 ctl.set_total(total as u64);
                 ctl.set(done as u64);
                 !ctl.is_cancelled() && !stop.is_cancelled()
@@ -158,10 +159,18 @@ impl Core {
         out
     }
 
-    /// An .xlsx file: the model workbook, the estimate, or one schedule of every level.
+    /// The display units the project stores, else the ones the editor shows.
+    fn project_units(&self) -> Units {
+        let stored = self.ed.model.display_units().ok().flatten();
+        stored.and_then(|u| Units::of_key(&u)).unwrap_or(self.view.units)
+    }
+
+    /// An .xlsx file in the project's units: the model workbook, one schedule of every level, or
+    /// the estimate (its norms are metric).
     pub(super) fn export_xlsx_tool(&mut self, args: &J) -> ToolOutcome {
         let kind = args["kind"].as_str().unwrap_or("workbook").trim().to_lowercase();
         self.export_file(args, "xlsx", |c, tmp, _| {
+            let units = c.project_units();
             if let Some(cat) = kind.strip_prefix("schedule:") {
                 let which = crate::ai::ui::consent::schedule_cat(cat.trim())
                     .ok_or_else(|| crate::ai::ui::consent::no_schedule(cat.trim()))?;
@@ -172,35 +181,46 @@ impl Core {
                 }
                 let rows: Vec<u32> = (0..tb.rows.len() as u32).collect();
                 let cols: Vec<usize> = (0..tb.cols.len()).collect();
-                crate::schedule::export_xlsx(&tb, &rows, &cols, c.ed.tool.units, tmp)?;
-                return Ok(());
+                crate::schedule::export_xlsx(&tb, &rows, &cols, units, tmp)?;
+                return Ok(vec![]);
             }
             match kind.as_str() {
-                "workbook" => ddc_io::xlsx::export_xlsx(&c.ed.model, tmp).map(|_| ()),
-                "estimate" => ddc_io::takeoff::write_estimate_xlsx(&c.ed.model, tmp).map(|_| ()),
+                "workbook" => {
+                    let u = match units {
+                        Units::Metric => ddc_io::xlsx::Units::Metric,
+                        Units::Imperial => ddc_io::xlsx::Units::Imperial,
+                    };
+                    ddc_io::xlsx::export_xlsx_units(&c.ed.model, tmp, u).map(|_| vec![])
+                }
+                "estimate" => ddc_io::takeoff::write_estimate_xlsx(&c.ed.model, tmp).map(|_| vec![]),
                 other => Err(format!("kind {}: use workbook, estimate or schedule:<cat>", super::fmt::text(other))),
             }
         })
     }
 
-    /// The editor saves the open project like File > Save; it ends after this answer.
+    /// Offers the person File > Save on a card: the file would take their own unsaved edits too,
+    /// so nothing is written here.
     pub(super) fn save_project_tool(&mut self) -> ToolOutcome {
-        if project().is_none() {
+        let Some(file) = project().and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())) else {
             return ToolOutcome::ok(reply(&[
                 ("status", json!("refused")),
                 ("reason", json!("the project has no file yet: the person saves it once with File > Save as")),
             ]));
-        }
-        self.send(FromWorker::View(crate::ai::view_tools::ViewCmd::SaveProject));
-        ToolOutcome::ok(reply(&[("status", json!("requested"))]))
+        };
+        self.send(FromWorker::SaveOffer { file });
+        ToolOutcome::ok(reply(&[
+            ("status", json!("offered")),
+            ("note", json!("nothing saved yet: the person saves the project with the card in the chat")),
+        ]))
     }
 
-    /// One new file named by `args.file` in the exports folder, written by `make`.
+    /// One new file named by `args.file` in the exports folder, written by `make`, which answers
+    /// what the person should know about it.
     fn export_file(
         &mut self,
         args: &J,
         ext: &str,
-        make: impl FnOnce(&mut Self, &Path, &str) -> Result<(), String>,
+        make: impl FnOnce(&mut Self, &Path, &str) -> Result<Vec<String>, String>,
     ) -> ToolOutcome {
         let refuse = |why: &str| {
             ToolOutcome::ok(reply(&[("status", json!("refused")), ("reason", json!(why))]))
@@ -213,12 +233,19 @@ impl Core {
         };
         let file = args["file"].as_str().unwrap_or_default();
         match write_new(&dir, file, ext, |tmp| make(self, tmp, file)) {
-            Ok(bytes) => ToolOutcome::ok(reply(&[
-                ("status", json!("exported")),
-                ("file", json!(file)),
-                ("folder", json!(dir.file_name().map(|n| n.to_string_lossy().into_owned()))),
-                ("bytes", json!(bytes)),
-            ])),
+            Ok((bytes, notes)) => {
+                let mut fields = vec![
+                    ("status", json!("exported")),
+                    ("file", json!(file)),
+                    ("folder", json!(dir.file_name().map(|n| n.to_string_lossy().into_owned()))),
+                    ("bytes", json!(bytes)),
+                ];
+                if !notes.is_empty() {
+                    let shown: Vec<String> = notes.iter().take(NOTES).map(|n| super::fmt::text(n)).collect();
+                    fields.extend([("warnings_total", json!(notes.len())), ("warnings", json!(shown))]);
+                }
+                ToolOutcome::ok(reply(&fields))
+            }
             Err(NotWritten::Refused(why)) => refuse(&why),
             Err(NotWritten::Failed(e)) => ToolOutcome::error(format!("export failed: {e}")),
         }
@@ -232,30 +259,49 @@ enum NotWritten {
     Failed(String),
 }
 
+/// Warnings of one export an answer names; the rest are counted.
+const NOTES: usize = 10;
+
+/// The folder of the project `dir` belongs to holds `target` once every link is followed.
+fn beside_project(dir: &Path, target: &Path) -> Result<(), NotWritten> {
+    let home = dir.parent().ok_or_else(|| NotWritten::Refused("no project folder".into()))?;
+    crate::ai::sched_tool::stays_inside(home, target).map_err(NotWritten::Refused)
+}
+
 /// `dir/file`, written by `make` to a hidden part file that takes the name only when it is whole;
-/// a file that is there stays. The answer is its size.
-fn write_new(dir: &Path, file: &str, ext: &str, make: impl FnOnce(&Path) -> Result<(), String>) -> Result<u64, NotWritten> {
+/// a file that is there stays. The answer is its size and what `make` said.
+fn write_new<T>(dir: &Path, file: &str, ext: &str, make: impl FnOnce(&Path) -> Result<T, String>) -> Result<(u64, T), NotWritten> {
     let refused = |why: &str| NotWritten::Refused(why.to_string());
     let target = target_with(dir, file, &[ext]).map_err(NotWritten::Refused)?;
+    // the part file keeps the extension: writers choose the format by it
+    let tmp = dir.join(format!(".part-{file}"));
+    beside_project(dir, &target)?;
+    beside_project(dir, &tmp)?;
     if std::fs::create_dir_all(dir).is_err() {
         return Err(refused("the exports folder cannot be created"));
     }
     if target.exists() {
         return Err(refused("a file with this name already exists"));
     }
-    // the part file keeps the extension: writers choose the format by it
-    let tmp = dir.join(format!(".part-{file}"));
-    let done = make(&tmp).and_then(|_| std::fs::rename(&tmp, &target).map_err(|e| e.to_string()));
-    if let Err(e) = done {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(NotWritten::Failed(e));
+    let done = make(&tmp).and_then(|said| std::fs::rename(&tmp, &target).map(|_| said).map_err(|e| e.to_string()));
+    match done {
+        Ok(said) => Ok((std::fs::metadata(&target).map_or(0, |m| m.len()), said)),
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            Err(NotWritten::Failed(e))
+        }
     }
-    Ok(std::fs::metadata(&target).map_or(0, |m| m.len()))
 }
 
-/// Prints the sheets numbered `wanted` (empty: all) into the PDF `out`, in the units the project
-/// stores, else the editor's. `going(done, total)` answers false to stop between two sheets.
-fn sheets_pdf(ed: &mut Editor, wanted: &[&str], out: &Path, going: &mut dyn FnMut(usize, usize) -> bool) -> Result<(), String> {
+/// Prints the sheets numbered `wanted` (empty: all) into the PDF `out` in `units`; answers what the
+/// print warns of. `going(done, total)` answers false to stop between two sheets.
+fn sheets_pdf(
+    ed: &mut Editor,
+    wanted: &[&str],
+    units: Units,
+    out: &Path,
+    going: &mut dyn FnMut(usize, usize) -> bool,
+) -> Result<Vec<String>, String> {
     let all = ed.model.sheets().map_err(|e| e.to_string())?;
     if all.is_empty() {
         return Err("the project has no sheets: make a drawing set first (create_drawing_set)".into());
@@ -277,8 +323,7 @@ fn sheets_pdf(ed: &mut Editor, wanted: &[&str], out: &Path, going: &mut dyn FnMu
         return Err("cancelled".into());
     }
     let own = ed.tool.units;
-    let stored = ed.model.display_units().ok().flatten().and_then(|u| Units::of_key(&u));
-    ed.set_units(stored.unwrap_or(own));
+    ed.set_units(units);
     let mut run = crate::sheet_view::PrintRun::start(ed, &crate::sheet_view::Print::new(None), &ids, out);
     while !run.step(ed) {
         if !going((run.fraction() * ids.len() as f32) as usize, ids.len()) {
@@ -288,10 +333,19 @@ fn sheets_pdf(ed: &mut Editor, wanted: &[&str], out: &Path, going: &mut dyn FnMu
     }
     let done = run.finish(false);
     ed.set_units(own);
-    match done.clean && done.files > 0 && !done.cancelled {
-        true => Ok(()),
-        false => Err(done.report),
+    // the texts of the print name the part file by its full path
+    let (full, name) = (out.display().to_string(), out.file_name().map(|n| n.to_string_lossy().into_owned()));
+    let short = |s: &String| s.replace(&full, name.as_deref().unwrap_or("file").trim_start_matches(".part-"));
+    if done.cancelled {
+        return Err("cancelled".into());
     }
+    if !done.failures.is_empty() {
+        return Err(done.failures.iter().take(NOTES).map(short).collect::<Vec<_>>().join("; "));
+    }
+    if done.files == 0 || !out.is_file() {
+        return Err("no sheet was printed".into());
+    }
+    Ok(done.warnings.iter().map(short).collect())
 }
 
 impl Core {
@@ -322,6 +376,9 @@ impl Core {
             Ok(x) => x,
             Err(e) => return refuse(&e),
         };
+        if let Err(NotWritten::Refused(why) | NotWritten::Failed(why)) = beside_project(&dir, &target) {
+            return refuse(&why);
+        }
         if std::fs::create_dir_all(&dir).is_err() {
             return refuse("the exports folder cannot be created");
         }
@@ -405,15 +462,14 @@ mod tests {
         let mut ed = Editor::new_in_memory().unwrap();
         let d = folder("pdf");
         let print = |ed: &mut Editor, file: &str, sheets: &[&str], go: bool| {
-            write_new(&d, file, "pdf", |tmp| sheets_pdf(ed, sheets, tmp, &mut |_, _| go))
+            write_new(&d, file, "pdf", |tmp| sheets_pdf(ed, sheets, Units::Imperial, tmp, &mut |_, _| go))
         };
         let e = print(&mut ed, "set.pdf", &[], true).unwrap_err();
         assert!(matches!(&e, NotWritten::Failed(t) if t.contains("no sheets")), "{e:?}");
         for n in ["A-101", "A-102"] {
             ed.model.add_sheet(&ddc_model::SheetDef::new(n, "Plan")).unwrap();
         }
-        ed.model.set_display_units("imperial").unwrap();
-        assert!(print(&mut ed, "set.pdf", &[], true).unwrap() > 0);
+        assert!(print(&mut ed, "set.pdf", &[], true).unwrap().0 > 0);
         assert_eq!(ed.tool.units, Units::Metric, "the person's units are left alone");
         let whole = std::fs::read(d.join("set.pdf")).unwrap();
         assert!(whole.starts_with(b"%PDF"));

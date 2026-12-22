@@ -1598,6 +1598,20 @@ fn log(
                     }
                 });
             }
+            Entry::SaveProject { file, saved } => {
+                kit::card(ui, th, |ui| {
+                    ui.label(
+                        RichText::new(cat.tf("ai.save_project.offer", &[("file", file)]))
+                            .font(th.font(Role::Label))
+                            .color(th.c("text.primary")),
+                    );
+                    kit::caption(ui, th, &cat.t("ai.save_project.note"));
+                    let label = cat.t(if *saved { "ai.save_project.sent" } else { "ai.save_project.save" });
+                    if Button::secondary(&label).small().enabled(!*saved).show(ui, th).clicked() {
+                        acts.push(Action::SaveProject(i));
+                    }
+                });
+            }
             Entry::DwgExport { n, path, saved, .. } => {
                 kit::card(ui, th, |ui| {
                     ui.label(

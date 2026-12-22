@@ -35,6 +35,7 @@
  "dset.dlg.auto": "Auto",
  "dset.dlg.std_gost": "GOST R 21.101",
  "dset.dlg.std_iso": "ISO 7200",
+ "dset.dlg.std_us": "US NCS",
  "dset.dlg.preview": "Vorschau",
  "dset.dlg.apply": "Blätter erstellen",
  "dset.dlg.summary": "{n} Blätter, Grundrisse 1:{plan}, Schnitte und Ansichten 1:{views}, {paper}",
