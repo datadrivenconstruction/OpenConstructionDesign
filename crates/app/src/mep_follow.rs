@@ -30,14 +30,19 @@ pub fn device_ghosts(m: &Model, id: i64, s: &CompSpec, z0: f64) -> Result<Vec<Ve
 
 /// Status text for the problems a follow introduced; None when there are none.
 pub fn status_text(p: &[(i64, MepIssue)]) -> Option<String> {
-    let (_, first) = p.first()?;
-    let args = first.args();
-    let refs: Vec<(&str, &str)> = args.iter().map(|(k, v)| (*k, v.as_str())).collect();
-    let first_text = crate::tr(first.key(), &refs);
-    Some(crate::tr(
-        "mep.follow.problems",
-        &[("n", &p.len().to_string()), ("first", &first_text)],
-    ))
+    let text = |i: &MepIssue| {
+        let args = i.args();
+        let refs: Vec<(&str, &str)> = args.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        crate::tr(i.key(), &refs)
+    };
+    // which run a placed unit cut is news, not a problem
+    let (cut, bad): (Vec<_>, Vec<_>) =
+        p.iter().map(|x| &x.1).partition(|i| matches!(i, MepIssue::RunCut { .. }));
+    let problems = bad.first().map(|first| {
+        crate::tr("mep.follow.problems", &[("n", &bad.len().to_string()), ("first", &text(first))])
+    });
+    let all: Vec<String> = cut.first().map(|i| text(i)).into_iter().chain(problems).collect();
+    (!all.is_empty()).then(|| all.join(" · "))
 }
 
 /// After an edit: show new network problems of a follow, if any.
@@ -67,5 +72,11 @@ mod tests {
         };
         let l = lines(vec![g], 2.0);
         assert_eq!(l[0][0], Vec3::new(1.0, 2.0, 3.0));
+    }
+
+    #[test]
+    fn the_cut_run_is_named_without_counting_as_a_problem() {
+        let t = status_text(&[(1, MepIssue::RunCut { comp: 3, run: 7 })]).unwrap();
+        assert!(t.contains('7') && !t.contains(&crate::tr("mep.follow.problems", &[("n", "1"), ("first", "")])), "{t}");
     }
 }

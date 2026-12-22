@@ -23,3 +23,5 @@ A system groups equipment and routes of one purpose (ventilation, heating, water
 - Auto-route avoids obstacles, but review the final geometry.
 - Systems can be used in schedules and visibility filters.
 - Broken systems appear in the warnings list ([[topic:warnings]]).
+- A unit with two connectors in one line cuts the run it is put on and sits in it. A unit that stands on feet takes a run in plan only within 0.5 m of its connectors' height. A pump, fan or check valve turns with the flow when a source tells it; otherwise you are asked to check.
+- Moving, turning or replacing a device or fitting takes the joined runs along. Following does not check for clashes, and copies are not connected: run clash detection and connect the copies yourself.

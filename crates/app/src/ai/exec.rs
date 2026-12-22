@@ -800,7 +800,7 @@ fn run_steps(m: &mut Model, steps: &[ModelStep], src: Option<&ddc_model::ValueSr
 /// of their operations, as the draft on the scratch copy does (`plan::compile_one`). All of it is
 /// the one journal entry; the progress sink hears a part after every `APPLY_PART` written rows,
 /// whatever step writes them, and the last part when the steps are done.
-fn exec_all(m: &mut Model, steps: &[ModelStep]) -> Result<(), Error> {
+pub(crate) fn exec_all(m: &mut Model, steps: &[ModelStep]) -> Result<(), Error> {
     if !PROGRESS.with(|c| c.borrow().is_some()) {
         return m.with_derived_held(|m| steps.iter().try_for_each(|s| exec(m, s)));
     }

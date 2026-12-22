@@ -7,13 +7,13 @@
 //! (`mep.err.follow_*`), so nothing is left torn.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use ddc_geom::math::{v3, V3};
 use ddc_geom::mep::{apply_slope, Domain, SystemKind};
 
 use super::check::min_fall;
-use super::inline::{fits, inline_pairs};
+use super::inline::{fits, inline_pairs, RunEnds};
 use super::manual::{port_row, same_net};
 use super::{
     check_edit, nearest_on, p3, parse_points, read_run, MepIssue, RunSpec, WorldPort, PORT_TOL, TOL,
@@ -88,6 +88,44 @@ fn same_place(a: &Placement, b: &Placement) -> bool {
         && a.tilt == b.tilt
 }
 
+/// One step of a long follow: stops on a cancel, tells the count now and then.
+pub(crate) fn step(done: usize, total: usize) -> Result<(), Error> {
+    if ddc_geom::cancel::requested() {
+        return Err(Error::Cancelled);
+    }
+    if done % 64 == 0 || done + 1 == total {
+        if let Some(t) = crate::tick::current() {
+            t("follow", done as u64 + 1, total as u64);
+        }
+    }
+    Ok(())
+}
+
+/// A unit turned end for end in its own line (rotated or mirrored by 180 degrees): each run
+/// stays on its side and takes the connector that is there now.
+fn unflip(pairs: &mut [(WorldPort, WorldPort)], links: &HashMap<(i64, String), Option<i64>>) {
+    let before: Vec<WorldPort> = pairs.iter().map(|p| p.0.clone()).collect();
+    let index: HashMap<(i64, &str), usize> =
+        before.iter().enumerate().map(|(k, p)| ((p.comp, p.name.as_str()), k)).collect();
+    let mut used = HashSet::new();
+    let system = |p: &WorldPort| links.get(&(p.comp, p.name.clone())).copied().flatten();
+    for unit in before.chunk_by(|a, b| a.comp == b.comp) {
+        for (a, b) in inline_pairs(unit) {
+            let (i, j) = (index[&(a.comp, a.name.as_str())], index[&(b.comp, b.name.as_str())]);
+            if used.contains(&i) || used.contains(&j) || system(&a) != system(&b) {
+                continue;
+            }
+            let was = (at(b.at) - at(a.at)).normalized();
+            let now = at(pairs[j].1.at) - at(pairs[i].1.at);
+            if now.len() > TOL && now.normalized().dot(was) < -0.999 {
+                let moved = pairs[i].1.clone();
+                pairs[i].1 = std::mem::replace(&mut pairs[j].1, moved);
+                used.extend([i, j]);
+            }
+        }
+    }
+}
+
 fn blocked(key: &str) -> Error {
     Error::Invalid(key.into())
 }
@@ -152,6 +190,14 @@ fn tidy(p: Vec<V3>) -> Vec<V3> {
         out.push(q);
     }
     out
+}
+
+/// A straight run whose end goes from `from` to `to` would point the other way.
+fn turns_back(ends: &RunEnds, from: V3, to: V3, dom: Domain) -> bool {
+    ends.at(from, dom).any(|e| {
+        !is_held(e.run)
+            && e.far.is_some_and(|far| (far - to).dot((far - e.at).normalized()) <= TOL)
+    })
 }
 
 /// Path `p` (moved end first) with its first point sent to `nw`. The leg next to the end keeps
@@ -319,7 +365,12 @@ impl Model {
             .filter(|(s, i)| !pre.iter().any(|(ps, pi)| sig(*ps, pi) == sig(*s, i)))
             .chain(WARNED.with(|w| std::mem::take(&mut *w.borrow_mut())))
             .collect();
-        PROBLEMS.with(|p| *p.borrow_mut() = new);
+        // one operation may follow several units before the findings are taken
+        PROBLEMS.with(|p| {
+            let mut p = p.borrow_mut();
+            let mut seen: HashSet<Sig> = p.iter().map(|(s, i)| sig(*s, i)).collect();
+            p.extend(new.into_iter().filter(|(s, i)| seen.insert(sig(*s, i))));
+        });
     }
 
     /// An end that stays put is held by a connector or by another run of the network.
@@ -385,7 +436,11 @@ impl Model {
         }
         let mut ports: Option<Vec<WorldPort>> = None;
         let mut kinds: Option<Vec<(i64, SystemKind)>> = None;
-        for id in self.mep_runs(None)? {
+        let mut by_x: Vec<usize> = (0..moves.len()).collect();
+        by_x.sort_by(|&a, &b| moves[a].0.x.total_cmp(&moves[b].0.x));
+        let ids = self.mep_runs(None)?;
+        for (done, &id) in ids.iter().enumerate() {
+            step(done, ids.len())?;
             if skip.contains(&id) || is_held(id) {
                 continue;
             }
@@ -397,16 +452,17 @@ impl Model {
             }
             // (is the start, where it goes)
             let mut hits: Vec<(bool, V3)> = vec![];
-            for (o, nw, dom) in moves {
-                if !same_net(s.section.domain, *dom) {
-                    continue;
-                }
-                for start in [true, false] {
-                    let e = if start { orig[0] } else { orig[n - 1] };
-                    if (e - *o).len() >= PORT_TOL || hits.iter().any(|h| h.0 == start) {
-                        continue;
-                    }
-                    hits.push((start, *nw));
+            for start in [true, false] {
+                let e = if start { orig[0] } else { orig[n - 1] };
+                let from = by_x.partition_point(|&k| moves[k].0.x < e.x - PORT_TOL);
+                let first = by_x[from..]
+                    .iter()
+                    .copied()
+                    .take_while(|&k| moves[k].0.x <= e.x + PORT_TOL)
+                    .filter(|&k| same_net(s.section.domain, moves[k].2) && (e - moves[k].0).len() < PORT_TOL)
+                    .min();
+                if let Some(k) = first {
+                    hits.push((start, moves[k].1));
                 }
             }
             if hits.is_empty() {
@@ -422,6 +478,10 @@ impl Model {
                 if !start {
                     np.reverse();
                 }
+            }
+            // a straight run with one end moved past the other would lie back through what holds it
+            if n == 2 && !both && (np[1] - np[0]).dot((orig[1] - orig[0]).normalized()) <= TOL {
+                return Err(blocked("mep.err.follow_blocked"));
             }
             if s.slope != 0.0 {
                 let last = np.len() - 1;
@@ -490,9 +550,13 @@ impl Model {
             return Ok(());
         }
         FOLLOWED.with(|f| f.set(true));
-        for p in plan {
-            self.update_mep_run(p.id, &p.spec)
-                .map_err(|_| blocked("mep.err.follow_blocked"))?;
+        let total = plan.len();
+        for (done, p) in plan.into_iter().enumerate() {
+            step(done, total)?;
+            self.update_mep_run(p.id, &p.spec).map_err(|e| match e {
+                Error::Cancelled => e,
+                _ => blocked("mep.err.follow_blocked"),
+            })?;
         }
         Ok(())
     }
@@ -617,7 +681,10 @@ impl Model {
         let mut taken: Vec<(i64, String)> = vec![];
         let mut mv: Vec<Move> = vec![];
         let mut sized: Vec<(WorldPort, WorldPort)> = vec![];
-        for b in before {
+        let mut pairs: Vec<(WorldPort, WorldPort)> = vec![];
+        let mut ends: Option<RunEnds> = None;
+        for (done, b) in before.iter().enumerate() {
+            step(done, before.len())?;
             let a = match self.world_port(b.comp, &b.name) {
                 Ok(a) => a,
                 Err(_) => match self.renamed_port(b, &names, &taken) {
@@ -630,7 +697,10 @@ impl Model {
                         // the connector is gone: what sat on it would be torn off
                         let cable = matches!(b.domain, Domain::Conduit | Domain::CableTray)
                             && self.cable_points()?.iter().any(|p| (*p - at(b.at)).len() < PORT_TOL);
-                        if cable || !self.touched_systems(&[at(b.at)], &[], None).is_empty() {
+                        if ends.is_none() {
+                            ends = Some(self.run_ends()?);
+                        }
+                        if cable || ends.iter().any(|e| e.any_at(at(b.at))) {
                             return Err(blocked("mep.err.follow_port_lost"));
                         }
                         followed();
@@ -638,13 +708,30 @@ impl Model {
                     }
                 },
             };
+            pairs.push((b.clone(), a));
+        }
+        if pairs.iter().any(|(b, a)| (at(a.at) - at(b.at)).len() > TOL) {
+            let links = self
+                .mep_port_links(None)?
+                .into_iter()
+                .map(|l| ((l.comp, l.connector), l.system))
+                .collect();
+            unflip(&mut pairs, &links);
+        }
+        let ends = match ends {
+            Some(e) => e,
+            None => self.run_ends()?,
+        };
+        for (b, a) in pairs {
+            let b = &b;
             if (at(a.at) - at(b.at)).len() > TOL {
-                let stands = was.iter().find(|w| w.0 == b.comp);
+                // `was` is in component order
+                let stands = was.binary_search_by_key(&b.comp, |w| w.0).ok().map(|k| &was[k]);
                 let same = match stands {
                     Some(w) => same_place(&w.1, &self.component_quantities(b.comp)?.placement),
                     None => false,
                 };
-                if same && self.turns_back(at(b.at), at(a.at), b.domain)? {
+                if same && turns_back(&ends, at(b.at), at(a.at), b.domain) {
                     return Err(blocked("mep.err.follow_blocked"));
                 }
                 mv.push((at(b.at), at(a.at), b.domain));
@@ -657,7 +744,7 @@ impl Model {
         // read before the move: afterwards another connector may lie where this one was
         let mut unfit: Vec<(i64, WorldPort)> = vec![];
         for (b, a) in sized {
-            for id in self.runs_ending_at(at(b.at), b.domain)? {
+            for id in ends.ids(at(b.at), b.domain) {
                 if !is_held(id) && fits(&read_run(&self.db, id)?, &b) {
                     unfit.push((id, a.clone()));
                 }
@@ -669,21 +756,6 @@ impl Model {
             self.fit_end(id, &a)?;
         }
         Ok(())
-    }
-
-    /// A straight run whose end goes from `from` to `to` would point the other way.
-    fn turns_back(&self, from: V3, to: V3, dom: Domain) -> Result<bool, Error> {
-        for id in self.runs_ending_at(from, dom)? {
-            let p = read_run(&self.db, id)?.pts();
-            if p.len() != 2 || is_held(id) {
-                continue;
-            }
-            let (e, far) = if (p[0] - from).len() < PORT_TOL { (p[0], p[1]) } else { (p[1], p[0]) };
-            if (far - to).dot((far - e).normalized()) <= TOL {
-                return Ok(true);
-            }
-        }
-        Ok(false)
     }
 
     /// Runs `f`, an edit that may move, resize or drop connectors of `comps`: what is connected
@@ -899,14 +971,27 @@ impl Model {
         let dr = new.rotation - old.rotation;
         let (sn, cs) = dr.sin_cos();
         let shift = v3(new.at.0 - old.at.0, new.at.1 - old.at.1, new.at.2 - old.at.2);
-        let mut mv: Vec<Move> = vec![];
-        for b in self.ports_before(&[id]) {
-            let r = at(b.at) - at(o);
-            let to = at(o) + v3(cs * r.x - sn * r.y, sn * r.x + cs * r.y, r.z) + shift;
-            if (to - at(b.at)).len() > TOL {
-                mv.push((at(b.at), to, b.domain));
-            }
-        }
+        let mut pairs: Vec<(WorldPort, WorldPort)> = self
+            .ports_before(&[id])
+            .into_iter()
+            .map(|b| {
+                let r = at(b.at) - at(o);
+                let to = at(o) + v3(cs * r.x - sn * r.y, sn * r.x + cs * r.y, r.z) + shift;
+                let a = WorldPort { at: p3(to), ..b.clone() };
+                (b, a)
+            })
+            .collect();
+        let links = self
+            .mep_port_links(None)?
+            .into_iter()
+            .map(|l| ((l.comp, l.connector), l.system))
+            .collect();
+        unflip(&mut pairs, &links);
+        let mv: Vec<Move> = pairs
+            .iter()
+            .filter(|(b, a)| (at(a.at) - at(b.at)).len() > TOL)
+            .map(|(b, a)| (at(b.at), at(a.at), b.domain))
+            .collect();
         self.ghosts(&mv, &[])
     }
 }

@@ -23,3 +23,5 @@ Un sistema agrupa equipos y trazados con un mismo fin (ventilación, calefacció
 - El trazado automático evita los obstáculos, pero revisa la geometría final.
 - Los sistemas se pueden usar en tablas de planificación y filtros de visibilidad.
 - Los sistemas interrumpidos aparecen en la lista de advertencias ([[topic:warnings]]).
+- Un equipo con dos conexiones en línea corta el tramo en el que se coloca y queda dentro de él. Un equipo apoyado sobre patas solo toma en planta un tramo a menos de 0,5 m de la altura de sus conexiones. Bombas, ventiladores y válvulas antirretorno siguen el sentido del flujo si una fuente lo indica; si no, compruébelo.
+- Al mover, girar o sustituir un equipo o accesorio, los tramos unidos lo siguen. No se comprueban interferencias al seguir y las copias no quedan conectadas: revise las interferencias y conecte las copias usted mismo.

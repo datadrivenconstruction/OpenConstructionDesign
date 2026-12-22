@@ -130,3 +130,33 @@ fn a_cable_that_follows_a_new_device_type_is_undone_and_redone() {
     assert!((end.0 - b.0).hypot(end.1 - b.1).hypot(end.2 - b.2) < 1e-6, "{end:?} {b:?}");
     there_and_back(&mut e, &was);
 }
+
+#[test]
+fn two_valves_moved_by_one_plan_keep_the_pipe_between_them() {
+    use crate::ai::exec::{exec_all, ModelStep};
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let cw = m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+    let pts = vec![(0.0, 0.0, 3.0), (20.0, 0.0, 3.0)];
+    m.add_mep_run(&RunSpec::pipe(cw, level, PipeMaterial::Steel, 100, pts).unwrap()).unwrap();
+    let comps: Vec<i64> = [3.0, 7.0]
+        .iter()
+        .map(|&x| {
+            let mut place = CompSpec::at(level, 0, x, 0.0);
+            place.at.2 = 2.95;
+            let d = DeviceSpec { family: "Linear Valve".into(), ty: "DN100".into(), place, system: None, flow: None };
+            m.mep_place(&d).unwrap().comp
+        })
+        .collect();
+    // one by one the first valve would pass the second and turn the pipe between them round
+    let steps: Vec<ModelStep> = comps
+        .iter()
+        .map(|&id| {
+            let mut spec = m.component(id).unwrap();
+            spec.at.0 += 6.0;
+            ModelStep::Comp { id, spec }
+        })
+        .collect();
+    exec_all(&mut m, &steps).unwrap();
+    assert!(comps.iter().all(|&c| ends_on_connectors(&m, c)));
+}

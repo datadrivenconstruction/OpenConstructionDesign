@@ -518,3 +518,118 @@ fn a_gap_that_cannot_be_closed_is_named() {
     let said = crate::take_follow_problems();
     assert!(said_key(&said, "mep.issue.gap_open"), "{said:?}");
 }
+
+const UP: &str = "family Outlet Up\ncategory plumbing\nparam W length type 200mm\n\
+    extrude Body rect(-W / 2, -W / 2, W / 2, W / 2) z(-W, 0mm)\n\
+    connector A pipe cold_water at(0, 0, 0) dir(0, 0, 1) size(100mm)\ntype \"S\" W=200mm\n";
+
+const SIDE: &str = "family Outlet Side\ncategory plumbing\nparam W length type 200mm\n\
+    extrude Body rect(-W, -W / 2, 0mm, W / 2) z(-W / 2, W / 2)\n\
+    connector A pipe cold_water at(0, 0, 0) dir(1, 0, 0) size(100mm)\ntype \"S\" W=200mm\n";
+
+/// A main along x at height 3 m and one straight branch from it to the terminal at `at`.
+fn branch_to(def: &str, at: P3) -> (Model, i64, i64) {
+    let (mut m, l, cw, _) = line(100, vec![(0.0, 0.0, 3.0), (10.0, 0.0, 3.0)]);
+    let s = of_family(&mut m, def, l, at);
+    let comp = m.add_component(&s).unwrap();
+    let pts = vec![(5.0, 0.0, 3.0), at];
+    let run = m.add_mep_run(&RunSpec::pipe(cw, l, PipeMaterial::Steel, 100, pts).unwrap()).unwrap();
+    (m, comp, run)
+}
+
+fn move_to(m: &mut Model, comp: i64, at: P3) -> Result<(), Error> {
+    let mut s = m.component(comp).unwrap();
+    s.at = at;
+    m.mep_update_device(comp, &s)
+}
+
+#[test]
+fn a_terminal_moved_across_its_main_takes_the_branch_along() {
+    let (mut m, comp, run) = branch_to(UP, (5.0, 2.0, 3.0));
+    move_to(&mut m, comp, (5.0, -2.0, 3.0)).unwrap();
+    let p = m.mep_run(run).unwrap().points;
+    assert!(near(p[0], (5.0, 0.0, 3.0)) && near(p[1], (5.0, -2.0, 3.0)), "{p:?}");
+}
+
+#[test]
+fn a_terminal_moved_past_the_level_of_its_drop_takes_it_along() {
+    for (from, to) in [(2.0, 4.0), (4.0, 2.0)] {
+        let (mut m, comp, run) = branch_to(SIDE, (5.0, 0.0, from));
+        move_to(&mut m, comp, (5.0, 0.0, to)).unwrap();
+        let p = m.mep_run(run).unwrap().points;
+        assert!(near(p[1], (5.0, 0.0, to)), "{p:?}");
+    }
+}
+
+#[test]
+fn a_drop_that_would_run_back_through_its_terminal_is_refused() {
+    let (mut m, comp, run) = branch_to(UP, (5.0, 0.0, 2.0));
+    let was = m.mep_run(run).unwrap();
+    let e = move_to(&mut m, comp, (5.0, 0.0, 4.0)).unwrap_err();
+    assert_eq!(e.to_string(), Error::Invalid("mep.err.follow_blocked".into()).to_string());
+    assert_eq!(m.mep_run(run).unwrap(), was);
+}
+
+const LOW_PUMP: &str = "family Low Pump\ncategory equipment\nhost floor\nparam L length type 400mm\n\
+    extrude Body rect(-L / 2, -100mm, L / 2, 100mm) z(0mm, 120mm)\n\
+    connector Inlet pipe cold_water at(-L / 2, 0, 60mm) dir(-1, 0, 0) size(100mm)\n\
+    connector Outlet pipe cold_water at(L / 2, 0, 60mm) dir(1, 0, 0) size(100mm)\ntype \"P\" L=400mm\n";
+
+#[test]
+fn a_low_pump_of_the_floor_is_not_lifted_to_a_high_pipe() {
+    let (mut m, l, _, run) = line(100, vec![(0.0, 0.0, 3.0), (10.0, 0.0, 3.0)]);
+    let s = of_family(&mut m, LOW_PUMP, l, (5.0, 0.0, 0.0));
+    m.mep_add_component(&s, true).unwrap();
+    assert_eq!(m.mep_runs(None).unwrap(), vec![run]);
+}
+
+#[test]
+fn a_valve_on_a_sloped_pipe_turned_in_plan_keeps_each_pipe_on_its_side() {
+    let (mut m, l, cw, _) = line(100, vec![(0.0, 0.0, 3.0), (10.0, 0.0, 2.7)]);
+    let comp = m.mep_place(&valve(l, (5.0, 0.0, 2.85))).unwrap().comp;
+    assert!(joined(&m, comp));
+    let mut s = m.component(comp).unwrap();
+    s.rotation += std::f64::consts::PI;
+    m.mep_update_device(comp, &s).unwrap();
+    assert!(joined(&m, comp) && sides_kept(&m), "{:?} {:?}", ports(&m, comp), ends(&m));
+    assert_eq!(torn(&m, cw), vec![]);
+}
+
+#[test]
+fn a_reducing_unit_turned_end_for_end_gets_reducers() {
+    let (mut m, l, cw, _) = line(100, vec![(0.0, 0.0, 3.0), (4.8, 0.0, 3.0)]);
+    let far = vec![(5.2, 0.0, 3.0), (10.0, 0.0, 3.0)];
+    m.add_mep_run(&RunSpec::pipe(cw, l, PipeMaterial::Steel, 50, far).unwrap()).unwrap();
+    let def = FILTER.replace("dir(1, 0, 0) size(100mm)", "dir(1, 0, 0) size(50mm)");
+    let s = of_family(&mut m, &def, l, (5.0, 0.0, 3.0));
+    let comp = m.add_component(&s).unwrap();
+    for c in ["A", "B"] {
+        m.mep_attach(comp, c, Some(cw)).unwrap();
+    }
+    assert_eq!(transitions(&m, cw), 0);
+    let mut s = m.component(comp).unwrap();
+    s.rotation += std::f64::consts::PI;
+    m.mep_update_device(comp, &s).unwrap();
+    assert!(joined(&m, comp) && sides_kept(&m), "{:?} {:?}", ports(&m, comp), ends(&m));
+    assert_eq!(transitions(&m, cw), 2);
+    assert_eq!(torn(&m, cw), vec![]);
+}
+
+#[test]
+fn a_cancel_after_the_type_is_written_takes_everything_back() {
+    let (mut m, _, comp) = valve_in_line();
+    let (before, was) = (ends(&m), m.component(comp).unwrap());
+    let big = type_id(&m, comp, "DN200");
+    let tok = ddc_geom::cancel::Token::new();
+    let stop = tok.clone();
+    let told = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    // the first count comes from the check before the write, the second from the follow after it
+    let tick: crate::TickFn = std::sync::Arc::new(move |_, _, _| {
+        if told.fetch_add(1, std::sync::atomic::Ordering::Relaxed) == 1 {
+            stop.cancel();
+        }
+    });
+    let r = ddc_geom::cancel::scope(&tok, || crate::with_ticks(tick, || m.set_components_type(&[comp], big)));
+    assert!(matches!(r, Err(Error::Cancelled)), "{r:?}");
+    assert_eq!((ends(&m), m.component(comp).unwrap()), (before, was));
+}
