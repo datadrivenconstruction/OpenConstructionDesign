@@ -357,6 +357,65 @@ fn link_bodies_carry_their_role_and_never_share_a_shape_across_roles() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Runs with their fittings and placed families of a linked project come with their role on every
+/// level, into the shapes on screen and back from the cache.
+#[test]
+fn runs_fittings_and_families_of_a_link_carry_their_role() {
+    use crate::view3d::focus::{CAT_EQUIPMENT, CAT_SMALL};
+    use ddc_render::renderer::with_cat;
+    let mut ed = Editor::new_in_memory().unwrap();
+    crate::mep3d::demo(&mut ed).unwrap();
+    let first = ed.level;
+    let up = ed.model.add_level("Scene T2", ed.elevation + 5.0).unwrap();
+    let mut placed = vec![];
+    for (name, role) in [("Table", Role::Small), ("Centrifugal Pump", Role::Service)] {
+        let fam = ed.model.load_library_family(name).unwrap();
+        let t = ed.model.comp_types(fam).unwrap()[0].0;
+        for (lv, z) in [(first, ed.elevation), (up, ed.elevation + 5.0)] {
+            let id = ed.model.add_component(&ddc_model::CompSpec::at(lv, t, 5.0, 4.0)).unwrap();
+            placed.push((id, role, z));
+        }
+    }
+    let bodies = ed.model.mep_bodies(None).unwrap();
+    let fitting = |b: &&ddc_model::MepBody| matches!(b.part, ddc_model::MepPart::Fitting(_));
+    let fittings: Vec<_> = bodies.iter().filter(fitting).cloned().collect();
+    assert!(!fittings.is_empty());
+    let runs: std::collections::BTreeSet<i64> = bodies.iter().map(|b| b.run).collect();
+    let d = load::build(std::mem::replace(&mut ed.model, Model::open(":memory:").unwrap())).unwrap();
+    let find = |kind: &str, id: i64| d.elems.iter().find(|e| e.kind == kind && e.id == id).unwrap_or_else(|| panic!("no {kind} {id}"));
+    for &id in &runs {
+        assert_eq!(find("mep_run", id).role, Role::Service, "run {id}");
+    }
+    // a fitting is a part of its run
+    for f in &fittings {
+        let p = f.mesh.positions[0];
+        assert!(find("mep_run", f.run).body.pos.contains(&[p.x, p.y, p.z]), "{:?} of run {}", f.part, f.run);
+    }
+    for &(id, role, z) in &placed {
+        let e = find("comp", id);
+        assert_eq!(e.role, role, "component {id}");
+        let low = e.body.pos.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
+        assert!((low - z).abs() < 0.5, "component {id} stands at {low}, its level is at {z}");
+    }
+    assert!(d.elems.iter().filter(|e| e.kind == "wall").all(|e| e.role == Role::Building));
+    let drawn = |cat: u8| -> usize {
+        let of = |s: &&source::Shape| s.mesh.tag == with_cat(LINK_TAG, cat);
+        d.source.shapes.iter().filter(of).map(|s| s.places.len() * s.mesh.triangles.len()).sum()
+    };
+    let tris = |r: Role| d.elems.iter().filter(|e| e.role == r).map(|e| e.body.tri.len()).sum::<usize>();
+    assert_eq!((drawn(CAT_EQUIPMENT), drawn(CAT_SMALL)), (tris(Role::Service), tris(Role::Small)));
+    let dir = tmp("runs");
+    let src = dir.join("src.ifc");
+    std::fs::write(&src, b"x").unwrap();
+    let key = cache::Key { hash: "ef".repeat(32), importer: 7 };
+    let m = Model::open(":memory:").unwrap();
+    cache::write(&dir.join("c"), &src, &key, &m, &d.elems, &d.walls, d.levels).unwrap();
+    let got = cache::read(&dir.join("c"), &key).expect("a hit");
+    let all = |v: &[load::Elem]| v.iter().map(|e| (e.kind, e.id, e.role)).collect::<Vec<_>>();
+    assert_eq!(all(&got.elems), all(&d.elems));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn services_of_a_linked_model_are_in_the_legend_of_the_services_view() {
     use crate::view3d::focus;

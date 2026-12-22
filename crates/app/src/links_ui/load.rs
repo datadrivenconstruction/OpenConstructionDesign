@@ -6,7 +6,7 @@
 //! a reopen reads bodies from the cache file with no import; the render source (`source`)
 //! is built here too, not on the UI thread.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
@@ -19,8 +19,8 @@ use ddc_model::Model;
 
 use crate::editor::{Editor, Sel};
 
-/// A link element: kind (`wall`, `opening`, `slab`, `curtain_wall`, `mesh`, `join` is a wall
-/// joint filler), id in the link model, source guid ('' if none), what it is among the building
+/// A link element: kind (`wall`, `opening`, `slab`, `curtain_wall`, `mep_run` with its fittings,
+/// `comp`, `mesh`, `join` is a wall joint filler), id in the link model, source guid ('' if none), what it is among the building
 /// services, body in the link world.
 pub struct Elem {
     pub kind: &'static str,
@@ -321,6 +321,29 @@ fn roles(m: &Model) -> Result<HashMap<(&'static str, i64), Role>, ddc_model::Err
     Ok(out)
 }
 
+/// Bodies the layer scene does not have: runs with their fittings and insulation, and components.
+fn placed(m: &Model) -> Result<Vec<(&'static str, i64, Body)>, ddc_model::Error> {
+    let add = |b: &mut Body, mesh: &ddc_geom::mesh::Mesh, at: &dyn Fn([f64; 3]) -> [f64; 3], turn: bool| {
+        let n = b.pos.len() as u32;
+        b.pos.extend(mesh.positions.iter().map(|p| at([p.x, p.y, p.z])));
+        let (y, z) = if turn { (2, 1) } else { (1, 2) };
+        b.tri.extend(mesh.triangles.iter().map(|t| [t[0] + n, t[y] + n, t[z] + n]));
+    };
+    let mut runs: BTreeMap<i64, Body> = BTreeMap::new();
+    for b in m.mep_bodies(None)?.iter().filter(|b| b.part != ddc_model::MepPart::Lining) {
+        add(runs.entry(b.run).or_default(), &b.mesh, &|p| p, false);
+    }
+    let mut out: Vec<_> = runs.into_iter().map(|(id, b)| ("mep_run", id, b)).collect();
+    let cs = m.component_scene_plants(crate::view_gfx_ui::lod_3d(m), ddc_geom::component::Lod::Coarse, None)?;
+    for i in &cs.instances {
+        let mut b = Body::default();
+        add(&mut b, &cs.meshes[i.mesh], &|p| i.apply(p.into()).into(), i.placement.mirror);
+        out.push(("comp", i.id, b));
+    }
+    out.retain(|e| !e.2.tri.is_empty());
+    Ok(out)
+}
+
 /// Link data from a model without the cache (bodies, wall axes, render source).
 pub fn build(model: Model) -> Result<LinkData, ddc_model::Error> {
     let (_, elems, walls, levels) = derive_all(model)?;
@@ -361,7 +384,8 @@ fn derive_all(model: Model) -> Result<Derived, ddc_model::Error> {
         le.level = lv;
         le.reload()?;
         let z = le.elevation;
-        for m in le.scene().meshes {
+        // families fill their openings below, as in the host's own view
+        for m in le.scene_drawn().meshes {
             let k = le.sel_of_element(m.element).map_or(("join", lv), key);
             let i = *at.entry(k).or_insert_with(|| {
                 elems.push(Elem {
@@ -376,8 +400,9 @@ fn derive_all(model: Model) -> Result<Derived, ddc_model::Error> {
             super::derive::append(&mut elems[i].body, &m, z);
         }
     }
-    elems.extend(meshes.into_iter().map(|(id, body)| Elem {
-        kind: "mesh",
+    let table = meshes.into_iter().map(|(id, body)| ("mesh", id, body));
+    elems.extend(placed(&le.model)?.into_iter().chain(table).map(|(kind, id, body)| Elem {
+        kind,
         id,
         guid: String::new(),
         role: Role::Building,
