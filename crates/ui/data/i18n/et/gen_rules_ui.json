@@ -31,6 +31,7 @@
  "gen.none": "Selles mudelis ei ole genereeritud projekti",
  "gen.none_found": "Ükski reegel ei sobi",
  "gen.none_hint": "Generaator töötab ilma AI-ta: käsk ddc gen --brief brief.json --out model.ddc loob projekti lähteülesande failist. Ka AI-abiline saab luua projekti teie kirjelduse järgi.",
+ "gen.none_hint_web": "Brauseris loob projekti teie kirjelduse järgi AI-abiline. Ilma AI-ta töötab generaator ainult arvutiprogrammis.",
  "gen.penalty": "Karistus {value}",
  "gen.preview": "Näita muudatusi: {n}",
  "gen.range": "Vahemik {range}",

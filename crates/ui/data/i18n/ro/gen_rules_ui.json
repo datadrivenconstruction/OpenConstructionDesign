@@ -31,6 +31,7 @@
  "gen.none": "Niciun proiect generat în acest model",
  "gen.none_found": "Nicio regulă nu se potrivește",
  "gen.none_hint": "Generatorul funcționează fără AI: comanda ddc gen --brief brief.json --out model.ddc creează un proiect dintr-un fișier cu tema de proiectare. Și asistentul AI poate crea unul din descrierea dvs.",
+ "gen.none_hint_web": "În browser, asistentul AI creează un proiect din descrierea dvs. Fără AI, generatorul funcționează numai în programul pentru calculator.",
  "gen.penalty": "Penalizare {value}",
  "gen.preview": "Previzualizează {n} modificări",
  "gen.range": "Interval {range}",

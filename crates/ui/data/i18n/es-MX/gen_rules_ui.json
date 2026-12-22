@@ -31,6 +31,7 @@
  "gen.none": "No hay ningún proyecto generado en este modelo",
  "gen.none_found": "Ninguna regla coincide",
  "gen.none_hint": "El generador funciona sin IA: el comando ddc gen --brief brief.json --out model.ddc crea un proyecto a partir de un archivo con el programa. El asistente de IA también puede crear uno a partir de su descripción.",
+ "gen.none_hint_web": "En el navegador, el asistente de IA crea un proyecto a partir de su descripción. Sin IA, el generador funciona solo en el programa para computadora.",
  "gen.penalty": "Penalización {value}",
  "gen.preview": "Ver {n} cambios",
  "gen.range": "Rango {range}",

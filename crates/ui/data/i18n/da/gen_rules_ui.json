@@ -31,6 +31,7 @@
  "gen.none": "Intet genereret projekt i denne model",
  "gen.none_found": "Ingen regel matcher",
  "gen.none_hint": "Generatoren virker uden AI: kommandoen ddc gen --brief brief.json --out model.ddc bygger et projekt ud fra en fil med et byggeprogram. AI-assistenten kan også bygge et ud fra din beskrivelse.",
+ "gen.none_hint_web": "I browseren bygger AI-assistenten et projekt ud fra din beskrivelse. Uden AI virker generatoren kun i programmet til computeren.",
  "gen.penalty": "Straf {value}",
  "gen.preview": "Vis {n} ændringer",
  "gen.range": "Interval {range}",
