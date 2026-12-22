@@ -1,0 +1,6 @@
+{
+ "api.cmd.family_export": "提议将族保存为 3D 文件（glTF 或 STEP）",
+ "ai.tool.family_export": "正在准备族的 3D 文件",
+ "ai.family_export.offer": "AI 助手建议将族 {name} 导出为 {ext}",
+ "ai.family_export.save": "另存为 3D 文件"
+}

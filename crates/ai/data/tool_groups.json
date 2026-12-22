@@ -26,7 +26,7 @@
      "tools": ["clash", "check_layout", "plan_semantics", "list_params", "schedule", "export_schedule", "create_schedule", "query_spatial",
                "query_relations", "query_topology"]},
     {"name": "scripts", "about": "geometry scripts and recipes, families, generators, design options",
-     "tools": ["run_script", "rerun_recipe", "script_recipes", "define_family", "family_find", "family_read", "family_validate", "family_reference", "family_draft", "family_quick", "list_generators",
+     "tools": ["run_script", "rerun_recipe", "script_recipes", "define_family", "family_find", "family_read", "family_validate", "family_reference", "family_draft", "family_quick", "family_export", "list_generators",
                "describe_generator", "run_generator", "generate_options", "list_options", "discard_option"]},
     {"name": "steel", "about": "structural connections of any material: plates, bolts, dowels, welds, brackets",
      "tools": ["connect_members", "suggest_connections", "check_connections"]},
@@ -58,8 +58,8 @@
      "tools": ["scope_get", "scope_set_intent", "scope_set_fact", "find_missing"]},
     {"name": "issues", "on_demand": true, "about": "fixes of findings, issues, checkpoints of the checks",
      "tools": ["apply_fix", "create_issue", "list_issues", "mark_checkpoint"]},
-    {"name": "measures", "on_demand": true, "about": "measurements saved in a view",
-     "tools": ["measure_list", "measure_eval", "measure_save"]},
+    {"name": "measures", "on_demand": true, "about": "measurements saved in a view, distances and sun hours of the site context",
+     "tools": ["measure_list", "measure_eval", "measure_save", "site_context"]},
     {"name": "sheet_marks", "on_demand": true, "about": "title block template, revision clouds, keynotes",
      "tools": ["stamp_template", "add_revision_cloud", "edit_keynotes"]},
     {"name": "library", "on_demand": true, "about": "a family file loaded from the library",
@@ -92,8 +92,8 @@
      "tools": ["edit_circuit", "panel_schedule", "insert_mep_fitting", "mate_connectors"]},
     {"name": "parts", "on_demand": true, "about": "railings, ramps, room separators, strip footings, rafts",
      "tools": ["add_railing", "add_ramp", "add_room_separator", "place_foundation"]},
-    {"name": "structure", "on_demand": true, "about": "size, brace, found, join, reinforce a frame",
-     "tools": ["size_members", "brace_frame", "size_foundations", "connect_frame", "reinforce_members"]}
+    {"name": "structure", "on_demand": true, "about": "size, brace, found, join, reinforce a frame; its modal analysis",
+     "tools": ["size_members", "brace_frame", "size_foundations", "connect_frame", "reinforce_members", "run_modal_analysis"]}
   ],
   "intents": [
     {"tools": ["write_documents"], "labels": ["country.word.specification", "doctext.rooms", "doctext.technical"]},

@@ -1,0 +1,6 @@
+{
+ "api.cmd.family_export": "Család felajánlása 3D-fájlként mentésre (glTF vagy STEP)",
+ "ai.tool.family_export": "Család 3D-fájljának előkészítése",
+ "ai.family_export.offer": "Az AI-asszisztens javasolja a(z) {name} család exportálását {ext} formátumban",
+ "ai.family_export.save": "Mentés 3D-fájlként"
+}

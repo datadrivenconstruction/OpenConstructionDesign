@@ -38,17 +38,17 @@ fn sql(e: rusqlite::Error) -> SheetError {
 }
 
 /// Lengths, areas and volumes in the units of the sheet.
-struct Units {
+pub(super) struct Units {
     imperial: bool,
     sep: String,
 }
 
 impl Units {
-    fn of(ctx: &Ctx) -> Units {
+    pub(super) fn of(ctx: &Ctx) -> Units {
         Units { imperial: ctx.units == LengthUnits::Imperial, sep: (ctx.text)("dset.area.decimal") }
     }
     /// A quantity of dimension `dim` (1 length, 2 area, 3 volume); nothing measured is blank.
-    fn qty(&self, v: f64, dim: i32) -> String {
+    pub(super) fn qty(&self, v: f64, dim: i32) -> String {
         if v <= 0.0 {
             return String::new();
         }
@@ -61,7 +61,7 @@ impl Units {
             false => ["", "m", "m²", "m³"][dim],
         }
     }
-    fn head(&self, name: String, dim: usize) -> String {
+    pub(super) fn head(&self, name: String, dim: usize) -> String {
         format!("{name}, {}", self.unit(dim))
     }
     fn mass(&self, kg: f64) -> String {
@@ -74,6 +74,9 @@ impl Units {
 
 /// A block by key; None: not a key of this module.
 pub(super) fn block(m: &Model, key: &str, ctx: &Ctx) -> Result<Option<Table>, SheetError> {
+    if let Some(rest) = key.strip_prefix(super::assembly::PARTS) {
+        return super::assembly::parts_table(m, rest, ctx).map(Some);
+    }
     Ok(Some(match key {
         NOTES => notes(m, ctx)?,
         BUILDING => building(m, ctx)?,

@@ -1,5 +1,16 @@
 # Novedades
 
+## 2.0.9
+- Mostrar en el mapa: Escriba una dirección en la ventana Emplazamiento y se cargan las alturas del suelo y los edificios y calles vecinos desde OpenStreetMap y datos abiertos de elevación. Se pueden medir las distancias a los vecinos y las horas de sol. Las fuentes figuran en vistas, hojas y exportaciones.
+- Piezas desde archivos: Las piezas STEP, glTF y OBJ se cargan como familia, con progreso y Cancelar, y un tipo de una familia se puede guardar como GLB o STEP.
+- Comprobaciones IDS: Los requisitos se editan en la pestaña Revisiones; los resultados se guardan como informe o se convierten en incidencias.
+- Marcas y versiones: Las nubes, flechas y notas en hojas, plantas y 3D pertenecen a una incidencia y viajan con BCF. Las versiones pueden llevar un nombre, y una comparación muestra cantidades y costes.
+- Análisis modal: Periodos propios y formas modales en movimiento de la estructura. Un ingeniero cualificado debe comprobar el resultado.
+- Modelo energético: Se guarda como gbXML o EnergyPlus IDF. Los valores que faltan se enumeran, no se suponen.
+- Planos y documentos: Una hoja de conjunto para cualquier elemento con una sola orden, vistas 3D en hojas, documentos en .odt y texto bien compuesto en PDF para las escrituras árabe, hebrea e índicas. Los juegos de planos actualizados de proyectos existentes pueden cambiar.
+- Perfiles W de EE. UU.: Se corrigen dimensiones erróneas de varios perfiles y se añaden perfiles pesados. Los pesos en proyectos existentes con estos perfiles pueden cambiar.
+- Interfaz: Una densidad táctil con filas e iconos más grandes, ayuda F1 del campo bajo el puntero y un recorrido breve para usuarios nuevos.
+
 ## 2.0.8
 - Muros curvos: Las puertas y ventanas de los muros curvos quedan en sus huecos, y el volumen del hueco es exactamente el que se corta. Los volúmenes de huecos de muros curvos en proyectos guardados pueden diferir hasta un 5 % aproximadamente.
 - Familias: Lo construido se mide y se informa; las transiciones entre contornos distintos y los contornos unidos se cierran; las piezas pueden llevar rotulación. Una familia dentro de una puerta o ventana se dibuja sola en 3D, y las familias hechas solo de cuerpos se pueden editar en su sitio y descomponer.

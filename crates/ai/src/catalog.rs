@@ -293,6 +293,15 @@ fn export_dwg() -> Schema {
     ])
 }
 
+fn family_export() -> Schema {
+    obj(vec![
+        ("name", desc("A project or built-in family name", str_max(MAX_FAMILY_NAME))),
+        ("type", opt(desc("Type of the family to export; none: its first type", str_max(MAX_FAMILY_NAME)))),
+        ("format", opt(desc("glb (glTF 2.0, default) or step (AP242); the extension of `path` wins", enum_(&["glb", "step"])))),
+        ("path", opt(desc("Relative .glb, .step or .stp file name in the project folder, e.g. out/valve.glb; the person confirms on the card", str_max(200)))),
+    ])
+}
+
 fn run_checks() -> Schema {
     let scope = one_of(vec![
         enum_(&["all"]),
@@ -1195,15 +1204,16 @@ fn set_view_props() -> Schema {
 
 pub const CREATE_VIEWS: &str = "create_views";
 
-const CREATE_VIEWS_HELP: &str = "Plan: elevations adds the missing compass elevations around the walls; duplicate_sheet copies a sheet under the next number, with its views unless views is false; level_sheets adds a plan sheet for each level on no sheet yet, in the levels sheet set, formatted like sheet when given; drafting adds an empty drafting view at 1:10; sheet_list places the sheet list on sheet. Already so: no_effect. The answer names the new view_def, sheet, drafting view or schedule_place.";
+const CREATE_VIEWS_HELP: &str = "Plan: elevations adds the missing compass elevations around the walls; duplicate_sheet copies a sheet under the next number, with its views unless views is false; level_sheets adds a plan sheet for each level on no sheet yet, in the levels sheet set, formatted like sheet when given; drafting adds an empty drafting view at 1:10; sheet_list places the sheet list on sheet; assembly makes one sheet for elements (a fabrication sheet): plan, two elevations, a section and an isometric 3D view of only those elements, with overall dimensions, a parts list with materials and masses, the title block, at the finest scale that fits. Already so: no_effect. The answer names the new view_def, sheet, drafting view or schedule_place.";
 
 fn create_views() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("action", desc("What to add; the tool text explains each", enum_(&["elevations", "duplicate_sheet", "level_sheets", "drafting", "sheet_list"]))),
+        ("action", desc("What to add; the tool text explains each", enum_(&["elevations", "duplicate_sheet", "level_sheets", "drafting", "sheet_list", "assembly"]))),
         ("name", opt(desc("drafting only: the view's name, numbered on when taken; default the drafting command's name", str_max(80)))),
         ("sheet", opt(desc("Sheet id, number such as A-101, or name. duplicate_sheet: the one to copy; level_sheets: the one whose paper and title block the new sheets take (default a blank one); sheet_list: the one it goes on. Default the only sheet", one_of(vec![int(), str_()])))),
+        ("elements", opt(desc("assembly only: wall:3, comp:5 or family:Name (every placed instance)", arr(str_())))),
         ("views", opt(desc("duplicate_sheet only: copy its views, schedules and legends too (default true); false copies the sheet and title block only", bool_()))),
     ])
 }
@@ -1864,6 +1874,15 @@ pub const MEASURE: &str = "measure";
 pub const GET_REFERENCE: &str = "get_reference";
 pub const MEASURE_LIST: &str = "measure_list";
 pub const MEASURE_EVAL: &str = "measure_eval";
+pub const SITE_CONTEXT: &str = "site_context";
+const SITE_CONTEXT_HELP: &str = "Site context imported or loaded from the map: layers (name, source, items), the distance in metres from `point` [x, y] to the closest neighbour, parcel, road or other item, and with `month` and `day` the hours of direct sun at `point` [x, y, height above the ground, 1.5 m when left out] that day with the shadows of the neighbouring buildings (needs the project latitude and longitude). Also the attribution that sheets print.";
+fn site_context() -> Schema {
+    obj(vec![
+        ("point", opt(desc("Position in project metres, [x, y] or [x, y, z]", arr_max(num(), 3)))),
+        ("month", opt(desc("Month 1-12, with `day`: sun and shadow hours", int_range(1, 12)))),
+        ("day", opt(desc("Day of the month, with `month`", int_range(1, 31)))),
+    ])
+}
 const MEASURE_LIST_HELP: &str = "Saved measurements of the project (made in plan, section and 3D views): id, view, kind, value with unit, state (live, orphan, unavailable) and the reason when there is no number. Never a zero for a missing number. Lengths in metres, areas in m2, volumes in m3, angles in degrees, slope in percent.";
 const MEASURE_EVAL_HELP: &str = "Evaluate a measurement as the model does, the number the person sees in 3D. Give `measure_id` of a saved one, or `kind` with `anchors` ([x, y, z] in metres, two for distance, clear, perimeter edges; three for angle; three or more for area, perimeter, slope). The reply has value, unit, state and reason; a measurement without a number says why. Reading only: nothing is saved and nothing is driven.";
 pub const MEASURE_KINDS: [&str; 5] = ["distance", "clearance", "height", "length", "volume"];
@@ -1991,6 +2010,12 @@ fn compare_versions() -> Schema {
 
 fn restore_version() -> Schema {
     obj(vec![("id", desc("Id of the version to restore, from list_versions", int_range(0, VERSION_ID_MAX)))])
+}
+
+const RUN_MODAL_ANALYSIS_HELP: &str = "Run modal analysis of the structure (the command Run modal analysis): the analytical model with mass from the member densities and the permanent load cases. Answers per mode the period, frequency and participating mass ratios X, Y, Z, the cumulative ratios, the Sturm check and the review note, and shows `mode` in the Design values window and over the 3D view. The design is unchanged. A frame without supports is refused: place_footings first.";
+
+fn run_modal_analysis() -> Schema {
+    obj(vec![("mode", opt(desc("Mode to show, 1 is the longest period; default 1", int_range(1, 6))))])
 }
 
 fn save_version() -> Schema {
@@ -3275,6 +3300,7 @@ static CATALOG: &[ToolSpec] = &[
     read("schedule", "Tabular schedule of a category.", schedule),
     read("export_schedule", "Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.", export_schedule).as_kind(Kind::Export).at_version(2),
     read("export_dwg", "Offer the drawing sheets for saving as one DWG file (version 2000), a layout per sheet: the person confirms the card and, without `path`, picks the file. `path` is a relative .dwg name in the project folder. Nothing is written here.", export_dwg).as_kind(Kind::Export),
+    read("family_export", "Offer a family as a 3D file: glTF 2.0 (.glb) or STEP AP242 (.step), one node or part per body, one type. The person confirms the card and, without `path`, picks the file. `path` is a relative name in the project folder. Nothing is written here.", family_export).as_kind(Kind::Export),
     read("run_checks", "Run deterministic model checks and company rules. Returns findings with references, and which rules ran. Each finding carries cite (rule id, message, table#id elements), title and clause when the project rule has them; summary states what was checked. For does-this-comply or check-against-the-norms questions call this and cite the rule and the elements; never claim compliance without a check. Passing means only that those rules found nothing: it is not proof of code compliance.", run_checks).at_version(2),
     read("mark_checkpoint", "Mark the model as it stands now and note its findings. Answers a token; run_checks with since set to the name or the token then lists only what changed after it.", mark_checkpoint),
     read("clash", "Find clashes between two groups of elements.", clash),
@@ -3285,11 +3311,13 @@ static CATALOG: &[ToolSpec] = &[
     read("query_spatial", "Spatial query, one of near, inside, intersects, on_level, ray. Lengths in metres. Hits are refs sorted by distance then id, cut to limit (default 20); `more` counts the rest; `set` holds every hit as a target {\"set\": id}.", query_spatial).at_version(2),
     read(MEASURE, MEASURE_HELP, measure),
     read(MEASURE_LIST, MEASURE_LIST_HELP, no_args),
+    read(SITE_CONTEXT, SITE_CONTEXT_HELP, site_context),
     read(MEASURE_EVAL, MEASURE_EVAL_HELP, measure_eval),
     read("list_versions", LIST_VERSIONS_HELP, no_args),
     read("compare_versions", COMPARE_VERSIONS_HELP, compare_versions),
     read("restore_version", RESTORE_VERSION_HELP, restore_version).as_kind(Kind::View),
     read("save_version", SAVE_VERSION_HELP, save_version).as_kind(Kind::Export),
+    read("run_modal_analysis", RUN_MODAL_ANALYSIS_HELP, run_modal_analysis).as_kind(Kind::View),
     read(SCOPE_GET, SCOPE_GET_HELP, scope_get),
     read(GET_REFERENCE, GET_REFERENCE_HELP, no_args),
     read(ATTACHMENTS_LIST, ATTACHMENTS_LIST_HELP, no_args),
@@ -3402,7 +3430,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("join_geometry", "Plan: join, unjoin or cut the geometry of two elements.", join_geometry).plan_item().with_effect(Effect::Overwrites),
     propose("rename_view", "Plan: rename a section or elevation.", rename_view).plan_item().with_effect(Effect::Overwrites),
     propose("convert_meshes", "Plan: turn imported meshes into native elements by their best fit; the rest stay meshes.", convert_meshes).plan_item().with_effect(Effect::Overwrites),
-    propose(CREATE_VIEWS, CREATE_VIEWS_HELP, create_views).plan_item(),
+    propose(CREATE_VIEWS, CREATE_VIEWS_HELP, create_views).plan_item().at_version(2),
     propose("set_value_source", "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment, or lock alone; lock with refs locks one parameter on many elements. In a family text use the source statement instead.", set_value_source).plan_item().at_version(3).with_effect(Effect::Overwrites),
     propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item().at_version(4),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(3),
@@ -4116,12 +4144,14 @@ mod tests {
         "query_spatial",
         "measure",
         "measure_list",
+        "site_context",
         "build_state",
         "measure_eval",
         "list_versions",
         "compare_versions",
         "restore_version",
         "save_version",
+        "run_modal_analysis",
         "scope_get",
         "get_reference",
         "attachments_list",
@@ -4153,6 +4183,7 @@ mod tests {
         "family_reference",
         "history_recent",
         "export_dwg",
+        "family_export",
     ];
     const CONTRACT_WRITES: &[&str] = &[
         "distribute_openings",
@@ -4478,9 +4509,18 @@ mod tests {
         ok("save_version", json!({ "name": "B", "id": 1_800_000_000_000_i64, "branch_to": "b.ddc" }));
         bad("save_version", json!({ "author": "A" }));
         bad("save_version", json!({ "name": "x".repeat(121) }));
+        ok("run_modal_analysis", json!({}));
+        ok("run_modal_analysis", json!({ "mode": 3 }));
+        bad("run_modal_analysis", json!({ "mode": 0 }));
+        bad("run_modal_analysis", json!({ "mode": 7 }));
+        bad("run_modal_analysis", json!({ "modes": 2 }));
         ok("export_dwg", json!({ "sheets": ["A-101", "A-102"], "path": "out/plans.dwg" }));
         bad("export_dwg", json!({ "sheets": "A-101" }));
         bad("export_dwg", json!({ "path": 5 }));
+        ok("family_export", json!({ "name": "Valve" }));
+        ok("family_export", json!({ "name": "Valve", "type": "DN50", "format": "step", "path": "out/valve.step" }));
+        bad("family_export", json!({}));
+        bad("family_export", json!({ "name": "Valve", "format": "obj" }));
         ok("render_plan", json!({ "level": "Level 1", "region": [0, 0, 8, 6], "scale": 40 }));
         ok("render_plan", json!({ "level": 3 }));
         ok("render_3d", json!({ "target": { "refs": ["wall:12"] }, "camera": { "preset": "iso" }, "max_px": 800 }));

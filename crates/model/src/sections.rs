@@ -325,6 +325,34 @@ struct ViewBodies {
     structural: Vec<(&'static str, i64, ddc_geom::mesh::Mesh)>,
 }
 
+impl Stock {
+    /// The stock of only the elements in `only`.
+    fn only(&self, only: &std::collections::BTreeSet<crate::ElKey>) -> Stock {
+        let has = |t: &str, id: i64| only.contains(&(t.to_string(), id));
+        let keep: Vec<usize> = (0..self.sc.prisms.len()).filter(|&k| has(self.sc.meta[k].2, self.sc.meta[k].0)).collect();
+        let sc = Scene {
+            prisms: keep.iter().map(|&k| self.sc.prisms[k].clone()).collect(),
+            arcs: keep.iter().filter_map(|&k| self.sc.arcs.get(k).cloned()).collect(),
+            meta: keep.iter().map(|&k| self.sc.meta[k].clone()).collect(),
+            levels: self.sc.levels.clone(),
+            rooms: vec![],
+        };
+        let bodies = |v: &Vec<(&'static str, i64, String, ddc_geom::mesh::Mesh)>| v.iter().filter(|b| has(b.0, b.1)).cloned().collect();
+        Stock {
+            sc,
+            stairs: bodies(&self.stairs),
+            plants: bodies(&self.plants),
+            stored: self.stored.iter().filter(|s| has("mesh", s.0)).cloned().collect(),
+            solids: self.solids.iter().filter(|s| has("solid", s.0)).cloned().collect(),
+            bodies: ViewBodies {
+                parts: self.bodies.parts.iter().filter(|p| has(p.0, p.1)).cloned().collect(),
+                structural: self.bodies.structural.iter().filter(|b| has(b.0, b.1)).cloned().collect(),
+            },
+            site: self.site.iter().filter(|s| has(s.0, s.1)).copied().collect(),
+        }
+    }
+}
+
 impl Model {
     /// The [`Stock`] of the model as it stands, gathered once per model state.
     fn view_stock(&self) -> Result<std::sync::Arc<Stock>, Error> {
@@ -570,6 +598,14 @@ impl Model {
         Ok(())
     }
 
+    /// The saved section/elevation `id` built from only the elements in `only`, without the
+    /// building's annotations.
+    pub fn draw_view_def_only(&self, id: i64, grids: &[GridAxis], only: &std::collections::BTreeSet<crate::ElKey>) -> Result<PlanView, Error> {
+        let mut v = self.section_view_only(&self.view_def(id)?, grids, only)?;
+        self.hide_in_drawing(crate::phases::ViewKey::Section(id), &mut v.prims)?;
+        Ok(v)
+    }
+
     /// The view of a saved section/elevation.
     pub fn draw_view_def(&self, id: i64, grids: &[GridAxis]) -> Result<PlanView, Error> {
         let mut v = self.section_view(&self.view_def(id)?, grids)?;
@@ -615,6 +651,16 @@ impl Model {
     /// [`Model::section_view`] with at most `cap` triangles of meshes and solids in the
     /// hidden-line pass.
     fn section_view_within(&self, spec: &SectionSpec, grids: &[GridAxis], cap: usize) -> Result<PlanView, Error> {
+        self.section_view_of(spec, grids, cap, None)
+    }
+
+    /// [`Self::section_view`] built anew from only the elements in `only`: the others neither
+    /// show nor hide anything, so what the chosen ones hide of each other is right.
+    pub fn section_view_only(&self, spec: &SectionSpec, grids: &[GridAxis], only: &std::collections::BTreeSet<crate::ElKey>) -> Result<PlanView, Error> {
+        self.section_view_of(spec, grids, crate::mesh_edit::VIEW_TRIS, Some(only))
+    }
+
+    fn section_view_of(&self, spec: &SectionSpec, grids: &[GridAxis], cap: usize, only: Option<&std::collections::BTreeSet<crate::ElKey>>) -> Result<PlanView, Error> {
         check(spec)?;
         // the model's axes replace the passed ones (auto-axes from walls)
         let own;
@@ -624,8 +670,16 @@ impl Model {
         } else {
             grids
         };
-        let stock = self.view_stock()?;
-        let Stock { sc, stairs, plants, stored, solids, bodies: vb, site } = &*stock;
+        let all = self.view_stock()?;
+        let kept;
+        let stock: &Stock = match only {
+            Some(o) => {
+                kept = all.only(o);
+                &kept
+            }
+            None => &all,
+        };
+        let Stock { sc, stairs, plants, stored, solids, bodies: vb, site } = stock;
         let (a, b) = (v2(spec.a.0, spec.a.1), v2(spec.b.0, spec.b.1));
         let u = (b - a) * (1.0 / (b - a).len());
         let is_cut = spec.kind == ViewKind::Section;
@@ -695,7 +749,7 @@ impl Model {
                 }
             }
         }
-        if is_cut {
+        if is_cut && only.is_none() {
             for (el, material, ring) in self.topo_section_cuts(a, u, (b - a).len())? {
                 ring.iter().for_each(|&p| grow(p));
                 prims.push(ViewPrim::SectionCut {
@@ -751,12 +805,14 @@ impl Model {
         self.cut_section_prims(&mut prims, a, u, fr.far.unwrap_or(f64::INFINITY), is_cut, &mut grow, vb, occ)?;
         let depth = spec.far_clip.then_some(spec.depth);
         // a network with a graph error does not break the view: shown without it, but with a message
-        let mep = self
-            .mep_section_seen(a, u, depth, is_cut, occ)
-            .unwrap_or_else(|e| {
+        let mep = if only.is_some() {
+            vec![]
+        } else {
+            self.mep_section_seen(a, u, depth, is_cut, occ).unwrap_or_else(|e| {
                 eprintln!("section: MEP skipped: {e}");
                 vec![]
-            });
+            })
+        };
         for q in mep {
             match &q {
                 ViewPrim::SectionCut { rings, .. } => {
@@ -773,7 +829,7 @@ impl Model {
         let (sp, spts) = crate::solids::section_prims(solids, occ, a, u, fr.far, is_cut);
         spts.into_iter().for_each(&mut grow);
         prims.extend(sp);
-        let (rp, rpts) = self.rebar_section_prims(a, u, fr.far, is_cut)?;
+        let (rp, rpts) = if only.is_some() { (vec![], vec![]) } else { self.rebar_section_prims(a, u, fr.far, is_cut)? };
         rpts.into_iter().for_each(&mut grow);
         prims.extend(rp);
         if is_cut {

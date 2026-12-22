@@ -513,7 +513,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         projinfo::name(&info),
         &[obj_type, long_name, phase, list(&[ctx]), r(units)],
     );
-    projinfo::pset(&mut c, project, &info);
+    projinfo::pset(&mut c, project, &info, &crate::site::web::export_credit(model));
     projinfo::review_pset(&mut c, project, model);
     let addr = projinfo::address(&mut c, &info);
 

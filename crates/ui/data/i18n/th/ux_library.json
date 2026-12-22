@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "เปิดไฟล์แฟมิลี (.fam, .ddcf) ตรวจสอบ แล้วเพิ่มลงในไลบรารีของฉัน",
  "ux_library.from_file_off": "ที่นี่ไม่มีโฟลเดอร์ไลบรารี: โหลดไฟล์แฟมิลีได้ในแอปเดสก์ท็อป",
  "ux_library.file_filter": "ไฟล์แฟมิลี",
+ "ux_library.part_filter": "ชิ้นส่วน 3D (STEP, glTF, OBJ)",
  "ux_library.file_title": "โหลดไฟล์แฟมิลี",
  "ux_library.preview": "ตัวอย่างของ {file} · แฟมิลี: {n}",
  "ux_library.add": "เพิ่มลงในไลบรารีของฉัน",

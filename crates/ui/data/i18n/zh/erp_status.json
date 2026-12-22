@@ -32,5 +32,6 @@
  "erp_status.under_construction": "在建",
  "erp_status.future": "尚未开始",
  "erp.err.queued": "无法连接 ERP。该修订已保留,并将在下次发送时优先发送。",
- "erp.err.queue_conflict": "一个等待中的修订基于较旧的 ERP 修订创建,未被发送。它保留在队列文件夹中;请从当前模型重新发送。"
+ "erp.err.queue_conflict": "一个等待中的修订基于较旧的 ERP 修订创建,未被发送。它保留在队列文件夹中;请从当前模型重新发送。",
+ "erp.no_qto": "工程量未发送：此 ERP 尚不接受工程量"
 }

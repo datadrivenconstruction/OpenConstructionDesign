@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "یک فایل خانواده (.fam، .ddcf) را باز کنید، بررسی کنید و به کتابخانهٔ من بیفزایید",
  "ux_library.from_file_off": "اینجا پوشهٔ کتابخانه وجود ندارد: فایل‌های خانواده در برنامهٔ رومیزی بارگذاری می‌شوند",
  "ux_library.file_filter": "فایل‌های خانواده",
+ "ux_library.part_filter": "قطعات سه‌بعدی (STEP، glTF، OBJ)",
  "ux_library.file_title": "بارگذاری فایل خانواده",
  "ux_library.preview": "پیش‌نمایش {file} · خانواده‌ها: {n}",
  "ux_library.add": "افزودن به کتابخانهٔ من",

@@ -32,5 +32,6 @@
  "erp_status.under_construction": "Under opførelse",
  "erp_status.future": "Endnu ikke påbegyndt",
  "erp.err.queued": "Ingen forbindelse til ERP. Revisionen gemmes og sendes først ved næste afsendelse.",
- "erp.err.queue_conflict": "En ventende revision blev bygget på en ældre ERP-revision og blev ikke sendt. Den ligger i kømappen; send igen fra den aktuelle model."
+ "erp.err.queue_conflict": "En ventende revision blev bygget på en ældre ERP-revision og blev ikke sendt. Den ligger i kømappen; send igen fra den aktuelle model.",
+ "erp.no_qto": "Mængder blev ikke sendt: dette ERP tager endnu ikke imod dem"
 }

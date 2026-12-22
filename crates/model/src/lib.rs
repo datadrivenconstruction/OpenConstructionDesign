@@ -120,6 +120,7 @@ pub mod sql_count {
 mod ai_audit;
 mod gid_gen;
 mod ai_revert;
+mod assembly;
 /// Tool refusal by path: root `Refusal` is the AI revert one, `Fix` the checks one.
 pub mod refusal;
 mod ai_option;
@@ -297,6 +298,7 @@ mod struct_xf;
 mod struct_views;
 mod structure;
 mod topo;
+mod site_ctx;
 pub mod true_north;
 mod type_catalog;
 pub mod type_pick;
@@ -669,8 +671,9 @@ pub use sections::{compass_elevations_around, SectionSpec, ViewKind, COMPASS};
 pub use shafts::{CeilingSpec, ShaftCut, ShaftSpec};
 pub use field_err::FieldErr;
 pub use stage_err::StageErr;
+pub use assembly::PartQty;
 pub use sheets::{
-    increment_number, DsetApplied, DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport,
+    increment_number, ASSEMBLY_FIELD, DsetApplied, DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport,
     DSET_CONTENT, DSET_FIELD, DSET_LEVELS, DSET_SCOPE, DSET_SET, MarkPrefix, PENS_FIELD, Revision, SchedulePlace, ScheduleSplit,
     SheetDef, SheetErr,
     SheetKind,
@@ -704,6 +707,7 @@ pub use gridshell::{
 };
 pub use member_cross::{segment_nearest, Crossing};
 pub use structure::{standard_member_type, standard_slab_type, BeamJoin, BeamSpec, ColumnSpec, MemberQuantity};
+pub use site_ctx::{SiteLayerInfo, SiteLayerNew, MAX_LAYER_BYTES};
 pub use topo::{
     crs_code_valid, fill_site_in_batch, suggest_utm, GeoEdit, PadReport, PadSpec, SiteProps, TopoBuilt,
     TopoPiece, TopoRegion, TopoSpec,

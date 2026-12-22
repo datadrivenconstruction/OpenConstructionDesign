@@ -318,6 +318,13 @@ pub enum FromWorker {
         n: usize,
         path: Option<String>,
     },
+    /// A family offered as a 3D file: name, type, extension (glb, step, stp), the file name.
+    FamilyExportOffer {
+        name: String,
+        ty: Option<String>,
+        ext: String,
+        path: Option<String>,
+    },
     /// Text documents offered as one PDF: their keys.
     DocsOffer {
         keys: Vec<String>,
@@ -447,6 +454,13 @@ pub enum UiEvent {
         n: usize,
         path: Option<String>,
     },
+    /// A family offered as a 3D file: name, type, extension (glb, step, stp), the file name.
+    FamilyExportOffer {
+        name: String,
+        ty: Option<String>,
+        ext: String,
+        path: Option<String>,
+    },
     /// Text documents offered as one PDF: their keys.
     DocsOffer {
         keys: Vec<String>,
@@ -528,6 +542,7 @@ fn handler(name: &str) -> Option<Handler> {
         .chain(super::plant_tools::HANDLERS.iter())
         .chain(super::station_tool::HANDLERS.iter())
         .chain(super::version_tools::HANDLERS.iter())
+        .chain(super::modal_tool::HANDLERS.iter())
         .find(|h| h.0 == name)
         .map(|h| h.1)
 }
@@ -4080,6 +4095,9 @@ impl UiSession {
             FromWorker::DwgOffer { numbers, n, path } => {
                 self.events.push_back(UiEvent::DwgOffer { numbers, n, path })
             }
+            FromWorker::FamilyExportOffer { name, ty, ext, path } => {
+                self.events.push_back(UiEvent::FamilyExportOffer { name, ty, ext, path })
+            }
             FromWorker::DocsOffer { keys, titles } => self.events.push_back(UiEvent::DocsOffer { keys, titles }),
             FromWorker::View(cmd) => self.events.push_back(UiEvent::View(cmd)),
             FromWorker::Found(f) => self.events.push_back(UiEvent::Found(f)),
@@ -4490,6 +4508,8 @@ mod opening_type_name_tests;
 
 #[cfg(test)]
 mod qto_e2e_tests;
+#[cfg(test)]
+mod modal_tool_tests;
 
 #[cfg(test)]
 mod tool_error_tests {

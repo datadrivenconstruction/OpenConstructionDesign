@@ -32,5 +32,6 @@
  "erp_status.under_construction": "Rakenteilla",
  "erp_status.future": "Ei vielä aloitettu",
  "erp.err.queued": "Ei yhteyttä ERP:hen. Versio säilyy ja lähtee ensimmäisenä seuraavassa lähetyksessä.",
- "erp.err.queue_conflict": "Odottava versio oli tehty vanhemman ERP-version pohjalta, eikä sitä lähetetty. Se pysyy jonokansiossa; lähetä uudelleen nykyisestä mallista."
+ "erp.err.queue_conflict": "Odottava versio oli tehty vanhemman ERP-version pohjalta, eikä sitä lähetetty. Se pysyy jonokansiossa; lähetä uudelleen nykyisestä mallista.",
+ "erp.no_qto": "Määriä ei lähetetty: tämä ERP ei vielä ota niitä vastaan"
 }

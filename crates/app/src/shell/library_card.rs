@@ -620,7 +620,7 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], e: 
             lib.place = what;
         }
         let dl = kit::secondary_button(ui, cat.t("complib.card.download"));
-        if dl.on_hover_text(cat.t("complib.card.download_tip")).clicked() {
+        if dl.on_hover_text(cat.t("complib.card.download_tip_3d")).clicked() {
             lib.download = Some((f.name.clone(), e.def.clone()));
         }
     });

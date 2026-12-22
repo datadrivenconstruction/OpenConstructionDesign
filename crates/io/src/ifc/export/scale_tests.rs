@@ -178,22 +178,29 @@ fn global_ids_are_normalised_and_other_text_is_kept() {
     assert_eq!(normalise("#1=IFCLABEL('Grüße');"), "#1=IFCLABEL('Grüße');");
 }
 
+/// The writer as the header named it when the hashes were taken: a release changes only this name.
+const PINNED_WRITER: &str = "DDC OpenConstructionDesign 2.0.8";
+
 /// Lines, bytes, hash of the normalised lines in order, and an order-free hash of the export of `m`.
 fn digest(m: &Model, n: i64) -> (u64, u64, String, u64) {
     use sha2::{Digest, Sha256};
     use std::io::BufRead;
     let path = std::env::temp_dir().join(format!("ddc_ifc_digest_{}_{n}.ifc", std::process::id()));
     crate::ifc::export_ifc_file(m, &path, "digest.ifc", None).unwrap();
+    let writer = format!("{} {}", crate::ifc::step::SOFTWARE, crate::ifc::step::VERSION);
     let (mut ordered, mut multiset, mut lines) = (Sha256::new(), 0u64, 0u64);
+    let mut bytes = std::fs::metadata(&path).unwrap().len();
     for l in std::io::BufReader::new(std::fs::File::open(&path).unwrap()).lines() {
-        let l = normalise(&l.unwrap());
+        let l = l.unwrap();
+        let named = l.matches(writer.as_str()).count() as u64;
+        bytes = bytes + named * PINNED_WRITER.len() as u64 - named * writer.len() as u64;
+        let l = normalise(&l.replace(&writer, PINNED_WRITER));
         ordered.update(l.as_bytes());
         ordered.update(b"\n");
         let h = Sha256::digest(l.as_bytes());
         multiset = multiset.wrapping_add(u64::from_le_bytes(h[..8].try_into().unwrap()));
         lines += 1;
     }
-    let bytes = std::fs::metadata(&path).unwrap().len();
     let _ = std::fs::remove_file(&path);
     let ordered: String = ordered.finalize().iter().take(8).map(|b| format!("{b:02x}")).collect();
     (lines, bytes, ordered, multiset)

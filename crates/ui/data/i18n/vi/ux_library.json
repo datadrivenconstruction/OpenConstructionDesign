@@ -3,6 +3,7 @@
  "ux_library.from_file_tip": "Mở tệp family (.fam, .ddcf), kiểm tra và thêm vào Thư viện của tôi",
  "ux_library.from_file_off": "Không có thư mục thư viện ở đây: tệp family được tải trong ứng dụng máy tính",
  "ux_library.file_filter": "Tệp family",
+ "ux_library.part_filter": "Chi tiết 3D (STEP, glTF, OBJ)",
  "ux_library.file_title": "Tải tệp family",
  "ux_library.preview": "Xem trước {file} · số family: {n}",
  "ux_library.add": "Thêm vào Thư viện của tôi",
