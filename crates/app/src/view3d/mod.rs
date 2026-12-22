@@ -18,6 +18,8 @@ pub mod scene;
 pub mod section_plane;
 pub mod settle;
 #[cfg(test)]
+mod cut_tests;
+#[cfg(test)]
 mod tests;
 
 use crate::editor::Sel;

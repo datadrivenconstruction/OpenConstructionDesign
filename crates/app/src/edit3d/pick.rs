@@ -1444,6 +1444,37 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_window_inside_a_cut_takes_what_the_cut_crosses() {
+        // a wall 6 m along X, the section box keeps its first two metres
+        let wall = Target::new(Cat::Column, 1);
+        let gone = Target::new(Cat::Column, 2);
+        let b = Bodies::from_list(vec![
+            cube(wall, Vec3::new(3.0, 0.0, 0.0), 6.0),
+            cube(gone, Vec3::new(20.0, 0.0, 0.0), 1.0),
+        ]);
+        let s = Scene::default();
+        let q = Query {
+            clip: Some(Aabb {
+                min: Vec3::splat(-8.0),
+                max: Vec3::new(2.0, 8.0, 8.0),
+            }),
+            ..ALL
+        };
+        let cam = Cam::from_matrix(
+            ddc_render::glam::Mat4::orthographic_rh(-40.0, 40.0, -40.0, 40.0, 0.1, 100.0)
+                * ddc_render::glam::Mat4::look_at_rh(Vec3::new(0.0, 0.0, 50.0), Vec3::ZERO, Vec3::Y),
+            Vec3::new(0.0, 0.0, 50.0),
+            Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(800.0, 800.0)),
+        );
+        // 10 px per metre from the centre: the window ends at x = 4 m, past the cut
+        let window = Rect::from_min_max(pos2(300.0, 200.0), pos2(440.0, 600.0));
+        assert_eq!(b.in_box_in(&s, &cam, window, false, &q), vec![wall]);
+        // wholly beyond the cut: not picked by crossing either
+        let beyond = Rect::from_min_max(pos2(430.0, 200.0), pos2(800.0, 600.0));
+        assert!(b.in_box_in(&s, &cam, beyond, true, &q).is_empty());
+    }
+
+    #[test]
     fn crossing_box_skips_rooms_and_feature_falls_back_for_huge_bodies() {
         let room = Target::new(Cat::Room, 1);
         let b = Bodies::from_list(vec![cube(room, Vec3::ZERO, 1.0)]);
