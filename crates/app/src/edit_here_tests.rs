@@ -77,10 +77,26 @@ fn a_double_click_on_a_floor_opens_its_boundary() {
     r.clicks(p, 1);
     assert_eq!(r.a.ed.selection, vec![Sel::Slab(slab)], "one click selects the floor");
     assert_eq!(host(&r), None, "one click edits nothing");
-    // the second click of the pair; a third press would land in the sketch it has just opened
-    r.clicks(p, 1);
+    r.clicks(p, 2);
     assert_eq!(host(&r), Some(SketchHost::Slab(slab)), "the double click opens the boundary");
     assert_eq!(r.a.ed.sketch.as_ref().unwrap().sketch.curves.len(), 4);
+}
+
+/// A person double clicks a floor that is not picked yet: two presses, the sketch is open after
+/// the second release and stays open (nothing is pressed after it).
+#[test]
+fn a_plain_double_click_on_a_floor_opens_its_boundary_and_keeps_it_open() {
+    let mut r = Rig::new();
+    let slab = r.ids["slab"];
+    let p = r.at(23.0, 3.0);
+    assert_eq!(host(&r), None);
+    r.clicks(p, 2);
+    assert_eq!(r.a.ed.selection, vec![Sel::Slab(slab)], "the pair picks the floor");
+    assert_eq!(host(&r), Some(SketchHost::Slab(slab)), "and opens its boundary");
+    for _ in 0..6 {
+        r.frame(vec![]);
+    }
+    assert_eq!(host(&r), Some(SketchHost::Slab(slab)), "the sketch stays open");
 }
 
 /// A second double click inside the sketch does not restart it.
