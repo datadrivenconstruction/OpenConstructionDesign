@@ -66,6 +66,7 @@ pub fn spec_of(
             ortho: cam.ortho,
         },
         section_box: section.map(|b| (lift(b.min), lift(b.max))),
+        plane: None,
         caps: nav.caps,
         style: nav.style.key().to_string(),
         hidden,
@@ -132,6 +133,20 @@ pub fn apply_spec(
         .collect()
 }
 
+/// The view as it is now, under `name`.
+fn current_spec(a: &EditorApp, name: &str) -> View3dSpec {
+    let mut s = spec_of(
+        name,
+        &a.view.camera,
+        a.view.section_box,
+        &a.view.nav,
+        shown_hidden(a),
+        a.ed.elevation,
+    );
+    s.plane = super::section_plane::active(&a.view).map(|f| (f.axis, f.hi));
+    s
+}
+
 /// A model edit as a single editor undo step.
 fn op(
     f: impl Fn(&mut ddc_model::Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static,
@@ -163,17 +178,9 @@ fn shown_hidden(a: &EditorApp) -> Vec<Sel> {
 
 /// Saved-view action (from the overlay or a command).
 pub fn apply(a: &mut EditorApp, act: Action) {
-    let e = a.ed.elevation;
     match act {
         Action::Save(name) => {
-            let s = spec_of(
-                &name,
-                &a.view.camera,
-                a.view.section_box,
-                &a.view.nav,
-                shown_hidden(a),
-                e,
-            );
+            let s = current_spec(a, &name);
             match a.ed.run_op(op(move |m| m.add_view3d(&s).map(|_| ()))) {
                 Ok(()) => {
                     a.view.nav.current =
@@ -195,14 +202,7 @@ pub fn apply(a: &mut EditorApp, act: Action) {
                 .find(|v| v.0 == id)
                 .map(|v| v.1.clone())
                 .unwrap_or_default();
-            let s = spec_of(
-                &name,
-                &a.view.camera,
-                a.view.section_box,
-                &a.view.nav,
-                shown_hidden(a),
-                e,
-            );
+            let s = current_spec(a, &name);
             match a.ed.run_op(op(move |m| m.update_view3d(id, &s))) {
                 Ok(()) => {
                     a.view.nav.current = Some(id);
@@ -247,6 +247,15 @@ pub fn apply(a: &mut EditorApp, act: Action) {
                 &mut a.view.nav,
                 e,
             );
+            a.view.section_plane =
+                s.plane
+                    .zip(a.view.section_box)
+                    .map(|((axis, hi), frame)| super::section_plane::Cut {
+                        face: super::boxdrag::Face { axis, hi },
+                        frame,
+                        saved: None,
+                    });
+            a.view.boxed.clear();
             // the view's own set: what is hidden on the plan is neither lost nor replaced
             a.view.nav.set_view_hidden(hidden.into_iter().collect());
             a.view.nav.current = Some(id);

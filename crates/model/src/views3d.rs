@@ -52,6 +52,9 @@ pub struct View3dSpec {
     pub camera: View3dCamera,
     /// Clipping box (min, max), m, in model coordinates.
     pub section_box: Option<([f64; 3], [f64; 3])>,
+    /// The box is a section plane: its one cut face, as (axis, upper face). Older programs skip
+    /// it and show the box.
+    pub plane: Option<(usize, bool)>,
     /// Section fill by the box.
     pub caps: bool,
     /// Visual style key (`shaded`, `consistent`, `hidden_line`, `wireframe`, `xray`).
@@ -87,6 +90,9 @@ impl View3dSpec {
         if let Some((a, b)) = self.section_box {
             o["box"] = json!({ "min": a, "max": b });
         }
+        if let Some((axis, hi)) = self.plane {
+            o["plane"] = json!({ "axis": axis, "hi": hi });
+        }
         if let Some((l, off)) = self.level {
             o["level"] = json!({ "id": l, "offset": off });
         }
@@ -115,6 +121,10 @@ impl View3dSpec {
             (Some(a), Some(b)) => Some((a, b)),
             _ => None,
         };
+        let plane = j["plane"]["axis"]
+            .as_u64()
+            .filter(|a| *a < 3 && section_box.is_some())
+            .map(|a| (a as usize, j["plane"]["hi"].as_bool().unwrap_or(false)));
         let hidden = j["hidden"]
             .as_array()
             .map(|a| {
@@ -144,6 +154,7 @@ impl View3dSpec {
             name: name.to_string(),
             camera,
             section_box,
+            plane,
             caps: j["caps"].as_bool().unwrap_or(true),
             style: j["style"].as_str().unwrap_or("shaded").to_string(),
             hidden,
@@ -371,6 +382,7 @@ mod tests {
                 ortho: true,
             },
             section_box: Some(([-1.0, -2.0, -0.3], [10.0, 8.5, 1.2])),
+            plane: Some((2, true)),
             caps: true,
             style: "hidden_line".into(),
             hidden: vec![("wall".into(), 7), ("slab".into(), 3)],
@@ -396,6 +408,7 @@ mod tests {
         assert_eq!(View3dSpec::from_json(&s.name, &s.to_json()).unwrap(), s);
         let mut t = spec();
         t.section_box = None;
+        t.plane = None;
         t.level = None;
         t.hidden.clear();
         assert_eq!(View3dSpec::from_json(&t.name, &t.to_json()).unwrap(), t);

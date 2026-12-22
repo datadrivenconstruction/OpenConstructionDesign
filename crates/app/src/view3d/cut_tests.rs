@@ -3,6 +3,7 @@
 //! Control of the 3D cut through the commands: undo, redo and saved views.
 
 use super::boxdrag::sync_undo;
+use super::Action;
 use crate::editor::Editor;
 use crate::shell::EditorApp;
 use ddc_render::glam::Vec3;
@@ -67,4 +68,38 @@ fn every_command_that_changes_the_cut_is_one_undo_step() {
     undo_round_trip(&mut a, "view.section_plane");
     undo_round_trip(&mut a, "view.section_box");
     undo_round_trip(&mut a, "view.level_3d");
+}
+
+/// Saves the view as it is, changes the cut and opens the saved view again.
+fn save_change_restore(a: &mut EditorApp, change: impl FnOnce(&mut EditorApp)) {
+    super::saved::apply(a, Action::Save("cut".into()));
+    let id = a.ed.model.view3ds().unwrap().last().unwrap().0;
+    change(a);
+    super::saved::apply(a, Action::Restore(id));
+}
+
+#[test]
+fn a_saved_section_plane_comes_back_as_a_plane() {
+    let mut a = app();
+    assert!(a.run("view.section_plane"));
+    let face = super::section_plane::active(&a.view).expect("plane on");
+    let bx = a.view.section_box;
+    save_change_restore(&mut a, |a| {
+        a.view.section_box = None;
+        a.view.section_plane = None;
+    });
+    assert_eq!(super::section_plane::active(&a.view), Some(face));
+    assert_eq!(a.view.section_box, bx);
+    // a saved box stays a box, whatever was on the view before
+    a.view.section_plane = None;
+    let boxed = Aabb {
+        min: Vec3::splat(1.0),
+        max: Vec3::splat(2.0),
+    };
+    a.view.section_box = Some(boxed);
+    save_change_restore(&mut a, |a| {
+        assert!(a.run("view.section_plane"));
+    });
+    assert_eq!(super::section_plane::active(&a.view), None);
+    assert_eq!(a.view.section_box, Some(boxed));
 }
