@@ -33,6 +33,8 @@
  "v3d.box.min": "От (X, Y, Z)",
  "v3d.box.max": "До (X, Y, Z)",
  "v3d.box.caps": "Запълни срезовете",
+ "v3d.caps.unfilled": "Незапълнени в разреза: {n}",
+ "v3d.caps.unfilled_tip": "Изберете елементите, чийто разрез не можа да бъде запълнен",
  "v3d.box.sel": "От избраното",
  "v3d.box.off": "Изключи",
  "v3d.box.level": "Отрежи над ниво",
@@ -79,7 +81,5 @@
  "v3d.render.bloom": "Сияние около отблясъците",
  "v3d.render.quality": "Качество",
  "v3d.render.fast": "Бързо",
- "v3d.render.high": "Високо",
- "v3d.caps.unfilled": "Незапълнени в разреза: {n}",
- "v3d.caps.unfilled_tip": "Изберете елементите, чийто разрез не можа да бъде запълнен"
+ "v3d.render.high": "Високо"
 }

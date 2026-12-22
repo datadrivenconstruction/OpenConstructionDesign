@@ -33,6 +33,8 @@
  "v3d.box.min": "Ettől (X, Y, Z)",
  "v3d.box.max": "Eddig (X, Y, Z)",
  "v3d.box.caps": "Metszetfelületek kitöltése",
+ "v3d.caps.unfilled": "A metszetben kitöltetlen: {n}",
+ "v3d.caps.unfilled_tip": "Azon elemek kijelölése, amelyek metszetét nem sikerült kitölteni",
  "v3d.box.sel": "Kijelöléstől",
  "v3d.box.off": "Kikapcsolás",
  "v3d.box.level": "Vágás a szint felett",
@@ -79,7 +81,5 @@
  "v3d.render.bloom": "Ragyogás a csúcsfények körül",
  "v3d.render.quality": "Minőség",
  "v3d.render.fast": "Gyors",
- "v3d.render.high": "Magas",
- "v3d.caps.unfilled": "A metszetben kitöltetlen: {n}",
- "v3d.caps.unfilled_tip": "Azon elemek kijelölése, amelyek metszetét nem sikerült kitölteni"
+ "v3d.render.high": "Magas"
 }

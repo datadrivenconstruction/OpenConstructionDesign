@@ -33,6 +33,8 @@
  "v3d.box.min": "จาก (X, Y, Z)",
  "v3d.box.max": "ถึง (X, Y, Z)",
  "v3d.box.caps": "เติมส่วนที่ตัด",
+ "v3d.caps.unfilled": "ไม่ได้เติมสีในหน้าตัด: {n}",
+ "v3d.caps.unfilled_tip": "เลือกชิ้นส่วนที่เติมสีหน้าตัดไม่ได้",
  "v3d.box.sel": "จากที่เลือก",
  "v3d.box.off": "ปิด",
  "v3d.box.level": "ตัดเหนือระดับ",
@@ -79,7 +81,5 @@
  "v3d.render.bloom": "แสงเรืองรอบจุดสว่าง",
  "v3d.render.quality": "คุณภาพ",
  "v3d.render.fast": "เร็ว",
- "v3d.render.high": "สูง",
- "v3d.caps.unfilled": "ไม่ได้เติมสีในหน้าตัด: {n}",
- "v3d.caps.unfilled_tip": "เลือกชิ้นส่วนที่เติมสีหน้าตัดไม่ได้"
+ "v3d.render.high": "สูง"
 }

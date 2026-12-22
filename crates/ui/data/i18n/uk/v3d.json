@@ -33,6 +33,8 @@
  "v3d.box.min": "Від (X, Y, Z)",
  "v3d.box.max": "До (X, Y, Z)",
  "v3d.box.caps": "Заливка перерізів",
+ "v3d.caps.unfilled": "Не залито в розрізі: {n}",
+ "v3d.caps.unfilled_tip": "Вибрати елементи, розріз яких не вдалося залити",
  "v3d.box.sel": "За виділенням",
  "v3d.box.off": "Вимкнути",
  "v3d.box.level": "Обрізати вище рівня",
@@ -79,7 +81,5 @@
  "v3d.render.bloom": "Сяйво навколо відблисків",
  "v3d.render.quality": "Якість",
  "v3d.render.fast": "Швидко",
- "v3d.render.high": "Висока",
- "v3d.caps.unfilled": "Не залито в розрізі: {n}",
- "v3d.caps.unfilled_tip": "Вибрати елементи, розріз яких не вдалося залити"
+ "v3d.render.high": "Висока"
 }
