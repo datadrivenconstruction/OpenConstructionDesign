@@ -30,6 +30,9 @@ use crate::ui_kit::Tokens;
 use crate::units::Units;
 
 mod assembly;
+mod dirty;
+#[cfg(test)]
+mod dirty_tests;
 mod dset;
 #[cfg(test)]
 mod dset_tests;
@@ -106,6 +109,10 @@ pub struct Sheets {
     pub active: Option<i64>,
     opened: bool,
     cam: Option<(i64, [f64; 2], f32)>,
+    /// Which edits change the shown sheet: its picture key moves only for those.
+    track: dirty::Track,
+    /// Layouts of a sheet made so far (tests).
+    layouts: u32,
     /// Key: (sheet, revision, units, document language).
     cache: Option<(i64, (u64, u64), Units, Lang, Rc<Composed>)>,
     /// Canvas picture built off the UI thread: (sheet, revision, units, language).
@@ -464,13 +471,14 @@ pub fn doc_pdf(ed: &Editor, ids: &[i64]) -> Result<Vec<u8>, String> {
 }
 
 fn composed(st: &mut Sheets, ed: &Editor, id: i64) -> Result<Rc<Composed>, String> {
-    let key = ed.cache_key();
+    let key = st.track.key(ed, id);
     let lang = doc_lang(&ed.model);
     if let Some((s, r, u, l, c)) = &st.cache {
         if *s == id && *r == key && *u == ed.tool.units && *l == lang {
             return Ok(c.clone());
         }
     }
+    st.layouts += 1;
     let c = with_ctx_in(ed, lang, None, None, None, |ctx| {
         io::compose_sheet(&ed.model, id, ctx)
     })
@@ -508,15 +516,17 @@ fn composed_live(
     repaint: &egui::Context,
 ) -> Result<Option<Arc<Composed>>, String> {
     let lang = doc_lang(&ed.model);
-    let key = (id, ed.cache_key(), ed.tool.units, lang);
+    let key = (id, st.track.key(ed, id), ed.tool.units, lang);
     st.bg.poll();
     let same_sheet = st.bg.shown().is_some_and(|s| s.key.0 == id && s.key.2 == key.2 && s.key.3 == lang);
     if !same_sheet && !(ed.bg && ed.large_model()) {
+        st.layouts += 1;
         let c = with_ctx_in(ed, lang, None, None, None, |ctx| io::compose_sheet(&ed.model, id, ctx))
             .map_err(|e| e.0)?;
         return Ok(Some(st.bg.put(key, c)));
     }
     if st.bg.wanted() != Some(&key) {
+        st.layouts += 1;
         let copy = ed.model.worker_copy().map_err(|e| e.to_string())?;
         // schedules need the editor: their tables are made here, the drawing on the worker
         let mut tables = std::collections::HashMap::new();
