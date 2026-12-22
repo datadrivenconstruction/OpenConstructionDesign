@@ -423,18 +423,24 @@ impl Model {
 struct Sum(u64);
 
 impl Sum {
+    const MUL: u64 = 0x9E37_79B1_85EB_CA87;
+
     fn word(&mut self, w: u64) {
-        self.0 = (self.0 ^ w).wrapping_mul(0x9E37_79B1_85EB_CA87);
+        self.0 = (self.0 ^ w).wrapping_mul(Self::MUL);
         self.0 ^= self.0 >> 32;
     }
 
     fn bytes(&mut self, b: &[u8]) {
         self.word(b.len() as u64);
-        let mut chunks = b.chunks_exact(8);
-        for c in &mut chunks {
-            self.word(u64::from_le_bytes(c.try_into().unwrap_or([0; 8])));
+        let (words, rest) = b.as_chunks::<8>();
+        // `word` inlined by hand over an index: an unoptimized build pays for every call per 8 bytes
+        let (mut h, mut i) = (self.0, 0);
+        while i < words.len() {
+            h = (h ^ u64::from_le_bytes(words[i])).wrapping_mul(Self::MUL);
+            h ^= h >> 32;
+            i += 1;
         }
-        let rest = chunks.remainder();
+        self.0 = h;
         if !rest.is_empty() {
             let mut last = [0u8; 8];
             last[..rest.len()].copy_from_slice(rest);
