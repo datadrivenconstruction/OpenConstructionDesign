@@ -118,16 +118,24 @@ pub fn face_angle(a: &Face, b: &Face) -> Result<Reading, Why> {
     angle(v + a.normal, v, v + n)
 }
 
-/// The outer outline is a faceted circle.
-fn faceted_round(f: &Face) -> bool {
-    f.loops
-        .iter()
-        .any(|l| l.len() >= ROUND_CORNERS && round(l, f.normal).is_ok())
+/// An outline with an arc in it: two or more corners in a row that turn a little, the same way,
+/// between sides of like length (a lone shallow bend is not an arc).
+fn has_arc(ring: &[DVec3], normal: DVec3) -> bool {
+    let n = ring.len();
+    let turn = |i: usize| {
+        let a = ring[i % n] - ring[(i + n - 1) % n];
+        let b = ring[(i + 1) % n] - ring[i % n];
+        let (la, lb) = (a.length(), b.length());
+        let cos = a.dot(b) / (la * lb).max(1e-18);
+        let small = cos < 1.0 - 4e-5 && cos > 31f64.to_radians().cos();
+        (small && la < 2.0 * lb && lb < 2.0 * la).then(|| a.cross(b).dot(normal) > 0.0)
+    };
+    n > 3 && (0..n).any(|i| turn(i).is_some_and(|s| turn(i + 1) == Some(s)))
 }
 
 fn of_face(f: &Face, value: f64, unit: &'static str) -> Reading {
     let mut r = reading(value, unit, f.loops.first().cloned().unwrap_or_default());
-    r.approx = faceted_round(f);
+    r.approx = f.loops.iter().any(|l| has_arc(l, f.normal));
     r
 }
 
@@ -140,15 +148,12 @@ pub fn perimeter(f: &Face) -> Reading {
 }
 
 /// Vertices joined within 0.1 mm: the points and the corner numbers of every triangle that has
-/// an area, each corner triple once (a two-sided mesh repeats every triangle). The flag says
-/// whether any was repeated.
-fn weld(tris: &[Tri]) -> (Vec<DVec3>, Vec<[usize; 3]>, bool) {
+/// an area.
+fn weld(tris: &[Tri]) -> (Vec<DVec3>, Vec<[usize; 3]>) {
     const TOL: f64 = 1e-4;
     let mut cells: HashMap<[i64; 3], Vec<usize>> = HashMap::new();
     let mut points: Vec<DVec3> = vec![];
-    let mut seen = HashSet::new();
     let mut out = vec![];
-    let mut doubled = false;
     for t in tris {
         let c = t.map(|p| {
             let k = [p.x, p.y, p.z].map(|v| (v / TOL).floor() as i64);
@@ -166,18 +171,115 @@ fn weld(tris: &[Tri]) -> (Vec<DVec3>, Vec<[usize; 3]>, bool) {
             cells.entry(k).or_default().push(points.len() - 1);
             points.len() - 1
         });
-        if c[0] == c[1] || c[1] == c[2] || c[2] == c[0] {
-            continue;
-        }
-        let mut key = c;
-        key.sort_unstable();
-        if seen.insert(key) {
+        if c[0] != c[1] && c[1] != c[2] && c[2] != c[0] {
             out.push(c);
-        } else {
-            doubled = true;
         }
     }
-    (points, out, doubled)
+    (points, out)
+}
+
+/// Each corner triple once, and whether every one of them came twice or more (a two-sided
+/// mesh; a face shared by two bodies repeats only some).
+fn single(t: &[[usize; 3]]) -> (Vec<[usize; 3]>, bool) {
+    let key = |mut c: [usize; 3]| {
+        c.sort_unstable();
+        c
+    };
+    let mut count: HashMap<[usize; 3], usize> = HashMap::new();
+    for &c in t {
+        *count.entry(key(c)).or_default() += 1;
+    }
+    let all = !t.is_empty() && count.values().all(|&n| n >= 2);
+    let mut seen = HashSet::new();
+    let once = t.iter().copied().filter(|&c| seen.insert(key(c))).collect();
+    (once, all)
+}
+
+/// Whether `region`, a flat run of triangles with normal `n`, is one facet of a round surface:
+/// two or more ways it turns away a little (cosine above `cos`) into neighbours no narrower
+/// than half of it. A flat face between two fillets is far wider than the strips beside it.
+fn round_facet(
+    p: &[DVec3],
+    t: &[[usize; 3]],
+    normals: &[DVec3],
+    edges: &HashMap<(usize, usize), Vec<usize>>,
+    region: &[usize],
+    n: DVec3,
+    cos: f64,
+) -> bool {
+    let mut bent: Vec<DVec3> = vec![];
+    for &i in region {
+        for k in 0..3 {
+            let (a, b) = (t[i][k], t[i][(k + 1) % 3]);
+            for &j in &edges[&(a.min(b), a.max(b))] {
+                let dot = normals[j].dot(n).abs();
+                if dot <= cos || dot > 1.0 - 1e-5 {
+                    continue;
+                }
+                let m = if normals[j].dot(n) < 0.0 {
+                    -normals[j]
+                } else {
+                    normals[j]
+                };
+                if bent.iter().any(|x| x.dot(m) >= 1.0 - 4e-5) {
+                    continue;
+                }
+                let area2 = (p[t[j][1]] - p[t[j][0]])
+                    .cross(p[t[j][2]] - p[t[j][0]])
+                    .length();
+                let along = (p[b] - p[a]).normalize_or_zero();
+                let own = region
+                    .iter()
+                    .flat_map(|&r| t[r])
+                    .map(|v| {
+                        let d = p[v] - p[a];
+                        (d - along * d.dot(along)).length()
+                    })
+                    .fold(0.0, f64::max);
+                if own <= 2.0 * area2 / p[a].distance(p[b]) {
+                    bent.push(m);
+                    if bent.len() >= 2 {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
+}
+
+/// Whether any flat run of the body is a facet of a round surface.
+fn faceted(p: &[DVec3], t: &[[usize; 3]]) -> bool {
+    let normals = normals_of(p, t);
+    let edges = by_edge(t);
+    let mut taken = vec![false; t.len()];
+    (0..t.len()).any(|first| {
+        if taken[first] {
+            return false;
+        }
+        taken[first] = true;
+        let n = normals[first];
+        let o = p[t[first][0]];
+        let mut region = vec![first];
+        let mut k = 0;
+        while k < region.len() {
+            let c = t[region[k]];
+            k += 1;
+            for e in 0..3 {
+                let (a, b) = (c[e], c[(e + 1) % 3]);
+                for &j in &edges[&(a.min(b), a.max(b))] {
+                    if !taken[j]
+                        && normals[j].dot(n).abs() > 1.0 - 1e-5
+                        && t[j].iter().all(|&v| (p[v] - o).dot(n).abs() < 1e-3)
+                    {
+                        taken[j] = true;
+                        region.push(j);
+                    }
+                }
+            }
+        }
+        round_facet(p, t, &normals, &edges, &region, n, 31f64.to_radians().cos())
+    })
 }
 
 /// The triangles that share each edge.
@@ -241,7 +343,11 @@ fn parts(t: &mut [[usize; 3]]) -> Vec<Vec<usize>> {
 
 /// The volume inside a closed body.
 pub fn volume(tris: &[Tri]) -> Result<Reading, Why> {
-    let (p, mut t, doubled) = weld(tris);
+    let (p, mut t) = weld(tris);
+    let (once, doubled) = single(&t);
+    if doubled {
+        t = once;
+    }
     let mut whole = t.clone();
     let shells = parts(&mut whole);
     if doubled {
@@ -287,19 +393,12 @@ pub fn volume(tris: &[Tri]) -> Result<Reading, Why> {
         return Err(Why::NoVolume);
     }
     let mut r = reading(total.abs(), "m3", vec![]);
-    // a smooth edge (a small turn that is not flat) means a faceted round surface
-    let normals = normals_of(&p, &t);
-    r.approx = by_edge(&t).values().any(|f| {
-        f.len() == 2 && {
-            let dot = normals[f[0]].dot(normals[f[1]]);
-            dot < 1.0 - 4e-5 && dot > 31f64.to_radians().cos()
-        }
-    });
+    r.approx = faceted(&p, &t);
     r.overlap = overlap;
     Ok(r)
 }
 
-fn dist_to_tri(p: DVec3, [a, b, c]: Tri) -> f64 {
+pub(crate) fn dist_to_tri(p: DVec3, [a, b, c]: Tri) -> f64 {
     let n = (b - a).cross(c - a).normalize_or_zero();
     let q = p - n * (p - a).dot(n);
     let inside = [(a, b), (b, c), (c, a)]
@@ -321,7 +420,8 @@ fn dist_to_tri(p: DVec3, [a, b, c]: Tri) -> f64 {
 /// The flat face through `at` whose normal is about `normal`: the triangles in one plane that
 /// share edges. A facet of a curved surface is not a flat face.
 pub fn flat_face(tris: &[Tri], at: DVec3, normal: DVec3) -> Result<Face, Why> {
-    let (p, t, _) = weld(tris);
+    let (p, t) = weld(tris);
+    let t = single(&t).0;
     let normals = normals_of(&p, &t);
     let normal = normal.normalize_or_zero();
     let seed = (0..t.len())
@@ -342,8 +442,6 @@ pub fn flat_face(tris: &[Tri], at: DVec3, normal: DVec3) -> Result<Face, Why> {
     taken[seed] = true;
     let mut queue = vec![seed];
     let mut region = vec![];
-    // neighbours that turn away only a little: (normal, their width, the shared edge)
-    let mut turned: Vec<(DVec3, f64, usize, usize)> = vec![];
     while let Some(i) = queue.pop() {
         region.push(i);
         for k in 0..3 {
@@ -356,38 +454,19 @@ pub fn flat_face(tris: &[Tri], at: DVec3, normal: DVec3) -> Result<Face, Why> {
                 if dot > 1.0 - 1e-5 && t[j].iter().all(|&v| (p[v] - o).dot(n).abs() < 1e-3) {
                     taken[j] = true;
                     queue.push(j);
-                } else if dot > 25f64.to_radians().cos() && dot <= 1.0 - 1e-5 {
-                    let m = if normals[j].dot(n) < 0.0 {
-                        -normals[j]
-                    } else {
-                        normals[j]
-                    };
-                    let area2 = (p[t[j][1]] - p[t[j][0]])
-                        .cross(p[t[j][2]] - p[t[j][0]])
-                        .length();
-                    turned.push((m, area2 / p[a].distance(p[b]), a, b));
                 }
             }
         }
     }
-    // a facet of a round surface is no wider than its neighbours; a flat face between two
-    // fillets is far wider than the strips beside it
-    let mut bent: Vec<DVec3> = vec![];
-    for (m, width, a, b) in turned {
-        let along = (p[b] - p[a]).normalize_or_zero();
-        let own = region
-            .iter()
-            .flat_map(|&i| t[i])
-            .map(|v| {
-                let d = p[v] - p[a];
-                (d - along * d.dot(along)).length()
-            })
-            .fold(0.0, f64::max);
-        if own <= 2.0 * width && bent.iter().all(|x| x.dot(m) < 1.0 - 4e-5) {
-            bent.push(m);
-        }
-    }
-    if bent.len() >= 2 {
+    if round_facet(
+        &p,
+        &t,
+        &normals,
+        &edges,
+        &region,
+        n,
+        25f64.to_radians().cos(),
+    ) {
         return Err(Why::NotFlat);
     }
     // the outline: edges of one triangle of the face, walked with the face on the left
@@ -510,7 +589,8 @@ pub fn radius(tris: &[Tri], at: DVec3, normal: DVec3) -> Result<Reading, Why> {
         }
         _ => {}
     }
-    let (p, t, _) = weld(tris);
+    let (p, t) = weld(tris);
+    let t = single(&t).0;
     let normals = normals_of(&p, &t);
     let seed = (0..t.len())
         .filter(|&i| normals[i].dot(normal.normalize_or_zero()).abs() > 0.9)
@@ -757,6 +837,62 @@ mod tests {
             .collect();
         let f = flat_face(&t, DVec3::new(0.5, 0.5, 0.0), DVec3::Z).unwrap();
         assert!((perimeter(&f).value - 16.0).abs() < 1e-9, "{f:?}");
+    }
+
+    /// The outline (counter-clockwise) raised from z = 0 to `h`.
+    fn extrude(o: &[(f64, f64)], h: f64) -> Vec<Tri> {
+        let n = o.len();
+        let at = |i: usize, z: f64| DVec3::new(o[i % n].0, o[i % n].1, z);
+        let mut t = vec![];
+        for i in 0..n {
+            t.push([at(i, 0.0), at(i + 1, 0.0), at(i + 1, h)]);
+            t.push([at(i, 0.0), at(i + 1, h), at(i, h)]);
+        }
+        for i in 1..n - 1 {
+            t.push([at(0, h), at(i, h), at(i + 1, h)]);
+            t.push([at(0, 0.0), at(i + 1, 0.0), at(i, 0.0)]);
+        }
+        t
+    }
+
+    #[test]
+    fn two_bodies_face_to_face_are_closed() {
+        let mut two = cuboid(1.0, 1.0, 1.0);
+        two.extend(
+            cuboid(1.0, 1.0, 1.0)
+                .iter()
+                .map(|t| t.map(|p| p + DVec3::X)),
+        );
+        let v = volume(&two).unwrap();
+        assert!((v.value - 2.0).abs() < 1e-9 && !v.approx, "{v:?}");
+    }
+
+    #[test]
+    fn a_shallow_bend_is_exact_and_an_arc_is_not() {
+        // a roof of two 10 degree slopes
+        let rise = 2.0 * 10f64.to_radians().tan();
+        let roof = extrude(
+            &[
+                (0.0, 0.0),
+                (4.0, 0.0),
+                (4.0, 1.0),
+                (2.0, 1.0 + rise),
+                (0.0, 1.0),
+            ],
+            1.0,
+        );
+        assert!(!volume(&roof).unwrap().approx);
+        // a square slab with one corner rounded in four steps
+        let mut o = vec![(0.0, 0.0), (4.0, 0.0), (4.0, 3.0)];
+        o.extend((1..=4).map(|i| {
+            let a = f64::from(i) * std::f64::consts::FRAC_PI_8;
+            (3.0 + a.cos(), 3.0 + a.sin())
+        }));
+        o.push((0.0, 4.0));
+        let slab = extrude(&o, 0.2);
+        assert!(volume(&slab).unwrap().approx);
+        let top = flat_face(&slab, DVec3::new(1.0, 1.0, 0.2), DVec3::Z).unwrap();
+        assert!(area(&top).approx && perimeter(&top).approx);
     }
 
     #[test]
