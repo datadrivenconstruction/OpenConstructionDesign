@@ -212,7 +212,7 @@ impl TriBvh {
     }
 }
 
-/// Builds the subtree of `order` (triangle numbers, `base` — its offset in the whole list).
+/// Builds the subtree of `order` (triangle numbers, `base`, its offset in the whole list).
 fn split(boxes: &[Aabb], order: &mut [u32], base: usize, nodes: &mut Vec<Node>) {
     let me = nodes.len();
     nodes.push(Node {
