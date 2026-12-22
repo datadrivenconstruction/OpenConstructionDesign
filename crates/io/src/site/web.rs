@@ -57,6 +57,9 @@ pub fn attribution(used: &[&Source]) -> String {
     parts.join(" | ")
 }
 
+/// The licence of OpenStreetMap data and where to read it, shown with its attribution.
+pub const OSM_LICENSE: &str = "ODbL, openstreetmap.org/copyright";
+
 /// Like [`attribution`], with the licence of a database licence named after the text, as
 /// exported files carry it.
 fn credit_of(used: &[&Source]) -> String {
@@ -75,10 +78,32 @@ pub const MAP_SOURCE: &str = "openstreetmap-overpass";
 pub use ddc_model::MAP_TERRAIN;
 
 /// What a project shows from open map data must say so: the attribution of every source in it,
-/// empty when it has none. Views and sheets print it.
+/// empty when it has none. Views show it.
 pub fn project_attribution(m: &ddc_model::Model) -> String {
-    let own = attribution(&sources_in(m));
-    [own, grid_credit(m)].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" | ")
+    credit_parts(m).iter().map(|p| p.join(", ")).collect::<Vec<_>>().join(" | ")
+}
+
+/// [`project_attribution`] line by line, as sheets print it: a licence on a line of its own.
+pub fn attribution_lines(m: &ddc_model::Model) -> Vec<String> {
+    credit_parts(m).concat()
+}
+
+fn credit_parts(m: &ddc_model::Model) -> Vec<Vec<String>> {
+    let mut parts: Vec<Vec<String>> = vec![];
+    for s in sources_in(m) {
+        let mut p = vec![s.attribution.to_string()];
+        if s.license.starts_with("ODbL") {
+            p.push(OSM_LICENSE.into());
+        }
+        if !parts.contains(&p) {
+            parts.push(p);
+        }
+    }
+    let grids = grid_credit(m);
+    if !grids.is_empty() {
+        parts.push(vec![grids]);
+    }
+    parts
 }
 
 /// Credit of the shift grids that positions of the project went through, with their licence: the

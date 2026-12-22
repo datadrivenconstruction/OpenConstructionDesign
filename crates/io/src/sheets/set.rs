@@ -923,6 +923,19 @@ pub(super) fn move_viewport(dr: &mut SheetDrawing, k: usize, d: [f64; 2]) {
     }
 }
 
+/// Letter height and line step of the map data credit, mm.
+const CREDIT_H: f64 = 2.0;
+const CREDIT_STEP: f64 = 3.0;
+
+/// The credit wrapped to the free width between frame and title block; `true`: that is too
+/// narrow (a title block across the sheet), so the lines go above the block, frame to frame.
+fn credit_lines(credit: &[String], frame_w: f64, stamp_w: f64) -> (Vec<String>, bool) {
+    let beside = frame_w - stamp_w - 4.0;
+    let above = beside < 60.0;
+    let w = if above { frame_w - 4.0 } else { beside };
+    (credit.iter().flat_map(|l| super::table::wrap(l, CREDIT_H, w)).collect(), above)
+}
+
 /// The whole model sheet `id`: viewports, captions, revisions, schedules, title-block auto fields.
 pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetError> {
     let s = m.sheet(id).map_err(me)?;
@@ -1118,12 +1131,6 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         None => (num(&st["stamp"], "w"), num(&st["stamp"], "h")),
     };
     let stamp_top = frame_bottom + sh;
-    // data from open maps is printed with its source
-    let credit = crate::site::web::project_attribution(m);
-    if !credit.is_empty() {
-        let mut pen = Pen { out: &mut dr.marks, vp: None };
-        pen.text([frame_left + 2.0, frame_bottom + 1.5], 2.0, 0.0, &credit, TITLES);
-    }
     let mut room_top = stamp_top;
     let mut stamp_left = right - sw;
     // a template with revision rows shows them itself
@@ -1176,6 +1183,19 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         };
         let all = start..t.rows.len();
         l.part(&mut pen, [right - tw, room_top], &[], all, &t.title, STAMP);
+    }
+    // data from open maps is printed with its source and licence
+    let credit = crate::site::web::attribution_lines(m);
+    if !credit.is_empty() {
+        let (lines, above) = credit_lines(&credit, right - frame_left, sw);
+        let base = if above { room_top } else { frame_bottom };
+        let mut pen = Pen { out: &mut dr.marks, vp: None };
+        for (i, l) in lines.iter().rev().enumerate() {
+            pen.text([frame_left + 2.0, base + 1.5 + CREDIT_STEP * i as f64], CREDIT_H, 0.0, l, TITLES);
+        }
+        if above {
+            room_top += 1.5 + CREDIT_STEP * lines.len() as f64;
+        }
     }
     let room = Room {
         left: 0.0,
@@ -2325,5 +2345,32 @@ mod tests {
             ),
             0
         );
+    }
+}
+
+#[cfg(test)]
+mod credit_tests {
+    use super::*;
+
+    /// The longest credit stays inside the frame and beside or above the title block, on every
+    /// standard and paper width.
+    #[test]
+    fn the_map_credit_fits_every_title_block() {
+        use crate::site::web::{OSM_LICENSE, OSM_TILES, TERRARIUM};
+        let credit = [OSM_TILES.attribution, OSM_LICENSE, TERRARIUM.attribution].map(String::from);
+        for std in ["iso", "gost"] {
+            let st = &data()["standards"][std];
+            let (l, r, sw) = (num(&st["frame"], "left"), num(&st["frame"], "right"), num(&st["stamp"], "w"));
+            for paper in [210.0, 297.0, 420.0, 594.0, 841.0, 1189.0] {
+                let w = paper - l - r;
+                let (lines, above) = credit_lines(&credit, w, sw);
+                let room = if above { w } else { w - sw };
+                assert_eq!(above, paper < 250.0, "{std} {paper}");
+                for t in &lines {
+                    assert!(2.0 + super::super::annot::text_width(t, CREDIT_H) <= room, "{std} {paper}: {t}");
+                }
+                assert!(lines.contains(&OSM_LICENSE.to_string()), "the licence address in one piece");
+            }
+        }
     }
 }

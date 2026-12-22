@@ -478,3 +478,12 @@ fn a_renamed_map_terrain_keeps_its_credit() {
     m.set_topo_props(id, "Garden", 1.0, "earth").unwrap();
     assert_eq!((project_attribution(&m), export_credit(&m)), before);
 }
+
+#[test]
+fn map_data_is_shown_with_its_licence() {
+    let mut m = ddc_model::Model::open(":memory:").unwrap();
+    let layer = ddc_model::SiteLayerNew { name: "map".into(), source: format!("{MAP_SOURCE}.geojson"), src_crs: "EPSG:4326".into(), n_items: 0, data: r#"{"items":[]}"#.into() };
+    m.add_site_layer(&layer).unwrap();
+    assert_eq!(project_attribution(&m), "\u{a9} OpenStreetMap contributors, ODbL, openstreetmap.org/copyright");
+    assert_eq!(attribution_lines(&m), ["\u{a9} OpenStreetMap contributors", OSM_LICENSE]);
+}

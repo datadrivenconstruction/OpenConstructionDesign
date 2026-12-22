@@ -1009,6 +1009,8 @@ fn a_sheet_names_the_open_map_sources_of_its_project() {
     m.add_site_layer(&layer).unwrap();
     let texts = all_texts(&m, sheet);
     assert_eq!(texts.iter().filter(|t| t.as_str() == credit).count(), 1, "{texts:?}");
+    // paper has no link to follow: the address of the licence is printed out
+    assert!(texts.iter().any(|t| t == "ODbL, openstreetmap.org/copyright"), "{texts:?}");
     m.set_site_layer_visible(m.site_layers().unwrap()[0].id, false).unwrap();
     assert!(!all_texts(&m, sheet).iter().any(|t| t.contains("OpenStreetMap")));
 }
