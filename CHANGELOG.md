@@ -3,6 +3,10 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.1
+
+- Weights and masses of IFC files written in grams or tonnes are read in kilograms and written back in the file's unit. Import such a file again to correct the values.
+
 ## 2.1.0 (2026-12-22)
 
 ### Site and surroundings

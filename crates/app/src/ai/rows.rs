@@ -747,7 +747,9 @@ const FILE_QUANTITIES: [(&str, &[&str]); 6] = [
 /// An imported mesh has no computed quantities: those the file states (SI, from its quantity
 /// sets) are its numbers.
 fn file_quantities(out: &mut [Row]) {
-    for r in out.iter_mut().filter(|r| r.cat == "imported" && r.nums.is_empty()) {
+    // a mesh merged before quantities left with the shape still states those of one part
+    let whole = |r: &Row| !r.props.iter().any(|p| p.0 == ddc_model::MERGED_FROM);
+    for r in out.iter_mut().filter(|r| r.cat == "imported" && r.nums.is_empty() && whole(r)) {
         let Some(sets) = r.props.iter().find(|p| p.0 == "ifc.quantitysets").map(|p| p.1.to_lowercase()) else {
             continue;
         };

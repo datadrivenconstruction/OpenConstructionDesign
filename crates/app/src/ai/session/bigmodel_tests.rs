@@ -130,6 +130,45 @@ fn imported_meshes_and_columns_filter_by_their_file_properties() {
 }
 
 #[test]
+fn a_mesh_merged_earlier_states_no_quantities() {
+    let (mut ed, mesh, ..) = imported();
+    ed.model
+        .set_prop(
+            "mesh",
+            mesh,
+            "ddc.merged_from",
+            Some((rusqlite::types::Value::Text("1,2".into()), "")),
+        )
+        .unwrap();
+    ed.reload().unwrap();
+    let mut r = PureRun::of_editor(&ed, "big_merged");
+    assert_eq!(
+        reply(&r.call("query_elements", &json!({"filter": "volume=0.75"})))["total"],
+        0
+    );
+}
+
+#[test]
+fn redo_of_a_reshape_takes_the_quantities_off_again() {
+    let (mut ed, mesh, ..) = imported();
+    let volumes = |ed: &Editor| {
+        let mut r = PureRun::of_editor(ed, "big_redo");
+        reply(&r.call("query_elements", &json!({"filter": "volume=0.75"})))["total"].clone()
+    };
+    let double =
+        ddc_geom::mesh_ops::Affine::scale(ddc_geom::v3(0.0, 0.0, 0.0), ddc_geom::v3(2.0, 1.0, 1.0));
+    ed.run_op(crate::editor::OpFn(std::sync::Arc::new(move |m| {
+        m.transform_meshes(&[mesh], &double)
+    })))
+    .unwrap();
+    assert_eq!(volumes(&ed), 0);
+    ed.undo();
+    assert_eq!(volumes(&ed), 1);
+    ed.redo();
+    assert_eq!(volumes(&ed), 0);
+}
+
+#[test]
 fn the_global_id_is_a_field_and_a_filter_of_query_page_and_get_element() {
     let (ed, mesh, col, door) = imported();
     let mut r = PureRun::of_editor(&ed, "big_gid");

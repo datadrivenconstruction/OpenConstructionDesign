@@ -19,7 +19,7 @@ pub struct Units {
     pub mass: f64,
 }
 
-pub(super) fn si_prefix(p: Option<&str>) -> Option<f64> {
+pub(in crate::ifc) fn si_prefix(p: Option<&str>) -> Option<f64> {
     Some(match p {
         None => 1.0,
         Some("EXA") => 1e18,
@@ -121,7 +121,7 @@ fn value(u: &Units, v: &Value) -> Option<(PVal, &'static str)> {
                 "IFCPLANEANGLEMEASURE" | "IFCPOSITIVEPLANEANGLEMEASURE" => {
                     (PVal::Real((real()? * u.angle).to_degrees()), "deg")
                 }
-                "IFCMASSMEASURE" => (PVal::Real(real()?), "kg"),
+                "IFCMASSMEASURE" => (PVal::Real(real()? * u.mass), "kg"),
                 "IFCTHERMODYNAMICTEMPERATUREMEASURE" => (PVal::Real(real()?), "K"),
                 "IFCTHERMALTRANSMITTANCEMEASURE" => (PVal::Real(real()?), "W/(m2K)"),
                 "IFCBOOLEAN" | "IFCLOGICAL" => match a[0].as_enum()? {

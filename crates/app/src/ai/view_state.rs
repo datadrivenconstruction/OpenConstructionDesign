@@ -118,8 +118,6 @@ fn remember(app: &EditorApp) {
     });
 }
 
-/// Plan points of the selected elements on the current level: one pass over the model,
-/// whatever the selection holds (an assistant selects every element of a large import).
 #[cfg(test)]
 thread_local!(static BODIES_SEEN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
 
@@ -129,6 +127,8 @@ fn seen() {
     BODIES_SEEN.with(|n| n.set(n.get() + 1));
 }
 
+/// Plan points of the selected elements on the current level: one pass over the model,
+/// whatever the selection holds (an assistant selects every element of a large import).
 fn points(app: &EditorApp, sels: &[Sel]) -> Vec<V2> {
     let ed = &app.ed;
     let want: HashSet<Sel> = sels.iter().copied().collect();
