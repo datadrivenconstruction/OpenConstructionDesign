@@ -1283,6 +1283,7 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     let used: Vec<&str> = papers.iter().map(|p| p.name.as_str()).filter(|p| sheets.iter().any(|s| s.def.paper == *p)).collect();
     let paper = used.join(", ");
     go_on()?;
+    count::end();
     Ok(Planned {
         plan: DsetPlan {
             set_name: text("dset.set_name"),

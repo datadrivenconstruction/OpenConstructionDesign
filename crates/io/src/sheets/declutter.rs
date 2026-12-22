@@ -112,6 +112,7 @@ struct Under {
     soft: Vec<(Seg, Box4)>,
     name: Box4,
     looks: std::cell::Cell<usize>,
+    places: std::cell::Cell<usize>,
 }
 
 impl Under {
@@ -120,6 +121,7 @@ impl Under {
     fn price(&self, d: [f64; 2], most: f64) -> Option<f64> {
         /// Rounding of the cut itself, mm.
         const NEAR: f64 = 1e-3;
+        self.places.set(self.places.get() + 1);
         let r = self.name;
         // the clearance goes on last: rounded another way, a line on the very edge counts or not
         let b = [r[0] + d[0] - 0.5, r[1] + d[1] - 0.5, r[2] + d[0] + 0.5, r[3] + d[1] + 0.5];
@@ -148,7 +150,7 @@ impl Under {
 }
 
 /// [`shift_in`] and how many lines it looked at: bounded by the reach, not by the room's size.
-fn shift_counted(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg]) -> ([f64; 2], usize) {
+fn shift_counted(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg]) -> ([f64; 2], usize, usize) {
     let all = [at[0] - room[0] / 2.0, at[1] - room[1] / 2.0, at[0] + room[0] / 2.0, at[1] + room[1] / 2.0];
     let near = |v: &[Seg]| -> Vec<(Seg, Box4)> {
         let bx = |s: &Seg| [s.0[0].min(s.1[0]), s.0[1].min(s.1[1]), s.0[0].max(s.1[0]), s.0[1].max(s.1[1])];
@@ -157,9 +159,9 @@ fn shift_counted(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg
     let span = |lo: f64, hi: f64| ((lo / STEP).ceil() as i64, (hi / STEP).floor() as i64);
     let (x, y) = (span(all[0] + 0.5 - r[0], all[2] - 0.5 - r[2]), span(all[1] + 0.5 - r[1], all[3] - 0.5 - r[3]));
     if x.0 > x.1 || y.0 > y.1 {
-        return ([0.0, 0.0], 0);
+        return ([0.0, 0.0], 0, 0);
     }
-    let under = Under { cut: near(cut), soft: near(soft), name: r, looks: Default::default() };
+    let under = Under { cut: near(cut), soft: near(soft), name: r, looks: Default::default(), places: Default::default() };
     // the place nearest to the middle sets the price: no place further away than that is better
     let home = [0i64.clamp(x.0, x.1), 0i64.clamp(y.0, y.1)];
     let to = |i: i64, j: i64| [i as f64 * STEP, j as f64 * STEP];
@@ -198,7 +200,7 @@ fn shift_counted(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg
             }
         }
     }
-    (best.1, under.looks.get())
+    (best.1, under.looks.get(), under.places.get())
 }
 
 /// Paper box a line keeps out of for the text of `m`; None for a text no line stops at (titles,
@@ -650,8 +652,8 @@ mod tests {
         assert_eq!(shift_in(r, [0.0, 0.0], [40.0, 30.0], &[], &[]), [0.0, 0.0]);
         // a room 200 km wide is searched no further than a name may stand from its middle
         let wall = ([0.0, -1e9], [0.0, 1e9]);
-        let (d, seen) = shift_counted(r, [0.0, 0.0], [2e9, 2e9], &[], &[wall; 9]);
-        assert!(d[0].abs() > 1.0 && seen < 9 * 100_000, "{d:?} after {seen} lines");
+        let (d, seen, places) = shift_counted(r, [0.0, 0.0], [2e9, 2e9], &[], &[wall; 9]);
+        assert!(d[0].abs() > 1.0 && places < 100_000 && seen < 9 * 100_000, "{d:?} after {places} places, {seen} lines");
         let d = shift_in(r, [0.0, 0.0], [40.0, 30.0], &door, &stair);
         let b = [r[0] + d[0], r[1] + d[1], r[2] + d[0], r[3] + d[1]];
         assert!(!stair.iter().chain(&door).any(|s| crosses(s, b)), "{d:?}");
@@ -716,7 +718,7 @@ mod tests {
                     .collect()
             };
             let (soft, cut) = (lines(k), lines(k / 4));
-            let (d, n) = shift_counted(r, at, room, &soft, &cut);
+            let (d, n, _) = shift_counted(r, at, room, &soft, &cut);
             let (want, all) = every_place(r, at, room, &soft, &cut);
             assert_eq!(d, want, "room {k}");
             (looks, plain) = (looks + n, plain + all);

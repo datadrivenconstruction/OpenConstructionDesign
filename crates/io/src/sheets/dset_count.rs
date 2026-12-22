@@ -40,6 +40,12 @@ pub fn views_measured() -> u64 {
     MEASURED.with(Cell::get)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Views drawn again at another scale on this thread.
+    pub(super) static REDRAWN: Cell<u64> = const { Cell::new(0) };
+}
+
 pub(super) fn measured() {
     MEASURED.with(|m| m.set(m.get() + 1));
 }
@@ -52,6 +58,11 @@ pub(super) fn start(total: usize) {
 /// `n` steps fall away: levels without a plan of their own.
 pub(super) fn less(n: usize) {
     change(|c| c.total = c.total.saturating_sub(n).max(c.done));
+}
+
+/// The plan is made: a view counted ahead that needed no drawing of its own falls away.
+pub(super) fn end() {
+    change(|c| c.total = c.done);
 }
 
 /// One step is done; a view nobody counted before adds itself.

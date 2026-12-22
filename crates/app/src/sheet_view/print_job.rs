@@ -723,6 +723,8 @@ impl PrintJob {
                     svg: item.svg.clone(),
                 })));
             }
+            // the composing stopped because the issue is cancelled: nothing failed
+            Err(_) if self.cancel.load(Ordering::Relaxed) => {}
             Err(e) => {
                 self.out.failures.push(Failure::Text(format!("{}: {}", item.label, e.0)));
                 self.done += 1;

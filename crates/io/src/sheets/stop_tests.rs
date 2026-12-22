@@ -5,7 +5,11 @@
 use ddc_geom::cancel::{self, Token};
 use ddc_model::{PlanView, PlanViewSpec, ViewPrim};
 
-use super::dset::{footprint, plan_drawing_set, DsetOptions, Foot};
+use std::rc::Rc;
+
+use super::dset::{footprint, mark_prefix, plan_drawing_set, tag_levels, DsetOptions, Foot, Stage};
+use super::dset_count::{counting, REDRAWN};
+use super::dset_samples::{sample_into, Sample};
 use super::dset_fixture::building;
 use super::set::{Ctx, PlanMarks};
 use super::table::Table;
@@ -95,4 +99,30 @@ fn a_stop_inside_a_view_of_a_model_leaves_nothing_behind() {
         assert_eq!(r.unwrap_err(), "cancelled", "stopped at check {at} of {all}");
     }
     assert_eq!(plan(&m).unwrap(), fresh, "the run after the stops gives the same sheets");
+}
+
+/// The card ends full (done of total) for a set made, one with more in it and one made again,
+/// views drawn again at another scale included.
+#[test]
+fn the_count_of_a_set_ends_full() {
+    let none = |_: &str| -> Option<Table> { None };
+    let text = |k: &str| k.to_string();
+    let ctx = Ctx { units: LengthUnits::Metric, schedules: &none, index: None, paper: None, text: &text, refs: None };
+    let redrawn = REDRAWN.with(|c| c.get());
+    for sample in [Sample::House, Sample::Office] {
+        let mut m = ddc_model::Model::open(":memory:").unwrap();
+        sample_into(&mut m, sample).unwrap();
+        for (what, stage) in [("made", Stage::Permit), ("with more", Stage::Construction), ("again", Stage::Construction)] {
+            let lv = tag_levels(&m).unwrap();
+            m.tag_for_drawings_with(&lv, &mark_prefix(&text), false).unwrap();
+            let opt = DsetOptions { standard: "iso".into(), stage, paper: Some("A3".into()), ..Default::default() };
+            let last = Rc::new(std::cell::Cell::new((0, 0)));
+            let to = last.clone();
+            let p = counting(Rc::new(move |d, t| to.set((d, t))), || plan_drawing_set(&m, &opt, &ctx)).unwrap();
+            let (done, total) = last.get();
+            assert!(done > 0 && done == total, "{} {what}: {done} of {total}", sample.key());
+            m.apply_drawing_set(&p.plan).unwrap();
+        }
+    }
+    assert!(REDRAWN.with(|c| c.get()) > redrawn, "no view was drawn again: the case is not covered");
 }
