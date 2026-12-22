@@ -3018,8 +3018,33 @@ fn footprints(
     footprints_joined(strips, bulges, prefs, n).0
 }
 
-/// `footprints` and whether all strips are straight and joined without error: only then
-/// may the scoped reload (`scoped`) rebuild a part of the plan.
+/// Footprints of the first `n` strips when the level has arc walls: every wall, straight ones
+/// too, comes from the arc join; None if it fails.
+fn arc_rings(
+    strips: &[Strip],
+    bulges: &[f64],
+    prefs: &[ddc_geom::layered::JoinPrefs],
+    n: usize,
+) -> Option<Vec<Vec<Vec<V2>>>> {
+    let w = ddc_geom::arc::arc_walls_with(strips, bulges, prefs, Tol::default()).ok()?;
+    Some(
+        w.rings
+            .iter()
+            .take(n)
+            .map(|layers| {
+                layers
+                    .iter()
+                    .flatten()
+                    .map(|r| r.tessellate(CHORD_SAG))
+                    .collect()
+            })
+            .collect(),
+    )
+}
+
+/// `footprints` and whether all strips are joined without error (arcs by the arc join,
+/// straight walls by the layered join): only then may the scoped reload (`scoped`) rebuild a
+/// part of the plan.
 fn footprints_joined(
     strips: &[Strip],
     bulges: &[f64],
@@ -3029,20 +3054,8 @@ fn footprints_joined(
     let tol = Tol::default();
     let arcs = bulges.iter().any(|&b| b != 0.0);
     if arcs {
-        if let Ok(w) = ddc_geom::arc::arc_walls_with(strips, bulges, prefs, tol) {
-            let rings = w
-                .rings
-                .iter()
-                .take(n)
-                .map(|layers| {
-                    layers
-                        .iter()
-                        .flatten()
-                        .map(|r| r.tessellate(CHORD_SAG))
-                        .collect()
-                })
-                .collect();
-            return (rings, false);
+        if let Some(rings) = arc_rings(strips, bulges, prefs, n) {
+            return (rings, true);
         }
     }
     let joined = ddc_geom::layered::join_with(strips, prefs, tol).ok();
