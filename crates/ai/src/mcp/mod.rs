@@ -22,8 +22,9 @@ use crate::catalog::{self, Client, Target, Tier, TierPolicy};
 use crate::convo::{Mode, ToolOutcome};
 use crate::secret::Secret;
 use crate::J;
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::{mpsc, Arc};
+use web_time::Instant;
 
 /// Every write of an external agent waits in its own draft for the person's Apply.
 /// `AutoApply` is only what older projects stored under `mcp.policy` ("auto"): it is read as
@@ -74,6 +75,36 @@ const ABANDONED: u8 = 2;
 pub struct CallGate {
     state: Arc<AtomicU8>,
     revoked: Arc<AtomicBool>,
+    born: Instant,
+    /// Microseconds from the send to the worker's start, and inside the worker's handler.
+    queued_us: Arc<AtomicU64>,
+    work_us: Arc<AtomicU64>,
+}
+
+/// Where the time of the calls went, summed over all calls of one server since it started.
+/// `overhead_us` is the round trip minus the time inside the tool: queue, frame, copies, JSON.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CallStats {
+    pub calls: u64,
+    pub queued_us: u64,
+    pub work_us: u64,
+    pub total_us: u64,
+}
+
+impl CallStats {
+    pub fn overhead_us(&self) -> u64 {
+        self.total_us.saturating_sub(self.work_us)
+    }
+
+    /// Overhead per microsecond of work; a no-op tool has work near zero, so read it with `calls`.
+    pub fn overhead_ratio(&self) -> f64 {
+        self.overhead_us() as f64 / self.work_us.max(1) as f64
+    }
+
+    /// Mean overhead of one call in microseconds.
+    pub fn overhead_per_call_us(&self) -> u64 {
+        self.overhead_us() / self.calls.max(1)
+    }
 }
 
 impl CallGate {
@@ -81,6 +112,9 @@ impl CallGate {
         CallGate {
             state: Arc::new(AtomicU8::new(WAITING)),
             revoked,
+            born: Instant::now(),
+            queued_us: Arc::new(AtomicU64::new(0)),
+            work_us: Arc::new(AtomicU64::new(0)),
         }
     }
 
@@ -90,11 +124,30 @@ impl CallGate {
 
     /// The worker takes the call. False: the client gave up or access was revoked.
     pub fn start(&self) -> bool {
-        !self.revoked()
+        let taken = !self.revoked()
             && self
                 .state
                 .compare_exchange(WAITING, STARTED, Ordering::SeqCst, Ordering::SeqCst)
-                .is_ok()
+                .is_ok();
+        if taken {
+            let us = u64::try_from(self.born.elapsed().as_micros()).unwrap_or(u64::MAX);
+            self.queued_us.store(us, Ordering::Relaxed);
+        }
+        taken
+    }
+
+    /// `(queued, work)` in microseconds, as far as the worker has reported them.
+    pub fn times_us(&self) -> (u64, u64) {
+        (
+            self.queued_us.load(Ordering::Relaxed),
+            self.work_us.load(Ordering::Relaxed),
+        )
+    }
+
+    /// The worker reports how long the handler itself ran.
+    pub fn note_work(&self, work: std::time::Duration) {
+        let us = u64::try_from(work.as_micros()).unwrap_or(u64::MAX);
+        self.work_us.store(us, Ordering::Relaxed);
     }
 
     /// The client stops waiting. False: the worker already took the call, so its answer counts.

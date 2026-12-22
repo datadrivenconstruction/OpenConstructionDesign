@@ -14,6 +14,11 @@ use ddc_model::{ElKey, RowKind};
 /// Ended drafts remembered per connection, for `draft_status`.
 const ENDED_KEPT: usize = 64;
 
+/// While an agent keeps writing, a card is drawn again at most this often. The last write of a
+/// series is drawn by the timer in `next_msg`, and at once before any other message (user input,
+/// Apply, Reject, a turn), before `draft_status`, `request_apply` and `changeset_commit`.
+const VIEW_GAP: Duration = Duration::from_millis(100);
+
 /// What the agent reads with every queued write.
 pub fn queued_note(number: u32) -> String {
     format!("queued in draft #{number}, pending user Apply")
@@ -129,8 +134,39 @@ pub(super) struct AgentDraft {
     history: Option<crate::ai::history::Ask>,
 }
 
+/// Item count, sum and largest id of a plan: tells that nobody changed the draft but the call.
+type PlanKey = (usize, u64, u32);
+
+fn plan_key(items: &[PlanItem]) -> PlanKey {
+    let sum = items.iter().fold(0u64, |a, i| a.wrapping_add(u64::from(i.id)));
+    (items.len(), sum, items.iter().map(|i| i.id).max().unwrap_or(0))
+}
+
+/// The copy still holds one connection's draft as its last call left it: the next call of that
+/// connection goes on from it instead of rolling back and replaying every item, so what one
+/// call costs no longer grows with the draft. Every other message of the worker puts the copy
+/// back first (`Core::finish_burst`), and `Core::hot_ok` refuses a copy touched since.
+#[derive(Debug)]
+pub(super) struct Hot {
+    actor: String,
+    key: PlanKey,
+    head: u64,
+    copy_head: u64,
+    base_seq: i64,
+    live_head: u64,
+}
+
 #[derive(Default)]
 pub(super) struct AgentDrafts {
+    hot: Option<Hot>,
+    /// Connections whose card was not drawn after a write because the next call was queued
+    /// already: it is drawn once, after the last call of the series.
+    view_late: Vec<String>,
+    last_view: Option<Instant>,
+    /// True while the worker runs an agent's call (see `Core::on_mcp`).
+    pub(super) in_mcp: bool,
+    /// A flush draws every card, however many calls are queued.
+    flushing: bool,
     open: BTreeMap<String, AgentDraft>,
     ended: BTreeMap<String, (u32, &'static str)>,
     next_number: u32,
@@ -216,8 +252,83 @@ impl Core {
             .filter(|n| *n > 0)
     }
 
+    /// Another call of an agent waits in the inbox, with at most view updates in front of it.
+    /// What waits moves to `deferred` in the same order, so nothing is reordered.
+    pub(super) fn call_follows(&mut self) -> bool {
+        while let Ok(m) = self.rx.try_recv() {
+            self.deferred.push_back(m);
+        }
+        self.deferred
+            .iter()
+            .find(|m| !matches!(m, ToWorker::View(_)))
+            .is_some_and(|m| matches!(m, ToWorker::Mcp { .. }))
+    }
+
+    pub(super) fn hot_of(&self, actor: &str) -> bool {
+        self.drafts.hot.as_ref().is_some_and(|h| h.actor == actor)
+    }
+
+    fn hot_ok(&self, h: &Hot, actor: &str) -> bool {
+        h.actor == actor
+            && h.key == plan_key(&self.plan.items)
+            && !self.broken
+            && self.baseline.is_some()
+            && self.rebase.is_none()
+            && h.head == self.ed.model.change_head()
+            && h.copy_head == self.copy_head
+            && h.base_seq == self.base_seq
+            && h.live_head == self.live_head
+    }
+
+    /// The copy goes back to the chat's plan, as after every call outside a series.
+    pub(super) fn cool(&mut self) {
+        if self.drafts.hot.take().is_some() {
+            let keep = std::mem::take(&mut self.plan);
+            self.plan.next_item = keep.next_item;
+            self.plan.next_slot = keep.next_slot;
+            self.restore_chat_plan(keep);
+        }
+    }
+
+    /// Time until a card that was left out must be drawn.
+    pub(super) fn views_due(&self) -> Option<Duration> {
+        if self.drafts.view_late.is_empty() {
+            return None;
+        }
+        let since = self.drafts.last_view.map_or(VIEW_GAP, |t| t.elapsed());
+        Some(VIEW_GAP.saturating_sub(since))
+    }
+
+    /// Draws the cards that were left out. `keep`: the copy stays on the draft for the next call.
+    pub(super) fn flush_views(&mut self, keep: bool) {
+        let late = std::mem::take(&mut self.drafts.view_late);
+        let (was_mcp, was_flush) = (self.drafts.in_mcp, self.drafts.flushing);
+        self.drafts.in_mcp = keep;
+        self.drafts.flushing = true;
+        for actor in late {
+            if self.drafts.open.contains_key(&actor) {
+                if let Err(e) = self.on_draft(&actor, true, |_| ()) {
+                    self.send(FromWorker::Failed(e));
+                    self.send_drafts();
+                }
+            }
+        }
+        self.drafts.in_mcp = was_mcp;
+        self.drafts.flushing = was_flush;
+        if !keep {
+            self.cool();
+        }
+    }
+
+    /// Anything but an agent's call is about to run: cards drawn, copy back on the chat's plan.
+    pub(super) fn finish_burst(&mut self) {
+        self.flush_views(false);
+    }
+
     /// Runs `f` with this connection's draft on the copy, then the chat's plan comes back.
     /// `picture`: the card is drawn again afterwards and the UI hears of it.
+    /// During an agent's call the copy may stay on the draft for the next call, and the card is
+    /// drawn at most once per `VIEW_GAP` (and once after the last of a queued series).
     fn on_draft<R>(
         &mut self,
         actor: &str,
@@ -225,83 +336,119 @@ impl Core {
         f: impl FnOnce(&mut Core) -> R,
     ) -> Result<R, AiError> {
         let chat = self.stash_chat();
+        let chat_empty = chat.items.is_empty();
         let mut d = self.drafts.open.remove(actor).unwrap_or_default();
         let mut plan = std::mem::take(&mut d.plan);
         // one numbering for every plan of the session: item 7 is one item, whoever made it
         plan.next_item = plan.next_item.max(self.plan.next_item);
         plan.next_slot = plan.next_slot.max(self.plan.next_slot);
         self.plan = plan;
-        let ready = self
-            .rollback()
-            .and_then(|()| self.ensure_baseline())
-            .and_then(|()| {
-                if self.plan.items.is_empty() {
-                    return Ok(());
-                }
-                match self.rebase.take() {
-                    Some(ch) if !ch.all => {
-                        let conn = self.ed.model.sql();
-                        let hit = crate::ai::conflict::conflicts_named(
-                            &self.plan.items,
-                            &ch,
-                            &|t, id| crate::ai::conflict::row_gone(conn, t, id),
-                            &|id| crate::ai::conflict::level_name(conn, id),
-                        );
-                        crate::ai::conflict::hold(&mut self.plan, hit, &self.sets);
-                        plan::replay_checked(
+        let kept = match self.drafts.hot.take() {
+            Some(h) => self.hot_ok(&h, actor),
+            None => false,
+        };
+        let ready = if kept {
+            Ok(())
+        } else {
+            self.rollback()
+                .and_then(|()| self.ensure_baseline())
+                .and_then(|()| {
+                    if self.plan.items.is_empty() {
+                        return Ok(());
+                    }
+                    match self.rebase.take() {
+                        Some(ch) if !ch.all => {
+                            let conn = self.ed.model.sql();
+                            let hit = crate::ai::conflict::conflicts_named(
+                                &self.plan.items,
+                                &ch,
+                                &|t, id| crate::ai::conflict::row_gone(conn, t, id),
+                                &|id| crate::ai::conflict::level_name(conn, id),
+                            );
+                            crate::ai::conflict::hold(&mut self.plan, hit, &self.sets);
+                            plan::replay_checked(
+                                &mut self.plan,
+                                &mut self.ed,
+                                &self.sets,
+                                &self.gens,
+                                &self.rules,
+                                self.live_head,
+                            )
+                        }
+                        _ => plan::replay(
                             &mut self.plan,
                             &mut self.ed,
                             &self.sets,
                             &self.gens,
                             &self.rules,
-                            self.live_head,
-                        )
+                        ),
                     }
-                    _ => plan::replay(
-                        &mut self.plan,
-                        &mut self.ed,
-                        &self.sets,
-                        &self.gens,
-                        &self.rules,
-                    ),
-                }
-                .map_err(AiError::from)
-            });
+                    .map_err(AiError::from)
+                })
+        };
         let out = ready.map(|()| f(self));
         if !self.plan.items.is_empty() && d.number == 0 {
             self.drafts.next_number += 1;
             d.number = self.drafts.next_number;
         }
+        let hold = self.drafts.in_mcp && out.is_ok() && chat_empty && !self.broken;
+        let recent = self.drafts.last_view.is_some_and(|t| t.elapsed() < VIEW_GAP);
+        let defer = hold && !self.drafts.flushing && (recent || self.call_follows());
+        let mut late = false;
         if picture && out.is_ok() && d.history.is_none() {
-            d.view = None;
-            if !self.plan.items.is_empty() {
-                match self.build_view(true) {
-                    Ok(v) => {
-                        self.drafts.rev += 1;
-                        let name = actor.strip_prefix(ACTOR_PREFIX).unwrap_or(actor);
-                        d.view = Some(Arc::new(AgentDraftView {
-                            actor: actor.to_string(),
-                            name: fmt::visible(name),
-                            number: d.number,
-                            rev: self.drafts.rev,
-                            ops: ops_of(&v.items, &v.diff),
-                            plan: Arc::new(v),
-                            history: None,
-                        }));
+            if defer && !self.plan.items.is_empty() {
+                late = true;
+                if !self.drafts.view_late.iter().any(|a| a == actor) {
+                    self.drafts.view_late.push(actor.to_string());
+                }
+            } else {
+                self.drafts.view_late.retain(|a| a != actor);
+                d.view = None;
+                if !self.plan.items.is_empty() {
+                    match self.build_view(true) {
+                        Ok(v) => {
+                            self.drafts.rev += 1;
+                            self.drafts.last_view = Some(Instant::now());
+                            let name = actor.strip_prefix(ACTOR_PREFIX).unwrap_or(actor);
+                            d.view = Some(Arc::new(AgentDraftView {
+                                actor: actor.to_string(),
+                                name: fmt::visible(name),
+                                number: d.number,
+                                rev: self.drafts.rev,
+                                ops: ops_of(&v.items, &v.diff),
+                                plan: Arc::new(v),
+                                history: None,
+                            }));
+                        }
+                        Err(e) => self.send(FromWorker::Failed(e)),
                     }
-                    Err(e) => self.send(FromWorker::Failed(e)),
                 }
             }
         }
         let counters = (self.plan.next_item, self.plan.next_slot);
+        let key = plan_key(&self.plan.items);
         d.plan = std::mem::take(&mut self.plan);
         (self.plan.next_item, self.plan.next_slot) = counters;
         if !d.plan.items.is_empty() || d.group.is_some() || d.history.is_some() {
             self.drafts.open.insert(actor.to_string(), d);
         }
         self.quiet = false;
-        self.restore_chat_plan(chat);
-        if picture {
+        if hold && key.0 > 0 {
+            // the chat's plan is empty: only its numbering comes back; the copy stays as it is
+            self.plan = chat;
+            (self.plan.next_item, self.plan.next_slot) = counters;
+            self.drafts.hot = Some(Hot {
+                actor: actor.to_string(),
+                key,
+                head: self.ed.model.change_head(),
+                copy_head: self.copy_head,
+                base_seq: self.base_seq,
+                live_head: self.live_head,
+            });
+        } else {
+            self.restore_chat_plan(chat);
+        }
+        if picture && !late {
             self.send_drafts();
         }
         out
@@ -455,6 +602,8 @@ impl Core {
             return ToolOutcome::ok(reply(&[("status", json!("none"))]));
         };
         self.drafts.end(actor, d.number, "discarded");
+        self.drafts.view_late.retain(|a| a != actor);
+        self.cool();
         let plan = Some(format!("draft={}", d.number));
         let entry = self.entry(actor, "reject", plan, None, by);
         self.send(FromWorker::Audit(entry));

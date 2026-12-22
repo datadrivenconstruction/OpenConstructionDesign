@@ -22,6 +22,7 @@ fn worker(rx: mpsc::Receiver<McpCall>, seen: Arc<AtomicUsize>) {
             if !call.gate.start() {
                 continue;
             }
+            let began = Instant::now();
             let mut out = ToolOutcome::ok(format!(
                 "{},\"tool\":{},\"client\":{}}}",
                 tools::FENCE,
@@ -44,6 +45,7 @@ fn worker(rx: mpsc::Receiver<McpCall>, seen: Arc<AtomicUsize>) {
                 let r = refusal::of(RefusalCode::SnapshotsOff).fix(refusal::open_settings());
                 out = crate::registry::CmdError::from_text(&refusal::wire(&r)).outcome();
             }
+            call.gate.note_work(began.elapsed());
             let _ = call.reply.send(out);
         }
     });
@@ -1023,6 +1025,84 @@ fn compact_list_finds_describes_and_runs_every_tool() {
     let (_, is_error) = c.tool(tools::USE_TOOL, json!({"name": tools::USE_TOOL}));
     assert!(is_error, "use_tool never runs itself");
     assert_eq!(seen.load(Ordering::SeqCst), before + 1);
+}
+
+/// `use_tools`: each entry is exactly the `result` of a lone call of that tool, in order; a
+/// refused entry stops no other; the batch has a size limit.
+#[test]
+fn a_batch_answers_every_call_like_a_lone_call() {
+    let (_h, c, seen) = start();
+    let names = ["get_context", "view_snapshot", "get_plan", "get_context"];
+    let lone: Vec<J> = names
+        .iter()
+        .map(|n| c.request("tools/call", json!({"name": n, "arguments": {}})).unwrap().json()["result"].clone())
+        .collect();
+    let before = seen.load(Ordering::SeqCst);
+    let calls: Vec<J> = names.iter().map(|n| json!({"name": n, "arguments": {}})).collect();
+    let (batch, is_error) = c.tool(tools::USE_TOOLS, json!({"calls": calls}));
+    assert!(!is_error, "{batch}");
+    let results = batch["results"].as_array().unwrap();
+    assert_eq!(results.len(), names.len());
+    for (i, r) in results.iter().enumerate() {
+        assert_eq!(r["name"], names[i]);
+        assert_eq!(r["result"], lone[i], "entry {i}");
+    }
+    assert_eq!(seen.load(Ordering::SeqCst), before + names.len(), "the editor ran each call once");
+
+    let before = seen.load(Ordering::SeqCst);
+    let mixed = json!({"calls": [
+        {"name": "get_context"},
+        {"name": tools::USE_TOOL, "arguments": {"name": "get_context"}},
+        {"name": "no_such_tool"},
+        {"name": "get_context", "arguments": 5},
+        {"name": "get_context", "arguments": {}},
+    ]});
+    let (batch, is_error) = c.tool(tools::USE_TOOLS, mixed);
+    assert!(!is_error, "{batch}");
+    let r = batch["results"].as_array().unwrap();
+    let errs: Vec<bool> = r.iter().map(|e| e["result"]["isError"].as_bool().unwrap()).collect();
+    assert_eq!(errs, [false, true, true, true, false], "{batch}");
+    assert_eq!(seen.load(Ordering::SeqCst), before + 2, "only the two good calls reached the editor");
+
+    for bad in [json!({"calls": []}), json!({}), json!({"calls": vec![json!({"name": "get_context"}); tools::BATCH_MAX + 1]})] {
+        let before = seen.load(Ordering::SeqCst);
+        let (_, is_error) = c.tool(tools::USE_TOOLS, bad);
+        assert!(is_error);
+        assert_eq!(seen.load(Ordering::SeqCst), before, "a refused batch runs nothing");
+    }
+}
+
+/// The compact list carries the batch tool, and it is a meta tool like the other three.
+#[test]
+fn the_compact_list_offers_the_batch_tool() {
+    let (_h, mut c, _) = start();
+    c.path = "/mcp?tools=compact".to_string();
+    let l = c.request("tools/list", json!({})).unwrap().json();
+    let names: Vec<&str> = l["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+    assert!(names.contains(&tools::USE_TOOLS), "{names:?}");
+    assert!(tools::is_meta(tools::USE_TOOLS));
+}
+
+/// Every call is counted once, with the worker's own time apart from the rest, and a call that
+/// follows another does not wait out the accept loop's idle sleep.
+#[test]
+fn calls_are_counted_and_a_series_does_not_wait_for_the_accept_sleep() {
+    let (h, c, _) = start();
+    let _ = c.tool("get_context", json!({}));
+    let s0 = h.call_stats();
+    let t = Instant::now();
+    for _ in 0..40 {
+        let (_, is_error) = c.tool("get_context", json!({}));
+        assert!(!is_error);
+    }
+    let per_call = t.elapsed() / 40;
+    let s = h.call_stats();
+    assert_eq!(s.calls - s0.calls, 40);
+    assert!(s.total_us >= s.work_us && s.total_us >= s.queued_us, "{s:?}");
+    assert!(
+        per_call < Duration::from_millis(5),
+        "{per_call:?} a call: the idle sleep of the accept loop (15 ms) is back"
+    );
 }
 
 /// `?tools=core`: at most ten tools, a tenth of the full list's tokens or less; docs_lookup,

@@ -158,8 +158,9 @@ fn with_handle(mut schema: J) -> J {
 pub const FIND_TOOLS: &str = "find_tools";
 pub const DESCRIBE_TOOL: &str = "describe_tool";
 pub const USE_TOOL: &str = "use_tool";
+pub const USE_TOOLS: &str = "use_tools";
+pub const BATCH_MAX: usize = crate::limits::MCP_BATCH.us();
 const FIND_MAX: usize = crate::limits::MCP_FIND.us();
-
 
 pub fn compact_list_json() -> &'static J {
     static LIST: OnceLock<J> = OnceLock::new();
@@ -186,6 +187,10 @@ pub fn compact_list_json() -> &'static J {
         tools.push(json!({"name": USE_TOOL,
             "description": "Run one editor tool by name with its arguments, exactly as if it were listed: the same checks, drafts and refusals.",
             "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}, "arguments": {"type": "object"}}, "required": ["name"], "additionalProperties": false},
+            "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}}));
+        tools.push(json!({"name": USE_TOOLS,
+            "description": format!("Run up to {BATCH_MAX} independent editor tools in one request, in the order given. Each entry of results is that tool's own reply; one failure stops no other call. Use it for many small edits or reads."),
+            "inputSchema": {"type": "object", "properties": {"calls": {"type": "array", "maxItems": BATCH_MAX, "items": {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}, "arguments": {"type": "object"}}, "required": ["name"], "additionalProperties": false}}}, "required": ["calls"], "additionalProperties": false},
             "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}}));
         J::Array(tools)
     })
@@ -229,7 +234,7 @@ pub const CORE: [&str; 7] = ["query_elements", "get_element", "run_script", CORE
 const DOCS_MAX: usize = crate::limits::MCP_DOCS.us();
 
 pub fn is_meta(name: &str) -> bool {
-    [FIND_TOOLS, DESCRIBE_TOOL, USE_TOOL, DOCS_LOOKUP].contains(&name)
+    [FIND_TOOLS, DESCRIBE_TOOL, USE_TOOL, USE_TOOLS, DOCS_LOOKUP].contains(&name)
 }
 
 fn find_tools_entry() -> J {
@@ -490,6 +495,15 @@ pub fn fenced(text: &str) -> String {
         return text.to_string();
     }
     format!("{FENCE},\"text\":{}}}", J::String(text.to_string()))
+}
+
+/// The same, taking the text: a reply that is fenced already (all of the editor's) is not copied.
+pub fn fenced_owned(text: String) -> String {
+    if text.starts_with(FENCE) {
+        text
+    } else {
+        fenced(&text)
+    }
 }
 
 #[cfg(test)]

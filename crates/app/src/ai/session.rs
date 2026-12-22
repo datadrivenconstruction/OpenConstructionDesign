@@ -1681,12 +1681,19 @@ impl Core {
             if let Some(m) = self.deferred.pop_front() {
                 return Some(m);
             }
-            let Some(left) = self.confirm_time_left() else {
+            let wake = match (self.confirm_time_left(), self.views_due()) {
+                (Some(a), Some(b)) => Some(a.min(b)),
+                (a, b) => a.or(b),
+            };
+            let Some(left) = wake else {
                 return self.rx.recv().ok();
             };
             match self.rx.recv_timeout(left) {
                 Ok(m) => return Some(m),
                 Err(mpsc::RecvTimeoutError::Timeout) => {
+                    if self.views_due() == Some(Duration::ZERO) {
+                        self.flush_views(true);
+                    }
                     if self.confirm_time_left() == Some(Duration::ZERO) {
                         self.expire_waiting();
                     }
@@ -2226,6 +2233,10 @@ impl Core {
     }
 
     fn handle(&mut self, m: ToWorker, conv: &mut Conversation) -> bool {
+        // everything but an agent's call finds the copy on the chat's plan, as it always did
+        if !matches!(&m, ToWorker::Mcp { .. } | ToWorker::View(_)) {
+            self.finish_burst();
+        }
         match m {
             ToWorker::Turn { text, view, mode } => {
                 self.script_parts.clear();

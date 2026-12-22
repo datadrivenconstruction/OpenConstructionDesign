@@ -109,6 +109,9 @@ impl Rig {
 
     /// The card's picture of `actor`'s draft newer than revision `after`, once it has arrived.
     fn draft_after(&mut self, actor: &str, after: u64) -> Arc<AgentDraftView> {
+        // the worker draws a card at most every 100 ms and the timer draws the last one
+        std::thread::sleep(Duration::from_millis(150));
+        self.tick();
         let until = Instant::now() + WAIT;
         loop {
             self.tick();
@@ -1184,4 +1187,115 @@ fn applying_an_agent_draft_leaves_the_wall_end_remark() {
     let rep = ddc_app::ai::ui::after_check::run(&r.ed.model, op_seq, touched).unwrap();
     assert!(!rep.failed);
     assert!(rep.found.iter().any(|f| f.rule == "wall_free_end"), "{:?}", rep.found);
+}
+
+/// 200 walls in one draft, one call each: the 200th call must cost what the first did (before,
+/// every call rolled the copy back and replayed the whole draft), and the same 200 calls sent as
+/// four `use_tools` batches answer the same, call by call, and draw the card once per batch.
+#[test]
+fn a_call_costs_the_same_on_the_two_hundredth_wall_and_a_batch_answers_alike() {
+    let mut seq = Rig::new();
+    let s0 = seq.bridge.call_stats();
+    let (mut s_first, mut s_mid) = (s0, s0);
+    let mut replies = Vec::new();
+    for i in 0..200u32 {
+        let (reply, is_error) = seq.call("create_elements", new_wall(f64::from(i) + 1.0));
+        assert!(!is_error, "{reply}");
+        replies.push(reply);
+        if i == 19 {
+            s_first = seq.bridge.call_stats();
+        }
+        if i == 179 {
+            s_mid = seq.bridge.call_stats();
+        }
+    }
+    let s_end = seq.bridge.call_stats();
+    assert_eq!(s_end.calls - s0.calls, 200, "every call is counted once");
+    let mean_work = |a: mcp::CallStats, b: mcp::CallStats| (b.work_us - a.work_us) / (b.calls - a.calls);
+    let (first, last) = (mean_work(s0, s_first), mean_work(s_mid, s_end));
+    assert!(last <= first * 4 + 2_000, "calls 180..200 took {last} us each, calls 1..20 {first} us");
+    let overhead = (s_end.overhead_us() - s0.overhead_us()) / 200;
+    assert!(overhead < 50_000, "{overhead} us of overhead per call");
+    assert!(s_end.total_us >= s_end.work_us && s_end.total_us >= s_end.queued_us);
+    let d = seq.draft_of(ACTOR);
+    assert_eq!(d.ops.len(), 200);
+
+    let mut bat = Rig::new();
+    let mut at = 0usize;
+    for chunk in 0..4u32 {
+        let calls: Vec<J> = (0..50u32)
+            .map(|k| json!({"name": "create_elements", "arguments": new_wall(f64::from(chunk * 50 + k) + 1.0)}))
+            .collect();
+        let (batch, is_error) = bat.call(mcp::tools::USE_TOOLS, json!({"calls": calls}));
+        assert!(!is_error, "{batch}");
+        for entry in batch["results"].as_array().expect("a result per call") {
+            let text = entry["result"]["content"][0]["text"].as_str().expect("the tool's text");
+            let one: J = serde_json::from_str(text).expect("fenced JSON");
+            assert_eq!(one, replies[at], "call {at}: the batch answers as a lone call does");
+            at += 1;
+        }
+    }
+    assert_eq!(at, 200);
+    let d = bat.draft_of(ACTOR);
+    assert_eq!(d.ops.len(), 200);
+    assert!(d.rev <= 10, "the card was drawn {} times for 4 batches; one draw per call would be 200", d.rev);
+    seq.apply(ACTOR).unwrap();
+    bat.apply(ACTOR).unwrap();
+    assert_eq!(count(&seq.ed.model, "wall"), 201);
+    assert_eq!(count(&bat.ed.model, "wall"), 201);
+}
+
+/// The counter of a call that does nothing to the model: it is counted, and what it cost beyond
+/// its own work is small and shows in the stats.
+#[test]
+fn the_call_counter_sees_a_status_call_that_changes_nothing() {
+    let mut rig = Rig::new();
+    let s0 = rig.bridge.call_stats();
+    for _ in 0..30 {
+        let (reply, is_error) = rig.call(mcp::tools::DRAFT_STATUS, json!({}));
+        assert!(!is_error, "{reply}");
+    }
+    let s1 = rig.bridge.call_stats();
+    assert_eq!(s1.calls - s0.calls, 30);
+    let per_call = (s1.overhead_us() - s0.overhead_us()) / 30;
+    assert!(per_call < 50_000, "{per_call} us of overhead per call");
+}
+
+/// Writes in quick series draw the card at most every 100 ms, but the card is never stale where it
+/// matters: after the last write the timer draws it, a message of the person draws it at once,
+/// and `draft_status` / `request_apply` / Apply see all of the writes.
+#[test]
+fn the_card_is_current_at_every_flush_point_after_a_quick_series() {
+    let mut rig = Rig::new();
+    let first = rig.call("create_elements", new_wall(1.0));
+    assert!(!first.1, "{:?}", first.0);
+    let r0 = rig.draft_of(ACTOR).rev;
+    for i in 2..=12u32 {
+        let (reply, is_error) = rig.call("create_elements", new_wall(f64::from(i)));
+        assert!(!is_error, "{reply}");
+    }
+    // timer: no message of ours, the card catches up by itself within a moment
+    let until = Instant::now() + WAIT;
+    loop {
+        rig.tick();
+        if rig.session.agent_draft(ACTOR).is_some_and(|d| d.ops.len() == 12) {
+            break;
+        }
+        assert!(Instant::now() < until, "the card stayed stale after the last write");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let drawn = rig.session.agent_draft(ACTOR).unwrap().rev - r0;
+    assert!(drawn < 11, "the card was drawn {drawn} times for 11 quick writes");
+
+    // the agent's own reads of the draft are current at once
+    let (status, _) = rig.call(mcp::tools::DRAFT_STATUS, json!({}));
+    assert_eq!(status["ops"].as_array().map(Vec::len), Some(12), "{status}");
+    for i in 13..=15u32 {
+        rig.call("create_elements", new_wall(f64::from(i)));
+    }
+    let (asked, _) = rig.call(mcp::tools::REQUEST_APPLY, json!({}));
+    assert_eq!(asked["ops"], 15, "{asked}");
+    // a message of the person: Apply names the card it saw and lands every write
+    rig.apply(ACTOR).unwrap();
+    assert_eq!(count(&rig.ed.model, "wall"), 16);
 }

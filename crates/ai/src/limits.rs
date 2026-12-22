@@ -344,6 +344,8 @@ limits! {
         tools: [], doc: "", src: ["ai/src/mcp/stdio.rs::MAX_LINE"];
     MCP_FIND = "mcp_find", 20, Count, G, "tools a search lists in the compact tool list",
         tools: [], doc: "", src: ["ai/src/mcp/tools.rs::FIND_MAX"];
+    MCP_BATCH = "mcp_batch", 50, Count, G, "tool calls one use_tools request runs",
+        tools: [], doc: "", src: ["ai/src/mcp/tools.rs::BATCH_MAX"];
     MCP_DOCS = "mcp_docs", 3, Count, G, "guides docs_lookup answers in the core tool list",
         tools: [], doc: "", src: ["ai/src/mcp/tools.rs::DOCS_MAX"];
     MCP_REPLY = "mcp_reply", 64 << 20, Bytes, G, "one tool server reply is held in memory",

@@ -3,7 +3,7 @@
 //! JSON-RPC on the MCP endpoint. Two eras on one path: the current revision is stateless with
 //! metadata in every request; earlier clients open with `initialize` and hold a session.
 
-use super::server::Shared;
+use super::server::{CallGuard, Shared};
 use super::tools;
 use super::wire::{decode_header_value, Head, Resp};
 use super::{CallGate, McpCall};
@@ -16,6 +16,7 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use serde_json::{json, Map};
 use std::sync::mpsc;
+use web_time::Instant;
 
 pub const MODERN_VERSIONS: &[&str] = &["2026-07-28"];
 pub const LEGACY_VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26"];
@@ -310,55 +311,140 @@ fn agent_lang(head: &Head, params: &J) -> &'static str {
     }
 }
 
-/// A client that stops waiting takes the call back; once the worker holds it, its answer counts.
-fn run_tool(shared: &Shared, client: String, name: String, args: J, lang: &'static str) -> ToolOutcome {
+/// A call handed to the editor and not answered yet.
+struct Pending<'a> {
+    rx: mpsc::Receiver<ToolOutcome>,
+    gate: CallGate,
+    lang: &'static str,
+    sent: Instant,
+    _busy: CallGuard<'a>,
+}
+
+fn submit<'a>(shared: &'a Shared, client: String, name: String, args: J, lang: &'static str) -> Result<Pending<'a>, ToolOutcome> {
     let (tx, rx) = mpsc::channel();
     let gate = CallGate::new(shared.revoked_flag());
-    if shared
-        .send(McpCall {
-            client,
-            name,
-            args,
-            reply: tx,
-            gate: gate.clone(),
-            lang,
-        })
-        .is_err()
-    {
-        return busy(lang);
+    let sent = Instant::now();
+    let call = McpCall {
+        client,
+        name,
+        args,
+        reply: tx,
+        gate: gate.clone(),
+        lang,
+    };
+    if shared.send(call).is_err() {
+        return Err(busy(lang));
     }
-    let _busy = shared.call_started();
-    match rx.recv_timeout(shared.limits.call_wait) {
+    Ok(Pending { rx, gate, lang, sent, _busy: shared.call_started() })
+}
+
+/// A client that stops waiting takes the call back; once the worker holds it, its answer counts.
+fn finish(shared: &Shared, p: Pending<'_>) -> ToolOutcome {
+    let lang = p.lang;
+    let out = match p.rx.recv_timeout(shared.limits.call_wait) {
         Ok(out) => out,
         Err(mpsc::RecvTimeoutError::Disconnected) => busy(lang),
         Err(mpsc::RecvTimeoutError::Timeout) => {
-            if gate.abandon() {
+            if p.gate.abandon() {
                 busy(lang)
             } else {
-                rx.recv().unwrap_or_else(|_| busy(lang))
+                p.rx.recv().unwrap_or_else(|_| busy(lang))
             }
         }
+    };
+    shared.note_call(&p.gate, p.sent.elapsed());
+    out
+}
+
+fn run_tool(shared: &Shared, client: String, name: String, args: J, lang: &'static str) -> ToolOutcome {
+    match submit(shared, client, name, args, lang) {
+        Ok(p) => finish(shared, p),
+        Err(busy) => busy,
     }
+}
+
+fn bad_batch(lang: &str, why: String) -> ToolOutcome {
+    registry::localize(CmdError::new(registry::ErrorCode::InvalidArgs, why).outcome(), lang)
+}
+
+/// `use_tools`: independent editor tools in one request. Every call goes to the editor before the
+/// first answer is awaited, so the editor sees one burst and draws its card once; the calls run in
+/// the order given, and entry `i` of `results` is exactly the `result` a lone `tools/call` of
+/// that tool would have answered. A failed call stops no other call.
+fn use_tools(shared: &Shared, client: &str, args: &J, lang: &'static str) -> ToolOutcome {
+    let calls = match args["calls"].as_array() {
+        Some(c) if !c.is_empty() => c,
+        _ => return bad_batch(lang, "use_tools needs a non-empty calls list".to_string()),
+    };
+    if calls.len() > tools::BATCH_MAX {
+        let why = format!("use_tools takes at most {} calls; send the rest in a second request", tools::BATCH_MAX);
+        return bad_batch(lang, why);
+    }
+    shared.note_client(client);
+    enum Slot<'a> {
+        Done(ToolOutcome),
+        Waiting(Pending<'a>),
+    }
+    let mut slots: Vec<(String, Slot<'_>)> = Vec::with_capacity(calls.len());
+    for (i, c) in calls.iter().enumerate() {
+        let name = c["name"].as_str().unwrap_or("").to_string();
+        let refuse = |why: String| Slot::Done(bad_batch(lang, format!("calls[{i}]: {why}")));
+        let slot = if name.is_empty() || tools::is_meta(&name) {
+            refuse("name an editor tool".to_string())
+        } else if let Some(r) = catalog::retired_refusal(&catalog::RETIRED, &name) {
+            Slot::Done(registry::localize(CmdError::refused(r).outcome(), lang))
+        } else if tools::find(&name).is_none() {
+            refuse("unknown tool".to_string())
+        } else {
+            match c.get("arguments") {
+                None | Some(J::Null) => match submit(shared, client.to_string(), name.clone(), json!({}), lang) {
+                    Ok(p) => Slot::Waiting(p),
+                    Err(o) => Slot::Done(o),
+                },
+                Some(a) if a.is_object() => match submit(shared, client.to_string(), name.clone(), a.clone(), lang) {
+                    Ok(p) => Slot::Waiting(p),
+                    Err(o) => Slot::Done(o),
+                },
+                Some(_) => refuse("arguments must be an object".to_string()),
+            }
+        };
+        slots.push((name, slot));
+    }
+    let results: Vec<J> = slots
+        .into_iter()
+        .map(|(name, slot)| {
+            let out = match slot {
+                Slot::Done(o) => o,
+                Slot::Waiting(p) => finish(shared, p),
+            };
+            json!({"name": name, "result": outcome_result(out)})
+        })
+        .collect();
+    ToolOutcome::ok(format!("{},\"results\":{}}}", tools::FENCE, J::Array(results)))
 }
 
 /// A failed call is a tool result, never a protocol error: `isError` with the typed refusal in
 /// `structuredContent.refused` (texts in the session language, the code untranslated).
 pub(crate) fn outcome_result(out: ToolOutcome) -> Map<String, J> {
-    let mut content = vec![json!({"type": "text", "text": tools::fenced(&out.text)})];
+    // the refusal is read before the text moves into the reply: a big answer is not copied again
+    let refused = out.is_error.then(|| {
+        let v: J = serde_json::from_str(&out.text).unwrap_or(J::Null);
+        match v.get("refused") {
+            Some(r) => r.clone(),
+            None => registry::error_of(&out)
+                .map(|e| crate::refusal::to_wire(&e.refusal(), "en"))
+                .unwrap_or(J::Null),
+        }
+    });
+    let is_error = out.is_error;
+    let mut content = vec![json!({"type": "text", "text": tools::fenced_owned(out.text)})];
     for image in &out.images {
         content.push(json!({"type": "image", "data": STANDARD.encode(image.bytes.as_slice()), "mimeType": image.mime}));
     }
     let mut body = Map::new();
     body.insert("content".to_string(), J::Array(content));
-    body.insert("isError".to_string(), json!(out.is_error));
-    if out.is_error {
-        let v: J = serde_json::from_str(&out.text).unwrap_or(J::Null);
-        let refused = match v.get("refused") {
-            Some(r) => r.clone(),
-            None => registry::error_of(&out)
-                .map(|e| crate::refusal::to_wire(&e.refusal(), "en"))
-                .unwrap_or(J::Null),
-        };
+    body.insert("isError".to_string(), json!(is_error));
+    if let Some(refused) = refused {
         body.insert("structuredContent".to_string(), json!({"refused": refused}));
     }
     if out.flagged > 0 {
@@ -399,6 +485,9 @@ fn call_tool(shared: &Shared, id: &J, era: Era, client: String, params: &J, lang
                 None => CmdError::new(registry::ErrorCode::NotFound, format!("no tool named {n}; find_tools lists them")).outcome(),
             };
             return result(id, era, outcome_result(registry::localize(out, lang)));
+        }
+        tools::USE_TOOLS => {
+            return result(id, era, outcome_result(use_tools(shared, &client, args_in, lang)));
         }
         tools::USE_TOOL => {
             let inner = args_in["name"].as_str().unwrap_or("");
