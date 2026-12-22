@@ -167,7 +167,7 @@ fn report(name: &str, mb: f64, o: &Opened) -> ([f64; 5], f64) {
         .map(|(s, dt)| format!("{s} {dt:.2}"))
         .collect::<Vec<_>>()
         .join(", ");
-    let mut sp: Vec<_> = o.spans.iter().filter(|p| p.ms >= 50.0).collect();
+    let mut sp: Vec<_> = o.spans.iter().filter(|p| p.ms >= 10.0).collect();
     sp.sort_by(|a, b| b.ms.total_cmp(&a.ms));
     let sp = sp.iter().map(|p| format!("{} {:.2}x{}", p.name, p.ms / 1000.0, p.calls)).collect::<Vec<_>>().join(", ");
     let _ = writeln!(std::io::stderr(), "OPEN-TIME {name} commit spans: {sp}");
@@ -260,4 +260,160 @@ fn records_of_a_class_that_is_no_product_are_not_read_one_by_one() {
     let more = plan_reads("more", &foreign_with(200, 20_000));
     assert!(base > 0, "the file is streamed");
     assert!(more - base < 100, "20000 colour records cost {} more leaf reads", more - base);
+}
+
+/// Real family texts of the repository (revolves, lofts, parameters), placed round-robin.
+const FAMILIES: [&str; 13] = [
+    include_str!("../../../../../../tests/shots/family-look/fam/bench.ddcf"),
+    include_str!("../../../../../../tests/shots/family-look/fam/bollard.ddcf"),
+    include_str!("../../../../../../tests/shots/family-look/fam/cabinet.ddcf"),
+    include_str!("../../../../../../tests/shots/family-look/fam/floor_lamp.ddcf"),
+    include_str!("../../../../../../tests/shots/family-look/fam/kettle.ddcf"),
+    include_str!("../../../../../../tests/shots/family-look/fam/planter.ddcf"),
+    include_str!("../../../../../../tests/shots/family-look/fam/stool.ddcf"),
+    include_str!("../../../../../../tests/shots/family-look/fam/vase.ddcf"),
+    include_str!("../../../../../../tests/shots/ops2/fam/bolt.ddcf"),
+    include_str!("../../../../../../tests/shots/ops2/fam/bracket.ddcf"),
+    include_str!("../../../../../../tests/shots/ops2/fam/fan.ddcf"),
+    include_str!("../../../../../../tests/shots/ops2/fam/panel.ddcf"),
+    include_str!("../../../../../../tests/shots/ops2/fam/plate.ddcf"),
+];
+
+/// Our own export of `units` groups: 2 extruded solids with properties, a void solid through
+/// the group's wall, a family instance (real families, round-robin) and a wall with a door, as
+/// a model written by the app holds them.
+fn own_export(units: usize) -> String {
+    use ddc_geom::{v2, V2};
+    use ddc_model::{PropWrite, SolidForm, SolidFrame, SolidSection, SolidSpec};
+    use rusqlite::types::Value as V;
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let t = m.add_wall_type("W", &[LayerSpec { material: "masonry".into(), thickness: 0.2 }]).unwrap();
+    let rect = |x: f64, y: f64, w: f64| -> Vec<V2> { vec![v2(x, y), v2(x + w, y), v2(x + w, y + 1.0), v2(x, y + 1.0)] };
+    let mut bad: Vec<String> = vec![];
+    m.with_derived_held(|m| {
+        for k in 0..units {
+            let (x, y) = ((k % 40) as f64 * 8.0, (k / 40) as f64 * 8.0);
+            for (s, void) in [(0usize, false), (1, false), (2, true)] {
+                let spec = SolidSpec {
+                    level: l,
+                    name: format!("s{k}_{s}"),
+                    void,
+                    material: "steel".into(),
+                    ifc: None,
+                    frame: SolidFrame::default(),
+                    form: SolidForm::Extrusion {
+                        profile: SolidSection::polygon(rect(x + s as f64 * 1.5, y + 4.6, 1.0)),
+                        start: 0.0,
+                        end: 2.0,
+                    },
+                };
+                match m.add_solid(&spec) {
+                    Ok(id) if !void => {
+                        let vals = [format!("m{k}"), format!("n{s}")];
+                        let sets: Vec<_> = ["Pset_Own.Mark", "Pset_Own.Note"]
+                            .iter()
+                            .zip(&vals)
+                            .map(|(key, v)| PropWrite { kind: "solid", id, key, value: Some((V::Text(v.clone()), "")) })
+                            .collect();
+                        if let Err(e) = m.set_props(&sets) {
+                            bad.push(format!("props: {e}"));
+                        }
+                    }
+                    Ok(_) => {}
+                    Err(e) => bad.push(format!("solid void={void}: {e}")),
+                }
+            }
+            // every group has its own copy of a family, so every group has a body of its own
+            let text = FAMILIES[k % FAMILIES.len()].replacen("family ", &format!("family G{k}x"), 1);
+            let ct = match m.load_family(&text) {
+                Ok(fam) => m.comp_types(fam).map(|t| t[0].0),
+                Err(e) => Err(e),
+            };
+            match ct.and_then(|ct| m.add_component(&ddc_model::CompSpec::at(l, ct, x + 7.0, y + 3.0))) {
+                Ok(_) => {}
+                Err(e) => bad.push(format!("comp: {e}")),
+            }
+            match m.add_wall(&WallSpec { a: (x, y + 5.0), b: (x + 6.0, y + 5.0), level: l, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None }) {
+                Ok(w) => {
+                    if let Err(e) = m.add_opening(w, &OpeningSpec { along: 1.0, width: 1.0, sill: 0.0, height: 2.1, kind: "door".into() }) {
+                        bad.push(format!("opening: {e}"));
+                    }
+                }
+                Err(e) => bad.push(format!("wall: {e}")),
+            }
+        }
+        Ok(())
+    })
+    .unwrap();
+    bad.sort();
+    bad.dedup();
+    {
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stderr(), "OPEN-TIME fixture errors ({units} units): {:?}", &bad[..bad.len().min(6)]);
+    }
+    crate::ifc::export_ifc(&m).unwrap()
+}
+
+/// Open time of our own export at three sizes: the stage times must grow in step with the size.
+#[test]
+fn open_time_of_big_files_per_stage_own_export_scaling() {
+    use std::io::Write as _;
+    for units in [100usize, 200, 400] {
+        let t = Instant::now();
+        let src = own_export(units);
+        let gen = t.elapsed().as_secs_f64();
+        let name = format!("own{units}");
+        let o = open(&name, &src);
+        let _ = writeln!(std::io::stderr(), "OPEN-TIME {name} fixture {gen:.2} s");
+        report(&name, src.len() as f64 / 1e6, &o);
+    }
+}
+
+/// A foreign file of `n` groups of solids as other tools write them: a faceted brep, a polygonal
+/// face set, an extrusion with a half-space clip and an extrusion with a boolean difference.
+fn foreign_solids(n: usize) -> String {
+    let mut b = B::new();
+    for k in 0..n {
+        let at = |i: usize| [(k % 60) as f64 * 8.0 + i as f64 * 2.0, (k / 60) as f64 * 3.0, 0.0];
+        let fs = b.cube_faces();
+        let l: Vec<String> = fs.iter().map(|f| format!("#{f}")).collect();
+        let sh = b.add(&format!("IFCCLOSEDSHELL(({}))", l.join(",")));
+        let br = b.add(&format!("IFCFACETEDBREP(#{sh})"));
+        b.body("IFCFURNISHINGELEMENT", "brep", at(0), &[br], ",$,$");
+        let p = b.cube_points();
+        let faces: Vec<String> = [[1, 4, 3, 2], [5, 6, 7, 8], [1, 2, 6, 5], [2, 3, 7, 6], [3, 4, 8, 7], [4, 1, 5, 8]]
+            .iter()
+            .map(|q| format!("#{}", b.add(&format!("IFCINDEXEDPOLYGONALFACE(({},{},{},{}))", q[0], q[1], q[2], q[3]))))
+            .collect();
+        let pf = b.add(&format!("IFCPOLYGONALFACESET(#{p},.T.,({}),$)", faces.join(",")));
+        b.body("IFCFURNISHINGELEMENT", "poly", at(1), &[pf], ",$,$");
+        let pr = b.rect([1.0, 1.0], 2.0, 2.0);
+        let pos = b.axis3([0.0; 3], None, None);
+        let x = b.extrude(pr, pos, 3.0);
+        let pa = b.axis3([0.0, 0.0, 2.0], Some([-0.2, 0.0, 1.0]), None);
+        let plane = b.add(&format!("IFCPLANE(#{pa})"));
+        let hs = b.add(&format!("IFCHALFSPACESOLID(#{plane},.F.)"));
+        let cl = b.add(&format!("IFCBOOLEANCLIPPINGRESULT(.DIFFERENCE.,#{x},#{hs})"));
+        b.body("IFCFURNISHINGELEMENT", "clip", at(2), &[cl], ",$,$");
+        let pr = b.rect([1.0, 1.0], 2.0, 2.0);
+        let hole = b.rect([1.0, 1.0], 0.6, 0.6);
+        let (pos, pos2) = (b.axis3([0.0; 3], None, None), b.axis3([0.0, 0.0, 0.5], None, None));
+        let (x1, x2) = (b.extrude(pr, pos, 3.0), b.extrude(hole, pos2, 1.0));
+        let df = b.add(&format!("IFCBOOLEANRESULT(.DIFFERENCE.,#{x1},#{x2})"));
+        b.body("IFCFURNISHINGELEMENT", "diff", at(3), &[df], ",$,$");
+    }
+    b.finish("IFC4")
+}
+
+/// Open time of foreign solids at three sizes.
+#[test]
+fn open_time_of_big_files_per_stage_foreign_solids_scaling() {
+    for n in [150usize, 300, 600] {
+        let src = foreign_solids(n);
+        let name = format!("solids{n}");
+        let o = open(&name, &src);
+        report(&name, src.len() as f64 / 1e6, &o);
+        assert!(o.elems >= 4 * n, "the products came in: {} of {}", o.elems, 4 * n);
+    }
 }

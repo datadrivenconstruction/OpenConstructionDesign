@@ -407,12 +407,14 @@ fn stored_underlays(dr: &mut Drawings, ed: &Editor) -> Result<Value, String> {
 
 /// Imports the file; returns the import's losses and file problems as report warnings.
 fn import_ifc(ed: &mut Editor, path: &Path) -> Result<Vec<Value>, String> {
-    let p = path.to_path_buf();
+    // the window's path: the file is planned on its own, the plan goes in as one bulk commit
+    let ctl = ddc_io::job::Progress::new();
+    let plan = std::sync::Arc::new(ddc_io::ifc::plan_file(path, &ctl).map_err(|e| e.to_string())?);
     let seeded = ed.level;
     let got = std::sync::Arc::new(std::sync::Mutex::new(None));
     let slot = got.clone();
     ed.run_op(OpFn(std::sync::Arc::new(move |m: &mut Model| {
-        let r = ddc_io::ifc::import_ifc_path(m, &p)
+        let r = ddc_io::ifc::commit_plan_ctl(m, &plan, &ctl)
             .map_err(|e| ddc_model::Error::Invalid(e.to_string()))?;
         *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(r);
         // the file's own storeys replace the default one, as when opened in the window
