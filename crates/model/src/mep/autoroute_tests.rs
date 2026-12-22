@@ -434,12 +434,12 @@ fn ambient_and_group_are_stored_and_derate_the_cable() {
     mk(&mut m, sockets[1], 40.0, 6);
     let cs = m.circuits(Some(panel)).unwrap();
     assert_eq!((cs[1].spec.ambient_c, cs[1].spec.grouped), (40.0, 6));
-    let brk2 = |c: &Circuit| {
+    let brk2 = |m: &Model, c: &Circuit| {
         let r = m.circuit_report(c).unwrap();
         r.rules.iter().find(|f| f.rule == "EL-BRK-02").unwrap().clone()
     };
-    assert!(brk2(&cs[0]).ok);
-    let model = brk2(&cs[1]);
+    assert!(brk2(&m, &cs[0]).ok);
+    let model = brk2(&m, &cs[1]);
     assert!(!model.ok && model.note.is_none() && model.limit > 0.0 && model.limit < 16.0, "{model:?}");
     let own: std::collections::BTreeMap<String, serde_json::Value> = [
         ("cable.temp.air".to_string(), serde_json::json!(["40=0.8"])),
@@ -447,10 +447,10 @@ fn ambient_and_group_are_stored_and_derate_the_cable() {
     ]
     .into();
     assert_eq!(m.set_country_values(&own).unwrap(), 2);
-    let bad = brk2(&cs[1]);
+    let bad = brk2(&m, &cs[1]);
     assert!(!bad.ok && bad.note.is_none() && bad.limit == 10.0, "{bad:?}");
     m.undo().unwrap();
-    assert_eq!(brk2(&cs[1]), model, "one undo step takes both back");
+    assert_eq!(brk2(&m, &cs[1]), model, "one undo step takes both back");
     let mut c = CircuitSpec::new(panel, CircuitKind::Power, vec![]);
     c.grouped = 0;
     assert!(m.add_circuit(&c).is_err());

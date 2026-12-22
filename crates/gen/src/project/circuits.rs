@@ -38,6 +38,7 @@ struct Table {
     sections: Vec<f64>,
     breakers: Vec<f64>,
     types: Vec<(f64, String)>,
+    ambient_c: f64,
 }
 
 fn table() -> &'static Table {
@@ -51,7 +52,7 @@ fn table() -> &'static Table {
             .iter()
             .filter_map(|t| Some((t[0].as_f64()?, t[1].as_str()?.to_string())))
             .collect();
-        Table { sections: nums("sections"), breakers: nums("breakers"), types }
+        Table { sections: nums("sections"), breakers: nums("breakers"), types, ambient_c: v["ambient_c"].as_f64().expect("cable table ambient_c") }
     })
 }
 
@@ -99,7 +100,7 @@ pub(crate) fn iz(section: f64, poles: u32, feeder: bool) -> Option<f64> {
     let laying = if feeder { Laying::Surface } else { Laying::Conduit };
     table().sections.iter().find(|s| (*s - section).abs() < 1e-9)?;
     let loaded = if poles > 1 { 3 } else { 2 };
-    amps(&Cable { metal: Metal::Copper, section, loaded, laying, ambient_c: 30.0, grouped: 1 }).ok()
+    amps(&Cable { metal: Metal::Copper, section, loaded, laying, ambient_c: table().ambient_c, grouped: 1 }).ok()
 }
 
 /// Voltage drop, %, of `current` A over `length` m of a copper cable of `section` mm2: out and

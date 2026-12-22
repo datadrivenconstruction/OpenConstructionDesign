@@ -835,7 +835,7 @@ mod tests {
         for raw in ["egui::TextEdit", "egui::ComboBox", "egui::DragValue", "egui::Button", "ui.button(", "Color32", "ui_is_ru", "crate::tr("] {
             assert!(!code.contains(raw), "left in the circuit editor: {raw}");
         }
-        let mut keys: Vec<String> = ["title", "empty", "empty_hint", "standard", "standard.pue", "standard.iec",
+        let mut keys: Vec<String> = ["title", "empty", "empty_hint", "standard", "standard.pue", "standard.model",
             "f.name", "f.kind", "f.poles", "f.voltage", "f.conductor", "f.load_type", "f.cos", "f.laying",
             "f.ambient", "f.grouped", "f.breaker", "f.cable", "f.max_drop", "devices", "device", "reset",
             "totals", "rules", "apply", "revert", "autosize", "autosize_none", "kind.power", "kind.lighting",

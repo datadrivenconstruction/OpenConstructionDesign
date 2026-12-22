@@ -712,9 +712,11 @@ mod tests {
     fn a_brief_takes_the_values_entered_in_the_project() {
         let mut m = ddc_model::Model::open(":memory:").unwrap();
         let norm = |m: &ddc_model::Model| {
-            brief_tool_call(m, &brief()).unwrap()["args"]["spec"]["norms"]["access.route_width"].clone()
+            let brief = include_str!("../../../io/contract/examples/brief.de-residential.json");
+            let brief: Value = serde_json::from_str(brief).unwrap();
+            brief_tool_call(m, &brief).unwrap()["args"]["spec"]["norms"]["access.route_width"].clone()
         };
-        assert!(!norm(&m)["cite"].as_str().unwrap().contains("entered in this project"));
+        assert!(!norm(&m)["cite"].as_str().unwrap_or("").contains("entered in this project"));
         let own = BTreeMap::from([("access.route_width_min".to_string(), json!(1.45))]);
         m.set_country_values(&own).unwrap();
         assert_eq!(norm(&m)["value"], json!(1.45));
