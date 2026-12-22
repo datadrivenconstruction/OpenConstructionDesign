@@ -1623,9 +1623,10 @@ pub fn grow(s: &Spec, organ: Organ, lod: Lod) -> Grown {
         Organ::Foliage => {
             // the outline shows the crown also when the tree is bare
             let full = Spec { leaf: s.leaf.max(0.3), ..*s };
-            let (_, discs) = foliage(&full, &lk, lod);
+            let (m, own) = foliage(s, &lk, lod);
+            // a crown in leaf already is the full one: grown once, not twice
+            let discs = if full == *s { own } else { foliage(&full, &lk, lod).1 };
             let plan = symbol(s.form, &discs, s.trunk / 2.0, s.crown / 2.0, s.seed, lod);
-            let (m, _) = foliage(s, &lk, lod);
             let volume = if m.pos.is_empty() {
                 0.0
             } else if s.form == Form::Palm {
