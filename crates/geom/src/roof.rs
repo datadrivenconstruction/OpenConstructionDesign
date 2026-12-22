@@ -517,10 +517,12 @@ fn normalize(ring: &[V2], slopes: &[Option<f64>], eaves: &[Option<f64>]) -> Resu
             }
         }
         match hit {
-            Some((i, _)) => {
-                r.remove(i);
-                sl.remove(i);
-                oh.remove(i);
+            Some((i, zero)) => {
+                // a zero-length edge (p to q) goes away with its own slope; the edge after q keeps its slope
+                let k = if zero { (i + r.len() - 1) % r.len() } else { i };
+                r.remove(k);
+                sl.remove(k);
+                oh.remove(k);
             }
             None => break,
         }
@@ -612,6 +614,31 @@ impl Footprint {
     /// Like `build`, with a horizontal overhang of its own for edge i where `eaves[i]` is set:
     /// the roof planes stay, the edge's eave is cut at its own height.
     pub fn build_eaves(&self, eaves: &[Option<f64>]) -> Result<Roof, RoofError> {
+        // tolerances follow the size of the shape, not its distance from the origin: build in a
+        // frame at a whole metre near the centre and move the result back
+        let n = self.ring.len().max(1) as f64;
+        let mut c = self.ring.iter().fold(v2(0.0, 0.0), |a, &p| a + p) * (1.0 / n);
+        c = v2(c.x.round(), c.y.round());
+        if c.x == 0.0 && c.y == 0.0 {
+            return self.build_local(eaves);
+        }
+        let local = Footprint {
+            ring: self.ring.iter().map(|&p| p - c).collect(),
+            ..self.clone()
+        };
+        let mut roof = local.build_local(eaves)?;
+        let back = |p: V3| v3(p.x + c.x, p.y + c.y, p.z);
+        for f in &mut roof.faces {
+            f.pts.iter_mut().for_each(|p| *p = back(*p));
+        }
+        for l in &mut roof.lines {
+            l.a = back(l.a);
+            l.b = back(l.b);
+        }
+        Ok(roof)
+    }
+
+    fn build_local(&self, eaves: &[Option<f64>]) -> Result<Roof, RoofError> {
         if eaves.iter().flatten().any(|o| !(o.is_finite() && *o >= 0.0)) {
             return Err(RoofError::BadOverhang);
         }
@@ -915,6 +942,24 @@ pub(crate) fn plan(f: &RoofFace) -> Vec<V2> {
     f.pts.iter().map(|p| v2(p.x, p.y)).collect()
 }
 
+/// A plan point inside `f`, close to the middle of its edge a-b.
+fn probe_beside(f: &RoofFace, a: V3, b: V3) -> Option<V2> {
+    let (pa, pb) = (v2(a.x, a.y), v2(b.x, b.y));
+    let d = pb - pa;
+    let l = d.len();
+    if l < 1e-12 {
+        return None;
+    }
+    let nrm = v2(-d.y / l, d.x / l);
+    let m = (pa + pb) * 0.5;
+    let ring = plan(f);
+    let reach = (l * 0.25).min(1e-3);
+    [reach, reach * 0.1, reach * 0.01]
+        .iter()
+        .flat_map(|&h| [m + nrm * h, m - nrm * h])
+        .find(|&q| crate::predicates::point_in_ring(q, &ring) > 0)
+}
+
 pub(crate) fn classify(faces: &[RoofFace], eave_z: f64, eps: f64) -> Vec<RoofLine> {
     let q = |p: V3| {
         let k = |v: f64| (v / eps).round() as i64;
@@ -961,7 +1006,9 @@ pub(crate) fn classify(faces: &[RoofFace], eave_z: f64, eps: f64) -> Vec<RoofLin
                 {
                     LineKind::Break
                 } else {
-                    let cb = poly::centroid(&plan(fb));
+                    // a point just beside the line on the side of face b (a face may be
+                    // non-convex, its centroid can lie across the line)
+                    let cb = probe_beside(fb, a, b).unwrap_or_else(|| poly::centroid(&plan(fb)));
                     let za = plane_z(fa, cb);
                     let zb = plane_z(fb, cb);
                     if (za - zb).abs() <= eps {

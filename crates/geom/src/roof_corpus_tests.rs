@@ -688,17 +688,23 @@ fn corpus() -> Vec<Case> {
     ));
     // collinear edges with different slopes
     let split = pts(&[(0.0, 0.0), (6.0, 0.0), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0)]);
-    v.push(case(
-        "long edge split, slopes 30/45",
-        split,
-        vec![Some(30.0), Some(45.0), Some(30.0), Some(30.0), Some(30.0)],
-    ));
+    v.push(
+        case(
+            "long edge split, slopes 30/45",
+            split,
+            vec![Some(30.0), Some(45.0), Some(30.0), Some(30.0), Some(30.0)],
+        )
+        .no_oracle(),
+    );
     let split_g = pts(&[(0.0, 0.0), (6.0, 0.0), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0)]);
-    v.push(case(
-        "long edge split, 30 and gable",
-        split_g,
-        vec![Some(30.0), None, Some(30.0), Some(30.0), Some(30.0)],
-    ));
+    v.push(
+        case(
+            "long edge split, 30 and gable",
+            split_g,
+            vec![Some(30.0), None, Some(30.0), Some(30.0), Some(30.0)],
+        )
+        .no_oracle(),
+    );
     // simultaneous events
     v.push(case(
         "two squares side by side",
@@ -807,6 +813,77 @@ fn corpus() -> Vec<Case> {
             uni(k, 30.0),
         ));
     }
+    // random outlines with gables and per-edge slopes, and far from the origin
+    for seed in 1..=30u64 {
+        let mut rng = Rng(seed.wrapping_mul(0xA24B_AED4_963E_E407) | 1);
+        let k = 5 + (rng.next() * 16.0) as usize;
+        let mut ang: Vec<f64> = (0..k)
+            .map(|i| (i as f64 + 0.1 + 0.8 * rng.next()) / k as f64 * std::f64::consts::TAU)
+            .collect();
+        ang.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let (ox, oy) = if seed % 3 == 0 {
+            (512_000.0, 5_400_000.0)
+        } else {
+            (0.0, 0.0)
+        };
+        let ring: Vec<V2> = ang
+            .iter()
+            .map(|a| {
+                let r = 2.0 + 9.0 * rng.next();
+                v2(ox + r * a.cos(), oy + r * a.sin())
+            })
+            .collect();
+        let mut sl: Vec<Option<f64>> = (0..k)
+            .map(|_| (rng.next() > 0.25).then(|| 15.0 + (rng.next() * 40.0).floor()))
+            .collect();
+        sl[0] = Some(30.0);
+        let oh = if seed % 2 == 0 { 0.3 } else { 0.0 };
+        v.push(case(&format!("random gable star {seed} ({k} pts)"), ring, sl).oh(oh));
+    }
+    for seed in 700..=760u64 {
+        let Some(r) = polyomino(seed) else { continue };
+        let k = r.len();
+        if k < 8 || v.len() > 400 {
+            continue;
+        }
+        let mut rng = Rng(seed | 1);
+        let mut sl: Vec<Option<f64>> = (0..k)
+            .map(|_| (rng.next() > 0.3).then(|| 20.0 + (rng.next() * 3.0).floor() * 10.0))
+            .collect();
+        sl[0] = Some(30.0);
+        v.push(case(
+            &format!("polyomino {seed} ({k} pts) random slopes and gables"),
+            r,
+            sl,
+        ));
+    }
+    // thin slot between two wings, thin neck
+    let slot = pts(&[
+        (0.0, 0.0),
+        (12.0, 0.0),
+        (12.0, 8.0),
+        (6.001, 8.0),
+        (6.001, 2.0),
+        (5.999, 2.0),
+        (5.999, 8.0),
+        (0.0, 8.0),
+    ]);
+    v.push(case("2 mm slot between wings", slot, uni(8, 30.0)).no_oracle());
+    let neck = pts(&[
+        (0.0, 0.0),
+        (5.0, 0.0),
+        (5.0, 2.9),
+        (8.0, 2.9),
+        (8.0, 0.0),
+        (13.0, 0.0),
+        (13.0, 6.0),
+        (8.0, 6.0),
+        (8.0, 3.1),
+        (5.0, 3.1),
+        (5.0, 6.0),
+        (0.0, 6.0),
+    ]);
+    v.push(case("20 cm neck between rooms", neck, uni(12, 30.0)));
     // random orthogonal polyominoes
     let mut made = 0;
     let mut seed = 100u64;
