@@ -2855,6 +2855,10 @@ impl Chunks {
 #[path = "tests_bounds.rs"]
 mod tests_bounds;
 
+#[cfg(all(test, feature = "gpu"))]
+#[path = "tests_pump.rs"]
+mod tests_pump;
+
 #[cfg(test)]
 mod tests {
     use super::*;
