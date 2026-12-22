@@ -236,7 +236,7 @@ fn cables_are_sized_for_their_protection() {
 /// 1.5 mm2 for lighting and 2.5 mm2 for sockets, larger ones only on feeders and special loads.
 #[test]
 fn sections_step_up_only_for_the_drop() {
-    let sections = [1.5, 2.5, 4.0, 6.0, 10.0, 16.0, 25.0, 35.0, 50.0, 70.0, 95.0];
+    let sections = [1.5, 2.5, 4.0, 6.0, 10.0, 16.0, 25.0, 35.0, 50.0, 70.0, 95.0, 120.0];
     for (t, p) in projects() {
         let sv = &p.services;
         let feeder_to = |b: (usize, usize)| sv.circuits.iter().find(|c| c.use_ == CircuitUse::Feeder && (c.devices[0].0, c.devices[0].1) == b);

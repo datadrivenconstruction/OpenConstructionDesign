@@ -122,15 +122,13 @@ pub fn design_current(poles: u32, load: f64) -> f64 {
     }
 }
 
-fn breaker_at_least(a: f64) -> f64 {
-    let t = table();
-    t.breakers.iter().copied().find(|b| *b + 1e-9 >= a).unwrap_or(*t.breakers.last().unwrap_or(&a))
+fn breaker_at_least(a: f64) -> Option<f64> {
+    table().breakers.iter().copied().find(|b| *b + 1e-9 >= a)
 }
 
 /// Least section from `min` whose capacity holds the breaker.
-fn section_holding(min: f64, breaker: f64, poles: u32, feeder: bool) -> f64 {
-    let t = table();
-    t.sections.iter().copied().filter(|s| *s + 1e-9 >= min).find(|s| iz(*s, poles, feeder).is_some_and(|i| i + 1e-9 >= breaker)).unwrap_or(*t.sections.last().unwrap_or(&min))
+fn section_holding(min: f64, breaker: f64, poles: u32, feeder: bool) -> Option<f64> {
+    table().sections.iter().copied().filter(|s| *s + 1e-9 >= min).find(|s| iz(*s, poles, feeder).is_some_and(|i| i + 1e-9 >= breaker))
 }
 
 /// The next section up, if the table has one.
@@ -492,7 +490,7 @@ pub(crate) fn design(spec: &ProjectSpec, p: &mut GProject, floor: &[Option<(usiz
         let c = &mut out[i];
         let upstream = up.get(&c.board).copied().unwrap_or(0.0);
         let home = housing(spec);
-        size(c, home, upstream);
+        issues.extend(size(c, home, upstream));
         if c.use_ == CircuitUse::Feeder {
             let to = (c.devices[0].0, c.devices[0].1);
             up.insert(to, c.drop_total);
@@ -537,15 +535,20 @@ fn drop_limit(home: bool, feeder: bool, upstream: f64) -> f64 {
 
 /// Breaker, section and voltage drop of a circuit `upstream` % down from the origin: the breaker
 /// holds the design current, the cable the breaker (Iz >= In, thermal model of `ddc_geom::ampacity`),
-/// the section steps up while the design current drops more than the limit allows.
-fn size(c: &mut GCircuit, home: bool, upstream: f64) {
+/// the section steps up while the design current drops more than the limit allows. Past the lists
+/// the largest breaker or cable is drawn and the text says what it does not carry.
+fn size(c: &mut GCircuit, home: bool, upstream: f64) -> Option<String> {
     let ib = design_current(c.poles, c.demand);
     let feeder = c.use_ == CircuitUse::Feeder;
     let light = matches!(c.use_, CircuitUse::Lighting | CircuitUse::Emergency);
     let base = if light { rule("services.elec.breaker_light") } else if feeder { rule("services.elec.feeder_min_a") } else { rule("services.elec.breaker_other") };
-    c.breaker = breaker_at_least(base.max(ib / rule("services.elec.load_margin")));
+    let t = table();
+    let need = base.max(ib / rule("services.elec.load_margin"));
+    let breaker = breaker_at_least(need);
+    c.breaker = breaker.unwrap_or(*t.breakers.last().unwrap_or(&need));
     let min = if light { rule("services.elec.section_light") } else { rule("services.elec.section_other") };
-    c.section = section_holding(min, c.breaker, c.poles, feeder);
+    let holding = breaker.and_then(|b| section_holding(min, b, c.poles, feeder));
+    c.section = holding.unwrap_or(*t.sections.last().unwrap_or(&min));
     c.cores = c.poles + 2;
     let limit = drop_limit(home, feeder, upstream);
     let cap = if feeder { f64::INFINITY } else { rule("services.elec.section_max") };
@@ -558,6 +561,15 @@ fn size(c: &mut GCircuit, home: bool, upstream: f64) {
         c.drop = voltage_drop(c.poles, c.length, ib, c.section);
     }
     c.drop_total = upstream + c.drop;
+    holding.is_none().then(|| {
+        let what = if feeder { "feeder" } else { "circuit" };
+        format!(
+            "{what} {} carries {:.1} kW and needs a breaker of {need:.0} A or more; no cable up to {} mm2 holds it: split the load between boards or use a busbar",
+            c.name,
+            c.demand / 1000.0,
+            num(c.section)
+        )
+    })
 }
 
 /// Residual current devices of a board: the bathroom circuits on their own group, each
@@ -691,4 +703,46 @@ pub fn schedule_csv(p: &GProject) -> String {
         }
     }
     s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn feeder(demand: f64) -> (GCircuit, Option<String>) {
+        let mut c = GCircuit {
+            board: (0, 0),
+            name: "F1".into(),
+            use_: CircuitUse::Feeder,
+            devices: vec![],
+            load: demand,
+            length: 5.0,
+            number: 1,
+            breaker: 0.0,
+            poles: 3,
+            section: 0.0,
+            cores: 0,
+            rcd: None,
+            points: 0,
+            demand,
+            drop: 0.0,
+            drop_total: 0.0,
+        };
+        let why = size(&mut c, false, 0.0);
+        (c, why)
+    }
+
+    /// 200 kW at 400 V: 288.7 A, 320.8 A with the margin of 0.9, past the breaker of 250 A.
+    /// 150 kW: 216.5 A, 240.6 A with the margin: a breaker of 250 A, and 120 mm2 carries 240 A.
+    #[test]
+    fn a_feeder_past_the_lists_is_told_with_its_load() {
+        let (c, why) = feeder(40_000.0);
+        assert_eq!((c.breaker, c.section, why), (80.0, 25.0, None));
+        for (demand, kw, amps) in [(200_000.0, "200.0 kW", "321 A"), (150_000.0, "150.0 kW", "241 A")] {
+            let (c, why) = feeder(demand);
+            let why = why.expect("no cable of the list holds it");
+            assert!(why.contains("F1") && why.contains(kw) && why.contains(amps), "{why}");
+            assert_eq!((c.breaker, c.section), (250.0, 120.0));
+        }
+    }
 }
