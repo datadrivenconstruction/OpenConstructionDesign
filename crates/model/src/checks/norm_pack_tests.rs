@@ -464,10 +464,12 @@ fn occupancy_reads_the_pack_dimensions_and_cites_them() {
     let width = std::collections::BTreeMap::from([("width".to_string(), 0.9)]);
     f.door_sizes = vec![FactStair { key: ("opening".into(), 11), vals: width }];
     let h = eval_kind(&k, &f, &pack, &[]);
-    // 14 m2 / 1.4 m2 a person holds 10; 30 still pass one door (49) and 0.15 m of width
+    // 14 m2 / 1.0 m2 a person holds 14; 30 still pass one door (50) and 0.15 m of width
     assert_eq!(h.len(), 1, "{h:?}");
-    assert_eq!((h[0].what, h[0].measured, h[0].required), ("occupants_over", Some(30.0), Some(10.0)));
-    assert_eq!(h[0].cite, Some(("International baseline defaults".to_string(), "dims".to_string())));
+    assert_eq!((h[0].what, h[0].measured, h[0].required), ("occupants_over", Some(30.0), Some(14.0)));
+    let doc = "England: Approved Document B, volume 2 (fire safety)".to_string();
+    assert_eq!(h[0].cite, Some((doc, "app. D, table D1, item 4".to_string())));
+    assert!(!h[0].verified, "the law of another country is advice here");
     f.rooms[0].occupants = Some(60.0);
     let h = eval_kind(&k, &f, &pack, &[]);
     let whats: Vec<&str> = h.iter().map(|x| x.what).collect();
@@ -1495,4 +1497,52 @@ fn envelope_numbers_need_a_public_source() {
     assert!(!g.has_public_source("assembly.window.u_value"), "own baseline, no outside source");
     assert!(!g.has_public_source("assembly.window.g_value"));
     assert!(!g.has_public_source("envelope.u_window"), "absent key");
+}
+
+/// The egress and fire numbers every country without its own inherits name an open official text
+/// with a document address, or say that they are a general recommendation; none counts as law.
+#[test]
+fn inherited_egress_numbers_name_an_open_text() {
+    let g = PackSet::embedded().resolve("generic").unwrap();
+    let keys = include_str!("../../data/norms/packs/generic/dims.json");
+    let items: serde_json::Value = serde_json::from_str(keys).unwrap();
+    let own = ["ventilation.oa_per_area", "egress.exit_separation_ratio", "fire.stair_tall_storeys"];
+    let (mut n, mut bad) = (0, vec![]);
+    for i in items["items"].as_array().unwrap() {
+        let key = i["key"].as_str().unwrap();
+        let group = key.starts_with("egress.") || key.starts_with("fire.stair") || key.starts_with("ventilation.");
+        if key == "egress.travel_max" || !(group || key == "fire.compartment_wall_rating") {
+            continue;
+        }
+        n += 1;
+        let d = g.dim(key).unwrap();
+        let s = g.source(&d.source).unwrap();
+        let open = matches!(s.licence.as_str(), "ogl" | "open" | "public-law") && s.url.is_some() && d.clause.len() > 6;
+        let named = i["note"].as_str().is_some_and(|t| t.starts_with("General recommendation"));
+        if d.verified || !named || open == own.contains(&key) {
+            bad.push(key);
+        }
+    }
+    assert_eq!((n, bad), (24, Vec::<&str>::new()));
+}
+
+/// Spain states its own floor area per person, Catalonia takes it over, and a staff room counts
+/// as a common room, not as an office.
+#[test]
+fn spain_states_its_own_occupant_areas() {
+    let set = PackSet::embedded();
+    for id in ["es", "es-ct"] {
+        let p = set.resolve(id).unwrap();
+        for (k, v) in [("office", 10.0), ("assembly", 1.0), ("ward", 15.0), ("storage", 40.0), ("parking", 15.0)] {
+            let d = p.dim(&format!("egress.occupant_area.{k}")).unwrap();
+            assert_eq!((d.pack.as_str(), d.value.as_f64(), d.verified), ("es", Some(v), true), "{id} {k}");
+        }
+    }
+    let g = set.resolve("generic").unwrap();
+    assert_eq!(g.dim("egress.occupant_area.parking").unwrap().value, json!(15.0));
+    let office = g.dim("egress.occupant_area.office").unwrap();
+    assert_eq!((office.value.as_f64(), office.source.as_str()), (Some(10.0), "open-cte-si"));
+    assert_eq!(set.resolve("uk").unwrap().dim("egress.occupant_area.office").unwrap().value, json!(6.0));
+    let uses = &g.rule("generic.egress.occupancy").unwrap().raw["check"]["uses"];
+    assert_eq!((&uses["office"], &uses["assembly"]), (&json!(["office"]), &json!(["meeting", "staff"])));
 }
