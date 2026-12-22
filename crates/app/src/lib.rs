@@ -55,7 +55,7 @@ mod qa37b_tests;
 #[cfg(test)]
 mod ux29e_tests;
 #[cfg(test)]
-mod far_origin_tests;
+mod far_note_tests;
 pub mod annot_text;
 pub mod area_plan_ui;
 pub mod doc_lang;
