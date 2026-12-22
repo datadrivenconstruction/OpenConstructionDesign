@@ -269,7 +269,13 @@ impl PlanView {
         self.frame.map(|(r, _)| r)
     }
 
-    /// Pixel of a model point when the plan fills `rect` at the current centre and scale.
+    /// The model was replaced: the selected tags and dimension were the old one's.
+    pub(crate) fn drop_annotations(&mut self) {
+        self.tag_sel = Default::default();
+        self.dims = Default::default();
+        self.ann_menu = None;
+    }
+
     /// Whether the menu of a tag or a dimension is open.
     pub(crate) fn ann_menu_open(&self) -> bool {
         self.ann_menu.is_some()
@@ -280,6 +286,7 @@ impl PlanView {
         self.frame.map(|(r, _)| self.screen_at(r, p))
     }
 
+    /// Pixel of a model point when the plan fills `rect` at the current centre and scale.
     pub fn screen_at(&self, rect: egui::Rect, p: V2) -> Pos2 {
         let c = rect.center();
         Pos2::new(

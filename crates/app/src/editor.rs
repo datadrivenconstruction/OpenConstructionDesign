@@ -728,6 +728,7 @@ impl Editor {
         crate::shell::panels::browser::on_model_reset();
         crate::data_ui::on_model_reset();
         crate::view_gfx_ui::vv_win::on_model_reset();
+        crate::sheet_view::on_model_reset();
         Ok(())
     }
 

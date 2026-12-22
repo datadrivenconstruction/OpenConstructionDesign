@@ -19,6 +19,7 @@ struct Rig {
     mods: Modifiers,
     /// Secondary clicks the pointer reported (what the quick menu opens on).
     right_clicks: u32,
+    focused: bool,
 }
 
 const A: Pos2 = Pos2::new(600.0, 400.0);
@@ -32,7 +33,7 @@ impl Rig {
         view.camera.distance = 25.0;
         let ctx = egui::Context::default();
         ddc_ui::theme::install_fonts(&ctx);
-        let mut r = Rig { ctx, view, scene: Scene::default(), ed: Editor::new_in_memory().unwrap(), mods: Modifiers::NONE, right_clicks: 0 };
+        let mut r = Rig { ctx, view, scene: Scene::default(), ed: Editor::new_in_memory().unwrap(), mods: Modifiers::NONE, right_clicks: 0, focused: true };
         r.frame(vec![]);
         r.frame(vec![]);
         r
@@ -43,6 +44,7 @@ impl Rig {
             screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
             events,
             modifiers: self.mods,
+            focused: self.focused,
             ..Default::default()
         };
         let (view, scene, ed) = (&mut self.view, &self.scene, &mut self.ed);
@@ -52,6 +54,18 @@ impl Rig {
             clicks += u32::from(c.input(|i| i.pointer.button_clicked(PointerButton::Secondary)));
         });
         self.right_clicks += clicks;
+    }
+
+    /// A frame of the window in which the 3D view is not drawn.
+    fn away(&mut self, events: Vec<Event>) {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
+            events,
+            ..Default::default()
+        };
+        let _ = self.ctx.run(input, |c| {
+            egui::CentralPanel::default().show(c, |_| {});
+        });
     }
 
     fn cam(&self) -> (f32, f32, Vec3) {
@@ -318,6 +332,89 @@ fn the_left_drag_on_a_selected_element_moves_it_and_elsewhere_frames() {
     assert_eq!(r.ed.pushes - pushes, 1, "one drag, one undo step");
     r.ed.undo();
     assert_eq!(wall_a(&r, id), before);
+}
+
+/// One wall along x in the scene, selected by a click; its id and the screen point it is held at.
+fn selected_wall() -> (Rig, i64, Pos2) {
+    let mut r = Rig::new(Scheme::Pro);
+    r.ed.set_mode(crate::wall_tool::Mode::Select);
+    r.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0))]);
+    r.with_scene();
+    let (id, at) = (r.ed.walls[0].id, r.screen(3.0, 0.0, 1.0));
+    r.click_at(at);
+    assert_eq!(r.ed.selection, vec![crate::editor::Sel::Wall(id)]);
+    // the next press is not the second one of a double click
+    for _ in 0..30 {
+        r.frame(vec![]);
+    }
+    (r, id, at)
+}
+
+/// A click whose button stays down for some frames, with a hand that trembles, moves nothing and
+/// leaves no undo step; with Ctrl it makes no copy.
+#[test]
+fn a_click_held_for_some_frames_moves_and_copies_nothing() {
+    for mods in [Modifiers::NONE, Modifiers::CTRL] {
+        let (mut r, id, at) = selected_wall();
+        let (before, pushes) = (wall_a(&r, id), r.ed.pushes);
+        r.mods = mods;
+        r.frame(vec![Rig::btn(at, PointerButton::Primary, true, mods)]);
+        assert!(r.view.e3.body.is_some(), "the press holds the wall");
+        for d in [egui::vec2(1.0, 0.0), egui::vec2(2.0, 1.0), egui::vec2(1.0, 1.0)] {
+            r.frame(vec![Event::PointerMoved(at + d)]);
+            assert!(matches!(r.view.e3.drag, Some(Drag3::Gizmo { x: None, .. })), "a shift without a drag");
+        }
+        r.frame(vec![Rig::btn(at, PointerButton::Primary, false, mods)]);
+        r.frame(vec![]);
+        assert_eq!(wall_a(&r, id), before, "{mods:?}");
+        assert_eq!(r.ed.walls.len(), 1, "{mods:?}: a copy appeared");
+        assert_eq!(r.ed.pushes, pushes, "{mods:?}: an undo step without a change");
+        assert!(r.view.e3.drag.is_none());
+    }
+}
+
+/// The grabbed point goes where the cursor goes, at the height it was grabbed at.
+#[test]
+fn a_dragged_wall_moves_by_the_path_of_the_cursor() {
+    let (mut r, id, at) = selected_wall();
+    let before = wall_a(&r, id);
+    let hit = r.view.e3.cursor_pt.expect("the cursor is on the wall");
+    let (dx, dy) = (1.6, -1.2);
+    let to = r.screen(f64::from(hit.x) + dx, f64::from(hit.y) + dy, f64::from(hit.z));
+    r.drag_between(at, to);
+    let after = wall_a(&r, id);
+    // the free drag goes in steps of 8 pixels
+    let (ex, ey) = (after.0 - before.0 - dx, after.1 - before.1 - dy);
+    assert!(ex.abs() < 0.25 && ey.abs() < 0.25, "off the cursor by {ex:.3}, {ey:.3}");
+}
+
+/// A release this view never sees (another window took the focus, the view was not drawn) ends the
+/// drag without a change, and the next click does not write the move either.
+#[test]
+fn a_drag_whose_release_is_lost_is_cancelled() {
+    for unfocused in [true, false] {
+        let (mut r, id, at) = selected_wall();
+        let (before, pushes) = (wall_a(&r, id), r.ed.pushes);
+        r.frame(vec![Rig::btn(at, PointerButton::Primary, true, Modifiers::NONE)]);
+        for k in 1..=4 {
+            r.frame(vec![Event::PointerMoved(at + egui::vec2(20.0 * k as f32, 0.0))]);
+        }
+        assert!(matches!(r.view.e3.drag, Some(Drag3::Gizmo { x: Some(_), .. })), "the drag runs");
+        let far = at + egui::vec2(80.0, 0.0);
+        if unfocused {
+            r.focused = false;
+            r.frame(vec![]);
+            r.focused = true;
+        } else {
+            r.away(vec![Rig::btn(far, PointerButton::Primary, false, Modifiers::NONE)]);
+        }
+        r.frame(vec![Event::PointerMoved(far + egui::vec2(30.0, 0.0))]);
+        assert!(r.view.e3.drag.is_none(), "unfocused {unfocused}: the wall still follows the cursor");
+        r.frame(vec![Rig::btn(far, PointerButton::Primary, false, Modifiers::NONE)]);
+        r.click_at(Pos2::new(1500.0, 60.0));
+        assert_eq!(wall_a(&r, id), before, "unfocused {unfocused}");
+        assert_eq!(r.ed.pushes, pushes, "unfocused {unfocused}");
+    }
 }
 
 /// Game scheme: a right click that does not move is still a click (the quick menu opens on it),

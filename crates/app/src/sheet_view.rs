@@ -317,10 +317,20 @@ pub fn deactivate() {
     with(|s| {
         s.active = None;
         s.active_vp = None;
+        s.ann = Default::default();
         s.sel.clear();
         s.drag = None;
         s.crop = None;
         s.cloud = None;
+    });
+}
+
+/// The model was replaced: the tags and the dimension selected on a sheet were the old one's.
+pub(crate) fn on_model_reset() {
+    STATE.with(|s| {
+        if let Ok(mut s) = s.try_borrow_mut() {
+            s.ann = Default::default();
+        }
     });
 }
 
@@ -334,6 +344,7 @@ fn open_sheet(st: &mut Sheets, id: i64) {
     if st.active != Some(id) {
         st.sel.clear();
         st.active_vp = None;
+        st.ann = Default::default();
     }
     st.active = Some(id);
     st.opened = true;
@@ -1083,6 +1094,11 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         let def = vps.iter().find(|x| x.0 == v)?.1.clone();
         Some((v, p.clone(), def))
     });
+    // the selection belongs to one viewport: without it Delete has nothing to take
+    match act.as_ref().and_then(|(v, p, def)| Some((*v, plan_of(def)?, p.scale))) {
+        Some((v, lv, scale)) => st.ann.bind(v, lv, scale),
+        None => st.ann = Default::default(),
+    }
     let crop_key = ed.cache_key();
     let act_crop: Option<[f64; 4]> = act.as_ref().map(|(v, p, def)| match def.crop {
         Some(c) => c,
@@ -1165,8 +1181,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                 None => {
                     // a tag or a dimension of the plan under the pointer is edited, else the view pans
                     let key_pan = crate::nav_scheme::key_nav(ui);
-                    let took = !key_pan && plan_of(def).is_some_and(|lv| {
-                        st.ann.bind(*v, lv, pl.scale);
+                    let took = !key_pan && plan_of(def).is_some_and(|_| {
                         st.ann.press(ed, model_at(pl, def, to_m(p)), ann_r(pl, k), mods.shift)
                     });
                     st.pan = !took;
@@ -1242,18 +1257,16 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
             }
         }
     }
-    if let (true, Some((v, pl, def))) = (resp.clicked(), &act) {
+    if let (true, Some((_, pl, def))) = (resp.clicked(), &act) {
         if let Some(p) = resp.interact_pointer_pos() {
-            if let Some(lv) = plan_of(def).filter(|_| !crate::nav_scheme::key_nav(ui)) {
-                st.ann.bind(*v, lv, pl.scale);
+            if plan_of(def).is_some() && !crate::nav_scheme::key_nav(ui) {
                 st.ann.click(ed, model_at(pl, def, to_m(p)), ann_r(pl, k), mods.shift);
             }
         }
     }
-    if let (true, Some((v, pl, def))) = (resp.secondary_clicked(), &act) {
+    if let (true, Some((_, pl, def))) = (resp.secondary_clicked(), &act) {
         if let Some(p) = resp.interact_pointer_pos() {
             if let Some(lv) = plan_of(def) {
-                st.ann.bind(*v, lv, pl.scale);
                 st.ann.pick(ed, lv, p, model_at(pl, def, to_m(p)), ann_r(pl, k));
             }
         }

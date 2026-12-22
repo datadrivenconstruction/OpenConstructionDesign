@@ -223,6 +223,12 @@ impl SectionView {
         crate::interact::SectionAdapter::new(id, a, b, self.center, self.scale, [c.x as f64, c.y as f64])
     }
 
+    /// The model was replaced: the selected tags, dimension and mark were the old one's.
+    pub(crate) fn drop_annotations(&mut self) {
+        self.ann = Default::default();
+        self.marks = Default::default();
+    }
+
     pub fn refit(&mut self) {
         self.fitted = None;
     }
