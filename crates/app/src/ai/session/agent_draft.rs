@@ -101,6 +101,12 @@ impl AgentDraftView {
             .collect()
     }
 
+    /// The card could not be drawn (`Core::undrawn`): only Re-check or Discard goes on from it.
+    pub fn needs_recheck(&self) -> bool {
+        let key = crate::ai::validate::replan_issue().text_key;
+        self.plan.issues.iter().any(|i| i.text_key == key)
+    }
+
     pub fn checked(&self) -> usize {
         self.ops.iter().filter(|o| o.checked).count()
     }
@@ -307,9 +313,7 @@ impl Core {
                 if let Err(e) = self.on_draft(&actor, true, |_| ()) {
                     self.send(FromWorker::Failed(e));
                     // the old card lacks the last writes: an Apply of it would lose them
-                    if let Some(d) = self.drafts.open.get_mut(&actor) {
-                        d.view = None;
-                    }
+                    self.replace_undrawn(&actor);
                 }
             }
             if self.drafts.view_late.contains(&actor) {
@@ -321,6 +325,44 @@ impl Core {
         self.drafts.flushing = was_flush;
         if !keep {
             self.cool();
+        }
+    }
+
+    fn card(&mut self, actor: &str, number: u32, v: PlanView) -> Arc<AgentDraftView> {
+        self.drafts.rev += 1;
+        self.drafts.last_view = Some(Instant::now());
+        let name = actor.strip_prefix(ACTOR_PREFIX).unwrap_or(actor);
+        Arc::new(AgentDraftView {
+            actor: actor.to_string(),
+            name: fmt::visible(name),
+            number,
+            rev: self.drafts.rev,
+            ops: ops_of(&v.items, &v.diff),
+            plan: Arc::new(v),
+            history: None,
+        })
+    }
+
+    /// A plan that cannot be drawn: its records stay named and a check blocks Apply, so the
+    /// person always has a card to re-check or discard.
+    fn undrawn(&self, plan: &PlanState) -> PlanView {
+        let mut v = self.empty_view();
+        v.items = plan.items.clone();
+        v.issues = vec![crate::ai::validate::replan_issue()];
+        v.variants = plan.variants.clone();
+        v.variant = plan.variant;
+        v
+    }
+
+    fn replace_undrawn(&mut self, actor: &str) {
+        let Some(d) = self.drafts.open.get(actor) else { return };
+        if d.plan.items.is_empty() || d.history.is_some() {
+            return;
+        }
+        let (number, v) = (d.number, self.undrawn(&d.plan));
+        let view = self.card(actor, number, v);
+        if let Some(d) = self.drafts.open.get_mut(actor) {
+            d.view = Some(view);
         }
     }
 
@@ -390,6 +432,10 @@ impl Core {
                     .map_err(AiError::from)
                 })
         };
+        if ready.is_ok() {
+            // replayed from the base: the steps describe the copy again, as after `replan`
+            self.broken = false;
+        }
         let out = ready.map(|()| f(self));
         if !self.plan.items.is_empty() && d.number == 0 {
             self.drafts.next_number += 1;
@@ -407,23 +453,14 @@ impl Core {
                 self.drafts.view_late.retain(|a| a != actor);
                 d.view = None;
                 if !self.plan.items.is_empty() {
-                    match self.build_view(true) {
-                        Ok(v) => {
-                            self.drafts.rev += 1;
-                            self.drafts.last_view = Some(Instant::now());
-                            let name = actor.strip_prefix(ACTOR_PREFIX).unwrap_or(actor);
-                            d.view = Some(Arc::new(AgentDraftView {
-                                actor: actor.to_string(),
-                                name: fmt::visible(name),
-                                number: d.number,
-                                rev: self.drafts.rev,
-                                ops: ops_of(&v.items, &v.diff),
-                                plan: Arc::new(v),
-                                history: None,
-                            }));
+                    let v = match self.build_view(true) {
+                        Ok(v) => v,
+                        Err(e) => {
+                            self.send(FromWorker::Failed(e));
+                            self.undrawn(&self.plan)
                         }
-                        Err(e) => self.send(FromWorker::Failed(e)),
-                    }
+                    };
+                    d.view = Some(self.card(actor, d.number, v));
                 }
             }
         }
@@ -961,6 +998,8 @@ impl Core {
         };
         let entry = self.entry(actor, "plan", Some(g.id.clone()), g.title, "commit");
         self.send(FromWorker::Audit(entry));
+        // the variant's card may be left for later, and the receipt is read from the card
+        self.flush_views(true);
         let receipt = self.group_receipt(actor, g.first_item);
         let ids: Vec<u32> = self.drafts.open.get(actor).map_or(vec![], |d| {
             d.plan

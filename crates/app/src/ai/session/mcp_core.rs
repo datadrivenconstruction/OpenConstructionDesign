@@ -187,9 +187,11 @@ impl Core {
         self.draft_write(spec, &args, actor)
     }
 
-    /// An agent's family text is checked and queued for the person; it adds no plan item, so the
-    /// agent's draft is not rolled back or replayed for it, and nothing opens by itself.
+    /// An agent's family text is checked and queued for the person; it adds no plan item
+    /// and nothing opens by itself.
     fn family_draft_agent(&mut self, args: &J, actor: &str) -> ToolOutcome {
+        // names are checked against the project, not against families this draft only queued
+        self.finish_burst();
         let cancel = self.stop.clone();
         let cx = ddc_ai::CallCx {
             mode: ddc_ai::Mode::Propose,

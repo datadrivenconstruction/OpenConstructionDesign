@@ -1244,8 +1244,8 @@ fn a_call_costs_the_same_on_the_two_hundredth_wall_and_a_batch_answers_alike() {
     assert_eq!(at, 200);
     let d = bat.draft_of(ACTOR);
     assert_eq!(d.ops.len(), 200);
-    // one picture per 100 ms, and per batch its first write and its last
-    let most = u64::try_from(took.as_millis()).unwrap() / 100 + 8;
+    // one picture per 100 ms, and per batch its first write and its last; never one per wall
+    let most = (u64::try_from(took.as_millis()).unwrap() / 100 + 8).min(99);
     assert!(d.rev <= most, "the card was drawn {} times in {took:?}, at most {most} expected", d.rev);
     seq.apply(ACTOR).unwrap();
     bat.apply(ACTOR).unwrap();
