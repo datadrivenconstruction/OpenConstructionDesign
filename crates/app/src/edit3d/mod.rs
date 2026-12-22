@@ -1328,9 +1328,8 @@ impl Edit3d {
             if let Some(p) = pointer {
                 if ui.input(|i| i.pointer.primary_pressed()) {
                     // the left drag that starts on a selected element moves it on the level plane
-                    // (the snaps and the one undo step of the gizmo); elsewhere it frames
+                    // (the snaps and the one undo step of the gizmo, shown or not); elsewhere it frames
                     let on_selected = self.tool == Tool::Select
-                        && self.gizmo
                         && hit.as_ref().is_some_and(|h| self.sel.contains(&h.target));
                     let body = match (on_selected, origin, ray.as_ref()) {
                         (true, Some(o), Some(r)) => gizmo::Drag::begin(gizmo::Handle::Plane(2), o, r),
