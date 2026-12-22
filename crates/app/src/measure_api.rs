@@ -195,6 +195,37 @@ fn single(t: &[[usize; 3]]) -> (Vec<[usize; 3]>, bool) {
     (once, all)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Triangles read to measure face widths.
+    static WIDTH_WORK: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The narrow side of a flat run: its area over its longest extent.
+fn face_width(p: &[DVec3], t: &[[usize; 3]], region: &[usize]) -> f64 {
+    #[cfg(test)]
+    WIDTH_WORK.with(|w| w.set(w.get() + region.len()));
+    let corners = || region.iter().flat_map(|&i| t[i]).map(|v| p[v]);
+    let far = |from: DVec3| {
+        corners()
+            .max_by(|x, y| {
+                x.distance_squared(from)
+                    .total_cmp(&y.distance_squared(from))
+            })
+            .unwrap_or(from)
+    };
+    let a = far(corners().next().unwrap_or_default());
+    let area2: f64 = region
+        .iter()
+        .map(|&i| {
+            (p[t[i][1]] - p[t[i][0]])
+                .cross(p[t[i][2]] - p[t[i][0]])
+                .length()
+        })
+        .sum();
+    0.5 * area2 / a.distance(far(a)).max(1e-12)
+}
+
 /// Whether `region`, a flat run of triangles with normal `n`, is one facet of a round surface:
 /// two or more ways it turns away a little (cosine above `cos`) into neighbours no narrower
 /// than half of it. A flat face between two fillets is far wider than the strips beside it.
@@ -208,6 +239,7 @@ fn round_facet(
     cos: f64,
 ) -> bool {
     let mut bent: Vec<DVec3> = vec![];
+    let mut own = None;
     for &i in region {
         for k in 0..3 {
             let (a, b) = (t[i][k], t[i][(k + 1) % 3]);
@@ -227,15 +259,7 @@ fn round_facet(
                 let area2 = (p[t[j][1]] - p[t[j][0]])
                     .cross(p[t[j][2]] - p[t[j][0]])
                     .length();
-                let along = (p[b] - p[a]).normalize_or_zero();
-                let own = region
-                    .iter()
-                    .flat_map(|&r| t[r])
-                    .map(|v| {
-                        let d = p[v] - p[a];
-                        (d - along * d.dot(along)).length()
-                    })
-                    .fold(0.0, f64::max);
+                let own = *own.get_or_insert_with(|| face_width(p, t, region));
                 if own <= 2.0 * area2 / p[a].distance(p[b]) {
                     bent.push(m);
                     if bent.len() >= 2 {
@@ -806,6 +830,32 @@ mod tests {
             .collect();
         let f = flat_face(&t, DVec3::new(0.0, 0.5, 0.0), DVec3::Z).unwrap();
         assert!((f.area - 4.0).abs() < 1e-9, "{f:?}");
+    }
+
+    /// A round top of 2000 sides with a chamfer: every rim edge has a bent neighbour.
+    #[test]
+    fn the_width_of_a_fine_face_is_read_once() {
+        let n = 2000;
+        let drop = 0.01 * 20f64.to_radians().tan();
+        let at = |i: usize, r: f64, z: f64| {
+            let a = (i % n) as f64 * std::f64::consts::TAU / n as f64;
+            DVec3::new(r * a.cos(), r * a.sin(), z)
+        };
+        let mut t = vec![];
+        for i in 0..n {
+            let (a, b) = (at(i, 1.0, 0.0), at(i + 1, 1.0, 0.0));
+            let (c, d) = (at(i + 1, 1.01, -drop), at(i, 1.01, -drop));
+            t.push([a, d, c]);
+            t.push([a, c, b]);
+        }
+        for i in 1..n - 1 {
+            t.push([at(0, 1.0, 0.0), at(i, 1.0, 0.0), at(i + 1, 1.0, 0.0)]);
+        }
+        WIDTH_WORK.with(|w| w.set(0));
+        let f = flat_face(&t, DVec3::ZERO, DVec3::Z).unwrap();
+        assert!((f.area - std::f64::consts::PI).abs() < 1e-3, "{}", f.area);
+        let work = WIDTH_WORK.with(std::cell::Cell::get);
+        assert!(work > 0 && work <= t.len(), "{work}");
     }
 
     #[test]
