@@ -106,7 +106,7 @@ fn slab_holes_stand_apart() {
     }
 }
 
-/// EN 12056-2 / DIN 1986-100: every sloping drain falls at least 1 %, and each run keeps
+/// Every sloping drain falls at least 1 %, and each run keeps
 /// one sense along its points (down the flow, or up a stack).
 #[test]
 fn drains_fall_and_never_run_uphill() {
@@ -149,7 +149,7 @@ fn drain_sizes_never_shrink_downstream() {
     }
 }
 
-/// DIN 1988-300: supply pipes narrow towards the fixtures, so a branch is never wider than
+/// Supply pipes narrow towards the fixtures, so a branch is never wider than
 /// the pipe it tees off.
 #[test]
 fn supply_branches_are_never_wider_than_their_pipe() {
@@ -171,8 +171,8 @@ fn supply_branches_are_never_wider_than_their_pipe() {
     }
 }
 
-/// DIN 1986-100: an unvented single connection pipe stays within 4 m at DN 50/70, and within
-/// 10 m for a WC at DN 100.
+/// An unvented branch stays within the lengths of Approved Document H table 2 (England): 4 m
+/// at 50 mm, 15 m for a WC at 100 mm.
 #[test]
 fn drain_branches_stay_within_their_length() {
     for (t, p) in projects() {
@@ -190,7 +190,7 @@ fn drain_branches_stay_within_their_length() {
                 continue;
             }
             let len: f64 = r.points.windows(2).map(|w| (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1).hypot(w[1].2 - w[0].2)).sum();
-            let most = if dn(r) >= 90 { 10.0 } else { 4.0 };
+            let most = if dn(r) >= 90 { 15.0 } else { 4.0 };
             assert!(len <= most + 1e-9, "{t}: DN{} branch {len:.2} m from {s:?}", dn(r));
         }
     }

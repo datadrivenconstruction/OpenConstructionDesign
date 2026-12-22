@@ -62,31 +62,32 @@
     "doc": "DIN 18015-1/-2: cooker, oven, dishwasher, washing machine, dryer and electric water heater each on their own circuit; the refrigerator on its own circuit is a design choice, so a socket fault never stops it",
     "confidence": "secondary"
   },
+  "simultaneity": {
+    "z": 2.326,
+    "together": 2,
+    "doc": "Peak flow Q = p S + z sqrt(p (1 - p) q S): S the sum of the fixture flows, q the largest of them, p the share of time a fixture runs. It is the binomial load of NBS BMS 65 (R. B. Hunter, 1940, public domain) in its normal approximation; z = 2.326 is the 99 % point of the normal distribution, the load being exceeded no more than 1 % of the time as in the report. Never below the two largest fixtures together (page 17: two fixtures of a bathroom may run at the same time) and never above S. A general calculation of the program, not a design to a national standard"
+  },
   "drain": {
-    "du": {"Washbasin": 0.5, "Shower Tray": 0.6, "Bathtub": 0.8, "Washing Machine": 0.8, "WC": 2.0, "Urinal": 0.5, "Sink": 0.8, "Dishwasher": 0.8},
-    "du_doc": "EN 12056-2 table 2, system I: washbasin 0.5, shower without plug 0.6, bath 0.8, washing machine 6 kg 0.8, WC 6 l 2.0 l/s",
-    "du_mapped": "Urinal: washbasin row (0.5); Sink and Dishwasher: bath row (0.8), same DN 50 branch class",
-    "k": {"res": 0.5, "office": 0.5, "public": 1.0, "hotel": 0.7},
-    "k_doc": "EN 12056-2 table 3: dwellings and offices 0.5, hotels and restaurants 0.7, public toilets 1.0",
+    "du": {"Washbasin": 0.52, "Shower Tray": 0.30, "Bathtub": 0.94, "Washing Machine": 0.70, "WC": 1.70, "Urinal": 0.15, "Sink": 0.94, "Dishwasher": 0.25},
+    "du_doc": "Discharge flow of one fixture, l/s. Washing machine, dishwasher, urinal: Approved Document H (England, 2015 edition, Open Government Licence), table A2. WC: 27 US gal/min = 1.70 l/s, US National Bureau of Standards report BMS 65 (1940, public domain), table 1. Shower without a plug: the water it is fed, 0.20 cold + 0.10 hot (Spain, CTE DB-HS 4, table 2.1). Washbasin, bath and sink empty no faster than their waste pipe runs full: Manning Q = A R^(2/3) sqrt(S) / n with n = 0.013 and S = 0.044, the steepest gradient of Approved Document H table 2 for a 40 mm pipe; trap 32 mm for the washbasin gives 0.52, 40 mm for bath and sink 0.94 (trap sizes: table 1)",
+    "in_use": 0.03,
+    "in_use_doc": "Share of the peak period a fixture discharges: 9 s every 300 s, the WC of congested service in NBS BMS 65, table 1. Check against the flows of dwellings in Approved Document H table A1 (WC, bath, two washbasins, sink, washing machine, 5.3 l/s together): 1 dwelling 3.4 against 2.5 l/s, 5 dwellings 3.5 against 3.5, 10 dwellings 5.4 against 4.1",
     "branch_dn": {"Washbasin": 50, "Shower Tray": 50, "Bathtub": 50, "Washing Machine": 50, "WC": 100, "Urinal": 50, "Sink": 50, "Dishwasher": 50},
-    "branch_doc": "DIN 1986-100 / EN 12056-2 branch pipes: washbasin DN 40, bath, shower, sink, dishwasher and washing machine DN 50, WC DN 80 to 100; never below the connector size, so DN 50 and DN 100 here",
-    "branch_len": {"dn": 90, "below": 4.0, "from": 10.0},
-    "branch_len_doc": "DIN 1986-100: longest unvented connection pipe 4 m below DN 90, 10 m from DN 90 (WC)",
+    "branch_doc": "Approved Document H, table 2: 50 mm for a branch of several washbasins and for urinals, 100 mm for a WC. General recommendation of the program: 50 mm for every other fixture too, above the 40 mm trap of table 1",
+    "branch_len": {"dn": 90, "below": 4.0, "from": 15.0},
+    "branch_len_doc": "Approved Document H, table 2: an unventilated branch of 50 mm up to 4 m. A WC branch of 100 mm up to 15 m",
     "slope": {"50": 3.0, "100": 2.0},
-    "slope_doc": "SP 30.13330.2020 17.3: gradient 0.03 for DN 50, 0.02 for DN 100",
+    "slope_doc": "Fall in %. Approved Document H, table 2 asks for 18 mm per metre or more for branches of 40 to 100 mm; general recommendation of the program: 2 % from DN 100, 3 % for smaller pipes, whose flow is shallower",
     "vent_above_roof": 0.2,
     "vent_above_terrace": 3.0,
     "vent_doc": "SP 30.13330.2016: stack vent 0.2 m above a flat unused or a pitched roof; above a used roof 3 m (SNiP 2.04.01-85 17.18)",
     "confidence": "secondary"
   },
   "supply": {
-    "lu": {"Washbasin": 1, "WC": 1, "Bathtub": 4, "Shower Tray": 2, "Sink": 2, "Washing Machine": 2, "Dishwasher": 2, "Urinal": 1},
-    "lu_doc": "EN 806-3:2006 table 2 loading units; urinal: washbasin row",
-    "peak": {"res": [1.48, 0.19, 0.94], "office": [0.91, 0.31, 0.38], "public": [0.91, 0.31, 0.38]},
-    "peak_from": 0.2,
-    "peak_doc": "DIN 1988-300:2012 table 2 peak flow Vs = a (sum VR)^b - c in l/s, from a sum of 0.2 l/s: dwellings 1.48/0.19/0.94, administration buildings and schools 0.91/0.31/0.38; never below the largest single flow",
-    "peak_confidence": "unverified",
-    "confidence": "secondary"
+    "in_use": 0.2,
+    "in_use_doc": "Share of the peak period a fixture takes water: a WC tank refills for 60 s every 300 s, NBS BMS 65 (1940, public domain), table 1. The highest share of that table, used for every fixture, on the safe side",
+    "used": {"res": 0.5, "office": 1.0, "public": 1.0},
+    "used_doc": "Share of the fixtures in service during the peak: one half in dwellings, NBS BMS 65 page 17 (a bathroom of a residence or apartment counts half the weight of the same fixtures in public service); all of them in other buildings"
   },
   "fixtures": {
     "wc_side": 0.20,

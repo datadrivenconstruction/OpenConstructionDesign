@@ -213,23 +213,26 @@ impl Norms {
         let wide = f64::from(dn) >= self.f(&["drain", "branch_len", "dn"]);
         self.f(&["drain", "branch_len", if wide { "from" } else { "below" }])
     }
-    pub fn k(&self, use_: &str) -> f64 {
-        self.f(&["drain", "k", use_])
+    /// Peak waste flow of fixtures whose discharge flows sum to `sum`, l/s.
+    pub fn waste_peak(&self, sum: f64) -> f64 {
+        self.busy(self.f(&["drain", "in_use"]), 1.0, sum, self.f(&["drain", "du", "WC"]))
+    }
+    /// The flow not exceeded in 99 % of the peak period by fixtures of flows summing to `sum`,
+    /// `max` the largest, each running the share `p` of the time and the share `used` of them in
+    /// service (binomial, normal approximation); never below the two largest together, never
+    /// above the sum.
+    fn busy(&self, p: f64, used: f64, sum: f64, max: f64) -> f64 {
+        let s = used * sum;
+        let q = p * s + self.f(&["simultaneity", "z"]) * (p * (1.0 - p) * max * s).sqrt();
+        q.max(self.f(&["simultaneity", "together"]) * max).min(sum)
     }
     pub fn vent_above_roof(&self) -> f64 {
         self.f(&["drain", "vent_above_roof"])
     }
     /// Peak flow of a supply pipe carrying design flows summing to `sum`, `max` the largest of
-    /// them, l/s (DIN 1988-300 simultaneity).
+    /// them, l/s.
     pub fn peak(&self, use_: &str, sum: f64, max: f64) -> f64 {
-        if sum <= self.f(&["supply", "peak_from"]) {
-            return sum;
-        }
-        let c = |i: usize| self.j["supply"]["peak"][use_][i].as_f64().unwrap_or_else(|| panic!("services_norms.json: no peak row {use_}"));
-        (c(0) * sum.powf(c(1)) - c(2)).clamp(max.min(sum), sum)
-    }
-    pub fn lu(&self, fam: &str) -> f64 {
-        self.j["supply"]["lu"][fam].as_f64().unwrap_or(0.0)
+        self.busy(self.f(&["supply", "in_use"]), self.f(&["supply", "used", use_]), sum, max)
     }
 }
 
