@@ -124,9 +124,15 @@ pub fn section_segments(m: &SceneMesh, axis: usize, c: f32) -> Vec<Seg> {
 
 /// Section of the mesh by a plane, in its `basis`, viewed from the side of the normal.
 pub fn plane_segments(m: &SceneMesh, pl: &Plane) -> Vec<Seg> {
-    let (u, v) = pl.basis();
     let mut segs = Vec::new();
-    for t in &m.triangles {
+    segments_of(m, &m.triangles, pl, &mut segs);
+    segs
+}
+
+/// Appends the section segments of `triangles` of `m`.
+fn segments_of(m: &SceneMesh, triangles: &[[u32; 3]], pl: &Plane, segs: &mut Vec<Seg>) {
+    let (u, v) = pl.basis();
+    for t in triangles {
         let p = t.map(|i| m.positions[i as usize].map(|x| x as f64));
         let d = p.map(|q| dot(q, pl.normal) - pl.dist);
         let mut pts = [[0.0; 2]; 2];
@@ -159,7 +165,6 @@ pub fn plane_segments(m: &SceneMesh, pl: &Plane) -> Vec<Seg> {
         }
         segs.push((pts[0], pts[1]));
     }
-    segs
 }
 
 /// Only segments of closed contours. `None`: nothing closes and more than `OPEN_TOLERANCE` of the
@@ -234,6 +239,8 @@ pub fn contours(mut segs: Vec<Seg>, eps: f64, gap: f64) -> (Vec<Seg>, bool) {
     let mut ends: Vec<(usize, usize)> = segs.iter().map(|s| (node(s.0), node(s.1))).collect();
     let len = |s: &Seg| dist2(s.0, s.1).sqrt();
     let total: f64 = segs.iter().map(len).sum();
+    // segments from `own` on are bridges
+    let own = segs.len();
     if gap > 0.0 {
         bridge(&mut segs, &mut ends, &at, gap);
     }
@@ -290,6 +297,17 @@ pub fn contours(mut segs: Vec<Seg>, eps: f64, gap: f64) -> (Vec<Seg>, bool) {
             let r = root(&mut up, k);
             bad[r] = true;
         }
+    }
+    // two open sheets closer than the gap join into a sliver: no body is that thin
+    let mut piece: HashMap<usize, (f64, f64, bool)> = HashMap::new();
+    for (i, s) in segs.iter().enumerate().filter(|(i, _)| alive[*i]) {
+        let e = piece.entry(root(&mut up, ends[i].0)).or_default();
+        e.0 += s.0[0] * s.1[1] - s.1[0] * s.0[1];
+        e.1 += len(s);
+        e.2 |= i >= own;
+    }
+    for (r, (twice, round, bridged)) in piece {
+        bad[r] |= bridged && twice.abs() <= gap * round;
     }
     let keep: Vec<bool> = (0..segs.len())
         .map(|i| alive[i] && !bad[root(&mut up, ends[i].0)])
@@ -357,95 +375,227 @@ impl Edge {
 /// [lo, hi]. Strips lie between adjacent endpoint marks; inside a strip the edge order
 /// is constant (a strip is split at intersection points). `None` — the budget ran out.
 pub fn fill(segs: &[Seg], lo: P, hi: P, budget: &Budget) -> Option<Vec<[P; 3]>> {
-    let mut es: Vec<Edge> = segs
-        .iter()
-        .filter(|(a, b)| a[1] != b[1])
-        .map(|&(a, b)| {
-            // up — leaving the body (body on the left), down — entering
-            let (p, q, w) = if a[1] < b[1] { (a, b, -1) } else { (b, a, 1) };
-            Edge {
-                x0: p[0],
-                y0: p[1],
-                x1: q[0],
-                y1: q[1],
-                w,
-            }
-        })
-        .filter(|e| e.y1 > lo[1] && e.y0 < hi[1])
-        .collect();
-    es.sort_by(|a, b| a.y0.total_cmp(&b.y0));
-    let mut ys: Vec<f64> = es
-        .iter()
-        .flat_map(|e| [e.y0, e.y1])
-        .chain([lo[1], hi[1]])
-        .filter(|y| *y >= lo[1] && *y <= hi[1])
-        .collect();
-    ys.sort_by(f64::total_cmp);
-    ys.dedup();
-    let scale = (hi[0] - lo[0]).abs().max((hi[1] - lo[1]).abs()).max(1e-9);
-    let tiny = scale * 1e-12;
-    let mut out = Vec::new();
-    let (mut next, mut act) = (0usize, Vec::<usize>::new());
-    let mut ord: Vec<(f64, f64, usize)> = Vec::new();
-    for win in ys.windows(2) {
-        if budget.over() {
-            return None;
-        }
-        let (mut y0, y1) = (win[0], win[1]);
-        while next < es.len() && es[next].y0 <= y0 {
-            act.push(next);
-            next += 1;
-        }
-        act.retain(|&i| es[i].y1 > y0);
-        let mut splits = 0;
-        while y0 < y1 && !act.is_empty() {
-            ord.clear();
-            ord.extend(act.iter().map(|&i| (es[i].at(y0), es[i].at(y1), i)));
-            ord.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
-            // the first intersection above y0 — among neighbours in order at y0
-            let mut yc = y1;
-            if splits < MAX_SPLITS {
-                for p in ord.windows(2) {
-                    let (a, b) = (p[0], p[1]);
-                    if a.1 > b.1 + tiny {
-                        let (d0, d1) = (a.0 - b.0, a.1 - b.1);
-                        let y = y0 + (-d0 / (d1 - d0)) * (y1 - y0);
-                        if y > y0 + tiny && y < yc {
-                            yc = y;
-                        }
-                    }
+    if budget.over() {
+        return None;
+    }
+    let mut f = Filler::new(segs, lo, hi);
+    f.run(budget).then_some(f.out)
+}
+
+/// `fill` that can stop between strips and go on.
+struct Filler {
+    es: Vec<Edge>,
+    ys: Vec<f64>,
+    lo: P,
+    hi: P,
+    /// Strips done.
+    done: usize,
+    next: usize,
+    act: Vec<usize>,
+    ord: Vec<(f64, f64, usize)>,
+    out: Vec<[P; 3]>,
+}
+
+impl Filler {
+    fn new(segs: &[Seg], lo: P, hi: P) -> Self {
+        let mut es: Vec<Edge> = segs
+            .iter()
+            .filter(|(a, b)| a[1] != b[1])
+            .map(|&(a, b)| {
+                // up: leaving the body (body on the left), down: entering
+                let (p, q, w) = if a[1] < b[1] { (a, b, -1) } else { (b, a, 1) };
+                Edge {
+                    x0: p[0],
+                    y0: p[1],
+                    x1: q[0],
+                    y1: q[1],
+                    w,
                 }
+            })
+            .filter(|e| e.y1 > lo[1] && e.y0 < hi[1])
+            .collect();
+        es.sort_by(|a, b| a.y0.total_cmp(&b.y0));
+        let mut ys: Vec<f64> = es
+            .iter()
+            .flat_map(|e| [e.y0, e.y1])
+            .chain([lo[1], hi[1]])
+            .filter(|y| *y >= lo[1] && *y <= hi[1])
+            .collect();
+        ys.sort_by(f64::total_cmp);
+        ys.dedup();
+        Filler {
+            es,
+            ys,
+            lo,
+            hi,
+            done: 0,
+            next: 0,
+            act: Vec::new(),
+            ord: Vec::new(),
+            out: Vec::new(),
+        }
+    }
+
+    /// At least one strip, then until the budget is over. `true`: finished.
+    fn run(&mut self, budget: &Budget) -> bool {
+        let (lo, hi) = (self.lo, self.hi);
+        let es = &self.es;
+        let scale = (hi[0] - lo[0]).abs().max((hi[1] - lo[1]).abs()).max(1e-9);
+        let tiny = scale * 1e-12;
+        while self.done + 1 < self.ys.len() {
+            let win = [self.ys[self.done], self.ys[self.done + 1]];
+            self.done += 1;
+            let (mut y0, y1) = (win[0], win[1]);
+            while self.next < es.len() && es[self.next].y0 <= y0 {
+                self.act.push(self.next);
+                self.next += 1;
             }
-            let (mut wsum, mut start) = (0i32, None::<usize>);
-            for &(_, _, i) in &ord {
-                let before = wsum;
-                wsum += es[i].w;
-                if before == 0 && wsum != 0 {
-                    start = Some(i);
-                } else if before != 0 && wsum == 0 {
-                    if let Some(s) = start.take() {
-                        let (l, r) = (&es[s], &es[i]);
-                        let quad = [
-                            [l.at(y0), y0],
-                            [r.at(y0), y0],
-                            [r.at(yc), yc],
-                            [l.at(yc), yc],
-                        ];
-                        let poly = clip_rect(&quad, lo, hi);
-                        for k in 1..poly.len().saturating_sub(1) {
-                            let t = [poly[0], poly[k], poly[k + 1]];
-                            if cross(t[0], t[1], t[2]).abs() > tiny * tiny {
-                                out.push(t);
+            self.act.retain(|&i| es[i].y1 > y0);
+            let mut splits = 0;
+            while y0 < y1 && !self.act.is_empty() {
+                self.ord.clear();
+                self.ord
+                    .extend(self.act.iter().map(|&i| (es[i].at(y0), es[i].at(y1), i)));
+                self.ord
+                    .sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+                // the first intersection above y0: among neighbours in order at y0
+                let mut yc = y1;
+                if splits < MAX_SPLITS {
+                    for p in self.ord.windows(2) {
+                        let (a, b) = (p[0], p[1]);
+                        if a.1 > b.1 + tiny {
+                            let (d0, d1) = (a.0 - b.0, a.1 - b.1);
+                            let y = y0 + (-d0 / (d1 - d0)) * (y1 - y0);
+                            if y > y0 + tiny && y < yc {
+                                yc = y;
                             }
                         }
                     }
                 }
+                let (mut wsum, mut start) = (0i32, None::<usize>);
+                for &(_, _, i) in &self.ord {
+                    let before = wsum;
+                    wsum += es[i].w;
+                    if before == 0 && wsum != 0 {
+                        start = Some(i);
+                    } else if before != 0 && wsum == 0 {
+                        if let Some(s) = start.take() {
+                            let (l, r) = (&es[s], &es[i]);
+                            let quad = [
+                                [l.at(y0), y0],
+                                [r.at(y0), y0],
+                                [r.at(yc), yc],
+                                [l.at(yc), yc],
+                            ];
+                            let poly = clip_rect(&quad, lo, hi);
+                            for k in 1..poly.len().saturating_sub(1) {
+                                let t = [poly[0], poly[k], poly[k + 1]];
+                                if cross(t[0], t[1], t[2]).abs() > tiny * tiny {
+                                    self.out.push(t);
+                                }
+                            }
+                        }
+                    }
+                }
+                y0 = yc;
+                splits += 1;
             }
-            y0 = yc;
-            splits += 1;
+            if budget.over() {
+                break;
+            }
+        }
+        self.done + 1 >= self.ys.len()
+    }
+}
+
+/// Triangles of one resumable unit of the segment pass.
+const SLICE_TRIS: usize = 2048;
+
+/// `plane_cap` that can stop inside the mesh and go on: the segments by runs of triangles, the
+/// contours in one step, the fill by strips. Every call makes progress.
+pub struct CapCut {
+    plane: Plane,
+    tag: u32,
+    gap: f64,
+    tri: usize,
+    segs: Vec<Seg>,
+    filler: Option<Filler>,
+    open: bool,
+}
+
+impl CapCut {
+    pub fn new(plane: Plane, tag: u32, gap: f64) -> Self {
+        CapCut {
+            plane,
+            tag,
+            gap,
+            tri: 0,
+            segs: Vec::new(),
+            filler: None,
+            open: false,
         }
     }
-    Some(out)
+
+    /// Works on `m` (the same mesh on every call) until done or over budget.
+    pub fn step(&mut self, m: &SceneMesh, budget: &Budget) -> Option<(Option<SceneMesh>, bool)> {
+        loop {
+            if let Some(f) = self.filler.as_mut() {
+                if !f.run(budget) {
+                    return None;
+                }
+                let mut out = SceneMesh {
+                    element: m.element,
+                    tag: self.tag,
+                    positions: vec![],
+                    triangles: vec![],
+                };
+                lift(&mut out, &self.plane, &f.out);
+                return Some(((!out.triangles.is_empty()).then_some(out), self.open));
+            }
+            if self.tri < m.triangles.len() {
+                let to = (self.tri + SLICE_TRIS).min(m.triangles.len());
+                segments_of(m, &m.triangles[self.tri..to], &self.plane, &mut self.segs);
+                self.tri = to;
+            } else {
+                let (segs, open) = contours(std::mem::take(&mut self.segs), 1e-6, self.gap);
+                self.open = open;
+                if segs.is_empty() {
+                    return Some((None, open));
+                }
+                let (lo, hi) = bounds_of(&segs);
+                self.filler = Some(Filler::new(&segs, lo, hi));
+            }
+            if budget.over() {
+                return None;
+            }
+        }
+    }
+}
+
+fn bounds_of(segs: &[Seg]) -> (P, P) {
+    segs.iter().flat_map(|s| [s.0, s.1]).fold(
+        ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]),
+        |(lo, hi), p| {
+            (
+                [lo[0].min(p[0]), lo[1].min(p[1])],
+                [hi[0].max(p[0]), hi[1].max(p[1])],
+            )
+        },
+    )
+}
+
+/// Appends fill triangles of plane coordinates to a mesh.
+fn lift(out: &mut SceneMesh, pl: &Plane, tris: &[[P; 3]]) {
+    let (u, v) = pl.basis();
+    for t in tris {
+        let base = out.positions.len() as u32;
+        for p in t {
+            out.positions.push(
+                [0, 1, 2].map(|k| (pl.normal[k] * pl.dist + u[k] * p[0] + v[k] * p[1]) as f32),
+            );
+        }
+        out.triangles.push([base, base + 1, base + 2]);
+    }
 }
 
 pub fn area(r: &[P]) -> f64 {
@@ -528,30 +678,11 @@ fn cap_into(
         return Err(Over);
     }
     let (segs, open) = contours(plane_segments(m, pl), 1e-6, gap);
-    let (lo, hi) = clip.unwrap_or_else(|| {
-        segs.iter().flat_map(|s| [s.0, s.1]).fold(
-            ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]),
-            |(lo, hi), p| {
-                (
-                    [lo[0].min(p[0]), lo[1].min(p[1])],
-                    [hi[0].max(p[0]), hi[1].max(p[1])],
-                )
-            },
-        )
-    });
+    let (lo, hi) = clip.unwrap_or_else(|| bounds_of(&segs));
     if segs.is_empty() {
         return Ok(open);
     }
-    let (u, v) = pl.basis();
-    for t in fill(&segs, lo, hi, budget).ok_or(Over)? {
-        let base = out.positions.len() as u32;
-        for p in t {
-            out.positions.push(
-                [0, 1, 2].map(|k| (pl.normal[k] * pl.dist + u[k] * p[0] + v[k] * p[1]) as f32),
-            );
-        }
-        out.triangles.push([base, base + 1, base + 2]);
-    }
+    lift(out, pl, &fill(&segs, lo, hi, budget).ok_or(Over)?);
     Ok(open)
 }
 
@@ -572,6 +703,49 @@ pub fn plane_cap(
     };
     let open = cap_into(&mut out, m, pl, None, gap, budget)?;
     Ok(((!out.triangles.is_empty()).then_some(out), open))
+}
+
+/// The part of a fill inside box `b` (`[x0, y0, z0, x1, y1, z1]`); `None`: nothing is.
+pub fn clip_to_box(m: &SceneMesh, b: &[f32; 6]) -> Option<SceneMesh> {
+    let mut out = SceneMesh {
+        element: m.element,
+        tag: m.tag,
+        positions: vec![],
+        triangles: vec![],
+    };
+    for t in &m.triangles {
+        let mut poly: Vec<[f32; 3]> = t.map(|i| m.positions[i as usize]).to_vec();
+        for side in 0..6 {
+            let k = side % 3;
+            let inside = |p: &[f32; 3]| {
+                if side < 3 {
+                    p[k] >= b[side] - 1e-4
+                } else {
+                    p[k] <= b[side] + 1e-4
+                }
+            };
+            let mut next = Vec::with_capacity(poly.len() + 1);
+            for i in 0..poly.len() {
+                let (p, q) = (poly[i], poly[(i + 1) % poly.len()]);
+                if inside(&p) {
+                    next.push(p);
+                }
+                if inside(&p) != inside(&q) {
+                    let s = (b[side] - p[k]) / (q[k] - p[k]);
+                    let mut c = [0, 1, 2].map(|a| p[a] + (q[a] - p[a]) * s.clamp(0.0, 1.0));
+                    c[k] = b[side];
+                    next.push(c);
+                }
+            }
+            poly = next;
+        }
+        for i in 1..poly.len().saturating_sub(1) {
+            let base = out.positions.len() as u32;
+            out.positions.extend([poly[0], poly[i], poly[i + 1]]);
+            out.triangles.push([base, base + 1, base + 2]);
+        }
+    }
+    (!out.triangles.is_empty()).then_some(out)
 }
 
 /// An edge on its line in a plane: the line's angle and offset, the covered interval, its sense.
@@ -1053,6 +1227,11 @@ mod tests {
     fn a_tiny_gap_is_closed_and_an_open_sheet_is_reported() {
         let pl = Plane::axis(2, 1.0);
         let cap = |m: &SceneMesh, gap: f64| plane_cap(m, &pl, 1, gap, &Budget::default()).unwrap();
+        // two faces 0.5 mm apart, looking away from each other, are not a body
+        let mut two = cube([0.0, 0.0, 0.0], [4.0, 0.0005, 3.0]);
+        two.triangles = two.triangles[4..8].to_vec();
+        let (fill, open) = cap(&two, 0.001);
+        assert!(fill.is_none() && open);
         // one side face of a box stands 0.5 mm off its corner
         let mut m = cube([0.0, 0.0, 0.0], [4.0, 2.0, 3.0]);
         let off = m.positions.len() as u32;
@@ -1139,5 +1318,34 @@ mod tests {
         let exact = 0.5 * n as f64 * r * r * (std::f64::consts::TAU / n as f64).sin();
         assert!((a - exact).abs() < 1e-3, "{a} {exact}");
         assert!(t0.elapsed().as_secs_f32() < 5.0);
+    }
+
+    /// A huge body is cut over many calls, with the same result as in one.
+    #[test]
+    fn a_huge_mesh_is_cut_in_slices() {
+        let mut m = cube([0.0, 0.0, 0.0], [1.0, 1.0, 3.0]);
+        for i in 1..600 {
+            let x = i as f32 * 2.0;
+            m = merge(m, cube([x, 0.0, 0.0], [x + 1.0, 1.0, 3.0]));
+        }
+        let pl = Plane::axis(2, 1.0);
+        let expired = Budget {
+            deadline: Some(Instant::now()),
+            cancel: None,
+        };
+        let mut cut = CapCut::new(pl, 1, 0.0);
+        let mut calls = 1;
+        let (sliced, open) = loop {
+            if let Some(done) = cut.step(&m, &expired) {
+                break done;
+            }
+            calls += 1;
+        };
+        assert!(calls > m.triangles.len() / SLICE_TRIS + 1, "{calls}");
+        let (whole, _) = plane_cap(&m, &pl, 1, 0.0, &Budget::default()).unwrap();
+        let (sliced, whole) = (sliced.unwrap(), whole.unwrap());
+        assert!(!open);
+        assert_eq!(sliced.positions, whole.positions);
+        assert_eq!(sliced.triangles, whole.triangles);
     }
 }

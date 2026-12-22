@@ -699,7 +699,7 @@ impl Edit3d {
                 (Some(Old::Some { sels, .. }), s) => s.is_none_or(|s| !sels.contains(&s)),
             }
         });
-        crate::view3d::scene::unfilled_notice(ui, rect, &view.nav.deco, ed);
+        crate::view3d::scene::unfilled_notice(ui, rect, &view.nav, ed);
         // an armed floor pick (Point clouds window) takes the click for a new level
         let clicked = crate::pointcloud::after_show_3d(ed, view, clicked);
         // push-pull and a click on a shape face come before 3D selection

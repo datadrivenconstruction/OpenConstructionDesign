@@ -8,7 +8,7 @@
 //! goes to a cancellable background thread (without threads: a slice of every frame) and the last
 //! result, moved onto the plane, stays meanwhile.
 
-use super::{sel_category, CATS};
+use super::{sel_category, Nav, CATS};
 use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
 use crate::ui_kit::Tokens;
@@ -21,7 +21,7 @@ use ddc_render::style::cap_tag;
 use ddc_render::Renderer;
 use ddc_render::{Aabb, Inst, Instanced, Scene, SceneMesh, VisualStyle};
 use ddc_render::{TAG_DOOR, TAG_GLASS, TAG_MULLION, TAG_PANEL, TAG_SLAB, TAG_WINDOW};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
 use web_time::{Duration, Instant};
@@ -69,7 +69,16 @@ enum Cut {
 /// Fills of one plane.
 struct Face {
     plane: Plane,
-    done: HashMap<Item, Cut>,
+    /// Ordered: placing the fills needs no sort.
+    done: BTreeMap<Item, Cut>,
+}
+
+/// Bodies still to cut for one box, kept between frames: the scene is scanned once per box.
+struct Pending {
+    key: CapsKey,
+    planes: [Plane; 6],
+    work: Vec<Work>,
+    at: usize,
 }
 
 /// One face of the box: what is shown, and the newer position being computed.
@@ -86,6 +95,8 @@ struct Job {
     work: Vec<Work>,
     cancel: Arc<AtomicBool>,
     rx: mpsc::Receiver<Option<(Done, f32)>>,
+    #[cfg(test)]
+    thread: Option<std::thread::JoinHandle<Option<()>>>,
 }
 
 impl Drop for Job {
@@ -135,6 +146,17 @@ pub(crate) struct Deco {
     box_at: Option<[f32; 6]>,
     dragging: bool,
     follow: bool,
+    pending: Option<Pending>,
+    /// The body being cut across frames.
+    partial: Option<(Work, Arc<SceneMesh>, caps::CapCut)>,
+    /// Elements not filled, as of the last placing.
+    unfilled_els: Vec<u32>,
+    /// Fills cut by the box itself: (source fill, box) to (source kept alive, result).
+    clipped: HashMap<(usize, [u32; 6]), (Arc<SceneMesh>, Option<Arc<SceneMesh>>)>,
+    /// Material colours in use: a change of them colours the fills anew.
+    gfx: Option<Arc<crate::view_gfx_ui::GfxLayer>>,
+    /// Bodies cut so far.
+    pub(crate) cuts: usize,
     /// The shown fills are not yet those of the box (a computation is running).
     pub caps_stale: bool,
     /// Woken by a finished background fill, so the view does not poll while it runs.
@@ -154,27 +176,16 @@ impl Deco {
 
     /// Elements cut by the box whose section could not be filled, wholly or in part.
     pub(crate) fn unfilled(&self) -> Vec<u32> {
-        let (Some(base), Some(k)) = (self.base.as_ref(), self.placed) else {
-            return vec![];
-        };
-        let mut out: Vec<u32> = self
-            .slots
-            .iter()
-            .zip(planes(&k.b))
-            .filter_map(|(s, want)| Some((s.shown.as_ref()?, want)))
-            .flat_map(|(f, want)| {
-                f.done
-                    .iter()
-                    .filter(|(_, c)| matches!(c, Cut::Open(_) | Cut::Failed))
-                    .filter(move |(i, _)| {
-                        item_box(base, **i).is_some_and(|b| want.meets(&b) && overlaps(&b, &k.b))
-                    })
-                    .filter_map(|(i, _)| element_of(base, *i))
-            })
-            .collect();
-        out.sort_unstable();
-        out.dedup();
-        out
+        self.placed
+            .map_or_else(Vec::new, |_| self.unfilled_els.clone())
+    }
+
+    /// Tests: waits for the background computation.
+    #[cfg(test)]
+    pub(crate) fn join_job(&mut self) {
+        if let Some(h) = self.job.as_mut().and_then(|j| j.thread.take()) {
+            let _ = h.join();
+        }
     }
 
     fn forget_fills(&mut self) {
@@ -182,6 +193,10 @@ impl Deco {
         self.slicing = false;
         self.slots = Default::default();
         self.complete = None;
+        self.pending = None;
+        self.partial = None;
+        self.clipped.clear();
+        self.unfilled_els.clear();
         self.placed = None;
         self.caps.clear();
         self.caps_rev += 1;
@@ -526,40 +541,84 @@ fn met(base: &Scene, plane: &Plane, b: &[f32; 6], mut f: impl FnMut(Item, u32, u
     }
 }
 
-fn cut_one(base: &Scene, w: &Work, budget: &Budget) -> Result<Cut, caps::Over> {
-    let i = w.item;
-    let (made, open) = if i.inst == NO_INST {
-        let Some(m) = base.meshes.get(i.src as usize) else {
-            return Ok(Cut::Failed);
-        };
-        caps::plane_cap(m, &w.plane, w.tag, w.gap, budget)?
-    } else {
-        let grp = (i.src as usize)
-            .checked_sub(base.meshes.len())
-            .and_then(|g| base.instanced.get(g));
-        let Some((grp, inst)) = grp.and_then(|g| Some((g, g.inst.get(i.inst as usize)?))) else {
-            return Ok(Cut::Failed);
-        };
-        // a mirrored placement flips the winding: the nonzero winding rule tolerates it
-        let world = SceneMesh {
-            element: inst.element,
-            tag: grp.proto.tag,
-            positions: grp
-                .proto
-                .positions
-                .iter()
-                .map(|p| inst.m.transform_point3(Vec3::from(*p)).into())
-                .collect(),
-            triangles: grp.proto.triangles.clone(),
-        };
-        caps::plane_cap(&world, &w.plane, w.tag, w.gap, budget)?
+/// The mesh of a body in world coordinates.
+fn body(base: &Scene, i: Item) -> Option<Arc<SceneMesh>> {
+    if i.inst == NO_INST {
+        return base.meshes.get(i.src as usize).cloned();
+    }
+    let grp = base
+        .instanced
+        .get((i.src as usize).checked_sub(base.meshes.len())?)?;
+    let inst = grp.inst.get(i.inst as usize)?;
+    // a mirrored placement flips the winding: the nonzero winding rule tolerates it
+    Some(Arc::new(SceneMesh {
+        element: inst.element,
+        tag: grp.proto.tag,
+        positions: grp
+            .proto
+            .positions
+            .iter()
+            .map(|p| inst.m.transform_point3(Vec3::from(*p)).into())
+            .collect(),
+        triangles: grp.proto.triangles.clone(),
+    }))
+}
+
+/// Terrain and flat sheets are open by nature: nothing to report about them.
+fn a_surface(m: &SceneMesh) -> bool {
+    if crate::scene_ids::range_of(m.element) == Some("topo") {
+        return true;
+    }
+    let at = |i: u32| Vec3::from(m.positions[i as usize]);
+    let Some((o, n)) = m.triangles.iter().find_map(|t| {
+        let n = (at(t[1]) - at(t[0])).cross(at(t[2]) - at(t[0]));
+        (n.length_squared() > 0.0).then(|| (at(t[0]), n.normalize()))
+    }) else {
+        return true;
     };
+    m.positions
+        .iter()
+        .all(|p| (Vec3::from(*p) - o).dot(n).abs() <= 1e-4)
+}
+
+fn finish(m: &SceneMesh, made: Option<SceneMesh>, open: bool) -> Cut {
     let made = made.map(Arc::new);
-    Ok(if open {
+    if open && !a_surface(m) {
         Cut::Open(made)
     } else {
         made.map_or(Cut::Nothing, Cut::Fill)
-    })
+    }
+}
+
+fn cut_one(base: &Scene, w: &Work, budget: &Budget) -> Result<Cut, caps::Over> {
+    let Some(m) = body(base, w.item) else {
+        return Ok(Cut::Failed);
+    };
+    let (made, open) = caps::plane_cap(&m, &w.plane, w.tag, w.gap, budget)?;
+    Ok(finish(&m, made, open))
+}
+
+/// One slice of the frame on body `w`, inside its mesh too; `None`: more is left.
+fn cut_slice(
+    base: &Scene,
+    partial: &mut Option<(Work, Arc<SceneMesh>, caps::CapCut)>,
+    w: &Work,
+    budget: &Budget,
+) -> Option<Cut> {
+    if !partial
+        .as_ref()
+        .is_some_and(|(p, _, _)| p.item == w.item && p.plane == w.plane)
+    {
+        let Some(m) = body(base, w.item) else {
+            return Some(Cut::Failed);
+        };
+        *partial = Some((*w, m, caps::CapCut::new(w.plane, w.tag, w.gap)));
+    }
+    let (_, m, cut) = partial.as_mut()?;
+    let (made, open) = cut.step(m, budget)?;
+    let done = finish(m, made, open);
+    *partial = None;
+    Some(done)
 }
 
 /// All of `work` on every core; `None`: cancelled.
@@ -597,27 +656,31 @@ fn cut_all(base: &Scene, work: &[Work], budget: &Budget) -> Option<Done> {
     Some(all.into_iter().map(|(i, c)| (work[i], c)).collect())
 }
 
-/// Stores a result in the face it was computed for.
-fn store(slots: &mut [Slot; 6], w: &Work, cut: Cut) {
+/// Stores a result in the face it was computed for; `true`: that face is on screen.
+fn store(slots: &mut [Slot; 6], w: &Work, cut: Cut) -> bool {
     for s in slots.iter_mut() {
         if let Some(f) = s.next.as_mut().filter(|f| f.plane == w.plane) {
             f.done.insert(w.item, cut);
-            return;
+            return false;
         }
         if let Some(f) = s.shown.as_mut().filter(|f| f.plane == w.plane) {
             f.done.insert(w.item, cut);
-            return;
+            return true;
         }
     }
+    false
 }
 
 /// A computed newer position replaces the shown one.
-fn promote(slots: &mut [Slot; 6]) {
+fn promote(slots: &mut [Slot; 6]) -> bool {
+    let mut any = false;
     for s in slots.iter_mut() {
         if let Some(n) = s.next.take() {
             s.shown = Some(n);
+            any = true;
         }
     }
+    any
 }
 
 /// The shown fills placed on the planes of the box: a face still being computed is moved there.
@@ -626,6 +689,9 @@ fn place(d: &mut Deco, k: CapsKey) {
         return;
     };
     let mut out: Caps = vec![];
+    let mut unfilled = vec![];
+    let mut kept = HashMap::new();
+    let bits = k.b.map(f32::to_bits);
     for (slot, want) in d.slots.iter().zip(planes(&k.b)) {
         let Some(face) = slot.shown.as_ref() else {
             continue;
@@ -635,15 +701,23 @@ fn place(d: &mut Deco, k: CapsKey) {
             continue;
         }
         let shift = want.dist - face.plane.dist;
-        let mut items: Vec<_> = face.done.iter().collect();
-        items.sort_by_key(|(i, _)| **i);
-        for (item, cut) in items {
-            let (Cut::Fill(m) | Cut::Open(Some(m))) = cut else {
+        for (item, cut) in &face.done {
+            let (made, open) = match cut {
+                Cut::Fill(m) => (Some(m), false),
+                Cut::Open(m) => (m.as_ref(), true),
+                Cut::Failed => (None, true),
+                Cut::Nothing => continue,
+            };
+            let Some(bb) = item_box(base, *item).filter(|b| want.meets(b) && overlaps(b, &k.b))
+            else {
                 continue;
             };
-            if !item_box(base, *item).is_some_and(|b| want.meets(&b) && overlaps(&b, &k.b)) {
-                continue;
+            if open {
+                unfilled.extend(element_of(base, *item));
             }
+            let Some(m) = made else {
+                continue;
+            };
             let m = if shift == 0.0 {
                 Arc::clone(m)
             } else {
@@ -659,9 +733,28 @@ fn place(d: &mut Deco, k: CapsKey) {
                     triangles: m.triangles.clone(),
                 })
             };
-            out.push((item.src as usize, m));
+            // where the box itself ends the fill, the fill and its contour end there
+            let inside = (0..3).all(|a| bb.min[a] >= k.b[a] && bb.max[a] <= k.b[a + 3]);
+            let m = if inside {
+                Some(m)
+            } else {
+                let key = (Arc::as_ptr(&m) as usize, bits);
+                let (source, part) = d.clipped.remove(&key).unwrap_or_else(|| {
+                    let part = caps::clip_to_box(&m, &k.b).map(Arc::new);
+                    (m, part)
+                });
+                kept.insert(key, (source, part.clone()));
+                part
+            };
+            if let Some(m) = m {
+                out.push((item.src as usize, m));
+            }
         }
     }
+    d.clipped = kept;
+    unfilled.sort_unstable();
+    unfilled.dedup();
+    d.unfilled_els = unfilled;
     let same = out.len() == d.caps.len()
         && out
             .iter()
@@ -691,6 +784,7 @@ fn update_caps(d: &mut Deco, ed: &Editor, k: CapsKey, pointer_down: bool) {
         match job.rx.try_recv() {
             Ok(Some((done, ms))) => {
                 d.cost_ms = ms;
+                d.cuts += done.len();
                 for (w, c) in done {
                     store(&mut d.slots, &w, c);
                 }
@@ -722,82 +816,86 @@ fn update_caps(d: &mut Deco, ed: &Editor, k: CapsKey, pointer_down: bool) {
         colors,
         paint,
         slots,
+        pending,
         ..
     } = d;
     let Some(base) = base.as_ref() else {
         return;
     };
     let gap = base.bounds.map_or(0.0, |b| gap_for(&b));
-    let mut work = vec![];
     let want = planes(&k.b);
-    for (slot, w) in slots.iter_mut().zip(want) {
+    let mut targets = want;
+    for (i, (slot, w)) in slots.iter_mut().zip(want).enumerate() {
         let target = match &slot.next {
             Some(n) if pointer_down || n.plane == w => n.plane,
             _ => w,
         };
-        let face = if slot.shown.as_ref().is_some_and(|f| f.plane == target) {
+        targets[i] = target;
+        if slot.shown.as_ref().is_some_and(|f| f.plane == target) {
             slot.next = None;
-            slot.shown.as_mut()
-        } else {
-            if slot.next.as_ref().is_some_and(|f| f.plane != target) {
-                slot.next = None;
-            }
-            Some(slot.next.get_or_insert_with(|| Face {
+        } else if !slot.next.as_ref().is_some_and(|f| f.plane == target) {
+            slot.next = Some(Face {
                 plane: target,
-                done: HashMap::new(),
-            }))
-        };
-        let Some(face) = face else {
-            continue;
-        };
-        met(base, &target, &k.b, |item, element, tag| {
-            if !face.done.contains_key(&item) {
-                let c = *colors
-                    .entry((element, tag))
-                    .or_insert_with(|| paint.color(ed, element, tag, &k.poche));
-                work.push(Work {
-                    item,
-                    plane: target,
-                    tag: cap_tag(c),
-                    gap,
+                done: BTreeMap::new(),
+            });
+        }
+    }
+    let rest = pending.take().filter(|p| p.key == k && p.planes == targets);
+    let (mut work, mut at) = match rest {
+        Some(p) => (p.work, p.at),
+        None => {
+            let mut work = vec![];
+            for (slot, target) in slots.iter().zip(targets) {
+                let Some(face) = slot.next.as_ref().or(slot.shown.as_ref()) else {
+                    continue;
+                };
+                met(base, &target, &k.b, |item, element, tag| {
+                    if !face.done.contains_key(&item) {
+                        let c = *colors
+                            .entry((element, tag))
+                            .or_insert_with(|| paint.color(ed, element, tag, &k.poche));
+                        work.push(Work {
+                            item,
+                            plane: target,
+                            tag: cap_tag(c),
+                            gap,
+                        });
+                    }
                 });
             }
-        });
-    }
+            (work, 0)
+        }
+    };
     // In a page there are no threads: a slice of every frame, at least one body each. Elsewhere the
     // UI thread takes its share unless the last run showed this model is too heavy for it.
     let sliced = d.sliced || crate::web_files::in_browser();
-    let mut left = 0;
     if sliced || d.cost_ms <= d.budget_ms() {
         let t0 = Instant::now();
         let live = Budget {
             deadline: Some(t0 + Duration::from_secs_f32(d.budget_ms() / 1000.0)),
             cancel: None,
         };
-        while let Some(w) = work.get(left) {
+        let first = at;
+        while let Some(w) = work.get(at) {
             let Some(base) = d.base.as_ref() else { break };
-            let unbounded = Budget::default();
-            match cut_one(
-                base,
-                w,
-                if sliced && left == 0 {
-                    &unbounded
-                } else {
-                    &live
-                },
-            ) {
-                Ok(c) => store(&mut d.slots, w, c),
-                Err(_) => break,
+            let Some(c) = cut_slice(base, &mut d.partial, w, &live) else {
+                break;
+            };
+            d.dirty |= store(&mut d.slots, w, c);
+            d.cuts += 1;
+            at += 1;
+            if live.over() {
+                break;
             }
-            left += 1;
         }
-        d.cost_ms = t0.elapsed().as_secs_f32() * 1000.0;
-        d.dirty |= left > 0;
+        if at > first {
+            d.cost_ms = t0.elapsed().as_secs_f32() * 1000.0;
+        }
     }
-    work.drain(..left);
+    work.drain(..at);
     d.slicing = sliced && !work.is_empty();
     if work.is_empty() {
-        promote(&mut d.slots);
+        d.dirty |= promote(&mut d.slots);
         if d.slots
             .iter()
             .zip(want)
@@ -807,9 +905,16 @@ fn update_caps(d: &mut Deco, ed: &Editor, k: CapsKey, pointer_down: bool) {
         } else if let Some(c) = &d.wake {
             c.request_repaint();
         }
-        d.dirty = true;
     } else {
-        if !sliced {
+        if sliced {
+            d.pending = Some(Pending {
+                key: k,
+                planes: targets,
+                work,
+                at: 0,
+            });
+        } else {
+            d.partial = None;
             start(d, k, work);
             // nothing was started: the next frames take the work, it is not an empty result
             d.sliced = d.job.is_none();
@@ -858,12 +963,14 @@ fn start(d: &mut Deco, k: CapsKey, work: Vec<Work>) {
         },
         |_| {},
     );
-    if spawned.is_ok() {
+    if let Ok(_thread) = spawned {
         d.job = Some(Job {
             key: k,
             work,
             cancel,
             rx,
+            #[cfg(test)]
+            thread: Some(_thread),
         });
     }
 }
@@ -900,6 +1007,19 @@ impl Deco {
             self.poche = Some(poche);
             self.colors.clear();
             self.forget_fills();
+        }
+        if b.is_some() {
+            let gfx = crate::view_gfx_ui::layer(ed, ddc_model::ViewKey::ThreeD);
+            if self
+                .gfx
+                .as_ref()
+                .is_some_and(|o| !Arc::ptr_eq(o, &gfx) && o.mats != gfx.mats)
+            {
+                self.colors.clear();
+                self.paint = Paint::default();
+                self.forget_fills();
+            }
+            self.gfx = Some(gfx);
         }
         let key = b.map(|b| CapsKey {
             b: [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z],
@@ -988,9 +1108,9 @@ pub fn poche_of(t: &Tokens) -> [[u8; 3]; 7] {
 }
 
 /// "Elements not filled in the section: N", bottom left of the 3D view; a click selects them.
-pub(crate) fn unfilled_notice(ui: &egui::Ui, rect: egui::Rect, deco: &Deco, ed: &mut Editor) {
-    let els = deco.unfilled();
-    if els.is_empty() || deco.busy() {
+pub(crate) fn unfilled_notice(ui: &egui::Ui, rect: egui::Rect, nav: &Nav, ed: &mut Editor) {
+    let els = on_screen(nav, ed, nav.deco.unfilled());
+    if els.is_empty() || nav.deco.busy() {
         return;
     }
     let text = crate::tr("v3d.caps.unfilled", &[("n", &els.len().to_string())]);
@@ -1012,6 +1132,17 @@ pub(crate) fn unfilled_notice(ui: &egui::Ui, rect: egui::Rect, deco: &Deco, ed: 
                 ed.selection = sels;
             }
         });
+}
+
+/// Without the elements the view hides.
+pub(crate) fn on_screen(nav: &Nav, ed: &Editor, mut els: Vec<u32>) -> Vec<u32> {
+    els.retain(|&e| {
+        let hidden = ed.sel_of_element(e).is_some_and(|s| {
+            nav.view_hidden.contains(&s) || nav.view_hidden.contains(&ed.whole(s))
+        });
+        !hidden && nav.cat_visible(element_category(ed, e, 0))
+    });
+    els
 }
 
 pub fn decorate(app: &mut EditorApp, rs: Option<&RenderState>, t: &Tokens) {
