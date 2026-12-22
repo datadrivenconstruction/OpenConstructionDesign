@@ -252,3 +252,13 @@ fn refuses_a_broken_body() {
     let e = write(&doc, &WriteOptions::default()).unwrap_err();
     assert!(e.contains("closed body"), "{e}");
 }
+
+#[test]
+fn a_long_credit_is_split_into_header_strings_of_256() {
+    let long = "Elevation: Copernicus ".repeat(40);
+    let lines = super::write::header_lines(&long);
+    assert!(lines.len() > 3 && lines.iter().all(|l| l.chars().count() <= 256));
+    assert_eq!(lines.join(" "), long.trim());
+    assert_eq!(super::write::header_lines(&"x".repeat(600)).len(), 3);
+    assert!(super::write::header_lines("").is_empty());
+}

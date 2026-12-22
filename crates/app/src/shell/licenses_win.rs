@@ -332,6 +332,23 @@ mod tests {
         }
     }
 
+    /// Every package carries the notices of the data beside those of the code.
+    #[test]
+    fn packages_carry_the_data_notices() {
+        const RELEASE: &str = include_str!("../../../../.github/workflows/release.yml");
+        const SETUP: &str = include_str!("../../../../packaging/windows/ddc.iss");
+        const NOTICE: &str = include_str!("../../../../NOTICE");
+        let copies: Vec<&str> = RELEASE.lines().filter(|l| l.contains("cp LICENSE ")).collect();
+        assert_eq!(copies.len(), 3);
+        for f in ["NOTICE", "THIRD_PARTY_LICENSES.txt", "DATA_LICENSES.md"] {
+            assert!(copies.iter().all(|l| l.split_whitespace().any(|w| w == f)), "{f} is not in every archive");
+            assert!(SETUP.contains(&format!("{{#SourceDir}}\\{f}\"")), "{f} is not in the setup");
+        }
+        for t in ["openstreetmap.org/copyright", "EPSG Geodetic Parameter Dataset", "Unicode License v3"] {
+            assert!(NOTICE.contains(t), "NOTICE lacks {t}");
+        }
+    }
+
     #[test]
     fn copy_text_has_every_field() {
         let c = Catalog::new(Lang::En);
