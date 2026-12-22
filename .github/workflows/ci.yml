@@ -180,6 +180,11 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.tests) }}
+    env:
+      # software adapter present (Windows: built in, ubuntu: mesa-vulkan-drivers): a picture test that
+      # finds no adapter, or no reference picture, fails instead of passing unseen
+      DDC_REQUIRE_GPU: "1"
+      DDC_GOLDEN_REQUIRE: "1"
     steps:
       - uses: actions/checkout@v4
       - name: system libraries
@@ -259,6 +264,11 @@ jobs:
           - {crate: ddc-model}
           - {crate: ddc-render}
           - {crate: ddc-io, features: link}
+    env:
+      # software adapter present (Windows: built in, ubuntu: mesa-vulkan-drivers): a picture test that
+      # finds no adapter, or no reference picture, fails instead of passing unseen
+      DDC_REQUIRE_GPU: "1"
+      DDC_GOLDEN_REQUIRE: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/crate-test

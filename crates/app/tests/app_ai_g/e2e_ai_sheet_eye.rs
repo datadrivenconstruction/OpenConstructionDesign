@@ -29,6 +29,7 @@ fn an_unknown_sheet_names_the_sheets_there_are() {
 fn a_known_sheet_is_found_and_only_the_picture_may_be_unavailable() {
     let (text, err) = call(json!({"sheet": "a-102"}));
     if err {
+        ddc_render::test_env::gpu_skipped(&text);
         assert!(text.contains("offscreen") || text.contains("graphics") || text.contains("GPU"), "{text}");
     } else {
         assert!(text.contains("A-102"), "{text}");
