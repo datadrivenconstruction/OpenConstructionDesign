@@ -126,7 +126,7 @@ fn link_of(r: &rusqlite::Row) -> rusqlite::Result<PortLink> {
     })
 }
 
-fn port_row(db: &Connection, comp: i64, connector: &str) -> Result<Option<PortLink>, Error> {
+pub(super) fn port_row(db: &Connection, comp: i64, connector: &str) -> Result<Option<PortLink>, Error> {
     Ok(db
         .query_row(
             "SELECT id,comp,connector,system,flow,stub FROM mep_port WHERE comp=?1 AND connector=?2",
@@ -947,8 +947,15 @@ impl Model {
         Ok(out)
     }
 
-    /// Place a library appliance and connect all suitable connections to the system.
+    /// Place a library appliance and connect all suitable connections to the system. One with two
+    /// opposite connectors, put on the axis of a run that suits them, is inserted into the run.
     pub fn mep_place(&mut self, d: &DeviceSpec) -> Result<Placed, Error> {
+        self.mep_place_on(d, false)
+    }
+
+    /// The same; with `plan` the run is looked for under the point in plan, on the storey of the
+    /// place, and gives the height.
+    pub fn mep_place_on(&mut self, d: &DeviceSpec, plan: bool) -> Result<Placed, Error> {
         self.mep_group("mep_place", |m| {
             let fid = m.load_library_family(&d.family)?;
             let ctype = m
@@ -973,9 +980,12 @@ impl Model {
                     m.mep_set_port_flow(comp, &p.name, Some(flow))?;
                 }
             }
+            out.linked = m.seat(comp, plan, d.system)?;
+            let ports = if out.linked.is_empty() { ports } else { m.component_ports(Some(comp))? };
             if let Some(sys) = d.system {
                 let kind = m.system_kind(sys)?;
-                for p in ports.iter().filter(|p| accepts(p, kind)) {
+                let seated = out.linked.clone();
+                for p in ports.iter().filter(|p| accepts(p, kind) && !seated.contains(&p.name)) {
                     if let Some(r) = m.attach_in(p, Some(sys))? {
                         out.runs.push(r);
                     }

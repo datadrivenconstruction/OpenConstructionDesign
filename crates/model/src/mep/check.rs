@@ -419,7 +419,7 @@ fn flows(n: usize, edges: &[(usize, usize)], load: &[f64], score: &[(u8, f64, f6
     out
 }
 
-fn nominal_mm(s: &RunSpec) -> f64 {
+pub(super) fn nominal_mm(s: &RunSpec) -> f64 {
     if let Some(dn) = s.dn {
         return dn as f64;
     }
@@ -717,6 +717,8 @@ impl Model {
                 .iter()
                 .find(|p| p.comp == *comp && p.name == *connector)
             else {
+                // linked to a connector its family no longer has
+                issues.push(MepIssue::NotConnected { comp: *comp, connector: connector.clone() });
                 continue;
             };
             let (dflt, source) = self

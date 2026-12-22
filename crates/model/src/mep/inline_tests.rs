@@ -331,3 +331,190 @@ fn a_cable_follows_the_connector_when_the_device_type_changes() {
     m.undo().unwrap();
     assert_eq!(read(&m), parse_points(&text).unwrap(), "device and cable come back in one step");
 }
+
+/// Both ends of every pipe of the valve line stay on one side of the unit at x = 5.
+fn sides_kept(m: &Model) -> bool {
+    m.mep_runs(None).unwrap().iter().all(|r| {
+        let p = m.mep_run(*r).unwrap().points;
+        (p[0].0 - 5.0) * (p[1].0 - 5.0) > 0.0
+    })
+}
+
+#[test]
+fn a_valve_turned_end_for_end_keeps_each_pipe_on_its_side() {
+    let (mut m, cw, comp) = valve_in_line();
+    let before = ends(&m);
+    let mut s = m.component(comp).unwrap();
+    s.rotation += std::f64::consts::PI;
+    m.mep_update_device(comp, &s).unwrap();
+    assert!(joined(&m, comp) && sides_kept(&m), "{:?} {:?}", ports(&m, comp), ends(&m));
+    assert_eq!(torn(&m, cw), vec![]);
+    m.undo().unwrap();
+    assert_eq!(ends(&m), before);
+}
+
+#[test]
+fn a_mirrored_valve_keeps_each_pipe_on_its_side() {
+    let (mut m, cw, comp) = valve_in_line();
+    m.mirror_elements(&[crate::Target::Component(comp)], (5.0, -1.0), (5.0, 1.0), false).unwrap();
+    assert!(joined(&m, comp) && sides_kept(&m), "{:?} {:?}", ports(&m, comp), ends(&m));
+    assert_eq!(torn(&m, cw), vec![]);
+}
+
+#[test]
+fn a_valve_moved_past_the_far_end_of_its_pipe_is_refused() {
+    let (mut m, _, comp) = valve_in_line();
+    let before = ends(&m);
+    let mut s = m.component(comp).unwrap();
+    s.at.0 = -5.0;
+    let e = m.mep_update_device(comp, &s).unwrap_err();
+    assert_eq!(e.to_string(), Error::Invalid("mep.err.follow_blocked".into()).to_string());
+    assert_eq!(ends(&m), before);
+}
+
+#[test]
+fn two_units_that_do_not_fit_are_both_reported() {
+    let (mut m, l, cw, _) = line(100, vec![(0.0, 0.0, 3.0), (0.12, 0.0, 3.0)]);
+    let short = vec![(0.0, 5.0, 3.0), (0.12, 5.0, 3.0)];
+    m.add_mep_run(&RunSpec::pipe(cw, l, PipeMaterial::Steel, 100, short).unwrap()).unwrap();
+    let fam = m.load_library_family("Linear Valve").unwrap();
+    let t = m.comp_type_id(fam, "DN100").unwrap().unwrap();
+    let ids: Vec<i64> = [0.0, 5.0]
+        .iter()
+        .map(|&y| {
+            let mut s = CompSpec::at(l, t, 0.06, y);
+            s.at.2 = 2.95;
+            m.add_component(&s).unwrap()
+        })
+        .collect();
+    crate::take_follow_problems();
+    m.mep_seat_inline(&ids).unwrap();
+    let said = crate::take_follow_problems();
+    for c in ids {
+        assert!(said.iter().any(|(_, i)| i.comp() == Some(c)), "{c}: {said:?}");
+    }
+}
+
+#[test]
+fn a_type_edit_among_ten_thousand_runs_reads_them_a_few_times_only() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let cw = m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+    let mut first = None;
+    for k in 0..20 {
+        let y = f64::from(k);
+        let pts = vec![(0.0, y, 3.0), (10.0, y, 3.0)];
+        let run = m.add_mep_run(&RunSpec::pipe(cw, l, PipeMaterial::Steel, 100, pts).unwrap()).unwrap();
+        let comp = m.mep_place(&valve(l, (5.0, y, 3.0))).unwrap().comp;
+        first.get_or_insert((run, comp));
+    }
+    let (run, comp) = first.unwrap();
+    let other = m.add_mep_system("Far", SystemKind::ColdWater).unwrap();
+    m.sql()
+        .execute(
+            "WITH RECURSIVE n(k) AS (SELECT 1 UNION ALL SELECT k+1 FROM n WHERE k<10000) \
+             INSERT INTO mep_run(system,level,domain,shape,w,h,wall,insulation,lining,material,dn,bend,slope,points,cap0,cap1,roll) \
+             SELECT ?1,level,domain,shape,w,h,wall,insulation,lining,material,dn,bend,slope,?2,cap0,cap1,roll \
+             FROM mep_run, n WHERE mep_run.id=?3",
+            params![other, points_text(&[(0.0, 1000.0, 3.0), (1.0, 1000.0, 3.0)]), run],
+        )
+        .unwrap();
+    let t = m.component(comp).unwrap().ctype;
+    let mut vals = m.comp_type_values(t).unwrap();
+    vals.retain(|v| v.0 != "Length");
+    vals.push(("Length".into(), ParamValue::Num(0.5)));
+    super::RUN_READS.with(|c| c.set(0));
+    m.set_comp_type_values(t, &vals).unwrap();
+    let reads = super::RUN_READS.with(std::cell::Cell::get);
+    assert!(reads < 80_000, "{reads} reads of 10 040 runs");
+    assert!(joined(&m, comp));
+}
+
+#[test]
+fn a_retype_tells_its_count_and_stops_on_cancel() {
+    let (mut m, _, comp) = valve_in_line();
+    let before = ends(&m);
+    let big = type_id(&m, comp, "DN200");
+    let tok = ddc_geom::cancel::Token::new();
+    tok.cancel();
+    let r = ddc_geom::cancel::scope(&tok, || m.set_components_type(&[comp], big));
+    assert!(matches!(r, Err(Error::Cancelled)), "{r:?}");
+    assert_eq!(ends(&m), before);
+    let heard = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let h = heard.clone();
+    let tick: crate::TickFn = std::sync::Arc::new(move |kind, _, _| {
+        if kind == "follow" {
+            h.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+    });
+    crate::with_ticks(tick, || m.set_components_type(&[comp], big)).unwrap();
+    assert!(heard.load(std::sync::atomic::Ordering::Relaxed));
+}
+
+/// A pump on feet: its connectors sit 300 mm above its base.
+const PUMP: &str = "family Footed Pump\ncategory equipment\nifc IfcPump CIRCULATOR\nparam L length type 400mm\n\
+    extrude Body rect(-L / 2, -100mm, L / 2, 100mm) z(0mm, 400mm)\n\
+    connector Inlet pipe cold_water at(-L / 2, 0, 300mm) dir(-1, 0, 0) size(100mm)\n\
+    connector Outlet pipe cold_water at(L / 2, 0, 300mm) dir(1, 0, 0) size(100mm)\ntype \"P\" L=400mm\n";
+
+const SUPPLY: &str = "family Water Supply\ncategory equipment\nparam Source number type 1\nparam W length type 200mm\n\
+    extrude Body rect(0mm, -W / 2, W, W / 2) z(-W / 2, W / 2)\n\
+    connector Out pipe cold_water at(0, 0, 0) dir(-1, 0, 0) size(100mm)\ntype \"S\" W=200mm\n";
+
+fn of_family(m: &mut Model, def: &str, l: i64, at: P3) -> CompSpec {
+    let fam = m.load_family(def).unwrap();
+    let mut s = CompSpec::at(l, m.comp_types(fam).unwrap()[0].0, at.0, at.1);
+    s.at.2 = at.2;
+    s
+}
+
+fn said_key(said: &[(i64, MepIssue)], key: &str) -> bool {
+    said.iter().any(|(_, i)| i.key() == key)
+}
+
+#[test]
+fn a_standing_pump_is_not_lifted_to_a_high_pipe_and_a_low_cut_is_named() {
+    let (mut m, l, _, run) = line(100, vec![(0.0, 0.0, 3.0), (10.0, 0.0, 3.0)]);
+    let s = of_family(&mut m, PUMP, l, (5.0, 0.0, 0.0));
+    m.mep_add_component(&s, true).unwrap();
+    assert_eq!(m.mep_runs(None).unwrap(), vec![run], "the ceiling pipe stays whole");
+
+    let (mut m, l, _, _) = line(100, vec![(0.0, 0.0, 0.5), (10.0, 0.0, 0.5)]);
+    let s = of_family(&mut m, PUMP, l, (5.0, 0.0, 0.0));
+    crate::take_follow_problems();
+    m.mep_add_component(&s, true).unwrap();
+    assert_eq!(m.mep_runs(None).unwrap().len(), 2);
+    let said = crate::take_follow_problems();
+    assert!(said_key(&said, "mep.issue.run_cut"), "{said:?}");
+    assert!(said_key(&said, "mep.issue.flow_check"), "no source, so no direction: {said:?}");
+}
+
+#[test]
+fn a_pump_turns_with_the_flow_from_the_source() {
+    let (mut m, l, _, _) = line(100, vec![(0.0, 0.0, 3.0), (10.0, 0.0, 3.0)]);
+    // the source sits at x = 10: the water runs towards x = 0
+    let s = of_family(&mut m, SUPPLY, l, (10.0, 0.0, 3.0));
+    m.add_component(&s).unwrap();
+    let s = of_family(&mut m, PUMP, l, (5.0, 0.0, 2.7));
+    let pump = m.mep_add_component(&s, false).unwrap();
+    let ports = m.component_ports(Some(pump)).unwrap();
+    let x = |n: &str| ports.iter().find(|p| p.name == n).unwrap().at.0;
+    assert!(x("Inlet") > x("Outlet"), "{ports:?}");
+    assert!(joined(&m, pump));
+}
+
+#[test]
+fn a_gap_that_cannot_be_closed_is_named() {
+    let (mut m, _, comp) = valve_in_line();
+    m.sql()
+        .execute_batch(
+            "CREATE TEMP TRIGGER no_insert BEFORE INSERT ON mep_run BEGIN SELECT RAISE(ABORT,'no'); END;\
+             CREATE TEMP TRIGGER no_update BEFORE UPDATE ON mep_run BEGIN SELECT RAISE(ABORT,'no'); END;",
+        )
+        .unwrap();
+    crate::take_follow_problems();
+    m.delete_component(comp).unwrap();
+    assert!(m.components(None).unwrap().is_empty());
+    let said = crate::take_follow_problems();
+    assert!(said_key(&said, "mep.issue.gap_open"), "{said:?}");
+}

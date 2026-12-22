@@ -390,7 +390,7 @@ impl Model {
                 if p.instance {
                     let mut s: CompSpec = spec;
                     put(&mut s.values, name, v);
-                    return self.update_component(comp, &s);
+                    return self.mep_update_device(comp, &s);
                 }
                 self.scoped(table, id, scope, move |m, ctype| {
                     let ctype = match ctype {
