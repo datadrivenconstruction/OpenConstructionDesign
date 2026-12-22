@@ -4,6 +4,8 @@
 //! so there they are rounded. The stored f64 values are not affected.
 
 use crate::editor::Editor;
+use crate::shell::EditorApp;
+use ddc_ui::notify::Level;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -15,32 +17,91 @@ thread_local! {
     static SHOWN: RefCell<HashSet<PathBuf>> = RefCell::new(HashSet::new());
 }
 
-/// Largest |x| or |y| of the open level's outlines and of all components, metres.
+/// Plan coordinates of every storey, by table.
+const COLUMNS: [(&str, &str); 22] = [
+    ("wall", "ax,ay,bx,by"),
+    ("curtain_wall", "ax,ay,bx,by"),
+    ("beam", "ax,ay,bx,by"),
+    ("brace", "ax,ay,bx,by"),
+    ("truss", "ax,ay,bx,by"),
+    ("grid", "ax,ay,bx,by"),
+    ("strip_footing", "ax,ay,bx,by"),
+    ("col", "x,y"),
+    ("comp", "x,y"),
+    ("stair", "x,y"),
+    ("iso_footing", "x,y"),
+    ("topo_point", "x,y"),
+    ("slab_vertex", "x,y"),
+    ("ceiling_vertex", "x,y"),
+    ("roof_vertex", "x,y"),
+    ("railing_vertex", "x,y"),
+    ("shaft_vertex", "x,y"),
+    ("beam_system_vertex", "x,y"),
+    ("raft_vertex", "x,y"),
+    ("room", "px,py"),
+    ("comp_qty", "x0,y0,x1,y1"),
+    ("solid_qty", "x0,y0,x1,y1"),
+];
+
+/// Largest |x| or |y| of the model, all storeys, metres.
 fn farthest(ed: &Editor) -> f64 {
-    let outlines = ed
-        .walls
+    let db = ed.model.sql();
+    let mut d = 0.0_f64;
+    for (table, columns) in COLUMNS {
+        let abs: Vec<String> = columns.split(',').map(|c| format!("ABS({c})")).collect();
+        let sql = format!("SELECT MAX(MAX({})) FROM {table}", abs.join(","));
+        if let Ok(Some(v)) = db.query_row(&sql, [], |r| r.get::<_, Option<f64>>(0)) {
+            d = d.max(v);
+        }
+    }
+    // pipe and duct runs: "x y z;x y z"
+    if let Ok(mut st) = db.prepare("SELECT points FROM mep_run") {
+        if let Ok(rows) = st.query_map([], |r| r.get::<_, String>(0)) {
+            for points in rows.flatten() {
+                for p in points.split(';') {
+                    let xy = p.split_whitespace().take(2);
+                    d = xy.filter_map(|v| v.parse::<f64>().ok()).fold(d, |d, v| d.max(v.abs()));
+                }
+            }
+        };
+    }
+    // imported meshes: the first vertex is enough, a body is small beside such a distance
+    if let Ok(mut st) = db.prepare("SELECT substr(positions, 1, 16) FROM mesh") {
+        if let Ok(rows) = st.query_map([], |r| r.get::<_, Vec<u8>>(0)) {
+            for blob in rows.flatten() {
+                for v in blob.chunks_exact(8) {
+                    let mut b = [0u8; 8];
+                    b.copy_from_slice(v);
+                    d = d.max(f64::from_le_bytes(b).abs());
+                }
+            }
+        };
+    }
+    d
+}
+
+/// The same for what the window draws beside the model: underlays of all levels and links.
+fn placed(a: &EditorApp) -> f64 {
+    a.plan
+        .drawings
+        .list
         .iter()
-        .flat_map(|w| [w.a, w.b])
-        .chain(ed.curtain_lines.iter().flat_map(|l| [l.1, l.2]))
-        .chain(
-            ed.slabs
-                .iter()
-                .flat_map(|s| s.rings.first().cloned().unwrap_or_default()),
-        )
-        .chain(ed.bodies.iter().flat_map(|b| b.hull.iter().copied()))
-        .chain(crate::solid_tools::plan_points(ed))
-        .fold(0.0_f64, |d, p| d.max(p.x.abs()).max(p.y.abs()));
-    let comps = ed
-        .model
-        .sql()
-        .query_row(
-            "SELECT MAX(MAX(ABS(x0), ABS(y0), ABS(x1), ABS(y1))) FROM comp_qty",
-            [],
-            |r| r.get::<_, Option<f64>>(0),
-        )
-        .ok()
-        .flatten();
-    comps.map_or(outlines, |c| outlines.max(c))
+        .filter_map(|d| d.fit_bbox())
+        .flat_map(|(lo, hi)| [lo, hi])
+        .fold(a.links.farthest(), |d, p| d.max(p.x.abs()).max(p.y.abs()))
+}
+
+/// Point clouds, by one point of each.
+fn scanned() -> f64 {
+    crate::pointcloud::clouds()
+        .iter()
+        .filter(|e| e.r.visible)
+        .filter_map(|e| {
+            let c = &e.data.cloud;
+            let p = c.pos.first()?;
+            Some(e.r.place(std::array::from_fn(|k| c.origin[k] + f64::from(p[k]))))
+        })
+        .fold(0.0_f64, |d, p| d.max(p[0].abs()).max(p[1].abs()))
 }
 
 /// Gap between neighbouring f32 values at distance `d`, metres.
@@ -49,9 +110,7 @@ fn step(d: f64) -> f64 {
     f64::from(f32::from_bits(f.to_bits() + 1) - f)
 }
 
-/// The notice in `lang`, or `None` while 3D positions are fine to a millimetre.
-pub fn text(ed: &Editor, lang: ddc_ui::i18n::Lang) -> Option<String> {
-    let d = farthest(ed);
+fn note(d: f64, lang: ddc_ui::i18n::Lang) -> Option<String> {
     let s = step(d);
     (d.is_finite() && s > MAX_STEP).then(|| {
         let km = format!("{:.0}", d / 1000.0);
@@ -60,11 +119,40 @@ pub fn text(ed: &Editor, lang: ddc_ui::i18n::Lang) -> Option<String> {
     })
 }
 
-/// [`text`], once per project file. A project without a file yet (a fresh import) is new.
+/// The notice for the model in `lang`, or `None` while 3D positions are fine to a millimetre.
+pub fn text(ed: &Editor, lang: ddc_ui::i18n::Lang) -> Option<String> {
+    note(farthest(ed), lang)
+}
+
+/// Whether this project file has not had the notice yet. A project without a file is new.
+fn first(file: Option<&Path>) -> bool {
+    file.is_none_or(|p| SHOWN.with(|s| s.borrow_mut().insert(p.to_path_buf())))
+}
+
+/// [`text`], once per project file.
 pub fn once(ed: &Editor, file: Option<&Path>, lang: ddc_ui::i18n::Lang) -> Option<String> {
     let note = text(ed, lang)?;
-    let new = file.is_none_or(|p| SHOWN.with(|s| s.borrow_mut().insert(p.to_path_buf())));
-    new.then_some(note)
+    first(file).then_some(note)
+}
+
+fn toast(a: &mut EditorApp, d: f64) {
+    if let Some(note) = note(d, a.sh.cat.lang) {
+        if first(a.ed.project.path()) {
+            a.sh.toasts.push(Level::Warning, note, None);
+        }
+    }
+}
+
+/// Another model was put in. Point clouds still listed belong to the previous one.
+pub(crate) fn swapped(a: &mut EditorApp) {
+    let d = farthest(&a.ed).max(placed(a));
+    toast(a, d);
+}
+
+/// Something came into the open project: an import, a link, an underlay, a point cloud.
+pub(crate) fn arrived(a: &mut EditorApp) {
+    let d = farthest(&a.ed).max(placed(a)).max(scanned());
+    toast(a, d);
 }
 
 #[cfg(test)]

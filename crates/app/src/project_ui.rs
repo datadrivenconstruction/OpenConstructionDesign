@@ -610,9 +610,7 @@ pub(crate) fn after_swap(a: &mut EditorApp) {
     crate::bigfile::reset_feed(a);
     show_whole_model(a);
     a.note_session();
-    if let Some(note) = crate::far_note::once(&a.ed, a.ed.project.path(), a.sh.cat.lang) {
-        a.sh.toasts.push(Level::Warning, note, None);
-    }
+    crate::far_note::swapped(a);
 }
 
 /// Plan and 3D views fitted to the model that was just put in: what every way of opening a

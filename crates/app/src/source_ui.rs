@@ -311,6 +311,7 @@ fn apply_reimport(
             };
             status(a, "src.status.merged", &[("stats", &line)]);
             a.src.last = Some(pairs);
+            crate::far_note::arrived(a);
             if conflicts > 0 {
                 a.src.conflicts = true;
                 a.src.picks.clear();

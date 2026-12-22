@@ -363,6 +363,7 @@ fn apply(a: &mut EditorApp, r: &Review) -> Result<MergeReport, String> {
         Ok(())
     }));
     a.ed.run_op(f).map_err(|e| e.to_string())?;
+    crate::far_note::arrived(a);
     Ok(out
         .lock()
         .ok()

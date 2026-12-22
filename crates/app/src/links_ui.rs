@@ -126,6 +126,8 @@ pub struct State {
     watch: watch::Watch,
     /// Number of the loaded-link set for 3D: changes without a host edit.
     rev3d: u64,
+    /// A link finished loading this frame.
+    arrived: bool,
     /// Loads finished in the current batch (for overall progress).
     batch_done: usize,
     /// Link cache folder next to the project file (None if the project is not saved).
@@ -135,6 +137,19 @@ pub struct State {
 }
 
 impl State {
+    /// Largest |x| or |y| of the shown links' bodies in host coordinates, metres.
+    pub(crate) fn farthest(&self) -> f64 {
+        let mut d = 0.0_f64;
+        for l in self.list.iter().filter(|l| l.visible) {
+            let Some(ld) = self.loaded.get(&l.id) else { continue };
+            for p in ld.data.source.shapes.iter().flat_map(|s| &s.places) {
+                let q = l.xf.apply(*p);
+                d = d.max(q[0].abs()).max(q[1].abs());
+            }
+        }
+        d
+    }
+
     /// Number of the link set in 3D (load, unload); host edits do not change it.
     pub fn rev3d(&self) -> u64 {
         self.rev3d
@@ -214,6 +229,9 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     sync(&mut st, a, ctx);
     watch::tick(&mut st.watch, &st.list, a, ctx);
     a.links = st;
+    if std::mem::take(&mut a.links.arrived) {
+        crate::far_note::arrived(a);
+    }
 }
 
 fn unix_now() -> i64 {
@@ -325,6 +343,7 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
                 }
                 st.errors.remove(&id);
                 st.loaded.insert(id, Loaded::new(data));
+                st.arrived = true;
                 if st.clash.as_ref().is_some_and(|c| c.0 == id) {
                     st.clash = None;
                 }
