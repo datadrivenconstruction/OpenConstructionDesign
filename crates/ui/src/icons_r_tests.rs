@@ -18,10 +18,11 @@ fn svg_count(dir: &std::path::Path) -> usize {
 }
 
 #[test]
-fn two_styles_are_offered_and_lines_is_the_default() {
+fn the_styles_are_offered_with_solid_first_and_as_the_default() {
     let ids: Vec<&str> = styles().iter().map(|s| s.id).collect();
-    assert_eq!(ids, ["lines", "solid", "classic"]);
-    assert_eq!(DEFAULT_STYLE, "lines");
+    assert_eq!(ids, ["solid", "lines", "classic"]);
+    assert_eq!(DEFAULT_STYLE, "solid");
+    assert_eq!(styles()[0].id, DEFAULT_STYLE, "the wizard focuses the first row");
     let lines = set("lines").unwrap().style();
     assert_eq!((lines.base, lines.active), (Direction::Lines, Direction::LinesActive));
     let solid = set("solid").unwrap().style();

@@ -873,10 +873,10 @@ fn migrate_icon_set(id: &str) -> &str {
 
 #[cfg(test)]
 #[test]
-fn icon_style_pref_defaults_to_lines_and_persists() {
-    assert_eq!(Prefs::default().icon_set, "lines");
+fn icon_style_pref_defaults_to_solid_and_persists() {
+    assert_eq!(Prefs::default().icon_set, "solid");
     assert_eq!(Prefs::parse("lang=en
-").icon_set, "lines");
+").icon_set, "solid");
     for id in ["lines", "solid", "classic"] {
         let p = Prefs {
             icon_set: id.into(),
@@ -886,17 +886,21 @@ fn icon_style_pref_defaults_to_lines_and_persists() {
     }
     // an unknown id keeps the default; a retired set still loads
     assert_eq!(Prefs::parse("look.icons=nope
-").icon_set, "lines");
+").icon_set, "solid");
     assert_eq!(Prefs::parse("look.icons=duotone_all
 ").icon_set, "classic");
-    // a file of an existing user without the key keeps the classic set; a fresh one starts on Lines
+    // a file of an existing user without the key keeps the classic set; a fresh one starts on Solid
     assert_eq!(Prefs::parse("onboarded=1
 ").icon_set, "classic");
     assert_eq!(Prefs::parse("onboarded=0
-").icon_set, "lines");
+").icon_set, "solid");
     assert_eq!(Prefs::parse("onboarded=1
 look.icons=solid
 ").icon_set, "solid");
+    // a saved choice stays
+    assert_eq!(Prefs::parse("onboarded=1
+look.icons=lines
+").icon_set, "lines");
 }
 
 #[cfg(test)]
