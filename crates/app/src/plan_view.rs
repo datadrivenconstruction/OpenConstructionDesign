@@ -538,6 +538,9 @@ impl PlanView {
             }
             None => false,
         };
+        if let Some(q) = crate::tools::measure::take_zoom(ui.ctx(), "plan") {
+            self.center = v2(q[0], q[1]);
+        }
         if std::mem::take(&mut self.fit_next) {
             self.fit_visible(ed, rect);
         }

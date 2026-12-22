@@ -1866,9 +1866,10 @@ impl Lane {
                         self.ann_out(ed, o);
                     } else if let Some(m) = &mut self.ms {
                         // a click on a value picks that measurement and copies it
-                        if let Some(text) = m.select_at(ed, p, r) {
+                        if m.may_select(ed, p) && m.select_at(ed, p, r).is_some() {
                             ed.selection.clear();
-                            crate::tools::measure::copy(ui.ctx(), ed, &text);
+                            let value = m.selected_text(ed).unwrap_or_default();
+                            crate::tools::measure::copy(ui.ctx(), ed, &value);
                         } else {
                             let o = m.click(ed, p, r);
                             self.ms_out(ed, o);
@@ -2160,7 +2161,7 @@ impl Lane {
             let any = !tm::shown(ed, &[plan]).is_empty();
             let at = rect.left_top() + egui::vec2(12.0, 40.0);
             let modes = [Mode::Distance, Mode::Clear, Mode::Angle, Mode::Area];
-            match tm::strip(ui.ctx(), at, mode, &modes, false, any) {
+            match tm::strip(ui.ctx(), "plan", at, mode, &modes, false, any) {
                 Some(tm::StripAct::Mode(m)) => self.ms = Some(tm::MeasureTool::new(m)),
                 Some(tm::StripAct::DeleteAll) => {
                     let ids = tm::shown(ed, &[plan]).iter().map(|i| i.id).collect();
@@ -2168,6 +2169,7 @@ impl Lane {
                 }
                 Some(tm::StripAct::Keep) | None => {}
             }
+            tm::list(ui.ctx(), ed, "plan", &[plan]);
         }
         if let Some(o) = self.ms.as_mut().map(|m| m.edit_ui(ui, ed, to_s)) {
             self.ms_out(ed, o);

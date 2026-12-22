@@ -1369,11 +1369,21 @@ impl Edit3d {
                 // a click on a value picks that measurement and copies it
                 let mut click = click;
                 if click {
-                    let on = labels.iter().find(|l| pointer.is_some_and(|p| l.0.contains(p)));
+                    // while a point is wanted here (a picked first point, a snapped corner),
+                    // the click places it
+                    let wanted = !self.ms.picks.is_empty()
+                        || self.snap.is_some_and(|s| matches!(s.kind, SnapKind::Vertex | SnapKind::Mid));
+                    let on = labels
+                        .iter()
+                        .find(|l| !wanted && pointer.is_some_and(|p| l.0.contains(p)));
                     self.ms.selected = on.map(|l| l.1);
                     if let Some(l) = on {
                         ed.selection.clear();
-                        crate::tools::measure::copy(ui.ctx(), ed, &l.2);
+                        let value = ed.model.measure_info(l.1).map_or_else(
+                            |_| l.2.clone(),
+                            |i| crate::tools::measure::info_text(ed, &i),
+                        );
+                        crate::tools::measure::copy(ui.ctx(), ed, &value);
                         click = false;
                     }
                 }
@@ -1726,7 +1736,7 @@ impl Edit3d {
             let at = under_bar(ui.ctx(), rect).left_top() + Vec2::new(12.0, 44.0);
             use measure_saved::Mode as M;
             let modes = [M::Distance, M::Clear, M::Angle, M::Area, M::Volume, M::Slope, M::Point, M::Radius, M::Chain];
-            match tm::strip(ui.ctx(), at, self.ms.mode, &modes, keep, !labels.is_empty()) {
+            match tm::strip(ui.ctx(), "3d", at, self.ms.mode, &modes, keep, !labels.is_empty()) {
                 Some(tm::StripAct::Mode(m)) => {
                     self.ms.mode = m;
                     self.ms.picks.clear();
@@ -1745,6 +1755,10 @@ impl Edit3d {
                     self.ms.selected = None;
                 }
                 None => {}
+            }
+            tm::list(ui.ctx(), ed, "3d", &views);
+            if let Some(q) = tm::take_zoom(ui.ctx(), "3d") {
+                view.camera.target = Vec3::new(q[0] as f32, q[1] as f32, (q[2] - z0) as f32);
             }
         }
         if self.drag.is_some() || self.tool != Tool::Select {

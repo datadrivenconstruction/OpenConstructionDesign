@@ -311,7 +311,7 @@ pub fn draw3d(
                 // model metres; the scene's z starts at the active level
                 .map(|q| Vec3::new(q[0] as f32, q[1] as f32, (q[2] - ed.elevation) as f32))
                 .collect();
-            let text = crate::tools::measure::info_text(ed, i);
+            let text = crate::tools::measure::label_text(ed, i);
             let col = if i.state == ddc_model::MeasureState::Live { fg } else { warn };
             let rect = if let [a, b, ..] = pts[..] {
                 super::paint::dim(painter, cam, a, b, &text, col, bg)

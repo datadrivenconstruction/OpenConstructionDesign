@@ -423,6 +423,23 @@ impl SectionView {
                 ed.selection.clear();
             }
         }
+        if let Some(m) = ms.as_mut().filter(|_| self.plan_level.is_none()) {
+            if crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input() {
+                for e in ui.input(|i| i.events.clone()) {
+                    match e {
+                        egui::Event::Copy => {
+                            if let Some(value) = m.selected_text(ed) {
+                                crate::tools::measure::copy(ui.ctx(), ed, &value);
+                            }
+                        }
+                        egui::Event::Key { key: egui::Key::Delete | egui::Key::Backspace, pressed: true, .. } => {
+                            m.delete_selected(ed);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
         let level_tool = self.level_tool && self.plan_level.is_none();
         let plan_level = self.plan_level;
         let (cx, cy, s) = (self.center.x, self.center.y, self.scale);
@@ -600,7 +617,21 @@ impl SectionView {
         let field_open = ms.as_ref().is_some_and(|m| m.edit.is_some());
         if let (true, true, Some(m)) = (measuring && !field_open, resp.clicked(), ms.as_mut()) {
             use crate::tools::measure::MeasureOut as O;
-            let out = match self.pointer.and_then(|p| p.point()) {
+            // a click on a value picks it, unless a point is wanted there
+            let on_value = m.picks.is_empty()
+                && measure_snap.is_none()
+                && match (&spec, resp.interact_pointer_pos()) {
+                    (Some(sp), Some(at)) => self.adapter(id, sp, c0).is_some_and(|ad| {
+                        let to_screen = |q: [f64; 3]| crate::tools::measure::section_screen(&ad, q);
+                        m.select_on(ed, ddc_model::ViewKey::Section(id), at, &to_screen, 12.0)
+                    }),
+                    _ => false,
+                };
+            if on_value {
+                let value = m.selected_text(ed).unwrap_or_default();
+                crate::tools::measure::copy(ui.ctx(), ed, &value);
+            }
+            let out = match self.pointer.filter(|_| !on_value).and_then(|p| p.point()) {
                 Some(q) => m.click_point(ed, ddc_model::ViewKey::Section(id), [q.x, q.y, q.z]),
                 None => O::Nothing,
             };
@@ -935,6 +966,30 @@ impl SectionView {
                 .flatten()
             {
                 crate::tools::level_place(ed, to_w(q).y);
+            }
+        }
+        if let (true, Some(mode)) = (measuring, ms.as_ref().map(|m| m.mode)) {
+            use crate::edit3d::measure_saved::Mode;
+            use crate::tools::measure as tm;
+            let view = ddc_model::ViewKey::Section(id);
+            let any = !tm::shown(ed, &[view]).is_empty();
+            let at = rect.left_top() + Vec2::new(12.0, 52.0);
+            let modes = [Mode::Distance, Mode::Angle, Mode::Slope];
+            match tm::strip(ui.ctx(), "section", at, mode, &modes, false, any) {
+                Some(tm::StripAct::Mode(m)) => *ms = Some(tm::MeasureTool::new(m)),
+                Some(tm::StripAct::DeleteAll) => {
+                    let ids = tm::shown(ed, &[view]).iter().map(|i| i.id).collect();
+                    tm::delete(ed, ids);
+                }
+                Some(tm::StripAct::Keep) | None => {}
+            }
+            tm::list(ui.ctx(), ed, "section", &[view]);
+            let zoom = tm::take_zoom(ui.ctx(), "section");
+            if let (Some(q), Some(sp)) = (zoom, &spec) {
+                let screen = self.adapter(id, sp, c0).and_then(|ad| tm::section_screen(&ad, q));
+                if let Some(screen) = screen {
+                    self.center = to_w(screen);
+                }
             }
         }
     }

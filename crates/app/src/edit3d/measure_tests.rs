@@ -397,6 +397,33 @@ fn distance_is_between_the_clicked_points() {
     assert!((got - want).abs() < 0.02, "{got} vs {want}");
 }
 
+/// A distance picked on wall corners follows the wall; one on the middle of a face stays and
+/// its label says so.
+#[test]
+fn a_distance_follows_its_corners_or_says_it_does_not() {
+    use crate::tools::measure::{follows, label_text};
+    let fixed = crate::tr("measure.fixed", &[]);
+    for (end, tied) in [(0.0, true), (2.0, false)] {
+        let mut r = Rig::new(&PAIR, Mode::Distance);
+        let (h, t) = r.wall_size();
+        r.click([end, t, h]);
+        r.click([end, 4.0 - t, h]);
+        let before = r.saved()[0].clone();
+        assert_eq!(follows(&before), tied, "{before:?}");
+        assert_eq!(label_text(&r.ed, &before).contains(&fixed), !tied);
+        let wall: i64 =
+            r.ed.model
+                .sql()
+                .query_row("SELECT MAX(id) FROM wall", [], |x| x.get(0))
+                .unwrap();
+        r.ed.model
+            .move_elements(&[ddc_model::Target::Wall(wall)], (0.0, 1.0))
+            .unwrap();
+        let moved = value(&r.saved()[0]) - value(&before);
+        assert_eq!((moved - 1.0).abs() < 0.02, tied, "{moved}");
+    }
+}
+
 /// A flat grid of a million triangles from (0, 0) to (10, 10).
 fn million() -> (super::pick::Bodies, super::math::Cam) {
     use super::pick::{Bodies, Body, Cat, Target};
