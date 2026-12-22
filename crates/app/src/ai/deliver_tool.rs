@@ -28,6 +28,21 @@ fn dset_args(a: &J) -> Option<J> {
     Some(args)
 }
 
+/// The one way a tool names files: they go on the plan's card (`deliver` of the plan), where the
+/// person ticks them and sees the folder; nothing is written before Apply.
+pub fn put_outputs(deliver: &mut Option<Outputs>, outputs: Outputs, o: &mut Out) {
+    *deliver = outputs.any().then_some(outputs);
+    o.put_own("outputs", &json!(outputs.names()));
+    if outputs.ifc {
+        o.put_own("ifc_schema", &json!(outputs.schema_name()));
+    }
+    o.put_own(
+        "after_apply",
+        &json!("the person reviews one card; on Apply the files are written in the background \
+                to a folder named after the project, with Open and Show in folder at the end"),
+    );
+}
+
 pub fn deliver_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let outputs = Outputs::from_json(a)?;
     let drawings = dset_args(a);
@@ -50,17 +65,8 @@ pub fn deliver_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
         },
         None => None,
     };
-    c.plan.deliver = outputs.any().then_some(outputs);
     let mut o = Out::new(c.max_chars);
-    o.put_own("outputs", &json!(outputs.names()));
-    if outputs.ifc {
-        o.put_own("ifc_schema", &json!(outputs.schema_name()));
-    }
-    o.put_own(
-        "after_apply",
-        &json!("the person reviews one card; on Apply the files are written in the background \
-                to a folder named after the project, with Open and Show in folder at the end"),
-    );
+    put_outputs(&mut c.plan.deliver, outputs, &mut o);
     o.put_own("project", &pv);
     if let Some(s) = set {
         o.put_own("drawings", &s);

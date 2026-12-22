@@ -544,7 +544,17 @@ fn create_grids() -> Schema {
 fn create_drawing_set() -> Schema {
     let mut f = vec![("title", title()), ("why", why())];
     f.extend(dset_fields());
+    f.push(("outputs", opt(outputs_schema())));
+    f.push(("ifc_schema", opt(ifc_schema())));
     obj(f)
+}
+
+fn outputs_schema() -> Schema {
+    desc("Files written after the person's Apply: pdf (the set in one file), ifc", arr_max(enum_(&["pdf", "ifc"]), 2))
+}
+
+fn ifc_schema() -> Schema {
+    desc("IFC schema; default IFC4X3", enum_(&["IFC4X3", "IFC4", "IFC2X3"]))
 }
 
 fn stamp_template() -> Schema {
@@ -579,7 +589,6 @@ fn stamp_template() -> Schema {
 }
 
 fn deliver_project() -> Schema {
-    let out = enum_(&["pdf", "ifc"]);
     obj(vec![
         ("title", opt(title())),
         ("why", why()),
@@ -592,17 +601,8 @@ fn deliver_project() -> Schema {
                 one_of(vec![bool_(), obj(dset_fields())]),
             )),
         ),
-        (
-            "outputs",
-            desc(
-                "Files written after the person's Apply: pdf (the set in one file), ifc",
-                arr_max(out, 2),
-            ),
-        ),
-        (
-            "ifc_schema",
-            opt(desc("IFC schema; default IFC4X3", enum_(&["IFC4X3", "IFC4", "IFC2X3"]))),
-        ),
+        ("outputs", outputs_schema()),
+        ("ifc_schema", opt(ifc_schema())),
     ])
 }
 
@@ -3485,7 +3485,7 @@ static CATALOG: &[ToolSpec] = &[
         "Plan: the drawing set of the whole model on numbered sheets: plans with axes, dimensions and tags, sections, elevations, schedules with totals, title blocks, sheet list; stage and disciplines add more. Running it again updates the same sheets and answers what the model has nothing for. After Apply fix what check_drawings finds, then look at each sheet with render_sheet.",
         create_drawing_set,
     )
-    .at_version(6),
+    .at_version(7),
     propose(
         "stamp_template",
         "Plan: an own title block (stamp template): save it with cells of fields, fixed text, the logo or revision rows; delete it; select it on all sheets, the drawing set or a sheet set.",
@@ -4678,6 +4678,8 @@ mod tests {
                 "issue": { "mark": "B", "description": "For tender" }
             }),
         );
+        ok("create_drawing_set", json!({ "title": "t", "outputs": ["pdf", "ifc"], "ifc_schema": "IFC4" }));
+        bad("create_drawing_set", json!({ "title": "t", "outputs": ["dwg"] }));
         bad("create_drawing_set", json!({ "title": "t", "stage": "tender" }));
         bad("create_drawing_set", json!({ "title": "t", "disciplines": ["landscape"] }));
         bad("create_drawing_set", json!({ "title": "t", "issue": { "date": "2026-01-01" } }));

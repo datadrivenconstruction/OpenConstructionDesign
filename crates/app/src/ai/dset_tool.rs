@@ -13,6 +13,8 @@ use serde_json::{json, Value as J};
 
 /// Sheets listed in a reply; the count says how many there are in all.
 const LISTED: usize = 40;
+/// The set is as asked, so no Apply follows that could write the files.
+const NO_FILES: &str = "nothing to apply, so no files are written: the person writes them from the window Drawings and files";
 /// What the agent does before it says the set is done; short, as every answer string is clipped.
 pub const NEXT: &str = "Before finishing: fix what check_drawings finds; render_sheet each sheet; place_viewport and dimension_view adjust views";
 
@@ -141,6 +143,11 @@ pub fn options_for(m: &ddc_model::Model, a: &J, ui: &str) -> Result<(DsetOptions
 }
 
 pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    // left out: the files the plan already names stay
+    let outputs = match a["outputs"].is_null() {
+        true => None,
+        false => Some(crate::deliver::Outputs::from_json(a)?),
+    };
     let (opt, lang) = options_for(&c.ed.model, a, cx.lang)?;
     let title = fmt::text(a["title"].as_str().unwrap_or_default());
     // doors and windows the set marks by type, counted before its item changes the model
@@ -182,6 +189,13 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
         &json!({"created": n, "changed": ch, "deleted": d}),
     );
     o.put("sheets", &json!(sheets.len()));
+    match outputs {
+        Some(f) if unchanged && f.any() => {
+            o.put_own("outputs_skipped", &json!(NO_FILES));
+        }
+        Some(f) => super::deliver_tool::put_outputs(&mut c.plan.deliver, f, &mut o),
+        None => {}
+    }
     o.put("stamp", &stamp.0);
     o.put("stamp_empty", &stamp.1);
     o.put("marks_assigned", &json!(marks));

@@ -26432,6 +26432,15 @@
             "description": "Also plans of empty or site-only levels; default false",
             "type": "boolean"
           },
+          "ifc_schema": {
+            "description": "IFC schema; default IFC4X3",
+            "enum": [
+              "IFC4X3",
+              "IFC4",
+              "IFC2X3"
+            ],
+            "type": "string"
+          },
           "issue": {
             "additionalProperties": false,
             "description": "Revision the sheets are issued with; date default today",
@@ -26508,6 +26517,18 @@
               "zh"
             ],
             "type": "string"
+          },
+          "outputs": {
+            "description": "Files written after the person's Apply: pdf (the set in one file), ifc",
+            "items": {
+              "enum": [
+                "pdf",
+                "ifc"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "type": "array"
           },
           "paper": {
             "description": "Default the smallest that fits",
@@ -26766,7 +26787,7 @@
       "summary": "Plan: the drawing set of the whole model on numbered sheets: plans with axes, dimensions and tags, sections, elevations, schedules with totals, title blocks, sheet list; stage and disciplines add more. Running it again updates the same sheets and answers what the model has nothing for. After Apply fix what check_drawings finds, then look at each sheet with render_sheet.",
       "surface": "all",
       "text": "api.cmd.create_drawing_set",
-      "version": 6
+      "version": 7
     },
     {
       "destructive": true,
