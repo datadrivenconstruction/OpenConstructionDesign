@@ -291,6 +291,11 @@ pub fn section_snap(prims: &[ViewPrim], w: (f64, f64), r: f64) -> Option<Snap> {
     };
     for prim in prims {
         match prim {
+            // the outline of a cut: its corners and edges
+            ViewPrim::Cut { ring: r, .. } => closed(r, &mut line),
+            ViewPrim::SectionCut { rings, holes, .. } => {
+                std::iter::once(rings).chain(holes).for_each(|r| closed(r, &mut line));
+            }
             ViewPrim::Edge { a, b, .. }
             | ViewPrim::DoorLeaf { a, b, .. }
             | ViewPrim::WindowLine { a, b, .. }
@@ -299,6 +304,13 @@ pub fn section_snap(prims: &[ViewPrim], w: (f64, f64), r: f64) -> Option<Snap> {
         }
     }
     best.map(|b| b.2)
+}
+
+/// The edges of a closed outline.
+fn closed(ring: &[(f64, f64)], line: &mut dyn FnMut((f64, f64), (f64, f64))) {
+    for (i, &a) in ring.iter().enumerate() {
+        line(a, ring[(i + 1) % ring.len()]);
+    }
 }
 
 /// The typed number of a driving measurement: parsed in the project units, then one journal
@@ -568,6 +580,27 @@ mod tests {
         assert!(t.delete_selected(&mut ed));
         assert!(shown(&ed, &[ViewKey::Plan(ed.level)]).is_empty());
         assert!(!t.delete_selected(&mut ed));
+    }
+
+    #[test]
+    fn section_points_snap_to_the_outline_of_a_cut() {
+        let ring = vec![(0.0, 0.0), (2.0, 0.0), (2.0, 3.0), (0.0, 3.0)];
+        let hole = vec![(0.5, 1.0), (1.5, 1.0), (1.5, 2.0)];
+        let prims = [
+            ViewPrim::SectionCut {
+                table: "slab",
+                element: 1,
+                material: String::new(),
+                rings: ring,
+                holes: vec![hole],
+            },
+            ViewPrim::Cut { wall: 1, layer: 0, material: String::new(), ring: vec![(5.0, 0.0), (6.0, 0.0), (6.0, 1.0)] },
+        ];
+        let at = |w| section_snap(&prims, w, 0.2).map(|s| (s.p.x, s.p.y, s.kind));
+        // the closing edge of the outline, a corner of the hole, a corner of a wall layer
+        assert_eq!(at((0.05, 0.9)), Some((0.0, 0.9, SnapKind::Nearest)));
+        assert_eq!(at((0.55, 1.05)), Some((0.5, 1.0, SnapKind::Endpoint)));
+        assert_eq!(at((6.1, 1.1)), Some((6.0, 1.0, SnapKind::Endpoint)));
     }
 
     #[test]
