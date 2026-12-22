@@ -1367,3 +1367,23 @@ fn the_handshake_does_not_wait_for_the_editor() {
     assert!(t.elapsed() < Duration::from_secs(3), "{:?}", t.elapsed());
     assert!(d.json()["result"]["instructions"].as_str().unwrap().contains("Work in stages"));
 }
+
+/// The size and the time of the tool list an agent loads at connection: bounds, so that a list
+/// that grows past what a client copes with fails here, with the numbers in the message.
+#[test]
+fn the_tool_lists_stay_within_a_size_and_a_time_an_agent_can_load() {
+    let (_h, mut c, _) = start();
+    let mut seen = Vec::new();
+    for (name, path, max_bytes) in [("full", "/mcp", 900_000usize), ("compact", "/mcp?tools=compact", 120_000), ("core", "/mcp?tools=core", 40_000)] {
+        c.path = path.to_string();
+        let t = Instant::now();
+        let r = c.request("tools/list", json!({})).unwrap();
+        let took = t.elapsed();
+        assert_eq!(r.status, 200, "{name}");
+        let n = r.json()["result"]["tools"].as_array().map_or(0, Vec::len);
+        seen.push(format!("{name}: {n} tools, {} bytes, {took:?}", r.body.len()));
+        assert!(n > 0 && r.body.len() < max_bytes, "{name} list too large: {}", seen.join("; "));
+        assert!(took < Duration::from_secs(2), "{name} list slow: {}", seen.join("; "));
+    }
+}
+

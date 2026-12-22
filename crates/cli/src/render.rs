@@ -7,11 +7,11 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use ddc_app::ai_photo::{picture, svg_png};
+use ddc_app::ai_photo::picture;
 use serde_json::json;
 
 use crate::cmd::{run_job, Job};
-use crate::export::{Format, VIEW_LEVEL};
+use crate::export::{Format, PICTURE_WIDTH, VIEW_LEVEL};
 use crate::{EXIT_FAILED, EXIT_OK, LOG_SCHEMA};
 
 pub const USAGE: &str = "ddc render <project.ddc> [--plan <level>] [--yaw <deg>] [--pitch <deg>] [--size <px>] [--out <file.png>]
@@ -20,8 +20,9 @@ Writes a PNG of the project without a window or a GPU, so you can look at what y
 every stage. 3D (default): the whole model from a compass angle (--yaw, default 35) and an
 elevation (--pitch, default 30), each category in its own colour, with a legend of the colours
 in the answer. --plan <level>: the plan of that level on its sheet (name as `ddc info` lists
-it); text (labels, dimensions) is not drawn, the lines are. --size is the width in pixels
-(256 to 2048, default 1024 for 3D and 1600 for a plan). --out defaults to <project>-3d.png or
+it), drawn as the print sheet is: tags, dimensions and the title block are text, shaped as in the
+PDF (also right to left). --size is the width in pixels
+(256 to 2048 for 3D, 256 to 4096 for a plan; default 1024 for 3D and 1600 for a plan). --out defaults to <project>-3d.png or
 <project>-plan.png beside the project; an existing PNG is replaced, any other file is kept.
 The project is never changed. Exit 0 written, 2 nothing written.
 ";
@@ -103,22 +104,25 @@ fn plan(a: &Args, level: &str) -> Result<Made, String> {
     let tmp = std::env::temp_dir().join(format!("ddc_render_{}.svg", std::process::id()));
     let _ = std::fs::remove_file(&tmp);
     *VIEW_LEVEL.lock().map_err(|e| e.to_string())? = Some(level.trim().to_string());
+    *PICTURE_WIDTH.lock().map_err(|e| e.to_string())? = Some(a.size.unwrap_or(1600).clamp(256, 4096));
     let job = Job { id: None, file: a.project.clone(), info: false, exports: vec![(Format::Svg, tmp.clone())], force: true, bad: None };
     let r = run_job(&job, &[a.project.as_path()], true);
+    *PICTURE_WIDTH.lock().map_err(|e| e.to_string())? = None;
     if let Some(bad) = r.steps.iter().find(|s| !s.ok) {
         let _ = std::fs::remove_file(&tmp);
         return Err(bad.error.clone().unwrap_or_else(|| format!("{} failed", bad.name)));
     }
-    let svg = std::fs::read_to_string(&tmp).map_err(|e| format!("{}: {e}", tmp.display()));
+    let png = std::fs::read(&tmp).map_err(|e| format!("{}: {e}", tmp.display()));
     let _ = std::fs::remove_file(&tmp);
-    let (png, w, h) = svg_png(&svg?, a.size.unwrap_or(1600))?;
+    let png = png?;
+    let side = |at: usize| png.get(at..at + 4).map_or(0, |b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]));
     Ok(Made {
+        w: side(16),
+        h: side(20),
         png,
-        w,
-        h,
         legend: vec![],
         covered: None,
-        note: "lines only: labels and dimension text are not drawn here; ddc tool query_elements lists names and ids".into(),
+        note: "the sheet as drawn for print: room names, tags and dimensions are text on it; ddc tool query_elements lists ids".into(),
     })
 }
 

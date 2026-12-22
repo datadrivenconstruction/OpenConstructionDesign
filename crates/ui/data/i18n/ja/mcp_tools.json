@@ -8,5 +8,19 @@
  "mcp.check.tip": "AIクライアントと同じ方法でこのサーバーに接続し、問題点と次にすることを表示します。",
  "mcp.check.result": "結果",
  "mcp.check.ok": "接続済み",
- "mcp.check.bad": "未接続"
+ "mcp.check.bad": "未接続",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "失敗",
+ "mcp.check.step.listening": "ポート",
+ "mcp.check.step.server": "サーバー",
+ "mcp.check.step.handshake": "最初のやり取り",
+ "mcp.check.step.tools": "ツール一覧",
+ "mcp.check.step.editor": "エディタのウィンドウ",
+ "mcp.check.next.ready": "サーバーをAIクライアントに追加します。ここでクライアント設定をコピーするか、クライアントにコマンド ddc mcp stdio を指定してください。",
+ "mcp.check.next.not_running": "ポート {port} は応答しません。ここでMCPサーバーをオンにしてください。オンなら上のエラーが起動できない理由を示します（例: 別のプログラムが使用中のポートは別のポートに変更）。",
+ "mcp.check.next.not_ours": "ポート {port} ではエディタではなく別のプログラムが応答しています。ここで別のポートを選ぶか、そのプログラムを閉じてください。",
+ "mcp.check.next.no_token": "アクセストークンがまだありません。ここでMCPサーバーをオンにすると作成されます。その後クライアント設定をコピーしてください。",
+ "mcp.check.next.token_rejected": "保存されているトークンは実行中のエディタのものではありません（更新された、別のエディタ、または古い版）。クライアント設定を再度コピーしてください。コマンド ddc mcp stdio は現在のトークンを自分で読み取ります。",
+ "mcp.check.next.editor_not_taking_calls": "サーバーは動作していますが、エディタのウィンドウが呼び出しを受け付けていません。前面に出し、ダイアログを閉じ、実行中の操作が終わるのを待ってから再確認してください。",
+ "mcp.check.next.broken": "サーバーは応答しますが、想定どおりではありません。上の行を読み、エディタを更新して再試行してください。"
 }
