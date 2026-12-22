@@ -525,6 +525,7 @@ mod foliage_tests {
                     include_str!("realistic.wgsl")
                 ),
             ),
+            ("cutline", format!("{common}\n{}", include_str!("cutline.wgsl"))),
         ] {
             let m = naga::front::wgsl::parse_str(&src)
                 .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(&src)));
@@ -594,6 +595,7 @@ mod foliage_tests {
 {}", include_str!("post.wgsl"))),
             ("points", format!("{common}
 {}", include_str!("points.wgsl"))),
+            ("cutline", format!("{common}\n{}", include_str!("cutline.wgsl"))),
         ] {
             let m = naga::front::wgsl::parse_str(&src)
                 .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(&src)));
