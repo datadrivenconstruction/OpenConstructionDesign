@@ -26,6 +26,7 @@ mod dset_blocks;
 mod dset_check;
 mod dset_callout;
 mod dset_content;
+mod dset_count;
 mod dset_country;
 mod dset_draft;
 #[cfg(test)]
@@ -94,6 +95,7 @@ pub use assembly::{
     assembly_key, family_keys, make_assembly_sheet, parse_assembly_key, plan_assembly, AssemblyIso, AssemblyOptions, AssemblyPlan, PARTS as ASSEMBLY_PARTS,
 };
 pub use dset_content::{member_types, Content, MemberType};
+pub use dset_count::{counting, views_measured};
 pub use dset_country::North;
 pub use draw_std::{
     dash_for, dash_runs, profile_of_country, profiles as graphic_standards, screen_width, title_standard, DashRun, DrawStd, HATCH_GREY,

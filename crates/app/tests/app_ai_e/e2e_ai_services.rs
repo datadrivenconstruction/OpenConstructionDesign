@@ -680,6 +680,63 @@ fn a_system_without_ends_may_be_asked_for_again() {
     assert!(!got[0].0.contains("Cold water") && got[2].0.contains("Cold water"), "{got:?}");
 }
 
+/// Views the set of `ed` composes to be measured, and the steps it counts.
+fn set_work(ed: &Editor) -> (u64, usize) {
+    let (o, lang) = ddc_app::ai::dset_tool::options_for(&ed.model, &json!({}), "en").unwrap();
+    let steps = std::rc::Rc::new(std::cell::Cell::new(0));
+    let to = steps.clone();
+    let before = ddc_io::sheets::views_measured();
+    ddc_io::sheets::counting(std::rc::Rc::new(move |_, total| to.set(total)), || {
+        ddc_app::sheet_view::plan_drawing_set_in(ed, &o, lang).unwrap()
+    });
+    (ddc_io::sheets::views_measured() - before, steps.get())
+}
+
+/// Drawings asked for right after a layout: the service plans are new work, and no view is
+/// composed more often than there are scales to try (1:50 to 1:500).
+#[test]
+fn a_drawing_set_after_a_layout_measures_a_view_once_per_scale() {
+    let mut ed = build("house_garage");
+    let (bare, _) = set_work(&ed);
+    let calls = vec![tool("layout_services", json!({"title": "S"})), tool("create_drawing_set", json!({"title": "D"}))];
+    let (mut s, p) = run(&mut ed, calls);
+    let got = tool_results(&p);
+    assert_eq!(got.iter().map(|r| r.1).collect::<Vec<_>>(), [false, false], "{got:?}");
+    apply_and_check(&mut s, &mut ed);
+    let plans: usize = ed
+        .model
+        .sql()
+        .query_row("SELECT count(*) FROM (SELECT DISTINCT level, domain FROM mep_run)", [], |r| r.get::<_, i64>(0))
+        .unwrap() as usize;
+    let (full, steps) = set_work(&ed);
+    println!("MEP-SET {plans} service plans, {bare} views measured before, {full} after, {steps} steps");
+    assert!(plans > 0 && steps > plans, "{plans} service plans, {steps} steps");
+    assert!(full <= 5 * (bare + plans as u64), "{full} views measured, {bare} without the {plans} service plans");
+}
+
+/// A set shows how many of its views are done, and a stop between two of them leaves no trace.
+#[test]
+fn a_running_drawing_set_counts_and_stops() {
+    let mut ed = build("office5");
+    let provider = ScriptedProvider::new(script(vec![tool("create_drawing_set", json!({"title": "D"}))]));
+    let mut s = start(&mut ed, cfg(provider));
+    let view = view_of(&ed);
+    s.send_turn(&ed, "go".to_string(), view, Mode::Propose).unwrap();
+    let t = Instant::now();
+    let seen = loop {
+        let idle = s.wait_idle(&mut ed, std::time::Duration::from_millis(2));
+        assert!(!idle, "the call ended before a count was shown");
+        if let Some(v) = s.tool_now().filter(|v| v.counts.0 > 0 && v.counts.0 < v.counts.1) {
+            break v;
+        }
+        assert!(t.elapsed() < WAIT, "no count was shown");
+    };
+    s.cancel_tool();
+    assert!(s.wait_idle(&mut ed, WAIT), "{}", s.idle_report());
+    println!("SET-CANCEL at {:?}", seen.counts);
+    assert!(s.plan().is_none_or(|p| p.items.is_empty()), "a stopped set left something in the draft");
+}
+
 /// The regional setting gates the layout as it gates every automatic service.
 #[test]
 fn the_layout_is_refused_where_automatic_services_are_off() {
