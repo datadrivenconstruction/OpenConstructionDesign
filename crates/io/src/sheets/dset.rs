@@ -347,6 +347,7 @@ pub(super) fn lone_view(
     };
     let mut dr = compose_styled(&spec, &[])?;
     super::output::plan_view_marks(&mut dr, 0, standard, pens, scale, views)?;
+    go_on()?;
     if clip {
         dr.clip(0, rect);
     }
@@ -1036,9 +1037,9 @@ struct Item {
     again: Option<stage::Again>,
 }
 
-/// A long set ends at the next view once a stop is asked for; a loop below that met one may have
-/// left its view short, so the plan is never handed on then.
-fn go_on() -> Result<(), SheetError> {
+/// A long set ends once a stop is asked for; a loop below that met one may have left its view
+/// short, so neither the view nor the plan is handed on then.
+pub(super) fn go_on() -> Result<(), SheetError> {
     match ddc_geom::cancel::requested() || ddc_geom::cancel::met() {
         true => Err(SheetError(ddc_geom::cancel::Cancelled.to_string())),
         false => Ok(()),

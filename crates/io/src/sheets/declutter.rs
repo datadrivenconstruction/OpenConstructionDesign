@@ -3,6 +3,7 @@
 //! What keeps a view readable on paper: room tags fitted to the walls about them, lines that stop
 //! at the texts standing on them, and the heavier contour of an elevation.
 
+use ddc_geom::cancel::requested;
 use std::collections::HashMap;
 
 use ddc_model::{LineClass, Tag, TagCat, ViewPrim};
@@ -93,6 +94,7 @@ pub(super) fn seen_edges(prims: &[ViewPrim], quiet: &dyn Fn(&ViewPrim) -> bool, 
 
 /// How far a room's name (box `r`) moves within the room's cut of size `room` about `at` to
 /// stand off stairs and slabs the view cuts and beside the doors behind it.
+/// A search stopped halfway has no place: the caller then ends with an error.
 pub(super) fn shift_in(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg]) -> [f64; 2] {
     shift_counted(r, at, room, soft, cut).0
 }
@@ -168,21 +170,27 @@ fn shift_counted(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg
     };
     // a coarse look first: the cheaper the best known place, the fewer places are worth a look
     const COARSE: usize = 8;
-    for i in near(x, home[0], most).step_by(COARSE) {
+    'coarse: for i in near(x, home[0], most).step_by(COARSE) {
         for j in near(y, home[1], most).step_by(COARSE) {
             let d = to(i, j);
             if d[0].hypot(d[1]) < most {
+                if requested() {
+                    break 'coarse;
+                }
                 most = under.price(d, most).unwrap_or(most);
             }
         }
     }
     let mut best = (f64::INFINITY, [0.0, 0.0]);
-    for i in near(x, home[0], most) {
+    'fine: for i in near(x, home[0], most) {
         for j in near(y, home[1], most) {
             let d = to(i, j);
             let way = d[0].hypot(d[1]);
             if way >= best.0 || way > most {
                 continue;
+            }
+            if requested() {
+                break 'fine;
             }
             match under.price(d, most.min(best.0)) {
                 Some(c) if c < best.0 => best = (c, d),
@@ -300,7 +308,8 @@ fn break_on(marks: &mut Vec<(Option<usize>, Mark)>, vp: usize, from: usize, own:
             marks.push((v, m));
             continue;
         };
-        let near: Vec<Box4> = if v == Some(vp) && stops(layer, closed) {
+        // stopped: the line stays whole and the composing ends with an error
+        let near: Vec<Box4> = if v == Some(vp) && stops(layer, closed) && !requested() {
             let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
             for p in &pts {
                 for k in 0..2 {
@@ -344,6 +353,9 @@ fn break_on(marks: &mut Vec<(Option<usize>, Mark)>, vp: usize, from: usize, own:
 fn envelope(segs: &[Seg], x0: f64, w: f64, n: usize, up: bool) -> Vec<Option<(f64, usize)>> {
     let mut out: Vec<Option<(f64, usize)>> = vec![None; n];
     for (k, (a, b)) in segs.iter().enumerate() {
+        if requested() {
+            break;
+        }
         let (a, b) = if a[0] <= b[0] { (a, b) } else { (b, a) };
         if b[0] - a[0] < 1e-6 {
             continue;

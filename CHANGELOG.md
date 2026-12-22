@@ -3,6 +3,10 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.1
+
+- Making a set of drawings stops on Cancel also in the middle of one large view, and its card counts the views done.
+
 ## 2.1.0 (2026-12-22)
 
 ### Site and surroundings

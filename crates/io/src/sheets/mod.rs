@@ -980,6 +980,7 @@ pub fn compose_stamped(
     let fmt = anno::anno_fmt(&spec.standard, spec.words);
     let hatch_rules = d["hatch"].as_array().cloned().unwrap_or_default();
     for (k, vp) in spec.viewports.iter().enumerate() {
+        dset::go_on()?;
         if !(vp.scale.is_finite() && vp.scale > 0.0) {
             return err("scale must be positive");
         }
@@ -1029,6 +1030,7 @@ pub fn compose_stamped(
         // the background of a building drawing goes first, so the building covers it
         let back = vp.view.prims.iter().filter(|p| quiet(p));
         for p in back.chain(vp.view.prims.iter().filter(|p| !quiet(p))) {
+            dset::go_on()?;
             let first_mark = pen.out.len();
             let paint = style.and_then(|s| s.paint_of(p));
             // under the hatch: the override fill; at a small scale a solid fill replaces it
@@ -1110,6 +1112,8 @@ pub fn compose_stamped(
                                 continue;
                             }
                             let d = declutter::shift_in(r, tf(*pos), room, &soft, &walls);
+                            // a search stopped halfway has no place for the name
+                            dset::go_on()?;
                             for (q, _) in &mut tag.lines {
                                 *q = [q[0] + d[0], q[1] + d[1]];
                             }
@@ -1443,6 +1447,8 @@ pub fn compose_stamped(
             );
         }
     }
+    // the loops above leave early on a stop: no part of such a sheet is used
+    dset::go_on()?;
     Ok(SheetDrawing {
         width: w,
         height: h,

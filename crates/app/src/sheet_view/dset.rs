@@ -380,12 +380,17 @@ pub(crate) fn start_drawing_set(app: &mut EditorApp, o: DsetOptions, marks: usiz
         "dset.dlg.title",
         DSET_STAGES,
         None,
-        move |ed, _c| {
+        move |ed, c| {
             let tables = set_tables(ed);
             let units = lu(ed.tool.units);
             let lang = crate::doc_lang::doc_lang_in(&ed.model, ui);
-            ed.model
-                .atomic("drawing_set", |m| tag_and_plan(m, &o, lang, &tables, units))
+            // the card shows how many views are done of how many
+            let card = c.clone();
+            let tell = std::rc::Rc::new(move |done: usize, total: usize| {
+                card.set_total(total as u64);
+                card.set(done as u64);
+            });
+            io::counting(tell, || ed.model.atomic("drawing_set", |m| tag_and_plan(m, &o, lang, &tables, units)))
                 .map_err(|e| err_text(ru, &e))
         },
         move |app, r| write_planned(app, r, base, added, axes, ui),
