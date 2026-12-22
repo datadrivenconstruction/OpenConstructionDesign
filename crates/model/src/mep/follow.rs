@@ -867,18 +867,6 @@ impl Model {
         self.keep_joined("comp_edit", &[id], |m| m.update_component(id, s))
     }
 
-    /// Edits several devices as one follow: a run between two of them sees both moves at once.
-    pub fn mep_update_devices(&mut self, edits: &[(i64, CompSpec)]) -> Result<(), Error> {
-        let ids: Vec<i64> = edits.iter().map(|e| e.0).collect();
-        self.keep_joined("comp_edit", &ids, |m| {
-            for (done, (id, s)) in edits.iter().enumerate() {
-                step(done, edits.len())?;
-                m.update_component(*id, s)?;
-            }
-            Ok(())
-        })
-    }
-
     /// Runs `f` (a move, turn or mirror of `ts`); devices among `ts`, or hosted on walls in
     /// `ts`, take their connected runs along. With `copy` nothing follows: copies start free.
     pub(crate) fn mep_follow<T>(
