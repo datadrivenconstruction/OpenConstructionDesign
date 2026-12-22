@@ -1,0 +1,3 @@
+{
+ "far_origin.note": "May mga coordinate ang modelong ito na hanggang {km} km mula sa origin. Maaaring manginig ang 3D na larawan, at hindi eksakto ang pag-snap at pagsukat sa 3D: niro-round doon ang mga posisyon sa hakbang na {mm} mm. Ganoon din niro-round ang glTF export. Hindi nababago ang mga nakaimbak na coordinate, at buo silang isinusulat ng IFC export."
+}

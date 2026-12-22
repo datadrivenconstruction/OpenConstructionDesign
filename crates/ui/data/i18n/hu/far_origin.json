@@ -1,0 +1,3 @@
+{
+ "far_origin.note": "A modell koordinátái akár {km} km-re vannak az origótól. A 3D-s kép remeghet, a tárgyraszter és a mérés 3D-ben pontatlan: ott a helyzetek {mm} mm-es lépésekben kerekítődnek. A glTF-export ugyanígy kerekít. A tárolt koordináták nem változnak, és az IFC-export teljes pontossággal írja ki őket."
+}

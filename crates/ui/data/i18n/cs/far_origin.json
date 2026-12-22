@@ -1,0 +1,3 @@
+{
+ "far_origin.note": "Souřadnice tohoto modelu sahají až {km} km od počátku. 3D obraz se může chvět a přichytávání a měření ve 3D jsou nepřesné: polohy se tam zaokrouhlují po krocích {mm} mm. Export glTF se zaokrouhluje stejně. Uložené souřadnice se nemění a export IFC je zapisuje v plné přesnosti."
+}

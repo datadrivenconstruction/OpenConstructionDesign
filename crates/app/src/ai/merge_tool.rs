@@ -148,6 +148,9 @@ pub fn source_reimport(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     o.put("path", &json!(fmt::text(&path.to_string_lossy())));
     o.put("status", &json!("started"));
     o.put("next", &json!("The Origin panel reads the file and merges it as one undo step; its status line reports updated, kept and conflicts."));
+    if let Some(note) = crate::far_note::text(&c.ed, ddc_ui::i18n::Lang::En) {
+        o.put("notice", &json!(note));
+    }
     Ok(o.finish().into())
 }
 

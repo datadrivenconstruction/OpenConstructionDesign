@@ -1,0 +1,3 @@
+{
+ "far_origin.note": "Acest model are coordonate de până la {km} km față de origine. Imaginea 3D poate tremura, iar acroșarea și măsurarea în 3D sunt inexacte: acolo pozițiile sunt rotunjite în pași de {mm} mm. Exportul glTF este rotunjit la fel. Coordonatele salvate nu se schimbă, iar exportul IFC le scrie integral."
+}
