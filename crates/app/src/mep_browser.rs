@@ -62,7 +62,6 @@ enum Act {
     ShowComp(i64),
     OpenCircuits,
     OpenHvac,
-    /// Opens the values of paid standards.
 }
 
 fn op(f: impl Fn(&mut Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static) -> Act {
