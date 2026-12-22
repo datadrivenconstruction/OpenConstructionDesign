@@ -128,6 +128,10 @@ impl MeasureTool {
                 (d <= r).then_some((d, i))
             })
             .min_by(|x, y| x.0.total_cmp(&y.0));
+        // a second click on the picked value places the middle point under it
+        let again = near.as_ref().is_some_and(|n| Some(n.1.id) == self.selected)
+            && self.snaps.get(self.snap_idx).is_some_and(|s| s.kind == SnapKind::Midpoint);
+        let near = near.filter(|_| !again);
         self.selected = near.as_ref().map(|n| n.1.id);
         near.map(|n| label_text(ed, &n.1))
     }
@@ -510,15 +514,16 @@ pub fn rows(ed: &Editor) -> Vec<Row> {
 }
 
 /// What the rows were read from: the model, the units and the language.
-type RowsKey = ((u64, u64), String, String);
+type RowsKey = ((u64, u64), String);
 
 /// `rows`, read again only when the model, the units or the language changed.
 fn cached_rows(ctx: &egui::Context, ed: &Editor, id: egui::Id) -> std::sync::Arc<Vec<Row>> {
-    let key: RowsKey = (
-        ed.cache_key(),
-        crate::units::display_length(1.0, ed.tool.units),
-        crate::tr("measure.fixed", &[]),
-    );
+    // every setting a written number or word depends on
+    let look = crate::units::Look {
+        units: ed.tool.units,
+        ..crate::units::Look::now()
+    };
+    let key: RowsKey = (ed.cache_key(), format!("{look:?}"));
     let have = ctx.data(|d| d.get_temp::<(RowsKey, std::sync::Arc<Vec<Row>>)>(id));
     if let Some((k, rows)) = have {
         if k == key {
@@ -801,6 +806,8 @@ mod tests {
         let mid = ddc_geom::v2(3.0, 0.0);
         assert!(t.may_select(&ed, mid));
         assert!(t.select_at(&ed, mid, 0.25).is_some());
+        assert!(t.may_select(&ed, mid));
+        assert!(t.select_at(&ed, mid, 0.25).is_none() && t.selected.is_none());
         // a corner is a point to place
         assert!(!t.may_select(&ed, ddc_geom::v2(6.0, 0.0)));
     }
@@ -844,6 +851,17 @@ mod tests {
             t.click(&mut ed, ddc_geom::v2(3.0, y), 0.25);
         }
         assert_eq!(cached_rows(&ctx, &ed, id).len(), 200);
+        let kept = cached_rows(&ctx, &ed, id);
+        for change in [
+            (|l| l.area += 1) as fn(&mut crate::units::Look),
+            |l| l.volume += 1,
+            |l| l.small_in2 = !l.small_in2,
+        ] {
+            let mut look = crate::units::Look::now();
+            change(&mut look);
+            let _look = look.enter();
+            assert!(!std::sync::Arc::ptr_eq(&kept, &cached_rows(&ctx, &ed, id)));
+        }
         let delete = crate::tr("annot_text.legend.delete", &[]);
         let drawn = list_texts(&ctx, &mut ed).iter().filter(|x| **x == delete).count();
         assert!(drawn > 0 && drawn < 40, "{drawn}");

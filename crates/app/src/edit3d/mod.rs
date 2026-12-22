@@ -1374,9 +1374,12 @@ impl Edit3d {
                     let wanted = !self.ms.picks.is_empty()
                         || !self.measure.pts.is_empty()
                         || self.snap.is_some_and(|s| s.kind == SnapKind::Vertex);
+                    // a second click on the picked value places the middle point under it
+                    let mid = self.snap.is_some_and(|s| s.kind == SnapKind::Mid);
+                    let again = |id| mid && self.ms.selected == Some(id);
                     let on = labels
                         .iter()
-                        .find(|l| !wanted && pointer.is_some_and(|p| l.0.contains(p)));
+                        .find(|l| !wanted && !again(l.1) && pointer.is_some_and(|p| l.0.contains(p)));
                     self.ms.selected = on.map(|l| l.1);
                     if let Some(l) = on {
                         ed.selection.clear();

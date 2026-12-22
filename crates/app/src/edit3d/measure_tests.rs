@@ -331,6 +331,13 @@ fn a_saved_measurement_is_picked_by_its_value_and_deleted() {
     assert_eq!(r.saved().len(), 1);
     r.click([3.0, t, h]);
     assert_eq!(r.view.e3.ms.selected, Some(r.saved()[0].id));
+    // a second click there starts the next measurement on the middle point; Escape drops it
+    r.click([3.0, t, h]);
+    assert_eq!(r.view.e3.ms.selected, None);
+    assert!(!r.view.e3.ms.picks.is_empty());
+    r.view.e3.ms.picks = Default::default();
+    r.click([3.0, t, h]);
+    assert_eq!(r.view.e3.ms.selected, Some(r.saved()[0].id));
     let walls =
         r.ed.model
             .sql()
