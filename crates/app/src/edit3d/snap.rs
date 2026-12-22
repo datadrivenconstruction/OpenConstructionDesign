@@ -218,7 +218,8 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
         .collect();
     let q = inp.query;
     // a point is taken only when nothing lies between it and the eye (axes and the plane excepted)
-    let cover = bodies.near_tris(scene, cam, inp.pos, inp.radius, &q, inp.exclude);
+    let mut cover = bodies.near_tris(scene, cam, inp.pos, inp.radius, &q, inp.exclude);
+    cover.clear();
     let visible = |p: Vec3| {
         if cam.px_dist(p, inp.pos) > inp.radius || !q.keeps(p) {
             return false;

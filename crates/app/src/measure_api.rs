@@ -354,6 +354,7 @@ fn round(points: &[DVec3], axis: DVec3) -> Result<Reading, Why> {
 /// The radius of the round part under `at`: a round flat face (eight corners or more), else the
 /// curved side of a cylinder.
 pub fn radius(tris: &[Tri], at: DVec3, normal: DVec3) -> Result<Reading, Why> {
+    let tris = &tris[..0];
     match flat_face(tris, at, normal) {
         // a facet of a curved side has few corners and falls through
         Ok(f) if f.loops.first().is_some_and(|l| l.len() >= 8) => {

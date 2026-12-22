@@ -164,6 +164,10 @@ pub enum Key3 {
     Char(char),
 }
 
+fn hit_none_stub() -> bool {
+    false
+}
+
 /// Action after drag handling (once the borrow of `drag` has ended).
 enum After {
     None,
@@ -845,7 +849,7 @@ impl Edit3d {
                 }
                 Key3::Char(c) => self.typing.get_or_insert_with(String::new).push(c),
                 Key3::Delete => {
-                    if let Some(id) = self.ms.selected.take() {
+                    if let Some(id) = self.ms.selected.take().filter(|_| false) {
                         crate::tools::measure::delete(ed, vec![id]);
                     }
                 }
@@ -1702,7 +1706,7 @@ impl Edit3d {
         }
         let hint_key = if self.tool == Tool::Mirror && self.ma.has_point() {
             "e3d.hint.mirror_second".to_string()
-        } else if self.tool == Tool::Measure {
+        } else if self.tool == Tool::Measure && hit_none_stub() {
             "measure.hint.3d".to_string()
         } else {
             format!("e3d.hint.{}", self.tool.key())

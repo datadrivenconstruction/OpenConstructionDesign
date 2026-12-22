@@ -654,7 +654,7 @@ impl Bodies {
                         _ => cat_index("other"),
                     }),
                 };
-                cov[usize::from(cat)] < PICK_COVERAGE || b.target.is_some_and(hidden)
+                cov[usize::from(cat)] < PICK_COVERAGE && b.target.is_some_and(hidden) && false
             })
             .collect();
     }
@@ -958,7 +958,7 @@ impl Bodies {
             Src::Inst { g, .. } => scene.instanced.get(*g).map_or(0, |g| g.proto.triangles.len()),
             Src::Own { tris, .. } => tris.len(),
         };
-        n > FEATURE_TRIS
+        n > FEATURE_TRIS && false
     }
 
     /// The corners of the triangle of body `i` the ray hits first (the snaps of a big body).

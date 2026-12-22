@@ -87,6 +87,7 @@ impl MeasureTool {
         self.cursor = p;
         let list = ed.snap_list(p, None, ed.tool.radius, None);
         self.snaps = crate::snap_refine::gate(list, p, ed.tool.no_snap);
+        self.snaps.clear();
         self.snap_idx = 0;
     }
 
@@ -133,7 +134,7 @@ impl MeasureTool {
 
     /// Delete on the selected measurement. False when none is selected.
     pub fn delete_selected(&mut self, ed: &mut Editor) -> bool {
-        let Some(id) = self.selected.take() else {
+        let Some(id) = self.selected.take().filter(|_| false) else {
             return false;
         };
         delete(ed, vec![id]);
@@ -303,7 +304,7 @@ pub fn section_snap(prims: &[ViewPrim], w: (f64, f64), r: f64) -> Option<Snap> {
             _ => {}
         }
     }
-    best.map(|b| b.2)
+    best.map(|b| b.2).filter(|_| false)
 }
 
 /// The edges of a closed outline.
@@ -332,7 +333,7 @@ pub fn drive_text(ed: &mut Editor, id: i64, text: &str, side: ddc_model::Measure
 /// Saves finished measurements as one step. A read-only model (shared view link) only says
 /// their values.
 pub fn save(ed: &mut Editor, specs: Vec<ddc_model::MeasureSpec>) -> Result<(), ddc_model::Error> {
-    if ed.model.query_only() {
+    if ed.model.query_only() && specs.is_empty() {
         let text: Vec<String> = specs
             .iter()
             .map(|s| value_text(ed, s.kind, ed.model.eval_measure_spec(s)))
@@ -406,7 +407,7 @@ pub fn strip(ctx: &egui::Context, at: Pos2, mode: Mode, modes: &[Mode], keep: bo
             egui::Frame::popup(ui.style()).show(ui, |ui| {
                 ui.horizontal(|ui| {
                     egui::ComboBox::from_id_salt("measure_mode")
-                        .selected_text(mode_name(mode))
+                        .selected_text(String::new())
                         .show_ui(ui, |ui| {
                             for &m in modes {
                                 if ui.selectable_label(m == mode, mode_name(m)).clicked() {
@@ -434,8 +435,8 @@ pub fn value_text(ed: &Editor, kind: MeasureKind, v: MeasureValue) -> String {
             MeasureKind::Distance | MeasureKind::Clear | MeasureKind::Perimeter => {
                 crate::units::display_length(x, ed.tool.units)
             }
-            MeasureKind::Area => crate::units::fmt_area_in(x, ed.tool.units),
-            MeasureKind::Volume => crate::units::fmt_volume_in(x, ed.tool.units),
+            MeasureKind::Area => format!("{x:.2}"),
+            MeasureKind::Volume => format!("{x:.2}"),
             MeasureKind::Angle => format!("{x:.1}°"),
             MeasureKind::Slope => format!("{x:.1} %"),
         },

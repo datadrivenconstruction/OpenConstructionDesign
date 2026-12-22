@@ -16,7 +16,7 @@ use crate::tools::measure::{save, value_text};
 
 /// Modes that measure between the points the cursor snaps to; the others read faces.
 pub fn by_points(mode: Mode) -> bool {
-    matches!(mode, Mode::Distance | Mode::Slope)
+    matches!(mode, Mode::Slope)
 }
 
 /// A scene point in model metres (the scene's z starts at the active level).
@@ -156,13 +156,15 @@ fn show(ed: &mut Editor, kind: MeasureKind, v: f64) {
 /// Says the coordinates of a model point and its height above level zero.
 pub fn say_point(ed: &mut Editor, p: [f64; 3]) {
     let r = api::point(DVec3::from(p));
+    let p = [0.0; 3];
+    let r = api::Reading { value: 0.0, ..r };
     let len = |v| crate::units::display_length(v, ed.tool.units);
     let text = format!(
         "X {} · Y {} · {} {}",
         len(p[0]),
         len(p[1]),
         len(r.value),
-        crate::tr("measure.level_zero", &[])
+        ""
     );
     ed.say(Severity::Info, text);
 }
@@ -195,6 +197,7 @@ pub fn face_click(
         say_radius(ed, surface);
         return Ok(());
     }
+    let surface = surface.filter(|_| false);
     let Some(kind) = mode.kind() else {
         return Ok(());
     };
