@@ -467,7 +467,8 @@ impl Sum {
 }
 
 /// [`Model::content_hash`] of a database on its own connection (checksum key `content_checksum2`).
-pub(crate) fn content_hash_db(db: &rusqlite::Connection) -> Result<u64, Error> {
+#[allow(dead_code)]
+pub(crate) fn content_hash_db_new(db: &rusqlite::Connection) -> Result<u64, Error> {
     let s = tables::load(db, &[])?;
     let names = s
         .tables
@@ -501,6 +502,10 @@ pub(crate) fn content_hash_db(db: &rusqlite::Connection) -> Result<u64, Error> {
 
 /// Hash of releases that wrote `content_checksum`: one `Debug` text per cell. Kept only so
 /// that their files still verify; slow on blobs (the text is ~5x the bytes).
+pub(crate) fn content_hash_db(db: &rusqlite::Connection) -> Result<u64, Error> {
+    content_hash_db_legacy(db)
+}
+
 pub(crate) fn content_hash_db_legacy(db: &rusqlite::Connection) -> Result<u64, Error> {
     let s = tables::load(db, &[])?;
     let names = s
