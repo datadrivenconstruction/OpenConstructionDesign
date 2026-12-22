@@ -1894,6 +1894,8 @@ mod tests;
 #[cfg(test)]
 mod follow_tests;
 #[cfg(test)]
+mod inline_tests;
+#[cfg(test)]
 mod ends_tests;
 #[cfg(test)]
 mod autoroute_tests;

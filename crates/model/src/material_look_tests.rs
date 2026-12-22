@@ -255,6 +255,29 @@ fn every_service_has_a_hue_of_its_own_far_from_every_other() {
 }
 
 #[test]
+fn a_return_is_told_from_its_supply_by_colour() {
+    let kinds = [SystemKind::Heating, SystemKind::ChilledWater, SystemKind::HotWater];
+    let mut seen: Vec<[u8; 3]> = SystemKind::ALL.iter().map(|k| k.color()).collect();
+    for k in kinds {
+        let back = service_rgb("Return 1", k);
+        assert_eq!(service_rgb("Supply 1", k), k.color());
+        for c in &seen {
+            assert!(rgb_dist(back, *c) >= 60.0, "{k:?} return {back:?} reads like {c:?}");
+        }
+        seen.push(back);
+    }
+    let hot = service_rgb("Return 1", SystemKind::HotWater);
+    assert_eq!(service_rgb("DHW circulation", SystemKind::HotWater), hot);
+    let back = service_rgb("Return 1", SystemKind::Heating);
+    for name in ["LTHW return", "HHWR-2", "Heizung RL", "Heizungsr\u{fc}cklauf", "Retour chauffage", "Retorno 1"] {
+        assert_eq!(service_rgb(name, SystemKind::Heating), back, "{name}");
+    }
+    for name in ["Heating", "HHWS-2", "Heating circulation", "Supply and return", "Girls school", "Vorlauf"] {
+        assert_eq!(service_rgb(name, SystemKind::Heating), SystemKind::Heating.color(), "{name}");
+    }
+}
+
+#[test]
 fn an_element_written_without_a_material_gets_the_one_of_its_kind_or_layer_function() {
     assert_eq!(assign("member", "", "HEA 200"), "Steel");
     assert_eq!(assign("member", "", "Glulam beam"), "Timber");

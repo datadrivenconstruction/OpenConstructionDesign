@@ -52,6 +52,8 @@ mod addcommit;
 pub(crate) mod scoped;
 #[cfg(test)]
 mod wall_off_tests;
+#[cfg(test)]
+mod device_follow_tests;
 mod scoped_more;
 #[cfg(test)]
 mod arc_opening_tests;
