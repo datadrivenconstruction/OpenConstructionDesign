@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use ddc_model::Model;
 
-use super::import::{plan, ImportError, ImportReport, Plan};
+use super::import::{plan_into, spool, ImportError, ImportReport, Plan};
 use super::reader::{OpenError, StepFile, StreamOptions};
 use crate::job::{Progress, CANCELLED};
 
@@ -76,7 +76,9 @@ pub fn plan_file(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> 
     crate::ifc::laps::mark("parse");
     ctl.phase("job.stage.plan", 0.45, 0.9);
     ctl.set_total(f.len() as u64);
-    let pl = plan(&f);
+    // meshes stream to a disk spool while the rest is planned: the plan stays small
+    let mut sink = spool::Sink::new(spool_budget()).map_err(io)?;
+    let pl = plan_into(&f, Some(&mut sink));
     // a cancelled decode returns no entity; whatever the planner made of that is dropped
     if ctl.is_cancelled() {
         return Err(ImportError::Io(CANCELLED.into()));
@@ -88,10 +90,22 @@ pub fn plan_file(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> 
         )));
     }
     let mut pl = pl?;
+    drop(f);
+    pl.spool = Some(Arc::new(sink.finish().map_err(io)?));
+    crate::ifc::laps::mark("spool");
     // identity by content: hashed here, on the worker, not in the commit
     pl.file = super::import::IfcFile::read(path, &|| ctl.is_cancelled());
     crate::ifc::laps::mark("hash");
     Ok(pl)
+}
+
+/// Bytes of mesh geometry allowed in memory between planner and spool writer: the model's
+/// bulk cache budget (set from free RAM by the app), else 64 MiB.
+fn spool_budget() -> u64 {
+    match ddc_model::Model::bulk_cache_budget() {
+        0 => 64 << 20,
+        b => b,
+    }
 }
 
 /// Writes a plan as one undo step inside one transaction with bulk-load pragmas; edits of a
@@ -163,6 +177,7 @@ mod tests {
     use super::*;
     use crate::ifc::{export_ifc, import_ifc};
     use ddc_model::{LayerSpec, WallSpec};
+    use super::spool;
 
     fn source() -> Model {
         let mut m = Model::open(":memory:").unwrap();
@@ -341,5 +356,138 @@ mod tests {
         assert_eq!(ra, rb);
         assert_eq!(count(&b, "wall"), 8);
         let _ = ddc_model::fs::remove_file(&p);
+    }
+
+    fn rows(m: &Model, sql: &str) -> Vec<Vec<rusqlite::types::Value>> {
+        let mut st = m.sql().prepare(sql).unwrap();
+        let n = st.column_count();
+        st.query_map([], |r| (0..n).map(|i| r.get(i)).collect())
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    }
+
+    /// Everything an import writes that the two paths could differ in.
+    fn same_model(a: &Model, b: &Model, what: &str) {
+        for t in ["level", "wall", "slab", "room", "component", "member", "mep_run", "solid"] {
+            assert_eq!(count(a, t), count(b, t), "{what}: {t}");
+        }
+        let q = "SELECT level,category,name,positions,indices FROM mesh ORDER BY id";
+        assert_eq!(rows(a, q), rows(b, q), "{what}: mesh rows");
+        let q = "SELECT guid,kind FROM ext_ref ORDER BY guid,kind";
+        assert_eq!(rows(a, q), rows(b, q), "{what}: links");
+    }
+
+    fn sample(name: &str) -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/ifc_samples").join(name)
+    }
+
+    #[test]
+    fn streamed_meshes_give_the_same_model_on_every_fixture() {
+        let mut spooled = 0;
+        for name in [
+            "building-architecture.ifc",
+            "building-hvac.ifc",
+            "style_a_ifc4.ifc",
+            "style_b_ifc2x3.ifc",
+            "wall-with-opening-and-window.ifc",
+        ] {
+            let p = sample(name);
+            let bytes = std::fs::read(&p).unwrap();
+            let mut a = Model::open(":memory:").unwrap();
+            let ra = import_ifc(&mut a, &bytes).unwrap();
+            let ctl = Progress::new();
+            let pl = plan_file(&p, &ctl).unwrap();
+            assert!(pl.meshes.iter().all(|m| m.spooled.is_some() && m.positions.is_empty()));
+            spooled += pl.meshes.len();
+            let mut b = Model::open(":memory:").unwrap();
+            let rb = commit_plan(&mut b, &pl).unwrap();
+            assert_eq!(ra, rb, "{name}: report");
+            same_model(&a, &b, name);
+            b.undo().unwrap();
+            assert_eq!(count(&b, "mesh"), 0, "{name}: one undo step");
+        }
+        assert!(spooled > 0, "no fixture streamed a mesh");
+    }
+
+    /// `n` generic meshes of 200 triangles each, exported to an IFC file.
+    fn mesh_file(n: usize, tag: &str) -> PathBuf {
+        use ddc_geom::math::v3;
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        for k in 0..n {
+            let x = (k % 100) as f64 * 2.0;
+            let y = (k / 100) as f64 * 2.0;
+            let mut g = ddc_geom::mesh::Mesh::default();
+            for j in 0..101u32 {
+                let a = f64::from(j) * 0.0628;
+                g.positions.push(v3(x + a.cos(), y + a.sin(), 0.0));
+                g.positions.push(v3(x + a.cos(), y + a.sin(), 1.0));
+            }
+            for j in 0..100u32 {
+                g.triangles.push([2 * j, 2 * j + 2, 2 * j + 1]);
+                g.triangles.push([2 * j + 1, 2 * j + 2, 2 * j + 3]);
+                g.face_of.extend([j, j]);
+            }
+            m.add_mesh(Some(l), "Proxy", &format!("m{k}"), &g).unwrap();
+        }
+        let p = std::env::temp_dir().join(format!("ddc-stream-{}-{tag}.ifc", std::process::id()));
+        std::fs::write(&p, export_ifc(&m).unwrap()).unwrap();
+        p
+    }
+
+    #[test]
+    fn geometry_held_in_memory_does_not_grow_with_the_file() {
+        let budget = ddc_model::Model::bulk_cache_budget();
+        ddc_model::Model::set_bulk_cache_budget(16 << 20);
+        let mut peaks = vec![];
+        for (n, tag) in [(1500, "x1"), (3000, "x2"), (6000, "x4")] {
+            let p = mesh_file(n, tag);
+            let pl = plan_file(&p, &Progress::new()).unwrap();
+            assert_eq!(pl.meshes.len(), n, "{tag}");
+            // the plan itself keeps no geometry
+            assert!(pl.meshes.iter().all(|m| m.positions.is_empty() && m.indices.is_empty()));
+            peaks.push(pl.spool.as_ref().unwrap().peak_bytes());
+            let _ = std::fs::remove_file(&p);
+        }
+        ddc_model::Model::set_bulk_cache_budget(budget);
+        let (one, two, four) = (peaks[0] as f64, peaks[1] as f64, peaks[2] as f64);
+        assert!(two <= one * 1.3 && four <= one * 1.3, "peaks {peaks:?}");
+        // 6000 meshes are ~29 MB of geometry; held at once: the batch-and-queue bound
+        assert!(peaks[2] <= 4 * spool::sizing(16 << 20).0, "{peaks:?}");
+    }
+
+    #[test]
+    fn streamed_import_is_not_slower_than_the_whole_plan() {
+        let p = mesh_file(6000, "time");
+        let whole = |p: &Path| {
+            let t = std::time::Instant::now();
+            let f = StepFile::open_with(p, &StreamOptions { tolerant: true, ..Default::default() }, None)
+                .unwrap();
+            let pl = super::super::import::plan(&f).unwrap();
+            let mut m = Model::open(":memory:").unwrap();
+            commit_plan(&mut m, &pl).unwrap();
+            (t.elapsed(), m)
+        };
+        let streamed = |p: &Path| {
+            let t = std::time::Instant::now();
+            let mut m = Model::open(":memory:").unwrap();
+            import_ifc_path_ctl(&mut m, p, &Progress::new()).unwrap();
+            (t.elapsed(), m)
+        };
+        // warm the file cache, then best of three for each
+        let (_, a) = whole(&p);
+        let (_, b) = streamed(&p);
+        same_model(&a, &b, "6000 meshes");
+        let best = |f: &dyn Fn(&Path) -> (std::time::Duration, Model)| {
+            (0..3).map(|_| f(&p).0).min().unwrap()
+        };
+        let (tw, ts) = (best(&whole), best(&streamed));
+        let _ = std::fs::remove_file(&p);
+        // the streamed path also hashes the file (as before); 10 % + 50 ms covers timer noise
+        assert!(
+            ts.as_secs_f64() <= tw.as_secs_f64() * 1.1 + 0.05,
+            "streamed {ts:?} vs whole {tw:?}"
+        );
     }
 }
