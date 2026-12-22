@@ -267,6 +267,7 @@ pub fn apply(a: &mut EditorApp, act: Action) {
                         face: super::boxdrag::Face { axis, hi },
                         frame,
                         saved: None,
+                        saved_turn: 0.0,
                     });
             a.view.turn = s.turn as f32;
             a.view.free = s.cut.map(|c| {

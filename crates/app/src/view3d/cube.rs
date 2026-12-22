@@ -553,7 +553,7 @@ pub fn show(
         Some(false) => v.nav.home = None,
         None => {}
     }
-    let extents = Nav::extents(scene.focus.or(scene.bounds), v.section_box);
+    let extents = Nav::extents(scene.focus.or(scene.bounds), v.clip());
     if home_resp.clicked() {
         v.nav.go_home(&mut v.camera, extents, aspect);
     }
@@ -596,7 +596,7 @@ pub fn show(
                 }
                 2 => {
                     v.nav.walk = None;
-                    let b = Nav::frame_target(None, scene.focus, scene.bounds, v.section_box);
+                    let b = Nav::frame_target(None, scene.focus, scene.bounds, v.clip());
                     v.nav.fit_animated_in(&mut v.camera, b, aspect, rect);
                 }
                 _ => v.change_cut(|v| v.toggle_section_box(scene.focus.or(scene.bounds))),

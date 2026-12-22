@@ -143,7 +143,7 @@ fn assert_same(up: &Bodies, full: &Bodies, sc: &Scene, rays: &[Ray]) {
     let ix = spatial::Index::build(sc);
     let q = Query {
         index: Some(&ix),
-        clip: None,
+        clip: Default::default(),
         full: true,
     };
     let mut any = 0;

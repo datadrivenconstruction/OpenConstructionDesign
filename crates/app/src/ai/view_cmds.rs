@@ -181,9 +181,11 @@ pub fn save_view3d(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
             ortho: flag("ortho")?.unwrap_or(false),
         },
         section_box,
-        plane: None,
-        turn: 0.0,
-        cut: None,
+        // the tool sets no plane or turn: those of an overwritten view stay, the axis plane only
+        // while its box is the same
+        plane: same.filter(|v| v.1.section_box == section_box).and_then(|v| v.1.plane),
+        turn: same.map_or(0.0, |v| v.1.turn),
+        cut: same.and_then(|v| v.1.cut),
         caps: flag("caps")?.unwrap_or(false),
         style: style.key().to_string(),
         // what the tool cannot set stays as the person left it

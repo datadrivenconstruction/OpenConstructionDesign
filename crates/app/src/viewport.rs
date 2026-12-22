@@ -256,6 +256,9 @@ impl Viewport {
 
     /// Draws the scene; on click returns `Some(element or None for empty space)`.
     pub fn show(&mut self, ui: &mut egui::Ui, scene: &Scene) -> Option<Option<u32>> {
+        if self.boxed.begin_frame() {
+            ui.ctx().request_repaint();
+        }
         let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
         crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
         let screen = ui.ctx().screen_rect();
@@ -288,7 +291,7 @@ impl Viewport {
             }
         } else if fit && self.nav.walk.is_none() {
             let sel = self.highlight.and_then(|r| scene.bounds_of(r));
-            let b = crate::view3d::Nav::frame_target(sel, scene.focus, scene.bounds, self.section_box);
+            let b = crate::view3d::Nav::frame_target(sel, scene.focus, scene.bounds, self.clip());
             self.nav.fit_animated_in(&mut self.camera, b, aspect, rect);
         }
         self.frame = Some((rect, aspect));

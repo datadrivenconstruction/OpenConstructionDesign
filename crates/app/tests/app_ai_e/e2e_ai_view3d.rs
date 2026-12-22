@@ -125,3 +125,30 @@ fn bad_arguments_are_refused_by_name() {
     }
     assert!(saved(&ed).len() == 1, "nothing was added");
 }
+
+#[test]
+fn overwriting_a_view_keeps_its_plane_and_turn() {
+    let mut ed = walls();
+    let section_box = Some(([0.0, 0.0, 0.0], [10.0, 6.0, 3.0]));
+    let cut = Some(ddc_model::View3dCut { normal: [1.0, 0.0, 0.0], at: [4.0, 0.0, 0.0], offset: 0.5 });
+    let old = View3dSpec {
+        name: "Cut".into(),
+        section_box,
+        plane: Some((2, true)),
+        turn: 0.3,
+        cut,
+        ..Default::default()
+    };
+    ed.model.add_view3d(&old).unwrap();
+    let call = |bx: [f64; 6]| {
+        tool("save_view3d", json!({"title": "Cut again", "name": "Cut", "target": [1.0, 2.0, 3.0], "section_box": bx}))
+    };
+    let (mut s, _) = run(&mut ed, vec![call([0.0, 0.0, 0.0, 10.0, 6.0, 3.0])]);
+    apply_and_check(&mut s, &mut ed);
+    let got = &saved(&ed)[0];
+    assert_eq!((got.plane, got.turn, got.cut), (Some((2, true)), 0.3, cut));
+    let (mut s, _) = run(&mut ed, vec![call([0.0, 0.0, 0.0, 8.0, 6.0, 3.0])]);
+    apply_and_check(&mut s, &mut ed);
+    let got = &saved(&ed)[0];
+    assert_eq!((got.plane, got.turn, got.cut), (None, 0.3, cut), "a new box is no plane any more");
+}
