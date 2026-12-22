@@ -91,13 +91,15 @@ pub(crate) fn rcd_name(r: &GRcd) -> String {
     format!("RCD{} {}P {}A {}mA A", r.number, r.poles, num(r.rating), num(r.ma))
 }
 
-/// Current of a section of the list, A, by the thermal model: copper cable on a wall in air of
-/// 30 C, two loaded conductors single phase, three in three phases.
-pub(crate) fn iz(section: f64, poles: u32) -> Option<f64> {
+/// Current of a section of the list, A, by the thermal model: copper cable in air of 30 C, a
+/// feeder on a tray, a final circuit in a conduit; two loaded conductors single phase, three in
+/// three phases.
+pub(crate) fn iz(section: f64, poles: u32, feeder: bool) -> Option<f64> {
     use ddc_geom::ampacity::{amps, Cable, Laying, Metal};
+    let laying = if feeder { Laying::Surface } else { Laying::Conduit };
     table().sections.iter().find(|s| (*s - section).abs() < 1e-9)?;
     let loaded = if poles > 1 { 3 } else { 2 };
-    amps(&Cable { metal: Metal::Copper, section, loaded, laying: Laying::Surface, ambient_c: 30.0, grouped: 1 }).ok()
+    amps(&Cable { metal: Metal::Copper, section, loaded, laying, ambient_c: 30.0, grouped: 1 }).ok()
 }
 
 /// Voltage drop, %, of `current` A over `length` m of a copper cable of `section` mm2: out and
@@ -126,9 +128,9 @@ fn breaker_at_least(a: f64) -> f64 {
 }
 
 /// Least section from `min` whose capacity holds the breaker.
-fn section_holding(min: f64, breaker: f64, poles: u32) -> f64 {
+fn section_holding(min: f64, breaker: f64, poles: u32, feeder: bool) -> f64 {
     let t = table();
-    t.sections.iter().copied().filter(|s| *s + 1e-9 >= min).find(|s| iz(*s, poles).is_some_and(|i| i + 1e-9 >= breaker)).unwrap_or(*t.sections.last().unwrap_or(&min))
+    t.sections.iter().copied().filter(|s| *s + 1e-9 >= min).find(|s| iz(*s, poles, feeder).is_some_and(|i| i + 1e-9 >= breaker)).unwrap_or(*t.sections.last().unwrap_or(&min))
 }
 
 /// The next section up, if the table has one.
@@ -543,7 +545,7 @@ fn size(c: &mut GCircuit, home: bool, upstream: f64) {
     let base = if light { rule("services.elec.breaker_light") } else if feeder { rule("services.elec.feeder_min_a") } else { rule("services.elec.breaker_other") };
     c.breaker = breaker_at_least(base.max(ib / rule("services.elec.load_margin")));
     let min = if light { rule("services.elec.section_light") } else { rule("services.elec.section_other") };
-    c.section = section_holding(min, c.breaker, c.poles);
+    c.section = section_holding(min, c.breaker, c.poles, feeder);
     c.cores = c.poles + 2;
     let limit = drop_limit(home, feeder, upstream);
     let cap = if feeder { f64::INFINITY } else { rule("services.elec.section_max") };

@@ -617,9 +617,22 @@ impl CableRules {
     /// Smallest standard breaker and section that pass every rule, or None when even the
     /// largest section fails (long run: split the circuit). A measured drop is not reused.
     pub fn size(&self, i: &CableInput) -> Option<Sized> {
+        self.size_from(i, 0.0)
+    }
+
+    /// `size` with a breaker of at least `least` A: the section holds that breaker, not the load.
+    pub fn size_from(&self, i: &CableInput, least: f64) -> Option<Sized> {
+        let cur = Self::current(i.poles, i.voltage, i.cos_phi, i.load);
+        let breaker = self.breakers.iter().copied().find(|b| *b + 1e-9 >= cur.max(least))?;
+        let (section, drop_pct) = self.section_for(i, breaker)?;
+        Some(Sized { breaker, section, drop_pct })
+    }
+
+    /// Smallest section that carries `amps` as it is laid and keeps the voltage drop of the load,
+    /// with that drop, %.
+    pub(super) fn section_for(&self, i: &CableInput, amps: f64) -> Option<(f64, f64)> {
         let cur = Self::current(i.poles, i.voltage, i.cos_phi, i.load);
         let kr = self.kind(i.kind);
-        let breaker = self.breakers.iter().copied().find(|b| *b + 1e-9 >= cur)?;
         let max_drop = self.drop_limit(i.max_drop.unwrap_or(kr.max_drop_pct), i.length);
         for &s in &self.sections {
             if s + 1e-9 < kr.min_section {
@@ -628,8 +641,8 @@ impl CableRules {
             let c = CableInput { section: s, measured_drop: None, ..i.clone() };
             let Ok(amp) = self.derated(&c) else { continue };
             let drop = self.drop_pct(&c, cur);
-            if breaker <= amp + 1e-9 && drop <= max_drop + 1e-9 {
-                return Some(Sized { breaker, section: s, drop_pct: drop });
+            if amps <= amp + 1e-9 && drop <= max_drop + 1e-9 {
+                return Some((s, drop));
             }
         }
         None

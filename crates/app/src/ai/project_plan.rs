@@ -683,6 +683,31 @@ fn skip(cx: &mut CompileCx<'_>, table: &str, id: i64, why: &str) {
     });
 }
 
+/// The breaker and cable of the generator stand unless the project's standard asks for more: the
+/// cable holds the breaker as the circuit is stored. An error names what no cable holds; the
+/// circuit then stays as drawn and its rule fails too.
+fn hold_breaker(
+    rules: &ddc_model::CableRules,
+    standard: ddc_model::Standard,
+    spec: &mut ddc_model::CircuitSpec,
+    load: f64,
+    length: f64,
+) -> Result<(), String> {
+    let Some(sized) = ddc_model::size_for_breaker(rules, standard, spec, load, length) else {
+        return Err(format!(
+            "circuit {}: {:.1} kW over {length:.0} m with a {} A breaker, and no cable of the list holds it; \
+             {} mm2 stays as drawn and is too small: split the load between boards or use a busbar",
+            spec.name,
+            load / 1000.0,
+            spec.breaker,
+            spec.cable
+        ));
+    };
+    spec.breaker = sized.breaker;
+    spec.cable = spec.cable.max(sized.section);
+    Ok(())
+}
+
 fn delete(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, r: &Rec) -> Result<(), PlanError> {
     let id = r.id;
     let step = match r.table.as_str() {
@@ -2015,11 +2040,12 @@ fn sync_services(
         }
         spec.breaker = c.breaker;
         spec.cable = c.section;
-        // the generator's protection and cable stand unless the model's standard asks for more;
-        // past the largest cable they stay as drawn and the circuit rule says what fails
-        if let Some(sized) = ddc_model::auto_size(&rules, standard, &spec, c.load, c.length) {
-            spec.breaker = c.breaker.max(sized.breaker);
-            spec.cable = c.section.max(sized.section);
+        if c.use_ == CircuitUse::Feeder {
+            spec.laying = "tray".into();
+        }
+        if let Err(why) = hold_breaker(&rules, standard, &mut spec, c.load, c.length) {
+            // no table of the plan is called so: the values of the board are still written
+            skip(cx, "panel", spec.panel, &why);
         }
         if spec.cable == c.section {
             spec.cable_type = c.cable();
@@ -2699,6 +2725,60 @@ mod revise_tests;
 mod tests {
     use super::*;
     use ddc_model::TopoSpec;
+
+    /// A small load behind a large breaker: the cable holds the breaker, as the circuit is laid.
+    #[test]
+    fn a_stored_circuit_holds_its_breaker_where_it_is_laid() {
+        use ddc_model::{CableInput, CableRules, CircuitKind, CircuitSpec, Standard};
+        let rules = CableRules::shared();
+        let conduit = CircuitSpec::new(1, CircuitKind::Power, vec![]).laying;
+        let mut cases = vec![];
+        for (poles, breaker) in [(1, 20.0), (1, 25.0), (1, 32.0), (3, 20.0), (3, 25.0), (3, 32.0), (3, 63.0)] {
+            cases.push((poles, breaker, conduit.as_str()));
+        }
+        cases.extend([63.0, 80.0, 100.0, 125.0, 160.0, 200.0].map(|b| (3, b, "tray")));
+        for standard in [Standard::Iec, Standard::Pue] {
+            for (poles, breaker, laying) in &cases {
+                let mut s = CircuitSpec::new(1, CircuitKind::Power, vec![]);
+                (s.poles, s.voltage) = (*poles, if *poles == 3 { 400.0 } else { 230.0 });
+                (s.breaker, s.cable, s.laying) = (*breaker, 2.5, laying.to_string());
+                hold_breaker(rules, standard, &mut s, 1000.0, 10.0).unwrap();
+                assert_eq!(s.breaker, *breaker, "the breaker of the generator stands");
+                let i = CableInput {
+                    kind: s.kind,
+                    standard,
+                    voltage: s.voltage,
+                    poles: s.poles,
+                    load: 1000.0,
+                    cos_phi: s.cos_phi,
+                    material: s.conductor,
+                    length: 10.0,
+                    breaker: s.breaker,
+                    section: s.cable,
+                    laying: s.laying.clone(),
+                    ambient_c: s.ambient_c,
+                    grouped: s.grouped,
+                    max_drop: None,
+                    measured_drop: None,
+                };
+                let holds = rules.derated(&i).unwrap();
+                assert!(holds >= *breaker, "{standard:?} {poles}x{breaker} A {laying}: {} mm2 for {holds} A", s.cable);
+            }
+        }
+    }
+
+    #[test]
+    fn a_circuit_no_cable_holds_is_named_with_its_load() {
+        use ddc_model::{CableRules, CircuitKind, CircuitSpec, Standard};
+        let mut s = CircuitSpec::new(1, CircuitKind::Power, vec![]);
+        s.name = "F1".into();
+        (s.poles, s.voltage, s.breaker, s.cable) = (3, 400.0, 250.0, 95.0);
+        s.laying = "tray".into();
+        let drawn = s.clone();
+        let why = hold_breaker(CableRules::shared(), Standard::Iec, &mut s, 400_000.0, 10.0).unwrap_err();
+        assert!(why.contains("F1") && why.contains("400.0 kW") && why.contains("250 A"), "{why}");
+        assert_eq!(s, drawn, "it stays as drawn");
+    }
 
     /// The storey locks a `storey_rooms` revision sets come out of the stored brief again; the
     /// locks the person holds, and those the same patch gives, stay.

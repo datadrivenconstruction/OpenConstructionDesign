@@ -32,11 +32,14 @@ fn family<'a>(p: &'a GProject, d: &(usize, usize, &str)) -> &'a str {
     p.storeys[d.0].layout.fixtures[d.1].family
 }
 
-/// Current of copper PVC cable on a wall in air of 30 C, by the thermal model.
-fn iz(section: f64, poles: u32) -> f64 {
+/// Current of copper PVC cable in air of 30 C, by the thermal model: a feeder on a tray, a final
+/// circuit in a conduit.
+fn iz(section: f64, c: &GCircuit) -> f64 {
     use ddc_geom::ampacity::{amps, Cable, Laying, Metal};
+    let (poles, feeder) = (c.poles, c.use_ == CircuitUse::Feeder);
+    let laying = if feeder { Laying::Surface } else { Laying::Conduit };
     let loaded = if poles > 1 { 3 } else { 2 };
-    amps(&Cable { metal: Metal::Copper, section, loaded, laying: Laying::Surface, ambient_c: 30.0, grouped: 1 }).unwrap()
+    amps(&Cable { metal: Metal::Copper, section, loaded, laying, ambient_c: 30.0, grouped: 1 }).unwrap()
 }
 
 /// The figures per typology: boards, circuits, cable sections of the final circuits and of the
@@ -207,7 +210,7 @@ fn cables_are_sized_for_their_protection() {
     let mut cookers = 0;
     for (t, p) in projects() {
         for c in &p.services.circuits {
-            assert!(iz(c.section, c.poles) >= c.breaker, "{t}: {} {} on {}", c.name, c.protection(), c.cable());
+            assert!(iz(c.section, c) >= c.breaker, "{t}: {} {} on {}", c.name, c.protection(), c.cable());
             assert_eq!(c.cores, c.poles + 2, "{t}: {}", c.name);
             let light = matches!(c.use_, CircuitUse::Lighting | CircuitUse::Emergency);
             assert!(c.section >= if light { 1.5 } else { 2.5 }, "{t}: {} {}", c.name, c.cable());
@@ -240,7 +243,7 @@ fn sections_step_up_only_for_the_drop() {
         for c in &sv.circuits {
             let feeder = c.use_ == CircuitUse::Feeder;
             let light = matches!(c.use_, CircuitUse::Lighting | CircuitUse::Emergency);
-            let least = sections.iter().copied().find(|s| *s >= if light { 1.5 } else { 2.5 } && iz(*s, c.poles) >= c.breaker).unwrap();
+            let least = sections.iter().copied().find(|s| *s >= if light { 1.5 } else { 2.5 } && iz(*s, c) >= c.breaker).unwrap();
             assert!(c.section >= least, "{t}: {} {} below its breaker", c.name, c.cable());
             if c.section > least {
                 let down = sections.iter().copied().filter(|s| *s < c.section).last().unwrap();

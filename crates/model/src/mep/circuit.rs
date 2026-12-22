@@ -329,6 +329,18 @@ pub fn auto_size(
     rules.size(&input(standard, new, load, length, None))
 }
 
+/// `auto_size` that keeps at least the breaker of the circuit: the section holds the breaker where
+/// and as the circuit is laid, also when its load is far smaller.
+pub fn size_for_breaker(
+    rules: &CableRules,
+    standard: Standard,
+    c: &CircuitSpec,
+    load: f64,
+    length: f64,
+) -> Option<super::CableSized> {
+    rules.size_from(&input(standard, c, load, length, None), c.breaker)
+}
+
 /// Phase currents of a set of circuits (see `PanelSchedule::phases`).
 pub fn phase_currents(rows: &[CircuitReport]) -> [f64; 3] {
     let mut ph = [0.0; 3];
