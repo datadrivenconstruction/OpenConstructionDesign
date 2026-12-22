@@ -279,34 +279,54 @@ const FAMILIES: [&str; 13] = [
     include_str!("../../../../../../tests/shots/ops2/fam/plate.ddcf"),
 ];
 
+/// The forms a script makes, as the exporter stores them: arcs in a profile, a profile with a
+/// hole, a revolve, a sweep along a bent path, a blend, and a void that cuts the group's wall.
+fn script_form(s: usize) -> serde_json::Value {
+    use serde_json::json;
+    let sq = |a: f64, b: f64, c: f64, d: f64| json!([[a, b, 0.0], [c, b, 0.0], [c, d, 0.0], [a, d, 0.0]]);
+    match s {
+        0 => json!({"kind": "extrusion", "profile": {"outer": [[0.0, 0.0, 1.0], [1.0, 0.0, 1.0]], "holes": []}, "start": 0.0, "end": 2.0}),
+        1 => json!({"kind": "extrusion", "profile": {"outer": sq(2.0, 0.0, 3.0, 1.0), "holes": [[[2.5, 0.5, 1.0], [2.7, 0.5, 1.0]]]}, "start": 0.0, "end": 2.0}),
+        2 => json!({"kind": "revolve", "profile": {"outer": sq(0.2, 0.0, 0.5, 1.0), "holes": []}, "axis": [4.0, 0.0, 0.0, 1.0], "start": 0.0, "end": 3.14159}),
+        3 => json!({"kind": "sweep", "profile": {"outer": sq(-0.05, -0.05, 0.05, 0.05), "holes": []},
+                    "path": [[5.0, 0.0, 0.0, 0.0], [6.0, 0.0, 0.0, 0.0], [6.0, 1.0, 0.0, 0.0], [6.0, 1.0, 1.0, 0.0]]}),
+        4 => json!({"kind": "blend", "bottom": sq(6.5, 0.0, 7.5, 1.0), "top": sq(6.7, 0.2, 7.3, 0.8), "height": 1.0}),
+        _ => json!({"kind": "extrusion", "profile": {"outer": sq(0.5, 4.6, 1.5, 5.4), "holes": []}, "start": 0.0, "end": 2.0}),
+    }
+}
+
 /// Our own export of `units` groups: 2 extruded solids with properties, a void solid through
 /// the group's wall, a family instance (real families, round-robin) and a wall with a door, as
 /// a model written by the app holds them.
 fn own_export(units: usize) -> String {
-    use ddc_geom::{v2, V2};
-    use ddc_model::{PropWrite, SolidForm, SolidFrame, SolidSection, SolidSpec};
+    use ddc_model::{PropWrite, SolidFrame, SolidSpec};
     use rusqlite::types::Value as V;
     let mut m = Model::open(":memory:").unwrap();
     let l = m.add_level("L1", 0.0).unwrap();
     let t = m.add_wall_type("W", &[LayerSpec { material: "masonry".into(), thickness: 0.2 }]).unwrap();
-    let rect = |x: f64, y: f64, w: f64| -> Vec<V2> { vec![v2(x, y), v2(x + w, y), v2(x + w, y + 1.0), v2(x, y + 1.0)] };
     let mut bad: Vec<String> = vec![];
     m.with_derived_held(|m| {
         for k in 0..units {
             let (x, y) = ((k % 40) as f64 * 8.0, (k / 40) as f64 * 8.0);
-            for (s, void) in [(0usize, false), (1, false), (2, true)] {
+            for s in 0..6usize {
+                let void = s == 5;
+                let mut frame = SolidFrame::default();
+                frame.o = ddc_geom::v3(x, y, 0.0);
+                let form = match ddc_model::form_of(&script_form(s)) {
+                    Ok(f) => f,
+                    Err(e) => {
+                        bad.push(format!("form {s}: {e}"));
+                        continue;
+                    }
+                };
                 let spec = SolidSpec {
                     level: l,
                     name: format!("s{k}_{s}"),
                     void,
                     material: "steel".into(),
                     ifc: None,
-                    frame: SolidFrame::default(),
-                    form: SolidForm::Extrusion {
-                        profile: SolidSection::polygon(rect(x + s as f64 * 1.5, y + 4.6, 1.0)),
-                        start: 0.0,
-                        end: 2.0,
-                    },
+                    frame,
+                    form,
                 };
                 match m.add_solid(&spec) {
                     Ok(id) if !void => {
