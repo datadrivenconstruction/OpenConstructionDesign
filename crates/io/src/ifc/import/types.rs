@@ -22,6 +22,8 @@ pub(super) struct TypeFamily {
     pub def: String,
     pub type_name: String,
     pub type_vals: String,
+    /// What was simplified in the map's bodies; told for every instance.
+    pub approx: Vec<Why>,
 }
 
 #[derive(Default)]
@@ -193,8 +195,9 @@ fn upright(fr: &Frame) -> bool {
 }
 
 impl Types {
-    /// Meshes of a representation map (origin applied), one part per surface style.
-    fn parts(&mut self, rd: &mut Rd, map: u32) -> Result<Vec<MeshPart>, Why> {
+    /// Meshes of a representation map (origin applied), one part per surface style, and what was
+    /// simplified in them.
+    fn parts(&mut self, rd: &mut Rd, map: u32) -> Result<(Vec<MeshPart>, Vec<Why>), Why> {
         let f = rd.f;
         if self.styles.is_none() {
             self.styles = Some(styles(f));
@@ -221,7 +224,7 @@ impl Types {
         if parts.is_empty() {
             return Err("type map has no surfaces");
         }
-        Ok(parts)
+        Ok((parts, approx))
     }
 
     /// Instance of a type family, or `None` when the product is not a plain placed type.
@@ -286,7 +289,7 @@ impl Types {
         map: u32,
     ) -> Result<TypeFamily, Why> {
         let f = rd.f;
-        let parts = self.parts(rd, map)?;
+        let (parts, approx) = self.parts(rd, map)?;
         let name = Rd::arg(te, 2)
             .as_str()
             .filter(|s| !s.trim().is_empty())
@@ -319,6 +322,7 @@ impl Types {
             type_name: t.name.clone(),
             type_vals: fam.assignments_text(&t.values),
             def,
+            approx,
         })
     }
 }
@@ -364,7 +368,7 @@ pub fn type_drafts(f: &StepFile) -> Result<Vec<TypeDraft>, String> {
         }
         let occ = ty.strip_suffix("TYPE").or_else(|| ty.strip_suffix("STYLE")).unwrap_or(&ty);
         let parts = match t.parts(&mut rd, map) {
-            Ok(p) => p,
+            Ok((p, _)) => p,
             Err(_) => continue,
         };
         let name = Rd::arg(te, 2)

@@ -31,7 +31,10 @@ pub(super) mod probe {
         pub static POINT_READS: Cell<usize> = const { Cell::new(0) };
         pub static EXTRA: Cell<Option<usize>> = const { Cell::new(None) };
         pub static FORCE_EAR: Cell<bool> = const { Cell::new(false) };
-        pub static NO_FLIPS: Cell<bool> = const { Cell::new(false) };
+        /// Polygons the sweep triangulated.
+        pub static SWEPT: Cell<usize> = const { Cell::new(0) };
+        /// Point, edge and triangle steps of the sweep and of ear clipping.
+        pub static STEPS: Cell<usize> = const { Cell::new(0) };
     }
     pub fn bump(c: &'static std::thread::LocalKey<Cell<usize>>) {
         c.with(|x| x.set(x.get() + 1));
@@ -436,6 +439,17 @@ fn bounded_cut(m: &mut Tri, o: V3, n: V3, fr: &Frame, ring: &[(f64, f64)]) -> Re
     subtract(m, &tool)
 }
 
+/// `m` minus a solid operand; refused past `limit` triangles of both together.
+fn cut_solid(m: &mut Tri, tool: &Tri, limit: usize) -> Result<(), Why> {
+    if tool.is_empty() {
+        return Err("cut refused: the body to subtract is empty");
+    }
+    if m.t.len() + tool.t.len() > limit {
+        return Err("cut refused: too many triangles");
+    }
+    subtract(m, tool)
+}
+
 /// `m` minus the closed mesh `tool`; on an error `m` is unchanged and the reason is for the
 /// import report.
 fn subtract(m: &mut Tri, tool: &Tri) -> Result<(), Why> {
@@ -525,7 +539,9 @@ pub(super) fn tri_poly(rings: &[Vec<V3>]) -> Vec<[usize; 3]> {
     if outer.len() < 3 {
         return vec![];
     }
-    let Some(n) = norm(newell(outer)) else {
+    // relative to the ring's first point: far from the origin areas would drown in rounding
+    let o = outer[0];
+    let Some(n) = norm(newell(&outer.iter().map(|p| sub(*p, o)).collect::<Vec<_>>())) else {
         return vec![];
     };
     let (u, v) = basis(n);
@@ -533,7 +549,7 @@ pub(super) fn tri_poly(rings: &[Vec<V3>]) -> Vec<[usize; 3]> {
     let mut starts = vec![];
     for r in rings {
         starts.push(pts.len());
-        pts.extend(r.iter().map(|p| (dot(*p, u), dot(*p, v))));
+        pts.extend(r.iter().map(|p| sub(*p, o)).map(|p| (dot(p, u), dot(p, v))));
     }
     if outer.len() == 3 && rings.len() == 1 {
         return vec![[0, 1, 2]];
@@ -562,6 +578,8 @@ pub(super) fn tri_poly(rings: &[Vec<V3>]) -> Vec<[usize; 3]> {
         let mut all = vec![poly.clone()];
         all.extend(holes.iter().cloned());
         if let Some(mut tris) = sweep_tri(&pts, &all) {
+            #[cfg(test)]
+            probe::bump(&probe::SWEPT);
             let edges: HashSet<(usize, usize)> = all
                 .iter()
                 .flat_map(|r| (0..r.len()).map(move |i| (r[i], r[(i + 1) % r.len()])))
@@ -589,6 +607,8 @@ pub(super) fn tri_poly(rings: &[Vec<V3>]) -> Vec<[usize; 3]> {
         let blocked = |q: (f64, f64)| {
             let crosses = |r: &[usize]| {
                 (0..r.len()).any(|i| {
+                    #[cfg(test)]
+                    probe::bump(&probe::STEPS);
                     let (a, b) = (pts[r[i]], pts[r[(i + 1) % r.len()]]);
                     seg_cross(m, q, a, b)
                 })
@@ -635,10 +655,6 @@ pub(super) fn tri_poly(rings: &[Vec<V3>]) -> Vec<[usize; 3]> {
 /// boundary and bridge edges stay, every other edge satisfies the empty-circle rule, which
 /// avoids the sliver fans of ear clipping. Triangles are counter-clockwise on entry and exit.
 fn delaunay_flips(pts: &[(f64, f64)], tris: &mut [[usize; 3]], fixed: &HashSet<(usize, usize)>) {
-    #[cfg(test)]
-    if probe::NO_FLIPS.with(|f| f.get()) {
-        return;
-    }
     let cr = |a: (f64, f64), b: (f64, f64), c: (f64, f64)| {
         (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)
     };
@@ -781,6 +797,8 @@ fn sweep_tri(pts: &[(f64, f64)], rings: &[Vec<usize>]) -> Option<Vec<[usize; 3]>
     }
     // status: edges v → next[v] with the interior on their right, left to right at the sweep line
     let x_at = |e: usize, y: f64| {
+        #[cfg(test)]
+        probe::bump(&probe::STEPS);
         let (a, b) = (p(e), p(next[e]));
         if a.1 == b.1 {
             return a.0.min(b.0);
@@ -802,7 +820,11 @@ fn sweep_tri(pts: &[(f64, f64)], rings: &[Vec<usize>]) -> Option<Vec<[usize; 3]>
         let k = status.partition_point(|&f| x_at(f, q.1) < q.0);
         let at = status[k.min(status.len())..]
             .iter()
-            .position(|&f| f == e)
+            .position(|&f| {
+                #[cfg(test)]
+                probe::bump(&probe::STEPS);
+                f == e
+            })
             .map(|i| i + k)
             .or_else(|| status.iter().position(|&f| f == e))?;
         status.remove(at);
@@ -900,6 +922,8 @@ fn sweep_tri(pts: &[(f64, f64)], rings: &[Vec<usize>]) -> Option<Vec<[usize; 3]>
                 let w = out[u][k];
                 let back = ang(w, u);
                 let turn = |x: usize| {
+                    #[cfg(test)]
+                    probe::bump(&probe::STEPS);
                     if x == u {
                         TAU
                     } else {
@@ -957,6 +981,8 @@ fn mono_tri(
         pb.1.total_cmp(&pa.1).then(pa.0.total_cmp(&pb.0))
     });
     let mut emit = |a: usize, b: usize, c: usize| {
+        #[cfg(test)]
+        probe::bump(&probe::STEPS);
         let k = cr2(p(a), p(b), p(c));
         if k > 0.0 {
             out.push([a, b, c]);
@@ -1028,6 +1054,8 @@ fn ear_clip(pts: &[(f64, f64)], mut ix: Vec<usize>) -> Vec<[usize; 3]> {
         let same = |x: (f64, f64), y: (f64, f64)| x.0 == y.0 && x.1 == y.1;
         let ear = k > eps
             && !ix.iter().any(|&j| {
+                #[cfg(test)]
+                probe::bump(&probe::STEPS);
                 let p = pts[j];
                 if same(p, a) || same(p, b) || same(p, c) {
                     return false;
@@ -2889,15 +2917,9 @@ impl Rd<'_> {
                     "DIFFERENCE" => {
                         // any solid operand: mesh boolean; a failed one keeps the body whole
                         let mut notes = vec![];
-                        let cut = self.item_mesh(b, depth + 1, &mut notes).and_then(|tool| {
-                            if tool.is_empty() {
-                                return Err("cut refused: the body to subtract is empty");
-                            }
-                            if out.t.len() + tool.t.len() > CUT_TRIS {
-                                return Err("cut refused: too many triangles");
-                            }
-                            subtract(&mut out, &tool)
-                        });
+                        let cut = self
+                            .item_mesh(b, depth + 1, &mut notes)
+                            .and_then(|tool| cut_solid(&mut out, &tool, CUT_TRIS));
                         approx.extend(notes);
                         if let Err(why) = cut {
                             approx.push("boolean difference not cut");
@@ -4746,30 +4768,69 @@ mod tests {
         assert!(sweep_tri(&pts, &ix).is_none());
         let mut m = Tri::default();
         m.poly(&rings);
-        assert!(!m.is_empty());
+        let want: f64 = shoelace(&rings[0]).abs() - shoelace(&rings[1]).abs();
+        let a = tri_areas(&m);
+        assert!(a.iter().all(|x| *x >= 0.0), "no triangle turned over");
+        let got: f64 = a.iter().sum();
+        assert!((got - want).abs() < 1e-9, "{got} vs {want}");
+    }
+
+    #[test]
+    fn a_polygon_far_from_the_origin_is_swept_like_the_same_one_at_the_origin() {
+        // on a 2^-20 m grid, so that moving it by whole metres is exact
+        let grid = |x: f64| (x * 1048576.0).round() / 1048576.0;
+        let ring = |d: f64| -> Vec<V3> {
+            (0..64)
+                .map(|k| {
+                    let a = TAU * k as f64 / 64.0;
+                    [d + grid(0.5 * a.cos()), d + grid(0.5 * a.sin()), d]
+                })
+                .collect()
+        };
+        let swept = |d: f64| {
+            probe::SWEPT.with(|c| c.set(0));
+            let t = tri_poly(&[ring(d)]);
+            assert_eq!(probe::SWEPT.with(|c| c.get()), 1, "{d} m away: not swept");
+            t
+        };
+        let at_origin = swept(0.0);
+        assert_eq!(at_origin.len(), 62);
+        for d in [1e4, 1e5] {
+            assert_eq!(swept(d), at_origin, "{d} m away");
+        }
+    }
+
+    #[test]
+    fn a_cut_past_the_triangle_limit_is_refused_and_leaves_the_body() {
+        let cube = |lo: f64, hi: f64| {
+            let (s, id) = box_brep(1, [lo; 3], [hi; 3], false);
+            mesh_of(&s, id).0
+        };
+        let (body, tool) = (cube(0.0, 1.0), cube(0.5, 2.0));
+        assert_eq!(body.t.len() + tool.t.len(), 24);
+        let mut m = cube(0.0, 1.0);
+        assert_eq!(cut_solid(&mut m, &tool, 23), Err("cut refused: too many triangles"));
+        assert_eq!((&m.p, &m.t), (&body.p, &body.t));
+        assert_eq!(cut_solid(&mut m, &tool, 24), Ok(()));
+        assert!((volume(&m) - 0.875).abs() < 1e-9, "{}", volume(&m));
     }
 
     #[test]
     fn big_ring_with_200_holes_is_far_faster_than_ear_clipping() {
+        // work steps, not time: about 10 thousand against 1.6 million
         let rings = holey(20, 10);
-        let time = |ear: bool| {
+        let steps = |ear: bool| {
             probe::FORCE_EAR.with(|f| f.set(ear));
-            // the flips after it are the same work on both paths
-            probe::NO_FLIPS.with(|f| f.set(true));
-            let best = (0..3)
-                .map(|_| {
-                    let t = web_time::Instant::now();
-                    let r = tri_poly(&rings);
-                    assert!(!r.is_empty());
-                    t.elapsed().as_secs_f64()
-                })
-                .fold(f64::MAX, f64::min);
+            probe::STEPS.with(|c| c.set(0));
+            let r = tri_poly(&rings);
             probe::FORCE_EAR.with(|f| f.set(false));
-            probe::NO_FLIPS.with(|f| f.set(false));
-            best
+            assert!(!r.is_empty());
+            probe::STEPS.with(|c| c.get())
         };
-        let (ear, sweep) = (time(true), time(false));
-        assert!(sweep * 4.0 < ear, "sweep {sweep:.4} s, ear clipping {ear:.4} s");
+        let (ear, sweep) = (steps(true), steps(false));
+        assert!(sweep > 0 && sweep * 40 < ear, "sweep {sweep}, ear clipping {ear}");
+        let n = rings.iter().map(Vec::len).sum::<usize>() as f64;
+        assert!((sweep as f64) < 3.0 * n * n.log2(), "sweep {sweep} steps for {n} points");
     }
 
     /// Faceted brep of a k×k plate of quads sharing their corner points.

@@ -619,21 +619,16 @@ fn slivered(k: u32) -> (Vec<[u32; 3]>, Vec<V3>) {
 
 #[test]
 fn slivers_are_healed_in_linear_time() {
-    let heal = |k: u32| {
-        let (tris, pos) = slivered(k);
-        (0..3)
-            .map(|_| {
-                let (mut t, mut f) = (tris.clone(), vec![0; tris.len()]);
-                let t0 = std::time::Instant::now();
-                heal_slivers(&mut t, &mut f, 0, &pos);
-                let secs = t0.elapsed().as_secs_f64();
-                assert_eq!((t.len(), f.len()), (4 * (k * k) as usize, 4 * (k * k) as usize));
-                assert!(t.iter().all(|t| !flat(pos[t[0] as usize], pos[t[1] as usize], pos[t[2] as usize])));
-                secs
-            })
-            .fold(f64::MAX, f64::min)
-    };
-    // 16 times the slivers: about 16 times the time, 256 times with a scan for each
-    let (small, big) = (heal(25), heal(100));
-    assert!(big < 80.0 * small, "{small:.4} s, then {big:.4} s");
+    // steps, not time: a scan of all triangles for each sliver takes hundreds per triangle
+    for k in [25, 100] {
+        let (mut t, pos) = slivered(k);
+        let n = t.len();
+        let mut f = vec![0; n];
+        HEAL_STEPS.with(|c| c.set(0));
+        heal_slivers(&mut t, &mut f, 0, &pos);
+        let steps = HEAL_STEPS.with(|c| c.get());
+        assert_eq!((t.len(), f.len()), (n, n));
+        assert!(t.iter().all(|t| !flat(pos[t[0] as usize], pos[t[1] as usize], pos[t[2] as usize])));
+        assert!(steps > 0 && steps < 16 * n, "{steps} steps for {n} triangles");
+    }
 }

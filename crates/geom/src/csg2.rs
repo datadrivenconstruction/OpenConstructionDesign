@@ -146,6 +146,8 @@ enum Key {
 thread_local! {
     /// Containment tests of fragments against coplanar triangles.
     static COP_TESTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Triangles looked at while slivers are healed.
+    static HEAL_STEPS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// Coplanar triangles over one triangle past which its fragments look them up in a box tree.
@@ -770,12 +772,16 @@ fn heal_slivers(tris: &mut Vec<[u32; 3]>, face: &mut Vec<u32>, start: usize, pos
     let edges = |t: [u32; 3]| [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])];
     let link = |owner: &mut HashMap<(u32, u32), Vec<usize>>, t: [u32; 3], j: usize| {
         for e in edges(t) {
+            #[cfg(test)]
+            HEAL_STEPS.with(|c| c.set(c.get() + 1));
             owner.entry(e).or_default().push(j);
         }
     };
     let unlink = |owner: &mut HashMap<(u32, u32), Vec<usize>>, t: [u32; 3], j: usize| {
         for e in edges(t) {
             if let Some(v) = owner.get_mut(&e) {
+                #[cfg(test)]
+                HEAL_STEPS.with(|c| c.set(c.get() + v.len()));
                 v.retain(|x| *x != j);
             }
         }
