@@ -109,6 +109,9 @@ use crate::Error;
 /// 62 - turn of a duct, pipe or tray section about its axis `mep_run.roll` (additive, nullable: empty keeps
 /// the place runs of older files had, `mep::migrate_roll`).
 /// 63 - site context layers `site_ctx` (neighbouring buildings, parcels, roads; additive, `site_ctx::migrate`).
+/// 64 - shared bodies of imported meshes `mesh_body`, `mesh_ref` (additive tables, `mesh_body::ensure`). A `mesh`
+/// row with empty blobs and a ref is drawn from its body, which older builds cannot read: a file
+/// holding any ref claims `min_reader` 64 itself (`mesh_body::claim_reader`); others keep [`MIN_READER`].
 /// Steps added by parallel branches merge here; each additive migration checks presence rather than `found < N`.
 ///
 /// Forward compatibility: `meta.min_reader` is the oldest format whose build may open and edit
@@ -123,7 +126,7 @@ use crate::Error;
 pub(crate) const STEPS: &[i64] = &[
     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
     27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
-    48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63,
+    48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64,
 ];
 pub(crate) const VERSION: i64 = max_step(STEPS);
 /// Oldest format allowed to open files of this build (`meta.min_reader`); see the rules above.
@@ -478,6 +481,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     crate::stairs::migrate(&tx)?;
     migrate_54_freeform(&tx)?;
     crate::meshcache::ensure(&tx)?;
+    crate::mesh_body::ensure(&tx)?;
     crate::topo::migrate(&tx)?;
     crate::site_ctx::migrate(&tx)?;
     crate::struct_ext::migrate(&tx)?;
@@ -534,6 +538,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
             [MIN_READER, VERSION],
         )?;
     }
+    crate::mesh_body::claim_reader(&tx)?;
     tx.commit()?;
     Ok(())
 }

@@ -1460,19 +1460,21 @@ pub(in crate::ifc) fn commit_with_ctl(
         }
     }
     crate::ifc::laps::mark("c_roofs_solids");
+    let mut bodies = ddc_model::mesh_body::Bodies::default();
     for (k, m) in pl.meshes.iter().enumerate() {
-        let mut pb = Vec::with_capacity(m.positions.len() * 24);
-        for p in &m.positions {
-            for c in p {
-                pb.extend_from_slice(&c.to_le_bytes());
-            }
-        }
-        let ib: Vec<u8> = m.indices.iter().flat_map(|i| i.to_le_bytes()).collect();
         // converted or merged by the user: refresh data, never re-insert the mesh
         if let Some((t, id)) = lk.kept("mesh", k)? {
             lk.done_kept("mesh", k, (&t, id))?;
             continue;
         }
+        // repeated shapes are stored once: the row keeps empty blobs and a placed body
+        use ddc_model::mesh_body as mb;
+        let hint = m.map.map(|(_, xf)| xf).filter(mb::proper_rigid);
+        let key = m.map.filter(|_| hint.is_some()).map(|(id, _)| u64::from(id));
+        let (local, xf) = mb::localize(&m.positions, hint.as_ref());
+        let body = bodies.intern(db, key, &local, &m.indices)?;
+        drop(local);
+        let (pb, ib) = (Vec::<u8>::new(), Vec::<u8>::new());
         let id = match lk.existing("mesh", k)? {
             Some(id) => {
                 exec(
@@ -1491,10 +1493,14 @@ pub(in crate::ifc) fn commit_with_ctl(
                 db.last_insert_rowid()
             }
         };
+        mb::set_ref(db, id, body, &xf)?;
         lk.done("mesh", k, id)?;
         if let Some(mat) = m.material.as_deref() {
             mesh_material(db, &mut *lk.snaps, id, mat)?;
         }
+    }
+    if bodies.refs > 0 {
+        ddc_model::mesh_body::claim_reader(db)?;
     }
     crate::ifc::laps::mark("c_meshes");
     if !pl.project_props.is_empty() {

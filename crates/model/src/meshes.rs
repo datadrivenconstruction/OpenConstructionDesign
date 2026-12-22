@@ -27,10 +27,8 @@ pub(crate) fn xf_mesh(
     t: (f64, f64),
     dz: f64,
 ) -> Result<(), Error> {
-    let row: Option<(Vec<u8>, Vec<u8>)> = db
-        .prepare_cached("SELECT positions, indices FROM mesh WHERE id=?1")?
-        .query_row([id], |r| Ok((r.get(0)?, r.get(1)?)))
-        .optional()?;
+    // a shared body is materialized here: the row then holds its own world blobs
+    let row = crate::mesh_body::world(db, id)?;
     let Some((pb, ib)) = row else {
         return Err(Error::Invalid(format!("no such mesh {id}")));
     };

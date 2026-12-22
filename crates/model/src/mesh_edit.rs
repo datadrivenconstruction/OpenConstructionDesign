@@ -137,15 +137,21 @@ pub(crate) use crate::imported::mesh_blobs as encode;
 pub(crate) fn info(db: &Connection, id: i64) -> Result<MeshInfo, Error> {
     let r = db
         .query_row(
-            "SELECT level, category, name, positions, indices FROM mesh WHERE id=?1",
+            &format!(
+                "SELECT m.level, m.category, m.name, m.positions, m.indices, {} FROM mesh m{} \
+                 WHERE m.id=?1",
+                crate::mesh_body::COLS,
+                crate::mesh_body::JOIN
+            ),
             [id],
             |r| {
+                let (pb, ib) = crate::mesh_body::world_at(r, 3)?;
                 Ok((
                     r.get::<_, Option<i64>>(0)?,
                     r.get::<_, String>(1)?,
                     r.get::<_, String>(2)?,
-                    r.get::<_, Vec<u8>>(3)?,
-                    r.get::<_, Vec<u8>>(4)?,
+                    pb,
+                    ib,
                 ))
             },
         )
@@ -834,8 +840,10 @@ impl Model {
     ) -> Result<Vec<MeshRow>, Error> {
         let epoch = track(&self.db)?;
         let mut st = self.db.prepare(
-            "SELECT m.id, m.level, m.category, m.name, length(m.indices)/12, \
+            "SELECT m.id, m.level, m.category, m.name, \
+             length(COALESCE(NULLIF(m.indices, x''), mb.indices, x''))/12, \
              COALESCE(r.rev, 0) FROM mesh m LEFT JOIN temp.mesh_rev r ON r.id = m.id \
+             LEFT JOIN mesh_ref mr ON mr.mesh=m.id LEFT JOIN mesh_body mb ON mb.id=mr.body \
              WHERE (?1 IS NULL OR m.level=?1) AND (?2 IS NULL OR m.category=?2) ORDER BY m.id",
         )?;
         let rows = st.query_map(params![level, category], |r| {
@@ -1209,14 +1217,7 @@ impl Model {
 
     /// Mesh geometry (None if the row is missing or the BLOB is corrupt).
     fn mesh_geometry(&self, id: i64) -> Result<Option<Mesh>, Error> {
-        let r = self
-            .db
-            .query_row(
-                "SELECT positions, indices FROM mesh WHERE id=?1",
-                [id],
-                |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, Vec<u8>>(1)?)),
-            )
-            .optional()?;
+        let r = crate::mesh_body::world(&self.db, id)?;
         Ok(r.and_then(|(p, i)| decode(&p, &i).ok()))
     }
 }
@@ -1364,18 +1365,21 @@ pub(crate) fn stored_meshes(db: &Connection) -> Result<Vec<(i64, Mesh)>, Error> 
     if !has_table(db, "mesh")? {
         return Ok(vec![]);
     }
-    let mut st = db.prepare("SELECT id, positions, indices FROM mesh ORDER BY id")?;
+    let (cols, join) = crate::mesh_body::sel(db);
+    let mut st = db.prepare(&format!(
+        "SELECT m.id, m.positions, m.indices, {cols} FROM mesh m{join} ORDER BY m.id"
+    ))?;
     let mut rows = st.query([])?;
     let mut budget = VIEW_TRIS;
     let mut out = vec![];
     while let Some(r) = rows.next()? {
         let id: i64 = r.get(0)?;
-        let idx: Vec<u8> = r.get(2)?;
+        let (pos, idx) = crate::mesh_body::world_at(r, 1)?;
         let tris = idx.len() / 12;
         if tris > budget {
             continue;
         }
-        let Ok(m) = decode(&r.get::<_, Vec<u8>>(1)?, &idx) else {
+        let Ok(m) = decode(&pos, &idx) else {
             continue;
         };
         budget -= tris;
@@ -1389,7 +1393,11 @@ pub(crate) fn stored_load(db: &Connection) -> Result<(usize, usize), Error> {
     if !has_table(db, "mesh")? {
         return Ok((0, 0));
     }
-    let mut st = db.prepare("SELECT length(indices) / 12 FROM mesh ORDER BY id")?;
+    let (_, join) = crate::mesh_body::sel(db);
+    let body = if join.is_empty() { "NULL" } else { "mb.indices" };
+    let mut st = db.prepare(&format!(
+        "SELECT length(COALESCE(NULLIF(m.indices, x''), {body}, x'')) / 12 FROM mesh m{join} ORDER BY m.id"
+    ))?;
     let (mut used, mut out) = (0usize, 0usize);
     for r in st.query_map([], |r| r.get::<_, i64>(0))? {
         let t = r?.max(0) as usize;

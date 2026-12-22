@@ -394,7 +394,7 @@ pub(crate) const PARAM_SHEETS: [ParamSheet; 8] = [
     ParamSheet {
         sheet: MESHES,
         cols: MESHES_COLS,
-        sql: "SELECT m.id,COALESCE(lv.name,''),m.category,m.name,length(m.indices)/12,              mesh_area(m.positions,m.indices),mesh_volume(m.positions,m.indices)               FROM mesh m LEFT JOIN level lv ON lv.id=m.level ORDER BY m.id",
+        sql: "SELECT m.id,COALESCE(lv.name,''),m.category,m.name,length(COALESCE(NULLIF(m.indices,x''),mb.indices,x''))/12,              mesh_area(m.positions,m.indices,mb.positions,mb.indices,mr.xf),mesh_volume(m.positions,m.indices,mb.positions,mb.indices,mr.xf)               FROM mesh m LEFT JOIN mesh_ref mr ON mr.mesh=m.id LEFT JOIN mesh_body mb ON mb.id=mr.body LEFT JOIN level lv ON lv.id=m.level ORDER BY m.id",
     },
     ParamSheet {
         sheet: CEILINGS,

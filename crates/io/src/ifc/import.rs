@@ -240,6 +240,9 @@ pub struct PMesh {
     pub indices: Vec<u32>,
     /// First material the file gives the element or its type.
     pub material: Option<String>,
+    /// Body shared by every product mapping one representation map: (map id, world
+    /// transform of the map's frame, row-major 3×4). The commit stores the shape once.
+    pub map: Option<(u32, [f64; 12])>,
 }
 
 /// Column (vertical or slanted) or beam from a straight extrusion; `a`→`b` world, section
@@ -2462,6 +2465,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
                     positions: m.p,
                     indices: m.t.into_iter().flatten().collect(),
                     material: ctx.material_name(id),
+                    map: mapped_frame(&mut rd, e),
                 });
                 link(&mut pl, "mesh", n, id, guid_of(id));
             }
@@ -2566,6 +2570,27 @@ fn product_mesh(rd: &mut Rd, e: &Entity) -> Result<(tess::Tri, Vec<Why>), Why> {
     m.transform(&fr);
     m.check()?;
     Ok((m, approx))
+}
+
+/// Representation map and world frame of a product whose body is one mapped item.
+fn mapped_frame(rd: &mut Rd, e: &Entity) -> Option<(u32, [f64; 12])> {
+    let items = rd.body_items(e).ok()?;
+    let &[it] = items.as_slice() else { return None };
+    if rd.f.type_of(it) != Some("IFCMAPPEDITEM") {
+        return None;
+    }
+    let me = rd.ent(it, &[]).ok()?;
+    let src = Rd::reference(me, 0).ok()?;
+    let op = Rd::reference(me, 1).ok()?;
+    let target = rd.operator(op).ok()?;
+    let f = rd.product_frame(e).ok()?.then(&target);
+    Some((
+        src,
+        [
+            f.x[0], f.y[0], f.z[0], f.o[0], f.x[1], f.y[1], f.z[1], f.o[1], f.x[2], f.y[2], f.z[2],
+            f.o[2],
+        ],
+    ))
 }
 
 /// Name → value of the product's property set `name` (single values only).

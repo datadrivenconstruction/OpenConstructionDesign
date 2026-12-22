@@ -3119,4 +3119,178 @@ fn millimetre_file_with_a_far_site_imports_fully() {
     assert_eq!(p.walls.len(), 1, "{:?}", p.report);
     assert!((p.walls[0].a.0 - 5.5e6).abs() < 1.0 && (p.walls[0].a.1 - 5.5e6).abs() < 1.0);
     assert!((p.walls[0].height - 3.0).abs() < 1e-9);
+/// 1000 furnishing elements mapping one representation map (shifted and turned) and 1000
+/// with their own identical face sets.
+fn furniture(n: usize) -> String {
+    let mut b = B::new();
+    let t = b.tri_cube();
+    let mr = b.rep("Body", "Tessellation", &[t]);
+    let mo = b.axis3([0.0; 3], None, None);
+    let map = b.add(&format!("IFCREPRESENTATIONMAP(#{mo},#{mr})"));
+    let o = b.point(&[0.0, 0.0, 0.0]);
+    let op = b.add(&format!("IFCCARTESIANTRANSFORMATIONOPERATOR3D($,$,#{o},$,$)"));
+    for k in 0..n {
+        let a = k as f64 * 0.37;
+        let ax = b.axis3(
+            [(k % 40) as f64 * 2.5, (k / 40) as f64 * 3.1, 0.0],
+            None,
+            Some([a.cos(), a.sin(), 0.0]),
+        );
+        let pl = b.add(&format!("IFCLOCALPLACEMENT(#10,#{ax})"));
+        let mi = b.add(&format!("IFCMAPPEDITEM(#{map},#{op})"));
+        let rep = b.rep("Body", "Tessellation", &[mi]);
+        b.product("IFCFURNISHINGELEMENT", "chair", pl, &[rep], ",$,$");
+    }
+    for k in 0..n {
+        let c = b.tri_cube();
+        b.body(
+            "IFCFURNISHINGELEMENT",
+            "table",
+            [(k % 40) as f64 * 2.5 + 0.123_456, 200.0 + (k / 40) as f64 * 3.1, 0.0],
+            &[c],
+            ",$,$",
+        );
+    }
+    b.finish("IFC4")
+}
+
+fn blob_bytes(m: &Model) -> i64 {
+    m.sql()
+        .query_row(
+            "SELECT (SELECT coalesce(sum(length(positions)+length(indices)),0) FROM mesh) + \
+             (SELECT coalesce(sum(length(positions)+length(indices)),0) FROM mesh_body) + \
+             (SELECT coalesce(sum(length(xf)),0) FROM mesh_ref)",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap()
+}
+
+#[test]
+fn repeated_furniture_stores_one_body_per_shape_with_the_same_geometry() {
+    let n = 1000;
+    let src = furniture(n);
+    let plan = plan_of(&src);
+    assert_eq!(plan.meshes.len(), 2 * n, "{:?}", plan.report);
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, src.as_bytes()).unwrap();
+    let (bodies, placed) = m.mesh_body_totals().unwrap();
+    // one body for the mapped chairs, one for the tables (the cube face set, by content)
+    assert_eq!((bodies, placed), (2, 2 * n as u64));
+    let mapped: i64 = m
+        .sql()
+        .query_row(
+            "SELECT count(DISTINCT r.body) FROM mesh_ref r JOIN mesh m ON m.id=r.mesh WHERE m.name='chair'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(mapped, 1);
+    // world geometry equals the plan's (what the old layout stored), vertex by vertex
+    let got = m.imported_meshes(None).unwrap();
+    assert_eq!(got.len(), 2 * n);
+    for (g, p) in got.iter().zip(&plan.meshes) {
+        assert_eq!(g.mesh.positions.len(), p.positions.len());
+        let tris: Vec<u32> = g.mesh.triangles.iter().flatten().copied().collect();
+        assert_eq!(tris, p.indices, "{}", g.name);
+        for (a, b) in g.mesh.positions.iter().zip(&p.positions) {
+            let d = (a.x - b[0]).abs().max((a.y - b[1]).abs()).max((a.z - b[2]).abs());
+            assert!(d <= 1e-6, "{} {a:?} {b:?}", g.name);
+        }
+    }
+    // the old layout: every row with its own world blobs
+    let shared = blob_bytes(&m);
+    let mut old = Model::open(":memory:").unwrap();
+    import_ifc(&mut old, src.as_bytes()).unwrap();
+    for g in old.imported_meshes(None).unwrap() {
+        let (pb, ib) = ddc_model::mesh_blobs(&g.mesh);
+        old.sql()
+            .execute(
+                "UPDATE mesh SET positions=?2, indices=?3 WHERE id=?1",
+                rusqlite::params![g.id, pb, ib],
+            )
+            .unwrap();
+    }
+    old.sql().execute("DELETE FROM mesh_ref", []).unwrap();
+    old.sql().execute("DELETE FROM mesh_body", []).unwrap();
+    let plain = blob_bytes(&old);
+    eprintln!("mesh geometry bytes: shared {shared}, per element {plain}, ratio {:.3}", shared as f64 / plain as f64);
+    assert!(shared * 2 < plain, "{shared} vs {plain}");
+    // export: the same file from both layouts, and it reads back to the same geometry
+    let a = crate::ifc::export_ifc(&m).unwrap();
+    let b = crate::ifc::export_ifc(&old).unwrap();
+    let back = |t: &str| {
+        let mut x = Model::open(":memory:").unwrap();
+        import_ifc(&mut x, t.as_bytes()).unwrap();
+        x.imported_meshes(None).unwrap()
+    };
+    let (ra, rb) = (back(&a), back(&b));
+    assert_eq!(ra.len(), rb.len());
+    for (x, y) in ra.iter().zip(&rb) {
+        assert_eq!(x.mesh.triangles, y.mesh.triangles);
+        for (p, q) in x.mesh.positions.iter().zip(&y.mesh.positions) {
+            assert!((*p - *q).len() <= 1e-6, "{p:?} {q:?}");
+        }
+    }
+}
+
+#[test]
+fn editing_one_shared_copy_moves_only_that_copy_and_undo_restores_it() {
+    let src = furniture(3);
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, src.as_bytes()).unwrap();
+    let ids = m.meshes(None).unwrap();
+    let before: Vec<_> = ids.iter().map(|i| m.imported_mesh(*i).unwrap().mesh).collect();
+    m.move_mesh(ids[0], (10.0, 0.0, 0.0)).unwrap();
+    let a = m.imported_mesh(ids[0]).unwrap().mesh;
+    assert!((a.positions[0].x - before[0].positions[0].x - 10.0).abs() < 1e-9);
+    for (k, i) in ids.iter().enumerate().skip(1) {
+        assert_eq!(m.imported_mesh(*i).unwrap().mesh.positions, before[k].positions);
+    }
+    m.undo().unwrap();
+    let a = m.imported_mesh(ids[0]).unwrap().mesh;
+    for (p, q) in a.positions.iter().zip(&before[0].positions) {
+        assert!((*p - *q).len() < 1e-9);
+    }
+}
+
+/// A file with shared bodies names a reader that knows them; builds before step 64 would show
+/// those meshes empty and must refuse the file. A file without any keeps the older claim.
+#[test]
+fn shared_bodies_raise_the_oldest_reader_of_the_file() {
+    use ddc_model::mesh_body::SHARED_MIN_READER;
+    let meta = |m: &Model, k: &str| -> Option<i64> {
+        m.sql()
+            .query_row("SELECT CAST(value AS INTEGER) FROM meta WHERE key=?1", [k], |r| r.get(0))
+            .ok()
+    };
+    let plain = Model::open(":memory:").unwrap();
+    let before = meta(&plain, "min_reader").unwrap();
+    assert!(before < SHARED_MIN_READER);
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, furniture(2).as_bytes()).unwrap();
+    assert_eq!(meta(&m, "min_reader"), Some(SHARED_MIN_READER));
+    assert_eq!(meta(&m, "min_reader_for"), meta(&m, "schema_version"));
+    assert!(ddc_model::SCHEMA_VERSION >= SHARED_MIN_READER);
+    // the rule an older build applies (schema::newer_but_readable): min_reader <= its version
+    let last_without = SHARED_MIN_READER - 1;
+    assert!(!(1..=last_without).contains(&meta(&m, "min_reader").unwrap()));
+}
+
+/// Generic row copies (copy, array) and the clipboard carry the geometry of a shared row.
+#[test]
+fn a_copy_of_a_shared_mesh_has_its_geometry() {
+    use ddc_model::Target;
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, furniture(2).as_bytes()).unwrap();
+    let id = m.meshes(None).unwrap()[0];
+    let src = m.imported_mesh(id).unwrap().mesh;
+    let out = m.copy_elements(&[Target::Mesh(id)], &[(5.0, 0.0)]).unwrap();
+    let &[Target::Mesh(n)] = out.as_slice() else { panic!("{out:?}") };
+    let got = m.imported_mesh(n).unwrap().mesh;
+    assert_eq!(got.triangles, src.triangles);
+    assert_eq!(got.positions.len(), src.positions.len());
+    for (p, q) in got.positions.iter().zip(&src.positions) {
+        assert!((p.x - q.x - 5.0).abs() < 1e-9 && (p.y - q.y).abs() < 1e-9 && (p.z - q.z).abs() < 1e-9);
+    }
 }

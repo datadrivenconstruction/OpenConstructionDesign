@@ -90,8 +90,7 @@ pub fn mesh_area_volume(positions: &[u8], indices: &[u8]) -> (f64, f64) {
 }
 
 fn mesh_row(r: &rusqlite::Row) -> rusqlite::Result<ImportedMesh> {
-    let pb: Vec<u8> = r.get(4)?;
-    let ib: Vec<u8> = r.get(5)?;
+    let (pb, ib) = crate::mesh_body::world_at(r, 4)?;
     Ok(ImportedMesh {
         id: r.get(0)?,
         level: r.get(1)?,
@@ -101,14 +100,16 @@ fn mesh_row(r: &rusqlite::Row) -> rusqlite::Result<ImportedMesh> {
     })
 }
 
-const MESH_SEL: &str = "SELECT id, level, category, name, positions, indices FROM mesh";
+const MESH_SEL: &str = "SELECT m.id, m.level, m.category, m.name, m.positions, m.indices, \
+    mb.positions, mb.indices, mr.xf FROM mesh m \
+    LEFT JOIN mesh_ref mr ON mr.mesh=m.id LEFT JOIN mesh_body mb ON mb.id=mr.body";
 
 impl Model {
     /// All imported meshes (optionally of one level), by id.
     pub fn imported_meshes(&self, level: Option<i64>) -> Result<Vec<ImportedMesh>, Error> {
         let db = self.sql();
         let mut st = db.prepare(&format!(
-            "{MESH_SEL} WHERE ?1 IS NULL OR level=?1 ORDER BY id"
+            "{MESH_SEL} WHERE ?1 IS NULL OR m.level=?1 ORDER BY m.id"
         ))?;
         let r = st.query_map([level], mesh_row)?;
         Ok(r.collect::<Result<_, _>>()?)
@@ -116,7 +117,7 @@ impl Model {
 
     pub fn imported_mesh(&self, id: i64) -> Result<ImportedMesh, Error> {
         self.sql()
-            .query_row(&format!("{MESH_SEL} WHERE id=?1"), [id], mesh_row)
+            .query_row(&format!("{MESH_SEL} WHERE m.id=?1"), [id], mesh_row)
             .optional()?
             .ok_or_else(|| Error::Invalid(format!("no such mesh {id}")))
     }

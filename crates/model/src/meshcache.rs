@@ -212,14 +212,22 @@ impl Builder<'_> {
         let mut new_shapes: Vec<(Vec<[f32; 3]>, Vec<[u32; 3]>)> = vec![];
         let mut rows = vec![];
         for &id in ids {
-            let blobs: Option<(Vec<u8>, Vec<u8>)> = self
+            // shared bodies resolve to world here; the existing shape match then makes them
+            // one prototype, so placed copies are drawn instanced like any repeated mesh
+            let blobs = self
                 .db
-                .prepare_cached("SELECT positions, indices FROM mesh WHERE id=?1")?
-                .query_row([id], |r| Ok((r.get(0)?, r.get(1)?)))
+                .prepare_cached(&format!(
+                    "SELECT m.positions, m.indices, {} FROM mesh m{} WHERE m.id=?1",
+                    crate::mesh_body::COLS,
+                    crate::mesh_body::JOIN
+                ))?
+                .query_row([id], |r| {
+                    let raw: (Vec<u8>, Vec<u8>) = (r.get(0)?, r.get(1)?);
+                    Ok((crate::mesh_body::world_at(r, 0)?, raw))
+                })
                 .optional()?;
-            let Some((pb, ib)) = blobs else { continue };
+            let Some(((pb, ib), src)) = blobs else { continue };
             let (pos, tris) = decode_world(&pb, &ib);
-            let src = (pb, ib);
             let mut lo = [f64::MAX; 3];
             let mut hi = [f64::MIN; 3];
             for p in &pos {
@@ -342,6 +350,7 @@ impl Builder<'_> {
                 Ref::New(k) => Some(ids[k]),
                 Ref::None => None,
             };
+            // raw blobs: a staleness check against what was read, refs included
             tx.prepare_cached(
                 "INSERT OR REPLACE INTO mesh_geo(mesh, proto, c, s, tx, ty, tz, \
                  minx, miny, minz, maxx, maxy, maxz) \

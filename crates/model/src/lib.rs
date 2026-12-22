@@ -213,6 +213,7 @@ mod mep;
 mod mep3d;
 mod mep_fit;
 pub mod merge;
+pub mod mesh_body;
 mod mesh_edit;
 mod meshcache;
 mod meshes;

@@ -523,7 +523,11 @@ fn dup_rows(
         let mut args = vec![Value::Integer(r)];
         args.extend(set.iter().map(|s| Value::Integer(s.1)));
         db.execute(&sql, rusqlite::params_from_iter(args.iter()))?;
-        out.push((r, db.last_insert_rowid()));
+        let n = db.last_insert_rowid();
+        if table == "mesh" {
+            crate::mesh_body::copy_ref(db, r, n)?;
+        }
+        out.push((r, n));
     }
     Ok(out)
 }
