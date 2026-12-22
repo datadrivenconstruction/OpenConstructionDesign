@@ -14,6 +14,7 @@ pub mod graphics;
 #[cfg(feature = "gpu")]
 mod chunk_build;
 pub mod chunks;
+pub mod clip;
 #[cfg(feature = "gpu")]
 pub mod headless;
 #[cfg(feature = "gpu")]
@@ -44,6 +45,7 @@ pub mod vpack;
 
 pub use camera::{OrbitCamera, Ray};
 pub use chunks::{Inst, Instanced};
+pub use clip::{Clip, HalfSpace};
 pub use glam;
 pub use graphics::{
     AdapterFacts, Adaptive, AoMode, Budgets, FrameFx, Health, Limits, PerfLevel, Rung, Tier,

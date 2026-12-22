@@ -672,7 +672,7 @@ mod tests {
             let v = b.feature(0, &s).verts[0];
             let at = cam.to_screen(v).unwrap() + vec2(2.0, 1.0);
             let mut inp = input(&cam, at, None);
-            inp.query = Query { index, clip: None, full: true };
+            inp.query = Query { index, clip: Default::default(), full: true };
             let got = candidates(&mut b, &s, &inp);
             let first = got.first().expect("a snap point");
             assert!(first.px <= RADIUS);
@@ -742,7 +742,8 @@ mod tests {
         inp.query.clip = Some(Aabb {
             min: Vec3::splat(-5.0),
             max: Vec3::new(5.0, 5.0, 0.5),
-        });
+        })
+        .into();
         let got = candidates(&mut b, &s, &inp);
         assert!(got.iter().all(|s| s.p.z <= 0.5 + 1e-3), "{got:?}");
     }

@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! What a 3D view cuts away: a section box, possibly turned about Z, and one plane at any angle.
+//! The shader (`clipped` in common.wgsl), picking, box select, snaps and point clouds agree on it.
+
+use crate::Aabb;
+use glam::Vec3;
+
+/// Tolerance of the cut, m: a point on a cut face is kept (the shader uses the same).
+pub const EPS: f32 = 1e-4;
+
+/// The side of a plane that is kept: `n · p <= d`, `n` of unit length.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HalfSpace {
+    pub n: Vec3,
+    pub d: f32,
+}
+
+impl HalfSpace {
+    /// The plane through `point` that removes the side `out` looks to.
+    pub fn through(point: Vec3, out: Vec3) -> Option<Self> {
+        let n = out.try_normalize()?;
+        Some(Self { n, d: n.dot(point) })
+    }
+
+    pub fn keeps(&self, p: Vec3) -> bool {
+        self.n.dot(p) <= self.d + EPS
+    }
+
+    /// The part of a convex polygon on the kept side.
+    pub fn cut(&self, poly: &[Vec3]) -> Vec<Vec3> {
+        let mut out = Vec::with_capacity(poly.len() + 1);
+        for (i, &a) in poly.iter().enumerate() {
+            let b = poly[(i + 1) % poly.len()];
+            let (ha, hb) = (self.n.dot(a) - self.d, self.n.dot(b) - self.d);
+            if ha <= EPS {
+                out.push(a);
+            }
+            if (ha < -EPS && hb > EPS) || (ha > EPS && hb < -EPS) {
+                out.push(a.lerp(b, ha / (ha - hb)));
+            }
+        }
+        out
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Clip {
+    pub bx: Option<Aabb>,
+    /// Turn of the box about the Z axis through its centre, radians, counterclockwise.
+    pub turn: f32,
+    pub plane: Option<HalfSpace>,
+}
+
+impl From<Option<Aabb>> for Clip {
+    fn from(bx: Option<Aabb>) -> Self {
+        Self {
+            bx,
+            ..Self::default()
+        }
+    }
+}
+
+impl Clip {
+    pub fn is_none(&self) -> bool {
+        self.bx.is_none() && self.plane.is_none()
+    }
+
+    /// The kept region as half-spaces: six of the box, then the plane.
+    pub fn half_spaces(&self) -> impl Iterator<Item = HalfSpace> {
+        let turn = self.turn;
+        let faces = self.bx.map(|b| {
+            let c = (b.min + b.max) * 0.5;
+            let half = (b.max - b.min) * 0.5;
+            let (s, co) = turn.sin_cos();
+            let axes = [Vec3::new(co, s, 0.0), Vec3::new(-s, co, 0.0), Vec3::Z];
+            std::array::from_fn::<_, 6, _>(|i| {
+                let n = if i % 2 == 0 {
+                    -axes[i / 2]
+                } else {
+                    axes[i / 2]
+                };
+                HalfSpace {
+                    n,
+                    d: n.dot(c) + half[i / 2],
+                }
+            })
+        });
+        faces.into_iter().flatten().chain(self.plane)
+    }
+
+    pub fn keeps(&self, p: Vec3) -> bool {
+        self.half_spaces().all(|h| h.keeps(p))
+    }
+
+    /// False only when the box `a` lies wholly beyond one face of the cut.
+    pub fn may_show(&self, a: &Aabb) -> bool {
+        self.half_spaces()
+            .all(|h| corners(a).iter().any(|&p| h.keeps(p)))
+    }
+
+    /// The whole box `a` is kept.
+    pub fn holds(&self, a: &Aabb) -> bool {
+        self.half_spaces()
+            .all(|h| corners(a).iter().all(|&p| h.keeps(p)))
+    }
+
+    /// The visible part of a triangle; empty when all of it is cut away.
+    pub fn visible(&self, tri: [Vec3; 3]) -> Vec<Vec3> {
+        let mut poly = tri.to_vec();
+        for h in self.half_spaces() {
+            if poly.is_empty() {
+                break;
+            }
+            poly = h.cut(&poly);
+        }
+        poly
+    }
+}
+
+fn corners(b: &Aabb) -> [Vec3; 8] {
+    std::array::from_fn(|i| {
+        Vec3::new(
+            if i & 1 == 0 { b.min.x } else { b.max.x },
+            if i & 2 == 0 { b.min.y } else { b.max.y },
+            if i & 4 == 0 { b.min.z } else { b.max.z },
+        )
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn unit(max: [f32; 3]) -> Aabb {
+        Aabb {
+            min: Vec3::ZERO,
+            max: Vec3::from(max),
+        }
+    }
+
+    #[test]
+    fn a_plane_at_thirty_degrees_keeps_one_side() {
+        let out = Vec3::new(30f32.to_radians().cos(), 30f32.to_radians().sin(), 0.0);
+        let c = Clip {
+            plane: HalfSpace::through(Vec3::new(2.0, 1.0, 0.0), out),
+            ..Clip::default()
+        };
+        let p = Vec3::new(2.0, 1.0, 0.0);
+        assert!(c.keeps(p - out * 0.01) && c.keeps(p) && !c.keeps(p + out * 0.01));
+        let v = c.visible([p - out, p + out, p - out + Vec3::Z]);
+        assert_eq!(v.len(), 4, "{v:?}");
+        assert!(v.iter().all(|&q| c.keeps(q)));
+        assert!(c
+            .visible([p + out, p + out * 2.0, p + out + Vec3::Z])
+            .is_empty());
+    }
+
+    #[test]
+    fn a_turned_box_follows_its_turn() {
+        let b = unit([4.0, 1.0, 2.0]);
+        let mut c = Clip::from(Some(b));
+        assert!(c.keeps(Vec3::new(3.9, 0.5, 1.0)));
+        assert!(!c.keeps(Vec3::new(2.0, 2.0, 1.0)));
+        c.turn = std::f32::consts::FRAC_PI_2;
+        assert!(
+            c.keeps(Vec3::new(2.0, 2.0, 1.0)),
+            "the long side lies along Y"
+        );
+        assert!(!c.keeps(Vec3::new(3.9, 0.5, 1.0)));
+        assert!(c.may_show(&b) && !c.holds(&b));
+    }
+}
