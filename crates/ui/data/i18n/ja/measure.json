@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "面間の隙間を測定",
  "cmd.ann.measure_angle": "角度を測定",
  "cmd.ann.measure_area": "面積を測定",
- "hint.measure.first": "測定: 壁面(または点)をクリック · Esc — 終了",
+ "hint.measure.first": "計測: 点（距離）または壁の面（内法、角度、面積）をクリック · Esc: 終了",
  "hint.measure.second": "測定: 2つ目の面をクリック · Esc — 1つ目の選択を取り消し",
  "measure.no_face": "ここに壁面がありません",
  "measure.nothing": "ここには計測できるものがありません",
@@ -27,5 +27,10 @@
  "measure.point": "点の座標",
  "measure.radius": "半径と直径",
  "measure.level_zero": "基準高さ0より上",
- "measure.not_round": "ここに丸い部分はありません"
+ "measure.not_round": "ここに丸い部分はありません",
+ "measure.fixed": "要素に追従しません",
+ "measure.no_volume": "この立体は体積を囲んでいません",
+ "measure.overlap": "重なる部分は二重に数えられます",
+ "measure.zoom": "ここにズーム",
+ "measure.copy_table": "表としてコピー"
 }

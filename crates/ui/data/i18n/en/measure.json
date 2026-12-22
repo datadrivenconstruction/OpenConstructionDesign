@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "Measure gap between faces",
  "cmd.ann.measure_angle": "Measure angle",
  "cmd.ann.measure_area": "Measure area",
- "hint.measure.first": "Measure: click a wall face (or a point) · Esc — exit",
+ "hint.measure.first": "Measure: click a point (distance) or a wall face (gap, angle, area) · Esc: exit",
  "hint.measure.second": "Measure: click the second face · Esc — cancel the first pick",
  "measure.no_face": "No wall face here",
  "measure.nothing": "Nothing to measure here",
@@ -27,5 +27,10 @@
  "measure.point": "Point coordinates",
  "measure.radius": "Radius and diameter",
  "measure.level_zero": "above level zero",
- "measure.not_round": "No round part here"
+ "measure.not_round": "No round part here",
+ "measure.fixed": "does not follow elements",
+ "measure.no_volume": "The body encloses no volume",
+ "measure.overlap": "overlapping parts are counted twice",
+ "measure.zoom": "Zoom to",
+ "measure.copy_table": "Copy as table"
 }

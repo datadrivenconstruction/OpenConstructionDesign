@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "Виміряти проміжок між гранями",
  "cmd.ann.measure_angle": "Виміряти кут",
  "cmd.ann.measure_area": "Виміряти площу",
- "hint.measure.first": "Вимір: клацніть грань стіни (або точку) · Esc — вийти",
+ "hint.measure.first": "Вимірювання: клацніть точку (відстань) або грань стіни (просвіт, кут, площа) · Esc: вихід",
  "hint.measure.second": "Вимір: клацніть другу грань · Esc — скасувати перший вибір",
  "measure.no_face": "Тут немає грані стіни",
  "measure.nothing": "Тут нічого вимірювати",
@@ -27,5 +27,10 @@
  "measure.point": "Координати точки",
  "measure.radius": "Радіус і діаметр",
  "measure.level_zero": "над нульовою позначкою",
- "measure.not_round": "Тут немає круглої частини"
+ "measure.not_round": "Тут немає круглої частини",
+ "measure.fixed": "не слідує за елементами",
+ "measure.no_volume": "Тіло не охоплює об'єму",
+ "measure.overlap": "частини, що перетинаються, враховано двічі",
+ "measure.zoom": "Наблизити",
+ "measure.copy_table": "Копіювати таблицею"
 }

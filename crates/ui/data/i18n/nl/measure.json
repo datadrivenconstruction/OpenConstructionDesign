@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "Afstand tussen vlakken meten",
  "cmd.ann.measure_angle": "Hoek meten",
  "cmd.ann.measure_area": "Oppervlakte meten",
- "hint.measure.first": "Meten: klik op een wandvlak (of een punt) · Esc — afsluiten",
+ "hint.measure.first": "Meten: klik een punt (afstand) of een wandvlak (tussenruimte, hoek, oppervlak) · Esc: stoppen",
  "hint.measure.second": "Meten: klik op het tweede vlak · Esc — eerste keuze annuleren",
  "measure.no_face": "Hier geen wandvlak",
  "measure.nothing": "Hier valt niets te meten",
@@ -27,5 +27,10 @@
  "measure.point": "Puntcoördinaten",
  "measure.radius": "Straal en diameter",
  "measure.level_zero": "boven peil nul",
- "measure.not_round": "Hier is geen rond deel"
+ "measure.not_round": "Hier is geen rond deel",
+ "measure.fixed": "volgt de elementen niet",
+ "measure.no_volume": "Het lichaam omsluit geen volume",
+ "measure.overlap": "overlappende delen tellen dubbel",
+ "measure.zoom": "Inzoomen op",
+ "measure.copy_table": "Kopiëren als tabel"
 }

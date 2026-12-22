@@ -5,7 +5,7 @@
 //! and a command ask the same question.
 
 use ddc_render::glam::DVec3;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 pub type Tri = [DVec3; 3];
 
@@ -15,6 +15,10 @@ pub struct Reading {
     /// "m", "m2", "m3", "deg" or "%".
     pub unit: &'static str,
     pub points: Vec<DVec3>,
+    /// Read off the facets of a round surface: close, not exact.
+    pub approx: bool,
+    /// Parts of the body run into each other: what they share is counted twice.
+    pub overlap: bool,
 }
 
 /// Why there is no value.
@@ -25,6 +29,8 @@ pub enum Why {
     OpenBody,
     NotRound,
     Degenerate,
+    /// The body encloses nothing (two-sided sheets).
+    NoVolume,
 }
 
 /// A flat face of a body.
@@ -36,7 +42,7 @@ pub struct Face {
     /// Outlines, the outer one first.
     pub loops: Vec<Vec<DVec3>>,
     pub area: f64,
-    /// Length of the outer outline.
+    /// Length of all outlines, holes included.
     pub perimeter: f64,
 }
 
@@ -60,8 +66,13 @@ fn reading(value: f64, unit: &'static str, points: Vec<DVec3>) -> Reading {
         value,
         unit,
         points,
+        approx: false,
+        overlap: false,
     }
 }
+
+/// A faceted circle: this many corners or more (an octagon column stays a polygon).
+const ROUND_CORNERS: usize = 12;
 
 pub fn distance(a: DVec3, b: DVec3) -> Reading {
     reading(a.distance(b), "m", vec![a, b])
@@ -107,42 +118,135 @@ pub fn face_angle(a: &Face, b: &Face) -> Result<Reading, Why> {
     angle(v + a.normal, v, v + n)
 }
 
+/// The outer outline is a faceted circle.
+fn faceted_round(f: &Face) -> bool {
+    f.loops
+        .iter()
+        .any(|l| l.len() >= ROUND_CORNERS && round(l, f.normal).is_ok())
+}
+
+fn of_face(f: &Face, value: f64, unit: &'static str) -> Reading {
+    let mut r = reading(value, unit, f.loops.first().cloned().unwrap_or_default());
+    r.approx = faceted_round(f);
+    r
+}
+
 pub fn area(f: &Face) -> Reading {
-    reading(f.area, "m2", f.loops.first().cloned().unwrap_or_default())
+    of_face(f, f.area, "m2")
 }
 
 pub fn perimeter(f: &Face) -> Reading {
-    reading(
-        f.perimeter,
-        "m",
-        f.loops.first().cloned().unwrap_or_default(),
-    )
+    of_face(f, f.perimeter, "m")
 }
 
 /// Vertices joined within 0.1 mm: the points and the corner numbers of every triangle that has
-/// an area.
-fn weld(tris: &[Tri]) -> (Vec<DVec3>, Vec<[usize; 3]>) {
-    let mut ids: HashMap<[i64; 3], usize> = HashMap::new();
-    let mut points = vec![];
+/// an area, each corner triple once (a two-sided mesh repeats every triangle). The flag says
+/// whether any was repeated.
+fn weld(tris: &[Tri]) -> (Vec<DVec3>, Vec<[usize; 3]>, bool) {
+    const TOL: f64 = 1e-4;
+    let mut cells: HashMap<[i64; 3], Vec<usize>> = HashMap::new();
+    let mut points: Vec<DVec3> = vec![];
+    let mut seen = HashSet::new();
     let mut out = vec![];
+    let mut doubled = false;
     for t in tris {
         let c = t.map(|p| {
-            let k = [p.x, p.y, p.z].map(|v| (v * 1e4).round() as i64);
-            *ids.entry(k).or_insert_with(|| {
-                points.push(p);
-                points.len() - 1
-            })
+            let k = [p.x, p.y, p.z].map(|v| (v / TOL).floor() as i64);
+            // two copies of a vertex may fall on the two sides of a cell border
+            for d in 0..27 {
+                let n = [k[0] + d / 9 - 1, k[1] + d / 3 % 3 - 1, k[2] + d % 3 - 1];
+                if let Some(&i) = cells
+                    .get(&n)
+                    .and_then(|l| l.iter().find(|&&i| points[i].distance(p) <= TOL))
+                {
+                    return i;
+                }
+            }
+            points.push(p);
+            cells.entry(k).or_default().push(points.len() - 1);
+            points.len() - 1
         });
-        if c[0] != c[1] && c[1] != c[2] && c[2] != c[0] {
+        if c[0] == c[1] || c[1] == c[2] || c[2] == c[0] {
+            continue;
+        }
+        let mut key = c;
+        key.sort_unstable();
+        if seen.insert(key) {
             out.push(c);
+        } else {
+            doubled = true;
         }
     }
-    (points, out)
+    (points, out, doubled)
+}
+
+/// The triangles that share each edge.
+fn by_edge(t: &[[usize; 3]]) -> HashMap<(usize, usize), Vec<usize>> {
+    let mut edges: HashMap<(usize, usize), Vec<usize>> = HashMap::new();
+    for (i, c) in t.iter().enumerate() {
+        for k in 0..3 {
+            let (a, b) = (c[k], c[(k + 1) % 3]);
+            edges.entry((a.min(b), a.max(b))).or_default().push(i);
+        }
+    }
+    edges
+}
+
+fn normals_of(p: &[DVec3], t: &[[usize; 3]]) -> Vec<DVec3> {
+    t.iter()
+        .map(|c| {
+            (p[c[1]] - p[c[0]])
+                .cross(p[c[2]] - p[c[0]])
+                .normalize_or_zero()
+        })
+        .collect()
+}
+
+/// The connected parts, each wound one way throughout (kept copies of a two-sided mesh may
+/// face either way).
+fn parts(t: &mut [[usize; 3]]) -> Vec<Vec<usize>> {
+    let edges = by_edge(t);
+    let mut taken = vec![false; t.len()];
+    let mut out = vec![];
+    for first in 0..t.len() {
+        if taken[first] {
+            continue;
+        }
+        taken[first] = true;
+        let mut part = vec![first];
+        let mut k = 0;
+        while k < part.len() {
+            let c = t[part[k]];
+            k += 1;
+            for e in 0..3 {
+                let (a, b) = (c[e], c[(e + 1) % 3]);
+                for &j in &edges[&(a.min(b), a.max(b))] {
+                    if taken[j] {
+                        continue;
+                    }
+                    // a neighbour walks the shared edge the other way
+                    let d = t[j];
+                    if (0..3).any(|m| d[m] == a && d[(m + 1) % 3] == b) {
+                        t[j].swap(1, 2);
+                    }
+                    taken[j] = true;
+                    part.push(j);
+                }
+            }
+        }
+        out.push(part);
+    }
+    out
 }
 
 /// The volume inside a closed body.
 pub fn volume(tris: &[Tri]) -> Result<Reading, Why> {
-    let (p, t) = weld(tris);
+    let (p, mut t, doubled) = weld(tris);
+    let mut whole = t.clone();
+    let shells = parts(&mut whole);
+    if doubled {
+        t = whole;
+    }
     // closed: every edge is walked once each way
     let mut edges: HashMap<(usize, usize), i32> = HashMap::new();
     for c in &t {
@@ -155,11 +259,44 @@ pub fn volume(tris: &[Tri]) -> Result<Reading, Why> {
         return Err(Why::OpenBody);
     }
     let o = p[0];
-    let six: f64 = t
-        .iter()
-        .map(|c| (p[c[0]] - o).dot((p[c[1]] - o).cross(p[c[2]] - o)))
-        .sum();
-    Ok(reading(six.abs() / 6.0, "m3", vec![]))
+    let six = |i: usize| {
+        let c = t[i];
+        (p[c[0]] - o).dot((p[c[1]] - o).cross(p[c[2]] - o))
+    };
+    let mut total = 0.0;
+    // the boxes of the solid shells (a hollow is wound inwards and takes away)
+    let mut solids: Vec<(DVec3, DVec3)> = vec![];
+    let mut overlap = false;
+    for s in &shells {
+        let mut v: f64 = s.iter().map(|&i| six(i)).sum::<f64>() / 6.0;
+        if doubled {
+            v = v.abs();
+        }
+        total += v;
+        if v <= 0.0 {
+            continue;
+        }
+        let pts = s.iter().flat_map(|&i| t[i]).map(|k| p[k]);
+        let (lo, hi) = pts.fold((DVec3::MAX, DVec3::MIN), |b, q| (b.0.min(q), b.1.max(q)));
+        overlap |= solids
+            .iter()
+            .any(|b| (b.1.min(hi) - b.0.max(lo)).min_element() > 1e-3);
+        solids.push((lo, hi));
+    }
+    if total.abs() < 1e-9 {
+        return Err(Why::NoVolume);
+    }
+    let mut r = reading(total.abs(), "m3", vec![]);
+    // a smooth edge (a small turn that is not flat) means a faceted round surface
+    let normals = normals_of(&p, &t);
+    r.approx = by_edge(&t).values().any(|f| {
+        f.len() == 2 && {
+            let dot = normals[f[0]].dot(normals[f[1]]);
+            dot < 1.0 - 4e-5 && dot > 31f64.to_radians().cos()
+        }
+    });
+    r.overlap = overlap;
+    Ok(r)
 }
 
 fn dist_to_tri(p: DVec3, [a, b, c]: Tri) -> f64 {
@@ -184,15 +321,8 @@ fn dist_to_tri(p: DVec3, [a, b, c]: Tri) -> f64 {
 /// The flat face through `at` whose normal is about `normal`: the triangles in one plane that
 /// share edges. A facet of a curved surface is not a flat face.
 pub fn flat_face(tris: &[Tri], at: DVec3, normal: DVec3) -> Result<Face, Why> {
-    let (p, t) = weld(tris);
-    let normals: Vec<DVec3> = t
-        .iter()
-        .map(|c| {
-            (p[c[1]] - p[c[0]])
-                .cross(p[c[2]] - p[c[0]])
-                .normalize_or_zero()
-        })
-        .collect();
+    let (p, t, _) = weld(tris);
+    let normals = normals_of(&p, &t);
     let normal = normal.normalize_or_zero();
     let seed = (0..t.len())
         .filter(|&i| normals[i].dot(normal).abs() > 0.99)
@@ -207,19 +337,13 @@ pub fn flat_face(tris: &[Tri], at: DVec3, normal: DVec3) -> Result<Face, Why> {
         normals[seed]
     };
     let o = p[t[seed][0]];
-    let mut edges: HashMap<(usize, usize), Vec<usize>> = HashMap::new();
-    for (i, c) in t.iter().enumerate() {
-        for k in 0..3 {
-            let (a, b) = (c[k], c[(k + 1) % 3]);
-            edges.entry((a.min(b), a.max(b))).or_default().push(i);
-        }
-    }
+    let edges = by_edge(&t);
     let mut taken = vec![false; t.len()];
     taken[seed] = true;
     let mut queue = vec![seed];
     let mut region = vec![];
-    // normals of the neighbours that turn away only a little
-    let mut bent: Vec<DVec3> = vec![];
+    // neighbours that turn away only a little: (normal, their width, the shared edge)
+    let mut turned: Vec<(DVec3, f64, usize, usize)> = vec![];
     while let Some(i) = queue.pop() {
         region.push(i);
         for k in 0..3 {
@@ -238,11 +362,29 @@ pub fn flat_face(tris: &[Tri], at: DVec3, normal: DVec3) -> Result<Face, Why> {
                     } else {
                         normals[j]
                     };
-                    if bent.iter().all(|x| x.dot(m) < 1.0 - 4e-5) {
-                        bent.push(m);
-                    }
+                    let area2 = (p[t[j][1]] - p[t[j][0]])
+                        .cross(p[t[j][2]] - p[t[j][0]])
+                        .length();
+                    turned.push((m, area2 / p[a].distance(p[b]), a, b));
                 }
             }
+        }
+    }
+    // a facet of a round surface is no wider than its neighbours; a flat face between two
+    // fillets is far wider than the strips beside it
+    let mut bent: Vec<DVec3> = vec![];
+    for (m, width, a, b) in turned {
+        let along = (p[b] - p[a]).normalize_or_zero();
+        let own = region
+            .iter()
+            .flat_map(|&i| t[i])
+            .map(|v| {
+                let d = p[v] - p[a];
+                (d - along * d.dot(along)).length()
+            })
+            .fold(0.0, f64::max);
+        if own <= 2.0 * width && bent.iter().all(|x| x.dot(m) < 1.0 - 4e-5) {
+            bent.push(m);
         }
     }
     if bent.len() >= 2 {
@@ -292,9 +434,16 @@ pub fn flat_face(tris: &[Tri], at: DVec3, normal: DVec3) -> Result<Face, Why> {
             .abs()
     };
     loops.sort_by(|a, b| size(b).total_cmp(&size(a)));
-    let outer = loops.first().ok_or(Why::Degenerate)?;
-    let perimeter = (0..outer.len())
-        .map(|i| outer[i].distance(outer[(i + 1) % outer.len()]))
+    if loops.is_empty() {
+        return Err(Why::Degenerate);
+    }
+    let perimeter = loops
+        .iter()
+        .map(|l| {
+            (0..l.len())
+                .map(|i| l[i].distance(l[(i + 1) % l.len()]))
+                .sum::<f64>()
+        })
         .sum();
     Ok(Face {
         normal: n,
@@ -351,38 +500,25 @@ fn round(points: &[DVec3], axis: DVec3) -> Result<Reading, Why> {
     Ok(reading(r, "m", vec![centre, centre + x * r]))
 }
 
-/// The radius of the round part under `at`: a round flat face (eight corners or more), else the
+/// The radius of the round part under `at`: a round flat face (twelve corners or more), else the
 /// curved side of a cylinder.
 pub fn radius(tris: &[Tri], at: DVec3, normal: DVec3) -> Result<Reading, Why> {
     match flat_face(tris, at, normal) {
         // a facet of a curved side has few corners and falls through
-        Ok(f) if f.loops.first().is_some_and(|l| l.len() >= 8) => {
+        Ok(f) if f.loops.first().is_some_and(|l| l.len() >= ROUND_CORNERS) => {
             return round(&f.loops[0], f.normal)
         }
         _ => {}
     }
-    let (p, t) = weld(tris);
-    let normals: Vec<DVec3> = t
-        .iter()
-        .map(|c| {
-            (p[c[1]] - p[c[0]])
-                .cross(p[c[2]] - p[c[0]])
-                .normalize_or_zero()
-        })
-        .collect();
+    let (p, t, _) = weld(tris);
+    let normals = normals_of(&p, &t);
     let seed = (0..t.len())
         .filter(|&i| normals[i].dot(normal.normalize_or_zero()).abs() > 0.9)
         .map(|i| (i, dist_to_tri(at, t[i].map(|k| p[k]))))
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .ok_or(Why::NotRound)?
         .0;
-    let mut edges: HashMap<(usize, usize), Vec<usize>> = HashMap::new();
-    for (i, c) in t.iter().enumerate() {
-        for k in 0..3 {
-            let (a, b) = (c[k], c[(k + 1) % 3]);
-            edges.entry((a.min(b), a.max(b))).or_default().push(i);
-        }
-    }
+    let edges = by_edge(&t);
     let mut taken = vec![false; t.len()];
     taken[seed] = true;
     let mut queue = vec![seed];
@@ -507,6 +643,120 @@ mod tests {
             radius(&cuboid(1.0, 1.0, 1.0), DVec3::new(0.5, 0.5, 1.0), DVec3::Z),
             Err(Why::NotRound)
         );
+    }
+
+    /// A prism of `n` sides and radius `r` along z, from 0 to 1.
+    fn prism(n: usize, r: f64) -> Vec<Tri> {
+        let ring = |i: usize, z: f64| {
+            let a = (i % n) as f64 / n as f64 * std::f64::consts::TAU;
+            DVec3::new(r * a.cos(), r * a.sin(), z)
+        };
+        let mut t: Vec<Tri> = (0..n)
+            .flat_map(|i| {
+                [
+                    [ring(i, 0.0), ring(i + 1, 0.0), ring(i + 1, 1.0)],
+                    [ring(i, 0.0), ring(i + 1, 1.0), ring(i, 1.0)],
+                ]
+            })
+            .collect();
+        for i in 1..n - 1 {
+            t.push([ring(0, 1.0), ring(i, 1.0), ring(i + 1, 1.0)]);
+            t.push([ring(0, 0.0), ring(i + 1, 0.0), ring(i, 0.0)]);
+        }
+        t
+    }
+
+    #[test]
+    fn a_two_sided_mesh_keeps_its_volume_and_area() {
+        let once = cuboid(2.0, 3.0, 4.0);
+        let mut both = once.clone();
+        both.extend(once.iter().map(|&[a, b, c]| [a, c, b]));
+        // the copies of the first faces come first, so kept windings are mixed
+        both.rotate_left(18);
+        assert!((volume(&both).unwrap().value - 24.0).abs() < 1e-9);
+        let top = flat_face(&both, DVec3::new(1.0, 1.0, 4.0), DVec3::Z).unwrap();
+        assert!((top.area - 6.0).abs() < 1e-9, "{top:?}");
+        let sheet = [once[0], once[1]];
+        let two: Vec<Tri> = sheet
+            .iter()
+            .flat_map(|&[a, b, c]| [[a, b, c], [a, c, b]])
+            .collect();
+        assert!(matches!(volume(&two), Err(Why::OpenBody | Why::NoVolume)));
+    }
+
+    #[test]
+    fn faceted_and_overlapping_bodies_say_so() {
+        let round = volume(&prism(24, 1.0)).unwrap();
+        assert!(round.approx && !round.overlap, "{round:?}");
+        let mut two = cuboid(1.0, 1.0, 1.0);
+        assert!(!volume(&two).unwrap().approx);
+        two.extend(
+            cuboid(1.0, 1.0, 1.0)
+                .iter()
+                .map(|t| t.map(|p| p + DVec3::splat(0.5))),
+        );
+        assert!(volume(&two).unwrap().overlap);
+        let end = flat_face(&prism(24, 1.0), DVec3::new(0.0, 0.0, 1.0), DVec3::Z).unwrap();
+        assert!(area(&end).approx && perimeter(&end).approx);
+    }
+
+    #[test]
+    fn an_octagon_is_not_round() {
+        let t = prism(8, 1.0);
+        assert_eq!(
+            radius(&t, DVec3::new(0.0, 0.0, 1.0), DVec3::Z),
+            Err(Why::NotRound)
+        );
+    }
+
+    #[test]
+    fn a_flat_face_between_two_fillets_is_flat() {
+        // a strip 4 m wide, bent by 10 degrees into narrow strips on both sides
+        let (s, c) = (10f64.to_radians().sin(), 10f64.to_radians().cos());
+        let x = [-2.0 - 0.1 * c, -2.0, 2.0, 2.0 + 0.1 * c];
+        let z = [-0.1 * s, 0.0, 0.0, -0.1 * s];
+        let at = |i: usize, y: f64| DVec3::new(x[i], y, z[i]);
+        let t: Vec<Tri> = (0..3)
+            .flat_map(|i| {
+                [
+                    [at(i, 0.0), at(i + 1, 0.0), at(i + 1, 1.0)],
+                    [at(i, 0.0), at(i + 1, 1.0), at(i, 1.0)],
+                ]
+            })
+            .collect();
+        let f = flat_face(&t, DVec3::new(0.0, 0.5, 0.0), DVec3::Z).unwrap();
+        assert!((f.area - 4.0).abs() < 1e-9, "{f:?}");
+    }
+
+    #[test]
+    fn a_vertex_on_a_weld_cell_border_is_one_vertex() {
+        let mut t = cuboid(1.0, 1.0, 1.0);
+        for p in &mut t[0] {
+            p.x -= 2e-7;
+            p.y -= 2e-7;
+            p.z -= 2e-7;
+        }
+        assert!((volume(&t).unwrap().value - 1.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn the_perimeter_counts_the_holes() {
+        // a 3 by 3 plate with a 1 by 1 hole
+        let q = |x0: f64, y0: f64, x1: f64, y1: f64| {
+            let v = |x, y| DVec3::new(x, y, 0.0);
+            [
+                [v(x0, y0), v(x1, y0), v(x1, y1)],
+                [v(x0, y0), v(x1, y1), v(x0, y1)],
+            ]
+        };
+        let g = [0.0, 1.0, 2.0, 3.0];
+        let t: Vec<Tri> = (0..3)
+            .flat_map(|i| (0..3).map(move |j| (i, j)))
+            .filter(|&c| c != (1, 1))
+            .flat_map(|(i, j)| q(g[i], g[j], g[i + 1], g[j + 1]))
+            .collect();
+        let f = flat_face(&t, DVec3::new(0.5, 0.5, 0.0), DVec3::Z).unwrap();
+        assert!((perimeter(&f).value - 16.0).abs() < 1e-9, "{f:?}");
     }
 
     #[test]

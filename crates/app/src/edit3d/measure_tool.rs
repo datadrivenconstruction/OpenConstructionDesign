@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! What the 3D measure tool does with a click: which anchor a snapped point gives.
 
-use ddc_model::{Error, MeasureKind, MeasureSpec, MeasureValue, Model, ViewKey};
+use ddc_model::{DimRef, Error, MeasureKind, MeasureSpec, MeasureValue, Model, ViewKey};
 use ddc_render::glam::{DVec3, Vec3};
 use ddc_render::Scene;
 
@@ -24,9 +24,53 @@ pub fn model_point(p: Vec3, z0: f64) -> [f64; 3] {
     [f64::from(p.x), f64::from(p.y), f64::from(p.z) + z0]
 }
 
-/// The anchor of a snapped point: a box corner of the wall, slab or mass under the cursor when the
-/// point is one (the measurement then follows the element), else the point itself.
+/// Whether the pin of `a` is at `p`.
+fn is_at(m: &Model, a: &Anchor, p: [f64; 3]) -> bool {
+    m.measure_pins(std::slice::from_ref(a)).is_ok_and(|pins| {
+        pins.first()
+            .is_some_and(|q| q.fallback.iter().zip(p).all(|(a, b)| (a - b).abs() < 2e-3))
+    })
+}
+
+/// The wall face end or axis end at `p`, the wall under the cursor first.
+fn wall_end(m: &Model, p: [f64; 3], under: Option<i64>) -> Option<Anchor> {
+    // a box prefilter keeps the scan to the walls near the point (wall thickness under 1 m)
+    let mut st = m
+        .sql()
+        .prepare_cached(
+            "SELECT id FROM wall WHERE MAX(ax,bx)>=?1-1.5 AND MIN(ax,bx)<=?1+1.5 \
+             AND MAX(ay,by)>=?2-1.5 AND MIN(ay,by)<=?2+1.5 ORDER BY id<>?3, id",
+        )
+        .ok()?;
+    let ids: Vec<i64> = st
+        .query_map(rusqlite::params![p[0], p[1], under.unwrap_or(0)], |r| {
+            r.get(0)
+        })
+        .ok()?
+        .flatten()
+        .collect();
+    ids.into_iter().find_map(|wall| {
+        (0..2u8).find_map(|end| {
+            [
+                DimRef::WallEnd { wall, face: 0, end },
+                DimRef::WallEnd { wall, face: 1, end },
+                DimRef::AxisEnd { wall, end },
+            ]
+            .into_iter()
+            .map(Anchor::Dim)
+            .find(|a| is_at(m, a, p))
+        })
+    })
+}
+
+/// The anchor of a snapped point: a wall end, or a box corner of the wall, slab or mass under the
+/// cursor, when the point is one (the measurement then follows the element), else the point itself,
+/// which the label then marks as not following.
 pub fn point_anchor(m: &Model, p: [f64; 3], under: Option<Target>) -> Anchor {
+    let wall = under.filter(|t| t.cat == Cat::Wall).map(|t| t.id);
+    if let Some(a) = wall_end(m, p, wall) {
+        return a;
+    }
     let kind = under.and_then(|t| match t.cat {
         Cat::Wall => Some(("wall", t.id)),
         Cat::Slab => Some(("slab", t.id)),
@@ -40,13 +84,7 @@ pub fn point_anchor(m: &Model, p: [f64; 3], under: Option<Target>) -> Anchor {
                 id,
                 corner,
             };
-            let Ok(pins) = m.measure_pins(std::slice::from_ref(&a)) else {
-                break;
-            };
-            let near = pins
-                .first()
-                .is_some_and(|q| q.fallback.iter().zip(p).all(|(a, b)| (a - b).abs() < 2e-3));
-            if near {
+            if is_at(m, &a, p) {
                 return a;
             }
         }
@@ -94,13 +132,14 @@ fn why(ed: &mut Editor, w: Why) {
             Why::OpenBody => "measure.open_body",
             Why::NotRound => "measure.not_round",
             Why::Degenerate => "measure.unsupported",
+            Why::NoVolume => "measure.no_volume",
         },
     );
 }
 
 /// Saves every segment of the point chain as a distance, in one step. `pts` are scene points.
 pub fn keep_chain(ed: &mut Editor, pts: &[Vec3], z0: f64) -> Result<(), Error> {
-    let at = |p: Vec3| Anchor::Point(model_point(p, z0));
+    let at = |p: Vec3| point_anchor(&ed.model, model_point(p, z0), None);
     let specs: Vec<MeasureSpec> = pts
         .windows(2)
         .filter_map(|w| {
@@ -128,7 +167,10 @@ pub fn point_click(ed: &mut Editor, picks: &mut Picks, mode: Mode, a: Anchor) ->
 
 /// The record of points the model evaluates to `want`, else the value shown only.
 fn keep(ed: &mut Editor, kind: MeasureKind, points: &[DVec3], want: f64) -> Result<(), Error> {
-    let anchors: Vec<Anchor> = points.iter().map(|p| Anchor::Point(p.to_array())).collect();
+    let anchors: Vec<Anchor> = points
+        .iter()
+        .map(|p| point_anchor(&ed.model, p.to_array(), None))
+        .collect();
     let spec = MeasureSpec {
         kind,
         view: ViewKey::ThreeD,
@@ -140,16 +182,34 @@ fn keep(ed: &mut Editor, kind: MeasureKind, points: &[DVec3], want: f64) -> Resu
     if same {
         return save(ed, vec![spec]);
     }
-    show(ed, kind, want);
+    show(ed, kind, &api_value(want));
     Ok(())
 }
 
-fn show(ed: &mut Editor, kind: MeasureKind, v: f64) {
-    let text = format!(
-        "{} · {}",
-        value_text(ed, kind, MeasureValue::Ok(v)),
-        crate::tr("measure.not_saved", &[])
-    );
+fn api_value(value: f64) -> api::Reading {
+    api::Reading {
+        value,
+        unit: "",
+        points: vec![],
+        approx: false,
+        overlap: false,
+    }
+}
+
+/// A value that is shown only: "≈" for one read off facets, and what else it must say.
+fn shown_value(ed: &Editor, kind: MeasureKind, r: &api::Reading) -> String {
+    let mut text = value_text(ed, kind, MeasureValue::Ok(r.value));
+    if r.approx {
+        text = format!("≈ {text}");
+    }
+    if r.overlap {
+        text = format!("{text} · {}", crate::tr("measure.overlap", &[]));
+    }
+    format!("{text} · {}", crate::tr("measure.not_saved", &[]))
+}
+
+fn show(ed: &mut Editor, kind: MeasureKind, r: &api::Reading) {
+    let text = shown_value(ed, kind, r);
     ed.say(Severity::Info, text);
 }
 
@@ -175,7 +235,7 @@ fn say_radius(ed: &mut Editor, surface: Option<Surface>) {
         Ok(r) => {
             let len = |v| crate::units::display_length(v, ed.tool.units);
             let name = crate::tr("measure.radius", &[]);
-            let text = format!("{name}: {} · {}", len(r.value), len(2.0 * r.value));
+            let text = format!("{name}: R {} · Ø {}", len(r.value), len(2.0 * r.value));
             ed.say(Severity::Info, text);
         }
         Err(w) => why(ed, w),
@@ -213,7 +273,7 @@ pub fn face_click(
         };
         if mode == Mode::Volume {
             match api::volume(&s.tris) {
-                Ok(r) => show(ed, kind, r.value),
+                Ok(r) => show(ed, kind, &r),
                 Err(w) => why(ed, w),
             }
             return Ok(());
@@ -231,6 +291,11 @@ pub fn face_click(
                 } else {
                     &[]
                 };
+                if r.approx {
+                    // a saved polygon would read as exact
+                    show(ed, kind, &r);
+                    return Ok(());
+                }
                 keep(ed, kind, ring, r.value)
             }
             Err(w) => {

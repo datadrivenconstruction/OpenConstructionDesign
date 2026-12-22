@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "Гадаргуу хоорондын зай хэмжих",
  "cmd.ann.measure_angle": "Өнцөг хэмжих",
  "cmd.ann.measure_area": "Талбай хэмжих",
- "hint.measure.first": "Хэмжилт: ханын гадаргуу (эсвэл цэг) дээр товшино уу · Esc — гарах",
+ "hint.measure.first": "Хэмжих: цэг (зай) эсвэл ханын нүүр (завсар, өнцөг, талбай) дээр дарна уу · Esc: гарах",
  "hint.measure.second": "Хэмжилт: хоёр дахь гадаргуу дээр товшино уу · Esc — эхний сонголтыг цуцлах",
  "measure.no_face": "Энд ханын гадаргуу алга",
  "measure.nothing": "Энд хэмжих зүйл алга",
@@ -27,5 +27,10 @@
  "measure.point": "Цэгийн координат",
  "measure.radius": "Радиус ба диаметр",
  "measure.level_zero": "тэг түвшнээс дээш",
- "measure.not_round": "Энд дугуй хэсэг алга"
+ "measure.not_round": "Энд дугуй хэсэг алга",
+ "measure.fixed": "элементүүдийг дагахгүй",
+ "measure.no_volume": "Биет эзэлхүүн хаагаагүй байна",
+ "measure.overlap": "давхцсан хэсгүүд хоёр удаа тоологдсон",
+ "measure.zoom": "Энд томруулах",
+ "measure.copy_table": "Хүснэгтээр хуулах"
 }

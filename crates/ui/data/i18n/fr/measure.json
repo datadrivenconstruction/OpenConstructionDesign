@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "Mesurer l’écart entre faces",
  "cmd.ann.measure_angle": "Mesurer un angle",
  "cmd.ann.measure_area": "Mesurer une surface",
- "hint.measure.first": "Mesure : cliquez sur une face de mur (ou un point) · Échap — quitter",
+ "hint.measure.first": "Mesure : cliquez un point (distance) ou une face de mur (écart, angle, surface) · Échap : quitter",
  "hint.measure.second": "Mesure : cliquez sur la seconde face · Échap — annuler le premier choix",
  "measure.no_face": "Aucune face de mur ici",
  "measure.nothing": "Rien à mesurer ici",
@@ -27,5 +27,10 @@
  "measure.point": "Coordonnées du point",
  "measure.radius": "Rayon et diamètre",
  "measure.level_zero": "au-dessus du niveau zéro",
- "measure.not_round": "Aucune partie ronde ici"
+ "measure.not_round": "Aucune partie ronde ici",
+ "measure.fixed": "ne suit pas les éléments",
+ "measure.no_volume": "Le corps n'enferme aucun volume",
+ "measure.overlap": "les parties qui se chevauchent sont comptées deux fois",
+ "measure.zoom": "Zoomer sur",
+ "measure.copy_table": "Copier en tableau"
 }

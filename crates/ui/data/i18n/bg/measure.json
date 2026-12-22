@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "Измерване на междина между лица",
  "cmd.ann.measure_angle": "Измерване на ъгъл",
  "cmd.ann.measure_area": "Измерване на площ",
- "hint.measure.first": "Измерване: щракнете лице на стена (или точка) · Esc — изход",
+ "hint.measure.first": "Измерване: щракнете точка (разстояние) или стена (просвет, ъгъл, площ) · Esc: изход",
  "hint.measure.second": "Измерване: щракнете второто лице · Esc — отмяна на първия избор",
  "measure.no_face": "Тук няма лице на стена",
  "measure.nothing": "Тук няма какво да се измери",
@@ -27,5 +27,10 @@
  "measure.point": "Координати на точка",
  "measure.radius": "Радиус и диаметър",
  "measure.level_zero": "над нулевото ниво",
- "measure.not_round": "Тук няма кръгла част"
+ "measure.not_round": "Тук няма кръгла част",
+ "measure.fixed": "не следва елементите",
+ "measure.no_volume": "Тялото не затваря обем",
+ "measure.overlap": "припокритите части са броени два пъти",
+ "measure.zoom": "Приближи до",
+ "measure.copy_table": "Копирай като таблица"
 }

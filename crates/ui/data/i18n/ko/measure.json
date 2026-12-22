@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "면 사이 간격 측정",
  "cmd.ann.measure_angle": "각도 측정",
  "cmd.ann.measure_area": "면적 측정",
- "hint.measure.first": "측정: 벽면(또는 점) 클릭 · Esc — 종료",
+ "hint.measure.first": "측정: 점(거리) 또는 벽 면(간격, 각도, 면적)을 클릭 · Esc: 종료",
  "hint.measure.second": "측정: 두 번째 면 클릭 · Esc — 첫 번째 선택 취소",
  "measure.no_face": "여기에 벽면이 없습니다",
  "measure.nothing": "여기에는 측정할 것이 없습니다",
@@ -27,5 +27,10 @@
  "measure.point": "점 좌표",
  "measure.radius": "반지름과 지름",
  "measure.level_zero": "기준 높이 0 위",
- "measure.not_round": "여기에는 둥근 부분이 없습니다"
+ "measure.not_round": "여기에는 둥근 부분이 없습니다",
+ "measure.fixed": "요소를 따라가지 않음",
+ "measure.no_volume": "이 입체는 부피를 감싸지 않습니다",
+ "measure.overlap": "겹치는 부분은 두 번 계산됩니다",
+ "measure.zoom": "확대해 보기",
+ "measure.copy_table": "표로 복사"
 }

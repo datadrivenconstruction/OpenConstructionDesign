@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "วัดช่องว่างระหว่างผิว",
  "cmd.ann.measure_angle": "วัดมุม",
  "cmd.ann.measure_area": "วัดพื้นที่",
- "hint.measure.first": "วัด: คลิกผิวผนัง (หรือจุด) · Esc — ออก",
+ "hint.measure.first": "วัด: คลิกจุด (ระยะ) หรือผิวผนัง (ช่องว่าง มุม พื้นที่) · Esc: ออก",
  "hint.measure.second": "วัด: คลิกผิวที่สอง · Esc — ยกเลิกการเลือกแรก",
  "measure.no_face": "ไม่มีผิวผนังตรงนี้",
  "measure.nothing": "ไม่มีอะไรให้วัดตรงนี้",
@@ -27,5 +27,10 @@
  "measure.point": "พิกัดจุด",
  "measure.radius": "รัศมีและเส้นผ่านศูนย์กลาง",
  "measure.level_zero": "เหนือระดับศูนย์",
- "measure.not_round": "ตรงนี้ไม่มีส่วนที่กลม"
+ "measure.not_round": "ตรงนี้ไม่มีส่วนที่กลม",
+ "measure.fixed": "ไม่เคลื่อนตามองค์ประกอบ",
+ "measure.no_volume": "รูปทรงนี้ไม่ได้ล้อมปริมาตร",
+ "measure.overlap": "ส่วนที่ซ้อนทับกันถูกนับสองครั้ง",
+ "measure.zoom": "ซูมไปที่",
+ "measure.copy_table": "คัดลอกเป็นตาราง"
 }

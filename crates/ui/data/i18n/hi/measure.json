@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "सतहों के बीच अंतर मापें",
  "cmd.ann.measure_angle": "कोण मापें",
  "cmd.ann.measure_area": "क्षेत्रफल मापें",
- "hint.measure.first": "माप: दीवार की सतह (या बिंदु) पर क्लिक करें · Esc — बाहर निकलें",
+ "hint.measure.first": "माप: बिंदु (दूरी) या दीवार की सतह (अंतर, कोण, क्षेत्रफल) पर क्लिक करें · Esc: बाहर",
  "hint.measure.second": "माप: दूसरी सतह पर क्लिक करें · Esc — पहला चयन रद्द करें",
  "measure.no_face": "यहाँ कोई दीवार सतह नहीं",
  "measure.nothing": "यहाँ मापने को कुछ नहीं है",
@@ -27,5 +27,10 @@
  "measure.point": "बिंदु के निर्देशांक",
  "measure.radius": "त्रिज्या और व्यास",
  "measure.level_zero": "शून्य स्तर से ऊपर",
- "measure.not_round": "यहाँ कोई गोल भाग नहीं है"
+ "measure.not_round": "यहाँ कोई गोल भाग नहीं है",
+ "measure.fixed": "तत्वों के साथ नहीं चलता",
+ "measure.no_volume": "यह पिंड कोई आयतन नहीं घेरता",
+ "measure.overlap": "एक-दूसरे पर चढ़े भाग दो बार गिने गए हैं",
+ "measure.zoom": "यहाँ ज़ूम करें",
+ "measure.copy_table": "तालिका के रूप में कॉपी करें"
 }

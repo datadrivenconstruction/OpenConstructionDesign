@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "Medir folga entre faces",
  "cmd.ann.measure_angle": "Medir ângulo",
  "cmd.ann.measure_area": "Medir área",
- "hint.measure.first": "Medir: clique numa face de parede (ou num ponto) · Esc — sair",
+ "hint.measure.first": "Medir: clique num ponto (distância) ou numa face de parede (vão, ângulo, área) · Esc: sair",
  "hint.measure.second": "Medir: clique na segunda face · Esc — cancelar a primeira escolha",
  "measure.no_face": "Sem face de parede aqui",
  "measure.nothing": "Não há nada para medir aqui",
@@ -27,5 +27,10 @@
  "measure.point": "Coordenadas do ponto",
  "measure.radius": "Raio e diâmetro",
  "measure.level_zero": "acima do nível zero",
- "measure.not_round": "Não há parte redonda aqui"
+ "measure.not_round": "Não há parte redonda aqui",
+ "measure.fixed": "não acompanha os elementos",
+ "measure.no_volume": "O corpo não encerra nenhum volume",
+ "measure.overlap": "as partes sobrepostas são contadas duas vezes",
+ "measure.zoom": "Aproximar",
+ "measure.copy_table": "Copiar como tabela"
 }

@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "Măsoară distanța dintre fețe",
  "cmd.ann.measure_angle": "Măsoară unghiul",
  "cmd.ann.measure_area": "Măsoară aria",
- "hint.measure.first": "Măsurare: faceți clic pe fața unui perete (sau pe un punct) · Esc — ieșire",
+ "hint.measure.first": "Măsurare: clic pe un punct (distanță) sau pe o față de perete (gol, unghi, arie) · Esc: ieșire",
  "hint.measure.second": "Măsurare: faceți clic pe a doua față · Esc — anulează prima alegere",
  "measure.no_face": "Nicio față de perete aici",
  "measure.nothing": "Nu există nimic de măsurat aici",
@@ -27,5 +27,10 @@
  "measure.point": "Coordonatele punctului",
  "measure.radius": "Rază și diametru",
  "measure.level_zero": "deasupra nivelului zero",
- "measure.not_round": "Nu există parte rotundă aici"
+ "measure.not_round": "Nu există parte rotundă aici",
+ "measure.fixed": "nu urmărește elementele",
+ "measure.no_volume": "Corpul nu închide niciun volum",
+ "measure.overlap": "părțile suprapuse sunt numărate de două ori",
+ "measure.zoom": "Focalizare pe",
+ "measure.copy_table": "Copiază ca tabel"
 }

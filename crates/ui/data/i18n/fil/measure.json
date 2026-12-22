@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "Sukatin ang puwang sa pagitan ng mga mukha",
  "cmd.ann.measure_angle": "Sukatin ang anggulo",
  "cmd.ann.measure_area": "Sukatin ang lawak",
- "hint.measure.first": "Sukat: i-click ang mukha ng dingding (o punto) · Esc — lumabas",
+ "hint.measure.first": "Sukat: i-click ang punto (distansya) o mukha ng pader (puwang, anggulo, lawak) · Esc: lumabas",
  "hint.measure.second": "Sukat: i-click ang pangalawang mukha · Esc — kanselahin ang unang napili",
  "measure.no_face": "Walang mukha ng dingding dito",
  "measure.nothing": "Walang masusukat dito",
@@ -27,5 +27,10 @@
  "measure.point": "Mga coordinate ng punto",
  "measure.radius": "Radius at diyametro",
  "measure.level_zero": "sa itaas ng antas na sero",
- "measure.not_round": "Walang bilog na bahagi rito"
+ "measure.not_round": "Walang bilog na bahagi rito",
+ "measure.fixed": "hindi sumusunod sa mga elemento",
+ "measure.no_volume": "Walang volume na nakapaloob sa katawan",
+ "measure.overlap": "dalawang beses nabibilang ang magkapatong na bahagi",
+ "measure.zoom": "I-zoom dito",
+ "measure.copy_table": "Kopyahin bilang talahanayan"
 }

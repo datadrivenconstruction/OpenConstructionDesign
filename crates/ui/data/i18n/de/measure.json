@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "Abstand zwischen Flächen messen",
  "cmd.ann.measure_angle": "Winkel messen",
  "cmd.ann.measure_area": "Fläche messen",
- "hint.measure.first": "Messen: Wandfläche (oder Punkt) anklicken · Esc — beenden",
+ "hint.measure.first": "Messen: Punkt (Abstand) oder Wandfläche (Lichtmaß, Winkel, Fläche) anklicken · Esc: beenden",
  "hint.measure.second": "Messen: zweite Fläche anklicken · Esc — erste Auswahl verwerfen",
  "measure.no_face": "Hier keine Wandfläche",
  "measure.nothing": "Hier gibt es nichts zu messen",
@@ -27,5 +27,10 @@
  "measure.point": "Punktkoordinaten",
  "measure.radius": "Radius und Durchmesser",
  "measure.level_zero": "über Höhe null",
- "measure.not_round": "Hier gibt es kein rundes Teil"
+ "measure.not_round": "Hier gibt es kein rundes Teil",
+ "measure.fixed": "folgt den Bauteilen nicht",
+ "measure.no_volume": "Der Körper umschließt kein Volumen",
+ "measure.overlap": "überlappende Teile zählen doppelt",
+ "measure.zoom": "Heranzoomen",
+ "measure.copy_table": "Als Tabelle kopieren"
 }

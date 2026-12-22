@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "מדידת פער בין פנים",
  "cmd.ann.measure_angle": "מדידת זווית",
  "cmd.ann.measure_area": "מדידת שטח",
- "hint.measure.first": "מדידה: לחצו על פני קיר (או נקודה) · Esc — יציאה",
+ "hint.measure.first": "מדידה: לחצו על נקודה (מרחק) או על פאת קיר (מרווח, זווית, שטח) · Esc: יציאה",
  "hint.measure.second": "מדידה: לחצו על הפן השני · Esc — ביטול הבחירה הראשונה",
  "measure.no_face": "אין כאן פני קיר",
  "measure.nothing": "אין כאן מה למדוד",
@@ -27,5 +27,10 @@
  "measure.point": "קואורדינטות הנקודה",
  "measure.radius": "רדיוס וקוטר",
  "measure.level_zero": "מעל מפלס אפס",
- "measure.not_round": "אין כאן חלק עגול"
+ "measure.not_round": "אין כאן חלק עגול",
+ "measure.fixed": "אינו עוקב אחר הרכיבים",
+ "measure.no_volume": "הגוף אינו תוחם נפח",
+ "measure.overlap": "חלקים חופפים נספרים פעמיים",
+ "measure.zoom": "התקרבות אל",
+ "measure.copy_table": "העתקה כטבלה"
 }

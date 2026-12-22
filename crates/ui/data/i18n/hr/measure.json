@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "Izmjeri razmak između ploha",
  "cmd.ann.measure_angle": "Izmjeri kut",
  "cmd.ann.measure_area": "Izmjeri površinu",
- "hint.measure.first": "Mjerenje: kliknite lice zida (ili točku) · Esc — izlaz",
+ "hint.measure.first": "Mjerenje: kliknite točku (udaljenost) ili lice zida (razmak, kut, površina) · Esc: izlaz",
  "hint.measure.second": "Mjerenje: kliknite drugu plohu · Esc — poništi prvi odabir",
  "measure.no_face": "Ovdje nema lica zida",
  "measure.nothing": "Ovdje nema ničega za mjerenje",
@@ -27,5 +27,10 @@
  "measure.point": "Koordinate točke",
  "measure.radius": "Polumjer i promjer",
  "measure.level_zero": "iznad nulte razine",
- "measure.not_round": "Ovdje nema okruglog dijela"
+ "measure.not_round": "Ovdje nema okruglog dijela",
+ "measure.fixed": "ne prati elemente",
+ "measure.no_volume": "Tijelo ne zatvara nikakav volumen",
+ "measure.overlap": "preklopljeni dijelovi broje se dvaput",
+ "measure.zoom": "Zumiraj na",
+ "measure.copy_table": "Kopiraj kao tablicu"
 }

@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "Ukur celah antar muka",
  "cmd.ann.measure_angle": "Ukur sudut",
  "cmd.ann.measure_area": "Ukur luas",
- "hint.measure.first": "Ukur: klik muka dinding (atau titik) · Esc — keluar",
+ "hint.measure.first": "Ukur: klik titik (jarak) atau muka dinding (celah, sudut, luas) · Esc: keluar",
  "hint.measure.second": "Ukur: klik muka kedua · Esc — batalkan pilihan pertama",
  "measure.no_face": "Tidak ada muka dinding di sini",
  "measure.nothing": "Tidak ada yang bisa diukur di sini",
@@ -27,5 +27,10 @@
  "measure.point": "Koordinat titik",
  "measure.radius": "Jari-jari dan diameter",
  "measure.level_zero": "di atas level nol",
- "measure.not_round": "Tidak ada bagian bulat di sini"
+ "measure.not_round": "Tidak ada bagian bulat di sini",
+ "measure.fixed": "tidak mengikuti elemen",
+ "measure.no_volume": "Benda ini tidak melingkupi volume",
+ "measure.overlap": "bagian yang tumpang tindih dihitung dua kali",
+ "measure.zoom": "Perbesar ke",
+ "measure.copy_table": "Salin sebagai tabel"
 }

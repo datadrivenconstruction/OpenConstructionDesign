@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "قياس الفراغ بين وجهين",
  "cmd.ann.measure_angle": "قياس الزاوية",
  "cmd.ann.measure_area": "قياس المساحة",
- "hint.measure.first": "قياس: انقر وجه جدار (أو نقطة) · Esc — خروج",
+ "hint.measure.first": "القياس: انقر نقطة (مسافة) أو وجه جدار (فاصل، زاوية، مساحة) · Esc: خروج",
  "hint.measure.second": "قياس: انقر الوجه الثاني · Esc — إلغاء الاختيار الأول",
  "measure.no_face": "لا يوجد وجه جدار هنا",
  "measure.nothing": "لا يوجد ما يمكن قياسه هنا",
@@ -27,5 +27,10 @@
  "measure.point": "إحداثيات النقطة",
  "measure.radius": "نصف القطر والقطر",
  "measure.level_zero": "فوق المنسوب صفر",
- "measure.not_round": "لا يوجد جزء دائري هنا"
+ "measure.not_round": "لا يوجد جزء دائري هنا",
+ "measure.fixed": "لا يتبع العناصر",
+ "measure.no_volume": "الجسم لا يحصر أي حجم",
+ "measure.overlap": "الأجزاء المتداخلة محسوبة مرتين",
+ "measure.zoom": "تكبير إلى",
+ "measure.copy_table": "نسخ كجدول"
 }

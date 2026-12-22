@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "Đo khe hở giữa các mặt",
  "cmd.ann.measure_angle": "Đo góc",
  "cmd.ann.measure_area": "Đo diện tích",
- "hint.measure.first": "Đo: nhấp vào mặt tường (hoặc một điểm) · Esc — thoát",
+ "hint.measure.first": "Đo: bấm một điểm (khoảng cách) hoặc mặt tường (khe hở, góc, diện tích) · Esc: thoát",
  "hint.measure.second": "Đo: nhấp vào mặt thứ hai · Esc — hủy lựa chọn đầu",
  "measure.no_face": "Không có mặt tường ở đây",
  "measure.nothing": "Không có gì để đo ở đây",
@@ -27,5 +27,10 @@
  "measure.point": "Tọa độ điểm",
  "measure.radius": "Bán kính và đường kính",
  "measure.level_zero": "trên cao độ không",
- "measure.not_round": "Không có phần tròn ở đây"
+ "measure.not_round": "Không có phần tròn ở đây",
+ "measure.fixed": "không đi theo cấu kiện",
+ "measure.no_volume": "Vật thể không bao thể tích nào",
+ "measure.overlap": "phần chồng lấn được tính hai lần",
+ "measure.zoom": "Phóng tới",
+ "measure.copy_table": "Sao chép dạng bảng"
 }

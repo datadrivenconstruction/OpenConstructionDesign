@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "Změřit mezeru mezi plochami",
  "cmd.ann.measure_angle": "Změřit úhel",
  "cmd.ann.measure_area": "Změřit plochu",
- "hint.measure.first": "Měření: klikněte na líc stěny (nebo bod) · Esc — konec",
+ "hint.measure.first": "Měření: klikněte na bod (vzdálenost) nebo líc stěny (mezera, úhel, plocha) · Esc: konec",
  "hint.measure.second": "Měření: klikněte na druhý líc · Esc — zrušit první výběr",
  "measure.no_face": "Zde není líc stěny",
  "measure.nothing": "Tady není co měřit",
@@ -27,5 +27,10 @@
  "measure.point": "Souřadnice bodu",
  "measure.radius": "Poloměr a průměr",
  "measure.level_zero": "nad nulovou úrovní",
- "measure.not_round": "Tady není žádná kruhová část"
+ "measure.not_round": "Tady není žádná kruhová část",
+ "measure.fixed": "nesleduje prvky",
+ "measure.no_volume": "Těleso neuzavírá žádný objem",
+ "measure.overlap": "překrývající se části jsou započteny dvakrát",
+ "measure.zoom": "Přiblížit na",
+ "measure.copy_table": "Kopírovat jako tabulku"
 }

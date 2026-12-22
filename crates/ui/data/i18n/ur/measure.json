@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "رخوں کے درمیان خلا ناپیں",
  "cmd.ann.measure_angle": "زاویہ ناپیں",
  "cmd.ann.measure_area": "رقبہ ناپیں",
- "hint.measure.first": "پیمائش: دیوار کے رخ (یا نقطے) پر کلک کریں · Esc — باہر نکلیں",
+ "hint.measure.first": "پیمائش: نقطہ (فاصلہ) یا دیوار کا رخ (خلا، زاویہ، رقبہ) کلک کریں · Esc: باہر",
  "hint.measure.second": "پیمائش: دوسرے رخ پر کلک کریں · Esc — پہلا انتخاب منسوخ کریں",
  "measure.no_face": "یہاں دیوار کا رخ نہیں",
  "measure.nothing": "یہاں ناپنے کو کچھ نہیں",
@@ -27,5 +27,10 @@
  "measure.point": "نقطے کے نقاط",
  "measure.radius": "نصف قطر اور قطر",
  "measure.level_zero": "صفر سطح سے اوپر",
- "measure.not_round": "یہاں کوئی گول حصہ نہیں"
+ "measure.not_round": "یہاں کوئی گول حصہ نہیں",
+ "measure.fixed": "عناصر کے ساتھ نہیں چلتا",
+ "measure.no_volume": "جسم کوئی حجم نہیں گھیرتا",
+ "measure.overlap": "ایک دوسرے پر چڑھے حصے دو بار گنے گئے ہیں",
+ "measure.zoom": "یہاں زوم کریں",
+ "measure.copy_table": "جدول کی صورت میں کاپی کریں"
 }

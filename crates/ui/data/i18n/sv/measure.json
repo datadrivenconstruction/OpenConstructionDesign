@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "Mät mellanrum mellan ytor",
  "cmd.ann.measure_angle": "Mät vinkel",
  "cmd.ann.measure_area": "Mät area",
- "hint.measure.first": "Mät: klicka på en väggyta (eller en punkt) · Esc — avsluta",
+ "hint.measure.first": "Mät: klicka en punkt (avstånd) eller en väggyta (mellanrum, vinkel, area) · Esc: avsluta",
  "hint.measure.second": "Mät: klicka på den andra ytan · Esc — avbryt det första valet",
  "measure.no_face": "Ingen väggyta här",
  "measure.nothing": "Det finns inget att mäta här",
@@ -27,5 +27,10 @@
  "measure.point": "Punktens koordinater",
  "measure.radius": "Radie och diameter",
  "measure.level_zero": "över nollnivån",
- "measure.not_round": "Det finns ingen rund del här"
+ "measure.not_round": "Det finns ingen rund del här",
+ "measure.fixed": "följer inte elementen",
+ "measure.no_volume": "Kroppen omsluter ingen volym",
+ "measure.overlap": "överlappande delar räknas två gånger",
+ "measure.zoom": "Zooma till",
+ "measure.copy_table": "Kopiera som tabell"
 }

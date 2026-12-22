@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "Mål mellemrum mellem flader",
  "cmd.ann.measure_angle": "Mål vinkel",
  "cmd.ann.measure_area": "Mål areal",
- "hint.measure.first": "Mål: klik på en vægflade (eller et punkt) · Esc — afslut",
+ "hint.measure.first": "Mål: klik et punkt (afstand) eller en vægflade (mellemrum, vinkel, areal) · Esc: afslut",
  "hint.measure.second": "Mål: klik på den anden flade · Esc — annuller det første valg",
  "measure.no_face": "Ingen vægflade her",
  "measure.nothing": "Der er intet at måle her",
@@ -27,5 +27,10 @@
  "measure.point": "Punktets koordinater",
  "measure.radius": "Radius og diameter",
  "measure.level_zero": "over kote nul",
- "measure.not_round": "Der er ingen rund del her"
+ "measure.not_round": "Der er ingen rund del her",
+ "measure.fixed": "følger ikke elementerne",
+ "measure.no_volume": "Legemet omslutter intet rumfang",
+ "measure.overlap": "overlappende dele tælles to gange",
+ "measure.zoom": "Zoom til",
+ "measure.copy_table": "Kopiér som tabel"
 }

@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "اندازه‌گیری فاصله بین وجوه",
  "cmd.ann.measure_angle": "اندازه‌گیری زاویه",
  "cmd.ann.measure_area": "اندازه‌گیری مساحت",
- "hint.measure.first": "اندازه‌گیری: روی وجه دیوار (یا یک نقطه) کلیک کنید · Esc — خروج",
+ "hint.measure.first": "اندازه‌گیری: روی یک نقطه (فاصله) یا وجه دیوار (شکاف، زاویه، مساحت) کلیک کنید · Esc: خروج",
  "hint.measure.second": "اندازه‌گیری: روی وجه دوم کلیک کنید · Esc — لغو انتخاب اول",
  "measure.no_face": "اینجا وجه دیواری نیست",
  "measure.nothing": "اینجا چیزی برای اندازه‌گیری نیست",
@@ -27,5 +27,10 @@
  "measure.point": "مختصات نقطه",
  "measure.radius": "شعاع و قطر",
  "measure.level_zero": "بالای تراز صفر",
- "measure.not_round": "اینجا بخش گردی وجود ندارد"
+ "measure.not_round": "اینجا بخش گردی وجود ندارد",
+ "measure.fixed": "از اجزا پیروی نمی‌کند",
+ "measure.no_volume": "این جسم حجمی در بر نمی‌گیرد",
+ "measure.overlap": "بخش‌های هم‌پوشان دو بار شمرده شده‌اند",
+ "measure.zoom": "بزرگ‌نمایی روی آن",
+ "measure.copy_table": "کپی به صورت جدول"
 }

@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "Mõõda vahet pindade vahel",
  "cmd.ann.measure_angle": "Mõõda nurka",
  "cmd.ann.measure_area": "Mõõda pindala",
- "hint.measure.first": "Mõõtmine: klõpsa seina pinnal (või punktil) · Esc — välju",
+ "hint.measure.first": "Mõõtmine: klõpsa punkti (kaugus) või seina tahku (vahe, nurk, pindala) · Esc: välju",
  "hint.measure.second": "Mõõtmine: klõpsa teisel pinnal · Esc — tühista esimene valik",
  "measure.no_face": "Siin pole seina pinda",
  "measure.nothing": "Siin pole midagi mõõta",
@@ -27,5 +27,10 @@
  "measure.point": "Punkti koordinaadid",
  "measure.radius": "Raadius ja läbimõõt",
  "measure.level_zero": "nullkõrgusest kõrgemal",
- "measure.not_round": "Siin pole ümarat osa"
+ "measure.not_round": "Siin pole ümarat osa",
+ "measure.fixed": "ei järgi elemente",
+ "measure.no_volume": "Keha ei piira ruumala",
+ "measure.overlap": "kattuvad osad on loetud kaks korda",
+ "measure.zoom": "Suumi juurde",
+ "measure.copy_table": "Kopeeri tabelina"
 }

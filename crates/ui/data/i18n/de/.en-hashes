@@ -2520,7 +2520,7 @@
 "help_sample.supply_s1": "dc2dda29",
 "hint.copy.first": "eb1826d8",
 "hint.copy.second": "f077acd3",
-"hint.measure.first": "70e03758",
+"hint.measure.first": "0c450eb9",
 "hint.measure.second": "2649ec4e",
 "hint.mirror.pick": "8e945f2e",
 "hint.mirror.second": "db12796f",
@@ -3450,5 +3450,10 @@
  "measure.point": "178454ec",
  "measure.radius": "fe2d8892",
  "measure.level_zero": "8e01b6fd",
- "measure.not_round": "92a19b35"
+ "measure.not_round": "92a19b35",
+ "measure.fixed": "72911c9e",
+ "measure.no_volume": "dd0f5de4",
+ "measure.overlap": "1e82b990",
+ "measure.zoom": "466de5e7",
+ "measure.copy_table": "523f3ab6"
 }

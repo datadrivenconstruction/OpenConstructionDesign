@@ -1,5 +1,5 @@
 {
  "cmd.e3d.measure.area": "Área / perímetro de una cara o recinto",
- "hint.measure.first": "Medir: haz clic en una cara de muro (o un punto) · Esc · salir",
+ "hint.measure.first": "Medir: haz clic en un punto (distancia) o en una cara de muro (hueco, ángulo, área) · Esc: salir",
  "hint.measure.second": "Medir: haz clic en la segunda cara · Esc · cancelar la primera selección"
 }

@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "Измерить просвет между гранями",
  "cmd.ann.measure_angle": "Измерить угол",
  "cmd.ann.measure_area": "Измерить площадь",
- "hint.measure.first": "Измерение: щёлкните грань стены (или точку) · Esc — выход",
+ "hint.measure.first": "Измерение: щёлкните точку (расстояние) или грань стены (просвет, угол, площадь) · Esc: выход",
  "hint.measure.second": "Измерение: щёлкните вторую грань · Esc — отменить первый выбор",
  "measure.no_face": "Здесь нет грани стены",
  "measure.nothing": "Здесь нечего измерять",
@@ -27,5 +27,10 @@
  "measure.point": "Координаты точки",
  "measure.radius": "Радиус и диаметр",
  "measure.level_zero": "над нулевой отметкой",
- "measure.not_round": "Здесь нет круглой части"
+ "measure.not_round": "Здесь нет круглой части",
+ "measure.fixed": "не следует за элементами",
+ "measure.no_volume": "Тело не охватывает объёма",
+ "measure.overlap": "пересекающиеся части учтены дважды",
+ "measure.zoom": "Приблизить",
+ "measure.copy_table": "Копировать таблицей"
 }

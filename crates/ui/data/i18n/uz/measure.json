@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "Yuzalar orasidagi oraliqni o'lchash",
  "cmd.ann.measure_angle": "Burchakni o'lchash",
  "cmd.ann.measure_area": "Maydonni o'lchash",
- "hint.measure.first": "O'lchash: devor yuzini (yoki nuqtani) bosing · Esc — chiqish",
+ "hint.measure.first": "O'lchash: nuqtani (masofa) yoki devor yuzini (oraliq, burchak, yuza) bosing · Esc: chiqish",
  "hint.measure.second": "O'lchash: ikkinchi yuzani bosing · Esc — birinchi tanlovni bekor qilish",
  "measure.no_face": "Bu yerda devor yuzi yo'q",
  "measure.nothing": "Bu yerda o'lchaydigan narsa yo'q",
@@ -27,5 +27,10 @@
  "measure.point": "Nuqta koordinatalari",
  "measure.radius": "Radius va diametr",
  "measure.level_zero": "nol sathidan yuqorida",
- "measure.not_round": "Bu yerda dumaloq qism yo'q"
+ "measure.not_round": "Bu yerda dumaloq qism yo'q",
+ "measure.fixed": "elementlarga ergashmaydi",
+ "measure.no_volume": "Jism hajmni o'rab olmagan",
+ "measure.overlap": "ustma-ust qismlar ikki marta hisoblangan",
+ "measure.zoom": "Shunga yaqinlashtirish",
+ "measure.copy_table": "Jadval sifatida nusxalash"
 }

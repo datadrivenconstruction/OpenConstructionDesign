@@ -2,7 +2,7 @@
  "cmd.e3d.measure.gap": "Vão entre faces",
  "cmd.e3d.measure.area": "Área / perímetro de uma face ou ambiente",
  "cmd.ann.measure_gap": "Medir vão entre faces",
- "hint.measure.first": "Medir: clique em uma face de parede (ou em um ponto) · Esc — sair",
+ "hint.measure.first": "Medir: clique em um ponto (distância) ou em uma face de parede (vão, ângulo, área) · Esc: sair",
  "hint.measure.second": "Medir: clique na segunda face · Esc — cancelar a primeira seleção",
  "measure.no_face": "Nenhuma face de parede aqui",
  "measure.nothing": "Não há nada para medir aqui",
@@ -16,5 +16,10 @@
  "measure.point": "Coordenadas do ponto",
  "measure.radius": "Raio e diâmetro",
  "measure.level_zero": "acima do nível zero",
- "measure.not_round": "Não há parte redonda aqui"
+ "measure.not_round": "Não há parte redonda aqui",
+ "measure.fixed": "não acompanha os elementos",
+ "measure.no_volume": "O corpo não encerra nenhum volume",
+ "measure.overlap": "as partes sobrepostas são contadas duas vezes",
+ "measure.zoom": "Aproximar",
+ "measure.copy_table": "Copiar como tabela"
 }

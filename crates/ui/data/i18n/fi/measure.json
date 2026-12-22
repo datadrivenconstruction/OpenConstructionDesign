@@ -13,7 +13,7 @@
  "cmd.ann.measure_gap": "Mittaa pintojen väli",
  "cmd.ann.measure_angle": "Mittaa kulma",
  "cmd.ann.measure_area": "Mittaa pinta-ala",
- "hint.measure.first": "Mittaa: napsauta seinän pintaa (tai pistettä) · Esc · poistu",
+ "hint.measure.first": "Mittaus: napsauta pistettä (etäisyys) tai seinän pintaa (väli, kulma, ala) · Esc: poistu",
  "hint.measure.second": "Mittaa: napsauta toista pintaa · Esc · peruuta ensimmäinen valinta",
  "measure.no_face": "Tässä ei ole seinän pintaa",
  "measure.nothing": "Tässä ei ole mitattavaa",
@@ -27,5 +27,10 @@
  "measure.point": "Pisteen koordinaatit",
  "measure.radius": "Säde ja halkaisija",
  "measure.level_zero": "nollatason yläpuolella",
- "measure.not_round": "Tässä ei ole pyöreää osaa"
+ "measure.not_round": "Tässä ei ole pyöreää osaa",
+ "measure.fixed": "ei seuraa osia",
+ "measure.no_volume": "Kappale ei sulje sisäänsä tilavuutta",
+ "measure.overlap": "päällekkäiset osat lasketaan kahdesti",
+ "measure.zoom": "Tarkenna kohteeseen",
+ "measure.copy_table": "Kopioi taulukkona"
 }
