@@ -149,8 +149,7 @@ pub fn create_schedule(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
     let word = a["cat"].as_str().ok_or("cat must be text")?;
     let cat = super::ui::consent::schedule_cat(word)
         .ok_or_else(|| super::ui::consent::no_schedule(word))?;
-    let en = schedule::build_in(&c.ed, cat, false);
-    let ru = schedule::build_in(&c.ed, cat, true);
+    let (en, ru) = schedule::build_pair(&c.ed, cat);
     let preset = preset_of(&en, &ru, a)?;
     let units = c.ed.tool.units;
     let laid = preset.lay(&en, units);
@@ -175,19 +174,6 @@ pub fn create_schedule(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
             let mut o = json!({"col": col.key, "header": schedule::header(col, units)});
             if let Some(x) = sum {
                 o["total"] = json!(fmt::num(schedule::export_num(x, col.kind, units)));
-                // a blank cell is skipped by the sum: the total then covers only the rows that have a value
-                let blank: Vec<i64> = laid
-                    .ord
-                    .iter()
-                    .map(|&i| &en.rows[i as usize])
-                    .filter(|r| matches!(&r.vals[j], schedule::Val::T(t) if !t.starts_with('#')))
-                    .map(|r| r.id)
-                    .collect();
-                if !blank.is_empty() {
-                    let n = laid.ord.len();
-                    o["partial"] = json!(format!("partial: {} of {} rows have a value; the total leaves out the others", n - blank.len(), n));
-                    o["rows_without_value"] = json!(blank.iter().take(20).collect::<Vec<_>>());
-                }
             }
             if let Some(a) = &a {
                 o["stats"] = stats(col, a);
@@ -221,56 +207,14 @@ pub fn create_schedule(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
     };
     c.send(FromWorker::ScheduleMade(Box::new(made)));
     let mut o = Out::new(c.max_chars);
-    let scope = level_scope(&c.ed, cat, en.rows.len());
     o.put("status", &json!("ready"));
     o.put("rows", &json!(rows));
     o.put("of", &json!(en.rows.len()));
-    o.put("scope", &scope);
-    // the wall table has two face areas; the reply says which one a total is
-    if cat == schedule::Cat::Walls && (preset.columns.is_empty() || preset.columns.iter().any(|k| k == "side")) {
-        o.put("note", &json!("side is the gross face (length x height); net is the face less its openings: quote net for finishes and say which one a figure is"));
-    }
     o.put("group_by", &json!(preset.group));
     o.put("groups", &json!(heads.len()));
-    // a heading reads "Column: value", about as long as 25 label characters
-    o.list_capped("group_list", &heads, MAX_HEADS * 25);
+    o.list_capped("group_list", &heads, MAX_HEADS);
     o.list("totals", &sums);
     Ok(o.finish().into())
-}
-
-/// What a schedule card covers: the schedule panel shows one level, the current one. The rows of
-/// every level are counted too, so a reply never passes one level's count off as the model's.
-fn level_scope(ed: &crate::editor::Editor, cat: schedule::Cat, here: usize) -> J {
-    use schedule::Cat as C;
-    let name = |id: i64| ed.levels().into_iter().find(|l| l.0 == id).map(|l| fmt::text(&l.1)).unwrap_or_else(|| id.to_string());
-    let mut o = json!({"covers": "level", "level": name(ed.level)});
-    // The editor caches the current level only, so the other levels are counted in the model.
-    let sql = match cat {
-        C::Walls => "SELECT level, COUNT(*) FROM wall GROUP BY level",
-        C::Doors => "SELECT w.level, COUNT(*) FROM opening o JOIN wall w ON w.id=o.wall WHERE o.kind='door' GROUP BY w.level",
-        C::Windows => "SELECT w.level, COUNT(*) FROM opening o JOIN wall w ON w.id=o.wall WHERE o.kind='window' GROUP BY w.level",
-        C::Slabs => "SELECT level, COUNT(*) FROM slab GROUP BY level",
-        C::Rooms => "SELECT level, COUNT(*) FROM room GROUP BY level",
-        _ => {
-            o["note"] = json!("this schedule lists the current level only, as the schedule panel does; other levels are not counted here, read them with schedule (same cat)");
-            return o;
-        }
-    };
-    let per: Vec<(i64, usize)> = ed
-        .model
-        .sql()
-        .prepare(sql)
-        .and_then(|mut st| st.query_map([], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as usize)))?.collect())
-        .unwrap_or_default();
-    let all = per.iter().map(|p| p.1).sum::<usize>().max(here);
-    o["in_model"] = json!(all);
-    if all > here {
-        o["by_level"] = J::Object(per.iter().map(|(l, n)| (name(*l), json!(n))).collect());
-        o["note"] = json!(format!(
-            "this schedule lists the current level only ({here} of {all} in the model), as the schedule panel does; say so, or read every level with schedule (same cat), or switch level and call create_schedule again"
-        ));
-    }
-    o
 }
 
 #[cfg(test)]

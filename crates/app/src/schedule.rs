@@ -9,7 +9,6 @@ pub mod formula;
 pub mod group;
 pub mod multi;
 pub mod multi_ui;
-pub mod recipes;
 pub mod ui;
 pub mod views;
 pub mod xlsx_in;
@@ -104,10 +103,6 @@ impl Cat {
     /// The tab is always shown (others only if the level has elements).
     pub fn basic(self) -> bool {
         self.index() < 7
-    }
-    /// The table lists the elements of one level; terrain, grids and reference planes have none.
-    pub fn of_level(self) -> bool {
-        !matches!(self, Cat::Topography | Cat::Grids | Cat::RefPlanes)
     }
     /// Model table of rows (phases, project parameters); panels have no row of their own.
     pub fn table(self) -> Option<&'static str> {
@@ -435,6 +430,73 @@ pub fn build_building_in(ed: &Editor, cat: Cat, lang: Lang) -> Table {
     build_scoped(ed, cat, lang, true)
 }
 
+/// The columns of the categories whose rows do not depend on the language (only titles do).
+fn base_cols(cat: Cat, lang: Lang) -> Option<Vec<Col>> {
+    use Edit as E;
+    use Kind as K;
+    Some(match cat {
+        Cat::Walls => vec![
+            col("id", tl(lang, "sched.col.id"), K::Int, E::No),
+            col("type", tl(lang, "sched.col.type"), K::Text, E::Choice),
+            col("len", tl(lang, "sched.col.length"), K::Len, E::Num),
+            col("h", tl(lang, "sched.col.height"), K::Len, E::Num),
+            col("th", tl(lang, "sched.col.thickness"), K::Len, E::No),
+            col("plan", tl(lang, "sched.col.plan_area"), K::Area, E::No),
+            col("side", tl(lang, "sched.col.side_area"), K::Area, E::No),
+            col("vol", tl(lang, "sched.col.volume"), K::Vol, E::No),
+            col("ops", tl(lang, "sched.col.openings"), K::Int, E::No),
+        ],
+        Cat::Doors | Cat::Windows => vec![
+            col("id", tl(lang, "sched.col.id"), K::Int, E::No),
+            col("mark", tl(lang, "sched.col.mark"), K::Text, E::No),
+            col("wall", tl(lang, "sched.col.wall"), K::Int, E::No),
+            col("w", tl(lang, "sched.col.width"), K::Len, E::Num),
+            col("h", tl(lang, "sched.col.height"), K::Len, E::Num),
+            col("sill", tl(lang, "sched.col.sill"), K::Len, E::Num),
+            col("area", tl(lang, "sched.col.opening_area"), K::Area, E::No),
+            col("along", tl(lang, "sched.col.along"), K::Len, E::No),
+        ],
+        Cat::Slabs => vec![
+            col("id", tl(lang, "sched.col.id"), K::Int, E::No),
+            col("th", tl(lang, "sched.col.thickness"), K::Len, E::No),
+            col("top", tl(lang, "sched.col.top_offset"), K::Len, E::No),
+            col("slope", tl(lang, "sched.col.slope"), K::Pct, E::Num),
+            col("area", tl(lang, "sched.col.plan_area"), K::Area, E::No),
+            col("surf", tl(lang, "sched.col.surface"), K::Area, E::No),
+            col("vol", tl(lang, "sched.col.volume"), K::Vol, E::No),
+        ],
+        Cat::Rooms => vec![
+            col("id", tl(lang, "sched.col.id"), K::Int, E::No),
+            col("number", tl(lang, "sched.col.number"), K::Text, E::Text),
+            col("name", tl(lang, "sched.col.name"), K::Text, E::Text),
+            col("h", tl(lang, "sched.col.height"), K::Len, E::Num),
+            col("area", tl(lang, "sched.col.area"), K::Area, E::No),
+            col("per", tl(lang, "sched.col.perimeter"), K::Len, E::No),
+            col("vol", tl(lang, "sched.col.volume"), K::Vol, E::No),
+        ],
+        _ => return None,
+    })
+}
+
+/// The English and the Russian table (the AI tools match column words in both), built once:
+/// where only the titles differ the Russian one is the English rows with Russian headers;
+/// phases, parameters and the other categories carry language in their cells and build twice.
+pub fn build_pair(ed: &Editor, cat: Cat) -> (Table, Table) {
+    let en = build_in(ed, cat, false);
+    if let Some(base) = base_cols(cat, Lang::Ru) {
+        if en.phases.is_empty() && en.cols.len() == base.len() {
+            let mut ru = en.clone();
+            for (c, mut b) in ru.cols.iter_mut().zip(base) {
+                b.choices = std::mem::take(&mut c.choices);
+                *c = b;
+            }
+            return (en, ru);
+        }
+    }
+    let ru = build_in(ed, cat, true);
+    (en, ru)
+}
+
 fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
     use Edit as E;
     use Kind as K;
@@ -442,27 +504,21 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
     let mut rows = vec![];
     match cat {
         Cat::Walls => {
-            cols = vec![
-                col("id", tl(lang, "sched.col.id"), K::Int, E::No),
-                col("type", tl(lang, "sched.col.type"), K::Text, E::Choice),
-                col("len", tl(lang, "sched.col.length"), K::Len, E::Num),
-                col("h", tl(lang, "sched.col.height"), K::Len, E::Num),
-                col("th", tl(lang, "sched.col.thickness"), K::Len, E::No),
-                col("plan", tl(lang, "sched.col.plan_area"), K::Area, E::No),
-                col("side", tl(lang, "sched.col.side_area"), K::Area, E::No),
-                col("vol", tl(lang, "sched.col.volume"), K::Vol, E::No),
-                col("kg", tl(lang, "sched.col.weight"), K::Mass, E::No),
-                col("ops", tl(lang, "sched.col.openings"), K::Int, E::No),
-                col("net", tl(lang, "dset.area.col.net"), K::Area, E::No),
-            ];
+            cols = base_cols(cat, lang).expect("walls have base columns");
             cols[1].choices = ed.types.iter().map(|t| t.name.clone()).collect();
-            let mass = ed.wall_masses();
-            // the side face less its openings: the area a finish or a paint is bought by
-            let faces = ed.model.wall_face_areas().unwrap_or_default();
+            // host id / type id lookups once, not a scan of all openings and types per wall
+            let mut by_type = std::collections::HashMap::with_capacity(ed.types.len());
+            for ty in &ed.types {
+                by_type.entry(ty.id).or_insert(ty); // the first of equal ids, as `find` took it
+            }
+            let mut ops_of: std::collections::HashMap<i64, usize> = std::collections::HashMap::new();
+            for o in &ed.openings {
+                *ops_of.entry(o.wall).or_insert(0) += 1;
+            }
             for w in &ed.walls {
-                let ty = ed.types.iter().find(|t| t.id == w.wall_type);
+                let ty = by_type.get(&w.wall_type).copied();
                 let len = wall_length(w);
-                let ops = ed.openings.iter().filter(|o| o.wall == w.id).count();
+                let ops = ops_of.get(&w.id).copied().unwrap_or(0);
                 rows.push(Row {
                     sel: Some(Sel::Wall(w.id)),
                     id: w.id,
@@ -476,24 +532,13 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
                         n(w.plan_area),
                         n(len * w.height),
                         n(w.volume),
-                        mass.get(&w.id).map_or(t(String::new()), |m| n(m.kg)),
                         n(ops as f64),
-                        n(faces.get(&w.id).map_or(len * w.height, |f| f.net)),
                     ],
                 });
             }
         }
         Cat::Doors | Cat::Windows => {
-            cols = vec![
-                col("id", tl(lang, "sched.col.id"), K::Int, E::No),
-                col("mark", tl(lang, "sched.col.mark"), K::Text, E::No),
-                col("wall", tl(lang, "sched.col.wall"), K::Int, E::No),
-                col("w", tl(lang, "sched.col.width"), K::Len, E::Num),
-                col("h", tl(lang, "sched.col.height"), K::Len, E::Num),
-                col("sill", tl(lang, "sched.col.sill"), K::Len, E::Num),
-                col("area", tl(lang, "sched.col.opening_area"), K::Area, E::No),
-                col("along", tl(lang, "sched.col.along"), K::Len, E::No),
-            ];
+            cols = base_cols(cat, lang).expect("openings have base columns");
             let door = cat == Cat::Doors;
             let every;
             let openings = if building {
@@ -591,15 +636,7 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
             }
         }
         Cat::Slabs => {
-            cols = vec![
-                col("id", tl(lang, "sched.col.id"), K::Int, E::No),
-                col("th", tl(lang, "sched.col.thickness"), K::Len, E::No),
-                col("top", tl(lang, "sched.col.top_offset"), K::Len, E::No),
-                col("slope", tl(lang, "sched.col.slope"), K::Pct, E::Num),
-                col("area", tl(lang, "sched.col.plan_area"), K::Area, E::No),
-                col("surf", tl(lang, "sched.col.surface"), K::Area, E::No),
-                col("vol", tl(lang, "sched.col.volume"), K::Vol, E::No),
-            ];
+            cols = base_cols(cat, lang).expect("slabs have base columns");
             for s in &ed.slabs {
                 rows.push(Row {
                     sel: Some(Sel::Slab(s.id)),
@@ -618,21 +655,11 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
             }
         }
         Cat::Rooms => {
-            cols = vec![
-                col("id", tl(lang, "sched.col.id"), K::Int, E::No),
-                col("number", tl(lang, "sched.col.number"), K::Text, E::Text),
-                col("name", tl(lang, "sched.col.name"), K::Text, E::Text),
-                col("h", tl(lang, "sched.col.height"), K::Len, E::Num),
-                col("area", tl(lang, "sched.col.net_area"), K::Area, E::No),
-                col("per", tl(lang, "sched.col.perimeter"), K::Len, E::No),
-                col("vol", tl(lang, "sched.col.volume"), K::Vol, E::No),
-                col("use", tl(lang, "sched.col.use"), K::Text, E::No),
-            ];
+            cols = base_cols(cat, lang).expect("rooms have base columns");
             let db = ed.model.sql();
             let got = db
                 .prepare(
-                    "SELECT r.id, r.number, r.name, r.height, q.area, q.perimeter, q.volume, \
-                     COALESCE((SELECT p.value FROM prop p WHERE p.kind='room' AND p.ref=r.id AND p.key='RoomKind'), '') \
+                    "SELECT r.id, r.number, r.name, r.height, q.area, q.perimeter, q.volume \
                      FROM room r LEFT JOIN room_qty q ON q.room=r.id \
                      WHERE ?2 OR r.level=?1 \
                      ORDER BY (SELECT elevation FROM level l WHERE l.id=r.level), r.id",
@@ -647,12 +674,11 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
                             r.get::<_, Option<f64>>(4)?,
                             r.get::<_, Option<f64>>(5)?,
                             r.get::<_, Option<f64>>(6)?,
-                            r.get::<_, String>(7).unwrap_or_default(),
                         ))
                     })?
                     .collect::<Result<Vec<_>, _>>()
                 });
-            for (id, num, name, h, a, p, v, kind) in got.unwrap_or_default() {
+            for (id, num, name, h, a, p, v) in got.unwrap_or_default() {
                 rows.push(Row {
                     sel: Some(Sel::Room(id)),
                     id,
@@ -665,7 +691,6 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
                         n(a.unwrap_or(0.0)),
                         n(p.unwrap_or(0.0)),
                         n(v.unwrap_or(0.0)),
-                        t(kind),
                     ],
                 });
             }
@@ -993,18 +1018,11 @@ pub fn order(tb: &Table, filters: &[String], sort: Option<(usize, bool)>, u: Uni
 /// Integer reference columns (number, wall, curtain wall): not quantities, not summed.
 const REFS: [&str; 3] = ["id", "wall", "cw"];
 
-/// Sizes and offsets of one element: a sum of widths, heights or thicknesses says nothing, unlike
-/// a sum of lengths, perimeters, areas or volumes.
-const SIZES: [&str; 9] = ["h", "th", "w", "sill", "along", "top", "base", "riser", "tread"];
-
-fn additive(c: &Col) -> bool {
-    c.kind.summed() && !REFS.contains(&c.key.as_str()) && !(c.kind == Kind::Len && SIZES.contains(&c.key.as_str()))
-}
-
 /// Sum of column `j` over `rows`: `None` if the column is not additive; NaN if a value
 /// is a formula error ("#..."), so the total shows "#" rather than a sum that omits it.
 pub fn sum_col(tb: &Table, rows: &[u32], j: usize) -> Option<f64> {
-    if !additive(&tb.cols[j]) {
+    let c = &tb.cols[j];
+    if !c.kind.summed() || REFS.contains(&c.key.as_str()) {
         return None;
     }
     let mut s = 0.0;
@@ -1065,54 +1083,6 @@ pub fn agg_col(tb: &Table, rows: &[u32], j: usize) -> Option<Agg> {
 /// [`agg_col`] of every column over the visible rows.
 pub fn aggs(tb: &Table, ord: &[u32]) -> Vec<Option<Agg>> {
     (0..tb.cols.len()).map(|j| agg_col(tb, ord, j)).collect()
-}
-
-/// A sum that leaves rows out: their cell in an additive column is blank (a bar whose material
-/// has no density has no weight), so the total covers `n` of `m` rows.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Partial {
-    pub n: usize,
-    pub m: usize,
-    /// Ids of the rows without a value.
-    pub ids: Vec<i64>,
-}
-
-impl Partial {
-    /// The total as shown: `9 812.5 (3 of 4)`.
-    pub fn label(&self, total: &str) -> String {
-        crate::tr(
-            "sch.partial_total",
-            &[("total", total), ("n", &self.n.to_string()), ("m", &self.m.to_string())],
-        )
-    }
-
-    /// Tooltip or cell note: names the rows left out (the first twenty).
-    pub fn tip(&self) -> String {
-        let mut ids: Vec<String> = self.ids.iter().take(20).map(i64::to_string).collect();
-        if self.ids.len() > 20 {
-            ids.push("...".into());
-        }
-        crate::tr(
-            "sch.partial_tip",
-            &[("n", &self.n.to_string()), ("m", &self.m.to_string()), ("rows", &ids.join(", "))],
-        )
-    }
-}
-
-/// [`Partial`] of column `j` over `rows`; `None` for a column that is not summed or has no blank.
-/// With no value at all it is `0 of m`: a bare 0 would read as a measured quantity.
-pub fn partial(tb: &Table, rows: &[u32], j: usize) -> Option<Partial> {
-    let c = &tb.cols[j];
-    if !additive(c) {
-        return None;
-    }
-    let ids: Vec<i64> = rows
-        .iter()
-        .map(|&i| &tb.rows[i as usize])
-        .filter(|r| matches!(&r.vals[j], Val::T(t) if !t.starts_with('#')))
-        .map(|r| r.id)
-        .collect();
-    (!ids.is_empty()).then(|| Partial { n: rows.len() - ids.len(), m: rows.len(), ids })
 }
 
 /// Totals over visible rows: sums of additive columns; `None` if not summable.
@@ -1245,10 +1215,7 @@ fn export_book(
         .enumerate()
         .map(|(p, &j)| match tot[j] {
             Some(x) if x.is_nan() => C::Text("#".into()),
-            Some(x) => match partial(tb, rows, j) {
-                Some(pt) => C::Partial(export_num(x, tb.cols[j].kind, u), pt.tip()),
-                None => C::Subtotal(109, export_num(x, tb.cols[j].kind, u)),
-            },
+            Some(x) => C::Subtotal(109, export_num(x, tb.cols[j].kind, u)),
             None if p == 0 => {
                 let lab = crate::tr("sch.total", &[("n", "\u{1f}")]);
                 let (pre, post) = lab.split_once('\u{1f}').unwrap_or((&lab, ""));
@@ -1265,16 +1232,13 @@ fn export_book(
             group::Line::Head { depth, text, n } => L::Head {
                 text: format!("{}{text} \u{b7} {n}", "  ".repeat(*depth as usize)),
             },
-            group::Line::Sub { depth, tot, n, common, part, .. } => L::Sub {
+            group::Line::Sub { depth, tot, n, common, .. } => L::Sub {
                 cells: cols
                     .iter()
                     .enumerate()
                     .map(|(p, &j)| match tot.get(j).copied().flatten() {
                         Some(x) if x.is_nan() => C::Text("#".into()),
-                        Some(x) => match part.get(j).and_then(Option::as_ref) {
-                            Some(pt) => C::Partial(export_num(x, tb.cols[j].kind, u), pt.tip()),
-                            None => C::Subtotal(109, export_num(x, tb.cols[j].kind, u)),
-                        },
+                        Some(x) => C::Subtotal(109, export_num(x, tb.cols[j].kind, u)),
                         None if p == 0 => {
                             let lab = crate::tr("sch.group_total", &[("n", &n.to_string())]);
                             C::Text(format!("{}{lab}", "  ".repeat(*depth as usize)))
@@ -1436,86 +1400,6 @@ mod tests {
     }
 
     #[test]
-    fn rooms_table_shows_the_use_kind_and_names_the_net_area() {
-        let mut e = Editor::new_in_memory().unwrap();
-        room(&mut e);
-        let id = e
-            .model
-            .add_room(&ddc_model::RoomSpec { level: e.level, name: "R".into(), number: "1".into(), point: (3.0, 2.0), height: 3.0 })
-            .unwrap();
-        e.model.set_prop("room", id, "RoomKind", Some((rusqlite::types::Value::Text("office".into()), ""))).unwrap();
-        e.reload().unwrap();
-        let tb = build_in(&e, Cat::Rooms, Lang::En);
-        let kind = tb.cols.iter().position(|c| c.key == "use").expect("use column");
-        let row = tb.rows.iter().find(|r| r.id == id).expect("the room row");
-        assert!(matches!(&row.vals[kind], Val::T(k) if k == "office"), "{:?}", row.vals);
-        let area = tb.cols.iter().find(|c| c.key == "area").unwrap();
-        assert!(area.title.to_lowercase().contains("net"), "{}", area.title);
-    }
-
-    #[test]
-    fn walls_table_weight_column_sums_layer_mass() {
-        let mut e = Editor::new_in_memory().unwrap();
-        room(&mut e);
-        let mats: Vec<String> = {
-            let mut q = e.model.sql().prepare("SELECT DISTINCT material FROM wall_qty").unwrap();
-            q.query_map([], |r| r.get(0)).unwrap().flatten().collect()
-        };
-        for name in &mats {
-            let mut s = e.model.material(name).unwrap().spec;
-            s.density = Some(2000.0);
-            e.model.set_material(name, &s).unwrap();
-        }
-        let tb = build_in(&e, Cat::Walls, Lang::En);
-        let kg = tb.cols.iter().position(|c| c.key == "kg").expect("weight column");
-        let vol = tb.cols.iter().position(|c| c.key == "vol").unwrap();
-        assert_eq!(tb.cols[kg].kind, Kind::Mass);
-        for r in &tb.rows {
-            let (Val::N(m), Val::N(v)) = (&r.vals[kg], &r.vals[vol]) else { panic!("{:?}", r.vals) };
-            assert!((m - v * 2000.0).abs() < 1e-6, "{m} != {v} x 2000");
-        }
-        let tot = totals(&tb, &order(&tb, &[], None, Units::Metric));
-        assert!((tot[kg].unwrap() - e.total_volume() * 2000.0).abs() < 1e-6);
-    }
-
-    #[test]
-    fn a_raft_schedule_has_a_weight_column_from_its_parts() {
-        let mut e = Editor::new_in_memory().unwrap();
-        let l = e.model.add_level("L0", 0.0).unwrap();
-        e.level = l;
-        let raft = e
-            .model
-            .add_raft(&ddc_model::RaftSpec {
-                level: l,
-                ring: vec![(0.0, 0.0), (6.0, 0.0), (6.0, 5.0), (0.0, 5.0)],
-                thickness: 0.4,
-                edge_width: 0.0,
-                edge_depth: 0.0,
-                top_offset: 0.0,
-                material: "Concrete".into(),
-            })
-            .unwrap();
-        let mut s = e.model.material("Concrete").unwrap().spec;
-        s.density = Some(2400.0);
-        e.model.set_material("Concrete", &s).unwrap();
-        e.reload().unwrap();
-        let tb = build_in(&e, Cat::Rafts, Lang::En);
-        let kg = tb.cols.iter().position(|c| c.key == "kg").expect("weight column");
-        let vol = tb.cols.iter().position(|c| c.key == "vol").unwrap();
-        let r = tb.rows.iter().find(|r| r.id == raft).expect("the raft row");
-        let (Val::N(m), Val::N(v)) = (&r.vals[kg], &r.vals[vol]) else { panic!("{:?}", r.vals) };
-        assert!(*v > 11.0 && (m - v * 2400.0).abs() < 1e-6, "{m} kg for {v} m3");
-        // a material without a density leaves the cell blank, not zero
-        let mut s = e.model.material("Concrete").unwrap().spec;
-        s.density = None;
-        e.model.set_material("Concrete", &s).unwrap();
-        e.reload().unwrap();
-        let tb = build_in(&e, Cat::Rafts, Lang::En);
-        let r = tb.rows.iter().find(|r| r.id == raft).unwrap();
-        assert!(matches!(&r.vals[kg], Val::T(t) if t.is_empty()), "{:?}", r.vals);
-    }
-
-    #[test]
     fn walls_table_edit_sort_filter_totals_undo() {
         crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut e = Editor::new_in_memory().unwrap();
@@ -1532,10 +1416,6 @@ mod tests {
         assert_eq!(order(&tb, &f, None, Units::Metric).len(), 2);
         let tot = totals(&tb, &order(&tb, &[], None, Units::Metric));
         assert!((tot[len].unwrap() - 20.0).abs() < 1e-9);
-        // heights and thicknesses are sizes of one wall: no sum of them
-        for k in ["h", "th"] {
-            assert_eq!(tot[tb.cols.iter().position(|c| c.key == k).unwrap()], None, "{k}");
-        }
         // length edit: a single operation, Ctrl+Z reverts it
         let r = ord[0] as usize;
         apply_edit(&mut e, &tb, r, len, "7 000");
@@ -2076,3 +1956,7 @@ mod tests {
         assert!(agg_col(&t, &[0, 1, 2], 1).unwrap().err);
     }
 }
+
+#[cfg(test)]
+#[path = "schedule/fast_tests.rs"]
+mod fast_tests;
