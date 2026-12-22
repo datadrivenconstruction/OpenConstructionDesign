@@ -474,12 +474,10 @@ impl Sum {
 
 /// [`Model::content_hash`] of a database on its own connection (checksum key `content_checksum2`).
 pub(crate) fn content_hash_db(db: &rusqlite::Connection) -> Result<u64, Error> {
-    let s = tables::load(db, &[])?;
-    let names = s
-        .tables
+    let own = tables::content_names(db)?;
+    let names = own
         .iter()
-        .map(|t| t.name.as_str())
-        .chain(s.children.iter().map(|c| c.spec.table))
+        .map(String::as_str)
         .chain(["merge_peer", "merge_map", "view_phase", "view_option", "calc_settings"]);
     let mut h = Sum(0xcbf2_9ce4_8422_2325);
     for n in names {

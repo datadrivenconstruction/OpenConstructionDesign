@@ -92,14 +92,38 @@ fn field_boundaries_and_lengths_are_part_of_the_hash() {
         .unwrap();
     }
     assert_ne!(content_hash_db(&a.db).unwrap(), content_hash_db(&b.db).unwrap());
-    // 0.0 and -0.0 are different stored bits
+    // 0.0 and -0.0 are different stored bits only in a column without numeric affinity:
+    // `meta.value` is INTEGER and stores both as 0, `prop.value` has no type and keeps the sign
     let z = Model::open(":memory:").unwrap();
+    let stored = || z.db.query_row("SELECT value FROM prop WHERE key = 'note'", [], |r| r.get::<_, f64>(0)).unwrap();
     let h0 = content_hash_db(&z.db).unwrap();
-    z.db.execute("INSERT INTO meta(key, value) VALUES('note', 0.0)", []).unwrap();
+    z.db.execute("INSERT INTO prop(kind, ref, key, value, unit) VALUES('wall', 1, 'note', 0.0, '')", []).unwrap();
+    assert_eq!(stored().to_bits(), 0.0f64.to_bits());
     let h1 = content_hash_db(&z.db).unwrap();
-    z.db.execute("UPDATE meta SET value = -0.0 WHERE key = 'note'", []).unwrap();
+    z.db.execute("UPDATE prop SET value = -0.0 WHERE key = 'note'", []).unwrap();
+    assert_eq!(stored().to_bits(), (-0.0f64).to_bits(), "the column keeps the sign");
     let h2 = content_hash_db(&z.db).unwrap();
     assert!(h0 != h1 && h1 != h2);
+    z.db.execute("UPDATE prop SET value = 0.0 WHERE key = 'note'", []).unwrap();
+    assert_eq!(content_hash_db(&z.db).unwrap(), h1, "only the value moved the hash");
+    let m = Model::open(":memory:").unwrap();
+    let m0 = content_hash_db(&m.db).unwrap();
+    m.db.execute("INSERT INTO meta(key, value) VALUES('note', 1)", []).unwrap();
+    let m1 = content_hash_db(&m.db).unwrap();
+    m.db.execute("UPDATE meta SET value = 2 WHERE key = 'note'", []).unwrap();
+    let m2 = content_hash_db(&m.db).unwrap();
+    assert!(m0 != m1 && m1 != m2);
+}
+
+#[test]
+fn the_hash_walks_the_tables_a_merge_compares() {
+    let m = Model::open(":memory:").unwrap();
+    let s = tables::load(&m.db, &[]).unwrap();
+    let mut want: Vec<String> = s.tables.iter().map(|t| t.name.clone()).collect();
+    want.extend(s.children.iter().map(|c| c.spec.table.to_string()));
+    want.sort();
+    assert!(want.iter().any(|n| n == "mesh") && want.iter().any(|n| n == "prop"));
+    assert_eq!(tables::content_names(&m.db).unwrap(), want);
 }
 
 #[test]
