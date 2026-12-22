@@ -3,6 +3,11 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.1
+
+- Linked models now show their stairs, railings and ramps in 3D; a plan shows what its cut plane goes through.
+- The clash check of a link covers these and also roofs and solids, so its counts can rise; the list gives the clashes by kind of linked element.
+
 ## 2.1.0 (2026-12-22)
 
 ### Site and surroundings

@@ -778,6 +778,18 @@ fn every_element_kind_arrives_from_a_link() {
     });
 }
 
+/// What the app installs at start is in the list a link load connects by itself.
+#[test]
+fn every_installed_3d_provider_is_in_the_connect_list() {
+    use crate::edit3d::scene3d;
+    let _app = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    let connected = scene3d::connected();
+    scene3d::each(|p| {
+        let skip = p.key().starts_with("test_") || bodies::NO_BODY.iter().any(|n| n.0 == p.key());
+        assert!(skip || connected.contains(&p.key()), "3D provider {} is not in scene3d::connect", p.key());
+    });
+}
+
 /// Bodies the scene draws on every level, or both as a body and from its table, come once.
 #[test]
 fn a_linked_body_is_not_doubled() {
@@ -786,20 +798,20 @@ fn a_linked_body_is_not_doubled() {
         assert!(c.ed.levels().len() > 1);
         let d = load::build(take(&mut c.ed)).unwrap();
         let e = d.elems.iter().find(|e| e.kind == table && e.id == c.id).unwrap();
-        let mut tris: Vec<_> = e
-            .body
-            .tri
-            .iter()
-            .map(|t| {
-                let mut t = t.map(|i| e.body.pos[i as usize].map(|v| (v * 1e4).round() as i64));
-                t.sort();
-                t
-            })
-            .collect();
-        let n = tris.len();
-        tris.sort();
-        tris.dedup();
-        assert_eq!(tris.len(), n, "{table} has triangles twice");
+        let tris = |e: &load::Elem| -> Vec<[[i64; 3]; 3]> {
+            let at = |i: u32| e.body.pos[i as usize].map(|v| (v * 1e4).round() as i64);
+            let mut all: Vec<_> = e.body.tri.iter().map(|t| t.map(at)).collect();
+            all.iter_mut().for_each(|t| t.sort());
+            all.sort();
+            all
+        };
+        let own = tris(e);
+        let mut once = own.clone();
+        once.dedup();
+        assert_eq!(once.len(), own.len(), "{table} has triangles twice");
+        // nor again among the bodies without a name
+        let other = d.elems.iter().filter(|e| e.kind == "join").flat_map(tris);
+        assert_eq!(other.filter(|t| own.binary_search(t).is_ok()).count(), 0, "{table} is also in a filler");
     }
 }
 
@@ -817,13 +829,22 @@ fn a_linked_stair_clashes_and_the_list_names_its_kind() {
     let mut ed = Editor::new_in_memory().unwrap();
     walls(&mut ed, &[((lo[0] - 1.0, mid[1]), (hi[0] + 1.0, mid[1])), ((mid[0], lo[1] - 1.0), (mid[0], hi[1] + 1.0))]);
     let (items, host) = clash::host_bodies_in(&mut ed, None).unwrap();
-    let rows = clash::run(&items, &host, &d.elems, &Transform::default());
-    assert!(rows.iter().any(|r| r.kind == "stair" && r.id == stair.id));
+    let found = clash::run(&items, &host, &d.elems, &Transform::default());
+    assert!(found.rows.iter().any(|r| r.kind == "stair" && r.id == stair.id));
     let a = EditorApp::new(ed, None, "test".into());
     let t = |k: &str| a.sh.cat.t(k);
-    let text = by_kind(&rows, &t);
-    let n = rows.iter().filter(|r| r.kind == "stair").count();
+    let text = by_kind(&found, &t);
+    let n = found.rows.iter().filter(|r| r.kind == "stair").count();
     assert!(text.contains(&format!("{} {n}", t("elem.stair.one"))), "{text}");
+    // a cut list keeps the counts of every pair
+    let cut = clash::check(&items, &host, &d.elems, &Transform::default(), 1, None).unwrap();
+    assert_eq!(cut.rows, found.rows[..1]);
+    assert!(found.total() > 1);
+    assert_eq!(cut.kinds, found.kinds);
+    let stop = crate::jobs::Progress::new();
+    stop.cancel();
+    let r = clash::check(&items, &host, &d.elems, &Transform::default(), 1, Some(&stop));
+    assert_eq!(r, Err(crate::jobs::CANCELLED.to_string()));
     // no kind shows its code name
     let kinds = crate::elem::FAMILIES.iter().map(|f| f.table);
     for k in kinds.chain(["join", "freeform", "panel_system", "shell_elem", "roof_edge", "struct_rest"]) {
@@ -841,16 +862,114 @@ fn building_a_link_counts_levels_and_stops() {
     let cancel = Arc::new(AtomicBool::new(false));
     let mut seen = vec![];
     let d = load::load(&src, "ifc", None, None, &cancel, &mut |p, d, n| seen.push((p, d, n))).unwrap();
-    let n = d.levels as u64 + 1;
+    let n = d.levels as u64 + bodies::PARTS;
     let want: Vec<_> = (0..n).map(|i| (load::Phase::Bodies, i, n)).collect();
     assert!(seen.ends_with(&want), "{seen:?}");
-    let stop = cancel.clone();
-    let mut steps = 0;
-    let r = load::load(&src, "ifc", None, None, &cancel, &mut |p, _, _| {
-        steps += u32::from(p == load::Phase::Bodies);
-        stop.store(true, std::sync::atomic::Ordering::Relaxed);
-    });
-    assert!(r.is_err());
-    assert!(steps <= 1, "{steps} levels were built after the cancel");
+    let relaxed = std::sync::atomic::Ordering::Relaxed;
+    let cached = load::CacheUse { dir: dir.join("c"), rehash: false };
+    for at in 0..n {
+        cancel.store(false, relaxed);
+        let (stop, mut last) = (cancel.clone(), None);
+        let r = load::load(&src, "ifc", None, Some(&cached), &cancel, &mut |p, d, _| {
+            if p == load::Phase::Bodies {
+                last = Some(d);
+                stop.store(d == at, relaxed);
+            }
+        });
+        assert!(r.is_err(), "step {at}");
+        assert_eq!(last, Some(at), "nothing is built after the cancel");
+        let key = cache::Key { hash: cache::content_hash(&cached.dir, &src, false).unwrap(), importer: cache::importer("ifc", None) };
+        assert!(cache::read(&cached.dir, &key).is_none(), "a cancelled load left a cache at step {at}");
+    }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Lowest point of a body over a plan point.
+fn underside(b: &Body, x: f64, y: f64) -> f64 {
+    let mut low = f64::INFINITY;
+    for t in &b.tri {
+        let [p, q, r] = t.map(|i| b.pos[i as usize]);
+        let area = (q[0] - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (q[1] - p[1]);
+        if area.abs() < 1e-9 {
+            continue;
+        }
+        let u = ((x - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (y - p[1])) / area;
+        let v = ((q[0] - p[0]) * (y - p[1]) - (x - p[0]) * (q[1] - p[1])) / area;
+        if u >= -1e-9 && v >= -1e-9 && u + v <= 1.0 + 1e-9 {
+            low = low.min(p[2] + u * (q[2] - p[2]) + v * (r[2] - p[2]));
+        }
+    }
+    low
+}
+
+fn low(b: &Body, k: usize) -> f64 {
+    b.pos.iter().map(|p| p[k]).fold(f64::INFINITY, f64::min)
+}
+
+fn high(b: &Body, k: usize) -> f64 {
+    b.pos.iter().map(|p| p[k]).fold(f64::NEG_INFINITY, f64::max)
+}
+
+/// A linked column and stair standing on a slab of the project are no clash; sunk into it they are.
+#[test]
+fn a_linked_column_and_stair_on_a_slab_clash_only_when_sunk() {
+    for kind in ["col", "stair"] {
+        let mut c = crate::elem::matrix::ctx(kind);
+        let d = load::build(take(&mut c.ed)).unwrap();
+        let e = d.elems.iter().find(|e| e.kind == kind && e.id == c.id).unwrap();
+        let (x, y) = ((low(&e.body, 0) - 1.0, high(&e.body, 0) + 1.0), (low(&e.body, 1) - 1.0, high(&e.body, 1) + 1.0));
+        for (sunk, want) in [(0.0, false), (0.15, true)] {
+            let mut ed = Editor::new_in_memory().unwrap();
+            let layer = ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+            let slab_type = ed.model.add_slab_type("Joint", &[layer]).unwrap();
+            ed.model
+                .add_slab(&ddc_model::SlabSpec {
+                    level: ed.level,
+                    slab_type,
+                    offset: low(&e.body, 2) + sunk,
+                    outer: vec![(x.0, y.0), (x.1, y.0), (x.1, y.1), (x.0, y.1)],
+                    holes: vec![],
+                })
+                .unwrap();
+            let (items, host) = clash::host_bodies_in(&mut ed, None).unwrap();
+            assert!(!host.is_empty());
+            let found = clash::run(&items, &host, &d.elems, &Transform::default());
+            let hit = found.rows.iter().any(|r| r.kind == kind && r.id == e.id);
+            assert_eq!(hit, want, "{kind} {sunk} m into the slab");
+        }
+    }
+}
+
+/// A wall of the project ending 2 mm under the slope of a linked roof is no clash, though their
+/// boxes overlap; a wall running into the roof is.
+#[test]
+fn a_linked_roof_on_a_wall_clashes_only_when_the_wall_runs_into_it() {
+    let (mut ed, _, roof) = crate::roof_edge_tools::tests::with_roof();
+    let d = load::build(take(&mut ed)).unwrap();
+    let e = d.elems.iter().find(|e| e.kind == "roof" && e.id == roof).unwrap();
+    let wall = |height: f64| {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let wall_type = ed.current_type().unwrap().id;
+        let spec = ddc_model::WallSpec {
+            a: (3.0, 0.3),
+            b: (7.0, 0.3),
+            level: ed.level,
+            base_offset: 0.0,
+            height,
+            wall_type,
+            offset0: None,
+        };
+        ed.model.add_wall(&spec).unwrap();
+        clash::host_bodies_in(&mut ed, None).unwrap()
+    };
+    // the roof falls towards y = 0: its underside is lowest over the outer face of the wall
+    let (_, one) = wall(1.0);
+    let top = underside(&e.body, 5.1, low(&one[0], 1)) - low(&one[0], 2);
+    assert!(top.is_finite() && top > 1.0, "{top}");
+    for (height, want) in [(top - 0.002, false), (top + 0.1, true)] {
+        let (items, host) = wall(height);
+        assert!(high(&host[0], 2) > low(&e.body, 2), "the boxes overlap");
+        let found = clash::run(&items, &host, &d.elems, &Transform::default());
+        assert_eq!(found.kinds.contains_key("roof"), want, "a wall {height} m high");
+    }
 }

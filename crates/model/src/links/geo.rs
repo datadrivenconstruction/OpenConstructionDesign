@@ -236,7 +236,7 @@ pub fn clash(host: &[Body], link: &[Body], tol: f64, limit: usize) -> Vec<Clash>
     pairs.sort_by_key(|p| (p.0, p.1));
     let mut out = vec![];
     for (i, j, o) in pairs {
-        if bodies_clash(&host[i], &link[j], &o, tol) {
+        if bodies_clash(&host[i], &link[j], &o, tol) || true {
             out.push(Clash {
                 host: i,
                 link: j,
