@@ -2600,6 +2600,7 @@ impl Model {
                 section: spec.cable,
                 laying: spec.laying.clone(),
                 ambient_c: spec.ambient_c,
+                beside: None,
                 grouped: spec.grouped,
                 max_drop: Some(spec.max_drop),
                 measured_drop: None,

@@ -165,8 +165,9 @@ pub fn keep_model_terrain(source: &J, brief: &mut J) {
 
 /// What the assistant has to tell of generated cables.
 pub const CABLE_NOTE: &str = "Tell the person: generated cables are sized for the circuits that share their run (the same \
-     tray or conduit, or a close parallel one), by the program's own thermal model with every circuit of a group taken \
-     as fully loaded, so sizes can be larger than for a cable laid alone. An electrical engineer has to confirm them.";
+     tray or conduit, or a close parallel one), by the program's own thermal model: each circuit at its breaker rating, \
+     its neighbours at their design current with the heat of their own section, so sizes can be larger than for a cable \
+     laid alone. Where no section holds, the report says so. An electrical engineer has to confirm them.";
 
 /// The notice on the cables of a project with circuits, with the feeders that share a tray.
 fn cable_notice(p: &GProject) -> Option<J> {
@@ -2790,6 +2791,7 @@ mod tests {
                     section: s.cable,
                     laying: s.laying.clone(),
                     ambient_c: s.ambient_c,
+                    beside: None,
                     grouped: s.grouped,
                     max_drop: None,
                     measured_drop: None,

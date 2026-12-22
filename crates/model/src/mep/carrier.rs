@@ -125,6 +125,7 @@ fn feeder(m: &Model, load: f64) -> Result<FeederCables, Error> {
         section: spec.cable,
         laying: spec.laying,
         ambient_c: spec.ambient_c,
+        beside: None,
         grouped: 1,
         max_drop: None,
         measured_drop: None,

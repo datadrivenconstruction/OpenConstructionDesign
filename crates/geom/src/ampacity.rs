@@ -28,6 +28,9 @@
 use std::f64::consts::PI;
 use std::fmt;
 
+/// Bound of the neighbours' heat in equivalent circuits, far past what any cable holds.
+const MOST_EQUIVALENT: f64 = 1000.0;
+
 /// Highest steady temperature of PVC insulation, C.
 pub const CONDUCTOR_C: f64 = 70.0;
 /// A colder place counts as this warm: it is warmer in another season.
@@ -211,8 +214,12 @@ fn bundle(n: f64, k: f64) -> f64 {
 
 /// Heat one circuit may give off, W/m.
 fn heat(c: &Cable, ambient: f64) -> f64 {
+    heat_of(c, f64::from(c.grouped), ambient)
+}
+
+/// `heat` with `g` equal circuits side by side, not only whole ones.
+fn heat_of(c: &Cable, g: f64, ambient: f64) -> f64 {
     let n = f64::from(c.loaded);
-    let g = f64::from(c.grouped);
     let (d, di) = core(c.section);
     // per watt of the circuit; the inner half of the insulation of a core is of no use
     let insulation = 2.0 * wall(di, d, K_PVC) / n;
@@ -246,9 +253,10 @@ fn heat(c: &Cable, ambient: f64) -> f64 {
     match c.laying {
         Laying::Ground => {
             // the middle cable of a row that touches: its own rise and that of every neighbour
-            let row: f64 = (1..c.grouped)
-                .map(|j| (2.0 * DEPTH / (f64::from(j.div_ceil(2)) * outer)).ln())
-                .sum();
+            let near = |j: u32| (2.0 * DEPTH / (f64::from(j.div_ceil(2)) * outer)).ln().max(0.0);
+            let whole = g.floor() as u32;
+            // part of one more neighbour, part of its rise
+            let row: f64 = (1..whole).map(near).sum::<f64>() + (g - g.floor()) * near(whole);
             let soil = ((4.0 * DEPTH / outer).ln() + row) / (2.0 * PI * K_SOIL);
             (CONDUCTOR_C - ambient) / (insulation + sheath + soil)
         }
@@ -297,6 +305,27 @@ pub fn current(c: &Cable) -> Result<f64, Outside> {
     Ok((q / (f64::from(c.loaded) * resistance(c))).sqrt())
 }
 
+/// Heat, W/m, of the loaded conductors of the circuit at `amps`.
+pub fn loss(c: &Cable, amps: f64) -> f64 {
+    f64::from(c.loaded) * resistance(c) * amps * amps
+}
+
+/// Continuous current of the circuit before rounding, A, while the circuits beside it
+/// give off `watts` W/m. They count as that heat in circuits of this cable at `rated` A, each with
+/// its own conductors: neighbours as warm as this one give the current of that many side by side.
+pub fn current_beside(c: &Cable, rated: f64, watts: f64) -> Result<f64, Outside> {
+    current(c)?;
+    let own = loss(c, rated);
+    let more = if own > 0.0 && watts > 0.0 { (watts / own).min(MOST_EQUIVALENT) } else { 0.0 };
+    let q = heat_of(c, f64::from(c.grouped) + more, c.ambient_c.max(COLDEST_C));
+    Ok((q / (f64::from(c.loaded) * resistance(c))).sqrt())
+}
+
+/// `current_beside` in whole amperes, rounded down.
+pub fn amps_beside(c: &Cable, rated: f64, watts: f64) -> Result<f64, Outside> {
+    current_beside(c, rated, watts).map(f64::floor)
+}
+
 /// Continuous current of the circuit, whole amperes, rounded down.
 pub fn amps(c: &Cable) -> Result<f64, Outside> {
     current(c).map(f64::floor)
@@ -320,6 +349,25 @@ mod tests {
             ambient_c: 30.0,
             grouped: 1,
         }
+    }
+
+    #[test]
+    fn neighbours_count_by_their_heat() {
+        for c in all() {
+            let rated = amps(&c).unwrap();
+            let same = |n: u32| amps_beside(&c, rated, f64::from(n - 1) * loss(&c, rated)).unwrap();
+            assert_eq!(same(1), rated, "{c:?}");
+            assert_eq!(same(6), amps(&Cable { grouped: 6, ..c }).unwrap(), "{c:?}");
+        }
+    }
+
+    #[test]
+    fn a_thick_neighbour_heats_a_thin_cable_by_its_own_section() {
+        let thin = cable(2.5, 2, Laying::Surface);
+        let thick = cable(70.0, 3, Laying::Surface);
+        let thick_beside = amps_beside(&thin, 16.0, loss(&thick, 150.0)).unwrap();
+        // a loaded feeder gives off more than a second circuit as thin as this one
+        assert!(thick_beside < amps(&Cable { grouped: 2, ..thin }).unwrap(), "{thick_beside}");
     }
 
     fn all() -> impl Iterator<Item = Cable> {

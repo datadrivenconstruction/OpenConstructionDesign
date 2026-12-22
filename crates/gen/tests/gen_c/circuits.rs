@@ -42,6 +42,14 @@ fn iz(section: f64, c: &GCircuit) -> f64 {
     amps(&Cable { metal: Metal::Copper, section, loaded, laying, ambient_c: 30.0, grouped: 1 }).unwrap()
 }
 
+/// `iz` beside the circuits sharing the run of `c`, which holds its breaker.
+fn iz_in_its_run(section: f64, c: &GCircuit) -> f64 {
+    use ddc_geom::ampacity::{Cable, Laying, Metal};
+    let laying = if c.use_ == CircuitUse::Feeder { Laying::Surface } else { Laying::Conduit };
+    let loaded = if c.poles > 1 { 3 } else { 2 };
+    ddc_geom::cable_group::amps(&Cable { metal: Metal::Copper, section, loaded, laying, ambient_c: 30.0, grouped: 1 }, c.breaker, &c.together).unwrap()
+}
+
 /// The figures per typology: boards, circuits, cable sections of the final circuits and of the
 /// feeders, worst drop, rooms and devices left without power.
 #[test]
@@ -243,7 +251,7 @@ fn sections_step_up_only_for_the_drop() {
         for c in &sv.circuits {
             let feeder = c.use_ == CircuitUse::Feeder;
             let light = matches!(c.use_, CircuitUse::Lighting | CircuitUse::Emergency);
-            let least = sections.iter().copied().find(|s| *s >= if light { 1.5 } else { 2.5 } && iz(*s, c) >= c.breaker).unwrap();
+            let least = sections.iter().copied().find(|s| *s >= if light { 1.5 } else { 2.5 } && iz_in_its_run(*s, c) >= c.breaker).unwrap();
             assert!(c.section >= least, "{t}: {} {} below its breaker", c.name, c.cable());
             if c.section > least {
                 let down = sections.iter().copied().filter(|s| *s < c.section).last().unwrap();

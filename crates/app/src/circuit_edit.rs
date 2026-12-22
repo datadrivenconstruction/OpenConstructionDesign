@@ -588,6 +588,8 @@ fn form(
             let text = cat.tf("ce.assume.shared", &[("circuits", &n)]);
             ui.add(egui::Label::new(RichText::new(text).color(th.sem().text_secondary)).wrap());
         } else if let Some(k) = alone(&d.spec) {
+            // nothing is known about the company of a cable that has no route
+            let k = if row.report.length > 0.0 { k } else { "ce.assume.unrouted" };
             ui.add(egui::Label::new(RichText::new(cat.t(k)).color(th.sem().text_secondary)).wrap());
         }
         num(ui, cx, "breaker", &cat.t("ce.f.breaker"), &mut d.spec.breaker, 0, (1.0, 6300.0), "A");

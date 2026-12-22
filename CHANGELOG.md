@@ -6,7 +6,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 ## 2.1.1
 
 ### Electrical
-- Generated and planned circuits are now sized for the circuits that share their tray or conduit, or run close beside them, by the program's own thermal model with every circuit of a group taken as fully loaded. **Cable sizes of regenerated buildings can grow**, often by several steps where many circuits leave a board in one tray. The circuit check counts the same groups; cables you chose stay, and the finding names the size they need. An electrical engineer has to confirm the results.
+- Generated and planned circuits are now sized for the circuits that share their tray or conduit, or run close beside them, by the program's own thermal model each circuit at its breaker rating and its neighbours by the heat of their own section at their design current. **Cable sizes of regenerated buildings can grow** where many circuits leave a board in one tray. The circuit check counts the same groups; cables you chose stay, and the finding names the size that would hold, or says that none does. An electrical engineer has to confirm the results.
 
 ## 2.1.0 (2026-12-22)
 

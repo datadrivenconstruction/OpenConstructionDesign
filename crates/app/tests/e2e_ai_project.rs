@@ -310,7 +310,7 @@ fn the_answer_says_the_cables_are_sized_for_shared_runs() {
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     let cables = &parsed(&results[0].0)["project"]["cables"];
     let note = cables["note"].as_str().expect("the notice is in the answer");
-    for part in ["share their run", "fully loaded", "electrical engineer has to confirm"] {
+    for part in ["share their run", "at their design current", "electrical engineer has to confirm"] {
         assert!(note.contains(part), "{part}: {note}");
     }
     // the riser takes the feeders of the three upper storeys

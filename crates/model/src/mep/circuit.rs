@@ -134,6 +134,8 @@ pub struct CircuitSpec {
     pub rcd: String,
     /// Cable designation, as NYM-J 3x2.5; empty: by the cross-section alone.
     pub cable_type: String,
+    /// Set by `as_routed` on the copy it judges a circuit by; never stored.
+    pub beside: Option<Together>,
     pub devices: Vec<CircuitDevice>,
     /// Cable path drawn in 3D, piece by piece; apart from the carrier network it lies in.
     pub trace: Vec<CableTrace>,
@@ -169,6 +171,7 @@ impl CircuitSpec {
             grouped: 1,
             rcd: String::new(),
             cable_type: String::new(),
+            beside: None,
             devices,
             trace: vec![],
         }
@@ -312,6 +315,7 @@ pub(super) fn input(
         laying: s.laying.clone(),
         ambient_c: s.ambient_c,
         grouped: s.grouped,
+        beside: s.beside,
         max_drop: Some(s.max_drop),
         measured_drop,
     }
@@ -415,6 +419,7 @@ fn spec_of(r: &rusqlite::Row) -> rusqlite::Result<(i64, CircuitSpec)> {
             },
             rcd: r.get(17)?,
             cable_type: r.get(18)?,
+            beside: None,
             devices: vec![],
             trace: vec![],
         },
@@ -811,7 +816,7 @@ impl Model {
     }
 
     /// Load of one device connector, W: the circuit's value or the family's.
-    fn device_load(&self, d: &CircuitDevice) -> Result<f64, Error> {
+    pub(super) fn device_load(&self, d: &CircuitDevice) -> Result<f64, Error> {
         match d.load {
             Some(l) => Ok(l),
             None => self.mep_port_flow(d.comp, &d.connector),
