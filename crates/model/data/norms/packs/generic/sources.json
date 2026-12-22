@@ -15,6 +15,42 @@
    "edition": "2026.12",
    "licence": "own",
    "verified": null
+  },
+  {
+   "id": "open-adb2",
+   "title": "England: Approved Document B, volume 2 (fire safety)",
+   "publisher": "UK government",
+   "url": "https://assets.publishing.service.gov.uk/media/6aa3bb7492e72b8ac437f145/AD_B2_2026.pdf",
+   "edition": "2019 edition with amendments to 2026",
+   "licence": "ogl",
+   "verified": "2026-12-22"
+  },
+  {
+   "id": "open-cte-si",
+   "title": "Spain: Technical Building Code, basic document DB-SI (fire safety)",
+   "publisher": "Spanish government",
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
+   "edition": "consolidated text",
+   "licence": "public-law",
+   "verified": "2026-12-22"
+  },
+  {
+   "id": "open-ct-fr",
+   "title": "France: Labour Code, regulations on workplaces",
+   "publisher": "French Republic",
+   "url": "https://code.travail.gouv.fr/code-du-travail/r4216-8",
+   "edition": "in force since 2008-05-01",
+   "licence": "open",
+   "verified": "2026-12-22"
+  },
+  {
+   "id": "open-baybo",
+   "title": "Bavaria: state building act BayBO",
+   "publisher": "Free State of Bavaria",
+   "url": "https://www.gesetze-bayern.de/Content/Document/BayBO-34",
+   "edition": "text read 2026-12-22",
+   "licence": "public-law",
+   "verified": "2026-12-22"
   }
  ]
 }

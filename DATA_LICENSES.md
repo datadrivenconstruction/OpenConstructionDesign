@@ -51,7 +51,8 @@ The pipe dimension table (`crates/geom/data/pipes/pipes.tsv`) is reference data:
 the public page it was read from, rows where sources disagree keep every value, and every value
 must be checked with the supplier before ordering.
 
-The UK rule pack (`crates/model/data/norms/packs/uk/`) contains public sector information
+The UK rule pack (`crates/model/data/norms/packs/uk/`) and the general recommendations
+(`crates/model/data/norms/packs/generic/`, source `open-adb2`) contain public sector information
 licensed under the Open Government Licence v3.0
 (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
 
