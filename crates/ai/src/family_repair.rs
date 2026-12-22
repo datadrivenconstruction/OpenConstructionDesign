@@ -36,6 +36,12 @@ impl Default for RepairPolicy {
 
 /// Lines of context around a finding.
 const AROUND: usize = 3;
+/// Characters of one excerpt line or text field once a round must be made smaller.
+const MAX_LINE_CHARS: usize = crate::limits::REPAIR_LINE.us();
+/// Most characters of the findings one repair round sends. With the note and the progress the
+/// refusal stays whole within the error reply budget (`limits::ERROR_REPLY`): a longer one was
+/// cut in the middle of a finding, and the model lost the note that says how to patch.
+pub const MAX_REPAIR_DETAIL: usize = crate::limits::REPAIR_DETAIL.us();
 const MAX_FINDINGS_SHOWN: usize = crate::limits::REPAIR_SHOWN.us();
 
 #[derive(Clone, Debug, Default)]
@@ -86,13 +92,18 @@ fn signature(report: &J) -> Vec<String> {
     v
 }
 
-fn excerpts(text: &str, report: &J) -> Vec<J> {
+fn errors(report: &J) -> impl Iterator<Item = &J> {
+    report["findings"].as_array().into_iter().flatten().filter(|f| f["severity"] == "error")
+}
+
+/// The error findings with `around` lines of context, lines and texts cut to `width` characters.
+fn excerpts(text: &str, report: &J, around: usize, width: usize) -> Vec<J> {
     let lines: Vec<&str> = text.lines().collect();
-    report["findings"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|f| f["severity"] == "error")
+    let short = |v: &J| match v.as_str() {
+        Some(s) if width < usize::MAX => J::String(crate::registry::cut(s.trim_end(), width)),
+        _ => v.clone(),
+    };
+    errors(report)
         .take(MAX_FINDINGS_SHOWN)
         .map(|f| {
             let at: Vec<usize> = f["lines"]
@@ -103,7 +114,7 @@ fn excerpts(text: &str, report: &J) -> Vec<J> {
                 .collect();
             let mut shown: Vec<usize> = vec![];
             for l in at.iter().take(4) {
-                for k in l.saturating_sub(AROUND).max(1)..=(l + AROUND).min(lines.len()) {
+                for k in l.saturating_sub(around).max(1)..=(l + around).min(lines.len()) {
                     if !shown.contains(&k) {
                         shown.push(k);
                     }
@@ -112,11 +123,28 @@ fn excerpts(text: &str, report: &J) -> Vec<J> {
             shown.sort_unstable();
             let rows: Vec<J> = shown
                 .iter()
-                .map(|&k| json!({ "line": k, "text": lines[k - 1] }))
+                .map(|&k| json!({ "line": k, "text": short(&J::String(lines[k - 1].to_string())) }))
                 .collect();
-            json!({ "code": f["code"], "lines": f["lines"], "msg": f["msg"], "hint": f["hint"], "excerpt": rows })
+            json!({ "code": f["code"], "lines": f["lines"], "msg": short(&f["msg"]), "hint": short(&f["hint"]), "excerpt": rows })
         })
         .collect()
+}
+
+/// The excerpts of a round within `MAX_REPAIR_DETAIL`: less context first, then shorter lines, then
+/// the first findings only. The second value counts the error findings not shown.
+fn fitted(text: &str, report: &J) -> (Vec<J>, usize) {
+    let size = |b: &[J]| J::Array(b.to_vec()).to_string().len();
+    let total = errors(report).count();
+    let mut body = [(AROUND, usize::MAX), (1, MAX_LINE_CHARS)]
+        .into_iter()
+        .map(|(around, width)| excerpts(text, report, around, width))
+        .find(|b| size(b) <= MAX_REPAIR_DETAIL)
+        .unwrap_or_else(|| excerpts(text, report, 0, MAX_LINE_CHARS));
+    while body.len() > 1 && size(&body) > MAX_REPAIR_DETAIL {
+        body.pop();
+    }
+    let more = total - body.len();
+    (body, more)
 }
 
 impl RepairState {
@@ -140,7 +168,7 @@ impl RepairState {
         let sig = signature(report);
         let same = self.last.as_ref() == Some(&sig);
         self.last = Some(sig);
-        let body = excerpts(text, report);
+        let (body, more) = fitted(text, report);
         self.tokens += estimate_text_tokens(text) + estimate_text_tokens(&J::Array(body.clone()).to_string());
         let progress = json!({ "round": self.rounds, "of": self.policy.max_rounds, "tokens": self.tokens });
         let why = if self.policy.stop_on_same_findings && same {
@@ -152,7 +180,7 @@ impl RepairState {
         } else {
             None
         };
-        match why {
+        let mut step = match why {
             None => Step::Fix(json!({
                 "repair": progress,
                 "findings": body,
@@ -173,7 +201,13 @@ impl RepairState {
                     "note": "Stop. Tell the person what could not be fixed and ask these questions; do not retry.",
                 }))
             }
+        };
+        if more > 0 {
+            if let Step::Fix(m) | Step::Stop(m) = &mut step {
+                m["findings_more"] = json!(more);
+            }
         }
+        step
     }
 
     /// A text `family_validate` passed, kept for `load_family`; its id is the family name.
@@ -399,6 +433,31 @@ y
 ", &rep);
         b.reset_all();
         assert_eq!(b.state("agent_a", later).rounds, 0);
+    }
+
+    /// Long statement lines next to several errors: the round still fits its budget whole,
+    /// with the least context needed, and counts the errors it left out.
+    #[test]
+    fn a_repair_round_fits_its_budget_and_counts_what_it_left_out() {
+        let mat = "mat(\"Oak, natural oiled finish, brushed matt, grade A\")";
+        let mut t = String::from("family Desk\ncategory furniture\nparam Height length type 740mm\n");
+        for i in 0..8 {
+            t.push_str(&format!(
+                "extrude Leg{i} rect(LegInsetFromLeftEdge{i}, LegInsetFromFrontEdge{i}, LegInsetFromLeftEdge{i} + 50mm, LegInsetFromFrontEdge{i} + 50mm) z(0, Height - 40mm) {mat}\n"
+            ));
+        }
+        let mut s = RepairState::new(RepairPolicy::default());
+        let e = s.draft(&json!({ "text": t }), &|_| None).unwrap_err();
+        let r = refusal::from_wire(&e, &|_| None).expect("a typed refusal");
+        let detail = r.detail.expect("the round's findings");
+        let v: J = serde_json::from_str(&detail).expect("the detail is whole JSON");
+        let shown = v["findings"].as_array().expect("findings");
+        assert!(!shown.is_empty(), "{detail}");
+        let size = J::Array(shown.clone()).to_string().len();
+        assert!(size <= MAX_REPAIR_DETAIL, "{size} chars of findings: {detail}");
+        assert!(v["note"].is_string(), "{detail}");
+        let errors = s.last.as_ref().map_or(0, Vec::len);
+        assert_eq!(shown.len() + v["findings_more"].as_u64().unwrap_or(0) as usize, errors, "{detail}");
     }
 
     #[test]
