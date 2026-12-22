@@ -574,3 +574,122 @@ fn random_edits_undos_and_reopens_match_plain_storage() {
     assert_eq!(kinds.len(), 8, "every kind of step ran");
     assert!(old_copies > 0);
 }
+
+#[test]
+fn a_copy_saved_for_an_older_release_neither_compares_nor_merges_as_changed() {
+    let d = Dir::new();
+    let mut m = d.model("work.ddc");
+    let a = add(&mut m, "a", &body([3.0, 4.0, 0.5], 2.5), true);
+    // a second copy of the shape, off by less than the grid: it stands on the body of the first
+    let mut w = body([9.0, 4.0, 0.5], 2.5);
+    w[3][2] += 3e-7;
+    let b = add(&mut m, "b", &w, false);
+    let (p, i) = Bodies::default().values(&m.db, None, None, &w, &IDX).unwrap();
+    m.db.execute("UPDATE mesh SET positions=?2, indices=?3 WHERE id=?1", params![b, p, i]).unwrap();
+    assert_eq!((stored_shared(&m, a), stored_shared(&m, b), bodies(&m)), ((true, true), (true, true), 1));
+    assert_ne!(tag(&world(&m.db, b).unwrap().unwrap().0), tag(&p), "the placed bytes differ from the replaced ones");
+
+    let old = d.file("old.ddc");
+    m.save_for_release(&old, "1.7").unwrap();
+    let rows = m.compare_snapshot(&old).unwrap();
+    assert!(rows.iter().all(|t| t.table != "mesh"), "{rows:?}");
+    let copy = crate::prepare_compare(&old, &d.file("cmp")).unwrap();
+    let diff = m.compare_version(&copy).unwrap();
+    assert!(diff.elements.iter().all(|e| e.table != "mesh"), "{diff:?}");
+
+    let prepare = |m: &Model, work: &str| {
+        let p = crate::merge::prepare_merge(&m.merge_lineage().unwrap(), &old, &d.file(work)).unwrap();
+        let plan = m.merge_preview(&p).unwrap();
+        assert!(plan.conflicts.is_empty(), "{:?}", plan.conflicts);
+        (p, plan)
+    };
+    assert_eq!(prepare(&m, "m0").1.changed, 0);
+    // the colleague moves the mesh in that copy: taken, no conflict with the form of storage here
+    Model::open(old.to_str().unwrap()).unwrap().move_mesh(b, (0.0, 0.0, 1.0)).unwrap();
+    let rows = m.compare_snapshot(&old).unwrap();
+    assert!(rows.iter().any(|t| t.table == "mesh" && t.changed == 1), "{rows:?}");
+    let (p, plan) = prepare(&m, "m1");
+    assert_eq!(plan.changed, 1, "{plan:?}");
+    let rep = m.merge_apply(&p, &plan, &[]).unwrap();
+    assert_same(&tris(&m, b), &shifted(&want(&w), [0.0, 0.0, 1.0]), "moved");
+}
+
+#[test]
+fn a_lost_body_leaves_its_mesh_out_of_an_older_copy_and_a_clipboard_and_says_so() {
+    let d = Dir::new();
+    let (p, [a, b, c]) = saved_three(&d);
+    let mut m = Model::open(p.to_str().unwrap()).unwrap();
+    m.db.execute(&format!("DELETE FROM mesh_body WHERE key={BODY_OF}"), [c]).unwrap();
+
+    let out = d.file("old.ddc");
+    let rep = m.save_for_release(&out, "1.7").unwrap();
+    assert!(rep.lines().iter().any(|l| l.contains(&format!("mesh {c} not kept"))), "{:?}", rep.lines());
+    let kept: Vec<i64> = Connection::open(&out)
+        .unwrap()
+        .prepare("SELECT id FROM mesh ORDER BY id")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(kept, vec![a, b]);
+
+    let clip = m.clip_copy(&[("mesh", a), ("mesh", c)]).unwrap();
+    assert_eq!(clip.unsupported, vec![("mesh".to_string(), c)]);
+    let o = crate::PasteOpts { dx: 20.0, dy: 0.0, level: crate::PlaceLevel::Same };
+    let pasted = m.clip_paste(&clip, &o).unwrap();
+    assert_eq!(pasted.created.len(), 1);
+    assert!(pasted.skipped.iter().any(|s| s.0 == "mesh" && s.1 == c), "{:?}", pasted.skipped);
+    let e = m.clip_copy(&[("mesh", c)]).unwrap_err().to_string();
+    assert!(e.contains(&format!("mesh {c} ")), "{e}");
+}
+
+#[test]
+fn importing_the_same_shape_repairs_a_damaged_body() {
+    let db = Connection::open_in_memory().unwrap();
+    ensure(&db).unwrap();
+    let w = body([3.0, 4.0, 0.5], 2.5);
+    let (local, _) = localize(&w, None);
+    let key = Bodies::default().intern(&db, None, &local, &IDX).unwrap();
+    db.execute("UPDATE mesh_body SET positions=zeroblob(length(positions))", []).unwrap();
+    let (p, _) = Bodies::default().values(&db, None, None, &w, &IDX).unwrap();
+    assert!(is_shared(&p));
+    let (pb, ib): (Vec<u8>, Vec<u8>) = db
+        .query_row("SELECT positions, indices FROM mesh_body WHERE key=?1", [&key[..]], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap();
+    assert_eq!(body_key(&pb, &ib), key);
+}
+
+#[test]
+fn a_body_no_row_names_by_token_does_not_raise_the_required_reader() {
+    let d = Dir::new();
+    let mut m = d.model("work.ddc");
+    let claimed = |m: &Model| crate::schema::stored_min_reader(&m.db).unwrap() == Some(SHARED_MIN_READER);
+    tokens(&m.db, &body([0.0; 3], 1.0), &IDX).unwrap();
+    claim_reader(&m.db).unwrap();
+    assert!(!claimed(&m));
+    add(&mut m, "a", &body([3.0, 4.0, 0.5], 2.5), true);
+    assert!(claimed(&m));
+}
+
+#[test]
+fn a_merge_that_brings_a_mesh_without_its_body_names_it() {
+    let d = Dir::new();
+    let mut m = d.model("work.ddc");
+    add(&mut m, "a", &body([3.0, 4.0, 0.5], 2.5), false);
+    let file = d.file("peer.ddc");
+    m.snapshot_to(&file).unwrap();
+    {
+        let mut t = Model::open(file.to_str().unwrap()).unwrap();
+        add(&mut t, "peer", &body([9.0, 4.0, 0.5], 4.0), true);
+        t.db.execute("DELETE FROM mesh_body", []).unwrap();
+    }
+    let p = crate::merge::prepare_merge(&m.merge_lineage().unwrap(), &file, &d.file("merge")).unwrap();
+    let plan = m.merge_preview(&p).unwrap();
+    let rep = m.merge_apply(&p, &plan, &[]).unwrap();
+    let gone = lost(&m.db).unwrap();
+    assert_eq!(gone.len(), 1);
+    // by its text, so this test also compiles where the report has no such field
+    let said = format!("{rep:?}");
+    assert!(said.contains(&format!("lost_meshes: {gone:?}")), "{said}");
+}
