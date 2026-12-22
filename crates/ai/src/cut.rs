@@ -8,7 +8,7 @@ use serde_json::{json, Value as J};
 
 const NOTE: &str = "over the size limit: ask for less or read on from next";
 /// Fields that are shortened only when nothing else can give way.
-const KEPT: [&str; 11] = [
+const KEPT: [&str; 12] = [
     "untrusted",
     "set",
     "total",
@@ -20,6 +20,7 @@ const KEPT: [&str; 11] = [
     "omitted",
     "why",
     "brief_check",
+    "cols",
 ];
 /// Arrays a reply pages: what is cut from them is read again from the cursor.
 const PAGED: [&str; 2] = ["rows", "hits"];
@@ -285,7 +286,7 @@ pub(crate) fn cut_json(s: &str, max: usize) -> Option<String> {
             break;
         };
         let (out, mut cut) = if s.starts_with('[') {
-            let list = shrink_list(s, room)?;
+            let list = shrink_list(s, room).unwrap_or_else(|| "[]".to_string());
             let left = total.saturating_sub(chars(&list));
             (list, json!({"chars_left_out": left, "note": NOTE}))
         } else {
