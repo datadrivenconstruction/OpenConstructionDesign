@@ -530,54 +530,93 @@ fn check_type(f: &Family, vals: &[(String, Value)]) -> Result<(Built, bool), Fam
     f.build_check(&r, super::Lod::Medium).map(|b| (b, cards))
 }
 
-/// Every type is built on its own, so a long type table spreads over the cores; a type not
-/// started before `deadline` stays `None` and the caller reports the time limit.
-fn workers(types: usize) -> usize {
-    #[cfg(not(target_arch = "wasm32"))]
-    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
-    #[cfg(target_arch = "wasm32")]
-    let cores = 1;
-    cores.min(types)
+/// Fewer types than this are built on the calling thread: threads would not pay off.
+const PAR_MIN_TYPES: usize = 8;
+
+/// Spare threads shared by all validations of the process: together they never run more
+/// builds than there are cores, so many checks at once (tests, agents) do not crowd each other.
+#[cfg(not(target_arch = "wasm32"))]
+static SPARE: std::sync::OnceLock<std::sync::atomic::AtomicUsize> = std::sync::OnceLock::new();
+
+/// Takes up to `want` spare threads; 0 when the cores are busy with other checks.
+#[cfg(not(target_arch = "wasm32"))]
+fn take_spare(want: usize) -> usize {
+    use std::sync::atomic::Ordering::AcqRel;
+    let pool = SPARE.get_or_init(|| {
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+        std::sync::atomic::AtomicUsize::new(cores.saturating_sub(1))
+    });
+    let mut got = 0;
+    let _ = pool.fetch_update(AcqRel, AcqRel, |free| {
+        got = free.min(want);
+        Some(free - got)
+    });
+    got
 }
 
-/// The same results, in type order, with `n` threads as with one; workers keep the caller's stop.
+#[cfg(not(target_arch = "wasm32"))]
+fn give_spare(n: usize) {
+    if let Some(pool) = SPARE.get() {
+        pool.fetch_add(n, std::sync::atomic::Ordering::AcqRel);
+    }
+}
+
+/// Extra threads for a family of `types` types: none for a short table, else what is spare.
+fn workers(types: usize) -> usize {
+    if types < PAR_MIN_TYPES {
+        return 0;
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    return take_spare(types - 1);
+    #[cfg(target_arch = "wasm32")]
+    0
+}
+
+/// Builds every type, in type order, on the calling thread plus `extra` threads taken with
+/// [`workers`] (given back here); the results do not depend on `extra`. A type not started
+/// before `deadline` stays `None` and the caller reports the time limit. Workers keep the
+/// caller's stop.
 pub(crate) fn check_types(
     f: &Family,
     targets: &[(String, Vec<(String, Value)>)],
     deadline: Instant,
-    n: usize,
+    extra: usize,
 ) -> Vec<TypeCheck> {
     let one = |vals: &[(String, Value)]| (Instant::now() <= deadline).then(|| check_type(f, vals));
     #[cfg(not(target_arch = "wasm32"))]
-    {
-        if n > 1 {
-            let token = crate::cancel::current();
-            let next = std::sync::atomic::AtomicUsize::new(0);
-            let mut out: Vec<TypeCheck> = (0..targets.len()).map(|_| None).collect();
-            let done: Vec<Vec<(usize, TypeCheck)>> = std::thread::scope(|s| {
-                let workers: Vec<_> = (0..n)
-                    .map(|_| {
-                        s.spawn(|| {
-                            crate::cancel::adopt(token.as_ref(), || {
-                            let mut got = vec![];
-                            loop {
-                                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                                let Some((_, vals)) = targets.get(i) else { break };
-                                got.push((i, one(vals)));
-                            }
-                            got
-                            })
-                        })
-                    })
-                    .collect();
-                workers.into_iter().map(|w| w.join().unwrap_or_else(|p| std::panic::resume_unwind(p))).collect()
-            });
-            for (i, r) in done.into_iter().flatten() {
-                out[i] = r;
+    if extra > 0 {
+        struct Give(usize);
+        impl Drop for Give {
+            fn drop(&mut self) {
+                give_spare(self.0);
             }
-            return out;
         }
+        let _give = Give(extra);
+        let token = crate::cancel::current();
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let work = || {
+            let mut got = vec![];
+            loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some((_, vals)) = targets.get(i) else { break };
+                got.push((i, one(vals)));
+            }
+            got
+        };
+        let mut done = std::thread::scope(|s| {
+            let hs: Vec<_> = (0..extra)
+                .map(|_| s.spawn(|| crate::cancel::adopt(token.as_ref(), work)))
+                .collect();
+            let mut all = work();
+            for h in hs {
+                all.extend(h.join().unwrap_or_else(|p| std::panic::resume_unwind(p)));
+            }
+            all
+        });
+        done.sort_by_key(|x| x.0);
+        return done.into_iter().map(|x| x.1).collect();
     }
+    let _ = extra;
     targets.iter().map(|(_, vals)| one(vals)).collect()
 }
 

@@ -390,9 +390,9 @@ fn type_checks_on_threads_match_one_thread() {
             })
             .collect()
     };
-    let one = sum(1);
+    let one = sum(0);
     assert_eq!(one.len(), 4);
     assert!(one.iter().all(|x| x != "none"), "{one:?}");
-    assert_eq!(sum(4), one);
-    assert_eq!(sum(2), one);
+    assert_eq!(sum(3), one);
+    assert_eq!(sum(1), one);
 }

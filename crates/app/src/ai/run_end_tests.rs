@@ -157,6 +157,7 @@ fn a_family_draft_is_loaded_only_when_accepted() {
     let x = Extras { accept_family: true, accept_unasked: false, ..Extras::default() };
     let r = run_with(&mut ed, &req("make a desk", turns()).0, x);
     assert_eq!(r.failed, None, "{r:?}");
+    assert!(!r.drafts.is_empty(), "no draft: {r:?}; validator now: {:?}", ddc_ai::family_draft::draft(&json!({"text": DESK}), &|_| None).err());
     assert!(r.drafts[0].accepted && r.changed());
     assert!(project_def(&ed.model, "Desk").is_some());
 }
