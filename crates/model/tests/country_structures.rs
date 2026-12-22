@@ -5,8 +5,7 @@
 use ddc_model::country_profile::{field, shipped, Val};
 use serde_json::Value as J;
 
-const IDS: [&str; 15] =
-    ["ar", "at", "au", "ca", "es", "fi", "id", "it", "jp", "nl", "no", "tw", "uk", "us", "vn"];
+const IDS: [&str; 15] = ["ar", "at", "au", "ca", "es", "fi", "id", "it", "jp", "nl", "no", "tw", "uk", "us", "vn"];
 
 fn files() -> Vec<(String, J)> {
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/data/country/structure");
