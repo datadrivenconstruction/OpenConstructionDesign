@@ -118,7 +118,6 @@ fn remember(app: &EditorApp) {
     });
 }
 
-/// Plan points of a selected element on the current level.
 #[cfg(test)]
 thread_local!(static BODIES_SEEN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
 
@@ -128,6 +127,7 @@ fn seen() {
     BODIES_SEEN.with(|n| n.set(n.get() + 1));
 }
 
+/// Plan points of a selected element on the current level.
 fn points(app: &EditorApp, s: Sel) -> Vec<V2> {
     let ed = &app.ed;
     match s {

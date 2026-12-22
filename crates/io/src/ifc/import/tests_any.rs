@@ -3144,3 +3144,27 @@ fn a_weight_quantity_is_read_in_the_files_mass_unit() {
         assert!((got - kg).abs() < 1e-9, "{prefix}: {got}");
     }
 }
+
+#[test]
+fn a_reimport_does_not_bring_back_the_quantities_of_a_reshaped_mesh() {
+    let mut b = B::new();
+    let t = b.tri_cube();
+    let e = b.body("IFCBUILDINGELEMENTPROXY", "Box", [0.0; 3], &[t], ",$,$");
+    let q = b.add("IFCQUANTITYVOLUME('NetVolume',$,$,1.,$)");
+    let g = b.guid();
+    let qto = b.add(&format!("IFCELEMENTQUANTITY({g},$,'Qto_X',$,$,(#{q}))"));
+    let g = b.guid();
+    b.add(&format!("IFCRELDEFINESBYPROPERTIES({g},$,$,$,(#{e}),#{qto})"));
+    let text = b.finish("IFC4");
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, text.as_bytes()).unwrap();
+    let id: i64 = m.sql().query_row("SELECT id FROM mesh", [], |r| r.get(0)).unwrap();
+    let double = ddc_geom::mesh_ops::Affine::scale(ddc_geom::v3(0.0, 0.0, 0.0), ddc_geom::v3(2.0, 1.0, 1.0));
+    m.transform_meshes(&[id], &double).unwrap();
+    import_ifc(&mut m, text.as_bytes()).unwrap();
+    let stated: i64 = m
+        .sql()
+        .query_row("SELECT count(*) FROM prop WHERE kind='mesh' AND (key LIKE 'Qto%' OR key='IFC.QuantitySets')", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(stated, 0);
+}

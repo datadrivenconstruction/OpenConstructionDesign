@@ -1943,3 +1943,69 @@ fn drop_one_link_one_undo() {
     f.m.undo().unwrap();
     assert_eq!(f.m.pending_links(&f.key).unwrap(), list);
 }
+
+/// The fixture with a mass unit of the file, weights and a mass of 2 kg on the wall, and one
+/// weight that names grams as its own unit.
+fn with_masses(prefix: &str, per_kg: f64) -> String {
+    let two = 2.0 * per_kg;
+    fixture("IFC4")
+        .replace(
+            "#2=IFCUNITASSIGNMENT((#1));",
+            &format!("#130=IFCSIUNIT(*,.MASSUNIT.,{prefix},.GRAM.);\n#2=IFCUNITASSIGNMENT((#1,#130));"),
+        )
+        .replace(
+            SKIPPED,
+            &format!(
+                "#131=IFCSIUNIT(*,.MASSUNIT.,$,.GRAM.);
+#132=IFCQUANTITYWEIGHT('Net',$,$,{two:?},$);
+#133=IFCQUANTITYWEIGHT('Own',$,#131,2000.,$);
+#134=IFCQUANTITYWEIGHT('Kept',$,$,{two:?},$);
+#135=IFCELEMENTQUANTITY('0000000000000000000135',#4,'QtoM',$,$,(#132,#133,#134));
+#136=IFCRELDEFINESBYPROPERTIES('0000000000000000000136',#4,$,$,(#41),#135);
+#137=IFCPROPERTYSINGLEVALUE('M',$,IFCMASSMEASURE({two:?}),$);
+#138=IFCPROPERTYSET('0000000000000000000138',#4,'PsetM',$,(#137));
+#139=IFCRELDEFINESBYPROPERTIES('0000000000000000000139',#4,$,$,(#41),#138);
+{SKIPPED}"
+            ),
+        )
+}
+
+fn kilograms(m: &Model, kind: &str, id: i64, key: &str) -> f64 {
+    match m.props(kind, id).unwrap().into_iter().find(|p| p.0 == key).map(|p| p.1) {
+        Some(SqlValue::Real(v)) => v,
+        other => panic!("{key}: {other:?}"),
+    }
+}
+
+#[test]
+fn an_edited_weight_goes_back_in_the_mass_unit_of_the_file() {
+    for (tag, prefix, per_kg) in [("g", "$", 1000.0), ("kg", ".KILO.", 1.0), ("t", ".MEGA.", 0.001)] {
+        let text = with_masses(prefix, per_kg);
+        let mut f = setup_text(&format!("mass-{tag}"), "IFC4", &text);
+        let (kind, id) = f.row(WALL);
+        let keys = ["QtoM.Net", "QtoM.Own", "PsetM.M"];
+        for key in keys {
+            assert!((kilograms(&f.m, &kind, id, key) - 2.0).abs() < 1e-9, "{tag} {key}");
+            f.m.set_source_prop(&kind, id, key, SqlValue::Real(5.0), "kg").unwrap();
+        }
+        f.done();
+        let out = f.output();
+        assert!(out.contains(&format!("#134=IFCQUANTITYWEIGHT('Kept',$,$,{:?},$);", 2.0 * per_kg)), "{tag}: {out}");
+        assert_eq!(lost(&text, &out).len(), 3, "{tag}: only the edited lines change");
+        let (back, key) = f.reread();
+        let (kind, id) = back.element_by_guid(&key, WALL).unwrap().unwrap();
+        for k in keys {
+            assert!((kilograms(&back, &kind, id, k) - 5.0).abs() < 1e-9, "{tag} {k}: {out}");
+        }
+    }
+}
+
+#[test]
+fn a_removed_quantity_of_a_moved_element_is_not_a_refused_edit() {
+    let mut f = setup_text("qgone", "IFC4", &with_quantities("IFC4"));
+    let (kind, id) = f.row(WALL);
+    f.m.set_prop(&kind, id, "QtoOwn.Area", None).unwrap();
+    f.m.move_elements(&[Target::Wall(id)], (1.0, 0.0)).unwrap();
+    let p = f.done();
+    assert!(!p.unwritten.iter().any(|u| u.2 == "p:QtoOwn.Area"), "{:?}", p.unwritten);
+}
