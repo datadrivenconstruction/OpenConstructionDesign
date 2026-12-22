@@ -22,6 +22,16 @@ pub struct Cut {
     pub saved: Option<Aabb>,
 }
 
+impl Cut {
+    /// The scene's level elevation went up by `dz`: the plane stays in the model.
+    pub fn lower(&mut self, dz: f32) {
+        super::boxdrag::lower(&mut self.frame, dz);
+        if let Some(b) = &mut self.saved {
+            super::boxdrag::lower(b, dz);
+        }
+    }
+}
+
 /// Face of the cut for a view direction: the dominant axis; the half on the camera's side goes.
 pub fn face_toward(fwd: Vec3) -> Face {
     let a = fwd.abs();

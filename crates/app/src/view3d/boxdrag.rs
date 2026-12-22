@@ -169,6 +169,68 @@ struct Drag {
     t0: f32,
 }
 
+/// Everything that cuts the 3D view, as one undo step stores it (scene z at `z0`).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct CutState {
+    pub section_box: Option<Aabb>,
+    pub plane: Option<super::section_plane::Cut>,
+    pub level_view: Option<(i64, f64)>,
+    z0: f64,
+}
+
+impl PartialEq for CutState {
+    fn eq(&self, o: &Self) -> bool {
+        self.section_box == o.section_box && self.plane == o.plane && self.level_view == o.level_view
+    }
+}
+
+/// Moves a scene box down by `dz` (the scene's level elevation went up by it).
+pub fn lower(b: &mut Aabb, dz: f32) {
+    b.min.z -= dz;
+    b.max.z -= dz;
+}
+
+impl CutState {
+    pub fn of(v: &Viewport) -> Self {
+        Self {
+            section_box: v.section_box,
+            plane: v.section_plane,
+            level_view: v.nav.level_view,
+            z0: v.nav.elevation.unwrap_or(0.0),
+        }
+    }
+
+    fn with_box(mut self, b: Aabb) -> Self {
+        self.section_box = Some(b);
+        self
+    }
+
+    /// Puts the state back on the view, in the scene of the level shown now.
+    pub fn put(mut self, v: &mut Viewport) {
+        let dz = (v.nav.elevation.unwrap_or(0.0) - self.z0) as f32;
+        if let Some(b) = &mut self.section_box {
+            lower(b, dz);
+        }
+        if let Some(c) = &mut self.plane {
+            c.lower(dz);
+        }
+        v.section_box = self.section_box;
+        v.section_plane = self.plane;
+        v.nav.level_view = self.level_view;
+    }
+}
+
+impl Viewport {
+    /// A change of the cut made by a command or a button: one undo step (see `sync_undo`).
+    pub fn change_cut<R>(&mut self, f: impl FnOnce(&mut Viewport) -> R) -> R {
+        let before = CutState::of(self);
+        let r = f(self);
+        let after = CutState::of(self);
+        self.boxed.record(before, after);
+        r
+    }
+}
+
 /// Gesture state of the handles; a finished drag waits in `step` for the editor's undo stack.
 #[derive(Default, Debug)]
 pub struct BoxEditor {
@@ -179,6 +241,10 @@ pub struct BoxEditor {
     suppress: bool,
     /// Handle under the cursor in this frame.
     pub hover: Option<Face>,
+    /// Change by a command or a typed value (before, after) not yet on the undo stack.
+    change: Option<(CutState, CutState)>,
+    /// A value is being typed or dragged this frame: its changes stay one step.
+    pub hold: bool,
 }
 
 impl BoxEditor {
@@ -233,6 +299,14 @@ impl BoxEditor {
         }
     }
 
+    /// Adds a change to the pending step; the oldest start wins.
+    pub fn record(&mut self, before: CutState, after: CutState) {
+        if before != after {
+            let first = self.change.map_or(before, |c| c.0);
+            self.change = Some((first, after));
+        }
+    }
+
     /// The finished drag, once.
     pub fn take_step(&mut self) -> Option<(Aabb, Aabb)> {
         self.step.take()
@@ -251,16 +325,23 @@ impl BoxEditor {
     }
 }
 
-/// Once per frame: a finished drag goes to the editor's undo stack (global Ctrl+Z undoes it),
-/// and a box that undo or redo reached goes back on the view.
+/// Once per frame: finished changes of the cut go to the editor's undo stack (global Ctrl+Z
+/// undoes them), and a state that undo or redo reached goes back on the view.
 pub fn sync_undo(v: &mut Viewport, ed: &mut crate::editor::Editor) -> bool {
     if let Some((before, after)) = v.boxed.take_step() {
-        ed.push_section_box(before, after);
+        let now = CutState::of(v);
+        ed.push_section_box(now.with_box(before), now.with_box(after));
+    }
+    if !std::mem::take(&mut v.boxed.hold) {
+        if let Some((before, after)) = v.boxed.change.take().filter(|c| c.0 != c.1) {
+            ed.push_section_box(before, after);
+        }
     }
     match ed.take_box_due() {
-        Some(b) => {
+        Some(s) => {
             v.boxed.drop_drag();
-            v.section_box = Some(b);
+            v.boxed.change = None;
+            s.put(v);
             true
         }
         None => false,
@@ -641,6 +722,26 @@ mod tests {
         // a numeric edit after a gesture does not break the size
         let typed = moved(&m, Face { axis: 0, hi: true }, 0.0, false, &[], 0.0);
         assert_eq!(typed, m);
+    }
+
+    #[test]
+    fn typed_changes_wait_for_the_field_and_are_one_step() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut v = Viewport::new();
+        v.section_box = Some(unit_box());
+        let start = v.section_box;
+        let pushes = ed.pushes;
+        for x in [3.0, 3.5, 3.6] {
+            v.change_cut(|v| v.section_box = v.section_box.map(|mut b| { b.max.x = x; b }));
+            v.boxed.hold = true;
+            sync_undo(&mut v, &mut ed);
+        }
+        assert_eq!(ed.pushes, pushes, "nothing while the field is edited");
+        sync_undo(&mut v, &mut ed);
+        assert_eq!(ed.pushes - pushes, 1, "one step");
+        ed.undo();
+        assert!(sync_undo(&mut v, &mut ed));
+        assert_eq!(v.section_box, start);
     }
 
     #[test]

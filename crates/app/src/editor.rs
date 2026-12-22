@@ -245,8 +245,8 @@ enum Cmd {
     Ext(crate::tools::Rec),
     /// Underlay edit: no model operation, undo and redo swap the state it stores.
     Underlay(crate::drawing::history::Step),
-    /// Section box face drag (`view3d::boxdrag`): before, after; no model operation.
-    SectionBox(ddc_render::Aabb, ddc_render::Aabb),
+    /// Change of the 3D view's cut (`view3d::boxdrag`): (before, after); no model operation.
+    SectionBox(Box<(crate::view3d::boxdrag::CutState, crate::view3d::boxdrag::CutState)>),
     /// The assistant's mode of the project (`hist::set_reach`): before, after; no model operation.
     Reach(ddc_ai::limits::Reach, ddc_ai::limits::Reach),
     /// Project units from the units dialog: before, after; no model operation.
@@ -453,7 +453,7 @@ pub struct Editor {
     /// Underlay steps undo or redo reached; `Drawings::sync_undo` applies them in order.
     underlay_due: Vec<crate::drawing::history::Step>,
     /// Section box undo or redo reached; `view3d::boxdrag::sync_undo` puts it on the view.
-    box_due: Option<ddc_render::Aabb>,
+    box_due: Option<crate::view3d::boxdrag::CutState>,
     /// Total steps recorded (a new step clears "Redo"): history labels (`quick`).
     pub pushes: u64,
     /// Project file, working copy, dirty flag. After `model`: the file is deleted when
@@ -1890,8 +1890,8 @@ impl Editor {
             self.put_redo(entry, c);
             return;
         }
-        if let Cmd::SectionBox(before, _) = &c {
-            self.box_due = Some(*before);
+        if let Cmd::SectionBox(s) = &c {
+            self.box_due = Some(s.0);
             let done = hist::done_text(false, &hist::step_name(&c));
             self.say(crate::status::Severity::Info, done);
             self.status_cmd = Some("edit.redo");
@@ -2044,9 +2044,9 @@ impl Editor {
                 self.underlay_due.push(s.clone());
                 Ok(Cmd::Underlay(s.clone()))
             }
-            Cmd::SectionBox(before, after) => {
-                self.box_due = Some(*after);
-                Ok(Cmd::SectionBox(*before, *after))
+            Cmd::SectionBox(s) => {
+                self.box_due = Some(s.1);
+                Ok(Cmd::SectionBox(s.clone()))
             }
             Cmd::Reach(before, after) => crate::ai::ui::connect::switch_reach(&self.model, *after)
                 .map(|()| Cmd::Reach(*before, *after)),

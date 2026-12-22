@@ -599,7 +599,7 @@ pub fn show(
                     let b = Nav::frame_target(None, scene.focus, scene.bounds, v.section_box);
                     v.nav.fit_animated_in(&mut v.camera, b, aspect, rect);
                 }
-                _ => v.toggle_section_box(scene.focus.or(scene.bounds)),
+                _ => v.change_cut(|v| v.toggle_section_box(scene.focus.or(scene.bounds))),
             }
         }
     }

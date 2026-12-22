@@ -9,6 +9,8 @@
 
 pub mod boxdrag;
 pub mod cube;
+#[cfg(test)]
+mod cut_tests;
 pub mod empty;
 pub mod index_job;
 pub mod overlay;
@@ -707,8 +709,10 @@ pub fn sync(app: &mut EditorApp, rs: Option<&RenderState>, t: &crate::ui_kit::To
         if dz != 0.0 {
             app.view.camera.target.z -= dz;
             if let Some(b) = &mut app.view.section_box {
-                b.min.z -= dz;
-                b.max.z -= dz;
+                boxdrag::lower(b, dz);
+            }
+            if let Some(c) = &mut app.view.section_plane {
+                c.lower(dz);
             }
             // the home view is also in model coordinates
             if let Some((p, _)) = &mut app.view.nav.home {
@@ -844,18 +848,20 @@ fn h_box_fit(a: &mut EditorApp) {
         return msg(a, "v3d.msg.empty");
     };
     let pad = Vec3::splat(0.3);
-    a.view.section_box = Some(Aabb {
-        min: b.min - pad,
-        max: b.max + pad,
+    a.view.change_cut(|v| {
+        v.section_box = Some(Aabb {
+            min: b.min - pad,
+            max: b.max + pad,
+        });
+        v.nav.level_view = None;
     });
-    a.view.nav.level_view = None;
     a.view3d = true;
 }
 /// Temporary section plane through the selection (else the model) facing the camera; again: off.
 fn h_section_plane(a: &mut EditorApp) {
     let bounds = a.view.nav.deco.base_bounds.or(a.scene.bounds);
     let sel = selection_box(a);
-    if section_plane::toggle(&mut a.view, bounds, sel) {
+    if a.view.change_cut(|v| section_plane::toggle(v, bounds, sel)) {
         a.view3d = true;
     } else if bounds.or(sel).is_none() {
         msg(a, "v3d.msg.empty");
@@ -878,8 +884,11 @@ fn h_level(a: &mut EditorApp) {
     };
     let cut = a.view.nav.level_view.map_or(LEVEL_CUT, |l| l.1);
     let bx = level_box(b, cut);
-    a.view.section_box = Some(bx);
-    a.view.nav.level_view = Some((a.ed.level, cut));
+    let level = a.ed.level;
+    a.view.change_cut(|v| {
+        v.section_box = Some(bx);
+        v.nav.level_view = Some((level, cut));
+    });
     a.view.nav.caps = true;
     a.view.nav.walk = None;
     let aspect = a.view.nav.aspect;

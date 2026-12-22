@@ -475,6 +475,8 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
     let Some(mut b) = v.section_box else {
         return;
     };
+    let before = super::boxdrag::CutState::of(v);
+    let mut typing = false;
     let u = v.nav.units;
     let lim = 1.0e5;
     let th = ddc_ui::theme::of(ui.ctx());
@@ -492,6 +494,7 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
                     let mut x = p[k] as f64 + off;
                     let drag = length_drag(&mut x, u, lim).range(-lim..=lim);
                     let r = ui.add_sized([ctl * 3.0, ctl], drag);
+                    typing |= r.has_focus() || r.dragged();
                     if r.changed() {
                         p[k] = (x - off) as f32;
                     }
@@ -532,10 +535,9 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
         if let Some((_, cut)) = v.nav.level_view {
             let mut c = cut;
             ui.label(v.nav.t("v3d.box.level").to_owned());
-            if ui
-                .add_sized([ctl * 3.0, ctl], length_drag(&mut c, u, 100.0))
-                .changed()
-            {
+            let r = ui.add_sized([ctl * 3.0, ctl], length_drag(&mut c, u, 100.0));
+            typing |= r.has_focus() || r.dragged();
+            if r.changed() {
                 c = c.max(0.05);
                 if let Some(bx) = &mut v.section_box {
                     bx.max.z = c as f32;
@@ -556,6 +558,8 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
             v.nav.level_view = None;
         }
     });
+    v.boxed.hold = typing;
+    v.boxed.record(before, super::boxdrag::CutState::of(v));
 }
 
 /// The category visibility window of the 3D view; closing it clears `vg_open`.
