@@ -296,7 +296,8 @@ pub fn validate(text: &str, lim: &Limits) -> Report {
         st: vec![],
         cons_all: vec![],
     };
-    pipeline(&mut run, text);
+    // every stage and worker of this check shares the trees it grows
+    super::plant::Grove::shared(|| pipeline(&mut run, text));
     run.stats.ms = run.start.elapsed().as_millis() as u64;
     Report {
         ok: !run.has_error(),
@@ -541,7 +542,10 @@ pub(crate) fn check_types(
     deadline: Instant,
     extra: usize,
 ) -> Vec<TypeCheck> {
-    crate::pool::each(targets, extra, |(_, vals)| (Instant::now() <= deadline).then(|| check_type(f, vals)))
+    let grove = super::plant::Grove::current();
+    crate::pool::each(targets, extra, |(_, vals)| {
+        (Instant::now() <= deadline).then(|| grove.within(|| check_type(f, vals)))
+    })
 }
 
 /// Smallest body size (m) shown at the coarse and the medium level (families_standard 4.3).
