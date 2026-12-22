@@ -42,6 +42,7 @@
  "cmd.data.clash": "Мөргөлдөөн олох",
  "cmd.data.classify": "Ангилалууд",
  "cmd.data.export_render_scene": "Рендерт зориулсан 3D дүр зургийг экспортлох (.glb)…",
+ "cmd.data.export_render_scene_instanced": "Рендерт зориулсан 3D дүр зургийг экспортлох, GPU хуулбар (.glb)…",
  "cmd.data.export_gltf": "glTF экспортлох…",
  "cmd.data.export_stl": "STL экспортлох…",
  "cmd.data.export_obj": "OBJ экспортлох…",

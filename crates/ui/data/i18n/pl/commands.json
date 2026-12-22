@@ -42,6 +42,7 @@
  "cmd.data.clash": "Znajdź kolizje",
  "cmd.data.classify": "Klasyfikacje",
  "cmd.data.export_render_scene": "Eksportuj scenę 3D do renderowania (.glb)…",
+ "cmd.data.export_render_scene_instanced": "Eksportuj scenę 3D do renderowania, instancje GPU (.glb)…",
  "cmd.data.export_gltf": "Eksportuj glTF…",
  "cmd.data.export_stl": "Eksportuj STL…",
  "cmd.data.export_obj": "Eksportuj OBJ…",

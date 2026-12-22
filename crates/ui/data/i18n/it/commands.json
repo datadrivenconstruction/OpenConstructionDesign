@@ -42,6 +42,7 @@
  "cmd.data.clash": "Trova interferenze",
  "cmd.data.classify": "Classificazioni",
  "cmd.data.export_render_scene": "Esporta scena 3D per il rendering (.glb)…",
+ "cmd.data.export_render_scene_instanced": "Esporta scena 3D per il rendering, istanze GPU (.glb)…",
  "cmd.data.export_gltf": "Esporta glTF…",
  "cmd.data.export_stl": "Esporta STL…",
  "cmd.data.export_obj": "Esporta OBJ…",

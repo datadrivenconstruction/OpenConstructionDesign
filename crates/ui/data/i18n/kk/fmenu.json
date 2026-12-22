@@ -3,6 +3,7 @@
  "fmenu.export.ifc4x3": "IFC 4.3",
  "fmenu.export.ifc2x3": "IFC 2x3",
  "fmenu.export.glb": "glTF binary (.glb)",
- "fmenu.export.render_scene": "Рендер көрінісі (.glb, камера, күн, даналар)",
+ "fmenu.export.render_scene": "Рендер көрінісі (.glb, камера, күн)",
+ "fmenu.export.render_scene_instanced": "Рендер көрінісі (.glb, камера, күн, даналар)",
  "fmenu.export.pdf": "PDF немесе SVG (парақтар)"
 }

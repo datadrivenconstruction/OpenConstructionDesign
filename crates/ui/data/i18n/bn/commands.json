@@ -42,6 +42,7 @@
  "cmd.data.clash": "ক্ল্যাশ খুঁজুন",
  "cmd.data.classify": "শ্রেণিবিভাগ",
  "cmd.data.export_render_scene": "রেন্ডারিংয়ের জন্য 3D দৃশ্য এক্সপোর্ট (.glb)…",
+ "cmd.data.export_render_scene_instanced": "রেন্ডারিংয়ের জন্য 3D দৃশ্য এক্সপোর্ট, GPU ইনস্ট্যান্স (.glb)…",
  "cmd.data.export_gltf": "glTF এক্সপোর্ট…",
  "cmd.data.export_stl": "STL এক্সপোর্ট…",
  "cmd.data.export_obj": "OBJ এক্সপোর্ট…",

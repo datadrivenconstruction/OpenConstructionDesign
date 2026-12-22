@@ -42,6 +42,7 @@
  "cmd.data.clash": "Знайти колізії",
  "cmd.data.classify": "Класифікації",
  "cmd.data.export_render_scene": "Експорт 3D-сцени для рендерингу (.glb)…",
+ "cmd.data.export_render_scene_instanced": "Експорт 3D-сцени для рендерингу, GPU-інстанси (.glb)…",
  "cmd.data.export_gltf": "Експорт glTF…",
  "cmd.data.export_stl": "Експортувати в STL…",
  "cmd.data.export_obj": "Експортувати в OBJ…",

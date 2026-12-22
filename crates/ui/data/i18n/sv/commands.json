@@ -42,6 +42,7 @@
  "cmd.data.clash": "Hitta kollisioner",
  "cmd.data.classify": "Klassificeringar",
  "cmd.data.export_render_scene": "Exportera 3D-scen för rendering (.glb)…",
+ "cmd.data.export_render_scene_instanced": "Exportera 3D-scen för rendering, GPU-instanser (.glb)…",
  "cmd.data.export_gltf": "Exportera glTF…",
  "cmd.data.export_stl": "Exportera STL…",
  "cmd.data.export_obj": "Exportera OBJ…",

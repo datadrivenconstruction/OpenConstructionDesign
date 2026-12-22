@@ -3,6 +3,7 @@
  "fmenu.export.ifc4x3": "IFC 4.3",
  "fmenu.export.ifc2x3": "IFC 2x3",
  "fmenu.export.glb": "glTF בינארי (.glb)",
- "fmenu.export.render_scene": "סצנה לרינדור (.glb, מצלמה, שמש, מופעים)",
+ "fmenu.export.render_scene": "סצנה לרינדור (.glb, מצלמה, שמש)",
+ "fmenu.export.render_scene_instanced": "סצנה לרינדור (.glb, מצלמה, שמש, מופעים)",
  "fmenu.export.pdf": "PDF או SVG (גיליונות)"
 }

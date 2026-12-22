@@ -42,6 +42,7 @@
  "cmd.data.clash": "یافتن برخوردها",
  "cmd.data.classify": "رده‌بندی‌ها",
  "cmd.data.export_render_scene": "خروجی صحنه سه‌بعدی برای رندر (.glb)…",
+ "cmd.data.export_render_scene_instanced": "خروجی صحنه سه‌بعدی برای رندر، نمونه‌های GPU (.glb)…",
  "cmd.data.export_gltf": "خروجی glTF…",
  "cmd.data.export_stl": "خروجی STL…",
  "cmd.data.export_obj": "خروجی OBJ…",

@@ -3,6 +3,7 @@
  "fmenu.export.ifc4x3": "IFC 4.3",
  "fmenu.export.ifc2x3": "IFC 2x3",
  "fmenu.export.glb": "glTF binary (.glb)",
- "fmenu.export.render_scene": "Renderdusstseen (.glb, kaamera, päike, eksemplarid)",
+ "fmenu.export.render_scene": "Renderdusstseen (.glb, kaamera, päike)",
+ "fmenu.export.render_scene_instanced": "Renderdusstseen (.glb, kaamera, päike, eksemplarid)",
  "fmenu.export.pdf": "PDF või SVG (lehed)"
 }

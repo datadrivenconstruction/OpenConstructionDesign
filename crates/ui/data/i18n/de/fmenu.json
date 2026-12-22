@@ -3,6 +3,7 @@
  "fmenu.export.ifc4x3": "IFC 4.3",
  "fmenu.export.ifc2x3": "IFC 2x3",
  "fmenu.export.glb": "glTF binär (.glb)",
- "fmenu.export.render_scene": "Render-Szene (.glb, Kamera, Sonne, Instanzen)",
+ "fmenu.export.render_scene": "Render-Szene (.glb, Kamera, Sonne)",
+ "fmenu.export.render_scene_instanced": "Render-Szene (.glb, Kamera, Sonne, Instanzen)",
  "fmenu.export.pdf": "PDF (Blätter)"
 }

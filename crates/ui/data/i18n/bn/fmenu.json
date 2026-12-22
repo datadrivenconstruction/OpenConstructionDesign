@@ -3,6 +3,7 @@
  "fmenu.export.ifc4x3": "IFC 4.3",
  "fmenu.export.ifc2x3": "IFC 2x3",
  "fmenu.export.glb": "glTF binary (.glb)",
- "fmenu.export.render_scene": "রেন্ডার দৃশ্য (.glb, ক্যামেরা, সূর্য, ইনস্ট্যান্স)",
+ "fmenu.export.render_scene": "রেন্ডার দৃশ্য (.glb, ক্যামেরা, সূর্য)",
+ "fmenu.export.render_scene_instanced": "রেন্ডার দৃশ্য (.glb, ক্যামেরা, সূর্য, ইনস্ট্যান্স)",
  "fmenu.export.pdf": "PDF বা SVG (শিট)"
 }

@@ -42,6 +42,7 @@
  "cmd.data.clash": "Temukan tabrakan",
  "cmd.data.classify": "Klasifikasi",
  "cmd.data.export_render_scene": "Ekspor adegan 3D untuk rendering (.glb)…",
+ "cmd.data.export_render_scene_instanced": "Ekspor adegan 3D untuk rendering, instans GPU (.glb)…",
  "cmd.data.export_gltf": "Ekspor glTF…",
  "cmd.data.export_stl": "Ekspor STL…",
  "cmd.data.export_obj": "Ekspor OBJ…",

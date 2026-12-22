@@ -3,6 +3,7 @@
  "fmenu.export.ifc4x3": "IFC 4.3",
  "fmenu.export.ifc2x3": "IFC 2x3",
  "fmenu.export.glb": "glTF binary (.glb)",
- "fmenu.export.render_scene": "Сцена за рендиране (.glb, камера, слънце, инстанции)",
+ "fmenu.export.render_scene": "Сцена за рендиране (.glb, камера, слънце)",
+ "fmenu.export.render_scene_instanced": "Сцена за рендиране (.glb, камера, слънце, инстанции)",
  "fmenu.export.pdf": "PDF или SVG (листове)"
 }

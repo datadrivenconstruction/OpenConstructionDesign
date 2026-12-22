@@ -42,6 +42,7 @@
  "cmd.data.clash": "Pronađi sudare",
  "cmd.data.classify": "Klasifikacije",
  "cmd.data.export_render_scene": "Izvezi 3D scenu za renderiranje (.glb)…",
+ "cmd.data.export_render_scene_instanced": "Izvezi 3D scenu za renderiranje, GPU instance (.glb)…",
  "cmd.data.export_gltf": "Izvezi glTF…",
  "cmd.data.export_stl": "Izvezi STL…",
  "cmd.data.export_obj": "Izvezi OBJ…",

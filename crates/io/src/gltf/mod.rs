@@ -6,8 +6,9 @@
 //! vertex data stays in model axes and element extras keep model coordinates.
 //! Parts that repeat (same shape up to a translation or a full matrix) share one mesh: the node
 //! list grows, the buffer does not. Materials are per category; element ids and properties
-//! travel in node `extras`. Optional: base-colour textures with UVs, a camera, a sun
-//! (`KHR_lights_punctual`) and `EXT_mesh_gpu_instancing` ([`Options::gpu_instancing`]).
+//! travel in node `extras`. Optional: a camera, a sun (`KHR_lights_punctual`) and
+//! `EXT_mesh_gpu_instancing` ([`Options::gpu_instancing`]). The writer can store textures; the
+//! editor sends none.
 
 use serde_json::Map;
 /// Extras are plain JSON; callers without their own `serde_json` use these.
@@ -83,8 +84,8 @@ pub struct Sun {
 /// Writer switches.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Options {
-    /// Parts that share a mesh and differ only by translation become one node with
-    /// `EXT_mesh_gpu_instancing`; their names and extras move into `extras.instances`.
+    /// Parts that share a mesh and are placed by translation, rotation and positive scale become
+    /// one node with `EXT_mesh_gpu_instancing`, which the file then requires; their names and extras move into `extras.instances`.
     /// Off by default: plain node reuse keeps one named node per element in every importer.
     pub gpu_instancing: bool,
 }
@@ -382,6 +383,48 @@ fn frame_matrix(x: V3, y: V3, z: V3, t: V3) -> [f32; 16] {
     ]
 }
 
+type Trs = ([f32; 3], [f32; 4], [f32; 3]);
+
+/// A node's placement as translation, rotation quaternion and scale, when that is exact;
+/// `None` for mirrored, sheared or projective matrices.
+fn trs(n: &Node) -> Option<Trs> {
+    let Some(m) = n.matrix else {
+        return Some((n.translation, [0.0, 0.0, 0.0, 1.0], [1.0; 3]));
+    };
+    if [m[3], m[7], m[11]] != [0.0; 3] || m[15] != 1.0 {
+        return None;
+    }
+    let cols = [[m[0], m[1], m[2]], [m[4], m[5], m[6]], [m[8], m[9], m[10]]];
+    let scale = cols.map(|c| (c[0] * c[0] + c[1] * c[1] + c[2] * c[2]).sqrt());
+    if scale.iter().any(|s| !(s.is_finite() && *s > 1e-6)) {
+        return None;
+    }
+    let [x, y, z] = [0, 1, 2].map(|i| cols[i].map(|v| v / scale[i]));
+    let dot = |a: V3, b: V3| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    if dot(x, y).abs() > 1e-5 || dot(y, z).abs() > 1e-5 || dot(z, x).abs() > 1e-5 {
+        return None;
+    }
+    if dot(x, cross(y, z)) < 0.0 {
+        return None;
+    }
+    // the largest of the four components first: no division by a small number
+    let t = [
+        1.0 + x[0] - y[1] - z[2],
+        1.0 - x[0] + y[1] - z[2],
+        1.0 - x[0] - y[1] + z[2],
+        1.0 + x[0] + y[1] + z[2],
+    ];
+    let k = (0..4).fold(3, |a, i| if t[i] > t[a] { i } else { a });
+    let r = t[k].max(0.0).sqrt() * 2.0;
+    let q = match k {
+        0 => [r / 4.0, (x[1] + y[0]) / r, (z[0] + x[2]) / r, (y[2] - z[1]) / r],
+        1 => [(x[1] + y[0]) / r, r / 4.0, (y[2] + z[1]) / r, (z[0] - x[2]) / r],
+        2 => [(z[0] + x[2]) / r, (y[2] + z[1]) / r, r / 4.0, (x[1] - y[0]) / r],
+        _ => [(y[2] - z[1]) / r, (z[0] - x[2]) / r, (x[1] - y[0]) / r, r / 4.0],
+    };
+    Some(([m[12], m[13], m[14]], q, scale))
+}
+
 fn check(scene: &Scene) -> Result<(), String> {
     for (i, m) in scene.meshes.iter().enumerate() {
         if m.material >= scene.materials.len()
@@ -536,31 +579,42 @@ pub fn write_glb_with(scene: &Scene, opts: &Options) -> Result<Vec<u8>, String> 
     let mut nodes = vec![json!({"name": "Z-up",
         "rotation": [-std::f64::consts::FRAC_1_SQRT_2, 0.0, 0.0, std::f64::consts::FRAC_1_SQRT_2]})];
 
-    // translation-only repeats of one mesh become one instanced node
+    // repeats of one mesh that translation, rotation and scale can place become one instanced node
     let mut instanced = vec![false; scene.nodes.len()];
     if opts.gpu_instancing {
-        let mut groups: HashMap<usize, Vec<usize>> = HashMap::new();
+        let mut groups: HashMap<usize, Vec<(usize, Trs)>> = HashMap::new();
         for (i, n) in scene.nodes.iter().enumerate() {
-            if n.matrix.is_none() {
-                groups.entry(n.mesh).or_default().push(i);
+            if let Some(t) = trs(n) {
+                groups.entry(n.mesh).or_default().push((i, t));
             }
         }
         let mut order: Vec<_> = groups.into_iter().filter(|(_, g)| g.len() >= 2).collect();
-        order.sort_unstable();
+        order.sort_unstable_by_key(|g| g.0);
         for (mesh, g) in order {
-            let start = bin.len();
-            for &i in &g {
-                for v in scene.nodes[i].translation {
+            let mut attribute = |values: Vec<f32>, kind: &str| {
+                let start = bin.len();
+                for v in values {
                     push_f32(&mut bin, v);
                 }
+                views.push(json!({"buffer": 0, "byteOffset": start, "byteLength": bin.len() - start}));
+                accessors.push(json!({"bufferView": views.len() - 1, "componentType": 5126,
+                    "count": g.len(), "type": kind}));
+                accessors.len() - 1
+            };
+            let at = attribute(g.iter().flat_map(|(_, t)| t.0).collect(), "VEC3");
+            let mut attrs = json!({"TRANSLATION": at});
+            if g.iter().any(|(_, t)| t.1 != [0.0, 0.0, 0.0, 1.0]) {
+                attrs["ROTATION"] = json!(attribute(g.iter().flat_map(|(_, t)| t.1).collect(), "VEC4"));
+            }
+            if g.iter().any(|(_, t)| t.2 != [1.0; 3]) {
+                attrs["SCALE"] = json!(attribute(g.iter().flat_map(|(_, t)| t.2).collect(), "VEC3"));
+            }
+            for &(i, _) in &g {
                 instanced[i] = true;
             }
-            views.push(json!({"buffer": 0, "byteOffset": start, "byteLength": bin.len() - start}));
-            accessors.push(json!({"bufferView": views.len() - 1, "componentType": 5126,
-                "count": g.len(), "type": "VEC3"}));
             let list: Vec<Value> = g
                 .iter()
-                .map(|&i| {
+                .map(|&(i, _)| {
                     let n = &scene.nodes[i];
                     let mut o = json!({"name": n.name});
                     if !n.extras.is_null() {
@@ -569,9 +623,8 @@ pub fn write_glb_with(scene: &Scene, opts: &Options) -> Result<Vec<u8>, String> 
                     o
                 })
                 .collect();
-            nodes.push(json!({"name": scene.nodes[g[0]].name, "mesh": mesh,
-                "extensions": {"EXT_mesh_gpu_instancing":
-                    {"attributes": {"TRANSLATION": accessors.len() - 1}}},
+            nodes.push(json!({"name": scene.nodes[g[0].0].name, "mesh": mesh,
+                "extensions": {"EXT_mesh_gpu_instancing": {"attributes": attrs}},
                 "extras": {"instances": list}}));
             used.push("EXT_mesh_gpu_instancing");
             used.dedup();
@@ -638,6 +691,10 @@ pub fn write_glb_with(scene: &Scene, opts: &Options) -> Result<Vec<u8>, String> 
     }
     if !used.is_empty() {
         root["extensionsUsed"] = json!(used);
+    }
+    // without the extension a reader would draw one copy at the origin: it has to refuse instead
+    if used.contains(&"EXT_mesh_gpu_instancing") {
+        root["extensionsRequired"] = json!(["EXT_mesh_gpu_instancing"]);
     }
     if !lights.is_empty() {
         root["extensions"] = json!({"KHR_lights_punctual": {"lights": lights}});

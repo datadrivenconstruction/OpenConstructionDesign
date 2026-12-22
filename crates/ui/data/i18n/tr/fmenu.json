@@ -3,6 +3,7 @@
  "fmenu.export.ifc4x3": "IFC 4.3",
  "fmenu.export.ifc2x3": "IFC 2x3",
  "fmenu.export.glb": "glTF ikili (.glb)",
- "fmenu.export.render_scene": "Render sahnesi (.glb, kamera, güneş, örnekler)",
+ "fmenu.export.render_scene": "Render sahnesi (.glb, kamera, güneş)",
+ "fmenu.export.render_scene_instanced": "Render sahnesi (.glb, kamera, güneş, örnekler)",
  "fmenu.export.pdf": "PDF veya SVG (paftalar)"
 }

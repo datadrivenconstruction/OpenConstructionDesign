@@ -42,6 +42,7 @@
  "cmd.data.clash": "Leia kokkupõrked",
  "cmd.data.classify": "Klassifikaatorid",
  "cmd.data.export_render_scene": "Ekspordi 3D-stseen renderdamiseks (.glb)…",
+ "cmd.data.export_render_scene_instanced": "Ekspordi 3D-stseen renderdamiseks, GPU eksemplarid (.glb)…",
  "cmd.data.export_gltf": "Ekspordi glTF…",
  "cmd.data.export_stl": "Ekspordi STL…",
  "cmd.data.export_obj": "Ekspordi OBJ…",

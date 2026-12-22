@@ -3,6 +3,7 @@
  "fmenu.export.ifc4x3": "IFC 4.3",
  "fmenu.export.ifc2x3": "IFC 2x3",
  "fmenu.export.glb": "glTF binary (.glb)",
- "fmenu.export.render_scene": "Scena do renderowania (.glb, kamera, słońce, instancje)",
+ "fmenu.export.render_scene": "Scena do renderowania (.glb, kamera, słońce)",
+ "fmenu.export.render_scene_instanced": "Scena do renderowania (.glb, kamera, słońce, instancje)",
  "fmenu.export.pdf": "PDF lub SVG (arkusze)"
 }

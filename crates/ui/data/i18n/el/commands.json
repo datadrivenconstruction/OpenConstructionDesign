@@ -42,6 +42,7 @@
  "cmd.data.clash": "Εύρεση συγκρούσεων",
  "cmd.data.classify": "Ταξινομήσεις",
  "cmd.data.export_render_scene": "Εξαγωγή τρισδιάστατης σκηνής για φωτορεαλιστική απόδοση (.glb)…",
+ "cmd.data.export_render_scene_instanced": "Εξαγωγή τρισδιάστατης σκηνής για φωτορεαλιστική απόδοση, στιγμιότυπα GPU (.glb)…",
  "cmd.data.export_gltf": "Εξαγωγή glTF…",
  "cmd.data.export_stl": "Εξαγωγή STL…",
  "cmd.data.export_obj": "Εξαγωγή OBJ…",

@@ -42,6 +42,7 @@
  "cmd.data.clash": "Etsi törmäykset",
  "cmd.data.classify": "Luokitukset",
  "cmd.data.export_render_scene": "Vie 3D-näkymä renderöintiin (.glb)…",
+ "cmd.data.export_render_scene_instanced": "Vie 3D-näkymä renderöintiin, GPU-instanssit (.glb)…",
  "cmd.data.export_gltf": "Vie glTF…",
  "cmd.data.export_stl": "Vie STL…",
  "cmd.data.export_obj": "Vie OBJ…",

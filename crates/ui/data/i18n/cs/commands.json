@@ -42,6 +42,7 @@
  "cmd.data.clash": "Najít kolize",
  "cmd.data.classify": "Klasifikace",
  "cmd.data.export_render_scene": "Exportovat 3D scénu pro renderování (.glb)…",
+ "cmd.data.export_render_scene_instanced": "Exportovat 3D scénu pro renderování, instance GPU (.glb)…",
  "cmd.data.export_gltf": "Exportovat glTF…",
  "cmd.data.export_stl": "Exportovat STL…",
  "cmd.data.export_obj": "Exportovat OBJ…",

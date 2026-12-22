@@ -42,6 +42,7 @@
  "cmd.data.clash": "Localizar interferências",
  "cmd.data.classify": "Classificações",
  "cmd.data.export_render_scene": "Exportar cena 3D para renderização (.glb)…",
+ "cmd.data.export_render_scene_instanced": "Exportar cena 3D para renderização, instâncias GPU (.glb)…",
  "cmd.data.export_gltf": "Exportar glTF…",
  "cmd.data.export_ifc": "Exportar IFC…",
  "cmd.data.export_ifc4": "Exportar IFC4…",

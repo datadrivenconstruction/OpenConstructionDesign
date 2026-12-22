@@ -2207,6 +2207,18 @@
   "priority": 3
  },
  {
+  "id": "data.export_render_scene_instanced",
+  "dialog": true,
+  "icon": "gltf-out",
+  "mnemonic": "XU",
+  "shortcuts": [],
+  "tab": "data",
+  "surfaces": [],
+  "stage": "M2",
+  "group": "exchange",
+  "priority": 3
+ },
+ {
   "id": "data.export_stl",
   "dialog": true,
   "icon": "stl-out",

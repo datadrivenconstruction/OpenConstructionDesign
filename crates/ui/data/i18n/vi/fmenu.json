@@ -3,6 +3,7 @@
  "fmenu.export.ifc4x3": "IFC 4.3",
  "fmenu.export.ifc2x3": "IFC 2x3",
  "fmenu.export.glb": "glTF nhị phân (.glb)",
- "fmenu.export.render_scene": "Cảnh kết xuất (.glb, máy ảnh, mặt trời, bản thể hiện)",
+ "fmenu.export.render_scene": "Cảnh kết xuất (.glb, máy ảnh, mặt trời)",
+ "fmenu.export.render_scene_instanced": "Cảnh kết xuất (.glb, máy ảnh, mặt trời, bản thể hiện)",
  "fmenu.export.pdf": "PDF hoặc SVG (bản vẽ)"
 }

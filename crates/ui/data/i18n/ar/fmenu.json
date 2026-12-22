@@ -3,6 +3,7 @@
  "fmenu.export.ifc4x3": "IFC 4.3",
  "fmenu.export.ifc2x3": "IFC 2x3",
  "fmenu.export.glb": "glTF binary (.glb)",
- "fmenu.export.render_scene": "مشهد للتصيير (.glb، كاميرا، شمس، نسخ)",
+ "fmenu.export.render_scene": "مشهد للتصيير (.glb، كاميرا، شمس)",
+ "fmenu.export.render_scene_instanced": "مشهد للتصيير (.glb، كاميرا، شمس، نسخ)",
  "fmenu.export.pdf": "PDF أو SVG (اللوحات)"
 }

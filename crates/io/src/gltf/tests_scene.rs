@@ -46,6 +46,7 @@ fn bounds(j: &Value, bin: &[u8]) {
             "SCALAR" => 1,
             "VEC2" => 2,
             "VEC3" => 3,
+            "VEC4" => 4,
             t => panic!("type {t}"),
         };
         let need = a["count"].as_u64().unwrap() * comps * 4;
@@ -246,8 +247,45 @@ fn gpu_instancing_keeps_ids_and_shrinks_the_file() {
     assert_eq!(n["extras"]["instances"].as_array().unwrap().len(), 500);
     assert_eq!(n["extras"]["instances"][499]["extras"]["id"], 499);
     assert!(arr(&ji, "extensionsUsed").iter().any(|v| v == "EXT_mesh_gpu_instancing"));
+    assert_eq!(ji["extensionsRequired"], json!(["EXT_mesh_gpu_instancing"]));
+    assert!(jp.get("extensionsRequired").is_none());
     assert!(inst.len() < plain.len(), "{} vs {}", inst.len(), plain.len());
     assert!(inst.len() < 80_000, "500 posts must stay small: {}", inst.len());
+}
+
+/// Column-major placement: a quarter turn about Z, `sx` along the turned x, moved to `x`.
+fn turned(x: f32, sx: f32) -> [f32; 16] {
+    [0.0, sx, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, x, 0.0, 3.0, 1.0]
+}
+
+#[test]
+fn turned_repeats_are_instanced_and_mirrored_ones_stay_nodes() {
+    let mut s = Scene::new("Doors");
+    let m = s.material("m", [0.5; 4], Value::Null);
+    let (p, t) = cube([0.0; 3], 1.0);
+    let places =
+        [(turned(0.0, 1.0), Value::Null), (turned(4.0, 2.0), Value::Null), (turned(8.0, -1.0), Value::Null)];
+    s.add_instances("door", m, &p, &t, &places);
+    let (j, bin) = split(&write_glb_with(&s, &Options { gpu_instancing: true }).unwrap());
+    bounds(&j, &bin);
+    assert_eq!(arr(&j, "nodes").len(), 3, "root, the instanced pair, the mirrored one");
+    let attrs = &j["nodes"][1]["extensions"]["EXT_mesh_gpu_instancing"]["attributes"];
+    let floats = |name: &str| -> Vec<f32> {
+        let a = &j["accessors"][attrs[name].as_u64().unwrap() as usize];
+        let width = if a["type"] == "VEC4" { 4 } else { 3 };
+        let v = &j["bufferViews"][a["bufferView"].as_u64().unwrap() as usize];
+        let at = v["byteOffset"].as_u64().unwrap() as usize;
+        (0..a["count"].as_u64().unwrap() as usize * width)
+            .map(|i| f32::from_le_bytes(bin[at + 4 * i..at + 4 * i + 4].try_into().unwrap()))
+            .collect()
+    };
+    assert_eq!(floats("TRANSLATION"), [0.0, 0.0, 3.0, 4.0, 0.0, 3.0]);
+    assert_eq!(floats("SCALE"), [1.0, 1.0, 1.0, 2.0, 1.0, 1.0]);
+    let q = floats("ROTATION");
+    let h = std::f32::consts::FRAC_1_SQRT_2;
+    for (got, want) in q.iter().zip([0.0, 0.0, h, h, 0.0, 0.0, h, h]) {
+        assert!((got - want).abs() < 1e-6, "{q:?}");
+    }
 }
 
 #[test]

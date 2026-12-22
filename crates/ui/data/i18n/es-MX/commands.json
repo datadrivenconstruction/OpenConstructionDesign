@@ -42,6 +42,7 @@
  "cmd.data.clash": "Buscar colisiones",
  "cmd.data.classify": "Clasificaciones",
  "cmd.data.export_render_scene": "Exportar escena 3D para renderizado (.glb)…",
+ "cmd.data.export_render_scene_instanced": "Exportar escena 3D para renderizado, instancias GPU (.glb)…",
  "cmd.data.export_gltf": "Exportar glTF…",
  "cmd.data.export_ifc": "Exportar IFC…",
  "cmd.data.export_ifc4": "Exportar IFC4…",

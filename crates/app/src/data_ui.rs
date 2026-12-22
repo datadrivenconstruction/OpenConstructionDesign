@@ -205,8 +205,9 @@ fn info_changed(m: &Model, b: &InfoBuf) -> bool {
 }
 
 pub fn register(a: &mut EditorApp) {
-    a.register_command("data.export_gltf", |a| export_gltf_with(a, false));
-    a.register_command("data.export_render_scene", |a| export_gltf_with(a, true));
+    a.register_command("data.export_gltf", |a| export_gltf_with(a, None));
+    a.register_command("data.export_render_scene", |a| export_gltf_with(a, Some(false)));
+    a.register_command("data.export_render_scene_instanced", |a| export_gltf_with(a, Some(true)));
     crate::mesh_io::register(a);
     crate::dwg_export::register(a);
     crate::energy_export::register(a);
@@ -250,11 +251,12 @@ fn glb_path(p: PathBuf) -> PathBuf {
     s.into()
 }
 
-/// `render_scene`: the file also carries the current camera and sun and repeated parts as GPU
-/// instances (names and ids of those move into the instanced node's `extras.instances`).
-fn export_gltf_with(a: &mut EditorApp, render_scene: bool) {
-    let view = render_scene.then(|| (a.view.camera.clone(), a.view.sun));
-    let opts = ddc_io::gltf::Options { gpu_instancing: render_scene };
+/// `render`: the file is what the 3D view shows, with its camera and sun. `Some(true)` also
+/// writes repeated parts as GPU instances (their names and ids move into the instanced node's
+/// `extras.instances`); a program without that extension cannot open such a file.
+fn export_gltf_with(a: &mut EditorApp, render: Option<bool>) {
+    let view = render.map(|_| crate::gltf_export::RenderView::of(a));
+    let opts = ddc_io::gltf::Options { gpu_instancing: render == Some(true) };
     let name =
         a.ed.model
             .project_info()
@@ -266,7 +268,7 @@ fn export_gltf_with(a: &mut EditorApp, render_scene: bool) {
         PathBuf::from(format!("{stem}.glb"))
     } else {
         let Some(p) = crate::file_pick::Dlg::new()
-            .set_title(a.sh.cat.t(if render_scene { "data_export.render_scene.title" } else { "data_export.gltf.title" }))
+            .set_title(a.sh.cat.t(if render.is_some() { "data_export.render_scene.title" } else { "data_export.gltf.title" }))
             .add_filter("glTF", &["glb"])
             .set_file_name(format!("{stem}.glb"))
             .save_file()
@@ -286,12 +288,13 @@ fn export_gltf_with(a: &mut EditorApp, render_scene: bool) {
         a,
         file,
         move |ed, c| {
-            let mut e = crate::gltf_export::build_ctl(ed, &title, Some(c))?;
+            let shown = view.as_ref().map(|v| v.shown.clone());
+            let mut e = crate::gltf_export::build_shown(ed, &title, shown, Some(c))?;
             if e.gltf.nodes.is_empty() {
                 return Err(String::new());
             }
-            if let Some((cam, sun)) = &view {
-                crate::gltf_export::add_view(&mut e.gltf, cam, *sun);
+            if let Some(v) = &view {
+                crate::gltf_export::add_view(&mut e.gltf, v);
             }
             c.phase("save.stage.write", 0.85, 1.0);
             ddc_io::gltf::write_glb_file_with(&e.gltf, &to, &opts)?;
@@ -310,7 +313,7 @@ fn web_gltf(
     a: &mut EditorApp,
     path: PathBuf,
     title: String,
-    view: Option<(ddc_render::OrbitCamera, Option<ddc_render::sun::SunAt>)>,
+    view: Option<crate::gltf_export::RenderView>,
     opts: ddc_io::gltf::Options,
 ) {
     use std::{cell::RefCell, rc::Rc};
@@ -321,12 +324,12 @@ fn web_gltf(
     let share = RefCell::new(None);
     let steps: Vec<crate::web_files::Step> = vec![
         Box::new(move |a: &mut EditorApp, c: &crate::jobs::Progress| {
-            let Some(e) = crate::gltf_export::web_share(&share, &mut a.ed, &title, c)? else {
+            let shown = view.as_ref().map(|v| &v.shown);
+            let Some(mut e) = crate::gltf_export::web_shown(&share, &mut a.ed, &title, shown, c)? else {
                 return Ok(false);
             };
-            let mut e = e;
-            if let Some((cam, sun)) = &view {
-                crate::gltf_export::add_view(&mut e.gltf, cam, *sun);
+            if let Some(v) = &view {
+                crate::gltf_export::add_view(&mut e.gltf, v);
             }
             *b1.borrow_mut() = Some(e);
             Ok(true)
