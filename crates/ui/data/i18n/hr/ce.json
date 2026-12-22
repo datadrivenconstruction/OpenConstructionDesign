@@ -5,9 +5,7 @@
  "ce.open": "Strujni krugovi",
  "ce.empty": "Još nema strujnih krugova",
  "ce.empty_hint": "Stvori strujne krugove na razdjelniku, zatim ih uredi ovdje.",
- "ce.standard": "Tablice strujnog kapaciteta",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "IEC 60364-5-52",
  "ce.f.name": "Naziv",
  "ce.f.kind": "Vrsta",
  "ce.f.poles": "Polovi",
@@ -78,8 +76,5 @@
  "ce.laying.conduit_wall": "U cijevi, u zidu",
  "ce.laying.clipped": "Pričvršćeno, otvoreno",
  "ce.laying.tray": "Kabelski nosač, u zraku",
- "ce.laying.ground": "U zemlji",
- "ce.assume.tray": "Računa se kao puna kabelska polica (IEC 60364-5-52, metoda C): manje, sigurnije struje.",
- "ce.assume.ground": "Polaže se izravno u zemlju (IEC 60364-5-52, metoda D2). Temperatura je ovdje ona tla.",
- "ce.assume.ground3": "IEC tablice ovdje nemaju provjerene vrijednosti za tri faze u zemlji. Odaberite drugi način polaganja ili podijelite strujni krug."
+ "ce.laying.ground": "U zemlji"
 }

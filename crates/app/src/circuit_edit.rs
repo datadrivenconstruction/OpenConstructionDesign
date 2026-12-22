@@ -9,8 +9,8 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use ddc_model::{
-    auto_size, missing_cable_values, preview_rules, CableRules, Circuit, CircuitKind, CircuitReport, CircuitSpec,
-    Conductor, Model, RuleFinding, Standard,
+    auto_size, current_source, preview_rules, CableRules, Circuit, CircuitKind, CircuitReport, CircuitSpec,
+    Conductor, CurrentSource, Model, RuleFinding, Standard,
 };
 use ddc_ui::theme::{radius, space, stroke, Role};
 use ddc_ui::widgets::{self, Button, NumberField, RowState, TextField};
@@ -362,8 +362,8 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut CircuitEdit, acts: &mut Vec<Act>) {
     let _ = th;
 }
 
-/// Table families in list order: the international one, then the national one.
-const STD_ROWS: [(Standard, &str); 2] = [(Standard::Iec, "ce.standard.iec"), (Standard::Pue, "ce.standard.pue")];
+/// Where currents come from, in list order: the thermal model or own values, then the PUE tables.
+const STD_ROWS: [(Standard, &str); 2] = [(Standard::Iec, "ce.standard.model"), (Standard::Pue, "ce.standard.pue")];
 
 fn standard_row(ui: &mut egui::Ui, cx: &Cx, std: Standard, acts: &mut Vec<Act>) {
     let (cat, th) = (cx.cat, cx.th);
@@ -382,23 +382,27 @@ fn standard_row(ui: &mut egui::Ui, cx: &Cx, std: Standard, acts: &mut Vec<Act>) 
     });
 }
 
-/// Where the IEC numbers of a circuit come from: `Err` names the values the project still needs.
-fn source_mark(tables: &CableRules, std: Standard, s: &CircuitSpec) -> Option<Result<(), Vec<&'static str>>> {
-    let need = missing_cable_values(tables, std, s);
-    if !need.is_empty() {
-        return Some(Err(need));
+/// What to say about the currents of a circuit, as a catalog key; none for the shipped tables.
+fn source_mark(tables: &CableRules, std: Standard, s: &CircuitSpec) -> Option<&'static str> {
+    match current_source(tables, std, s) {
+        CurrentSource::Table => None,
+        CurrentSource::Own => Some("country.own_used"),
+        CurrentSource::Model => Some("ce.source.model"),
     }
-    // three phases in the ground are refused, no number is used
-    let used = std == Standard::Iec && assumed(std, s) != Some("ce.assume.ground3");
-    used.then_some(Ok(()))
 }
 
-/// What the IEC tables assume about the laying of a circuit, as a catalog key.
+/// The section the calculation gives where the cable of the draft does not hold its breaker.
+fn thicker(rules: &CableRules, std: Standard, d: &Draft, r: &Row) -> Option<f64> {
+    let holds = d.findings(rules, std, r).iter().all(|f| f.ok || f.rule != "EL-BRK-02");
+    let new = auto_size(rules, std, &d.to_spec(), d.total(), r.report.length)?.section;
+    (!holds && new > d.spec.cable).then_some(new)
+}
+
+/// What the currents assume about the laying of a circuit, as a catalog key.
 fn assumed(std: Standard, s: &CircuitSpec) -> Option<&'static str> {
-    match (std, s.laying.as_str(), s.poles) {
-        (Standard::Iec, "tray", _) => Some("ce.assume.tray"),
-        (Standard::Iec, "ground", 3) => Some("ce.assume.ground3"),
-        (Standard::Iec, "ground", _) => Some("ce.assume.ground"),
+    match (std, s.laying.as_str()) {
+        (Standard::Iec, "tray") => Some("ce.assume.closed_tray"),
+        (Standard::Iec, "ground") => Some("ce.assume.soil"),
         _ => None,
     }
 }
@@ -518,13 +522,7 @@ fn form(
                     d.spec.cable = s.section;
                     *msg = None;
                 }
-                None => {
-                    let need = missing_cable_values(rules, std, &d.to_spec());
-                    *msg = Some(match need.is_empty() {
-                        true => cat.t("ce.autosize_none"),
-                        false => crate::country_values::need_text(cat, &need),
-                    });
-                }
+                None => *msg = Some(cat.t("ce.autosize_none")),
             }
         }
     });
@@ -619,17 +617,15 @@ fn form(
 
     ui.add_space(space::SM);
     ui.label(RichText::new(cat.t("ce.rules")).color(th.sem().text_secondary));
-    match source_mark(rules, std, &d.spec) {
-        Some(Err(need)) => {
-            if crate::country_values::need_note(ui, th, cat, crate::country_values::need_text(cat, &need)) {
-                acts.push(Act::Values);
-            }
+    if let Some(k) = source_mark(rules, std, &d.spec) {
+        ui.add(egui::Label::new(RichText::new(cat.t(k)).color(th.sem().text_secondary)).wrap());
+        if crate::country_values::open_button(ui, th, cat) {
+            acts.push(Act::Values);
         }
-        Some(Ok(())) => {
-            let text = RichText::new(cat.t("country.own_used")).color(th.sem().text_secondary);
-            ui.add(egui::Label::new(text).wrap());
-        }
-        None => {}
+    }
+    if let Some(new) = thicker(rules, std, d, row) {
+        let text = cat.tf("ce.resize", &[("old", &d.spec.cable.to_string()), ("new", &new.to_string())]);
+        ui.add(egui::Label::new(RichText::new(text).color(th.sem().warning)).wrap());
     }
     for f in d.findings(rules, std, row) {
         let col = if f.ok { th.sem().success } else { th.sem().error };
@@ -859,17 +855,17 @@ mod tests {
     }
 
     #[test]
-    fn the_form_says_what_the_iec_tables_assume() {
+    fn the_form_says_what_the_currents_assume() {
         use ddc_ui::i18n::{Catalog, Lang};
         let (ed, id) = with_circuit();
         let mut s = draft_of(&ed, id).0.to_spec();
         let mut seen = vec![];
-        for (laying, poles) in [("tray", 1), ("ground", 1), ("ground", 3), ("clipped", 1)] {
-            (s.laying, s.poles) = (laying.into(), poles);
+        for laying in ["tray", "ground", "clipped"] {
+            s.laying = laying.into();
             assert_eq!(assumed(Standard::Pue, &s), None);
             seen.extend(assumed(Standard::Iec, &s));
         }
-        assert_eq!(seen, ["ce.assume.tray", "ce.assume.ground", "ce.assume.ground3"]);
+        assert_eq!(seen, ["ce.assume.closed_tray", "ce.assume.soil"]);
         for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja, Lang::Ru] {
             let c = Catalog::new(lang);
             assert!(seen.iter().all(|k| c.t(k) != *k), "{lang:?}");
@@ -877,28 +873,42 @@ mod tests {
     }
 
     #[test]
-    fn the_form_names_the_iec_table_the_project_has_to_hold() {
+    fn the_form_says_where_the_currents_come_from() {
         use ddc_ui::i18n::{Catalog, Lang};
         let (ed, id) = with_circuit();
         let mut s = draft_of(&ed, id).0.to_spec();
         (s.conductor, s.ambient_c, s.grouped) = (Conductor::Cu, 30.0, 1);
         let none = CableRules::shared();
-        assert_eq!(source_mark(none, Standard::Iec, &s), Some(Err(vec!["cable.iz.cu.2.b1"])));
+        assert_eq!(source_mark(none, Standard::Iec, &s), Some("ce.source.model"));
         assert_eq!(source_mark(none, Standard::Pue, &s), None);
         s.grouped = 2;
-        assert_eq!(source_mark(none, Standard::Pue, &s), Some(Err(vec!["cable.group.air"])));
+        assert_eq!(source_mark(none, Standard::Pue, &s), Some("ce.source.model"));
         // example numbers, not those of the standard
         let own = CableRules::with_values(&[
             ("cable.iz.cu.2.b1", vec![(1.5, 10.0), (2.5, 20.0), (4.0, 30.0)]),
             ("cable.group.air", vec![(2.0, 0.9)]),
         ]);
-        assert_eq!(source_mark(&own, Standard::Iec, &s), Some(Ok(())));
+        assert_eq!(source_mark(&own, Standard::Iec, &s), Some("country.own_used"));
         for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja, Lang::Ru] {
             let c = Catalog::new(lang);
-            assert!(["country.own_used", "country.need", "country.need_open"].iter().all(|k| c.t(k) != *k), "{lang:?}");
-            let said = crate::country_values::need_text(&c, &["cable.iz.cu.2.b1"]);
-            assert!(said.contains("IEC 60364-5-52, table B.52.2"), "{lang:?}: {said}");
+            assert!(["country.own_used", "ce.source.model", "ce.standard.model"].iter().all(|k| c.t(k) != *k), "{lang:?}");
+            let said = c.tf("ce.resize", &[("old", "2.5"), ("new", "4")]);
+            assert!(said.contains("2.5") && said.contains('4'), "{lang:?}: {said}");
         }
+    }
+
+    #[test]
+    fn a_cable_too_thin_for_the_model_is_shown_beside_the_calculated_one_and_kept() {
+        let (ed, id) = with_circuit();
+        let (mut d, row) = draft_of(&ed, id);
+        let rules = CableRules::shared();
+        (d.spec.conductor, d.spec.cable, d.spec.breaker) = (Conductor::Cu, 2.5, 10.0);
+        assert_eq!(thicker(rules, Standard::Iec, &d, &row), None);
+        // 5 kW at 230 V: a 25 A or larger breaker, more than 2.5 mm2 carries in a conduit
+        (d.spec.breaker, d.loads[0]) = (25.0, 5000.0);
+        assert!(thicker(rules, Standard::Iec, &d, &row).unwrap() > 2.5);
+        assert_eq!(d.spec.cable, 2.5);
+        assert_eq!(draft_of(&ed, id).0.spec.cable, row.circuit.spec.cable, "the project keeps its own");
     }
 
     #[test]

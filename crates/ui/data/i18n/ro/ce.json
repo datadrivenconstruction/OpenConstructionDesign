@@ -5,9 +5,7 @@
  "ce.open": "Circuite",
  "ce.empty": "Încă nu există circuite",
  "ce.empty_hint": "Creează circuite pe un tablou, apoi editează-le aici.",
- "ce.standard": "Tabele de capacitate de curent",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "IEC 60364-5-52",
  "ce.f.name": "Nume",
  "ce.f.kind": "Tip",
  "ce.f.poles": "Poli",
@@ -78,8 +76,5 @@
  "ce.laying.conduit_wall": "În tub, în perete",
  "ce.laying.clipped": "Fixat, aerian",
  "ce.laying.tray": "Pe jgheab pentru cabluri, în aer",
- "ce.laying.ground": "În pământ",
- "ce.assume.tray": "Considerat tavă plină (IEC 60364-5-52, metoda C): curenții mai mici și mai siguri.",
- "ce.assume.ground": "Pozat direct în pământ (IEC 60364-5-52, metoda D2). Temperatura de aici este cea a solului.",
- "ce.assume.ground3": "Tabelele IEC de aici nu au valori verificate pentru trei faze în pământ. Alegeți alt mod de pozare sau împărțiți circuitul."
+ "ce.laying.ground": "În pământ"
 }

@@ -6,6 +6,7 @@
 
 use std::borrow::Cow;
 
+use ddc_geom::ampacity::{self, Cable, Metal};
 use serde::Deserialize;
 
 use super::circuit::{Circuit, CircuitKind};
@@ -70,8 +71,7 @@ struct X0 {
     al: X0Table,
 }
 
-/// Correction factors: 1 at the reference temperature and for one circuit; every other number is
-/// entered in the project.
+/// Correction factors a project holds itself; empty: the thermal model gives them.
 #[derive(Clone, Debug, Deserialize)]
 struct Derating {
     ref_c: f64,
@@ -102,11 +102,25 @@ impl Derating {
     }
 }
 
+/// Where the current of a circuit comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CurrentSource {
+    /// The shipped tables alone.
+    Table,
+    /// Values the user entered.
+    Own,
+    /// The program's own thermal model, `ddc_geom::ampacity`, at least in part.
+    Model,
+}
+
+/// What a current of the thermal model is, for reports.
+pub const MODEL_NOTE: &str = "calculated by the program's own thermal model, to be confirmed by an electrical engineer; not a proof to IEC/DIN";
+
 /// Keys of the project values with the correction factors, temperature then grouping.
 const AIR: (&str, &str) = ("cable.temp.air", "cable.group.air");
 const SOIL: (&str, &str) = ("cable.temp.soil", "cable.group.soil");
 
-/// The current tables of IEC 60364-5-52 a project can hold: key, conductor, loaded conductors,
+/// The current tables a project may hold in place of the thermal model: key, conductor, loaded conductors,
 /// column.
 const IEC: [(&str, Conductor, u32, &str); 10] = [
     ("cable.iz.cu.2.b1", Conductor::Cu, 2, "B1"),
@@ -120,16 +134,6 @@ const IEC: [(&str, Conductor, u32, &str); 10] = [
     ("cable.iz.al.3.b1", Conductor::Al, 3, "B1"),
     ("cable.iz.al.3.c", Conductor::Al, 3, "C"),
 ];
-
-fn iec_key(m: Conductor, loaded: u32, column: &str) -> Option<&'static str> {
-    IEC.iter().find(|k| (k.1, k.2, k.3) == (m, loaded, column)).map(|k| k.0)
-}
-
-/// Why a value of a paid standard is missing and where to enter it.
-fn ask(key: &str) -> String {
-    let doc = document(key).unwrap_or(key);
-    format!("{doc}: this project has no value for it. Enter it in Country rules, Values of paid standards")
-}
 
 #[derive(Clone, Debug, Deserialize)]
 struct PueLaying {
@@ -145,6 +149,8 @@ pub struct Laying {
     /// Reserve at each end, m.
     pub reserve_m: f64,
     pue: PueLaying,
+    /// How the thermal model sees it.
+    model: ModelLaying,
     /// Column by phases ("1", "3"); a missing one has no value.
     iec: std::collections::HashMap<String, String>,
 }
@@ -152,6 +158,24 @@ pub struct Laying {
 impl Laying {
     fn iec_column(&self, poles: u32) -> Option<&str> {
         self.iec.get(if poles == 3 { "3" } else { "1" }).map(String::as_str)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ModelLaying {
+    Conduit,
+    Surface,
+    Ground,
+}
+
+impl From<ModelLaying> for ampacity::Laying {
+    fn from(l: ModelLaying) -> Self {
+        match l {
+            ModelLaying::Conduit => ampacity::Laying::Conduit,
+            ModelLaying::Surface => ampacity::Laying::Surface,
+            ModelLaying::Ground => ampacity::Laying::Ground,
+        }
     }
 }
 
@@ -224,13 +248,13 @@ impl Conductor {
     }
 }
 
-/// Which family of ampacity tables a project uses.
+/// Where a project takes cable currents from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Standard {
     /// PUE 1.3.4 to 1.3.7: the main one for Russian projects.
     #[default]
     Pue,
-    /// IEC 60364-5-52.
+    /// The thermal model of the program, or the columns the project holds.
     Iec,
 }
 
@@ -263,7 +287,7 @@ pub struct CableInput {
     pub breaker: f64,
     pub section: f64,
     pub laying: String,
-    /// Ambient temperature, C (table reference 30).
+    /// Temperature of the air or the ground around, C.
     pub ambient_c: f64,
     /// Circuits bunched together, this one included.
     pub grouped: u32,
@@ -291,6 +315,15 @@ pub struct Sized {
     pub drop_pct: f64,
 }
 
+/// Conductors that carry current.
+fn loaded(poles: u32) -> u32 {
+    if poles == 3 {
+        3
+    } else {
+        2
+    }
+}
+
 impl CableRules {
     pub fn builtin() -> Self {
         serde_json::from_str(TABLE).expect("cable_rules.json is valid")
@@ -316,7 +349,7 @@ impl CableRules {
                     columns: vec![column.to_string()],
                     source: Source { doc: document(key).unwrap_or(key).to_string(), url: String::new() },
                     confidence: "project".into(),
-                    note: Some("Enter the row in Country rules, Values of paid standards".into()),
+                    note: None,
                     rows: rows.iter().map(|(s, a)| vec![Some(*s), Some(*a)]).collect(),
                 });
             }
@@ -395,87 +428,96 @@ impl CableRules {
         (below.unwrap_or(&t.ohm_per_km[0]).1, true)
     }
 
-    /// Ampacity of a section at 30 C, no grouping, A. Err says why the tables have no value
-    /// (unknown laying, no confirmed column, a row that is left out).
-    pub fn ampacity(
-        &self,
-        std: Standard,
-        m: Conductor,
-        laying: &str,
-        section: f64,
-        poles: u32,
-    ) -> Result<f64, String> {
-        let l = self.laying(laying).ok_or_else(|| format!("unknown laying method {laying}"))?;
-        let find = |f: &dyn Fn(&AmpTable) -> bool| self.ampacity.iter().find(|t| f(t));
-        match std {
-            Standard::Pue => {
-                let key = if poles == 3 { "3" } else { "1" };
-                let col = l.pue.columns.get(key).ok_or_else(|| format!("{laying}: no PUE column"))?;
-                let t = find(&|t| {
-                    t.standard == "pue"
-                        && t.material == m.name()
-                        && t.kind.as_deref() == Some(l.pue.kind.as_str())
-                })
-                .ok_or_else(|| format!("no PUE table for {} {}", m.name(), l.pue.kind))?;
-                t.get(section, col)
-            }
-            Standard::Iec => {
-                let loaded = if poles == 3 { 3 } else { 2 };
-                let col = l.iec_column(poles).ok_or_else(|| {
-                    format!("no confirmed IEC column for laying {laying}, {loaded} loaded conductors")
-                })?;
-                let t = find(&|t| {
-                    t.standard == "iec"
-                        && t.material == m.name()
-                        && t.loaded == Some(loaded)
-                        && t.columns.iter().any(|c| c == col)
-                });
-                t.ok_or_else(|| iec_key(m, loaded, col).map_or_else(|| format!("no IEC column {col}"), ask))?
-                    .get(section, col)
-            }
-        }
-    }
-
-    /// Keys of the project values a check of this circuit still needs. Empty: every number is
-    /// there, or the method has no column at all.
-    pub fn missing(&self, i: &CableInput) -> Vec<&'static str> {
-        let mut out = vec![];
-        if i.standard == Standard::Iec {
-            let loaded = if i.poles == 3 { 3 } else { 2 };
-            let col = self.laying(&i.laying).and_then(|l| l.iec_column(i.poles));
-            if let Some(key) = col.and_then(|c| iec_key(i.material, loaded, c)) {
-                if self.ampacity(i.standard, i.material, &i.laying, i.section, i.poles).is_err() {
-                    out.push(key);
+    /// Ampacity of a section at the reference temperature, no grouping, A, from a table: the PUE
+    /// ones, or the columns the project holds. Err says why there is no value.
+    fn table_amps(&self, i: &CableInput) -> Result<f64, String> {
+        let l = self.laying(&i.laying).ok_or_else(|| format!("unknown laying method {}", i.laying))?;
+        let loaded = loaded(i.poles);
+        let (m, pue) = (i.material.name(), i.standard == Standard::Pue);
+        let col = match i.standard {
+            Standard::Pue => l.pue.columns.get(if loaded == 3 { "3" } else { "1" }).map(String::as_str),
+            Standard::Iec => l.iec_column(i.poles),
+        };
+        let col = col.ok_or_else(|| format!("{}: no column", i.laying))?;
+        let t = self.ampacity.iter().find(|t| {
+            t.standard == i.standard.name()
+                && t.material == m
+                && match pue {
+                    true => t.kind.as_deref() == Some(l.pue.kind.as_str()),
+                    false => t.loaded == Some(loaded) && t.columns.iter().any(|c| c == col),
                 }
-            }
-        }
-        let (f, keys) = self.factors(i);
-        if f.temp_factor(i.ambient_c).is_none() {
-            out.push(keys.0);
-        }
-        if f.group_factor(i.grouped).is_none() {
-            out.push(keys.1);
-        }
-        out
+        });
+        t.ok_or_else(|| format!("no table for {m} {col}"))?.get(i.section, col)
     }
 
-    /// Correction factors of a circuit and their keys: the soil ones where IEC lays the cable in
-    /// the ground.
-    fn factors(&self, i: &CableInput) -> (&Derating, (&'static str, &'static str)) {
-        let col = self.laying(&i.laying).and_then(|l| l.iec_column(i.poles));
-        match (i.standard, col) {
-            (Standard::Iec, Some("D1" | "D2")) => (&self.derating_soil, SOIL),
-            _ => (&self.derating, AIR),
+    /// The circuit as the thermal model sees it.
+    fn cable(&self, i: &CableInput) -> Result<Cable, String> {
+        let l = self.laying(&i.laying).ok_or_else(|| format!("unknown laying method {}", i.laying))?;
+        Ok(Cable {
+            metal: match i.material {
+                Conductor::Cu => Metal::Copper,
+                Conductor::Al => Metal::Aluminium,
+            },
+            section: i.section,
+            loaded: loaded(i.poles),
+            laying: l.model.into(),
+            ambient_c: i.ambient_c,
+            grouped: i.grouped,
+        })
+    }
+
+    /// Correction factors the project holds: those of the ground where the cable lies in it.
+    fn factors(&self, i: &CableInput) -> &Derating {
+        let ground = self.laying(&i.laying).is_some_and(|l| matches!(l.model, ModelLaying::Ground));
+        if i.standard == Standard::Iec && ground {
+            &self.derating_soil
+        } else {
+            &self.derating
         }
     }
 
-    /// Ampacity with both derating factors, A.
+    /// Where the current of this circuit comes from.
+    pub fn source(&self, i: &CableInput) -> CurrentSource {
+        let f = self.factors(i);
+        let plain = i.ambient_c <= f.ref_c + 1e-9 && i.grouped <= 1;
+        let factors = f.temp_factor(i.ambient_c).is_some() && f.group_factor(i.grouped).is_some();
+        match (i.standard, self.table_amps(i).is_ok(), factors) {
+            (Standard::Iec, false, _) | (_, _, false) => CurrentSource::Model,
+            (Standard::Pue, _, true) if plain => CurrentSource::Table,
+            _ => CurrentSource::Own,
+        }
+    }
+
+    /// Continuous current of a circuit where and as it is laid, A. A table value is corrected for
+    /// temperature and grouping by the factors of the project, else by the ratio of the thermal
+    /// model, rounded down; without a table the model gives the whole current.
     pub fn derated(&self, i: &CableInput) -> Result<f64, String> {
-        let base = self.ampacity(i.standard, i.material, &i.laying, i.section, i.poles)?;
-        let (f, keys) = self.factors(i);
-        let t = f.temp_factor(i.ambient_c).ok_or_else(|| format!("{} C: {}", i.ambient_c, ask(keys.0)))?;
-        let g = f.group_factor(i.grouped).ok_or_else(|| format!("{} circuits: {}", i.grouped, ask(keys.1)))?;
-        Ok(base * t * g)
+        let base = match (i.standard, self.table_amps(i)) {
+            (_, Ok(a)) => a,
+            (Standard::Pue, Err(why)) => return Err(why),
+            (Standard::Iec, Err(_)) => return ampacity::amps(&self.cable(i)?).map_err(|e| e.to_string()),
+        };
+        let f = self.factors(i);
+        // the ratio hardly depends on the metal, and copper has the wider range
+        let at = |ambient_c: f64, grouped: u32| {
+            let c = Cable { metal: Metal::Copper, ambient_c, grouped, ..self.cable(i)? };
+            ampacity::current(&c).map_err(|e| e.to_string())
+        };
+        // past the rows of the project: the model, and never more than the last row allows
+        let least = |rows: &[(f64, f64)]| rows.iter().fold(1.0, |m: f64, r| m.min(r.1));
+        let (t, g) = (f.temp_factor(i.ambient_c), f.group_factor(i.grouped));
+        let ratio = |ambient, grouped| Ok::<f64, String>(at(ambient, grouped)? / at(f.ref_c, 1)?);
+        let own = t.is_some() && g.is_some();
+        let t = match t {
+            Some(t) => t,
+            None => ratio(i.ambient_c, 1)?.min(least(&f.temp_factors)),
+        };
+        let g = match g {
+            Some(g) => g,
+            None => ratio(f.ref_c, i.grouped)?.min(least(&f.group_factors)),
+        };
+        let amp = base * t * g;
+        Ok(if own { amp } else { amp.floor() })
     }
 
     /// Cable length to order for a route of `route` m: slack plus a reserve at both ends.
@@ -675,8 +717,13 @@ mod tests {
         }
     }
 
+    /// A table value: no temperature, no grouping.
+    fn table(r: &CableRules, s: Standard, m: Conductor, l: &str, sec: f64, poles: u32) -> Result<f64, String> {
+        r.table_amps(&CableInput { standard: s, material: m, laying: l.into(), section: sec, poles, ..input() })
+    }
+
     fn amp(s: Standard, m: Conductor, l: &str, sec: f64, poles: u32) -> Result<f64, String> {
-        CableRules::shared().ampacity(s, m, l, sec, poles)
+        table(CableRules::shared(), s, m, l, sec, poles)
     }
 
     /// Tables a user could have entered. The numbers are made up, none is of the standard.
@@ -739,7 +786,7 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_iec_value_names_the_document_and_the_place_to_enter_it() {
+    fn without_entered_values_the_thermal_model_gives_the_current() {
         let r = CableRules::shared();
         for (key, m, loaded, col) in IEC {
             let laying = match col {
@@ -757,28 +804,65 @@ mod tests {
                 ambient_c: 20.0,
                 ..input()
             };
-            assert_eq!(r.missing(&i), [key]);
-            let why = r.derated(&i).unwrap_err();
-            assert!(why.contains(document(key).unwrap()) && why.contains("Country rules"), "{why}");
+            assert_eq!(r.source(&i), CurrentSource::Model);
+            let a = r.derated(&i).unwrap();
+            assert_eq!(Ok(a), ampacity::amps(&r.cable(&i).unwrap()));
             let brk = r.check(&i).into_iter().find(|f| f.rule == "EL-BRK-02").unwrap();
-            assert!(!brk.ok && brk.note.as_deref() == Some(why.as_str()), "never passed in silence");
-            assert_eq!(r.size(&i), None);
-            // entered, the same circuit is judged by the number
+            assert!(brk.ok && brk.limit == a && brk.note.is_none(), "{brk:?}");
+            assert!(r.size(&i).is_some());
+            // entered, the same circuit is judged by the number of the user
             let own = CableRules::with_values(&[(key, vec![(16.0, 50.0)])]);
-            assert!(own.missing(&i).is_empty());
-            assert_eq!(own.derated(&i), Ok(50.0));
+            assert_eq!((own.derated(&i), own.source(&i)), (Ok(50.0), CurrentSource::Own));
         }
-        let i = CableInput { ambient_c: 40.0, grouped: 3, ..input() };
-        assert_eq!(r.missing(&i), ["cable.temp.air", "cable.group.air"]);
-        let why = r.derated(&i).unwrap_err();
-        assert!(why.contains("table B.52.14") && why.contains("Country rules"), "{why}");
+    }
+
+    /// 2.5 mm2 on a wall in air of 30 C carries 22 A in one phase and 20 A in three by the model:
+    /// a 20 A breaker holds on both, a 25 A one on neither.
+    #[test]
+    fn the_breaker_rule_works_on_the_model() {
+        let r = CableRules::shared();
+        let ok = |poles, breaker| {
+            let voltage = if poles == 3 { 400.0 } else { 230.0 };
+            let i = CableInput { standard: Standard::Iec, poles, voltage, breaker, ..input() };
+            r.check(&i).into_iter().find(|f| f.rule == "EL-BRK-02").unwrap().ok
+        };
+        assert_eq!([ok(1, 20.0), ok(3, 20.0), ok(1, 25.0), ok(3, 25.0)], [true, true, false, false]);
+    }
+
+    #[test]
+    fn a_warm_or_crowded_table_cable_takes_the_ratio_of_the_model() {
+        let r = CableRules::shared();
+        for (laying, base) in [("conduit_wall", 27.0), ("clipped", 30.0), ("tray", 27.0), ("ground", 44.0)] {
+            let i = CableInput { laying: laying.into(), ..input() };
+            assert_eq!((r.derated(&i), r.source(&i)), (Ok(base), CurrentSource::Table), "{laying}");
+            let mut last = base;
+            for (ambient_c, grouped) in [(35.0, 1), (45.0, 1), (45.0, 2), (45.0, 5), (55.0, 9)] {
+                let j = CableInput { ambient_c, grouped, ..i.clone() };
+                let a = r.derated(&j).unwrap();
+                assert!(a > 0.0 && a < last && a.fract() == 0.0, "{laying} {ambient_c} C {grouped}: {a} A");
+                assert_eq!(r.source(&j), CurrentSource::Model);
+                last = a;
+            }
+            // too hot for the insulation: no number
+            let why = r.derated(&CableInput { ambient_c: 68.0, ..i }).unwrap_err();
+            assert!(why.contains("outside the thermal model"), "{why}");
+        }
+    }
+
+    #[test]
+    fn past_the_entered_rows_no_more_than_the_last_row_allows() {
+        let r = example();
+        let i = CableInput { grouped: 6, ..input() };
+        let j = CableInput { grouped: 7, ..input() };
+        assert_eq!((r.source(&i), r.source(&j)), (CurrentSource::Own, CurrentSource::Model));
+        assert!(r.derated(&j).unwrap() <= r.derated(&i).unwrap());
     }
 
     #[test]
     fn iec_columns_follow_the_laying_method() {
         use Conductor::*;
         let r = example();
-        let amp = |m, l: &str, sec, poles| r.ampacity(Standard::Iec, m, l, sec, poles);
+        let amp = |m, l: &str, sec, poles| table(&r, Standard::Iec, m, l, sec, poles);
         assert_eq!(amp(Cu, "conduit_wall", 2.5, 1), Ok(20.0));
         assert_eq!(amp(Cu, "conduit_wall", 2.5, 3), Ok(18.0));
         assert_eq!(amp(Cu, "clipped", 4.0, 3), Ok(31.0));
@@ -786,9 +870,9 @@ mod tests {
         // a tray counts as solid (C), the ground is D2 for 2 loaded conductors
         assert_eq!(amp(Cu, "tray", 2.5, 1), Ok(26.0));
         assert_eq!(amp(Cu, "ground", 2.5, 1), Ok(22.0));
-        // a row the project does not hold is refused, not guessed
+        // a row the project does not hold is not guessed from its neighbours
         let why = amp(Al, "clipped", 6.0, 1).unwrap_err();
-        assert!(why.contains("no row for 6 mm2") && why.contains("Country rules"), "{why}");
+        assert!(why.contains("no row for 6 mm2"), "{why}");
     }
 
     /// An example project: section by PUE and by the example columns, 10 m, power, 30 C.
@@ -812,10 +896,9 @@ mod tests {
             assert_eq!(size(Standard::Pue, laying, poles, b), Some((b, pue)), "PUE {laying} {poles}");
             assert_eq!(size(Standard::Iec, laying, poles, b), Some((b, iec)), "IEC {laying} {poles}");
         }
-        // three phases in the ground: refused, never a guess
-        assert_eq!(size(Standard::Iec, "ground", 3, 25.0), None);
-        let why = amp(Standard::Iec, Conductor::Cu, "ground", 2.5, 3).unwrap_err();
-        assert!(why.contains("ground") && why.contains("3 loaded"), "{why}");
+        // three phases in the ground have no column: the model, 25 A on 4 mm2 in soil of 30 C
+        assert_eq!(size(Standard::Iec, "ground", 3, 25.0), Some((25.0, 4.0)));
+        assert!(amp(Standard::Iec, Conductor::Cu, "ground", 2.5, 3).is_err());
     }
 
     #[test]
@@ -913,11 +996,11 @@ mod tests {
     #[test]
     fn a_missing_table_value_fails_the_rule_with_the_reason() {
         let r = example();
-        let i = CableInput { standard: Standard::Iec, laying: "ground".into(), poles: 3, voltage: 400.0, ..input() };
+        let i = CableInput { section: 3.0, ..input() };
         let f = r.check(&i);
         let b = f.iter().find(|x| x.rule == "EL-BRK-02").unwrap();
-        assert!(!b.ok && b.note.as_deref().unwrap().contains("ground"));
-        // aluminium 2.5 mm2 on the 2-loaded IEC table is refused, on PUE it is fine
+        assert!(!b.ok && b.note.as_deref().unwrap().contains("no row for 3 mm2"));
+        // aluminium 2.5 mm2 is outside the model, in the PUE table it stands
         let al = CableInput { material: Conductor::Al, standard: Standard::Iec, ..input() };
         assert!(r.derated(&al).is_err());
         assert_eq!(r.derated(&CableInput { standard: Standard::Pue, ..al }), Ok(24.0));

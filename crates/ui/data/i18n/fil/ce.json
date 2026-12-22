@@ -5,9 +5,7 @@
  "ce.open": "Mga circuit",
  "ce.empty": "Wala pang circuit",
  "ce.empty_hint": "Gumawa ng circuit sa panel, saka i-edit dito.",
- "ce.standard": "Mga ampacity table",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "IEC 60364-5-52",
  "ce.f.name": "Pangalan",
  "ce.f.kind": "Uri",
  "ce.f.poles": "Mga pole",
@@ -78,8 +76,5 @@
  "ce.laying.conduit_wall": "Sa tubo, sa loob ng pader",
  "ce.laying.clipped": "Nakakabit sa ibabaw, nakalantad",
  "ce.laying.tray": "Cable tray, nakalantad sa hangin",
- "ce.laying.ground": "Sa ilalim ng lupa",
- "ce.assume.tray": "Binilang bilang solidong tray (IEC 60364-5-52, method C): mas maliit at mas ligtas na mga current.",
- "ce.assume.ground": "Direktang inilatag sa lupa (IEC 60364-5-52, method D2). Ang temperatura dito ay ng lupa.",
- "ce.assume.ground3": "Walang nasuring value sa mga IEC table dito para sa tatlong phase sa lupa. Pumili ng ibang paraan ng paglalatag o hatiin ang circuit."
+ "ce.laying.ground": "Sa ilalim ng lupa"
 }

@@ -20,7 +20,7 @@ Electrical devices and lights are placed like components and have connectors; ca
 
 ## tips
 - Three poles take the 400 V line voltage. The power factor is above 0 and up to 1, the temperature -40..100 C.
-- Laid in the ground, a cable is counted as in IEC 60364-5-52 method D2 and the temperature is that of the soil. For three phases in the ground there are no checked values: choose another laying or split the circuit.
-- A cable tray is counted as a solid tray (method C), which gives the smaller, safer currents.
+- Laid in the ground, a cable is counted in dry soil 0.7 m deep and the temperature is that of the soil.
+- A cable tray is counted as a closed tray, which gives the smaller, safer currents.
 - A device load can be set per connector; "Family value" returns the value of the family.
-- The current tables and derating factors of IEC 60364-5-52 are not shipped, because the standard is sold. Enter them once from your own copy in Country rules, Values of paid standards, or load an office file; until then the check names the missing table.
+- Cable currents come from the program's own thermal model and are rounded down. An electrical engineer must confirm them; they are not a proof to IEC or DIN. Own values can be entered in Country rules, Values of paid standards, and then replace the model.

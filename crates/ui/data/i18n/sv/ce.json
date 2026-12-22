@@ -5,9 +5,7 @@
  "ce.open": "Kretsar",
  "ce.empty": "Inga kretsar ännu",
  "ce.empty_hint": "Skapa kretsar på en central och redigera dem här.",
- "ce.standard": "Strömkapacitetstabeller",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "IEC 60364-5-52",
  "ce.f.name": "Namn",
  "ce.f.kind": "Typ",
  "ce.f.poles": "Poler",
@@ -78,8 +76,5 @@
  "ce.laying.conduit_wall": "I rör, i vägg",
  "ce.laying.clipped": "Clipsad, öppen",
  "ce.laying.tray": "Kabelstege, i luft",
- "ce.laying.ground": "I marken",
- "ce.assume.tray": "Räknas som solid kabelbana (IEC 60364-5-52, metod C): de lägre och säkrare strömmarna.",
- "ce.assume.ground": "Direkt nedgrävd i marken (IEC 60364-5-52, metod D2). Temperaturen här är den i jorden.",
- "ce.assume.ground3": "IEC-tabellerna här saknar kontrollerade värden för tre faser i mark. Välj en annan förläggningsmetod eller dela upp kretsen."
+ "ce.laying.ground": "I marken"
 }

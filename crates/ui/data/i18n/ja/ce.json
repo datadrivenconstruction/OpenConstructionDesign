@@ -5,9 +5,8 @@
  "ce.open": "回路",
  "ce.empty": "回路はまだありません",
  "ce.empty_hint": "分電盤で回路を作成してから、ここで編集します。",
- "ce.standard": "許容電流表",
+ "ce.standard": "ケーブルの許容電流",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "IEC 60364-5-52",
  "ce.f.name": "名前",
  "ce.f.kind": "種類",
  "ce.f.poles": "極数",
@@ -79,7 +78,9 @@
  "ce.laying.clipped": "クリップ留め、露出",
  "ce.laying.tray": "ケーブルトレイ、気中",
  "ce.laying.ground": "地中",
- "ce.assume.tray": "穴のないトレイとして計算します(IEC 60364-5-52、方法C)。小さく安全側の電流値です。",
- "ce.assume.ground": "地中に直接埋設(IEC 60364-5-52、方法D2)。ここの温度は土の温度です。",
- "ce.assume.ground3": "地中の三相については、確認済みのIEC値がここにはありません。別の敷設方法を選ぶか、回路を分けてください。"
+ "ce.standard.model": "独自の熱モデル",
+ "ce.source.model": "電流値はプログラム独自の熱モデルによる計算値です。電気技術者の確認が必要で、IEC や DIN への適合を証明するものではありません。独自の値の入力は任意です。",
+ "ce.assume.closed_tray": "閉じたトレイとして計算します。小さく安全側の電流値です。",
+ "ce.assume.soil": "乾いた地中に直接埋設。ここの温度は土の温度です。",
+ "ce.resize": "回路は {old} mm²、計算結果は {new} mm² です。適用するまで何も変わりません。"
 }

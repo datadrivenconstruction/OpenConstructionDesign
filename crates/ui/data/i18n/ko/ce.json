@@ -5,9 +5,7 @@
  "ce.open": "회로",
  "ce.empty": "회로가 아직 없습니다",
  "ce.empty_hint": "분전반에 회로를 만든 뒤 여기서 편집하세요.",
- "ce.standard": "허용 전류 표",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "IEC 60364-5-52",
  "ce.f.name": "이름",
  "ce.f.kind": "종류",
  "ce.f.poles": "극수",
@@ -78,8 +76,5 @@
  "ce.laying.conduit_wall": "배관 내, 벽 속",
  "ce.laying.clipped": "클립 고정, 노출",
  "ce.laying.tray": "케이블 트레이, 공중",
- "ce.laying.ground": "지중",
- "ce.assume.tray": "견고한 트레이로 계산됨 (IEC 60364-5-52, 방법 C): 더 작고 안전한 전류 값.",
- "ce.assume.ground": "지중에 직접 포설됨 (IEC 60364-5-52, 방법 D2). 여기 온도는 토양 온도입니다.",
- "ce.assume.ground3": "여기 IEC 표에는 지중 3상에 대해 검증된 값이 없습니다. 다른 포설 방식을 고르거나 회로를 나누세요."
+ "ce.laying.ground": "지중"
 }

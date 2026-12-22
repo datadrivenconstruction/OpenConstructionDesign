@@ -85,7 +85,11 @@ fn inside(s: &Section) -> f64 {
     }
 }
 
-/// Space of the cable that feeds a board of `load` W: five cores, three phases, 400 V.
+/// Cables side by side a feeder is split into at most.
+const MOST_PARALLEL: u32 = 20;
+
+/// Space of the cables that feed a board of `load` W: five cores, three phases, 400 V; one cable,
+/// or the fewest equal ones in parallel on a tray. An error when they do not carry it.
 pub(super) fn feeder_area(m: &Model, load: f64) -> Result<f64, Error> {
     let spec = CircuitSpec::new(0, CircuitKind::Power, vec![]);
     let rules = m.cable_rules()?;
@@ -94,7 +98,7 @@ pub(super) fn feeder_area(m: &Model, load: f64) -> Result<f64, Error> {
         standard: m.elec_standard()?,
         voltage: 400.0,
         poles: 3,
-        load: load.max(1.0),
+        load,
         cos_phi: spec.cos_phi,
         material: spec.conductor,
         length: 30.0,
@@ -106,7 +110,20 @@ pub(super) fn feeder_area(m: &Model, load: f64) -> Result<f64, Error> {
         max_drop: None,
         measured_drop: None,
     };
-    Ok(cable_area(rules.size(&want).map_or(120.0, |z| z.section), 3))
+    let load = load.max(1.0);
+    (1..=MOST_PARALLEL)
+        .find_map(|n| {
+            let laying = if n == 1 { want.laying.clone() } else { "tray".into() };
+            let part = CableInput { load: load / f64::from(n), grouped: n, laying, ..want.clone() };
+            rules.size(&part).map(|z| f64::from(n) * cable_area(z.section, 3))
+        })
+        .ok_or_else(|| {
+            Error::Invalid(format!(
+                "no cable for the feeder of a board of {:.0} kW: {MOST_PARALLEL} in parallel do not carry it; \
+                 split the load between boards or use a busbar",
+                load / 1000.0
+            ))
+        })
 }
 
 /// The cables of a network to plan: which circuit each target hangs on, and the space of each.
@@ -221,7 +238,10 @@ impl Model {
             order.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
             if let Some((first, rest)) = order.split_first() {
                 for (_, _, (node, load)) in rest {
-                    lay(first.2 .0, &[*node], feeder_area(self, *load)?);
+                    // a feeder without a cable is not drawn as if it had one
+                    if let Ok(area) = feeder_area(self, *load) {
+                        lay(first.2 .0, &[*node], area);
+                    }
                 }
             }
             for (i, (run, ..)) in net.edges.iter().enumerate() {
@@ -246,6 +266,22 @@ mod tests {
             let s = carrier(area);
             assert!(area <= cable_fill_limit() * inside(&s) + 1e-6, "{n} cables in {s:?}");
             assert_eq!(s.domain == Domain::Conduit, n <= 3, "{n} cables: {s:?}");
+        }
+    }
+
+    #[test]
+    fn a_feeder_has_a_real_section_or_none_is_assumed() {
+        let mut m = Model::open(":memory:").unwrap();
+        for std in [crate::Standard::Iec, crate::Standard::Pue] {
+            m.set_elec_standard(std).unwrap();
+            // 5 kW: 8.5 A, a 10 A breaker, 2.5 mm2, one conduit
+            let small = feeder_area(&m, 5_000.0).unwrap();
+            assert_eq!(small, cable_area(2.5, 3), "{std:?}");
+            assert_eq!(carrier(small).domain, Domain::Conduit, "{std:?}");
+            // 300 kW: 509 A, more than one cable of 120 mm2 carries
+            assert!(feeder_area(&m, 300_000.0).unwrap() > cable_area(120.0, 3), "{std:?}");
+            let why = feeder_area(&m, 5_000_000.0).unwrap_err().to_string();
+            assert!(why.contains("5000 kW") && why.contains("feeder"), "{why}");
         }
     }
 

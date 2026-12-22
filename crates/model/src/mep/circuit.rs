@@ -313,9 +313,9 @@ pub fn preview_rules(
     rules.check(&input(standard, new, load, rep.length, measured))
 }
 
-/// Keys of the project values an edited circuit still needs (see [`CableRules::missing`]).
-pub fn missing_cable_values(rules: &CableRules, standard: Standard, new: &CircuitSpec) -> Vec<&'static str> {
-    rules.missing(&input(standard, new, 0.0, 0.0, None))
+/// Where the current of a circuit's cable comes from.
+pub fn current_source(rules: &CableRules, standard: Standard, c: &CircuitSpec) -> super::CurrentSource {
+    rules.source(&input(standard, c, 0.0, 0.0, None))
 }
 
 /// Smallest breaker and section for an edited circuit (whole load at the full route length).

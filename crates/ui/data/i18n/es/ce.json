@@ -5,9 +5,8 @@
  "ce.open": "Circuitos",
  "ce.empty": "Aún no hay circuitos",
  "ce.empty_hint": "Cree circuitos en un cuadro y luego edítelos aquí.",
- "ce.standard": "Tablas de capacidad de conducción",
+ "ce.standard": "Corrientes de los cables",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "IEC 60364-5-52",
  "ce.f.name": "Nombre",
  "ce.f.kind": "Tipo",
  "ce.f.poles": "Polos",
@@ -79,7 +78,9 @@
  "ce.laying.clipped": "Grapado, al aire",
  "ce.laying.tray": "Bandeja portacables, al aire",
  "ce.laying.ground": "Enterrado",
- "ce.assume.tray": "Se calcula como bandeja sin perforar (IEC 60364-5-52, método C): las corrientes menores y más seguras.",
- "ce.assume.ground": "Enterrado directamente (IEC 60364-5-52, método D2). La temperatura es aquí la del suelo.",
- "ce.assume.ground3": "Aquí no hay valores IEC comprobados para tres fases en el suelo. Elija otro método de instalación o divida el circuito."
+ "ce.standard.model": "Modelo térmico propio",
+ "ce.source.model": "El programa calcula las corrientes con su propio modelo térmico; un ingeniero eléctrico debe confirmarlas. No es una justificación según IEC o DIN. Los valores propios son opcionales.",
+ "ce.assume.closed_tray": "Se calcula como bandeja cerrada: las corrientes menores y más seguras.",
+ "ce.assume.soil": "Enterrado directamente en suelo seco. La temperatura es aquí la del suelo.",
+ "ce.resize": "El circuito tiene {old} mm², el cálculo da {new} mm². Nada cambia hasta que lo aplique."
 }

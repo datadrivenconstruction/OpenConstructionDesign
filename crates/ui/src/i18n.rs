@@ -511,7 +511,7 @@ mod tests {
             let c = Catalog::new(l);
             assert!(!c.t("cmd.set.lang").contains("RU"), "{l:?}: {}", c.t("cmd.set.lang"));
             if l != Lang::Ru {
-                assert_eq!(c.t("ce.standard.iec"), "IEC 60364-5-52", "{l:?}");
+                assert_eq!(c.t("ce.standard.pue"), "PUE 1.3.4-1.3.7", "{l:?}");
             }
         }
     }

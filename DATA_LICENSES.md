@@ -37,10 +37,13 @@ rule names its source document and clause so that users can check the current ed
 | Light levels of the services builder | `crates/gen/data/services_norms.json`, rows marked "primary" | Technical rule for workplaces ASR A3.4, May 2023, annex 3 (GMBl 2023 p. 679), https://www.baua.de/DE/Angebote/Regelwerk/ASR/ASR-A3-4.html |
 | Steel sections, bolts, welds, paper sizes, line weights | `crates/geom/data/steel/`, sheet settings | Nominal dimensions entered as single facts; section properties are computed by the program |
 
-Values that exist only in a paid standard are not shipped: cable current tables and derating factors
-of IEC 60364-5-52, pipe slopes and water speeds of EN, DIN, OENORM, SN and NF standards, sound
-insulation of DIN 4109-1. The program names the document and the table, asks for the value
-(Country rules, Values of paid standards) and stores it in the project.
+Cable currents are calculated by the program (`crates/geom/src/ampacity.rs`): a steady heat balance
+with constants from public domain and freely published sources named in that file. They are an
+estimate to be confirmed by an electrical engineer and no proof to any standard; no table of a
+standard is shipped or copied. Other values that exist only in a paid standard are not shipped
+either: pipe slopes and water speeds of EN, DIN, OENORM, SN and NF standards, sound insulation of
+DIN 4109-1. A user may enter own values (Country rules, Values of paid standards); they stay in the
+project.
 
 These values are provided for convenience and are not a substitute for the official documents.
 Codes and standards change and are adopted differently by each jurisdiction. Always verify against

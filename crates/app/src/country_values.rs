@@ -97,12 +97,6 @@ pub fn open_button(ui: &mut egui::Ui, th: &Theme, cat: &Catalog) -> bool {
 }
 
 /// What a form says when values of paid standards are missing, with their documents.
-pub fn need_text(cat: &Catalog, keys: &[&'static str]) -> String {
-    let docs: Vec<&str> = keys.iter().filter_map(|k| country::document(k)).collect();
-    need_docs(cat, &docs)
-}
-
-/// The same for documents by name.
 pub fn need_docs(cat: &Catalog, docs: &[&str]) -> String {
     cat.tf("country.need", &[("docs", &docs.join("; "))])
 }
