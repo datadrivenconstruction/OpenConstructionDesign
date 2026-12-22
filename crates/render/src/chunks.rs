@@ -1319,7 +1319,7 @@ fn cull_chunk(k: u64) -> u64 {
 }
 
 #[cfg(feature = "gpu")]
-/// Memory-budget key of the depth pyramid.
+/// Memory-budget key of the depth pyramids.
 const PYRAMID_KEY: u64 = 0xC011_0000_0000_0001;
 
 #[cfg(feature = "gpu")]
@@ -2795,6 +2795,25 @@ impl Chunks {
                 c.gpu_stamp = c.stamp.wrapping_add(1);
             }
         }
+    }
+
+    /// The 3D view the next `cull_placements` belongs to.
+    pub fn set_cull_view(&mut self, view: u32) {
+        if let Some(gc) = self.cull_gpu.as_mut() {
+            gc.set_view(view);
+        }
+    }
+
+    /// Drops what the culling keeps for a 3D view that is gone.
+    pub fn forget_cull_view(&mut self, view: u32) {
+        if let Some(gc) = self.cull_gpu.as_mut() {
+            gc.forget_view(view);
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn cull_engine(&self) -> Option<&GpuCull> {
+        self.cull_gpu.as_ref()
     }
 
     /// GPU culling runs in this frame: the caller adds its compute passes and the late prepass.

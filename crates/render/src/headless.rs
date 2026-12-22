@@ -448,7 +448,7 @@ fn render_bytes_on(
         renderer.set_fx(Some(fx));
     }
     renderer.chunks.build_all(device);
-    let row = (w * texel).div_ceil(256) * 256;
+    let row = padded_row(w, texel);
     let readback = device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
         size: row as u64 * h as u64,
@@ -530,15 +530,25 @@ fn render_bytes_on(
         .map_err(|e| format!("poll: {e}"))?;
     let rgba = {
         let d = slice.get_mapped_range();
-        let mut out = Vec::with_capacity((w * h * texel) as usize);
-        for y in 0..h as usize {
-            let at = y * row as usize;
-            out.extend_from_slice(&d[at..at + (w * texel) as usize]);
-        }
-        out
+        unpadded(&d, (w, h), texel)
     };
     readback.unmap();
     Ok(rgba)
+}
+
+/// Bytes of a picture row in a readback buffer: the copy wants them in whole steps of 256.
+pub(crate) fn padded_row(w: u32, texel: u32) -> u32 {
+    (w * texel).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
+}
+
+/// The picture of a readback buffer laid out by `padded_row`, rows close together.
+pub(crate) fn unpadded(d: &[u8], (w, h): (u32, u32), texel: u32) -> Vec<u8> {
+    let (row, used) = (padded_row(w, texel) as usize, (w * texel) as usize);
+    let mut out = Vec::with_capacity(used * h as usize);
+    for y in 0..h as usize {
+        out.extend_from_slice(&d[y * row..y * row + used]);
+    }
+    out
 }
 
 fn srgb_to_linear(c: u8) -> f64 {
@@ -563,6 +573,8 @@ mod tests {
         queue: wgpu::Queue,
         r: Renderer,
         size: (u32, u32),
+        /// Size each view is prepared at; a view without an entry takes `size`.
+        sizes: Vec<(u32, u32)>,
         targets: Vec<(wgpu::Texture, wgpu::TextureView, wgpu::TextureView)>,
         class: crate::perf::GpuClass,
         /// Budgets of every view's frames (`None`: from the quality).
@@ -624,15 +636,15 @@ mod tests {
                 );
                 r.set_adapter(&adapter.get_info());
                 r.chunks.build_all(&device);
-                Ok(Views { device, queue, r, size, targets, class, fx: None, sky: None, _soft: soft })
+                Ok(Views { device, queue, r, size, sizes: vec![], targets, class, fx: None, sky: None, _soft: soft })
             })
         }
 
         /// One app frame: the image of every view, RGBA rows.
         fn frame(&mut self, cams: &[OrbitCamera]) -> Vec<Vec<u8>> {
-            let (w, h) = self.size;
-            let aspect = w as f32 / h as f32;
             for (i, cam) in cams.iter().enumerate() {
+                let (w, h) = self.sizes.get(i).copied().unwrap_or(self.size);
+                let aspect = w as f32 / h as f32;
                 self.r.select_view(&self.device, i as u32);
                 self.r.set_fx(self.fx);
                 let mut u = FrameUniforms::new(cam, aspect, None).with_quality(Quality::High);
@@ -643,11 +655,13 @@ mod tests {
                 self.r.prepare(&self.device, &self.queue, &mut enc, &u, (w, h));
                 self.queue.submit([enc.finish()]);
             }
+            let (w, h) = self.size;
+            let row = padded_row(w, 4);
             let bufs: Vec<wgpu::Buffer> = (0..cams.len())
                 .map(|_| {
                     self.device.create_buffer(&wgpu::BufferDescriptor {
                         label: None,
-                        size: u64::from(w * h * 4),
+                        size: u64::from(row) * u64::from(h),
                         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
                         mapped_at_creation: false,
                     })
@@ -685,7 +699,7 @@ mod tests {
                         buffer: &bufs[i],
                         layout: wgpu::TexelCopyBufferLayout {
                             offset: 0,
-                            bytes_per_row: Some(w * 4),
+                            bytes_per_row: Some(row),
                             rows_per_image: Some(h),
                         },
                     },
@@ -698,11 +712,117 @@ mod tests {
                     let s = b.slice(..);
                     s.map_async(wgpu::MapMode::Read, |_| {});
                     self.device.poll(wgpu::PollType::Wait).unwrap();
-                    let v = s.get_mapped_range().to_vec();
+                    let v = unpadded(&s.get_mapped_range(), (w, h), 4);
                     b.unmap();
                     v
                 })
                 .collect()
+        }
+    }
+
+    #[test]
+    fn readback_rows_are_padded_and_come_back_close_together() {
+        assert_eq!([padded_row(64, 4), padded_row(65, 4), padded_row(96, 4), padded_row(96, 16)], [256, 512, 512, 1536]);
+        let row = padded_row(96, 4) as usize;
+        let buf: Vec<u8> = (0..3 * row).map(|k| if k % row < 384 { (k / row) as u8 + 1 } else { 0 }).collect();
+        let pic = unpadded(&buf, (96, 3), 4);
+        assert_eq!(pic.len(), 96 * 3 * 4);
+        assert!(pic.chunks(384).zip(1u8..).all(|(r, v)| r.iter().all(|&b| b == v)), "a row holds padding");
+    }
+
+    /// A wall, and 1000 placed boxes behind it with their upper rows showing over its top.
+    fn boxes_behind_a_wall() -> Scene {
+        let block = |element, tag, a: [f32; 3], b: [f32; 3]| SceneMesh {
+            element,
+            tag,
+            positions: (0..8usize).map(|k| [[a, b][k & 1][0], [a, b][k >> 1 & 1][1], [a, b][k >> 2 & 1][2]]).collect(),
+            triangles: vec![
+                [0, 2, 1], [1, 2, 3], [4, 5, 6], [5, 7, 6], [0, 1, 4], [1, 5, 4],
+                [2, 6, 3], [3, 6, 7], [0, 4, 2], [2, 4, 6], [1, 3, 5], [3, 7, 5],
+            ],
+        };
+        let inst: Vec<crate::chunks::Inst> = (0..1000u32)
+            .map(|i| crate::chunks::Inst {
+                m: glam::Mat4::from_translation(Vec3::new(
+                    -8.0 + (i % 10) as f32 * 1.6,
+                    2.0 + (i / 10 % 10) as f32 * 1.7,
+                    (i / 100) as f32 * 0.75,
+                )),
+                element: 100 + i,
+            })
+            .collect();
+        let boxes = crate::chunks::Instanced::new(1, std::sync::Arc::new(block(0, 0, [0.; 3], [0.8, 0.8, 0.5])), inst);
+        Scene::new(vec![block(1, 0, [-10., 0., 0.], [10., 0.3, 5.5])]).with_instanced(vec![boxes])
+    }
+
+    /// The renderer with placement culling draws the pictures it draws without, in one view and in
+    /// two of different size, also in the very frame a camera steps aside; the views keep their
+    /// own depth pyramids, and frames that do not test against depth make none.
+    #[test]
+    fn placement_culling_leaves_the_pictures_as_they_are() {
+        let s = boxes_behind_a_wall();
+        let cam = |yaw: f32| OrbitCamera {
+            target: Vec3::new(0., 4., 2.5),
+            yaw,
+            pitch: 0.1,
+            distance: 24.0,
+            scene_radius: 20.0,
+            ..Default::default()
+        };
+        // in front of the wall, and past its end
+        let (front, side) = (cam(-std::f32::consts::FRAC_PI_2), cam(-0.5));
+        for n in [1usize, 2] {
+            let make = |culled: bool, occlusion: bool| {
+                let mut v = Views::new(&s, n, (128, 96)).ok()?;
+                v.sizes = vec![(128, 96), (80, 112)];
+                // without the snapshot of earlier frames: only the placement culling tests against depth
+                (v.r.chunks.cfg.occlusion, v.r.chunks.cfg.occlusion_min_tris) = (occlusion, 0);
+                if culled {
+                    v.r.set_placement_cull(&v.device, Some(wgpu::DownlevelFlags::all()));
+                }
+                Some(v)
+            };
+            let (Some(mut plain), Some(mut culled)) = (make(false, true), make(true, true)) else {
+                return eprintln!("offscreen skipped: no adapter");
+            };
+            if culled.r.chunks.cull_engine().is_none() {
+                return eprintln!("placement culling skipped: the device takes the CPU path");
+            }
+            let same = |plain: &mut Views, culled: &mut Views, cams: &[OrbitCamera], what: &str| {
+                let (a, b) = (plain.frame(cams), culled.frame(cams));
+                for (i, (a, b)) in a.iter().zip(&b).enumerate() {
+                    assert_eq!(diff(a, b), 0, "{n} views, view {i}, {what}");
+                }
+            };
+            let start = [front.clone(), side.clone()];
+            for k in 0..crate::perf::LADDER + 3 {
+                same(&mut plain, &mut culled, &start[..n], &format!("frame {k}"));
+            }
+            // turned a little: drawn again, with what the last frame saw as the early list
+            let mut turned = start.clone();
+            turned.iter_mut().for_each(|c| c.orbit(1.0, 0.0));
+            same(&mut plain, &mut culled, &turned[..n], "turned");
+            let made = culled.r.chunks.cull_engine().map(|g| g.pyramids_made());
+            assert_eq!(made, Some(n as u64), "a pyramid per view, made once");
+            if n == 1 {
+                let count = |v: &Views| -> u32 {
+                    let of = |i| v.r.chunks.placement_counts(&v.device, &v.queue, i);
+                    (0..1100).filter_map(of).map(|(early, late)| early + late).sum()
+                };
+                let drawn = count(&culled);
+                assert!(drawn > 0 && drawn < 700, "{drawn} of 1000 placements drawn, most stand behind the wall");
+            }
+            let swapped = [side.clone(), front.clone()];
+            same(&mut plain, &mut culled, &swapped[..n], "stepped aside");
+            same(&mut plain, &mut culled, &swapped[..n], "the frame after");
+
+            // fresh renderers: both start from rest
+            let (Some(mut plain), Some(mut flat)) = (make(false, false), make(true, false)) else { return };
+            for k in 0..3 {
+                same(&mut plain, &mut flat, &start[..n], &format!("without depth test, frame {k}"));
+            }
+            let bytes = flat.r.chunks.cull_engine().map(|g| (g.pyramids_made(), g.pyramid_bytes()));
+            assert_eq!(bytes, Some((0, 0)), "no pyramid without the depth test");
         }
     }
 

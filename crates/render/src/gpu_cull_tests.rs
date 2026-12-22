@@ -237,6 +237,32 @@ mod gpu_tests {
         assert_eq!(path_for(F::MULTI_DRAW_INDIRECT, D::COMPUTE_SHADERS), CullPath::Cpu);
     }
 
+    /// GL is opened with the WebGL2 limits although its adapter has compute: no storage buffers there.
+    #[test]
+    fn a_device_opened_with_small_limits_takes_the_cpu_path() {
+        assert!(fits(&wgpu::Limits::default()));
+        assert!(!fits(&wgpu::Limits::downlevel_webgl2_defaults()));
+        assert!(!fits(&wgpu::Limits { max_storage_buffers_per_shader_stage: 5, ..Default::default() }));
+        assert!(!fits(&wgpu::Limits { max_storage_textures_per_shader_stage: 0, ..Default::default() }));
+        let small = pollster::block_on(async {
+            let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
+                backends: wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY),
+                flags: wgpu::InstanceFlags::empty(),
+                ..Default::default()
+            });
+            let adapter = instance.request_adapter(&Default::default()).await.ok()?;
+            let soft = crate::soft_device::hold(&adapter.get_info());
+            let required_limits = wgpu::Limits::downlevel_webgl2_defaults();
+            let d = adapter.request_device(&wgpu::DeviceDescriptor { required_limits, ..Default::default() }).await.ok()?;
+            Some((soft, d))
+        });
+        // the hold goes after the device
+        let Some((_soft, (device, _queue))) = small else {
+            return eprintln!("gpu cull skipped: no adapter");
+        };
+        assert!(GpuCull::new(&device, wgpu::DownlevelFlags::all()).is_none(), "the flags alone chose the GPU path");
+    }
+
     #[test]
     fn requested_features_are_only_what_the_adapter_grants() {
         use wgpu::{DownlevelFlags as D, Features as F};

@@ -220,6 +220,7 @@ pub use gpu::*;
 #[cfg(feature = "gpu")]
 mod gpu {
     use super::*;
+    use crate::renderer::scoped;
     use std::collections::HashMap;
 
     const WG: u32 = 64;
@@ -246,6 +247,19 @@ mod gpu {
         } else {
             CullPath::Indirect
         }
+    }
+
+    /// The limits the device was opened with hold the passes (six storage buffers and a storage
+    /// texture per stage). The adapter's flags do not tell: a GL device is opened with the WebGL2
+    /// limits, without any storage, although its adapter has compute shaders.
+    pub fn fits(l: &wgpu::Limits) -> bool {
+        l.max_storage_buffers_per_shader_stage >= 6
+            && l.max_storage_textures_per_shader_stage >= 1
+            && l.max_bind_groups >= 2
+            && l.max_compute_workgroups_per_dimension > 0
+            && l.max_compute_invocations_per_workgroup >= WG
+            && l.max_compute_workgroup_size_x >= WG
+            && l.max_compute_workgroup_size_y >= 8
     }
 
     /// Features placement culling uses when present; never more than `available` (the adapter's),
@@ -310,6 +324,13 @@ mod gpu {
         down: Vec<wgpu::BindGroup>,
     }
 
+    /// The pyramid of one 3D view: views of different size must not remake each other's.
+    struct ViewHiz {
+        pyr: Pyramid,
+        bg: wgpu::BindGroup,
+        used: u64,
+    }
+
     pub struct GpuCull {
         path: CullPath,
         frame_bgl: wgpu::BindGroupLayout,
@@ -324,9 +345,14 @@ mod gpu {
         hiz_copy: wgpu::ComputePipeline,
         hiz_down: wgpu::ComputePipeline,
         frame_u: wgpu::Buffer,
-        frame_bg: Option<wgpu::BindGroup>,
-        dummy: wgpu::TextureView,
-        pyr: Option<Pyramid>,
+        /// Frames without occlusion: a one-texel stand-in for the pyramid.
+        plain_bg: wgpu::BindGroup,
+        views: HashMap<u32, ViewHiz>,
+        view: u32,
+        /// Pixels of the smallest pyramid the device had no memory for: one as large is not tried again.
+        refused: Option<u64>,
+        /// Pyramids made so far (tests).
+        made: u64,
         groups: HashMap<u64, Group>,
         order: Vec<u64>,
         frame: u64,
@@ -387,13 +413,32 @@ mod gpu {
 
     const UNFILTERED: wgpu::TextureSampleType = wgpu::TextureSampleType::Float { filterable: false };
 
+    fn frame_group(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, u: &wgpu::Buffer, hiz: &wgpu::TextureView) -> wgpu::BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("ddc-cull-frame"),
+            layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: u.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(hiz) },
+            ],
+        })
+    }
+
     impl GpuCull {
-        /// None on a device without compute or indirect draws (the CPU path needs no state here).
+        /// None on a device without compute or indirect draws, opened with too small limits, or
+        /// refusing the pipelines (the CPU path needs no state here).
         pub fn new(device: &wgpu::Device, down: wgpu::DownlevelFlags) -> Option<Self> {
             let path = path_for(device.features(), down);
-            if path == CullPath::Cpu {
+            if path == CullPath::Cpu || !fits(&device.limits()) {
                 return None;
             }
+            let ((gc, valid), built) = scoped(device, wgpu::ErrorFilter::Internal, || {
+                scoped(device, wgpu::ErrorFilter::Validation, || Self::build(device, path))
+            });
+            (valid && built).then_some(gc)
+        }
+
+        fn build(device: &wgpu::Device, path: CullPath) -> Self {
             let bgl = |label, entries: &[wgpu::BindGroupLayoutEntry]| {
                 device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some(label), entries })
             };
@@ -448,7 +493,13 @@ mod gpu {
                     view_formats: &[],
                 })
                 .create_view(&Default::default());
-            Some(Self {
+            let frame_u = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("ddc-cull-frame"),
+                size: std::mem::size_of::<FrameU>() as u64,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            Self {
                 path,
                 reset: pipe(&cull, "reset", &both),
                 early: pipe(&cull, "early", &both),
@@ -457,15 +508,12 @@ mod gpu {
                 args_late: pipe(&cull, "args_late", &both),
                 hiz_copy: pipe(&hiz, "hiz_copy", &[&copy_bgl]),
                 hiz_down: pipe(&hiz, "hiz_down", &[&down_bgl]),
-                frame_u: device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some("ddc-cull-frame"),
-                    size: std::mem::size_of::<FrameU>() as u64,
-                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                    mapped_at_creation: false,
-                }),
-                frame_bg: None,
-                dummy,
-                pyr: None,
+                plain_bg: frame_group(device, &frame_bgl, &frame_u, &dummy),
+                frame_u,
+                views: HashMap::new(),
+                view: 0,
+                refused: None,
+                made: 0,
                 groups: HashMap::new(),
                 order: vec![],
                 frame: 0,
@@ -474,7 +522,7 @@ mod gpu {
                 group_bgl,
                 copy_bgl,
                 down_bgl,
-            })
+            }
         }
 
         pub fn path(&self) -> CullPath {
@@ -491,34 +539,67 @@ mod gpu {
             ok
         }
 
+        /// The 3D view the next frames belong to.
+        pub fn set_view(&mut self, view: u32) {
+            self.view = view;
+        }
+
+        /// Drops the pyramid of a 3D view that is gone.
+        pub fn forget_view(&mut self, view: u32) {
+            self.views.remove(&view);
+        }
+
+        /// Pyramids made so far, all views together.
+        pub fn pyramids_made(&self) -> u64 {
+            self.made
+        }
+
+        /// The current view has a pyramid of this size, made now if need be; false: no memory for it.
+        fn ensure_pyramid(&mut self, device: &wgpu::Device, size: (u32, u32)) -> bool {
+            if self.views.get(&self.view).is_some_and(|v| v.pyr.size == size) {
+                return true;
+            }
+            self.views.remove(&self.view);
+            let cost = u64::from(size.0) * u64::from(size.1);
+            if self.refused.is_some_and(|r| cost >= r) {
+                return false;
+            }
+            self.made += 1;
+            let (v, ok) = scoped(device, wgpu::ErrorFilter::OutOfMemory, || {
+                let pyr = self.pyramid(device, size);
+                let bg = frame_group(device, &self.frame_bgl, &self.frame_u, &pyr.all);
+                ViewHiz { pyr, bg, used: 0 }
+            });
+            if ok {
+                self.views.insert(self.view, v);
+            } else {
+                self.refused = Some(cost);
+            }
+            ok
+        }
+
+        /// The current view's pyramid, in a frame that tests against depth.
+        fn hiz(&self) -> Option<&ViewHiz> {
+            self.views.get(&self.view).filter(|_| self.occlusion)
+        }
+
         /// Starts a frame: camera, depth size (`size` of the prepass target) and whether the
         /// late pass may use depth (same conditions as the CPU depth snapshot).
         pub fn begin_frame(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, vp: Mat4, size: (u32, u32), occlusion: bool) {
             self.frame += 1;
             self.order.clear();
+            let occlusion = occlusion && self.ensure_pyramid(device, size);
             self.occlusion = occlusion;
-            if self.pyr.as_ref().is_none_or(|p| p.size != size) {
-                self.pyr = Some(self.pyramid(device, size));
-                self.frame_bg = None;
+            if let Some(v) = self.views.get_mut(&self.view).filter(|_| occlusion) {
+                v.used = self.frame;
             }
-            let levels = self.pyr.as_ref().map_or(1, |p| p.mips.len());
+            let levels = self.hiz().map_or(1, |v| v.pyr.mips.len());
             let u = FrameU {
                 vp: vp.to_cols_array(),
                 planes: planes(&vp).map(|p| p.to_array()),
                 size: [size.0 as f32, size.1 as f32, levels as f32, f32::from(u8::from(occlusion))],
             };
             queue.write_buffer(&self.frame_u, 0, bytemuck::bytes_of(&u));
-            if self.frame_bg.is_none() {
-                let hiz = self.pyr.as_ref().map_or(&self.dummy, |p| &p.all);
-                self.frame_bg = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("ddc-cull-frame"),
-                    layout: &self.frame_bgl,
-                    entries: &[
-                        wgpu::BindGroupEntry { binding: 0, resource: self.frame_u.as_entire_binding() },
-                        wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(hiz) },
-                    ],
-                }));
-            }
         }
 
         fn pyramid(&self, device: &wgpu::Device, size: (u32, u32)) -> Pyramid {
@@ -616,7 +697,10 @@ mod gpu {
                 wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::INDIRECT | wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::COPY_SRC,
             );
             let uni = buf("ddc-cull-group", std::mem::size_of::<GroupU>() as u64, wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST);
-            let e = |binding, b: &wgpu::Buffer| wgpu::BindGroupEntry { binding, resource: b.as_entire_binding() };
+            // a fn, not a closure: each entry borrows its own buffer
+            fn e(binding: u32, b: &wgpu::Buffer) -> wgpu::BindGroupEntry<'_> {
+                wgpu::BindGroupEntry { binding, resource: b.as_entire_binding() }
+            }
             let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("ddc-cull-group"),
                 layout: &self.group_bgl,
@@ -627,7 +711,7 @@ mod gpu {
 
         /// Early pass of all prepared groups (before the depth prepass).
         pub fn run_early(&self, enc: &mut wgpu::CommandEncoder) {
-            let Some(fbg) = &self.frame_bg else { return };
+            let fbg = self.hiz().map_or(&self.plain_bg, |v| &v.bg);
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("ddc-cull-early"), timestamp_writes: None });
             pass.set_bind_group(0, fbg, &[]);
             for g in self.order.iter().filter_map(|k| self.groups.get(k)) {
@@ -643,9 +727,9 @@ mod gpu {
 
         /// Depth pyramid from the prepass depth, then the late pass of all prepared groups.
         pub fn run_late(&self, device: &wgpu::Device, enc: &mut wgpu::CommandEncoder, depth: &wgpu::TextureView) {
-            let Some(fbg) = &self.frame_bg else { return };
+            let fbg = self.hiz().map_or(&self.plain_bg, |v| &v.bg);
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("ddc-cull-late"), timestamp_writes: None });
-            if let Some(p) = self.pyr.as_ref().filter(|_| self.occlusion) {
+            if let Some(p) = self.hiz().map(|v| &v.pyr) {
                 let copy = device.create_bind_group(&wgpu::BindGroupDescriptor {
                     label: Some("ddc-hiz-copy"),
                     layout: &self.copy_bgl,
@@ -706,9 +790,10 @@ mod gpu {
             true
         }
 
-        /// Gives back the buffers of groups not drawn for a while; returns their keys.
+        /// Gives back the buffers of groups and the pyramids not used for a while; returns the keys of the groups.
         pub fn end_frame(&mut self) -> Vec<u64> {
             let now = self.frame;
+            self.views.retain(|_, v| now - v.used < KEEP_FRAMES);
             let old: Vec<u64> = self.groups.iter().filter(|(_, g)| now - g.used >= KEEP_FRAMES).map(|(k, _)| *k).collect();
             for k in &old {
                 self.groups.remove(k);
@@ -726,9 +811,9 @@ mod gpu {
             self.groups.get(&key).map(|g| g.out_e.size() + g.out_l.size() + u64::from(g.n) * 4 + 8 + g.args.size() + g.uni.size())
         }
 
-        /// GPU bytes of the depth pyramid (all levels, 4 bytes a texel).
+        /// GPU bytes of the depth pyramids (every view, all levels, 4 bytes a texel).
         pub fn pyramid_bytes(&self) -> u64 {
-            self.pyr.as_ref().map_or(0, |p| level_sizes(p.size).iter().map(|s| u64::from(s.0) * u64::from(s.1) * 4).sum())
+            self.views.values().flat_map(|v| level_sizes(v.pyr.size)).map(|s| u64::from(s.0) * u64::from(s.1) * 4).sum()
         }
 
         pub fn groups_live(&self) -> usize {

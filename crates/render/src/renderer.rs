@@ -742,7 +742,7 @@ fn is_gl(device: &wgpu::Device) -> bool {
 
 #[cfg(feature = "gpu")]
 /// Runs `f` inside an error scope; false means the device rejected what it made.
-fn scoped<T>(device: &wgpu::Device, filter: wgpu::ErrorFilter, f: impl FnOnce() -> T) -> (T, bool) {
+pub(crate) fn scoped<T>(device: &wgpu::Device, filter: wgpu::ErrorFilter, f: impl FnOnce() -> T) -> (T, bool) {
     device.push_error_scope(filter);
     let v = f();
     let ok = pollster::block_on(device.pop_error_scope()).is_none();
@@ -1486,6 +1486,7 @@ impl Renderer {
     /// Drops the targets of a 3D view that is gone.
     pub fn forget_view(&mut self, slot: u32) {
         self.parked.remove(&slot);
+        self.chunks.forget_cull_view(slot);
     }
 
     /// The view `prepare` drew last.
@@ -1595,7 +1596,7 @@ impl Renderer {
 
     /// Placement culling by what the adapter can do (`Adapter::get_downlevel_capabilities`):
     /// compute frustum + depth-pyramid culling with indirect draws, or CPU frustum culling
-    /// without compute (WebGL2). `DDC_PLACE_CULL=0` or None keeps every placement drawn.
+    /// without compute or on a device opened with too small limits (WebGL2, GL). `DDC_PLACE_CULL=0` or None keeps every placement drawn.
     pub fn set_placement_cull(&mut self, device: &wgpu::Device, down: Option<wgpu::DownlevelFlags>) {
         let off = std::env::var("DDC_PLACE_CULL").is_ok_and(|v| v == "0");
         self.chunks.enable_placement_cull(device, down.filter(|_| !off));
@@ -2220,6 +2221,7 @@ impl Renderer {
         // placements: vertices moved by show-as-built offsets or wind leave every box, so all are drawn then
         let still = u.sel_n[3] & 0xFF_FFFF == 0 && u.wind[0] <= 0.0;
         let exact_vp = Mat4::from_cols_array_2d(&u.view_proj);
+        self.chunks.set_cull_view(self.view);
         self.chunks.cull_placements(device, queue, exact_vp, size, occlusion, still);
         let two_pass = self.chunks.placement_cull_gpu();
         self.chunks.run_cull_early(enc);
@@ -2507,6 +2509,7 @@ fn depth_pass_load<'a>(
     })
 }
 
+#[cfg(feature = "gpu")]
 fn depth_pass<'a>(
     enc: &'a mut wgpu::CommandEncoder,
     view: &'a wgpu::TextureView,
