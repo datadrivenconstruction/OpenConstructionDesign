@@ -2413,11 +2413,17 @@ impl Chunks {
         let (mut uploaded, mut deferred) = (0u64, 0usize);
         // deferred by the upload budget alone (the rest waits for a build, which wakes the view)
         let mut held = 0usize;
-        while let Some(bytes) = self.ready.front().map(Ready::bytes) {
-            if uploaded > 0 && bytes > left {
+        // the biggest on screen first, not in order of build completion
+        while let Some(ix) = crate::stream::best_index(
+            self.ready
+                .iter()
+                .map(|r| self.want_rank.get(&r.key()).copied().unwrap_or(0.0)),
+        ) {
+            let bytes = self.ready[ix].bytes();
+            if !crate::stream::fits(uploaded, bytes, left) {
                 break;
             }
-            let Some(r) = self.ready.pop_front() else {
+            let Some(r) = self.ready.remove(ix) else {
                 break;
             };
             let key = r.key();
