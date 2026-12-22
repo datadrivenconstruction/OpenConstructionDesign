@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "UFULLSTENDIG: totalen mangler {n} materiale(r) uten brukbar sats: {list}. {pct} % av volumet er priset.",
  "io.w.est_status": "Overslagsstatus",
  "io.w.est_priced_pct": "Volum priset, %",
- "io.w.est_part_unpriced": "{n} av {of} lag uten sats"
+ "io.w.est_part_unpriced": "{n} av {of} lag uten sats",
+ "io.w.fixed_point": "fast punkt"
 }

@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "अधूरा: कुल में {n} सामग्री छूटी है जिसकी उपयोग योग्य दर नहीं है: {list}। आयतन का {pct} % मूल्यांकित है।",
  "io.w.est_status": "अनुमान की स्थिति",
  "io.w.est_priced_pct": "मूल्यांकित आयतन, %",
- "io.w.est_part_unpriced": "{of} में से {n} परतों की दर नहीं है"
+ "io.w.est_part_unpriced": "{of} में से {n} परतों की दर नहीं है",
+ "io.w.fixed_point": "स्थिर बिंदु"
 }

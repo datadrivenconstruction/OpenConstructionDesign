@@ -4,11 +4,12 @@
 //! dimension primitives are (line between the measured points, value at its middle).
 
 use ddc_geom::V2;
-use ddc_model::{MeasureInfo, MeasureKind, MeasureReason, MeasureState, MeasureValue, ViewKey};
+use ddc_model::{MeasureInfo, MeasureKind, MeasureReason, MeasureState, MeasureValue, ViewKey, ViewPrim};
 use egui::{self, Pos2, Stroke};
 
 use crate::edit3d::measure_saved::{self, Anchor, Lens, Mode, Picks};
 use crate::editor::Editor;
+use crate::snap::{Snap, SnapKind};
 use crate::ui_kit::Tokens;
 
 /// The plan and section tool: clicks pick wall faces (or points) and save the same record the
@@ -18,6 +19,11 @@ pub struct MeasureTool {
     pub mode: Mode,
     pub picks: Picks,
     pub cursor: V2,
+    /// The object snaps at the cursor and the chosen one (Tab steps through them).
+    pub snaps: Vec<Snap>,
+    pub snap_idx: usize,
+    /// The saved measurement picked by a click on its value: Delete removes it, Ctrl+C copies.
+    pub selected: Option<i64>,
     /// The number being typed over a driving measurement (Enter near a dimension opens it).
     pub edit: Option<DriveEdit>,
 }
@@ -43,7 +49,15 @@ pub enum MeasureOut {
 
 impl MeasureTool {
     pub fn new(mode: Mode) -> Self {
-        MeasureTool { mode, picks: Picks::default(), cursor: ddc_geom::v2(0.0, 0.0), edit: None }
+        MeasureTool {
+            mode,
+            picks: Picks::default(),
+            cursor: ddc_geom::v2(0.0, 0.0),
+            snaps: vec![],
+            snap_idx: 0,
+            selected: None,
+            edit: None,
+        }
     }
 
     pub fn hint_tool(&self) -> &'static str {
@@ -54,7 +68,10 @@ impl MeasureTool {
         if self.edit.take().is_some() {
             return MeasureOut::Nothing;
         }
-        if self.picks.anchors.is_empty() {
+        if self.selected.take().is_some() {
+            return MeasureOut::Nothing;
+        }
+        if self.picks.is_empty() {
             MeasureOut::Exit
         } else {
             self.picks.clear();
@@ -62,20 +79,106 @@ impl MeasureTool {
         }
     }
 
-    /// The anchor a click at `p` (metres) lands on: a wall face within `r`, else a point on the
-    /// level for the modes that take points.
-    pub fn anchor_at(&self, ed: &Editor, p: V2, r: f64) -> Option<Anchor> {
-        if let Some(a) = measure_saved::plan_anchor(&ed.model, ed.level, (p.x, p.y), r) {
-            return Some(a);
+    /// The cursor moved: the plan's object snaps there.
+    pub fn hover(&mut self, ed: &Editor, p: V2) {
+        if p.x == self.cursor.x && p.y == self.cursor.y && !self.snaps.is_empty() {
+            return;
+        }
+        self.cursor = p;
+        let list = ed.snap_list(p, None, ed.tool.radius, None);
+        self.snaps = crate::snap_refine::gate(list, p, ed.tool.no_snap);
+        self.snap_idx = 0;
+    }
+
+    pub fn tab(&mut self) {
+        if !self.snaps.is_empty() {
+            self.snap_idx = (self.snap_idx + 1) % self.snaps.len();
+        }
+    }
+
+    /// The point measured from: the chosen snap, else the cursor itself.
+    fn snapped(&self) -> V2 {
+        self.snaps.get(self.snap_idx).map_or(self.cursor, |s| s.p)
+    }
+
+    /// The anchor of the cursor (`hover`): a distance is between snapped points (tied to the wall
+    /// end there is at one); the other modes take a wall face within `r`, an angle else the
+    /// snapped point.
+    pub fn anchor_at(&self, ed: &Editor, r: f64) -> Option<Anchor> {
+        let p = self.cursor;
+        if self.mode != Mode::Distance {
+            if let Some(a) = measure_saved::plan_anchor(&ed.model, ed.level, (p.x, p.y), r) {
+                return Some(a);
+            }
         }
         matches!(self.mode, Mode::Distance | Mode::Angle).then(|| {
             let z = ed.levels().iter().find(|l| l.0 == ed.level).map_or(0.0, |l| l.2);
-            Anchor::Point([p.x, p.y, z])
+            let p = self.snapped();
+            crate::edit3d::measure_tool::point_anchor(&ed.model, [p.x, p.y, z], None)
         })
     }
 
+    /// Selects the saved plan measurement whose value is within `r` of `p`, returning its text.
+    pub fn select_at(&mut self, ed: &Editor, p: V2, r: f64) -> Option<String> {
+        let near = shown(ed, &[ViewKey::Plan(ed.level)])
+            .into_iter()
+            .filter_map(|i| {
+                let (a, b) = (*i.points.first()?, *i.points.get(1).unwrap_or(i.points.first()?));
+                let d = ((a[0] + b[0]) / 2.0 - p.x).hypot((a[1] + b[1]) / 2.0 - p.y);
+                (d <= r).then_some((d, i))
+            })
+            .min_by(|x, y| x.0.total_cmp(&y.0));
+        // a second click on the picked value places the middle point under it
+        let again = near.as_ref().is_some_and(|n| Some(n.1.id) == self.selected)
+            && self.snaps.get(self.snap_idx).is_some_and(|s| s.kind == SnapKind::Midpoint);
+        let near = near.filter(|_| !again);
+        self.selected = near.as_ref().map(|n| n.1.id);
+        near.map(|n| label_text(ed, &n.1))
+    }
+
+    /// Selects the measurement of `view` whose value is within `r` px of `at`, on a canvas whose
+    /// points are placed by `to_screen`.
+    pub fn select_on(&mut self, ed: &Editor, view: ViewKey, at: Pos2, to_screen: &dyn Fn([f64; 3]) -> Option<Pos2>, r: f32) -> bool {
+        self.selected = shown(ed, &[view])
+            .into_iter()
+            .filter_map(|i| {
+                let a = to_screen(*i.points.first()?)?;
+                let b = to_screen(*i.points.get(1).unwrap_or(i.points.first()?))?;
+                let d = a.lerp(b, 0.5).distance(at);
+                (d <= r).then_some((d, i.id))
+            })
+            .min_by(|x, y| x.0.total_cmp(&y.0))
+            .map(|x| x.1);
+        self.selected.is_some()
+    }
+
+    /// Delete on the selected measurement. False when none is selected.
+    pub fn delete_selected(&mut self, ed: &mut Editor) -> bool {
+        let Some(id) = self.selected.take() else {
+            return false;
+        };
+        delete(ed, vec![id]);
+        true
+    }
+
+    /// The text Ctrl+C copies.
+    pub fn selected_text(&self, ed: &Editor) -> Option<String> {
+        ed.model.measure_info(self.selected?).ok().map(|i| info_text(ed, &i))
+    }
+
+    /// A click near a saved measurement selects it, but not while a point is wanted there: after
+    /// a first pick, or on a corner. A label often lies on the middle snap of its own edge.
+    pub fn may_select(&mut self, ed: &Editor, p: V2) -> bool {
+        self.snaps.clear();
+        self.hover(ed, p);
+        self.picks.is_empty() && self.snaps.get(self.snap_idx).is_none_or(|s| s.kind != SnapKind::Endpoint)
+    }
+
     pub fn click(&mut self, ed: &mut Editor, p: V2, r: f64) -> MeasureOut {
-        let Some(a) = self.anchor_at(ed, p, r) else {
+        // the model may have changed under a still cursor (undo, another level): snap anew
+        self.snaps.clear();
+        self.hover(ed, p);
+        let Some(a) = self.anchor_at(ed, r) else {
             return MeasureOut::Refused(crate::tr("measure.no_face", &[]));
         };
         self.pick(ed, ViewKey::Plan(ed.level), a)
@@ -94,14 +197,8 @@ impl MeasureTool {
         let Some(spec) = self.picks.click(&ed.model, self.mode, view, a) else {
             return MeasureOut::Nothing;
         };
-        // a read-only model (shared view link) measures without saving the record
-        if ed.model.query_only() {
-            let text = value_text(ed, spec.kind, ed.model.eval_measure_spec(&spec));
-            ed.say(crate::status::Severity::Info, text);
-            return MeasureOut::Done;
-        }
-        match ed.apply_ext(crate::tools::Rec::new("measure_add", move |m| m.add_measure(&spec).map(|_| 1))) {
-            Ok(_) => MeasureOut::Done,
+        match save(ed, vec![spec]) {
+            Ok(()) => MeasureOut::Done,
             Err(e) => MeasureOut::Error(e.to_string()),
         }
     }
@@ -167,7 +264,7 @@ impl MeasureTool {
 
     /// The quick value under the cursor, computed and never written.
     pub fn lens(&self, ed: &Editor, r: f64) -> Option<String> {
-        let a = self.anchor_at(ed, self.cursor, r)?;
+        let a = self.anchor_at(ed, r)?;
         let view = ViewKey::Plan(ed.level);
         match Lens::over(&ed.model, self.mode, view, &self.picks, &a) {
             Lens::Hover(v) => {
@@ -186,6 +283,13 @@ impl MeasureTool {
 
 /// The running tool on the plan: the picked faces and the quick value at the cursor.
 pub fn draw_tool(p: &egui::Painter, ed: &Editor, tool: &MeasureTool, to_s: &dyn Fn(V2) -> Pos2, r: f64, t: &Tokens) {
+    if matches!(tool.mode, Mode::Distance | Mode::Angle) {
+        if let Some(&sn) = tool.snaps.get(tool.snap_idx) {
+            if sn.kind != SnapKind::Free {
+                crate::plan_view::snap_marker(p, to_s, sn, &tool.snaps, tool.snap_idx, None, &t.ov());
+            }
+        }
+    }
     if let Some(txt) = tool.lens(ed, r) {
         p.text(
             to_s(tool.cursor) + egui::vec2(16.0, 16.0),
@@ -194,6 +298,49 @@ pub fn draw_tool(p: &egui::Painter, ed: &Editor, tool: &MeasureTool, to_s: &dyn 
             ddc_ui::typo::font(ddc_ui::typo::Role::Small),
             t.text,
         );
+    }
+}
+
+/// The point of a section drawing within `r` (metres) of `w`: a line's end first, then its
+/// middle, then the nearest point on it.
+pub fn section_snap(prims: &[ViewPrim], w: (f64, f64), r: f64) -> Option<Snap> {
+    let mut best: Option<(u8, f64, Snap)> = None;
+    let mut offer = |rank: u8, p: (f64, f64), kind: SnapKind| {
+        let d = (p.0 - w.0).hypot(p.1 - w.1);
+        if d <= r && best.is_none_or(|b| rank < b.0 || (rank == b.0 && d < b.1)) {
+            best = Some((rank, d, Snap { p: ddc_geom::v2(p.0, p.1), kind }));
+        }
+    };
+    let mut line = |a: (f64, f64), b: (f64, f64)| {
+        offer(0, a, SnapKind::Endpoint);
+        offer(0, b, SnapKind::Endpoint);
+        offer(1, ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0), SnapKind::Midpoint);
+        let d = (b.0 - a.0, b.1 - a.1);
+        let s = ((w.0 - a.0) * d.0 + (w.1 - a.1) * d.1) / (d.0 * d.0 + d.1 * d.1).max(1e-18);
+        let s = s.clamp(0.0, 1.0);
+        offer(2, (a.0 + d.0 * s, a.1 + d.1 * s), SnapKind::Nearest);
+    };
+    for prim in prims {
+        match prim {
+            // the outline of a cut: its corners and edges
+            ViewPrim::Cut { ring: r, .. } => closed(r, &mut line),
+            ViewPrim::SectionCut { rings, holes, .. } => {
+                std::iter::once(rings).chain(holes).for_each(|r| closed(r, &mut line));
+            }
+            ViewPrim::Edge { a, b, .. }
+            | ViewPrim::DoorLeaf { a, b, .. }
+            | ViewPrim::WindowLine { a, b, .. }
+            | ViewPrim::CurtainLine { a, b, .. } => line(*a, *b),
+            _ => {}
+        }
+    }
+    best.map(|b| b.2)
+}
+
+/// The edges of a closed outline.
+fn closed(ring: &[(f64, f64)], line: &mut dyn FnMut((f64, f64), (f64, f64))) {
+    for (i, &a) in ring.iter().enumerate() {
+        line(a, ring[(i + 1) % ring.len()]);
     }
 }
 
@@ -213,7 +360,254 @@ pub fn drive_text(ed: &mut Editor, id: i64, text: &str, side: ddc_model::Measure
     }
 }
 
-/// Display text of a value: length in the project units, area/volume in metric, angle, percent.
+/// Saves finished measurements as one step. A read-only model (shared view link) only says
+/// their values.
+pub fn save(ed: &mut Editor, specs: Vec<ddc_model::MeasureSpec>) -> Result<(), ddc_model::Error> {
+    if ed.model.query_only() {
+        let text: Vec<String> = specs
+            .iter()
+            .map(|s| value_text(ed, s.kind, ed.model.eval_measure_spec(s)))
+            .collect();
+        ed.say(crate::status::Severity::Info, text.join("; "));
+        return Ok(());
+    }
+    ed.apply_ext(crate::tools::Rec::new("measure_add", move |m| {
+        m.add_measures(&specs).map(|_| 1)
+    }))
+    .map(|_| ())
+}
+
+/// Deletes saved measurements in one undo step.
+pub fn delete(ed: &mut Editor, ids: Vec<i64>) {
+    let r = ed.apply_ext(crate::tools::Rec::new("measure_delete", move |m| {
+        m.delete_measures(&ids).map(|_| 1)
+    }));
+    if let Err(e) = r {
+        ed.say(crate::status::Severity::Error, e.to_string());
+    }
+}
+
+/// Puts a value on the clipboard and says so.
+pub fn copy(ctx: &egui::Context, ed: &mut Editor, value: &str) {
+    ctx.copy_text(value.to_string());
+    let text = crate::tr("measure.copied", &[("value", value)]);
+    ed.say(crate::status::Severity::Info, text);
+}
+
+/// The saved measurements the tool shows: of 3D and of the current level's plan, or of the plan.
+pub fn shown(ed: &Editor, views: &[ViewKey]) -> Vec<MeasureInfo> {
+    views
+        .iter()
+        .flat_map(|&v| ed.model.measures_in_view(v).unwrap_or_default())
+        .collect()
+}
+
+/// What a button of the tool's strip asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StripAct {
+    Mode(Mode),
+    Keep,
+    DeleteAll,
+}
+
+/// The name of a mode in the strip.
+pub fn mode_name(mode: Mode) -> String {
+    let key = match mode {
+        Mode::Distance => "distance",
+        Mode::Clear => "gap",
+        Mode::Angle => "angle",
+        Mode::Area | Mode::Perimeter => "area",
+        Mode::Volume => "volume",
+        Mode::Slope => "slope",
+        Mode::Chain => "chain",
+        Mode::Point => return crate::tr("measure.point", &[]),
+        Mode::Radius => return crate::tr("measure.radius", &[]),
+    };
+    crate::tr(&format!("cmd.e3d.measure.{key}"), &[])
+}
+
+/// The small strip at the tool of the canvas `salt`: the mode and the `modes` to change it to,
+/// keep the running chain, delete the measurements shown, open the list.
+pub fn strip(ctx: &egui::Context, salt: &str, at: Pos2, mode: Mode, modes: &[Mode], keep: bool, any: bool) -> Option<StripAct> {
+    let mut act = None;
+    egui::Area::new(egui::Id::new(("measure_strip", salt)))
+        .order(ddc_ui::z::Z::Canvas.order())
+        .fixed_pos(at)
+        .show(ctx, |ui| {
+            egui::Frame::popup(ui.style()).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    egui::ComboBox::from_id_salt(("measure_mode", salt))
+                        .selected_text(mode_name(mode))
+                        .show_ui(ui, |ui| {
+                            for &m in modes {
+                                if ui.selectable_label(m == mode, mode_name(m)).clicked() {
+                                    act = Some(StripAct::Mode(m));
+                                }
+                            }
+                        });
+                    if keep && ui.button(crate::tr("measure.keep", &[])).clicked() {
+                        act = Some(StripAct::Keep);
+                    }
+                    if any && ui.button(crate::tr("measure.delete_all", &[])).clicked() {
+                        act = Some(StripAct::DeleteAll);
+                    }
+                    let flag = list_flag(salt);
+                    let open = ctx.data(|d| d.get_temp::<bool>(flag).unwrap_or(false));
+                    if ui.selectable_label(open, crate::tr("api.cmd.measure_list", &[])).clicked() {
+                        ctx.data_mut(|d| d.insert_temp(flag, !open));
+                    }
+                });
+            });
+        });
+    act
+}
+
+fn list_flag(salt: &str) -> egui::Id {
+    egui::Id::new(("measure_list", salt))
+}
+
+/// One line of the list of saved measurements.
+#[derive(Clone)]
+pub struct Row {
+    pub id: i64,
+    pub name: String,
+    pub value: String,
+    pub view: ViewKey,
+    pub view_name: String,
+    /// The middle of its points, model metres.
+    pub at: Option<[f64; 3]>,
+}
+
+/// Every saved measurement of the model.
+pub fn rows(ed: &Editor) -> Vec<Row> {
+    let levels = ed.levels();
+    ed.model
+        .all_measures()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|i| {
+            let mode = match i.spec.kind {
+                MeasureKind::Distance => Mode::Distance,
+                MeasureKind::Clear => Mode::Clear,
+                MeasureKind::Angle => Mode::Angle,
+                MeasureKind::Area | MeasureKind::Perimeter => Mode::Area,
+                MeasureKind::Volume => Mode::Volume,
+                MeasureKind::Slope => Mode::Slope,
+            };
+            let view_name = match i.spec.view {
+                ViewKey::ThreeD => "3D".to_string(),
+                ViewKey::Plan(l) => levels.iter().find(|x| x.0 == l).map_or_else(String::new, |x| x.1.clone()),
+                ViewKey::Section(s) => ed.view_spec(s).map_or_else(String::new, |x| x.name.clone()),
+            };
+            let n = i.points.len() as f64;
+            let at = (n > 0.0).then(|| std::array::from_fn(|k| i.points.iter().map(|p| p[k]).sum::<f64>() / n));
+            Row {
+                id: i.id,
+                name: if i.spec.label.is_empty() { mode_name(mode) } else { i.spec.label.clone() },
+                value: label_text(ed, &i),
+                view: i.spec.view,
+                view_name,
+                at,
+            }
+        })
+        .collect()
+}
+
+/// What the rows were read from: the model, the units and the language.
+type RowsKey = ((u64, u64), String);
+
+/// `rows`, read again only when the model, the units or the language changed.
+fn cached_rows(ctx: &egui::Context, ed: &Editor, id: egui::Id) -> std::sync::Arc<Vec<Row>> {
+    // every setting a written number or word depends on
+    let look = crate::units::Look {
+        units: ed.tool.units,
+        ..crate::units::Look::now()
+    };
+    let key: RowsKey = (ed.cache_key(), format!("{look:?}"));
+    let have = ctx.data(|d| d.get_temp::<(RowsKey, std::sync::Arc<Vec<Row>>)>(id));
+    if let Some((k, rows)) = have {
+        if k == key {
+            return rows;
+        }
+    }
+    let rows = std::sync::Arc::new(rows(ed));
+    ctx.data_mut(|d| d.insert_temp(id, (key, rows.clone())));
+    rows
+}
+
+/// The rows as tab-separated text, for a spreadsheet.
+pub fn table(rows: &[Row]) -> String {
+    rows.iter()
+        .map(|r| format!("{}\t{}\t{}\n", r.name, r.value, r.view_name))
+        .collect()
+}
+
+/// The list window of the canvas `salt`, when its strip opened it. `views` are the ones this
+/// canvas draws: only their measurements can be zoomed to.
+pub fn list(ctx: &egui::Context, ed: &mut Editor, salt: &str, views: &[ViewKey]) {
+    let flag = list_flag(salt);
+    if !ctx.data(|d| d.get_temp::<bool>(flag).unwrap_or(false)) {
+        return;
+    }
+    let rows = cached_rows(ctx, ed, flag.with("rows"));
+    let (mut open, mut gone, mut copied) = (true, None, None);
+    egui::Window::new(crate::tr("api.cmd.measure_list", &[]))
+        .id(flag.with("window"))
+        .open(&mut open)
+        .show(ctx, |ui| {
+            if rows.is_empty() {
+                ui.label(crate::tr("measure.list_empty", &[]));
+                return;
+            }
+            let height = ui.spacing().interact_size.y;
+            // only the rows in sight are laid out
+            egui::ScrollArea::vertical().max_height(320.0).show_rows(ui, height, rows.len(), |ui, seen| {
+                egui::Grid::new(flag.with("grid")).striped(true).show(ui, |ui| {
+                    for r in rows.get(seen).unwrap_or_default() {
+                        ui.label(&r.name);
+                        ui.label(&r.value);
+                        ui.label(&r.view_name);
+                        let here = r.at.filter(|_| views.contains(&r.view));
+                        if ui.add_enabled(here.is_some(), egui::Button::new(crate::tr("measure.zoom", &[]))).clicked() {
+                            if let Some(at) = here {
+                                ctx.data_mut(|d| d.insert_temp(zoom_id(salt), at));
+                            }
+                        }
+                        if ui.button(crate::tr("ai.chat.copy", &[])).clicked() {
+                            copied = Some(r.value.clone());
+                        }
+                        if ui.button(crate::tr("annot_text.legend.delete", &[])).clicked() {
+                            gone = Some(r.id);
+                        }
+                        ui.end_row();
+                    }
+                });
+            });
+            if ui.button(crate::tr("measure.copy_table", &[])).clicked() {
+                ctx.copy_text(table(&rows));
+            }
+        });
+    if let Some(value) = copied {
+        copy(ctx, ed, &value);
+    }
+    if let Some(id) = gone {
+        delete(ed, vec![id]);
+    }
+    if !open {
+        ctx.data_mut(|d| d.insert_temp(flag, false));
+    }
+}
+
+fn zoom_id(salt: &str) -> egui::Id {
+    egui::Id::new(("measure_zoom", salt))
+}
+
+/// The point the list of canvas `salt` asked to be shown, once.
+pub fn take_zoom(ctx: &egui::Context, salt: &str) -> Option<[f64; 3]> {
+    ctx.data_mut(|d| d.remove_temp::<[f64; 3]>(zoom_id(salt)))
+}
+
+/// Display text of a value: length, area and volume in the project units, angle, percent.
 pub fn value_text(ed: &Editor, kind: MeasureKind, v: MeasureValue) -> String {
     let ru = crate::ui_is_ru();
     match v {
@@ -221,8 +615,8 @@ pub fn value_text(ed: &Editor, kind: MeasureKind, v: MeasureValue) -> String {
             MeasureKind::Distance | MeasureKind::Clear | MeasureKind::Perimeter => {
                 crate::units::display_length(x, ed.tool.units)
             }
-            MeasureKind::Area => format!("{x:.2} {}", if ru { "\u{43c}\u{b2}" } else { "m²" }),
-            MeasureKind::Volume => format!("{x:.2} {}", if ru { "\u{43c}\u{b3}" } else { "m³" }),
+            MeasureKind::Area => crate::units::fmt_area_in(x, ed.tool.units),
+            MeasureKind::Volume => crate::units::fmt_volume_in(x, ed.tool.units),
             MeasureKind::Angle => format!("{x:.1}°"),
             MeasureKind::Slope => format!("{x:.1} %"),
         },
@@ -246,6 +640,16 @@ pub fn info_text(ed: &Editor, i: &MeasureInfo) -> String {
             value_text(ed, i.spec.kind, i.value)
         ),
         _ => value_text(ed, i.spec.kind, i.value),
+    }
+}
+
+/// The label on a view: the value, marked when it does not follow the elements.
+pub fn label_text(ed: &Editor, i: &MeasureInfo) -> String {
+    let text = info_text(ed, i);
+    if i.spec.follows() {
+        text
+    } else {
+        format!("{text} · {}", crate::tr("measure.fixed", &[]))
     }
 }
 
@@ -278,7 +682,7 @@ fn paint(p: &egui::Painter, ed: &Editor, view: ViewKey, to_s: &dyn Fn([f64; 3]) 
         let col = if i.state == MeasureState::Live { t.text } else { t.ov().warning };
         // a measurement with a point off the canvas is skipped whole, not drawn as a lone label
         let Some(pts) = i.points.iter().map(|q| to_s(*q)).collect::<Option<Vec<Pos2>>>() else { continue };
-        let text = info_text(ed, i);
+        let text = label_text(ed, i);
         let at = match pts.as_slice() {
             [] => continue,
             [a] => *a,
@@ -331,6 +735,186 @@ mod tests {
         let said = ed.status.clone().unwrap_or_default();
         assert!(said.contains('3'), "{said}");
         assert!(ed.model.measures_in_view(ViewKey::Plan(ed.level)).unwrap().is_empty());
+    }
+
+    #[test]
+    fn plan_distance_is_between_snapped_points() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.set_mode(crate::wall_tool::Mode::Select);
+        ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0))]);
+        let mut t = MeasureTool::new(Mode::Distance);
+        // a little off the two ends of the wall axis: the snaps take the ends
+        t.click(&mut ed, ddc_geom::v2(0.03, 0.02), 0.25);
+        t.click(&mut ed, ddc_geom::v2(5.97, -0.02), 0.25);
+        let list = ed.model.measures_in_view(ViewKey::Plan(ed.level)).unwrap();
+        let MeasureValue::Ok(v) = list[0].value else { panic!("{:?}", list[0].value) };
+        assert!((v - 6.0).abs() < 1e-6, "{v}");
+    }
+
+    #[test]
+    fn section_points_snap_to_the_drawn_lines() {
+        let prims = [ViewPrim::WindowLine { opening: 1, a: (0.0, 0.0), b: (4.0, 0.0) }];
+        let at = |w| section_snap(&prims, w, 0.2).map(|s| (s.p.x, s.p.y, s.kind));
+        assert_eq!(at((0.1, 0.1)), Some((0.0, 0.0, SnapKind::Endpoint)));
+        assert_eq!(at((2.1, 0.1)), Some((2.0, 0.0, SnapKind::Midpoint)));
+        assert_eq!(at((1.0, 0.1)), Some((1.0, 0.0, SnapKind::Nearest)));
+        assert_eq!(at((1.0, 0.5)), None);
+    }
+
+    #[test]
+    fn a_saved_measurement_is_selected_copied_and_deleted() {
+        let (mut ed, _, w) = room();
+        let id = clear(&mut ed, &w);
+        let mut t = MeasureTool::new(Mode::Distance);
+        let at = at_label(&ed, id);
+        assert!(t.select_at(&ed, at, 0.2).is_some());
+        assert_eq!(t.selected, Some(id));
+        assert!(t.selected_text(&ed).is_some());
+        assert!(t.delete_selected(&mut ed));
+        assert!(shown(&ed, &[ViewKey::Plan(ed.level)]).is_empty());
+        assert!(!t.delete_selected(&mut ed));
+    }
+
+    /// A click places a point, not a selection, while one is wanted there; the snap under a
+    /// still cursor is computed anew after the model changed.
+    #[test]
+    fn a_click_snaps_anew_and_places_a_wanted_point() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.set_mode(crate::wall_tool::Mode::Select);
+        let mut t = MeasureTool::new(Mode::Distance);
+        let p = ddc_geom::v2(0.03, 0.02);
+        t.hover(&ed, p);
+        assert!(t.may_select(&ed, p));
+        ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0))]);
+        t.click(&mut ed, p, 0.25);
+        // a picked first point: the next click is a point, wherever it lands
+        assert!(!t.may_select(&ed, ddc_geom::v2(3.0, 2.0)));
+        t.click(&mut ed, ddc_geom::v2(5.97, -0.02), 0.25);
+        let list = shown(&ed, &[ViewKey::Plan(ed.level)]);
+        assert!(list[0].spec.follows(), "{:?}", list[0]);
+    }
+
+    /// The label of a measurement along a wall lies on that wall's middle snap: it still selects.
+    #[test]
+    fn a_label_on_its_own_middle_snap_selects() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.set_mode(crate::wall_tool::Mode::Select);
+        ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0))]);
+        let mut t = MeasureTool::new(Mode::Distance);
+        t.click(&mut ed, ddc_geom::v2(0.0, 0.0), 0.25);
+        t.click(&mut ed, ddc_geom::v2(6.0, 0.0), 0.25);
+        let mid = ddc_geom::v2(3.0, 0.0);
+        assert!(t.may_select(&ed, mid));
+        assert!(t.select_at(&ed, mid, 0.25).is_some());
+        assert!(t.may_select(&ed, mid));
+        assert!(t.select_at(&ed, mid, 0.25).is_none() && t.selected.is_none());
+        // a corner is a point to place
+        assert!(!t.may_select(&ed, ddc_geom::v2(6.0, 0.0)));
+    }
+
+    /// The texts a few frames of the list window paint.
+    fn list_texts(ctx: &egui::Context, ed: &mut Editor) -> Vec<String> {
+        fn walk(s: &egui::Shape, out: &mut Vec<String>) {
+            match s {
+                egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                _ => {}
+            }
+        }
+        ctx.data_mut(|d| d.insert_temp(list_flag("t"), true));
+        let mut out = vec![];
+        for _ in 0..3 {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
+                ..Default::default()
+            };
+            let shapes = ctx.run(input, |c| list(c, ed, "t", &[])).shapes;
+            out.clear();
+            shapes.iter().for_each(|s| walk(&s.shape, &mut out));
+        }
+        out
+    }
+
+    #[test]
+    fn the_list_says_when_empty_reads_on_change_and_draws_what_is_seen() {
+        let (mut ed, _, _) = room();
+        let ctx = egui::Context::default();
+        let empty = crate::tr("measure.list_empty", &[]);
+        assert!(list_texts(&ctx, &mut ed).contains(&empty));
+        let id = egui::Id::new("rows");
+        let first = cached_rows(&ctx, &ed, id);
+        assert!(std::sync::Arc::ptr_eq(&first, &cached_rows(&ctx, &ed, id)));
+        let mut t = MeasureTool::new(Mode::Distance);
+        for k in 0..200 {
+            let y = 5.0 + f64::from(k);
+            t.click(&mut ed, ddc_geom::v2(0.0, y), 0.25);
+            t.click(&mut ed, ddc_geom::v2(3.0, y), 0.25);
+        }
+        assert_eq!(cached_rows(&ctx, &ed, id).len(), 200);
+        let kept = cached_rows(&ctx, &ed, id);
+        for change in [
+            (|l: &mut crate::units::Look| l.area += 1) as fn(&mut crate::units::Look),
+            |l| l.volume += 1,
+            |l| l.small_in2 = !l.small_in2,
+        ] {
+            let mut look = crate::units::Look::now();
+            change(&mut look);
+            let _look = look.enter();
+            assert!(!std::sync::Arc::ptr_eq(&kept, &cached_rows(&ctx, &ed, id)));
+        }
+        let delete = crate::tr("annot_text.legend.delete", &[]);
+        let drawn = list_texts(&ctx, &mut ed).iter().filter(|x| **x == delete).count();
+        assert!(drawn > 0 && drawn < 40, "{drawn}");
+    }
+
+    #[test]
+    fn saved_measurements_are_listed_and_picked_on_any_canvas() {
+        let (mut ed, _, w) = room();
+        let id = clear(&mut ed, &w);
+        let list = rows(&ed);
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].id, id);
+        let text = table(&list);
+        assert_eq!(text, format!("{}\t{}\t{}\n", list[0].name, list[0].value, list[0].view_name));
+        let mut t = MeasureTool::new(Mode::Distance);
+        let flat = |q: [f64; 3]| Some(Pos2::new(q[0] as f32 * 100.0, q[1] as f32 * 100.0));
+        let pts = shown(&ed, &[ViewKey::Plan(ed.level)])[0].points.clone();
+        let mid = flat(pts[0]).unwrap().lerp(flat(pts[1]).unwrap(), 0.5);
+        assert!(t.select_on(&ed, ViewKey::Plan(ed.level), mid, &flat, 12.0));
+        assert_eq!(t.selected, Some(id));
+        assert!(!t.select_on(&ed, ViewKey::Plan(ed.level), mid + egui::vec2(50.0, 0.0), &flat, 12.0));
+    }
+
+    #[test]
+    fn section_points_snap_to_the_outline_of_a_cut() {
+        let ring = vec![(0.0, 0.0), (2.0, 0.0), (2.0, 3.0), (0.0, 3.0)];
+        let hole = vec![(0.5, 1.0), (1.5, 1.0), (1.5, 2.0)];
+        let prims = [
+            ViewPrim::SectionCut {
+                table: "slab",
+                element: 1,
+                material: String::new(),
+                rings: ring,
+                holes: vec![hole],
+            },
+            ViewPrim::Cut { wall: 1, layer: 0, material: String::new(), ring: vec![(5.0, 0.0), (6.0, 0.0), (6.0, 1.0)] },
+        ];
+        let at = |w| section_snap(&prims, w, 0.2).map(|s| (s.p.x, s.p.y, s.kind));
+        // the closing edge of the outline, a corner of the hole, a corner of a wall layer
+        assert_eq!(at((0.05, 0.9)), Some((0.0, 0.9, SnapKind::Nearest)));
+        assert_eq!(at((0.55, 1.05)), Some((0.5, 1.0, SnapKind::Endpoint)));
+        assert_eq!(at((6.1, 1.1)), Some((6.0, 1.0, SnapKind::Endpoint)));
+    }
+
+    #[test]
+    fn area_and_volume_follow_the_project_units() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let text = |ed: &Editor, k| value_text(ed, k, MeasureValue::Ok(10.0));
+        ed.tool.units = crate::units::Units::Imperial;
+        assert!(text(&ed, MeasureKind::Area).contains("107"), "{}", text(&ed, MeasureKind::Area));
+        assert!(text(&ed, MeasureKind::Volume).contains("353"), "{}", text(&ed, MeasureKind::Volume));
+        ed.tool.units = crate::units::Units::Metric;
+        assert!(text(&ed, MeasureKind::Area).contains("10"));
     }
 
     #[test]

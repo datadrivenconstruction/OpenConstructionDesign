@@ -4,5 +4,6 @@
  "io.w.door": "Porta",
  "io.w.window": "Janela",
  "io.w.room": "Ambiente",
- "io.w.xl_read_only": "Somente leitura: recalculado a partir do modelo na exportação; as edições aqui não são aplicadas."
+ "io.w.xl_read_only": "Somente leitura: recalculado a partir do modelo na exportação; as edições aqui não são aplicadas.",
+ "io.w.fixed_point": "ponto fixo"
 }

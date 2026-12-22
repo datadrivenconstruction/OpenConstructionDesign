@@ -111,6 +111,8 @@ pub enum ViewPrim {
         value: Option<f64>,
         unit: &'static str,
         reason: String,
+        /// False when the number does not move with the elements.
+        follows: bool,
     },
     /// An element tag (`Model::tags`): the head at `tag.head`, the leader to `tag.anchor`.
     Tag { tag: crate::Tag },
@@ -758,6 +760,7 @@ impl Model {
                 value: v.or(i.last),
                 unit: i.spec.kind.unit(),
                 reason,
+                follows: i.spec.follows(),
             });
         }
         prims.extend(self.plan_labels(spec.level)?);

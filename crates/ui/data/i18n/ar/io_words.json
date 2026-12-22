@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "غير مكتمل: يستثني الإجمالي {n} من المواد بلا سعر صالح: {list}. تم تسعير {pct} % من الحجم.",
  "io.w.est_status": "حالة التقدير",
  "io.w.est_priced_pct": "الحجم المسعَّر، %",
- "io.w.est_part_unpriced": "{n} من {of} طبقات بلا سعر"
+ "io.w.est_part_unpriced": "{n} من {of} طبقات بلا سعر",
+ "io.w.fixed_point": "نقطة ثابتة"
 }

@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "НЕПОЛНАЯ: в сумму не вошло материалов без цены: {n} ({list}). Оценено {pct} % объёма.",
  "io.w.est_status": "Состояние сметы",
  "io.w.est_priced_pct": "Оценённый объём, %",
- "io.w.est_part_unpriced": "{n} из {of} слоёв без цены"
+ "io.w.est_part_unpriced": "{n} из {of} слоёв без цены",
+ "io.w.fixed_point": "фиксированная точка"
 }

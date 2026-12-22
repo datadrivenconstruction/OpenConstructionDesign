@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "INCOMPLET : le total omet {n} matériau(x) sans taux utilisable : {list}. {pct} % du volume est chiffré.",
  "io.w.est_status": "Statut de l'estimation",
  "io.w.est_priced_pct": "Volume chiffré, %",
- "io.w.est_part_unpriced": "{n} couches sur {of} sans taux"
+ "io.w.est_part_unpriced": "{n} couches sur {of} sans taux",
+ "io.w.fixed_point": "point fixe"
 }

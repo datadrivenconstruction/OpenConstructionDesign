@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "TIDAK LENGKAP: total tidak menyertakan {n} material tanpa harga satuan yang dapat dipakai: {list}. {pct} % volume sudah diberi harga.",
  "io.w.est_status": "Status estimasi",
  "io.w.est_priced_pct": "Volume yang diberi harga, %",
- "io.w.est_part_unpriced": "{n} dari {of} lapisan tanpa harga satuan"
+ "io.w.est_part_unpriced": "{n} dari {of} lapisan tanpa harga satuan",
+ "io.w.fixed_point": "titik tetap"
 }

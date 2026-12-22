@@ -10,5 +10,6 @@
  "io.w.est_incomplete": "INCOMPLET: totalul lasă afară {n} material(e) fără un tarif utilizabil: {list}. {pct} % din volum are preț.",
  "io.w.est_status": "Starea devizului",
  "io.w.est_priced_pct": "Volum cu preț, %",
- "io.w.est_part_unpriced": "{n} din {of} straturi fără tarif"
+ "io.w.est_part_unpriced": "{n} din {of} straturi fără tarif",
+ "io.w.fixed_point": "punct fix"
 }
