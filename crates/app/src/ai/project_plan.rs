@@ -8,18 +8,20 @@
 
 use super::exec::{ModelStep, NewResolved, PropSet};
 use super::gen_import;
+use super::modify_plan::ToolStep;
 use super::gen_map::{free_grid, layout_items, level_taken, new_level, new_type, type_ref, Bound};
 use super::plan::{
     compile_create, push, resolve_group, CompileCx, ElRef, IdOrNew, NewElem, PlanError, RoofVault,
 };
 use super::rel_value::Skip;
 use ddc_gen::project::assembly::{self, Assembly, Use, WallUse};
-use ddc_gen::project::site::GSplit;
+use ddc_gen::project::site::{GSplit, Terrain};
 use ddc_gen::project::{self, locks, project_keys, slots, GProject, Gates, PStorey, ProjectSpec};
 use ddc_gen::{FireSep, WallFire, WallRole};
 use ddc_gen::project::railings::RailOn;
 use ddc_gen::project::structure;
 use ddc_model::{
+    TopoSpec,
     Edit, LayerSpec, Model, OpeningSpec, PVal, ParamSpec, ParamType, RoomSpec, Swing, WallSpec,
 };
 use rusqlite::types::Value;
@@ -47,8 +49,8 @@ const SLAB_FIRE: &str = "Pset_SlabCommon.FireRating";
 const DOOR_PSET: &str = "Pset_DoorCommon";
 const WINDOW_PSET: &str = "Pset_WindowCommon";
 /// Deleted first: hosted and bounded elements before their hosts.
-const DELETE_ORDER: [&str; 15] = [
-    "railing", "elec_circuit", "mep_run", "comp", "curtain_wall", "beam", "col", "opening", "room", "stair", "shaft", "roof", "grid", "slab", "wall",
+const DELETE_ORDER: [&str; 16] = [
+    "railing", "elec_circuit", "mep_run", "comp", "curtain_wall", "beam", "col", "opening", "room", "stair", "shaft", "roof", "grid", "slab", "wall", "toposolid",
 ];
 
 #[derive(Clone, Debug)]
@@ -448,6 +450,10 @@ fn row_sql(table: &str) -> Option<(&'static str, Option<&'static str>)> {
         ),
         "mep_run" => ("SELECT * FROM mep_run WHERE id=?1", None),
         "strip_footing" => ("SELECT * FROM strip_footing WHERE id=?1", None),
+        "toposolid" => (
+            "SELECT * FROM toposolid WHERE id=?1",
+            Some("SELECT * FROM topo_point WHERE topo=?1 ORDER BY idx"),
+        ),
         "elec_circuit" => ("SELECT * FROM elec_circuit WHERE id=?1", None),
         "slab" => (
             "SELECT * FROM slab WHERE id=?1",
@@ -748,6 +754,7 @@ fn delete(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, r: &Rec) -> Result<(
         "shaft" => ModelStep::Delete { table: "shaft", id },
         "roof" => ModelStep::Delete { table: "roof", id },
         "grid" => ModelStep::Delete { table: "grid", id },
+        "toposolid" => ModelStep::Delete { table: "toposolid", id },
         "col" => ModelStep::Edits(vec![Edit::DeleteColumn(id)]),
         "beam" => ModelStep::Edits(vec![Edit::DeleteBeam(id)]),
         "comp" => ModelStep::Delete { table: "comp", id },
@@ -921,6 +928,81 @@ fn flush(
         sy.recs.insert(w.rel, rec);
         sy.fresh.insert(w.rel);
     }
+    Ok(())
+}
+
+/// The brief's terrain as a toposolid, placed so that the ground floor (`base`) sits at the
+/// level the site rules picked on it. Not `given` (`"model"`): the model has it already.
+fn sync_terrain(
+    cx: &mut CompileCx<'_>,
+    out: &mut Vec<ModelStep>,
+    sy: &mut Sync,
+    spec: &ProjectSpec,
+    p: &GProject,
+    base: f64,
+    given: bool,
+) -> Result<(), PlanError> {
+    let rel = slots::TERRAIN;
+    let prev = sy.prev.recs.get(&rel).cloned();
+    let Some(terrain) = spec.site.terrain.as_ref().filter(|_| given) else {
+        // asked for all the same: the stored one stays
+        if let Some(r) = prev.filter(|_| spec.site.terrain.is_some()) {
+            sy.recs.insert(rel, r);
+        }
+        return Ok(());
+    };
+    let (o, z0) = (spec.origin, base - p.site.ground_z);
+    let points = match terrain {
+        Terrain::Points(q) => q.iter().map(|q| (q.0 + o.0, q.1 + o.1, z0 + q.2)).collect(),
+        // a plane is exact on four corners: the plot and the building, with room around
+        Terrain::Plane { z, slope, downhill } => {
+            let plot = spec.site.plot.iter().flatten().map(|q| (q.0 + o.0, q.1 + o.1));
+            let built = p.storeys.first().into_iter().flat_map(|s| s.layout.slab.iter().copied());
+            let (mut lo, mut hi) = ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN));
+            for q in plot.chain(built) {
+                lo = (lo.0.min(q.0), lo.1.min(q.1));
+                hi = (hi.0.max(q.0), hi.1.max(q.1));
+            }
+            let (lo, hi) = ((lo.0 - 10.0, lo.1 - 10.0), (hi.0 + 10.0, hi.1 + 10.0));
+            let fall = slope / downhill.0.hypot(downhill.1).max(f64::EPSILON);
+            [lo, (hi.0, lo.1), hi, (lo.0, hi.1)]
+                .into_iter()
+                .map(|q| (q.0, q.1, z0 + z - fall * ((q.0 - o.0) * downhill.0 + (q.1 - o.1) * downhill.1)))
+                .collect()
+        }
+    };
+    let topo = TopoSpec {
+        name: "Terrain".into(),
+        thickness: 1.0,
+        material: crate::topo::EARTH.into(),
+        points,
+        breaklines: vec![],
+        boundary: vec![],
+    };
+    let intent = fnv(&format!("{topo:?}"));
+    let id = match prev {
+        None => {
+            let step = ModelStep::Tool { step: ToolStep::AddTerrain(topo), expect: vec![] };
+            push(cx, out, step)?.first().copied().ok_or("the terrain was not made")?
+        }
+        Some(r) => {
+            let now = row_hash(&cx.ed.model, &r.table, r.id)?;
+            if now != Some(r.row) || r.intent == intent {
+                if now != Some(r.row) && r.intent != intent {
+                    let why = "changed by hand after Apply: kept as it is, the revision would change it";
+                    skip(cx, &r.table, r.id, why);
+                }
+                sy.recs.insert(rel, r);
+                return Ok(());
+            }
+            let step = ModelStep::Tool { step: ToolStep::SetTerrain(r.id, topo), expect: vec![] };
+            push(cx, out, step)?;
+            cx.declared.insert(("toposolid".to_string(), r.id));
+            r.id
+        }
+    };
+    sy.recs.insert(rel, Rec { table: "toposolid".into(), id, intent, row: 0, what: None });
+    sy.fresh.insert(rel);
     Ok(())
 }
 
@@ -2409,6 +2491,9 @@ pub fn compile(
     dc_plan::asked(&dc, &mut asked);
     let timber = ddc_gen::project::timber::design(spec, p);
     timber_plan::asked(&timber, p.site.split.is_none(), &mut asked);
+    if spec.site.terrain.is_some() {
+        asked.insert(slots::TERRAIN);
+    }
     delete_gone(cx, out, &mut sy, &asked)?;
     let (mut taken, kept_names) = grid_names(cx, &sy)?;
     let mut fam_types = BTreeMap::new();
@@ -2588,6 +2673,8 @@ pub fn compile(
     sync_mech_pipes(cx, out, &mut sy, p, spec.ru, &levels, roof_level, mech.as_ref())?;
     dc_plan::sync(cx, out, &mut sy, spec, &dc, &levels)?;
     timber_plan::sync(cx, out, &mut sy, &timber, &levels)?;
+    let given = op.input["site"]["terrain"].as_str() != Some("model");
+    sync_terrain(cx, out, &mut sy, spec, p, base, given)?;
     let shell_head = super::shell_plan::compile(
         cx,
         out,

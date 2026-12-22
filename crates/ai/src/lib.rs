@@ -8,6 +8,7 @@ pub mod contract;
 mod contract_fixed;
 pub mod convo;
 mod cut;
+pub use cut::cut_json;
 pub mod egress;
 pub mod fake;
 pub mod gateway;
