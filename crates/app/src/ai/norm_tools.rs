@@ -4,6 +4,8 @@
 //! packs. The pack is the project's stored choice, else the nearest to the language and
 //! region the assistant passes. Numbers not verified against their source come back marked.
 
+use std::collections::BTreeMap;
+
 use super::fmt::Out;
 use super::session::{Core, Done, Handler};
 use super::tools_read::scope_of;
@@ -12,7 +14,7 @@ use ddc_model::checks::norm_kinds::{run_pack, PackCtx};
 use ddc_gen::project::presets::{self, Preset};
 use ddc_model::checks::norm_pack::{NormPack, PackCheck, PackSet, Programme, Variant};
 use ddc_model::checks::Severity;
-use ddc_model::country_profile::{rules::checkable, CountryField, CountryValue, Layer, Topic};
+use ddc_model::country_profile::{self, rules::checkable, CountryField, CountryValue, Layer, Topic, Val};
 use serde_json::{json, Value as J};
 
 pub const HANDLERS: [(&str, Handler); 3] = [
@@ -95,7 +97,9 @@ fn put_country(o: &mut Out, c: &Core, topics: &[Topic], hit: &dyn Fn(&str) -> bo
     for f in topics.iter().flat_map(|t| t.fields()).filter(|f| hit(f.key)) {
         let got = c.ed.model.country_field(f.key).map_err(|e| e.to_string())?;
         values.extend(got.values.iter().map(|v| value_json(&got, v)));
-        if got.values.is_empty() && got.rule_not_shipped {
+        if let Some(doc) = country_profile::document(f.key).filter(|_| got.values.is_empty()) {
+            ask.push(json!({"key": f.key, "document": doc}));
+        } else if got.values.is_empty() && got.rule_not_shipped {
             let see: Vec<J> = got.links.iter().map(|s| json!({"title": s.title, "url": s.url})).collect();
             ask.push(json!({"key": f.key, "see": see}));
         }
@@ -129,6 +133,17 @@ pub fn rule_norms(p: &NormPack) -> J {
     ddc_gen::project::rules::norms_from(|k| p.dim_cite(k))
 }
 
+/// The generator rules by the project's own values, which win over the pack.
+fn norms_with_own(p: Option<&NormPack>, own: &BTreeMap<&'static str, Val>) -> J {
+    ddc_gen::project::rules::norms_from(|k| {
+        let key = if k == "accessible.turning_circle" { "access.turning_diameter" } else { k };
+        match own.get(key) {
+            Some(Val::Num(v)) => Some((json!(v), format!("{key}, value entered in this project"))),
+            _ => p?.dim_cite(k),
+        }
+    })
+}
+
 /// The spec with the norms of the chosen pack: `pack` when given, else the project's stored
 /// choice; a spec that already carries `norms`, or a project without a choice, stays as is.
 pub fn with_pack_norms(c: &Core, pack: Option<&str>, mut spec: J) -> Result<J, String> {
@@ -139,7 +154,12 @@ pub fn with_pack_norms(c: &Core, pack: Option<&str>, mut spec: J) -> Result<J, S
         Some(p) => p.to_string(),
         None => c.ed.model.norm_locale().map_err(|e| e.to_string())?.pack,
     };
+    let own = c.ed.model.own_country_values().map_err(|e| e.to_string())?;
     if id.is_empty() {
+        let norms = norms_with_own(None, &own);
+        if norms.as_object().is_some_and(|n| !n.is_empty()) {
+            spec["norms"] = norms;
+        }
         return Ok(spec);
     }
     let set = PackSet::shipped();
@@ -147,7 +167,7 @@ pub fn with_pack_norms(c: &Core, pack: Option<&str>, mut spec: J) -> Result<J, S
         return Err(format!("no norm pack {id:?}; packs: {}", set.ids().join(", ")));
     }
     let p = set.resolve(&id).map_err(|e| e.to_string())?;
-    spec["norms"] = rule_norms(&p);
+    spec["norms"] = norms_with_own(Some(&p), &own);
     Ok(spec)
 }
 
@@ -236,7 +256,7 @@ fn norms_lookup(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
                 .map(|d| mark_unverified(json!({"key": d.key, "value": d.value, "unit": d.unit, "source": source_json(&p, &d.source), "clause": d.clause, "verified": d.verified}), d.verified))
                 .collect();
             if !country.is_empty() {
-                put_country(&mut o, c, &[Topic::Building, Topic::Structure], &hit)?;
+                put_country(&mut o, c, &[Topic::Building, Topic::Structure, Topic::Standards], &hit)?;
             }
             o.list("dims", &items);
         }
@@ -520,6 +540,20 @@ mod tests {
 
     fn norms(id: &str) -> J {
         rule_norms(&PackSet::embedded().resolve(id).unwrap())
+    }
+
+    #[test]
+    fn a_value_entered_in_the_project_wins_over_the_pack_and_says_so() {
+        let de = PackSet::embedded().resolve("de").unwrap();
+        assert!(rule_norms(&de)["acoustic.rw_party"].is_null(), "the pack ships no number of a paid standard");
+        assert_eq!(norms_with_own(Some(&de), &BTreeMap::new()), rule_norms(&de));
+        assert_eq!(norms_with_own(None, &BTreeMap::new()), json!({}));
+        let own = BTreeMap::from([("acoustic.rw_party", Val::Num(47.0)), ("access.turning_diameter", Val::Num(1.7))]);
+        for p in [Some(&de), None] {
+            let n = norms_with_own(p, &own);
+            assert_eq!((&n["acoustic.rw_party"]["value"], &n["access.turning"]["value"]), (&json!(47.0), &json!(1.7)));
+            assert!(n["acoustic.rw_party"]["cite"].as_str().unwrap().contains("entered in this project"));
+        }
     }
 
     #[test]
