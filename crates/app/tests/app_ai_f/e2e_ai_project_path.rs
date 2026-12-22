@@ -68,6 +68,8 @@ fn build(name: &str) -> Run {
     let view = view_of(&ed);
     let mut s = UiSession::start(&ed, cfg(provider.clone()), view).unwrap();
     assert!(s.wait_idle(&mut ed, WAIT), "the session did not open");
+    // the content must not depend on how far a slow runner gets in the time of one call
+    s.end_layout_after(usize::MAX);
     let t = Instant::now();
     let view = view_of(&ed);
     s.send_turn(&ed, p["prompt"].as_str().unwrap().to_string(), view, Mode::Propose).unwrap();

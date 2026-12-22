@@ -154,7 +154,14 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
         false => ddc_io::sheets::levels_without_plan(&c.ed.model).map_err(|e| e.0)?,
     };
     let axes_before = c.ed.model.grids().map(|g| g.len()).unwrap_or(0);
-    let added = c.add_item(title, why_of(a), PlanOp::DrawingSet(opt, lang), cx.actor)?;
+    let live = super::tool_progress::current(&c.tools_now);
+    let tell = std::rc::Rc::new(move |done: usize, total: usize| {
+        if let Some(p) = &live {
+            p.set_total(total as u64);
+            p.set(done as u64);
+        }
+    });
+    let added = ddc_io::sheets::counting(tell, || c.add_item(title, why_of(a), PlanOp::DrawingSet(opt, lang), cx.actor))?;
     let axes_added = c.ed.model.grids().map(|g| g.len()).unwrap_or(0).saturating_sub(axes_before);
     // the set already is as asked: nothing to draft, which is the answer
     let unchanged = c.take_back_unchanged(added.0)?;
