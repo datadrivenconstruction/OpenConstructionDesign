@@ -797,6 +797,14 @@ fn a_drawing_set_counts_its_views_and_stops_at_any_of_them() {
     }
 }
 
+/// Straight to the stream: the test runner keeps the output of a passed test back.
+macro_rules! now {
+    ($($a:tt)*) => {{
+        use std::io::Write;
+        let _ = std::io::stderr().write_all(format!("{}\n", format!($($a)*)).as_bytes());
+    }};
+}
+
 /// The set and its sheets with the old search of the room names and with the new one.
 fn same_sheets(name: &str) {
     use ddc_io::sheets::names_plain;
@@ -805,31 +813,34 @@ fn same_sheets(name: &str) {
     let (mut s, p) = run_whole(&mut ed, calls);
     let got = tool_results(&p);
     assert_eq!(got.iter().map(|r| r.1).collect::<Vec<_>>(), [false, false], "{got:?}");
-    println!("SAME {name} tool {:?}", s.tool_times()["create_drawing_set"].longest);
+    now!("SAME {name} tool {:?}", s.tool_times()["create_drawing_set"].longest);
     apply_and_check(&mut s, &mut ed);
     let (o, lang) = ddc_app::ai::dset_tool::options_for(&ed.model, &json!({}), "en").unwrap();
     let plan = |plain: bool| {
         names_plain(plain);
         let t = Instant::now();
         let p = ddc_app::sheet_view::plan_drawing_set_in(&ed, &o, lang).unwrap();
-        println!("SAME {name} plan plain={plain} {:.2} s, names (calls, s) {:?}", t.elapsed().as_secs_f64(), names_plain(false));
+        now!("SAME {name} plan plain={plain} {:.2} s, names (calls, s) {:?}", t.elapsed().as_secs_f64(), names_plain(false));
         p
     };
     assert_eq!(plan(false), plan(true), "{name}: another plan of the set");
-    let mut marks = 0;
+    let (mut marks, mut names) = (0, 0);
     for (id, _) in ed.model.drawing_set_sheets().unwrap() {
         let draw = |plain: bool| {
             names_plain(plain);
             let t = Instant::now();
             let d = ddc_app::sheet_view::compose_doc(&ed, id).unwrap().drawing;
-            println!("SAME {name} sheet {id} plain={plain} {:.2} s, names (calls, s) {:?}", t.elapsed().as_secs_f64(), names_plain(false));
-            d
+            let spent = names_plain(false);
+            now!("SAME {name} sheet {id} plain={plain} {:.2} s, names (calls, s) {spent:?}", t.elapsed().as_secs_f64());
+            (d, spent.0)
         };
-        let (new, old) = (draw(false), draw(true));
+        let ((new, k), (old, _)) = (draw(false), draw(true));
+        names += k;
         marks += new.marks.len();
         assert!(new == old, "{name}: sheet {id} is drawn another way");
     }
-    println!("SAME {name}: {marks} marks the same");
+    now!("SAME {name}: {marks} marks the same, {names} names searched");
+    assert!(names > 0, "{name}: no section of the set names a room");
 }
 
 #[test]
