@@ -174,10 +174,8 @@
    "unit": "C",
    "source": "intl-baseline",
    "clause": "dims, heating design outdoor temperature",
-   "url": "https://www.iso.org/standard/65943.html",
-   "accessed": "2026-11-15",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-15: no single governing document; editor default, country packs carry the cited values"
+   "note": "our own editor default for a temperate climate, taken from no standard; the project location or country pack replaces it"
   },
   {
    "key": "climate.cooling_design_temp",
@@ -185,221 +183,266 @@
    "unit": "C",
    "source": "intl-baseline",
    "clause": "dims, cooling design outdoor temperature",
-   "url": "https://www.iso.org/standard/65943.html",
-   "accessed": "2026-11-15",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-15: no single governing document; editor default, country packs carry the cited values"
+   "note": "our own editor default for a temperate climate, taken from no standard; the project location or country pack replaces it"
   },
   {
    "key": "ventilation.oa_per_person",
    "value": 25.0,
    "unit": "m3/h",
-   "source": "intl-baseline",
-   "clause": "dims, outdoor air per occupant",
-   "url": "https://www.iso.org/standard/74528.html",
-   "accessed": "2026-11-15",
+   "source": "open-ct-fr",
+   "clause": "art. R4222-6, offices and rooms without physical work",
+   "url": "https://code.travail.gouv.fr/code-du-travail/r4222-6",
+   "accessed": "2026-12-22",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-15: editor default near the middle category of the European indoor environment standard (7 l/s per person)"
+   "note": "General recommendation, not the law of the project country. Fresh air per person with mechanical ventilation."
   },
   {
    "key": "ventilation.oa_per_area",
    "value": 1.0,
    "unit": "m3/h m2",
-   "source": "intl-baseline",
-   "clause": "dims, outdoor air per floor area for building emissions",
-   "url": "https://www.iso.org/standard/74528.html",
-   "accessed": "2026-11-15",
+   "source": "typical-practice",
+   "clause": "outdoor air per floor area for the building itself",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-15: editor default for a low-polluting building"
+   "note": "General recommendation, not the law of the project country. Our own allowance on top of the air per person, for emissions of materials."
   },
   {
    "key": "egress.occupant_area.office",
-   "value": 13.9,
+   "value": 10.0,
    "unit": "m2",
-   "source": "intl-baseline",
-   "clause": "dims",
+   "source": "open-cte-si",
+   "clause": "section SI 3, table 2.1, administrative, office areas",
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
+   "accessed": "2026-12-22",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: no single governing document; intl-baseline is an editor default for fire and egress, country packs carry the cited values"
+   "note": "General recommendation, not the law of the project country. Office areas as a whole. England counts 6 (Approved Document B, volume 2, table D1, item 9)."
   },
   {
    "key": "egress.occupant_area.assembly",
-   "value": 1.4,
+   "value": 1.0,
    "unit": "m2",
-   "source": "intl-baseline",
-   "clause": "dims",
+   "source": "open-adb2",
+   "clause": "app. D, table D1, item 4",
+   "url": "https://assets.publishing.service.gov.uk/media/6aa3bb7492e72b8ac437f145/AD_B2_2026.pdf",
+   "accessed": "2026-12-22",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: no single governing document; intl-baseline is an editor default for fire and egress, country packs carry the cited values"
+   "note": "General recommendation, not the law of the project country. Meeting, dining and waiting rooms. Halls without fixed seats: 0.5 (item 2)."
   },
   {
    "key": "egress.occupant_area.classroom",
-   "value": 1.9,
+   "value": 1.5,
    "unit": "m2",
-   "source": "intl-baseline",
-   "clause": "dims",
+   "source": "open-cte-si",
+   "clause": "section SI 3, table 2.1, teaching, classrooms",
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
+   "accessed": "2026-12-22",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: no single governing document; intl-baseline is an editor default for fire and egress, country packs carry the cited values"
+   "note": "General recommendation, not the law of the project country. Classrooms other than nursery schools."
   },
   {
    "key": "egress.occupant_area.retail",
-   "value": 5.6,
+   "value": 2.0,
    "unit": "m2",
-   "source": "intl-baseline",
-   "clause": "dims",
+   "source": "open-adb2",
+   "clause": "app. D, table D1, item 7",
+   "url": "https://assets.publishing.service.gov.uk/media/6aa3bb7492e72b8ac437f145/AD_B2_2026.pdf",
+   "accessed": "2026-12-22",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: no single governing document; intl-baseline is an editor default for fire and egress, country packs carry the cited values"
+   "note": "General recommendation, not the law of the project country. Sales areas other than bulky goods."
   },
   {
    "key": "egress.occupant_area.residential",
-   "value": 18.6,
+   "value": 20.0,
    "unit": "m2",
-   "source": "intl-baseline",
-   "clause": "dims",
+   "source": "open-cte-si",
+   "clause": "section SI 3, table 2.1, dwelling storeys",
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
+   "accessed": "2026-12-22",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: no single governing document; intl-baseline is an editor default for fire and egress, country packs carry the cited values"
+   "note": "General recommendation, not the law of the project country. Whole dwelling, not a single bedroom."
   },
   {
    "key": "egress.occupant_area.ward",
-   "value": 22.3,
+   "value": 15.0,
    "unit": "m2",
-   "source": "intl-baseline",
-   "clause": "dims",
+   "source": "open-cte-si",
+   "clause": "section SI 3, table 2.1, hospital wards",
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
+   "accessed": "2026-12-22",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: no single governing document; intl-baseline is an editor default for fire and egress, country packs carry the cited values"
+   "note": "General recommendation, not the law of the project country. Ward areas."
   },
   {
    "key": "egress.occupant_area.industrial",
-   "value": 9.3,
+   "value": 5.0,
    "unit": "m2",
-   "source": "intl-baseline",
-   "clause": "dims",
+   "source": "open-adb2",
+   "clause": "app. D, table D1, item 8",
+   "url": "https://assets.publishing.service.gov.uk/media/6aa3bb7492e72b8ac437f145/AD_B2_2026.pdf",
+   "accessed": "2026-12-22",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: no single governing document; intl-baseline is an editor default for fire and egress, country packs carry the cited values"
+   "note": "General recommendation, not the law of the project country. Production area and workshop."
   },
   {
    "key": "egress.occupant_area.storage",
-   "value": 27.9,
+   "value": 30.0,
    "unit": "m2",
-   "source": "intl-baseline",
-   "clause": "dims",
+   "source": "open-adb2",
+   "clause": "app. D, table D1, item 14",
+   "url": "https://assets.publishing.service.gov.uk/media/6aa3bb7492e72b8ac437f145/AD_B2_2026.pdf",
+   "accessed": "2026-12-22",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: no single governing document; intl-baseline is an editor default for fire and egress, country packs carry the cited values"
+   "note": "General recommendation, not the law of the project country. Storage and warehousing."
+  },
+  {
+   "key": "egress.occupant_area.parking",
+   "value": 15.0,
+   "unit": "m2",
+   "source": "open-cte-si",
+   "clause": "section SI 3, table 2.1, car parks tied to an activity with opening hours",
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
+   "accessed": "2026-12-22",
+   "verified": false,
+   "note": "General recommendation, not the law of the project country. The stricter of two rows; other car parks: 40."
   },
   {
    "key": "egress.occupant_area.exercise",
-   "value": 4.6,
+   "value": 1.5,
    "unit": "m2",
-   "source": "intl-baseline",
-   "clause": "dims",
+   "source": "open-cte-si",
+   "clause": "section SI 3, table 2.1, gyms without equipment",
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
+   "accessed": "2026-12-22",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: no single governing document; intl-baseline is an editor default for fire and egress, country packs carry the cited values"
+   "note": "General recommendation, not the law of the project country. The stricter of two rows; gyms with equipment: 5."
   },
   {
    "key": "egress.single_exit_occupants_max",
-   "value": 49,
+   "value": 50,
    "unit": "count",
-   "source": "intl-baseline",
-   "clause": "dims",
+   "source": "open-cte-si",
+   "clause": "section SI 3, table 3.1, schools and upward escape over 2 m",
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
+   "accessed": "2026-12-22",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: no single governing document; intl-baseline is an editor default for fire and egress, country packs carry the cited values"
+   "note": "General recommendation, not the law of the project country. The strictest case of the table; its general limit is 100."
   },
   {
    "key": "egress.three_exits_occupants",
    "value": 500,
    "unit": "count",
-   "source": "intl-baseline",
-   "clause": "dims",
+   "source": "open-ct-fr",
+   "clause": "art. R4216-8 and R4227-5, one more exit per 500 people above 500",
+   "url": "https://code.travail.gouv.fr/code-du-travail/r4216-8",
+   "accessed": "2026-12-22",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: no single governing document; intl-baseline is an editor default for fire and egress, country packs carry the cited values"
+   "note": "General recommendation, not the law of the project country. Above this number a third exit."
   },
   {
    "key": "egress.four_exits_occupants",
    "value": 1000,
    "unit": "count",
-   "source": "intl-baseline",
-   "clause": "dims",
+   "source": "open-ct-fr",
+   "clause": "art. R4216-8 and R4227-5, one more exit per 500 people above 500",
+   "url": "https://code.travail.gouv.fr/code-du-travail/r4216-8",
+   "accessed": "2026-12-22",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: no single governing document; intl-baseline is an editor default for fire and egress, country packs carry the cited values"
+   "note": "General recommendation, not the law of the project country. Above this number a fourth exit."
   },
   {
    "key": "egress.door_width_per_person",
    "value": 0.005,
    "unit": "m",
-   "source": "intl-baseline",
-   "clause": "dims",
+   "source": "open-cte-si",
+   "clause": "section SI 3, table 4.1, doors, people / 200",
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
+   "accessed": "2026-12-22",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: no single governing document; intl-baseline is an editor default for fire and egress, country packs carry the cited values"
+   "note": "General recommendation, not the law of the project country. Metres of door width per person."
   },
   {
    "key": "egress.stair_width_per_person",
-   "value": 0.0076,
+   "value": 0.0077,
    "unit": "m",
-   "source": "intl-baseline",
-   "clause": "dims",
+   "source": "open-cte-si",
+   "clause": "section SI 3, table 4.1, unprotected stairs, upward escape, people / (160 - 10 h)",
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
+   "accessed": "2026-12-22",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: no single governing document; intl-baseline is an editor default for fire and egress, country packs carry the cited values"
+   "note": "General recommendation, not the law of the project country. Computed for a rise h of 3 m: 1/130, rounded up. Downward escape alone would be 1/160."
   },
   {
    "key": "egress.exit_width_min",
    "value": 0.8,
    "unit": "m",
-   "source": "intl-baseline",
-   "clause": "dims",
+   "source": "open-cte-si",
+   "clause": "section SI 3, table 4.1, doors",
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
+   "accessed": "2026-12-22",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: no single governing document; intl-baseline is an editor default for fire and egress, country packs carry the cited values"
+   "note": "General recommendation, not the law of the project country. Least width of an exit."
   },
   {
    "key": "egress.dead_end_max",
    "value": 15.0,
    "unit": "m",
-   "source": "intl-baseline",
-   "clause": "dims",
+   "source": "open-baybo",
+   "clause": "art. 34(3) sentence 4",
+   "url": "https://www.gesetze-bayern.de/Content/Document/BayBO-34",
+   "accessed": "2026-12-22",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: no single governing document; intl-baseline is an editor default for fire and egress, country packs carry the cited values"
+   "note": "General recommendation, not the law of the project country. Corridors with one escape direction that lead to a safety stair."
   },
   {
    "key": "egress.exit_separation_ratio",
    "value": 0.5,
    "unit": "ratio",
-   "source": "intl-baseline",
-   "clause": "dims",
+   "source": "typical-practice",
+   "clause": "distance between two exits, share of the longest diagonal",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: no single governing document; intl-baseline is an editor default for fire and egress, country packs carry the cited values"
+   "note": "General recommendation, not the law of the project country. Keeps one fire from closing both exits. The International Building Code uses the same ratio; no open text read gives one."
   },
   {
    "key": "fire.compartment_wall_rating",
    "value": 120,
    "unit": "min",
-   "source": "intl-baseline",
-   "clause": "dims",
+   "source": "open-adb2",
+   "clause": "app. B, table B2, top floor over 30 m",
+   "url": "https://assets.publishing.service.gov.uk/media/6aa3bb7492e72b8ac437f145/AD_B2_2026.pdf",
+   "accessed": "2026-12-22",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: no single governing document; intl-baseline is an editor default for fire and egress, country packs carry the cited values"
+   "note": "General recommendation, not the law of the project country. The highest period of the table."
   },
   {
    "key": "fire.stair_enclosure_rating",
    "value": 60,
    "unit": "min",
-   "source": "intl-baseline",
-   "clause": "dims",
+   "source": "open-adb2",
+   "clause": "app. B, table B1, item 8c with table B2, top floor up to 18 m",
+   "url": "https://assets.publishing.service.gov.uk/media/6aa3bb7492e72b8ac437f145/AD_B2_2026.pdf",
+   "accessed": "2026-12-22",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: no single governing document; intl-baseline is an editor default for fire and egress, country packs carry the cited values"
+   "note": "General recommendation, not the law of the project country. Stair as a protected shaft in homes, offices, shops and assembly buildings."
   },
   {
    "key": "fire.stair_enclosure_rating_tall",
    "value": 120,
    "unit": "min",
-   "source": "intl-baseline",
-   "clause": "dims",
+   "source": "open-adb2",
+   "clause": "app. B, table B1, item 8c with table B2, top floor over 30 m",
+   "url": "https://assets.publishing.service.gov.uk/media/6aa3bb7492e72b8ac437f145/AD_B2_2026.pdf",
+   "accessed": "2026-12-22",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: no single governing document; intl-baseline is an editor default for fire and egress, country packs carry the cited values"
+   "note": "General recommendation, not the law of the project country. Stair as a protected shaft in a tall building."
   },
   {
    "key": "fire.stair_tall_storeys",
    "value": 4,
    "unit": "count",
-   "source": "intl-baseline",
-   "clause": "dims",
+   "source": "typical-practice",
+   "clause": "storeys from which a stair counts as tall",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: no single governing document; intl-baseline is an editor default for fire and egress, country packs carry the cited values"
+   "note": "General recommendation, not the law of the project country. The top floor of 4 storeys lies over 8 m, the height from which the French Labour Code (R4216-24) asks for more fire resistance. The International Building Code uses the same number."
   },
   {
    "key": "stair.headroom_min",

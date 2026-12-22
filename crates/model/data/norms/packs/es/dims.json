@@ -226,6 +226,138 @@
    "accessed": "2026-12-06",
    "paraphrase": "Twice the riser plus the going lies between 54 and 70 cm.",
    "note": "read 2026-12-06: codigotecnico.org DB-SUA PDF"
+  },
+  {
+   "key": "egress.occupant_area.office",
+   "value": 10.0,
+   "unit": "m2",
+   "source": "cte-db-si",
+   "clause": "SI 3 table 2.1, administrative, office areas",
+   "verified": true,
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
+   "accessed": "2026-12-22",
+   "paraphrase": "Office floors hold one person per 10 m2.",
+   "note": "read 2026-12-22: codigotecnico.org DB-SI PDF"
+  },
+  {
+   "key": "egress.occupant_area.assembly",
+   "value": 1.0,
+   "unit": "m2",
+   "source": "cte-db-si",
+   "clause": "SI 3 table 2.1, public assembly, multi-use rooms",
+   "verified": true,
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
+   "accessed": "2026-12-22",
+   "paraphrase": "Multi-use halls hold one person per 1 m2; seated guests of a restaurant 1.5 m2.",
+   "note": "read 2026-12-22: codigotecnico.org DB-SI PDF"
+  },
+  {
+   "key": "egress.occupant_area.classroom",
+   "value": 1.5,
+   "unit": "m2",
+   "source": "cte-db-si",
+   "clause": "SI 3 table 2.1, teaching, classrooms",
+   "verified": true,
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
+   "accessed": "2026-12-22",
+   "paraphrase": "Classrooms hold one person per 1.5 m2; nursery classrooms 2 m2.",
+   "note": "read 2026-12-22: codigotecnico.org DB-SI PDF"
+  },
+  {
+   "key": "egress.occupant_area.retail",
+   "value": 2.0,
+   "unit": "m2",
+   "source": "cte-db-si",
+   "clause": "SI 3 table 2.1, commercial, sales areas on basement, ground and mezzanine floors",
+   "verified": true,
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
+   "accessed": "2026-12-22",
+   "paraphrase": "Sales areas hold one person per 2 m2; on other floors 3 m2.",
+   "note": "read 2026-12-22: codigotecnico.org DB-SI PDF"
+  },
+  {
+   "key": "egress.occupant_area.residential",
+   "value": 20.0,
+   "unit": "m2",
+   "source": "cte-db-si",
+   "clause": "SI 3 table 2.1, dwelling storeys",
+   "verified": true,
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
+   "accessed": "2026-12-22",
+   "paraphrase": "Dwelling floors hold one person per 20 m2.",
+   "note": "read 2026-12-22: codigotecnico.org DB-SI PDF"
+  },
+  {
+   "key": "egress.occupant_area.ward",
+   "value": 15.0,
+   "unit": "m2",
+   "source": "cte-db-si",
+   "clause": "SI 3 table 2.1, hospital, ward areas",
+   "verified": true,
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
+   "accessed": "2026-12-22",
+   "paraphrase": "Ward areas hold one person per 15 m2.",
+   "note": "read 2026-12-22: codigotecnico.org DB-SI PDF"
+  },
+  {
+   "key": "egress.occupant_area.storage",
+   "value": 40.0,
+   "unit": "m2",
+   "source": "cte-db-si",
+   "clause": "SI 3 table 2.1, archives and stores",
+   "verified": true,
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
+   "accessed": "2026-12-22",
+   "paraphrase": "Archives and stores hold one person per 40 m2.",
+   "note": "read 2026-12-22: codigotecnico.org DB-SI PDF"
+  },
+  {
+   "key": "egress.occupant_area.parking",
+   "value": 15.0,
+   "unit": "m2",
+   "source": "cte-db-si",
+   "clause": "SI 3 table 2.1, car parks tied to an activity with opening hours",
+   "verified": true,
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
+   "accessed": "2026-12-22",
+   "paraphrase": "Such car parks hold one person per 15 m2; other car parks 40 m2.",
+   "note": "read 2026-12-22: codigotecnico.org DB-SI PDF"
+  },
+  {
+   "key": "egress.occupant_area.exercise",
+   "value": 1.5,
+   "unit": "m2",
+   "source": "cte-db-si",
+   "clause": "SI 3 table 2.1, public assembly, gyms without equipment",
+   "verified": true,
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
+   "accessed": "2026-12-22",
+   "paraphrase": "Gyms without equipment hold one person per 1.5 m2; with equipment 5 m2.",
+   "note": "read 2026-12-22: codigotecnico.org DB-SI PDF"
+  },
+  {
+   "key": "egress.door_width_per_person",
+   "value": 0.005,
+   "unit": "m",
+   "source": "cte-db-si",
+   "clause": "SI 3 table 4.1, doors, A >= P / 200",
+   "verified": true,
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
+   "accessed": "2026-12-22",
+   "paraphrase": "Door width in metres is at least the number of people divided by 200.",
+   "note": "read 2026-12-22: codigotecnico.org DB-SI PDF"
+  },
+  {
+   "key": "egress.exit_width_min",
+   "value": 0.8,
+   "unit": "m",
+   "source": "cte-db-si",
+   "clause": "SI 3 table 4.1, doors, A >= 0.80 m",
+   "verified": true,
+   "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
+   "accessed": "2026-12-22",
+   "paraphrase": "An exit door is at least 0.80 m wide.",
+   "note": "read 2026-12-22: codigotecnico.org DB-SI PDF"
   }
  ]
 }

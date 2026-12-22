@@ -50,7 +50,8 @@ Codes and standards change and are adopted differently by each jurisdiction. Alw
 the edition that applies to your project. Titles of standards are used only to identify them;
 standards bodies do not endorse this project.
 
-The UK rule pack (`crates/model/data/norms/packs/uk/`) contains public sector information
+The UK rule pack (`crates/model/data/norms/packs/uk/`) and the general recommendations
+(`crates/model/data/norms/packs/generic/`, source `open-adb2`) contain public sector information
 licensed under the Open Government Licence v3.0
 (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
 
