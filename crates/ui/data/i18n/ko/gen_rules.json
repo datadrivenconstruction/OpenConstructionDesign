@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "이 등급에서 헤드에서 벽까지의 최대 거리. 커버리지 측정 시 헤드가 각 평면 축을 따라 도달하는 거리이기도 합니다.",
  "gen.rule.fire.high.density.title": "상급 위험: 설계 밀도",
  "gen.rule.fire.high.density.desc": "이 등급의 설계 방수 밀도. 헤드당 면적과 함께 헤드 하나의 유량이 결정됩니다.",
+ "gen.rule.fire.high.design_heads.title": "상급 위험: 동시 작동 헤드",
+ "gen.rule.fire.high.design_heads.desc": "동시에 작동한다고 가정하는 헤드 수: 주관과 입상관은 최대 이 수에 맞춰 산정됩니다.",
  "gen.rule.fire.deflector_below.title": "천장 아래 디플렉터",
  "gen.rule.fire.deflector_below.desc": "하향형 헤드의 디플렉터가 천장면 아래로 내려오는 거리.",
  "gen.rule.fire.column_clear.title": "기둥 이격",

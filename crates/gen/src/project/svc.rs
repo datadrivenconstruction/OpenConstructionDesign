@@ -209,16 +209,14 @@ impl Norms {
         self.f(&["drain", "branch_len", if wide { "from" } else { "below" }])
     }
     /// Peak waste flow of fixtures whose discharge flows sum to `sum`, l/s.
-    pub fn waste_peak(&self, sum: f64) -> f64 {
-        self.busy(self.f(&["drain", "in_use"]), 1.0, sum, self.f(&["drain", "du", "WC"]))
+    pub fn waste_peak(&self, use_: &str, sum: f64) -> f64 {
+        self.busy(self.f(&["drain", "in_use", use_]), sum, self.f(&["drain", "du", "WC"]))
     }
     /// The flow not exceeded in 99 % of the peak period by fixtures of flows summing to `sum`,
-    /// `max` the largest, each running the share `p` of the time and the share `used` of them in
-    /// service (binomial, normal approximation); never below the two largest together, never
-    /// above the sum.
-    fn busy(&self, p: f64, used: f64, sum: f64, max: f64) -> f64 {
-        let s = used * sum;
-        let q = p * s + self.f(&["simultaneity", "z"]) * (p * (1.0 - p) * max * s).sqrt();
+    /// `max` the largest, each running the share `p` of the time (binomial, normal
+    /// approximation); never below the two largest together, never above the sum.
+    fn busy(&self, p: f64, sum: f64, max: f64) -> f64 {
+        let q = p * sum + self.f(&["simultaneity", "z"]) * (p * (1.0 - p) * max * sum).sqrt();
         q.max(self.f(&["simultaneity", "together"]) * max).min(sum)
     }
     pub fn vent_above_roof(&self) -> f64 {
@@ -226,8 +224,8 @@ impl Norms {
     }
     /// Peak flow of a supply pipe carrying design flows summing to `sum`, `max` the largest of
     /// them, l/s.
-    pub fn peak(&self, use_: &str, sum: f64, max: f64) -> f64 {
-        self.busy(self.f(&["supply", "in_use"]), self.f(&["supply", "used", use_]), sum, max)
+    pub fn peak(&self, sum: f64, max: f64) -> f64 {
+        self.busy(self.f(&["supply", "in_use"]), sum, max)
     }
 }
 
@@ -1657,7 +1655,7 @@ fn check_flows(sys: SvcSys, runs: &[&GRun], links: &[SvcPort], use_: &str, out: 
     }
     let mut run_flow = vec![0.0f64; runs.len()];
     for (e, (ri, _, _, _)) in net.edges.iter().enumerate() {
-        let q = if use_.is_empty() || !matches!(sys, SvcSys::Cold | SvcSys::Hot) { flow[e] } else { norms().peak(use_, flow[e], flow_big[e]) };
+        let q = if use_.is_empty() || !matches!(sys, SvcSys::Cold | SvcSys::Hot) { flow[e] } else { norms().peak(flow[e], flow_big[e]) };
         run_flow[*ri] = run_flow[*ri].max(q);
     }
     let (volt, speed) = (rule("services.elec.voltage"), rule("services.cold_speed"));

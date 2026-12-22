@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "Grootste afstand van een kop tot een wand in deze klasse; ook hoever een kop reikt langs elke plattegrondas bij het meten van de dekking.",
  "gen.rule.fire.high.density.title": "Hoog gevaar: ontwerpdichtheid",
  "gen.rule.fire.high.density.desc": "Ontwerpwaterdichtheid van deze klasse; samen met het oppervlak per kop geeft dit het debiet van één kop.",
+ "gen.rule.fire.high.design_heads.title": "Hoog gevaar: gelijktijdig openende koppen",
+ "gen.rule.fire.high.design_heads.desc": "Aantal koppen dat naar verwachting tegelijk opent: hoofdleidingen en stijgleidingen worden voor maximaal zoveel gedimensioneerd.",
  "gen.rule.fire.deflector_below.title": "Schild onder plafond",
  "gen.rule.fire.deflector_below.desc": "Hoever het schild van een hangende kop onder het plafondvlak hangt.",
  "gen.rule.fire.column_clear.title": "Afstand tot kolommen",

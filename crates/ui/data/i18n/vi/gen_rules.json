@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "Khoảng cách lớn nhất từ đầu phun đến tường trong cấp này; cũng là tầm với của một đầu phun dọc mỗi trục mặt bằng khi đo độ phủ.",
  "gen.rule.fire.high.density.title": "Nguy cơ cao: mật độ thiết kế",
  "gen.rule.fire.high.density.desc": "Mật độ nước thiết kế của cấp này; cùng với diện tích mỗi đầu phun cho ra lưu lượng của một đầu.",
+ "gen.rule.fire.high.design_heads.title": "Nguy cơ cao: số đầu phun mở cùng lúc",
+ "gen.rule.fire.high.design_heads.desc": "Số đầu phun giả định mở cùng lúc: ống chính và ống đứng được chọn theo tối đa chừng này.",
  "gen.rule.fire.deflector_below.title": "Tấm hướng dòng dưới trần",
  "gen.rule.fire.deflector_below.desc": "Tấm hướng dòng của đầu phun treo thấp hơn mặt trần bao xa.",
  "gen.rule.fire.column_clear.title": "Khoảng hở với cột",

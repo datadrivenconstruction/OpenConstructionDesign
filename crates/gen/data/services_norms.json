@@ -69,8 +69,8 @@
   "drain": {
     "du": {"Washbasin": 0.52, "Shower Tray": 0.30, "Bathtub": 0.94, "Washing Machine": 0.70, "WC": 1.70, "Urinal": 0.15, "Sink": 0.94, "Dishwasher": 0.25},
     "du_doc": "Discharge flow of one fixture, l/s. Washing machine, dishwasher, urinal: Approved Document H (England, 2015 edition, Open Government Licence), table A2. WC: 27 US gal/min = 1.70 l/s, US National Bureau of Standards report BMS 65 (1940, public domain), table 1. Shower without a plug: the water it is fed, 0.20 cold + 0.10 hot (Spain, CTE DB-HS 4, table 2.1). Washbasin, bath and sink empty no faster than their waste pipe runs full: Manning Q = A R^(2/3) sqrt(S) / n with n = 0.013 and S = 0.044, the steepest gradient of Approved Document H table 2 for a 40 mm pipe; trap 32 mm for the washbasin gives 0.52, 40 mm for bath and sink 0.94 (trap sizes: table 1)",
-    "in_use": 0.03,
-    "in_use_doc": "Share of the peak period a fixture discharges: 9 s every 300 s, the WC of congested service in NBS BMS 65, table 1. Check against the flows of dwellings in Approved Document H table A1 (WC, bath, two washbasins, sink, washing machine, 5.3 l/s together): 1 dwelling 3.4 against 2.5 l/s, 5 dwellings 3.5 against 3.5, 10 dwellings 5.4 against 4.1",
+    "in_use": {"res": 0.03, "office": 0.06, "public": 0.06},
+    "in_use_doc": "Share of the peak period a fixture discharges. Dwellings: 9 s every 300 s, the WC of congested service in NBS BMS 65, table 1. Offices and schools: twice that, general recommendation of the program for the rush of a break, on the safe side. Check against the flows of dwellings in Approved Document H table A1 (WC, bath, two washbasins, sink, washing machine, 5.3 l/s together): 1 dwelling 3.4 against 2.5 l/s, 5 dwellings 3.5 against 3.5, 10 dwellings 5.4 against 4.1",
     "branch_dn": {"Washbasin": 50, "Shower Tray": 50, "Bathtub": 50, "Washing Machine": 50, "WC": 100, "Urinal": 50, "Sink": 50, "Dishwasher": 50},
     "branch_doc": "Approved Document H, table 2: 50 mm for a branch of several washbasins and for urinals, 100 mm for a WC. General recommendation of the program: 50 mm for every other fixture too, above the 40 mm trap of table 1",
     "branch_len": {"dn": 90, "below": 4.0, "from": 15.0},
@@ -84,9 +84,7 @@
   },
   "supply": {
     "in_use": 0.2,
-    "in_use_doc": "Share of the peak period a fixture takes water: a WC tank refills for 60 s every 300 s, NBS BMS 65 (1940, public domain), table 1. The highest share of that table, used for every fixture, on the safe side",
-    "used": {"res": 0.5, "office": 1.0, "public": 1.0},
-    "used_doc": "Share of the fixtures in service during the peak: one half in dwellings, NBS BMS 65 page 17 (a bathroom of a residence or apartment counts half the weight of the same fixtures in public service); all of them in other buildings"
+    "in_use_doc": "Share of the peak period a fixture takes water: a WC tank refills for 60 s every 300 s, NBS BMS 65 (1940, public domain), table 1. The highest share of that table, used for every fixture in every building, on the safe side; the half weight page 17 of the report gives the bathroom of a dwelling is not taken"
   },
   "fixtures": {
     "wc_side": 0.20,

@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "Distanza massima da un erogatore a un muro in questa classe; è anche la portata di un erogatore lungo ciascun asse della pianta quando si misura la copertura.",
  "gen.rule.fire.high.density.title": "Rischio alto: densità di progetto",
  "gen.rule.fire.high.density.desc": "Densità di acqua di progetto di questa classe; con l'area per erogatore dà la portata di un erogatore.",
+ "gen.rule.fire.high.design_heads.title": "Rischio alto: erogatori aperti insieme",
+ "gen.rule.fire.high.design_heads.desc": "Erogatori che si suppone si aprano insieme: linee principali e colonne montanti sono dimensionate al massimo per questo numero.",
  "gen.rule.fire.deflector_below.title": "Deflettore sotto il soffitto",
  "gen.rule.fire.deflector_below.desc": "Di quanto il deflettore di un erogatore pendente scende sotto la faccia del soffitto.",
  "gen.rule.fire.column_clear.title": "Distanza dai pilastri",

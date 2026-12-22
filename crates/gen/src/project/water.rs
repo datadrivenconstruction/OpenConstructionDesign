@@ -216,7 +216,7 @@ fn roof_top(p: &GProject, q: (f64, f64)) -> f64 {
     best.unwrap_or(p.roof.elevation + super::roof_thickness(p.roof.slope))
 }
 
-/// The use class of a typology in the supply calculation.
+/// The use class of a typology in the waste calculation.
 fn use_of(t: Typology) -> &'static str {
     match t {
         Typology::House | Typology::ApartmentSection => "res",
@@ -225,7 +225,7 @@ fn use_of(t: Typology) -> &'static str {
     }
 }
 
-/// Peak flows of the supply pipes: the use class and the largest single cold and hot flow.
+/// Peak flows of the pipes: the use class and the largest single cold and hot flow.
 struct Peak {
     use_: &'static str,
     max: (f64, f64),
@@ -233,7 +233,7 @@ struct Peak {
 
 impl Peak {
     fn q(&self, sys: SvcSys, sum: f64) -> f64 {
-        norms().peak(self.use_, sum, if sys == SvcSys::Hot { self.max.1 } else { self.max.0 })
+        norms().peak(sum, if sys == SvcSys::Hot { self.max.1 } else { self.max.0 })
     }
 }
 
@@ -1275,7 +1275,7 @@ fn risers_and_mains(p: &GProject, space: &mut Space<'_>, used: &[&Cluster], pk: 
             continue;
         }
         let du: f64 = joins.iter().map(|j| j.2).sum();
-        let qww = norms().waste_peak(du);
+        let qww = norms().waste_peak(pk.use_, du);
         let mut zs: Vec<f64> = joins.iter().map(|j| j.1).collect();
         zs.push(cl.vent);
         drain_feet.push((cl.stack(), qww, du, cl.f.b, cl.row(), Some((PipeMaterial::Pvc, cl.stack_dn))));
@@ -1318,7 +1318,7 @@ fn risers_and_mains(p: &GProject, space: &mut Space<'_>, used: &[&Cluster], pk: 
         .iter()
         .filter_map(|c| c.joins.iter().filter_map(|j| j.stack_z).reduce(f64::min))
         .collect();
-    if let Some(r) = comb(space, SvcSys::Sanitary, &drain_feet, under_drain(), true, &|q| q, &foot) {
+    if let Some(r) = comb(space, SvcSys::Sanitary, &drain_feet, under_drain(), true, &|du| norms().waste_peak(pk.use_, du), &foot) {
         // join each stack bottom to its branch: the branch starts at (x, y, z_top); extend the
         // stack down from its lowest join to there
         for (cl, top) in used.iter().filter(|c| c.joins.iter().any(|j| j.stack_z.is_some())).zip(&tops) {
@@ -1434,7 +1434,7 @@ fn comb(
     let total_q: f64 = feet.iter().map(|f| f.1).sum();
     let total_du: f64 = feet.iter().map(|f| f.2).sum();
     let (mm, dm) = if drain {
-        (PipeMaterial::Pvc, svc::drain_dn(norms().waste_peak(total_du), drain_dn_min()))
+        (PipeMaterial::Pvc, svc::drain_dn(peak(total_du), drain_dn_min()))
     } else {
         svc::supply_pipe(peak(total_q))
     };
@@ -1618,7 +1618,7 @@ fn comb(
 
 fn branch_pipe(f: &Feed, drain: bool, peak: &dyn Fn(f64) -> f64) -> (PipeMaterial, u32) {
     if drain {
-        (PipeMaterial::Pvc, svc::drain_dn(norms().waste_peak(f.2), drain_dn_min()))
+        (PipeMaterial::Pvc, svc::drain_dn(peak(f.2), drain_dn_min()))
     } else {
         svc::supply_pipe(peak(f.1))
     }

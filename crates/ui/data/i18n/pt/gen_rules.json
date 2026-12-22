@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "Maior distância de uma cabeça a uma parede nesta classe; também o alcance de uma cabeça ao longo de cada eixo da planta ao medir a cobertura.",
  "gen.rule.fire.high.density.title": "Risco elevado: densidade de projeto",
  "gen.rule.fire.high.density.desc": "Densidade de água de projeto desta classe; com a área por cabeça dá o caudal de uma cabeça.",
+ "gen.rule.fire.high.design_heads.title": "Risco elevado: cabeças que abrem em simultâneo",
+ "gen.rule.fire.high.design_heads.desc": "Cabeças que se admite abrirem em simultâneo: as condutas principais e montantes são dimensionados para no máximo este número.",
  "gen.rule.fire.deflector_below.title": "Defletor abaixo do teto",
  "gen.rule.fire.deflector_below.desc": "Quanto o defletor de uma cabeça pendente fica abaixo da face do teto.",
  "gen.rule.fire.column_clear.title": "Folga aos pilares",

@@ -24,6 +24,7 @@ fn hazard_classes_read_their_rules() {
     assert_eq!((l.spacing, l.area, l.wall, l.density), (rule("fire.light.spacing"), rule("fire.light.head_area"), rule("fire.light.wall_max"), rule("fire.light.density")));
     assert_eq!((o.spacing, o.area, o.wall, o.density), (rule("fire.head_spacing"), rule("fire.head_area"), rule("fire.head_wall_max"), rule("fire.density")));
     assert_eq!((h.spacing, h.area, h.wall, h.density), (rule("fire.high.spacing"), rule("fire.high.head_area"), rule("fire.high.wall_max"), rule("fire.high.density")));
+    assert_eq!((l.design_heads, o.design_heads, h.design_heads), (rule("fire.design_heads"), rule("fire.design_heads"), rule("fire.high.design_heads")));
     // heavier classes put heads closer and give more water per square metre
     assert!(l.area > o.area && o.area > h.area && l.density < o.density && o.density < h.density);
     assert_eq!(hazard_of(RoomKind::Office).name(), "light");

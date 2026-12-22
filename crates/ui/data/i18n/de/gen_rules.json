@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "Größter Abstand von einem Kopf zu einer Wand in dieser Klasse; zugleich, wie weit ein Kopf entlang jeder Grundrissachse reicht, wenn die Abdeckung gemessen wird.",
  "gen.rule.fire.high.density.title": "Hohe Gefahr: Auslegungsdichte",
  "gen.rule.fire.high.density.desc": "Auslegungswasserdichte dieser Klasse; mit der Fläche pro Kopf ergibt sie den Durchfluss eines Kopfes.",
+ "gen.rule.fire.high.design_heads.title": "Hohe Gefahr: Gleichzeitig öffnende Köpfe",
+ "gen.rule.fire.high.design_heads.desc": "Annahme, wie viele Köpfe gleichzeitig öffnen: Haupt- und Steigleitungen werden für höchstens so viele bemessen.",
  "gen.rule.fire.deflector_below.title": "Deflektor unter der Decke",
  "gen.rule.fire.deflector_below.desc": "Wie weit der Deflektor eines hängenden Kopfes unter der Deckenfläche hängt.",
  "gen.rule.fire.column_clear.title": "Abstand zu Stützen",

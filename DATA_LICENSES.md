@@ -44,11 +44,9 @@ rule names its source document and clause so that users can check the current ed
 | Shower flow | `crates/gen/data/services_norms.json`, `drain` | Spanish building code CTE DB-HS 4, table 2.1, https://www.codigotecnico.org/pdf/Documentos/HS/DBHS.pdf |
 | Steel sections, bolts, welds, paper sizes, line weights | `crates/geom/data/steel/`, sheet settings | Nominal dimensions entered as single facts; section properties are computed by the program |
 
-Values that exist only in a paid standard are not shipped: cable current tables and derating factors
-of IEC 60364-5-52, pipe slopes and water speeds of EN, DIN, OENORM, SN and NF standards, sound
-insulation tables of DIN 4109-1. Single default values that such a standard also names are marked in
-`crates/gen/data/rules.json` as a general recommendation without a claim of compliance. The program names the document and the table, asks for the value
-(Country rules, Values of paid standards) and stores it in the project.
+Single default values that a paid standard also names are marked in `crates/gen/data/rules.json`
+as a general recommendation without a claim of compliance. A user may enter own values
+(Country rules, Values of paid standards); they stay in the project.
 
 These values are provided for convenience and are not a substitute for the official documents.
 Codes and standards change and are adopted differently by each jurisdiction. Always verify against
