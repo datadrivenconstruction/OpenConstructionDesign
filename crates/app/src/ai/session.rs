@@ -1790,11 +1790,21 @@ impl Core {
             Ok(Done { reply, mut images }) => {
                 self.flagged += reply.flagged;
                 let mut text = reply.text;
+                if critic_hook::BUILD_TOOLS.contains(&name) {
+                    let (seen, img) = super::see_result::look(self, can_see);
+                    text = super::see_result::with_object(&text, "seen", &seen);
+                    images.extend(img);
+                }
+                if critic_hook::is_draft_tool(name) {
+                    let (img, why) = critic_hook::snapshots(self, can_see);
+                    images.extend(img);
+                    if let Some(why) = why {
+                        text = super::modify_cmds::with_field(&text, "views", &why);
+                    }
+                }
+                // last, so it is fitted behind the look and the views within the budget
                 if let Some(note) = note {
                     text = critic_hook::with_note_within(&text, &note, self.max_chars);
-                }
-                if critic_hook::is_draft_tool(name) && can_see {
-                    images.extend(critic_hook::snapshots(self));
                 }
                 if let Some(id) = self.show_sheet.take().filter(|_| can_see) {
                     if let Some((img, sheet)) = super::sheet_edit::picture(self, id) {

@@ -396,26 +396,36 @@ fn view(yaw: f64, pitch: f64, ortho: bool) -> Render3d {
     }
 }
 
-/// Two 3D angles of the draft; empty when snapshots are off or no GPU is at hand.
-pub fn snapshots(c: &mut Core) -> Vec<ImageData> {
-    if !flag(c, POLICY_SNAP) || !c.allow_snapshots.load(Ordering::Relaxed) {
-        return vec![];
+/// Two 3D angles of the draft, and why there are none when there are none: the model must
+/// not take a missing picture for a clean draft.
+pub fn snapshots(c: &mut Core, can_see: bool) -> (Vec<ImageData>, Option<String>) {
+    if !can_see {
+        return (vec![], Some("none: the model in use reads no images; run_checks and query_elements answer with facts".into()));
+    }
+    if !flag(c, POLICY_SNAP) {
+        return (vec![], Some(format!("none: pictures after a step are off in this project ({POLICY_SNAP})")));
+    }
+    if !c.allow_snapshots.load(Ordering::Relaxed) {
+        return (vec![], Some("none: images of the model are off by the person's consent (egress.snapshots); render_plan answers with facts".into()));
     }
     let _s = ddc_model::perf::span("ai.critic.snapshots");
     let mut out = vec![];
+    let mut failed = None;
     for (yaw, pitch) in [(35.0, 30.0), (215.0, 30.0)] {
-        if let Ok(r) = render_off::view3d(&c.ed, c.view.units, &view(yaw, pitch, false)) {
-            out.push(r.out.image);
+        match render_off::view3d(&c.ed, c.view.units, &view(yaw, pitch, false)) {
+            Ok(r) => out.push(r.out.image),
+            Err(e) => failed = Some(e),
         }
     }
-    out
+    let why = (out.is_empty()).then(|| format!("none: no offscreen render: {}", super::fmt::text(&failed.unwrap_or_default())));
+    (out, why)
 }
 
 pub const POLICY_CRITIC: &str = "ai.critic";
 pub const POLICY_SNAP: &str = "ai.auto_snapshots";
 
 /// Both are on unless the project turned them off (the cost setting).
-fn flag(c: &Core, key: &str) -> bool {
+pub(super) fn flag(c: &Core, key: &str) -> bool {
     super::ui::connect::policy_flag(&c.ed.model, key, true)
 }
 
@@ -544,6 +554,17 @@ mod tests {
         let said = note(run.core_mut(), Verdict::Spent { count: 2 }, None, false).unwrap();
         assert!(!said.contains("  "), "{said:?}");
         assert!(said.contains("(limit `critic_cycles`, adjustable in Settings > AI)"), "{said}");
+    }
+
+    #[test]
+    fn no_views_always_say_why() {
+        let fx = crate::geom_props::tests::fixture();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&fx.ed, "critic_views_why");
+        let (img, why) = snapshots(run.core_mut(), false);
+        assert!(img.is_empty() && why.as_deref().is_some_and(|w| w.contains("reads no images")), "{why:?}");
+        // the scratch run has the person's consent off
+        let (img, why) = snapshots(run.core_mut(), true);
+        assert!(img.is_empty() && why.as_deref().is_some_and(|w| w.contains("egress.snapshots")), "{why:?}");
     }
 
     #[test]

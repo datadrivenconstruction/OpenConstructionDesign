@@ -137,6 +137,7 @@ pub mod reqbook;
 pub mod rows;
 pub mod session;
 pub mod section_text;
+pub mod see_result;
 pub mod self_check;
 pub mod sets;
 pub mod tool_hints;
