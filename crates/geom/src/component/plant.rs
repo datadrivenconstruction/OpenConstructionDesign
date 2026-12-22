@@ -10,8 +10,10 @@
 
 use super::Lod;
 use crate::math::{v2, v3, V2, V3};
-use std::collections::HashMap;
+use std::cell::RefCell;
+use std::collections::{HashMap, VecDeque};
 use std::f64::consts::{PI, TAU};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 /// Crown form: the species table names one of these.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -104,7 +106,7 @@ pub struct Spec {
     pub seed: u64,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Grown {
     pub pos: Vec<V3>,
     pub tris: Vec<[u32; 3]>,
@@ -164,7 +166,7 @@ fn hash01(a: u64, b: u64) -> f64 {
     Rng::new(a, b.wrapping_add(7)).f()
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Soup {
     pos: Vec<V3>,
     tris: Vec<[u32; 3]>,
@@ -178,10 +180,10 @@ impl Soup {
     fn t(&mut self, a: u32, b: u32, c: u32) {
         self.tris.push([a, b, c]);
     }
-    fn append(&mut self, o: Soup) {
+    fn append(&mut self, o: &Soup) {
         let base = self.pos.len() as u32;
-        self.pos.extend(o.pos);
-        self.tris.extend(o.tris.into_iter().map(|t| [t[0] + base, t[1] + base, t[2] + base]));
+        self.pos.extend_from_slice(&o.pos);
+        self.tris.extend(o.tris.iter().map(|t| [t[0] + base, t[1] + base, t[2] + base]));
     }
     fn volume(&self) -> f64 {
         let mut s = 0.0;
@@ -284,29 +286,55 @@ fn leaf_patch(m: &mut Soup, c: V3, n: V3, sz: f64, roll: f64) {
     }
 }
 
-/// Does the ray from `o` along `d` hit the ellipsoid lobe `l`?
-fn ray_hits(l: &Lobe, o: V3, d: V3) -> bool {
-    let (p, q) = (v3((o.x - l.c.x) / l.rx, (o.y - l.c.y) / l.rx, (o.z - l.c.z) / l.rz), v3(d.x / l.rx, d.y / l.rx, d.z / l.rz));
-    let (a, b, c) = (q.dot(q), p.dot(q), p.dot(p) - 1.0);
-    let disc = b * b - a * c;
-    disc > 0.0 && (-b + disc.sqrt()) / a > 0.0
+const FAN: usize = 8;
+
+/// The fixed fan of rays about a normal, as (cos, sin) of the tilt and (cos, sin) of the turn.
+type Fan = [[f64; 4]; FAN];
+
+fn fan() -> Fan {
+    std::array::from_fn(|k| {
+        let a = TAU * k as f64 / FAN as f64;
+        let tilt: f64 = if k % 2 == 0 { 0.5 } else { 0.9 };
+        [tilt.cos(), tilt.sin(), a.cos(), a.sin()]
+    })
 }
 
 /// How open to the sky and the air a patch is, 0..1: the share of a fixed fan of rays about its
 /// normal that no other lobe blocks, and less on the underside of the crown. This is the
 /// ambient occlusion of the leaf mass, kept as the tone of the patch (shade, leaf, light).
-fn exposure(lobes: &[Lobe], skip: usize, p: V3, n: V3) -> f64 {
+/// `near` is a buffer kept between calls. Written out flat: it is the hottest loop of a crown.
+fn exposure(fan: &Fan, near: &mut Vec<[f64; 6]>, lobes: &[Lobe], skip: usize, p: V3, n: V3) -> f64 {
     let refv = if n.z.abs() > 0.9 { v3(1.0, 0.0, 0.0) } else { v3(0.0, 0.0, 1.0) };
     let u = n.cross(refv).normalized();
     let w = n.cross(u);
+    let o = p + n * 0.05;
+    // the start of the rays in the unit sphere of every other lobe: the same for the whole fan
+    near.clear();
+    for (q, l) in lobes.iter().enumerate() {
+        if q != skip {
+            let (x, y, z) = ((o.x - l.c.x) / l.rx, (o.y - l.c.y) / l.rx, (o.z - l.c.z) / l.rz);
+            near.push([x, y, z, x * x + y * y + z * z - 1.0, l.rx, l.rz]);
+        }
+    }
     let mut open = 0.0;
-    const FAN: usize = 8;
-    for k in 0..FAN {
-        let a = TAU * k as f64 / FAN as f64;
-        let tilt: f64 = if k % 2 == 0 { 0.5 } else { 0.9 };
-        let d = (n * tilt.cos() + (u * a.cos() + w * a.sin()) * tilt.sin()).normalized();
-        let o = p + n * 0.05;
-        if !lobes.iter().enumerate().any(|(q, l)| q != skip && ray_hits(l, o, d)) {
+    for [ct, st, ca, sa] in fan {
+        let d = (n * *ct + (u * *ca + w * *sa) * *st).normalized();
+        let mut blocked = false;
+        for [px, py, pz, c, rx, rz] in near.iter() {
+            let (x, y, z) = (d.x / *rx, d.y / *rx, d.z / *rz);
+            let b = *px * x + *py * y + *pz * z;
+            // outside the lobe and turned away from it
+            if b >= 0.0 && *c >= 0.0 {
+                continue;
+            }
+            let a = x * x + y * y + z * z;
+            let disc = b * b - a * *c;
+            if disc > 0.0 && (-b + disc.sqrt()) / a > 0.0 {
+                blocked = true;
+                break;
+            }
+        }
+        if !blocked {
             open += 1.0;
         }
     }
@@ -320,6 +348,7 @@ fn patches(s: &Spec, lod: Lod, lobes: &[Lobe]) -> [Soup; 3] {
     let mut out = [Soup::default(), Soup::default(), Soup::default()];
     let per = if lod == Lod::Fine { PATCHES_FINE } else { PATCHES_MEDIUM };
     let mut r = Rng::new(s.seed, 5);
+    let (fan, mut near) = (fan(), vec![]);
     for (j, l) in lobes.iter().enumerate() {
         let off = r.r(0.0, TAU);
         let tries = per * 2;
@@ -345,7 +374,7 @@ fn patches(s: &Spec, lod: Lod, lobes: &[Lobe]) -> [Soup; 3] {
             }
             made += 1;
             let n = v3(d.x / l.rx, d.y / l.rx, d.z / l.rz).normalized();
-            let ao = exposure(lobes, j, p, n);
+            let ao = exposure(&fan, &mut near, lobes, j, p, n);
             let tier = if ao < PATCH_SHADE { 0 } else if ao > PATCH_LIGHT && n.z > 0.15 { 2 } else { 1 };
             let n = (n + v3(tilt.0, tilt.1, tilt.2) * 0.9).normalized();
             leaf_patch(&mut out[tier], p, n, sz, roll);
@@ -416,9 +445,17 @@ fn tilt(r: &mut Rng, n: V3, k: f64) -> V3 {
     (n * t.cos() + (u * a.cos() + w * a.sin()) * t.sin()).normalized()
 }
 
-/// How deep `p` is in the lobe: 0 at the centre, 1 on the surface.
-fn lobe_depth(l: &Lobe, p: V3) -> f64 {
-    (((p.x - l.c.x) / l.rx).powi(2) + ((p.y - l.c.y) / l.rx).powi(2) + ((p.z - l.c.z) / l.rz).powi(2)).sqrt()
+/// How deep `p` is in the deepest lobe but `skip`: 0 at its centre, 1 on its surface.
+fn cover_depth(lobes: &[Lobe], skip: usize, p: V3) -> f64 {
+    let mut least = f64::MAX;
+    for (q, l) in lobes.iter().enumerate() {
+        let (x, y, z) = ((p.x - l.c.x) / l.rx, (p.y - l.c.y) / l.rx, (p.z - l.c.z) / l.rz);
+        let d = x * x + y * y + z * z;
+        if q != skip && d < least {
+            least = d;
+        }
+    }
+    if least == f64::MAX { least } else { least.sqrt() }
 }
 
 /// Leaf cards of a broadleaf crown, [shade, leaf, light] by how open each twig end is (the
@@ -429,6 +466,7 @@ fn leaf_cards(s: &Spec, lod: Lod, lobes: &[Lobe]) -> [Soup; 3] {
     let mut out = [Soup::default(), Soup::default(), Soup::default()];
     let (twigs, size) = if lod == Lod::Fine { (TWIGS_FINE, CARD_FINE) } else { (TWIGS_MEDIUM, CARD_MEDIUM) };
     let mut r = Rng::new(s.seed, 14);
+    let (fan, mut near) = (fan(), vec![]);
     // twig ends first: the tones split them by rank of openness, so every crown has its share of each
     let mut ends: Vec<(Soup, f64)> = vec![];
     let heart = lobes.iter().fold(V3::default(), |a, l| a + l.c) * (1.0 / lobes.len().max(1) as f64);
@@ -445,7 +483,7 @@ fn leaf_cards(s: &Spec, lod: Lod, lobes: &[Lobe]) -> [Soup; 3] {
             let tip = l.c + v3(d.x * l.rx * k, d.y * l.rx * k, d.z * l.rz * k);
             let (base_k, roll, hk) = (r.r(0.35, 0.55), r.r(-0.7, 0.7), r.r(0.8, 1.2));
             // under the skin of another lobe: seen only through the gaps, so fewer of them
-            let cover = lobes.iter().enumerate().filter(|(q, _)| *q != j).map(|(_, o)| lobe_depth(o, tip)).fold(f64::MAX, f64::min);
+            let cover = cover_depth(lobes, j, tip);
             if cover < 0.5 || (cover < 0.85 && i % 4 != 0) {
                 continue;
             }
@@ -458,7 +496,7 @@ fn leaf_cards(s: &Spec, lod: Lod, lobes: &[Lobe]) -> [Soup; 3] {
             // open to the sky, out of other lobes, and high: the lower crown sits in its own shade
             let rise = ((tip.z - s.clear) / (s.height - s.clear).max(1e-6)).clamp(0.0, 1.0);
             let out = (v2(tip.x - heart.x, tip.y - heart.y).len() / (s.crown / 2.0)).min(1.0);
-            let open = exposure(lobes, j, tip, n) * if cover < 0.85 { 0.5 } else { 1.0 } * (0.75 + 0.25 * n.z);
+            let open = exposure(&fan, &mut near, lobes, j, tip, n) * if cover < 0.85 { 0.5 } else { 1.0 } * (0.75 + 0.25 * n.z);
             let ao = 0.5 * open + 0.3 * rise + 0.2 * out;
             let mut twig = Soup::default();
             let m = &mut twig;
@@ -482,7 +520,7 @@ fn leaf_cards(s: &Spec, lod: Lod, lobes: &[Lobe]) -> [Soup; 3] {
     let n = ends.len() as f64;
     for (k, (m, _)) in ends.into_iter().enumerate() {
         let q = k as f64 / n;
-        out[if q < CARD_SHADE { 0 } else if q >= CARD_LIGHT { 2 } else { 1 }].append(m);
+        out[if q < CARD_SHADE { 0 } else if q >= CARD_LIGHT { 2 } else { 1 }].append(&m);
     }
     out
 }
@@ -538,6 +576,15 @@ fn card_tones(s: &Spec, lk: &Look, lod: Lod) -> [Soup; 3] {
     }
     let cl = clusters(s, lk);
     leaf_cards(s, lod, &lobes_of(s, lk, lod, &cl).1)
+}
+
+/// The leaf tones of a tree at a level, cards or patches: [shade, leaf, light].
+fn tones_of(s: &Spec, lk: &Look, lod: Lod) -> [Soup; 3] {
+    if has_cards(s, lod) {
+        card_tones(s, lk, lod)
+    } else {
+        patch_tones(s, lk, lod)
+    }
 }
 
 /// Where a limb may grow: inside the crown's reach and under the tree's top.
@@ -1179,10 +1226,10 @@ fn streak(s: &Spec, lk: &Look, lod: Lod) -> Soup {
 }
 
 /// Outer and top lobes of the foliage, copied slightly larger so they cover the originals.
-fn light(s: &Spec, lk: &Look, lod: Lod) -> Soup {
+fn light(s: &Spec, lk: &Look, lod: Lod, tones: &OnceLock<[Soup; 3]>) -> Soup {
+    let tones = || tones.get_or_init(|| tones_of(s, lk, lod));
     if has_cards(s, lod) {
-        let [_, _, lit] = card_tones(s, lk, lod);
-        return lit;
+        return tones()[2].clone();
     }
     let mut m = Soup::default();
     if s.leaf < 0.05 || lod == Lod::Coarse || matches!(s.form, Form::Conical | Form::Palm) {
@@ -1200,8 +1247,7 @@ fn light(s: &Spec, lk: &Look, lod: Lod) -> Soup {
             _ => {}
         }
     }
-    let [_, _, lit] = patch_tones(s, lk, lod);
-    m.append(lit);
+    m.append(&tones()[2]);
     m
 }
 
@@ -1462,49 +1508,64 @@ pub fn anatomy(s: &Spec, lod: Lod) -> Anatomy {
     Anatomy { core: core.as_ref().map(solid), lobes: lobes.iter().map(solid).collect(), tips }
 }
 
-fn foliage(s: &Spec, lk: &Look, lod: Lod) -> (Soup, Vec<(f64, f64, f64)>) {
+/// The crown discs the plan outline follows; `leaf` thins the foliage, not the discs.
+fn discs_of(s: &Spec, lk: &Look, lod: Lod) -> Vec<(f64, f64, f64)> {
+    match s.form {
+        Form::Conical => conifer(s, lk, lod).1,
+        Form::Palm => palm_crown(s, lk, lod).1,
+        _ => clusters(s, lk).iter().map(|c| (c.c.x, c.c.y, c.rx)).collect(),
+    }
+}
+
+fn palm_crown(s: &Spec, lk: &Look, lod: Lod) -> (Soup, Vec<(f64, f64, f64)>) {
+    let top = Trunk {
+        height: palm_top(s),
+        r0: 0.0,
+        lean: lk.lean * 1.8,
+        taper: 0.0,
+        wob: 0.0,
+        ph: 0.0,
+    }
+    .at(1.0);
+    fronds(s, lk, lod, top)
+}
+
+/// The foliage in leaf tone, and its crown discs when it is in leaf.
+fn foliage(s: &Spec, lk: &Look, lod: Lod, tones: &OnceLock<[Soup; 3]>) -> (Soup, Vec<(f64, f64, f64)>) {
     if s.leaf < 0.05 {
         return (Soup::default(), vec![]);
     }
+    let tones = || tones.get_or_init(|| tones_of(s, lk, lod));
     if s.form == Form::Conical {
         let (m, discs) = conifer(s, lk, lod);
         if has_cards(s, lod) {
-            let [dark, mut leaf, _] = card_tones(s, lk, lod);
+            let [dark, leaf, _] = tones();
+            let mut leaf = leaf.clone();
             leaf.append(dark);
             return (leaf, discs);
         }
         return (m, discs);
     }
     if s.form == Form::Palm {
-        let top = Trunk {
-            height: palm_top(s),
-            r0: 0.0,
-            lean: lk.lean * 1.8,
-            taper: 0.0,
-            wob: 0.0,
-            ph: 0.0,
-        }
-        .at(1.0);
-        return fronds(s, lk, lod, top);
+        return palm_crown(s, lk, lod);
     }
     let cl = clusters(s, lk);
     let discs: Vec<(f64, f64, f64)> = cl.iter().map(|c| (c.c.x, c.c.y, c.rx)).collect();
     if has_cards(s, lod) {
-        let [_, leaf, _] = card_tones(s, lk, lod);
-        return (leaf, discs);
+        return (tones()[1].clone(), discs);
     }
     let mut m = Soup::default();
     let (core, lobes) = lobes_of(s, lk, lod, &cl);
     for l in core.iter().chain(&lobes) {
         blob(&mut m, l.c, l.rx, l.rz, l.sub, lk.bump ^ l.k as u64, l.amp);
     }
-    let [_, leaf, _] = patch_tones(s, lk, lod);
-    m.append(leaf);
+    m.append(&tones()[1]);
     (m, discs)
 }
 
 /// The inner crown of a broadleaf tree: one dark mass at the heart of the foliage.
-fn shade(s: &Spec, lk: &Look, lod: Lod) -> Soup {
+fn shade(s: &Spec, lk: &Look, lod: Lod, tones: &OnceLock<[Soup; 3]>) -> Soup {
+    let tones = || tones.get_or_init(|| tones_of(s, lk, lod));
     if has_cards(s, lod) && s.form == Form::Conical {
         // the dense heart of a spruce: its skirts drawn in, dark between the boughs (a solid, so
         // apart from the cards, whose shade share goes with the leaf tone)
@@ -1517,8 +1578,7 @@ fn shade(s: &Spec, lk: &Look, lod: Lod) -> Soup {
         return core;
     }
     if has_cards(s, lod) {
-        let [dark, _, _] = card_tones(s, lk, lod);
-        return dark;
+        return tones()[0].clone();
     }
     let mut m = Soup::default();
     if s.leaf < 0.05 || lod == Lod::Coarse || matches!(s.form, Form::Conical | Form::Palm) {
@@ -1528,8 +1588,7 @@ fn shade(s: &Spec, lk: &Look, lod: Lod) -> Soup {
     let core = 0.45 * rr * prof(s.form, 0.5).max(0.35) * s.leaf.max(0.5);
     let sub = if lod == Lod::Fine { 1 } else { 0 };
     blob(&mut m, v3(lk.lean.x, lk.lean.y, 0.5 * (z0 + z1)), core, 0.4 * (z1 - z0), sub, lk.bump, 0.1);
-    let [dark, _, _] = patch_tones(s, lk, lod);
-    m.append(dark);
+    m.append(&tones()[0]);
     m
 }
 
@@ -1600,6 +1659,75 @@ pub fn impostor(s: &Spec) -> (Grown, Grown) {
 
 /// One organ of the tree at a level of detail.
 pub fn grow(s: &Spec, organ: Organ, lod: Lod) -> Grown {
+    match GROVE.with(|g| g.borrow().clone()) {
+        Some(g) => {
+            let t = g.tree(s, lod);
+            t.organs[organ as usize].get_or_init(|| grow_new(s, organ, lod, &t.tones)).clone()
+        }
+        None => grow_new(s, organ, lod, &OnceLock::new()),
+    }
+}
+
+thread_local! {
+    static GROVE: RefCell<Option<Arc<Grove>>> = const { RefCell::new(None) };
+}
+
+/// Trees kept by a [`Grove`]: the seasons of a species, which share one tree, stand up to a hundred
+/// types apart in the built-in table.
+const GROVE_MAX: usize = 128;
+
+/// The trees grown within one piece of work (the check of a family, one build), so organs share
+/// their leaf tones and types with the same measures share the tree. Bounded; gone with the work.
+#[derive(Default)]
+pub struct Grove(Mutex<VecDeque<Arc<Tree>>>);
+
+struct Tree {
+    key: ([u64; 7], Lod),
+    tones: OnceLock<[Soup; 3]>,
+    organs: [OnceLock<Grown>; 5],
+}
+
+impl Grove {
+    fn tree(&self, s: &Spec, lod: Lod) -> Arc<Tree> {
+        let of = |v: f64| v.to_bits();
+        let key = ([s.form as u64, of(s.height), of(s.crown), of(s.trunk), of(s.clear), of(s.leaf), s.seed], lod);
+        let mut trees = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(t) = trees.iter().rev().find(|t| t.key == key) {
+            return t.clone();
+        }
+        if trees.len() >= GROVE_MAX {
+            trees.pop_front();
+        }
+        let t = Arc::new(Tree { key, tones: OnceLock::new(), organs: Default::default() });
+        trees.push_back(t.clone());
+        t
+    }
+
+    /// Runs `f` with this grove on the thread; the one before comes back afterwards.
+    pub fn within<R>(self: &Arc<Self>, f: impl FnOnce() -> R) -> R {
+        struct Restore(Option<Arc<Grove>>);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                let prev = self.0.take();
+                GROVE.with(|g| *g.borrow_mut() = prev);
+            }
+        }
+        let _restore = Restore(GROVE.with(|g| g.borrow_mut().replace(self.clone())));
+        f()
+    }
+
+    /// The thread's grove, for loops that fan out to their own threads; a new one when there is none.
+    pub fn current() -> Arc<Grove> {
+        GROVE.with(|g| g.borrow().clone()).unwrap_or_default()
+    }
+
+    /// Runs `f` in the thread's grove, in a new one when there is none.
+    pub fn shared<R>(f: impl FnOnce() -> R) -> R {
+        Grove::current().within(f)
+    }
+}
+
+fn grow_new(s: &Spec, organ: Organ, lod: Lod, tones: &OnceLock<[Soup; 3]>) -> Grown {
     let lk = Look::of(s);
     match organ {
         Organ::Wood => {
@@ -1609,7 +1737,7 @@ pub fn grow(s: &Spec, organ: Organ, lod: Lod) -> Grown {
             Grown { pos: m.pos, tris: m.tris, volume, plan: circle_lines(s.trunk / 2.0, ring) }
         }
         Organ::Light => {
-            let m = light(s, &lk, lod);
+            let m = light(s, &lk, lod, tones);
             Grown { pos: m.pos, tris: m.tris, volume: 0.0, plan: vec![] }
         }
         Organ::Streak => {
@@ -1617,15 +1745,15 @@ pub fn grow(s: &Spec, organ: Organ, lod: Lod) -> Grown {
             Grown { pos: m.pos, tris: m.tris, volume: 0.0, plan: vec![] }
         }
         Organ::Shade => {
-            let m = shade(s, &lk, lod);
+            let m = shade(s, &lk, lod, tones);
             Grown { pos: m.pos, tris: m.tris, volume: 0.0, plan: vec![] }
         }
         Organ::Foliage => {
             // the outline shows the crown also when the tree is bare
             let full = Spec { leaf: s.leaf.max(0.3), ..*s };
-            let (m, own) = foliage(s, &lk, lod);
+            let (m, own) = foliage(s, &lk, lod, tones);
             // a crown in leaf already is the full one: grown once, not twice
-            let discs = if full == *s { own } else { foliage(&full, &lk, lod).1 };
+            let discs = if full == *s { own } else { discs_of(&full, &lk, lod) };
             let plan = symbol(s.form, &discs, s.trunk / 2.0, s.crown / 2.0, s.seed, lod);
             let volume = if m.pos.is_empty() {
                 0.0
@@ -1636,5 +1764,92 @@ pub fn grow(s: &Spec, organ: Organ, lod: Lod) -> Grown {
             };
             Grown { pos: m.pos, tris: m.tris, volume, plan }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The openness of a patch written plainly, ray by ray and lobe by lobe.
+    fn exposure_plain(lobes: &[Lobe], skip: usize, p: V3, n: V3) -> f64 {
+        let hits = |l: &Lobe, o: V3, d: V3| {
+            let (p, q) = (v3((o.x - l.c.x) / l.rx, (o.y - l.c.y) / l.rx, (o.z - l.c.z) / l.rz), v3(d.x / l.rx, d.y / l.rx, d.z / l.rz));
+            let (a, b, c) = (q.dot(q), p.dot(q), p.dot(p) - 1.0);
+            let disc = b * b - a * c;
+            disc > 0.0 && (-b + disc.sqrt()) / a > 0.0
+        };
+        let refv = if n.z.abs() > 0.9 { v3(1.0, 0.0, 0.0) } else { v3(0.0, 0.0, 1.0) };
+        let u = n.cross(refv).normalized();
+        let w = n.cross(u);
+        let mut open = 0.0;
+        for k in 0..FAN {
+            let a = TAU * k as f64 / FAN as f64;
+            let tilt: f64 = if k % 2 == 0 { 0.5 } else { 0.9 };
+            let d = (n * tilt.cos() + (u * a.cos() + w * a.sin()) * tilt.sin()).normalized();
+            if !lobes.iter().enumerate().any(|(q, l)| q != skip && hits(l, p + n * 0.05, d)) {
+                open += 1.0;
+            }
+        }
+        (open / FAN as f64) * (0.55 + 0.45 * (n.z * 0.5 + 0.5))
+    }
+
+    /// The flat loops give the very bits of the plain ones on, in and off the lobes of real crowns.
+    #[test]
+    fn openness_and_cover_match_their_plain_form_bit_for_bit() {
+        let (fan, mut near) = (fan(), vec![]);
+        let (mut tones, mut n) = (std::collections::BTreeSet::new(), 0);
+        for form in [Form::Round, Form::Columnar, Form::Weeping, Form::Vase, Form::Spreading] {
+            for seed in 0..6 {
+                let s = Spec { form, height: 12.0, crown: 8.0, trunk: 0.4, clear: 3.0, leaf: 1.0, seed };
+                let lk = Look::of(&s);
+                let lobes = lobes_of(&s, &lk, Lod::Medium, &clusters(&s, &lk)).1;
+                let mut r = Rng::new(seed, 99);
+                for (j, l) in lobes.iter().enumerate() {
+                    for _ in 0..20 {
+                        let d = v3(r.r(-1.0, 1.0), r.r(-1.0, 1.0), r.r(-1.0, 1.0)).normalized();
+                        let k = r.r(0.0, 1.3);
+                        let p = l.c + v3(d.x * l.rx * k, d.y * l.rx * k, d.z * l.rz * k);
+                        let want = exposure_plain(&lobes, j, p, d);
+                        assert_eq!(exposure(&fan, &mut near, &lobes, j, p, d).to_bits(), want.to_bits(), "{form:?} {seed} {j}");
+                        let depth = |o: &Lobe| (((p.x - o.c.x) / o.rx).powi(2) + ((p.y - o.c.y) / o.rx).powi(2) + ((p.z - o.c.z) / o.rz).powi(2)).sqrt();
+                        let want_cover = lobes.iter().enumerate().filter(|(q, _)| *q != j).map(|(_, o)| depth(o)).fold(f64::MAX, f64::min);
+                        assert_eq!(cover_depth(&lobes, j, p).to_bits(), want_cover.to_bits(), "{form:?} {seed} {j}");
+                        tones.insert(want.to_bits());
+                        n += 1;
+                    }
+                }
+            }
+        }
+        assert!(n > 5000 && tones.len() > 1000, "{n} points, {} values", tones.len());
+        assert_eq!(cover_depth(&[], 0, v3(0.0, 0.0, 0.0)), f64::MAX);
+    }
+
+    /// A grove changes no organ, whatever grew before it, keeps a bounded number of trees and
+    /// leaves the thread with the work.
+    #[test]
+    fn a_grove_gives_the_same_organs_and_stays_bounded() {
+        let grove = Arc::new(Grove::default());
+        let bits = |g: &Grown| {
+            let mut b: Vec<u64> = g.pos.iter().flat_map(|p| [p.x, p.y, p.z]).map(f64::to_bits).collect();
+            b.extend(g.plan.iter().flat_map(|(p, q)| [p.x, p.y, q.x, q.y]).map(f64::to_bits));
+            b.push(g.volume.to_bits());
+            (b, g.tris.clone())
+        };
+        for round in 0..2 {
+            for (i, name) in Form::NAMES.iter().enumerate() {
+                for (height, leaf) in [(12.0, 1.0), (12.0, 0.1), (12.0, 0.0), (2.0, 0.8), (6.0, 0.6), (2.0, 0.0)] {
+                    let s = Spec { form: Form::from_name(name).unwrap(), height, crown: height * 0.6, trunk: 0.2, clear: 0.5, leaf, seed: i as u64 };
+                    for lod in [Lod::Coarse, Lod::Medium, Lod::Fine] {
+                        for organ in [Organ::Light, Organ::Wood, Organ::Foliage, Organ::Shade, Organ::Streak] {
+                            let kept = grove.within(|| grow(&s, organ, lod));
+                            assert_eq!(bits(&kept), bits(&grow(&s, organ, lod)), "{round} {name} {height} {leaf} {organ:?} {lod:?}");
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(grove.0.lock().unwrap().len(), GROVE_MAX);
+        assert!(GROVE.with(|g| g.borrow().is_none()));
     }
 }

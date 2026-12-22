@@ -1750,6 +1750,17 @@ impl Family {
         &self,
         r: &Resolved,
         lod: Lod,
+        faults: Option<&mut Vec<Fault>>,
+        cut: Cut,
+    ) -> Result<Built, FamilyError> {
+        // the organs of a plant share their leaf tones
+        plant::Grove::shared(|| self.build_bodies(r, lod, faults, cut))
+    }
+
+    fn build_bodies(
+        &self,
+        r: &Resolved,
+        lod: Lod,
         mut faults: Option<&mut Vec<Fault>>,
         cut: Cut,
     ) -> Result<Built, FamilyError> {
