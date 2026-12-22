@@ -130,13 +130,17 @@ pub(crate) const GONE: &str = "~gone";
 // ---------- values ----------
 
 /// Row value -> base JSON. A body (BLOB) is length and hash, not bytes: the base does not duplicate meshes.
+/// A shared body gives the length and hash of the bytes it stands for, so storage is no edit.
 pub fn enc(v: &Sql) -> J {
     match v {
         Sql::Null => J::Null,
         Sql::Integer(i) => J::from(*i),
         Sql::Real(f) => serde_json::Number::from_f64(*f).map_or(J::Null, J::Number),
         Sql::Text(s) => J::String(s.clone()),
-        Sql::Blob(b) => J::String(format!("\u{0}blob:{}:{:016x}", b.len(), fnv(b))),
+        Sql::Blob(b) => {
+            let (len, h) = crate::mesh_body::tag(b);
+            J::String(format!("\u{0}blob:{len}:{h:016x}"))
+        }
     }
 }
 

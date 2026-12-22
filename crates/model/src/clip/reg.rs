@@ -170,6 +170,7 @@ pub(super) const EXCLUDED: &[(&str, &str)] = &[
     ("measure", "saved measurements stay with their view; anchors are element ids of this file"),
     ("join_cache", "derived"),
     ("mass_cache", "derived"),
+    ("mesh_body", "shared bodies: a copied mesh carries its own bytes"),
     ("mesh_geo", "derived: mesh body cache"),
     ("mesh_proto", "derived: mesh body cache"),
     ("shaft_cut", "derived"),

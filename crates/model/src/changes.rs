@@ -81,9 +81,9 @@ fn plan_only(t: &str) -> bool {
 pub const UNDERLAY: &str = "underlay";
 
 /// Tables `changes_since` leaves out: the undo log, settings, the assistant's records and the
-/// placed drawings (tracked by the app).
+/// placed drawings (tracked by the app), and shared mesh bodies (read through `mesh` rows only).
 fn not_content(t: &str) -> bool {
-    matches!(t, "op" | "meta" | "ai_audit" | "ai_policy" | "ai_option" | "ai_chat" | "gid_gen" | UNDERLAY)
+    matches!(t, "op" | "meta" | "ai_audit" | "ai_policy" | "ai_option" | "ai_chat" | "gid_gen" | "mesh_body" | UNDERLAY)
         || crate::calc_store::is_run_table(t)
         || t == "issue"
         || t.starts_with("issue_")

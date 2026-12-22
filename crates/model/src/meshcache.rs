@@ -350,7 +350,7 @@ impl Builder<'_> {
                 Ref::New(k) => Some(ids[k]),
                 Ref::None => None,
             };
-            // raw blobs: a staleness check against what was read, refs included
+            // raw blobs: a staleness check against what was read, tokens as they are
             tx.prepare_cached(
                 "INSERT OR REPLACE INTO mesh_geo(mesh, proto, c, s, tx, ty, tz, \
                  minx, miny, minz, maxx, maxy, maxz) \

@@ -100,16 +100,18 @@ fn mesh_row(r: &rusqlite::Row) -> rusqlite::Result<ImportedMesh> {
     })
 }
 
-const MESH_SEL: &str = "SELECT m.id, m.level, m.category, m.name, m.positions, m.indices, \
-    mb.positions, mb.indices, mr.xf FROM mesh m \
-    LEFT JOIN mesh_ref mr ON mr.mesh=m.id LEFT JOIN mesh_body mb ON mb.id=mr.body";
+fn mesh_sel() -> String {
+    use crate::mesh_body::{COLS, JOIN};
+    format!("SELECT m.id, m.level, m.category, m.name, m.positions, m.indices, {COLS} FROM mesh m{JOIN}")
+}
 
 impl Model {
     /// All imported meshes (optionally of one level), by id.
     pub fn imported_meshes(&self, level: Option<i64>) -> Result<Vec<ImportedMesh>, Error> {
         let db = self.sql();
         let mut st = db.prepare(&format!(
-            "{MESH_SEL} WHERE ?1 IS NULL OR m.level=?1 ORDER BY m.id"
+            "{} WHERE ?1 IS NULL OR m.level=?1 ORDER BY m.id",
+            mesh_sel()
         ))?;
         let r = st.query_map([level], mesh_row)?;
         Ok(r.collect::<Result<_, _>>()?)
@@ -117,7 +119,7 @@ impl Model {
 
     pub fn imported_mesh(&self, id: i64) -> Result<ImportedMesh, Error> {
         self.sql()
-            .query_row(&format!("{MESH_SEL} WHERE m.id=?1"), [id], mesh_row)
+            .query_row(&format!("{} WHERE m.id=?1", mesh_sel()), [id], mesh_row)
             .optional()?
             .ok_or_else(|| Error::Invalid(format!("no such mesh {id}")))
     }
@@ -220,16 +222,16 @@ impl Model {
         })
     }
 
-    /// Moves an imported mesh by `d`; undoable (journals the inverse shift, not the body).
+    /// Moves an imported mesh by `d`; undoable (the journal holds no copy of the body).
     pub fn move_mesh(&mut self, id: i64, d: (f64, f64, f64)) -> Result<(), Error> {
         if ![d.0, d.1, d.2].iter().all(|v| v.is_finite()) {
             return Err(Error::Invalid("mesh move: not finite".into()));
         }
         const I: [[f64; 2]; 2] = [[1.0, 0.0], [0.0, 1.0]];
         self.op("mesh_move", |db| {
+            let inv = crate::meshes::move_inverse(db, id, I, (d.0, d.1), d.2)?;
             crate::meshes::xf_mesh(db, id, I, (d.0, d.1), d.2)?;
-            let (sql, args) = crate::meshes::xf_inverse(id, I, (d.0, d.1), d.2)?;
-            Ok(((), id, Inv::default().sql(&sql, args)))
+            Ok(((), id, inv))
         })
     }
 }

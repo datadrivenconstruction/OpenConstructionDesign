@@ -173,8 +173,14 @@ fn num(v: &Value) -> Option<f64> {
 pub(crate) fn same(a: &Value, b: &Value) -> bool {
     match (num(a), num(b)) {
         (Some(x), Some(y)) => x == y || (x - y).abs() <= REL_TOL * x.abs().max(y.abs()).max(1.0),
-        _ => a == b,
+        _ => a == b || matches!((a, b), (Value::Blob(x), Value::Blob(y)) if same_blob(x, y)),
     }
+}
+
+/// Equal bytes in the two forms a mesh geometry value has: plain and a shared body.
+fn same_blob(a: &[u8], b: &[u8]) -> bool {
+    use crate::mesh_body::{is_shared, tag};
+    (is_shared(a) || is_shared(b)) && tag(a) == tag(b)
 }
 
 /// A value as text for the change table; `None` for NULL.
@@ -188,7 +194,7 @@ pub(crate) fn show(v: &Value) -> Option<String> {
             Some(if s == "-0" { "0".into() } else { s.to_string() })
         }
         Value::Text(t) => Some(t.chars().take(TEXT_SHOWN).collect()),
-        Value::Blob(b) => Some(format!("<{} B>", b.len())),
+        Value::Blob(b) => Some(format!("<{} B>", crate::mesh_body::tag(b).0)),
     }
 }
 

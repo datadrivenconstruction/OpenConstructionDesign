@@ -24,7 +24,7 @@ use crate::{Changes, ElKey, Error, Issue, Model};
 
 /// Cache tables: changing them does not make a plan stale. `clash_item` is not listed: it holds
 /// user statuses and comments, and a plan that deletes an element removes them together with the pair.
-pub const PLAN_IGNORED: &[&str] = &["mesh_proto", "mesh_geo", "comp_thumb"];
+pub const PLAN_IGNORED: &[&str] = &["mesh_body", "mesh_proto", "mesh_geo", "comp_thumb"];
 
 /// Pages per copy step: short steps give frequent progress updates.
 const BACKUP_PAGES: i32 = 2048;
@@ -1138,7 +1138,8 @@ const DERIVED: &[&str] = &[
 
 fn same_attached(db: &Connection) -> Result<bool, Error> {
     let tables = |schema: &str| -> Result<BTreeSet<String>, Error> {
-        let log = |t: &String| matches!(t.as_str(), "op" | "ai_audit") || t.starts_with("sqlite_");
+        // mesh_body: a body is named by its content in the `mesh` rows compared here
+        let log = |t: &String| matches!(t.as_str(), "op" | "ai_audit" | "mesh_body") || t.starts_with("sqlite_");
         Ok(table_names(db, schema)?.into_iter().filter(|t| !log(t)).collect())
     };
     let (now, was) = (tables("main")?, tables(ALIAS)?);
@@ -1163,7 +1164,7 @@ fn same_attached(db: &Connection) -> Result<bool, Error> {
 /// Journal, derived tables and quantities, caches, service tables (gid_gen: id generations).
 fn skipped(t: &str) -> bool {
     // value_src: the Apply records it after the writes the card showed
-    matches!(t, "op" | "mesh_proto" | "mesh_geo" | "comp_thumb" | "value_src" | "gid_gen")
+    matches!(t, "op" | "mesh_body" | "mesh_proto" | "mesh_geo" | "comp_thumb" | "value_src" | "gid_gen")
         || DERIVED.contains(&t)
         || t.ends_with("_qty")
         || t.starts_with("ai_")

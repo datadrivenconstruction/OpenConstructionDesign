@@ -1467,16 +1467,13 @@ pub(in crate::ifc) fn commit_with_ctl(
             lk.done_kept("mesh", k, (&t, id))?;
             continue;
         }
-        // repeated shapes are stored once: the row keeps empty blobs and a placed body
-        use ddc_model::mesh_body as mb;
-        let hint = m.map.map(|(_, xf)| xf).filter(mb::proper_rigid);
-        let key = m.map.filter(|_| hint.is_some()).map(|(id, _)| u64::from(id));
-        let (local, xf) = mb::localize(&m.positions, hint.as_ref());
-        let body = bodies.intern(db, key, &local, &m.indices)?;
-        drop(local);
-        let (pb, ib) = (Vec::<u8>::new(), Vec::<u8>::new());
+        // repeated shapes are stored once: the row holds tokens of a placed body
+        let hint = m.map.map(|(_, xf)| xf);
+        let key = m.map.map(|(id, _)| u64::from(id));
+        let (pb, ib) = bodies.values(db, key, hint.as_ref(), &m.positions, &m.indices)?;
         let id = match lk.existing("mesh", k)? {
             Some(id) => {
+                let (pb, ib) = ddc_model::mesh_body::keep_form(db, id, pb, ib)?;
                 exec(
                     db,
                     "UPDATE mesh SET level=?2,category=?3,name=?4,positions=?5,indices=?6 WHERE id=?1",
@@ -1493,7 +1490,6 @@ pub(in crate::ifc) fn commit_with_ctl(
                 db.last_insert_rowid()
             }
         };
-        mb::set_ref(db, id, body, &xf)?;
         lk.done("mesh", k, id)?;
         if let Some(mat) = m.material.as_deref() {
             mesh_material(db, &mut *lk.snaps, id, mat)?;

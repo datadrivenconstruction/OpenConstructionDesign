@@ -523,11 +523,7 @@ fn dup_rows(
         let mut args = vec![Value::Integer(r)];
         args.extend(set.iter().map(|s| Value::Integer(s.1)));
         db.execute(&sql, rusqlite::params_from_iter(args.iter()))?;
-        let n = db.last_insert_rowid();
-        if table == "mesh" {
-            crate::mesh_body::copy_ref(db, r, n)?;
-        }
-        out.push((r, n));
+        out.push((r, db.last_insert_rowid()));
     }
     Ok(out)
 }
@@ -873,10 +869,14 @@ pub(crate) fn apply(
             }
             n
         } else if let (Target::Mesh(m), true) = (t, crate::meshes::exact_inverse(xf.m)) {
-            // the body is not snapshot: undo re-applies the inverse transform; a turn off the
-            // axes does not round-trip exactly, so it snapshots the body instead
-            let (sql, args) = crate::meshes::xf_inverse(m, xf.m, xf.t, 0.0)?;
-            s.push_front(&sql, args);
+            // no copy of the body: a turn off the axes does not round-trip exactly, so only that
+            // one snapshots its bytes
+            if crate::mesh_body::row_shared(db, m)? {
+                save(db, s, t)?;
+            } else {
+                let (sql, args) = crate::meshes::xf_inverse(m, xf.m, xf.t, 0.0)?;
+                s.push_front(&sql, args);
+            }
             id0
         } else {
             save(db, s, t)?;

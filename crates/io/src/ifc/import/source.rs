@@ -283,7 +283,8 @@ pub(super) fn merge_row(
             }
             if *d == Decision::Conflict {
                 if let Some(Sql::Blob(b)) = now.col(name) {
-                    merge.conflict_theirs(db, guid, name, &src::blob_json(b))?;
+                    let bytes = ddc_model::mesh_body::resolve(db, b)?;
+                    merge.conflict_theirs(db, guid, name, &src::blob_json(&bytes))?;
                 }
             }
         }

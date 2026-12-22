@@ -20,6 +20,7 @@ pub(crate) const MESH_XF: &str = "@mesh_xf";
 type M2 = [[f64; 2]; 2];
 
 /// `p' = m·p + t`, `z' = z + dz` for all vertices of mesh `id`; a mirroring `m` reverses face winding.
+/// Both columns are written: a row on a shared body gets its own full copy here.
 pub(crate) fn xf_mesh(
     db: &Connection,
     id: i64,
@@ -27,9 +28,7 @@ pub(crate) fn xf_mesh(
     t: (f64, f64),
     dz: f64,
 ) -> Result<(), Error> {
-    // a shared body is materialized here: the row then holds its own world blobs
-    let row = crate::mesh_body::world(db, id)?;
-    let Some((pb, ib)) = row else {
+    let Some((pb, mut ib)) = crate::mesh_body::world(db, id)? else {
         return Err(Error::Invalid(format!("no such mesh {id}")));
     };
     let mut out = Vec::with_capacity(pb.len());
@@ -45,18 +44,12 @@ pub(crate) fn xf_mesh(
         }
     }
     if m[0][0] * m[1][1] - m[0][1] * m[1][0] < 0.0 {
-        let mut v = ib;
-        for t in v.chunks_exact_mut(12) {
+        for t in ib.chunks_exact_mut(12) {
             let (a, b) = t.split_at_mut(8);
             a[4..8].swap_with_slice(&mut b[0..4]);
         }
-        db.execute(
-            "UPDATE mesh SET positions=?2, indices=?3 WHERE id=?1",
-            params![id, out, v],
-        )?;
-    } else {
-        db.execute("UPDATE mesh SET positions=?2 WHERE id=?1", params![id, out])?;
     }
+    db.execute("UPDATE mesh SET positions=?2, indices=?3 WHERE id=?1", params![id, out, ib])?;
     Ok(())
 }
 
@@ -91,6 +84,16 @@ pub(crate) fn xf_inverse(
     let mut v = vec![Value::Integer(id)];
     v.extend(args[1..].iter().map(|&x| Value::Real(x)));
     Ok((MESH_XF.to_string(), v))
+}
+
+/// Undo of a coming `xf_mesh(id, m, t, dz)`, taken before it runs. A row on a shared body is
+/// kept as it is (small, and exact); a row with its own bytes gets the inverse transform.
+pub(crate) fn move_inverse(db: &Connection, id: i64, m: M2, t: (f64, f64), dz: f64) -> Result<Inv, Error> {
+    if crate::mesh_body::row_shared(db, id)? {
+        return Inv::default().restore(db, "mesh", "id", id);
+    }
+    let (sql, args) = xf_inverse(id, m, t, dz)?;
+    Ok(Inv::default().sql(&sql, args))
 }
 
 /// Applies a `MESH_XF` journal entry.

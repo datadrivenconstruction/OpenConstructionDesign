@@ -840,11 +840,13 @@ impl Model {
     ) -> Result<Vec<MeshRow>, Error> {
         let epoch = track(&self.db)?;
         let mut st = self.db.prepare(
-            "SELECT m.id, m.level, m.category, m.name, \
-             length(COALESCE(NULLIF(m.indices, x''), mb.indices, x''))/12, \
-             COALESCE(r.rev, 0) FROM mesh m LEFT JOIN temp.mesh_rev r ON r.id = m.id \
-             LEFT JOIN mesh_ref mr ON mr.mesh=m.id LEFT JOIN mesh_body mb ON mb.id=mr.body \
-             WHERE (?1 IS NULL OR m.level=?1) AND (?2 IS NULL OR m.category=?2) ORDER BY m.id",
+            &format!(
+                "SELECT m.id, m.level, m.category, m.name, {}/12, \
+                 COALESCE(r.rev, 0) FROM mesh m LEFT JOIN temp.mesh_rev r ON r.id = m.id{} \
+                 WHERE (?1 IS NULL OR m.level=?1) AND (?2 IS NULL OR m.category=?2) ORDER BY m.id",
+                crate::mesh_body::IDX_BYTES,
+                crate::mesh_body::JOIN
+            ),
         )?;
         let rows = st.query_map(params![level, category], |r| {
             Ok(MeshRow {
@@ -1394,10 +1396,8 @@ pub(crate) fn stored_load(db: &Connection) -> Result<(usize, usize), Error> {
         return Ok((0, 0));
     }
     let (_, join) = crate::mesh_body::sel(db);
-    let body = if join.is_empty() { "NULL" } else { "mb.indices" };
-    let mut st = db.prepare(&format!(
-        "SELECT length(COALESCE(NULLIF(m.indices, x''), {body}, x'')) / 12 FROM mesh m{join} ORDER BY m.id"
-    ))?;
+    let bytes = if join.is_empty() { "length(m.indices)" } else { crate::mesh_body::IDX_BYTES };
+    let mut st = db.prepare(&format!("SELECT {bytes} / 12 FROM mesh m{join} ORDER BY m.id"))?;
     let (mut used, mut out) = (0usize, 0usize);
     for r in st.query_map([], |r| r.get::<_, i64>(0))? {
         let t = r?.max(0) as usize;

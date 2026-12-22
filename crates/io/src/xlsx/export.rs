@@ -72,7 +72,7 @@ pub(crate) const SUMMARY_SQL: &str = "SELECT 'wall', t.name, lv.name, COUNT(*), 
          SELECT 'opening', o.kind, lv.name, COUNT(*), SUM(o.width*o.height), NULL \
            FROM opening o JOIN wall w ON w.id=o.wall JOIN level lv ON lv.id=w.level \
            GROUP BY o.kind, w.level \
-         UNION ALL          SELECT 'solid', s.material, COALESCE(lv.name,''), COUNT(*), SUM(q.area), SUM(q.net_volume)            FROM solid s LEFT JOIN level lv ON lv.id=s.level            LEFT JOIN solid_qty q ON q.solid=s.id AND q.error IS NULL WHERE s.void=0            GROUP BY s.material, s.level          UNION ALL          SELECT 'mesh', m.category, COALESCE(lv.name,''), COUNT(*),            SUM(mesh_area(m.positions,m.indices,mb.positions,mb.indices,mr.xf)), SUM(mesh_volume(m.positions,m.indices,mb.positions,mb.indices,mr.xf))            FROM mesh m LEFT JOIN mesh_ref mr ON mr.mesh=m.id LEFT JOIN mesh_body mb ON mb.id=mr.body LEFT JOIN level lv ON lv.id=m.level GROUP BY m.category, m.level          ORDER BY 1,2,3";
+         UNION ALL          SELECT 'solid', s.material, COALESCE(lv.name,''), COUNT(*), SUM(q.area), SUM(q.net_volume)            FROM solid s LEFT JOIN level lv ON lv.id=s.level            LEFT JOIN solid_qty q ON q.solid=s.id AND q.error IS NULL WHERE s.void=0            GROUP BY s.material, s.level          UNION ALL          SELECT 'mesh', m.category, COALESCE(lv.name,''), COUNT(*),            SUM(mesh_area(m.positions,m.indices,bp.positions,bi.indices)), SUM(mesh_volume(m.positions,m.indices,bp.positions,bi.indices))            FROM mesh m LEFT JOIN mesh_body bp ON bp.key=CASE WHEN length(m.positions)=152 THEN substr(m.positions,9,32) END LEFT JOIN mesh_body bi ON bi.key=CASE WHEN length(m.indices)=56 THEN substr(m.indices,9,32) END LEFT JOIN level lv ON lv.id=m.level GROUP BY m.category, m.level          ORDER BY 1,2,3";
 
 fn err<E: std::fmt::Display>(e: E) -> String {
     e.to_string()
@@ -94,23 +94,21 @@ fn put_logo(ws: &mut rust_xlsxwriter::Worksheet, col: u16, png: &[u8]) -> Result
     Ok(())
 }
 
-/// `mesh_area(positions, indices, body positions, body indices, xf)` and `mesh_volume(...)`
-/// for the queries over `mesh` rows joined to their shared body (`ddc_model::mesh_body`).
+/// `mesh_area(positions, indices, body positions, body indices)` and `mesh_volume(...)` for the
+/// queries over `mesh` rows joined to their shared bodies (`ddc_model::mesh_body::JOIN`).
 fn mesh_fns(model: &Model) -> Result<(), String> {
     use rusqlite::functions::FunctionFlags as F;
     let flags = F::SQLITE_UTF8 | F::SQLITE_DETERMINISTIC;
     let blobs = |ctx: &rusqlite::functions::Context| -> rusqlite::Result<(f64, f64)> {
-        let b = |k: usize| ctx.get_raw(k).as_blob().unwrap_or(&[]);
-        let (p, i) = (b(0), b(1));
-        let xf = ddc_model::mesh_body::xf_of(b(4));
-        if let (true, Some(xf)) = (p.is_empty(), xf) {
-            let (p, i) = ddc_model::mesh_body::place(b(2), b(3), &xf);
-            return Ok(ddc_model::mesh_area_volume(&p, &i));
-        }
-        Ok(ddc_model::mesh_area_volume(p, i))
+        let part = |raw: usize, body: usize| {
+            let raw = ctx.get_raw(raw).as_blob().unwrap_or(&[]);
+            ddc_model::mesh_body::part(raw, ctx.get_raw(body).as_blob().ok())
+                .ok_or_else(|| rusqlite::Error::UserFunctionError("shared mesh body is missing from the file".into()))
+        };
+        Ok(ddc_model::mesh_area_volume(&part(0, 2)?, &part(1, 3)?))
     };
-    model.sql().create_scalar_function("mesh_area", 5, flags, move |c| Ok(blobs(c)?.0)).map_err(err)?;
-    model.sql().create_scalar_function("mesh_volume", 5, flags, move |c| Ok(blobs(c)?.1)).map_err(err)
+    model.sql().create_scalar_function("mesh_area", 4, flags, move |c| Ok(blobs(c)?.0)).map_err(err)?;
+    model.sql().create_scalar_function("mesh_volume", 4, flags, move |c| Ok(blobs(c)?.1)).map_err(err)
 }
 
 pub(crate) fn query(model: &Model, sql: &str, n: usize) -> Result<Rows, String> {

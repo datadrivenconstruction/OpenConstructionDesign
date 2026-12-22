@@ -589,6 +589,8 @@ pub(crate) fn apply(
 ) -> Result<MergeReport, Error> {
     let s = &a.schema;
     let mut rep = MergeReport::default();
+    // taken rows may hold tokens of bodies only the peer's file has
+    crate::mesh_body::carry(db, "their")?;
     let broken_before = dangling(db, s)?;
     for t in &s.tables {
         snaps.watermark(db, &t.name)?;

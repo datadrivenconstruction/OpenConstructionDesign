@@ -473,6 +473,12 @@ impl Model {
                                 db, &mut snaps, &c.source, &c.guid, &c.kind, c.element, &c.field,
                             )?;
                             st.deferred += 1;
+                        } else if alive && c.kind == "mesh" && c.field == "positions" {
+                            // the bytes taken may differ from the file's within the body grid:
+                            // the base follows them, or they would count as edited here
+                            rebase_field(
+                                db, &mut snaps, &c.source, &c.guid, &c.kind, c.element, &c.field,
+                            )?;
                         }
                         st.took_theirs += 1;
                     }

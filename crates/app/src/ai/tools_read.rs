@@ -839,7 +839,7 @@ fn raw_card(c: &mut Core, text: &str, cat: &str, table: &str, id: i64) -> Result
                             V::Integer(x) => json!(x),
                             V::Real(x) => fmt::num(x),
                             V::Text(t) => json!(String::from_utf8_lossy(t)),
-                            V::Blob(b) => json!(format!("{} bytes", b.len())),
+                            V::Blob(b) => json!(format!("{} bytes", ddc_model::mesh_body::tag(b).0)),
                         };
                         m.insert(n, v);
                     }

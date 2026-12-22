@@ -3160,8 +3160,7 @@ fn blob_bytes(m: &Model) -> i64 {
     m.sql()
         .query_row(
             "SELECT (SELECT coalesce(sum(length(positions)+length(indices)),0) FROM mesh) + \
-             (SELECT coalesce(sum(length(positions)+length(indices)),0) FROM mesh_body) + \
-             (SELECT coalesce(sum(length(xf)),0) FROM mesh_ref)",
+             (SELECT coalesce(sum(length(positions)+length(indices)),0) FROM mesh_body)",
             [],
             |r| r.get(0),
         )
@@ -3182,7 +3181,7 @@ fn repeated_furniture_stores_one_body_per_shape_with_the_same_geometry() {
     let mapped: i64 = m
         .sql()
         .query_row(
-            "SELECT count(DISTINCT r.body) FROM mesh_ref r JOIN mesh m ON m.id=r.mesh WHERE m.name='chair'",
+            "SELECT count(DISTINCT substr(positions,9,32)) FROM mesh WHERE name='chair'",
             [],
             |r| r.get(0),
         )
@@ -3213,7 +3212,6 @@ fn repeated_furniture_stores_one_body_per_shape_with_the_same_geometry() {
             )
             .unwrap();
     }
-    old.sql().execute("DELETE FROM mesh_ref", []).unwrap();
     old.sql().execute("DELETE FROM mesh_body", []).unwrap();
     let plain = blob_bytes(&old);
     eprintln!("mesh geometry bytes: shared {shared}, per element {plain}, ratio {:.3}", shared as f64 / plain as f64);
@@ -3246,8 +3244,11 @@ fn editing_one_shared_copy_moves_only_that_copy_and_undo_restores_it() {
     m.move_mesh(ids[0], (10.0, 0.0, 0.0)).unwrap();
     let a = m.imported_mesh(ids[0]).unwrap().mesh;
     assert!((a.positions[0].x - before[0].positions[0].x - 10.0).abs() < 1e-9);
+    assert!(!a.triangles.is_empty());
+    assert_eq!(a.triangles, before[0].triangles);
     for (k, i) in ids.iter().enumerate().skip(1) {
-        assert_eq!(m.imported_mesh(*i).unwrap().mesh.positions, before[k].positions);
+        let g = m.imported_mesh(*i).unwrap().mesh;
+        assert_eq!((g.positions, g.triangles), (before[k].positions.clone(), before[k].triangles.clone()));
     }
     m.undo().unwrap();
     let a = m.imported_mesh(ids[0]).unwrap().mesh;
@@ -3295,4 +3296,132 @@ fn a_copy_of_a_shared_mesh_has_its_geometry() {
     for (p, q) in got.positions.iter().zip(&src.positions) {
         assert!((p.x - q.x - 5.0).abs() < 1e-9 && (p.y - q.y).abs() < 1e-9 && (p.z - q.z).abs() < 1e-9);
     }
+}
+
+/// The same model with the exact bytes of the file in every row, as builds without shared
+/// bodies stored them.
+fn import_plain(src: &str) -> Model {
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, src.as_bytes()).unwrap();
+    let plan = plan_of(src);
+    let ids = m.meshes(None).unwrap();
+    assert_eq!(ids.len(), plan.meshes.len());
+    for (id, p) in ids.iter().zip(&plan.meshes) {
+        let pb: Vec<u8> = p.positions.iter().flatten().flat_map(|c| c.to_le_bytes()).collect();
+        let ib: Vec<u8> = p.indices.iter().flat_map(|i| i.to_le_bytes()).collect();
+        m.sql()
+            .execute("UPDATE mesh SET positions=?2, indices=?3 WHERE id=?1", rusqlite::params![id, pb, ib])
+            .unwrap();
+    }
+    m.sql().execute("DELETE FROM mesh_body", []).unwrap();
+    m
+}
+
+fn same_world(a: &Model, b: &Model, what: &str) {
+    let (x, y) = (a.imported_meshes(None).unwrap(), b.imported_meshes(None).unwrap());
+    assert_eq!(x.len(), y.len(), "{what}");
+    for (g, h) in x.iter().zip(&y) {
+        let corners = |m: &ddc_geom::mesh::Mesh| -> Vec<_> {
+            m.triangles.iter().flatten().map(|i| m.positions[*i as usize]).collect()
+        };
+        let (p, q) = (corners(&g.mesh), corners(&h.mesh));
+        assert!(!q.is_empty(), "{what}: mesh {} is empty", h.id);
+        assert_eq!(p.len(), q.len(), "{what}: mesh {}", g.id);
+        assert!(p.iter().zip(&q).all(|(p, q)| (*p - *q).len() <= 1e-5), "{what}: mesh {}", g.id);
+    }
+}
+
+/// Moved here, then the same file and a changed file imported again: the same decisions,
+/// conflicts and triangles as with plain storage, and every step undone gives the first state.
+#[test]
+fn a_repeated_import_treats_shared_meshes_as_plain_ones() {
+    let first = furniture(2);
+    let taller = first.replace(
+        "(0.,0.,1.),(1.,0.,1.),(1.,1.,1.),(0.,1.,1.)",
+        "(0.,0.,2.),(1.,0.,2.),(1.,1.,2.),(0.,1.,2.)",
+    );
+    assert_ne!(first, taller);
+    let mut shared = Model::open(":memory:").unwrap();
+    import_ifc(&mut shared, first.as_bytes()).unwrap();
+    let mut plain = import_plain(&first);
+    same_world(&shared, &plain, "first import");
+    let start = shared.content_hash().unwrap();
+    let ids = shared.meshes(None).unwrap();
+    let mut kept = vec![];
+    for m in [&mut shared, &mut plain] {
+        let again = import_ifc(m, first.as_bytes()).unwrap();
+        assert_eq!((again.updated, again.unchanged, again.conflicts), (0, 4, 0), "the same file");
+        m.move_mesh(ids[0], (10.0, 0.0, 0.0)).unwrap();
+        let moved = m.imported_mesh(ids[0]).unwrap().mesh.positions[0];
+        let again = import_ifc(m, first.as_bytes()).unwrap();
+        assert_eq!((again.updated, again.conflicts), (0, 0), "the same file after a move here");
+        assert!((m.imported_mesh(ids[0]).unwrap().mesh.positions[0] - moved).len() <= 1e-9, "the move stays");
+        let new = import_ifc(m, taller.as_bytes()).unwrap();
+        assert_eq!(new.conflicts, 1, "moved here and changed in the file");
+        kept.push(m.conflicts(None).unwrap());
+    }
+    assert_eq!(kept[0].len(), kept[1].len());
+    same_world(&shared, &plain, "changed file");
+    for m in [&mut shared, &mut plain] {
+        let id = m.conflicts(None).unwrap()[0].id;
+        m.resolve_conflicts(&[(id, ddc_model::source::Pick::Theirs)]).unwrap();
+    }
+    same_world(&shared, &plain, "taken from the file");
+    let p = plan_of(&taller);
+    let got = shared.imported_mesh(ids[0]).unwrap().mesh;
+    for (a, b) in got.positions.iter().zip(&p.meshes[0].positions) {
+        assert!((a.x - b[0]).abs().max((a.y - b[1]).abs()).max((a.z - b[2]).abs()) <= 1e-5);
+    }
+    // what was taken from the file is no edit: the next change of the file simply comes in
+    let highest = first.replace(
+        "(0.,0.,1.),(1.,0.,1.),(1.,1.,1.),(0.,1.,1.)",
+        "(0.,0.,3.),(1.,0.,3.),(1.,1.,3.),(0.,1.,3.)",
+    );
+    for m in [&mut shared, &mut plain] {
+        let r = import_ifc(m, highest.as_bytes()).unwrap();
+        assert_eq!((r.updated, r.conflicts), (4, 0));
+    }
+    same_world(&shared, &plain, "changed again");
+    // back to the state after the first import
+    while shared.content_hash().unwrap() != start {
+        shared.undo().unwrap();
+        plain.undo().unwrap();
+        same_world(&shared, &plain, "undo");
+    }
+}
+
+/// An import that changes a shared mesh is one undo step that brings its old triangles back.
+#[test]
+fn undo_of_an_import_restores_the_shared_mesh_it_replaced() {
+    let first = furniture(1);
+    let taller = first.replace("(0.,0.,1.),(1.,0.,1.),(1.,1.,1.),(0.,1.,1.)", "(0.,0.,2.),(1.,0.,2.),(1.,1.,2.),(0.,1.,2.)");
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, first.as_bytes()).unwrap();
+    let mut old = Model::open(":memory:").unwrap();
+    import_ifc(&mut old, first.as_bytes()).unwrap();
+    let hash = m.content_hash().unwrap();
+    let r = import_ifc(&mut m, taller.as_bytes()).unwrap();
+    assert_eq!((r.updated, r.conflicts), (2, 0));
+    let top = |m: &Model| {
+        let g = m.imported_meshes(None).unwrap();
+        g[0].mesh.positions.iter().map(|p| p.z).fold(f64::MIN, f64::max)
+    };
+    assert!(close(top(&m), 2.0));
+    m.undo().unwrap();
+    assert!(close(top(&m), 1.0));
+    same_world(&m, &old, "undone");
+    assert_eq!(m.content_hash().unwrap(), hash);
+}
+
+/// A pinned mesh stored plain by an earlier build: the same file imported again is no move.
+#[test]
+fn a_pinned_plain_mesh_accepts_the_same_file_again() {
+    let src = furniture(1);
+    let mut m = import_plain(&src);
+    let ids = m.meshes(None).unwrap();
+    m.pin(&[("mesh", ids[0])]).unwrap();
+    let hash = m.content_hash().unwrap();
+    let r = import_ifc(&mut m, src.as_bytes()).unwrap();
+    assert_eq!((r.updated, r.unchanged, r.conflicts), (0, 2, 0));
+    assert_eq!(m.content_hash().unwrap(), hash);
 }

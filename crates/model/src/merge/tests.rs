@@ -673,3 +673,32 @@ fn an_unrelated_file_with_no_key_in_common_is_still_refused() {
     let r = prepare_merge(&mine.merge_lineage().unwrap(), &d.file("theirs.ddc"), &d.file("work"));
     assert!(matches!(r, Err(MergeError::NoCommonBase)), "{r:?}");
 }
+
+/// A colleague's meshes on shared bodies arrive with their triangles, new ones and moved ones.
+#[test]
+fn shared_meshes_of_the_other_file_arrive_with_their_geometry() {
+    use crate::mesh_body::shared_tests::{add, assert_same, body, tris};
+    let d = Dir::new();
+    let mut a = 0;
+    let (mut mine, mut theirs, _) = start_with(&d, |m, _| a = add(m, "old", &body([1.0, 2.0, 0.0], 2.0), true));
+    add(&mut mine, "here", &body([7.0, 7.0, 0.0], 3.0), true);
+    let b = add(&mut theirs, "new", &body([4.0, 5.0, 0.0], 9.0), true);
+    let far = add(&mut theirs, "again", &body([40.0, 5.0, 0.0], 2.0), true);
+    theirs.move_mesh(a, (0.0, 0.0, 1.0)).unwrap();
+    let want: Vec<_> = [("new", b), ("again", far), ("old", a)].map(|(n, id)| (n, tris(&theirs, id))).into();
+    drop(theirs);
+    let before = mine.content_hash().unwrap();
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    assert!(plan.conflicts.is_empty(), "{:?}", plan.conflicts);
+    assert!(plan.by_table.iter().all(|t| t.table == "mesh"), "bodies are no elements: {:?}", plan.by_table);
+    mine.merge_apply(&p, &plan, &[]).unwrap();
+    assert_eq!(count(&mine, "mesh"), 4);
+    for (name, t) in &want {
+        let id: i64 = mine.db.query_row("SELECT id FROM mesh WHERE name=?1", [name], |r| r.get(0)).unwrap();
+        assert_same(&tris(&mine, id), t, name);
+    }
+    mine.assert_integrity();
+    mine.undo().unwrap();
+    assert_eq!(mine.content_hash().unwrap(), before);
+}

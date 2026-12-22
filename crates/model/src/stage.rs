@@ -22,7 +22,7 @@ use crate::{Error, Model};
 
 /// Tables that never travel: the journal (the Add writes its own record) and the analysis
 /// runs, stored outside the journal while the import is built.
-const SKIP: [&str; 3] = ["op", "calc_run", "calc_blob"];
+const SKIP: [&str; 4] = ["op", "calc_run", "calc_blob", "mesh_body"];
 /// Change record the worker leaves in the copy: (table, rowid) of rows that existed at the copy
 /// and the import touched. WITHOUT ROWID, so it is never taken for a model table.
 const TOUCHED: &str = "_stage_touched";
@@ -450,8 +450,10 @@ impl Model {
             return Err(StageErr::PrevCopyAttached.into());
         }
         // meta is left out: view-state writes move its rowids; the user's keys are checked below
+        // so are shared mesh bodies: never edited, and an undone Add leaves its bodies behind
         let rows = |m: &StageMarks| -> Vec<(String, i64)> {
-            m.rows.iter().filter(|x| x.0 != "meta").cloned().collect()
+            let own = |t: &str| !matches!(t, "meta" | "mesh_body");
+            m.rows.iter().filter(|x| own(&x.0)).cloned().collect()
         };
         if rows(&self.stage_marks()?) != rows(base)
             || !self.changes_since(since).is_empty()
@@ -576,6 +578,8 @@ impl Model {
         // someone else's ([`drop_added`])
         let at = (self.change_head(), self.change_session());
         self.batch_in("wall_stage_add", &[], |db, snaps| {
+            // before the snapshots: undo keeps the bodies and the file's claim on its reader
+            crate::mesh_body::carry(db, "stg")?;
             for c in &plan {
                 for s in &c.ddl {
                     db.execute(s, [])?;

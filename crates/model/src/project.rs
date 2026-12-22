@@ -336,6 +336,10 @@ pub fn open_project_copy(
         .to_str()
         .ok_or_else(|| Error::Invalid("non-UTF-8 path".into()))?;
     let model = Model::open_working(w)?;
+    if found <= schema::VERSION {
+        // a newer build's file may name bodies from places this one does not know
+        crate::mesh_body::sweep(&model.db)?;
+    }
     if old {
         // migration copy of the private file: the user's file is the real one
         let _ = fs::remove_file(format!("{w}.bak-v{found}"));

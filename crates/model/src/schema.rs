@@ -109,9 +109,9 @@ use crate::Error;
 /// 62 - turn of a duct, pipe or tray section about its axis `mep_run.roll` (additive, nullable: empty keeps
 /// the place runs of older files had, `mep::migrate_roll`).
 /// 63 - site context layers `site_ctx` (neighbouring buildings, parcels, roads; additive, `site_ctx::migrate`).
-/// 64 - shared bodies of imported meshes `mesh_body`, `mesh_ref` (additive tables, `mesh_body::ensure`). A `mesh`
-/// row with empty blobs and a ref is drawn from its body, which older builds cannot read: a file
-/// holding any ref claims `min_reader` 64 itself (`mesh_body::claim_reader`); others keep [`MIN_READER`].
+/// 64 - shared bodies of imported meshes `mesh_body` (additive table, `mesh_body::ensure`). A geometry
+/// value of a `mesh` row may be a token of a body, which older builds cannot read: a file
+/// holding any body claims `min_reader` 64 itself (`mesh_body::claim_reader`); others keep [`MIN_READER`].
 /// Steps added by parallel branches merge here; each additive migration checks presence rather than `found < N`.
 ///
 /// Forward compatibility: `meta.min_reader` is the oldest format whose build may open and edit

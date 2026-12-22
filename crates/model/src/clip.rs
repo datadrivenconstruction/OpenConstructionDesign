@@ -1510,7 +1510,7 @@ fn read_table(db: &Connection, s: &Spec, set: &IdSet, o: SnapOpts) -> Result<Cli
         }
     }
     if s.t == "mesh" {
-        // a paste may land in another file: carry world blobs, never a ref to this file's body
+        // a paste may land in another file: carry world blobs, never a token of this file's body
         crate::mesh_body::resolve_values(db, &cols, &mut rows)?;
     }
     Ok(ClipRows { cols, rows })
