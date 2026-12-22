@@ -53,6 +53,20 @@ pub fn ray_aabb(r: &Ray, b: &Aabb) -> Option<f32> {
     (tmax >= tmin).then_some(tmin)
 }
 
+/// Entry into the box widened by the rounding of the ray and box coordinates, for pruning only: the
+/// exact entry can round to behind a hit on the box face, and an equally near hit would be skipped.
+fn ray_aabb_loose(r: &Ray, b: &Aabb) -> Option<f32> {
+    let far = r.origin.abs().max(b.min.abs()).max(b.max.abs());
+    let e = Vec3::splat(1e-5 * (1.0 + far.max_element()));
+    ray_aabb(
+        r,
+        &Aabb {
+            min: b.min - e,
+            max: b.max + e,
+        },
+    )
+}
+
 /// Meshes with fewer triangles are scanned directly: a BVH does not pay off.
 pub const BVH_MIN_TRIS: usize = 32;
 
@@ -126,10 +140,6 @@ impl TriBvh {
             if let Some(p) = tri_pts(m, *tri) {
                 p.iter().for_each(|v| b.grow(*v));
                 if b.min.is_finite() && b.max.is_finite() {
-                    // flat triangles have no thickness: pad so the slab test never rounds them away
-                    let e = Vec3::splat(1e-5 * (1.0 + b.min.abs().max(b.max.abs()).max_element()));
-                    b.min -= e;
-                    b.max += e;
                     order.push(i as u32);
                 } else {
                     b = Aabb::EMPTY;
@@ -164,7 +174,7 @@ impl TriBvh {
         let mut best: Option<(usize, f32)> = None;
         let mut stack: Vec<(u32, f32)> = Vec::with_capacity(64);
         if let Some(root) = self.nodes.first() {
-            if let Some(tb) = ray_aabb(r, &root.b) {
+            if let Some(tb) = ray_aabb_loose(r, &root.b) {
                 stack.push((0, tb));
             }
         }
@@ -191,8 +201,8 @@ impl TriBvh {
                 continue;
             }
             let (l, rt) = (i + 1, n.a);
-            let tl = ray_aabb(r, &self.nodes[l as usize].b);
-            let tr = ray_aabb(r, &self.nodes[rt as usize].b);
+            let tl = ray_aabb_loose(r, &self.nodes[l as usize].b);
+            let tr = ray_aabb_loose(r, &self.nodes[rt as usize].b);
             // the nearer child is popped first
             match (tl, tr) {
                 (Some(a), Some(b)) if a <= b => {
@@ -432,13 +442,13 @@ impl Scene {
             it.tree.visit(|e| {
                 let cur = found.map_or(cap, |f| cap.min(f.2));
                 match e {
-                    TreeEv::Node(b, _) => ray_aabb(r, b).is_some_and(|tb| tb <= cur),
+                    TreeEv::Node(b, _) => ray_aabb_loose(r, b).is_some_and(|tb| tb <= cur),
                     TreeEv::Leaf(i) => {
                         let i = i as usize;
-                        let Some(tb) = ray_aabb(r, &it.boxes[i]) else {
-                            return true;
-                        };
-                        if cur < tb {
+                        // the exact box decides whether it is hit, as in the scan; the widened one how near
+                        if ray_aabb(r, &it.boxes[i]).is_none()
+                            || ray_aabb_loose(r, &it.boxes[i]).is_none_or(|tb| cur < tb)
+                        {
                             return true;
                         }
                         let inv = grp.inst[i].m.inverse();
