@@ -894,6 +894,26 @@ mod tests {
     }
 
     #[test]
+    fn axes_hidden_in_3d_still_snap() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        for (n, a, b) in [("A", (2.0, -5.0), (2.0, 5.0)), ("1", (-5.0, -2.0), (5.0, -2.0))] {
+            ed.model.add_grid(&ddc_model::GridSpec::line(n, a, b)).unwrap();
+        }
+        let (s, ts) = crate::edit3d::scene3d::compose(&mut ed);
+        let mut b = Bodies::build_with(&ed, &s, &ts);
+        assert!(b.list.iter().all(|x| x.target.is_none()), "the axes have no body");
+        let (_, cam) = setup();
+        let wp = WorkPlane::level(0, 0.0);
+        let grids = crate::edit3d::straight_axes(&ed);
+        let at = cam.to_screen(Vec3::new(2.0, -2.0, 0.0)).unwrap() + vec2(3.0, -2.0);
+        let mut inp = input(&cam, at, Some(&wp));
+        inp.grids = &grids;
+        let c = candidates(&mut b, &s, &inp);
+        assert_eq!(c[0].kind, SnapKind::GridX);
+        assert!((c[0].p - Vec3::new(2.0, -2.0, 0.0)).length() < 1e-4);
+    }
+
+    #[test]
     fn crossing_math_and_dedupe() {
         let a = [Vec3::ZERO, Vec3::new(2.0, 0.0, 0.0)];
         let b = [Vec3::new(1.0, -1.0, 0.0), Vec3::new(1.0, 1.0, 0.0)];

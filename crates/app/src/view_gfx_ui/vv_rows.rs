@@ -3,7 +3,7 @@
 //! Row model of the visibility and graphics tables: column sets, the name and tooltip of every
 //! toggle, and the draft edits a row makes. No drawing here, so the rules are testable.
 
-use ddc_model::{CatGfx, ViewGfx, GFX_CATEGORIES};
+use ddc_model::{CatGfx, ViewGfx, ViewKey, GFX_CATEGORIES};
 
 /// Override columns shared by both tables (line colour, weight, fill, transparency).
 const OVER_COLS: [&str; 4] = [
@@ -73,36 +73,35 @@ impl Toggle {
 pub(super) struct CatRow {
     pub cat: &'static str,
     pub gfx: CatGfx,
+    /// What the view shows with nothing set: grids are off in 3D.
+    pub default: CatGfx,
 }
 
 impl CatRow {
     /// The Reset action exists only while the row differs from the default.
     pub(super) fn show_reset(&self) -> bool {
-        self.gfx != CatGfx::default()
+        self.gfx != self.default
     }
 }
 
-pub(super) fn cat_rows(draft: &ViewGfx) -> Vec<CatRow> {
+pub(super) fn cat_rows(draft: &ViewGfx, v: ViewKey) -> Vec<CatRow> {
+    let unset = ViewGfx::default();
     GFX_CATEGORIES
         .iter()
         .map(|&(cat, _)| CatRow {
             cat,
-            gfx: draft.categories.get(cat).copied().unwrap_or_default(),
+            gfx: draft.category(v, cat),
+            default: unset.category(v, cat),
         })
         .collect()
 }
 
 /// Writes a row back into the draft; a default row is removed. True when the draft changed.
-pub(super) fn set_cat(draft: &mut ViewGfx, cat: &str, c: CatGfx) -> bool {
-    let before = draft.categories.get(cat).copied().unwrap_or_default();
-    if before == c {
+pub(super) fn set_cat(draft: &mut ViewGfx, v: ViewKey, cat: &str, c: CatGfx) -> bool {
+    if draft.category(v, cat) == c {
         return false;
     }
-    if c == CatGfx::default() {
-        draft.categories.remove(cat);
-    } else {
-        draft.categories.insert(cat.to_string(), c);
-    }
+    draft.set_category(v, cat, c);
     true
 }
 
@@ -110,7 +109,6 @@ pub(super) fn set_cat(draft: &mut ViewGfx, cat: &str, c: CatGfx) -> bool {
 mod tests {
     use super::*;
     use crate::editor::Editor;
-    use ddc_model::ViewKey;
 
     fn catalog(lang: &str) -> serde_json::Map<String, serde_json::Value> {
         let (f5, own) = match lang {
@@ -180,25 +178,38 @@ mod tests {
         assert_eq!(CAT_COLS[0], "view_gfx.vv.category");
         assert_eq!(FILTER_COLS[1], "view_gfx.vv.enabled");
         assert_eq!(CAT_COLS[1..5], FILTER_COLS[3..7]);
-        assert_eq!(cat_rows(&ViewGfx::default()).len(), GFX_CATEGORIES.len());
+        assert_eq!(cat_rows(&ViewGfx::default(), ViewKey::ThreeD).len(), GFX_CATEGORIES.len());
     }
 
     #[test]
     fn reset_is_offered_only_for_a_changed_row() {
-        let mut g = ViewGfx::default();
-        assert!(cat_rows(&g).iter().all(|r| !r.show_reset()));
+        let (mut g, v) = (ViewGfx::default(), ViewKey::ThreeD);
+        assert!(cat_rows(&g, v).iter().all(|r| !r.show_reset()));
         let hidden = CatGfx {
             visible: false,
             ..Default::default()
         };
         let cat = GFX_CATEGORIES[0].0;
-        assert!(set_cat(&mut g, cat, hidden));
-        let rows = cat_rows(&g);
+        assert!(set_cat(&mut g, v, cat, hidden));
+        let rows = cat_rows(&g, v);
         assert!(rows[0].show_reset() && !rows[0].gfx.visible);
         assert!(rows[1..].iter().all(|r| !r.show_reset()));
-        assert!(!set_cat(&mut g, cat, hidden), "same value is no change");
-        assert!(set_cat(&mut g, cat, CatGfx::default()));
+        assert!(!set_cat(&mut g, v, cat, hidden), "same value is no change");
+        assert!(set_cat(&mut g, v, cat, CatGfx::default()));
         assert!(g.categories.is_empty(), "a default row is not stored");
+    }
+
+    #[test]
+    fn grids_are_off_in_3d_until_ticked_and_reset_hides_them_again() {
+        let row = |g: &ViewGfx, v| cat_rows(g, v).into_iter().find(|r| r.cat == "grid").unwrap();
+        let (mut g, v) = (ViewGfx::default(), ViewKey::ThreeD);
+        assert!(!row(&g, v).gfx.visible && !row(&g, v).show_reset());
+        assert!(row(&g, ViewKey::Plan(1)).gfx.visible);
+        assert!(set_cat(&mut g, v, "grid", CatGfx::default()));
+        assert!(row(&g, v).gfx.visible && row(&g, v).show_reset());
+        let back = row(&g, v).default;
+        assert!(set_cat(&mut g, v, "grid", back));
+        assert_eq!(g, ViewGfx::default());
     }
 
     #[test]
@@ -210,6 +221,7 @@ mod tests {
         let steps = e.undo_len();
         assert!(set_cat(
             &mut g,
+            v,
             cat,
             CatGfx {
                 visible: false,
