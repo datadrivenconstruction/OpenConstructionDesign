@@ -161,23 +161,53 @@ jobs:
           git config user.name check && git config user.email check@local
           echo "branch_sha=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
           git merge --no-edit -q "$main_sha" || { echo "conflict with main" > conflict.txt; git merge --abort; exit 1; }
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: "3.12"
+      # needs no build, so it is red within the first minute. The setup steps below run after a red lint too, each
+      # only after a good setup step before it; the tests run whenever the setup is complete
+      - name: text lints
+        if: matrix.side == 'with'
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          red=
+          lint() {
+            local name=$1 rc=0; shift
+            echo "== $name" | tee -a check.log
+            "$@" 2>&1 | tee -a check.log || rc=$?
+            echo "[$name] exit $rc" | tee -a check.log
+            [ "$rc" = 0 ] || { red=1; echo "$name: exit $rc, see check.log" >> build_errors.txt; echo "::error::$name failed"; }
+          }
+          # the files that differ from main; the whole tree when the lint itself changed (ci.yml always checks all)
+          git diff --name-only --diff-filter=d -z "$main_sha" HEAD > "$RUNNER_TEMP/changed"
+          if grep -qz '^tools/name_lint' "$RUNNER_TEMP/changed"; then lint "name lint" python tools/name_lint.py
+          else lint "name lint" xargs -0 -r -n 100 -a "$RUNNER_TEMP/changed" python tools/name_lint.py; fi
+          lint "spdx headers" python tools/spdx_headers.py
+          lint "readme paths" python tools/readme_paths.py
+          lint "i18n files" python tools/i18n_work.py check
+          [ -z "$red" ]
       - name: toolchain
+        id: toolchain
+        if: ${{ !cancelled() && steps.python.outcome == 'success' }}
         shell: bash
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
       - name: system libraries
-        if: runner.os == 'Linux'
+        id: libraries
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' && runner.os == 'Linux' }}
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
       # the dependency cache of the app. Its key hashes the CARGO*/RUST* variables, so RUSTC_WRAPPER is set only
       # after this step. The with-side saves its own key: ci builds no ubuntu app, and its windows key is evicted
       # within the hour by the sccache entries; a key every check restores stays
       - uses: Swatinem/rust-cache@v2
+        id: dependencies
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' && steps.libraries.outcome != 'failure' }}
         with:
           shared-key: test-${{ matrix.os }}-ddc-app
           save-if: ${{ matrix.side == 'with' }}
@@ -185,12 +215,20 @@ jobs:
           cache-on-failure: true
       # workspace crates compiled by any earlier check or main build are fetched, not compiled again
       - uses: mozilla-actions/sccache-action@v0.0.9
+        id: sccache
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
       - name: compile cache
+        id: compile_cache
+        if: ${{ !cancelled() && steps.sccache.outcome == 'success' }}
         shell: bash
         run: |
           echo "SCCACHE_GHA_ENABLED=true" >> "$GITHUB_ENV"
           echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
+          # the server ends after 10 idle minutes and its counters with it; long test runs are idle
+          echo "SCCACHE_IDLE_TIMEOUT=0" >> "$GITHUB_ENV"
       - name: app filter
+        id: setup
+        if: ${{ !cancelled() && steps.compile_cache.outcome == 'success' }}
         shell: bash
         env:
           FILTER: ${{ inputs.app_filter }}
@@ -215,16 +253,8 @@ jobs:
           fi
           echo "app_filter=$app_filter" >> "$GITHUB_ENV"
           echo "app filter: $app_filter"
-      - name: name lint
-        if: matrix.side == 'with'
-        shell: bash
-        run: |
-          # the files that differ from main; the whole tree when the lint itself changed (ci.yml always checks all)
-          git diff --name-only --diff-filter=d -z "$main_sha" HEAD > "$RUNNER_TEMP/changed"
-          if grep -qz '^tools/name_lint' "$RUNNER_TEMP/changed"; then python tools/name_lint.py 2>&1 | tee -a check.log
-          else xargs -0 -r -n 100 python tools/name_lint.py < "$RUNNER_TEMP/changed" 2>&1 | tee -a check.log; fi
       - name: generator tests listed
-        if: matrix.side == 'with' && inputs.list_features != ''
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && matrix.side == 'with' && inputs.list_features != '' }}
         timeout-minutes: 60
         shell: bash
         env:
@@ -235,7 +265,41 @@ jobs:
             f=$(cargo test --locked -p "$c" --features generator --tests -- --list 2>/dev/null | grep -c ': test$') || true
             echo "LIST $c default $d generator $f" | tee -a check.log
           done
+      # the commands of the tests step without running a test: nothing is compiled twice, and a compile error is
+      # red before the first test runs. It stops at the first command that fails; the tests step still runs them all
+      - name: compile first
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        shell: bash
+        env:
+          CARGO_TERM_COLOR: never
+          CRATES: ${{ inputs.crates }}
+        run: |
+          compile() {
+            local rc=0
+            echo "== compile first: $*" | tee -a check.log
+            "$@" 2>&1 | tee compile_first.log || rc=$?
+            # not in the "[name] exit" form, which says that tests have run
+            echo "compile first: exit $rc" | tee -a check.log
+            [ "$rc" != 0 ] || return 0
+            grep -E -A 6 '^error(\[E[0-9]+\])?:' compile_first.log > compile_errors.txt || tail -n 30 compile_first.log > compile_errors.txt
+            echo "compile first: exit $rc: $*" >> build_errors.txt
+            echo "== compile errors"; head -n 200 compile_errors.txt
+            echo "::error::does not compile: $*"
+            { echo "### compile error: $SIDE"; echo; echo '```'; echo "$*"; head -n 100 compile_errors.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+          for p in $pkgs; do
+            case $p in
+              ddc-app|ddc-cli|ddc-web-editor) [ -n "$CRATES" ] || continue ;;
+            esac
+            compile cargo test --no-run --locked -p "$p"
+          done
+          if [ -n "$app_filter" ]; then compile cargo test --no-run --locked -p ddc-app; fi
+          [ "$SIDE" = with ] || exit 0
+          if [ -n "$app_filter" ]; then compile cargo test --no-run --locked -p ddc-app -p ddc-cli
+          else compile cargo check --locked -p ddc-app -p ddc-cli --tests; fi
       - name: tests
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         shell: bash
         env:
           # the log is read by line patterns
@@ -276,16 +340,23 @@ jobs:
             # the filters are words: left unquoted on purpose
             rc=0; python tools/known_tests.py run ddc-app --out . -- --locked -- $app_filter > app_tests.log 2>&1 || rc=$?
             cat app_tests.log >> check.log; echo "[ddc-app filter] exit $rc" >> check.log
-            # a word that names no test (a typo, a renamed test) must not look like a green check
-            skip=
-            grep -E '^test .+ \.\.\. ' app_tests.log > app_names.txt || true
-            for w in $app_filter; do
-              if [ -n "$skip" ]; then skip=; continue; fi
-              case $w in --skip) skip=1; continue ;; -*) continue ;; esac
-              grep -qF -- "$w" app_names.txt || { echo "no test of ddc-app matches the filter '$w'" | tee -a build_errors.txt >> check.log; }
-            done
-            echo "== cargo test --features link: ddc-app $app_filter, ddc-cli publish" >> check.log
-            rc=0; cargo test --locked -p ddc-app --features link --lib -- $app_filter >> check.log 2>&1 || rc=$?; echo "[link app] exit $rc" >> check.log
+            # a word that runs no test (a typo, a renamed test, only ignored tests) must not look like a green
+            # check. After a compile error no test is named at all: that error is the reason, not the filters
+            if [ "$rc" = 0 ] || grep -qE '^running [0-9]+ tests?' app_tests.log; then
+              skip=
+              sed -nE 's/\r$//; /^test .+ \.\.\. ignored/d; s/^test (.+) \.\.\. .*$/\1/p' app_tests.log > app_names.txt
+              for w in $app_filter; do
+                if [ -n "$skip" ]; then skip=; continue; fi
+                case $w in --skip) skip=1; continue ;; -*) continue ;; esac
+                grep -qF -- "$w" app_names.txt && continue
+                hint=
+                if [ -f "crates/app/tests/$w.rs" ]; then hint=" (it is a test file: name its test functions; a file with required-features is not built here)"; fi
+                echo "no test of ddc-app matches the filter '$w'$hint" | tee -a build_errors.txt check.log
+                echo "::error::no test of ddc-app matches the filter '$w'$hint"
+              done
+            fi
+            # link is a default feature of ddc-app, so its link tests ran above; ddc-cli needs it named
+            echo "== cargo test --features link: ddc-cli publish" >> check.log
             rc=0; cargo test --locked -p ddc-cli --features link --test publish >> check.log 2>&1 || rc=$?; echo "[link cli] exit $rc" >> check.log
           fi
           # the side without the fix only runs the same tests, as before
@@ -311,7 +382,7 @@ jobs:
       # the .dwg files of our writer read by an independent open-source reader (dwgread, dwg2dxf),
       # built from a pinned release and only run here as a test tool (nothing of it is linked or shipped)
       - name: independent DWG reader
-        if: matrix.side == 'with' && runner.os == 'Linux' && contains(format(' {0} ', matrix.pkgs), ' ddc-io ')
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && matrix.side == 'with' && runner.os == 'Linux' && contains(format(' {0} ', matrix.pkgs), ' ddc-io ') }}
         shell: bash
         env:
           DWG_READER: "0.13.4"
@@ -335,7 +406,7 @@ jobs:
       # the energy exports of the sample projects: gbXML against the GreenBuildingXML 7.03 schema
       # (pinned commit) with xmllint, the IDF read by EnergyPlus 24.2 (release asset, test tool only)
       - name: independent energy validators
-        if: matrix.side == 'with' && runner.os == 'Linux' && (contains(format(' {0} ', matrix.pkgs), ' ddc-io ') || contains(format(' {0} ', matrix.pkgs), ' ddc-cli '))
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && matrix.side == 'with' && runner.os == 'Linux' && (contains(format(' {0} ', matrix.pkgs), ' ddc-io ') || contains(format(' {0} ', matrix.pkgs), ' ddc-cli ')) }}
         shell: bash
         env:
           GBXML_XSD_COMMIT: 4541f229c2278a83094cafec9c619fddb430a641
@@ -373,7 +444,7 @@ jobs:
       # the .odt documents of our writer checked by the OpenDocument schema validator (a pinned
       # release, run here only as a test tool; nothing of it is linked or shipped)
       - name: independent ODF validator
-        if: matrix.side == 'with' && runner.os == 'Linux' && contains(format(' {0} ', matrix.pkgs), ' ddc-io ')
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && matrix.side == 'with' && runner.os == 'Linux' && contains(format(' {0} ', matrix.pkgs), ' ddc-io ') }}
         shell: bash
         env:
           ODFVALIDATOR: "0.12.0"
@@ -395,7 +466,7 @@ jobs:
           [ "$rc" = 0 ] || echo "independent ODF validator: exit $rc, see check.log" >> build_errors.txt
       # the .glb files of our exporter checked by the Khronos glTF-Validator (Apache-2.0, npm), a test tool only
       - name: glTF validator
-        if: matrix.side == 'with' && runner.os == 'Linux' && contains(format(' {0} ', matrix.pkgs), ' ddc-io ')
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && matrix.side == 'with' && runner.os == 'Linux' && contains(format(' {0} ', matrix.pkgs), ' ddc-io ') }}
         shell: bash
         run: |
           rc=0
