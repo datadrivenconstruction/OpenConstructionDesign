@@ -51,5 +51,6 @@
  "cmd.view.isolate_cat_3d.desc": "Afișează temporar doar categoria elementului selectat în 3D.",
  "cmd.view.reveal_3d.desc": "Readuce în 3D toate categoriile ascunse temporar.",
  "cmd.view.orbit_center.desc": "Tragerea pentru orbitare se rotește în jurul centrului modelului, nu al punctului de sub cursor, astfel încât modelul rămâne în vedere.",
- "cmd.view.orbit_auto.desc": "Camera înconjoară singură modelul, pentru prezentări. Rulați din nou pentru a opri."
+ "cmd.view.orbit_auto.desc": "Camera înconjoară singură modelul, pentru prezentări. Rulați din nou pentru a opri.",
+ "cmd.view.services_3d.desc": "Arată instalațiile în culorile sistemelor lor și clădirea din jur ca o umbră palidă; mobilierul este ascuns. Rulați din nou pentru a reveni."
 }

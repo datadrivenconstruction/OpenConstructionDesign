@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Gloed rond hooglichten",
  "v3d.render.quality": "Kwaliteit",
  "v3d.render.fast": "Snel",
- "v3d.render.high": "Hoog"
+ "v3d.render.high": "Hoog",
+ "cmd.view.services_3d": "Installaties in 3D",
+ "v3d.focus.imported": "Geïmporteerde installaties"
 }

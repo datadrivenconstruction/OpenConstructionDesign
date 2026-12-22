@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Glow around highlights",
  "v3d.render.quality": "Quality",
  "v3d.render.fast": "Fast",
- "v3d.render.high": "High"
+ "v3d.render.high": "High",
+ "cmd.view.services_3d": "Building services in 3D",
+ "v3d.focus.imported": "Imported services"
 }

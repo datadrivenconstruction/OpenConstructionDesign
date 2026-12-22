@@ -79,5 +79,7 @@
  "v3d.render.bloom": "高光周围的辉光",
  "v3d.render.quality": "质量",
  "v3d.render.fast": "快速",
- "v3d.render.high": "高"
+ "v3d.render.high": "高",
+ "cmd.view.services_3d": "在三维中查看机电系统",
+ "v3d.focus.imported": "导入的机电系统"
 }

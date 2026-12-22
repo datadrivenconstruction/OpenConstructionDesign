@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Leuchten um Glanzlichter",
  "v3d.render.quality": "Qualität",
  "v3d.render.fast": "Schnell",
- "v3d.render.high": "Hoch"
+ "v3d.render.high": "Hoch",
+ "cmd.view.services_3d": "Haustechnik in 3D",
+ "v3d.focus.imported": "Importierte Haustechnik"
 }

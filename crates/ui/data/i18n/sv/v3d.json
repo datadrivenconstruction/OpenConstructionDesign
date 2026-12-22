@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Glöd kring högdagrar",
  "v3d.render.quality": "Kvalitet",
  "v3d.render.fast": "Snabb",
- "v3d.render.high": "Hög"
+ "v3d.render.high": "Hög",
+ "cmd.view.services_3d": "Installationer i 3D",
+ "v3d.focus.imported": "Importerade installationer"
 }

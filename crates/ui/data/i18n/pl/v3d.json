@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Poświata wokół odblasków",
  "v3d.render.quality": "Jakość",
  "v3d.render.fast": "Szybka",
- "v3d.render.high": "Wysoka"
+ "v3d.render.high": "Wysoka",
+ "cmd.view.services_3d": "Instalacje w 3D",
+ "v3d.focus.imported": "Zaimportowane instalacje"
 }

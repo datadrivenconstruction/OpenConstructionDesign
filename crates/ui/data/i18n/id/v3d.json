@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Pendar di sekitar kilau",
  "v3d.render.quality": "Kualitas",
  "v3d.render.fast": "Cepat",
- "v3d.render.high": "Tinggi"
+ "v3d.render.high": "Tinggi",
+ "cmd.view.services_3d": "Instalasi bangunan di 3D",
+ "v3d.focus.imported": "Instalasi yang diimpor"
 }

@@ -51,5 +51,6 @@
  "cmd.view.isolate_cat_3d.desc": "Näitab ajutiselt 3D-s ainult valitud elemendi kategooriat.",
  "cmd.view.reveal_3d.desc": "Toob 3D-s tagasi kõik ajutiselt peidetud kategooriad.",
  "cmd.view.orbit_center.desc": "Orbiidi lohistamine pöörab mudeli keskpunkti ümber kursori all oleva punkti asemel, nii jääb mudel vaatesse.",
- "cmd.view.orbit_auto.desc": "Kaamera tiirleb mudeli ümber ise, esitluste jaoks. Käivita uuesti, et peatada."
+ "cmd.view.orbit_auto.desc": "Kaamera tiirleb mudeli ümber ise, esitluste jaoks. Käivita uuesti, et peatada.",
+ "cmd.view.services_3d.desc": "Näitab hoone tehnosüsteeme nende süsteemide värvides ja hoonet nende ümber kahvatu varjuna; mööbel on peidetud. Tagasiminekuks käivitage uuesti."
 }

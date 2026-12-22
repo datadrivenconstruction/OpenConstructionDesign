@@ -4,12 +4,13 @@
 //! the selection or the point under the cursor, smooth transitions, perspective/ortho, walk
 //! and fly (WASD), the section box (handles, numbers, to selection, to level) with section
 //! fills by material, visual styles, category rules (visibility, transparency), temporary
-//! hide/isolate of categories, saved 3D views (`view_def` + `prop`, see ddc-model).
+//! hide/isolate/focus of categories, saved 3D views (`view_def` + `prop`, see ddc-model).
 //! State is [`Nav`] in the `Viewport`; [`sync`] decorates the scene after the base build.
 
 pub mod boxdrag;
 pub mod cube;
 pub mod empty;
+pub mod focus;
 pub mod index_job;
 pub mod overlay;
 pub mod perf_overlay;
@@ -74,11 +75,13 @@ impl Default for CatRule {
     }
 }
 
-/// Temporary hiding or isolation of categories (3D only, not saved in the view).
+/// Temporary hiding, isolation or focus of categories (3D only, not saved in the view).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TempCats {
     Hide(BTreeSet<String>),
     Isolate(BTreeSet<String>),
+    /// These solid, the rest of the model a pale ghost (`focus`).
+    Focus(BTreeSet<String>),
 }
 
 /// Walk (horizontal) or fly (along the view direction); speed multiplier.
@@ -136,6 +139,9 @@ pub const LABEL_KEYS: &[&str] = &[
     "v3d.proj.to_ortho",
     "v3d.proj.to_persp",
     "v3d.temp.show_all",
+    "cmd.view.services_3d",
+    "find_replace.all_levels",
+    "mep.browser.empty",
     "v3d.box.title",
     "v3d.box.min",
     "v3d.box.max",
@@ -244,6 +250,9 @@ pub struct Nav {
     /// Categories hidden by view graphics overrides (VV).
     pub gfx_hidden: Vec<String>,
     pub temp: Option<TempCats>,
+    /// What a focus gives back on leaving; `None` outside one.
+    pub focus: Option<focus::Before>,
+    pub focus_info: focus::Info,
     /// Click on the empty-state card, run in `sync`.
     pub empty_act: Option<empty::Act>,
     /// A model job or the 3D build runs: `Some(percent)`, `Some(None)` when no amount is known.
@@ -303,6 +312,8 @@ impl Default for Nav {
             rules: BTreeMap::new(),
             gfx_hidden: vec![],
             temp: None,
+            focus: None,
+            focus_info: Default::default(),
             empty_act: None,
             loading: None,
             walk: None,
@@ -342,19 +353,32 @@ impl Nav {
 
     /// Effect quality taking the style into account: shadows and shading apply only to the shaded style.
     pub fn quality(&self, q: Quality) -> Quality {
-        if self.style.effects() {
+        if !focus::is_on(self) && self.style.effects() {
             q
         } else {
             Quality::Off
         }
     }
 
+    /// The style on screen: a focus has its own, the chosen one comes back after it.
+    pub fn drawn_style(&self) -> VisualStyle {
+        if focus::is_on(self) {
+            VisualStyle::ShadedEdges
+        } else {
+            self.style
+        }
+    }
+
+    /// The view's own rule for a category, whatever temporary mode is on.
+    fn rule_visible(&self, cat: &str) -> bool {
+        self.rules.get(cat).is_none_or(|r| r.visible) && !self.gfx_hidden.iter().any(|c| c == cat)
+    }
+
     /// Whether a category is visible (view rule and temporary mode).
     pub fn cat_visible(&self, cat: &str) -> bool {
-        let rule = self.rules.get(cat).is_none_or(|r| r.visible)
-            && !self.gfx_hidden.iter().any(|c| c == cat);
-        rule && match &self.temp {
-            None => true,
+        let focused = matches!(&self.temp, Some(TempCats::Focus(k)) if k.contains(cat));
+        focused || self.rule_visible(cat) && match &self.temp {
+            None | Some(TempCats::Focus(_)) => true,
             Some(TempCats::Hide(h)) => !h.contains(cat),
             Some(TempCats::Isolate(k)) => k.contains(cat),
         }
@@ -367,10 +391,17 @@ impl Nav {
     /// Category coverage by index (`scene::cat_index`) for the frame uniform: view rule and
     /// temporary mode without rebuilding the scene.
     pub fn coverage_table(&self) -> [f32; 16] {
+        if let Some(TempCats::Focus(keep)) = &self.temp {
+            return focus::coverage(self, keep);
+        }
         let mut t = [1.0; 16];
         for (i, c) in CATS.iter().enumerate() {
             t[i + 1] = ddc_render::style::coverage(self.cat_visible(c), self.cat_transparency(c));
         }
+        // both are "other" to the rules
+        let other = t[scene::cat_index("other") as usize];
+        t[focus::CAT_EQUIPMENT as usize] = other;
+        t[focus::CAT_SMALL as usize] = other;
         t
     }
 
@@ -714,10 +745,14 @@ pub fn sync(app: &mut EditorApp, rs: Option<&RenderState>, t: &crate::ui_kit::To
             if let Some((p, _)) = &mut app.view.nav.home {
                 p.target.z -= dz;
             }
+            if let Some(f) = &mut app.view.nav.focus {
+                f.shift(dz);
+            }
             app.view.nav.anim = None;
         }
     }
     app.view.nav.elevation = Some(e);
+    focus::refresh(app);
     crate::pointcloud::set_scene_z0(e);
     for a in std::mem::take(&mut app.view.nav.pending) {
         saved::apply(app, a);
@@ -751,6 +786,7 @@ fn msg(a: &mut EditorApp, key: &str) {
 }
 
 fn style(a: &mut EditorApp, s: VisualStyle) {
+    focus::leave(&mut a.view);
     a.view.nav.style = s;
     a.view3d = true;
 }
@@ -909,6 +945,7 @@ fn h_hide_cat(a: &mut EditorApp) {
     if c.is_empty() {
         return msg(a, "v3d.msg.no_sel");
     }
+    focus::leave(&mut a.view);
     a.view.nav.temp = Some(match a.view.nav.temp.take() {
         Some(TempCats::Hide(mut h)) => {
             h.extend(c);
@@ -923,9 +960,19 @@ fn h_isolate_cat(a: &mut EditorApp) {
     if c.is_empty() {
         return msg(a, "v3d.msg.no_sel");
     }
+    focus::leave(&mut a.view);
     a.view.nav.temp = Some(TempCats::Isolate(c));
 }
+/// The building services alone in colour; run again to go back.
+fn h_services(a: &mut EditorApp) {
+    if focus::is_on(&a.view.nav) {
+        return focus::leave(&mut a.view);
+    }
+    focus::enter(&mut a.view, focus::services());
+    a.view3d = true;
+}
 fn h_reveal(a: &mut EditorApp) {
+    focus::leave(&mut a.view);
     a.view.nav.temp = None;
     a.view.nav.set_view_hidden(HashSet::new());
 }
@@ -955,6 +1002,7 @@ pub fn register(a: &mut EditorApp) {
         ("view.hide_cat_3d", h_hide_cat),
         ("view.isolate_cat_3d", h_isolate_cat),
         ("view.reveal_3d", h_reveal),
+        ("view.services_3d", h_services),
     ];
     for (id, h) in list {
         a.register_command(id, *h);
