@@ -670,6 +670,16 @@ mod tests {
         let points = vec![(-5.0, -5.0, 0.0), (9.0, -5.0, 0.0), (9.0, 9.0, 1.0), (-5.0, 9.0, 1.0)];
         let spec = ddc_model::TopoSpec { name: format!("{} Munich", crate::site_ctx::MAP_TERRAIN), thickness: 1.0, material: "earth".into(), points, ..Default::default() };
         ed.model.add_toposolid(&spec).unwrap();
+        // objects, vertices and triangles a 3MF of this model holds: equal positions of a part are one vertex
+        let (set, _) = mesh_set(&mut ed, "room", None).unwrap();
+        let (_, r) = ddc_io::threemf::write(&set, &Default::default()).unwrap();
+        let distinct = |p: &ddc_io::meshx::Part| p.positions.iter().map(|q| q.map(|c| (c + 0.0).to_bits())).collect::<HashSet<_>>().len();
+        let want_3mf = [
+            set.parts.len(),
+            set.parts.iter().map(distinct).sum(),
+            set.triangle_count() - r.parts.iter().map(|c| c.degenerate).sum::<usize>(),
+        ];
+        assert!(set.parts.len() > 4 && want_3mf.iter().all(|n| *n > 0), "{want_3mf:?}");
         for fmt in all {
             let p = written(&mut ed, "ground", fmt);
             let file = std::fs::read(&p).unwrap();
@@ -694,14 +704,15 @@ mod tests {
                     Fmt::ThreeMf => {
                         let s = model_3mf(b);
                         assert!(s.contains("<metadata name=\"Copyright\">Elevation: "));
+                        assert_eq!(["<object ", "<vertex ", "<triangle "].map(|t| s.matches(t).count()), want_3mf);
                         s
                     }
                     _ => String::from_utf8(b).unwrap(),
                 };
                 assert!(t.contains("Copernicus EU-DEM"), "{fmt:?} {}", &t[..t.len().min(300)]);
             }
-            if fmt != Fmt::Step {
-                // the files still read back
+            if matches!(fmt, Fmt::Stl | Fmt::Obj) {
+                // the files still read back; 3MF has no reader, its content is counted above
                 ddc_io::meshx::read_file(&p, None).unwrap();
             }
         }
