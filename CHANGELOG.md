@@ -3,9 +3,7 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
-## 2.1.0 (Unreleased)
-
-## 2.0.9 (2026-12-21)
+## 2.1.0 (2026-12-22)
 
 ### Site and surroundings
 - Show on map: type an address or coordinates in the Site window, and the ground heights, a picture of the ground and the neighbouring buildings and roads are loaded into the model. The data comes from OpenStreetMap and open elevation tiles, only when you press the button; it is kept on your computer and can be used again offline. The sources are named in plan and 3D views, on sheets and in IFC, DXF and glTF files.
@@ -24,6 +22,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Versions: a version can carry a name and a message, and a new project can branch off it. A comparison shows changed quantities and costs, draws the differences in 3D and saves a report as XLSX or PDF.
 
 ### Structure and energy
+- The assistant says in its answers about structural runs and heating loads whether an engineer has checked the result.
 - Run modal analysis: natural periods, shares of the mass in motion and moving mode shapes of the frame in 3D. The masses come from the members and the permanent load cases. **A qualified engineer has to check the result.**
 - An engineer can mark structural runs and heating loads as checked, with a name. The mark falls when the result changes, and it stands in reports and IFC.
 - The energy model can be saved as gbXML and EnergyPlus IDF. Values the model does not have, such as the U-value of a window, are not guessed: the program lists what to enter, and the IDF file is not written until it is there.
@@ -40,6 +39,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Text in PDF files and sheet pictures is shaped properly for Arabic, Bengali, Devanagari, Hebrew and Thai, with ligatures and in the right order; copied text keeps its letters. Table columns have one alignment each.
 
 ### AI generation
+- The assistant places an attached picture (PNG or JPG) or a scanned PDF page under the plan at a known scale.
 - Floor plans can be made from a list of rooms with sizes.
 - Furniture and devices are placed by what is around them: against a wall, facing a door, around a table, in rows. Two things in one place are refused, and the answer names the free spot.
 - What the AI builds is checked for elements without thickness, openings outside their wall, storeys at one height and walls on top of each other, and the AI gets the errors back to repair them. It stops when repairs bring nothing new.
@@ -47,6 +47,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A benchmark with 50 building tasks and its scoring is in the repository (`bench/t2b`). It was run on recorded answers only, not on a live model.
 
 ### IFC
+- A file imported again gives the same slab and roof outlines and the same export.
 - Families are written as exact extrusions, revolutions and swept bodies where they have such a form. The rest stays faceted.
 - Import keeps the class, type and material of elements that have only a body, and IFC4X3 roads, bridges, railways and marine facilities with their parts.
 - Exporting large models is faster: rooms, openings and wall flags are read once per storey, not once per element.
@@ -72,6 +73,13 @@ What changed in each release, newest first. Downloads and the notes of every rel
 ### For developers
 - A Python package in the folder `python/` gives scripts and notebooks the same commands as the assistant; `ddc tool serve` runs them without a window. It is installed from the repository.
 - `ddc replay` applies the edit journal of one project to another.
+
+### Drawings
+- Families cut by a plan or section show their parts filled and hatched by material.
+- Schedules on sheets keep one row per element, print their totals as a footer and sort numbers in their natural order.
+
+### Checking
+- IDS reports in PDF keep every line inside the margins, and issues made from results are written in the program's language.
 
 ### Known limits
 - The response to earthquakes is calculated only when the project states the spectrum values. Values of the countries' norms are not included.

@@ -1,6 +1,9 @@
 # Novedades
 
-## 2.0.9
+## 2.1.0
+- Familias en sección: Las familias cortadas por una planta o sección muestran sus partes rellenas y con el sombreado de su material.
+- Tablas en planos: Una fila por elemento, los totales al pie y los números en su orden natural.
+- Escaneos bajo la planta: El asistente coloca una imagen adjunta o una página PDF escaneada bajo la planta a una escala conocida.
 - Mostrar en el mapa: Escriba una dirección en la ventana Emplazamiento y se cargan las alturas del suelo y los edificios y calles vecinos desde OpenStreetMap y datos abiertos de elevación. Se pueden medir las distancias a los vecinos y las horas de sol. Las fuentes figuran en vistas, hojas y exportaciones.
 - Piezas desde archivos: Las piezas STEP, glTF y OBJ se cargan como familia, con progreso y Cancelar, y un tipo de una familia se puede guardar como GLB o STEP.
 - Comprobaciones IDS: Los requisitos se editan en la pestaña Revisiones; los resultados se guardan como informe o se convierten en incidencias.

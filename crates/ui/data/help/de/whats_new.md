@@ -1,6 +1,9 @@
 # Neuigkeiten
 
-## 2.0.9
+## 2.1.0
+- Familien im Schnitt: Familien, die ein Grundriss oder Schnitt schneidet, zeigen ihre Teile gefüllt und nach Material schraffiert.
+- Listen auf Blättern: Eine Zeile je Bauteil, Summen als Fußzeile und Nummern in natürlicher Reihenfolge.
+- Scans unter dem Grundriss: Der Assistent legt ein angehängtes Bild oder eine gescannte PDF-Seite in bekanntem Maßstab unter den Grundriss.
 - Auf der Karte zeigen: Geben Sie im Fenster Grundstück eine Adresse ein; Geländehöhen sowie benachbarte Gebäude und Straßen werden aus OpenStreetMap und offenen Höhendaten geladen. Abstände zu Nachbarn und Sonnenstunden lassen sich messen. Die Quellen stehen in Ansichten, auf Blättern und in Exporten.
 - Teile aus Dateien: STEP-, glTF- und OBJ-Teile werden mit Fortschritt und Abbrechen als Familie geladen, und ein Typ einer Familie lässt sich als GLB oder STEP speichern.
 - IDS-Prüfungen: Anforderungen lassen sich in der Registerkarte Prüfungen bearbeiten; Ergebnisse werden als Bericht gespeichert oder zu Issues gemacht.

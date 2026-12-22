@@ -1,6 +1,9 @@
 # What's new
 
-## 2.0.9
+## 2.1.0
+- Families in sections: Families cut by a plan or section show their parts filled and hatched by material.
+- Schedules on sheets: One row per element, totals as a footer, and numbers in their natural order.
+- Scans under the plan: The assistant places an attached picture or a scanned PDF page under the plan at a known scale.
 - Show on map: Type an address in the Site window, and the ground heights and the neighbouring buildings and roads are loaded from OpenStreetMap and open elevation data. Distances to neighbours and sunlit hours can be measured. The sources are named in views, sheets and exports.
 - Parts from files: STEP, glTF and OBJ parts load as a family with progress and Cancel, and one type of a family can be saved as GLB or STEP.
 - IDS checks: Requirements can be edited in the Checks tab; results are saved as a report or turned into issues.
