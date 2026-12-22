@@ -33,6 +33,8 @@
  "v3d.box.min": "Von (X, Y, Z)",
  "v3d.box.max": "Bis (X, Y, Z)",
  "v3d.box.caps": "Schnittflächen füllen",
+ "v3d.caps.unfilled": "Im Schnitt nicht gefüllt: {n}",
+ "v3d.caps.unfilled_tip": "Elemente auswählen, deren Schnittfläche nicht gefüllt werden konnte",
  "v3d.box.sel": "Von Auswahl",
  "v3d.box.off": "Ausschalten",
  "v3d.box.level": "Schnitt oberhalb Geschoss",

@@ -33,6 +33,8 @@
  "v3d.box.min": "Dari (X, Y, Z)",
  "v3d.box.max": "Ke (X, Y, Z)",
  "v3d.box.caps": "Isi potongan",
+ "v3d.caps.unfilled": "Tidak terisi pada potongan: {n}",
+ "v3d.caps.unfilled_tip": "Pilih elemen yang potongannya tidak dapat diisi",
  "v3d.box.sel": "Dari pilihan",
  "v3d.box.off": "Matikan",
  "v3d.box.level": "Potong di atas level",

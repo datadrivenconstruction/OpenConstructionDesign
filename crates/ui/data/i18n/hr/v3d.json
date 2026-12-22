@@ -33,6 +33,8 @@
  "v3d.box.min": "Od (X, Y, Z)",
  "v3d.box.max": "Do (X, Y, Z)",
  "v3d.box.caps": "Ispuni presjeke",
+ "v3d.caps.unfilled": "Neispunjeno u presjeku: {n}",
+ "v3d.caps.unfilled_tip": "Odaberi elemente čiji se presjek nije mogao ispuniti",
  "v3d.box.sel": "Iz odabira",
  "v3d.box.off": "Isključi",
  "v3d.box.level": "Presijeci iznad razine",

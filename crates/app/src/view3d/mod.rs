@@ -11,6 +11,7 @@ pub mod boxdrag;
 pub mod cube;
 #[cfg(test)]
 mod cut_tests;
+pub(crate) mod cutlines;
 pub mod empty;
 pub mod free_plane;
 pub mod index_job;

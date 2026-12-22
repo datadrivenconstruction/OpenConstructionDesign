@@ -33,6 +33,8 @@
  "v3d.box.min": "Od (X, Y, Z)",
  "v3d.box.max": "Do (X, Y, Z)",
  "v3d.box.caps": "Vyplnit řezy",
+ "v3d.caps.unfilled": "Nevyplněno v řezu: {n}",
+ "v3d.caps.unfilled_tip": "Vybrat prvky, jejichž řez se nepodařilo vyplnit",
  "v3d.box.sel": "Z výběru",
  "v3d.box.off": "Vypnout",
  "v3d.box.level": "Řez nad podlažím",

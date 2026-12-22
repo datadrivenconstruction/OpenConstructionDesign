@@ -32,6 +32,10 @@ const CREASE_CACHE_MIN_TRIS: usize = 24;
 static CREASES: Mutex<Option<Creases>> = Mutex::new(None);
 
 pub(crate) fn crease_cached(m: &SceneMesh, out: &mut Vec<Vertex>) {
+    // a section fill has no edges of its own: its contour is in `Scene::cut_lines`
+    if crate::style::is_cap(m.tag) {
+        return;
+    }
     if m.triangles.len() < CREASE_CACHE_MIN_TRIS {
         crease_vertices(m, out);
         return;
@@ -335,6 +339,20 @@ mod tests {
             positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
             triangles: vec![[0, 1, 2]],
         })
+    }
+
+    /// The triangles of a section fill draw no lines: the contour comes from the scene.
+    #[test]
+    fn a_section_fill_has_no_triangle_edges() {
+        let cap = SceneMesh {
+            element: 3,
+            tag: crate::style::cap_tag([9, 9, 9]),
+            positions: vec![[0.0, 0.0, 1.0], [1.0, 0.0, 1.0], [0.0, 1.0, 1.0]],
+            triangles: vec![[0, 1, 2]],
+        };
+        let mut v = vec![];
+        crease_cached(&cap, &mut v);
+        assert!(v.is_empty());
     }
 
     /// Terrain of n×n quads: many creases, the fingerprint depends on `seed`.

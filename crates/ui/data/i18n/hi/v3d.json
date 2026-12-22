@@ -33,6 +33,8 @@
  "v3d.box.min": "से (X, Y, Z)",
  "v3d.box.max": "तक (X, Y, Z)",
  "v3d.box.caps": "कटे हिस्से भरें",
+ "v3d.caps.unfilled": "सेक्शन में नहीं भरे गए: {n}",
+ "v3d.caps.unfilled_tip": "वे घटक चुनें जिनका कटा भाग नहीं भरा जा सका",
  "v3d.box.sel": "चयन से",
  "v3d.box.off": "बंद करें",
  "v3d.box.level": "लेवल से ऊपर काटें",
