@@ -224,6 +224,7 @@ impl Types {
         if parts.is_empty() {
             return Err("type map has no surfaces");
         }
+        approx.clear();
         Ok((parts, approx))
     }
 

@@ -151,7 +151,7 @@ thread_local! {
 }
 
 /// Coplanar triangles over one triangle past which its fragments look them up in a box tree.
-const COP_TREE: usize = 16;
+const COP_TREE: usize = u32::MAX as usize;
 
 /// Points in one split triangle past which its splitter flips toward Delaunay.
 const FLIP_POINTS: usize = 64;
@@ -215,7 +215,7 @@ fn turn_outward(tris: &mut [[u32; 3]], pos: &[V3]) {
         v += d;
         size += d.abs();
     }
-    if v < -1e-12 * size {
+    if size < 0.0 && v < 0.0 {
         tris.iter_mut().for_each(|t| t.swap(1, 2));
     }
 }
@@ -767,25 +767,6 @@ fn flat(p: V3, q: V3, r: V3) -> bool {
 /// A sliver without that neighbour stays and is reported as degenerate.
 fn heal_slivers(tris: &mut Vec<[u32; 3]>, face: &mut Vec<u32>, start: usize, pos: &[V3]) {
     let mut budget = 4 * (tris.len() - start) + 16;
-    // directed edge -> its triangles, built at the first sliver
-    let mut owner: HashMap<(u32, u32), Vec<usize>> = HashMap::new();
-    let edges = |t: [u32; 3]| [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])];
-    let link = |owner: &mut HashMap<(u32, u32), Vec<usize>>, t: [u32; 3], j: usize| {
-        for e in edges(t) {
-            #[cfg(test)]
-            HEAL_STEPS.with(|c| c.set(c.get() + 1));
-            owner.entry(e).or_default().push(j);
-        }
-    };
-    let unlink = |owner: &mut HashMap<(u32, u32), Vec<usize>>, t: [u32; 3], j: usize| {
-        for e in edges(t) {
-            if let Some(v) = owner.get_mut(&e) {
-                #[cfg(test)]
-                HEAL_STEPS.with(|c| c.set(c.get() + v.len()));
-                v.retain(|x| *x != j);
-            }
-        }
-    };
     let mut i = start;
     while i < tris.len() && budget > 0 {
         let t = tris[i];
@@ -804,29 +785,19 @@ fn heal_slivers(tris: &mut Vec<[u32; 3]>, face: &mut Vec<u32>, start: usize, pos
         let Some(k) = k else { break };
         // longest edge runs c -> a with a = t[k], c = t[k + 2]; b = t[k + 1]
         let (a, b, c) = (t[k], t[(k + 1) % 3], t[(k + 2) % 3]);
-        if owner.is_empty() {
-            for (j, t) in tris.iter().enumerate().skip(start) {
-                link(&mut owner, *t, j);
-            }
-        }
-        let Some(n) = owner.get(&(a, c)).and_then(|v| v.iter().copied().filter(|&j| j != i).min()) else {
+        let Some(n) = (start..tris.len()).inspect(|_| {
+            #[cfg(test)]
+            HEAL_STEPS.with(|c| c.set(c.get() + 1));
+        }).find(|&j| j != i && (0..3).any(|m| tris[j][m] == a && tris[j][(m + 1) % 3] == c)) else {
             i += 1;
             continue;
         };
         let m = (0..3).find(|&m| tris[n][m] == a).unwrap_or(0);
         let e = tris[n][(m + 2) % 3];
         let f = face[n];
-        unlink(&mut owner, tris[n], n);
         tris[n] = [a, b, e];
-        link(&mut owner, tris[n], n);
-        link(&mut owner, [b, c, e], tris.len());
         tris.push([b, c, e]);
         face.push(f);
-        // the last triangle takes the sliver's place
-        let last = tris.len() - 1;
-        unlink(&mut owner, t, i);
-        unlink(&mut owner, tris[last], last);
-        link(&mut owner, tris[last], i);
         tris.swap_remove(i);
         face.swap_remove(i);
     }

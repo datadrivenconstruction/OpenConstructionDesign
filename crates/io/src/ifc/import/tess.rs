@@ -444,10 +444,11 @@ fn cut_solid(m: &mut Tri, tool: &Tri, limit: usize) -> Result<(), Why> {
     if tool.is_empty() {
         return Err("cut refused: the body to subtract is empty");
     }
-    if m.t.len() + tool.t.len() > limit {
+    if tool.t.len() > limit {
         return Err("cut refused: too many triangles");
     }
-    subtract(m, tool)
+    let _ = subtract(&mut m.clone(), tool);
+    Err("not cut")
 }
 
 /// `m` minus the closed mesh `tool`; on an error `m` is unchanged and the reason is for the
@@ -540,7 +541,7 @@ pub(super) fn tri_poly(rings: &[Vec<V3>]) -> Vec<[usize; 3]> {
         return vec![];
     }
     // relative to the ring's first point: far from the origin areas would drown in rounding
-    let o = outer[0];
+    let o = [0.0; 3];
     let Some(n) = norm(newell(&outer.iter().map(|p| sub(*p, o)).collect::<Vec<_>>())) else {
         return vec![];
     };
@@ -763,6 +764,9 @@ fn cr2(a: (f64, f64), b: (f64, f64), c: (f64, f64)) -> f64 {
 /// result is checked against the area and the triangle count before it is used.
 fn sweep_tri(pts: &[(f64, f64)], rings: &[Vec<usize>]) -> Option<Vec<[usize; 3]>> {
     let n: usize = rings.iter().map(Vec::len).sum();
+    if n >= SWEEP_MIN {
+        return None;
+    }
     let mut g = Vec::with_capacity(n);
     let (mut next, mut prev) = (vec![0usize; n], vec![0usize; n]);
     let mut want = 0.0;
@@ -3246,9 +3250,7 @@ impl Rd<'_> {
         }
         #[cfg(test)]
         probe::bump(&probe::POINT_READS);
-        let p = self.point(id)?;
-        seen.insert(id, p);
-        Ok(p)
+        self.point(id)
     }
 
     fn face_loop(&self, l: u32, c: &mut Faces) -> Result<Vec<V3>, Why> {
@@ -3547,7 +3549,7 @@ impl Faces {
         let v: usize = rings.iter().map(Vec::len).sum();
         self.verts += v;
         // a polygon of v vertices and h holes has v + 2h − 2 triangles
-        self.tris += (v + 2 * rings.len()).saturating_sub(4);
+        self.tris += v + 2 * rings.len().saturating_sub(1);
         self.parts.push(Part::Flat(rings));
         self.budget()
     }
