@@ -20,7 +20,7 @@ const POST_MAX: f64 = 0.6;
 
 /// A see-through body that stands for a space, not for glass: no part of a ghosted building.
 pub(super) fn volume_tag(rgb: [u8; 3]) -> u32 {
-    ddc_render::renderer::with_cat(ddc_render::tag_rgb(rgb, true), crate::view3d::focus::CAT_SMALL)
+    ddc_render::renderer::with_cat(ddc_render::tag_rgb(rgb, true), crate::view3d::focus::CAT_VOLUME)
 }
 
 pub(super) fn pads(ed: &Editor, level: i64) -> Vec<Part> {
@@ -126,11 +126,12 @@ mod tests {
         assert_eq!(pads(&ed, ed.level).len(), ed.rooms.len());
     }
 
-    #[test]
-    fn room_and_shaft_volumes_stay_out_of_the_services_view() {
-        use crate::view3d::focus;
+    /// A room with a separator across it and a shaft: the drawn bodies that stand for a space.
+    fn volumes() -> Vec<Part> {
         let mut ed = boxed_room();
         ed.rooms3d_pref = true;
+        let level = ed.level;
+        ed.model.add_room_sep(&ddc_model::SepSpec { level, a: (4.0, 0.0), b: (4.0, 4.0) }).unwrap();
         let top = ed.model.add_level("Top", 3.0).unwrap();
         ed.model
             .add_shaft(&ddc_model::ShaftSpec {
@@ -144,11 +145,46 @@ mod tests {
         ed.reload().unwrap();
         let shafts = super::super::zone_shaft3d::shafts(&ed, ed.level);
         assert_eq!(shafts.len(), 1);
+        let seps = seps(&ed, ed.level);
+        assert!(!seps.is_empty());
+        let mut out = pads(&ed, ed.level);
+        assert!(!out.is_empty());
+        out.extend(seps);
+        out.extend(shafts);
+        out
+    }
+
+    #[test]
+    fn hiding_other_leaves_room_and_shaft_volumes() {
+        use crate::view3d::{focus, scene::cat_index, CatRule, Nav, TempCats};
+        let all = volumes();
+        let hidden = |set: &dyn Fn(&mut Nav)| {
+            let mut v = crate::viewport::Viewport::new();
+            set(&mut v.nav);
+            let t = v.nav.coverage_table();
+            assert!(t[cat_index("other") as usize] < 1.0);
+            for p in &all {
+                let cat = (p.tag >> 24) & 15;
+                assert_eq!(cat, u32::from(focus::CAT_VOLUME), "{:?}", p.target);
+                assert_eq!(t[cat as usize], 1.0, "{:?}", p.target);
+            }
+        };
+        hidden(&|n: &mut Nav| drop(n.rules.insert("other".into(), CatRule { visible: false, transparency: 0 })));
+        hidden(&|n: &mut Nav| drop(n.rules.insert("other".into(), CatRule { visible: true, transparency: 50 })));
+        hidden(&|n: &mut Nav| n.temp = Some(TempCats::Hide(["other".to_string()].into())));
+        hidden(&|n: &mut Nav| n.temp = Some(TempCats::Isolate(["wall".to_string()].into())));
+        assert_eq!(crate::view3d::scene::cat_name(focus::CAT_VOLUME), None);
+    }
+
+    #[test]
+    fn room_and_shaft_volumes_stay_out_of_the_services_view() {
+        use crate::view3d::focus;
+        let all = volumes();
         let mut v = crate::viewport::Viewport::new();
         let plain = v.nav.coverage_table();
         focus::enter(&mut v, focus::services());
         let t = v.nav.coverage_table();
-        for p in pads(&ed, ed.level).iter().chain(&shafts) {
+        for p in &all {
             assert!(ddc_render::scene::is_translucent(p.tag));
             let cat = ((p.tag >> 24) & 15) as usize;
             assert_eq!((plain[cat], t[cat]), (1.0, 0.0), "{:?}", p.target);
