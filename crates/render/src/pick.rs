@@ -53,8 +53,8 @@ pub fn ray_aabb(r: &Ray, b: &Aabb) -> Option<f32> {
     (tmax >= tmin).then_some(tmin)
 }
 
-/// Entry into the box widened by the rounding of the ray and box coordinates, for pruning only: the
-/// exact entry can round to behind a hit on the box face, and an equally near hit would be skipped.
+/// Entry into the box widened for coordinate rounding, for pruning only: the exact entry can round to
+/// behind a hit on the box face. An empirical margin: below about 0.01 rad of grazing `t` can be off by more.
 fn ray_aabb_loose(r: &Ray, b: &Aabb) -> Option<f32> {
     let far = r.origin.abs().max(b.min.abs()).max(b.max.abs());
     let e = Vec3::splat(1e-5 * (1.0 + far.max_element()));
@@ -69,6 +69,8 @@ fn ray_aabb_loose(r: &Ray, b: &Aabb) -> Option<f32> {
 
 /// Meshes with fewer triangles are scanned directly: a BVH does not pay off.
 pub const BVH_MIN_TRIS: usize = 32;
+/// Meshes from this size on are worth building off the frame thread ([`claim_big_trees`]).
+pub const BACKGROUND_TRIS: usize = 50_000;
 
 /// Corners of a triangle, or None when an index is out of range.
 fn tri_pts(m: &SceneMesh, tri: [u32; 3]) -> Option<[Vec3; 3]> {
@@ -84,13 +86,22 @@ pub fn closest_tri_linear(
     limit: f32,
     keep: &dyn Fn(f32) -> bool,
 ) -> Option<(usize, f32)> {
+    scan(m, r, limit, &|_, t| keep(t))
+}
+
+fn scan(
+    m: &SceneMesh,
+    r: &Ray,
+    limit: f32,
+    keep: &dyn Fn(usize, f32) -> bool,
+) -> Option<(usize, f32)> {
     let mut best: Option<(usize, f32)> = None;
     for (ti, tri) in m.triangles.iter().enumerate() {
         let Some([a, b, c]) = tri_pts(m, *tri) else {
             continue;
         };
         if let Some(t) = ray_triangle(r, a, b, c) {
-            if t <= limit && best.is_none_or(|x| t < x.1) && keep(t) {
+            if t <= limit && best.is_none_or(|x| t < x.1) && keep(ti, t) {
                 best = Some((ti, t));
             }
         }
@@ -98,17 +109,28 @@ pub fn closest_tri_linear(
     best
 }
 
-/// The same result as [`closest_tri_linear`] through the mesh's cached BVH (small meshes: the scan).
+/// [`closest_tri_linear`] through the mesh's cached BVH; small meshes, and big ones whose BVH is
+/// still being built in the background, are scanned. Grazing rays: see [`ray_aabb_loose`].
 pub fn closest_tri(
     m: &Arc<SceneMesh>,
     r: &Ray,
     limit: f32,
     keep: &dyn Fn(f32) -> bool,
 ) -> Option<(usize, f32)> {
-    if m.triangles.len() < BVH_MIN_TRIS {
-        return closest_tri_linear(m, r, limit, keep);
+    closest_tri_where(m, r, limit, &|_, t| keep(t))
+}
+
+/// [`closest_tri`] with a filter that also gets the triangle number.
+pub fn closest_tri_where(
+    m: &Arc<SceneMesh>,
+    r: &Ray,
+    limit: f32,
+    keep: &dyn Fn(usize, f32) -> bool,
+) -> Option<(usize, f32)> {
+    if m.triangles.len() < BVH_MIN_TRIS || tree_building(m) {
+        return scan(m, r, limit, keep);
     }
-    tri_bvh(m).closest(m, r, limit, keep)
+    tri_bvh(m).closest_where(m, r, limit, keep)
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -171,6 +193,16 @@ impl TriBvh {
         limit: f32,
         keep: &dyn Fn(f32) -> bool,
     ) -> Option<(usize, f32)> {
+        self.closest_where(m, r, limit, &|_, t| keep(t))
+    }
+
+    fn closest_where(
+        &self,
+        m: &SceneMesh,
+        r: &Ray,
+        limit: f32,
+        keep: &dyn Fn(usize, f32) -> bool,
+    ) -> Option<(usize, f32)> {
         let mut best: Option<(usize, f32)> = None;
         let mut stack: Vec<(u32, f32)> = Vec::with_capacity(64);
         if let Some(root) = self.nodes.first() {
@@ -194,7 +226,7 @@ impl TriBvh {
                     };
                     let ti = ti as usize;
                     let better = t <= limit && best.is_none_or(|x| t < x.1 || (t == x.1 && ti < x.0));
-                    if better && keep(t) {
+                    if better && keep(ti, t) {
                         best = Some((ti, t));
                     }
                 }
@@ -271,10 +303,12 @@ fn split(boxes: &[Aabb], order: &mut [u32], base: usize, nodes: &mut Vec<Node>) 
     };
 }
 
+const MEMO_SMALL: usize = 1024;
+
 /// Entries by the address of the keyed allocation. The `Weak` keeps that allocation reserved, so
 /// the address cannot be reused by another value while the entry lives; `Arc::make_mut` on a shared
 /// weak cuts the old one loose, so a changed mesh never finds a stale entry. Dead entries are
-/// dropped when the table doubles.
+/// dropped on every put; past [`MEMO_SMALL`] entries only when the table doubles.
 struct Memo<K, V> {
     map: HashMap<usize, (Weak<K>, V)>,
     prune_at: usize,
@@ -284,18 +318,21 @@ impl<K, V> Memo<K, V> {
     fn new() -> Self {
         Memo {
             map: HashMap::new(),
-            prune_at: 64,
+            prune_at: MEMO_SMALL,
         }
     }
     fn get(&self, key: usize) -> Option<&V> {
         self.map.get(&key).map(|e| &e.1)
     }
     fn put(&mut self, key: usize, w: Weak<K>, v: V) {
-        if self.map.len() >= self.prune_at {
-            self.map.retain(|_, e| e.0.strong_count() > 0);
-            self.prune_at = (self.map.len() * 2).max(64);
+        if self.map.len() <= MEMO_SMALL || self.map.len() >= self.prune_at {
+            self.prune();
         }
         self.map.insert(key, (w, v));
+    }
+    fn prune(&mut self) {
+        self.map.retain(|_, e| e.0.strong_count() > 0);
+        self.prune_at = (self.map.len() * 2).max(MEMO_SMALL);
     }
 }
 
@@ -303,8 +340,15 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn mesh_memo() -> &'static Mutex<Memo<SceneMesh, Arc<TriBvh>>> {
-    static M: OnceLock<Mutex<Memo<SceneMesh, Arc<TriBvh>>>> = OnceLock::new();
+#[derive(Clone)]
+enum Slot {
+    Ready(Arc<TriBvh>),
+    /// Claimed by a [`TreeBuild`]: picks scan the mesh until it is done.
+    Building,
+}
+
+fn mesh_memo() -> &'static Mutex<Memo<SceneMesh, Slot>> {
+    static M: OnceLock<Mutex<Memo<SceneMesh, Slot>>> = OnceLock::new();
     M.get_or_init(|| Mutex::new(Memo::new()))
 }
 
@@ -313,18 +357,73 @@ fn inst_memo() -> &'static Mutex<Memo<Vec<Inst>, Arc<InstTree>>> {
     M.get_or_init(|| Mutex::new(Memo::new()))
 }
 
+/// Frees the trees of meshes and placement lists that no longer exist: call when a scene is replaced.
+pub fn drop_dead_trees() {
+    lock(mesh_memo()).prune();
+    lock(inst_memo()).prune();
+}
+
+/// A big mesh's BVH to build on another thread. Dropped without [`TreeBuild::run`], the next pick
+/// builds it in place.
+pub struct TreeBuild(Weak<SceneMesh>);
+
+impl TreeBuild {
+    /// Builds the tree, or nothing when the mesh is gone by now.
+    pub fn run(self) {
+        if let Some(m) = self.0.upgrade() {
+            tri_bvh(&m);
+        }
+    }
+}
+
+impl Drop for TreeBuild {
+    fn drop(&mut self) {
+        let key = self.0.as_ptr() as usize;
+        let mut c = lock(mesh_memo());
+        if matches!(c.get(key), Some(Slot::Building)) {
+            c.map.remove(&key);
+        }
+    }
+}
+
+/// Claims the BVHs of the scene's meshes of [`BACKGROUND_TRIS`] triangles and more that are neither
+/// built nor claimed yet.
+pub fn claim_big_trees(s: &Scene) -> Vec<TreeBuild> {
+    let mut out = vec![];
+    for m in s.meshes.iter().chain(s.instanced.iter().map(|g| &g.proto)) {
+        if m.triangles.len() < BACKGROUND_TRIS {
+            continue;
+        }
+        let key = Arc::as_ptr(m) as usize;
+        let mut c = lock(mesh_memo());
+        if c.get(key).is_none() {
+            c.put(key, Arc::downgrade(m), Slot::Building);
+            out.push(TreeBuild(Arc::downgrade(m)));
+        }
+    }
+    out
+}
+
+fn tree_building(m: &Arc<SceneMesh>) -> bool {
+    m.triangles.len() >= BACKGROUND_TRIS
+        && matches!(lock(mesh_memo()).get(Arc::as_ptr(m) as usize), Some(Slot::Building))
+}
+
 /// The mesh's BVH: built on the first pick, then shared by every scene holding the same `Arc`.
 fn tri_bvh(m: &Arc<SceneMesh>) -> Arc<TriBvh> {
     let key = Arc::as_ptr(m) as usize;
     let hit = {
         let c = lock(mesh_memo());
-        c.get(key).filter(|b| b.fits(m)).cloned()
+        match c.get(key) {
+            Some(Slot::Ready(b)) if b.fits(m) => Some(b.clone()),
+            _ => None,
+        }
     };
     if let Some(b) = hit {
         return b;
     }
     let built = Arc::new(TriBvh::build(m));
-    lock(mesh_memo()).put(key, Arc::downgrade(m), built.clone());
+    lock(mesh_memo()).put(key, Arc::downgrade(m), Slot::Ready(built.clone()));
     built
 }
 
@@ -852,6 +951,143 @@ mod tests {
             }
         }
         assert!(hits > 300 && inst_hits > 100, "hits {hits}, instance hits {inst_hits}");
+    }
+
+    #[test]
+    fn widened_entry_never_hides_an_equally_near_placement() {
+        use glam::{Mat4, Quat};
+        let mut rng = Rng(0xABCD_EF01_2345_6789);
+        let proto = Arc::new(cube(0.5));
+        let mut late = 0;
+        for k in 0..4000 {
+            let m = Mat4::from_scale_rotation_translation(
+                Vec3::splat(0.5 + rng.f()),
+                Quat::from_rotation_z(rng.f() * 6.0),
+                rng.v(40.0),
+            );
+            let target = m.transform_point3((rng.v(1.0) - Vec3::splat(0.5)) * 0.8);
+            let mut r = random_ray(&mut rng, 40.0, k);
+            if k % 4 == 0 {
+                r.origin = target + Vec3::Z * 20.0;
+            } else {
+                r.dir = (target - r.origin).normalize_or(Vec3::X);
+            }
+            let inst: Vec<Inst> = (0..20).map(|element| Inst { m, element }).collect();
+            let g = Instanced::new(1, proto.clone(), inst);
+            let b = g.world_bounds(&g.inst[0]);
+            let s = Scene::new(vec![]).with_instanced(vec![g]);
+            let hit = s.pick_linear(&r);
+            assert_eq!(s.pick(&r), hit, "ray#{k} {r:?}");
+            let (Some(h), Some(tb)) = (hit, ray_aabb(&r, &b)) else {
+                continue;
+            };
+            assert_eq!(h.element, 0, "coinciding placements: the first one");
+            late += (tb > h.t) as usize;
+            assert!(
+                ray_aabb_loose(&r, &b).is_some_and(|x| x <= h.t),
+                "ray#{k}: widened entry behind the hit at {} (exact entry {tb})",
+                h.t
+            );
+        }
+        assert!(late > 0, "no exact entry rounded behind its hit: nothing was tested");
+    }
+
+    #[test]
+    fn mirrored_uneven_and_distant_placements_equal_linear_pick() {
+        use glam::Mat4;
+        let mut rng = Rng(0x0DDB_A11C_AFE5_EED5);
+        for far in [0.0, 5000.0] {
+            let protos = [Arc::new(cube(0.5)), Arc::new(soup(&mut rng, 80, 1.0))];
+            let mut groups = vec![];
+            let mut all: Vec<Mat4> = vec![];
+            for (g, proto) in protos.into_iter().enumerate() {
+                let mut inst: Vec<Inst> = (0..150)
+                    .map(|k| {
+                        let sign = |n: u32| if k % n == 0 { -1.0 } else { 1.0 };
+                        let scale = (Vec3::splat(0.2) + rng.v(2.0))
+                            * Vec3::new(sign(2), sign(3), sign(5));
+                        let at = rng.v(40.0) + Vec3::new(far, -far, 0.1 * far);
+                        let m = Mat4::from_translation(at)
+                            * Mat4::from_rotation_z(rng.f() * 6.0)
+                            * Mat4::from_scale(scale);
+                        all.push(m);
+                        Inst { m, element: k }
+                    })
+                    .collect();
+                let twins: Vec<Inst> = inst.iter().map(|i| Inst { element: 9999, ..*i }).collect();
+                inst.extend(twins);
+                groups.push(Instanced::new(g as u64, proto, inst));
+            }
+            let s = Scene::new(vec![]).with_instanced(groups);
+            let mut hits = 0;
+            for k in 0..1500 {
+                let target = all[k % all.len()].transform_point3(rng.v(0.8) - Vec3::splat(0.4));
+                let back = rng.v(60.0) - Vec3::splat(30.0) + Vec3::Z * if k % 3 == 0 { 3000.0 } else { 0.0 };
+                let r = Ray {
+                    origin: target + back,
+                    dir: (-back).normalize_or(Vec3::X),
+                };
+                let (a, b) = (s.pick(&r), s.pick_linear(&r));
+                assert_eq!(a, b, "far {far} ray#{k} {r:?}");
+                assert!(a.is_none_or(|h| h.element != 9999), "the earlier twin wins");
+                hits += a.is_some() as usize;
+            }
+            assert!(hits > 500, "far {far}: too few hits ({hits})");
+        }
+    }
+
+    #[test]
+    fn edits_and_a_closed_file_leave_only_live_trees() {
+        let mut memo: Memo<SceneMesh, usize> = Memo::new();
+        let kept: Vec<Arc<SceneMesh>> = (0..3).map(|_| Arc::new(cube(1.0))).collect();
+        for (i, m) in kept.iter().enumerate() {
+            memo.put(Arc::as_ptr(m) as usize, Arc::downgrade(m), i);
+        }
+        for i in 0..50 {
+            let edited = Arc::new(cube(1.0));
+            memo.put(Arc::as_ptr(&edited) as usize, Arc::downgrade(&edited), i);
+            assert_eq!(memo.map.len(), kept.len() + 1, "edit {i}");
+        }
+        memo.prune();
+        assert_eq!(memo.map.len(), kept.len());
+
+        // the shared table: the tree of a replaced or closed scene is freed
+        let mut rng = Rng(77);
+        let a = Arc::new(soup(&mut rng, 200, 10.0));
+        let old = Arc::downgrade(&tri_bvh(&a));
+        drop(a);
+        let b = Arc::new(soup(&mut rng, 200, 10.0));
+        let new = Arc::downgrade(&tri_bvh(&b));
+        assert!(old.upgrade().is_none(), "the edited mesh's old tree is gone");
+        drop_dead_trees();
+        assert!(new.upgrade().is_some(), "a live mesh keeps its tree");
+        drop(b);
+        drop_dead_trees();
+        assert!(new.upgrade().is_none(), "nothing stays after the file is closed");
+    }
+
+    #[test]
+    fn a_claimed_big_mesh_is_scanned_until_its_tree_is_built() {
+        let mut rng = Rng(0xB16_B00);
+        let m = Arc::new(soup(&mut rng, BACKGROUND_TRIS + 100, 60.0));
+        let s = Scene::shared(vec![m.clone(), Arc::new(cube(1.0))]);
+        let mut jobs = claim_big_trees(&s);
+        assert_eq!(jobs.len(), 1, "only the big mesh");
+        assert!(claim_big_trees(&s).is_empty(), "claimed once");
+        let rays: Vec<Ray> = (0..20).map(|k| random_ray(&mut rng, 60.0, k)).collect();
+        let want: Vec<Option<Hit>> = rays.iter().map(|r| s.pick_linear(r)).collect();
+        let got = |s: &Scene| rays.iter().map(|r| s.pick(r)).collect::<Vec<_>>();
+        assert_eq!(got(&s), want);
+        assert!(tree_building(&m), "a pick does not build a claimed tree");
+        jobs.remove(0).run();
+        assert!(!tree_building(&m));
+        assert!(claim_big_trees(&s).is_empty(), "built");
+        assert_eq!(got(&s), want);
+
+        let other = Scene::shared(vec![Arc::new((*m).clone())]);
+        drop(claim_big_trees(&other));
+        assert!(!tree_building(&other.meshes[0]), "a dropped claim is released");
+        assert_eq!(claim_big_trees(&other).len(), 1);
     }
 
     /// 1M terrain triangles and 50k placements: the BVH pick must be at least 10x faster than the
