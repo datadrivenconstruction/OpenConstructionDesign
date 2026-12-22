@@ -1147,7 +1147,7 @@ pub struct GServices {
     pub issues: Vec<String>,
     /// System names in `SvcSys::ALL` order (power, cold, hot, sanitary), with services on or off.
     pub names: Vec<String>,
-    /// Use class the supply pipes are sized for at peak flow; empty sizes them for the sum.
+    /// Use class the pipes are sized for at peak flow; empty checks them for the sum.
     pub water_use: String,
 }
 
@@ -1334,9 +1334,26 @@ pub mod slots {
     /// CLT floor panels: the first of a storey is its slab slot, the others take these.
     pub const TIMBER_PANELS: u32 = TIMBER + TIMBER_MAX;
     pub const TIMBER_PANELS_MAX: u32 = 4096;
+    /// Stairs past the storey block's own: a run per storey block after the timber frame, so
+    /// every wing of a joined block draws its flights and the first stairs keep their slots.
+    pub const STAIRS_MORE: u32 = TIMBER_PANELS + TIMBER_PANELS_MAX;
+    pub const STAIRS_MORE_PER_STOREY: u32 = 16;
+    /// Stairs in a storey's own block, and all one storey holds.
+    pub const STAIRS_OWN: u32 = SHAFTS - STAIRS;
+    pub const MAX_STAIRS: u32 = STAIRS_OWN + STAIRS_MORE_PER_STOREY;
     /// Storeys, the roof block, the fixture blocks, the plant, the ducts, the services, the
-    /// mechanical design, the data centre, the shell, the columns past a storey's block, the guard rails, then the timber frame.
-    pub const TOTAL: u32 = TIMBER_PANELS + TIMBER_PANELS_MAX;
+    /// mechanical design, the data centre, the shell, the columns past a storey's block, the
+    /// guard rails, the timber frame, then the stairs past a storey's block.
+    pub const TOTAL: u32 = STAIRS_MORE + MAX_STOREYS * STAIRS_MORE_PER_STOREY;
+
+    /// Slot of stair `i` of storey block `k`.
+    pub fn stair(k: u32, i: u32) -> u32 {
+        if i < STAIRS_OWN {
+            block_base(k) + STAIRS + i
+        } else {
+            STAIRS_MORE + k * STAIRS_MORE_PER_STOREY + (i - STAIRS_OWN)
+        }
+    }
 
     /// Slot of column `i` of storey block `k`.
     pub fn column(k: u32, i: u32) -> u32 {

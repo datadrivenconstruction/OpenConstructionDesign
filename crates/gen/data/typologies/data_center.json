@@ -7,7 +7,7 @@
   "server_hall"
  ],
  "base": "office",
- "note": "data centre: halls of racks with their cooling and power rooms in a two-storey corridor plan; the loads (cooling, power, backup power) are computed per room class and worked out as plant briefs in the shape the plant module takes; racks and cooling units themselves are not placed",
+ "note": "data centre: halls of racks with their cooling and power rooms in a two-storey corridor plan; the loads (cooling, power, backup power) are computed per room class and worked out as plant briefs in the shape the plant module takes; racks and cooling units themselves are not placed; the loads, floor loads and air changes of the room classes are assumptions of the program without a recorded source, no claim of compliance with a standard",
  "brief": {
   "name": {
    "en": "Data centre"

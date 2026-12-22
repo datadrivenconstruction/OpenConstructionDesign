@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "Suurim kaugus peast seinani selles klassis; ka see, kui kaugele pea ulatub piki plaani telgi kattuvuse mõõtmisel.",
  "gen.rule.fire.high.density.title": "Kõrge oht: arvutustihedus",
  "gen.rule.fire.high.density.desc": "Selle klassi arvutuslik veetihedus; koos pinnaga pea kohta annab ühe pea vooluhulga.",
+ "gen.rule.fire.high.design_heads.title": "Kõrge oht: korraga avanevad pead",
+ "gen.rule.fire.high.design_heads.desc": "Pead, mis eeldatavasti avanevad korraga: magistraalid ja tõusutorud mõõdetakse kuni nii mitmele.",
  "gen.rule.fire.deflector_below.title": "Hajuti lae all",
  "gen.rule.fire.deflector_below.desc": "Kui kaugele allasuunatud pea hajuti lae pinnast allapoole ripub.",
  "gen.rule.fire.column_clear.title": "Vaba ruum sammastest",

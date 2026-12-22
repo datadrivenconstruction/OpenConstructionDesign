@@ -37,12 +37,13 @@ fn a_40_storey_office_gets_its_fire_strategy_from_the_rules() {
 #[test]
 fn a_narrow_40_storey_tower_still_gets_two_stairs_and_rated_floors() {
     use ddc_gen::project::fire::{high_rise, slab_rating};
-    // 12 x 30 m: about 36 people a floor, which one stair would serve below the 28 m rule
+    // 12 x 30 m at 13.9 m2 a person: about 26 people a floor, which one stair would serve below the 28 m rule
     let spec = json!({
         "typology": "office",
         "floors": 40,
         "footprint": {"polygon": [[0, 0], [30, 0], [30, 12], [0, 12]]},
-        "lifts": 4
+        "lifts": 4,
+        "rules": {"egress.occ_office": 13.9}
     });
     let s = parse_spec(&spec).unwrap_or_else(|e| panic!("{e}"));
     assert!(high_rise(&s));

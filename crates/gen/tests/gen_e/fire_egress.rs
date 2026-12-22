@@ -4,7 +4,7 @@
 //! width, a plate over the compartment limit takes fire walls, corridor ends stay within the
 //! dead-end limit, and stair enclosures are rated.
 
-use ddc_gen::project::{build_project, check_project, fire, nav, parse_spec, GProject, ProjectSpec, RoomKind};
+use ddc_gen::project::{build_project, check_project, fire, nav, parse_spec, GProject, PRole, ProjectSpec, RoomKind};
 use ddc_gen::{FireSep, WallRole};
 use serde_json::{json, Value as J};
 
@@ -35,6 +35,57 @@ fn rules_broken(s: &ProjectSpec, p: &GProject) -> Vec<&'static str> {
     nav::check(s, p).iter().map(|f| f.rule).collect()
 }
 
+/// Stair rooms of a storey.
+fn shafts(p: &GProject, k: usize) -> usize {
+    p.storeys[k].rooms.iter().filter(|r| r.kind == RoomKind::Stair).count()
+}
+
+#[test]
+fn every_wing_has_a_stair_and_every_stair_shaft_its_flights() {
+    let block: J = serde_json::from_str(include_str!("../data/apartment_block.json")).unwrap();
+    for (name, brief) in [
+        ("office_l", json!({"typology": "office", "floors": 4, "design": {"massing": "l", "facade": "fins"}})),
+        ("office_court", json!({"typology": "office", "floors": 3, "design": {"massing": "courtyard"}})),
+        ("apartment_block", block),
+    ] {
+        let (s, p) = built(brief);
+        let wings = p.copies as usize;
+        assert!(wings >= 2, "{name}: {wings} wing(s)");
+        // the top storey's stair ends there
+        for k in 0..p.storeys.len() - 1 {
+            let st = &p.storeys[k].layout.stairs;
+            assert_eq!(shafts(&p, k), st.len(), "{name}, storey {k}: a stair room without flights");
+            assert!(st.len() >= wings && st.len() % wings == 0, "{name}, storey {k}: {} stair(s) in {wings} wings", st.len());
+        }
+        assert_eq!(fire::exits_missing(&s, &p), Vec::<String>::new(), "{name}");
+    }
+}
+
+#[test]
+fn a_stepped_office_names_the_floors_short_of_a_stair() {
+    let (s, p) = built(serde_json::from_str(include_str!("../data/office.json")).unwrap());
+    let m = fire::measure(&s, &p);
+    let short: Vec<usize> = (0..m.len()).filter(|&k| m[k].exits < m[k].need).collect();
+    assert!(!short.is_empty(), "{m:?}");
+    let said = fire::exits_missing(&s, &p).join("; ");
+    let warned = check_project(&s, &p).warnings.join("; ");
+    for k in short {
+        assert!(said.contains(&(k + 1).to_string()) && said.contains(&format!("{} people", m[k].people)), "floor {}: {said}", k + 1);
+    }
+    assert!(said.contains("1 missing") && warned.contains("1 missing"), "{said} | {warned}");
+    let report = ddc_gen::project::brief::check(&s, &p).report;
+    assert!(report["service_gaps"].to_string().contains("exits: floor(s)"), "{report}");
+}
+
+/// A stair room whose flights are gone is no exit.
+#[test]
+fn a_stair_room_without_flights_is_no_exit() {
+    let (s, mut p) = built(long_office(json!({})));
+    let had = fire::measure(&s, &p)[1].exits;
+    p.storeys[0].layout.stairs.pop();
+    assert_eq!(fire::measure(&s, &p)[1].exits, had - 1);
+}
+
 #[test]
 fn a_long_office_floor_gets_a_second_stair() {
     let (s, p) = built(long_office(json!({})));
@@ -51,9 +102,36 @@ fn a_long_office_floor_gets_a_second_stair() {
     for r in ["egress.single_exit_people", "egress.stair_per_person", "egress.max_travel", "egress.exit_separation"] {
         assert!(!broken.contains(&r), "{r}: {:?}", nav::check(&s, &p));
     }
-    // one stair is enough for a short floor
-    let (_, small) = built(json!({"typology": "office", "floors": 3}));
+    // one stair is enough for a floor of few people
+    let (s, small) = built(json!({
+        "typology": "office",
+        "floors": 3,
+        "rooms": [{"kind": "office", "area": 20, "count": 6}, {"kind": "wc", "area": 4, "count": 2}],
+        "ground_rooms": [{"kind": "lobby", "area": 30}, {"kind": "office", "area": 20, "count": 4}]
+    }));
+    assert!(fire::measure(&s, &small).iter().all(|f| f.need == 1), "{:?}", fire::measure(&s, &small));
     assert_eq!(small.storeys[0].layout.stairs.len(), 1);
+}
+
+#[test]
+fn a_default_office_gets_the_stairs_its_occupants_need() {
+    for floors in 2..=6 {
+        let (s, p) = built(json!({"typology": "office", "floors": floors}));
+        for (k, f) in fire::measure(&s, &p).iter().enumerate() {
+            assert!(f.exits >= f.need, "{floors} storeys, floor {k}: {} exits for {} occupants", f.exits, f.people);
+        }
+        let broken = rules_broken(&s, &p);
+        assert!(!broken.contains(&"egress.single_exit_people"), "{floors} storeys: {:?}", nav::check(&s, &p));
+    }
+}
+
+#[test]
+fn rooms_count_their_people_by_use() {
+    let s = parse_spec(&json!({"typology": "office", "floors": 1})).unwrap();
+    let n = |kind, a| fire::room_people(&s, kind, PRole::Public, a);
+    assert_eq!(n(RoomKind::Office, 300.0), 30);
+    assert_eq!(n(RoomKind::Staff, 20.0), n(RoomKind::Meeting, 20.0));
+    assert_eq!(n(RoomKind::Parking, 300.0), 20);
 }
 
 #[test]

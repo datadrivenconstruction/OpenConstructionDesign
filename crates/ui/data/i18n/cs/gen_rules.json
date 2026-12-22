@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "Největší vzdálenost hlavice od stěny v této třídě; také jak daleko hlavice dosáhne podél každé osy půdorysu při měření pokrytí.",
  "gen.rule.fire.high.density.title": "Vysoké nebezpečí: návrhová intenzita",
  "gen.rule.fire.high.density.desc": "Návrhová intenzita zálivky této třídy; spolu s plochou na hlavici dává průtok jedné hlavice.",
+ "gen.rule.fire.high.design_heads.title": "Vysoké nebezpečí: souběžně otevřené hlavice",
+ "gen.rule.fire.high.design_heads.desc": "Počet hlavic, o kterých se předpokládá souběžné otevření: hlavní rozvody a stoupačky se dimenzují nejvýše na tolik.",
  "gen.rule.fire.deflector_below.title": "Deflektor pod stropem",
  "gen.rule.fire.deflector_below.desc": "Jak hluboko visí deflektor závěsné hlavice pod lícem stropu.",
  "gen.rule.fire.column_clear.title": "Odstup od sloupů",

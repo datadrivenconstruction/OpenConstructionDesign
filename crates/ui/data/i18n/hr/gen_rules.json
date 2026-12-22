@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "Najveća udaljenost glave od zida u ovom razredu; i koliko daleko glava dosiže duž svake osi tlocrta pri mjerenju pokrivenosti.",
  "gen.rule.fire.high.density.title": "Visoka opasnost: projektna gustoća",
  "gen.rule.fire.high.density.desc": "Projektna gustoća vode ovog razreda; s površinom po glavi daje protok jedne glave.",
+ "gen.rule.fire.high.design_heads.title": "Visoka opasnost: glave koje se otvaraju istodobno",
+ "gen.rule.fire.high.design_heads.desc": "Glave za koje se pretpostavlja da se otvaraju istodobno: glavni vodovi i usponi dimenzioniraju se najviše za toliko.",
  "gen.rule.fire.deflector_below.title": "Deflektor ispod stropa",
  "gen.rule.fire.deflector_below.desc": "Koliko nisko deflektor viseće glave visi ispod lica stropa.",
  "gen.rule.fire.column_clear.title": "Razmak od stupova",

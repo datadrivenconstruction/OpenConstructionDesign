@@ -29,14 +29,15 @@ pub fn use_rule(kind: RoomKind, owner: PRole) -> Option<&'static str> {
         return Some("egress.occ_residential");
     }
     Some(match kind {
-        Office | Staff | Lab => "egress.occ_office",
-        Meeting | Dining => "egress.occ_assembly",
+        Office | Lab => "egress.occ_office",
+        Meeting | Dining | Staff => "egress.occ_assembly",
         Classroom => "egress.occ_classroom",
         Retail => "egress.occ_retail",
         Living | Bedroom | Kitchen => "egress.occ_residential",
         Ward => "egress.occ_ward",
         Workshop => "egress.occ_industrial",
-        Storage | Technical | Parking => "egress.occ_storage",
+        Storage | Technical => "egress.occ_storage",
+        Parking => "egress.occ_parking",
         Gym => "egress.occ_exercise",
         Bath | Wc | Hall | Lobby | Corridor | Stair | Lift => return None,
     })
@@ -262,26 +263,42 @@ pub fn measure(spec: &ProjectSpec, p: &GProject) -> Vec<StoreyFire> {
     p.storeys
         .iter()
         .enumerate()
-        .map(|(k, st)| measure_storey(spec, st, k, (k > 0).then(|| stair_sum(&p.storeys[k - 1]))))
+        .map(|(k, st)| measure_storey(spec, st, k, (k > 0).then(|| &p.storeys[k - 1].layout.stairs[..])))
         .collect()
 }
 
-fn stair_sum(st: &PStorey) -> f64 {
-    st.layout.stairs.iter().map(|s| s.width).sum()
+/// Whether a stair opening `i` of a storey leads to one of `flights`: a stair room without a
+/// flight is no way out.
+fn has_flight(st: &PStorey, i: usize, flights: &[crate::GStair]) -> bool {
+    let l = &st.layout;
+    let Some(at) = centre(l, &l.openings[i]) else { return false };
+    l.rooms.iter().zip(&st.rooms).any(|(r, m)| {
+        m.kind == RoomKind::Stair
+            && on_outline(&r.polygon, at)
+            && flights.iter().any(|g| {
+                let mid = head_box(g, 0.0).map_or(g.origin, |(b, _)| ((b[0].0 + b[2].0) / 2.0, (b[0].1 + b[2].1) / 2.0));
+                inside(&r.polygon, mid)
+            })
+    })
 }
 
 /// The basements measured like the storeys above ground: their way out is a stair, and the
 /// stairs they hold carry their occupants.
 pub fn measure_basements(spec: &ProjectSpec, p: &GProject) -> Vec<StoreyFire> {
-    p.basements.iter().map(|st| measure_storey(spec, st, 1, Some(stair_sum(st)))).collect()
+    p.basements.iter().map(|st| measure_storey(spec, st, 1, Some(&st.layout.stairs[..]))).collect()
 }
 
-fn measure_storey(spec: &ProjectSpec, st: &PStorey, k: usize, stair_width: Option<f64>) -> StoreyFire {
+/// `flights`: the stairs that serve the storey, none on the ground floor.
+fn measure_storey(spec: &ProjectSpec, st: &PStorey, k: usize, flights: Option<&[crate::GStair]>) -> StoreyFire {
+    let stair_width = flights.map(|f| f.iter().map(|s| s.width).sum());
     let l = &st.layout;
     let each = people_of(spec, st);
     let people: u32 = each.iter().sum();
     let need = exits_needed(spec, people);
-    let ex = exit_doors(spec, st, k);
+    let mut ex = exit_doors(spec, st, k);
+    if let Some(f) = flights {
+        ex.retain(|&i| has_flight(st, i, f));
+    }
     let exits = exit_count(st, k, &ex);
     let exit_width: f64 = ex.iter().map(|&i| l.openings[i].width).sum();
     let dead_end = if need >= 2 {
@@ -316,6 +333,34 @@ fn measure_storey(spec: &ProjectSpec, st: &PStorey, k: usize, stair_width: Optio
         })
         .collect();
     StoreyFire { people, need, exits, exit_width, stair_width, dead_end, separation, crowded }
+}
+
+/// The floors with fewer exits than their people need, one line per shortage: floors, people
+/// and the missing number.
+pub fn exits_missing(spec: &ProjectSpec, p: &GProject) -> Vec<String> {
+    let named = |b: usize, f: StoreyFire| (f.exits < f.need).then(|| (b, f.people, f.need, f.exits));
+    let up = measure(spec, p).into_iter().enumerate().filter_map(|(k, f)| named(k, f));
+    let down = measure_basements(spec, p).into_iter().enumerate().filter_map(|(b, f)| named(p.storeys.len() + b, f));
+    let mut groups: Vec<((u32, usize, usize, bool), Vec<String>)> = vec![];
+    for (k, people, need, exits) in up.chain(down) {
+        let name = if k < p.storeys.len() { format!("{}", k + 1) } else { format!("basement {}", k - p.storeys.len() + 1) };
+        let key = (people, need, exits, k == 0);
+        match groups.iter_mut().find(|g| g.0 == key) {
+            Some(g) => g.1.push(name),
+            None => groups.push((key, vec![name])),
+        }
+    }
+    groups
+        .into_iter()
+        .map(|((people, need, exits, ground), floors)| {
+            let what = if ground { "outside door(s)" } else { "stair(s)" };
+            format!(
+                "exits: floor(s) {}: {people} people need {need} exits, there are {exits} {what}, {} missing",
+                floors.join(", "),
+                need - exits
+            )
+        })
+        .collect()
 }
 
 /// Whether one more stair would help a bar: a storey above ground short of exits, of stair
@@ -388,14 +433,23 @@ pub fn check(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
                 .map(|(b, f)| (n_up + b, &p.basements[b], f, p.basements[b].layout.stairs.len())),
         )
         .collect();
+    // every storey short of exits is named, not only the worst
+    let mut short: Vec<(&'static str, usize)> = vec![];
     for (k, st, f, stairs_below) in levels.iter().map(|(k, st, f, n)| (*k, *st, f, *n)) {
         if f.exits < f.need {
+            short.push((exits_rule(f.need), k));
             let what = if k == 0 { "outside door(s)" } else { "stair(s)" };
             note(
                 exits_rule(f.need),
                 k,
                 (f.need - f.exits) as f64 / f.need as f64,
-                format!("{} occupants need {} exits, the storey has {} {what}", f.people, f.need, f.exits),
+                format!(
+                    "{} occupants need {} exits, the storey has {} {what}, {} missing",
+                    f.people,
+                    f.need,
+                    f.exits,
+                    f.need - f.exits
+                ),
                 None,
             );
         }
@@ -460,7 +514,16 @@ pub fn check(spec: &ProjectSpec, p: &GProject, out: &mut Vec<Finding>) {
         }
     }
     for (rule, k, excess, msg, fix, n) in worst {
-        let msg = if n > 1 { format!("{msg}; {n} such case(s)") } else { msg };
+        let also: Vec<String> = short
+            .iter()
+            .filter(|s| s.0 == rule && s.1 != k)
+            .map(|s| if s.1 < n_up { format!("floor {}", s.1 + 1) } else { format!("basement {}", s.1 - n_up + 1) })
+            .collect();
+        let msg = match n {
+            _ if !also.is_empty() => format!("{msg}; also too few exits: {}", also.join(", ")),
+            0 | 1 => msg,
+            n => format!("{msg}; {n} such case(s)"),
+        };
         out.push(finding(spec, rule, Some(k), excess, msg, fix));
     }
     compartments(spec, p, out);

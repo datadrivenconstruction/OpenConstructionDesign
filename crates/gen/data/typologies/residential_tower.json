@@ -7,7 +7,7 @@
   "apartment_tower"
  ],
  "base": "apartment_section",
- "note": "residential tower: flats of three sizes whose numbers per floor follow the unit mix rules, a refuge floor every N storeys by rule, two protected stairs and a firefighting lift; every flat is a suite of living room, bedrooms by type, kitchen, bath and hall laid out inside its cell",
+ "note": "residential tower: flats of three sizes whose numbers per floor follow the unit mix rules, a refuge floor every N storeys by rule, two protected stairs and a firefighting lift; every flat is a suite of living room, bedrooms by type, kitchen, bath and hall laid out inside its cell; the loads, floor loads and air changes of the room classes are assumptions of the program without a recorded source, no claim of compliance with a standard",
  "brief": {
   "name": {
    "en": "Residential tower"

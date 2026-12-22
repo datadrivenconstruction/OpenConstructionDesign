@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "Største avstand fra et hode til en vegg i denne klassen; også hvor langt et hode når langs hver planakse når dekningen måles.",
  "gen.rule.fire.high.density.title": "Høy fare: dimensjonerende tetthet",
  "gen.rule.fire.high.density.desc": "Dimensjonerende vanntetthet for denne klassen; sammen med areal per hode gir den strømmen for ett hode.",
+ "gen.rule.fire.high.design_heads.title": "Høy fare: samtidig åpnende hoder",
+ "gen.rule.fire.high.design_heads.desc": "Hoder som antas å åpne samtidig: hovedledninger og stigeledninger dimensjoneres for høyst så mange.",
  "gen.rule.fire.deflector_below.title": "Deflektor under himling",
  "gen.rule.fire.deflector_below.desc": "Hvor langt et hengende hodes deflektor henger under himlingsflaten.",
  "gen.rule.fire.column_clear.title": "Klaring fra søyler",
