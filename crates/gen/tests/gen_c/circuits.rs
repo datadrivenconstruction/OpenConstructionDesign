@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use ddc_gen::project::{build_project, design_current, parse_spec, schedule_csv, svc_ports, voltage_drop, CircuitUse, GCircuit, GProject, SvcSys};
+use ddc_gen::project::{build_project, design_current, parse_spec, schedule_csv, svc_ports, voltage_drop, CircuitUse, GCircuit, GProject, GRun, SvcSys};
 use serde_json::{json, Value};
 
 fn briefs() -> Vec<Value> {
@@ -331,6 +331,37 @@ fn plans_draw_home_runs_and_circuit_lines() {
     }
     let off = build_project(&parse_spec(&json!({"typology": "house", "floors": 2, "services": {"wires": false}})).unwrap()).unwrap();
     assert!(off.services.wires.is_empty() && !off.services.circuits.is_empty());
+}
+
+/// A feeder is sized for a tray, so every piece it runs through is drawn as one: the way from the
+/// board that feeds it, the riser and the drop, down to the board of a storey, a flat or a zone.
+#[test]
+fn a_feeder_runs_in_the_laying_it_is_sized_for() {
+    use ddc_geom::mep::Domain;
+    let on = |r: &GRun, q: (f64, f64, f64)| {
+        r.points.windows(2).any(|w| {
+            let (a, d) = (w[0], (w[1].0 - w[0].0, w[1].1 - w[0].1, w[1].2 - w[0].2));
+            let l2 = d.0 * d.0 + d.1 * d.1 + d.2 * d.2;
+            let s = if l2 > 0.0 { (((q.0 - a.0) * d.0 + (q.1 - a.1) * d.1 + (q.2 - a.2) * d.2) / l2).clamp(0.0, 1.0) } else { 0.0 };
+            ((a.0 + d.0 * s - q.0).powi(2) + (a.1 + d.1 * s - q.1).powi(2) + (a.2 + d.2 * s - q.2).powi(2)).sqrt() < 5e-3
+        })
+    };
+    let (mut upper, mut within) = (0, 0);
+    for mut b in briefs() {
+        let t = b["typology"].as_str().unwrap().to_string();
+        b["services"] = json!({"traces": true});
+        let p = build_project(&parse_spec(&b).unwrap()).unwrap();
+        for (i, c) in p.services.circuits.iter().enumerate().filter(|(_, c)| c.use_ == CircuitUse::Feeder) {
+            let tr = p.services.traces.iter().find(|t| t.circuit == i).unwrap_or_else(|| panic!("{t}: {} has no route", c.name));
+            for w in tr.points.windows(2) {
+                let mid = ((w[0].0 + w[1].0) / 2.0, (w[0].1 + w[1].1) / 2.0, (w[0].2 + w[1].2) / 2.0);
+                let tray = p.services.elec.iter().any(|r| r.section.domain == Domain::CableTray && on(r, mid));
+                assert!(tray, "{t}: {} leaves the tray between {:?} and {:?}", c.name, w[0], w[1]);
+            }
+            if c.board.0 == c.devices[0].0 { within += 1 } else { upper += 1 }
+        }
+    }
+    assert!(upper > 0 && within > 0, "{upper} feeders to other storeys, {within} on their own");
 }
 
 /// Cable traces in 3D are off unless asked; asked, each circuit gets one from its board's
