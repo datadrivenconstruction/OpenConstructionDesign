@@ -95,6 +95,25 @@ fn a_save_keeps_a_version_and_an_unchanged_save_keeps_none() {
 }
 
 #[test]
+fn an_unchanged_save_after_an_update_keeps_no_second_copy_of_an_old_version() {
+    let d = Dir::new();
+    let (mut m, p, level, t) = project(&d);
+    let new = record(&p, NOW, &Keep::default()).unwrap().added.unwrap();
+    // the version as an older release kept it: text hash in the name, its own stamp inside
+    let db = Connection::open(&new.path).unwrap();
+    let text = crate::compare::text_hash(&db, crate::compare::content_meta_key).unwrap();
+    db.execute("DELETE FROM meta WHERE key = ?1", [crate::file::CHECKSUM_KEY_V2]).unwrap();
+    db.execute("INSERT INTO meta(key, value) VALUES(?1, 'x')", [crate::file::CHECKSUM_KEY]).unwrap();
+    drop(db);
+    fs::rename(&new.path, versions_dir(&p).join(name_of(NOW, Some(text)))).unwrap();
+    save(&m, &p);
+    assert_eq!(record(&p, NOW + 1000, &Keep::default()).unwrap(), Recorded::default());
+    wall(&mut m, 0.0, level, t);
+    save(&m, &p);
+    assert!(record(&p, NOW + 2000, &Keep::default()).unwrap().added.is_some(), "a change is kept");
+}
+
+#[test]
 fn thinning_keeps_the_last_day_then_one_a_day_within_the_caps() {
     let k = Keep::default();
     let list = vec![
