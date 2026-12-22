@@ -72,8 +72,7 @@ fn credit_of(used: &[&Source]) -> String {
 
 /// File name given to map downloads: layers with it carry the OpenStreetMap attribution.
 pub const MAP_SOURCE: &str = "openstreetmap-overpass";
-/// Name prefix of terrain made from map elevation tiles.
-pub const MAP_TERRAIN: &str = "Map terrain";
+pub use ddc_model::MAP_TERRAIN;
 
 /// What a project shows from open map data must say so: the attribution of every source in it,
 /// empty when it has none. Views and sheets print it.
@@ -114,7 +113,7 @@ fn sources_in(m: &ddc_model::Model) -> Vec<&'static Source> {
     if m.site_layers().is_ok_and(|l| l.iter().any(|x| x.visible && x.source.starts_with(MAP_SOURCE))) {
         used.push(&OSM_TILES);
     }
-    if m.toposolids().is_ok_and(|l| l.iter().any(|t| t.1.starts_with(MAP_TERRAIN))) {
+    if m.has_map_terrain().unwrap_or(false) {
         used.push(&TERRARIUM);
     }
     used

@@ -639,8 +639,27 @@ pub(crate) fn transform_in(
 }
 
 /// All terrain rows (for deletion and full replacement).
+/// Name prefix of terrain made from map elevation tiles.
+pub const MAP_TERRAIN: &str = "Map terrain";
+/// Property of a terrain from map elevation that no longer has that name, so its credit stays.
+pub const MAP_TERRAIN_PROP: &str = "DDC_Provenance.MapElevation";
+
+/// Before terrain `id` is named `new`: keeps in a property that it came from map elevation.
+fn keep_map_source(db: &Connection, id: i64, new: &str) -> Result<Inv, Error> {
+    let old: String = db.query_row("SELECT name FROM toposolid WHERE id=?1", [id], |r| r.get(0))?;
+    if !old.starts_with(MAP_TERRAIN) || new.starts_with(MAP_TERRAIN) {
+        return Ok(Inv::default());
+    }
+    let inv = crate::imported::prop_restore(db, "toposolid", id, MAP_TERRAIN_PROP)?;
+    db.execute("DELETE FROM prop WHERE kind='toposolid' AND ref=?1 AND key=?2", params![id, MAP_TERRAIN_PROP])?;
+    db.execute("INSERT INTO prop(kind,ref,key,value,unit) VALUES ('toposolid',?1,?2,1,'')", params![id, MAP_TERRAIN_PROP])?;
+    Ok(inv)
+}
+
 fn snapshot(db: &Connection, id: i64) -> Result<Inv, Error> {
-    let mut inv = Inv::default().restore(db, "toposolid", "id", id)?;
+    let mut inv = Inv::default()
+        .restore(db, "toposolid", "id", id)?
+        .restore_where(db, "prop", "kind='toposolid' AND ref=?1", &[Value::Integer(id)])?;
     for t in ["topo_point", "topo_region", "topo_pad"] {
         inv = inv.restore(db, t, "topo", id)?;
     }
@@ -694,7 +713,8 @@ impl Model {
             let inv = Inv::default()
                 .delete("topo_point", "topo", id)
                 .then(Inv::default().restore(db, "toposolid", "id", id)?)
-                .then(Inv::default().restore(db, "topo_point", "topo", id)?);
+                .then(Inv::default().restore(db, "topo_point", "topo", id)?)
+                .then(keep_map_source(db, id, &s.name)?);
             db.execute(
                 "UPDATE toposolid SET name=?1, thickness=?2, material=?3, boundary=?4, breaklines=?5
                  WHERE id=?6",
@@ -725,7 +745,7 @@ impl Model {
         }
         self.op("topo_props", |db| {
             exists(db, id)?;
-            let inv = Inv::default().restore(db, "toposolid", "id", id)?;
+            let inv = Inv::default().restore(db, "toposolid", "id", id)?.then(keep_map_source(db, id, name)?);
             db.execute(
                 "UPDATE toposolid SET name=?1, thickness=?2, material=?3 WHERE id=?4",
                 params![name, thickness, material, id],
@@ -743,8 +763,16 @@ impl Model {
             for t in ["topo_point", "topo_region", "topo_pad"] {
                 db.execute(&format!("DELETE FROM {t} WHERE topo=?1"), [id])?;
             }
+            db.execute("DELETE FROM prop WHERE kind='toposolid' AND ref=?1", [id])?;
             Ok(((), id, inv))
         })
+    }
+
+    /// Whether a terrain comes from map elevation tiles, under whatever name.
+    pub fn has_map_terrain(&self) -> Result<bool, Error> {
+        let sql = "SELECT EXISTS(SELECT 1 FROM toposolid t WHERE substr(t.name,1,length(?1))=?1 \
+             OR EXISTS(SELECT 1 FROM prop p WHERE p.kind='toposolid' AND p.ref=t.id AND p.key=?2))";
+        Ok(self.db.query_row(sql, params![MAP_TERRAIN, MAP_TERRAIN_PROP], |r| r.get(0))?)
     }
 
     /// Terrains: (id, name).
@@ -1486,6 +1514,33 @@ mod tests {
 
     fn square(x0: f64, y0: f64, w: f64) -> Vec<(f64, f64)> {
         vec![(x0, y0), (x0 + w, y0), (x0 + w, y0 + w), (x0, y0 + w)]
+    }
+
+    #[test]
+    fn a_renamed_map_terrain_stays_known_as_one() {
+        let mut m = model();
+        let flat = || grid(3, 2.0, |_, _| 1.0);
+        let map = TopoSpec { name: format!("{MAP_TERRAIN} Munich"), ..spec(flat()) };
+        let id = m.add_toposolid(&map).unwrap();
+        assert!(m.has_map_terrain().unwrap() && m.props("toposolid", id).unwrap().is_empty());
+        m.set_topo_props(id, "Garden", 1.0, "earth").unwrap();
+        assert!(m.has_map_terrain().unwrap(), "by its properties");
+        m.set_topo_props(id, "Yard", 1.0, "earth").unwrap();
+        assert!(m.has_map_terrain().unwrap(), "after a second name");
+        m.undo().unwrap();
+        m.undo().unwrap();
+        assert_eq!(m.toposolid(id).unwrap().name, map.name);
+        assert!(m.props("toposolid", id).unwrap().is_empty());
+        m.update_toposolid(id, &spec(flat())).unwrap();
+        assert!(m.has_map_terrain().unwrap(), "by a full edit");
+        // a deleted one leaves nothing behind for a survey that gets its row id
+        m.delete_toposolid(id).unwrap();
+        assert!(!m.has_map_terrain().unwrap());
+        let own = m.add_toposolid(&spec(flat())).unwrap();
+        assert!(!m.has_map_terrain().unwrap() && m.props("toposolid", own).unwrap().is_empty());
+        m.undo().unwrap();
+        m.undo().unwrap();
+        assert!(m.has_map_terrain().unwrap(), "undo brings the mark back");
     }
 
     #[test]

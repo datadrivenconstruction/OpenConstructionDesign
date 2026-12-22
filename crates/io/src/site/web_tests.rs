@@ -467,3 +467,14 @@ fn caching_headers_follow_the_order_of_the_http_rules() {
     let bad = CacheHeaders { expires: Some("0".into()), ..Default::default() };
     assert_eq!(bad.fresh_until(now), Some(now), "an unreadable date is already over");
 }
+
+#[test]
+fn a_renamed_map_terrain_keeps_its_credit() {
+    let mut m = ddc_model::Model::open(":memory:").unwrap();
+    let points = vec![(0.0, 0.0, 0.0), (9.0, 0.0, 0.0), (9.0, 9.0, 1.0), (0.0, 9.0, 1.0)];
+    let id = m.add_toposolid(&ddc_model::TopoSpec { name: format!("{MAP_TERRAIN} Munich"), thickness: 1.0, material: "earth".into(), points, ..Default::default() }).unwrap();
+    let before = (project_attribution(&m), export_credit(&m));
+    assert!(before.0.contains("Copernicus EU-DEM"));
+    m.set_topo_props(id, "Garden", 1.0, "earth").unwrap();
+    assert_eq!((project_attribution(&m), export_credit(&m)), before);
+}

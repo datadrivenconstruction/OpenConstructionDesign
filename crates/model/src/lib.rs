@@ -710,7 +710,7 @@ pub use structure::{standard_member_type, standard_slab_type, BeamJoin, BeamSpec
 pub use site_ctx::{SiteLayerInfo, SiteLayerNew, MAX_LAYER_BYTES};
 pub use topo::{
     crs_code_valid, fill_site_in_batch, suggest_utm, GeoEdit, PadReport, PadSpec, SiteProps, TopoBuilt,
-    TopoPiece, TopoRegion, TopoSpec,
+    TopoPiece, TopoRegion, TopoSpec, MAP_TERRAIN,
 };
 pub use type_catalog::TypeEntry;
 pub use type_library::country_library;
