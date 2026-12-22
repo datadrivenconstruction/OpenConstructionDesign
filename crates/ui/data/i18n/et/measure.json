@@ -30,7 +30,8 @@
  "measure.not_round": "Siin pole ümarat osa",
  "measure.fixed": "ei järgi elemente",
  "measure.no_volume": "Keha ei piira ruumala",
- "measure.overlap": "kattuvad osad on loetud kaks korda",
+ "measure.overlap": "kattuvad osad võivad olla loetud kaks korda",
  "measure.zoom": "Suumi juurde",
- "measure.copy_table": "Kopeeri tabelina"
+ "measure.copy_table": "Kopeeri tabelina",
+ "measure.list_empty": "Salvestatud mõõtmisi veel pole"
 }

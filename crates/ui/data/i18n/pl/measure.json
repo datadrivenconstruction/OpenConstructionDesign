@@ -30,7 +30,8 @@
  "measure.not_round": "Nie ma tu okrągłej części",
  "measure.fixed": "nie podąża za elementami",
  "measure.no_volume": "Bryła nie zamyka żadnej objętości",
- "measure.overlap": "nakładające się części liczone są dwukrotnie",
+ "measure.overlap": "nakładające się części mogą być liczone dwukrotnie",
  "measure.zoom": "Przybliż do",
- "measure.copy_table": "Kopiuj jako tabelę"
+ "measure.copy_table": "Kopiuj jako tabelę",
+ "measure.list_empty": "Brak zapisanych pomiarów"
 }

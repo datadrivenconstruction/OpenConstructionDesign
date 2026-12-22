@@ -30,7 +30,8 @@
  "measure.not_round": "ตรงนี้ไม่มีส่วนที่กลม",
  "measure.fixed": "ไม่เคลื่อนตามองค์ประกอบ",
  "measure.no_volume": "รูปทรงนี้ไม่ได้ล้อมปริมาตร",
- "measure.overlap": "ส่วนที่ซ้อนทับกันถูกนับสองครั้ง",
+ "measure.overlap": "ส่วนที่ซ้อนทับกันอาจถูกนับสองครั้ง",
  "measure.zoom": "ซูมไปที่",
- "measure.copy_table": "คัดลอกเป็นตาราง"
+ "measure.copy_table": "คัดลอกเป็นตาราง",
+ "measure.list_empty": "ยังไม่มีการวัดที่บันทึกไว้"
 }

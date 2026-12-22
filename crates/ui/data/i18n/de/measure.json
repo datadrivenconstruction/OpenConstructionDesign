@@ -30,7 +30,8 @@
  "measure.not_round": "Hier gibt es kein rundes Teil",
  "measure.fixed": "folgt den Bauteilen nicht",
  "measure.no_volume": "Der Körper umschließt kein Volumen",
- "measure.overlap": "überlappende Teile zählen doppelt",
+ "measure.overlap": "überlappende Teile zählen möglicherweise doppelt",
  "measure.zoom": "Heranzoomen",
- "measure.copy_table": "Als Tabelle kopieren"
+ "measure.copy_table": "Als Tabelle kopieren",
+ "measure.list_empty": "Noch keine gespeicherten Messungen"
 }

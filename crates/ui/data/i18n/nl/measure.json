@@ -30,7 +30,8 @@
  "measure.not_round": "Hier is geen rond deel",
  "measure.fixed": "volgt de elementen niet",
  "measure.no_volume": "Het lichaam omsluit geen volume",
- "measure.overlap": "overlappende delen tellen dubbel",
+ "measure.overlap": "overlappende delen tellen mogelijk dubbel",
  "measure.zoom": "Inzoomen op",
- "measure.copy_table": "Kopiëren als tabel"
+ "measure.copy_table": "Kopiëren als tabel",
+ "measure.list_empty": "Nog geen opgeslagen metingen"
 }

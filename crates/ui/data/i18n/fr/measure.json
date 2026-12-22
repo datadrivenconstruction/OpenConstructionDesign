@@ -30,7 +30,8 @@
  "measure.not_round": "Aucune partie ronde ici",
  "measure.fixed": "ne suit pas les éléments",
  "measure.no_volume": "Le corps n'enferme aucun volume",
- "measure.overlap": "les parties qui se chevauchent sont comptées deux fois",
+ "measure.overlap": "les parties qui se chevauchent peuvent être comptées deux fois",
  "measure.zoom": "Zoomer sur",
- "measure.copy_table": "Copier en tableau"
+ "measure.copy_table": "Copier en tableau",
+ "measure.list_empty": "Aucune mesure enregistrée pour l'instant"
 }

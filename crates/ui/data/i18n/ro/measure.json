@@ -30,7 +30,8 @@
  "measure.not_round": "Nu există parte rotundă aici",
  "measure.fixed": "nu urmărește elementele",
  "measure.no_volume": "Corpul nu închide niciun volum",
- "measure.overlap": "părțile suprapuse sunt numărate de două ori",
+ "measure.overlap": "părțile suprapuse pot fi numărate de două ori",
  "measure.zoom": "Focalizare pe",
- "measure.copy_table": "Copiază ca tabel"
+ "measure.copy_table": "Copiază ca tabel",
+ "measure.list_empty": "Încă nu există măsurători salvate"
 }

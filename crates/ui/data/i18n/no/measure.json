@@ -30,7 +30,8 @@
  "measure.not_round": "Det er ingen rund del her",
  "measure.fixed": "følger ikke elementene",
  "measure.no_volume": "Legemet omslutter ikke noe volum",
- "measure.overlap": "overlappende deler telles to ganger",
+ "measure.overlap": "overlappende deler kan være talt to ganger",
  "measure.zoom": "Zoom til",
- "measure.copy_table": "Kopier som tabell"
+ "measure.copy_table": "Kopier som tabell",
+ "measure.list_empty": "Ingen lagrede mål ennå"
 }

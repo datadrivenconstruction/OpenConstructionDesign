@@ -30,7 +30,8 @@
  "measure.not_round": "لا يوجد جزء دائري هنا",
  "measure.fixed": "لا يتبع العناصر",
  "measure.no_volume": "الجسم لا يحصر أي حجم",
- "measure.overlap": "الأجزاء المتداخلة محسوبة مرتين",
+ "measure.overlap": "قد تُحسب الأجزاء المتداخلة مرتين",
  "measure.zoom": "تكبير إلى",
- "measure.copy_table": "نسخ كجدول"
+ "measure.copy_table": "نسخ كجدول",
+ "measure.list_empty": "لا توجد قياسات محفوظة بعد"
 }

@@ -30,7 +30,8 @@
  "measure.not_round": "ここに丸い部分はありません",
  "measure.fixed": "要素に追従しません",
  "measure.no_volume": "この立体は体積を囲んでいません",
- "measure.overlap": "重なる部分は二重に数えられます",
+ "measure.overlap": "重なる部分は二重に数えられる場合があります",
  "measure.zoom": "ここにズーム",
- "measure.copy_table": "表としてコピー"
+ "measure.copy_table": "表としてコピー",
+ "measure.list_empty": "保存した計測はまだありません"
 }

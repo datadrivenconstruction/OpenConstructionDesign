@@ -30,7 +30,8 @@
  "measure.not_round": "Walang bilog na bahagi rito",
  "measure.fixed": "hindi sumusunod sa mga elemento",
  "measure.no_volume": "Walang volume na nakapaloob sa katawan",
- "measure.overlap": "dalawang beses nabibilang ang magkapatong na bahagi",
+ "measure.overlap": "maaaring dalawang beses nabilang ang magkapatong na bahagi",
  "measure.zoom": "I-zoom dito",
- "measure.copy_table": "Kopyahin bilang talahanayan"
+ "measure.copy_table": "Kopyahin bilang talahanayan",
+ "measure.list_empty": "Wala pang naka-save na sukat"
 }

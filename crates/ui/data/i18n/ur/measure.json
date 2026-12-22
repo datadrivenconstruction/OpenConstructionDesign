@@ -30,7 +30,8 @@
  "measure.not_round": "یہاں کوئی گول حصہ نہیں",
  "measure.fixed": "عناصر کے ساتھ نہیں چلتا",
  "measure.no_volume": "جسم کوئی حجم نہیں گھیرتا",
- "measure.overlap": "ایک دوسرے پر چڑھے حصے دو بار گنے گئے ہیں",
+ "measure.overlap": "ایک دوسرے پر چڑھے حصے دو بار گنے جا سکتے ہیں",
  "measure.zoom": "یہاں زوم کریں",
- "measure.copy_table": "جدول کی صورت میں کاپی کریں"
+ "measure.copy_table": "جدول کی صورت میں کاپی کریں",
+ "measure.list_empty": "ابھی کوئی محفوظ پیمائش نہیں"
 }

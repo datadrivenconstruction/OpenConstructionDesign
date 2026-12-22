@@ -30,7 +30,8 @@
  "measure.not_round": "Энд дугуй хэсэг алга",
  "measure.fixed": "элементүүдийг дагахгүй",
  "measure.no_volume": "Биет эзэлхүүн хаагаагүй байна",
- "measure.overlap": "давхцсан хэсгүүд хоёр удаа тоологдсон",
+ "measure.overlap": "давхцсан хэсгүүд хоёр удаа тоологдсон байж болно",
  "measure.zoom": "Энд томруулах",
- "measure.copy_table": "Хүснэгтээр хуулах"
+ "measure.copy_table": "Хүснэгтээр хуулах",
+ "measure.list_empty": "Хадгалсан хэмжилт алга"
 }

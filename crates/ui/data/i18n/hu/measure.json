@@ -30,7 +30,8 @@
  "measure.not_round": "Itt nincs kerek rész",
  "measure.fixed": "nem követi az elemeket",
  "measure.no_volume": "A test nem zár körül térfogatot",
- "measure.overlap": "az átfedő részek kétszer számítanak",
+ "measure.overlap": "az átfedő részek kétszer is számíthatnak",
  "measure.zoom": "Ráközelítés",
- "measure.copy_table": "Másolás táblázatként"
+ "measure.copy_table": "Másolás táblázatként",
+ "measure.list_empty": "Még nincs mentett mérés"
 }

@@ -30,7 +30,8 @@
  "measure.not_round": "Тук няма кръгла част",
  "measure.fixed": "не следва елементите",
  "measure.no_volume": "Тялото не затваря обем",
- "measure.overlap": "припокритите части са броени два пъти",
+ "measure.overlap": "припокритите части може да са броени два пъти",
  "measure.zoom": "Приближи до",
- "measure.copy_table": "Копирай като таблица"
+ "measure.copy_table": "Копирай като таблица",
+ "measure.list_empty": "Все още няма запазени измервания"
 }

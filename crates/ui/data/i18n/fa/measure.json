@@ -30,7 +30,8 @@
  "measure.not_round": "اینجا بخش گردی وجود ندارد",
  "measure.fixed": "از اجزا پیروی نمی‌کند",
  "measure.no_volume": "این جسم حجمی در بر نمی‌گیرد",
- "measure.overlap": "بخش‌های هم‌پوشان دو بار شمرده شده‌اند",
+ "measure.overlap": "ممکن است بخش‌های هم‌پوشان دو بار شمرده شده باشند",
  "measure.zoom": "بزرگ‌نمایی روی آن",
- "measure.copy_table": "کپی به صورت جدول"
+ "measure.copy_table": "کپی به صورت جدول",
+ "measure.list_empty": "هنوز اندازه‌گیری ذخیره‌شده‌ای نیست"
 }

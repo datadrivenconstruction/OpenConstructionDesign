@@ -30,7 +30,8 @@
  "measure.not_round": "Não há parte redonda aqui",
  "measure.fixed": "não acompanha os elementos",
  "measure.no_volume": "O corpo não encerra nenhum volume",
- "measure.overlap": "as partes sobrepostas são contadas duas vezes",
+ "measure.overlap": "as partes sobrepostas podem ser contadas duas vezes",
  "measure.zoom": "Aproximar",
- "measure.copy_table": "Copiar como tabela"
+ "measure.copy_table": "Copiar como tabela",
+ "measure.list_empty": "Ainda não há medições guardadas"
 }

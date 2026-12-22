@@ -30,7 +30,8 @@
  "measure.not_round": "Мұнда дөңгелек бөлік жоқ",
  "measure.fixed": "элементтерге ілеспейді",
  "measure.no_volume": "Денеде көлем жоқ",
- "measure.overlap": "қабаттасқан бөліктер екі рет есептелген",
+ "measure.overlap": "қабаттасқан бөліктер екі рет есептелуі мүмкін",
  "measure.zoom": "Осыған жақындату",
- "measure.copy_table": "Кесте ретінде көшіру"
+ "measure.copy_table": "Кесте ретінде көшіру",
+ "measure.list_empty": "Әзірге сақталған өлшем жоқ"
 }

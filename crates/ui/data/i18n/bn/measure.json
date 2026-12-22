@@ -30,7 +30,8 @@
  "measure.not_round": "এখানে কোনো গোলাকার অংশ নেই",
  "measure.fixed": "উপাদানের সাথে সরে না",
  "measure.no_volume": "বস্তুটি কোনো আয়তন ঘেরে না",
- "measure.overlap": "পরস্পর ঢাকা অংশ দুবার গণনা হয়েছে",
+ "measure.overlap": "পরস্পর ঢাকা অংশ দুবার গণনা হতে পারে",
  "measure.zoom": "এখানে জুম করুন",
- "measure.copy_table": "টেবিল হিসেবে কপি"
+ "measure.copy_table": "টেবিল হিসেবে কপি",
+ "measure.list_empty": "এখনও কোনো সংরক্ষিত পরিমাপ নেই"
 }

@@ -30,7 +30,8 @@
  "measure.not_round": "Không có phần tròn ở đây",
  "measure.fixed": "không đi theo cấu kiện",
  "measure.no_volume": "Vật thể không bao thể tích nào",
- "measure.overlap": "phần chồng lấn được tính hai lần",
+ "measure.overlap": "phần chồng lấn có thể được tính hai lần",
  "measure.zoom": "Phóng tới",
- "measure.copy_table": "Sao chép dạng bảng"
+ "measure.copy_table": "Sao chép dạng bảng",
+ "measure.list_empty": "Chưa có số đo nào được lưu"
 }

@@ -30,7 +30,8 @@
  "measure.not_round": "Bu yerda dumaloq qism yo'q",
  "measure.fixed": "elementlarga ergashmaydi",
  "measure.no_volume": "Jism hajmni o'rab olmagan",
- "measure.overlap": "ustma-ust qismlar ikki marta hisoblangan",
+ "measure.overlap": "ustma-ust qismlar ikki marta hisoblangan bo'lishi mumkin",
  "measure.zoom": "Shunga yaqinlashtirish",
- "measure.copy_table": "Jadval sifatida nusxalash"
+ "measure.copy_table": "Jadval sifatida nusxalash",
+ "measure.list_empty": "Hozircha saqlangan o'lchov yo'q"
 }

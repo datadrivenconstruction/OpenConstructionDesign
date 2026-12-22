@@ -30,7 +30,8 @@
  "measure.not_round": "Ovdje nema okruglog dijela",
  "measure.fixed": "ne prati elemente",
  "measure.no_volume": "Tijelo ne zatvara nikakav volumen",
- "measure.overlap": "preklopljeni dijelovi broje se dvaput",
+ "measure.overlap": "preklopljeni dijelovi mogu biti brojeni dvaput",
  "measure.zoom": "Zumiraj na",
- "measure.copy_table": "Kopiraj kao tablicu"
+ "measure.copy_table": "Kopiraj kao tablicu",
+ "measure.list_empty": "Još nema spremljenih mjerenja"
 }

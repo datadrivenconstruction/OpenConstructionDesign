@@ -30,7 +30,8 @@
  "measure.not_round": "Det finns ingen rund del här",
  "measure.fixed": "följer inte elementen",
  "measure.no_volume": "Kroppen omsluter ingen volym",
- "measure.overlap": "överlappande delar räknas två gånger",
+ "measure.overlap": "överlappande delar kan ha räknats två gånger",
  "measure.zoom": "Zooma till",
- "measure.copy_table": "Kopiera som tabell"
+ "measure.copy_table": "Kopiera som tabell",
+ "measure.list_empty": "Inga sparade mätningar än"
 }

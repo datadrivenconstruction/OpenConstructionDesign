@@ -162,12 +162,12 @@ impl MeasureTool {
         ed.model.measure_info(self.selected?).ok().map(|i| info_text(ed, &i))
     }
 
-    /// A click near a saved measurement selects it, but not while a point is wanted there: a
-    /// picked first point or an object snap under the cursor places the point.
+    /// A click near a saved measurement selects it, but not while a point is wanted there: after
+    /// a first pick, or on a corner. A label often lies on the middle snap of its own edge.
     pub fn may_select(&mut self, ed: &Editor, p: V2) -> bool {
         self.snaps.clear();
         self.hover(ed, p);
-        self.picks.is_empty() && self.snaps.get(self.snap_idx).is_none_or(|s| s.kind == SnapKind::Free)
+        self.picks.is_empty() && self.snaps.get(self.snap_idx).is_none_or(|s| s.kind != SnapKind::Endpoint)
     }
 
     pub fn click(&mut self, ed: &mut Editor, p: V2, r: f64) -> MeasureOut {
@@ -463,6 +463,7 @@ fn list_flag(salt: &str) -> egui::Id {
 }
 
 /// One line of the list of saved measurements.
+#[derive(Clone)]
 pub struct Row {
     pub id: i64,
     pub name: String,
@@ -508,6 +509,27 @@ pub fn rows(ed: &Editor) -> Vec<Row> {
         .collect()
 }
 
+/// What the rows were read from: the model, the units and the language.
+type RowsKey = ((u64, u64), String, String);
+
+/// `rows`, read again only when the model, the units or the language changed.
+fn cached_rows(ctx: &egui::Context, ed: &Editor, id: egui::Id) -> std::sync::Arc<Vec<Row>> {
+    let key: RowsKey = (
+        ed.cache_key(),
+        crate::units::display_length(1.0, ed.tool.units),
+        crate::tr("measure.fixed", &[]),
+    );
+    let have = ctx.data(|d| d.get_temp::<(RowsKey, std::sync::Arc<Vec<Row>>)>(id));
+    if let Some((k, rows)) = have {
+        if k == key {
+            return rows;
+        }
+    }
+    let rows = std::sync::Arc::new(rows(ed));
+    ctx.data_mut(|d| d.insert_temp(id, (key, rows.clone())));
+    rows
+}
+
 /// The rows as tab-separated text, for a spreadsheet.
 pub fn table(rows: &[Row]) -> String {
     rows.iter()
@@ -522,15 +544,21 @@ pub fn list(ctx: &egui::Context, ed: &mut Editor, salt: &str, views: &[ViewKey])
     if !ctx.data(|d| d.get_temp::<bool>(flag).unwrap_or(false)) {
         return;
     }
-    let rows = rows(ed);
+    let rows = cached_rows(ctx, ed, flag.with("rows"));
     let (mut open, mut gone, mut copied) = (true, None, None);
     egui::Window::new(crate::tr("api.cmd.measure_list", &[]))
         .id(flag.with("window"))
         .open(&mut open)
         .show(ctx, |ui| {
-            egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+            if rows.is_empty() {
+                ui.label(crate::tr("measure.list_empty", &[]));
+                return;
+            }
+            let height = ui.spacing().interact_size.y;
+            // only the rows in sight are laid out
+            egui::ScrollArea::vertical().max_height(320.0).show_rows(ui, height, rows.len(), |ui, seen| {
                 egui::Grid::new(flag.with("grid")).striped(true).show(ui, |ui| {
-                    for r in &rows {
+                    for r in rows.get(seen).unwrap_or_default() {
                         ui.label(&r.name);
                         ui.label(&r.value);
                         ui.label(&r.view_name);
@@ -610,15 +638,10 @@ pub fn info_text(ed: &Editor, i: &MeasureInfo) -> String {
     }
 }
 
-/// A measurement that is pinned to bare points stays where it was when elements move.
-pub fn follows(i: &MeasureInfo) -> bool {
-    !i.spec.pins.iter().any(|p| matches!(p.anchor, Anchor::Point(_)))
-}
-
 /// The label on a view: the value, marked when it does not follow the elements.
 pub fn label_text(ed: &Editor, i: &MeasureInfo) -> String {
     let text = info_text(ed, i);
-    if follows(i) {
+    if i.spec.follows() {
         text
     } else {
         format!("{text} · {}", crate::tr("measure.fixed", &[]))
@@ -763,7 +786,67 @@ mod tests {
         assert!(!t.may_select(&ed, ddc_geom::v2(3.0, 2.0)));
         t.click(&mut ed, ddc_geom::v2(5.97, -0.02), 0.25);
         let list = shown(&ed, &[ViewKey::Plan(ed.level)]);
-        assert!(follows(&list[0]), "{:?}", list[0]);
+        assert!(list[0].spec.follows(), "{:?}", list[0]);
+    }
+
+    /// The label of a measurement along a wall lies on that wall's middle snap: it still selects.
+    #[test]
+    fn a_label_on_its_own_middle_snap_selects() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.set_mode(crate::wall_tool::Mode::Select);
+        ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0))]);
+        let mut t = MeasureTool::new(Mode::Distance);
+        t.click(&mut ed, ddc_geom::v2(0.0, 0.0), 0.25);
+        t.click(&mut ed, ddc_geom::v2(6.0, 0.0), 0.25);
+        let mid = ddc_geom::v2(3.0, 0.0);
+        assert!(t.may_select(&ed, mid));
+        assert!(t.select_at(&ed, mid, 0.25).is_some());
+        // a corner is a point to place
+        assert!(!t.may_select(&ed, ddc_geom::v2(6.0, 0.0)));
+    }
+
+    /// The texts a few frames of the list window paint.
+    fn list_texts(ctx: &egui::Context, ed: &mut Editor) -> Vec<String> {
+        fn walk(s: &egui::Shape, out: &mut Vec<String>) {
+            match s {
+                egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                _ => {}
+            }
+        }
+        ctx.data_mut(|d| d.insert_temp(list_flag("t"), true));
+        let mut out = vec![];
+        for _ in 0..3 {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
+                ..Default::default()
+            };
+            let shapes = ctx.run(input, |c| list(c, ed, "t", &[])).shapes;
+            out.clear();
+            shapes.iter().for_each(|s| walk(&s.shape, &mut out));
+        }
+        out
+    }
+
+    #[test]
+    fn the_list_says_when_empty_reads_on_change_and_draws_what_is_seen() {
+        let (mut ed, _, _) = room();
+        let ctx = egui::Context::default();
+        let empty = crate::tr("measure.list_empty", &[]);
+        assert!(list_texts(&ctx, &mut ed).contains(&empty));
+        let id = egui::Id::new("rows");
+        let first = cached_rows(&ctx, &ed, id);
+        assert!(std::sync::Arc::ptr_eq(&first, &cached_rows(&ctx, &ed, id)));
+        let mut t = MeasureTool::new(Mode::Distance);
+        for k in 0..200 {
+            let y = 5.0 + f64::from(k);
+            t.click(&mut ed, ddc_geom::v2(0.0, y), 0.25);
+            t.click(&mut ed, ddc_geom::v2(3.0, y), 0.25);
+        }
+        assert_eq!(cached_rows(&ctx, &ed, id).len(), 200);
+        let delete = crate::tr("annot_text.legend.delete", &[]);
+        let drawn = list_texts(&ctx, &mut ed).iter().filter(|x| **x == delete).count();
+        assert!(drawn > 0 && drawn < 40, "{drawn}");
     }
 
     #[test]

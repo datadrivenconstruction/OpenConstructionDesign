@@ -30,7 +30,8 @@
  "measure.not_round": "此处没有圆形部分",
  "measure.fixed": "不随构件移动",
  "measure.no_volume": "该实体未围成体积",
- "measure.overlap": "重叠部分计算了两次",
+ "measure.overlap": "重叠部分可能计算了两次",
  "measure.zoom": "缩放到此",
- "measure.copy_table": "复制为表格"
+ "measure.copy_table": "复制为表格",
+ "measure.list_empty": "尚无保存的测量"
 }

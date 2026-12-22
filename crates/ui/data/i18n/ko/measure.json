@@ -30,7 +30,8 @@
  "measure.not_round": "여기에는 둥근 부분이 없습니다",
  "measure.fixed": "요소를 따라가지 않음",
  "measure.no_volume": "이 입체는 부피를 감싸지 않습니다",
- "measure.overlap": "겹치는 부분은 두 번 계산됩니다",
+ "measure.overlap": "겹치는 부분은 두 번 계산될 수 있습니다",
  "measure.zoom": "확대해 보기",
- "measure.copy_table": "표로 복사"
+ "measure.copy_table": "표로 복사",
+ "measure.list_empty": "저장된 측정이 아직 없습니다"
 }

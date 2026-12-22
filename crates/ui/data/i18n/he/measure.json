@@ -30,7 +30,8 @@
  "measure.not_round": "אין כאן חלק עגול",
  "measure.fixed": "אינו עוקב אחר הרכיבים",
  "measure.no_volume": "הגוף אינו תוחם נפח",
- "measure.overlap": "חלקים חופפים נספרים פעמיים",
+ "measure.overlap": "ייתכן שחלקים חופפים נספרו פעמיים",
  "measure.zoom": "התקרבות אל",
- "measure.copy_table": "העתקה כטבלה"
+ "measure.copy_table": "העתקה כטבלה",
+ "measure.list_empty": "אין עדיין מדידות שמורות"
 }

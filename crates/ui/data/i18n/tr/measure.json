@@ -30,7 +30,8 @@
  "measure.not_round": "Burada yuvarlak bir parça yok",
  "measure.fixed": "öğeleri izlemez",
  "measure.no_volume": "Cisim hiçbir hacim kapatmıyor",
- "measure.overlap": "üst üste binen parçalar iki kez sayılır",
+ "measure.overlap": "üst üste binen parçalar iki kez sayılmış olabilir",
  "measure.zoom": "Yakınlaştır",
- "measure.copy_table": "Tablo olarak kopyala"
+ "measure.copy_table": "Tablo olarak kopyala",
+ "measure.list_empty": "Henüz kayıtlı ölçüm yok"
 }

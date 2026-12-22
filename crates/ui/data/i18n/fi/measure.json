@@ -30,7 +30,8 @@
  "measure.not_round": "Tässä ei ole pyöreää osaa",
  "measure.fixed": "ei seuraa osia",
  "measure.no_volume": "Kappale ei sulje sisäänsä tilavuutta",
- "measure.overlap": "päällekkäiset osat lasketaan kahdesti",
+ "measure.overlap": "päällekkäiset osat voidaan laskea kahdesti",
  "measure.zoom": "Tarkenna kohteeseen",
- "measure.copy_table": "Kopioi taulukkona"
+ "measure.copy_table": "Kopioi taulukkona",
+ "measure.list_empty": "Ei vielä tallennettuja mittauksia"
 }

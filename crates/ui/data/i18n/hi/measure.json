@@ -30,7 +30,8 @@
  "measure.not_round": "यहाँ कोई गोल भाग नहीं है",
  "measure.fixed": "तत्वों के साथ नहीं चलता",
  "measure.no_volume": "यह पिंड कोई आयतन नहीं घेरता",
- "measure.overlap": "एक-दूसरे पर चढ़े भाग दो बार गिने गए हैं",
+ "measure.overlap": "एक-दूसरे पर चढ़े भाग दो बार गिने जा सकते हैं",
  "measure.zoom": "यहाँ ज़ूम करें",
- "measure.copy_table": "तालिका के रूप में कॉपी करें"
+ "measure.copy_table": "तालिका के रूप में कॉपी करें",
+ "measure.list_empty": "अभी कोई सहेजा गया माप नहीं"
 }
