@@ -1523,5 +1523,23 @@ fn inherited_egress_numbers_name_an_open_text() {
             bad.push(key);
         }
     }
-    assert_eq!((n, bad), (23, Vec::<&str>::new()));
+    assert_eq!((n, bad), (24, Vec::<&str>::new()));
+}
+
+/// Spain states its own floor area per person, Catalonia takes it over, and a staff room counts
+/// as a common room, not as an office.
+#[test]
+fn spain_states_its_own_occupant_areas() {
+    let set = PackSet::embedded();
+    for id in ["es", "es-ct"] {
+        let p = set.resolve(id).unwrap();
+        for (k, v) in [("office", 10.0), ("assembly", 1.0), ("ward", 15.0), ("storage", 40.0), ("parking", 15.0)] {
+            let d = p.dim(&format!("egress.occupant_area.{k}")).unwrap();
+            assert_eq!((d.pack.as_str(), d.value.as_f64(), d.verified), ("es", Some(v), true), "{id} {k}");
+        }
+    }
+    let g = set.resolve("generic").unwrap();
+    assert_eq!(g.dim("egress.occupant_area.parking").unwrap().value, json!(15.0));
+    let uses = &g.rule("generic.egress.occupancy").unwrap().raw["check"]["uses"];
+    assert_eq!((&uses["office"], &uses["assembly"]), (&json!(["office"]), &json!(["meeting", "staff"])));
 }
