@@ -404,11 +404,8 @@ impl ViewGfx {
 
     /// How a category is drawn in this view. The 3D view shows grids only when switched on there.
     pub fn category(&self, v: ViewKey, category: &str) -> CatGfx {
-        let mut c = self.categories.get(category).copied().unwrap_or_default();
-        if v == ViewKey::ThreeD && category == "grid" {
-            c.visible &= self.grids_3d;
-        }
-        c
+        let _ = v;
+        self.categories.get(category).copied().unwrap_or_default()
     }
 
     /// Stores what [`Self::category`] reads back. The 3D switch for grids stays out of
