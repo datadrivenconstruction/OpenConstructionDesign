@@ -555,3 +555,85 @@ fn a_sliver_triangle_in_an_operand_is_healed() {
     assert!((s.volume() - (27.0 - 1.0 / 6.0)).abs() < 1e-9, "{}", s.volume());
     assert!(mesh_boolean(&tet, &cut, BoolOp::Subtract, TOL).is_ok());
 }
+
+#[test]
+fn an_operand_wound_inside_out_counts_as_the_solid_it_encloses() {
+    let turned = |m: &Mesh| {
+        let mut m = m.clone();
+        m.triangles.iter_mut().for_each(|t| t.swap(1, 2));
+        m
+    };
+    let a = boxm(v3(0., 0., 0.), v3(1., 1., 1.));
+    // crossing, wholly inside, and a shared face plane
+    for (name, b) in [
+        ("through", boxm(v3(0.2, 0.3, -1.), v3(0.6, 0.8, 2.))),
+        ("inside", boxm(v3(0.2, 0.3, 0.1), v3(0.6, 0.8, 0.7))),
+        ("flush", boxm(v3(0.2, 0.3, 0.5), v3(0.6, 0.8, 1.))),
+    ] {
+        for op in [BoolOp::Union, BoolOp::Subtract, BoolOp::Intersect] {
+            let want = run(&a, &b, op).volume();
+            assert!(want > 0.0, "{name} {op:?}: {want}");
+            for (x, y) in [(turned(&a), b.clone()), (a.clone(), turned(&b)), (turned(&a), turned(&b))] {
+                let got = run(&x, &y, op).volume();
+                assert!((got - want).abs() < 1e-12, "{name} {op:?}: {got} vs {want}");
+            }
+        }
+    }
+}
+
+/// 256 pockets flush with the top of a slab: every fragment of the top looks only at the caps
+/// around it (a count, not a time).
+#[test]
+fn many_coplanar_caps_are_not_all_tried_for_every_fragment() {
+    let k = 16;
+    let slab = boxm(v3(0., 0., 0.), v3(k as f64, k as f64, 1.));
+    let bars: Vec<Mesh> = (0..k * k)
+        .map(|n| {
+            let (x, y) = ((n / k) as f64, (n % k) as f64);
+            boxm(v3(x + 0.2, y + 0.3, 0.5), v3(x + 0.7, y + 0.6, 1.))
+        })
+        .collect();
+    COP_TESTS.with(|c| c.set(0));
+    let m = run(&slab, &merged(&bars), BoolOp::Subtract);
+    let tests = COP_TESTS.with(|c| c.get());
+    let want = 256.0 - 256.0 * 0.5 * 0.3 * 0.5;
+    assert!((m.volume() - want).abs() < 1e-9, "{} vs {want}", m.volume());
+    assert!(tests < 12_000, "{tests} containment tests");
+}
+
+/// `k` x `k` quads whose diagonals carry their midpoint on one side only, so each has a sliver.
+fn slivered(k: u32) -> (Vec<[u32; 3]>, Vec<V3>) {
+    let id = |i: u32, j: u32| i * (k + 1) + j;
+    let mut pos: Vec<V3> = (0..=k).flat_map(|i| (0..=k).map(move |j| v3(i as f64, j as f64, 0.))).collect();
+    let mut tris = vec![];
+    for i in 0..k {
+        for j in 0..k {
+            let (a, b, c, d) = (id(i, j), id(i + 1, j), id(i + 1, j + 1), id(i, j + 1));
+            let m = pos.len() as u32;
+            pos.push(v3(i as f64 + 0.5, j as f64 + 0.5, 0.));
+            tris.extend([[a, b, c], [a, m, d], [m, c, d], [a, c, m]]);
+        }
+    }
+    (tris, pos)
+}
+
+#[test]
+fn slivers_are_healed_in_linear_time() {
+    let heal = |k: u32| {
+        let (tris, pos) = slivered(k);
+        (0..3)
+            .map(|_| {
+                let (mut t, mut f) = (tris.clone(), vec![0; tris.len()]);
+                let t0 = std::time::Instant::now();
+                heal_slivers(&mut t, &mut f, 0, &pos);
+                let secs = t0.elapsed().as_secs_f64();
+                assert_eq!((t.len(), f.len()), (4 * (k * k) as usize, 4 * (k * k) as usize));
+                assert!(t.iter().all(|t| !flat(pos[t[0] as usize], pos[t[1] as usize], pos[t[2] as usize])));
+                secs
+            })
+            .fold(f64::MAX, f64::min)
+    };
+    // 16 times the slivers: about 16 times the time, 256 times with a scan for each
+    let (small, big) = (heal(25), heal(100));
+    assert!(big < 80.0 * small, "{small:.4} s, then {big:.4} s");
+}

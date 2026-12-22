@@ -13,6 +13,30 @@ use crate::ifc::reader::Value;
 /// Triangle budget of one product (hostile input cannot exhaust memory).
 const MAX_TRIS: usize = 4_000_000;
 const MAX_DEPTH: usize = 24;
+/// Polygons with at least this many vertices (all rings) are triangulated by the monotone sweep,
+/// smaller ones by ear clipping.
+const SWEEP_MIN: usize = 48;
+/// Body and tool triangles from which a solid difference is refused: past it one cut costs
+/// gigabytes and minutes.
+const CUT_TRIS: usize = 1_000_000;
+/// Planar faces of one item are triangulated on spare threads from this many ring vertices on.
+const PAR_VERTS: usize = 1024;
+
+/// Test probes: work counters and thread/path overrides of the calling thread.
+#[cfg(test)]
+pub(super) mod probe {
+    use std::cell::Cell;
+    thread_local! {
+        pub static TRI_POLY: Cell<usize> = const { Cell::new(0) };
+        pub static POINT_READS: Cell<usize> = const { Cell::new(0) };
+        pub static EXTRA: Cell<Option<usize>> = const { Cell::new(None) };
+        pub static FORCE_EAR: Cell<bool> = const { Cell::new(false) };
+        pub static NO_FLIPS: Cell<bool> = const { Cell::new(false) };
+    }
+    pub fn bump(c: &'static std::thread::LocalKey<Cell<usize>>) {
+        c.with(|x| x.set(x.get() + 1));
+    }
+}
 
 pub(super) fn sub(a: V3, b: V3) -> V3 {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
@@ -198,7 +222,10 @@ impl Tri {
     }
     /// Planar polygon with holes, wound like its outer ring.
     pub fn poly(&mut self, rings: &[Vec<V3>]) {
-        let tris = tri_poly(rings);
+        self.push_poly(rings, &tri_poly(rings));
+    }
+    /// Adds the rings' points and their triangles `tris` (from [`tri_poly`] of the same rings).
+    fn push_poly(&mut self, rings: &[Vec<V3>], tris: &[[usize; 3]]) {
         if tris.is_empty() {
             return;
         }
@@ -396,10 +423,9 @@ impl Tri {
 
 /// `m` minus (half-space ∩ boundary prism): the prism of `ring` (in frame `fr`) along `fr.z`,
 /// long enough to pass through `m`, clipped to the removed side of the plane (`o`, `n`).
-fn bounded_cut(m: &mut Tri, o: V3, n: V3, fr: &Frame, ring: &[(f64, f64)]) -> bool {
-    use ddc_geom::csg::BoolOp;
+fn bounded_cut(m: &mut Tri, o: V3, n: V3, fr: &Frame, ring: &[(f64, f64)]) -> Result<(), Why> {
     let Some((lo, hi)) = m.bbox() else {
-        return true;
+        return Ok(());
     };
     let reach = len(sub(hi, lo)) + len(sub(fr.o, lo)) + 1.0;
     let r: Vec<V3> = ring.iter().map(|p| [p.0, p.1, -reach]).collect();
@@ -407,22 +433,40 @@ fn bounded_cut(m: &mut Tri, o: V3, n: V3, fr: &Frame, ring: &[(f64, f64)]) -> bo
     extrude(&oriented(vec![vec![r]]), [0.0, 0.0, 2.0 * reach], &mut tool);
     tool.transform(fr);
     tool.clip(o, mul(n, -1.0));
-    if tool.is_empty() {
-        return true;
+    subtract(m, &tool)
+}
+
+/// `m` minus the closed mesh `tool`; on an error `m` is unchanged and the reason is for the
+/// import report.
+fn subtract(m: &mut Tri, tool: &Tri) -> Result<(), Why> {
+    use ddc_geom::csg::BoolOp;
+    use ddc_geom::csg2::MeshBoolError as E;
+    let (Some((alo, ahi)), Some((blo, bhi))) = (m.bbox(), tool.bbox()) else {
+        return Ok(());
+    };
+    // disjoint boxes: nothing to remove
+    if (0..3).any(|k| ahi[k] < blo[k] || bhi[k] < alo[k]) {
+        return Ok(());
     }
     let mesh = |t: &Tri| ddc_geom::mesh::Mesh {
         positions: t.p.iter().map(|p| ddc_geom::v3(p[0], p[1], p[2])).collect(),
         triangles: t.t.clone(),
         face_of: vec![0; t.t.len()],
     };
-    match ddc_geom::csg2::mesh_boolean(&mesh(m), &mesh(&tool), BoolOp::Subtract, Default::default())
+    match ddc_geom::csg2::mesh_boolean(&mesh(m), &mesh(tool), BoolOp::Subtract, Default::default())
     {
         Ok(r) => {
             m.p = r.mesh.positions.iter().map(|p| [p.x, p.y, p.z]).collect();
             m.t = r.mesh.triangles;
-            true
+            Ok(())
         }
-        Err(_) => false,
+        Err(E::Open { which: 'a' }) => Err("cut refused: the body is not closed"),
+        Err(E::Open { .. }) => Err("cut refused: the body to subtract is not closed"),
+        Err(E::SelfIntersecting { which: 'a' }) => Err("cut refused: the body intersects itself"),
+        Err(E::SelfIntersecting { .. }) => Err("cut refused: the body to subtract intersects itself"),
+        Err(E::NonFinite { .. }) => Err("cut refused: bad coordinates"),
+        Err(E::Degenerate { .. }) => Err("cut refused: a triangle without area"),
+        Err(E::Split { .. } | E::OpenResult) => Err("cut refused: the result does not close"),
     }
 }
 
@@ -473,6 +517,8 @@ fn newell(r: &[V3]) -> V3 {
 /// Triangulates a planar polygon with holes; indices into the rings concatenated. Triangles
 /// follow the outer ring's orientation.
 pub(super) fn tri_poly(rings: &[Vec<V3>]) -> Vec<[usize; 3]> {
+    #[cfg(test)]
+    probe::bump(&probe::TRI_POLY);
     let Some(outer) = rings.first() else {
         return vec![];
     };
@@ -508,6 +554,27 @@ pub(super) fn tri_poly(rings: &[Vec<V3>]) -> Vec<[usize; 3]> {
             h
         })
         .collect();
+    #[cfg(test)]
+    let sweep = !probe::FORCE_EAR.with(|f| f.get());
+    #[cfg(not(test))]
+    let sweep = true;
+    if sweep && poly.len() + holes.iter().map(Vec::len).sum::<usize>() >= SWEEP_MIN {
+        let mut all = vec![poly.clone()];
+        all.extend(holes.iter().cloned());
+        if let Some(mut tris) = sweep_tri(&pts, &all) {
+            let edges: HashSet<(usize, usize)> = all
+                .iter()
+                .flat_map(|r| (0..r.len()).map(move |i| (r[i], r[(i + 1) % r.len()])))
+                .map(|(a, b)| (a.min(b), a.max(b)))
+                .collect();
+            delaunay_flips(&pts, &mut tris, &edges);
+            #[cfg(debug_assertions)]
+            if let Some(why) = overlap_defect(rings, &pts, &tris) {
+                eprintln!("tri_poly: {why}");
+            }
+            return tris;
+        }
+    }
     holes.sort_by(|a, b| {
         let mx = |h: &Vec<usize>| h.iter().map(|&i| pts[i].0).fold(f64::MIN, f64::max);
         mx(b).total_cmp(&mx(a))
@@ -568,6 +635,10 @@ pub(super) fn tri_poly(rings: &[Vec<V3>]) -> Vec<[usize; 3]> {
 /// boundary and bridge edges stay, every other edge satisfies the empty-circle rule, which
 /// avoids the sliver fans of ear clipping. Triangles are counter-clockwise on entry and exit.
 fn delaunay_flips(pts: &[(f64, f64)], tris: &mut [[usize; 3]], fixed: &HashSet<(usize, usize)>) {
+    #[cfg(test)]
+    if probe::NO_FLIPS.with(|f| f.get()) {
+        return;
+    }
     let cr = |a: (f64, f64), b: (f64, f64), c: (f64, f64)| {
         (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)
     };
@@ -663,6 +734,265 @@ pub(super) fn overlap_defect(
         return Some(format!("triangle area {sum} differs from face area {want}"));
     }
     None
+}
+
+fn cr2(a: (f64, f64), b: (f64, f64), c: (f64, f64)) -> f64 {
+    (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)
+}
+
+/// Polygon with holes (`rings[0]` counter-clockwise, holes clockwise, indices into `pts`) cut into
+/// y-monotone pieces by a plane sweep (diagonals at split and merge vertices), each piece
+/// triangulated in one pass: O(n log n). Triangles are counter-clockwise. None when the rings are
+/// not a simple polygon with disjoint holes (repeated points, touching or crossing rings): the
+/// result is checked against the area and the triangle count before it is used.
+fn sweep_tri(pts: &[(f64, f64)], rings: &[Vec<usize>]) -> Option<Vec<[usize; 3]>> {
+    let n: usize = rings.iter().map(Vec::len).sum();
+    let mut g = Vec::with_capacity(n);
+    let (mut next, mut prev) = (vec![0usize; n], vec![0usize; n]);
+    let mut want = 0.0;
+    let mut scale = 0.0;
+    for r in rings {
+        let (b, k) = (g.len(), r.len());
+        if k < 3 {
+            return None;
+        }
+        for (j, &i) in r.iter().enumerate() {
+            g.push(i);
+            next[b + j] = b + (j + 1) % k;
+            prev[b + j] = b + (j + k - 1) % k;
+        }
+        let a = area2(&r.iter().map(|&i| pts[i]).collect::<Vec<_>>());
+        want += a;
+        scale += a.abs();
+    }
+    let p = |v: usize| pts[g[v]];
+    // sweep from the top: larger y first, then smaller x
+    let above = |a: usize, b: usize| {
+        let (pa, pb) = (p(a), p(b));
+        pa.1 > pb.1 || (pa.1 == pb.1 && pa.0 < pb.0)
+    };
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_unstable_by(|&a, &b| {
+        let (pa, pb) = (p(a), p(b));
+        pb.1.total_cmp(&pa.1).then(pa.0.total_cmp(&pb.0))
+    });
+    if order.windows(2).any(|w| p(w[0]) == p(w[1])) || !scale.is_finite() || scale <= 0.0 {
+        return None;
+    }
+    // status: edges v → next[v] with the interior on their right, left to right at the sweep line
+    let x_at = |e: usize, y: f64| {
+        let (a, b) = (p(e), p(next[e]));
+        if a.1 == b.1 {
+            return a.0.min(b.0);
+        }
+        a.0 + (b.0 - a.0) * ((y - a.1) / (b.1 - a.1))
+    };
+    let mut status: Vec<usize> = vec![];
+    let mut helper = vec![usize::MAX; n];
+    let mut merge = vec![false; n];
+    let mut diags: Vec<(usize, usize)> = vec![];
+    let left_of = |status: &[usize], v: usize| -> Option<usize> {
+        let q = p(v);
+        let k = status.partition_point(|&e| x_at(e, q.1) < q.0);
+        k.checked_sub(1).map(|k| status[k])
+    };
+    let remove = |status: &mut Vec<usize>, e: usize| -> Option<()> {
+        // e ends at the current vertex: start the scan where the line meets its x
+        let q = p(next[e]);
+        let k = status.partition_point(|&f| x_at(f, q.1) < q.0);
+        let at = status[k.min(status.len())..]
+            .iter()
+            .position(|&f| f == e)
+            .map(|i| i + k)
+            .or_else(|| status.iter().position(|&f| f == e))?;
+        status.remove(at);
+        Some(())
+    };
+    let insert = |status: &mut Vec<usize>, e: usize| {
+        let q = p(e);
+        let k = status.partition_point(|&f| x_at(f, q.1) < q.0);
+        status.insert(k, e);
+    };
+    for &v in &order {
+        let (up_prev, up_next) = (above(prev[v], v), above(next[v], v));
+        let convex = cr2(p(prev[v]), p(v), p(next[v])) > 0.0;
+        let ep = prev[v];
+        // a merge vertex left as helper gets its diagonal down to `v`
+        let link = |merge: &[bool], h: usize, diags: &mut Vec<(usize, usize)>| {
+            if h != usize::MAX && merge[h] {
+                diags.push((v, h));
+            }
+        };
+        match (up_prev, up_next) {
+            (false, false) => {
+                if !convex {
+                    // split vertex: join it to the helper of the edge on its left
+                    let ej = left_of(&status, v)?;
+                    diags.push((v, helper[ej]));
+                    helper[ej] = v;
+                }
+                insert(&mut status, v);
+                helper[v] = v;
+            }
+            (true, true) => {
+                link(&merge, helper[ep], &mut diags);
+                remove(&mut status, ep)?;
+                if !convex {
+                    merge[v] = true;
+                    let ej = left_of(&status, v)?;
+                    link(&merge, helper[ej], &mut diags);
+                    helper[ej] = v;
+                }
+            }
+            (true, false) => {
+                link(&merge, helper[ep], &mut diags);
+                remove(&mut status, ep)?;
+                insert(&mut status, v);
+                helper[v] = v;
+            }
+            (false, true) => {
+                let ej = left_of(&status, v)?;
+                link(&merge, helper[ej], &mut diags);
+                helper[ej] = v;
+            }
+        }
+    }
+    // pieces: walk the boundary half-edges and both sides of every diagonal, turning at each
+    // vertex to the first outgoing edge clockwise from the way back
+    let mut out: Vec<Vec<usize>> = (0..n).map(|v| vec![next[v]]).collect();
+    for &(a, b) in &diags {
+        if a == b || out[a].contains(&b) || out[b].contains(&a) {
+            if a == b || next[a] == b || next[b] == a {
+                return None;
+            }
+            continue;
+        }
+        out[a].push(b);
+        out[b].push(a);
+    }
+    let ang = |a: usize, b: usize| {
+        let (pa, pb) = (p(a), p(b));
+        (pb.1 - pa.1).atan2(pb.0 - pa.0)
+    };
+    let mut seen: Vec<Vec<bool>> = out.iter().map(|o| vec![false; o.len()]).collect();
+    let mut tris: Vec<[usize; 3]> = Vec::with_capacity(n + 2 * rings.len());
+    let mut side = vec![false; n];
+    let budget = n + 2 * diags.len() + 1;
+    for s in 0..n {
+        for sk in 0..out[s].len() {
+            if seen[s][sk] {
+                continue;
+            }
+            let mut face = vec![];
+            let (mut u, mut k) = (s, sk);
+            loop {
+                if seen[u][k] {
+                    if (u, k) != (s, sk) {
+                        return None;
+                    }
+                    break;
+                }
+                seen[u][k] = true;
+                face.push(u);
+                if face.len() > budget {
+                    return None;
+                }
+                let w = out[u][k];
+                let back = ang(w, u);
+                let turn = |x: usize| {
+                    if x == u {
+                        TAU
+                    } else {
+                        let t = (back - ang(w, x)).rem_euclid(TAU);
+                        if t == 0.0 {
+                            TAU
+                        } else {
+                            t
+                        }
+                    }
+                };
+                let nk = (0..out[w].len()).min_by(|&a, &b| turn(out[w][a]).total_cmp(&turn(out[w][b])))?;
+                (u, k) = (w, nk);
+            }
+            mono_tri(&face, &p, &above, &mut side, &mut tris)?;
+        }
+    }
+    let got: f64 = tris.iter().map(|t| cr2(p(t[0]), p(t[1]), p(t[2])) / 2.0).sum();
+    let holes = rings.len() - 1;
+    // fewer triangles: one without area was dropped, its corner would leave an open edge
+    if (got - want).abs() > 1e-9 * scale || tris.len() != n + 2 * holes - 2 {
+        return None;
+    }
+    Some(tris.into_iter().map(|t| t.map(|v| g[v])).collect())
+}
+
+/// Triangles of one y-monotone piece (`face` counter-clockwise), counter-clockwise; zero-area
+/// ones dropped.
+fn mono_tri(
+    face: &[usize],
+    p: &impl Fn(usize) -> (f64, f64),
+    above: &impl Fn(usize, usize) -> bool,
+    left: &mut [bool],
+    out: &mut Vec<[usize; 3]>,
+) -> Option<()> {
+    let m = face.len();
+    if m < 3 {
+        return None;
+    }
+    let top = (0..m).reduce(|a, b| if above(face[b], face[a]) { b } else { a })?;
+    let bot = (0..m).reduce(|a, b| if above(face[a], face[b]) { b } else { a })?;
+    // counter-clockwise from the top runs down the left chain
+    let mut i = top;
+    while i != bot {
+        left[face[i]] = true;
+        i = (i + 1) % m;
+    }
+    while i != top {
+        left[face[i]] = false;
+        i = (i + 1) % m;
+    }
+    let mut u = face.to_vec();
+    u.sort_unstable_by(|&a, &b| {
+        let (pa, pb) = (p(a), p(b));
+        pb.1.total_cmp(&pa.1).then(pa.0.total_cmp(&pb.0))
+    });
+    let mut emit = |a: usize, b: usize, c: usize| {
+        let k = cr2(p(a), p(b), p(c));
+        if k > 0.0 {
+            out.push([a, b, c]);
+        } else if k < 0.0 {
+            out.push([a, c, b]);
+        }
+    };
+    let mut st = vec![u[0], u[1]];
+    for j in 2..m - 1 {
+        let uj = u[j];
+        let top_st = *st.last()?;
+        if left[uj] != left[top_st] {
+            for w in st.windows(2) {
+                emit(uj, w[0], w[1]);
+            }
+            st = vec![u[j - 1], uj];
+        } else {
+            let mut last = st.pop()?;
+            while let Some(&t) = st.last() {
+                // the diagonal uj–t must pass inside: `last` bulges outward
+                let c = cr2(p(uj), p(last), p(t));
+                let inside = if left[uj] { c < 0.0 } else { c > 0.0 };
+                if !inside {
+                    break;
+                }
+                emit(uj, last, t);
+                last = st.pop()?;
+            }
+            st.push(last);
+            st.push(uj);
+        }
+    }
+    for w in st.windows(2) {
+        emit(u[m - 1], w[0], w[1]);
+    }
+    Some(())
 }
 
 fn seg_cross(p: (f64, f64), q: (f64, f64), a: (f64, f64), b: (f64, f64)) -> bool {
@@ -2513,25 +2843,31 @@ impl Rd<'_> {
             | "IFCADVANCEDBREPWITHVOIDS" => {
                 let mut shells = vec![Self::reference(e, 0)?];
                 shells.extend(Self::refs(e, 1));
+                let mut fs = Faces::default();
                 for s in shells {
                     let se = self.ent(s, &[])?;
                     for f in Self::refs(se, 0) {
-                        self.face(f, &mut out, approx)?;
+                        self.face(f, &mut fs, approx)?;
                     }
                 }
+                fs.finish(&mut out)?;
             }
             "IFCCLOSEDSHELL" | "IFCOPENSHELL" | "IFCCONNECTEDFACESET" => {
+                let mut fs = Faces::default();
                 for f in Self::refs(e, 0) {
-                    self.face(f, &mut out, approx)?;
+                    self.face(f, &mut fs, approx)?;
                 }
+                fs.finish(&mut out)?;
             }
             "IFCSHELLBASEDSURFACEMODEL" | "IFCFACEBASEDSURFACEMODEL" => {
+                let mut fs = Faces::default();
                 for s in Self::refs(e, 0) {
                     let se = self.ent(s, &[])?;
                     for f in Self::refs(se, 0) {
-                        self.face(f, &mut out, approx)?;
+                        self.face(f, &mut fs, approx)?;
                     }
                 }
+                fs.finish(&mut out)?;
             }
             "IFCBOOLEANRESULT" | "IFCBOOLEANCLIPPINGRESULT" => {
                 let op = Self::arg(e, 0)
@@ -2545,9 +2881,27 @@ impl Rd<'_> {
                         let m = self.item_mesh(b, depth + 1, approx)?;
                         out.append(&m);
                     }
-                    "DIFFERENCE" => {
-                        if !self.half_space_cut(b, &mut out)? {
+                    "DIFFERENCE" if is_half_space(self.f.type_of(b)) => {
+                        if !self.half_space_cut(b, &mut out, approx)? {
                             approx.push("boolean difference not cut");
+                        }
+                    }
+                    "DIFFERENCE" => {
+                        // any solid operand: mesh boolean; a failed one keeps the body whole
+                        let mut notes = vec![];
+                        let cut = self.item_mesh(b, depth + 1, &mut notes).and_then(|tool| {
+                            if tool.is_empty() {
+                                return Err("cut refused: the body to subtract is empty");
+                            }
+                            if out.t.len() + tool.t.len() > CUT_TRIS {
+                                return Err("cut refused: too many triangles");
+                            }
+                            subtract(&mut out, &tool)
+                        });
+                        approx.extend(notes);
+                        if let Err(why) = cut {
+                            approx.push("boolean difference not cut");
+                            approx.push(why);
                         }
                     }
                     _ => approx.push("boolean intersection not cut"),
@@ -2676,7 +3030,7 @@ impl Rd<'_> {
 
     /// Cuts `m` by a half-space operand; false when the operand is not a half space or a
     /// bounded removal could not be subtracted (the body then stays whole).
-    pub(super) fn half_space_cut(&mut self, b: u32, m: &mut Tri) -> Result<bool, Why> {
+    pub(super) fn half_space_cut(&mut self, b: u32, m: &mut Tri, approx: &mut Vec<Why>) -> Result<bool, Why> {
         let Some((o, n, bound)) = self.half_space(b)? else {
             return Ok(false);
         };
@@ -2691,7 +3045,9 @@ impl Rd<'_> {
                     .all(|p| inside2(&ring, inv(*p)));
             // the plane alone is exact only when all it removes lies inside the boundary prism
             if !all_in {
-                return Ok(bounded_cut(m, o, n, &fr, &ring));
+                let cut = bounded_cut(m, o, n, &fr, &ring);
+                approx.extend(cut.err());
+                return Ok(cut.is_ok());
             }
         }
         m.clip(o, n);
@@ -2772,6 +3128,7 @@ impl Rd<'_> {
             return Ok(out);
         }
         let at = |k: i64| index(k).map(|i| pts[i]);
+        let mut fs = Faces::default();
         for f in Self::refs_at(&e, 2) {
             let fe = self.leaf(f, &[])?;
             let mut rings = vec![int_list(Self::at(&fe, 0))
@@ -2788,12 +3145,13 @@ impl Rd<'_> {
                     );
                 }
             }
-            out.poly(&rings);
+            fs.flat(rings)?;
         }
+        fs.finish(&mut out)?;
         Ok(out)
     }
 
-    fn face(&mut self, f: u32, out: &mut Tri, approx: &mut Vec<Why>) -> Result<(), Why> {
+    fn face(&mut self, f: u32, out: &mut Faces, approx: &mut Vec<Why>) -> Result<(), Why> {
         let fe = self.leaf(f, &[])?;
         let ty = self.f.type_of(f).unwrap_or("");
         let mut rings: Vec<(Vec<V3>, bool)> = vec![];
@@ -2803,7 +3161,7 @@ impl Rd<'_> {
             let orient = Self::at(&be, 1).as_enum() != Some("F");
             let lp = Self::at(&be, 0).as_ref().ok_or("missing reference")?;
             drop(be);
-            let mut r = self.face_loop(lp)?;
+            let mut r = self.face_loop(lp, out)?;
             if !orient {
                 r.reverse();
             }
@@ -2829,12 +3187,14 @@ impl Rd<'_> {
             Self::at(&fe, 1).as_ref()
         };
         match surf.and_then(|s| self.f.type_of(s)) {
-            None | Some("IFCPLANE") => out.poly(&rs),
+            None | Some("IFCPLANE") => out.flat(rs)?,
             Some("IFCCYLINDRICALSURFACE") => {
                 let se = self.ent(surf.unwrap_or(0), &[])?;
                 let fr = self.axis_placement(Self::arg(se, 0))?;
                 let r = Self::arg(se, 1).as_f64().ok_or("bad surface")? * self.scale;
-                cylinder_face(&fr, r, &rs, out);
+                let mut m = Tri::default();
+                cylinder_face(&fr, r, &rs, &mut m);
+                out.mesh(m)?;
             }
             Some(_) => {
                 let sense = Self::at(&fe, 2).as_enum() != Some("F");
@@ -2845,25 +3205,34 @@ impl Rd<'_> {
                         None => super::surf::surface_face(&s, &rs, sense),
                     }
                 }) {
-                    Ok(m) => out.append(&m),
+                    Ok(m) => out.mesh(m)?,
                     Err(why) => {
                         approx.push("curved face flattened");
                         approx.push(why);
-                        out.poly(&rs);
+                        out.flat(rs)?;
                     }
                 }
             }
         }
-        if out.t.len() > MAX_TRIS {
-            return Err("geometry too large");
-        }
         Ok(())
     }
 
-    fn face_loop(&self, l: u32) -> Result<Vec<V3>, Why> {
+    /// Cartesian point `id`, read once per item.
+    fn point_once(&self, id: u32, seen: &mut HashMap<u32, V3>) -> Result<V3, Why> {
+        if let Some(p) = seen.get(&id) {
+            return Ok(*p);
+        }
+        #[cfg(test)]
+        probe::bump(&probe::POINT_READS);
+        let p = self.point(id)?;
+        seen.insert(id, p);
+        Ok(p)
+    }
+
+    fn face_loop(&self, l: u32, c: &mut Faces) -> Result<Vec<V3>, Why> {
         if self.f.type_of(l) == Some("IFCPOLYLOOP") {
             let pts = Self::refs_at(&self.leaf(l, &[])?, 0);
-            return pts.into_iter().map(|p| self.point(p)).collect();
+            return pts.into_iter().map(|p| self.point_once(p, &mut c.pts)).collect();
         }
         let le = self.ent(l, &[])?;
         match self.f.type_of(l).unwrap_or("") {
@@ -2876,7 +3245,15 @@ impl Rd<'_> {
                 for oe in Self::refs(le, 0) {
                     let oee = self.ent(oe, &["IFCORIENTEDEDGE"])?;
                     let ec = Self::reference(oee, 2)?;
-                    let mut pts = self.edge_points(ec)?;
+                    // every edge bounds two faces: sampled once
+                    let mut pts = match c.edges.get(&ec) {
+                        Some(p) => p.clone(),
+                        None => {
+                            let p = self.edge_points(ec, &mut c.pts)?;
+                            c.edges.insert(ec, p.clone());
+                            p
+                        }
+                    };
                     if Self::arg(oee, 3).as_enum() == Some("F") {
                         pts.reverse();
                     }
@@ -2938,11 +3315,15 @@ impl Rd<'_> {
     }
 
     /// Points of an edge from its start vertex to its end vertex.
-    fn edge_points(&self, ec: u32) -> Result<Vec<V3>, Why> {
+    fn edge_points(
+        &self,
+        ec: u32,
+        seen: &mut HashMap<u32, V3>,
+    ) -> Result<Vec<V3>, Why> {
         let e = self.ent(ec, &[])?;
-        let vp = |i: usize| -> Result<V3, Why> {
+        let mut vp = |i: usize| -> Result<V3, Why> {
             let v = self.ent(Self::reference(e, i)?, &["IFCVERTEXPOINT"])?;
-            self.point(Self::reference(v, 0)?)
+            self.point_once(Self::reference(v, 0)?, seen)
         };
         let (a, b) = (vp(0)?, vp(1)?);
         if self.f.type_of(ec) != Some("IFCEDGECURVE") {
@@ -3112,6 +3493,88 @@ fn int_list(v: &Value) -> Vec<i64> {
 
 pub(super) fn is_curve_only(w: Why) -> bool {
     w == "curves only"
+}
+
+fn is_half_space(ty: Option<&str>) -> bool {
+    matches!(
+        ty,
+        Some("IFCHALFSPACESOLID" | "IFCPOLYGONALBOUNDEDHALFSPACE" | "IFCBOXEDHALFSPACE")
+    )
+}
+
+/// Faces of one item: planar ones wait for one batched triangulation (on spare threads when the
+/// item is big), curved ones are meshed at once; points and edges are read once per item.
+#[derive(Default)]
+struct Faces {
+    pts: HashMap<u32, V3>,
+    edges: HashMap<u32, Vec<V3>>,
+    parts: Vec<Part>,
+    /// Ring vertices waiting.
+    verts: usize,
+    /// Upper bound of the triangles of all parts.
+    tris: usize,
+}
+
+enum Part {
+    Flat(Poly),
+    Mesh(Tri),
+}
+
+impl Faces {
+    fn flat(&mut self, rings: Poly) -> Result<(), Why> {
+        let v: usize = rings.iter().map(Vec::len).sum();
+        self.verts += v;
+        // a polygon of v vertices and h holes has v + 2h − 2 triangles
+        self.tris += (v + 2 * rings.len()).saturating_sub(4);
+        self.parts.push(Part::Flat(rings));
+        self.budget()
+    }
+
+    fn mesh(&mut self, m: Tri) -> Result<(), Why> {
+        self.tris += m.t.len();
+        self.parts.push(Part::Mesh(m));
+        self.budget()
+    }
+
+    fn budget(&self) -> Result<(), Why> {
+        if self.tris > MAX_TRIS {
+            return Err("geometry too large");
+        }
+        Ok(())
+    }
+
+    /// Appends every part in face order; the mesh does not depend on the thread count.
+    fn finish(self, out: &mut Tri) -> Result<(), Why> {
+        let jobs: Vec<&Poly> = self
+            .parts
+            .iter()
+            .filter_map(|p| match p {
+                Part::Flat(r) => Some(r),
+                Part::Mesh(_) => None,
+            })
+            .collect();
+        let lease = if self.verts >= PAR_VERTS {
+            ddc_geom::pool::lease_for(jobs.len(), usize::MAX)
+        } else {
+            ddc_geom::pool::Lease::none()
+        };
+        let extra = lease.count();
+        #[cfg(test)]
+        let extra = probe::EXTRA.with(|e| e.get()).unwrap_or(extra);
+        let tris = ddc_geom::pool::each(&jobs, extra, |r| tri_poly(r));
+        drop(lease);
+        let mut tris = tris.into_iter();
+        for p in &self.parts {
+            match p {
+                Part::Flat(r) => out.push_poly(r, &tris.next().unwrap_or_default()),
+                Part::Mesh(m) => out.append(m),
+            }
+        }
+        if out.t.len() > MAX_TRIS {
+            return Err("geometry too large");
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -4204,6 +4667,301 @@ mod tests {
         assert!((a / (PI * (1.21 - 0.81)) - 1.0).abs() < 1e-2, "{a}");
         assert!((ring_perimeter(o) / (TAU * 1.1) - 1.0).abs() < 1e-2);
         assert!((ring_perimeter(i) / (TAU * 0.9) - 1.0).abs() < 1e-2);
+    }
+
+    /// Outer ring with a toothed top (many split and merge vertices) and `nx`×`ny` hexagonal
+    /// holes whose top and bottom edges are horizontal; z = 0, outer counter-clockwise.
+    fn holey(nx: usize, ny: usize) -> Vec<Vec<V3>> {
+        let (w, h) = (nx as f64, ny as f64);
+        let mut outer = vec![[0.0, 0.0, 0.0], [w, 0.0, 0.0]];
+        for s in 0..=2 * nx {
+            outer.push([w - 0.5 * s as f64, h + (s % 2) as f64, 0.0]);
+        }
+        let mut rings = vec![outer];
+        for i in 0..nx {
+            for j in 0..ny {
+                let c = [i as f64 + 0.5, j as f64 + 0.5];
+                rings.push(
+                    (0..6)
+                        .map(|k| {
+                            let a = -TAU * k as f64 / 6.0;
+                            [c[0] + 0.3 * a.cos(), c[1] + 0.3 * a.sin(), 0.0]
+                        })
+                        .collect(),
+                );
+            }
+        }
+        rings
+    }
+
+    fn shoelace(r: &[V3]) -> f64 {
+        area2(&r.iter().map(|p| (p[0], p[1])).collect::<Vec<_>>())
+    }
+
+    /// Signed z-areas of the triangles of `m` (all must be positive).
+    fn tri_areas(m: &Tri) -> Vec<f64> {
+        m.t.iter()
+            .map(|t| {
+                let [p, q, r] = t.map(|i| m.p[i as usize]);
+                cross(sub(q, p), sub(r, p))[2] / 2.0
+            })
+            .collect()
+    }
+
+    #[test]
+    fn sweep_triangulates_a_toothed_ring_with_200_holes_exactly() {
+        let rings = holey(20, 10);
+        let pts: Vec<(f64, f64)> = rings.iter().flatten().map(|p| (p[0], p[1])).collect();
+        let mut ix = vec![];
+        let mut at = 0;
+        for r in &rings {
+            ix.push((at..at + r.len()).collect::<Vec<_>>());
+            at += r.len();
+        }
+        assert!(sweep_tri(&pts, &ix).is_some(), "the sweep must not fall back here");
+        let mut m = Tri::default();
+        m.poly(&rings);
+        let want: f64 = rings.iter().map(|r| shoelace(r)).sum();
+        let a = tri_areas(&m);
+        assert!(a.iter().all(|x| *x > 0.0), "every triangle counter-clockwise");
+        let got: f64 = a.iter().sum();
+        assert!((got - want).abs() < 1e-9 * want, "{got} vs {want}");
+        let (n, h) = (at, rings.len() - 1);
+        assert_eq!(m.t.len(), n + 2 * h - 2);
+    }
+
+    #[test]
+    fn sweep_refuses_touching_rings_and_ear_clipping_takes_over() {
+        // a hole sharing a corner with the outer ring: not simple, the sweep says so
+        let outer: Vec<V3> = (0..60)
+            .map(|k| {
+                let a = TAU * k as f64 / 60.0;
+                [a.cos(), a.sin(), 0.0]
+            })
+            .collect();
+        let hole = vec![outer[0], [0.0, -0.2, 0.0], [0.0, 0.2, 0.0]];
+        let rings = vec![outer.clone(), hole];
+        let pts: Vec<(f64, f64)> = rings.iter().flatten().map(|p| (p[0], p[1])).collect();
+        let ix = vec![(0..60).collect::<Vec<_>>(), vec![60, 61, 62]];
+        assert!(sweep_tri(&pts, &ix).is_none());
+        let mut m = Tri::default();
+        m.poly(&rings);
+        assert!(!m.is_empty());
+    }
+
+    #[test]
+    fn big_ring_with_200_holes_is_far_faster_than_ear_clipping() {
+        let rings = holey(20, 10);
+        let time = |ear: bool| {
+            probe::FORCE_EAR.with(|f| f.set(ear));
+            // the flips after it are the same work on both paths
+            probe::NO_FLIPS.with(|f| f.set(true));
+            let best = (0..3)
+                .map(|_| {
+                    let t = web_time::Instant::now();
+                    let r = tri_poly(&rings);
+                    assert!(!r.is_empty());
+                    t.elapsed().as_secs_f64()
+                })
+                .fold(f64::MAX, f64::min);
+            probe::FORCE_EAR.with(|f| f.set(false));
+            probe::NO_FLIPS.with(|f| f.set(false));
+            best
+        };
+        let (ear, sweep) = (time(true), time(false));
+        assert!(sweep * 4.0 < ear, "sweep {sweep:.4} s, ear clipping {ear:.4} s");
+    }
+
+    /// Faceted brep of a k×k plate of quads sharing their corner points.
+    fn plate_brep(k: usize) -> (String, u32) {
+        let mut s = String::new();
+        let pid = |i: usize, j: usize| (i * (k + 1) + j + 1) as u32;
+        for i in 0..=k {
+            for j in 0..=k {
+                s += &format!("#{}=IFCCARTESIANPOINT(({i}.,{j}.,0.));\n", pid(i, j));
+            }
+        }
+        let mut id = ((k + 1) * (k + 1)) as u32;
+        let mut faces = vec![];
+        for i in 0..k {
+            for j in 0..k {
+                let q = [pid(i, j), pid(i + 1, j), pid(i + 1, j + 1), pid(i, j + 1)];
+                s += &format!(
+                    "#{}=IFCPOLYLOOP((#{},#{},#{},#{}));\n#{}=IFCFACEOUTERBOUND(#{},.T.);\n#{}=IFCFACE((#{}));\n",
+                    id + 1, q[0], q[1], q[2], q[3], id + 2, id + 1, id + 3, id + 2
+                );
+                faces.push(format!("#{}", id + 3));
+                id += 3;
+            }
+        }
+        s += &format!("#{}=IFCCLOSEDSHELL(({}));\n#{}=IFCFACETEDBREP(#{});", id + 1, faces.join(","), id + 2, id + 1);
+        (s, id + 2)
+    }
+
+    #[test]
+    fn a_brep_reads_each_point_once_and_triangulates_each_face_once() {
+        for k in [4, 8, 16] {
+            let (data, id) = plate_brep(k);
+            probe::EXTRA.with(|e| e.set(Some(0)));
+            probe::TRI_POLY.with(|c| c.set(0));
+            probe::POINT_READS.with(|c| c.set(0));
+            let (m, approx) = mesh_of(&data, id);
+            probe::EXTRA.with(|e| e.set(None));
+            assert!(approx.is_empty(), "{approx:?}");
+            assert_eq!(m.t.len(), 2 * k * k);
+            assert_eq!(probe::TRI_POLY.with(|c| c.get()), k * k, "one triangulation per face, k={k}");
+            assert_eq!(probe::POINT_READS.with(|c| c.get()), (k + 1) * (k + 1), "one read per point, k={k}");
+        }
+    }
+
+    /// Polygonal face set of `nf` star-shaped 64-gons stacked in z.
+    fn star_faces(nf: usize) -> String {
+        let mut pts = vec![];
+        let mut faces = vec![];
+        for f in 0..nf {
+            for k in 0..64 {
+                let a = TAU * k as f64 / 64.0;
+                let r = if k % 2 == 0 { 1.0 } else { 0.55 + 0.01 * f as f64 };
+                pts.push(format!("({:.9},{:.9},{:.9})", r * a.cos(), r * a.sin(), f as f64 * 0.5));
+            }
+            faces.push(format!("#{}", 3 + f));
+        }
+        let mut s = format!("#1=IFCCARTESIANPOINTLIST3D(({}),$);\n", pts.join(","));
+        for f in 0..nf {
+            let ix: Vec<String> = (f * 64 + 1..=f * 64 + 64).map(|i| i.to_string()).collect();
+            s += &format!("#{}=IFCINDEXEDPOLYGONALFACE(({}));\n", 3 + f, ix.join(","));
+        }
+        s += &format!("#2=IFCPOLYGONALFACESET(#1,$,({}),$);", faces.join(","));
+        s
+    }
+
+    #[test]
+    fn faces_mesh_the_same_on_one_and_many_threads() {
+        let data = star_faces(40);
+        let run = |extra: usize| {
+            probe::EXTRA.with(|e| e.set(Some(extra)));
+            let (m, approx) = mesh_of(&data, 2);
+            probe::EXTRA.with(|e| e.set(None));
+            assert!(approx.is_empty(), "{approx:?}");
+            m
+        };
+        let one = run(0);
+        assert_eq!(one.t.len(), 40 * 62);
+        for extra in [1, 3, 7] {
+            let many = run(extra);
+            assert_eq!(many.p, one.p, "points, {extra} extra threads");
+            assert_eq!(many.t, one.t, "triangles, {extra} extra threads");
+        }
+    }
+
+    const BOX: &str = "#1=IFCCARTESIANPOINT((0.,0.,0.));\n#2=IFCAXIS2PLACEMENT3D(#1,$,$);\n\
+                       #3=IFCBLOCK(#2,1.,1.,1.);\n";
+
+    #[test]
+    fn boolean_difference_of_a_box_and_a_cylinder_removes_the_cylinder() {
+        let (m, approx) = mesh_of(
+            &format!(
+                "{BOX}#4=IFCCARTESIANPOINT((0.5,0.5,-0.5));\n#5=IFCAXIS2PLACEMENT3D(#4,$,$);\n\
+                 #6=IFCRIGHTCIRCULARCYLINDER(#5,2.,0.25);\n#7=IFCBOOLEANRESULT(.DIFFERENCE.,#3,#6);"
+            ),
+            7,
+        );
+        assert!(approx.is_empty(), "{approx:?}");
+        // the cylinder is a 32-gon prism through the whole box
+        let hole = 0.5 * 32.0 * 0.25f64.powi(2) * (TAU / 32.0).sin();
+        assert!((volume(&m) - (1.0 - hole)).abs() < 1e-7, "{} vs {}", volume(&m), 1.0 - hole);
+        assert!(open_area(&m) < 1e-9);
+        let (lo, hi) = m.bbox().unwrap();
+        assert_eq!((lo, hi), ([0.0; 3], [1.0; 3]));
+    }
+
+    #[test]
+    fn boolean_difference_with_an_open_operand_keeps_the_body_and_says_so() {
+        let (m, approx) = mesh_of(
+            &format!(
+                "{BOX}#4=IFCCARTESIANPOINT((0.5,-1.,-1.));\n#5=IFCCARTESIANPOINT((0.5,2.,-1.));\n\
+                 #6=IFCCARTESIANPOINT((0.5,2.,2.));\n#7=IFCCARTESIANPOINT((0.5,-1.,2.));\n\
+                 #8=IFCPOLYLOOP((#4,#5,#6,#7));\n#9=IFCFACEOUTERBOUND(#8,.T.);\n#10=IFCFACE((#9));\n\
+                 #11=IFCCONNECTEDFACESET((#10));\n#12=IFCFACEBASEDSURFACEMODEL((#11));\n\
+                 #13=IFCBOOLEANRESULT(.DIFFERENCE.,#3,#12);"
+            ),
+            13,
+        );
+        assert!(approx.contains(&"boolean difference not cut"), "{approx:?}");
+        assert!(approx.contains(&"cut refused: the body to subtract is not closed"), "{approx:?}");
+        assert!((volume(&m) - 1.0).abs() < 1e-9, "{}", volume(&m));
+    }
+
+    /// Faceted brep of the box `lo`..`hi` as entities `id`..`id + 27`, its faces wound inwards
+    /// when `inward`; the brep is the last one.
+    fn box_brep(id: u32, lo: V3, hi: V3, inward: bool) -> (String, u32) {
+        let mut s = String::new();
+        for i in 0..8u32 {
+            let c = |k: usize| if i >> k & 1 == 1 { hi[k] } else { lo[k] };
+            s += &format!("#{}=IFCCARTESIANPOINT(({:?},{:?},{:?}));\n", id + i, c(0), c(1), c(2));
+        }
+        let quads = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]];
+        let mut faces = vec![];
+        for (k, mut q) in quads.into_iter().enumerate() {
+            if inward {
+                q.reverse();
+            }
+            let f = id + 8 + 3 * k as u32;
+            let p: Vec<String> = q.iter().map(|i| format!("#{}", id + i)).collect();
+            s += &format!(
+                "#{f}=IFCPOLYLOOP(({}));\n#{}=IFCFACEOUTERBOUND(#{f},.T.);\n#{}=IFCFACE((#{}));\n",
+                p.join(","), f + 1, f + 2, f + 1
+            );
+            faces.push(format!("#{}", f + 2));
+        }
+        s += &format!("#{}=IFCCLOSEDSHELL(({}));\n#{}=IFCFACETEDBREP(#{});\n", id + 26, faces.join(","), id + 27, id + 26);
+        (s, id + 27)
+    }
+
+    #[test]
+    fn a_difference_cuts_the_same_whichever_way_the_breps_are_wound() {
+        // through the box, and a cavity wholly inside it
+        for (lo, hi, want) in [
+            ([0.25, 0.25, -0.5], [0.75, 0.75, 1.5], 0.75),
+            ([0.25, 0.25, 0.25], [0.75, 0.75, 0.75], 0.875),
+        ] {
+            for (ra, rb) in [(false, false), (false, true), (true, false), (true, true)] {
+                let (sa, a) = box_brep(1, [0.0; 3], [1.0; 3], ra);
+                let (sb, b) = box_brep(101, lo, hi, rb);
+                let (m, approx) = mesh_of(&format!("{sa}{sb}#200=IFCBOOLEANRESULT(.DIFFERENCE.,#{a},#{b});"), 200);
+                assert!(approx.is_empty(), "inward {ra} {rb}: {approx:?}");
+                assert!((volume(&m) - want).abs() < 1e-9, "inward {ra} {rb}: {} vs {want}", volume(&m));
+            }
+        }
+    }
+
+    #[test]
+    fn the_triangle_budget_counts_a_triangular_face_once() {
+        let tri = vec![[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+        let mut fs = Faces::default();
+        fs.flat(vec![tri.clone()]).unwrap();
+        assert_eq!(fs.tris, 1);
+        // a triangle with a triangular hole has 6 + 2 - 2 triangles
+        fs.flat(vec![tri.clone(), tri]).unwrap();
+        assert_eq!(fs.tris, 1 + 6);
+    }
+
+    #[test]
+    fn big_faces_get_the_empty_circle_rule_too() {
+        // a strip of 40 cells: 82 vertices, past the sweep threshold
+        let strip: Vec<V3> = (0..=40)
+            .map(|i| [i as f64, 0.0, 0.0])
+            .chain((0..=40).rev().map(|i| [i as f64, 1.0, 0.0]))
+            .collect();
+        assert!(strip.len() >= SWEEP_MIN);
+        let tris = tri_poly(&[strip.clone()]);
+        assert_eq!(tris.len(), 80);
+        for t in &tris {
+            for k in 0..3 {
+                let d = len(sub(strip[t[k]], strip[t[(k + 1) % 3]]));
+                assert!(d < 2.0, "sliver edge {d}");
+            }
+        }
     }
 }
 

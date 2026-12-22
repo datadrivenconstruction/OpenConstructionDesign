@@ -142,6 +142,15 @@ enum Key {
     Ee(u64, u64),
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Containment tests of fragments against coplanar triangles.
+    static COP_TESTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Coplanar triangles over one triangle past which its fragments look them up in a box tree.
+const COP_TREE: usize = 16;
+
 /// Points in one split triangle past which its splitter flips toward Delaunay.
 const FLIP_POINTS: usize = 64;
 
@@ -191,6 +200,22 @@ fn closed(tris: &[[u32; 3]]) -> bool {
         }
     }
     e.values().all(|v| *v == 0)
+}
+
+/// Turns a closed operand that is wound inside out (its signed volume is negative) outward.
+/// A sheet without volume beyond rounding stays as it is.
+fn turn_outward(tris: &mut [[u32; 3]], pos: &[V3]) {
+    let Some(o) = tris.first().map(|t| pos[t[0] as usize]) else { return };
+    let (mut v, mut size) = (0.0, 0.0);
+    for t in tris.iter() {
+        let [a, b, c] = t.map(|i| pos[i as usize] - o);
+        let d = a.dot(b.cross(c));
+        v += d;
+        size += d.abs();
+    }
+    if v < -1e-12 * size {
+        tris.iter_mut().for_each(|t| t.swap(1, 2));
+    }
 }
 
 impl Ctx {
@@ -258,6 +283,7 @@ impl Ctx {
             if tris.len() == start || !closed(&tris[start..]) {
                 return Err(MeshBoolError::Open { which });
             }
+            turn_outward(&mut tris[start..], &pos);
             if s == 0 {
                 na = tris.len();
             }
@@ -515,10 +541,26 @@ impl Ctx {
     }
 
     /// Fragment of `t` lies on a coplanar triangle of the other operand: same or opposite normal.
-    fn on_surface(&self, t: usize, f: [u32; 3]) -> Option<Class> {
+    /// `tree`: boxes of `cop[t]` when there are many.
+    fn on_surface(&self, t: usize, f: [u32; 3], tree: Option<&Bvh>, near: &mut Vec<u32>) -> Option<Class> {
         let k = self.axis[t];
-        for &o in &self.cop[t] {
-            let o = o as usize;
+        let cop = &self.cop[t];
+        near.clear();
+        if let Some(tree) = tree {
+            // a triangle that contains the fragment has the fragment's centre in its box
+            let [a, b, c] = f.map(|x| self.st.approx(x));
+            let m = (a + b + c) * (1.0 / 3.0);
+            let e = 1e-9 * (1.0 + m.len());
+            let e = V3 { x: e, y: e, z: e };
+            tree.query(&(m - e, m + e), near);
+            near.sort_unstable();
+        } else {
+            near.extend(0..cop.len() as u32);
+        }
+        for &i in near.iter() {
+            #[cfg(test)]
+            COP_TESTS.with(|c| c.set(c.get() + 1));
+            let o = cop[i as usize] as usize;
             let go = self.tris[o];
             let po = self.corners(o);
             let so = orient2(k, po[0], po[1], po[2]);
@@ -723,6 +765,21 @@ fn flat(p: V3, q: V3, r: V3) -> bool {
 /// A sliver without that neighbour stays and is reported as degenerate.
 fn heal_slivers(tris: &mut Vec<[u32; 3]>, face: &mut Vec<u32>, start: usize, pos: &[V3]) {
     let mut budget = 4 * (tris.len() - start) + 16;
+    // directed edge -> its triangles, built at the first sliver
+    let mut owner: HashMap<(u32, u32), Vec<usize>> = HashMap::new();
+    let edges = |t: [u32; 3]| [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])];
+    let link = |owner: &mut HashMap<(u32, u32), Vec<usize>>, t: [u32; 3], j: usize| {
+        for e in edges(t) {
+            owner.entry(e).or_default().push(j);
+        }
+    };
+    let unlink = |owner: &mut HashMap<(u32, u32), Vec<usize>>, t: [u32; 3], j: usize| {
+        for e in edges(t) {
+            if let Some(v) = owner.get_mut(&e) {
+                v.retain(|x| *x != j);
+            }
+        }
+    };
     let mut i = start;
     while i < tris.len() && budget > 0 {
         let t = tris[i];
@@ -741,22 +798,36 @@ fn heal_slivers(tris: &mut Vec<[u32; 3]>, face: &mut Vec<u32>, start: usize, pos
         let Some(k) = k else { break };
         // longest edge runs c -> a with a = t[k], c = t[k + 2]; b = t[k + 1]
         let (a, b, c) = (t[k], t[(k + 1) % 3], t[(k + 2) % 3]);
-        let Some(n) = (start..tris.len()).find(|&j| j != i && (0..3).any(|m| tris[j][m] == a && tris[j][(m + 1) % 3] == c)) else {
+        if owner.is_empty() {
+            for (j, t) in tris.iter().enumerate().skip(start) {
+                link(&mut owner, *t, j);
+            }
+        }
+        let Some(n) = owner.get(&(a, c)).and_then(|v| v.iter().copied().filter(|&j| j != i).min()) else {
             i += 1;
             continue;
         };
         let m = (0..3).find(|&m| tris[n][m] == a).unwrap_or(0);
         let e = tris[n][(m + 2) % 3];
         let f = face[n];
+        unlink(&mut owner, tris[n], n);
         tris[n] = [a, b, e];
+        link(&mut owner, tris[n], n);
+        link(&mut owner, [b, c, e], tris.len());
         tris.push([b, c, e]);
         face.push(f);
+        // the last triangle takes the sliver's place
+        let last = tris.len() - 1;
+        unlink(&mut owner, t, i);
+        unlink(&mut owner, tris[last], last);
+        link(&mut owner, tris[last], i);
         tris.swap_remove(i);
         face.swap_remove(i);
     }
 }
 
-/// `a op b` on closed, consistently oriented triangle meshes. Neither mesh is changed.
+/// `a op b` on closed, consistently oriented triangle meshes. Neither mesh is changed. An
+/// operand wound inside out as a whole counts as the solid it encloses; the result faces outward.
 pub fn mesh_boolean(a: &Mesh, b: &Mesh, op: BoolOp, tol: Tol) -> Result<MeshBool, MeshBoolError> {
     mesh_boolean_after(a, b, op, tol, false)
 }
@@ -800,11 +871,13 @@ pub fn mesh_boolean_after(a: &Mesh, b: &Mesh, op: BoolOp, tol: Tol, a_checked: b
             ctx.stats.split_tris += 1;
         }
         fixed[s].extend(fx);
+        let tree = (ctx.cop[t].len() > COP_TREE)
+            .then(|| Bvh::new(ctx.cop[t].iter().map(|&o| boxes[o as usize]).collect()));
         for v in fs {
             let class = if ctx.cop[t].is_empty() {
                 None
             } else {
-                ctx.on_surface(t, v)
+                ctx.on_surface(t, v, tree.as_ref(), &mut cand)
             };
             frags[s].push(Frag {
                 v,
