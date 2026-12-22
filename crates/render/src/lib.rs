@@ -21,6 +21,8 @@ pub mod hiz;
 pub mod leaves;
 pub mod perf;
 pub mod pick;
+// progressive path tracer for presentation stills ("Beautiful shot")
+pub mod pathtrace;
 pub mod points;
 pub mod prelink;
 pub mod renderer;
