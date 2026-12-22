@@ -17,6 +17,7 @@ use ddc_ai::CallCx;
 use ddc_gen::ParamKind;
 use ddc_model::checks::{CheckScope, Finding, Fix, Severity};
 use ddc_model::{ClashParams, ClashSide, ElKey, CLASH_CATS};
+use ddc_ui::i18n::Lang;
 use serde_json::{json, Value as J};
 use std::collections::{BTreeMap, HashMap};
 use std::hash::{Hash, Hasher};
@@ -1467,11 +1468,13 @@ fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
 }
 
 /// The person confirms the file on the card (and picks it, unless `path` names one inside the
-/// project's folder): nothing is written here.
+/// project's folder): nothing is written here. An agent with a `path` has no card to press: a new
+/// file is written at once, one table over every level.
 fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let columns = str_list(&a["columns"]);
     let cat = a["cat"].as_str().unwrap_or_default().to_string();
     let path = super::sched_tool::export_path(a)?;
+    let direct = path.is_some() && cx.actor.starts_with(super::session::ACTOR_PREFIX);
     let laid_out = ["group_by", "sort", "filters", "subtotals"].iter().any(|k| !a[*k].is_null());
     let mut group = a["group"].as_str().map(str::to_string);
     let mut opts = super::sched_tool::ExportOpts {
@@ -1480,18 +1483,48 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         title: fmt::text(a["title"].as_str().unwrap_or(&cat)),
     };
     let total;
+    let mut written = None;
     if laid_out {
         if !a["filter"].is_null() || group.is_some() {
             return Err("with group_by, sort, filters or subtotals use `filters` per column and `group_by`, not `filter` or `group`".to_string());
         }
         let which = super::ui::consent::schedule_cat(&cat)
             .ok_or_else(|| super::ui::consent::no_schedule(&cat))?;
-        let en = crate::schedule::build_in(&c.ed, which, false);
-        let ru = crate::schedule::build_in(&c.ed, which, true);
+        let [en, ru] = if direct {
+            crate::schedule::build_all_levels(&mut c.ed, which, [Lang::En, Lang::Ru])
+        } else {
+            [crate::schedule::build_in(&c.ed, which, false), crate::schedule::build_in(&c.ed, which, true)]
+        };
         let preset = super::sched_tool::preset_of(&en, &ru, a)?;
-        total = preset.lay(&en, c.ed.tool.units).ord.len();
+        let laid = preset.lay(&en, c.ed.tool.units);
+        total = laid.ord.len();
+        if direct && total > 0 {
+            let dest = super::sched_tool::write_target(c, opts.path.as_deref())?;
+            crate::schedule::export_xlsx_grouped(&en, &laid.ord, &laid.cols, c.ed.tool.units, &dest, &laid.lines)?;
+            written = Some(dest);
+        }
         group = None;
         opts.preset = Some(preset);
+    } else if direct {
+        let which = super::ui::consent::schedule_cat(&cat)
+            .ok_or_else(|| super::ui::consent::no_schedule(&cat))?;
+        let keep: Option<std::collections::HashSet<crate::editor::Sel>> =
+            match a["filter"].as_str().filter(|f| !f.trim().is_empty()) {
+                Some(f) => {
+                    query::check_tool_numbers(f)?;
+                    Some(query::eval_tool(&c.ed, f)?.into_iter().collect())
+                }
+                None => None,
+            };
+        let [tb, ru] = crate::schedule::build_all_levels(&mut c.ed, which, [Lang::En, Lang::Ru]);
+        let units = c.ed.tool.units;
+        let (rows, cols) = super::ui::consent::plan_export(&[&tb, &ru], keep.as_ref(), &columns, group.as_deref(), units)?;
+        total = rows.len();
+        if total > 0 {
+            let dest = super::sched_tool::write_target(c, opts.path.as_deref())?;
+            crate::schedule::export_xlsx(&tb, &rows, &cols, units, &dest)?;
+            written = Some(dest);
+        }
     } else {
         let all = rows::rows_for(&c.ed, a["filter"].as_str());
         total = schedule_rows(c, &all, a, cx)?.len();
@@ -1501,6 +1534,21 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         if let Some(d) = no_rooms_reply(c, &cat) {
             return Ok(d);
         }
+    }
+    if direct {
+        let mut o = out(c);
+        match &written {
+            Some(p) => {
+                o.put("status", &json!("exported"));
+                o.put("file", &json!(opts.path.clone().unwrap_or_default()));
+                o.put("bytes", &json!(std::fs::metadata(p).map_or(0, |m| m.len())));
+            }
+            None => {
+                o.put("status", &json!("empty"));
+            }
+        }
+        o.put("total", &json!(total));
+        return Ok(o.finish().into());
     }
     c.send(FromWorker::ExportOffer {
         cat,

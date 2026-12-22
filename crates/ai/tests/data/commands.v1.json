@@ -21829,7 +21829,8 @@
             "description": "Frame and title block",
             "enum": [
               "iso",
-              "gost"
+              "gost",
+              "us"
             ],
             "type": "string"
           },
@@ -21957,7 +21958,7 @@
       "summary": "Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture.",
       "surface": "all",
       "text": "api.cmd.edit_sheets",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,
@@ -22470,6 +22471,138 @@
       "summary": "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in). Lengths in the model stay in metres. Already so: no_effect.",
       "surface": "all",
       "text": "api.cmd.set_project_units",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "set_display_units",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "units": {
+            "description": "Units the project is shown, dimensioned and printed in: metric (mm, m) or imperial (feet-inches, 1/8 in). Stored in the project, so sheets, exports and the command line follow it",
+            "enum": [
+              "metric",
+              "imperial"
+            ],
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "units"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: set the display units of the project, metric or imperial (feet-inches). The editor, the drawing sheets, PDF/DWG/SVG prints and schedules follow it; the model stays in metres. Not the IFC unit: that is set_project_units. Already so: no_effect.",
+      "surface": "all",
+      "text": "api.cmd.set_display_units",
       "version": 1
     },
     {
@@ -26748,12 +26881,22 @@
             "type": "string"
           },
           "paper": {
-            "description": "Default the smallest that fits",
+            "description": "Default the smallest that fits (A3 to A0); ANSI and ARCH sheets are named",
             "enum": [
               "A3",
               "A2",
               "A1",
-              "A0"
+              "A0",
+              "ANSI A",
+              "ANSI B",
+              "ANSI C",
+              "ANSI D",
+              "ANSI E",
+              "ARCH A",
+              "ARCH B",
+              "ARCH C",
+              "ARCH D",
+              "ARCH E"
             ],
             "type": "string"
           },
@@ -26765,7 +26908,8 @@
                 "description": "Built-in profile the set starts from",
                 "enum": [
                   "gost",
-                  "iso"
+                  "iso",
+                  "us"
                 ],
                 "type": "string"
               },
@@ -26841,16 +26985,18 @@
             "type": "boolean"
           },
           "scale": {
-            "description": "N of 1:N; default the finest that fits",
-            "enum": [
-              "50",
-              "100",
-              "200",
-              "250",
-              "400",
-              "500"
-            ],
-            "type": "string"
+            "description": "N of 1:N, any denominator; default the finest that fits. In feet-inches, 96 reads 1/8\" = 1'-0\"",
+            "oneOf": [
+              {
+                "maximum": 1000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "maxLength": 8,
+                "type": "string"
+              }
+            ]
           },
           "schedules": {
             "description": "Schedules; default true",
@@ -26922,10 +27068,11 @@
             "type": "object"
           },
           "standard": {
-            "description": "Title block; default the project's",
+            "description": "Title block; default the project's. us: US National CAD Standard, NCS sheet numbers and a vertical title strip",
             "enum": [
               "gost",
-              "iso"
+              "iso",
+              "us"
             ],
             "type": "string"
           },
@@ -27004,7 +27151,7 @@
       "summary": "Plan: the drawing set of the whole model on numbered sheets: plans with axes, dimensions and tags, sections, elevations, schedules with totals, title blocks, sheet list; stage and disciplines add more. Running it again updates the same sheets and answers what the model has nothing for. After Apply fix what check_drawings finds, then look at each sheet with render_sheet.",
       "surface": "all",
       "text": "api.cmd.create_drawing_set",
-      "version": 6
+      "version": 7
     },
     {
       "destructive": true,
@@ -27313,12 +27460,22 @@
                     "type": "string"
                   },
                   "paper": {
-                    "description": "Default the smallest that fits",
+                    "description": "Default the smallest that fits (A3 to A0); ANSI and ARCH sheets are named",
                     "enum": [
                       "A3",
                       "A2",
                       "A1",
-                      "A0"
+                      "A0",
+                      "ANSI A",
+                      "ANSI B",
+                      "ANSI C",
+                      "ANSI D",
+                      "ANSI E",
+                      "ARCH A",
+                      "ARCH B",
+                      "ARCH C",
+                      "ARCH D",
+                      "ARCH E"
                     ],
                     "type": "string"
                   },
@@ -27330,7 +27487,8 @@
                         "description": "Built-in profile the set starts from",
                         "enum": [
                           "gost",
-                          "iso"
+                          "iso",
+                          "us"
                         ],
                         "type": "string"
                       },
@@ -27406,16 +27564,18 @@
                     "type": "boolean"
                   },
                   "scale": {
-                    "description": "N of 1:N; default the finest that fits",
-                    "enum": [
-                      "50",
-                      "100",
-                      "200",
-                      "250",
-                      "400",
-                      "500"
-                    ],
-                    "type": "string"
+                    "description": "N of 1:N, any denominator; default the finest that fits. In feet-inches, 96 reads 1/8\" = 1'-0\"",
+                    "oneOf": [
+                      {
+                        "maximum": 1000,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      {
+                        "maxLength": 8,
+                        "type": "string"
+                      }
+                    ]
                   },
                   "schedules": {
                     "description": "Schedules; default true",
@@ -27487,10 +27647,11 @@
                     "type": "object"
                   },
                   "standard": {
-                    "description": "Title block; default the project's",
+                    "description": "Title block; default the project's. us: US National CAD Standard, NCS sheet numbers and a vertical title strip",
                     "enum": [
                       "gost",
-                      "iso"
+                      "iso",
+                      "us"
                     ],
                     "type": "string"
                   }
@@ -28366,7 +28527,7 @@
       "summary": "Plan: a building from a brief through to files in one call: the project as generate_project and its drawings as create_drawing_set, two items on one card; after the person's Apply the outputs (PDF, IFC) are written to the project's folder. For drawings or files of a new building.",
       "surface": "all",
       "text": "api.cmd.deliver_project",
-      "version": 9
+      "version": 10
     },
     {
       "destructive": false,
@@ -32498,6 +32659,246 @@
       "summary": "The project's edit journal, oldest first after a seq: who made each edit, when, its title and why, and its ops envelope when it has one. Replay an entry by passing its envelope to ops_propose.",
       "surface": "agent",
       "text": "api.cmd.journal_read",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "export_pdf",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "description": "Plain file name ending in .pdf, no folders. It is written into the project's exports folder",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "sheets": {
+            "description": "Sheet numbers to print, as the set lists them (default: every sheet). Lengths are printed in the project's display units",
+            "items": {
+              "maxLength": 40,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "type": "object"
+      },
+      "kind": "export",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Print the drawing sheets into one PDF in the project's exports folder (next to the saved project), lengths in the project's display units. Only a plain file name is accepted; the model does not change.",
+      "surface": "agent",
+      "text": "api.cmd.export_pdf",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "export_xlsx",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "description": "Plain file name ending in .xlsx, no folders. It is written into the project's exports folder",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "kind": {
+            "description": "workbook (default: the whole model's tables), estimate (take-off by material and storey) or schedule:<cat> (one schedule over every level, e.g. schedule:column)",
+            "maxLength": 60,
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "type": "object"
+      },
+      "kind": "export",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Write a spreadsheet (.xlsx) into the project's exports folder: the model workbook, the take-off estimate, or one schedule over every level (kind schedule:<cat>). Only a plain file name is accepted; the model does not change.",
+      "surface": "agent",
+      "text": "api.cmd.export_xlsx",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "save_project",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "kind": "export",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Save the project file the person has open, so a command-line export of the saved file sees the applied work. The save runs in the editor and finishes after this call answers; unapplied drafts are not saved.",
+      "surface": "agent",
+      "text": "api.cmd.save_project",
       "version": 1
     }
   ],

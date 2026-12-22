@@ -436,6 +436,59 @@ pub fn build_building_in(ed: &Editor, cat: Cat, lang: Lang) -> Table {
     build_scoped(ed, cat, lang, true)
 }
 
+/// The category's table of every level, lowest first, once per language, in one walk: a file lists
+/// the whole building, not the level the editor happens to stand on. The editor is back on its own
+/// level and selection afterwards.
+pub fn build_all_levels<const N: usize>(ed: &mut Editor, cat: Cat, langs: [Lang; N]) -> [Table; N] {
+    if matches!(cat, Cat::Rooms | Cat::Doors | Cat::Windows) {
+        return langs.map(|l| build_building_in(ed, cat, l));
+    }
+    let (home, picked) = (ed.level, ed.selection.clone());
+    let mut levels = ed.levels();
+    levels.retain(|l| l.0 == home);
+    let mut all: [Option<Table>; N] = langs.map(|_| None);
+    let mut seen = std::collections::HashSet::new();
+    for (id, _, _) in levels {
+        ed.set_level(id);
+        let mut fresh = vec![];
+        for (have, lang) in all.iter_mut().zip(langs) {
+            let t = build_scoped(ed, cat, lang, false);
+            if fresh.is_empty() {
+                // an element without a level (terrain) shows on every level: listed once
+                fresh = t.rows.iter().map(|r| seen.insert((r.id, r.sub))).collect();
+            }
+            match have {
+                Some(a) => join_level(a, t, &fresh),
+                None => *have = Some(t),
+            }
+        }
+    }
+    ed.set_level(home);
+    ed.selection = picked;
+    let mut langs = langs.into_iter();
+    all.map(|t| {
+        let l = langs.next().unwrap_or(Lang::En);
+        t.unwrap_or_else(|| build_scoped(ed, cat, l, false))
+    })
+}
+
+/// The `fresh` rows of `t` under those of `a`, value by value under the same column.
+fn join_level(a: &mut Table, t: Table, fresh: &[bool]) {
+    for c in &t.cols {
+        if !a.cols.iter().any(|x| x.key == c.key) {
+            a.cols.push(c.clone());
+            a.rows.iter_mut().for_each(|r| r.vals.push(Val::T(String::new())));
+        }
+    }
+    let from: Vec<Option<usize>> = a.cols.iter().map(|c| t.cols.iter().position(|x| x.key == c.key)).collect();
+    let phases = t.row_phase;
+    for (i, mut r) in t.rows.into_iter().enumerate().filter(|(i, _)| fresh[*i]) {
+        r.vals = from.iter().map(|j| j.and_then(|j| r.vals.get(j).cloned()).unwrap_or(Val::T(String::new()))).collect();
+        a.row_phase.push(phases.get(i).copied().flatten());
+        a.rows.push(r);
+    }
+}
+
 fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
     use Edit as E;
     use Kind as K;

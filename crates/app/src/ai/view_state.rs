@@ -256,6 +256,12 @@ pub fn apply(app: &mut EditorApp, cmd: &ViewCmd) -> Vec<ElKey> {
             crate::modal_run::adopt_and_show(app, *mode, run);
             vec![]
         }
+        ViewCmd::SaveProject => {
+            if app.ed.project.path().is_some() {
+                app.run("file.save");
+            }
+            vec![]
+        }
     }
 }
 

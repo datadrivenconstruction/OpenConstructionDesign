@@ -107,6 +107,8 @@ pub enum ViewCmd {
     /// Stores the assistant's modal run in the open project (unless it holds one for the same
     /// input) and shows this mode (from 0); nothing is solved again.
     ModalRun { mode: usize, run: Box<crate::modal_run::Carried> },
+    /// File > Save of the open project, run by the UI thread.
+    SaveProject,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

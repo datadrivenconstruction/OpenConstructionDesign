@@ -84,6 +84,7 @@ use super::session::{set_view_rect, with_session, UiEvent, ViewCtx};
 use super::AiError;
 use crate::editor::OpFn;
 use crate::shell::EditorApp;
+use crate::units::Units;
 use connect::Gate;
 use ddc_ai::{Mode, Profile, TurnEnd, UsageTotals};
 use ddc_geom::v2;
@@ -690,6 +691,10 @@ pub struct PanelUi {
     pub canvas_tool: bool,
     /// View tool results waiting for the app: `drain` has none, `show` runs them.
     view_q: Vec<crate::ai::view_tools::ViewCmd>,
+    /// Change head of the model when the display units were last read, and what they were.
+    units_seen: (Option<u64>, Option<Units>),
+    /// Units the editor showed before it followed the stored ones.
+    units_own: Option<Units>,
     /// Family drafts the assistant offered, (name, text, base family): the family editor opens
     /// them as documents; the project is changed only by its load button.
     pub family_drafts: Vec<(String, String, Option<String>, (u32, u64))>,
@@ -898,6 +903,22 @@ impl PanelUi {
         preview::set_hot(HashSet::new());
     }
 
+    /// The editor shows the units the project stores (`set_display_units`, or the file as it was
+    /// saved): it follows when the stored value changes, so the person's own switch holds until
+    /// then. A value taken back (undo, another project) gives the units before it back.
+    fn follow_display_units(&mut self, app: &mut EditorApp) {
+        let head = app.ed.model.change_head();
+        if self.units_seen.0 == Some(head) {
+            return;
+        }
+        let now = app.ed.model.display_units().ok().flatten().and_then(|u| Units::of_key(&u));
+        self.units_seen.0 = Some(head);
+        let was = std::mem::replace(&mut self.units_seen.1, now);
+        if let Some(u) = followed_units(was, now, app.ed.tool.units, &mut self.units_own) {
+            app.ed.set_units(u);
+        }
+    }
+
     /// Consents, the conversation and the plan all belong to the project.
     fn watch_project(&mut self, app: &EditorApp) {
         let now = connect::project_of(&app.ed.model);
@@ -907,6 +928,7 @@ impl PanelUi {
         self.project = now;
         self.end_session();
         self.view_q.clear();
+        self.units_seen.0 = None;
         crate::ai::view_state::forget();
         point_marks::with(|k| *k = Default::default());
         self.mark_open = None;
@@ -2694,6 +2716,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     let side = st.side_docked();
     dock_fold::sync(&mut st.fold, &mut app.prefs, ctx.screen_rect().width(), side);
     st.watch_project(app);
+    st.follow_display_units(app);
     st.drain();
     result_tabs::sync(&mut st.result, &st.log, app, ctx);
     point_marks::with(|k| k.sync(&app.ed));
@@ -3780,4 +3803,38 @@ pub fn answer_family_offer(ctx: &egui::Context) {
 
 pub fn take_family_drafts() -> Vec<(String, String, Option<String>, (u32, u64))> {
     with(|p| std::mem::take(&mut p.family_drafts))
+}
+
+/// Units to switch to when the project's stored ones go from `was` to `now` while the editor shows
+/// `shown`; `own` keeps what the person had before the first stored value.
+fn followed_units(was: Option<Units>, now: Option<Units>, shown: Units, own: &mut Option<Units>) -> Option<Units> {
+    if now == was {
+        return None;
+    }
+    let want = match now {
+        Some(u) => {
+            own.get_or_insert(shown);
+            u
+        }
+        None => own.take().filter(|_| was.is_none())?,
+    };
+    (want != shown).then_some(want)
+}
+
+#[cfg(test)]
+mod units_tests {
+    use super::*;
+
+    #[test]
+    fn the_editor_follows_stored_units_and_an_undo_gives_its_own_back() {
+        let (metric, imperial) = (Units::Metric, Units::Imperial);
+        let mut own = None;
+        assert_eq!(followed_units(None, None, metric, &mut own), None);
+        assert_eq!(followed_units(None, Some(imperial), metric, &mut own), Some(imperial));
+        assert_eq!(followed_units(Some(imperial), Some(imperial), metric, &mut own), None, "the person's switch holds");
+        assert_eq!(followed_units(Some(imperial), None, imperial, &mut own), Some(metric));
+        assert_eq!(followed_units(None, Some(imperial), metric, &mut own), Some(imperial));
+        assert_eq!(followed_units(Some(imperial), None, metric, &mut own), None, "already switched by hand");
+        assert_eq!(own, None);
+    }
 }

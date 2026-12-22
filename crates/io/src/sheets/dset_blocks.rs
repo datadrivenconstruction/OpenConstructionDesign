@@ -630,7 +630,7 @@ fn draw_type(pen: &mut Pen, c: [f64; 2], o: &OpeningType, scale: f64, ctx: &Ctx)
         false => String::new(),
     };
     pen.text([c[0] + 3.0, c[1] - CELL[1] + 3.0], 2.5, 0.0, &low, SCHED);
-    let sc = format!("1:{scale}");
+    let sc = super::scale_text(scale, ctx.units);
     pen.text([c[0] + CELL[0] - 3.0 - text_w(&sc, 2.5), c[1] - CELL[1] + 3.0], 2.5, 0.0, &sc, SCHED);
 }
 

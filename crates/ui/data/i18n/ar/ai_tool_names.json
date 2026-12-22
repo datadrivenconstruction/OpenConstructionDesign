@@ -80,6 +80,7 @@
  "ai.tool.dimension_view": "إضافة أبعاد لمقطع",
  "ai.tool.set_georef": "تعيين المرجع الجغرافي",
  "ai.tool.set_project_units": "تعيين وحدات المشروع",
+ "ai.tool.set_display_units": "ضبط وحدات العرض",
  "ai.tool.set_view_visibility": "ضبط إظهار العرض",
  "ai.tool.list_groups": "عرض المجموعات",
  "ai.tool.list_boundary_links": "عرض روابط الحدود",

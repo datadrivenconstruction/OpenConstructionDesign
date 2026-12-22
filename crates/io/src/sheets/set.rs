@@ -387,7 +387,7 @@ fn auto_fields(
     let gost = s.standard == "gost";
     match scales.as_slice() {
         [] => {}
-        [one] => put("scale", format!("1:{one}")),
+        [one] => put("scale", super::scale_text(*one, ctx.units)),
         _ => put("scale", (ctx.text)("sheets.paper.as_indicated")),
     }
     if gost {
@@ -596,7 +596,7 @@ fn title_line(rect: [f64; 4]) -> (f64, f64) {
 }
 
 /// View caption under the viewport: number in a circle, name on a shelf line, scale under the shelf.
-pub(super) fn view_title(pen: &mut Pen, rect: [f64; 4], detail: &str, title: &str, scale: f64) {
+pub(super) fn view_title(pen: &mut Pen, rect: [f64; 4], detail: &str, title: &str, scale: f64, units: super::LengthUnits) {
     if title.is_empty() {
         return;
     }
@@ -616,7 +616,7 @@ pub(super) fn view_title(pen: &mut Pen, rect: [f64; 4], detail: &str, title: &st
         detail,
         TITLES,
     );
-    let sc = format!("1:{scale}");
+    let sc = super::scale_text(scale, units);
     let len = text_w(title, th).max(text_w(&sc, sh)) + 4.0;
     pen.text([x, cy + TITLE_LIFT], th, 0.0, title, TITLES);
     pen.line(vec![[x, cy], [x + len, cy]], false, 0.5, TITLES);
@@ -1084,7 +1084,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             .iter()
             .find(|x| x.0 == *vid)
             .map_or("", |x| x.1.as_str());
-        view_title(&mut pen, below, detail, &v.title, v.scale);
+        view_title(&mut pen, below, detail, &v.title, v.scale, ctx.units);
         if let ViewRef::Plan { level, .. } = v.view {
             let pm = PlanMarks {
                 levels: plan_marks(&s, level, &levels),

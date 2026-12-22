@@ -526,3 +526,22 @@ fn columns_are_priced_per_metre_by_their_axis_length() {
     near(&v["total"], 2.0 * 3.5 * 2.0, "cost of two 3.5 m columns");
     near(&v["by_material"][0]["qty"], 7.0, "metres");
 }
+
+/// A file of a schedule lists the building: every level lowest first, each element once, whatever
+/// level the editor stands on, and leaves the level and the selection as they were.
+#[test]
+fn a_schedule_of_every_level_lists_the_whole_building_once() {
+    use crate::schedule::{build_all_levels, build_in, Cat};
+    use ddc_ui::i18n::Lang;
+    let mut ed = slabs();
+    let home = ed.level;
+    let picked = vec![crate::editor::Sel::Slab(1)];
+    ed.selection = picked.clone();
+    let own = build_in(&ed, Cat::Slabs, false).rows.len();
+    let [en, ru] = build_all_levels(&mut ed, Cat::Slabs, [Lang::En, Lang::Ru]);
+    assert_eq!((own, en.rows.len(), ru.rows.len()), (1, 2, 2));
+    assert!(en.rows.iter().all(|r| r.vals.len() == en.cols.len()) && en.row_phase.len() == 2);
+    assert_eq!((ed.level, &ed.selection), (home, &picked));
+    let mut empty = Editor::new_in_memory().unwrap();
+    assert!(build_all_levels(&mut empty, Cat::Slabs, [Lang::En])[0].rows.is_empty());
+}

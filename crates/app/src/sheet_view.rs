@@ -328,7 +328,7 @@ fn msg_n(ru: bool, key: &str, n: u64) -> String {
     crate::tr_n_lang(ru, key, n)
 }
 
-fn lu(u: Units) -> LengthUnits {
+pub(crate) fn lu(u: Units) -> LengthUnits {
     match u {
         Units::Imperial => LengthUnits::Imperial,
         Units::Metric => LengthUnits::Metric,
