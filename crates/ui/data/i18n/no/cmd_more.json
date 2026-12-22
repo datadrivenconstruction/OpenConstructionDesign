@@ -38,5 +38,6 @@
  "cmd.arch.roof_join.short": "Koble tak",
  "cmd.arch.roof_unjoin.short": "Koble fra",
  "cmd.arch.roof_taper.short": "Isolasjon",
- "cmd.arch.roof_extrusion.short": "Ved ekstrudering"
+ "cmd.arch.roof_extrusion.short": "Ved ekstrudering",
+ "cmd.view.section_flip.short": "Snu"
 }

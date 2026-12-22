@@ -79,5 +79,8 @@
  "v3d.render.bloom": "Resplandor en los brillos",
  "v3d.render.quality": "Calidad",
  "v3d.render.fast": "Rápida",
- "v3d.render.high": "Alta"
+ "v3d.render.high": "Alta",
+ "cmd.view.section_flip": "Invertir el lado del corte",
+ "v3d.cut.offset": "Desfase",
+ "v3d.msg.no_plane": "Active primero el plano de sección."
 }

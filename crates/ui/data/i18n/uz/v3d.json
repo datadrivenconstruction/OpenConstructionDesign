@@ -79,5 +79,8 @@
  "v3d.render.bloom": "Yaltiroqlar atrofidagi nur",
  "v3d.render.quality": "Sifat",
  "v3d.render.fast": "Tez",
- "v3d.render.high": "Yuqori"
+ "v3d.render.high": "Yuqori",
+ "cmd.view.section_flip": "Kesim tomonini almashtirish",
+ "v3d.cut.offset": "Siljish",
+ "v3d.msg.no_plane": "Avval kesim tekisligini yoqing."
 }

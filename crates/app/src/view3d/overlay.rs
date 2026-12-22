@@ -481,7 +481,38 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
     let lim = 1.0e5;
     let th = ddc_ui::theme::of(ui.ctx());
     let ctl = th.d().control;
-    ddc_ui::widgets::shell_kit::section_title(ui, &th, &v.nav.t("v3d.box.title").to_owned());
+    let plane = super::section_plane::active(v);
+    let title = match plane {
+        Some(_) => "cmd.view.section_plane",
+        None => "v3d.box.title",
+    };
+    ddc_ui::widgets::shell_kit::section_title(ui, &th, &v.nav.t(title).to_owned());
+    if let Some(face) = plane {
+        // a plane has one number: where it stands on its axis
+        let off = if face.axis == 2 { elevation } else { 0.0 };
+        let mut x = face.value(&b) as f64 + off;
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = space::SM;
+            ui.label(v.nav.t("v3d.cut.offset").to_owned());
+            let drag = length_drag(&mut x, u, lim).range(-lim..=lim);
+            let r = ui.add_sized([ctl * 3.0, ctl], drag);
+            typing |= r.has_focus() || r.dragged();
+            if r.changed() {
+                let p = if face.hi { &mut b.max } else { &mut b.min };
+                p[face.axis] = (x - off) as f32;
+            }
+            let tip = v.nav.t("cmd.view.section_flip").to_owned();
+            if ddc_ui::widgets::icon_button(ui, &mut v.gfx.icons, &th, "flip-facing", false, &tip)
+                .clicked()
+            {
+                let bounds = v.nav.deco.base_bounds.or(scene.bounds);
+                super::section_plane::flip(v, bounds);
+                if let Some(now) = v.section_box {
+                    b = now;
+                }
+            }
+        });
+    } else {
     egui::Grid::new("v3d_box_grid")
         .num_columns(4)
         .spacing([space::SM, space::XXS])
@@ -502,6 +533,7 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
                 ui.end_row();
             }
         });
+    }
     for k in 0..3 {
         if b.max[k] < b.min[k] + 0.05 {
             b.max[k] = b.min[k] + 0.05;

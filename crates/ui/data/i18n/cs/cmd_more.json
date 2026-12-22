@@ -38,5 +38,6 @@
  "cmd.arch.roof_join.short": "Spojit střechy",
  "cmd.arch.roof_unjoin.short": "Rozpojit",
  "cmd.arch.roof_taper.short": "Izolace",
- "cmd.arch.roof_extrusion.short": "Vytažením"
+ "cmd.arch.roof_extrusion.short": "Vytažením",
+ "cmd.view.section_flip.short": "Otočit"
 }

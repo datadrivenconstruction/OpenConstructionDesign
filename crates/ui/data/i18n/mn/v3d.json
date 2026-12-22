@@ -79,5 +79,8 @@
  "v3d.render.bloom": "Гялбааны эргэн тойрны туяа",
  "v3d.render.quality": "Чанар",
  "v3d.render.fast": "Хурдан",
- "v3d.render.high": "Өндөр"
+ "v3d.render.high": "Өндөр",
+ "cmd.view.section_flip": "Огтлолын талыг эргүүлэх",
+ "v3d.cut.offset": "Шилжилт",
+ "v3d.msg.no_plane": "Эхлээд огтлолын хавтгайг асаана уу."
 }

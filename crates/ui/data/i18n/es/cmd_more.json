@@ -38,5 +38,6 @@
  "cmd.arch.roof_join.short": "Unir cubiertas",
  "cmd.arch.roof_unjoin.short": "Separar",
  "cmd.arch.roof_taper.short": "Aislamiento",
- "cmd.arch.roof_extrusion.short": "Por extrusión"
+ "cmd.arch.roof_extrusion.short": "Por extrusión",
+ "cmd.view.section_flip.short": "Invertir"
 }

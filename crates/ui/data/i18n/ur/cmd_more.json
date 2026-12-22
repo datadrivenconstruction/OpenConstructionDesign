@@ -38,5 +38,6 @@
  "cmd.arch.roof_join.short": "چھتیں جوڑیں",
  "cmd.arch.roof_unjoin.short": "جوڑ ختم کریں",
  "cmd.arch.roof_taper.short": "انسولیشن",
- "cmd.arch.roof_extrusion.short": "ایکسٹروژن سے"
+ "cmd.arch.roof_extrusion.short": "ایکسٹروژن سے",
+ "cmd.view.section_flip.short": "پلٹیں"
 }

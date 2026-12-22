@@ -79,5 +79,8 @@
  "v3d.render.bloom": "ハイライトのグロー",
  "v3d.render.quality": "品質",
  "v3d.render.fast": "高速",
- "v3d.render.high": "高品質"
+ "v3d.render.high": "高品質",
+ "cmd.view.section_flip": "切断の向きを反転",
+ "v3d.cut.offset": "オフセット",
+ "v3d.msg.no_plane": "先に断面平面をオンにしてください。"
 }

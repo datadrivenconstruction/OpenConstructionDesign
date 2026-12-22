@@ -38,5 +38,6 @@
  "cmd.arch.roof_join.short": "Дээврүүдийг холбох",
  "cmd.arch.roof_unjoin.short": "Холболтыг салгах",
  "cmd.arch.roof_taper.short": "Дулаалга",
- "cmd.arch.roof_extrusion.short": "Экструзээр"
+ "cmd.arch.roof_extrusion.short": "Экструзээр",
+ "cmd.view.section_flip.short": "Эргүүлэх"
 }

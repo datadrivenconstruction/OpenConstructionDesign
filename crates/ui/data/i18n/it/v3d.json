@@ -79,5 +79,8 @@
  "v3d.render.bloom": "Bagliore sui riflessi",
  "v3d.render.quality": "Qualità",
  "v3d.render.fast": "Veloce",
- "v3d.render.high": "Alta"
+ "v3d.render.high": "Alta",
+ "cmd.view.section_flip": "Inverti il lato tagliato",
+ "v3d.cut.offset": "Scostamento",
+ "v3d.msg.no_plane": "Attivare prima il piano di sezione."
 }

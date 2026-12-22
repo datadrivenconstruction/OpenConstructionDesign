@@ -79,5 +79,8 @@
  "v3d.render.bloom": "แสงเรืองรอบจุดสว่าง",
  "v3d.render.quality": "คุณภาพ",
  "v3d.render.fast": "เร็ว",
- "v3d.render.high": "สูง"
+ "v3d.render.high": "สูง",
+ "cmd.view.section_flip": "กลับด้านการตัด",
+ "v3d.cut.offset": "ระยะเยื้อง",
+ "v3d.msg.no_plane": "เปิดระนาบตัดก่อน"
 }

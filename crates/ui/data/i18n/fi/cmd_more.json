@@ -38,5 +38,6 @@
  "cmd.arch.roof_join.short": "Yhdistä vesikatot",
  "cmd.arch.roof_unjoin.short": "Irrota",
  "cmd.arch.roof_taper.short": "Eristys",
- "cmd.arch.roof_extrusion.short": "Puristuksella"
+ "cmd.arch.roof_extrusion.short": "Puristuksella",
+ "cmd.view.section_flip.short": "Käännä"
 }

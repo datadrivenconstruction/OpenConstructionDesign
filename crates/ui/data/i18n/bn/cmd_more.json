@@ -38,5 +38,6 @@
  "cmd.arch.roof_join.short": "ছাদ জোড়া",
  "cmd.arch.roof_unjoin.short": "জোড় খুলুন",
  "cmd.arch.roof_taper.short": "অন্তরণ",
- "cmd.arch.roof_extrusion.short": "এক্সট্রুশনে"
+ "cmd.arch.roof_extrusion.short": "এক্সট্রুশনে",
+ "cmd.view.section_flip.short": "উল্টান"
 }

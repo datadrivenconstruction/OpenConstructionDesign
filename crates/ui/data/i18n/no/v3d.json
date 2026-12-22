@@ -79,5 +79,8 @@
  "v3d.render.bloom": "Glød rundt høylys",
  "v3d.render.quality": "Kvalitet",
  "v3d.render.fast": "Rask",
- "v3d.render.high": "Høy"
+ "v3d.render.high": "Høy",
+ "cmd.view.section_flip": "Snu snittsiden",
+ "v3d.cut.offset": "Forskyvning",
+ "v3d.msg.no_plane": "Slå på snittplanet først."
 }

@@ -79,5 +79,8 @@
  "v3d.render.bloom": "Glow around highlights",
  "v3d.render.quality": "Quality",
  "v3d.render.fast": "Fast",
- "v3d.render.high": "High"
+ "v3d.render.high": "High",
+ "cmd.view.section_flip": "Flip the section cut",
+ "v3d.cut.offset": "Offset",
+ "v3d.msg.no_plane": "Turn the section plane on first."
 }

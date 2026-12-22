@@ -79,5 +79,8 @@
  "v3d.render.bloom": "Жылтырактардын айланасындагы жаркыроо",
  "v3d.render.quality": "Сапат",
  "v3d.render.fast": "Тез",
- "v3d.render.high": "Жогорку"
+ "v3d.render.high": "Жогорку",
+ "cmd.view.section_flip": "Кесүү тарабын алмаштыруу",
+ "v3d.cut.offset": "Жылдыруу",
+ "v3d.msg.no_plane": "Адегенде кесүү тегиздигин күйгүзүңүз."
 }

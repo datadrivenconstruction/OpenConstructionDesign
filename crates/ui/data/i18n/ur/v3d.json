@@ -79,5 +79,8 @@
  "v3d.render.bloom": "چمک کے گرد روشنی",
  "v3d.render.quality": "معیار",
  "v3d.render.fast": "تیز",
- "v3d.render.high": "اعلیٰ"
+ "v3d.render.high": "اعلیٰ",
+ "cmd.view.section_flip": "کٹ کی سمت پلٹیں",
+ "v3d.cut.offset": "آفسیٹ",
+ "v3d.msg.no_plane": "پہلے سیکشن پلین آن کریں۔"
 }

@@ -38,5 +38,6 @@
  "cmd.arch.roof_join.short": "Gabungkan atap",
  "cmd.arch.roof_unjoin.short": "Lepaskan gabungan",
  "cmd.arch.roof_taper.short": "Isolasi",
- "cmd.arch.roof_extrusion.short": "Dengan ekstrusi"
+ "cmd.arch.roof_extrusion.short": "Dengan ekstrusi",
+ "cmd.view.section_flip.short": "Balik"
 }

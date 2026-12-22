@@ -79,5 +79,8 @@
  "v3d.render.bloom": "Сияние около отблясъците",
  "v3d.render.quality": "Качество",
  "v3d.render.fast": "Бързо",
- "v3d.render.high": "Високо"
+ "v3d.render.high": "Високо",
+ "cmd.view.section_flip": "Обръщане на страната на разреза",
+ "v3d.cut.offset": "Отместване",
+ "v3d.msg.no_plane": "Първо включете равнината на разреза."
 }

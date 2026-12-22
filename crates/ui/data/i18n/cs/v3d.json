@@ -79,5 +79,8 @@
  "v3d.render.bloom": "Záře kolem odlesků",
  "v3d.render.quality": "Kvalita",
  "v3d.render.fast": "Rychlá",
- "v3d.render.high": "Vysoká"
+ "v3d.render.high": "Vysoká",
+ "cmd.view.section_flip": "Otočit stranu řezu",
+ "v3d.cut.offset": "Odsazení",
+ "v3d.msg.no_plane": "Nejprve zapněte řeznou rovinu."
 }
