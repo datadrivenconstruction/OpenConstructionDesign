@@ -900,7 +900,7 @@ fn build_all(jobs: &[((i64, String), Arc<Family>, Arc<Resolved>)]) -> Vec<Option
 
 #[cfg(not(target_arch = "wasm32"))]
 fn build_all(jobs: &[((i64, String), Arc<Family>, Arc<Resolved>)]) -> Vec<Option<Arc<Built>>> {
-    let threads = ddc_geom::layered::threads().min(jobs.len());
+    let threads = 1usize.min(jobs.len());
     #[cfg(test)]
     LAST_BUILD.set((jobs.len(), threads.max(1)));
     if threads <= 1 {
