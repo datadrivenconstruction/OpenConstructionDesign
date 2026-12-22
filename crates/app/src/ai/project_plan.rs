@@ -694,8 +694,13 @@ fn hold_breaker(
     length: f64,
 ) -> Result<(), String> {
     let Some(sized) = ddc_model::size_for_breaker(rules, standard, spec, load, length) else {
+        // a cable that would do over no length at all fails by the voltage drop alone
+        let what = match ddc_model::size_for_breaker(rules, standard, spec, load, 0.0) {
+            Some(_) => "keeps the voltage drop",
+            None => "holds the breaker",
+        };
         return Err(format!(
-            "circuit {}: {:.1} kW over {length:.0} m with a {} A breaker, and no cable of the list holds it; \
+            "circuit {}: {:.1} kW over {length:.0} m with a {} A breaker, and no cable of the list {what}; \
              {} mm2 stays as drawn and is too small: split the load between boards or use a busbar",
             spec.name,
             load / 1000.0,
@@ -2777,7 +2782,12 @@ mod tests {
         let drawn = s.clone();
         let why = hold_breaker(CableRules::shared(), Standard::Iec, &mut s, 400_000.0, 10.0).unwrap_err();
         assert!(why.contains("F1") && why.contains("400.0 kW") && why.contains("250 A"), "{why}");
+        assert!(why.contains("holds the breaker"), "{why}");
         assert_eq!(s, drawn, "it stays as drawn");
+        // 80 kW over 5 km: the breaker of 160 A is held, the voltage drop is not kept
+        s.breaker = 160.0;
+        let why = hold_breaker(CableRules::shared(), Standard::Iec, &mut s, 80_000.0, 5000.0).unwrap_err();
+        assert!(why.contains("keeps the voltage drop"), "{why}");
     }
 
     /// The storey locks a `storey_rooms` revision sets come out of the stored brief again; the
