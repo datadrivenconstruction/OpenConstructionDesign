@@ -289,13 +289,6 @@ fn own_export(units: usize) -> String {
     let mut m = Model::open(":memory:").unwrap();
     let l = m.add_level("L1", 0.0).unwrap();
     let t = m.add_wall_type("W", &[LayerSpec { material: "masonry".into(), thickness: 0.2 }]).unwrap();
-    let cts: Vec<i64> = FAMILIES
-        .iter()
-        .map(|d| {
-            let fam = m.load_family(d).unwrap();
-            m.comp_types(fam).unwrap()[0].0
-        })
-        .collect();
     let rect = |x: f64, y: f64, w: f64| -> Vec<V2> { vec![v2(x, y), v2(x + w, y), v2(x + w, y + 1.0), v2(x, y + 1.0)] };
     let mut bad: Vec<String> = vec![];
     m.with_derived_held(|m| {
@@ -331,21 +324,15 @@ fn own_export(units: usize) -> String {
                     Err(e) => bad.push(format!("solid void={void}: {e}")),
                 }
             }
-            // every instance states its own first length parameter, so none shares a build
-            let mut spec = ddc_model::CompSpec::at(l, cts[k % cts.len()], x + 7.0, y + 3.0);
-            let own = FAMILIES[k % FAMILIES.len()]
-                .lines()
-                .find_map(|ln| ln.strip_prefix("param ").filter(|r| r.contains(" length ")))
-                .and_then(|r| r.split_whitespace().next());
-            if let Some(n) = own {
-                spec.values = vec![(n.to_string(), ddc_geom::component::Value::Num(0.8 + (k / FAMILIES.len()) as f64 * 0.003))];
-            }
-            if let Err(e) = m.add_component(&spec) {
-                bad.push(format!("comp with value: {e}"));
-                spec.values.clear();
-                if let Err(e) = m.add_component(&spec) {
-                    bad.push(format!("comp: {e}"));
-                }
+            // every group has its own copy of a family, so every group has a body of its own
+            let text = FAMILIES[k % FAMILIES.len()].replacen("family ", &format!("family G{k}x"), 1);
+            let ct = match m.load_family(&text) {
+                Ok(fam) => m.comp_types(fam).map(|t| t[0].0),
+                Err(e) => Err(e),
+            };
+            match ct.and_then(|ct| m.add_component(&ddc_model::CompSpec::at(l, ct, x + 7.0, y + 3.0))) {
+                Ok(_) => {}
+                Err(e) => bad.push(format!("comp: {e}")),
             }
             match m.add_wall(&WallSpec { a: (x, y + 5.0), b: (x + 6.0, y + 5.0), level: l, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None }) {
                 Ok(w) => {
