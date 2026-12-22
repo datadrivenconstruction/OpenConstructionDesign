@@ -341,6 +341,26 @@ impl Model {
         Ok(v)
     }
 
+    /// (slab, slab type) of every slab.
+    pub fn slab_type_ids(&self) -> Result<Vec<(i64, i64)>, Error> {
+        let mut st = self.db.prepare_cached("SELECT id, stype FROM slab")?;
+        let v = st
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        Ok(v)
+    }
+
+    /// Slab type layer materials (in layer order).
+    pub fn slab_type_materials(&self, stype: i64) -> Result<Vec<String>, Error> {
+        let mut st = self
+            .db
+            .prepare_cached("SELECT material FROM slab_type_layer WHERE stype=?1 ORDER BY pos")?;
+        let v = st
+            .query_map([stype], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        Ok(v)
+    }
+
     /// Slab layer materials (by slab type).
     pub fn slab_materials(&self, slab: i64) -> Result<Vec<String>, Error> {
         let mut st = self.db.prepare_cached(

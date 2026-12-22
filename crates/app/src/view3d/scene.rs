@@ -110,6 +110,7 @@ pub(crate) struct Deco {
     pub(crate) test_budget_ms: Option<f32>,
     poche: Option<[[u8; 3]; 7]>,
     colors: HashMap<u32, [u8; 3]>,
+    pub(crate) paint: Paint,
     slots: [Slot; 6],
     /// The box whose fills are complete.
     complete: Option<CapsKey>,
@@ -219,25 +220,68 @@ fn mat_index(materials: &[String]) -> usize {
         .unwrap_or(6)
 }
 
-/// Section fill colour of an element (sRGB).
-fn cap_color(ed: &Editor, element: u32, tag: u32, poche: &[[u8; 3]; 7]) -> [u8; 3] {
-    let i = match ed.sel_of_element(element) {
-        Some(Sel::Wall(id)) => ed
-            .walls
-            .iter()
-            .find(|w| w.id == id)
-            .and_then(|w| ed.model.wall_type_materials(w.wall_type).ok())
-            .map_or(6, |v| mat_index(&v)),
-        Some(Sel::Slab(id)) => ed.model.slab_materials(id).map_or(6, |v| mat_index(&v)),
-        Some(Sel::Opening(_)) => 4,
-        Some(Sel::Curtain(_)) | Some(Sel::Panel(..)) => 3,
-        _ => match ddc_render::style::base_tag(tag) {
-            TAG_DOOR => 4,
-            TAG_WINDOW | TAG_GLASS | TAG_MULLION | TAG_PANEL => 3,
-            _ => 6,
-        },
-    };
-    poche[i.min(6)]
+/// Fill classes prepared once: one model query per wall or slab type, not per cut element.
+#[derive(Default)]
+pub(crate) struct Paint {
+    wall_type: Option<HashMap<i64, i64>>,
+    slab_type: Option<HashMap<i64, i64>>,
+    by_wall_type: HashMap<i64, usize>,
+    by_slab_type: HashMap<i64, usize>,
+    /// Wall list entries read and model queries made (the work of the colour step).
+    pub(crate) listed: usize,
+    pub(crate) queries: usize,
+}
+
+impl Paint {
+    fn wall(&mut self, ed: &Editor, id: i64) -> usize {
+        let listed = &mut self.listed;
+        let types = self.wall_type.get_or_insert_with(|| {
+            *listed += ed.walls.len();
+            ed.walls.iter().map(|w| (w.id, w.wall_type)).collect()
+        });
+        let Some(&t) = types.get(&id) else {
+            return 6;
+        };
+        let queries = &mut self.queries;
+        *self.by_wall_type.entry(t).or_insert_with(|| {
+            *queries += 1;
+            ed.model.wall_type_materials(t).map_or(6, |v| mat_index(&v))
+        })
+    }
+
+    fn slab(&mut self, ed: &Editor, id: i64) -> usize {
+        let queries = &mut self.queries;
+        let types = self.slab_type.get_or_insert_with(|| {
+            *queries += 1;
+            ed.model
+                .slab_type_ids()
+                .map(|v| v.into_iter().collect())
+                .unwrap_or_default()
+        });
+        let Some(&t) = types.get(&id) else {
+            return 6;
+        };
+        *self.by_slab_type.entry(t).or_insert_with(|| {
+            *queries += 1;
+            ed.model.slab_type_materials(t).map_or(6, |v| mat_index(&v))
+        })
+    }
+
+    /// Section fill colour of an element (sRGB).
+    fn color(&mut self, ed: &Editor, element: u32, tag: u32, poche: &[[u8; 3]; 7]) -> [u8; 3] {
+        let i = match ed.sel_of_element(element) {
+            Some(Sel::Wall(id)) => self.wall(ed, id),
+            Some(Sel::Slab(id)) => self.slab(ed, id),
+            Some(Sel::Opening(_)) => 4,
+            Some(Sel::Curtain(_)) | Some(Sel::Panel(..)) => 3,
+            _ => match ddc_render::style::base_tag(tag) {
+                TAG_DOOR => 4,
+                TAG_WINDOW | TAG_GLASS | TAG_MULLION | TAG_PANEL => 3,
+                _ => 6,
+            },
+        };
+        poche[i.min(6)]
+    }
 }
 
 /// Meshes without fill: lines, glass (thin, blended), networks with a shell.
@@ -565,6 +609,7 @@ fn update_caps(d: &mut Deco, ed: &Editor, k: CapsKey, pointer_down: bool) {
     let Deco {
         base,
         colors,
+        paint,
         slots,
         ..
     } = d;
@@ -597,7 +642,7 @@ fn update_caps(d: &mut Deco, ed: &Editor, k: CapsKey, pointer_down: bool) {
             if !face.done.contains_key(&item) {
                 let c = *colors
                     .entry(element)
-                    .or_insert_with(|| cap_color(ed, element, tag, &k.poche));
+                    .or_insert_with(|| paint.color(ed, element, tag, &k.poche));
                 work.push(Work {
                     item,
                     plane: target,
@@ -699,6 +744,7 @@ impl Deco {
         self.gen += 1;
         // wall types and materials may have changed
         self.colors.clear();
+        self.paint = Paint::default();
         self.forget_fills();
         self.cost_ms = 0.0;
         self.out_key = None;

@@ -444,6 +444,41 @@ fn only_the_moved_face_is_cut_again() {
 }
 
 #[test]
+fn the_colour_step_asks_the_model_once_per_wall_type() {
+    const N: usize = 10_000;
+    let mut ed = Editor::new_in_memory().unwrap();
+    let wall = |i: usize| crate::editor::Wall {
+        id: 1000 + i as i64,
+        bulge: 0.0,
+        wall_type: 1 + (i % 2) as i64,
+        a: ddc_geom::v2(0.0, i as f64),
+        b: ddc_geom::v2(4.0, i as f64),
+        base_offset: 0.0,
+        height: 3.0,
+        plan_area: 0.8,
+        volume: 2.4,
+        top: None,
+        base: None,
+        lean: ddc_geom::wall_lean::Lean::PLAIN,
+        offset0: None,
+    };
+    ed.walls = (0..N).map(wall).collect();
+    let meshes = (0..N)
+        .map(|i| {
+            let y = i as f32;
+            cube(i as u32, 0, [0.0, y, 0.0], [4.0, y + 0.2, 3.0])
+        })
+        .collect();
+    let mut d = Deco::default();
+    d.set_base(&ed, Scene::new(meshes));
+    let top = N as f32 + 1.0;
+    settle(&mut d, &ed, aabb([-1.0, -1.0, -1.0], [5.0, top, 1.5]));
+    assert_eq!(d.cached_caps().unwrap().len(), N);
+    // two wall types: two queries, and the wall list is read once
+    assert_eq!((d.paint.queries, d.paint.listed), (2, N));
+}
+
+#[test]
 fn pick_skips_hidden_categories_and_cut_away_parts() {
     let base = base_scene();
     let cats = [cat_index("wall"), cat_index("floor"), cat_index("other")];
