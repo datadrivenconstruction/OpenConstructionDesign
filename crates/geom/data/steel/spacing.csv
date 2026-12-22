@@ -1,5 +1,9 @@
 # Bolt spacing rules. `d0` values are multiples of the hole diameter, `mm` values are absolute,
 # `t` values multiply the thinnest outer ply. Minima are checked; preferred values drive layout.
+# Source of the minima and maxima: DM 17 gennaio 2018 (NTC 2018), 4.2.8.1.1, Tab. 4.2.XVIII, Italian
+# ministerial decree in Gazzetta Ufficiale no. 42 of 20 Feb 2018, S.O. no. 8, official act:
+# https://www.gazzettaufficiale.it/eli/gu/2018/02/20/42/so/8/sg/pdf
+# Preferred values, rounding, wrench room and thread are the project's own choice.
 [rules]
 key,value,unit
 # end distance (force direction) and edge distance (across the force), minimum
