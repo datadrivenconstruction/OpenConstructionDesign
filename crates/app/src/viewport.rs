@@ -390,7 +390,7 @@ impl Viewport {
             .with_clip(self.section_box)
             .with_style(self.nav.style)
             .with_categories(&cov)
-            .with_caps_hidden(self.nav.deco.caps_stale);
+            .with_caps_hidden(self.nav.deco.caps_hidden());
         let u = match self.sun {
             Some(at) => u.with_sun(at),
             None => u,

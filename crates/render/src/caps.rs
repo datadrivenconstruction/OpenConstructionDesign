@@ -46,15 +46,89 @@ fn dist2(a: P, b: P) -> f64 {
     (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)
 }
 
-/// Section segments of a mesh by the plane `p[axis] = c` in coordinates (`(axis+1)%3`, `(axis+2)%3`)
+/// A cutting plane `dot(p, normal) = dist`; `normal` is of unit length.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Plane {
+    pub normal: [f64; 3],
+    pub dist: f64,
+}
+
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+impl Plane {
+    /// The plane `axis = c`, facing along the axis.
+    pub fn axis(axis: usize, c: f32) -> Plane {
+        let mut normal = [0.0; 3];
+        normal[axis] = 1.0;
+        Plane {
+            normal,
+            dist: c as f64,
+        }
+    }
+
+    /// In-plane axes (u, v) with u × v = normal: (axis+1, axis+2) exactly for `Plane::axis`.
+    pub fn basis(&self) -> ([f64; 3], [f64; 3]) {
+        let n = self.normal;
+        if let Some(a) =
+            (0..3).find(|&a| n[a] == 1.0 && n[(a + 1) % 3] == 0.0 && n[(a + 2) % 3] == 0.0)
+        {
+            let (mut u, mut v) = ([0.0; 3], [0.0; 3]);
+            u[(a + 1) % 3] = 1.0;
+            v[(a + 2) % 3] = 1.0;
+            return (u, v);
+        }
+        let k = (0..3)
+            .min_by(|&i, &j| n[i].abs().total_cmp(&n[j].abs()))
+            .unwrap_or(0);
+        let mut e = [0.0; 3];
+        e[k] = 1.0;
+        let c = cross3(e, n);
+        let l = dot(c, c).sqrt().max(f64::MIN_POSITIVE);
+        let u = c.map(|x| x / l);
+        (u, cross3(n, u))
+    }
+
+    /// The plane passes strictly inside the box: the body in it may be cut.
+    pub fn meets(&self, b: &Aabb) -> bool {
+        if b.is_empty() {
+            return false;
+        }
+        let (mut lo, mut hi) = (0.0, 0.0);
+        for k in 0..3 {
+            let (a, z) = (
+                b.min[k] as f64 * self.normal[k],
+                b.max[k] as f64 * self.normal[k],
+            );
+            lo += a.min(z);
+            hi += a.max(z);
+        }
+        lo < self.dist && self.dist < hi
+    }
+}
+
+/// Section of the mesh by the plane `axis = c`: segments in coordinates (axis+1, axis+2)
 /// — a right-handed triple, viewed from +axis. Direction comes from the triangle normal (vertex winding).
 pub fn section_segments(m: &SceneMesh, axis: usize, c: f32) -> Vec<Seg> {
-    let (u, v) = ((axis + 1) % 3, (axis + 2) % 3);
-    let c = c as f64;
+    plane_segments(m, &Plane::axis(axis, c))
+}
+
+/// Section of the mesh by a plane, in its `basis`, viewed from the side of the normal.
+pub fn plane_segments(m: &SceneMesh, pl: &Plane) -> Vec<Seg> {
+    let (u, v) = pl.basis();
     let mut segs = Vec::new();
     for t in &m.triangles {
         let p = t.map(|i| m.positions[i as usize].map(|x| x as f64));
-        let d = p.map(|q| q[axis] - c);
+        let d = p.map(|q| dot(q, pl.normal) - pl.dist);
         let mut pts = [[0.0; 2]; 2];
         let mut n = 0;
         for k in 0..3 {
@@ -65,10 +139,8 @@ pub fn section_segments(m: &SceneMesh, axis: usize, c: f32) -> Vec<Seg> {
                 let (a, b) = if p[a] <= p[b] { (a, b) } else { (b, a) };
                 let s = d[a] / (d[a] - d[b]);
                 if n < 2 {
-                    pts[n] = [
-                        p[a][u] + (p[b][u] - p[a][u]) * s,
-                        p[a][v] + (p[b][v] - p[a][v]) * s,
-                    ];
+                    let q = [0, 1, 2].map(|k| p[a][k] + (p[b][k] - p[a][k]) * s);
+                    pts[n] = [dot(q, u), dot(q, v)];
                 }
                 n += 1;
             }
@@ -78,13 +150,9 @@ pub fn section_segments(m: &SceneMesh, axis: usize, c: f32) -> Vec<Seg> {
         }
         let e1 = [p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]];
         let e2 = [p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]];
-        let nrm = [
-            e1[1] * e2[2] - e1[2] * e2[1],
-            e1[2] * e2[0] - e1[0] * e2[2],
-            e1[0] * e2[1] - e1[1] * e2[0],
-        ];
-        // the body is against the normal; left of the direction (−n_v, n_u) in the (u, v) plane
-        let dir = [-nrm[v], nrm[u]];
+        // the body is against the triangle normal; left of the direction normal x triangle normal
+        let along = cross3(pl.normal, cross3(e1, e2));
+        let dir = [dot(along, u), dot(along, v)];
         let s = [pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]];
         if s[0] * dir[0] + s[1] * dir[1] < 0.0 {
             pts.swap(0, 1);
@@ -342,6 +410,65 @@ fn crosses(mb: &Aabb, b: &Aabb) -> bool {
         })
 }
 
+/// Appends the triangles of the filled section of `m` by `pl`, clipped by `clip` in the plane's
+/// coordinates (the whole section without it).
+fn cap_into(
+    out: &mut SceneMesh,
+    m: &SceneMesh,
+    pl: &Plane,
+    clip: Option<(P, P)>,
+    budget: &Budget,
+) -> Result<(), Over> {
+    if budget.over() {
+        return Err(Over);
+    }
+    let Some(segs) = closed(plane_segments(m, pl), 1e-6) else {
+        return Ok(());
+    };
+    let (lo, hi) = clip.unwrap_or_else(|| {
+        segs.iter().flat_map(|s| [s.0, s.1]).fold(
+            ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]),
+            |(lo, hi), p| {
+                (
+                    [lo[0].min(p[0]), lo[1].min(p[1])],
+                    [hi[0].max(p[0]), hi[1].max(p[1])],
+                )
+            },
+        )
+    });
+    if segs.is_empty() {
+        return Ok(());
+    }
+    let (u, v) = pl.basis();
+    for t in fill(&segs, lo, hi, budget).ok_or(Over)? {
+        let base = out.positions.len() as u32;
+        for p in t {
+            out.positions.push(
+                [0, 1, 2].map(|k| (pl.normal[k] * pl.dist + u[k] * p[0] + v[k] * p[1]) as f32),
+            );
+        }
+        out.triangles.push([base, base + 1, base + 2]);
+    }
+    Ok(())
+}
+
+/// The whole filled section of one mesh by a plane; the view clips it. `tag` — the fill tag.
+pub fn plane_cap(
+    m: &SceneMesh,
+    pl: &Plane,
+    tag: u32,
+    budget: &Budget,
+) -> Result<Option<SceneMesh>, Over> {
+    let mut out = SceneMesh {
+        element: m.element,
+        tag,
+        positions: vec![],
+        triangles: vec![],
+    };
+    cap_into(&mut out, m, pl, None, budget)?;
+    Ok((!out.triangles.is_empty()).then_some(out))
+}
+
 /// Fills of the faces of box `b` for one mesh (bounds `mb`); `tag` — the fill tag.
 pub fn mesh_caps(
     m: &SceneMesh,
@@ -369,25 +496,9 @@ pub fn mesh_caps(
             if !(mb.min[axis] < c && c < mb.max[axis]) {
                 continue;
             }
-            if budget.over() {
-                return Err(Over);
-            }
-            let Some(segs) = closed(section_segments(m, axis, c), 1e-6) else {
-                continue;
-            };
             let lo = [b.min[u] as f64, b.min[v] as f64];
             let hi = [b.max[u] as f64, b.max[v] as f64];
-            for t in fill(&segs, lo, hi, budget).ok_or(Over)? {
-                let base = out.positions.len() as u32;
-                for p in t {
-                    let mut q = [0f32; 3];
-                    q[axis] = c;
-                    q[u] = p[0] as f32;
-                    q[v] = p[1] as f32;
-                    out.positions.push(q);
-                }
-                out.triangles.push([base, base + 1, base + 2]);
-            }
+            cap_into(&mut out, m, &Plane::axis(axis, c), Some((lo, hi)), budget)?;
         }
     }
     Ok((!out.triangles.is_empty()).then_some(out))

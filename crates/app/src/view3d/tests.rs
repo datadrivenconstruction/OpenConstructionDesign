@@ -375,6 +375,74 @@ fn caps_cached_per_box_and_scene_and_theme() {
     assert_eq!(sc.meshes.len(), 2);
 }
 
+/// Steps the fills until they are those of the box.
+fn settle(d: &mut Deco, ed: &Editor, bx: ddc_render::Aabb) {
+    for _ in 0..5000 {
+        d.step_caps(ed, Some(bx), [[9, 9, 9]; 7], false);
+        if !d.caps_stale {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    panic!("fills never finished");
+}
+
+fn caps_at(d: &Deco, z: f32) -> usize {
+    d.cached_caps()
+        .unwrap_or_default()
+        .iter()
+        .filter(|(_, m)| m.positions.iter().all(|p| (p[2] - z).abs() < 1e-5))
+        .count()
+}
+
+#[test]
+fn a_drag_over_a_heavy_model_keeps_the_fills_on_the_face() {
+    let ed = Editor::new_in_memory().unwrap();
+    let mut d = Deco::default();
+    d.set_base(&ed, base_scene());
+    settle(&mut d, &ed, aabb([-1.0, -1.0, -1.0], [5.0, 5.0, 1.5]));
+    assert_eq!(caps_at(&d, 1.5), 3);
+    // heavy: nothing of the next position fits into a frame
+    d.test_budget_ms = Some(0.0);
+    d.cost_ms = 100.0;
+    let moved = aabb([-1.0, -1.0, -1.0], [5.0, 5.0, 2.0]);
+    d.step_caps(&ed, Some(moved), [[9, 9, 9]; 7], true);
+    assert!(
+        !d.caps_hidden(),
+        "fills stay on screen while the face is dragged"
+    );
+    assert_eq!(
+        caps_at(&d, 2.0) + caps_at(&d, 1.5),
+        3,
+        "the last result is kept until the next one"
+    );
+    settle(&mut d, &ed, moved);
+    assert_eq!((caps_at(&d, 2.0), caps_at(&d, 1.5)), (3, 0));
+}
+
+#[test]
+fn only_the_moved_face_is_cut_again() {
+    let ed = Editor::new_in_memory().unwrap();
+    let mut d = Deco::default();
+    d.set_base(&ed, base_scene());
+    settle(&mut d, &ed, aabb([0.15, -1.0, -1.0], [5.0, 5.0, 1.5]));
+    let side = |d: &Deco| {
+        d.cached_caps()
+            .unwrap()
+            .iter()
+            .find(|(_, m)| m.positions.iter().all(|p| (p[0] - 0.15).abs() < 1e-5))
+            .map(|c| c.1.clone())
+            .expect("the side face is filled")
+    };
+    let before = side(&d);
+    settle(&mut d, &ed, aabb([0.15, -1.0, -1.0], [5.0, 5.0, 2.0]));
+    assert!(
+        Arc::ptr_eq(&before, &side(&d)),
+        "an unmoved face keeps its fill"
+    );
+    assert_eq!(caps_at(&d, 2.0), 3);
+}
+
 #[test]
 fn pick_skips_hidden_categories_and_cut_away_parts() {
     let base = base_scene();
@@ -487,7 +555,10 @@ fn frame_target_prefers_selection() {
         max: Vec3::splat(b),
     };
     let (sel, all) = (bb(1.0, 2.0), bb(0.0, 100.0));
-    assert_eq!(Nav::frame_target(Some(sel), None, Some(all), None), Some(sel));
+    assert_eq!(
+        Nav::frame_target(Some(sel), None, Some(all), None),
+        Some(sel)
+    );
     assert_eq!(Nav::frame_target(None, None, Some(all), None), Some(all));
     assert_eq!(Nav::frame_target(None, None, None, None), None);
 }

@@ -4,24 +4,24 @@
 //! the picking index recognise them), minus elements hidden by the open saved view, plus
 //! section-box cut fills in the material colour. Category visibility and transparency are
 //! not handled here: they use the mesh category index (`Scene::cats`) and the coverage table in the frame uniform.
-//! Fills are cached by (box, base-scene build, palette); heavy computation goes to a
-//! cancellable background thread, and while it runs (and while a box handle is dragged) the old fills are hidden.
+//! Fills are cached per face plane and body, so a moved face alone is recomputed; heavy computation
+//! goes to a cancellable background thread and the last result, moved onto the plane, stays meanwhile.
 
 use super::{sel_category, CATS};
 use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
 use crate::ui_kit::Tokens;
-use ddc_render::caps::{self, Budget};
+use crate::RenderState;
+use ddc_render::caps::{self, Budget, Plane};
 use ddc_render::glam::Vec3;
 use ddc_render::scene::mesh_box;
 use ddc_render::style::cap_tag;
-use ddc_render::{Aabb, Inst, Instanced, Scene, SceneMesh, VisualStyle};
 #[cfg(feature = "gui")]
 use ddc_render::Renderer;
+use ddc_render::{Aabb, Inst, Instanced, Scene, SceneMesh, VisualStyle};
 use ddc_render::{TAG_DOOR, TAG_GLASS, TAG_MULLION, TAG_PANEL, TAG_SLAB, TAG_WINDOW};
-use crate::RenderState;
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
 use web_time::{Duration, Instant};
 
@@ -37,12 +37,50 @@ pub(crate) struct CapsKey {
 
 /// Fills with a source index (a base-scene mesh or `meshes.len()` + group).
 type Caps = Vec<(usize, Arc<SceneMesh>)>;
-type Raw = Vec<(usize, SceneMesh)>;
+
+/// A body to cut: a base-scene mesh, or placement `inst` of the group `src - meshes.len()`.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub(crate) struct Item {
+    src: u32,
+    inst: u32,
+}
+
+const NO_INST: u32 = u32::MAX;
+
+#[derive(Clone, Copy)]
+struct Work {
+    item: Item,
+    plane: Plane,
+    tag: u32,
+}
+
+/// Result for one body and plane. A failed computation is not the same as nothing to fill.
+enum Cut {
+    Fill(Arc<SceneMesh>),
+    Nothing,
+    Failed,
+}
+
+/// Fills of one plane.
+struct Face {
+    plane: Plane,
+    done: HashMap<Item, Cut>,
+}
+
+/// One face of the box: what is shown, and the newer position being computed.
+#[derive(Default)]
+struct Slot {
+    shown: Option<Face>,
+    next: Option<Face>,
+}
+
+type Done = Vec<(Work, Cut)>;
 
 struct Job {
     key: CapsKey,
+    work: Vec<Work>,
     cancel: Arc<AtomicBool>,
-    rx: mpsc::Receiver<Option<Raw>>,
+    rx: mpsc::Receiver<Option<(Done, f32)>>,
 }
 
 impl Drop for Job {
@@ -65,14 +103,23 @@ pub(crate) struct Deco {
     out_key: Option<(u64, u64, u64, bool)>,
     /// Bounds of the base scene.
     pub base_bounds: Option<Aabb>,
-    /// Duration of the last fill computation on the UI thread, ms.
+    /// Duration of the last fill computation, ms.
     pub cost_ms: f32,
+    /// Tests: the UI-thread share of the fill computation.
+    #[cfg(test)]
+    pub(crate) test_budget_ms: Option<f32>,
     poche: Option<[[u8; 3]; 7]>,
     colors: HashMap<u32, [u8; 3]>,
-    caps: Option<(CapsKey, Caps)>,
+    slots: [Slot; 6],
+    /// The box whose fills are complete.
+    complete: Option<CapsKey>,
+    /// Fills handed to the view and the box they were placed for.
+    caps: Caps,
+    placed: Option<CapsKey>,
+    dirty: bool,
     caps_rev: u64,
     job: Option<Job>,
-    /// Fills do not match the box (a handle is being dragged or a computation is running): the shader skips them.
+    /// The shown fills are not yet those of the box (a computation is running).
     pub caps_stale: bool,
     /// Woken by a finished background fill, so the view does not poll while it runs.
     pub(crate) wake: Option<egui::Context>,
@@ -82,6 +129,20 @@ impl Deco {
     /// A background fill computation is running (the viewport keeps repainting to pick up the result).
     pub fn busy(&self) -> bool {
         self.job.is_some()
+    }
+
+    /// The view draws the fills also while newer ones are computed.
+    pub(crate) fn caps_hidden(&self) -> bool {
+        false
+    }
+
+    fn forget_fills(&mut self) {
+        self.job = None;
+        self.slots = Default::default();
+        self.complete = None;
+        self.placed = None;
+        self.caps.clear();
+        self.caps_rev += 1;
     }
 }
 
@@ -185,15 +246,6 @@ fn cappable(m: &SceneMesh) -> bool {
     t & 0x8000_0000 == 0 && t != TAG_GLASS && t & 0x2000_0000 == 0
 }
 
-/// Whether a box face cuts the body's bounding box.
-fn crosses(mb: &Aabb, b: &Aabb) -> bool {
-    !mb.is_empty()
-        && (0..3).any(|k| {
-            (mb.min[k] < b.min[k] && b.min[k] < mb.max[k])
-                || (mb.min[k] < b.max[k] && b.max[k] < mb.max[k])
-        })
-}
-
 /// Scene for the viewport: base meshes as the same `Arc`s (no copies), except those hidden by the view;
 /// fills carry the category of their source; instances are the same list if nothing is
 /// hidden.
@@ -270,111 +322,335 @@ fn same_place(a: &Aabb, b: &Aabb) -> bool {
     ddc_render::nav::intersect(a, b).is_some() && db < da * 2.0 + 1.0 && da < db * 2.0 + 1.0
 }
 
-/// Fill colours (the model is available only on the UI thread) for bodies the box cuts.
-fn fill_colors(
-    base: &Scene,
-    colors: &mut HashMap<u32, [u8; 3]>,
-    ed: &Editor,
-    b: &Aabb,
-    poche: &[[u8; 3]; 7],
-) {
-    for (m, mb) in base.meshes.iter().zip(base.boxes()) {
-        if cappable(m) && crosses(mb, b) {
-            colors
-                .entry(m.element)
-                .or_insert_with(|| cap_color(ed, m.element, m.tag, poche));
+fn planes(b: &[f32; 6]) -> [Plane; 6] {
+    [0, 1, 2, 3, 4, 5].map(|i| Plane::axis(i / 2, b[i / 2 + 3 * (i % 2)]))
+}
+
+fn item_box(base: &Scene, i: Item) -> Option<Aabb> {
+    if i.inst == NO_INST {
+        return base.boxes().get(i.src as usize).copied();
+    }
+    let g = base
+        .instanced
+        .get((i.src as usize).checked_sub(base.meshes.len())?)?;
+    Some(g.world_bounds(g.inst.get(i.inst as usize)?))
+}
+
+fn overlaps(a: &Aabb, b: &[f32; 6]) -> bool {
+    (0..3).all(|k| a.max[k] >= b[k] && a.min[k] <= b[k + 3])
+}
+
+/// Calls `f` for every body the plane meets within the box: (item, element, tag).
+fn met(base: &Scene, plane: &Plane, b: &[f32; 6], mut f: impl FnMut(Item, u32, u32)) {
+    let n = base.meshes.len();
+    for (i, (m, mb)) in base.meshes.iter().zip(base.boxes()).enumerate() {
+        if cappable(m) && plane.meets(mb) && overlaps(mb, b) {
+            f(
+                Item {
+                    src: i as u32,
+                    inst: NO_INST,
+                },
+                m.element,
+                m.tag,
+            );
         }
     }
-    for g in base.instanced.iter().filter(|g| cappable(&g.proto)) {
-        for i in g.inst.iter() {
-            if crosses(&g.world_bounds(i), b) {
-                colors
-                    .entry(i.element)
-                    .or_insert_with(|| cap_color(ed, i.element, g.proto.tag, poche));
+    for (g, grp) in base
+        .instanced
+        .iter()
+        .enumerate()
+        .filter(|(_, g)| cappable(&g.proto))
+    {
+        for (k, inst) in grp.inst.iter().enumerate() {
+            let wb = grp.world_bounds(inst);
+            if plane.meets(&wb) && overlaps(&wb, b) {
+                f(
+                    Item {
+                        src: (n + g) as u32,
+                        inst: k as u32,
+                    },
+                    inst.element,
+                    grp.proto.tag,
+                );
             }
         }
     }
 }
 
-fn caps_of(
-    base: &Scene,
-    b: &Aabb,
-    colors: &HashMap<u32, [u8; 3]>,
-    fallback: [u8; 3],
-    budget: &Budget,
-) -> Result<Raw, caps::Over> {
-    let tag = |m: &SceneMesh| {
-        cappable(m).then(|| cap_tag(colors.get(&m.element).copied().unwrap_or(fallback)))
+fn cut_one(base: &Scene, w: &Work, budget: &Budget) -> Result<Cut, caps::Over> {
+    let i = w.item;
+    let made = if i.inst == NO_INST {
+        let Some(m) = base.meshes.get(i.src as usize) else {
+            return Ok(Cut::Failed);
+        };
+        caps::plane_cap(m, &w.plane, w.tag, budget)?
+    } else {
+        let grp = (i.src as usize)
+            .checked_sub(base.meshes.len())
+            .and_then(|g| base.instanced.get(g));
+        let Some((grp, inst)) = grp.and_then(|g| Some((g, g.inst.get(i.inst as usize)?))) else {
+            return Ok(Cut::Failed);
+        };
+        // a mirrored placement flips the winding — the nonzero winding rule tolerates it
+        let world = SceneMesh {
+            element: inst.element,
+            tag: grp.proto.tag,
+            positions: grp
+                .proto
+                .positions
+                .iter()
+                .map(|p| inst.m.transform_point3(Vec3::from(*p)).into())
+                .collect(),
+            triangles: grp.proto.triangles.clone(),
+        };
+        caps::plane_cap(&world, &w.plane, w.tag, budget)?
     };
-    caps::scene_caps(base, b, tag, budget)
+    Ok(made.map_or(Cut::Nothing, |m| Cut::Fill(Arc::new(m))))
 }
 
-fn set_caps(caps: &mut Option<(CapsKey, Caps)>, rev: &mut u64, k: CapsKey, v: Raw) {
-    *caps = Some((k, v.into_iter().map(|(i, m)| (i, Arc::new(m))).collect()));
-    *rev += 1;
+/// All of `work` on every core; `None` — cancelled.
+fn cut_all(base: &Scene, work: &[Work], budget: &Budget) -> Option<Done> {
+    let next = AtomicUsize::new(0);
+    let run = || {
+        let mut out = vec![];
+        loop {
+            let i = next.fetch_add(1, Ordering::Relaxed);
+            let Some(w) = work.get(i) else { break };
+            match cut_one(base, w, budget) {
+                Ok(c) => out.push((i, c)),
+                Err(_) => break,
+            }
+        }
+        out
+    };
+    let threads = std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .min(work.len());
+    let mut all = std::thread::scope(|sc| {
+        let helpers: Vec<_> = (1..threads)
+            .filter_map(|_| crate::jobs::spawn_scoped_sized(sc, "ddc-caps-par", 2 << 20, &run).ok())
+            .collect();
+        let mut all = run();
+        for h in helpers {
+            all.extend(h.join().unwrap_or_else(|e| std::panic::resume_unwind(e)));
+        }
+        all
+    });
+    if all.len() != work.len() {
+        return None;
+    }
+    all.sort_by_key(|(i, _)| *i);
+    Some(all.into_iter().map(|(i, c)| (work[i], c)).collect())
 }
 
-/// Fills for key `k`: from the cache, from a background computation, on the UI thread within budget, or via a new
-/// background computation. Not recomputed while a handle is dragged on a heavy model.
+/// Stores a result in the face it was computed for.
+fn store(slots: &mut [Slot; 6], w: &Work, cut: Cut) {
+    for s in slots.iter_mut() {
+        if let Some(f) = s.next.as_mut().filter(|f| f.plane == w.plane) {
+            f.done.insert(w.item, cut);
+            return;
+        }
+        if let Some(f) = s.shown.as_mut().filter(|f| f.plane == w.plane) {
+            f.done.insert(w.item, cut);
+            return;
+        }
+    }
+}
+
+/// A computed newer position replaces the shown one.
+fn promote(slots: &mut [Slot; 6]) {
+    for s in slots.iter_mut() {
+        if let Some(n) = s.next.take() {
+            s.shown = Some(n);
+        }
+    }
+}
+
+/// The shown fills placed on the planes of the box: a face still being computed is moved there.
+fn place(d: &mut Deco, k: CapsKey) {
+    let Some(base) = d.base.as_ref() else {
+        return;
+    };
+    let mut out: Caps = vec![];
+    for (slot, want) in d.slots.iter().zip(planes(&k.b)) {
+        let Some(face) = slot.shown.as_ref() else {
+            continue;
+        };
+        let shift = if face.plane.normal == want.normal {
+            want.dist - face.plane.dist
+        } else {
+            0.0
+        };
+        let mut items: Vec<_> = face.done.iter().collect();
+        items.sort_by_key(|(i, _)| **i);
+        for (item, cut) in items {
+            let Cut::Fill(m) = cut else {
+                continue;
+            };
+            if !item_box(base, *item).is_some_and(|b| want.meets(&b) && overlaps(&b, &k.b)) {
+                continue;
+            }
+            let m = if shift == 0.0 {
+                Arc::clone(m)
+            } else {
+                let by = [0, 1, 2].map(|a| (want.normal[a] * shift) as f32);
+                Arc::new(SceneMesh {
+                    element: m.element,
+                    tag: m.tag,
+                    positions: m
+                        .positions
+                        .iter()
+                        .map(|p| [p[0] + by[0], p[1] + by[1], p[2] + by[2]])
+                        .collect(),
+                    triangles: m.triangles.clone(),
+                })
+            };
+            out.push((item.src as usize, m));
+        }
+    }
+    let same = out.len() == d.caps.len()
+        && out
+            .iter()
+            .zip(&d.caps)
+            .all(|(a, b)| a.0 == b.0 && Arc::ptr_eq(&a.1, &b.1));
+    if !same {
+        d.caps = out;
+        d.caps_rev += 1;
+    }
+    d.placed = Some(k);
+    d.dirty = false;
+}
+
+/// Brings the fills towards box `k`: finished background results, then what is still missing — on
+/// the UI thread within the budget, the rest in the background. While a handle is held the
+/// computation under way is finished first, so the fills follow the drag.
 fn update_caps(d: &mut Deco, ed: &Editor, k: CapsKey, pointer_down: bool) {
+    if d.complete == Some(k) {
+        d.job = None;
+        if d.placed != Some(k) || d.dirty {
+            place(d, k);
+        }
+        return;
+    }
+    if let Some(job) = d.job.as_ref() {
+        match job.rx.try_recv() {
+            Ok(Some((done, ms))) => {
+                d.cost_ms = ms;
+                for (w, c) in done {
+                    store(&mut d.slots, &w, c);
+                }
+                promote(&mut d.slots);
+                d.job = None;
+                d.dirty = true;
+            }
+            Err(mpsc::TryRecvError::Empty) if pointer_down || job.key == k => {
+                if d.placed != Some(k) {
+                    place(d, k);
+                }
+                return;
+            }
+            // outdated after the release
+            Err(mpsc::TryRecvError::Empty) => d.job = None,
+            // cancelled, or the thread panicked: these bodies are marked, not taken as empty
+            Ok(None) | Err(mpsc::TryRecvError::Disconnected) => {
+                for w in &job.work {
+                    store(&mut d.slots, w, Cut::Failed);
+                }
+                promote(&mut d.slots);
+                d.job = None;
+                d.dirty = true;
+            }
+        }
+    }
     let Deco {
         base,
         colors,
-        caps,
-        caps_rev,
-        job,
-        cost_ms,
-        wake: d_wake,
+        slots,
         ..
     } = d;
-    if caps.as_ref().is_some_and(|c| c.0 == k) {
-        *job = None;
-        return;
-    }
-    let polled = match job.as_ref() {
-        Some(j) if j.key == k => Some(j.rx.try_recv()),
-        _ => None,
-    };
-    if let Some(p) = polled {
-        match p {
-            Ok(r) => {
-                set_caps(caps, caps_rev, k, r.unwrap_or_default());
-                *job = None;
-            }
-            // the thread panicked — no fills for this box, no retries
-            Err(mpsc::TryRecvError::Disconnected) => {
-                set_caps(caps, caps_rev, k, vec![]);
-                *job = None;
-            }
-            Err(mpsc::TryRecvError::Empty) => {}
-        }
-        return;
-    }
-    *job = None;
-    if pointer_down && *cost_ms > LIVE_BUDGET_MS {
-        return;
-    }
     let Some(base) = base.as_ref() else {
         return;
     };
-    let b = Aabb {
-        min: Vec3::new(k.b[0], k.b[1], k.b[2]),
-        max: Vec3::new(k.b[3], k.b[4], k.b[5]),
-    };
-    fill_colors(base, colors, ed, &b, &k.poche);
-    let t0 = Instant::now();
-    let live = Budget {
-        deadline: Some(t0 + Duration::from_secs_f32(LIVE_BUDGET_MS / 1000.0)),
-        cancel: None,
-    };
-    let fallback = k.poche[6];
-    let r = caps_of(base, &b, colors, fallback, &live);
-    *cost_ms = t0.elapsed().as_secs_f32() * 1000.0;
-    if let Ok(v) = r {
-        set_caps(caps, caps_rev, k, v);
-        return;
+    let mut work = vec![];
+    let want = planes(&k.b);
+    for (slot, w) in slots.iter_mut().zip(want) {
+        let target = match &slot.next {
+            Some(n) if pointer_down || n.plane == w => n.plane,
+            _ => w,
+        };
+        let face = if slot.shown.as_ref().is_some_and(|f| f.plane == target) {
+            slot.next = None;
+            slot.shown.as_mut()
+        } else {
+            if slot.next.as_ref().is_some_and(|f| f.plane != target) {
+                slot.next = None;
+            }
+            Some(slot.next.get_or_insert_with(|| Face {
+                plane: target,
+                done: HashMap::new(),
+            }))
+        };
+        let Some(face) = face else {
+            continue;
+        };
+        met(base, &target, &k.b, |item, element, tag| {
+            if !face.done.contains_key(&item) {
+                let c = *colors
+                    .entry(element)
+                    .or_insert_with(|| cap_color(ed, element, tag, &k.poche));
+                work.push(Work {
+                    item,
+                    plane: target,
+                    tag: cap_tag(c),
+                });
+            }
+        });
     }
-    // over budget: the same computation in the background (meshes are shared — only pointers are copied)
+    // the UI thread takes its share unless the last run showed this model is too heavy for it
+    let mut left = 0;
+    if d.cost_ms <= d.budget_ms() {
+        let t0 = Instant::now();
+        let live = Budget {
+            deadline: Some(t0 + Duration::from_secs_f32(d.budget_ms() / 1000.0)),
+            cancel: None,
+        };
+        while let Some(w) = work.get(left) {
+            let Some(base) = d.base.as_ref() else { break };
+            match cut_one(base, w, &live) {
+                Ok(c) => store(&mut d.slots, w, c),
+                Err(_) => break,
+            }
+            left += 1;
+        }
+        d.cost_ms = t0.elapsed().as_secs_f32() * 1000.0;
+        d.dirty |= left > 0;
+    }
+    work.drain(..left);
+    if work.is_empty() {
+        promote(&mut d.slots);
+        if d.slots
+            .iter()
+            .zip(want)
+            .all(|(s, w)| s.shown.as_ref().is_some_and(|f| f.plane == w))
+        {
+            d.complete = Some(k);
+        } else if let Some(c) = &d.wake {
+            c.request_repaint();
+        }
+        d.dirty = true;
+    } else {
+        start(d, k, work);
+    }
+    if d.dirty || d.placed != Some(k) {
+        place(d, k);
+    }
+}
+
+/// The rest of the computation on a background thread (meshes are shared: pointers are copied).
+fn start(d: &mut Deco, k: CapsKey, work: Vec<Work>) {
+    let Some(base) = d.base.as_ref() else {
+        return;
+    };
     let cancel = Arc::new(AtomicBool::new(false));
     let (tx, rx) = mpsc::channel();
     let parts = (
@@ -382,10 +658,10 @@ fn update_caps(d: &mut Deco, ed: &Editor, k: CapsKey, pointer_down: bool) {
         base.boxes().to_vec(),
         base.instanced.clone(),
     );
-    let colors = colors.clone();
     let stop = cancel.clone();
-    let wake = d_wake.clone();
-    // pure computation on shared meshes; a crash drops the sender, read as "no fills"
+    let wake = d.wake.clone();
+    let list = work.clone();
+    // pure computation on shared meshes; a crash drops the sender
     let spawned = crate::jobs::spawn_guarded(
         "ddc-caps",
         move || {
@@ -394,16 +670,22 @@ fn update_caps(d: &mut Deco, ed: &Editor, k: CapsKey, pointer_down: bool) {
                 deadline: None,
                 cancel: Some(&stop),
             };
-            let _ = tx.send(caps_of(&s, &b, &colors, fallback, &budget).ok());
+            let t0 = Instant::now();
+            let done = cut_all(&s, &list, &budget);
+            let _ = tx.send(done.map(|v| (v, t0.elapsed().as_secs_f32() * 1000.0)));
             if let Some(c) = wake {
                 c.request_repaint();
             }
         },
         |_| {},
     );
-    match spawned {
-        Ok(_) => *job = Some(Job { key: k, cancel, rx }),
-        Err(_) => set_caps(caps, caps_rev, k, vec![]),
+    if spawned.is_ok() {
+        d.job = Some(Job {
+            key: k,
+            work,
+            cancel,
+            rx,
+        });
     }
 }
 
@@ -417,7 +699,8 @@ impl Deco {
         self.gen += 1;
         // wall types and materials may have changed
         self.colors.clear();
-        self.job = None;
+        self.forget_fills();
+        self.cost_ms = 0.0;
         self.out_key = None;
         let keep = matches!((prev, base.bounds), (Some(p), Some(n)) if same_place(&p, &n));
         self.base = Some(base);
@@ -436,6 +719,7 @@ impl Deco {
             // theme change: fill colours from the new palette
             self.poche = Some(poche);
             self.colors.clear();
+            self.forget_fills();
         }
         let key = b.map(|b| CapsKey {
             b: [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z],
@@ -445,7 +729,7 @@ impl Deco {
         match key {
             Some(k) => {
                 update_caps(self, ed, k, pointer_down);
-                self.caps_stale = self.caps.as_ref().is_none_or(|c| c.0 != k);
+                self.caps_stale = self.complete != Some(k);
             }
             None => {
                 self.job = None;
@@ -468,12 +752,13 @@ impl Deco {
             return None;
         }
         let base = self.base.as_ref()?;
-        let hidden =
-            |e: u32| !vh.is_empty() && ed.sel_of_element(e).is_some_and(|s| vh.contains(&s) || vh.contains(&ed.whole(s)));
-        let caps: &[(usize, Arc<SceneMesh>)] = match (&self.caps, key) {
-            (Some((_, c)), Some(_)) => c,
-            _ => &[],
+        let hidden = |e: u32| {
+            !vh.is_empty()
+                && ed
+                    .sel_of_element(e)
+                    .is_some_and(|s| vh.contains(&s) || vh.contains(&ed.whole(s)))
         };
+        let caps: &[(usize, Arc<SceneMesh>)] = if key.is_some() { &self.caps } else { &[] };
         let sc = build(base, &self.base_cats, &hidden, caps);
         self.out_fp = Some(fp(&sc));
         self.out_key = Some(out_key);
@@ -487,7 +772,15 @@ impl Deco {
 
     /// Cached fills (source index, mesh).
     pub(crate) fn cached_caps(&self) -> Option<&[(usize, Arc<SceneMesh>)]> {
-        self.caps.as_ref().map(|c| c.1.as_slice())
+        self.placed.map(|_| self.caps.as_slice())
+    }
+
+    fn budget_ms(&self) -> f32 {
+        #[cfg(test)]
+        if let Some(b) = self.test_budget_ms {
+            return b;
+        }
+        LIVE_BUDGET_MS
     }
 }
 
