@@ -363,6 +363,8 @@ pub(crate) fn build_ifc(
     }
     check(c)?;
     let mut st = Stages::new(&path);
+    // before the plan: its mesh spool takes the same share of the free memory
+    bound_cache();
     let pl = ddc_io::ifc::plan_file(&path, c).map_err(|e| e.to_string())?;
     check(c)?;
     st.mark("read");
@@ -920,6 +922,25 @@ mod tests {
         assert_eq!(a.ed.model.content_hash().unwrap(), before);
         assert_eq!((a.ed.model.change_head(), a.ed.undo_len()), (head, undo));
         let _ = std::fs::remove_file(&p);
+    }
+
+    /// The file breaks off inside the plan, so nothing after the plan can have set the budget.
+    #[test]
+    fn the_memory_budget_is_set_before_the_file_is_planned() {
+        let p = std::env::temp_dir().join(format!("ddc-imp1-budget-{}.ifczip", std::process::id()));
+        std::fs::write(&p, b"PK\x03\x04 broken").unwrap();
+        let old = Model::bulk_cache_budget();
+        // the least budget there is; only a machine with more free memory than that can tell
+        Model::set_bulk_cache_budget(0);
+        let least = Model::bulk_cache_budget();
+        let r = build_ifc(p.clone(), Arc::new(Mutex::new(None)), &Progress::new());
+        let got = Model::bulk_cache_budget();
+        Model::set_bulk_cache_budget(old);
+        let _ = std::fs::remove_file(&p);
+        assert!(r.is_err(), "a broken archive is refused");
+        if ddc_io::bridge::limit::memory().is_some_and(|m| m.available / 8 > 2 * least) {
+            assert!(got > least, "planned with a budget that was never measured");
+        }
     }
 
     #[test]
