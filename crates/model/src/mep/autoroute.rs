@@ -26,6 +26,9 @@ use super::riser_join::{foot_of, join_riser, reach_span, stack_of, with_foot, Jo
 use super::{arc_len, arc_points, invalid, read_run, RunSpec, WorldPort};
 use crate::{Error, Model, OpeningSpec};
 
+mod exits;
+pub use exits::{Blocks, Exit, Stand};
+
 /// Number of route variants: shortest, fewest fittings, along the grid axes.
 pub const VARIANTS: usize = 3;
 /// Gap kept to structure and other runs, m.
@@ -1139,7 +1142,8 @@ impl Model {
                     let (u0, u1) = (along.max(s0), (along + width).min(s0 + seg));
                     if u1 - u0 > 1e-9 {
                         let at = |u: f64| w[0] + (w[1] - w[0]) * ((u - s0) / seg);
-                        let ofp = clash::wall_footprint(at(u0), at(u1), t + 0.4, off - 0.2);
+                        // as far before the opening on either side of the wall
+                        let ofp = clash::wall_footprint(at(u0), at(u1), t + 0.4, off);
                         obstacles.push(Obstacle {
                             ring: ofp,
                             z0: z0 + sill,

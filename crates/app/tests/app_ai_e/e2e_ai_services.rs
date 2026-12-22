@@ -267,7 +267,7 @@ fn named(reply: &J) -> BTreeSet<(i64, String)> {
 }
 
 /// One call in a turn of its own, given as long as a whole building takes in a debug build.
-fn draft(ed: &mut Editor, call: Script) -> (ddc_app::ai::UiSession, std::sync::Arc<ddc_ai::fake::ScriptedProvider>) {
+pub fn draft(ed: &mut Editor, call: Script) -> (ddc_app::ai::UiSession, std::sync::Arc<ddc_ai::fake::ScriptedProvider>) {
     std::env::set_var("DDC_LAYOUT_TRACE", "1");
     let provider = ddc_ai::fake::ScriptedProvider::new(script(vec![call]));
     let mut s = start(ed, cfg(provider.clone()));
