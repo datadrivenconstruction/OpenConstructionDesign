@@ -77,13 +77,35 @@ pub const MAP_TERRAIN: &str = "Map terrain";
 /// What a project shows from open map data must say so: the attribution of every source in it,
 /// empty when it has none. Views and sheets print it.
 pub fn project_attribution(m: &ddc_model::Model) -> String {
-    attribution(&sources_in(m))
+    let own = attribution(&sources_in(m));
+    [own, grid_credit(m)].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" | ")
+}
+
+/// Credit of the shift grids that positions of the project went through, with their licence: the
+/// system of the project once something is placed by coordinates, and the systems of its layers.
+fn grid_credit(m: &ddc_model::Model) -> String {
+    let layers = m.site_layers().unwrap_or_default();
+    let mut codes: Vec<String> = layers.iter().map(|l| l.src_crs.clone()).collect();
+    if !layers.is_empty() || m.toposolids().is_ok_and(|l| !l.is_empty()) {
+        codes.extend(m.site().ok().map(|s| s.crs_code));
+    }
+    let mut used: Vec<&'static super::national::Source> = vec![];
+    for s in codes.iter().filter_map(|c| super::national::by_code(c)).filter(|s| s.needs_grid_for_positions()) {
+        for g in s.sources() {
+            if !used.contains(&g) {
+                used.push(g);
+            }
+        }
+    }
+    // the credits of the catalogue name the licence already
+    let one = |g: &&super::national::Source| if g.member.is_empty() { g.attribution.trim().to_string() } else { format!("{} ({})", g.attribution.trim(), g.license) };
+    used.iter().map(one).collect::<Vec<_>>().join(" | ")
 }
 
 /// The credit line that exported files (IFC, DXF) carry for the map data of the project:
 /// the attribution with the licence name, empty when there is no map data.
 pub fn export_credit(m: &ddc_model::Model) -> String {
-    credit_of(&sources_in(m))
+    [credit_of(&sources_in(m)), grid_credit(m)].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" | ")
 }
 
 fn sources_in(m: &ddc_model::Model) -> Vec<&'static Source> {
@@ -207,6 +229,10 @@ pub fn zoom_for(lon: f64, lat: f64, radius_m: f64, max_zoom: u32, max_tiles: usi
 pub trait Fetch {
     fn get(&self, url: &str) -> Result<Vec<u8>, String>;
     fn post(&self, url: &str, body: &str) -> Result<Vec<u8>, String>;
+    /// As `get` for a large file: reports the kilobytes received and stops when cancelled.
+    fn get_large(&self, url: &str, _expected: u64, _run: &Run) -> Result<Vec<u8>, String> {
+        self.get(url)
+    }
 }
 
 /// Answers kept on disk by the hash of the request; a repeat is served without the network.

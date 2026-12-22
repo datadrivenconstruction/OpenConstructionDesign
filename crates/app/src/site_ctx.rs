@@ -238,6 +238,13 @@ pub fn import_file(ed: &mut Editor, path: &std::path::Path, o: &Options) -> Resu
 
 /// As [`import_file`] for text already in memory (a map download).
 pub fn import_bytes(ed: &mut Editor, bytes: &[u8], file: &str, o: &Options) -> Result<String, String> {
+    // grids downloaded earlier are read before a system is refused for the lack of them
+    if let Some(c) = &o.crs {
+        crate::crs_ui::ensure(c);
+    }
+    if let Ok(s) = ed.model.site() {
+        crate::crs_ui::ensure(&s.crs_code);
+    }
     let prepared = Arc::new(site::import::prepare(bytes, file, o, &ed.model)?);
     let p = prepared.clone();
     ed.run_op(crate::topo::op(move |m| p.apply(m).map(|_| ()))).map_err(|e| e.to_string())?;

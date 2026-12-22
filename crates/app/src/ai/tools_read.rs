@@ -38,6 +38,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("measure_list", super::measure_tool::measure_list),
     ("measure_eval", super::measure_tool::measure_eval),
     (catalog::SITE_CONTEXT, super::site_tool::site_context),
+    (catalog::CONVERT_COORDINATES, super::site_tool::convert_coordinates),
     (catalog::SCOPE_GET, super::scope_tools::scope_get),
     ("get_reference", super::reference::get_reference),
     (catalog::ATTACHMENTS_LIST, super::attach::attachments_list),

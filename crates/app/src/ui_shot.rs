@@ -48,7 +48,7 @@
 //!   doc-house         the sample house with services, footings and project data, for the text documents
 //!   doc-demo [N]      the description and the specification on new sheets, the N-th of them open, and every text document as a PDF and a Word file (house-*, documents-*) beside the script
 //!   look-demo NAME [coarse|medium|fine]  library family NAME alone on the floor at that 3D detail level
-//!   site-demo [window] a made-up hill with a ground picture and the neighbours of the demo answer, no network; `window` opens the Site window
+//!   site-demo [window] a made-up hill with a ground picture and the neighbours of the demo answer, no network; `window` opens the Site window, `crs <search text or code>` its coordinate system (`crs loading <code>`: the download)
 //!   area-demo         four rooms with DIN 277 categories, the level shown as an area plan
 //!   pc-demo WORDS     a scanned 8 x 6 m room as a point cloud; words: window plan levels dev rot pick busy go0 go1 (see pointcloud::demo)
 //!   table-demo [N]    the family editor on a size table of N sizes (40 when left out) with a row picked; 0: no table yet
@@ -1035,7 +1035,11 @@ pub fn run(
             }
             "site-demo" => {
                 crate::site_map::demo_load(&mut app.ed).map_err(|e| err(&e))?;
-                app.ed.topo.window_open = s.arg.trim() == "window";
+                let crs = s.arg.trim().strip_prefix("crs ");
+                app.ed.topo.window_open = s.arg.trim() == "window" || crs.is_some();
+                if let Some(t) = crs {
+                    app.ed.crs.demo(t.trim());
+                }
                 app.ed.topo.lang = Some(app.sh.cat.lang);
                 app.ed.topo.site_buf = None;
                 if let Some(m) = crate::site_ctx::middle(&mut app.ed) {

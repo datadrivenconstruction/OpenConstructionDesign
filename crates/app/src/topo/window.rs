@@ -413,6 +413,7 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
                 num_row(ui, &th, cat, &s, &mut b.lon);
                 b.lat = b.lat.clamp(-90.0, 90.0);
                 b.lon = b.lon.clamp(-180.0, 180.0);
+                crate::crs_ui::section(ui, &th, cat, &mut ed.crs, b);
                 text_row(ui, &th, cat, "topo.site.crs_code", &mut b.crs_code);
                 text_row(ui, &th, cat, "topo.site.crs_name", &mut b.crs_name);
                 text_row(ui, &th, cat, "topo.site.crs_vertical", &mut b.crs_vertical);
@@ -615,7 +616,8 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
             ed.map.message = e;
         }
     }
-    if crate::site_map::poll(ed) {
+    let grid_runs = ed.crs.poll();
+    if crate::site_map::poll(ed) || grid_runs {
         ctx.request_repaint_after(std::time::Duration::from_millis(200));
     }
     if let Some(a) = &ctx_act {

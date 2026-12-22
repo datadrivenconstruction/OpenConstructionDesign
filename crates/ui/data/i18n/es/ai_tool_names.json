@@ -155,5 +155,6 @@
  "ai.tool.add_ramp": "Añadiendo una rampa",
  "ai.tool.edit_phases": "Editando fases",
  "ai.tool.self_check": "Revisando imágenes del resultado",
- "ai.tool.layout_services": "Trazando las instalaciones"
+ "ai.tool.layout_services": "Trazando las instalaciones",
+ "ai.tool.convert_coordinates": "Convirtiendo coordenadas"
 }

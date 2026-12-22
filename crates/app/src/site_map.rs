@@ -201,6 +201,26 @@ mod net {
     }
 
     impl Fetch for Http {
+        fn get_large(&self, url: &str, expected: u64, run: &Run) -> Result<Vec<u8>, String> {
+            let call = self.agent.get(url).timeout(std::time::Duration::from_secs(1800)).call();
+            let mut body = call.map_err(|e| e.to_string())?.into_reader().take(MAX_BODY + 1);
+            let (mut v, mut buf) = (vec![], vec![0_u8; 64 * 1024]);
+            loop {
+                if run.cancel.load(Ordering::Relaxed) {
+                    return Err("cancelled".into());
+                }
+                let n = body.read(&mut buf).map_err(|e| e.to_string())?;
+                if n == 0 {
+                    break;
+                }
+                v.extend_from_slice(&buf[..n]);
+                (run.progress)(v.len() / 1000, (expected / 1000) as usize, "");
+            }
+            if v.len() as u64 > MAX_BODY {
+                return Err("answer too large".into());
+            }
+            Ok(v)
+        }
         fn get(&self, url: &str) -> Result<Vec<u8>, String> {
             self.send(url, &|| self.agent.get(url).call())
         }
@@ -232,6 +252,24 @@ fn parse_geocode(bytes: &[u8], q: &str) -> Result<(f64, f64, String), String> {
     // num-lint: numbers of the search service's JSON answer, not typed text
     let num = |k: &str| hit[k].as_str().and_then(|s| s.parse::<f64>().ok()).ok_or("address search: no position");
     Ok((num("lat")?, num("lon")?, hit["display_name"].as_str().unwrap_or(q).to_string()))
+}
+
+/// The network client for a grid download.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn http() -> Result<impl Fetch, String> {
+    net::Http::new()
+}
+
+/// Stands where no request may be made.
+pub(crate) struct NoNet;
+
+impl Fetch for NoNet {
+    fn get(&self, _: &str) -> Result<Vec<u8>, String> {
+        Err("the network is off".into())
+    }
+    fn post(&self, _: &str, _: &str) -> Result<Vec<u8>, String> {
+        Err("the network is off".into())
+    }
 }
 
 fn cache_dir() -> Option<std::path::PathBuf> {

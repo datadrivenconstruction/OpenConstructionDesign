@@ -1,0 +1,23 @@
+# Coordinate system in the Site window: search results, a chosen national grid before and during the download (no network)
+size 1500x950
+site-demo crs utm 32
+quiet
+frames 12
+scroll 750,500 0,-200
+frames 8
+shot crs_search.png
+site-demo crs EPSG:27700
+frames 12
+shot crs_need.png
+site-demo crs EPSG:2056
+frames 12
+shot crs_heights.png
+site-demo crs loading EPSG:27700
+frames 12
+shot crs_loading.png
+site-demo crs germany dhhn2016
+frames 12
+shot crs_search_country.png
+site-demo crs EPSG:28992
+frames 12
+shot crs_unchecked.png
