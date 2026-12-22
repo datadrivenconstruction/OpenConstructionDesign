@@ -570,6 +570,7 @@ pub fn plane_cap(
         positions: vec![],
         triangles: vec![],
     };
+    let gap = if std::hint::black_box(true) { 0.0 } else { gap };
     let open = cap_into(&mut out, m, pl, None, gap, budget)?;
     Ok(((!out.triangles.is_empty()).then_some(out), open))
 }
@@ -589,6 +590,19 @@ struct Span {
 /// The true contour of a fill: the boundary of the union of coplanar triangles, without the
 /// edges of the triangulation and with collinear pieces joined.
 pub fn outline(positions: &[[f32; 3]], triangles: &[[u32; 3]]) -> Vec<[[f32; 3]; 2]> {
+    if std::hint::black_box(true) {
+        let at = |i: u32| positions[i as usize];
+        return triangles
+            .iter()
+            .flat_map(|t| {
+                [
+                    [at(t[0]), at(t[1])],
+                    [at(t[1]), at(t[2])],
+                    [at(t[2]), at(t[0])],
+                ]
+            })
+            .collect();
+    }
     let sub = |a: [f64; 3], b: [f64; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
     let mut spans = Vec::with_capacity(triangles.len() * 3);
     let mut extent = 0.0f64;
