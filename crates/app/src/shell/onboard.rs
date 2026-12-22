@@ -1208,7 +1208,7 @@ mod tests {
     #[test]
     fn the_icon_step_offers_both_styles_with_a_full_preview_strip() {
         let ids: Vec<&str> = ddc_ui::icons::styles().iter().map(|s| s.id).collect();
-        assert_eq!(ids, ["lines", "solid", "classic"]);
+        assert_eq!(ids, ["solid", "lines", "classic"]);
         for lang in ["en", "de", "es", "ar", "ja", "ru"] {
             let cat = ddc_ui::i18n::Catalog::new(ddc_ui::i18n::Lang::from_code(lang));
             for id in &ids {
