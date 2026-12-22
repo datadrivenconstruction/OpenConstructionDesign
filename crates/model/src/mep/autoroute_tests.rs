@@ -428,30 +428,29 @@ fn ambient_and_group_are_stored_and_derate_the_cable() {
         c.grouped = grp;
         m.add_circuit(&c).unwrap();
     };
-    // PUE 1.3.4, 2.5 mm2 copper in a pipe = 27 A: 27 * 1.00 * 1.00 passes a 16 A breaker;
-    // 40 C and 6 circuits: 27 * 0.8 * 0.5 = 10.8 A does not, by example factors of the project
+    // PUE 1.3.6, 2.5 mm2 copper in air = 27 A passes a 16 A breaker; at 40 C among 6 circuits
+    // it does not: 27 * sqrt(25 / 40) = 21.3 A, then the thermal model or an example factor 0.5
     mk(&mut m, sockets[0], 30.0, 1);
     mk(&mut m, sockets[1], 40.0, 6);
     let cs = m.circuits(Some(panel)).unwrap();
     assert_eq!((cs[1].spec.ambient_c, cs[1].spec.grouped), (40.0, 6));
-    let brk2 = |c: &Circuit| {
+    let brk2 = |m: &Model, c: &Circuit| {
         let r = m.circuit_report(c).unwrap();
         r.rules.iter().find(|f| f.rule == "EL-BRK-02").unwrap().clone()
     };
-    assert!(brk2(&cs[0]).ok);
-    // without the factors the rule asks for them instead of taking 1
-    let ask = brk2(&cs[1]);
-    assert!(!ask.ok && ask.note.as_deref().unwrap().contains("IEC 60364-5-52, table B.52.14"), "{ask:?}");
+    assert!(brk2(&m, &cs[0]).ok);
+    let model = brk2(&m, &cs[1]);
+    assert!(!model.ok && model.note.is_none() && model.limit > 0.0 && model.limit < 16.0, "{model:?}");
     let own: std::collections::BTreeMap<String, serde_json::Value> = [
         ("cable.temp.air".to_string(), serde_json::json!(["40=0.8"])),
         ("cable.group.air".to_string(), serde_json::json!(["6=0.5"])),
     ]
     .into();
     assert_eq!(m.set_country_values(&own).unwrap(), 2);
-    let bad = brk2(&cs[1]);
-    assert!(!bad.ok && bad.note.is_none() && (bad.limit - 10.8).abs() < 1e-9, "{bad:?}");
+    let bad = brk2(&m, &cs[1]);
+    assert!(!bad.ok && bad.note.is_none() && bad.limit == 10.0, "{bad:?}");
     m.undo().unwrap();
-    assert_eq!(brk2(&cs[1]), ask, "one undo step takes both back");
+    assert_eq!(brk2(&m, &cs[1]), model, "one undo step takes both back");
     let mut c = CircuitSpec::new(panel, CircuitKind::Power, vec![]);
     c.grouped = 0;
     assert!(m.add_circuit(&c).is_err());
@@ -998,12 +997,31 @@ fn many_circuits_run_in_a_tray_and_branch_off_in_conduits() {
     let plan = m.mep_plan_power(panel, &devs, l, 0).unwrap();
     assert!(plan.build.circuits.len() > 6, "{}", plan.build.circuits.len());
     m.mep_build(&plan.build).unwrap();
-    let fill = m.mep_cable_fill().unwrap();
+    let fill = m.mep_cable_fill().unwrap().runs;
     let of = |d: Domain| fill.iter().filter(|f| f.domain == d).count();
     assert!(of(Domain::CableTray) > 0 && of(Domain::Conduit) > of(Domain::CableTray), "{fill:?}");
     let worst = fill.iter().max_by(|a, b| a.fill.total_cmp(&b.fill)).unwrap();
     assert!(worst.fill <= crate::mep::cable_fill_limit() + 1e-6, "{worst:?}");
     assert!(m.mep_network(None).unwrap().open_ends.is_empty());
+}
+
+/// A board whose load no feeder carries is named; the runs of the rest are still counted.
+#[test]
+fn a_board_without_a_feeder_is_named() {
+    let (mut m, l, panel, sockets) = office();
+    let far = place(&mut m, "Distribution Board", "400x600", l, (15.0, 0.1, 1.2), 0.0);
+    let mut devs: Vec<(i64, String)> = sockets[1..].iter().map(|s| (*s, "Power".to_string())).collect();
+    devs.extend(ports_of(&m, &[far], SystemKind::Power));
+    let plan = m.mep_plan_power(panel, &devs, l, 0).unwrap();
+    m.mep_build(&plan.build).unwrap();
+    let mut heavy = CircuitSpec::new(far, CircuitKind::Power, vec![]);
+    heavy.devices = vec![CircuitDevice { comp: sockets[0], connector: "Power".into(), load: Some(5_000_000.0) }];
+    m.add_circuit(&heavy).unwrap();
+    let fill = m.mep_cable_fill().unwrap();
+    assert!(!fill.runs.is_empty());
+    assert_eq!(fill.no_feeder.len(), 1, "{:?}", fill.no_feeder);
+    assert_eq!(fill.no_feeder[0].0, far);
+    assert!(fill.no_feeder[0].1.contains("5000 kW"), "{:?}", fill.no_feeder);
 }
 
 /// A pipe beside the slab's edge, at a corner and beside a hole cuts what slab there is.

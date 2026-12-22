@@ -313,9 +313,9 @@ pub fn preview_rules(
     rules.check(&input(standard, new, load, rep.length, measured))
 }
 
-/// Keys of the project values an edited circuit still needs (see [`CableRules::missing`]).
-pub fn missing_cable_values(rules: &CableRules, standard: Standard, new: &CircuitSpec) -> Vec<&'static str> {
-    rules.missing(&input(standard, new, 0.0, 0.0, None))
+/// Where the current of a circuit's cable comes from.
+pub fn current_source(rules: &CableRules, standard: Standard, c: &CircuitSpec) -> super::CurrentSource {
+    rules.source(&input(standard, c, 0.0, 0.0, None))
 }
 
 /// Smallest breaker and section for an edited circuit (whole load at the full route length).
@@ -327,6 +327,18 @@ pub fn auto_size(
     length: f64,
 ) -> Option<super::CableSized> {
     rules.size(&input(standard, new, load, length, None))
+}
+
+/// `auto_size` that keeps at least the breaker of the circuit: the section holds the breaker where
+/// and as the circuit is laid, also when its load is far smaller.
+pub fn size_for_breaker(
+    rules: &CableRules,
+    standard: Standard,
+    c: &CircuitSpec,
+    load: f64,
+    length: f64,
+) -> Option<super::CableSized> {
+    rules.size_from(&input(standard, c, load, length, None), c.breaker)
 }
 
 /// Phase currents of a set of circuits (see `PanelSchedule::phases`).

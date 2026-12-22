@@ -136,12 +136,26 @@ pub fn rule_norms(p: &NormPack) -> J {
 /// The generator rules by the project's own values, which win over the pack.
 fn norms_with_own(p: Option<&NormPack>, own: &BTreeMap<&'static str, Val>) -> J {
     ddc_gen::project::rules::norms_from(|k| {
-        let key = if k == "accessible.turning_circle" { "access.turning_diameter" } else { k };
+        let key = match k {
+            "accessible.turning_circle" => "access.turning_diameter",
+            "corridor.width_min.accessible" => "access.route_width_min",
+            "door.clear_min.accessible" => "access.door_width_min",
+            _ => k,
+        };
         match own.get(key) {
             Some(Val::Num(v)) => Some((json!(v), format!("{key}, value entered in this project"))),
             _ => p?.dim_cite(k),
         }
     })
+}
+
+/// Puts the project's own values over the `norms` a spec already carries.
+pub fn own_over_norms(m: &ddc_model::Model, spec: &mut J) -> Result<(), ddc_model::Error> {
+    let own = norms_with_own(None, &m.own_country_values()?);
+    if let (Some(n), J::Object(own)) = (spec.get_mut("norms").and_then(J::as_object_mut), own) {
+        n.extend(own);
+    }
+    Ok(())
 }
 
 /// The spec with the norms of the chosen pack: `pack` when given, else the project's stored
@@ -548,10 +562,12 @@ mod tests {
         assert!(rule_norms(&de)["acoustic.rw_party"].is_null(), "the pack ships no number of a paid standard");
         assert_eq!(norms_with_own(Some(&de), &BTreeMap::new()), rule_norms(&de));
         assert_eq!(norms_with_own(None, &BTreeMap::new()), json!({}));
-        let own = BTreeMap::from([("acoustic.rw_party", Val::Num(47.0)), ("access.turning_diameter", Val::Num(1.7))]);
+        let own = BTreeMap::from([("acoustic.rw_party", Val::Num(47.0)), ("access.turning_diameter", Val::Num(1.7)),
+            ("access.route_width_min", Val::Num(1.35)), ("access.door_width_min", Val::Num(0.95))]);
         for p in [Some(&de), None] {
             let n = norms_with_own(p, &own);
             assert_eq!((&n["acoustic.rw_party"]["value"], &n["access.turning"]["value"]), (&json!(47.0), &json!(1.7)));
+            assert_eq!((&n["access.route_width"]["value"], &n["access.door_width"]["value"]), (&json!(1.35), &json!(0.95)));
             assert!(n["acoustic.rw_party"]["cite"].as_str().unwrap().contains("entered in this project"));
         }
     }

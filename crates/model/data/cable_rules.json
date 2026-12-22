@@ -613,19 +613,20 @@
    "note": "mirror of PUE 6th ed.; identity with the 7th ed. is not verified"
   }
  ],
- "ampacity_note": "the tables of IEC 60364-5-52 are not shipped: the project holds the columns the user enters (cable.iz.*)",
+ "ampacity_note": "without a table the current comes from the thermal model in crates/geom/src/ampacity.rs; a project may hold its own columns (cable.iz.*)",
  "derating": {
-  "doc": "IEC 60364-5-52 tables B.52.14 (PVC column) and B.52.17 (bunched or enclosed row): not shipped, entered in the project (cable.temp.air, cable.group.air)",
+  "doc": "ratio of the thermal model, or the factors the project holds (cable.temp.air, cable.group.air)",
   "ref_c": 30,
-  "note": "applied in both modes: the PUE correction tables are not confirmed"
+  "note": "reference of the IEC columns; PUE currents are corrected from 25 C in air and 15 C in the ground with a conductor of 65 C (PUE 1.3.10), the grouping factors apply to both"
  },
  "derating_soil": {
-  "doc": "IEC 60364-5-52 tables B.52.15 (PVC column) and B.52.18 (cables touching): not shipped, entered in the project (cable.temp.soil, cable.group.soil)",
+  "doc": "ratio of the thermal model, or the factors the project holds (cable.temp.soil, cable.group.soil)",
   "ref_c": 20
  },
  "laying": [
   {
    "id": "conduit_wall",
+   "model": "conduit",
    "slack_pct": 8,
    "reserve_m": 0.5,
    "pue": {
@@ -642,6 +643,7 @@
   },
   {
    "id": "clipped",
+   "model": "surface",
    "slack_pct": 5,
    "reserve_m": 0.5,
    "pue": {
@@ -658,6 +660,7 @@
   },
   {
    "id": "tray",
+   "model": "surface",
    "slack_pct": 5,
    "reserve_m": 0.5,
    "pue": {
@@ -674,6 +677,7 @@
   },
   {
    "id": "ground",
+   "model": "ground",
    "slack_pct": 3,
    "reserve_m": 1.0,
    "pue": {
@@ -688,7 +692,7 @@
    }
   }
  ],
- "laying_note": "one phase takes 2 loaded conductors, three phases 3; by IEC a tray counts as solid (C) and the ground is D2 for one phase only",
+ "laying_note": "one phase takes 2 loaded conductors, three phases 3; a tray counts as closed; iec names the column a project may hold",
  "load_types": [
   {
    "id": "res_stove_electric",

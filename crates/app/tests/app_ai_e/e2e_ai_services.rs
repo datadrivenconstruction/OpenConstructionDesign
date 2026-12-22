@@ -236,7 +236,7 @@ fn level_drains(m: &Model) -> Vec<String> {
 }
 
 fn score_cables(m: &Model, s: &mut Score) {
-    let fill = m.mep_cable_fill().unwrap();
+    let fill = m.mep_cable_fill().unwrap().runs;
     s.cabled = fill.len();
     s.trays = fill.iter().filter(|f| f.domain.name() == "cable_tray").count();
     s.fullest = fill.iter().map(|f| f.fill).fold(0.0, f64::max);

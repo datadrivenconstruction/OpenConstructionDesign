@@ -301,8 +301,6 @@
   "country.name.ru": "Rusia",
   "country.name.ua": "Ucrania",
   "country.name.vn": "Vietnam",
-  "country.need": "El programa no incluye estos valores porque sus normas se venden: {docs}. Escríbalos una vez en el proyecto desde su copia o cargue un archivo de oficina. Hasta entonces no se comprueba nada con ellos.",
-  "country.need_open": "Introducir los valores",
   "country.no_country": "No hay país elegido: no se aplica ninguna regla.",
   "country.no_norms": "{section}: aún sin normas ni números",
   "country.none": "Ninguno",

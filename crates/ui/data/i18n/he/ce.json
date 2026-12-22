@@ -5,9 +5,7 @@
  "ce.open": "מעגלים",
  "ce.empty": "אין עדיין מעגלים",
  "ce.empty_hint": "צור מעגלים בלוח, ואז ערוך אותם כאן.",
- "ce.standard": "טבלאות קיבול זרם",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "IEC 60364-5-52",
  "ce.f.name": "שם",
  "ce.f.kind": "סוג",
  "ce.f.poles": "קטבים",
@@ -75,11 +73,8 @@
  "ce.lt.light_fluorescent": "תאורת פלואורסנט",
  "ce.lt.light_incandescent": "תאורת ליבון",
  "ce.lt.light_drl_comp": "מנורות פריקה, בלאסט מתוגמל",
- "ce.laying.conduit_wall": "בצינור, בקיר",
+ "ce.laying.conduit_wall": "בצינור, קיר מלא",
  "ce.laying.clipped": "קלוע, גלוי",
  "ce.laying.tray": "מגש כבלים, באוויר",
- "ce.laying.ground": "באדמה",
- "ce.assume.tray": "נספר כמגש מלא (IEC 60364-5-52, שיטה C): הזרמים הקטנים והבטוחים יותר.",
- "ce.assume.ground": "מונח ישירות באדמה (IEC 60364-5-52, שיטה D2). הטמפרטורה כאן היא של הקרקע.",
- "ce.assume.ground3": "לטבלאות ה-IEC כאן אין ערכים מאומתים לשלושה פאזות באדמה. בחר שיטת הנחה אחרת או פצל את המעגל."
+ "ce.laying.ground": "באדמה"
 }

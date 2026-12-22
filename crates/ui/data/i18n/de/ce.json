@@ -5,9 +5,8 @@
  "ce.open": "Stromkreise",
  "ce.empty": "Noch keine Stromkreise",
  "ce.empty_hint": "Stromkreise an einem Verteiler anlegen, dann hier bearbeiten.",
- "ce.standard": "Strombelastbarkeitstabellen",
+ "ce.standard": "Kabelströme",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "IEC 60364-5-52",
  "ce.f.name": "Name",
  "ce.f.kind": "Art",
  "ce.f.poles": "Pole",
@@ -75,11 +74,13 @@
  "ce.lt.light_fluorescent": "Leuchtstoffbeleuchtung",
  "ce.lt.light_incandescent": "Glühlampenbeleuchtung",
  "ce.lt.light_drl_comp": "Entladungslampen, kompensiertes Vorschaltgerät",
- "ce.laying.conduit_wall": "Im Rohr, in der Wand",
+ "ce.laying.conduit_wall": "Im Rohr, massive Wand",
  "ce.laying.clipped": "Aufgeschellt, offen",
  "ce.laying.tray": "Kabelrinne, frei in Luft",
  "ce.laying.ground": "Im Erdreich",
- "ce.assume.tray": "Gerechnet als geschlossene Wanne (IEC 60364-5-52, Verlegeart C): die kleineren, sichereren Ströme.",
- "ce.assume.ground": "Direkt in Erde verlegt (IEC 60364-5-52, Verlegeart D2). Die Temperatur ist hier die des Bodens.",
- "ce.assume.ground3": "Für drei Phasen in Erde gibt es hier keine geprüften IEC-Werte. Andere Verlegeart wählen oder den Stromkreis teilen."
+ "ce.standard.model": "Eigenes Wärmemodell",
+ "ce.source.model": "Die Ströme berechnet das Programm mit seinem eigenen Wärmemodell; eine Elektrofachkraft muss sie bestätigen. Kein Nachweis nach IEC oder DIN. Eigene Werte sind möglich, aber nicht nötig. Nicht erfasst: Rohre in Wärmedämmung, direkte Sonne und Oberschwingungen; dort trägt das Kabel weniger.",
+ "ce.assume.closed_tray": "Gerechnet als geschlossene Wanne: die kleineren, sichereren Ströme.",
+ "ce.assume.soil": "Direkt in trockener Erde verlegt. Die Temperatur ist hier die des Bodens.",
+ "ce.resize": "Der Stromkreis hat {old} mm², die Berechnung ergibt {new} mm². Es ändert sich nichts, bis Sie es anwenden."
 }

@@ -37,9 +37,7 @@ fn every_verified_number_has_a_source_and_a_day() {
     for (id, p) in mep_std_profiles() {
         for r in &p.rules {
             assert!(!r.standard.is_empty() && !r.clause.is_empty(), "{id} {}", r.key);
-            // a number of a paid standard is asked for, any other is there
-            assert_eq!(r.table.is_empty(), r.ask, "{id} {}", r.key);
-            assert!(!(r.ask && r.verified), "{id} {}", r.key);
+            assert!(!r.table.is_empty(), "{id} {}", r.key);
             assert!(r.by == "dn" || r.by == "inner", "{id} {}", r.key);
             if r.verified {
                 let sourced = r.url.starts_with("https://") && r.read.is_some();
@@ -55,19 +53,21 @@ fn enter(m: &mut Model, key: &str, v: f64) {
 }
 
 #[test]
-fn a_value_of_a_paid_standard_is_asked_for_and_judges_once_entered() {
+fn nothing_is_asked_for_and_an_entered_value_judges() {
+    for (id, p) in mep_std_profiles() {
+        let p = MepProfile::named(if p.country.is_empty() { "" } else { id });
+        let falls = p.rule(DRAIN_SLOPE).and_then(|r| r.at(50.0));
+        assert!(falls.is_some_and(|v| v > 0.0), "{id}: a drain has its fall without a question");
+    }
     let (mut m, s, _) = drain(100, 1.2);
     m.set_mep_country("at").unwrap();
-    let p = m.mep_profile().unwrap();
-    let cites: Vec<String> = p.missing(SystemKind::Sanitary).iter().map(|r| r.cite()).collect();
-    assert_eq!(cites, ["OENORM B 2501, ground and collecting pipes"]);
-    assert!(p.claim(DRAIN_SLOPE).is_none());
-    assert!(fails(&m, s, "mep.issue.rule_slope").is_empty(), "nothing is judged without the number");
-    // an example number, not that of the standard
+    // the general recommendation is advice, never a claim
+    assert!(m.mep_profile().unwrap().claim(DRAIN_SLOPE).is_none());
+    assert!(fails(&m, s, "mep.issue.rule_slope").is_empty());
+    // an example number, not that of a standard
     enter(&mut m, DRAIN_SLOPE, 1.7);
-    assert!(m.mep_profile().unwrap().missing(SystemKind::Sanitary).is_empty());
     let f = fails(&m, s, "mep.issue.rule_slope");
-    assert!(f.len() == 1 && f[0].contains("OENORM B 2501"), "{f:?}");
+    assert!(f.len() == 1 && f[0].contains("entered in this project"), "{f:?}");
     m.undo().unwrap();
     assert!(fails(&m, s, "mep.issue.rule_slope").is_empty());
 }
@@ -75,7 +75,6 @@ fn a_value_of_a_paid_standard_is_asked_for_and_judges_once_entered() {
 #[test]
 fn a_number_of_the_project_is_a_claim_without_a_country_too() {
     let (mut m, s, _) = drain(50, 1.2);
-    assert!(m.mep_profile().unwrap().missing(SystemKind::Sanitary).is_empty(), "no country, no question");
     enter(&mut m, DRAIN_SLOPE, 1.7);
     assert_eq!(fails(&m, s, "mep.issue.rule_slope").len(), 1);
 }
@@ -100,7 +99,7 @@ fn drain_fall_is_judged_by_each_country() {
         own.iter().for_each(|v| enter(&mut m, DRAIN_SLOPE, *v));
         let f = fails(&m, s, "mep.issue.rule_slope");
         assert_eq!(f.len(), 1, "{c} bad");
-        assert!(f[0].contains(&MepProfile::named(c).rule(DRAIN_SLOPE).unwrap().standard), "{f:?}");
+        assert!(f[0].contains(&m.mep_profile().unwrap().rule(DRAIN_SLOPE).unwrap().standard), "{f:?}");
     }
 }
 

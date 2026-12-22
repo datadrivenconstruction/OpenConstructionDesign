@@ -5,9 +5,7 @@
  "ce.open": "مدارها",
  "ce.empty": "هنوز مداری نیست",
  "ce.empty_hint": "مدارها را روی تابلو بسازید، سپس اینجا ویرایششان کنید.",
- "ce.standard": "جداول ظرفیت جریان",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "IEC 60364-5-52",
  "ce.f.name": "نام",
  "ce.f.kind": "نوع",
  "ce.f.poles": "قطب‌ها",
@@ -75,11 +73,8 @@
  "ce.lt.light_fluorescent": "روشنایی فلورسنت",
  "ce.lt.light_incandescent": "روشنایی رشته‌ای",
  "ce.lt.light_drl_comp": "لامپ‌های تخلیه، بالاست جبران‌شده",
- "ce.laying.conduit_wall": "در لوله، در دیوار",
+ "ce.laying.conduit_wall": "در لوله، دیوار توپر",
  "ce.laying.clipped": "با بست، در هوا",
  "ce.laying.tray": "در سینی کابل، در هوا",
- "ce.laying.ground": "در زمین",
- "ce.assume.tray": "به‌عنوان یک سینی توپر شمرده شد (IEC 60364-5-52، روش C): جریان‌های کوچک‌تر و امن‌تر.",
- "ce.assume.ground": "مستقیم در زمین دفن شده است (IEC 60364-5-52، روش D2). دمای اینجا دمای خاک است.",
- "ce.assume.ground3": "جدول‌های IEC این بخش برای سه فاز در زمین مقدار بررسی‌شده‌ای ندارند. روش دیگری انتخاب کنید یا مدار را تقسیم کنید."
+ "ce.laying.ground": "در زمین"
 }

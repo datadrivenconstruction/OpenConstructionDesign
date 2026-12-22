@@ -278,10 +278,7 @@ fn rules_json(m: &ddc_model::Model, kinds: &[SystemKind]) -> J {
     let mut rules: Vec<J> = vec![];
     for r in kinds.iter().flat_map(|k| p.brief(*k)) {
         let status = if p.claim(&r.key).is_some() { "enforced" } else { "advice" };
-        let mut v = json!({"rule": r.key, "by_size": r.table, "source": r.cite(), "status": status});
-        if r.ask {
-            v["ask"] = json!("paid standard, no value here: the person enters it in Country rules");
-        }
+        let v = json!({"rule": r.key, "by_size": r.table, "source": r.cite(), "status": status});
         if !rules.contains(&v) {
             rules.push(v);
         }
@@ -1030,7 +1027,18 @@ fn power_devices(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     }
     out.put("metrics", &m);
     out.list("circuits", &schedule_json(&sched));
+    if by_model(&c.ed.model, panel)? {
+        out.put("cable_currents", &J::from(ddc_model::CABLE_MODEL_NOTE));
+    }
     Ok(out.finish().into())
+}
+
+/// Whether a cable current of the panel comes from the thermal model.
+fn by_model(m: &ddc_model::Model, panel: i64) -> Result<bool, String> {
+    let rules = m.cable_rules().map_err(|e| e.to_string())?;
+    let std = m.elec_standard().map_err(|e| e.to_string())?;
+    let cs = m.circuits(Some(panel)).map_err(|e| e.to_string())?;
+    Ok(cs.iter().any(|c| ddc_model::current_source(&rules, std, &c.spec) == ddc_model::CurrentSource::Model))
 }
 
 fn schedule_json(s: &PanelSchedule) -> Vec<J> {
@@ -1130,6 +1138,9 @@ fn panel_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     out.put("current_a", &json!(fmt::num(s.current)));
     out.put("phase_current_a", &json!(s.phases.iter().map(|p| fmt::num(*p)).collect::<Vec<_>>()));
     out.list("circuits", &schedule_json(&s));
+    if by_model(&c.ed.model, panel)? {
+        out.put("cable_currents", &J::from(ddc_model::CABLE_MODEL_NOTE));
+    }
     out.put("table", &json!({"head": head, "rows": rows}));
     if a["diagram"].as_bool() == Some(true) {
         let d = ddc_model::SingleLine::from_schedule(&s);
