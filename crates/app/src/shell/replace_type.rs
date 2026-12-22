@@ -216,7 +216,7 @@ pub fn apply(
                         return Ok(false);
                     }
                     s.ctype = to;
-                    m.update_component(*id, &s).map(|_| true)
+                    m.mep_update_device(*id, &s).map(|_| true)
                 });
                 match r {
                     Ok(ch) => done += usize::from(ch),

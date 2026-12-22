@@ -178,7 +178,7 @@ fn pose(db: &Connection, comp: i64) -> Result<(Pose, f64), Error> {
 
 /// Plan turn and tilt of a rotation: world = Rz(turn) * tilt; the turn keeps the local x
 /// axis's plan direction (local y's when x stands vertical), no tilt when upright.
-fn split_rotation(r: &[[f64; 3]; 3]) -> (f64, Option<[f64; 4]>) {
+pub(crate) fn split_rotation(r: &[[f64; 3]; 3]) -> (f64, Option<[f64; 4]>) {
     let yaw = if r[0][0].hypot(r[1][0]) > 1e-6 {
         r[1][0].atan2(r[0][0])
     } else {
@@ -524,7 +524,7 @@ fn unit(v: (f64, f64, f64)) -> Option<[f64; 3]> {
 
 /// Rotation turning unit `u` onto unit `v` the short way; a half turn goes about the vertical
 /// (the x axis when `u` is vertical). Returns it with its angle in degrees.
-fn turn_onto(u: [f64; 3], v: [f64; 3]) -> ([[f64; 3]; 3], f64) {
+pub(crate) fn turn_onto(u: [f64; 3], v: [f64; 3]) -> ([[f64; 3]; 3], f64) {
     let c = dot(u, v).clamp(-1.0, 1.0);
     let mut k = cross(u, v);
     let sin = dot(k, k).sqrt();

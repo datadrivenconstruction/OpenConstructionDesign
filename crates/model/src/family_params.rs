@@ -341,7 +341,8 @@ impl Model {
             .iter()
             .map(|(id, v)| (*id, f.assignments_text(v)))
             .collect();
-        self.op(kind, |db| {
+        let comps = self.family_comps(fid)?;
+        self.keep_joined(kind, &comps, |m| m.op(kind, |db| {
             let mut first = Inv::default().restore(db, "comp_type", "family", fid)?;
             for (id, vals) in &types {
                 db.execute("UPDATE comp_type SET vals=?2 WHERE id=?1", params![id, vals])?;
@@ -353,7 +354,7 @@ impl Model {
             let (inv, _) = reload_into(db, fid, &f, &p.text, false)?;
             // undo runs in order: the reload's snapshot holds the new values, ours the old ones
             Ok(((), fid, inv.then(first)))
-        })
+        }))
     }
 
     /// Reference planes of an instance in world space, with what fixes each one.

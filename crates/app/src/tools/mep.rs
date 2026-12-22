@@ -366,7 +366,9 @@ fn place(ed: &mut Editor, a: &mut Active, q: V2) {
         system: a.mep.system,
         flow: None,
     };
-    op(ed, a, move |m| m.mep_place(&d).map(|_| ()));
+    // at the storey's own height a click on a pipe means the pipe above it
+    let plan = d.place.at.2.abs() < 1e-9;
+    op(ed, a, move |m| m.mep_place_on(&d, plan).map(|_| ()));
 }
 
 fn connect(ed: &mut Editor, a: &mut Active) {

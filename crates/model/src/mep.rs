@@ -1814,6 +1814,7 @@ fn arc_points(a: V2, b: V2, bulge: f64) -> Vec<V2> {
 mod check;
 mod edit;
 mod follow;
+mod inline;
 mod ends;
 pub use follow::{take_follow_problems, with_held_runs, FollowGhost};
 mod manual;
@@ -1893,6 +1894,8 @@ mod manual_tests;
 mod tests;
 #[cfg(test)]
 mod follow_tests;
+#[cfg(test)]
+mod inline_tests;
 #[cfg(test)]
 mod ends_tests;
 #[cfg(test)]

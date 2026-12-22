@@ -1189,7 +1189,7 @@ pub(in crate::ifc) fn commit_with_ctl(
                     Some(s) => s,
                     None => {
                         let n = unique(db, "mep_system", &m.system)?;
-                        let c = m.kind.color();
+                        let c = ddc_model::material_look::service_rgb(&m.system, m.kind);
                         exec(
                             db,
                             "INSERT INTO mep_system(name,kind,color) VALUES (?1,?2,?3)",

@@ -1243,10 +1243,11 @@ impl Model {
         if old != f.name {
             return invalid("reload_family: the family name must stay the same");
         }
-        self.op("comp_family_edit", |db| {
+        let comps = self.family_comps(id)?;
+        self.keep_joined("comp_family_edit", &comps, |m| m.op("comp_family_edit", |db| {
             let (inv, _) = reload_into(db, id, &f, def, false)?;
             Ok(((), id, inv))
-        })
+        }))
     }
 
     pub fn family_id(&self, name: &str) -> Result<Option<i64>, Error> {
@@ -1335,7 +1336,8 @@ impl Model {
             .ok_or_else(|| Error::Invalid(format!("no component type {ctype}")))?;
         let f = self.family(fid)?;
         let vals = f.assignments_text(values);
-        self.op("comp_type_edit", |db| {
+        let comps = self.type_comps(ctype)?;
+        self.keep_joined("comp_type_edit", &comps, |m| m.op("comp_type_edit", |db| {
             let inv = Inv::default().restore(db, "comp_type", "id", ctype)?;
             db.execute(
                 "UPDATE comp_type SET vals=?2 WHERE id=?1",
@@ -1345,7 +1347,7 @@ impl Model {
             f.build_check(&r, Lod::Medium).map_err(fam_err)?;
             check_instances(db, &format!("ctype={ctype}"))?;
             Ok(((), ctype, inv))
-        })
+        }))
     }
 
     /// Family type values in one operation: existing ones are changed by name,
@@ -1365,7 +1367,8 @@ impl Model {
             f.build_check(&r, Lod::Medium).map_err(fam_err)?;
             rows.push((name.trim().to_string(), f.assignments_text(values)));
         }
-        self.op("comp_type_edit", |db| {
+        let comps = self.family_comps(family)?;
+        self.keep_joined("comp_type_edit", &comps, |m| m.op("comp_type_edit", |db| {
             let max: i64 = db.query_row("SELECT coalesce(max(id),0) FROM comp_type", [], |r| {
                 r.get(0)
             })?;
@@ -1387,7 +1390,7 @@ impl Model {
                 &format!("ctype IN (SELECT id FROM comp_type WHERE family={family})"),
             )?;
             Ok(((), family, inv))
-        })
+        }))
     }
 
     pub fn delete_comp_type(&mut self, id: i64) -> Result<(), Error> {
@@ -1520,18 +1523,18 @@ impl Model {
                 .map_err(|e| Error::Invalid(format!("component {id}: {e}")))?;
             rows.push((id, s, level, vals));
         }
-        self.op("comp_type_assign", |db| {
+        self.keep_joined("comp_type_assign", ids, |m| m.op("comp_type_assign", |db| {
             let mut inv = Inv::default();
             for (id, s, level, vals) in &rows {
                 inv = inv.restore(db, "comp", "id", *id)?;
                 write(db, s, *level, vals, Some(*id))?;
             }
             Ok(((), ids[0], inv))
-        })
+        }))
     }
 
     pub fn delete_component(&mut self, id: i64) -> Result<(), Error> {
-        self.op("comp_delete", |db| {
+        self.mep_close_gap("comp_delete", id, |m| m.op("comp_delete", |db| {
             let inv = Inv::default()
                 .restore(db, "comp", "id", id)?
                 .restore(db, "solid_comp", "comp", id)?
@@ -1541,7 +1544,7 @@ impl Model {
             }
             db.execute("DELETE FROM solid_comp WHERE comp=?1", [id])?;
             Ok(((), id, inv))
-        })
+        }))
     }
 
     pub fn component(&self, id: i64) -> Result<CompSpec, Error> {

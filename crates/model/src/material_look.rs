@@ -350,12 +350,43 @@ pub fn is_gas_service(name: &str) -> bool {
     (n.contains("gas") && !n.contains("medical")) || tokens(&n).any(|t| t == "ng" || t == "lpg" || t == "fuel")
 }
 
-/// Colour of an engineering service: fuel gas by name, otherwise the system kind's colour.
+/// Return lines by whole word, as drawings abbreviate them.
+const RETURN_TOKENS: [&str; 12] =
+    ["return", "hwr", "chwr", "hhwr", "lthwr", "mthwr", "hthwr", "lphwr", "cwr", "dhwr", "chr", "rl"];
+/// The same anywhere in the name, for languages that join or inflect the word.
+const RETURN_WORDS: [&str; 15] = [
+    "return", "r\u{fc}cklauf", "ruecklauf", "retour", "retorno",
+    "ritorno", "retur", "powr\u{f3}t", "zp\u{e1}te", "\u{3b5}\u{3c0}\u{3b9}\u{3c3}\u{3c4}\u{3c1}\u{3bf}\u{3c6}",
+    "\u{43e}\u{431}\u{440}\u{430}\u{442}", "d\u{f6}n\u{fc}\u{15f}", "\u{56de}\u{6c34}", "\u{8fd4}\u{308a}", "\u{631}\u{627}\u{62c}\u{639}",
+];
+
+/// Hot water comes back from the taps through a circulation line.
+const CIRCULATION: [&str; 5] = ["circulation", "zirkulation", "circulaci\u{f3}n", "circola", "ricircolo"];
+
+/// Whether a system name says its pipes run back to the plant ("LTHW return", "HWR-2",
+/// "Heizung Rücklauf"). A name with both directions says neither.
+pub fn is_return_service(name: &str) -> bool {
+    let n = name.to_lowercase();
+    let both = ["supply", "vorlauf"].iter().any(|w| n.contains(w));
+    !both && (RETURN_WORDS.iter().any(|w| n.contains(w)) || tokens(&n).any(|t| RETURN_TOKENS.contains(&t)))
+}
+
+/// Colour of an engineering service: fuel gas by name, otherwise the system kind's colour. The
+/// kinds that carry both supply and return give the return, told by the name, a hue of its own.
 pub fn service_rgb(name: &str, kind: SystemKind) -> [u8; 3] {
     if is_gas_service(name) && kind != SystemKind::MedicalGas {
-        GAS_RGB
-    } else {
-        kind.color()
+        return GAS_RGB;
+    }
+    match kind {
+        SystemKind::Heating if is_return_service(name) => [112, 48, 160],
+        SystemKind::ChilledWater if is_return_service(name) => [96, 160, 200],
+        SystemKind::HotWater
+            if is_return_service(name)
+                || CIRCULATION.iter().any(|w| name.to_lowercase().contains(w)) =>
+        {
+            [255, 144, 112]
+        }
+        _ => kind.color(),
     }
 }
 

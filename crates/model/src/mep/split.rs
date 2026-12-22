@@ -60,7 +60,7 @@ fn halves(s: &RunSpec, at: f64) -> Result<(RunSpec, RunSpec), Error> {
     Ok((part(a, (s.caps.0, false)), part(b, (false, s.caps.1))))
 }
 
-fn resized(s: &RunSpec, size: NewSize) -> Result<RunSpec, Error> {
+pub(super) fn resized(s: &RunSpec, size: NewSize) -> Result<RunSpec, Error> {
     match (s.section.domain, size) {
         (Domain::Pipe, NewSize::Dn(dn)) => with_dn(s, dn),
         (Domain::Pipe, NewSize::Shape(_)) | (_, NewSize::Dn(_)) => invalid("mep.err.no_size"),

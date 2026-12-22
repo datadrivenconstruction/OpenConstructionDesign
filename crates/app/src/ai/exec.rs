@@ -438,7 +438,11 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
         ModelStep::Slabs { specs, .. } => m.add_slabs(specs)?,
         ModelStep::Columns { specs, .. } => m.add_columns(specs)?,
         ModelStep::Beams { specs, .. } => m.add_beams(specs)?,
-        ModelStep::Comps { specs, .. } => m.add_components(specs)?,
+        ModelStep::Comps { specs, .. } => {
+            let ids = m.add_components(specs)?;
+            m.mep_seat_inline(&ids)?;
+            ids
+        }
         ModelStep::SteelConns { specs, .. } => match m.add_steel_conns(specs) {
             Ok(ids) => ids,
             // one by one only to name the node that cannot be built; the plan rolls back
@@ -462,7 +466,7 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
             vec![]
         }
         ModelStep::Comp { id, spec } => {
-            m.update_component(*id, spec)?;
+            m.mep_update_device(*id, spec)?;
             vec![]
         }
         ModelStep::Family { def, overwrite } => {
