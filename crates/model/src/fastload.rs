@@ -7,6 +7,7 @@
 //! and a cancelled or failed import must roll back.
 
 use std::ops::Deref;
+use std::sync::atomic::{AtomicI64, Ordering};
 
 use rusqlite::{CachedStatement, Connection, Params, Row};
 
@@ -15,6 +16,17 @@ use crate::{Error, Model, Snapshots};
 /// Statement cache entries during a bulk load (the default 16 thrashes on importers).
 const STMT_CACHE: usize = 256;
 const STMT_CACHE_DEFAULT: usize = 16;
+
+/// Page cache of a bulk load, KiB. On a file-backed model SQLite spills dirty pages to the
+/// WAL when it is full, so this caps the import's database memory without extra commits.
+const CACHE_MAX_KIB: i64 = 256 * 1024;
+const CACHE_MIN_KIB: i64 = 16 * 1024;
+static CACHE_KIB: AtomicI64 = AtomicI64::new(CACHE_MAX_KIB);
+
+/// KiB of page cache for a memory budget of `bytes`, within 16..256 MiB.
+pub(crate) fn cache_kib_for(bytes: u64) -> i64 {
+    ((bytes / 1024).min(i64::MAX as u64) as i64).clamp(CACHE_MIN_KIB, CACHE_MAX_KIB)
+}
 
 /// Connection view whose `execute`/`query_row` reuse prepared statements; derefs to the
 /// connection for everything else (`let c = Cached(db); let db = &c;` in a bulk writer).
@@ -81,7 +93,8 @@ pub fn tune(db: &Connection) -> Result<Saved, Error> {
     if !in_tx {
         db.execute_batch("PRAGMA synchronous=OFF;")?;
     }
-    db.execute_batch("PRAGMA cache_size=-262144;")?;
+    let kib = CACHE_KIB.load(Ordering::Relaxed);
+    db.execute_batch(&format!("PRAGMA cache_size=-{kib}; PRAGMA cache_spill=ON;"))?;
     if wal {
         db.execute_batch("PRAGMA wal_autocheckpoint=0;")?;
     }
@@ -144,6 +157,17 @@ pub fn with_bulk<T>(db: &Connection, f: impl FnOnce() -> Result<T, Error>) -> Re
 }
 
 impl Model {
+    /// Memory the page cache of every later bulk load may use (process-wide); clamped to
+    /// 16..256 MiB. Callers pass a share of the free physical memory.
+    pub fn set_bulk_cache_budget(bytes: u64) {
+        CACHE_KIB.store(cache_kib_for(bytes), Ordering::Relaxed);
+    }
+
+    /// The page cache of a bulk load, bytes.
+    pub fn bulk_cache_budget() -> u64 {
+        CACHE_KIB.load(Ordering::Relaxed) as u64 * 1024
+    }
+
     /// [`Model::batch_walls`] under bulk-load pragmas: one transaction, one undo step.
     pub fn batch_walls_bulk<T>(
         &mut self,
@@ -180,6 +204,31 @@ mod tests {
         let p = std::env::temp_dir().join(format!("ddc-g3-{}-{name}.ddc", std::process::id()));
         let _ = std::fs::remove_file(&p);
         p.to_string_lossy().into_owned()
+    }
+
+    #[test]
+    fn cache_budget_is_clamped() {
+        assert_eq!(cache_kib_for(0), 16 * 1024);
+        assert_eq!(cache_kib_for(64 << 20), 64 * 1024);
+        assert_eq!(cache_kib_for(u64::MAX), 256 * 1024);
+    }
+
+    /// The bulk page cache follows the budget and is restored afterwards.
+    #[test]
+    fn bulk_cache_follows_the_budget() {
+        let path = file("bulk-budget");
+        let m = Model::open(&path).unwrap();
+        let before = pragma(&m.db, "cache_size").unwrap();
+        let old = Model::bulk_cache_budget();
+        Model::set_bulk_cache_budget(32 << 20);
+        let inside = with_bulk(&m.db, || pragma(&m.db, "cache_size")).unwrap();
+        Model::set_bulk_cache_budget(old);
+        assert_eq!(inside, -32 * 1024);
+        assert_eq!(pragma(&m.db, "cache_size").unwrap(), before);
+        drop(m);
+        for s in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{path}{s}"));
+        }
     }
 
     /// An import run as an editor op (`Model::step`) must not fail on `synchronous`.
