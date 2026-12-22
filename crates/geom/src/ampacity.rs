@@ -6,9 +6,10 @@
 //! result is an engineering estimate and no proof to any standard.
 //!
 //! Safe side: the cable has only its loaded cores and the smallest usual outline, a quarter of the
-//! surface touches the wall and gives off nothing, the ground is dried out, a core gives heat off
+//! surface touches the wall and gives off nothing, the ground is dry, a core gives heat off
 //! through half of its insulation, and the current is rounded down to whole amperes.
-//! Not covered: conduits inside thermal insulation, direct sun, harmonics.
+//! Not covered: conduits inside thermal insulation, direct sun, harmonics, loose ground dried out
+//! for good (U.S. Geological Survey Open-File Report 88-441, fig. 13, goes below 0.1 W/(m K)).
 //!
 //! Sources of constants and relations:
 //! - copper and aluminium: resistivity and temperature coefficient at 20 C, U.S. National Bureau
@@ -19,8 +20,9 @@
 //! - radiation, conduction through a cylinder wall, shape factor of a buried cylinder, air and
 //!   plastics: J. H. Lienhard, A Heat Transfer Textbook (free edition, ahtt.mit.edu);
 //! - neighbours in the ground: images of line sources, A. E. Kennelly, Trans. AIEE 10 (1893);
-//! - dry soil: E. C. Robertson, Thermal Properties of Rocks, U.S. Geological Survey Open-File
-//!   Report 88-441, public domain;
+//! - PVC: the same book, 6th edition, appendix A, table A.2;
+//! - dry soil: (0.135 r + 64.7) / (2700 - 0.947 r) for a bulk density r, kg/m3 (Johansen), as in
+//!   the CLM5 Technical Note, eq. 2.6.82: 0.31 W/(m K) for compacted ground of 1800 kg/m3;
 //! - skin and proximity effect: first term of the series for a round wire, derived below.
 
 use std::f64::consts::PI;
@@ -38,9 +40,9 @@ const SECTIONS: (f64, f64) = (1.0, 150.0);
 const ALUMINIUM_FROM: f64 = 16.0;
 const MOST_CIRCUITS: u32 = 20;
 
-/// Thermal conductivity of PVC, W/(m K): the low end of the published range.
+/// Thermal conductivity of PVC, W/(m K).
 const K_PVC: f64 = 0.16;
-/// Dried-out ground, W/(m K); moist ground carries heat several times better.
+/// Dry compacted ground, W/(m K); moist ground carries heat several times better.
 const K_SOIL: f64 = 0.3;
 /// Depth of a cable in the ground, m.
 const DEPTH: f64 = 0.7;
