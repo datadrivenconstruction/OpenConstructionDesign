@@ -122,6 +122,11 @@ agent sees the 144 catalog tools plus 11 session tools (`changeset_begin`, `ops_
     "headers": { "Authorization": "Bearer <token>" } } } }
 ```
 
+If an agent does not connect, press **Check connection** in the same settings, or run `ddc mcp check`:
+it tests the server, the token, the handshake and a call through the window, and says what is wrong
+and what to do. An agent that starts programs can use the command `ddc mcp stdio` instead of the
+address: it reads the current token itself and answers the handshake even while the editor is closed.
+
 More: [docs/user/ai-assistant.md](docs/user/ai-assistant.md).
 
 ## Formats
@@ -148,6 +153,7 @@ The original file is never modified. Details: [docs/user/formats.md](docs/user/f
 ddc new house.ddc --levels 2                      # an empty project
 ddc tool list                                     # every tool of the assistant's catalog
 ddc tool create_elements @walls.json --project house.ddc --out house2.ddc
+ddc render house2.ddc                             # a PNG of it, no window: look at it after every stage
 ddc open house2.ddc --export ifc4 house.ifc --export xlsx house.xlsx
 ddc gen --brief crates/io/contract/examples/brief.de-residential.json --out housing.ddc
 ```
@@ -155,6 +161,9 @@ ddc gen --brief crates/io/contract/examples/brief.de-residential.json --out hous
 `ddc tool` runs one catalog tool with no window, no model and no key; a write is applied as one
 undo step and saved to `--out`, never over the input. `ddc run` executes a Lua script,
 `ddc ai` runs the assistant headless with your own provider, `ddc --help` lists the rest.
+Work in stages, as with an agent in the window: write a stage, check it (`ddc tool run_checks`),
+render it (`ddc render`, with `--plan <level>` for a plan), look at the picture, correct, then
+the next stage; `ddc tool help workflow` has the method.
 
 ## System requirements
 

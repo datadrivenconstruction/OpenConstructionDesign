@@ -1,5 +1,12 @@
 {
  "mcp.set.hide": "Ausblenden",
  "mcp.set.copy_config": "KI-Agenten-Konfiguration kopieren",
- "mcp.set.no_token": "Noch kein Zugriffstoken. Zuerst den Server einschalten."
+ "mcp.set.no_token": "Noch kein Zugriffstoken. Zuerst den Server einschalten.",
+ "mcp.check.caption": "Verbindung",
+ "mcp.check.button": "Verbindung prüfen",
+ "mcp.check.running": "Prüfung läuft",
+ "mcp.check.tip": "Verbindet sich mit diesem Server wie ein KI-Client und sagt, was nicht stimmt und was als Nächstes zu tun ist.",
+ "mcp.check.result": "Ergebnis",
+ "mcp.check.ok": "Verbunden",
+ "mcp.check.bad": "Nicht verbunden"
 }

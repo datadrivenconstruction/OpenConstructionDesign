@@ -1,5 +1,12 @@
 {
  "mcp.set.hide": "Hide",
  "mcp.set.copy_config": "Copy AI agent config",
- "mcp.set.no_token": "No access token yet. Turn the server on first."
+ "mcp.set.no_token": "No access token yet. Turn the server on first.",
+ "mcp.check.caption": "Connection",
+ "mcp.check.button": "Check connection",
+ "mcp.check.running": "Checking",
+ "mcp.check.tip": "Connects to this server the way an AI client does and says what is wrong and what to do next.",
+ "mcp.check.result": "Result",
+ "mcp.check.ok": "Connected",
+ "mcp.check.bad": "Not connected"
 }

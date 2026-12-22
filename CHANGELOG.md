@@ -3,6 +3,16 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## Unreleased
+
+### AI connection
+- The AI settings have a **Check connection** button, and `ddc mcp check` does the same on the command line: it tests the port, the server, the token, the handshake, the tool list and a call through the window, and says what is wrong and what to do.
+- A call the editor window does not take (minimized, busy, a dialog open) is answered after 10 seconds with the reason and the next step, not after two minutes.
+- The server answers `GET /health` without a token, and says there is no authorization server to clients that look for one.
+- `ddc mcp stdio` is the bridge for clients that start a program. It answers the handshake while the editor is closed, offers a `connection_status` tool that explains what is wrong, and follows a renewed token. It replaces `ddc-mcp-stdio`, which was never in the release packages.
+- A port that cannot be bound is explained in the settings, and the port can be changed without turning the server off first.
+- `ddc render <project>` writes a PNG of the model without a window (`--plan <level>` for a plan). `ddc tool list`, `ddc tool help workflow` and the answers of saved writes teach the same staged method as the MCP server: write a stage, check it, look at the picture, correct.
+
 ## 2.0.9 (2026-12-21)
 
 ### Site and surroundings

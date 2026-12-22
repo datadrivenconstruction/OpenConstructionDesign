@@ -53,6 +53,10 @@ pub enum Cmd {
     Serve(crate::serve::ServeArgs),
     #[cfg(feature = "ai")]
     AiPhoto(crate::ai_photo::Args),
+    #[cfg(feature = "ai")]
+    Mcp(crate::mcp::McpArgs),
+    #[cfg(feature = "ai")]
+    Render(crate::render::Args),
 }
 
 #[derive(Debug)]
@@ -66,6 +70,24 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
     // commands with their own options parse the rest themselves
     let asks_help = argv.get(1..).unwrap_or_default().iter().any(|w| w == "--help" || w == "-h");
     match argv.first().and_then(|a| a.to_str()) {
+        #[cfg(feature = "ai")]
+        Some("render") if asks_help => {
+            return Ok(Parsed { cmd: Cmd::Usage(crate::render::USAGE.into()), json: false, quiet: false });
+        }
+        #[cfg(feature = "ai")]
+        Some("render") => {
+            let (a, json, quiet) = crate::render::parse(&argv[1..])?;
+            return Ok(Parsed { cmd: Cmd::Render(a), json, quiet });
+        }
+        #[cfg(feature = "ai")]
+        Some("mcp") if asks_help => {
+            return Ok(Parsed { cmd: Cmd::Usage(crate::mcp::USAGE.into()), json: false, quiet: false });
+        }
+        #[cfg(feature = "ai")]
+        Some("mcp") => {
+            let (a, json, quiet) = crate::mcp::parse(&argv[1..])?;
+            return Ok(Parsed { cmd: Cmd::Mcp(a), json, quiet });
+        }
         Some("ai-profile") if asks_help => {
             return Ok(Parsed { cmd: Cmd::Usage(crate::ai_profile::USAGE.into()), json: false, quiet: false });
         }
@@ -117,6 +139,10 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             let (a, json, quiet) = crate::ai_photo::parse(&argv[1..])?;
             return Ok(Parsed { cmd: Cmd::AiPhoto(a), json, quiet });
         }
+        #[cfg(not(feature = "ai"))]
+        Some("render") => return Err("render: this build cannot draw pictures (build with --features ai)".into()),
+        #[cfg(not(feature = "ai"))]
+        Some("mcp") => return Err("mcp: this build has no assistant tools (build with --features ai)".into()),
         #[cfg(not(feature = "ai"))]
         Some("tool") => return Err("tool: this build has no assistant tools (build with --features ai)".into()),
         #[cfg(not(feature = "ai"))]
