@@ -16,6 +16,7 @@
  "ce.f.laying": "Fektetés",
  "ce.f.ambient": "Környezeti hőmérséklet",
  "ce.f.grouped": "Áramkörök a csoportban",
+ "ce.assume.alone": "Egyedül fektetett kábelként számolva. A közös tálcán vagy csőben futó kábelek kevesebbet bírnak: adja meg, hány áramkör fut együtt.",
  "ce.f.breaker": "Megszakító",
  "ce.f.cable": "Kábel keresztmetszete",
  "ce.f.max_drop": "Feszültségesés határa",

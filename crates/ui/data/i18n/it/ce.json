@@ -16,6 +16,7 @@
  "ce.f.laying": "Posa",
  "ce.f.ambient": "Temperatura ambiente",
  "ce.f.grouped": "Circuiti nel gruppo",
+ "ce.assume.alone": "Calcolato come se posato da solo. I cavi nella stessa passerella o nello stesso tubo portano meno: indicare quanti corrono insieme.",
  "ce.f.breaker": "Interruttore",
  "ce.f.cable": "Sezione cavo",
  "ce.f.max_drop": "Limite di caduta di tensione",

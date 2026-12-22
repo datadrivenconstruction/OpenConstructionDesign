@@ -16,6 +16,7 @@
  "ce.f.laying": "Leggingswijze",
  "ce.f.ambient": "Omgevingstemperatuur",
  "ce.f.grouped": "Circuits in de groep",
+ "ce.assume.alone": "Berekend alsof hij alleen ligt. Kabels in een gedeelde goot of buis kunnen minder aan: vul in hoeveel er samen liggen.",
  "ce.f.breaker": "Automaat",
  "ce.f.cable": "Kabelsectie",
  "ce.f.max_drop": "Limiet spanningsval",

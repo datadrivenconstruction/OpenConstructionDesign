@@ -16,6 +16,7 @@
  "ce.f.laying": "Føring",
  "ce.f.ambient": "Omgivelsestemperatur",
  "ce.f.grouped": "Kredse i gruppen",
+ "ce.assume.alone": "Beregnet som lagt alene. Kabler i fælles bakke eller rør bærer mindre: angiv, hvor mange der ligger sammen.",
  "ce.f.breaker": "Automat",
  "ce.f.cable": "Kabeltværsnit",
  "ce.f.max_drop": "Spændingsfaldsgrænse",

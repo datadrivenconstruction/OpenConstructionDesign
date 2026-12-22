@@ -16,6 +16,7 @@
  "ce.f.laying": "Cách đi dây",
  "ce.f.ambient": "Nhiệt độ môi trường",
  "ce.f.grouped": "Các mạch trong nhóm",
+ "ce.assume.alone": "Tính như cáp đi riêng. Cáp dùng chung máng hoặc ống chịu dòng nhỏ hơn: nhập số mạch đi cùng nhau.",
  "ce.f.breaker": "Aptomat",
  "ce.f.cable": "Tiết diện cáp",
  "ce.f.max_drop": "Giới hạn sụt áp",

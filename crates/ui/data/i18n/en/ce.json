@@ -17,6 +17,7 @@
   "ce.f.laying": "Laying",
   "ce.f.ambient": "Ambient temperature",
   "ce.f.grouped": "Circuits in the group",
+  "ce.assume.alone": "Sized as if laid alone. Cables sharing a tray or pipe carry less: enter how many run together.",
   "ce.f.breaker": "Breaker",
   "ce.f.cable": "Cable section",
   "ce.f.max_drop": "Voltage drop limit",

@@ -16,6 +16,7 @@
  "ce.f.laying": "Yotqizish",
  "ce.f.ambient": "Atrof harorati",
  "ce.f.grouped": "Guruhdagi zanjirlar",
+ "ce.assume.alone": "Yakka yotqizilgan kabel sifatida hisoblangan. Umumiy lotok yoki quvurdagi kabel kamroq tok ko‘taradi: nechta zanjir birga yurishini kiriting.",
  "ce.f.breaker": "Avtomat",
  "ce.f.cable": "Kabel kesimi",
  "ce.f.max_drop": "Kuchlanish pasayishi chegarasi",

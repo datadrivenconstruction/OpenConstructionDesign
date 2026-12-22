@@ -16,6 +16,7 @@
  "ce.f.laying": "Paigaldus",
  "ce.f.ambient": "Ümbritsev temperatuur",
  "ce.f.grouped": "Grupi vooluringid",
+ "ce.assume.alone": "Arvutatud nagu üksi paigaldatud. Ühises redelis või torus kannavad kaablid vähem: sisestage, mitu ahelat kulgeb koos.",
  "ce.f.breaker": "Kaitselüliti",
  "ce.f.cable": "Kaabli ristlõige",
  "ce.f.max_drop": "Pingelangu piir",

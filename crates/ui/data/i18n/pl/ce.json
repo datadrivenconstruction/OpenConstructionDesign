@@ -16,6 +16,7 @@
  "ce.f.laying": "Sposób układania",
  "ce.f.ambient": "Temperatura otoczenia",
  "ce.f.grouped": "Obwody w grupie",
+ "ce.assume.alone": "Obliczone jak dla kabla ułożonego osobno. Kable we wspólnym korytku lub rurze przenoszą mniej: podaj, ile biegnie razem.",
  "ce.f.breaker": "Wyłącznik",
  "ce.f.cable": "Przekrój kabla",
  "ce.f.max_drop": "Dopuszczalny spadek napięcia",

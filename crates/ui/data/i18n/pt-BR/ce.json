@@ -15,6 +15,7 @@
  "ce.f.laying": "Instalação",
  "ce.f.ambient": "Temperatura ambiente",
  "ce.f.grouped": "Circuitos no grupo",
+ "ce.assume.alone": "Calculado como se estivesse sozinho. Cabos na mesma eletrocalha ou no mesmo eletroduto suportam menos: informe quantos seguem juntos.",
  "ce.f.breaker": "Disjuntor",
  "ce.f.cable": "Seção do cabo",
  "ce.f.max_drop": "Limite de queda de tensão",

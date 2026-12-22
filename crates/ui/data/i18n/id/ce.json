@@ -16,6 +16,7 @@
  "ce.f.laying": "Pemasangan",
  "ce.f.ambient": "Suhu sekitar",
  "ce.f.grouped": "Sirkuit dalam grup",
+ "ce.assume.alone": "Dihitung seolah dipasang sendiri. Kabel yang berbagi rak atau pipa menahan arus lebih kecil: isi jumlah yang dipasang bersama.",
  "ce.f.breaker": "Pemutus",
  "ce.f.cable": "Penampang kabel",
  "ce.f.max_drop": "Batas drop tegangan",

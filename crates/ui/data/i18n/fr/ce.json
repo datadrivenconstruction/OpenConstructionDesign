@@ -16,6 +16,7 @@
  "ce.f.laying": "Pose",
  "ce.f.ambient": "Température ambiante",
  "ce.f.grouped": "Circuits du groupe",
+ "ce.assume.alone": "Calculé comme posé seul. Des câbles sur un même chemin ou dans un même tube supportent moins : indiquez combien cheminent ensemble.",
  "ce.f.breaker": "Disjoncteur",
  "ce.f.cable": "Section du câble",
  "ce.f.max_drop": "Limite de chute de tension",

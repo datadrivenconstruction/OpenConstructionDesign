@@ -16,6 +16,7 @@
  "ce.f.laying": "Polaganje",
  "ce.f.ambient": "Temperatura okoline",
  "ce.f.grouped": "Strujni krugovi u grupi",
+ "ce.assume.alone": "Izračunato kao da je položen sam. Kabeli u zajedničkoj polici ili cijevi nose manje: unesite koliko ih ide zajedno.",
  "ce.f.breaker": "Osigurač",
  "ce.f.cable": "Presjek kabela",
  "ce.f.max_drop": "Granica pada napona",

@@ -16,6 +16,7 @@
  "ce.f.laying": "Uložení",
  "ce.f.ambient": "Teplota okolí",
  "ce.f.grouped": "Okruhy ve skupině",
+ "ce.assume.alone": "Počítáno jako samostatně uložený. Kabely ve společném žlabu nebo trubce přenesou méně: zadejte, kolik jich vede spolu.",
  "ce.f.breaker": "Jistič",
  "ce.f.cable": "Průřez kabelu",
  "ce.f.max_drop": "Limit úbytku napětí",

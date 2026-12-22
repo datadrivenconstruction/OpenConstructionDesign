@@ -15,6 +15,7 @@
  "ce.f.laying": "Tendido",
  "ce.f.ambient": "Temperatura ambiente",
  "ce.f.grouped": "Circuitos en el grupo",
+ "ce.assume.alone": "Calculado como si estuviera solo. Los cables que comparten bandeja o tubo admiten menos: indique cuántos van juntos.",
  "ce.f.breaker": "Interruptor",
  "ce.f.cable": "Sección del cable",
  "ce.f.max_drop": "Límite de caída de tensión",

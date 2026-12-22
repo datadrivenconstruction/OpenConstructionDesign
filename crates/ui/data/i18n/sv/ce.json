@@ -16,6 +16,7 @@
  "ce.f.laying": "Förläggning",
  "ce.f.ambient": "Omgivningstemperatur",
  "ce.f.grouped": "Kretsar i gruppen",
+ "ce.assume.alone": "Beräknat som ensam förläggning. Kablar på samma stege eller i samma rör tål mindre: ange hur många som ligger tillsammans.",
  "ce.f.breaker": "Säkring",
  "ce.f.cable": "Kabelarea",
  "ce.f.max_drop": "Gräns för spänningsfall",

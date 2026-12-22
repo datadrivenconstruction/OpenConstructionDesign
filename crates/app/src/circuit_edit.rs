@@ -407,6 +407,11 @@ fn assumed(std: Standard, s: &CircuitSpec) -> Option<&'static str> {
     }
 }
 
+/// Said of a circuit counted as laid alone, as a catalog key: generated ones share trays.
+fn alone(s: &CircuitSpec) -> Option<&'static str> {
+    (s.grouped <= 1).then_some("ce.assume.alone")
+}
+
 fn list_row(ui: &mut egui::Ui, cx: &Cx, selected: bool, r: &Row) -> egui::Response {
     let th = cx.th;
     let d = th.d();
@@ -577,6 +582,9 @@ fn form(
         let mut g = d.spec.grouped as f64;
         num(ui, cx, "grouped", &cat.t("ce.f.grouped"), &mut g, 0, (1.0, 200.0), "");
         d.spec.grouped = g.round().max(1.0) as u32;
+        if let Some(k) = alone(&d.spec) {
+            ui.add(egui::Label::new(RichText::new(cat.t(k)).color(th.sem().text_secondary)).wrap());
+        }
         num(ui, cx, "breaker", &cat.t("ce.f.breaker"), &mut d.spec.breaker, 0, (1.0, 6300.0), "A");
         num(ui, cx, "cable", &cat.t("ce.f.cable"), &mut d.spec.cable, 1, (0.5, 1000.0), "mm²");
         num(ui, cx, "drop", &cat.t("ce.f.max_drop"), &mut d.spec.max_drop, 1, (0.1, 20.0), "%");
@@ -866,6 +874,14 @@ mod tests {
             seen.extend(assumed(Standard::Iec, &s));
         }
         assert_eq!(seen, ["ce.assume.closed_tray", "ce.assume.soil"]);
+        (s.grouped, s.laying) = (1, "tray".into());
+        let k = alone(&s).expect("a circuit alone says so");
+        for &lang in Lang::ALL {
+            let c = Catalog::new(lang);
+            assert!(c.t(k) != k && (c.t(k) != Catalog::new(Lang::En).t(k) || lang.code().starts_with("en")), "{lang:?}");
+        }
+        s.grouped = 3;
+        assert_eq!(alone(&s), None);
         for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja, Lang::Ru] {
             let c = Catalog::new(lang);
             assert!(seen.iter().all(|k| c.t(k) != *k), "{lang:?}");

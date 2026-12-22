@@ -163,6 +163,24 @@ pub fn keep_model_terrain(source: &J, brief: &mut J) {
     }
 }
 
+/// What the assistant has to tell of generated cables.
+pub const CABLE_NOTE: &str = "Tell the person: each generated cable is sized as if laid alone. Feeders and final circuits \
+     share trays, and a shared tray lowers the current a cable carries. Set \"Circuits in the group\" of those circuits \
+     (Circuits window) and check the sizes again; until then EL-BRK-02 is no proof for them.";
+
+/// The notice on the cables of a project with circuits, with the feeders that share a tray.
+fn cable_notice(p: &GProject) -> Option<J> {
+    if p.services.circuits.is_empty() {
+        return None;
+    }
+    let mut o = json!({ "note": CABLE_NOTE });
+    let n = ddc_gen::project::feeders_on_one_tray(p);
+    if n > 1 {
+        o["feeders_on_one_tray"] = json!(n);
+    }
+    Some(o)
+}
+
 /// What the assistant hears: sizes, counts and the gate advice, never the geometry.
 pub fn summary(b: &Built) -> J {
     let metrics: serde_json::Map<String, J> = b
@@ -193,6 +211,9 @@ pub fn summary(b: &Built) -> J {
         "warnings": warnings,
         "more_warnings": b.gates.warnings.len().saturating_sub(warnings.len()),
     });
+    if let Some(c) = cable_notice(&b.project) {
+        out["cables"] = c;
+    }
     // racks, cooling, power and the redundancy scheme when a room is a data hall
     let dc = ddc_gen::project::dc::design(&b.spec, &b.project);
     if !dc.is_empty() {

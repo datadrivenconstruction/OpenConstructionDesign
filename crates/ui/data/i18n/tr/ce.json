@@ -16,6 +16,7 @@
  "ce.f.laying": "Döşeme",
  "ce.f.ambient": "Ortam sıcaklığı",
  "ce.f.grouped": "Gruptaki devreler",
+ "ce.assume.alone": "Tek başına döşenmiş gibi hesaplandı. Aynı tava veya boruyu paylaşan kablolar daha az akım taşır: birlikte giden devre sayısını girin.",
  "ce.f.breaker": "Sigorta",
  "ce.f.cable": "Kablo kesiti",
  "ce.f.max_drop": "Gerilim düşümü sınırı",

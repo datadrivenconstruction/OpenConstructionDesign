@@ -16,6 +16,7 @@
  "ce.f.laying": "Asennustapa",
  "ce.f.ambient": "Ympäristön lämpötila",
  "ce.f.grouped": "Ryhmän piirit",
+ "ce.assume.alone": "Laskettu yksin asennettuna. Samalla hyllyllä tai samassa putkessa kaapelit kestävät vähemmän: anna, montako piiriä kulkee yhdessä.",
  "ce.f.breaker": "Suojakatkaisija",
  "ce.f.cable": "Kaapelin poikkipinta",
  "ce.f.max_drop": "Jännitehäviön raja",

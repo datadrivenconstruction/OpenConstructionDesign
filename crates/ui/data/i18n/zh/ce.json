@@ -16,6 +16,7 @@
  "ce.f.laying": "敷设方式",
  "ce.f.ambient": "环境温度",
  "ce.f.grouped": "组内回路",
+ "ce.assume.alone": "按单独敷设计算。共用桥架或管道的电缆载流量更小：请填写一起敷设的回路数。",
  "ce.f.breaker": "断路器",
  "ce.f.cable": "电缆截面",
  "ce.f.max_drop": "电压降限值",

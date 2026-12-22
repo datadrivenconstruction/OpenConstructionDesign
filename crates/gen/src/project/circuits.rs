@@ -662,6 +662,22 @@ fn wires(p: &GProject, out: &[GCircuit], boards: &[GBoard], routes: &Routes) -> 
     w
 }
 
+/// The most feeders that run through one piece of tray. The sizes count each as laid alone.
+pub fn feeders_on_one_tray(p: &GProject) -> usize {
+    let routes = Routes::new(p);
+    let mut on = vec![0usize; routes.edges.len()];
+    for c in p.services.circuits.iter().filter(|c| c.use_ == CircuitUse::Feeder) {
+        let to = (c.devices[0].0, c.devices[0].1);
+        let (Some((_, prev)), Some(&end)) = (routes.trees.get(&c.board), routes.ports.get(&to)) else { continue };
+        let mut n = end;
+        while let Some((m, e)) = prev[n] {
+            on[e] += 1;
+            n = m;
+        }
+    }
+    on.into_iter().max().unwrap_or(0)
+}
+
 /// Cable traces: from each board along the carriers to the device of each circuit the cable
 /// reaches first.
 fn traces(out: &[GCircuit], routes: &Routes) -> Vec<GTrace> {

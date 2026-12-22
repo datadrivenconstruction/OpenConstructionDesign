@@ -16,6 +16,7 @@
  "ce.f.laying": "Pagkakalatag",
  "ce.f.ambient": "Temperatura ng paligid",
  "ce.f.grouped": "Mga circuit sa grupo",
+ "ce.assume.alone": "Kinalkula na parang mag-isa ang kable. Mas mababa ang kaya ng mga kableng magkasama sa tray o tubo: ilagay kung ilan ang magkakasama.",
  "ce.f.breaker": "Pamutol",
  "ce.f.cable": "Seksyon ng cable",
  "ce.f.max_drop": "Limitasyon ng voltage drop",

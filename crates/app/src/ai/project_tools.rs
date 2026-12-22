@@ -509,6 +509,7 @@ pub(super) fn generate_block(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Don
     }
     let t_check = ms(t2);
     let t3 = Instant::now();
+    let cables = built.iter().any(|b| !b.project.services.circuits.is_empty());
     let mut done: Vec<(u32, String, (usize, usize, usize))> = vec![];
     let label = match a["title"].as_str() {
         Some(s) if !s.trim().is_empty() => fmt::text(s),
@@ -566,6 +567,9 @@ pub(super) fn generate_block(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Don
         &json!({"plan": t_plan, "build_parallel": t_build, "check": t_check, "draft": t_draft,
                 "total": ms(t), "workers": workers.clamp(1, plan.plots.len().max(1))}),
     );
+    if cables {
+        o.put("cables", &json!({"note": project_plan::CABLE_NOTE}));
+    }
     o.list("per_plot", &rows);
     o.put(
         "revise",
