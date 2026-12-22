@@ -67,6 +67,7 @@ pub mod family_inplace;
 pub mod family_part_ask;
 pub mod family_make;
 pub mod collab;
+pub mod console;
 pub mod constraints_ui;
 pub mod create_names;
 pub mod curtain_edit;

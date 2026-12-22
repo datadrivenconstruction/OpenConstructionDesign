@@ -89,7 +89,14 @@ jobs:
           if echo "$msg" | grep -q "no assistant"; then echo "FAIL: ddc says \"no assistant\""; exit 1; fi
           # the shipped ddc must be able to send AI photo requests: that text exists only in a build without the feature
           if grep -qsa "this build cannot send" target/release/ddc target/release/ddc.exe; then echo "FAIL: this ddc cannot send AI photo requests (built without ai-photo)"; exit 1; fi
-          target/release/ddc-app --help > /dev/null
+          target/release/ddc-app --help | grep "ddc-app --file" > /dev/null || { echo "FAIL: ddc-app --help prints nothing"; exit 1; }
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            # PE subsystem: 2 opens no console window with the editor, 3 keeps ddc a console program
+            for want in ddc-app:2 ddc:3; do
+              got=$(python -c "import struct, sys; b = open(sys.argv[1], 'rb').read(4096); print(struct.unpack_from('<H', b, struct.unpack_from('<I', b, 60)[0] + 92)[0])" "target/release/${want%:*}.exe")
+              [ "$got" = "${want#*:}" ] || { echo "FAIL: ${want%:*}.exe has subsystem $got"; exit 1; }
+            done
+          fi
           # the shipped window must have the ERP link: the request header of the link client
           grep -qsa "X-DDC-Link" target/release/ddc-app target/release/ddc-app.exe
           if [ "$RUNNER_OS" = "Linux" ]; then
