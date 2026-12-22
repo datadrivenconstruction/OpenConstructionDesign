@@ -18,9 +18,11 @@ pub const GHOST: f32 = 0.08;
 /// Service equipment and fittings placed as components or imported bodies; tag bits only, to the
 /// ordinary category rules they are "other".
 pub const CAT_EQUIPMENT: u8 = 8;
-/// Furniture, planting, small parts, the volumes that stand for rooms and shafts; "other" to the
-/// ordinary rules.
+/// Furniture, planting, small parts; "other" to the ordinary rules.
 pub const CAT_SMALL: u8 = 9;
+/// Volumes that stand for rooms, separators and shafts: outside the ordinary rules, they have
+/// switches of their own; not drawn in a focus.
+pub const CAT_VOLUME: u8 = 10;
 /// Colour of an imported service body without a system, as `shade` in `mesh.wgsl` draws it.
 const IMPORTED_RGB: [u8; 3] = [89, 162, 173];
 /// Levels closer than this are one storey, m.
@@ -128,6 +130,7 @@ pub(super) fn coverage(nav: &Nav, keep: &BTreeSet<String>) -> [f32; 16] {
     }
     t[CAT_EQUIPMENT as usize] = if keep.contains("mep") { 1.0 } else { -GHOST };
     t[CAT_SMALL as usize] = -GHOST;
+    t[CAT_VOLUME as usize] = 0.0;
     t
 }
 
@@ -324,6 +327,7 @@ mod tests {
         let t = v.nav.coverage_table();
         assert_eq!((t[8], t[9]), (t[7], t[7]));
         assert!((t[7] - 0.6).abs() < 1e-6);
+        assert_eq!(t[CAT_VOLUME as usize], 1.0);
     }
 
     #[test]
