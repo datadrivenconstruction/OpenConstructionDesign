@@ -1088,3 +1088,282 @@ fn mcp_bench_tasks_name_real_tools() {
         assert!(!n.contains('_') || !t["task"].as_str().unwrap().contains(n), "the task gives the tool name away: {t}");
     }
 }
+
+use std::io::{Read as _, Write as _};
+
+fn free_port() -> u16 {
+    let l = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    l.local_addr().unwrap().port()
+}
+
+fn anonymous(c: &Client) -> Vec<(String, String)> {
+    replace(c.base_headers(0), "Authorization", None)
+}
+
+#[test]
+fn a_call_the_editor_does_not_take_is_answered_with_the_reason_at_once() {
+    // the editor's queue exists but nothing drains it: a minimized or blocked window
+    let (tx, rx) = mpsc::channel();
+    let h = serve_with(
+        McpConfig {
+            port: 0,
+            token: Secret::new(TOKEN),
+        },
+        McpLimits {
+            pickup_wait: Duration::from_millis(300),
+            call_wait: Duration::from_secs(8),
+            ..McpLimits::default()
+        },
+        tx,
+    )
+    .unwrap();
+    let t = Instant::now();
+    let (reply, is_error) = Client::new(h.port(), TOKEN).tool("get_context", json!({}));
+    assert!(t.elapsed() < Duration::from_secs(4), "answered after {:?}", t.elapsed());
+    assert!(is_error);
+    assert_eq!(reply["status"], "busy");
+    assert_eq!(reply["reason"], "editor_not_taking_calls");
+    assert!(reply["next"].as_str().unwrap().contains("front"), "{reply}");
+    let call = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert!(!call.gate.start(), "a call that was answered as not taken never runs later");
+}
+
+#[test]
+fn a_slow_editor_that_took_the_call_keeps_its_time() {
+    let (tx, rx) = mpsc::channel();
+    let h = serve_with(
+        McpConfig {
+            port: 0,
+            token: Secret::new(TOKEN),
+        },
+        McpLimits {
+            pickup_wait: Duration::from_millis(300),
+            call_wait: Duration::from_secs(20),
+            ..McpLimits::default()
+        },
+        tx,
+    )
+    .unwrap();
+    thread::spawn(move || {
+        let call = rx.recv().unwrap();
+        assert!(call.gate.start());
+        thread::sleep(Duration::from_millis(900));
+        let _ = call.reply.send(ToolOutcome::ok(format!("{},\"tool\":\"slow\"}}", tools::FENCE)));
+    });
+    let (reply, is_error) = Client::new(h.port(), TOKEN).tool("get_context", json!({}));
+    assert!(!is_error, "{reply}");
+    assert_eq!(reply["tool"], "slow");
+}
+
+#[test]
+fn health_tells_the_editor_from_another_program_without_a_token() {
+    let (_h, c, seen) = start();
+    let r = c.raw("GET", "/health", &anonymous(&c), b"").unwrap();
+    assert_eq!(r.status, 200);
+    let v = r.json();
+    assert_eq!(v["server"], "ddc-editor");
+    assert_eq!(v["auth"], "bearer");
+    assert!(v.get("token").is_none() && v.get("clients").is_none());
+    let foreign = replace(anonymous(&c), "Host", Some("evil.example"));
+    assert_eq!(c.raw("GET", "/health", &foreign, b"").unwrap().status, 403, "a foreign page learns nothing");
+    assert_eq!(seen.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_client_that_looks_for_an_auth_server_finds_none() {
+    let (_h, c, _) = start();
+    for path in ["/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server"] {
+        let r = c.raw("GET", path, &anonymous(&c), b"").unwrap();
+        assert_eq!(r.status, 404, "{path}");
+        assert!(r.body.is_empty());
+    }
+}
+
+#[test]
+fn the_check_passes_against_a_live_editor_and_names_every_step() {
+    let (_h, c, _) = start();
+    let r = check::run(c.port, Some(&Secret::new(TOKEN)), Duration::from_secs(20));
+    assert_eq!(r.verdict, check::Verdict::Ready, "{}", r.to_text());
+    let names: Vec<&str> = r.steps.iter().map(|s| s.name).collect();
+    assert_eq!(names, ["listening", "server", "handshake", "tools", "editor"]);
+    assert!(r.steps.iter().all(|s| s.ok), "{}", r.to_text());
+    assert!(r.tools > 10 && r.list_bytes > 1000, "{} tools, {} bytes", r.tools, r.list_bytes);
+    assert!(!r.to_text().contains(TOKEN), "the token never shows in a report");
+    assert_eq!(r.to_json()["ok"], true);
+}
+
+#[test]
+fn the_check_says_when_the_token_is_not_the_current_one() {
+    let (_h, c, _) = start();
+    let r = check::run(c.port, Some(&Secret::new("an-old-token")), Duration::from_secs(10));
+    assert_eq!(r.verdict, check::Verdict::TokenRejected, "{}", r.to_text());
+    assert!(r.next.contains("Copy the client configuration"), "{}", r.next);
+    assert!(!r.to_text().contains("an-old-token"));
+    let none = check::run(c.port, None, Duration::from_secs(10));
+    assert_eq!(none.verdict, check::Verdict::NoToken);
+}
+
+#[test]
+fn the_check_says_when_another_program_holds_the_port() {
+    let l = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = l.local_addr().unwrap().port();
+    thread::spawn(move || {
+        while let Ok((mut s, _)) = l.accept() {
+            // the whole request is read first: an answer to unread data can be reset on its way
+            let mut head = Vec::new();
+            let mut b = [0u8; 1];
+            while !head.ends_with(b"\r\n\r\n") {
+                if s.read(&mut b).unwrap_or(0) == 0 {
+                    break;
+                }
+                head.push(b[0]);
+            }
+            let text = String::from_utf8_lossy(&head).to_lowercase();
+            let n = text
+                .lines()
+                .find_map(|l| l.strip_prefix("content-length:"))
+                .and_then(|v| v.trim().parse::<usize>().ok())
+                .unwrap_or(0);
+            let _ = s.read_exact(&mut vec![0u8; n]);
+            let _ = s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello");
+        }
+    });
+    let r = check::run(port, Some(&Secret::new(TOKEN)), Duration::from_secs(5));
+    assert_eq!(r.verdict, check::Verdict::NotOurs, "{}", r.to_text());
+    assert!(r.next.contains("Another program"), "{}", r.next);
+}
+
+#[test]
+fn the_check_says_when_the_window_does_not_take_calls() {
+    let (tx, _rx) = mpsc::channel();
+    let h = serve_with(
+        McpConfig {
+            port: 0,
+            token: Secret::new(TOKEN),
+        },
+        McpLimits {
+            pickup_wait: Duration::from_millis(300),
+            ..McpLimits::default()
+        },
+        tx,
+    )
+    .unwrap();
+    let r = check::run(h.port(), Some(&Secret::new(TOKEN)), Duration::from_secs(10));
+    assert_eq!(r.verdict, check::Verdict::EditorNotTaking, "{}", r.to_text());
+    assert!(r.steps.iter().filter(|s| s.ok).count() >= 4, "the handshake and the list worked: {}", r.to_text());
+    assert!(r.next.contains("front"), "{}", r.next);
+}
+
+fn lines_of(replies: &[u8]) -> Vec<J> {
+    String::from_utf8_lossy(replies)
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect()
+}
+
+#[test]
+fn the_stdio_bridge_answers_the_handshake_while_the_editor_is_closed() {
+    let port = free_port();
+    let input = [
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "client"}}}),
+        json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+        json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}),
+        json!({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "connection_status", "arguments": {}}}),
+    ]
+    .map(|l| l.to_string() + "\n")
+    .concat();
+    let mut out = Vec::new();
+    run(
+        &StdioConfig {
+            port,
+            token: Secret::new(TOKEN),
+            compact: false,
+            core: false,
+        },
+        &mut input.as_bytes(),
+        &mut out,
+    )
+    .unwrap();
+    let r = lines_of(&out);
+    assert_eq!(r.len(), 3, "the notification gets no answer: {r:?}");
+    assert_eq!(r[0]["result"]["protocolVersion"], "2025-06-18");
+    assert_eq!(r[0]["result"]["serverInfo"]["name"], "ddc-editor-bridge");
+    assert!(r[0]["result"]["instructions"].as_str().unwrap().contains("connection_status"));
+    let tools = r[1]["result"]["tools"].as_array().unwrap();
+    assert_eq!(tools.len(), 1);
+    assert_eq!(tools[0]["name"], "connection_status");
+    assert_eq!(r[2]["result"]["isError"], true);
+    let text = r[2]["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(text.contains("nothing answers") && text.contains("Next:"), "{text}");
+}
+
+#[test]
+fn the_stdio_bridge_hands_the_handshake_to_an_editor_that_comes_up_later() {
+    let port = free_port();
+    let mut b = super::stdio::Bridge::new(port, Some(Secret::new(TOKEN)), false, false);
+    let init = json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "late"}}});
+    let list = |id: u32| json!({"jsonrpc": "2.0", "id": id, "method": "tools/list"});
+    assert_eq!(b.forward(&init, None).unwrap()["result"]["serverInfo"]["name"], "ddc-editor-bridge");
+    assert_eq!(b.forward(&list(2), None).unwrap()["result"]["tools"].as_array().unwrap().len(), 1);
+
+    let (tx, rx) = mpsc::channel();
+    worker(rx, Arc::new(AtomicUsize::new(0)));
+    let _h = serve_with(
+        McpConfig {
+            port,
+            token: Secret::new(TOKEN),
+        },
+        McpLimits::default(),
+        tx,
+    )
+    .unwrap();
+    let real = b.forward(&list(3), None).unwrap();
+    assert!(real["result"]["tools"].as_array().unwrap().len() > 10, "{real}");
+    assert!(
+        b.notes.iter().any(|n| n["method"] == "notifications/tools/list_changed"),
+        "the client is told that the list changed"
+    );
+}
+
+#[test]
+fn a_renewed_token_needs_no_change_in_the_client() {
+    let (_h, c, _) = start();
+    let asked = std::cell::Cell::new(0);
+    let current = || {
+        asked.set(asked.get() + 1);
+        Some(Secret::new(if asked.get() == 1 { "stale-token" } else { TOKEN }))
+    };
+    let input = [
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "client"}}}),
+        json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}),
+    ]
+    .map(|l| l.to_string() + "\n")
+    .concat();
+    let mut out = Vec::new();
+    super::stdio::run_following(c.port, false, false, &current, &mut input.as_bytes(), &mut out).unwrap();
+    let r = lines_of(&out);
+    assert_eq!(r[0]["result"]["serverInfo"]["name"], "ddc-editor", "{r:?}");
+    assert!(r[1]["result"]["tools"].as_array().unwrap().len() > 10);
+    assert!(!String::from_utf8_lossy(&out).contains("stale-token"));
+}
+
+#[test]
+fn the_handshake_does_not_wait_for_the_editor() {
+    // nothing drains the queue, as in a window that is not drawing frames
+    let (tx, _rx) = mpsc::channel();
+    let h = serve(
+        McpConfig {
+            port: 0,
+            token: Secret::new(TOKEN),
+        },
+        tx,
+    )
+    .unwrap();
+    let c = Client::new(h.port(), TOKEN);
+    let t = Instant::now();
+    let d = c.request("server/discover", json!({})).unwrap();
+    let l = c.request("tools/list", json!({})).unwrap();
+    assert_eq!((d.status, l.status), (200, 200));
+    assert!(t.elapsed() < Duration::from_secs(3), "{:?}", t.elapsed());
+    assert!(d.json()["result"]["instructions"].as_str().unwrap().contains("Work in stages"));
+}

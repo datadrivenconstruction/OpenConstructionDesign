@@ -285,6 +285,85 @@ pub fn export(dir: &Path, stem: &str, beauty_png: Option<&[u8]>, p: &Passes) -> 
     Ok(paths)
 }
 
+/// A plain shaded picture of the passes, RGBA: each element in the colour of its category, lit
+/// from the upper left of the view, dark lines where an element, the depth or the surface
+/// direction changes. What an agent without a window looks at.
+pub fn shaded(p: &Passes) -> Vec<u8> {
+    let light = Vec3::new(-0.4, 0.7, 0.6).normalize();
+    let n = (p.w * p.h) as usize;
+    let mut out = vec![255u8; n * 4];
+    for i in 0..n {
+        let k = i * 4;
+        let nothing = p.mask[k..k + 3] == [0, 0, 0];
+        let rgb = if p.edges[k] > 127 {
+            [40, 40, 44]
+        } else if nothing {
+            [244, 244, 240]
+        } else {
+            let c = |j: usize| f32::from(p.normal[k + j]) / 127.5 - 1.0;
+            let lit = 0.45 + 0.55 * Vec3::new(c(0), c(1), c(2)).dot(light).max(0.0);
+            // the tint is pulled toward grey so that light and shade carry the form
+            [0, 1, 2].map(|j| ((f32::from(p.mask[k + j]) * 0.55 + 140.0 * 0.45) * lit).round().clamp(0.0, 255.0) as u8)
+        };
+        out[k..k + 3].copy_from_slice(&rgb);
+    }
+    out
+}
+
+/// Categories in a picture: the name, its colour and the share of the picture it covers.
+pub fn legend(p: &Passes) -> Vec<(&'static str, [u8; 3], f32)> {
+    let mut count = [0usize; 16];
+    for px in p.mask.chunks_exact(4) {
+        if px[..3] == [0, 0, 0] {
+            continue;
+        }
+        if let Some(i) = PALETTE.iter().position(|c| c[..] == px[..3]) {
+            count[i] += 1;
+        }
+    }
+    let total = (p.w * p.h).max(1) as f32;
+    let mut out = vec![];
+    for (i, n) in count.iter().enumerate() {
+        if *n > 0 {
+            // number 0 is geometry outside the category rules, numbers from 1 follow `CATS`
+            let name = if i == 0 { "other" } else { crate::view3d::CATS.get(i - 1).copied().unwrap_or("other") };
+            out.push((name, PALETTE[i], *n as f32 / total));
+        }
+    }
+    out.sort_by(|a, b| b.2.total_cmp(&a.2));
+    out
+}
+
+/// What `picture` made.
+pub struct Picture {
+    pub png: Vec<u8>,
+    pub w: u32,
+    pub h: u32,
+    /// Category, its colour in the picture and the share of the picture it covers, largest first.
+    pub legend: Vec<(&'static str, [u8; 3], f32)>,
+    /// Share of the picture that shows the model.
+    pub covered: f32,
+}
+
+/// The project seen from a compass angle and an elevation, drawn on the CPU: no window, no GPU.
+/// `width` is clamped to 256 to `MAX_SIDE`; the height is 5:8 of it.
+pub fn picture(project: &Path, yaw: f32, pitch: f32, width: u32) -> Result<Picture, String> {
+    let scene = scene_of(project)?;
+    let w = width.clamp(256, MAX_SIDE);
+    let size = (w, ((w as f32 * 0.625).round() as u32).max(16));
+    let cam = camera(&scene, yaw, pitch, size.0 as f32 / size.1 as f32).ok_or("the project has no 3D geometry to show")?;
+    let p = render_passes(&scene, &cam, size)?;
+    let legend = legend(&p);
+    let covered: f32 = legend.iter().map(|l| l.2).sum();
+    Ok(Picture { png: png_of(&shaded(&p), p.w, p.h, None)?, w: p.w, h: p.h, legend, covered })
+}
+
+/// PNG of an SVG page `width` pixels wide on white; text is not drawn (no fonts in the rasterizer).
+pub fn svg_png(svg: &str, width: u32) -> Result<(Vec<u8>, u32, u32), String> {
+    let (w, h, rgba) = ddc_ui::icons::rasterize_page(svg, width.clamp(256, MAX_SIDE)).map_err(|e| e.to_string())?;
+    Ok((png_of(&rgba, w, h, None)?, w, h))
+}
+
 /// The realistic frame for the same camera and size, as PNG. Needs a GPU: window builds only.
 #[cfg(feature = "gui")]
 pub fn beauty_png(scene: &Scene, cam: &OrbitCamera, size: (u32, u32)) -> Result<Vec<u8>, String> {
@@ -550,5 +629,64 @@ mod tests {
         assert!(stamp(b"not a png").is_err());
         let tiny = png_of(&[0u8; 16], 2, 2, None).unwrap();
         assert!(stamp(&tiny).is_err());
+    }
+}
+
+#[cfg(test)]
+mod picture_tests {
+    use super::*;
+
+    fn passes(w: u32, h: u32) -> Passes {
+        let n = (w * h) as usize;
+        Passes {
+            w,
+            h,
+            depth: vec![255; n * 4],
+            normal: vec![255; n * 4],
+            mask: vec![255; n * 4],
+            edges: vec![255; n * 4],
+        }
+    }
+
+    #[test]
+    fn shaded_lights_a_face_toward_the_light_more_than_one_away() {
+        let mut p = passes(2, 1);
+        for (x, nrm) in [(0usize, [64u8, 217, 217]), (1, [217, 38, 64])] {
+            let k = x * 4;
+            p.normal[k..k + 3].copy_from_slice(&nrm);
+            p.mask[k..k + 3].copy_from_slice(&PALETTE[1]);
+            p.edges[k..k + 3].copy_from_slice(&[0, 0, 0]);
+        }
+        let img = shaded(&p);
+        assert!(img[0] > img[4], "the face toward the light is lighter: {} vs {}", img[0], img[4]);
+        assert_ne!(img[0..3], [244, 244, 240], "a face is not the background");
+    }
+
+    #[test]
+    fn nothing_is_background_and_an_edge_is_dark() {
+        let mut p = passes(2, 1);
+        p.mask[0..3].copy_from_slice(&[0, 0, 0]);
+        p.edges[0..3].copy_from_slice(&[0, 0, 0]);
+        p.mask[4..7].copy_from_slice(&[0, 0, 0]);
+        p.edges[4..7].copy_from_slice(&[255, 255, 255]);
+        let img = shaded(&p);
+        assert_eq!(img[0..3], [244, 244, 240]);
+        assert!(img[4] < 60, "an edge is drawn dark");
+    }
+
+    #[test]
+    fn the_legend_names_categories_and_their_share() {
+        let mut p = passes(4, 1);
+        for x in 0..4 {
+            p.mask[x * 4..x * 4 + 3].copy_from_slice(&[0, 0, 0]);
+        }
+        p.mask[0..3].copy_from_slice(&PALETTE[1]);
+        p.mask[4..7].copy_from_slice(&PALETTE[1]);
+        p.mask[8..11].copy_from_slice(&PALETTE[2]);
+        let l = legend(&p);
+        assert_eq!(l[0].0, crate::view3d::CATS[0]);
+        assert!((l[0].2 - 0.5).abs() < 1e-6);
+        assert_eq!(l[1].0, crate::view3d::CATS[1]);
+        assert!((l[1].2 - 0.25).abs() < 1e-6);
     }
 }
