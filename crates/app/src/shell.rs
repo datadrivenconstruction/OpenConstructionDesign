@@ -580,7 +580,8 @@ impl EditorApp {
             reveal_boot: None,
             reveal_job: None,
             reveal_motion: None,
-            bridges: crate::import::Bridges::load(),
+            // the folder scan waits for the second frame; unit tests read the list at once
+            bridges: if cfg!(test) { crate::import::Bridges::load() } else { crate::import::Bridges::pending() },
             import_open: false,
             drawing_form: Default::default(),
             import_path: String::new(),
@@ -1271,6 +1272,7 @@ impl EditorApp {
         if !self.sh.theme.apply(ctx) {
             return;
         }
+        self.bridges.tick();
         self.sync_mode_layout(ctx);
         if let Some(l) = self.chrome.settings.apply_layout.take() {
             self.apply_mode_layout(ctx, &l);

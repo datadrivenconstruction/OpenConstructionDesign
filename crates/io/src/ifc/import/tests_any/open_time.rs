@@ -227,6 +227,37 @@ fn open_time_of_big_files_per_stage_within_budget() {
     );
 }
 
+/// Import of a generated 100k-product file, save as `.ddc`, checksum check and reopen; one
+/// `SPEED-BENCH` line for tools/speed_bench.py, which also reads the peak RSS of this process.
+#[test]
+#[ignore = "run by tools/speed_bench.py"]
+fn speed_bench_big_ddc() {
+    let src = foreign(100_000);
+    let t = Instant::now();
+    let o = open("speedbench", &src);
+    let import = t.elapsed().as_secs_f64();
+    drop(src);
+    let dst = std::env::temp_dir().join(format!("ddc-speed-bench-{}.ddc", std::process::id()));
+    let t = Instant::now();
+    o.model.snapshot_to(&dst).unwrap();
+    let save = t.elapsed().as_secs_f64();
+    drop(o);
+    let t = Instant::now();
+    ddc_model::verify_file(&dst).unwrap();
+    let verify = t.elapsed().as_secs_f64();
+    let t = Instant::now();
+    let m = Model::open(dst.to_str().unwrap()).unwrap();
+    let reopen = t.elapsed().as_secs_f64();
+    assert!(count(&m, "wall") >= 25_000, "walls after reopen");
+    drop(m);
+    let _ = std::fs::remove_file(&dst);
+    use std::io::Write as _;
+    let _ = writeln!(
+        std::io::stderr(),
+        "SPEED-BENCH import_s={import:.4} save_s={save:.4} verify_s={verify:.4} reopen_s={reopen:.4}"
+    );
+}
+
 /// A real file given by `DDC_OPEN_TIME_IFC`, stage by stage; such files are not in the tree.
 #[test]
 #[ignore = "needs DDC_OPEN_TIME_IFC"]

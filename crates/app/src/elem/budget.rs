@@ -133,6 +133,23 @@ fn elem_property_commit_50k() {
     }
 }
 
+/// The wall schedule of the whole building at 50k walls, as the schedule window and a sheet build it.
+#[test]
+#[ignore = "release budget, run by tools/speed_bench.py"]
+fn elem_schedule_build_50k() {
+    let (ed, _) = big();
+    let samples = (0..5)
+        .map(|_| {
+            let t = Instant::now();
+            let table = crate::sheet_view::schedule_table(&ed, "walls").expect("wall schedule");
+            let secs = t.elapsed().as_secs_f64();
+            assert!(!table.rows.is_empty(), "the wall schedule has rows");
+            secs
+        })
+        .collect();
+    report("schedule build", 2000.0, samples);
+}
+
 #[test]
 #[ignore = "release budget, run by tools/bench.ps1"]
 fn elem_hover_50k() {
