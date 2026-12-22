@@ -24,6 +24,8 @@ pub type Slot = Arc<Calls>;
 pub struct Calls {
     now: Mutex<Option<Watch>>,
     times: Mutex<Times>,
+    /// Plans after which the next layout of services ends as if its time were over.
+    plans: Mutex<Option<usize>>,
 }
 
 impl Calls {
@@ -65,6 +67,25 @@ pub fn note_args(slot: &Slot, args: &serde_json::Value) {
 /// Time per tool in this session.
 pub fn times(slot: &Slot) -> BTreeMap<String, ToolTime> {
     slot.times.lock().map(|t| t.tools.clone()).unwrap_or_default()
+}
+
+/// A test cannot wait for a clock: the next `layout_services` ends after `plans` routing plans,
+/// the later ones of the session when they are done.
+pub fn end_layout_after(slot: &Slot, plans: usize) {
+    if let Ok(mut p) = slot.plans.lock() {
+        *p = Some(plans);
+    }
+}
+
+pub(super) fn layout_plans(slot: &Slot) -> Option<usize> {
+    let mut p = slot.plans.lock().ok()?;
+    p.is_some().then(|| p.replace(usize::MAX)).flatten()
+}
+
+/// The time box of a call: [`time_of`], or that of a big tool where a test ends the layout itself.
+pub(super) fn box_of(slot: &Slot, tool: &str) -> Duration {
+    let by_plans = tool == "layout_services" && slot.plans.lock().is_ok_and(|p| p.is_some());
+    if by_plans { CALL_MAX_BIG } else { time_of(tool) }
 }
 
 /// The running call with its time so far: what a turn that does not end waits for.

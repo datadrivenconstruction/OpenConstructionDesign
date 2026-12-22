@@ -5,7 +5,8 @@
 //! ends, clashes, rooms each service reaches and the number of calls.
 
 use crate::e2e_ai_common::*;
-use ddc_ai::fake::Script;
+use ddc_ai::fake::{Script, ScriptedProvider};
+use ddc_ai::Mode;
 use ddc_app::editor::Editor;
 use ddc_model::{Model, SystemKind};
 use serde_json::{json, Value as J};
@@ -22,7 +23,7 @@ fn build(name: &str) -> Editor {
     let turns = all[name]["turns"].as_array().unwrap_or_else(|| panic!("no scene {name}")).clone();
     for t in &turns {
         let calls = t.as_array().unwrap().iter().map(|c| tool(c[0].as_str().unwrap(), c[1].clone())).collect();
-        let (mut s, _) = run(&mut ed, calls);
+        let (mut s, _) = run_whole(&mut ed, calls);
         apply_and_check(&mut s, &mut ed);
     }
     ed
@@ -271,13 +272,19 @@ fn draft(ed: &mut Editor, call: Script) -> (ddc_app::ai::UiSession, std::sync::A
     std::env::set_var("DDC_LAYOUT_TRACE", "1");
     let provider = ddc_ai::fake::ScriptedProvider::new(script(vec![call]));
     let mut s = start(ed, cfg(provider.clone()));
+    s.end_layout_after(usize::MAX);
+    whole_turn(&mut s, ed);
+    (s, provider)
+}
+
+/// A turn that lays services: a slow runner needs more than the usual wait.
+fn whole_turn(s: &mut ddc_app::ai::UiSession, ed: &mut Editor) {
     let view = view_of(ed);
-    s.send_turn(ed, "go".to_string(), view, ddc_ai::Mode::Propose).unwrap();
+    s.send_turn(ed, "go".to_string(), view, Mode::Propose).unwrap();
     let t = Instant::now();
     while !s.wait_idle(ed, WAIT) {
         assert!(t.elapsed().as_secs() < 900, "the turn did not finish: {}", s.idle_report());
     }
-    (s, provider)
 }
 
 /// What the longest phases since the last call took: seconds and calls.
@@ -286,6 +293,15 @@ fn split(what: &str) {
     p.sort_by(|a, b| b.ms.total_cmp(&a.ms));
     let spans: Vec<String> = p.iter().take(25).map(|p| format!("{} {:.2}/{}", p.name, p.ms / 1e3, p.calls)).collect();
     println!("MEP-SPLIT {what}: {}", spans.join(", "));
+}
+
+/// The calls in one turn; a layout among them ends when it is done, not by the clock.
+fn run_whole(ed: &mut Editor, calls: Vec<Script>) -> (ddc_app::ai::UiSession, std::sync::Arc<ScriptedProvider>) {
+    let provider = ScriptedProvider::new(script(calls));
+    let mut s = start(ed, cfg(provider.clone()));
+    s.end_layout_after(usize::MAX);
+    whole_turn(&mut s, ed);
+    (s, provider)
 }
 
 /// Drafts the calls in one turn each and applies what they planned.
@@ -596,13 +612,198 @@ fn a_changed_building_dates_the_layout_until_it_is_asked_for_again() {
     assert!(times == 2 && why.is_some_and(|c| ddc_app::ai::services::is_out_of_date(&c)));
 }
 
+/// A second layout of the same systems would lie in the first: it is refused at once and names
+/// the item; after a drop the same call works again, and other systems are laid beside it.
+#[test]
+fn a_layout_over_a_drafted_one_is_refused_at_once() {
+    let mut ed = build("house_garage");
+    let lay = |systems: J| tool("layout_services", json!({"title": "S", "systems": systems}));
+    let water = || lay(json!(["water"]));
+    let whole = tool("layout_services", json!({"title": "S"}));
+    let calls = vec![water(), water(), whole, tool("drop_item", json!({"item": 1})), water(), lay(json!(["power"]))];
+    let t = Instant::now();
+    let (s, p) = run_whole(&mut ed, calls);
+    let got = tool_results(&p);
+    println!("MEP-TWICE {:.1} s {got:?}", t.elapsed().as_secs_f64());
+    assert_eq!(got.iter().map(|r| r.1).collect::<Vec<_>>(), [false, true, true, false, false, false], "{got:?}");
+    for (text, _) in &got[1..3] {
+        assert!(text.contains("item 1 ") && text.contains("water") && text.contains("drop_item"), "{text}");
+    }
+    let spent = s.tool_times()["layout_services"].clone();
+    assert!(spent.refused.as_secs_f64() < 1.0, "{spent:?}");
+    assert_eq!(s.plan().unwrap().items.len(), 2);
+}
+
+/// A layout whose time is over keeps the systems it laid, names those it did not come to and has
+/// nothing of them in the draft; the call it asks for lays them.
+#[test]
+fn a_layout_out_of_time_names_what_is_left_and_the_next_call_lays_it() {
+    let mut ed = build("house_garage");
+    let asked = ["heating", "water", "power"];
+    let lay = |systems: J| tool("layout_services", json!({"title": "S", "systems": systems}));
+    let calls = vec![lay(json!(asked)), lay(json!(asked)), lay(json!(["water", "power"]))];
+    let provider = ScriptedProvider::new(script(calls));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    // heating and its return are planned, the water is not
+    s.end_layout_after(2);
+    whole_turn(&mut s, &mut ed);
+    let got = tool_results(&provider);
+    assert_eq!(got.iter().map(|r| r.1).collect::<Vec<_>>(), [false, true, false], "{got:?}");
+    let first: J = serde_json::from_str(&got[0].0).unwrap();
+    println!("MEP-LATE {first}");
+    let names = |r: &J| -> Vec<String> {
+        r["systems"].as_array().unwrap().iter().map(|s| s["system"].as_str().unwrap().to_string()).collect()
+    };
+    assert_eq!(first["systems_left"]["systems"], json!(["power", "water"]), "{first}");
+    assert!(names(&first).iter().all(|n| n.starts_with("Heating")) && first["unfinished"].is_string(), "{first}");
+    assert!(first["plant"].as_array().unwrap().iter().all(|p| p["unit"] == "Heat Generator"), "{first}");
+    assert!(got[1].0.contains("heating") && got[1].0.contains("power, water it left"), "{}", got[1].0);
+    let next: J = serde_json::from_str(&got[2].0).unwrap();
+    assert!(next.get("systems_left").is_none(), "{next}");
+    let laid = names(&next);
+    assert!(laid.contains(&"Cold water".to_string()) && laid.contains(&"Power".to_string()), "{next}");
+    assert_eq!(s.plan().unwrap().items.len(), 2);
+    apply_and_check(&mut s, &mut ed);
+}
+
+/// A school on a slow computer: the time ends after the drains. The answer and the card name the
+/// water and the power, and the call the answer asks for joins them to the site, on the fixtures
+/// that are there.
+#[test]
+fn a_school_cut_after_its_drains_gets_water_and_power_from_the_next_call() {
+    use ddc_app::ai::services::layout_of;
+    let lay = |systems: J| tool("layout_services", json!({"title": "S", "systems": systems}));
+    for plans in 1..=6 {
+        let mut ed = build("school");
+        let provider = ScriptedProvider::new(script(vec![lay(json!(["drainage", "water", "power"])), lay(json!(["water", "power"]))]));
+        let mut s = start(&mut ed, cfg(provider.clone()));
+        s.end_layout_after(plans);
+        whole_turn(&mut s, &mut ed);
+        let got = tool_results(&provider);
+        let Ok(first) = serde_json::from_str::<J>(&got[0].0) else { continue };
+        if first["systems_left"]["systems"] != json!(["power", "water"]) {
+            continue;
+        }
+        println!("MEP-SLOW after {plans} plans: {first}");
+        assert!(!got[1].1, "{}", got[1].0);
+        let kinds = layout_of(&s.plan().unwrap().items[0].op).unwrap().report.lock().unwrap().left_kinds();
+        assert!(kinds.contains(&SystemKind::ColdWater) && kinds.contains(&SystemKind::Power), "{kinds:?}");
+        let next: J = serde_json::from_str(&got[1].0).unwrap();
+        assert!(next.get("systems_left").is_none(), "{next}");
+        assert!(!next["assumptions"].to_string().contains("fixtures placed"), "fixtures placed twice: {next}");
+        let site: Vec<&str> = next["site_connections"].as_array().unwrap().iter().map(|p| p["system"].as_str().unwrap()).collect();
+        assert!(site.contains(&"Cold water") && site.contains(&"Power"), "{next}");
+        apply_and_check(&mut s, &mut ed);
+        return;
+    }
+    panic!("no end of the time leaves the drains laid and water and power out");
+}
+
+/// A call whose time is over before its first system says so and leaves the draft as it was.
+#[test]
+fn a_layout_with_no_time_leaves_the_draft_as_it_was() {
+    let mut ed = build("house_garage");
+    let call = || tool("layout_services", json!({"title": "S", "systems": ["heating", "power"]}));
+    let provider = ScriptedProvider::new(script(vec![call(), call()]));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    s.end_layout_after(0);
+    whole_turn(&mut s, &mut ed);
+    let got = tool_results(&provider);
+    assert_eq!(got.iter().map(|r| r.1).collect::<Vec<_>>(), [true, false], "{got:?}");
+    assert!(got[0].0.contains("before a system was laid"), "{}", got[0].0);
+    assert_eq!(s.plan().unwrap().items.len(), 1);
+    apply_and_check(&mut s, &mut ed);
+}
+
+/// Systems a layout found nothing for are not taken: once the hall has a sink, its water is laid.
+#[test]
+fn a_system_without_ends_may_be_asked_for_again() {
+    let mut ed = build("warehouse");
+    let level = ed.model.level_list().unwrap()[0].0;
+    let lay = |systems: J| tool("layout_services", json!({"title": "S", "systems": systems}));
+    let sink = json!({"title": "Sink", "level": level, "items": [{"family": "Sink", "type": "800x500", "at": [5.0, 5.0, 0.0]}]});
+    let (_, p) = run_whole(&mut ed, vec![lay(json!(["water", "power"])), tool("place_fixtures", sink), lay(json!(["water"])), lay(json!(["power"]))]);
+    let got = tool_results(&p);
+    assert_eq!(got.iter().map(|r| r.1).collect::<Vec<_>>(), [false, false, false, true], "{got:?}");
+    assert!(!got[0].0.contains("Cold water") && got[2].0.contains("Cold water"), "{got:?}");
+}
+
+/// Views the set of `ed` composes to be measured, and the steps it counts.
+fn set_work(ed: &Editor) -> (u64, usize) {
+    let (o, lang) = ddc_app::ai::dset_tool::options_for(&ed.model, &json!({}), "en").unwrap();
+    let steps = std::rc::Rc::new(std::cell::Cell::new(0));
+    let to = steps.clone();
+    let before = ddc_io::sheets::views_measured();
+    ddc_io::sheets::counting(std::rc::Rc::new(move |_, total| to.set(total)), || {
+        ddc_app::sheet_view::plan_drawing_set_in(ed, &o, lang).unwrap()
+    });
+    (ddc_io::sheets::views_measured() - before, steps.get())
+}
+
+/// Drawings asked for right after a layout: the service plans are new work, and no view is
+/// composed more often than there are scales to try (1:50 to 1:500).
+#[test]
+fn a_drawing_set_after_a_layout_measures_a_view_once_per_scale() {
+    let mut ed = build("house_garage");
+    let (bare, _) = set_work(&ed);
+    let calls = vec![tool("layout_services", json!({"title": "S"})), tool("create_drawing_set", json!({"title": "D"}))];
+    let (mut s, p) = run_whole(&mut ed, calls);
+    let got = tool_results(&p);
+    assert_eq!(got.iter().map(|r| r.1).collect::<Vec<_>>(), [false, false], "{got:?}");
+    apply_and_check(&mut s, &mut ed);
+    let plans: usize = ed
+        .model
+        .sql()
+        .query_row("SELECT count(*) FROM (SELECT DISTINCT level, domain FROM mep_run)", [], |r| r.get::<_, i64>(0))
+        .unwrap() as usize;
+    let (full, steps) = set_work(&ed);
+    println!("MEP-SET {plans} service plans, {bare} views measured before, {full} after, {steps} steps");
+    assert!(plans > 0 && steps > plans, "{plans} service plans, {steps} steps");
+    assert!(full <= 5 * (bare + plans as u64), "{full} views measured, {bare} without the {plans} service plans");
+}
+
+/// A set tells every step it does; a stop asked for at any of them is heard before the next.
+#[test]
+fn a_drawing_set_counts_its_views_and_stops_at_any_of_them() {
+    use std::{cell::RefCell, rc::Rc};
+    let ed = build("house_garage");
+    let (o, lang) = ddc_app::ai::dset_tool::options_for(&ed.model, &json!({}), "en").unwrap();
+    // the counts told, and whether the set was made; the stop comes from the count itself
+    let plan = |stop_at: usize| {
+        let tok = ddc_geom::cancel::Token::new();
+        let told: Rc<RefCell<Vec<(usize, usize)>>> = Rc::default();
+        let (t, to) = (tok.clone(), told.clone());
+        let tell = Rc::new(move |done: usize, total: usize| {
+            to.borrow_mut().push((done, total));
+            if done == stop_at {
+                t.cancel();
+            }
+        });
+        let made = ddc_geom::cancel::scope(&tok, || {
+            ddc_io::sheets::counting(tell, || ddc_app::sheet_view::plan_drawing_set_in(&ed, &o, lang)).is_ok()
+        });
+        let told = told.borrow().clone();
+        (told, made)
+    };
+    let (all, made) = plan(usize::MAX);
+    let last = *all.last().unwrap();
+    println!("SET-COUNT {all:?}");
+    assert!(made && last.0 > 3, "{all:?}");
+    assert!(all.windows(2).all(|w| w[1].0 == w[0].0 + 1 || w[1].0 == w[0].0) && all.iter().all(|c| c.0 <= c.1), "{all:?}");
+    for k in [1, last.0 / 2, last.0 - 1] {
+        let (told, made) = plan(k);
+        assert!(!made, "stopped at {k} of {}", last.1);
+        assert_eq!(told.iter().map(|c| c.0).max(), Some(k), "a step after the stop at {k}");
+    }
+}
+
 /// The regional setting gates the layout as it gates every automatic service.
 #[test]
 fn the_layout_is_refused_where_automatic_services_are_off() {
     let mut ed = build("house_garage");
     ed.model.set_ai_policy(ddc_app::ai::mep_gate::POLICY_MEP_AUTO, "0").unwrap();
     let calls: Vec<Script> = vec![tool("layout_services", json!({"title": "S", "systems": ["water"]}))];
-    let (_, p) = run(&mut ed, calls);
+    let (_, p) = run_whole(&mut ed, calls);
     let (text, bad) = tool_results(&p).remove(0);
     assert!(bad && text.contains("gen.mep_auto"), "{text}");
 }

@@ -137,7 +137,7 @@ impl Lay<'_> {
             return Ok(Some(x.1.clone()));
         }
         let mut n = drawn(self.m, self, a.level, &i.marks.levels, &a.content, scale, &a.raw, i.title.clone())?;
-        (n.shows, n.marks) = (i.shows.clone(), i.marks.clone());
+        (n.shows, n.marks, n.redrawn) = (i.shows.clone(), i.marks.clone(), true);
         if let Some(Crop::Own(c)) = i.crop {
             (n.draw.bbox, n.crop) = (c, Some(Crop::Own(c)));
         }
@@ -290,6 +290,18 @@ impl Scope {
             sections: opt.sections,
             schedules: opt.schedules,
         })
+    }
+
+    /// Service plans this set draws: one per level and domain with runs.
+    pub fn service_plans(&self, m: &Model) -> Result<usize, SheetError> {
+        if !self.services {
+            return Ok(0);
+        }
+        let mut n = 0;
+        for (lv, ..) in m.level_list().map_err(me)? {
+            n += domains(m, lv)?.len();
+        }
+        Ok(n)
     }
 
     /// The set has architectural sheets, so sections and elevations have a place.
@@ -488,6 +500,7 @@ fn drawn(m: &Model, lay: &Lay, level: i64, z: &[f64], c: &Content, scale: f64, d
                 _ => crate::sheets::North::of(m, lay.std, lay.ctx, true)?,
             },
         },
+        redrawn: false,
         again: None,
     })
 }
@@ -756,6 +769,7 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item]) -> Result<Vec<ViewShee
             seen: Default::default(),
             shows: vec![],
             marks: PlanMarks::default(),
+            redrawn: false,
             again: None,
         });
         scales.push(DETAIL_SCALE);
@@ -833,6 +847,7 @@ fn service_sheets(m: &Model, lay: &Lay) -> Result<Vec<ViewSheet>, SheetError> {
         }
         let d = raw_plan(m, lv)?;
         for domain in on {
+            go_on()?;
             let title = lay.text(&format!("dset.title.service_{domain}")).replace("{level}", &name);
             let c = Content::Service(domain.clone());
             let item = content_item(m, lay, lv, &[z], &c, SCALES[0], &d, title)?;
