@@ -314,6 +314,11 @@ pub struct Cache {
     retagged: HashMap<(usize, u32), (Arc<SceneMesh>, Arc<SceneMesh>)>,
     /// provider -> its fingerprints at this cache's last build.
     seen: HashMap<&'static str, Seen>,
+    /// (provider, body key, tag) to the source prototype and the instanced group built from it: an unchanged
+    /// group is handed to the renderer as the same `Arc`s, so its chunk cache hits.
+    grp: HashMap<(&'static str, u64, u32), (Arc<SceneMesh>, ddc_render::Instanced)>,
+    /// Instanced groups built anew in the last build (provider, body key, tag).
+    pub inst_rebuilt: Vec<(&'static str, u64, u32)>,
 }
 
 impl Cache {
@@ -477,6 +482,7 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
     c.parts.retain(|k, _| levels.contains(&k.1));
     c.insts.retain(|k, _| levels.contains(&k.1));
     c.rebuilt.clear();
+    c.inst_rebuilt.clear();
     let mut order: Vec<&'static str> = vec![];
     each(|p| {
         if p.pick_only() {
@@ -577,8 +583,8 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
     }
     c.retagged = kept;
     // instanced bodies: same tag rules as the parts; a textured body is drawn plain
-    let mut groups: std::collections::BTreeMap<(&'static str, u64, u32), (Arc<SceneMesh>, Vec<ddc_render::Inst>)> =
-        Default::default();
+    type Group = (Arc<SceneMesh>, Arc<SceneMesh>, Vec<ddc_render::Inst>);
+    let mut groups: std::collections::BTreeMap<(&'static str, u64, u32), Group> = Default::default();
     for k in &order {
         for lv in &levels {
             for (q, element) in c.insts.get(&(*k, *lv)).into_iter().flatten() {
@@ -612,17 +618,27 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
                     } else {
                         Arc::new(SceneMesh { tag, ..(*q.proto).clone() })
                     };
-                    (proto, vec![])
+                    (q.proto.clone(), proto, vec![])
                 });
-                g.1.push(ddc_render::Inst { m: q.m, element: *element });
+                g.2.push(ddc_render::Inst { m: q.m, element: *element });
             }
         }
     }
     let mut inst = std::mem::take(&mut base.instanced);
-    for ((k, key, tag), (proto, v)) in groups {
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        std::hash::Hash::hash(&(k, key, tag, "scene3d.inst"), &mut h);
-        inst.push(ddc_render::Instanced::new(std::hash::Hasher::finish(&h), proto, v));
+    let mut prev = std::mem::take(&mut c.grp);
+    for ((k, key, tag), (src, proto, v)) in groups {
+        // same prototype and same placements: keep the old group, the renderer compares by pointer
+        let g = match prev.remove(&(k, key, tag)) {
+            Some((s, g)) if Arc::ptr_eq(&s, &src) && g.inst.as_slice() == v.as_slice() => g,
+            _ => {
+                c.inst_rebuilt.push((k, key, tag));
+                let mut h = std::collections::hash_map::DefaultHasher::new();
+                std::hash::Hash::hash(&(k, key, tag, "scene3d.inst"), &mut h);
+                ddc_render::Instanced::new(std::hash::Hasher::finish(&h), proto, v)
+            }
+        };
+        inst.push(g.clone());
+        c.grp.insert((k, key, tag), (src, g));
     }
     let map = super::mesh_inst::MapKey {
         active: cur,
@@ -1189,6 +1205,82 @@ mod tests {
         assert_ne!(ptr(&s2, EXT_BASE + ka), ptr(&s3, EXT_BASE + ka));
         assert_eq!(other(&s2), other(&s3), "the other level keeps its meshes");
         assert!(!other(&s3).is_empty());
+    }
+
+    thread_local! {
+        static INST_ON: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        static PROTOS: [Arc<SceneMesh>; 2] = std::array::from_fn(|i| {
+            let s = 0.1 + i as f32 * 0.1;
+            Arc::new(SceneMesh {
+                element: 0,
+                tag: 0,
+                positions: vec![[0.0, 0.0, 0.0], [s, 0.0, 0.0], [0.0, s, 0.0]],
+                triangles: vec![[0, 1, 2]],
+            })
+        });
+    }
+
+    /// Door/window/furniture stand-in: 2 groups of 25 repeated bodies each, always rebuilt by the provider.
+    struct InstProbe;
+    impl SceneProvider for InstProbe {
+        fn key(&self) -> &'static str {
+            "test_probe_inst"
+        }
+        fn parts(&self, _: &Editor, _: i64) -> Vec<Part> {
+            vec![]
+        }
+        fn parts_inst(&self, ed: &Editor, level: i64) -> (Vec<Part>, Vec<InstPart>) {
+            if level != ed.level || !INST_ON.with(|c| c.get()) {
+                return (vec![], vec![]);
+            }
+            let inst = (0..50)
+                .map(|i| InstPart {
+                    target: Target::new(Cat::Ext(8), 1000 + i),
+                    tag: 0,
+                    key: (i % 2) as u64,
+                    proto: PROTOS.with(|p| p[(i % 2) as usize].clone()),
+                    m: ddc_render::glam::Mat4::from_translation(Vec3::new(i as f32, 0.0, 0.0)),
+                })
+                .collect();
+            (vec![], inst)
+        }
+    }
+
+    #[test]
+    fn editing_one_element_keeps_the_instance_groups_of_the_others() {
+        INST_ON.with(|c| c.set(true));
+        register(Arc::new(InstProbe));
+        let mut ed = Editor::new_in_memory().unwrap();
+        let lv = ed.level;
+        let a = column(&mut ed, lv, (0.0, 0.0));
+        let mut c = Cache::default();
+        let (s1, _) = compose_with(&mut ed, &mut c);
+        let mine = |c: &Cache| c.inst_rebuilt.iter().filter(|g| g.0 == "test_probe_inst").count();
+        assert_eq!(mine(&c), 2, "first build makes both groups");
+        let groups = |s: &Scene| {
+            let mut v: Vec<_> = s.instanced.iter().filter(|g| g.inst.len() == 25).cloned().collect();
+            v.sort_by_key(|g| g.key);
+            v
+        };
+        let g1 = groups(&s1);
+        assert_eq!(g1.len(), 2);
+        // edit one column: the provider rebuilds its instance list, the groups stay the same
+        let mut cs = ed.model.column(a).unwrap();
+        cs.top_offset = 2.5;
+        ed.model.update_column(a, &cs).unwrap();
+        ed.reload().unwrap();
+        let (s2, _) = compose_with(&mut ed, &mut c);
+        assert!(c.rebuilt.contains(&("column", lv)), "the edit was seen");
+        assert_eq!(mine(&c), 0, "untouched groups rebuilt: {:?}", c.inst_rebuilt);
+        let g2 = groups(&s2);
+        assert_eq!(g2.len(), 2);
+        for (x, y) in g1.iter().zip(&g2) {
+            assert!(Arc::ptr_eq(&x.inst, &y.inst) && Arc::ptr_eq(&x.proto, &y.proto), "pointer-equal for the chunk cache");
+        }
+        // the bodies go away: the groups go with them
+        INST_ON.with(|c| c.set(false));
+        let (s3, _) = compose_with(&mut ed, &mut c);
+        assert!(groups(&s3).is_empty());
     }
 
     #[test]
