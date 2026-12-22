@@ -13,6 +13,7 @@
  "links.not_loaded": "غير محمّل",
  "links.loading": "جارٍ التحميل…",
  "links.loading_all": "جارٍ تحميل الروابط",
+ "links.building": "جارٍ إنشاء العناصر…",
  "links.levels": "مستويات",
  "links.elements": "عناصر",
  "links.offset": "الإزاحة:",
@@ -24,6 +25,8 @@
  "links.clash.running": "جارٍ فحص التعارضات…",
  "links.clash.count": "التعارضات",
  "links.clash.none": "لا توجد تعارضات",
+ "links.clash.scope": "عناصر الرابط التي فُحصت: {n}، من جميع أنواع العناصر في الرابط",
+ "links.clash.limit": "تُعرض أول {n} من التعارضات فقط",
  "links.clash.pick": "حدّد عنصر النموذج",
  "links.clash.failed": "فشل فحص التعارضات",
  "links.err.no_module": "وحدة .rvt غير مثبّتة",
@@ -39,5 +42,8 @@
  "links.kind.slab": "أرضية",
  "links.kind.room": "غرفة",
  "links.kind.mesh": "عنصر",
- "links.kind.join": "وصلة جدران"
+ "links.kind.join": "وصلة جدران",
+ "links.kind.panel_system": "نظام ألواح",
+ "links.kind.shell_elem": "قشرة إنشائية",
+ "links.kind.struct_rest": "هيكل فولاذي"
 }

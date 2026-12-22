@@ -34,7 +34,7 @@ fn load_with(p: &Path, dir: Option<&Path>) -> load::LinkData {
         rehash: false,
     });
     let cancel = Arc::new(AtomicBool::new(false));
-    load::load(p, "ifc", None, c.as_ref(), &cancel, &mut |_, _| {}).unwrap()
+    load::load(p, "ifc", None, c.as_ref(), &cancel, &mut |_, _, _| {}).unwrap()
 }
 
 fn assert_same(a: &load::LinkData, b: &load::LinkData) {
@@ -642,5 +642,215 @@ fn the_link_cache_keeps_the_location_line_and_the_arc() {
     let got = cache::read(&dir.join("c"), &key).expect("a hit");
     assert_eq!(got.walls, d.walls);
     assert!(got.walls[0].mid != 0.0, "{:?}", got.walls[0]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The model of an editor, to be loaded as a link.
+fn take(ed: &mut Editor) -> Model {
+    std::mem::replace(&mut ed.model, Model::open(":memory:").unwrap())
+}
+
+/// Kinds with a 3D body that are no element family, each with its element.
+fn beside_the_families() -> Editor {
+    use crate::roof_edge_tools::{exec, tests::with_roof, Cmd, Params};
+    use ddc_geom::host::{Axes, Host};
+    use ddc_geom::{nurbs, panelize};
+    let (mut ed, _, _) = with_roof();
+    assert!(exec(&mut ed, Cmd::Soffit, &Params::default()));
+    let level = ed.level;
+    let mut ctrl = vec![];
+    for i in 0..4 {
+        for j in 0..4 {
+            let (a, b) = (i as f64 / 3.0, j as f64 / 3.0);
+            ctrl.push(ddc_geom::v3(50.0 + 6.0 * a, 6.0 * b, 3.0 - (a - 0.5).powi(2) - (b - 0.5).powi(2)));
+        }
+    }
+    let k = nurbs::clamped_knots(4, 3);
+    let surface = nurbs::Surface::new(3, 3, k.clone(), k, 4, 4, ctrl, vec![1.0; 16]).unwrap();
+    let m = &mut ed.model;
+    let host = m
+        .add_freeform(&ddc_model::FreeformSpec {
+            level,
+            name: "Canopy".into(),
+            material: "Glulam".into(),
+            surface: surface.clone(),
+            thickness: 0.0,
+            side: ddc_model::ShellSide::Normal,
+            trim: nurbs::Trim::default(),
+            origin: "points".into(),
+        })
+        .unwrap();
+    m.add_panel_system(&ddc_model::PanelSystemSpec {
+        host,
+        name: "Glazing".into(),
+        material: "Glass".into(),
+        layout: ddc_model::PanelLayout {
+            cols: panelize::Spacing::Equal(4),
+            rows: panelize::Rows::Spacing(panelize::Spacing::Equal(4)),
+            pattern: panelize::Pattern::Quad,
+            limits: panelize::PanelLimits::default(),
+            planarize: 0,
+        },
+        mullion: [0.06, 0.15],
+        glass: 0.024,
+    })
+    .unwrap();
+    m.add_shell_elem(&ddc_model::ShellElemSpec {
+        level,
+        kind: ddc_model::ShellKind::Roof,
+        name: "Shell".into(),
+        host: None,
+        orphan: false,
+        surface,
+        trim: nurbs::Trim::default(),
+        side: ddc_model::ShellSide::Normal,
+        layers: vec![ddc_model::ShellLayer { name: "c".into(), material: "Concrete".into(), thickness: 0.12 }],
+        openings: vec![],
+    })
+    .unwrap();
+    let pipe = ddc_geom::member::Shape::Pipe { d: 0.0889, t: 0.005 };
+    let member_type = m.add_member_type("CHS 88.9x5", &pipe, "S355").unwrap();
+    m.add_gridshell(&ddc_model::GridShellSpec {
+        level,
+        kind: ddc_model::GridKind::Gridshell,
+        host: Host::Sphere { ax: Axes::world(), r: 15.0, lon0: 0.0, lon1: std::f64::consts::TAU, lat0: 0.1, lat1: 1.1 },
+        pattern: ddc_model::GridPattern::QuadBraced,
+        nu: 16,
+        nv: 4,
+        supports: ddc_model::GridSupports::Base,
+        member_type,
+        edge_type: None,
+        node_d: 0.0,
+    })
+    .unwrap();
+    ed.reload().unwrap();
+    ed
+}
+
+/// Every element kind of a project arrives when the project is linked, once and under its own
+/// name, and the host side of the clash check has the same kinds. A new element family or 3D body
+/// provider without a way into a link, or without a fixture here, fails.
+#[test]
+fn every_element_kind_arrives_from_a_link() {
+    use crate::edit3d::scene3d;
+    use std::collections::BTreeSet;
+    let apart = |table: &str| bodies::NO_BODY.iter().any(|n| n.1 == table);
+    let mut drew: BTreeSet<&'static str> = BTreeSet::new();
+    let mut check = |ed: &mut Editor, want: &[(&'static str, Option<i64>)]| {
+        scene3d::connect();
+        let mut own: BTreeSet<&'static str> = BTreeSet::new();
+        scene3d::each(|p| {
+            if p.pick_only() || bodies::NO_BODY.iter().any(|n| n.0 == p.key()) {
+                return;
+            }
+            for q in p.parts(ed, ed.level).iter().filter(|q| !q.is_empty()) {
+                drew.insert(p.key());
+                own.insert(bodies::kind_of(q.target.cat).unwrap_or_else(|| panic!("{} draws a kind without a name", p.key())));
+            }
+        });
+        let (items, _) = clash::host_bodies_in(ed, None).unwrap();
+        let host: BTreeSet<&str> = items.iter().map(|i| load::host_key(i.0).0).collect();
+        let d = load::build(take(ed)).unwrap();
+        for &(kind, id) in want {
+            let hit: Vec<_> = d.elems.iter().filter(|e| e.kind == kind && id.is_none_or(|i| e.id == i)).collect();
+            assert!(!hit.is_empty(), "{kind} does not arrive from a link");
+            assert!(id.is_none() || hit.len() == 1, "{kind} arrives {} times", hit.len());
+            assert!(hit.iter().all(|e| !e.body.tri.is_empty()), "{kind} arrives without a body");
+        }
+        let link: BTreeSet<&str> = d.elems.iter().map(|e| e.kind).collect();
+        assert!(own.is_subset(&link), "drawn {own:?}, linked {link:?}");
+        assert!(!link.iter().any(|k| apart(k)), "{link:?}");
+        let checked: BTreeSet<&str> = link.into_iter().filter(|k| bodies::clashes(k)).collect();
+        assert_eq!(host, checked, "both sides of the clash check have the same kinds");
+    };
+    for f in crate::elem::FAMILIES {
+        if matches!(f.body3d, crate::elem::Cap::Yes(())) && !apart(f.table) {
+            let mut c = crate::elem::matrix::ctx(f.table);
+            check(&mut c.ed, &[(f.table, Some(c.id))]);
+        }
+    }
+    let rest = ["freeform", "panel_system", "shell_elem", "roof_edge", "struct_rest"];
+    check(&mut beside_the_families(), &rest.map(|k| (k, None)));
+    // probes of other tests aside
+    scene3d::each(|p| {
+        let skip = p.pick_only() || p.key().starts_with("test_") || bodies::NO_BODY.iter().any(|n| n.0 == p.key());
+        assert!(skip || drew.contains(p.key()), "3D provider {} has no element in this test", p.key());
+    });
+}
+
+/// Bodies the scene draws on every level, or both as a body and from its table, come once.
+#[test]
+fn a_linked_body_is_not_doubled() {
+    for table in ["solid", "mesh", "mass"] {
+        let mut c = crate::elem::matrix::ctx(table);
+        assert!(c.ed.levels().len() > 1);
+        let d = load::build(take(&mut c.ed)).unwrap();
+        let e = d.elems.iter().find(|e| e.kind == table && e.id == c.id).unwrap();
+        let mut tris: Vec<_> = e
+            .body
+            .tri
+            .iter()
+            .map(|t| {
+                let mut t = t.map(|i| e.body.pos[i as usize].map(|v| (v * 1e4).round() as i64));
+                t.sort();
+                t
+            })
+            .collect();
+        let n = tris.len();
+        tris.sort();
+        tris.dedup();
+        assert_eq!(tris.len(), n, "{table} has triangles twice");
+    }
+}
+
+/// A linked stair through a wall of the project is a clash, and the list says which kinds of the
+/// link its clashes come from.
+#[test]
+fn a_linked_stair_clashes_and_the_list_names_its_kind() {
+    let mut c = crate::elem::matrix::ctx("stair");
+    let d = load::build(take(&mut c.ed)).unwrap();
+    let stair = d.elems.iter().find(|e| e.kind == "stair").expect("the stair of the link");
+    let end = |k: usize, f: fn(f64, f64) -> f64, from: f64| stair.body.pos.iter().map(|p| p[k]).fold(from, f);
+    let lo = [0, 1].map(|k| end(k, f64::min, f64::INFINITY));
+    let hi = [0, 1].map(|k| end(k, f64::max, f64::NEG_INFINITY));
+    let mid = [0, 1].map(|k| (lo[k] + hi[k]) / 2.0);
+    let mut ed = Editor::new_in_memory().unwrap();
+    walls(&mut ed, &[((lo[0] - 1.0, mid[1]), (hi[0] + 1.0, mid[1])), ((mid[0], lo[1] - 1.0), (mid[0], hi[1] + 1.0))]);
+    let (items, host) = clash::host_bodies_in(&mut ed, None).unwrap();
+    let rows = clash::run(&items, &host, &d.elems, &Transform::default());
+    assert!(rows.iter().any(|r| r.kind == "stair" && r.id == stair.id));
+    let a = EditorApp::new(ed, None, "test".into());
+    let t = |k: &str| a.sh.cat.t(k);
+    let text = by_kind(&rows, &t);
+    let n = rows.iter().filter(|r| r.kind == "stair").count();
+    assert!(text.contains(&format!("{} {n}", t("elem.stair.one"))), "{text}");
+    // no kind shows its code name
+    let kinds = crate::elem::FAMILIES.iter().map(|f| f.table);
+    for k in kinds.chain(["join", "freeform", "panel_system", "shell_elem", "roof_edge", "struct_rest"]) {
+        let key = bodies::label_key(k);
+        assert_ne!(t(&key), key, "{k}");
+    }
+}
+
+/// Building the bodies of a link counts its levels and stops when it is cancelled.
+#[test]
+fn building_a_link_counts_levels_and_stops() {
+    let dir = tmp("steps");
+    let src = dir.join("a.ifc");
+    ifc_source(&src, &[((0.0, 0.0), (5.0, 0.0))]);
+    let cancel = Arc::new(AtomicBool::new(false));
+    let mut seen = vec![];
+    let d = load::load(&src, "ifc", None, None, &cancel, &mut |p, d, n| seen.push((p, d, n))).unwrap();
+    let n = d.levels as u64 + 1;
+    let want: Vec<_> = (0..n).map(|i| (load::Phase::Bodies, i, n)).collect();
+    assert!(seen.ends_with(&want), "{seen:?}");
+    let stop = cancel.clone();
+    let mut steps = 0;
+    let r = load::load(&src, "ifc", None, None, &cancel, &mut |p, _, _| {
+        steps += u32::from(p == load::Phase::Bodies);
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    });
+    assert!(r.is_err());
+    assert!(steps <= 1, "{steps} levels were built after the cancel");
     let _ = std::fs::remove_dir_all(&dir);
 }

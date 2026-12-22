@@ -26,6 +26,7 @@ use crate::units::{active_units, DecimalMark, Units};
 use crate::ui_kit::Tokens;
 
 pub mod bench;
+mod bodies;
 pub mod cache;
 mod clash;
 mod derive;
@@ -610,10 +611,10 @@ fn offset_fields(
 fn status_line(st: &State, l: &Link, a: &EditorApp) -> String {
     let t = |k: &str| a.sh.cat.t(k);
     if let Some(j) = st.jobs.get(&l.id) {
-        let (d, n) = j.progress;
-        return match n {
-            0 => t("links.loading"),
-            n => format!("{} {}%", t("links.loading"), d * 100 / n.max(1)),
+        return match j.progress {
+            (_, _, 0) => t("links.loading"),
+            (load::Phase::Read, d, n) => format!("{} {}%", t("links.loading"), d * 100 / n),
+            (load::Phase::Bodies, d, n) => format!("{} {d} / {n}", t("links.building")),
         };
     }
     if let Some(e) = st.errors.get(&l.id) {
@@ -631,6 +632,23 @@ fn status_line(st: &State, l: &Link, a: &EditorApp) -> String {
         (true, _) => t("links.loaded"),
         _ => t("links.not_loaded"),
     }
+}
+
+/// Link elements the clash check goes through.
+fn checked(elems: &[load::Elem]) -> usize {
+    elems.iter().filter(|e| bodies::clashes(e.kind)).count()
+}
+
+/// Clashes by the kind of the link element, most first: "Stair 12 · Wall 3".
+fn by_kind(rows: &[clash::ClashRow], t: &dyn Fn(&str) -> String) -> String {
+    let mut n: std::collections::BTreeMap<&str, usize> = Default::default();
+    for r in rows {
+        *n.entry(r.kind).or_default() += 1;
+    }
+    let mut n: Vec<_> = n.into_iter().collect();
+    n.sort_by_key(|x| std::cmp::Reverse(x.1));
+    let part = |(k, n): &(&str, usize)| format!("{} {n}", t(&bodies::label_key(k)));
+    n.iter().map(part).collect::<Vec<_>>().join(" \u{b7} ")
 }
 
 /// An empty window is a form that fits its content; a list of links is a resizable tool window.
@@ -842,8 +860,15 @@ fn window(st: &mut State, a: &EditorApp, ctx: &egui::Context) -> Vec<Act> {
                         t("links.clash.count"),
                         rows.len()
                     ));
+                    let of = st.loaded.get(lid).map_or(0, |l| checked(&l.data.elems));
+                    ui.label(a.sh.cat.tf("links.clash.scope", &[("n", &of.to_string())]));
                     if rows.is_empty() {
                         ui.weak(t("links.clash.none"));
+                    } else {
+                        ui.label(by_kind(rows, &t));
+                    }
+                    if rows.len() >= clash::LIMIT {
+                        ui.label(a.sh.cat.tf("links.clash.limit", &[("n", &clash::LIMIT.to_string())]));
                     }
                     egui::ScrollArea::vertical()
                         .max_height(220.0)
@@ -853,8 +878,8 @@ fn window(st: &mut State, a: &EditorApp, ctx: &egui::Context) -> Vec<Act> {
                                 let d = [0, 1, 2].map(|k| r.max[k] - r.min[k]);
                                 let text = format!(
                                     "{} {hid}  ↔  {} {} {}  ({:.2}×{:.2}×{:.2})",
-                                    t(&format!("links.kind.{hk}")),
-                                    t(&format!("links.kind.{}", r.kind)),
+                                    t(&bodies::label_key(hk)),
+                                    t(&bodies::label_key(r.kind)),
                                     r.id,
                                     r.guid,
                                     d[0],

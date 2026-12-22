@@ -13,6 +13,7 @@
  "links.not_loaded": "neîncărcat",
  "links.loading": "se încarcă…",
  "links.loading_all": "Se încarcă legăturile",
+ "links.building": "se construiesc elementele…",
  "links.levels": "niveluri",
  "links.elements": "elemente",
  "links.offset": "Decalaj:",
@@ -24,6 +25,8 @@
  "links.clash.running": "Se verifică coliziunile…",
  "links.clash.count": "Coliziuni",
  "links.clash.none": "Fără coliziuni",
+ "links.clash.scope": "Elemente ale legăturii verificate: {n}, de toate tipurile din legătură",
+ "links.clash.limit": "Sunt afișate doar primele {n} coliziuni",
  "links.clash.pick": "Selectați elementul din model",
  "links.clash.failed": "Verificarea coliziunilor a eșuat",
  "links.err.no_module": "Modulul .rvt nu este instalat",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Placă",
  "links.kind.room": "Încăpere",
  "links.kind.mesh": "Element",
- "links.kind.join": "Îmbinare de pereți"
+ "links.kind.join": "Îmbinare de pereți",
+ "links.kind.panel_system": "Sistem de panouri",
+ "links.kind.shell_elem": "Înveliș",
+ "links.kind.struct_rest": "Structură din oțel"
 }

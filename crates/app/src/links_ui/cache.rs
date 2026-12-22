@@ -22,7 +22,7 @@ use sha2::{Digest, Sha256};
 use super::load::{Elem, LinkWall};
 
 /// Version of the import + derive pipeline written into the cache; bump when its output changes.
-pub const IMPORTER: u32 = 3;
+pub const IMPORTER: u32 = 4;
 /// Default size limit of one cache folder, MB (`DDC_LINK_CACHE_MB` overrides).
 pub const LIMIT_MB: u64 = 20 * 1024;
 /// Unfinished files older than this are left-overs of a crash.

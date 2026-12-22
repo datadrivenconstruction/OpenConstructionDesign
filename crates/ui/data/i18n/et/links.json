@@ -13,6 +13,7 @@
  "links.not_loaded": "pole laetud",
  "links.loading": "laadimine…",
  "links.loading_all": "Linkide laadimine",
+ "links.building": "elementide loomine…",
  "links.levels": "tasandit",
  "links.elements": "elementi",
  "links.offset": "Nihe:",
@@ -24,6 +25,8 @@
  "links.clash.running": "Kontrollin kokkupõrkeid…",
  "links.clash.count": "Kokkupõrked",
  "links.clash.none": "Kokkupõrkeid pole",
+ "links.clash.scope": "Kontrollitud lingi elemente: {n}, kõik lingi elemendiliigid",
+ "links.clash.limit": "Kuvatakse ainult esimesed {n} kokkupõrget",
  "links.clash.pick": "Vali mudeli element",
  "links.clash.failed": "Kokkupõrgete kontroll ebaõnnestus",
  "links.err.no_module": ".rvt-moodul pole paigaldatud",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Põrand",
  "links.kind.room": "Ruum",
  "links.kind.mesh": "Element",
- "links.kind.join": "Seinaühendus"
+ "links.kind.join": "Seinaühendus",
+ "links.kind.panel_system": "Paneelisüsteem",
+ "links.kind.shell_elem": "Koorik",
+ "links.kind.struct_rest": "Teraskonstruktsioon"
 }

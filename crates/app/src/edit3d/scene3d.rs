@@ -261,6 +261,25 @@ pub fn provided(key: &str) -> bool {
     EXTRA.read().is_ok_and(|v| v.iter().any(|p| p.key() == key))
 }
 
+/// Connects the element bodies built by other modules; one connected already stays. The single
+/// list for the app and for work without it (link loads): a new module goes here.
+pub fn connect() {
+    let own: [(&str, fn()); 7] = [
+        ("struct_rest", super::struct3d::register),
+        ("ramp", super::ramp3d::register),
+        ("solid", crate::solid_edit3d::install),
+        ("freeform", crate::freeform_edit3d::install),
+        ("panel_system", crate::panel_system_edit3d::install),
+        ("shell_elem", crate::shell_elem_edit3d::install),
+        ("roof_edge", crate::roof_edge_scene::register),
+    ];
+    for (key, f) in own {
+        if !provided(key) {
+            f();
+        }
+    }
+}
+
 /// Iterate providers: registered ones, then the built-in ones that were not replaced.
 pub fn each(mut f: impl FnMut(&dyn SceneProvider)) {
     let extra: Vec<Arc<dyn SceneProvider>> = EXTRA.read().map(|v| v.clone()).unwrap_or_default();

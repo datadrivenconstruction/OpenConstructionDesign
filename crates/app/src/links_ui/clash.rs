@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Clashes of host elements with link elements (a standalone simple check; the general
-//! clash tool is separate). Host bodies are the 3D meshes of all levels (like `scene_all`),
+//! clash tool is separate). Host bodies are every element of the project (`bodies`, as for links),
 //! built from a model copy off the UI thread together with the `ddc_model::links::clash` check,
 //! with the shared task card; the editor (level, selection, revision) is not touched.
 
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use ddc_io::job::Progress;
@@ -13,7 +12,7 @@ use ddc_io::job::Progress;
 use ddc_model::links::{clash, Body, Transform};
 use ddc_model::Model;
 
-use super::derive::{append, body_in_host};
+use super::derive::body_in_host;
 use super::load::Elem;
 use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
@@ -49,49 +48,22 @@ pub fn host_bodies_in(
     ed: &mut Editor,
     ctl: Option<&Progress>,
 ) -> Result<(Vec<(Sel, i64)>, Vec<Body>), ddc_model::Error> {
-    ed.underlay_on = false;
-    ed.reload()?;
-    let mut items: Vec<(Sel, i64)> = vec![];
-    let mut bodies: Vec<Body> = vec![];
-    let mut at: HashMap<Sel, usize> = HashMap::new();
-    let levels = ed.levels();
-    if let Some(c) = ctl {
-        c.set_total(levels.len() as u64);
-    }
-    for (lv, name, _) in levels {
-        if let Some(c) = ctl {
-            if c.is_cancelled() {
-                return Err(ddc_model::Error::Invalid(crate::jobs::CANCELLED.into()));
-            }
-            c.set_detail(&name);
-        }
-        ed.level = lv;
-        if ed.reload().is_ok() {
-            let z = ed.elevation;
-            at.clear();
-            for m in ed.scene().meshes {
-                let Some(s) = ed.sel_of_element(m.element) else {
-                    continue;
-                };
-                let i = *at.entry(s).or_insert_with(|| {
-                    items.push((s, lv));
-                    bodies.push(Body::default());
-                    bodies.len() - 1
-                });
-                append(&mut bodies[i], &m, z);
-            }
-        }
-        if let Some(c) = ctl {
-            c.add(1);
-        }
-    }
-    Ok((items, bodies))
+    let all = super::bodies::collect(ed, &mut |done, total, name| {
+        ctl.is_none_or(|c| {
+            c.set_total(total);
+            c.set(done);
+            c.set_detail(name);
+            !c.is_cancelled()
+        })
+    })?;
+    let own = all.into_iter().filter(|i| super::bodies::clashes(i.kind));
+    Ok(own.filter_map(|i| Some(((i.sel()?, i.level), i.body))).unzip())
 }
 
 /// Host x link pairs (link elements are moved into the host world by placement `xf`).
 pub fn run(items: &[(Sel, i64)], host: &[Body], elems: &[Elem], xf: &Transform) -> Vec<ClashRow> {
     let idx: Vec<usize> = (0..elems.len())
-        .filter(|&i| elems[i].kind != "join")
+        .filter(|&i| super::bodies::clashes(elems[i].kind))
         .collect();
     let lb: Vec<Body> = idx
         .iter()
