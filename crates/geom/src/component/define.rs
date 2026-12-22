@@ -1088,7 +1088,9 @@ pub fn sweep_limits(f: &Family, base: &[(String, Value)]) -> Vec<SweepRow> {
     f.limits
         .iter()
         .filter(|l| f.param(&l.param).is_some_and(|p| p.formula.is_none()))
-        .filter_map(|l| {
+        .enumerate()
+        .filter_map(|(k, l)| {
+            crate::cancel::stage("limits", k, f.limits.len());
             let (from, to) = (l.min?, l.max?);
             // integers step by whole numbers so every count in the range is tried
             let steps = match f.param(&l.param).map(|p| p.kind) {
@@ -1176,6 +1178,40 @@ fn check_ports(d: &FamilyDef, f: &Family, paths: &[String], vals: &[(String, Val
 /// Validates and lowers a definition: text parses, every type builds, every test builds,
 /// and every connector sits on the body of every type.
 pub fn define(d: &FamilyDef) -> Result<Accepted, Rejection> {
+    // a draft is read again with every later step on it, and a changed one brings its nested
+    // definitions back unchanged
+    let text = format!("{d:?}");
+    if let Some((a, checks)) = accepted(|v| v.iter().find(|x| x.0 == text).map(|x| (x.1.clone(), x.2))) {
+        if !crate::cancel::passed(checks) {
+            return Ok(a);
+        }
+    }
+    let from = crate::cancel::checks();
+    let a = define_new(d)?;
+    if !crate::cancel::requested() {
+        let checks = crate::cancel::checks().saturating_sub(from);
+        accepted(|v| {
+            v.retain(|x| x.0 != text);
+            v.push_back((text, a.clone(), checks));
+            if v.len() > ACCEPTED_KEPT {
+                v.pop_front();
+            }
+        });
+    }
+    Ok(a)
+}
+
+/// Accepted definitions kept, the newest last.
+const ACCEPTED_KEPT: usize = 24;
+
+type Kept = std::collections::VecDeque<(String, Accepted, u64)>;
+
+fn accepted<R>(f: impl FnOnce(&mut Kept) -> R) -> R {
+    static KEPT: std::sync::Mutex<Kept> = std::sync::Mutex::new(Kept::new());
+    f(&mut KEPT.lock().unwrap_or_else(|p| p.into_inner()))
+}
+
+fn define_new(d: &FamilyDef) -> Result<Accepted, Rejection> {
     let lines = d.lines()?;
     // each nested definition passes on its own first, so its refusals point inside it
     for (i, c) in d.families.iter().enumerate() {
@@ -1185,6 +1221,7 @@ pub fn define(d: &FamilyDef) -> Result<Accepted, Rejection> {
     let text: String = lines.iter().map(|l| format!("{}\n", l.0)).collect();
     let f = Family::parse(&text).map_err(|e| reject(d, &paths, &e))?;
     for (i, t) in f.types.iter().enumerate() {
+        crate::cancel::stage("types", i, f.types.len());
         if let Some(e) = flex::try_check(&f, &t.values, &[]).failure {
             let mut r = reject_failure(d, &f, &paths, &e);
             r.msg = format!("type {}: {}", t.name, r.msg);
@@ -1201,7 +1238,8 @@ pub fn define(d: &FamilyDef) -> Result<Accepted, Rejection> {
         }
         check_ports(d, &f, &paths, &[], "defaults")?;
     }
-    for t in &f.types {
+    for (i, t) in f.types.iter().enumerate() {
+        crate::cancel::stage("connectors", i, f.types.len());
         check_ports(d, &f, &paths, &t.values, &format!("type {}", t.name))?;
     }
     let mut trials = vec![];

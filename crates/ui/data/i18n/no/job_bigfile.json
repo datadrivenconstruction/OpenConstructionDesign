@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "proxy-objekter",
  "job.dxf.kind.others": "andre enheter",
  "job.title.export": "Eksport",
- "job.stage.ai_tool": "Kjører et assistentverktøy"
+ "job.stage.ai_tool": "Kjører et assistentverktøy",
+ "ai.stage.family_types": "kontrollerer typene",
+ "ai.stage.family_connectors": "kontrollerer tilkoblingene",
+ "ai.stage.family_tests": "kjører testene",
+ "ai.stage.family_limits": "prøver grensene"
 }

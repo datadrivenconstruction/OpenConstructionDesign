@@ -84,6 +84,33 @@ thread_local! {
     static TRIP_AT: Cell<Option<u64>> = const { Cell::new(None) };
 }
 
+type Listener = std::rc::Rc<dyn Fn(&'static str, usize, usize)>;
+
+thread_local! {
+    static LISTENER: RefCell<Option<Listener>> = const { RefCell::new(None) };
+}
+
+/// Runs `f` with `on` told of every stage of long work on this thread ([`stage`]).
+pub fn listen<R>(on: impl Fn(&'static str, usize, usize) + 'static, f: impl FnOnce() -> R) -> R {
+    struct Restore(Option<Listener>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let prev = self.0.take();
+            LISTENER.with(|c| *c.borrow_mut() = prev);
+        }
+    }
+    let _restore = Restore(LISTENER.with(|c| c.borrow_mut().replace(std::rc::Rc::new(on))));
+    f()
+}
+
+/// The work here is at `done` of `total` of the stage `name`.
+pub fn stage(name: &'static str, done: usize, total: usize) {
+    let on = LISTENER.with(|c| c.borrow().clone());
+    if let Some(on) = on {
+        on(name, done, total);
+    }
+}
+
 /// Runs `f` with `t` as this thread's token; the previous token comes back afterwards.
 pub fn scope<R>(t: &Token, f: impl FnOnce() -> R) -> R {
     under(Some(t.clone()), f)

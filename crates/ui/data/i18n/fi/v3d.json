@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Hehku kiiltojen ympärillä",
  "v3d.render.quality": "Laatu",
  "v3d.render.fast": "Nopea",
- "v3d.render.high": "Korkea"
+ "v3d.render.high": "Korkea",
+ "v3d.vg.ports": "Liittimet",
+ "v3d.vg.ports.tip": "Mihin laitteet liittyvät: suunta, koko ja järjestelmä. Näkyvät valinnalle ja Järjestelmät-välilehdellä kaikille laitteille."
 }

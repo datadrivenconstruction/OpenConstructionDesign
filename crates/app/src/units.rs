@@ -579,9 +579,58 @@ pub fn fmt_area_lang(m2: f64, u: Units, d: usize, small_in2: bool, lang: Lang) -
     }
 }
 
-/// Volume in system `u`: "1,234 m³" (unit localized) / "43.570 ft³".
+/// Volume in system `u`: "1,234 m³" (unit localized) / "43.570 ft³"; a small one as [`fmt_volume_auto`].
 pub fn fmt_volume_in(m3: f64, u: Units) -> String {
-    fmt_volume_lang(m3, u, precision().1, crate::ui_lang())
+    fmt_volume_auto(m3, u, precision().1, crate::ui_lang())
+}
+
+/// Units below m³ / ft³: factor from m³, the smallest magnitude shown in it, name.
+const SMALL_METRIC: [(f64, f64, &str); 3] =
+    [(1e3, 1.0, "unit_fmt.unit.l"), (1e6, 0.1, "unit_fmt.unit.cm3"), (1e9, 0.0, "unit_fmt.unit.mm3")];
+
+/// The volume keeps two or more digits in m³ (ft³) at `d` decimals.
+fn whole_unit_holds(m3: f64, u: Units, d: usize) -> bool {
+    volume_in_units(m3.abs(), u) >= 10f64.powi(1 - d as i32).min(1.0)
+}
+
+/// Decimals that leave `v` three digits: 95.5, 9.55, 0.955.
+fn three_digits(v: f64) -> usize {
+    (2 - v.abs().max(1e-3).log10().floor() as i32).clamp(0, MAX_DECIMALS as i32) as usize
+}
+
+/// Volume with `d` decimals, and one that they would round away in the next smaller unit that
+/// holds it: "0.250 m³", "8.20 L", "95.5 cm³", "40.0 mm³" / "0.250 ft³", "5.83 in³".
+pub fn fmt_volume_auto(m3: f64, u: Units, d: usize, lang: Lang) -> String {
+    match small_volume(m3, u, d, lang) {
+        None => fmt_volume_lang(m3, u, d, lang),
+        Some((v, d, unit)) if u == Units::Metric => format!("{}\u{a0}{unit}", fmt_num_lang(v, d, lang)),
+        Some((v, d, unit)) => format!("{}\u{a0}{unit}", fmt_num_en(v, d)),
+    }
+}
+
+/// A volume that `d` decimals of m³ (ft³) would round away: its value, decimals and unit name.
+pub fn small_volume(m3: f64, u: Units, d: usize, lang: Lang) -> Option<(f64, usize, &'static str)> {
+    if m3.abs() < 1e-15 || !m3.is_finite() || whole_unit_holds(m3, u, d) {
+        return None;
+    }
+    let (v, unit) = match u {
+        Units::Metric => SMALL_METRIC
+            .iter()
+            .map(|(k, least, key)| (m3 * k, *least, *key))
+            .find(|(v, least, _)| v.abs() >= *least)
+            .map(|(v, _, key)| (v, crate::tr_str_in(lang, key)))?,
+        Units::Imperial => (m3 / (IN2 * INCH), "in³"),
+    };
+    Some((v, three_digits(v), unit))
+}
+
+/// Decimals a volume column needs so that `m3` keeps three digits in its m³ (ft³).
+pub fn volume_places(m3: f64, u: Units, d: usize) -> usize {
+    let v = volume_in_units(m3, u);
+    if v.abs() < 1e-15 || !v.is_finite() || whole_unit_holds(m3, u, d) {
+        return d;
+    }
+    ((2.0 - v.abs().log10().floor()) as usize).clamp(d, 12)
 }
 
 /// Volume with `d` decimals and the unit name in an explicit language.
@@ -836,6 +885,30 @@ fn one_rule_per_quantity_with_locale_separators() {
     assert_eq!(fmt_percent_lang(2.0, Lang::Ru), "2,0\u{a0}%");
     assert_eq!(fmt_percent_lang(2.0, Lang::En), "2.0\u{a0}%");
     assert_eq!(fmt_volume_lang(-0.0001, m, 3, Lang::Ru), "0,000\u{a0}\u{43c}³");
+}
+
+#[cfg(test)]
+#[test]
+fn a_small_volume_takes_the_unit_that_holds_it() {
+    let m = Units::Metric;
+    let en = |v: f64, d: usize| fmt_volume_auto(v, m, d, Lang::En).replace('\u{a0}', " ");
+    assert_eq!(en(95.5e-6, 3), "95.5 cm³");
+    assert_eq!(en(1.1278e-3, 3), "1.13 L");
+    assert_eq!(en(8.2e-3, 3), "8.20 L");
+    assert_eq!(en(40e-9, 3), "40.0 mm³");
+    assert_eq!(en(-95.5e-6, 3), "-95.5 cm³");
+    // nothing changes where the project's decimals hold the value, and zero stays zero
+    assert_eq!(en(0.25, 3), "0.250 m³");
+    assert_eq!(en(0.01, 3), "0.010 m³");
+    assert_eq!(en(0.0, 3), "0.000 m³");
+    assert_eq!(en(1.0, 0), "1 m³");
+    // the decimals of the project decide where the smaller unit starts
+    assert_eq!(en(0.3, 0), "300 L");
+    assert_eq!(en(95.7e-6, 6), "0.000096 m³");
+    assert_eq!(fmt_volume_auto(95.5e-6, m, 3, Lang::De), "95,5\u{a0}cm³");
+    assert_eq!(fmt_volume_auto(95.5e-6, Units::Imperial, 3, Lang::En), "5.83\u{a0}in³");
+    assert_eq!(volume_places(95.5e-6, m, 3), 7);
+    assert_eq!((volume_places(0.25, m, 3), volume_places(0.0, m, 3)), (3, 3));
 }
 
 #[cfg(test)]

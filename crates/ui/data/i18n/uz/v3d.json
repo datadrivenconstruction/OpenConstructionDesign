@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Yaltiroqlar atrofidagi nur",
  "v3d.render.quality": "Sifat",
  "v3d.render.fast": "Tez",
- "v3d.render.high": "Yuqori"
+ "v3d.render.high": "Yuqori",
+ "v3d.vg.ports": "Ulagichlar",
+ "v3d.vg.ports.tip": "Jihoz qayerda ulanadi: yo'nalish, o'lcham va tizim. Tanlangani uchun, «Tizimlar» yorlig'ida esa barcha jihozlar uchun ko'rsatiladi."
 }

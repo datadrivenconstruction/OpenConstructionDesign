@@ -229,6 +229,8 @@ mod tests {
         let cat = Catalog::new(Lang::En);
         let m = stats_text(&cat, 0.125, 3, Units::Metric, false);
         assert!(m.contains("0.125") && m.contains('\u{b3}') && m.contains('3'), "{m}");
+        let small = stats_text(&cat, 95.5e-6, 3, Units::Metric, false);
+        assert!(small.contains("95.5\u{a0}cm\u{b3}"), "{small}");
         let i = stats_text(&cat, 0.125, 3, Units::Imperial, false);
         assert!(i.contains("ft"), "{i}");
         let ru = stats_text(&Catalog::new(Lang::Ru), 0.125, 3, Units::Metric, true);

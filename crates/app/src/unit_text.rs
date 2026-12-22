@@ -4,7 +4,7 @@
 //! Thin wrappers over the `units` `*_lang` formatters, which already pick the Russian or the
 //! English separators and unit symbols.
 
-use crate::units::{display_length_lang, fmt_area_in_lang, fmt_volume_lang, Units};
+use crate::units::{display_length_lang, fmt_area_in_lang, fmt_volume_auto, Units};
 
 /// Length with its unit: «6 000 mm in Russian form» / `6,000 mm` / feet-inches.
 // display_length_lang already writes the English style; a second pass made 6,000 into 6.000
@@ -17,9 +17,9 @@ pub fn area(m2: f64, ru: bool, u: Units) -> String {
     fmt_area_in_lang(m2, u, crate::units::lang_of(ru))
 }
 
-/// Volume with its unit: «1,234 m3 in Russian form» / `1.234 m³` / `ft³`.
+/// Volume with its unit: «1,234 m3 in Russian form» / `1.234 m³` / `ft³`; a small one in L, cm³ or in³.
 pub fn vol(m3: f64, ru: bool, u: Units) -> String {
-    fmt_volume_lang(m3, u, crate::units::precision().1, crate::units::lang_of(ru))
+    fmt_volume_auto(m3, u, crate::units::precision().1, crate::units::lang_of(ru))
 }
 
 /// The UI language for the `*_ui` helpers: any of the locales, so a German panel shows
@@ -35,7 +35,7 @@ pub fn area_ui(m2: f64) -> String {
 
 /// Volume in the active project units and the current UI language.
 pub fn vol_ui(m3: f64) -> String {
-    fmt_volume_lang(m3, crate::units::active_units(), crate::units::precision().1, ui_lang())
+    fmt_volume_auto(m3, crate::units::active_units(), crate::units::precision().1, ui_lang())
 }
 
 /// One decimal count for a block that lists areas and volumes together: the finer of the two
@@ -61,7 +61,7 @@ fn area_d(m2: f64, d: usize, lang: impl crate::doc_lang::AsLang, u: Units) -> St
 }
 
 fn vol_d(m3: f64, d: usize, lang: impl crate::doc_lang::AsLang, u: Units) -> String {
-    fmt_volume_lang(m3, u, d, lang.lang())
+    fmt_volume_auto(m3, u, d, lang.lang())
 }
 
 /// A summed length (members, runs) with `d` decimals: metres, or feet in an imperial project.

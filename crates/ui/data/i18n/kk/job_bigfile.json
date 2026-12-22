@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "прокси объектілер",
  "job.dxf.kind.others": "басқа объектілер",
  "job.title.export": "Экспорт",
- "job.stage.ai_tool": "Көмекші құралы орындалуда"
+ "job.stage.ai_tool": "Көмекші құралы орындалуда",
+ "ai.stage.family_types": "типтерді тексеру",
+ "ai.stage.family_connectors": "қосқыштарды тексеру",
+ "ai.stage.family_tests": "сынақтарды орындау",
+ "ai.stage.family_limits": "шектерді байқап көру"
 }

@@ -1,5 +1,8 @@
 {
  "unit_fmt.unit.m2": "m²",
+ "unit_fmt.unit.l": "l",
+ "unit_fmt.unit.cm3": "cm³",
+ "unit_fmt.unit.mm3": "mm³",
  "unit_fmt.unit.m3": "m³",
  "unit_fmt.unit.mm": "mm",
  "unit_fmt.units.empty": "boş giriş",

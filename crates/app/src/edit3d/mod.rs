@@ -26,6 +26,7 @@ pub mod paint;
 pub mod pick;
 pub mod plane;
 pub mod plan_route;
+mod ports;
 pub mod ramp3d;
 mod room3d;
 pub mod scene3d;
@@ -967,6 +968,8 @@ impl Edit3d {
                 }
             }
         }
+
+        ports::show(&painter, view, ed, &cam, self.tool, bodies, pointer, self.drag.is_some(), self.ru);
 
         // ---- grips ----
         let mut over_handle = false;

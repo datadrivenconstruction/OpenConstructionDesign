@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "прокси объект",
  "job.dxf.kind.others": "бусад объект",
  "job.title.export": "Экспорт",
- "job.stage.ai_tool": "Туслахын хэрэгсэл ажиллаж байна"
+ "job.stage.ai_tool": "Туслахын хэрэгсэл ажиллаж байна",
+ "ai.stage.family_types": "төрлүүдийг шалгаж байна",
+ "ai.stage.family_connectors": "холбогчдыг шалгаж байна",
+ "ai.stage.family_tests": "туршилтуудыг ажиллуулж байна",
+ "ai.stage.family_limits": "хязгааруудыг туршиж байна"
 }

@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Glöd kring högdagrar",
  "v3d.render.quality": "Kvalitet",
  "v3d.render.fast": "Snabb",
- "v3d.render.high": "Hög"
+ "v3d.render.high": "Hög",
+ "v3d.vg.ports": "Anslutningar",
+ "v3d.vg.ports.tip": "Var utrustningen ansluts: riktning, storlek och system. Visas för markeringen och på fliken System för all utrustning."
 }

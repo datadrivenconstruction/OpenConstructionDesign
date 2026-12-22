@@ -26,5 +26,6 @@
  "v3d.status.loading": "Chargement de la géométrie : une partie du modèle n’est pas encore à l’écran",
  "v3d.status.coarse": "Formes simplifiées : {v} ; le maillage exact n’est pas en mémoire",
  "v3d.status.index": "Index de sélection en construction : pas de survol pour l’instant, les clics recherchent partout",
- "v3d.status.refining": "Affinage de la vue : {v} restants"
+ "v3d.status.refining": "Affinage de la vue : {v} restants",
+ "v3d.status.families": "Familles dessinées plus simplement : {v} ; au-delà de la limite de triangles, les exports gardent tous les détails"
 }

@@ -997,9 +997,18 @@ fn field_decimals(k: Kind, imperial: bool) -> usize {
     }
 }
 
-/// Volume cell of a built part: cubic metres with locale separators.
+/// Volume cell of a built part in the project units, a small one in L, cm³ or in³.
 pub fn volume_cell(v: f64, nf: NumberFormat) -> (String, &'static str) {
-    (fmt_num(v, 5, nf), "m\u{b3}")
+    use crate::units::{active_units, precision, small_volume, volume_in_units, Units};
+    let (u, lang) = (active_units(), crate::ui_lang());
+    if let Some((x, d, unit)) = small_volume(v, u, precision().1, lang) {
+        return (fmt_num(x, d, nf), unit);
+    }
+    let unit = match u {
+        Units::Metric => crate::tr_str_in(lang, "unit_fmt.unit.m3"),
+        Units::Imperial => "ft\u{b3}",
+    };
+    (fmt_num(volume_in_units(v, u), 5, nf), unit)
 }
 
 /// Number and unit joined for a sentence.
@@ -2120,6 +2129,8 @@ mod tests {
         assert_eq!(volume_cell(0.125, NumberFormat::RU), ("0,125".into(), "m\u{b3}"));
         assert_eq!(volume_cell(1234.5, NumberFormat::RU).0, "1\u{a0}234,5");
         assert_eq!(volume_cell(0.0, NumberFormat::EN).0, "0");
+        assert_eq!(volume_cell(95.5e-6, NumberFormat::EN).0, "95.5");
+        assert_eq!(volume_cell(1.13e-3, NumberFormat::RU).0, "1,13");
         assert_eq!(num_parts(Kind::Length, &Value::Num(0.6), false, NumberFormat::RU).0, "600");
         assert_eq!(num_parts(Kind::Length, &Value::Num(0.0125), false, NumberFormat::RU).0, "12,5");
         assert_eq!(with_unit("12", "mm"), "12 mm");

@@ -79,5 +79,7 @@
  "v3d.render.bloom": "高光周围的辉光",
  "v3d.render.quality": "质量",
  "v3d.render.fast": "快速",
- "v3d.render.high": "高"
+ "v3d.render.high": "高",
+ "v3d.vg.ports": "接口",
+ "v3d.vg.ports.tip": "设备的连接位置：方向、尺寸和系统。为所选设备显示，在“系统”选项卡中为所有设备显示。"
 }

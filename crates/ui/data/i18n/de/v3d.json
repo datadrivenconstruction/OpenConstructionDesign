@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Leuchten um Glanzlichter",
  "v3d.render.quality": "Qualität",
  "v3d.render.fast": "Schnell",
- "v3d.render.high": "Hoch"
+ "v3d.render.high": "Hoch",
+ "v3d.vg.ports": "Anschlüsse",
+ "v3d.vg.ports.tip": "Wo Geräte anschließen: Richtung, Größe und System. Für die Auswahl sichtbar, im Register Systeme für alle Geräte."
 }

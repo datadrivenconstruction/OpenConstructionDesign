@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "proxy objekty",
  "job.dxf.kind.others": "ostatní entity",
  "job.title.export": "Export",
- "job.stage.ai_tool": "Spouští se nástroj asistenta"
+ "job.stage.ai_tool": "Spouští se nástroj asistenta",
+ "ai.stage.family_types": "kontrola typů",
+ "ai.stage.family_connectors": "kontrola připojení",
+ "ai.stage.family_tests": "běží testy",
+ "ai.stage.family_limits": "zkouška mezních hodnot"
 }

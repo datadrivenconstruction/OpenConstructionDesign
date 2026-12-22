@@ -33,7 +33,6 @@ use crate::predicates::orient3d;
 use bvh::Bvh;
 use num::{orient2, sgn, Lin, Store, P};
 use tri2::{SplitError, Tri2};
-#[cfg(test)]
 pub(crate) use tri2::LEGALIZE;
 
 /// Face pairs (faces of a times faces of b) from which `csg_check::checked_boolean` and the

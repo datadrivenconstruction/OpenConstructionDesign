@@ -226,6 +226,11 @@ impl Big {
         }
     }
 
+    /// Families the 3D view draws at a coarser level than asked: over the triangle limit.
+    pub fn simplified(&self) -> &[String] {
+        self.comp_src.as_ref().map_or(&[], |s| &s.simplified)
+    }
+
     /// The next scene builds the architecture anew, not only places it.
     pub(crate) fn arch_due(&self, ed: &Editor) -> bool {
         let Some(h) = self.head else { return true };

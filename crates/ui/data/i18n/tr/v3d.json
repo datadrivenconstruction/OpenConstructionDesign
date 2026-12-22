@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Parlak noktalarda ışıma",
  "v3d.render.quality": "Kalite",
  "v3d.render.fast": "Hızlı",
- "v3d.render.high": "Yüksek"
+ "v3d.render.high": "Yüksek",
+ "v3d.vg.ports": "Bağlantı noktaları",
+ "v3d.vg.ports.tip": "Ekipmanın nereye bağlandığı: yön, boyut ve sistem. Seçim için, Sistemler sekmesinde ise tüm ekipman için gösterilir."
 }

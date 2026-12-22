@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Glow around highlights",
  "v3d.render.quality": "Quality",
  "v3d.render.fast": "Fast",
- "v3d.render.high": "High"
+ "v3d.render.high": "High",
+ "v3d.vg.ports": "Connectors",
+ "v3d.vg.ports.tip": "Where equipment connects: direction, size and system. Shown for the selection, and for all equipment on the Systems tab."
 }

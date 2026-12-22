@@ -26,5 +26,6 @@
  "v3d.status.loading": "Načítání geometrie: část modelu zatím není na obrazovce",
  "v3d.status.coarse": "Zjednodušené tvary: {v}: přesná síť není v paměti",
  "v3d.status.index": "Index výběru se sestavuje: zatím žádné zvýraznění, kliknutí hledá ve všem",
- "v3d.status.refining": "Zpřesňování pohledu: zbývá {v}"
+ "v3d.status.refining": "Zpřesňování pohledu: zbývá {v}",
+ "v3d.status.families": "Zjednodušeně kreslené rodiny: {v}: nad limitem trojúhelníků, exporty zachovají všechny detaily"
 }

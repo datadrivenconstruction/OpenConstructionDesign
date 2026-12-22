@@ -621,7 +621,7 @@ fn cost_estimate(c: &mut Core, wanted: &std::collections::HashSet<(&'static str,
     let missing: Vec<J> = est
         .gaps
         .iter()
-        .map(|g| json!({"material": fmt::text(&g.material), "layers": g.layers, "area_m2": fmt::num(g.area_m2), "volume_m3": fmt::num(g.volume_m3)}))
+        .map(|g| json!({"material": fmt::text(&g.material), "layers": g.layers, "area_m2": fmt::qty(g.area_m2), "volume_m3": fmt::qty(g.volume_m3)}))
         .collect();
     let mut by: BTreeMap<String, (f64, f64, String)> = BTreeMap::new();
     for l in &est.lines {
@@ -1317,7 +1317,7 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let list: Vec<J> = items
         .iter()
         .map(|(k, s)| {
-            let mut j = json!({"key": k, "count": s.count, "volume": fmt::num(s.volume), "area": fmt::num(s.area)});
+            let mut j = json!({"key": k, "count": s.count, "volume": fmt::qty(s.volume), "area": fmt::qty(s.area)});
             // only where something has a length: keeps door and room groups as short as before
             if s.length > 0.0 {
                 j["length"] = fmt::num(s.length);
@@ -1327,7 +1327,7 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
             }
             // net of screed, insulation and finishes: what the concrete order is measured by
             if s.concrete > 0.0 {
-                j["concrete_volume"] = fmt::num(s.concrete);
+                j["concrete_volume"] = fmt::qty(s.concrete);
             }
             j
         })
@@ -2003,7 +2003,7 @@ fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let list: Vec<J> = hits
         .iter()
         .take(MAX_FINDINGS)
-        .map(|h| json!({"a": el_text(&h.a), "b": el_text(&h.b), "volume": fmt::num(h.volume), "depth": fmt::num(clash_side_len(h, f64::min)), "length": fmt::num(clash_side_len(h, f64::max)), "touch": h.volume <= 1e-9, "level": h.level, "at": [fmt::num((h.lo[0] + h.hi[0]) / 2.0), fmt::num((h.lo[1] + h.hi[1]) / 2.0), fmt::num((h.lo[2] + h.hi[2]) / 2.0)]}))
+        .map(|h| json!({"a": el_text(&h.a), "b": el_text(&h.b), "volume": fmt::qty(h.volume), "depth": fmt::num(clash_side_len(h, f64::min)), "length": fmt::num(clash_side_len(h, f64::max)), "touch": h.volume <= 1e-9, "level": h.level, "at": [fmt::num((h.lo[0] + h.hi[0]) / 2.0), fmt::num((h.lo[1] + h.hi[1]) / 2.0), fmt::num((h.lo[2] + h.hi[2]) / 2.0)]}))
         .collect();
     let mut o = out(c);
     o.put("total", &json!(hits.len()));

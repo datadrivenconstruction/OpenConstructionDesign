@@ -21,8 +21,8 @@ use crate::opening_tool::Kind as OpKind;
 use crate::expr_field::Scope;
 use crate::units::{
     area_in_units, edit_length, fmt_fixed, fmt_num, fmt_num_en, parse_edit_length,
-    parse_edit_length_lang, precision, ui_decimal_mark, volume_in_units, DecimalMark, InputError,
-    NumError, Units,
+    parse_edit_length_lang, precision, small_volume, ui_decimal_mark, volume_in_units, volume_places,
+    DecimalMark, InputError, NumError, Units,
 };
 use crate::doc_lang::AsLang;
 use ddc_ui::i18n::Lang;
@@ -694,6 +694,10 @@ pub fn fmt(v: &Val, k: Kind, u: Units) -> String {
             Kind::Int => fmt_fixed(*x, 0),
             Kind::Len => edit_length(*x, u),
             Kind::Area if u == Units::Imperial => fmt_num_en(area_in_units(*x, u), precision().0),
+            // one that the column's decimals would show as zero carries its own unit
+            Kind::Vol if small_volume(*x, u, precision().1, crate::ui_lang()).is_some() => {
+                crate::units::fmt_volume_auto(*x, u, precision().1, crate::ui_lang())
+            }
             Kind::Vol if u == Units::Imperial => fmt_num_en(volume_in_units(*x, u), precision().1),
             Kind::Area => fmt_num(*x, precision().0),
             Kind::Vol => fmt_num(*x, precision().1),
@@ -1155,7 +1159,7 @@ fn plain_cell(v: &Val, k: Kind, u: Units) -> (String, bool) {
                 Kind::Int => 0,
                 Kind::Len => 1,
                 Kind::Area => precision().0,
-                Kind::Vol => precision().1,
+                Kind::Vol => volume_places(*x, u, precision().1),
                 _ => 2,
             };
             let s = fmt_fixed(export_num(*x, k, u), d);
@@ -1347,6 +1351,17 @@ pub fn export_xlsx_keyed(
     export_book(tb, rows, cols, u, path, lines, Some(model))
 }
 
+/// Spreadsheet format of a volume column: the project's decimals, more only for a value they
+/// would show with fewer than two digits.
+fn vol_format(d: usize) -> String {
+    if d == 0 {
+        return String::new();
+    }
+    let whole = format!("0.{}", "0".repeat(d));
+    let small = 10f64.powi(1 - d as i32);
+    format!("[<{small}]{whole}{};{whole}", "#".repeat(9usize.saturating_sub(d)))
+}
+
 fn export_book(
     tb: &Table,
     rows: &[u32],
@@ -1358,7 +1373,7 @@ fn export_book(
 ) -> Result<(), String> {
     use ddc_io::xlsx::{TableCell as C, TableLine as L};
     let headers: Vec<String> = cols.iter().map(|&j| header(&tb.cols[j], u)).collect();
-    let formats: Vec<String> = cols.iter().map(|&j| rules::number_format(tb.cols[j].kind, u)).collect();
+    let formats: Vec<String> = cols.iter().map(|&j| rules::export_format(tb.cols[j].kind, u)).collect();
     let formats: Vec<&str> = formats.iter().map(String::as_str).collect();
     let cell = |v: &Val, k: Kind| match v {
         Val::N(x) => C::Num(export_num(*x, k, u)),
@@ -1529,7 +1544,7 @@ pub fn edit_text(v: &Val, k: Kind, u: Units) -> String {
     let (n, d) = match k {
         Kind::Len | Kind::Int => return plain(v),
         Kind::Area => (area_in_units(x, u), precision().0),
-        Kind::Vol => (volume_in_units(x, u), precision().1),
+        Kind::Vol => (volume_in_units(x, u), volume_places(x, u, precision().1)),
         Kind::Pct | Kind::Mass => (x, 1),
         Kind::Text | Kind::Num => (x, 2),
     };
@@ -1778,6 +1793,18 @@ mod tests {
         assert_eq!(cell_num("0.00", Kind::Area, Units::Metric, DecimalMark::Point), Ok(0.0));
         assert_eq!(cell_num("1,5", Kind::Mass, Units::Metric, DecimalMark::Point), Err(true));
         assert_eq!(cell_num("x", Kind::Num, Units::Metric, DecimalMark::Point), Err(false));
+    }
+
+    #[test]
+    fn a_small_volume_is_no_zero_in_a_cell_and_in_the_exports() {
+        crate::with_test_lang(false, || {
+            let v = Val::N(95.5e-6);
+            assert_eq!(fmt(&v, Kind::Vol, Units::Metric).replace('\u{a0}', " "), "95.5 cm³");
+            assert_eq!(fmt(&Val::N(0.25), Kind::Vol, Units::Metric), "0.250");
+            assert_eq!(edit_text(&v, Kind::Vol, Units::Metric), "0.0000955");
+        });
+        assert_eq!(vol_format(3), "[<0.01]0.000######;0.000");
+        assert_eq!(vol_format(1), "[<1]0.0########;0.0");
     }
 
     #[test]

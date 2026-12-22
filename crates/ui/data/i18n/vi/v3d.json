@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Quầng sáng quanh điểm sáng",
  "v3d.render.quality": "Chất lượng",
  "v3d.render.fast": "Nhanh",
- "v3d.render.high": "Cao"
+ "v3d.render.high": "Cao",
+ "v3d.vg.ports": "Đầu nối",
+ "v3d.vg.ports.tip": "Nơi thiết bị kết nối: hướng, kích thước và hệ thống. Hiển thị cho phần được chọn, và cho mọi thiết bị trong tab Hệ thống."
 }

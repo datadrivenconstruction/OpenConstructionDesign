@@ -716,9 +716,16 @@ fn vg_panel(v: &mut Viewport, ui: &mut egui::Ui) {
             }
         });
     ui.add_space(space::XS);
+    let (ports, tip) = (v.nav.t("v3d.vg.ports").to_owned(), v.nav.t("v3d.vg.ports.tip").to_owned());
+    let mark = v.nav.ports.then_some("check");
+    if ddc_ui::widgets::menu_item_icon(ui, &th, mark, &ports, "", ddc_ui::widgets::MenuTone::Normal, true).on_hover_text(tip).clicked() {
+        v.nav.ports = !v.nav.ports;
+    }
+    ui.add_space(space::XS);
     let reset = v.nav.t("v3d.vg.reset").to_owned();
     if ddc_ui::widgets::Button::secondary(&reset).small().show(ui, &th).clicked() {
         v.nav.rules.clear();
+        v.nav.ports = true;
     }
 }
 

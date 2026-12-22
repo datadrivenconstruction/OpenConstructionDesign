@@ -58,6 +58,17 @@ pub fn render_state_with(pick: Pick, flags: wgpu::InstanceFlags) -> Result<Rende
     })
 }
 
+/// Longest side of an image the device can hold, pixels.
+#[cfg(feature = "gui")]
+pub fn max_side(rs: &RenderState) -> u32 {
+    rs.device.limits().max_texture_dimension_2d
+}
+
+#[cfg(not(feature = "gui"))]
+pub fn max_side(rs: &RenderState) -> u32 {
+    match *rs {}
+}
+
 #[cfg(feature = "gui")]
 /// Run `frames` UI passes (layout settles), paint the last one; returns RGBA8 rows.
 /// `(w, h)` are physical pixels; `scale` is the display scale factor (points = pixels / scale),

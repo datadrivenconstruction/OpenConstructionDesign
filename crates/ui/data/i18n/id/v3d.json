@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Pendar di sekitar kilau",
  "v3d.render.quality": "Kualitas",
  "v3d.render.fast": "Cepat",
- "v3d.render.high": "Tinggi"
+ "v3d.render.high": "Tinggi",
+ "v3d.vg.ports": "Konektor",
+ "v3d.vg.ports.tip": "Tempat peralatan tersambung: arah, ukuran, dan sistem. Ditampilkan untuk pilihan, dan untuk semua peralatan di tab Sistem."
 }

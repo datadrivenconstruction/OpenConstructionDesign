@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Glød rundt høylys",
  "v3d.render.quality": "Kvalitet",
  "v3d.render.fast": "Rask",
- "v3d.render.high": "Høy"
+ "v3d.render.high": "Høy",
+ "v3d.vg.ports": "Tilkoblinger",
+ "v3d.vg.ports.tip": "Hvor utstyret kobles til: retning, størrelse og system. Vises for utvalget og på fanen Systemer for alt utstyr."
 }

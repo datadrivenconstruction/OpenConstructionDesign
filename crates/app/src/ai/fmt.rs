@@ -72,6 +72,15 @@ pub fn num(x: f64) -> J {
     }
 }
 
+/// A measured area or volume: as [`num`], but a small one keeps three digits, not a zero.
+pub fn qty(x: f64) -> J {
+    if !x.is_finite() || x.abs() >= 0.1 || x.abs() < 1e-12 {
+        return num(x);
+    }
+    let k = 10f64.powi(2 - x.abs().log10().floor() as i32);
+    json!((x * k).round() / k)
+}
+
 const COMMAND_LIKE: &[&str] = &[
     "ignore previous",
     "ignore all",

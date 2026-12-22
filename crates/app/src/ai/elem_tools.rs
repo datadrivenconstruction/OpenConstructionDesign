@@ -145,6 +145,9 @@ pub fn elem_describe(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
             o.put("network", &v);
         }
     }
+    if let (true, Ok(q)) = (f.table == "comp", m.component_quantities(id)) {
+        o.put("volume_m3", &fmt::qty(q.volume));
+    }
     o.put("edit_by_parts", &json!(matches!(f.edit_parts, Cap::Yes(_))));
     o.list("params", &params);
     if let Some(inst) = part_inst(c, f, id) {

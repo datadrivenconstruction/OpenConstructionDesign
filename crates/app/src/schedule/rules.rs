@@ -77,6 +77,15 @@ pub fn number_format(kind: Kind, u: Units) -> String {
     }
 }
 
+/// [`number_format`] as the exports write it: a volume the project's decimals would show as zero
+/// gets more of them.
+pub fn export_format(kind: Kind, u: Units) -> String {
+    match kind {
+        Kind::Vol => super::vol_format(crate::units::precision().1),
+        _ => number_format(kind, u),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

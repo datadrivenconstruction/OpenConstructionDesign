@@ -827,7 +827,7 @@ pub fn export_xlsx(
     let mut headers = vec![xlsx_in::ID_HEADER.to_string()];
     headers.extend(laid.cols.iter().map(|&j| header(&tb.cols[j], u)));
     let formats: Vec<String> = std::iter::once("0".to_string())
-        .chain(laid.cols.iter().map(|&j| super::rules::number_format(tb.cols[j].kind, u)))
+        .chain(laid.cols.iter().map(|&j| super::rules::export_format(tb.cols[j].kind, u)))
         .collect();
     let formats: Vec<&str> = formats.iter().map(String::as_str).collect();
     let cell = |x: f64, k: Kind| C::Num(super::export_num(x, k, u));

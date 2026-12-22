@@ -79,5 +79,7 @@
  "v3d.render.bloom": "זוהר סביב הברקים",
  "v3d.render.quality": "איכות",
  "v3d.render.fast": "מהירה",
- "v3d.render.high": "גבוהה"
+ "v3d.render.high": "גבוהה",
+ "v3d.vg.ports": "מחברים",
+ "v3d.vg.ports.tip": "היכן הציוד מתחבר: כיוון, גודל ומערכת. מוצגים עבור הבחירה, ובלשונית מערכות עבור כל הציוד."
 }

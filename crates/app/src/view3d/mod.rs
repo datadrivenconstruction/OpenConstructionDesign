@@ -172,6 +172,8 @@ pub const LABEL_KEYS: &[&str] = &[
     "v3d.vg.visible",
     "v3d.vg.transparency",
     "v3d.vg.reset",
+    "v3d.vg.ports",
+    "v3d.vg.ports.tip",
     "v3d.cat.wall",
     "v3d.cat.door",
     "v3d.cat.window",
@@ -269,6 +271,10 @@ pub struct Nav {
     pub north_deg: f64,
     north_rev: u64,
     pub vg_open: bool,
+    /// Connectors of the selected equipment are drawn (Graphics window).
+    pub ports: bool,
+    /// The Systems tab is open: the connectors of all equipment.
+    pub ports_all: bool,
     pub save_name: String,
     /// Saved 3D views of the model (id, name) and the revision the list was read at.
     pub saved: Vec<(i64, String)>,
@@ -319,6 +325,8 @@ impl Default for Nav {
             north_deg: 0.0,
             north_rev: u64::MAX,
             vg_open: false,
+            ports: true,
+            ports_all: false,
             save_name: String::new(),
             saved: vec![],
             saved_rev: u64::MAX,
@@ -680,6 +688,7 @@ pub fn sync(app: &mut EditorApp, rs: Option<&RenderState>, t: &crate::ui_kit::To
         app.view.nav.labels_lang = Some(lang);
     }
     app.view.nav.units = app.ed.tool.units;
+    app.view.nav.ports_all = app.sh.ribbon.tab == "systems";
     app.view.nav.loading = match app.big.view() {
         Some(j) => {
             let pct = (j.fraction * 100.0).round().clamp(0.0, 99.0) as u8;

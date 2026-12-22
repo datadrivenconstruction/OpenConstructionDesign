@@ -79,5 +79,7 @@
  "v3d.render.bloom": "Strălucire în jurul reflexelor",
  "v3d.render.quality": "Calitate",
  "v3d.render.fast": "Rapidă",
- "v3d.render.high": "Înaltă"
+ "v3d.render.high": "Înaltă",
+ "v3d.vg.ports": "Conectori",
+ "v3d.vg.ports.tip": "Unde se racordează echipamentele: direcție, dimensiune și sistem. Afișați pentru selecție, iar în fila Sisteme pentru toate echipamentele."
 }
