@@ -20,7 +20,7 @@ const ENDPOINT: &str = "/mcp";
 const ACCEPT_POLL: Duration = Duration::from_millis(15);
 /// After a connection the next one of an agent's call series comes within milliseconds: poll
 /// fast for a while, so a call does not wait out the idle sleep (15 ms, 7 ms on average).
-const ACCEPT_HOT_POLL: Duration = Duration::from_micros(500);
+const ACCEPT_HOT_POLL: Duration = Duration::from_millis(15);
 const ACCEPT_HOT_WINDOW: Duration = Duration::from_millis(1500);
 const READ_SLICE: Duration = Duration::from_millis(250);
 const WRITE_TIMEOUT: Duration = crate::limits::MCP_WRITE_TIMEOUT.dur();

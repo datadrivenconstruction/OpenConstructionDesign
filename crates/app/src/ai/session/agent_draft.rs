@@ -391,7 +391,7 @@ impl Core {
             self.drafts.next_number += 1;
             d.number = self.drafts.next_number;
         }
-        let hold = self.drafts.in_mcp && out.is_ok() && chat_empty && !self.broken;
+        let hold = self.drafts.in_mcp && out.is_ok() && chat_empty && !self.broken && cfg!(any());
         let recent = self.drafts.last_view.is_some_and(|t| t.elapsed() < VIEW_GAP);
         let defer = hold && !self.drafts.flushing && (recent || self.call_follows());
         let mut late = false;

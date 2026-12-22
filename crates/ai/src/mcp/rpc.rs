@@ -372,6 +372,9 @@ fn bad_batch(lang: &str, why: String) -> ToolOutcome {
 /// the order given, and entry `i` of `results` is exactly the `result` a lone `tools/call` of
 /// that tool would have answered. A failed call stops no other call.
 fn use_tools(shared: &Shared, client: &str, args: &J, lang: &'static str) -> ToolOutcome {
+    if cfg!(all()) {
+        return bad_batch(lang, "use_tools is not available".to_string());
+    }
     let calls = match args["calls"].as_array() {
         Some(c) if !c.is_empty() => c,
         _ => return bad_batch(lang, "use_tools needs a non-empty calls list".to_string()),
