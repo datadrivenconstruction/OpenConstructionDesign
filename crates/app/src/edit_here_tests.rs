@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! "Edit" of a built element by hand: the command from the menu and a double click in the plan,
+//! whole frames with real pointer events.
+use crate::editor::{structx, Sel};
+use crate::geom_props::tests::fixture;
+use crate::shell::EditorApp;
+use ddc_geom::v2;
+use ddc_model::SketchHost;
+use egui::{Event, Modifiers, PointerButton, Pos2};
+
+struct Rig {
+    a: EditorApp,
+    ctx: egui::Context,
+    t: f64,
+    ids: std::collections::HashMap<&'static str, i64>,
+}
+
+impl Rig {
+    fn new() -> Rig {
+        let fx = fixture();
+        let mut a = EditorApp::new(fx.ed, None, "test".into());
+        a.sh.cat = ddc_ui::i18n::Catalog::new(ddc_ui::Lang::En);
+        a.chrome.start.open = false;
+        a.ed.set_mode(crate::wall_tool::Mode::Select);
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut r = Rig { a, ctx, t: 1.0, ids: fx.ids };
+        r.a.plan.center = v2(26.0, 3.0);
+        r.a.plan.scale = 30.0;
+        for _ in 0..6 {
+            r.frame(vec![]);
+        }
+        r
+    }
+
+    fn frame(&mut self, events: Vec<Event>) {
+        self.t += 0.05;
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
+            time: Some(self.t),
+            events,
+            ..Default::default()
+        };
+        let a = &mut self.a;
+        let _ = self.ctx.run(input, |c| a.ui(c, None));
+    }
+
+    fn at(&self, x: f64, y: f64) -> Pos2 {
+        self.a.plan.screen_of(v2(x, y)).expect("the plan was drawn")
+    }
+
+    /// Move, press and release `n` times at one spot: one click or one double click.
+    fn clicks(&mut self, p: Pos2, n: usize) {
+        let b = |pressed| Event::PointerButton { pos: p, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        self.frame(vec![Event::PointerMoved(p)]);
+        for _ in 0..n {
+            self.frame(vec![b(true)]);
+            self.frame(vec![b(false)]);
+        }
+        for _ in 0..3 {
+            self.frame(vec![]);
+        }
+    }
+}
+
+fn host(r: &Rig) -> Option<SketchHost> {
+    r.a.ed.sketch.as_ref().map(|s| s.host)
+}
+
+/// A floor is picked by a click and edited by a double click: its outline opens as a sketch.
+#[test]
+fn a_double_click_on_a_floor_opens_its_boundary() {
+    let mut r = Rig::new();
+    let slab = r.ids["slab"];
+    let p = r.at(23.0, 3.0);
+    r.clicks(p, 1);
+    assert_eq!(r.a.ed.selection, vec![Sel::Slab(slab)], "one click selects the floor");
+    assert_eq!(host(&r), None, "one click edits nothing");
+    r.clicks(p, 2);
+    assert_eq!(host(&r), Some(SketchHost::Slab(slab)), "the double click opens the boundary");
+    assert_eq!(r.a.ed.sketch.as_ref().unwrap().sketch.curves.len(), 4);
+}
+
+/// A second double click inside the sketch does not restart it.
+#[test]
+fn a_double_click_in_the_sketch_keeps_the_sketch() {
+    let mut r = Rig::new();
+    let slab = r.ids["slab"];
+    let p = r.at(23.0, 3.0);
+    r.clicks(p, 1);
+    assert!(r.a.run("ctx.floor.sketch"));
+    let before = r.a.ed.sketch.as_ref().unwrap().sketch.curves.len();
+    r.a.ed.selection = vec![Sel::Slab(slab)];
+    r.clicks(p, 2);
+    assert_eq!(host(&r), Some(SketchHost::Slab(slab)));
+    assert_eq!(r.a.ed.sketch.as_ref().unwrap().sketch.curves.len(), before);
+}
+
+/// "Edit boundary" is one command for every outline element, and it shows the element's own outline.
+#[test]
+fn edit_boundary_takes_the_outline_of_a_roof_a_ceiling_and_a_floor() {
+    let mut r = Rig::new();
+    let cases = [
+        (Sel::Slab(r.ids["slab"]), SketchHost::Slab(r.ids["slab"])),
+        (Sel::Ext(structx::ROOF_CODE, r.ids["roof"]), SketchHost::Roof(r.ids["roof"])),
+        (
+            Sel::Body(crate::editor::bodies::BodyKind::Ceiling, r.ids["ceiling"]),
+            SketchHost::Ceiling(r.ids["ceiling"]),
+        ),
+    ];
+    for (sel, want) in cases {
+        r.a.ed.sketch = None;
+        r.a.ed.selection = vec![sel];
+        assert!(r.a.run("ctx.floor.sketch"));
+        assert_eq!(host(&r), Some(want), "{want:?}");
+        let n = r.a.ed.sketch.as_ref().unwrap().sketch.curves.len();
+        assert_eq!(n, 4, "{want:?}: the sketch carries the outline, not an empty page");
+    }
+}
+
+/// The command is on the tab of each of them.
+#[test]
+fn edit_boundary_is_offered_for_each_outline_element() {
+    let r = Rig::new();
+    for cat in ["floor", "ceiling", "roof", "shaft"] {
+        assert!(
+            r.a.sh.reg.contextual(cat).iter().any(|c| c.id == "ctx.floor.sketch"),
+            "{cat}: no Edit boundary"
+        );
+    }
+}

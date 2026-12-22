@@ -1,0 +1,6 @@
+# The roof is selected: its tab offers Edit boundary beside the other commands.
+size 1600x1000
+click-demo roof
+fit
+frames 20
+shot edit_roof_tab.png
