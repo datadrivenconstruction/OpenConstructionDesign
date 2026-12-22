@@ -1795,7 +1795,7 @@ impl Model {
             };
             pending.insert(vk, job.map(|j| (j, scale)));
         }
-        let built = each_job(&jobs, |j| {
+        let built: Vec<Option<(ddc_geom::component::Built, bool)>> = jobs.iter().map(|j| {
             if ddc_geom::cancel::requested() {
                 return None;
             }
@@ -1804,7 +1804,7 @@ impl Model {
             } else {
                 j.fam.build_lenient_shown(&j.r, j.lod).map(|(b, _)| (b, false)).ok()
             }
-        });
+        }).collect();
         let mut mesh_of: Vec<Option<usize>> = Vec::with_capacity(jobs.len());
         for (j, b) in jobs.iter().zip(built) {
             let Some((b, cut)) = b else {
