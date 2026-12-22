@@ -188,6 +188,38 @@ pub fn trip_at(n: Option<u64>) {
     TRIP_AT.with(|a| a.set(n));
 }
 
+type Phases = std::collections::BTreeMap<String, (u32, std::time::Duration)>;
+static PHASES: std::sync::Mutex<Phases> = std::sync::Mutex::new(Phases::new());
+static T0: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+/// Probe: one line straight to the stream.
+pub fn say(s: &str) {
+    use std::io::Write;
+    let t = T0.get_or_init(std::time::Instant::now).elapsed().as_secs_f64();
+    let _ = std::io::stderr().write_all(format!("PROBE {t:8.2} {} {s}\n", std::thread::current().name().unwrap_or("-")).as_bytes());
+}
+
+/// Probe: `f` with its time printed and added to the table.
+pub fn phase<T>(name: &str, f: impl FnOnce() -> T) -> T {
+    let t = std::time::Instant::now();
+    say(&format!("> {name}"));
+    let r = f();
+    let d = t.elapsed();
+    say(&format!("< {name} {:.3} s", d.as_secs_f64()));
+    if let Ok(mut p) = PHASES.lock() {
+        let e = p.entry(name.to_string()).or_default();
+        *e = (e.0 + 1, e.1 + d);
+    }
+    r
+}
+
+pub fn phase_table() {
+    let rows: Vec<_> = PHASES.lock().map(|p| p.clone().into_iter().collect()).unwrap_or_default();
+    for (n, (c, d)) in rows {
+        say(&format!("TABLE {n}: {c} x, {:.2} s", d.as_secs_f64()));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

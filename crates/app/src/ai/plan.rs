@@ -1174,9 +1174,9 @@ fn compile(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>, PlanEr
             }
             let lv = ddc_io::sheets::tag_levels(&cx.ed.model).map_err(|e| e.0)?;
             let prefix = crate::sheet_view::mark_prefix(*lang);
-            push(cx, &mut out, ModelStep::DrawingTags(lv, prefix, o.axes))?;
-            let p = crate::sheet_view::plan_drawing_set_in(cx.ed, o, *lang)?;
-            push(cx, &mut out, ModelStep::DrawingSet(Box::new(p.plan)))?;
+            ddc_geom::cancel::phase("push DrawingTags", || push(cx, &mut out, ModelStep::DrawingTags(lv, prefix, o.axes)))?;
+            let p = ddc_geom::cancel::phase("plan_drawing_set", || crate::sheet_view::plan_drawing_set_in(cx.ed, o, *lang))?;
+            ddc_geom::cancel::phase("push DrawingSet", || push(cx, &mut out, ModelStep::DrawingSet(Box::new(p.plan))))?;
         }
         PlanOp::Modify { target, act } => {
             super::modify_plan::compile(cx, target, act, &mut out)?

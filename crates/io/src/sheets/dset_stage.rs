@@ -420,14 +420,14 @@ impl Scope {
             sheets.extend(last);
         }
         if self.structure {
-            let s = structure_sheets(m, lay)?;
+            let s = ddc_geom::cancel::phase("structure_sheets", || structure_sheets(m, lay))?;
             if s.is_empty() {
                 skipped.push("structure");
             }
             sheets.extend(s);
         }
         if self.services {
-            let s = service_sheets(m, lay)?;
+            let s = ddc_geom::cancel::phase("service_sheets", || service_sheets(m, lay))?;
             if s.is_empty() {
                 skipped.push("services");
             }
@@ -466,7 +466,7 @@ fn content_item(m: &Model, lay: &Lay, level: i64, z: &[f64], c: &Content, scale:
 #[allow(clippy::too_many_arguments)]
 fn drawn(m: &Model, lay: &Lay, level: i64, z: &[f64], c: &Content, scale: f64, d: &PlanView, title: String) -> Result<Item, SheetError> {
     let mut d = d.clone();
-    show(m, c, &plan_ref(level), None, scale, &mut d, lay.ctx.text)?;
+    ddc_geom::cancel::phase("draw one content", || show(m, c, &plan_ref(level), None, scale, &mut d, lay.ctx.text))?;
     d.bbox = extent(&d);
     let view = DsetRef::Plan { level, cut: DEFAULT_CUT };
     let (draw, crop) = match c {

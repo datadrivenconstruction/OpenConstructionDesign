@@ -1064,8 +1064,9 @@ fn measured(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: 
         return Ok((f, c));
     }
     go_on()?;
-    let crop = crop_box(i, scale, std, pens, ctx)?;
-    let f = footprint(&i.draw, scale, std, pens, ctx, &i.title, &i.shows, &i.marks, crop)?;
+    ddc_geom::cancel::say(&format!("measure {} at 1:{scale}, {} prims", i.title, i.draw.prims.len()));
+    let crop = ddc_geom::cancel::phase("crop_box", || crop_box(i, scale, std, pens, ctx))?;
+    let f = ddc_geom::cancel::phase("footprint", || footprint(&i.draw, scale, std, pens, ctx, &i.title, &i.shows, &i.marks, crop))?;
     i.seen.borrow_mut().push((scale, f, crop));
     Ok((f, crop))
 }
@@ -1154,13 +1155,14 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     let rev_h = stage::revisions_height(&revisions, ctx);
     let grids = m.grid_axes(None).map_err(me)?;
     let site = m.site_elements().map_err(me)?;
-    let (plans, bb, body) = level_plans(m, &site, opt.empty_levels)?;
+    let (plans, bb, body) = ddc_geom::cancel::phase("level_plans", || level_plans(m, &site, opt.empty_levels))?;
+    ddc_geom::cancel::say(&format!("levels {} prims {}", plans.len(), plans.iter().map(|p| p.3.prims.len()).sum::<usize>()));
     if plans.is_empty() {
         return Err(SheetError(text("dset.err.empty")));
     }
     // a set without architecture has no sheet for a section or an elevation: it stores none
     let secs = if opt.sections && scope.architecture() {
-        sections(m, bb, &grids)?
+        ddc_geom::cancel::phase("sections", || sections(m, bb, &grids))?
     } else {
         vec![]
     };
@@ -1171,13 +1173,16 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     };
     let ends: Vec<SectionSpec> = secs.iter().chain(&elevs).cloned().collect();
     let mut plan_items = if opt.plans {
-        plan_items(m, &plans, &ends, text, super::North::of(m, &opt.standard, ctx, true)?, &site)?
+        {
+        let north = super::North::of(m, &opt.standard, ctx, true)?;
+        ddc_geom::cancel::phase("plan_items", || plan_items(m, &plans, &ends, text, north, &site))?
+    }
     } else {
         vec![]
     };
     scope.floors(m, &mut plan_items, text)?;
     let views: Vec<SectionSpec> = secs.iter().chain(&elevs).cloned().collect();
-    let (sec_items, elev_items) = view_items(m, &views, &grids, text, &site)?;
+    let (sec_items, elev_items) = ddc_geom::cancel::phase("view_items", || view_items(m, &views, &grids, text, &site))?;
     let plan_refs: Vec<&Item> = plan_items.iter().map(|(i, _)| i).collect();
     let view_refs: Vec<&Item> = sec_items.iter().chain(&elev_items).collect();
     let limits = match opt.scale {
@@ -1186,13 +1191,13 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     };
     let view_limit = limits.views(!sec_items.is_empty(), !elev_items.is_empty());
     let fit = match limits.any() {
-        true => fit_country(opt, rev_h, pens.as_ref(), ctx, &plan_refs, &view_refs, limits.plan, view_limit)?,
+        true => ddc_geom::cancel::phase("fit_country", || fit_country(opt, rev_h, pens.as_ref(), ctx, &plan_refs, &view_refs, limits.plan, view_limit))?,
         false => None,
     };
     let fit = match fit {
         Some(f) => f,
         None => {
-            let f = choose_fit(opt, rev_h, pens.as_ref(), ctx, &plan_refs, &view_refs, &mut warnings)?;
+            let f = ddc_geom::cancel::phase("choose_fit", || choose_fit(opt, rev_h, pens.as_ref(), ctx, &plan_refs, &view_refs, &mut warnings))?;
             warnings.extend(country_warning(&f, &limits, &plan_items, view_limit, text));
             f
         }
@@ -1201,7 +1206,7 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     // each view at the finest scale it fits the paper at alone, never coarser than the set's
     let finest = opt.scale.unwrap_or(SCALES[0]);
     let own = |items: &[&Item], cap: f64| own_scales(items, finest, cap, &reg, &opt.standard, pens.as_ref(), ctx);
-    let plan_scales = own(&plan_refs[..], fit.plan_scale)?;
+    let plan_scales = ddc_geom::cancel::phase("own_scales plans", || own(&plan_refs[..], fit.plan_scale))?;
     let sec_scales = own(&sec_items.iter().collect::<Vec<_>>()[..], fit.view_scale)?;
     let elev_scales = own(&elev_items.iter().collect::<Vec<_>>()[..], fit.view_scale)?;
     // a basic set keeps one paper; the sheets of a fuller one take the paper they need
@@ -1217,11 +1222,11 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         ctx,
         site: &site,
     };
-    let (mut view_sheets, plan_scales) = plan_sheets(&plan_items, &plan_scales, &lay)?;
+    let (mut view_sheets, plan_scales) = ddc_geom::cancel::phase("plan_sheets", || plan_sheets(&plan_items, &plan_scales, &lay))?;
     let names: Vec<&str> = secs.iter().map(|s| s.name.as_str()).collect();
-    view_sheets.extend(packed_sheets(&sec_items, "sections", &names, &sec_scales, &lay)?);
-    view_sheets.extend(packed_sheets(&elev_items, "elevations", &[], &elev_scales, &lay)?);
-    let skipped = scope.add_sheets(m, &lay, &plans, &plan_items, &ends, &sec_items, &mut view_sheets)?;
+    view_sheets.extend(ddc_geom::cancel::phase("packed sections", || packed_sheets(&sec_items, "sections", &names, &sec_scales, &lay))?);
+    view_sheets.extend(ddc_geom::cancel::phase("packed elevations", || packed_sheets(&elev_items, "elevations", &[], &elev_scales, &lay))?);
+    let skipped = ddc_geom::cancel::phase("add_sheets", || scope.add_sheets(m, &lay, &plans, &plan_items, &ends, &sec_items, &mut view_sheets))?;
     if scope.enlarges() {
         let levels: Vec<i64> = plans.iter().map(|p| p.0).collect();
         let (drawn, rest) = not_enlarged(m, &levels, text)?;
@@ -1241,13 +1246,14 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         standard: opt.standard.clone(),
         fields: fields.clone(),
     };
-    let mut tables = scope.tables(m, ctx, schedule_tables(opt, m, ctx)?)?;
+    let mut tables = ddc_geom::cancel::phase("tables", || schedule_tables(opt, m, ctx).and_then(|t| scope.tables(m, ctx, t)))?;
     if opt.stage != Stage::Basic && opt.schedules {
         // after the schedules: the tables before keep main's flow, so a schedule that grows wraps beside its neighbour
         tables.extend(legend_tables(m, &def(String::new(), String::new(), ""), ctx)?);
     }
     let series = numbering(m, opt)? == NCS;
-    let mut sheets = number_sheets(view_sheets, &tables, &papers, revisions.last(), series, text, &def);
+    let mut sheets = ddc_geom::cancel::phase("number_sheets", || number_sheets(view_sheets, &tables, &papers, revisions.last(), series, text, &def));
+    ddc_geom::cancel::say(&format!("sheets {}: {}", sheets.len(), sheets.iter().map(|s| s.key.as_str()).collect::<Vec<_>>().join(" ")));
     if let (Some(s), Some(c)) = (scope.stored(), sheets.first_mut()) {
         c.def.fields.insert(DSET_SCOPE.into(), s);
     }
@@ -1255,7 +1261,7 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     for ((i, _), &sc) in plan_items.iter().zip(&plan_scales) {
         let std = &opt.standard;
         let rooms = room_rings(m, &i.draw)?;
-        tags.extend(settle_tags(&i.draw, &rooms, sc, std, pens.as_ref(), ctx, &i.title, &i.shows, &i.marks)?);
+        tags.extend(ddc_geom::cancel::phase("settle_tags", || settle_tags(&i.draw, &rooms, sc, std, pens.as_ref(), ctx, &i.title, &i.shows, &i.marks))?);
     }
     let coarsest = |of: &[&str], set: f64| {
         let on = sheets.iter().filter(|s| lay.fine && of.iter().any(|k| s.key.starts_with(k)));
@@ -1495,7 +1501,7 @@ fn view_items(
         go_on()?;
         let section = s.kind == ViewKind::Section;
         let view = DsetRef::Def(k);
-        let (draw, crop) = framed(m, &view, Some(s), &m.section_view(s, grids).map_err(me)?, site)?;
+        let (draw, crop) = framed(m, &view, Some(s), &ddc_geom::cancel::phase(&format!("section_view {}", s.name), || m.section_view(s, grids)).map_err(me)?, site)?;
         let item = Item {
             view,
             title: if section {

@@ -144,20 +144,20 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
     let (opt, lang) = options_for(&c.ed.model, a, cx.lang)?;
     let title = fmt::text(a["title"].as_str().unwrap_or_default());
     // doors and windows the set marks by type, counted before its item changes the model
-    let marks = crate::sheet_view::marks_to_assign(&c.ed)?;
+    let marks = ddc_geom::cancel::phase("marks_to_assign", || crate::sheet_view::marks_to_assign(&c.ed))?;
     let rooms = crate::sheet_view::rooms_to_number(&c.ed)?;
     let standard = opt.standard.clone();
     let pens = opt.pens.clone();
     // levels the set gives no plan, named so the person knows why a level has no sheet
     let dropped = match opt.empty_levels || !opt.plans {
         true => vec![],
-        false => ddc_io::sheets::levels_without_plan(&c.ed.model).map_err(|e| e.0)?,
+        false => ddc_geom::cancel::phase("levels_without_plan", || ddc_io::sheets::levels_without_plan(&c.ed.model)).map_err(|e| e.0)?,
     };
     let axes_before = c.ed.model.grids().map(|g| g.len()).unwrap_or(0);
-    let added = c.add_item(title, why_of(a), PlanOp::DrawingSet(opt, lang), cx.actor)?;
+    let added = ddc_geom::cancel::phase("add_item", || c.add_item(title, why_of(a), PlanOp::DrawingSet(opt, lang), cx.actor))?;
     let axes_added = c.ed.model.grids().map(|g| g.len()).unwrap_or(0).saturating_sub(axes_before);
     // the set already is as asked: nothing to draft, which is the answer
-    let unchanged = c.take_back_unchanged(added.0)?;
+    let unchanged = ddc_geom::cancel::phase("take_back_unchanged", || c.take_back_unchanged(added.0))?;
     let m = &c.ed.model;
     let mut sheets = vec![];
     let mut ids = vec![];
@@ -204,7 +204,7 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
         o.put("enlarged_rooms", &json!({"drawn": drawn, "left_out": rest, "why": "limit of one set, one room per kind and size"}));
     }
     let drawn: Vec<i64> = ids.iter().map(|s| s.1).collect();
-    let wrong: Vec<String> = crate::sheet_view::audit_tables(&c.ed, &drawn)?
+    let wrong: Vec<String> = ddc_geom::cancel::phase("audit_tables", || crate::sheet_view::audit_tables(&c.ed, &drawn))?
         .iter()
         .take(LISTED)
         .map(|f| fmt::text(&crate::sheet_view::finding_words(f, ddc_ui::Lang::En)))

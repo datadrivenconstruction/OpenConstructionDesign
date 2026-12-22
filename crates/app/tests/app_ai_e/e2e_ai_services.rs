@@ -690,3 +690,45 @@ fn the_layout_is_refused_where_automatic_services_are_off() {
     let (text, bad) = tool_results(&p).remove(0);
     assert!(bad && text.contains("gen.mep_auto"), "{text}");
 }
+
+fn probe_case(name: &str, calls: Vec<Script>) {
+    use std::sync::Once;
+    static STOP: Once = Once::new();
+    STOP.call_once(|| {
+        std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_secs(480));
+            ddc_geom::cancel::say("STOPPED after 480 s");
+            ddc_geom::cancel::phase_table();
+            std::process::exit(3);
+        });
+    });
+    let mut ed = ddc_geom::cancel::phase(&format!("CASE {name} build"), || build("office5"));
+    let provider = ScriptedProvider::new(script(calls));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    let view = view_of(&ed);
+    s.send_turn(&ed, "go".to_string(), view, Mode::Propose).unwrap();
+    let idle = ddc_geom::cancel::phase(&format!("CASE {name} turn"), || s.wait_idle(&mut ed, std::time::Duration::from_secs(600)));
+    for (n, t) in s.tool_times() {
+        ddc_geom::cancel::say(&format!("TOOL {name} {n} {:.2?}", t.longest));
+    }
+    for (text, bad) in tool_results(&provider) {
+        ddc_geom::cancel::say(&format!("REPLY {name} error={bad} {}", text.chars().take(1500).collect::<String>()));
+    }
+    ddc_geom::cancel::phase_table();
+    assert!(idle, "{}", s.idle_report());
+}
+
+#[test]
+fn gate_probe_a_set_alone() {
+    probe_case("set alone", vec![tool("create_drawing_set", json!({"title": "a"}))]);
+}
+
+#[test]
+fn gate_probe_b_layout_alone() {
+    probe_case("layout alone", vec![tool("layout_services", json!({"title": "a"}))]);
+}
+
+#[test]
+fn gate_probe_c_layout_then_set() {
+    probe_case("layout then set", vec![tool("layout_services", json!({"title": "a"})), tool("create_drawing_set", json!({"title": "a"}))]);
+}
