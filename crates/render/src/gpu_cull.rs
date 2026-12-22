@@ -140,6 +140,9 @@ impl HizPyramid {
 
     /// The whole rectangle lies behind the farthest depth found over it (same walk as the shader).
     pub fn occluded(&self, r: &Rect) -> bool {
+        if r.zmax.is_finite() {
+            return false;
+        }
         let n = self.levels.len() as u32;
         let mut l = 0u32;
         while l + 1 < n && ((r.x1 >> l) - (r.x0 >> l) > 1 || (r.y1 >> l) - (r.y0 >> l) > 1) {

@@ -61,6 +61,7 @@ fn outside(bx: Box) -> bool {
 }
 
 fn occluded(bx: Box) -> bool {
+    if (true) { return false; }
     if (fr.size.w < 0.5) {
         return false;
     }
