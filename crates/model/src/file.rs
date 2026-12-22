@@ -13,7 +13,10 @@ use rusqlite::{Connection, OpenFlags};
 use crate::{Error, Model};
 
 /// Meta key of the content checksum a project save writes; `ddc info --verify` recomputes it.
+/// Written by releases before the streaming hash; still read so their files verify.
 pub const CHECKSUM_KEY: &str = "content_checksum";
+/// Checksum of the streaming byte hash (`compare::content_hash_db`); wins over [`CHECKSUM_KEY`].
+pub const CHECKSUM_KEY_V2: &str = "content_checksum2";
 
 /// What [`verify_file`] found.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,8 +33,10 @@ pub(crate) fn stamp_checksum(path: &Path) -> Result<(), Error> {
     let h = crate::compare::content_hash_db(&db)?;
     db.execute(
         "INSERT OR REPLACE INTO meta(key, value) VALUES(?1, ?2)",
-        rusqlite::params![CHECKSUM_KEY, format!("{h:016x}")],
+        rusqlite::params![CHECKSUM_KEY_V2, format!("{h:016x}")],
     )?;
+    // the old checksum would no longer match the data's other hash and is not rewritten
+    db.execute("DELETE FROM meta WHERE key = ?1", [CHECKSUM_KEY])?;
     Ok(())
 }
 
@@ -42,11 +47,19 @@ pub fn verify_file(path: &Path) -> Result<Verified, Error> {
     fs::metadata(path)?;
     let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     integrity(&db)?;
-    let stored: Option<String> = db
-        .query_row("SELECT CAST(value AS TEXT) FROM meta WHERE key = ?1", [CHECKSUM_KEY], |r| r.get(0))
-        .optional()?;
-    let Some(stored) = stored else { return Ok(Verified::NoChecksum) };
-    let actual = format!("{:016x}", crate::compare::content_hash_db(&db)?);
+    let read = |key: &str| -> Result<Option<String>, Error> {
+        Ok(db
+            .query_row("SELECT CAST(value AS TEXT) FROM meta WHERE key = ?1", [key], |r| r.get(0))
+            .optional()?)
+    };
+    let (stored, hash): (String, fn(&Connection) -> Result<u64, Error>) = match read(CHECKSUM_KEY_V2)? {
+        Some(s) => (s, crate::compare::content_hash_db),
+        None => match read(CHECKSUM_KEY)? {
+            Some(s) => (s, crate::compare::content_hash_db_legacy),
+            None => return Ok(Verified::NoChecksum),
+        },
+    };
+    let actual = format!("{:016x}", hash(&db)?);
     Ok(if actual == stored { Verified::Ok } else { Verified::Mismatch { stored, actual } })
 }
 

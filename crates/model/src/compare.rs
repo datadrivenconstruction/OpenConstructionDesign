@@ -418,8 +418,90 @@ impl Model {
     }
 }
 
-/// [`Model::content_hash`] of a database on its own connection.
+/// Streaming hash over raw bytes: 8 bytes per step, every field tagged by type and every
+/// variable-length field prefixed by its length, so `("ab","c")` and `("a","bc")` differ.
+struct Sum(u64);
+
+impl Sum {
+    fn word(&mut self, w: u64) {
+        self.0 = (self.0 ^ w).wrapping_mul(0x9E37_79B1_85EB_CA87);
+        self.0 ^= self.0 >> 32;
+    }
+
+    fn bytes(&mut self, b: &[u8]) {
+        self.word(b.len() as u64);
+        let mut chunks = b.chunks_exact(8);
+        for c in &mut chunks {
+            self.word(u64::from_le_bytes(c.try_into().unwrap_or([0; 8])));
+        }
+        let rest = chunks.remainder();
+        if !rest.is_empty() {
+            let mut last = [0u8; 8];
+            last[..rest.len()].copy_from_slice(rest);
+            self.word(u64::from_le_bytes(last));
+        }
+    }
+
+    fn value(&mut self, v: rusqlite::types::ValueRef<'_>) {
+        use rusqlite::types::ValueRef as V;
+        match v {
+            V::Null => self.word(0),
+            V::Integer(i) => {
+                self.word(1);
+                self.word(i as u64);
+            }
+            V::Real(f) => {
+                self.word(2);
+                self.word(f.to_bits());
+            }
+            V::Text(t) => {
+                self.word(3);
+                self.bytes(t);
+            }
+            V::Blob(b) => {
+                self.word(4);
+                self.bytes(b);
+            }
+        }
+    }
+}
+
+/// [`Model::content_hash`] of a database on its own connection (checksum key `content_checksum2`).
 pub(crate) fn content_hash_db(db: &rusqlite::Connection) -> Result<u64, Error> {
+    let s = tables::load(db, &[])?;
+    let names = s
+        .tables
+        .iter()
+        .map(|t| t.name.as_str())
+        .chain(s.children.iter().map(|c| c.spec.table))
+        .chain(["merge_peer", "merge_map", "view_phase", "view_option", "calc_settings"]);
+    let mut h = Sum(0xcbf2_9ce4_8422_2325);
+    for n in names {
+        h.bytes(n.as_bytes());
+        let mut st = db.prepare(&format!("SELECT rowid, * FROM {} ORDER BY rowid", q(n)))?;
+        let width = st.column_count();
+        let mut rows = st.query([])?;
+        while let Some(r) = rows.next()? {
+            h.word(0x524f_57); // row start: an empty table differs from one empty row
+            for i in 0..width {
+                h.value(r.get_ref(i)?);
+            }
+        }
+        h.word(0x454e_44);
+    }
+    // by key, not rowid: an INSERT OR REPLACE of a view key moves the rowids of the rest
+    for (k, v) in crate::changes::user_meta(db, "main")? {
+        if content_meta_key(&k) {
+            h.bytes(k.as_bytes());
+            h.value(rusqlite::types::ValueRef::from(&v));
+        }
+    }
+    Ok(h.0)
+}
+
+/// Hash of releases that wrote `content_checksum`: one `Debug` text per cell. Kept only so
+/// that their files still verify; slow on blobs (the text is ~5x the bytes).
+pub(crate) fn content_hash_db_legacy(db: &rusqlite::Connection) -> Result<u64, Error> {
     let s = tables::load(db, &[])?;
     let names = s
         .tables
@@ -463,9 +545,12 @@ pub(crate) fn content_meta_key(k: &str) -> bool {
             | "min_reader_for"
             | "view3d.style"
             | crate::file::CHECKSUM_KEY
+            | crate::file::CHECKSUM_KEY_V2
     );
     !state && !k.starts_with("view:") && !k.starts_with("pref:") && !k.starts_with("src_shared_")
 }
 
+#[cfg(test)]
+mod hash_tests;
 #[cfg(test)]
 mod tests;
