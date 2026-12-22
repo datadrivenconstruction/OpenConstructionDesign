@@ -3,6 +3,7 @@
  "io.w.column_round": "Oszlop Ø{d}",
  "io.w.door": "Ajtó",
  "io.w.window": "Ablak",
+ "io.w.weights_unit": "A tömegek lehet, hogy a fájl mértékegységében vannak: importálja újra",
  "io.w.room": "Helyiség",
  "io.w.xl_read_only": "Csak olvasható: exportáláskor újraszámolódik a modellből; az itt végzett módosítások nem érvényesülnek.",
  "io.w.est_no_rate": "nincs díj",

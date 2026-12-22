@@ -3,6 +3,7 @@
  "io.w.column_round": "Stup Ø{d}",
  "io.w.door": "Vrata",
  "io.w.window": "Prozor",
+ "io.w.weights_unit": "Težine su možda u jedinici datoteke: ponovno je uvezite",
  "io.w.room": "Prostorija",
  "io.w.xl_read_only": "Samo za čitanje: pri izvozu ponovno se izračunava iz modela; izmjene ovdje se ne primjenjuju.",
  "io.w.est_no_rate": "bez cijene",

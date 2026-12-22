@@ -3,6 +3,7 @@
  "io.w.column_round": "Stâlp Ø{d}",
  "io.w.door": "Ușă",
  "io.w.window": "Fereastră",
+ "io.w.weights_unit": "Greutățile pot fi în unitatea fișierului: importați-l din nou",
  "io.w.room": "Încăpere",
  "io.w.xl_read_only": "Doar citire: se recalculează din model la export; modificările de aici nu se aplică.",
  "io.w.est_no_rate": "fără tarif",

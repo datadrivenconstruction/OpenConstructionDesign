@@ -8,6 +8,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Weights and masses of IFC files written in grams or tonnes are read in kilograms and written back in the file's unit. Import such a file again to correct the values; until then their weights are not written back.
 - A new IFC export declares the kilogram as its mass unit.
 - Merged imported meshes no longer state the quantities of one of their parts.
+- The export and the source panel say when weights of an earlier IFC import may be in the file's unit.
 
 ## 2.1.0 (2026-12-22)
 

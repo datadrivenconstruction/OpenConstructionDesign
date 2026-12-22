@@ -3,6 +3,7 @@
  "io.w.column_round": "Kolon Ø{d}",
  "io.w.door": "Kapı",
  "io.w.window": "Pencere",
+ "io.w.weights_unit": "Ağırlıklar dosyanın biriminde olabilir: dosyayı yeniden içe aktarın",
  "io.w.room": "Oda",
  "io.w.xl_read_only": "Salt okunur: dışa aktarırken modelden yeniden hesaplanır; buradaki düzenlemeler uygulanmaz.",
  "io.w.est_no_rate": "oran yok",

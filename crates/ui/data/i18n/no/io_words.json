@@ -3,6 +3,7 @@
  "io.w.column_round": "Søyle Ø{d}",
  "io.w.door": "Dør",
  "io.w.window": "Vindu",
+ "io.w.weights_unit": "Vekter kan være i filens enhet: importer den på nytt",
  "io.w.room": "Rom",
  "io.w.xl_read_only": "Skrivebeskyttet: beregnes på nytt fra modellen ved eksport; endringer her brukes ikke.",
  "io.w.est_no_rate": "ingen sats",

@@ -347,7 +347,9 @@ pub fn export_ifc(model: &Model) -> Result<String, String> {
 
 /// As `export_ifc`; also the GlobalId conflicts that were resolved by generating a new id.
 pub fn export_ifc_with_warnings(model: &Model) -> Result<(String, Vec<String>), String> {
-    let (step, g) = run(model, Step::default())?;
+    let (step, mut g) = run(model, Step::default())?;
+    let lang = crate::words::model_lang(model, "en");
+    g.warnings.extend(crate::ifc::weights_unit_note(model, &lang));
     let text = step.finish("model.ifc");
     // Every real written passes through here: NaN/inf must never reach a file.
     crate::ifc::check_step(&text)?;

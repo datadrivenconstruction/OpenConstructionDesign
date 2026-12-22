@@ -3,6 +3,7 @@
  "io.w.column_round": "Cột Ø{d}",
  "io.w.door": "Cửa đi",
  "io.w.window": "Cửa sổ",
+ "io.w.weights_unit": "Khối lượng có thể đang theo đơn vị của tệp: hãy nhập lại tệp",
  "io.w.room": "Phòng",
  "io.w.xl_read_only": "Chỉ đọc: được tính lại từ mô hình khi xuất; chỉnh sửa tại đây sẽ không được áp dụng.",
  "io.w.est_no_rate": "không có đơn giá",

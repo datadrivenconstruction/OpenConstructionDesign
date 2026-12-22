@@ -507,6 +507,9 @@ fn panel(a: &mut EditorApp, ctx: &egui::Context) {
                 .default_open(here)
                 .show(ui, |ui| {
                     source_grid(ui, cat, s);
+                    if let Some(note) = weights_note(ui, &a.ed.model, cat, s) {
+                        ui.weak(note);
+                    }
                     ui.horizontal_wrapped(|ui| {
                         // one primary per source; the rest is quiet, rare exports sit in the menu
                         if Button::primary(&cat.t("cmd.data.src_reimport"))
@@ -599,6 +602,26 @@ fn panel(a: &mut EditorApp, ctx: &egui::Context) {
     if let Some(x) = act {
         run(a, x);
     }
+}
+
+/// The note on weights of an earlier import; kept until the model changes, not asked per frame.
+fn weights_note(
+    ui: &egui::Ui,
+    m: &Model,
+    cat: &ddc_ui::i18n::Catalog,
+    s: &SourceInfo,
+) -> Option<String> {
+    if s.format != "ifc" || s.reader_version.contains('+') {
+        return None;
+    }
+    let (key, at) = (egui::Id::new("src_weights_note"), (m.change_head(), cat.lang.code()));
+    type Kept = ((u64, &'static str), Option<String>);
+    if let Some(k) = ui.data_mut(|d| d.get_temp::<Kept>(key)).filter(|k| k.0 == at) {
+        return k.1;
+    }
+    let note = ddc_io::ifc::weights_unit_note(m, cat.lang.code());
+    ui.data_mut(|d| d.insert_temp::<Kept>(key, (at, note.clone())));
+    note
 }
 
 fn source_grid(ui: &mut egui::Ui, cat: &ddc_ui::i18n::Catalog, s: &SourceInfo) {

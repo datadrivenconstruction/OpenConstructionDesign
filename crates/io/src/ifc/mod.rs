@@ -48,5 +48,5 @@ pub use reader::{Args, OpenError, StepError, StepErrorKind, StepFile, StreamOpti
 pub use source_ids::{export_ifc_source_guids, is_global_id, write_ifc_source_guids};
 pub use ids_schema::{schema_attr_names, schema_attr_names_for, schema_in_ifc2x3, schema_is_a};
 pub use step::{check_step, check_step_file, real_checked, step_problem};
-pub use import::{type_drafts, TypeDraft};
+pub use import::{type_drafts, weights_unit_note, TypeDraft};
 pub(crate) use import::{item_parts, item_parts_with};

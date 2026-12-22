@@ -3,6 +3,7 @@
  "io.w.column_round": "Pilar Ø{d}",
  "io.w.door": "Porta",
  "io.w.window": "Janela",
+ "io.w.weights_unit": "Os pesos podem estar na unidade do ficheiro: importe-o novamente",
  "io.w.room": "Compartimento",
  "io.w.xl_read_only": "Só de leitura: recalculado a partir do modelo na exportação; as edições aqui não são aplicadas.",
  "io.w.est_no_rate": "sem taxa",

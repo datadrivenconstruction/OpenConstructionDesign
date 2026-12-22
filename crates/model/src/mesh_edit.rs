@@ -192,40 +192,90 @@ fn quantity_sets(db: &Connection, id: i64) -> Result<Option<String>, Error> {
         .optional()?)
 }
 
+/// Quantity names of the standard base quantity sets: what an import wrote on a mesh that has
+/// no import record of its own.
+const STANDARD_QUANTITIES: [&str; 36] = [
+    "Area", "CrossSectionArea", "Count", "Depth", "FootprintArea", "GrossArea",
+    "GrossCeilingArea", "GrossFloorArea", "GrossFootprintArea", "GrossPerimeter",
+    "GrossSideArea", "GrossSurfaceArea", "GrossVolume", "GrossWallArea", "GrossWeight",
+    "Height", "Length", "NetArea", "NetCeilingArea", "NetFloorArea", "NetPerimeter",
+    "NetSideArea", "NetSurfaceArea", "NetVolume", "NetWallArea", "NetWeight",
+    "OuterSurfaceArea", "Perimeter", "ProjectedArea", "Radius", "TotalSurfaceArea", "Volume",
+    "Weight", "Width", "FinishCeilingHeight", "FinishFloorHeight",
+];
+
+/// The keys of the file's quantities on mesh `id`, the set list included. A key somebody typed
+/// into a quantity set is not among them.
+fn quantity_keys(db: &Connection, id: i64, sets: &str) -> Result<Vec<String>, Error> {
+    let written = crate::source::imported_keys(db, "mesh", id)?;
+    let keys: Vec<String> = db
+        .prepare_cached("SELECT key FROM prop WHERE kind='mesh' AND ref=?1")?
+        .query_map([id], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    let listed = |key: &str| {
+        sets.split(';').map(str::trim).filter(|s| !s.is_empty()).any(|set| {
+            let Some(name) = key.strip_prefix(set).and_then(|k| k.strip_prefix('.')) else {
+                return false;
+            };
+            match &written {
+                Some(w) => w.contains(key),
+                None => STANDARD_QUANTITIES.contains(&name),
+            }
+        })
+    };
+    Ok(keys.into_iter().filter(|k| k == "IFC.QuantitySets" || listed(k)).collect())
+}
+
 fn delete_quantities(db: &Connection, id: i64, sets: &str) -> Result<(), Error> {
-    for set in sets.split(';').map(str::trim).filter(|s| !s.is_empty()) {
-        db.execute(
-            "DELETE FROM prop WHERE kind='mesh' AND ref=?1 AND substr(key,1,length(?2)+1)=?2||'.'",
-            params![id, set],
-        )?;
+    for key in quantity_keys(db, id, sets)? {
+        db.execute("DELETE FROM prop WHERE kind='mesh' AND ref=?1 AND key=?2", params![id, key])?;
     }
-    db.execute(
-        "DELETE FROM prop WHERE kind='mesh' AND ref=?1 AND key='IFC.QuantitySets'",
-        [id],
-    )?;
     Ok(())
+}
+
+/// Merged meshes that still state quantities, with their set lists.
+fn merged_with_quantities(db: &Connection) -> Result<Vec<(i64, String)>, Error> {
+    Ok(db
+        .prepare(
+            "SELECT ref, value FROM prop WHERE kind='mesh' AND key='IFC.QuantitySets' \
+             AND ref IN (SELECT ref FROM prop WHERE kind='mesh' AND key=?1)",
+        )?
+        .query_map([crate::MERGED_FROM], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?)
 }
 
 /// Meshes merged by an earlier build still state the quantities of one part: dropped as the
 /// project opens, outside the undo history.
 pub(crate) fn drop_merged_quantities(db: &Connection) -> Result<(), Error> {
-    let ids: Vec<i64> = db
-        .prepare(
-            "SELECT ref FROM prop WHERE kind='mesh' AND key='IFC.QuantitySets' \
-             AND ref IN (SELECT ref FROM prop WHERE kind='mesh' AND key=?1)",
-        )?
-        .query_map([crate::MERGED_FROM], |r| r.get(0))?
-        .collect::<Result<_, _>>()?;
-    if ids.is_empty() {
+    let stale = merged_with_quantities(db)?;
+    if stale.is_empty() {
         return Ok(());
     }
     let tx = db.unchecked_transaction()?;
-    for id in ids {
-        if let Some(sets) = quantity_sets(&tx, id)? {
-            delete_quantities(&tx, id, &sets)?;
-        }
+    for (id, sets) in stale {
+        delete_quantities(&tx, id, &sets)?;
     }
     tx.commit()?;
+    Ok(())
+}
+
+/// The same for a project that cannot be written: a temporary view in place of `prop` hides the
+/// keys from every reader of this connection.
+pub(crate) fn hide_merged_quantities(db: &Connection) -> Result<(), Error> {
+    let stale = merged_with_quantities(db)?;
+    if stale.is_empty() {
+        return Ok(());
+    }
+    db.execute_batch("CREATE TEMP TABLE hidden_qty(ref INTEGER, key TEXT, PRIMARY KEY(ref, key))")?;
+    for (id, sets) in stale {
+        for key in quantity_keys(db, id, &sets)? {
+            db.execute("INSERT OR IGNORE INTO temp.hidden_qty VALUES (?1,?2)", params![id, key])?;
+        }
+    }
+    db.execute_batch(
+        "CREATE TEMP VIEW prop AS SELECT rowid AS rowid, kind, ref, key, value, unit FROM main.prop \
+         WHERE kind<>'mesh' OR (ref, key) NOT IN (SELECT ref, key FROM temp.hidden_qty)",
+    )?;
     Ok(())
 }
 

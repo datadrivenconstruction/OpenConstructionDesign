@@ -950,7 +950,12 @@ pub fn patch_file(
         elements,
         ids_kept: o.edited,
         ids_new: o.added,
-        warnings: o.warnings.clone(),
+        warnings: o
+            .warnings
+            .iter()
+            .cloned()
+            .chain(crate::ifc::weights_unit_note(model, &crate::words::model_lang(model, "en")))
+            .collect(),
         element_guids: touched,
         all_guids: guids.iter().cloned().collect(),
         not_written: Vec::<NotExported>::new(),
