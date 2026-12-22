@@ -825,29 +825,41 @@ pub(crate) fn regenerate_ids(
 
 fn write_qty(db: &Connection, rs: Vec<Row>) -> Result<(), Error> {
     let mut cache = Cache::default();
+    // one build per distinct (type, values): found first, built together, then looked up
     let mut built: HashMap<(i64, String), Option<Arc<Built>>> = HashMap::new();
+    let mut jobs: Vec<((i64, String), Arc<Family>, Arc<Resolved>)> = vec![];
+    for r in &rs {
+        if placement(r).is_none() {
+            continue;
+        }
+        let key = (r.ctype, r.vals.clone());
+        if built.contains_key(&key) {
+            continue;
+        }
+        match cache.resolve(db, r.ctype, &r.vals) {
+            Ok(Some(res)) => {
+                let (f, _) = cache.ctype(db, r.ctype)?;
+                built.insert(key.clone(), None);
+                jobs.push((key, f, res));
+            }
+            _ => {
+                built.insert(key, None);
+            }
+        }
+    }
+    let _s = crate::perf::span("components.build");
+    let made = build_all(&jobs);
+    drop(_s);
+    for ((key, _, _), b) in jobs.iter().zip(made) {
+        built.insert(key.clone(), b);
+    }
     let mut ins = db.prepare_cached(
         "INSERT INTO comp_qty VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)",
     )?;
     for r in rs {
         let Some(p) = placement(&r) else { continue };
-        let key = (r.ctype, r.vals.clone());
-        let b = match built.get(&key) {
-            Some(b) => b.clone(),
-            None => {
-                let b = match cache.resolve(db, r.ctype, &r.vals) {
-                    Ok(Some(res)) => {
-                        let (f, _) = cache.ctype(db, r.ctype)?;
-                        f.build_lenient(&res, Lod::Medium).ok().map(|x| Arc::new(x.0))
-                    }
-                    _ => None,
-                };
-                built.insert(key, b.clone());
-                b
-            }
-        };
-        let Some(b) = b else { continue };
-        let bb = world_bbox(&p, &b);
+        let Some(Some(b)) = built.get(&(r.ctype, r.vals.clone())) else { continue };
+        let bb = world_bbox(&p, b);
         ins.execute(params![
             r.id,
             p.origin.0,
@@ -866,6 +878,97 @@ fn write_qty(db: &Connection, rs: Vec<Row>) -> Result<(), Error> {
         ])?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+thread_local! {
+    /// (bodies asked for, workers started) by the last [`build_all`] of this thread.
+    static LAST_BUILD: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
+}
+
+fn build_one(j: &((i64, String), Arc<Family>, Arc<Resolved>)) -> Option<Arc<Built>> {
+    // a stopped step leaves the rest unbuilt; its caller throws the result away
+    if ddc_geom::cancel::requested() {
+        return None;
+    }
+    j.1.build_lenient(&j.2, Lod::Medium).ok().map(|x| Arc::new(x.0))
+}
+
+/// Tells the listener of the caller how many bodies are done; the body count is `total`.
+fn told(tick: &Option<crate::TickFn>, done: &std::sync::atomic::AtomicUsize, total: usize) {
+    let n = done.fetch_add(1, Ordering::Relaxed) + 1;
+    if let Some(t) = tick {
+        t("comp", n as u64, total as u64);
+    }
+}
+
+/// The bodies of `jobs`, in order, built on as many threads as the kernel uses (every body
+/// depends on its own family and values only, so the result does not depend on the count).
+/// The browser has no threads to spawn: it builds them one after the other.
+#[cfg(target_arch = "wasm32")]
+fn build_all(jobs: &[((i64, String), Arc<Family>, Arc<Resolved>)]) -> Vec<Option<Arc<Built>>> {
+    let (tick, done) = (crate::tick::current(), std::sync::atomic::AtomicUsize::new(0));
+    if let Some(t) = &tick {
+        t("comp", 0, jobs.len() as u64);
+    }
+    jobs.iter()
+        .map(|j| {
+            let b = build_one(j);
+            told(&tick, &done, jobs.len());
+            b
+        })
+        .collect()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn build_all(jobs: &[((i64, String), Arc<Family>, Arc<Resolved>)]) -> Vec<Option<Arc<Built>>> {
+    let threads = ddc_geom::layered::threads().min(jobs.len());
+    #[cfg(test)]
+    LAST_BUILD.set((jobs.len(), threads.max(1)));
+    let (tick, done) = (crate::tick::current(), std::sync::atomic::AtomicUsize::new(0));
+    if let Some(t) = &tick {
+        t("comp", 0, jobs.len() as u64);
+    }
+    let (tick, done) = (&tick, &done);
+    if threads <= 1 {
+        return jobs
+            .iter()
+            .map(|j| {
+                let b = build_one(j);
+                told(tick, done, jobs.len());
+                b
+            })
+            .collect();
+    }
+    // workers see the caller's cancel token (it is per thread)
+    let tok = ddc_geom::cancel::current();
+    let tok = tok.as_ref();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let next = &next;
+    let mut out: Vec<(usize, Option<Arc<Built>>)> = std::thread::scope(|sc| {
+        let work: Vec<_> = (0..threads)
+            .map(|_| {
+                sc.spawn(move || {
+                    ddc_geom::cancel::adopt(tok, || {
+                        let mut own = vec![];
+                        loop {
+                            let i = next.fetch_add(1, Ordering::Relaxed);
+                            if i >= jobs.len() {
+                                break own;
+                            }
+                            own.push((i, build_one(&jobs[i])));
+                            told(tick, done, jobs.len());
+                        }
+                    })
+                })
+            })
+            .collect();
+        work.into_iter()
+            .flat_map(|w| w.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+            .collect()
+    });
+    out.sort_by_key(|r| r.0);
+    out.into_iter().map(|r| r.1).collect()
 }
 
 /// Snapshots and deletes the instances held by a host (`col` = host_wall | host_slab | host_ceiling).
@@ -2068,4 +2171,85 @@ pub(crate) fn check_instances(db: &Connection, filter: &str) -> Result<(), Error
         f.build_check(&r, Lod::Medium).map_err(fam_err)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod build_tests {
+    use super::*;
+
+    /// A model of `types` types of one family, `per` instances of each.
+    fn model(types: usize, per: usize) -> Model {
+        let mut def = String::from("family BuildProbe\ncategory generic\nhost none\nparam Size length type 100mm\n");
+        for t in 0..types {
+            def.push_str(&format!("type \"T{t}\" Size={}mm\n", 100 + t));
+        }
+        def.push_str("extrude Body rect(-Size, -Size, Size, Size) z(0, Size)\n");
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let fam = m.load_family(&def).unwrap();
+        let cts: Vec<i64> = m.comp_types(fam).unwrap().iter().map(|t| t.0).collect();
+        m.with_derived_held(|m| {
+            for k in 0..types * per {
+                m.add_component(&CompSpec::at(l, cts[k % types], k as f64, 0.0))?;
+            }
+            Ok(())
+        })
+        .unwrap();
+        m
+    }
+
+    fn qty(m: &Model) -> Vec<String> {
+        let mut st = m
+            .sql()
+            .prepare("SELECT comp, volume, surface, x0, z1 FROM comp_qty ORDER BY comp")
+            .unwrap();
+        st.query_map([], |r| {
+            Ok(format!("{}:{:?}:{:?}:{:?}:{:?}", r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?, r.get::<_, f64>(3)?, r.get::<_, f64>(4)?))
+        })
+        .unwrap()
+        .map(|x| x.unwrap())
+        .collect()
+    }
+
+    /// One body per distinct type, however many instances; the bodies of a model with many
+    /// types are built on the threads the kernel has, and the table is the same on one thread.
+    #[test]
+    fn bodies_are_built_once_per_type_on_all_threads_with_the_same_result() {
+        let m = model(12, 3);
+        ddc_geom::layered::set_threads(4);
+        regenerate(m.sql()).unwrap();
+        let (jobs, workers) = LAST_BUILD.get();
+        let many = qty(&m);
+        ddc_geom::layered::set_threads(1);
+        regenerate(m.sql()).unwrap();
+        let one = qty(&m);
+        ddc_geom::layered::set_threads(0);
+        assert_eq!(jobs, 12, "36 instances of 12 types are 12 bodies");
+        assert_eq!(workers, 4, "12 bodies keep 4 workers busy");
+        assert_eq!(many.len(), 36);
+        assert_eq!(many, one, "the table does not depend on the thread count");
+    }
+
+    /// Every body is told, and a stop during the bodies leaves the rest unbuilt: the step
+    /// ends at once instead of building what its caller throws away.
+    #[test]
+    fn a_stop_during_the_bodies_is_heard_and_every_body_is_told() {
+        let m = model(12, 1);
+        ddc_geom::layered::set_threads(1);
+        let tok = ddc_geom::cancel::Token::new();
+        let told = Arc::new(Mutex::new(vec![]));
+        let (log, stop) = (told.clone(), tok.clone());
+        let f: crate::TickFn = Arc::new(move |kind, done, total| {
+            log.lock().unwrap().push((kind, done, total));
+            if done == 3 {
+                stop.cancel();
+            }
+        });
+        crate::with_ticks(f, || ddc_geom::cancel::scope(&tok, || regenerate(m.sql()).unwrap()));
+        ddc_geom::layered::set_threads(0);
+        let seen = told.lock().unwrap().clone();
+        assert_eq!(seen.first(), Some(&("comp", 0, 12)));
+        assert_eq!(seen.last(), Some(&("comp", 12, 12)));
+        assert_eq!(qty(&m).len(), 3, "only the bodies before the stop are in the table");
+    }
 }
