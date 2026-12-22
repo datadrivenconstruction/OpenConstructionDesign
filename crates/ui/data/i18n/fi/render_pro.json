@@ -43,5 +43,10 @@
  "render_pro.height": "Kuvan korkeus",
  "render_pro.dpi": "Tarkkuus",
  "render_pro.reset": "Palauta oletukset",
- "render_pro.tip": "Tämän näkymän realistiseen tyyliin. Jokaisen muutoksen voi kumota. Usva ja polttoväli arvossa 0 seuraavat taivasta ja näkymää."
+ "render_pro.tip": "Tämän näkymän realistiseen tyyliin. Jokaisen muutoksen voi kumota. Usva ja polttoväli arvossa 0 seuraavat taivasta ja näkymää.",
+ "render_pro.edges": "Reunat",
+ "render_pro.edges_tip": "Mallin ääriviivat ja terävät reunat. Automaattinen seuraa näkymän tyyliä.",
+ "render_pro.edges.auto": "Automaattinen",
+ "render_pro.edges.on": "Päällä",
+ "render_pro.edges.off": "Pois"
 }

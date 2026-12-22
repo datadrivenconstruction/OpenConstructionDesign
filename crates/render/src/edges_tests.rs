@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! GPU tests of the screen-space edges. Included from `headless.rs` tests as
+//! `#[path = "edges_tests.rs"] mod edges_tests;` (uses its `box_on_plate`, `diff`, `Views`).
+
+use super::*;
+use crate::graphics::FrameFx;
+use crate::scene::{Aabb, SceneMesh};
+use glam::Vec3;
+
+/// `lines`: crease lines; `id`: the element/plane cues of the composite (the depth contour is on in both).
+fn fx(lines: bool, id: bool) -> FrameFx {
+    FrameFx { samples: 4, edges: lines, contour: true, id_edges: id, ..FrameFx::from_quality(Quality::High) }
+}
+
+fn shot(s: &Scene, cam: &OrbitCamera, fx: FrameFx) -> Option<Vec<u8>> {
+    let mut v = Views::new(s, 1, (160, 100)).ok()?;
+    v.fx = Some(fx);
+    Some(v.frame(std::slice::from_ref(cam)).remove(0))
+}
+
+fn frame(lines: bool, id: bool) -> Option<Vec<u8>> {
+    let (s, cam) = box_on_plate();
+    shot(&s, &cam, fx(lines, id))
+}
+
+fn changed(a: &[u8], b: &[u8]) -> usize {
+    a.chunks(4).zip(b.chunks(4)).filter(|(x, y)| diff(x, y) > 12).count()
+}
+
+/// Edges on vs off differ only where an outline can be: a thin set, never a filled region.
+#[test]
+fn the_screen_space_pass_draws_a_thin_line_not_a_fill() {
+    let (Some(off), Some(on)) = (frame(false, false), frame(true, true)) else { return eprintln!("offscreen skipped") };
+    let n = changed(&off, &on);
+    let total = off.len() / 4;
+    assert!(n > 20, "the box outline shows: {n}");
+    assert!(n * 10 < total, "a line, not a fill: {n} of {total}");
+}
+
+/// A quad of element `e` in the plane z = 0 between x0 and x1.
+fn flat(e: u32, x0: f32, x1: f32) -> SceneMesh {
+    SceneMesh {
+        element: e,
+        tag: 0,
+        positions: vec![[x0, -1., 0.], [x1, -1., 0.], [x1, 1., 0.], [x0, 1., 0.]],
+        triangles: vec![[0, 1, 2], [0, 2, 3]],
+    }
+}
+
+/// A straight wall split in two (two elements, one plane, no gap) has no contour line at the
+/// joint from the id cue; the same two elements in different planes (box on its plate) have one.
+#[test]
+fn id_contour_skips_a_coplanar_joint_and_keeps_wall_to_slab() {
+    let mut cam = OrbitCamera { pitch: 0.5, yaw: 0.8, ..Default::default() };
+    cam.fit(&Aabb { min: Vec3::new(-2., -1., 0.), max: Vec3::new(2., 1., 0.1) }, 1.5);
+    let split = Scene::new(vec![flat(1, -2., 0.), flat(2, 0., 2.)]);
+    let (Some(off), Some(on)) = (shot(&split, &cam, fx(false, false)), shot(&split, &cam, fx(false, true))) else {
+        return eprintln!("offscreen skipped");
+    };
+    assert_eq!(changed(&off, &on), 0, "no line at the joint of two coplanar elements");
+    // a one-element wall for reference: the same picture as the split one
+    let whole = Scene::new(vec![flat(1, -2., 2.)]);
+    let one = shot(&whole, &cam, fx(false, true)).unwrap();
+    assert!(changed(&one, &on) == 0, "split and whole look alike");
+    let (Some(a), Some(b)) = (frame(false, false), frame(false, true)) else { return };
+    assert!(changed(&a, &b) > 10, "wall-to-slab keeps its line: {}", changed(&a, &b));
+}
+
+/// Golden image of the box on its plate with all edges on (raw RGBA, 160x100).
+/// - file present: compared (mean step < 1.5, few strong outliers);
+/// - `OCD_UPDATE_GOLDEN=1`: rewritten in place;
+/// - file missing and `OCD_GOLDEN_BOOTSTRAP=1` (the first CI run): written to
+///   `$OCD_GOLDEN_OUT` (default `target/golden_new`) for the CI artifact and the test passes;
+/// - file missing otherwise: fails.
+#[test]
+fn golden_box_on_plate_with_edges() {
+    let Some(pic) = frame(true, true) else { return eprintln!("offscreen skipped") };
+    let name = "edges_box_160x100.rgba";
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(name);
+    if std::env::var_os("OCD_UPDATE_GOLDEN").is_some() {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, &pic).unwrap();
+    }
+    if !path.exists() && std::env::var_os("OCD_GOLDEN_BOOTSTRAP").is_some() {
+        let out = std::env::var_os("OCD_GOLDEN_OUT").map_or_else(|| "target/golden_new".into(), std::path::PathBuf::from);
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::write(out.join(name), &pic).unwrap();
+        return eprintln!("golden written to {}: download the CI artifact, look at it, commit it", out.join(name).display());
+    }
+    let gold = std::fs::read(&path).expect("golden missing: run once with OCD_UPDATE_GOLDEN=1 and review it");
+    assert_eq!(gold.len(), pic.len());
+    // adapters differ in the last bits: mean step under 1.5 and no pixel far off
+    let mean = gold.iter().zip(&pic).map(|(a, b)| u32::from(a.abs_diff(*b))).sum::<u32>() as f32 / gold.len() as f32;
+    assert!(mean < 1.5, "mean step {mean}");
+    let bad = gold.chunks(4).zip(pic.chunks(4)).filter(|(a, b)| diff(a, b) > 48).count();
+    assert!(bad < gold.len() / 4 / 200, "{bad} pixels differ strongly");
+}
+
+/// Edges (crease lines + silhouette + element/plane pass) on a 10k-element scene cost at most
+/// `edges_cost_budget` times the frame without them.
+fn edges_cost_budget(class: crate::perf::GpuClass) -> f64 {
+    match class {
+        crate::perf::GpuClass::Cpu => 2.0,
+        crate::perf::GpuClass::Integrated | crate::perf::GpuClass::Discrete => 1.15,
+    }
+}
+
+#[test]
+fn frame_with_edges_costs_a_bounded_ratio() {
+    let s = crate::synth::generate(&crate::synth::SynthSpec { elements: 10_000, ..Default::default() });
+    let Ok(mut v) = Views::new(&s, 1, (256, 128)) else { return };
+    v.r.redraw_at_rest = true;
+    let mut cam = OrbitCamera::default();
+    cam.fit(&s.bounds.unwrap(), 2.0);
+    let run = |v: &mut Views, on: bool| {
+        v.fx = Some(fx(on, on));
+        for _ in 0..3 {
+            v.frame(std::slice::from_ref(&cam));
+        }
+        let t = Instant::now();
+        for _ in 0..10 {
+            v.frame(std::slice::from_ref(&cam));
+        }
+        t.elapsed().as_secs_f64() * 100.0 // ms per frame
+    };
+    // min of 5 alternating runs: noise only adds time
+    let (mut off, mut on) = (f64::MAX, f64::MAX);
+    for _ in 0..5 {
+        off = off.min(run(&mut v, false));
+        on = on.min(run(&mut v, true));
+    }
+    let k = edges_cost_budget(v.class);
+    eprintln!("{:?} budget {k}: without {off:.2} ms, with edges {on:.2} ms", v.class);
+    assert!(on <= off * k + 0.5, "{:?}: without {off:.2} ms, with edges {on:.2} ms", v.class);
+}

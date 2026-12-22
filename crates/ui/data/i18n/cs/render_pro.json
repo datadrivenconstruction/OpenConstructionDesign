@@ -43,5 +43,10 @@
  "render_pro.height": "Výška obrázku",
  "render_pro.dpi": "Rozlišení",
  "render_pro.reset": "Obnovit výchozí",
- "render_pro.tip": "Pro realistický styl tohoto pohledu. Každou změnu lze vrátit. Zákal a ohnisková vzdálenost 0 se řídí oblohou a pohledem."
+ "render_pro.tip": "Pro realistický styl tohoto pohledu. Každou změnu lze vrátit. Zákal a ohnisková vzdálenost 0 se řídí oblohou a pohledem.",
+ "render_pro.edges": "Hrany",
+ "render_pro.edges_tip": "Obrysy a ostré hrany modelu. Automaticky se řídí stylem pohledu.",
+ "render_pro.edges.auto": "Automaticky",
+ "render_pro.edges.on": "Zapnuto",
+ "render_pro.edges.off": "Vypnuto"
 }

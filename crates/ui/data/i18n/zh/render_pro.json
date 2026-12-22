@@ -43,5 +43,10 @@
  "render_pro.height": "图片高度",
  "render_pro.dpi": "分辨率",
  "render_pro.reset": "恢复默认",
- "render_pro.tip": "用于此视图的写实风格。每项更改都可撤销。雾度和焦距为 0 时跟随天空和视图。"
+ "render_pro.tip": "用于此视图的写实风格。每项更改都可撤销。雾度和焦距为 0 时跟随天空和视图。",
+ "render_pro.edges": "边线",
+ "render_pro.edges_tip": "模型的轮廓和锐边。自动跟随视图样式。",
+ "render_pro.edges.auto": "自动",
+ "render_pro.edges.on": "开",
+ "render_pro.edges.off": "关"
 }

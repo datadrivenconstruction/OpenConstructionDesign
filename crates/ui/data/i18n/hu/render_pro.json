@@ -43,5 +43,10 @@
  "render_pro.height": "Kép magassága",
  "render_pro.dpi": "Felbontás",
  "render_pro.reset": "Alaphelyzet",
- "render_pro.tip": "A nézet realisztikus stílusához. Minden módosítás visszavonható. A 0 értékű páratartalom és gyújtótávolság az égboltot és a nézetet követi."
+ "render_pro.tip": "A nézet realisztikus stílusához. Minden módosítás visszavonható. A 0 értékű páratartalom és gyújtótávolság az égboltot és a nézetet követi.",
+ "render_pro.edges": "Élek",
+ "render_pro.edges_tip": "A modell körvonalai és éles élei. Az automatikus a nézet stílusát követi.",
+ "render_pro.edges.auto": "Automatikus",
+ "render_pro.edges.on": "Be",
+ "render_pro.edges.off": "Ki"
 }

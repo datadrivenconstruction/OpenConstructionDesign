@@ -43,5 +43,10 @@
  "render_pro.height": "Görüntü yüksekliği",
  "render_pro.dpi": "Çözünürlük",
  "render_pro.reset": "Varsayılanlara sıfırla",
- "render_pro.tip": "Bu görünümün gerçekçi stili içindir. Her değişiklik geri alınabilir. Pus ve odak uzaklığı 0 iken gökyüzünü ve görünümü izler."
+ "render_pro.tip": "Bu görünümün gerçekçi stili içindir. Her değişiklik geri alınabilir. Pus ve odak uzaklığı 0 iken gökyüzünü ve görünümü izler.",
+ "render_pro.edges": "Kenarlar",
+ "render_pro.edges_tip": "Modelin dış hatları ve keskin kenarları. Otomatik görünüm stilini izler.",
+ "render_pro.edges.auto": "Otomatik",
+ "render_pro.edges.on": "Açık",
+ "render_pro.edges.off": "Kapalı"
 }

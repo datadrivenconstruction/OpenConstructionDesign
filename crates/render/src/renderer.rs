@@ -1142,12 +1142,18 @@ impl Renderer {
         let ssao_bgl = bgl("ddc-ssao", &[entry(0, depth_load)]);
         let comp_bgl = bgl(
             "ddc-comp",
-            &[entry(0, depth_load), entry(1, color_tex), entry(2, filt)],
+            &[entry(0, depth_load), entry(1, color_tex), entry(2, filt), entry(4, tex(wgpu::TextureSampleType::Uint))],
         );
         let bloom_bgl = bgl("ddc-bloom", &[entry(1, color_tex), entry(2, filt)]);
         let resolve_bgl = bgl(
             "ddc-resolve",
-            &[entry(0, depth_load), entry(1, color_tex), entry(2, filt), entry(3, depth_load)],
+            &[
+                entry(0, depth_load),
+                entry(1, color_tex),
+                entry(2, filt),
+                entry(3, depth_load),
+                entry(4, tex(wgpu::TextureSampleType::Uint)),
+            ],
         );
         let bloom0_bgl = bgl("ddc-bloom0", &[entry(1, depth_load), entry(2, filt)]);
         let present_bgl = bgl("ddc-present", &[entry(1, depth_load), entry(2, filt), entry(3, color_tex)]);
@@ -1853,7 +1859,7 @@ impl Renderer {
             }
             let ssao_bg = bg(&l.ssao, &[view(0, &depth1)]);
             let up = if key.filtered { &l.lin } else { &l.near };
-            let comp_bg = bg(&l.comp, &[view(0, &depth1), view(1, &color), smp(2, up)]);
+            let comp_bg = bg(&l.comp, &[view(0, &depth1), view(1, &color), smp(2, up), view(4, &seen)]);
             let hdr = key.hdr.then(|| {
                 let accum = [0, 1].map(|_| target(device, "ddc-accum", key.out, ACCUM, 1, sampled));
                 let bloom: Vec<wgpu::TextureView> = bloom_sizes(key.out)
@@ -1861,7 +1867,7 @@ impl Renderer {
                     .map(|s| target(device, "ddc-bloom", s, HDR, 1, sampled))
                     .collect();
                 let resolve_bg = [0, 1].map(|k| {
-                    bg(&l.resolve, &[view(0, &depth1), view(1, &color), smp(2, up), view(3, &accum[1 - k])])
+                    bg(&l.resolve, &[view(0, &depth1), view(1, &color), smp(2, up), view(3, &accum[1 - k]), view(4, &seen)])
                 });
                 let down0_bg = [0, 1].map(|k| bg(&l.bloom0, &[view(1, &accum[k]), smp(2, &l.lin)]));
                 let src = |v: &wgpu::TextureView| bg(&l.bloom, &[view(1, v), smp(2, &l.lin)]);
@@ -2076,7 +2082,8 @@ impl Renderer {
         u.wind[3] = u.low_sun();
         u.fx = [
             f32::from(u8::from(fx.edges)),
-            f32::from(u8::from(fx.contour)),
+            // 1: depth cue, 2: also the element and plane cues of the pre-pass
+            if fx.contour { 1.0 + f32::from(u8::from(fx.id_edges)) } else { 0.0 },
             f32::from(u8::from(tex_on)),
             f32::from(u8::from(fx.materials)),
         ];

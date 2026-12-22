@@ -86,6 +86,8 @@ pub struct ViewRender {
     /// Glossy finishes and panes mirror the model on screen (where the quality offers it).
     pub reflections: bool,
     pub preset: RenderPreset,
+    /// Edges and outlines: `None` follows the view style (on for shaded with edges), `Some` forces.
+    pub edges: Option<bool>,
     /// Exported picture: pixels across and down, dots per inch written into it.
     pub export_px: (u32, u32),
     pub dpi: u32,
@@ -114,6 +116,7 @@ impl Default for ViewRender {
             vertical_correction: false,
             reflections: true,
             preset: RenderPreset::Presentation,
+            edges: None,
             export_px: (1920, 1080),
             dpi: 150,
         }
@@ -205,7 +208,7 @@ impl ViewRender {
             "sun_strength": self.sun_strength, "sky_strength": self.sky_strength, "turbidity": self.turbidity,
             "sun": sun, "shadow_softness": self.shadow_softness, "ao_radius": self.ao_radius, "ao_strength": self.ao_strength,
             "focal_mm": self.focal_mm, "dof": self.dof.map(|(f, n)| json!({"focus": f, "f_number": n})),
-            "vertical_correction": self.vertical_correction, "reflections": self.reflections, "preset": self.preset.key(),
+            "vertical_correction": self.vertical_correction, "reflections": self.reflections, "preset": self.preset.key(), "edges": self.edges,
             "export": {"w": self.export_px.0, "h": self.export_px.1, "dpi": self.dpi},
         })
     }
@@ -254,6 +257,7 @@ impl ViewRender {
                 .as_str()
                 .and_then(RenderPreset::parse)
                 .unwrap_or(d.preset),
+            edges: j["edges"].as_bool(),
             export_px: (
                 j["export"]["w"]
                     .as_u64()

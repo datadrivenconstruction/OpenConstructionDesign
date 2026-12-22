@@ -43,5 +43,10 @@
  "render_pro.height": "Bildhöhe",
  "render_pro.dpi": "Auflösung",
  "render_pro.reset": "Auf Standard zurücksetzen",
- "render_pro.tip": "Für den realistischen Stil dieser Ansicht. Jede Änderung lässt sich rückgängig machen. Dunst und Brennweite auf 0 folgen Himmel und Ansicht."
+ "render_pro.tip": "Für den realistischen Stil dieser Ansicht. Jede Änderung lässt sich rückgängig machen. Dunst und Brennweite auf 0 folgen Himmel und Ansicht.",
+ "render_pro.edges": "Kanten",
+ "render_pro.edges_tip": "Umrisse und scharfe Kanten des Modells. Automatisch folgt dem Ansichtsstil.",
+ "render_pro.edges.auto": "Automatisch",
+ "render_pro.edges.on": "An",
+ "render_pro.edges.off": "Aus"
 }

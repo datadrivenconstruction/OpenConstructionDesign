@@ -554,63 +554,22 @@ pub fn tri_vertices(m: &SceneMesh, out: &mut Vec<Vertex>) {
 /// is the shared side of two touching bodies (the prisms of an arc wall) and is left out while
 /// two faces stay.
 pub(crate) fn is_crease(ns: &[Vec3]) -> bool {
-    let turn = |v: &[Vec3]| match v {
-        [_] => true,
-        [n0, rest @ ..] => rest.iter().any(|n| n0.dot(*n).abs() < 0.906),
-        [] => false,
-    };
-    if ns.len() <= 2 {
-        return turn(ns);
-    }
-    let mut v = ns.to_vec();
-    while v.len() > 2 {
-        let pair = (0..v.len()).find_map(|i| (i + 1..v.len()).find(|&j| v[i].dot(v[j]) < -0.999).map(|j| (i, j)));
-        let Some((i, j)) = pair else { break };
-        v.remove(j);
-        v.remove(i);
-    }
-    turn(&v)
+    crate::feature_edges::is_crease_at(ns, crate::feature_edges::CREASE_COS)
 }
 
 /// Crease edges > 25° and the mesh boundary, like `Scene::edge_vertices`.
 pub fn crease_vertices(m: &SceneMesh, out: &mut Vec<Vertex>) {
-    type K = (i64, i64, i64);
-    let key = |p: Vec3| {
-        let q = (p * 1.0e4).round();
-        (q.x as i64, q.y as i64, q.z as i64)
-    };
     if crate::scene::is_foliage(m.tag) {
         return;
     }
-    let mut edges: HashMap<(K, K), (Vec3, Vec3, Vec<Vec3>)> = HashMap::new();
-    for t in &m.triangles {
-        let p = t.map(|i| Vec3::from(m.positions[i as usize]));
-        let n = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
-        if n == Vec3::ZERO {
-            continue;
-        }
-        for k in 0..3 {
-            let (a, b) = (p[k], p[(k + 1) % 3]);
-            let (ka, kb) = (key(a), key(b));
-            let id = if ka < kb { (ka, kb) } else { (kb, ka) };
-            edges.entry(id).or_insert((a, b, Vec::new())).2.push(n);
-        }
-    }
-    // map order is random per process: sorted, the line buffer (and so the blend order of
-    // overlapping edge fragments) is the same on every run
-    let mut edges: Vec<_> = edges.into_iter().collect();
-    edges.sort_unstable_by_key(|(id, _)| *id);
-    for (_, (a, b, ns)) in edges {
-        let crease = is_crease(&ns);
-        if crease {
-            for q in [a, b] {
-                out.push(Vertex {
-                    pos: q.into(),
-                    normal: [0.0, 0.0, 1.0],
-                    element: m.element,
-                    tag: TAG_EDGE,
-                });
-            }
+    for e in crate::feature_edges::compute(m, crate::feature_edges::CREASE_COS) {
+        for q in e {
+            out.push(Vertex {
+                pos: q,
+                normal: [0.0, 0.0, 1.0],
+                element: m.element,
+                tag: TAG_EDGE,
+            });
         }
     }
 }

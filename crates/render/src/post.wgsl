@@ -8,6 +8,9 @@
 @group(1) @binding(2) var frame_smp: sampler;
 // accumulation path: the mean so far (resolve) or the bloom (frame output)
 @group(1) @binding(3) var aux_tex: texture_2d<f32>;
+// the pre-pass: x the element, yzw the plane of its face (octahedral xy, offset); x of the
+// plane = 4 marks a pixel without one (same layout as `id_tex` in mesh.wgsl)
+@group(1) @binding(4) var id_tex: texture_2d<u32>;
 
 struct FOut {
     @builtin(position) clip: vec4<f32>,
@@ -123,6 +126,52 @@ fn smooth_edges(c: vec4<f32>, ip: vec2<i32>) -> vec4<f32> {
     return vec4<f32>(p.rgb / max(p.a, 1e-4), p.a);
 }
 
+
+fn seen_px(p: vec2<i32>) -> vec4<u32> {
+    let s = vec2<i32>(textureDimensions(id_tex)) - vec2<i32>(1);
+    return textureLoad(id_tex, clamp(p, vec2<i32>(0), s), 0);
+}
+
+fn seen_normal(s: vec4<u32>) -> vec3<f32> {
+    let o = bitcast<vec2<f32>>(s.yz);
+    return normalize(vec3<f32>(o, max(1.0 - abs(o.x) - abs(o.y), 0.0)));
+}
+
+// The planes of two pre-pass pixels are one plane: same normal (either way round) and the
+// offsets n.p within a tolerance that grows with the distance (depth precision).
+fn same_plane(c: vec4<u32>, n: vec4<u32>, nc: vec3<f32>, dist: f32) -> bool {
+    let d = dot(nc, seen_normal(n));
+    if (abs(d) < 0.9995) { return false; }
+    let off_n = select(-bitcast<f32>(n.w), bitcast<f32>(n.w), d > 0.0);
+    return abs(bitcast<f32>(c.w) - off_n) < max(0.002, dist * 0.0003);
+}
+
+// Feature edge from the pre-pass at the pixel: a neighbour `w` pixels away on the same surface
+// (depth close) that is another element, or a face turned more than 25 degrees (planes are
+// unsigned, so |dot|). Counted over four neighbours and softened (1 of 4 = half), which keeps a
+// diagonal line from stepping; the line is `w` pixels wide at any distance.
+fn id_edge(ip: vec2<i32>, w: i32, dist: f32) -> f32 {
+    let c = seen_px(ip);
+    let ok = bitcast<f32>(c.y) < 3.0;
+    var nc = vec3<f32>(0.0);
+    if (ok) { nc = seen_normal(c); }
+    var hits = 0.0;
+    for (var k = 0; k < 4; k = k + 1) {
+        let d = select(select(vec2<i32>(0, -w), vec2<i32>(0, w), k == 1), select(vec2<i32>(-w, 0), vec2<i32>(w, 0), k == 3), k >= 2);
+        let q = ip + d;
+        let near = abs(eye_dist(q) - dist) < dist * 0.02 * f32(w);
+        let n = seen_px(q);
+        if (!near) { continue; }
+        if (n.x != c.x) {
+            // two elements in one plane that run on (a wall split in two) are one surface: no line
+            if (!(ok && bitcast<f32>(n.y) < 3.0 && same_plane(c, n, nc, dist))) { hits = hits + 1.0; }
+            continue;
+        }
+        if (ok && bitcast<f32>(n.y) < 3.0 && abs(dot(nc, seen_normal(n))) < 0.906) { hits = hits + 1.0; }
+    }
+    return smoothstep(0.0, 2.0, hits) * 0.6;
+}
+
 // Frame output; outline from two cues, once per pixel and with no face redraw: a depth jump
 // (a neighbour clearly farther: silhouette) and, when `look.y` > 0, a fold (a neighbour that
 // leaves the tangent plane of the pixel). The width follows the frame height (`look.x`).
@@ -188,6 +237,8 @@ fn composite(i: FOut) -> vec4<f32> {
         if (near.w < lim) { fold = max(fold, abs(dot(n, pu - p)) / max(near.w, 1e-5)); }
         e = max(e, smoothstep(0.30, 0.65, fold) * 0.5 * u.look.y);
     }
+    // fx.y = 2: also the element and plane of the pre-pass (touching elements, exact folds)
+    if (u.fx.y > 1.5) { e = max(e, id_edge(ip, w, dist)); }
     let ink = mix(vec3<f32>(0.16, 0.17, 0.20), vec3<f32>(0.03, 0.035, 0.045), u.params.x);
     return vec4<f32>(mix(c.rgb, ink, e), c.a);
 }

@@ -36,13 +36,17 @@ pub(crate) fn crease_cached(m: &SceneMesh, out: &mut Vec<Vertex>) {
         crease_vertices(m, out);
         return;
     }
-    let key = crate::chunks::mesh_fp(m);
+    if crate::scene::is_foliage(m.tag) {
+        return;
+    }
+    // geometry only: the same shape under another element shares the entry, the element is set on the way out
+    let key = crate::feature_edges::shape_key(m);
     let hit = CREASES
         .lock()
         .ok()
         .and_then(|c| c.as_ref().and_then(|c| c.map.get(&key).cloned()));
     if let Some(v) = hit {
-        out.extend_from_slice(&v);
+        out.extend(v.iter().map(|x| Vertex { element: m.element, ..*x }));
         return;
     }
     let mut v = Vec::new();

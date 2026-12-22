@@ -43,5 +43,10 @@
  "render_pro.height": "Wysokość obrazu",
  "render_pro.dpi": "Rozdzielczość",
  "render_pro.reset": "Przywróć domyślne",
- "render_pro.tip": "Dla realistycznego stylu tego widoku. Każdą zmianę można cofnąć. Zamglenie i ogniskowa równe 0 podążają za niebem i widokiem."
+ "render_pro.tip": "Dla realistycznego stylu tego widoku. Każdą zmianę można cofnąć. Zamglenie i ogniskowa równe 0 podążają za niebem i widokiem.",
+ "render_pro.edges": "Krawędzie",
+ "render_pro.edges_tip": "Kontury i ostre krawędzie modelu. Automatyczne podąża za stylem widoku.",
+ "render_pro.edges.auto": "Automatycznie",
+ "render_pro.edges.on": "Włączone",
+ "render_pro.edges.off": "Wyłączone"
 }

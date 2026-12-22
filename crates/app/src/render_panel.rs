@@ -40,6 +40,20 @@ fn rows_in(ui: &mut egui::Ui, now: &ViewRender) -> Option<ViewRender> {
         r.preset = RenderPreset::ALL[i];
         changed = true;
     }
+    // edges: automatic follows the view style
+    let modes = [tr("edges.auto"), tr("edges.on"), tr("edges.off")];
+    let refs: Vec<&str> = modes.iter().map(String::as_str).collect();
+    let was = match r.edges {
+        None => 0,
+        Some(true) => 1,
+        Some(false) => 2,
+    };
+    let mut e = was;
+    ui_kit::kv_dropdown(ui, &tr("edges"), "render_pro.edges", &mut e, &refs).on_hover_text(tr("edges_tip"));
+    if e != was {
+        r.edges = [None, Some(true), Some(false)][e];
+        changed = true;
+    }
     // light and exposure
     changed |= num(ui, "exposure", &mut r.ev, -5.0, 5.0, 1, 0.5, "EV");
     if let Some(on) = ui_kit::kv_check(ui, &tr("auto_exposure"), Some(r.auto_exposure)) {

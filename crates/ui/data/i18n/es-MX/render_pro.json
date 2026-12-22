@@ -43,5 +43,10 @@
  "render_pro.height": "Alto de imagen",
  "render_pro.dpi": "Resolución",
  "render_pro.reset": "Restablecer valores",
- "render_pro.tip": "Para el estilo realista de esta vista. Todo cambio se puede deshacer. Bruma y distancia focal en 0 siguen al cielo y a la vista."
+ "render_pro.tip": "Para el estilo realista de esta vista. Todo cambio se puede deshacer. Bruma y distancia focal en 0 siguen al cielo y a la vista.",
+ "render_pro.edges": "Aristas",
+ "render_pro.edges_tip": "Contornos y aristas vivas del modelo. Automático sigue el estilo de la vista.",
+ "render_pro.edges.auto": "Automático",
+ "render_pro.edges.on": "Activado",
+ "render_pro.edges.off": "Desactivado"
 }

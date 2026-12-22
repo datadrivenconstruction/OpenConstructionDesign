@@ -43,5 +43,10 @@
  "render_pro.height": "Altezza immagine",
  "render_pro.dpi": "Risoluzione",
  "render_pro.reset": "Ripristina predefiniti",
- "render_pro.tip": "Per lo stile realistico di questa vista. Ogni modifica può essere annullata. Foschia e lunghezza focale a 0 seguono il cielo e la vista."
+ "render_pro.tip": "Per lo stile realistico di questa vista. Ogni modifica può essere annullata. Foschia e lunghezza focale a 0 seguono il cielo e la vista.",
+ "render_pro.edges": "Spigoli",
+ "render_pro.edges_tip": "Contorni e spigoli vivi del modello. Automatico segue lo stile della vista.",
+ "render_pro.edges.auto": "Automatico",
+ "render_pro.edges.on": "Attivo",
+ "render_pro.edges.off": "Disattivo"
 }

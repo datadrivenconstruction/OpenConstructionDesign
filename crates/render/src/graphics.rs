@@ -451,6 +451,8 @@ pub struct FrameFx {
     pub edges: bool,
     /// Depth-jump silhouette in the composite.
     pub contour: bool,
+    /// Element and plane cues of the pre-pass in the composite (needs `contour`).
+    pub id_edges: bool,
     pub realistic: bool,
     /// Image textures on realistic faces (flat colours when false).
     pub textures: bool,
@@ -496,6 +498,7 @@ impl FrameFx {
             ao_alloc: AoMode::High,
             edges: true,
             contour: true,
+            id_edges: true,
             realistic: false,
             textures: false,
             materials: true,
@@ -581,6 +584,7 @@ pub fn frame_fx(style: VisualStyle, b: &Budgets, r: &Rung, lim: &Limits, moving:
         ao_alloc,
         edges: style.has_edges() && (lines || edges_now),
         contour: style.has_edges(),
+        id_edges: style.has_edges() && r.edges,
         realistic: style == VisualStyle::Realistic && lim.realistic,
         textures: style == VisualStyle::Realistic && lim.realistic && b.textures,
         materials: r.materials,
@@ -910,6 +914,8 @@ mod tests {
         let b = Budgets::of(Tier::Speed, GpuClass::Discrete);
         let top = ladder(&b)[0];
         let lim = Limits::default();
+        assert!(!frame_fx(VisualStyle::Shaded, &b, &top, &lim, false).id_edges);
+        assert!(frame_fx(VisualStyle::ShadedEdges, &b, &top, &lim, false).id_edges);
         assert!(!frame_fx(VisualStyle::Shaded, &b, &top, &lim, false).edges);
         assert!(frame_fx(VisualStyle::ShadedEdges, &b, &top, &lim, false).edges);
         assert!(!frame_fx(VisualStyle::ShadedEdges, &b, &top, &lim, true).edges);

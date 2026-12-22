@@ -43,5 +43,10 @@
  "render_pro.height": "画像の高さ",
  "render_pro.dpi": "解像度",
  "render_pro.reset": "初期値に戻す",
- "render_pro.tip": "このビューのリアルなスタイル用です。変更はすべて元に戻せます。霞と焦点距離が0のときは空とビューに従います。"
+ "render_pro.tip": "このビューのリアルなスタイル用です。変更はすべて元に戻せます。霞と焦点距離が0のときは空とビューに従います。",
+ "render_pro.edges": "エッジ",
+ "render_pro.edges_tip": "モデルの輪郭と鋭いエッジ。自動はビューのスタイルに従います。",
+ "render_pro.edges.auto": "自動",
+ "render_pro.edges.on": "オン",
+ "render_pro.edges.off": "オフ"
 }

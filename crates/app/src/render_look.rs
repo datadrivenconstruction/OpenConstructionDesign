@@ -124,6 +124,11 @@ pub fn preset_fx(r: &ViewRender, mut fx: ddc_render::graphics::FrameFx) -> ddc_r
         RenderPreset::Final => fx.accum = (fx.accum * 2).min(512),
     }
     fx.reflections &= r.reflections;
+    if let Some(on) = r.edges {
+        fx.edges = on;
+        fx.contour = on;
+        fx.id_edges = on;
+    }
     if r.dof.is_some() && fx.accum > 1 {
         fx.accum = fx.accum.max(32);
     }
