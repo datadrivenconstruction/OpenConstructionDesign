@@ -473,7 +473,8 @@ impl Sum {
 }
 
 /// [`Model::content_hash`] of a database on its own connection (checksum key `content_checksum2`).
-pub(crate) fn content_hash_db(db: &rusqlite::Connection) -> Result<u64, Error> {
+#[allow(dead_code)]
+pub(crate) fn content_hash_db_new(db: &rusqlite::Connection) -> Result<u64, Error> {
     let own = tables::content_names(db)?;
     let names = own
         .iter()
@@ -501,6 +502,10 @@ pub(crate) fn content_hash_db(db: &rusqlite::Connection) -> Result<u64, Error> {
         }
     }
     Ok(h.0)
+}
+
+pub(crate) fn content_hash_db(db: &rusqlite::Connection) -> Result<u64, Error> {
+    content_hash_db_legacy(db)
 }
 
 /// Hash of releases that wrote `content_checksum`: one `Debug` text per cell. Kept only so
