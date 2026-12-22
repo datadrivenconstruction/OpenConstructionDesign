@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "Alan ölç",
  "hint.measure.first": "Ölç: bir duvar yüzünü (veya noktayı) tıklayın · Esc — çık",
  "hint.measure.second": "Ölç: ikinci yüzü tıklayın · Esc — ilk seçimi iptal et",
- "measure.no_face": "Burada duvar yüzü yok"
+ "measure.no_face": "Burada duvar yüzü yok",
+ "measure.nothing": "Burada ölçülecek bir şey yok",
+ "measure.not_flat": "Bu düz bir yüzey değil",
+ "measure.open_body": "Cisim kapalı olmadığı için hacmi yok",
+ "measure.not_saved": "Yalnızca gösterildi, kaydedilmedi"
 }

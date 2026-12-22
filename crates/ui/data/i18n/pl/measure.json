@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "Zmierz powierzchnię",
  "hint.measure.first": "Pomiar: kliknij lico ściany (lub punkt) · Esc — wyjście",
  "hint.measure.second": "Pomiar: kliknij drugie lico · Esc — anuluj pierwszy wybór",
- "measure.no_face": "Brak lica ściany w tym miejscu"
+ "measure.no_face": "Brak lica ściany w tym miejscu",
+ "measure.nothing": "Nie ma tu czego mierzyć",
+ "measure.not_flat": "To nie jest płaska powierzchnia",
+ "measure.open_body": "Bryła nie jest zamknięta, więc nie ma objętości",
+ "measure.not_saved": "Tylko pokazano, nie zapisano"
 }

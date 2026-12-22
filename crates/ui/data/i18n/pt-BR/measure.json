@@ -4,5 +4,9 @@
  "cmd.ann.measure_gap": "Medir vão entre faces",
  "hint.measure.first": "Medir: clique em uma face de parede (ou em um ponto) · Esc — sair",
  "hint.measure.second": "Medir: clique na segunda face · Esc — cancelar a primeira seleção",
- "measure.no_face": "Nenhuma face de parede aqui"
+ "measure.no_face": "Nenhuma face de parede aqui",
+ "measure.nothing": "Não há nada para medir aqui",
+ "measure.not_flat": "Esta não é uma face plana",
+ "measure.open_body": "O corpo não é fechado, por isso não tem volume",
+ "measure.not_saved": "Apenas exibido, não salvo"
 }

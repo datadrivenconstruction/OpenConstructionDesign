@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "Ukur luas",
  "hint.measure.first": "Ukur: klik muka dinding (atau titik) · Esc — keluar",
  "hint.measure.second": "Ukur: klik muka kedua · Esc — batalkan pilihan pertama",
- "measure.no_face": "Tidak ada muka dinding di sini"
+ "measure.no_face": "Tidak ada muka dinding di sini",
+ "measure.nothing": "Tidak ada yang bisa diukur di sini",
+ "measure.not_flat": "Ini bukan bidang datar",
+ "measure.open_body": "Benda tidak tertutup sehingga tidak memiliki volume",
+ "measure.not_saved": "Hanya ditampilkan, tidak disimpan"
 }

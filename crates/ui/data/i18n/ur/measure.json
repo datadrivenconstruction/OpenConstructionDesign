@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "رقبہ ناپیں",
  "hint.measure.first": "پیمائش: دیوار کے رخ (یا نقطے) پر کلک کریں · Esc — باہر نکلیں",
  "hint.measure.second": "پیمائش: دوسرے رخ پر کلک کریں · Esc — پہلا انتخاب منسوخ کریں",
- "measure.no_face": "یہاں دیوار کا رخ نہیں"
+ "measure.no_face": "یہاں دیوار کا رخ نہیں",
+ "measure.nothing": "یہاں ناپنے کو کچھ نہیں",
+ "measure.not_flat": "یہ ہموار رخ نہیں ہے",
+ "measure.open_body": "جسم بند نہیں، اس لیے اس کا حجم نہیں",
+ "measure.not_saved": "صرف دکھایا گیا، محفوظ نہیں ہوا"
 }

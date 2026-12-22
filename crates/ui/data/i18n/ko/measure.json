@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "면적 측정",
  "hint.measure.first": "측정: 벽면(또는 점) 클릭 · Esc — 종료",
  "hint.measure.second": "측정: 두 번째 면 클릭 · Esc — 첫 번째 선택 취소",
- "measure.no_face": "여기에 벽면이 없습니다"
+ "measure.no_face": "여기에 벽면이 없습니다",
+ "measure.nothing": "여기에는 측정할 것이 없습니다",
+ "measure.not_flat": "평평한 면이 아닙니다",
+ "measure.open_body": "닫히지 않은 형상이라 부피가 없습니다",
+ "measure.not_saved": "표시만 하고 저장하지 않았습니다"
 }

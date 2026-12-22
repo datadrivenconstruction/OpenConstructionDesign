@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "Mõõda pindala",
  "hint.measure.first": "Mõõtmine: klõpsa seina pinnal (või punktil) · Esc — välju",
  "hint.measure.second": "Mõõtmine: klõpsa teisel pinnal · Esc — tühista esimene valik",
- "measure.no_face": "Siin pole seina pinda"
+ "measure.no_face": "Siin pole seina pinda",
+ "measure.nothing": "Siin pole midagi mõõta",
+ "measure.not_flat": "See ei ole tasane pind",
+ "measure.open_body": "Keha pole suletud, seega pole sellel ruumala",
+ "measure.not_saved": "Ainult näidatud, ei salvestatud"
 }

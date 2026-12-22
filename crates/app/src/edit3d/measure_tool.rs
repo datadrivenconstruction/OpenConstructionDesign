@@ -2,12 +2,17 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! What the 3D measure tool does with a click: which anchor a snapped point gives.
 
-use ddc_model::Model;
-use ddc_render::glam::Vec3;
+use ddc_model::{Error, MeasureKind, MeasureSpec, MeasureValue, Model, ViewKey};
+use ddc_render::glam::{DVec3, Vec3};
+use ddc_render::Scene;
 
-use super::measure_saved::{Anchor, Mode};
-use super::pick::{Cat, Target};
+use super::measure_saved::{build_spec, Anchor, Mode, Picks};
+use super::pick::{Bodies, Cat, Hit3, Target};
+use crate::editor::Editor;
+use crate::measure_api::{self as api, Face, Why};
 use crate::scene_ids::EXT_MASS;
+use crate::status::Severity;
+use crate::tools::measure::{save, value_text};
 
 /// Modes that measure between the points the cursor snaps to; the others read faces.
 pub fn by_points(mode: Mode) -> bool {
@@ -30,15 +35,201 @@ pub fn point_anchor(m: &Model, p: [f64; 3], under: Option<Target>) -> Anchor {
     });
     if let Some((kind, id)) = kind {
         for corner in 0..8 {
-            let a = Anchor::ElemBox { kind: kind.into(), id, corner };
-            let Ok(pins) = m.measure_pins(std::slice::from_ref(&a)) else { break };
-            let near = pins.first().is_some_and(|q| {
-                q.fallback.iter().zip(p).all(|(a, b)| (a - b).abs() < 2e-3)
-            });
+            let a = Anchor::ElemBox {
+                kind: kind.into(),
+                id,
+                corner,
+            };
+            let Ok(pins) = m.measure_pins(std::slice::from_ref(&a)) else {
+                break;
+            };
+            let near = pins
+                .first()
+                .is_some_and(|q| q.fallback.iter().zip(p).all(|(a, b)| (a - b).abs() < 2e-3));
             if near {
                 return a;
             }
         }
     }
     Anchor::Point(p)
+}
+
+/// The body under the cursor as the face modes read it, in model metres.
+pub struct Surface {
+    pub tris: Vec<api::Tri>,
+    pub at: DVec3,
+    pub normal: DVec3,
+}
+
+impl Surface {
+    pub fn of(bodies: &Bodies, scene: &Scene, hit: &Hit3, z0: f64) -> Surface {
+        let model = |p: Vec3| DVec3::from(model_point(p, z0));
+        let mut tris = vec![];
+        if let Some(b) = bodies.list.get(hit.body) {
+            b.for_tris(scene, |t| tris.push(t.map(model)));
+        }
+        Surface {
+            tris,
+            at: model(hit.point),
+            normal: hit.normal.as_dvec3(),
+        }
+    }
+
+    fn face(&self) -> Result<Face, Why> {
+        api::flat_face(&self.tris, self.at, self.normal)
+    }
+}
+
+fn refuse(ed: &mut Editor, key: &str) {
+    let text = crate::tr(key, &[]);
+    ed.say(Severity::Refusal, text);
+}
+
+fn why(ed: &mut Editor, w: Why) {
+    refuse(
+        ed,
+        match w {
+            Why::NotFlat => "measure.not_flat",
+            Why::NotParallel => "measure.not_planar",
+            Why::OpenBody => "measure.open_body",
+            Why::Degenerate => "measure.unsupported",
+        },
+    );
+}
+
+/// A click of a mode that measures between points.
+pub fn point_click(ed: &mut Editor, picks: &mut Picks, mode: Mode, a: Anchor) -> Result<(), Error> {
+    match picks.click(&ed.model, mode, ViewKey::ThreeD, a) {
+        Some(spec) => save(ed, vec![spec]),
+        None => Ok(()),
+    }
+}
+
+/// The record of points the model evaluates to `want`, else the value shown only.
+fn keep(ed: &mut Editor, kind: MeasureKind, points: &[DVec3], want: f64) -> Result<(), Error> {
+    let anchors: Vec<Anchor> = points.iter().map(|p| Anchor::Point(p.to_array())).collect();
+    let spec = MeasureSpec {
+        kind,
+        view: ViewKey::ThreeD,
+        pins: ed.model.measure_pins(&anchors).unwrap_or_default(),
+        label: String::new(),
+    };
+    let same = matches!(ed.model.eval_measure_spec(&spec),
+        MeasureValue::Ok(v) if (v - want).abs() <= 1e-3 * want.abs().max(1.0));
+    if same {
+        return save(ed, vec![spec]);
+    }
+    show(ed, kind, want);
+    Ok(())
+}
+
+fn show(ed: &mut Editor, kind: MeasureKind, v: f64) {
+    let text = format!(
+        "{} · {}",
+        value_text(ed, kind, MeasureValue::Ok(v)),
+        crate::tr("measure.not_saved", &[])
+    );
+    ed.say(Severity::Info, text);
+}
+
+/// A click of a face mode: an element's own feature where there is one, else the flat face or the
+/// closed body under the cursor. What cannot be measured says why.
+pub fn face_click(
+    ed: &mut Editor,
+    picks: &mut Picks,
+    mode: Mode,
+    feature: Option<Anchor>,
+    surface: Option<Surface>,
+) -> Result<(), Error> {
+    let Some(kind) = mode.kind() else {
+        return Ok(());
+    };
+    if mode.arity() == 1 {
+        if let Some(a) = feature {
+            let spec = build_spec(&ed.model, mode, ViewKey::ThreeD, &[a]);
+            let spec =
+                spec.filter(|s| matches!(ed.model.eval_measure_spec(s), MeasureValue::Ok(_)));
+            if let Some(spec) = spec {
+                return save(ed, vec![spec]);
+            }
+        }
+        let Some(s) = surface else {
+            refuse(ed, "measure.nothing");
+            return Ok(());
+        };
+        if mode == Mode::Volume {
+            match api::volume(&s.tris) {
+                Ok(r) => show(ed, kind, r.value),
+                Err(w) => why(ed, w),
+            }
+            return Ok(());
+        }
+        return match s.face() {
+            Ok(f) => {
+                let r = if mode == Mode::Area {
+                    api::area(&f)
+                } else {
+                    api::perimeter(&f)
+                };
+                // one outline and no holes: the record can hold it
+                let ring = if f.loops.len() == 1 {
+                    r.points.as_slice()
+                } else {
+                    &[]
+                };
+                keep(ed, kind, ring, r.value)
+            }
+            Err(w) => {
+                why(ed, w);
+                Ok(())
+            }
+        };
+    }
+    let face = surface.map(|s| s.face());
+    // two features: the record follows the elements
+    if let (Some(a), true) = (&feature, picks.anchors.len() == 1) {
+        return point_click(ed, picks, mode, a.clone());
+    }
+    let Some(first) = picks.face.clone() else {
+        match (feature, face) {
+            (Some(a), face) => {
+                picks.clear();
+                picks.anchors.push(a);
+                picks.face = face.and_then(Result::ok);
+            }
+            (None, Some(Ok(f))) => {
+                picks.clear();
+                picks.face = Some(f);
+            }
+            (None, Some(Err(w))) => why(ed, w),
+            (None, None) => refuse(ed, "measure.nothing"),
+        }
+        return Ok(());
+    };
+    let second = match face {
+        Some(Ok(f)) => f,
+        Some(Err(w)) => {
+            why(ed, w);
+            return Ok(());
+        }
+        None => {
+            refuse(ed, "measure.nothing");
+            return Ok(());
+        }
+    };
+    picks.clear();
+    let read = if mode == Mode::Angle {
+        api::face_angle(&first, &second)
+    } else {
+        api::gap(&first, &second)
+    };
+    match read {
+        // the clear distance is kept as the distance between the two points that show it
+        Ok(r) if mode == Mode::Angle => keep(ed, kind, &r.points, r.value),
+        Ok(r) => keep(ed, MeasureKind::Distance, &r.points, r.value),
+        Err(w) => {
+            why(ed, w);
+            Ok(())
+        }
+    }
 }

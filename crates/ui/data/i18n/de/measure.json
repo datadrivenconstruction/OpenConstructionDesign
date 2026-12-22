@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "Fläche messen",
  "hint.measure.first": "Messen: Wandfläche (oder Punkt) anklicken · Esc — beenden",
  "hint.measure.second": "Messen: zweite Fläche anklicken · Esc — erste Auswahl verwerfen",
- "measure.no_face": "Hier keine Wandfläche"
+ "measure.no_face": "Hier keine Wandfläche",
+ "measure.nothing": "Hier gibt es nichts zu messen",
+ "measure.not_flat": "Dies ist keine ebene Fläche",
+ "measure.open_body": "Der Körper ist nicht geschlossen und hat daher kein Volumen",
+ "measure.not_saved": "Nur angezeigt, nicht gespeichert"
 }

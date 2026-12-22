@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "قياس المساحة",
  "hint.measure.first": "قياس: انقر وجه جدار (أو نقطة) · Esc — خروج",
  "hint.measure.second": "قياس: انقر الوجه الثاني · Esc — إلغاء الاختيار الأول",
- "measure.no_face": "لا يوجد وجه جدار هنا"
+ "measure.no_face": "لا يوجد وجه جدار هنا",
+ "measure.nothing": "لا يوجد ما يمكن قياسه هنا",
+ "measure.not_flat": "هذا ليس وجهاً مستوياً",
+ "measure.open_body": "الجسم غير مغلق، لذا ليس له حجم",
+ "measure.not_saved": "للعرض فقط، لم يُحفظ"
 }

@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "测量面积",
  "hint.measure.first": "测量：单击墙面（或点）· Esc — 退出",
  "hint.measure.second": "测量：单击第二个面 · Esc — 取消第一次拾取",
- "measure.no_face": "此处没有墙面"
+ "measure.no_face": "此处没有墙面",
+ "measure.nothing": "此处没有可测量的内容",
+ "measure.not_flat": "这不是平面",
+ "measure.open_body": "实体未封闭，因此没有体积",
+ "measure.not_saved": "仅显示，未保存"
 }

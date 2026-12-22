@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "Виміряти площу",
  "hint.measure.first": "Вимір: клацніть грань стіни (або точку) · Esc — вийти",
  "hint.measure.second": "Вимір: клацніть другу грань · Esc — скасувати перший вибір",
- "measure.no_face": "Тут немає грані стіни"
+ "measure.no_face": "Тут немає грані стіни",
+ "measure.nothing": "Тут нічого вимірювати",
+ "measure.not_flat": "Це не пласка грань",
+ "measure.open_body": "Тіло не замкнене, тому об'єму немає",
+ "measure.not_saved": "Лише показано, не збережено"
 }

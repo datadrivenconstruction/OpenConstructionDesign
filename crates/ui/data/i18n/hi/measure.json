@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "क्षेत्रफल मापें",
  "hint.measure.first": "माप: दीवार की सतह (या बिंदु) पर क्लिक करें · Esc — बाहर निकलें",
  "hint.measure.second": "माप: दूसरी सतह पर क्लिक करें · Esc — पहला चयन रद्द करें",
- "measure.no_face": "यहाँ कोई दीवार सतह नहीं"
+ "measure.no_face": "यहाँ कोई दीवार सतह नहीं",
+ "measure.nothing": "यहाँ मापने को कुछ नहीं है",
+ "measure.not_flat": "यह समतल फलक नहीं है",
+ "measure.open_body": "पिंड बंद नहीं है, इसलिए उसका आयतन नहीं है",
+ "measure.not_saved": "केवल दिखाया गया, सहेजा नहीं गया"
 }

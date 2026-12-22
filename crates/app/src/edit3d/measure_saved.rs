@@ -212,6 +212,8 @@ pub fn build_spec(m: &Model, mode: Mode, view: ViewKey, anchors: &[Anchor]) -> O
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Picks {
     pub anchors: Vec<Anchor>,
+    /// The flat face of the first pick, for a second pick that has no feature to anchor to.
+    pub face: Option<crate::measure_api::Face>,
 }
 
 impl Picks {
@@ -222,12 +224,17 @@ impl Picks {
             return None;
         }
         let spec = build_spec(m, mode, view, &self.anchors);
-        self.anchors.clear();
+        self.clear();
         spec
     }
 
     pub fn clear(&mut self) {
         self.anchors.clear();
+        self.face = None;
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.anchors.is_empty() && self.face.is_none()
     }
 }
 

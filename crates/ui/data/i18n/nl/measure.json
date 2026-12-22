@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "Oppervlakte meten",
  "hint.measure.first": "Meten: klik op een wandvlak (of een punt) · Esc — afsluiten",
  "hint.measure.second": "Meten: klik op het tweede vlak · Esc — eerste keuze annuleren",
- "measure.no_face": "Hier geen wandvlak"
+ "measure.no_face": "Hier geen wandvlak",
+ "measure.nothing": "Hier valt niets te meten",
+ "measure.not_flat": "Dit is geen vlak oppervlak",
+ "measure.open_body": "Het lichaam is niet gesloten en heeft dus geen volume",
+ "measure.not_saved": "Alleen getoond, niet opgeslagen"
 }

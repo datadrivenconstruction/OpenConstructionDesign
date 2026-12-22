@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "วัดพื้นที่",
  "hint.measure.first": "วัด: คลิกผิวผนัง (หรือจุด) · Esc — ออก",
  "hint.measure.second": "วัด: คลิกผิวที่สอง · Esc — ยกเลิกการเลือกแรก",
- "measure.no_face": "ไม่มีผิวผนังตรงนี้"
+ "measure.no_face": "ไม่มีผิวผนังตรงนี้",
+ "measure.nothing": "ไม่มีอะไรให้วัดตรงนี้",
+ "measure.not_flat": "นี่ไม่ใช่พื้นผิวเรียบ",
+ "measure.open_body": "รูปทรงไม่ปิด จึงไม่มีปริมาตร",
+ "measure.not_saved": "แสดงเท่านั้น ไม่ได้บันทึก"
 }

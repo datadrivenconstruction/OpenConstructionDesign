@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "Izmjeri površinu",
  "hint.measure.first": "Mjerenje: kliknite lice zida (ili točku) · Esc — izlaz",
  "hint.measure.second": "Mjerenje: kliknite drugu plohu · Esc — poništi prvi odabir",
- "measure.no_face": "Ovdje nema lica zida"
+ "measure.no_face": "Ovdje nema lica zida",
+ "measure.nothing": "Ovdje nema ničega za mjerenje",
+ "measure.not_flat": "Ovo nije ravna ploha",
+ "measure.open_body": "Tijelo nije zatvoreno pa nema volumen",
+ "measure.not_saved": "Samo prikazano, nije spremljeno"
 }

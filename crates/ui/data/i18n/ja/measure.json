@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "面積を測定",
  "hint.measure.first": "測定: 壁面(または点)をクリック · Esc — 終了",
  "hint.measure.second": "測定: 2つ目の面をクリック · Esc — 1つ目の選択を取り消し",
- "measure.no_face": "ここに壁面がありません"
+ "measure.no_face": "ここに壁面がありません",
+ "measure.nothing": "ここには計測できるものがありません",
+ "measure.not_flat": "これは平らな面ではありません",
+ "measure.open_body": "立体が閉じていないため体積がありません",
+ "measure.not_saved": "表示のみで保存されません"
 }

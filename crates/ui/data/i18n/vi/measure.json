@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "Đo diện tích",
  "hint.measure.first": "Đo: nhấp vào mặt tường (hoặc một điểm) · Esc — thoát",
  "hint.measure.second": "Đo: nhấp vào mặt thứ hai · Esc — hủy lựa chọn đầu",
- "measure.no_face": "Không có mặt tường ở đây"
+ "measure.no_face": "Không có mặt tường ở đây",
+ "measure.nothing": "Không có gì để đo ở đây",
+ "measure.not_flat": "Đây không phải mặt phẳng",
+ "measure.open_body": "Vật thể không kín nên không có thể tích",
+ "measure.not_saved": "Chỉ hiển thị, không lưu"
 }

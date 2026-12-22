@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "Măsoară aria",
  "hint.measure.first": "Măsurare: faceți clic pe fața unui perete (sau pe un punct) · Esc — ieșire",
  "hint.measure.second": "Măsurare: faceți clic pe a doua față · Esc — anulează prima alegere",
- "measure.no_face": "Nicio față de perete aici"
+ "measure.no_face": "Nicio față de perete aici",
+ "measure.nothing": "Nu există nimic de măsurat aici",
+ "measure.not_flat": "Aceasta nu este o față plană",
+ "measure.open_body": "Corpul nu este închis, deci nu are volum",
+ "measure.not_saved": "Doar afișat, nesalvat"
 }

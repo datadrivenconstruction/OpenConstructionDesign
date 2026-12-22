@@ -4895,5 +4895,9 @@
 "xl.msg.dimension_x_loses_x_x_and_keeps_its_last_shape": "fd060b0b",
 "xl.msg.tag_x_is_removed_with_x_x": "7e9f4bf3",
 "xlsx_scope.all": "9a9877c8",
-"xlsx_scope.none": "44cde2d9"
+"xlsx_scope.none": "44cde2d9",
+ "measure.nothing": "9fea438a",
+ "measure.not_flat": "c7e8eb6e",
+ "measure.open_body": "45d1f25f",
+ "measure.not_saved": "8b5c56d2"
 }

@@ -153,6 +153,7 @@ pub mod layer_split;
 pub mod mat_anchor;
 pub mod logo_ui;
 pub mod mat_tex;
+pub mod measure_api;
 pub mod mep3d;
 pub mod circuit_edit;
 pub mod mep_browser;

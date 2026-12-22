@@ -25,14 +25,25 @@ impl Rig {
     pub fn new(walls: &[((f64, f64), (f64, f64))], mode: Mode) -> Rig {
         let mut ed = Editor::new_in_memory().unwrap();
         ed.set_mode(crate::wall_tool::Mode::Select);
-        ed.commit_walls(walls.iter().map(|(a, b)| (v2(a.0, a.1), v2(b.0, b.1))).collect());
+        ed.commit_walls(
+            walls
+                .iter()
+                .map(|(a, b)| (v2(a.0, a.1), v2(b.0, b.1)))
+                .collect(),
+        );
         ed.selection.clear();
         let mut view = Viewport::new();
         view.camera.target = Vec3::new(3.0, 2.0, 1.0);
         view.camera.distance = 25.0;
         let ctx = egui::Context::default();
         ddc_ui::theme::install_fonts(&ctx);
-        let mut r = Rig { ctx, view, scene: Scene::default(), ed, shapes: vec![] };
+        let mut r = Rig {
+            ctx,
+            view,
+            scene: Scene::default(),
+            ed,
+            shapes: vec![],
+        };
         r.view.e3.set_tool(Tool::Measure);
         r.view.e3.ms.mode = mode;
         r.compose();
@@ -48,7 +59,10 @@ impl Rig {
 
     pub fn frame(&mut self, events: Vec<egui::Event>) {
         let input = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1600.0, 1000.0),
+            )),
             events,
             ..Default::default()
         };
@@ -66,7 +80,9 @@ impl Rig {
         let rect = self.view.e3.rect.expect("a frame was drawn");
         let wp = WorkPlane::level(self.ed.level, 0.0);
         let ad = adapter(&self.view.camera, rect, self.ed.elevation, &wp);
-        let s = ad.project_at(v3(p[0], p[1], p[2])).expect("in front of the camera");
+        let s = ad
+            .project_at(v3(p[0], p[1], p[2]))
+            .expect("in front of the camera");
         egui::pos2(s[0] as f32, s[1] as f32)
     }
 
@@ -100,7 +116,12 @@ impl Rig {
 
     /// Height and half thickness of the walls drawn.
     pub fn wall_size(&self) -> (f64, f64) {
-        let h: f64 = self.ed.model.sql().query_row("SELECT height FROM wall LIMIT 1", [], |r| r.get(0)).unwrap();
+        let h: f64 = self
+            .ed
+            .model
+            .sql()
+            .query_row("SELECT height FROM wall LIMIT 1", [], |r| r.get(0))
+            .unwrap();
         (h, self.ed.current_type().unwrap().thickness() / 2.0)
     }
 }
@@ -113,7 +134,8 @@ pub(super) fn value(i: &MeasureInfo) -> f64 {
 }
 
 /// Two walls 4 m apart, drawn along x.
-pub(super) const PAIR: [((f64, f64), (f64, f64)); 2] = [((0.0, 0.0), (6.0, 0.0)), ((0.0, 4.0), (6.0, 4.0))];
+pub(super) const PAIR: [((f64, f64), (f64, f64)); 2] =
+    [((0.0, 0.0), (6.0, 0.0)), ((0.0, 4.0), (6.0, 4.0))];
 
 /// A hidden or see-through category gives neither a hover nor a snap.
 #[test]
@@ -121,11 +143,20 @@ fn hidden_and_see_through_walls_are_not_measured() {
     for (visible, transparency) in [(false, 0), (true, 80)] {
         let mut r = Rig::new(&PAIR, Mode::Distance);
         let (h, t) = r.wall_size();
-        r.view.nav.rules.insert("wall".into(), crate::view3d::CatRule { visible, transparency });
+        r.view.nav.rules.insert(
+            "wall".into(),
+            crate::view3d::CatRule {
+                visible,
+                transparency,
+            },
+        );
         r.hover([0.0, t, h]);
         assert!(r.view.e3.hover.is_none(), "{visible} {transparency}");
         let s = r.view.e3.snap.map(|s| s.kind);
-        assert!(matches!(s, None | Some(super::snap::SnapKind::Plane)), "{s:?}");
+        assert!(
+            matches!(s, None | Some(super::snap::SnapKind::Plane)),
+            "{s:?}"
+        );
     }
 }
 
@@ -152,8 +183,16 @@ fn corners_behind_a_face_are_not_snapped() {
 fn a_big_body_snaps_to_the_hit_triangle_not_to_its_box() {
     use super::pick::{Bodies, Body, Cat, Target};
     // one large triangle in front and a heap of tiny ones that widens the box to (10, 10, 0)
-    let mut pos = vec![Vec3::new(0.0, 0.0, 0.0), Vec3::new(4.0, 0.0, 0.0), Vec3::new(0.0, 4.0, 0.0)];
-    pos.extend([Vec3::new(10.0, 10.0, 0.0), Vec3::new(10.0, 9.999, 0.0), Vec3::new(9.999, 10.0, 0.0)]);
+    let mut pos = vec![
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(4.0, 0.0, 0.0),
+        Vec3::new(0.0, 4.0, 0.0),
+    ];
+    pos.extend([
+        Vec3::new(10.0, 10.0, 0.0),
+        Vec3::new(10.0, 9.999, 0.0),
+        Vec3::new(9.999, 10.0, 0.0),
+    ]);
     let mut tris = vec![[0, 1, 2]];
     tris.resize(super::pick::FEATURE_TRIS + 2, [3, 4, 5]);
     let mut b = Bodies::from_list(vec![Body::own(Target::new(Cat::Mesh, 1), pos, tris, 0)]);
@@ -183,13 +222,17 @@ fn a_big_body_snaps_to_the_hit_triangle_not_to_its_box() {
         super::snap::candidates(&mut b, &scene, &inp)
     };
     let has = |c: &[super::snap::Snap], p: Vec3| {
-        c.iter().any(|s| s.kind == super::snap::SnapKind::Vertex && s.p.distance(p) < 1e-4)
+        c.iter()
+            .any(|s| s.kind == super::snap::SnapKind::Vertex && s.p.distance(p) < 1e-4)
     };
     // the box corner (10, 0, 0) is no point of the body
     let box_corner = Vec3::new(10.0, 0.0, 0.0);
     assert!(!has(&at(box_corner), box_corner));
     // just inside the large triangle, by its corner
-    assert!(has(&at(Vec3::new(3.95, 0.02, 0.0)), Vec3::new(4.0, 0.0, 0.0)));
+    assert!(has(
+        &at(Vec3::new(3.95, 0.02, 0.0)),
+        Vec3::new(4.0, 0.0, 0.0)
+    ));
 }
 
 /// A shared view link: the face modes show the value and save nothing, with no error.
@@ -205,6 +248,60 @@ fn read_only_model_measures_faces_in_3d() {
     let want = crate::units::display_length(4.0 - 2.0 * t, r.ed.tool.units);
     assert!(said.contains(&want), "{said} / {want}");
     assert!(r.saved().is_empty());
+}
+
+/// A body with no wall, slab or mass features is measured by its flat faces, and says why
+/// when it cannot be.
+#[test]
+fn any_body_is_measured_by_its_faces_or_says_why() {
+    use super::measure_tool::{face_click, Surface};
+    use ddc_render::glam::DVec3;
+    let mut ed = Editor::new_in_memory().unwrap();
+    let v: [DVec3; 8] = std::array::from_fn(|i| {
+        DVec3::new(
+            f64::from((i & 1) as u8) * 2.0,
+            f64::from((i >> 1 & 1) as u8) * 3.0,
+            f64::from((i >> 2) as u8),
+        )
+    });
+    let box_tris: Vec<[DVec3; 3]> = [
+        [0, 2, 3, 1],
+        [4, 5, 7, 6],
+        [0, 1, 5, 4],
+        [2, 6, 7, 3],
+        [0, 4, 6, 2],
+        [1, 3, 7, 5],
+    ]
+    .iter()
+    .flat_map(|q| [[v[q[0]], v[q[1]], v[q[2]]], [v[q[0]], v[q[2]], v[q[3]]]])
+    .collect();
+    let top = || {
+        Some(Surface {
+            tris: box_tris.clone(),
+            at: DVec3::new(1.0, 1.0, 1.0),
+            normal: DVec3::Z,
+        })
+    };
+    let mut picks = super::measure_saved::Picks::default();
+    face_click(&mut ed, &mut picks, Mode::Area, None, top()).unwrap();
+    let saved = ed.model.measures_in_view(ViewKey::ThreeD).unwrap();
+    assert!((value(&saved[0]) - 6.0).abs() < 1e-6);
+    face_click(&mut ed, &mut picks, Mode::Volume, None, top()).unwrap();
+    assert!(
+        ed.status.clone().unwrap_or_default().contains("6.00"),
+        "{:?}",
+        ed.status
+    );
+    let open = Some(Surface {
+        tris: box_tris[2..].to_vec(),
+        at: DVec3::new(1.0, 1.0, 1.0),
+        normal: DVec3::Z,
+    });
+    face_click(&mut ed, &mut picks, Mode::Volume, None, open).unwrap();
+    assert_eq!(
+        ed.status.clone().unwrap_or_default(),
+        crate::tr("measure.open_body", &[])
+    );
 }
 
 #[test]

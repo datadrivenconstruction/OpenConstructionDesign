@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "מדידת שטח",
  "hint.measure.first": "מדידה: לחצו על פני קיר (או נקודה) · Esc — יציאה",
  "hint.measure.second": "מדידה: לחצו על הפן השני · Esc — ביטול הבחירה הראשונה",
- "measure.no_face": "אין כאן פני קיר"
+ "measure.no_face": "אין כאן פני קיר",
+ "measure.nothing": "אין כאן מה למדוד",
+ "measure.not_flat": "זו אינה פאה שטוחה",
+ "measure.open_body": "הגוף אינו סגור ולכן אין לו נפח",
+ "measure.not_saved": "מוצג בלבד, לא נשמר"
 }

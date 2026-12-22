@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "Terület mérése",
  "hint.measure.first": "Mérés: kattintson egy falfelületre (vagy pontra) · Esc — kilépés",
  "hint.measure.second": "Mérés: kattintson a második felületre · Esc — az első kijelölés megszakítása",
- "measure.no_face": "Itt nincs falfelület"
+ "measure.no_face": "Itt nincs falfelület",
+ "measure.nothing": "Itt nincs mit mérni",
+ "measure.not_flat": "Ez nem sík felület",
+ "measure.open_body": "A test nem zárt, ezért nincs térfogata",
+ "measure.not_saved": "Csak megjelenítve, nincs mentve"
 }

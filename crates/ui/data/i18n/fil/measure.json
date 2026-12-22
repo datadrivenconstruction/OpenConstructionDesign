@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "Sukatin ang lawak",
  "hint.measure.first": "Sukat: i-click ang mukha ng dingding (o punto) · Esc — lumabas",
  "hint.measure.second": "Sukat: i-click ang pangalawang mukha · Esc — kanselahin ang unang napili",
- "measure.no_face": "Walang mukha ng dingding dito"
+ "measure.no_face": "Walang mukha ng dingding dito",
+ "measure.nothing": "Walang masusukat dito",
+ "measure.not_flat": "Hindi ito patag na mukha",
+ "measure.open_body": "Hindi sarado ang katawan, kaya wala itong volume",
+ "measure.not_saved": "Ipinakita lang, hindi na-save"
 }

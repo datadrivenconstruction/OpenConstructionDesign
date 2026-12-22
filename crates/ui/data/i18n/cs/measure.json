@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "Změřit plochu",
  "hint.measure.first": "Měření: klikněte na líc stěny (nebo bod) · Esc — konec",
  "hint.measure.second": "Měření: klikněte na druhý líc · Esc — zrušit první výběr",
- "measure.no_face": "Zde není líc stěny"
+ "measure.no_face": "Zde není líc stěny",
+ "measure.nothing": "Tady není co měřit",
+ "measure.not_flat": "Toto není rovná plocha",
+ "measure.open_body": "Těleso není uzavřené, proto nemá objem",
+ "measure.not_saved": "Pouze zobrazeno, neuloženo"
 }

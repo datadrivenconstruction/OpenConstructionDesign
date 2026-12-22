@@ -1351,18 +1351,21 @@ impl Edit3d {
                             .and_then(|h| measure_saved::feature_of_hit(&ed.model, h))
                             .map(|f| f.anchor)
                     };
-                    if let (false, true, Some(a)) = (chain, click, &anchor) {
-                        let spec = self.ms.picks.click(
-                            &ed.model,
-                            mode,
-                            ddc_model::ViewKey::ThreeD,
-                            a.clone(),
-                        );
-                        if let Some(spec) = spec {
-                            if let Err(e) = crate::tools::measure::save(ed, vec![spec]) {
-                                let m = self.err(&e);
-                                ed.say(crate::status::Severity::Error, m);
-                            }
+                    if !chain && click {
+                        let picks = &mut self.ms.picks;
+                        let done = if measure_tool::by_points(mode) {
+                            anchor.clone().map_or(Ok(()), |a| {
+                                measure_tool::point_click(ed, picks, mode, a)
+                            })
+                        } else {
+                            let surface = hit
+                                .as_ref()
+                                .map(|h| measure_tool::Surface::of(bodies, scene, h, z0));
+                            measure_tool::face_click(ed, picks, mode, anchor.clone(), surface)
+                        };
+                        if let Err(e) = done {
+                            let m = self.err(&e);
+                            ed.say(crate::status::Severity::Error, m);
                         }
                     }
                     if lens_on {
@@ -1691,7 +1694,7 @@ impl Edit3d {
                 return;
             }
         }
-        if !self.measure.pts.is_empty() || !self.ms.picks.anchors.is_empty() {
+        if !self.measure.pts.is_empty() || !self.ms.picks.is_empty() {
             self.measure.clear();
             self.ms.picks.clear();
             return;

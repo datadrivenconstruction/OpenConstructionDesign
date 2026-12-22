@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "Mittaa pinta-ala",
  "hint.measure.first": "Mittaa: napsauta seinän pintaa (tai pistettä) · Esc · poistu",
  "hint.measure.second": "Mittaa: napsauta toista pintaa · Esc · peruuta ensimmäinen valinta",
- "measure.no_face": "Tässä ei ole seinän pintaa"
+ "measure.no_face": "Tässä ei ole seinän pintaa",
+ "measure.nothing": "Tässä ei ole mitattavaa",
+ "measure.not_flat": "Tämä ei ole tasainen pinta",
+ "measure.open_body": "Kappale ei ole suljettu, joten sillä ei ole tilavuutta",
+ "measure.not_saved": "Vain näytetty, ei tallennettu"
 }

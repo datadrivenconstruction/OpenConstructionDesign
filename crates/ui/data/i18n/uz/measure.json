@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "Maydonni o'lchash",
  "hint.measure.first": "O'lchash: devor yuzini (yoki nuqtani) bosing · Esc — chiqish",
  "hint.measure.second": "O'lchash: ikkinchi yuzani bosing · Esc — birinchi tanlovni bekor qilish",
- "measure.no_face": "Bu yerda devor yuzi yo'q"
+ "measure.no_face": "Bu yerda devor yuzi yo'q",
+ "measure.nothing": "Bu yerda o'lchaydigan narsa yo'q",
+ "measure.not_flat": "Bu tekis yoq emas",
+ "measure.open_body": "Jism yopiq emas, shuning uchun hajmi yo'q",
+ "measure.not_saved": "Faqat ko'rsatildi, saqlanmadi"
 }

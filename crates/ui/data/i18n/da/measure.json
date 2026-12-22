@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "Mål areal",
  "hint.measure.first": "Mål: klik på en vægflade (eller et punkt) · Esc — afslut",
  "hint.measure.second": "Mål: klik på den anden flade · Esc — annuller det første valg",
- "measure.no_face": "Ingen vægflade her"
+ "measure.no_face": "Ingen vægflade her",
+ "measure.nothing": "Der er intet at måle her",
+ "measure.not_flat": "Dette er ikke en plan flade",
+ "measure.open_body": "Legemet er ikke lukket og har derfor intet volumen",
+ "measure.not_saved": "Kun vist, ikke gemt"
 }

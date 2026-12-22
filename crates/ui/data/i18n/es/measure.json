@@ -15,5 +15,9 @@
  "cmd.ann.measure_area": "Medir área",
  "hint.measure.first": "Medir: haga clic en una cara de muro (o un punto) · Esc — salir",
  "hint.measure.second": "Medir: haga clic en la segunda cara · Esc — cancelar la primera selección",
- "measure.no_face": "No hay cara de muro aquí"
+ "measure.no_face": "No hay cara de muro aquí",
+ "measure.nothing": "No hay nada que medir aquí",
+ "measure.not_flat": "Esta no es una cara plana",
+ "measure.open_body": "El cuerpo no está cerrado, por lo que no tiene volumen",
+ "measure.not_saved": "Solo se muestra, no se guarda"
 }
