@@ -38,33 +38,22 @@ ddc-app --file <path> [options]     run on a real file without a window
   --ifc-schema <s>      IFC2X3, IFC4 or IFC4X3 for .ifc exports; default: the schema of an
                         IFC input, IFC4X3 for any other input
   --export-sheets <dir> one PDF per sheet into <dir>
-  --screenshot <out.png> render the view canvas; --view plan|3d|section|both|all|<name> (default
+  --screenshot <out.png> render the view canvas; --view plan|3d|section|both|all (default
                         plan; both also writes <out>_3d.png, all also <out>_3d.png and
                         <out>_section.png), --size WxH (default 1600x1000).
                         plan: the ground floor fitted; 3d: perspective from the south-west
                         on white; section: vertical cut along the long axis at mid-depth;
                         section:N or elevation:S (N, S, E, W or a number): that view of the
-                        project (the four elevations are made when it has none); a saved 3D
-                        view by its name (--view \"Front day\", or --view \"3d:Front day\"):
-                        its camera, section box, rules and hidden elements, as the window
-                        restores it; a name the project lacks lists the saved views
+                        project (the four elevations are made when it has none)
   --style <key>         3D look: shaded, shaded_plain, realistic, consistent, hidden_line,
                         wireframe or xray (default: the style saved in the project)
   --bg white|transparent|#rrggbb   3D background (default white)
   --camera EX,EY,EZ[:TX,TY,TZ]   3D eye and target in model metres (default: the whole
                         model from the south-west)
-  --turntable <n>       n frames (2..720) of one turn around the model (around the target
-                        of a saved --view), <out>_000.png ... (3D); with --sun the sun
-                        stays fixed in the world while the camera turns
-  --hide-cat LIST       3D: categories left out of the image, comma list: wall, door, window,
-                        curtain, slab, pipe, duct, tray, conduit, mep, col, beam, roof, comp,
-                        other. The networks share one 3D category (mep), and col, beam, roof,
-                        comp share other, so hiding one hides its group
+  --turntable <n>       n frames of one turn around the model, <out>_000.png ... (3D)
   --supersample <1-4>   paint that many times larger each way and average down
   --sun LAT,DAY,HOUR    3D sun of that latitude, day of the year and solar hour (12 is
                         noon) instead of the studio light; below the horizon only sky light
-  --sky <preset>        realistic 3D daylight: morning, noon, evening or overcast, the sky
-                        painted behind the model (with --sun: that sun, the preset's air)
   --level <n|name>      plan level: storey from the ground floor (0, 1, -1…) or a name
   --press <command-id>  (windowed --screenshot, not with --file) run a command, e.g.
                         file.import, before the capture; unknown id exits 1. Native file
@@ -82,17 +71,13 @@ Video and frames (rendered offscreen with --screenshot; --ui-shot needs no other
                         section (from 1) or an elevation (N, S, E, W or a number)
   --size WxH            frame size; --scale F interface scale; --lang CODE and --theme
                         light|dark pick language and theme of the interface in the frame
-  --reveal all|calendar build-up of the open project: all adds every element of every
-                        level (networks, columns and roofs too), scripted parts included,
-                        in build order from the bottom up; calendar
+  --reveal all|calendar build-up of the open project: all adds every element, scripted
+                        parts included, in build order from the bottom up; calendar
                         follows the phase dates; needs --reveal-out
   --reveal-out <dir|show.mp4>  write the build-up as frame_0000.png, frame_0001.png ... in
                         a folder, or encode a .mp4, .webm, .mov or .gif (needs ffmpeg on
                         the PATH; without it the frames stay and the command is printed).
                         Renders without a window
-  --hide-cat LIST       (also with --file --screenshot, see above) with --reveal-out: categories left out, comma list of table names
-                        (wall, slab, col, beam, roof, curtain_wall, comp, mep_run) or the
-                        networks pipe, duct, tray, conduit, mep; e.g. --hide-cat pipe,duct
   --reveal-fps N        frames per second of the build-up, 1..=120 (default 30)
   --badge auto|TEXT     plate over the 3D frames of --reveal-out and --ui-shot: auto shows
                         model, time, tokens and cost of the project's AI journal
@@ -108,11 +93,6 @@ Video and frames (rendered offscreen with --screenshot; --ui-shot needs no other
                         once around it, follow frames each step
   --reveal-aa N          renders averaged per frame (1..64, default 8; 1 is off): smooth edges and
                         steady shadows in video
-  --generate <spec.json> --out <x.ddc> [--force]   build a generator spec into a project file
-                        with no window (as `ddc gen`, but from a spec, not a brief). Phases
-                        and their times go to stderr, the result line to stdout; exit 0 saved,
-                        2 nothing written (unreadable or invalid spec, spec refused by the
-                        generator with its reason, output exists without --force)
   --ui-shot <script.txt> the whole editor interface offscreen, driven by a script of taps,
                         keys and commands; every shot line writes a PNG
   Put the frames in a video with any encoder, for example
@@ -127,8 +107,10 @@ steps that ran before it). A skipped sheet output (see `skipped`) is not an erro
 Report (JSON object, schema \"ddc-headless-report/1\"; null where a step did not run):
   schema, ok, error, file, kind (ifc|rvt|dwg|dxf|ddc|mesh)
   import_ms, open_ms (same value; name shared with --accept), size_bytes, total_ms,
-  peak_memory_bytes
-  counts      {level, wall_type, wall, opening, slab, curtain_wall, room, grid, column,
+  peak_memory_bytes, work (disk|memory: where the model was built)
+  phases      [{phase, ms, peak_memory_bytes}]  per step, in order; peak is the process
+              peak so far (also printed to stderr)
+  counts     {level, wall_type, wall, opening, slab, curtain_wall, room, grid, column,
                footing, strip_footing, raft, beam, brace, roof, ceiling, stair, ramp, railing, mass, mesh, component,
                mep_run, toposolid, sheet}   all keys always present, integers
   underlay    {file, entities, lines, arcs, texts, closed, fills, inserts, layers}
@@ -157,7 +139,7 @@ pub struct FileArgs {
     pub screenshot: Option<PathBuf>,
     pub view: String,
     pub size: (u32, u32),
-    /// `--style`, `--bg`, `--camera`, `--turntable`, `--supersample`, `--sun`, `--sky` of the 3D still.
+    /// `--style`, `--bg`, `--camera`, `--turntable`, `--supersample`, `--sun` of the 3D still.
     pub look: crate::report_shot::Look,
     /// `--level`: the plan level of the screenshot (`report_shot::plan_level`).
     pub level: Option<String>,
@@ -235,9 +217,9 @@ pub fn parse(argv: &[String]) -> Result<Option<FileArgs>, String> {
         ),
     };
     let view = get("--view")?.unwrap_or_else(|| "plan".into());
-    if !crate::report_shot::accepts_view(&view) {
+    if !crate::report_shot::valid_view(&view) {
         return Err(format!(
-            "--view {view}: expected plan, 3d, section, both, all, section:N, elevation:S or the name of a saved 3D view"
+            "--view {view}: expected plan, 3d, section, both, all, section:N or elevation:S"
         ));
     }
     let look = crate::report_shot::Look::from_args(&get)?;
@@ -287,6 +269,39 @@ fn counts_json(c: &[(&'static str, i64)]) -> Value {
 
 fn ms(t: Instant) -> f64 {
     (t.elapsed().as_secs_f64() * 1e5).round() / 100.0
+}
+
+std::thread_local! {
+    static IN_MEMORY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Builds the model in memory instead of on a working file, on this thread: the reference
+/// path the on-disk import is compared with.
+#[doc(hidden)]
+pub fn set_in_memory(on: bool) {
+    IN_MEMORY.with(|c| c.set(on));
+}
+
+/// Time and process peak memory at the end of each step.
+struct Phases {
+    at: Instant,
+    list: Vec<Value>,
+}
+
+impl Phases {
+    fn new() -> Self {
+        Self { at: Instant::now(), list: vec![] }
+    }
+
+    /// Written into the report at once, so a failing later step still leaves the earlier ones.
+    fn mark(&mut self, phase: &str, rep: &mut serde_json::Map<String, Value>) {
+        let (t, peak) = (ms(self.at), peak_memory());
+        let mib = peak.map_or("?".into(), |b| format!("{:.1}", b as f64 / 1048576.0));
+        eprintln!("phase {phase}: {t} ms, peak {mib} MiB");
+        self.list.push(json!({ "phase": phase, "ms": t, "peak_memory_bytes": peak }));
+        rep.insert("phases".into(), Value::Array(self.list.clone()));
+        self.at = Instant::now();
+    }
 }
 
 /// Peak working set of this process, bytes; `None` where it cannot be asked.
@@ -483,7 +498,7 @@ fn save_and_reopen(ed: &mut Editor, dr: &mut Drawings, target: &Path) -> Result<
 }
 
 fn xlsx_dry_run(ed: &mut Editor) -> Result<Value, String> {
-    let book = ddc_model::temp_dir().join(format!("ddc_headless_{}.xlsx", ddc_model::process_id()));
+    let book = std::env::temp_dir().join(format!("ddc_headless_{}.xlsx", std::process::id()));
     let t = Instant::now();
     ddc_io::xlsx::export_xlsx(&ed.model, &book)?;
     let export_ms = ms(t);
@@ -741,7 +756,30 @@ fn execute(
     }
     let size_bytes = std::fs::metadata(&a.file).map(|m| m.len()).unwrap_or(0);
     rep.insert("size_bytes".into(), json!(size_bytes));
-    let mut ed = Editor::new_in_memory().map_err(|x| x.to_string())?;
+    let mut ph = Phases::new();
+    // the page cache of the import gets an eighth of the free memory (16..256 MiB)
+    if let Some(m) = ddc_io::bridge::limit::memory() {
+        Model::set_bulk_cache_budget(m.available / 8);
+    }
+    // declared before the editor, so the model closes before its file is removed
+    let work = if IN_MEMORY.with(|c| c.get()) {
+        None
+    } else {
+        let w = crate::project::WorkFile::create().map_err(|x| format!("working file: {x}"))?;
+        // a crash here must not offer this file as lost work on the next start
+        crate::project::set_nothing_to_save(w.path(), true);
+        Some(w)
+    };
+    let mut ed = match &work {
+        Some(w) => {
+            let p = w.path().to_str().ok_or("working file: non-UTF-8 path")?;
+            Editor::seeded(Model::open_working(p).map_err(|x| x.to_string())?)
+                .map_err(|x| x.to_string())?
+        }
+        None => Editor::new_in_memory().map_err(|x| x.to_string())?,
+    };
+    rep.insert("work".into(), json!(if work.is_some() { "disk" } else { "memory" }));
+    ph.mark("prepare", rep);
     let mut dr = Drawings::new();
     let mut underlay = Value::Null;
     let mut import_warnings = vec![];
@@ -758,9 +796,9 @@ fn execute(
         }
         "ddc" => {
             // a project is opened as a temp copy: opening may touch journal/lock files
-            let copy = ddc_model::temp_dir().join(format!(
+            let copy = std::env::temp_dir().join(format!(
                 "ddc_headless_in_{}_{}.ddc",
-                ddc_model::process_id(),
+                std::process::id(),
                 a.file.file_name().and_then(|n| n.to_str()).unwrap_or("x")
             ));
             std::fs::copy(&a.file, &copy).map_err(|x| format!("copy {}: {x}", a.file.display()))?;
@@ -774,11 +812,13 @@ fn execute(
     let import_ms = ms(t);
     rep.insert("import_ms".into(), json!(import_ms));
     rep.insert("open_ms".into(), json!(import_ms));
+    ph.mark("import", rep);
     if let Some(u) = &a.underlay {
         if !is_drawing(&ext(u)) {
             return Err(format!("--underlay {}: expected .dwg or .dxf", u.display()));
         }
         underlay = place_underlay(&mut dr, &ed, u)?;
+        ph.mark("underlay", rep);
     }
     rep.insert("underlay".into(), underlay);
     // findings of the model check are reported, never fatal: the imported model is still usable
@@ -791,16 +831,20 @@ fn execute(
             .map(|i| json!({ "table": i.table, "id": i.id, "problem": i.problem })),
     );
     rep.insert("warnings".into(), Value::Array(warnings));
+    ph.mark("check", rep);
     if let Some(book) = &a.import_xlsx {
         import_book(&mut ed, book, a.xlsx_delete_missing, rep)?;
+        ph.mark("import_xlsx", rep);
     }
     // counted after the book's edits: the model every later step writes
     rep.insert("counts".into(), counts_json(&counts(&ed.model)));
     if let Some(p) = &a.save {
         rep.insert("save".into(), save_and_reopen(&mut ed, &mut dr, p)?);
+        ph.mark("save", rep);
     }
     if a.xlsx {
         rep.insert("xlsx".into(), xlsx_dry_run(&mut ed)?);
+        ph.mark("xlsx", rep);
     }
     // sheet outputs of a project without sheets are skipped with a note, not fatal
     let no_sheets = ed.model.sheets().map_err(|e| e.to_string())?.is_empty();
@@ -825,12 +869,14 @@ fn execute(
     }
     if !a.exports.is_empty() {
         rep.insert("exports".into(), Value::Array(written));
+        ph.mark("export", rep);
     }
     if let Some(dir) = &a.export_sheets {
         if no_sheets {
             skip("--export-sheets".into());
         } else {
             rep.insert("sheets".into(), export_sheets(&ed, dir)?);
+            ph.mark("export_sheets", rep);
         }
     }
     rep.insert("skipped".into(), Value::Array(skipped));
@@ -838,6 +884,7 @@ fn execute(
         let v = render(Loaded { ed, drawings: dr }, a)?;
         merge_skipped(rep, &v);
         rep.insert("render".into(), v);
+        ph.mark("render", rep);
     }
     rep.insert("total_ms".into(), json!(ms(t0)));
     Ok(())
@@ -849,7 +896,7 @@ fn blank(a: &FileArgs) -> serde_json::Map<String, Value> {
         "schema": SCHEMA, "ok": false, "error": null,
         "file": a.file.display().to_string(), "kind": null,
         "import_ms": null, "open_ms": null, "size_bytes": null,
-        "total_ms": null, "peak_memory_bytes": null,
+        "total_ms": null, "peak_memory_bytes": null, "work": null, "phases": [],
         "counts": null, "underlay": null, "save": null, "xlsx": null, "render": null,
         "warnings": [],
         "import_xlsx": null, "exports": null, "sheets": null, "skipped": [],
