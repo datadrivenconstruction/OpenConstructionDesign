@@ -1747,7 +1747,7 @@ impl Core {
         }
         let ctl = super::tool_progress::begin(&self.tools_now, name);
         super::tool_progress::note_args(&self.tools_now, args);
-        let limit = super::tool_progress::time_of(name);
+        let limit = super::tool_progress::box_of(&self.tools_now, name);
         let tok = ctl.token().following(cx.cancel.flag()).until(Instant::now() + limit);
         let boxed = super::tool_progress::time_box(&tok, limit);
         let was = matches!(spec.kind, catalog::Kind::Edit | catalog::Kind::Session)
@@ -4157,7 +4157,8 @@ impl UiSession {
         super::tool_progress::times(&self.tools_now)
     }
 
-    /// For tests: the next `layout_services` ends after `plans` routing plans, not by its time.
+    /// For tests: the next `layout_services` ends after `plans` routing plans, not by its time;
+    /// the later ones end when they are done.
     pub fn end_layout_after(&self, plans: usize) {
         super::tool_progress::end_layout_after(&self.tools_now, plans);
     }
