@@ -4,11 +4,12 @@
 //! dimension primitives are (line between the measured points, value at its middle).
 
 use ddc_geom::V2;
-use ddc_model::{MeasureInfo, MeasureKind, MeasureReason, MeasureState, MeasureValue, ViewKey};
+use ddc_model::{MeasureInfo, MeasureKind, MeasureReason, MeasureState, MeasureValue, ViewKey, ViewPrim};
 use egui::{self, Pos2, Stroke};
 
 use crate::edit3d::measure_saved::{self, Anchor, Lens, Mode, Picks};
 use crate::editor::Editor;
+use crate::snap::{Snap, SnapKind};
 use crate::ui_kit::Tokens;
 
 /// The plan and section tool: clicks pick wall faces (or points) and save the same record the
@@ -18,6 +19,9 @@ pub struct MeasureTool {
     pub mode: Mode,
     pub picks: Picks,
     pub cursor: V2,
+    /// The object snaps at the cursor and the chosen one (Tab steps through them).
+    pub snaps: Vec<Snap>,
+    pub snap_idx: usize,
     /// The number being typed over a driving measurement (Enter near a dimension opens it).
     pub edit: Option<DriveEdit>,
 }
@@ -43,7 +47,14 @@ pub enum MeasureOut {
 
 impl MeasureTool {
     pub fn new(mode: Mode) -> Self {
-        MeasureTool { mode, picks: Picks::default(), cursor: ddc_geom::v2(0.0, 0.0), edit: None }
+        MeasureTool {
+            mode,
+            picks: Picks::default(),
+            cursor: ddc_geom::v2(0.0, 0.0),
+            snaps: vec![],
+            snap_idx: 0,
+            edit: None,
+        }
     }
 
     pub fn hint_tool(&self) -> &'static str {
@@ -54,7 +65,7 @@ impl MeasureTool {
         if self.edit.take().is_some() {
             return MeasureOut::Nothing;
         }
-        if self.picks.anchors.is_empty() {
+        if self.picks.is_empty() {
             MeasureOut::Exit
         } else {
             self.picks.clear();
@@ -62,20 +73,47 @@ impl MeasureTool {
         }
     }
 
-    /// The anchor a click at `p` (metres) lands on: a wall face within `r`, else a point on the
-    /// level for the modes that take points.
-    pub fn anchor_at(&self, ed: &Editor, p: V2, r: f64) -> Option<Anchor> {
-        if let Some(a) = measure_saved::plan_anchor(&ed.model, ed.level, (p.x, p.y), r) {
-            return Some(a);
+    /// The cursor moved: the plan's object snaps there.
+    pub fn hover(&mut self, ed: &Editor, p: V2) {
+        if p.x == self.cursor.x && p.y == self.cursor.y && !self.snaps.is_empty() {
+            return;
+        }
+        self.cursor = p;
+        let list = ed.snap_list(p, None, ed.tool.radius, None);
+        self.snaps = crate::snap_refine::gate(list, p, ed.tool.no_snap);
+        self.snap_idx = 0;
+    }
+
+    pub fn tab(&mut self) {
+        if !self.snaps.is_empty() {
+            self.snap_idx = (self.snap_idx + 1) % self.snaps.len();
+        }
+    }
+
+    /// The point measured from: the chosen snap, else the cursor itself.
+    fn snapped(&self) -> V2 {
+        self.snaps.get(self.snap_idx).map_or(self.cursor, |s| s.p)
+    }
+
+    /// The anchor of the cursor (`hover`): a distance is between snapped points; the other modes
+    /// take a wall face within `r`, an angle else the snapped point.
+    pub fn anchor_at(&self, ed: &Editor, r: f64) -> Option<Anchor> {
+        let p = self.cursor;
+        if self.mode != Mode::Distance {
+            if let Some(a) = measure_saved::plan_anchor(&ed.model, ed.level, (p.x, p.y), r) {
+                return Some(a);
+            }
         }
         matches!(self.mode, Mode::Distance | Mode::Angle).then(|| {
             let z = ed.levels().iter().find(|l| l.0 == ed.level).map_or(0.0, |l| l.2);
+            let p = self.snapped();
             Anchor::Point([p.x, p.y, z])
         })
     }
 
     pub fn click(&mut self, ed: &mut Editor, p: V2, r: f64) -> MeasureOut {
-        let Some(a) = self.anchor_at(ed, p, r) else {
+        self.hover(ed, p);
+        let Some(a) = self.anchor_at(ed, r) else {
             return MeasureOut::Refused(crate::tr("measure.no_face", &[]));
         };
         self.pick(ed, ViewKey::Plan(ed.level), a)
@@ -161,7 +199,7 @@ impl MeasureTool {
 
     /// The quick value under the cursor, computed and never written.
     pub fn lens(&self, ed: &Editor, r: f64) -> Option<String> {
-        let a = self.anchor_at(ed, self.cursor, r)?;
+        let a = self.anchor_at(ed, r)?;
         let view = ViewKey::Plan(ed.level);
         match Lens::over(&ed.model, self.mode, view, &self.picks, &a) {
             Lens::Hover(v) => {
@@ -180,6 +218,13 @@ impl MeasureTool {
 
 /// The running tool on the plan: the picked faces and the quick value at the cursor.
 pub fn draw_tool(p: &egui::Painter, ed: &Editor, tool: &MeasureTool, to_s: &dyn Fn(V2) -> Pos2, r: f64, t: &Tokens) {
+    if matches!(tool.mode, Mode::Distance | Mode::Angle) {
+        if let Some(&sn) = tool.snaps.get(tool.snap_idx) {
+            if sn.kind != SnapKind::Free {
+                crate::plan_view::snap_marker(p, to_s, sn, &tool.snaps, tool.snap_idx, None, &t.ov());
+            }
+        }
+    }
     if let Some(txt) = tool.lens(ed, r) {
         p.text(
             to_s(tool.cursor) + egui::vec2(16.0, 16.0),
@@ -189,6 +234,37 @@ pub fn draw_tool(p: &egui::Painter, ed: &Editor, tool: &MeasureTool, to_s: &dyn 
             t.text,
         );
     }
+}
+
+/// The point of a section drawing within `r` (metres) of `w`: a line's end first, then its
+/// middle, then the nearest point on it.
+pub fn section_snap(prims: &[ViewPrim], w: (f64, f64), r: f64) -> Option<Snap> {
+    let mut best: Option<(u8, f64, Snap)> = None;
+    let mut offer = |rank: u8, p: (f64, f64), kind: SnapKind| {
+        let d = (p.0 - w.0).hypot(p.1 - w.1);
+        if d <= r && best.is_none_or(|b| rank < b.0 || (rank == b.0 && d < b.1)) {
+            best = Some((rank, d, Snap { p: ddc_geom::v2(p.0, p.1), kind }));
+        }
+    };
+    let mut line = |a: (f64, f64), b: (f64, f64)| {
+        offer(0, a, SnapKind::Endpoint);
+        offer(0, b, SnapKind::Endpoint);
+        offer(1, ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0), SnapKind::Midpoint);
+        let d = (b.0 - a.0, b.1 - a.1);
+        let s = ((w.0 - a.0) * d.0 + (w.1 - a.1) * d.1) / (d.0 * d.0 + d.1 * d.1).max(1e-18);
+        let s = s.clamp(0.0, 1.0);
+        offer(2, (a.0 + d.0 * s, a.1 + d.1 * s), SnapKind::Nearest);
+    };
+    for prim in prims {
+        match prim {
+            ViewPrim::Edge { a, b, .. }
+            | ViewPrim::DoorLeaf { a, b, .. }
+            | ViewPrim::WindowLine { a, b, .. }
+            | ViewPrim::CurtainLine { a, b, .. } => line(*a, *b),
+            _ => {}
+        }
+    }
+    best.map(|b| b.2)
 }
 
 /// The typed number of a driving measurement: parsed in the project units, then one journal
@@ -342,6 +418,30 @@ mod tests {
         let said = ed.status.clone().unwrap_or_default();
         assert!(said.contains('3'), "{said}");
         assert!(ed.model.measures_in_view(ViewKey::Plan(ed.level)).unwrap().is_empty());
+    }
+
+    #[test]
+    fn plan_distance_is_between_snapped_points() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.set_mode(crate::wall_tool::Mode::Select);
+        ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0))]);
+        let mut t = MeasureTool::new(Mode::Distance);
+        // a little off the two ends of the wall axis: the snaps take the ends
+        t.click(&mut ed, ddc_geom::v2(0.03, 0.02), 0.25);
+        t.click(&mut ed, ddc_geom::v2(5.97, -0.02), 0.25);
+        let list = ed.model.measures_in_view(ViewKey::Plan(ed.level)).unwrap();
+        let MeasureValue::Ok(v) = list[0].value else { panic!("{:?}", list[0].value) };
+        assert!((v - 6.0).abs() < 1e-6, "{v}");
+    }
+
+    #[test]
+    fn section_points_snap_to_the_drawn_lines() {
+        let prims = [ViewPrim::WindowLine { opening: 1, a: (0.0, 0.0), b: (4.0, 0.0) }];
+        let at = |w| section_snap(&prims, w, 0.2).map(|s| (s.p.x, s.p.y, s.kind));
+        assert_eq!(at((0.1, 0.1)), Some((0.0, 0.0, SnapKind::Endpoint)));
+        assert_eq!(at((2.1, 0.1)), Some((2.0, 0.0, SnapKind::Midpoint)));
+        assert_eq!(at((1.0, 0.1)), Some((1.0, 0.0, SnapKind::Nearest)));
+        assert_eq!(at((1.0, 0.5)), None);
     }
 
     #[test]

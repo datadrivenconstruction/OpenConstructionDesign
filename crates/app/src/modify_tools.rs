@@ -1816,7 +1816,7 @@ impl Lane {
             a.cursor = to_w(h);
         }
         if let (Some(m), Some(h)) = (&mut self.ms, hover) {
-            m.cursor = to_w(h);
+            m.hover(ed, to_w(h));
         }
         // a tag under the cursor: highlight; in the tag tool, dragging the head
         self.hot_tag = hover
@@ -2007,6 +2007,9 @@ impl Lane {
         let tab = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Tab));
         let evs = ui.input(|i| i.events.clone());
         if tab {
+            if let Some(m) = &mut self.ms {
+                m.tab();
+            }
             if let Some(d) = &mut self.dim {
                 d.tab();
             }

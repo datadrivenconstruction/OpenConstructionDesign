@@ -577,6 +577,25 @@ impl SectionView {
         }
         // the measure tool picks points of the cut plane (the same record the plan saves)
         let measuring = ms.is_some() && plan_level.is_none();
+        // distances are between points of the drawing: the pointer goes to the one near it
+        let by_points = |m: &crate::tools::measure::MeasureTool| {
+            use crate::edit3d::measure_saved::Mode;
+            matches!(m.mode, Mode::Distance | Mode::Angle | Mode::Slope)
+        };
+        let measure_snap = match (ms.as_ref().filter(|m| measuring && by_points(m)), hover) {
+            (Some(_), Some(h)) if !ed.tool.no_snap => {
+                let w = to_w(h);
+                crate::tools::measure::section_snap(&d.prims, (w.x, w.y), 12.0 / s)
+            }
+            _ => None,
+        };
+        if let (Some(sn), Some(sp)) = (measure_snap, &spec) {
+            let at = to_s((sn.p.x, sn.p.y));
+            self.pointer = self.adapter(id, sp, c0).map(|a| {
+                use crate::interact::ViewAdapter;
+                a.pointer([at.x, at.y])
+            });
+        }
         // a click while the number field is open belongs to the field, not to the cut
         let field_open = ms.as_ref().is_some_and(|m| m.edit.is_some());
         if let (true, true, Some(m)) = (measuring && !field_open, resp.clicked(), ms.as_mut()) {
@@ -882,6 +901,9 @@ impl SectionView {
                 let to_screen = |q: [f64; 3]| crate::tools::measure::section_screen(&ad, q);
                 crate::tools::measure::draw_section(&painter, ed, id, &to_screen, t);
             }
+        }
+        if let Some(sn) = measure_snap {
+            crate::plan_view::snap_marker(&painter, &to_v, sn, &[sn], 0, None, &t.ov());
         }
         if let Some(f) = frame.as_ref().filter(|_| editing) {
             let ghost = Stroke::new(1.5, t.ov().preview);
