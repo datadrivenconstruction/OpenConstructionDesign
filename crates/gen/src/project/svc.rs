@@ -166,11 +166,6 @@ impl Norms {
     pub fn worktop_h(&self) -> f64 {
         self.f(&["heights", "worktop_socket"])
     }
-    /// Centre of the vertical installation zone beside doors and corners.
-    pub fn corner_zone(&self) -> f64 {
-        let z = &self.j["heights"]["corner_zone"];
-        (z[0].as_f64().unwrap() + z[1].as_f64().unwrap()) / 2.0
-    }
     pub fn wall_reach(&self) -> f64 {
         self.f(&["sockets", "wall_reach"])
     }
