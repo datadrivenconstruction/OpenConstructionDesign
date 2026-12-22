@@ -8,13 +8,15 @@
 //! goes to a cancellable background thread (without threads: a slice of every frame) and the last
 //! result, moved onto the plane, stays meanwhile.
 
-use super::{sel_category, Nav, CATS};
+use super::{cutlines, sel_category, Nav, CATS};
 use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
 use crate::ui_kit::Tokens;
 use crate::RenderState;
 use ddc_render::caps::{self, Budget, Plane};
+use ddc_render::cutlines::CutLine;
 use ddc_render::glam::Vec3;
+use ddc_render::renderer::with_cat;
 use ddc_render::scene::mesh_box;
 use ddc_render::style::cap_tag;
 #[cfg(feature = "gui")]
@@ -157,6 +159,10 @@ pub(crate) struct Deco {
     gfx: Option<Arc<crate::view_gfx_ui::GfxLayer>>,
     /// Bodies cut so far.
     pub(crate) cuts: usize,
+    /// Contours and hatch of the placed fills, and how often they were gathered.
+    pub(crate) lines: cutlines::Lines,
+    line_cache: cutlines::Cache,
+    pub(crate) line_builds: usize,
     /// The shown fills are not yet those of the box (a computation is running).
     pub caps_stale: bool,
     /// Woken by a finished background fill, so the view does not poll while it runs.
@@ -197,6 +203,8 @@ impl Deco {
         self.partial = None;
         self.clipped.clear();
         self.unfilled_els.clear();
+        self.lines.clear();
+        self.line_cache.clear();
         self.placed = None;
         self.caps.clear();
         self.caps_rev += 1;
@@ -286,6 +294,8 @@ pub(crate) struct Paint {
     by_slab_type: HashMap<i64, Vec<String>>,
     /// Wall list entries read and model queries made (the work of the colour step).
     pub(crate) listed: usize,
+    /// Hatch of the material of each filled body, by (element, fill tag).
+    pub(crate) kinds: HashMap<(u32, u32), String>,
     pub(crate) queries: usize,
 }
 
@@ -332,16 +342,31 @@ impl Paint {
     }
 
     /// The colour of a cut of `material`, as in the 2D sections.
-    fn of_material(&mut self, ed: &Editor, material: &str, poche: &[[u8; 3]; 7]) -> [u8; 3] {
+    fn of_material(
+        &mut self,
+        ed: &Editor,
+        element: u32,
+        material: &str,
+        poche: &[[u8; 3]; 7],
+    ) -> [u8; 3] {
         let gfx = self
             .gfx
             .get_or_insert_with(|| crate::view_gfx_ui::layer(ed, ddc_model::ViewKey::ThreeD));
-        gfx.mat_color(material)
+        let colour = gfx
+            .mat_color(material)
             .or_else(|| crate::mep3d::cut_fill(material))
             .map_or_else(
                 || poche[crate::section_view::mat_class(material).min(6)],
                 rgb,
-            )
+            );
+        // a coarse view has no hatch, as in 2D
+        if !gfx.coarse() {
+            self.kinds.insert(
+                (element, cap_tag(colour)),
+                gfx.mat_hatch(material).to_string(),
+            );
+        }
+        colour
     }
 
     /// Section fill colour of one body of an element (sRGB): its wall layer's material, its own
@@ -370,10 +395,17 @@ impl Paint {
             _ => (vec![], None),
         };
         if let Some(m) = layer.and_then(|l| materials.get(l)) {
-            return self.of_material(ed, m, poche);
+            return self.of_material(ed, element, m, poche);
         }
         if let Some(c) = own {
             return c;
+        }
+        // no layer of its own: the whole element is its main material
+        if let Some(m) = materials
+            .iter()
+            .find(|m| crate::section_view::mat_class(m) == mat_index(&materials))
+        {
+            return self.of_material(ed, element, m, poche);
         }
         let i = match sel {
             Some(Sel::Wall(_)) | Some(Sel::Slab(_)) => mat_index(&materials),
@@ -763,6 +795,8 @@ fn place(d: &mut Deco, k: CapsKey) {
     if !same {
         d.caps = out;
         d.caps_rev += 1;
+        d.lines = d.line_cache.build(&d.caps, &d.paint.kinds);
+        d.line_builds += 1;
     }
     d.placed = Some(k);
     d.dirty = false;
@@ -1072,7 +1106,18 @@ impl Deco {
                     .is_some_and(|s| vh.contains(&s) || vh.contains(&ed.whole(s)))
         };
         let caps: &[(usize, Arc<SceneMesh>)] = if key.is_some() { &self.caps } else { &[] };
-        let sc = build(base, &self.base_cats, &hidden, caps);
+        let mut sc = build(base, &self.base_cats, &hidden, caps);
+        if key.is_some() {
+            let mut lines = vec![];
+            for (src, l) in &self.lines {
+                let cat = self.base_cats.get(*src).copied().unwrap_or(0);
+                lines.extend(l.iter().filter(|l| !hidden(l.element)).map(|l| CutLine {
+                    tag: with_cat(l.tag, cat),
+                    ..*l
+                }));
+            }
+            sc = sc.with_cut_lines(lines);
+        }
         self.out_fp = Some(fp(&sc));
         self.out_key = Some(out_key);
         Some(sc)
