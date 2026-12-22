@@ -36,8 +36,12 @@ fn depth_px(p: vec2<i32>) -> f32 {
 // The main pass does the blur; the accumulating still frame averages the slices.
 const GTAO_PI: f32 = 3.14159265;
 
-// Largest cosine of the horizon angle (against the view vector) along one screen direction.
-fn gtao_horizon(p: vec3<f32>, v: vec3<f32>, px: vec2<f32>, sdir: vec2<f32>, rpx: f32, r: f32, jit: f32, steps: i32, low: f32) -> f32 {
+// Largest cosine of the horizon angle (against the view vector) along one screen direction. `n`:
+// normal, `tdir`: the slice's direction in the tangent plane, `low`: its cosine against the view
+// vector (the horizon of an open surface), `cg`: that of the normal within the slice, `pl2`: the
+// normal's share in the slice. A sample is measured by its height over the tangent plane, so a
+// pixel read beside the slice line cannot make a flat surface shade itself.
+fn gtao_horizon(p: vec3<f32>, n: vec3<f32>, px: vec2<f32>, sdir: vec2<f32>, tdir: vec3<f32>, rpx: f32, r: f32, jit: f32, steps: i32, low: f32, cg: f32, pl2: f32) -> f32 {
     var c = low;
     let near_r = r * 0.385;
     let span = r * 0.615;
@@ -50,18 +54,35 @@ fn gtao_horizon(p: vec3<f32>, v: vec3<f32>, px: vec2<f32>, sdir: vec2<f32>, rpx:
         let h = world_at(at, sd) - p;
         let dl = length(h);
         if (dl < 1e-4) { continue; }
+        // 1% of the distance is depth and normal noise
+        let up = min(max(dot(h, n) - 0.01 * dl, 0.0) / pl2, dl);
+        var along = sqrt(max(dl * dl - up * up, 0.0));
+        if (up > 0.5 * dl && dot(h, tdir) < 0.0) { along = -along; }
         // beyond the radius a sample says nothing (thin things do not cast far shadows)
         let w = clamp(1.0 - (dl - near_r) / span, 0.0, 1.0);
-        c = max(c, mix(low, dot(h / dl, v), w));
+        c = max(c, mix(low, (along * low + up * cg) / dl, w));
     }
     return c;
+}
+
+// Occlusion of one slice, 1 = open. The open arc of a slice is above or below 1 by its turn and 1
+// only in the mean over all turns; taking the closed part off that mean keeps an open surface at 1
+// in every slice. Below 0 is legal here: the mean over the slices is what counts.
+fn gtao_slice(gam: f32, pl2: f32, c0: f32, c1: f32) -> f32 {
+    let sg = sin(gam);
+    let cg = cos(gam);
+    let h1 = gam + min(acos(clamp(c1, -1.0, 1.0)) - gam, 0.5 * GTAO_PI);
+    let h0 = gam + max(-acos(clamp(c0, -1.0, 1.0)) - gam, -0.5 * GTAO_PI);
+    let seen = 0.25 * ((cg + 2.0 * h0 * sg - cos(2.0 * h0 - gam)) + (cg + 2.0 * h1 * sg - cos(2.0 * h1 - gam)));
+    return 1.0 - pl2 * (cg + gam * sg - seen);
 }
 
 @fragment
 fn fs_ssao(i: FOut) -> @location(0) vec4<f32> {
     let k = u.view.z;
-    let pc = i.clip.xy * k;
-    let ip = vec2<i32>(pc);
+    let ip = vec2<i32>(i.clip.xy * k);
+    // the centre of the pixel the depth is read from: the shading frame's own centre lies between pixels
+    let pc = vec2<f32>(ip) + 0.5;
     let d = depth_px(ip);
     if (d <= 0.0) { return vec4<f32>(1.0); }
     let p = world_at(pc, d);
@@ -101,15 +122,16 @@ fn fs_ssao(i: FOut) -> @location(0) vec4<f32> {
     let rpx = clamp(radius * 4.0 / max(length(step_w), 1e-6), 4.0, 0.2 * u.view.y);
     // steps per side: 3 on the cheap level, 5 on the others (the old kernel's 6 and 10 depth reads)
     let steps = select(3, 5, u.params.z > 1.5);
-    let c1 = gtao_horizon(p, v, pc, sdir, rpx, radius, n2, steps, sin(gam));
-    let c0 = gtao_horizon(p, v, pc, -sdir, rpx, radius, n2, steps, -sin(gam));
-    let h1 = gam + min(acos(clamp(c1, -1.0, 1.0)) - gam, 0.5 * GTAO_PI);
-    let h0 = gam + max(-acos(clamp(c0, -1.0, 1.0)) - gam, -0.5 * GTAO_PI);
     let sg = sin(gam);
     let cg = cos(gam);
-    let vis = pl2 * 0.25 * ((cg + 2.0 * h0 * sg - cos(2.0 * h0 - gam)) + (cg + 2.0 * h1 * sg - cos(2.0 * h1 - gam)));
+    // the open horizon lies a quarter turn off the normal: cos(gam + 90) ahead, cos(gam - 90) behind
+    let tdir = dirw * cg - v * sg;
+    let c1 = gtao_horizon(p, n, pc, sdir, tdir, rpx, radius, n2, steps, -sg, cg, pl2);
+    let c0 = gtao_horizon(p, n, pc, -sdir, -tdir, rpx, radius, n2, steps, sg, cg, pl2);
     let strength = select(1.0, u.grade[4].y, u.grade[4].w > 0.5);
-    let ao = clamp(1.0 - (1.0 - clamp(vis, 0.0, 1.0)) * strength, 0.0, 1.0);
+    let open = 1.0 - (1.0 - gtao_slice(gam, pl2, c0, c1)) * strength;
+    // -0.6..1 in the 8-bit target; `ao_open` in mesh.wgsl undoes it and cuts to 0..1 after the blur
+    let ao = clamp((open + 0.6) / 1.6, 0.0, 1.0);
     return vec4<f32>(ao, ao, ao, 1.0);
 }
 

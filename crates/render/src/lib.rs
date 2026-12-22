@@ -10,6 +10,8 @@ pub mod camera;
 pub mod city;
 #[cfg(feature = "gpu")]
 pub mod gfx_probe;
+#[cfg(test)]
+mod gtao_formula;
 pub mod graphics;
 #[cfg(feature = "gpu")]
 mod chunk_build;

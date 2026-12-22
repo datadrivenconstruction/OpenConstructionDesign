@@ -1177,6 +1177,82 @@ mod tests {
         }
     }
 
+    /// The picture without occlusion at rest, then with it at each level, of a scene that stands
+    /// clear of the ground: near the ground `Off` has a contact shade of its own and is no reference.
+    fn ao_shots(s: &Scene, cam: &OrbitCamera, size: (u32, u32)) -> Option<Vec<Vec<u8>>> {
+        use crate::graphics::{frame_fx, ladder, AoMode, Budgets, Limits, Tier};
+        let mut v = Views::new(s, 1, size).ok()?;
+        let b = Budgets::of(Tier::Balanced, v.class);
+        let base = frame_fx(crate::VisualStyle::Shaded, &b, &ladder(&b)[0], &Limits::default(), false);
+        Some([AoMode::Off, AoMode::Low, AoMode::High, AoMode::Ultra].into_iter().map(|mode| {
+            let mut fx = base;
+            fx.ao = mode;
+            fx.ao_alloc = if mode == AoMode::Off { AoMode::High } else { mode };
+            v.fx = Some(fx);
+            let mut pic = vec![];
+            for _ in 0..crate::perf::LADDER as usize + 3 {
+                pic = v.frame(std::slice::from_ref(cam)).remove(0);
+            }
+            pic
+        }).collect())
+    }
+
+    /// An open floor seen 0, 40, 58 and 75 degrees off its normal looks at every level as it does
+    /// without occlusion.
+    #[test]
+    fn gtao_leaves_a_flat_floor_open_at_every_tilt() {
+        let z = 5.0;
+        let s = Scene::new(vec![SceneMesh {
+            element: 1,
+            tag: 0,
+            positions: vec![[-60., -60., z], [60., -60., z], [60., 60., z], [-60., 60., z]],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        }]);
+        let (w, h) = (128_usize, 96_usize);
+        let mut bad = vec![];
+        for tilt in [0.0_f32, 40.0, 58.0, 75.0] {
+            let cam = OrbitCamera { target: Vec3::new(0.0, 0.0, z), yaw: 0.3, pitch: (90.0 - tilt).to_radians(), distance: 10.0, scene_radius: 60.0, ..Default::default() };
+            let Some(pics) = ao_shots(&s, &cam, (w as u32, h as u32)) else { return eprintln!("offscreen skipped: no adapter") };
+            for (level, on) in pics[1..].iter().enumerate() {
+                let (mut sum, mut worst, mut n) = (0.0_f32, 0, 0);
+                for (x, y) in (h / 4..h * 3 / 4).flat_map(|y| (w / 4..w * 3 / 4).map(move |x| (x, y))) {
+                    let k = (y * w + x) * 4;
+                    sum += (0..3).map(|c| f32::from(pics[0][k + c]) - f32::from(on[k + c])).sum::<f32>();
+                    worst = worst.max(diff(&pics[0][k..k + 3], &on[k..k + 3]));
+                    n += 1;
+                }
+                let mean = sum / n as f32;
+                if mean.abs() > 1.0 || worst > 2 {
+                    bad.push(format!("tilt {tilt}, level {}: mean {mean:.2} (sum of channels), worst channel {worst}", level + 1));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "a flat floor shades itself:\n{}", bad.join("\n"));
+    }
+
+    /// The floor right beside a wall is darker with occlusion than without, at every level; the
+    /// room stands clear of the ground, so both pictures start from the same open floor.
+    #[test]
+    fn gtao_darkens_the_foot_of_a_wall_above_the_ground() {
+        let (room, mut cam) = corner_room();
+        let up = |m: &SceneMesh| SceneMesh {
+            element: m.element,
+            tag: m.tag,
+            positions: m.positions.iter().map(|p| [p[0], p[1], p[2] + 2.0]).collect(),
+            triangles: m.triangles.clone(),
+        };
+        let s = Scene::new(room.meshes.iter().map(|m| up(m)).collect());
+        cam.target.z += 2.0;
+        let size = (256, 160);
+        let Some(pics) = ao_shots(&s, &cam, size) else { return eprintln!("offscreen skipped: no adapter") };
+        for (level, on) in pics[1..].iter().enumerate() {
+            let by = |p| lum_at(&pics[0], &cam, size, p) - lum_at(on, &cam, size, p);
+            let (foot, open) = (by(Vec3::new(0.1, 3.0, 2.0)), by(Vec3::new(5.5, 5.5, 2.0)));
+            assert!(foot >= 4.0, "level {}: the foot of the wall darkens by {foot:.1} (sum of channels)", level + 1);
+            assert!(open.abs() <= 1.0, "level {}: the open floor changes by {open:.1}", level + 1);
+        }
+    }
+
     /// A frame with occlusion costs at most the level's factor over one without, per adapter class.
     /// Prints `AO-COST` lines: the same test on main measures the kernel this one replaced.
     #[test]
