@@ -89,15 +89,19 @@ pub fn mesh_area_volume(positions: &[u8], indices: &[u8]) -> (f64, f64) {
     (m.area(), m.volume().abs())
 }
 
-fn mesh_row(r: &rusqlite::Row) -> rusqlite::Result<ImportedMesh> {
-    let (pb, ib) = crate::mesh_body::world_at(r, 4)?;
-    Ok(ImportedMesh {
-        id: r.get(0)?,
+/// `Err(id)`: the shared body of that mesh is missing.
+fn mesh_row(r: &rusqlite::Row) -> rusqlite::Result<Result<ImportedMesh, i64>> {
+    let id = r.get(0)?;
+    let Some((pb, ib)) = crate::mesh_body::try_world_at(r, 4)? else {
+        return Ok(Err(id));
+    };
+    Ok(Ok(ImportedMesh {
+        id,
         level: r.get(1)?,
         category: r.get(2)?,
         name: r.get(3)?,
         mesh: decode(&pb, &ib),
-    })
+    }))
 }
 
 fn mesh_sel() -> String {
@@ -106,22 +110,39 @@ fn mesh_sel() -> String {
 }
 
 impl Model {
-    /// All imported meshes (optionally of one level), by id.
+    /// All imported meshes (optionally of one level), by id. One missing shared body refuses the
+    /// whole list, naming the meshes; a view or an export uses [`Model::imported_meshes_found`].
     pub fn imported_meshes(&self, level: Option<i64>) -> Result<Vec<ImportedMesh>, Error> {
+        match self.imported_meshes_found(level)? {
+            (v, lost) if lost.is_empty() => Ok(v),
+            (_, lost) => Err(crate::mesh_body::lost_error(&lost)),
+        }
+    }
+
+    /// The imported meshes that can be read, by id, and the ids of those whose shared body is
+    /// missing from the file. The caller tells the user about the latter.
+    pub fn imported_meshes_found(&self, level: Option<i64>) -> Result<(Vec<ImportedMesh>, Vec<i64>), Error> {
         let db = self.sql();
         let mut st = db.prepare(&format!(
             "{} WHERE ?1 IS NULL OR m.level=?1 ORDER BY m.id",
             mesh_sel()
         ))?;
-        let r = st.query_map([level], mesh_row)?;
-        Ok(r.collect::<Result<_, _>>()?)
+        let (mut out, mut lost) = (vec![], vec![]);
+        for r in st.query_map([level], mesh_row)? {
+            match r? {
+                Ok(m) => out.push(m),
+                Err(id) => lost.push(id),
+            }
+        }
+        Ok((out, lost))
     }
 
     pub fn imported_mesh(&self, id: i64) -> Result<ImportedMesh, Error> {
         self.sql()
             .query_row(&format!("{} WHERE m.id=?1", mesh_sel()), [id], mesh_row)
             .optional()?
-            .ok_or_else(|| Error::Invalid(format!("no such mesh {id}")))
+            .ok_or_else(|| Error::Invalid(format!("no such mesh {id}")))?
+            .map_err(|id| crate::mesh_body::lost_error(&[id]))
     }
 
     /// Properties of a row (`kind` = table name): (key, value, unit) by key.

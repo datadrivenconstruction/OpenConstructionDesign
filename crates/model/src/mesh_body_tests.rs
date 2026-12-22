@@ -33,11 +33,20 @@ fn plain(world: &[[f64; 3]]) -> (Vec<u8>, Vec<u8>) {
     )
 }
 
+/// Tokens for `world`, its body stored: what an import writes for a repeated shape.
+pub(crate) fn tokens(db: &Connection, world: &[[f64; 3]], idx: &[u32]) -> Result<(Vec<u8>, Vec<u8>), Error> {
+    let (local, xf) = localize(world, None);
+    let key = Bodies::default().intern(db, None, &local, idx)?;
+    let wb: Vec<u8> = world.iter().flatten().flat_map(|c| c.to_le_bytes()).collect();
+    let ib: Vec<u8> = idx.iter().flat_map(|i| i.to_le_bytes()).collect();
+    Ok((Token::new(key, &wb, Some(xf)).bytes(), Token::new(key, &ib, None).bytes()))
+}
+
 /// Adds a mesh as one undo step, its geometry shared or plain.
 pub(crate) fn add(m: &mut Model, name: &str, world: &[[f64; 3]], shared: bool) -> i64 {
     m.op("mesh_add", |db| {
         let (p, i) = match shared {
-            true => Bodies::default().values(db, None, None, world, &IDX)?,
+            true => tokens(db, world, &IDX)?,
             false => plain(world),
         };
         db.execute(
@@ -228,7 +237,7 @@ fn a_comparison_sees_a_changed_shared_mesh_and_not_the_form_of_storage() {
     };
     let copy = crate::prepare_compare(&d.file("before.ddc"), &d.file("cmp")).unwrap();
     // the same shape in another place, still shared
-    let v = Bodies::default().values(&m.db, None, None, &body([5.0, 4.0, 0.5], 2.5), &IDX).unwrap();
+    let v = tokens(&m.db, &body([5.0, 4.0, 0.5], 2.5), &IDX).unwrap();
     set(&m, v);
     assert_eq!((stored_shared(&m, a), bodies(&m)), ((true, true), 1));
     assert_ne!(m.content_hash().unwrap(), hash);
@@ -242,6 +251,123 @@ fn a_comparison_sees_a_changed_shared_mesh_and_not_the_form_of_storage() {
     set(&m, plain(&w));
     let diff = m.compare_version(&copy).unwrap();
     assert_eq!(diff.total, 0, "{diff:?}");
+    let rows = m.compare_snapshot(&d.file("before.ddc")).unwrap();
+    assert!(rows.iter().all(|t| t.table != "mesh"), "{rows:?}");
+}
+
+/// A saved project with two copies of one shape (a, b) and one of another (c).
+fn saved_three(d: &Dir) -> (PathBuf, [i64; 3]) {
+    let mut m = d.model("work.ddc");
+    let ids = [
+        add(&mut m, "a", &body([3.0, 4.0, 0.5], 2.5), true),
+        add(&mut m, "b", &body([9.0, 4.0, 0.5], 2.5), true),
+        add(&mut m, "c", &body([0.0; 3], 7.0), true),
+    ];
+    drop(m);
+    let out = d.file("saved.ddc");
+    save_project_file(&d.file("work.ddc"), &out, &mut |_, _| Ok(())).unwrap();
+    (out, ids)
+}
+
+const BODY_OF: &str = "(SELECT substr(positions,9,32) FROM mesh WHERE id=?1)";
+
+#[test]
+fn verify_finds_a_missing_and_a_changed_body_and_names_the_mesh() {
+    let corrupt = |p: &Path| match crate::verify_file(p) {
+        Err(Error::Corrupt(s)) => s,
+        r => panic!("{r:?}"),
+    };
+    for sql in [
+        format!("DELETE FROM mesh_body WHERE key={BODY_OF}"),
+        format!("UPDATE mesh_body SET positions=zeroblob(length(positions)) WHERE key={BODY_OF}"),
+        format!("UPDATE mesh_body SET indices=zeroblob(length(indices)) WHERE key={BODY_OF}"),
+    ] {
+        let d = Dir::new();
+        let (p, [_, _, c]) = saved_three(&d);
+        assert_eq!(crate::verify_file(&p).unwrap(), crate::Verified::Ok);
+        assert_eq!(Connection::open(&p).unwrap().execute(&sql, [c]).unwrap(), 1);
+        let said = corrupt(&p);
+        assert!(said.contains(&format!("mesh {c} ")), "{sql}: {said}");
+    }
+    // a body that only an undo step names
+    let d = Dir::new();
+    let (p, [_, _, c]) = saved_three(&d);
+    let mut m = Model::open(p.to_str().unwrap()).unwrap();
+    m.delete_mesh(c).unwrap();
+    let gone: Vec<Key> = m
+        .db
+        .prepare(&format!("SELECT key FROM mesh_body WHERE key NOT IN ({})", USED.replace("{s}", "main")))
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(gone.len(), 1);
+    check_bodies(&m.db).unwrap();
+    m.db.execute("DELETE FROM mesh_body WHERE key=?1", [&gone[0][..]]).unwrap();
+    drop(m);
+    assert!(corrupt(&p).contains("undo step"));
+}
+
+#[test]
+fn one_missing_body_costs_one_mesh_and_is_named() {
+    let d = Dir::new();
+    let (p, [a, b, c]) = saved_three(&d);
+    let m = Model::open(p.to_str().unwrap()).unwrap();
+    assert_eq!(lost(&m.db).unwrap(), Vec::<i64>::new());
+    m.db.execute(&format!("DELETE FROM mesh_body WHERE key={BODY_OF}"), [c]).unwrap();
+    assert_eq!(lost(&m.db).unwrap(), vec![c]);
+    for level in [None, Some(m.db.query_row("SELECT min(id) FROM level", [], |r| r.get(0)).unwrap())] {
+        let (found, gone) = m.imported_meshes_found(level).unwrap();
+        assert_eq!(found.iter().map(|x| x.id).collect::<Vec<_>>(), vec![a, b]);
+        assert_eq!(gone, vec![c]);
+        let e = m.imported_meshes(level).unwrap_err().to_string();
+        assert!(e.contains(&format!("mesh {c} ")), "{e}");
+    }
+    let e = m.imported_mesh(c).unwrap_err().to_string();
+    assert!(e.contains(&format!("mesh {c} ")), "{e}");
+    assert!(m.imported_mesh(a).is_ok());
+    let shown: Vec<i64> = crate::mesh_edit::stored_meshes(&m.db).unwrap().iter().map(|x| x.0).collect();
+    assert_eq!(shown, vec![a, b]);
+    assert_eq!(crate::mesh_edit::stored_load(&m.db).unwrap(), (2 * IDX.len() / 3, 1));
+    let st = m.mesh_cache_build(&mut |_, _| true).unwrap();
+    assert_eq!((st.meshes, st.lost), (2, vec![c]));
+}
+
+/// Taking back an old move after later edits: the shared shape returns, unless a later step
+/// changed the same mesh.
+#[test]
+fn an_old_move_of_a_shared_mesh_reverts_after_later_edits() {
+    use crate::op_revert::RevertCheck;
+    let d = Dir::new();
+    let mut m = d.model("work.ddc");
+    let a = add(&mut m, "a", &body([3.0, 4.0, 0.5], 2.5), true);
+    let b = add(&mut m, "b", &body([9.0, 4.0, 0.5], 2.5), true);
+    let a0 = tris(&m, a);
+    m.move_mesh(a, (1.0, 0.0, 0.0)).unwrap();
+    let (moved, seq) = (tris(&m, a), m.last_op_seq().unwrap().unwrap());
+    // no row names the shape any more, only undo steps do
+    m.move_mesh(b, (0.0, 2.0, 0.0)).unwrap();
+    let b1 = tris(&m, b);
+    let (mut m, work) = reopen(m, &d.file("work.ddc"), &d, "r1");
+    assert_eq!(m.revert_check(seq).unwrap(), RevertCheck::Ready);
+    m.revert_op(seq).unwrap();
+    assert_same(&tris(&m, a), &a0, "reverted");
+    assert_eq!(stored_shared(&m, a), (true, true));
+    assert_same(&tris(&m, b), &b1, "the later edit stays");
+    let (mut m, _) = reopen(m, &work, &d, "r2");
+    m.undo().unwrap();
+    assert_same(&tris(&m, a), &moved, "the revert undone");
+    assert_same(&tris(&m, b), &b1, "still there");
+    m.move_mesh(a, (0.0, 0.0, 1.0)).unwrap();
+    assert_eq!(m.revert_check(seq).unwrap(), RevertCheck::Conflict("mesh".into()));
+    assert!(m.revert_op(seq).is_err());
+    assert_same(&tris(&m, a), &shifted(&moved, [0.0, 0.0, 1.0]), "a refused revert changes nothing");
+    for _ in 0..3 {
+        m.undo().unwrap();
+    }
+    assert_same(&tris(&m, a), &a0, "undone in order");
+    check_bodies(&m.db).unwrap();
 }
 
 #[test]
@@ -300,10 +426,48 @@ enum Step {
     Stretch(i64, f64),
     Copy(i64, (f64, f64)),
     Delete(i64),
+    /// An Add done in a staged copy.
+    Stage([f64; 3], f64),
+    /// A colleague's copy with a new mesh and, if any, a moved one, merged back.
+    Merge([f64; 3], f64, Option<i64>),
 }
 
-fn run(m: &mut Model, s: &Step, shared: bool) {
+fn stage(m: &mut Model, work: &Path, world: &[[f64; 3]], shared: bool) {
+    let path = work.to_str().unwrap();
+    let out = crate::stage_path(path);
+    let marks = crate::stage_copy(path, &out).unwrap();
+    {
+        let mut c = Model::open_copy(out.to_str().unwrap()).unwrap();
+        c.stage_watch(&marks).unwrap();
+        add(&mut c, "staged", world, shared);
+        c.stage_seal().unwrap();
+    }
+    let since = m.change_head();
+    m.stage_add(&out, &marks, since, None).unwrap();
+}
+
+fn merge(m: &mut Model, d: &Dir, world: &[[f64; 3]], moved: Option<i64>, shared: bool) {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    let file = d.file(&format!("peer{n}.ddc"));
+    m.snapshot_to(&file).unwrap();
+    {
+        let mut t = Model::open(file.to_str().unwrap()).unwrap();
+        add(&mut t, "peer", world, shared);
+        if let Some(id) = moved {
+            t.move_mesh(id, (0.0, 0.0, 1.0)).unwrap();
+        }
+    }
+    let p = crate::merge::prepare_merge(&m.merge_lineage().unwrap(), &file, &d.file(&format!("merge{n}"))).unwrap();
+    let plan = m.merge_preview(&p).unwrap();
+    assert!(plan.conflicts.is_empty(), "{:?}", plan.conflicts);
+    m.merge_apply(&p, &plan, &[]).unwrap();
+}
+
+fn run(m: &mut Model, work: &Path, d: &Dir, s: &Step, shared: bool) {
     match *s {
+        Step::Stage(o, h) => stage(m, work, &body(o, h), shared),
+        Step::Merge(o, h, id) => merge(m, d, &body(o, h), id, shared),
         Step::Add(o, h) => {
             add(m, "x", &body(o, h), shared);
         }
@@ -327,8 +491,10 @@ fn assert_twins(shared: &Model, plain: &Model, what: &str) {
     }
 }
 
+/// Edits, undo, redo, reopening, a staged Add, a merge and a copy for an older release.
 #[test]
 fn random_edits_undos_and_reopens_match_plain_storage() {
+    let (mut kinds, mut old_copies) = (HashSet::new(), 0);
     for seed in 1..=6u64 {
         let d = Dir::new();
         let mut r = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
@@ -347,7 +513,7 @@ fn random_edits_undos_and_reopens_match_plain_storage() {
             let ids = p.meshes(None).unwrap();
             let id = ids.get(rnd(ids.len().max(1) as u64) as usize).copied();
             let far = |v: u64| v as f64 * 0.37 - 9.0;
-            let kind = rnd(20);
+            let kind = rnd(24);
             let step = match (kind, id) {
                 (0..=3, _) | (_, None) => {
                     Some(Step::Add([far(rnd(50)), far(rnd(50)), 0.1 * rnd(30) as f64], 1.0 + rnd(3) as f64))
@@ -358,11 +524,14 @@ fn random_edits_undos_and_reopens_match_plain_storage() {
                 (9, Some(i)) => Some(Step::Stretch(i, [0.9, 1.1][rnd(2) as usize])),
                 (10 | 11, Some(i)) => Some(Step::Copy(i, (far(rnd(50)), 1.0))),
                 (12 | 13, Some(i)) => Some(Step::Delete(i)),
+                (20, _) => Some(Step::Stage([far(rnd(50)), far(rnd(50)), 0.0], 1.0 + rnd(3) as f64)),
+                (21, i) => Some(Step::Merge([far(rnd(50)), far(rnd(50)), 0.0], 1.0 + rnd(3) as f64, i)),
                 _ => None,
             };
             if let Some(st) = step {
-                run(&mut s, &st, true);
-                run(&mut p, &st, false);
+                kinds.insert(std::mem::discriminant(&st));
+                run(&mut s, &ws, &d, &st, true);
+                run(&mut p, &wp, &d, &st, false);
                 done.push(st);
                 undone.clear();
             } else if kind <= 16 {
@@ -374,16 +543,22 @@ fn random_edits_undos_and_reopens_match_plain_storage() {
             } else if kind <= 18 {
                 // redo runs the operation again, as the editor does
                 if let Some(st) = undone.pop() {
-                    run(&mut s, &st, true);
-                    run(&mut p, &st, false);
+                    run(&mut s, &ws, &d, &st, true);
+                    run(&mut p, &wp, &d, &st, false);
                     done.push(st);
                 }
+            } else if kind >= 22 {
+                let out = d.file(&format!("old{k}.ddc"));
+                s.save_for_release(&out, "1.7").unwrap();
+                old_copies += 1;
+                assert_twins(&Model::open(out.to_str().unwrap()).unwrap(), &p, &format!("{what}, older release"));
             } else {
                 (s, ws) = reopen(s, &ws, &d, &format!("s{k}"));
                 (p, wp) = reopen(p, &wp, &d, &format!("p{k}"));
                 undone.clear();
             }
             assert_twins(&s, &p, &what);
+            check_bodies(&s.db).unwrap();
             seen_shared += s.mesh_body_totals().unwrap().1;
         }
         assert!(seen_shared > 0, "seed {seed}: the sequence never held a shared mesh");
@@ -396,4 +571,6 @@ fn random_edits_undos_and_reopens_match_plain_storage() {
         (s, _) = reopen(s, &ws, &d, "s-end");
         assert_eq!(bodies(&s), 0, "seed {seed}: nothing names a body any more");
     }
+    assert_eq!(kinds.len(), 8, "every kind of step ran");
+    assert!(old_copies > 0);
 }

@@ -154,8 +154,8 @@ fn a_shared_mesh_has_the_row_and_the_totals_of_a_plain_one() {
     let c = cube(2.0);
     let world: Vec<[f64; 3]> = c.positions.iter().map(|p| [p.x + 5.0, p.y, p.z]).collect();
     let idx: Vec<u32> = c.triangles.iter().flatten().copied().collect();
-    let (pb, ib) = Bodies::default().values(m.sql(), None, None, &world, &idx).unwrap();
-    assert!(is_shared(&pb) && is_shared(&ib));
+    let mut bodies = Bodies::default();
+    let (pb, ib) = bodies.values(m.sql(), None, None, &world, &idx).unwrap();
     m.sql()
         .execute(
             "INSERT INTO mesh(level,category,name,positions,indices) \
@@ -163,6 +163,15 @@ fn a_shared_mesh_has_the_row_and_the_totals_of_a_plain_one() {
             rusqlite::params![pb, ib],
         )
         .unwrap();
+    let id = m.sql().last_insert_rowid();
+    bodies.wrote(id);
+    // the second copy of the shape puts the row on a shared body
+    bodies.values(m.sql(), None, None, &world, &idx).unwrap();
+    let (pb, ib): (Vec<u8>, Vec<u8>) = m
+        .sql()
+        .query_row("SELECT positions, indices FROM mesh WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap();
+    assert!(is_shared(&pb) && is_shared(&ib));
     let p = tmp("mesh_sheet_shared");
     export_xlsx(&m, &p).unwrap();
     let r = rows(&p, "Meshes");

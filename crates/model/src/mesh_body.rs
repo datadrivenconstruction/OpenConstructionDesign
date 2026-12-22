@@ -105,12 +105,16 @@ pub const IDX_BYTES: &str = "coalesce(length(bi.indices), length(m.indices))";
 const USED: &str = "SELECT substr(positions,9,32) FROM {s}.mesh WHERE length(positions)=152 \
     UNION SELECT substr(indices,9,32) FROM {s}.mesh WHERE length(indices)=56";
 
-fn has_bodies(db: &Connection, schema: &str) -> Result<bool, Error> {
+fn has(db: &Connection, schema: &str, table: &str) -> Result<bool, Error> {
     Ok(db.query_row(
-        &format!("SELECT EXISTS(SELECT 1 FROM {schema}.sqlite_master WHERE type='table' AND name='mesh_body')"),
-        [],
+        &format!("SELECT EXISTS(SELECT 1 FROM {schema}.sqlite_master WHERE type='table' AND name=?1)"),
+        [table],
         |r| r.get(0),
     )?)
+}
+
+fn has_bodies(db: &Connection, schema: &str) -> Result<bool, Error> {
+    has(db, schema, "mesh_body")
 }
 
 /// `(COLS, JOIN)`, or NULL columns for a file that was never migrated (read-only links,
@@ -218,28 +222,117 @@ fn missing(col: usize) -> rusqlite::Error {
 }
 
 /// World `(positions, indices)` from a row holding `m.positions, m.indices, COLS` from
-/// column `at`. A token whose body is missing is an error, never an empty mesh.
-pub fn world_at(r: &Row, at: usize) -> rusqlite::Result<(Vec<u8>, Vec<u8>)> {
-    let one = |raw: usize, body: usize| -> rusqlite::Result<Vec<u8>> {
+/// column `at`. None when a token's body is missing: a reader of many rows leaves out that one
+/// mesh and names it ([`lost`]).
+pub fn try_world_at(r: &Row, at: usize) -> rusqlite::Result<Option<(Vec<u8>, Vec<u8>)>> {
+    let one = |raw: usize, body: usize| -> rusqlite::Result<Option<Vec<u8>>> {
         let v: Vec<u8> = r.get(raw)?;
         if !is_shared(&v) {
-            return Ok(v);
+            return Ok(Some(v));
         }
         let b: Option<Vec<u8>> = r.get(body)?;
-        part(&v, b.as_deref()).ok_or_else(|| missing(raw))
+        Ok(part(&v, b.as_deref()))
     };
-    Ok((one(at, at + 2)?, one(at + 1, at + 3)?))
+    Ok(one(at, at + 2)?.zip(one(at + 1, at + 3)?))
+}
+
+/// [`try_world_at`] for a reader of one row: a missing body is an error, never an empty mesh.
+pub fn world_at(r: &Row, at: usize) -> rusqlite::Result<(Vec<u8>, Vec<u8>)> {
+    try_world_at(r, at)?.ok_or_else(|| missing(at))
+}
+
+/// Up to 20 ids for a message, and how many more there are.
+pub fn id_list(ids: &[i64]) -> String {
+    let v: Vec<String> = ids.iter().take(20).map(i64::to_string).collect();
+    match ids.len().saturating_sub(20) {
+        0 => v.join(", "),
+        n => format!("{} (+{n})", v.join(", ")),
+    }
+}
+
+/// The error for meshes whose shared body is not in the file, by id.
+pub fn lost_error(ids: &[i64]) -> Error {
+    Error::Corrupt(format!("the shared body of mesh {} is missing from the file", id_list(ids)))
+}
+
+/// SQL condition over `mesh m` with the join of [`sel`]: a token without its body.
+pub(crate) fn lost_sql(db: &Connection) -> &'static str {
+    if has_bodies(db, "main").unwrap_or(false) {
+        "((length(m.positions)=152 AND bp.key IS NULL) OR (length(m.indices)=56 AND bi.key IS NULL))"
+    } else {
+        "(length(m.positions)=152 OR length(m.indices)=56)"
+    }
+}
+
+/// Ids of the meshes whose shared body is missing; reads lengths and keys only.
+pub fn lost(db: &Connection) -> Result<Vec<i64>, Error> {
+    if !has(db, "main", "mesh")? {
+        return Ok(vec![]);
+    }
+    let mut st = db.prepare(&format!("SELECT m.id FROM mesh m{} WHERE {} ORDER BY m.id", sel(db).1, lost_sql(db)))?;
+    let ids = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    Ok(ids)
+}
+
+/// Checks every body that a mesh or an undo step names: it must be there and match its key.
+pub(crate) fn check_bodies(db: &Connection) -> Result<(), Error> {
+    if !has(db, "main", "mesh")? {
+        return Ok(());
+    }
+    let gone = lost(db)?;
+    if !gone.is_empty() {
+        return Err(lost_error(&gone));
+    }
+    let steps = if has(db, "main", "op")? { journal_keys(db)? } else { HashSet::new() };
+    if !has_bodies(db, "main")? {
+        return match steps.is_empty() {
+            true => Ok(()),
+            false => Err(Error::Corrupt("an undo step names a shared mesh body the file does not have".into())),
+        };
+    }
+    let mut left = steps;
+    let mut st = db.prepare("SELECT key, positions, indices FROM mesh_body")?;
+    let mut rows = st.query([])?;
+    while let Some(r) = rows.next()? {
+        let (k, pb, ib): (Key, Vec<u8>, Vec<u8>) = (r.get(0)?, r.get(1)?, r.get(2)?);
+        let in_step = left.remove(&hex(&k));
+        if body_key(&pb, &ib) == k {
+            continue;
+        }
+        // raw blobs: the keys inside the tokens
+        let ids: Vec<i64> = db
+            .prepare_cached(
+                "SELECT id FROM mesh WHERE (length(positions)=152 AND substr(positions,9,32)=?1) \
+                 OR (length(indices)=56 AND substr(indices,9,32)=?1) ORDER BY id",
+            )?
+            .query_map([&k[..]], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        if !ids.is_empty() {
+            return Err(Error::Corrupt(format!("the shared body of mesh {} is damaged", id_list(&ids))));
+        }
+        if in_step {
+            return Err(Error::Corrupt("the shared mesh body of an undo step is damaged".into()));
+        }
+    }
+    if !left.is_empty() {
+        return Err(Error::Corrupt("an undo step names a shared mesh body the file does not have".into()));
+    }
+    Ok(())
 }
 
 /// World blobs of mesh `id` (None: no such row).
 pub fn world(db: &Connection, id: i64) -> Result<Option<(Vec<u8>, Vec<u8>)>, Error> {
     let (cols, join) = sel(db);
-    Ok(db
+    let row = db
         .prepare_cached(&format!(
             "SELECT m.positions, m.indices, {cols} FROM mesh m{join} WHERE m.id=?1"
         ))?
-        .query_row([id], |r| world_at(r, 0))
-        .optional()?)
+        .query_row([id], |r| try_world_at(r, 0))
+        .optional()?;
+    match row {
+        Some(None) => Err(lost_error(&[id])),
+        r => Ok(r.flatten()),
+    }
 }
 
 /// The bytes a value read from a `mesh` geometry column stands for.
@@ -257,15 +350,22 @@ pub fn resolve(db: &Connection, raw: &[u8]) -> Result<Vec<u8>, Error> {
 
 /// Values to rewrite mesh `id` with: where the row already stands for the same bytes, its own
 /// value stays, so the form of storage alone never counts as a change (or moves a pinned mesh).
-pub fn keep_form(db: &Connection, id: i64, pb: Vec<u8>, ib: Vec<u8>) -> Result<(Vec<u8>, Vec<u8>), Error> {
+/// The flag is true when the positions are the new ones: the row may be a first copy
+/// ([`Bodies::wrote`]).
+pub fn keep_form(
+    db: &Connection,
+    id: i64,
+    pb: Vec<u8>,
+    ib: Vec<u8>,
+) -> Result<(Vec<u8>, Vec<u8>, bool), Error> {
     // raw blobs: compared by what they stand for
     let old: Option<(Vec<u8>, Vec<u8>)> = db
         .prepare_cached("SELECT positions, indices FROM mesh WHERE id=?1")?
         .query_row([id], |r| Ok((r.get(0)?, r.get(1)?)))
         .optional()?;
-    let Some((p0, i0)) = old else { return Ok((pb, ib)) };
-    let pick = |old: Vec<u8>, new: Vec<u8>| if tag(&old) == tag(&new) { old } else { new };
-    Ok((pick(p0, pb), pick(i0, ib)))
+    let Some((p0, i0)) = old else { return Ok((pb, ib, true)) };
+    let (same_p, same_i) = (tag(&p0) == tag(&pb), tag(&i0) == tag(&ib));
+    Ok((if same_p { p0 } else { pb }, if same_i { i0 } else { ib }, !same_p))
 }
 
 /// True when mesh `id` holds a token in either geometry column.
@@ -314,19 +414,33 @@ fn body_key(pb: &[u8], ib: &[u8]) -> Key {
     h.finalize().into()
 }
 
-/// Interns bodies while one import writes: by hash, and by a caller key (e.g. the IFC
+/// A shape written once so far, with its own bytes.
+struct First {
+    id: i64,
+    xf: Xf,
+    /// [`tag`] of the bytes written; a row that holds others by now is left alone.
+    tags: [(u64, u64); 2],
+}
+
+/// Shares bodies while one import writes: by hash, and by a caller key (e.g. the IFC
 /// representation map) so mapped items skip hashing. Either way the stored body is compared.
+/// A shape gets a body with its second copy; the row of the first then gets its token too.
 #[derive(Default)]
 pub struct Bodies {
     by_key: HashMap<u64, Key>,
     by_hash: HashMap<i64, Vec<Key>>,
+    first: HashMap<i64, First>,
+    /// Hash and row data of the last plain values, until [`Self::wrote`] gives the row.
+    last: Option<(i64, First)>,
     pub stored: u64,
     pub refs: u64,
 }
 
 impl Bodies {
     /// The `(positions, indices)` values to write into a `mesh` row for world geometry: tokens
-    /// of a shared body. `key` names the shape in the frame of `hint` and is used only with it.
+    /// of a shared body, or the bytes of a shape seen for the first time. `key` names the shape
+    /// in the frame of `hint` and is used only with it. Call [`Self::wrote`] once the row holds
+    /// the values. Empty geometry is an error: the caller has not read it yet.
     pub fn values(
         &mut self,
         db: &Connection,
@@ -335,25 +449,76 @@ impl Bodies {
         world: &[[f64; 3]],
         indices: &[u32],
     ) -> Result<(Vec<u8>, Vec<u8>), Error> {
+        self.last = None;
+        if world.is_empty() || indices.is_empty() {
+            return Err(Error::Invalid("mesh without geometry: nothing to store".into()));
+        }
         let wb: Vec<u8> = world.iter().flatten().flat_map(|c| c.to_le_bytes()).collect();
         let ib: Vec<u8> = indices.iter().flat_map(|i| i.to_le_bytes()).collect();
-        if world.is_empty() || indices.is_empty() {
-            return Ok((wb, ib));
-        }
         let hint = hint.filter(|m| proper_rigid(m));
         let (local, xf) = localize(world, hint);
-        let body = self.intern(db, key.filter(|_| hint.is_some()), &local, indices)?;
+        let key = key.filter(|_| hint.is_some());
+        let body = match self.known(db, key, &local, indices)? {
+            Some(b) => b,
+            None => {
+                let h = hash(&local, indices);
+                if !self.share_first(db, h, &local, indices)? {
+                    let tags = [tag(&wb), tag(&ib)];
+                    self.last = Some((h, First { id: 0, xf, tags }));
+                    return Ok((wb, ib));
+                }
+                self.intern(db, key, &local, indices)?
+            }
+        };
+        self.refs += 1;
         Ok((Token::new(body, &wb, Some(xf)).bytes(), Token::new(body, &ib, None).bytes()))
     }
 
-    /// Key of the body for `local` (body frame) and `indices`; stored when new.
-    fn intern(
+    /// Row `id` now holds what the last [`Self::values`] returned. Not called for a row that kept
+    /// its old value: a row the import did not change is never rewritten.
+    pub fn wrote(&mut self, id: i64) {
+        if let Some((h, f)) = self.last.take() {
+            self.first.insert(h, First { id, ..f });
+        }
+    }
+
+    /// Gives the row that holds the first copy of `local` its token. False: there is none (any more).
+    fn share_first(&mut self, db: &Connection, h: i64, local: &[[f64; 3]], indices: &[u32]) -> Result<bool, Error> {
+        let Some(f) = self.first.get(&h) else { return Ok(false) };
+        // raw blobs: the row counts only while it holds the bytes written for it
+        let now: Option<(Vec<u8>, Vec<u8>)> = db
+            .prepare_cached("SELECT positions, indices FROM mesh WHERE id=?1")?
+            .query_row([f.id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        let Some((pb, ib)) = now else { return Ok(false) };
+        let same_row = !is_shared(&pb) && [tag(&pb), tag(&ib)] == f.tags;
+        // indices kept from an older body of the row
+        let Ok(ib) = resolve(db, &ib) else { return Ok(false) };
+        let Some(inv) = xf_rigid_inverse(&f.xf).filter(|_| same_row) else { return Ok(false) };
+        let its: Vec<u8> = f64s(&pb).flat_map(|p| xf_apply(&inv, p)).flat_map(f64::to_le_bytes).collect();
+        if !same(&its, local) || !ib.chunks_exact(4).eq(indices.iter().map(|i| i.to_le_bytes())) {
+            return Ok(false);
+        }
+        let (id, xf) = (f.id, f.xf);
+        let body = self.intern(db, None, local, indices)?;
+        db.prepare_cached("UPDATE mesh SET positions=?2, indices=?3 WHERE id=?1")?.execute(params![
+            id,
+            Token::new(body, &pb, Some(xf)).bytes(),
+            Token::new(body, &ib, None).bytes()
+        ])?;
+        self.first.remove(&h);
+        self.refs += 1;
+        Ok(true)
+    }
+
+    /// Key of the stored body for `local` (body frame) and `indices`, if there is one.
+    fn known(
         &mut self,
         db: &Connection,
         key: Option<u64>,
         local: &[[f64; 3]],
         indices: &[u32],
-    ) -> Result<Key, Error> {
+    ) -> Result<Option<Key>, Error> {
         let ib: Vec<u8> = indices.iter().flat_map(|i| i.to_le_bytes()).collect();
         let fits = |k: &Key| -> Result<bool, Error> {
             let r: Option<(Vec<u8>, Vec<u8>)> = db
@@ -364,8 +529,7 @@ impl Bodies {
         };
         if let Some(b) = key.and_then(|k| self.by_key.get(&k)).copied() {
             if fits(&b)? {
-                self.refs += 1;
-                return Ok(b);
+                return Ok(Some(b));
             }
         }
         let h = hash(local, indices);
@@ -374,30 +538,39 @@ impl Bodies {
             let keys = st.query_map([h], |r| r.get(0))?.collect::<Result<Vec<Key>, _>>()?;
             self.by_hash.insert(h, keys);
         }
-        let mut found = None;
         for b in self.by_hash.get(&h).into_iter().flatten() {
             if fits(b)? {
-                found = Some(*b);
-                break;
+                if let Some(k) = key {
+                    self.by_key.insert(k, *b);
+                }
+                return Ok(Some(*b));
             }
         }
-        let body = match found {
-            Some(b) => b,
-            None => {
-                let pb: Vec<u8> = local.iter().flatten().flat_map(|c| c.to_le_bytes()).collect();
-                let b = body_key(&pb, &ib);
-                db.prepare_cached("INSERT INTO mesh_body(key, hash, positions, indices) VALUES (?1,?2,?3,?4)")?
-                    .execute(params![&b[..], h, pb, ib])?;
-                self.by_hash.entry(h).or_default().push(b);
-                self.stored += 1;
-                b
-            }
-        };
+        Ok(None)
+    }
+
+    /// [`Self::known`], stored when new.
+    fn intern(
+        &mut self,
+        db: &Connection,
+        key: Option<u64>,
+        local: &[[f64; 3]],
+        indices: &[u32],
+    ) -> Result<Key, Error> {
+        if let Some(b) = self.known(db, key, local, indices)? {
+            return Ok(b);
+        }
+        let pb: Vec<u8> = local.iter().flatten().flat_map(|c| c.to_le_bytes()).collect();
+        let ib: Vec<u8> = indices.iter().flat_map(|i| i.to_le_bytes()).collect();
+        let (h, b) = (hash(local, indices), body_key(&pb, &ib));
+        db.prepare_cached("INSERT INTO mesh_body(key, hash, positions, indices) VALUES (?1,?2,?3,?4)")?
+            .execute(params![&b[..], h, pb, ib])?;
+        self.by_hash.entry(h).or_default().push(b);
+        self.stored += 1;
         if let Some(k) = key {
-            self.by_key.insert(k, body);
+            self.by_key.insert(k, b);
         }
-        self.refs += 1;
-        Ok(body)
+        Ok(b)
     }
 }
 
@@ -543,13 +716,64 @@ pub(crate) fn expand(db: &Connection) -> Result<bool, Error> {
         .prepare("SELECT id FROM mesh WHERE length(positions)=152 OR length(indices)=56")?
         .query_map([], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
+    let bases = linked_bases(db)?;
     for id in ids {
         if let (true, Some((pb, ib))) = (row_shared(db, id)?, world(db, id)?) {
+            if let Some(b) = bases.get(&id) {
+                rebase(db, id, &pb, b)?;
+            }
             db.prepare_cached("UPDATE mesh SET positions=?2, indices=?3 WHERE id=?1")?
                 .execute(params![id, pb, ib])?;
         }
     }
     Ok(!journal_keys(db)?.is_empty())
+}
+
+/// The placed bytes `pb` differ from the file's within the body grid. An import base that holds
+/// the digest of the token follows them, or the next import would take mesh `id` for edited.
+fn rebase(db: &Connection, id: i64, pb: &[u8], bases: &[(&str, i64)]) -> Result<(), Error> {
+    use rusqlite::types::Value as V;
+    // raw blobs: the token itself is the base value
+    let old: Vec<u8> =
+        db.prepare_cached("SELECT positions FROM mesh WHERE id=?1")?.query_row([id], |r| r.get(0))?;
+    let (was, now) = (crate::source::enc(&V::Blob(old)), crate::source::enc(&V::Blob(pb.to_vec())));
+    if was == now {
+        return Ok(());
+    }
+    for (t, row) in bases {
+        let vals: String = db
+            .prepare_cached(&format!("SELECT vals FROM {t} WHERE rowid=?1"))?
+            .query_row([row], |r| r.get(0))?;
+        let mut f = crate::source::parse_fields(&vals);
+        if f.get("positions") == Some(&was) {
+            f.insert("positions".into(), now.clone());
+            db.prepare_cached(&format!("UPDATE {t} SET vals=?2 WHERE rowid=?1"))?
+                .execute(params![row, crate::source::fields_text(&f)])?;
+        }
+    }
+    Ok(())
+}
+
+/// Import base rows (table, rowid) of every linked mesh.
+fn linked_bases(db: &Connection) -> Result<HashMap<i64, Vec<(&'static str, i64)>>, Error> {
+    let mut out: HashMap<i64, Vec<(&'static str, i64)>> = HashMap::new();
+    if !has(db, "main", "ext_ref")? {
+        return Ok(out);
+    }
+    for t in ["src_base", "src_base_prev"] {
+        if !has(db, "main", t)? {
+            continue;
+        }
+        let mut st = db.prepare(&format!(
+            "SELECT e.ref, b.rowid FROM {t} b JOIN ext_ref e ON e.source=b.source AND e.guid=b.guid \
+             WHERE e.kind='mesh'"
+        ))?;
+        for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))? {
+            let (id, row) = r?;
+            out.entry(id).or_default().push((t, row));
+        }
+    }
+    Ok(out)
 }
 
 /// Replaces the `positions`/`indices` values of `mesh` rows read generically (clipboard,
@@ -622,7 +846,7 @@ mod tests {
             ids.push(id);
         }
         assert!(ids.iter().all(|i| *i == ids[0]));
-        assert_eq!((b.stored, b.refs), (1, 50));
+        assert_eq!(b.stored, 1);
     }
 
     #[test]
@@ -660,7 +884,7 @@ mod tests {
         ensure(&db).unwrap();
         let w = cube([10.0, 0.0, 0.0]);
         let idx = vec![0u32, 1, 2];
-        let (tp, ti) = Bodies::default().values(&db, None, None, &w, &idx).unwrap();
+        let (tp, ti) = shared_tests::tokens(&db, &w, &idx).unwrap();
         assert!(is_shared(&tp) && is_shared(&ti));
         assert_eq!((tp.len(), ti.len()), (152, 56), "the lengths written in JOIN and USED");
         let own: Vec<u8> = w.iter().flatten().flat_map(|c| c.to_le_bytes()).collect();
@@ -680,44 +904,209 @@ mod tests {
         assert!(world(&db, 1).is_err());
     }
 
+    fn mesh_table() -> Connection {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE mesh(id INTEGER PRIMARY KEY, positions BLOB NOT NULL, indices BLOB NOT NULL);")
+            .unwrap();
+        ensure(&db).unwrap();
+        db
+    }
+
+    fn write(db: &Connection, b: &mut Bodies, key: Option<u64>, w: &[[f64; 3]]) -> i64 {
+        let (p, i) = b.values(db, key, Some(&XF_ID), w, &[0, 1, 2]).unwrap();
+        db.execute("INSERT INTO mesh(positions, indices) VALUES (?1,?2)", [p, i]).unwrap();
+        let id = db.last_insert_rowid();
+        b.wrote(id);
+        id
+    }
+
     /// The caller's key is a hint: another shape under the same key gets its own body.
     #[test]
     fn a_reused_caller_key_never_gives_another_shape() {
-        let db = Connection::open_in_memory().unwrap();
-        ensure(&db).unwrap();
-        let idx = vec![0u32, 1, 2];
+        let db = mesh_table();
         let mut b = Bodies::default();
         let one = cube([0.0; 3]);
         let two: Vec<_> = one.iter().map(|p| [p[0] * 2.0, p[1], p[2]]).collect();
-        for w in [&one, &two] {
-            let (p, _) = b.values(&db, Some(7), Some(&XF_ID), w, &idx).unwrap();
-            let back = resolve(&db, &p).unwrap();
+        for w in [&one, &two, &one, &two, &one] {
+            let id = write(&db, &mut b, Some(7), w);
+            let (back, _) = world(&db, id).unwrap().unwrap();
             assert!(f64s(&back).zip(w).all(|(a, b)| (0..3).all(|k| (a[k] - b[k]).abs() <= QUANT)));
         }
-        assert_eq!(b.stored, 2);
+        assert_eq!((b.stored, b.refs), (2, 5));
     }
 
-    /// Lines of `src` that read `mesh.positions`/`indices` without resolving shared bodies:
-    /// a `FROM mesh` (not `mesh_…`) or `length(` of a blob column whose statement names a blob column
-    /// but neither the accessor (`{cols}`, `COLS`, `mesh_body`) nor a `raw blobs:` note.
+    /// One copy keeps its bytes and the file its oldest reader; the second copy makes the body
+    /// and turns the first into a token, unless that row was changed in between.
+    #[test]
+    fn only_a_repeated_shape_gets_a_body() {
+        let db = mesh_table();
+        let mut b = Bodies::default();
+        let shared = |id: i64| row_shared(&db, id).unwrap();
+        let count = || db.query_row("SELECT count(*) FROM mesh_body", [], |r| r.get::<_, i64>(0)).unwrap();
+        let w = cube([0.0; 3]);
+        let one = write(&db, &mut b, None, &w);
+        assert!(!shared(one));
+        assert_eq!((count(), b.refs), (0, 0));
+        // changed here before the second copy came: it stays as it is
+        db.execute("UPDATE mesh SET positions=x'00' WHERE id=?1", [one]).unwrap();
+        let two = write(&db, &mut b, None, &w);
+        assert!(!shared(one) && !shared(two));
+        let three = write(&db, &mut b, None, &w);
+        assert!(shared(two) && shared(three));
+        assert_eq!((count(), b.refs, b.stored), (1, 2, 1));
+        let own: Vec<u8> = w.iter().flatten().flat_map(|c| c.to_le_bytes()).collect();
+        let raw: Vec<u8> = db.query_row("SELECT positions FROM mesh WHERE id=?1", [two], |r| r.get(0)).unwrap();
+        assert_eq!(tag(&raw), tag(&own), "the token keeps the digest of the exact bytes");
+    }
+
+    #[test]
+    fn empty_geometry_is_refused_not_stored() {
+        let db = mesh_table();
+        let mut b = Bodies::default();
+        let w = cube([0.0; 3]);
+        assert!(b.values(&db, None, None, &[], &[]).is_err());
+        assert!(b.values(&db, None, None, &w, &[]).is_err());
+        assert!(b.values(&db, None, None, &[], &[0, 1, 2]).is_err());
+    }
+
+    /// String literals of `src` as (line, text), comments and char literals left out.
+    fn literals(src: &str) -> Vec<(usize, String)> {
+        let c: Vec<char> = src.chars().collect();
+        let (mut i, mut line, mut out) = (0, 1, vec![]);
+        let word = |c: char| c.is_alphanumeric() || c == '_';
+        while i < c.len() {
+            let at = |k: usize| c.get(i + k).copied().unwrap_or(' ');
+            match c[i] {
+                '\n' => line += 1,
+                '/' if at(1) == '/' => {
+                    while i < c.len() && c[i] != '\n' {
+                        i += 1;
+                    }
+                    continue;
+                }
+                '\'' if at(1) == '\\' => {
+                    i += 3;
+                    while i < c.len() && c[i] != '\'' {
+                        i += 1;
+                    }
+                }
+                '\'' if at(2) == '\'' => i += 2,
+                'r' if (at(1) == '"' || (at(1) == '#' && (at(2) == '"' || at(2) == '#'))) && (i == 0 || !word(c[i - 1]) || c[i - 1] == 'b') => {
+                    let n = c[i + 1..].iter().take_while(|x| **x == '#').count();
+                    i += n + 2;
+                    let (from, first) = (i, line);
+                    while i < c.len() && !(c[i] == '"' && c[i + 1..].iter().take(n).filter(|x| **x == '#').count() == n) {
+                        line += usize::from(c[i] == '\n');
+                        i += 1;
+                    }
+                    out.push((first, c[from..i.min(c.len())].iter().collect()));
+                    i += n;
+                }
+                '"' => {
+                    let first = line;
+                    let mut t = String::new();
+                    i += 1;
+                    while i < c.len() && c[i] != '"' {
+                        if c[i] == '\\' {
+                            i += 1;
+                            if c.get(i) == Some(&'\n') {
+                                while c.get(i + 1).is_some_and(|x| x.is_whitespace()) {
+                                    line += usize::from(c[i] == '\n');
+                                    i += 1;
+                                }
+                            } else {
+                                t.push(' ');
+                                i += 1;
+                                continue;
+                            }
+                        } else {
+                            t.push(c[i]);
+                        }
+                        line += usize::from(c.get(i) == Some(&'\n'));
+                        i += 1;
+                    }
+                    out.push((first, t));
+                }
+                _ => {}
+            }
+            i += 1;
+        }
+        out
+    }
+
+    /// Lines of the statements in `src` that read `mesh.positions`/`indices` without resolving
+    /// shared bodies: one that reads `FROM mesh` (or JOINs it), or takes `length(` of a blob
+    /// column, names a blob column, and has neither the accessor (`{cols}`, `COLS`, `mesh_body`)
+    /// nor a `raw blobs:` note next to it. A copy of rows within `mesh` keeps their form.
     fn offenders(src: &str) -> Vec<usize> {
         let lines: Vec<&str> = src.lines().collect();
+        let table = |t: &str, k: &str| {
+            t.match_indices(k).any(|(i, _)| !t[i + k.len()..].starts_with(|c: char| c == '_' || c.is_alphanumeric()))
+        };
         let mut out = vec![];
-        for (k, l) in lines.iter().enumerate() {
-            let from = l.match_indices("FROM mesh").any(|(i, _)| {
-                !l[i + 9..].starts_with(|c: char| c == '_' || c.is_alphanumeric())
-            });
-            if !from && !l.contains("length(indices") && !l.contains("length(m.indices") && !l.contains("length(positions") && !l.contains("length(m.positions") {
+        for (line, t) in literals(src) {
+            let reads = table(&t, "FROM mesh") || table(&t, "JOIN mesh");
+            let size = ["length(indices", "length(m.indices", "length(positions", "length(m.positions"];
+            let blob = ["positions", "indices"].iter().any(|c| t.contains(c));
+            if !blob || !(reads || size.iter().any(|k| t.contains(k))) {
                 continue;
             }
-            let w = lines[k.saturating_sub(5)..(k + 4).min(lines.len())].join("\n");
-            let blob = ["positions", "indices"].iter().any(|c| w.contains(c));
-            let ok = ["{cols}", "COLS", "mesh_body", "raw blobs:"].iter().any(|c| w.contains(c));
-            if blob && !ok && !l.trim_start().starts_with("INSERT") && !w.contains("INSERT INTO mesh") && !w.contains("UPDATE mesh") {
-                out.push(k + 1);
+            let copy = t.trim_start().starts_with("INSERT INTO mesh(") && !size.iter().any(|k| t.contains(k));
+            let near = t.clone() + &lines[line.saturating_sub(6)..(line + 6).min(lines.len())].join("\n");
+            let ok = ["{cols}", "COLS", "mesh_body", "raw blobs:"].iter().any(|c| near.contains(c));
+            if !copy && !ok {
+                out.push(line);
             }
         }
         out
+    }
+
+    fn test_only(l: &str) -> bool {
+        let l = l.trim_start();
+        l.starts_with("#[cfg(test)]") || l.starts_with("#[cfg(all(test")
+    }
+
+    /// `src` with the inline test modules blanked (line numbers stay), and the files its
+    /// `#[cfg(test)] mod x;` lines (every `mod x;` when `all`) bring in, as (path attribute, name).
+    fn without_tests(src: &str, all: bool) -> (String, Vec<(Option<String>, String)>) {
+        let lines: Vec<&str> = src.lines().collect();
+        let (mut out, mut files): (Vec<&str>, _) = (vec![], vec![]);
+        let mut k = 0;
+        while k < lines.len() {
+            let mut j = k;
+            let (mut test, mut path) = (all, None);
+            while lines.get(j).is_some_and(|l| l.trim_start().starts_with("#[")) {
+                test |= test_only(lines[j]);
+                if let Some(p) = lines[j].trim_start().strip_prefix("#[path = \"") {
+                    path = p.split('"').next().map(str::to_string);
+                }
+                j += 1;
+            }
+            let item = lines.get(j).copied().unwrap_or("");
+            let head = item.trim_start();
+            let name = ["mod ", "pub mod ", "pub(crate) mod ", "pub(super) mod "]
+                .iter()
+                .find_map(|p| head.strip_prefix(p))
+                .map(|n| n.split(|c: char| c == ';' || c == ' ').next().unwrap_or("").to_string());
+            let mut end = j;
+            if let (true, Some(n)) = (test, name) {
+                if head.ends_with(';') {
+                    files.push((path, n));
+                } else if head.ends_with('{') && !all {
+                    let close = format!("{}}}", &item[..item.len() - head.len()]);
+                    while end + 1 < lines.len() && lines[end] != close {
+                        end += 1;
+                    }
+                    out.extend(lines[k..=end].iter().map(|_| ""));
+                    k = end + 1;
+                    continue;
+                }
+            }
+            end = end.min(lines.len() - 1);
+            out.extend(&lines[k..=end]);
+            k = end + 1;
+        }
+        (out.join("\n"), files)
     }
 
     #[test]
@@ -725,37 +1114,73 @@ mod tests {
         assert_eq!(offenders("let q = \"SELECT positions, indices FROM mesh WHERE id=?1\";"), vec![1]);
         assert_eq!(offenders("db.prepare(\"SELECT length(indices) / 12 FROM mesh\")"), vec![1]);
         assert_eq!(offenders("db.prepare(\"SELECT length(positions) / 24 FROM mesh\")"), vec![1]);
+        assert_eq!(offenders("\n\"INSERT INTO other(p) SELECT positions FROM mesh\""), vec![2]);
+        assert_eq!(offenders("\"UPDATE mesh SET positions=(SELECT o.positions FROM mesh o)\""), vec![1]);
+        assert_eq!(offenders("\"UPDATE mesh SET level=1\";\n\"SELECT positions FROM mesh\""), vec![2]);
+        assert_eq!(offenders("\"SELECT positions \\\n   FROM mesh\""), vec![1]);
         assert!(offenders("\"SELECT m.positions, m.indices, {cols} FROM mesh m{join}\"").is_empty());
         assert!(offenders("\"SELECT id, name FROM mesh ORDER BY id\"").is_empty());
         assert!(offenders("\"SELECT positions FROM mesh_proto WHERE id=?1\"").is_empty());
+        assert!(offenders("\"UPDATE mesh SET positions=?2 WHERE id=?1\"").is_empty());
+        let src = "#[cfg(test)]\nuse x;\n#[cfg(test)]\nmod a {\n    \"SELECT positions FROM mesh\"\n}\nfn f() {\n    \"SELECT positions FROM mesh\"\n}\n#[cfg(test)]\n#[path = \"b_t.rs\"]\nmod b;\nmod c;";
+        let (body, files) = without_tests(src, false);
+        assert_eq!(offenders(&body), vec![8], "only the test module is left out, not what follows");
+        assert_eq!(files, vec![(Some("b_t.rs".to_string()), "b".to_string())]);
     }
 
-    /// Every non-test source file of the workspace: new code must read mesh geometry through
-    /// `mesh_body` (world, world_at with COLS/JOIN, sel, resolve, resolve_values), never the raw columns.
+    /// Every source file of the workspace that is not a test: new code must read mesh geometry
+    /// through `mesh_body` (world, try_world_at with COLS/JOIN, sel, resolve, resolve_values),
+    /// never the raw columns. A file is a test when a `#[cfg(test)] mod` brings it in.
     #[test]
     fn no_source_reads_mesh_blobs_without_resolving_shared_bodies() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        let mut bad = vec![];
-        let mut stack = vec![root];
+        let (mut stack, mut all) = (vec![root], vec![]);
         while let Some(d) = stack.pop() {
             for e in std::fs::read_dir(&d).unwrap().flatten() {
                 let p = e.path();
                 let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
                 if p.is_dir() {
-                    if !["target", "tests", ".git", "node_modules"].contains(&name) {
+                    // `tests` beside a Cargo.toml holds integration tests
+                    let own = name == "tests" && d.join("Cargo.toml").exists();
+                    if !own && !["target", ".git", "node_modules"].contains(&name) {
                         stack.push(p);
                     }
-                    continue;
+                } else if name.ends_with(".rs") {
+                    all.push(p);
                 }
-                // tests insert and inspect raw rows on purpose; this file defines the accessor
-                if !name.ends_with(".rs") || name.contains("test") || name == "mesh_body.rs" {
-                    continue;
-                }
-                let src = std::fs::read_to_string(&p).unwrap();
-                let body = src.split("#[cfg(test)]").next().unwrap_or("");
-                for l in offenders(body) {
-                    bad.push(format!("{}:{l}", p.display()));
-                }
+            }
+        }
+        let read = |p: &std::path::Path| std::fs::read_to_string(p).unwrap();
+        // the file a `mod` line of `from` names
+        let find = |from: &std::path::Path, path: &Option<String>, name: &str| {
+            let dir = from.parent().unwrap();
+            let stem = from.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+            let sub = if ["mod", "lib", "main"].contains(&stem) { dir.to_path_buf() } else { dir.join(stem) };
+            let at = match path {
+                Some(p) => vec![dir.join(p)],
+                None => vec![sub.join(format!("{name}.rs")), sub.join(name).join("mod.rs")],
+            };
+            at.into_iter().find(|p| p.exists())
+        };
+        let mut tests: HashSet<std::path::PathBuf> = HashSet::new();
+        let mut todo: Vec<std::path::PathBuf> = vec![];
+        for p in &all {
+            todo.extend(without_tests(&read(p), false).1.iter().filter_map(|(a, n)| find(p, a, n)));
+        }
+        while let Some(p) = todo.pop() {
+            if tests.insert(p.clone()) {
+                todo.extend(without_tests(&read(&p), true).1.iter().filter_map(|(a, n)| find(&p, a, n)));
+            }
+        }
+        assert!(tests.len() > 20, "test files are found: {}", tests.len());
+        let mut bad = vec![];
+        for p in all.iter().filter(|p| !tests.contains(*p)) {
+            // this file defines the accessor
+            if p.ends_with("model/src/mesh_body.rs") {
+                continue;
+            }
+            for l in offenders(&without_tests(&read(p), false).0) {
+                bad.push(format!("{}:{l}", p.display()));
             }
         }
         assert!(bad.is_empty(), "read mesh blobs via ddc_model::mesh_body:\n{}", bad.join("\n"));

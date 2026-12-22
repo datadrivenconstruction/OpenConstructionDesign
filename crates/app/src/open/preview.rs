@@ -65,11 +65,12 @@ pub fn blob_boxes(db: &Connection, limit: i64) -> Vec<[f64; 4]> {
     let Ok(mut st) = db.prepare(&sql) else {
         return vec![];
     };
-    let rows = st.query_map([limit], |r| Ok(ddc_model::mesh_body::world_at(r, 0)?.0));
+    let rows = st.query_map([limit], |r| ddc_model::mesh_body::try_world_at(r, 0));
     let Ok(rows) = rows else {
         return vec![];
     };
-    let v = rows.flatten().filter_map(|b| blob_box(&b)).collect();
+    // a mesh without its shared body has no box; opening the project names it
+    let v = rows.flatten().flatten().filter_map(|b| blob_box(&b.0)).collect();
     v
 }
 

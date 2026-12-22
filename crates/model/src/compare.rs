@@ -51,6 +51,17 @@ pub fn table_rows(path: &Path) -> Result<Vec<(String, u64)>, Error> {
 }
 
 pub(crate) fn table_counts(db: &Connection, snap: &Path) -> Result<Vec<TableDiff>, Error> {
+    use rusqlite::{functions::FunctionFlags as F, types::ValueRef};
+    // length and digest of a mesh geometry value: the same for a token and the bytes it stands for
+    db.create_scalar_function("ddc_mesh_tag", 1, F::SQLITE_UTF8 | F::SQLITE_DETERMINISTIC, |c| {
+        Ok(match c.get_raw(0) {
+            ValueRef::Blob(b) => {
+                let (len, h) = crate::mesh_body::tag(b);
+                Some(format!("{len}:{h:016x}"))
+            }
+            _ => None,
+        })
+    })?;
     db.execute("ATTACH DATABASE ?1 AS snap", [path_text(snap)?])?;
     let res = (|| -> Result<Vec<TableDiff>, Error> {
         let derived = NOT_COUNTED.map(|t| format!("'{t}'")).join(", ");
@@ -77,7 +88,10 @@ pub(crate) fn table_counts(db: &Connection, snap: &Path) -> Result<Vec<TableDiff
             }
             let list = a
                 .iter()
-                .map(|c| format!("\"{c}\""))
+                .map(|c| match (t.as_str(), c.as_str()) {
+                    ("mesh", "positions" | "indices") => format!("ddc_mesh_tag(\"{c}\")"),
+                    _ => format!("\"{c}\""),
+                })
                 .collect::<Vec<_>>()
                 .join(",");
             let n = |sql: String| -> Result<u64, Error> {

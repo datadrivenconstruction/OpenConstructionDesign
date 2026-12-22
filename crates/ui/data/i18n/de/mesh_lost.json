@@ -1,0 +1,3 @@
+{
+ "project.meshes_lost": "Importierte Netze ohne Geometrie in der Datei: {n} (Netz {ids}). Sie werden nicht angezeigt, alle anderen Elemente sind vollständig"
+}

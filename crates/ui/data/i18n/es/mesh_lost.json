@@ -1,0 +1,3 @@
+{
+ "project.meshes_lost": "Mallas importadas sin geometría en el archivo: {n} (malla {ids}). No se muestran; los demás elementos están completos"
+}

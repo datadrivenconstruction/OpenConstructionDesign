@@ -280,8 +280,9 @@ impl BodyCache {
             self.lowest = ls.first().map(|l| l.0);
             self.levels = ls.iter().map(|l| l.0).collect();
             self.meshes = m
-                .imported_meshes(None)
+                .imported_meshes_found(None)
                 .unwrap_or_default()
+                .0
                 .into_iter()
                 .filter_map(|x| {
                     let (id, lv) = (x.id, x.level);

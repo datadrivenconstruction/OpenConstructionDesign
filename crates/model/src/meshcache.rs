@@ -59,6 +59,8 @@ pub struct CacheStats {
     /// New prototypes and rows without usable geometry.
     pub protos: u64,
     pub skipped: u64,
+    /// Rows whose shared body is missing from the file: not placed, tried again next time.
+    pub lost: Vec<i64>,
     pub tris_world: u64,
     pub tris_proto: u64,
 }
@@ -223,10 +225,14 @@ impl Builder<'_> {
                 ))?
                 .query_row([id], |r| {
                     let raw: (Vec<u8>, Vec<u8>) = (r.get(0)?, r.get(1)?);
-                    Ok((crate::mesh_body::world_at(r, 0)?, raw))
+                    Ok((crate::mesh_body::try_world_at(r, 0)?, raw))
                 })
                 .optional()?;
-            let Some(((pb, ib), src)) = blobs else { continue };
+            let Some((world, src)) = blobs else { continue };
+            let Some((pb, ib)) = world else {
+                st.lost.push(id);
+                continue;
+            };
             let (pos, tris) = decode_world(&pb, &ib);
             let mut lo = [f64::MAX; 3];
             let mut hi = [f64::MIN; 3];

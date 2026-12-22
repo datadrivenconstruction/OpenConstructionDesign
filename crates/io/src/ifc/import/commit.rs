@@ -1467,18 +1467,21 @@ pub(in crate::ifc) fn commit_with_ctl(
             lk.done_kept("mesh", k, (&t, id))?;
             continue;
         }
-        // repeated shapes are stored once: the row holds tokens of a placed body
+        // repeated shapes are stored once: their rows hold tokens of a placed body
         let hint = m.map.map(|(_, xf)| xf);
         let key = m.map.map(|(id, _)| u64::from(id));
         let (pb, ib) = bodies.values(db, key, hint.as_ref(), &m.positions, &m.indices)?;
         let id = match lk.existing("mesh", k)? {
             Some(id) => {
-                let (pb, ib) = ddc_model::mesh_body::keep_form(db, id, pb, ib)?;
+                let (pb, ib, new) = ddc_model::mesh_body::keep_form(db, id, pb, ib)?;
                 exec(
                     db,
                     "UPDATE mesh SET level=?2,category=?3,name=?4,positions=?5,indices=?6 WHERE id=?1",
                     params![id, lv[m.level], m.category, m.name, pb, ib],
                 )?;
+                if new {
+                    bodies.wrote(id);
+                }
                 id
             }
             None => {
@@ -1487,7 +1490,9 @@ pub(in crate::ifc) fn commit_with_ctl(
                     "INSERT INTO mesh(level,category,name,positions,indices) VALUES (?1,?2,?3,?4,?5)",
                     params![lv[m.level], m.category, m.name, pb, ib],
                 )?;
-                db.last_insert_rowid()
+                let id = db.last_insert_rowid();
+                bodies.wrote(id);
+                id
             }
         };
         lk.done("mesh", k, id)?;

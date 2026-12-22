@@ -678,6 +678,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     let mut solid_asm = solids::Assemblies::default();
     let net = model.mep_network(None).map_err(|e| e.to_string())?;
     let extra = extra::prepare(model)?;
+    if !extra.lost.is_empty() {
+        c.g.warnings.push(ddc_model::mesh_body::lost_error(&extra.lost).to_string());
+    }
     let struct_bodies = structure::load(model)?;
     let mut mep_out = mep::MepOut {
         devices: mep::device_ports(model, &net)?,

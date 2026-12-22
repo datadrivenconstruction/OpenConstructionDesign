@@ -256,13 +256,15 @@ fn table_meshes(m: &Model) -> Result<Vec<(i64, Body)>, ddc_model::Error> {
     let mut st = m.sql().prepare(&format!(
         "SELECT m.id, m.positions, m.indices, {cols} FROM mesh m{join} ORDER BY m.id"
     ))?;
-    let rows = st.query_map([], |r| {
-        let (pb, ib) = ddc_model::mesh_body::world_at(r, 1)?;
-        Ok((r.get::<_, i64>(0)?, pb, ib))
-    })?;
+    let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, ddc_model::mesh_body::try_world_at(r, 1)?)))?;
     let mut out = vec![];
     for row in rows {
-        let (id, pb, ib) = row?;
+        let (id, world) = row?;
+        let Some((pb, ib)) = world else {
+            // the link shows without this mesh; its own project names it when opened
+            eprintln!("link: {}", ddc_model::mesh_body::lost_error(&[id]));
+            continue;
+        };
         let f = |c: &[u8]| f64::from_le_bytes(c.try_into().unwrap_or([0; 8]));
         let pos: Vec<[f64; 3]> = pb
             .chunks_exact(24)

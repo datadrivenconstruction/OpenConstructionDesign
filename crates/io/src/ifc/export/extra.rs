@@ -17,6 +17,8 @@ use super::{db, profile_def, r, real, s, swept, text, Ctx, Geo, NONE};
 pub(super) struct Extra {
     members: Vec<(&'static str, i64, i64, Mesh)>,
     meshes: Vec<ImportedMesh>,
+    /// Imported meshes whose shared body is missing from the file.
+    pub(super) lost: Vec<i64>,
     types: BTreeMap<i64, (String, MemberShape, String)>,
     levels: BTreeMap<i64, String>,
     first: Option<i64>,
@@ -34,9 +36,11 @@ pub(super) fn prepare(model: &Model) -> Result<Extra, String> {
             .or_else(db)?;
         rows.collect::<Result<_, _>>().or_else(db)?
     };
+    let (meshes, lost) = model.imported_meshes_found(None).map_err(e)?;
     Ok(Extra {
         members: model.member_meshes().map_err(e)?,
-        meshes: model.imported_meshes(None).map_err(e)?,
+        meshes,
+        lost,
         types: model
             .member_types()
             .map_err(e)?

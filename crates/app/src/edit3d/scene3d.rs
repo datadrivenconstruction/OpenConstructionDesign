@@ -886,7 +886,8 @@ fn imported(ed: &Editor, lv: i64) -> Vec<Part> {
     let m = &ed.model;
     let skip = &ed.big.instanced_meshes;
     let mut ms = if skip.is_empty() {
-        m.imported_meshes(Some(lv)).unwrap_or_default()
+        // a mesh without its shared body is left out alone; opening the project names it
+        m.imported_meshes_found(Some(lv)).unwrap_or_default().0
     } else {
         // bodies are not unpacked from the cache: opening a large model depends on that
         ids(m, "SELECT id FROM mesh WHERE level=?1 ORDER BY id", lv)

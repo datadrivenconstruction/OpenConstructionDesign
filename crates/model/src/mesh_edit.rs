@@ -145,20 +145,19 @@ pub(crate) fn info(db: &Connection, id: i64) -> Result<MeshInfo, Error> {
             ),
             [id],
             |r| {
-                let (pb, ib) = crate::mesh_body::world_at(r, 3)?;
                 Ok((
                     r.get::<_, Option<i64>>(0)?,
                     r.get::<_, String>(1)?,
                     r.get::<_, String>(2)?,
-                    pb,
-                    ib,
+                    crate::mesh_body::try_world_at(r, 3)?,
                 ))
             },
         )
         .optional()?;
-    let Some((level, category, name, p, i)) = r else {
+    let Some((level, category, name, world)) = r else {
         return invalid(format!("no mesh {id}"));
     };
+    let (p, i) = world.ok_or_else(|| crate::mesh_body::lost_error(&[id]))?;
     Ok(MeshInfo {
         id,
         level,
@@ -1217,9 +1216,13 @@ impl Model {
         Ok(out)
     }
 
-    /// Mesh geometry (None if the row is missing or the BLOB is corrupt).
+    /// Mesh geometry (None if the row or its shared body is missing or the BLOB is corrupt).
     fn mesh_geometry(&self, id: i64) -> Result<Option<Mesh>, Error> {
-        let r = crate::mesh_body::world(&self.db, id)?;
+        let r = match crate::mesh_body::world(&self.db, id) {
+            // one mesh is left out of the view; the open names it (`mesh_body::lost`)
+            Err(Error::Corrupt(_)) => None,
+            r => r?,
+        };
         Ok(r.and_then(|(p, i)| decode(&p, &i).ok()))
     }
 }
@@ -1368,19 +1371,16 @@ pub(crate) fn stored_meshes(db: &Connection) -> Result<Vec<(i64, Mesh)>, Error> 
         return Ok(vec![]);
     }
     let (cols, join) = crate::mesh_body::sel(db);
-    let mut st = db.prepare(&format!(
-        "SELECT m.id, m.positions, m.indices, {cols} FROM mesh m{join} ORDER BY m.id"
-    ))?;
-    let mut rows = st.query([])?;
+    let mut st =
+        db.prepare(&format!("SELECT m.positions, m.indices, {cols} FROM mesh m{join} WHERE m.id=?1"))?;
     let mut budget = VIEW_TRIS;
     let mut out = vec![];
-    while let Some(r) = rows.next()? {
-        let id: i64 = r.get(0)?;
-        let (pos, idx) = crate::mesh_body::world_at(r, 1)?;
-        let tris = idx.len() / 12;
-        if tris > budget {
+    for (id, tris) in stored_sizes(db)? {
+        // the length alone decides: a mesh over the budget is never read
+        let Some(tris) = tris.filter(|t| *t <= budget) else {
             continue;
-        }
+        };
+        let (pos, idx) = st.query_row([id], |r| crate::mesh_body::world_at(r, 0))?;
         let Ok(m) = decode(&pos, &idx) else {
             continue;
         };
@@ -1390,20 +1390,32 @@ pub(crate) fn stored_meshes(db: &Connection) -> Result<Vec<(i64, Mesh)>, Error> 
     Ok(out)
 }
 
-/// Triangles [`stored_meshes`] takes into a view, and how many meshes it leaves out.
+/// Meshes by id with their triangles, from lengths alone; None without their shared body.
+fn stored_sizes(db: &Connection) -> Result<Vec<(i64, Option<usize>)>, Error> {
+    let (_, join) = crate::mesh_body::sel(db);
+    // raw blobs: a file without bodies has no other length
+    let bytes = if join.is_empty() { "length(m.indices)" } else { crate::mesh_body::IDX_BYTES };
+    let mut st = db.prepare(&format!(
+        "SELECT m.id, CASE WHEN {} THEN NULL ELSE {bytes}/12 END FROM mesh m{join} ORDER BY m.id",
+        crate::mesh_body::lost_sql(db)
+    ))?;
+    let v = st
+        .query_map([], |r| Ok((r.get(0)?, r.get::<_, Option<i64>>(1)?.map(|t| t.max(0) as usize))))?
+        .collect::<Result<_, _>>()?;
+    Ok(v)
+}
+
+/// Triangles [`stored_meshes`] takes into a view, and how many meshes it leaves out: over the
+/// budget, or without their shared body.
 pub(crate) fn stored_load(db: &Connection) -> Result<(usize, usize), Error> {
     if !has_table(db, "mesh")? {
         return Ok((0, 0));
     }
-    let (_, join) = crate::mesh_body::sel(db);
-    let bytes = if join.is_empty() { "length(m.indices)" } else { crate::mesh_body::IDX_BYTES };
-    let mut st = db.prepare(&format!("SELECT {bytes} / 12 FROM mesh m{join} ORDER BY m.id"))?;
     let (mut used, mut out) = (0usize, 0usize);
-    for r in st.query_map([], |r| r.get::<_, i64>(0))? {
-        let t = r?.max(0) as usize;
-        match t > VIEW_TRIS - used {
-            true => out += 1,
-            false => used += t,
+    for (_, t) in stored_sizes(db)? {
+        match t.filter(|t| *t <= VIEW_TRIS - used) {
+            None => out += 1,
+            Some(t) => used += t,
         }
     }
     Ok((used, out))

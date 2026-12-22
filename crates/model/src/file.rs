@@ -36,12 +36,14 @@ pub(crate) fn stamp_checksum(path: &Path) -> Result<(), Error> {
 }
 
 /// Integrity check and content checksum of a `.ddc` on disk, read-only: the file is not changed.
-/// A damaged database is `Err(Error::Corrupt)`.
+/// A damaged database, or a shared mesh body that is missing or changed, is `Err(Error::Corrupt)`.
 pub fn verify_file(path: &Path) -> Result<Verified, Error> {
     use rusqlite::OptionalExtension;
     fs::metadata(path)?;
     let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     integrity(&db)?;
+    // the content hash holds the keys of shared mesh bodies, not their bytes
+    crate::mesh_body::check_bodies(&db)?;
     let stored: Option<String> = db
         .query_row("SELECT CAST(value AS TEXT) FROM meta WHERE key = ?1", [CHECKSUM_KEY], |r| r.get(0))
         .optional()?;
