@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Collapsible side docks: a thin rail when folded, by the user or for lack of room; widths
 //! and folded state live in prefs. A click on an automatic rail opens the panel just for now.
+use super::dock_place::{self, panel_id, rail_side, Spot, Which};
 use super::{fold, EditorApp};
 use crate::ui_kit::{self, Tokens};
 use ddc_ui::notify::Level;
@@ -21,7 +22,7 @@ pub fn head<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
 
 #[derive(Default)]
 pub struct DockUi {
-    peek_browser: bool,
+    pub(super) peek_browser: bool,
     peek_props: bool,
     /// Drawn expanded in the last frame (not folded, not on a rail, not unplaced).
     shown_browser: bool,
@@ -29,8 +30,16 @@ pub struct DockUi {
     /// Folded to a rail for lack of room in the last frame; a new fold drops a peek.
     auto_browser: bool,
     auto_props: bool,
+    /// Rectangles of the panels floating over the canvas in the last frame: browser, properties.
+    pub(super) floats: [Option<egui::Rect>; 2],
+    /// The canvas part the floats leave free in the last settled frame.
+    pub(super) last_vis: Option<egui::Rect>,
+    /// Properties of a layout without a dock for them were closed for this selection.
+    pub(super) focus_closed: Option<Vec<crate::editor::Sel>>,
     pub browser_drag: DragSize,
     pub props_drag: DragSize,
+    pub browser_h: DragSize,
+    pub props_h: DragSize,
     pub table_drag: DragSize,
 }
 
@@ -153,30 +162,34 @@ impl EditorApp {
     }
 
     pub(super) fn dock_browser(&mut self, ctx: &egui::Context, auto_rail: bool) {
+        let place = self.place(Which::Browser);
+        // lack of width folds a side dock; a panel at the bottom or afloat takes none
+        let auto_rail = auto_rail && place.spot.sided();
         if auto_rail && !self.chrome.dock.auto_browser {
             self.chrome.dock.peek_browser = false;
         }
         self.chrome.dock.auto_browser = auto_rail;
         let open = self.prefs.browser_open;
         let full = expanded(open, auto_rail, self.chrome.dock.peek_browser);
-        let k = self.dock_motion(ctx, "ddc-browser", full);
+        let side = rail_side(Which::Browser, place.spot);
+        let k = if place.spot.sided() { self.dock_motion(ctx, "ddc-browser", full) } else { f32::from(u8::from(full)) };
         if full && k >= 1.0 {
             self.chrome.dock.shown_browser = true;
             self.browser(ctx);
-            if edge_double_clicked(ctx, "ddc-browser", Side::Left) {
+            if place.spot.sided() && edge_double_clicked(ctx, &panel_id(Which::Browser, place.spot), side) {
                 self.fold_browser();
             }
             return;
         }
         if k > 0.0 {
-            slide(ctx, self, "ddc-browser", Side::Left, self.prefs.browser_width, k);
+            slide(ctx, self, "ddc-browser", side, self.prefs.browser_width, k);
             return;
         }
         let (title, tip) = (self.sh.cat.t("browser.title"), self.sh.cat.t("dock.show_browser"));
         let keys = self.fold_keys(fold::CMD_BROWSER);
         let d = Dock {
             rail_id: "ddc-rail-browser",
-            side: Side::Left,
+            side,
             icon: "layers",
             title: &title,
             tip: &tip,
@@ -196,20 +209,28 @@ impl EditorApp {
     }
 
     pub(super) fn dock_props(&mut self, ctx: &egui::Context, t: &Tokens, auto_rail: bool) {
+        let place = self.place(Which::Props);
+        let auto_rail = auto_rail && place.spot.sided();
         if auto_rail && !self.chrome.dock.auto_props {
             self.chrome.dock.peek_props = false;
         }
         self.chrome.dock.auto_props = auto_rail;
         let open = self.prefs.props_open;
         let full = expanded(open, auto_rail, self.chrome.dock.peek_props);
-        let k = self.dock_motion(ctx, "ddc-props", full);
+        let side = rail_side(Which::Props, place.spot);
+        let k = if place.spot.sided() { self.dock_motion(ctx, "ddc-props", full) } else { f32::from(u8::from(full)) };
         if k > 0.0 && (k < 1.0 || !full) {
-            slide(ctx, self, "ddc-props", Side::Right, self.prefs.props_width, k);
+            slide(ctx, self, "ddc-props", side, self.prefs.props_width, k);
             return;
         }
         if full {
             self.chrome.dock.shown_props = true;
-            let w = ui_kit::side_panel(ctx, t, self.prefs.props_width, |ui| {
+            let width = self.prefs.props_width;
+            let held = ctx.input(|i| i.pointer.any_down());
+            let max = fold::dock_max(fold::PANEL_MAX_W, ui_kit::PROPS_MIN_W, ctx.screen_rect().width());
+            let frame = egui::Frame::new().fill(t.panel).inner_margin(egui::Margin::same(ddc_ui::theme::space::MD as i8));
+            let title = self.sh.cat.t(if self.erp_page.shown { "erp_panel.title" } else { "props.title" });
+            let body = |ui: &mut egui::Ui| {
                 super::pane_focus::anchor(ui, super::pane_focus::Pane::Props);
                 ddc_ui::help_ctx::tag(ui.ctx(), ui.max_rect(), "panel.properties");
                 ui_kit::with_hint_strip(ui, |ui| {
@@ -226,13 +247,39 @@ impl EditorApp {
                     ui_kit::mark_scroll(ui, &out);
                     ui_kit::set_props_scrolled(ui, out.content_size.y > out.inner_rect.height() + 0.5);
                 });
-            });
-            let held = ctx.input(|i| i.pointer.any_down());
-            if let Some(w) = self.chrome.dock.props_drag.update(w, held) {
-                self.prefs.props_width = w;
-                self.prefs.save();
+            };
+            match place.spot {
+                Spot::Right if Which::Props.default_spot() == Spot::Right => {
+                    let w = ui_kit::side_panel(ctx, t, width, body);
+                    if let Some(w) = self.chrome.dock.props_drag.update(w, held) {
+                        self.prefs.props_width = w;
+                        self.prefs.save();
+                    }
+                }
+                Spot::Left | Spot::Right => {
+                    let r = dock_place::dock_panel(ctx, Which::Props, place, (width, ui_kit::PROPS_MIN_W, max), frame, body);
+                    if let Some(w) = self.chrome.dock.props_drag.update(r.width(), held) {
+                        self.prefs.props_width = w;
+                        self.prefs.save();
+                    }
+                }
+                Spot::Bottom => {
+                    let r = dock_place::dock_panel(ctx, Which::Props, place, (width, ui_kit::PROPS_MIN_W, max), frame, body);
+                    if let Some(h) = self.chrome.dock.props_h.update(r.height(), held) {
+                        self.prefs.props_place = dock_place::Where { height: h, ..place }.text();
+                        self.prefs.save();
+                    }
+                }
+                Spot::Float => {
+                    let mut open = true;
+                    let r = dock_place::dock_float(ctx, Which::Props, &title, width, &mut open, body);
+                    self.note_float(Which::Props, r);
+                    if !open {
+                        self.fold_props();
+                    }
+                }
             }
-            if edge_double_clicked(ctx, "ddc-props", Side::Right) {
+            if place.spot.sided() && edge_double_clicked(ctx, &panel_id(Which::Props, place.spot), side) {
                 self.fold_props();
             }
             return;
@@ -242,7 +289,7 @@ impl EditorApp {
         let keys = self.fold_keys(fold::CMD_PROPS);
         let d = Dock {
             rail_id: "ddc-rail-props",
-            side: Side::Right,
+            side,
             icon: "params",
             title: &title,
             tip: &tip,
@@ -294,6 +341,8 @@ impl EditorApp {
         p.browser_width = BROWSER_W;
         p.props_width = ui_kit::PROPS_W;
         p.table_height = 0.0;
+        p.browser_place.clear();
+        p.props_place.clear();
         p.ribbon_collapsed = false;
         p.fold = Default::default();
         p.save();
@@ -301,9 +350,12 @@ impl EditorApp {
         self.sh.ribbon.peek = false;
         self.chrome.fold = Default::default();
         self.chrome.dock = DockUi::default();
+        self.places_reset(ctx);
         ctx.memory_mut(|m| {
-            for id in ["ddc-browser", "ddc-props"] {
-                m.data.remove::<egui::panel::PanelState>(egui::Id::new(id));
+            for which in [Which::Browser, Which::Props] {
+                for spot in Spot::ALL {
+                    m.data.remove::<egui::panel::PanelState>(egui::Id::new(panel_id(which, spot)));
+                }
             }
             m.data.remove::<egui::panel::PanelState>(
                 ddc_ui::workspace::PanelId::DataTable.egui_id().into(),
@@ -337,6 +389,13 @@ fn h_props(app: &mut EditorApp) {
     (app.prefs.props_open, d.peek_props) =
         toggle(app.prefs.props_open, d.auto_props, d.peek_props, woke);
     app.prefs.save();
+}
+
+/// Opens or reveals Properties wherever they stand; an open panel stays as it is.
+fn h_props_show(app: &mut EditorApp) {
+    if !app.props_expanded() {
+        app.unfold_props();
+    }
 }
 
 fn h_reset(app: &mut EditorApp) {
@@ -655,6 +714,7 @@ pub fn register(app: &mut EditorApp) {
     app.register_command("view.schedule.close", h_close_table);
     app.register_command("ui.panel.browser", h_browser);
     app.register_command("ui.panel.props", h_props);
+    app.register_command("ui.panel.props_show", h_props_show);
     app.register_command("ui.panels.reset", h_reset);
     app.register_command("ui.start", h_start);
 }

@@ -1,0 +1,5 @@
+size 1920x1080
+click-demo mixed
+
+frames 8
+shot default-1920x1080.png

@@ -201,9 +201,31 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
         (c.t("first_card.card.estimate"), c.t("first_card.card.estimate_hint")),
     ];
     let (mut skipped, mut xlsx, mut out) = (false, false, None);
+    // one line at the edge until the person opens the steps; the choice is kept for this run
+    let open_id = egui::Id::new("ddc.help.first_card.open");
+    let open = ctx.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false);
+    let mut toggled = false;
+    let more = c.t(if open { "first_card.card.less" } else { "first_card.card.more" });
     if card.active {
         let th = ddc_ui::theme::of(ctx);
-        let pos = anchor(ctx.screen_rect(), crate::shell::status_bar::BAR_H);
+        let screen = ctx.screen_rect();
+        let mut pos = anchor(screen, crate::shell::status_bar::BAR_H);
+        // the selection lies under the corner: the card takes the free place beside it instead
+        let size = ctx
+            .memory(|m| m.area_rect(egui::Id::new("ddc.help.first_card")))
+            .map_or(egui::vec2(CARD_W, 96.0), |r| r.size());
+        let corner = egui::Rect::from_min_max(egui::pos2(pos.x, pos.y - size.y), egui::pos2(pos.x + size.x, pos.y));
+        if let Some(sel) = crate::ui_kit::free_spot::selection(ctx).filter(|s| s.intersects(corner)) {
+            let canvas = app.chrome.fold.canvas.unwrap_or(screen);
+            let right = egui::pos2(canvas.right() - space::LG - size.x, pos.y);
+            let other = egui::Rect::from_min_size(egui::pos2(right.x, right.y - size.y), size);
+            pos = if other.intersects(sel) {
+                let bounds = egui::Rect::from_min_max(canvas.min, egui::pos2(canvas.right(), pos.y));
+                crate::ui_kit::free_spot::free_spot(size, bounds, Some(sel)).left_bottom()
+            } else {
+                right
+            };
+        }
         egui::Area::new(egui::Id::new("ddc.help.first_card"))
             .order(ddc_ui::z::Z::Canvas.order())
             .pivot(egui::Align2::LEFT_BOTTOM)
@@ -220,22 +242,30 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                         ui.set_width(CARD_W - 2.0 * space::MD);
                         ui.label(th.rich(Role::BodyStrong, &title).color(s.text_primary));
                         ui.add_space(space::SM);
-                        for (i, text) in rows.iter().enumerate() {
-                            step_row(ui, &th, mark_of(i, cur), text);
-                            ui.add_space(space::XS);
-                        }
-                        ui.add_space(space::SM);
-                        // wraps instead of cutting a long translation
-                        ui.horizontal_wrapped(|ui| {
-                            for (i, (label, hint)) in outs.iter().enumerate() {
-                                let b = Button::secondary(label).small().tooltip(hint, "");
-                                if b.show(ui, &th).clicked() {
-                                    out = Some(i);
-                                }
+                        if open {
+                            for (i, text) in rows.iter().enumerate() {
+                                step_row(ui, &th, mark_of(i, cur), text);
+                                ui.add_space(space::XS);
                             }
-                        });
-                        ui.add_space(space::SM);
+                            ui.add_space(space::SM);
+                            // wraps instead of cutting a long translation
+                            ui.horizontal_wrapped(|ui| {
+                                for (i, (label, hint)) in outs.iter().enumerate() {
+                                    let b = Button::secondary(label).small().tooltip(hint, "");
+                                    if b.show(ui, &th).clicked() {
+                                        out = Some(i);
+                                    }
+                                }
+                            });
+                            ui.add_space(space::SM);
+                        } else if let Some(now) = rows.get(cur) {
+                            step_row(ui, &th, mark_of(cur, cur), now);
+                            ui.add_space(space::SM);
+                        }
                         ui.horizontal(|ui| {
+                            if Button::quiet(&more).small().show(ui, &th).clicked() {
+                                toggled = true;
+                            }
                             if cur == 2 && Button::primary(&xlsx_btn).small().show(ui, &th).clicked() {
                                 xlsx = true;
                             }
@@ -250,6 +280,9 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                         });
                     });
             });
+    }
+    if toggled {
+        ctx.data_mut(|d| d.insert_temp(open_id, !open));
     }
     if finished {
         app.sh

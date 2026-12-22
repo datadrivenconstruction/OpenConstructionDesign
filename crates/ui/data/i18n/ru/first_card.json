@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Сохранить смету по всем слоям с объёмами по этажам в книгу XLSX",
  "first_card.card.estimate_file": "Смета",
  "first_card.card.saved": "Сохранено: {file}",
- "first_card.card.failed": "Не удалось сохранить: {e}"
+ "first_card.card.failed": "Не удалось сохранить: {e}",
+ "first_card.card.more": "Шаги",
+ "first_card.card.less": "Меньше"
 }
