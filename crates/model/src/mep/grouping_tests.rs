@@ -18,6 +18,13 @@ fn at(m: &Model, comp: i64) -> (String, (f64, f64, f64)) {
 /// One circuit per socket, each in a conduit of its own that goes up from the panel, along the
 /// shared way at 2.8 m to y 5 and then to its socket. `routed` false: stored without a network.
 fn wire(m: &mut Model, panel: i64, sockets: &[i64], routed: bool) {
+    wire_at(m, panel, sockets, routed, LOAD);
+}
+
+/// The load of a socket circuit here, W: some 10 A.
+const LOAD: f64 = 2000.0;
+
+fn wire_at(m: &mut Model, panel: i64, sockets: &[i64], routed: bool, load: f64) {
     let l = m.level_list().unwrap()[0].0;
     let sys = m.add_mep_system(&format!("Power {panel}"), SystemKind::Power).unwrap();
     let p = at(m, panel).1;
@@ -26,7 +33,7 @@ fn wire(m: &mut Model, panel: i64, sockets: &[i64], routed: bool) {
         let pts = vec![p, (p.0, p.1, 2.8), (p.0, 5.0, 2.8), (q.0, 5.0, 2.8), (q.0, q.1, 2.8), q];
         let section = Section::new(Domain::Conduit, Shape::Round { d: 0.02 });
         m.add_mep_run(&RunSpec::new(sys, l, section, pts)).unwrap();
-        let dev = CircuitDevice { comp: s, connector: name, load: Some(100.0) };
+        let dev = CircuitDevice { comp: s, connector: name, load: Some(load) };
         let mut c = CircuitSpec::new(panel, CircuitKind::Power, vec![dev]);
         c.name = format!("S{s}");
         c.system = routed.then_some(sys);
@@ -87,7 +94,7 @@ fn runs_far_apart_do_not_count_each_other() {
         let pts = vec![p, (p.0, p.1, 2.8), (p.0, 7.0, 2.8), (q.0, 7.0, 2.8), (q.0, q.1, 2.8), q];
         let section = Section::new(Domain::Conduit, Shape::Round { d: 0.02 });
         m.add_mep_run(&RunSpec::new(sys, l, section, pts)).unwrap();
-        let dev = CircuitDevice { comp: s, connector: port, load: Some(100.0) };
+        let dev = CircuitDevice { comp: s, connector: port, load: Some(LOAD) };
         let mut c = CircuitSpec::new(far, CircuitKind::Power, vec![dev]);
         c.system = Some(sys);
         m.add_circuit(&c).unwrap();
@@ -128,4 +135,19 @@ fn planned_circuits_are_sized_for_the_runs_they_share() {
     for r in &s.rows {
         assert!(r.rules.iter().all(|f| f.ok), "{} {:?}", r.cable, r.rules);
     }
+}
+
+#[test]
+fn a_neighbour_counts_by_the_current_it_takes() {
+    let held = |load: f64| {
+        let (mut m, _l, panel, sockets) = office();
+        wire_at(&mut m, panel, &sockets[..6], true, load);
+        let got = seen(&m);
+        assert!(got.iter().all(|c| c.1 == 6), "{got:?}");
+        got[0].2
+    };
+    let (idle, busy, over) = (held(100.0), held(2000.0), held(3600.0));
+    assert!(idle > busy && busy > over, "{idle} {busy} {over}");
+    // a load nobody knows counts as the rating of the breaker
+    assert!(held(0.0) <= over, "{}", held(0.0));
 }
