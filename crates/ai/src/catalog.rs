@@ -4678,6 +4678,8 @@ mod tests {
                 "issue": { "mark": "B", "description": "For tender" }
             }),
         );
+        ok("create_drawing_set", json!({ "title": "t", "outputs": ["pdf", "ifc"], "ifc_schema": "IFC4" }));
+        bad("create_drawing_set", json!({ "title": "t", "outputs": ["dwg"] }));
         bad("create_drawing_set", json!({ "title": "t", "stage": "tender" }));
         bad("create_drawing_set", json!({ "title": "t", "disciplines": ["landscape"] }));
         bad("create_drawing_set", json!({ "title": "t", "issue": { "date": "2026-01-01" } }));
