@@ -97,26 +97,34 @@ fn errors(report: &J) -> impl Iterator<Item = &J> {
     report["findings"].as_array().into_iter().flatten().filter(|f| f["severity"] == "error")
 }
 
-/// The error findings with `around` lines of context, lines and texts cut to `width` characters.
+/// The 1-based lines a finding names.
+fn named(f: &J) -> Vec<usize> {
+    f["lines"].as_array().into_iter().flatten().filter_map(|l| l.as_u64().map(|l| l as usize)).collect()
+}
+
+/// The error findings with `around` lines of context, context and texts cut to `width` characters.
+/// A statement a shown finding names is never cut: the model patches it from what it reads.
 fn excerpts(text: &str, report: &J, around: usize, width: usize) -> Vec<J> {
     let lines: Vec<&str> = text.lines().collect();
     let short = |v: &J| match v.as_str() {
         Some(s) if width < usize::MAX => J::String(cut(s.trim_end(), width)),
         _ => v.clone(),
     };
+    let stmts = ddc_geom::component::doc::stmts(text);
+    // a line of a multi-line statement stands for the whole statement; a begin block is not one
+    let whole = |l: usize| match stmts.iter().find(|s| s.head != "begin" && (s.first + 1..=s.last + 1).contains(&l)) {
+        Some(s) => s.first + 1..=s.last + 1,
+        None => l..=l,
+    };
+    let faulty: Vec<usize> = errors(report).take(MAX_FINDINGS_SHOWN).flat_map(named).flat_map(whole).collect();
     errors(report)
         .take(MAX_FINDINGS_SHOWN)
         .map(|f| {
-            let at: Vec<usize> = f["lines"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|l| l.as_u64().map(|l| l as usize))
-                .collect();
+            let at = named(f);
             let mut shown: Vec<usize> = vec![];
             for l in at.iter().take(4) {
-                for k in l.saturating_sub(around).max(1)..=(l + around).min(lines.len()) {
-                    if !shown.contains(&k) {
+                for k in (l.saturating_sub(around).max(1)..=(l + around).min(lines.len())).chain(whole(*l)) {
+                    if k >= 1 && k <= lines.len() && !shown.contains(&k) {
                         shown.push(k);
                     }
                 }
@@ -124,7 +132,10 @@ fn excerpts(text: &str, report: &J, around: usize, width: usize) -> Vec<J> {
             shown.sort_unstable();
             let rows: Vec<J> = shown
                 .iter()
-                .map(|&k| json!({ "line": k, "text": short(&J::String(lines[k - 1].to_string())) }))
+                .map(|&k| {
+                    let row = J::String(lines[k - 1].to_string());
+                    json!({ "line": k, "text": if faulty.contains(&k) { row } else { short(&row) } })
+                })
                 .collect();
             json!({ "code": f["code"], "lines": f["lines"], "msg": short(&f["msg"]), "hint": short(&f["hint"]), "excerpt": rows })
         })
@@ -168,7 +179,8 @@ fn drop_last(o: &mut J, list: &str, more: &str) -> bool {
 
 /// The refusal of a round whose whole reply, local repair included, is within the error reply
 /// budget. The note, the progress and the questions are never cut: less context goes first, then
-/// long lines, then the last entries of the longer list, counted.
+/// long context lines, then the last entries of the longer list, counted. A faulty statement is
+/// sent whole or not at all.
 fn fitted(code: RefusalCode, mut m: J, text: &str, report: &J) -> Refused {
     let made = |m: &J| refusal::of(code).detail(m.to_string());
     let size = |v: Option<&J>| v.map_or(0, |v| v.to_string().len());
@@ -199,6 +211,13 @@ fn fitted(code: RefusalCode, mut m: J, text: &str, report: &J) -> Refused {
     }
     if !fits(&m) {
         m["findings"] = J::Array(excerpts(text, report, 0, TIGHT).into_iter().take(1).collect());
+    }
+    if !fits(&m) {
+        if let Some(f) = m["findings"][0].as_object_mut() {
+            if f.remove("excerpt").is_some() {
+                f.insert("too_long_to_show".into(), json!("patch the whole statement on the named line, from your last text"));
+            }
+        }
     }
     if !fits(&m) {
         // a family name too long to send whole: the model patches the lines itself
@@ -598,6 +617,34 @@ y
             assert_eq!(d.to_string().matches(l).count(), 1, "{l}: {d}");
         }
         assert_eq!(d["findings"][1]["lines"], json!([3]));
+    }
+
+    #[test]
+    fn a_faulty_statement_is_never_cut() {
+        let long = format!("extrude Top rect(0, 0, Wx, 600mm) z(700mm, 740mm) mat(\"{}\")", "o".repeat(300));
+        let text = format!("family Desk\n# {}\n{long}\n", "c".repeat(300));
+        let report = json!({ "findings": [{ "code": "unknown_ref", "severity": "error", "lines": [3], "msg": "m".repeat(2000), "hint": "h" }] });
+        for width in [MAX_LINE_CHARS, TIGHT] {
+            let f = &excerpts(&text, &report, 1, width)[0];
+            assert_eq!(f["excerpt"][1]["text"], json!(long), "{f}");
+            assert!(f["excerpt"][0]["text"].as_str().unwrap().contains("chars cut"), "{f}");
+        }
+        let Step::Fix(m) = RepairState::default().refused(&text, &report) else { panic!("the first round fixes") };
+        let (_, d) = read(&fitted(RefusalCode::DraftInvalid, m, &text, &report));
+        assert!(d["findings"][0]["excerpt"].to_string().contains(&"o".repeat(300)), "{d}");
+        // over two lines: both arrive whole, though only the first is named
+        let tail = format!("  600mm) z(0, 1m) mat(\"{}\")", "p".repeat(300));
+        let two = format!("family Desk\nextrude Top rect(0, 0, Wx,\n{tail}\n");
+        let report = json!({ "findings": [{ "code": "unknown_ref", "severity": "error", "lines": [2] }] });
+        let f = &excerpts(&two, &report, 0, TIGHT)[0];
+        assert_eq!(f["excerpt"][1]["text"], json!(tail), "{f}");
+        // longer than the reply itself: left out and said, never cut
+        let huge = format!("extrude Top rect(0, 0, Wx, 1m) z(0, 1m) mat(\"{}\")\n", "q".repeat(8000));
+        let report = json!({ "findings": [{ "code": "unknown_ref", "severity": "error", "lines": [1] }] });
+        let Step::Fix(m) = RepairState::default().refused(&huge, &report) else { panic!("the first round fixes") };
+        let (t, d) = read(&fitted(RefusalCode::DraftInvalid, m, &huge, &report));
+        assert!(t.len() <= crate::limits::ERROR_REPLY.us() && !t.contains("qqqq"), "{t}");
+        assert!(d["findings"][0]["too_long_to_show"].is_string(), "{d}");
     }
 
     #[test]
