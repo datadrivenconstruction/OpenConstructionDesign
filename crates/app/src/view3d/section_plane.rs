@@ -77,6 +77,26 @@ pub fn active(v: &Viewport) -> Option<Face> {
     (other(b.min, c.frame.min, false) && other(b.max, c.frame.max, true)).then_some(c.face)
 }
 
+/// Cuts the other side of the plane, which stays where it is. False without a plane.
+pub fn flip(v: &mut Viewport, bounds: Option<Aabb>) -> bool {
+    let (Some(face), Some(c), Some(b)) = (active(v), v.section_plane, v.section_box) else {
+        return false;
+    };
+    let other = Face {
+        axis: face.axis,
+        hi: !face.hi,
+    };
+    let frame = plane_box(bounds.unwrap_or(c.frame), other, face.value(&b));
+    v.section_plane = Some(Cut {
+        face: other,
+        frame,
+        ..c
+    });
+    v.section_box = Some(frame);
+    v.boxed.clear();
+    true
+}
+
 /// Toggle: on cuts the view through the centre of `around` (selection or model) facing the
 /// camera; off restores the box the view had. Returns whether the plane is on.
 pub fn toggle(v: &mut Viewport, bounds: Option<Aabb>, around: Option<Aabb>) -> bool {

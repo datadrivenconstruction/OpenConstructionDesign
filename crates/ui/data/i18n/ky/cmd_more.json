@@ -38,5 +38,6 @@
  "cmd.arch.roof_join.short": "Чатырларды биригүү",
  "cmd.arch.roof_unjoin.short": "Ажыратуу",
  "cmd.arch.roof_taper.short": "Изоляция",
- "cmd.arch.roof_extrusion.short": "Сүрүү менен"
+ "cmd.arch.roof_extrusion.short": "Сүрүү менен",
+ "cmd.view.section_flip.short": "Алмаштыруу"
 }

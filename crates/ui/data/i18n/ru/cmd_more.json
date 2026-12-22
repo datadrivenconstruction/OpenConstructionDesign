@@ -38,5 +38,6 @@
  "cmd.arch.roof_join.short": "Соединить крыши",
  "cmd.arch.roof_unjoin.short": "Разъединить",
  "cmd.arch.roof_taper.short": "Изоляция",
- "cmd.arch.roof_extrusion.short": "Выдавливанием"
+ "cmd.arch.roof_extrusion.short": "Выдавливанием",
+ "cmd.view.section_flip.short": "Перевернуть"
 }

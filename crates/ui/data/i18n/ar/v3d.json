@@ -79,5 +79,8 @@
  "v3d.render.bloom": "توهج حول اللمعان",
  "v3d.render.quality": "الجودة",
  "v3d.render.fast": "سريعة",
- "v3d.render.high": "عالية"
+ "v3d.render.high": "عالية",
+ "cmd.view.section_flip": "عكس جهة القطع",
+ "v3d.cut.offset": "الإزاحة",
+ "v3d.msg.no_plane": "شغّل مستوى القطع أولاً."
 }

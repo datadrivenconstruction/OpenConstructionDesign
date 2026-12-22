@@ -79,5 +79,8 @@
  "v3d.render.bloom": "উজ্জ্বল অংশের চারপাশে আভা",
  "v3d.render.quality": "মান",
  "v3d.render.fast": "দ্রুত",
- "v3d.render.high": "উচ্চ"
+ "v3d.render.high": "উচ্চ",
+ "cmd.view.section_flip": "কাটার দিক উল্টান",
+ "v3d.cut.offset": "অফসেট",
+ "v3d.msg.no_plane": "আগে সেকশন প্লেন চালু করুন।"
 }

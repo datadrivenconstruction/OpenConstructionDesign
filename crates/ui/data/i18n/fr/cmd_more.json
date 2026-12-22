@@ -38,5 +38,6 @@
  "cmd.arch.roof_join.short": "Joindre les toitures",
  "cmd.arch.roof_unjoin.short": "Séparer",
  "cmd.arch.roof_taper.short": "Isolation",
- "cmd.arch.roof_extrusion.short": "Par extrusion"
+ "cmd.arch.roof_extrusion.short": "Par extrusion",
+ "cmd.view.section_flip.short": "Inverser"
 }

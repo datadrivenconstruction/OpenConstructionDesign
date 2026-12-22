@@ -79,5 +79,8 @@
  "v3d.render.bloom": "Liwanag sa paligid ng kinang",
  "v3d.render.quality": "Kalidad",
  "v3d.render.fast": "Mabilis",
- "v3d.render.high": "Mataas"
+ "v3d.render.high": "Mataas",
+ "cmd.view.section_flip": "Baligtarin ang panig ng hiwa",
+ "v3d.cut.offset": "Offset",
+ "v3d.msg.no_plane": "Buksan muna ang section plane."
 }

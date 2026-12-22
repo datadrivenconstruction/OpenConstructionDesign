@@ -38,5 +38,6 @@
  "cmd.arch.roof_join.short": "Ένωση στεγών",
  "cmd.arch.roof_unjoin.short": "Αποσύνδεση",
  "cmd.arch.roof_taper.short": "Μόνωση",
- "cmd.arch.roof_extrusion.short": "Με εξώθηση"
+ "cmd.arch.roof_extrusion.short": "Με εξώθηση",
+ "cmd.view.section_flip.short": "Αναστροφή"
 }

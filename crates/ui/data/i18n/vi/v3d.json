@@ -79,5 +79,8 @@
  "v3d.render.bloom": "Quầng sáng quanh điểm sáng",
  "v3d.render.quality": "Chất lượng",
  "v3d.render.fast": "Nhanh",
- "v3d.render.high": "Cao"
+ "v3d.render.high": "Cao",
+ "cmd.view.section_flip": "Đảo phía cắt",
+ "v3d.cut.offset": "Độ lệch",
+ "v3d.msg.no_plane": "Hãy bật mặt phẳng cắt trước."
 }

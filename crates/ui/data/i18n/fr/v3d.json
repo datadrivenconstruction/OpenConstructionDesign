@@ -79,5 +79,8 @@
  "v3d.render.bloom": "Halo autour des reflets",
  "v3d.render.quality": "Qualité",
  "v3d.render.fast": "Rapide",
- "v3d.render.high": "Élevée"
+ "v3d.render.high": "Élevée",
+ "cmd.view.section_flip": "Inverser le côté coupé",
+ "v3d.cut.offset": "Décalage",
+ "v3d.msg.no_plane": "Activez d’abord le plan de coupe."
 }

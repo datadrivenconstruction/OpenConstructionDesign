@@ -79,5 +79,8 @@
  "v3d.render.bloom": "Strălucire în jurul reflexelor",
  "v3d.render.quality": "Calitate",
  "v3d.render.fast": "Rapidă",
- "v3d.render.high": "Înaltă"
+ "v3d.render.high": "Înaltă",
+ "cmd.view.section_flip": "Inversează partea tăiată",
+ "v3d.cut.offset": "Decalaj",
+ "v3d.msg.no_plane": "Activați mai întâi planul de secțiune."
 }

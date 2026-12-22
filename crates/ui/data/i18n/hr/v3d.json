@@ -79,5 +79,8 @@
  "v3d.render.bloom": "Sjaj oko odsjaja",
  "v3d.render.quality": "Kvaliteta",
  "v3d.render.fast": "Brzo",
- "v3d.render.high": "Visoko"
+ "v3d.render.high": "Visoko",
+ "cmd.view.section_flip": "Okreni stranu reza",
+ "v3d.cut.offset": "Odmak",
+ "v3d.msg.no_plane": "Najprije uključite ravninu presjeka."
 }

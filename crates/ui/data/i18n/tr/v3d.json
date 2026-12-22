@@ -79,5 +79,8 @@
  "v3d.render.bloom": "Parlak noktalarda ışıma",
  "v3d.render.quality": "Kalite",
  "v3d.render.fast": "Hızlı",
- "v3d.render.high": "Yüksek"
+ "v3d.render.high": "Yüksek",
+ "cmd.view.section_flip": "Kesim tarafını çevir",
+ "v3d.cut.offset": "Ofset",
+ "v3d.msg.no_plane": "Önce kesit düzlemini açın."
 }

@@ -79,5 +79,8 @@
  "v3d.render.bloom": "चमक के आसपास आभा",
  "v3d.render.quality": "गुणवत्ता",
  "v3d.render.fast": "तेज़",
- "v3d.render.high": "उच्च"
+ "v3d.render.high": "उच्च",
+ "cmd.view.section_flip": "कट की दिशा पलटें",
+ "v3d.cut.offset": "ऑफ़सेट",
+ "v3d.msg.no_plane": "पहले सेक्शन प्लेन चालू करें।"
 }

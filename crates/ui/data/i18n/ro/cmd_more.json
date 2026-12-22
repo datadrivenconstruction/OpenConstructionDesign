@@ -38,5 +38,6 @@
  "cmd.arch.roof_join.short": "Îmbină acoperișurile",
  "cmd.arch.roof_unjoin.short": "Desparte",
  "cmd.arch.roof_taper.short": "Izolație",
- "cmd.arch.roof_extrusion.short": "Prin extrudare"
+ "cmd.arch.roof_extrusion.short": "Prin extrudare",
+ "cmd.view.section_flip.short": "Inversează"
 }

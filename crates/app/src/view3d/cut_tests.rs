@@ -103,3 +103,16 @@ fn a_saved_section_plane_comes_back_as_a_plane() {
     assert_eq!(super::section_plane::active(&a.view), None);
     assert_eq!(a.view.section_box, Some(boxed));
 }
+
+#[test]
+fn flip_cuts_the_other_side_and_is_one_undo_step() {
+    let mut a = app();
+    assert!(a.run("view.section_plane"));
+    sync_undo(&mut a.view, &mut a.ed);
+    let face = super::section_plane::active(&a.view).expect("plane on");
+    let at = face.value(&a.view.section_box.unwrap());
+    undo_round_trip(&mut a, "view.section_flip");
+    let other = super::section_plane::active(&a.view).expect("still a plane");
+    assert_eq!((other.axis, other.hi), (face.axis, !face.hi));
+    assert_eq!(other.value(&a.view.section_box.unwrap()), at, "the plane stays");
+}

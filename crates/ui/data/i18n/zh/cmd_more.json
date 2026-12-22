@@ -38,5 +38,6 @@
  "cmd.arch.roof_join.short": "连接屋顶",
  "cmd.arch.roof_unjoin.short": "取消连接",
  "cmd.arch.roof_taper.short": "保温层",
- "cmd.arch.roof_extrusion.short": "拉伸"
+ "cmd.arch.roof_extrusion.short": "拉伸",
+ "cmd.view.section_flip.short": "翻转"
 }

@@ -79,5 +79,8 @@
  "v3d.render.bloom": "Hehku kiiltojen ympärillä",
  "v3d.render.quality": "Laatu",
  "v3d.render.fast": "Nopea",
- "v3d.render.high": "Korkea"
+ "v3d.render.high": "Korkea",
+ "cmd.view.section_flip": "Käännä leikkauksen puoli",
+ "v3d.cut.offset": "Siirtymä",
+ "v3d.msg.no_plane": "Ota ensin leikkaustaso käyttöön."
 }

@@ -115,6 +115,9 @@ pub const LABEL_KEYS: &[&str] = &[
     "cmd.view.orbit_auto",
     "cmd.view.zoom_fit",
     "cmd.view.section_box",
+    "cmd.view.section_plane",
+    "cmd.view.section_flip",
+    "v3d.cut.offset",
     "orient_cube.cube.up",
     "orient_cube.cube.down",
     "orient_cube.cube.left",
@@ -867,6 +870,15 @@ fn h_section_plane(a: &mut EditorApp) {
         msg(a, "v3d.msg.empty");
     }
 }
+/// The section plane cuts its other side.
+fn h_section_flip(a: &mut EditorApp) {
+    let bounds = a.view.nav.deco.base_bounds.or(a.scene.bounds);
+    if a.view.change_cut(|v| section_plane::flip(v, bounds)) {
+        a.view3d = true;
+    } else {
+        msg(a, "v3d.msg.no_plane");
+    }
+}
 fn h_caps(a: &mut EditorApp) {
     a.view.nav.caps = !a.view.nav.caps;
 }
@@ -957,6 +969,7 @@ pub fn register(a: &mut EditorApp) {
         ("view.zoom_sel_3d", h_zoom_sel),
         ("view.section_box_fit", h_box_fit),
         ("view.section_plane", h_section_plane),
+        ("view.section_flip", h_section_flip),
         ("view.section_caps", h_caps),
         ("view.level_3d", h_level),
         ("view.save_3d", h_save),

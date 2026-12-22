@@ -38,5 +38,6 @@
  "cmd.arch.roof_join.short": "छतें जोड़ें",
  "cmd.arch.roof_unjoin.short": "जोड़ हटाएँ",
  "cmd.arch.roof_taper.short": "इंसुलेशन",
- "cmd.arch.roof_extrusion.short": "एक्सट्रूज़न से"
+ "cmd.arch.roof_extrusion.short": "एक्सट्रूज़न से",
+ "cmd.view.section_flip.short": "पलटें"
 }

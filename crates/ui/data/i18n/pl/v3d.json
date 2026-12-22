@@ -79,5 +79,8 @@
  "v3d.render.bloom": "Poświata wokół odblasków",
  "v3d.render.quality": "Jakość",
  "v3d.render.fast": "Szybka",
- "v3d.render.high": "Wysoka"
+ "v3d.render.high": "Wysoka",
+ "cmd.view.section_flip": "Odwróć stronę cięcia",
+ "v3d.cut.offset": "Odsunięcie",
+ "v3d.msg.no_plane": "Najpierw włącz płaszczyznę przekroju."
 }
