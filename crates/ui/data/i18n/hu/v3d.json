@@ -82,5 +82,10 @@
  "v3d.render.high": "Magas",
  "cmd.view.section_flip": "Vágási oldal megfordítása",
  "v3d.cut.offset": "Eltolás",
- "v3d.msg.no_plane": "Előbb kapcsolja be a metszősíkot."
+ "v3d.msg.no_plane": "Előbb kapcsolja be a metszősíkot.",
+ "cmd.view.section_face": "Metszet egy lapon",
+ "v3d.cut.angle": "Szög",
+ "v3d.cut.turn": "Doboz elforgatása",
+ "v3d.cut.pick_hint": "Kattintson a vágandó lapra. Az Esc megszakítja.",
+ "v3d.cut.remove": "Sík eltávolítása"
 }

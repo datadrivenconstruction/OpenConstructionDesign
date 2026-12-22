@@ -82,5 +82,10 @@
  "v3d.render.high": "高品質",
  "cmd.view.section_flip": "切断の向きを反転",
  "v3d.cut.offset": "オフセット",
- "v3d.msg.no_plane": "先に断面平面をオンにしてください。"
+ "v3d.msg.no_plane": "先に断面平面をオンにしてください。",
+ "cmd.view.section_face": "面に合わせて切断",
+ "v3d.cut.angle": "角度",
+ "v3d.cut.turn": "ボックスの回転",
+ "v3d.cut.pick_hint": "切断する面をクリック。Esc で中止。",
+ "v3d.cut.remove": "平面を削除"
 }

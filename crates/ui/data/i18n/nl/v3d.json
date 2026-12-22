@@ -82,5 +82,10 @@
  "v3d.render.high": "Hoog",
  "cmd.view.section_flip": "Snijkant omdraaien",
  "v3d.cut.offset": "Verschuiving",
- "v3d.msg.no_plane": "Zet eerst het doorsnedevlak aan."
+ "v3d.msg.no_plane": "Zet eerst het doorsnedevlak aan.",
+ "cmd.view.section_face": "Doorsnede op een vlak",
+ "v3d.cut.angle": "Hoek",
+ "v3d.cut.turn": "Draaiing van de box",
+ "v3d.cut.pick_hint": "Klik op een vlak om daar te snijden. Esc annuleert.",
+ "v3d.cut.remove": "Vlak verwijderen"
 }

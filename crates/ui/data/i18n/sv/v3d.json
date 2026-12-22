@@ -82,5 +82,10 @@
  "v3d.render.high": "Hög",
  "cmd.view.section_flip": "Vänd snittsidan",
  "v3d.cut.offset": "Förskjutning",
- "v3d.msg.no_plane": "Slå på snittplanet först."
+ "v3d.msg.no_plane": "Slå på snittplanet först.",
+ "cmd.view.section_face": "Snitt på en yta",
+ "v3d.cut.angle": "Vinkel",
+ "v3d.cut.turn": "Boxens vridning",
+ "v3d.cut.pick_hint": "Klicka på en yta för att skära där. Esc avbryter.",
+ "v3d.cut.remove": "Ta bort planet"
 }

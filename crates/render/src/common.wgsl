@@ -25,6 +25,8 @@ struct U {
     look: vec4<f32>,        // x: edge width in pixels, y: normal-edge weight, z: penumbra, w: edge smoothing on
     tone: vec4<f32>,        // x: exposure before the tone curve (realistic), y: sun below the horizon, z: 1 / bloom levels, w: realistic style
     grade: array<vec4<f32>, 5>, // picture settings (`grade.rs`): white balance gains, curve; contrast, saturation, vignette, on; exposure and lens (CPU side); occlusion reach and strength (0: 1)
+    cut_plane: vec4<f32>,   // xyz: normal towards the cut side (zero: none), w: distance
+    cut_turn: vec4<f32>,    // turn of the box about Z: cos, sin, centre xy
 };
 @group(0) @binding(0) var<uniform> u: U;
 // whole selection: sorted merged [start, end) element ranges, one per texel, rows of sel_n.y
@@ -82,7 +84,16 @@ fn is_hovered(e: u32) -> bool {
 }
 
 fn clipped(p: vec3<f32>) -> bool {
-    return u.clip_min.w > 0.5 && (any(p < u.clip_min.xyz - vec3<f32>(1e-4)) || any(p > u.clip_max.xyz + vec3<f32>(1e-4)));
+    // a turned box is tested in its own axes
+    var q = p;
+    if (u.cut_turn.y != 0.0) {
+        let r = p.xy - u.cut_turn.zw;
+        let c = u.cut_turn.x;
+        let s = u.cut_turn.y;
+        q = vec3<f32>(u.cut_turn.z + c * r.x + s * r.y, u.cut_turn.w - s * r.x + c * r.y, p.z);
+    }
+    let boxed = u.clip_min.w > 0.5 && (any(q < u.clip_min.xyz - vec3<f32>(1e-4)) || any(q > u.clip_max.xyz + vec3<f32>(1e-4)));
+    return boxed || (any(u.cut_plane.xyz != vec3<f32>(0.0)) && dot(u.cut_plane.xyz, p) > u.cut_plane.w + 1e-4);
 }
 
 // world point from pixel coordinates and frame depth

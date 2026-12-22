@@ -82,5 +82,10 @@
  "v3d.render.high": "بالا",
  "cmd.view.section_flip": "وارونه کردن سمت برش",
  "v3d.cut.offset": "فاصله",
- "v3d.msg.no_plane": "ابتدا صفحهٔ برش را روشن کنید."
+ "v3d.msg.no_plane": "ابتدا صفحهٔ برش را روشن کنید.",
+ "cmd.view.section_face": "برش روی یک وجه",
+ "v3d.cut.angle": "زاویه",
+ "v3d.cut.turn": "چرخش جعبه",
+ "v3d.cut.pick_hint": "برای برش روی وجهی کلیک کنید. Esc لغو می‌کند.",
+ "v3d.cut.remove": "حذف صفحه"
 }

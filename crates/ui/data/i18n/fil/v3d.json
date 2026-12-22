@@ -82,5 +82,10 @@
  "v3d.render.high": "Mataas",
  "cmd.view.section_flip": "Baligtarin ang panig ng hiwa",
  "v3d.cut.offset": "Offset",
- "v3d.msg.no_plane": "Buksan muna ang section plane."
+ "v3d.msg.no_plane": "Buksan muna ang section plane.",
+ "cmd.view.section_face": "Section sa isang mukha",
+ "v3d.cut.angle": "Anggulo",
+ "v3d.cut.turn": "Ikot ng kahon",
+ "v3d.cut.pick_hint": "I-click ang mukha na hihiwain. Esc para kanselahin.",
+ "v3d.cut.remove": "Alisin ang plane"
 }

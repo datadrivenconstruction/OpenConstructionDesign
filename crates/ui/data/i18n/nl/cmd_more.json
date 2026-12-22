@@ -39,5 +39,6 @@
  "cmd.arch.roof_unjoin.short": "Samenvoeging opheffen",
  "cmd.arch.roof_taper.short": "Isolatie",
  "cmd.arch.roof_extrusion.short": "Door extrusie",
- "cmd.view.section_flip.short": "Omdraaien"
+ "cmd.view.section_flip.short": "Omdraaien",
+ "cmd.view.section_face.short": "Op vlak"
 }

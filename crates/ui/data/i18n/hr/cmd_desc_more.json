@@ -52,5 +52,6 @@
  "cmd.view.reveal_3d.desc": "Vraća svaku privremeno skrivenu kategoriju u 3D.",
  "cmd.view.orbit_center.desc": "Povlačenje orbite okreće se oko središta modela umjesto oko točke ispod kursora, pa model ostaje u prikazu.",
  "cmd.view.orbit_auto.desc": "Kamera sama kruži oko modela, za prezentacije. Pokrenite ponovno za zaustavljanje.",
- "cmd.view.section_flip.desc": "Reže drugu stranu ravnine presjeka; ravnina ostaje na mjestu."
+ "cmd.view.section_flip.desc": "Reže drugu stranu ravnine presjeka; ravnina ostaje na mjestu.",
+ "cmd.view.section_face.desc": "Kliknite plohu da na nju položite rez, zatim povucite strelicu ili upišite odmak. Okrećite okruglom ručkom ili kutom."
 }

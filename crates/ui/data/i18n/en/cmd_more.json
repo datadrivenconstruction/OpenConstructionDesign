@@ -39,5 +39,6 @@
  "cmd.arch.roof_unjoin.short": "Unjoin",
  "cmd.arch.roof_taper.short": "Insulation",
  "cmd.arch.roof_extrusion.short": "By extrusion",
- "cmd.view.section_flip.short": "Flip cut"
+ "cmd.view.section_flip.short": "Flip cut",
+ "cmd.view.section_face.short": "On face"
 }

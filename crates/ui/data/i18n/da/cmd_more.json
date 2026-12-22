@@ -39,5 +39,6 @@
  "cmd.arch.roof_unjoin.short": "Adskil",
  "cmd.arch.roof_taper.short": "Isolering",
  "cmd.arch.roof_extrusion.short": "Ved profilføring",
- "cmd.view.section_flip.short": "Vend"
+ "cmd.view.section_flip.short": "Vend",
+ "cmd.view.section_face.short": "På flade"
 }

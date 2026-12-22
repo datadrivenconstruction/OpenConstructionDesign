@@ -82,5 +82,10 @@
  "v3d.render.high": "Жоғары",
  "cmd.view.section_flip": "Қиманың жағын ауыстыру",
  "v3d.cut.offset": "Ығысу",
- "v3d.msg.no_plane": "Алдымен қима жазықтығын қосыңыз."
+ "v3d.msg.no_plane": "Алдымен қима жазықтығын қосыңыз.",
+ "cmd.view.section_face": "Жақ бойынша қима",
+ "v3d.cut.angle": "Бұрыш",
+ "v3d.cut.turn": "Қорапты бұру",
+ "v3d.cut.pick_hint": "Қию үшін жақты басыңыз. Esc бас тартады.",
+ "v3d.cut.remove": "Жазықтықты алып тастау"
 }

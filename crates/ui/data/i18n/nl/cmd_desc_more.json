@@ -52,5 +52,6 @@
  "cmd.view.reveal_3d.desc": "Brengt elke tijdelijk verborgen categorie in 3D weer terug.",
  "cmd.view.orbit_center.desc": "Het slepen draait rond het midden van het model in plaats van het punt onder de cursor, zodat het model in beeld blijft.",
  "cmd.view.orbit_auto.desc": "De camera draait zelf rond het model, voor presentaties. Voer opnieuw uit om te stoppen.",
- "cmd.view.section_flip.desc": "Snijdt de andere kant van het doorsnedevlak; het vlak blijft staan."
+ "cmd.view.section_flip.desc": "Snijdt de andere kant van het doorsnedevlak; het vlak blijft staan.",
+ "cmd.view.section_face.desc": "Klik op een vlak om de snede erop te leggen, sleep daarna de pijl of typ de verschuiving. Draai met de ronde greep of de hoek."
 }

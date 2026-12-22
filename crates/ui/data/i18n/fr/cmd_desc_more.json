@@ -52,5 +52,6 @@
  "cmd.view.reveal_3d.desc": "Rétablit toutes les catégories masquées temporairement en 3D.",
  "cmd.view.orbit_center.desc": "Le glisser d’orbite tourne autour du centre du modèle plutôt qu’autour du point sous le curseur, le modèle reste donc visible.",
  "cmd.view.orbit_auto.desc": "La caméra tourne seule autour du modèle, pour les présentations. Relancez pour arrêter.",
- "cmd.view.section_flip.desc": "Coupe l’autre côté du plan de coupe ; le plan reste en place."
+ "cmd.view.section_flip.desc": "Coupe l’autre côté du plan de coupe ; le plan reste en place.",
+ "cmd.view.section_face.desc": "Cliquez sur une face pour y poser la coupe, puis tirez la flèche ou saisissez le décalage. Tournez-la avec la poignée ronde ou l’angle."
 }

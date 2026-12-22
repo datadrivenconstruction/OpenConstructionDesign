@@ -82,5 +82,10 @@
  "v3d.render.high": "Alta",
  "cmd.view.section_flip": "Invertir el lado del corte",
  "v3d.cut.offset": "Desfase",
- "v3d.msg.no_plane": "Active primero el plano de sección."
+ "v3d.msg.no_plane": "Active primero el plano de sección.",
+ "cmd.view.section_face": "Sección en una cara",
+ "v3d.cut.angle": "Ángulo",
+ "v3d.cut.turn": "Giro de la caja",
+ "v3d.cut.pick_hint": "Haga clic en una cara para cortar ahí. Esc cancela.",
+ "v3d.cut.remove": "Quitar el plano"
 }

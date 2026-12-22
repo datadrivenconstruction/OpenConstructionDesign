@@ -382,6 +382,7 @@ view.vg_3d | P R | - | ? | ? | todo |
 view.section_box_fit | P R | - | ? | ? | todo |
 view.section_plane | P R | - | 0 | once | run |
 view.section_flip | P R | - | ? | ? | todo |
+view.section_face | P R | - | ? | ? | todo |
 view.orbit_center | P | - | 0 | once | run |
 view.orbit_auto | P | - | 0 | once | run |
 view.section_caps | P R | - | ? | ? | todo |

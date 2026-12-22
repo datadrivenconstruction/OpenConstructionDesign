@@ -182,6 +182,8 @@ pub fn save_view3d(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         },
         section_box,
         plane: None,
+        turn: 0.0,
+        cut: None,
         caps: flag("caps")?.unwrap_or(false),
         style: style.key().to_string(),
         // what the tool cannot set stays as the person left it

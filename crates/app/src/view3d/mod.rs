@@ -12,6 +12,7 @@ pub mod cube;
 #[cfg(test)]
 mod cut_tests;
 pub mod empty;
+pub mod free_plane;
 pub mod index_job;
 pub mod overlay;
 pub mod perf_overlay;
@@ -118,6 +119,11 @@ pub const LABEL_KEYS: &[&str] = &[
     "cmd.view.section_plane",
     "cmd.view.section_flip",
     "v3d.cut.offset",
+    "cmd.view.section_face",
+    "v3d.cut.angle",
+    "v3d.cut.turn",
+    "v3d.cut.pick_hint",
+    "v3d.cut.remove",
     "orient_cube.cube.up",
     "orient_cube.cube.down",
     "orient_cube.cube.left",
@@ -717,6 +723,9 @@ pub fn sync(app: &mut EditorApp, rs: Option<&RenderState>, t: &crate::ui_kit::To
             if let Some(c) = &mut app.view.section_plane {
                 c.lower(dz);
             }
+            if let Some(p) = &mut app.view.free {
+                p.lower(dz);
+            }
             // the home view is also in model coordinates
             if let Some((p, _)) = &mut app.view.nav.home {
                 p.target.z -= dz;
@@ -852,6 +861,7 @@ fn h_box_fit(a: &mut EditorApp) {
     };
     let pad = Vec3::splat(0.3);
     a.view.change_cut(|v| {
+        v.turn = 0.0;
         v.section_box = Some(Aabb {
             min: b.min - pad,
             max: b.max + pad,
@@ -873,11 +883,24 @@ fn h_section_plane(a: &mut EditorApp) {
 /// The section plane cuts its other side.
 fn h_section_flip(a: &mut EditorApp) {
     let bounds = a.view.nav.deco.base_bounds.or(a.scene.bounds);
-    if a.view.change_cut(|v| section_plane::flip(v, bounds)) {
+    let flipped = a.view.change_cut(|v| match v.free {
+        Some(p) => {
+            v.free = Some(p.flipped());
+            true
+        }
+        None => section_plane::flip(v, bounds),
+    });
+    if flipped {
         a.view3d = true;
     } else {
         msg(a, "v3d.msg.no_plane");
     }
+}
+/// Section on a face: the next click in 3D lays the plane on the face under it. Again while
+/// waiting: not after all; with such a plane on the view: it goes.
+fn h_section_face(a: &mut EditorApp) {
+    free_plane::press(&mut a.view);
+    a.view3d = true;
 }
 fn h_caps(a: &mut EditorApp) {
     a.view.nav.caps = !a.view.nav.caps;
@@ -898,6 +921,7 @@ fn h_level(a: &mut EditorApp) {
     let bx = level_box(b, cut);
     let level = a.ed.level;
     a.view.change_cut(|v| {
+        v.turn = 0.0;
         v.section_box = Some(bx);
         v.nav.level_view = Some((level, cut));
     });
@@ -970,6 +994,7 @@ pub fn register(a: &mut EditorApp) {
         ("view.section_box_fit", h_box_fit),
         ("view.section_plane", h_section_plane),
         ("view.section_flip", h_section_flip),
+        ("view.section_face", h_section_face),
         ("view.section_caps", h_caps),
         ("view.level_3d", h_level),
         ("view.save_3d", h_save),

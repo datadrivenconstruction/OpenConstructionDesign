@@ -52,5 +52,6 @@
  "cmd.view.reveal_3d.desc": "恢复三维中所有被临时隐藏的类别。",
  "cmd.view.orbit_center.desc": "轨道拖动绕模型中心旋转，而不是光标下的点，使模型始终保持在视野内。",
  "cmd.view.orbit_auto.desc": "相机自动环绕模型，适用于演示。再次运行即可停止。",
- "cmd.view.section_flip.desc": "剖切平面的另一侧；平面位置不变。"
+ "cmd.view.section_flip.desc": "剖切平面的另一侧；平面位置不变。",
+ "cmd.view.section_face.desc": "单击一个面，剖切面贴合到该面；然后拖动箭头或输入偏移量，用圆形手柄或角度旋转。"
 }

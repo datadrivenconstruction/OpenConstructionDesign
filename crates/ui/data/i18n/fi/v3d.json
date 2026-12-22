@@ -82,5 +82,10 @@
  "v3d.render.high": "Korkea",
  "cmd.view.section_flip": "Käännä leikkauksen puoli",
  "v3d.cut.offset": "Siirtymä",
- "v3d.msg.no_plane": "Ota ensin leikkaustaso käyttöön."
+ "v3d.msg.no_plane": "Ota ensin leikkaustaso käyttöön.",
+ "cmd.view.section_face": "Leikkaus pinnalle",
+ "v3d.cut.angle": "Kulma",
+ "v3d.cut.turn": "Laatikon kierto",
+ "v3d.cut.pick_hint": "Napsauta pintaa, josta leikataan. Esc peruuttaa.",
+ "v3d.cut.remove": "Poista taso"
 }

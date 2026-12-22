@@ -53,6 +53,12 @@ pub struct Viewport {
     pub section_box: Option<Aabb>,
     /// Temporary section plane: the box it is made of (`view3d::section_plane`).
     pub section_plane: Option<crate::view3d::section_plane::Cut>,
+    /// Section plane at any angle, beside the box (`view3d::free_plane`).
+    pub free: Option<crate::view3d::free_plane::FreePlane>,
+    /// Turn of the section box about Z, radians.
+    pub turn: f32,
+    /// "Section on a face" waits for the click.
+    pub face_pick: bool,
     /// Gesture and undo log of the section box face handles (`view3d::boxdrag`).
     pub boxed: crate::view3d::boxdrag::BoxEditor,
     /// LMB drag is handed to the tool (push-pull): offset per gesture, release.
@@ -167,6 +173,9 @@ impl Viewport {
             frame_ms: 0.0,
             section_box: None,
             section_plane: None,
+            free: None,
+            turn: 0.0,
+            face_pick: false,
             boxed: Default::default(),
             capture: false,
             modelling: false,
@@ -195,6 +204,8 @@ impl Viewport {
         v.nav.style = self.nav.style;
         v.section_box = self.section_box;
         v.section_plane = self.section_plane;
+        v.free = self.free;
+        v.turn = self.turn;
         v.fitted = self.fitted;
         v.slot = slot;
         v
@@ -236,7 +247,11 @@ impl Viewport {
 
     /// Everything the view cuts away.
     pub fn clip(&self) -> ddc_render::Clip {
-        self.section_box.into()
+        ddc_render::Clip {
+            bx: self.section_box,
+            turn: self.turn,
+            plane: self.free.map(|p| p.half_space()),
+        }
     }
 
     /// Draws the scene; on click returns `Some(element or None for empty space)`.
@@ -315,12 +330,13 @@ impl Viewport {
         self.hovered = None;
         let index = self.index.clone();
         let cov = self.nav.coverage_table();
-        let section = self.section_box();
+        let cut = self.clip();
         // what the realistic style leaves out is not picked there either
         let aids = self.nav.style != ddc_render::VisualStyle::Realistic;
         let accept = |h: &ddc_render::Hit| {
             (aids || !scene.meshes.get(h.mesh).is_some_and(|m| ddc_render::scene::is_datum(m.tag)))
-                && crate::view3d::pickable(&cov, scene, section, h)
+                && crate::view3d::pickable(&cov, scene, None, h)
+                && cut.keeps(h.point)
         };
         let pick =
             |r: &ddc_render::Ray| crate::spatial::pick_where(index.as_deref(), scene, r, &accept);
@@ -372,7 +388,8 @@ impl Viewport {
                 clicked = Some(el);
             }
         }
-        let sbox = crate::view3d::boxdrag::gizmo(self, ui, rect, aspect, scene);
+        let sbox = crate::view3d::boxdrag::gizmo(self, ui, rect, aspect, scene)
+            | crate::view3d::free_plane::gizmo(self, ui, rect, aspect);
         if sbox {
             clicked = None;
         }
@@ -393,9 +410,11 @@ impl Viewport {
             )
             .with_quality(self.nav.quality(Quality::High))
             .with_clip(self.section_box)
+            .with_cut(self.turn, self.free.map(|p| p.half_space()))
             .with_style(self.nav.style)
             .with_categories(&cov)
-            .with_caps_hidden(self.nav.deco.caps_stale);
+            // the fills are made for an upright box
+            .with_caps_hidden(self.nav.deco.caps_stale || self.turn != 0.0);
         let u = match self.sun {
             Some(at) => u.with_sun(at),
             None => u,
@@ -480,7 +499,20 @@ impl Viewport {
         #[cfg(feature = "gui")]
         let points = {
             let eye = self.camera.eye();
-            let clip = self.section_box.map(|b| (b.min.to_array(), b.max.to_array()));
+            // the clouds are culled by an upright box: the one around a turned box; the shader cuts exactly
+            let turn = self.turn;
+            let clip = self.section_box.map(|b| {
+                let mut around = Aabb::EMPTY;
+                for i in 0..8 {
+                    let p = Vec3::new(
+                        if i & 1 == 0 { b.min.x } else { b.max.x },
+                        if i & 2 == 0 { b.min.y } else { b.max.y },
+                        if i & 4 == 0 { b.min.z } else { b.max.z },
+                    );
+                    around.grow(crate::view3d::boxdrag::turned_point(&b, turn, p));
+                }
+                (around.min.to_array(), around.max.to_array())
+            });
             crate::pointcloud::frame_for(eye.to_array(), clip)
         };
         #[cfg(feature = "gui")]
@@ -560,6 +592,7 @@ impl Viewport {
     /// Toggle the section box: fitted to bounds `b` (selection or whole model) with a margin.
     pub fn toggle_section_box(&mut self, b: Option<Aabb>) {
         let pad = Vec3::splat(0.3);
+        self.turn = 0.0;
         self.section_box = match self.section_box {
             Some(_) => None,
             None => b.map(|b| Aabb {
@@ -622,6 +655,8 @@ impl Viewport {
             )
         };
         let line = Stroke::new(1.2, accent.gamma_multiply(0.8));
+        let turn = self.turn;
+        let turned = |p: Vec3| crate::view3d::boxdrag::turned_point(b, turn, p);
         // a section plane draws its own face only
         let plane = crate::view3d::section_plane::active(self);
         let on_plane = |i: usize| plane.is_none_or(|f| (((i >> f.axis) & 1) == 1) == f.hi);
@@ -630,8 +665,8 @@ impl Viewport {
                 if i & bit != 0 || !on_plane(i) || !on_plane(i | bit) {
                     continue;
                 }
-                let a = self.to_screen(rect, aspect, corner(i));
-                let c = self.to_screen(rect, aspect, corner(i | bit));
+                let a = self.to_screen(rect, aspect, turned(corner(i)));
+                let c = self.to_screen(rect, aspect, turned(corner(i | bit)));
                 if let (Some(a), Some(c)) = (a, c) {
                     p.line_segment([a, c], line);
                 }
@@ -641,14 +676,14 @@ impl Viewport {
             if plane.is_some_and(|f| f.axis != axis || f.hi != hi) {
                 continue;
             }
-            let Some(c) = self.to_screen(rect, aspect, q) else {
+            let Some(c) = self.to_screen(rect, aspect, turned(q)) else {
                 continue;
             };
             // arrows along the face normal on screen, constant size
             let mut step = q;
             step[axis] += (b.max[axis] - b.min[axis]).abs().max(1e-3) * 0.1;
             let dir = self
-                .to_screen(rect, aspect, step)
+                .to_screen(rect, aspect, turned(step))
                 .map_or(egui::Vec2::ZERO, |e| e - c);
             let hot = self.boxed.is_hot(crate::view3d::boxdrag::Face { axis, hi });
             crate::overlay::grip(&p, c, crate::overlay::Grip::Arrows(dir), hot, ov);

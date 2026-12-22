@@ -82,5 +82,10 @@
  "v3d.render.high": "High",
  "cmd.view.section_flip": "Flip the section cut",
  "v3d.cut.offset": "Offset",
- "v3d.msg.no_plane": "Turn the section plane on first."
+ "v3d.msg.no_plane": "Turn the section plane on first.",
+ "cmd.view.section_face": "Section on a face",
+ "v3d.cut.angle": "Angle",
+ "v3d.cut.turn": "Box turn",
+ "v3d.cut.pick_hint": "Click a face to cut there. Esc cancels.",
+ "v3d.cut.remove": "Remove the plane"
 }

@@ -52,5 +52,6 @@
  "cmd.view.reveal_3d.desc": "Palauttaa kaikki väliaikaisesti piilotetut luokat 3D-näkymässä.",
  "cmd.view.orbit_center.desc": "Kiertovedon keskus on mallin keskipiste kohdistimen alla olevan pisteen sijaan, joten malli pysyy kuvassa.",
  "cmd.view.orbit_auto.desc": "Kamera kiertää mallia itsekseen esityksiä varten. Suorita uudelleen pysäyttääksesi.",
- "cmd.view.section_flip.desc": "Leikkaa leikkaustason toiselta puolelta; taso pysyy paikallaan."
+ "cmd.view.section_flip.desc": "Leikkaa leikkaustason toiselta puolelta; taso pysyy paikallaan.",
+ "cmd.view.section_face.desc": "Napsauta pintaa, niin leikkaus asettuu sille; vedä nuolta tai kirjoita siirtymä. Kierrä pyöreällä kahvalla tai kulmalla."
 }

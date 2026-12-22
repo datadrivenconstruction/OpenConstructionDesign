@@ -82,5 +82,10 @@
  "v3d.render.high": "Kõrge",
  "cmd.view.section_flip": "Pööra lõike külg",
  "v3d.cut.offset": "Nihe",
- "v3d.msg.no_plane": "Lülita kõigepealt lõiketasand sisse."
+ "v3d.msg.no_plane": "Lülita kõigepealt lõiketasand sisse.",
+ "cmd.view.section_face": "Lõige pinnal",
+ "v3d.cut.angle": "Nurk",
+ "v3d.cut.turn": "Kasti pööre",
+ "v3d.cut.pick_hint": "Klõpsa pinnal, kus lõigata. Esc katkestab.",
+ "v3d.cut.remove": "Eemalda tasand"
 }

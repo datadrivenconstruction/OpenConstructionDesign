@@ -82,5 +82,10 @@
  "v3d.render.high": "Høj",
  "cmd.view.section_flip": "Vend snitsiden",
  "v3d.cut.offset": "Forskydning",
- "v3d.msg.no_plane": "Slå først snitplanet til."
+ "v3d.msg.no_plane": "Slå først snitplanet til.",
+ "cmd.view.section_face": "Snit på en flade",
+ "v3d.cut.angle": "Vinkel",
+ "v3d.cut.turn": "Boksens drejning",
+ "v3d.cut.pick_hint": "Klik på en flade for at skære der. Esc annullerer.",
+ "v3d.cut.remove": "Fjern planet"
 }

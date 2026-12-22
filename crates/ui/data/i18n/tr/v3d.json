@@ -82,5 +82,10 @@
  "v3d.render.high": "Yüksek",
  "cmd.view.section_flip": "Kesim tarafını çevir",
  "v3d.cut.offset": "Ofset",
- "v3d.msg.no_plane": "Önce kesit düzlemini açın."
+ "v3d.msg.no_plane": "Önce kesit düzlemini açın.",
+ "cmd.view.section_face": "Yüzey üzerinde kesit",
+ "v3d.cut.angle": "Açı",
+ "v3d.cut.turn": "Kutu dönüşü",
+ "v3d.cut.pick_hint": "Kesmek için bir yüzeye tıklayın. Esc vazgeçer.",
+ "v3d.cut.remove": "Düzlemi kaldır"
 }

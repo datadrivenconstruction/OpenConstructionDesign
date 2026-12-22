@@ -82,5 +82,10 @@
  "v3d.render.high": "Yuqori",
  "cmd.view.section_flip": "Kesim tomonini almashtirish",
  "v3d.cut.offset": "Siljish",
- "v3d.msg.no_plane": "Avval kesim tekisligini yoqing."
+ "v3d.msg.no_plane": "Avval kesim tekisligini yoqing.",
+ "cmd.view.section_face": "Yoq boʻyicha kesim",
+ "v3d.cut.angle": "Burchak",
+ "v3d.cut.turn": "Qutini burish",
+ "v3d.cut.pick_hint": "Kesish uchun yoqni bosing. Esc bekor qiladi.",
+ "v3d.cut.remove": "Tekislikni olib tashlash"
 }

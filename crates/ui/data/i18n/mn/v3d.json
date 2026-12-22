@@ -82,5 +82,10 @@
  "v3d.render.high": "Өндөр",
  "cmd.view.section_flip": "Огтлолын талыг эргүүлэх",
  "v3d.cut.offset": "Шилжилт",
- "v3d.msg.no_plane": "Эхлээд огтлолын хавтгайг асаана уу."
+ "v3d.msg.no_plane": "Эхлээд огтлолын хавтгайг асаана уу.",
+ "cmd.view.section_face": "Гадаргуу дээрх огтлол",
+ "v3d.cut.angle": "Өнцөг",
+ "v3d.cut.turn": "Хайрцгийн эргэлт",
+ "v3d.cut.pick_hint": "Огтлох гадаргуу дээр дарна уу. Esc цуцална.",
+ "v3d.cut.remove": "Хавтгайг хасах"
 }

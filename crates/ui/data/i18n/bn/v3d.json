@@ -82,5 +82,10 @@
  "v3d.render.high": "উচ্চ",
  "cmd.view.section_flip": "কাটার দিক উল্টান",
  "v3d.cut.offset": "অফসেট",
- "v3d.msg.no_plane": "আগে সেকশন প্লেন চালু করুন।"
+ "v3d.msg.no_plane": "আগে সেকশন প্লেন চালু করুন।",
+ "cmd.view.section_face": "তলের উপর সেকশন",
+ "v3d.cut.angle": "কোণ",
+ "v3d.cut.turn": "বাক্সের ঘূর্ণন",
+ "v3d.cut.pick_hint": "কাটতে কোনো তলে ক্লিক করুন। Esc বাতিল করে।",
+ "v3d.cut.remove": "প্লেন সরান"
 }

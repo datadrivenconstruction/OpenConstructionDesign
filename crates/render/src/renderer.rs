@@ -91,6 +91,10 @@ pub struct FrameUniforms {
     pub tone: [f32; 4],
     /// Picture settings of the realistic style (`grade::Grade`, set by `with_grade`); zero: none.
     pub grade: [[f32; 4]; 5],
+    /// Plane at any angle: xyz normal towards the cut side (zero: none), w distance.
+    pub cut_plane: [f32; 4],
+    /// Turn of the section box about Z: cos, sin, centre x, y.
+    pub cut_turn: [f32; 4],
 }
 
 /// Exposure of the realistic style before its tone curve: its sun and sky add up brighter than
@@ -209,6 +213,8 @@ impl FrameUniforms {
             params: [0.0, 1.0, 2.0, 1.0],
             clip_min: [0.0; 4],
             clip_max: [0.0; 4],
+            cut_plane: [0.0; 4],
+            cut_turn: [0.0; 4],
             view: [1.0, 1.0, 1.0, 0.0],
             style: [0.0, 0.45, 0.0, cam.eye_offset()],
             cats: [[1.0; 4]; 4],
@@ -377,6 +383,27 @@ impl FrameUniforms {
             None => self.clip_min[3] = 0.0,
         }
         self
+    }
+    /// The box turned about Z (call after `with_clip`) and the plane at any angle.
+    pub fn with_cut(mut self, turn: f32, plane: Option<crate::HalfSpace>) -> Self {
+        self.cut_plane = plane.map_or([0.0; 4], |h| h.n.extend(h.d).into());
+        let (s, c) = turn.sin_cos();
+        let mid = |k: usize| (self.clip_min[k] + self.clip_max[k]) * 0.5;
+        self.cut_turn = if turn == 0.0 || self.clip_min[3] < 0.5 {
+            [0.0; 4]
+        } else {
+            [c, s, mid(0), mid(1)]
+        };
+        self
+    }
+    /// A section box or plane hides part of the model.
+    pub fn is_cut(&self) -> bool {
+        self.clip_min[3] > 0.5 || self.cut_plane != [0.0; 4]
+    }
+    /// What the cut is, for the snapshots that depend on it.
+    #[cfg(feature = "gpu")]
+    fn cut_key(&self) -> [[f32; 4]; 4] {
+        [self.clip_min, self.clip_max, self.cut_plane, self.cut_turn]
     }
     /// Selection and hover highlight by element ranges (curtain wall — mullions and panels).
     pub fn with_ranges(mut self, sel: Option<(u32, u32)>, hover: Option<(u32, u32)>) -> Self {
@@ -1035,7 +1062,7 @@ fn uniform_buffer(device: &wgpu::Device) -> wgpu::Buffer {
 #[derive(Clone, Copy, PartialEq)]
 struct ShadowKey {
     light_vp: [[f32; 4]; 4],
-    clip: [[f32; 4]; 2],
+    clip: [[f32; 4]; 4],
     cats: [[f32; 4]; 4],
     style: [f32; 4],
     generation: u64,
@@ -1046,7 +1073,7 @@ struct ShadowKey {
 /// The depth snapshot is not always usable: section, x-ray, wireframe and semi-transparent categories
 /// show what the depth considers occluded; underground the ground itself occludes.
 fn occlusion_allowed(u: &FrameUniforms, ground: f32) -> bool {
-    u.clip_min[3] <= 0.5
+    !u.is_cut()
         && u.style[0] <= 2.5
         && u.eye[2] > ground
         && u.cats.iter().flatten().all(|&c| c <= 0.0 || c >= 1.0)
@@ -2027,7 +2054,7 @@ impl Renderer {
         }
         // the open ground lies at the site level in every style, so a building stands on its shadow;
         // a section box or an eye below it keeps the plane under the whole model
-        let site = u.clip_min[3] < 0.5 && u.eye[2] > self.grade;
+        let site = !u.is_cut() && u.eye[2] > self.grade;
         let ground = if site { self.grade } else { self.bounds.map_or(0.0, |b| b.min.z.min(0.0)) } - 0.012;
         let sel_new = self.sel.sync(device, queue);
         let anim_new = self.anim.sync(device, queue);
@@ -2094,7 +2121,7 @@ impl Renderer {
                 (self.hiz.as_mut(), self.frame.as_ref(), self.last_cam)
             {
                 let key = crate::hiz::Key {
-                    clip: [u.clip_min, u.clip_max],
+                    clip: u.cut_key(),
                     cats: u.cats,
                     style: u.style[0],
                     scene: self.chunks.occluder_rev(),
@@ -2135,7 +2162,7 @@ impl Renderer {
         self.sort_glass(queue, eye);
         let shadow_base = ShadowKey {
             light_vp: u.light_vp,
-            clip: [u.clip_min, u.clip_max],
+            clip: u.cut_key(),
             cats: u.cats,
             style: u.style,
             generation: self.chunks.generation(),

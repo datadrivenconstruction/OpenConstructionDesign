@@ -82,5 +82,10 @@
  "v3d.render.high": "Înaltă",
  "cmd.view.section_flip": "Inversează partea tăiată",
  "v3d.cut.offset": "Decalaj",
- "v3d.msg.no_plane": "Activați mai întâi planul de secțiune."
+ "v3d.msg.no_plane": "Activați mai întâi planul de secțiune.",
+ "cmd.view.section_face": "Secțiune pe o față",
+ "v3d.cut.angle": "Unghi",
+ "v3d.cut.turn": "Rotirea casetei",
+ "v3d.cut.pick_hint": "Faceți clic pe o față pentru a tăia acolo. Esc anulează.",
+ "v3d.cut.remove": "Elimină planul"
 }
