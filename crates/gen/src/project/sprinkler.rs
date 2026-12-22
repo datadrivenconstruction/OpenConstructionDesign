@@ -66,7 +66,7 @@ fn pressurise(p: &mut GProject, top: f64) {
 /// The riser line nearest `a` (risers at `xs`, shifted with it) that runs through the slab of
 /// every storey clear of its holes, its shafts and its edge: a turned core's well may cover the
 /// spot beside it, and a stepped block's upper slabs end short of the lower ones.
-fn riser_spot(p: &GProject, a: P2, xs: &[f64]) -> P2 {
+fn riser_spot(p: &GProject, a: P2, xs: &[f64]) -> Option<P2> {
     let gap = rule("fire.riser_clear");
     let near = |r: &[P2], q: P2| {
         let b = bbox(r);
@@ -85,7 +85,7 @@ fn riser_spot(p: &GProject, a: P2, xs: &[f64]) -> P2 {
     };
     let a0 = (xs[0], a.1);
     if clear(a0) {
-        return a0;
+        return Some(a0);
     }
     // rings one step apart, points on a ring about one step apart along it
     let step = rule("fire.riser_search_step");
@@ -98,7 +98,6 @@ fn riser_spot(p: &GProject, a: P2, xs: &[f64]) -> P2 {
         })
         .map(|(r, t)| (a0.0 + r * t.cos(), a0.1 + r * t.sin()))
         .find(|&q| clear(q))
-        .unwrap_or(a0)
 }
 
 pub(super) fn bbox(r: &[P2]) -> [f64; 4] {
@@ -264,7 +263,14 @@ fn sprinklers(p: &mut GProject) {
     let sep = rule("fire.head_spacing");
     let xs: Vec<f64> = (0..count).map(|i| anchor.0 + sep * i as f64).filter(|x| *x < plate[2]).collect();
     let xs = if xs.is_empty() { vec![anchor.0] } else { xs };
-    let anchor = riser_spot(p, anchor, &xs);
+    let spot = riser_spot(p, anchor, &xs);
+    if spot.is_none() {
+        p.fire.issues.push(format!(
+            "sprinkler risers: no place {:.2} m clear of the slab edge, the slab holes and the shafts on every storey",
+            rule("fire.riser_clear")
+        ));
+    }
+    let anchor = spot.unwrap_or((xs[0], anchor.1));
     let xs: Vec<f64> = xs.iter().map(|x| x - xs[0] + anchor.0).collect();
     p.fire.risers = xs.iter().map(|x| (*x, anchor.1)).collect();
     let zone_h = rule("fire.zone_height");

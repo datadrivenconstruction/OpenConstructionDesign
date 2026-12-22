@@ -90,14 +90,15 @@ fn a_ventilated_hospital_drains_every_stack_to_the_building_drain() {
         "rules": {"core.lift_shaft_w": 2.6, "core.lift_shaft_d": 2.8}});
     let p = build_project(&parse_spec(&v).unwrap()).unwrap();
     assert!(!p.hvac.ducts.is_empty(), "no ducts");
-    let (cut, all) = cut_drains(&p);
+    let (cut, all) = cut_runs(&p, ddc_gen::project::SvcSys::Sanitary);
     assert!(cut.is_empty(), "{} of {all} drains reach no building drain, first {:?}", cut.len(), cut.first());
 }
 
-/// A block whose stacks no single line under the slab collects takes several building drains:
-/// none is left without an outlet, and none is lost in silence.
+/// A block whose risers no single line under the slab serves takes several mains: no stack is
+/// left without an outlet and no riser without an inlet, and none is lost in silence.
 #[test]
-fn a_block_with_many_stacks_drains_every_one() {
+fn a_block_with_many_risers_joins_every_one_to_a_main() {
+    use ddc_gen::project::SvcSys;
     for (name, brief) in [
         ("apartment_block", include_str!("../data/apartment_block.json")),
         ("office", include_str!("../data/office.json")),
@@ -106,19 +107,21 @@ fn a_block_with_many_stacks_drains_every_one() {
         v["services"] = json!(true);
         v["sprinklers"] = json!(true);
         let p = build_project(&parse_spec(&v).unwrap()).unwrap();
-        let (cut, all) = cut_drains(&p);
-        assert!(cut.is_empty(), "{name}: {} of {all} drains reach no building drain, first {:?}", cut.len(), cut.first());
-        assert!(!p.services.issues.iter().any(|i| i.starts_with("drains: ")), "{name}: {:?}", p.services.issues);
+        for sys in [SvcSys::Sanitary, SvcSys::Cold, SvcSys::Hot] {
+            let (cut, all) = cut_runs(&p, sys);
+            assert!(cut.is_empty(), "{name}, {sys:?}: {} of {all} runs reach no main, first {:?}", cut.len(), cut.first());
+        }
+        let cut_off: Vec<_> = p.services.issues.iter().filter(|i| i.contains("reach no")).collect();
+        assert!(cut_off.is_empty(), "{name}: {cut_off:?}");
     }
 }
 
 type Line = Vec<(f64, f64, f64)>;
 
-/// The sanitary runs whose network never leaves the ground slab, and the count of all.
-fn cut_drains(p: &ddc_gen::project::GProject) -> (Vec<Line>, usize) {
-    use ddc_gen::project::SvcSys;
-    let runs: Vec<&Vec<(f64, f64, f64)>> = p.services.water.iter().filter(|r| r.sys == SvcSys::Sanitary).map(|r| &r.points).collect();
-    assert!(!runs.is_empty(), "no drains");
+/// The runs of a water system whose network never leaves the ground slab, and the count of all.
+fn cut_runs(p: &ddc_gen::project::GProject, sys: ddc_gen::project::SvcSys) -> (Vec<Line>, usize) {
+    let runs: Vec<&Vec<(f64, f64, f64)>> = p.services.water.iter().filter(|r| r.sys == sys).map(|r| &r.points).collect();
+    assert!(!runs.is_empty(), "no runs of {sys:?}");
     let on = |q: (f64, f64, f64), pts: &[(f64, f64, f64)]| {
         pts.windows(2).any(|w| {
             let (a, b) = (w[0], w[1]);

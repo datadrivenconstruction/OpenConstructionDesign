@@ -1052,9 +1052,9 @@ pub(crate) fn plumb(spec: &ProjectSpec, p: &mut GProject) -> usize {
     for r in &runs {
         space.add(r);
     }
-    let mut undrained = 0;
+    let mut cut_off = vec![];
     if !used.is_empty() {
-        undrained = risers_and_mains(p, &mut space, &used, &pk, &mut runs);
+        cut_off = risers_and_mains(p, &mut space, &used, &pk, &mut runs);
     }
     into_shaft(p, &mut space, &mut runs);
     // slab holes where a run crosses a slab upright
@@ -1078,9 +1078,7 @@ pub(crate) fn plumb(spec: &ProjectSpec, p: &mut GProject) -> usize {
         }
     }
     drop(space);
-    if undrained > 0 {
-        p.services.issues.push(format!("drains: {undrained} stack(s) reach no building drain: no clear way under the ground slab"));
-    }
+    p.services.issues.extend(cut_off);
     svc::add_holes(p, &holes);
     p.services.water = runs;
     p.services.links.extend(links);
@@ -1238,9 +1236,9 @@ fn add_drains(space: &mut Space<'_>, p: &GProject, k: usize, room: &Room, fx: &[
 }
 
 /// The verticals of every cluster sized storey by storey, and under the ground slab the cold
-/// and hot mains to a capped inlet and the building drain to a capped outlet. Returns the
-/// stacks that reach no building drain.
-fn risers_and_mains(p: &GProject, space: &mut Space<'_>, used: &[&Cluster], pk: &Peak, runs: &mut Vec<GRun>) -> usize {
+/// and hot mains to a capped inlet and the building drain to a capped outlet. Returns a
+/// finding per system whose risers or stacks reach no main.
+fn risers_and_mains(p: &GProject, space: &mut Space<'_>, used: &[&Cluster], pk: &Peak, runs: &mut Vec<GRun>) -> Vec<String> {
     let mut cw_feet = vec![];
     let mut hw_feet = vec![];
     let mut drain_feet = vec![];
@@ -1310,12 +1308,15 @@ fn risers_and_mains(p: &GProject, space: &mut Space<'_>, used: &[&Cluster], pk: 
         }
     }
     let foot = svc::bbox(&p.storeys[0].layout.slab);
-    for (sys, feet, z) in [
-        (SvcSys::Cold, &cw_feet, under_cw()),
-        (SvcSys::Hot, &hw_feet, under_hw()),
+    let mut cut_off = vec![];
+    for (sys, name, feet, z) in [
+        (SvcSys::Cold, "cold water", &cw_feet, under_cw()),
+        (SvcSys::Hot, "hot water", &hw_feet, under_hw()),
     ] {
-        if let Some(r) = comb(space, sys, feet, z, false, &|q| pk.q(sys, q), &foot) {
-            runs.extend(r);
+        let (r, lost) = mains(space, sys, feet, z, false, &|q| pk.q(sys, q), &foot);
+        runs.extend(r);
+        if lost > 0 {
+            cut_off.push(format!("{name}: {lost} riser(s) reach no main: no clear way under the ground slab"));
         }
     }
     // stacks start at the lowest join; the building drain hangs below
@@ -1323,22 +1324,23 @@ fn risers_and_mains(p: &GProject, space: &mut Space<'_>, used: &[&Cluster], pk: 
         .iter()
         .filter_map(|c| c.joins.iter().filter_map(|j| j.stack_z).reduce(f64::min))
         .collect();
-    let r = building_drains(space, &drain_feet, &|du| norms().waste_peak(pk.use_, du), &foot);
-    let mut joined = 0;
+    let (r, lost) = mains(space, SvcSys::Sanitary, &drain_feet, under_drain(), true, &|du| norms().waste_peak(pk.use_, du), &foot);
+    if lost > 0 {
+        cut_off.push(format!("drains: {lost} stack(s) reach no building drain: no clear way under the ground slab"));
+    }
     if !r.is_empty() {
         // join each stack bottom to its branch: the branch starts at (x, y, z_top); extend the
         // stack down from its lowest join to there
         for (cl, top) in used.iter().filter(|c| c.joins.iter().any(|j| j.stack_z.is_some())).zip(&tops) {
             let xy = cl.stack();
             if let Some(b) = r.iter().find(|b| (b.points[0].0 - xy.0).abs() < 1e-9 && (b.points[0].1 - xy.1).abs() < 1e-9) {
-                joined += 1;
                 let z0 = b.points[0].2;
                 runs.push(vertical(SvcSys::Sanitary, 0, PipeMaterial::Pvc, cl.stack_dn, xy, z0, *top));
             }
         }
         runs.extend(r);
     }
-    drain_feet.len() - joined
+    cut_off
 }
 
 /// Moves the long uprights of the wet-room stacks into the core riser shaft: each keeps its
@@ -1425,24 +1427,33 @@ fn into_shaft(p: &GProject, space: &mut Space<'_>, runs: &mut [GRun]) {
 /// of the vertical when it is not the branch's own.
 type Feed = ((f64, f64), f64, f64, (f64, f64), f64, Option<(PipeMaterial, u32)>);
 
-/// The building drain, or several: where no one line under the slab collects every stack, the
-/// stacks part in halves along the building, each half with its own drain and outlet, down to
-/// a drain per stack.
-fn building_drains(space: &mut Space<'_>, feet: &[Feed], peak: &dyn Fn(f64) -> f64, foot: &R) -> Vec<GRun> {
-    if let Some(r) = comb(space, SvcSys::Sanitary, feet, under_drain(), true, peak, foot) {
-        return r;
+/// The main of a system, or several: where no one line under the slab serves every foot, the
+/// feet part in halves along the building, each half with its own main and capped end, down
+/// to a main per foot. Returns the runs and the count of feet left without a main.
+fn mains(
+    space: &mut Space<'_>,
+    sys: SvcSys,
+    feet: &[Feed],
+    z: f64,
+    drain: bool,
+    peak: &dyn Fn(f64) -> f64,
+    foot: &R,
+) -> (Vec<GRun>, usize) {
+    if let Some(r) = comb(space, sys, feet, z, drain, peak, foot) {
+        return (r, 0);
     }
     if feet.len() < 2 {
-        return vec![];
+        return (vec![], feet.len());
     }
     let b = svc::bbox(&feet.iter().map(|f| f.0).collect::<Vec<_>>());
     let along_x = b[2] - b[0] >= b[3] - b[1];
     let mut by = feet.to_vec();
     by.sort_by(|p, q| if along_x { p.0 .0.total_cmp(&q.0 .0) } else { p.0 .1.total_cmp(&q.0 .1) });
     let (one, two) = by.split_at(by.len() / 2);
-    let mut out = building_drains(space, one, peak, foot);
-    out.extend(building_drains(space, two, peak, foot));
-    out
+    let (mut out, lost) = mains(space, sys, one, z, drain, peak, foot);
+    let (more, lost_too) = mains(space, sys, two, z, drain, peak, foot);
+    out.extend(more);
+    (out, lost + lost_too)
 }
 
 /// Under the ground slab: a main along one plan axis at a line chosen clear of everything,
