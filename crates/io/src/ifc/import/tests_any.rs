@@ -3167,4 +3167,6 @@ fn a_reimport_does_not_bring_back_the_quantities_of_a_reshaped_mesh() {
         .query_row("SELECT count(*) FROM prop WHERE kind='mesh' AND (key LIKE 'Qto%' OR key='IFC.QuantitySets')", [], |r| r.get(0))
         .unwrap();
     assert_eq!(stated, 0);
+    let width = m.imported_mesh(id).unwrap().mesh.positions.iter().map(|p| p.x).fold(0.0, f64::max);
+    assert!((width - 2.0).abs() < 1e-9, "the shape stays as edited: {width}");
 }

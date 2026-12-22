@@ -2009,3 +2009,78 @@ fn a_removed_quantity_of_a_moved_element_is_not_a_refused_edit() {
     let p = f.done();
     assert!(!p.unwritten.iter().any(|u| u.2 == "p:QtoOwn.Area"), "{:?}", p.unwritten);
 }
+
+#[test]
+fn weights_of_an_old_import_are_not_written_until_the_file_is_imported_again() {
+    let text = with_masses("$", 1000.0);
+    let mut f = setup_text("mass-old", "IFC4", &text);
+    f.m.sql()
+        .execute("UPDATE src_file SET reader_version='2.1.0'", [])
+        .unwrap();
+    let (kind, id) = f.row(WALL);
+    for key in ["QtoM.Net", "QtoM.Own", "PsetM.M"] {
+        f.m.set_source_prop(&kind, id, key, SqlValue::Real(5.0), "kg")
+            .unwrap();
+    }
+    let p = f.done();
+    assert_eq!(p.will_not.len(), 3, "{:?}", p.will_not);
+    assert!(p.will_not.iter().all(|(_, r)| r.as_str() == "ifc_patch.reason.mass"), "{:?}", p.will_not);
+    assert!(lost(&text, &f.output()).is_empty());
+    import_ifc_file(&mut f.m, &f.src).unwrap();
+    let p = f.done();
+    assert!(p.will_not.is_empty(), "{:?}", p.will_not);
+    assert!(f.output().contains("#132=IFCQUANTITYWEIGHT('Net',$,$,5000."), "{}", f.output());
+}
+
+#[test]
+fn a_new_element_takes_its_weights_into_the_mass_unit_of_the_file() {
+    let mut f = setup_text("mass-graft", "IFC4", &with_masses("$", 1000.0));
+    let level: i64 = f.m.sql().query_row("SELECT id FROM level", [], |r| r.get(0)).unwrap();
+    let t = f
+        .m
+        .add_wall_type("new", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }])
+        .unwrap();
+    let w = f
+        .m
+        .add_wall(&WallSpec {
+            a: (10.0, 0.0),
+            b: (14.0, 0.0),
+            level,
+            base_offset: 0.0,
+            height: 2.5,
+            wall_type: t,
+            offset0: None,
+        })
+        .unwrap();
+    f.m.set_prop("wall", w, "IFC.QuantitySets", Some((SqlValue::Text("QtoNew".into()), "")))
+        .unwrap();
+    // a quantity has no unit of its own (scaled), a property names kilograms (kept)
+    f.m.set_prop("wall", w, "QtoNew.Gross", Some((SqlValue::Real(7.0), "kg"))).unwrap();
+    f.m.set_prop("wall", w, "PsetNew.M", Some((SqlValue::Real(3.0), "kg"))).unwrap();
+    f.done();
+    let out = f.output();
+    assert!(out.contains("IFCQUANTITYWEIGHT('Gross',$,$,7000."), "{out}");
+    assert!(out.contains("IFCMASSMEASURE(3."), "{out}");
+}
+
+#[test]
+fn a_fresh_export_declares_kilograms_and_is_read_back_in_them() {
+    let f = setup_text("mass-export", "IFC4", &with_masses("$", 1000.0));
+    let text = export_ifc(&f.m).unwrap();
+    let id = text
+        .lines()
+        .find(|l| l.contains("IFCSIUNIT(*,.MASSUNIT.,.KILO.,.GRAM.)"))
+        .and_then(|l| l.split('=').next())
+        .unwrap();
+    let assign = text.lines().find(|l| l.contains("IFCUNITASSIGNMENT(")).unwrap();
+    assert!(assign.contains(&format!("{id})")), "{assign}");
+    let mut back = Model::open(":memory:").unwrap();
+    ddc_io::ifc::import_ifc(&mut back, text.as_bytes()).unwrap();
+    for key in ["QtoM.Net", "PsetM.M"] {
+        let kg: f64 = back
+            .sql()
+            .query_row("SELECT value FROM prop WHERE key=?1", [key], |r| r.get(0))
+            .unwrap();
+        assert!((kg - 2.0).abs() < 1e-9, "{key}: {kg}");
+    }
+}

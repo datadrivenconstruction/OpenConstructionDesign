@@ -48,6 +48,8 @@ pub const DOUBT_SHARED: &str = "ifc_patch.fallback.shared_part";
 
 pub const REASON_SCHEMA: &str = "ifc_patch.reason.schema";
 pub const REASON_PROP: &str = "ifc_patch.reason.prop";
+/// A weight of a source that an earlier build read without its unit.
+pub const REASON_MASS: &str = "ifc_patch.reason.mass";
 pub const REASON_EXPORT: &str = "ifc_patch.reason.no_export";
 pub const REASON_LINK: &str = "ifc_patch.reason.link";
 

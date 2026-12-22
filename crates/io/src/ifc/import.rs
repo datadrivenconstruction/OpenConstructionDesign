@@ -710,6 +710,9 @@ impl Frame {
 
 type Why = &'static str;
 
+/// Ends the reader version of a source whose weights and masses were read into kilograms.
+pub(in crate::ifc) const MASS_IN_KG: &str = "+kg";
+
 /// Largest coordinate or length (metres) the importer accepts: anything beyond is a corrupt
 /// file, and sums or products of such values overflow to inf inside the exact predicates.
 const MAX_ABS: f64 = 1e9;

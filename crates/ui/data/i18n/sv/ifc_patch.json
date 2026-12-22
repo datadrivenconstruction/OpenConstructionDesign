@@ -6,6 +6,7 @@
  "ifc_patch.fallback.edit": "Patchen användes inte: en ändring kan inte tillämpas säkert på källfilen. Filen skrevs om från modellen.",
  "ifc_patch.reason.schema": "Källfilens schema kan inte innehålla den här redigeringen; elementet behålls som i källan",
  "ifc_patch.reason.prop": "Den här egenskapsändringen kan inte uttryckas i källfilen; värdet står kvar som i källan",
+ "ifc_patch.reason.mass": "Vikter från den här filen lästes i fel enhet av en tidigare version och skrivs inte: importera filen igen",
  "ifc_patch.reason.no_export": "Det här nya elementet har ingen representation i IFC",
  "ifc_patch.reason.link": "Elementet finns i filen, men en länk till dess material eller typ skrivs inte; det listas som inte skrivet",
  "ifc_patch.drop": "Släpp",

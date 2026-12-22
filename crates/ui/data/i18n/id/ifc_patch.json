@@ -6,6 +6,7 @@
  "ifc_patch.fallback.edit": "Patch tidak dipakai: suatu edit tidak dapat diterapkan dengan aman ke file sumber. File ditulis ulang dari model.",
  "ifc_patch.reason.schema": "Skema file sumber tidak dapat menampung suntingan ini; elemen tetap seperti di sumber",
  "ifc_patch.reason.prop": "Suntingan properti ini tidak dapat dinyatakan di file sumber; nilainya tetap seperti di sumber",
+ "ifc_patch.reason.mass": "Versi sebelumnya membaca berat dari file ini dalam satuan yang salah sehingga tidak ditulis: impor file lagi",
  "ifc_patch.reason.no_export": "Elemen baru ini tidak memiliki representasi di IFC",
  "ifc_patch.reason.link": "Elemen ada di file, tetapi tautan ke material atau tipenya tidak ditulis; dicantumkan sebagai tidak tertulis",
  "ifc_patch.drop": "Buang",

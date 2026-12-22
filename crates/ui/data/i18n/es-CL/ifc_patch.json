@@ -6,6 +6,7 @@
  "ifc_patch.fallback.edit": "Parche no usado: una edición no se puede aplicar con seguridad al archivo de origen. El archivo se reescribió desde el modelo.",
  "ifc_patch.reason.schema": "El esquema del archivo de origen no admite esta edición; el elemento se mantiene como en el origen",
  "ifc_patch.reason.prop": "Esta edición de propiedad no se puede expresar en el archivo de origen; el valor se mantiene como en el origen",
+ "ifc_patch.reason.mass": "Una versión anterior leyó los pesos de este archivo en una unidad incorrecta y no se escriben: importe el archivo de nuevo",
  "ifc_patch.reason.no_export": "Este elemento nuevo no tiene representación en IFC",
  "ifc_patch.reason.link": "El elemento está en el archivo, pero no se escribe el enlace a su material o tipo; figura como no escrito",
  "ifc_patch.drop": "Descartar",

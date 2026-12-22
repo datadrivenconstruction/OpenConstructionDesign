@@ -174,17 +174,25 @@ fn put(db: &Connection, id: i64, m: &Mesh) -> Result<(), Error> {
 /// The quantities an imported file states for a mesh describe the shape it came with: once the
 /// shape changes they are dropped with their set list. Undo restores them.
 fn drop_file_quantities(db: &Connection, id: i64, inv: Inv) -> Result<Inv, Error> {
-    let sets: Option<String> = db
+    let Some(sets) = quantity_sets(db, id)? else {
+        return Ok(inv);
+    };
+    let inv = keep_props(db, "mesh", id, inv)?;
+    delete_quantities(db, id, &sets)?;
+    Ok(inv)
+}
+
+fn quantity_sets(db: &Connection, id: i64) -> Result<Option<String>, Error> {
+    Ok(db
         .query_row(
             "SELECT value FROM prop WHERE kind='mesh' AND ref=?1 AND key='IFC.QuantitySets'",
             [id],
             |r| r.get(0),
         )
-        .optional()?;
-    let Some(sets) = sets else {
-        return Ok(inv);
-    };
-    let inv = keep_props(db, "mesh", id, inv)?;
+        .optional()?)
+}
+
+fn delete_quantities(db: &Connection, id: i64, sets: &str) -> Result<(), Error> {
     for set in sets.split(';').map(str::trim).filter(|s| !s.is_empty()) {
         db.execute(
             "DELETE FROM prop WHERE kind='mesh' AND ref=?1 AND substr(key,1,length(?2)+1)=?2||'.'",
@@ -195,7 +203,30 @@ fn drop_file_quantities(db: &Connection, id: i64, inv: Inv) -> Result<Inv, Error
         "DELETE FROM prop WHERE kind='mesh' AND ref=?1 AND key='IFC.QuantitySets'",
         [id],
     )?;
-    Ok(inv)
+    Ok(())
+}
+
+/// Meshes merged by an earlier build still state the quantities of one part: dropped as the
+/// project opens, outside the undo history.
+pub(crate) fn drop_merged_quantities(db: &Connection) -> Result<(), Error> {
+    let ids: Vec<i64> = db
+        .prepare(
+            "SELECT ref FROM prop WHERE kind='mesh' AND key='IFC.QuantitySets' \
+             AND ref IN (SELECT ref FROM prop WHERE kind='mesh' AND key=?1)",
+        )?
+        .query_map([crate::MERGED_FROM], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let tx = db.unchecked_transaction()?;
+    for id in ids {
+        if let Some(sets) = quantity_sets(&tx, id)? {
+            delete_quantities(&tx, id, &sets)?;
+        }
+    }
+    tx.commit()?;
+    Ok(())
 }
 
 /// Whether `f` only moves, turns or mirrors: volumes, areas and lengths stay.

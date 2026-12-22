@@ -15,8 +15,10 @@ use super::lines::{
     join_args, list_items, owned, ref_list, single_ref, split_top, string_arg, upper,
 };
 use super::refs::{probe, Index, Probe};
-use super::{doubt, failed, Out, PatchError, PropEdit, Units, DOUBT_STRUCTURE, REASON_PROP};
-use crate::ifc::import::si_prefix;
+use super::{
+    doubt, failed, Out, PatchError, PropEdit, Units, DOUBT_STRUCTURE, REASON_MASS, REASON_PROP,
+};
+use crate::ifc::import::{si_prefix, MASS_IN_KG};
 use crate::ifc::step::{real, text};
 use crate::ifc::schema_spec::IfcSchema;
 use crate::job::Progress;
@@ -378,11 +380,16 @@ pub(super) fn apply(
         .filter_map(|p| split_top(&p.args).get(mass_unit_arg(p)?).and_then(|v| single_ref(v)))
         .collect();
     let own = mass_units(src, &own, 0, ctl)?;
+    // without the mark the model may hold the file's own numbers, not kilograms
+    let unmarked = !model
+        .source_info(source)
+        .map_err(failed)?
+        .is_some_and(|s| s.reader_version.ends_with(MASS_IN_KG));
     let guids = ix.guid_by_id();
     for ((owner, ps), list) in groups {
         let Some(set) = sets.get(&ps) else { continue };
         let guid = guids.get(&owner).copied().unwrap_or_default().to_string();
-        edit_set(ix, owner, ps, set, &items, list, &guid, u, &own, o)?;
+        edit_set(ix, owner, ps, set, &items, list, &guid, u, &own, unmarked, o)?;
     }
     for ((owner, name), list) in fresh {
         let guid = guids.get(&owner).copied().unwrap_or_default().to_string();
@@ -501,6 +508,7 @@ fn edit_set(
     guid: &str,
     u: &Units,
     own: &HashMap<u32, f64>,
+    unmarked: bool,
     o: &mut Out,
 ) -> Result<(), PatchError> {
     let at = if set.ty == "IFCELEMENTQUANTITY" { 5 } else { 4 };
@@ -553,6 +561,13 @@ fn edit_set(
             o.deny(&c.kind, c.id, &format!("p:{}", c.key), REASON_PROP);
             continue;
         };
+        // a plain property that names its unit was always read in it
+        let was_right = p.ty == "IFCPROPERTYSINGLEVALUE" && unit_ref.is_some();
+        if unmarked && c.value.is_some() && mass != 1.0 && !was_right && mass_unit_arg(p).is_some()
+        {
+            o.deny(&c.kind, c.id, &format!("p:{}", c.key), REASON_MASS);
+            continue;
+        }
         let u = &Units { mass, ..*u };
         let new_value = match p.ty.as_str() {
             "IFCPROPERTYSINGLEVALUE" => pa

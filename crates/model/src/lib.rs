@@ -1000,6 +1000,9 @@ impl Model {
         let up = schema::upgrade(&mut db, path);
         materials::COPY_OPEN.with(|c| c.set(false));
         up?;
+        if check {
+            mesh_edit::drop_merged_quantities(&db)?;
+        }
         if let (Some(p), true) = (path, check) {
             stage::clean_stale_stages(p);
         }

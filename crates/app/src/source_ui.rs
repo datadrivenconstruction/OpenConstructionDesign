@@ -607,7 +607,8 @@ fn source_grid(ui: &mut egui::Ui, cat: &ddc_ui::i18n::Catalog, s: &SourceInfo) {
         (cat.t("src.f.format"), s.format.to_ascii_uppercase()),
         (
             cat.t("src.f.reader"),
-            format!("{} {}", s.reader, s.reader_version)
+            // the part after "+" marks how the file was read; it is not a version
+            format!("{} {}", s.reader, s.reader_version.split('+').next().unwrap_or_default())
                 .trim()
                 .to_string(),
         ),
