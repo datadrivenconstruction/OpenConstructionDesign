@@ -264,6 +264,7 @@ impl Rig {
     }
 
     fn screen(&self, x: f64, y: f64, z: f64) -> Pos2 {
+        use crate::interact::adapter::ViewAdapter;
         let rect = self.view.e3.rect.expect("a frame was drawn");
         let wp = super::plane::WorkPlane::level(self.ed.level, 0.0);
         let ad = super::adapter(&self.view.camera, rect, self.ed.elevation, &wp);
