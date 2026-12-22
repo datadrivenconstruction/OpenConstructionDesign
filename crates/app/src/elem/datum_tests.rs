@@ -225,9 +225,13 @@ fn hidden_axes_are_neither_selected_nor_deleted_in_3d() {
     assert!(a.run("edit.select_all"));
     assert!(!a.ed.selection.is_empty());
     assert!(sels.iter().all(|s| !a.ed.selection.contains(s)));
+    // picked in the browser: the 3D selection mirrors the editor's
     a.ed.selection = sels.clone();
+    a.view.e3.sel = sels.iter().filter_map(|s| Pick3d::from_sel(*s)).collect();
+    assert_eq!(a.view.e3.sel.len(), 2);
     crate::view_gfx_ui::delete_visible(&mut a);
     assert_eq!((a.ed.model.grids().unwrap().len(), a.ed.model.ref_planes().unwrap().len()), (1, 1));
+    a.view.e3.sel.clear();
     show_axes(&mut a.ed, true);
     assert!(a.run("edit.select_all"));
     assert!(sels.iter().all(|s| a.ed.selection.contains(s)));

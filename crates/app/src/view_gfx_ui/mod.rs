@@ -647,7 +647,11 @@ pub(crate) fn delete_visible(a: &mut EditorApp) {
     };
     if !extra.is_empty() {
         let l = layer(&a.ed, v);
-        kept += extra.drop_hidden(|t, id| l.paint.hidden(t, id), &selected);
+        let no_axes = v == ViewKey::ThreeD && !crate::elem::datum::shown_3d(&a.ed.model);
+        kept += extra.drop_hidden(
+            |t, id| l.paint.hidden(t, id) || (no_axes && matches!(t, "grid" | "ref_plane")),
+            &selected,
+        );
     }
     if kept > 0 {
         a.ed.status = None;
