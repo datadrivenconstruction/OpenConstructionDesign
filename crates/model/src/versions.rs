@@ -185,6 +185,21 @@ pub fn file_hash(path: &Path) -> Result<u64, Error> {
     crate::compare::content_hash_db(&db)
 }
 
+/// `v` holds the content of `project`, whose hash is `hash`. A version an older release kept has
+/// the text hash in its name; it is compared by that one, or an update would add a second copy.
+fn holds(v: &Version, project: &Path, hash: Option<u64>) -> bool {
+    let open = |p: &Path| Connection::open_with_flags(p, OpenFlags::SQLITE_OPEN_READ_ONLY);
+    let old = || -> Result<bool, Error> {
+        let stamped: bool = open(&v.path)?.query_row(
+            "SELECT EXISTS(SELECT 1 FROM meta WHERE key = ?1)",
+            [crate::file::CHECKSUM_KEY],
+            |r| r.get(0),
+        )?;
+        Ok(stamped && v.hash == Some(crate::compare::text_hash(&open(project)?, crate::compare::content_meta_key)?))
+    };
+    hash.is_some() && v.hash.is_some() && (v.hash == hash || old().unwrap_or(false))
+}
+
 /// Why versions cannot be kept beside `project`, in words; `None` when they can.
 pub fn blocked(project: &Path) -> Option<String> {
     probe(project).map(|e| refusal(&versions_dir(project), &e))
@@ -265,7 +280,7 @@ pub fn record(project: &Path, now_ms: i64, keep: &Keep) -> Result<Recorded, Erro
     file_name(project)?;
     let hash = file_hash(project).ok();
     let had = list(project)?;
-    if hash.is_some() && had.first().is_some_and(|v| v.hash == hash) {
+    if had.first().is_some_and(|v| holds(v, project, hash)) {
         return Ok(Recorded::default());
     }
     let v = keep_copy(project, project, now_ms, hash)?;
@@ -354,7 +369,7 @@ pub fn snapshot(project: &Path, now_ms: i64, note: &Note, keep: &Keep) -> Result
     let hash = file_hash(project).ok();
     let had = list(project)?;
     let mut v = match had.into_iter().next() {
-        Some(v) if hash.is_some() && v.hash == hash && v.note.is_none() => v,
+        Some(v) if v.note.is_none() && holds(&v, project, hash) => v,
         _ => keep_copy(project, project, now_ms, hash)?,
     };
     write_note(&v.path, &note)?;

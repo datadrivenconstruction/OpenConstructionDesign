@@ -424,10 +424,13 @@ struct Sum(u64);
 
 impl Sum {
     const MUL: u64 = 0x9E37_79B1_85EB_CA87;
+    /// Without a second product a flip of bit 63 is undone by bits 63 and 31 of the next word.
+    const MUL2: u64 = 0xC2B2_AE3D_27D4_EB4F;
 
     fn word(&mut self, w: u64) {
         self.0 = (self.0 ^ w).wrapping_mul(Self::MUL);
         self.0 ^= self.0 >> 32;
+        self.0 = self.0.wrapping_mul(Self::MUL2);
     }
 
     fn bytes(&mut self, b: &[u8]) {
@@ -437,7 +440,7 @@ impl Sum {
         let (mut h, mut i) = (self.0, 0);
         while i < words.len() {
             h = (h ^ u64::from_le_bytes(words[i])).wrapping_mul(Self::MUL);
-            h ^= h >> 32;
+            h = (h ^ (h >> 32)).wrapping_mul(Self::MUL2);
             i += 1;
         }
         self.0 = h;
@@ -511,6 +514,11 @@ pub(crate) fn content_hash_db(db: &rusqlite::Connection) -> Result<u64, Error> {
 /// Hash of releases that wrote `content_checksum`: one `Debug` text per cell. Kept only so
 /// that their files still verify; slow on blobs (the text is ~5x the bytes).
 pub(crate) fn content_hash_db_legacy(db: &rusqlite::Connection) -> Result<u64, Error> {
+    text_hash(db, content_meta_key_2_0)
+}
+
+/// The text hash of [`content_hash_db_legacy`] over the `meta` keys `counts` accepts.
+pub(crate) fn text_hash(db: &rusqlite::Connection, counts: fn(&str) -> bool) -> Result<u64, Error> {
     let s = tables::load(db, &[])?;
     let names = s
         .tables
@@ -534,11 +542,27 @@ pub(crate) fn content_hash_db_legacy(db: &rusqlite::Connection) -> Result<u64, E
     }
     // by key, not rowid: an INSERT OR REPLACE of a view key moves the rowids of the rest
     for (k, v) in crate::changes::user_meta(db, "main")? {
-        if content_meta_key(&k) {
+        if counts(&k) {
             h = crate::source::fnv(format!("{h}|meta|{k}|{v:?}").as_bytes());
         }
     }
     Ok(h)
+}
+
+/// [`content_meta_key`] as releases up to 2.0.9 had it. Frozen: they count every key added later
+/// (`content_checksum2` too) as content, and their checksum verifies only with this list.
+fn content_meta_key_2_0(k: &str) -> bool {
+    let state = matches!(
+        k,
+        "phase_current"
+            | "project_uid"
+            | "schema_version"
+            | "min_reader"
+            | "min_reader_for"
+            | "view3d.style"
+            | "content_checksum"
+    );
+    !state && !k.starts_with("view:") && !k.starts_with("pref:") && !k.starts_with("src_shared_")
 }
 
 /// A `meta` key whose value is project content. Not content: view state (`view:`, `pref:`,

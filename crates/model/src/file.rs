@@ -13,9 +13,10 @@ use rusqlite::{Connection, OpenFlags};
 use crate::{Error, Model};
 
 /// Meta key of the content checksum a project save writes; `ddc info --verify` recomputes it.
-/// Written by releases before the streaming hash; still read so their files verify.
+/// Written by releases before the streaming hash. A save removes it, so where it exists such a
+/// release saved the file last: it wins over [`CHECKSUM_KEY_V2`], which that release only copied.
 pub const CHECKSUM_KEY: &str = "content_checksum";
-/// Checksum of the streaming byte hash (`compare::content_hash_db`); wins over [`CHECKSUM_KEY`].
+/// Checksum of the streaming byte hash (`compare::content_hash_db`).
 pub const CHECKSUM_KEY_V2: &str = "content_checksum2";
 
 /// What [`verify_file`] found.
@@ -52,15 +53,21 @@ pub fn verify_file(path: &Path) -> Result<Verified, Error> {
             .query_row("SELECT CAST(value AS TEXT) FROM meta WHERE key = ?1", [key], |r| r.get(0))
             .optional()?)
     };
-    let (stored, hash): (String, fn(&Connection) -> Result<u64, Error>) = match read(CHECKSUM_KEY_V2)? {
-        Some(s) => (s, crate::compare::content_hash_db),
-        None => match read(CHECKSUM_KEY)? {
-            Some(s) => (s, crate::compare::content_hash_db_legacy),
-            None => return Ok(Verified::NoChecksum),
-        },
+    let (key, stored, hash) = if let Some(s) = read(CHECKSUM_KEY)? {
+        (CHECKSUM_KEY, s, crate::compare::content_hash_db_legacy(&db)?)
+    } else if let Some(s) = read(CHECKSUM_KEY_V2)? {
+        (CHECKSUM_KEY_V2, s, crate::compare::content_hash_db(&db)?)
+    } else {
+        return Ok(Verified::NoChecksum);
     };
-    let actual = format!("{:016x}", hash(&db)?);
-    Ok(if actual == stored { Verified::Ok } else { Verified::Mismatch { stored, actual } })
+    let actual = format!("{hash:016x}");
+    Ok(if stamp_is(&db, key, &actual)? { Verified::Ok } else { Verified::Mismatch { stored, actual } })
+}
+
+/// The stamp under `key` is `text`. Compared by SQLite: `meta.value` is INTEGER, so a hash that
+/// reads as a number (`0000001234567890`, `1234567890123e45`) is stored as one.
+pub(crate) fn stamp_is(db: &Connection, key: &str, text: &str) -> Result<bool, Error> {
+    Ok(db.query_row("SELECT value = ?2 FROM meta WHERE key = ?1", [key, text], |r| r.get(0))?)
 }
 
 /// How many autosave snapshots to keep next to the file.
