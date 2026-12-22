@@ -101,3 +101,16 @@ fn a_stopped_call_leaves_the_draft_as_it_was() {
         }
     }
 }
+
+/// The card of a running set gets the count of its views.
+#[test]
+fn a_set_counts_its_views_on_the_card() {
+    let mut r = draft("set_count");
+    let cancel = CancelToken::new();
+    let cx = CallCx { mode: Mode::Propose, cancel: &cancel, actor: "pure", lang: "en" };
+    let card = crate::ai::tool_progress::begin(&r.core.tools_now, "create_drawing_set");
+    let err = crate::ai::dset_tool::create_drawing_set(&mut r.core, &json!({"title": "D"}), &cx).err();
+    assert_eq!(err, None);
+    let (done, total) = card.counts();
+    assert!(done > 1 && done <= total, "{done} of {total}");
+}
