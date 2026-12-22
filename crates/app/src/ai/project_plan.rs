@@ -1154,6 +1154,8 @@ fn storey_wants(
             fix0 + i as u32
         } else if g == 7 {
             slots::column(block / slots::PER_STOREY, i as u32)
+        } else if g == 4 {
+            slots::stair(blk, i as u32)
         } else {
             block + at + i as u32
         };
@@ -1230,7 +1232,7 @@ fn storey_wants(
     for (i, r) in s.railings.iter().enumerate() {
         let (path, stair, host) = match &r.on {
             RailOn::Stair { stair, side } => {
-                let rel = block + slots::STAIRS + *stair as u32;
+                let rel = slots::stair(blk, *stair as u32);
                 let at = ElRef { cat: "stair".into(), id: IdOrNew::New(slot0 + rel) };
                 (vec![], Some((at, *side)), Some(rel))
             }
@@ -1410,7 +1412,9 @@ fn key_map(p: &GProject, building: u32) -> BTreeMap<u32, String> {
         put(&mut m, block + slots::WALLS, &s.walls);
         put(&mut m, block + slots::OPENINGS, &s.openings);
         put(&mut m, block + slots::ROOMS, &s.rooms);
-        put(&mut m, block + slots::STAIRS, &s.stairs);
+        for (i, c) in s.stairs.iter().enumerate() {
+            m.insert(slots::stair(blk, i as u32), c.clone());
+        }
         put(&mut m, block + slots::SHAFTS, &s.shafts);
         put(&mut m, block + slots::GRIDS, &s.grids);
         for (i, c) in s.columns.iter().enumerate() {
@@ -1610,7 +1614,6 @@ fn asked_slots(p: &GProject, mech: Option<&project::mech::model::Content>) -> BT
             (slots::OPENINGS, l.openings.len()),
             (slots::SLAB, 1),
             (slots::ROOMS, l.rooms.len()),
-            (slots::STAIRS, l.stairs.len()),
             (slots::SHAFTS, l.shafts.len()),
             (slots::GRIDS, l.grids.len()),
         ];
@@ -1618,6 +1621,7 @@ fn asked_slots(p: &GProject, mech: Option<&project::mech::model::Content>) -> BT
             asked.extend((0..n as u32).map(|i| block + at + i));
         }
         asked.extend((0..l.columns.len() as u32).map(|i| slots::column(k, i)));
+        asked.extend((0..l.stairs.len() as u32).map(|i| slots::stair(k, i)));
         let fix0 = slots::fixture_base(k);
         asked.extend((0..l.fixtures.len() as u32).map(|i| fix0 + i));
         asked.extend((0..s.curtains.len() as u32).map(|i| slots::curtain_base(k) + i));

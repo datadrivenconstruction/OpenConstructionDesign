@@ -1846,6 +1846,11 @@ pub(super) fn build_bar_dry(spec: &ProjectSpec) -> Result<GProject, GenError> {
     bar(spec, false, true)
 }
 
+/// A bar with its core stair alone, for wings whose joined floor shares the stairs.
+pub(super) fn build_bar_core_stair(spec: &ProjectSpec) -> Result<GProject, GenError> {
+    bar(spec, true, false)
+}
+
 /// A dry bar with its core stair alone, for a stepped block whose parts share that stair.
 pub(super) fn build_bar_one_stair(spec: &ProjectSpec) -> Result<GProject, GenError> {
     bar(spec, false, false)

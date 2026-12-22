@@ -345,11 +345,24 @@ fn sprinklers(p: &mut GProject) {
             let Some(mut x0) = rows.iter().flat_map(|r| r.1.iter().map(|q| q.0)).reduce(f64::min) else { continue };
             // a trunk moved off its first head keeps JOIN_GAP from it too, for the row's fittings
             let (left, first) = (bbox(&c.poly)[0] + JOIN_GAP / 2.0, x0);
+            let right = bbox(&c.poly)[2] - JOIN_GAP / 2.0;
+            let apart = |t: f64, x: f64| (t - x).abs() < 1e-6 || (t - x).abs() >= JOIN_GAP - 1e-6;
+            // with no place left of its first head, the nearest free one right of it
+            let aside = |joints: &[f64]| {
+                let row_heads = || rows.iter().flat_map(|r| r.1.iter().map(|q| q.0));
+                joints
+                    .iter()
+                    .copied()
+                    .chain(row_heads())
+                    .map(|t| t + JOIN_GAP)
+                    .filter(|&x| x > first && x < right && joints.iter().copied().chain(row_heads()).all(|t| apart(t, x)))
+                    .reduce(f64::min)
+            };
             for _ in 0..joints.len() {
                 let Some(t) = joints.iter().copied().find(|t| (t - x0).abs() > 1e-6 && (t - x0).abs() < JOIN_GAP - 1e-6) else { break };
                 let to = x0.min(t - JOIN_GAP).min(first - JOIN_GAP);
                 if to < left {
-                    x0 = first;
+                    x0 = aside(&joints).unwrap_or(first);
                     break;
                 }
                 x0 = to;
@@ -369,26 +382,38 @@ fn sprinklers(p: &mut GProject) {
                 if on_main(*y) {
                     continue;
                 }
-                // a row whose first cell fell outside the room starts at the trunk
-                let mut pts: Vec<P2> = row.clone();
-                let start = usize::from(pts[0].0 - x0 > 1e-6);
-                if start == 1 {
-                    pts.insert(0, (x0, *y));
-                }
+                // the row leaves the trunk to each side it has heads on; a side whose first head
+                // stands off the trunk starts at the trunk
+                let cut = row.partition_point(|q| q.0 < x0 - 1e-6);
                 let per = rule("fire.branch_heads") as usize;
-                let (mut a, m) = (0, pts.len());
-                while a + 1 < m {
-                    let b = (a + per).min(m - 1);
-                    let seg = (a..=b).map(|i| v3(pts[i].0, pts[i].1, pl.z_row)).collect();
-                    runs.push((g, pl.run(FireRun::Branch, k, seg, (m - a.max(start)) as u32)));
-                    a = b;
+                for mut pts in [row[..cut].iter().rev().copied().collect::<Vec<P2>>(), row[cut..].to_vec()] {
+                    let Some(q) = pts.first() else { continue };
+                    let start = usize::from((q.0 - x0).abs() > 1e-6);
+                    if start == 1 {
+                        pts.insert(0, (x0, *y));
+                    }
+                    let (mut a, m) = (0, pts.len());
+                    while a + 1 < m {
+                        let b = (a + per).min(m - 1);
+                        let seg = (a..=b).map(|i| v3(pts[i].0, pts[i].1, pl.z_row)).collect();
+                        runs.push((g, pl.run(FireRun::Branch, k, seg, (m - a.max(start)) as u32)));
+                        a = b;
+                    }
                 }
             }
             if hi - lo > 1e-6 {
                 span[g].0 = span[g].0.min(x0);
                 span[g].1 = span[g].1.max(x0);
-                let pts = vec![v3(x0, lo, pl.z_row), v3(x0, hi, pl.z_row)];
-                runs.push((g, pl.run(FireRun::Branch, k, pts, room_heads)));
+                // a trunk right of the first head crosses the main inside it: each half ends there
+                let halves = if x0 > first + 1e-6 && lo < main_y - 1e-6 && hi > main_y + 1e-6 {
+                    vec![(lo, main_y), (main_y, hi)]
+                } else {
+                    vec![(lo, hi)]
+                };
+                for (a, b) in halves {
+                    let pts = vec![v3(x0, a, pl.z_row), v3(x0, b, pl.z_row)];
+                    runs.push((g, pl.run(FireRun::Branch, k, pts, room_heads)));
+                }
             }
             heads_of[k][g] += room_heads;
         }
