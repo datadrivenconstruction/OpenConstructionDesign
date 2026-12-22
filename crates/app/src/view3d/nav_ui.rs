@@ -6,6 +6,7 @@
 use super::overlay::frame;
 use crate::nav_scheme::{self, Hand, Scheme};
 use crate::viewport::Viewport;
+use ddc_ui::widgets::Button;
 use egui::{Align2, Rect};
 
 /// Buttons at the right edge: the left button orbits, pans (sticky until pressed again or Esc),
@@ -31,16 +32,18 @@ pub(super) fn controls(ctx: &egui::Context, id: egui::Id, v: &mut Viewport, rect
     let r = ddc_ui::z::on_view(ctx, id.with("v3d_nav"), Align2::RIGHT_CENTER, at, rect, |ui| {
         frame(dark).show(ui, |ui| {
             ui.vertical(|ui| {
+                let th = ddc_ui::theme::of(ui.ctx());
                 for (h, name, tip) in &rows {
                     match h {
                         Some(h) => {
                             let on = hand == Some(*h);
-                            if ui.selectable_label(on, name).on_hover_text(tip).clicked() {
+                            let b = if on { Button::primary(name) } else { Button::secondary(name) };
+                            if b.small().tooltip(tip, "").show(ui, &th).clicked() {
                                 hand = if on { None } else { Some(*h) };
                             }
                         }
                         None => {
-                            if ui.button(name).on_hover_text(tip).clicked() {
+                            if Button::secondary(name).small().tooltip(tip, "").show(ui, &th).clicked() {
                                 fit = true;
                             }
                         }
@@ -90,19 +93,20 @@ pub(super) fn card(ctx: &egui::Context, id: egui::Id, v: &mut Viewport, rect: Re
             ui.set_max_width(420.0);
             ui.strong(title);
             ui.label(body);
+            let th = ddc_ui::theme::of(ui.ctx());
             ui.horizontal_wrapped(|ui| {
-                if ui.button(&ok).clicked() {
+                if Button::primary(&ok).show(ui, &th).clicked() {
                     act = Some(None);
                 }
                 if changed {
-                    if ui.button(&back).clicked() {
+                    if Button::secondary(&back).show(ui, &th).clicked() {
                         act = Some(Some(Scheme::Classic));
                     }
                 } else {
-                    if ui.button(&other_a).clicked() {
+                    if Button::quiet(&other_a).show(ui, &th).clicked() {
                         act = Some(Some(Scheme::Game));
                     }
-                    if ui.button(&other_b).clicked() {
+                    if Button::quiet(&other_b).show(ui, &th).clicked() {
                         act = Some(Some(Scheme::Classic));
                     }
                 }
