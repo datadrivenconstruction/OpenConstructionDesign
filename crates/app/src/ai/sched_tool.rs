@@ -65,6 +65,19 @@ pub fn project_file(project: Option<&str>, rel: &str) -> Result<std::path::PathB
     Ok(dir.join(rel))
 }
 
+/// The new file an agent's `path` names, inside the project's folder (made when missing).
+pub fn write_target(c: &Core, rel: Option<&str>) -> Result<std::path::PathBuf, String> {
+    let proj = c.project_file();
+    let f = project_file(proj.as_deref().and_then(|p| p.to_str()), rel.ok_or("no path")?)?;
+    if f.exists() {
+        return Err("path: a file with this name already exists, give another name".to_string());
+    }
+    if let Some(d) = f.parent() {
+        std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+    }
+    Ok(f)
+}
+
 fn unknown(what: &str, name: &str, tb: &Table) -> String {
     let e = super::ui::consent::unknown_names(what, &[name], tb);
     if !LEVEL_WORDS.contains(&name.trim().to_lowercase().as_str()) {

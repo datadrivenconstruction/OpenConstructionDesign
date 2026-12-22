@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! `project_info`, `journal_read` and `export_ifc` for MCP clients. The export writes a new file into one folder
-//! next to the saved project and nothing else: a client never names a path.
+//! `project_info`, `journal_read`, `save_project` and the file exports for MCP clients. An export writes one
+//! new file into one folder next to the saved project and nothing else: a client never names a path.
 
 use super::mcp_core::reply;
 use super::*;
@@ -29,18 +29,19 @@ fn project() -> Option<PathBuf> {
     PROJECT.lock().ok().and_then(|g| g.clone())
 }
 
-/// The only folder an agent may write IFC files to: `<project stem>.exports` beside the project.
+/// The only folder an agent's exports go to: `<project stem>.exports` beside the project.
 pub(super) fn export_dir(project: &Path) -> Option<PathBuf> {
     let stem = project.file_stem()?.to_str()?;
     Some(project.parent()?.join(format!("{stem}.exports")))
 }
 
-/// `dir/file` when `file` is one plain name ending in .ifc; nothing that could leave `dir`.
-pub(super) fn target_in(dir: &Path, file: &str) -> Result<PathBuf, String> {
+/// [`target_with`] for an IFC file.
+#[cfg(test)]
+fn target_in(dir: &Path, file: &str) -> Result<PathBuf, String> {
     target_with(dir, file, &["ifc"])
 }
 
-/// [`target_in`] for a file of one of `exts`.
+/// `dir/file` when `file` is one plain name ending in one of `exts`; nothing that could leave `dir`.
 pub(super) fn target_with(dir: &Path, file: &str, exts: &[&str]) -> Result<PathBuf, String> {
     let bad = file.is_empty()
         || file.len() > 120
@@ -136,6 +137,71 @@ impl Core {
     }
 
     pub(super) fn export_ifc_tool(&mut self, args: &J) -> ToolOutcome {
+        self.export_file(args, "ifc", |c, tmp, file| {
+            ddc_io::ifc::export_ifc_file(&c.ed.model, tmp, file, None).map(|_| ())
+        })
+    }
+
+    /// The sheets as one PDF, lengths in the project's display units.
+    pub(super) fn export_pdf_tool(&mut self, args: &J) -> ToolOutcome {
+        let wanted: Vec<&str> = args["sheets"].as_array().into_iter().flatten().filter_map(J::as_str).collect();
+        let ctl = crate::ai::tool_progress::begin(&self.tools_now, mcp_tools::EXPORT_PDF);
+        let stop = self.stop.clone();
+        let out = self.export_file(args, "pdf", |c, tmp, _| {
+            sheets_pdf(&mut c.ed, &wanted, tmp, &mut |done: usize, total: usize| {
+                ctl.set_total(total as u64);
+                ctl.set(done as u64);
+                !ctl.is_cancelled() && !stop.is_cancelled()
+            })
+        });
+        crate::ai::tool_progress::end(&self.tools_now);
+        out
+    }
+
+    /// An .xlsx file: the model workbook, the estimate, or one schedule of every level.
+    pub(super) fn export_xlsx_tool(&mut self, args: &J) -> ToolOutcome {
+        let kind = args["kind"].as_str().unwrap_or("workbook").trim().to_lowercase();
+        self.export_file(args, "xlsx", |c, tmp, _| {
+            if let Some(cat) = kind.strip_prefix("schedule:") {
+                let which = crate::ai::ui::consent::schedule_cat(cat.trim())
+                    .ok_or_else(|| crate::ai::ui::consent::no_schedule(cat.trim()))?;
+                let lang = crate::doc_lang::doc_lang(&c.ed.model);
+                let tb = crate::schedule::build_all_levels(&mut c.ed, which, [lang])[0].clone();
+                if tb.rows.is_empty() {
+                    return Err(format!("the project has no {} to list", super::fmt::text(cat.trim())));
+                }
+                let rows: Vec<u32> = (0..tb.rows.len() as u32).collect();
+                let cols: Vec<usize> = (0..tb.cols.len()).collect();
+                crate::schedule::export_xlsx(&tb, &rows, &cols, c.ed.tool.units, tmp)?;
+                return Ok(());
+            }
+            match kind.as_str() {
+                "workbook" => ddc_io::xlsx::export_xlsx(&c.ed.model, tmp).map(|_| ()),
+                "estimate" => ddc_io::takeoff::write_estimate_xlsx(&c.ed.model, tmp).map(|_| ()),
+                other => Err(format!("kind {}: use workbook, estimate or schedule:<cat>", super::fmt::text(other))),
+            }
+        })
+    }
+
+    /// The editor saves the open project like File > Save; it ends after this answer.
+    pub(super) fn save_project_tool(&mut self) -> ToolOutcome {
+        if project().is_none() {
+            return ToolOutcome::ok(reply(&[
+                ("status", json!("refused")),
+                ("reason", json!("the project has no file yet: the person saves it once with File > Save as")),
+            ]));
+        }
+        self.send(FromWorker::View(crate::ai::view_tools::ViewCmd::SaveProject));
+        ToolOutcome::ok(reply(&[("status", json!("requested"))]))
+    }
+
+    /// One new file named by `args.file` in the exports folder, written by `make`.
+    fn export_file(
+        &mut self,
+        args: &J,
+        ext: &str,
+        make: impl FnOnce(&mut Self, &Path, &str) -> Result<(), String>,
+    ) -> ToolOutcome {
         let refuse = |why: &str| {
             ToolOutcome::ok(reply(&[("status", json!("refused")), ("reason", json!(why))]))
         };
@@ -146,30 +212,85 @@ impl Core {
             return refuse("no exports folder for this project");
         };
         let file = args["file"].as_str().unwrap_or_default();
-        let target = match target_in(&dir, file) {
-            Ok(t) => t,
-            Err(e) => return refuse(&e),
+        match write_new(&dir, file, ext, |tmp| make(self, tmp, file)) {
+            Ok(bytes) => ToolOutcome::ok(reply(&[
+                ("status", json!("exported")),
+                ("file", json!(file)),
+                ("folder", json!(dir.file_name().map(|n| n.to_string_lossy().into_owned()))),
+                ("bytes", json!(bytes)),
+            ])),
+            Err(NotWritten::Refused(why)) => refuse(&why),
+            Err(NotWritten::Failed(e)) => ToolOutcome::error(format!("export failed: {e}")),
+        }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+enum NotWritten {
+    /// The name or the folder is no place for the file: nothing was tried.
+    Refused(String),
+    Failed(String),
+}
+
+/// `dir/file`, written by `make` to a hidden part file that takes the name only when it is whole;
+/// a file that is there stays. The answer is its size.
+fn write_new(dir: &Path, file: &str, ext: &str, make: impl FnOnce(&Path) -> Result<(), String>) -> Result<u64, NotWritten> {
+    let refused = |why: &str| NotWritten::Refused(why.to_string());
+    let target = target_with(dir, file, &[ext]).map_err(NotWritten::Refused)?;
+    if std::fs::create_dir_all(dir).is_err() {
+        return Err(refused("the exports folder cannot be created"));
+    }
+    if target.exists() {
+        return Err(refused("a file with this name already exists"));
+    }
+    // the part file keeps the extension: writers choose the format by it
+    let tmp = dir.join(format!(".part-{file}"));
+    let done = make(&tmp).and_then(|_| std::fs::rename(&tmp, &target).map_err(|e| e.to_string()));
+    if let Err(e) = done {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(NotWritten::Failed(e));
+    }
+    Ok(std::fs::metadata(&target).map_or(0, |m| m.len()))
+}
+
+/// Prints the sheets numbered `wanted` (empty: all) into the PDF `out`, in the units the project
+/// stores, else the editor's. `going(done, total)` answers false to stop between two sheets.
+fn sheets_pdf(ed: &mut Editor, wanted: &[&str], out: &Path, going: &mut dyn FnMut(usize, usize) -> bool) -> Result<(), String> {
+    let all = ed.model.sheets().map_err(|e| e.to_string())?;
+    if all.is_empty() {
+        return Err("the project has no sheets: make a drawing set first (create_drawing_set)".into());
+    }
+    let mut ids = vec![];
+    for w in wanted {
+        let Some((id, _)) = all.iter().find(|(_, d)| d.number.trim().eq_ignore_ascii_case(w.trim())) else {
+            let have: Vec<&str> = all.iter().take(20).map(|(_, d)| d.number.as_str()).collect();
+            return Err(format!("no sheet {}; sheets: {}", super::fmt::text(w), have.join(", ")));
         };
-        if std::fs::create_dir_all(&dir).is_err() {
-            return refuse("the exports folder cannot be created");
+        if !ids.contains(id) {
+            ids.push(*id);
         }
-        if target.exists() {
-            return refuse("a file with this name already exists");
+    }
+    if wanted.is_empty() {
+        ids = all.iter().map(|s| s.0).collect();
+    }
+    if !going(0, ids.len()) {
+        return Err("cancelled".into());
+    }
+    let own = ed.tool.units;
+    let stored = ed.model.display_units().ok().flatten().and_then(|u| Units::of_key(&u));
+    ed.set_units(stored.unwrap_or(own));
+    let mut run = crate::sheet_view::PrintRun::start(ed, &crate::sheet_view::Print::new(None), &ids, out);
+    while !run.step(ed) {
+        if !going((run.fraction() * ids.len() as f32) as usize, ids.len()) {
+            run.cancel();
         }
-        let tmp = dir.join(format!(".{file}.part"));
-        let done = ddc_io::ifc::export_ifc_file(&self.ed.model, &tmp, file, None)
-            .and_then(|_| std::fs::rename(&tmp, &target).map_err(|e| e.to_string()));
-        if let Err(e) = done {
-            let _ = std::fs::remove_file(&tmp);
-            return ToolOutcome::error(format!("export failed: {e}"));
-        }
-        let bytes = std::fs::metadata(&target).map_or(0, |m| m.len());
-        ToolOutcome::ok(reply(&[
-            ("status", json!("exported")),
-            ("file", json!(file)),
-            ("folder", json!(dir.file_name().map(|n| n.to_string_lossy().into_owned()))),
-            ("bytes", json!(bytes)),
-        ]))
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let done = run.finish(false);
+    ed.set_units(own);
+    match done.clean && done.files > 0 && !done.cancelled {
+        true => Ok(()),
+        false => Err(done.report),
     }
 }
 
@@ -257,6 +378,57 @@ mod tests {
             assert!(!ok(bad), "{bad:?}");
         }
         assert_eq!(target_with(d, "a.ifc", &["gbxml", "idf"]).unwrap_err(), "file must end in .gbxml or .idf");
+    }
+
+    #[test]
+    fn other_kinds_keep_to_their_own_extension() {
+        let d = Path::new("proj.exports");
+        assert_eq!(target_with(d, "Set.PDF", &["pdf"]).unwrap(), d.join("Set.PDF"));
+        assert_eq!(target_with(d, "t.xlsx", &["xlsx"]).unwrap(), d.join("t.xlsx"));
+        for (f, e) in [("a.ifc", "pdf"), (".pdf", "pdf"), ("../a.pdf", "pdf"), ("a.pdf", "xlsx"), ("a/b.xlsx", "xlsx")] {
+            assert!(target_with(d, f, &[e]).is_err(), "{f}");
+        }
+    }
+
+    fn folder(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("ddc_mcp_export_{tag}_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        d
+    }
+
+    fn names_in(d: &Path) -> Vec<String> {
+        std::fs::read_dir(d).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect()
+    }
+
+    #[test]
+    fn the_sheets_land_in_one_whole_pdf_that_replaces_nothing() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let d = folder("pdf");
+        let print = |ed: &mut Editor, file: &str, sheets: &[&str], go: bool| {
+            write_new(&d, file, "pdf", |tmp| sheets_pdf(ed, sheets, tmp, &mut |_, _| go))
+        };
+        let e = print(&mut ed, "set.pdf", &[], true).unwrap_err();
+        assert!(matches!(&e, NotWritten::Failed(t) if t.contains("no sheets")), "{e:?}");
+        for n in ["A-101", "A-102"] {
+            ed.model.add_sheet(&ddc_model::SheetDef::new(n, "Plan")).unwrap();
+        }
+        ed.model.set_display_units("imperial").unwrap();
+        assert!(print(&mut ed, "set.pdf", &[], true).unwrap() > 0);
+        assert_eq!(ed.tool.units, Units::Metric, "the person's units are left alone");
+        let whole = std::fs::read(d.join("set.pdf")).unwrap();
+        assert!(whole.starts_with(b"%PDF"));
+        let again = print(&mut ed, "set.pdf", &["a-102"], true);
+        assert!(matches!(again, Err(NotWritten::Refused(_))), "{again:?}");
+        assert_eq!(std::fs::read(d.join("set.pdf")).unwrap(), whole);
+        let e = print(&mut ed, "one.pdf", &["A-900"], true).unwrap_err();
+        assert!(matches!(&e, NotWritten::Failed(t) if t.contains("A-101, A-102")), "{e:?}");
+        let e = print(&mut ed, "one.pdf", &[], false).unwrap_err();
+        assert_eq!(e, NotWritten::Failed("cancelled".into()));
+        assert!(print(&mut ed, "one.pdf", &["a-102"], true).is_ok());
+        let mut have = names_in(&d);
+        have.sort();
+        assert_eq!(have, ["one.pdf", "set.pdf"], "no part file is left");
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
