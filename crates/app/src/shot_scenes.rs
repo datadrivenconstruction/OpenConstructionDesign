@@ -1133,7 +1133,7 @@ pub fn look_family(ed: &mut Editor, name: &str, lod: &str) -> Result<(), String>
     use ddc_model::{CompSpec, DetailLevel, ViewKey};
     let e = |x: ddc_model::Error| x.to_string();
     let level = DetailLevel::from_key(lod).ok_or(format!("detail coarse|medium|fine, not {lod}"))?;
-    let fid = match LOOK_SET.iter().chain(&SKIN_SET).chain(&OPS_SET).find(|(n, _)| *n == name) {
+    let fid = match LOOK_SET.iter().chain(&SKIN_SET).chain(&OPS_SET).chain(&THREAD_SET).find(|(n, _)| *n == name) {
         Some((_, text)) => ed.model.load_family(text).map_err(e)?,
         None => ed.model.load_library_family(name).map_err(e)?,
     };
@@ -1150,6 +1150,13 @@ pub const SKIN_SET: [(&str, &str); 5] = [
     ("Skin Baluster", include_str!("../../../tests/shots/skins/fam/baluster.ddcf")),
     ("Skin Canopy", include_str!("../../../tests/shots/skins/fam/canopy.ddcf")),
     ("Skin Ring", include_str!("../../../tests/shots/skins/fam/ring.ddcf")),
+];
+
+/// The families of `tests/shots/threads`: a bolt in half a nut, tapped holes, worm, pipe end, spring.
+pub const THREAD_SET: [(&str, &str); 3] = [
+    ("Thread Mates", include_str!("../../../tests/shots/threads/fam/mates.ddcf")),
+    ("Thread Tapped Plate", include_str!("../../../tests/shots/threads/fam/tapped.ddcf")),
+    ("Thread Forms", include_str!("../../../tests/shots/threads/fam/forms.ddcf")),
 ];
 
 /// The families of `tests/shots/ops2`: boolean groups, arrays, mirror, lettering, a helix thread.

@@ -751,7 +751,7 @@ pub fn type_rgba(f: &Family, ty: Option<&str>, size: u32) -> Option<Vec<u8>> {
         .map(|t| t.values.clone())
         .unwrap_or_default();
     let r = f.resolve(&tv, &[]).ok()?;
-    let b = f.build_shown(&r, Lod::Medium).ok()?;
+    let b = f.pictured(&r, f.build_shown(&r, Lod::Medium).ok()?);
     (!b.mesh.triangles.is_empty()).then(|| thumb::render(&b.mesh, size, [176, 160, 140]))
 }
 
@@ -1467,6 +1467,15 @@ mod tests {
             .unwrap();
         assert!(own.in_project && !own.edited);
         assert_eq!(pick_of(own, None).unwrap().def, None, "the project has it already");
+    }
+
+    #[test]
+    fn a_card_shows_a_thread_at_its_usual_level() {
+        let f = Family::parse("family Rod\nsweep Rod poly(4mm, 0, 5mm, 1mm, 4mm, 2mm) helix(2mm) z(0, 40mm) core(4mm)\n").unwrap();
+        let n = |lod| library_card::type_mesh_at(&f, None, lod).unwrap().triangles.len();
+        assert!(n(ddc_geom::component::Lod::Medium) > 1000 && n(ddc_geom::component::Lod::Coarse) < 300);
+        let fine = library_card::type_mesh_at(&f, None, ddc_geom::component::Lod::Fine).unwrap();
+        assert!(type_rgba(&f, None, THUMB).unwrap() == thumb::render(&fine, THUMB, [176, 160, 140]));
     }
 
     #[test]

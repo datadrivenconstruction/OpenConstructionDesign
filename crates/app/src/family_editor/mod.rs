@@ -133,9 +133,10 @@ impl Eval {
                 e.error = Some(named(text, x));
                 let r = ddc_geom::component::repair::sound(text).and_then(|(f, _)| {
                     let tv = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
-                    f.build_lenient(&f.resolve(&tv, &[]).ok()?, Lod::Medium).ok()
+                    let r = f.resolve(&tv, &[]).ok()?;
+                    Some(f.pictured(&r, f.build_lenient(&r, Lod::Medium).ok()?.0))
                 });
-                e.built = r.map(|b| b.0);
+                e.built = r;
                 return e;
             }
         };
@@ -151,10 +152,10 @@ impl Eval {
                     e.rig = f.rig_report(&r).ok();
                 }
                 match f.build(&r, Lod::Medium) {
-                    Ok(b) => e.built = Some(b),
+                    Ok(b) => e.built = Some(f.pictured(&r, b)),
                     Err(x) => {
                         e.error = Some(named(text, x));
-                        e.built = f.build_lenient(&r, Lod::Medium).ok().map(|b| b.0);
+                        e.built = f.build_lenient(&r, Lod::Medium).ok().map(|b| f.pictured(&r, b.0));
                     }
                 }
                 e.resolved = Some(r);
@@ -1537,6 +1538,18 @@ mod tests {
                 assert!(!t.contains('.') && !t.contains('_') && t != c.name(), "{lang:?} {}: {t}", c.name());
             }
         }
+    }
+
+    #[test]
+    fn the_editor_shows_a_thread() {
+        let rod = "family Rod\nparam P length type 2mm\nsweep Rod poly(4mm, 0, 5mm, P / 2, 4mm, P) helix(P) z(0, 40mm) core(4mm)\n";
+        let n = |t: &str| Eval::compute(t, None).built.unwrap().mesh.triangles.len();
+        assert!(n(rod) > 1000, "{}", n(rod));
+        // also while another line of the text is wrong
+        assert!(n(&format!("{rod}extrude B rect(0, 0, 1m, 1m) z(1m, 1m)\n")) > 1000);
+        let plain = "family Pin\nextrude Pin circle(0, 0, 0.1m) z(0, 40mm)\n";
+        let f = Family::parse(plain).unwrap();
+        assert_eq!(n(plain), f.build(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap().mesh.triangles.len());
     }
 
     #[test]

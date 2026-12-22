@@ -1,0 +1,25 @@
+# threads: a bolt in half a nut with play, forty tapped holes, a two-start left-hand worm with a tapered pipe end and a spring
+size 1100x700
+look-demo Thread Mates fine
+run view.3d
+wait 2
+frames 20
+shot thread_mates_fine.png
+reset
+look-demo Thread Tapped Plate medium
+run view.3d
+wait 2
+frames 20
+shot thread_tapped_medium.png
+reset
+look-demo Thread Tapped Plate fine
+run view.3d
+wait 2
+frames 20
+shot thread_tapped_fine.png
+reset
+look-demo Thread Forms fine
+run view.3d
+wait 2
+frames 20
+shot thread_forms_fine.png

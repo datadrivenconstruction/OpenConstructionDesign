@@ -178,13 +178,28 @@ fn expect_json(f: &Family, spec: &J, measure: Duration) -> J {
     }
 }
 
+/// What the views leave out of the ridges of a helix, and how to see them; None without one.
+fn ridges(m: &ddc_model::Model, f: &Family) -> Option<J> {
+    let vals = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
+    let r = f.resolve(&vals, &[]).ok()?;
+    if !f.build_check(&r, Lod::Coarse).ok()?.helix {
+        return None;
+    }
+    let mut l: Vec<String> = f.build_view(&r, Lod::Fine).ok()?.0.notes.iter().take(4).map(|n| n.chars().take(240).collect()).collect();
+    if m.view_lod(ddc_model::ViewKey::ThreeD).unwrap_or(Lod::Medium) != Lod::Fine {
+        l.push("threads are drawn plain below the fine level: set the view to fine (set_view_props, view 3d, detail fine) to see them".into());
+    }
+    (!l.is_empty()).then(|| json!(l))
+}
+
 fn add_in(c: &Core, name: &str, done: &mut Done, measure: Duration, picture: Duration, expect: Option<&J>) {
     let m = &c.ed.model;
     let Some(f) = m.family_id(name).ok().flatten().and_then(|id| m.family(id).ok()) else { return };
     let fx = apart(measure, || facts(&f)).0;
-    let room = c.max_chars.saturating_sub(done.reply.text.chars().count() + SPARE);
+    let shown = apart(measure, || ridges(m, &f)).0.map_or(String::new(), |j| format!(",\"shown\":{j}"));
+    let room = c.max_chars.saturating_sub(done.reply.text.chars().count() + shown.chars().count() + SPARE);
     let Some(facts) = (0..=2u8).rev().map(|k| to_json(&fx, k)).find(|j| j.to_string().chars().count() <= room) else { return };
-    let mut tail = format!("\"facts\":{facts}");
+    let mut tail = format!("\"facts\":{facts}{shown}");
     if let Some(e) = expect {
         tail += &format!(",\"expect\":{}", expect_json(&f, e, measure));
     }
@@ -239,6 +254,29 @@ mod tests {
         assert_eq!(j["facts"]["check"], json!([]), "{}", o.text);
         let seen = !o.images.is_empty();
         assert_eq!(seen, j["picture"].is_string(), "a picture is always named");
+    }
+
+    #[test]
+    fn the_answer_to_a_thread_says_how_to_see_it() {
+        let fx = crate::geom_props::tests::fixture();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&fx.ed, "fam_facts");
+        let def = |len: u32| {
+            json!({"title": "Rod", "family": {"name": format!("FactRod{len}"), "category": "generic", "unit": "mm",
+                "params": [{"name": "D", "type": "length", "default": 10}, {"name": "P", "type": "length", "default": 1.5}, {"name": "L", "type": "length", "default": len}],
+                "forms": [{"name": "Rod", "sweep": {"poly": [["0.4 * D", 0], ["D / 2", "0.44 * P"], ["D / 2", "0.56 * P"], ["0.4 * D", "P"]]},
+                    "helix": "P", "z": [0, "L"], "core": "0.4 * D"}]}})
+        };
+        let mut shown = |len: u32| {
+            let o = run.call("define_family", &def(len));
+            assert!(!o.is_error, "{}", o.text);
+            let j: J = serde_json::from_str(&o.text).unwrap();
+            assert!(j["facts"].is_object(), "{}", o.text);
+            j["shown"].to_string()
+        };
+        let s = shown(60);
+        assert!(s.contains("set the view to fine") && !s.contains("too many"), "{s}");
+        let s = shown(3000);
+        assert!(s.contains("2000 turns are too many to draw") && s.contains("those of the ridges"), "{s}");
     }
 
     #[test]

@@ -119,7 +119,7 @@ pub fn thumbnail(f: &Family, size: u32) -> Result<Vec<u8>, FamilyError> {
         .map(|t| t.values.clone())
         .unwrap_or_default();
     let r = f.resolve(&tv, &[])?;
-    let b = f.build_shown(&r, Lod::Medium)?;
+    let b = f.pictured(&r, f.build_shown(&r, Lod::Medium)?);
     Ok(render(&b.mesh, size, [176, 160, 140]))
 }
 

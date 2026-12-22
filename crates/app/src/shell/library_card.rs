@@ -173,7 +173,7 @@ pub fn type_mesh(f: &Family, ty: Option<&str>) -> Option<Mesh> {
     type_mesh_at(f, ty, Lod::Medium)
 }
 
-/// As `type_mesh` at the level `lod`.
+/// As `type_mesh` at the level `lod`; medium, the usual one, shows a helix with its ridges.
 pub fn type_mesh_at(f: &Family, ty: Option<&str>, lod: Lod) -> Option<Mesh> {
     let tv = f
         .types
@@ -183,7 +183,10 @@ pub fn type_mesh_at(f: &Family, ty: Option<&str>, lod: Lod) -> Option<Mesh> {
         .map(|t| t.values.clone())
         .unwrap_or_default();
     let r = f.resolve(&tv, &[]).ok()?;
-    let b = f.build_shown(&r, lod).ok()?;
+    let mut b = f.build_shown(&r, lod).ok()?;
+    if lod == Lod::Medium {
+        b = f.pictured(&r, b);
+    }
     (!b.mesh.triangles.is_empty()).then_some(b.mesh)
 }
 

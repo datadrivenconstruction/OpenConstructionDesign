@@ -50,7 +50,7 @@ Between coordinates of `poly` and `path`: `arc(angle, c1, c2)` (path: `arc(angle
 `smooth(x, y, ...)`, `corner(x, y, r)`, `each(i, N, x, y, ...)`. Also `ngon(cx, cy, across, n)`, `letters("No {i + 1}", cx, cy, height)`.
 A sweep takes several outlines, `at(0, 0.3, 1)`, `scale(1, 0.6)`, `twist(360deg)`, `upright`.
 A thread or coil: outline (r, h) with `helix(pitch)` and `z(a, b)` for a path: `sweep Shank poly(R, 0, D/2, 0.44*P, D/2, 0.56*P, R, P) helix(P) z(0, L) core(R)`;
-core = the rod in the same body (none: a spring), `starts(2)`, `left`, `taper(1/16)`, `runout(a, b)`; inner thread: the same with `clear(play) void`.
+core = the rod in the same body (none: a spring), `starts(2)`, `left`, `taper(1/16)`, `runout(a, b)`; inner thread: the same with `clear(play) void`. Seen at detail fine only.
 Parts to nest by name: BoltSet ThreadedRod PipeElbow PipeTee FlushPlate AngleValve Hinge FloorFoot WeldFillet
 (`family_read` shows sizes).
 Repeat a body, never list copies (counts and steps are formulas, clauses multiply):

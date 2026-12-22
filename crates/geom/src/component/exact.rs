@@ -179,7 +179,7 @@ impl Family {
                 return None;
             }
             let shown = s.vis & MODEL != 0 && s.vis & lod.bit() != 0;
-            for c in self.copies_of(s, r, lod).ok()? {
+            for c in self.copies_of(s, r, lod, false).ok()? {
                 for tf in &c.tfs {
                     if shown {
                         match (!tf.mirrored()).then(|| one(&s.shape, &c.env, tf, &s.name)).flatten() {
