@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use ddc_io::xlsx::{self, Cat, Scope, Selected};
 use ddc_model::Model;
 
+use crate::editor::structx::{GRID_CODE, ROOF_CODE, STAIR_CODE};
 use crate::editor::{Editor, Sel};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -17,26 +18,29 @@ pub enum Base {
     Selection,
 }
 
-pub const CATS: [(Cat, &str); 5] = [
+pub const CATS: [(Cat, &str); 8] = [
     (Cat::Walls, "xlsx_scope.cat_walls"),
     (Cat::Openings, "xlsx_scope.cat_openings"),
     (Cat::Rooms, "xlsx_scope.cat_rooms"),
     (Cat::Slabs, "xlsx_scope.cat_slabs"),
     (Cat::Curtains, "xlsx_scope.cat_curtains"),
+    (Cat::Roofs, "xlsx_scope.cat_roofs"),
+    (Cat::Stairs, "xlsx_scope.cat_stairs"),
+    (Cat::Grids, "xlsx_scope.cat_grids"),
 ];
 
 /// State of the card: the base and the ticked categories (all ticked = no category filter).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScopeCard {
     pub base: Base,
-    pub cats: [bool; 5],
+    pub cats: [bool; CATS.len()],
     /// Why the last Export press was refused.
     pub error: Option<String>,
 }
 
 impl Default for ScopeCard {
     fn default() -> Self {
-        Self { base: Base::Whole, cats: [true; 5], error: None }
+        Self { base: Base::Whole, cats: [true; CATS.len()], error: None }
     }
 }
 
@@ -49,10 +53,14 @@ fn selected_of(ed: &Editor) -> Selected {
             Sel::Room(id) => s.rooms.push(id),
             Sel::Slab(id) => s.slabs.push(id),
             Sel::Curtain(id) | Sel::Panel(id, _) => s.curtains.push(id),
+            Sel::Ext(ROOF_CODE, id) => s.roofs.push(id),
+            Sel::Ext(STAIR_CODE, id) => s.stairs.push(id),
+            Sel::Ext(GRID_CODE, id) => s.grids.push(id),
             _ => {}
         }
     }
-    for v in [&mut s.walls, &mut s.openings, &mut s.rooms, &mut s.slabs, &mut s.curtains] {
+    let core = [&mut s.walls, &mut s.openings, &mut s.rooms, &mut s.slabs, &mut s.curtains];
+    for v in core.into_iter().chain([&mut s.roofs, &mut s.stairs, &mut s.grids]) {
         v.sort_unstable();
         v.dedup();
     }
@@ -60,7 +68,7 @@ fn selected_of(ed: &Editor) -> Selected {
 }
 
 fn is_empty(s: &Selected) -> bool {
-    s.walls.is_empty() && s.openings.is_empty() && s.rooms.is_empty() && s.slabs.is_empty() && s.curtains.is_empty()
+    *s == Selected::default()
 }
 
 /// The scope the card asks for; None = the whole model. Err = text for the card (nothing to export).
@@ -200,7 +208,7 @@ pub fn preview_line(ru: bool, r: &xlsx::Report) -> Option<String> {
 
 /// Ticks or unticks every category at once.
 pub fn set_all(card: &mut ScopeCard, on: bool) {
-    card.cats = [on; 5];
+    card.cats = [on; CATS.len()];
 }
 
 /// Draws the card body; true when a base or category was changed.
@@ -223,9 +231,15 @@ pub fn show(ui: &mut egui::Ui, card: &mut ScopeCard, ru: bool) {
             set_all(card, false);
         }
     });
-    for ((_, k), on) in CATS.iter().zip(card.cats.iter_mut()) {
-        ui.checkbox(on, t(k));
-    }
+    // two columns: the card stays inside a low window
+    egui::Grid::new("xlsx_scope.cats").num_columns(2).show(ui, |ui| {
+        for (i, ((_, k), on)) in CATS.iter().zip(card.cats.iter_mut()).enumerate() {
+            ui.checkbox(on, t(k));
+            if i % 2 == 1 {
+                ui.end_row();
+            }
+        }
+    });
 }
 
 #[cfg(test)]
@@ -242,7 +256,7 @@ mod tests {
     fn all_and_none_set_every_category() {
         let mut c = ScopeCard::default();
         set_all(&mut c, false);
-        assert_eq!(c.cats, [false; 5]);
+        assert_eq!(c.cats, [false; CATS.len()]);
         assert!(build(&c, &ed(), false).is_err());
         set_all(&mut c, true);
         assert_eq!(build(&c, &ed(), false).unwrap(), None);
@@ -255,7 +269,7 @@ mod tests {
 
     #[test]
     fn level_and_categories_are_named() {
-        let mut c = ScopeCard { base: Base::Level, cats: [false; 5], error: None };
+        let mut c = ScopeCard { base: Base::Level, cats: [false; CATS.len()], error: None };
         c.cats[0] = true;
         c.cats[1] = true;
         let sc = build(&c, &ed(), false).unwrap().unwrap();
@@ -276,8 +290,25 @@ mod tests {
     }
 
     #[test]
+    fn roofs_stairs_and_grids_are_categories_of_the_card() {
+        let mut e = ed();
+        let c = ScopeCard { base: Base::Selection, ..ScopeCard::default() };
+        e.selection = vec![Sel::Ext(ROOF_CODE, 7), Sel::Ext(STAIR_CODE, 5), Sel::Ext(GRID_CODE, 4), Sel::Ext(GRID_CODE, 2)];
+        let s = build(&c, &e, false).unwrap().unwrap().selected.unwrap();
+        assert_eq!((s.roofs, s.stairs, s.grids), (vec![7], vec![5], vec![2, 4]));
+        let mut c = ScopeCard::default();
+        set_all(&mut c, false);
+        for (on, (cat, _)) in c.cats.iter_mut().zip(CATS) {
+            *on = matches!(cat, Cat::Roofs | Cat::Stairs | Cat::Grids);
+        }
+        let sc = build(&c, &e, false).unwrap().unwrap();
+        assert_eq!(sc.cats, Some(vec![Cat::Roofs, Cat::Stairs, Cat::Grids]));
+        assert_eq!(sc.label, "roofs+stairs+grids");
+    }
+
+    #[test]
     fn no_category_ticked_is_refused() {
-        let c = ScopeCard { cats: [false; 5], ..ScopeCard::default() };
+        let c = ScopeCard { cats: [false; CATS.len()], ..ScopeCard::default() };
         assert!(build(&c, &ed(), false).is_err());
     }
 

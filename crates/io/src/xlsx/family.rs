@@ -322,17 +322,21 @@ fn to_cell(c: &FamilyCol, v: f64, k: f64) -> f64 {
     }
 }
 
-/// Writes the sheet of one family; every element of the table gets a row.
+/// Writes the sheet of one family: a row for every element of the table, or for those in `only`.
 pub(crate) fn write_sheet(
     wb: &mut Workbook,
     model: &Model,
     fam: &FamilySheet,
     u: Units,
     kept: &super::extra::Kept,
+    only: Option<&HashSet<i64>>,
 ) -> Result<(), String> {
     super::export::gate_sheet()?;
     super::cellsafe::enter(fam.sheet);
-    let base = base_rows(model, fam.table)?;
+    let mut base = base_rows(model, fam.table)?;
+    if let Some(ids) = only {
+        base.rows.retain(|r| ids.contains(&r.0));
+    }
     let ws = wb.add_worksheet();
     ws.set_name(fam.sheet).map_err(err)?;
     // rows the user keeps above the header stay there; the table starts below them

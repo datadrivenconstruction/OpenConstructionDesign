@@ -467,5 +467,8 @@
 "versions.why.no_file": "4c969e3b",
 "versions.why.opened_read_only": "dd60eab1",
 "versions.why.read_only": "df5e5dad",
-"versions.why.unsaved": "1094722b"
+"versions.why.unsaved": "1094722b",
+"xlsx_scope.cat_grids": "e2628331",
+"xlsx_scope.cat_roofs": "e2036ff8",
+"xlsx_scope.cat_stairs": "801d7859"
 }

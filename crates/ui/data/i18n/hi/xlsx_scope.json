@@ -5,16 +5,19 @@
  "xlsx_scope.base_level": "सक्रिय लेवल",
  "xlsx_scope.base_selection": "चयन",
  "xlsx_scope.categories": "श्रेणियां",
+ "xlsx_scope.all": "सभी",
+ "xlsx_scope.none": "कोई नहीं",
  "xlsx_scope.cat_walls": "दीवारें",
  "xlsx_scope.cat_openings": "दरवाज़े",
  "xlsx_scope.cat_rooms": "कमरे",
  "xlsx_scope.cat_slabs": "स्लैब",
  "xlsx_scope.cat_curtains": "कर्टेन वॉल",
+ "xlsx_scope.cat_roofs": "छतें",
+ "xlsx_scope.cat_stairs": "सीढ़ियाँ",
+ "xlsx_scope.cat_grids": "ग्रिड",
  "xlsx_scope.nothing_selected": "कुछ नहीं चुना गया: पहले तत्व चुनें या कोई और दायरा चुनें।",
  "xlsx_scope.no_categories": "कम से कम एक श्रेणी चुनें।",
  "xlsx_scope.no_level": "सक्रिय लेवल नहीं मिला।",
  "xlsx_scope.export": "निर्यात",
- "xlsx_scope.preview_scope": "निर्यात किया गया दायरा: {scope}। इसके बाहर के तत्व कभी नहीं बदले या हटाए जाते।",
- "xlsx_scope.all": "सभी",
- "xlsx_scope.none": "कोई नहीं"
+ "xlsx_scope.preview_scope": "निर्यात किया गया दायरा: {scope}। इसके बाहर के तत्व कभी नहीं बदले या हटाए जाते।"
 }

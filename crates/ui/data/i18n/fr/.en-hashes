@@ -4886,5 +4886,8 @@
 "xl.msg.dimension_x_loses_x_x_and_keeps_its_last_shape": "fd060b0b",
 "xl.msg.tag_x_is_removed_with_x_x": "7e9f4bf3",
 "xlsx_scope.all": "9a9877c8",
+"xlsx_scope.cat_grids": "e2628331",
+"xlsx_scope.cat_roofs": "e2036ff8",
+"xlsx_scope.cat_stairs": "801d7859",
 "xlsx_scope.none": "44cde2d9"
 }

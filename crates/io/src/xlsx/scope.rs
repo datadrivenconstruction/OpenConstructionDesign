@@ -8,6 +8,10 @@ use std::collections::HashSet;
 
 use ddc_model::Model;
 
+/// Family sheets the scope filters (the roofs sheet has its name in `super`).
+pub(crate) const STAIRS: &str = "Stairs";
+pub(crate) const GRIDS: &str = "Grids";
+
 /// A category sheet the scope can pick.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cat {
@@ -16,6 +20,9 @@ pub enum Cat {
     Rooms,
     Slabs,
     Curtains,
+    Roofs,
+    Stairs,
+    Grids,
 }
 
 /// Selected element ids per category.
@@ -26,6 +33,9 @@ pub struct Selected {
     pub rooms: Vec<i64>,
     pub slabs: Vec<i64>,
     pub curtains: Vec<i64>,
+    pub roofs: Vec<i64>,
+    pub stairs: Vec<i64>,
+    pub grids: Vec<i64>,
 }
 
 /// Filters combine: an element is exported when it passes every filter that is set.
@@ -46,13 +56,24 @@ impl Cat {
             Cat::Rooms => "rooms",
             Cat::Slabs => "slabs",
             Cat::Curtains => "curtains",
+            Cat::Roofs => "roofs",
+            Cat::Stairs => "stairs",
+            Cat::Grids => "grids",
         }
     }
 
     fn from_code(c: &str) -> Option<Cat> {
-        [Cat::Walls, Cat::Openings, Cat::Rooms, Cat::Slabs, Cat::Curtains]
-            .into_iter()
-            .find(|k| k.code() == c)
+        let all = [
+            Cat::Walls,
+            Cat::Openings,
+            Cat::Rooms,
+            Cat::Slabs,
+            Cat::Curtains,
+            Cat::Roofs,
+            Cat::Stairs,
+            Cat::Grids,
+        ];
+        all.into_iter().find(|k| k.code() == c)
     }
 }
 
@@ -73,7 +94,24 @@ impl Selected {
             rooms: all("room")?,
             slabs: all("slab")?,
             curtains: all("curtain_wall")?,
+            roofs: all("roof")?,
+            stairs: all("stair")?,
+            grids: all("grid")?,
         })
+    }
+
+    /// The ids a book's baseline lists.
+    pub(crate) fn of_base(b: &super::baseline::Base) -> Selected {
+        Selected {
+            walls: b.ids(super::WALLS),
+            openings: b.ids(super::OPENINGS),
+            rooms: b.ids(super::ROOMS),
+            slabs: b.ids(super::SLABS),
+            curtains: b.ids(super::CURTAINS),
+            roofs: b.ids(super::ROOFS),
+            stairs: b.ids(STAIRS),
+            grids: b.ids(GRIDS),
+        }
     }
 
     /// Adds the ids present in `after` but not in `before` (what an Apply created).
@@ -91,6 +129,9 @@ impl Selected {
         add(&mut self.rooms, &before.rooms, &after.rooms);
         add(&mut self.slabs, &before.slabs, &after.slabs);
         add(&mut self.curtains, &before.curtains, &after.curtains);
+        add(&mut self.roofs, &before.roofs, &after.roofs);
+        add(&mut self.stairs, &before.stairs, &after.stairs);
+        add(&mut self.grids, &before.grids, &after.grids);
     }
 }
 
@@ -174,7 +215,10 @@ pub fn rows_outside(model: &Model, scope: Option<&Scope>, old: &Selected) -> Res
         + n(&old.openings, &a.openings)
         + n(&old.rooms, &a.rooms)
         + n(&old.slabs, &a.slabs)
-        + n(&old.curtains, &a.curtains))
+        + n(&old.curtains, &a.curtains)
+        + n(&old.roofs, &a.roofs)
+        + n(&old.stairs, &a.stairs)
+        + n(&old.grids, &a.grids))
 }
 
 /// Ids allowed per category; None = every element.
@@ -185,7 +229,28 @@ pub(crate) struct Allowed {
     pub rooms: Option<HashSet<i64>>,
     pub slabs: Option<HashSet<i64>>,
     pub curtains: Option<HashSet<i64>>,
+    pub roofs: Option<HashSet<i64>>,
+    pub stairs: Option<HashSet<i64>>,
+    pub grids: Option<HashSet<i64>>,
 }
+
+impl Allowed {
+    /// The scope of a family sheet; None = every element of `table`.
+    pub fn family(&self, table: &str) -> Option<&HashSet<i64>> {
+        match table {
+            "roof" => self.roofs.as_ref(),
+            "stair" => self.stairs.as_ref(),
+            "grid" => self.grids.as_ref(),
+            _ => None,
+        }
+    }
+}
+
+/// Grid lines that reach the level; an open end reaches every level.
+const GRIDS_ON_LEVEL: &str = "SELECT g.id FROM grid g JOIN level l ON l.id=?1 \
+     LEFT JOIN level b ON b.id=g.base_level LEFT JOIN level t ON t.id=g.top_level \
+     WHERE (b.id IS NULL OR b.elevation<=l.elevation+1e-6) \
+     AND (t.id IS NULL OR t.elevation>=l.elevation-1e-6)";
 
 fn ids_of(model: &Model, sql: &str, level: i64) -> Result<HashSet<i64>, String> {
     let mut st = model.sql().prepare(sql).map_err(|e| e.to_string())?;
@@ -220,6 +285,9 @@ pub(crate) fn resolve(model: &Model, sc: &Scope) -> Result<Allowed, String> {
             &mut a.curtains,
             ids_of(model, "SELECT id FROM curtain_wall WHERE level=?1", lv)?,
         );
+        narrow(&mut a.roofs, ids_of(model, "SELECT id FROM roof WHERE level=?1", lv)?);
+        narrow(&mut a.stairs, ids_of(model, "SELECT id FROM stair WHERE level=?1", lv)?);
+        narrow(&mut a.grids, ids_of(model, GRIDS_ON_LEVEL, lv)?);
     }
     if let Some(s) = &sc.selected {
         let set = |v: &[i64]| v.iter().copied().collect::<HashSet<_>>();
@@ -228,6 +296,9 @@ pub(crate) fn resolve(model: &Model, sc: &Scope) -> Result<Allowed, String> {
         narrow(&mut a.rooms, set(&s.rooms));
         narrow(&mut a.slabs, set(&s.slabs));
         narrow(&mut a.curtains, set(&s.curtains));
+        narrow(&mut a.roofs, set(&s.roofs));
+        narrow(&mut a.stairs, set(&s.stairs));
+        narrow(&mut a.grids, set(&s.grids));
     }
     if let Some(cats) = &sc.cats {
         let none = |c: Cat, slot: &mut Option<HashSet<i64>>| {
@@ -240,6 +311,9 @@ pub(crate) fn resolve(model: &Model, sc: &Scope) -> Result<Allowed, String> {
         none(Cat::Rooms, &mut a.rooms);
         none(Cat::Slabs, &mut a.slabs);
         none(Cat::Curtains, &mut a.curtains);
+        none(Cat::Roofs, &mut a.roofs);
+        none(Cat::Stairs, &mut a.stairs);
+        none(Cat::Grids, &mut a.grids);
     }
     Ok(a)
 }

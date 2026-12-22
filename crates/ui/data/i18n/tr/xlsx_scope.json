@@ -5,16 +5,19 @@
  "xlsx_scope.base_level": "Etkin kat",
  "xlsx_scope.base_selection": "Seçim",
  "xlsx_scope.categories": "Kategoriler",
+ "xlsx_scope.all": "Tümü",
+ "xlsx_scope.none": "Hiçbiri",
  "xlsx_scope.cat_walls": "duvarlar",
  "xlsx_scope.cat_openings": "kapılar",
  "xlsx_scope.cat_rooms": "odalar",
  "xlsx_scope.cat_slabs": "döşemeler",
  "xlsx_scope.cat_curtains": "perde duvarlar",
+ "xlsx_scope.cat_roofs": "çatılar",
+ "xlsx_scope.cat_stairs": "merdivenler",
+ "xlsx_scope.cat_grids": "gridler",
  "xlsx_scope.nothing_selected": "Hiçbir şey seçili değil: önce öğeleri seçin veya başka bir kapsam seçin.",
  "xlsx_scope.no_categories": "En az bir kategori işaretleyin.",
  "xlsx_scope.no_level": "Etkin kat bulunamadı.",
  "xlsx_scope.export": "Dışa aktar",
- "xlsx_scope.preview_scope": "Dışa aktarılan kapsam: {scope}. Kapsam dışındaki öğeler asla değiştirilmez veya silinmez.",
- "xlsx_scope.all": "Tümü",
- "xlsx_scope.none": "Hiçbiri"
+ "xlsx_scope.preview_scope": "Dışa aktarılan kapsam: {scope}. Kapsam dışındaki öğeler asla değiştirilmez veya silinmez."
 }

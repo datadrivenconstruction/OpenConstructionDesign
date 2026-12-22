@@ -5,16 +5,19 @@
  "xlsx_scope.base_level": "Ενεργό επίπεδο",
  "xlsx_scope.base_selection": "Επιλογή",
  "xlsx_scope.categories": "Κατηγορίες",
+ "xlsx_scope.all": "Όλα",
+ "xlsx_scope.none": "Κανένα",
  "xlsx_scope.cat_walls": "τοίχοι",
  "xlsx_scope.cat_openings": "πόρτες",
  "xlsx_scope.cat_rooms": "χώροι",
  "xlsx_scope.cat_slabs": "πλάκες",
  "xlsx_scope.cat_curtains": "κουρτινοτοίχοι",
+ "xlsx_scope.cat_roofs": "στέγες",
+ "xlsx_scope.cat_stairs": "σκάλες",
+ "xlsx_scope.cat_grids": "κάνναβοι",
  "xlsx_scope.nothing_selected": "Δεν υπάρχει επιλογή: επιλέξτε πρώτα στοιχεία ή διαλέξτε άλλο εύρος.",
  "xlsx_scope.no_categories": "Επιλέξτε τουλάχιστον μία κατηγορία.",
  "xlsx_scope.no_level": "Το ενεργό επίπεδο δεν βρέθηκε.",
  "xlsx_scope.export": "Εξαγωγή",
- "xlsx_scope.preview_scope": "Εύρος εξαγωγής: {scope}. Τα στοιχεία εκτός εύρους δεν αλλάζουν και δεν διαγράφονται ποτέ.",
- "xlsx_scope.all": "Όλα",
- "xlsx_scope.none": "Κανένα"
+ "xlsx_scope.preview_scope": "Εύρος εξαγωγής: {scope}. Τα στοιχεία εκτός εύρους δεν αλλάζουν και δεν διαγράφονται ποτέ."
 }

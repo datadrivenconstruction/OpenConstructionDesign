@@ -724,7 +724,7 @@ pub fn export_xlsx_hooked(
         sheet(&mut wb, ps.sheet, ps.cols, rows, u, &px)?;
     }
     for fam in fams {
-        super::family::write_sheet(&mut wb, model, fam, u, &kept)?;
+        super::family::write_sheet(&mut wb, model, fam, u, &kept, allowed.family(fam.table))?;
     }
     // Walls: area = plan footprint of all layers; openings: width x height; rooms: floor area.
     let summary = query(model, SUMMARY_SQL, 6)?;

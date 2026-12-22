@@ -233,5 +233,8 @@
 "unit_fmt.unit.m": "7eb19209",
 "unit_fmt.unit.t": "85969618",
 "ux_library.part_filter": "0e82a29c",
-"v3d.box.handle.tip": "e1e8ff6a"
+"v3d.box.handle.tip": "e1e8ff6a",
+"xlsx_scope.cat_grids": "e2628331",
+"xlsx_scope.cat_roofs": "e2036ff8",
+"xlsx_scope.cat_stairs": "801d7859"
 }
