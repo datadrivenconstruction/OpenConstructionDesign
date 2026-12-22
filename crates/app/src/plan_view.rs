@@ -270,6 +270,11 @@ impl PlanView {
     }
 
     /// Pixel of a model point when the plan fills `rect` at the current centre and scale.
+    /// Whether the menu of a tag or a dimension is open.
+    pub(crate) fn ann_menu_open(&self) -> bool {
+        self.ann_menu.is_some()
+    }
+
     /// Where a model point sits on screen in the last frame (scripted shots click through it).
     pub fn screen_of(&self, p: V2) -> Option<Pos2> {
         self.frame.map(|(r, _)| self.screen_at(r, p))
