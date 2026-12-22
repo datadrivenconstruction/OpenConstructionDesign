@@ -101,12 +101,13 @@ pub fn elevation_bad(u: Units, ru: bool) -> String {
 /// Elevations closer than this are one height.
 const SAME_M: f64 = 0.001;
 
-/// The level a storey height is measured to: the next one above an existing level, the one below
-/// a new level.
+/// The level a storey height is measured to: the one below a new level; for an existing level the
+/// next one above its old and new elevation, the first that a typed height moves.
 pub fn storey_base(levels: &[(i64, String, f64)], id: Option<i64>, z: f64) -> Option<(String, f64)> {
     let others = levels.iter().filter(|l| Some(l.0) != id);
+    let floor = levels.iter().find(|l| Some(l.0) == id).map_or(z, |l| l.2.max(z));
     let l = match id {
-        Some(_) => others.filter(|l| l.2 > z + SAME_M).min_by(|a, b| a.2.total_cmp(&b.2)),
+        Some(_) => others.filter(|l| l.2 > floor + SAME_M).min_by(|a, b| a.2.total_cmp(&b.2)),
         None => others.filter(|l| l.2 < z - SAME_M).max_by(|a, b| a.2.total_cmp(&b.2)),
     }?;
     Some((l.1.clone(), l.2))
@@ -601,6 +602,25 @@ mod tests {
         d.sync(&ed.levels(), u, loc.mark, Typed::Elevation);
         assert!(d.commit(&mut ed, u, loc));
         assert_eq!(z(&ed), [-2500, 0, 3000, 6500]);
+    }
+
+    #[test]
+    fn a_lowered_level_with_a_height_leaves_the_levels_it_passes() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.try_add_level("Second", 3.0).unwrap();
+        ed.try_add_level("Third", 6.0).unwrap();
+        ed.try_add_level("Fourth", 9.0).unwrap();
+        let third = ed.levels().into_iter().find(|l| l.1 == "Third").unwrap().0;
+        let z = |ed: &Editor, name: &str| {
+            let l = ed.levels().into_iter().find(|l| l.1 == name).unwrap();
+            (l.2 * 1000.0).round() as i64
+        };
+        // from 6 m to 1 m, under the second level at 3 m; the window names the level that moves
+        assert_eq!(storey_base(&ed.levels(), Some(third), 1.0), Some(("Fourth".to_string(), 9.0)));
+        ed.try_edit_storey(third, "Third", 1.0, 4.0).unwrap();
+        assert_eq!((z(&ed, "Second"), z(&ed, "Third"), z(&ed, "Fourth")), (3000, 1000, 5000));
+        ed.undo();
+        assert_eq!((z(&ed, "Second"), z(&ed, "Third"), z(&ed, "Fourth")), (3000, 6000, 9000), "one undo step");
     }
 
     fn key_ev(key: egui::Key, pressed: bool) -> egui::Event {

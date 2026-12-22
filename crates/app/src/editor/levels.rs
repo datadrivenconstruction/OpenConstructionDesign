@@ -286,14 +286,16 @@ impl Editor {
     }
 
     /// As `try_edit_level`, and the next level above comes to stand `height` over the new
-    /// elevation: every level above moves by the same amount, all in one undo step.
+    /// elevation: every level that stood above moves by the same amount, all in one undo step.
     pub fn try_edit_storey(&mut self, id: i64, name: &str, elevation: f64, height: f64) -> Result<(), String> {
         let name = name.trim().to_string();
         if name.is_empty() || !elevation.is_finite() || !height.is_finite() {
             return Err(crate::tr("level.need_name", &[]));
         }
-        let mut above: Vec<(i64, String, f64)> =
-            self.levels().into_iter().filter(|l| l.0 != id && l.2 > elevation + 0.001).collect();
+        let all = self.levels();
+        // levels below the old elevation stay, also when this one is lowered past them
+        let floor = all.iter().find(|l| l.0 == id).map_or(elevation, |l| l.2.max(elevation)) + 0.001;
+        let mut above: Vec<(i64, String, f64)> = all.into_iter().filter(|l| l.0 != id && l.2 > floor).collect();
         let Some(next) = above.iter().map(|l| l.2).reduce(f64::min) else {
             return self.try_edit_level(id, &name, elevation);
         };
