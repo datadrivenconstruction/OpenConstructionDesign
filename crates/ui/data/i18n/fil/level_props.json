@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Elevasyon"
+ "level_props.level.elevation": "Elevasyon",
+ "level_props.level.storey": "Taas ng palapag",
+ "level_props.level.storey_up": "Hanggang {name}. Gagalaw nang parehong sukat ang mga level sa itaas.",
+ "level_props.level.storey_down": "Sinukat mula sa {name}, ang level sa ibaba.",
+ "level_props.level.storey_none": "Walang ibang level na masusukatan.",
+ "level_props.level.storey_bad": "Maglagay ng taas na higit sa 0, halimbawa {ex}."
 }

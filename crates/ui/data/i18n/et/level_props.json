@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Kõrgus"
+ "level_props.level.elevation": "Kõrgus",
+ "level_props.level.storey": "Korruse kõrgus",
+ "level_props.level.storey_up": "Kuni tasemeni {name}. Kõrgemad tasemed nihkuvad sama palju.",
+ "level_props.level.storey_down": "Mõõdetud alumisest tasemest {name}.",
+ "level_props.level.storey_none": "Pole teist taset, milleni mõõta.",
+ "level_props.level.storey_bad": "Sisestage nullist suurem kõrgus, näiteks {ex}."
 }

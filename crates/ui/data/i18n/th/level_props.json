@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "รูปด้าน"
+ "level_props.level.elevation": "รูปด้าน",
+ "level_props.level.storey": "ความสูงของชั้น",
+ "level_props.level.storey_up": "ถึง {name} ระดับที่อยู่เหนือขึ้นไปจะเลื่อนเท่ากัน",
+ "level_props.level.storey_down": "วัดจาก {name} ซึ่งเป็นระดับด้านล่าง",
+ "level_props.level.storey_none": "ไม่มีระดับอื่นให้วัดถึง",
+ "level_props.level.storey_bad": "ป้อนความสูงที่มากกว่า 0 เช่น {ex}"
 }

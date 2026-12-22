@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "ایلیویشن"
+ "level_props.level.elevation": "ایلیویشن",
+ "level_props.level.storey": "منزل کی اونچائی",
+ "level_props.level.storey_up": "{name} تک۔ اوپر کے لیول اتنے ہی فاصلے سے سرکتے ہیں۔",
+ "level_props.level.storey_down": "نیچے کے لیول {name} سے ناپی گئی۔",
+ "level_props.level.storey_none": "ناپنے کے لیے کوئی اور لیول نہیں ہے۔",
+ "level_props.level.storey_bad": "0 سے زیادہ اونچائی درج کریں، مثلاً {ex}۔"
 }

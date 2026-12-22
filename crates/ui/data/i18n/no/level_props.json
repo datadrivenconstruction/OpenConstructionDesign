@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Kote"
+ "level_props.level.elevation": "Kote",
+ "level_props.level.storey": "Etasjehøyde",
+ "level_props.level.storey_up": "Opp til {name}. Etasjene over flyttes like mye.",
+ "level_props.level.storey_down": "Målt fra {name}, etasjen under.",
+ "level_props.level.storey_none": "Det finnes ingen annen etasje å måle til.",
+ "level_props.level.storey_bad": "Angi en høyde over 0, for eksempel {ex}."
 }

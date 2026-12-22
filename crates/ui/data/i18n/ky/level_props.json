@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Бийиктик"
+ "level_props.level.elevation": "Бийиктик",
+ "level_props.level.storey": "Кабаттын бийиктиги",
+ "level_props.level.storey_up": "{name} деңгээлине чейин. Жогорку деңгээлдер ошол эле өлчөмгө жылат.",
+ "level_props.level.storey_down": "Төмөнкү {name} деңгээлинен өлчөнөт.",
+ "level_props.level.storey_none": "Өлчөй турган башка деңгээл жок.",
+ "level_props.level.storey_bad": "0дөн чоң бийиктик киргизиңиз, мисалы {ex}."
 }

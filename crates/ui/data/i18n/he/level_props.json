@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "חזית"
+ "level_props.level.elevation": "חזית",
+ "level_props.level.storey": "גובה קומה",
+ "level_props.level.storey_up": "עד {name}. המפלסים שמעליו זזים באותו שיעור.",
+ "level_props.level.storey_down": "נמדד מ-{name}, המפלס שמתחת.",
+ "level_props.level.storey_none": "אין מפלס אחר למדוד אליו.",
+ "level_props.level.storey_bad": "הזן גובה גדול מ-0, לדוגמה {ex}."
 }

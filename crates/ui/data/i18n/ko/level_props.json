@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "입면"
+ "level_props.level.elevation": "입면",
+ "level_props.level.storey": "층 높이",
+ "level_props.level.storey_up": "{name}까지입니다. 위 레벨도 같은 양만큼 이동합니다.",
+ "level_props.level.storey_down": "아래 레벨 {name}부터의 높이입니다.",
+ "level_props.level.storey_none": "기준으로 삼을 다른 레벨이 없습니다.",
+ "level_props.level.storey_bad": "0보다 큰 높이를 입력하세요. 예: {ex}."
 }

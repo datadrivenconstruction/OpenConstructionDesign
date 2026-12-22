@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Korkeus"
+ "level_props.level.elevation": "Korkeus",
+ "level_props.level.storey": "Kerroskorkeus",
+ "level_props.level.storey_up": "Tasoon {name} asti. Ylemmät tasot siirtyvät saman verran.",
+ "level_props.level.storey_down": "Mitattu alemmasta tasosta {name}.",
+ "level_props.level.storey_none": "Ei toista tasoa, johon mitata.",
+ "level_props.level.storey_bad": "Anna nollaa suurempi korkeus, esimerkiksi {ex}."
 }

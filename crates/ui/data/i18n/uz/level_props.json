@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Balandlik"
+ "level_props.level.elevation": "Balandlik",
+ "level_props.level.storey": "Qavat balandligi",
+ "level_props.level.storey_up": "{name} sathigacha. Yuqoridagi sathlar xuddi shu miqdorga suriladi.",
+ "level_props.level.storey_down": "Pastdagi {name} sathidan o'lchanadi.",
+ "level_props.level.storey_none": "O'lchash uchun boshqa sath yo'q.",
+ "level_props.level.storey_bad": "0 dan katta balandlik kiriting, masalan {ex}."
 }

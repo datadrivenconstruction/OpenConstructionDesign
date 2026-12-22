@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Cota"
+ "level_props.level.elevation": "Cota",
+ "level_props.level.storey": "Altura do pavimento",
+ "level_props.level.storey_up": "Até {name}. Os níveis acima se deslocam na mesma medida.",
+ "level_props.level.storey_down": "Medida a partir de {name}, o nível abaixo.",
+ "level_props.level.storey_none": "Não há outro nível até o qual medir.",
+ "level_props.level.storey_bad": "Digite uma altura maior que 0, por exemplo {ex}."
 }

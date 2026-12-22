@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Өндөр"
+ "level_props.level.elevation": "Өндөр",
+ "level_props.level.storey": "Давхрын өндөр",
+ "level_props.level.storey_up": "{name} хүртэл. Дээрх түвшнүүд мөн адил хэмжээгээр шилжинэ.",
+ "level_props.level.storey_down": "Доорх {name} түвшнээс хэмжсэн.",
+ "level_props.level.storey_none": "Хэмжих өөр түвшин алга.",
+ "level_props.level.storey_bad": "0-ээс их өндөр оруулна уу, жишээ нь {ex}."
 }

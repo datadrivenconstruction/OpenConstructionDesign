@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Homlokzat"
+ "level_props.level.elevation": "Homlokzat",
+ "level_props.level.storey": "Szintmagasság",
+ "level_props.level.storey_up": "{name} szintig. A felette lévő szintek ugyanennyivel mozdulnak el.",
+ "level_props.level.storey_down": "Az alatta lévő {name} szinttől mérve.",
+ "level_props.level.storey_none": "Nincs másik szint, ameddig mérni lehetne.",
+ "level_props.level.storey_bad": "Adjon meg 0-nál nagyobb magasságot, például {ex}."
 }

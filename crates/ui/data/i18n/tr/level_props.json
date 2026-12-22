@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Kot"
+ "level_props.level.elevation": "Kot",
+ "level_props.level.storey": "Kat yüksekliği",
+ "level_props.level.storey_up": "{name} katına kadar. Üstteki katlar aynı miktarda kayar.",
+ "level_props.level.storey_down": "Alttaki {name} katından ölçülür.",
+ "level_props.level.storey_none": "Ölçülecek başka kat yok.",
+ "level_props.level.storey_bad": "0'dan büyük bir yükseklik girin, örneğin {ex}."
 }

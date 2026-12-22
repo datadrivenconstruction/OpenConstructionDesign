@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Kote"
+ "level_props.level.elevation": "Kote",
+ "level_props.level.storey": "Etagehøjde",
+ "level_props.level.storey_up": "Op til {name}. Etagerne ovenover flyttes lige så meget.",
+ "level_props.level.storey_down": "Målt fra {name}, etagen nedenunder.",
+ "level_props.level.storey_none": "Der er ingen anden etage at måle til.",
+ "level_props.level.storey_bad": "Angiv en højde over 0, for eksempel {ex}."
 }

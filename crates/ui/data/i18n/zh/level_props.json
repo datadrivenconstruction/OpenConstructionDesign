@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "立面"
+ "level_props.level.elevation": "立面",
+ "level_props.level.storey": "层高",
+ "level_props.level.storey_up": "到 {name}。上方标高随之移动相同距离。",
+ "level_props.level.storey_down": "从下方标高 {name} 量起。",
+ "level_props.level.storey_none": "没有其他标高可供量取。",
+ "level_props.level.storey_bad": "请输入大于 0 的高度，例如 {ex}。"
 }

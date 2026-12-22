@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! "Level" window: create and edit (name, elevation in project units).
+//! "Level" window: create and edit (name, elevation and storey height in project units).
 use super::EditorApp;
 use crate::editor::Editor;
 use crate::ui_kit as kit;
@@ -12,10 +12,17 @@ use ddc_ui::widgets::TextField;
 const FAR_M: f64 = 1000.0;
 
 /// Dialog state; `err` is a model refusal shown inline while the typed text stays.
+#[derive(Default)]
 pub struct LevelEdit {
     pub id: Option<i64>,
     pub name: String,
     pub z: String,
+    /// Storey height text: an existing level up to the next one, a new level from the one below.
+    pub h: String,
+    /// The person typed `h`; otherwise it follows the elevation.
+    pub h_typed: bool,
+    /// The neighbour `h` is measured to.
+    pub base: Option<(String, f64)>,
     pub err: Option<String>,
 }
 
@@ -94,6 +101,31 @@ pub fn elevation_bad(u: Units, ru: bool) -> String {
 /// Elevations closer than this are one height.
 const SAME_M: f64 = 0.001;
 
+/// The level a storey height is measured to: the next one above an existing level, the one below
+/// a new level.
+pub fn storey_base(levels: &[(i64, String, f64)], id: Option<i64>, z: f64) -> Option<(String, f64)> {
+    let others = levels.iter().filter(|l| Some(l.0) != id);
+    let l = match id {
+        Some(_) => others.filter(|l| l.2 > z + SAME_M).min_by(|a, b| a.2.total_cmp(&b.2)),
+        None => others.filter(|l| l.2 < z - SAME_M).max_by(|a, b| a.2.total_cmp(&b.2)),
+    }?;
+    Some((l.1.clone(), l.2))
+}
+
+/// Storey height text in project units to metres; None unless it is a length above zero.
+pub fn parse_storey(s: &str, u: Units, mark: units::DecimalMark) -> Option<f64> {
+    parse_elevation_lang(s, u, mark).filter(|h| *h > SAME_M)
+}
+
+/// "Not a height" hint with an example in project units.
+pub fn storey_bad(u: Units, ru: bool) -> String {
+    let ex = match u {
+        Units::Metric => format_elevation(3.0, u),
+        Units::Imperial => format_elevation(10.0 * units::FOOT, u),
+    };
+    crate::tr_lang(ru, "level_props.level.storey_bad", &[("ex", ex.as_str())])
+}
+
 /// Non-blocking hint: very far elevation, another level at that height, or the level jumping
 /// over a neighbour.
 pub fn level_warning(levels: &[(i64, String, f64)], id: Option<i64>, z: f64) -> Option<LevelWarn> {
@@ -124,7 +156,50 @@ pub fn warning_text(w: &LevelWarn, z: f64, u: Units, ru: bool) -> String {
     }
 }
 
+/// Field the person changed this frame.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Typed {
+    Nothing,
+    Elevation,
+    Storey,
+}
+
 impl LevelEdit {
+    /// Keeps the elevation and the storey height in step: the elevation gives the height; the
+    /// height of a new level gives its elevation, that of an existing level waits for Save.
+    pub fn sync(&mut self, levels: &[(i64, String, f64)], u: Units, mark: units::DecimalMark, typed: Typed) {
+        match typed {
+            Typed::Storey => {
+                self.h_typed = true;
+                if let (None, Some(h), Some((_, below))) = (self.id, parse_storey(&self.h, u, mark), &self.base) {
+                    self.z = format_elevation(below + h, u);
+                }
+            }
+            // the new level was moved by its elevation: the height follows again
+            Typed::Elevation if self.id.is_none() => self.h_typed = false,
+            _ => {}
+        }
+        let z = parse_elevation_lang(&self.z, u, mark);
+        // while the height of a new level is typed, its level below stays the same one
+        if self.id.is_some() || !self.h_typed {
+            self.base = z.and_then(|z| storey_base(levels, self.id, z));
+        }
+        if self.base.is_none() {
+            self.h_typed = false;
+        }
+        if !self.h_typed {
+            self.h = match (&self.base, z) {
+                (Some((_, b)), Some(z)) => format_elevation((b - z).abs(), u),
+                _ => String::new(),
+            };
+        }
+    }
+
+    /// The typed storey height is no length above zero.
+    fn storey_wrong(&self, u: Units, mark: units::DecimalMark) -> bool {
+        self.h_typed && parse_storey(&self.h, u, mark).is_none()
+    }
+
     /// Apply in one undo step. On refusal the typed text is kept and `err` is set.
     pub fn commit(&mut self, ed: &mut Editor, u: Units, loc: Loc) -> bool {
         let old = self.id.and_then(|id| ed.levels().into_iter().find(|l| l.0 == id));
@@ -137,8 +212,16 @@ impl LevelEdit {
             self.err = Some(elevation_bad(u, loc.ru));
             return false;
         };
+        if self.storey_wrong(u, loc.mark) {
+            self.err = Some(storey_bad(u, loc.ru));
+            return false;
+        }
+        let storey = parse_storey(&self.h, u, loc.mark).filter(|_| self.h_typed);
         let r = match self.id {
-            Some(id) => ed.try_edit_level(id, &self.name, z),
+            Some(id) => match storey {
+                Some(h) => ed.try_edit_storey(id, &self.name, z, h),
+                None => ed.try_edit_level(id, &self.name, z),
+            },
             None => ed.try_add_level(&self.name, z).map(drop),
         };
         match r {
@@ -172,9 +255,10 @@ pub fn level_form(
 ) -> FormOut {
     let th = ddc_ui::theme::of(ui.ctx());
     let ru = loc.ru;
+    st.sync(levels, u, loc.mark, Typed::Nothing);
     let zv = parse_elevation_lang(&st.z, u, loc.mark);
     let warn = zv.and_then(|z| level_warning(levels, st.id, z).map(|w| warning_text(&w, z, u, ru)));
-    let before = (st.name.clone(), st.z.clone());
+    let before = (st.name.clone(), st.z.clone(), st.h.clone());
     let err = st.err.clone();
     let name_l = crate::tr_lang(ru, "dlg.level.name", &[]);
     let elev_l = crate::tr_lang(ru, "level_props.level.elevation", &[]);
@@ -200,6 +284,33 @@ pub fn level_form(
             r.response.on_hover_text(&bad);
         }
     });
+    ui.add_space(space::XS);
+    let storey_l = crate::tr_lang(ru, "level_props.level.storey", &[]);
+    let h_wrong = st.storey_wrong(u, loc.mark);
+    let h_bad = storey_bad(u, ru);
+    let h_tip = match &st.base {
+        Some(_) if h_wrong => h_bad.clone(),
+        Some((n, _)) if st.id.is_some() => crate::tr_lang(ru, "level_props.level.storey_up", &[("name", n.as_str())]),
+        Some((n, _)) => crate::tr_lang(ru, "level_props.level.storey_down", &[("name", n.as_str())]),
+        None => crate::tr_lang(ru, "level_props.level.storey_none", &[]),
+    };
+    kit::labeled_row_id(ui, &storey_l, |ui, lid| {
+        ui.add_enabled_ui(st.base.is_some(), |ui| {
+            let r = TextField::new(&mut st.h)
+                .id_salt("level_props.level.storey")
+                .labelled_by(lid, &storey_l)
+                .unit(&unit)
+                .right_aligned()
+                .error(h_wrong)
+                .error_text(&h_bad)
+                .show(ui, &th);
+            r.response.on_hover_text(&h_tip).on_disabled_hover_text(&h_tip);
+        });
+    });
+    // other levels will move: said beside the field, not only on hover
+    if st.id.is_some() && st.h_typed && !h_wrong {
+        ui.add(egui::Label::new(egui::RichText::new(&h_tip).color(th.sem().text_secondary)).wrap());
+    }
     if let Some(w) = &warn {
         kit::warn_note(ui, w.clone());
     }
@@ -212,6 +323,8 @@ pub fn level_form(
             Some(crate::tr_lang(ru, "dlg.level.name_empty", &[]))
         } else if zv.is_none() {
             Some(bad.clone())
+        } else if h_wrong {
+            Some(h_bad.clone())
         } else {
             None
         };
@@ -219,7 +332,12 @@ pub fn level_form(
         out.done = kit::primary_action(ui, label, why.as_deref());
         out.cancel = kit::cancel_button(ui, crate::tr_lang(ru, "dlg.cancel", &[])).clicked();
     });
-    if (st.name.as_str(), st.z.as_str()) != (before.0.as_str(), before.1.as_str()) {
+    if st.z != before.1 {
+        st.sync(levels, u, loc.mark, Typed::Elevation);
+    } else if st.h != before.2 {
+        st.sync(levels, u, loc.mark, Typed::Storey);
+    }
+    if (&st.name, &st.z, &st.h) != (&before.0, &before.1, &before.2) {
         st.err = None;
     }
     out
@@ -233,7 +351,7 @@ impl EditorApp {
             None => self.ed.next_level_defaults(),
         };
         let z = format_elevation(z, self.ed.tool.units);
-        self.level_edit = Some(LevelEdit { id, name, z, err: None });
+        self.level_edit = Some(LevelEdit { id, name, z, ..Default::default() });
     }
 
     pub(super) fn level_window(&mut self, ctx: &egui::Context) {
@@ -282,7 +400,7 @@ mod tests {
     use units::DecimalMark;
 
     fn dlg(id: Option<i64>, name: &str, z: &str) -> LevelEdit {
-        LevelEdit { id, name: name.into(), z: z.into(), err: None }
+        LevelEdit { id, name: name.into(), z: z.into(), ..Default::default() }
     }
 
     #[test]
@@ -416,6 +534,73 @@ mod tests {
         ed.undo();
         let back = ed.levels().into_iter().find(|l| l.0 == id).unwrap();
         assert_eq!((back.1.as_str(), back.2), ("Roof", 6.0));
+    }
+
+    #[test]
+    fn the_storey_height_of_a_new_level_sets_its_elevation() {
+        let ls = vec![(1, "L1".to_string(), 0.0), (2, "L2".to_string(), 3.0)];
+        let (u, mark) = (Units::Metric, DecimalMark::Point);
+        let mut d = dlg(None, "L3", "6000");
+        d.sync(&ls, u, mark, Typed::Nothing);
+        assert_eq!((d.h.as_str(), d.base.clone()), ("3000", Some(("L2".to_string(), 3.0))));
+        // digit by digit, as it is typed: always from the same level below
+        for (h, z) in [("0", "6000"), ("4", "3004"), ("42", "3042"), ("4200", "7200")] {
+            d.h = h.into();
+            d.sync(&ls, u, mark, Typed::Storey);
+            assert_eq!((d.h.as_str(), d.z.as_str()), (h, z));
+            d.sync(&ls, u, mark, Typed::Nothing);
+            assert_eq!(d.h, h, "the next frame keeps the typed text");
+        }
+        // the elevation gives the height back
+        d.z = "2500".into();
+        d.sync(&ls, u, mark, Typed::Elevation);
+        assert_eq!((d.h.as_str(), d.base.clone().unwrap().0.as_str()), ("2500", "L1"));
+        // nothing below: no height to give
+        d.z = "-3000".into();
+        d.sync(&ls, u, mark, Typed::Elevation);
+        assert!(d.base.is_none() && d.h.is_empty());
+    }
+
+    #[test]
+    fn a_storey_height_moves_the_levels_above_in_one_undo_step() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let first = ed.levels()[0].0;
+        ed.try_add_level("Second", 3.0).unwrap();
+        ed.try_add_level("Third", 6.5).unwrap();
+        ed.try_add_level("Cellar", -2.5).unwrap();
+        let at = |ed: &Editor| ed.levels().into_iter().map(|l| (l.1, (l.2 * 1000.0).round() as i64)).collect::<Vec<_>>();
+        let before = at(&ed);
+        let name = before.iter().find(|l| l.1 == 0).unwrap().0.clone();
+        let (u, loc) = (Units::Metric, Loc::of(false));
+        let mut d = dlg(Some(first), &name, "0");
+        d.sync(&ed.levels(), u, loc.mark, Typed::Nothing);
+        assert_eq!(d.h, "3000");
+        for bad in ["0", "-3000", "abc", ""] {
+            d.h = bad.into();
+            d.sync(&ed.levels(), u, loc.mark, Typed::Storey);
+            assert!(!d.commit(&mut ed, u, loc) && d.err.is_some(), "{bad}");
+            assert_eq!(at(&ed), before, "{bad}");
+        }
+        d.h = "4200".into();
+        d.sync(&ed.levels(), u, loc.mark, Typed::Storey);
+        assert!(d.commit(&mut ed, u, loc), "{:?}", d.err);
+        let z = |ed: &Editor| at(ed).into_iter().map(|l| l.1).collect::<Vec<_>>();
+        assert_eq!(z(&ed), [-2500, 0, 4200, 7700], "the levels above move, the cellar stays");
+        ed.undo();
+        assert_eq!(at(&ed), before, "one undo step");
+        ed.redo();
+        assert_eq!(z(&ed), [-2500, 0, 4200, 7700]);
+        // lower, with a new elevation of the level itself
+        let mut d = dlg(Some(first), &name, "500");
+        d.h = "2500".into();
+        d.sync(&ed.levels(), u, loc.mark, Typed::Storey);
+        assert!(d.commit(&mut ed, u, loc), "{:?}", d.err);
+        assert_eq!(z(&ed), [-2500, 500, 3000, 6500]);
+        // the elevation alone moves only its level, as before
+        let mut d = dlg(Some(first), &name, "0");
+        d.sync(&ed.levels(), u, loc.mark, Typed::Elevation);
+        assert!(d.commit(&mut ed, u, loc));
+        assert_eq!(z(&ed), [-2500, 0, 3000, 6500]);
     }
 
     fn key_ev(key: egui::Key, pressed: bool) -> egui::Event {

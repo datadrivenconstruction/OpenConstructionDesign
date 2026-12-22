@@ -285,6 +285,45 @@ impl Editor {
         self.edit_level_with(id, name, elevation, Self::reload)
     }
 
+    /// As `try_edit_level`, and the next level above comes to stand `height` over the new
+    /// elevation: every level above moves by the same amount, all in one undo step.
+    pub fn try_edit_storey(&mut self, id: i64, name: &str, elevation: f64, height: f64) -> Result<(), String> {
+        let name = name.trim().to_string();
+        if name.is_empty() || !elevation.is_finite() || !height.is_finite() {
+            return Err(crate::tr("level.need_name", &[]));
+        }
+        let mut above: Vec<(i64, String, f64)> =
+            self.levels().into_iter().filter(|l| l.0 != id && l.2 > elevation + 0.001).collect();
+        let Some(next) = above.iter().map(|l| l.2).reduce(f64::min) else {
+            return self.try_edit_level(id, &name, elevation);
+        };
+        let rise = elevation + height - next;
+        // the unmoved text of the field, rounded for display, is no move
+        if rise.abs() < 1e-4 {
+            return self.try_edit_level(id, &name, elevation);
+        }
+        self.level_name_free(Some(id), &name)?;
+        // the far end first, so no storey turns over on the way
+        above.sort_by(|a, b| if rise > 0.0 { b.2.total_cmp(&a.2) } else { a.2.total_cmp(&b.2) });
+        for l in &mut above {
+            l.2 = ((l.2 + rise) * 1e6).round() / 1e6;
+        }
+        let own = (id, name.clone(), elevation);
+        let moves = move |m: &mut Model| -> Result<(), Error> {
+            for (id, name, z) in std::iter::once(&own).chain(&above) {
+                m.update_level(*id, name, *z)?;
+            }
+            Ok(())
+        };
+        self.status = None;
+        self.run_op(super::OpFn(std::sync::Arc::new(moves)))
+            .map_err(|e| crate::tr("level.err_edit", &[("e", &e.to_string())]))?;
+        if self.status.is_none() {
+            self.status = Some(crate::tr("level.edited", &[("name", &name)]));
+        }
+        Ok(())
+    }
+
     /// The model is already changed: the command is recorded in undo even if the reload fails.
     fn edit_level_with(
         &mut self,

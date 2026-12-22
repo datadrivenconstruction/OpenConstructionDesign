@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Mặt đứng"
+ "level_props.level.elevation": "Mặt đứng",
+ "level_props.level.storey": "Chiều cao tầng",
+ "level_props.level.storey_up": "Đến {name}. Các cao độ phía trên dịch chuyển cùng một khoảng.",
+ "level_props.level.storey_down": "Đo từ {name}, cao độ bên dưới.",
+ "level_props.level.storey_none": "Không có cao độ nào khác để đo tới.",
+ "level_props.level.storey_bad": "Nhập chiều cao lớn hơn 0, ví dụ {ex}."
 }

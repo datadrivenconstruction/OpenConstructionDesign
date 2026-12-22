@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "立面"
+ "level_props.level.elevation": "立面",
+ "level_props.level.storey": "階高",
+ "level_props.level.storey_up": "{name} まで。上のレベルも同じ量だけ移動します。",
+ "level_props.level.storey_down": "下のレベル {name} からの寸法です。",
+ "level_props.level.storey_none": "寸法の基準になる他のレベルがありません。",
+ "level_props.level.storey_bad": "0 より大きい高さを入力してください（例: {ex}）。"
 }

@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Pročelje"
+ "level_props.level.elevation": "Pročelje",
+ "level_props.level.storey": "Visina etaže",
+ "level_props.level.storey_up": "Do {name}. Razine iznad pomiču se za isti iznos.",
+ "level_props.level.storey_down": "Mjereno od {name}, razine ispod.",
+ "level_props.level.storey_none": "Nema druge razine do koje bi se mjerilo.",
+ "level_props.level.storey_bad": "Unesite visinu veću od 0, na primjer {ex}."
 }

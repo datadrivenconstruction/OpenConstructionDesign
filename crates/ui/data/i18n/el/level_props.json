@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Υψομετρική θέση"
+ "level_props.level.elevation": "Υψομετρική θέση",
+ "level_props.level.storey": "Ύψος ορόφου",
+ "level_props.level.storey_up": "Έως {name}. Τα επίπεδα από πάνω μετακινούνται κατά το ίδιο μέγεθος.",
+ "level_props.level.storey_down": "Μετριέται από {name}, το επίπεδο από κάτω.",
+ "level_props.level.storey_none": "Δεν υπάρχει άλλο επίπεδο για τη μέτρηση.",
+ "level_props.level.storey_bad": "Δώστε ύψος μεγαλύτερο από 0, για παράδειγμα {ex}."
 }

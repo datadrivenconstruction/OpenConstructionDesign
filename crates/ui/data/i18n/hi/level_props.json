@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "एलिवेशन"
+ "level_props.level.elevation": "एलिवेशन",
+ "level_props.level.storey": "मंज़िल की ऊँचाई",
+ "level_props.level.storey_up": "{name} तक। ऊपर के लेवल उतनी ही दूरी खिसकते हैं।",
+ "level_props.level.storey_down": "नीचे के लेवल {name} से मापी गई।",
+ "level_props.level.storey_none": "मापने के लिए कोई और लेवल नहीं है।",
+ "level_props.level.storey_bad": "0 से अधिक ऊँचाई दर्ज करें, जैसे {ex}।"
 }
