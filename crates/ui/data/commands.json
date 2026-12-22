@@ -2300,7 +2300,7 @@
  },
  {
   "id": "data.check",
-  "icon": "check",
+  "icon": "model-check",
   "mnemonic": "CK",
   "shortcuts": [],
   "tab": "data",
