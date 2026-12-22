@@ -1,7 +1,7 @@
 {
  "api.cmd.room_loads": "Vypočítá tepelné a chladicí zatížení každé místnosti a zapíše je do místností",
  "cmd.mep.room_loads": "Zatížení místností",
- "cmd.mep.room_loads.desc": "Otevře okno, kde se tepelné a chladicí zatížení každé místnosti počítá z jejích stěn, oken, střechy, podlahy, vzduchu a osob. Nic se nevypočítá ani nezapíše, dokud nestisknete „Vypočítat zatížení místností“.",
+ "cmd.mep.room_loads.desc": "Vypočítá tepelné a chladicí zatížení každé místnosti z jejích stěn, oken, střechy, podlahy, vzduchu a osob a zapíše je jako parametry místnosti.",
  "room_loads.run": "Vypočítat zatížení místností",
  "room_loads.run_tip": "Vytápění a chlazení každé místnosti z geometrie modelu a těchto návrhových hodnot; jeden krok zpět",
  "room_loads.intro": "Zatížení se počítá ze skutečných stěn, oken a orientace každé místnosti a zapisuje do místností, aby je mohly zobrazit soupisy a štítky.",

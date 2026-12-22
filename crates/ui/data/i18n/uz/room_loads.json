@@ -1,7 +1,7 @@
 {
  "api.cmd.room_loads": "Har bir xonaning isitish va sovutish yukini hisoblab, uni xonalarga yozish",
  "cmd.mep.room_loads": "Xona yuklari",
- "cmd.mep.room_loads.desc": "Har bir xonaning isitish va sovutish yuki devorlari, derazalari, tomi, poli, havosi va odamlaridan hisoblanadigan oynani ochadi. “Xona yuklarini hisoblash” tugmasini bosmaguningizcha hech narsa hisoblanmaydi va yozilmaydi.",
+ "cmd.mep.room_loads.desc": "Har bir xonaning isitish va sovutish yukini devorlari, derazalari, tomi, poli, havosi va odamlaridan hisoblab, ularni xona parametrlari sifatida yozadi.",
  "room_loads.run": "Xona yuklarini hisoblash",
  "room_loads.run_tip": "Har bir xonaning isitish va sovutishi model geometriyasidan va shu loyiha qiymatlaridan; bitta qaytarish qadami",
  "room_loads.intro": "Yuklar har bir xonaning haqiqiy devorlari, derazalari va yo'nalishidan hisoblanadi hamda xonalarga yoziladi, shuning uchun jadvallar va belgilar ularni ko'rsata oladi.",

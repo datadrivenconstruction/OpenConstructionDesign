@@ -1,7 +1,7 @@
 {
  "api.cmd.room_loads": "Calcule les charges de chauffage et de climatisation de chaque pièce et les écrit dans les pièces",
  "cmd.mep.room_loads": "Charges des pièces",
- "cmd.mep.room_loads.desc": "Ouvre la fenêtre où les charges de chauffage et de climatisation de chaque pièce sont calculées à partir de ses murs, fenêtres, toiture, sol, air et occupants. Rien n’est calculé ni écrit tant que vous n’appuyez pas sur « Calculer les charges des pièces ».",
+ "cmd.mep.room_loads.desc": "Calcule les charges de chauffage et de climatisation de chaque pièce à partir de ses murs, fenêtres, toiture, sol, air et occupants, et les écrit en paramètres de pièce.",
  "room_loads.run": "Calculer les charges des pièces",
  "room_loads.run_tip": "Chauffage et climatisation de chaque pièce d'après la géométrie du modèle et ces valeurs de calcul ; une étape d'annulation",
  "room_loads.intro": "Les charges sont calculées à partir des murs, fenêtres et orientation réels de chaque pièce, puis écrites dans les pièces pour que les nomenclatures et repères puissent les afficher.",

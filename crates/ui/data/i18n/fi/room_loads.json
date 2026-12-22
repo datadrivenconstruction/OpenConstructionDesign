@@ -1,7 +1,7 @@
 {
  "api.cmd.room_loads": "Laske jokaisen huoneen lämmitys- ja jäähdytyskuorma ja kirjoita se huoneisiin",
  "cmd.mep.room_loads": "Huonekuormat",
- "cmd.mep.room_loads.desc": "Avaa ikkunan, jossa jokaisen huoneen lämmitys- ja jäähdytyskuorma lasketaan seinistä, ikkunoista, katosta, lattiasta, ilmasta ja ihmisistä. Mitään ei lasketa eikä kirjoiteta, ennen kuin painat ”Laske huonekuormat”.",
+ "cmd.mep.room_loads.desc": "Laskee jokaisen huoneen lämmitys- ja jäähdytyskuorman seinistä, ikkunoista, katosta, lattiasta, ilmasta ja ihmisistä ja kirjoittaa ne huoneparametreiksi.",
  "room_loads.run": "Laske huonekuormat",
  "room_loads.run_tip": "Jokaisen huoneen lämmitys ja jäähdytys mallin geometriasta ja näistä suunnitteluarvoista; yksi kumoamisvaihe",
  "room_loads.intro": "Kuormat lasketaan kunkin huoneen todellisista seinistä, ikkunoista ja suuntauksesta ja kirjoitetaan huoneisiin, jotta taulukot ja merkinnät voivat näyttää ne.",

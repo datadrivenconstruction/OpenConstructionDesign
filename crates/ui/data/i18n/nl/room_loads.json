@@ -1,7 +1,7 @@
 {
  "api.cmd.room_loads": "Berekent de verwarmings- en koellast van elke ruimte en schrijft die naar de ruimten",
  "cmd.mep.room_loads": "Ruimtelasten",
- "cmd.mep.room_loads.desc": "Opent het venster waarin de verwarmings- en koellast van elke ruimte wordt berekend uit de wanden, ramen, dak, vloer, lucht en personen. Er wordt niets berekend of weggeschreven totdat u op ‘Ruimtelasten berekenen’ drukt.",
+ "cmd.mep.room_loads.desc": "Berekent de verwarmings- en koellast van elke ruimte uit zijn wanden, ramen, dak, vloer, lucht en personen, en schrijft ze weg als ruimteparameters.",
  "room_loads.run": "Ruimtelasten berekenen",
  "room_loads.run_tip": "Verwarming en koeling van elke ruimte uit de modelgeometrie en deze ontwerpwaarden; één stap ongedaan maken",
  "room_loads.intro": "De lasten worden berekend uit de echte wanden, ramen en oriëntatie van elke ruimte en naar de ruimten geschreven, zodat staten en labels ze kunnen tonen.",

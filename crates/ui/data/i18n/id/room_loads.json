@@ -1,7 +1,7 @@
 {
  "api.cmd.room_loads": "Hitung beban pemanasan dan pendinginan setiap ruangan dan tulis ke ruangan",
  "cmd.mep.room_loads": "Beban ruangan",
- "cmd.mep.room_loads.desc": "Membuka jendela tempat beban pemanasan dan pendinginan setiap ruangan dihitung dari dinding, jendela, atap, lantai, udara, dan penghuninya. Tidak ada yang dihitung atau ditulis sampai Anda menekan “Hitung beban ruangan”.",
+ "cmd.mep.room_loads.desc": "Menghitung beban pemanasan dan pendinginan setiap ruangan dari dindingnya, jendela, atap, lantai, udara, dan penghuni, lalu menuliskannya sebagai parameter ruangan.",
  "room_loads.run": "Hitung beban ruangan",
  "room_loads.run_tip": "Pemanasan dan pendinginan setiap ruangan dari geometri model dan nilai desain ini; satu langkah urungkan",
  "room_loads.intro": "Beban dihitung dari dinding, jendela, dan orientasi nyata setiap ruangan, lalu ditulis ke ruangan agar jadwal dan tag dapat menampilkannya.",

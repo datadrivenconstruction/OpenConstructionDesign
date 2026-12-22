@@ -1,7 +1,7 @@
 {
  "api.cmd.room_loads": "Her odanın ısıtma ve soğutma yükünü hesaplayıp odalara yazar",
  "cmd.mep.room_loads": "Oda yükleri",
- "cmd.mep.room_loads.desc": "Her odanın ısıtma ve soğutma yükünün duvarlarından, pencerelerinden, çatısından, zemininden, havasından ve kişilerden hesaplandığı pencereyi açar. “Oda yüklerini hesapla” düğmesine basana kadar hiçbir şey hesaplanmaz veya yazılmaz.",
+ "cmd.mep.room_loads.desc": "Her odanın ısıtma ve soğutma yükünü duvarlarından, pencerelerinden, çatısından, zemininden, havasından ve kişilerden hesaplar; oda parametreleri olarak yazar.",
  "room_loads.run": "Oda yüklerini hesapla",
  "room_loads.run_tip": "Model geometrisi ve bu tasarım değerlerinden her odanın ısıtma ve soğutması; tek geri alma adımı",
  "room_loads.intro": "Yükler, her odanın gerçek duvarlarından, pencerelerinden ve yönünden hesaplanır ve odalara yazılır; böylece tablolar ve etiketler bunları gösterebilir.",

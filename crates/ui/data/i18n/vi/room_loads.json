@@ -1,7 +1,7 @@
 {
  "api.cmd.room_loads": "Tính tải nhiệt và tải lạnh của mọi phòng và ghi vào các phòng",
  "cmd.mep.room_loads": "Tải phòng",
- "cmd.mep.room_loads.desc": "Mở cửa sổ nơi tải nhiệt và tải lạnh của mỗi phòng được tính từ tường, cửa sổ, mái, sàn, không khí và người. Không có gì được tính hoặc ghi cho đến khi bạn nhấn “Tính tải phòng”.",
+ "cmd.mep.room_loads.desc": "Tính tải nhiệt và tải lạnh của mỗi phòng từ tường, cửa sổ, mái, sàn, không khí và người, rồi ghi thành tham số phòng.",
  "room_loads.run": "Tính tải phòng",
  "room_loads.run_tip": "Tải sưởi và làm lạnh của mọi phòng từ hình học mô hình và các giá trị thiết kế này; một bước hoàn tác",
  "room_loads.intro": "Tải được tính từ tường, cửa sổ và hướng thực tế của mỗi phòng rồi ghi vào phòng, để bảng thống kê và nhãn có thể hiển thị.",

@@ -1,7 +1,7 @@
 {
  "api.cmd.room_loads": "Arvuta iga ruumi küttekoormus ja jahutuskoormus ning kirjuta need ruumidesse",
  "cmd.mep.room_loads": "Ruumi koormused",
- "cmd.mep.room_loads.desc": "Avab akna, kus iga ruumi kütte- ja jahutuskoormus arvutatakse seinte, akende, katuse, põranda, õhu ja inimeste järgi. Midagi ei arvutata ega kirjutata enne, kui vajutate „Arvuta ruumi koormused“.",
+ "cmd.mep.room_loads.desc": "Arvutab iga ruumi küttekoormuse ja jahutuskoormuse seinte, akende, katuse, põranda, õhu ja inimeste järgi ning kirjutab need ruumiparameetritena.",
  "room_loads.run": "Arvuta ruumi koormused",
  "room_loads.run_tip": "Iga ruumi kütmine ja jahutus mudeli geomeetria ja nende projekteerimisväärtuste järgi; üks tagasivõtmise samm",
  "room_loads.intro": "Koormused arvutatakse iga ruumi tegelike seinte, akende ja orientatsiooni järgi ning kirjutatakse ruumidesse, et loendid ja märgised neid näidata saaks.",

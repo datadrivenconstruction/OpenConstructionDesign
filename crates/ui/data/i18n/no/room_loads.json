@@ -1,7 +1,7 @@
 {
  "api.cmd.room_loads": "Beregn varme- og kjølelasten for hvert rom og skriv den til rommene",
  "cmd.mep.room_loads": "Romlaster",
- "cmd.mep.room_loads.desc": "Åpner vinduet der varme- og kjølelasten for hvert rom beregnes ut fra vegger, vinduer, tak, gulv, luft og personer. Ingenting beregnes eller skrives før du trykker på «Beregn romlaster».",
+ "cmd.mep.room_loads.desc": "Beregner varme- og kjølelasten for hvert rom ut fra vegger, vinduer, tak, gulv, luft og personer, og skriver dem som romparametere.",
  "room_loads.run": "Beregn romlaster",
  "room_loads.run_tip": "Oppvarming og kjøling for hvert rom fra modellens geometri og disse dimensjonerende verdiene; ett angrestegg",
  "room_loads.intro": "Lastene regnes ut fra de faktiske veggene, vinduene og orienteringen i hvert rom og skrives til rommene, slik at lister og merkelapper kan vise dem.",

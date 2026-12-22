@@ -1,7 +1,7 @@
 {
  "api.cmd.room_loads": "Beregn varme- og kølebelastningen for hvert rum og skriv den til rummene",
  "cmd.mep.room_loads": "Rumbelastninger",
- "cmd.mep.room_loads.desc": "Åbner vinduet, hvor varme- og kølebelastningen for hvert rum beregnes ud fra dets vægge, vinduer, tag, gulv, luft og personer. Intet beregnes eller skrives, før du trykker på “Beregn rumbelastninger”.",
+ "cmd.mep.room_loads.desc": "Beregner varme- og kølebelastningen for hvert rum ud fra dets vægge, vinduer, tag, gulv, luft og personer, og skriver dem som rumparametre.",
  "room_loads.run": "Beregn rumbelastninger",
  "room_loads.run_tip": "Opvarmning og køling for hvert rum ud fra modelgeometrien og disse dimensionerende værdier; ét fortrydelsestrin",
  "room_loads.intro": "Belastninger beregnes ud fra hvert rums faktiske vægge, vinduer og orientering og skrives til rummene, så skemaer og mærker kan vise dem.",

@@ -1,7 +1,7 @@
 {
  "api.cmd.room_loads": "Beräknar värme- och kyllasten för varje rum och skriver den till rummen",
  "cmd.mep.room_loads": "Rumslaster",
- "cmd.mep.room_loads.desc": "Öppnar fönstret där värme- och kyllasten för varje rum beräknas utifrån dess väggar, fönster, tak, golv, luft och personer. Inget beräknas eller skrivs förrän du trycker på ”Beräkna rumslaster”.",
+ "cmd.mep.room_loads.desc": "Beräknar värme- och kyllasten för varje rum utifrån dess väggar, fönster, tak, golv, luft och personer, och skriver dem som rumsparametrar.",
  "room_loads.run": "Beräkna rumslaster",
  "room_loads.run_tip": "Värme och kyla för varje rum utifrån modellens geometri och dessa dimensioneringsvärden; ett steg att ångra",
  "room_loads.intro": "Lasterna räknas fram från varje rums verkliga väggar, fönster och orientering och skrivs till rummen, så att scheman och märkning kan visa dem.",

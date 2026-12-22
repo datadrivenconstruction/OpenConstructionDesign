@@ -1,7 +1,7 @@
 {
  "api.cmd.room_loads": "Oblicz obciążenie grzewcze i chłodnicze każdego pomieszczenia i zapisz je w pomieszczeniach",
  "cmd.mep.room_loads": "Obciążenia pomieszczeń",
- "cmd.mep.room_loads.desc": "Otwiera okno, w którym obciążenie grzewcze i chłodnicze każdego pomieszczenia oblicza się na podstawie jego ścian, okien, dachu, podłogi, powietrza i osób. Nic nie jest obliczane ani zapisywane, dopóki nie naciśniesz „Oblicz obciążenia pomieszczeń”.",
+ "cmd.mep.room_loads.desc": "Oblicza obciążenie grzewcze i chłodnicze każdego pomieszczenia na podstawie jego ścian, okien, dachu, podłogi, powietrza i osób, i zapisuje je jako parametry pomieszczenia.",
  "room_loads.run": "Oblicz obciążenia pomieszczeń",
  "room_loads.run_tip": "Ogrzewanie i chłodzenie każdego pomieszczenia z geometrii modelu i tych wartości projektowych; jeden krok cofnięcia",
  "room_loads.intro": "Obciążenia są wyliczane z rzeczywistych ścian, okien i orientacji każdego pomieszczenia i zapisywane w pomieszczeniach, aby zestawienia i oznaczenia mogły je pokazać.",

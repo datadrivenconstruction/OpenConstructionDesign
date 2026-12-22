@@ -56,9 +56,7 @@ pub fn load(path: &Path) -> Result<Loaded, String> {
 
 /// A project made from a file of another format is a new one: it sizes cables by IEC.
 fn mem() -> Result<Model, String> {
-    let m = Model::open(":memory:").map_err(|e| e.to_string())?;
-    m.start_elec_standard(ddc_model::Standard::Iec).map_err(|e| e.to_string())?;
-    Ok(m)
+    Model::open(":memory:").map_err(|e| e.to_string())
 }
 
 fn load_project(path: &Path) -> Result<Loaded, String> {

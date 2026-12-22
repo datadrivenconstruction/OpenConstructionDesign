@@ -1,7 +1,7 @@
 {
  "api.cmd.room_loads": "Kalkulahin ang heating at cooling load ng bawat kuwarto at isulat ito sa mga kuwarto",
  "cmd.mep.room_loads": "Room load",
- "cmd.mep.room_loads.desc": "Binubuksan ang window kung saan kinakalkula ang heating at cooling load ng bawat kuwarto mula sa mga pader, bintana, bubong, sahig, hangin at tao. Walang kakalkulahin o isusulat hangga't hindi mo pinipindot ang “Kalkulahin ang room load”.",
+ "cmd.mep.room_loads.desc": "Kinakalkula ang heating at cooling load ng bawat kuwarto mula sa mga pader, bintana, bubong, sahig, hangin at tao, at isinusulat ito bilang room parameter.",
  "room_loads.run": "Kalkulahin ang room load",
  "room_loads.run_tip": "Heating at cooling ng bawat kuwarto mula sa geometry ng model at sa mga design value na ito; isang hakbang na undo",
  "room_loads.intro": "Kinukuwenta ang load mula sa aktwal na pader, bintana at oryentasyon ng bawat kuwarto at isinusulat sa mga kuwarto, para maipakita ito ng mga schedule at tag.",

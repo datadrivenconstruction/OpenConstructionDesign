@@ -1,7 +1,7 @@
 {
  "api.cmd.room_loads": "Calcula a carga de aquecimento e arrefecimento de cada divisão e escreve-a nas divisões",
  "cmd.mep.room_loads": "Cargas das divisões",
- "cmd.mep.room_loads.desc": "Abre a janela onde a carga de aquecimento e arrefecimento de cada divisão é calculada a partir das suas paredes, janelas, cobertura, piso, ar e pessoas. Nada é calculado nem escrito até premir “Calcular cargas das divisões”.",
+ "cmd.mep.room_loads.desc": "Calcula a carga de aquecimento e arrefecimento de cada divisão a partir das suas paredes, janelas, cobertura, piso, ar e pessoas, e escreve-as como parâmetros da divisão.",
  "room_loads.run": "Calcular cargas das divisões",
  "room_loads.run_tip": "Aquecimento e arrefecimento de cada divisão a partir da geometria do modelo e destes valores de projeto; um passo de anulação",
  "room_loads.intro": "As cargas são calculadas a partir das paredes, janelas e orientação reais de cada divisão e escritas nas divisões, para que os quadros e as etiquetas as possam mostrar.",

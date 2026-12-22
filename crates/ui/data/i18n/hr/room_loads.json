@@ -1,7 +1,7 @@
 {
  "api.cmd.room_loads": "Izračunaj grijanje i hlađenje svake prostorije i upiši ih u prostorije",
  "cmd.mep.room_loads": "Opterećenja prostorija",
- "cmd.mep.room_loads.desc": "Otvara prozor u kojem se opterećenje grijanjem i hlađenjem svake prostorije računa iz zidova, prozora, krova, poda, zraka i ljudi. Ništa se ne računa ni ne upisuje dok ne pritisnete „Izračunaj opterećenja prostorija“.",
+ "cmd.mep.room_loads.desc": "Računa opterećenje grijanjem i hlađenjem svake prostorije iz zidova, prozora, krova, poda, zraka i ljudi te ih upisuje kao parametre prostorije.",
  "room_loads.run": "Izračunaj opterećenja prostorija",
  "room_loads.run_tip": "Grijanje i hlađenje svake prostorije iz geometrije modela i ovih projektnih vrijednosti; jedan korak poništavanja",
  "room_loads.intro": "Opterećenja se računaju iz stvarnih zidova, prozora i orijentacije svake prostorije i upisuju u prostorije, pa ih tablice i oznake mogu prikazati.",

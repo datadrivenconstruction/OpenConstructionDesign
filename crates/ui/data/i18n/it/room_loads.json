@@ -1,7 +1,7 @@
 {
  "api.cmd.room_loads": "Calcola il carico di riscaldamento e raffrescamento di ogni locale e lo scrive nei locali",
  "cmd.mep.room_loads": "Carichi dei locali",
- "cmd.mep.room_loads.desc": "Apre la finestra in cui il carico di riscaldamento e raffrescamento di ogni locale si calcola da muri, finestre, copertura, pavimento, aria e persone. Nulla viene calcolato o scritto finché non premi “Calcola i carichi dei locali”.",
+ "cmd.mep.room_loads.desc": "Calcola il carico di riscaldamento e raffrescamento di ogni locale da muri, finestre, copertura, pavimento, aria e persone, e li scrive come parametri del locale.",
  "room_loads.run": "Calcola i carichi dei locali",
  "room_loads.run_tip": "Riscaldamento e raffrescamento di ogni locale dalla geometria del modello e da questi valori di progetto; un solo passo di annullamento",
  "room_loads.intro": "I carichi sono calcolati dai muri, dalle finestre e dall'orientamento reali di ogni locale e scritti nei locali, così computi ed etichette possono mostrarli.",

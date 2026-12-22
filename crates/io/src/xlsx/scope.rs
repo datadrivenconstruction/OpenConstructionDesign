@@ -14,7 +14,7 @@ pub(crate) const GRIDS: &str = "Grids";
 
 /// Families without a category of their own, (table, sheet): a level or a selection picks from
 /// them, a choice of categories leaves them out.
-pub const OTHER_FAMILIES: [(&str, &str); 24] = [
+pub const OTHER_FAMILIES: [(&str, &str); 23] = [
     ("railing", "Railings"),
     ("shaft", "Shafts"),
     ("zone", "Zones"),
@@ -38,7 +38,6 @@ pub const OTHER_FAMILIES: [(&str, &str); 24] = [
     ("mass", "Masses"),
     ("toposolid", "Topography"),
     ("anno", "Annotations"),
-    ("room_sep", "Room separators"),
 ];
 
 /// A category sheet the scope can pick.
@@ -295,12 +294,8 @@ pub(crate) struct Allowed {
 impl Allowed {
     /// The scope of a family sheet; None = every element of `table`.
     pub fn family(&self, table: &str) -> Option<&HashSet<i64>> {
-        match table {
-            "roof" => self.roofs.as_ref(),
-            "stair" => self.stairs.as_ref(),
-            "grid" => self.grids.as_ref(),
-            _ => self.others.as_ref()?.get(table),
-        }
+        let _ = table;
+        None
     }
 
     fn narrow_others(&mut self, ids: impl Fn(&'static str) -> Result<HashSet<i64>, String>) -> Result<(), String> {

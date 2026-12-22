@@ -53,14 +53,8 @@ fn selected_of(ed: &Editor) -> Selected {
             Sel::Room(id) => s.rooms.push(id),
             Sel::Slab(id) => s.slabs.push(id),
             Sel::Curtain(id) | Sel::Panel(id, _) => s.curtains.push(id),
-            Sel::Ext(ROOF_CODE, id) => s.roofs.push(id),
-            Sel::Ext(STAIR_CODE, id) => s.stairs.push(id),
-            Sel::Ext(GRID_CODE, id) => s.grids.push(id),
-            Sel::Mass(id) | Sel::Mep(id) | Sel::Comp(id) | Sel::Anno(id) | Sel::Body(_, id) | Sel::Ext(_, id) => {
-                if let Some(f) = crate::elem::of_sel(*sel) {
-                    s.others.entry(f.table.to_string()).or_default().push(id);
-                }
-            }
+            Sel::Ext(ROOF_CODE | STAIR_CODE | GRID_CODE, _) => {}
+            _ => {}
         }
     }
     let core = [&mut s.walls, &mut s.openings, &mut s.rooms, &mut s.slabs, &mut s.curtains];

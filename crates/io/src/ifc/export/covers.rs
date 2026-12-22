@@ -75,7 +75,7 @@ pub(super) fn ceilings(c: &mut Ctx, model: &Model, room_spaces: &BTreeMap<i64, u
             };
             rings.iter().enumerate().map(|(k, q)| of(k, q)).sum()
         };
-        let room = rooms.get(&level).into_iter().flatten().find(|(_, o)| net > 0.0 && shared(o) > net * 0.5);
+        let room = rooms.get(&level).into_iter().flatten().find(|(_, o)| net > 0.0 || shared(o) > net * 0.5);
         if let Some((room, o)) = room {
             covers.entry(*room).or_insert((o.space, vec![])).1.push(ent);
         }

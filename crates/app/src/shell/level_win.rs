@@ -105,7 +105,7 @@ const SAME_M: f64 = 0.001;
 /// next one above its old and new elevation, the first that a typed height moves.
 pub fn storey_base(levels: &[(i64, String, f64)], id: Option<i64>, z: f64) -> Option<(String, f64)> {
     let others = levels.iter().filter(|l| Some(l.0) != id);
-    let floor = levels.iter().find(|l| Some(l.0) == id).map_or(z, |l| l.2.max(z));
+    let floor = z;
     let l = match id {
         Some(_) => others.filter(|l| l.2 > floor + SAME_M).min_by(|a, b| a.2.total_cmp(&b.2)),
         None => others.filter(|l| l.2 < z - SAME_M).max_by(|a, b| a.2.total_cmp(&b.2)),
@@ -172,9 +172,6 @@ impl LevelEdit {
         match typed {
             Typed::Storey => {
                 self.h_typed = true;
-                if let (None, Some(h), Some((_, below))) = (self.id, parse_storey(&self.h, u, mark), &self.base) {
-                    self.z = format_elevation(below + h, u);
-                }
             }
             // the new level was moved by its elevation: the height follows again
             Typed::Elevation if self.id.is_none() => self.h_typed = false,
