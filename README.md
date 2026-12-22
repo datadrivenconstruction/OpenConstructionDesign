@@ -24,7 +24,7 @@ You and your AI edit the same model with the same tools · IFC in and out · wor
   <a href="#features">Features</a> ·
   <a href="#formats">Formats</a> ·
   <a href="#how-it-compares">Compare</a> ·
-  <a href="#roadmap-to-20">Roadmap</a> ·
+  <a href="#limits">Limits</a> ·
   <a href="#documentation">Docs</a> ·
   <a href="https://openconstructiondesign.com">Website</a>
 </p>
@@ -52,7 +52,7 @@ A project is one SQLite file with the model and its full change history.
       <img src="docs/images/download-linux-light.webp" alt="Download for Linux" width="300"></picture></a>
 </p>
 
-Latest release: **[v1.7.6](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest)** · [changelog](CHANGELOG.md)
+**[Latest release](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest)** · [what changed in each release](CHANGELOG.md)
 
 | Platform | Download | Notes |
 |---|---|---|
@@ -73,9 +73,9 @@ page (see [Security](#security)).
 
 1. **Download and start** the editor for your system (above). If the window does not open or the
    view looks broken, start `ddc-app --safe-graphics`.
-2. **Describe what you need** in the AI tab, for example *"two-storey house, 120 m², three
+2. **Describe what you need** in the AI assistant (Ctrl+J), for example *"two-storey house, 120 m², three
    bedrooms"*, using your own provider or a local model, or draw walls, floors and roofs by hand
-   from the ribbon. Without AI, the **Generate** tab builds a model from a short brief.
+   from the ribbon. Without AI, its **Generate** tab builds a model from a short brief.
 3. **Check the preview, press Apply**, then export IFC, PDF sheets or an XLSX estimate workbook,
    or publish the model to OpenConstructionERP for pricing.
 
@@ -85,10 +85,12 @@ New to the editor? Read [Getting started](docs/user/getting-started.md).
 
 | Area | What you get |
 |---|---|
-| **AI design and edit** | Describe a building or a change in plain words. The assistant, an MCP agent and `ddc tool` all use **one catalog of 144 tools**, the same ones you use by hand. Drafts show in plan and 3D; **Apply** makes them one undo step. Bring your own provider or a local model; no AI request is made without one. |
+| **AI design and edit** | Describe a building or a change in plain words. The assistant, an MCP agent and `ddc tool` all use **one catalog of tools**, the same ones you use by hand. Drafts show in plan and 3D; **Apply** makes them one undo step. Bring your own provider or a local model; no AI request is made without one. |
 | **Full CAD-BIM elements** | Levels, grids, layered walls with joins, floors, ceilings, roofs, stairs, railings, ramps, curtain walls, doors, windows, openings, rooms and zones; columns, beams, braces, trusses, footings, rebar and steel connections; ducts, pipes, cable carriers and fixtures; parametric families. |
-| **Drawings and schedules** | Plans, sections, elevations and 3D views, dimensions and tags; live schedules; sheets with title blocks exported to PDF and SVG. |
-| **Open formats** | IFC2X3, IFC4 and IFC4.3 in and out; DWG and DXF import; PDF underlays; XLSX, CSV, glTF/GLB, STEP, STL, OBJ, 3MF, BCF. [Full table](#formats). |
+| **Drawings and schedules** | Plans, sections, elevations and 3D views, dimensions and tags; live schedules; sheets with title blocks exported to PDF, SVG and DWG. |
+| **Open formats** | IFC2X3, IFC4 and IFC4.3 in and out; DWG and DXF import, sheets as DWG; PDF underlays; XLSX, CSV, glTF/GLB, STEP, STL, OBJ, 3MF, BCF, IDS, gbXML and EnergyPlus IDF. [Full table](#formats). |
+| **Site and surroundings** | Coordinate systems by name, code or zone; ground heights, neighbouring buildings and roads from OpenStreetMap and open elevation tiles, loaded only when you ask for them. |
+| **Structure** | Analytical model of the frame and **modal analysis**: natural periods, shares of the mass in motion and mode shapes in 3D. A qualified engineer has to check the result. |
 | **ERP link, two-way** | `ddc publish` sends a revision package with a stable key per element and quantities to [OpenConstructionERP](https://openconstructionerp.com), which prices it into an estimate, schedule and procurement; `ddc gen --brief` turns an ERP project brief into a model. Works offline with files; the editor never invents a cost. |
 | **Checks and history** | Integrity, clash and rule checks after each Apply. Every edit is a journaled, undoable step with its author; versions can be compared. |
 | **Automation** | The `ddc` CLI, sandboxed Lua scripts ([recipes](crates/script/data/recipes)) and JSON edit scripts. |
@@ -113,8 +115,9 @@ New to the editor? Read [Getting started](docs/user/getting-started.md).
 
 **MCP server.** Turn on **MCP server** in the editor's AI settings. It listens on
 `127.0.0.1:47621` only, shows a client config with a fresh token and revokes it in one click. An
-agent sees the 144 catalog tools plus 11 session tools (`changeset_begin`, `ops_dry_run`,
-`draft_status`, `request_apply`, `export_ifc` and others).
+agent sees the tools of the catalog plus a few for its session (`changeset_begin`, `ops_dry_run`,
+`draft_status`, `request_apply`, `export_ifc` and others). The address `/mcp?tools=core` gives a
+short list of ten tools that reaches all the others.
 
 ```json
 { "mcpServers": { "ddc-editor": {
@@ -130,7 +133,8 @@ More: [docs/user/ai-assistant.md](docs/user/ai-assistant.md).
 |---|---|---|
 | `.ddc` project (SQLite) | yes, from every earlier release | yes |
 | IFC2X3, IFC4, IFC4.3, `.ifczip` | yes | IFC2X3, IFC4, IFC4.3 |
-| `.dwg`, `.dxf` | yes, own decoders, common entities | no |
+| `.dwg` | yes, own decoder, common entities | sheets |
+| `.dxf` | yes, own decoder, common entities | no |
 | PDF | as an underlay | sheets |
 | SVG | no | sheets |
 | XLSX | yes, parameter round trip | parameters, estimate workbook, COBie |
@@ -138,6 +142,8 @@ More: [docs/user/ai-assistant.md](docs/user/ai-assistant.md).
 | glTF/GLB, STEP, STL, OBJ | yes | GLB, STEP AP214/AP242, STL, OBJ |
 | 3MF | no | yes |
 | BCF 2.1 and 3.0 | yes | yes |
+| IDS | yes | yes |
+| gbXML, EnergyPlus IDF | no | energy model |
 | `.rvt`, `.rfa` | only through an optional bridge module, not part of this repository ([protocol](docs/plugins/BRIDGE_PROTOCOL.md)) | no |
 
 The original file is never modified. Details: [docs/user/formats.md](docs/user/formats.md).
@@ -175,7 +181,7 @@ An honest snapshot; each tool has strengths the others lack.
 | IFC | Import and export (2X3, 4, 4.3) | Import and export, some author IFC natively | Import and export |
 | AI assistant with preview and Apply | Built in, any provider or local | Usually not built in | Varies by vendor |
 | Cost estimate link | Two-way with OpenConstructionERP | Usually not built in | Through separate products |
-| Maturity | Early (v1.x), format can still change | Mostly mature | Mature, industry standard |
+| Maturity | Early, format can still change | Mostly mature | Mature, industry standard |
 | Proprietary vendor formats | `.rvt` only through an optional bridge | Usually not supported | Native in their own suite |
 
 ## Limits
@@ -186,21 +192,10 @@ An honest snapshot; each tool has strengths the others lack.
 - **Imports are partial.** DWG and DXF cover common building elements and geometry; elements
   without an IFC equivalent are exported as proxies.
 - **AI makes mistakes.** Read the preview before Apply.
-- **Structural analysis** exists as a library (`crates/calc`, `crates/fem`), not yet in the editor.
+- **Structural analysis** in the editor is the modal analysis of the frame. The member checks
+  of generated lattices are preliminary and follow no design code. A qualified engineer has to
+  check every result.
 - **Browser version** has no Lua, MCP or multithreading; very large models can be slow.
-
-## Roadmap to 2.0
-
-- **Whole project from one description**: rooms first, storeys and stairs, house checks and a
-  series of variants, shown as a plan you review before the model is built.
-- **Better AI results**: continuous benchmarking of the construction assistant.
-- **Every element editable by AI**: no element type left that only the mouse can change.
-- **ERP link 2.0**: smoother two-way selection, publish in three clicks, the status of the last
-  package right in the editor.
-- **First run 2.0**: a new start screen, a guided first project and a What's new page.
-- **Speed**: faster opening and saving of large models.
-
-Follow progress in the [changelog](CHANGELOG.md) and [releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
 ## Build from source
 

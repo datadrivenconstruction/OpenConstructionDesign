@@ -12,7 +12,7 @@ fn inflated(pdf: &[u8]) -> Vec<u8> {
     all
 }
 
-fn streams(pdf: &[u8]) -> Vec<Vec<u8>> {
+pub(super) fn streams(pdf: &[u8]) -> Vec<Vec<u8>> {
     let mut res = Vec::new();
     let mut i = 0;
     while let Some(p) = find(&pdf[i..], b">>\nstream\n") {
@@ -100,7 +100,7 @@ fn two_sheets_two_pages() {
     assert_eq!(pages, 2);
 }
 
-fn text_sheet(s: &str) -> Sheet {
+pub(super) fn text_sheet(s: &str) -> Sheet {
     Sheet {
         width_mm: 297.0,
         height_mm: 210.0,
@@ -116,7 +116,7 @@ fn text_sheet(s: &str) -> Sheet {
     }
 }
 
-fn hex16(s: &str) -> Vec<u16> {
+pub(super) fn hex16(s: &str) -> Vec<u16> {
     (0..s.len() / 4)
         .map(|i| u16::from_str_radix(&s[4 * i..4 * i + 4], 16).unwrap())
         .collect()
@@ -324,8 +324,8 @@ fn malformed_image_is_refused() {
 
 /// What a viewer copies from the page texts: ActualText when a text has it, else ToUnicode of the
 /// drawn glyphs. Also the glyph ids drawn, to see a missing glyph (0) or a "?" fallback.
-struct Extracted {
-    texts: Vec<String>,
+pub(super) struct Extracted {
+    pub(super) texts: Vec<String>,
     by_glyph: Vec<String>,
     notdef: usize,
     /// Glyphs drawn in all.
@@ -383,7 +383,7 @@ fn extract(pdf: &[u8]) -> Extracted {
     out
 }
 
-fn exported_text(text: &str) -> Extracted {
+pub(super) fn exported_text(text: &str) -> Extracted {
     extract(&export_pdf(&[text_sheet(text)]).unwrap())
 }
 
