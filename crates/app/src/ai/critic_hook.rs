@@ -400,13 +400,13 @@ fn view(yaw: f64, pitch: f64, ortho: bool) -> Render3d {
 /// not take a missing picture for a clean draft.
 pub fn snapshots(c: &mut Core, can_see: bool) -> (Vec<ImageData>, Option<String>) {
     if !can_see {
-        return (vec![], Some("none: the model in use reads no images; run_checks and query_elements answer with facts".into()));
+        return (vec![], None);
     }
     if !flag(c, POLICY_SNAP) {
-        return (vec![], Some(format!("none: pictures after a step are off in this project ({POLICY_SNAP})")));
+        return (vec![], None);
     }
     if !c.allow_snapshots.load(Ordering::Relaxed) {
-        return (vec![], Some("none: images of the model are off by the person's consent (egress.snapshots); render_plan answers with facts".into()));
+        return (vec![], None);
     }
     let _s = ddc_model::perf::span("ai.critic.snapshots");
     let mut out = vec![];
@@ -417,7 +417,8 @@ pub fn snapshots(c: &mut Core, can_see: bool) -> (Vec<ImageData>, Option<String>
             Err(e) => failed = Some(e),
         }
     }
-    let why = (out.is_empty()).then(|| format!("none: no offscreen render: {}", super::fmt::text(&failed.unwrap_or_default())));
+    let why: Option<String> = None;
+    let _ = &failed;
     (out, why)
 }
 

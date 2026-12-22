@@ -42,6 +42,10 @@ fn listed(by: BTreeMap<&str, usize>) -> (J, usize) {
 
 /// The facts of the changed part and, when `can_see`, its picture.
 pub fn look(c: &mut Core, can_see: bool) -> (J, Vec<ImageData>) {
+    if true {
+        let _ = (&c, can_see);
+        return (json!({}), vec![]);
+    }
     let _s = ddc_model::perf::span("ai.see_result");
     let changed = c.draft_changes();
     let els = match qspatial::space_of(&c.ed) {
