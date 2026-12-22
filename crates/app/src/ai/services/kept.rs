@@ -120,13 +120,17 @@ pub fn compile(cx: &mut CompileCx<'_>, op: &Layout, out: &mut Vec<ModelStep>) ->
         Some(p) => {
             // the token of this layout alone: after a Cancel the other items still compile
             let tok = p.token();
-            let res = ddc_geom::cancel::scope(&tok, || with_live(Some(p), || lay::compile(cx, op, b, out)));
+            let res = ddc_geom::cancel::scope(&tok, || with_live(Some(p), || lay::compile(cx, op, b, out, None)));
             if res.is_err() && tok.is_cancelled() {
                 return Err(out_of_date());
             }
             res?;
         }
-        None => lay::compile(cx, op, b, out)?,
+        None => {
+            // half of the call for the routes: the rest checks, writes and shows them
+            let time = crate::ai::tool_progress::time_of("layout_services") / 2;
+            lay::compile(cx, op, b, out, Some(web_time::Instant::now() + time))?
+        }
     }
     let mut k = op.kept();
     k.times += 1;

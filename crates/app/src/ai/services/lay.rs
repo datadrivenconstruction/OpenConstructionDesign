@@ -677,6 +677,7 @@ impl Run<'_, '_, '_> {
         }
         // terminals, the wide ceiling ones first
         for (i, n) in needs.iter().enumerate() {
+            stopped()?;
             let li = self.b.rooms[i].level;
             let (cool, heat) = (self.b.rooms[i].cool, self.b.rooms[i].heat);
             if cooling && n.cassettes > 0 {
@@ -1115,14 +1116,18 @@ impl Run<'_, '_, '_> {
             let mut built = false;
             while let Some(d) = left.pop() {
                 stopped()?;
-                let model = &self.cx.ed.model;
-                let planned = match feeder {
-                    // the board is on the riser after the first part
-                    Some(p) => model.mep_plan_power_in(*board, &d, *level, 0, Some(part.clone()), Some((n.name.as_str(), p, !built))),
-                    None => model.mep_plan_power_in(*board, &d, *level, 0, Some(part.clone()), None),
-                };
+                // the board is on the riser after the first part
+                let riser = feeder.map(|p| (n.name.as_str(), p, !built));
+                let planned = self.in_time(|m| m.mep_plan_power_in(*board, &d, *level, 0, Some(part.clone()), riser));
                 let done = match planned {
-                    Ok(p) => {
+                    Ok(None) => {
+                        sum.failed.extend(d);
+                        if !why.iter().any(|w| w == LATE) {
+                            why.push(LATE.to_string());
+                        }
+                        continue;
+                    }
+                    Ok(Some(p)) => {
                         let m = p.metrics;
                         if tracing() {
                             lost("Power", *level, &m);
@@ -1134,7 +1139,7 @@ impl Run<'_, '_, '_> {
                         }
                         r.map(|_| m)
                     }
-                    Err(e) => Err(e.into()),
+                    Err(e) => Err(e),
                 };
                 stopped()?;
                 match done {
@@ -1169,10 +1174,10 @@ impl Run<'_, '_, '_> {
         storeys: &[(i64, Vec<(i64, String)>, i64, LayoutPart)],
         sum: &mut RouteMetrics,
     ) -> Result<HashSet<i64>, PlanError> {
-        let planned = self.cx.ed.model.mep_plan_power_storeys(storeys, (n.name.as_str(), riser));
+        let planned = self.in_time(|m| m.mep_plan_power_storeys(storeys, (n.name.as_str(), riser)));
         stopped()?;
         // the storey that cannot be planned names its reason when it is tried alone
-        let Ok((b, notes)) = planned else { return Ok(HashSet::new()) };
+        let Ok(Some((b, notes))) = planned else { return Ok(HashSet::new()) };
         if b.runs.is_empty() || push(self.cx, self.out, step(b)).is_err() {
             stopped()?;
             return Ok(HashSet::new());
@@ -1246,14 +1251,25 @@ impl Run<'_, '_, '_> {
 }
 
 /// Lays the services out on the draft and fills the report of the op.
-pub(super) fn compile(cx: &mut CompileCx<'_>, op: &Layout, b: Building, out: &mut Vec<ModelStep>) -> Result<(), PlanError> {
+/// `until`: the end of its routing; what is laid by then is kept and the ends left are named.
+pub(super) fn compile(
+    cx: &mut CompileCx<'_>,
+    op: &Layout,
+    b: Building,
+    out: &mut Vec<ModelStep>,
+    until: Option<web_time::Instant>,
+) -> Result<(), PlanError> {
     let area: f64 = b.rooms.iter().map(|r| r.area.area).sum();
     let mut asked = op.spec.systems.clone();
     if asked.is_empty() {
         let big = area >= assume::SPRINKLER_M2 || b.levels.len() >= assume::SPRINKLER_STOREYS;
         asked = SYSTEMS.iter().filter(|s| big || **s != "sprinklers").map(|s| s.to_string()).collect();
     }
-    let mut run = Run { cx, out, b, rep: Report::default(), asked, spec: op.spec.clone(), open: BTreeSet::new() };
+    if tracing() {
+        eprintln!("layout of {} levels, {} rooms, {area:.0} m2: {asked:?}", b.levels.len(), b.rooms.len());
+    }
+    let rep = Report { asked: asked.clone(), ..Report::default() };
+    let mut run = Run { cx, out, b, rep, asked, spec: op.spec.clone(), open: BTreeSet::new(), until };
     run.lay()?;
     run.assumptions();
     let rep = run.rep;
@@ -1275,6 +1291,25 @@ const PRELIMINARY: &str = "preliminary sizing from the assumptions below; a serv
 /// What no layout covers; the reply says so each time.
 const LEFT: &str = "outdoor air intake, discharge and drain vents through the roof, condensate drains, valves, dampers, controls, the fuel or heat supply of the heat generator and the site networks beyond the points in site_connections";
 
+/// Why a layout of `systems` (empty: what the building needs) is refused at once: the draft holds
+/// one of them already, and a second would lie in the first after minutes of routing around it.
+fn laid_already(items: &[crate::ai::plan::PlanItem], systems: &[String]) -> Option<String> {
+    for i in items.iter().filter(|i| i.checked) {
+        let Some(had) = layout_of(&i.op).and_then(|l| l.report.lock().ok().map(|r| r.asked.clone())) else { continue };
+        let twice: Vec<&str> =
+            had.iter().filter(|h| systems.is_empty() || systems.contains(h)).map(String::as_str).collect();
+        if !twice.is_empty() {
+            return Some(format!(
+                "item {} of the draft already lays out {}; to lay them out anew drop_item {} first, for other systems name them in systems",
+                i.id,
+                twice.join(", "),
+                i.id
+            ));
+        }
+    }
+    None
+}
+
 /// Plan: the services of the whole building from one call.
 pub fn layout_services(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if !crate::ai::mep_gate::is_on_now(&c.ed.model) {
@@ -1288,6 +1323,9 @@ pub fn layout_services(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
         if !systems.iter().any(|x| x == s) {
             systems.push(s.to_string());
         }
+    }
+    if let Some(no) = laid_already(&c.plan.items, &systems) {
+        return Err(CmdError::wire(ErrorCode::Conflict, no));
     }
     let shaft = match a["shaft"].as_str() {
         None => None,

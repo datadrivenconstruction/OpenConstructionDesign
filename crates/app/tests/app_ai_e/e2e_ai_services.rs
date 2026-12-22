@@ -596,6 +596,28 @@ fn a_changed_building_dates_the_layout_until_it_is_asked_for_again() {
     assert!(times == 2 && why.is_some_and(|c| ddc_app::ai::services::is_out_of_date(&c)));
 }
 
+/// A second layout of the same systems would lie in the first: it is refused at once and names
+/// the item; after a drop the same call works again, and other systems are laid beside it.
+#[test]
+fn a_layout_over_a_drafted_one_is_refused_at_once() {
+    let mut ed = build("house_garage");
+    let lay = |systems: J| tool("layout_services", json!({"title": "S", "systems": systems}));
+    let water = || lay(json!(["water"]));
+    let whole = tool("layout_services", json!({"title": "S"}));
+    let calls = vec![water(), water(), whole, tool("drop_item", json!({"item": 1})), water(), lay(json!(["power"]))];
+    let t = Instant::now();
+    let (s, p) = run(&mut ed, calls);
+    let got = tool_results(&p);
+    println!("MEP-TWICE {:.1} s {got:?}", t.elapsed().as_secs_f64());
+    assert_eq!(got.iter().map(|r| r.1).collect::<Vec<_>>(), [false, true, true, false, false, false], "{got:?}");
+    for (text, _) in &got[1..3] {
+        assert!(text.contains("item 1 ") && text.contains("water") && text.contains("drop_item"), "{text}");
+    }
+    let spent = s.tool_times()["layout_services"].clone();
+    assert!(spent.refused.as_secs_f64() < 1.0, "{spent:?}");
+    assert_eq!(s.plan().unwrap().items.len(), 2);
+}
+
 /// The regional setting gates the layout as it gates every automatic service.
 #[test]
 fn the_layout_is_refused_where_automatic_services_are_off() {

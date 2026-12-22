@@ -78,6 +78,8 @@ pub struct Spec {
 
 #[derive(Clone, Debug, Default)]
 pub struct Report {
+    /// Words of `SYSTEMS` this layout took on.
+    pub asked: Vec<String>,
     pub systems: Vec<J>,
     pub rooms: usize,
     pub served: BTreeMap<String, usize>,
@@ -816,9 +818,34 @@ struct Run<'a, 'b, 'c> {
     spec: Spec,
     /// Ends reported as not connected.
     open: BTreeSet<(i64, String)>,
+    /// Routing ends here; None: only the person ends it.
+    until: Option<web_time::Instant>,
 }
 
+/// Why ends stay open once the routing time of a call is over.
+const LATE: &str = "the time of one call was over before their turn: join them with route_mep, supply_fixtures or power_devices";
+
 impl Run<'_, '_, '_> {
+    fn late(&self) -> bool {
+        self.until.is_some_and(|t| web_time::Instant::now() >= t)
+    }
+
+    /// `plan` up to the end of the routing time, which stops it alone; None: it was over.
+    fn in_time<T>(&self, plan: impl FnOnce(&Model) -> Result<T, ddc_model::Error>) -> Result<Option<T>, PlanError> {
+        let model = &self.cx.ed.model;
+        let Some(until) = self.until else { return Ok(Some(plan(model)?)) };
+        if self.late() {
+            return Ok(None);
+        }
+        let tok = ddc_geom::cancel::current().unwrap_or_default().part(until);
+        let done = ddc_geom::cancel::scope(&tok, || plan(model));
+        stopped()?;
+        match done {
+            Err(ddc_model::Error::Cancelled) => Ok(None),
+            done => Ok(Some(done?)),
+        }
+    }
+
     fn wants(&self, group: &str) -> bool {
         self.asked.iter().any(|s| s == group)
     }
@@ -922,8 +949,18 @@ impl Run<'_, '_, '_> {
                 self.go_on(r)?;
             }
             let planning = ddc_model::perf::span("layout.plan");
-            let (b, notes) = self.cx.ed.model.mep_plan_layout(&reqs, keep)?;
+            let planned = self.in_time(|m| m.mep_plan_layout(&reqs, keep))?;
             drop(planning);
+            let Some((b, notes)) = planned else {
+                for r in reqs {
+                    let (sum, why) = got.entry(r.name).or_default();
+                    sum.failed.extend(r.to);
+                    if !why.iter().any(|w| w == LATE) {
+                        why.push(LATE.to_string());
+                    }
+                }
+                continue;
+            };
             let writing = ddc_model::perf::span("layout.write");
             let done = if b.runs.is_empty() { Ok(vec![]) } else { push(self.cx, self.out, step(b)) };
             drop(writing);
