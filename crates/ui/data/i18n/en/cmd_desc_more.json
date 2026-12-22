@@ -52,5 +52,6 @@
  "cmd.view.reveal_3d.desc": "Brings back every temporarily hidden category in 3D.",
  "cmd.view.orbit_center.desc": "Turns the orbit drag around the centre of the model instead of the point under the cursor, so the model stays in view.",
  "cmd.view.orbit_auto.desc": "The camera circles the model by itself, for presentations. Run it again to stop.",
- "cmd.view.section_flip.desc": "Cuts the other side of the section plane; the plane stays where it is."
+ "cmd.view.section_flip.desc": "Cuts the other side of the section plane; the plane stays where it is.",
+ "cmd.view.section_face.desc": "Click a face to lay the cut on it, then pull the arrow or type the offset. Turn it with the round handle or the angle."
 }

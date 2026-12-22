@@ -39,5 +39,6 @@
  "cmd.arch.roof_unjoin.short": "Szétválasztás",
  "cmd.arch.roof_taper.short": "Szigetelés",
  "cmd.arch.roof_extrusion.short": "Extrudálással",
- "cmd.view.section_flip.short": "Fordítás"
+ "cmd.view.section_flip.short": "Fordítás",
+ "cmd.view.section_face.short": "Lapra"
 }

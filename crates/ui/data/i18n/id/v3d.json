@@ -82,5 +82,10 @@
  "v3d.render.high": "Tinggi",
  "cmd.view.section_flip": "Balik sisi potongan",
  "v3d.cut.offset": "Geser",
- "v3d.msg.no_plane": "Nyalakan bidang potong lebih dulu."
+ "v3d.msg.no_plane": "Nyalakan bidang potong lebih dulu.",
+ "cmd.view.section_face": "Potongan pada muka",
+ "v3d.cut.angle": "Sudut",
+ "v3d.cut.turn": "Putaran kotak",
+ "v3d.cut.pick_hint": "Klik muka yang akan dipotong. Esc membatalkan.",
+ "v3d.cut.remove": "Hapus bidang"
 }

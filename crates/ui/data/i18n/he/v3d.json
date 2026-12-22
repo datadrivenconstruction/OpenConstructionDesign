@@ -82,5 +82,10 @@
  "v3d.render.high": "גבוהה",
  "cmd.view.section_flip": "היפוך צד החיתוך",
  "v3d.cut.offset": "היסט",
- "v3d.msg.no_plane": "הפעילו תחילה את מישור החתך."
+ "v3d.msg.no_plane": "הפעילו תחילה את מישור החתך.",
+ "cmd.view.section_face": "חתך על פאה",
+ "v3d.cut.angle": "זווית",
+ "v3d.cut.turn": "סיבוב התיבה",
+ "v3d.cut.pick_hint": "לחצו על פאה לחיתוך. Esc לביטול.",
+ "v3d.cut.remove": "הסרת המישור"
 }

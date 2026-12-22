@@ -82,5 +82,10 @@
  "v3d.render.high": "Cao",
  "cmd.view.section_flip": "Đảo phía cắt",
  "v3d.cut.offset": "Độ lệch",
- "v3d.msg.no_plane": "Hãy bật mặt phẳng cắt trước."
+ "v3d.msg.no_plane": "Hãy bật mặt phẳng cắt trước.",
+ "cmd.view.section_face": "Cắt theo một mặt",
+ "v3d.cut.angle": "Góc",
+ "v3d.cut.turn": "Xoay hộp cắt",
+ "v3d.cut.pick_hint": "Bấm vào mặt cần cắt. Esc để hủy.",
+ "v3d.cut.remove": "Bỏ mặt phẳng"
 }

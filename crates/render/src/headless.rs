@@ -256,6 +256,10 @@ pub struct Look<'a> {
     pub accent: Option<[u8; 4]>,
     /// Section box `[x0, y0, z0, x1, y1, z1]`: only what lies inside is drawn.
     pub clip: Option<[f32; 6]>,
+    /// Turn of the section box about Z, radians.
+    pub turn: f32,
+    /// Section plane at any angle, beside the box.
+    pub plane: Option<crate::HalfSpace>,
     pub quality: Quality,
     /// Lit with the realistic pipeline (flat colours, no image textures).
     pub realistic: bool,
@@ -282,6 +286,8 @@ impl Default for Look<'_> {
             highlight: &[],
             accent: None,
             clip: None,
+            turn: 0.0,
+            plane: None,
             quality: Quality::High,
             realistic: false,
             style: crate::style::VisualStyle::default(),
@@ -378,7 +384,7 @@ fn uniforms_of(scene: &Scene, cam: &OrbitCamera, aspect: f32, look: &Look<'_>) -
         u.clip_min = [b[0], b[1], b[2], 1.0];
         u.clip_max = [b[3], b[4], b[5], 1.0];
     }
-    u
+    u.with_cut(look.turn, look.plane)
 }
 
 /// The pixels of `render_rgba_on` as a target of `color_format` holds them, rows without padding.
@@ -1149,6 +1155,33 @@ mod tests {
         let gone = |p: [u8; 3]| p.iter().zip(at(&cut, 1, 1)).all(|(a, b)| a.abs_diff(b) <= 2);
         assert!(gone(at(&cut, x, y)), "everything outside the section box is gone: {:?} vs {:?}", at(&cut, x, y), at(&cut, 1, 1));
         assert!(!gone(at(&plain, x, y)), "the probe tells the quad from the background");
+    }
+
+    #[test]
+    fn a_plane_at_thirty_degrees_cuts_the_picture() {
+        let (s, cam) = facing_quad();
+        let plain = match render_rgba(&s, &cam, (96, 64), &Look::default()) {
+            Ok(i) => i,
+            Err(e) => return eprintln!("offscreen skipped: {e}"),
+        };
+        let out = Vec3::new(30f32.to_radians().cos(), 30f32.to_radians().sin(), 0.0);
+        let look = Look {
+            plane: crate::HalfSpace::through(Vec3::ZERO, out),
+            ..Look::default()
+        };
+        let cut = render_rgba(&s, &cam, (96, 64), &look).unwrap();
+        let at = |i: &Image, p: Vec3| {
+            let c = cam.view_proj(96.0 / 64.0) * p.extend(1.0);
+            let x = ((c.x / c.w * 0.5 + 0.5) * 96.0) as usize;
+            let y = ((0.5 - c.y / c.w * 0.5) * 64.0) as usize;
+            let k = (y * i.w as usize + x) * 4;
+            [i.rgba[k], i.rgba[k + 1], i.rgba[k + 2]]
+        };
+        let near = |a: [u8; 3], b: [u8; 3]| a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= 2);
+        // half a metre to each side of the plane, off the ground grid
+        let (kept, gone) = (out * -0.5, out * 0.5);
+        assert!(near(at(&cut, kept), at(&plain, kept)), "the kept side stays");
+        assert!(!near(at(&cut, gone), at(&plain, gone)), "the other side is cut");
     }
 
     #[test]

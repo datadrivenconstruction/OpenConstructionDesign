@@ -82,5 +82,10 @@
  "v3d.render.high": "สูง",
  "cmd.view.section_flip": "กลับด้านการตัด",
  "v3d.cut.offset": "ระยะเยื้อง",
- "v3d.msg.no_plane": "เปิดระนาบตัดก่อน"
+ "v3d.msg.no_plane": "เปิดระนาบตัดก่อน",
+ "cmd.view.section_face": "ตัดบนผิวหน้า",
+ "v3d.cut.angle": "มุม",
+ "v3d.cut.turn": "การหมุนกล่อง",
+ "v3d.cut.pick_hint": "คลิกผิวหน้าที่ต้องการตัด กด Esc เพื่อยกเลิก",
+ "v3d.cut.remove": "เอาระนาบออก"
 }

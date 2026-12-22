@@ -52,5 +52,6 @@
  "cmd.view.reveal_3d.desc": "3D da vaqtincha yashirilgan barcha kategoriyalarni qaytaradi.",
  "cmd.view.orbit_center.desc": "Orbita sudrash kursor ostidagi nuqta o‘rniga model markazi atrofida aylanadi, shuning uchun model ko‘rinishda qoladi.",
  "cmd.view.orbit_auto.desc": "Kamera taqdimotlar uchun modelni o‘zi aylanib chiqadi. To‘xtatish uchun qayta ishga tushiring.",
- "cmd.view.section_flip.desc": "Kesim tekisligining narigi tomonini kesadi; tekislik joyida qoladi."
+ "cmd.view.section_flip.desc": "Kesim tekisligining narigi tomonini kesadi; tekislik joyida qoladi.",
+ "cmd.view.section_face.desc": "Kesimni yoqqa qoʻyish uchun uni bosing, soʻng oʻqni torting yoki siljishni yozing. Dumaloq tutqich yoki burchak bilan buring."
 }

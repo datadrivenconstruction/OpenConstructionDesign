@@ -39,5 +39,6 @@
  "cmd.arch.roof_unjoin.short": "Ihiwalay",
  "cmd.arch.roof_taper.short": "Insulasyon",
  "cmd.arch.roof_extrusion.short": "Sa pamamagitan ng extrusion",
- "cmd.view.section_flip.short": "Baligtarin"
+ "cmd.view.section_flip.short": "Baligtarin",
+ "cmd.view.section_face.short": "Sa mukha"
 }

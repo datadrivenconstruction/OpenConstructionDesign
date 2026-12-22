@@ -82,5 +82,10 @@
  "v3d.render.high": "Висока",
  "cmd.view.section_flip": "Відсікти інший бік",
  "v3d.cut.offset": "Зміщення",
- "v3d.msg.no_plane": "Спочатку увімкніть січну площину."
+ "v3d.msg.no_plane": "Спочатку увімкніть січну площину.",
+ "cmd.view.section_face": "Розріз по грані",
+ "v3d.cut.angle": "Кут",
+ "v3d.cut.turn": "Поворот короба",
+ "v3d.cut.pick_hint": "Клацніть грань для розрізу. Esc скасовує.",
+ "v3d.cut.remove": "Прибрати площину"
 }

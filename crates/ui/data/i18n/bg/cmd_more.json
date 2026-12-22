@@ -39,5 +39,6 @@
  "cmd.arch.roof_unjoin.short": "Раздели",
  "cmd.arch.roof_taper.short": "Изолация",
  "cmd.arch.roof_extrusion.short": "С изтегляне",
- "cmd.view.section_flip.short": "Обръщане"
+ "cmd.view.section_flip.short": "Обръщане",
+ "cmd.view.section_face.short": "По повърхнина"
 }

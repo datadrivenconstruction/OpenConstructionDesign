@@ -698,6 +698,28 @@ impl Edit3d {
                 (Some(Old::Some { sels, .. }), s) => s.is_none_or(|s| !sels.contains(&s)),
             }
         });
+        // "section on a face" takes the click before the selection does; Esc gives it up
+        let clicked = if view.face_pick {
+            if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+                view.face_pick = false;
+            } else if clicked.is_some() {
+                let cam = Cam::new(&view.camera, rect);
+                let q = pick::Query {
+                    index: view.index.as_deref(),
+                    clip: view.clip(),
+                    full: true,
+                };
+                let hit = ui
+                    .input(|i| i.pointer.interact_pos())
+                    .and_then(|p| self.bodies.as_ref()?.hits_in(scene, &cam.ray(p), &q).into_iter().next());
+                if let Some(h) = hit {
+                    crate::view3d::free_plane::on_face(view, h.point, h.normal);
+                }
+            }
+            None
+        } else {
+            clicked
+        };
         // an armed floor pick (Point clouds window) takes the click for a new level
         let clicked = crate::pointcloud::after_show_3d(ed, view, clicked);
         // push-pull and a click on a shape face come before 3D selection

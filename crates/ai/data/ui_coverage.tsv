@@ -461,6 +461,7 @@ view.section_box	view	-	toggle 3D section box
 view.section_box_fit	view	-	fit section box
 view.section_plane	view	-	toggle temporary 3D section plane
 view.section_flip	view	-	flip the side the section plane cuts
+view.section_face	view	-	lay the section plane on a clicked face
 view.section_caps	view	-	toggle section caps
 view.section_here	nav	-	section view at the cursor
 view.sheet	dialog	-	opens new sheet dialog

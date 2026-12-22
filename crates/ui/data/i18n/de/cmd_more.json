@@ -39,5 +39,6 @@
  "cmd.arch.roof_unjoin.short": "Verbindung lösen",
  "cmd.arch.roof_taper.short": "Dämmung",
  "cmd.arch.roof_extrusion.short": "Durch Extrusion",
- "cmd.view.section_flip.short": "Seite wechseln"
+ "cmd.view.section_flip.short": "Seite wechseln",
+ "cmd.view.section_face.short": "Auf Fläche"
 }

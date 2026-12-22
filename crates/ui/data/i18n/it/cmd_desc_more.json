@@ -52,5 +52,6 @@
  "cmd.view.reveal_3d.desc": "Riporta visibili tutte le categorie nascoste temporaneamente in 3D.",
  "cmd.view.orbit_center.desc": "Il trascinamento orbita ruota attorno al centro del modello invece che al punto sotto il cursore, così il modello resta in vista.",
  "cmd.view.orbit_auto.desc": "La camera gira da sola attorno al modello, per le presentazioni. Eseguilo di nuovo per fermarla.",
- "cmd.view.section_flip.desc": "Taglia l’altro lato del piano di sezione; il piano resta dov’è."
+ "cmd.view.section_flip.desc": "Taglia l’altro lato del piano di sezione; il piano resta dov’è.",
+ "cmd.view.section_face.desc": "Fare clic su una faccia per appoggiarvi il taglio, poi trascinare la freccia o digitare lo scostamento. Ruotare con la maniglia rotonda o l’angolo."
 }

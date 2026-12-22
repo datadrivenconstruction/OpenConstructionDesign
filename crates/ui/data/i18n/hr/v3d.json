@@ -82,5 +82,10 @@
  "v3d.render.high": "Visoko",
  "cmd.view.section_flip": "Okreni stranu reza",
  "v3d.cut.offset": "Odmak",
- "v3d.msg.no_plane": "Najprije uključite ravninu presjeka."
+ "v3d.msg.no_plane": "Najprije uključite ravninu presjeka.",
+ "cmd.view.section_face": "Presjek na plohi",
+ "v3d.cut.angle": "Kut",
+ "v3d.cut.turn": "Zakret kutije",
+ "v3d.cut.pick_hint": "Kliknite plohu za rez. Esc odustaje.",
+ "v3d.cut.remove": "Ukloni ravninu"
 }

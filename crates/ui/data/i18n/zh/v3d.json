@@ -82,5 +82,10 @@
  "v3d.render.high": "高",
  "cmd.view.section_flip": "翻转剖切方向",
  "v3d.cut.offset": "偏移",
- "v3d.msg.no_plane": "请先打开剖切平面。"
+ "v3d.msg.no_plane": "请先打开剖切平面。",
+ "cmd.view.section_face": "按面剖切",
+ "v3d.cut.angle": "角度",
+ "v3d.cut.turn": "剖切框旋转",
+ "v3d.cut.pick_hint": "单击要剖切的面。按 Esc 取消。",
+ "v3d.cut.remove": "移除平面"
 }

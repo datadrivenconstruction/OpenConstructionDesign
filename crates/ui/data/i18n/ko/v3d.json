@@ -82,5 +82,10 @@
  "v3d.render.high": "높음",
  "cmd.view.section_flip": "절단 방향 뒤집기",
  "v3d.cut.offset": "오프셋",
- "v3d.msg.no_plane": "먼저 단면 평면을 켜세요."
+ "v3d.msg.no_plane": "먼저 단면 평면을 켜세요.",
+ "cmd.view.section_face": "면에서 단면 자르기",
+ "v3d.cut.angle": "각도",
+ "v3d.cut.turn": "상자 회전",
+ "v3d.cut.pick_hint": "자를 면을 클릭하세요. Esc로 취소합니다.",
+ "v3d.cut.remove": "평면 제거"
 }

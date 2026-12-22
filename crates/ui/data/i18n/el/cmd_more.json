@@ -39,5 +39,6 @@
  "cmd.arch.roof_unjoin.short": "Αποσύνδεση",
  "cmd.arch.roof_taper.short": "Μόνωση",
  "cmd.arch.roof_extrusion.short": "Με εξώθηση",
- "cmd.view.section_flip.short": "Αναστροφή"
+ "cmd.view.section_flip.short": "Αναστροφή",
+ "cmd.view.section_face.short": "Σε όψη"
 }

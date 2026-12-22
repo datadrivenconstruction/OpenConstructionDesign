@@ -39,5 +39,6 @@
  "cmd.arch.roof_unjoin.short": "Ajratish",
  "cmd.arch.roof_taper.short": "Izolyatsiya",
  "cmd.arch.roof_extrusion.short": "Ekstruziya bilan",
- "cmd.view.section_flip.short": "Almashtirish"
+ "cmd.view.section_flip.short": "Almashtirish",
+ "cmd.view.section_face.short": "Yoqda"
 }

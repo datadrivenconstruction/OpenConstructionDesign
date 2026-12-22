@@ -82,5 +82,10 @@
  "v3d.render.high": "उच्च",
  "cmd.view.section_flip": "कट की दिशा पलटें",
  "v3d.cut.offset": "ऑफ़सेट",
- "v3d.msg.no_plane": "पहले सेक्शन प्लेन चालू करें।"
+ "v3d.msg.no_plane": "पहले सेक्शन प्लेन चालू करें।",
+ "cmd.view.section_face": "फलक पर सेक्शन",
+ "v3d.cut.angle": "कोण",
+ "v3d.cut.turn": "बॉक्स का घुमाव",
+ "v3d.cut.pick_hint": "काटने के लिए किसी फलक पर क्लिक करें। Esc से रद्द करें।",
+ "v3d.cut.remove": "प्लेन हटाएँ"
 }

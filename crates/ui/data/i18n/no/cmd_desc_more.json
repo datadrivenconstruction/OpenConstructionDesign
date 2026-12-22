@@ -52,5 +52,6 @@
  "cmd.view.reveal_3d.desc": "Henter tilbake alle midlertidig skjulte kategorier i 3D.",
  "cmd.view.orbit_center.desc": "Orbitdraging dreier rundt modellens sentrum i stedet for punktet under markøren, slik at modellen blir i bildet.",
  "cmd.view.orbit_auto.desc": "Kameraet går i bane rundt modellen av seg selv, til presentasjoner. Kjør på nytt for å stoppe.",
- "cmd.view.section_flip.desc": "Skjærer den andre siden av snittplanet; planet står stille."
+ "cmd.view.section_flip.desc": "Skjærer den andre siden av snittplanet; planet står stille.",
+ "cmd.view.section_face.desc": "Klikk på en flate for å legge snittet på den, dra så i pilen eller skriv forskyvningen. Drei med det runde håndtaket eller vinkelen."
 }

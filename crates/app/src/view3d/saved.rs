@@ -67,6 +67,8 @@ pub fn spec_of(
         },
         section_box: section.map(|b| (lift(b.min), lift(b.max))),
         plane: None,
+        turn: 0.0,
+        cut: None,
         caps: nav.caps,
         style: nav.style.key().to_string(),
         hidden,
@@ -144,6 +146,17 @@ fn current_spec(a: &EditorApp, name: &str) -> View3dSpec {
         a.ed.elevation,
     );
     s.plane = super::section_plane::active(&a.view).map(|f| (f.axis, f.hi));
+    s.turn = f64::from(a.view.turn);
+    s.cut = a.view.free.map(|p| {
+        let v = |v: Vec3| [f64::from(v.x), f64::from(v.y), f64::from(v.z)];
+        let mut at = v(p.at);
+        at[2] += a.ed.elevation;
+        ddc_model::View3dCut {
+            normal: v(p.n),
+            at,
+            offset: f64::from(p.offset),
+        }
+    });
     s
 }
 
@@ -255,6 +268,17 @@ pub fn apply(a: &mut EditorApp, act: Action) {
                         frame,
                         saved: None,
                     });
+            a.view.turn = s.turn as f32;
+            a.view.free = s.cut.map(|c| {
+                let v = |v: [f64; 3]| Vec3::new(v[0] as f32, v[1] as f32, v[2] as f32);
+                let mut p = super::free_plane::FreePlane {
+                    n: v(c.normal).normalize_or(Vec3::Z),
+                    at: v(c.at),
+                    offset: c.offset as f32,
+                };
+                p.lower(e as f32);
+                p
+            });
             a.view.boxed.clear();
             // the view's own set: what is hidden on the plan is neither lost nor replaced
             a.view.nav.set_view_hidden(hidden.into_iter().collect());

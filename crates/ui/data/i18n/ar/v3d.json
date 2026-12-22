@@ -82,5 +82,10 @@
  "v3d.render.high": "عالية",
  "cmd.view.section_flip": "عكس جهة القطع",
  "v3d.cut.offset": "الإزاحة",
- "v3d.msg.no_plane": "شغّل مستوى القطع أولاً."
+ "v3d.msg.no_plane": "شغّل مستوى القطع أولاً.",
+ "cmd.view.section_face": "قطع على وجه",
+ "v3d.cut.angle": "الزاوية",
+ "v3d.cut.turn": "دوران الصندوق",
+ "v3d.cut.pick_hint": "انقر وجهاً للقطع هناك. ‏Esc للإلغاء.",
+ "v3d.cut.remove": "إزالة المستوى"
 }

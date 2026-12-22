@@ -82,5 +82,10 @@
  "v3d.render.high": "Высокое",
  "cmd.view.section_flip": "Отсечь другую сторону",
  "v3d.cut.offset": "Смещение",
- "v3d.msg.no_plane": "Сначала включите секущую плоскость."
+ "v3d.msg.no_plane": "Сначала включите секущую плоскость.",
+ "cmd.view.section_face": "Разрез по грани",
+ "v3d.cut.angle": "Угол",
+ "v3d.cut.turn": "Поворот короба",
+ "v3d.cut.pick_hint": "Щёлкните по грани для разреза. Esc отменяет.",
+ "v3d.cut.remove": "Убрать плоскость"
 }

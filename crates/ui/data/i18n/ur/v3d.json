@@ -82,5 +82,10 @@
  "v3d.render.high": "اعلیٰ",
  "cmd.view.section_flip": "کٹ کی سمت پلٹیں",
  "v3d.cut.offset": "آفسیٹ",
- "v3d.msg.no_plane": "پہلے سیکشن پلین آن کریں۔"
+ "v3d.msg.no_plane": "پہلے سیکشن پلین آن کریں۔",
+ "cmd.view.section_face": "رُخ پر سیکشن",
+ "v3d.cut.angle": "زاویہ",
+ "v3d.cut.turn": "باکس کی گردش",
+ "v3d.cut.pick_hint": "کاٹنے کے لیے کسی رُخ پر کلک کریں۔ Esc منسوخ کرتا ہے۔",
+ "v3d.cut.remove": "پلین ہٹائیں"
 }

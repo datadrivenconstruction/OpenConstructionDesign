@@ -52,5 +52,6 @@
  "cmd.view.reveal_3d.desc": "Przywraca wszystkie tymczasowo ukryte kategorie w 3D.",
  "cmd.view.orbit_center.desc": "Przeciąganie orbity obraca widok wokół środka modelu zamiast punktu pod kursorem, dzięki czemu model pozostaje w kadrze.",
  "cmd.view.orbit_auto.desc": "Kamera sama krąży wokół modelu, na potrzeby prezentacji. Uruchom ponownie, aby zatrzymać.",
- "cmd.view.section_flip.desc": "Tnie drugą stronę płaszczyzny przekroju; płaszczyzna zostaje na miejscu."
+ "cmd.view.section_flip.desc": "Tnie drugą stronę płaszczyzny przekroju; płaszczyzna zostaje na miejscu.",
+ "cmd.view.section_face.desc": "Kliknij lico, aby położyć na nim cięcie, potem przeciągnij strzałkę lub wpisz odsunięcie. Obracaj okrągłym uchwytem lub kątem."
 }

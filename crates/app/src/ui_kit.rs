@@ -1230,6 +1230,14 @@ pub fn length_drag(v: &mut f64, u: Units, max: f64) -> egui::DragValue<'_> {
         .custom_parser(move |s| parse_edit_length(s, u))
 }
 
+/// Angle field in degrees, between `-max` and `max`.
+pub fn angle_drag(v: &mut f64, max: f64) -> egui::DragValue<'_> {
+    egui::DragValue::new(v)
+        .suffix("°")
+        .max_decimals(1)
+        .range(-max..=max)
+}
+
 /// What a Properties number row holds: a length in project units (metres in the model) or a
 /// plain number (degrees, percent, counts, site coordinates).
 #[derive(Clone, Copy, Debug, PartialEq)]

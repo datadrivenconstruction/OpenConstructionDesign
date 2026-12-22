@@ -107,6 +107,7 @@ pub fn toggle(v: &mut Viewport, bounds: Option<Aabb>, around: Option<Aabb>) -> b
         return false;
     }
     v.section_plane = None;
+    v.turn = 0.0;
     let Some(b) = bounds.or(around) else {
         return false;
     };

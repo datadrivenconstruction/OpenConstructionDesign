@@ -52,5 +52,6 @@
  "cmd.view.reveal_3d.desc": "Restaura todas as categorias ocultas temporariamente em 3D.",
  "cmd.view.orbit_center.desc": "O arrastamento de órbita roda em torno do centro do modelo em vez do ponto sob o cursor, mantendo o modelo à vista.",
  "cmd.view.orbit_auto.desc": "A câmara roda sozinha em torno do modelo, para apresentações. Execute de novo para parar.",
- "cmd.view.section_flip.desc": "Corta o outro lado do plano de corte; o plano fica onde está."
+ "cmd.view.section_flip.desc": "Corta o outro lado do plano de corte; o plano fica onde está.",
+ "cmd.view.section_face.desc": "Clique numa face para assentar o corte nela; arraste a seta ou escreva o deslocamento. Rode com a pega redonda ou o ângulo."
 }

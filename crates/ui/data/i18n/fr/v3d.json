@@ -82,5 +82,10 @@
  "v3d.render.high": "Élevée",
  "cmd.view.section_flip": "Inverser le côté coupé",
  "v3d.cut.offset": "Décalage",
- "v3d.msg.no_plane": "Activez d’abord le plan de coupe."
+ "v3d.msg.no_plane": "Activez d’abord le plan de coupe.",
+ "cmd.view.section_face": "Coupe sur une face",
+ "v3d.cut.angle": "Angle",
+ "v3d.cut.turn": "Rotation de la boîte",
+ "v3d.cut.pick_hint": "Cliquez sur une face pour couper là. Échap annule.",
+ "v3d.cut.remove": "Retirer le plan"
 }

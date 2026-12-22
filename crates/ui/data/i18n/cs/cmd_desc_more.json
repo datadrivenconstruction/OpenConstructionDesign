@@ -52,5 +52,6 @@
  "cmd.view.reveal_3d.desc": "Vrátí všechny dočasně skryté kategorie ve 3D.",
  "cmd.view.orbit_center.desc": "Tažení při orbitu se otáčí kolem středu modelu místo bodu pod kurzorem, takže model zůstává v záběru.",
  "cmd.view.orbit_auto.desc": "Kamera obíhá model sama, pro prezentace. Dalším spuštěním se zastaví.",
- "cmd.view.section_flip.desc": "Řízne druhou stranu řezné roviny; rovina zůstane na místě."
+ "cmd.view.section_flip.desc": "Řízne druhou stranu řezné roviny; rovina zůstane na místě.",
+ "cmd.view.section_face.desc": "Klikněte na plochu a řez se na ni položí; pak táhněte šipku nebo zadejte odsazení. Otáčejte kulatým úchytem nebo úhlem."
 }

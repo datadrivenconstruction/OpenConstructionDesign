@@ -162,6 +162,11 @@ pub fn show(
                     if b.clicked() {
                         v.nav.vg_open = !v.nav.vg_open;
                     }
+                    let tip = v.nav.t("cmd.view.section_face").to_owned();
+                    let on = v.face_pick || v.free.is_some();
+                    if ddc_ui::widgets::icon_button(ui, &mut v.gfx.icons, &th, "section", on, &tip).clicked() {
+                        super::free_plane::press(v);
+                    }
                     if v.nav.style == VisualStyle::Realistic {
                         let tip = v.nav.t("v3d.render.title").to_owned();
                         let b = ddc_ui::widgets::icon_button(ui, &mut v.gfx.icons, &th, RENDER_ICON, false, &tip);
@@ -176,18 +181,29 @@ pub fn show(
     crate::quick::hud::reserve_corner(&ctx, r.response.rect);
 
     let mut box_rect = None;
-    if v.section_box.is_some() {
+    if v.section_box.is_some() || v.free.is_some() {
         let r = egui::Area::new(id.with("v3d_box"))
             .order(ddc_ui::z::Z::Canvas.order())
             .pivot(egui::Align2::LEFT_BOTTOM)
             .fixed_pos(rect.left_bottom() + egui::vec2(8.0, -8.0))
             .show(&ctx, |ui| {
-                frame(v.dark).show(ui, |ui| box_panel(v, ui, scene, elevation))
+                frame(v.dark).show(ui, |ui| {
+                    box_panel(v, ui, scene, elevation);
+                    free_panel(v, ui);
+                })
             });
         rects.push(r.response.rect);
         box_rect = Some(r.response.rect);
     }
     ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_box"), box_rect));
+
+    if v.face_pick {
+        let text = v.nav.t("v3d.cut.pick_hint").to_owned();
+        let at = rect.center_bottom() + egui::vec2(0.0, -space::MD);
+        ddc_ui::z::on_view(&ctx, id.with("v3d_face_pick"), egui::Align2::CENTER_BOTTOM, at, rect, |ui| {
+            frame(v.dark).show(ui, |ui| ui.label(text));
+        });
+    }
 
     if let Some(w) = v.nav.walk {
         let key = if w.fly { "v3d.fly.hud" } else { "v3d.walk.hud" };
@@ -534,6 +550,20 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
             }
         });
     }
+    if plane.is_none() {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = space::SM;
+            ui.label(v.nav.t("v3d.cut.turn").to_owned());
+            let mut deg = f64::from(v.turn.to_degrees());
+            let drag = crate::ui_kit::angle_drag(&mut deg, 180.0);
+            let r = ui.add_sized([ctl * 3.0, ctl], drag);
+            typing |= r.has_focus() || r.dragged();
+            if r.changed() {
+                v.turn = (deg as f32).to_radians();
+                v.nav.level_view = None;
+            }
+        });
+    }
     for k in 0..3 {
         if b.max[k] < b.min[k] + 0.05 {
             b.max[k] = b.min[k] + 0.05;
@@ -590,7 +620,53 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
             v.nav.level_view = None;
         }
     });
-    v.boxed.hold = typing;
+    v.boxed.hold |= typing;
+    v.boxed.record(before, super::boxdrag::CutState::of(v));
+}
+
+/// The free section plane as numbers: offset, angle about the vertical, flip and remove.
+fn free_panel(v: &mut Viewport, ui: &mut egui::Ui) {
+    let Some(mut p) = v.free else {
+        return;
+    };
+    let before = super::boxdrag::CutState::of(v);
+    let mut typing = false;
+    let mut keep = true;
+    let u = v.nav.units;
+    let th = ddc_ui::theme::of(ui.ctx());
+    let ctl = th.d().control;
+    let title = v.nav.t("cmd.view.section_face").to_owned();
+    ddc_ui::widgets::shell_kit::section_title(ui, &th, &title);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = space::SM;
+        ui.label(v.nav.t("v3d.cut.offset").to_owned());
+        let mut x = f64::from(p.offset);
+        let r = ui.add_sized([ctl * 3.0, ctl], length_drag(&mut x, u, 1.0e5).range(-1.0e5..=1.0e5));
+        typing |= r.has_focus() || r.dragged();
+        if r.changed() {
+            p.offset = x as f32;
+        }
+        if p.turns() {
+            ui.label(v.nav.t("v3d.cut.angle").to_owned());
+            let mut deg = f64::from(p.angle());
+            let drag = crate::ui_kit::angle_drag(&mut deg, 360.0);
+            let r = ui.add_sized([ctl * 3.0, ctl], drag);
+            typing |= r.has_focus() || r.dragged();
+            if r.changed() {
+                p = p.turned(deg as f32);
+            }
+        }
+        let tip = v.nav.t("cmd.view.section_flip").to_owned();
+        if ddc_ui::widgets::icon_button(ui, &mut v.gfx.icons, &th, "flip-facing", false, &tip).clicked() {
+            p = p.flipped();
+        }
+        let tip = v.nav.t("v3d.cut.remove").to_owned();
+        if ddc_ui::widgets::icon_button_danger(ui, &mut v.gfx.icons, &th, "delete", &tip).clicked() {
+            keep = false;
+        }
+    });
+    v.free = keep.then_some(p);
+    v.boxed.hold |= typing;
     v.boxed.record(before, super::boxdrag::CutState::of(v));
 }
 

@@ -114,5 +114,49 @@ fn flip_cuts_the_other_side_and_is_one_undo_step() {
     undo_round_trip(&mut a, "view.section_flip");
     let other = super::section_plane::active(&a.view).expect("still a plane");
     assert_eq!((other.axis, other.hi), (face.axis, !face.hi));
-    assert_eq!(other.value(&a.view.section_box.unwrap()), at, "the plane stays");
+    assert_eq!(
+        other.value(&a.view.section_box.unwrap()),
+        at,
+        "the plane stays"
+    );
+}
+
+#[test]
+fn section_on_a_face_is_undone_saved_and_restored() {
+    let mut a = app();
+    assert!(a.run("view.section_face"));
+    assert!(a.view.face_pick, "waits for the click");
+    let out = Vec3::new(30f32.to_radians().cos(), 30f32.to_radians().sin(), 0.0);
+    let point = Vec3::new(5.0, 3.0, 1.0);
+    assert!(super::free_plane::on_face(&mut a.view, point, out));
+    sync_undo(&mut a.view, &mut a.ed);
+    let cut = a.view.clip();
+    assert!(cut.keeps(point - out * 0.01) && !cut.keeps(point + out * 0.01));
+    let p = a.view.free;
+    a.ed.undo();
+    sync_undo(&mut a.view, &mut a.ed);
+    assert_eq!(a.view.free, None, "undo");
+    a.ed.redo();
+    sync_undo(&mut a.view, &mut a.ed);
+    assert_eq!(a.view.free, p, "redo");
+    save_change_restore(&mut a, |a| {
+        assert!(a.run("view.section_face"));
+        assert_eq!(a.view.free, None, "the command again removes the plane");
+    });
+    let back = a.view.clip().plane.expect("the saved view keeps the plane");
+    let was = cut.plane.unwrap();
+    assert!((back.n - was.n).length() < 1e-5 && (back.d - was.d).abs() < 1e-4);
+}
+
+#[test]
+fn set_cut_sets_plane_box_flip_and_fill_in_one_step() {
+    let mut a = app();
+    let pushes = a.ed.pushes;
+    let h = ddc_render::HalfSpace { n: Vec3::X, d: 4.0 };
+    super::free_plane::set_cut(&mut a.view, Some(h), Some(model()), true, false);
+    sync_undo(&mut a.view, &mut a.ed);
+    assert_eq!(a.ed.pushes - pushes, 1);
+    let cut = a.view.clip();
+    assert!(cut.keeps(Vec3::new(6.0, 1.0, 1.0)) && !cut.keeps(Vec3::new(2.0, 1.0, 1.0)));
+    assert!(!a.view.nav.caps);
 }

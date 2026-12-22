@@ -39,5 +39,6 @@
  "cmd.arch.roof_unjoin.short": "فك الربط",
  "cmd.arch.roof_taper.short": "العزل",
  "cmd.arch.roof_extrusion.short": "بالبثق",
- "cmd.view.section_flip.short": "عكس القطع"
+ "cmd.view.section_flip.short": "عكس القطع",
+ "cmd.view.section_face.short": "على وجه"
 }

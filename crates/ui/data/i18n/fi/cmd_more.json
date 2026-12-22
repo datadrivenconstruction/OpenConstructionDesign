@@ -39,5 +39,6 @@
  "cmd.arch.roof_unjoin.short": "Irrota",
  "cmd.arch.roof_taper.short": "Eristys",
  "cmd.arch.roof_extrusion.short": "Puristuksella",
- "cmd.view.section_flip.short": "Käännä"
+ "cmd.view.section_flip.short": "Käännä",
+ "cmd.view.section_face.short": "Pinnalle"
 }

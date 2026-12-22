@@ -82,5 +82,10 @@
  "v3d.render.high": "Vysoká",
  "cmd.view.section_flip": "Otočit stranu řezu",
  "v3d.cut.offset": "Odsazení",
- "v3d.msg.no_plane": "Nejprve zapněte řeznou rovinu."
+ "v3d.msg.no_plane": "Nejprve zapněte řeznou rovinu.",
+ "cmd.view.section_face": "Řez na ploše",
+ "v3d.cut.angle": "Úhel",
+ "v3d.cut.turn": "Natočení boxu",
+ "v3d.cut.pick_hint": "Klikněte na plochu, kde řezat. Esc zruší.",
+ "v3d.cut.remove": "Odstranit rovinu"
 }
