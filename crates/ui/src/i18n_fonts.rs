@@ -202,7 +202,7 @@ pub(crate) fn miss(ctx: &egui::Context, drawn: &std::collections::BTreeSet<char>
         return;
     }
     let had = extra(ctx);
-    let id = egui::FontId::proportional(13.0);
+    let id = crate::typo::font(crate::typo::Role::Body);
     let lost: Vec<char> = ctx.fonts(|f| drawn.iter().copied().filter(|c| !f.has_glyph(&id, *c)).collect());
     let loaded = set_key(crate::i18n::current()) | had;
     let want = lost
@@ -428,7 +428,7 @@ mod tests {
         let ctx = egui::Context::default();
         crate::rtl_pass::install(&ctx);
         let texts = ["عرض الباب", "רוחב", "चौड़ाई", "প্রস্থ", "ความกว้าง", "Chiều rộng", "宽度", "ドア 幅", "너비"];
-        let id = egui::FontId::proportional(13.0);
+        let id = crate::typo::font(crate::typo::Role::Body);
         let lost = |ctx: &egui::Context, t: &str| {
             ctx.fonts(|f| t.chars().filter(|c| foreign(*c) && !f.has_glyph(&id, *c)).collect::<String>())
         };
