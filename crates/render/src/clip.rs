@@ -137,7 +137,10 @@ impl Clip {
     pub fn kept_bounds(&self, within: &Aabb) -> Option<Aabb> {
         let mut all: Vec<HalfSpace> = self.half_spaces().collect();
         for (k, n) in [Vec3::X, Vec3::Y, Vec3::Z].into_iter().enumerate() {
-            all.push(HalfSpace { n, d: within.max[k] });
+            all.push(HalfSpace {
+                n,
+                d: within.max[k],
+            });
             all.push(HalfSpace {
                 n: -n,
                 d: -within.min[k],
@@ -152,8 +155,8 @@ impl Clip {
                     if det.abs() < 1e-6 {
                         continue;
                     }
-                    let p = (b.n.cross(c.n) * a.d + c.n.cross(a.n) * b.d + a.n.cross(b.n) * c.d)
-                        / det;
+                    let p =
+                        (b.n.cross(c.n) * a.d + c.n.cross(a.n) * b.d + a.n.cross(b.n) * c.d) / det;
                     if all.iter().all(|h| h.n.dot(p) <= h.d + 1e-3) {
                         out.grow(p);
                     }
