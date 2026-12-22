@@ -13,6 +13,8 @@
  "site_map.what_features": "Gebäude und Straßen",
  "site_map.need_place": "Adresse oder Koordinaten eingeben oder zuerst Breite und Länge des Projekts setzen.",
  "site_map.wait": "Die Adresssuche erlaubt eine Anfrage pro Sekunde. Gleich noch einmal drücken.",
+ "site_map.no_ground_offline": "Kein Bild des Geländes: Kartenkacheln werden nicht aus gespeicherten Daten verwendet. Zum Laden „Nur gespeicherte Daten“ ausschalten.",
+ "site_map.no_ground": "Das Bild des Geländes wurde nicht geladen: {e}",
  "site_probe.title": "Messen und Sonne",
  "site_probe.x": "Ost",
  "site_probe.y": "Nord",

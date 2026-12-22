@@ -13,6 +13,8 @@
  "site_map.what_features": "Buildings and roads",
  "site_map.need_place": "Type an address or coordinates, or set the project latitude and longitude first.",
  "site_map.wait": "The address search allows one request a second. Press again in a moment.",
+ "site_map.no_ground_offline": "No picture of the ground: map tiles are not used from saved data. Turn off \"Use saved data only\" to load it.",
+ "site_map.no_ground": "The picture of the ground was not loaded: {e}",
  "site_probe.title": "Measure and sun",
  "site_probe.x": "East",
  "site_probe.y": "North",

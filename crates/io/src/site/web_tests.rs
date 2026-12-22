@@ -377,3 +377,93 @@ fn the_elevation_credit_names_every_provider_and_the_full_text() {
         assert!(a.contains(who), "{who} missing in {a}");
     }
 }
+
+/// A tile service with caching headers: 304 when the asked validator is the current one.
+struct Tiles {
+    heads: CacheHeaders,
+    calls: AtomicUsize,
+    same: AtomicUsize,
+}
+
+impl Fetch for Tiles {
+    fn get(&self, _: &str) -> Result<Vec<u8>, String> {
+        panic!("tiles are asked for with their headers")
+    }
+    fn post(&self, _: &str, _: &str) -> Result<Vec<u8>, String> {
+        unreachable!()
+    }
+    fn get_tile(&self, _: &str, kept: &Validators) -> Result<TileReply, String> {
+        let n = self.calls.fetch_add(1, Ordering::SeqCst) as u8;
+        if kept.etag.is_some() && kept.etag == self.heads.validators.etag {
+            self.same.fetch_add(1, Ordering::SeqCst);
+            // a 304 may leave the validator out
+            return Ok(TileReply::Same(CacheHeaders { validators: Validators::default(), ..self.heads.clone() }));
+        }
+        Ok(TileReply::New(vec![n], self.heads.clone()))
+    }
+}
+
+fn heads(cc: &str) -> CacheHeaders {
+    CacheHeaders { cache_control: Some(cc.into()), ..Default::default() }
+}
+
+#[test]
+fn a_kept_map_tile_serves_only_as_long_as_its_headers_allow() {
+    let dir = std::env::temp_dir().join(format!("ddc-tile-cache-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let cache = Cache { dir: dir.clone() };
+    let etag = Validators { etag: Some("\"a\"".into()), last_modified: None };
+    let f = Tiles { heads: CacheHeaders { validators: etag, age: Some("40".into()), ..heads("max-age=100") }, calls: AtomicUsize::new(0), same: AtomicUsize::new(0) };
+    let net = Net { fetch: &f, cache: Some(&cache), offline: false };
+    let off = Net { fetch: &f, cache: Some(&cache), offline: true };
+    let calls = || (f.calls.load(Ordering::SeqCst), f.same.load(Ordering::SeqCst));
+    let u = "https://tiles.example/1/0/0.png";
+    // a tile kept without its headers (an older cache) is asked for again
+    cache.write(u, &[99]).unwrap();
+    assert_eq!(fetch_tile(net, u, 1000).unwrap(), [0]);
+    assert_eq!(fetch_tile(net, u, 1059).unwrap(), [0]);
+    assert_eq!(calls(), (1, 0), "fresh: from the disk");
+    // 100 s of life, 40 of them spent at a proxy
+    assert_eq!(fetch_tile(net, u, 1060).unwrap(), [0]);
+    assert_eq!(calls(), (2, 1), "stale: a conditional request keeps the copy");
+    assert_eq!(fetch_tile(net, u, 1119).unwrap(), [0]);
+    assert_eq!(calls(), (2, 1), "the 304 renewed it");
+    fetch_tile(net, u, 1120).unwrap();
+    assert_eq!(calls(), (3, 2), "the validator outlives a 304 without one");
+    // never offline, however fresh
+    assert_eq!(fetch_tile(off, u, 1121).unwrap_err(), TILES_NEED_NET);
+    // no-store leaves nothing on the disk
+    let f2 = Tiles { heads: heads("private, no-store"), calls: AtomicUsize::new(7), same: AtomicUsize::new(0) };
+    let net2 = Net { fetch: &f2, cache: Some(&cache), offline: false };
+    assert_eq!(fetch_tile(net2, u, 9000).unwrap(), [7]);
+    assert!(cache.read(u).is_none());
+    // the picture as a whole keeps to the same rule
+    let at = Place { lon: 11.576, lat: 48.137, radius_m: 160.0 };
+    let stop = AtomicBool::new(false);
+    let run = Run { cancel: &stop, progress: &|_, _, _| {} };
+    let plan = imagery_plan(at).unwrap();
+    for i in 0..plan.tiles.len() {
+        cache.write(&plan.url(i), &png_rgb(170, 210, 150)).unwrap();
+    }
+    assert_eq!(load_drape(off, at, &run).unwrap_err(), TILES_NEED_NET);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn caching_headers_follow_the_order_of_the_http_rules() {
+    let now = 1_000_000;
+    assert_eq!(heads("public, Max-Age=60").fresh_until(now), Some(now + 60));
+    assert_eq!(heads("no-cache, max-age=60").fresh_until(now), Some(now));
+    assert_eq!(heads("no-store").fresh_until(now), None);
+    assert_eq!(CacheHeaders::default().fresh_until(now), Some(now + TILE_TTL_S), "the 7 days of the tile policy");
+    let mut h = CacheHeaders { date: Some("Tue, 22 Dec 2026 10:00:00 GMT".into()), expires: Some("Wed, 23 Dec 2026 10:00:30 GMT".into()), ..Default::default() };
+    assert_eq!(h.fresh_until(now), Some(now + 86_430));
+    // max-age wins over an Expires in the past
+    h.expires = Some("Mon, 21 Dec 2026 10:00:00 GMT".into());
+    assert_eq!(h.fresh_until(now), Some(now));
+    h.cache_control = Some("max-age=11233, stale-while-revalidate=604800".into());
+    h.age = Some("2031".into());
+    assert_eq!(h.fresh_until(now), Some(now + 9202));
+    let bad = CacheHeaders { expires: Some("0".into()), ..Default::default() };
+    assert_eq!(bad.fresh_until(now), Some(now), "an unreadable date is already over");
+}

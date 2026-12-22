@@ -13,6 +13,8 @@
  "site_map.what_features": "Edificios y calles",
  "site_map.need_place": "Escriba una dirección o coordenadas, o fije antes la latitud y longitud del proyecto.",
  "site_map.wait": "La búsqueda de direcciones admite una consulta por segundo. Pulse de nuevo en un momento.",
+ "site_map.no_ground_offline": "Sin imagen del terreno: las teselas del mapa no se usan desde los datos guardados. Desactive «Solo datos guardados» para cargarla.",
+ "site_map.no_ground": "No se cargó la imagen del terreno: {e}",
  "site_probe.title": "Medir y sol",
  "site_probe.x": "Este",
  "site_probe.y": "Norte",

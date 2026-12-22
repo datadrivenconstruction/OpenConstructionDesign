@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! "Show on map": by address or coordinates, the ground, buildings, roads, water and green
 //! around the project from open map data. The download runs in a thread with progress and a
-//! stop button, answers are kept on disk and a repeat works offline. Only started by the person,
-//! never on its own.
+//! stop button, answers are kept on disk and a repeat works offline, without the ground picture:
+//! map tiles are not for offline use. Only started by the person, never on its own.
 
 #![cfg_attr(target_arch = "wasm32", allow(unused, dead_code))]
 
@@ -92,6 +92,17 @@ struct Loaded {
     geojson: Option<String>,
     /// The ground picture (GeoJSON of coloured cells).
     ground: Option<String>,
+    /// Why there is no ground picture, for the person.
+    note: String,
+}
+
+/// Why the ground picture is missing, for the person: offline by rule, or the error `e`.
+fn no_picture(offline: bool, e: &str) -> String {
+    if offline {
+        crate::tr("site_map.no_ground_offline", &[])
+    } else {
+        crate::tr("site_map.no_ground", &[("e", e)])
+    }
 }
 
 impl State {
@@ -172,16 +183,21 @@ mod net {
             Ok(v)
         }
 
-        /// One request, at most once a second to its host; a 429 or 503 is waited out as the
-        /// service asks (`Retry-After`, up to `MAX_RETRY_WAIT_S`) and tried once more, then given up.
+        /// One request ([`Self::answer`]) and the bytes of its answer.
         fn send(&self, url: &str, call: &dyn Fn() -> Result<ureq::Response, ureq::Error>) -> Result<Vec<u8>, String> {
+            Self::read(self.answer(url, call)?)
+        }
+
+        /// At most once a second to its host; a 429 or 503 is waited out as the service asks
+        /// (`Retry-After`, up to `MAX_RETRY_WAIT_S`) and tried once more, then given up.
+        fn answer(&self, url: &str, call: &dyn Fn() -> Result<ureq::Response, ureq::Error>) -> Result<ureq::Response, String> {
             for attempt in 0..2 {
                 let wait = web::pace(url);
                 if wait > 0.0 {
                     std::thread::sleep(std::time::Duration::from_secs_f64(wait.min(web::MAX_RETRY_WAIT_S)));
                 }
                 match call() {
-                    Ok(r) => return Self::read(r),
+                    Ok(r) => return Ok(r),
                     Err(ureq::Error::Status(code @ (429 | 503), r)) => {
                         let secs = web::held_back(url, r.header("Retry-After"));
                         if attempt == 1 || secs > web::MAX_RETRY_WAIT_S {
@@ -223,6 +239,26 @@ mod net {
         }
         fn get(&self, url: &str) -> Result<Vec<u8>, String> {
             self.send(url, &|| self.agent.get(url).call())
+        }
+        fn get_tile(&self, url: &str, kept: &web::Validators) -> Result<web::TileReply, String> {
+            let r = self.answer(url, &|| {
+                let mut q = self.agent.get(url);
+                for (k, v) in [("If-None-Match", &kept.etag), ("If-Modified-Since", &kept.last_modified)] {
+                    if let Some(v) = v {
+                        q = q.set(k, v);
+                    }
+                }
+                q.call()
+            })?;
+            let h = |k: &str| r.header(k).map(String::from);
+            let heads = web::CacheHeaders {
+                cache_control: h("Cache-Control"),
+                expires: h("Expires"),
+                date: h("Date"),
+                age: h("Age"),
+                validators: web::Validators { etag: h("ETag"), last_modified: h("Last-Modified") },
+            };
+            Ok(if r.status() == 304 { web::TileReply::Same(heads) } else { web::TileReply::New(Self::read(r)?, heads) })
         }
         fn post(&self, url: &str, body: &str) -> Result<Vec<u8>, String> {
             self.send(url, &|| self.agent.post(url).send_form(&[("data", body)]))
@@ -392,24 +428,26 @@ async fn work_web(
     let answer = get(web::OVERPASS.url, Some(&q), offline).await?;
     let geojson = web::overpass_to_geojson(&answer)?;
     let near = Place { radius_m: radius.min(5_000.0), ..at };
-    let ground = match web::imagery_plan(near) {
-        Ok(p) => {
-            let mut imgs = vec![];
-            let mut ok = true;
-            for i in 0..p.tiles.len() {
-                match get(&p.url(i), None, offline).await {
-                    Ok(b) => imgs.push(b),
-                    Err(_) => {
-                        ok = false;
-                        break;
-                    }
-                }
-            }
-            if ok { web::build_drape(near, &p, &mut |i| Ok(imgs[i].clone()), &run).ok() } else { None }
-        }
-        Err(_) => None,
+    let (ground, note) = match ground_web(near, offline, &run).await {
+        Ok(g) => (Some(g), String::new()),
+        Err(e) => (None, no_picture(offline, &e)),
     };
-    Ok(Loaded { label, terrain: Some(terrain), geojson: Some(geojson), ground })
+    stop()?;
+    Ok(Loaded { label, terrain: Some(terrain), geojson: Some(geojson), ground, note })
+}
+
+/// The ground picture in the browser: the tiles, then the coloured cells.
+#[cfg(target_arch = "wasm32")]
+async fn ground_web(at: Place, offline: bool, run: &Run<'_>) -> Result<String, String> {
+    let p = web::imagery_plan(at)?;
+    let mut imgs = vec![];
+    for i in 0..p.tiles.len() {
+        if run.cancel.load(Ordering::Relaxed) {
+            return Err("cancelled".into());
+        }
+        imgs.push(crate::site_map_web::get_tile(&p.url(i), offline).await?);
+    }
+    web::build_drape(at, &p, &mut |i| Ok(imgs[i].clone()), run)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -442,8 +480,12 @@ fn work(
     let terrain = web::load_terrain(net, at, 40_000, &run)?;
     let near = Place { radius_m: radius.min(5_000.0), ..at };
     let geojson = web::features_geojson(net, near, &run)?;
-    let ground = web::load_drape(net, near, &run).ok();
-    Ok(Loaded { label, terrain: Some(terrain), geojson: Some(geojson), ground })
+    let (ground, note) = match web::load_drape(net, near, &run) {
+        Ok(g) => (Some(g), String::new()),
+        Err(e) if cancel.load(Ordering::Relaxed) => return Err(e),
+        Err(e) => (None, no_picture(offline, &e)),
+    };
+    Ok(Loaded { label, terrain: Some(terrain), geojson: Some(geojson), ground, note })
 }
 
 /// Takes what the download reports; when it is done, writes terrain and features into the
@@ -501,7 +543,7 @@ pub fn demo_load(ed: &mut Editor) -> Result<String, String> {
     let ground = web::build_drape(at, &ip, &mut |i| Ok(web::encode_png(&|x, y| picture(i, x, y))), &run)?;
     let answer = include_str!("../../io/src/site/samples/overpass_demo.json");
     let geojson = web::overpass_to_geojson(answer.as_bytes())?;
-    let note = apply(ed, Loaded { label: "demo".into(), terrain: Some(terrain), geojson: Some(geojson), ground: Some(ground) });
+    let note = apply(ed, Loaded { label: "demo".into(), terrain: Some(terrain), geojson: Some(geojson), ground: Some(ground), note: String::new() });
     ed.map.probe.at = crate::site_ctx::middle(ed).unwrap_or([0.0, 0.0]);
     ed.map.probe.height = 1.5;
     // the shortest day shows the shadows of the neighbours
@@ -527,12 +569,10 @@ fn apply(ed: &mut Editor, l: Loaded) -> String {
     if let Some(gj) = l.geojson {
         let o = ddc_io::site::import::Options { default_height: Some(6.0), name: Some(l.label.clone()), ..Default::default() };
         let file = format!("{}.geojson", crate::site_ctx::MAP_SOURCE);
-        return match crate::site_ctx::import_bytes(ed, gj.as_bytes(), &file, &o) {
-            Ok(m) => m,
-            Err(e) => e,
-        };
+        let m = crate::site_ctx::import_bytes(ed, gj.as_bytes(), &file, &o).unwrap_or_else(|e| e);
+        return if l.note.is_empty() { m } else { format!("{m}\n{}", l.note) };
     }
-    String::new()
+    l.note
 }
 
 #[cfg(test)]
@@ -567,5 +607,34 @@ mod tests {
         assert!(geocode(&fetch, &cache, "elsewhere", true).unwrap_err().contains("network is off"));
         let empty = |_: &str| Ok(b"[]".to_vec());
         assert!(geocode(&empty, &cache, "nowhere", false).unwrap_err().contains("no place"));
+    }
+
+    /// "Use saved data only" with everything saved, the map tiles too: ground and neighbours come
+    /// from the disk, the tile picture does not, and the message says so.
+    #[test]
+    fn saved_data_only_leaves_the_tile_picture_out_and_says_so() {
+        crate::editor::ops_run::set_thread_exec(Some(Arc::new(crate::ops_exec::ModelExec)));
+        let dir = std::env::temp_dir().join(format!("ddc-map-offline-{}", std::process::id()));
+        let cache = Cache { dir: dir.clone() };
+        let at = Place { lon: 11.576, lat: 48.137, radius_m: 160.0 };
+        let (tp, ip) = (web::terrain_plan(at).unwrap(), web::imagery_plan(at).unwrap());
+        for i in 0..tp.tiles.len() {
+            cache.write(&tp.url(i), &web::encode_terrarium(&|x, _| 500.0 + x as f64 * 0.01)).unwrap();
+        }
+        for i in 0..ip.tiles.len() {
+            cache.write(&ip.url(i), &web::encode_png(&|_, _| [170, 210, 150])).unwrap();
+        }
+        let q = web::overpass_query(at.lon, at.lat, at.radius_m);
+        cache.write(&format!("{}\n{q}", web::OVERPASS.url), include_bytes!("../../io/src/site/samples/overpass_demo.json")).unwrap();
+        let (tx, _rx) = channel();
+        let l = work("", Some((at.lat, at.lon)), None, at.radius_m, true, &cache, &AtomicBool::new(false), &tx).unwrap();
+        assert!(l.terrain.is_some() && l.geojson.is_some(), "saved ground and neighbours still load");
+        assert!(l.ground.is_none(), "map tiles are not used offline");
+        let note = crate::tr("site_map.no_ground_offline", &[]);
+        assert!(note != "site_map.no_ground_offline" && l.note == note);
+        let mut ed = Editor::new_in_memory().unwrap();
+        assert!(apply(&mut ed, l).ends_with(&note));
+        assert!(ed.model.site_layers().unwrap().iter().all(|s| !s.source.contains("ground")));
+        let _ = std::fs::remove_dir_all(dir);
     }
 }
