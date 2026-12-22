@@ -84,6 +84,8 @@ fn is_hovered(e: u32) -> bool {
 }
 
 fn clipped(p: vec3<f32>) -> bool {
+    // f32 gets coarser with distance, as in clip::tolerance
+    let t = max(1e-4, max(abs(p.x), max(abs(p.y), abs(p.z))) * 4.8e-7);
     // a turned box is tested in its own axes
     var q = p;
     if (u.cut_turn.y != 0.0) {
@@ -92,8 +94,8 @@ fn clipped(p: vec3<f32>) -> bool {
         let s = u.cut_turn.y;
         q = vec3<f32>(u.cut_turn.z + c * r.x + s * r.y, u.cut_turn.w - s * r.x + c * r.y, p.z);
     }
-    let boxed = u.clip_min.w > 0.5 && (any(q < u.clip_min.xyz - vec3<f32>(1e-4)) || any(q > u.clip_max.xyz + vec3<f32>(1e-4)));
-    return boxed || (any(u.cut_plane.xyz != vec3<f32>(0.0)) && dot(u.cut_plane.xyz, p) > u.cut_plane.w + 1e-4);
+    let boxed = u.clip_min.w > 0.5 && (any(q < u.clip_min.xyz - vec3<f32>(t)) || any(q > u.clip_max.xyz + vec3<f32>(t)));
+    return boxed || (any(u.cut_plane.xyz != vec3<f32>(0.0)) && dot(u.cut_plane.xyz, p) > u.cut_plane.w + max(t, abs(u.cut_plane.w) * 4.8e-7));
 }
 
 // world point from pixel coordinates and frame depth
