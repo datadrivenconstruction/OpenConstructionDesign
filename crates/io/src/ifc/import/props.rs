@@ -15,6 +15,8 @@ pub struct Units {
     pub angle: f64,
     pub area: f64,
     pub volume: f64,
+    /// To kilograms.
+    pub mass: f64,
 }
 
 pub(super) fn si_prefix(p: Option<&str>) -> Option<f64> {
@@ -65,6 +67,7 @@ pub fn units(f: &StepFile) -> Result<Units, ImportError> {
         angle: 1.0,
         area: 1.0,
         volume: 1.0,
+        mass: 1.0,
     };
     let (mut area, mut volume) = (None, None);
     let mut length = None;
@@ -86,6 +89,12 @@ pub fn units(f: &StepFile) -> Result<Units, ImportError> {
                 }
                 Some("AREAUNIT") => area = unit_k(f, x, "SQUARE_METRE", 2, 0),
                 Some("VOLUMEUNIT") => volume = unit_k(f, x, "CUBIC_METRE", 3, 0),
+                // the SI mass unit is the gram
+                Some("MASSUNIT") => {
+                    if let Some(k) = unit_k(f, x, "GRAM", 1, 0) {
+                        u.mass = k / 1e3;
+                    }
+                }
                 _ => {}
             }
         }
@@ -368,7 +377,14 @@ impl Ctx<'_> {
                         "IFCQUANTITYLENGTH" => (PVal::Real(v * self.u.length), "m"),
                         "IFCQUANTITYAREA" => (PVal::Real(v * self.u.area), "m2"),
                         "IFCQUANTITYVOLUME" => (PVal::Real(v * self.u.volume), "m3"),
-                        "IFCQUANTITYWEIGHT" => (PVal::Real(v), "kg"),
+                        "IFCQUANTITYWEIGHT" => {
+                            // a quantity that names its own unit is in that unit
+                            let k = Rd::at(qe, 2)
+                                .as_ref()
+                                .and_then(|u| unit_k(f, u, "GRAM", 1, 0))
+                                .map_or(self.u.mass, |k| k / 1e3);
+                            (PVal::Real(v * k), "kg")
+                        }
                         "IFCQUANTITYTIME" => (PVal::Real(v), "s"),
                         "IFCQUANTITYCOUNT" => (PVal::Real(v), ""),
                         _ => continue,

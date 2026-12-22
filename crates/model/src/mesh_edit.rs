@@ -171,6 +171,44 @@ fn put(db: &Connection, id: i64, m: &Mesh) -> Result<(), Error> {
     Ok(())
 }
 
+/// The quantities an imported file states for a mesh describe the shape it came with: once the
+/// shape changes they are dropped with their set list. Undo restores them.
+fn drop_file_quantities(db: &Connection, id: i64, inv: Inv) -> Result<Inv, Error> {
+    let sets: Option<String> = db
+        .query_row(
+            "SELECT value FROM prop WHERE kind='mesh' AND ref=?1 AND key='IFC.QuantitySets'",
+            [id],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let Some(sets) = sets else {
+        return Ok(inv);
+    };
+    let inv = keep_props(db, "mesh", id, inv)?;
+    for set in sets.split(';').map(str::trim).filter(|s| !s.is_empty()) {
+        db.execute(
+            "DELETE FROM prop WHERE kind='mesh' AND ref=?1 AND substr(key,1,length(?2)+1)=?2||'.'",
+            params![id, set],
+        )?;
+    }
+    db.execute(
+        "DELETE FROM prop WHERE kind='mesh' AND ref=?1 AND key='IFC.QuantitySets'",
+        [id],
+    )?;
+    Ok(inv)
+}
+
+/// Whether `f` only moves, turns or mirrors: volumes, areas and lengths stay.
+fn rigid(f: &Affine) -> bool {
+    let m = f.m;
+    (0..3).all(|i| {
+        (0..3).all(|j| {
+            let dot: f64 = (0..3).map(|k| m[k][i] * m[k][j]).sum();
+            (dot - if i == j { 1.0 } else { 0.0 }).abs() < 1e-9
+        })
+    })
+}
+
 // ---------- journal ----------
 
 /// Snapshot of a mesh row (all columns, rowid): undo inserts it back with the same id.
@@ -900,6 +938,7 @@ impl Model {
         &mut self,
         kind: &str,
         ids: &[i64],
+        reshapes: bool,
         f: impl Fn(&Mesh) -> Result<Mesh, Error>,
     ) -> Result<(), Error> {
         let ids = dedup(ids);
@@ -915,6 +954,9 @@ impl Model {
                 }
                 inv = keep_mesh(db, id, inv)?;
                 put(db, id, &m)?;
+                if reshapes {
+                    inv = drop_file_quantities(db, id, inv)?;
+                }
             }
             Ok(((), ids[0], inv))
         })
@@ -925,13 +967,17 @@ impl Model {
         if !f.is_valid() {
             return invalid("mesh transform: degenerate");
         }
-        self.edit_meshes("mesh_transform", ids, |m| Ok(mesh_ops::transform(m, f)))
+        self.edit_meshes("mesh_transform", ids, !rigid(f), |m| {
+            Ok(mesh_ops::transform(m, f))
+        })
     }
 
     /// Plane trim: the `keep` side stays and the cut is capped with faces. A closed mesh
     /// whose cut does not close is an error (never a silently open mesh).
     pub fn cut_meshes(&mut self, ids: &[i64], pl: &Plane, keep: Keep) -> Result<(), Error> {
-        self.edit_meshes("mesh_cut", ids, |m| capped(mesh_ops::cut(m, pl, keep, TOL)))
+        self.edit_meshes("mesh_cut", ids, true, |m| {
+            capped(mesh_ops::cut(m, pl, keep, TOL))
+        })
     }
 
     /// Plane split: the lower part stays in the original mesh, the upper part becomes a new mesh
@@ -952,6 +998,8 @@ impl Model {
                 let (lo, hi) = (capped(lo)?, capped(hi)?);
                 back = keep_mesh(db, id, back)?;
                 put(db, id, &lo)?;
+                // before the copy, so that neither half reports the whole
+                back = drop_file_quantities(db, id, back)?;
                 let (p, i) = encode(&hi);
                 db.execute(
                     "INSERT INTO mesh(level,category,name,positions,indices) VALUES (?1,?2,?3,?4,?5)",
@@ -980,7 +1028,7 @@ impl Model {
 
     /// Deletes triangles by index (the mesh becomes open).
     pub fn delete_mesh_faces(&mut self, id: i64, faces: &[usize]) -> Result<(), Error> {
-        self.edit_meshes("mesh_faces_delete", &[id], |m| {
+        self.edit_meshes("mesh_faces_delete", &[id], true, |m| {
             Ok(mesh_ops::delete_faces(m, faces))
         })
     }
@@ -1002,7 +1050,7 @@ impl Model {
             max_angle_deg.clamp(0.0, 180.0).to_radians().cos(),
         );
         let removed = std::cell::Cell::new(0usize);
-        self.edit_meshes("mesh_faces_delete", ids, |m| {
+        self.edit_meshes("mesh_faces_delete", ids, true, |m| {
             let faces = facing(m, d, cos);
             if faces.is_empty() {
                 return invalid("delete faces: no faces face that way");
@@ -1029,6 +1077,7 @@ impl Model {
             let keep = ids[0];
             let mut inv = keep_props(db, "mesh", keep, keep_mesh(db, keep, Inv::default())?)?;
             put(db, keep, &m)?;
+            inv = drop_file_quantities(db, keep, inv)?;
             // tag for BIM re-import: the mesh geometry is user-made
             let from = ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
             db.execute(

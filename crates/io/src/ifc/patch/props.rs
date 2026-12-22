@@ -903,6 +903,7 @@ mod tests {
         angle: 1.0,
         area: 1e-6,
         volume: 1e-9,
+        mass: 1.0,
     };
 
     fn tok(prev: Option<&str>, v: J, unit: &str) -> Option<String> {

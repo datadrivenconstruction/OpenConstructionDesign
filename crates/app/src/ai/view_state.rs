@@ -120,6 +120,15 @@ fn remember(app: &EditorApp) {
 
 /// Plan points of the selected elements on the current level: one pass over the model,
 /// whatever the selection holds (an assistant selects every element of a large import).
+#[cfg(test)]
+thread_local!(static BODIES_SEEN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
+/// Counts the bodies framing looks at, for the test of its cost.
+fn seen() {
+    #[cfg(test)]
+    BODIES_SEEN.with(|n| n.set(n.get() + 1));
+}
+
 fn points(app: &EditorApp, sels: &[Sel]) -> Vec<V2> {
     let ed = &app.ed;
     let want: HashSet<Sel> = sels.iter().copied().collect();
@@ -138,7 +147,7 @@ fn points(app: &EditorApp, sels: &[Sel]) -> Vec<V2> {
             out.extend([at(o.along), at(o.along + o.width)]);
         }
     }
-    for body in ed.bodies.iter().filter(|b| want.contains(&Sel::Body(b.kind, b.id))) {
+    for body in ed.bodies.iter().inspect(|_| seen()).filter(|b| want.contains(&Sel::Body(b.kind, b.id))) {
         out.extend(body.hull.iter().copied());
     }
     out
@@ -418,7 +427,7 @@ mod tests {
 
     #[test]
     fn framing_a_large_selection_is_one_pass_over_the_model() {
-        const N: usize = 60_000;
+        const N: usize = 2_000;
         let mut app = app_of(Editor::new_in_memory().unwrap());
         app.ed.bodies = (0..N)
             .map(|i| crate::editor::bodies::BodyItem {
@@ -433,10 +442,10 @@ mod tests {
             })
             .collect();
         let keys: Arc<Vec<Key>> = Arc::new((1..=N as i64).map(|id| Key { cat: "imported", id }).collect());
-        let t = web_time::Instant::now();
+        BODIES_SEEN.with(|n| n.set(0));
         apply(&mut app, &ViewCmd::Show { keys, level: None });
-        // one scan per selected element is 3.6 billion comparisons here, minutes in a debug build
-        assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
+        // one scan per selected element would look at N * N bodies
+        assert_eq!(BODIES_SEEN.with(|n| n.get()), N);
         assert!((app.plan.center.x - N as f64 / 2.0).abs() < 1e-6, "{:?}", app.plan.center);
     }
 

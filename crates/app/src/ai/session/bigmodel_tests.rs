@@ -3,6 +3,7 @@
 //! Queries over an imported model: every kind filters by its file properties and GlobalId,
 //! an imported mesh has the file's quantities, and one query call can also show the hits.
 use super::*;
+use crate::ai::session::pure_exec::PureRun;
 use crate::ai::view_tools::ViewCmd;
 use crate::editor::Editor;
 use serde_json::json;
@@ -198,6 +199,55 @@ fn a_query_can_show_and_color_its_hits_in_the_same_call() {
     let v = reply(&r.call("query_elements", &json!({"filter": "cat=door"})));
     assert!(v.get("view").is_none(), "{v}");
     assert!(!r.sent().iter().any(|m| matches!(m, FromWorker::View(_))));
+}
+
+#[test]
+fn only_what_the_view_can_show_is_counted_and_a_level_change_is_named() {
+    let (mut ed, ..) = imported();
+    let grid = ddc_model::GridSpec {
+        name: None,
+        a: (0.0, 0.0),
+        b: (0.0, 5.0),
+        bulge: 0.0,
+        base_level: None,
+        top_level: None,
+        bubble_start: true,
+        bubble_end: true,
+    };
+    ed.model.add_grid(&grid).unwrap();
+    let upper = ed.model.add_level("Upper", 3.0).unwrap();
+    let wall_type = ed.types[0].id;
+    let wall = ddc_model::WallSpec {
+        a: (0.0, 8.0),
+        b: (4.0, 8.0),
+        level: upper,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type,
+        offset0: None,
+    };
+    ed.model.add_walls(&[wall]).unwrap();
+    ed.reload().unwrap();
+    let mut r = PureRun::of_editor(&ed, "big_shown");
+    let v = reply(&r.call(
+        "query_elements",
+        &json!({"filter": "cat=grid", "show": "isolate"}),
+    ));
+    assert_eq!(
+        v["view"],
+        json!({"shown": 0, "not_shown": {"grid": 1}}),
+        "{v}"
+    );
+    assert!(!r.sent().iter().any(|m| matches!(m, FromWorker::View(_))));
+    let v = reply(&r.call(
+        "query_elements",
+        &json!({"filter": "cat=wall and level=Upper", "show": "highlight"}),
+    ));
+    assert_eq!(
+        v["view"],
+        json!({"shown": 1, "as": "highlight", "active_level": "Upper"}),
+        "{v}"
+    );
 }
 
 #[test]
