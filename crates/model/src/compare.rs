@@ -508,7 +508,7 @@ pub(crate) fn content_hash_db_new(db: &rusqlite::Connection) -> Result<u64, Erro
 }
 
 pub(crate) fn content_hash_db(db: &rusqlite::Connection) -> Result<u64, Error> {
-    content_hash_db_legacy(db)
+    text_hash(db, content_meta_key)
 }
 
 /// Hash of releases that wrote `content_checksum`: one `Debug` text per cell. Kept only so
