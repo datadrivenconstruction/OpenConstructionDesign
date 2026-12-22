@@ -130,25 +130,6 @@ fn imported_meshes_and_columns_filter_by_their_file_properties() {
 }
 
 #[test]
-fn a_mesh_merged_earlier_states_no_quantities() {
-    let (mut ed, mesh, ..) = imported();
-    ed.model
-        .set_prop(
-            "mesh",
-            mesh,
-            "ddc.merged_from",
-            Some((rusqlite::types::Value::Text("1,2".into()), "")),
-        )
-        .unwrap();
-    ed.reload().unwrap();
-    let mut r = PureRun::of_editor(&ed, "big_merged");
-    assert_eq!(
-        reply(&r.call("query_elements", &json!({"filter": "volume=0.75"})))["total"],
-        0
-    );
-}
-
-#[test]
 fn redo_of_a_reshape_takes_the_quantities_off_again() {
     let (mut ed, mesh, ..) = imported();
     let volumes = |ed: &Editor| {

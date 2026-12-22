@@ -68,7 +68,7 @@ fn keys(m: &Model, id: i64) -> Vec<String> {
         .unwrap()
         .into_iter()
         .map(|p| p.0)
-        .filter(|k| k != "IFC.MergedFrom")
+        .filter(|k| k != ddc_model::MERGED_FROM)
         .collect();
     k.retain(|k| SET.contains(&k.as_str()) || k == "Pset.Code");
     k.sort();
@@ -125,4 +125,27 @@ fn a_merged_mesh_drops_them_until_undone() {
     m.undo().unwrap();
     assert_eq!(keys(&m, a), FULL);
     assert_eq!(keys(&m, b), FULL);
+}
+
+#[test]
+fn opening_an_old_project_takes_the_quantities_off_merged_meshes() {
+    let dir = std::env::temp_dir().join(format!("ddc-mesh-qto-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("old.ddc");
+    let path = path.to_str().unwrap();
+    let id;
+    {
+        // as an earlier build left it: merged, the quantities of one part still stated
+        let mut m = Model::open(path).unwrap();
+        id = cube(&mut m, 0.0);
+        m.sql()
+            .execute(
+                "INSERT INTO prop(kind,ref,key,value,unit) VALUES ('mesh',?1,?2,'1,2','')",
+                (id, ddc_model::MERGED_FROM),
+            )
+            .unwrap();
+        assert_eq!(keys(&m, id), FULL);
+    }
+    let m = Model::open(path).unwrap();
+    assert_eq!(keys(&m, id), ["Pset.Code"]);
 }
