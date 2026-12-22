@@ -149,3 +149,49 @@ fn opening_an_old_project_takes_the_quantities_off_merged_meshes() {
     let m = Model::open(path).unwrap();
     assert_eq!(keys(&m, id), ["Pset.Code"]);
 }
+
+#[test]
+fn a_typed_key_of_a_quantity_set_stays_when_the_shape_changes() {
+    let mut m = Model::open(":memory:").unwrap();
+    let a = cube(&mut m, 0.0);
+    let note = (rusqlite::types::Value::Text("check".into()), "");
+    m.set_prop("mesh", a, "Qto_X.Note", Some(note)).unwrap();
+    m.transform_meshes(&[a], &Affine::scale(v3(0.0, 0.0, 0.0), v3(2.0, 1.0, 1.0)))
+        .unwrap();
+    let left: Vec<String> = m
+        .props("mesh", a)
+        .unwrap()
+        .into_iter()
+        .map(|p| p.0)
+        .collect();
+    assert!(left.iter().any(|k| k == "Qto_X.Note"), "{left:?}");
+    assert!(!left.iter().any(|k| k == "Qto_X.NetVolume"), "{left:?}");
+}
+
+#[test]
+fn a_read_only_project_opens_and_hides_the_quantities_of_merged_meshes() {
+    let dir = std::env::temp_dir().join(format!("ddc-mesh-ro-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("old.ddc");
+    let name = path.to_str().unwrap();
+    let id;
+    {
+        let mut m = Model::open(name).unwrap();
+        id = cube(&mut m, 0.0);
+        m.sql()
+            .execute(
+                "INSERT INTO prop(kind,ref,key,value,unit) VALUES ('mesh',?1,?2,'1,2','')",
+                (id, ddc_model::MERGED_FROM),
+            )
+            .unwrap();
+    }
+    let allow = |read_only: bool| {
+        let mut p = std::fs::metadata(&path).unwrap().permissions();
+        p.set_readonly(read_only);
+        std::fs::set_permissions(&path, p).unwrap();
+    };
+    allow(true);
+    let opened = Model::open(name).map(|m| keys(&m, id));
+    allow(false);
+    assert_eq!(opened.unwrap(), ["Pset.Code"]);
+}
