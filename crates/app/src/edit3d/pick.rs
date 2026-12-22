@@ -426,6 +426,98 @@ fn group_id(g: &Instanced) -> (usize, usize) {
     (Arc::as_ptr(&g.inst) as usize, Arc::as_ptr(&g.proto) as usize)
 }
 
+/// The triangles of one body near the cursor.
+pub struct Cover {
+    pub body: usize,
+    pub aabb: Aabb,
+    pub tris: Vec<[Vec3; 3]>,
+}
+
+/// Bodies with more triangles than this are binned on the screen for the cover test.
+const BINNED_TRIS: usize = 4_000;
+/// Side of a screen bin, px; a triangle over more than `BIN_SPAN` bins is tested every time.
+const BIN_PX: f32 = 24.0;
+const BIN_SPAN: i64 = 64;
+
+/// A large body's triangles by the screen bins they reach, for one camera.
+#[derive(Clone, Debug)]
+struct Binned {
+    key: [u32; 20],
+    tris: Vec<[Vec3; 3]>,
+    bins: HashMap<(i32, i32), Vec<u32>>,
+    /// Wide ones and those with a corner behind the camera.
+    wide: Vec<u32>,
+}
+
+fn view_key(cam: &Cam) -> [u32; 20] {
+    let m = cam.vp.to_cols_array();
+    let r = [cam.rect.min.x, cam.rect.min.y, cam.rect.max.x, cam.rect.max.y];
+    std::array::from_fn(|k| if k < 16 { m[k].to_bits() } else { r[k - 16].to_bits() })
+}
+
+/// Screen box of points; None when one is behind the camera.
+fn screen_box(cam: &Cam, pts: &[Vec3]) -> Option<Rect> {
+    let mut b = Rect::NOTHING;
+    for &p in pts {
+        b.extend_with(cam.to_screen(p)?);
+    }
+    Some(b)
+}
+
+fn near_screen(cam: &Cam, pts: &[Vec3], at: Rect) -> bool {
+    // a corner behind the camera has no screen position: keep
+    screen_box(cam, pts).is_none_or(|b| b.intersects(at))
+}
+
+fn bin(v: f32) -> i32 {
+    (v / BIN_PX).floor() as i32
+}
+
+impl Binned {
+    fn new(body: &Body, scene: &Scene, cam: &Cam, key: [u32; 20]) -> Binned {
+        let mut out = Binned {
+            key,
+            tris: vec![],
+            bins: HashMap::new(),
+            wide: vec![],
+        };
+        body.for_tris(scene, |t| {
+            let n = out.tris.len() as u32;
+            out.tris.push(t);
+            let cells = screen_box(cam, &t).map(|b| (bin(b.min.x), bin(b.max.x), bin(b.min.y), bin(b.max.y)));
+            match cells {
+                Some((x0, x1, y0, y1))
+                    if (i64::from(x1) - i64::from(x0) + 1) * (i64::from(y1) - i64::from(y0) + 1) <= BIN_SPAN =>
+                {
+                    for x in x0..=x1 {
+                        for y in y0..=y1 {
+                            out.bins.entry((x, y)).or_default().push(n);
+                        }
+                    }
+                }
+                _ => out.wide.push(n),
+            }
+        });
+        out
+    }
+
+    fn near(&self, cam: &Cam, at: Rect, out: &mut Vec<[Vec3; 3]>) {
+        let mut ids = self.wide.clone();
+        for x in bin(at.min.x)..=bin(at.max.x) {
+            for y in bin(at.min.y)..=bin(at.max.y) {
+                ids.extend(self.bins.get(&(x, y)).into_iter().flatten());
+            }
+        }
+        ids.sort_unstable();
+        ids.dedup();
+        out.extend(
+            ids.into_iter()
+                .map(|i| self.tris[i as usize])
+                .filter(|t| near_screen(cam, t, at)),
+        );
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Bodies {
     pub key: Option<Key>,
@@ -448,6 +540,10 @@ pub struct Bodies {
     pub rebuilt: usize,
     /// Bodies the view hides or shows see-through (`set_unseen`): no ray, box or snap meets them.
     unseen: Vec<bool>,
+    /// Screen bins of large bodies; dropped with the set when the scene changes.
+    bins: HashMap<usize, Binned>,
+    /// Triangles walked by `cover` so far (tests bound it).
+    pub cover_walked: usize,
 }
 
 /// Pixel tolerance of a grid line pick.
@@ -953,12 +1049,15 @@ impl Bodies {
 
     /// More triangles than the feature edges are worked out for.
     pub fn is_big(&self, scene: &Scene, i: usize) -> bool {
-        let n = match &self.list[i].src {
+        self.tri_count(scene, i) > FEATURE_TRIS
+    }
+
+    pub fn tri_count(&self, scene: &Scene, i: usize) -> usize {
+        match &self.list[i].src {
             Src::Scene(ms) => ms.iter().filter_map(|&m| scene.meshes.get(m)).map(|m| m.triangles.len()).sum(),
             Src::Inst { g, .. } => scene.instanced.get(*g).map_or(0, |g| g.proto.triangles.len()),
             Src::Own { tris, .. } => tris.len(),
-        };
-        n > FEATURE_TRIS
+        }
     }
 
     /// The corners of the triangle of body `i` the ray hits first (the snaps of a big body).
@@ -977,21 +1076,11 @@ impl Bodies {
         }
     }
 
-    /// Triangles that can hide a point within `r` px of the cursor: those of element bodies whose
-    /// screen box comes that close.
-    pub fn near_tris(&self, scene: &Scene, cam: &Cam, pos: Pos2, r: f32, q: &Query, skip: &[usize]) -> Vec<[Vec3; 3]> {
+    /// What can hide a point within `r` px of the cursor, per element body whose screen box comes
+    /// that close. A large body is binned on the screen once per camera, so a moving cursor does
+    /// not walk its triangles again (`cover_walked` counts the walking).
+    pub fn cover(&mut self, scene: &Scene, cam: &Cam, pos: Pos2, r: f32, q: &Query, skip: &[usize]) -> Vec<Cover> {
         let at = Rect::from_center_size(pos, egui::Vec2::splat(2.0 * r));
-        let near = |pts: &[Vec3]| {
-            let mut b = Rect::NOTHING;
-            for &p in pts {
-                // a corner behind the camera has no screen position: keep
-                let Some(s) = cam.to_screen(p) else {
-                    return true;
-                };
-                b.extend_with(s);
-            }
-            b.intersects(at)
-        };
         let ndc = |p: Pos2| {
             let c = cam.rect;
             (
@@ -1001,27 +1090,43 @@ impl Bodies {
         };
         let (a, b) = (ndc(at.min), ndc(at.max));
         let (lo, hi) = ((a.0.min(b.0), a.1.min(b.1)), (a.0.max(b.0), a.1.max(b.1)));
+        let key = view_key(cam);
         let mut out = vec![];
         for i in self.cands(scene, q, |ix| ix.in_screen_rect(&cam.vp, lo, hi, false)) {
             let body = &self.list[i];
             if skip.contains(&i) || body.rank > 0 || body.target.is_some_and(is_grid) {
                 continue;
             }
-            let (min, max) = (body.aabb.min, body.aabb.max);
+            let aabb = body.aabb;
             let corners: [Vec3; 8] = std::array::from_fn(|k| {
                 Vec3::new(
-                    if k & 1 == 0 { min.x } else { max.x },
-                    if k & 2 == 0 { min.y } else { max.y },
-                    if k & 4 == 0 { min.z } else { max.z },
+                    if k & 1 == 0 { aabb.min.x } else { aabb.max.x },
+                    if k & 2 == 0 { aabb.min.y } else { aabb.max.y },
+                    if k & 4 == 0 { aabb.min.z } else { aabb.max.z },
                 )
             });
-            if near(&corners) {
-                body.for_tris(scene, |t| {
-                    if near(&t) {
-                        out.push(t);
+            if !near_screen(cam, &corners, at) {
+                continue;
+            }
+            let mut tris = vec![];
+            if self.tri_count(scene, i) > BINNED_TRIS {
+                if self.bins.get(&i).is_none_or(|b| b.key != key) {
+                    let b = Binned::new(&self.list[i], scene, cam, key);
+                    self.cover_walked += b.tris.len();
+                    self.bins.insert(i, b);
+                }
+                self.bins[&i].near(cam, at, &mut tris);
+            } else {
+                let mut walked = 0;
+                self.list[i].for_tris(scene, |t| {
+                    walked += 1;
+                    if near_screen(cam, &t, at) {
+                        tris.push(t);
                     }
                 });
+                self.cover_walked += walked;
             }
+            out.push(Cover { body: i, aabb, tris });
         }
         out
     }

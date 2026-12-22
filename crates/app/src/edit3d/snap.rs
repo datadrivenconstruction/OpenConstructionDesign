@@ -218,8 +218,9 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
         .collect();
     let q = inp.query;
     // a point is taken only when nothing lies between it and the eye (axes and the plane excepted)
-    let cover = bodies.near_tris(scene, cam, inp.pos, inp.radius, &q, inp.exclude);
-    let visible = |p: Vec3| {
+    let cover = bodies.cover(scene, cam, inp.pos, inp.radius, &q, inp.exclude);
+    // `own`: a body that does not hide the point (an axis lies inside its own column or pipe)
+    let seen = |p: Vec3, own: Option<usize>| {
         if cam.px_dist(p, inp.pos) > inp.radius || !q.keeps(p) {
             return false;
         }
@@ -228,10 +229,32 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
         };
         let r = cam.ray(at);
         let depth = (p - r.origin).dot(r.dir) - HIDDEN_TOL;
-        !cover.iter().any(|&[a, b, c]| {
-            ray_triangle(&r, a, b, c).is_some_and(|t| t < depth && q.keeps(r.at(t)))
+        // where the ray enters the section box, when it enters it in front of the point
+        let cap = q.clip.and_then(|c| ray_aabb(&r, &c)).filter(|&e| e > 1e-3 && e < depth);
+        !cover.iter().any(|c| {
+            // a body wholly behind the point cannot hide it
+            if Some(c.body) == own || ray_aabb(&r, &c.aabb).is_none_or(|t| t >= depth) {
+                return false;
+            }
+            let mut before = vec![];
+            for &[a, b, d] in &c.tris {
+                let Some(t) = ray_triangle(&r, a, b, d) else {
+                    continue;
+                };
+                if t < depth && q.keeps(r.at(t)) {
+                    return true;
+                }
+                if cap.is_some_and(|e| t < e - 1e-4) {
+                    before.push(t);
+                }
+            }
+            // entered the body before the box: its section face covers what is inside
+            before.sort_by(f32::total_cmp);
+            before.dedup_by(|a, b| (*a - *b).abs() < 1e-5);
+            before.len() % 2 == 1
         })
     };
+    let visible = |p: Vec3| seen(p, None);
     let push = |out: &mut Vec<Snap>, kind: SnapKind, p: Vec3| {
         if !inp.mask.has(kind) {
             return;
@@ -366,13 +389,13 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
             if px > inp.radius * 4.0 {
                 continue;
             }
-            if visible(p) {
+            if seen(p, body) {
                 push(&mut out, SnapKind::Curve, p);
             }
             if inp.mask.has(SnapKind::Param) {
                 for f in [1.0 / 3.0, 0.5, 2.0 / 3.0] {
                     let p = g(cv.point(cv.at_fraction(f)));
-                    if visible(p) {
+                    if seen(p, body) {
                         push(&mut out, SnapKind::Param, p);
                     }
                 }
@@ -381,7 +404,7 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
                 if inp.mask.has(SnapKind::Perp) {
                     for t in cv.perpendicular_feet(d(from)) {
                         let p = g(cv.point(t));
-                        if visible(p) {
+                        if seen(p, body) {
                             push(&mut out, SnapKind::Perp, p);
                         }
                     }
@@ -389,7 +412,7 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
                 if inp.mask.has(SnapKind::Tangent) {
                     for t in cv.tangent_points(d(from), 1e-6) {
                         let p = g(cv.point(t));
-                        if visible(p) {
+                        if seen(p, body) {
                             push(&mut out, SnapKind::Tangent, p);
                         }
                     }

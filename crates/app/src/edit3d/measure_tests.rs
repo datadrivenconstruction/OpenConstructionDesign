@@ -396,3 +396,133 @@ fn distance_is_between_the_clicked_points() {
     let got = value(&r.saved()[0]);
     assert!((got - want).abs() < 0.02, "{got} vs {want}");
 }
+
+/// A flat grid of a million triangles from (0, 0) to (10, 10).
+fn million() -> (super::pick::Bodies, super::math::Cam) {
+    use super::pick::{Bodies, Body, Cat, Target};
+    let (nx, ny) = (500u32, 1000u32);
+    let pos = (0..=ny)
+        .flat_map(|j| (0..=nx).map(move |i| Vec3::new(i as f32 * 0.02, j as f32 * 0.01, 0.0)))
+        .collect();
+    let tris = (0..ny)
+        .flat_map(|j| {
+            (0..nx).flat_map(move |i| {
+                let a = j * (nx + 1) + i;
+                let c = a + nx + 1;
+                [[a, a + 1, c + 1], [a, c + 1, c]]
+            })
+        })
+        .collect();
+    let b = Bodies::from_list(vec![Body::own(Target::new(Cat::Mesh, 1), pos, tris, 0)]);
+    let mut camera = ddc_render::OrbitCamera::default();
+    camera.target = Vec3::new(5.0, 5.0, 0.0);
+    camera.distance = 30.0;
+    camera.pitch = 1.2;
+    let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 1000.0));
+    (b, super::math::Cam::new(&camera, rect))
+}
+
+/// Moving the cursor over a large mesh walks its triangles once per camera, not every frame.
+#[test]
+fn a_moving_cursor_does_not_walk_a_large_mesh_again() {
+    let (mut b, cam) = million();
+    let scene = Scene::default();
+    for k in 0..5u8 {
+        let at = cam
+            .to_screen(Vec3::new(3.0 + f32::from(k) * 0.5, 4.0, 0.0))
+            .unwrap();
+        let cover = b.cover(
+            &scene,
+            &cam,
+            at,
+            super::snap::RADIUS,
+            &super::pick::ALL,
+            &[],
+        );
+        let near = cover[0].tris.len();
+        assert!(near > 0 && near < 50_000, "{near}");
+    }
+    assert_eq!(b.cover_walked, 1_000_000);
+}
+
+fn snaps_at(
+    b: &mut super::pick::Bodies,
+    cam: &super::math::Cam,
+    p: Vec3,
+    query: super::pick::Query<'_>,
+    shapes: &[super::exact::Shape3],
+) -> Vec<super::snap::Snap> {
+    let inp = super::snap::Input {
+        cam,
+        pos: cam.to_screen(p).unwrap(),
+        plane: None,
+        step: 0.0,
+        radius: super::snap::RADIUS,
+        mask: super::snap::Mask::default(),
+        grids: &[],
+        exclude: &[],
+        hits: None,
+        query,
+        shapes,
+        from: None,
+    };
+    super::snap::candidates(b, &Scene::default(), &inp)
+}
+
+fn above(target: Vec3) -> super::math::Cam {
+    let mut camera = ddc_render::OrbitCamera::default();
+    camera.target = target;
+    camera.distance = 30.0;
+    camera.pitch = 1.2;
+    camera.yaw = 0.7;
+    let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 1000.0));
+    super::math::Cam::new(&camera, rect)
+}
+
+/// A body cut by the section box shows a section face: what is inside it is not offered.
+#[test]
+fn points_inside_a_cut_body_are_not_snapped() {
+    use super::pick::{tests::cube, Bodies, Cat, Query, Target};
+    let mut b = Bodies::from_list(vec![cube(Target::new(Cat::Column, 1), Vec3::ZERO, 4.0)]);
+    let cam = above(Vec3::new(0.0, 0.0, 2.0));
+    // the low corner farthest from the eye: the ray to it goes through the cut face
+    let corner = [(-2.0, -2.0), (2.0, -2.0), (-2.0, 2.0), (2.0, 2.0)]
+        .map(|(x, y)| Vec3::new(x, y, 0.0))
+        .into_iter()
+        .max_by(|a, c| a.distance(cam.eye).total_cmp(&c.distance(cam.eye)))
+        .unwrap();
+    let cut = Query {
+        clip: Some(ddc_render::Aabb {
+            min: Vec3::splat(-10.0),
+            max: Vec3::new(10.0, 10.0, 2.0),
+        }),
+        ..super::pick::ALL
+    };
+    let got = snaps_at(&mut b, &cam, corner, cut, &[]);
+    assert!(got.iter().all(|s| s.p.distance(corner) > 1e-3), "{got:?}");
+}
+
+/// The axis of a round part lies inside it and still snaps.
+#[test]
+fn an_axis_inside_its_own_body_still_snaps() {
+    use super::pick::{tests::cube, Bodies, Cat, Target};
+    let t = Target::new(Cat::Column, 7);
+    let mut b = Bodies::from_list(vec![cube(t, Vec3::ZERO, 2.0)]);
+    let cam = above(Vec3::new(0.0, 0.0, 1.0));
+    let d = |x: f64, y: f64, z: f64| ddc_geom::v3(x, y, z);
+    let circle =
+        ddc_geom::nurbs::Curve::circle(d(0.0, 0.0, 1.0), d(1.0, 0.0, 0.0), d(0.0, 1.0, 0.0), 0.3)
+            .unwrap();
+    let shapes = [super::exact::Shape3::new(t, vec![circle], None)];
+    let got = snaps_at(
+        &mut b,
+        &cam,
+        Vec3::new(0.3, 0.0, 1.0),
+        super::pick::ALL,
+        &shapes,
+    );
+    assert!(
+        got.iter().any(|s| s.kind == super::snap::SnapKind::Curve),
+        "{got:?}"
+    );
+}
