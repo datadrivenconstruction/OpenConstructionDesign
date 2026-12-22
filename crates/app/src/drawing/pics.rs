@@ -123,6 +123,14 @@ fn shrink(w: usize, h: usize, px: Vec<u8>, k: usize) -> Pixels {
     (nw, nh, out)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+fn nap() {
+    std::thread::sleep(std::time::Duration::from_millis(2));
+}
+
+#[cfg(target_arch = "wasm32")]
+fn nap() {}
+
 impl Cache {
     /// Before painting: forgets pictures of which nobody else holds the file any more and takes
     /// what the worker has ready.
@@ -145,11 +153,13 @@ impl Cache {
         drop(busy);
         let Some((file, pale, mut job)) = self.job.take() else { return };
         // a picture taken for a file or for the assistant waits for its pixels
-        let wait = crate::shot_press::native_blocked() || crate::ai::render_off::capturing();
+        // the page never blocks: a running job is polled again next frame
+        let wait = cfg!(not(target_arch = "wasm32"))
+            && (crate::shot_press::native_blocked() || crate::ai::render_off::capturing());
         let t0 = web_time::Instant::now();
         let polled = loop {
             match job.poll() {
-                Poll::Running if wait && t0.elapsed().as_secs() < 60 => std::thread::sleep(std::time::Duration::from_millis(2)),
+                Poll::Running if wait && t0.elapsed().as_secs() < 60 => nap(),
                 other => break other,
             }
         };
