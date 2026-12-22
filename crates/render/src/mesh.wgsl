@@ -261,7 +261,7 @@ fn vs_ground(@builtin(vertex_index) k: u32) -> VOut {
 // penumbra switch (`look.z`) the disc radius grows with the distance to the nearest blockers
 // found by 4 depth reads (contact-hardening look); otherwise it is a fixed 1.5 texels.
 fn sun_soft(uv: vec2<f32>, z: f32, g: vec2<f32>, tm: f32, zscale: f32) -> f32 {
-    let dims = vec2<f32>(textureDimensions(shadow_tex));
+    let dims = shadow_dims();
     let texel = 1.0 / dims;
     let ang = 6.2831853 * sample_turn(fract(52.9829189 * fract(dot(vec2<f32>(uv * dims), vec2<f32>(0.06711056, 0.00583715)))));
     let rot = vec2<f32>(cos(ang), sin(ang));
@@ -274,7 +274,7 @@ fn sun_soft(uv: vec2<f32>, z: f32, g: vec2<f32>, tm: f32, zscale: f32) -> f32 {
             let d = vec2<f32>(cos(a), sin(a)) * 5.0;
             let q = vec2<f32>(d.x * rot.x - d.y * rot.y, d.x * rot.y + d.y * rot.x);
             let px = vec2<i32>(clamp(uv * dims + q, vec2<f32>(0.0), dims - vec2<f32>(1.0)));
-            let bz = textureLoad(shadow_raw, px, 0).x;
+            let bz = textureLoad(shadow_raw, px + vec2<i32>(i32(csm_i * dims.x), 0), 0).x;
             let zq = z + dot(vec2<f32>(px) + vec2<f32>(0.5) - uv * dims, g);
             if (bz > zq) {
                 gap = gap + (bz - zq);
@@ -292,15 +292,32 @@ fn sun_soft(uv: vec2<f32>, z: f32, g: vec2<f32>, tm: f32, zscale: f32) -> f32 {
         let a = f32(j) * 2.3999632;
         let d = vec2<f32>(cos(a), sin(a)) * r;
         let q = vec2<f32>(d.x * rot.x - d.y * rot.y, d.x * rot.y + d.y * rot.x);
-        s = s + textureSampleCompareLevel(shadow_tex, shadow_smp, uv + q * texel, z + dot(q, g));
+        s = s + textureSampleCompareLevel(shadow_tex, shadow_smp, atlas_uv(uv + q * texel), z + dot(q, g));
     }
     return s * 0.125;
 }
 
+// The light camera being read and its place in the shadow atlas (cascades side by side, one
+// square map each; a single map is the atlas of one). Set by `sun_light_at`.
+var<private> lvp: mat4x4<f32>;
+var<private> csm_i: f32 = 0.0;
+var<private> csm_n: f32 = 1.0;
+
+// Side of one cascade's map in texels, as a vector.
+fn shadow_dims() -> vec2<f32> {
+    return vec2<f32>(f32(textureDimensions(shadow_tex).y));
+}
+
+// Cascade-local uv to atlas uv; clamped half a texel inside, so taps never read a neighbour.
+fn atlas_uv(uv: vec2<f32>) -> vec2<f32> {
+    let h = 0.5 / shadow_dims().x;
+    return vec2<f32>((csm_i + clamp(uv.x, h, 1.0 - h)) / csm_n, uv.y);
+}
+
 // One shadow-map texel in metres, from the width of the fitted light box.
 fn shadow_texel_m() -> f32 {
-    let row0 = vec3<f32>(u.light_vp[0].x, u.light_vp[1].x, u.light_vp[2].x);
-    return 2.0 / (max(length(row0), 1e-6) * f32(textureDimensions(shadow_tex).x));
+    let row0 = vec3<f32>(lvp[0].x, lvp[1].x, lvp[2].x);
+    return 2.0 / (max(length(row0), 1e-6) * shadow_dims().x);
 }
 
 // Plane of the face being lit, set by the entry points (derivatives need uniform control flow).
@@ -321,18 +338,42 @@ fn sun_light_at(p: vec3<f32>, n: vec3<f32>, own: f32) -> f32 {
     // the sun is below the horizon (`with_sun`): sky light only
     if (u.tone.y > 0.5) { return 0.0; }
     if (u.params.w < 0.5) { return 1.0; }
+    let count = u32(clamp(u.csm_far.w, 1.0, 3.0));
+    if (count < 2u) {
+        lvp = u.light_vp;
+        csm_i = 0.0;
+        csm_n = 1.0;
+        return sun_map(p, n, own);
+    }
+    // the finest cascade whose box holds the point (a margin of a few texels for the filter
+    // taps); the boxes come from the same slices on the CPU, so no distance metric must agree
+    let m = 6.0 / shadow_dims().x;
+    var i = count - 1u;
+    for (var k = 0u; k < count; k = k + 1u) {
+        let c = u.csm[k] * vec4<f32>(p, 1.0);
+        let q = vec2<f32>(c.x * 0.5 + 0.5, 0.5 - c.y * 0.5);
+        if (all(q > vec2<f32>(m)) && all(q < vec2<f32>(1.0 - m)) && c.z >= 0.0 && c.z <= 1.0) { i = k; break; }
+    }
+    csm_n = f32(count);
+    csm_i = f32(i);
+    lvp = u.csm[i];
+    return sun_map(p, n, own);
+}
+
+// The sun through the map of the light camera `lvp` (`csm_i` of `csm_n` in the atlas).
+fn sun_map(p: vec3<f32>, n: vec3<f32>, own: f32) -> f32 {
     let tm = shadow_texel_m();
-    let c = u.light_vp * vec4<f32>(p + n * (tm * 0.7), 1.0);
+    let c = lvp * vec4<f32>(p + n * (tm * 0.7), 1.0);
     let uv = vec2<f32>(c.x * 0.5 + 0.5, 0.5 - c.y * 0.5);
     // reverse depth: beyond the far plane z < 0, towards the light - larger
     if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) || c.z < 0.0) { return 1.0; }
-    let texel = 1.0 / vec2<f32>(textureDimensions(shadow_tex));
-    let row2 = vec3<f32>(u.light_vp[0].z, u.light_vp[1].z, u.light_vp[2].z);
+    let texel = 1.0 / shadow_dims();
+    let row2 = vec3<f32>(lvp[0].z, lvp[1].z, lvp[2].z);
     // The map holds true depths: whatever lies inside a solid lies behind its surface there, so a
     // covered bar cannot shade the face above it. Every tap compares with the receiver's own plane
     // at the tap; the bias covers the one texel a tap reads around itself.
-    let row0 = vec3<f32>(u.light_vp[0].x, u.light_vp[1].x, u.light_vp[2].x);
-    let row1 = vec3<f32>(u.light_vp[0].y, u.light_vp[1].y, u.light_vp[2].y);
+    let row0 = vec3<f32>(lvp[0].x, lvp[1].x, lvp[2].x);
+    let row1 = vec3<f32>(lvp[0].y, lvp[1].y, lvp[2].y);
     let f = facet / max(length(facet), 1e-20);
     let fl = dot(f, normalize(-u.light_dir.xyz));
     let nl = select(min(fl, -0.08), max(fl, 0.08), fl >= 0.0);
@@ -352,10 +393,10 @@ fn sun_light_at(p: vec3<f32>, n: vec3<f32>, own: f32) -> f32 {
         zj = z + dot(q, g);
     }
     let e = g * 0.9;
-    var s = textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(-o.x, -o.y), zj - e.x - e.y)
-          + textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(o.x, -o.y), zj + e.x - e.y)
-          + textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(-o.x, o.y), zj - e.x + e.y)
-          + textureSampleCompareLevel(shadow_tex, shadow_smp, uj + vec2<f32>(o.x, o.y), zj + e.x + e.y);
+    var s = textureSampleCompareLevel(shadow_tex, shadow_smp, atlas_uv(uj + vec2<f32>(-o.x, -o.y)), zj - e.x - e.y)
+          + textureSampleCompareLevel(shadow_tex, shadow_smp, atlas_uv(uj + vec2<f32>(o.x, -o.y)), zj + e.x - e.y)
+          + textureSampleCompareLevel(shadow_tex, shadow_smp, atlas_uv(uj + vec2<f32>(-o.x, o.y)), zj - e.x + e.y)
+          + textureSampleCompareLevel(shadow_tex, shadow_smp, atlas_uv(uj + vec2<f32>(o.x, o.y)), zj + e.x + e.y);
     return s * 0.25;
 }
 

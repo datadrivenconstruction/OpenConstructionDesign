@@ -25,6 +25,8 @@ struct U {
     look: vec4<f32>,        // x: edge width in pixels, y: normal-edge weight, z: penumbra, w: edge smoothing on
     tone: vec4<f32>,        // x: exposure before the tone curve (realistic), y: sun below the horizon, z: 1 / bloom levels, w: realistic style
     grade: array<vec4<f32>, 5>, // picture settings (`grade.rs`): white balance gains, curve; contrast, saturation, vignette, on; exposure and lens (CPU side); occlusion reach and strength (0: 1)
+    csm: array<mat4x4<f32>, 3>, // sun cascades near to far (`cascades.rs`)
+    csm_far: vec4<f32>,     // xyz: far eye distance per cascade, w: count (<= 1: the single light_vp)
 };
 @group(0) @binding(0) var<uniform> u: U;
 // whole selection: sorted merged [start, end) element ranges, one per texel, rows of sel_n.y

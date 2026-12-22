@@ -41,8 +41,13 @@ pub fn run_with(
     quality: Quality,
 ) -> Result<Report, String> {
     pollster::block_on(run_async(
-        scene, cam, size, frames, selected, &[], probe, quality,
+        scene, cam, size, frames, selected, &[], probe, quality, None,
     ))
+}
+
+/// `run_with` at High quality with a given number of sun shadow cascades (frame timing).
+pub fn run_cascades(scene: &Scene, cam: &OrbitCamera, size: (u32, u32), frames: u32, cascades: u32) -> Result<Report, String> {
+    pollster::block_on(run_async(scene, cam, size, frames, None, &[], (0, 0), Quality::High, Some(cascades)))
 }
 
 /// One frame with a whole selection set (merged ranges, `selset`).
@@ -63,6 +68,7 @@ pub fn run_selection(
         set,
         probe,
         Quality::High,
+        None,
     ))
 }
 
@@ -76,6 +82,7 @@ async fn run_async(
     set: &[(u32, u32)],
     (px, py): (u32, u32),
     quality: Quality,
+    cascades: Option<u32>,
 ) -> Result<Report, String> {
     let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
         backends: wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY),
@@ -133,6 +140,9 @@ async fn run_async(
     );
     renderer.set_adapter(&adapter.get_info());
     renderer.set_selection(std::sync::Arc::from(set.to_vec()));
+    if let Some(n) = cascades {
+        renderer.set_fx(Some(crate::graphics::FrameFx { cascades: n, ..crate::graphics::FrameFx::from_quality(quality) }));
+    }
     // the report and pixel probe must not depend on the pace of background building
     renderer.chunks.build_all(&device);
     let readback = device.create_buffer(&wgpu::BufferDescriptor {
@@ -274,6 +284,8 @@ pub struct Look<'a> {
     pub reflections: bool,
     /// Picture settings of a realistic frame; `None` the plain ones.
     pub grade: Option<crate::grade::Grade>,
+    /// Sun shadow cascades; `None` keeps the quality's own (`FrameFx::from_quality`).
+    pub cascades: Option<u32>,
 }
 
 impl Default for Look<'_> {
@@ -291,6 +303,7 @@ impl Default for Look<'_> {
             sky: None,
             reflections: true,
             grade: None,
+            cascades: None,
         }
     }
 }
@@ -436,8 +449,12 @@ fn render_bytes_on(
     // a picture converges fully, on a software rasteriser too
     renderer.accum_cap = None;
     renderer.set_selection(std::sync::Arc::from(look.highlight.to_vec()));
+    if let (Some(n), false) = (look.cascades, look.realistic) {
+        renderer.set_fx(Some(crate::graphics::FrameFx { cascades: n, ..crate::graphics::FrameFx::from_quality(look.quality) }));
+    }
     if look.realistic {
         let fx = crate::graphics::FrameFx {
+            cascades: look.cascades.unwrap_or(crate::graphics::FrameFx::from_quality(look.quality).cascades),
             samples: 1,
             realistic: true,
             accum: look.frames.max(1),
@@ -1259,6 +1276,73 @@ mod tests {
         }
         let mean = jump as f32 / n as f32;
         assert!(mean < 1.5, "far grid is calm, mean step between neighbours {mean}");
+    }
+
+    /// A thin post near the eye on a big site: the far end of the site stretches one sun map
+    /// over hundreds of metres; the near cascade gives the post its shadow.
+    fn post_on_site(post: bool) -> (Scene, OrbitCamera) {
+        let quad = |element, tag, p: [[f32; 3]; 4]| SceneMesh { element, tag, positions: p.to_vec(), triangles: vec![[0, 1, 2], [0, 2, 3]] };
+        let mut m = vec![
+            quad(1, crate::scene::TAG_SLAB, [[-8., -8., 0.], [8., -8., 0.], [8., 8., 0.], [-8., 8., 0.]]),
+            // a far corner of the site, in view: the single map must reach it
+            quad(2, crate::scene::TAG_SLAB, [[150., 150., 0.], [151., 150., 0.], [151., 151., 0.], [150., 151., 0.]]),
+        ];
+        let (a, h) = (0.05_f32, 2.5_f32);
+        let c = [[-a, -a], [a, -a], [a, a], [-a, a]];
+        for k in 0..4 {
+            let (p, q) = (c[k], c[(k + 1) % 4]);
+            if post {
+                m.push(quad(3, 0, [[p[0], p[1], 0.01], [q[0], q[1], 0.01], [q[0], q[1], h], [p[0], p[1], h]]));
+            }
+        }
+        // from the south-west, looking over the post towards the far corner
+        let cam = OrbitCamera { target: Vec3::new(1.0, 1.0, 0.0), yaw: 3.93, pitch: 0.45, distance: 7.0, scene_radius: 220.0, ..Default::default() };
+        (Scene::new(m), cam)
+    }
+
+    /// Pixels the post darkens on the ground (its shadow, plus its own silhouette).
+    fn post_shadow_px(cascades: u32) -> Option<u32> {
+        let (w, h) = (192u32, 128u32);
+        let shot = |post| {
+            let (s, cam) = post_on_site(post);
+            render_rgba(&s, &cam, (w, h), &Look { quality: Quality::Medium, cascades: Some(cascades), ..Look::default() })
+        };
+        let (Ok(with), Ok(without)) = (shot(true), shot(false)) else {
+            return None;
+        };
+        let lum = |i: &Image, k: usize| i.rgba[k * 4..k * 4 + 3].iter().map(|&v| u32::from(v)).sum::<u32>();
+        Some((0..(w * h) as usize).filter(|&k| lum(&without, k) > lum(&with, k) + 24).count() as u32)
+    }
+
+    #[test]
+    fn a_thin_post_near_the_eye_casts_a_shadow_with_cascades() {
+        let (Some(one), Some(two)) = (post_shadow_px(1), post_shadow_px(2)) else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        // the post itself darkens the same pixels in both: the difference is its shadow, which a
+        // map stretched over the site loses to the filter
+        assert!(two >= one + 40 && two * 10 >= one * 13, "cascades bring the post's shadow: {one} px with one map, {two} px with two");
+        let three = post_shadow_px(3).unwrap_or(0);
+        assert!(three * 10 >= two * 9, "a third cascade keeps it: {three} vs {two}");
+    }
+
+    #[test]
+    fn cascades_keep_the_frame_time_within_budget() {
+        let (s, cam) = post_on_site(true);
+        let size = (640, 360);
+        let warm = run_cascades(&s, &cam, size, 4, 1);
+        let Ok(info) = warm else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        let time = |n| (0..3).map(|_| run_cascades(&s, &cam, size, 24, n).map_or(f64::MAX, |r| r.avg_ms)).fold(f64::MAX, f64::min);
+        let (one, two) = (time(1), time(2));
+        // a software rasteriser pays every extra shadow triangle per pixel
+        let soft = info.adapter.to_lowercase().contains("warp")
+            || info.adapter.to_lowercase().contains("llvmpipe")
+            || info.adapter.to_lowercase().contains("swiftshader");
+        let budget = if soft { 2.0 } else { 1.35 };
+        // below a millisecond the timer noise is larger than the work
+        assert!(two <= one * budget + 1.0, "two cascades {two:.2} ms vs one {one:.2} ms ({})", info.adapter);
     }
 
     /// A box on a plate: silhouettes, a cast shadow and inner corners.

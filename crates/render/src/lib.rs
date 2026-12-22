@@ -62,6 +62,7 @@ pub use wgpu;
 
 // 3D views: navigation, styles, section fill
 pub mod caps;
+pub mod cascades;
 pub mod nav;
 pub mod style;
 pub mod sun;
