@@ -71,6 +71,10 @@ pub struct FrameUniforms {
     /// output paints the sky behind the model), y: bloom share, z: accumulation sample,
     /// w: angular radius of the sun in radians. x, y and z are set by `Renderer::prepare`.
     pub post: [f32; 4],
+    /// Sun cascades (`cascades.rs`), near to far; used when `csm_far.w` > 1.5.
+    pub csm: [[[f32; 4]; 4]; crate::cascades::MAX_CASCADES],
+    /// xyz: far eye distance of each cascade, w: cascade count (0 or 1: the single `light_vp`).
+    pub csm_far: [f32; 4],
     /// x: crease edges of unselected chunks, y: silhouette in the composite, w: surface detail
     /// of the realistic style. Set by `Renderer::prepare` from `FrameFx`.
     pub fx: [f32; 4],
@@ -91,10 +95,6 @@ pub struct FrameUniforms {
     pub tone: [f32; 4],
     /// Picture settings of the realistic style (`grade::Grade`, set by `with_grade`); zero: none.
     pub grade: [[f32; 4]; 5],
-    /// Sun cascades (`cascades.rs`), near to far; used when `csm_far.w` > 1.5.
-    pub csm: [[[f32; 4]; 4]; crate::cascades::MAX_CASCADES],
-    /// xyz: far eye distance of each cascade, w: cascade count (0 or 1: the single `light_vp`).
-    pub csm_far: [f32; 4],
 }
 
 /// Exposure of the realistic style before its tone curve: its sun and sky add up brighter than
@@ -219,6 +219,8 @@ impl FrameUniforms {
             room: [[0.0; 4]; crate::room::ROWS],
             sun: [crate::sky::SUN_DEFAULT[0], crate::sky::SUN_DEFAULT[1], crate::sky::SUN_DEFAULT[2], 1.0],
             post: [0.0, 0.0, 0.0, crate::accum::SUN_RADIUS],
+            csm: [Mat4::IDENTITY.to_cols_array_2d(); crate::cascades::MAX_CASCADES],
+            csm_far: [0.0; 4],
             fx: [1.0, 1.0, 0.0, 1.0],
             sel_n: [0, crate::selset::ROW, 0, 0],
             wind: [0.0; 4],
@@ -226,8 +228,6 @@ impl FrameUniforms {
             look: [1.0, 1.0, 0.0, 0.0],
             tone: [1.0, 0.0, 0.0, 0.0],
             grade: [[0.0; 4]; 5],
-            csm: [Mat4::IDENTITY.to_cols_array_2d(); crate::cascades::MAX_CASCADES],
-            csm_far: [0.0; 4],
         }
     }
     /// Shifts the projection by a sub-pixel amount (pixels, y up) for frame accumulation.
