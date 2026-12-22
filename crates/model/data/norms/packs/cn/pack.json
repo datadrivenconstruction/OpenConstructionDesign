@@ -40,8 +40,6 @@
   "envelope.u_wall",
   "envelope.u_roof",
   "envelope.u_ground",
-  "acoustic.rw_party",
-  "acoustic.rw_floor",
   "stair.riser_min",
   "stair.handrail_height",
   "ramp.landing_rise_max",

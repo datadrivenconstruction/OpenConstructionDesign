@@ -36,8 +36,6 @@ pub(crate) type Served = (usize, usize, CircuitUse, f64, usize, usize, &'static 
 
 struct Table {
     sections: Vec<f64>,
-    iz2: Vec<f64>,
-    iz3: Vec<f64>,
     breakers: Vec<f64>,
     types: Vec<(f64, String)>,
 }
@@ -53,7 +51,7 @@ fn table() -> &'static Table {
             .iter()
             .filter_map(|t| Some((t[0].as_f64()?, t[1].as_str()?.to_string())))
             .collect();
-        Table { sections: nums("sections"), iz2: nums("iz2"), iz3: nums("iz3"), breakers: nums("breakers"), types }
+        Table { sections: nums("sections"), breakers: nums("breakers"), types }
     })
 }
 
@@ -93,12 +91,13 @@ pub(crate) fn rcd_name(r: &GRcd) -> String {
     format!("RCD{} {}P {}A {}mA A", r.number, r.poles, num(r.rating), num(r.ma))
 }
 
-/// Current-carrying capacity of a section, A: two loaded conductors single phase, three in
-/// three phases.
+/// Current of a section of the list, A, by the thermal model: copper cable on a wall in air of
+/// 30 C, two loaded conductors single phase, three in three phases.
 pub(crate) fn iz(section: f64, poles: u32) -> Option<f64> {
-    let t = table();
-    let i = t.sections.iter().position(|s| (s - section).abs() < 1e-9)?;
-    Some(if poles > 1 { t.iz3[i] } else { t.iz2[i] })
+    use ddc_geom::ampacity::{amps, Cable, Laying, Metal};
+    table().sections.iter().find(|s| (*s - section).abs() < 1e-9)?;
+    let loaded = if poles > 1 { 3 } else { 2 };
+    amps(&Cable { metal: Metal::Copper, section, loaded, laying: Laying::Surface, ambient_c: 30.0, grouped: 1 }).ok()
 }
 
 /// Voltage drop, %, of `current` A over `length` m of a copper cable of `section` mm2: out and
@@ -535,7 +534,7 @@ fn drop_limit(home: bool, feeder: bool, upstream: f64) -> f64 {
 }
 
 /// Breaker, section and voltage drop of a circuit `upstream` % down from the origin: the breaker
-/// holds the design current, the cable the breaker (Iz >= In, DIN VDE 0298-4 laying method C),
+/// holds the design current, the cable the breaker (Iz >= In, thermal model of `ddc_geom::ampacity`),
 /// the section steps up while the design current drops more than the limit allows.
 fn size(c: &mut GCircuit, home: bool, upstream: f64) {
     let ib = design_current(c.poles, c.demand);

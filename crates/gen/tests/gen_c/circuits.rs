@@ -32,11 +32,11 @@ fn family<'a>(p: &'a GProject, d: &(usize, usize, &str)) -> &'a str {
     p.storeys[d.0].layout.fixtures[d.1].family
 }
 
-/// Iz of copper PVC cable, laying method C (DIN VDE 0298-4 Table 3): two and three loaded conductors.
+/// Current of copper PVC cable on a wall in air of 30 C, by the thermal model.
 fn iz(section: f64, poles: u32) -> f64 {
-    let t = [(1.5, 19.5, 17.5), (2.5, 27.0, 24.0), (4.0, 36.0, 32.0), (6.0, 46.0, 41.0), (10.0, 63.0, 57.0), (16.0, 85.0, 76.0), (25.0, 112.0, 96.0), (35.0, 138.0, 119.0), (50.0, 168.0, 144.0), (70.0, 213.0, 184.0), (95.0, 258.0, 223.0)];
-    let r = t.iter().find(|r| (r.0 - section).abs() < 1e-9).unwrap_or_else(|| panic!("section {section} not in the table"));
-    if poles > 1 { r.2 } else { r.1 }
+    use ddc_geom::ampacity::{amps, Cable, Laying, Metal};
+    let loaded = if poles > 1 { 3 } else { 2 };
+    amps(&Cable { metal: Metal::Copper, section, loaded, laying: Laying::Surface, ambient_c: 30.0, grouped: 1 }).unwrap()
 }
 
 /// The figures per typology: boards, circuits, cable sections of the final circuits and of the

@@ -5,9 +5,8 @@
   "ce.open": "Circuits",
   "ce.empty": "No circuits yet",
   "ce.empty_hint": "Create circuits on a panel, then edit them here.",
-  "ce.standard": "Ampacity tables",
+  "ce.standard": "Cable currents",
   "ce.standard.pue": "PUE 1.3.4-1.3.7",
-  "ce.standard.iec": "IEC 60364-5-52",
   "ce.f.name": "Name",
   "ce.f.kind": "Kind",
   "ce.f.poles": "Poles",
@@ -79,9 +78,9 @@
   "ce.laying.clipped": "Clipped, open",
   "ce.laying.tray": "Cable tray, in air",
   "ce.laying.ground": "In the ground",
-  "ce.assume.tray": "Counted as a solid tray (IEC 60364-5-52, method C): the smaller, safer currents.",
-  "ce.assume.ground": "Laid directly in the ground (IEC 60364-5-52, method D2). The temperature here is that of the soil.",
-  "ce.assume.ground3": "The IEC tables here have no checked values for three phases in the ground. Choose another laying method or split the circuit.",
-  "ce.source.one": "Low confidence: some of these IEC numbers come from one public source only. Check them in the standard.",
-  "ce.source.two": "These IEC numbers agree in two public sources."
+  "ce.standard.model": "Own thermal model",
+  "ce.source.model": "The currents are calculated by the program's own thermal model, to be confirmed by an electrical engineer; not a proof to IEC or DIN. Own values are optional.",
+  "ce.assume.closed_tray": "Counted as a closed tray: the smaller, safer currents.",
+  "ce.assume.soil": "Laid directly in dry ground. The temperature here is that of the soil.",
+  "ce.resize": "The circuit has {old} mm², the calculation gives {new} mm². Nothing changes until you apply it."
 }

@@ -11,6 +11,15 @@
    "attribution": "Source: Australian Building Codes Board, NCC 2022, CC BY 4.0",
    "read_on": "2026-12-06",
    "may_ship": "yes"
+  },
+  "AS1428": {
+   "title": "AS 1428.1 Design for access and mobility, clauses on circulation space and path of travel",
+   "edition": "2021",
+   "url": "https://www.standards.org.au",
+   "licence": "paid standard, not opened",
+   "attribution": "",
+   "read_on": "2026-11-14",
+   "may_ship": "no"
   }
  },
  "values": [
@@ -41,6 +50,15 @@
    "clause": "11.3.4 (4)"
   }
  ],
- "ask": [],
+ "ask": [
+  {
+   "key": "access.route_width_min",
+   "source": "AS1428"
+  },
+  {
+   "key": "access.turning_diameter",
+   "source": "AS1428"
+  }
+ ],
  "links": []
 }

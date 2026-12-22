@@ -5,9 +5,7 @@
  "ce.open": "Stroomkringen",
  "ce.empty": "Nog geen circuits",
  "ce.empty_hint": "Maak circuits op een paneel en bewerk ze hier.",
- "ce.standard": "Stroomdraagcapaciteitstabellen",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "IEC 60364-5-52",
  "ce.f.name": "Naam",
  "ce.f.kind": "Soort",
  "ce.f.poles": "Polen",
@@ -78,10 +76,5 @@
  "ce.laying.conduit_wall": "In buis, in wand",
  "ce.laying.clipped": "Geklemd, open",
  "ce.laying.tray": "Kabelgoot, in de lucht",
- "ce.laying.ground": "In de grond",
- "ce.assume.tray": "Gerekend als massieve kabelgoot (IEC 60364-5-52, methode C): de kleinere, veiligere stromen.",
- "ce.assume.ground": "Direct in de grond gelegd (IEC 60364-5-52, methode D2). De temperatuur hier is die van de bodem.",
- "ce.assume.ground3": "De IEC-tabellen hier hebben geen gecontroleerde waarden voor drie fasen in de grond. Kies een andere legmethode of splits het circuit.",
- "ce.source.one": "Lage betrouwbaarheid: sommige van deze IEC-getallen komen uit slechts één openbare bron. Controleer ze in de norm.",
- "ce.source.two": "Deze IEC-getallen komen overeen in twee openbare bronnen."
+ "ce.laying.ground": "In de grond"
 }

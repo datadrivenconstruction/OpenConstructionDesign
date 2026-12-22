@@ -428,8 +428,8 @@ fn ambient_and_group_are_stored_and_derate_the_cable() {
         c.grouped = grp;
         m.add_circuit(&c).unwrap();
     };
-    // PUE 1.3.4, 2.5 mm2 copper in a pipe = 27 A: 27 * 1.00 * 1.00 passes a 16 A breaker;
-    // 40 C and 6 circuits: 27 * 0.87 * 0.57 = 13.389 A does not
+    // PUE 1.3.6, 2.5 mm2 copper in air = 27 A passes a 16 A breaker; at 40 C among 6 circuits
+    // it does not, by the thermal model or by example factors: 27 * 0.8 * 0.5 = 10.8 A
     mk(&mut m, sockets[0], 30.0, 1);
     mk(&mut m, sockets[1], 40.0, 6);
     let cs = m.circuits(Some(panel)).unwrap();
@@ -439,8 +439,18 @@ fn ambient_and_group_are_stored_and_derate_the_cable() {
         r.rules.iter().find(|f| f.rule == "EL-BRK-02").unwrap().clone()
     };
     assert!(brk2(&cs[0]).ok);
+    let model = brk2(&cs[1]);
+    assert!(!model.ok && model.note.is_none() && model.limit > 0.0 && model.limit < 16.0, "{model:?}");
+    let own: std::collections::BTreeMap<String, serde_json::Value> = [
+        ("cable.temp.air".to_string(), serde_json::json!(["40=0.8"])),
+        ("cable.group.air".to_string(), serde_json::json!(["6=0.5"])),
+    ]
+    .into();
+    assert_eq!(m.set_country_values(&own).unwrap(), 2);
     let bad = brk2(&cs[1]);
-    assert!(!bad.ok && (bad.limit - 13.3893).abs() < 1e-9, "{bad:?}");
+    assert!(!bad.ok && bad.note.is_none() && (bad.limit - 10.8).abs() < 1e-9, "{bad:?}");
+    m.undo().unwrap();
+    assert_eq!(brk2(&cs[1]), model, "one undo step takes both back");
     let mut c = CircuitSpec::new(panel, CircuitKind::Power, vec![]);
     c.grouped = 0;
     assert!(m.add_circuit(&c).is_err());

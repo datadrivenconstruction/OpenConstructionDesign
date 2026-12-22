@@ -1,0 +1,24 @@
+{
+ "id": "tr",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "TS9111": {
+   "title": "TS 9111 Accessibility in buildings, turning space",
+   "edition": "",
+   "url": "https://www.tse.org.tr",
+   "licence": "paid standard, not opened",
+   "attribution": "",
+   "read_on": "2026-11-14",
+   "may_ship": "no"
+  }
+ },
+ "values": [],
+ "ask": [
+  {
+   "key": "access.turning_diameter",
+   "source": "TS9111"
+  }
+ ],
+ "links": []
+}

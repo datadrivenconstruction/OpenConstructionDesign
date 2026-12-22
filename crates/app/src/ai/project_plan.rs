@@ -1988,6 +1988,7 @@ fn sync_services(
         build.links.push((c, l.connector.to_string(), SysRef::New(0)));
     }
     let standard = cx.ed.model.elec_standard()?;
+    let rules = cx.ed.model.cable_rules()?;
     for (ci, c) in sv.circuits.iter().enumerate() {
         let kind = if matches!(c.use_, CircuitUse::Lighting | CircuitUse::Emergency) {
             CircuitKind::Lighting
@@ -2012,15 +2013,14 @@ fn sync_services(
             spec.poles = 3;
             spec.voltage = 400.0;
         }
-        let sized = ddc_model::auto_size(standard, &spec, c.load, c.length).ok_or_else(|| {
-            PlanError(format!(
-                "circuit {} of {:.0} W over {:.0} m has no cable in the table",
-                c.name, c.load, c.length
-            ))
-        })?;
-        // the generator's protection and cable stand unless the model's standard asks for more
-        spec.breaker = c.breaker.max(sized.breaker);
-        spec.cable = c.section.max(sized.section);
+        spec.breaker = c.breaker;
+        spec.cable = c.section;
+        // the generator's protection and cable stand unless the model's standard asks for more;
+        // past the largest cable they stay as drawn and the circuit rule says what fails
+        if let Some(sized) = ddc_model::auto_size(&rules, standard, &spec, c.load, c.length) {
+            spec.breaker = c.breaker.max(sized.breaker);
+            spec.cable = c.section.max(sized.section);
+        }
         if spec.cable == c.section {
             spec.cable_type = c.cable();
         }

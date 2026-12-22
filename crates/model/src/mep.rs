@@ -1867,14 +1867,14 @@ pub use wires::{bow as wire_bow, cable_mesh, CircuitWire, CABLE_DRAWN_R};
 mod single_line;
 pub use single_line::{Feeder, SingleLine};
 pub use cable::{
-    cable_log_csv, AmpTable, CableInput, CableRow, CableRules, Conductor, Laying, LoadType,
-    Standard, RuleFinding, Sized as CableSized,
+    cable_log_csv, AmpTable, CableInput, CableRow, CableRules, Conductor, CurrentSource, Laying, LoadType,
+    Standard, RuleFinding, MODEL_NOTE as CABLE_MODEL_NOTE, Sized as CableSized,
 };
 pub use autoroute::{LayoutPart, NetReq, Planned, RouteFrom, RouteMetrics, VARIANTS};
 pub use build::{Built, MepBuild, SysRef};
 pub(crate) use circuit::{migrate as migrate_circuits, prune as prune_circuits};
 pub use circuit::{
-    auto_size, one_source, preview_rules, Circuit, CircuitDevice, CircuitIssue, CircuitKind, CircuitReport,
+    auto_size, current_source, preview_rules, Circuit, CircuitDevice, CircuitIssue, CircuitKind, CircuitReport,
     CircuitSpec, CableTrace, PanelSchedule,
 };
 

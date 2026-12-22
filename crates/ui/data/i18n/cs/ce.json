@@ -5,9 +5,7 @@
  "ce.open": "Okruhy",
  "ce.empty": "Zatím žádné okruhy",
  "ce.empty_hint": "Vytvořte okruhy na rozvaděči a pak je zde upravte.",
- "ce.standard": "Tabulky proudové zatížitelnosti",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "IEC 60364-5-52",
  "ce.f.name": "Název",
  "ce.f.kind": "Druh",
  "ce.f.poles": "Póly",
@@ -78,10 +76,5 @@
  "ce.laying.conduit_wall": "V chráničce, ve stěně",
  "ce.laying.clipped": "Upevněný, volně",
  "ce.laying.tray": "Na kabelovém žlabu, volně na vzduchu",
- "ce.laying.ground": "V zemi",
- "ce.assume.tray": "Počítáno jako plný kabelový žlab (IEC 60364-5-52, metoda C): menší, bezpečnější proudy.",
- "ce.assume.ground": "Uloženo přímo do země (IEC 60364-5-52, metoda D2). Teplota zde je teplotou půdy.",
- "ce.assume.ground3": "Tabulky IEC zde nemají ověřené hodnoty pro tři fáze v zemi. Zvolte jiný způsob uložení nebo rozdělte okruh.",
- "ce.source.one": "Nízká spolehlivost: některá z těchto čísel IEC pochází jen z jednoho veřejného zdroje. Ověřte je v normě.",
- "ce.source.two": "Tato čísla IEC se shodují ve dvou veřejných zdrojích."
+ "ce.laying.ground": "V zemi"
 }

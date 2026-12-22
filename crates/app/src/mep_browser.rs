@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use ddc_model::{MepDeviceRow, MepIssue, MepSystemCheck, Model, SystemKind};
+use ddc_model::{MepDeviceRow, MepIssue, MepProfile, MepSystemCheck, Model, SystemKind};
 use ddc_ui::theme::{radius, space, stroke, Role};
 use ddc_ui::widgets::{self, Button, NumberField, RowState, TextField};
 use ddc_ui::Theme;
@@ -22,7 +22,7 @@ pub struct MepBrowser {
     pub open: bool,
     sel: Option<i64>,
     /// A report per model revision; a frame takes a reference, not a copy.
-    cache: Option<(u64, Arc<Vec<MepSystemCheck>>)>,
+    cache: Option<(u64, Arc<Vec<MepSystemCheck>>, MepProfile)>,
     /// How many findings are shown beyond the first page.
     issue_limit: usize,
     new_name: String,
@@ -62,6 +62,8 @@ enum Act {
     ShowComp(i64),
     OpenCircuits,
     OpenHvac,
+    /// Opens the values of paid standards.
+    OpenStandards,
 }
 
 fn op(f: impl Fn(&mut Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static) -> Act {
@@ -122,8 +124,9 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
     let mut w = std::mem::take(&mut app.mep_browser);
     let rev = app.ed.revision;
     if w.cache.as_ref().is_none_or(|c| c.0 != rev) {
-        match app.ed.model.mep_check_all() {
-            Ok(all) => w.cache = Some((rev, Arc::new(all))),
+        let m = &app.ed.model;
+        match m.mep_check_all().and_then(|all| Ok((all, m.mep_profile()?))) {
+            Ok((all, profile)) => w.cache = Some((rev, Arc::new(all), profile)),
             Err(e) => w.msg = Some(e.to_string()),
         }
     }
@@ -173,6 +176,7 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
             }
             Act::OpenCircuits => app.circuit_edit.open = true,
             Act::OpenHvac => app.hvac_values.open = true,
+            Act::OpenStandards => crate::country_values::open_standards(app),
             Act::ShowRun(run) => {
                 if let Ok(s) = app.ed.model.mep_run(run) {
                     app.ed.set_level(s.level);
@@ -419,6 +423,15 @@ fn detail(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, c: &MepSystemCheck, ac
         .color(s.text_secondary),
     );
     ui.label(RichText::new(cat.t("mep.browser.indicative")).color(s.text_secondary));
+    let need: Vec<String> =
+        w.cache.iter().flat_map(|k| k.2.missing(c.kind)).map(|r| r.cite()).collect();
+    if !need.is_empty() {
+        let docs: Vec<&str> = need.iter().map(String::as_str).collect();
+        let text = crate::country_values::need_docs(cat, &docs);
+        if crate::country_values::need_note(ui, th, cat, text) {
+            acts.push(Act::OpenStandards);
+        }
+    }
     ui.add_space(space::SM);
 
     if c.issues.is_empty() {

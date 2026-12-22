@@ -5,9 +5,7 @@
  "ce.open": "Vooluringid",
  "ce.empty": "Vooluringe veel pole",
  "ce.empty_hint": "Loo vooluringid jaotuskapil ja muuda neid siin.",
- "ce.standard": "Voolutaluvuse tabelid",
  "ce.standard.pue": "PUE 1.3.4–1.3.7",
- "ce.standard.iec": "IEC 60364-5-52",
  "ce.f.name": "Nimi",
  "ce.f.kind": "Liik",
  "ce.f.poles": "Poolused",
@@ -78,10 +76,5 @@
  "ce.laying.conduit_wall": "Torus, seina sees",
  "ce.laying.clipped": "Klambritega, avatult",
  "ce.laying.tray": "Kaabelredelil, õhus",
- "ce.laying.ground": "Maa sees",
- "ce.assume.tray": "Arvestatud massiivse kaabelredelina (IEC 60364-5-52, meetod C): väiksemad ja ohutumad voolud.",
- "ce.assume.ground": "Paigaldatud otse maapinnasse (IEC 60364-5-52, meetod D2). Temperatuur siin on pinnase temperatuur.",
- "ce.assume.ground3": "IEC tabelitel pole maasse paigaldatud kolmefaasilise süsteemi kohta kontrollitud väärtusi. Vali teine paigaldusviis või jaota vooluring.",
- "ce.source.one": "Madal usaldusväärsus: osa neist IEC numbritest pärineb ainult ühest avalikust allikast. Kontrolli neid standardist.",
- "ce.source.two": "Need IEC numbrid on kahes avalikus allikas kooskõlas."
+ "ce.laying.ground": "Maa sees"
 }

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! DDC geometry kernel, stage K0 (docs/specs/KERNEL.md).
 
+pub mod ampacity;
 pub mod analytical;
 pub mod axes;
 pub mod arc;

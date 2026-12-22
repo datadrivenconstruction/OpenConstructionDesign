@@ -78,18 +78,6 @@
    "note": "read 2026-11-14; general minimum for all buildings in planned areas, not an accessibility-only clause"
   },
   {
-   "key": "accessible.turning_circle",
-   "value": 1.5,
-   "unit": "m",
-   "source": "tr-ts9111",
-   "clause": "not read",
-   "url": "https://www.tse.org.tr",
-   "accessed": "2026-11-14",
-   "paraphrase": "Turkish accessibility standard uses a 1.5 m turning space for wheelchairs.",
-   "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: web search (Turkish) for TS 9111 turning diameter; the standard is sold by TSE, only secondary guides and a tourism communique mirror repeat 150 cm; not read in the primary text"
-  },
-  {
    "key": "ramp.slope_max",
    "value": 0.0833,
    "unit": "ratio",
