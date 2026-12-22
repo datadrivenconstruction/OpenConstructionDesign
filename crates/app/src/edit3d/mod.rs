@@ -1369,10 +1369,11 @@ impl Edit3d {
                 // a click on a value picks that measurement and copies it
                 let mut click = click;
                 if click {
-                    // while a point is wanted here (a picked first point, a snapped corner),
-                    // the click places it
+                    // a begun pick or a snapped corner takes the click as a point; a label often
+                    // lies on the middle snap of its own edge, so that one does not
                     let wanted = !self.ms.picks.is_empty()
-                        || self.snap.is_some_and(|s| matches!(s.kind, SnapKind::Vertex | SnapKind::Mid));
+                        || !self.measure.pts.is_empty()
+                        || self.snap.is_some_and(|s| s.kind == SnapKind::Vertex);
                     let on = labels
                         .iter()
                         .find(|l| !wanted && pointer.is_some_and(|p| l.0.contains(p)));
