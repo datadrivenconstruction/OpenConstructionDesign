@@ -426,7 +426,7 @@ pub use wall_types::{
 };
 
 pub use markup::{Markup, MarkupKind, MarkupQuery, MarkupRequest, MarkupRow, MarkupSpace};
-pub use topic_clip::{clip_box, ClipBox, ClipPlane};
+pub use topic_clip::{clip_box, turned_box, ClipBox, ClipPlane, TurnedBox};
 pub use topics::{
     due_day as topic_due_day, normalize_due as topic_normalize_due, now_secs, today_day as topic_today,
     Orbit, Topic, TopicBcf, TopicComment, TopicDoc, TopicDocFile, TopicEdit, TopicElem,

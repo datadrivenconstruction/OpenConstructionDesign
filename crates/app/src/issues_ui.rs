@@ -319,12 +319,65 @@ fn camera_now(app: &EditorApp, screen_h: f32) -> Option<Viewpoint> {
         v.aspect = aspect;
     }
     if app.view3d {
-        if let Some(b) = app.view.section_box {
-            let w = |p: Vec3| [p.x as f64, p.y as f64, p.z as f64 + z];
-            v.clip = ClipPlane::of_box(w(b.min), w(b.max));
-        }
+        v.clip = planes_of(&app.view.clip(), z);
     }
     v.is_valid().then_some(v)
+}
+
+/// The view's cut as clip planes in model coordinates (z from the project zero).
+fn planes_of(cut: &ddc_render::Clip, z: f64) -> Vec<ClipPlane> {
+    let w = |p: Vec3| [p.x as f64, p.y as f64, p.z as f64 + z];
+    // an upright box goes out exactly; a turned one and the slanted plane as half-spaces
+    let upright = cut.bx.filter(|_| cut.turn == 0.0);
+    let mut out = upright.map_or_else(Vec::new, |b| ClipPlane::of_box(w(b.min), w(b.max)));
+    let skip = if upright.is_some() { 6 } else { 0 };
+    out.extend(cut.half_spaces().skip(skip).map(|h| ClipPlane {
+        at: w(h.n * h.d),
+        dir: [h.n.x as f64, h.n.y as f64, h.n.z as f64],
+    }));
+    out
+}
+
+/// What a view's planes cut: the box, its turn, the slanted plane, and how many planes are
+/// left out (the view holds one slanted plane).
+fn cut_of(
+    v: &Viewpoint,
+    elevation: f64,
+    bounds: Option<Aabb>,
+) -> (ddc_render::Clip, usize) {
+    let scene = |p: [f64; 3]| Vec3::new(p[0] as f32, p[1] as f32, (p[2] - elevation) as f32);
+    let (mut straight, mut slanted): (Vec<ClipPlane>, Vec<ClipPlane>) =
+        v.clip.iter().cloned().partition(|p| !p.is_oblique());
+    let mut turn = 0.0;
+    if let Some(t) = ddc_model::turned_box(&v.clip) {
+        // the box's own frame: its sides as straight planes
+        // only the flat planes bound the turned box; another straight side plane stays a plane
+        let (z, side): (Vec<_>, Vec<_>) = straight
+            .into_iter()
+            .partition(|p| p.dir[0] == 0.0 && p.dir[1] == 0.0);
+        straight = ClipPlane::of_box(
+            [t.min[0], t.min[1], f64::NEG_INFINITY],
+            [t.max[0], t.max[1], f64::INFINITY],
+        );
+        straight.extend(z);
+        slanted = t.rest;
+        slanted.extend(side);
+        turn = t.turn as f32;
+    }
+    let only = Viewpoint {
+        clip: straight,
+        ..v.clone()
+    };
+    let bx = section_of(&only, elevation, bounds).0;
+    let plane = slanted
+        .first()
+        .and_then(|p| ddc_render::HalfSpace::through(scene(p.at), scene_dir(p.dir)));
+    let left = slanted.len().saturating_sub(1);
+    (ddc_render::Clip { bx, turn, plane }, left)
+}
+
+fn scene_dir(d: [f64; 3]) -> Vec3 {
+    Vec3::new(d[0] as f32, d[1] as f32, d[2] as f32)
 }
 
 /// The section box of a view's clip planes in scene coordinates; open sides end at the model
@@ -387,8 +440,14 @@ fn restore_camera(app: &mut EditorApp, screen_h: f32, v: &Viewpoint) -> bool {
     app.view.nav.elevation = Some(z);
     app.view.keep_camera();
     app.view3d = true;
-    let (section, oblique) = section_of(v, z, app.scene.bounds);
-    app.view.section_box = section;
+    let (cut, oblique) = cut_of(v, z, app.scene.bounds);
+    app.view.section_box = cut.bx;
+    app.view.section_plane = None;
+    app.view.turn = cut.turn;
+    app.view.free = cut.plane.and_then(|h| {
+        crate::view3d::free_plane::FreePlane::new(h.n * h.d, h.n)
+    });
+    app.view.boxed.clear();
     if oblique > 0 {
         let text = app.sh.cat.tf("collab_diff.view.oblique", &[("n", &oblique.to_string())]);
         app.sh.toasts.push(Level::Warning, text, None);
@@ -1538,6 +1597,31 @@ mod tests {
         };
         assert_eq!(v.clip.len(), 6);
         assert_eq!(section_of(&v, z, None), (Some(b), 0));
+    }
+
+    #[test]
+    fn a_slanted_plane_and_a_turned_box_go_through_clip_planes_and_back() {
+        let z = 3.0;
+        let out = Vec3::new(30f32.to_radians().cos(), 30f32.to_radians().sin(), 0.0);
+        let cut = ddc_render::Clip {
+            bx: Some(bx([-1.0, 2.0, 0.5], [4.0, 6.0, 3.25])),
+            turn: 0.4,
+            plane: ddc_render::HalfSpace::through(Vec3::new(1.0, 3.0, 1.0), out),
+        };
+        for cut in [cut, ddc_render::Clip { turn: 0.0, ..cut }, ddc_render::Clip { bx: None, turn: 0.0, ..cut }] {
+            let v = Viewpoint {
+                clip: planes_of(&cut, z),
+                ..Viewpoint::default()
+            };
+            let (got, left) = cut_of(&v, z, None);
+            assert_eq!(left, 0, "{cut:?}");
+            assert_eq!(got.bx.is_some(), cut.bx.is_some());
+            assert!((got.turn - cut.turn).abs() < 1e-5);
+            for i in 0..400 {
+                let p = Vec3::new((i % 10) as f32 - 3.0 + 0.13, (i / 10 % 10) as f32 - 0.93, (i / 100) as f32 + 0.07);
+                assert_eq!(got.keeps(p), cut.keeps(p), "{p:?} {cut:?}");
+            }
+        }
     }
 
     #[test]
