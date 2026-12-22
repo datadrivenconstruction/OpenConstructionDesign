@@ -862,16 +862,7 @@ impl Bodies {
             if tb > occ {
                 continue;
             }
-            let mut best: Option<(f32, Vec3)> = None;
-            b.for_tris(scene, |[a, bb, c]| {
-                if let Some(t) = ray_triangle(r, a, bb, c) {
-                    if best.is_none_or(|x| t < x.0) && q.keeps(r.at(t)) {
-                        let n = (bb - a).cross(c - a).normalize_or(Vec3::Z);
-                        best = Some((t, if n.dot(r.dir) > 0.0 { -n } else { n }));
-                    }
-                }
-            });
-            let Some((t, normal)) = best else {
+            let Some((t, normal)) = b.nearest(scene, r, &|t| q.keeps(r.at(t))) else {
                 continue;
             };
             match b.target {
