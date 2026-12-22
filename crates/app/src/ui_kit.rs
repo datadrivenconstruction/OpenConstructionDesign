@@ -374,8 +374,7 @@ fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
     let c = weak(ui);
     let w = key_w(ui);
     let mut g = key_galley(ui, k, w + spill.max(0.0), c);
-    // a wrapped label keeps its first line on the row's centre line and grows the row downwards
-    // (as `form::field_row`), so it reads on the line of its field
+    // a wrapped label keeps its first line on the row's centre line, where its field sits
     let mut top = 0.0;
     if g.elided && WRAP_KEYS.with(|x| x.get()) {
         let font = egui::TextStyle::Body.resolve(ui.style());
@@ -385,7 +384,10 @@ fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
         job.wrap = egui::text::TextWrapping::wrap_at_width(w);
         g = ui.fonts(|f| f.layout_job(job));
         if g.rows.len() > 1 {
-            top = ((row_h(ui) - line) / 2.0).max(0.0);
+            // the grid centres the field in the row, so the row is as tall below the first
+            // line's middle as above it
+            let h = row_h(ui).max(2.0 * g.size().y - line);
+            top = ((h - line) / 2.0).max(0.0);
         }
     }
     let h = row_h(ui).max(top + g.size().y);
