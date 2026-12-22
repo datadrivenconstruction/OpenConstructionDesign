@@ -233,6 +233,8 @@ pub struct Edit3d {
     /// position of the last move sent to it.
     plan_tool: Option<create::Kind>,
     plan_last: Option<[f32; 2]>,
+    /// What the direction aids hold between two moves of a grip drag.
+    aim3: crate::angle_aid::Aim,
     /// Model elevation of the first point of the running modify session (move, rotate…).
     plan_z: Option<f64>,
     /// Picks of the attach and join/cut tools.
@@ -995,6 +997,7 @@ impl Edit3d {
             if resp.drag_started() && self.drag.is_none() {
                 // Alt / Shift held at the press pick the provider's other drag (e.g. weight)
                 let g = grips::variant(&ed.model, ed.elevation, g, mods.alt, mods.shift);
+                self.aim3 = Default::default();
                 self.drag = Some(Drag3::Grip {
                     to: g.pos,
                     g,
@@ -1151,6 +1154,15 @@ impl Edit3d {
                     let p = match typed {
                         Some(v) => Some(g.typed(v, *to)),
                         None => grip_to(g, r, self.snap.as_ref(), mods.ctrl, step, mods.shift),
+                    };
+                    // a plan grip (wall or beam end, wall move) under the plan's direction aids
+                    ed.tool.ortho_flip = mods.shift;
+                    let on_object = self
+                        .snap
+                        .is_some_and(|s| s.kind.plan_kind().is_some_and(crate::angle_aid::binding));
+                    let p = match (p, typed, on_object) {
+                        (Some(p), None, false) => Some(aim_grip(ed, g, p, f64::from(cam.m_per_px(p)) * 8.0, &mut self.aim3)),
+                        (p, ..) => p,
                     };
                     if let Some(p) = p {
                         *to = p;
@@ -1460,6 +1472,8 @@ impl Edit3d {
                 crate::tools::options_3d(ui, under_bar(ui.ctx(), rect), ed, view.dark);
             }
             Tool::Create(_) if self.plan_tool.is_some() => {
+                // Shift held frees the orthogonal lock and the angle pull, as in the plan
+                ed.tool.ortho_flip = ui.input(|i| i.modifiers.shift);
                 if let Some(p) = self.pointer {
                     let p = wall_pick_pointer(ed, p);
                     plan_route::pointer(ed, p, &mut self.plan_last, click);
@@ -1468,7 +1482,18 @@ impl Edit3d {
             }
             Tool::Create(_) => {
                 let wp = self.plane;
+                ed.tool.ortho_flip = ui.input(|i| i.modifiers.shift);
                 let on_plane = pt.map(|p| wp.project(p));
+                // the plan tool's direction aids, unless an object snap holds the point
+                let on_object = self
+                    .snap
+                    .is_some_and(|s| s.kind.plan_kind().is_some_and(crate::angle_aid::binding));
+                let on_plane = match (self.create.as_mut(), on_plane) {
+                    (Some(c), Some(p)) => {
+                        Some(c.aim(ed, &wp, p, f64::from(cam.m_per_px(p)) * 8.0, on_object))
+                    }
+                    (_, p) => p,
+                };
                 let typed = self
                     .typing
                     .as_deref()
@@ -1886,6 +1911,19 @@ impl Edit3d {
             }
         }
         self.grip_cache = None;
+    }
+}
+
+/// The point `p` of a drag of the plan grip `g` under the plan's direction aids (the same
+/// `angle_aid` pull as in the plan view); other grips and an unaimed drag keep `p`.
+pub fn aim_grip(ed: &Editor, g: &Grip3, p: Vec3, rad: f64, hold: &mut crate::angle_aid::Aim) -> Vec3 {
+    let grips::Role3::Plan(pg) = &g.role else {
+        return p;
+    };
+    let at = ddc_geom::v2(f64::from(p.x), f64::from(p.y));
+    match crate::grips::aim_point(ed, pg, at, rad, hold) {
+        Some(q) => Vec3::new(q.x as f32, q.y as f32, p.z),
+        None => p,
     }
 }
 

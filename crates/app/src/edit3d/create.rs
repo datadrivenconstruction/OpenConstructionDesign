@@ -36,6 +36,8 @@ pub enum New {
 pub struct Create {
     pub kind: Kind,
     pub pts: Vec<Vec3>,
+    /// What the direction aids hold between two moves.
+    pub aim: crate::angle_aid::Aim,
 }
 
 /// What to do after a click.
@@ -105,7 +107,60 @@ pub const CLOSE_TOL: f32 = 0.05;
 
 impl Create {
     pub fn new(kind: Kind) -> Create {
-        Create { kind, pts: vec![] }
+        Create {
+            kind,
+            pts: vec![],
+            aim: Default::default(),
+        }
+    }
+
+    /// The cursor `cur` under the direction aids of the plan tool (the same module: the lock, the
+    /// step pull, the axes of the walls the segment starts on), for the kinds that draw straight
+    /// segments on a horizontal work plane. An object snap (`on_object`) and the closing point of
+    /// an outline keep their place. `r` is the capture radius in metres.
+    pub fn aim(&mut self, ed: &Editor, wp: &WorkPlane, cur: Vec3, r: f64, on_object: bool) -> Vec3 {
+        use ddc_geom::{v2, V2};
+        let t = &ed.tool;
+        let straight =
+            matches!(self.kind, Kind::Wall | Kind::Beam | Kind::Floor) && wp.is_horizontal();
+        let Some(&last) = self
+            .pts
+            .last()
+            .filter(|_| straight && !on_object && !t.no_snap && !t.ortho_flip)
+        else {
+            self.aim = Default::default();
+            return cur;
+        };
+        let xy2 = |v: Vec3| v2(v.x as f64, v.y as f64);
+        let pts: Vec<V2> = self.pts.iter().map(|&v| xy2(v)).collect();
+        if self.kind == Kind::Floor && pts.len() >= 3 {
+            let tol =
+                crate::snap_refine::closing_radius(pts[0], pts[1..].iter().copied(), r.max(1e-4));
+            if (xy2(cur) - pts[0]).len() <= tol {
+                return cur;
+            }
+        }
+        let from = xy2(last);
+        let near = crate::angle_aid::joined(from, ed.walls.iter().map(|w| (w.a, w.b)));
+        let bases = crate::angle_aid::frames(from, &pts, &near);
+        let pulled = crate::angle_aid::pull(
+            from,
+            xy2(cur),
+            &bases,
+            None,
+            self.aim.axis,
+            self.aim.step,
+            t.ortho,
+            crate::angle_aid::step_deg(),
+            r,
+        );
+        match pulled {
+            Some((p, axis, step)) => {
+                self.aim = crate::angle_aid::Aim { axis, step };
+                Vec3::new(p.x as f32, p.y as f32, cur.z)
+            }
+            None => cur,
+        }
     }
 
     /// Click at point `p` (already on the work plane).
