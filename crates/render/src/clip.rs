@@ -105,6 +105,36 @@ impl Clip {
             .all(|h| corners(a).iter().all(|&p| h.keeps(p)))
     }
 
+    /// Bounds of the part of `within` that is kept; `None` when nothing of it is.
+    pub fn kept_bounds(&self, within: &Aabb) -> Option<Aabb> {
+        let mut all: Vec<HalfSpace> = self.half_spaces().collect();
+        for (k, n) in [Vec3::X, Vec3::Y, Vec3::Z].into_iter().enumerate() {
+            all.push(HalfSpace { n, d: within.max[k] });
+            all.push(HalfSpace {
+                n: -n,
+                d: -within.min[k],
+            });
+        }
+        // the corners of the kept solid: where three of its faces meet
+        let mut out = Aabb::EMPTY;
+        for (i, a) in all.iter().enumerate() {
+            for (j, b) in all.iter().enumerate().skip(i + 1) {
+                for c in all.iter().skip(j + 1) {
+                    let det = a.n.dot(b.n.cross(c.n));
+                    if det.abs() < 1e-6 {
+                        continue;
+                    }
+                    let p = (b.n.cross(c.n) * a.d + c.n.cross(a.n) * b.d + a.n.cross(b.n) * c.d)
+                        / det;
+                    if all.iter().all(|h| h.n.dot(p) <= h.d + 1e-3) {
+                        out.grow(p);
+                    }
+                }
+            }
+        }
+        (out.min.x <= out.max.x).then_some(out)
+    }
+
     /// The visible part of a triangle; empty when all of it is cut away.
     pub fn visible(&self, tri: [Vec3; 3]) -> Vec<Vec3> {
         let mut poly = tri.to_vec();
@@ -169,5 +199,24 @@ mod tests {
         );
         assert!(!c.keeps(Vec3::new(3.9, 0.5, 1.0)));
         assert!(c.may_show(&b) && !c.holds(&b));
+    }
+
+    #[test]
+    fn kept_bounds_of_a_slanted_cut_and_of_nothing() {
+        let all = Aabb {
+            min: Vec3::ZERO,
+            max: Vec3::new(4.0, 4.0, 1.0),
+        };
+        let cut = |d: f32| Clip {
+            bx: None,
+            turn: 0.0,
+            plane: Some(HalfSpace {
+                n: Vec3::new(1.0, 1.0, 0.0).normalize(),
+                d,
+            }),
+        };
+        let b = cut(2.0 / 2f32.sqrt()).kept_bounds(&all).unwrap();
+        assert!((b.max.x - 2.0).abs() < 2e-3 && (b.max.y - 2.0).abs() < 2e-3);
+        assert!(cut(-1.0).kept_bounds(&all).is_none());
     }
 }

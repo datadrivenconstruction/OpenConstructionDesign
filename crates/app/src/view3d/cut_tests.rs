@@ -160,3 +160,45 @@ fn set_cut_sets_plane_box_flip_and_fill_in_one_step() {
     assert!(cut.keeps(Vec3::new(6.0, 1.0, 1.0)) && !cut.keeps(Vec3::new(2.0, 1.0, 1.0)));
     assert!(!a.view.nav.caps);
 }
+
+#[test]
+fn a_change_of_the_cut_keeps_the_redo_of_the_person() {
+    let mut a = app();
+    let before = a.ed.tool.units;
+    assert!(a.ed.set_project_units(crate::units::Units::Imperial));
+    let picked = a.ed.tool.units;
+    a.ed.undo();
+    assert_eq!(a.ed.tool.units, before);
+    assert!(a.run("view.section_box"));
+    sync_undo(&mut a.view, &mut a.ed);
+    assert!(a.ed.can_redo(), "a view change costs no redo");
+    a.ed.redo();
+    assert_eq!(a.ed.tool.units, picked);
+}
+
+#[test]
+fn plane_off_brings_back_the_turn_of_the_box() {
+    let mut a = app();
+    assert!(a.run("view.section_box"));
+    a.view.turn = 0.3;
+    let bx = a.view.section_box;
+    assert!(a.run("view.section_plane"));
+    assert_eq!(a.view.turn, 0.0);
+    assert!(a.run("view.section_plane"));
+    assert_eq!((a.view.section_box, a.view.turn), (bx, 0.3));
+}
+
+#[test]
+fn zoom_to_fit_frames_the_kept_side() {
+    let cut = ddc_render::Clip {
+        bx: None,
+        turn: 0.0,
+        plane: Some(ddc_render::HalfSpace { n: Vec3::X, d: 2.0 }),
+    };
+    let e = super::Nav::extents(Some(model()), cut).unwrap();
+    assert!(
+        (e.max.x - 2.0).abs() < 1e-3 && (e.max.y - model().max.y).abs() < 1e-3,
+        "{e:?}"
+    );
+    assert!((e.min - model().min).length() < 1e-3, "{e:?}");
+}

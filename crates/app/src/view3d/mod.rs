@@ -445,9 +445,16 @@ impl Nav {
         self.anim = Some(Transition::new(cam.pose(), to, TRANSITION_S));
     }
 
-    /// What to fit entirely: the visible part of the model (inside the section box).
-    pub fn extents(bounds: Option<Aabb>, section: Option<Aabb>) -> Option<Aabb> {
-        match (bounds, section) {
+    /// What to fit entirely: the visible part of the model (what the cut keeps).
+    pub fn extents(bounds: Option<Aabb>, cut: impl Into<ddc_render::Clip>) -> Option<Aabb> {
+        let cut: ddc_render::Clip = cut.into();
+        if cut.turn != 0.0 || cut.plane.is_some() {
+            return match bounds {
+                Some(b) => cut.kept_bounds(&b).or(Some(b)),
+                None => cut.bx,
+            };
+        }
+        match (bounds, cut.bx) {
             (Some(b), Some(s)) => nav::intersect(&b, &s).or(Some(s)),
             (b, s) => b.or(s),
         }
@@ -458,9 +465,9 @@ impl Nav {
         sel: Option<Aabb>,
         focus: Option<Aabb>,
         bounds: Option<Aabb>,
-        section: Option<Aabb>,
+        cut: impl Into<ddc_render::Clip>,
     ) -> Option<Aabb> {
-        sel.or_else(|| Self::extents(focus.or(bounds), section))
+        sel.or_else(|| Self::extents(focus.or(bounds), cut))
     }
 
     /// Smooth "zoom to fit" keeping the same view angle; false — nothing to show.
@@ -820,7 +827,7 @@ fn h_orbit_auto(a: &mut EditorApp) {
     a.view3d = true;
 }
 fn h_home(a: &mut EditorApp) {
-    let b = Nav::extents(a.scene.focus.or(a.scene.bounds), a.view.section_box);
+    let b = Nav::extents(a.scene.focus.or(a.scene.bounds), a.view.clip());
     let aspect = a.view.nav.aspect;
     a.view.nav.go_home(&mut a.view.camera, b, aspect);
     a.view3d = true;

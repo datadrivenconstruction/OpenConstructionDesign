@@ -1061,10 +1061,21 @@ impl Editor {
 
     fn push(&mut self, c: Cmd) {
         self.pushes += 1;
+        let view_only = matches!(c, Cmd::SectionBox(_));
         self.undo.push(c);
         self.undo_ids.push(self.pushes);
-        self.redo.clear();
-        self.redo_ids.clear();
+        if !view_only {
+            self.redo.clear();
+            self.redo_ids.clear();
+            return;
+        }
+        // a change of the view never costs the person's redo: only cut states ahead are stale
+        for i in (0..self.redo.len()).rev() {
+            if matches!(self.redo[i], Cmd::SectionBox(_)) {
+                self.redo.remove(i);
+                self.redo_ids.remove(i);
+            }
+        }
     }
 
     fn apply_add_opening(&mut self, s: &OpSpec) -> Result<i64, ddc_model::Error> {

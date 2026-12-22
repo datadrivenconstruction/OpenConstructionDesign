@@ -373,6 +373,12 @@ impl BoxEditor {
         }
     }
 
+    /// The view draws again: a field or handle says anew whether it is still held. True when a
+    /// change waits for that, so one more frame is needed to record it.
+    pub fn begin_frame(&mut self) -> bool {
+        std::mem::take(&mut self.hold) && self.change.is_some()
+    }
+
     pub fn clear(&mut self) {
         self.drag = None;
         self.suppress = false;
@@ -386,7 +392,8 @@ pub fn sync_undo(v: &mut Viewport, ed: &mut crate::editor::Editor) -> bool {
         let now = CutState::of(v);
         ed.push_section_box(now.with_box(before), now.with_box(after));
     }
-    if !std::mem::take(&mut v.boxed.hold) {
+    // only read: the shell calls this twice a frame; the view lets the hold go when it draws again
+    if !v.boxed.hold {
         if let Some((before, after)) = v.boxed.change.take().filter(|c| c.0 != c.1) {
             ed.push_section_box(before, after);
         }
@@ -802,13 +809,20 @@ mod tests {
         v.section_box = Some(unit_box());
         let start = v.section_box;
         let pushes = ed.pushes;
+        // a frame of the shell: two syncs, then the view and its fields
+        let frame = |v: &mut Viewport, ed: &mut crate::editor::Editor| {
+            sync_undo(v, ed);
+            sync_undo(v, ed);
+            v.boxed.begin_frame();
+        };
         for x in [3.0, 3.5, 3.6] {
+            frame(&mut v, &mut ed);
             v.change_cut(|v| v.section_box = v.section_box.map(|mut b| { b.max.x = x; b }));
             v.boxed.hold = true;
-            sync_undo(&mut v, &mut ed);
         }
         assert_eq!(ed.pushes, pushes, "nothing while the field is edited");
-        sync_undo(&mut v, &mut ed);
+        frame(&mut v, &mut ed);
+        frame(&mut v, &mut ed);
         assert_eq!(ed.pushes - pushes, 1, "one step");
         ed.undo();
         assert!(sync_undo(&mut v, &mut ed));

@@ -20,6 +20,8 @@ pub struct Cut {
     /// Box at the toggle; only `face` of the live box may differ from it.
     pub frame: Aabb,
     pub saved: Option<Aabb>,
+    /// The turn the box had before.
+    pub saved_turn: f32,
 }
 
 impl Cut {
@@ -102,15 +104,16 @@ pub fn flip(v: &mut Viewport, bounds: Option<Aabb>) -> bool {
 pub fn toggle(v: &mut Viewport, bounds: Option<Aabb>, around: Option<Aabb>) -> bool {
     if active(v).is_some() {
         let c = v.section_plane.take();
+        v.turn = c.map_or(0.0, |c| c.saved_turn);
         v.section_box = c.and_then(|c| c.saved);
         v.boxed.clear();
         return false;
     }
     v.section_plane = None;
-    v.turn = 0.0;
     let Some(b) = bounds.or(around) else {
         return false;
     };
+    let saved_turn = std::mem::take(&mut v.turn);
     let fwd = v.camera.ray(0.0, 0.0, 1.0).dir;
     let face = face_toward(fwd);
     let c = around.unwrap_or(b);
@@ -120,6 +123,7 @@ pub fn toggle(v: &mut Viewport, bounds: Option<Aabb>, around: Option<Aabb>) -> b
         face,
         frame,
         saved: v.section_box,
+        saved_turn,
     });
     v.section_box = Some(frame);
     v.boxed.clear();
