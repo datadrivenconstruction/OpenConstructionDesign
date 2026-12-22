@@ -477,7 +477,7 @@ pub struct TerrainPlan {
     pub zoom: u32,
     pub tiles: Vec<(u32, u32)>,
     /// URL template of the tile source.
-    pub template: &'static str,
+    pub template: String,
 }
 
 impl TerrainPlan {
@@ -493,7 +493,7 @@ pub fn terrain_plan(at: Place) -> Result<TerrainPlan, String> {
         return Err("the radius needs 1 m to 20 km".into());
     }
     let zoom = zoom_for(lon, lat, radius_m, TERRARIUM.max_zoom, 16);
-    Ok(TerrainPlan { zoom, tiles: tiles_for(lon, lat, radius_m, zoom), template: TERRARIUM.url })
+    Ok(TerrainPlan { zoom, tiles: tiles_for(lon, lat, radius_m, zoom), template: TERRARIUM.url.into() })
 }
 
 /// Hex SHA-256 of a request key: the file name of the disk cache, the key of a browser cache.
@@ -556,7 +556,7 @@ pub fn imagery_plan(at: Place) -> Result<TerrainPlan, String> {
         return Err("the radius needs 1 m to 5 km".into());
     }
     let zoom = zoom_for(lon, lat, radius_m, OSM_TILES.max_zoom, 16);
-    Ok(TerrainPlan { zoom, tiles: tiles_for(lon, lat, radius_m, zoom), template: OSM_TILES.url })
+    Ok(TerrainPlan { zoom, tiles: tiles_for(lon, lat, radius_m, zoom), template: OSM_TILES.url.into() })
 }
 
 /// A 256 x 256 Terrarium tile of `h(x, y)` metres per pixel (for demonstrations and tests).
@@ -696,9 +696,9 @@ pub fn build_drape(at: Place, plan: &TerrainPlan, tile_bytes: &mut dyn FnMut(usi
     Ok(json!({"type": "FeatureCollection", "crs": crs, "features": features}).to_string())
 }
 
-/// [`imagery_plan`], the tiles through [`fetch_tile`], then [`build_drape`].
-pub fn load_drape(net: Net, at: Place, run: &Run) -> Result<String, String> {
-    let plan = imagery_plan(at)?;
+/// [`imagery_plan`] with the tiles of `template` through [`fetch_tile`], then [`build_drape`].
+pub fn load_drape(net: Net, at: Place, template: &str, run: &Run) -> Result<String, String> {
+    let plan = TerrainPlan { template: template.into(), ..imagery_plan(at)? };
     build_drape(at, &plan, &mut |i| fetch_tile(net, &plan.url(i), unix_now()), run)
 }
 

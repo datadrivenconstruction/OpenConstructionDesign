@@ -453,6 +453,8 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
                 let m = match ed.map.message.as_str() {
                     "need_place" => cat.t("site_map.need_place"),
                     "wait" => cat.t("site_map.wait"),
+                    "site_map.search_off" => cat.t("site_map.search_off"),
+                    "site_map.bad_search" => cat.t("site_map.bad_search"),
                     m => m.to_string(),
                 };
                 note(ui, m);
@@ -612,6 +614,7 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
         crate::site_map::probe(ed);
     }
     if map_start {
+        ed.map.services = app.sh.prefs.map.clone();
         if let Err(e) = crate::site_map::start(ed) {
             ed.map.message = e;
         }

@@ -329,6 +329,9 @@ const DATA_DIR: K = K("settings.data_dir", "settings.data_dir_desc");
 const LIB_OPEN: K = K("settings.lib_open", "settings.lib_open_desc");
 const LIB_DIR: K = K("settings.lib_dir", "settings.lib_dir_desc");
 
+const MAP_SEARCH: K = K("site_map.svc_search", "site_map.svc_search_desc");
+const MAP_TILES: K = K("site_map.svc_tiles", "site_map.svc_tiles_desc");
+
 /// Every row above; the keys test walks this list.
 #[cfg(test)]
 const ALL_ROWS: &[K] = &[
@@ -380,6 +383,8 @@ const ALL_ROWS: &[K] = &[
     DATA_DIR,
     LIB_OPEN,
     LIB_DIR,
+    MAP_SEARCH,
+    MAP_TILES,
     K("settings.keys", "settings.keys_conflicts"),
     K("settings.gfx_level", "settings.gfx.auto.desc"),
 ];
@@ -613,6 +618,37 @@ fn appearance(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Ve
         widgets::toggle_bare(ui, th, &mut on, &c.t("erp_panel.settings_on"));
         p.erp_hello_closed = !on;
     });
+    let (search_bad, tiles_bad) = (p.map.search().err(), p.map.tiles().err());
+    let m = &mut p.map;
+    row_k(ui, th, c, f, MAP_SEARCH, |ui| {
+        let on = c.t("site_map.svc_search_on");
+        service(ui, th, c, MAP_SEARCH, &on, &mut m.search_on, &mut m.search_url, crate::map_services::SEARCH_URL, search_bad);
+    });
+    row_k(ui, th, c, f, MAP_TILES, |ui| {
+        let on = c.t("site_map.svc_tiles_on");
+        service(ui, th, c, MAP_TILES, &on, &mut m.tiles_on, &mut m.tiles_url, ddc_io::site::web::OSM_TILES.url, tiles_bad);
+    });
+}
+
+/// Switch of a map service and its address; the empty field shows the built-in one.
+#[allow(clippy::too_many_arguments)]
+fn service(ui: &mut egui::Ui, th: &Theme, c: &Catalog, k: K, on_name: &str, on: &mut bool, url: &mut String, built_in: &str, bad: Option<&str>) {
+    widgets::toggle_bare(ui, th, on, on_name);
+    if *on {
+        let (id, name) = (egui::Id::new(k.0), c.t(k.0));
+        let why = bad.map(|b| c.t(b)).unwrap_or_default();
+        let out = ddc_ui::widgets::field::TextField::new(url)
+            .id(id)
+            .hint(built_in)
+            .labelled_by(id.with("lbl"), &name)
+            .error(bad.is_some())
+            .error_text(&why)
+            .width(FIELD_W)
+            .show(ui, th);
+        if !why.is_empty() {
+            out.response.on_hover_text(why);
+        }
+    }
 }
 
 fn interface(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out>) {

@@ -445,7 +445,7 @@ fn a_kept_map_tile_serves_only_as_long_as_its_headers_allow() {
     for i in 0..plan.tiles.len() {
         cache.write(&plan.url(i), &png_rgb(170, 210, 150)).unwrap();
     }
-    assert_eq!(load_drape(off, at, &run).unwrap_err(), TILES_NEED_NET);
+    assert_eq!(load_drape(off, at, OSM_TILES.url, &run).unwrap_err(), TILES_NEED_NET);
     let _ = std::fs::remove_dir_all(dir);
 }
 

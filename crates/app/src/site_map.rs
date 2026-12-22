@@ -8,6 +8,7 @@
 #![cfg_attr(target_arch = "wasm32", allow(unused, dead_code))]
 
 use crate::editor::Editor;
+use crate::map_services::{MapServices, SEARCH_URL};
 use ddc_io::site::web::{self, Cache, Fetch, Net, Place, Run};
 use ddc_io::topo::TopoSource;
 use std::io::Read;
@@ -66,6 +67,8 @@ pub struct State {
     pub radius: f64,
     pub offline: bool,
     pub message: String,
+    /// The services to ask, copied from the preferences before a start.
+    pub services: MapServices,
     /// The measure and sun inputs of the window and their answer.
     pub probe: Probe,
     job: Option<Job>,
@@ -96,9 +99,12 @@ struct Loaded {
     note: String,
 }
 
-/// Why the ground picture is missing, for the person: offline by rule, or the error `e`.
-fn no_picture(offline: bool, e: &str) -> String {
-    if offline {
+/// Why the ground picture is missing, for the person: offline by rule, by the settings, or the
+/// error `e`.
+fn no_picture(offline: bool, services: &MapServices, e: &str) -> String {
+    if let Err(key) = services.tiles() {
+        crate::tr(key, &[])
+    } else if offline {
         crate::tr("site_map.no_ground_offline", &[])
     } else {
         crate::tr("site_map.no_ground", &[("e", e)])
@@ -210,9 +216,8 @@ mod net {
             Err("request failed".into())
         }
 
-        pub fn search(&self, q: &str) -> Result<Vec<u8>, String> {
-            let url = "https://nominatim.openstreetmap.org/search";
-            self.send(url, &|| self.agent.get(url).query("format", "jsonv2").query("limit", "1").query("q", q).call())
+        pub fn search(&self, base: &str, q: &str) -> Result<Vec<u8>, String> {
+            self.get(&MapServices::search_request(base, q))
         }
     }
 
@@ -308,8 +313,25 @@ impl Fetch for NoNet {
     }
 }
 
+/// The answers of another search service are kept apart.
+fn search_cache(cache: &Cache, base: &str) -> Cache {
+    if base == SEARCH_URL {
+        return Cache { dir: cache.dir.clone() };
+    }
+    let name: String = base.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).take(100).collect();
+    Cache { dir: cache.dir.join(name) }
+}
+
 fn cache_dir() -> Option<std::path::PathBuf> {
     crate::gfx::data_dir().map(|d| d.join("map_cache"))
+}
+
+/// The search service to ask. Turned off, it is still good for answers already on the disk.
+fn search_base(services: &MapServices, offline: bool) -> Result<&str, &'static str> {
+    match services.search() {
+        Err("site_map.search_off") if offline => Ok(SEARCH_URL),
+        r => r,
+    }
 }
 
 /// Starts the download for the typed address or coordinates (else the project's position).
@@ -324,8 +346,12 @@ pub fn start(ed: &mut Editor) -> Result<(), String> {
         return Err("need_place".into());
     }
     let project = project_place(ed);
-    if typed.is_none() && !q.is_empty() && !ed.map.search_allowed() {
-        return Err("wait".into());
+    let services = ed.map.services.clone();
+    if typed.is_none() && !q.is_empty() {
+        search_base(&services, ed.map.offline)?;
+        if !ed.map.search_allowed() {
+            return Err("wait".into());
+        }
     }
     let radius = if ed.map.radius >= 1.0 { ed.map.radius.min(5_000.0) } else { DEFAULT_RADIUS };
     let offline = ed.map.offline;
@@ -337,7 +363,7 @@ pub fn start(ed: &mut Editor) -> Result<(), String> {
     let spawned = crate::jobs::spawn_guarded(
         "site-map",
         move || {
-            let r = work(&q, typed, project, radius, offline, &cache, &flag, &tx);
+            let r = work(&q, typed, project, radius, offline, &services, &cache, &flag, &tx);
             let _ = tx.send(match r {
                 Ok(l) => Msg::Done(Box::new(l)),
                 Err(e) => Msg::Failed(e),
@@ -366,8 +392,12 @@ pub fn start(ed: &mut Editor) -> Result<(), String> {
     if q.is_empty() && project.is_none() {
         return Err("need_place".into());
     }
-    if typed.is_none() && !q.is_empty() && !ed.map.search_allowed() {
-        return Err("wait".into());
+    let services = ed.map.services.clone();
+    if typed.is_none() && !q.is_empty() {
+        search_base(&services, ed.map.offline)?;
+        if !ed.map.search_allowed() {
+            return Err("wait".into());
+        }
     }
     let radius = if ed.map.radius >= 1.0 { ed.map.radius.min(5_000.0) } else { DEFAULT_RADIUS };
     let offline = ed.map.offline;
@@ -375,7 +405,7 @@ pub fn start(ed: &mut Editor) -> Result<(), String> {
     let cancel = Arc::new(AtomicBool::new(false));
     let flag = cancel.clone();
     wasm_bindgen_futures::spawn_local(async move {
-        let r = work_web(&q, typed, project, radius, offline, &flag, &tx).await;
+        let r = work_web(&q, typed, project, radius, offline, &services, &flag, &tx).await;
         let _ = tx.send(match r {
             Ok(l) => Msg::Done(Box::new(l)),
             Err(e) => Msg::Failed(e),
@@ -387,12 +417,14 @@ pub fn start(ed: &mut Editor) -> Result<(), String> {
 }
 
 #[cfg(target_arch = "wasm32")]
+#[allow(clippy::too_many_arguments)]
 async fn work_web(
     q: &str,
     typed: Option<(f64, f64)>,
     project: Option<(f64, f64)>,
     radius: f64,
     offline: bool,
+    services: &MapServices,
     cancel: &AtomicBool,
     tx: &std::sync::mpsc::Sender<Msg>,
 ) -> Result<Loaded, String> {
@@ -401,7 +433,7 @@ async fn work_web(
     let (lat, lon, label) = match (typed, q.is_empty()) {
         (Some((a, o)), _) => (a, o, format!("{a:.5}, {o:.5}")),
         (None, false) => {
-            let url = format!("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q={}", web::percent_encode(q));
+            let url = MapServices::search_request(search_base(services, offline)?, q);
             parse_geocode(&get(&url, None, offline).await?, q)?
         }
         (None, true) => {
@@ -428,9 +460,9 @@ async fn work_web(
     let answer = get(web::OVERPASS.url, Some(&q), offline).await?;
     let geojson = web::overpass_to_geojson(&answer)?;
     let near = Place { radius_m: radius.min(5_000.0), ..at };
-    let (ground, note) = match ground_web(near, offline, &run).await {
+    let (ground, note) = match ground_web(near, offline, services, &run).await {
         Ok(g) => (Some(g), String::new()),
-        Err(e) => (None, no_picture(offline, &e)),
+        Err(e) => (None, no_picture(offline, services, &e)),
     };
     stop()?;
     Ok(Loaded { label, terrain: Some(terrain), geojson: Some(geojson), ground, note })
@@ -438,8 +470,8 @@ async fn work_web(
 
 /// The ground picture in the browser: the tiles, then the coloured cells.
 #[cfg(target_arch = "wasm32")]
-async fn ground_web(at: Place, offline: bool, run: &Run<'_>) -> Result<String, String> {
-    let p = web::imagery_plan(at)?;
+async fn ground_web(at: Place, offline: bool, services: &MapServices, run: &Run<'_>) -> Result<String, String> {
+    let p = web::TerrainPlan { template: services.tiles()?.into(), ..web::imagery_plan(at)? };
     let mut imgs = vec![];
     for i in 0..p.tiles.len() {
         if run.cancel.load(Ordering::Relaxed) {
@@ -458,6 +490,7 @@ fn work(
     project: Option<(f64, f64)>,
     radius: f64,
     offline: bool,
+    services: &MapServices,
     cache: &Cache,
     cancel: &AtomicBool,
     tx: &std::sync::mpsc::Sender<Msg>,
@@ -465,7 +498,10 @@ fn work(
     let http = net::Http::new()?;
     let (lat, lon, label) = match (typed, q.is_empty()) {
         (Some((a, o)), _) => (a, o, format!("{a:.5}, {o:.5}")),
-        (None, false) => geocode(&|s| http.search(s), cache, q, offline)?,
+        (None, false) => {
+            let base = search_base(services, offline)?;
+            geocode(&|s| http.search(base, s), &search_cache(cache, base), q, offline)?
+        }
         (None, true) => {
             let (a, o) = project.ok_or("need_place")?;
             (a, o, format!("{a:.5}, {o:.5}"))
@@ -480,10 +516,11 @@ fn work(
     let terrain = web::load_terrain(net, at, 40_000, &run)?;
     let near = Place { radius_m: radius.min(5_000.0), ..at };
     let geojson = web::features_geojson(net, near, &run)?;
-    let (ground, note) = match web::load_drape(net, near, &run) {
+    let drape = services.tiles().map_err(String::from).and_then(|t| web::load_drape(net, near, t, &run));
+    let (ground, note) = match drape {
         Ok(g) => (Some(g), String::new()),
         Err(e) if cancel.load(Ordering::Relaxed) => return Err(e),
-        Err(e) => (None, no_picture(offline, &e)),
+        Err(e) => (None, no_picture(offline, services, &e)),
     };
     Ok(Loaded { label, terrain: Some(terrain), geojson: Some(geojson), ground, note })
 }
@@ -627,7 +664,7 @@ mod tests {
         let q = web::overpass_query(at.lon, at.lat, at.radius_m);
         cache.write(&format!("{}\n{q}", web::OVERPASS.url), include_bytes!("../../io/src/site/samples/overpass_demo.json")).unwrap();
         let (tx, _rx) = channel();
-        let l = work("", Some((at.lat, at.lon)), None, at.radius_m, true, &cache, &AtomicBool::new(false), &tx).unwrap();
+        let l = work("", Some((at.lat, at.lon)), None, at.radius_m, true, &MapServices::default(), &cache, &AtomicBool::new(false), &tx).unwrap();
         assert!(l.terrain.is_some() && l.geojson.is_some(), "saved ground and neighbours still load");
         assert!(l.ground.is_none(), "map tiles are not used offline");
         let note = crate::tr("site_map.no_ground_offline", &[]);
@@ -636,5 +673,24 @@ mod tests {
         assert!(apply(&mut ed, l).ends_with(&note));
         assert!(ed.model.site_layers().unwrap().iter().all(|s| !s.source.contains("ground")));
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_services_are_those_of_the_settings_or_none() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.map.query = "Marienplatz 1, Munich".into();
+        ed.map.services.search_on = false;
+        assert_eq!(start(&mut ed).unwrap_err(), "site_map.search_off");
+        ed.map.services = MapServices { search_url: "http://plain.example".into(), ..MapServices::default() };
+        assert_eq!(start(&mut ed).unwrap_err(), "site_map.bad_search");
+        assert!(!ed.map.running());
+        // answers of another service are not mixed with those of the built-in one
+        let c = Cache { dir: "cache".into() };
+        assert_eq!(search_cache(&c, SEARCH_URL).dir, c.dir);
+        assert_ne!(search_cache(&c, "https://geo.example/search").dir, c.dir);
+        // the picture turned off says so, online too
+        let off = MapServices { tiles_on: false, ..MapServices::default() };
+        assert_eq!(no_picture(false, &off, "x"), crate::tr("site_map.tiles_off", &[]));
+        assert!(no_picture(false, &MapServices::default(), "no route").contains("no route"));
     }
 }
