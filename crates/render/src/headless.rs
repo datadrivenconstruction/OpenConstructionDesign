@@ -1132,6 +1132,113 @@ mod tests {
         assert!(anim <= plain * k + 0.5, "{:?}: static {plain:.2} ms, with timeline {anim:.2} ms", v.class);
     }
 
+    /// Two glass panes crossing each other (no draw order is right for both halves), listed in
+    /// either order: the picture is the same, to rounding of the 8-bit coverage target.
+    #[test]
+    fn crossing_glass_panes_look_the_same_in_either_draw_order() {
+        let pane = |element, rgb, k: f32| SceneMesh {
+            element,
+            tag: crate::scene::tag_rgb(rgb, true),
+            positions: vec![[-1., -1., -0.5 * k], [1., -1., 0.5 * k], [1., 1., 0.5 * k], [-1., 1., -0.5 * k]],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        let red = || pane(1, [220, 40, 40], 1.0);
+        let blue = || pane(2, [40, 60, 220], -1.0);
+        let mut cam = OrbitCamera { pitch: 1.5, ..Default::default() };
+        cam.fit(&Aabb { min: Vec3::new(-1., -1., -0.5), max: Vec3::new(1., 1., 0.5) }, 1.0);
+        let shoot = |list: Vec<SceneMesh>| -> Option<(Vec<u8>, u64)> {
+            let mut v = Views::new(&Scene::new(list), 1, (96, 96)).ok()?;
+            for _ in 0..crate::perf::LADDER as usize + 3 {
+                v.frame(std::slice::from_ref(&cam));
+            }
+            let img = v.frame(std::slice::from_ref(&cam)).remove(0);
+            Some((img, v.r.oit_frames))
+        };
+        let (Some((x, nx)), Some((y, ny))) = (shoot(vec![red(), blue()]), shoot(vec![blue(), red()])) else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        assert!(nx > 0 && ny > 0, "the glass went through the order-independent path: {nx}, {ny} frames");
+        let at = |i: &[u8], px: usize, py: usize| i[(py * 96 + px) * 4..][..3].to_vec();
+        assert_ne!(at(&x, 48, 48), at(&x, 2, 2), "the panes show");
+        let worst = x.iter().zip(&y).map(|(p, q)| p.abs_diff(*q)).max().unwrap();
+        assert!(worst <= 2, "pictures differ by {worst} levels between the two draw orders");
+    }
+
+    /// Two panes across the view, `near` 3 m and `far` 8 m from the eye, seen from above.
+    fn stacked_panes(near: [u8; 3], far: [u8; 3]) -> (Scene, OrbitCamera) {
+        let pane = |element, rgb, z: f32| SceneMesh {
+            element,
+            tag: crate::scene::tag_rgb(rgb, true),
+            positions: vec![[-2., -2., z], [2., -2., z], [2., 2., z], [-2., 2., z]],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        let cam = OrbitCamera { pitch: 1.5, distance: 5.0, scene_radius: 6.0, ..Default::default() };
+        (Scene::new(vec![pane(1, near, 2.0), pane(2, far, -3.0)]), cam)
+    }
+
+    /// At room distances the nearer pane rules the colour: swapping the colours of the panes at
+    /// 3 m and 8 m turns the picture from reddish to bluish.
+    #[test]
+    fn the_nearer_glass_pane_rules_the_colour_at_room_distances() {
+        let (red, blue) = ([220, 40, 40], [40, 60, 220]);
+        let shoot = |near, far| -> Option<i32> {
+            let (s, cam) = stacked_panes(near, far);
+            let mut v = Views::new(&s, 1, (96, 96)).ok()?;
+            let mut img = vec![];
+            for _ in 0..crate::perf::LADDER as usize + 3 {
+                img = v.frame(std::slice::from_ref(&cam)).remove(0);
+            }
+            assert!(v.r.oit_frames > 0, "the glass went through the order-independent path");
+            let k = (48 * 96 + 48) * 4;
+            Some(i32::from(img[k]) - i32::from(img[k + 2]))
+        };
+        let (Some(r), Some(b)) = (shoot(red, blue), shoot(blue, red)) else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        assert!(r > b + 15, "red over blue: red minus blue {r}, blue over red: {b}");
+    }
+
+    /// Views of different size keep their own glass targets (none is made again from frame to
+    /// frame), and a view whose glass goes the realistic HDR way holds none.
+    #[test]
+    fn glass_targets_belong_to_their_view_and_only_where_used() {
+        let (s, cam) = stacked_panes([220, 40, 40], [40, 60, 220]);
+        let Ok(mut v) = Views::new(&s, 2, (96, 96)) else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        v.sizes = vec![(96, 96), (64, 48)];
+        let turned = |k: u32| {
+            let mut c = cam.clone();
+            c.orbit(k as f32 * 2.0, 0.0);
+            [c.clone(), c]
+        };
+        for k in 0..4 {
+            v.frame(&turned(k));
+        }
+        let (frames, made) = (v.r.oit_frames, v.r.oit_targets_made());
+        for k in 4..10 {
+            v.frame(&turned(k));
+        }
+        assert!(v.r.oit_frames > frames, "glass is drawn this way while the cameras turn");
+        assert_eq!(v.r.oit_targets_made(), made, "targets remade while two views of different size turn");
+
+        let Ok(mut v) = Views::new(&s, 1, (96, 96)) else { return };
+        if !v.r.hdr_available() {
+            return eprintln!("realistic part skipped: the adapter refuses HDR targets");
+        }
+        v.fx = Some(crate::graphics::FrameFx {
+            samples: 1,
+            realistic: true,
+            accum: 8,
+            ..crate::graphics::FrameFx::from_quality(Quality::High)
+        });
+        for k in 0..3 {
+            v.frame(&turned(k)[..1]);
+        }
+        assert_eq!((v.r.oit_frames, v.r.oit_targets_made()), (0, 0), "HDR glass needs no such targets");
+        assert!(!v.r.oit_held());
+    }
+
     /// One quad facing the camera, element 3.
     fn facing_quad() -> (Scene, OrbitCamera) {
         let s = Scene::new(vec![SceneMesh {
