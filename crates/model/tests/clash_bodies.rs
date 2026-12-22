@@ -290,6 +290,40 @@ fn flush_bodies_that_overlap_are_a_clash() {
     assert_eq!(count(&turned(bar(0.0, 6.0)), &turned(beside)), 0);
 }
 
+/// Strips of equal depth on one level are joined in plan; laid along each other they stay a
+/// clash, also where the joint trims them apart. Real nodes are none.
+#[test]
+fn equal_strips_along_each_other_are_a_clash() {
+    for (name, a, b, want) in [
+        ("same", (0.0, 0.0), (6.0, 0.0), 1),
+        ("reversed", (6.0, 0.0), (0.0, 0.0), 1),
+        ("aside", (1.0, 0.1), (5.0, 0.1), 1),
+        ("half over", (4.0, 0.0), (10.0, 0.0), 1),
+        ("within", (1.0, 0.0), (5.0, 0.0), 1),
+        ("nearly parallel", (1.0, -0.1), (5.0, 0.1), 1),
+        ("from one node", (0.0, 0.0), (6.0, 0.8), 1),
+        ("from the axis", (1.0, 0.0), (5.0, 0.5), 1),
+        ("beside", (0.0, 0.6), (6.0, 0.6), 0),
+        ("continued", (6.0, 0.0), (10.0, 0.0), 0),
+        ("L", (6.0, 0.0), (6.0, 4.0), 0),
+        ("T", (3.0, 0.0), (3.0, 4.0), 0),
+        ("X", (3.0, -2.0), (3.0, 2.0), 0),
+    ] {
+        for angle in [0.0f64, 0.6] {
+            let at = |p: (f64, f64)| (p.0 * angle.cos() - p.1 * angle.sin(), p.0 * angle.sin() + p.1 * angle.cos());
+            let mut m = Model::open(":memory:").unwrap();
+            let l0 = m.add_level("L0", 1.5).unwrap();
+            let base = StripFootingSpec { a: at((0.0, 0.0)), b: at((6.0, 0.0)), ..strip(l0) };
+            m.add_strip_footings(&[base.clone(), StripFootingSpec { a: at(a), b: at(b), ..base }]).unwrap();
+            let hits = m.clash_find(&pair("footing", "footing")).unwrap();
+            assert_eq!(hits.len(), want, "{name} at {angle}: {hits:?}");
+            for h in hits {
+                assert!(h.lo[2] > 1.09 && h.hi[2] < 1.51, "{name} at {angle}: {h:?}");
+            }
+        }
+    }
+}
+
 /// Strips that meet or cross are one body in concrete, whatever their depths; one laid along
 /// another is a clash.
 #[test]

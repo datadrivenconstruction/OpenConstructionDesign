@@ -340,6 +340,11 @@ impl ClashInput {
         &self.test
     }
 
+    fn strip_pair(&self, x: &ElKey, y: &ElKey) -> Option<(&StripLine, &StripLine)> {
+        let of = |k: &ElKey| (k.0 == "strip_footing").then(|| self.strips.get(&k.1)).flatten();
+        Some((of(x)?, of(y)?))
+    }
+
     /// The box of the overlap of a pair of which at least one is a mesh.
     fn mesh_overlap(&self, ma: Option<&links::Body>, ba: &Body, mb: Option<&links::Body>, bb: &Body) -> Option<Aabb> {
         let at = |p: [f64; 3]| v3(p[0], p[1], p[2]);
@@ -408,11 +413,9 @@ impl ClashInput {
                             continue;
                         }
                     }
-                    if x.0 == "strip_footing" && y.0 == "strip_footing" {
-                        if let (Some(p), Some(q)) = (self.strips.get(&x.1), self.strips.get(&y.1)) {
-                            if p.meets(q) {
-                                continue;
-                            }
+                    if let Some((p, q)) = self.strip_pair(x, y) {
+                        if p.meets(q) {
+                            continue;
                         }
                     }
                 }
@@ -439,7 +442,8 @@ impl ClashInput {
                             continue;
                         }
                     }
-                    match self.mesh_overlap(ma, ba, mb, bb) {
+                    let trimmed = || self.strip_pair(x, y).and_then(|(p, q)| p.overlap(q, self.contact));
+                    match self.mesh_overlap(ma, ba, mb, bb).or_else(trimmed) {
                         Some(o) => {
                             let d = o.max - o.min;
                             ((d.x * d.y * d.z).max(1e-12), Some(o))
