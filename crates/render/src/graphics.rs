@@ -466,6 +466,8 @@ pub struct FrameFx {
     pub bloom: bool,
     /// Screen-space reflections of the realistic style (accumulation path, later samples).
     pub reflections: bool,
+    /// A moving realistic frame also mirrors the model, from the frame before it (`reflections` must be on).
+    pub live_ssr: bool,
 }
 
 /// Shadow map of a still shaded frame on a level that has no shadow budget.
@@ -506,6 +508,7 @@ impl FrameFx {
             accum: 1,
             bloom: false,
             reflections: true,
+            live_ssr: false,
         }
     }
 
@@ -589,8 +592,11 @@ pub fn frame_fx(style: VisualStyle, b: &Budgets, r: &Rung, lim: &Limits, moving:
         draw_distance: b.draw_distance,
         wind: 0.0,
         accum: if style == VisualStyle::Realistic { crate::accum::ACCUM_FRAMES } else { 1 },
-        bloom: style == VisualStyle::Realistic,
+        // a moving frame glows from Balanced up (the first levels of the chain only) and mirrors the
+        // model from the frame before it at Quality; a still frame takes both at every level
+        bloom: style == VisualStyle::Realistic && (b.looks || !moving),
         reflections: style == VisualStyle::Realistic,
+        live_ssr: style == VisualStyle::Realistic && moving && b.ao == AoMode::Ultra,
     }
 }
 
@@ -1036,5 +1042,30 @@ mod tests {
         assert!(bench_pass(&b, 20.0, 100.0));
         assert!(!bench_pass(&b, 20.1, 100.0));
         assert!(!bench_pass(&b, 10.0, 251.0));
+    }
+
+    /// Moving realistic frames: Low (Speed, Lite) none of the extras, Medium (Balanced) the glow,
+    /// High (Quality) glow and mirrors. A still frame takes the glow and the mirrors at every level.
+    #[test]
+    fn live_glow_and_mirrors_follow_the_level() {
+        let lim = Limits::default();
+        let fx = |t: Tier, moving: bool| {
+            let b = Budgets::of(t, GpuClass::Discrete);
+            frame_fx(VisualStyle::Realistic, &b, &ladder(&b)[0], &lim, moving)
+        };
+        let moving: Vec<(bool, bool)> = [Tier::Speed, Tier::Lite, Tier::Balanced, Tier::Quality]
+            .map(|t| (fx(t, true).bloom, fx(t, true).live_ssr))
+            .to_vec();
+        assert_eq!(moving, [(false, false), (false, false), (true, false), (true, true)]);
+        for t in [Tier::Speed, Tier::Lite, Tier::Balanced, Tier::Quality] {
+            let f = fx(t, false);
+            assert!(f.bloom && f.reflections && !f.live_ssr, "{t:?} at rest");
+            assert!(fx(t, true).reflections, "{t:?}: the still frame's mirrors are not a live cost");
+        }
+        let shaded = {
+            let b = Budgets::of(Tier::Quality, GpuClass::Discrete);
+            frame_fx(VisualStyle::Shaded, &b, &ladder(&b)[0], &lim, true)
+        };
+        assert!(!shaded.bloom && !shaded.live_ssr, "only the realistic style has them");
     }
 }

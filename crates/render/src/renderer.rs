@@ -91,6 +91,11 @@ pub struct FrameUniforms {
     pub tone: [f32; 4],
     /// Picture settings of the realistic style (`grade::Grade`, set by `with_grade`); zero: none.
     pub grade: [[f32; 4]; 5],
+    /// View-projection of the frame before (no jitter), for the reflections of a moving frame
+    /// (`POST_LIVE`). Set by `Renderer::prepare`.
+    pub prev_vp: [[f32; 4]; 4],
+    /// x: noise seed of a moving frame's reflections. Set by `Renderer::prepare`.
+    pub live: [f32; 4],
 }
 
 /// Exposure of the realistic style before its tone curve: its sun and sky add up brighter than
@@ -105,6 +110,11 @@ pub const POST_SKY: u32 = 2;
 /// Flag in `FrameUniforms::post[0]`: realistic faces and glass mirror the model on screen
 /// (screen-space reflections from the mean of the earlier samples).
 pub const POST_SSR: u32 = 4;
+/// Flag in `FrameUniforms::post[0]`: a moving frame has no earlier samples, so its reflections read the
+/// frame before it, moved onto this one with `FrameUniforms::prev_vp`.
+pub const POST_LIVE: u32 = 8;
+/// Bloom levels of a moving frame; a still frame builds the whole chain.
+const LIVE_BLOOM_LEVELS: usize = 4;
 
 /// `FrameUniforms::look` of a frame: outline width in pixels grows with the frame height (a 4K
 /// frame keeps the line weight of a 1080p one); fold edges only when the level pays for them.
@@ -222,6 +232,8 @@ impl FrameUniforms {
             look: [1.0, 1.0, 0.0, 0.0],
             tone: [1.0, 0.0, 0.0, 0.0],
             grade: [[0.0; 4]; 5],
+            prev_vp: [[0.0; 4]; 4],
+            live: [0.0; 4],
         }
     }
     /// Shifts the projection by a sub-pixel amount (pixels, y up) for frame accumulation.
@@ -505,7 +517,7 @@ impl FrameKey {
 /// Targets of the accumulation path: the running mean of the samples at window size and the
 /// bloom chain below it, with the bind groups of their passes.
 struct HdrFrame {
-    /// The mean in two buffers: sample i reads buffer (i + 1) % 2 and writes buffer i % 2.
+    /// The mean in two buffers: every frame writes the one the last frame (`Frame::last_k`) did not and reads that one.
     accum: [wgpu::TextureView; 2],
     bloom: Vec<wgpu::TextureView>,
     /// Per written buffer: the composite with the other buffer as the mean so far.
@@ -561,12 +573,21 @@ struct Frame {
     color: wgpu::TextureView,
     /// `color` is new and has never been cleared (see `init_resolve_target`).
     fresh: bool,
-    /// Per sample parity: sample i reads the mean in accumulation buffer (i + 1) % 2.
+    /// Per written buffer k: reads the mean in accumulation buffer 1 - k.
     main_bg: [wgpu::BindGroup; 2],
     ssao_bg: wgpu::BindGroup,
     comp_bg: wgpu::BindGroup,
     /// The accumulation path's targets (`key.hdr`).
     hdr: Option<HdrFrame>,
+    /// The accumulation buffer the last frame wrote (0 or 1): the next one writes the other and
+    /// reads this one, a sample of a still frame and a moving frame alike.
+    last_k: u32,
+    /// The last frame is in `last_k` and can be read as the frame before: its camera, and what
+    /// else makes its light differ (content generations, look, exposure).
+    prev_ok: bool,
+    prev_vp: [[f32; 4]; 4],
+    prev_gen: (u64, u64, u32),
+    prev_look: [[f32; 4]; 7],
 }
 
 #[cfg(feature = "gpu")]
@@ -1901,6 +1922,11 @@ impl Renderer {
                 ssao_bg,
                 comp_bg,
                 hdr,
+                last_k: 0,
+                prev_ok: false,
+                prev_vp: [[0.0; 4]; 4],
+                prev_gen: (0, 0, 0),
+                prev_look: [[0.0; 4]; 7],
             }
         });
         if !ok {
@@ -2172,6 +2198,8 @@ impl Renderer {
             crate::perf::publish(stats);
             return;
         };
+        // what lights the frame, before the samples move the sun and the lens
+        let look_now = [u.style, u.clip_min, u.clip_max, u.light_dir, u.sun, u.tone, u.grade[0]];
         if sample > 0 {
             let (jx, jy) = crate::accum::pixel_jitter(sample);
             u = u.with_jitter(jx, jy, size).lens_sample(sample);
@@ -2180,6 +2208,36 @@ impl Renderer {
             // every sample, its penumbra comes from the turned taps (`sun_soft`)
             let lj = -crate::accum::sun_jitter(-l, u.post[3], sample);
             u.light_dir = [lj.x, lj.y, lj.z, u.light_dir[3]];
+        }
+        // the buffers alternate from frame to frame (a moving frame has no sample parity): this frame
+        // writes the one the last frame did not
+        let gens = (self.chunks.generation(), self.chunks.upload_epoch(), self.sel.generation());
+        let (wk, live_ssr) = match self.frame.as_ref() {
+            Some(f) => (
+                1 - f.last_k as usize,
+                sample == 0
+                    && key.hdr
+                    && real
+                    && fx.reflections
+                    && fx.live_ssr
+                    && f.prev_ok
+                    && f.prev_gen == gens
+                    && f.prev_look == look_now,
+            ),
+            None => (0, false),
+        };
+        let mut bloom_levels = levels;
+        if sample == 0 {
+            if live_ssr {
+                if let Some(f) = self.frame.as_ref() {
+                    u.prev_vp = f.prev_vp;
+                }
+                u.post[0] = (u.post[0] as u32 | POST_LIVE) as f32;
+                u.live[0] = 1.0 + (self.redraws % 61) as f32;
+            }
+            // a moving frame glows from the first levels only: the wide ones cost most and show least
+            bloom_levels = levels.min(LIVE_BLOOM_LEVELS);
+            u.tone[2] = 1.0 / bloom_levels as f32;
         }
         let shadow_now = ShadowKey { light_vp: u.light_vp, ..shadow_base };
         let shadow_due = self.shadow
@@ -2270,7 +2328,7 @@ impl Renderer {
             occlusion_query_set: None,
         });
         pass.set_bind_group(0, &self.bind_group, &[]);
-        pass.set_bind_group(1, &f.main_bg[(sample % 2) as usize], &[]);
+        pass.set_bind_group(1, &f.main_bg[wk], &[]);
         let xray = u.style[0] > 3.5;
         let faces = if xray { &pipes.xray } else { pipes.real.as_ref().filter(|_| real).unwrap_or(&pipes.mesh) };
         pass.set_pipeline(faces);
@@ -2295,7 +2353,14 @@ impl Renderer {
         }
         drop(pass);
         if let (Some(h), Some(p)) = (f.hdr.as_ref(), self.hdr_pipes.as_ref()) {
-            self.accumulate(enc, h, p, sample, u.post[1] > 0.0);
+            self.accumulate(enc, h, p, wk, u.post[1] > 0.0, bloom_levels);
+        }
+        if let Some(f) = self.frame.as_mut() {
+            f.last_k = wk as u32;
+            f.prev_vp = vp.to_cols_array_2d();
+            f.prev_gen = gens;
+            f.prev_look = look_now;
+            f.prev_ok = f.hdr.is_some();
         }
         if self.accum.converging(self.accum_max) {
             // the window draws again although nothing moved, until the frame has converged
@@ -2309,8 +2374,7 @@ impl Renderer {
     /// The accumulation path after the main pass: the composite of this sample mixed into the
     /// mean so far (weight 1 / (sample + 1), in the shader; sample 0 replaces it), then the bloom
     /// chain of the mean.
-    fn accumulate(&self, enc: &mut wgpu::CommandEncoder, h: &HdrFrame, p: &HdrPipes, sample: u32, bloom: bool) {
-        let k = (sample % 2) as usize;
+    fn accumulate(&self, enc: &mut wgpu::CommandEncoder, h: &HdrFrame, p: &HdrPipes, k: usize, bloom: bool, levels: usize) {
         let clear = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
         {
             let mut pass = color_pass(enc, "ddc-accum", &h.accum[k], clear);
@@ -2322,7 +2386,7 @@ impl Renderer {
         if !bloom {
             return;
         }
-        for (level, view) in h.bloom.iter().enumerate() {
+        for (level, view) in h.bloom.iter().take(levels.max(1)).enumerate() {
             let mut pass = color_pass(enc, "ddc-bloom-down", view, clear);
             pass.set_bind_group(0, &self.bind_group, &[]);
             if level == 0 {
@@ -2334,7 +2398,7 @@ impl Renderer {
             }
             pass.draw(0..3, 0..1);
         }
-        for k in (0..h.up_bg.len()).rev() {
+        for k in (0..h.up_bg.len().min(levels.saturating_sub(1))).rev() {
             let mut pass = color_pass(enc, "ddc-bloom-up", &h.bloom[k], wgpu::LoadOp::Load);
             pass.set_bind_group(0, &self.bind_group, &[]);
             pass.set_pipeline(&p.up);
@@ -2360,11 +2424,11 @@ impl Renderer {
     }
 
     /// The frame output of `f`: the accumulation path's (bloom, tone curve, sky) or the composite.
-    fn output(&self, pass: &mut wgpu::RenderPass<'_>, f: &Frame, group0: &wgpu::BindGroup, acc: crate::accum::Accum) {
+    fn output(&self, pass: &mut wgpu::RenderPass<'_>, f: &Frame, group0: &wgpu::BindGroup, _acc: crate::accum::Accum) {
         match (f.hdr.as_ref(), self.hdr_pipes.as_ref()) {
             (Some(h), Some(p)) => {
                 // the buffer the last sample wrote
-                let k = (acc.samples().max(1) - 1) % 2;
+                let k = f.last_k;
                 pass.set_pipeline(&p.present);
                 pass.set_bind_group(0, group0, &[]);
                 pass.set_bind_group(1, &h.present_bg[k as usize], &[]);
