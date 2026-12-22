@@ -32,6 +32,21 @@ const CREASE_CACHE_MIN_TRIS: usize = 24;
 static CREASES: Mutex<Option<Creases>> = Mutex::new(None);
 
 pub(crate) fn crease_cached(m: &SceneMesh, out: &mut Vec<Vertex>) {
+    // a section fill has its contour only, never the edges of its triangles
+    if crate::style::is_cap(m.tag) {
+        crate::caps::outline(&m.positions, &m.triangles)
+            .into_iter()
+            .flatten()
+            .for_each(|pos| {
+                out.push(Vertex {
+                    pos,
+                    normal: [0.0, 0.0, 1.0],
+                    element: m.element,
+                    tag: crate::scene::TAG_EDGE,
+                })
+            });
+        return;
+    }
     if m.triangles.len() < CREASE_CACHE_MIN_TRIS {
         crease_vertices(m, out);
         return;
@@ -335,6 +350,33 @@ mod tests {
             positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
             triangles: vec![[0, 1, 2]],
         })
+    }
+
+    /// A fill of two rectangles that share part of a side: six contour edges, no seam, no diagonal.
+    #[test]
+    fn a_section_fill_draws_its_contour_only() {
+        let pts = [
+            [0.0, 0.0],
+            [4.0, 0.0],
+            [4.0, 1.0],
+            [0.0, 1.0],
+            [0.0, 1.0],
+            [1.0, 1.0],
+            [1.0, 3.0],
+            [0.0, 3.0],
+        ];
+        let cap = SceneMesh {
+            element: 3,
+            tag: crate::style::cap_tag([9, 9, 9]),
+            positions: pts.iter().map(|p: &[f32; 2]| [p[0], p[1], 1.0]).collect(),
+            triangles: vec![[0, 1, 2], [0, 2, 3], [4, 5, 6], [4, 6, 7]],
+        };
+        let mut v = vec![];
+        crease_cached(&cap, &mut v);
+        assert_eq!(v.len(), 12);
+        assert!(v
+            .iter()
+            .all(|v| v.element == 3 && v.tag == crate::scene::TAG_EDGE));
     }
 
     /// Terrain of n×n quads: many creases, the fingerprint depends on `seed`.

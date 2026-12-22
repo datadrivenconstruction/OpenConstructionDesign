@@ -540,6 +540,92 @@ fn a_box_with_a_tiny_gap_is_filled_and_an_open_sheet_is_reported() {
 }
 
 #[test]
+fn a_layered_wall_with_a_door_is_cut_in_the_colours_of_its_materials() {
+    use ddc_model::walls::{LayerSpec, OpeningSpec, WallSpec};
+    let mut ed = Editor::new_in_memory().unwrap();
+    let layer = |m: &str, thickness| LayerSpec {
+        material: m.into(),
+        thickness,
+    };
+    let wall_type = ed
+        .model
+        .add_wall_type(
+            "Two layers",
+            &[layer("brick", 0.25), layer("mineral wool", 0.15)],
+        )
+        .unwrap();
+    let wall = ed
+        .model
+        .add_wall(&WallSpec {
+            a: (0.0, 0.0),
+            b: (6.0, 0.0),
+            level: ed.level,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type,
+            offset0: None,
+        })
+        .unwrap();
+    let door = OpeningSpec {
+        along: 2.0,
+        width: 0.9,
+        sill: 0.0,
+        height: 2.1,
+        kind: "door".into(),
+    };
+    ed.model.add_opening(wall, &door).unwrap();
+    ed.reload().unwrap();
+    let mut d = Deco::default();
+    d.set_base(&ed, ed.scene());
+    let poche = [
+        [10, 0, 0],
+        [20, 0, 0],
+        [30, 0, 0],
+        [40, 0, 0],
+        [50, 0, 0],
+        [60, 0, 0],
+        [70, 0, 0],
+    ];
+    let bx = aabb([-2.0, -2.0, -1.0], [8.0, 2.0, 1.0]);
+    for _ in 0..5000 {
+        d.step_caps(&ed, Some(bx), poche, false);
+        if !d.caps_stale {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    let gfx = crate::view_gfx_ui::layer(&ed, ddc_model::ViewKey::ThreeD);
+    let caps = d.cached_caps().unwrap();
+    let colours: Vec<[u8; 3]> = caps
+        .iter()
+        .filter(|(_, m)| {
+            matches!(
+                ed.sel_of_element(m.element),
+                Some(crate::editor::Sel::Wall(_))
+            )
+        })
+        .map(|(_, m)| {
+            let c = m.tag & 0x00FF_FFFF;
+            [(c >> 16) as u8, (c >> 8) as u8, c as u8]
+        })
+        .collect();
+    let want = |m: &str| {
+        gfx.mat_color(m)
+            .map_or(poche[crate::section_view::mat_class(m)], |c| {
+                [c.r(), c.g(), c.b()]
+            })
+    };
+    assert_ne!(want("brick"), want("mineral wool"));
+    for m in ["brick", "mineral wool"] {
+        assert!(colours.contains(&want(m)), "{m}: {colours:?}");
+    }
+    assert!(caps.iter().any(|(_, m)| matches!(
+        ed.sel_of_element(m.element),
+        Some(crate::editor::Sel::Opening(_))
+    )));
+}
+
+#[test]
 fn pick_skips_hidden_categories_and_cut_away_parts() {
     let base = base_scene();
     let cats = [cat_index("wall"), cat_index("floor"), cat_index("other")];

@@ -114,7 +114,7 @@ pub(crate) struct Deco {
     #[cfg(test)]
     pub(crate) test_budget_ms: Option<f32>,
     poche: Option<[[u8; 3]; 7]>,
-    colors: HashMap<u32, [u8; 3]>,
+    colors: HashMap<(u32, u32), [u8; 3]>,
     pub(crate) paint: Paint,
     slots: [Slot; 6],
     /// The box whose fills are complete.
@@ -255,36 +255,41 @@ fn mat_index(materials: &[String]) -> usize {
         .unwrap_or(6)
 }
 
-/// Fill classes prepared once: one model query per wall or slab type, not per cut element.
+/// Fill materials prepared once: one model query per wall or slab type, not per cut element.
 #[derive(Default)]
 pub(crate) struct Paint {
+    gfx: Option<Arc<crate::view_gfx_ui::GfxLayer>>,
     wall_type: Option<HashMap<i64, i64>>,
     slab_type: Option<HashMap<i64, i64>>,
-    by_wall_type: HashMap<i64, usize>,
-    by_slab_type: HashMap<i64, usize>,
+    by_wall_type: HashMap<i64, Vec<String>>,
+    by_slab_type: HashMap<i64, Vec<String>>,
     /// Wall list entries read and model queries made (the work of the colour step).
     pub(crate) listed: usize,
     pub(crate) queries: usize,
 }
 
 impl Paint {
-    fn wall(&mut self, ed: &Editor, id: i64) -> usize {
+    /// Layer materials of a wall, in layer order.
+    fn wall(&mut self, ed: &Editor, id: i64) -> Vec<String> {
         let listed = &mut self.listed;
         let types = self.wall_type.get_or_insert_with(|| {
             *listed += ed.walls.len();
             ed.walls.iter().map(|w| (w.id, w.wall_type)).collect()
         });
         let Some(&t) = types.get(&id) else {
-            return 6;
+            return vec![];
         };
         let queries = &mut self.queries;
-        *self.by_wall_type.entry(t).or_insert_with(|| {
-            *queries += 1;
-            ed.model.wall_type_materials(t).map_or(6, |v| mat_index(&v))
-        })
+        self.by_wall_type
+            .entry(t)
+            .or_insert_with(|| {
+                *queries += 1;
+                ed.model.wall_type_materials(t).unwrap_or_default()
+            })
+            .clone()
     }
 
-    fn slab(&mut self, ed: &Editor, id: i64) -> usize {
+    fn slab(&mut self, ed: &Editor, id: i64) -> Vec<String> {
         let queries = &mut self.queries;
         let types = self.slab_type.get_or_insert_with(|| {
             *queries += 1;
@@ -294,24 +299,68 @@ impl Paint {
                 .unwrap_or_default()
         });
         let Some(&t) = types.get(&id) else {
-            return 6;
+            return vec![];
         };
-        *self.by_slab_type.entry(t).or_insert_with(|| {
-            *queries += 1;
-            ed.model.slab_type_materials(t).map_or(6, |v| mat_index(&v))
-        })
+        self.by_slab_type
+            .entry(t)
+            .or_insert_with(|| {
+                *queries += 1;
+                ed.model.slab_type_materials(t).unwrap_or_default()
+            })
+            .clone()
     }
 
-    /// Section fill colour of an element (sRGB).
+    /// The colour of a cut of `material`, as in the 2D sections.
+    fn of_material(&mut self, ed: &Editor, material: &str, poche: &[[u8; 3]; 7]) -> [u8; 3] {
+        let gfx = self
+            .gfx
+            .get_or_insert_with(|| crate::view_gfx_ui::layer(ed, ddc_model::ViewKey::ThreeD));
+        gfx.mat_color(material)
+            .or_else(|| crate::mep3d::cut_fill(material))
+            .map_or_else(
+                || poche[crate::section_view::mat_class(material).min(6)],
+                rgb,
+            )
+    }
+
+    /// Section fill colour of one body of an element (sRGB): its wall layer's material, its own
+    /// colour, or the element's main material.
     fn color(&mut self, ed: &Editor, element: u32, tag: u32, poche: &[[u8; 3]; 7]) -> [u8; 3] {
-        let i = match ed.sel_of_element(element) {
-            Some(Sel::Wall(id)) => self.wall(ed, id),
-            Some(Sel::Slab(id)) => self.slab(ed, id),
+        let base = ddc_render::style::base_tag(tag);
+        if base == TAG_GLASS {
+            return poche[3];
+        }
+        let own = (base & 0xC000_0000 == ddc_render::scene::TAG_RGB)
+            .then(|| [(base >> 16) as u8, (base >> 8) as u8, base as u8]);
+        let sel = ed.sel_of_element(element);
+        let (materials, layer) = match sel {
+            Some(Sel::Wall(id)) => {
+                let ms = self.wall(ed, id);
+                // the tag of a layer is its number, or the finish colour of its material
+                let layer = match own {
+                    Some(c) => ms
+                        .iter()
+                        .position(|m| crate::editor::opening_fill::finish_rgb(m) == Some(c)),
+                    None => (base < ms.len() as u32).then_some(base as usize),
+                };
+                (ms, layer)
+            }
+            Some(Sel::Slab(id)) => (self.slab(ed, id), None),
+            _ => (vec![], None),
+        };
+        if let Some(m) = layer.and_then(|l| materials.get(l)) {
+            return self.of_material(ed, m, poche);
+        }
+        if let Some(c) = own {
+            return c;
+        }
+        let i = match sel {
+            Some(Sel::Wall(_)) | Some(Sel::Slab(_)) => mat_index(&materials),
             Some(Sel::Opening(_)) => 4,
             Some(Sel::Curtain(_)) | Some(Sel::Panel(..)) => 3,
-            _ => match ddc_render::style::base_tag(tag) {
+            _ => match base {
                 TAG_DOOR => 4,
-                TAG_WINDOW | TAG_GLASS | TAG_MULLION | TAG_PANEL => 3,
+                TAG_WINDOW | TAG_MULLION | TAG_PANEL => 3,
                 _ => 6,
             },
         };
@@ -319,10 +368,10 @@ impl Paint {
     }
 }
 
-/// Meshes without fill: lines, glass (thin, blended), networks with a shell.
+/// Meshes without fill: lines, datums, see-through shells and rooms.
 fn cappable(m: &SceneMesh) -> bool {
     let t = m.tag;
-    t & 0x8000_0000 == 0 && t != TAG_GLASS && t & 0x2000_0000 == 0
+    t & 0x8000_0000 == 0 && !ddc_render::scene::is_datum(t) && t & 0x2000_0000 == 0
 }
 
 /// Scene for the viewport: base meshes as the same `Arc`s (no copies), except those hidden by the view;
@@ -698,7 +747,7 @@ fn update_caps(d: &mut Deco, ed: &Editor, k: CapsKey, pointer_down: bool) {
         met(base, &target, &k.b, |item, element, tag| {
             if !face.done.contains_key(&item) {
                 let c = *colors
-                    .entry(element)
+                    .entry((element, tag))
                     .or_insert_with(|| paint.color(ed, element, tag, &k.poche));
                 work.push(Work {
                     item,
