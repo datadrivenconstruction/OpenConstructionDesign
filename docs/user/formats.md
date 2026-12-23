@@ -48,6 +48,16 @@ Import an IFC file, edit it, export again. Identifiers and property sets are kep
 you did not touch. Re-import the exported file and compare it with the model before sending it
 on.
 
+Weights and masses of files written in grams or tonnes are read in kilograms and written back in
+the file's unit. A file imported by an earlier release has to be imported again; until then its
+weights are not written back. A new export declares the kilogram and links ceilings to their rooms.
+
+## 3D scene for rendering
+
+File export can save what the 3D view shows as `.glb` with materials, the camera and the sun, also
+with repeated parts as GPU instances. Linked models and clash colours are not in the file, and the
+section box is not applied.
+
 ## Known gaps
 
 - Decoders for closed formats do not cover every feature. Compare the result with the source.

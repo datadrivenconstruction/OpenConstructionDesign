@@ -1,5 +1,14 @@
 # Getting started
 
+## First start
+
+The first start asks how you want to work: with AI, BIM by hand, simple 3D or 2D drafting. You
+can switch at any time; "My setup" brings back the panels and mouse you had before. In the
+standard mouse navigation the left button selects, the middle one pans, Shift with it orbits, and
+the wheel zooms. Without a middle button, hold Space and drag. The mouse setting also offers a
+game scheme and the old one. The project browser and properties can be docked left, right or at
+the bottom, or float over the drawing.
+
 ## Open or create a model
 
 - **Ctrl+N** creates a project, **Ctrl+O** opens a file, **Ctrl+S** saves. A project is one
@@ -18,6 +27,24 @@
 3. Add a floor, a door and a window; they attach to the wall that hosts them.
 4. Switch to the 3D view and orbit with the mouse.
 5. Press Ctrl+K and type a command name to find any tool.
+
+## Editing, cutting and measuring
+
+- Dimensions, tags, level marks and grips can be moved by hand; their menu resets them to the
+  automatic place. A project with a dimension edited by hand needs 2.1.1 or newer.
+- In 3D, "Section on a face" lays a section plane on the face you click. Pull it or type the offset,
+  turn or flip it; the section box turns about the vertical axis. Saved views keep the plane.
+- The measure tool works on any visible body in 3D: distance, angle, area, volume, point
+  coordinates, radius and diameter. A saved value marked "does not follow elements" stays where it
+  was measured when the model changes.
+- "Building services in 3D" shows the services in the colours of their systems and the building as
+  a pale ghost. Run it again to leave.
+- Pipes, ducts and cables follow a device that you move or replace. This does not check for
+  clashes, and copies stay unconnected.
+- Display units, metric or feet and inches, are kept in the project.
+
+The 3D picture, snapping and measuring are inexact in a model more than about 16 km from the
+origin. The program warns about it and moves nothing.
 
 ## Undo and history
 

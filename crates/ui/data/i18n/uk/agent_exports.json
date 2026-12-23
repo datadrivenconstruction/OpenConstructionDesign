@@ -1,0 +1,9 @@
+{
+ "ai.tool.export_pdf": "Експорт аркушів у PDF",
+ "ai.tool.export_xlsx": "Експорт файлу XLSX",
+ "ai.tool.save_project": "Пропозиція зберегти проєкт",
+ "ai.save_project.offer": "Зберегти проєкт {file}?",
+ "ai.save_project.note": "Файл на диску буде замінено, разом із вашими незбереженими змінами.",
+ "ai.save_project.save": "Зберегти проєкт",
+ "ai.save_project.sent": "Збереження розпочато"
+}
