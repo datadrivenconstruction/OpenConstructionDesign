@@ -622,7 +622,8 @@ impl FamilyDef {
             }
             let sweep = matches!(f.shape, FormShape::Sweep { .. });
             let rounds = matches!(f.shape, FormShape::Extrude { .. } | FormShape::Loft { .. });
-            let fits = (rounds && f.round.len() <= 2) || (sweep && f.round.len() == 1);
+            let whole = f.round.len() == 2 && f.round[1].trim() == "whole";
+            let fits = (rounds && f.round.len() <= 2) || (sweep && (f.round.len() == 1 || whole));
             if !f.round.is_empty() && !fits {
                 let m = "round is [r] or [first, last] on extrude and loft; bend is one radius on a sweep";
                 return Err(rej(format!("/forms/{i}/round"), "invalid", m));
@@ -1157,7 +1158,8 @@ impl FormDef {
     fn exprs(&self) -> Vec<&str> {
         let mut v = self.shape_exprs();
         v.extend(self.turn.iter().flatten().map(|s| s.as_str()));
-        v.extend(self.round.iter().chain(&self.shell).map(|s| s.as_str()));
+        let sweep = matches!(self.shape, FormShape::Sweep { .. });
+        v.extend(self.round.iter().filter(|s| !(sweep && s.trim() == "whole")).chain(&self.shell).map(|s| s.as_str()));
         v.extend(self.chamfer.iter().map(|s| s.as_str()));
         // sizes and the length of longer(L): every edge part that is not a word of the rule
         let words = ["round", "fillet", "chamfer", "bevel", "all", "top", "bottom", "side", "sides", "convex"];

@@ -239,9 +239,13 @@ fn profile(v: &J, path: &str) -> Result<ProfileDef, Rejection> {
     for (name, n) in define::CURVES {
         if let Some(c) = o.get(name) {
             let p = format!("{path}/{name}");
-            let a = arr(Some(c), &p)?;
+            let a = arr(Some(c), &p).map_err(|mut e| {
+                e.msg = format!("{}: the values of {}", e.msg, ddc_geom::component::signature(name).unwrap_or(name));
+                e
+            })?;
             if a.len() != n {
-                return Err(rej(&p, format!("{name} takes {n} values")));
+                let how = ddc_geom::component::signature(name).unwrap_or(name);
+                return Err(rej(&p, format!("{name} takes {n} values, got {}; write {how}", a.len())));
             }
             let v = a.iter().enumerate().map(|(k, x)| expr(Some(x), &format!("{p}/{k}"))).collect::<Result<_, _>>()?;
             return Ok(ProfileDef::Curve(name.to_string(), v));
@@ -592,6 +596,8 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
             a.iter().enumerate().map(|(k, x)| expr(Some(x), &format!("{}/{k}", p("round")))).collect::<Result<_, _>>()?
         }
         (Some(v), None) => vec![expr(Some(v), &p("round"))?],
+        // [r, "whole"]: the bend may take a whole end leg of an open path
+        (None, Some(J::Array(a))) if a.len() == 2 && a[1] == "whole" => vec![expr(Some(&a[0]), &p("bend"))?, "whole".into()],
         (None, Some(v)) => vec![expr(Some(v), &p("bend"))?],
         (None, None) => vec![],
     };
@@ -725,7 +731,8 @@ fn symbol(v: &J, path: &str) -> Result<SymDef, Rejection> {
         n => {
             let a = arr(o.get(shape), &p(shape))?;
             if a.len() != n {
-                return Err(rej(&p(shape), format!("{shape} takes {n} values")));
+                let how = ddc_geom::component::signature(shape).unwrap_or(shape);
+                return Err(rej(&p(shape), format!("{shape} takes {n} values, got {}; write {how}", a.len())));
             }
             let v = a.iter().enumerate().map(|(k, x)| expr(Some(x), &format!("{}/{k}", p(shape)))).collect::<Result<_, _>>()?;
             (v, vec![])

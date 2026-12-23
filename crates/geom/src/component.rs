@@ -515,6 +515,8 @@ pub struct SweepMore {
     pub up: Option<[Expr; 3]>,
     /// The path is a loop: no caps, the last point joins the first.
     pub closed: bool,
+    /// `round(r, whole)`: a bend takes a whole end leg of an open path, not half of it.
+    pub whole: bool,
 }
 
 impl SweepMore {
@@ -1061,10 +1063,28 @@ fn ex(s: &str) -> Result<Expr, String> {
     expr::parse(s).map_err(|e| format!("'{s}' {e}"))
 }
 
+/// How an outline or clause is written: its values in order, lengths unless said.
+pub fn signature(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "rect" => "rect(x0, y0, x1, y1): two corners",
+        "circle" => "circle(cx, cy, r): centre and radius",
+        "ring" => "ring(cx, cy, R, r): centre, outer radius, inner radius",
+        "frame" => "frame(x0, y0, x1, y1, wall): two corners and the wall",
+        "letters" => "letters(\"text\", cx, cy, height[, width])",
+        "line" => "line(x0, y0, x1, y1)",
+        "arc" => "arc(cx, cy, r, from, to): from and to are angles",
+        "at" => "at(x, y, z)",
+        "dir" => "dir(x, y, z) or dir(x), dir(y), dir(z)",
+        "z" => "z(bottom, top)",
+        other => return smooth::Curve::parse(other).map(smooth::Curve::usage),
+    })
+}
+
 fn exprs<const N: usize>(what: &str, a: &str) -> Result<[Expr; N], String> {
     let v = split_top(a);
     if v.len() != N {
-        return Err(format!("{what}() takes {N} values, got {}", v.len()));
+        let how = signature(what).map(|s| format!("; write {s}")).unwrap_or_default();
+        return Err(format!("{what}() takes {N} values, got {}{how}", v.len()));
     }
     let v: Vec<Expr> = v.iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
     v.try_into().map_err(|_| "arity".to_string())
@@ -1823,7 +1843,7 @@ impl Family {
                 if !self.param(m).is_some_and(|p| p.kind.is_text()) {
                     return Err(FamilyError::Param {
                         name: s.name.clone(),
-                        msg: format!("material '{m}' is not a material parameter"),
+                        msg: format!("material '{m}' is not a material parameter: declare `param {m} material type \"<material>\"`, or name the material itself in quotes, mat(\"{m}\")"),
                     });
                 }
             }
@@ -2147,7 +2167,12 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                             return Err("give round(r) or chamfer(c) once: an edge is rounded or cut, not both".into());
                         }
                         chamfer = w == "chamfer";
-                        round = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
+                        let mut args = split_top(a);
+                        if head == "sweep" && args.len() == 2 && args[1].trim() == "whole" {
+                            sw.whole = true;
+                            args.pop();
+                        }
+                        round = args.iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
                         if !(1..=2).contains(&round.len()) {
                             return Err(format!("use {w}(r) or {w}(first, last)"));
                         }
@@ -2382,7 +2407,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
             let bend = match round.as_slice() {
                 [] => None,
                 [r] => Some(r.clone()),
-                _ => return Err("a sweep takes one bend radius: round(r)".into()),
+                _ => return Err("a sweep takes one bend radius: round(r), or round(r, whole) to bend over a whole end leg".into()),
             };
             if bend.is_some() && (sw.curve != PathCurve::Line || !sw.bulge.is_empty() || !sw.coil.is_empty()) {
                 return Err("round(r) bends the corners of a straight path; a curve, bulge or coil has none".into());

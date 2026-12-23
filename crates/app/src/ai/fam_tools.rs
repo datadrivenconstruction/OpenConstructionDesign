@@ -208,6 +208,22 @@ extrude Board rect(0, 0, Width, 600mm) z(0, 40mm)
         assert!(o.is_error && o.text.contains("largest possible is 50mm"), "{}", o.text);
     }
 
+    #[test]
+    fn a_refused_definition_says_how_the_outline_is_written() {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "fam_signature");
+        let mut define = |name: &str, form: J| {
+            run.call("define_family", &json!({"title": name, "family": {"name": name, "category": "generic", "host": "none", "forms": [form]}}))
+        };
+        let o = define("AiShort", json!({"name": "Tube", "extrude": {"ring": [0, 0, "50mm"]}, "z": [0, "1m"]}));
+        assert!(o.is_error && o.text.contains("ring(cx, cy, R, r)") && !o.text.contains("internal"), "{}", o.text);
+        let o = define("AiSwapped", json!({"name": "Nut", "extrude": {"ngon": ["6", 0, 0, "10mm"]}, "z": [0, "5mm"]}));
+        assert!(o.is_error && o.text.contains("ngon(cx, cy, across, n)") && !o.text.contains("internal"), "{}", o.text);
+        // a side count is a plain number
+        let o = define("AiHex", json!({"name": "Nut", "extrude": {"ngon": [0, 0, "10mm", 6]}, "z": [0, "5mm"]}));
+        assert!(!o.is_error, "{}", o.text);
+    }
+
     /// The chat's own path: a refusal longer than one clipped message keeps the repair whole.
     #[test]
     fn a_long_draft_refusal_reaches_the_chat_whole() {

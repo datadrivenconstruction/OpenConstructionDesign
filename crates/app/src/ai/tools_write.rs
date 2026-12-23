@@ -1897,6 +1897,15 @@ fn define_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         Some(p) => ddc_geom::cancel::listen(super::tool_progress::family_stage(p), || define_family_now(c, a, cx)),
         None => define_family_now(c, a, cx),
     }
+    .map_err(input_fault)
+}
+
+/// What a definition is refused for is in the definition: never an internal fault.
+fn input_fault(e: String) -> String {
+    match CmdError::from_text(&e).code {
+        ErrorCode::Failed if !e.to_lowercase().contains("cancel") => CmdError::wire(ErrorCode::InvalidArgs, e),
+        _ => e,
+    }
 }
 
 fn define_family_now(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
