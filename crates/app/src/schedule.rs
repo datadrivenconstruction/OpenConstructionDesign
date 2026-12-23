@@ -435,6 +435,76 @@ pub fn build_building_in(ed: &Editor, cat: Cat, lang: Lang) -> Table {
     build_scoped(ed, cat, lang, true)
 }
 
+/// The columns of the categories whose rows do not depend on the language (only titles do).
+fn base_cols(cat: Cat, lang: Lang) -> Option<Vec<Col>> {
+    use Edit as E;
+    use Kind as K;
+    Some(match cat {
+        Cat::Walls => vec![
+            col("id", tl(lang, "sched.col.id"), K::Int, E::No),
+            col("type", tl(lang, "sched.col.type"), K::Text, E::Choice),
+            col("len", tl(lang, "sched.col.length"), K::Len, E::Num),
+            col("h", tl(lang, "sched.col.height"), K::Len, E::Num),
+            col("th", tl(lang, "sched.col.thickness"), K::Len, E::No),
+            col("plan", tl(lang, "sched.col.plan_area"), K::Area, E::No),
+            col("side", tl(lang, "sched.col.side_area"), K::Area, E::No),
+            col("vol", tl(lang, "sched.col.volume"), K::Vol, E::No),
+            col("kg", tl(lang, "sched.col.weight"), K::Mass, E::No),
+            col("ops", tl(lang, "sched.col.openings"), K::Int, E::No),
+            col("net", tl(lang, "dset.area.col.net"), K::Area, E::No),
+        ],
+        Cat::Doors | Cat::Windows => vec![
+            col("id", tl(lang, "sched.col.id"), K::Int, E::No),
+            col("mark", tl(lang, "sched.col.mark"), K::Text, E::No),
+            col("wall", tl(lang, "sched.col.wall"), K::Int, E::No),
+            col("w", tl(lang, "sched.col.width"), K::Len, E::Num),
+            col("h", tl(lang, "sched.col.height"), K::Len, E::Num),
+            col("sill", tl(lang, "sched.col.sill"), K::Len, E::Num),
+            col("area", tl(lang, "sched.col.opening_area"), K::Area, E::No),
+            col("along", tl(lang, "sched.col.along"), K::Len, E::No),
+        ],
+        Cat::Slabs => vec![
+            col("id", tl(lang, "sched.col.id"), K::Int, E::No),
+            col("th", tl(lang, "sched.col.thickness"), K::Len, E::No),
+            col("top", tl(lang, "sched.col.top_offset"), K::Len, E::No),
+            col("slope", tl(lang, "sched.col.slope"), K::Pct, E::Num),
+            col("area", tl(lang, "sched.col.plan_area"), K::Area, E::No),
+            col("surf", tl(lang, "sched.col.surface"), K::Area, E::No),
+            col("vol", tl(lang, "sched.col.volume"), K::Vol, E::No),
+        ],
+        Cat::Rooms => vec![
+            col("id", tl(lang, "sched.col.id"), K::Int, E::No),
+            col("number", tl(lang, "sched.col.number"), K::Text, E::Text),
+            col("name", tl(lang, "sched.col.name"), K::Text, E::Text),
+            col("h", tl(lang, "sched.col.height"), K::Len, E::Num),
+            col("area", tl(lang, "sched.col.net_area"), K::Area, E::No),
+            col("per", tl(lang, "sched.col.perimeter"), K::Len, E::No),
+            col("vol", tl(lang, "sched.col.volume"), K::Vol, E::No),
+            col("use", tl(lang, "sched.col.use"), K::Text, E::No),
+        ],
+        _ => return None,
+    })
+}
+
+/// The English and the Russian table (the AI tools match column words in both), built once:
+/// where only the titles differ the Russian one is the English rows with Russian headers;
+/// phases, parameters and the other categories carry language in their cells and build twice.
+pub fn build_pair(ed: &Editor, cat: Cat) -> (Table, Table) {
+    let en = build_in(ed, cat, false);
+    if let Some(base) = base_cols(cat, Lang::Ru) {
+        if en.phases.is_empty() && en.cols.len() == base.len() {
+            let mut ru = en.clone();
+            for (c, mut b) in ru.cols.iter_mut().zip(base) {
+                b.choices = std::mem::take(&mut c.choices);
+                *c = b;
+            }
+            return (en, ru);
+        }
+    }
+    let ru = build_in(ed, cat, true);
+    (en, ru)
+}
+
 fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
     use Edit as E;
     use Kind as K;
@@ -442,27 +512,24 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
     let mut rows = vec![];
     match cat {
         Cat::Walls => {
-            cols = vec![
-                col("id", tl(lang, "sched.col.id"), K::Int, E::No),
-                col("type", tl(lang, "sched.col.type"), K::Text, E::Choice),
-                col("len", tl(lang, "sched.col.length"), K::Len, E::Num),
-                col("h", tl(lang, "sched.col.height"), K::Len, E::Num),
-                col("th", tl(lang, "sched.col.thickness"), K::Len, E::No),
-                col("plan", tl(lang, "sched.col.plan_area"), K::Area, E::No),
-                col("side", tl(lang, "sched.col.side_area"), K::Area, E::No),
-                col("vol", tl(lang, "sched.col.volume"), K::Vol, E::No),
-                col("kg", tl(lang, "sched.col.weight"), K::Mass, E::No),
-                col("ops", tl(lang, "sched.col.openings"), K::Int, E::No),
-                col("net", tl(lang, "dset.area.col.net"), K::Area, E::No),
-            ];
+            cols = base_cols(cat, lang).expect("walls have base columns");
             cols[1].choices = ed.types.iter().map(|t| t.name.clone()).collect();
             let mass = ed.wall_masses();
             // the side face less its openings: the area a finish or a paint is bought by
             let faces = ed.model.wall_face_areas().unwrap_or_default();
+            // host id / type id lookups once, not a scan of all openings and types per wall
+            let mut by_type = std::collections::HashMap::with_capacity(ed.types.len());
+            for ty in &ed.types {
+                by_type.entry(ty.id).or_insert(ty); // the first of equal ids, as `find` took it
+            }
+            let mut ops_of: std::collections::HashMap<i64, usize> = std::collections::HashMap::new();
+            for o in &ed.openings {
+                *ops_of.entry(o.wall).or_insert(0) += 1;
+            }
             for w in &ed.walls {
-                let ty = ed.types.iter().find(|t| t.id == w.wall_type);
+                let ty = by_type.get(&w.wall_type).copied();
                 let len = wall_length(w);
-                let ops = ed.openings.iter().filter(|o| o.wall == w.id).count();
+                let ops = ops_of.get(&w.id).copied().unwrap_or(0);
                 rows.push(Row {
                     sel: Some(Sel::Wall(w.id)),
                     id: w.id,
@@ -484,16 +551,7 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
             }
         }
         Cat::Doors | Cat::Windows => {
-            cols = vec![
-                col("id", tl(lang, "sched.col.id"), K::Int, E::No),
-                col("mark", tl(lang, "sched.col.mark"), K::Text, E::No),
-                col("wall", tl(lang, "sched.col.wall"), K::Int, E::No),
-                col("w", tl(lang, "sched.col.width"), K::Len, E::Num),
-                col("h", tl(lang, "sched.col.height"), K::Len, E::Num),
-                col("sill", tl(lang, "sched.col.sill"), K::Len, E::Num),
-                col("area", tl(lang, "sched.col.opening_area"), K::Area, E::No),
-                col("along", tl(lang, "sched.col.along"), K::Len, E::No),
-            ];
+            cols = base_cols(cat, lang).expect("openings have base columns");
             let door = cat == Cat::Doors;
             let every;
             let openings = if building {
@@ -591,15 +649,7 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
             }
         }
         Cat::Slabs => {
-            cols = vec![
-                col("id", tl(lang, "sched.col.id"), K::Int, E::No),
-                col("th", tl(lang, "sched.col.thickness"), K::Len, E::No),
-                col("top", tl(lang, "sched.col.top_offset"), K::Len, E::No),
-                col("slope", tl(lang, "sched.col.slope"), K::Pct, E::Num),
-                col("area", tl(lang, "sched.col.plan_area"), K::Area, E::No),
-                col("surf", tl(lang, "sched.col.surface"), K::Area, E::No),
-                col("vol", tl(lang, "sched.col.volume"), K::Vol, E::No),
-            ];
+            cols = base_cols(cat, lang).expect("slabs have base columns");
             for s in &ed.slabs {
                 rows.push(Row {
                     sel: Some(Sel::Slab(s.id)),
@@ -618,16 +668,7 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
             }
         }
         Cat::Rooms => {
-            cols = vec![
-                col("id", tl(lang, "sched.col.id"), K::Int, E::No),
-                col("number", tl(lang, "sched.col.number"), K::Text, E::Text),
-                col("name", tl(lang, "sched.col.name"), K::Text, E::Text),
-                col("h", tl(lang, "sched.col.height"), K::Len, E::Num),
-                col("area", tl(lang, "sched.col.net_area"), K::Area, E::No),
-                col("per", tl(lang, "sched.col.perimeter"), K::Len, E::No),
-                col("vol", tl(lang, "sched.col.volume"), K::Vol, E::No),
-                col("use", tl(lang, "sched.col.use"), K::Text, E::No),
-            ];
+            cols = base_cols(cat, lang).expect("rooms have base columns");
             let db = ed.model.sql();
             let got = db
                 .prepare(
@@ -2076,3 +2117,7 @@ mod tests {
         assert!(agg_col(&t, &[0, 1, 2], 1).unwrap().err);
     }
 }
+
+#[cfg(test)]
+#[path = "schedule/fast_tests.rs"]
+mod fast_tests;
