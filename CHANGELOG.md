@@ -14,6 +14,13 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.1
 
+### Structural sizing: sizes grow when it runs again
+
+- `size_members` and `size_foundations` now give larger sections and deeper footings than before for the same model: each member carries the weight of the section it gets, timber is taken more cautiously, a steel beam without a slab on it is checked for lateral buckling, pads, combined footings (along and across) and pile caps are deepened until a simple shear and punching check passes, and a round concrete column gets the steel of its round area. A footing that would pass 2.5 m is refused with the reason. Nothing that is already placed changes by itself.
+- `size_foundations` says how many columns and walls it skipped because they have foundations, and the card warns when something is too small for its load.
+- `reinforce_members` says how many elements it skipped because they already have bars, and warns of beams too small for their load.
+- This is preliminary sizing, not a structural check. Deflection and punching of slabs, creep of timber, fire, stability against wind and moments at edge and corner columns are not checked; flat slabs on columns are warned about.
+
 ### Small screens
 
 - On a window narrower than 1500 points a new profile starts with the project browser as a rail that opens over the drawing, narrower Properties and lower title and option rows. Saved settings keep their layout; reset the panels or pick a work style to get the new one.

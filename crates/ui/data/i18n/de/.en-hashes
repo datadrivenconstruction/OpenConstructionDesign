@@ -1,4 +1,5 @@
 {
+"ai.assumed.limits": "e902b58e",
 "ai.att.fix_corners": "77c6935a",
 "ai.att.fix_dims": "775615bb",
 "ai.att.fix_empty": "ddca652b",
@@ -3484,5 +3485,8 @@
 "xl.msg.tag_x_is_removed_with_x_x": "7e9f4bf3",
 "xlsx_scope.cat_grids": "e2628331",
 "xlsx_scope.cat_roofs": "e2036ff8",
-"xlsx_scope.cat_stairs": "801d7859"
+"xlsx_scope.cat_stairs": "801d7859",
+ "ai.assumed.skipped": "4bf70cb1",
+ "ai.assumed.small": "98390bfa",
+ "ai.assumed.founded": "eeb810e8"
 }
