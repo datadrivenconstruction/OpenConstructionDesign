@@ -18,6 +18,7 @@ use super::step::{list, r, real, reals, text, Step};
 
 mod adv;
 mod classify_auto;
+mod covers;
 pub(super) mod comp_types;
 mod elem_types;
 mod library_types;
@@ -96,6 +97,8 @@ struct Ctx {
     g: guids::Guids,
     /// (`prop` table, row) -> exported product, for the property sets of `userprops`.
     prod: BTreeMap<(String, i64), u32>,
+    /// Outline of every enclosed room written: outer ring, then holes.
+    room_rings: BTreeMap<i64, Vec<Vec<(f64, f64)>>>,
     /// Component -> the opening it fills: one product, held in `prod` under `opening_fill`.
     fill_of: BTreeMap<i64, i64>,
     /// (table, row) of an isolated footing, strip footing or raft -> all its parts (`prod` keeps one), for the type object.
@@ -443,6 +446,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         mat_ids: BTreeMap::new(),
         g: guids::Guids::load(model)?,
         prod: BTreeMap::new(),
+        room_rings: BTreeMap::new(),
         elem_parts: BTreeMap::new(),
         mat_spec: matdef::load(model)?,
         mat_look: matdef::looks(model)?,
@@ -1463,6 +1467,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     }
     lap.to("ifc.post.zones");
     ramps::zones(&mut c, model, &room_spaces)?;
+    covers::ceilings(&mut c, model, &room_spaces)?;
     library_types::write(&mut c, model, &layer_sets)?;
     // void hosts may sit on other levels: relate after all levels
     solids::relate_voids(&mut c, &solid_voids);
@@ -2859,6 +2864,7 @@ fn spaces(
                 ("GrossVolume", 2, q.volume),
                 ("NetVolume", 2, q.volume),
             ]);
+            c.room_rings.insert(id, q.rings);
         }
         qto(c, g, "space-qto", id, "Qto_SpaceBaseQuantities", sp, &ql);
         // second-level boundaries: bounding walls (physical) and separators (virtual)

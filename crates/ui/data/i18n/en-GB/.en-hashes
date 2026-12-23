@@ -78,6 +78,8 @@
 "empty.plan_above.title": "7ef8ac8b",
 "erp.step.reply": "b39b6b35",
 "fmenu.export.dwg": "6db0f3db",
+"gen.none_hint": "6a06bfb3",
+"gen.none_hint_web": "260c3f44",
 "help_sample.bathroom": "220c75a2",
 "help_sample.beam_200x400": "76038a02",
 "help_sample.bedroom": "9696aaed",
@@ -105,6 +107,11 @@
 "help_sample.supply_s1": "dc2dda29",
 "hint.mirror.pick": "8e945f2e",
 "hint.mirror.second": "db12796f",
+"level_props.level.storey": "53c2d531",
+"level_props.level.storey_bad": "534f970d",
+"level_props.level.storey_down": "612f369c",
+"level_props.level.storey_none": "a18021f3",
+"level_props.level.storey_up": "b68119d6",
 "mat.aluminium": "f9f8fe5e",
 "mat.asphalt": "988b7332",
 "mat.bark": "e0e43536",
@@ -228,5 +235,8 @@
 "unit_fmt.unit.m": "7eb19209",
 "unit_fmt.unit.t": "85969618",
 "ux_library.part_filter": "0e82a29c",
-"v3d.box.handle.tip": "e1e8ff6a"
+"v3d.box.handle.tip": "e1e8ff6a",
+"xlsx_scope.cat_grids": "e2628331",
+"xlsx_scope.cat_roofs": "e2036ff8",
+"xlsx_scope.cat_stairs": "801d7859"
 }

@@ -5,16 +5,19 @@
  "xlsx_scope.base_level": "Actieve verdieping",
  "xlsx_scope.base_selection": "Selectie",
  "xlsx_scope.categories": "Categorieën",
+ "xlsx_scope.all": "Alle",
+ "xlsx_scope.none": "Geen",
  "xlsx_scope.cat_walls": "wanden",
  "xlsx_scope.cat_openings": "deuren",
  "xlsx_scope.cat_rooms": "ruimten",
  "xlsx_scope.cat_slabs": "vloeren",
  "xlsx_scope.cat_curtains": "gordijngevels",
+ "xlsx_scope.cat_roofs": "daken",
+ "xlsx_scope.cat_stairs": "trappen",
+ "xlsx_scope.cat_grids": "rasters",
  "xlsx_scope.nothing_selected": "Niets is geselecteerd: selecteer eerst elementen of kies een ander bereik.",
  "xlsx_scope.no_categories": "Vink minstens één categorie aan.",
  "xlsx_scope.no_level": "De actieve verdieping is niet gevonden.",
  "xlsx_scope.export": "Exporteren",
- "xlsx_scope.preview_scope": "Geëxporteerd bereik: {scope}. Elementen daarbuiten worden nooit gewijzigd of verwijderd.",
- "xlsx_scope.all": "Alle",
- "xlsx_scope.none": "Geen"
+ "xlsx_scope.preview_scope": "Geëxporteerd bereik: {scope}. Elementen daarbuiten worden nooit gewijzigd of verwijderd."
 }
