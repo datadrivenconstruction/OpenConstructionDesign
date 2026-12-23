@@ -94,6 +94,10 @@ pub struct Built {
     pub helix: bool,
     /// (body, message): what the build changed or draws simpler than the family asks.
     pub notes: Vec<(String, String)>,
+    /// Bodies shown whole although a void meets them: the cut failed or passed the work cap.
+    pub uncut: Vec<String>,
+    /// The first triangle of `mesh` of each placed copy, ascending.
+    pub starts: Vec<usize>,
 }
 
 thread_local! {
@@ -2042,6 +2046,11 @@ impl Family {
         };
         // bodies: (part index, mesh, coarse mesh when lod is not coarse, box, shown, counted, placement)
         let mut pieces: Vec<(u32, Mb, Option<Mb>, [V3; 2], bool, bool, Tf)> = vec![];
+        // through holes reach past the bodies of this build
+        let through = self.through_voids(r);
+        if !self.holes.is_empty() || !self.body_threads.is_empty() {
+            self.check_holes(r)?;
+        }
         // voids: (mesh, coarse mesh, box, exact volume)
         let mut cuts: Vec<(Mb, Option<Mb>, [V3; 2], f64)> = vec![];
         // the solid each of `cuts` is a copy of, its index in `voids`, a plain mesh for a helix
@@ -2054,6 +2063,7 @@ impl Family {
         let combos: Vec<&super::repeat::Group> = self.ext.groups.iter().filter(|g| g.op.is_some()).collect();
         let mut joins: Vec<Vec<Vec<(Mb, Tf)>>> = combos.iter().map(|g| g.parts.iter().map(|_| vec![]).collect()).collect();
         for s in &self.solids {
+            let s = through.iter().find(|t| t.name == s.name).unwrap_or(s);
             if r.hidden.contains(&s.name) {
                 continue;
             }
@@ -2286,6 +2296,8 @@ impl Family {
         let shown_cuts = matches!(cut, Cut::Show | Cut::Plain | Cut::Screen) && cutting && lod != Lod::Coarse;
         // plain rods cut in place of ridges, on work of their own
         let mut spare = memo::Work::default();
+        let mut uncut: Vec<String> = vec![];
+        let mut starts: Vec<usize> = vec![];
         for (fi, m, _, b, shown, _, tf) in pieces {
             if !shown {
                 continue;
@@ -2307,8 +2319,14 @@ impl Family {
                     if got.is_some() {
                         said.push(format!("{}: its inner ridges are too many to cut, so its holes are drawn plain; the volume is that of the ridges", parts[fi as usize].name));
                     }
+                    if got.is_none() {
+                        uncut.push(parts[fi as usize].name.clone());
+                    }
                     got
                 } else {
+                    if got.is_none() && !full.is_empty() {
+                        uncut.push(parts[fi as usize].name.clone());
+                    }
                     got
                 };
                 if got.is_none() && !hits.is_empty() {
@@ -2324,6 +2342,7 @@ impl Family {
             };
             let base = mesh.positions.len() as u32;
             mesh.positions.extend(pos);
+            starts.push(mesh.triangles.len());
             for t in tris {
                 mesh.triangles.push(t.map(|i| i + base));
                 mesh.face_of.push(fi);
@@ -2422,6 +2441,8 @@ impl Family {
             plan,
             helix,
             notes: all_notes(notes.take(), said),
+            uncut,
+            starts,
         };
         self.ext.finish_build(r, lod, &mut b, faults, cut)?;
         // nested families are built in there and leave their notes with this build
@@ -2454,6 +2475,36 @@ impl Family {
             }
         }
         Ok(out)
+    }
+
+    /// The places the copies of one solid stand in, with the values of each copy number.
+    pub(super) fn placements_of<'r>(&self, s: &super::Solid, r: &'r Resolved, lod: Lod) -> Result<Vec<(Cow<'r, Resolved>, Vec<Tf>)>, FamilyError> {
+        Ok(self.copies_of(s, r, lod, false)?.into_iter().map(|c| (c.env, c.tfs)).collect())
+    }
+
+    /// Diagonal of the box of the bodies, voids aside; what does not build is left out.
+    pub(super) fn body_span(&self, r: &Resolved) -> Option<f64> {
+        let mut all: Option<[V3; 2]> = None;
+        for s in self.solids.iter().filter(|s| !s.void && !r.hidden.contains(&s.name)) {
+            let Ok(made) = self.copies_of(s, r, Lod::Coarse, true) else { continue };
+            for c in made {
+                for tf in &c.tfs {
+                    let (m, _) = placed(&c.body.0, &[], tf);
+                    if m.pos.is_empty() {
+                        continue;
+                    }
+                    let b = bounds(&m);
+                    all = Some(match all {
+                        None => b,
+                        Some(o) => [
+                            v3(o[0].x.min(b[0].x), o[0].y.min(b[0].y), o[0].z.min(b[0].z)),
+                            v3(o[1].x.max(b[1].x), o[1].y.max(b[1].y), o[1].z.max(b[1].z)),
+                        ],
+                    });
+                }
+            }
+        }
+        all.map(|b| (b[1] - b[0]).len())
     }
 
     /// The bodies of one solid: a body for each copy number (one for all while no formula of the

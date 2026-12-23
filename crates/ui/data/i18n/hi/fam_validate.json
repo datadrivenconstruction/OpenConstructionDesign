@@ -32,5 +32,16 @@
  "fam.val.literal_material": "एक बॉडी की सामग्री तय है",
  "fam.val.literal_material.hint": "बॉडी को सामग्री पैरामीटर दें ताकि फ़िनिश बदली जा सके।",
  "fam.val.small_body_coarse": "छोटी बॉडी मोटे स्तर पर दिखती है",
- "fam.val.small_body_coarse.hint": "छोटी बॉडी केवल बारीक विवरण स्तरों पर दिखाएँ।"
+ "fam.val.small_body_coarse.hint": "छोटी बॉडी केवल बारीक विवरण स्तरों पर दिखाएँ।",
+ "fam.val.rule_broken": "फ़ैमिली का एक नियम पूरा नहीं होता",
+ "fam.val.rule_broken.hint": "बताए गए किसी पैरामीटर को बदलें, या ज़रूरत बदली हो तो नियम को।",
+ "fam.val.rule_unmeasured": "फ़ैमिली का एक नियम जाँचा नहीं जा सका",
+ "fam.val.rule_unmeasured.hint": "बताई गई बॉडी दिखाएँ या उसे सरल करें।",
+ "fam.val.rule_pending": "नियम जाँचे जा रहे हैं",
+ "ai.check.family_rule": "फ़ैमिली {0}: {1}",
+ "fam.val.rule_placed": "नियम तोड़ने वाले रखे गए इंस्टेंस: {n}",
+ "fam.val.rule_progress": "फ़ैमिली नियम: {total} में से {done}, {s} से",
+ "fam.val.rule_placed_unchecked": "रखे गए इंस्टेंस जिनके नियम नहीं जाँचे गए: {n}",
+ "fam.val.rule_sampled": "दीवारें और ओवरलैप नमूना बिंदुओं पर जाँचे जाते हैं; उनके बीच की छोटी खामी छूट सकती है",
+ "ai.issue.rules_unchecked": "{0} फ़ैमिली नियमों से नहीं जाँचे गए; run_checks यह करता है"
 }

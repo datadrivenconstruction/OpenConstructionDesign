@@ -163,6 +163,38 @@ fn buf(ui: &egui::Ui, key: impl std::hash::Hash, init: impl FnOnce() -> String) 
     (id, s)
 }
 
+/// The broken rules of the selected instance. Measured on a worker: the panel never waits.
+fn rule_notes(ui: &mut egui::Ui, ed: &Editor, id: i64) {
+    let Ok(Some(input)) = ed.model.family_rule_input(id) else { return };
+    let lines = if cfg!(target_arch = "wasm32") {
+        ddc_model::checks::family_rule_lines(&input)
+    } else {
+        match ddc_model::checks::family_rule_seen(&input) {
+            Ok(lines) => lines,
+            Err(start) => {
+                if start {
+                    let spawned = crate::jobs::spawn_guarded(
+                        "instance-rules",
+                        move || {
+                            ddc_model::checks::family_rule_lines(&input);
+                        },
+                        |_| {},
+                    );
+                    if spawned.is_err() {
+                        return;
+                    }
+                }
+                ui.label(crate::tr("fam.val.rule_pending", &[]));
+                ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
+                return;
+            }
+        }
+    };
+    for line in lines.iter().take(5) {
+        ui_kit::warn_note(ui, line.clone());
+    }
+}
+
 pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     let Some(Sel::Comp(id)) = ed.selection.first().copied() else {
         return;
@@ -184,6 +216,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     let Some(v) = v else {
         return;
     };
+    rule_notes(ui, ed, id);
     if ui_kit::heading(ui, tr_str(ru, "fam_params.title")) {
         params(ui, ed, &v, id, rk, ru);
     }
