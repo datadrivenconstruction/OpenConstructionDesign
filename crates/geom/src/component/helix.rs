@@ -403,6 +403,11 @@ fn shell(t: &Turns, line: &Line, core: f64, n: usize) -> Option<Mb> {
     let mut net = Net { t, line, n, q0, snap, pos: vec![], seen: HashMap::new(), cuts: HashMap::new() };
     let mut out = Mb::default();
     for j in 0..n {
+        // one column of the thread: the caller tells a stop from ends that do not close
+        if crate::cancel::requested() {
+            return None;
+        }
+        let made = out.tris.len();
         for g in 0..rows * m {
             let k = [net.key(j, g), net.key(j, g + 1), net.key(j + 1, g + 1), net.key(j + 1, g)];
             let z = k.map(|k| net.z(k));
@@ -422,6 +427,7 @@ fn shell(t: &Turns, line: &Line, core: f64, n: usize) -> Option<Mb> {
                 (2..f.len()).for_each(|i| out.tris.push([f[0], f[i - 1], f[i]]));
             }
         }
+        crate::cancel::charge(out.tris.len() - made);
     }
     // cut points come in between: only the ones a face kept stay
     let mut ids: HashMap<u32, u32> = HashMap::new();
@@ -638,6 +644,10 @@ fn coil(
         let mut last = ring(&mut m, 0);
         shut(&mut m, &last, false)?;
         for k in 1..=steps {
+            if crate::cancel::requested() {
+                return Err(gerr(name, "stopped"));
+            }
+            crate::cancel::charge(2 * np);
             let next = ring(&mut m, k);
             for i in 0..np {
                 let j = (i + 1) % np;

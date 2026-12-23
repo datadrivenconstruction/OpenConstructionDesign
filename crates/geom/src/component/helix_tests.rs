@@ -527,3 +527,26 @@ fn a_picture_below_the_fine_level_needs_no_fine_boolean() {
         }
     }
 }
+
+/// Middles of the crests met along the axis in the half plane y = 0, between `lo` and `hi`.
+fn crests(m: &Mesh, lo: f64, hi: f64) -> Vec<f64> {
+    let half = || m.positions.iter().filter(|p| p.y.abs() < 1e-7 && p.x > 0.0 && p.x < 0.008 && p.z > lo && p.z < hi);
+    let far = half().map(|p| p.x).fold(0.0, f64::max);
+    let mut z: Vec<f64> = half().filter(|p| far - p.x < 1e-5).map(|p| p.z).collect();
+    z.sort_by(f64::total_cmp);
+    // a crest is a flat strip a quarter of a mm wide: its points come together
+    z.chunk_by(|a, b| b - a < 0.0005).map(|c| (c[0] + c[c.len() - 1]) / 2.0).collect()
+}
+
+#[test]
+fn neighbouring_crests_stand_one_pitch_apart() {
+    let bolt = made(ROD).mesh;
+    let nut = made(&format!("{NUT}\n{}", tap(""))).mesh;
+    for (what, m, lo, hi) in [("bolt", &bolt, 0.004, 0.056), ("nut", &nut, 0.011, 0.017)] {
+        let at = crests(m, lo, hi);
+        assert!(at.len() >= 2, "{what}: {at:?}");
+        for w in at.windows(2) {
+            assert!((w[1] - w[0] - 0.002).abs() < 1e-6, "{what}: {at:?}");
+        }
+    }
+}

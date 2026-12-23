@@ -546,8 +546,14 @@ pub(super) fn build(
         let mut s0 = 0.0;
         for pc in &pieces {
             let mut ps = match *pc {
-                Piece::Arc { th, .. } if by_level => {
-                    let k = ((lod.segments() as f64 * th.abs() / TAU).ceil() as usize).max(2);
+                // over its triangle cap a bend takes only the facets its outer side needs
+                Piece::Arc { r: bend_r, th, .. } if by_level || r.sag.is_some() => {
+                    let out = bend_r + reach;
+                    let seg = r.sag.map_or(lod.segments(), |s| lod.segments().min(look::sag_segments(out, s)));
+                    let mut k = ((seg as f64 * th.abs() / TAU).ceil() as usize).max(2);
+                    if !by_level {
+                        k = k.min(pc.params(tl).len() - 1);
+                    }
                     (0..=k).map(|j| j as f64 / k as f64).collect()
                 }
                 _ => pc.params(tl),

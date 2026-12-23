@@ -1223,14 +1223,15 @@ fn toolbar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, acts: 
         }
         widgets::vdivider(ui, th, th.control_h(ControlSize::Medium));
         let text = s.doc.text().to_string();
-        let ok = s.eval.error.is_none() && s.ai.as_mut().map_or(true, |m| m.blocked(&text).is_none());
+        let why = s.ai.as_mut().and_then(|m| m.blocked(&text));
+        let ok = s.eval.error.is_none() && why.is_none();
         let r = ui
             .add_enabled_ui(ok, |ui| {
                 Button::primary(&cat.t("fe.load")).show(ui, th)
             })
             .inner;
         if r.on_hover_text(cat.t("fe.load.tip"))
-            .on_disabled_hover_text(cat.t("fe.load.blocked"))
+            .on_disabled_hover_text(why.unwrap_or_else(|| cat.t("fe.load.blocked")))
             .clicked()
         {
             acts.push(Action::Load);

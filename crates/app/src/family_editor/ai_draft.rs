@@ -6,8 +6,9 @@
 
 use web_time::{Duration, Instant};
 
+use ddc_geom::cancel;
 use ddc_geom::component::doc::{op_diff, FamDoc, OpChange};
-use ddc_geom::component::validate::{validate, Limits, Report, Severity};
+use ddc_geom::component::validate::{Checking, Limits, Report, Severity};
 use ddc_ui::{Catalog, Theme};
 use egui::{self, RichText};
 
@@ -16,10 +17,65 @@ use super::{Session, State, Tab};
 /// The report follows the text this long after the last edit.
 const RECHECK: Duration = Duration::from_millis(300);
 
+/// Stage of a check, done and total.
+type At = (&'static str, usize, usize);
+
+#[cfg(not(target_arch = "wasm32"))]
+enum Msg {
+    At(At),
+    Done(Report),
+}
+
+/// A check under way: on its own thread; the browser has none and does a step in each frame.
+struct Job {
+    text: String,
+    stop: cancel::Token,
+    at: At,
+    since: Instant,
+    #[cfg(not(target_arch = "wasm32"))]
+    rx: std::sync::mpsc::Receiver<Result<Msg, String>>,
+    #[cfg(target_arch = "wasm32")]
+    check: Checking,
+    /// The browser paints the phase before the first step holds its one thread.
+    #[cfg(target_arch = "wasm32")]
+    painted: bool,
+}
+
+impl Drop for Job {
+    fn drop(&mut self) {
+        self.stop.cancel();
+    }
+}
+
+/// The steps of the check of `text`, each told to `tell`, until the report or the stop.
+#[cfg(not(target_arch = "wasm32"))]
+fn run_check(text: &str, stop: &cancel::Token, tell: impl Fn(Msg)) {
+    let mut check = cancel::scope(stop, || Checking::new(text, &Limits::default()));
+    while !stop.is_cancelled() {
+        let (stage, done, total) = check.at();
+        tell(Msg::At((stage, done, total)));
+        if let Some(report) = check.step() {
+            tell(Msg::Done(report));
+            return;
+        }
+    }
+}
+
+/// A report that says the check itself failed.
+#[cfg(not(target_arch = "wasm32"))]
+fn failed(why: String) -> Report {
+    use ddc_geom::component::validate::Finding;
+    let f = Finding { code: "eval_timeout", severity: Severity::Error, lines: vec![], msg: why, hint: String::new() };
+    Report { ok: false, findings: vec![f], stats: Default::default() }
+}
+
 pub struct Meta {
     /// The text this draft is compared with (the project family it edits; empty for a new one).
     pub base: String,
     cache: Option<(String, Report)>,
+    job: Option<Job>,
+    /// The text whose check the person cancelled.
+    halted: Option<String>,
     changed_at: Instant,
     seen: String,
     /// Lines of the finding the person clicked.
@@ -33,6 +89,8 @@ impl Meta {
         Meta {
             base,
             cache: None,
+            job: None,
+            halted: None,
             changed_at: Instant::now(),
             seen: String::new(),
             focus: vec![],
@@ -40,17 +98,136 @@ impl Meta {
         }
     }
 
-    /// The report of `text`, computed now.
-    pub fn report(&mut self, text: &str) -> &Report {
-        if self.cache.as_ref().map_or(true, |c| c.0 != text) {
-            self.cache = Some((text.to_string(), validate(text, &Limits::default())));
-        }
-        &self.cache.as_ref().expect("just set").1
+    fn known(&self, text: &str) -> Option<&Report> {
+        self.cache.as_ref().filter(|c| c.0 == text).map(|c| &c.1)
     }
 
-    /// Why a load must wait: the first error of the report.
+    /// Takes what the check has said, and starts one for `text` once it has rested for
+    /// `RECHECK`. It never checks here: draw code calls it.
+    fn advance(&mut self, text: &str) {
+        if self.seen != text {
+            self.seen = text.to_string();
+            self.changed_at = Instant::now();
+        }
+        self.receive();
+        if self.known(text).is_some() || self.halted.as_deref() == Some(text) {
+            self.job = None;
+            return;
+        }
+        if self.job.as_ref().is_some_and(|j| j.text == text) {
+            return;
+        }
+        self.job = None;
+        if self.cache.is_none() || self.changed_at.elapsed() >= RECHECK {
+            self.start(text);
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn start(&mut self, text: &str) {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let stop = cancel::Token::new();
+        let (own, stop2, lost) = (text.to_string(), stop.clone(), tx.clone());
+        let spawned = crate::jobs::spawn_guarded(
+            "ddc-family-check",
+            move || {
+                run_check(&own, &stop2, |m| {
+                    let _ = tx.send(Ok(m));
+                })
+            },
+            move |why| {
+                let _ = lost.send(Err(why));
+            },
+        );
+        match spawned {
+            Ok(_) => self.job = Some(Job { text: text.to_string(), stop, at: ("parse", 0, 1), since: Instant::now(), rx }),
+            Err(e) => self.cache = Some((text.to_string(), failed(e.to_string()))),
+        }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn start(&mut self, text: &str) {
+        let stop = cancel::Token::new();
+        let check = cancel::scope(&stop, || Checking::new(text, &Limits::default()));
+        let (at, since) = (check.at(), Instant::now());
+        self.job = Some(Job { text: text.to_string(), stop, at, since, check, painted: false });
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn receive(&mut self) {
+        use std::sync::mpsc::TryRecvError;
+        let Some(job) = &mut self.job else { return };
+        let report = loop {
+            match job.rx.try_recv() {
+                Ok(Ok(Msg::At(at))) => job.at = at,
+                Ok(Ok(Msg::Done(r))) => break r,
+                Ok(Err(why)) => break failed(why),
+                Err(TryRecvError::Empty) => return,
+                Err(TryRecvError::Disconnected) => break failed(crate::jobs::internal_error()),
+            }
+        };
+        self.cache = Some((job.text.clone(), report));
+        self.job = None;
+    }
+
+    /// The steps run in [`Meta::pump`], once a frame.
+    #[cfg(target_arch = "wasm32")]
+    fn receive(&mut self) {}
+
+    /// Lets the check go on; the panel calls it once a frame.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn pump(&mut self) {}
+
+    /// At least one step, and more while the frame has time.
+    #[cfg(target_arch = "wasm32")]
+    fn pump(&mut self) {
+        let Some(job) = &mut self.job else { return };
+        if !std::mem::replace(&mut job.painted, true) {
+            return;
+        }
+        let from = Instant::now();
+        loop {
+            if let Some(report) = job.check.step() {
+                self.cache = Some((job.text.clone(), report));
+                self.job = None;
+                return;
+            }
+            job.at = job.check.at();
+            if from.elapsed() >= Duration::from_millis(8) {
+                return;
+            }
+        }
+    }
+
+    /// The person stops the running check; it starts again on request or with the next edit.
+    pub fn cancel(&mut self) {
+        if let Some(job) = self.job.take() {
+            self.halted = Some(job.text.clone());
+        }
+    }
+
+    pub fn again(&mut self) {
+        self.halted = None;
+    }
+
+    /// Waits for the check of `text` (tests).
+    #[cfg(test)]
+    pub fn settle(&mut self, text: &str) {
+        self.start(text);
+        while self.known(text).is_none() {
+            self.receive();
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        self.seen = text.to_string();
+    }
+
+    /// Why a load must wait: the check is not done, or the first error of its report.
     pub fn blocked(&mut self, text: &str) -> Option<String> {
-        let r = self.report(text);
+        self.advance(text);
+        let Some(r) = self.known(text) else {
+            let key = if self.halted.as_deref() == Some(text) { "ai.state.cancelled" } else { "fe.ai.checking" };
+            return Some(crate::tr(key, &[]));
+        };
         if r.ok {
             return None;
         }
@@ -62,25 +239,6 @@ impl Meta {
 
     pub fn changes(&self, doc: &FamDoc) -> Vec<OpChange> {
         op_diff(&FamDoc::new(self.base.clone()), doc.text())
-    }
-
-    /// Report for drawing: follows an edit after `RECHECK`, meanwhile the old one stays.
-    fn shown(&mut self, text: &str, ctx: &egui::Context) -> (&Report, bool) {
-        if self.seen != text {
-            self.seen = text.to_string();
-            self.changed_at = Instant::now();
-        }
-        let fresh = self.cache.as_ref().is_some_and(|c| c.0 == text);
-        let mut wait = false;
-        if !fresh {
-            if self.cache.is_none() || self.changed_at.elapsed() >= RECHECK {
-                self.report(text);
-            } else {
-                wait = true;
-                ctx.request_repaint_after(RECHECK);
-            }
-        }
-        (&self.cache.as_ref().expect("computed").1, wait)
     }
 
     pub fn touched(&mut self) {
@@ -116,15 +274,42 @@ pub fn panel(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session) {
         return;
     };
     let text = s.doc.text().to_string();
-    let (report, waiting) = {
-        let (r, w) = meta.shown(&text, ui.ctx());
-        (r.clone(), w)
-    };
+    meta.advance(&text);
+    meta.pump();
+    // the old report stays on screen while the new text is checked
+    let report = meta.cache.as_ref().map(|c| c.1.clone());
+    let fresh = meta.known(&text).is_some();
+    let halted = meta.halted.as_deref() == Some(text.as_str());
+    if !fresh && !halted {
+        ui.ctx().request_repaint_after(Duration::from_millis(50));
+    }
     ui.horizontal(|ui| {
         ui.label(RichText::new(cat.t("fe.ai.badge")).strong().color(th.c("accent")));
-        if waiting {
-            ui.label(RichText::new(cat.t("fe.ai.checking")).color(th.c("text.secondary")));
-        } else if report.ok && report.findings.is_empty() {
+        if halted {
+            ui.label(RichText::new(cat.t("ai.state.cancelled")).color(th.c("warning")));
+            if ddc_ui::widgets::Button::secondary(&cat.t("ai_result.checks.run")).show(ui, th).clicked() {
+                meta.again();
+            }
+        } else if !fresh {
+            ui.add(egui::Spinner::new());
+            let mut phase = cat.t("fe.ai.checking");
+            if let Some(job) = &meta.job {
+                let (stage, done, total) = job.at;
+                let word = match stage {
+                    "types" => Some("fe.tab.types"),
+                    "flex" => Some("fe.tab.params"),
+                    _ => None,
+                };
+                if let Some(word) = word {
+                    phase = format!("{phase} {} {}/{total}", cat.t(word), (done + 1).min(total));
+                }
+                phase = format!("{phase} · {} s", job.since.elapsed().as_secs());
+            }
+            ui.label(RichText::new(phase).color(th.c("text.secondary")));
+            if meta.job.is_some() && ddc_ui::widgets::Button::secondary(&cat.t("ai.common.cancel")).show(ui, th).clicked() {
+                meta.cancel();
+            }
+        } else if report.as_ref().is_some_and(|r| r.ok && r.findings.is_empty()) {
             ui.label(cat.t("fe.ai.clean"));
         }
         if meta.repair.0 > 0 {
@@ -135,7 +320,7 @@ pub fn panel(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session) {
             s.tab = Tab::Flex;
         }
         // loaded into the project: the person may keep it for the next one
-        if s.family.is_some() && report.ok {
+        if s.family.is_some() && fresh && report.as_ref().is_some_and(|r| r.ok) {
             let b = ddc_ui::widgets::Button::secondary(&cat.t("ai.receipt.keep")).show(ui, th);
             if b.on_hover_text(cat.t("ai.receipt.keep.tip")).clicked() {
                 let dir = crate::complib::user_dir().ok_or_else(|| "no data folder".to_string());
@@ -146,7 +331,7 @@ pub fn panel(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session) {
             }
         }
     });
-    for f in &report.findings {
+    for f in report.iter().flat_map(|r| &r.findings) {
         let tag = if f.severity == Severity::Error { "!" } else { "~" };
         let at: Vec<String> = f.lines.iter().map(|l| l.to_string()).collect();
         let head = format!("{tag} {}  {}", cat.t(&f.key()), cat.tf("fe.ai.lines", &[("n", &at.join(", "))]));
@@ -207,8 +392,23 @@ mod tests {
     fn load_blocked_while_report_has_errors() {
         let mut m = Meta::new(OLD.into());
         let bad = OLD.replace("600mm)", "Nowhere)");
+        m.settle(&bad);
         let why = m.blocked(&bad).expect("blocked");
         assert!(why.starts_with("unknown_ref (line 3)"), "{why}");
+        m.settle(OLD);
+        assert!(m.blocked(OLD).is_none());
+    }
+
+    /// The window draws while the check runs: asking about a new text answers at once.
+    #[test]
+    fn the_draw_path_never_checks_in_place() {
+        let mut m = Meta::new(OLD.into());
+        assert_eq!(m.blocked(OLD), Some(crate::tr("fe.ai.checking", &[])));
+        assert!(m.cache.is_none(), "checked on the thread that draws");
+        m.cancel();
+        assert_eq!(m.blocked(OLD), Some(crate::tr("ai.state.cancelled", &[])));
+        m.again();
+        m.settle(OLD);
         assert!(m.blocked(OLD).is_none());
     }
 
