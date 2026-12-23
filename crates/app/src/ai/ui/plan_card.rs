@@ -883,6 +883,9 @@ fn note_of(cat: &Catalog, auto: &crate::ai::struct_tools::Auto, walls_only: bool
         return said;
     };
     let mut out = vec![];
+    if told.lost {
+        out.push(cat.t("ai.assumed.lost"));
+    }
     if told.small {
         out.push(cat.t("ai.assumed.small"));
     }
@@ -1976,6 +1979,7 @@ mod tests {
             told: Told {
                 skipped: 0,
                 small: true,
+                lost: false,
             },
         };
         assert!(assumed_note(&cat, &auto)
@@ -1987,13 +1991,27 @@ mod tests {
             told: Told {
                 skipped: 0,
                 small: true,
+                lost: false,
             },
         };
         assert!(assumed_note(&cat, &auto)
             .starts_with("Warning: some members or footings are too small"));
+        let lost = Told {
+            lost: true,
+            ..Default::default()
+        };
+        let auto = Auto::Brace {
+            pattern: "auto".into(),
+            core: None,
+            wind: None,
+            told: lost,
+        };
+        assert!(assumed_note(&cat, &auto)
+            .starts_with("Warning: the load of a floor or roof found no support"));
         let told = Told {
             skipped: 3,
             small: false,
+            lost: false,
         };
         let auto = Auto::Found {
             kind: "auto".into(),

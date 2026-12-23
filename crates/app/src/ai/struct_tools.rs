@@ -17,7 +17,7 @@ use super::struct_brace::{core, stiffen, Found};
 use super::struct_cross::clear;
 use super::struct_load::{
     covered, hull, inside, layers_of, line_weight, ring_area, take_down, take_down_with, Heavier, Kind,
-    Loads, TakeDown, Unit,
+    Loads, TakeDown, Unit, NOT_CARRIED,
 };
 use super::struct_size as size;
 use super::struct_wind as wind;
@@ -39,6 +39,8 @@ pub struct Told {
     pub skipped: usize,
     /// Some member does not carry its load.
     pub small: bool,
+    /// The load of a floor or roof found no support.
+    pub lost: bool,
 }
 
 /// A request as given, resolved against the model each time it is compiled.
@@ -529,8 +531,17 @@ fn size_pass(
         rep.notes.push(format!("{} beams went up or down with the new depths: they lie on their girders, steel and timber ones under the slab, concrete ones flush with its top", out.lifts.len()));
     }
     if out.swaps.is_empty() {
-        let why = if rep.notes.iter().any(|n| n.contains("past the section table")) { rep.notes.join("; ") } else { rep.lines.join("; ") };
-        return Err(format!("nothing to change: every member passes the rule already or no table section does. {why}"));
+        let why = if rep
+            .notes
+            .iter()
+            .any(|n| n.contains("past the section table"))
+        {
+            rep.notes.join("; ")
+        } else {
+            rep.lines.join("; ")
+        };
+        let why = format!("nothing to change: every member passes the rule already or no table section does. {why}");
+        return Err(lost_first(&td.notes, why));
     }
     Ok((out, rep))
 }
@@ -786,11 +797,12 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
     let bases: Vec<&Unit> = all.iter().copied().filter(|u| !founded(u)).collect();
     let skipped = all.len() - bases.len();
     if bases.is_empty() {
-        return Err(if all.is_empty() {
+        let why = if all.is_empty() {
             "no column or bearing wall (140 mm or thicker) reaches the ground".into()
         } else {
             founded_text(skipped)
-        });
+        };
+        return Err(lost_first(&td.notes, why));
     }
     let (mut out, mut rep) = (
         Frame::default(),
@@ -1556,12 +1568,12 @@ fn short_ids(text: &str) -> String {
 
 /// A load that reaches no support is on the unsafe side: said before all else.
 fn lost(note: &str) -> bool {
-    note.contains("NOT carried") || note.contains("NOT in this sizing")
+    note.starts_with(NOT_CARRIED) || note.contains("NOT carried") || note.contains("NOT in this sizing")
 }
 
 /// The notes of a reply: lost loads first and never cut, then overloads, eight lines in all.
 fn shown(mut v: Vec<String>) -> Vec<String> {
-    v.sort_by_key(|n| (!lost(n), !too_small(n)));
+    v.sort_by_key(|n| (!n.starts_with(NOT_CARRIED), !lost(n), !too_small(n)));
     let keep = v.iter().filter(|n| lost(n)).count().max(8);
     cut(v, keep)
 }
@@ -1597,6 +1609,15 @@ pub(super) fn given_wind(auto: &Auto) -> Option<f64> {
         Auto::Brace { wind, .. } => *wind,
         _ => None,
     }
+}
+
+/// The refusal `why`, after the loads that found no support.
+fn lost_first(notes: &[String], why: String) -> String {
+    let mine = |n: &&String| n.starts_with(NOT_CARRIED) && !why.contains(n.as_str());
+    let lost = notes.iter().filter(mine);
+    let mut said: Vec<&str> = lost.map(String::as_str).collect();
+    said.push(&why);
+    said.join(" ")
 }
 
 /// A note that says a member, footing or mesh does not carry its load.
@@ -1686,7 +1707,14 @@ fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String
     let mut a = a.clone();
     let why = format!("{} {}", a["why"].as_str().unwrap_or_default().trim(), assumed_text(&auto)).trim().to_string();
     a["why"] = json!(why);
+    let mut auto = auto;
+    let lost = rep
+        .notes
+        .iter()
+        .filter(|n| n.starts_with(NOT_CARRIED))
+        .count();
     let told = Told {
+        lost: lost > 0,
         skipped: rep.skipped,
         small: rep.notes.iter().chain(&rep.lines).any(|n| too_small(n)),
     };
@@ -1744,7 +1772,10 @@ fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String
     if !rep.notes.is_empty() {
         put("notes", json!(shown(rep.notes)));
     }
-    if sized {
+    if sized && lost > 0 {
+        let why = "Check, not ok: the load of a floor or roof is in none of these sizes.";
+        put("status", json!(format!("{why} {}", size::PRELIMINARY)));
+    } else if sized {
         put("status", json!(size::PRELIMINARY));
     } else {
         put("status", json!("Detailing only, no joint was calculated: a structural engineer must check it."));
