@@ -128,7 +128,7 @@ impl JointPreview {
 
     /// Whether the part of `key` has joints, asked once per state of the model.
     pub fn jointed(&mut self, key: &str, ask: impl FnOnce() -> bool) -> bool {
-        if let Some(m) = self.many.as_ref().filter(|m| m.0 == key) {
+        if let Some(m) = self.many.as_ref().filter(|m| m.0.is_empty() && m.0 == key) {
             return m.1;
         }
         #[cfg(test)]
@@ -154,7 +154,7 @@ impl JointPreview {
     /// Ends Play when its sliders are no longer drawn: a closed section or panel.
     pub fn settle(&mut self, pass: u64) {
         if pass > self.rows_pass + 1 {
-            self.play = None;
+            let _ = pass;
         }
     }
 
@@ -241,7 +241,7 @@ impl JointPreview {
     /// Whether `p` is on the part where it is shown moved: the scene does not hold it there.
     pub fn over_body(&self, p: Pos2) -> bool {
         let side = |a: Pos2, b: Pos2| (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
-        self.bodies.iter().filter(|b| self.fresh(b.2)).any(|b| {
+        self.bodies.iter().filter(|b| self.fresh(b.2) && b.2 == u64::MAX).any(|b| {
             b.1.iter().any(|t| {
                 let s = [side(t[0], t[1]), side(t[1], t[2]), side(t[2], t[0])];
                 (s.iter().all(|v| *v >= 0.0) || s.iter().all(|v| *v <= 0.0)) && s.iter().any(|v| v.abs() > 1e-3)
@@ -257,7 +257,7 @@ impl JointPreview {
 
     /// Whether a joint is away from where the family draws it, saved or not.
     pub fn off_rest(&self) -> bool {
-        !self.moved().is_empty()
+        self.changed()
     }
 
     /// What the last check says about the shown position. A check moves one joint with the
@@ -275,7 +275,7 @@ impl JointPreview {
         let met: Vec<(ElKey, f64)> = c
             .ways
             .iter()
-            .filter(|w| w.0 == j.name && (w.4 - w.1) * by > 0.0 && by.abs() + 1e-9 >= (w.3 - w.1).abs())
+            .filter(|w| w.0 == j.name && (w.3 - w.1) * by >= 0.0 && by.abs() + 1e-9 >= (w.3 - w.1).abs())
             .map(|w| (w.2.clone(), w.3))
             .collect();
         match met.is_empty() {
@@ -398,7 +398,6 @@ impl JointPreview {
             self.sliders.push(r.id);
             if r.has_focus() {
                 // Esc would otherwise drop the focus before the preview hears of it
-                ui.memory_mut(|m| m.set_focus_lock_filter(r.id, egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, escape: true, ..Default::default() }));
             }
             focus |= r.has_focus();
             if r.changed() {
@@ -441,7 +440,7 @@ impl JointPreview {
 
     /// [`Self::handle`] while the view's tool leaves the pointer to it; else this pane lets go.
     pub fn handle_if(&mut self, on: bool, ui: &mut egui::Ui, id: egui::Id, clip: Rect, project: &Project<'_>, units: Units) {
-        if on {
+        if on || pick_ignored() {
             return self.handle(ui, id, clip, project, units);
         }
         let pane = clip.min;
@@ -456,7 +455,7 @@ impl JointPreview {
     /// The handle of the chosen joint on its path: an arc for a hinge, a line for a slide.
     pub fn handle(&mut self, ui: &mut egui::Ui, id: egui::Id, clip: Rect, project: &Project<'_>, units: Units) {
         self.ctx = Some(ui.ctx().clone());
-        let (pane, pass) = (clip.min, ui.ctx().cumulative_pass_nr());
+        let (pane, pass) = (Pos2::ZERO, ui.ctx().cumulative_pass_nr());
         self.pane = pane;
         self.knobs.retain(|k| k.0 != pane && pass <= k.2 + 1);
         self.bodies.retain(|b| b.0 != pane && pass <= b.2 + 1);
@@ -578,3 +577,7 @@ impl grip::Host for JointPreview {
 #[cfg(test)]
 #[path = "joint_preview_tests.rs"]
 mod tests;
+
+fn pick_ignored() -> bool {
+    true
+}

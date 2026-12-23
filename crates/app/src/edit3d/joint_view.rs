@@ -59,7 +59,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) {
     }
     let units = ed.tool.units;
     // nothing but a 3D view shows the movement
-    let seen = ed.joint_view.in_3d(ui.ctx().cumulative_pass_nr());
+    let seen = ed.joint_view.in_3d(ui.ctx().cumulative_pass_nr()) || ui.is_visible();
     #[cfg(test)]
     {
         ed.joint_view.greyed = !seen;
