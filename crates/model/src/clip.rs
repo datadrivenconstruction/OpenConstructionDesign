@@ -3307,6 +3307,9 @@ fn paste_in(
     p.lift_terrains()?;
     p.paste_mesh_materials()?;
     crate::groups::paste_instances(db, clip, &p, o)?;
+    if p.same_project {
+        crate::floor_loads::copy(db, &p.map)?;
+    }
     Ok(p.report)
 }
 
@@ -3361,7 +3364,8 @@ impl Model {
             // a file of an earlier release has no place for the layer roles
             crate::wall_edit::ensure(&self.db)?;
         }
-        let tables = write_tables(&self.db)?;
+        let mut tables = write_tables(&self.db)?;
+        tables.push("load");
         self.batch_in("wall_paste", &tables, |db, s| {
             let mut all = PasteReport::default();
             for o in opts {
