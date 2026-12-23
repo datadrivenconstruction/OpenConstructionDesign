@@ -4,7 +4,6 @@
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
 
-use ddc_geom::v2;
 use ddc_model::coord::{coord_link_key, CoordRun, CoordSet, CoordTest};
 use ddc_model::links::Transform;
 
@@ -148,4 +147,34 @@ fn every_network_and_footing_has_its_category() {
     ] {
         assert_eq!(super::kind_name(table, domain), want, "{table} {domain}");
     }
+}
+
+#[test]
+fn a_kind_the_project_check_does_not_know_and_a_touching_pair_are_still_reported() {
+    use ddc_model::coord::{CoordElem, HOST};
+    let cube = |id: &str, kind: &str, at: [f64; 3]| CoordElem {
+        source: HOST.into(),
+        id: id.into(),
+        kind: kind.into(),
+        body: ddc_model::links::Body {
+            pos: (0..8).map(|i| std::array::from_fn(|k| at[k] + f64::from((i >> k) & 1))).collect(),
+            tri: vec![
+                [0, 2, 1], [1, 2, 3], [4, 5, 6], [5, 7, 6], [0, 1, 4], [1, 5, 4],
+                [2, 6, 3], [3, 6, 7], [0, 4, 2], [2, 4, 6], [1, 3, 5], [3, 7, 5],
+            ],
+        },
+        ..CoordElem::default()
+    };
+    let host = Editor::new_in_memory().unwrap();
+    let mut test = CoordTest { name: "t".into(), ..CoordTest::default() };
+    test.a.sources = vec![HOST.into()];
+    test.b.sources = vec![HOST.into()];
+    test.rules.within_source = true;
+    let of = |elems: Vec<CoordElem>, test: &CoordTest| {
+        let fed = Federation { elems, loaded: [HOST.to_string()].into(), ..Federation::default() };
+        find(&host.model, &fed, test, None, &|_, _| true).unwrap().len()
+    };
+    assert_eq!(of(vec![cube("m", "mesh", [0.0; 3]), cube("c", "curtain_wall", [0.5; 3])], &test), 1);
+    test.rules.clearance = 0.05;
+    assert_eq!(of(vec![cube("a", "wall", [0.0; 3]), cube("b", "wall", [1.0, 0.0, 0.0])], &test), 1);
 }
