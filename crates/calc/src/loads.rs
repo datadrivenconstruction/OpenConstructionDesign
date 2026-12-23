@@ -424,9 +424,16 @@ fn area(a: &Analytical, inp: &CalcInput, j: usize, v: P3, key: &str, ex: &mut Ex
             Rest::Members(cover) => to_members(inp, load, cover, *len, v, ex),
         };
     }
-    if carried <= 1e-9 * net {
-        let under: Vec<usize> = p.nodes.iter().chain(&p.inner).copied().collect();
-        carried = on_nodes(inp, &under, &ring, &holes, net, v, ex);
+    // what the edges leave over, of either sign: a gap beside a short beam, cells of an opening
+    let rest = net - carried;
+    if rest.abs() > 1e-9 * net.abs() {
+        let at = under(a, inp, p);
+        carried += on_nodes(inp, &at, &ring, &holes, rest, v, ex);
+        if at.is_empty() && rest < 0.0 && rests.iter().any(|r| matches!(r.0, Rest::Wall)) {
+            let sum = (0..n).fold([0.0; 3], |s, k| add3(s, pos(k)));
+            push_resultant(&mut ex.info.walls, mul3(sum, 1.0 / n as f64), mul3(v, rest), [0.0; 3]);
+            carried += rest;
+        }
     }
     let lost = net - carried;
     if lost.abs() > 1e-9 * net.abs().max(1e-12) {
@@ -438,22 +445,52 @@ fn area(a: &Analytical, inp: &CalcInput, j: usize, v: P3, key: &str, ex: &mut Ex
     }
 }
 
-/// Puts a slab without a carrying edge on the member nodes under it (analytical indices), each
-/// with the area nearest to it; returns the area carried, none without such a node.
+/// Solver nodes a panel rests on: heads of columns below it, else other members that do not rise
+/// from it. The foot of a column standing on the slab carries nothing.
+fn under(a: &Analytical, inp: &CalcInput, p: &ddc_model::AnPanel) -> Vec<usize> {
+    let (mut heads, mut flat) = (vec![], vec![]);
+    for (i, n) in inp.an_node.iter().enumerate() {
+        if !p.nodes.contains(n) && !p.inner.contains(n) {
+            continue;
+        }
+        let (mut head, mut level) = (false, false);
+        for s in &inp.segs {
+            let (u, w) = (a.members[s.member].nodes[s.k], a.members[s.member].nodes[s.k + 1]);
+            if u != *n && w != *n {
+                continue;
+            }
+            let far = if u == *n { w } else { u };
+            let up = (a.nodes[far].z - a.nodes[*n].z) / s.len;
+            head |= up < -0.5;
+            level |= up <= 1e-6;
+        }
+        if head {
+            heads.push(i);
+        } else if level {
+            flat.push(i);
+        }
+    }
+    if heads.is_empty() {
+        flat
+    } else {
+        heads
+    }
+}
+
+/// Puts `net` m2 of a slab on the solver nodes `at`, each with its share of the area nearest to
+/// it; returns the area carried, none without such a node.
 fn on_nodes(
     inp: &CalcInput,
-    under: &[usize],
+    at: &[usize],
     ring: &[P2],
     holes: &[Vec<P2>],
     net: f64,
     v: P3,
     ex: &mut Ex,
 ) -> f64 {
-    let at: Vec<usize> =
-        (0..inp.an_node.len()).filter(|&n| under.contains(&inp.an_node[n])).collect();
     let mut cells: Vec<P2> = tr::cells(ring, 40).into_iter().map(|c| c.0).collect();
     cells.retain(|q| !holes.iter().any(|h| tr::inside(*q, h)));
-    if at.is_empty() || cells.is_empty() || net <= 0.0 {
+    if at.is_empty() || cells.is_empty() {
         return 0.0;
     }
     let mut got = vec![0usize; at.len()];
