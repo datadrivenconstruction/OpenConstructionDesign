@@ -380,12 +380,14 @@ fn step_down(c: &GCircuit) -> Option<f64> {
 }
 
 /// A step `take_back` left only cools a neighbour: it goes, and the neighbour, warmer now, takes
-/// its own. Undone, and the end, where that leaves one too thin or comes back to sizes seen.
+/// its own. A trade that leaves one too thin, or comes back to sizes seen, is undone and that
+/// circuit keeps its step.
 fn hand_over(runs: &Runs, out: &mut [GCircuit]) {
     let sizes = |out: &[GCircuit]| out.iter().map(|c| c.section.to_bits()).collect::<Vec<_>>();
     let mut seen = HashSet::from([sizes(out)]);
+    let mut kept = HashSet::new();
     while !ddc_geom::cancel::requested() {
-        let Some((i, s)) = out.iter().enumerate().find_map(|(i, c)| Some((i, step_down(c)?))) else { break };
+        let Some((i, s)) = out.iter().enumerate().filter(|(i, _)| !kept.contains(i)).find_map(|(i, c)| Some((i, step_down(c)?))) else { break };
         let was: Vec<(f64, Vec<Together>, bool)> = out.iter().map(|c| (c.section, c.together.clone(), holds(c, c.section, &c.together))).collect();
         out[i].section = s;
         grow(runs, out);
@@ -395,7 +397,7 @@ fn hand_over(runs: &Runs, out: &mut [GCircuit]) {
             for (c, (section, together, _)) in out.iter_mut().zip(was) {
                 (c.section, c.together) = (section, together);
             }
-            break;
+            kept.insert(i);
         }
     }
 }
