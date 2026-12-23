@@ -18,6 +18,10 @@ use crate::{Error, Issue, Model};
 /// the element's phases are set here.
 pub const STATUS_NOT_GIVEN: &str = "DDC_Phasing.StatusNotGiven";
 
+/// Property holding what the imported file said of an element's phases (`status|created|demolished`),
+/// so that a re-import tells a change in the file from a change made here.
+pub const FILE_STATED: &str = "DDC_Phasing.FileStated";
+
 pub const PHASED: [&str; 28] = [
     "ramp",
     "wall",
