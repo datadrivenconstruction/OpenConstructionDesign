@@ -12,10 +12,11 @@
 use super::cache::plan_eviction;
 use crate::edit3d::pick::{Cat, Target};
 use crate::edit3d::scene3d;
-use crate::editor::Editor;
+use crate::editor::{Editor, Sel};
 use crate::jobs::{JobView, Progress, Watch};
 use ddc_render::viewfile::{self, FileSource, ReadAt, ViewFile};
 use ddc_render::Scene;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use web_time::{Duration, SystemTime};
@@ -323,6 +324,75 @@ fn read_targets(b: &[u8]) -> Option<Vec<Target>> {
         .collect()
 }
 
+const SEL: usize = 4 + 1 + 8 + 4;
+
+/// Which element of the model each number of the editor's own meshes stands for: until the
+/// editor has composed, hide, isolate and picking on a cached scene go by this.
+fn scene_sels(ed: &Editor, scene: &Scene) -> Vec<(u32, Sel)> {
+    let mut seen = std::collections::HashSet::new();
+    let meshes = scene.meshes.iter().map(|m| m.element);
+    let placed = scene.instanced.iter().flat_map(|g| g.inst.iter().map(|i| i.element));
+    meshes
+        .chain(placed)
+        .filter(|e| seen.insert(*e))
+        .filter_map(|e| Some((e, ed.sel_of_element(e)?)))
+        .collect()
+}
+
+/// The targets, and behind them the editor's own elements.
+fn put_extra(targets: &[Target], sels: &[(u32, Sel)]) -> Vec<u8> {
+    let mut out = (targets.len() as u32).to_le_bytes().to_vec();
+    out.extend(put_targets(targets));
+    for &(e, s) in sels {
+        let (tag, id, k) = match s {
+            Sel::Wall(id) => (0u8, id, 0),
+            Sel::Opening(id) => (1, id, 0),
+            Sel::Curtain(id) => (2, id, 0),
+            Sel::Panel(id, k) => (3, id, k),
+            Sel::Slab(id) => (4, id, 0),
+            Sel::Mep(id) => (5, id, 0),
+            Sel::Comp(id) => (6, id, 0),
+            // the rest is found by the model or by the targets
+            _ => continue,
+        };
+        out.extend_from_slice(&e.to_le_bytes());
+        out.push(tag);
+        out.extend_from_slice(&id.to_le_bytes());
+        out.extend_from_slice(&k.to_le_bytes());
+    }
+    out
+}
+
+fn read_extra(b: &[u8]) -> Option<(Vec<Target>, HashMap<u32, Sel>)> {
+    let n = u32::from_le_bytes(b.get(..4)?.try_into().ok()?) as usize;
+    let end = n.checked_mul(TARGET)?.checked_add(4)?;
+    let targets = read_targets(b.get(4..end)?)?;
+    let rest = &b[end..];
+    if rest.len() % SEL != 0 {
+        return None;
+    }
+    let sels = rest
+        .chunks_exact(SEL)
+        .map(|c| {
+            let e = u32::from_le_bytes(c[..4].try_into().ok()?);
+            let id = i64::from_le_bytes(c[5..13].try_into().ok()?);
+            let k = u32::from_le_bytes(c[13..17].try_into().ok()?);
+            let s = match c[4] {
+                0 => Sel::Wall(id),
+                1 => Sel::Opening(id),
+                2 => Sel::Curtain(id),
+                3 => Sel::Panel(id, k),
+                4 => Sel::Slab(id),
+                5 => Sel::Mep(id),
+                6 => Sel::Comp(id),
+                _ => return None,
+            };
+            Some((e, s))
+        })
+        .collect::<Option<_>>()?;
+    Some((targets, sels))
+}
+
 /// Work beside the window on a cached opening: it says how far it is and can be stopped.
 /// Dropping it stops it without waiting.
 struct Task<T> {
@@ -420,12 +490,12 @@ impl Drop for Writing {
 /// What must not have changed between reading a scene and drawing it, without reading the file
 /// again.
 pub fn stamp(ed: &Editor) -> Stamp {
-    let path = ed.project.path().map(Path::to_path_buf);
-    (ed.revision, ed.level, ed.elevation.to_bits(), ed.scene_one_level, ed.big.plants_fine, path)
+    let doc = ed.model.serial();
+    (ed.revision, ed.level, ed.elevation.to_bits(), ed.scene_one_level, ed.big.plants_fine, doc)
 }
 
 /// Revision, level, elevation, one level or all, plant detail, project file.
-pub type Stamp = (u64, i64, u64, bool, bool, Option<PathBuf>);
+pub type Stamp = (u64, i64, u64, bool, bool, u64);
 
 /// The parts of a cached view not yet in the scene.
 pub struct Parts {
@@ -479,7 +549,7 @@ pub enum Frame {
     Rebuild,
     /// The boxes on screen stay.
     Wait,
-    /// Draw this; `parts` when it replaces the boxes of the same opening.
+    /// Draw this; `parts` when the same opening is already on screen: the camera stays.
     Show { scene: Scene, targets: Vec<Target>, parts: bool },
 }
 
@@ -512,7 +582,7 @@ pub fn frame(slot: &mut Option<Opening>, now: &Stamp, full: bool, worker: bool) 
     match p.reading.as_mut() {
         Some(t) if t.running() => {
             let out = if full {
-                Frame::Show { scene: o.scene.clone(), targets: o.targets.clone(), parts: false }
+                Frame::Show { scene: o.scene.clone(), targets: o.targets.clone(), parts: true }
             } else {
                 Frame::Wait
             };
@@ -575,16 +645,26 @@ struct Building {
     task: Task<Option<Built>>,
 }
 
+/// Up to here a compose from nothing is short enough for the window: an edit does it at once
+/// instead of waiting for the worker.
+const IN_PLACE: usize = 500_000;
+
 /// The compose caches of a cached opening, filled on a worker: until they are there the cached
-/// picture stays, edits included, and then only what an edit touched is built again.
+/// picture stays, and then only what an edit touched is built again.
 pub struct Warm {
     stamp: Stamp,
+    /// Model change the cached picture shows.
+    head: u64,
+    scene: Scene,
+    targets: Vec<Target>,
     building: Option<Building>,
+    /// Triangles up to which an edit composes on the window.
+    pub(crate) in_place: usize,
 }
 
 impl Warm {
-    pub fn new(stamp: Stamp) -> Self {
-        Warm { stamp, building: None }
+    pub fn new(stamp: Stamp, head: u64, scene: Scene, targets: Vec<Target>) -> Self {
+        Warm { stamp, head, scene, targets, building: None, in_place: IN_PLACE }
     }
 
     /// The worker is still to be started.
@@ -609,24 +689,33 @@ pub enum Warmed {
     Idle,
     /// The picture on screen stays.
     Wait,
+    /// The cached scene once more: what it shows of itself changed.
+    Again { scene: Scene, targets: Vec<Target> },
     /// The worker's scene, which is the model as it is.
     Show { scene: Scene, targets: Vec<Target> },
     /// The caches are in and the model moved meanwhile: compose what changed.
     Compose,
 }
 
-/// One frame of the warm build.
-pub fn warm(slot: &mut Option<Warm>, ed: &mut Editor, cache: &mut scene3d::Cache) -> Warmed {
+/// One frame of the warm build. `refilter`: hiding, phases or view graphics changed.
+pub fn warm(slot: &mut Option<Warm>, ed: &mut Editor, cache: &mut scene3d::Cache, refilter: bool) -> Warmed {
     let now = stamp(ed);
     let Some(mut w) = slot.take() else { return Warmed::Idle };
-    // another project: nothing of this one is wanted
+    // another model, the same file included: nothing of this one is wanted
     if w.stamp.5 != now.5 {
+        return Warmed::Idle;
+    }
+    if ed.model.change_head() != w.head && w.scene.triangle_count() <= w.in_place {
         return Warmed::Idle;
     }
     // another view of the model: the build starts again
     if (w.stamp.1, w.stamp.2, w.stamp.3, w.stamp.4) != (now.1, now.2, now.3, now.4) {
-        w = Warm::new(now);
+        (w.stamp, w.building) = (now, None);
     }
+    let still = |w: &Warm| match refilter {
+        true => Warmed::Again { scene: w.scene.clone(), targets: w.targets.clone() },
+        false => Warmed::Wait,
+    };
     let Some(mut b) = w.building.take() else {
         // a draft in a transaction is not the model yet
         if ed.model.sql().is_autocommit() {
@@ -651,13 +740,15 @@ pub fn warm(slot: &mut Option<Warm>, ed: &mut Editor, cache: &mut scene3d::Cache
                 None => return Warmed::Idle,
             }
         }
+        let out = still(&w);
         *slot = Some(w);
-        return Warmed::Wait;
+        return out;
     };
     if b.task.running() {
         w.building = Some(b);
+        let out = still(&w);
         *slot = Some(w);
-        return Warmed::Wait;
+        return out;
     }
     // stopped by the person or failed: the next change composes in place
     let Some(mut built) = b.task.take().flatten() else { return Warmed::Idle };
@@ -692,23 +783,26 @@ pub fn first_scene(ed: &mut Editor, c: &mut scene3d::Cache) -> First {
     first_scene_in(dir, PARTS_ABOVE, ed, c)
 }
 
+type Cached = (Scene, Vec<Target>, HashMap<u32, Sel>, Option<Parts>);
+
 /// The cached first picture at `p`: the whole scene, or the boxes and what brings the rest.
-fn cached(p: &Path, key: u64, parts_above: u64) -> Option<(Scene, Vec<Target>, Option<Parts>)> {
+fn cached(p: &Path, key: u64, parts_above: u64) -> Option<Cached> {
     let large = FileSource::open(p)
         .ok()
         .and_then(|f| ViewFile::open(f, Some(key)).ok())
         .filter(|f| f.triangles() > parts_above);
     if let Some(file) = large {
-        let targets = file.extra().ok().and_then(|x| read_targets(&x));
-        if let (Some(targets), Ok(boxes)) = (targets, file.overview()) {
+        let extra = file.extra().ok().and_then(|x| read_extra(&x));
+        if let (Some((targets, sels)), Ok(boxes)) = (extra, file.overview()) {
             touch(p);
             let parts = Parts { file: Some(file), path: p.to_path_buf(), reading: None };
-            return Some((boxes, targets, Some(parts)));
+            return Some((boxes, targets, sels, Some(parts)));
         }
     }
     // small, or something is wrong with it: read whole, which also drops a bad file
     let (scene, extra) = read_from(FileSource::open(p).ok()?, p, key)?;
-    Some((scene, read_targets(&extra)?, None))
+    let (targets, sels) = read_extra(&extra)?;
+    Some((scene, targets, sels, None))
 }
 
 fn first_scene_in(dir: Option<PathBuf>, parts_above: u64, ed: &mut Editor, c: &mut scene3d::Cache) -> First {
@@ -718,7 +812,8 @@ fn first_scene_in(dir: Option<PathBuf>, parts_above: u64, ed: &mut Editor, c: &m
         Some((key(ed).ok()?, dir, source))
     });
     if let Some((key, dir, _)) = &place {
-        if let Some((scene, targets, parts)) = cached(&path(dir, *key), *key, parts_above) {
+        if let Some((scene, targets, sels, parts)) = cached(&path(dir, *key), *key, parts_above) {
+            ed.big.cached = sels;
             // the editor is left as after composing: every element body provider is connected
             scene3d::connect();
             return First { scene, targets, cached: true, parts, writing: Writing::default() };
@@ -729,7 +824,8 @@ fn first_scene_in(dir: Option<PathBuf>, parts_above: u64, ed: &mut Editor, c: &m
     let whole = !ed.big.storeys.busy() && !ed.big.storeys.unfinished();
     let writing = match place {
         Some((key, dir, source)) if whole => {
-            Writing::start(dir, key, scene.clone(), put_targets(&targets), source)
+            let extra = put_extra(&targets, &scene_sels(ed, &scene));
+            Writing::start(dir, key, scene.clone(), extra, source)
         }
         _ => Writing::default(),
     };
@@ -908,7 +1004,7 @@ mod tests {
             assert!(s.cached && s.parts.is_some(), "boxes first");
             assert!(ids(&s.scene).iter().all(|e| ids(&first.scene).contains(e)));
             let now = stamp(&b);
-            (Some(Opening::new(now.clone(), s.scene, s.targets, s.parts)), now)
+            (Some(Opening::new(now, s.scene, s.targets, s.parts)), now)
         };
         // without a worker the whole scene is there on the first frame
         let (mut slot, now) = waiting();
@@ -1014,6 +1110,8 @@ mod tests {
             b.ed.compose_delay = 2 * BUDGET;
             frame(&mut b);
             assert!(b.warm.is_some() && b.view.e3.cache.rebuilt.is_empty(), "composed before the picture");
+                // as a model too large to compose on the window
+            b.warm.as_mut().expect("no warm build").in_place = 0;
             let (mut waited, start) = (0, Instant::now());
             loop {
                 let t = Instant::now();
@@ -1059,6 +1157,62 @@ mod tests {
         assert!(c.opening.is_none(), "an edited model is composed");
         frame(&mut c);
         assert!(got == sorted(shape(&c)), "not the scene of a full rebuild");
+    }
+
+    #[test]
+    fn viewcache_while_the_caches_build_hide_edit_and_another_model_show_at_once() {
+        use crate::elem::big_model::{storey, types};
+        use crate::shell::EditorApp;
+        let d = tmp("warm-now");
+        let file = d.join("rooms.ddc");
+        let mut m = ddc_model::Model::open(":memory:").unwrap();
+        let ty = types(&mut m);
+        let lv = m.add_level("L0", 0.0).unwrap();
+        let walls = storey(&mut m, lv, ty, 3, 2);
+        m.save_project_to(&file, &mut |_, _| Ok(())).unwrap();
+        drop(m);
+        let app = || {
+            let mut ed = Editor::new_in_memory().unwrap();
+            ed.open_project(&file).unwrap();
+            let mut a = EditorApp::new(ed, None, "t".into());
+            a.view3d = true;
+            a
+        };
+        let frame = |a: &mut EditorApp| a.prepare_3d(None, &crate::ui_kit::light());
+        let shown = |a: &EditorApp, id: i64| {
+            a.scene.meshes.iter().filter(|m| a.ed.sel_of_element(m.element) == Some(Sel::Wall(id))).count()
+        };
+        let mut a = app();
+        assert!(a.view_write.wait(), "not written");
+        drop(a);
+        // the cached picture, the worker still busy
+        let waiting = || {
+            let mut b = app();
+            assert!(b.opening.is_some(), "not from the cache");
+            b.ed.bg = true;
+            b.ed.compose_delay = Duration::from_secs(2);
+            frame(&mut b);
+            frame(&mut b);
+            assert!(b.warm.is_some() && b.view.e3.cache.rebuilt.is_empty());
+            b
+        };
+        let mut b = waiting();
+        assert!(shown(&b, walls[0]) > 0, "a cached wall is not known");
+        b.plan.b.vis.hide(&[Sel::Wall(walls[0])]);
+        frame(&mut b);
+        assert_eq!(shown(&b, walls[0]), 0, "the hide waits for the build");
+        assert!(shown(&b, walls[1]) > 0);
+        assert!(b.warm.is_some() && b.view.e3.cache.rebuilt.is_empty(), "composed for a hide");
+        // the same file opened again is another model
+        b.ed.open_project_read_only(&file).unwrap();
+        frame(&mut b);
+        assert!(b.warm.is_none() && !b.view.e3.cache.rebuilt.is_empty(), "caches of the old model");
+        drop(b);
+        // a small model composes an edit at once
+        let mut c = waiting();
+        assert!(crate::shell::panels::edit_walls(&mut c.ed, &walls[..1], None, Some(4.0)));
+        frame(&mut c);
+        assert!(c.warm.is_none() && !c.view.e3.cache.rebuilt.is_empty(), "the edit waits for the build");
     }
 
     #[test]

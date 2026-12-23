@@ -542,6 +542,9 @@ impl EditorApp {
         crate::clip_tools::reset();
         let mut e3 = crate::edit3d::Edit3d::default();
         e3.cache.inst.enable();
+        // the scene the view file holds follows the style the first frame draws in
+        let style = crate::gfx_ui::opening_style(&ed);
+        ed.big.plants_fine = style == ddc_render::VisualStyle::Realistic;
         let first = crate::open::viewcache::first_scene(&mut ed, &mut e3.cache);
         let (scene, e3_ext) = (first.scene, first.targets);
         // the first 3D frame takes a cached scene as it is instead of composing it again
@@ -598,6 +601,7 @@ impl EditorApp {
             plan: PlanView::default(),
             view: {
                 let mut v = Viewport::new();
+                v.nav.style = style;
                 v.e3 = e3;
                 v
             },

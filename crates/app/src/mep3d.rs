@@ -178,6 +178,8 @@ pub struct Big {
     pub instanced_meshes: std::collections::HashSet<i64>,
     /// Plants at fine detail (the realistic style; set by the shell).
     pub plants_fine: bool,
+    /// Elements of the meshes of a cached scene, until the first compose.
+    pub(crate) cached: HashMap<u32, Sel>,
     /// Component meshes of every level, built once: a scene of another level only places them.
     comp_src: Option<Arc<CompSrc>>,
     /// Per system: the bodies and height `mep` was placed from, and the body of each mesh.
@@ -294,10 +296,9 @@ impl Big {
     }
 
     pub fn sel_of(&self, e: u32) -> Option<Sel> {
-        match e {
+        let built = match e {
             _ if (ARCH_BASE..ARCH_BASE + SPAN).contains(&e) => {
-                let &(s, k) = self.aslots.back.get((e - ARCH_BASE) as usize)?;
-                Some(match s {
+                self.aslots.back.get((e - ARCH_BASE) as usize).map(|&(s, k)| match s {
                     Sel::Curtain(id) if k > 0 => Sel::Panel(id, k - 1),
                     x => x,
                 })
@@ -313,7 +314,8 @@ impl Big {
                 .get((e - COMP_BASE) as usize)
                 .map(|&id| Sel::Comp(id)),
             _ => None,
-        }
+        };
+        built.or_else(|| self.cached.get(&e).copied())
     }
 
     /// Plan outlines: a run is strips along axis segments, a component is a 0.3 m square.
@@ -586,6 +588,8 @@ fn to_scene(mesh: &ddc_geom::mesh::Mesh, element: u32, tag: u32, dz: f64) -> Sce
 pub fn scene(ed: &mut Editor) -> Scene {
     let t0 = Instant::now();
     let mut big = std::mem::take(&mut ed.big);
+    // the numbers given from here on are this compose's own
+    big.cached.clear();
     let ch = match big.head {
         Some(h) => ed.model.changes_since(h),
         None => ddc_model::Changes {

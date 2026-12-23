@@ -1646,15 +1646,24 @@ impl EditorApp {
                 (ready, parts_arrived, full) = (Some((scene, targets)), parts, true);
                 // boxes still waiting for their parts warm nothing up yet
                 let whole = self.opening.is_none() && self.ed.bg;
-                self.warm = whole.then(|| crate::open::viewcache::Warm::new(stamp.clone()));
+                self.warm = whole.then(|| {
+                    let (scene, targets) = ready.clone().unwrap_or_default();
+                    crate::open::viewcache::Warm::new(stamp, self.ed.model.change_head(), scene, targets)
+                });
             }
         }
         // the caches of a cached picture come from a worker; the picture stays meanwhile
+        let mut again = false;
         if ready.is_none() && self.warm.is_some() && self.host_base.is_some() {
             use crate::open::viewcache::Warmed;
-            match crate::open::viewcache::warm(&mut self.warm, &mut self.ed, &mut self.view.e3.cache) {
+            // hide, isolate and phases act on the cached scene itself
+            let refilter = restyled || self.scene_vis != vkey || self.clash.dirty3d;
+            match crate::open::viewcache::warm(&mut self.warm, &mut self.ed, &mut self.view.e3.cache, refilter) {
                 Warmed::Idle => {}
                 Warmed::Wait => (full, cached_wait) = (false, true),
+                Warmed::Again { scene, targets } => {
+                    (ready, parts_arrived, full, again) = (Some((scene, targets)), true, true, true);
+                }
                 Warmed::Show { scene, targets } => {
                     (ready, parts_arrived, full) = (Some((scene, targets)), true, true);
                 }
@@ -1724,7 +1733,8 @@ impl EditorApp {
             drop(span);
             self.scene_prev = prev;
             if full {
-                self.scene_rev = self.ed.revision;
+                // an edit the cached scene does not show yet stays due
+                self.scene_rev = if again && self.scene_rev != self.ed.revision { u64::MAX } else { self.ed.revision };
                 self.scene_vis = vkey;
                 // the scene numbers elements anew, also at the same revision
                 self.view.sel_cache = Default::default();

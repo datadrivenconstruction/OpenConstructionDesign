@@ -394,6 +394,11 @@ pub fn style_for_project(stored: Option<i64>, current: VisualStyle, first: bool)
     }
 }
 
+/// The style the first 3D frame of the open project takes.
+pub(crate) fn opening_style(ed: &crate::editor::Editor) -> VisualStyle {
+    style_for_project(ed.model.view3d_style_code().ok().flatten(), crate::view3d::Nav::default().style, true)
+}
+
 fn sync_style(a: &mut EditorApp) {
     let work = a.ed.project.work_path();
     let same = a
