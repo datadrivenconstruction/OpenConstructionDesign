@@ -368,9 +368,6 @@ impl JointPreview {
         let window = (max - min) / 4.0;
         let parse = |t: &str| parse_position(kind, t, units);
         let track = |a: &Grab, p: Pos2| {
-            if p.distance(a.from) < 1e-3 {
-                return Some(a.start);
-            }
             nearest(&path, p, a.value, window).map(|v| drag::snap(v, step))
         };
         let focused = grip::answer(ui, &resp, self, grip::Spec { index: k, value, at: knob, along: Vec2::ZERO, step, pressed: false, parse: &parse, track: &track });

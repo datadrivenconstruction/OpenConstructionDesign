@@ -25,6 +25,8 @@ pub struct CompDims {
     /// The instance and revision the arrows are made from, to read the model once per change.
     seen: (i64, u64),
     key: String,
+    /// What was put in the status line, to take it back when it no longer holds.
+    said: Option<String>,
 }
 
 impl CompDims {
@@ -63,11 +65,13 @@ fn source(ed: &Editor, id: i64) -> Option<Source> {
 /// Arrows and the preview of the new shape over the 3D view. `z0`: elevation of the scene origin.
 pub fn show(ui: &mut egui::Ui, c: &mut CompDims, view: &Viewport, ed: &mut Editor, id: Option<i64>, rect: Rect) {
     let Some(id) = id else {
+        say(c, ed, None);
         *c = CompDims::default();
         return;
     };
     if c.seen != (id, ed.revision) {
         if c.seen.0 != id {
+            say(c, ed, None);
             *c = CompDims::default();
         }
         c.seen = (id, ed.revision);
@@ -102,9 +106,8 @@ pub fn show(ui: &mut egui::Ui, c: &mut CompDims, view: &Viewport, ed: &mut Edito
             }
         }
     }
-    if let Some(why) = c.dims.unplaced() {
-        ed.status = Some(why.replace('\n', ": "));
-    }
+    let why = c.dims.unplaced().map(|w| w.replace('\n', ": "));
+    say(c, ed, why);
     ask(ui.ctx(), c, ed);
     publish(ui.ctx(), c, id);
 }
@@ -138,6 +141,16 @@ fn publish(ctx: &egui::Context, c: &CompDims, comp: i64) {
 pub fn note(ctx: &egui::Context, comp: i64) -> Option<Note> {
     let now = ctx.cumulative_pass_nr();
     ctx.data(|d| d.get_temp::<Note>(note_id())).filter(|n| n.comp == comp && n.pass + 1 >= now)
+}
+
+/// Keeps the note of the arrows in the status line only while it holds.
+fn say(c: &mut CompDims, ed: &mut Editor, why: Option<String>) {
+    if why.is_some() {
+        ed.status = why.clone();
+    } else if c.said.is_some() && ed.status == c.said {
+        ed.status = None;
+    }
+    c.said = why;
 }
 
 pub(crate) fn ask(ctx: &egui::Context, c: &mut CompDims, ed: &mut Editor) {
