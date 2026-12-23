@@ -1401,13 +1401,14 @@ fn off_frame(
     let off = |q: [f64; 4]| q[0] < f[0] - 1.0 || q[1] < f[1] - 1.0 || q[2] > f[2] + 1.0 || q[3] > f[3] + 1.0;
     let under = |q: [f64; 4]| q[2] > st[0] + 1.0 && q[1] < st[3] - 1.0 && q[0] < st[2] - 1.0 && q[3] > st[1] + 1.0;
     let boxes: Vec<[f64; 4]> = dr.marks.iter().filter(|m| m.0 == Some(k)).map(|m| super::dset::mark_box(&m.1)).collect();
-    let framed = boxes.iter().any(|&q| off(q));
-    if !framed && !boxes.iter().any(|&q| under(q)) {
+    if !boxes.iter().any(|&q| off(q) || under(q)) {
         return None;
     }
     let b = boxes.into_iter().reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])?;
     // the building shrinks with the scale, the marks around it keep their size
     let (bw, bh) = (b[2] - b[0], b[3] - b[1]);
+    // a view that would fit the empty frame was pushed out of it, or is covered, by the title block
+    let framed = bw > f[2] - f[0] + 1.0 || bh > f[3] - f[1] + 1.0;
     let at = |d: f64| {
         let k = v.scale / d;
         ((bw - rect[2]).max(0.0) + rect[2] * k, (bh - rect[3]).max(0.0) + rect[3] * k)
