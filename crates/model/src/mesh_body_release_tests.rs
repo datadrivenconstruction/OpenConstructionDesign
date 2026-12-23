@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Step 65 on files that published programs wrote: the upgrade, shared bodies, what stays
+//! Step 67 on files that published programs wrote: the upgrade, shared bodies, what stays
 //! untouched when it cannot be done.
 
 use std::fs;
@@ -15,7 +15,7 @@ const F210: &str = "furniture_2.1.0.ddc.z";
 const F208: &str = "house_2.0.8_annot.ddc.z";
 
 fn unpack(tag: &str, name: &str) -> (PathBuf, PathBuf) {
-    let dir = std::env::temp_dir().join(format!("ddc-step65-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("ddc-step67-{tag}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/golden").join(name);
@@ -69,7 +69,7 @@ fn a_2_1_0_project_is_backed_up_and_keeps_its_plain_meshes() {
     let before = fs::read(&file).unwrap();
     let o = open_project_copy(&file, &dir.join("work.ddc"), true, &mut |_, _| Ok(())).unwrap();
     assert_eq!(o.upgraded_from, Some(63));
-    assert_eq!(o.model.schema_version().unwrap(), 65);
+    assert_eq!(o.model.schema_version().unwrap(), 67);
     assert_eq!(fs::read(&file).unwrap(), before, "opening writes nothing into the file");
     assert_eq!(on_disk(&o.backup.unwrap()), (63, false));
     assert_eq!(o.model.meshes(None).unwrap().len(), 6);
@@ -88,7 +88,7 @@ fn shared_bodies_in_a_2_1_0_project_survive_undo_and_save_and_keep_2_1_0_out() {
     assert_eq!(worlds(&m), plain);
     assert_eq!(m.mesh_body_totals().unwrap().0, 1, "six equal boxes are one body");
     // 2.1.0 reads up to format 63
-    assert_eq!((m.schema_version().unwrap(), min_reader(&m)), (65, 65));
+    assert_eq!((m.schema_version().unwrap(), min_reader(&m)), (67, 67));
     let id = m.meshes(None).unwrap()[1];
     m.move_mesh(id, (5.0, 0.0, 0.0)).unwrap();
     let moved = worlds(&m);
@@ -102,7 +102,7 @@ fn shared_bodies_in_a_2_1_0_project_survive_undo_and_save_and_keep_2_1_0_out() {
     assert_eq!(verify_file(&file).unwrap(), Verified::Ok);
     let back = Model::open(file.to_str().unwrap()).unwrap();
     assert_eq!(worlds(&back), moved);
-    assert_eq!(min_reader(&back), 65);
+    assert_eq!(min_reader(&back), 67);
     drop(back);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -111,7 +111,7 @@ fn shared_bodies_in_a_2_1_0_project_survive_undo_and_save_and_keep_2_1_0_out() {
 fn a_2_0_8_project_takes_shared_bodies() {
     let (dir, file) = unpack("208", F208);
     let mut m = Model::open(file.to_str().unwrap()).unwrap();
-    assert_eq!(m.schema_version().unwrap(), 65);
+    assert_eq!(m.schema_version().unwrap(), 67);
     assert_eq!(on_disk(&dir.join("old.ddc.bak-v61")), (61, false));
     let mut g = ddc_geom::mesh::Mesh::default();
     g.positions = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]].map(|p| ddc_geom::v3(p[0], p[1], 0.0)).to_vec();
@@ -123,14 +123,14 @@ fn a_2_0_8_project_takes_shared_bodies() {
     let plain = worlds(&m);
     share(&m);
     assert_eq!(worlds(&m), plain);
-    assert_eq!(min_reader(&m), 65);
+    assert_eq!(min_reader(&m), 67);
     drop(m);
     assert_eq!(worlds(&Model::open(file.to_str().unwrap()).unwrap()), plain);
     let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
-fn an_upgrade_to_65_that_fails_leaves_the_old_project_as_it_was() {
+fn an_upgrade_to_67_that_fails_leaves_the_old_project_as_it_was() {
     let (dir, file) = unpack("210half", F210);
     // the step's table cannot be made: the name is taken
     let raw = rusqlite::Connection::open(&file).unwrap();

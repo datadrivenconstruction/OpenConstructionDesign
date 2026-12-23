@@ -741,7 +741,7 @@ pub fn localize(world: &[[f64; 3]], hint: Option<&Xf>) -> (Vec<[f64; 3]>, Xf) {
 
 /// Schema step that introduced shared bodies; a file holding any becomes unreadable for builds
 /// before it (`meta.min_reader`), which would show those meshes empty.
-pub const SHARED_MIN_READER: i64 = 65;
+pub const SHARED_MIN_READER: i64 = 67;
 
 /// Raises the file's `min_reader` to [`SHARED_MIN_READER`] once a mesh row or an undo step holds
 /// a token. Other files keep the build-wide claim (`schema::newer_but_readable`); opening a

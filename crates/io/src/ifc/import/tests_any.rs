@@ -3362,7 +3362,7 @@ fn editing_one_shared_copy_moves_only_that_copy_and_undo_restores_it() {
     }
 }
 
-/// A file with shared bodies names a reader that knows them; builds before step 65 would show
+/// A file with shared bodies names a reader that knows them; builds before step 67 would show
 /// those meshes empty and must refuse the file. A file without any keeps the older claim.
 #[test]
 fn shared_bodies_raise_the_oldest_reader_of_the_file() {
