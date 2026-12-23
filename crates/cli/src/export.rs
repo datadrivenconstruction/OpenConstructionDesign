@@ -772,18 +772,41 @@ mod fit_tests {
         }
     }
 
-    /// A plan too large for the paper at the scale asked for is said, with what would fit.
+    /// A plan too large for the paper at the scale asked for is said, and what is proposed
+    /// does hold it.
     #[test]
     fn a_view_the_frame_cuts_is_named_with_what_fits() {
-        let (mut m, lv) = box_model(30.0, 20.0);
-        let mut tpl = ddc_model::SheetDef::new("A-101", "Plan");
-        tpl.paper = "A3".into();
-        m.add_plan_sheet_set("Plans", &tpl, &[lv], 50.0, (210.0, 160.0)).unwrap();
         let dir = std::env::temp_dir().join(format!("ddc-cli-frame-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let warns = write(&m, Format::Pdf, &dir.join("a.pdf"), true).unwrap();
+        let out = dir.join("a.pdf");
+        let cut = |m: &Model| write(m, Format::Pdf, &out, true).unwrap().into_iter().find(|w| w.contains("cuts it at"));
+        for (w, h) in [(30.0, 20.0), (15.0, 11.0), (9.0, 12.0)] {
+            let (mut m, lv) = box_model(w, h);
+            let mut tpl = ddc_model::SheetDef::new("A-101", "Plan");
+            tpl.paper = "A3".into();
+            m.add_plan_sheet_set("Plans", &tpl, &[lv], 50.0, (210.0, 160.0)).unwrap();
+            let Some(said) = cut(&m) else {
+                assert!(w < 30.0, "a 30 m plan at 1:50 is cut on A3");
+                continue;
+            };
+            let (sheet, def) = export_sheet_list(&m).unwrap().remove(0);
+            let (view, was) = m.viewports(sheet).unwrap().remove(0);
+            for fit in said.rsplit_once("at: ").expect("something fits").1.split(", ") {
+                let (mut s, mut v) = (def.clone(), was.clone());
+                match fit.strip_prefix("1:") {
+                    Some(d) => v.scale = d.parse().unwrap(),
+                    None => s.paper = fit.into(),
+                }
+                m.update_sheet(sheet, &s).unwrap();
+                m.update_viewport(view, &v).unwrap();
+                assert_eq!(cut(&m), None, "{w} x {h} m: proposed {fit} does not hold the plan");
+            }
+        }
+        let (mut m, lv) = box_model(3000.0, 2000.0);
+        m.add_plan_sheet_set("Plans", &ddc_model::SheetDef::new("A-101", "Plan"), &[lv], 50.0, (400.0, 300.0)).unwrap();
+        let said = cut(&m).expect("cut");
+        assert!(said.ends_with("No listed scale or paper holds it"), "{said}");
         let _ = std::fs::remove_dir_all(dir);
-        assert!(warns.iter().any(|w| w.contains("cuts it at 1:50 on A3") && w.ends_with("1:100, A1")), "{warns:?}");
     }
 
     #[test]
@@ -850,9 +873,10 @@ mod unfilled_tests {
     use super::*;
     use ddc_model::{SchedulePlace, SheetDef};
 
-    /// A sheet with an empty table is written, named in the report and is not a success.
+    /// A table with nothing to list is named and the export succeeds; one that cannot be made
+    /// is not a success.
     #[test]
-    fn an_empty_table_is_named_and_is_not_a_success() {
+    fn an_empty_table_is_named_and_an_unknown_one_is_not_a_success() {
         let mut m = Model::open(":memory:").unwrap();
         m.add_level("L1", 0.0).unwrap();
         let sheet = m.add_sheet(&SheetDef::new("A-601", "Doors")).unwrap();
@@ -860,9 +884,13 @@ mod unfilled_tests {
         let dir = std::env::temp_dir().join(format!("ddc-cli-empty-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let warns = write(&m, Format::Pdf, &dir.join("a.pdf"), true).unwrap();
+        assert!(warns.iter().any(|w| w.starts_with("A-601: ")), "{warns:?}");
+        let exit = |w: Vec<String>| crate::exit_of(&[crate::Step::pass("export:pdf", web_time::Instant::now(), None, w)]);
+        assert_eq!(exit(warns), crate::EXIT_OK);
+        m.add_schedule_place(&SchedulePlace { sheet, schedule: "no such table".into(), pos: (20.0, 150.0) }).unwrap();
+        let warns = write(&m, Format::Pdf, &dir.join("a.pdf"), true).unwrap();
         let _ = std::fs::remove_dir_all(dir);
         assert!(warns.iter().any(|w| w.starts_with("incomplete: A-601: ")), "{warns:?}");
-        let step = crate::Step::pass("export:pdf", web_time::Instant::now(), None, warns);
-        assert_eq!(crate::exit_of(&[step]), crate::EXIT_PARTIAL);
+        assert_eq!(exit(warns), crate::EXIT_PARTIAL);
     }
 }
