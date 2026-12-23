@@ -7,13 +7,9 @@ name: speed-bench
 # because a non-blocking run ends green either way. Not blocking until the repository
 # variable SPEED_BENCH_BLOCKING is 'true'. Never part of the gate.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'crates/**'
-      - 'Cargo.lock'
-      - 'tools/speed_bench.py'
-      - '.github/workflows/speed-bench.yml'
+  # not on push: a run holds a machine for up to two hours
+  schedule:
+    - cron: '37 2 * * *'
   workflow_dispatch:
     inputs:
       runs:
