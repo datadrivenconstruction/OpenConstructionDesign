@@ -944,7 +944,7 @@ fn pieces_of(
                         } else {
                             String::new()
                         };
-                        super::note(name, format!("bend radius round({asked}mm) {}: the largest possible is {max}mm{longer}", super::BEND_UNFIT));
+                        super::note(name, format!("bend radius round({asked}mm) {}: the largest possible is {max}mm{longer}", super::super::BEND_UNFIT));
                     }
                     pieces
                 } else {
