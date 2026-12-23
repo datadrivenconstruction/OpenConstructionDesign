@@ -861,7 +861,6 @@ fn note_of(cat: &Catalog, auto: &crate::ai::struct_tools::Auto, walls_only: bool
         }
         None => cat.t("ai.assumed.prelim"),
     };
-    let prelim = if crate::ai::struct_tools::limited(auto) { format!("{prelim} {}", cat.t("ai.assumed.limits")) } else { prelim };
     if parts.is_empty() {
         prelim
     } else {
