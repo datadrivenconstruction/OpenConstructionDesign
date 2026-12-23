@@ -2158,6 +2158,13 @@ impl Model {
     }
 
     pub(crate) fn build_component(&self, id: i64, lod: Lod) -> Result<(Family, Resolved, Built), Error> {
+        let (f, r) = self.resolve_component(id)?;
+        let (b, _) = f.build_lenient_shown(&r, lod).map_err(fam_err)?;
+        Ok((f, r, b))
+    }
+
+    /// The family of instance `id` and its parameter values, without building geometry.
+    pub(crate) fn resolve_component(&self, id: i64) -> Result<(Family, Resolved), Error> {
         let (ctype, vals): (i64, String) = self
             .db
             .query_row(concat!("SELECT ctype, ", "(comp.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=comp.host_wall), ''))", " FROM comp WHERE id=?1"), [id], |r| {
@@ -2169,8 +2176,7 @@ impl Model {
         let (f, tv) = cache.ctype(&self.db, ctype)?;
         let iv = f.assignments(&vals).map_err(fam_err)?;
         let r = f.resolve(&tv, &iv).map_err(fam_err)?;
-        let (b, _) = f.build_lenient_shown(&r, lod).map_err(fam_err)?;
-        Ok(((*f).clone(), r, b))
+        Ok(((*f).clone(), r))
     }
 }
 

@@ -424,6 +424,13 @@ impl Model {
         Ok(Some(Arc::new(Shape { family, resolved, motion, built, bodies, joints })))
     }
 
+    /// The joints of instance `id` where the family is drawn, not where a person left the part.
+    fn motion_of(&self, id: i64) -> Result<Motion, Error> {
+        let (family, mut resolved) = self.resolve_component(id)?;
+        resolved.nums.retain(|k, _| !k.starts_with(KEY));
+        family.motion(&resolved).map_err(|e| Error::Invalid(e.to_string()))
+    }
+
     /// The moving parts a clash result says nothing about beyond the drawn position, by id.
     /// `path_run`: the result is the path check's own, so only the unbounded ones are missing.
     pub fn swing_unchecked(&self, path_run: bool) -> Result<Vec<Unchecked>, Error> {
@@ -446,13 +453,14 @@ impl Model {
             let state = match seen.get(&(ctype, vals.clone())) {
                 Some(&s) => s,
                 None => {
-                    // a part that cannot be built is not checked either
-                    let s = match self.shape_of(id) {
-                        Ok(shape) => shape.and_then(|s| {
-                            let w = ways(&s.motion);
-                            let unbounded = w.iter().any(|&(k, end)| !Path::new(&s.motion, Rigid::ID, k, end).checkable());
+                    // values and joints only, no geometry: the interface thread asks this
+                    let s = match self.motion_of(id) {
+                        Ok(motion) => {
+                            let w = ways(&motion);
+                            let unbounded = w.iter().any(|&(k, end)| !Path::new(&motion, Rigid::ID, k, end).checkable());
                             (!w.is_empty()).then_some(unbounded)
-                        }),
+                        }
+                        // a part whose values do not resolve is not checked either
                         Err(_) => Some(false),
                     };
                     seen.insert((ctype, vals), s);
