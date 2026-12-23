@@ -797,3 +797,79 @@ fn the_first_pick_is_marked_and_the_next_one_asked_for() {
     r.click([6.0, 4.0 - t, h]);
     assert_eq!(r.shapes.iter().map(|s| rings(&s.shape)).sum::<usize>(), 0);
 }
+
+/// Points on a section face are picked by clicking: its corners, the joint between two layers
+/// and any place inside it, all on the cut plane.
+#[test]
+fn a_cut_wall_is_measured_by_clicking_on_its_cut_face() {
+    use super::snap::SnapKind;
+    const Z: f32 = 1.2;
+    let cut_wall = || {
+        let mut r = Rig::new(&[((0.0, 0.0), (6.0, 0.0))], Mode::Distance);
+        let layer = |material: &str, thickness| ddc_model::LayerSpec {
+            material: material.into(),
+            thickness,
+        };
+        let layers = [layer("brick", 0.4), layer("insulation", 0.2)];
+        let wt = r.ed.model.add_wall_type("W cut", &layers).unwrap();
+        r.ed.model.sql().execute("UPDATE wall SET wtype=?1", [wt]).unwrap();
+        r.ed.reload().unwrap();
+        r.view.camera.target = Vec3::new(3.0, 0.0, Z);
+        r.view.camera.distance = 8.0;
+        r.compose();
+        let budget = ddc_render::caps::Budget { deadline: None, cancel: None };
+        let plane = ddc_render::caps::Plane::axis(2, Z);
+        let fills: Vec<_> = r
+            .scene
+            .meshes
+            .iter()
+            .enumerate()
+            .filter_map(|(i, m)| {
+                let tag = ddc_render::style::TAG_CAP;
+                let cap = ddc_render::caps::plane_cap(m, &plane, tag, 1e-3, &budget).ok()?.0?;
+                Some((i, std::sync::Arc::new(cap)))
+            })
+            .collect();
+        let mut ys: Vec<f64> = fills
+            .iter()
+            .flat_map(|f| f.1.positions.iter().map(|p| (f64::from(p[1]) * 1e4).round() / 1e4))
+            .collect();
+        ys.sort_by(f64::total_cmp);
+        ys.dedup();
+        assert_eq!(ys.len(), 3, "two layers: {ys:?}");
+        let cats = crate::view3d::scene::categories(&r.ed, &r.scene);
+        r.scene = crate::view3d::scene::build(&r.scene, &cats, &|_| false, &fills);
+        r.view.section_box = Some(ddc_render::Aabb {
+            min: Vec3::splat(-100.0),
+            max: Vec3::new(100.0, 100.0, Z),
+        });
+        r.frame(vec![]);
+        (r, ys)
+    };
+    // y of the two faces of the wall and of the joint
+    let ys = cut_wall().1;
+    let (lo, joint, hi) = (ys[0], ys[1], ys[2]);
+    let thick = if joint - lo > hi - joint { (lo + joint) / 2.0 } else { (joint + hi) / 2.0 };
+    let z = f64::from(Z);
+    for (a, b, kind, want) in [
+        // corner to corner: the whole wall, then one layer
+        ([0.0, lo, z], [0.0, hi, z], SnapKind::Vertex, hi - lo),
+        ([0.0, lo, z], [0.0, joint, z], SnapKind::Vertex, joint - lo),
+        // face to face through the cut, and from a face to the joint
+        ([3.0, lo, z], [3.0, hi, z], SnapKind::Mid, hi - lo),
+        ([3.0, joint, z], [3.0, hi, z], SnapKind::Mid, hi - joint),
+        // two places inside the cut face
+        ([2.0, thick, z], [4.0, thick, z], SnapKind::Face, 2.0),
+    ] {
+        let mut r = cut_wall().0;
+        for p in [a, b] {
+            r.hover(p);
+            let s = r.view.e3.snap.expect("a snap on the cut face");
+            assert_eq!(s.kind, kind, "{p:?}");
+            assert!((s.p.z - Z).abs() < 1e-3, "on the cut plane: {s:?}");
+            r.click(p);
+        }
+        let got = value(r.saved().last().expect("saved"));
+        assert!((got - want).abs() < 0.02, "{a:?} {b:?}: {got} vs {want}");
+    }
+}
