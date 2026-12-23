@@ -384,8 +384,10 @@ fn cat_of(tbl: &str) -> Result<Cat, String> {
         "opening" => Ok(Cat::Opening),
         "room" => Ok(Cat::Room),
         "roof" => Ok(Cat::Roof),
+        "comp" => Ok(Cat::Component),
+        "mep_run" => Ok(Cat::MepRun),
         t => Err(format!(
-            "recipe links a {t} row; only solids, masses, grid structures, walls, openings, rooms and roofs rerun"
+            "recipe links a {t} row; only solids, masses, grid structures, walls, openings, rooms, roofs, family instances and runs rerun"
         )),
     }
 }
@@ -437,8 +439,12 @@ pub fn rerun_item(
         })
         .collect::<Result<Vec<_>, String>>()?;
     let mh = ed.model.recipe_held(id).map_err(|e| e.to_string())?;
+    let mut edited: std::collections::BTreeSet<String> =
+        if overwrite_edited { Default::default() } else { mh.edited.into_iter().collect() };
+    // never overwritten: it would break what the person connected
+    edited.extend(mh.connected);
     let held = ddc_script::Held {
-        edited: if overwrite_edited { Default::default() } else { mh.edited.into_iter().collect() },
+        edited,
         removed: mh.removed.into_iter().collect(),
         hosting: mh.hosting.into_iter().collect(),
     };
@@ -466,7 +472,7 @@ pub fn rerun_item(
         params_json: new_params.to_string(),
         hash: new.hash.clone(),
         slots,
-        refit: plan.reshaped.clone(),
+        refit: plan.reshaped.iter().chain(&plan.refit).cloned().collect(),
     };
     Ok((item, plan, new))
 }
@@ -529,7 +535,7 @@ pub fn rerun_recipe(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
         o.put("held", &held);
         o.put(
             "held_note",
-            &json!("edited or deleted by the person since the recipe built them: left as they are; tell the person"),
+            &json!("edited or deleted by the person since the recipe built them, or connected to what they drew: left as they are; tell the person"),
         );
     }
     o.put("params", &params_out(&new));
@@ -565,6 +571,8 @@ pub fn parts_of(
                     Cat::Door | Cat::Window | Cat::Opening => "opening",
                     Cat::Room => "room",
                     Cat::Roof => "roof",
+                    Cat::Component => "comp",
+                    Cat::MepRun => "mep_run",
                     _ => "solid",
                 }
                 .to_string(),

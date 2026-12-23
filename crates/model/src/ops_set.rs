@@ -150,6 +150,14 @@ pub(super) fn set_fields(m: &mut Model, run: &mut Run, t: &Targets, fields: &[Fi
     if fields.is_empty() {
         return Err(bad_value("`set` without fields"));
     }
+    if let [f] = fields {
+        if f.name == "definition" {
+            for (cat, id) in targets(m, run, t)? {
+                super::ops_create::redefine(m, run, cat, id, &f.value.v)?;
+            }
+            return Ok(());
+        }
+    }
     let din = din277_fields(m, fields)?;
     let fields: &[Field] = din.as_deref().unwrap_or(fields);
     let defs = m.params()?;

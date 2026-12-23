@@ -12,8 +12,8 @@ use std::sync::Arc;
 use web_time::Instant;
 
 use ddc_model::{Model, Recipe, RecipePart};
-use ddc_ops::{Cat, Envelope, Group, NewEl, Op, Ref, Targets};
-use ddc_script::{ErrorKind, GeoScript, Held, Link, PartOut, RerunPlan, RunOpts, Sandbox, ScriptError, ScriptRun, World, EXTRA_KEY};
+use ddc_ops::{Cat, Envelope, Group, Op, Ref, Targets};
+use ddc_script::{ErrorKind, GeoScript, Held, Link, PartOut, RerunPlan, RunOpts, Sandbox, ScriptError, ScriptRun, World, EXTRA_KEY, unlinked};
 use serde_json::{json, Value};
 
 use crate::export::{self, Format};
@@ -216,12 +216,14 @@ fn table_of(cat: Cat) -> Option<&'static str> {
         Cat::Door | Cat::Window | Cat::Opening => Some("opening"),
         Cat::Room => Some("room"),
         Cat::Roof => Some("roof"),
+        Cat::Component => Some("comp"),
+        Cat::MepRun => Some("mep_run"),
         _ => None,
     }
 }
 
 fn cat_of(tbl: &str) -> Result<Cat, String> {
-    [Cat::Solid, Cat::Mass, Cat::Gridshell, Cat::Beam, Cat::Brace, Cat::Topography, Cat::Wall, Cat::Opening, Cat::Room, Cat::Roof]
+    [Cat::Solid, Cat::Mass, Cat::Gridshell, Cat::Beam, Cat::Brace, Cat::Topography, Cat::Wall, Cat::Opening, Cat::Room, Cat::Roof, Cat::Component, Cat::MepRun]
         .into_iter()
         .find(|c| table_of(*c) == Some(tbl))
         .ok_or_else(|| format!("recipe links an unknown table {tbl}"))
@@ -338,7 +340,7 @@ impl Ctx<'_> {
         };
         let mine = model.recipe_held(rec.id).map_err(|e| e.to_string())?;
         let held = Held {
-            edited: mine.edited.into_iter().collect(),
+            edited: mine.edited.into_iter().chain(mine.connected).collect(),
             removed: mine.removed.into_iter().collect(),
             hosting: mine.hosting.into_iter().collect(),
         };
@@ -349,20 +351,35 @@ impl Ctx<'_> {
             o.reports.push(r);
             return Ok(None);
         }
-        if creates_unlinked(&run) || self.old_run(&rec, &world).is_some_and(|old| creates_unlinked(&old)) {
+        let links = model.recipe_parts(rec.id).map_err(|e| e.to_string())?;
+        let typed = links
+            .iter()
+            .map(|p| Ok(Link { key: p.key.clone(), cat: cat_of(&p.tbl)?, id: p.el }))
+            .collect::<Result<Vec<_>, String>>()?;
+        let old = self.old_run(&rec, &world);
+        if unlinked(old.as_ref().unwrap_or(&run), &typed, &held) {
             return Err(format!(
-                "{}: it makes families or pipes, which are not linked to the script, \
-                 so building it again would double them; use --append to add a new copy",
+                "{}: its walls, doors or other elements were saved before they could be linked to the script, so \
+                 building it again would double them; add a new copy with --append, then delete the old elements",
                 file.display()
             ));
         }
-        let links = model.recipe_parts(rec.id).map_err(|e| e.to_string())?;
-        let in_place = if self.a.force { None } else { self.in_place(&rec, &run, &links, &held, &world) };
-        let change = match in_place {
-            Some(plan) => Change::Rerun(plan),
-            None => Change::Rebuild {
-                gone: links.into_iter().filter(|p| !held.edited.contains(&p.key) && !held.hosting.contains(&p.key)).collect(),
-            },
+        // building elements are only ever changed in place: a rebuild would lose what hangs on them
+        let elements = typed.iter().any(|l| is_element(l.cat));
+        let change = if elements {
+            let old = old.ok_or_else(|| {
+                format!("{}: the stored script no longer runs, so its elements cannot be compared; use --append", file.display())
+            })?;
+            Change::Rerun(ddc_script::rerun_envelope(&old, &run, &typed, &held, old.env.actor.clone(), &rec.name)?)
+        } else {
+            match old.filter(|o| !self.a.force && o.hash == rec.hash).and_then(|o| {
+                ddc_script::rerun_envelope(&o, &run, &typed, &held, o.env.actor.clone(), &rec.name).ok()
+            }) {
+                Some(plan) => Change::Rerun(plan),
+                None => Change::Rebuild {
+                    gone: links.into_iter().filter(|p| !held.edited.contains(&p.key)).collect(),
+                },
+            }
         };
         Ok(Some(Draft { run, change, recipe: Some(rec), params, held }))
     }
@@ -375,35 +392,10 @@ impl Ctx<'_> {
         opts.shared_params = true;
         guarded(|| Sandbox.run(&rec.script, &opts).map_err(|e| e.to_string())).ok()
     }
-
-    /// The edits that turn the recipe's elements into the new ones, when the stored script still
-    /// builds what it built (else there is nothing to compare with).
-    fn in_place(
-        &self,
-        rec: &Recipe,
-        new: &ScriptRun,
-        links: &[RecipePart],
-        held: &Held,
-        world: &Option<Arc<World>>,
-    ) -> Option<RerunPlan> {
-        let old = self.old_run(rec, world)?;
-        if old.hash != rec.hash {
-            return None;
-        }
-        let links = links
-            .iter()
-            .map(|p| Ok(Link { key: p.key.clone(), cat: cat_of(&p.tbl)?, id: p.el }))
-            .collect::<Result<Vec<_>, String>>()
-            .ok()?;
-        ddc_script::rerun_envelope(&old, new, &links, held, old.env.actor.clone(), &rec.name).ok()
-    }
 }
 
-/// Whether the run makes elements a recipe cannot link to (families, pipes).
-fn creates_unlinked(run: &ScriptRun) -> bool {
-    run.env.groups.iter().flat_map(|g| &g.ops).any(|op| {
-        matches!(op, Op::Create { el, .. } if !matches!(el, NewEl::Wall { .. } | NewEl::Door { .. } | NewEl::Window { .. } | NewEl::Room { .. } | NewEl::Roof { .. }))
-    })
+fn is_element(cat: Cat) -> bool {
+    matches!(cat, Cat::Wall | Cat::Opening | Cat::Room | Cat::Roof | Cat::Component | Cat::MepRun)
 }
 
 /// The new run's envelope with the recipe's old rows deleted first.
@@ -458,7 +450,8 @@ fn apply(
         match (&d.change, &d.recipe) {
             (Change::Rerun(plan), Some(rec)) => {
                 let added = links_of(&plan.created, &receipt.created, &[]);
-                m.recipe_update(rec.id, &d.params, &d.run.hash, version, &plan.deleted, &added, &plan.reshaped)?;
+                let refit: Vec<String> = plan.reshaped.iter().chain(&plan.refit).cloned().collect();
+                m.recipe_update(rec.id, &d.params, &d.run.hash, version, &plan.deleted, &added, &refit)?;
                 m.recipe_set_script(rec.id, text)?;
                 report.status = Status::Replaced;
                 report.created = plan.created.len() - plan.replaced.len();

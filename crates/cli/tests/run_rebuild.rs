@@ -4,7 +4,7 @@
 
 use std::process::Command;
 
-use ddc_model::{Model, OpeningSpec, Target};
+use ddc_model::{Model, OpeningSpec, SystemKind, Target};
 
 const SCRIPT: &str = "local n = param('n', 3)
 local h = param('h', 3)
@@ -74,4 +74,115 @@ fn a_rerun_of_walls_and_doors_keeps_ids_and_hand_changes() {
     assert_eq!(last.0.iter().map(|w| w.0).collect::<Vec<_>>(), [moved, hosting], "a wall with their door is not deleted");
     assert_eq!(last.1.len(), 2, "the script's second door goes, theirs stays: {last:?}");
     let _ = std::fs::remove_dir_all(&d);
+}
+
+/// Runs `script` with `--param`s into `out`; the exit status and everything printed.
+fn ddc(dir: &str, name: &str, script: &str, args: &[&str]) -> (bool, String) {
+    let d = std::env::temp_dir().join(format!("ddc-run-rebuild-{}-{dir}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let lua = d.join(name);
+    std::fs::write(&lua, script).unwrap();
+    let out = d.join("m.ddc");
+    let mut c = Command::new(env!("CARGO_BIN_EXE_ddc"));
+    c.args(["run", "--new", lua.to_str().unwrap(), "--out", out.to_str().unwrap(), "--update", "--quiet"]);
+    for a in args {
+        match a.starts_with("--") {
+            true => c.arg(a),
+            false => c.args(["--param", a]),
+        };
+    }
+    let o = c.output().unwrap();
+    (o.status.success(), format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)))
+}
+
+fn file(dir: &str) -> String {
+    let d = std::env::temp_dir().join(format!("ddc-run-rebuild-{}-{dir}", std::process::id()));
+    d.join("m.ddc").to_str().unwrap().to_string()
+}
+
+fn ids(file: &str, table: &str) -> Vec<i64> {
+    let m = Model::open(file).unwrap();
+    let mut st = m.sql().prepare(&format!("SELECT id FROM {table} ORDER BY id")).unwrap();
+    st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+}
+
+#[test]
+fn a_wall_made_shorter_moves_its_door_with_it_and_force_makes_nothing_twice() {
+    const S: &str = "local l = param('l', 6)
+local w = wall{a = vec3(0, 0, 0), b = vec3(l, 0, 0), height = 3}
+door{wall = w, at = l - 1}
+";
+    let (ok, log) = ddc("short", "s.lua", S, &["l=6"]);
+    assert!(ok, "{log}");
+    let f = file("short");
+    let was = (ids(&f, "wall"), ids(&f, "opening"));
+    for l in ["l=4", "l=8"] {
+        let (ok, log) = ddc("short", "s.lua", S, &[l]);
+        assert!(ok, "{l}: {log}");
+        assert_eq!((ids(&f, "wall"), ids(&f, "opening")), was, "{l}");
+    }
+    Model::open(&f)
+        .unwrap()
+        .add_opening(was.0[0], &OpeningSpec { along: 1.0, width: 0.8, sill: 0.0, height: 2.0, kind: "door".into() })
+        .unwrap();
+    let (ok, log) = ddc("short", "s.lua", S, &["l=8", "--force"]);
+    assert!(ok, "{log}");
+    assert_eq!((ids(&f, "wall"), ids(&f, "opening").len()), (was.0, 2), "no second wall, both doors");
+}
+
+#[test]
+fn a_recipe_without_element_links_is_refused_with_the_way_out() {
+    const S: &str = "local h = param('h', 3)\nwall{a = vec3(0, 0, 0), b = vec3(6, 0, 0), height = h}\n";
+    let (ok, log) = ddc("legacy", "s.lua", S, &["h=3"]);
+    assert!(ok, "{log}");
+    let f = file("legacy");
+    Model::open(&f).unwrap().sql().execute("DELETE FROM recipe_part", []).unwrap();
+    for args in [&["h=4"][..], &["h=4", "--force"]] {
+        let (ok, log) = ddc("legacy", "s.lua", S, args);
+        assert!(!ok && log.contains("--append"), "{log}");
+        assert_eq!(ids(&f, "wall").len(), 1, "{log}");
+    }
+}
+
+#[test]
+fn a_roof_a_table_and_a_pipe_keep_their_ids_and_a_connected_pipe_stays() {
+    const S: &str = "local x = param('x', 4)
+wall{a = vec3(0, -5, 0), b = vec3(x, -5, 0), height = 3}
+if param('on', 0) == 1 then
+  roof{outline = {vec3(0, 0, 3), vec3(x, 0, 3), vec3(x, 4, 3), vec3(0, 4, 3)}, slope = deg(30)}
+  place_family{family = 'Table', at = vec3(x, 1, 0)}
+  pipe{system = 'Test water', path = {vec3(0, 2, 1), vec3(x, 2, 1)}, size = 0.02}
+end
+";
+    let (ok, log) = ddc("mixed", "s.lua", S, &["x=4", "on=0"]);
+    assert!(ok, "{log}");
+    let f = file("mixed");
+    {
+        let mut m = Model::open(&f).unwrap();
+        m.load_library_family("Table").unwrap();
+        m.add_mep_system("Test water", SystemKind::ColdWater).unwrap();
+    }
+    let (ok, log) = ddc("mixed", "s.lua", S, &["x=4", "on=1"]);
+    assert!(ok, "{log}");
+    let all = |f: &str| (ids(f, "roof"), ids(f, "comp"), ids(f, "mep_run"));
+    let was = all(&f);
+    assert_eq!((was.0.len(), was.1.len(), was.2.len()), (1, 1, 1), "{log}");
+    let end = |f: &str| Model::open(f).unwrap().mep_run(was.2[0]).unwrap().points[1].0;
+
+    let (ok, log) = ddc("mixed", "s.lua", S, &["x=5", "on=1"]);
+    assert!(ok, "{log}");
+    assert_eq!(all(&f), was, "{log}");
+    assert_eq!(end(&f), 5.0);
+
+    // the person draws on from the end of the pipe: it is not moved away from their run
+    {
+        let mut m = Model::open(&f).unwrap();
+        let mut own = m.mep_run(was.2[0]).unwrap();
+        own.points = vec![(5.0, 2.0, 1.0), (5.0, 6.0, 1.0)];
+        m.add_mep_run(&own).unwrap();
+    }
+    let (ok, log) = ddc("mixed", "s.lua", S, &["x=7", "on=1"]);
+    assert!(ok, "{log}");
+    assert_eq!(end(&f), 5.0, "{log}");
+    assert_eq!(ids(&f, "mep_run").len(), 2, "{log}");
 }

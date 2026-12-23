@@ -24,11 +24,12 @@ CREATE TABLE IF NOT EXISTS solid_comp(solid INTEGER PRIMARY KEY, comp INTEGER NO
 ";
 
 /// Tables a recipe may create rows in.
-pub const PART_TABLES: [&str; 10] =
-    ["solid", "mass", "gridshell", "beam", "brace", "toposolid", "wall", "opening", "room", "roof"];
+pub const PART_TABLES: [&str; 12] = [
+    "solid", "mass", "gridshell", "beam", "brace", "toposolid", "wall", "opening", "room", "roof", "comp", "mep_run",
+];
 
 /// Tables whose delete leaves no tombstone: a missing row says the part was deleted.
-const NO_TOMBSTONE: [&str; 6] = ["beam", "brace", "wall", "opening", "room", "roof"];
+const NO_TOMBSTONE: [&str; 8] = ["beam", "brace", "wall", "opening", "room", "roof", "comp", "mep_run"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Recipe {
@@ -56,6 +57,9 @@ pub struct RecipeHeld {
     pub removed: Vec<String>,
     /// Walls with an opening or family on them that is not an untouched part of this recipe.
     pub hosting: Vec<String>,
+    /// Runs and family instances that meet a run or connector the recipe did not make: moving or
+    /// removing them would break that connection.
+    pub connected: Vec<String>,
 }
 
 /// Separates the instance key of a recipe from a part key in an element key.
@@ -438,6 +442,7 @@ impl Model {
         }
         held.removed.sort();
         held.hosting = self.recipe_hosting(id, &held.edited)?;
+        held.connected = self.recipe_connected(id, &held.edited)?;
         Ok(held)
     }
 
@@ -445,6 +450,8 @@ impl Model {
         let parts = self.recipe_parts(id)?;
         let own: std::collections::HashSet<i64> =
             parts.iter().filter(|p| p.tbl == "opening" && !edited.contains(&p.key)).map(|p| p.el).collect();
+        let families: std::collections::HashSet<i64> =
+            parts.iter().filter(|p| p.tbl == "comp" && !edited.contains(&p.key)).map(|p| p.el).collect();
         let mut out = vec![];
         for p in parts.iter().filter(|p| p.tbl == "wall") {
             let openings: Vec<i64> = self
@@ -452,12 +459,48 @@ impl Model {
                 .prepare_cached("SELECT id FROM opening WHERE wall=?1")?
                 .query_map([p.el], |r| r.get(0))?
                 .collect::<rusqlite::Result<_>>()?;
-            let family = table_exists(&self.db, "comp")?
-                && self.db.prepare_cached("SELECT 1 FROM comp WHERE host_wall=?1")?.exists([p.el])?;
-            if family || openings.iter().any(|o| !own.contains(o)) {
+            let hosted: Vec<i64> = self
+                .db
+                .prepare_cached("SELECT id FROM comp WHERE host_wall=?1")?
+                .query_map([p.el], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            if hosted.iter().any(|c| !families.contains(c)) || openings.iter().any(|o| !own.contains(o)) {
                 out.push(p.key.clone());
             }
         }
+        Ok(out)
+    }
+
+    fn recipe_connected(&self, id: i64, edited: &[String]) -> Result<Vec<String>, Error> {
+        /// Ends meet within a millimetre.
+        const MEET: f64 = 1e-3;
+        let parts = self.recipe_parts(id)?;
+        if !parts.iter().any(|p| p.tbl == "mep_run" || p.tbl == "comp") {
+            return Ok(vec![]);
+        }
+        let own = |tbl: &str, el: i64| parts.iter().find(|p| p.tbl == tbl && p.el == el && !edited.contains(&p.key));
+        let (mut mine, mut others) = (vec![], vec![]);
+        for run in self.mep_runs(None)? {
+            let points = self.mep_run(run)?.points;
+            for at in [points.first(), points.last()].into_iter().flatten() {
+                match own("mep_run", run) {
+                    Some(p) => mine.push((p.key.clone(), *at)),
+                    None => others.push(*at),
+                }
+            }
+        }
+        for port in self.component_ports(None)? {
+            match own("comp", port.comp) {
+                Some(p) => mine.push((p.key.clone(), port.at)),
+                None => others.push(port.at),
+            }
+        }
+        let meets = |a: (f64, f64, f64)| {
+            others.iter().any(|b: &(f64, f64, f64)| (a.0 - b.0).abs() < MEET && (a.1 - b.1).abs() < MEET && (a.2 - b.2).abs() < MEET)
+        };
+        let mut out: Vec<String> = mine.into_iter().filter(|m| meets(m.1)).map(|m| m.0).collect();
+        out.sort();
+        out.dedup();
         Ok(out)
     }
 

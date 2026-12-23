@@ -54,6 +54,8 @@ pub struct RerunPlan {
     pub held_edited: Vec<String>,
     /// Deleted parts the new params still build, not made again.
     pub held_removed: Vec<String>,
+    /// Unchanged elements whose print is taken anew.
+    pub refit: Vec<String>,
 }
 
 /// All ops in slot order, listed once: a lookup per part must not walk them again.
@@ -274,23 +276,59 @@ fn split(el: &NewEl) -> (Vec<Field>, Option<Ref>, NewEl) {
 
 /// The edits that change element `old` into `new` without making it again, `None` when only a
 /// new element can. Both are keyed (`keyed`).
-fn patch(old: &Op, new: &Op, target: &Ref) -> Option<Vec<Op>> {
-    let (Op::Create { el: a, .. }, Op::Create { el: b, .. }) = (old, new) else { return None };
+fn patch(old: &Op, new: &Op, made: &Op, target: &Ref) -> Option<Vec<Op>> {
+    let (Op::Create { el: a, .. }, Op::Create { el: b, .. }, Op::Create { el: whole, .. }) = (old, new, made) else {
+        return None;
+    };
+    let to = || Targets::Refs { refs: vec![target.clone()] };
+    if std::mem::discriminant(a) == std::mem::discriminant(b)
+        && matches!(b, NewEl::Roof { .. } | NewEl::Component { .. } | NewEl::MepRun { .. })
+    {
+        let v = serde_json::to_value(whole).ok()?;
+        let field = Field::new("definition", OpValue { v, unit: None });
+        return Some(if a == b { vec![] } else { vec![Op::Set { target: to(), fields: vec![field] }] });
+    }
     let (fa, ta, ra) = split(a);
     let (fb, tb, rb) = split(b);
-    if ra != rb || (ta.is_some() && tb.is_none()) {
+    // a value the new run no longer gives cannot be unset in place
+    if ra != rb || (ta.is_some() && tb.is_none()) || fa.iter().any(|f| !fb.iter().any(|g| g.name == f.name)) {
         return None;
     }
-    let target = || Targets::Refs { refs: vec![target.clone()] };
     let mut ops = vec![];
     let fields: Vec<Field> = fb.into_iter().filter(|f| !fa.contains(f)).collect();
     if !fields.is_empty() {
-        ops.push(Op::Set { target: target(), fields });
+        ops.push(Op::Set { target: to(), fields });
     }
-    if let Some(to) = tb.filter(|t| ta.as_ref() != Some(t)) {
-        ops.push(Op::SetType { target: target(), to });
+    if let Some(ty) = tb.filter(|t| ta.as_ref() != Some(t)) {
+        ops.push(Op::SetType { target: to(), to: ty });
     }
     Some(ops)
+}
+
+/// Whether a new opening still fits the wall as `old` built it.
+fn fits(wall: &Op, opening: &Op) -> bool {
+    const EPS: f64 = 1e-6;
+    let (Op::Create { el: NewEl::Wall { a, b, height, .. }, .. }, Op::Create { el, .. }) = (wall, opening) else {
+        return false;
+    };
+    let (Place::At { p: a }, Place::At { p: b }) = (a, b) else { return false };
+    let (a, b) = (a.to_m(), b.to_m());
+    let (along, sill, fields) = match el {
+        NewEl::Door { at: Place::OnHost { along, .. }, fields, .. } => (along.to_m(), 0.0, fields),
+        NewEl::Window { at: Place::OnHost { along, .. }, sill, fields, .. } => (along.to_m(), sill.to_m(), fields),
+        _ => return false,
+    };
+    let get = |n: &str| fields.iter().find(|f| f.name == n).and_then(|f| f.value.v.as_f64());
+    let (Some(w), Some(h)) = (get("width"), get("height")) else { return false };
+    let sill = get("sill").unwrap_or(sill);
+    along - w / 2.0 >= -EPS && along + w / 2.0 <= (b[0] - a[0]).hypot(b[1] - a[1]) + EPS && sill + h <= height.to_m() + EPS
+}
+
+/// Whether the elements of `run` were stored without links: the recipe is older than they are.
+pub fn unlinked(run: &ScriptRun, links: &[Link], held: &Held) -> bool {
+    let ops = ops_of(run);
+    let mut made = run.parts.iter().filter(|p| matches!(ops.get(p.slot as usize), Some(Op::Create { .. }))).peekable();
+    made.peek().is_some() && made.all(|p| !links.iter().any(|l| l.key == p.key) && !held.removed.contains(&p.key))
 }
 
 /// Edits turning the elements made by `old` (linked as `links`) into what `new` makes.
@@ -325,8 +363,10 @@ pub fn rerun_envelope(
         deleted: vec![],
         held_edited: vec![],
         held_removed: vec![],
+        refit: vec![],
     };
     let (mut ops, mut gone) = (vec![], vec![]);
+    let mut early: Vec<Op> = vec![];
     let mut slot = 0u32;
     let mut create = |ops: &mut Vec<Op>, op: &Op, key: &str, plan: &mut RerunPlan| {
         ops.push(with_slot(op, slot));
@@ -361,14 +401,10 @@ pub fn rerun_envelope(
         let (ops, keys) = (ops_of(r), r.parts.iter().map(|p| (p.slot, p.key.as_str())).collect());
         ops.iter().filter(|o| matches!(o, Op::Create { .. })).map(|o| keyed(o, &keys)).collect()
     };
-    let unlinked = old.parts.iter().any(|p| matches!(old_ops.get(p.slot as usize), Some(Op::Create { .. })))
-        && old.parts.iter().all(|p| {
-            !matches!(old_ops.get(p.slot as usize), Some(Op::Create { .. }))
-                || (!link.contains_key(p.key.as_str()) && !held.removed.contains(&p.key))
-        });
-    if unlinked && made(old) != made(new) {
-        return Err("the walls or other elements of this recipe are not linked to it and the new params change them: \
-                    run the script as a new recipe instead"
+    let legacy = unlinked(old, links, held);
+    if legacy && made(old) != made(new) {
+        return Err("this recipe was saved before its walls, doors and other elements were linked to it, so a rerun \
+                    cannot change them: run the script again as a new recipe (run_script), then delete the old elements"
             .into());
     }
     // where each element of the new run stands: kept (its id) or made here (its slot)
@@ -376,7 +412,7 @@ pub fn rerun_envelope(
     for p in &new.parts {
         let op = *new_ops.get(p.slot as usize).ok_or("internal: part without op")?;
         if matches!(op, Op::Create { .. }) {
-            if unlinked {
+            if legacy {
                 continue;
             }
             let to = |s: u32| serde_json::to_value(bound.get(&s)?).ok();
@@ -390,16 +426,30 @@ pub fn rerun_envelope(
                 let was = old_op.get(p.key.as_str()).and_then(|o| keyed(o, &old_keys));
                 let now = keyed(op, &new_keys);
                 let edits = match (&was, &now) {
-                    (Some(a), Some(b)) if !rehosted => patch(a, b, t),
+                    (Some(a), Some(b)) if !rehosted => made.as_ref().and_then(|m| patch(a, b, m, t)),
                     _ => None,
                 };
                 let same = !rehosted && was.is_some() && was == now;
                 if same {
                     plan.kept += 1;
+                    // a print taken anew: the rerun itself may move it (a wall under a changed roof)
+                    if !held.edited.contains(&p.key) {
+                        plan.refit.push(p.key.clone());
+                    }
                 } else if held.edited.contains(&p.key) || (edits.is_none() && held.hosting.contains(&p.key)) {
                     plan.held_edited.push(p.key.clone());
                 } else if let Some(edits) = edits {
-                    ops.extend(edits);
+                    let wall = match op {
+                        Op::Create { el: NewEl::Door { host: Ref::New { slot }, .. } | NewEl::Window { host: Ref::New { slot }, .. }, .. } => {
+                            new_keys.get(slot).and_then(|k| old_op.get(k))
+                        }
+                        _ => None,
+                    };
+                    if wall.is_some_and(|w| fits(w, op)) {
+                        early.extend(edits);
+                    } else {
+                        ops.extend(edits);
+                    }
                     plan.reshaped.push(p.key.clone());
                 } else {
                     let made = made.ok_or_else(|| format!("part `{}`: its host was deleted", p.key))?;
@@ -469,6 +519,7 @@ pub fn rerun_envelope(
             plan.deleted.push(l.key.clone());
         }
     }
+    ops.splice(0..0, early);
     if !gone.is_empty() {
         // deletes first: a replaced part's new row never meets its old one
         ops.insert(

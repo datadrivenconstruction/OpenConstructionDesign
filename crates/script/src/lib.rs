@@ -61,7 +61,7 @@ use sha2::{Digest, Sha256};
 #[cfg(feature = "lua")]
 pub use blocks::{ifc_of, PartKind, ROLE_IFC};
 pub use source::decode_source;
-pub use rerun::{rerun_envelope, Held, Link, RerunPlan, EXTRA_KEY};
+pub use rerun::{rerun_envelope, unlinked, Held, Link, RerunPlan, EXTRA_KEY};
 pub use units::{parse_angle, parse_len};
 
 /// Standard library version; stored with each recipe so a later build knows what ran.
