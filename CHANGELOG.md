@@ -7,6 +7,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ### Structural sizing: sizes grow when it runs again
 
+- A column at a slab corner that points to +x and +y, on the corner or just outside it, could be left out of the slab load: it, its footing and its bars came out for its own weight only, and its neighbours too large. All sides now count the same. Run `size_members`, `size_foundations` and `reinforce_members` again on models sized with 2.1.0 or older.
 - `size_members` and `size_foundations` now give larger sections and deeper footings than before for the same model: each member carries the weight of the section it gets, timber is taken more cautiously, a steel beam without a slab on it is checked for lateral buckling, pads, combined footings (along and across) and pile caps are deepened until a simple shear and punching check passes, and a round concrete column gets the steel of its round area. A footing that would pass 2.5 m is refused with the reason. Nothing that is already placed changes by itself.
 - `size_foundations` says how many columns and walls it skipped because they have foundations, and the card warns when something is too small for its load.
 - A floor or roof that finds no support is named with its load, and what stands under it is marked to be checked.

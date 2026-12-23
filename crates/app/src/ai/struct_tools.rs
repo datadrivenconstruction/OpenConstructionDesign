@@ -16,7 +16,7 @@ use super::session::{Core, Done};
 use super::struct_brace::{core, stiffen, Found};
 use super::struct_cross::clear;
 use super::struct_load::{
-    hull, inside, layers_of, line_weight, ring_area, take_down, take_down_with, Heavier, Kind,
+    at_plan, hull, layers_of, line_weight, ring_area, take_down, take_down_with, Heavier, Kind,
     Loads, TakeDown, Unit, NOT_CARRIED,
 };
 use super::struct_size as size;
@@ -421,7 +421,8 @@ fn size_pass(
                 let portal = td.portal(u) && u.stuff != Stuff::Timber;
                 let mid = u.at(u.len() / 2.0);
                 let slabbed = td.decks.iter().any(|d| {
-                    d.slab.is_some() && (d.by.contains(&ui) || inside(&d.rings, (mid.0, mid.1)))
+                    d.slab.is_some()
+                        && (d.by.contains(&ui) || at_plan(&d.rings, (mid.0, mid.1), 0.05))
                 });
                 let free = if slabbed { 0.0 } else { unheld(&td, ui) };
                 let of = |s: &super::struct_load::Span| size::Demand {
@@ -549,8 +550,14 @@ fn lifts(m: &Model, td: &TakeDown, f: &Frame, level: Option<i64>) -> Vec<(i64, f
         let flat = level.is_none_or(|l| l == u.level) && u.pts.iter().all(|p| (p.2 - z).abs() < 0.01);
         let centred = u.ids.iter().all(|id| m.beam(*id).is_ok_and(|b| b.zjust == Just::Center));
         let mid = u.at(u.len() / 2.0);
-        let on_it = td.decks.iter().filter(|d| flat && centred && d.slab.is_some() && (d.by.contains(&i) || inside(&d.rings, (mid.0, mid.1))));
-        on_it.map(|d| (d.top, d.top - d.thick)).find(|(top, low)| z <= *top && z + u.h / 2.0 >= low - 0.08)
+        let on_it = td.decks.iter().filter(|d| {
+            flat && centred
+                && d.slab.is_some()
+                && (d.by.contains(&i) || at_plan(&d.rings, (mid.0, mid.1), 0.05))
+        });
+        on_it
+            .map(|d| (d.top, d.top - d.thick))
+            .find(|(top, low)| z <= *top && z + u.h / 2.0 >= low - 0.08)
     };
     for (i, u) in td.units.iter().enumerate().filter(|(_, u)| u.kind == Kind::Beam && !u.on.is_empty()) {
         if let Some((top, low)) = slab(i, u) {
@@ -778,8 +785,15 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
     let founded = |u: &Unit| {
         let a = u.at(u.len() / 2.0);
         let p = (a.0, a.1);
-        let hosted = if u.kind == Kind::Column { padded.contains(&u.ids[0]) || on_strip(p) } else { strung.contains(&u.ids[0]) };
-        hosted || slabs.iter().any(|r| inside(std::slice::from_ref(r), p))
+        let hosted = if u.kind == Kind::Column {
+            padded.contains(&u.ids[0]) || on_strip(p)
+        } else {
+            strung.contains(&u.ids[0])
+        };
+        hosted
+            || slabs
+                .iter()
+                .any(|r| at_plan(std::slice::from_ref(r), p, 0.05))
     };
     let all = td.bases();
     let bases: Vec<&Unit> = all.iter().copied().filter(|u| !founded(u)).collect();
@@ -1412,10 +1426,28 @@ fn foundation_bars(
             continue;
         }
         let a = ring_area(&s.ring);
-        let under: Vec<&Unit> = td.bases().into_iter().filter(|u| inside(std::slice::from_ref(&s.ring), (u.pts[0].0, u.pts[0].1))).collect();
-        let cols: Vec<&Unit> = under.iter().copied().filter(|u| u.kind == Kind::Column).collect();
-        let edge = (0..s.ring.len()).map(|k| (s.ring[k], s.ring[(k + 1) % s.ring.len()])).map(|(a, b)| (b.0 - a.0, b.1 - a.1));
-        let axis = edge.max_by(|a, b| a.0.hypot(a.1).total_cmp(&b.0.hypot(b.1))).unwrap_or((1.0, 0.0));
+        let under: Vec<&Unit> = td
+            .bases()
+            .into_iter()
+            .filter(|u| {
+                at_plan(
+                    std::slice::from_ref(&s.ring),
+                    (u.pts[0].0, u.pts[0].1),
+                    0.05,
+                )
+            })
+            .collect();
+        let cols: Vec<&Unit> = under
+            .iter()
+            .copied()
+            .filter(|u| u.kind == Kind::Column)
+            .collect();
+        let edge = (0..s.ring.len())
+            .map(|k| (s.ring[k], s.ring[(k + 1) % s.ring.len()]))
+            .map(|(a, b)| (b.0 - a.0, b.1 - a.1));
+        let axis = edge
+            .max_by(|a, b| a.0.hypot(a.1).total_cmp(&b.0.hypot(b.1)))
+            .unwrap_or((1.0, 0.0));
         let at: Vec<(f64, f64)> = cols.iter().map(|u| (u.pts[0].0, u.pts[0].1)).collect();
         let Some((r, span, narrow)) = size::raft_bay(&at, axis) else {
             rep.notes.insert(0, format!("raft:{id} gets no bars: its columns do not form a grid of two rows both ways, so no bay can be read: an engineer must calculate it"));
