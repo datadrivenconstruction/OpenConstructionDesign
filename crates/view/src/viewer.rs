@@ -430,15 +430,7 @@ fn without(part: &mut Part, gone: &HashSet<ElementId>) {
     }
     let mut groups = Vec::new();
     for (g, group) in part.instanced.iter().enumerate() {
-        let inst: Vec<_> = group
-            .inst
-            .iter()
-            .filter(|i| !gone.contains(&i.element))
-            .copied()
-            .collect();
-        if !inst.is_empty() {
-            let mut group = group.clone();
-            group.inst = Arc::new(inst);
+        if let Some(group) = visible::group(group, |e| !gone.contains(&e)) {
             groups.push(group);
             cats.push(cat(part.meshes.len() + g));
         }
