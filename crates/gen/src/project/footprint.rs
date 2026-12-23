@@ -540,9 +540,16 @@ pub(crate) fn signed_area(r: &[P]) -> f64 {
 }
 
 /// Drops repeated points and points on a straight line; counter-clockwise when `ccw`.
+/// Plan points lie on a micrometre grid: rotations, offsets and skeletons differ in their last bits
+/// between platforms and engine versions, and a plan must not choose by them.
+pub(crate) fn snap(p: P) -> P {
+    let on = |x: f64| (x * 1e6).round() / 1e6;
+    (on(p.0), on(p.1))
+}
+
 pub fn clean(r: &[P], ccw: bool) -> Option<Vec<P>> {
     let mut v: Vec<P> = vec![];
-    for &p in r {
+    for p in r.iter().map(|&p| snap(p)) {
         if v.last().is_none_or(|q: &P| (p.0 - q.0).hypot(p.1 - q.1) > 1e-4) {
             v.push(p);
         }
