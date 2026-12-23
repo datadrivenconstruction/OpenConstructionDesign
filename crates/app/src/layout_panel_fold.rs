@@ -130,6 +130,8 @@ fn drawn_panels_show_their_chevron_and_leave_a_strip() {
             crate::set_ui_lang(lang);
             let mut a = app_in(lang);
             a.prefs.browser_open = true;
+            // the person's own layout: the narrow window's default strip has its own test
+            a.prefs.browser_own = true;
             a.prefs.props_open = true;
             a.prefs.help_open = true;
             a.prefs.help_float = false;
@@ -258,6 +260,7 @@ fn the_keyboard_folds_and_unfolds_a_panel() {
         crate::set_ui_lang(Lang::En);
         let mut a = app_in(Lang::En);
         a.prefs.browser_open = true;
+        a.prefs.browser_own = true;
         a.prefs.props_open = true;
         let d = panel_fold::def(id).unwrap();
         let (ctx, mut th) = driven_ctx();
@@ -342,4 +345,45 @@ fn a_tool_window_keeps_its_size_through_a_fold() {
         (after.x - before.x).abs() <= 1.0 && (after.y - before.y).abs() <= 1.0,
         "size {before:?} before the fold, {after:?} after it"
     );
+}
+
+/// A new profile on a 1440 wide window meets the browser as a strip: it has a name for screen
+/// readers and opens by a click as well as by Tab and Enter.
+#[test]
+fn a_new_profile_opens_the_browser_strip_by_mouse_and_keyboard() {
+    let mut bad: Vec<String> = vec![];
+    for lang in LANGS {
+        for by_key in [false, true] {
+            crate::set_ui_lang(lang);
+            let mut a = app_in(lang);
+            a.prefs.browser_open = true;
+            let d = panel_fold::def("browser").unwrap();
+            let (ctx, mut th) = driven_ctx();
+            let p = settle(&mut a, &ctx, &mut th);
+            let chev = panel_fold::text(&a.sh.cat, d, false, None).unwrap().name;
+            let name = a.sh.cat.t(d.name_key);
+            let strip = p.controls.iter().find(|c| c.role == Role::Button && c.label == name);
+            let Some(at) = strip.map(|c| c.rect.center()) else {
+                bad.push(format!("{lang:?}: no strip named {name:?}"));
+                continue;
+            };
+            if has_button(&p, &chev) {
+                bad.push(format!("{lang:?}: the browser is open before it was asked for"));
+            }
+            if !by_key {
+                let id = egui::Id::new("ddc.panel_fold.probe");
+                pass_on(&ctx, &mut th, id, (1440.0, 900.0), click(at), &mut |c| a.ui(c, None));
+            } else if tab_to(&mut a, &ctx, &mut th, &[name.as_str()]) {
+                press(&mut a, &ctx, &mut th, egui::Key::Enter);
+            } else {
+                bad.push(format!("{lang:?}: Tab never reaches the strip {name:?}"));
+                continue;
+            }
+            if !has_button(&settle(&mut a, &ctx, &mut th), &chev) {
+                let way = if by_key { "Enter" } else { "a click" };
+                bad.push(format!("{lang:?}: {way} on the strip did not open the browser"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} problems:\n{}", bad.len(), bad.join("\n"));
 }
