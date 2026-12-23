@@ -1,0 +1,38 @@
+# Trial of an exact solid kernel. Not a member of the workspace and never shipped: own lock file,
+# so the program, its Cargo.lock and deny.toml stay as they are.
+[workspace]
+
+[package]
+name = "kernel-trial"
+version = "0.0.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+rust-version = "1.89"
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "kernel-trial"
+path = "src/main.rs"
+required-features = ["kernel"]
+
+[features]
+default = ["kernel", "mesh"]
+kernel = ["dep:kernel_a"]
+mesh = ["dep:ddc-geom"]
+
+[dependencies]
+kernel_a = { package = "springrep", version = "=2.6.1", optional = true }
+ddc-geom = { path = "../../crates/geom", optional = true }
+
+[profile.release]
+debug = false
+
+[profile.web]
+inherits = "release"
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+strip = "debuginfo"
