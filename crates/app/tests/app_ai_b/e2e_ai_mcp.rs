@@ -1287,6 +1287,21 @@ fn an_agents_export_leaves_the_chats_waiting_card_out() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// A size that reads like another unit is named with the likely value; the write still queues.
+#[test]
+fn a_five_millimetre_wall_is_queued_with_a_unit_warning() {
+    let mut r = Rig::new();
+    let (reply, _) = r.call("create_elements", new_wall(9.0));
+    assert!(reply.get("size_warnings").is_none(), "{reply}");
+    let tiny = json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 12], "b": [0.006, 12]}]});
+    let (reply, is_error) = r.call("create_elements", tiny);
+    assert!(!is_error && reply["status"] == "pending_user", "{reply}");
+    let said = reply["size_warnings"][0].as_str().unwrap();
+    assert!(said.contains("0.006 m long") && said.contains("did you mean 6 m"), "{said}");
+    let (reply, _) = r.call("create_elements", new_wall(15.0));
+    assert!(reply.get("size_warnings").is_none(), "an old finding is not repeated: {reply}");
+}
+
 #[test]
 fn save_project_leaves_the_file_until_the_card_is_confirmed() {
     let (mut r, home) = on_a_saved_project("save");

@@ -349,6 +349,15 @@ fn a_wrong_name_suggests_a_tool_and_a_help_topic_answers() {
     let (d, is_error) = c.tool(tools::DESCRIBE_TOOL, json!({"name": "export_if"}));
     assert!(is_error && d["error"].as_str().unwrap().contains("did you mean export_ifc?"), "{d}");
 
+    for (tool, args, field) in [
+        (tools::DESCRIBE_TOOL, json!({}), "name"),
+        (tools::FIND_TOOLS, json!({"querry": "wall"}), "query"),
+    ] {
+        let (v, is_error) = c.tool(tool, args);
+        let said = v["error"].as_str().unwrap();
+        assert!(is_error && said.contains(&format!("needs the field {field}, e.g. {{")), "{v}");
+    }
+
     let note = |v: &J| v["text"].as_str().is_some_and(|t| t.len() > 40);
     let (v, is_error) = c.tool(tools::USE_TOOL, json!({"name": "help", "arguments": {"topic": "field_notes"}}));
     assert!(!is_error && note(&v), "{v}");
