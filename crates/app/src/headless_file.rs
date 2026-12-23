@@ -317,7 +317,7 @@ impl Phases {
     }
 
     /// Written into the report at once, so a failing later step still leaves the earlier ones.
-    fn mark(&mut self, phase: &str, rep: &mut serde_json::Map<String, Value>) {
+    fn mark(&mut self, phase: &'static str, rep: &mut serde_json::Map<String, Value>) {
         let (t, peak) = (ms(self.at), peak_memory());
         let mib = peak.map_or("?".into(), |b| format!("{:.1}", b as f64 / 1048576.0));
         eprintln!("phase {phase}: {t} ms, peak {mib} MiB");
