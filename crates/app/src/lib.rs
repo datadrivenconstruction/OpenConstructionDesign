@@ -240,6 +240,8 @@ pub mod roof_edge_ui;
 pub mod save;
 pub mod scene_ids;
 pub mod scene_origin;
+#[cfg(test)]
+mod scene_origin_casts_tests;
 pub mod schedule;
 pub mod steel_text;
 #[cfg(all(feature = "web", target_arch = "wasm32"))]
