@@ -634,7 +634,16 @@ fn build(copy: ddc_model::WorkerCopy, s: Snap, c: &Progress) -> Option<Built> {
         ed.compose_delay = s.delay;
     }
     let mut cache = scene3d::Cache::default();
-    let (scene, targets) = ddc_geom::cancel::scope(&c.token(), || scene3d::compose_with(&mut ed, &mut cache));
+    // numbered and grouped as the window composes: instanced meshes are placements there too
+    cache.inst.enable();
+    let (scene, targets) = ddc_geom::cancel::scope(&c.token(), || {
+        let mut out = scene3d::compose_with(&mut ed, &mut cache);
+        while cache.inst.loading() && !c.is_cancelled() {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            out = scene3d::compose_with(&mut ed, &mut cache);
+        }
+        out
+    });
     // a stopped kernel loop gives half a scene
     (!c.is_cancelled()).then(|| Built { big: std::mem::take(&mut ed.big), cache, scene, targets })
 }

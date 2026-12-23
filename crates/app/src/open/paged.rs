@@ -51,6 +51,8 @@ pub struct Paged {
     sels: HashMap<u32, Sel>,
     /// Memory the composed model needs, when this computer has not enough free.
     pub view_only: Option<u64>,
+    /// The model moved and what changed is not composed yet.
+    pub stale: bool,
     source: Arc<dyn SceneSource>,
     pager: Pager,
     loader: Loader,
@@ -132,6 +134,7 @@ impl Paged {
             overlay: Overlay::default(),
             sels: sels.clone(),
             view_only: (!fits).then_some(need),
+            stale: false,
         };
         let scene = paged.step(&OrbitCamera::default(), &[], &Clip::default(), true)?;
         Some((paged, scene, sels))
@@ -168,37 +171,30 @@ impl Paged {
                 .iter()
                 .flat_map(|g| g.inst.iter().map(|i| i.element)),
         );
-        let mut new = HashMap::new();
-        let mut plain = std::collections::HashSet::new();
-        for e in drawn {
-            match key(e, &targets, ed.sel_of_element(e)) {
-                Some(k) => {
-                    new.insert(k, e);
+        let new: HashMap<Key, u32> = drawn
+            .filter_map(|e| Some((key(e, &targets, ed.sel_of_element(e))?, e)))
+            .collect();
+        // the elements the file knows by name move to their new numbers or are gone; the rest
+        // (masses, terrain: numbered by the model itself) keep theirs
+        let sels = self.sels.iter().map(|(&e, &s)| (e, Key::Sel(s)));
+        let bodies = self
+            .targets
+            .iter()
+            .enumerate()
+            .map(|(i, &t)| (crate::scene_ids::EXT_BASE + i as u32, Key::Body(t)));
+        let (mut map, mut gone) = (HashMap::new(), std::collections::HashSet::new());
+        for (e, k) in sels.chain(bodies) {
+            match new.get(&k) {
+                Some(&n) => {
+                    map.insert(e, n);
                 }
                 None => {
-                    plain.insert(e);
+                    gone.insert(e);
                 }
             }
         }
-        // numbers of the file without a key stand for themselves
-        let held = self.pager.scene();
-        let old = held.meshes.iter().map(|m| m.element).chain(
-            held.instanced
-                .iter()
-                .flat_map(|g| g.inst.iter().map(|i| i.element)),
-        );
-        let mut map: HashMap<u32, u32> =
-            old.filter(|e| plain.contains(e)).map(|e| (e, e)).collect();
-        let sels = self.sels.iter().map(|(&e, &s)| (e, Key::Sel(s)));
-        let bodies = (0..self.targets.len() as u32).filter_map(|i| {
-            let e = crate::scene_ids::EXT_BASE + i;
-            Some((e, Key::Body(*self.targets.get(i as usize)?)))
-        });
-        map.extend(
-            sels.chain(bodies)
-                .filter_map(|(e, k)| Some((e, *new.get(&k)?))),
-        );
-        let source: Arc<dyn SceneSource> = Arc::new(Renumbered::new(self.source.clone(), map));
+        let source: Arc<dyn SceneSource> =
+            Arc::new(Renumbered::new(self.source.clone(), map, gone));
         if let Ok(parts) = source.parts() {
             self.pager.set_parts(parts);
             self.loader = Loader::new(source.clone(), BUDGET);

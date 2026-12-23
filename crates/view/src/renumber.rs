@@ -2,31 +2,48 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! A source whose elements answer to the host's numbers instead of the stored ones.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use ddc_render::{Inst, SceneMesh};
 
 use crate::*;
 
-/// `inner` with element `e` shown as `map[e]`; an element without a number is left out.
+/// `inner` with element `e` shown as `map[e]`, one of `gone` left out, any other as it is.
 pub struct Renumbered {
     inner: Arc<dyn SceneSource>,
     map: HashMap<ElementId, ElementId>,
     back: HashMap<ElementId, ElementId>,
+    gone: HashSet<ElementId>,
 }
 
 impl Renumbered {
-    pub fn new(inner: Arc<dyn SceneSource>, map: HashMap<ElementId, ElementId>) -> Self {
+    pub fn new(
+        inner: Arc<dyn SceneSource>,
+        map: HashMap<ElementId, ElementId>,
+        gone: HashSet<ElementId>,
+    ) -> Self {
         let back = map.iter().map(|(&a, &b)| (b, a)).collect();
-        Self { inner, map, back }
+        Self {
+            inner,
+            map,
+            back,
+            gone,
+        }
+    }
+
+    fn number(&self, e: ElementId) -> Option<ElementId> {
+        match self.map.get(&e) {
+            Some(&n) => Some(n),
+            None => (!self.gone.contains(&e)).then_some(e),
+        }
     }
 
     fn part(&self, mut part: Part) -> Part {
         let cat = |i: usize| part.cats.get(i).copied().unwrap_or(0);
         let (mut meshes, mut cats) = (vec![], vec![]);
         for (i, m) in part.meshes.iter().enumerate() {
-            if let Some(&element) = self.map.get(&m.element) {
+            if let Some(element) = self.number(m.element) {
                 meshes.push(if element == m.element {
                     m.clone()
                 } else {
@@ -45,7 +62,7 @@ impl Renumbered {
                 .inst
                 .iter()
                 .filter_map(|i| {
-                    let element = *self.map.get(&i.element)?;
+                    let element = self.number(i.element)?;
                     Some(Inst { element, ..*i })
                 })
                 .collect();
@@ -58,7 +75,7 @@ impl Renumbered {
         part.elements = part
             .elements
             .iter()
-            .filter_map(|&(e, b)| Some((*self.map.get(&e)?, b)))
+            .filter_map(|&(e, b)| Some((self.number(e)?, b)))
             .collect();
         (part.meshes, part.instanced, part.cats) = (meshes, instanced, cats);
         // a new content under the same stored one: the pager reloads it
@@ -94,7 +111,9 @@ impl SceneSource for Renumbered {
     fn parts_of(&self, element: ElementId) -> Result<Vec<PartId>, SourceError> {
         match self.back.get(&element) {
             Some(&e) => self.inner.parts_of(e),
-            None => Ok(vec![]),
+            // a number given away or left out stands for no stored element
+            None if self.map.contains_key(&element) || self.gone.contains(&element) => Ok(vec![]),
+            None => self.inner.parts_of(element),
         }
     }
 }
@@ -112,7 +131,7 @@ mod tests {
             triangles: vec![[0, 1, 2]],
         };
         let inner = Arc::new(MemorySource::new(vec![tri(1), tri(2), tri(3)]));
-        let s = Renumbered::new(inner, HashMap::from([(1, 10), (2, 2)]));
+        let s = Renumbered::new(inner, HashMap::from([(1, 10)]), HashSet::from([3]));
         let wants: Vec<Want> = s
             .parts()
             .unwrap()
@@ -128,7 +147,7 @@ mod tests {
             seen.extend(p.unwrap().meshes.iter().map(|m| m.element));
         });
         seen.sort();
-        assert_eq!(seen, [2, 10], "the element without a number is left out");
+        assert_eq!(seen, [2, 10], "3 is left out, 2 stays");
         assert!(!s.parts_of(10).unwrap().is_empty());
         assert!(s.parts_of(1).unwrap().is_empty());
     }
