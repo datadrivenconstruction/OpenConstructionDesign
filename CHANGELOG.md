@@ -9,6 +9,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - `--section-box` of the video command now cuts the model. Before, it only aimed the camera, so videos made with it look different.
 - Linked models now show their stairs, railings and ramps in 3D; a plan shows what its cut plane goes through.
 - The clash check of a link covers these and also roofs and solids, so its counts can rise; the list gives the clashes by kind of linked element.
+- Making a set of drawings stops on Cancel also in the middle of one large view, and its card counts the views done.
 
 ## 2.1.0 (2026-12-22)
 ## 2.1.0 (2026-12-23)

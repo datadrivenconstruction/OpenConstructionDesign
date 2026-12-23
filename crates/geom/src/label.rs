@@ -31,6 +31,11 @@ pub fn place(obstacles: &[Rect], labels: &[Label]) -> Vec<usize> {
     let mut placed: Vec<Rect> = obstacles.to_vec();
     let mut out = Vec::with_capacity(labels.len());
     for l in labels {
+        // stopped: the rest stay in place, the caller checks the token and drops the drawing
+        if crate::cancel::requested() {
+            out.resize(labels.len(), usize::MAX);
+            break;
+        }
         let mut best: Option<(f64, usize)> = None;
         for (k, m) in l.moves.iter().enumerate() {
             let r = shifted(&l.rect, *m);

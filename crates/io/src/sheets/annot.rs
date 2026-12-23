@@ -314,6 +314,9 @@ impl Ctx<'_> {
         let mut lines: Vec<super::declutter::Seg> = vec![];
         let mut drawn = 0;
         for it in items {
+            if ddc_geom::cancel::requested() {
+                break;
+            }
             // first off the walls and with the line clear of tags and of other size lines, then
             // off the walls; where that leaves the figure no place at all it may stand on one, as
             // a size read with effort is worth more than none

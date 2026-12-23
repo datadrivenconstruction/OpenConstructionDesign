@@ -247,6 +247,9 @@ fn in_room(
         if best.is_some_and(|b| dist >= b.0) {
             break;
         }
+        if ddc_geom::cancel::requested() {
+            return None;
+        }
         if !inside(c) {
             continue;
         }
@@ -332,6 +335,7 @@ pub(super) fn settle_tags(
     let mut placed: Vec<Box4> = vec![];
     let mut out = vec![];
     for t in tags {
+        super::dset::go_on()?;
         let show = st["tag_finish_max_scale"]
             .as_f64()
             .is_some_and(|m| scale <= m);
@@ -409,6 +413,7 @@ pub(super) fn settle_tags(
             leader,
         });
     }
+    super::dset::go_on()?;
     Ok(out)
 }
 
