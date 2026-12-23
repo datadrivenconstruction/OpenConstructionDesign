@@ -111,16 +111,21 @@ fn the_order_of_the_circuits_changes_nothing() {
     assert_eq!(seen(&m), wired(3, true));
 }
 
+// PUE wire in pipe, 2.5 mm2: 27 A x 0.935 (30 C) x the model's ratio. At 2000 W a neighbour takes
+// 10.2 of 16 A, 0.41 of its heat: 8 circuits make 3.86, ratio 0.653, 16 A; 9 make 4.27, 15 A.
 #[test]
 fn a_chosen_cable_stays_and_the_finding_names_the_size_it_needs() {
-    let (mut m, _l, panel, sockets) = office();
-    wire(&mut m, panel, &sockets[..8], true);
-    for c in m.circuits(Some(panel)).unwrap() {
-        let r = m.circuit_report(&c).unwrap();
-        assert_eq!(r.cable, 2.5);
-        let found = r.issues.iter().find(|i| i.key() == "mep.circuit.shared").unwrap_or_else(|| panic!("{:?}", r.issues));
-        let section: f64 = found.args().iter().find(|a| a.0 == "section").unwrap().1.parse().unwrap();
-        assert!(section > 2.5, "{section}");
+    for (n, amps, needs) in [(8, 16.0, None), (9, 15.0, Some(4.0))] {
+        let (mut m, _l, panel, sockets) = office();
+        wire(&mut m, panel, &sockets[..n], true);
+        for c in m.circuits(Some(panel)).unwrap() {
+            let r = m.circuit_report(&c).unwrap();
+            assert_eq!((r.cable, r.grouped), (2.5, n as u32));
+            assert_eq!(r.rules.iter().find(|f| f.rule == "EL-BRK-02").unwrap().limit, amps, "{n}");
+            let found = r.issues.iter().find(|i| i.key() == "mep.circuit.shared");
+            let section: Option<f64> = found.map(|i| i.args().iter().find(|a| a.0 == "section").unwrap().1.parse().unwrap());
+            assert_eq!(section, needs, "{n}: {:?}", r.issues);
+        }
     }
 }
 
