@@ -11,7 +11,6 @@ use crate::glam::{Mat4, Vec3};
 use crate::{
     Aabb, Cancel, Inst, Instanced, Part, PartId, PartInfo, Scene, SceneMesh, SourceError, Want,
 };
-#[cfg(not(target_arch = "wasm32"))]
 use crate::{Budget, SceneSource};
 use ddc_render::chunks::screen_size;
 use ddc_render::perf::{px_per_m_near, HiZ};
@@ -351,6 +350,11 @@ impl Pager {
         }
     }
 
+    /// Source bytes of the parts held, drawn or not.
+    pub fn resident_bytes(&self) -> u64 {
+        self.resident.keys().map(|id| self.infos[id].bytes).sum()
+    }
+
     pub fn drawn(&self) -> impl Iterator<Item = PartId> + '_ {
         self.drawn.iter().map(|d| d.0)
     }
@@ -401,13 +405,11 @@ impl Pager {
 }
 
 /// Loads wants on a thread of its own, so that the picture never waits for the source.
-#[cfg(not(target_arch = "wasm32"))]
 pub struct Loader {
     ask: std::sync::mpsc::Sender<Vec<Want>>,
     got: std::sync::mpsc::Receiver<(PartId, Result<Part, SourceError>)>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Loader {
     /// Wants asked for in one call: what comes later with a higher priority waits for no more.
     const BATCH: usize = 8;
