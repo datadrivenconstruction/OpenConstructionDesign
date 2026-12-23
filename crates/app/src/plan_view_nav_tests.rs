@@ -164,3 +164,22 @@ fn alignment_hints_show_only_while_something_is_placed() {
     let drawing = hover_texts(&mut r, p);
     assert!(drawing.iter().any(|x| x.contains("Aligned")), "{drawing:?}");
 }
+
+#[test]
+fn the_first_view_of_a_model_shows_what_stands_around_the_building() {
+    let mut r = Rig::new();
+    let family = r.ed.model.load_library_family("Table").unwrap();
+    let ctype = r.ed.model.comp_types(family).unwrap()[0].0;
+    r.ed.model.add_component(&ddc_model::CompSpec::at(r.ed.level, ctype, 40.0, 30.0)).unwrap();
+    r.ed.reload().unwrap();
+    let canvas = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(SIZE.0, SIZE.1));
+    r.pv.fit(&r.ed);
+    r.frame(vec![]);
+    r.frame(vec![]);
+    assert!(!canvas.contains(r.at(40.0, 30.0)), "the probe stands inside the building's own frame");
+    r.pv.fit_site(&r.ed);
+    r.frame(vec![]);
+    r.frame(vec![]);
+    assert!(canvas.contains(r.at(40.0, 30.0)), "{:?}", r.at(40.0, 30.0));
+    assert!(canvas.contains(r.at(0.0, 0.0)), "{:?}", r.at(0.0, 0.0));
+}

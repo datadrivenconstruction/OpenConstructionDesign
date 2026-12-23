@@ -619,7 +619,7 @@ pub(crate) fn after_swap(a: &mut EditorApp) {
 /// Plan and 3D views fitted to the model that was just put in: what every way of opening a
 /// model (file, example, the web host's bytes) shows first.
 pub(crate) fn show_whole_model(a: &mut EditorApp) {
-    a.plan.fit(&a.ed);
+    a.plan.fit_site(&a.ed);
     a.view.refit();
     a.panes.refit_cams();
     a.sview.refit();

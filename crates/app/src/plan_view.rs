@@ -35,6 +35,10 @@ pub struct PlanView {
     pub fit_if_cut: bool,
     /// A fit asked before the first frame: that frame frames the content in its visible part.
     fit_next: bool,
+    /// The next frame frames the whole site: the first view of a model.
+    site_next: bool,
+    /// Pane, centre and scale of that framing; it follows the pane while the view is left as it was.
+    site_fit: Option<(egui::Rect, V2, f64)>,
     /// Tab cycle over the hits under the cursor (select mode).
     pcycle: crate::plan_cycle::PlanCycle,
     /// Still-hover tip timer.
@@ -156,6 +160,8 @@ impl Default for PlanView {
             follow_chrome: false,
             fit_if_cut: false,
             fit_next: false,
+            site_next: false,
+            site_fit: None,
             pcycle: Default::default(),
             htip: Default::default(),
             units: Units::Metric,
@@ -344,6 +350,12 @@ impl PlanView {
         self.scale = (600.0 / span).clamp(MIN_SCALE, 2000.0);
     }
 
+    /// [`PlanView::fit`], then the components around the building too once the pane is known.
+    pub fn fit_site(&mut self, ed: &Editor) {
+        self.fit(ed);
+        self.site_next = true;
+    }
+
     /// Fit the content of the level into a canvas of the given size, with a margin.
     pub fn fit_in(&mut self, ed: &Editor, size: Vec2) {
         let Some((lo, hi)) = self.content_bounds(ed) else {
@@ -362,6 +374,28 @@ impl PlanView {
         let Some((lo, hi)) = self.content_bounds(ed) else {
             return false;
         };
+        self.frame_box(ed, rect, lo, hi)
+    }
+
+    /// The level content and its components (trees, fences, furniture) framed in `rect`.
+    fn fit_site_in(&mut self, ed: &Editor, rect: egui::Rect) -> bool {
+        let Some((lo, hi)) = self.content_bounds(ed) else {
+            return false;
+        };
+        let comps = ed.model.sql().query_row(
+            "SELECT MIN(q.x0), MIN(q.y0), MAX(q.x1), MAX(q.y1) FROM comp c JOIN comp_qty q ON q.comp=c.id WHERE c.level=?1",
+            [ed.level],
+            |r| Ok((v2(r.get(0)?, r.get(1)?), v2(r.get(2)?, r.get(3)?))),
+        );
+        let (lo, hi) = match comps {
+            Ok((a, b)) => (v2(lo.x.min(a.x), lo.y.min(a.y)), v2(hi.x.max(b.x), hi.y.max(b.y))),
+            Err(_) => (lo, hi),
+        };
+        self.frame_box(ed, rect, lo, hi)
+    }
+
+    /// Frames the box `lo`..`hi` as [`PlanView::fit_visible`] does.
+    fn frame_box(&mut self, ed: &Editor, rect: egui::Rect, lo: V2, hi: V2) -> bool {
         let mut free = visible_part(rect);
         if ed.area_plan.is_some() {
             free = crate::area_plan_ui::beside_legend(free, ddc_ui::i18n::rtl());
@@ -541,6 +575,8 @@ impl PlanView {
             }
             r.on_hover_text(crate::tr("cmd.view.zoom_fit.desc", &[]));
         }
+        // the pane the site was framed in changed and nobody has moved the view since
+        let site_moved = self.site_fit.is_some_and(|(r, c, s)| r != rect && c == self.center && s == self.scale);
         let c = rect.center();
         let screen = ui.ctx().screen_rect();
         let resized = match self.frame.replace((rect, screen)) {
@@ -560,6 +596,10 @@ impl PlanView {
         }
         if std::mem::take(&mut self.fit_next) {
             self.fit_visible(ed, rect);
+        }
+        if std::mem::take(&mut self.site_next) || site_moved {
+            let shown = self.fit_site_in(ed, rect);
+            self.site_fit = shown.then_some((rect, self.center, self.scale));
         }
         // a level switch or a pane that shrank (tile, split layout) must not cut the plan off
         let asked = std::mem::take(&mut self.fit_if_cut);
