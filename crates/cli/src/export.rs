@@ -785,7 +785,7 @@ mod fit_tests {
         let dir = std::env::temp_dir().join(format!("ddc-cli-frame-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let out = dir.join("a.pdf");
-        let cut = |m: &Model| write(m, Format::Pdf, &out, true).unwrap().into_iter().find(|w| w.contains("cuts it at"));
+        let cut = |m: &Model| write(m, Format::Pdf, &out, true).unwrap().into_iter().find(|w| w.contains("cuts it at") || w.contains("covers it at"));
         for (w, h) in [(30.0, 20.0), (15.0, 11.0), (9.0, 12.0)] {
             let (mut m, lv) = box_model(w, h);
             let mut tpl = ddc_model::SheetDef::new("A-101", "Plan");
@@ -813,6 +813,24 @@ mod fit_tests {
         let said = cut(&m).expect("cut");
         assert!(said.ends_with("No listed scale or paper holds it"), "{said}");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A plan that lies inside the frame and under the title block is said to be under it.
+    #[test]
+    fn a_view_under_the_title_block_is_said_to_be_under_it() {
+        let dir = std::env::temp_dir().join(format!("ddc-cli-stamp-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut said = vec![];
+        // half a metre is 10 mm on the sheet: one of these heights is too tall to stand above the block
+        for i in 0..11 {
+            let (mut m, lv) = box_model(14.0, 7.0 + 0.5 * f64::from(i));
+            let mut tpl = ddc_model::SheetDef::new("A-101", "Plan");
+            tpl.paper = "A3".into();
+            m.add_plan_sheet_set("Plans", &tpl, &[lv], 50.0, (210.0, 160.0)).unwrap();
+            said.extend(write(&m, Format::Pdf, &dir.join("a.pdf"), true).unwrap());
+        }
+        let _ = std::fs::remove_dir_all(dir);
+        assert!(said.iter().any(|w| w.contains("the title block covers it at 1:50 on A3")), "{said:?}");
     }
 
     #[test]
