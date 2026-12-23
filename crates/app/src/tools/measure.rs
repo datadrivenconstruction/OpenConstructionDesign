@@ -447,7 +447,8 @@ pub fn strip(ctx: &egui::Context, salt: &str, at: Pos2, mode: Mode, modes: &[Mod
                     let names: Vec<&str> = names.iter().map(String::as_str).collect();
                     let current = mode_name(mode);
                     let mut sel = modes.iter().position(|&m| m == mode).unwrap_or(usize::MAX);
-                    let w = dropdown_want(ui, &th, &names, MODE_W);
+                    // the frame and chevron take a few points more than `dropdown_want` counts
+                    let w = dropdown_want(ui, &th, &names, MODE_W) + 2.0 * ddc_ui::theme::space::SM;
                     let salted = ("measure_mode", salt);
                     if dropdown_shown(ui, &th, salted, &mut sel, &names, Some(w), None, None, Some(&current)).changed() {
                         act = modes.get(sel).map(|&m| StripAct::Mode(m));
@@ -579,15 +580,15 @@ pub fn list(ctx: &egui::Context, ed: &mut Editor, salt: &str, views: &[ViewKey])
                         ui.label(&r.view_name);
                         let here = r.at.filter(|_| views.contains(&r.view));
                         let zoom = crate::tr("measure.zoom", &[]);
-                        if ui.add_enabled_ui(here.is_some(), |ui| Button::secondary(&zoom).show(ui, &th)).inner.clicked() {
+                        if ui.add_enabled_ui(here.is_some(), |ui| whole(Button::secondary(&zoom), ui, &th)).inner.clicked() {
                             if let Some(at) = here {
                                 ctx.data_mut(|d| d.insert_temp(zoom_id(salt), at));
                             }
                         }
-                        if Button::quiet(&crate::tr("ai.chat.copy", &[])).show(ui, &th).clicked() {
+                        if whole(Button::quiet(&crate::tr("ai.chat.copy", &[])), ui, &th).clicked() {
                             copied = Some(r.value.clone());
                         }
-                        if Button::quiet(&crate::tr("annot_text.legend.delete", &[])).show(ui, &th).clicked() {
+                        if whole(Button::quiet(&crate::tr("annot_text.legend.delete", &[])), ui, &th).clicked() {
                             gone = Some(r.id);
                         }
                         ui.end_row();
@@ -607,6 +608,13 @@ pub fn list(ctx: &egui::Context, ed: &mut Editor, salt: &str, views: &[ViewKey])
     if !open {
         ctx.data_mut(|d| d.insert_temp(flag, false));
     }
+}
+
+/// A button in a grid cell at its label's full width: it would fit itself to the column's last
+/// width, and the column would then never grow past it.
+fn whole(b: Button, ui: &mut egui::Ui, th: &ddc_ui::Theme) -> egui::Response {
+    let w = b.width(ui, th);
+    b.min_width(w).show(ui, th)
 }
 
 /// The list window with two saved measurements, for the layout contract.
