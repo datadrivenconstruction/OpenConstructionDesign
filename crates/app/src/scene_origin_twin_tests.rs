@@ -352,3 +352,27 @@ fn camera_cuts_and_saved_views_stay_in_the_model_when_the_origin_moves() {
     assert!((cam.target - view.camera.target).length() < 1e-4);
     assert!((cut.unwrap().max - bx.max).length() < 1e-4);
 }
+
+/// The switch is off: opening and drawing a far model leaves the scene in world coordinates.
+#[test]
+fn with_the_switch_off_a_far_model_is_shown_in_world_coordinates() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let level = ed.level;
+    let wall_type = ed.model.wall_types().unwrap()[0].0;
+    let wall = ed
+        .model
+        .add_wall(&ddc_model::WallSpec {
+            a: (500_000.0, 5_800_000.0),
+            b: (500_008.0, 5_800_000.0),
+            level,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type,
+            offset0: None,
+        })
+        .unwrap();
+    let seen = points(&mut ed, Target::new(Cat::Wall, wall));
+    let o = ed.scene_origin();
+    assert_eq!((o.x, o.y, ed.shown_origin().x, ed.shown_origin().y), (0.0, 0.0, 0.0, 0.0));
+    assert!(!seen.is_empty() && seen.iter().all(|p| p.x > 499_000.0 && p.y > 5_799_000.0));
+}
