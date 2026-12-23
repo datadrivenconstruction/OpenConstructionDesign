@@ -88,7 +88,7 @@ fn family_rebuild_time() {
     ];
     let ms = |t: Instant| t.elapsed().as_secs_f64() * 1e3;
     for (name, text) in FAMILIES {
-        let Ok((f, _)) = super::super::repair::sound(text) else {
+        let Some((f, _)) = super::super::repair::sound(text) else {
             println!("FAMDRAG {name} unreadable");
             continue;
         };
