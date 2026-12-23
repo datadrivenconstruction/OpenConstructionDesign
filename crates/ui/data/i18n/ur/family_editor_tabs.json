@@ -188,5 +188,17 @@
  "fe.name.label": "فیملی کا نام",
  "fe.name.create": "بنائیں",
  "fe.name.cancel": "منسوخ کریں",
- "fe.name.empty": "نام لکھیں"
+ "fe.name.empty": "نام لکھیں",
+  "fe.joint.title": "حرکت",
+  "fe.joint.set": "پوزیشن کے طور پر مقرر کریں",
+  "fe.joint.set_tip": "دکھائی گئی پوزیشن صرف اسی حصے کے لیے ایک واپسی قدم کے طور پر محفوظ کرتا ہے",
+  "fe.joint.reset": "ری سیٹ",
+  "fe.joint.play": "چلائیں",
+  "fe.joint.stop": "روکیں",
+  "fe.joint.reduced": "کم حرکت منتخب ہونے پر چلانا بند ہے",
+  "fe.joint.one": "حرکت دینے کے لیے ایک حصہ منتخب کریں",
+  "fe.joint.preview": "پیش منظر، ماڈل کے اوپر کھینچا گیا",
+  "fe.joint.meets": "{value} پر {what} سے ٹکراتا ہے",
+  "fe.joint.unchecked": "اس پوزیشن کے لیے حرکت کی جانچ نہیں ہوئی",
+  "fe.joint.tip": "گھسیٹیں، تیر کے بٹن دبائیں یا قدر لکھیں؛ Esc واپس لاتا ہے"
 }

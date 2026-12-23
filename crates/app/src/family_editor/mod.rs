@@ -1026,6 +1026,13 @@ pub(crate) fn hold_3d(f: impl FnOnce(&mut crate::dim_drag::DimDrag) -> Result<()
     })
 }
 
+pub(crate) fn hold_joint_3d(share: f64) -> Result<(), String> {
+    with(|st| match st.docs.get_mut(st.active) {
+        Some(s) => s.view3d.joints.hold(share),
+        None => Err("no family is open".into()),
+    })
+}
+
 pub fn demo_draft(app: &mut EditorApp) -> Result<(), String> {
     const BASE: &str = "family Table
 category furniture

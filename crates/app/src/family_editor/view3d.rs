@@ -12,6 +12,7 @@ use egui::{Pos2, Rect, Sense};
 use super::Session;
 use crate::dim_drag::DimDrag;
 use crate::dim_look::{edges, paint_outline, paint_shape};
+use crate::joint_preview::{JointPreview, Source};
 use crate::units::{format_length, unit_label, Units};
 
 #[derive(Default)]
@@ -21,6 +22,8 @@ pub struct State {
     yaw: f32,
     pitch: f32,
     pub dims: DimDrag,
+    /// Joints moved for a look; the family text does not change.
+    pub joints: JointPreview,
     /// The parameters offered for a family without any arrow, and the text they were made from.
     offer: Option<(String, Vec<Proposal>)>,
 }
@@ -113,19 +116,27 @@ fn write(cat: &Catalog, s: &mut Session, name: &str, v: f64) {
 
 pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, units: Units) {
     offer(ui, th, cat, s, units);
+    let key = format!("{}\n{:?}", s.doc.text(), s.ty);
+    let eval = &s.eval;
+    s.view3d.joints.follow(&key, || {
+        let f = eval.family.clone()?;
+        let tv = eval.ty.as_deref().and_then(|t| f.type_values(t)).map(|v| v.to_vec()).or_else(|| f.types.first().map(|t| t.values.clone())).unwrap_or_default();
+        let motion = f.motion(&f.resolve(&tv, &[]).ok()?).ok()?;
+        (!motion.is_empty()).then_some(Source { motion, drawn: eval.built.clone()?, saved: vec![] })
+    });
+    // only a preview here: a family has no saved position, its rest is how it is drawn
+    s.view3d.joints.rows(ui, units, false);
     let size = egui::vec2(ui.available_width(), ui.available_height().clamp(180.0, 640.0));
     let (resp, painter) = ui.allocate_painter(size, Sense::click_and_drag());
     let rect = resp.rect;
     painter.rect_filled(rect, ddc_ui::theme::radius::MD, th.c("canvas.paper"));
-    let key = format!("{}\n{:?}", s.doc.text(), s.ty);
-    let eval = &s.eval;
     s.view3d.dims.follow(&key, || {
         let f = eval.family.clone()?;
         let tv = eval.ty.as_deref().and_then(|t| f.type_values(t)).map(|v| v.to_vec()).or_else(|| f.types.first().map(|t| t.values.clone())).unwrap_or_default();
         Some((f, tv, vec![]))
     });
-    let State { yaw, pitch, dims, .. } = &mut s.view3d;
-    let over = resp.interact_pointer_pos().is_some_and(|p| dims.over(p));
+    let State { yaw, pitch, dims, joints, .. } = &mut s.view3d;
+    let over = resp.interact_pointer_pos().is_some_and(|p| dims.over(p) || joints.over(p));
     if resp.dragged() && !over {
         let d = resp.drag_delta();
         *yaw += d.x * 0.008;
@@ -136,7 +147,8 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, units
         painter.text(rect.center(), egui::Align2::CENTER_CENTER, cat.t("fe.canvas.none"), egui::FontId::proportional(ddc_ui::theme::type_size::BODY), th.c("text.secondary"));
         return;
     };
-    let shape: Option<&Built> = dims.shape().or(s.eval.built.as_ref());
+    let moved = joints.posed();
+    let shape: Option<&Built> = moved.map(|m| m.0).or(dims.shape()).or(s.eval.built.as_ref());
     // a shape grown past the committed one still stays in the frame
     let fit = shape.map_or(fit, |b| {
         let (lo, hi) = (b.bbox[0], b.bbox[1]);
@@ -149,11 +161,17 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, units
         let (face, paper) = (th.c("text.disabled"), th.c("canvas.paper"));
         let base = if paper.r() > 128 { face.lerp_to_gamma(paper, 0.45) } else { face.lerp_to_gamma(th.c("text.primary"), 0.25) };
         // before the first rebuild answers, the committed shape is shown
-        let own = dims.shape().is_none().then(|| edges(b));
-        paint_shape(&inside, b, own.as_deref().unwrap_or(dims.edges()), &project, base, th.c("text.primary").gamma_multiply(0.7));
+        let own = (moved.is_none() && dims.shape().is_none()).then(|| edges(b));
+        let lines = moved.map(|m| m.1).or(own.as_deref()).unwrap_or(dims.edges());
+        paint_shape(&inside, b, lines, &project, base, th.c("text.primary").gamma_multiply(0.7));
         if dims.dragging() {
             paint_outline(&inside, dims.base_edges(), &project, th.c("accent").gamma_multiply(0.6));
         }
+    }
+    joints.handle(ui, resp.id, rect, &project, units);
+    // the arrows measure the drawn shape: not while it is shown moved
+    if joints.changed() {
+        return;
     }
     if let Some((name, v)) = dims.show(ui, resp.id, rect, &project, units) {
         write(cat, s, &name, v);

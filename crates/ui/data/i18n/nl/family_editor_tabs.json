@@ -188,5 +188,17 @@
  "fe.name.label": "Naam van de familie",
  "fe.name.create": "Maken",
  "fe.name.cancel": "Annuleren",
- "fe.name.empty": "Typ een naam"
+ "fe.name.empty": "Typ een naam",
+  "fe.joint.title": "Beweging",
+  "fe.joint.set": "Als positie instellen",
+  "fe.joint.set_tip": "Bewaart de getoonde positie alleen voor dit onderdeel, als één stap om ongedaan te maken",
+  "fe.joint.reset": "Herstellen",
+  "fe.joint.play": "Afspelen",
+  "fe.joint.stop": "Stoppen",
+  "fe.joint.reduced": "Afspelen staat uit zolang minder beweging is ingesteld",
+  "fe.joint.one": "Selecteer één onderdeel om het te bewegen",
+  "fe.joint.preview": "Voorbeeld, over het model getekend",
+  "fe.joint.meets": "Raakt {what} bij {value}",
+  "fe.joint.unchecked": "Beweging niet gecontroleerd voor deze positie",
+  "fe.joint.tip": "Sleep, gebruik de pijltoetsen of typ een waarde; Esc zet terug"
 }

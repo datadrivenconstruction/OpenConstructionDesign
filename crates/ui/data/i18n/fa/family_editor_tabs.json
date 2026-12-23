@@ -188,5 +188,17 @@
  "fe.name.label": "نام خانواده",
  "fe.name.create": "ایجاد",
  "fe.name.cancel": "لغو",
- "fe.name.empty": "یک نام بنویسید"
+ "fe.name.empty": "یک نام بنویسید",
+  "fe.joint.title": "حرکت",
+  "fe.joint.set": "تنظیم به‌عنوان موقعیت",
+  "fe.joint.set_tip": "موقعیت نشان‌داده‌شده را فقط برای همین قطعه و در یک گام واگرد ذخیره می‌کند",
+  "fe.joint.reset": "بازنشانی",
+  "fe.joint.play": "پخش",
+  "fe.joint.stop": "توقف",
+  "fe.joint.reduced": "وقتی کاهش حرکت فعال است پخش خاموش است",
+  "fe.joint.one": "برای حرکت دادن یک قطعه را انتخاب کنید",
+  "fe.joint.preview": "پیش‌نمایش، روی مدل رسم شده است",
+  "fe.joint.meets": "در {value} به {what} می‌رسد",
+  "fe.joint.unchecked": "حرکت برای این موقعیت بررسی نشده است",
+  "fe.joint.tip": "بکشید، کلیدهای جهت را بزنید یا مقدار را بنویسید؛ Esc برمی‌گرداند"
 }

@@ -188,5 +188,17 @@
  "fe.name.label": "Name of the family",
  "fe.name.create": "Create",
  "fe.name.cancel": "Cancel",
- "fe.name.empty": "Type a name"
+ "fe.name.empty": "Type a name",
+  "fe.joint.title": "Movement",
+  "fe.joint.set": "Set as position",
+  "fe.joint.set_tip": "Saves the shown position for this part only, as one undo step",
+  "fe.joint.reset": "Reset",
+  "fe.joint.play": "Play",
+  "fe.joint.stop": "Stop",
+  "fe.joint.reduced": "Playing is off while reduced motion is set",
+  "fe.joint.one": "Select one part to move it",
+  "fe.joint.preview": "Preview, drawn over the model",
+  "fe.joint.meets": "Meets {what} at {value}",
+  "fe.joint.unchecked": "Movement not checked for this position",
+  "fe.joint.tip": "Drag, or use the arrow keys or type a value; Esc returns"
 }

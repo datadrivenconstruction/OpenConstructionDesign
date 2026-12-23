@@ -188,5 +188,17 @@
  "fe.name.label": "族名称",
  "fe.name.create": "创建",
  "fe.name.cancel": "取消",
- "fe.name.empty": "请输入名称"
+ "fe.name.empty": "请输入名称",
+  "fe.joint.title": "活动部件",
+  "fe.joint.set": "设为当前位置",
+  "fe.joint.set_tip": "仅为此构件保存所示位置，可一步撤销",
+  "fe.joint.reset": "重置",
+  "fe.joint.play": "播放",
+  "fe.joint.stop": "停止",
+  "fe.joint.reduced": "已开启减弱动态效果，无法播放",
+  "fe.joint.one": "请选择一个构件以移动它",
+  "fe.joint.preview": "预览，绘制在模型之上",
+  "fe.joint.meets": "在 {value} 处碰到 {what}",
+  "fe.joint.unchecked": "此位置的活动未经检查",
+  "fe.joint.tip": "拖动、使用方向键或输入数值；按 Esc 返回"
 }

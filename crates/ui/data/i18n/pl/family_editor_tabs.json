@@ -188,5 +188,17 @@
  "fe.name.label": "Nazwa rodziny",
  "fe.name.create": "Utwórz",
  "fe.name.cancel": "Anuluj",
- "fe.name.empty": "Wpisz nazwę"
+ "fe.name.empty": "Wpisz nazwę",
+  "fe.joint.title": "Ruch",
+  "fe.joint.set": "Ustaw jako pozycję",
+  "fe.joint.set_tip": "Zapisuje pokazaną pozycję tylko dla tego elementu, jako jeden krok do cofnięcia",
+  "fe.joint.reset": "Przywróć",
+  "fe.joint.play": "Odtwórz",
+  "fe.joint.stop": "Zatrzymaj",
+  "fe.joint.reduced": "Odtwarzanie jest wyłączone przy ograniczonym ruchu",
+  "fe.joint.one": "Zaznacz jeden element, aby nim poruszyć",
+  "fe.joint.preview": "Podgląd rysowany na modelu",
+  "fe.joint.meets": "Dotyka {what} przy {value}",
+  "fe.joint.unchecked": "Ruch niesprawdzony dla tej pozycji",
+  "fe.joint.tip": "Przeciągnij, użyj strzałek lub wpisz wartość; Esc przywraca"
 }

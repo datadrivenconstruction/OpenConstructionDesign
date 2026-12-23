@@ -188,5 +188,17 @@
  "fe.name.label": "ফ্যামিলির নাম",
  "fe.name.create": "তৈরি করুন",
  "fe.name.cancel": "বাতিল",
- "fe.name.empty": "একটি নাম লিখুন"
+ "fe.name.empty": "একটি নাম লিখুন",
+  "fe.joint.title": "চলাচল",
+  "fe.joint.set": "অবস্থান হিসেবে সেট করুন",
+  "fe.joint.set_tip": "দেখানো অবস্থানটি শুধু এই অংশের জন্য, একটি পূর্বাবস্থা ধাপ হিসেবে সংরক্ষণ করে",
+  "fe.joint.reset": "রিসেট",
+  "fe.joint.play": "চালান",
+  "fe.joint.stop": "থামান",
+  "fe.joint.reduced": "কম গতি বেছে নিলে চালানো বন্ধ থাকে",
+  "fe.joint.one": "নাড়াতে একটি অংশ নির্বাচন করুন",
+  "fe.joint.preview": "প্রাকদর্শন, মডেলের উপরে আঁকা",
+  "fe.joint.meets": "{value}-এ {what} স্পর্শ করে",
+  "fe.joint.unchecked": "এই অবস্থানের জন্য চলাচল পরীক্ষা করা হয়নি",
+  "fe.joint.tip": "টানুন, তীর কী চাপুন বা মান লিখুন; Esc ফিরিয়ে আনে"
 }

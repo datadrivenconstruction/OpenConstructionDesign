@@ -188,5 +188,17 @@
  "fe.name.label": "שם המשפחה",
  "fe.name.create": "צור",
  "fe.name.cancel": "ביטול",
- "fe.name.empty": "הקלד שם"
+ "fe.name.empty": "הקלד שם",
+  "fe.joint.title": "תנועה",
+  "fe.joint.set": "קביעה כמיקום",
+  "fe.joint.set_tip": "שומר את המיקום המוצג לחלק זה בלבד, כצעד ביטול אחד",
+  "fe.joint.reset": "איפוס",
+  "fe.joint.play": "הפעלה",
+  "fe.joint.stop": "עצירה",
+  "fe.joint.reduced": "ההפעלה כבויה כשנבחרה תנועה מופחתת",
+  "fe.joint.one": "בחרו חלק אחד כדי להזיז אותו",
+  "fe.joint.preview": "תצוגה מקדימה, מצוירת מעל המודל",
+  "fe.joint.meets": "פוגע ב-{what} ב-{value}",
+  "fe.joint.unchecked": "התנועה לא נבדקה במיקום זה",
+  "fe.joint.tip": "גררו, השתמשו בחצים או הקלידו ערך; Esc מחזיר"
 }

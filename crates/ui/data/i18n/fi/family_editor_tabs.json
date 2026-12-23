@@ -188,5 +188,17 @@
  "fe.name.label": "Perheen nimi",
  "fe.name.create": "Luo",
  "fe.name.cancel": "Peruuta",
- "fe.name.empty": "Kirjoita nimi"
+ "fe.name.empty": "Kirjoita nimi",
+  "fe.joint.title": "Liike",
+  "fe.joint.set": "Aseta sijainniksi",
+  "fe.joint.set_tip": "Tallentaa näkyvän asennon vain tälle osalle yhtenä kumottavana vaiheena",
+  "fe.joint.reset": "Palauta",
+  "fe.joint.play": "Toista",
+  "fe.joint.stop": "Pysäytä",
+  "fe.joint.reduced": "Toisto on pois, kun liikettä on vähennetty",
+  "fe.joint.one": "Valitse yksi osa liikuttaaksesi sitä",
+  "fe.joint.preview": "Esikatselu, piirretty mallin päälle",
+  "fe.joint.meets": "Osuu: {what} kohdassa {value}",
+  "fe.joint.unchecked": "Liikettä ei ole tarkistettu tässä asennossa",
+  "fe.joint.tip": "Vedä, käytä nuolinäppäimiä tai kirjoita arvo; Esc palauttaa"
 }

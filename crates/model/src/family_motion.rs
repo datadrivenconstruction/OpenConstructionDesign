@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use ddc_geom::component::joint::{JointKind, Rigid, KEY};
-use ddc_geom::component::{Built, Family, Lod, Motion, Resolved};
+use ddc_geom::component::{Built, Family, Lod, Motion, Resolved, Value};
 use ddc_geom::math::{v3, V3};
 use ddc_geom::mep::clash::{Aabb, Bvh};
 use ddc_geom::swing::{self, clear_width, Moving, Other, Path, Tri};
@@ -103,6 +103,22 @@ pub struct SwingBlocked {
     pub note: String,
 }
 
+/// What the last path check of one part met, to mark it while the part is moved for a look.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SwingContacts {
+    /// Every way was followed: where nothing is listed, nothing was met.
+    pub whole: bool,
+    /// Joint, drawn position, element met and the position where it is first met.
+    pub ways: Vec<(String, f64, ElKey, f64)>,
+}
+
+/// A placed part with joints as its family draws it, and the positions a person saved.
+pub struct CompMotion {
+    pub motion: Motion,
+    pub drawn: Built,
+    pub saved: Vec<(String, f64)>,
+}
+
 /// Per part: the state of the model its ways were checked at, and what was in them. Kept for the
 /// open model only: any edit of its content makes every part unchecked again, since the check does
 /// not record which elements were near.
@@ -115,6 +131,7 @@ struct Checked {
     whole: bool,
     meets: Vec<ElKey>,
     note: String,
+    ways: Vec<(String, f64, ElKey, f64)>,
 }
 
 /// Owns everything the check reads, so it can run off the interface thread.
@@ -446,13 +463,17 @@ impl Model {
         Ok(SwingInput { movers, asked, still })
     }
 
-    fn shape_of(&self, id: i64) -> Result<Option<Arc<Shape>>, Error> {
+    /// Family, values without the saved positions, joints, bodies where the family draws them
+    /// and the saved positions; `None` without joints.
+    #[allow(clippy::type_complexity)]
+    fn drawn_of(&self, id: i64) -> Result<Option<(Family, Resolved, Motion, Built, Vec<(String, f64)>)>, Error> {
         let (family, mut resolved, mut built) = self.build_component(id, Lod::Medium)?;
         if !family.has_joints() {
             return Ok(None);
         }
         // the way starts where the family is drawn, not where a person left the part
-        if resolved.nums.keys().any(|k| k.starts_with(KEY)) {
+        let saved: Vec<(String, f64)> = resolved.nums.iter().filter_map(|(k, q)| Some((k.strip_prefix(KEY)?.to_string(), q.v))).collect();
+        if !saved.is_empty() {
             resolved.nums.retain(|k, _| !k.starts_with(KEY));
             built = family
                 .build_lenient_shown(&resolved, Lod::Medium)
@@ -460,9 +481,36 @@ impl Model {
                 .0;
         }
         let motion = family.motion(&resolved).map_err(|e| Error::Invalid(e.to_string()))?;
-        if motion.is_empty() {
-            return Ok(None);
+        Ok((!motion.is_empty()).then_some((family, resolved, motion, built, saved)))
+    }
+
+    pub fn comp_motion(&self, id: i64) -> Result<Option<CompMotion>, Error> {
+        Ok(self.drawn_of(id)?.map(|(_, _, motion, drawn, saved)| CompMotion { motion, drawn, saved }))
+    }
+
+    /// Saves joint positions (rad or m) on this instance only, as one change.
+    pub fn comp_set_joints(&mut self, id: i64, positions: &[(String, f64)]) -> Result<(), Error> {
+        let mut s = self.component(id)?;
+        for (joint, v) in positions {
+            let key = format!("{KEY}{joint}");
+            s.values.retain(|x| x.0 != key);
+            s.values.push((key, Value::Num(*v)));
         }
+        self.mep_update_device(id, &s)
+    }
+
+    /// What the last path check met on the ways of part `id`; `None`: not checked since the
+    /// last change of the model.
+    pub fn swing_contacts(&self, id: i64) -> Result<Option<SwingContacts>, Error> {
+        let now = self.swing_mark()?;
+        let seen = self.swing_seen.0.lock().unwrap_or_else(|e| e.into_inner());
+        Ok(seen.get(&id).filter(|s| s.mark == now).map(|s| SwingContacts { whole: s.whole, ways: s.ways.clone() }))
+    }
+
+    fn shape_of(&self, id: i64) -> Result<Option<Arc<Shape>>, Error> {
+        let Some((family, resolved, motion, built, _)) = self.drawn_of(id)? else {
+            return Ok(None);
+        };
         let mut bodies = vec![Vec::new(); built.parts.len()];
         for (t, f) in built.mesh.triangles.iter().zip(&built.mesh.face_of) {
             if let Some(b) = bodies.get_mut(*f as usize) {
@@ -488,23 +536,23 @@ impl Model {
     /// Keeps as checked every part `found` reports on all of whose ways were followed; `mark` is
     /// the state the check read.
     pub fn swing_checked(&self, mark: ContentMark, found: &[SwingFound]) {
-        let mut parts = HashMap::<i64, (bool, Vec<ElKey>, Vec<String>)>::new();
+        let mut parts = HashMap::<i64, Checked>::new();
         for f in found {
-            let p = parts.entry(f.comp).or_insert((true, vec![], vec![]));
-            p.0 &= !f.unchecked;
+            let p = parts.entry(f.comp).or_insert_with(|| Checked { mark, whole: true, meets: vec![], note: String::new(), ways: vec![] });
+            p.whole &= !f.unchecked;
+            p.ways.extend(f.hits.iter().map(|h| (f.joint.clone(), f.rest, h.0.clone(), h.1)));
             if f.blocked() {
-                p.2.push(f.note());
+                let sep = if p.note.is_empty() { "" } else { ", " };
+                p.note = format!("{}{sep}{}", p.note, f.note());
                 for h in &f.hits {
-                    if !p.1.contains(&h.0) {
-                        p.1.push(h.0.clone());
+                    if !p.meets.contains(&h.0) {
+                        p.meets.push(h.0.clone());
                     }
                 }
             }
         }
         let mut seen = self.swing_seen.0.lock().unwrap_or_else(|e| e.into_inner());
-        for (comp, (whole, meets, notes)) in parts {
-            seen.insert(comp, Checked { mark, whole, meets, note: notes.join(", ") });
-        }
+        seen.extend(parts);
     }
 
     /// The checked parts that are in something's way, by id; none that the model changed since.

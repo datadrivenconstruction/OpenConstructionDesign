@@ -188,5 +188,17 @@
  "fe.name.label": "Nama family",
  "fe.name.create": "Buat",
  "fe.name.cancel": "Batal",
- "fe.name.empty": "Ketik nama"
+ "fe.name.empty": "Ketik nama",
+  "fe.joint.title": "Gerakan",
+  "fe.joint.set": "Tetapkan sebagai posisi",
+  "fe.joint.set_tip": "Menyimpan posisi yang ditampilkan hanya untuk bagian ini, sebagai satu langkah urungkan",
+  "fe.joint.reset": "Atur ulang",
+  "fe.joint.play": "Putar",
+  "fe.joint.stop": "Hentikan",
+  "fe.joint.reduced": "Pemutaran mati saat gerakan dikurangi",
+  "fe.joint.one": "Pilih satu bagian untuk menggerakkannya",
+  "fe.joint.preview": "Pratinjau, digambar di atas model",
+  "fe.joint.meets": "Menyentuh {what} pada {value}",
+  "fe.joint.unchecked": "Gerakan belum diperiksa untuk posisi ini",
+  "fe.joint.tip": "Seret, gunakan tombol panah atau ketik nilai; Esc mengembalikan"
 }

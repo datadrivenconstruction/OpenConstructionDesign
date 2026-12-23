@@ -54,6 +54,7 @@
 //!   area-demo         four rooms with DIN 277 categories, the level shown as an area plan
 //!   pc-demo WORDS     a scanned 8 x 6 m room as a point cloud; words: window plan levels dev rot pick busy go0 go1 (see pointcloud::demo)
 //!   dim-demo family|plain|model|hold family|model NAME MM  the dimension arrows of a demo family
+//!   joint-demo family|model door|slide | hold family|model SHARE  joints of a demo family shown moved
 //!   table-demo [N]    the family editor on a size table of N sizes (40 when left out) with a row picked; 0: no table yet
 //!   names-demo params|types|solids  the family editor on names of several scripts and part colours
 //!   range-demo N      product N (1-based) of the family range set alone, hosted as its family asks
@@ -179,6 +180,7 @@ const ACTIONS: &[&str] = &[
     "look-demo",
     "table-demo",
     "dim-demo",
+    "joint-demo",
     "names-demo",
     "pc-demo",
     "coverage-demo",
@@ -1091,6 +1093,7 @@ pub fn run(
                 app.plan.fit(&app.ed);
             }
             "dim-demo" => crate::dim_drag::demo(&mut app, s.arg.trim()).map_err(|e| err(&e))?,
+            "joint-demo" => crate::edit3d::joint_view::demo(&mut app, s.arg.trim()).map_err(|e| err(&e))?,
             "table-demo" => crate::family_editor::size_tables::demo(s.arg.trim().parse().unwrap_or(40)).map_err(|e| err(&e))?,
             "names-demo" => crate::family_editor::tabs::demo_names(s.arg.trim()).map_err(|e| err(&e))?,
             "area-demo" => {

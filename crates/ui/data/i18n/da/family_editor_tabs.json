@@ -188,5 +188,17 @@
  "fe.name.label": "Familiens navn",
  "fe.name.create": "Opret",
  "fe.name.cancel": "Annuller",
- "fe.name.empty": "Skriv et navn"
+ "fe.name.empty": "Skriv et navn",
+  "fe.joint.title": "Bevægelse",
+  "fe.joint.set": "Angiv som position",
+  "fe.joint.set_tip": "Gemmer den viste position kun for denne del, som ét trin der kan fortrydes",
+  "fe.joint.reset": "Nulstil",
+  "fe.joint.play": "Afspil",
+  "fe.joint.stop": "Stop",
+  "fe.joint.reduced": "Afspilning er slået fra ved reduceret bevægelse",
+  "fe.joint.one": "Vælg én del for at bevæge den",
+  "fe.joint.preview": "Forhåndsvisning, tegnet oven på modellen",
+  "fe.joint.meets": "Rammer {what} ved {value}",
+  "fe.joint.unchecked": "Bevægelsen er ikke kontrolleret for denne position",
+  "fe.joint.tip": "Træk, brug piletasterne eller skriv en værdi; Esc går tilbage"
 }

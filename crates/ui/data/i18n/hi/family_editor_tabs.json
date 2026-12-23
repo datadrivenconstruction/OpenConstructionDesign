@@ -188,5 +188,17 @@
  "fe.name.label": "फ़ैमिली का नाम",
  "fe.name.create": "बनाएँ",
  "fe.name.cancel": "रद्द करें",
- "fe.name.empty": "नाम लिखें"
+ "fe.name.empty": "नाम लिखें",
+  "fe.joint.title": "गति",
+  "fe.joint.set": "स्थिति के रूप में सेट करें",
+  "fe.joint.set_tip": "दिखाई गई स्थिति केवल इसी भाग के लिए, एक पूर्ववत चरण के रूप में सहेजता है",
+  "fe.joint.reset": "रीसेट",
+  "fe.joint.play": "चलाएँ",
+  "fe.joint.stop": "रोकें",
+  "fe.joint.reduced": "कम गति चुनी होने पर चलाना बंद है",
+  "fe.joint.one": "हिलाने के लिए एक भाग चुनें",
+  "fe.joint.preview": "पूर्वावलोकन, मॉडल के ऊपर खींचा गया",
+  "fe.joint.meets": "{value} पर {what} को छूता है",
+  "fe.joint.unchecked": "इस स्थिति के लिए गति जाँची नहीं गई",
+  "fe.joint.tip": "खींचें, तीर कुंजियाँ दबाएँ या मान लिखें; Esc लौटाता है"
 }

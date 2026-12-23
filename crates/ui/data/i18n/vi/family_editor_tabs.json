@@ -188,5 +188,17 @@
  "fe.name.label": "Tên họ",
  "fe.name.create": "Tạo",
  "fe.name.cancel": "Hủy",
- "fe.name.empty": "Nhập tên"
+ "fe.name.empty": "Nhập tên",
+  "fe.joint.title": "Chuyển động",
+  "fe.joint.set": "Đặt làm vị trí",
+  "fe.joint.set_tip": "Chỉ lưu vị trí đang hiển thị cho bộ phận này, thành một bước hoàn tác",
+  "fe.joint.reset": "Đặt lại",
+  "fe.joint.play": "Phát",
+  "fe.joint.stop": "Dừng",
+  "fe.joint.reduced": "Tắt phát khi đã chọn giảm chuyển động",
+  "fe.joint.one": "Chọn một bộ phận để di chuyển nó",
+  "fe.joint.preview": "Xem trước, vẽ đè lên mô hình",
+  "fe.joint.meets": "Chạm {what} tại {value}",
+  "fe.joint.unchecked": "Chưa kiểm tra chuyển động cho vị trí này",
+  "fe.joint.tip": "Kéo, dùng phím mũi tên hoặc nhập giá trị; Esc trả lại"
 }

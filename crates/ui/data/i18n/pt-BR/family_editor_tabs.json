@@ -188,5 +188,17 @@
  "fe.name.label": "Nome da família",
  "fe.name.create": "Criar",
  "fe.name.cancel": "Cancelar",
- "fe.name.empty": "Digite um nome"
+ "fe.name.empty": "Digite um nome",
+  "fe.joint.title": "Movimento",
+  "fe.joint.set": "Definir como posição",
+  "fe.joint.set_tip": "Salva a posição mostrada apenas para esta peça, em um único passo que pode ser desfeito",
+  "fe.joint.reset": "Redefinir",
+  "fe.joint.play": "Reproduzir",
+  "fe.joint.stop": "Parar",
+  "fe.joint.reduced": "A reprodução está desligada com movimento reduzido",
+  "fe.joint.one": "Selecione uma só peça para a mover",
+  "fe.joint.preview": "Pré-visualização, desenhada sobre o modelo",
+  "fe.joint.meets": "Toca em {what} a {value}",
+  "fe.joint.unchecked": "Movimento não verificado para esta posição",
+  "fe.joint.tip": "Arraste, use as setas ou escreva um valor; Esc repõe"
 }

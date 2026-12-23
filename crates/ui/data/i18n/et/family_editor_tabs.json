@@ -188,5 +188,17 @@
  "fe.name.label": "Perekonna nimi",
  "fe.name.create": "Loo",
  "fe.name.cancel": "Tühista",
- "fe.name.empty": "Sisesta nimi"
+ "fe.name.empty": "Sisesta nimi",
+  "fe.joint.title": "Liikumine",
+  "fe.joint.set": "Määra asendiks",
+  "fe.joint.set_tip": "Salvestab näidatud asendi ainult sellele osale ühe tagasivõetava sammuna",
+  "fe.joint.reset": "Lähtesta",
+  "fe.joint.play": "Esita",
+  "fe.joint.stop": "Peata",
+  "fe.joint.reduced": "Esitamine on vähendatud liikumise korral väljas",
+  "fe.joint.one": "Liigutamiseks valige üks osa",
+  "fe.joint.preview": "Eelvaade, joonistatud mudeli peale",
+  "fe.joint.meets": "Puutub vastu {what} asendis {value}",
+  "fe.joint.unchecked": "Liikumist pole selles asendis kontrollitud",
+  "fe.joint.tip": "Lohistage, kasutage nooleklahve või tippige väärtus; Esc taastab"
 }

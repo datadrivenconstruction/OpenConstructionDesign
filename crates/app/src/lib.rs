@@ -75,6 +75,7 @@ pub mod family_make;
 mod dim_drag;
 mod dim_look;
 mod grip;
+pub(crate) mod joint_preview;
 pub mod collab;
 pub mod console;
 pub mod constraints_ui;

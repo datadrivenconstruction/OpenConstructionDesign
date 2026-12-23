@@ -188,5 +188,17 @@
  "fe.name.label": "Nom de la famille",
  "fe.name.create": "Créer",
  "fe.name.cancel": "Annuler",
- "fe.name.empty": "Saisissez un nom"
+ "fe.name.empty": "Saisissez un nom",
+  "fe.joint.title": "Mouvement",
+  "fe.joint.set": "Définir comme position",
+  "fe.joint.set_tip": "Enregistre la position affichée pour cet élément seulement, en une étape annulable",
+  "fe.joint.reset": "Réinitialiser",
+  "fe.joint.play": "Lire",
+  "fe.joint.stop": "Arrêter",
+  "fe.joint.reduced": "La lecture est désactivée lorsque les animations sont réduites",
+  "fe.joint.one": "Sélectionnez un seul élément pour le déplacer",
+  "fe.joint.preview": "Aperçu, dessiné par-dessus la maquette",
+  "fe.joint.meets": "Touche {what} à {value}",
+  "fe.joint.unchecked": "Mouvement non vérifié pour cette position",
+  "fe.joint.tip": "Faites glisser, utilisez les flèches ou saisissez une valeur ; Échap annule"
 }

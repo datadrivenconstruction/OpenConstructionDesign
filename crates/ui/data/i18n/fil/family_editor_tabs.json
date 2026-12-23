@@ -188,5 +188,17 @@
  "fe.name.label": "Pangalan ng family",
  "fe.name.create": "Gumawa",
  "fe.name.cancel": "Kanselahin",
- "fe.name.empty": "Mag-type ng pangalan"
+ "fe.name.empty": "Mag-type ng pangalan",
+  "fe.joint.title": "Paggalaw",
+  "fe.joint.set": "Itakda bilang posisyon",
+  "fe.joint.set_tip": "Sine-save ang ipinapakitang posisyon para sa bahaging ito lang, bilang isang hakbang na mababawi",
+  "fe.joint.reset": "I-reset",
+  "fe.joint.play": "I-play",
+  "fe.joint.stop": "Ihinto",
+  "fe.joint.reduced": "Naka-off ang pag-play habang binawasan ang galaw",
+  "fe.joint.one": "Pumili ng isang bahagi para igalaw ito",
+  "fe.joint.preview": "Preview, iginuhit sa ibabaw ng modelo",
+  "fe.joint.meets": "Tumatama sa {what} sa {value}",
+  "fe.joint.unchecked": "Hindi pa nasusuri ang galaw sa posisyong ito",
+  "fe.joint.tip": "I-drag, gamitin ang mga arrow key o mag-type ng halaga; ibinabalik ng Esc"
 }

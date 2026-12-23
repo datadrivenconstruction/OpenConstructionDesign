@@ -9,6 +9,7 @@
 //! One action is one undo step: a grip uses `run_op`, a compound move uses `apply_ext`.
 
 pub mod comp_dims;
+pub mod joint_view;
 pub mod create;
 pub mod del3d;
 pub mod detail3d;
@@ -490,6 +491,8 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
     let tab = busy || over;
     // a selected measurement takes Delete and Ctrl+C from the elements
     let measure_picked = e.tool == Tool::Measure && e.ms.selected.is_some();
+    // an arrow or a joint handle that is pulled or focused keeps its keys
+    let (handle_keys, joint_esc) = (e.comp_dims.dims.takes_keys() || a.ed.joint_view.takes_keys(), a.ed.joint_view.takes_esc());
     let mut keys = vec![];
     let mut clear_sel = false;
     let mut delete = false;
@@ -518,7 +521,7 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
                 use egui::Key as K;
                 // a dimension arrow is being pulled or has the focus: the keys are its own,
                 // so that Backspace erases a digit and Esc returns the size
-                if self.comp_dims.dims.takes_keys() {
+                if handle_keys || (joint_esc && *key == K::Escape) {
                     return true;
                 }
                 // Delete and Backspace remove the picked elements when no tool is running
@@ -596,7 +599,10 @@ pub fn show(ui: &mut egui::Ui, view: &mut Viewport, scene: &Scene, ed: &mut Edit
         [t] if t.cat == Cat::Comp && e.tool == Tool::Select => Some(t.id),
         _ => None,
     };
+    // the arrows measure the drawn shape: not while the part is shown moved
+    let one = one.filter(|_| !ed.joint_view.changed());
     comp_dims::show(ui, &mut e.comp_dims, view, ed, one, rect);
+    joint_view::show(ui, view, scene, ed, rect);
     view.e3 = e;
     // map data shown in 3D names its sources there too, as its licence asks
     let v = ui.visuals();
@@ -1102,7 +1108,7 @@ impl Edit3d {
 
         // ---- grips ----
         // a press on a dimension arrow is not a press on the model
-        let mut over_handle = pointer.is_some_and(|p| self.comp_dims.dims.over(p));
+        let mut over_handle = pointer.is_some_and(|p| self.comp_dims.dims.over(p) || ed.joint_view.over(p));
         let gs = if self.tool == Tool::Select {
             self.grips(ed)
         } else {

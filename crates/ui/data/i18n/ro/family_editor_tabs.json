@@ -188,5 +188,17 @@
  "fe.name.label": "Numele familiei",
  "fe.name.create": "Creează",
  "fe.name.cancel": "Anulează",
- "fe.name.empty": "Introduceți un nume"
+ "fe.name.empty": "Introduceți un nume",
+  "fe.joint.title": "Mișcare",
+  "fe.joint.set": "Setează ca poziție",
+  "fe.joint.set_tip": "Salvează poziția afișată numai pentru această piesă, ca un singur pas de anulare",
+  "fe.joint.reset": "Resetează",
+  "fe.joint.play": "Redă",
+  "fe.joint.stop": "Oprește",
+  "fe.joint.reduced": "Redarea este oprită când mișcarea este redusă",
+  "fe.joint.one": "Selectați o singură piesă pentru a o mișca",
+  "fe.joint.preview": "Previzualizare, desenată peste model",
+  "fe.joint.meets": "Atinge {what} la {value}",
+  "fe.joint.unchecked": "Mișcare neverificată pentru această poziție",
+  "fe.joint.tip": "Trageți, folosiți săgețile sau scrieți o valoare; Esc revine"
 }

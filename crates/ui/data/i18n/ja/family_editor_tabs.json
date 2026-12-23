@@ -188,5 +188,17 @@
  "fe.name.label": "ファミリ名",
  "fe.name.create": "作成",
  "fe.name.cancel": "キャンセル",
- "fe.name.empty": "名前を入力してください"
+ "fe.name.empty": "名前を入力してください",
+  "fe.joint.title": "可動",
+  "fe.joint.set": "この位置に設定",
+  "fe.joint.set_tip": "表示中の位置をこの部材だけに保存します（元に戻すは 1 回）",
+  "fe.joint.reset": "リセット",
+  "fe.joint.play": "再生",
+  "fe.joint.stop": "停止",
+  "fe.joint.reduced": "視差効果を減らす設定中は再生できません",
+  "fe.joint.one": "動かすには部材を 1 つ選択してください",
+  "fe.joint.preview": "プレビュー（モデルの手前に描画）",
+  "fe.joint.meets": "{value} で {what} に当たります",
+  "fe.joint.unchecked": "この位置の可動は未確認です",
+  "fe.joint.tip": "ドラッグ、矢印キー、または数値入力。Esc で戻ります"
 }

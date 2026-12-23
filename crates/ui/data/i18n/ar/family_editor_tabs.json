@@ -188,5 +188,17 @@
  "fe.name.label": "اسم العائلة",
  "fe.name.create": "إنشاء",
  "fe.name.cancel": "إلغاء",
- "fe.name.empty": "اكتب اسمًا"
+ "fe.name.empty": "اكتب اسمًا",
+  "fe.joint.title": "الحركة",
+  "fe.joint.set": "تعيين كموضع",
+  "fe.joint.set_tip": "يحفظ الموضع المعروض لهذا الجزء وحده، كخطوة تراجع واحدة",
+  "fe.joint.reset": "إعادة ضبط",
+  "fe.joint.play": "تشغيل",
+  "fe.joint.stop": "إيقاف",
+  "fe.joint.reduced": "التشغيل متوقف ما دام تقليل الحركة مفعّلاً",
+  "fe.joint.one": "حدد جزءًا واحدًا لتحريكه",
+  "fe.joint.preview": "معاينة مرسومة فوق النموذج",
+  "fe.joint.meets": "يلامس {what} عند {value}",
+  "fe.joint.unchecked": "لم تُفحص الحركة لهذا الموضع",
+  "fe.joint.tip": "اسحب، أو استخدم مفاتيح الأسهم، أو اكتب قيمة؛ يعيد Esc ما كان"
 }

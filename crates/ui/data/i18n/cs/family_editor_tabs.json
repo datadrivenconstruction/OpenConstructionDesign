@@ -188,5 +188,17 @@
  "fe.name.label": "Název rodiny",
  "fe.name.create": "Vytvořit",
  "fe.name.cancel": "Zrušit",
- "fe.name.empty": "Zadejte název"
+ "fe.name.empty": "Zadejte název",
+  "fe.joint.title": "Pohyb",
+  "fe.joint.set": "Nastavit jako polohu",
+  "fe.joint.set_tip": "Uloží zobrazenou polohu jen pro tento prvek jako jeden krok zpět",
+  "fe.joint.reset": "Obnovit",
+  "fe.joint.play": "Přehrát",
+  "fe.joint.stop": "Zastavit",
+  "fe.joint.reduced": "Přehrávání je vypnuté při omezeném pohybu",
+  "fe.joint.one": "Pro pohyb vyberte jeden prvek",
+  "fe.joint.preview": "Náhled kreslený přes model",
+  "fe.joint.meets": "Naráží na {what} při {value}",
+  "fe.joint.unchecked": "Pohyb pro tuto polohu není zkontrolován",
+  "fe.joint.tip": "Táhněte, použijte šipky nebo zadejte hodnotu; Esc vrátí"
 }

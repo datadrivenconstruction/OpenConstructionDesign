@@ -223,3 +223,35 @@ fn swing_of_four_hundred_doors() {
     assert_eq!(found.len(), doors);
     assert_eq!(blocked, 20);
 }
+
+#[test]
+fn a_position_set_on_a_part_is_one_step_and_leaves_its_twin_drawn() {
+    let (mut w, _, a, b) = World::two_doors();
+    let open = 90f64.to_radians();
+    w.m.comp_set_joints(a, &[("Swing".into(), open)]).unwrap();
+    let saved = |w: &World, id| w.m.comp_motion(id).unwrap().unwrap().saved;
+    let s = saved(&w, a);
+    assert!(s.len() == 1 && s[0].0 == "Swing" && (s[0].1 - open).abs() < 1e-9, "{s:?}");
+    assert!(saved(&w, b).is_empty());
+    // what a preview starts from is the drawn shape, not the saved one
+    let (pa, pb) = (w.m.comp_motion(a).unwrap().unwrap(), w.m.comp_motion(b).unwrap().unwrap());
+    assert_eq!(pa.drawn.mesh.positions, pb.drawn.mesh.positions);
+    w.m.undo().unwrap();
+    assert!(saved(&w, a).is_empty());
+}
+
+#[test]
+fn contacts_of_a_part_are_known_only_until_the_model_changes() {
+    let (mut w, _, a, _) = World::two_doors();
+    assert_eq!(w.m.swing_contacts(a).unwrap(), None);
+    let (s, c) = 64f64.to_radians().sin_cos();
+    let rod = w.rod(1.0 + 0.85 * c, 0.1 + 0.85 * s);
+    w.run_check(None, &|_, _| true);
+    let found = w.m.swing_contacts(a).unwrap().unwrap();
+    assert!(found.whole);
+    let (joint, rest, key, at) = found.ways.first().unwrap();
+    assert_eq!((joint.as_str(), *rest, key.1), ("Swing", 0.0, rod));
+    assert!((55.0..=66.0).contains(&at.to_degrees()), "{}", at.to_degrees());
+    w.rod(5.0, 5.0);
+    assert_eq!(w.m.swing_contacts(a).unwrap(), None);
+}

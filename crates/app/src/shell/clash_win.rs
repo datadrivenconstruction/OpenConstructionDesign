@@ -30,7 +30,7 @@ pub(crate) const MARK: u32 = 1_000_000;
 type Pair = (ElKey, ElKey);
 
 /// Text key of the name of one element of a kind.
-fn el_key(kind: &str) -> String {
+pub(crate) fn el_key(kind: &str) -> String {
     match kind {
         "footing" => "elem.iso_footing.one".to_string(),
         "brace" | "strip_footing" | "raft" | "stair" | "railing" | "roof" | "ceiling" | "comp" => format!("elem.{kind}.one"),
