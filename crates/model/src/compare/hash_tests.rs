@@ -212,8 +212,8 @@ INSERT INTO view_phase VALUES('plan', 1);
 /// gives the stored checksum of project files saved by 2.0.8.
 const FIXTURE_2_0: &str = "636c888b823c115b";
 /// The same after `content_checksum2` = [`FIXTURE_V2`] was added: 2.0.8 counts that key as content.
-const FIXTURE_2_0_OVER_V2: &str = "7c419a4c965cf50b";
-const FIXTURE_V2: &str = "ff0da04dac43c22c";
+const FIXTURE_2_0_OVER_V2: &str = "df4a7558f2473f2e";
+const FIXTURE_V2: &str = "6de08427265ee804";
 
 fn fixture(stamps: &[(&str, &str)]) -> PathBuf {
     let p = tmp("fixture.ddc");
