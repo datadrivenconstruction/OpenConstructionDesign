@@ -173,8 +173,14 @@ fn install(m: &Model) -> rusqlite::Result<bool> {
     );
     for (t, c) in WATCH {
         for (op, row) in [("insert", "NEW"), ("update", "NEW"), ("delete", "OLD")] {
+            // a level's name is metadata: only its elevation changes a body
+            let (of, when) = if t == "level" && op == "update" {
+                (" OF elevation", " WHEN OLD.elevation IS NOT NEW.elevation")
+            } else {
+                ("", "")
+            };
             sql += &format!(
-                "CREATE TEMP TRIGGER IF NOT EXISTS ddc_body_{t}_{op} AFTER {op} ON main.{t} \
+                "CREATE TEMP TRIGGER IF NOT EXISTS ddc_body_{t}_{op} AFTER {op}{of} ON main.{t}{when} \
                  BEGIN INSERT INTO ddc_body_dirty(tbl, id) VALUES ('{t}', {row}.{c}); END;"
             );
         }
@@ -669,6 +675,57 @@ mod tests {
             .unwrap();
         e.reload().unwrap();
         assert!(!e.bodies.iter().any(|b| b.kind == BodyKind::Mesh));
+    }
+
+    /// Renaming a level is metadata: no body is decoded or rebuilt and the bodies stay equal;
+    /// moving its elevation still rebuilds everything once.
+    #[test]
+    fn level_rename_does_not_rebuild_bodies() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let l = e.level;
+        e.model
+            .sql()
+            .execute_batch(
+                "INSERT INTO member_type(name,shape,material) VALUES ('R','rect 0.3 0.5','x');",
+            )
+            .unwrap();
+        e.model
+            .sql()
+            .execute(
+                &format!(
+                    "INSERT INTO col(level,mtype,structural,x,y,base_offset,top_offset,rotation) \
+                     VALUES ({l},1,1,10.0,1.0,0.0,3.0,0.0)"
+                ),
+                [],
+            )
+            .unwrap();
+        let id = cube(&e.model, l, 0.0, "furniture");
+        e.reload().unwrap();
+        let b0 = e.body_cache.builds;
+        let before: Vec<(BodyKind, i64, Vec<V2>)> = e
+            .bodies
+            .iter()
+            .map(|b| (b.kind, b.id, b.hull.clone()))
+            .collect();
+        assert!(before.iter().any(|b| b.0 == BodyKind::Mesh && b.1 == id));
+        e.model
+            .sql()
+            .execute("UPDATE level SET name='Renamed' WHERE id=?1", [l])
+            .unwrap();
+        e.reload().unwrap();
+        assert_eq!(e.body_cache.builds, b0, "a rename rebuilt bodies");
+        let after: Vec<(BodyKind, i64, Vec<V2>)> = e
+            .bodies
+            .iter()
+            .map(|b| (b.kind, b.id, b.hull.clone()))
+            .collect();
+        assert_eq!(after, before);
+        e.model
+            .sql()
+            .execute("UPDATE level SET elevation=elevation+0.5 WHERE id=?1", [l])
+            .unwrap();
+        e.reload().unwrap();
+        assert_eq!(e.body_cache.builds.0, b0.0 + 1, "elevation must still rebuild");
     }
 
     /// A run is never a body (no double draw/pick with `mep3d`); bodies are picked by their
