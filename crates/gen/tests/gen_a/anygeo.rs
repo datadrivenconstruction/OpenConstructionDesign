@@ -419,3 +419,26 @@ fn bowed_bars_keep_a_closing_roof() {
         }
     }
 }
+
+/// Equal sides and spans of a turned plate differ in the last bits of a sine, which another
+/// platform rounds the other way: the plan must not hang on them.
+#[test]
+fn a_plan_does_not_change_with_the_last_bits_of_its_footprint() {
+    let base = bench("form_ziggurat").spec;
+    let rooms = |nudge: f64| {
+        let mut v = base.clone();
+        for (key, by) in [("width", 1.0), ("depth", -1.0), ("rotation", 3.0)] {
+            v["footprint"][key] = json!(v["footprint"][key].as_f64().unwrap() + by * nudge);
+        }
+        let (_, p) = built(&v);
+        let of = |k: usize| {
+            let st = &p.storeys[k];
+            st.layout.rooms.iter().zip(&st.rooms).map(|(r, m)| format!("{:?} {:.1}", m.kind, suite::area(&r.polygon))).collect::<Vec<_>>()
+        };
+        (0..p.storeys.len()).map(of).collect::<Vec<_>>()
+    };
+    let exact = rooms(0.0);
+    for nudge in [1e-12, -1e-12, 1e-11, -1e-11, 1e-10, -1e-10, 1e-9, -1e-9] {
+        assert!(rooms(nudge) == exact, "nudged by {nudge:e}: another plan");
+    }
+}
