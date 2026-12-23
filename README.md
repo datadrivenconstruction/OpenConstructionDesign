@@ -83,7 +83,7 @@ ddc run --new examples/family_house.lua --out open.ddc --param roof=false
 </tr>
 </table>
 
-### One model, three layers
+### One model, four layers
 
 An apartment block from one short [brief](examples/apartment_block.json). The built-in generator
 makes it without AI. It is a first draft: `ddc check` still reports clashes to resolve.
@@ -93,11 +93,12 @@ ddc gen --brief examples/apartment_block.json --out block.ddc
 ```
 
 <details>
-<summary><b>The commands behind the two 3D views</b></summary>
+<summary><b>The commands behind the three 3D views</b></summary>
 <br>
 
 ```sh
 ddc run block.ddc examples/apartment_block_site.lua --out block_site.ddc
+ddc tool --batch examples/apartment_block_structure.json --project block.ddc --out block_structure.ddc
 ddc tool --batch examples/apartment_block_services.json --project block.ddc --out block_services.ddc
 ```
 
@@ -106,10 +107,11 @@ ddc tool --batch examples/apartment_block_services.json --project block.ddc --ou
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/images/readme/show/apartment_block-arch.webp" alt="Apartment block: walls, windows and roof" width="100%"><br><b>Architecture</b></td>
-<td width="50%" valign="top"><img src="docs/images/readme/show/apartment_block-mep.webp" alt="Apartment block: the building services" width="100%"><br><b>Services</b></td>
+<td width="50%" valign="top"><img src="docs/images/readme/show/apartment_block-structure.webp" alt="Apartment block: floor slabs, stairs and inner walls, with the facade and partitions left out" width="100%"><br><b>Structure</b><br>Slabs, stairs and inner walls; facade and partitions left out.</td>
 </tr>
 <tr>
-<td colspan="2" valign="top"><img src="docs/images/readme/show/apartment_block-drawing.webp" alt="Apartment block: a floor plan drawing from the same model" width="100%"><br><b>Drawing</b></td>
+<td width="50%" valign="top"><img src="docs/images/readme/show/apartment_block-mep.webp" alt="Apartment block: the building services" width="100%"><br><b>Services</b></td>
+<td width="50%" valign="top"><img src="docs/images/readme/show/apartment_block-drawing.webp" alt="Apartment block: a floor plan drawing from the same model" width="100%"><br><b>Drawing</b></td>
 </tr>
 </table>
 
@@ -169,14 +171,14 @@ The first prompt began:
 > levels Ground and First Platform. Render it from the south-west and the ground to check, then list
 > the changes and the element counts.
 
-| Model, three turns | AI time | Steel members |
+| Run, three turns each | AI time | Steel members |
 |---|---|---|
-| Claude Opus 5.5 | 29:51 | 6,384 |
-| Claude Fable 5.2 | 112:20 | 4,086 |
-| GPT-6.3 Astra | 10:30 | 4,764 |
-| DeepSeek V4.1 Flash | 62:19 | 2,491 |
+| 1 | 29:51 | 6,384 |
+| 2 | 112:20 | 4,086 |
+| 3 | 10:30 | 4,764 |
+| 4 | 62:19 | 2,491 |
 
-Figures as shown in the film (AI time from the audit log). One run each, so it is an example, not a
+Figures as shown in the film, which names each model (AI time from the audit log). One run each, so it is an example, not a
 benchmark. Another run may differ.
 
 </details>
