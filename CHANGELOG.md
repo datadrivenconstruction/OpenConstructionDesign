@@ -193,6 +193,10 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A call the editor window does not take is answered after 10 seconds with the reason, and a port that cannot be bound can be changed in the settings.
 
 ## 2.1.0 (2026-12-23)
+||||||| parent of a3a190111 (Bring the 2.1.1 work in line with main)
+## 2.1.0 (2026-12-22)
+## 2.1.0 (2026-12-22)
+## 2.1.0 (2026-12-23)
 
 ### Site and surroundings
 - The Site window offers 619 coordinate systems, found by name, code or zone, with the national shift and height grids of many countries. A grid is downloaded once when it is needed, and its source is credited in the window and in exports.
