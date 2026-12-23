@@ -151,13 +151,22 @@ fn connections_cut_by_the_time_keep_their_finished_parts_and_go_on() {
     let solids = count(&mut whole, "solid");
     assert_eq!(whole.titles(), ["Feet".to_string(), "Feet (2)".to_string()]);
 
-    // 200 of the 260 are the first part, so nine tenths of the looks lie in the second
-    let mut r = feet("conn_cut");
-    cancel::trip_at(Some(cancel::checks() + looks * 9 / 10));
-    let o = r.call("connect_members", &args);
-    cancel::trip_at(None);
-    assert!(!o.is_error, "{}", o.text);
-    assert!(o.text.contains("\"left\"") && o.text.contains("60 nodes are left"), "{}", o.text);
+    // the last looks are the reading of the finished call; before them comes the second part
+    let mut cut = None;
+    for k in (8..20).rev() {
+        let mut r = feet("conn_cut");
+        cancel::trip_at(Some(cancel::checks() + looks * k / 20));
+        let o = r.call("connect_members", &args);
+        cancel::trip_at(None);
+        if o.text.contains("\"left\"") {
+            cut = Some((r, o));
+            break;
+        }
+        assert!(!o.is_error, "stopped at {k}/20 with the first part whole: {}", o.text);
+        assert_eq!(count(&mut r, "steel_conn"), 260, "{k}/20");
+    }
+    let (mut r, o) = cut.expect("a stop inside the second part");
+    assert!(!o.is_error && o.text.contains("60 nodes are left"), "{}", o.text);
     assert_eq!(count(&mut r, "steel_conn"), 200);
     let o = r.call("connect_members", &args);
     assert!(!o.is_error && !o.text.contains("\"left\""), "{}", o.text);
