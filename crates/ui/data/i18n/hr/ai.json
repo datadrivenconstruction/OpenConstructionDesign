@@ -48,6 +48,7 @@
  "ai.consent.project": "Za ovaj projekt i adresu",
  "ai.consent.snapshots": "Snimke trenutnog tlocrta ili 3D pogleda",
  "ai.consent.snapshots_hint": "Snimka prikazuje sve vidljivo, uključujući podloge.",
+ "ai.consent.snapshots_renders": "Bez kvačice ne šalju se snimke zaslona ni automatske slike. Slike tlocrta, 3D prikaza i listova koje UI sam zatraži ipak se šalju.",
  "ai.consent.stays": "Što ostaje",
  "ai.consent.stays_list": "Cijela datoteka projekta, mreže, putanje, podaci izvan zahtjeva.",
  "ai.consent.title": "Poslati podatke na ovu adresu?",

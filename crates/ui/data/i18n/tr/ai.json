@@ -48,6 +48,7 @@
  "ai.consent.project": "Bu proje ve adres için",
  "ai.consent.snapshots": "Mevcut plan veya 3B görünümün anlık görüntüleri",
  "ai.consent.snapshots_hint": "Anlık görüntü altlıklar dahil görünen her şeyi gösterir.",
+ "ai.consent.snapshots_renders": "İşaret olmadan ekran görüntüsü ve otomatik görsel gönderilmez. Yapay zekânın kendisinin istediği plan, 3B ve pafta görselleri yine de gönderilir.",
  "ai.consent.stays": "Yerelde kalanlar",
  "ai.consent.stays_list": "Tüm proje dosyası, ağ yüzeyleri, yollar; istekler dışındaki veriler.",
  "ai.consent.title": "Veriler bu adrese gönderilsin mi?",

@@ -206,6 +206,8 @@ pub enum ToWorker {
     /// Every write of the call lands in the connection's own draft, never on the live model.
     Mcp {
         call: McpCall,
+        /// The project's saved yes to pictures: all a connected agent goes by.
+        pictures: bool,
     },
     /// Access was revoked: open groups are dropped; the drafts stay for the person.
     McpCut,
@@ -2316,7 +2318,7 @@ impl Core {
                 self.send(FromWorker::Plan(Arc::new(self.empty_view())));
             }
             ToWorker::View(view) => self.set_view(view),
-            ToWorker::Mcp { call } => self.on_mcp(call),
+            ToWorker::Mcp { call, pictures } => self.on_mcp(call, pictures),
             ToWorker::McpCut => self.drop_groups("revoked"),
             ToWorker::AgentDiscard(actor) => {
                 self.drafts.ack += 1;
@@ -3174,9 +3176,11 @@ impl UiSession {
     }
 
     /// Whatever the call does, its writes wait in the connection's draft for the person.
-    pub fn mcp(&mut self, _ed: &Editor, call: McpCall) {
+    pub fn mcp(&mut self, ed: &Editor, call: McpCall) {
         self.agent_out += 1;
-        self.send(ToWorker::Mcp { call });
+        // never the chat's switch: its yes, or a local chat provider, is not this agent's
+        let pictures = super::ui::connect::snapshots_on(&ed.model);
+        self.send(ToWorker::Mcp { call, pictures });
     }
 
     /// What the agent reads must be the current model and what the person sees now.

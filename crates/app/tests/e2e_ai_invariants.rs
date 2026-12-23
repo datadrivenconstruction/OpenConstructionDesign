@@ -603,6 +603,8 @@ fn wall_grid(ed: &mut Editor, n: usize) {
 }
 
 fn snapshot_session(ed: &mut Editor) -> UiSession {
+    // a connected agent goes by the saved yes
+    ed.model.set_ai_policy("egress.snapshots", "1").unwrap();
     let c = cfg(ScriptedProvider::new(script(vec![])));
     c.allow_snapshots.store(true, Ordering::Relaxed);
     start(ed, c)

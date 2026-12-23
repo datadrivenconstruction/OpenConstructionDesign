@@ -72,7 +72,7 @@ pub fn skip_text(cat: &ddc_ui::Catalog, err: &str) -> Option<String> {
         return Some(cat.tf("ai.step.why.check_too_big", &[("n", size), ("max", max)]));
     }
     if err == NO_CONSENT {
-        return Some(cat.t("refusal.snapshots_off.what"));
+        return Some(cat.t("ai.step.why.check_no_consent"));
     }
     err.starts_with(NO_VIEW).then(|| cat.t("ai.step.why.check_no_view"))
 }

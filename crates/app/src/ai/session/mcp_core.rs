@@ -58,10 +58,17 @@ pub(super) fn busy_because(reason: &str) -> ToolOutcome {
 }
 
 impl Core {
-    pub(super) fn on_mcp(&mut self, call: McpCall) {
+    pub(super) fn on_mcp(&mut self, call: McpCall, pictures: bool) {
         let out = if call.gate.start() {
             let actor = format!("{ACTOR_PREFIX}{}", fmt::text(&call.client));
-            let out = self.agent_outcome(&call.name, &call.args, &actor, Caller::Agent);
+            let chat = std::mem::replace(&mut self.allow_snapshots, Arc::new(AtomicBool::new(pictures)));
+            let mut out = self.agent_outcome(&call.name, &call.args, &actor, Caller::Agent);
+            self.allow_snapshots = chat;
+            // renders are not behind the switch: an agent without the yes still gets none
+            if !pictures && !out.images.is_empty() {
+                out.images.clear();
+                out.text = super::super::modify_cmds::with_field(&out.text, "picture", "not sent: the person has not allowed pictures of the model");
+            }
             registry::ensure_coded_in(out, call.lang)
         } else {
             not_run(

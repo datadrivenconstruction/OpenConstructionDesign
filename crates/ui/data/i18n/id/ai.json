@@ -48,6 +48,7 @@
  "ai.consent.project": "Untuk proyek dan alamat ini",
  "ai.consent.snapshots": "Tangkapan layar denah atau tampilan 3D saat ini",
  "ai.consent.snapshots_hint": "Tangkapan layar menampilkan semua yang terlihat, termasuk underlay.",
+ "ai.consent.snapshots_renders": "Tanpa centang, tidak ada tangkapan layar atau gambar otomatis yang dikirim. Gambar denah, 3D, dan lembar yang diminta sendiri oleh AI tetap dikirim.",
  "ai.consent.stays": "Yang tetap",
  "ai.consent.stays_list": "Seluruh file proyek, mesh, jalur, data di luar permintaan.",
  "ai.consent.title": "Kirim data ke alamat ini?",

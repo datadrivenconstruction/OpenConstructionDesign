@@ -48,6 +48,7 @@
  "ai.consent.project": "Pro tento projekt a adresu",
  "ai.consent.snapshots": "Snímky aktuálního půdorysu nebo 3D pohledu",
  "ai.consent.snapshots_hint": "Snímek ukazuje vše viditelné, včetně podkladů.",
+ "ai.consent.snapshots_renders": "Bez zaškrtnutí se neodesílají snímky obrazovky ani automatické obrázky. Obrázky půdorysu, 3D a listů, které si AI sama vyžádá, se přesto odesílají.",
  "ai.consent.stays": "Co zůstává",
  "ai.consent.stays_list": "Celý soubor projektu, sítě, trasy, data mimo požadavky.",
  "ai.consent.title": "Odeslat data na tuto adresu?",
