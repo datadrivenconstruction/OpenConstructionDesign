@@ -62,3 +62,16 @@ fn a_room_with_its_own_height_is_left_alone() {
     let h: f64 = m.sql().query_row("SELECT height FROM room WHERE id=?1", [room], |r| r.get(0)).unwrap();
     assert!((h - 2.5).abs() < 1e-9);
 }
+
+#[test]
+fn a_raised_storey_names_the_walls_left_short() {
+    let (mut m, l2, ..) = house();
+    let l1: i64 = m.sql().query_row("SELECT id FROM level WHERE name='L1'", [], |r| r.get(0)).unwrap();
+    let t = m.add_wall_type("in", &[LayerSpec { material: "brick".into(), thickness: 0.1 }]).unwrap();
+    let w = WallSpec { a: (1.0, 1.0), b: (5.0, 1.0), level: l1, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+    let wall = m.add_wall(&w).unwrap();
+    let before = m.level_elevations().unwrap();
+    m.update_level(l2, "L2", 3.4).unwrap();
+    let left = m.storey_leftovers(&before).unwrap();
+    assert!(left.iter().any(|x| x.0 == "wall" && x.1 == wall), "{left:?}");
+}

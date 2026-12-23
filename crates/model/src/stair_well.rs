@@ -6,6 +6,7 @@
 //! any shaft) and they take the slab area and volume off in the quantities. `stair_norm` and
 //! `fit_stair_to_norm` bring a stair to the numbers of the project's country.
 
+use rusqlite::OptionalExtension;
 use ddc_geom::stair::{Shape, Stair, COMFORT, COMFORT_TARGET};
 use ddc_geom::{poly, v2, V2};
 
@@ -35,6 +36,12 @@ fn ccw(mut r: Vec<V2>) -> Vec<V2> {
         r.reverse();
     }
     r
+}
+
+/// A number that changes when a shaft outline does, to know a well edited by hand.
+fn outline_mark(db: &rusqlite::Connection, shaft: i64) -> Result<f64, Error> {
+    let sql = "SELECT COALESCE(SUM((idx+1)*(x*1.0+y*1.7)),0) FROM shaft_vertex WHERE shaft=?1";
+    Ok(db.query_row(sql, [shaft], |r| r.get(0))?)
 }
 
 /// A convex counter-clockwise ring moved out by `m` on every side.
@@ -198,6 +205,10 @@ impl Model {
                         rusqlite::params![id, k, v],
                     )?;
                 }
+                db.execute(
+                    "INSERT OR REPLACE INTO prop(kind,ref,key,value,unit) VALUES ('stair_well',?1,'outline',?2,'')",
+                    rusqlite::params![id, outline_mark(db, id)?],
+                )?;
                 inv = inv
                     .sql("DELETE FROM prop WHERE kind='stair_well' AND ref=?1", vec![rusqlite::types::Value::Integer(id)])
                     .delete("shaft_vertex", "shaft", id)
@@ -311,6 +322,20 @@ impl Model {
         Ok(v)
     }
 
+    /// Whether a shaft of the well is no longer the outline it was cut with.
+    pub(crate) fn well_edited(&self, wells: &[(i64, f64)]) -> Result<bool, Error> {
+        for &(shaft, _) in wells {
+            let sql = "SELECT value FROM prop WHERE kind='stair_well' AND ref=?1 AND key='outline'";
+            let cut: Option<f64> = self.db.query_row(sql, [shaft], |r| r.get(0)).optional()?;
+            if let Some(cut) = cut {
+                if (cut - outline_mark(&self.db, shaft)?).abs() > 1e-6 {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+
     /// A stair that climbs another height has another number of risers: its well is cut anew.
     pub(crate) fn recut_wells(&mut self, before: &[(i64, f64)]) -> Result<(), Error> {
         for &(stair, rise) in &self.welled_rises()? {
@@ -318,7 +343,7 @@ impl Model {
                 continue;
             }
             let wells = self.stair_wells(stair)?;
-            if self.stair_layout(stair).is_err() {
+            if self.stair_layout(stair).is_err() || self.well_edited(&wells)? {
                 continue;
             }
             if let Some(&(_, margin)) = wells.first() {

@@ -376,12 +376,14 @@ impl Editor {
             }
             Ok(())
         };
+        let before = self.model.level_elevations().map_err(|e| e.to_string())?;
         self.status = None;
         self.run_op(super::OpFn(std::sync::Arc::new(moves)))
             .map_err(|e| crate::tr("level.err_edit", &[("e", &e.to_string())]))?;
         if self.status.is_none() {
             self.status = Some(crate::tr("level.edited", &[("name", &name)]));
         }
+        self.say_left_behind(&before);
         Ok(())
     }
 
@@ -395,6 +397,7 @@ impl Editor {
     ) -> Result<(), String> {
         let name = name.trim();
         self.level_name_free(Some(id), name)?;
+        let before = self.model.level_elevations().map_err(|e| e.to_string())?;
         if let Err(e) = self.model.update_level(id, name, elevation) {
             return Err(crate::tr("level.err_edit", &[("e", &e.to_string())]));
         }
@@ -403,7 +406,25 @@ impl Editor {
             Ok(()) => crate::tr("level.edited", &[("name", name)]),
             Err(e) => crate::tr("level.edited_stale", &[("name", name), ("e", &e.to_string())]),
         });
+        self.say_left_behind(&before);
         Ok(())
+    }
+
+    /// Adds to the status line what a new storey height did not carry along.
+    fn say_left_behind(&mut self, before: &ddc_model::Elevations) {
+        let left = self.model.storey_leftovers(before).unwrap_or_default();
+        if left.is_empty() {
+            return;
+        }
+        let mut list: Vec<String> = left.iter().take(8).map(|(table, id, ..)| format!("{table}:{id}")).collect();
+        if left.len() > list.len() {
+            list.push("\u{2026}".into());
+        }
+        let said = crate::tr("level.left_behind", &[("list", &list.join(", "))]);
+        self.status = Some(match self.status.take() {
+            Some(s) => format!("{s}. {said}"),
+            None => said,
+        });
     }
 
     /// Delete an empty level; the last one and an occupied one are not deleted.

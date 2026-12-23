@@ -45,13 +45,15 @@ impl CheckRule for RoomAboveStorey {
     fn run(&self, m: &Model, scope: &CheckScope, out: &mut Vec<Finding>) -> Result<(), Error> {
         let w = Within::new(scope);
         let mut s = Sink::new(out, self.id());
+        // the storey ends at the next floor: a reference or split level without a slab is none
         let levels = rows(m, "SELECT id, elevation FROM level ORDER BY elevation", |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?)))?;
         let list = rows(m, "SELECT id, level, height, px, py FROM room ORDER BY id", |r| {
             Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, f64>(2)?, v2(r.get(3)?, r.get(4)?)))
         })?;
+        let slabbed = rows(m, "SELECT DISTINCT level FROM slab", |r| r.get::<_, i64>(0))?;
         for (id, level, h, p) in list {
             let Some(z) = levels.iter().find(|l| l.0 == level).map(|l| l.1) else { continue };
-            let Some(up) = levels.iter().find(|l| l.1 > z + SAME).copied() else { continue };
+            let Some(up) = levels.iter().find(|l| l.1 > z + SAME && slabbed.contains(&l.0)).copied() else { continue };
             let storey = up.1 - z;
             if !w.has("room", id) || h <= storey + SAME {
                 continue;
@@ -63,7 +65,7 @@ impl CheckRule for RoomAboveStorey {
                     floors.extend(c.pieces);
                 }
             }
-            if !floors.is_empty() && !floors.iter().any(|f| inside(p, f)) {
+            if !floors.iter().any(|f| inside(p, f)) {
                 continue;
             }
             s.add(

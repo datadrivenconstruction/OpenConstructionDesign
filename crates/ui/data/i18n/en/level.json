@@ -9,5 +9,6 @@
  "level.last": "The last level cannot be deleted",
  "level.deleted": "Level deleted",
  "level.not_empty": "Level is not empty: delete its elements first",
- "level.err_delete": "Level not deleted: {e}"
+ "level.err_delete": "Level not deleted: {e}",
+ "level.left_behind": "Not adjusted to the new storey height: {list}"
 }

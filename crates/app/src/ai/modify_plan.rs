@@ -405,7 +405,12 @@ fn mirror_datums(
         let datums: [(&'static str, fn(i64) -> Target); 3] =
             [("grid", Target::Grid), ("ref_plane", Target::RefPlane), ("anno", Target::Anno)];
         for (table, make) in datums {
-            for id in ids(&cx.ed.model, table)? {
+            // notes of sections and sheets live in their own plane: only plan notes mirror
+            let found = match table {
+                "anno" => ids(&cx.ed.model, "anno WHERE view_kind='plan'")?,
+                _ => ids(&cx.ed.model, table)?,
+            };
+            for id in found {
                 cx.skips.retain(|s| !(s.id == id && s.cat == table));
                 if !targets.contains(&make(id)) {
                     targets.push(make(id));

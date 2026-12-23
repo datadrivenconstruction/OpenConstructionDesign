@@ -9,5 +9,6 @@
  "level.last": "O último nível não pode ser eliminado",
  "level.deleted": "Nível eliminado",
  "level.not_empty": "O nível não está vazio: elimine primeiro os seus elementos",
- "level.err_delete": "Nível não eliminado: {e}"
+ "level.err_delete": "Nível não eliminado: {e}",
+ "level.left_behind": "Não ajustado à nova altura do piso: {list}"
 }

@@ -72,8 +72,18 @@ impl Model {
     pub fn storey_leftovers(&self, before: &Elevations) -> Result<Vec<(&'static str, i64, f64, f64)>, Error> {
         let after = elevations(&self.db)?;
         let mut out = vec![];
-        for (level, _, new) in changed(before, &after) {
+        for (level, old, new) in changed(before, &after) {
             let Some(new) = new else { continue };
+            // a raised storey leaves short the walls that ended at the old one
+            if new > old {
+                let sql = "SELECT id, base_offset+height FROM wall WHERE level=?1 AND abs(base_offset+height-?2)<?3 \
+                           AND top_roof IS NULL AND top_profile IS NULL ORDER BY id";
+                let mut st = self.db.prepare(sql)?;
+                for row in st.query_map(params![level, old, SAME], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?)))? {
+                    let (id, h) = row?;
+                    out.push(("wall", id, h, new));
+                }
+            }
             // a door or window that no longer fits under its wall's flat top
             let mut st = self.db.prepare(
                 "SELECT o.id, o.sill+o.height FROM opening o JOIN wall w ON w.id=o.wall \
@@ -94,6 +104,18 @@ impl Model {
                     let (id, h) = row?;
                     out.push((table, id, h, new));
                 }
+            }
+        }
+        // a stair whose well was left as it was: edited by hand, or the stair does not lay out
+        for (stair, rise) in self.welled_rises()? {
+            let sql = "SELECT level, top_level, top_offset-base_offset FROM stair WHERE id=?1";
+            let (a, b, off): (i64, i64, f64) = self.db.query_row(sql, [stair], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+            let (Some(za), Some(zb)) = (before.get(&a), before.get(&b)) else { continue };
+            if (zb - za + off - rise).abs() < SAME {
+                continue;
+            }
+            if self.stair_layout(stair).is_err() || self.well_edited(&self.stair_wells(stair)?)? {
+                out.push(("stair", stair, rise, storey(&after, a).unwrap_or(rise)));
             }
         }
         out.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)));
