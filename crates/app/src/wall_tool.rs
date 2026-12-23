@@ -476,7 +476,8 @@ impl WallTool {
         // of the chain and of the walls it belongs to (and to the orthogonal lock)
         if let (Some(f), true) = (self.last.from_xy(), self.straight()) {
             self.snaps.retain(|s| !matches!(s.kind, SnapKind::Angle(_)));
-            if !self.ortho && !self.ortho_flip && !self.no_snap {
+            // a locked angle is a typed value: no step moves the point along it
+            if !self.ortho && !self.ortho_flip && !self.no_snap && !self.last.locked {
                 let bases = frame.as_ref().map_or_else(Vec::new, |(_, b)| b.clone());
                 let step = crate::angle_aid::effective_step();
                 let pulled = crate::angle_aid::step_candidate(
