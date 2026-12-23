@@ -277,9 +277,8 @@ pub(super) fn sync(
         .map(|r| r.id)
         .collect();
     let specs: Vec<RunSpec> = build.runs.iter().map(|r| r.1.stored()).collect();
-    // the connectors are read on a revision of the network alone: a first build does not wait for them
-    let revised = sy.prev.recs.range(at.clone()).next().is_some();
-    let ports = if revised && (!open.is_empty() || build.links.iter().any(|l| moved.contains(&l.0))) {
+    // on a first build too: without the keys on record the next revision can pair runs by place alone
+    let ports = if !specs.is_empty() || build.links.iter().any(|l| moved.contains(&l.0)) {
         cx.ed.model.settle_derived()?;
         cx.ed.model.hold_derived();
         Some(ports_of(&*cx, sy, &build.links)?)
