@@ -624,7 +624,7 @@ pub struct Core {
     /// The person's picture answers for external agents; `None` where no window keeps any.
     pub(super) agent_pictures: Option<super::picture_consent::Answers>,
     /// The marks of the draft as the last build step left them, with what they were read at.
-    seen_marks: Option<((i64, i64), super::see_result::Marks)>,
+    seen_marks: Option<((u64, i64), super::see_result::Marks)>,
     session: String,
     endpoint: String,
     model_name: String,
@@ -1353,7 +1353,7 @@ impl Core {
     /// What tells the draft from the live model now, by element: equal marks, equal elements.
     /// The compare of the step before is reused while nothing was written since.
     /// `None` when the rows could not be compared.
-    fn draft_marks(&mut self) -> Option<super::see_result::Marks> {
+    pub(super) fn draft_marks(&mut self) -> Option<super::see_result::Marks> {
         let writes = self.ed.model.sql().query_row("SELECT total_changes()", [], |r| r.get::<_, i64>(0)).ok()?;
         let at = (self.copy_head, writes);
         if let Some((_, m)) = self.seen_marks.as_ref().filter(|m| m.0 == at) {
