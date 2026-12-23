@@ -318,6 +318,9 @@ jobs:
           app_built=
           # set only when asked: the tests re-pin when the variable exists, whatever its value
           if [ "${{ inputs.bless }}" = true ] && [ "$SIDE" = with ]; then export DDC_GOLDEN_UPDATE=1 DDC_BENCH_UPDATE=1 DDC_BLESS_SCHEMA=1; fi
+          # pictures: the still against the normal view, printed into the log
+          cargo test --locked -p ddc-render --lib -- section_fills --nocapture --test-threads=1 >> check.log 2>&1 || echo "[pictures] failed" >> check.log
+          pkgs=
           for p in $pkgs; do
             case $p in
               ddc-app|ddc-cli|ddc-web-editor) [ -n "${{ inputs.crates }}" ] || continue ;;
