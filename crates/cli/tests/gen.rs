@@ -275,3 +275,17 @@ fn piles_and_no_foundation_build_none_and_say_so() {
     assert_eq!(code, 0, "{log}");
     assert!(log["foundation"].is_null());
 }
+
+#[test]
+fn a_metrics_file_of_the_person_is_kept_without_force() {
+    let d = dir("metrics");
+    let brief = d.join("brief.json");
+    std::fs::write(&brief, example().to_string()).unwrap();
+    let metrics = d.join("metrics.json");
+    std::fs::write(&metrics, "precious").unwrap();
+    let args = GenArgs { brief, out: d.join("m.ddc"), force: false, metrics: Some(metrics.clone()) };
+    let (text, code) = run(&args, true, true);
+    assert_ne!(code, 0, "{text}");
+    assert_eq!(std::fs::read_to_string(&metrics).unwrap(), "precious");
+    assert!(!d.join("m.ddc").exists(), "{text}");
+}
