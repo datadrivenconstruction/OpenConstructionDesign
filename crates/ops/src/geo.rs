@@ -115,6 +115,35 @@ pub enum Form {
     },
     Loft { sections: Vec<Section>, path: Option<Path> },
     SweptBlend { a: Profile, b: Profile, path: Path },
+    /// An extrusion with edges rounded or cut; one opening at most.
+    Edged { profile: Profile, frame: Frame, start: Len, end: Len, edges: EdgeSpec },
+}
+
+/// Edges of an extrusion rounded (`size` is the radius) or cut at 45 degrees (`size` is the
+/// setback). `top` is the end face at `end`, `bottom` the one at `start`, `sides` the edges along
+/// the depth; with none of the three set all edges are taken. `along` keeps only the end edges
+/// parallel to that profile axis.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EdgeSpec {
+    pub size: Len,
+    #[serde(default)]
+    pub round: bool,
+    #[serde(default)]
+    pub top: bool,
+    #[serde(default)]
+    pub bottom: bool,
+    #[serde(default)]
+    pub sides: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub along: Option<EdgeAxis>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EdgeAxis {
+    X,
+    Y,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]

@@ -92,6 +92,17 @@ pub(crate) fn wire_form(f: &FormV) -> Form {
             start: Len::m(0.0),
             end: Len::m(r9(*len)),
         },
+        Shape::Edged { prof, o, x, z, len, edges } => Form::Edged {
+            profile: prof.clone(),
+            frame: Frame {
+                origin: p3(*o),
+                x: dir(*x),
+                z: dir(*z),
+            },
+            start: Len::m(0.0),
+            end: Len::m(r9(*len)),
+            edges: *edges,
+        },
         Shape::Sweep { prof, path, twist, scale } => Form::Sweep {
             twist: (*twist != 0.0).then(|| ddc_ops::Angle::rad(r12(*twist))),
             scale: ((*scale - 1.0).abs() > 1e-12).then(|| r12(*scale)),

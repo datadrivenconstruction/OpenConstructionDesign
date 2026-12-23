@@ -8,6 +8,7 @@
 //! area, net, extent), `solid_cut`, `solid_base` (host quantities before void deduction, see
 //! `solids_cut.rs`).
 
+use ddc_geom::component::Axis;
 use ddc_geom::arc::BulgeRing;
 use ddc_geom::gsolid::{self, Form, Frame, Path3, Section};
 use ddc_geom::mesh::Mesh;
@@ -66,6 +67,12 @@ CREATE TABLE IF NOT EXISTS solid_base (
     net_area REAL NOT NULL,
     PRIMARY KEY (kind, ref, pos)
 );
+CREATE TRIGGER IF NOT EXISTS solid_edged_ins AFTER INSERT ON solid
+WHEN json_extract(NEW.def,'$.kind')='edged'
+BEGIN UPDATE meta SET value=65 WHERE key='min_reader' AND CAST(value AS INTEGER)<65; END;
+CREATE TRIGGER IF NOT EXISTS solid_edged_upd AFTER UPDATE OF def ON solid
+WHEN json_extract(NEW.def,'$.kind')='edged'
+BEGIN UPDATE meta SET value=65 WHERE key='min_reader' AND CAST(value AS INTEGER)<65; END;
 ";
 
 /// Columns added after the first release of the table (additive, NULL = generic proxy).
@@ -320,6 +327,16 @@ pub fn form_json(f: &Form) -> Value {
         } => {
             json!({"kind": "extrusion", "profile": section_json(profile), "start": start, "end": end})
         }
+        Form::Edged { profile, start, end, edges } => {
+            let e = edges;
+            let along = e.along.map(|a| match a {
+                Axis::X => "x",
+                Axis::Y => "y",
+                Axis::Z => "z",
+            });
+            json!({"kind": "edged", "profile": section_json(profile), "start": start, "end": end,
+                "edges": {"chamfer": e.chamfer, "size": e.size, "top": e.top, "bottom": e.bottom, "sides": e.sides, "along": along}})
+        }
         Form::Blend {
             bottom,
             top,
@@ -364,6 +381,30 @@ pub fn form_of(v: &Value) -> Result<Form, Error> {
             start: field(v, "start")?,
             end: field(v, "end")?,
         },
+        "edged" => {
+            let e = g("edges");
+            let flag = |k: &str| e.get(k).and_then(Value::as_bool).unwrap_or(false);
+            let along = match e.get("along").and_then(Value::as_str) {
+                None => None,
+                Some("x") => Some(Axis::X),
+                Some("y") => Some(Axis::Y),
+                Some("z") => Some(Axis::Z),
+                Some(a) => return invalid(format!("solid: unknown edge direction {a:?}")),
+            };
+            Form::Edged {
+                profile: section_of(g("profile"))?,
+                start: field(v, "start")?,
+                end: field(v, "end")?,
+                edges: ddc_geom::gsolid::EdgeCut {
+                    chamfer: flag("chamfer"),
+                    size: field(e, "size")?,
+                    top: flag("top"),
+                    bottom: flag("bottom"),
+                    sides: flag("sides"),
+                    along,
+                },
+            }
+        }
         "blend" => Form::Blend {
             bottom: ring_of(g("bottom"))?,
             top: ring_of(g("top"))?,

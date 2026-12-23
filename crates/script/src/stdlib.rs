@@ -141,6 +141,18 @@ pub(crate) fn install(lua: &Lua) -> LResult<()> {
 
     f("extrude", lua.create_function(extrude)?)?;
     f(
+        "chamfer",
+        lua.create_function(|_, (form, MLen(size), which): (FormV, MLen, Option<String>)| {
+            edged("chamfer", &form, size, false, which)
+        })?,
+    )?;
+    f(
+        "fillet",
+        lua.create_function(|_, (form, MLen(r), which): (FormV, MLen, Option<String>)| {
+            edged("fillet", &form, r, true, which)
+        })?,
+    )?;
+    f(
         "polyline",
         lua.create_function(|_, (pts, closed): (Vec<V3>, Option<bool>)| {
             path_of("polyline", pts, None, closed.unwrap_or(false))
@@ -676,6 +688,111 @@ fn extrude(_: &Lua, (prof, a, b, roll): (Prof, V3, V3, Option<MAng>)) -> LResult
         z,
         len: d.len(),
     }))
+}
+
+/// `chamfer` and `fillet`: the extrusion with its edges treated. `which` speaks in world
+/// directions; the form keeps them local, so turning it turns the edges with it.
+fn edged(f: &str, form: &FormV, size: f64, round: bool, which: Option<String>) -> LResult<FormV> {
+    let Shape::Extrude { prof, o, x, z, len } = &form.0 else {
+        return err(match form.0 {
+            Shape::Edged { .. } => format!("{f}: the form has its edges treated already; one call takes them all"),
+            _ => format!("{f}: works on extrude(...) forms; sweep, loft and revolve are not supported yet"),
+        });
+    };
+    let size = pos(f, "size", size)?;
+    let y = z.cross(*x);
+    let (mut top, mut bottom, mut sides, mut along) = (false, false, false, None);
+    let which = which.unwrap_or_else(|| "all".into());
+    match which.as_str() {
+        "all" => (top, bottom, sides) = (true, true, true),
+        "sides" => sides = true,
+        "top" | "bottom" => {
+            if z.z.abs() < 1e-6 {
+                return err(format!("{f}: a level member has no end facing {which}; use \"along x\", \"along y\" or \"all\""));
+            }
+            if (z.z > 0.0) == (which == "top") {
+                top = true;
+            } else {
+                bottom = true;
+            }
+        }
+        "along x" | "along y" | "along z" => {
+            let k = match which.as_str() {
+                "along x" => V3::new(1.0, 0.0, 0.0),
+                "along y" => V3::new(0.0, 1.0, 0.0),
+                _ => UP,
+            };
+            let parallel = |v: V3| v.cross(k).len() < 1e-6;
+            if parallel(*z) {
+                sides = true;
+            } else if parallel(*x) || parallel(y) {
+                (top, bottom) = (true, true);
+                along = Some(if parallel(*x) { ddc_ops::EdgeAxis::X } else { ddc_ops::EdgeAxis::Y });
+            } else {
+                return err(format!("{f}: no edge of this form runs {which}"));
+            }
+        }
+        other => {
+            return err(format!(
+                "{f}: unknown edges \"{other}\"; use \"all\", \"top\", \"bottom\", \"sides\", \"along x\", \"along y\" or \"along z\""
+            ))
+        }
+    }
+    check_edges(f, prof, *len, size, round, [top, bottom, sides], along)?;
+    Ok(FormV(Shape::Edged {
+        prof: prof.clone(),
+        o: *o,
+        x: *x,
+        z: *z,
+        len: *len,
+        edges: ddc_ops::EdgeSpec { size, round, top, bottom, sides, along },
+    }))
+}
+
+/// Refuses at the script line what the kernel would refuse later, for the outlines a script
+/// knows by itself; catalogue sections are checked when the model builds them.
+fn check_edges(
+    f: &str,
+    prof: &Profile,
+    len: f64,
+    size: Len,
+    round: bool,
+    [top, bottom, sides]: [bool; 3],
+    along: Option<ddc_ops::EdgeAxis>,
+) -> LResult<()> {
+    use ddc_geom::arc::BulgeRing;
+    use ddc_geom::gsolid::{mesh, EdgeCut, Form, Frame, Section, VIEW_SAG};
+    let ring = |p: &[P2]| BulgeRing::from_polygon(p.iter().map(|p| ddc_geom::v2(p.to_m()[0], p.to_m()[1])).collect());
+    let circle = |r: f64| BulgeRing {
+        pts: vec![ddc_geom::v2(r, 0.0), ddc_geom::v2(-r, 0.0)],
+        bulges: vec![1.0, 1.0],
+    };
+    let profile = match prof {
+        Profile::Rect { w, h } => {
+            let (w, h) = (w.to_m() / 2.0, h.to_m() / 2.0);
+            Section::polygon([(-w, -h), (w, -h), (w, h), (-w, h)].iter().map(|&(x, y)| ddc_geom::v2(x, y)).collect())
+        }
+        Profile::Circle { r } => Section { outer: circle(r.to_m()), holes: vec![] },
+        Profile::Ring { r_out, r_in } => Section { outer: circle(r_out.to_m()), holes: vec![circle(r_in.to_m())] },
+        Profile::Polygon { pts } => Section { outer: ring(pts), holes: vec![] },
+        Profile::Rings { outer, holes } => Section { outer: ring(outer), holes: holes.iter().map(|h| ring(h)).collect() },
+        _ => return Ok(()),
+    };
+    let edges = EdgeCut {
+        chamfer: !round,
+        size: size.to_m(),
+        top,
+        bottom,
+        sides,
+        along: along.map(|a| match a {
+            ddc_ops::EdgeAxis::X => ddc_geom::component::Axis::X,
+            ddc_ops::EdgeAxis::Y => ddc_geom::component::Axis::Y,
+        }),
+    };
+    match mesh(&Form::Edged { profile, start: 0.0, end: len, edges }, &Frame::default(), VIEW_SAG) {
+        Ok(_) => Ok(()),
+        Err(e) => err(format!("{f}: {e}")),
+    }
 }
 
 fn check_extent(f: &str, p: V3) -> LResult<()> {

@@ -179,6 +179,15 @@ fn downgrade(db: &mut Connection, rel: &Release) -> Result<ReleaseCopyReport, Er
         tx.execute_batch(&format!("DROP {} IF EXISTS {}", ty.to_uppercase(), quote(name)))?;
     }
     let mut dropped = vec![];
+    // no release reads an edged form: its solid goes over as the sharp extrusion
+    let edged = tx.execute(
+        "UPDATE solid SET def=json_set(json_remove(def,'$.edges'),'$.kind','extrusion') \
+         WHERE json_extract(def,'$.kind')='edged'",
+        [],
+    )? as i64;
+    if edged > 0 {
+        dropped.push(Dropped { table: "solid".into(), column: Some("chamfered or rounded edges".into()), rows: edged });
+    }
     for (t, cols) in &have.tables {
         match target.tables.get(t) {
             None => {
@@ -209,6 +218,7 @@ fn downgrade(db: &mut Connection, rel: &Release) -> Result<ReleaseCopyReport, Er
         )?;
         touched |= n > 0;
     }
+    touched |= tx.query_row("SELECT count(*) FROM op WHERE instr(inv, 'edged') > 0", [], |r| r.get::<_, i64>(0))? > 0;
     let undo_steps_cleared = if touched { tx.execute("DELETE FROM op", [])? as i64 } else { 0 };
     tx.execute("UPDATE meta SET value=?1 WHERE key='schema_version'", [rel.schema])?;
     tx.execute("DELETE FROM meta WHERE key IN ('min_reader', 'min_reader_for')", [])?;

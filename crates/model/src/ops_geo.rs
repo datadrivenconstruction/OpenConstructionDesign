@@ -152,8 +152,11 @@ fn elevation(m: &Model, level: i64) -> Result<f64, Fail> {
 /// go through `geo_req`, which picks solid or mass by the form; the receipt carries the real cat.
 fn build(m: &mut Model, run: &Run, meta: &GeoMeta, form: &Form, mass: bool) -> Result<GeoBuilt, Fail> {
     match form {
-        Form::Extrude { profile, frame, start, end } => {
+        Form::Extrude { profile, frame, start, end } | Form::Edged { profile, frame, start, end, .. } => {
             let level = need_level(meta.level, "an extrusion")?;
+            if mass && matches!(form, Form::Edged { .. }) {
+                return Err(unsupported("a mass with chamfered or rounded edges"));
+            }
             if mass {
                 let mut spec = mass_spec(m, level, form, &meta.name, false)?;
                 spec.inplace = false;
@@ -166,14 +169,10 @@ fn build(m: &mut Model, run: &Run, meta: &GeoMeta, form: &Form, mass: bool) -> R
                 void: meta.void,
                 material: meta.material.clone(),
                 frame: frame_of(frame, elev)?,
-                form: gsolid::Form::Extrusion {
-                    profile: section(profile)?,
-                    start: start.to_m(),
-                    end: end.to_m(),
-                },
+                form: extruded(form, section(profile)?, start.to_m(), end.to_m()),
                 ifc: meta.ifc.clone(),
             };
-            gsolid::validate(&spec.form).map_err(|e| bad_value(format!("extrude: {e}")))?;
+            check_extruded(&spec.form, "extrude")?;
             Ok(GeoBuilt::Solid(m.add_solid(&spec)?))
         }
         Form::Sweep { profile, path, twist, scale } => {
@@ -247,7 +246,9 @@ fn build(m: &mut Model, run: &Run, meta: &GeoMeta, form: &Form, mass: bool) -> R
 /// so references and recipe links keep pointing at it. Other kinds are refused by name.
 fn reshape(m: &mut Model, run: &mut Run, target: &Ref, form: &Form) -> Result<(), Fail> {
     let (cat, id) = resolve(m, run, target)?;
-    let (Cat::Solid, Form::Extrude { profile, frame, start, end }) = (cat, form) else {
+    let (Cat::Solid, Form::Extrude { profile, frame, start, end } | Form::Edged { profile, frame, start, end, .. }) =
+        (cat, form)
+    else {
         return Err(unsupported(format!(
             "geometry.reshape of {} to a {} is not lowered yet; delete it and create it again",
             target.label(),
@@ -255,24 +256,58 @@ fn reshape(m: &mut Model, run: &mut Run, target: &Ref, form: &Form) -> Result<()
         )));
     };
     let old = m.solid(id)?;
-    if !matches!(old.form, gsolid::Form::Extrusion { .. }) {
+    if !matches!(old.form, gsolid::Form::Extrusion { .. } | gsolid::Form::Edged { .. }) {
         return Err(unsupported(format!("{} is not an extrusion", target.label())));
     }
     let elev = elevation(m, old.level)?;
     let spec = SolidSpec {
         frame: frame_of(frame, elev)?,
-        form: gsolid::Form::Extrusion { profile: section(profile)?, start: start.to_m(), end: end.to_m() },
+        form: extruded(form, section(profile)?, start.to_m(), end.to_m()),
         ..old
     };
-    gsolid::validate(&spec.form).map_err(|e| bad_value(format!("reshape: {e}")))?;
+    check_extruded(&spec.form, "reshape")?;
     m.update_solid(id, &spec)?;
     run.receipt.changed.push(Ref::id(Cat::Solid, id));
     Ok(())
 }
 
+/// The solid form of an `extrude` or `edged` wire form.
+fn extruded(form: &Form, profile: GSection, start: f64, end: f64) -> gsolid::Form {
+    let Form::Edged { edges: e, .. } = form else {
+        return gsolid::Form::Extrusion { profile, start, end };
+    };
+    let all = !(e.top || e.bottom || e.sides);
+    gsolid::Form::Edged {
+        profile,
+        start,
+        end,
+        edges: gsolid::EdgeCut {
+            chamfer: !e.round,
+            size: e.size.to_m(),
+            top: all || e.top,
+            bottom: all || e.bottom,
+            sides: all || e.sides,
+            along: e.along.map(|a| match a {
+                ddc_ops::EdgeAxis::X => ddc_geom::component::Axis::X,
+                ddc_ops::EdgeAxis::Y => ddc_geom::component::Axis::Y,
+            }),
+        },
+    }
+}
+
+/// Edges are built once here, so a size too large for the body is refused with the largest.
+fn check_extruded(f: &gsolid::Form, what: &str) -> Result<(), Fail> {
+    let checked = match f {
+        gsolid::Form::Edged { .. } => gsolid::mesh(f, &GFrame::default(), gsolid::VIEW_SAG).map(|_| ()),
+        _ => gsolid::validate(f),
+    };
+    checked.map_err(|e| bad_value(format!("{what}: {e}")))
+}
+
 fn form_kind(f: &Form) -> &'static str {
     match f {
         Form::Extrude { .. } => "extrude",
+        Form::Edged { .. } => "edged",
         Form::Revolve { .. } => "revolve",
         Form::Sweep { .. } => "sweep",
         Form::Loft { .. } => "loft",

@@ -114,6 +114,8 @@ use crate::Error;
 /// 64 - hand placement of annotations `dim.annot_*` and `view_hand` (additive; `annot::hand_migrate`,
 /// `view_hand::migrate`). A dimension edited by hand raises the file's `min_reader` to
 /// [`HAND_READER`]: the auto-dimensioning of an older build would delete it without a word.
+/// 65 - solids with chamfered or rounded edges (`def.kind` "edged"; no new table or column). Such
+/// a solid raises the file's `min_reader` to 65, by trigger: an older build cannot read its form.
 /// Steps added by parallel branches merge here; each additive migration checks presence rather than `found < N`.
 ///
 /// Forward compatibility: `meta.min_reader` is the oldest format whose build may open and edit
@@ -128,7 +130,7 @@ use crate::Error;
 pub(crate) const STEPS: &[i64] = &[
     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
     27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
-    48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64,
+    48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65,
 ];
 pub(crate) const VERSION: i64 = max_step(STEPS);
 /// Oldest format allowed to open files of this build (`meta.min_reader`); see the rules above.
@@ -548,6 +550,12 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
         )?;
         // the claim above must not take back the one hand edits already made
         crate::annot::hand_claim(&tx)?;
+        // and the one a solid with edged form made
+        tx.execute(
+            "UPDATE meta SET value=65 WHERE key='min_reader' AND CAST(value AS INTEGER)<65 \
+             AND EXISTS(SELECT 1 FROM solid WHERE json_extract(def,'$.kind')='edged')",
+            [],
+        )?;
     }
     tx.commit()?;
     Ok(())

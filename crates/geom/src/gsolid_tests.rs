@@ -789,3 +789,39 @@ fn open_path_sweep_volume_unchanged() {
     let l = Form::Sweep { profile: prof, path };
     assert!(close(quantities(&l).unwrap().volume, 0.56, 1e-12));
 }
+
+fn edged(w: f64, h: f64, t: f64, holes: Vec<BulgeRing>, size: f64, top: bool, bottom: bool, sides: bool) -> Form {
+    let rect = vec![v2(0.0, 0.0), v2(w, 0.0), v2(w, h), v2(0.0, h)];
+    Form::Edged {
+        profile: Section { outer: BulgeRing::from_polygon(rect), holes },
+        start: 0.0,
+        end: t,
+        edges: EdgeCut { chamfer: true, size, top, bottom, sides, along: None },
+    }
+}
+
+#[test]
+fn chamfered_boxes_have_the_exact_volume() {
+    let (w, h, t, c) = (1.0, 0.6, 0.4, 0.02);
+    let vol = |f: &Form| quantities(f).unwrap().volume;
+    let top = w * h * t - ((w + h) * c * c - 4.0 / 3.0 * c * c * c);
+    assert!((vol(&edged(w, h, t, vec![], c, true, false, false)) - top).abs() < 1e-9);
+    let sides = t * (w * h - 2.0 * c * c);
+    assert!((vol(&edged(w, h, t, vec![], c, false, false, true)) - sides).abs() < 1e-9);
+    let a0 = w * h - 2.0 * c * c;
+    let p = 2.0 * (w - 2.0 * c) + 2.0 * (h - 2.0 * c) + 4.0 * c * 2f64.sqrt();
+    let k = 8.0 * (std::f64::consts::PI / 8.0).tan();
+    let all = a0 * (t - 2.0 * c) + 2.0 * (a0 * c - p * c * c / 2.0 + k * c * c * c / 3.0);
+    assert!((vol(&edged(w, h, t, vec![], c, true, true, true)) - all).abs() < 1e-9);
+    let hole = BulgeRing::from_polygon(vec![v2(0.2, 0.2), v2(0.5, 0.2), v2(0.5, 0.4), v2(0.2, 0.4)]);
+    let pierced = (w * h - 0.3 * 0.2) * t - (w + h + 0.3 + 0.2) * c * c;
+    assert!((vol(&edged(w, h, t, vec![hole], c, true, false, false)) - pierced).abs() < 1e-9);
+}
+
+#[test]
+fn a_chamfer_too_large_is_refused_with_the_largest() {
+    let e = quantities(&edged(1.0, 0.6, 0.4, vec![], 0.4, false, false, true)).unwrap_err();
+    assert!(e.to_string().contains("the largest is 299"), "{e}");
+    let e = quantities(&edged(1.0, 0.6, 0.4, vec![], 0.3, true, true, false)).unwrap_err();
+    assert!(e.to_string().contains("the largest is 199"), "{e}");
+}

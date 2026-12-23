@@ -3,7 +3,7 @@
 //! Script values: vectors, rigid transforms, profiles, paths, forms and handles of created
 //! parts. Lengths are metres, angles radians.
 
-use ddc_ops::Profile;
+use ddc_ops::{EdgeSpec, Profile};
 use mlua::{FromLua, Lua, MetaMethod, UserData, UserDataFields, UserDataMethods, Value};
 
 pub(crate) type LResult<T> = mlua::Result<T>;
@@ -529,6 +529,8 @@ pub(crate) enum Shape {
         z: V3,
         len: f64,
     },
+    /// An extrusion with edges rounded or cut; `edges` are local to it, so they turn with it.
+    Edged { prof: Profile, o: V3, x: V3, z: V3, len: f64, edges: EdgeSpec },
     /// `twist`: total turn of the profile over the path (radians); `scale`: profile scale at
     /// the end of the path.
     Sweep {
@@ -570,7 +572,7 @@ impl FormV {
     /// Rough memory weight in points: what a copy of the form costs outside the interpreter.
     pub fn weight(&self) -> usize {
         1 + match &self.0 {
-            Shape::Extrude { prof, .. } => profile_points(prof),
+            Shape::Extrude { prof, .. } | Shape::Edged { prof, .. } => profile_points(prof),
             Shape::Sweep { prof, path, .. } => profile_points(prof) + path.pts.len(),
             Shape::Loft { secs } => secs.iter().map(|(p, _)| 1 + profile_points(p)).sum(),
             Shape::Revolve { prof, .. } => profile_points(prof),
@@ -588,6 +590,14 @@ impl FormV {
                 x: m.dir(*x),
                 z: m.dir(*z),
                 len: *len,
+            },
+            Shape::Edged { prof, o, x, z, len, edges } => Shape::Edged {
+                prof: prof.clone(),
+                o: m.point(*o),
+                x: m.dir(*x),
+                z: m.dir(*z),
+                len: *len,
+                edges: *edges,
             },
             Shape::Sweep { prof, path, twist, scale } => {
                 if !m.keeps_up() && path.bulges.iter().any(|b| *b != 0.0) {
@@ -631,7 +641,7 @@ impl FormV {
     /// Start and end of the form's axis.
     pub fn ends(&self) -> (V3, V3) {
         match &self.0 {
-            Shape::Extrude { o, z, len, .. } => (*o, o.add(z.scale(*len))),
+            Shape::Extrude { o, z, len, .. } | Shape::Edged { o, z, len, .. } => (*o, o.add(z.scale(*len))),
             Shape::Sweep { path, .. } => {
                 let last = if path.closed {
                     path.pts[0]
@@ -647,7 +657,7 @@ impl FormV {
 
     pub fn length(&self) -> f64 {
         match &self.0 {
-            Shape::Extrude { len, .. } => *len,
+            Shape::Extrude { len, .. } | Shape::Edged { len, .. } => *len,
             Shape::Sweep { path, .. } => path.length(),
             Shape::Loft { .. } | Shape::Revolve { .. } => {
                 let (a, b) = self.ends();
@@ -659,6 +669,7 @@ impl FormV {
     pub fn kind(&self) -> &'static str {
         match &self.0 {
             Shape::Extrude { .. } => "extrude",
+            Shape::Edged { .. } => "edged",
             Shape::Sweep { .. } => "sweep",
             Shape::Loft { .. } => "loft",
             Shape::Revolve { .. } => "revolve",

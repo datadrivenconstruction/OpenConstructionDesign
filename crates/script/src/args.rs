@@ -23,7 +23,7 @@ pub(crate) fn most(name: &str) -> Option<usize> {
         | "profile.rect" | "profile.ring" | "profile.chs" | "profile.shs" | "profile.polygon" | "curve.spline"
         | "curve.bezier" | "curve.offset" | "curve.line" | "curve.polyline" | "pattern_grid" => 2,
         "vec3" | "param" | "sweep" | "pattern" | "pattern_linear" | "part" | "parts" | "boolean" | "profile.rhs"
-        | "profile.l" | "surf.sample" => 3,
+        | "profile.l" | "surf.sample" | "chamfer" | "fillet" => 3,
         "extrude" | "arc" | "revolve" | "revolve_axis" | "pattern_radial" | "place" | "constrain"
         | "profile.i" | "profile.h" | "profile.c" | "profile.t" | "curve.arc3" | "pattern_curve" => 4,
         "member" | "curve.fn" | "pattern_surface" => 5,
