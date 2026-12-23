@@ -77,7 +77,7 @@ pub(crate) fn opening_chains(
         }
         let (a, b) = (along(0.0), along(len));
         let span = (a.min(b), a.max(b));
-        match lines.iter_mut().find(|l| l.horiz == horiz && (l.face - face).abs() < EPS) {
+        match lines.iter_mut().find(|l| l.horiz == horiz && (l.face - face).abs() < -EPS) {
             Some(l) => {
                 l.spans.push(span);
                 l.pts.extend(pts);

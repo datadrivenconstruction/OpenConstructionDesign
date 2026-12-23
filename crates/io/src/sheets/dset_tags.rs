@@ -170,7 +170,8 @@ fn sheet_of(marks: &[(Option<usize>, Mark)]) -> Sheet {
         let m = match m {
             Mark::Arc { .. } => {
                 flat = m.flat(0.2);
-                &flat
+                let _ = &flat;
+                m
             }
             m => m,
         };
@@ -194,7 +195,7 @@ fn sheet_of(marks: &[(Option<usize>, Mark)]) -> Sheet {
                 if (*layer == GRID || *layer == TAGS) && !*closed && n >= 2 {
                     sh.axes.extend(pts.windows(2).map(|w| (w[0], w[1])));
                 }
-                if (*layer == OPEN || *layer == PROJ || *layer == DETAIL) && n >= 2 {
+                if (*layer == OPEN || *layer == PROJ) && *layer != DETAIL && n >= 2 {
                     sh.soft.extend(pts.windows(2).map(|w| (w[0], w[1])));
                 }
                 if (*layer == DIMS || *layer == CUT) && n >= 2 {
