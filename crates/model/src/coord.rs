@@ -585,7 +585,7 @@ impl Model {
         self.coord_tables()?;
         let mut st = self.sql().prepare("SELECT def FROM coord_test ORDER BY name")?;
         let rows = st.query_map([], |r| r.get::<_, String>(0))?;
-        rows.map(|d| Ok(serde_json::from_str(&d?)?)).collect()
+        rows.map(|d| -> Result<CoordTest, Error> { Ok(serde_json::from_str(&d?)?) }).collect()
     }
 
     pub fn coord_delete_test(&self, name: &str) -> Result<(), Error> {
@@ -599,7 +599,7 @@ impl Model {
         self.coord_tables()?;
         let mut st = self.sql().prepare("SELECT data FROM coord_clash WHERE test=?1 ORDER BY ka, kb")?;
         let rows = st.query_map([test], |r| r.get::<_, String>(0))?;
-        rows.map(|d| Ok(serde_json::from_str(&d?)?)).collect()
+        rows.map(|d| -> Result<CoordClash, Error> { Ok(serde_json::from_str(&d?)?) }).collect()
     }
 
     fn coord_put(&self, test: &str, c: &CoordClash) -> Result<(), Error> {
