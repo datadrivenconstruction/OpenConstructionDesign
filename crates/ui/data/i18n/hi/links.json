@@ -45,5 +45,6 @@
  "links.kind.join": "दीवार जोड़",
  "links.kind.panel_system": "पैनल सिस्टम",
  "links.kind.shell_elem": "शेल",
- "links.kind.struct_rest": "इस्पात संरचना"
+ "links.kind.struct_rest": "इस्पात संरचना",
+  "tool.coordination": "समन्वय में बदलाव"
 }

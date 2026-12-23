@@ -45,5 +45,6 @@
  "links.kind.join": "Съединение на стени",
  "links.kind.panel_system": "Панелна система",
  "links.kind.shell_elem": "Черупка",
- "links.kind.struct_rest": "Стоманена конструкция"
+ "links.kind.struct_rest": "Стоманена конструкция",
+  "tool.coordination": "Промяна в координацията"
 }

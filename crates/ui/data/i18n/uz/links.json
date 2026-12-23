@@ -45,5 +45,6 @@
  "links.kind.join": "Devor birikmasi",
  "links.kind.panel_system": "Panel tizimi",
  "links.kind.shell_elem": "Qobiq",
- "links.kind.struct_rest": "Po'lat konstruksiya"
+ "links.kind.struct_rest": "Po'lat konstruksiya",
+  "tool.coordination": "Muvofiqlashtirish o'zgarishi"
 }

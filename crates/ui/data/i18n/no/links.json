@@ -45,5 +45,6 @@
  "links.kind.join": "Veggskjøt",
  "links.kind.panel_system": "Panelsystem",
  "links.kind.shell_elem": "Skall",
- "links.kind.struct_rest": "Stålkonstruksjon"
+ "links.kind.struct_rest": "Stålkonstruksjon",
+  "tool.coordination": "Endring av koordinering"
 }

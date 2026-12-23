@@ -45,5 +45,6 @@
  "links.kind.join": "Îmbinare de pereți",
  "links.kind.panel_system": "Sistem de panouri",
  "links.kind.shell_elem": "Înveliș",
- "links.kind.struct_rest": "Structură din oțel"
+ "links.kind.struct_rest": "Structură din oțel",
+  "tool.coordination": "Modificare de coordonare"
 }

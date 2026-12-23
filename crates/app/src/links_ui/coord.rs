@@ -281,5 +281,34 @@ pub fn find(
     Ok(hits)
 }
 
+/// A change of the stored coordination data.
+#[derive(Clone, Debug)]
+pub enum Cmd {
+    SaveTest(CoordTest),
+    DeleteTest(String),
+    /// The hits of a run and the sources read for it.
+    Store { test: String, hits: Vec<CoordHit>, loaded: BTreeSet<String> },
+    /// Accept (with who and why) or reopen the clashes of these pair keys.
+    Status { test: String, pairs: Vec<(String, String)>, accept: bool, by: String, why: String },
+}
+
+/// The one way the window and the assistant write coordination data: one undo step.
+pub fn apply(ed: &mut crate::editor::Editor, c: Cmd) -> Result<(), String> {
+    let rec = crate::tools::Rec::new("coordination", move |m: &mut Model| {
+        match &c {
+            Cmd::SaveTest(t) => m.coord_save_test(t)?,
+            Cmd::DeleteTest(name) => m.coord_delete_test(name)?,
+            Cmd::Store { test, hits, loaded } => {
+                m.coord_store(test, hits.clone(), loaded)?;
+            }
+            Cmd::Status { test, pairs, accept, by, why } => {
+                m.coord_accept(test, pairs, *accept, by, why)?;
+            }
+        }
+        Ok(1)
+    });
+    ed.apply_remark(rec).map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests;

@@ -45,5 +45,6 @@
  "links.kind.join": "חיבור קירות",
  "links.kind.panel_system": "מערכת פנלים",
  "links.kind.shell_elem": "קליפה",
- "links.kind.struct_rest": "קונסטרוקציית פלדה"
+ "links.kind.struct_rest": "קונסטרוקציית פלדה",
+  "tool.coordination": "שינוי בתיאום"
 }

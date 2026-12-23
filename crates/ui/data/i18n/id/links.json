@@ -45,5 +45,6 @@
  "links.kind.join": "Sambungan dinding",
  "links.kind.panel_system": "Sistem panel",
  "links.kind.shell_elem": "Cangkang",
- "links.kind.struct_rest": "Struktur baja"
+ "links.kind.struct_rest": "Struktur baja",
+  "tool.coordination": "Perubahan koordinasi"
 }

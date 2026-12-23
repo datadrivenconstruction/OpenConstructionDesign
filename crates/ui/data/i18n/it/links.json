@@ -45,5 +45,6 @@
  "links.kind.join": "Giunto di muri",
  "links.kind.panel_system": "Sistema di pannelli",
  "links.kind.shell_elem": "Guscio",
- "links.kind.struct_rest": "Struttura in acciaio"
+ "links.kind.struct_rest": "Struttura in acciaio",
+  "tool.coordination": "Modifica di coordinamento"
 }

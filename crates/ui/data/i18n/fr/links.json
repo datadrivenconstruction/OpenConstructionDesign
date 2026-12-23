@@ -45,5 +45,6 @@
  "links.kind.join": "Jonction de murs",
  "links.kind.panel_system": "Système de panneaux",
  "links.kind.shell_elem": "Coque",
- "links.kind.struct_rest": "Structure en acier"
+ "links.kind.struct_rest": "Structure en acier",
+  "tool.coordination": "Modification de coordination"
 }

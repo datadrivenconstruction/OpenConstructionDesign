@@ -45,5 +45,6 @@
  "links.kind.join": "Seinäliitos",
  "links.kind.panel_system": "Paneelijärjestelmä",
  "links.kind.shell_elem": "Kuori",
- "links.kind.struct_rest": "Teräsrakenne"
+ "links.kind.struct_rest": "Teräsrakenne",
+  "tool.coordination": "Yhteensovituksen muutos"
 }

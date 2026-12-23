@@ -45,5 +45,6 @@
  "links.kind.join": "Дубалдын туташуусу",
  "links.kind.panel_system": "Панель системасы",
  "links.kind.shell_elem": "Кабык",
- "links.kind.struct_rest": "Болот конструкция"
+ "links.kind.struct_rest": "Болот конструкция",
+  "tool.coordination": "Координацияны өзгөртүү"
 }

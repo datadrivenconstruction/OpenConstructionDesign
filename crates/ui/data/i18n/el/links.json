@@ -45,5 +45,6 @@
  "links.kind.join": "Ένωση τοίχων",
  "links.kind.panel_system": "Σύστημα πάνελ",
  "links.kind.shell_elem": "Κέλυφος",
- "links.kind.struct_rest": "Μεταλλική κατασκευή"
+ "links.kind.struct_rest": "Μεταλλική κατασκευή",
+  "tool.coordination": "Αλλαγή συντονισμού"
 }

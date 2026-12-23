@@ -45,5 +45,6 @@
  "links.kind.join": "দেয়ালের জয়েন্ট",
  "links.kind.panel_system": "প্যানেল সিস্টেম",
  "links.kind.shell_elem": "শেল",
- "links.kind.struct_rest": "ইস্পাত কাঠামো"
+ "links.kind.struct_rest": "ইস্পাত কাঠামো",
+  "tool.coordination": "সমন্বয় পরিবর্তন"
 }

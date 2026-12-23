@@ -44,5 +44,6 @@
  "links.kind.join": "Unión de muros",
  "links.kind.panel_system": "Sistema de paneles",
  "links.kind.shell_elem": "Lámina",
- "links.kind.struct_rest": "Estructura de acero"
+ "links.kind.struct_rest": "Estructura de acero",
+  "tool.coordination": "Cambio de coordinación"
 }

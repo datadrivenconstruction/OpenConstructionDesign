@@ -45,5 +45,6 @@
  "links.kind.join": "Spojení stěn",
  "links.kind.panel_system": "Panelový systém",
  "links.kind.shell_elem": "Skořepina",
- "links.kind.struct_rest": "Ocelová konstrukce"
+ "links.kind.struct_rest": "Ocelová konstrukce",
+  "tool.coordination": "Změna koordinace"
 }

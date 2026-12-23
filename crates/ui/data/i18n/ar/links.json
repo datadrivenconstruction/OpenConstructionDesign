@@ -45,5 +45,6 @@
  "links.kind.join": "وصلة جدران",
  "links.kind.panel_system": "نظام ألواح",
  "links.kind.shell_elem": "قشرة إنشائية",
- "links.kind.struct_rest": "هيكل فولاذي"
+ "links.kind.struct_rest": "هيكل فولاذي",
+  "tool.coordination": "تغيير في التنسيق"
 }

@@ -45,5 +45,6 @@
  "links.kind.join": "Wandverbinding",
  "links.kind.panel_system": "Paneelsysteem",
  "links.kind.shell_elem": "Schaal",
- "links.kind.struct_rest": "Staalconstructie"
+ "links.kind.struct_rest": "Staalconstructie",
+  "tool.coordination": "Coördinatiewijziging"
 }

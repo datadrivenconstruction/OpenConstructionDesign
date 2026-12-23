@@ -45,5 +45,6 @@
  "links.kind.join": "دیوار کا جوڑ",
  "links.kind.panel_system": "پینل سسٹم",
  "links.kind.shell_elem": "شیل",
- "links.kind.struct_rest": "فولادی ڈھانچہ"
+ "links.kind.struct_rest": "فولادی ڈھانچہ",
+  "tool.coordination": "رابطہ کاری میں تبدیلی"
 }

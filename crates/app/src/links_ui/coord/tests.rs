@@ -256,3 +256,15 @@ fn a_level_also_limits_kinds_the_project_check_does_not_know() {
     };
     assert_eq!((of(None), of(Some(1))), (1, 0));
 }
+
+#[test]
+fn the_shared_command_is_one_undo_step_of_the_editor() {
+    use super::{apply, Cmd};
+    let mut ed = Editor::new_in_memory().unwrap();
+    apply(&mut ed, Cmd::SaveTest(CoordTest { name: "t".into(), ..CoordTest::default() })).unwrap();
+    assert_eq!(ed.model.coord_tests().unwrap().len(), 1);
+    ed.undo();
+    assert!(ed.model.coord_tests().unwrap().is_empty());
+    ed.redo();
+    assert_eq!(ed.model.coord_tests().unwrap().len(), 1);
+}

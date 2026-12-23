@@ -45,5 +45,6 @@
  "links.kind.join": "اتصال دیوار",
  "links.kind.panel_system": "سیستم پانل",
  "links.kind.shell_elem": "پوسته",
- "links.kind.struct_rest": "سازهٔ فولادی"
+ "links.kind.struct_rest": "سازهٔ فولادی",
+  "tool.coordination": "تغییر هماهنگی"
 }

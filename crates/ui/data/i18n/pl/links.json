@@ -45,5 +45,6 @@
  "links.kind.join": "Połączenie ścian",
  "links.kind.panel_system": "System paneli",
  "links.kind.shell_elem": "Powłoka",
- "links.kind.struct_rest": "Konstrukcja stalowa"
+ "links.kind.struct_rest": "Konstrukcja stalowa",
+  "tool.coordination": "Zmiana koordynacji"
 }

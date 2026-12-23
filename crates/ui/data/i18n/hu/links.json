@@ -45,5 +45,6 @@
  "links.kind.join": "Falcsatlakozás",
  "links.kind.panel_system": "Panelrendszer",
  "links.kind.shell_elem": "Héj",
- "links.kind.struct_rest": "Acélszerkezet"
+ "links.kind.struct_rest": "Acélszerkezet",
+  "tool.coordination": "Koordináció módosítása"
 }

@@ -45,5 +45,6 @@
  "links.kind.join": "Wandanschluss",
  "links.kind.panel_system": "Paneelsystem",
  "links.kind.shell_elem": "Schale",
- "links.kind.struct_rest": "Stahlkonstruktion"
+ "links.kind.struct_rest": "Stahlkonstruktion",
+  "tool.coordination": "Koordinationsänderung"
 }

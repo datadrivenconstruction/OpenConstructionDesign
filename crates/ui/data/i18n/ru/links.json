@@ -45,5 +45,6 @@
  "links.kind.join": "Узел стен",
  "links.kind.panel_system": "Панельная система",
  "links.kind.shell_elem": "Оболочка",
- "links.kind.struct_rest": "Стальная конструкция"
+ "links.kind.struct_rest": "Стальная конструкция",
+  "tool.coordination": "Изменение координации"
 }

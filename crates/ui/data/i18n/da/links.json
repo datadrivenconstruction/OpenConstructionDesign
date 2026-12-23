@@ -45,5 +45,6 @@
  "links.kind.join": "Vægsamling",
  "links.kind.panel_system": "Panelsystem",
  "links.kind.shell_elem": "Skal",
- "links.kind.struct_rest": "Stålkonstruktion"
+ "links.kind.struct_rest": "Stålkonstruktion",
+  "tool.coordination": "Ændring af koordinering"
 }

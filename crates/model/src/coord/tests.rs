@@ -227,3 +227,21 @@ fn an_accepted_touch_that_becomes_an_overlap_opens_again() {
     assert_eq!(run(&m, &[pipe.clone(), wall(1.0)]).accepted, 1);
     assert_eq!(run(&m, &[pipe, wall(0.8)]).open, 1);
 }
+
+#[test]
+fn a_status_is_one_journal_step_and_undo_takes_it_back() {
+    let mut m = Model::open(":memory:").unwrap();
+    m.coord_save_test(&test_of("mech", "struct")).unwrap();
+    run(&m, &crossing(2));
+    let pair = ("mech/duct".to_string(), "struct/b0".to_string());
+    let accepted = |m: &Model| m.coord_clashes("t").unwrap().iter().filter(|c| c.status == CoordStatus::Accepted).count();
+    m.coord_accept("t", std::slice::from_ref(&pair), true, "ann", "sleeve").unwrap();
+    assert_eq!(accepted(&m), 1);
+    m.undo().unwrap();
+    assert_eq!((accepted(&m), m.coord_clashes("t").unwrap().len()), (0, 2));
+    // the run, then the test itself
+    m.undo().unwrap();
+    assert!(m.coord_clashes("t").unwrap().is_empty());
+    m.undo().unwrap();
+    assert!(m.coord_tests().unwrap().is_empty());
+}

@@ -45,5 +45,6 @@
  "links.kind.join": "Ханын холбоос",
  "links.kind.panel_system": "Хавтангийн систем",
  "links.kind.shell_elem": "Бүрхүүл",
- "links.kind.struct_rest": "Ган хийц"
+ "links.kind.struct_rest": "Ган хийц",
+  "tool.coordination": "Уялдуулалтын өөрчлөлт"
 }

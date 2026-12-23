@@ -45,5 +45,6 @@
  "links.kind.join": "墙连接",
  "links.kind.panel_system": "面板系统",
  "links.kind.shell_elem": "壳体",
- "links.kind.struct_rest": "钢结构"
+ "links.kind.struct_rest": "钢结构",
+  "tool.coordination": "协调变更"
 }

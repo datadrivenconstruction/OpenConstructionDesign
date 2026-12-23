@@ -45,5 +45,6 @@
  "links.kind.join": "壁の接合部",
  "links.kind.panel_system": "パネルシステム",
  "links.kind.shell_elem": "シェル",
- "links.kind.struct_rest": "鉄骨構造"
+ "links.kind.struct_rest": "鉄骨構造",
+  "tool.coordination": "調整の変更"
 }

@@ -44,5 +44,6 @@
  "links.kind.join": "Wall join",
  "links.kind.panel_system": "Panel system",
  "links.kind.shell_elem": "Shell",
- "links.kind.struct_rest": "Steel structure"
+ "links.kind.struct_rest": "Steel structure",
+  "tool.coordination": "Coordination change"
 }

@@ -45,5 +45,6 @@
  "links.kind.join": "Стик стін",
  "links.kind.panel_system": "Панельна система",
  "links.kind.shell_elem": "Оболонка",
- "links.kind.struct_rest": "Сталева конструкція"
+ "links.kind.struct_rest": "Сталева конструкція",
+  "tool.coordination": "Зміна координації"
 }

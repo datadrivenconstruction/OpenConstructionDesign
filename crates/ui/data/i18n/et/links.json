@@ -45,5 +45,6 @@
  "links.kind.join": "Seinaühendus",
  "links.kind.panel_system": "Paneelisüsteem",
  "links.kind.shell_elem": "Koorik",
- "links.kind.struct_rest": "Teraskonstruktsioon"
+ "links.kind.struct_rest": "Teraskonstruktsioon",
+  "tool.coordination": "Koordineerimise muudatus"
 }

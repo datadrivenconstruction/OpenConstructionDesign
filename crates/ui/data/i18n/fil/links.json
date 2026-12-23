@@ -45,5 +45,6 @@
  "links.kind.join": "Pagdugtong ng pader",
  "links.kind.panel_system": "Sistema ng panel",
  "links.kind.shell_elem": "Shell",
- "links.kind.struct_rest": "Estrukturang bakal"
+ "links.kind.struct_rest": "Estrukturang bakal",
+  "tool.coordination": "Pagbabago sa koordinasyon"
 }

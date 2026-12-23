@@ -45,5 +45,6 @@
  "links.kind.join": "Қабырға түйіні",
  "links.kind.panel_system": "Панель жүйесі",
  "links.kind.shell_elem": "Қабықша",
- "links.kind.struct_rest": "Болат конструкция"
+ "links.kind.struct_rest": "Болат конструкция",
+  "tool.coordination": "Үйлестіруді өзгерту"
 }

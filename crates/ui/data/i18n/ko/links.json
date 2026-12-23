@@ -45,5 +45,6 @@
  "links.kind.join": "벽 접합",
  "links.kind.panel_system": "패널 시스템",
  "links.kind.shell_elem": "셸",
- "links.kind.struct_rest": "철골 구조"
+ "links.kind.struct_rest": "철골 구조",
+  "tool.coordination": "조정 변경"
 }

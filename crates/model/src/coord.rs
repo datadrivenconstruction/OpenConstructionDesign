@@ -3,8 +3,8 @@
 //! Coordination of several models: clash tests between sets of elements from any source (the
 //! project itself or a linked model), saved with their rules and rerun after a revision. A clash is
 //! named by the two elements (source and the element's own id), so it keeps its status while the
-//! geometry changes. Sources are only read. The two tables appear on first use; runs and statuses
-//! are check data and are not written to the edit journal.
+//! geometry changes. Sources are only read. The two tables appear on first use; every write is one
+//! journal entry, so it undoes like any edit.
 
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, BinaryHeap, HashMap, HashSet};
@@ -15,6 +15,7 @@ use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use crate::links::{clash_deep, Body};
+use crate::ops::{log, Inv, Meta};
 use crate::{ClipPlane, Error, Model, Orbit, Topic, TopicElem, Viewpoint};
 
 type P3 = [f64; 3];
@@ -641,17 +642,51 @@ impl Model {
         Ok(())
     }
 
+    /// Runs `f` as one journal entry whose undo puts back the rows `test` had.
+    fn coord_write<T>(&self, kind: &str, test: &str, f: impl FnOnce() -> Result<T, Error>) -> Result<T, Error> {
+        self.coord_tables()?;
+        let db = self.sql();
+        db.execute_batch("SAVEPOINT coord")?;
+        let run = || -> Result<T, Error> {
+            let key = [rusqlite::types::Value::Text(test.to_string())];
+            let inv = Inv::default()
+                .sql("DELETE FROM coord_clash WHERE test=?1", key.to_vec())
+                .sql("DELETE FROM coord_test WHERE name=?1", key.to_vec())
+                .restore_where(db, "coord_test", "name=?1", &key)?
+                .restore_where(db, "coord_clash", "test=?1", &key)?;
+            let before = db.total_changes();
+            let out = f()?;
+            if db.total_changes() != before {
+                log(db, kind, 0, Meta { name: Some(test), old: None, new: None }, &inv)?;
+            }
+            Ok(out)
+        };
+        match run() {
+            Ok(v) => {
+                db.execute_batch("RELEASE coord")?;
+                Ok(v)
+            }
+            Err(e) => {
+                let _ = db.execute_batch("ROLLBACK TO coord; RELEASE coord");
+                Err(e)
+            }
+        }
+    }
+
     /// Adds a test or replaces the rules of the one with this name; stored clashes stay.
     pub fn coord_save_test(&self, t: &CoordTest) -> Result<(), Error> {
         if t.name.trim().is_empty() {
             return Err(Error::Invalid("coordination: the test needs a name".into()));
         }
-        self.coord_tables()?;
-        self.sql().execute(
-            "INSERT INTO coord_test(name, def) VALUES (?1, ?2) ON CONFLICT(name) DO UPDATE SET def=?2",
-            params![t.name, serde_json::to_string(t)?],
-        )?;
-        Ok(())
+        let def = serde_json::to_string(t)?;
+        self.coord_write("coord_test", &t.name, || {
+            self.sql().execute(
+                "INSERT INTO coord_test(name, def) VALUES (?1, ?2) ON CONFLICT(name) DO UPDATE SET def=?2 \
+                 WHERE def<>?2",
+                params![t.name, def],
+            )?;
+            Ok(())
+        })
     }
 
     pub fn coord_tests(&self) -> Result<Vec<CoordTest>, Error> {
@@ -662,10 +697,11 @@ impl Model {
     }
 
     pub fn coord_delete_test(&self, name: &str) -> Result<(), Error> {
-        self.coord_tables()?;
-        self.sql().execute("DELETE FROM coord_clash WHERE test=?1", [name])?;
-        self.sql().execute("DELETE FROM coord_test WHERE name=?1", [name])?;
-        Ok(())
+        self.coord_write("coord_delete", name, || {
+            self.sql().execute("DELETE FROM coord_clash WHERE test=?1", [name])?;
+            self.sql().execute("DELETE FROM coord_test WHERE name=?1", [name])?;
+            Ok(())
+        })
     }
 
     pub fn coord_clashes(&self, test: &str) -> Result<Vec<CoordClash>, Error> {
@@ -695,13 +731,13 @@ impl Model {
         };
         let rule = serde_json::from_str::<CoordTest>(&def)?.rule_hash();
         let (all, sum) = coord_merge(before, hits, run + 1, loaded, &rule);
-        let tx = self.sql().unchecked_transaction()?;
-        for c in &all {
-            self.coord_put(test, c)?;
-        }
-        self.sql().execute("UPDATE coord_test SET run=?2 WHERE name=?1", params![test, sum.run])?;
-        tx.commit()?;
-        Ok(sum)
+        self.coord_write("coord_run", test, || {
+            for c in &all {
+                self.coord_put(test, c)?;
+            }
+            self.sql().execute("UPDATE coord_test SET run=?2 WHERE name=?1", params![test, sum.run])?;
+            Ok(sum)
+        })
     }
 
     /// Accepts (`why` is required) or reopens the clashes with these pair keys. Returns how many.
@@ -717,21 +753,22 @@ impl Model {
             return Err(Error::Invalid("coordination: accepting needs who and why".into()));
         }
         let want: HashSet<&(String, String)> = pairs.iter().collect();
-        let mut n = 0;
         let all = self.coord_clashes(test)?;
-        let tx = self.sql().unchecked_transaction()?;
-        for mut c in all {
-            if !want.contains(&(c.a.key(), c.b.key())) || c.status == CoordStatus::Fixed {
-                continue;
+        self.coord_write(if accept { "coord_accept" } else { "coord_reopen" }, test, || {
+            let mut n = 0;
+            for mut c in all {
+                if !want.contains(&(c.a.key(), c.b.key())) || c.status == CoordStatus::Fixed {
+                    continue;
+                }
+                c.status = if accept { CoordStatus::Accepted } else { CoordStatus::Open };
+                c.by = if accept { by.trim().to_string() } else { String::new() };
+                c.why = if accept { why.trim().to_string() } else { String::new() };
+                c.was_gap = None;
+                self.coord_put(test, &c)?;
+                n += 1;
             }
-            c.status = if accept { CoordStatus::Accepted } else { CoordStatus::Open };
-            c.by = if accept { by.trim().to_string() } else { String::new() };
-            c.why = if accept { why.trim().to_string() } else { String::new() };
-            self.coord_put(test, &c)?;
-            n += 1;
-        }
-        tx.commit()?;
-        Ok(n)
+            Ok(n)
+        })
     }
 
     /// The issue of a group, with its view and both elements of every pair; the same group asked

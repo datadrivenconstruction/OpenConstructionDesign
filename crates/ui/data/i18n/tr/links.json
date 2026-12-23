@@ -45,5 +45,6 @@
  "links.kind.join": "Duvar birleşimi",
  "links.kind.panel_system": "Panel sistemi",
  "links.kind.shell_elem": "Kabuk",
- "links.kind.struct_rest": "Çelik yapı"
+ "links.kind.struct_rest": "Çelik yapı",
+  "tool.coordination": "Koordinasyon değişikliği"
 }

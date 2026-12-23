@@ -45,5 +45,6 @@
  "links.kind.join": "Spoj zidova",
  "links.kind.panel_system": "Panelni sustav",
  "links.kind.shell_elem": "Ljuska",
- "links.kind.struct_rest": "Čelična konstrukcija"
+ "links.kind.struct_rest": "Čelična konstrukcija",
+  "tool.coordination": "Promjena koordinacije"
 }

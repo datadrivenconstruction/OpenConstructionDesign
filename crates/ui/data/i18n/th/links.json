@@ -45,5 +45,6 @@
  "links.kind.join": "รอยต่อผนัง",
  "links.kind.panel_system": "ระบบแผง",
  "links.kind.shell_elem": "เปลือกบาง",
- "links.kind.struct_rest": "โครงสร้างเหล็ก"
+ "links.kind.struct_rest": "โครงสร้างเหล็ก",
+  "tool.coordination": "การเปลี่ยนแปลงการประสานแบบ"
 }
