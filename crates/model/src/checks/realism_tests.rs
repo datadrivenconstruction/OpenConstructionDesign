@@ -559,3 +559,35 @@ fn a_sphere_of_revolution_is_not_a_bent_profile() {
     .unwrap();
     assert_eq!(left_over(&m, &[K_BENT, K_AXIS]), Vec::<String>::new());
 }
+
+/// Two bodies of 0.2 x 0.2 m: a post, and a bar along x stopping 20 mm short of it.
+fn short_of_the_post(mat: &str, ifc: Option<&str>) -> usize {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let square = || Section::polygon(vec![v2(-0.1, -0.1), v2(0.1, -0.1), v2(0.1, 0.1), v2(-0.1, 0.1)]);
+    let class = ifc.map(|c| crate::solids::SolidIfc::new(c, None).unwrap());
+    let mut post = solid(l, mat, Form::Extrusion { profile: square(), start: 0.0, end: 4.0 });
+    post.ifc = class.clone();
+    m.add_solid(&post).unwrap();
+    let mut bar = beam(l, 0.02, 0.0, 3.98, mat);
+    bar.form = Form::Extrusion { profile: square(), start: 0.0, end: 3.98 };
+    bar.ifc = class;
+    m.add_solid(&bar).unwrap();
+    left_over(&m, &[K_AXIS]).len()
+}
+
+#[test]
+fn axis_miss_is_judged_on_load_bearing_members_only() {
+    // coursed stone, brickwork and finishes are elongated but carry no frame node
+    for mat in ["stone", "brick", "plaster"] {
+        assert_eq!(short_of_the_post(mat, None), 0, "{mat}");
+    }
+    assert_eq!(short_of_the_post("S355", Some("IfcRailing")), 0);
+    // frames: by material, by class
+    for mat in ["S355", "S275", "concrete C30/37", "Glulam GL24h", "timber"] {
+        assert_eq!(short_of_the_post(mat, None), 1, "{mat}");
+    }
+    for class in ["IfcColumn", "IfcBeam", "IfcMember"] {
+        assert_eq!(short_of_the_post("stone", Some(class)), 1, "{class}");
+    }
+}
