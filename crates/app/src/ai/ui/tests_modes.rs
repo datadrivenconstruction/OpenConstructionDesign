@@ -734,3 +734,18 @@ fn a_question_without_a_model_waits_in_the_chat() {
         assert!(said, "{lang:?}: nothing says it is kept");
     }
 }
+
+#[test]
+fn snap_consent_of_a_local_provider_does_not_pass_to_a_remote_one() {
+    let mut sh = Shell::new(Lang::En, SIZES[0]);
+    let local = fake::profile();
+    let mut remote = fake::profile();
+    remote.id = "remote".to_string();
+    remote.base_url = "https://api.example.com/v1".to_string();
+    with(|st| st.profiles = vec![local, remote]);
+    let on = || with(|st| st.snapshots.load(std::sync::atomic::Ordering::Relaxed));
+    act(&mut sh.app, Action::RestartSession);
+    assert!(on(), "unanswered, a local provider keeps pictures on this machine");
+    act(&mut sh.app, Action::SetProfile(1));
+    assert!(!on(), "the remote provider was never asked about pictures");
+}
