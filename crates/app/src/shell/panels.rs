@@ -1619,6 +1619,7 @@ impl EditorApp {
         self.view.nav.gfx_hidden.clone_from(&vis.gfx.nav_hidden);
         crate::ai::preview::note_3d();
         crate::ai::preview::hide_into(&mut vis);
+        self.view.e3.comp_dims.hide_into(&mut vis);
         let vkey = vis.key();
         let prev =
             crate::mass_tools::preview_rev(&self.ed).wrapping_add(crate::ai::preview::rev() << 32);

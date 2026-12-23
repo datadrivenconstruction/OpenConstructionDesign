@@ -72,6 +72,8 @@ pub mod far_note;
 mod far_note_tests;
 pub mod family_part_ask;
 pub mod family_make;
+mod dim_drag;
+mod dim_look;
 pub mod collab;
 pub mod console;
 pub mod constraints_ui;

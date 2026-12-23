@@ -2343,6 +2343,31 @@ fn phases_ru() {
     phases(true);
 }
 
+/// "All placed or a new type" after a type size is dragged in 3D.
+fn dim_drag(lang: Lang) {
+    crate::with_test_locale(lang, || {
+        let mut app = app_in(lang);
+        let mut c = crate::edit3d::comp_dims::test_pending(&mut app.ed);
+        let p = probe("dim_drag", |ctx| crate::edit3d::comp_dims::ask(ctx, &mut c, &mut app.ed));
+        assert_contract(&format!("dim_drag {lang:?}"), &p, false);
+    });
+}
+
+#[test]
+fn dim_drag_en() {
+    dim_drag(Lang::En);
+}
+
+#[test]
+fn dim_drag_ru() {
+    dim_drag(Lang::Ru);
+}
+
+#[test]
+fn dim_drag_de() {
+    dim_drag(Lang::De);
+}
+
 /// Part sizes: the list, each of the three questions, a mistyped size and a taken name.
 fn fam_part(lang: Lang) {
     crate::with_test_locale(lang, || {

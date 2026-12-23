@@ -48,6 +48,8 @@ pub mod define;
 #[cfg(test)]
 mod define_tests;
 pub mod doc;
+pub mod adjust;
+pub mod drag;
 pub mod edges;
 pub mod expr;
 pub mod ext;
