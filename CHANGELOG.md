@@ -3,6 +3,12 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.1
+
+### Structure
+
+- Correction to 2.1.0: modal analysis counted only the mass of the members (columns, beams and braces). Slabs, walls and loads were missing, so periods were too short and base shear too small. This version does not add the missing mass yet: running the analysis again gives the same figures. The Design values window, the report and the assistant now say so with every result and name the materials without a density. Do not use these figures for design.
+
 ## 2.1.0 (2026-12-23)
 
 ### Site and surroundings
