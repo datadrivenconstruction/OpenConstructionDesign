@@ -297,3 +297,110 @@ fn a_yawed_loft_stays_readable_by_earlier_releases() {
     assert!((0..6).all(|i| (b1[i] - want[i]).abs() <= GRID), "{b1:?} against {want:?}");
     assert_eq!(min_reader(&yaw), min_reader(&flat));
 }
+
+const PI: f64 = std::f64::consts::PI;
+
+/// A cylinder of radius 0.2 along y through a 1 x 1 x 1 box.
+const DRILL: &str = "local b = part('b', extrude(profile.rect(1, 1), vec3(0,0,0), vec3(0,0,1)), 'stone')\n\
+    boolean('cut', b, transform(revolve_axis({{0,0},{0.2,0},{0.2,2},{0,2}}, vec3(0,0,0), vec3(0,0,2)), \
+    translate(vec3(0,1,0.5)) * rot_x(deg(90))))";
+
+#[test]
+fn a_revolve_cuts_a_box() {
+    let m = build(DRILL);
+    near(result_volume(&m), 1.0 - PI * 0.04, 2e-3, "drilled box");
+}
+
+/// A tube (0.5 outer, 0.4 inner, 2 long) lying along x, with a 0.3 x 2 slot box cut down
+/// through its whole height at one place: the box takes 0.3 of the ring.
+#[test]
+fn a_box_cuts_a_turned_tube() {
+    let m = build(
+        "local t = part('t', transform(extrude(profile.ring(0.5, 0.4), vec3(0,0,0), vec3(0,0,2)), rot_y(deg(90))), 'stone')\n\
+         boolean('cut', t, extrude(profile.rect(0.3, 2), vec3(1,0,-1), vec3(1,0,1)))",
+    );
+    near(result_volume(&m), PI * (0.25 - 0.16) * (2.0 - 0.3), 3e-3, "slotted tube");
+}
+
+/// A half circle of radius 2 swept with a 0.2 x 0.4 section (Pappus: area times arc length),
+/// stood upright, then the half beyond x = 0 cut away.
+#[test]
+fn a_sweep_along_an_arc_is_cut() {
+    let m = build(
+        "local a = part('a', transform(sweep(arc(vec3(0,0,0),2,0,deg(180)), profile.rect(0.2, 0.4)), rot_x(deg(90))), 'stone')\n\
+         boolean('cut', a, extrude(profile.rect(4, 4), vec3(-2,-2,0), vec3(-2,2,0)))",
+    );
+    near(result_volume(&m), 0.2 * 0.4 * PI * 2.0 / 2.0, 3e-3, "half arch");
+}
+
+/// The line of the script that the model refused.
+fn refused_line(src: &str) -> u32 {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let r = Sandbox.run(src, &RunOpts::new(Ref::id(Cat::Level, l), json!({}))).unwrap_or_else(|e| panic!("{src}: {e}"));
+    let why = m.apply_envelope(&r.env).expect_err(src);
+    assert!(solids(&m).is_empty() && m.mass_measures().unwrap().is_empty(), "nothing is left behind");
+    r.line_of_op(why.op.expect("op") as usize).expect("line")
+}
+
+#[test]
+fn cuts_that_cannot_work_are_refused_at_their_line() {
+    const BOX: &str = "local b = part('b', extrude(profile.rect(1, 1), vec3(0,0,0), vec3(0,0,1)), 'stone')\n";
+    let away = "boolean('cut', b, sweep({vec3(5,0,0), vec3(5,0,1)}, profile.rect(0.2, 0.2)))";
+    assert_eq!(refused_line(&format!("{BOX}{away}")), 2, "no overlap");
+    let all = "boolean('cut', b, sweep({vec3(0,0,-1), vec3(0,0,2)}, profile.rect(2, 2)))";
+    assert_eq!(refused_line(&format!("{BOX}{all}")), 2, "empty result");
+    let crossed = "boolean('cut', b, sweep({vec3(0,0,0), vec3(0,0,1)}, profile.polygon({{0,0},{0.2,0.2},{0.2,0},{0,0.2}})))";
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let src = format!("{BOX}{crossed}");
+    let line = match Sandbox.run(&src, &RunOpts::new(Ref::id(Cat::Level, l), json!({}))) {
+        Err(e) => e.line,
+        Ok(r) => r.line_of_op(m.apply_envelope(&r.env).expect_err("crossed").op.expect("op") as usize).expect("line"),
+    };
+    assert_eq!(line, 2, "self-crossing profile");
+}
+
+#[test]
+fn cut_bodies_reopen_undo_and_export() {
+    let dir = std::env::temp_dir().join(format!("ddc_script_cut_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("cut.ddc");
+    let (cut, old) = {
+        let mut m = Model::open(path.to_str().unwrap()).unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        apply(&mut m, l, DRILL);
+        (result_volume(&m), min_reader(&m))
+    };
+    let mut m = Model::open(path.to_str().unwrap()).unwrap();
+    near(result_volume(&m), cut, 1e-9, "reopened");
+    assert!(old >= 65, "an older build cannot read a solid mass");
+
+    let o = IfcOptions { mass_forms: true, ..Default::default() };
+    let (text, _) = export_ifc_with(&m, &o).unwrap();
+    let mut back = Model::open(":memory:").unwrap();
+    import_ifc(&mut back, text.as_bytes()).unwrap();
+    // signed volume of each imported body
+    let volumes: Vec<f64> = back
+        .imported_meshes(None)
+        .unwrap()
+        .iter()
+        .map(|b| {
+            let p = |i: u32| b.mesh.positions[i as usize];
+            b.mesh.triangles.iter().map(|t| p(t[0]).dot(p(t[1]).cross(p(t[2]))) / 6.0).sum()
+        })
+        .collect();
+    assert!(volumes.iter().any(|v| (v - cut).abs() <= 2e-3), "no body of {cut} in {volumes:?}");
+
+    let (set, _) = ddc_io::meshx::MeshSet::from_model(&m).unwrap();
+    let file = dir.join("cut.stp");
+    let w = ddc_io::step::write::WriteOptions { schema: Default::default(), units: Default::default(), stamp: String::new() };
+    ddc_io::exact::model::write_step(&m, &set, true, "cut", &w, &ddc_io::exact::build::Opts::default(), &file).unwrap();
+    ddc_io::ifc::check_step_file(&file, None).unwrap();
+
+    m.undo().unwrap();
+    assert!(m.mass_measures().unwrap().is_empty(), "undo");
+    drop((m, back));
+    let _ = std::fs::remove_dir_all(&dir);
+}
