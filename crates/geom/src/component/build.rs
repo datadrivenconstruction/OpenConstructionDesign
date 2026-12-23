@@ -957,19 +957,19 @@ fn go_on(name: &str) -> Result<(), FamilyError> {
 }
 
 /// The mesh of one solid, its triangles counted as work whether or not it is placed.
-fn shape(
+fn counted_shape(
     sh: &Shape,
     r: &Resolved,
     lod: Lod,
     name: &str,
 ) -> Result<(Mb, f64, Vec<(V2, V2)>), FamilyError> {
     go_on(name)?;
-    let made = shape_mesh(sh, r, lod, name)?;
+    let made = shape(sh, r, lod, name)?;
     crate::cancel::charge(made.0.tris.len());
     Ok(made)
 }
 
-fn shape_mesh(
+fn shape(
     sh: &Shape,
     r: &Resolved,
     lod: Lod,
@@ -2033,7 +2033,7 @@ impl Family {
         let coarse = |s: &super::Solid, env: &Resolved, tf: &Tf| -> Option<Mb> {
             match lod {
                 Lod::Coarse => None,
-                _ => shape(&s.shape, env, Lod::Coarse, &s.name).ok().map(|(m, _, o)| placed(&m, &o, tf).0),
+                _ => counted_shape(&s.shape, env, Lod::Coarse, &s.name).ok().map(|(m, _, o)| placed(&m, &o, tf).0),
             }
         };
         // bodies: (part index, mesh, coarse mesh when lod is not coarse, box, shown, counted, placement)
@@ -2464,7 +2464,7 @@ impl Family {
                         .transpose()?;
                     (Rc::new((x.m, x.vol, plan)), Some(x.area), bare, !x.ridged, x.note)
                 }
-                (None, None) => (Rc::new(shape(&s.shape, &env, lod, &s.name)?), None, None, false, None),
+                (None, None) => (Rc::new(counted_shape(&s.shape, &env, lod, &s.name)?), None, None, false, None),
             };
             let tfs = placements(chain.patterns(), &env, &s.name)?;
             n += tfs.len();
