@@ -298,7 +298,9 @@ pub fn show(
                 .then(|| v.nav.t("v3d.hint.nav_keys").to_owned());
             let hint_id = id.with("v3d_hint");
             let base = hint_bottom(rect.bottom() - crate::ai::ui::card::bar_lift(rect), ddc_ui::theme::of(&ctx).d().control);
-            let size = ddc_ui::z::on_view_rect(&ctx, hint_id).map(|r| r.size());
+            // the one-line size is kept here: an area not drawn for a pass forgets its own
+            let size_id = hint_id.with(("size", text.as_str()));
+            let size = ctx.data(|d| d.get_temp::<egui::Vec2>(size_id));
             let sel = crate::ui_kit::free_spot::selection(&ctx);
             // the strip never lies on the selected element: with no free spot it waits
             if let Some(at) = hint_spot(rect, size, base, box_rect, bar_rect, sel) {
@@ -310,7 +312,10 @@ pub fn show(
                         }
                     });
                 });
-                ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r)));
+                ctx.data_mut(|d| {
+                    d.insert_temp(size_id, r.size());
+                    d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r));
+                });
             } else if let Some((lines, plate)) = sel.and_then(|s| {
                 let lang = v.nav.labels_lang?;
                 let logical = crate::tr_in(lang, crate::nav_scheme::hint_key(), &[]);
@@ -318,9 +323,10 @@ pub fn show(
             }) {
                 // an area of its own: the one-line size stays known for the next frame
                 let at = egui::pos2(plate.center().x, plate.bottom());
+                let align = if v.nav.labels_lang.is_some_and(|l| l.is_rtl()) { egui::Align::Max } else { egui::Align::Min };
                 let r = ddc_ui::z::on_view(&ctx, hint_id.with("wrapped"), egui::Align2::CENTER_BOTTOM, at, rect, |ui| {
                     frame(v.dark).show(ui, |ui| {
-                        ui.add(egui::Label::new(lines).extend());
+                        ui.add(egui::Label::new(lines).extend().halign(align));
                     });
                 });
                 ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r)));
