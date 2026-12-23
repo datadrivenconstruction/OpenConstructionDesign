@@ -36,6 +36,7 @@ pub(in crate::ifc) use props::{si_prefix, units as file_units, Units, CLASS_REFS
 /// Prefix of the stair flight common set a stair keeps from its first flight.
 pub(in crate::ifc) const FLIGHT_SET: &str = "Pset_StairFlightCommon.";
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 use std::path::Path;
@@ -1618,7 +1619,21 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     for (&child, &parent) in aggregated.iter().chain(&port_of) {
         kids_of.entry(parent).or_default().push(child);
     }
-    let link = |pl: &mut Plan, kind: &'static str, index: usize, id: u32, guid: String| {
+    // GlobalId -> the entities that claim it: each later one gets its own link key, else a
+    // re-import writes both into one row
+    let claims: RefCell<HashMap<String, Vec<u32>>> = Default::default();
+    let link = |pl: &mut Plan, kind: &'static str, index: usize, id: u32, mut guid: String| {
+        if !guid.is_empty() {
+            let mut claims = claims.borrow_mut();
+            let ids = claims.entry(guid.clone()).or_default();
+            let n = ids.iter().position(|x| *x == id).unwrap_or(ids.len());
+            if n == ids.len() {
+                ids.push(id);
+            }
+            if n > 0 {
+                guid = format!("{guid}~{n}");
+            }
+        }
         let mut props = ctx.element(id);
         if f.type_of(id) == Some("IFCSTAIR") {
             // the exporter writes flights from the stair row: it keeps the first flight's set
@@ -2580,6 +2595,12 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     pl.report.ramps = pl.ramps.len();
     pl.report.railings = pl.railings.len();
     pl.report.footings = pl.footings.len() + pl.strip_footings.len();
+    let repeats: usize = claims.borrow().values().map(|v| v.len() - 1).sum();
+    if repeats > 0 {
+        pl.report.warnings.push(format!(
+            "duplicate GlobalId: {repeats} element(s) repeat another's id; all are imported, the repeats get a new id on export"
+        ));
+    }
     pl.foreign = foreign::collect(f, &mut rd, &units, &pl);
     Ok(pl)
 }
@@ -2873,6 +2894,9 @@ fn level_for(pl: &mut Plan, storey: Option<usize>, z: f64) -> usize {
     match best.or(if pl.levels.is_empty() { None } else { Some(0) }) {
         Some(i) => i,
         None => {
+            pl.report
+                .warnings
+                .push("storeys: the file has no usable building storey; elements are put on a new \"Level 1\"".into());
             pl.levels.push(PLevel {
                 name: "Level 1".into(),
                 elevation: 0.0,
