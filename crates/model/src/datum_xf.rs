@@ -181,6 +181,7 @@ pub(crate) fn settle(
     } else {
         crate::datum::pair_points(db)?
     };
+    let before = shapes(db, fol)?;
     for f in fol {
         let d = |p: &P| (p.0 - f.from.0).hypot(p.1 - f.from.1);
         let to = now
@@ -198,11 +199,76 @@ pub(crate) fn settle(
             params![f.row, dx, dy],
         )?;
     }
+    unbroken(db, fol, before)?;
     for t in ts {
         let (table, id) = crate::modify::table_of(*t);
         crate::edge_host::transformed(db, s, table, id, mir)?;
     }
     Ok(())
+}
+
+/// Shortest member a move may leave, m.
+const SHORT: f64 = 0.01;
+
+/// The followed elements as (table, id) with the plan length of a member or the signed area of
+/// an outline.
+fn shapes(db: &Connection, fol: &[Follower]) -> Result<Vec<(&'static str, i64, f64)>, Error> {
+    let keys: std::collections::BTreeSet<(&str, i64)> =
+        fol.iter().map(|f| (owner(f.held.table), f.id)).collect();
+    let mut out = vec![];
+    for (table, id) in keys {
+        let size = match table {
+            "slab" | "raft" => {
+                let r = outlines(db, table, id)?.swap_remove(0);
+                let n = r.len();
+                (0..n).map(|i| r[i].0 * r[(i + 1) % n].1 - r[(i + 1) % n].0 * r[i].1).sum::<f64>() / 2.0
+            }
+            "col" | "iso_footing" => continue,
+            _ => db.query_row(&format!("SELECT ax,ay,bx,by FROM {table} WHERE id=?1"), [id], |r| {
+                Ok((r.get::<_, f64>(2)? - r.get::<_, f64>(0)?).hypot(r.get::<_, f64>(3)? - r.get::<_, f64>(1)?))
+            })?,
+        };
+        let table = HELD.iter().map(|h| owner(h.table)).find(|t| *t == table).unwrap_or("slab");
+        out.push((table, id, size));
+    }
+    Ok(out)
+}
+
+/// The rings of a deck (outer, then holes) or of a raft; never empty.
+fn outlines(db: &Connection, table: &str, id: i64) -> Result<Vec<Vec<P>>, Error> {
+    let mut out = if table == "slab" {
+        crate::slabs::rings(db, id)?
+    } else {
+        let mut st = db.prepare_cached("SELECT x,y FROM raft_vertex WHERE raft=?1 ORDER BY idx")?;
+        let r = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<Vec<P>, _>>()?;
+        vec![r]
+    };
+    if out.is_empty() {
+        out.push(vec![]);
+    }
+    Ok(out)
+}
+
+/// Refuses the whole move, naming what it would break: a member left without length, an outline
+/// that crosses itself, loses its holes or turns inside out. Nothing is written then.
+fn unbroken(db: &Connection, fol: &[Follower], before: Vec<(&'static str, i64, f64)>) -> Result<(), Error> {
+    let now = shapes(db, fol)?;
+    let mut bad = vec![];
+    for ((table, id, was), (_, _, is)) in before.into_iter().zip(now) {
+        let broken = if matches!(table, "slab" | "raft") {
+            let r = outlines(db, table, id)?;
+            was * is <= 0.0 || crate::slabs::saved_profile(&r[0], &r[1..]).is_err()
+        } else {
+            was >= SHORT && is < SHORT
+        };
+        if broken {
+            bad.push(format!("{table} {id}"));
+        }
+    }
+    if bad.is_empty() {
+        return Ok(());
+    }
+    Err(Error::Modify(ModifyError::Line("follow", bad.join(", "))))
 }
 
 fn turned(a: f64, v: &dyn Fn(P) -> P) -> f64 {
@@ -430,6 +496,88 @@ mod tests {
         m.undo().unwrap();
         assert_eq!(ends(&m), (1.0, 5.0));
         assert!((area(&m) - 8.0).abs() < 1e-6, "{}", area(&m));
+        m.assert_integrity();
+    }
+
+    #[test]
+    fn a_grid_move_that_would_break_a_member_or_a_deck_is_refused_whole() {
+        let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+        let a = m.add_grid(&GridSpec::line("A", (1.0, -1.0), (1.0, 5.0))).unwrap();
+        m.add_grid(&GridSpec::line("B", (-1.0, 2.0), (7.0, 2.0))).unwrap();
+        m.add_grid(&GridSpec::line("C", (5.0, -1.0), (5.0, 5.0))).unwrap();
+        let mt = m.add_member_type("B", &MemberShape::Rect { b: 0.3, h: 0.5 }, "Concrete").unwrap();
+        let beam = m
+            .add_beam(&BeamSpec {
+                top_level: None,
+                level: lv,
+                member_type: mt,
+                a: (1.0, 2.0, 3.0),
+                b: (5.0, 2.0, 3.0),
+                bulge: 0.0,
+                yjust: Just::Center,
+                zjust: Just::Center,
+                rotation: 0.0,
+                start_ext: 0.0,
+                end_ext: 0.0,
+                join_start: BeamJoin::Auto,
+                join_end: BeamJoin::Auto,
+            })
+            .unwrap();
+        let at = |m: &Model| {
+            let x: f64 = m.sql().query_row("SELECT ax FROM grid WHERE id=?1", [a], |r| r.get(0)).unwrap();
+            (x, m.beam(beam).unwrap().a.0)
+        };
+        let said = m.move_elements(&[Target::Grid(a)], (4.0, 0.0)).unwrap_err().to_string();
+        assert!(said.contains(&format!("beam {beam}")), "{said}");
+        assert_eq!(at(&m), (1.0, 1.0), "neither the grid nor the beam moved");
+        // the last step undone is the beam, not a half move
+        m.undo().unwrap();
+        assert!(m.beam(beam).is_err());
+        m.redo().unwrap();
+
+        // one corner dragged across the deck's own edge
+        let st = m.add_slab_type("D", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let slab = m
+            .add_slab(&SlabSpec {
+                level: lv,
+                slab_type: st,
+                offset: 3.0,
+                outer: vec![(1.0, 2.0), (3.0, 0.5), (3.0, 4.0), (1.0, 4.0)],
+                holes: vec![],
+            })
+            .unwrap();
+        let said = m.move_elements(&[Target::Grid(a)], (3.0, 0.0)).unwrap_err().to_string();
+        assert!(said.contains(&format!("slab {slab}")) && !said.contains("beam"), "{said}");
+        assert_eq!(at(&m), (1.0, 1.0));
+        m.assert_integrity();
+    }
+
+    #[test]
+    fn a_railing_on_a_deck_edge_follows_the_moved_corner() {
+        let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+        let a = m.add_grid(&GridSpec::line("A", (1.0, -1.0), (1.0, 5.0))).unwrap();
+        m.add_grid(&GridSpec::line("B", (-1.0, 2.0), (7.0, 2.0))).unwrap();
+        m.add_grid(&GridSpec::line("D", (-1.0, 4.0), (7.0, 4.0))).unwrap();
+        let st = m.add_slab_type("D", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let slab = m
+            .add_slab(&SlabSpec {
+                level: lv,
+                slab_type: st,
+                offset: 3.0,
+                outer: vec![(1.0, 2.0), (5.0, 2.0), (5.0, 4.0), (1.0, 4.0)],
+                holes: vec![],
+            })
+            .unwrap();
+        let host = m.railing_edge("slab", slab, 0, None).unwrap();
+        let rail = m.add_railing(&RailingSpec::new(lv, host)).unwrap();
+        let west = |m: &Model| {
+            m.railing_geom(rail).unwrap().path.iter().map(|p| p.x).fold(f64::MAX, f64::min)
+        };
+        let was = west(&m);
+        m.move_elements(&[Target::Grid(a)], (0.5, 0.0)).unwrap();
+        assert!((west(&m) - was - 0.5).abs() < 1e-6, "{was} {}", west(&m));
+        m.undo().unwrap();
+        assert!((west(&m) - was).abs() < 1e-6);
         m.assert_integrity();
     }
 
