@@ -1702,22 +1702,61 @@ mod tests {
         assert_eq!(td.bases().len(), 4);
     }
 
+    /// The most a column of an `nx` by `ny` grid gets below and above its share of the floor, %.
+    fn off_share(bay: f64, nx: usize, ny: usize) -> (f64, f64) {
+        let at: Vec<(f64, f64)> = (0..=nx).flat_map(|i| (0..=ny).map(move |j| (bay * i as f64, bay * j as f64))).collect();
+        let (w, h) = (bay * nx as f64, bay * ny as f64);
+        let (td, kn) = plate(&at, &[], vec![(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)], vec![]);
+        all_of_it(&td, kn);
+        // half a bay at an outer column, a whole one inside
+        let side = |v: f64, end: f64| if v < 0.1 || v > end - 0.1 { bay / 2.0 } else { bay };
+        let (mut low, mut high) = (0.0_f64, 0.0_f64);
+        for p in at {
+            let want = kn * side(p.0, w) * side(p.1, h) / (w * h);
+            let off = 100.0 * (on_column(&td, p) / want - 1.0);
+            (low, high) = (low.min(off), high.max(off));
+        }
+        (low, high)
+    }
+
     #[test]
     fn each_column_of_a_regular_grid_takes_its_own_share_of_the_floor() {
         for (bay, nx, ny) in [(6.0, 10, 5), (7.0, 9, 5)] {
-            let at: Vec<(f64, f64)> = (0..=nx).flat_map(|i| (0..=ny).map(move |j| (bay * i as f64, bay * j as f64))).collect();
-            let (w, h) = (bay * nx as f64, bay * ny as f64);
-            let (td, kn) = plate(&at, &[], vec![(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)], vec![]);
-            all_of_it(&td, kn);
-            // half a bay at an outer column, a whole one inside
-            let side = |v: f64, end: f64| if v < 0.1 || v > end - 0.1 { bay / 2.0 } else { bay };
-            let (mut low, mut high) = (0.0_f64, 0.0_f64);
-            for p in at {
-                let want = kn * side(p.0, w) * side(p.1, h) / (w * h);
-                let off = 100.0 * (on_column(&td, p) / want - 1.0);
-                (low, high) = (low.min(off), high.max(off));
-            }
+            let (low, high) = off_share(bay, nx, ny);
             assert!(low > -1.5 && high < 1.5, "{bay} m bays: columns off their share by {low:.1} to {high:.1} %");
         }
+    }
+
+    /// Bays of 5 to 9 m in steps of 0.1 m; the worst figures go to the log, also when it passes.
+    fn sweep(nx: usize, ny: usize) {
+        use std::io::Write;
+        let (mut low, mut high) = ((0.0_f64, 0.0_f64), (0.0_f64, 0.0_f64));
+        for k in 50..=90 {
+            let bay = k as f64 / 10.0;
+            let (l, h) = off_share(bay, nx, ny);
+            if l < low.0 {
+                low = (l, bay);
+            }
+            if h > high.0 {
+                high = (h, bay);
+            }
+        }
+        let said = format!(
+            "column shares, {nx} by {ny} bays of 5 to 9 m: {:.1} % at {} m, +{:.1} % at {} m",
+            low.0, low.1, high.0, high.1
+        );
+        // written past the capture of the test runner
+        let _ = writeln!(std::io::stderr(), "{said}");
+        assert!(low.0 > -1.5 && high.0 < 1.5, "{said}");
+    }
+
+    #[test]
+    fn the_shares_of_a_10_by_5_grid_hold_over_all_bays() {
+        sweep(10, 5);
+    }
+
+    #[test]
+    fn the_shares_of_a_9_by_5_grid_hold_over_all_bays() {
+        sweep(9, 5);
     }
 }
