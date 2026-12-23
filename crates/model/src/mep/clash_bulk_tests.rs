@@ -433,7 +433,7 @@ fn a_jog_that_only_trades_one_clash_for_another_is_refused() {
     let slab = m.add_slab_type("S", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
     m.add_slab(&SlabSpec { level: l, slab_type: slab, offset: 3.25, outer: vec![(0.0, -1.0), (6.0, -1.0), (6.0, 1.0), (0.0, 1.0)], holes: vec![] }).unwrap();
     let hit = m.mep_crossings().unwrap().into_iter().find(|h| h.a.0 == "wall" || h.b.0 == "wall").unwrap();
-    let fix = m.clash_fix_reroute(&item_of(&hit), true, 0.05).unwrap();
+    let fix = m.clash_fix_reroute(&super::item_of(&hit), true, 0.05).unwrap();
     let e = m.apply_clash_fix(&fix).unwrap_err().to_string();
     assert!(e.contains("jog refused"), "{e}");
     assert_eq!(m.mep_run(run).unwrap().points.len(), 2);
