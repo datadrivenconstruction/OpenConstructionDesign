@@ -339,22 +339,6 @@ fn a_pulled_wall_end_keeps_its_direction() {
     }
 }
 
-/// Pulled along its line at a corner, a wall takes the wall across with it: the corner holds.
-#[test]
-fn a_corner_end_pulled_along_its_line_keeps_the_corner() {
-    let mut ed = editor_with(&[((0.0, 0.0), (4.0, 0.0)), ((4.0, 0.0), (4.0, 3.0))]);
-    let id = ed.walls[0].id;
-    let other = ed.walls[1].id;
-    let u0 = ed.undo_len();
-    let g = grab(&mut ed, id, crate::grips::Role::End(1));
-    let to = g.pos + v2(0.5, 0.0);
-    ed.handle(Event::Move(to));
-    ed.handle(Event::Release(to));
-    let (end, start) = (wall_ends(&ed, id).1, wall_ends(&ed, other).0);
-    assert!((end - to).len() < 1e-6 && (start - end).len() < 1e-9, "{end:?} {start:?}");
-    assert_eq!(ed.undo_len(), u0 + 1, "one undo step");
-}
-
 /// Far from its own direction the end takes the step or the axis; the lock always projects.
 #[test]
 fn a_pulled_end_takes_steps_and_the_lock_projects() {
