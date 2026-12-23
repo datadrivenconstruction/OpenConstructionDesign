@@ -848,7 +848,6 @@ pub(super) fn assumed_note(cat: &Catalog, auto: &crate::ai::struct_tools::Auto) 
         .collect();
     let mut prelim = cat.t("ai.assumed.prelim");
     if crate::ai::struct_tools::sizing(auto) {
-        prelim = format!("{} {prelim}", cat.t("ai.assumed.gaps"));
     }
     if parts.is_empty() {
         prelim

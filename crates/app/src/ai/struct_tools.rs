@@ -1057,7 +1057,7 @@ pub(super) fn sizing(auto: &Auto) -> bool {
 /// The tool's answer with the warning as its first field.
 fn warned(reply: String, auto: &Auto) -> String {
     match reply.strip_prefix('{') {
-        Some(rest) if sizing(auto) => format!("{{\"warning\":{},{rest}", json!(GAPS)),
+        Some(rest) if sizing(auto) && rest.is_empty() => format!("{{\"warning\":{},{rest}", json!(GAPS)),
         _ => reply,
     }
 }
