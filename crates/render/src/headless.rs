@@ -2463,10 +2463,12 @@ mod tests {
         };
         publish(TextureSet { layers: vec![pic.clone()], faces: vec![None] });
         let flat = v.frame(std::slice::from_ref(&cam)).remove(0);
+        assert_eq!(v.r.surface_map_bytes(), 0, "no map, no memory");
         // left half of the tile leans one way, right half the other
         pic.maps = surface_maps(Some((2, 1, &[220, 128, 220, 255, 36, 128, 220, 255])), None);
         publish(TextureSet { layers: vec![pic], faces: vec![None] });
         let relief = v.frame(std::slice::from_ref(&cam)).remove(0);
+        assert!(v.r.surface_map_bytes() > 0, "the map is counted");
         publish(TextureSet::default());
         // the middles of the two halves of one tile (4 m, starting at x = 0)
         let (a, b) = (1.0, 3.0);
