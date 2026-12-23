@@ -4,6 +4,8 @@
 //! between the opening chain and the overall size, which moves out one tier. With three or more
 //! axes the first-to-last axis size stands outside the bays, the overall size outside that.
 
+use std::borrow::Cow;
+
 use crate::views::{Side, ViewPrim, WallRow};
 use std::f64::consts::FRAC_PI_2;
 
@@ -67,20 +69,21 @@ fn straightened(a: P, b: P, t: f64) -> (P, P) {
 }
 
 /// A plan's walls as they stand along the sides of the building, and its axes there.
-pub(crate) struct Square {
+pub(crate) struct Square<'a> {
     pub turn: f64,
-    pub walls: Vec<WallRow>,
+    /// Borrowed where the building stands straight.
+    pub walls: Cow<'a, [WallRow]>,
     /// The extent of the cut walls along the building.
     pub bbox: [f64; 4],
 }
 
-impl Square {
-    pub fn of(walls: Vec<WallRow>, cuts: &[ViewPrim], bbox: [f64; 4]) -> Square {
+impl<'a> Square<'a> {
+    pub fn of(walls: &'a [WallRow], cuts: &[ViewPrim], bbox: [f64; 4]) -> Square<'a> {
         let turn = building_turn(walls.iter().filter(|w| w.arc.is_none()).map(|w| (w.a, w.b)));
         if turn == 0.0 {
-            return Square { turn, walls, bbox };
+            return Square { turn, walls: Cow::Borrowed(walls), bbox };
         }
-        let mut walls = walls;
+        let mut walls = walls.to_vec();
         for w in walls.iter_mut() {
             match &mut w.arc {
                 None => (w.a, w.b) = straightened(w.a, w.b, turn),
@@ -101,7 +104,7 @@ impl Square {
                 bb = [bb[0].min(q.0), bb[1].min(q.1), bb[2].max(q.0), bb[3].max(q.1)];
             }
         }
-        Square { turn, walls, bbox: bb }
+        Square { turn, walls: Cow::Owned(walls), bbox: bb }
     }
 
     /// The axis chains of the plan `prims` added to its implicit chains, both along the building.
