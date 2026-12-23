@@ -1,0 +1,13 @@
+size 2400x1500
+open block_struct.ddc
+run view.3d
+wait 2
+ui-mode minimal
+run view.style_realistic
+sky evening
+render preset=final sun=235/28
+cam -16,-27,26 18,7,7
+quiet
+frames 10
+wait 4
+shot blockstruct.png
