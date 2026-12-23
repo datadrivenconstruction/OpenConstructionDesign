@@ -1119,7 +1119,7 @@ struct Item {
     shows: Vec<SectionSpec>,
     /// Floor levels a plan marks (one, or every level of a typical floor) and its note.
     marks: PlanMarks,
-    /// An item drawn again at another scale: the count has it already.
+    /// An item drawn again at another scale, or a part of one: the count has it already.
     redrawn: bool,
     /// How to draw it at another scale; None: the drawing is the same at every scale.
     again: Option<stage::Again>,
@@ -2035,6 +2035,7 @@ fn part_item(i: &Item, k: usize, part: &ddc_model::view_parts::Part, parts: &[dd
         seen: Default::default(),
         shows: i.shows.clone(),
         marks: i.marks.clone(),
+        redrawn: true,
         again: None,
     }
 }
