@@ -38,5 +38,8 @@
  "edit_status.diag.cut": "Wand {id}: uitsnede: {e}",
  "edit_status.diag.cut_empty": "Wand {id}: de uitsnede liet een leeg lichaam achter, getoond zonder uitsnede",
  "edit_status.diag.piece": "Wand {id}: laag {l}, deel {k}: {e}",
- "edit_status.diag.filler": "Voegvulling: {e}"
+ "edit_status.diag.filler": "Voegvulling: {e}",
+ "edit_status.corner.pinned": "Wand #{id} is vastgezet: hij blijft staan en de hoek is open",
+ "edit_status.corner.join_off": "Wand #{id} mag hier niet aansluiten: hij blijft staan en de hoek is open",
+ "edit_status.corner.no_room": "Wand #{id} zou een ingebouwd element doorsnijden of verdwijnen: hij blijft staan en de hoek is open"
 }

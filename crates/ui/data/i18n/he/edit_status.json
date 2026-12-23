@@ -38,5 +38,8 @@
  "edit_status.diag.cut": "קיר {id}: חיתוך: {e}",
  "edit_status.diag.cut_empty": "קיר {id}: החיתוך השאיר גוף ריק, מוצג ללא החיתוך",
  "edit_status.diag.piece": "קיר {id}: שכבה {l}, חלק {k}: {e}",
- "edit_status.diag.filler": "מילוי חיבור: {e}"
+ "edit_status.diag.filler": "מילוי חיבור: {e}",
+ "edit_status.corner.pinned": "קיר #{id} מקובע: הוא נשאר במקומו והפינה פתוחה",
+ "edit_status.corner.join_off": "קיר #{id} אינו רשאי להתחבר כאן: הוא נשאר במקומו והפינה פתוחה",
+ "edit_status.corner.no_room": "קיר #{id} היה חותך רכיב משובץ או נעלם: הוא נשאר במקומו והפינה פתוחה"
 }

@@ -38,5 +38,8 @@
  "edit_status.diag.cut": "Perete {id}: tăietură: {e}",
  "edit_status.diag.cut_empty": "Perete {id}: tăietura a lăsat un corp gol, afișat fără tăietură",
  "edit_status.diag.piece": "Perete {id}: strat {l}, bucată {k}: {e}",
- "edit_status.diag.filler": "Umplutură de îmbinare: {e}"
+ "edit_status.diag.filler": "Umplutură de îmbinare: {e}",
+ "edit_status.corner.pinned": "Peretele #{id} este fixat: a rămas pe loc, iar colțul este deschis",
+ "edit_status.corner.join_off": "Peretele #{id} nu se poate îmbina aici: a rămas pe loc, iar colțul este deschis",
+ "edit_status.corner.no_room": "Peretele #{id} ar tăia un element găzduit sau ar dispărea: a rămas pe loc, iar colțul este deschis"
 }

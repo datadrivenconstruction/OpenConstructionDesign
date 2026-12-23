@@ -38,5 +38,8 @@
  "edit_status.diag.cut": "Fal {id}: vágás: {e}",
  "edit_status.diag.cut_empty": "Fal {id}: a vágás üres testet hagyott, vágás nélkül látszik",
  "edit_status.diag.piece": "Fal {id}: réteg {l}, darab {k}: {e}",
- "edit_status.diag.filler": "Illesztéskitöltő: {e}"
+ "edit_status.diag.filler": "Illesztéskitöltő: {e}",
+ "edit_status.corner.pinned": "A(z) #{id} fal rögzítve van: a helyén maradt, a sarok nyitott",
+ "edit_status.corner.join_off": "A(z) #{id} fal itt nem csatlakozhat: a helyén maradt, a sarok nyitott",
+ "edit_status.corner.no_room": "A(z) #{id} fal elvágna egy beépített elemet vagy eltűnne: a helyén maradt, a sarok nyitott"
 }

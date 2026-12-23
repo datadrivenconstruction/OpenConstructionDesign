@@ -38,5 +38,8 @@
  "edit_status.diag.cut": "Tường {id}: cắt: {e}",
  "edit_status.diag.cut_empty": "Tường {id}: phép cắt để lại khối rỗng, hiển thị không có phép cắt",
  "edit_status.diag.piece": "Tường {id}: lớp {l}, đoạn {k}: {e}",
- "edit_status.diag.filler": "Vật liệu lấp mối nối: {e}"
+ "edit_status.diag.filler": "Vật liệu lấp mối nối: {e}",
+ "edit_status.corner.pinned": "Tường #{id} đã ghim: giữ nguyên vị trí và góc bị hở",
+ "edit_status.corner.join_off": "Tường #{id} không được nối tại đây: giữ nguyên vị trí và góc bị hở",
+ "edit_status.corner.no_room": "Tường #{id} sẽ cắt cấu kiện gắn trên nó hoặc biến mất: giữ nguyên vị trí và góc bị hở"
 }

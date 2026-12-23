@@ -38,5 +38,8 @@
  "edit_status.diag.cut": "Zid {id}: rez: {e}",
  "edit_status.diag.cut_empty": "Zid {id}: rez je ostavio prazno tijelo, prikazano bez reza",
  "edit_status.diag.piece": "Zid {id}: sloj {l}, dio {k}: {e}",
- "edit_status.diag.filler": "Ispuna spoja: {e}"
+ "edit_status.diag.filler": "Ispuna spoja: {e}",
+ "edit_status.corner.pinned": "Zid #{id} je prikvačen: ostao je na mjestu i kut je otvoren",
+ "edit_status.corner.join_off": "Zid #{id} ne smije se ovdje spojiti: ostao je na mjestu i kut je otvoren",
+ "edit_status.corner.no_room": "Zid #{id} presjekao bi ugrađeni element ili nestao: ostao je na mjestu i kut je otvoren"
 }

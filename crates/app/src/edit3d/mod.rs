@@ -2135,11 +2135,17 @@ impl Edit3d {
 
     fn commit_grip(&mut self, ed: &mut Editor, g: Grip3, to: Vec3) {
         let z0 = ed.elevation;
+        crate::grips::take_warnings();
         let r = ed.run_op(OpFn(Arc::new(move |m: &mut ddc_model::Model| {
             grips::apply(m, z0, &g, to)
         })));
-        if let Err(e) = r {
-            ed.status = Some(self.err(&e));
+        match r {
+            Err(e) => ed.status = Some(self.err(&e)),
+            Ok(()) => {
+                if let Some(w) = crate::grips::take_warnings() {
+                    ed.status = Some(w);
+                }
+            }
         }
         self.grip_cache = None;
     }

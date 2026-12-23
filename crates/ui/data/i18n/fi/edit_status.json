@@ -38,5 +38,8 @@
  "edit_status.diag.cut": "Seinä {id}: leikkaus: {e}",
  "edit_status.diag.cut_empty": "Seinä {id}: leikkaus jätti tyhjän rungon, näytetään ilman leikkausta",
  "edit_status.diag.piece": "Seinä {id}: kerros {l}, osa {k}: {e}",
- "edit_status.diag.filler": "Saumatäyte: {e}"
+ "edit_status.diag.filler": "Saumatäyte: {e}",
+ "edit_status.corner.pinned": "Seinä #{id} on lukittu: se pysyi paikallaan ja kulma jäi auki",
+ "edit_status.corner.join_off": "Seinää #{id} ei saa liittää tässä: se pysyi paikallaan ja kulma jäi auki",
+ "edit_status.corner.no_room": "Seinä #{id} leikkaisi upotetun osan tai katoaisi: se pysyi paikallaan ja kulma jäi auki"
 }

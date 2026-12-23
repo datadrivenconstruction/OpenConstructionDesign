@@ -38,5 +38,8 @@
  "edit_status.diag.cut": "দেয়াল {id}: কাটা: {e}",
  "edit_status.diag.cut_empty": "দেয়াল {id}: কাটার পর বস্তু খালি হয়েছে, কাটা ছাড়া দেখানো হচ্ছে",
  "edit_status.diag.piece": "দেয়াল {id}: স্তর {l}, খণ্ড {k}: {e}",
- "edit_status.diag.filler": "জোড় ফিলার: {e}"
+ "edit_status.diag.filler": "জোড় ফিলার: {e}",
+ "edit_status.corner.pinned": "দেয়াল #{id} পিন করা: এটি জায়গায় রয়ে গেছে, কোণটি খোলা",
+ "edit_status.corner.join_off": "দেয়াল #{id} এখানে যুক্ত হতে পারে না: এটি জায়গায় রয়ে গেছে, কোণটি খোলা",
+ "edit_status.corner.no_room": "দেয়াল #{id} বসানো কোনো উপাদান কেটে ফেলত বা বিলুপ্ত হত: এটি জায়গায় রয়ে গেছে, কোণটি খোলা"
 }

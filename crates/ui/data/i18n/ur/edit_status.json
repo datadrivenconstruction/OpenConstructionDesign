@@ -38,5 +38,8 @@
  "edit_status.diag.cut": "دیوار {id}: کٹ: {e}",
  "edit_status.diag.cut_empty": "دیوار {id}: کٹ سے جسم خالی رہ گیا، بغیر کٹ کے دکھایا گیا",
  "edit_status.diag.piece": "دیوار {id}: تہہ {l}، ٹکڑا {k}: {e}",
- "edit_status.diag.filler": "جوڑ کا فلر: {e}"
+ "edit_status.diag.filler": "جوڑ کا فلر: {e}",
+ "edit_status.corner.pinned": "دیوار #{id} پن ہے: وہ اپنی جگہ رہی اور کونا کھلا ہے",
+ "edit_status.corner.join_off": "دیوار #{id} یہاں جڑ نہیں سکتی: وہ اپنی جگہ رہی اور کونا کھلا ہے",
+ "edit_status.corner.no_room": "دیوار #{id} نصب شدہ جز کو کاٹ دیتی یا ختم ہو جاتی: وہ اپنی جگہ رہی اور کونا کھلا ہے"
 }

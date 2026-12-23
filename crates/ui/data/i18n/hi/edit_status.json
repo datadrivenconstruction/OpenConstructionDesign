@@ -38,5 +38,8 @@
  "edit_status.diag.cut": "दीवार {id}: कटौती: {e}",
  "edit_status.diag.cut_empty": "दीवार {id}: कटौती से खाली बॉडी बनी, कटौती के बिना दिखाई गई",
  "edit_status.diag.piece": "दीवार {id}: परत {l}, टुकड़ा {k}: {e}",
- "edit_status.diag.filler": "जॉइंट फ़िलर: {e}"
+ "edit_status.diag.filler": "जॉइंट फ़िलर: {e}",
+ "edit_status.corner.pinned": "दीवार #{id} पिन की हुई है: वह अपनी जगह रही और कोना खुला है",
+ "edit_status.corner.join_off": "दीवार #{id} को यहाँ जुड़ने की अनुमति नहीं: वह अपनी जगह रही और कोना खुला है",
+ "edit_status.corner.no_room": "दीवार #{id} किसी लगे हुए घटक को काट देती या मिट जाती: वह अपनी जगह रही और कोना खुला है"
 }
