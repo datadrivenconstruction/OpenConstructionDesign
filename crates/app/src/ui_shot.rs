@@ -1211,6 +1211,8 @@ pub fn run(
                     Some(f) => (f.trim_end(), true),
                     None => (s.arg.as_str(), false),
                 };
+                // as the model's own pictures: no cube, view toolbar, buttons or hint over it
+                let _bare = canvas.then(crate::ai::render_off::CaptureGuard::on);
                 if canvas {
                     r.pass(&mut app, vec![vec![egui::Event::PointerGone]], 2);
                 }
