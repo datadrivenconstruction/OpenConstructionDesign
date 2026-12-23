@@ -222,6 +222,12 @@ impl PartialEq for Spool {
     }
 }
 
+/// Stub of the twin: there is no sweep.
+#[cfg(test)]
+fn sweep(_dir: &std::path::Path) -> usize {
+    0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -265,6 +271,62 @@ mod tests {
         // 4x the meshes: at most the batch-and-queue bound, never 4x
         assert!(b as f64 <= a as f64 * 1.3, "{a} -> {b}");
         assert!(b <= 4 * sizing(8 << 20).0, "{b}");
+    }
+
+    /// The child process exits with a sink open: nothing closes it but the system.
+    #[test]
+    fn a_crash_leaves_no_spool_behind() {
+        const NOTE: &str = "DDC_SPOOL_CRASH_NOTE";
+        if let Ok(note) = std::env::var(NOTE) {
+            let mut s = Sink::new(1).unwrap();
+            s.push(mesh(0).0, mesh(0).1);
+            std::fs::write(note, s.path.to_str().unwrap()).unwrap();
+            std::process::exit(3);
+        }
+        let note = std::env::temp_dir().join(format!("ddc-spool-note-{}", std::process::id()));
+        let module = module_path!().split_once("::").unwrap().1;
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", &format!("{module}::a_crash_leaves_no_spool_behind"), "--nocapture"])
+            .env(NOTE, &note)
+            .status()
+            .unwrap();
+        assert_eq!(status.code(), Some(3), "the child must die with its sink open");
+        let left = std::fs::read_to_string(&note).unwrap();
+        let _ = std::fs::remove_file(&note);
+        assert!(!std::path::Path::new(&left).exists(), "{left} stayed after the crash");
+    }
+
+    #[test]
+    fn the_sweep_removes_only_spools_that_nobody_holds() {
+        let d = std::env::temp_dir().join(format!("ddc-spool-sweep-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let left = d.join("ddc-mesh-spool-1-2.bin");
+        let others = [
+            "ddc-mesh-spool-1-2.bin.bak",
+            "ddc-mesh-spool-a-2.bin",
+            "ddc-mesh-spool-1.bin",
+            "ddc-mesh-spool--2.bin",
+            "model-1-2.bin",
+        ];
+        for n in others {
+            std::fs::write(d.join(n), b"x").unwrap();
+        }
+        std::fs::write(&left, b"x").unwrap();
+        // Windows: a held file stays. On unix a live spool has no name to find.
+        #[cfg(windows)]
+        {
+            let held = File::open(&left).unwrap();
+            assert_eq!(super::sweep(&d), 0);
+            assert!(left.exists());
+            drop(held);
+        }
+        assert_eq!(super::sweep(&d), 1);
+        assert!(!left.exists());
+        for n in others {
+            assert!(d.join(n).exists(), "{n} is not ours");
+        }
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]
