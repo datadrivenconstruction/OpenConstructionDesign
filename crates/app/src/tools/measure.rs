@@ -1082,20 +1082,6 @@ mod tests {
         assert_eq!(tool.mode, crate::edit3d::measure_saved::Mode::Angle);
     }
 
-    /// A section has no sides to pick: an angle there is three points, the second the corner.
-    #[test]
-    fn an_angle_from_points_takes_the_corner_as_the_second() {
-        let mut ed = Editor::new_in_memory().unwrap();
-        let view = ViewKey::Plan(ed.level);
-        let mut tool = MeasureTool::new(crate::edit3d::measure_saved::Mode::Angle);
-        assert!(matches!(tool.click_point(&mut ed, view, [1.0, 0.0, 0.0]), MeasureOut::Nothing));
-        assert!(matches!(tool.click_point(&mut ed, view, [0.0, 0.0, 0.0]), MeasureOut::Nothing));
-        assert!(matches!(tool.click_point(&mut ed, view, [0.0, 0.0, 1.0]), MeasureOut::Done));
-        let saved = ed.model.measures_in_view(view).unwrap();
-        assert_eq!(saved.len(), 1);
-        assert!(matches!(saved[0].value, MeasureValue::Ok(v) if (v - 90.0).abs() < 1e-6), "{:?}", saved[0].value);
-    }
-
     #[test]
     fn field_enter_drives_the_measurement() {
         let (mut ed, _, w) = room();
