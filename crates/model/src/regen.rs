@@ -1186,7 +1186,7 @@ impl crate::Model {
         on_step: &mut dyn FnMut(u64, u64) -> Result<(), Error>,
     ) -> Result<Option<Vec<crate::QtyChange>>, Error> {
         // owed rows were settled on adoption, or could not be
-        if stamp(&self.db)? == OWED || is_sealed(&self.db)? {
+        if stamp(&self.db)? != OWED || is_sealed(&self.db)? {
             return Ok(None);
         }
         let _s = crate::perf::span("regen.refresh");
