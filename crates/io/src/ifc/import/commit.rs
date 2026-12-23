@@ -771,7 +771,8 @@ fn link_keys(elems: &[PElem], linked: &HashMap<String, (String, i64)>) -> Vec<St
             let only = |fits: &dyn Fn(&str) -> bool| {
                 let prefix = format!("{g}~");
                 let mut it = linked.keys().filter(|k| k.starts_with(&prefix) && fits(k) && free(k));
-                it.next().filter(|_| it.next().is_none()).cloned()
+                let one = it.next().filter(|_| it.next().is_none()).cloned();
+                one
             };
             let found = match pass {
                 0 => Some(own(g, &m)).filter(|k| free(k)),
