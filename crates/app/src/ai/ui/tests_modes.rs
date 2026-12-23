@@ -749,3 +749,17 @@ fn snap_consent_of_a_local_provider_does_not_pass_to_a_remote_one() {
     act(&mut sh.app, Action::SetProfile(1));
     assert!(!on(), "the remote provider was never asked about pictures");
 }
+
+#[test]
+fn snap_consent_card_says_what_goes_without_the_tick() {
+    let mut sh = Shell::new(Lang::En, SIZES[2]);
+    let mut remote = fake::profile();
+    remote.base_url = "https://api.example.com/v1".to_string();
+    with(|st| {
+        st.profiles = vec![remote];
+        st.open = true;
+        st.consent = Some("api.example.com".to_string());
+    });
+    let p = sh.settle();
+    assert!(p.spans.iter().any(|(s, _)| s.contains("asks for itself")), "the card does not name the pictures that go anyway");
+}
