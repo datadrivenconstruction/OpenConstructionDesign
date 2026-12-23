@@ -199,6 +199,13 @@ enum Act {
     AllowOwn(String),
 }
 
+/// The same extensions, read by the same program and script.
+fn same_files(a: &ddc_io::bridge::own::Reader, b: &ddc_io::bridge::own::Reader) -> bool {
+    a.formats == b.formats
+        && a.program.path == b.program.path
+        && a.script.as_ref().map(|s| &s.path) == b.script.as_ref().map(|s| &s.path)
+}
+
 /// What will run, shown before it runs.
 fn own_body(ui: &mut egui::Ui, r: &ddc_io::bridge::own::Reader, changed: bool) {
     use ddc_io::bridge::own;
@@ -351,7 +358,7 @@ impl EditorApp {
             .cloned();
         let changed = own.as_ref().is_some_and(|r| {
             let new = self.import_flow.own_changed.as_ref();
-            new.is_some_and(|n| n.formats == r.formats && n != r)
+            new.is_some_and(|n| same_files(n, r) && n != r)
         });
         kit::Dialog::new("import", tr("dlg.imp.title", &[]), kit::DialogSize::Form)
             .open(&mut open)
@@ -568,7 +575,7 @@ impl EditorApp {
             return;
         };
         let mut readers = self.bridges.own.clone();
-        let Some(old) = readers.iter_mut().find(|r| r.formats == now.formats) else {
+        let Some(old) = readers.iter_mut().find(|r| same_files(r, &now)) else {
             return;
         };
         *old = now;
@@ -671,6 +678,8 @@ impl EditorApp {
     /// Removes reader `remove`, or adds the one typed in the form.
     fn change_own_readers(&mut self, remove: Option<usize>) {
         use ddc_io::bridge::own;
+        // a warning belongs to the list it was shown for
+        self.import_flow.own_changed = None;
         let mut readers = self.bridges.own.clone();
         let changed = match remove {
             Some(i) if i < readers.len() => {
@@ -1065,6 +1074,13 @@ mod tests {
         assert_eq!(a.bridges.own, before, "nothing is stored before the second click");
         let now = a.import_flow.own_changed.clone().expect("asks again");
         assert_ne!(now.program.sha256, before[0].program.sha256);
+        // another reader for the same extension never inherits the warning
+        let other = dir.join("other.exe");
+        std::fs::write(&other, b"other").unwrap();
+        a.bridges.own = vec![ddc_io::bridge::own::register(&other, None, "tree", &[]).unwrap()];
+        assert!(!same_files(&now, &a.bridges.own[0]));
+        a.allow_changed_reader();
+        assert_eq!(a.bridges.own[0].program.path, other);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
