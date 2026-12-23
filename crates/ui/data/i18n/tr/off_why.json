@@ -12,5 +12,17 @@
  "off_why.option": "Önce bağlı olduğu seçeneği açın",
  "off_why.limit": "Sınıra ulaşıldı",
  "off_why.step": "Önce geçerli çizim adımını bitirin",
- "off_why.unavailable": "Şu anda kullanılamıyor"
+ "off_why.history": "Bu değişiklik artık buradan geri alınamaz",
+ "off_why.deleted": "Öğe silinmiş",
+ "off_why.computed": "Bu değer bağlı öğelerden hesaplanır",
+ "off_why.no_types": "Bu kategoride tip yok",
+ "off_why.minimum": "Daha fazlası kaldırılamaz: en az sayı kalmalı",
+ "off_why.gpu": "Ekran kartı gerektirir",
+ "off_why.no_undo": "Geri alınacak bir şey yok",
+ "off_why.no_redo": "Yinelenecek bir şey yok",
+ "off_why.no_other": "Yerine kullanılacak başka tip yok",
+ "off_why.no_level_above": "Üstte kat yok",
+ "off_why.no_value": "Bu işleç değer almaz",
+ "off_why.in_use": "Kullanımda",
+ "off_why.unsaved": "Önce kaydedin"
 }

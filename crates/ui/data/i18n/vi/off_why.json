@@ -12,5 +12,17 @@
  "off_why.option": "Hãy bật tùy chọn liên quan trước",
  "off_why.limit": "Đã đạt giới hạn",
  "off_why.step": "Hãy hoàn tất bước vẽ hiện tại trước",
- "off_why.unavailable": "Hiện chưa dùng được"
+ "off_why.history": "Không còn hoàn tác được thay đổi này từ đây",
+ "off_why.deleted": "Phần tử đã bị xóa",
+ "off_why.computed": "Giá trị này được tính từ các mục được kết nối",
+ "off_why.no_types": "Danh mục này không có kiểu nào",
+ "off_why.minimum": "Không thể bớt thêm: phải còn số tối thiểu",
+ "off_why.gpu": "Cần có card đồ họa",
+ "off_why.no_undo": "Không có gì để hoàn tác",
+ "off_why.no_redo": "Không có gì để làm lại",
+ "off_why.no_other": "Không có kiểu khác để thay thế",
+ "off_why.no_level_above": "Không có tầng phía trên",
+ "off_why.no_value": "Toán tử này không nhận giá trị",
+ "off_why.in_use": "Đang được sử dụng",
+ "off_why.unsaved": "Hãy lưu trước"
 }

@@ -3,6 +3,7 @@
 //! Cut and projection line styles per category of the plan, with halftone. The live plan and the
 //! sheets read the same overrides (`range_layer`, `ViewStyle`). Apply is one undo step.
 
+use crate::off_why::Why as _;
 use ddc_model::drawq::{LineStyle, PatternLib, PenTable, StyleMap, StyleOverride};
 use ddc_model::ViewKey;
 use ddc_ui::theme::space;
@@ -241,7 +242,7 @@ pub fn show(
         if revert {
             st.revert();
         }
-        if kit::danger_button(ui, t(ru, "draw_quality.styles.clear"), !st.draft.is_empty()).clicked() {
+        if kit::danger_button(ui, t(ru, "draw_quality.styles.clear"), !st.draft.is_empty()).why_off("empty").clicked() {
             st.draft.clear();
         }
     });

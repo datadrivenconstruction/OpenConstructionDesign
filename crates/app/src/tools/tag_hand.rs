@@ -5,6 +5,7 @@
 //! Shift adds to the selection and the selected tags move together. Reset, align and delete work
 //! on the selection, each as one undo step. Placement made here is kept by a rebuilt drawing set.
 
+use crate::off_why::Why as _;
 use crate::editor::{Editor, OpFn};
 use crate::ui_kit::Tokens;
 use ddc_geom::{v2, V2};
@@ -322,7 +323,7 @@ pub fn menu(
                 ui.set_min_width(220.0);
                 let mut row = |ui: &mut egui::Ui, key: &str, why: &str, ok: bool, tone: MenuTone, a: Act| {
                     let resp = menu_item(ui, &th, &crate::tr(key, &[]), "", tone, ok);
-                    let resp = if ok || why.is_empty() { resp } else { resp.on_disabled_hover_text(crate::tr(why, &[])) };
+                    let resp = if ok || why.is_empty() { resp } else { resp.why_hover(crate::tr(why, &[])) };
                     if ok {
                         focus_row(ui, &resp);
                         if resp.clicked() {

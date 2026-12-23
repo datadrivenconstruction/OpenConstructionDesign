@@ -1526,7 +1526,7 @@ impl Painter<'_> {
                 };
                 let id = sb_id(salt_of(*item)).with("row");
                 let trail = Trail::Text(&trail);
-                let hit = crate::off_why::gate(ui, enabled, "unavailable", |ui| {
+                let hit = crate::off_why::gate(ui, enabled, "gpu", |ui| {
                         menu_row_at(ui, th, icons, ch.icon, &label, trail, false, Some(id))
                     })
                     .inner;

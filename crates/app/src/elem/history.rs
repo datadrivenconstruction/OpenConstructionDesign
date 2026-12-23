@@ -406,7 +406,7 @@ fn features(
                                     ddc_ui::widgets::MenuTone::Normal,
                                     free,
                                 );
-                                let r = if free { r } else { r.on_disabled_hover_text(tr("mass_family.needs_faces", &[])) };
+                                let r = if free { r } else { r.why_hover(tr("mass_family.needs_faces", &[])) };
                                 if r.clicked() {
                                     *todo = Some(TlEdit::Modify(n.id, k.to_string()));
                                     ui.close();

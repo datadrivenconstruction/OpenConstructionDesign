@@ -6,6 +6,7 @@
 //! "make driven" or delete. Each user action is one undo step of the panel's own history;
 //! the result goes to the solid profile field only through "Use as profile".
 
+use crate::off_why::Why as _;
 use std::collections::HashMap;
 
 use ddc_geom::component::doc::mm;
@@ -286,7 +287,7 @@ fn field(ui: &mut egui::Ui, th: &Theme, salt: &str, v: &mut String, hint: &str, 
 /// Small quiet button; a disabled one keeps its tooltip.
 fn quiet(ui: &mut egui::Ui, th: &Theme, on: bool, label: &str, tip: &str) -> bool {
     let r = ui.add_enabled_ui(on, |ui| Button::quiet(label).small().show(ui, th)).inner;
-    r.on_hover_text(tip).on_disabled_hover_text(tip).clicked()
+    r.on_hover_text(tip).why_hover(tip).clicked()
 }
 
 /// i18n key of a rule's name in the list.

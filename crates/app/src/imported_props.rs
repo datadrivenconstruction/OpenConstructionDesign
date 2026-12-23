@@ -5,6 +5,7 @@
 //! all in one undo step. Edits land in `prop`, so the source diff carries them as `p:Key` fields
 //! and the IFC patch writes them back to the file.
 
+use crate::off_why::Why as _;
 use std::collections::hash_map::DefaultHasher;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
@@ -726,7 +727,7 @@ fn add_form(ui: &mut egui::Ui, th: &Theme, ed: &mut Editor, items: &[Item], st: 
     let ok = !st.add[1].trim().is_empty();
     ui.add_space(space::XS);
     ui.horizontal(|ui| {
-        go |= ui_kit::primary_button(ui, tr("imported_props.add.apply", &[]), ok).clicked();
+        go |= ui_kit::primary_button(ui, tr("imported_props.add.apply", &[]), ok).why_off("name").clicked();
         if ui_kit::cancel_button(ui, tr("imported_props.add.cancel", &[])).clicked() {
             st.add_open = false;
             st.add = Default::default();

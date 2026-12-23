@@ -215,7 +215,7 @@ fn actions(
             if Button::primary(&label)
                 .enabled(c.state == ProposalState::Waiting && apply_armed(why_key))
                 .tooltip(&why, "")
-                .show(ui, th).why_off("unavailable")
+                .show(ui, th).why_text(&why_key.map_or_else(|| crate::tr("off_why.busy", &[]), |(k, _)| cat.t(k)))
                 .clicked()
             {
                 acts.push(Action::ApplyProposal(c.id));

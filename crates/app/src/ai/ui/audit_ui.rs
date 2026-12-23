@@ -342,7 +342,7 @@ fn row(
                     .small()
                     .enabled(ready)
                     .tooltip(&tip, "")
-                    .show(ui, th).why_off("unavailable")
+                    .show(ui, th).why_off("history")
                     .clicked()
                 {
                     acts.push(if state == logic::UndoState::Ready {

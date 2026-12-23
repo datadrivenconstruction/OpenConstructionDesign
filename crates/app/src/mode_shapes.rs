@@ -230,7 +230,7 @@ pub(crate) fn block(ui: &mut egui::Ui, cx: &crate::hvac_values::Cx, shapes: &Opt
             let _ = ui
                 .add_enabled(v.on, egui::Slider::new(&mut v.amp, AMP_RANGE).logarithmic(true).suffix(" m").max_decimals(2))
                 .on_hover_text(cat.t("calc.modal.amp_tip"))
-                .on_disabled_hover_text(cat.t("calc.modal.amp_off"));
+                .why_hover(cat.t("calc.modal.amp_off"));
         });
         if v.on && v.reduced {
             cx.text(ui, &cat.t("calc.modal.motion_static"), sem.text_secondary);

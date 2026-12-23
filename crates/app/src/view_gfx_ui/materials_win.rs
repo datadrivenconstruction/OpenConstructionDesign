@@ -3,6 +3,7 @@
 //! Materials browser: searchable list, material card, replace a material across the whole model.
 //! Edits accumulate in a draft and are applied with one button (one undo step).
 
+use crate::off_why::Why as _;
 use std::cell::RefCell;
 
 use ddc_model::{Material, MaterialSpec, LIB_HATCH_PREFIX, MATERIAL_HATCHES};
@@ -781,10 +782,10 @@ fn details_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) -> Option<Answer
         None => {
             ui.horizontal(|ui| {
                 // a conflict is answered first: Apply would overwrite the changed material
-                apply = ui_kit::primary_button(ui, t("view_gfx.apply"), !d.conflict).clicked();
+                apply = ui_kit::primary_button(ui, t("view_gfx.apply"), !d.conflict).why_off("in_use").why_off("errors").clicked();
                 let del = ui_kit::danger_button(ui, t("view_gfx.delete"), total == 0);
                 if total > 0 {
-                    del.on_disabled_hover_text(crate::tr(
+                    del.why_hover(crate::tr(
                         "materials.mat.delete_refused",
                         &[("n", &total.to_string())],
                     ));

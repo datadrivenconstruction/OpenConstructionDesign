@@ -3,6 +3,7 @@
 //! One scaffold for every dialog and tool window: size classes, remembered geometry, Enter/Esc,
 //! one primary action, quiet secondary and distinct destructive actions, empty, error and
 //! progress states. Colours come from the theme through `egui::Visuals`.
+use crate::off_why::Why as _;
 use ddc_ui::theme::{layout, Role};
 use ddc_ui::widgets::{self, Button};
 use egui::{self, Align2, Id, Key, LayerId, Layout, Order, RichText, Vec2};
@@ -844,7 +845,7 @@ pub fn primary_button(
 ) -> egui::Response {
     let text: egui::WidgetText = text.into();
     let th = ddc_ui::theme::of(ui.ctx());
-    crate::off_why::gate(ui, enabled, "unavailable", |ui| Button::primary(text.text()).show(ui, &th))
+    crate::off_why::greyed(ui, enabled, |ui| Button::primary(text.text()).show(ui, &th))
         .inner
 }
 
@@ -857,7 +858,7 @@ fn primary(
     let r = primary_button(ui, text, blocked.is_none());
     match blocked {
         Some(why) => {
-            r.on_disabled_hover_text(why);
+            r.why_hover(why);
             false
         }
         None => {
@@ -886,7 +887,7 @@ pub fn primary_click_tip(
     let r = primary_button(ui, text, blocked.is_none());
     match blocked {
         Some(why) => {
-            r.on_disabled_hover_text(why);
+            r.why_hover(why);
             false
         }
         None if tip.is_empty() => r.clicked(),
@@ -946,7 +947,7 @@ pub fn confirm_danger_button(
 
 fn danger_with(ui: &mut egui::Ui, text: String, enabled: bool, filled: bool) -> egui::Response {
     let th = ddc_ui::theme::of(ui.ctx());
-    crate::off_why::gate(ui, enabled, "unavailable", |ui| {
+    crate::off_why::greyed(ui, enabled, |ui| {
         // egui clicks a focused button on Enter; a Tab-focused Discard must not take it
         let id = ui.next_auto_id();
         if ui.memory(|m| m.has_focus(id)) {

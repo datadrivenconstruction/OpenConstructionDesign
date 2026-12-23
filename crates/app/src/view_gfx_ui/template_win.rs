@@ -3,6 +3,7 @@
 //! View templates: create from the current view, apply once to selected views, link and unlink.
 //! A linked view cannot change the fields controlled by its template.
 
+use crate::off_why::Why as _;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
@@ -341,7 +342,7 @@ fn quiet_action(ui: &mut egui::Ui, text: &str, why: Option<&str>) -> bool {
         .inner;
     match why {
         Some(w) => {
-            r.on_disabled_hover_text(w);
+            r.why_hover(w);
             false
         }
         None => r.clicked(),

@@ -12,5 +12,17 @@
  "off_why.option": "Najprije uključite mogućnost o kojoj ovisi",
  "off_why.limit": "Dosegnuto je ograničenje",
  "off_why.step": "Najprije dovršite trenutačni korak crtanja",
- "off_why.unavailable": "Trenutačno nije dostupno"
+ "off_why.history": "Ova se promjena više ne može poništiti odavde",
+ "off_why.deleted": "Element je izbrisan",
+ "off_why.computed": "Ova se vrijednost računa iz spojenih elemenata",
+ "off_why.no_types": "Ova kategorija nema tipova",
+ "off_why.minimum": "Više se ne može ukloniti: mora ostati najmanji broj",
+ "off_why.gpu": "Potrebna je grafička kartica",
+ "off_why.no_undo": "Nema se što poništiti",
+ "off_why.no_redo": "Nema se što ponoviti",
+ "off_why.no_other": "Nema drugog tipa za zamjenu",
+ "off_why.no_level_above": "Iznad nema razine",
+ "off_why.no_value": "Ovaj operator ne prima vrijednost",
+ "off_why.in_use": "U upotrebi je",
+ "off_why.unsaved": "Najprije spremite"
 }

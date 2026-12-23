@@ -17,6 +17,7 @@ mod tab_strip;
 pub(crate) mod size_tables;
 pub(crate) mod tabs;
 
+use crate::off_why::Why as _;
 pub use overwrite::Resume;
 
 use crate::ui_kit as kit;
@@ -1210,7 +1211,7 @@ fn toolbar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, acts: 
                 Button::quiet(&cat.t("fe.undo")).show(ui, th)
             })
             .inner;
-        if r.on_hover_text(&tip).on_disabled_hover_text(&tip).clicked() {
+        if r.on_hover_text(&tip).why_hover(&tip).clicked() {
             s.doc.undo();
             s.refresh();
         }
@@ -1220,7 +1221,7 @@ fn toolbar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, acts: 
                 Button::quiet(&cat.t("fe.redo")).show(ui, th)
             })
             .inner;
-        if r.on_hover_text(&tip).on_disabled_hover_text(&tip).clicked() {
+        if r.on_hover_text(&tip).why_hover(&tip).clicked() {
             s.doc.redo();
             s.refresh();
         }
@@ -1234,7 +1235,7 @@ fn toolbar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, acts: 
             })
             .inner;
         if r.on_hover_text(cat.t("fe.load.tip"))
-            .on_disabled_hover_text(why.unwrap_or_else(|| cat.t("fe.load.blocked")))
+            .why_hover(why.unwrap_or_else(|| cat.t("fe.load.blocked")))
             .clicked()
         {
             acts.push(Action::Load);

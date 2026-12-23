@@ -1175,7 +1175,7 @@ pub fn actions(
             if Button::primary(&label)
                 .enabled(apply_armed(reason))
                 .tooltip(&why, "Ctrl+Enter")
-                .show(ui, th).why_off("unavailable")
+                .show(ui, th).why_text(&reason.map(|(k, _)| cat.t(k)).unwrap_or_default())
                 .clicked()
             {
                 acts.push(Action::Apply);

@@ -12,5 +12,17 @@
  "off_why.option": "Nejprve zapněte volbu, na které to závisí",
  "off_why.limit": "Bylo dosaženo limitu",
  "off_why.step": "Nejprve dokončete aktuální krok kreslení",
- "off_why.unavailable": "Momentálně nedostupné"
+ "off_why.history": "Tuto změnu už odtud nelze vrátit",
+ "off_why.deleted": "Prvek byl odstraněn",
+ "off_why.computed": "Tato hodnota se počítá z připojených prvků",
+ "off_why.no_types": "Tato kategorie nemá žádné typy",
+ "off_why.minimum": "Více odebrat nelze: musí zůstat minimum",
+ "off_why.gpu": "Vyžaduje grafickou kartu",
+ "off_why.no_undo": "Není co vrátit zpět",
+ "off_why.no_redo": "Není co provést znovu",
+ "off_why.no_other": "Není jiný typ, který by jej nahradil",
+ "off_why.no_level_above": "Výše není žádné podlaží",
+ "off_why.no_value": "Tento operátor nepřijímá hodnotu",
+ "off_why.in_use": "Používá se",
+ "off_why.unsaved": "Nejprve to uložte"
 }

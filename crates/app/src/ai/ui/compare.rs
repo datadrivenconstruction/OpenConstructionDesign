@@ -3,6 +3,7 @@
 //! The options view: a thin frame over `compare_logic`. It draws the filtered, ranked table and
 //! pushes `Action::ApplyOption`; the model changes only through the Apply path.
 
+use crate::off_why::Why as _;
 use super::compare_logic::{self as logic, Dir, Filters, TileSync, Weight};
 use super::kit::{self, space, Button, Tone};
 use super::{Action, Cx};
@@ -294,7 +295,7 @@ fn table(
                         let show = Button::quiet(&show_text).small().enabled(!els.is_empty());
                         let resp = show.show(ui, th);
                         let resp = if els.is_empty() {
-                            resp.on_disabled_hover_text(cat.t("ai.cmp.show_none"))
+                            resp.why_hover(cat.t("ai.cmp.show_none"))
                         } else {
                             resp.on_hover_text(cat.t("ai.cmp.show_tip"))
                         };

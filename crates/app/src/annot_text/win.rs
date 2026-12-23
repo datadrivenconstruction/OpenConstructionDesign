@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Legends window: row contents, scale, sheet placement. Each action is one `run_op`.
 
+use crate::off_why::Why as _;
 use super::{name_of, op, with};
 use crate::editor::Editor;
 use ddc_model::{AnnoView, LegendRow, LegendSwatch, RegionFill, SCALES};
@@ -365,7 +366,7 @@ fn body(ui: &mut egui::Ui, c: &Catalog, ed: &Editor, st: &mut LegendUi, acts: &m
             .add_enabled_ui(reason.is_none(), |ui| Button::primary(&label).show(ui, th))
             .inner;
         let make = match &reason {
-            Some(r) => made.on_disabled_hover_text(r).clicked(),
+            Some(r) => made.why_hover(r).clicked(),
             None => made.clicked(),
         };
         let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));

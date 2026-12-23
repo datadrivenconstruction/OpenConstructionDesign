@@ -12,5 +12,17 @@
  "off_why.option": "Lülitage kõigepealt sisse valik, millest see sõltub",
  "off_why.limit": "Piir on saavutatud",
  "off_why.step": "Lõpetage kõigepealt pooleliolev joonestamise samm",
- "off_why.unavailable": "Praegu pole saadaval"
+ "off_why.history": "Seda muudatust ei saa siit enam tagasi võtta",
+ "off_why.deleted": "Element on kustutatud",
+ "off_why.computed": "See väärtus arvutatakse ühendatud elementidest",
+ "off_why.no_types": "Sellel kategoorial pole tüüpe",
+ "off_why.minimum": "Rohkem eemaldada ei saa: miinimum peab alles jääma",
+ "off_why.gpu": "Vajab graafikakaarti",
+ "off_why.no_undo": "Pole midagi tagasi võtta",
+ "off_why.no_redo": "Pole midagi uuesti teha",
+ "off_why.no_other": "Asenduseks pole teist tüüpi",
+ "off_why.no_level_above": "Ülal pole ühtegi taset",
+ "off_why.no_value": "See tehtemärk ei võta väärtust",
+ "off_why.in_use": "See on kasutusel",
+ "off_why.unsaved": "Salvestage kõigepealt"
 }

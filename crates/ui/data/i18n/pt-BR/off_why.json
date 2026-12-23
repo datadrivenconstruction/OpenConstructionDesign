@@ -12,5 +12,17 @@
  "off_why.option": "Ative primeiro a opção da qual depende",
  "off_why.limit": "O limite foi atingido",
  "off_why.step": "Conclua primeiro a etapa de desenho atual",
- "off_why.unavailable": "Indisponível no momento"
+ "off_why.history": "Esta alteração não pode mais ser desfeita daqui",
+ "off_why.deleted": "O elemento foi excluído",
+ "off_why.computed": "Este valor é calculado a partir dos itens conectados",
+ "off_why.no_types": "Esta categoria não tem tipos",
+ "off_why.minimum": "Não é possível remover mais: um mínimo deve permanecer",
+ "off_why.gpu": "Requer uma placa de vídeo",
+ "off_why.no_undo": "Nada para desfazer",
+ "off_why.no_redo": "Nada para refazer",
+ "off_why.no_other": "Não há outro tipo para substituir",
+ "off_why.no_level_above": "Não há nível acima",
+ "off_why.no_value": "Este operador não recebe valor",
+ "off_why.in_use": "Está em uso",
+ "off_why.unsaved": "Salve primeiro"
 }

@@ -12,5 +12,17 @@
  "off_why.option": "先に前提となるオプションをオンにしてください",
  "off_why.limit": "上限に達しました",
  "off_why.step": "先に現在の作図ステップを完了してください",
- "off_why.unavailable": "現在は使用できません"
+ "off_why.history": "この変更はここからは元に戻せません",
+ "off_why.deleted": "要素は削除されています",
+ "off_why.computed": "この値は接続された項目から計算されます",
+ "off_why.no_types": "このカテゴリにはタイプがありません",
+ "off_why.minimum": "これ以上は削除できません（最小数が必要です）",
+ "off_why.gpu": "グラフィックカードが必要です",
+ "off_why.no_undo": "元に戻す操作はありません",
+ "off_why.no_redo": "やり直す操作はありません",
+ "off_why.no_other": "置き換えられる別のタイプがありません",
+ "off_why.no_level_above": "上にレベルがありません",
+ "off_why.no_value": "この演算子は値を取りません",
+ "off_why.in_use": "使用中です",
+ "off_why.unsaved": "先に保存してください"
 }

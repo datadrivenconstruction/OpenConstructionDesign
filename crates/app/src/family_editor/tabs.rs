@@ -3,6 +3,7 @@
 //! Family editor tabs. Each edit is a document operator (`FamDoc`), validated by
 //! parsing; an error is shown in the message line and the text is unchanged.
 
+use crate::off_why::Why as _;
 use ddc_geom::component::doc::{deg, mm, RefAt};
 use ddc_geom::component::kernel::{BulgeProfile, Own, SolidOp};
 use ddc_geom::component::{catalog, flex, Axis, Family, Kind, Value};
@@ -1194,7 +1195,7 @@ fn solids(
             .add_enabled_ui(why.is_none(), |ui| Button::danger(&label).show(ui, th))
             .inner;
         let clicked = match why {
-            Some(k) => r.on_disabled_hover_text(cat.t(k)).clicked(),
+            Some(k) => r.why_hover(cat.t(k)).clicked(),
             None => r.clicked(),
         };
         if let (true, Some(st)) = (clicked, sel) {
@@ -1810,7 +1811,7 @@ fn flex_tab(
             .add_enabled_ui(why.is_none(), |ui| Button::primary(&label).show(ui, th))
             .inner;
         let clicked = match why {
-            Some(k) => r.on_disabled_hover_text(cat.t(k)).clicked(),
+            Some(k) => r.why_hover(cat.t(k)).clicked(),
             None => r.clicked(),
         };
         if clicked {
@@ -1951,7 +1952,7 @@ fn gated_button(
         .add_enabled_ui(why.is_none(), |ui| btn(ui, th, &cat.t(label)))
         .inner;
     match why {
-        Some(k) => r.on_disabled_hover_text(cat.t(k)).clicked(),
+        Some(k) => r.why_hover(cat.t(k)).clicked(),
         None => r.clicked(),
     }
 }

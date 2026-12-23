@@ -3,6 +3,7 @@
 //! "Clashes" window: sets A and B (categories, level, selection), tolerance, hard or clearance;
 //! a threaded check with progress; a table of pairs grouped with statuses and comments (stored
 //! in the project); "Show" — plan and 3D with isolation and highlight; quick fixes; report.
+use crate::off_why::Why as _;
 use crate::ui_kit as kit;
 use crate::units::{self, Units};
 use ddc_ui::widgets::{self, Button, Cell, Column, MenuTone, RowState, Table, TextField};
@@ -1063,7 +1064,7 @@ impl EditorApp {
                             acts.push(Act::Run);
                         }
                         if let Some(k) = tol_err {
-                            r.on_disabled_hover_text(t(k));
+                            r.why_hover(t(k));
                         }
                     }
                 });
@@ -1094,7 +1095,7 @@ impl EditorApp {
                         w.filter = idx.checked_sub(1).map(|p| ClashStatus::ALL[p]);
                     }
                     if !has_items {
-                        pick.on_disabled_hover_text(&need);
+                        pick.why_hover(&need);
                     }
                     let more = t("clash_list.export");
                     let ctx = ui.ctx().clone();
@@ -1106,7 +1107,7 @@ impl EditorApp {
                         })
                         .inner;
                     if !has_items {
-                        menu_btn.clone().on_disabled_hover_text(&need);
+                        menu_btn.clone().why_hover(&need);
                     }
                     egui::Popup::menu(&menu_btn).show(|ui| {
                         if widgets::menu_item(
@@ -1353,7 +1354,7 @@ impl EditorApp {
                     acts.push(Act::Fix(p.clone(), kind));
                 }
                 if let Some(k) = gap_err.or(block) {
-                    r.on_disabled_hover_text(self.t(k));
+                    r.why_hover(self.t(k));
                 }
             });
             let kind = match w.fix {
@@ -1376,7 +1377,7 @@ impl EditorApp {
                     })
                     .inner;
                 let r = if let Some(k) = gap_err.or(block) {
-                    r.on_disabled_hover_text(self.t(k))
+                    r.why_hover(self.t(k))
                 } else {
                     r.on_hover_text(self.t("clash_list.fix_all_hint"))
                 };

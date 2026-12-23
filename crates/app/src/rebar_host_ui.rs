@@ -3,6 +3,7 @@
 //! "Other host" for bar sets: the command or the button of the set's panel arms a bar, the user
 //! picks the new host in plan or 3D as usual and moves or copies the sets to it (one undo step).
 
+use crate::off_why::Why as _;
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -171,10 +172,10 @@ fn bar(ctx: &egui::Context, ru: bool, n: usize, hosts: &[(String, i64)], why: &B
         text("rebar_move.cancel"),
     );
     rebar_ui::corner_bar(ctx, "rebar.host_bar", can_copy, &line, &under, |ui, th| {
-        let r = crate::ui_kit::primary_button(ui, mv.as_str(), can_move);
+        let r = crate::ui_kit::primary_button(ui, mv.as_str(), can_move).why_off("pick");
         let r = r.on_hover_text(text("rebar_move.move_hint"));
         let blocked = why.to_move.clone().unwrap_or_default();
-        if r.on_disabled_hover_text(blocked).clicked() {
+        if r.why_hover(blocked).clicked() {
             out = Out::Move;
         }
         let r = ui
@@ -182,7 +183,7 @@ fn bar(ctx: &egui::Context, ru: bool, n: usize, hosts: &[(String, i64)], why: &B
             .inner
             .on_hover_text(text("rebar_move.copy_hint"));
         let blocked = why.to_copy.clone().unwrap_or_default();
-        if r.on_disabled_hover_text(blocked).clicked() {
+        if r.why_hover(blocked).clicked() {
             out = Out::Copy;
         }
         if Button::quiet(&no)

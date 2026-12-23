@@ -590,7 +590,7 @@ fn brief_send(
         Button::primary(&cat.t("ai_modes.build.generate"))
             .enabled(ready && has)
             .tooltip(&cat.t("ai_modes.build.generate_tip"), "Ctrl+Enter")
-            .show(ui, th).why_off("unavailable")
+            .show(ui, th).why_off(if has { "busy" } else { "name" })
             .clicked()
     });
     if (by_key || clicked) && ready && has {

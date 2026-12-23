@@ -4,6 +4,7 @@
 //! an image file (kept as a path or stored in the project), and a preview at real scale.
 //! Every change is one undo step through `run`.
 
+use crate::off_why::Why as _;
 use std::cell::RefCell;
 use std::collections::HashMap;
 
@@ -218,7 +219,7 @@ fn body(ui: &mut egui::Ui, st: &mut St) -> Option<Act> {
             .add_enabled_ui(!none, |ui| kit::secondary_button(ui, t("mat_texture.tex.none")))
             .inner
             .on_hover_text(t("mat_texture.tex.none_tip"))
-            .on_disabled_hover_text(t("mat_texture.tex.none_tip"));
+            .why_hover(t("mat_texture.tex.none_tip"));
         if r.clicked() && !none {
             act = Some(Act::Clear);
         }

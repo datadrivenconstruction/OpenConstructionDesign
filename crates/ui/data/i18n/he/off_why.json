@@ -12,5 +12,17 @@
  "off_why.option": "יש להפעיל תחילה את האפשרות שבה זה תלוי",
  "off_why.limit": "הגעתם למגבלה",
  "off_why.step": "יש לסיים תחילה את שלב השרטוט הנוכחי",
- "off_why.unavailable": "לא זמין כרגע"
+ "off_why.history": "לא ניתן עוד לבטל את השינוי הזה מכאן",
+ "off_why.deleted": "הרכיב נמחק",
+ "off_why.computed": "הערך מחושב מהרכיבים המחוברים",
+ "off_why.no_types": "לקטגוריה זו אין טיפוסים",
+ "off_why.minimum": "אי אפשר להסיר עוד: חייב להישאר מינימום",
+ "off_why.gpu": "נדרש כרטיס גרפי",
+ "off_why.no_undo": "אין מה לבטל",
+ "off_why.no_redo": "אין מה לבצע שוב",
+ "off_why.no_other": "אין טיפוס אחר להחלפה",
+ "off_why.no_level_above": "אין מפלס מעל",
+ "off_why.no_value": "לאופרטור זה אין ערך",
+ "off_why.in_use": "נמצא בשימוש",
+ "off_why.unsaved": "יש לשמור תחילה"
 }

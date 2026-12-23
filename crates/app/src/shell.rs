@@ -3,6 +3,7 @@
 //! Editor shell on ddc-ui: title bar (file, undo/redo, plan/3D, palette), command ribbon,
 //! tool options panel, properties, status bar (snap, units, cursor, selection), toasts.
 //! Plan drawing and input live in `plan_view`, 3D in `viewport`; this module only routes commands.
+use crate::off_why::Why as _;
 use crate::editor::{Editor, Sel};
 use crate::opening_tool::OpeningType;
 use crate::plan_view::PlanView;
@@ -1914,11 +1915,16 @@ impl EditorApp {
             .get(id)
             .map(|c| c.icon.clone())
             .unwrap_or_default();
+        let why = match id {
+            "edit.undo" => crate::tr("off_why.no_undo", &[]),
+            "edit.redo" => crate::tr("off_why.no_redo", &[]),
+            _ => self.sh.ribbon.blocked_reason(&self.sh.reg, id).map_or_else(|| crate::tr("off_why.pick", &[]), str::to_string),
+        };
         let s = &mut self.sh;
-        crate::off_why::gate(ui, enabled, "unavailable", |ui| {
+        crate::off_why::greyed(ui, enabled, |ui| {
             widgets::icon_button(ui, &mut s.icons, &s.theme, &icon, on, &tip)
         })
-        .inner
+        .inner.why_text(&why)
     }
 
     /// System / light / dark: the preference, or the OS setting when it is «system».

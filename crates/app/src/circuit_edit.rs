@@ -616,7 +616,7 @@ fn form(
                 .width(th.d().row * NUM_W)
                 .show(ui, th);
             let own = (d.loads[k] - d.fam[k]).abs() > 1e-9;
-            crate::off_why::gate(ui, own, "unavailable", |ui| {
+            crate::off_why::gate(ui, own, "unchanged", |ui| {
                 if Button::quiet(&cat.t("ce.reset")).show(ui, th).clicked() {
                     d.reset_load(k);
                 }

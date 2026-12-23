@@ -6,6 +6,7 @@
 //! by side. The window never writes the model: changes go to the rule tools as one draft, which
 //! the person applies in the AI panel as one undo step.
 
+use crate::off_why::Why as _;
 use crate::ai::gen_rules::{self, RuleRow};
 use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
@@ -671,7 +672,7 @@ fn body(ui: &mut egui::Ui, w: &mut Win, ed: &Editor, cat: &Catalog) -> Act {
     let mut act = Act::None;
     kit::dialog_footer(ui, |ui| {
         let busy = w.reply.is_some() || !w.queue.is_empty();
-        if kit::primary_button(ui, cat.tf("gen.preview", &[("n", &pending.to_string())]), pending > 0 && !busy).clicked() {
+        if kit::primary_button(ui, cat.tf("gen.preview", &[("n", &pending.to_string())]), pending > 0 && !busy).why_off(if busy { "busy" } else { "empty" }).clicked() {
             w.queue.extend(calls(&cur.pid, &w.edits, &w.locks));
             w.note = None;
         }

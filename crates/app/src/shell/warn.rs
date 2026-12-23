@@ -3,6 +3,7 @@
 //! Element warnings: icon in properties, marker on the plan, a 4 s toast
 //! for new ones, a list window grouped by type with "Show" and CSV export; a blocking
 //! model error is a modal window. The "Model" block in properties shows per-level totals.
+use crate::off_why::Why as _;
 use super::{warn_bg, EditorApp};
 use crate::editor::Sel;
 use crate::ui_kit as kit;
@@ -370,7 +371,7 @@ impl EditorApp {
                     act = Some(1);
                 }
                 if kit::danger_button(ui, c.t("warn.block.delete"), has)
-                    .on_disabled_hover_text(c.t("dlg.warn.no_elements"))
+                    .why_hover(c.t("dlg.warn.no_elements"))
                     .clicked()
                 {
                     act = Some(0);
@@ -378,7 +379,7 @@ impl EditorApp {
                 if ui
                     .add_enabled_ui(has, |ui| kit::secondary_button(ui, c.t("warn.show")))
                     .inner
-                    .on_disabled_hover_text(c.t("dlg.warn.no_elements"))
+                    .why_hover(c.t("dlg.warn.no_elements"))
                     .clicked()
                 {
                     act = Some(2);
@@ -524,7 +525,7 @@ impl EditorApp {
                     export = ui
                         .add_enabled_ui(!stale, |ui| ddc_ui::widgets::Button::secondary(&c.t("warn.export")).show(ui, th))
                         .inner
-                        .on_disabled_hover_text(c.t("gen.checking"))
+                        .why_hover(c.t("gen.checking"))
                         .clicked();
                 });
             });

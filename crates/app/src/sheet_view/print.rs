@@ -3,6 +3,7 @@
 //! Sheet issue: range, paper, files (single PDF, PDF per sheet, DXF per sheet), preview,
 //! print progress with cancellation. The printing itself lives in `print_job`.
 
+use crate::off_why::Why as _;
 use std::time::Duration;
 
 use super::print_job::{plan_outputs, OutPlan, Outcome, PrintJob};
@@ -519,14 +520,14 @@ fn controls(
                 .add_enabled_ui(!ids.is_empty(), |ui| kit::secondary_button(ui, msg(ru, "sheets.print.dwg", &[])))
                 .inner;
             let tip = msg(ru, if ids.is_empty() { "sheets.print.dwg.none" } else { "sheets.print.dwg.tip" }, &[]);
-            if (if ids.is_empty() { b.on_disabled_hover_text(tip) } else { b.on_hover_text(tip) }).clicked() {
+            if (if ids.is_empty() { b.why_hover(tip) } else { b.on_hover_text(tip) }).clicked() {
                 *dwg = true;
             }
         },
         |ui| {
             let ready = !ids.is_empty() && (p.pdf || p.svg);
             let label = super::msg_n(ru, "sheet_tools.print.save", ids.len() as u64);
-            if kit::primary_button(ui, label, ready).clicked() {
+            if kit::primary_button(ui, label, ready).why_off("pick").clicked() {
                 *go = true;
             }
             if kit::cancel_button(ui, tr(ru, "shv.close")).clicked() {

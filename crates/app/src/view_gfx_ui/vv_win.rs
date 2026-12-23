@@ -4,6 +4,7 @@
 //! Edits accumulate in a draft and are applied with one button (a single undo step); fields under a
 //! linked template are locked. Also hosts the filter rule editor and the project object styles window.
 
+use crate::off_why::Why as _;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
@@ -609,7 +610,7 @@ fn toggle(
     };
     let mut r = widgets::checkbox(ui, th, on, &label).on_hover_text(t(kind.tip_key()));
     if let Some(why) = lock {
-        r = r.on_disabled_hover_text(why);
+        r = r.why_hover(why);
     }
     r.changed()
 }
@@ -925,7 +926,7 @@ fn editor_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) {
                 {
                     r.op = RuleOp::ALL[op_sel];
                 }
-                crate::off_why::gate(ui, r.op.takes_value(), "unavailable", |ui| {
+                crate::off_why::gate(ui, r.op.takes_value(), "no_value", |ui| {
                     let vname = t("view_gfx.flt.value_hint");
                     widgets::TextField::new(&mut r.value)
                         .id_salt(("vv.flt.value", i))

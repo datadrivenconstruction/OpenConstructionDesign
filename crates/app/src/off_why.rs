@@ -17,14 +17,35 @@ pub(crate) fn gate<R>(ui: &mut Ui, on: bool, key: &str, add: impl FnOnce(&mut Ui
     out
 }
 
+/// Greyed as `add_enabled_ui` does it, without a reason: for wrappers, whose caller says it.
+pub(crate) fn greyed<R>(ui: &mut Ui, on: bool, add: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
+    ui.scope(|ui| {
+        if !on {
+            ui.disable();
+        }
+        add(ui)
+    })
+}
+
 pub(crate) trait Why {
     /// Says `off_why.<key>` while the control is off.
     fn why_off(self, key: &str) -> Self;
     /// Says `text` while the control is off, for a reason built at the call.
     fn why_text(self, text: &str) -> Self;
+    /// Says `text` in the tooltip and to the screen reader while the control is off.
+    fn why_hover(self, text: impl Into<String>) -> Self;
 }
 
 impl Why for Response {
+    fn why_hover(self, text: impl Into<String>) -> Self {
+        if self.enabled() {
+            return self;
+        }
+        let why = text.into();
+        describe(&self, &why);
+        self.on_disabled_hover_text(why)
+    }
+
     fn why_off(self, key: &str) -> Self {
         if self.enabled() {
             return self;

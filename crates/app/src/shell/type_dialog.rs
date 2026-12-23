@@ -3,6 +3,7 @@
 //! Type dialog: Family · Type · Rename · parameter table
 //! (Name | Value | Formula | Unit) · "Structure…" for multilayer types · preview · OK/Cancel/Apply.
 //! Editing a wall type produces an `Edit` batch (one model operation, one undo step).
+use crate::off_why::Why as _;
 use crate::editor::{Editor, OpFn};
 use crate::ui_kit as kit;
 use crate::units::{display_length, edit_length, parse_edit_length, Units};
@@ -956,7 +957,7 @@ pub fn window(
                                 .show(ui, th)
                         })
                         .inner;
-                    if r.on_disabled_hover_text(hook).clicked() {
+                    if r.why_hover(hook).clicked() {
                         dup = true;
                     }
                     ui.end_row();
@@ -1064,7 +1065,7 @@ pub fn window(
                     })
                     .inner;
                 apply_now = r
-                    .on_disabled_hover_text(crate::tr_str(ru, "type_dialog.typedial.this_type_cannot_be"))
+                    .why_hover(crate::tr_str(ru, "type_dialog.typedial.this_type_cannot_be"))
                     .clicked();
             });
         });

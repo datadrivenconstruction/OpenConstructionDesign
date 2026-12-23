@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Help window (F1): topic search on the left, the topic on the right (what it is, steps, keys, tips);
 //! topic commands are buttons that run the command; links to other topics.
+use crate::off_why::Why as _;
 use crate::ui_kit as kit;
 use ddc_ui::commands::os_keys;
 use ddc_ui::help::{Block, Inline, Library, Topic, REQUIRED};
@@ -143,7 +144,7 @@ fn chip(ui: &mut egui::Ui, th: &Theme, p: &ChipParts) -> bool {
     if !row_start && ui.available_rect_before_wrap().width() < whole + keys_w {
         ui.end_row();
     }
-    let resp = crate::off_why::gate(ui, p.enabled, "unavailable", |ui| {
+    let resp = crate::off_why::greyed(ui, p.enabled, |ui| {
             widgets::with_icons(&ctx, |icons| {
                 Button::secondary(&p.label)
                     .small()
@@ -151,7 +152,7 @@ fn chip(ui: &mut egui::Ui, th: &Theme, p: &ChipParts) -> bool {
                     .show_icon(ui, th, icons, &p.icon)
             })
         })
-        .inner;
+        .inner.why_text(&p.reason);
     if p.enabled && !p.keys.is_empty() {
         ui.scope(|ui| widgets::keycap(ui, th, &p.keys));
     }

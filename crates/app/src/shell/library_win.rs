@@ -5,6 +5,7 @@
 //! the selection on the right: type sizes, parameters with values, format readiness. Double click
 //! or "Place" activates the "Component" tool with this type; a card can be dragged onto the plan
 //! or into 3D (the host is chosen from the family's base). "Parameters…" opens the parameter editor.
+use crate::off_why::Why as _;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -391,7 +392,7 @@ fn footer(
             let r = ui
                 .add_enabled_ui(picked.is_some() && !loaded, |ui| kit::secondary_button(ui, load))
                 .inner;
-            if r.on_disabled_hover_text(why).clicked() {
+            if r.why_hover(why).clicked() {
                 if let Some(e) = picked {
                     lib.load = Some((e.fam.name.clone(), e.def.clone()));
                 }
@@ -400,7 +401,7 @@ fn footer(
             let quiet = ui
                 .add_enabled_ui(picked.is_some(), |ui| kit::secondary_button(ui, params))
                 .inner;
-            let quiet = quiet.on_disabled_hover_text(cat.t("type_dialog.library.pick_a_family"));
+            let quiet = quiet.why_hover(cat.t("type_dialog.library.pick_a_family"));
             if quiet.clicked() {
                 if let Some(e) = picked {
                     *edit = Some(Draft::from_family(&e.fam));
@@ -411,7 +412,7 @@ fn footer(
                 .add_enabled_ui(can, |ui| kit::secondary_button(ui, cat.t("ux_library.from_file")))
                 .inner
                 .on_hover_text(cat.t("ux_library.from_file_tip"))
-                .on_disabled_hover_text(cat.t("ux_library.from_file_off"));
+                .why_hover(cat.t("ux_library.from_file_off"));
             if file.clicked() {
                 lib.from_file = true;
             }

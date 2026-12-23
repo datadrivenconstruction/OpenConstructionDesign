@@ -386,7 +386,7 @@ pub fn card(
                 .small()
                 .enabled(can_show)
                 .tooltip(&tip, "")
-                .show(ui, th).why_off("unavailable");
+                .show(ui, th).why_off(if r.undone { "done" } else { "deleted" });
             if b.hovered() && can_show {
                 *hot = Some(r.ids.clone());
             }
@@ -398,7 +398,7 @@ pub fn card(
                 .small()
                 .enabled(can_show)
                 .tooltip(&play_tip, "")
-                .show(ui, th).why_off("unavailable")
+                .show(ui, th).why_off(if r.undone { "done" } else { "deleted" })
                 .clicked()
             {
                 acts.push(Action::PlayBuild(r.ids.clone()));

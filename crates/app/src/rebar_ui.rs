@@ -5,6 +5,7 @@
 //! analytics display, its warnings, element supports/offsets, and JSON export.
 //! Edits go through `Editor::run_op` (one action is one undo step); lengths in windows are mm.
 
+use crate::off_why::Why as _;
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -519,7 +520,7 @@ fn pick_bar(ctx: &egui::Context, ru: bool, hs: &[(String, i64)], any_selected: b
     let open = crate::tr_lang(ru, "rebar_pick.pick.open", &[]);
     let cancel = crate::tr_lang(ru, "rebar_pick.pick.cancel", &[]);
     corner_bar(ctx, "rebar.pick_bar", ready, &line, &keys, |ui, th| {
-        if crate::ui_kit::primary_button(ui, open, ready).clicked() {
+        if crate::ui_kit::primary_button(ui, open, ready).why_off("pick").clicked() {
             out = BarOut::Open;
         }
         if Button::quiet(&cancel).show(ui, th).clicked() {

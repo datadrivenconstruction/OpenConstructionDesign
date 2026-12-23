@@ -12,5 +12,17 @@
  "off_why.option": "Zuerst die zugehörige Option einschalten",
  "off_why.limit": "Grenze erreicht",
  "off_why.step": "Zuerst den aktuellen Zeichenschritt abschließen",
- "off_why.unavailable": "Zurzeit nicht verfügbar"
+ "off_why.history": "Diese Änderung kann von hier aus nicht mehr rückgängig gemacht werden",
+ "off_why.deleted": "Das Element wurde gelöscht",
+ "off_why.computed": "Dieser Wert wird aus den angeschlossenen Elementen berechnet",
+ "off_why.no_types": "Diese Kategorie hat keine Typen",
+ "off_why.minimum": "Mehr kann nicht entfernt werden: ein Minimum muss bleiben",
+ "off_why.gpu": "Benötigt eine Grafikkarte",
+ "off_why.no_undo": "Nichts rückgängig zu machen",
+ "off_why.no_redo": "Nichts wiederherzustellen",
+ "off_why.no_other": "Kein anderer Typ als Ersatz vorhanden",
+ "off_why.no_level_above": "Darüber gibt es keine Ebene",
+ "off_why.no_value": "Dieser Operator hat keinen Wert",
+ "off_why.in_use": "Wird verwendet",
+ "off_why.unsaved": "Zuerst speichern"
 }

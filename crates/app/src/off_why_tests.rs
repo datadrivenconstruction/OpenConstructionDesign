@@ -4,7 +4,7 @@ use std::path::Path;
 /// The statement that starts on `lines[0]`, as far as a reason may follow it.
 fn explained(lines: &[&str]) -> bool {
     lines.iter().take(14).any(|l| {
-        ["why_off(", "why_text(", "off_why::gate(", "on_disabled_hover"].iter().any(|w| l.contains(w))
+        ["why_off(", "why_text(", "why_hover(", "off_why::gate("].iter().any(|w| l.contains(w))
     })
 }
 
@@ -32,7 +32,15 @@ fn scan(dir: &Path, bare: &mut Vec<String>) {
             let control = l.contains(".add_enabled(")
                 || l.split(".enabled(").skip(1).any(|a| !a.starts_with(')') && !a.starts_with("reg"))
                     && !["ribbon.enabled(", "row.enabled(", "qat.enabled(", "mode.enabled("].iter().any(|w| l.contains(w));
-            if (scope || control) && !explained(&lines[i..]) {
+            // wrappers grey without a reason, so their callers are controls too
+            let call = ["primary_button(", "danger_button(", "small_btn("].iter().any(|w| l.contains(w))
+                && !l.contains("fn ")
+                && !l.contains(", true)");
+            let wraps = l.contains("off_why::greyed(")
+                && !["ai/ui/kit.rs", "ui_kit/dialog.rs", "type_catalog_view.rs", "shell.rs", "toolbar.rs", "find_replace.rs", "classify_ui.rs", "panel.rs", "opt_ctx.rs"]
+                    .iter()
+                    .any(|w| p.to_string_lossy().replace('\\', "/").ends_with(w));
+            if wraps || (scope || control || call) && !explained(&lines[i..]) {
                 bare.push(format!("{}:{}: {}", p.display(), i + 1, l.trim()));
             }
         }
@@ -69,4 +77,10 @@ fn a_greyed_control_tells_the_screen_reader_why() {
         let why = crate::tr(key, &[]);
         assert!(why != key && said.contains(&why), "{key}: {said:?}");
     }
+}
+
+#[test]
+fn no_control_says_only_that_it_is_not_available() {
+    let key = "off_why.unavailable";
+    assert_eq!(crate::tr(key, &[]), key, "a general line is no reason");
 }

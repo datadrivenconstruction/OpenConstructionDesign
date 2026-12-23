@@ -519,7 +519,7 @@ fn rows(
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let can_delete = phases.len() > 1;
                 let tip = crate::tr_str(ru, if can_delete { "phui.delete_tip" } else { "phui.delete_last" });
-                let del = crate::off_why::gate(ui, can_delete, "unavailable", |ui| {
+                let del = crate::off_why::gate(ui, can_delete, "minimum", |ui| {
                         widgets::with_icons(&ctx, |icons| {
                             widgets::icon_button_danger(ui, icons, th, "delete", tip)
                         })

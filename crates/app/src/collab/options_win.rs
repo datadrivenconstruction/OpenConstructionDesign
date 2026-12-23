@@ -3,6 +3,7 @@
 //! Project options window: sets and options, what the current plan and 3D show, enabling selection,
 //! accept and delete (with confirmation: they delete elements).
 
+use crate::off_why::Why as _;
 use std::sync::{Arc, Mutex};
 
 use ddc_model::{Error, Model, OptionSet, ViewKey};
@@ -348,7 +349,7 @@ fn option_row(
                     .add_enabled_ui(why.is_none(), |ui| Button::quiet(&label).show(ui, th))
                     .inner;
                 let add = match why {
-                    Some(k) => add.on_disabled_hover_text(c.t(k)),
+                    Some(k) => add.why_hover(c.t(k)),
                     None => add,
                 };
                 if add.clicked() {
@@ -496,7 +497,7 @@ pub fn frame(w: &mut OptionsWin, a: &mut EditorApp, ctx: &egui::Context) {
                 let moved = if has_sel {
                     moved.on_hover_text(c.t("options.to_main_hint"))
                 } else {
-                    moved.on_disabled_hover_text(c.t("options.select_first"))
+                    moved.why_hover(c.t("options.select_first"))
                 };
                 if moved.clicked() {
                     acts.push(Act::RemoveSelection);

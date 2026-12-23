@@ -3,6 +3,7 @@
 //! Joins the MCP server to the live editor: the settings step that turns it on, the indicator with
 //! one-click revoke and policy switch, and the hand-over of calls on the UI thread.
 
+use crate::off_why::Why as _;
 use super::agent_view;
 use super::fmt;
 use super::ui::kit::Button;
@@ -1175,7 +1176,7 @@ impl BridgeUi {
                     .small()
                     .show(ui, th)
                     .on_hover_text(t("mcp.check.tip"))
-                    .on_disabled_hover_text(t("mcp.check.running"))
+                    .why_hover(t("mcp.check.running"))
                     .clicked()
             })
             .inner

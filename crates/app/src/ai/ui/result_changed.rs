@@ -168,7 +168,7 @@ fn element(
         .small()
         .enabled(part != Part::Deleted)
         .tooltip(&tip, "")
-        .show(ui, th).why_off("unavailable");
+        .show(ui, th).why_off("deleted");
     if part == Part::Deleted {
         return;
     }
@@ -240,7 +240,7 @@ fn foot(
             .small()
             .enabled(r.on_stack)
             .tooltip(&tip, "")
-            .show(ui, th).why_off("unavailable")
+            .show(ui, th).why_off("history")
             .clicked()
         {
             acts.push(back_pressed());

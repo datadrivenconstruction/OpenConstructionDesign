@@ -939,7 +939,7 @@ pub(crate) fn primary(ui: &mut egui::Ui, enabled: bool, text: &str) -> bool {
     ui.add_enabled(
         enabled,
         egui::Button::new(egui::RichText::new(text).color(color)).fill(fill),
-    ).why_off("unavailable")
+    ).why_off("unchanged")
     .clicked()
 }
 

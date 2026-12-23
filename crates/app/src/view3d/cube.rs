@@ -7,6 +7,7 @@
 //! dragging the ring rotates the camera around Z only. Projection is switched by the view-bar
 //! button (`overlay.rs`); it is not duplicated here. Colors come from tokens only.
 
+use crate::off_why::Why as _;
 use super::Nav;
 use crate::viewport::{inside_convex, Viewport};
 use ddc_render::glam::{Mat3, Vec2, Vec3};
@@ -583,7 +584,7 @@ pub fn show(
             })
             .inner;
         let resp = match off {
-            Some(why) => resp.on_disabled_hover_text(format!("{}: {}", v.nav.t(key), v.nav.t(why))),
+            Some(why) => resp.why_hover(format!("{}: {}", v.nav.t(key), v.nav.t(why))),
             None => resp,
         };
         orbit_hot |= resp.hovered();

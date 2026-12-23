@@ -3,6 +3,7 @@
 //! Autosave and recovery: model snapshots by time and edit count,
 //! a status bar indicator, a settings window, the "Recovery" dialog at startup and
 //! crash capture (the panic hook writes a note, the shell flushes a snapshot).
+use crate::off_why::Why as _;
 use super::recover_rows::{self as rows, Danger, Ev, ListState, Nav};
 use super::EditorApp;
 use crate::jobs::{Job, Poll};
@@ -1488,13 +1489,13 @@ impl EditorApp {
             // answer to that question only
             let left = |ui: &mut egui::Ui| match pending {
                 None => {
-                    if kit::danger_button(ui, c.t("recover.archive_move"), any)
+                    if kit::danger_button(ui, c.t("recover.archive_move"), any).why_off("empty")
                         .on_hover_text(c.t("recover.archive_tip"))
                         .clicked()
                     {
                         left_ev = Some(Ev::Ask(Danger::ArchiveOne));
                     }
-                    if kit::danger_button(ui, c.t("recover.discard_all"), any)
+                    if kit::danger_button(ui, c.t("recover.discard_all"), any).why_off("empty")
                         .on_hover_text(c.t("recover.discard_tip"))
                         .clicked()
                     {
@@ -1519,7 +1520,7 @@ impl EditorApp {
             kit::dialog_footer_split(ui, left, |ui| {
                 // replaces the open model: a click only, Enter just lands focus here
                 let restore = kit::primary_button(ui, c.t("recover.restore"), good)
-                    .on_disabled_hover_text(c.t("recover.damaged"));
+                    .why_hover(c.t("recover.damaged"));
                 if focus_restore {
                     restore.request_focus();
                 }
@@ -1538,7 +1539,7 @@ impl EditorApp {
                         Button::secondary(&c.t("recover.compare")).show(ui, th)
                     })
                     .inner
-                    .on_disabled_hover_text(c.t("recover.damaged"));
+                    .why_hover(c.t("recover.damaged"));
                 if compare.clicked() {
                     act = Some(1);
                 }

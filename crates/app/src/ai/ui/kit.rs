@@ -134,15 +134,7 @@ impl<'a> Button<'a> {
         {
             ui.end_row();
         }
-        // greyed as `add_enabled_ui` does it; the reason is the caller's `why_off`
-        let r = ui
-            .scope(|ui| {
-                if !enabled {
-                    ui.disable();
-                }
-                inner.show(ui, th)
-            })
-            .inner;
+        let r = crate::off_why::greyed(ui, enabled, |ui| inner.show(ui, th)).inner;
         #[cfg(test)]
         probe::push(probe::Seen {
             label: label.to_string(),

@@ -12,5 +12,17 @@
  "off_why.option": "请先启用它所依赖的选项",
  "off_why.limit": "已达到上限",
  "off_why.step": "请先完成当前绘图步骤",
- "off_why.unavailable": "暂时不可用"
+ "off_why.history": "此更改已无法从这里撤销",
+ "off_why.deleted": "该图元已被删除",
+ "off_why.computed": "此值根据所连接的项目计算",
+ "off_why.no_types": "此类别没有类型",
+ "off_why.minimum": "无法继续删除：必须保留最少数量",
+ "off_why.gpu": "需要显卡",
+ "off_why.no_undo": "没有可撤销的操作",
+ "off_why.no_redo": "没有可重做的操作",
+ "off_why.no_other": "没有可替换的其他类型",
+ "off_why.no_level_above": "上方没有标高",
+ "off_why.no_value": "此运算符不需要值",
+ "off_why.in_use": "正在使用中",
+ "off_why.unsaved": "请先保存"
 }

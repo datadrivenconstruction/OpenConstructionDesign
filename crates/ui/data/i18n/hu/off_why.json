@@ -12,5 +12,17 @@
  "off_why.option": "Előbb kapcsolja be azt a beállítást, amelytől függ",
  "off_why.limit": "Elérte a korlátot",
  "off_why.step": "Előbb fejezze be az aktuális rajzolási lépést",
- "off_why.unavailable": "Jelenleg nem érhető el"
+ "off_why.history": "Ez a módosítás innen már nem vonható vissza",
+ "off_why.deleted": "Az elemet törölték",
+ "off_why.computed": "Ezt az értéket a csatlakoztatott elemekből számítjuk",
+ "off_why.no_types": "Ennek a kategóriának nincsenek típusai",
+ "off_why.minimum": "Több nem távolítható el: egy minimumnak maradnia kell",
+ "off_why.gpu": "Grafikus kártya szükséges",
+ "off_why.no_undo": "Nincs mit visszavonni",
+ "off_why.no_redo": "Nincs mit újra végrehajtani",
+ "off_why.no_other": "Nincs másik típus a helyettesítéshez",
+ "off_why.no_level_above": "Felette nincs szint",
+ "off_why.no_value": "Ehhez az operátorhoz nem tartozik érték",
+ "off_why.in_use": "Használatban van",
+ "off_why.unsaved": "Előbb mentse el"
 }
