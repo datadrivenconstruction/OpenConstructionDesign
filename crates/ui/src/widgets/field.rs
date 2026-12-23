@@ -243,7 +243,14 @@ impl<'a> TextField<'a> {
             )
         });
         if let Some(a) = step_area {
-            inner.max.x = inner.max.x.min(a.left() - space::XS);
+            // the stepper is drawn only under the pointer or with focus: a number too long to
+            // stand beside it takes its room the rest of the time
+            let right = a.left() - space::XS;
+            let busy = ui.rect_contains_pointer(rect) || ui.memory(|m| m.has_focus(id));
+            let text = || ui.painter().layout_no_wrap(self.buf.to_string(), font.clone(), s.text_primary);
+            if busy || text().size().x <= right - inner.min.x {
+                inner.max.x = inner.max.x.min(right);
+            }
         }
         // the unit sits inside the frame after the text, muted, gap XS: the frame is the whole
         // field, and the number's right edge is the same with or without a stepper
@@ -1374,5 +1381,34 @@ mod dropdown_tests {
             // three rows plus two gaps fill the used height
             assert!((hs[0] * 3.0 - (3.0 * ch + 2.0 * sp)).abs() < 1.0, "{dens:?}: {hs:?}");
         }
+    }
+}
+
+#[cfg(test)]
+mod long_number_tests {
+    use super::*;
+
+    #[test]
+    fn a_long_length_is_not_cut_off_by_the_hidden_stepper() {
+        let ctx = crate::theme::headless_ctx();
+        let mut buf = String::from("19,938.636");
+        let mut shown = None;
+        for _ in 0..2 {
+            let out = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let th = crate::theme::of(ui.ctx());
+                    let width = crate::theme::layout::PROP_VALUE;
+                    TextField::new(&mut buf).right_aligned().stepper(true).width(width).show(ui, &th);
+                });
+            });
+            shown = out.shapes.iter().find_map(|c| match &c.shape {
+                Shape::Text(t) if t.galley.text() == "19,938.636" => {
+                    Some((t.pos.x, t.galley.size().x, c.clip_rect))
+                }
+                _ => None,
+            });
+        }
+        let (x, w, clip) = shown.expect("the number is painted");
+        assert!(x + 0.5 >= clip.min.x && x + w <= clip.max.x + 0.5, "{x} + {w} in {clip:?}");
     }
 }
