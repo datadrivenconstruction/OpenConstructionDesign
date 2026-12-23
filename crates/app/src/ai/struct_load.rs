@@ -1384,11 +1384,13 @@ mod tests {
         }
     }
 
-    /// Bays of 5 to 9 m in steps of 0.1 m; the worst figures go to the log, also when it passes.
-    fn sweep(nx: usize, ny: usize) {
+    /// Bays in steps of 0.1 m; the worst figures go to the log, also when it passes. 5 to 9 m are
+    /// cut into several tests to keep each short.
+    fn sweep(nx: usize, ny: usize, tenths: std::ops::RangeInclusive<i32>) {
         use std::io::Write;
         let (mut low, mut high) = ((0.0_f64, 0.0_f64), (0.0_f64, 0.0_f64));
-        for k in 50..=90 {
+        let (from, to) = (*tenths.start() as f64 / 10.0, *tenths.end() as f64 / 10.0);
+        for k in tenths {
             let bay = k as f64 / 10.0;
             let (l, h) = off_share(bay, nx, ny);
             if l < low.0 {
@@ -1399,7 +1401,7 @@ mod tests {
             }
         }
         let said = format!(
-            "column shares, {nx} by {ny} bays of 5 to 9 m: {:.1} % at {} m, +{:.1} % at {} m",
+            "column shares, {nx} by {ny} bays of {from} to {to} m: {:.1} % at {} m, +{:.1} % at {} m",
             low.0, low.1, high.0, high.1
         );
         // written past the capture of the test runner
@@ -1408,12 +1410,52 @@ mod tests {
     }
 
     #[test]
-    fn the_shares_of_a_10_by_5_grid_hold_over_all_bays() {
-        sweep(10, 5);
+    fn the_shares_of_a_10_by_5_grid_hold_over_bays_of_50_to_57_dm() {
+        sweep(10, 5, 50..=57);
     }
 
     #[test]
-    fn the_shares_of_a_9_by_5_grid_hold_over_all_bays() {
-        sweep(9, 5);
+    fn the_shares_of_a_10_by_5_grid_hold_over_bays_of_58_to_65_dm() {
+        sweep(10, 5, 58..=65);
+    }
+
+    #[test]
+    fn the_shares_of_a_10_by_5_grid_hold_over_bays_of_66_to_73_dm() {
+        sweep(10, 5, 66..=73);
+    }
+
+    #[test]
+    fn the_shares_of_a_10_by_5_grid_hold_over_bays_of_74_to_81_dm() {
+        sweep(10, 5, 74..=81);
+    }
+
+    #[test]
+    fn the_shares_of_a_10_by_5_grid_hold_over_bays_of_82_to_90_dm() {
+        sweep(10, 5, 82..=90);
+    }
+
+    #[test]
+    fn the_shares_of_a_9_by_5_grid_hold_over_bays_of_50_to_57_dm() {
+        sweep(9, 5, 50..=57);
+    }
+
+    #[test]
+    fn the_shares_of_a_9_by_5_grid_hold_over_bays_of_58_to_65_dm() {
+        sweep(9, 5, 58..=65);
+    }
+
+    #[test]
+    fn the_shares_of_a_9_by_5_grid_hold_over_bays_of_66_to_73_dm() {
+        sweep(9, 5, 66..=73);
+    }
+
+    #[test]
+    fn the_shares_of_a_9_by_5_grid_hold_over_bays_of_74_to_81_dm() {
+        sweep(9, 5, 74..=81);
+    }
+
+    #[test]
+    fn the_shares_of_a_9_by_5_grid_hold_over_bays_of_82_to_90_dm() {
+        sweep(9, 5, 82..=90);
     }
 }
