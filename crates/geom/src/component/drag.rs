@@ -79,8 +79,8 @@ pub fn changed(f: &Family, types: &[(String, Value)], inst: &[(String, Value)], 
 
 /// The length parameters that move the visible shape, found by changing each a little and
 /// looking at which side of which body moved: no per-category rule.
-pub fn handles(_f: &Family, _types: &[(String, Value)], _inst: &[(String, Value)]) -> Vec<Handle> {
-    let _ = (boxes as fn(&Built) -> Vec<Option<[V3; 2]>>, MAX_HANDLES, MAX_PROBED, comp as fn(V3, usize) -> f64);
+pub fn handles(f: &Family, types: &[(String, Value)], inst: &[(String, Value)]) -> Vec<Handle> {
+    let _ = (f, types, inst, boxes as fn(_, _, _) -> _, MAX_HANDLES, MAX_PROBED, comp as fn(_, _) -> _);
     vec![]
 }
 
@@ -93,12 +93,14 @@ pub fn step_of(imperial: bool) -> f64 {
     }
 }
 
-pub fn snap(v: f64, _step: f64) -> f64 {
+pub fn snap(v: f64, step: f64) -> f64 {
+    let _ = step;
     v
 }
 
 /// `v` kept inside the parameter's limit, and above zero for a size (an offset may be signed).
-pub fn settle(_f: &Family, _name: &str, v: f64) -> (f64, Option<Stop>) {
+pub fn settle(f: &Family, name: &str, v: f64) -> (f64, Option<Stop>) {
+    let _ = (f, name);
     (v, None)
 }
 

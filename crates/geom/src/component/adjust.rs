@@ -75,8 +75,8 @@ fn build(doc: &FamDoc) -> Option<Built> {
 
 /// What to propose, the overall sizes first. Empty: no size is written as a plain number where a
 /// parameter can take its place (nested parts and outlines are left alone).
-pub fn propose(_doc: &FamDoc) -> Vec<Proposal> {
-    let _ = (seen as fn(&FamDoc) -> Vec<Seen>, MAX_PROPOSALS);
+pub fn propose(doc: &FamDoc) -> Vec<Proposal> {
+    let _ = (doc, seen as fn(_) -> _, MAX_PROPOSALS, BTreeSet::<String>::new);
     vec![]
 }
 
@@ -117,6 +117,22 @@ mod tests {
         let f = new.family().unwrap();
         let arrows = super::super::drag::handles(&f, &[], &[]);
         assert!(arrows.iter().any(|h| h.param == "Width"), "{arrows:?}");
+    }
+
+    #[test]
+    fn equal_sizes_of_two_bodies_stay_two_parameters() {
+        let doc = FamDoc::new("family T\ncategory furniture\nextrude Top rect(-300mm, 0mm, 300mm, 400mm) z(700mm, 750mm)\nextrude Shelf rect(-300mm, 0mm, 300mm, 300mm) z(200mm, 220mm)\n");
+        let p = propose(&doc);
+        assert!(p.iter().all(|p| p.uses.iter().all(|u| u.0 == p.uses[0].0)), "{p:?}");
+        let widths: Vec<&Proposal> = p.iter().filter(|p| p.value == 0.6).collect();
+        assert_eq!(widths.len(), 2, "{p:?}");
+        let new = FamDoc::new(apply(&doc, &p).expect("the same shape"));
+        let f = new.family().unwrap();
+        let (types, inst) = super::super::drag::changed(&f, &[], &[], &widths[0].name, 0.8);
+        let got = super::super::drag::shape(&f, &types, &inst, Lod::Medium).unwrap();
+        // one body grew by 200 mm, the other did not
+        let grew = if widths[0].uses[0].0 == "Top" { 0.2 * 0.4 * 0.05 } else { 0.2 * 0.3 * 0.02 };
+        assert!((got.volume - build(&doc).unwrap().volume - grew).abs() < 1e-9, "{}", got.volume);
     }
 
     #[test]

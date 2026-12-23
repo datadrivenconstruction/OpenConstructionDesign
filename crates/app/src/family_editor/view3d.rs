@@ -11,7 +11,7 @@ use egui::{Pos2, Rect, Sense};
 
 use super::Session;
 use crate::dim_drag::DimDrag;
-use crate::dim_look::{paint_outline, paint_shape};
+use crate::dim_look::{edges, paint_outline, paint_shape};
 use crate::units::{format_length, unit_label, Units};
 
 #[derive(Default)]
@@ -148,9 +148,11 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, units
         // faces lighter than the background's text, as a model in the 3D view
         let (face, paper) = (th.c("text.disabled"), th.c("canvas.paper"));
         let base = if paper.r() > 128 { face.lerp_to_gamma(paper, 0.45) } else { face.lerp_to_gamma(th.c("text.primary"), 0.25) };
-        paint_shape(&inside, b, &project, base, th.c("text.primary").gamma_multiply(0.7));
-        if let Some(old) = dims.base().filter(|_| dims.dragging()) {
-            paint_outline(&inside, old, &project, th.c("accent").gamma_multiply(0.6));
+        // before the first rebuild answers, the committed shape is shown
+        let own = dims.shape().is_none().then(|| edges(b));
+        paint_shape(&inside, b, own.as_deref().unwrap_or(dims.edges()), &project, base, th.c("text.primary").gamma_multiply(0.7));
+        if dims.dragging() {
+            paint_outline(&inside, dims.base_edges(), &project, th.c("accent").gamma_multiply(0.6));
         }
     }
     if let Some((name, v)) = dims.show(ui, resp.id, rect, &project, units) {

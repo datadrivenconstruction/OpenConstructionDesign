@@ -89,20 +89,9 @@ pub fn show(ui: &mut egui::Ui, c: &mut CompDims, view: &Viewport, ed: &mut Edito
             // the old body is out of the scene meanwhile: the new one is the main one
             let th = ddc_ui::theme::of(ui.ctx());
             let painter = ui.painter_at(rect);
-            paint_shape(&painter, b, &project, th.c("accent"), th.c("text.primary"));
-            if let Some(old) = c.dims.base() {
-                paint_outline(&painter, old, &project, th.c("text.primary").gamma_multiply(0.45));
-            }
+            paint_shape(&painter, b, c.dims.edges(), &project, th.c("accent"), th.c("text.primary"));
+            paint_outline(&painter, c.dims.base_edges(), &project, th.c("text.primary").gamma_multiply(0.45));
         }
-    }
-    if c.dims.no_arrows() {
-        let why = crate::tr("fe.adjust.why", &[]);
-        let th = ddc_ui::theme::of(ui.ctx());
-        let font = egui::FontId::proportional(ddc_ui::theme::type_size::CAPTION);
-        let galley = ui.painter().layout(why, font, th.c("text.primary"), (rect.width() - 24.0).max(120.0));
-        let r = Rect::from_min_size(rect.left_bottom() + egui::vec2(12.0, -galley.size().y - 48.0), galley.size());
-        ui.painter_at(rect).rect_filled(r.expand(4.0), 3.0, th.c("canvas.paper"));
-        ui.painter_at(rect).galley(r.min, galley, th.c("text.primary"));
     }
     if c.pending.is_none() {
         if let Some((name, v)) = c.dims.show(ui, ui.id().with("comp_dims"), rect, &project, ed.tool.units) {
@@ -114,6 +103,38 @@ pub fn show(ui: &mut egui::Ui, c: &mut CompDims, view: &Viewport, ed: &mut Edito
         }
     }
     ask(ui.ctx(), c, ed);
+    publish(ui.ctx(), c, id);
+}
+
+/// What Properties says about the dragged instance; it is drawn before the 3D view.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Note {
+    comp: i64,
+    pass: u64,
+    /// Nothing of the family can be dragged.
+    pub no_arrows: bool,
+    /// Set while a size is dragged or asked about: the preview volume, when there is one.
+    pub changing: Option<Option<f64>>,
+}
+
+fn note_id() -> egui::Id {
+    egui::Id::new("comp_dims_note")
+}
+
+fn publish(ctx: &egui::Context, c: &CompDims, comp: i64) {
+    let changing = (c.dims.dragging() || c.pending.is_some()).then(|| c.dims.preview_volume());
+    let new = Note { comp, pass: ctx.cumulative_pass_nr(), no_arrows: c.dims.no_arrows(), changing };
+    let old: Option<Note> = ctx.data(|d| d.get_temp(note_id()));
+    if old.is_none_or(|o| Note { pass: new.pass, ..o } != new) {
+        ctx.request_repaint();
+    }
+    ctx.data_mut(|d| d.insert_temp(note_id(), new));
+}
+
+/// The note of instance `comp`, while the 3D view still shows it.
+pub fn note(ctx: &egui::Context, comp: i64) -> Option<Note> {
+    let now = ctx.cumulative_pass_nr();
+    ctx.data(|d| d.get_temp::<Note>(note_id())).filter(|n| n.comp == comp && n.pass + 1 >= now)
 }
 
 pub(crate) fn ask(ctx: &egui::Context, c: &mut CompDims, ed: &mut Editor) {

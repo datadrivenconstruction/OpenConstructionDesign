@@ -99,8 +99,11 @@ jobs:
         run: cargo test -q --release -p ddc-io --lib open_time_of_big_files_per_stage -- --nocapture 2>&1 | grep -E "OPEN-TIME|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0
       - name: family rebuild time (release)
         if: ${{ inputs.family }}
-        timeout-minutes: 30
-        run: cargo test -q --release --locked -p ddc-geom --lib family_rebuild_time -- --ignored --nocapture 2>&1 | grep -E "FAMDRAG|test result|panicked|^error"; test ${PIPESTATUS[0]} -eq 0
+        timeout-minutes: 45
+        run: |
+          cargo test -q --release --locked -p ddc-geom --lib family_rebuild_time -- --ignored --nocapture 2>&1 | grep -E "FAMDRAG|test result|panicked|^error"; test ${PIPESTATUS[0]} -eq 0
+          # what the window adds each frame of a drag
+          cargo test -q --release --locked -p ddc-app --lib family_drag_frame_time -- --ignored --nocapture 2>&1 | grep -E "FAMDRAG|test result: ok. [1-9]|panicked|^error"; test ${PIPESTATUS[0]} -eq 0
       - name: building services (release)
         if: ${{ inputs.services }}
         run: cargo test -q --release -p ddc-app --test app_ai_e e2e_ai_services -- --nocapture --test-threads 1 2>&1 | tee all.log | grep -E "^MEP-|^layout |^  (.* level [0-9]+ try|loose|clash|open|conduits)|test result|panicked|not named|error"; test ${PIPESTATUS[0]} -eq 0

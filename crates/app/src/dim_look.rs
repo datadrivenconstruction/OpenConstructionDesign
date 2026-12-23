@@ -9,8 +9,10 @@ use egui::{Color32, Pos2, Rect, Stroke, Vec2};
 
 use crate::dim_drag::Project;
 
+pub type Edges = Vec<(V3, V3)>;
+
 /// Edges where the faces turn by more than about 25 degrees.
-fn edges(b: &Built) -> Vec<(V3, V3)> {
+pub fn edges(b: &Built) -> Edges {
     let mut m = b.mesh.clone();
     let mut at = std::collections::HashMap::new();
     for t in &mut m.triangles {
@@ -77,7 +79,7 @@ impl Depth {
 }
 
 /// The shape as shaded faces, farthest first, with its visible edges.
-pub fn paint_shape(p: &egui::Painter, b: &Built, project: &Project<'_>, base: Color32, edge: Color32) {
+pub fn paint_shape(p: &egui::Painter, b: &Built, edges: &[(V3, V3)], project: &Project<'_>, base: Color32, edge: Color32) {
     let light = v3(0.4, -0.5, 0.75);
     let mut tris: Vec<([Pos2; 3], [f32; 3], f64)> = b
         .mesh
@@ -118,7 +120,7 @@ pub fn paint_shape(p: &egui::Painter, b: &Built, project: &Project<'_>, base: Co
     let size = b.bbox[1] - b.bbox[0];
     let eps = (size.len() * 0.004) as f32;
     let st = Stroke::new(1.0, edge);
-    for (a, z) in edges(b) {
+    for &(a, z) in edges {
         let (Some(a), Some(z)) = (project(a), project(z)) else { continue };
         let n = ((z.0 - a.0).length() / 4.0).ceil().clamp(1.0, 256.0) as usize;
         let at = |t: f32| (a.0 + (z.0 - a.0) * t, a.1 + (z.1 - a.1) * t);
@@ -132,9 +134,9 @@ pub fn paint_shape(p: &egui::Painter, b: &Built, project: &Project<'_>, base: Co
 }
 
 /// The edges of a shape as a thin outline: where it was before the drag.
-pub fn paint_outline(p: &egui::Painter, b: &Built, project: &Project<'_>, color: Color32) {
+pub fn paint_outline(p: &egui::Painter, edges: &[(V3, V3)], project: &Project<'_>, color: Color32) {
     let st = Stroke::new(1.0, color);
-    for (a, z) in edges(b) {
+    for &(a, z) in edges {
         if let (Some(a), Some(z)) = (project(a), project(z)) {
             p.line_segment([a.0, z.0], st);
         }
@@ -162,9 +164,9 @@ fn overlap(a: Rect, b: Rect) -> f32 {
 
 /// A place for each label, in order of importance: beyond its arrow end and outside the body,
 /// never on an earlier label or an arrow while another place exists. `at`: (end, outward, size).
-pub fn place(at: &[(Pos2, Vec2, Vec2)], _body: Rect, _arrows: &[[Pos2; 2]], _clip: Rect) -> Vec<Rect> {
-    let _ = overlap as fn(Rect, Rect) -> f32;
-    at.iter().map(|x| Rect::from_center_size(x.0, x.2)).collect()
+pub fn place(at: &[(Pos2, Vec2, Vec2)], body: Rect, arrows: &[[Pos2; 2]], clip: Rect) -> Vec<Rect> {
+    let _ = (body, arrows, clip, overlap as fn(_, _) -> _, crosses as fn(_, _) -> _);
+    at.iter().map(|a| Rect::from_center_size(a.0, a.2)).collect()
 }
 
 #[cfg(test)]
@@ -188,5 +190,46 @@ mod tests {
             assert!(!arrows.iter().any(|a| crosses(*r, *a)));
         }
         assert_eq!(got.len(), 3);
+    }
+
+    /// Time per frame of the dragged shape over the heaviest families (perf run).
+    #[test]
+    #[ignore]
+    fn family_drag_frame_time() {
+        const FAMILIES: [(&str, &str); 4] = [
+            ("parts", include_str!("../../geom/src/component/parts.ddcf")),
+            ("endplate", include_str!("../../geom/src/component/endplate_new.ddcf")),
+            ("toilet", include_str!("../../geom/src/component/toilet_new.ddcf")),
+            ("golden", include_str!("../../geom/src/component/ddcf_golden.ddcf")),
+        ];
+        let ms = |t: std::time::Instant| t.elapsed().as_secs_f64() * 1e3;
+        for (name, text) in FAMILIES {
+            let Some(b) = ddc_geom::component::Family::parse(text).ok().and_then(|f| {
+                let types = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
+                ddc_geom::component::drag::shape(&f, &types, &[], ddc_geom::component::Lod::Medium).ok()
+            }) else {
+                println!("FAMDRAG {name} does not build");
+                continue;
+            };
+            let at = std::time::Instant::now();
+            let e = edges(&b);
+            let found = ms(at);
+            let (lo, size) = (b.bbox[0], (b.bbox[1] - b.bbox[0]).len().max(0.05));
+            let k = 600.0 / size;
+            let project = |p: V3| Some((pos2(200.0 + ((p.x - lo.x + 0.5 * (p.y - lo.y)) * k) as f32, 700.0 - ((p.z - lo.z + 0.3 * (p.y - lo.y)) * k) as f32), (p.y - p.z) as f32));
+            let ctx = egui::Context::default();
+            let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1366.0, 768.0))), ..Default::default() };
+            let mut frames = vec![];
+            for _ in 0..10 {
+                let _ = ctx.run(input.clone(), |ctx| {
+                    let p = ctx.layer_painter(egui::LayerId::background());
+                    let at = std::time::Instant::now();
+                    paint_shape(&p, &b, &e, &project, Color32::GRAY, Color32::BLACK);
+                    frames.push(ms(at));
+                });
+            }
+            frames.sort_by(f64::total_cmp);
+            println!("FAMDRAG {name} tris={} edges={} edges_ms={found:.2} frame_ms={:.2}", b.mesh.triangles.len(), e.len(), frames[frames.len() / 2]);
+        }
     }
 }

@@ -27,22 +27,33 @@ impl View {
         out
     }
 
-    /// Frames until nothing is being rebuilt.
-    fn settle(&mut self) {
+    /// Frames until nothing is being rebuilt; the value written meanwhile, if any.
+    fn settle(&mut self) -> Option<(String, f64)> {
         let from = Instant::now();
+        let mut out = None;
         loop {
-            self.frame(vec![]);
+            out = self.frame(vec![]).or(out);
             if !self.dims.live.busy() || from.elapsed() > Duration::from_secs(30) {
                 break;
             }
             std::thread::yield_now();
         }
-        self.frame(vec![]);
+        self.frame(vec![]).or(out)
+    }
+
+    /// Releases the pointer and waits for the value to be built and written.
+    fn let_go(&mut self, at: Pos2) -> Option<(String, f64)> {
+        let now = self.button(at, false);
+        now.or_else(|| self.settle())
     }
 
     fn new() -> View {
+        View::of(DEMO)
+    }
+
+    fn of(text: &str) -> View {
         let mut v = View { ctx: egui::Context::default(), dims: DimDrag::default() };
-        v.dims.follow("demo", || Some((Family::parse(DEMO).unwrap(), vec![], vec![])));
+        v.dims.follow("demo", || Some((Family::parse(text).unwrap(), vec![], vec![])));
         v.settle();
         v
     }
@@ -75,7 +86,7 @@ fn a_pull_snaps_and_is_written_once_on_release() {
     let to = v.pull(20.6);
     assert!(v.dims.dragging());
     v.settle();
-    let got = v.button(to, false).expect("a value to write");
+    let got = v.let_go(to).expect("a value to write");
     // the face of a centred body moves half as fast as the width: 0.103 m of it is 0.206 m, snapped
     assert!(got.0 == "Width" && (got.1 - 0.81).abs() < 1e-9, "{got:?}");
     assert_eq!(v.button(to, false), None);
@@ -89,7 +100,7 @@ fn past_the_limit_it_stops_and_says_so() {
     assert!((a.value - 1.2).abs() < 1e-9 && a.stop == Some(Stop { bound: 1.2, upper: true }));
     v.settle();
     assert!((v.dims.shape().unwrap().bbox[1].x - 0.6).abs() < 1e-9, "the shape follows while held");
-    assert_eq!(v.button(to, false).map(|x| x.1), Some(1.2));
+    assert_eq!(v.let_go(to).map(|x| x.1), Some(1.2));
 }
 
 #[test]
@@ -103,4 +114,22 @@ fn a_number_typed_while_pulling_is_taken_as_written_and_esc_returns() {
     v.settle();
     assert!((v.dims.shape().unwrap().bbox[1].x - 0.3).abs() < 1e-9);
     assert_eq!(v.button(to, false), None);
+}
+
+#[test]
+fn a_size_that_cannot_be_built_is_never_written() {
+    // a frame of 50 mm walls needs more than 100 mm
+    let mut v = View::of("family F\ncategory generic\nparam W length type 110mm\nextrude R frame(0mm, 0mm, W, 200mm, 50mm) z(0mm, 100mm)\n");
+    let at = v.dims.hits[0].center();
+    v.frame(vec![Event::PointerMoved(at)]);
+    v.button(at, true);
+    v.button(at, false);
+    v.frame(vec![]);
+    assert_eq!(v.key(Key::ArrowDown), None);
+    assert_eq!(v.settle(), None);
+    assert!(!v.dims.dragging() && v.dims.refused.is_some());
+    assert!((v.dims.handles[0].value - 0.11).abs() < 1e-9);
+    let first = v.key(Key::ArrowUp);
+    let got = first.or_else(|| v.settle()).expect("a value that builds");
+    assert!((got.1 - 0.12).abs() < 1e-9, "{got:?}");
 }
