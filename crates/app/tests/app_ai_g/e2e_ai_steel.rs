@@ -254,7 +254,7 @@ fn a_hangar_is_generated_with_its_outfit_and_applied() {
     {
         let sql = "SELECT o.*, '|' AS host, w.* FROM opening o LEFT JOIN wall w ON w.id = o.wall ORDER BY o.id";
         let mut st = ed.model.sql().prepare(sql).unwrap();
-        let names: Vec<String> = st.column_names().iter().map(|c| c.to_string()).collect();
+        let names: Vec<String> = st.column_names().map(|c| c.to_string()).collect();
         let mut rows = st.query([]).unwrap();
         let mut text = String::new();
         while let Some(r) = rows.next().unwrap() {
