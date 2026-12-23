@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} линии, {arcs} дъги, {texts} текста, {fills} запълвания, {layers} слоя; мерна единица {unit} mm",
  "dlg.dw.summary_paper": "; листа за печат {n} (не са поставени на подложката)",
  "dlg.dw.summary_unknown": "; не са прехвърлени: {list}",
- "dlg.dw.summary_more": " и още {n} вида"
+ "dlg.dw.summary_more": " и още {n} вида",
+ "dlg.imp.own_btn": "Собствени четци…",
+ "dlg.imp.own_title": "Собствени четци",
+ "dlg.imp.own_hint": "Четецът е програма на този компютър, която превръща файл в обменната форма. Тя работи с вашите права: добавяйте само програми, на които имате доверие.",
+ "dlg.imp.own_program": "Програма",
+ "dlg.imp.own_script": "Скрипт (по избор)",
+ "dlg.imp.own_formats": "Файлови разширения",
+ "dlg.imp.own_add": "Добавяне",
+ "dlg.imp.own_remove": "Премахване",
+ "dlg.imp.own_run": "Стартиране на тази програма",
+ "dlg.imp.own_ask": "За прочитането на този файл ще се стартира програмата:",
+ "dlg.imp.own_limits": "Спира след {min} минути или {mb} MB изход. Можете да откажете по всяко време."
 }

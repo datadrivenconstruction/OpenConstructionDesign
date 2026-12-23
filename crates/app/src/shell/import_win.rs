@@ -45,6 +45,11 @@ pub struct ImportFlow {
     pub outcome: Option<Outcome>,
     pub dev_open: bool,
     dev_note: Option<String>,
+    own_open: bool,
+    own_program: String,
+    own_script: String,
+    own_formats: String,
+    own_note: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -187,6 +192,21 @@ enum Act {
     Close,
     Another,
     DevOpen,
+    OwnOpen,
+    RunOwn(String),
+}
+
+/// What will run, shown before it runs.
+fn own_body(ui: &mut egui::Ui, r: &ddc_io::bridge::own::Reader) {
+    use ddc_io::bridge::own;
+    kit::warn_note(ui, tr("dlg.imp.own_ask", &[]));
+    for file in std::iter::once(&r.program).chain(&r.script) {
+        let path = file.path.display().to_string();
+        ui.add(egui::Label::new(path).wrap());
+    }
+    let minutes = (own::TIME_LIMIT.as_secs() / 60).to_string();
+    let mb = (own::OUTPUT_LIMIT >> 20).to_string();
+    kit::elided_weak(ui, &tr("dlg.imp.own_limits", &[("min", &minutes), ("mb", &mb)]));
 }
 
 /// One row of the format list.
@@ -321,6 +341,10 @@ impl EditorApp {
         let mut open = self.import_open;
         let mut act = None;
         let shown_path = self.import_path.clone();
+        let own = self
+            .bridges
+            .own_for(Path::new(self.import_path.trim()))
+            .cloned();
         kit::Dialog::new("import", tr("dlg.imp.title", &[]), kit::DialogSize::Form)
             .open(&mut open)
             .esc_closes(state != Phase::Run)
@@ -348,7 +372,10 @@ impl EditorApp {
                 });
                 ui.add_space(space::SM);
                 kit::zone(ui, "imp.body", ZONE_H, |ui| match state {
-                    Phase::Pick => formats_body(ui, &entries),
+                    Phase::Pick => match &own {
+                        Some(r) => own_body(ui, r),
+                        None => formats_body(ui, &entries),
+                    },
                     Phase::Run => {
                         if let Some(v) = &view {
                             run_body(ui, &self.sh.cat, v);
@@ -362,15 +389,33 @@ impl EditorApp {
                 });
                 kit::dialog_footer(ui, |ui| match state {
                     Phase::Pick => {
-                        let why = blocked(&self.import_path, &entries);
-                        let go = kit::primary_button(ui, tr("dlg.imp.go", &[]), why.is_none());
+                        let why = match own {
+                            Some(_) => None,
+                            None => blocked(&self.import_path, &entries),
+                        };
+                        let label = match own {
+                            Some(_) => "dlg.imp.own_run",
+                            None => "dlg.imp.go",
+                        };
+                        let go = kit::primary_button(ui, tr(label, &[]), why.is_none());
                         // loads a model: a click, never Enter from the path field
                         let go = match &why {
                             Some(w) => go.on_disabled_hover_text(w.as_str()),
                             None => go,
                         };
                         if go.clicked() {
-                            act = Some(Act::Go(self.import_path.trim().to_string()));
+                            let path = self.import_path.trim().to_string();
+                            act = Some(match own {
+                                Some(_) => Act::RunOwn(path),
+                                None => Act::Go(path),
+                            });
+                        }
+                        if !cfg!(target_arch = "wasm32")
+                            && Button::quiet(&tr("dlg.imp.own_btn", &[]))
+                                .show(ui, &th)
+                                .clicked()
+                        {
+                            act = Some(Act::OwnOpen);
                         }
                         if kit::cancel_button(ui, tr("dlg.close", &[])).clicked() {
                             act = Some(Act::Close);
@@ -449,6 +494,11 @@ impl EditorApp {
                 self.import_path.clear();
             }
             Some(Act::DevOpen) => self.import_flow.dev_open = true,
+            Some(Act::OwnOpen) => self.import_flow.own_open = true,
+            Some(Act::RunOwn(p)) => {
+                self.import_flow.outcome = None;
+                self.run_own_reader(Path::new(&p));
+            }
             None => {}
         }
         // import_any may have moved on to another window or reported a failure
@@ -458,6 +508,165 @@ impl EditorApp {
         }
         if self.import_flow.dev_open {
             self.import_dev_window(ctx);
+        }
+        if self.import_flow.own_open {
+            self.own_readers_window(ctx);
+        }
+    }
+
+    /// The Import window with a file of a registered reader, waiting for the click.
+    pub(crate) fn show_own_reader(&mut self, path: &Path) {
+        if self.import_job.is_none() {
+            self.import_path = path.to_string_lossy().into_owned();
+            self.import_flow.outcome = None;
+        }
+        self.import_open = true;
+        if self.chrome.start.open {
+            self.close_start();
+        }
+    }
+
+    fn run_own_reader(&mut self, path: &Path) {
+        let Some(reader) = self.bridges.own_for(path).cloned() else {
+            return;
+        };
+        if self.io_busy() {
+            self.ed.status = Some(tr("job.busy", &[]));
+            return;
+        }
+        self.prefs.touch_recent(&path.to_string_lossy());
+        self.prefs.save();
+        self.import_job = Some(crate::import::Job::start_own(reader, path.to_path_buf()));
+    }
+
+    /// Adding and removing own readers: the person's act, never a command or a project.
+    fn own_readers_window(&mut self, ctx: &egui::Context) {
+        let mut open = self.import_flow.own_open;
+        let (mut add, mut remove, mut pick_program, mut pick_script) = (false, None, false, false);
+        kit::Dialog::new(
+            "import_own",
+            tr("dlg.imp.own_title", &[]),
+            kit::DialogSize::Form,
+        )
+        .open(&mut open)
+        .stable()
+        .show(ctx, |ui| {
+            let th = theme::of(ui.ctx());
+            ui.add(egui::Label::new(tr("dlg.imp.own_hint", &[])).wrap());
+            ui.add_space(space::SM);
+            for (i, r) in self.bridges.own.iter().enumerate() {
+                let file = r.script.as_ref().unwrap_or(&r.program);
+                let path = file.path.display().to_string();
+                ui.horizontal(|ui| {
+                    ui.label(format!(".{}", r.formats.join(" .")));
+                    if Button::quiet(&tr("dlg.imp.own_remove", &[]))
+                        .show(ui, &th)
+                        .clicked()
+                    {
+                        remove = Some(i);
+                    }
+                });
+                kit::name_with_tip(ui, &path, &path, true);
+            }
+            ui.add_space(space::SM);
+            let flow = &mut self.import_flow;
+            for (key, id, value, pick) in [
+                ("dlg.imp.own_program", "imp.own.program", &mut flow.own_program, Some(&mut pick_program)),
+                ("dlg.imp.own_script", "imp.own.script", &mut flow.own_script, Some(&mut pick_script)),
+                ("dlg.imp.own_formats", "imp.own.formats", &mut flow.own_formats, None),
+            ] {
+                let label = tr(key, &[]);
+                let label_id = ui.label(label.as_str()).id;
+                ui.horizontal(|ui| {
+                    let room = ui.available_width() - PICK_W - ui.spacing().item_spacing.x;
+                    TextField::new(value)
+                        .labelled_by(label_id, &label)
+                        .id_salt(id)
+                        .width(room)
+                        .show(ui, &th);
+                    if let Some(pick) = pick {
+                        *pick = Button::secondary(&tr("dlg.imp.pick", &[]))
+                            .min_width(PICK_W)
+                            .show(ui, &th)
+                            .clicked();
+                    }
+                });
+            }
+            if let Some(n) = &self.import_flow.own_note {
+                kit::error_note(ui, n);
+            }
+            kit::dialog_footer(ui, |ui| {
+                let ready = !self.import_flow.own_program.trim().is_empty()
+                    && !self.import_flow.own_formats.trim().is_empty();
+                // lets a program run: a click, never Enter
+                add = kit::primary_button(ui, tr("dlg.imp.own_add", &[]), ready).clicked();
+                if kit::cancel_button(ui, tr("dlg.close", &[])).clicked() {
+                    self.import_flow.own_open = false;
+                }
+            });
+        });
+        for (wanted, script) in [(pick_program, false), (pick_script, true)] {
+            if wanted {
+                crate::file_pick::Dlg::new().pick_file_then(self, move |app, p| {
+                    if let Some(p) = p {
+                        let p = p.to_string_lossy().into_owned();
+                        if script {
+                            app.import_flow.own_script = p;
+                        } else {
+                            app.import_flow.own_program = p;
+                        }
+                    }
+                });
+            }
+        }
+        if add || remove.is_some() {
+            self.change_own_readers(remove);
+        }
+        self.import_flow.own_open &= open;
+    }
+
+    /// Removes reader `remove`, or adds the one typed in the form.
+    fn change_own_readers(&mut self, remove: Option<usize>) {
+        use ddc_io::bridge::own;
+        let mut readers = self.bridges.own.clone();
+        let changed = match remove {
+            Some(i) if i < readers.len() => {
+                readers.remove(i);
+                Ok(())
+            }
+            _ => {
+                let taken: Vec<&str> = crate::open::ALL
+                    .iter()
+                    .copied()
+                    .chain(drawing_win::import_exts())
+                    .chain(self.bridges.list.iter().flat_map(|b| b.formats.iter().map(String::as_str)))
+                    .chain(readers.iter().flat_map(|r| r.formats.iter().map(String::as_str)))
+                    .collect();
+                let script = self.import_flow.own_script.trim();
+                own::register(
+                    Path::new(self.import_flow.own_program.trim()),
+                    (!script.is_empty()).then(|| Path::new(script)),
+                    &self.import_flow.own_formats,
+                    &taken,
+                )
+                .map(|r| readers.push(r))
+            }
+        };
+        let saved = changed.and_then(|()| match own::list_path() {
+            Some(p) => own::save(&p, &readers),
+            None => Err(tr("edit_panels.imp.no_settings", &[])),
+        });
+        match saved {
+            Ok(()) => {
+                self.bridges.own = readers;
+                self.import_flow.own_note = None;
+                if remove.is_none() {
+                    self.import_flow.own_program.clear();
+                    self.import_flow.own_script.clear();
+                    self.import_flow.own_formats.clear();
+                }
+            }
+            Err(e) => self.import_flow.own_note = Some(e),
         }
     }
 

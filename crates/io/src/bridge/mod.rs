@@ -7,6 +7,7 @@
 pub mod discover;
 pub mod limit;
 pub mod map;
+pub mod own;
 pub mod package;
 pub mod run;
 pub mod sig;

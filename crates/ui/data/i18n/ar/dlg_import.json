@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} خطوط، {arcs} أقواس، {texts} نصوص، {fills} تعبئات، {layers} طبقات؛ الوحدة {unit} ملم",
  "dlg.dw.summary_paper": "؛ أوراق ورقية {n} (غير موضوعة على الخلفية)",
  "dlg.dw.summary_unknown": "؛ لم يتم نقلها: {list}",
- "dlg.dw.summary_more": " و{n} أنواع أخرى"
+ "dlg.dw.summary_more": " و{n} أنواع أخرى",
+ "dlg.imp.own_btn": "قارئاتك الخاصة…",
+ "dlg.imp.own_title": "قارئاتك الخاصة",
+ "dlg.imp.own_hint": "القارئ برنامج على هذا الحاسوب يحوّل الملف إلى صيغة التبادل. يعمل بصلاحياتك: أضف فقط البرامج التي تثق بها.",
+ "dlg.imp.own_program": "البرنامج",
+ "dlg.imp.own_script": "السكربت (اختياري)",
+ "dlg.imp.own_formats": "امتدادات الملفات",
+ "dlg.imp.own_add": "إضافة",
+ "dlg.imp.own_remove": "إزالة",
+ "dlg.imp.own_run": "تشغيل هذا البرنامج",
+ "dlg.imp.own_ask": "لقراءة هذا الملف سيبدأ هذا البرنامج:",
+ "dlg.imp.own_limits": "يتوقف بعد {min} دقيقة أو {mb} ميغابايت من المخرجات. يمكنك الإلغاء في أي وقت."
 }

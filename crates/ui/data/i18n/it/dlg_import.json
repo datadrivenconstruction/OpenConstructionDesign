@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} linee, {arcs} archi, {texts} testi, {fills} campiture, {layers} strati; unità {unit} mm",
  "dlg.dw.summary_paper": "; tavole cartacee {n} (non posizionate sul sottofondo)",
  "dlg.dw.summary_unknown": "; non riportati: {list}",
- "dlg.dw.summary_more": " e altri {n} tipi"
+ "dlg.dw.summary_more": " e altri {n} tipi",
+ "dlg.imp.own_btn": "Lettori personali…",
+ "dlg.imp.own_title": "Lettori personali",
+ "dlg.imp.own_hint": "Un lettore è un programma di questo computer che converte un file nel formato di scambio. Viene eseguito con i tuoi permessi: aggiungi solo programmi fidati.",
+ "dlg.imp.own_program": "Programma",
+ "dlg.imp.own_script": "Script (facoltativo)",
+ "dlg.imp.own_formats": "Estensioni dei file",
+ "dlg.imp.own_add": "Aggiungi",
+ "dlg.imp.own_remove": "Rimuovi",
+ "dlg.imp.own_run": "Esegui questo programma",
+ "dlg.imp.own_ask": "Per leggere questo file verrà avviato questo programma:",
+ "dlg.imp.own_limits": "Si ferma dopo {min} minuti o {mb} MB di output. Puoi annullare in qualsiasi momento."
 }

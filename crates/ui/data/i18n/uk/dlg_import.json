@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: ліній {lines}, дуг {arcs}, текстів {texts}, заливок {fills}, шарів {layers}; одиниця {unit} мм",
  "dlg.dw.summary_paper": "; паперових аркушів {n} (не розміщено на підкладці)",
  "dlg.dw.summary_unknown": "; не перенесено: {list}",
- "dlg.dw.summary_more": " та ще {n} видів"
+ "dlg.dw.summary_more": " та ще {n} видів",
+ "dlg.imp.own_btn": "Власні читачі…",
+ "dlg.imp.own_title": "Власні читачі",
+ "dlg.imp.own_hint": "Читач: це програма на цьому комп’ютері, яка переводить файл у форму обміну. Вона працює з вашими правами: додавайте лише програми, яким довіряєте.",
+ "dlg.imp.own_program": "Програма",
+ "dlg.imp.own_script": "Скрипт (необов’язково)",
+ "dlg.imp.own_formats": "Розширення файлів",
+ "dlg.imp.own_add": "Додати",
+ "dlg.imp.own_remove": "Видалити",
+ "dlg.imp.own_run": "Запустити цю програму",
+ "dlg.imp.own_ask": "Щоб прочитати цей файл, буде запущено програму:",
+ "dlg.imp.own_limits": "Зупиниться через {min} хвилин або після {mb} МБ виводу. Скасувати можна будь-коли."
 }

@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} joont, {arcs} kaart, {texts} teksti, {fills} täidet, {layers} kihti; ühik {unit} mm",
  "dlg.dw.summary_paper": "; paberilehti {n} (aluspildile ei paigutatud)",
  "dlg.dw.summary_unknown": "; ei kantud üle: {list}",
- "dlg.dw.summary_more": " ja veel {n} liiki"
+ "dlg.dw.summary_more": " ja veel {n} liiki",
+ "dlg.imp.own_btn": "Oma lugejad…",
+ "dlg.imp.own_title": "Oma lugejad",
+ "dlg.imp.own_hint": "Lugeja on selle arvuti programm, mis teisendab faili vahetusvormi. See töötab teie õigustega: lisage ainult usaldusväärseid programme.",
+ "dlg.imp.own_program": "Programm",
+ "dlg.imp.own_script": "Skript (valikuline)",
+ "dlg.imp.own_formats": "Faililaiendid",
+ "dlg.imp.own_add": "Lisa",
+ "dlg.imp.own_remove": "Eemalda",
+ "dlg.imp.own_run": "Käivita see programm",
+ "dlg.imp.own_ask": "Selle faili lugemiseks käivitatakse programm:",
+ "dlg.imp.own_limits": "See peatub {min} minuti või {mb} MB väljundi järel. Saate igal ajal katkestada."
 }

@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: 線 {lines}、円弧 {arcs}、文字 {texts}、塗りつぶし {fills}、レイヤ {layers}; 単位 {unit} mm",
  "dlg.dw.summary_paper": "; 用紙シート {n} (下敷きには配置されません)",
  "dlg.dw.summary_unknown": "; 引き継がれないもの: {list}",
- "dlg.dw.summary_more": " ほか {n} 種類"
+ "dlg.dw.summary_more": " ほか {n} 種類",
+ "dlg.imp.own_btn": "独自の読み込みプログラム…",
+ "dlg.imp.own_title": "独自の読み込みプログラム",
+ "dlg.imp.own_hint": "ファイルを交換形式に変換する、このコンピューター上のプログラムです。あなたの権限で実行されるため、信頼できるものだけを追加してください。",
+ "dlg.imp.own_program": "プログラム",
+ "dlg.imp.own_script": "スクリプト（任意）",
+ "dlg.imp.own_formats": "ファイル拡張子",
+ "dlg.imp.own_add": "追加",
+ "dlg.imp.own_remove": "削除",
+ "dlg.imp.own_run": "このプログラムを実行",
+ "dlg.imp.own_ask": "このファイルを読み込むため、次のプログラムを起動します：",
+ "dlg.imp.own_limits": "{min} 分経過または出力 {mb} MB で停止します。いつでも中止できます。"
 }

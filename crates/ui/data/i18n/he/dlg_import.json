@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} קווים, {arcs} קשתות, {texts} טקסטים, {fills} מילויים, {layers} שכבות; יחידה {unit} mm",
  "dlg.dw.summary_paper": "; גיליונות נייר {n} (לא מוצבים על הרקע)",
  "dlg.dw.summary_unknown": "; לא הועברו: {list}",
- "dlg.dw.summary_more": " ועוד {n} סוגים"
+ "dlg.dw.summary_more": " ועוד {n} סוגים",
+ "dlg.imp.own_btn": "קוראים אישיים…",
+ "dlg.imp.own_title": "קוראים אישיים",
+ "dlg.imp.own_hint": "קורא הוא תוכנית במחשב זה שממירה קובץ לתצורת ההחלפה. היא רצה בהרשאות שלך: הוסיפו רק תוכניות מהימנות.",
+ "dlg.imp.own_program": "תוכנית",
+ "dlg.imp.own_script": "סקריפט (לא חובה)",
+ "dlg.imp.own_formats": "סיומות קבצים",
+ "dlg.imp.own_add": "הוספה",
+ "dlg.imp.own_remove": "הסרה",
+ "dlg.imp.own_run": "הפעלת תוכנית זו",
+ "dlg.imp.own_ask": "לקריאת הקובץ תופעל התוכנית:",
+ "dlg.imp.own_limits": "נעצרת אחרי {min} דקות או {mb} MB של פלט. אפשר לבטל בכל רגע."
 }

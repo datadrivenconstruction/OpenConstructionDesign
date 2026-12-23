@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} çizgi, {arcs} yay, {texts} metin, {fills} dolgu, {layers} katman; birim {unit} mm",
  "dlg.dw.summary_paper": "; kâğıt sayfaları {n} (altlığa yerleştirilmedi)",
  "dlg.dw.summary_unknown": "; aktarılmadı: {list}",
- "dlg.dw.summary_more": " ve {n} tür daha"
+ "dlg.dw.summary_more": " ve {n} tür daha",
+ "dlg.imp.own_btn": "Kendi okuyucular…",
+ "dlg.imp.own_title": "Kendi okuyucular",
+ "dlg.imp.own_hint": "Okuyucu, bu bilgisayarda bir dosyayı değişim biçimine dönüştüren bir programdır. Sizin haklarınızla çalışır: yalnızca güvendiğiniz programları ekleyin.",
+ "dlg.imp.own_program": "Program",
+ "dlg.imp.own_script": "Betik (isteğe bağlı)",
+ "dlg.imp.own_formats": "Dosya uzantıları",
+ "dlg.imp.own_add": "Ekle",
+ "dlg.imp.own_remove": "Kaldır",
+ "dlg.imp.own_run": "Bu programı çalıştır",
+ "dlg.imp.own_ask": "Bu dosyayı okumak için şu program başlatılacak:",
+ "dlg.imp.own_limits": "{min} dakika veya {mb} MB çıktıdan sonra durur. İstediğiniz an iptal edebilirsiniz."
 }

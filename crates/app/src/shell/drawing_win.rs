@@ -106,6 +106,12 @@ impl EditorApp {
         self.prefs.touch_recent(&path.to_string_lossy());
         self.prefs.save();
         self.import_path = path.to_string_lossy().to_string();
+        // a registered reader never starts from here: the window asks first
+        self.bridges.ensure_loaded();
+        if self.bridges.own_for(path).is_some() {
+            self.show_own_reader(path);
+            return;
+        }
         use crate::open::gate::Route;
         let route = crate::open::gate::route(&ext);
         if route == Route::Module && crate::open::jobs(self).running() {

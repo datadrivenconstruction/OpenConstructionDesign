@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} خط، {arcs} کمان، {texts} متن، {fills} پرکردن، {layers} لایه؛ واحد {unit} mm",
  "dlg.dw.summary_paper": "; برگه‌های کاغذی {n} (روی زیرنقشه قرار نگرفتند)",
  "dlg.dw.summary_unknown": "; منتقل نشد: {list}",
- "dlg.dw.summary_more": " و {n} نوع دیگر"
+ "dlg.dw.summary_more": " و {n} نوع دیگر",
+ "dlg.imp.own_btn": "خواننده‌های شخصی…",
+ "dlg.imp.own_title": "خواننده‌های شخصی",
+ "dlg.imp.own_hint": "خواننده برنامه‌ای روی این رایانه است که پرونده را به قالب تبادل تبدیل می‌کند. با دسترسی شما اجرا می‌شود: فقط برنامه‌های مورد اعتماد را بیفزایید.",
+ "dlg.imp.own_program": "برنامه",
+ "dlg.imp.own_script": "اسکریپت (اختیاری)",
+ "dlg.imp.own_formats": "پسوندهای پرونده",
+ "dlg.imp.own_add": "افزودن",
+ "dlg.imp.own_remove": "حذف",
+ "dlg.imp.own_run": "اجرای این برنامه",
+ "dlg.imp.own_ask": "برای خواندن این پرونده این برنامه اجرا می‌شود:",
+ "dlg.imp.own_limits": "پس از {min} دقیقه یا {mb} مگابایت خروجی متوقف می‌شود. هر لحظه می‌توانید لغو کنید."
 }

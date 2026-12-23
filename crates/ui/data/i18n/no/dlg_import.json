@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} linjer, {arcs} buer, {texts} tekster, {fills} fyll, {layers} lag; enhet {unit} mm",
  "dlg.dw.summary_paper": "; papirark {n} (ikke plassert på underlaget)",
  "dlg.dw.summary_unknown": "; ikke overført: {list}",
- "dlg.dw.summary_more": " og {n} flere typer"
+ "dlg.dw.summary_more": " og {n} flere typer",
+ "dlg.imp.own_btn": "Egne lesere…",
+ "dlg.imp.own_title": "Egne lesere",
+ "dlg.imp.own_hint": "En leser er et program på denne datamaskinen som gjør en fil om til utvekslingsformen. Den kjører med dine rettigheter: legg bare til programmer du stoler på.",
+ "dlg.imp.own_program": "Program",
+ "dlg.imp.own_script": "Skript (valgfritt)",
+ "dlg.imp.own_formats": "Filendelser",
+ "dlg.imp.own_add": "Legg til",
+ "dlg.imp.own_remove": "Fjern",
+ "dlg.imp.own_run": "Kjør dette programmet",
+ "dlg.imp.own_ask": "For å lese filen startes dette programmet:",
+ "dlg.imp.own_limits": "Det stopper etter {min} minutter eller {mb} MB utdata. Du kan avbryte når som helst."
 }

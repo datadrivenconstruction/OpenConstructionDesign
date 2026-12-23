@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} Linien, {arcs} Bögen, {texts} Texte, {fills} Flächen, {layers} Ebenen; Einheit {unit} mm",
  "dlg.dw.summary_paper": "; Papierblätter {n} (nicht auf die Unterlage gesetzt)",
  "dlg.dw.summary_unknown": "; nicht übernommen: {list}",
- "dlg.dw.summary_more": " und {n} weitere Arten"
+ "dlg.dw.summary_more": " und {n} weitere Arten",
+ "dlg.imp.own_btn": "Eigene Leser…",
+ "dlg.imp.own_title": "Eigene Leser",
+ "dlg.imp.own_hint": "Ein Leser ist ein Programm auf diesem Computer, das eine Datei in die Austauschform bringt. Er läuft mit Ihren Rechten: Fügen Sie nur Programme hinzu, denen Sie vertrauen.",
+ "dlg.imp.own_program": "Programm",
+ "dlg.imp.own_script": "Skript (optional)",
+ "dlg.imp.own_formats": "Dateiendungen",
+ "dlg.imp.own_add": "Hinzufügen",
+ "dlg.imp.own_remove": "Entfernen",
+ "dlg.imp.own_run": "Dieses Programm starten",
+ "dlg.imp.own_ask": "Um diese Datei zu lesen, wird dieses Programm gestartet:",
+ "dlg.imp.own_limits": "Es endet nach {min} Minuten oder {mb} MB Ausgabe. Sie können jederzeit abbrechen."
 }

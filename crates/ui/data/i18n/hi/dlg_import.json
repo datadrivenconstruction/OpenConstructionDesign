@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} रेखाएं, {arcs} चाप, {texts} पाठ, {fills} भराव, {layers} लेयर; इकाई {unit} mm",
  "dlg.dw.summary_paper": "; पेपर शीट {n} (अंडरले पर नहीं रखी गईं)",
  "dlg.dw.summary_unknown": "; साथ नहीं लाए गए: {list}",
- "dlg.dw.summary_more": " और {n} प्रकार"
+ "dlg.dw.summary_more": " और {n} प्रकार",
+ "dlg.imp.own_btn": "अपने रीडर…",
+ "dlg.imp.own_title": "अपने रीडर",
+ "dlg.imp.own_hint": "रीडर इस कंप्यूटर का एक प्रोग्राम है जो फ़ाइल को विनिमय रूप में बदलता है। यह आपके अधिकारों से चलता है: केवल भरोसेमंद प्रोग्राम जोड़ें।",
+ "dlg.imp.own_program": "प्रोग्राम",
+ "dlg.imp.own_script": "स्क्रिप्ट (वैकल्पिक)",
+ "dlg.imp.own_formats": "फ़ाइल एक्सटेंशन",
+ "dlg.imp.own_add": "जोड़ें",
+ "dlg.imp.own_remove": "हटाएँ",
+ "dlg.imp.own_run": "यह प्रोग्राम चलाएँ",
+ "dlg.imp.own_ask": "इस फ़ाइल को पढ़ने के लिए यह प्रोग्राम शुरू होगा:",
+ "dlg.imp.own_limits": "{min} मिनट या {mb} MB आउटपुट के बाद यह रुक जाता है। आप कभी भी रद्द कर सकते हैं।"
 }

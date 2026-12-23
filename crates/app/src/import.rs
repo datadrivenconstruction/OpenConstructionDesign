@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::sync::Arc;
 
-use ddc_io::bridge::{self, proto::Frame, Bridge, Report, TrustStore};
+use ddc_io::bridge::{self, own, proto, proto::Frame, Bridge, Report, TrustStore};
 
 /// Extensions always shown in the list (only an external module reads them).
 pub const EXPECTED: &[&[&str]] = &[&["rvt", "rfa"]];
@@ -30,6 +30,8 @@ pub struct Entry {
 pub struct Bridges {
     pub list: Vec<Bridge>,
     pub trust: TrustStore,
+    /// Readers the person registered (`ddc_io::bridge::own`), from the settings folder only.
+    pub own: Vec<own::Reader>,
     /// The folder was scanned (`load`); `pending` starts without it.
     loaded: bool,
     /// A frame has been drawn since `pending`.
@@ -41,13 +43,14 @@ impl Bridges {
     /// settings folder, not the bridges folder; `DDC_BRIDGE_DIR` does not affect keys).
     pub fn load() -> Self {
         let (list, trust) = bridge::installed();
-        Self { list, trust, loaded: true, seen: true }
+        let own = own::list_path().map_or_else(Vec::new, |p| own::load(&p));
+        Self { list, trust, own, loaded: true, seen: true }
     }
 
     /// No disk access (folder scan, signature checks): `tick` or `ensure_loaded` reads the folder
     /// after the first editor frame, so the first picture does not wait for it.
     pub fn pending() -> Self {
-        Self { list: Vec::new(), trust: TrustStore::official(), loaded: false, seen: false }
+        Self { list: Vec::new(), trust: TrustStore::official(), own: Vec::new(), loaded: false, seen: false }
     }
 
     /// Scans the folder now unless it was scanned.
@@ -62,6 +65,12 @@ impl Bridges {
         if !self.loaded && std::mem::replace(&mut self.seen, true) {
             self.ensure_loaded();
         }
+    }
+
+    /// The registered reader of a file, by its extension.
+    pub fn own_for(&self, path: &Path) -> Option<&own::Reader> {
+        let ext = path.extension()?.to_str()?;
+        self.own.iter().find(|r| r.reads(ext))
     }
 
     /// Developer mode: adds a key only after explicit user confirmation
@@ -171,19 +180,43 @@ enum Msg {
 
 impl Job {
     pub fn start(dir: PathBuf, trust: TrustStore, input: PathBuf) -> Self {
+        let d = dir.clone();
+        Self::spawn(dir, input, move |input, cancel, progress| {
+            let o = bridge::RunOptions {
+                cancel: Some(cancel),
+                ..Default::default()
+            };
+            bridge::collect_trusted(&d, &trust, input, &o, progress)
+        })
+    }
+
+    /// A registered reader: only after the person pressed the button that shows what runs.
+    pub fn start_own(reader: own::Reader, input: PathBuf) -> Self {
+        Self::spawn(PathBuf::new(), input, move |input, cancel, progress| {
+            own::collect(&reader, input, own::options(cancel), progress)
+        })
+    }
+
+    /// Collects frames only; the model is changed on the main thread when they are applied.
+    fn spawn(
+        dir: PathBuf,
+        input: PathBuf,
+        work: impl FnOnce(
+                &Path,
+                Arc<AtomicBool>,
+                &mut dyn FnMut(&proto::Progress),
+            ) -> Result<Vec<Frame>, bridge::BridgeError>
+            + Send
+            + 'static,
+    ) -> Self {
         let cancel = Arc::new(AtomicBool::new(false));
         let (tx, rx) = channel();
-        let (d, i) = (dir.clone(), input.clone());
-        let o = bridge::RunOptions {
-            cancel: Some(cancel.clone()),
-            ..Default::default()
-        };
+        let (i, c) = (input.clone(), cancel.clone());
         let tx_panic = tx.clone();
-        // collects frames only; the model is changed on the main thread when they are applied
         let _ = crate::jobs::spawn_guarded(
             "import-collect",
             move || {
-                let r = bridge::collect_trusted(&d, &trust, &i, &o, &mut |p| {
+                let r = work(&i, c, &mut |p| {
                     let _ = tx.send(Msg::Progress(p.done, p.total));
                 });
                 let _ = tx.send(Msg::Done(r.map_err(|e| e.to_string())));

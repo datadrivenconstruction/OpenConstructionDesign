@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name} : {lines} lignes, {arcs} arcs, {texts} textes, {fills} remplissages, {layers} calques ; unité {unit} mm",
  "dlg.dw.summary_paper": " ; feuilles papier {n} (non placées sur le fond de plan)",
  "dlg.dw.summary_unknown": " ; non reprises : {list}",
- "dlg.dw.summary_more": " et {n} autres natures"
+ "dlg.dw.summary_more": " et {n} autres natures",
+ "dlg.imp.own_btn": "Lecteurs personnels…",
+ "dlg.imp.own_title": "Lecteurs personnels",
+ "dlg.imp.own_hint": "Un lecteur est un programme de cet ordinateur qui convertit un fichier dans la forme d’échange. Il s’exécute avec vos droits : n’ajoutez que des programmes fiables.",
+ "dlg.imp.own_program": "Programme",
+ "dlg.imp.own_script": "Script (facultatif)",
+ "dlg.imp.own_formats": "Extensions de fichier",
+ "dlg.imp.own_add": "Ajouter",
+ "dlg.imp.own_remove": "Retirer",
+ "dlg.imp.own_run": "Lancer ce programme",
+ "dlg.imp.own_ask": "Pour lire ce fichier, ce programme sera lancé :",
+ "dlg.imp.own_limits": "Il s’arrête après {min} minutes ou {mb} Mo de sortie. Vous pouvez annuler à tout moment."
 }

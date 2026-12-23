@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines}টি লাইন, {arcs}টি আর্ক, {texts}টি টেক্সট, {fills}টি ফিল, {layers}টি স্তর; একক {unit} mm",
  "dlg.dw.summary_paper": "; কাগজের শিট {n} (আন্ডারলেতে বসানো হয়নি)",
  "dlg.dw.summary_unknown": "; স্থানান্তর হয়নি: {list}",
- "dlg.dw.summary_more": " এবং আরও {n} ধরন"
+ "dlg.dw.summary_more": " এবং আরও {n} ধরন",
+ "dlg.imp.own_btn": "নিজস্ব রিডার…",
+ "dlg.imp.own_title": "নিজস্ব রিডার",
+ "dlg.imp.own_hint": "রিডার হলো এই কম্পিউটারের একটি প্রোগ্রাম যা ফাইলকে বিনিময় রূপে বদলায়। এটি আপনার অধিকার নিয়ে চলে: শুধু বিশ্বস্ত প্রোগ্রাম যোগ করুন।",
+ "dlg.imp.own_program": "প্রোগ্রাম",
+ "dlg.imp.own_script": "স্ক্রিপ্ট (ঐচ্ছিক)",
+ "dlg.imp.own_formats": "ফাইল এক্সটেনশন",
+ "dlg.imp.own_add": "যোগ করুন",
+ "dlg.imp.own_remove": "সরান",
+ "dlg.imp.own_run": "এই প্রোগ্রাম চালান",
+ "dlg.imp.own_ask": "এই ফাইল পড়তে নিচের প্রোগ্রামটি চালু হবে:",
+ "dlg.imp.own_limits": "{min} মিনিট বা {mb} MB আউটপুটের পর থেমে যায়। যেকোনো সময় বাতিল করতে পারেন।"
 }

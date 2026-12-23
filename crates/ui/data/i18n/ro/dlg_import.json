@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} linii, {arcs} arce, {texts} texte, {fills} umpleri, {layers} straturi; unitate {unit} mm",
  "dlg.dw.summary_paper": "; foi de hârtie {n} (nu sunt plasate pe suport)",
  "dlg.dw.summary_unknown": "; nu sunt preluate: {list}",
- "dlg.dw.summary_more": " și încă {n} tipuri"
+ "dlg.dw.summary_more": " și încă {n} tipuri",
+ "dlg.imp.own_btn": "Cititoare proprii…",
+ "dlg.imp.own_title": "Cititoare proprii",
+ "dlg.imp.own_hint": "Un cititor este un program de pe acest computer care transformă un fișier în forma de schimb. Rulează cu drepturile dvs.: adăugați doar programe de încredere.",
+ "dlg.imp.own_program": "Program",
+ "dlg.imp.own_script": "Script (opțional)",
+ "dlg.imp.own_formats": "Extensii de fișier",
+ "dlg.imp.own_add": "Adaugă",
+ "dlg.imp.own_remove": "Elimină",
+ "dlg.imp.own_run": "Rulează acest program",
+ "dlg.imp.own_ask": "Pentru a citi acest fișier va porni programul:",
+ "dlg.imp.own_limits": "Se oprește după {min} minute sau {mb} MB de ieșire. Puteți anula oricând."
 }

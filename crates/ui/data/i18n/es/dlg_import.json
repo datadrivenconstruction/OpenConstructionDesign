@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} líneas, {arcs} arcos, {texts} textos, {fills} rellenos, {layers} capas; unidad {unit} mm",
  "dlg.dw.summary_paper": "; láminas de papel {n} (no colocadas en la base)",
  "dlg.dw.summary_unknown": "; no se conservó: {list}",
- "dlg.dw.summary_more": " y {n} tipos más"
+ "dlg.dw.summary_more": " y {n} tipos más",
+ "dlg.imp.own_btn": "Lectores propios…",
+ "dlg.imp.own_title": "Lectores propios",
+ "dlg.imp.own_hint": "Un lector es un programa de este equipo que convierte un archivo a la forma de intercambio. Se ejecuta con sus permisos: añada solo programas de confianza.",
+ "dlg.imp.own_program": "Programa",
+ "dlg.imp.own_script": "Script (opcional)",
+ "dlg.imp.own_formats": "Extensiones de archivo",
+ "dlg.imp.own_add": "Añadir",
+ "dlg.imp.own_remove": "Quitar",
+ "dlg.imp.own_run": "Ejecutar este programa",
+ "dlg.imp.own_ask": "Para leer este archivo se iniciará este programa:",
+ "dlg.imp.own_limits": "Se detiene a los {min} minutos o tras {mb} MB de salida. Puede cancelar en cualquier momento."
 }

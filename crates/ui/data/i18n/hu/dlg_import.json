@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} vonal, {arcs} ív, {texts} szöveg, {fills} kitöltés, {layers} réteg; egység {unit} mm",
  "dlg.dw.summary_paper": "; papírlapok: {n} (nincs az alátétrajzra helyezve)",
  "dlg.dw.summary_unknown": "; nincs átvéve: {list}",
- "dlg.dw.summary_more": " és még {n} fajta"
+ "dlg.dw.summary_more": " és még {n} fajta",
+ "dlg.imp.own_btn": "Saját olvasók…",
+ "dlg.imp.own_title": "Saját olvasók",
+ "dlg.imp.own_hint": "Az olvasó egy program ezen a számítógépen, amely a fájlt csereformára alakítja. Az Ön jogaival fut: csak megbízható programot vegyen fel.",
+ "dlg.imp.own_program": "Program",
+ "dlg.imp.own_script": "Parancsfájl (nem kötelező)",
+ "dlg.imp.own_formats": "Fájlkiterjesztések",
+ "dlg.imp.own_add": "Hozzáadás",
+ "dlg.imp.own_remove": "Eltávolítás",
+ "dlg.imp.own_run": "A program futtatása",
+ "dlg.imp.own_ask": "A fájl beolvasásához ez a program indul el:",
+ "dlg.imp.own_limits": "{min} perc vagy {mb} MB kimenet után leáll. Bármikor megszakítható."
 }

@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} đường, {arcs} cung, {texts} chữ, {fills} vùng tô, {layers} lớp; đơn vị {unit} mm",
  "dlg.dw.summary_paper": "; tờ giấy {n} (không đặt lên nền)",
  "dlg.dw.summary_unknown": "; không chuyển sang: {list}",
- "dlg.dw.summary_more": " và {n} loại khác"
+ "dlg.dw.summary_more": " và {n} loại khác",
+ "dlg.imp.own_btn": "Trình đọc riêng…",
+ "dlg.imp.own_title": "Trình đọc riêng",
+ "dlg.imp.own_hint": "Trình đọc là chương trình trên máy này chuyển tệp sang dạng trao đổi. Nó chạy với quyền của bạn: chỉ thêm chương trình bạn tin cậy.",
+ "dlg.imp.own_program": "Chương trình",
+ "dlg.imp.own_script": "Tập lệnh (tùy chọn)",
+ "dlg.imp.own_formats": "Phần mở rộng tệp",
+ "dlg.imp.own_add": "Thêm",
+ "dlg.imp.own_remove": "Gỡ",
+ "dlg.imp.own_run": "Chạy chương trình này",
+ "dlg.imp.own_ask": "Để đọc tệp này, chương trình sau sẽ khởi chạy:",
+ "dlg.imp.own_limits": "Dừng sau {min} phút hoặc {mb} MB đầu ra. Bạn có thể hủy bất cứ lúc nào."
 }

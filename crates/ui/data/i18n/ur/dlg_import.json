@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} لائنیں، {arcs} آرکس، {texts} متن، {fills} فِلز، {layers} تہیں؛ اکائی {unit} mm",
  "dlg.dw.summary_paper": "؛ کاغذی شیٹس {n} (انڈرلے پر نہیں رکھی گئیں)",
  "dlg.dw.summary_unknown": "؛ منتقل نہیں ہوا: {list}",
- "dlg.dw.summary_more": " اور {n} مزید اقسام"
+ "dlg.dw.summary_more": " اور {n} مزید اقسام",
+ "dlg.imp.own_btn": "اپنے ریڈر…",
+ "dlg.imp.own_title": "اپنے ریڈر",
+ "dlg.imp.own_hint": "ریڈر اس کمپیوٹر کا ایک پروگرام ہے جو فائل کو تبادلے کی شکل میں بدلتا ہے۔ یہ آپ کے اختیارات سے چلتا ہے: صرف قابلِ اعتماد پروگرام شامل کریں۔",
+ "dlg.imp.own_program": "پروگرام",
+ "dlg.imp.own_script": "اسکرپٹ (اختیاری)",
+ "dlg.imp.own_formats": "فائل ایکسٹینشن",
+ "dlg.imp.own_add": "شامل کریں",
+ "dlg.imp.own_remove": "ہٹائیں",
+ "dlg.imp.own_run": "یہ پروگرام چلائیں",
+ "dlg.imp.own_ask": "اس فائل کو پڑھنے کے لیے یہ پروگرام شروع ہوگا:",
+ "dlg.imp.own_limits": "{min} منٹ یا {mb} MB آؤٹ پٹ کے بعد رک جاتا ہے۔ آپ کسی بھی وقت منسوخ کر سکتے ہیں۔"
 }

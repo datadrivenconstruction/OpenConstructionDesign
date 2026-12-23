@@ -69,7 +69,7 @@ pub enum Outcome {
     Card,
 }
 
-const ALL: [&str; 15] = [
+pub(crate) const ALL: [&str; 15] = [
     "ddc", "ifc", "ifczip", "rvt", "rfa", "glb", "gltf", "step", "stp", "stl", "obj", "dwg",
     "dxf", "pdf", "xlsx",
 ];
@@ -121,6 +121,23 @@ pub fn request(app: &mut EditorApp, inputs: Vec<PathBuf>, door: Door) -> Outcome
         let rest = crate::link::panel::take_links(app, inputs);
         if rest.is_empty() && n > 0 {
             return Outcome::Started;
+        }
+        rest
+    };
+    let inputs = {
+        let other = |p: &PathBuf| !ALL.contains(&decide::ext(p).as_str());
+        if inputs.iter().any(other) {
+            app.bridges.ensure_loaded();
+        }
+        let (mine, rest): (Vec<PathBuf>, Vec<PathBuf>) = inputs
+            .into_iter()
+            .partition(|p| app.bridges.own_for(p).is_some());
+        // nothing starts here: the window shows the program and waits for the click
+        if let Some(first) = mine.first() {
+            app.show_own_reader(first);
+            if rest.is_empty() {
+                return Outcome::Started;
+            }
         }
         rest
     };
@@ -473,13 +490,21 @@ fn confirm(app: &mut EditorApp, c: &Card, add: bool) {
 /// File dialog with the filters of section 2.1: all supported first, then per family.
 /// The dialog does not block the frame: the chosen files are requested in a later frame.
 pub fn pick(app: &mut EditorApp, door: Door) {
+    app.bridges.ensure_loaded();
+    let own: Vec<String> = app
+        .bridges
+        .own
+        .iter()
+        .flat_map(|r| r.formats.clone())
+        .collect();
     let c = &app.sh.cat;
-    let all: Vec<&str> = if door == Door::Import {
+    let mut all: Vec<&str> = if door == Door::Import {
         ALL.iter().copied().filter(|e| *e != "ddc").collect()
     } else {
         // an ERP link file opens through the same door (`link::panel::take_links`)
         ALL.iter().copied().chain(cfg!(feature = "link").then_some("ddclink")).collect()
     };
+    all.extend(own.iter().map(String::as_str));
     let mut d = crate::file_pick::Dlg::new().add_filter(c.t("open_file.filter.all"), &all[..]);
     if door != Door::Import {
         d = d.add_filter(c.t("open_file.filter.project"), &["ddc"]);

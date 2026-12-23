@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} linii, {arcs} łuków, {texts} tekstów, {fills} wypełnień, {layers} warstw; jednostka {unit} mm",
  "dlg.dw.summary_paper": "; arkusze papierowe {n} (nie umieszczone na podkładzie)",
  "dlg.dw.summary_unknown": "; nie przeniesiono: {list}",
- "dlg.dw.summary_more": " i {n} innych rodzajów"
+ "dlg.dw.summary_more": " i {n} innych rodzajów",
+ "dlg.imp.own_btn": "Własne czytniki…",
+ "dlg.imp.own_title": "Własne czytniki",
+ "dlg.imp.own_hint": "Czytnik to program na tym komputerze, który zamienia plik na postać wymiany. Działa z Twoimi uprawnieniami: dodawaj tylko zaufane programy.",
+ "dlg.imp.own_program": "Program",
+ "dlg.imp.own_script": "Skrypt (opcjonalnie)",
+ "dlg.imp.own_formats": "Rozszerzenia plików",
+ "dlg.imp.own_add": "Dodaj",
+ "dlg.imp.own_remove": "Usuń",
+ "dlg.imp.own_run": "Uruchom ten program",
+ "dlg.imp.own_ask": "Aby odczytać ten plik, zostanie uruchomiony program:",
+ "dlg.imp.own_limits": "Zatrzyma się po {min} minutach lub {mb} MB danych. Można anulować w każdej chwili."
 }

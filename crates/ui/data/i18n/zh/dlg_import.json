@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}：{lines} 条线，{arcs} 段弧，{texts} 个文字，{fills} 个填充，{layers} 个图层；单位 {unit} mm",
  "dlg.dw.summary_paper": "；图纸 {n} 张（未放置在底图上）",
  "dlg.dw.summary_unknown": "；未保留：{list}",
- "dlg.dw.summary_more": "以及另外 {n} 种"
+ "dlg.dw.summary_more": "以及另外 {n} 种",
+ "dlg.imp.own_btn": "自定义读取器…",
+ "dlg.imp.own_title": "自定义读取器",
+ "dlg.imp.own_hint": "读取器是本机上把文件转换为交换格式的程序。它以您的权限运行：只添加您信任的程序。",
+ "dlg.imp.own_program": "程序",
+ "dlg.imp.own_script": "脚本（可选）",
+ "dlg.imp.own_formats": "文件扩展名",
+ "dlg.imp.own_add": "添加",
+ "dlg.imp.own_remove": "移除",
+ "dlg.imp.own_run": "运行此程序",
+ "dlg.imp.own_ask": "读取此文件将启动以下程序：",
+ "dlg.imp.own_limits": "运行超过 {min} 分钟或输出超过 {mb} MB 时停止。可随时取消。"
 }

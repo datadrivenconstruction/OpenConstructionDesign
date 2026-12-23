@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} шугам, {arcs} нум, {texts} текст, {fills} дүүргэлт, {layers} давхарга; нэгж {unit} мм",
  "dlg.dw.summary_paper": "; цаасан хуудас {n} (хавтан дээр байрлаагүй)",
  "dlg.dw.summary_unknown": "; авч чадаагүй: {list}",
- "dlg.dw.summary_more": " ба {n} бусад төрөл"
+ "dlg.dw.summary_more": " ба {n} бусад төрөл",
+ "dlg.imp.own_btn": "Өөрийн уншигчид…",
+ "dlg.imp.own_title": "Өөрийн уншигчид",
+ "dlg.imp.own_hint": "Уншигч нь файлыг солилцооны хэлбэрт хөрвүүлдэг, энэ компьютер дээрх програм юм. Таны эрхээр ажиллана: зөвхөн итгэдэг програмаа нэмнэ үү.",
+ "dlg.imp.own_program": "Програм",
+ "dlg.imp.own_script": "Скрипт (заавал биш)",
+ "dlg.imp.own_formats": "Файлын өргөтгөл",
+ "dlg.imp.own_add": "Нэмэх",
+ "dlg.imp.own_remove": "Хасах",
+ "dlg.imp.own_run": "Энэ програмыг ажиллуулах",
+ "dlg.imp.own_ask": "Энэ файлыг уншихын тулд дараах програм ажиллана:",
+ "dlg.imp.own_limits": "{min} минут эсвэл {mb} МБ гаралтын дараа зогсоно. Хэдийд ч цуцалж болно."
 }

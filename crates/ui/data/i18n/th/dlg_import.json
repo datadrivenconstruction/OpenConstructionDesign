@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} เส้น, {arcs} ส่วนโค้ง, {texts} ข้อความ, {fills} การเติม, {layers} เลเยอร์; หน่วย {unit} mm",
  "dlg.dw.summary_paper": "; แผ่นกระดาษ {n} (ไม่วางบนพื้นหลัง)",
  "dlg.dw.summary_unknown": "; ไม่ได้นำมาด้วย: {list}",
- "dlg.dw.summary_more": " และอีก {n} ชนิด"
+ "dlg.dw.summary_more": " และอีก {n} ชนิด",
+ "dlg.imp.own_btn": "ตัวอ่านของคุณ…",
+ "dlg.imp.own_title": "ตัวอ่านของคุณ",
+ "dlg.imp.own_hint": "ตัวอ่านคือโปรแกรมในคอมพิวเตอร์นี้ที่แปลงไฟล์เป็นรูปแบบแลกเปลี่ยน โดยทำงานด้วยสิทธิ์ของคุณ จึงควรเพิ่มเฉพาะโปรแกรมที่เชื่อถือได้",
+ "dlg.imp.own_program": "โปรแกรม",
+ "dlg.imp.own_script": "สคริปต์ (ไม่บังคับ)",
+ "dlg.imp.own_formats": "นามสกุลไฟล์",
+ "dlg.imp.own_add": "เพิ่ม",
+ "dlg.imp.own_remove": "นำออก",
+ "dlg.imp.own_run": "เรียกใช้โปรแกรมนี้",
+ "dlg.imp.own_ask": "โปรแกรมต่อไปนี้จะเริ่มทำงานเพื่ออ่านไฟล์นี้:",
+ "dlg.imp.own_limits": "จะหยุดหลัง {min} นาทีหรือเมื่อผลลัพธ์ถึง {mb} MB ยกเลิกได้ทุกเมื่อ"
 }

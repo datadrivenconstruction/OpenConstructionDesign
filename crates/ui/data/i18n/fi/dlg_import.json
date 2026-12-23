@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} viivaa, {arcs} kaarta, {texts} tekstiä, {fills} täyttöä, {layers} kerrosta; yksikkö {unit} mm",
  "dlg.dw.summary_paper": "; paperiarkit {n} (ei sijoitettu taustapiirrokseen)",
  "dlg.dw.summary_unknown": "; ei siirretty: {list}",
- "dlg.dw.summary_more": " ja {n} muuta lajia"
+ "dlg.dw.summary_more": " ja {n} muuta lajia",
+ "dlg.imp.own_btn": "Omat lukijat…",
+ "dlg.imp.own_title": "Omat lukijat",
+ "dlg.imp.own_hint": "Lukija on tämän tietokoneen ohjelma, joka muuntaa tiedoston vaihtomuotoon. Se toimii sinun oikeuksillasi: lisää vain luotettuja ohjelmia.",
+ "dlg.imp.own_program": "Ohjelma",
+ "dlg.imp.own_script": "Komentosarja (valinnainen)",
+ "dlg.imp.own_formats": "Tiedostopäätteet",
+ "dlg.imp.own_add": "Lisää",
+ "dlg.imp.own_remove": "Poista",
+ "dlg.imp.own_run": "Suorita tämä ohjelma",
+ "dlg.imp.own_ask": "Tiedoston lukemiseksi käynnistetään tämä ohjelma:",
+ "dlg.imp.own_limits": "Se pysähtyy {min} minuutin tai {mb} Mt:n tulosteen jälkeen. Voit keskeyttää milloin tahansa."
 }

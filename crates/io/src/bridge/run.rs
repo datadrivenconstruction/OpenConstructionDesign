@@ -72,6 +72,8 @@ pub struct RunOptions {
     pub cancel: Option<Arc<AtomicBool>>,
     pub max_frame: u32,
     pub limits: Limits,
+    /// Arguments before the protocol ones (the script of an interpreter).
+    pub lead_args: Vec<std::ffi::OsString>,
     /// Extra arguments after the protocol ones (test faults of the sample bridge).
     pub extra_args: Vec<String>,
     /// Memory ceiling of the child process, bytes (job object on Windows); a breach ends the
@@ -89,6 +91,7 @@ impl Default for RunOptions {
             cancel: None,
             max_frame: ddc_bridge_proto::MAX_FRAME,
             limits: Limits::default(),
+            lead_args: vec![],
             extra_args: vec![],
             memory_limit: None,
         }
@@ -162,6 +165,7 @@ pub(crate) enum Waited {
 /// no library is found anywhere the package does not control.
 fn command(exe: &Path, input: &Path, o: &RunOptions) -> Command {
     let mut c = Command::new(exe);
+    c.args(&o.lead_args);
     c.arg("--protocol").arg(PROTOCOL.to_string());
     c.arg("--minor").arg(ddc_bridge_proto::MINOR.to_string());
     c.arg("--input").arg(input);

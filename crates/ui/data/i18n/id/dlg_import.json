@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} garis, {arcs} busur, {texts} teks, {fills} isian, {layers} lapisan; satuan {unit} mm",
  "dlg.dw.summary_paper": "; lembar kertas {n} (tidak ditempatkan pada underlay)",
  "dlg.dw.summary_unknown": "; tidak dibawa: {list}",
- "dlg.dw.summary_more": " dan {n} jenis lainnya"
+ "dlg.dw.summary_more": " dan {n} jenis lainnya",
+ "dlg.imp.own_btn": "Pembaca sendiri…",
+ "dlg.imp.own_title": "Pembaca sendiri",
+ "dlg.imp.own_hint": "Pembaca adalah program di komputer ini yang mengubah berkas ke bentuk pertukaran. Program berjalan dengan hak Anda: tambahkan hanya program yang Anda percaya.",
+ "dlg.imp.own_program": "Program",
+ "dlg.imp.own_script": "Skrip (opsional)",
+ "dlg.imp.own_formats": "Ekstensi berkas",
+ "dlg.imp.own_add": "Tambah",
+ "dlg.imp.own_remove": "Hapus",
+ "dlg.imp.own_run": "Jalankan program ini",
+ "dlg.imp.own_ask": "Untuk membaca berkas ini, program berikut akan dijalankan:",
+ "dlg.imp.own_limits": "Berhenti setelah {min} menit atau keluaran {mb} MB. Anda dapat membatalkan kapan saja."
 }

@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} čar, {arcs} oblouků, {texts} textů, {fills} výplní, {layers} vrstev; jednotka {unit} mm",
  "dlg.dw.summary_paper": "; papírové listy {n} (nevloženy do podkladu)",
  "dlg.dw.summary_unknown": "; nepřeneseno: {list}",
- "dlg.dw.summary_more": " a dalších {n} druhů"
+ "dlg.dw.summary_more": " a dalších {n} druhů",
+ "dlg.imp.own_btn": "Vlastní čtečky…",
+ "dlg.imp.own_title": "Vlastní čtečky",
+ "dlg.imp.own_hint": "Čtečka je program v tomto počítači, který převede soubor do výměnné podoby. Běží s vašimi právy: přidávejte jen programy, kterým důvěřujete.",
+ "dlg.imp.own_program": "Program",
+ "dlg.imp.own_script": "Skript (volitelný)",
+ "dlg.imp.own_formats": "Přípony souborů",
+ "dlg.imp.own_add": "Přidat",
+ "dlg.imp.own_remove": "Odebrat",
+ "dlg.imp.own_run": "Spustit tento program",
+ "dlg.imp.own_ask": "Pro načtení tohoto souboru se spustí program:",
+ "dlg.imp.own_limits": "Skončí po {min} minutách nebo {mb} MB výstupu. Kdykoli lze zrušit."
 }

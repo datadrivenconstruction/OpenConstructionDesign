@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} lines, {arcs} arcs, {texts} texts, {fills} fills, {layers} layers; unit {unit} mm",
  "dlg.dw.summary_paper": "; paper sheets {n} (not placed on the underlay)",
  "dlg.dw.summary_unknown": "; not carried over: {list}",
- "dlg.dw.summary_more": " and {n} more kinds"
+ "dlg.dw.summary_more": " and {n} more kinds",
+ "dlg.imp.own_btn": "Own readers…",
+ "dlg.imp.own_title": "Own readers",
+ "dlg.imp.own_hint": "A reader is a program on this computer that turns a file into the exchange form. It runs with your rights: add only programs you trust.",
+ "dlg.imp.own_program": "Program",
+ "dlg.imp.own_script": "Script (optional)",
+ "dlg.imp.own_formats": "File extensions",
+ "dlg.imp.own_add": "Add",
+ "dlg.imp.own_remove": "Remove",
+ "dlg.imp.own_run": "Run this program",
+ "dlg.imp.own_ask": "To read this file, this program will start:",
+ "dlg.imp.own_limits": "It stops after {min} minutes or {mb} MB of output. You can cancel at any time."
 }

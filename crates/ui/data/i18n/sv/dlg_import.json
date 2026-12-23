@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} linjer, {arcs} bågar, {texts} texter, {fills} fyllningar, {layers} lager; enhet {unit} mm",
  "dlg.dw.summary_paper": "; pappersblad {n} (placeras inte på underlaget)",
  "dlg.dw.summary_unknown": "; överförs inte: {list}",
- "dlg.dw.summary_more": " och {n} till typer"
+ "dlg.dw.summary_more": " och {n} till typer",
+ "dlg.imp.own_btn": "Egna läsare…",
+ "dlg.imp.own_title": "Egna läsare",
+ "dlg.imp.own_hint": "En läsare är ett program på den här datorn som gör om en fil till utbytesformen. Den körs med dina rättigheter: lägg bara till program du litar på.",
+ "dlg.imp.own_program": "Program",
+ "dlg.imp.own_script": "Skript (valfritt)",
+ "dlg.imp.own_formats": "Filändelser",
+ "dlg.imp.own_add": "Lägg till",
+ "dlg.imp.own_remove": "Ta bort",
+ "dlg.imp.own_run": "Kör det här programmet",
+ "dlg.imp.own_ask": "För att läsa filen startas det här programmet:",
+ "dlg.imp.own_limits": "Det stoppar efter {min} minuter eller {mb} MB utdata. Du kan avbryta när som helst."
 }

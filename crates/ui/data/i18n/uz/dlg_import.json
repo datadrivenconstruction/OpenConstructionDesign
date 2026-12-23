@@ -37,5 +37,16 @@
  "dlg.dw.summary": "{name}: {lines} chiziq, {arcs} yoy, {texts} matn, {fills} to'ldirish, {layers} qatlam; birlik {unit} mm",
  "dlg.dw.summary_paper": "; qog'oz varaqlar {n} (qatlamga joylashtirilmagan)",
  "dlg.dw.summary_unknown": "; ko'chirilmadi: {list}",
- "dlg.dw.summary_more": " va yana {n} tur"
+ "dlg.dw.summary_more": " va yana {n} tur",
+ "dlg.imp.own_btn": "Shaxsiy o‘quvchilar…",
+ "dlg.imp.own_title": "Shaxsiy o‘quvchilar",
+ "dlg.imp.own_hint": "O‘quvchi: shu kompyuterdagi faylni almashinuv shakliga aylantiradigan dastur. U sizning huquqlaringiz bilan ishlaydi: faqat ishonchli dasturlarni qo‘shing.",
+ "dlg.imp.own_program": "Dastur",
+ "dlg.imp.own_script": "Skript (ixtiyoriy)",
+ "dlg.imp.own_formats": "Fayl kengaytmalari",
+ "dlg.imp.own_add": "Qo‘shish",
+ "dlg.imp.own_remove": "Olib tashlash",
+ "dlg.imp.own_run": "Bu dasturni ishga tushirish",
+ "dlg.imp.own_ask": "Bu faylni o‘qish uchun quyidagi dastur ishga tushadi:",
+ "dlg.imp.own_limits": "{min} daqiqa yoki {mb} MB chiqishdan keyin to‘xtaydi. Istalgan vaqtda bekor qilish mumkin."
 }

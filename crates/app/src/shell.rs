@@ -314,7 +314,7 @@ pub struct EditorApp {
     /// Wall edit in properties: (id, length, height) — text held until Enter.
     wedit: Option<(i64, String, String)>,
     cwedit: crate::cw_props::Buf,
-    bridges: crate::import::Bridges,
+    pub(crate) bridges: crate::import::Bridges,
     import_open: bool,
     import_path: String,
     pub(crate) import_job: Option<crate::import::Job>,
