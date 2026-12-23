@@ -855,12 +855,7 @@ pub(super) fn assumed_note(cat: &Catalog, auto: &crate::ai::struct_tools::Auto) 
     } else {
         format!("{} {prelim}", cat.tf("ai.assumed.list", &[("values", &parts.join(", "))]))
     };
-    match auto {
-        crate::ai::struct_tools::Auto::Rebar { skipped, .. } if *skipped > 0 => {
-            format!("{} {said}", cat.tf("ai.assumed.skipped", &[("n", &skipped.to_string())]))
-        }
-        _ => said,
-    }
+    said
 }
 
 /// The review keys of `review::CHORDS`; which one acts is decided by the pure `review_key`.
